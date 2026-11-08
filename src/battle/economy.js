@@ -12,6 +12,7 @@ import { ITEMS, GEAR, SLOTS, GIFT_LINES, GIFT_ACHE, giftName, BASE_UPGRADES } fr
 import { loseHeroExp } from './expDrain.js';
 import { expNeeded } from './damage.js';
 import { corruptionState } from '../data/corruption.js';
+import { applyDreamToRun } from './dream.js';
 
 export function ensureEconomy(p) {
   p.equipment ??= {};
@@ -544,6 +545,7 @@ export class Economy {
     this.run.gold = 50 * (u.startGold ?? 0);
     const amulets = u.amulet ?? 0;
     if ((p.consumables.charmAmulet ?? 0) < amulets) p.consumables.charmAmulet = amulets;
+    applyDreamToRun(p, this.run);   // 敗北後の夢で選んだこと
   }
 
   rpForDefeat(floor, climaxes) {

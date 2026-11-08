@@ -37,6 +37,7 @@ import { PairBonds, uniteNameOf, rubAttrsOf, partnerReady, uniteTypeFor } from '
 import { ENEMY_GROUPS, sharedGroup } from '../data/enemyGroups.js';
 import { Economy, conditionOfRace } from './economy.js';
 import { Gaze } from './gaze.js';
+import { SelfPress } from './selfPress.js';
 import { kissKindOf } from '../data/kissSounds.js';
 import { remember, escapeMulFor, drainMulFor, startSurrenderFor } from './enemyMemory.js';
 import { powerMulFor, resistBonusMulFor, onResist, onLand, bindDrainMulFor, bindExpMulFor, tickPressure, escapeMulForBound } from './enemyTraits.js';
@@ -124,6 +125,7 @@ export class Combat extends Emitter {
     this.bonds = new PairBonds(this);
     this.eco = new Economy(this);
     this.gaze = new Gaze(this);
+    this.selfPress = new SelfPress(this);
     this.director = new SkillDirector({
       maxDt: this.B.stage.maxDt,
       onStart: (perf) => this.onStageStart(perf),
@@ -1598,7 +1600,8 @@ export class Combat extends Emitter {
         * drainMulFor(this.p, u.speciesId, B)   // カモ認定
         * bindDrainMulFor(this, b, bound)   // 丁寧な収奪・重圧
         * (maids >= 2 && ENEMIES_BY_ID[u.speciesId]?.maid ? B.memory.maidChorusMul : 1);   // メイドの合唱
-      return (1 + B.battle.drainPerLevel * ability) * (1 + lose * B.habit.loseMpPerStage) * evolved * cond * formation * bond;
+      const press = this.selfPress.drainMulFor(u);   // 自分から押し付けている（贈り物でさらに重い）
+      return (1 + B.battle.drainPerLevel * ability) * (1 + lose * B.habit.loseMpPerStage) * evolved * cond * formation * bond * press;
     });
     const resistance = Math.min(...bound.binders.map((b) => this.eco.resistanceOf(b.attr)));
     const resMul = 1 + Math.max(0, -resistance) / 100;
@@ -1719,6 +1722,9 @@ export class Combat extends Emitter {
 
   gainDrainExperience(enemy, amount) {
     if (!(amount > 0)) return;
+    // 吸われた経験値の行き先（種族ごとの累計。図鑑・オーラ）
+    this.p.drainedBy ??= {};
+    this.p.drainedBy[enemy.speciesId] = (this.p.drainedBy[enemy.speciesId] ?? 0) + amount;
     const absorbedExp = amount * (this.B.enemy.absorbExpMultiplier ?? 1);
     enemy.exp += absorbedExp;
     this.emit('enemyExperience', { enemy, amount: absorbedExp });

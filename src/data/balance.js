@@ -618,6 +618,32 @@ export const B = deepFreeze({
     statusTurns: 2,       // 「目が離せない」のターン数（見つめている間は更新され続ける）
     lineChance: 0.3       // 1回ごとに、その子が何か言う確率
   },
+  // 敗北後の夢（dream.js）
+  dream: {
+    sweetMpMul: 1.3,        // 甘える：次の冒険の最大MP
+    refuseResist: 4,        // 拒む：その子の部位への耐性（永続）
+    refuseEnemyLevel: 2,    // 拒む：その子の種族のレベル
+    againGold: 150,         // また会いたい：次の冒険の所持金
+    againVials: 2           // また会いたい：魔力の小瓶
+  },
+  // 拘束中に「自分から押し付けてしまう」（selfPress.js）
+  selfPress: {
+    drainMul: 1.6,          // 押している間、吸われる量（デメリットしかない）
+    escapeLossPerSec: 0.12, // 押している間、脱出の進みが毎秒これだけ戻る（必要数に対する割合）
+    condPerSec: 0.3,        // 押している間、拘束役の蓄積デバフが毎秒進む
+    fxEverySec: 0.45,
+    // 拘束役の贈り物（呪いの装備）を着けていると、段ごとに重くなる
+    giftDrainPerLevel: 0.5, // 吸われる量 +50%/段
+    giftCondPerLevel: 1.0,  // 蓄積デバフ +100%/段
+    giftTickSec: 3,         // この秒数ごとに
+    giftDeepenChance: 0.2,  // 贈り物が深く食い込む（段が上がる）確率/段
+    giftLoseChance: 0.15    // その子への負け癖が進む確率/段
+  },
+  // 吸われた経験値の行き先（種族ごとの累計）
+  drainedBy: {
+    tiers: [300, 1500, 6000],                       // この量を超えるごとに、その子のオーラが濃くなる
+    tierNames: ['ほんのり', 'たっぷり', 'あなたで育った子']
+  },
   // 雪辱ポイントで得た拠点の強化（永続能力）を、吸われてしまう
   rpDrain: {
     climaxChance: 0.35,     // 絶頂の始まりに、拘束している子に吸われる確率

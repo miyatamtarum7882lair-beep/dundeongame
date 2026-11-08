@@ -170,4 +170,60 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.ok(s.logs.some((l) => l.kind === 'mpZeroCaptured'));
 }
 
-console.log('debug items / gloves / snatch / gaze / touch / kiss / rp drain / mp0 capture: all checks passed');
+// 吸われた経験値の行き先
+{
+  const s = setup([['kitten', 6, 5]]);
+  s.combat.gainDrainExperience(s.enemies[0], 120);
+  s.combat.gainDrainExperience(s.enemies[0], 30);
+  assert.equal(s.save.persistent.drainedBy.kitten, 150);
+}
+
+// 自分から押し付ける：デメリットしかない（拘束は終わらない・脱出が戻る・吸われる量が増える）
+{
+  const s = setup([['kitten', 6, 5]]);
+  s.combat.startBound(s.enemies[0], 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  s.combat.bound.escapeProgress = s.combat.bound.requiredClicks * 0.5;
+  assert.equal(s.combat.selfPress.drainMulFor(s.enemies[0]), 1, '押していなければ倍率なし');
+  for (let i = 0; i < 40; i++) s.combat.selfPress.update(0.5, true);
+  finish(s.combat);
+  assert.ok(s.combat.bound, '拘束は早く終わらない');
+  assert.equal(s.combat.bound.pressing, true);
+  assert.ok(s.combat.bound.escapeProgress < s.combat.bound.requiredClicks * 0.5, '脱出の進みが戻る');
+  const plain = s.combat.selfPress.drainMulFor(s.enemies[0]);
+  assert.equal(plain, B.selfPress.drainMul);
+  // 押していなければ、何も起きない
+  const t = setup([['kitten', 6, 5]]);
+  t.combat.startBound(t.enemies[0], 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  t.save.persistent.debuffs.loseHabit.byRace.kitten = 5;
+  t.combat.selfPress.update(5, false);
+  assert.equal(t.combat.bound.pressing, false);
+  // 贈り物を着けていると、もっと重い
+  const u = setup([['kitten', 6, 5]]);
+  u.save.persistent.equipment.slots.mouth = { kind: 'gift', id: 'gift:kitten:mouth', slot: 'mouth', raceId: 'kitten', name: 'x', level: 2 };
+  u.combat.startBound(u.enemies[0], 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  u.combat.selfPress.update(0.1, true);
+  assert.ok(u.combat.selfPress.drainMulFor(u.enemies[0]) > plain, '贈り物で吸われる量がさらに増える');
+}
+
+// 敗北後の夢：選んだ内容が、次の冒険の始まりに反映される
+{
+  const { applyDream, applyDreamToRun } = await import('../src/battle/dream.js');
+  const save = createDefaultSave();
+  const p = save.persistent;
+  applyDream(p, B, 'kitten', 'sweet');
+  assert.equal(p.debuffs.loseHabit.byRace.kitten, 1);
+  const run = save.currentRun;
+  const mp = run.hero.maxMp;
+  applyDreamToRun(p, run);
+  assert.equal(run.hero.maxMp, Math.round(mp * B.dream.sweetMpMul));
+  assert.equal(p.dreamNext, undefined);
+  applyDream(p, B, 'kitten', 'again');
+  assert.equal(p.equipment.slots.mouth?.kind, 'gift');
+  applyDreamToRun(p, run);
+  assert.equal(run.gold, B.dream.againGold);
+  const lv = p.enemyLevels?.kitten ?? 0;
+  applyDream(p, B, 'kitten', 'refuse');
+  assert.equal(p.enemyLevels.kitten, lv + B.dream.refuseEnemyLevel);
+}
+
+console.log('debug items / gloves / snatch / gaze / touch / kiss / rp drain / mp0 capture / drainedBy / selfPress / dream: all checks passed');

@@ -802,8 +802,7 @@ export class Exploration extends Emitter {
       }
       resetRun(this.save);
       this.combat.eco.applyNewRun();
-      this.emit('runReset');
-      this.startFloor(1);
+      this.emit('runReset');   // 次の冒険は、拠点の「ダンジョンに入る」から
     });
   }
 
@@ -827,7 +826,6 @@ export class Exploration extends Emitter {
     p.rp = (p.rp ?? 0) + this.B.baseCamp.rpOnClear;
     this.emit('dungeonClear');
     resetRun(this.save);
-    this.combat.eco.applyNewRun();
-    this.startFloor(1);
+    this.combat.eco.applyNewRun();   // 次の冒険は、拠点の「ダンジョンに入る」から
   }
 }

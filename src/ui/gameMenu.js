@@ -212,6 +212,25 @@ export function openGameMenu(o) {
     deb.append(el('div', '敵ごとの負け癖は「図鑑」で確認できます', { fontSize: '12px', color: '#cbbbd0', marginTop: '8px' }));
     cols.append(deb);
 
+    // 吸われた経験値の行き先
+    const dest = card('吸われた経験値の行き先');
+    const drainedList = Object.entries(p.drainedBy ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    if (!drainedList.length) dest.append(el('div', 'まだ誰にも吸われていない', { color: '#cbbbd0' }));
+    const top = drainedList[0]?.[1] ?? 1;
+    drainedList.forEach(([rid, n], i) => {
+      const tier = B.drainedBy.tiers.filter((t) => n >= t).length;
+      const r = el('div', '', { display: 'grid', gridTemplateColumns: '22px 1fr 70px', gap: '8px', alignItems: 'center', margin: '4px 0', fontSize: '13px' });
+      const th = themeOf(rid);
+      const info = el('div');
+      info.append(el('div', `${ENEMIES_BY_ID[rid]?.name ?? rid}${tier ? `　♥${B.drainedBy.tierNames[tier - 1]}` : ''}`, { color: th.main, fontWeight: 'bold' }));
+      const track = el('div', '', { height: '7px', borderRadius: '4px', background: 'rgba(0,0,0,.5)', overflow: 'hidden' });
+      track.append(el('div', '', { height: '100%', width: `${(n / top) * 100}%`, background: `linear-gradient(90deg, #b85cff, ${th.main})` }));
+      info.append(track);
+      r.append(el('span', `${i + 1}`, { color: '#d7b5ff', fontWeight: 'bold', textAlign: 'center' }), info, el('span', String(Math.round(n)), { textAlign: 'right', color: '#d7b5ff', fontWeight: 'bold' }));
+      dest.append(r);
+    });
+    cols.append(dest);
+
     const rec = card('記録');
     const srow = rowGrid(rec);
     const st = p.stats;
@@ -290,6 +309,13 @@ export function openGameMenu(o) {
     row('倒した回数', `${entry.kills ?? 0} 回`);
     row('負けた回数', `${entry.defeats ?? 0} 回`, PINK);
     row('種族のレベル上昇', `+${p.enemyLevels?.[id] ?? 0}`, '#ffd27a');
+    {
+      const drained = p.drainedBy ?? {};
+      const n = Math.round(drained[id] ?? 0);
+      const rank = Object.values(drained).filter((v) => v > (drained[id] ?? 0)).length + 1;
+      const tier = B.drainedBy.tiers.filter((t) => n >= t).length;
+      row('あなたから吸った経験値', n ? `${n}（${rank} 位${tier ? `・${B.drainedBy.tierNames[tier - 1]}` : ''}）` : 'まだ吸われていない', n ? '#d7b5ff' : '#fff0f7');
+    }
     row('カモ度', `${score}（${MARK_TIER_NAMES[markTier(score, B)]}）`, th.main);
     const lose = p.debuffs.loseHabit.byRace[id] ?? 0;
     const H = B.habit;

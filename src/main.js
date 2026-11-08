@@ -14,6 +14,9 @@ import { Input } from './core/input.js';
 import { MouseHud } from './ui/mouseHud.js';
 import { HeartCursor } from './ui/heartCursor.js';
 import { CharmTouchView } from './ui/charmTouchView.js';
+import { openDreamView } from './ui/dreamView.js';
+import { themeOf } from './data/enemyThemes.js';
+import { applyDream } from './battle/dream.js';
 import { isKissBind } from './data/kissSounds.js';
 import { bindSideOf } from './ui/boundCharmMath.js';
 import { EventState } from './core/eventState.js';
@@ -135,6 +138,7 @@ function gazedEnemy() {
 const charmTouch = new CharmTouchView({
   loadPortrait: (id) => loadEnemyPortrait(id),
   getPoints: (id) => getCharmPoints(save.persistent, id, B.charm),
+  getDrained: (id) => save.persistent.drainedBy?.[id] ?? 0,
   B
 });
 function updateGazeAndTouch(dt) {
@@ -341,7 +345,10 @@ function refreshCorruption() {
 const recapView = new DefeatRecapView({
   fontFamily: B.ui.fontFamily,
   loadPortrait: loadEnemyPortrait,
-  onClose: () => clock.resume('recap')
+  onClose: () => {
+    clock.resume('recap');
+    if (pendingAfterDefeat) showDefeatDream();
+  }
 });
 const heartbeat = new Heartbeat({
   cfg: B.drainFx.heartbeat,
@@ -466,6 +473,8 @@ combat.on('bindRequestEnd', () => {
   bindRequest = null;
 });
 combat.on('defeatRecap', (info) => {
+  // 敗北のあとは、回想 → 夢 → 拠点（模擬戦の敗北は除く）
+  if (!exploration.arena && combat.defeated) pendingAfterDefeat = { raceId: combat.defeated.raceId };
   clock.pause('recap');
   recapView.show(info);
   refreshCorruption();
@@ -588,7 +597,8 @@ exploration.on('nothing', () => {
   floatLog.push({ text: 'ここには何もない', color: 'white', mark: '◇', key: 'nothing' });
 });
 exploration.on('dungeonClear', () => {
-  floatLog.push({ text: 'ダンジョンをクリアした！ 最初からやり直します', color: 'gold', mark: '▲', importance: 'major' });
+  floatLog.push({ text: 'ダンジョンをクリアした！ 拠点に戻ります', color: 'gold', mark: '▲', importance: 'major' });
+  later(1.5, () => showBaseCamp());
 });
 exploration.start();
 showTitleScreen();
@@ -632,7 +642,12 @@ function openCharmEditor() {
   });
 }
 
-function showTitleScreen() {
+// ---- タイトル画面と拠点画面 ----
+// タイトル：ゲームを始める・設定。ゲームを始める → 拠点。
+// 拠点：装備・アイテム・ステータス・図鑑・強化・チャームポイント設定・デバッグ・設定、そして「ダンジョンに入る」。
+// ゲームオーバー・ダンジョンクリアのあとも、拠点に戻る。
+function openScreen({ title, subtitle, buttons, info = null, wide = false }) {
+  closeTitle();
   titleActive = true;
   clock.pause('title');
   const root = document.createElement('main');
@@ -643,55 +658,34 @@ function showTitleScreen() {
   });
   const panel = document.createElement('section');
   Object.assign(panel.style, {
-    width: 'min(560px, calc(100vw - 40px))', padding: '42px 36px', boxSizing: 'border-box',
+    width: wide ? 'min(720px, calc(100vw - 40px))' : 'min(520px, calc(100vw - 40px))', padding: '36px 32px', boxSizing: 'border-box',
     textAlign: 'center', background: 'rgba(18, 13, 27, 0.88)', border: '1px solid #9d668d',
-    borderRadius: '14px', boxShadow: '0 18px 60px rgba(0,0,0,.55)'
+    borderRadius: '14px', boxShadow: '0 18px 60px rgba(0,0,0,.55)', maxHeight: 'calc(100vh - 40px)', overflowY: 'auto'
   });
   const heading = document.createElement('h1');
-  heading.textContent = 'ダンジョンゲーム';
-  Object.assign(heading.style, { margin: '0 0 12px', fontSize: 'clamp(28px, 5vw, 44px)', letterSpacing: '.08em' });
-  const subtitle = document.createElement('p');
-  subtitle.textContent = '冒険の準備を整えましょう';
-  Object.assign(subtitle.style, { margin: '0 0 30px', color: '#d7bfd7' });
-  const makeButton = (label, action, primary = false) => {
+  heading.textContent = title;
+  Object.assign(heading.style, { margin: '0 0 10px', fontSize: 'clamp(28px, 5vw, 42px)', letterSpacing: '.08em' });
+  const sub = document.createElement('p');
+  sub.textContent = subtitle;
+  Object.assign(sub.style, { margin: '0 0 22px', color: '#d7bfd7' });
+  panel.append(heading, sub);
+  if (info) panel.append(info);
+  const grid = document.createElement('div');
+  Object.assign(grid.style, { display: 'grid', gridTemplateColumns: wide ? 'repeat(auto-fit, minmax(200px, 1fr))' : '1fr', gap: '10px', marginTop: '10px' });
+  for (const [label, action, primary, full] of buttons) {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = label;
     Object.assign(button.style, {
-      display: 'block', width: '100%', marginTop: '12px', padding: '14px 18px', cursor: 'pointer',
-      color: '#fff', font: `600 16px ${B.ui.fontFamily}`, borderRadius: '8px',
+      padding: '14px 18px', cursor: 'pointer', color: '#fff', font: `600 16px ${B.ui.fontFamily}`, borderRadius: '8px',
       border: primary ? '1px solid #ff9dcc' : '1px solid #65546d',
-      background: primary ? 'linear-gradient(135deg, #a83e78, #6c397f)' : '#292230'
+      background: primary ? 'linear-gradient(135deg, #a83e78, #6c397f)' : '#292230',
+      gridColumn: full ? '1 / -1' : 'auto'
     });
-    button.addEventListener('click', action);
-    return button;
-  };
-  panel.append(
-    heading,
-    subtitle,
-    makeButton('冒険を始める', () => {
-      exploration.startFloor(save.currentRun.floor || 1);
-      scheduleSave(save);
-      closeTitle();
-    }, true),
-    makeButton('図鑑・回想部屋', () => openMenu('codex')),
-    makeButton('拠点', () => openMenu('base')),
-    makeButton('設定', () => openMenu('settings')),
-    makeButton('デバッグ設定', () => {
-      if (root.querySelector('[data-title-debug]')) return;
-      const editor = openTitleDebugPanel({
-        save,
-        B,
-        onClose: () => {
-          scheduleSave(save);
-          editor.remove();
-        }
-      });
-      editor.dataset.titleDebug = 'true';
-      root.append(editor);
-    }),
-    makeButton('チャームポイント設定', () => openCharmEditor())
-  );
+    button.addEventListener('click', () => action(root));
+    grid.append(button);
+  }
+  panel.append(grid);
   root.append(panel);
   document.body.append(root);
   closeTitle = () => {
@@ -699,7 +693,110 @@ function showTitleScreen() {
     titleActive = false;
     root.remove();
     clock.resume('title');
+    closeTitle = () => {};
   };
+  return root;
+}
+
+function showTitleScreen() {
+  openScreen({
+    title: 'ダンジョンゲーム',
+    subtitle: '甘い誘惑の待つダンジョンへ',
+    buttons: [
+      ['ゲームを始める', () => showBaseCamp(), true],
+      ['設定', () => openMenu('settings')]
+    ]
+  });
+}
+
+function showBaseCamp() {
+  const run = save.currentRun;
+  const p = save.persistent;
+  const info = document.createElement('div');
+  Object.assign(info.style, { display: 'flex', gap: '18px', justifyContent: 'center', flexWrap: 'wrap', color: '#ffe3f2', fontSize: '15px', marginBottom: '6px' });
+  for (const [label, value, color] of [
+    ['レベル', `Lv${run.hero.level}`, '#fff'],
+    ['所持金', `${run.gold ?? 0} G`, '#ffd36b'],
+    ['雪辱ポイント', `${p.rp ?? 0}`, '#9fe3ff'],
+    ['冒険の回数', `${p.runCount ?? 0} 回`, '#fff']
+  ]) {
+    const d = document.createElement('div');
+    d.innerHTML = '';
+    const l = document.createElement('div');
+    l.textContent = label;
+    Object.assign(l.style, { fontSize: '12px', color: '#cbbbd0' });
+    const v = document.createElement('div');
+    v.textContent = value;
+    Object.assign(v.style, { fontWeight: 'bold', color });
+    d.append(l, v);
+    info.append(d);
+  }
+  const floor = run.floor || 1;
+  openScreen({
+    title: '拠点',
+    subtitle: '装備やアイテムを確かめて、準備ができたらダンジョンへ',
+    info,
+    wide: true,
+    buttons: [
+      [floor > 1 ? `ダンジョンに入る（${floor}階から）` : 'ダンジョンに入る', () => {
+        exploration.startFloor(floor);
+        scheduleSave(save);
+        closeTitle();
+      }, true, true],
+      ['装備・アイテム', () => openMenu('bag')],
+      ['ステータス', () => openMenu('status')],
+      ['図鑑・回想部屋', () => openMenu('codex')],
+      ['拠点の強化', () => openMenu('base')],
+      ['チャームポイント設定', () => openCharmEditor()],
+      ['デバッグ設定', (root) => {
+        if (root.querySelector('[data-title-debug]')) return;
+        const editor = openTitleDebugPanel({
+          save,
+          B,
+          onClose: () => {
+            scheduleSave(save);
+            editor.remove();
+            showBaseCamp();   // 変えた内容を表示し直す
+          }
+        });
+        editor.dataset.titleDebug = 'true';
+        root.append(editor);
+      }],
+      ['設定', () => openMenu('settings')],
+      ['タイトルへ戻る', () => showTitleScreen()]
+    ]
+  });
+}
+
+// ---- 敗北のあと：回想 → 夢 → 拠点 ----
+let pendingAfterDefeat = null;   // { raceId }
+function showDefeatDream() {
+  const after = pendingAfterDefeat;
+  pendingAfterDefeat = null;
+  const raceId = after?.raceId;
+  if (!raceId || !ENEMIES_BY_ID[raceId]) {
+    showBaseCamp();
+    return;
+  }
+  titleActive = true;
+  clock.pause('dream');
+  openDreamView({
+    name: ENEMIES_BY_ID[raceId].name,
+    theme: themeOf(raceId),
+    portrait: loadEnemyPortrait(raceId),
+    fontFamily: B.ui.fontFamily,
+    playSe: (id) => audio.playSE(id),
+    onChoose: (choice) => {
+      const notes = applyDream(save.persistent, B, raceId, choice);
+      scheduleSave(save);
+      return notes;
+    },
+    onDone: () => {
+      clock.resume('dream');
+      titleActive = false;
+      showBaseCamp();
+    }
+  });
 }
 
 // ---- メニュー（ステータス・図鑑・回想部屋・設定）----
@@ -1116,6 +1213,22 @@ function drawBoundGauge(g) {
   g.fillRect(x, y, width, height);
   g.fillStyle = locked ? '#8d6379' : '#ff79b7';
   g.fillRect(x, y, width * ratio, height);
+  // 自分から押し付けている（右クリック長押し）：デメリットしかない
+  const py = y - 40;
+  g.font = `bold ${bound.pressing ? 15 : 12}px ${B.ui.fontFamily}`;
+  g.textBaseline = 'bottom';
+  if (bound.pressing) {
+    const mul = Math.max(...bound.binders.map((b) => combat.selfPress.drainMulFor(b.unit)));
+    const beat = 0.5 + 0.5 * Math.sin(clock.time * 14);
+    g.shadowColor = '#ff4fa3';
+    g.shadowBlur = 8 + 10 * beat;
+    g.fillStyle = '#ff9fd0';
+    g.fillText(`♥ 自分から押し付けている……（吸われる量 ×${mul.toFixed(1)}・脱出が戻っていく）`, B.render.logicalWidth / 2, py);
+    g.shadowBlur = 0;
+  } else {
+    g.fillStyle = 'rgba(217, 179, 206, 0.7)';
+    g.fillText('右クリック長押し：自分から押し付けてしまう', B.render.logicalWidth / 2, py);
+  }
   g.restore();
 }
 
@@ -1156,6 +1269,43 @@ function drawBindFormation(g) {
   g.strokeText(labels, lw / 2, y);
   g.fillText(labels, lw / 2, y);
   g.restore();
+}
+
+// 吸われた経験値の行き先：あなたからたくさん吸った子ほど、足元のオーラが濃い
+function drawDrainAuras(g) {
+  const tiers = B.drainedBy.tiers;
+  const drained = save.persistent.drainedBy ?? {};
+  for (const u of exploration.units) {
+    if (u.kind !== 'enemy' || !exploration.map.isVisible(u.tx, u.ty)) continue;
+    const n = drained[u.speciesId] ?? 0;
+    const tier = tiers.filter((t) => n >= t).length;
+    if (!tier) continue;
+    const th = combat.theme(u);
+    const f = battleFx.toScreen(combat.body(u).x, u.ty * B.tile.size + B.tile.size - 4);
+    const beat = 0.5 + 0.5 * Math.sin(clock.time * (2 + tier) + u.id);
+    g.save();
+    const r = 22 + 8 * tier + 4 * beat;
+    const grad = g.createRadialGradient(f.x, f.y, 2, f.x, f.y, r);
+    grad.addColorStop(0, th.main);
+    grad.addColorStop(1, 'rgba(184, 92, 255, 0)');
+    g.globalAlpha = 0.25 + 0.15 * tier + 0.1 * beat;
+    g.fillStyle = grad;
+    g.beginPath();
+    g.ellipse(f.x, f.y, r, r * 0.4, 0, 0, Math.PI * 2);
+    g.fill();
+    if (tier >= 3) {
+      // あなたで育った子：小さな紫のハートが立ちのぼる
+      for (let i = 0; i < 3; i++) {
+        const ph = (clock.time * 0.6 + i / 3 + u.id * 0.13) % 1;
+        g.globalAlpha = (1 - ph) * 0.8;
+        g.fillStyle = i % 2 ? '#b85cff' : th.main;
+        g.font = `bold ${10 + i * 2}px ${B.ui.fontFamily}`;
+        g.textAlign = 'center';
+        g.fillText('♥', f.x + Math.sin(ph * 6 + i) * 14, f.y - 20 - ph * 60);
+      }
+    }
+    g.restore();
+  }
 }
 
 // おねだりの答えの当たり判定（論理座標）。描くたびに作り直す
@@ -1532,6 +1682,7 @@ function render() {
   drawPairBonds(gHires);
   pairView.draw(gHires, (u) => combat.theme(u), (pr) => combat.bonds.progress(pr), (pr) => combat.bonds.remainingSec(pr));
   drawNpcLabels(gHires);
+  drawDrainAuras(gHires);
   drawPointerTile(gHires);
   charmTouch.draw(gHires, (u) => combat.theme(u), (attr) => ATTRS[attr]?.label ?? '', B.ui.fontFamily);
   battleFx.drawWorld(gHires);
@@ -1571,7 +1722,7 @@ function render() {
   drawBindFormation(gHires);
   drawBindRequest(gHires);
   drawBoundGauge(gHires);
-  if (clock.paused) drawPauseText(gHires);
+  if (clock.reasons.has('esc')) drawPauseText(gHires);   // Esc の一時停止だけ（タイトル・拠点・夢の裏には出さない）
   mouseHud.update({
     visible: !titleActive && !recapView.active(),
     weapon: combat.hs.weapon,
@@ -1592,6 +1743,8 @@ function loop(nowMs) {
   updateKissBindStreams();
   timeMode.update(dt);
   if (timeMode.mode === 'BOUND') {
+    // 右クリック長押し（または F キー）で、自分から押し付けてしまう
+    combat.selfPress.update(dt, Boolean(input.pointer.rightDown || input.heldCodes.has('KeyF')));
     combat.boundUpdate(dt);
     if (combat.defeated) exploration.handleDefeat();
   }

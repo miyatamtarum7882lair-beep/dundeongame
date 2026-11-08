@@ -251,6 +251,10 @@ export const LOG_KINDS = {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: '{name}：{text}'
   },
+  selfPress: {
+    mark: '♥', color: 'pink', importance: 'minor', se: null,
+    text: '自分から、{name}に押し付けてしまった……'
+  },
   baseUpgradeDrained: {
     mark: '▼', color: 'pink', importance: 'major', se: null,
     text: '{name}に「{upgrade}」を吸われた……（{from} → {to}段）'

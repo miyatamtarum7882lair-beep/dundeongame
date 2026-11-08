@@ -14,8 +14,9 @@ export class CharmTouchView {
    * @param {(id: string) => Array<{attr, cx, cy, zoom}>} o.getPoints
    * @param {object} o.B
    */
-  constructor({ loadPortrait, getPoints, B }) {
+  constructor({ loadPortrait, getPoints, getDrained, B }) {
     this.loadPortrait = loadPortrait;
+    this.getDrained = getDrained;
     this.getPoints = getPoints;
     this.B = B;
     this.images = new Map();   // speciesId → img | 'loading'
@@ -202,6 +203,13 @@ export class CharmTouchView {
     g.strokeText(title, r.x + r.w / 2, r.y - 22);
     g.fillStyle = th.glow ?? '#ffe3f2';
     g.fillText(title, r.x + r.w / 2, r.y - 22);
+    const drained = Math.round(this.getDrained?.(unit.speciesId) ?? 0);
+    if (drained > 0) {
+      g.font = `bold 13px ${fontFamily}`;
+      g.strokeText(`あなたから吸った経験値  ${drained}`, r.x + r.w / 2, r.y + 18);
+      g.fillStyle = '#d7b5ff';
+      g.fillText(`あなたから吸った経験値  ${drained}`, r.x + r.w / 2, r.y + 18);
+    }
     const hint = this.hover ? `${labelOf(this.hover.attr)}に……触れたい（クリック）` : '目が、離せない……';
     g.font = `bold ${this.hover ? 15 : 13}px ${fontFamily}`;
     g.strokeText(hint, r.x + r.w / 2, r.y + r.h + 24);

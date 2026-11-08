@@ -97,6 +97,7 @@ export const saveSchema = {
     charmPoints: {},   // { [speciesId]: [{ attr, cx, cy, zoom }] } チャームポイントの数だけ
     // v13 デバッグ設定。ランをまたいで残る（敗北・クリアで新しいランになっても戻らない）
     debugSettings: { priestCompanion: true, enemySpawnWeights: {}, startLevel: 1, maxHpBonus: 0, maxMpBonus: 0 },
+    drainedBy: {},    // 吸われた経験値の行き先（種族ID → 累計）
     pairBonds: {}     // v13 敵どうしの絆（チャームポイントのこすり合わせ）。'a|b' → { count, completed, lastAt }
   },
   currentRun: {

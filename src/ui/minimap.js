@@ -33,9 +33,29 @@ export function drawMinimap(g, exp, B) {
     }
   }
 
+  // 敵は、見えていなくても位置が分かる（甘い気配）。見えていない敵は、脈打つハートの光で
+  const t = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
   for (const u of exp.units) {
-    if (u.kind === 'enemy' && !map.isVisible(u.tx, u.ty)) continue;
-    g.fillStyle = u.kind === 'hero' ? '#4da3ff' : u.kind === 'ally' ? '#ffffff' : '#ff7bb5';
+    if (u.kind !== 'enemy') continue;
+    const cx = x0 + u.tx * s + s / 2;
+    const cy = y0 + u.ty * s + s / 2;
+    const seen = map.isVisible(u.tx, u.ty);
+    const beat = 0.5 + 0.5 * Math.sin(t * 4 + u.id);
+    g.save();
+    g.shadowColor = '#ff4fa3';
+    g.shadowBlur = seen ? 6 : 4 + 6 * beat;
+    g.globalAlpha = seen ? 1 : 0.55 + 0.4 * beat;
+    g.fillStyle = seen ? '#ff4fa3' : '#ff9fd0';
+    g.font = `bold ${seen ? s + 7 : s + 5}px sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('♥', cx, cy);
+    g.restore();
+  }
+  for (const u of exp.units) {
+    if (u.kind === 'enemy') continue;
+    if (u.kind === 'npc' && !map.explored[u.ty * map.w + u.tx]) continue;
+    g.fillStyle = u.kind === 'hero' ? '#4da3ff' : u.kind === 'ally' ? '#ffffff' : u.kind === 'npc' ? '#ffd36b' : '#ff7bb5';
     const size = u.kind === 'hero' ? s + 2 : s + 1;
     g.fillRect(x0 + u.tx * s - (size - s) / 2, y0 + u.ty * s - (size - s) / 2, size, size);
   }

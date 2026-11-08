@@ -27,6 +27,7 @@ export class Input {
     this.onBlur = this.onBlur.bind(this);
     this.onPointerMove = this.onPointerMove.bind(this);
     this.onPointerDown = this.onPointerDown.bind(this);
+    this.onPointerUp = this.onPointerUp.bind(this);
     this.onContextMenu = (e) => { if (!isTypingTarget(e.target)) e.preventDefault(); };
   }
 
@@ -56,6 +57,7 @@ export class Input {
     this.target.addEventListener('pointermove', this.onPointerMove);
     this.target.addEventListener('pointerdown', this.onPointerDown);
     this.target.addEventListener('contextmenu', this.onContextMenu);
+    this.target.addEventListener('pointerup', this.onPointerUp);
     this.attached = true;
   }
 
@@ -89,7 +91,12 @@ export class Input {
     this.heldCodes.delete(e.code);
   }
 
+  onPointerUp(e) {
+    if (e.button === 2) this.pointer.rightDown = false;
+  }
+
   onBlur() {
+    this.pointer.rightDown = false;
     this.heldCodes.clear();
   }
 
@@ -105,6 +112,7 @@ export class Input {
     // ゲーム画面（キャンバス）を押したときだけ。メニュー・ボタンなど DOM の上は別扱い
     if (typeof HTMLCanvasElement !== 'undefined' && !(e.target instanceof HTMLCanvasElement)) return;
     if (e.button === 2) {
+      this.pointer.rightDown = true;   // 拘束中の長押し：自分から押し付ける
       // 右クリック：その方向を向く（ターンは進まない）
       const q = this.mapPointer(e.clientX, e.clientY);
       this.queue.push({ action: 'look', shift: false, repeat: false, source: 'pointer', x: q.x, y: q.y });
