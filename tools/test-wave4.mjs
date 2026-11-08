@@ -119,14 +119,18 @@ const use = (s, i, skill, ctx = {}) => { withRandom(0.99, () => s.combat.useSkil
   assert.ok(relatedSpecies('silverBunny').includes('sweetBunny'));
   let related = 0;
   let packs = 0;
-  for (let seed = 1; seed <= 30; seed++) {
+  // 隣り合って湧いた二人（同じ群れ）を数える
+  for (let seed = 1; seed <= 60; seed++) {
     const sp = generateFloor(seed, 3, B).enemySpawns;
-    for (let i = 1; i < sp.length; i++) {
-      packs += 1;
-      if (sharedGroup(sp[i - 1].species, sp[i].species) || sp[i - 1].species === sp[i].species) related += 1;
+    for (let i = 0; i < sp.length; i++) {
+      for (let j = i + 1; j < sp.length; j++) {
+        if (Math.max(Math.abs(sp[i].x - sp[j].x), Math.abs(sp[i].y - sp[j].y)) > B.dungeon.packRadius) continue;
+        packs += 1;
+        if (sharedGroup(sp[i].species, sp[j].species) || sp[i].species === sp[j].species) related += 1;
+      }
     }
   }
-  assert.ok(related / packs > 0.4, `関連のある敵が並びやすい（${(related / packs).toFixed(2)}）`);
+  assert.ok(packs > 0 && related / packs > 0.6, `同じ群れは、同じ子・関連のある敵が多い（${(related / packs).toFixed(2)}）`);
 }
 
 // 連携攻撃：同じまとまりは専用技（絆が無くても起きる）

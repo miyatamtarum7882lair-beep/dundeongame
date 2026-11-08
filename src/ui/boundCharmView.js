@@ -4,7 +4,6 @@ import { expPopupStyle } from './expPopupStyle.js';
 import { drawShape } from './fxShapes.js';
 
 const smooth = (t) => t * t * (3 - 2 * t);
-const B_LABEL_MAX_Y = 450;   // 吸われた経験値の帯は、おねだりの枠（下）に重ならない高さまで
 
 export class BoundCharmView {
   constructor({ cfg, getPoint, loadPortrait, getHero, getAnchor }) {
@@ -17,23 +16,33 @@ export class BoundCharmView {
     this.pending = new Set();
     this.wanted = new Set();
     this.expPopups = [];
+    this.press = 0;        // 自分から押し付けている度合い（0〜1、なめらかに）
+    this.pressKick = 0;    // パルスの瞬間の「ぎゅっ」
+  }
+
+  /** 自分から押し付けている（毎フレーム） */
+  setPressing(on, dt) {
+    this.press = Math.max(0, Math.min(1, this.press + (on ? dt * 3 : -dt * 2.5)));
+    this.pressKick = Math.max(0, this.pressKick - dt * 3);
+  }
+
+  kick() {
+    this.pressKick = 1;
   }
 
   // 拘束中に敵が吸い取った経験値。量が多いほど大きく濃く出す（ref は主人公の必要EXP）
-  addExpPopup(unit, amount, ref = 0, fontFamily = 'sans-serif') {
+  addExpPopup(unit, amount, ref = 0, fontFamily = 'sans-serif', mp = 0, pressing = false) {
     if (!this.entries.has(unit)) return false;
+    if (!(amount > 0) && !(mp > 0)) return false;
     // 拘束中は分かりやすいよう、大きく・長く出す（チャームポイントの絵の真ん中）
     const style = expPopupStyle(amount, ref, { minPx: 44, maxPx: 92, maxRatio: 0.35 });
     style.life *= 1.5;
     const n = this.expPopups.filter((p) => p.unit === unit).length;
     this.expPopups.push({
-      unit, text: `-${Math.max(1, Math.round(amount))} EXP`, sub: '吸われた♡', style, age: 0, life: style.life,
-      font: `900 ${style.size}px ${fontFamily}`, subFont: `900 ${Math.round(style.size * 0.38)}px ${fontFamily}`, jitter: (n % 3 - 1) * 46
+      unit, text: amount > 0 ? `-${Math.max(1, Math.round(amount))} EXP` : `MP -${Math.round(mp)}`, sub: pressing ? '自分から差し出した♡' : amount > 0 && mp > 0 ? `MP -${Math.round(mp)}` : '吸われた♡', style, age: 0, life: style.life,
+      font: `900 ${style.size}px ${fontFamily}`, subFont: `900 ${Math.round(style.size * 0.38)}px ${fontFamily}`,
+      jitter: (n % 3 - 1) * 46 + (Math.random() - 0.5) * 40, jy: (Math.random() - 0.5) * 50
     });
-    const entry = this.entries.get(unit);
-    entry.drained = (entry.drained ?? 0) + amount;
-    entry.drainBeat = 1;
-    entry.font = fontFamily;
     return true;
   }
 
@@ -57,7 +66,7 @@ export class BoundCharmView {
       const side = bindSideOf(unit.tx - hero.tx, unit.ty - hero.ty, hero.dir);
       const points = this.getPoint(unit.speciesId, attr, skillId);
       const canvases = points.map((point) => buildCharmCanvas(img, point, this.cfg, side));
-      this.entries.set(unit, { side, canvases, age: 0 });
+      this.entries.set(unit, { unit, side, canvases, age: 0 });
     } finally {
       this.pending.delete(unit);
     }
@@ -91,7 +100,16 @@ export class BoundCharmView {
     for (const e of this.entries.values()) {
       const a = smooth(Math.min(1, e.age / this.cfg.fadeInSec));
       if (a <= 0) continue;
-      const base = placementFor(e.side, place);
+      const base0 = placementFor(e.side, place);
+      // 押し付けている間は、絵が大きく主人公のほうへ押し寄せる（パルスの瞬間にさらに迫る）
+      const k = this.press * (0.7 + 0.3 * smooth(this.pressKick));
+      const grow = 1 + 0.14 * k + 0.08 * this.pressKick * this.press;
+      const cx0 = base0.x + base0.size / 2;
+      const cy0 = base0.y + base0.size / 2;
+      const size = base0.size * grow;
+      const cx = cx0 + (anchor.x - cx0) * 0.18 * k;
+      const cy = cy0 + (anchor.y - cy0) * 0.18 * k;
+      const base = { x: cx - size / 2, y: cy - size / 2, size };
       e.canvases.forEach((canvas, index) => {
         const spread = (index - (e.canvases.length - 1) / 2) * this.cfg.sizePx * 0.58;
         const horizontal = e.side === 'front' || e.side === 'back';
@@ -100,42 +118,19 @@ export class BoundCharmView {
         g.drawImage(canvas, base.x + (horizontal ? spread : 0), base.y + (horizontal ? 0 : spread), base.size, base.size);
         g.restore();
       });
-      // この子に吸われた経験値の合計（絵の下の帯）
-      if (e.drained > 0) {
-        const cx = base.x + base.size / 2;
-        const cy = Math.max(90, Math.min(B_LABEL_MAX_Y, base.y + base.size * 0.72));
-        const k = e.drainBeat ?? 0;
-        const label = `吸われた経験値  ${Math.round(e.drained)}`;
-        g.save();
-        g.globalAlpha = a;
-        g.translate(cx, cy);
-        g.scale(1 + 0.12 * k, 1 + 0.12 * k);
-        g.font = `900 30px ${e.font ?? 'sans-serif'}`;
-        const w = g.measureText(label).width + 44;
-        g.fillStyle = `rgba(40, 0, 50, ${0.72 + 0.2 * k})`;
-        g.shadowColor = '#b85cff';
-        g.shadowBlur = 12 + 22 * k;
-        g.beginPath();
-        g.roundRect(-w / 2, -24, w, 48, 24);
-        g.fill();
-        g.shadowBlur = 0;
-        g.lineWidth = 3;
-        g.strokeStyle = k > 0.3 ? '#ff9fd0' : '#b77cff';
-        g.stroke();
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillStyle = '#f3dcff';
-        g.fillText(label, 0, 1);
-        g.restore();
-      }
       for (const popup of this.expPopups) {
         if (popup.unit !== e.unit) continue;
         const st = popup.style;
         const t = popup.age / popup.life;
         const popIn = Math.min(1, popup.age / 0.16);
         const pop = (0.5 + 0.5 * popIn) * (1 + (1 - popIn) * 0.5 * st.t);
-        const x = base.x + base.size / 2 + popup.jitter;
-        const y = base.y + base.size / 2 - (1 - Math.pow(1 - t, 2)) * st.rise * 1.4;
+        // チャームポイント（切り抜きの中心）から湧いて、上へ
+        const horizontal = e.side === 'front' || e.side === 'back';
+        const spread0 = -((e.canvases.length - 1) / 2) * this.cfg.sizePx * 0.58;
+        const cx = base.x + base.size / 2 + (horizontal ? spread0 : 0);
+        const cy = base.y + base.size / 2 + (horizontal ? 0 : spread0);
+        const x = Math.max(80, Math.min(1200, cx + popup.jitter));
+        const y = Math.max(70, Math.min(600, cy + popup.jy)) - (1 - Math.pow(1 - t, 2)) * st.rise * 1.4;
         g.save();
         g.translate(x, y);
         g.scale(pop, pop);

@@ -14,8 +14,9 @@ export class CharmTouchView {
    * @param {(id: string) => Array<{attr, cx, cy, zoom}>} o.getPoints
    * @param {object} o.B
    */
-  constructor({ loadPortrait, getPoints, getDrained, B }) {
+  constructor({ loadPortrait, getPoints, getDrained, getChain, B }) {
     this.loadPortrait = loadPortrait;
+    this.getChain = getChain;
     this.getDrained = getDrained;
     this.getPoints = getPoints;
     this.B = B;
@@ -27,6 +28,17 @@ export class CharmTouchView {
     this.hover = null;         // { attr, x, y, r }
     this.time = 0;
     this.touchFlash = 0;
+    this.invite = null;        // 見せつけの誘い { unit, attr, left, screen }
+  }
+
+  /** 見せつけの誘い：その子の一枚絵を出して、見せつけた部位を手招きさせる */
+  inviteFrom(unit, attr, sec, enemyScreen) {
+    this.invite = { unit, attr, left: sec, screen: enemyScreen };
+    this.hide();
+  }
+
+  invitedAttr() {
+    return this.invite && this.invite.unit === this.unit ? this.invite.attr : null;
   }
 
   image(speciesId) {
@@ -68,8 +80,19 @@ export class CharmTouchView {
     this.time += dt;
     this.touchFlash = Math.max(0, this.touchFlash - dt);
     const overPanel = this.contains(pointer.x, pointer.y);
+    if (this.invite) {
+      this.invite.left -= dt;
+      if (this.invite.left <= 0 && !overPanel) {
+        if (this.unit === this.invite.unit) this.hide();
+        this.invite = null;
+      }
+    }
     if (!enabled) {
       this.hide();
+    } else if (this.invite && this.unit !== this.invite.unit) {
+      this.show(this.invite.unit, this.invite.screen);   // 誘い：見つめていなくても出る
+    } else if (this.invite && this.unit === this.invite.unit) {
+      this.away = 0;
     } else if (!this.unit) {
       if (gazed && gazeTarget === gazed && gazeSec >= C.showSec) this.show(gazed, enemyScreen);
     } else if (gazed === this.unit || overPanel) {
@@ -175,8 +198,42 @@ export class CharmTouchView {
     g.roundRect(r.x, r.y, r.w, r.h, 12);
     g.stroke();
     // チャームポイント：かすかに脈打つ印。カーソルを合わせると大きく光る
+    const invited = this.invitedAttr();
     for (const z of this.zones()) {
       const hot = this.hover?.attr === z.attr;
+      if (invited === z.attr && !hot) {
+        // 手招き：脈打つ輪が、外から吸い込まれるように縮む
+        const ph = (t * 1.6) % 1;
+        g.save();
+        g.lineWidth = 3;
+        g.strokeStyle = `rgba(255, 45, 134, ${0.9 * (1 - ph)})`;
+        g.shadowColor = '#ff2d86';
+        g.shadowBlur = 18;
+        g.beginPath();
+        g.arc(z.x, z.y, z.r * (1.8 - 0.8 * ph), 0, Math.PI * 2);
+        g.stroke();
+        // 部位そのものも、甘く光って脈打つ
+        const glow = g.createRadialGradient(z.x, z.y, 2, z.x, z.y, z.r * 1.1);
+        glow.addColorStop(0, `rgba(255, 79, 163, ${0.35 + 0.25 * beat})`);
+        glow.addColorStop(1, 'rgba(255, 79, 163, 0)');
+        g.fillStyle = glow;
+        g.beginPath();
+        g.arc(z.x, z.y, z.r * 1.1, 0, Math.PI * 2);
+        g.fill();
+        g.lineWidth = 4;
+        g.strokeStyle = '#ff2d86';
+        g.beginPath();
+        g.arc(z.x, z.y, z.r, 0, Math.PI * 2);
+        g.stroke();
+        g.font = `bold 18px ${fontFamily}`;
+        g.textAlign = 'center';
+        g.lineWidth = 4;
+        g.strokeStyle = 'rgba(40, 0, 25, 0.9)';
+        g.strokeText('触って……？♡', z.x, Math.max(r.y + 20, z.y - z.r - 10));
+        g.fillStyle = '#ff9fd0';
+        g.fillText('触って……？♡', z.x, Math.max(r.y + 20, z.y - z.r - 10));
+        g.restore();
+      }
       g.save();
       g.lineWidth = hot ? 4 : 2;
       g.strokeStyle = hot ? '#ff2d86' : `rgba(255, 180, 220, ${0.25 + 0.25 * beat})`;
@@ -210,7 +267,16 @@ export class CharmTouchView {
       g.fillStyle = '#d7b5ff';
       g.fillText(`あなたから吸った経験値  ${drained}`, r.x + r.w / 2, r.y + 18);
     }
-    const hint = this.hover ? `${labelOf(this.hover.attr)}に……触れたい（クリック）` : '目が、離せない……';
+    const chainN = this.getChain?.() ?? 0;
+    if (invited && chainN > 0) {
+      g.font = `bold 13px ${fontFamily}`;
+      g.strokeText(`誘いの連鎖 ${chainN}`, r.x + r.w / 2, r.y + 38);
+      g.fillStyle = '#ff9fd0';
+      g.fillText(`誘いの連鎖 ${chainN}`, r.x + r.w / 2, r.y + 38);
+    }
+    const hint = this.hover
+      ? (invited === this.hover.attr ? `誘いに乗って、${labelOf(this.hover.attr)}に触れる……（クリック・代償大）` : `${labelOf(this.hover.attr)}に……触れたい（クリック）`)
+      : invited ? `${labelOf(invited)}を、見せつけられている……` : '目が、離せない……';
     g.font = `bold ${this.hover ? 15 : 13}px ${fontFamily}`;
     g.strokeText(hint, r.x + r.w / 2, r.y + r.h + 24);
     g.fillStyle = this.hover ? '#ff4fa3' : '#ffd6ec';

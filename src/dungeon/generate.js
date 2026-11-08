@@ -40,6 +40,18 @@ export function speciesPicker(floor, B, enemySpawnWeights = {}) {
       }
       return weighted.at(-1)?.species;
     },
+    // 同じ階でもう出た種族は出にくくする（used: 種族 → 回数）
+    pickVaried(rnd, used = {}) {
+      const pen = D.repeatPenalty ?? 1;
+      const ws = weighted.map((e) => ({ species: e.species, weight: e.weight * Math.pow(pen, used[e.species] ?? 0) }));
+      const t = ws.reduce((sum, e) => sum + e.weight, 0);
+      let roll = rnd() * t;
+      for (const e of ws) {
+        roll -= e.weight;
+        if (roll < 0) return e.species;
+      }
+      return ws.at(-1)?.species;
+    },
     // 群れの仲間を選ぶ：B.dungeon.relatedPackChance の確率で、群れの頭と関連のある種族（同じまとまり）から
     pickRelated(leaderSpecies, rnd, chance) {
       const allowed = new Set(weighted.map((e) => e.species));
@@ -50,7 +62,7 @@ export function speciesPicker(floor, B, enemySpawnWeights = {}) {
   };
 }
 
-export function generateFloor(seed, floor, B, enemySpawnWeights = {}) {
+export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = {}) {
   const D = B.dungeon;
   const w = D.width;
   const h = D.height;
@@ -154,21 +166,47 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}) {
   const species = speciesPicker(floor, B, enemySpawnWeights);
   const pickSpecies = () => species.pick(rnd);
   const taken = new Set();
+  // 前の階に出た種族も、少し出にくい（重みは repeatPenalty の回数ぶん。runRepeatPenalty で弱める）
+  const used = {};
+  for (const [sp, n] of Object.entries(runUsed)) used[sp] = n * Math.log(D.runRepeatPenalty ?? 0.5) / Math.log(D.repeatPenalty ?? 0.2);
+  const leaders = [];
+  // 群れどうしを離す。離れた場所が無ければ、少しずつ条件をゆるめる
+  const farFromPacks = (c, gap) => leaders.every((l) => Math.max(Math.abs(c.x - l.x), Math.abs(c.y - l.y)) >= gap);
   while (species.total > 0 && enemySpawns.length < count && spawnPool.length > 0) {
-    const leader = spawnPool.splice(ri(0, spawnPool.length - 1), 1)[0];
+    let gap = D.packSpread ?? 0;
+    let options = spawnPool.filter((c) => farFromPacks(c, gap));
+    while (!options.length && gap > 2) {
+      gap -= 2;
+      options = spawnPool.filter((c) => farFromPacks(c, gap));
+    }
+    if (!options.length) options = spawnPool;
+    const leader = options[ri(0, options.length - 1)];
+    spawnPool.splice(spawnPool.indexOf(leader), 1);
     if (taken.has(leader.y * w + leader.x)) continue;
+    leaders.push(leader);
     const pack = [leader];
     const size = Math.min(count - enemySpawns.length, ri(D.packSize.min, D.packSize.max));
     const near = spawnPool.filter((c) => Math.max(Math.abs(c.x - leader.x), Math.abs(c.y - leader.y)) <= D.packRadius);
-    while (pack.length < size && near.length > 0) pack.push(near.splice(ri(0, near.length - 1), 1)[0]);
-    // 群れの頭を選び、仲間は関連のある敵が多くなるようにする（連携攻撃・絆のこすり合わせが起きやすい）
+    while (pack.length < size && near.length > 0) {
+      const c = near.splice(ri(0, near.length - 1), 1)[0];
+      spawnPool.splice(spawnPool.indexOf(c), 1);
+      pack.push(c);
+    }
+    // 群れの頭は、同じ階でまだ出ていない種族が出やすい。仲間は同じ種族か、関連のある敵が多い（こすり合わせ・連携が起きやすい）
     let packLeader = null;
     for (const c of pack) {
       const key = c.y * w + c.x;
       if (taken.has(key)) continue;
       taken.add(key);
-      const sp = packLeader ? species.pickRelated(packLeader, rnd, D.relatedPackChance ?? 0) : pickSpecies();
+      let sp;
+      if (!packLeader) sp = species.pickVaried(rnd, used);
+      else if (rnd() < (D.samePackChance ?? 0)) sp = packLeader;
+      else {
+        sp = species.pickRelated(packLeader, rnd, D.relatedPackChance ?? 0);
+        if (sp !== packLeader && (used[sp] ?? 0) >= 1 && rnd() < 0.6) sp = species.pickVaried(rnd, used);
+      }
       packLeader ??= sp;
+      used[sp] = (used[sp] ?? 0) + 1;
       enemySpawns.push({ x: c.x, y: c.y, species: sp });
     }
   }

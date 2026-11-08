@@ -154,10 +154,10 @@ export class EnemyChoiceView {
     const speech = el('div');
     style(speech, {
       position: 'relative', width: 'min(820px, 100%)', padding: '30px 26px 16px', boxSizing: 'border-box',
-      background: 'linear-gradient(180deg, rgba(40, 10, 40, .82), rgba(18, 6, 28, .82))',
+      background: 'linear-gradient(180deg, rgba(40, 10, 40, .5), rgba(18, 6, 28, .42))',   // 後ろの一枚絵が透けて見えるように
       border: `2px solid ${main}`, borderRadius: '18px',
       boxShadow: `0 12px 38px rgba(0, 0, 0, .45), 0 0 26px ${main}66, inset 0 0 22px ${main}22`,
-      backdropFilter: 'blur(7px)',
+      backdropFilter: 'blur(1.5px)',
       transform: 'translateY(-24px)', opacity: '0', transition: 'transform .45s cubic-bezier(.2,1.4,.4,1), opacity .35s ease'
     });
     // 技名のリボン
@@ -268,12 +268,19 @@ export class EnemyChoiceView {
       return;
     }
     const reduced = this.isReduced();
-    const enter = 1.14 - 0.14 * easeOut(entry.elapsed / 0.7);
-    const creep = 0.04 * Math.min(1, entry.elapsed / this.cfg.timeoutSec);
-    const beat = reduced ? 0 : 0.008 * this.beatEnvelope(entry);
-    const after = entry.answer && entry.answer !== 'resist' ? 0.08 * easeOut(entry.answerAge / 0.5) : 0;
+    const enter = 1.05 - 0.05 * easeOut(entry.elapsed / 0.7);
+    const creep = 0.02 * Math.min(1, entry.elapsed / this.cfg.timeoutSec);
+    const beat = reduced ? 0 : 0.006 * this.beatEnvelope(entry);
+    const after = entry.answer && entry.answer !== 'resist' ? 0.05 * easeOut(entry.answerAge / 0.5) : 0;
     const zoom = (reduced ? 1 : enter) + creep + beat + after;
-    const scale = Math.max(width / image.width, height / image.height) * zoom;
+    // 背景：同じ絵を画面いっぱいに広げて、ぼかして暗くする
+    const cover = Math.max(width / image.width, height / image.height) * 1.08;
+    g.save();
+    g.filter = 'blur(18px) brightness(0.55) saturate(1.2)';
+    g.drawImage(image, (width - image.width * cover) / 2, (height - image.height * cover) / 2, image.width * cover, image.height * cover);
+    g.restore();
+    // 本体：全身が見えるように、画面に収める（上下の文字・ボタンの分だけ少し余白を取る）
+    const scale = Math.min(width / image.width, (height * 0.98) / image.height) * zoom;
     const w = image.width * scale;
     const h = image.height * scale;
     g.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);

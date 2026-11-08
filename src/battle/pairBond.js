@@ -10,6 +10,8 @@ import { charmAttrsOf } from '../data/charmAttrs.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { sharedGroup, ENEMY_GROUPS } from '../data/enemyGroups.js';
 import { conditionOfRace } from './economy.js';
+import { getMarkScore, markTier, recordMarkEvent } from './learning.js';
+import { memoryOf } from './enemyMemory.js';
 
 // 部位の組み合わせごとの見せ方
 const RUB = {
@@ -21,6 +23,35 @@ const RUB = {
 };
 
 export const pairKey = (a, b) => [a, b].sort().join('|');
+
+// 弱点を教え合う声 [教える側, 聞く側]
+const WEAK_LINES = {
+  mouth: [['ねえ知ってる？ あの人、唇がすっごく弱いの♡', 'うん、キスしたらすぐ力抜けちゃうよね♡ 次はいっしょに塞いじゃお'],
+    ['あの人ね、ちゅーってされると何でも言うこと聞くんだよ', 'へえ……♡ じゃあ、わたしも試してみよっと']],
+  bust: [['あの人、胸に顔うずめさせると、もう動けなくなるの♡', 'わかる～♡ むにゅってすると、目がとろんってなるよね'],
+    ['胸、押し付けるだけでいいんだって。簡単でしょ？', 'ふふ、いいこと聞いちゃった♡']],
+  hand: [['手、にぎってあげるとね、ぜんぜん抵抗しなくなるの', 'へえ……恋人つなぎしたら、もっとかな？♡'],
+    ['指先なでるだけで、ぞくぞくしてるの♡ かわいいよ', 'じゃあ次は、指からめてあげよっと']],
+  hip: [['あの人、お尻押し付けられるの弱いんだよ♡', '知ってる♡ ぐりぐりしたら、すぐ腰くだけちゃうの'],
+    ['お尻で座ってあげると、もうおとなしくなるの', 'いいなぁ……わたしもやってみよっと♡']],
+  foot: [['脚でぎゅってするとね、すぐ降参するの♡', 'ふふ、太ももで挟んだら、もう逃げられないもんね'],
+    ['足でふみふみしてあげると、喜んじゃうんだよ', 'うわぁ……♡ じゃあ今度、踏んであげよっと']]
+};
+// なめた擦り付け：見入るほど甘く、見下してくる
+const MOCK_LINES = [
+  'ほら、止めないの？ ……見てるだけなんだ♡',
+  'ふふ、目が離せないんだ？ 攻撃すればいいのに',
+  'こんなに近くで見せてあげてるのに、何もしないんだ♡ カモくん',
+  '見てるだけで、吸われちゃってるよ？ ……かわいい',
+  'もう止める気ないでしょ♡ ずーっと見てて？'
+];
+
+// カモの噂
+const KAMO_RUMOR = [
+  'あの人ね、カモだよ♡ 言えば何でもくれるの',
+  'ちょっと甘えたら、すぐ負けてくれるんだから♡',
+  '何回負かしても、また来てくれるの。最高のカモでしょ？'
+];
 
 // こすり合わせ中の二人の声（進み具合で選ぶ。後ろほど甘い）
 const PAIR_LINES = {
@@ -112,10 +143,12 @@ export class PairBonds {
         if (a === b || a.id > b.id) continue;
         if (chebyshev(a.tx, a.ty, b.tx, b.ty) !== 1) continue;
         if ((a.bondDoneWith ?? []).includes(b.id)) continue;
-        const related = sharedGroup(a.speciesId, b.speciesId) ? this.B.relatedMul : 1;
+        // 同じ子どうしが、いちばん始めやすい。違う子どうしは、関連・同じ部位なら少し、それ以外は起こりにくい
         const [x, y] = rubAttrsOf(a.speciesId, b.speciesId);
-        const same = x === y ? this.B.sameAttrMul : 1;
-        const chance = (c.bound ? this.B.bindStartChance : this.B.startChance) * chanceScale * related * same;
+        const mul = a.speciesId === b.speciesId ? this.B.sameSpeciesMul
+          : sharedGroup(a.speciesId, b.speciesId) ? this.B.relatedMul
+            : x === y ? this.B.sameAttrMul : this.B.otherMul;
+        const chance = (c.bound ? this.B.bindStartChance : this.B.startChance) * chanceScale * mul;
         if (Math.random() >= chance) continue;
         return this.start(a, b);
       }
@@ -123,14 +156,15 @@ export class PairBonds {
     return null;
   }
 
-  start(a, b) {
+  start(a, b, opts = {}) {
     const c = this.combat;
     const attrs = rubAttrsOf(a.speciesId, b.speciesId);
     const known = c.p.pairBonds?.[pairKey(a.speciesId, b.speciesId)]?.completed ?? 0;
+    const twin = a.speciesId === b.speciesId;
     const pair = {
-      a, b, attrs, elapsed: 0, stage: 0, pulse: 0,
-      // 前に絆を結んだことのある二人は、慣れていて早い
-      speed: 1 + Math.min(this.B.familiarSpeedCap, known * this.B.familiarSpeedPerBond)
+      a, b, attrs, elapsed: 0, stage: 0, pulse: 0, twin, mock: Boolean(opts.mock), mockStacks: 0,
+      // 前に絆を結んだことのある二人は、慣れていて早い。同じ子どうしは、もっと早い
+      speed: (1 + Math.min(this.B.familiarSpeedCap, known * this.B.familiarSpeedPerBond)) * (twin ? this.B.twinSpeedMul : 1)
     };
     a.bonding = pair;
     b.bonding = pair;
@@ -145,7 +179,14 @@ export class PairBonds {
     const ta = c.theme(a);
     const tb = c.theme(b);
     c.fx({ type: 'glyph', x: mid.x, y: mid.y + 46, style: 'heart', color: ta.main, sub: tb.main, r: 56, life: 1.6, spin: 1 });
-    c.fx({ type: 'callout', x: mid.x, y: mid.y - 96, text: known ? 'また、しよ……？♡' : 'ねぇ……しよ？♡', color: ta.main, size: 22, life: 1.4 });
+    c.fx({ type: 'callout', x: mid.x, y: mid.y - 96, text: pair.mock ? 'ねえ、目の前でしちゃお♡ どうせ止めないし' : twin ? 'わたしどうし……ぴったり重なるね♡' : known ? 'また、しよ……？♡' : 'ねぇ……しよ？♡', color: ta.main, size: 22, life: 1.4 });
+    if (pair.mock) {
+      // なめられている：攻撃すればすぐやめさせられる、と分かるように
+      const hb = c.body(c.exp.hero);
+      c.fx({ type: 'callout', delay: 0.6, x: hb.x, y: c.head(c.exp.hero).y - 80, text: '（目の前で……なめられている。攻撃すれば、やめさせられる）', color: '#ffd6ec', size: 15, life: 2.4 });
+      c.emit('log', 'mockRub', { a: a.name, b: b.name });
+      c.later(1.2, () => { if (this.active.includes(pair)) c.speak(b, MOCK_LINES[0]); });
+    }
     c.later(0.8, () => {
       if (!this.active.includes(pair)) return;
       c.fx({ type: 'callout', x: mid.x, y: mid.y - 96, text: 'いいよ……♡', color: tb.main, size: 22, life: 1.4 });
@@ -196,6 +237,121 @@ export class PairBonds {
     }
   }
 
+  // 4 秒ごとの「ぐっ」：見えていれば、見ているだけで MP と経験値が二人へ流れ込む。まわりの敵にも熱が伝わる
+  watchDrain(pair, k) {
+    const c = this.combat;
+    const W = this.B;
+    if (c.bound || c.defeated) return;
+    const seen = c.exp.map.isVisible(pair.a.tx, pair.a.ty) || c.exp.map.isVisible(pair.b.tx, pair.b.ty);
+    if (!seen) return;
+    const hero = c.exp.hero;
+    const hb = c.body(hero);
+    const hy = c.head(hero).y;
+    const mid = this.mid(pair);
+    const ta = c.theme(pair.a);
+    const tb = c.theme(pair.b);
+    const twin = pair.twin ? W.twinMul : 1;
+    // なめた擦り付け：目の前で見入るほど、吸われる量が増えていく
+    const MK = c.B.mockRub;
+    const mock = pair.mock ? MK.drainMul * (1 + MK.stackPerPulse * pair.mockStacks) : 1;
+    if (pair.mock) this.mockPulse(pair);
+    // 押し付けた瞬間の衝撃：画面がピンクに脈打ち、波が主人公まで届く
+    c.fx({ type: 'wash', color: ta.main, alpha: 0.08 + 0.12 * k, mode: 'edge', life: 0.6, inSec: 0.05 });
+    c.fx({ type: 'ring', x: mid.x, y: mid.y - 20, r: 80 + 80 * k, color: tb.main, width: 4, alpha: 0.5, life: 0.8 });
+    if (pair.twin) c.fx({ type: 'callout', x: mid.x, y: mid.y - 150, text: '双子の共鳴♡', color: ta.main, size: 18, life: 1.0 });
+    const hs = c.hs;
+    const mp = Math.min(hs.mp, Math.round(hs.maxMp * W.watchMpRate * (1 + k) * twin * mock));
+    hs.mp -= mp;
+    const res = c.drainHeroExp(W.watchExpRate * (1 + k) * twin * mock);
+    if (mp + res.lost > 0) {
+      c.fx({ type: 'flow', from: { x: hb.x, y: hy + 6 }, to: { x: mid.x, y: mid.y - 30 }, shapes: ['heart', 'heartLine', 'dot'], colors: [ta.main, tb.main, '#b85cff'], count: 10 + Math.round(10 * k), size: [4, 8], life: 0.8, glow: true });
+      if (res.lost > 0) c.fx({ type: 'damage', delay: 0.3, x: hb.x, y: hy - 30, text: `EXP -${res.lost}`, style: 'exp' });
+      else if (mp > 0) c.fx({ type: 'damage', delay: 0.3, x: hb.x, y: hy - 30, text: `MP -${mp}`, style: 'mp' });
+      for (const u of [pair.a, pair.b]) c.later(0.6, () => c.gainDrainExperience(u, (mp + res.lost) / 2));
+    }
+    // 熱の伝染：まわりの敵も火照って、主人公のもとへ寄ってくる
+    let heated = 0;
+    for (const u of c.exp.units) {
+      if (u.kind !== 'enemy' || u === pair.a || u === pair.b || u.lured) continue;
+      if (Math.min(chebyshev(u.tx, u.ty, pair.a.tx, pair.a.ty), chebyshev(u.tx, u.ty, pair.b.tx, pair.b.ty)) > W.heatRange) continue;
+      u.lured = true;
+      heated += 1;
+      c.fx({ type: 'burst', x: c.body(u).x, y: c.head(u).y, shapes: ['heart'], colors: [c.theme(u).main], count: 6, speed: [40, 100], size: [4, 7], life: 0.7, gravity: -40 });
+    }
+    if (heated && !pair.heatTold) {
+      pair.heatTold = true;
+      c.fx({ type: 'callout', x: hb.x, y: hy - 70, text: '（まわりの子まで、火照ってきた……）', color: '#ff9fd0', size: 18, life: 1.6 });
+      c.emit('log', 'pairHeat', { a: pair.a.name, b: pair.b.name, n: heated });
+    }
+  }
+
+  // なめた擦り付けの4秒ごと：見入るほど深くはまっていく
+  mockPulse(pair) {
+    const c = this.combat;
+    const MK = c.B.mockRub;
+    pair.mockStacks += 1;
+    const hero = c.exp.hero;
+    const hb = c.body(hero);
+    const hy = c.head(hero).y;
+    const mid = this.mid(pair);
+    for (const u of [pair.a, pair.b]) {
+      const condId = conditionOfRace(u.speciesId);
+      if (condId) c.handleEvents(c.conditions.gain(condId, MK.condGain * pair.mockStacks, { floorKey: c.floorKey() }), u, null);
+    }
+    c.handleEvents(c.conditions.addStatus('gazeLocked', 2), pair.a, null);
+    c.fx({ type: 'callout', x: hb.x, y: hy - 70, text: `（見入ってしまう……×${pair.mockStacks}）`, color: '#ff9fd0', size: 16 + 3 * Math.min(4, pair.mockStacks), life: 1.4 });
+    c.fx({ type: 'flow', from: { x: mid.x, y: mid.y - 30 }, to: { x: hb.x, y: hy + 4 }, shapes: ['heart', 'heartLine'], colors: [c.theme(pair.a).main, '#ffd6ec'], count: 8 + 4 * pair.mockStacks, size: [4, 8], life: 0.7, glow: true });
+    const who = pair.mockStacks % 2 ? pair.a : pair.b;
+    c.speak(who, MOCK_LINES[Math.min(MOCK_LINES.length - 1, pair.mockStacks)]);
+    if (pair.mockStacks === MK.stingAt) {
+      c.fx({ type: 'wash', color: '#c2006b', alpha: 0.3, mode: 'edge', life: 1.2 });
+      c.fx({ type: 'callout', delay: 0.4, x: hb.x, y: hy - 110, text: '止められたのに、見入ってしまった……', color: '#ff2d86', size: 22, life: 1.8 });
+      c.fallSting(0.8);
+      // カモだと、もっと確信される
+      c.emit('learning', recordMarkEvent(c.p, pair.a.speciesId, 'beatenDown', c.B));
+      c.emit('learning', recordMarkEvent(c.p, pair.b.speciesId, 'beatenDown', c.B));
+    }
+  }
+
+  // 主人公の弱点（いちばん耐性の低い部位）と、「カモ」だという噂を教え合う。二人とも、その部位を責める技が強くなる（永続）
+  shareWeakness(pair) {
+    const c = this.combat;
+    const W = this.B;
+    const attrs = ['mouth', 'bust', 'hand', 'hip', 'foot'];
+    const attr = attrs.reduce((best, a) => (c.eco.resistanceOf(a) < c.eco.resistanceOf(best) ? a : best), attrs[0]);
+    const label = ATTRS[attr]?.label ?? attr;
+    let learned = false;
+    for (const u of [pair.a, pair.b]) {
+      const m = memoryOf(c.p, u.speciesId);
+      m.weakShared ??= {};
+      if ((m.weakShared[attr] ?? 0) < W.weakShareMax) {
+        m.weakShared[attr] = (m.weakShared[attr] ?? 0) + 1;
+        learned = true;
+      }
+    }
+    pair.sharedAttr = attr;
+    pair.sharedAge = 0;
+    const [teller, listener] = Math.random() < 0.5 ? [pair.a, pair.b] : [pair.b, pair.a];
+    const lines = WEAK_LINES[attr] ?? WEAK_LINES.mouth;
+    const pick = lines[Math.floor(Math.random() * lines.length)];
+    c.later(0.3, () => { if (c.exp.units.includes(teller)) c.speak(teller, pick[0]); });
+    c.later(1.6, () => { if (c.exp.units.includes(listener)) c.speak(listener, pick[1]); });
+    // カモの噂：カモ度の高い子が、もう一人に教える
+    const sa = getMarkScore(c.p, pair.a.speciesId);
+    const sb = getMarkScore(c.p, pair.b.speciesId);
+    const [hi, lo] = sa >= sb ? [pair.a, pair.b] : [pair.b, pair.a];
+    if (markTier(Math.max(sa, sb), c.B) !== 'stranger' && pair.a.speciesId !== pair.b.speciesId) {
+      c.emit('learning', recordMarkEvent(c.p, lo.speciesId, 'beatenDown', c.B));
+      c.later(2.8, () => { if (c.exp.units.includes(hi)) c.speak(hi, KAMO_RUMOR[Math.floor(Math.random() * KAMO_RUMOR.length)]); });
+      c.emit('log', 'kamoRumor', { a: hi.name, b: lo.name });
+    }
+    const mid = this.mid(pair);
+    c.fx({ type: 'callout', x: mid.x, y: mid.y - 130, text: `弱点「${label}」を教え合っている……`, color: '#ff4fa3', size: 18, life: 2.0, rise: 8 });
+    c.fx({ type: 'flow', from: { x: mid.x, y: mid.y - 60 }, to: c.head(c.exp.hero), shapes: ['heartLine', 'dot'], colors: ['#ff4fa3', '#ffd6ec'], count: 8, size: [3, 6], life: 0.8 });
+    if (learned) c.emit('log', 'weakShared', { a: pair.a.name, b: pair.b.name, attr: label });
+    c.emit('persist');
+  }
+
   progress(pair) {
     return Math.min(1, pair.elapsed / this.B.durationSec);
   }
@@ -230,6 +386,10 @@ export class PairBonds {
       const who = Math.random() < 0.5 ? pair.a : pair.b;
       c.speak(who, lines[Math.min(lines.length - 1, Math.floor(k * lines.length))]);
     }
+    // 見せつけの吸収・熱の伝染・強い演出
+    this.watchDrain(pair, k);
+    // こすり合わせながら、主人公の弱点を教え合う
+    if (Math.random() < this.B.weakShareChance) this.shareWeakness(pair);
     // 見せつけられて、目が離せない
     if (!c.bound) {
       for (const u of [pair.a, pair.b]) {
@@ -254,14 +414,15 @@ export class PairBonds {
     const ta = c.theme(a);
     if (stage === 1) {
       // 能力上昇：その場でレベルが上がり、技が強くなる
+      const gain = Math.round(B.levelGain * (pair.twin ? B.twinMul : 1));
       for (const u of [a, b]) {
-        u.level += B.levelGain;
-        u.maxHp += c.B.enemy.hpPerLevel * B.levelGain;
-        u.hp = Math.min(u.maxHp, u.hp + c.B.enemy.hpPerLevel * B.levelGain);
-        u.bondPower = Math.max(u.bondPower ?? 1, B.powerMul);
+        u.level += gain;
+        u.maxHp += c.B.enemy.hpPerLevel * gain;
+        u.hp = Math.min(u.maxHp, u.hp + c.B.enemy.hpPerLevel * gain);
+        u.bondPower = Math.max(u.bondPower ?? 1, B.powerMul * (pair.twin ? 1.1 : 1));
       }
-      c.emit('log', 'pairStage1', { a: a.name, b: b.name, gain: B.levelGain });
-      c.fx({ type: 'callout', x: mid.x, y: mid.y - 110, text: `能力上昇 Lv+${B.levelGain}♡`, color: ta.main, size: 22, life: 1.5 });
+      c.emit('log', 'pairStage1', { a: a.name, b: b.name, gain });
+      c.fx({ type: 'callout', x: mid.x, y: mid.y - 110, text: `能力上昇 Lv+${gain}♡`, color: ta.main, size: 22, life: 1.5 });
     } else if (stage === 2) {
       // 負け癖の共有（永続）と、こすり合わせた部位の技の強化
       const byRace = c.p.debuffs.loseHabit.byRace;
@@ -296,6 +457,15 @@ export class PairBonds {
       u.bondPartner = partner;
       u.bondAttrs = pair.attrs;
       u.bondPower = Math.max(u.bondPower ?? 1, this.B.completePowerMul);
+    }
+    // 双子の共鳴：同じ子どうしで絆を結ぶと、その種族の吸い方が永続でうまくなる
+    if (pair.twin) {
+      const m = memoryOf(c.p, a.speciesId);
+      if ((m.twinBonds ?? 0) < this.B.twinResonanceMax) {
+        m.twinBonds = (m.twinBonds ?? 0) + 1;
+        c.emit('log', 'twinResonance', { name: a.name, n: m.twinBonds });
+        c.later(2.0, () => c.fx({ type: 'callout', x: this.mid(pair).x, y: this.mid(pair).y - 170, text: `双子の共鳴 ${m.twinBonds}段：吸い方がうまくなった`, color: c.theme(a).main, size: 18, life: 2.0 }));
+      }
     }
     const key = pairKey(a.speciesId, b.speciesId);
     c.p.pairBonds ??= {};
@@ -338,7 +508,7 @@ export class PairBonds {
     if (reason === 'interrupted') {
       const mid = this.mid(pair);
       c.emit('log', 'pairInterrupted', { a: pair.a.name, b: pair.b.name });
-      c.fx({ type: 'callout', x: mid.x, y: mid.y - 96, text: 'あんっ、じゃましないでよぉ…！', color: c.theme(pair.a).main, size: 18, life: 1.3 });
+      c.fx({ type: 'callout', x: mid.x, y: mid.y - 96, text: pair.mock ? 'あーあ、止められちゃった♡ ……でも、ずっと見てたよね？' : 'あんっ、じゃましないでよぉ…！', color: c.theme(pair.a).main, size: 18, life: 1.5 });
     }
   }
 

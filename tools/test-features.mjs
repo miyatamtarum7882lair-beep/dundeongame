@@ -80,7 +80,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.equal(enemies[0].level, 1 + ups[0].gain);
 }
 
-// 敵どうしの絆：30秒で、能力上昇 → 負け癖の共有 → 完遂（ユナイト攻撃が使える）
+// 敵どうしの絆：durationSec 秒で、能力上昇 → 負け癖の共有 → 完遂（ユナイト攻撃が使える）
 {
   const { combat, save, enemies, logs } = setup([['kitten', 9, 5], ['mikuGirl', 10, 5]]);
   const [a, b] = enemies;
@@ -88,7 +88,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   const pair = combat.bonds.start(a, b);
   assert.deepEqual(pair.attrs, ['mouth', 'mouth'], '口どうしはキス');
   for (let t = 0; t < B.pairBond.stages[0] + 0.5; t += 0.5) combat.bonds.update(0.5);
-  assert.equal(a.level, 1 + B.pairBond.levelGain, '能力上昇');
+  assert.ok(a.level >= 1 + B.pairBond.levelGain, '能力上昇（見せつけの吸収で、さらに上がることもある）');
   for (let t = 0; t < 10; t += 0.5) combat.bonds.update(0.5);
   assert.equal(save.persistent.debuffs.loseHabit.byRace.mikuGirl, 3, '負け癖の共有');
   assert.ok(logs.some((l) => l.kind === 'pairShareHabit'));

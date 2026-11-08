@@ -194,9 +194,26 @@ export function flushSave(save) {
 }
 
 // 新しいランの開始時に呼ぶ
+// 冒険の終わり（敗北・クリア）。主人公のレベル・経験値・最大HP/MP・所持金は引き継ぐ（吸われた分はそのまま）。
+// 敵の種族レベルは戻る（累計で吸った経験値・負け癖・記憶などは残る）
 export function resetRun(save) {
+  const prev = save.currentRun;
   save.currentRun = structuredClone(saveSchema.currentRun);
-  save.currentRun.hero = newRunHero(save.persistent, B.battle.levelUp);
+  if (prev?.hero && Number.isFinite(prev.hero.level)) {
+    const hero = save.currentRun.hero;
+    hero.level = prev.hero.level;
+    hero.exp = prev.hero.exp ?? 0;
+    hero.hpLevel = prev.hero.hpLevel ?? prev.hero.level;
+    hero.maxHp = prev.hero.maxHp;
+    hero.maxMp = Math.max(1, prev.hero.maxMp - (prev.hero.tempMaxMp ?? 0));   // 夢の上乗せは、その冒険だけ
+    hero.weapon = prev.hero.weapon ?? hero.weapon;
+    hero.hp = hero.maxHp;
+    hero.mp = hero.maxMp;
+    save.currentRun.gold = prev.gold ?? 0;
+  } else {
+    save.currentRun.hero = newRunHero(save.persistent, B.battle.levelUp);
+  }
+  save.persistent.enemyLevels = {};
 }
 
 // バックアップ用

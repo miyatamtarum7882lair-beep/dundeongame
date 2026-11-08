@@ -238,6 +238,10 @@ export const STATUSES = {
   feinted: { name: '目移り', color: '#ffb3d9', mult: { evade: 0.5 } },
   // マウスで敵を見つめ続けた（gaze.js）。見つめている間は切れない
   gazeLocked: { name: '目が離せない', color: '#ff6fb8', mult: { evade: 0.7, drainTaken: 1.1 } },
+  // 同じ部位を何人もに責められた余韻（二重責めなど）
+  doubleSoaked: { name: '重ね責めの余韻', color: '#ff2d86', mult: { evade: 0.7, drainTaken: 1.15 } },
+  handLed: { name: '指絡めの契り', color: '#ffb36b', mult: {} },     // 攻撃のたびに、チャームポイントへ触れてしまう
+  footTamed: { name: '踏みしだきの躾け', color: '#c58bff', mult: {} }, // 歩くたびに、足がもつれる
   tempted: { name: '誘惑受容', color: '#ff4fa3', mult: { drainTaken: 1.3, escapeNeed: 1.25 }, consumeOnBind: true },
 
   // ---- 前半9体 ----

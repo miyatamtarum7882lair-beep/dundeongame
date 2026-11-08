@@ -227,6 +227,18 @@ export function openTitleDebugPanel({ save, B, onClose }) {
   const description = make('p', '未調整の敵は階層別の標準頻度です。調整するとその階でも指定値で出現し、0%で停止します。');
   Object.assign(description.style, { margin: '0 0 6px', color: '#cbbbd0', fontSize: '13px' });
   frequency.append(description);
+  // 調整した頻度をすべて消して、標準（階ごとの重み）に戻す
+  const overridden = Object.keys(options.enemySpawnWeights ?? {}).length;
+  const resetFreq = make('button', overridden ? `出現頻度の調整をすべて戻す（${overridden}体ぶん調整中）` : '出現頻度は標準のまま');
+  resetFreq.type = 'button';
+  Object.assign(resetFreq.style, { margin: '4px 0 8px', padding: '6px 10px', cursor: 'pointer' });
+  resetFreq.disabled = !overridden;
+  resetFreq.addEventListener('click', () => {
+    options.enemySpawnWeights = {};
+    resetFreq.textContent = '標準に戻しました（開き直すと反映）';
+    resetFreq.disabled = true;
+  });
+  frequency.append(resetFreq);
   for (const enemyId of B.dungeon.enemySpecies) {
     const enemy = ENEMIES.find((entry) => entry.id === enemyId);
     if (!enemy) continue;

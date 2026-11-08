@@ -169,19 +169,20 @@ const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
   assert.equal(ctl.isAfterglow(), false);
 }
 
-// 11. 開始時に最大HPの30%を固定ドレインする。毎秒のHPドレインは無い
+// 11. 開始時に最大HPの一定割合（startHpLossRate）を固定ドレインする。毎秒のHPドレインは無い
 {
   const { ctl, state } = make({ hp: 100, maxHp: 100 });
   ctl.tryStart({ bound: true, mp: 0 });
-  assert.equal(state.hp, 70);
-  assert.equal(find(state, 'climaxStart')[0][1].hpLoss, 30);
+  const loss = Math.round(100 * B.climax.startHpLossRate);
+  assert.equal(state.hp, 100 - loss);
+  assert.equal(find(state, 'climaxStart')[0][1].hpLoss, loss);
   ctl.update(100);
   assert.equal(find(state, 'loseHp').length, 1, 'HP is drained only once at start');
 }
 
-// 12. 現在HPが30%以下なら開始と同時に敗北（絶頂回数は増えない）
+// 12. 現在HPが開始時の減少量以下なら、開始と同時に敗北（絶頂回数は増えない）
 {
-  const { ctl, state } = make({ hp: 30, maxHp: 100 });
+  const { ctl, state } = make({ hp: Math.round(100 * B.climax.startHpLossRate), maxHp: 100 });
   assert.equal(ctl.tryStart({ bound: true, mp: 0 }), true);
   assert.equal(state.hp, 0);
   assert.equal(find(state, 'defeat').length, 1);

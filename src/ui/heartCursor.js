@@ -15,11 +15,39 @@ function heartPath(g, cx, cy, s) {
   g.closePath();
 }
 
-/** 大きなハートを1枚描く。beat は 0〜1（脈の膨らみ） */
-export function drawHeartCursor(g, beat, size = SIZE) {
+/** 大きなハートを1枚描く。beat は 0〜1（脈の膨らみ）。fill を渡すと、下から fill（0〜1）まで満ちていくハートにする */
+export function drawHeartCursor(g, beat, size = SIZE, fill = null) {
   const c = size / 2;
   const s = size * 0.36 * (1 + 0.1 * beat);
   g.clearRect(0, 0, size, size);
+  if (fill !== null && fill < 1) {
+    // 押し付けのハート：空のハートの輪郭に、下から満ちていく
+    g.save();
+    heartPath(g, c, c + 1, s);
+    g.fillStyle = 'rgba(40, 0, 30, 0.55)';
+    g.fill();
+    g.save();
+    g.clip();
+    const top = c + 1 + s * 0.9;
+    const h = s * 1.95 * fill;
+    const grad = g.createLinearGradient(0, top, 0, top - h);
+    grad.addColorStop(0, '#c2006b');
+    grad.addColorStop(1, '#ff4fa3');
+    g.fillStyle = grad;
+    g.fillRect(0, top - h, size, h);
+    // 満ちた面が、とろりと揺れる
+    g.fillStyle = 'rgba(255, 214, 236, 0.7)';
+    g.fillRect(0, top - h - 1.5, size, 2);
+    g.restore();
+    g.lineWidth = 2.5;
+    g.strokeStyle = `rgba(255, 79, 163, ${0.7 + 0.3 * beat})`;
+    g.shadowColor = '#ff4fa3';
+    g.shadowBlur = size * 0.1;
+    heartPath(g, c, c + 1, s);
+    g.stroke();
+    g.restore();
+    return;
+  }
   g.save();
   g.shadowColor = `rgba(255, 45, 134, ${0.6 + 0.35 * beat})`;
   g.shadowBlur = size * 0.12;
@@ -70,16 +98,31 @@ export class HeartCursor {
     return hit;
   }
 
-  /** 毎フレーム。dt は実時間の秒。big=false なら普通のカーソルに戻す */
-  update(dt, { big = false } = {}) {
+  // 下から満ちていくハート（自分から押し付けている間）。満ちる段階は 12
+  fillUrl(step, frame) {
+    const key = `fill:${step}:${frame}`;
+    let hit = this.cache.get(key);
+    if (!hit) {
+      const g = this.canvas.getContext('2d');
+      drawHeartCursor(g, Math.pow(Math.max(0, Math.sin((frame / FRAMES) * Math.PI)), 2), SIZE, step / 12);
+      hit = `url(${this.canvas.toDataURL('image/png')}) ${SIZE / 2} ${SIZE / 2}, pointer`;
+      this.cache.set(key, hit);
+    }
+    return hit;
+  }
+
+  /** 毎フレーム。dt は実時間の秒。big=false なら普通のカーソルに戻す。fill（0〜1）で満ちていくハート */
+  update(dt, { big = false, fill = null } = {}) {
     if (!this.canvas) return;
     if (!big) {
       if (this.current) this.target.style.cursor = '';
       this.current = '';
       return;
     }
-    this.time += dt * 2.2;   // 速めの鼓動
-    const css = this.url(Math.floor((this.time % 1) * FRAMES));
+    this.time += dt * (fill !== null ? 1.4 + 2.2 * fill : 2.2);   // 満ちるほど鼓動が速い
+    const frame = Math.floor((this.time % 1) * FRAMES);
+    const step = fill === null ? null : Math.min(12, Math.round(fill * 12));
+    const css = step === null || step >= 12 ? this.url(frame) : this.fillUrl(step, frame);
     if (css !== this.current) {
       this.target.style.cursor = css;
       this.current = css;

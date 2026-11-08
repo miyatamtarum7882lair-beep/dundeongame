@@ -68,7 +68,7 @@ export class Exploration extends Emitter {
     const arena = this.arena;
     const gen = arena
       ? generateArena(arena.enemies.length)
-      : generateFloor(run.seed, floor, B, save.persistent.debugSettings?.enemySpawnWeights);
+      : generateFloor(run.seed, floor, B, save.persistent.debugSettings?.enemySpawnWeights, run.speciesUsed ?? {});
     this.map = new FloorMap(gen);
     this.walk = (x, y) => this.map.isWalkable(x, y);
     this.units = [];
@@ -93,6 +93,9 @@ export class Exploration extends Emitter {
       gen.enemySpawns.forEach((s, i) => this.spawnEnemy(arena.enemies[i].speciesId, s.x, s.y, arena.enemies[i].level));
     } else {
       for (const s of gen.enemySpawns) this.spawnEnemy(s.species, s.x, s.y);
+      // この冒険で出た種族を覚えておく（次の階で出にくくする）
+      run.speciesUsed ??= {};
+      for (const s of gen.enemySpawns) run.speciesUsed[s.species] = (run.speciesUsed[s.species] ?? 0) + 1;
     }
     if (!arena) {
       this.spawnMerchant(gen);
@@ -140,7 +143,7 @@ export class Exploration extends Emitter {
     const enemy = this.spawn(
       {
         kind: 'enemy', speciesId: def.id, name: def.name, spriteId: def.id,
-        color: ATTRS[def.attr].color, level, maxHp: enemyMaxHp(level, B),
+        color: ATTRS[def.attr].color, level, maxHp: enemyMaxHp(level, B, def.rank, save.currentRun.floor),
         advancedSkill: def.advancedSkill ?? null
       },
       x, y
@@ -175,7 +178,10 @@ export class Exploration extends Emitter {
 
   randomSpecies() {
     const run = this.save.currentRun;
-    return speciesPicker(run.floor, this.B, this.save.persistent.debugSettings?.enemySpawnWeights).pick(Math.random);
+    // 援軍も、いまいる種族とは違う子が出やすい
+    const here = {};
+    for (const u of this.units) if (u.kind === 'enemy') here[u.speciesId] = (here[u.speciesId] ?? 0) + 1;
+    return speciesPicker(run.floor, this.B, this.save.persistent.debugSettings?.enemySpawnWeights).pickVaried(Math.random, here);
   }
 
   // 大広間の霧に気づく・中に入ると待ち伏せ
@@ -501,6 +507,8 @@ export class Exploration extends Emitter {
     if (shift) return false;   // 向きだけ変える。ターンは進まない
 
     if (!canStep(this.walk, hero.tx, hero.ty, dx, dy)) return false;   // 壁。ターンは進まない
+    // 踏みしだきの躾け：足がもつれて転ぶ（ターンを使う）
+    if (!this.unitAt(hero.tx + dx, hero.ty + dy) && this.combat.stumbleCheck()) return this.doWait();
     const nx = hero.tx + dx;
     const ny = hero.ty + dy;
     const other = this.unitAt(nx, ny);
@@ -541,12 +549,12 @@ export class Exploration extends Emitter {
   }
 
   // 一枚絵のチャームポイントに触れてしまう（1ターン使う）
-  doCharmTouch(unit, attr) {
+  doCharmTouch(unit, attr, opts = {}) {
     if (!this.units.includes(unit)) return false;
     this.travel = null;
     this.buffer = null;
     this.beginTurn();
-    this.combat.gaze.touch(unit, attr);
+    this.combat.gaze.touch(unit, attr, opts);
     this.endHeroAction(null);
     return true;
   }
@@ -726,6 +734,20 @@ export class Exploration extends Emitter {
     this.enemyPhase?.pump();
   }
 
+  // そのマスが、見えているマスから r マス以内か
+  nearSight(x, y, r) {
+    if (this.map.isVisible(x, y)) return true;
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= this.map.w || ny >= this.map.h) continue;
+        if (this.map.isVisible(nx, ny)) return true;
+      }
+    }
+    return false;
+  }
+
   wanderStep(e) {
     const d = DIRS8[Math.floor(Math.random() * DIRS8.length)];
     const nx = e.tx + d.dx;
@@ -755,6 +777,9 @@ export class Exploration extends Emitter {
       || (boundPhase && pathDist >= 0 && pathDist <= D.bindAggroRange);
 
     if (boundPhase && this.combat.bound) {
+      // 拘束中に寄ってくるのは、見えている範囲から少し（joinSightMargin マス）の敵だけ。遠くの敵は気づかない
+      const near = pathDist >= 0 && this.nearSight(e.tx, e.ty, this.B.bound.joinSightMargin ?? 3);
+      const boundAware = near && (seen || e.lured || pathDist <= D.bindAggroRange + (this.B.bound.joinSightMargin ?? 3));
       const diagonal = Math.abs(e.tx - this.hero.tx) === 1 && Math.abs(e.ty - this.hero.ty) === 1;
       if (diagonal && this.stepTowardBindPosition(e)) {
         // 拘束位置へ移動して同じ行動内で演出に入るため、移動前座標への補間を止める。
@@ -763,7 +788,7 @@ export class Exploration extends Emitter {
         this.combat.tryUnite(e);
       }
       else if (dist <= 1) this.combat.tryUnite(e);
-      else if (aware) {
+      else if (boundAware) {
         if (chebyshev(e.tx, e.ty, this.hero.tx, this.hero.ty) === 1) this.stepTowardBindPosition(e);
         else this.stepToward(e);
       } else if (Math.random() < D.wanderChance) this.wanderStep(e);

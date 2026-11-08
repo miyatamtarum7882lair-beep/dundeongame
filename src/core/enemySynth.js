@@ -22,11 +22,13 @@ export const ENEMY_SYNTH = {
     chime(rig, { f: 1568, start: 0.08, dur: 0.4, gain: 0.06 });
   },
   // 技が強化（進化）した
+  // 敵の技が強化された：主人公にとって悪い知らせ。沈む短調の鐘・低いうねり・重い鼓動
   skillEvolve(rig) {
-    [523, 659, 784, 1047, 1319].forEach((f, i) => chime(rig, { f, start: i * 0.07, dur: 0.9, gain: 0.08 }));
-    noise(rig, { filter: 'highpass', f0: 3000, f1: 7000, dur: 0.8, gain: 0.07, attack: 0.3 });
-    vib(rig, { f0: 196, f1: 294, dur: 0.9, gain: 0.1, attack: 0.3, vibHz: 5, vibDepth: 6 });
-    heartbeat(rig, { start: 0.35, gain: 0.5 });
+    [622, 523, 466, 311].forEach((f, i) => chime(rig, { f, start: i * 0.12, dur: 1.0, gain: 0.08 }));
+    vib(rig, { type: 'sawtooth', f0: 98, f1: 73, dur: 1.2, gain: 0.07, attack: 0.25, vibHz: 4, vibDepth: 5 });
+    noise(rig, { filter: 'lowpass', f0: 600, f1: 180, q: 1.5, dur: 1.0, gain: 0.12, attack: 0.3 });
+    tone(rig, { type: 'triangle', f0: 70, f1: 45, start: 0.55, dur: 0.3, gain: 0.35, attack: 0.004 });
+    tone(rig, { type: 'triangle', f0: 62, f1: 40, start: 0.78, dur: 0.35, gain: 0.3, attack: 0.004 });
   },
   // 選択肢が出た（甘い膨らみと鼓動）
   choiceAppear(rig) {
@@ -226,13 +228,52 @@ export const ENEMY_SYNTH = {
     heartbeat(rig, { start: 0.85, gain: 0.35 });
   },
   // 経験値を吸われる：「ぐにっ、ぐにっ」と柔らかく押しつぶされる湿った音
-  expSquish(rig) {
-    for (const at of [0]) {   // 1回のドレインに1回
-      noise(rig, { filter: 'lowpass', f0: 900, f1: 220, q: 6, start: at, dur: 0.16, gain: 0.32, attack: 0.012 });
-      tone(rig, { type: 'sine', f0: 210, f1: 92, start: at, dur: 0.15, gain: 0.3, attack: 0.008 });
-      tone(rig, { type: 'triangle', f0: 420, f1: 160, start: at + 0.02, dur: 0.1, gain: 0.08, attack: 0.005 });
-      noise(rig, { f0: 1500, f1: 700, q: 3, start: at + 0.09, dur: 0.06, gain: 0.08, attack: 0.004 });
+  // バキュームキスの吸い付き（短い、湿った吸引）
+  bindSuck(rig) {
+    noise(rig, { filter: 'bandpass', f0: 600, f1: 1800, q: 5, dur: 0.22, gain: 0.22, attack: 0.12 });
+    noise(rig, { filter: 'lowpass', f0: 500, f1: 200, start: 0.2, dur: 0.06, gain: 0.18, attack: 0.003 });
+  },
+  // 電気あんま：小刻みに震える低いうなり
+  bindBuzz(rig) {
+    vib(rig, { type: 'sawtooth', f0: 62, f1: 58, dur: 0.32, gain: 0.08, attack: 0.02, vibHz: 28, vibDepth: 8 });
+    noise(rig, { filter: 'lowpass', f0: 300, f1: 220, q: 2, dur: 0.3, gain: 0.14, attack: 0.02 });
+  },
+  // ずしっと、のしかかる重い圧（柔らかい低音と湿り気）
+  bindHeavy(rig) {
+    tone(rig, { type: 'triangle', f0: 90, f1: 38, dur: 0.45, gain: 0.5, attack: 0.01 });
+    noise(rig, { filter: 'lowpass', f0: 700, f1: 120, q: 1.2, dur: 0.4, gain: 0.35, attack: 0.01 });
+    noise(rig, { filter: 'bandpass', f0: 420, f1: 260, q: 3, start: 0.08, dur: 0.3, gain: 0.16, attack: 0.05 });
+  },
+  // 自分から敗北に向かう選択をした：沈んでいく甘い和声、ため息、遅くなる鼓動（params.k で強さ 0〜1）
+  fallSting(rig) {
+    const k = rig.params?.k ?? 0.5;
+    const dur = 1.2 + 1.0 * k;
+    for (const [f, d] of [[330, 0], [392, 4], [262, -3]]) {
+      vib(rig, { type: 'sawtooth', f0: f, f1: f * 0.75, dur, gain: 0.025 + 0.02 * k, attack: 0.25, vibHz: 4.5, vibDepth: 4 + d });
     }
+    noise(rig, { filter: 'lowpass', f0: 1400, f1: 300, q: 0.8, dur, gain: 0.12 + 0.08 * k, attack: 0.4 });
+    tone(rig, { type: 'sine', f0: 98, f1: 49, start: 0.2, dur: dur * 0.9, gain: 0.18 + 0.15 * k, attack: 0.2 });
+    tone(rig, { type: 'triangle', f0: 70, f1: 44, start: dur * 0.5, dur: 0.3, gain: 0.3, attack: 0.004 });
+    tone(rig, { type: 'triangle', f0: 62, f1: 40, start: dur * 0.5 + 0.32 + 0.15 * k, dur: 0.34, gain: 0.26, attack: 0.004 });
+  },
+  // 背後から：耳元の吐息がすっと近づき、背中にどんっとのしかかる
+  backAttack(rig) {
+    noise(rig, { filter: 'bandpass', f0: 900, f1: 2200, q: 1.5, dur: 0.35, gain: 0.18, attack: 0.25 });
+    tone(rig, { type: 'triangle', f0: 82, f1: 40, start: 0.3, dur: 0.4, gain: 0.45, attack: 0.004 });
+    noise(rig, { filter: 'lowpass', f0: 900, f1: 150, start: 0.3, dur: 0.3, gain: 0.3, attack: 0.004 });
+    vib(rig, { type: 'sawtooth', f0: 147, f1: 110, start: 0.35, dur: 0.8, gain: 0.04, attack: 0.1, vibHz: 5, vibDepth: 4 });
+    heartbeat(rig, { start: 0.55, gain: 0.45 });
+  },
+  // 1回のドレインに1回。音程のある「コロン」にならないよう、ノイズ主体の湿った圧縮音にする
+  expSquish(rig) {
+    // ぐ：こもった低い押しつぶし（帯域ノイズが沈み込む）
+    noise(rig, { filter: 'bandpass', f0: 520, f1: 260, q: 2.2, dur: 0.14, gain: 0.42, attack: 0.025 });
+    noise(rig, { filter: 'lowpass', f0: 380, f1: 140, q: 1.2, dur: 0.16, gain: 0.3, attack: 0.02 });
+    // に：粘る、こすれる中域（細かいざらつき）
+    noise(rig, { filter: 'bandpass', f0: 900, f1: 1400, q: 4, start: 0.08, dur: 0.1, gain: 0.18, attack: 0.03 });
+    // っ：吸い付いて離れる、短い湿った破裂
+    noise(rig, { filter: 'highpass', f0: 1800, f1: 1100, q: 0.9, start: 0.19, dur: 0.035, gain: 0.16, attack: 0.002 });
+    noise(rig, { filter: 'lowpass', f0: 700, f1: 200, start: 0.19, dur: 0.06, gain: 0.22, attack: 0.002 });
   },
   // アイテムを使った
   itemUse(rig) {

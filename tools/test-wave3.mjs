@@ -56,8 +56,13 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   combat.escapeBound();
   assert.equal(save.persistent.enemyMemory.yandereGirl.escapes, 1);
   assert.ok(logs.some((l) => l.kind === 'memoryEscape'));
-  enemies[0].bindImmune = false;
-  combat.startBound(enemies[0], 'yandereHipHold', true, { answer: 'resist', drainMul: 1 });
+  // 脱出の回数は少なめ・デバフでの増え方も弱めなので、何度か逃げると差が出る
+  for (let i = 0; i < 4; i++) {
+    enemies[0].bindImmune = false;
+    combat.escapeInvulnTurns = 0;
+    combat.startBound(enemies[0], 'yandereHipHold', true, { answer: 'resist', drainMul: 1 });
+    if (i < 3) combat.escapeBound();
+  }
   assert.ok(combat.bound.requiredClicks > need, '逃げた回数のぶん抜けにくい');
 }
 

@@ -12,7 +12,9 @@ export const MEMORY_LABELS = {
   confidence: (n) => `自信 ${'★'.repeat(n)}（技が強くなっている）`,
   absorbed: (n) => `奪った魔力の累計 ${n}（吸い方がうまくなっていく）`,
   weakLearn: (n) => `盗めた弱点 ${n}つ（経験値ドレインが強くなっている）`,
-  faceAways: (n) => `顔を逸らした回数 ${n}回（逸らしにくくなっている）`
+  faceAways: (n) => `顔を逸らした回数 ${n}回（逸らしにくくなっている）`,
+  twinBonds: (n) => `双子の共鳴 ${n}段（同じ子どうしで絆を結んだ。吸われる量が増える）`,
+  weakShared: (o) => `教え合った弱点：${Object.entries(o).map(([a, n]) => `${({ mouth: '口', bust: '胸', hand: '手', hip: '尻', foot: '足' })[a] ?? a}×${n}`).join('・')}（その部位を責める技が強い）`
 };
 
 // どの種族が、どの記憶を持つか
@@ -56,9 +58,18 @@ export function escapeMulFor(p, raceId, B) {
   return (1 + M.yandereEscapeMul * (m.escapes ?? 0)) * (1 + M.jiangshiLearnMul * (m.learn ?? 0));
 }
 
+/** 教え合った弱点（部位）を責めるときの倍率 */
+export function weakShareMulFor(p, raceId, attr, B) {
+  const n = p.enemyMemory?.[raceId]?.weakShared?.[attr] ?? 0;
+  return 1 + B.pairBond.weakShareMul * n;
+}
+
 /** この種族から受ける吸収の倍率 */
 export function drainMulFor(p, raceId, B) {
-  return p.enemyMemory?.[raceId]?.kamo ? B.memory.kamoDrainMul : 1;
+  const m = p.enemyMemory?.[raceId];
+  const kamo = m?.kamo ? B.memory.kamoDrainMul : 1;
+  const twin = 1 + (B.pairBond?.twinResonancePerBond ?? 0) * Math.min(B.pairBond?.twinResonanceMax ?? 0, m?.twinBonds ?? 0);   // 双子の共鳴
+  return kamo * twin;
 }
 
 /** 拘束の始まりの「身を任せ」の上乗せ */

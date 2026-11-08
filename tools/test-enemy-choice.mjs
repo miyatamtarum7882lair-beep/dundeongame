@@ -81,8 +81,9 @@ const offer = (combat, enemy, skillId) => {
   offer(combat, enemy, 'kittenDare');
   combat.resolveChoice('accept');
   assert.equal(combat.director.current.payload.choiceDrainMul, B.temptation.acceptDrainMul);
+  const crit = combat.director.current.payload.flags.critical ? B.critical.condMul : 1;   // フラッシュバックが出ればクリティカル
   finishStage(combat);
-  assert.equal(gauge(save, 'temptHabit'), 1 * B.temptation.acceptCondMul);
+  assert.ok(Math.abs(gauge(save, 'temptHabit') - 1 * B.temptation.acceptCondMul * crit) < 1e-9);
   assert.ok(combat.conditions.has('tempted'));
   assert.equal(save.persistent.skillEvolution.kitten.kittenDare.manual, 1);
   // 続けて使っても、クールダウン中は選択肢が出ない

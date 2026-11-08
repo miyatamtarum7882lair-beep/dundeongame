@@ -56,15 +56,17 @@ for (const row of rosterCsv) {
   }
 }
 
-for (let floor = 1; floor <= 3; floor++) {
+// 1 階からいろいろな子が出る（種族がばらける）。群れは固まりすぎない
+{
+  const kinds = new Set();
   for (let seed = 1; seed <= 20; seed++) {
-    const generated = generateFloor(seed, floor, B);
-    for (const spawn of generated.enemySpawns) {
-      const rank = ENEMIES_BY_ID[spawn.species].rank;
-      if (floor === 1) assert.equal(rank, 'basic');
-      if (floor === 2) assert.notEqual(rank, 'elite');
-    }
+    const generated = generateFloor(seed, 1, B);
+    for (const spawn of generated.enemySpawns) kinds.add(spawn.species);
+    const leaders = generated.enemySpawns;
+    assert.ok(leaders.length >= B.dungeon.enemiesPerFloor.min || leaders.length > 0);
   }
+  assert.ok(kinds.size >= 12, '1 階の種族がばらけていない');
+  assert.ok([...kinds].some((id) => ENEMIES_BY_ID[id].rank !== 'basic'), '1 階でもユニーク・エリートが出る');
 }
 const onlyAngel = Object.fromEntries(ENEMIES.map((enemy) => [enemy.id, enemy.id === 'angelGirl' ? 1 : 0]));
 assert.ok(generateFloor(1, 1, B, onlyAngel).enemySpawns.every((spawn) => spawn.species === 'angelGirl'));

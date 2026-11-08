@@ -139,6 +139,7 @@ const charmTouch = new CharmTouchView({
   loadPortrait: (id) => loadEnemyPortrait(id),
   getPoints: (id) => getCharmPoints(save.persistent, id, B.charm),
   getDrained: (id) => save.persistent.drainedBy?.[id] ?? 0,
+  getChain: () => save.currentRun.inviteChain ?? 0,
   B
 });
 function updateGazeAndTouch(dt) {
@@ -154,7 +155,14 @@ function updateGazeAndTouch(dt) {
   charmTouch.update(clock.realDtSec, {
     gazed, gazeTarget: target, gazeSec: combat.gaze.sec, pointer: p, enabled, enemyScreen
   });
-  heartCursor.update(clock.realDtSec, { big: Boolean(charmTouch.hover) });
+  // 拘束中に右クリック（自分から押し付ける）：カーソルのハートが下から満ちていく。満ちたら、もう離れられない
+  const bound = combat.bound;
+  if (bound && !clock.paused && (bound.selfLocked || (bound.pressing && (input.pointer.rightDown || input.heldCodes.has('KeyF'))))) {
+    const fill = bound.selfLocked ? 1 : Math.min(1, (bound.holdSec ?? 0) / B.selfPress.lockSec);
+    heartCursor.update(clock.realDtSec, { big: true, fill });
+  } else {
+    heartCursor.update(clock.realDtSec, { big: Boolean(charmTouch.hover) });
+  }
 }
 
 // ---- 拘束中のキス：左右から、耳元のキスの音を流し続ける（13 分の録音を、ランダムな位置から）----
@@ -291,7 +299,10 @@ const pairView = new PairBondView({
   loadPortrait: loadEnemyPortrait,
   getPoint: (speciesId, attr) => getCharmPointsForAttr(save.persistent, speciesId, attr, B.charm)[0],
   getCharmCfg: () => charmCfg,
-  fontFamily: B.ui.fontFamily
+  fontFamily: B.ui.fontFamily,
+  pulseSec: B.pairBond.pulseSec,
+  stages: B.pairBond.stages,
+  durationSec: B.pairBond.durationSec
 });
 // 見えている組のうち、いちばん進んでいるもの（拘束中は拘束の絵が優先なので出さない）
 function shownPair() {
@@ -387,6 +398,26 @@ combat.on('se', ({ id, tx, ty, delay = 0, behind = false, gain = 1, ally = false
   })
 );
 combat.on('log', (kind, params) => floatLog.pushKind(kind, params));
+// 拘束中、ドレインパルスごとに、その子の絵の上へ「-N EXP」
+// 見せつけの誘い：その子の一枚絵が浮かび、見せつけた部位が「触って？」と手招きする
+combat.on('showOffInvite', ({ unit, attr, sec }) => {
+  charmTouch.inviteFrom(unit, attr, sec, battleFx.toScreen(combat.body(unit).x, combat.body(unit).y));
+});
+combat.on('selfPressPulse', () => boundCharm.kick());
+// 重ね責め：紋章を出し、同じ部位のパルスで光らせる
+let sameAttrEmblem = null;
+combat.on('sameAttrTier', (info) => {
+  sameAttrEmblem = { ...info, age: 0, flash: 1 };
+  audio.playSE('climaxExtend', { gain: 0.7 });
+});
+combat.on('bindDrainPopup', ({ unit }) => {
+  if (!sameAttrEmblem || !combat.bound) return;
+  const b = combat.bound.binders.find((x) => x.unit === unit);
+  if (b && b.attr === sameAttrEmblem.attr) sameAttrEmblem.flash = 1;
+});
+combat.on('bindDrainPopup', ({ unit, exp, mp, pressing }) => {
+  boundCharm.addExpPopup(unit, exp, B.battle.expDrainBase, B.ui.fontFamily, mp, pressing);
+});
 // ---- キス攻撃の録音（キス・バキューム）。技が終わったらフェードで止める ----
 const kissHandles = new Map();
 combat.on('kissSound', ({ phase, perf, kind, unit }) => {
@@ -419,9 +450,9 @@ combat.on('enemyExperience', ({ enemy, amount }) => {
   later(B.expPopup.mergeSec, () => {
     const total = pendingExpPopups.get(enemy)?.amount ?? amount;
     pendingExpPopups.delete(enemy);
-    const ref = expNeeded(combat.hs.level, B);
-    const bound = combat.bound?.binders.some((binder) => binder.unit === enemy);
-    if (bound && boundCharm.addExpPopup(enemy, total, ref, B.ui.fontFamily)) return;
+    const ref = B.battle.expDrainBase;
+    // 拘束中の分は、ドレインパルスごとのポップアップ（bindDrainPopup）で出す
+    if (combat.bound?.binders.some((binder) => binder.unit === enemy)) return;
     if (!exploration.units.includes(enemy)) return;
     const pos = combat.body(enemy);
     battleFx.handle({ type: 'expGain', x: pos.x, y: combat.head(enemy).y - 24, amount: total, ref });
@@ -435,7 +466,7 @@ combat.on('heroExpDrained', (info) => {
   // 経験値を吸われるたびに「ぐにっ、ぐにっ」
   if (performance.now() / 1000 - lastSquishSe >= B.audio.squishIntervalSec) {
     lastSquishSe = performance.now() / 1000;
-    audio.playSE('expSquish', { gain: 0.8 + 0.2 * Math.min(1, info.amount / Math.max(1, expNeeded(combat.hs.level, B) * 0.2)) });
+    audio.playSE('expSquish', { gain: 0.8 + 0.2 * Math.min(1, info.amount / Math.max(1, B.battle.expDrainBase * 0.2)) });
   }
   if (info.levelsLost > 0) {
     audio.playSE('levelDown');
@@ -731,15 +762,19 @@ function showBaseCamp() {
     d.append(l, v);
     info.append(d);
   }
-  const floor = run.floor || 1;
   openScreen({
     title: '拠点',
     subtitle: '装備やアイテムを確かめて、準備ができたらダンジョンへ',
     info,
     wide: true,
     buttons: [
-      [floor > 1 ? `ダンジョンに入る（${floor}階から）` : 'ダンジョンに入る', () => {
-        exploration.startFloor(floor);
+      ['ダンジョンに入る', () => {
+        // ダンジョンに入るたびに、敵は Lv1 から（吸った累計・負け癖・記憶などは残る）
+        save.persistent.enemyLevels = { ...(save.persistent.dreamEnemyLevels ?? {}) };
+        delete save.persistent.dreamEnemyLevels;
+        save.currentRun.seed = (Math.random() * 0xffffffff) >>> 0;   // 入るたびに、違う形・違う敵
+        save.currentRun.floor = 1;   // ダンジョンは毎回 1 階から
+        exploration.startFloor(1);
         scheduleSave(save);
         closeTitle();
       }, true, true],
@@ -788,6 +823,7 @@ function showDefeatDream() {
     playSe: (id) => audio.playSE(id),
     onChoose: (choice) => {
       const notes = applyDream(save.persistent, B, raceId, choice);
+      if (choice !== 'refuse') audio.playSE('fallSting', { params: { k: choice === 'again' ? 1 : 0.7 } });
       scheduleSave(save);
       return notes;
     },
@@ -997,7 +1033,9 @@ function handleInput() {
       // 一枚絵の上のクリックは、移動にしない。チャームポイントの上なら、触れてしまう
       const hover = charmTouch.hover;
       const unit = charmTouch.unit;
-      if (hover && unit && canExplore() && inputGate.canAct() && !exploration.phaseBusy() && exploration.doCharmTouch(unit, hover.attr)) {
+      const invited = charmTouch.invitedAttr() === hover?.attr;
+      if (hover && unit && canExplore() && inputGate.canAct() && !exploration.phaseBusy() && exploration.doCharmTouch(unit, hover.attr, { invited })) {
+        charmTouch.invite = null;
         charmTouch.flash();
         charmTouch.hide();
       }
@@ -1197,7 +1235,8 @@ function drawBoundGauge(g) {
   const x = (B.render.logicalWidth - width) / 2;
   const y = B.render.logicalHeight - 50;
   const ratio = bound.requiredClicks > 0 ? clamp(bound.escapeProgress / bound.requiredClicks, 0, 1) : 0;
-  const locked = combat.climax.escapeLocked();
+  const locked = combat.climax.escapeLocked() || Boolean(bound.selfLocked);
+  const ct = combat.charmTierOf(bound);
   g.save();
   g.fillStyle = 'rgba(12, 8, 18, 0.88)';
   g.fillRect(x - 18, y - 31, width + 36, 58);
@@ -1209,6 +1248,12 @@ function drawBoundGauge(g) {
   g.textBaseline = 'bottom';
   g.fillStyle = '#fff2f8';
   g.fillText(locked ? '脱出できない' : `脱出進捗  ${Math.round(ratio * 100)}%`, B.render.logicalWidth / 2, y - 7);
+  if (ct.tier) {
+    g.textAlign = 'right';
+    g.fillStyle = '#ff9fd0';
+    g.fillText(`♥ ${ct.tier.name}（${ATTRS[ct.attr]?.label ?? ''}×${ct.count}）`, x + width + 10, y - 7);
+    g.textAlign = 'center';
+  }
   g.fillStyle = 'rgba(0, 0, 0, 0.85)';
   g.fillRect(x, y, width, height);
   g.fillStyle = locked ? '#8d6379' : '#ff79b7';
@@ -1223,7 +1268,10 @@ function drawBoundGauge(g) {
     g.shadowColor = '#ff4fa3';
     g.shadowBlur = 8 + 10 * beat;
     g.fillStyle = '#ff9fd0';
-    g.fillText(`♥ 自分から押し付けている……（吸われる量 ×${mul.toFixed(1)}・脱出が戻っていく）`, B.render.logicalWidth / 2, py);
+    const left = Math.max(0, B.selfPress.lockSec - (bound.holdSec ?? 0));
+    g.fillText(bound.selfLocked
+      ? `♥ もう離れられない……絶頂するまで（吸われる量 ×${mul.toFixed(1)}）`
+      : `♥ 自分から押し付けている……（×${mul.toFixed(1)}・あと ${left.toFixed(1)} 秒で離れられなくなる）`, B.render.logicalWidth / 2, py);
     g.shadowBlur = 0;
   } else {
     g.fillStyle = 'rgba(217, 179, 206, 0.7)';
@@ -1306,6 +1354,89 @@ function drawDrainAuras(g) {
     }
     g.restore();
   }
+}
+
+// 重ね責めの紋章：同じ部位を責める子の数だけ、その部位の色のハートが回る。名前と効果を出し、パルスで光る
+function drawSameAttrEmblem(g) {
+  const em = sameAttrEmblem;
+  const ct = combat.bound ? combat.charmTierOf() : null;
+  if (!em || !ct?.tier || ct.attr !== em.attr) {
+    sameAttrEmblem = null;
+    return;
+  }
+  em.age += clock.realDtSec;
+  em.flash = Math.max(0, em.flash - clock.realDtSec * 2.5);
+  const color = ATTRS[em.attr]?.color ?? '#ff2d86';
+  const x = B.render.logicalWidth / 2;
+  const y = 122;
+  const appear = Math.min(1, em.age / 0.4);
+  const t = clock.time;
+  const n = ct.count;
+  const r = 34 + 4 * n;
+  g.save();
+  g.globalAlpha = appear;
+  // 背の光
+  const glow = g.createRadialGradient(x, y, 4, x, y, r * 2.2);
+  glow.addColorStop(0, `rgba(255, 45, 134, ${0.35 + 0.4 * em.flash})`);
+  glow.addColorStop(1, 'rgba(255, 45, 134, 0)');
+  g.fillStyle = glow;
+  g.fillRect(x - r * 2.4, y - r * 2.4, r * 4.8, r * 4.8);
+  // 回るハート（人数ぶん）
+  g.font = `bold ${20 + 6 * em.flash}px ${B.ui.fontFamily}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  for (let i = 0; i < n; i++) {
+    const a = t * 1.6 + (i / n) * Math.PI * 2;
+    g.fillStyle = i % 2 ? color : '#ff2d86';
+    g.shadowColor = color;
+    g.shadowBlur = 10 + 14 * em.flash;
+    g.fillText('♥', x + Math.cos(a) * r, y + Math.sin(a) * r * 0.55);
+  }
+  g.shadowBlur = 0;
+  // 輪
+  g.strokeStyle = color;
+  g.lineWidth = 2 + 3 * em.flash;
+  g.beginPath();
+  g.ellipse(x, y, r, r * 0.55, 0, 0, Math.PI * 2);
+  g.stroke();
+  // 名前と効果
+  g.lineJoin = 'round';
+  g.font = `900 ${26 + 4 * em.flash}px ${B.ui.fontFamily}`;
+  g.lineWidth = 6;
+  g.strokeStyle = 'rgba(40, 0, 25, 0.9)';
+  g.strokeText(`${em.name}♡`, x, y);
+  g.fillStyle = '#ffe3f2';
+  g.fillText(`${em.name}♡`, x, y);
+  g.font = `bold 13px ${B.ui.fontFamily}`;
+  g.lineWidth = 4;
+  g.strokeText(`${ATTRS[em.attr]?.label}×${n}　${em.effect}`, x, y + r * 0.55 + 18);
+  g.fillStyle = color;
+  g.fillText(`${ATTRS[em.attr]?.label}×${n}　${em.effect}`, x, y + r * 0.55 + 18);
+  g.restore();
+}
+
+// 自分から押し付けている間：画面のふちが、鼓動に合わせてピンクに脈打つ（離れられなくなると濃く）
+function drawSelfPressVignette(g) {
+  const k = boundCharm.press ?? 0;
+  if (k <= 0.01) return;
+  const { logicalWidth: lw, logicalHeight: lh } = B.render;
+  const locked = Boolean(combat.bound?.selfLocked);
+  const beat = Math.pow(Math.max(0, Math.sin(clock.time * (locked ? 9 : 6.5))), 3);
+  const kick = boundCharm.pressKick ?? 0;
+  g.save();
+  const grad = g.createRadialGradient(lw / 2, lh / 2, lh * (0.42 - 0.08 * kick), lw / 2, lh / 2, lh * 0.95);
+  grad.addColorStop(0, 'rgba(255, 45, 134, 0)');
+  grad.addColorStop(1, `rgba(255, 45, 134, ${(0.28 + 0.2 * beat + 0.18 * kick + (locked ? 0.15 : 0)) * k})`);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, lw, lh);
+  // 画面中央に、うっすら「自分から……」
+  g.globalAlpha = (0.25 + 0.35 * beat) * k;
+  g.font = `900 ${46 + 10 * kick}px ${B.ui.fontFamily}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#ffd6ec';
+  g.fillText(locked ? '……もう、離れられない' : '自分から……♡', lw / 2, lh * 0.22);
+  g.restore();
 }
 
 // おねだりの答えの当たり判定（論理座標）。描くたびに作り直す
@@ -1453,6 +1584,12 @@ function drawBindRequest(g) {
     ['tribute', `3 貢ぐ（${Math.max(B.tribute.min, Math.round(gold * B.tribute.rate))}G・脱出が進む）`, gold >= B.tribute.min ? '#ffd36b' : '#7d6a5a', x + 300]
   ];
   bindRequestHits = [];
+  const lipsSealed = (() => { const c = combat.charmTierOf(); return Boolean(c.tier && c.attr === 'mouth'); })();
+  if (lipsSealed) {
+    answers[1][1] = '2 （唇をふさがれて、断れない）';
+    answers[1][2] = '#7d6a75';
+    answers[2][2] = '#7d6a75';
+  }
   const mp = input.pointer;
   for (const [answer, label, color, ax] of answers) {
     const w2 = g.measureText(label).width;
@@ -1567,32 +1704,6 @@ function drawPairBonds(g) {
     g.fillStyle = ta.glow;
     g.strokeText(marks, 0, -r - 10);
     g.fillText(marks, 0, -r - 10);
-    g.restore();
-  }
-  // 絆を結んだ二人（ユナイト攻撃の準備ができている）
-  const drawn = new Set();
-  for (const u of exploration.units) {
-    const partner = u.bondPartner;
-    if (u.kind !== 'enemy' || !partner || drawn.has(partner) || !exploration.units.includes(partner)) continue;
-    drawn.add(u);
-    if (!exploration.map.isVisible(u.tx, u.ty) || !exploration.map.isVisible(partner.tx, partner.ty)) continue;
-    const a = battleFx.toScreen(combat.body(u).x, combat.head(u).y - 4);
-    const b = battleFx.toScreen(combat.body(partner).x, combat.head(partner).y - 4);
-    const th = combat.theme(u);
-    g.save();
-    g.globalAlpha = 0.55 + 0.25 * Math.sin(t * 3);
-    g.strokeStyle = th.main;
-    g.lineWidth = 2;
-    g.setLineDash([3, 6]);
-    g.lineDashOffset = -t * 20;
-    g.beginPath();
-    g.moveTo(a.x, a.y);
-    g.quadraticCurveTo((a.x + b.x) / 2, Math.min(a.y, b.y) - 30, b.x, b.y);
-    g.stroke();
-    g.setLineDash([]);
-    g.font = `bold 14px ${B.ui.fontFamily}`;
-    g.fillStyle = th.main;
-    g.fillText('♥', (a.x + b.x) / 2, Math.min(a.y, b.y) - 18);
     g.restore();
   }
   g.restore();
@@ -1720,6 +1831,8 @@ function render() {
   floatLog.draw(gHires, logRect());
   debugHud.draw(gHires, debugLines());
   drawBindFormation(gHires);
+  drawSelfPressVignette(gHires);
+  drawSameAttrEmblem(gHires);
   drawBindRequest(gHires);
   drawBoundGauge(gHires);
   if (clock.reasons.has('esc')) drawPauseText(gHires);   // Esc の一時停止だけ（タイトル・拠点・夢の裏には出さない）
@@ -1745,10 +1858,13 @@ function loop(nowMs) {
   if (timeMode.mode === 'BOUND') {
     // 右クリック長押し（または F キー）で、自分から押し付けてしまう
     combat.selfPress.update(dt, Boolean(input.pointer.rightDown || input.heldCodes.has('KeyF')));
+    boundCharm.setPressing(Boolean(combat.bound?.pressing), clock.realDtSec);
     combat.boundUpdate(dt);
     if (combat.defeated) exploration.handleDefeat();
   }
   combat.climax.update(dt);
+  // 経験値を吸い尽くされた敗北などは、探索中でも拾う
+  if (combat.defeated && !exploration.defeatSeq && !titleActive) exploration.handleDefeat();
   if (!titleActive && !combat.defeated) combat.bonds.update(dt);
   pairView.update(dt, shownPair());
   combat.flashback.update(dt);
@@ -1780,5 +1896,5 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, clock, audio, eventState, timeMode, floatLog, exploration, combat, charmTouch, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS };
+  window.__game = { B, save, clock, audio, eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS };
 }

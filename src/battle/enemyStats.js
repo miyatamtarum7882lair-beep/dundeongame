@@ -1,18 +1,19 @@
 // File: src/battle/enemyStats.js
 import { ENEMIES_BY_ID } from '../data/enemies.js';
-import { totalAbilityLevel } from './raceGrowth.js';
 
-// 階、格、永続能力の合計から決まる。能力が育った種族ほど、レベルが高く出る
+// ダンジョンに入るたびに Lv1 から。この冒険で吸って上がった分（persistent.enemyLevels。ダンジョンに入るときに消える）だけを足す
+// 階や格の強さは、レベルではなく HP の倍率（enemyMaxHp）で出す
 export function enemyLevel(raceId, floor, persistent, B) {
-  const def = ENEMIES_BY_ID[raceId];
-  const E = B.enemy;
-  const base = 1 + (floor - 1) * E.levelPerFloor + (E.rankBonus[def.rank] ?? 0);
+  const base = 1;
   const raceBonus = persistent.enemyLevels?.[raceId] ?? 0;
-  return base + Math.floor(totalAbilityLevel(persistent, raceId) / E.abilityPerLevel) + raceBonus;
+  // 冒険のたびに戻る種族レベル（この冒険で吸って上がった分）だけを足す。育った能力・負け癖などは、レベル以外で効く
+  return base + raceBonus;
 }
 
-export function enemyMaxHp(level, B) {
-  return Math.round(B.enemy.baseHp + B.enemy.hpPerLevel * (level - 1));
+export function enemyMaxHp(level, B, rank = 'basic', floor = 1) {
+  const E = B.enemy;
+  const mul = (E.rankHpMul?.[rank] ?? 1) * (1 + (E.floorHpPerFloor ?? 0) * Math.max(0, floor - 1));
+  return Math.round((E.baseHp + E.hpPerLevel * (level - 1)) * mul);
 }
 
 /** EXP needed for the next absorbed-experience level. */

@@ -17,7 +17,9 @@ export class PairBondView {
    * @param {() => object} o.getCharmCfg
    * @param {string} o.fontFamily
    */
-  constructor({ loadPortrait, getPoint, getCharmCfg, fontFamily }) {
+  constructor({ loadPortrait, getPoint, getCharmCfg, fontFamily, pulseSec = 4, stages = [], durationSec = 20 }) {
+    this.pulseSec = pulseSec;
+    this.marks = stages.map((s) => s / durationSec);   // 段階の印（能力上昇・負け癖の共有）
     this.loadPortrait = loadPortrait;
     this.getPoint = getPoint;
     this.getCharmCfg = getCharmCfg;
@@ -45,6 +47,7 @@ export class PairBondView {
 
   update(dt, pair) {
     this.time += dt;
+    if (pair?.sharedAttr !== undefined) pair.sharedAge = (pair.sharedAge ?? 0) + dt;
     if (pair) this.shown = pair;
     this.fade = Math.max(0, Math.min(1, this.fade + (pair ? dt * 3 : -dt * 2)));
     if (this.fade <= 0) this.shown = null;
@@ -61,8 +64,12 @@ export class PairBondView {
     const tb = themeOf(pair.b);
     const artA = this.artFor(pair.a.speciesId, attrA);
     const artB = this.artFor(pair.b.speciesId, attrB);
-    const speed = 3 + 6 * k;
-    const rub = Math.sin(t * speed);
+    // 4 秒ごとの「ぐっ」に合わせる：直前にじわっと近づき、その瞬間に強く押し付け合って、ゆっくり離れる
+    const phase = Math.min(1, (pair.pulse ?? 0) / this.pulseSec);
+    const impact = Math.exp(-phase * 7);
+    const approach = Math.max(0, (phase - 0.7) / 0.3) ** 2;
+    const speed = 1.5;
+    const rub = Math.min(1, impact + 0.7 * approach) * 2 - 1 + 0.15 * Math.sin(t * speed);
     // 進むほど近づく。部位ごとに動きを変える
     const gap = 150 - 110 * k;
     let dxA = -gap / 2 - 4 * rub;
@@ -120,8 +127,20 @@ export class PairBondView {
     drawArt(artA, CX + dxA, CY + dyA, sqA, ta, false);
     drawArt(artB, CX + dxB, CY + dyB, sqB, tb, true);
 
-    // 二人のあいだのハート：近づくほど大きく、拍に合わせて弾む
-    const hs = (10 + 22 * k) * (1 + 0.15 * beat);
+    // 二人のあいだのハート：近づくほど大きく、押し付けた瞬間に弾む
+    const hs = (10 + 22 * k) * (1 + 0.15 * beat + 0.5 * impact) * (pair.twin ? 1.25 : 1);
+    // 押し付けた瞬間、画面の左がピンクに弾ける
+    if (impact > 0.05) {
+      g.save();
+      g.globalAlpha = this.fade * impact * 0.5;
+      const flash = g.createRadialGradient(CX, CY, 20, CX, CY, 220 + 60 * k);
+      flash.addColorStop(0, '#ffd6ec');
+      flash.addColorStop(0.4, ta.main);
+      flash.addColorStop(1, 'rgba(255, 79, 163, 0)');
+      g.fillStyle = flash;
+      g.fillRect(CX - 300, CY - 300, 600, 600);
+      g.restore();
+    }
     g.save();
     g.translate(CX, CY - 6);
     g.fillStyle = '#ff2d86';
@@ -153,7 +172,7 @@ export class PairBondView {
     g.textBaseline = 'middle';
     g.lineJoin = 'round';
     g.font = `bold 14px ${this.font}`;
-    const title = `${pair.a.name} × ${pair.b.name}`;
+    const title = pair.twin ? `${pair.a.name} ×2　♡双子の共鳴♡` : `${pair.a.name} × ${pair.b.name}`;
     g.lineWidth = 4;
     g.strokeStyle = 'rgba(40, 0, 25, 0.9)';
     g.strokeText(title, CX, CY - SIZE / 2 - 22);
@@ -178,10 +197,17 @@ export class PairBondView {
     g.fillStyle = grad;
     g.fillRect(bx, by, bw * k, 8);
     g.fillStyle = '#ffffff';
-    for (const f of [1 / 3, 2 / 3]) g.fillRect(bx + bw * f - 1, by - 2, 2, 12);
+    for (const f of this.marks) g.fillRect(bx + bw * f - 1, by - 2, 2, 12);
     g.font = `bold 12px ${this.font}`;
     g.fillStyle = '#ffffff';
     g.fillText(`あと ${Math.ceil(remainingOf(pair))} 秒で絆が結ばれる`, CX, by + 22);
+    // 教え合った弱点
+    if (pair.sharedAttr && (pair.sharedAge ?? 99) < 4) {
+      g.font = `bold 15px ${this.font}`;
+      g.fillStyle = '#ff4fa3';
+      g.strokeText(`弱点「${ATTRS[pair.sharedAttr]?.label}」を教え合っている……`, CX, by + 46);
+      g.fillText(`弱点「${ATTRS[pair.sharedAttr]?.label}」を教え合っている……`, CX, by + 46);
+    }
     g.restore();
   }
 }

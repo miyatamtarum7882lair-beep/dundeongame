@@ -542,7 +542,7 @@ export class Economy {
   applyNewRun() {
     const p = this.p;
     const u = p.baseUpgrades;
-    this.run.gold = 50 * (u.startGold ?? 0);
+    this.run.gold = (this.run.gold ?? 0) + 50 * (u.startGold ?? 0);   // 所持金は引き継ぎ、へそくりを足す
     const amulets = u.amulet ?? 0;
     if ((p.consumables.charmAmulet ?? 0) < amulets) p.consumables.charmAmulet = amulets;
     applyDreamToRun(p, this.run);   // 敗北後の夢で選んだこと

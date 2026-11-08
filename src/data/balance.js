@@ -89,13 +89,15 @@ export const B = deepFreeze({
     comboChance: 0.75,         // 連携技を次の行動で使う確率
     idleTalkChance: 0.4,       // 敵が様子見したとき、台詞を言う確率
     drainPerLevel: 0.10,
-    exp: { base: 12, perEnemyLevel: 6, need: 30, needPerLevel: 20 },
+    exp: { base: 12, perEnemyLevel: 6, need: 45, needPerLevel: 30 },   // 必要経験値は 1.5 倍（元 30 / 20）
     levelUp: { hp: 10, mp: 8, healRate: 0.3 },
     nonBindPowerMul: 1.5,   // 拘束技以外（通常・特殊）の技の威力
     mpZeroCapture: true,    // 拘束技以外で MP が 0 になると、その子に拘束されて絶頂する
     heroLevelMax: 1000,     // 主人公のレベルの上限
+    expDrainBase: 100,      // 経験値の吸収の基礎値。吸われる量は「この値 × 各技の割合」（主人公のレベルには比例しない）
     regenRate: 0.01,
-    hpToMpRate: 0.6,        // 絶頂以外の打撃は HP を減らさず、最大HP比 × この率 の MP を奪う
+    hpToMpRate: 0.6,
+    climaxHpMul: 0.4,       // 絶頂中の打撃で減る HP の倍率（緩やかに）        // 絶頂以外の打撃は HP を減らさず、最大HP比 × この率 の MP を奪う
     defeatResistDrop: 5,
     touch: { mpRate: 0.08, resistDrop: 3 }
   },
@@ -106,7 +108,9 @@ export const B = deepFreeze({
     expPerLevel: 12,
     absorbExpMultiplier: 2,
     levelPerFloor: 1,
-    rankBonus: { basic: 0, unique: 2, elite: 4, boss: 7 },
+    rankBonus: { basic: 0, unique: 2, elite: 4, boss: 7 },   // 旧：レベルの上乗せ（今は使わない。強さは rankHpMul）
+    rankHpMul: { basic: 1, unique: 1.5, elite: 2.0, boss: 3.0 },   // 敵はみな Lv1 から。格の強さは HP の倍率で
+    floorHpPerFloor: 0.25,    // 階が深いほど HP が多い（1階ごと +25%）
     abilityPerLevel: 6,
     specialUnlockDrain: 50
   },
@@ -463,7 +467,8 @@ export const B = deepFreeze({
     nearRange: 4,
     bindHitGain: 1.5,         // 拘束攻撃を受けるたびに、その子専用の蓄積デバフが増える量
     bindGainPerSec: 0.2,      // 拘束で吸われている間、その子専用の蓄積デバフが1秒ごとに増える量
-    climaxGainMul: 2          // 絶頂中（1秒ごと）はこの倍率
+    climaxGainMul: 4,         // 絶頂中（1秒ごと）は、その子専用の蓄積デバフがこの倍率で多めに溜まる（元 2）
+    climaxStartGain: 2.5      // 絶頂した瞬間、拘束役それぞれの専用の蓄積デバフがこれだけ溜まる
   },
   // 力比べ（ピンク髪きつねちゃん）
   contest: { base: 0.55, perLevel: 0.02, offBalancePenalty: 0.15, perGauge: 0.03, min: 0.15, max: 0.85 },
@@ -483,23 +488,27 @@ export const B = deepFreeze({
   damage: { minRate: 0.08, maxRate: 0.34 },
   resist: { floor: -80, floorMin: -60 },    // floorMin は記憶の祭壇での緩和後
   escape: {
-    baseClicks: 9,            // 拘束からの脱出に必要なクリック数（少なめ）
+    baseClicks: 6,            // 拘束からの脱出に必要なクリック数（少なめ）
+    debuffDamp: 0.35,         // デバフ・贈り物・記憶などで増える分を、この割合に弱める（1 で元どおり）
     uniteCoef: [1.0, 1.6, 2.2, 2.8, 3.4],
     backCoef: 1.25,
-    minClicks: 6,
-    maxClicks: 40,
+    minClicks: 4,
+    maxClicks: 14,
     clicksPerSec: 5
   },
   bound: {
     tickSec: 2,               // 拘束中の1ターン（状態異常・バフの経過）
     moveSec: 0.5,             // 拘束中、まわりの敵が動く間隔（拘束に加わりやすくする）
-    pulseSec: 1.2,            // ドレインパルスの基本間隔（1回の吸収量は間隔に比例。毎秒の吸収量は同じ）
+    pulseSec: 1.2,            // ドレインパルスの基本間隔（拘束役ごとのリズムは bindPatterns.js）
+    joinSkillChance: 0.6,     // 追加で拘束に加わる子が、その子の拘束技として使ってくる確率
+    joinSightMargin: 3,       // 拘束中に寄ってくるのは、見えている範囲から このマス数 以内にいる敵だけ
+    joinSkillMul: 1.5,        // そのときの、最初の吸い上げの大きさ
     firstPulseDelaySec: 0.6,  // 拘束成立から最初のパルスまで
     pulseStaggerSec: 0.35,    // 拘束役ごとにパルスをずらす間隔
-    mpPerSec: 7,
+    mpPerSec: 5.6,   // 拘束中は少し控えめ（元 7）
     expBase: 200,
     absorbCap: 3.0,
-    backAbsorb: 1.3,
+    backAbsorb: 1.6,          // 背後から拘束されると、吸われる量が多い
     backSurrenderGain: 0.10,
     maxBinders: 5,
     escapeRecoverMp: 8,
@@ -508,7 +517,7 @@ export const B = deepFreeze({
     unitePushback: 0.25,
     surrenderPerIdleSec: 0.05,
     expShareRate: 1.0,
-    expDrainPerSec: 0.02,   // 毎秒、「現在レベルの必要EXP」のこの割合を失う（各種倍率が掛かる）
+    expDrainPerSec: 0.016,   // 拘束中は少し控えめ（元 0.02）   // 毎秒、経験値の基礎値（battle.expDrainBase）のこの割合を失う（各種倍率が掛かる）
     expDrainMinLevel: 1     // ラン中のレベルの下限（仮置き）
   },
   climax: {
@@ -529,14 +538,14 @@ export const B = deepFreeze({
     afterglowMinTurns: 3,
     afterglowReducePerClimax: 1,
     afterglowDrainRate: 0.2,
-    drainMultStart: 3,
-    drainMultEnd: 6,
+    drainMultStart: 5.5,      // 絶頂中のドレイン倍率（強め。拘束中の毎秒ドレインが 0.8 倍になった分も込み）
+    drainMultEnd: 11,
     tickSec: 1,
-    startHpLossRate: 0.3,
+    startHpLossRate: 0.12,    // 絶頂の始まりに減る HP（最大HP比。緩やかに）
     extendPerBinderSec: 5,
     extendMaxPerClimaxSec: 5,
     extraBinderDrainMult: 0.5,
-    // 絶頂の瞬間の、まとめての吸い上げ（「現在レベルの必要EXP」に対する割合）
+    // 絶頂の瞬間の、まとめての吸い上げ（経験値の基礎値 battle.expDrainBase に対する割合）
     startDrain: { expRate: 0.9, perBinder: 0.35, perCount: 0.15, countCap: 1.0, shareMul: 1.2 }
   },
   // 敵どうしの絆（チャームポイントのこすり合わせ）。時間はリアルタイムの秒
@@ -545,8 +554,10 @@ export const B = deepFreeze({
     stages: [7, 14],         // 能力上昇 → 負け癖の共有・部位の技の強化
     startChance: 0.3,         // 主人公の1ターンごと、隣り合った二人が始める確率（見えている二人だけ）
     bindStartChance: 0.16,    // 拘束中（1秒あたり）
-    relatedMul: 2.0,          // 関連のある二人（enemyGroups.js）は始めやすい
-    sameAttrMul: 1.4,         // 同じ部位どうしも始めやすい
+    sameSpeciesMul: 3.0,      // 同じ子どうし（同じ種族）は、とても始めやすい
+    relatedMul: 1.3,          // 関連のある二人（enemyGroups.js）は少し始めやすい
+    sameAttrMul: 1.15,        // 違う子でも、同じ部位どうしなら少し始めやすい
+    otherMul: 0.6,            // それ以外の組み合わせは、少し起こりにくい
     hiddenStopSec: 4,         // 見えない間は止まり、この秒数見えないと終わる
     watchCondGain: 0.5,       // 見せつけられている間、二人の蓄積デバフが1回ごと（4秒ごと）に増える量
     watchStatusChance: 0.25,  // 段階1以降、目移り（目が離せない）になる確率
@@ -554,11 +565,22 @@ export const B = deepFreeze({
     range: 12,                // 主人公からこの距離までの敵だけ（見せるため）
     pulseSec: 4,              // 4 秒ごとに、ぐっと深まる（音・声・見せつけ）
     levelGain: 4,
-    powerMul: 1.3,
-    skillMul: 1.6,
-    completePowerMul: 1.5,
+    powerMul: 1.4,
+    skillMul: 1.8,
+    completePowerMul: 1.6,
+    twinMul: 1.5,             // 同じ子どうしは、能力上昇・見せつけの吸収がこの倍率で強い
+    twinSpeedMul: 1.25,       // 同じ子どうしは、早く絆が結ばれる
+    // 見せつけの吸収：見えている間、4 秒ごとに見ているだけで吸われる（二人へ流れ込む）
+    watchMpRate: 0.025,
+    watchExpRate: 0.05,
+    heatRange: 4,             // 熱の伝染：このマス以内の敵も火照って、主人公のもとへ寄ってくる
+    twinResonancePerBond: 0.05, // 双子の共鳴：同じ子どうしで絆を結ぶたび、その種族の吸収 +5%（永続・最大5回）
+    twinResonanceMax: 5,
     familiarSpeedPerBond: 0.25,   // 前に絆を結んだ二人は早い
-    familiarSpeedCap: 1.0
+    familiarSpeedCap: 1.0,
+    weakShareChance: 0.6,     // 4 秒ごとの押し付けで、主人公の弱点を教え合う確率
+    weakShareMax: 5,          // 部位ごとに覚えられる段数
+    weakShareMul: 0.08        // 教え合った弱点の部位を責める技が、1段ごとにこれだけ強くなる
   },
   // ユナイト攻撃（絆を結んだ二人の連携）
   unite: {
@@ -608,6 +630,86 @@ export const B = deepFreeze({
     manaVialRate: 0.4,
     incenseDrop: 3
   },
+  // 背後からの攻撃：避けにくく、強く、体勢を崩される。演出も大きい
+  backAttack: {
+    powerMul: 1.6,          // 吸われる量（技の backBonus とは別に掛かる）
+    evadeMul: 0.3,          // 特殊技を避ける確率がこの倍率に下がる
+    condMul: 1.6,           // その子の蓄積デバフ
+    offBalanceTurns: 1,     // 体勢崩し（回避が下がり、次の尻の拘束は背面から）
+    comboBindChance: 0.5,   // 背後から当てた子が、次の行動で拘束してくる確率
+    flashbackChance: 0.5,   // 背後からの技でフラッシュバックが出る確率
+    bindSurrender: 0.25     // 背後から拘束されたとき、最初から身を任せてしまう度合い
+  },
+  // 拘束しているチャームポイントの種類の数（拘束役みんなのチャームポイントを合わせる）で、特別に強くなる。脱出の回数には影響しない
+  // 同じチャームポイントで複数人に拘束される（例：胸の拘束技が二人）と、その部位に大きな強化とデバフ。
+  // 口・胸・足のように部位がばらばらなら何も起きない。起こりにくいので強め。脱出の回数には影響しない
+  charmTiers: [
+    null,
+    null,
+    // 名前と部位ごとの効果は charmTiers.js / sameAttrEffects。吸われる量は四人でも最大 2 倍
+    { level: 1, drainMul: 1.3, condMul: 1.3, soakTurns: 4 },
+    { level: 2, drainMul: 1.6, condMul: 1.6, soakTurns: 6 },
+    { level: 3, drainMul: 2.0, condMul: 2.0, soakTurns: 8 }
+  ],
+  // 重ね責めの、部位ごとの効果（level は 1〜3：二人・三人・四人）
+  sameAttrEffects: {
+    mouth: { requestEveryMul: 0.5, escapeLossPerSec: 0.04 },          // ×level：おねだりの間隔・脱出の進みが戻る量
+    bust: { sinkPulses: 6, forcePressSec: 1.5 },                       // (sinkPulses - level) 回で、forcePressSec × level 秒、勝手に押し付ける
+    hand: { ledTurnsPerLevel: 3 },                                     // 解放後、攻撃のたびにチャームポイントへ触れてしまうターン数
+    hip: { expSqueezePerLevel: 0.35, stunPerLevel: 1 },                // MP の代わりに経験値を搾る割合・解放後に立てないターン数
+    foot: { tamedTurnsPerLevel: 4, stumbleChancePerLevel: 0.15, stumbleExpRate: 0.06 }   // 解放後の躾け
+  },
+  // 同じチャームポイントで拘束されているとき、加わる子も同じ部位で拘束してきやすい
+  sameAttrJoin: {
+    chanceMul: 2.0,         // その部位の拘束技を持つ子は、加わりやすい
+    switchChance: 0.7       // その部位をチャームポイントに持つ子は、その部位で拘束してくる確率
+  },
+  // なめた擦り付け：主人公をカモだと思っている子が、目の前でチャームポイントをこすり合わせ始める。
+  // 攻撃すればすぐやめさせられるのに、見入っていると代償が重くなっていく
+  mockRub: {
+    chance: 0.2,            // 行動の代わりに始める確率（カモ度が「見慣れ」以上か、負け癖がある子）
+    maxDist: 2,             // 主人公からこのマス以内（目の前）
+    drainMul: 1.8,          // 見ているだけで吸われる量の倍率
+    stackPerPulse: 0.5,     // 4 秒ごとに、見入るほど +50%
+    condGain: 0.8,          // 4 秒ごとに、二人の蓄積デバフ
+    stingAt: 2              // この回数見入ると、「見入ってしまった」
+  },
+  // フラッシュバックが出た技は「クリティカル」：その技がぐっと強くなる
+  critical: {
+    powerMul: 1.7,          // 吸われる MP・経験値
+    condMul: 1.6,           // その子の蓄積デバフ
+    bindMul: 1.5,           // 拘束の始まりで出たとき：その拘束の吸収（絶頂中も）
+    touchMul: 1.4,          // チャームポイントに触れたとき：代償
+    showOffMul: 1.5         // 見せつけ：抜ける MP・蓄積デバフ
+  },
+  // フラッシュバックが出る場面（技）
+  flashbackScenes: {
+    acceptChance: 0.6,      // 誘惑を自分から受け入れたとき
+    evolvedChance: 0.35,    // 進化した技を受けたとき
+    specialChance: 0.12     // それ以外の特殊技でも、ときどき
+  },
+  // 敵がチャームポイントを見せつけてくる（フラッシュバックの演出）
+  showOff: {
+    chance: 0.12,           // 見えている敵が、行動の代わりに見せつけてくる確率
+    maxDist: 6,
+    cooldownTurns: 9,       // 同じ子が次に見せつけるまで
+    condGain: 1.5,          // その子の蓄積デバフ
+    mpRate: 0.06,           // 見とれて抜けていく MP（最大MP比）
+    gazeTurns: 2,           // 「目が離せない」
+    pullChance: 0.25,       // 見とれて、一歩その子のほうへ近づいてしまう確率
+    // 見せつけは「触って？」の誘い：その子の一枚絵が浮かび、見せつけた部位が手招きする
+    inviteSec: 5,           // 誘いの一枚絵が出ている秒数
+    touchMul: 1.8,          // 誘いに乗って触れたときの、デメリットの倍率（MP・経験値・耐性・蓄積デバフ）
+    touchLoseChance: 0.8,   // 誘いに乗って触れたとき、その子への負け癖が進む確率
+    touchGiftChance: 0.6,   // 誘いに乗って触れたとき、その子の贈り物を着けさせられる確率
+    touchCharmedTurns: 2,
+    // 誘いの連鎖：誘いに乗るたび（この冒険の間）、次の見せつけが来やすく、誘いが長く、代償も重くなる
+    chainChancePer: 0.4,    // 見せつけの確率 +40%/回（最大 chainMax 回ぶん）
+    chainSecPer: 1.5,       // 誘いの時間 +1.5 秒/回
+    chainTouchMulPer: 0.15, // 触れたときの代償 +0.15/回
+    chainCooldownPer: 1,    // 同じ子が次に見せつけるまでのターン -1/回
+    chainMax: 6
+  },
   // 見つめてしまう：マウスで敵の上にカーソルを乗せ続ける（gaze.js）
   gaze: {
     startSec: 1.5,        // この秒数見つめると「目が離せない」
@@ -637,7 +739,15 @@ export const B = deepFreeze({
     giftCondPerLevel: 1.0,  // 蓄積デバフ +100%/段
     giftTickSec: 3,         // この秒数ごとに
     giftDeepenChance: 0.2,  // 贈り物が深く食い込む（段が上がる）確率/段
-    giftLoseChance: 0.15    // その子への負け癖が進む確率/段
+    giftLoseChance: 0.15,   // その子への負け癖が進む確率/段
+    pulseRateMul: 1.3,      // 押し付けている間、ドレインパルスの間隔が詰まる（1.3 倍の速さ）
+    // 押し付け続けると、自分から離れられなくなる（絶頂するまで拘束が続く）
+    lockSec: 3,             // この秒数、続けて押し付けると
+    lockedDrainMul: 2.0,    // 離れられなくなったあとの、吸われる量の上乗せ倍率
+    lockedCondMul: 2.5,     // 蓄積デバフの進みの上乗せ倍率
+    lockedClimaxMul: 1.6,   // 絶頂の吸い上げの倍率
+    lockLose: 1,            // 離れられなくなった瞬間、拘束役それぞれへの負け癖
+    lockResistDrop: 4       // 離れられなくなった瞬間、拘束役の部位の耐性が永続で下がる
   },
   // 吸われた経験値の行き先（種族ごとの累計）
   drainedBy: {
@@ -656,7 +766,7 @@ export const B = deepFreeze({
     hideSec: 0.45,         // カーソルが敵からも絵からも外れて、この秒数で消える
     zoneRatio: 0.32,       // チャームポイントの当たり判定の半径（切り抜きの大きさに対する割合）
     mpRate: 0.18,          // 触れた手から吸われる MP（最大MP比）
-    expRate: 0.3,          // 吸われる経験値（今のレベルの必要EXP比）
+    expRate: 0.3,          // 吸われる経験値（経験値の基礎値に対する割合）
     resistDrop: 3,         // その部位の耐性が永続で下がる
     condGain: 2.0,         // その子の蓄積デバフ
     charmedTurns: 1,       // 魅了（1ターン動けない）
@@ -713,7 +823,7 @@ export const B = deepFreeze({
   defeatHarvest: {
     range: 7,               // 見えていなくても、この距離の敵は集まってくる
     maxEnemies: 6,
-    expRate: 8.0,           // 「現在レベルの必要EXP」× この値を、全員で吸い尽くす
+    expRate: 8.0,           // 経験値の基礎値 × この値を、全員で吸い尽くす
     perEnemy: 0.5,          // まわりの敵1体ごとの上乗せ
     waves: 8,               // 何度にも分けて、じっくり吸い尽くす
     firstWaveSec: 1.2,
@@ -817,7 +927,9 @@ export const B = deepFreeze({
     pitchJitter: 0.06,
     allyGain: 0.7,
     fileExts: ['ogg', 'mp3', 'wav'],
-    kissBindGain: 0.9,       // 拘束中の左右のキスの録音の音量
+    kissBindGain: 2.6,      // 拘束中のキスの録音（大きめ）
+    kissSeMul: 1.8,         // キスの効果音（合成音・録音）全般の音量倍率
+    muffleEnabled: false,    // 両耳ふさぎなどで周りの音をこもらせるか（こもらせない）       // 拘束中の左右のキスの録音の音量
     vacuumFadeSec: 1.4,      // バキュームの録音を、技の終わりにフェードで止める秒数
     squishIntervalSec: 0.12  // 「ぐにっ」が重なりすぎない間隔
   },
@@ -844,16 +956,20 @@ export const B = deepFreeze({
     enemySpecies: ENEMIES.map((enemy) => enemy.id),
     // 個体ごとの重み。デバッグ画面で指定した敵は、その値で上書きできる。
     enemyRankWeightByFloor: {
-      1: { basic: 1, unique: 0, elite: 0 },
-      2: { basic: 1, unique: 0.25, elite: 0 },
-      3: { basic: 0.55, unique: 0.8, elite: 0.6 }
+      1: { basic: 1, unique: 0.45, elite: 0.15 },   // 1 階から、いろいろな子が出る
+      2: { basic: 0.8, unique: 0.7, elite: 0.35 },
+      3: { basic: 0.5, unique: 0.8, elite: 0.7 }
     },
-    enemiesPerFloor: { min: 5, max: 7, perFloor: 1 },   // 階が深いほど perFloor ずつ増える
-    packSize: { min: 2, max: 4 },     // 敵は数体ずつの群れで置く
-    relatedPackChance: 0.7,           // 群れの仲間が、頭と関連のある敵（enemyGroups.js）になる確率
+    enemiesPerFloor: { min: 3, max: 5, perFloor: 1 },   // 階が深いほど perFloor ずつ増える
+    packSize: { min: 1, max: 2 },     // 敵は1〜2体ずつ（固まりすぎない）
+    packSpread: 9,                    // 群れどうしは、このマス数以上離す
+    repeatPenalty: 0.2,               // 同じ階で同じ種族が続かないよう、出た種族の重みにこの倍率（援軍にも効く）
+    runRepeatPenalty: 0.5,            // 同じ冒険の前の階に出た種族も、少し出にくい
+    samePackChance: 0.35,             // 2体の群れが、同じ種族どうしになる確率（こすり合わせが起きやすい）
+    relatedPackChance: 0.4,           // 群れの仲間が、頭と関連のある敵（enemyGroups.js）になる確率
     packRadius: 2,
     // 時間がたつと、見えない所から敵が増える（maxEnemies まで）
-    reinforce: { everyTurns: 20, maxEnemies: 10, minPathDist: 10 },
+    reinforce: { everyTurns: 30, maxEnemies: 7, minPathDist: 10 },
     // 拘束されると、声を聞きつけた敵が見えない所から来る。bindAggroRange 以内の敵も気づいて寄ってくる
     bindCall: { min: 1, max: 2, minPathDist: 5, maxPathDist: 12 },
     bindAggroRange: 18,
@@ -1009,7 +1125,7 @@ export const B = deepFreeze({
   },
   stage: {
     maxDt: 0.25,
-    bannerCategories: ['special', 'bind'],
+    bannerCategories: ['special', 'bind', 'attack'],   // 普通の攻撃も技名を出す
     defaults: {
       attack: { flashSec: 0, durationSec: 0.35, hitAt: 0.05 },
       special: { flashSec: 0.25, durationSec: 0.8, hitAt: 0.1 }

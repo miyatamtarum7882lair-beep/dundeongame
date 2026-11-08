@@ -251,6 +251,62 @@ export const LOG_KINDS = {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: '{name}：{text}'
   },
+  inviteChain: {
+    mark: '▼', color: 'pink', importance: 'minor', se: null,
+    text: '誘いの連鎖 {n}回目：見せつけが来やすく、誘いが長く、代償も重くなった'
+  },
+  charmTier: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '{name}！ {attrs}ばかり何人にも責められている……（{attrs}から吸われる量 ×{mul}）'
+  },
+  stumble: {
+    mark: '▼', color: 'purple', importance: 'minor', se: null,
+    text: '足がもつれて転んだ……（経験値 -{amount}）'
+  },
+  mockRub: {
+    mark: '▼', color: 'pink', importance: 'major', se: null,
+    text: '{a}と{b}が、目の前でこすり合わせ始めた……（なめられている）'
+  },
+  critical: {
+    mark: '★', color: 'pink', importance: 'major', se: null,
+    text: 'クリティカル！ {name}の「{skill}」が深く刺さった……'
+  },
+  backAttack: {
+    mark: '▼', color: 'pink', importance: 'major', se: null,
+    text: '{name}に背後から「{skill}」！ 体勢を崩された……'
+  },
+  expExhausted: {
+    mark: '■', color: 'purple', importance: 'major', se: null,
+    text: '{name}に、経験値をすべて吸い尽くされた……（レベル1・経験値0）'
+  },
+  showOffTouched: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '{name}の誘いに乗って、{attr}に触れてしまった……'
+  },
+  showOff: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '{name}が{attr}を見せつけてきた……目が離せない'
+  },
+  pairHeat: {
+    mark: '▼', color: 'pink', importance: 'minor', se: null,
+    text: '{a}と{b}の熱が伝わって、まわりの{n}人も寄ってくる……'
+  },
+  twinResonance: {
+    mark: '▼', color: 'pink', importance: 'major', se: null,
+    text: '{name}どうしが共鳴した……（双子の共鳴 {n}段・吸われる量が増える）'
+  },
+  weakShared: {
+    mark: '▼', color: 'pink', importance: 'major', se: null,
+    text: '{a}と{b}が、あなたの弱点（{attr}）を教え合った……'
+  },
+  kamoRumor: {
+    mark: '▼', color: 'pink', importance: 'minor', se: null,
+    text: '{a}が{b}に「あの人はカモ」と吹き込んだ'
+  },
+  selfPressLocked: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '自分から{name}に溺れて、もう離れられない……（絶頂するまで）'
+  },
   selfPress: {
     mark: '♥', color: 'pink', importance: 'minor', se: null,
     text: '自分から、{name}に押し付けてしまった……'

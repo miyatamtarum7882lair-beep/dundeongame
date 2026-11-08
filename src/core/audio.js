@@ -40,11 +40,12 @@ export const SYNTH = {
     tone(rig, { type: 'triangle', f0: 520, f1: 170, dur: 0.55, gain: 0.22 });
     tone(rig, { f0: 260, f1: 90, dur: 0.55, gain: 0.12 });
   },
-  // 敵の成長：甘く下がる鈴と、鼓動（勢いづいていく敵）
+  // 敵が強くなった：主人公にとって悪い知らせ。低く沈む短調と、のしかかる鼓動
   grow(rig) {
-    [1568, 1319, 1047].forEach((f, i) => chime(rig, { f, start: i * 0.09, dur: 0.8, gain: 0.09 }));
-    vib(rig, { f0: 196, f1: 262, dur: 0.8, gain: 0.1, attack: 0.25, vibHz: 5, vibDepth: 5 });
-    heartbeat(rig, { start: 0.25, gain: 0.45 });
+    [392, 311, 262].forEach((f, i) => chime(rig, { f, start: i * 0.1, dur: 0.8, gain: 0.08 }));
+    vib(rig, { type: 'sawtooth', f0: 110, f1: 82, dur: 0.8, gain: 0.06, attack: 0.15, vibHz: 4, vibDepth: 4 });
+    tone(rig, { type: 'triangle', f0: 75, f1: 46, start: 0.3, dur: 0.28, gain: 0.32, attack: 0.004 });
+    tone(rig, { type: 'triangle', f0: 66, f1: 42, start: 0.5, dur: 0.3, gain: 0.26, attack: 0.004 });
   },
   // 特殊攻撃の習得
   learn(rig) {
@@ -206,6 +207,29 @@ function createNoiseBuffer(ctx) {
   return buffer;
 }
 
+// 技ごとの音の個性。敵と技の組み合わせから、音の高さと、重ねる「色」を決める（毎回同じ）
+function hashString(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+// 重ねる色：どれも甘く沈む方向（吐息・低いうねり・湿ったすべり・短調の揺らぎ・鼓動）
+function signatureLayer(rig, h) {
+  const kind = h % 5;
+  const f = 150 + ((h >>> 3) % 120);
+  const at = ((h >>> 8) % 5) * 0.03;
+  if (kind === 0) noise(rig, { filter: 'lowpass', f0: 500 + (h % 400), f1: 1300, q: 0.9, start: at, dur: 0.55, gain: 0.08, attack: 0.25 });
+  else if (kind === 1) {
+    tone(rig, { type: 'sawtooth', f0: f / 2, f1: f / 2.4, start: at, dur: 0.45, gain: 0.035, attack: 0.06 });
+    tone(rig, { type: 'sawtooth', f0: f / 2 * 1.012, f1: f / 2.4, start: at, dur: 0.45, gain: 0.03, attack: 0.06 });
+  } else if (kind === 2) noise(rig, { filter: 'bandpass', f0: 280 + (h % 200), f1: 900 + (h % 300), q: 6, start: at, dur: 0.35, gain: 0.1, attack: 0.08 });
+  else if (kind === 3) {
+    vib(rig, { type: 'triangle', f0: f, f1: f * 0.94, start: at, dur: 0.7, gain: 0.04, attack: 0.12, vibHz: 5, vibDepth: 4 });
+    vib(rig, { type: 'triangle', f0: f * 1.189, f1: f * 1.12, start: at + 0.05, dur: 0.65, gain: 0.03, attack: 0.12, vibHz: 5, vibDepth: 4 });
+  } else heartbeat(rig, { start: at + 0.05, gain: 0.25 });
+}
+
 export class AudioEngine {
   constructor(B) {
     this.B = B;
@@ -271,7 +295,8 @@ export class AudioEngine {
 
   // 周りの音のこもり（0: なし 〜 1: 強くこもる）
   setMuffle(amount) {
-    this.muffle = clamp(amount ?? 0, 0, 1);
+    // 両耳をふさがれても、音はこもらせない（こもり自体をやめた。B.audio.muffleEnabled で戻せる）
+    this.muffle = this.B.audio.muffleEnabled ? clamp(amount ?? 0, 0, 1) : 0;
     this.applyMuffle();
   }
 
@@ -321,11 +346,14 @@ export class AudioEngine {
     if (!this.ctx || this.ctx.state !== 'running') return false;
     // キスの音は、両耳をふさがれてもこもらせない（耳元で鳴っているので）
     if (def.clear || KISS_SE.has(id)) clear = true;
+    if (KISS_SE.has(id)) gain *= this.B.audio.kissSeMul ?? 1;   // キスの音は大きめ
 
     const { ctx, B } = this;
     const now = ctx.currentTime;
     const jitter = exact ? 1 : 1 + (Math.random() * 2 - 1) * B.audio.pitchJitter;
-    const rate = exact ? 1 : jitter * (1 + clamp(vertical, -1, 1) * (B.spatial.verticalPitch ?? 0.04));
+    const vh = params?.variant ? hashString(params.variant) : 0;
+    const variantRate = vh ? 0.84 + 0.3 * ((vh % 1000) / 1000) : 1;   // 技ごとに音の高さが違う
+    const rate = exact ? 1 : jitter * variantRate * (1 + clamp(vertical, -1, 1) * (B.spatial.verticalPitch ?? 0.04));
     const level = (def.gain ?? 1) * gain * (ally ? B.audio.allyGain : 1);
 
     // 同時発音の上限。超えたら、いちばん古い音を止める
@@ -385,6 +413,12 @@ export class AudioEngine {
       durationSec = rig.end;
     }
 
+    // 技ごとの色を重ねる
+    if (vh) {
+      const layer = { ctx, out: voiceGain, t0: now, rate: 1, noiseBuffer: this.noiseBuffer, sources: voice.sources, end: 0, params };
+      signatureLayer(layer, vh);
+      durationSec = Math.max(durationSec, layer.end);
+    }
     this.voices.push(voice);
     voice.timer = window.setTimeout(() => this.releaseVoice(voice), (durationSec + 0.2) * 1000);
     return true;
@@ -398,6 +432,7 @@ export class AudioEngine {
     const def = SE_TABLE[id];
     const buffer = this.buffers.get(id);
     if (!def || !this.ctx || this.ctx.state !== 'running') return null;
+    if (KISS_SE.has(id)) gain *= this.B.audio.kissSeMul ?? 1;
     if (!buffer) {
       // 録音が読めていなければ、合成音を1回だけ
       this.playSE(id, { pan, gain, clear });

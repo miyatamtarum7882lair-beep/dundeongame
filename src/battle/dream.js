@@ -45,8 +45,9 @@ export function applyDream(p, B, raceId, choice) {
     const attr = charmAttrsOf(raceId).find((a) => p.resistances[a] !== undefined) ?? 'mouth';
     const cur = p.resistances[attr] ?? 0;
     p.resistances[attr] = Math.min(100, cur + B.dream.refuseResist);
-    p.enemyLevels ??= {};
-    p.enemyLevels[raceId] = (p.enemyLevels[raceId] ?? 0) + B.dream.refuseEnemyLevel;
+    // 次にダンジョンに入ったとき、その子の種族だけ強い（その冒険の間）
+    p.dreamEnemyLevels ??= {};
+    p.dreamEnemyLevels[raceId] = (p.dreamEnemyLevels[raceId] ?? 0) + B.dream.refuseEnemyLevel;
     notes.push(`耐性 ${cur} → ${p.resistances[attr]}`, `${name}の種族レベル +${B.dream.refuseEnemyLevel}`);
   } else if (choice === 'again') {
     p.dreamNext.gold = B.dream.againGold;
@@ -72,7 +73,9 @@ export function applyDreamToRun(p, run) {
   const d = p.dreamNext;
   if (!d) return null;
   if (d.mpMul) {
-    run.hero.maxMp = Math.round(run.hero.maxMp * d.mpMul);
+    const add = Math.round(run.hero.maxMp * (d.mpMul - 1));
+    run.hero.tempMaxMp = (run.hero.tempMaxMp ?? 0) + add;   // この冒険だけ
+    run.hero.maxMp += add;
     run.hero.mp = run.hero.maxMp;
   }
   if (d.gold) run.gold = (run.gold ?? 0) + d.gold;

@@ -72,17 +72,24 @@ export function vib(rig, {
 }
 
 // 鈴・ベル。基音と、少しずれた倍音を重ねる
+// 鐘。きらきらした「キラン」ではなく、低めでやわらかく揺れる、甘く沈む鐘にする
+// （高い音は1オクターブ下げ、立ち上がりを遅く、短3度の揺らぎと低い影を重ねる）
 export function chime(rig, { f, start = 0, dur = 0.8, gain = 0.12, bright = 1 }) {
-  tone(rig, { f0: f, start, dur, gain, attack: 0.003 });
-  tone(rig, { f0: f * 2.76, start, dur: dur * 0.55, gain: gain * 0.45 * bright, attack: 0.002 });
-  tone(rig, { f0: f * 5.4, start, dur: dur * 0.3, gain: gain * 0.25 * bright, attack: 0.002 });
+  let base = f;
+  while (base > 700) base /= 2;
+  const att = Math.min(0.07, dur * 0.2);
+  tone(rig, { type: 'triangle', f0: base, f1: base * 0.985, start, dur: dur * 1.15, gain: gain * 0.85, attack: att });
+  tone(rig, { type: 'sine', f0: base * 1.189, f1: base * 1.17, start: start + 0.02, dur, gain: gain * 0.3 * bright, attack: att * 1.4 });
+  tone(rig, { type: 'sine', f0: base / 2, start, dur: dur * 0.9, gain: gain * 0.35, attack: att });
 }
 
 // きらめき。高い鈴をばらばらに鳴らす
+// きらめき → 甘い吐息のもや（高い鈴の粒ではなく、ふわっと広がって沈む）
 export function sparkle(rig, { start = 0, count = 4, spread = 0.25, base = 2093, gain = 0.06 }) {
-  for (let i = 0; i < count; i++) {
-    const f = base * [1, 1.26, 1.5, 1.68, 2][i % 5];
-    chime(rig, { f, start: start + (i / Math.max(1, count - 1)) * spread, dur: 0.35, gain, bright: 0.6 });
+  noise(rig, { filter: 'bandpass', f0: 1600, f1: 700, q: 1.5, start, dur: spread + 0.4, gain: gain * 1.4, attack: 0.15 });
+  for (let i = 0; i < Math.min(count, 3); i++) {
+    const f = base * [1, 0.84, 0.75][i];
+    chime(rig, { f, start: start + (i / Math.max(1, count - 1)) * spread, dur: 0.5, gain: gain * 0.8, bright: 0.5 });
   }
 }
 
