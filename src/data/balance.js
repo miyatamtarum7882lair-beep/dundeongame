@@ -91,6 +91,8 @@ export const B = deepFreeze({
     drainPerLevel: 0.10,
     exp: { base: 12, perEnemyLevel: 6, need: 30, needPerLevel: 20 },
     levelUp: { hp: 10, mp: 8, healRate: 0.3 },
+    nonBindPowerMul: 1.5,   // 拘束技以外（通常・特殊）の技の威力
+    mpZeroCapture: true,    // 拘束技以外で MP が 0 になると、その子に拘束されて絶頂する
     heroLevelMax: 1000,     // 主人公のレベルの上限
     regenRate: 0.01,
     hpToMpRate: 0.6,        // 絶頂以外の打撃は HP を減らさず、最大HP比 × この率 の MP を奪う
@@ -481,11 +483,11 @@ export const B = deepFreeze({
   damage: { minRate: 0.08, maxRate: 0.34 },
   resist: { floor: -80, floorMin: -60 },    // floorMin は記憶の祭壇での緩和後
   escape: {
-    baseClicks: 15,
+    baseClicks: 9,            // 拘束からの脱出に必要なクリック数（少なめ）
     uniteCoef: [1.0, 1.6, 2.2, 2.8, 3.4],
     backCoef: 1.25,
-    minClicks: 10,
-    maxClicks: 60,
+    minClicks: 6,
+    maxClicks: 40,
     clicksPerSec: 5
   },
   bound: {
@@ -539,22 +541,22 @@ export const B = deepFreeze({
   },
   // 敵どうしの絆（チャームポイントのこすり合わせ）。時間はリアルタイムの秒
   pairBond: {
-    durationSec: 30,
-    stages: [10, 20],         // 能力上昇 → 負け癖の共有・部位の技の強化
+    durationSec: 20,          // 絆が結ばれるまで（上限 20 秒）
+    stages: [7, 14],         // 能力上昇 → 負け癖の共有・部位の技の強化
     startChance: 0.3,         // 主人公の1ターンごと、隣り合った二人が始める確率（見えている二人だけ）
     bindStartChance: 0.16,    // 拘束中（1秒あたり）
     relatedMul: 2.0,          // 関連のある二人（enemyGroups.js）は始めやすい
     sameAttrMul: 1.4,         // 同じ部位どうしも始めやすい
     hiddenStopSec: 4,         // 見えない間は止まり、この秒数見えないと終わる
-    watchCondGain: 0.12,      // 見せつけられている間、二人の蓄積デバフが1回ごとに増える量
+    watchCondGain: 0.5,       // 見せつけられている間、二人の蓄積デバフが1回ごと（4秒ごと）に増える量
     watchStatusChance: 0.25,  // 段階1以降、目移り（目が離せない）になる確率
     maxActive: 2,
     range: 12,                // 主人公からこの距離までの敵だけ（見せるため）
-    pulseSec: 1.3,
-    levelGain: 2,
-    powerMul: 1.15,
-    skillMul: 1.3,
-    completePowerMul: 1.25,
+    pulseSec: 4,              // 4 秒ごとに、ぐっと深まる（音・声・見せつけ）
+    levelGain: 4,
+    powerMul: 1.3,
+    skillMul: 1.6,
+    completePowerMul: 1.5,
     familiarSpeedPerBond: 0.25,   // 前に絆を結んだ二人は早い
     familiarSpeedCap: 1.0
   },
@@ -616,6 +618,25 @@ export const B = deepFreeze({
     statusTurns: 2,       // 「目が離せない」のターン数（見つめている間は更新され続ける）
     lineChance: 0.3       // 1回ごとに、その子が何か言う確率
   },
+  // 雪辱ポイントで得た拠点の強化（永続能力）を、吸われてしまう
+  rpDrain: {
+    climaxChance: 0.35,     // 絶頂の始まりに、拘束している子に吸われる確率
+    defeatCount: 2,         // HP が 0 になって吸い尽くされるとき、吸われる段数
+    expPerLevel: 80         // 吸った子が得る経験値（1段ごと）
+  },
+  // チャームポイントに触れる：見つめ続けると一枚絵が浮かび、チャームポイントをクリックすると触れてしまう（gaze.js / charmTouchView.js）
+  charmTouch: {
+    showSec: 1.0,          // この秒数見つめると、一枚絵が浮かび上がる
+    hideSec: 0.45,         // カーソルが敵からも絵からも外れて、この秒数で消える
+    zoneRatio: 0.32,       // チャームポイントの当たり判定の半径（切り抜きの大きさに対する割合）
+    mpRate: 0.18,          // 触れた手から吸われる MP（最大MP比）
+    expRate: 0.3,          // 吸われる経験値（今のレベルの必要EXP比）
+    resistDrop: 3,         // その部位の耐性が永続で下がる
+    condGain: 2.0,         // その子の蓄積デバフ
+    charmedTurns: 1,       // 魅了（1ターン動けない）
+    touchHabitGain: 2,     // 接触癖の進み
+    loseChance: 0.35       // その子への負け癖が進む確率
+  },
   // 敵にアイテムを奪われ、その場で使われてしまう
   itemSnatch: {
     chance: 0.12,             // 隣にいる敵が、行動の代わりにポーチを漁る確率
@@ -666,16 +687,19 @@ export const B = deepFreeze({
   defeatHarvest: {
     range: 7,               // 見えていなくても、この距離の敵は集まってくる
     maxEnemies: 6,
-    expRate: 3.0,           // 「現在レベルの必要EXP」× この値を、全員で吸い尽くす
-    perEnemy: 0.3,          // まわりの敵1体ごとの上乗せ
-    waves: 3,
-    firstWaveSec: 1.0,
-    waveGapSec: 0.75,
-    shareMul: 1.5,          // 敵が得る経験値の倍率
-    bystanderLoseChance: 0.6,   // 一緒にいた別種族の負け癖も進む確率
-    resistDrop: 2,
-    maxResistAttrs: 3,
-    tailSec: 1.6
+    expRate: 8.0,           // 「現在レベルの必要EXP」× この値を、全員で吸い尽くす
+    perEnemy: 0.5,          // まわりの敵1体ごとの上乗せ
+    waves: 8,               // 何度にも分けて、じっくり吸い尽くす
+    firstWaveSec: 1.2,
+    waveGapSec: 1.0,
+    shareMul: 2.5,          // 敵が得る経験値の倍率
+    bystanderLoseChance: 1.0,   // 一緒にいた別種族の負け癖も必ず進む
+    causeLoseExtra: 1,      // 負かした敵の負け癖が、さらに進む段数
+    resistDrop: 6,
+    maxResistAttrs: 5,
+    condFill: 3,            // まわりの敵の蓄積デバフが、それぞれこれだけ溜まる
+    forceGift: true,        // 負かした敵が、贈り物（呪いの装備）を着けさせる
+    tailSec: 2.6
   },
   erosion: {
     limit: 100,
@@ -766,7 +790,10 @@ export const B = deepFreeze({
     muffleMinHz: 650,         // 両耳をふさがれたときに、周りの音がここまでこもる
     pitchJitter: 0.06,
     allyGain: 0.7,
-    fileExts: ['ogg', 'mp3', 'wav']
+    fileExts: ['ogg', 'mp3', 'wav'],
+    kissBindGain: 0.9,       // 拘束中の左右のキスの録音の音量
+    vacuumFadeSec: 1.4,      // バキュームの録音を、技の終わりにフェードで止める秒数
+    squishIntervalSec: 0.12  // 「ぐにっ」が重なりすぎない間隔
   },
   spatial: {
     panStrength: 0.9,
@@ -795,12 +822,12 @@ export const B = deepFreeze({
       2: { basic: 1, unique: 0.25, elite: 0 },
       3: { basic: 0.55, unique: 0.8, elite: 0.6 }
     },
-    enemiesPerFloor: { min: 8, max: 11, perFloor: 2 },   // 階が深いほど perFloor ずつ増える
+    enemiesPerFloor: { min: 5, max: 7, perFloor: 1 },   // 階が深いほど perFloor ずつ増える
     packSize: { min: 2, max: 4 },     // 敵は数体ずつの群れで置く
     relatedPackChance: 0.7,           // 群れの仲間が、頭と関連のある敵（enemyGroups.js）になる確率
     packRadius: 2,
     // 時間がたつと、見えない所から敵が増える（maxEnemies まで）
-    reinforce: { everyTurns: 12, maxEnemies: 16, minPathDist: 10 },
+    reinforce: { everyTurns: 20, maxEnemies: 10, minPathDist: 10 },
     // 拘束されると、声を聞きつけた敵が見えない所から来る。bindAggroRange 以内の敵も気づいて寄ってくる
     bindCall: { min: 1, max: 2, minPathDist: 5, maxPathDist: 12 },
     bindAggroRange: 18,

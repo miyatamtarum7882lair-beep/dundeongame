@@ -251,6 +251,18 @@ export const LOG_KINDS = {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: '{name}：{text}'
   },
+  baseUpgradeDrained: {
+    mark: '▼', color: 'pink', importance: 'major', se: null,
+    text: '{name}に「{upgrade}」を吸われた……（{from} → {to}段）'
+  },
+  mpZeroCaptured: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: 'MP が尽き、{name}に捕まった……'
+  },
+  charmTouched: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '{name}の{attr}に、触れてしまった……'
+  },
   gazeLocked: {
     mark: '♥', color: 'pink', importance: 'minor', se: null,
     text: '{name}から、目が離せない……'

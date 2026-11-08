@@ -37,10 +37,19 @@ import { PairBonds, uniteNameOf, rubAttrsOf, partnerReady, uniteTypeFor } from '
 import { ENEMY_GROUPS, sharedGroup } from '../data/enemyGroups.js';
 import { Economy, conditionOfRace } from './economy.js';
 import { Gaze } from './gaze.js';
+import { kissKindOf } from '../data/kissSounds.js';
 import { remember, escapeMulFor, drainMulFor, startSurrenderFor } from './enemyMemory.js';
 import { powerMulFor, resistBonusMulFor, onResist, onLand, bindDrainMulFor, bindExpMulFor, tickPressure, escapeMulForBound } from './enemyTraits.js';
 
 const WEAPON_NAMES = { sword: '剣', fist: '拳' };
+// HP が 0 になったあと、吸い尽くされるあいだの声（後ろほど深い）
+const HARVEST_LINES = [
+  'まだ終わりじゃないよ？ ……ほら、もっと出して♡',
+  'みんなで、ちょっとずつ……ううん、ぜんぶもらうね♡',
+  'ふふ、レベル、どんどん下がってく♡ 気持ちいいね？',
+  'からっぽになっても、離してあげない……♡',
+  'ごちそうさま♡ ……次も、ちゃんと負けに来てね？'
+];
 // 触れたがりの手袋で、攻撃のたびにチャームポイントへ触れられた敵の声
 const TOUCH_GEAR_LINES = {
   mouth: ['ん……♡ 唇、触りたかったの？', 'ふふ、攻撃するふりして、唇なぞってる♡', 'その指、舐めちゃおっか♡'],
@@ -1356,6 +1365,10 @@ export class Combat extends Emitter {
     const bound = this.bound;
     if (!bound?.binders.length) return;
     if (this.eco.consumeAmulet()) return;   // 身代わりのお守り
+    if (Math.random() < B.rpDrain.climaxChance) {
+      const thief = bound.binders[Math.floor(Math.random() * bound.binders.length)].unit;
+      this.later(1.2, () => this.eco.drainBaseUpgrade(thief));
+    }
     const C = B.climax.startDrain;
     const n = bound.binders.length;
     const rate = C.expRate * (1 + C.perBinder * (n - 1)) * (1 + Math.min(C.countCap, C.perCount * (count - 1)))
@@ -1865,6 +1878,9 @@ export class Combat extends Emitter {
     const { e, skillId, def, attr, ctx, skillName, windupOnly } = perf.payload;
     const { stage } = perf;
     if (!windupOnly && perf.payload.flags?.rangedAccept) this.rangedAcceptIntro(e, perf.payload.flags.timeout);
+    // キス攻撃：録音したキス・バキュームの音（終わりでフェード）
+    const kissKind = windupOnly || perf.payload.blocked ? null : kissKindOf(skillId);
+    if (kissKind) this.emit('kissSound', { phase: 'start', perf, kind: kissKind, unit: e });
     if (!windupOnly) {
       const hero = this.exp.hero;
       const motion = def.category === 'attack'
@@ -1994,6 +2010,7 @@ export class Combat extends Emitter {
       return;
     }
     if (pl.windupOnly) return;
+    this.emit('kissSound', { phase: 'end', perf });
     const { e, skillName, total } = pl;
     const hero = this.exp.hero;
     const hb = this.body(hero);
@@ -2026,7 +2043,32 @@ export class Combat extends Emitter {
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) this.eco.steal(e, pl.skillId);
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) onLand(this, pl);
     }
+    // 拘束技以外で MP が尽きた：その子に捕まって、そのまま絶頂へ
+    if (pl.def?.category !== 'bind' && total.mp > 0 && this.hs.mp <= 0) this.mpZeroCapture(e);
     this.emit('persist');
+  }
+
+  // MP が尽きたところを、その子に抱きすくめられる（拘束 → 絶頂）
+  mpZeroCapture(e) {
+    if (!this.B.battle.mpZeroCapture || this.bound || this.defeated || !this.exp.units.includes(e)) return false;
+    const bindId = ENEMIES_BY_ID[e.speciesId]?.bindSkills?.find((id) => SKILL_DEFS[id]);
+    if (!bindId) return false;
+    const hero = this.exp.hero;
+    if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) this.pullToward(e, true);
+    if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) return false;
+    const th = this.theme(e);
+    const hb = this.body(hero);
+    this.fx({ type: 'wash', color: th.main, alpha: 0.35, mode: 'full', life: 1.0, inSec: 0.1 });
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 90, text: 'MP が尽きて……もう、逃げられない♡', color: th.main, size: 26, life: 1.6, rise: 12 });
+    this.emit('se', { id: 'bind', tx: e.tx, ty: e.ty });
+    this.emit('log', 'mpZeroCaptured', { name: e.name });
+    this.speak(e, 'あ、からっぽになっちゃった？ ……じゃあ、このまま最後まで、ね♡');
+    e.pendingSkill = null;
+    this.later(0.5, () => {
+      if (this.bound || this.defeated || !this.exp.units.includes(e)) return;
+      this.startBound(e, bindId, true, { answer: 'timeout', drainMul: 1 });
+    });
+    return true;
   }
 
   // 技が当たったあとの追加効果：蓄積デバフ・一時状態・連携・進化の進み
@@ -2431,6 +2473,7 @@ export class Combat extends Emitter {
     const powerMul = (flags.evolved ? B.skillEvolution.powerMul : 1) * bondMul * (flags.rangedAccept ? RA.drainMul : 1)
       * powerMulFor(this, e, skillId, nums);   // 自信成長・吸収進化・弱点学習・視線ロック
     mpMul *= powerMul;
+    if (def.category !== 'bind') mpMul *= B.battle.nonBindPowerMul ?? 1;   // 拘束技以外は強め
     let stage = normalizeStage(SKILL_STAGES[skillId], def.category, B.stage);
     if (ctx?.preFlashed) stage = { ...stage, flashSec: 0 };
     this.director.start({
@@ -2629,8 +2672,14 @@ export class Combat extends Emitter {
           count: 20 + 6 * w, speed: [100, 260], size: [5, 11], life: 1.0, gravity: 60, glow: true });
         if (res.lost > 0) this.fx({ type: 'damage', x: hb.x + (w - 1) * 40, y: hy - 40 - w * 20, text: `EXP -${res.lost}`, style: 'exp', big: true });
         this.fx({ type: 'shake', power: 0.5 + 0.2 * w });
-        this.emit('se', { id: 'expDrained', gain: 1 + 0.15 * w });
+        this.emit('se', { id: 'expDrained', gain: 1 + 0.08 * w });
+        this.emit('se', { id: 'expSquish', delay: 0.15, gain: 1.1 });
         this.emit('drainPulse', { strength: 1 });
+        if (takers.length && w % 2 === 1) {
+          const u = takers[Math.floor(Math.random() * takers.length)];
+          this.speak(u, HARVEST_LINES[Math.min(HARVEST_LINES.length - 1, Math.floor((w / waves) * HARVEST_LINES.length))]);
+        }
+        if (w === waves - 1) this.fx({ type: 'callout', x: hb.x, y: hy - 130, text: 'ぜんぶ、吸い尽くされた……', color: '#b85cff', size: 30, life: 2.0, rise: 12 });
       });
     }
 
@@ -2648,6 +2697,37 @@ export class Combat extends Emitter {
         byRace[u.speciesId] = before + 1;
         harvest.debuffs.push(`負け癖・${u.name} ${before} → ${before + 1}`);
         this.emit('log', 'loseHabitUp', { name: u.name, stage: before + 1 });
+      }
+      // 負かした敵の負け癖は、さらに深く
+      if (H.causeLoseExtra) {
+        const before = byRace[d.raceId] ?? 0;
+        const next = Math.min(B.habit.loseMax, before + H.causeLoseExtra);
+        if (next > before) {
+          byRace[d.raceId] = next;
+          harvest.debuffs.push(`負け癖・${ENEMIES_BY_ID[d.raceId]?.name ?? d.raceId} ${before} → ${next}`);
+          this.emit('log', 'loseHabitUp', { name: ENEMIES_BY_ID[d.raceId]?.name ?? d.raceId, stage: next });
+        }
+      }
+      // まわりの敵の蓄積デバフが、どっと溜まる
+      if (H.condFill) {
+        const done = new Set();
+        for (const u of present) {
+          const cid = Object.keys(CONDITIONS).find((id) => CONDITIONS[id].source === u.speciesId);
+          if (!cid || done.has(cid)) continue;
+          done.add(cid);
+          this.handleEvents(this.conditions.gain(cid, H.condFill, { floorKey: this.floorKey() }), u, null);
+        }
+      }
+      // 雪辱ポイントで得た永続能力まで、吸われる
+      for (let i = 0; i < (B.rpDrain.defeatCount ?? 0); i++) {
+        const thief = (i === 0 ? cause : null) ?? present[i % Math.max(1, present.length)];
+        const r = thief ? this.eco.drainBaseUpgrade(thief) : null;
+        if (r) harvest.debuffs.push(`${r.name} ${r.before} → ${r.after}段（拠点の強化を吸われた）`);
+      }
+      // 負かした敵が、贈り物（呪いの装備）を着けさせる
+      if (H.forceGift && cause) {
+        const gift = this.eco.forceGift(cause, this.attrOf(cause.speciesId));
+        if (gift) harvest.debuffs.push(`${gift.name}を着けられた（${gift.level}段）`);
       }
       // 負かした敵の蓄積デバフ：発症を1回ぶん刻む（永続段階へ近づく）
       const condId = Object.keys(CONDITIONS).find((id) => CONDITIONS[id].source === d.raceId);

@@ -540,6 +540,17 @@ export class Exploration extends Emitter {
     return true;
   }
 
+  // 一枚絵のチャームポイントに触れてしまう（1ターン使う）
+  doCharmTouch(unit, attr) {
+    if (!this.units.includes(unit)) return false;
+    this.travel = null;
+    this.buffer = null;
+    this.beginTurn();
+    this.combat.gaze.touch(unit, attr);
+    this.endHeroAction(null);
+    return true;
+  }
+
   doGuard() {
     this.beginTurn();
     this.combat.heroGuard();

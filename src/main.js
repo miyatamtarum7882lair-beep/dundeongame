@@ -13,7 +13,9 @@ import { GameClock } from './core/timer.js';
 import { Input } from './core/input.js';
 import { MouseHud } from './ui/mouseHud.js';
 import { HeartCursor } from './ui/heartCursor.js';
-import { corruptionState } from './data/corruption.js';
+import { CharmTouchView } from './ui/charmTouchView.js';
+import { isKissBind } from './data/kissSounds.js';
+import { bindSideOf } from './ui/boundCharmMath.js';
 import { EventState } from './core/eventState.js';
 import { TimeMode } from './core/timeMode.js';
 import { AudioEngine } from './core/audio.js';
@@ -35,7 +37,6 @@ import { HeartFx, loadHeartOverrides } from './ui/heartFx.js';
 import { KissMarkLayer, loadKissmarkOverrides } from './ui/kissmark.js';
 import { BattleFx } from './ui/battleFx.js';
 import { DrainFx } from './ui/drainFx.js';
-import { bindSideOf } from './ui/boundCharmMath.js';
 import { Heartbeat } from './core/heartbeat.js';
 import { InputGate } from './core/inputGate.js';
 import { FlashbackFx } from './ui/flashbackFx.js';
@@ -117,7 +118,7 @@ mouseHud = new MouseHud({
     pause: () => clock.togglePause('esc')
   }
 });
-// カーソルは小さなハート（堕ち度でピンクに染まり、脈打つ）
+// チャームポイントにカーソルを合わせたときだけ、カーソルが大きなハートになる
 const heartCursor = new HeartCursor(document.body);
 
 // カーソルの下にいる、見えている敵（見つめてしまう判定）
@@ -128,6 +129,50 @@ function gazedEnemy() {
   const tile = tileAtPointer(p.x, p.y);
   const u = exploration.unitAt(tile.tx, tile.ty);
   return u?.kind === 'enemy' && exploration.map.isVisible(u.tx, u.ty) ? u : null;
+}
+
+// ---- 見つめる・チャームポイントに触れる ----
+const charmTouch = new CharmTouchView({
+  loadPortrait: (id) => loadEnemyPortrait(id),
+  getPoints: (id) => getCharmPoints(save.persistent, id, B.charm),
+  B
+});
+function updateGazeAndTouch(dt) {
+  const p = input.pointer;
+  const enabled = !titleActive && !clock.paused && !recapView.active() && !enemyChoiceView.active()
+    && eventState.state === 'NONE' && timeMode.mode === 'TURN' && !combat.defeated;
+  const overPanel = enabled && p.overCanvas && charmTouch.contains(p.x, p.y);
+  // 一枚絵を見ている間も、その子を見つめ続けている
+  const gazed = overPanel ? charmTouch.unit : gazedEnemy();
+  combat.gaze.update(dt, gazed);
+  const target = combat.gaze.target;
+  const enemyScreen = target ? battleFx.toScreen(combat.body(target).x, combat.body(target).y) : null;
+  charmTouch.update(clock.realDtSec, {
+    gazed, gazeTarget: target, gazeSec: combat.gaze.sec, pointer: p, enabled, enemyScreen
+  });
+  heartCursor.update(clock.realDtSec, { big: Boolean(charmTouch.hover) });
+}
+
+// ---- 拘束中のキス：左右から、耳元のキスの音を流し続ける（13 分の録音を、ランダムな位置から）----
+function updateKissBindStreams() {
+  let right = 0;
+  let left = 0;
+  let center = 0;
+  const bound = combat.bound;
+  if (bound && !clock.paused && !combat.defeated) {
+    const hero = exploration.hero;
+    for (const b of bound.binders) {
+      if (!isKissBind(b.skillId)) continue;
+      const side = bindSideOf(b.unit.tx - hero.tx, b.unit.ty - hero.ty, hero.dir);
+      if (side === 'right') right = 1;
+      else if (side === 'left') left = 1;
+      else center = 1;   // 正面・背後は、くちゅくちゅ（ループ）
+    }
+  }
+  const level = B.audio.kissBindGain;
+  audio.setStream('kissBindRight', 'assets/stream/kissBindRight.mp3', right * level);
+  audio.setStream('kissBindLeft', 'assets/stream/kissBindLeft.mp3', left * level);
+  audio.setStream('kissBindCenter', 'assets/stream/kissBindCenter.mp3', center * level);
 }
 
 // 画面上のボタンからの行動は、キー入力と同じ流れで探索へ渡す
@@ -335,6 +380,22 @@ combat.on('se', ({ id, tx, ty, delay = 0, behind = false, gain = 1, ally = false
   })
 );
 combat.on('log', (kind, params) => floatLog.pushKind(kind, params));
+// ---- キス攻撃の録音（キス・バキューム）。技が終わったらフェードで止める ----
+const kissHandles = new Map();
+combat.on('kissSound', ({ phase, perf, kind, unit }) => {
+  if (phase === 'start') {
+    const pos = spatialAudioOptions(unit.tx, unit.ty);
+    const handle = kind === 'vacuum'
+      ? audio.playHandle('vacuumSample', { pan: pos.pan, gain: 1, offset: 'random', loop: true, fadeIn: 0.25 })
+      : audio.playHandle('kissSample', { pan: pos.pan, gain: 1, offset: 0 });
+    if (handle) kissHandles.set(perf, { handle, kind });
+    return;
+  }
+  const cur = kissHandles.get(perf);
+  if (!cur) return;
+  kissHandles.delete(perf);
+  cur.handle.fade(cur.kind === 'vacuum' ? B.audio.vacuumFadeSec : 0.8);
+});
 combat.on('drainPulse', ({ strength = 1, delay = 0 }) =>
   later(delay, () => drainFx.pulse(strength))
 );
@@ -361,8 +422,14 @@ combat.on('enemyExperience', ({ enemy, amount }) => {
 });
 // 経験値を吸われたとき：レベル表示の演出と音（音は短い間隔で鳴りすぎないようにする）
 let lastExpDrainSe = -Infinity;
+let lastSquishSe = -Infinity;
 combat.on('heroExpDrained', (info) => {
   levelHud.onDrain(info, combat.hs);
+  // 経験値を吸われるたびに「ぐにっ、ぐにっ」
+  if (performance.now() / 1000 - lastSquishSe >= B.audio.squishIntervalSec) {
+    lastSquishSe = performance.now() / 1000;
+    audio.playSE('expSquish', { gain: 0.8 + 0.2 * Math.min(1, info.amount / Math.max(1, expNeeded(combat.hs.level, B) * 0.2)) });
+  }
   if (info.levelsLost > 0) {
     audio.playSE('levelDown');
   } else if (clock.time - lastExpDrainSe >= B.levelHud.drainSeIntervalSec) {
@@ -827,6 +894,16 @@ function handleInput() {
         }
       }
       if (!exploration.phaseBusy() && ev.action === 'struggle' && !clickUsed) combat.struggle();
+      continue;
+    }
+    if (ev.action === 'click' && charmTouch.contains(ev.x, ev.y)) {
+      // 一枚絵の上のクリックは、移動にしない。チャームポイントの上なら、触れてしまう
+      const hover = charmTouch.hover;
+      const unit = charmTouch.unit;
+      if (hover && unit && canExplore() && inputGate.canAct() && !exploration.phaseBusy() && exploration.doCharmTouch(unit, hover.attr)) {
+        charmTouch.flash();
+        charmTouch.hide();
+      }
       continue;
     }
     if (ev.action === 'click' || ev.action === 'look') {
@@ -1456,6 +1533,7 @@ function render() {
   pairView.draw(gHires, (u) => combat.theme(u), (pr) => combat.bonds.progress(pr), (pr) => combat.bonds.remainingSec(pr));
   drawNpcLabels(gHires);
   drawPointerTile(gHires);
+  charmTouch.draw(gHires, (u) => combat.theme(u), (attr) => ATTRS[attr]?.label ?? '', B.ui.fontFamily);
   battleFx.drawWorld(gHires);
   skillHud.drawFlash(gHires);
   battleFx.drawScreen(gHires);
@@ -1510,8 +1588,8 @@ function loop(nowMs) {
   debugHud.update(clock.realDtSec);
   inputGate.update(dt);
   handleInput();
-  combat.gaze.update(dt, gazedEnemy());
-  heartCursor.update(clock.realDtSec, { mood: corruptionState(save.persistent).mood, gaze: combat.gaze.intensity() });
+  updateGazeAndTouch(dt);
+  updateKissBindStreams();
   timeMode.update(dt);
   if (timeMode.mode === 'BOUND') {
     combat.boundUpdate(dt);
@@ -1549,5 +1627,5 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, clock, audio, eventState, timeMode, floatLog, exploration, combat, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS };
+  window.__game = { B, save, clock, audio, eventState, timeMode, floatLog, exploration, combat, charmTouch, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS };
 }

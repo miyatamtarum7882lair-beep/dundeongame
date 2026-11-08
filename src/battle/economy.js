@@ -8,7 +8,7 @@
 //   拠点          save.persistent.baseUpgrades[id] = 段階、雪辱ポイントは persistent.rp
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { CONDITIONS } from '../data/conditioning.js';
-import { ITEMS, GEAR, SLOTS, GIFT_LINES, GIFT_ACHE, giftName } from '../data/shopCatalog.js';
+import { ITEMS, GEAR, SLOTS, GIFT_LINES, GIFT_ACHE, giftName, BASE_UPGRADES } from '../data/shopCatalog.js';
 import { loseHeroExp } from './expDrain.js';
 import { expNeeded } from './damage.js';
 import { corruptionState } from '../data/corruption.js';
@@ -144,6 +144,43 @@ export class Economy {
         c.fx({ type: 'callout', delay: 0.35, x: c.body(e).x, y: c.head(e).y - 30, text: `${ITEMS[id].name}、もーらい♡`, color: c.theme(e).main, size: 18 });
       }
     }
+  }
+
+  // ---- 雪辱ポイントで得た拠点の強化（永続能力）を吸われる ----
+  // 段が1つ下がり、吸った子が強くなる。魔力の器なら、いまの最大MPもその場で減る
+  drainBaseUpgrade(e) {
+    const c = this.combat;
+    const p = this.p;
+    if (!e) return null;
+    const owned = Object.keys(BASE_UPGRADES).filter((id) => (p.baseUpgrades[id] ?? 0) > 0);
+    if (!owned.length) return null;
+    const id = owned[Math.floor(Math.random() * owned.length)];
+    const before = p.baseUpgrades[id];
+    p.baseUpgrades[id] = before - 1;
+    if (id === 'maxMp') {
+      const hs = c.hs;
+      hs.maxMp = Math.max(1, hs.maxMp - 20);
+      hs.mp = Math.min(hs.mp, hs.maxMp);
+    }
+    const up = BASE_UPGRADES[id];
+    const hero = c.exp.hero;
+    const hb = c.body(hero);
+    const hy = c.head(hero).y;
+    const th = c.theme(e);
+    // 演出：主人公の体から、淡い青の加護が抜け出て、その子の色に染まって吸い込まれる
+    c.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 70, color: '#9fe3ff', width: 5, alpha: 0.9, life: 0.6 });
+    c.fx({ type: 'flow', delay: 0.2, from: { x: hb.x, y: hb.y - 10 }, to: c.head(e), shapes: ['star', 'heart', 'dot'], colors: ['#9fe3ff', '#ffffff', th.main], count: 28, size: [5, 10], life: 0.9, glow: true });
+    c.fx({ type: 'callout', delay: 0.1, x: hb.x, y: hy - 120, text: `「${up.name}」が、吸われていく……`, color: '#9fe3ff', size: 24, life: 2.0, rise: 12 });
+    c.fx({ type: 'burst', delay: 1.0, x: c.body(e).x, y: c.head(e).y, shapes: ['heart', 'star'], colors: [th.main, '#9fe3ff', '#ffffff'], count: 18, speed: [60, 160], size: [5, 9], life: 1.0, gravity: -40, glow: true });
+    c.emit('se', { id: 'levelDown', gain: 0.9 });
+    c.emit('se', { id: 'succubusSuck', delay: 0.2, tx: e.tx, ty: e.ty });
+    c.later(0.8, () => {
+      if (c.exp.units.includes(e)) c.speak(e, 'その強さ、あなたが頑張って手に入れたんでしょ？ ……ふふ、わたしがもらってあげる♡');
+      c.gainDrainExperience(e, this.B.rpDrain.expPerLevel);
+    });
+    c.emit('log', 'baseUpgradeDrained', { name: e.name, upgrade: up.name, from: before, to: before - 1 });
+    c.emit('persist');
+    return { id, name: up.name, before, after: before - 1 };
   }
 
   // ---- アイテムを奪われ、その場で使われる ----

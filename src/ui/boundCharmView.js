@@ -1,9 +1,10 @@
 import { bindSideOf, placementFor } from './boundCharmMath.js';
 import { buildCharmCanvas } from './charmCanvas.js';
-import { expPopupStyle, expPopupText } from './expPopupStyle.js';
+import { expPopupStyle } from './expPopupStyle.js';
 import { drawShape } from './fxShapes.js';
 
 const smooth = (t) => t * t * (3 - 2 * t);
+const B_LABEL_MAX_Y = 450;   // 吸われた経験値の帯は、おねだりの枠（下）に重ならない高さまで
 
 export class BoundCharmView {
   constructor({ cfg, getPoint, loadPortrait, getHero, getAnchor }) {
@@ -21,12 +22,18 @@ export class BoundCharmView {
   // 拘束中に敵が吸い取った経験値。量が多いほど大きく濃く出す（ref は主人公の必要EXP）
   addExpPopup(unit, amount, ref = 0, fontFamily = 'sans-serif') {
     if (!this.entries.has(unit)) return false;
-    const style = expPopupStyle(amount, ref);
+    // 拘束中は分かりやすいよう、大きく・長く出す（チャームポイントの絵の真ん中）
+    const style = expPopupStyle(amount, ref, { minPx: 44, maxPx: 92, maxRatio: 0.35 });
+    style.life *= 1.5;
     const n = this.expPopups.filter((p) => p.unit === unit).length;
     this.expPopups.push({
-      unit, text: expPopupText(amount), style, age: 0, life: style.life,
-      font: `900 ${style.size}px ${fontFamily}`, jitter: (n % 3 - 1) * 40
+      unit, text: `-${Math.max(1, Math.round(amount))} EXP`, sub: '吸われた♡', style, age: 0, life: style.life,
+      font: `900 ${style.size}px ${fontFamily}`, subFont: `900 ${Math.round(style.size * 0.38)}px ${fontFamily}`, jitter: (n % 3 - 1) * 46
     });
+    const entry = this.entries.get(unit);
+    entry.drained = (entry.drained ?? 0) + amount;
+    entry.drainBeat = 1;
+    entry.font = fontFamily;
     return true;
   }
 
@@ -63,7 +70,10 @@ export class BoundCharmView {
   }
 
   update(dt) {
-    for (const e of this.entries.values()) e.age += dt;
+    for (const e of this.entries.values()) {
+      e.age += dt;
+      e.drainBeat = Math.max(0, (e.drainBeat ?? 0) - dt * 2.5);
+    }
     for (const popup of this.expPopups) popup.age += dt;
     this.expPopups = this.expPopups.filter((popup) => popup.age < popup.life && this.entries.has(popup.unit));
   }
@@ -90,6 +100,34 @@ export class BoundCharmView {
         g.drawImage(canvas, base.x + (horizontal ? spread : 0), base.y + (horizontal ? 0 : spread), base.size, base.size);
         g.restore();
       });
+      // この子に吸われた経験値の合計（絵の下の帯）
+      if (e.drained > 0) {
+        const cx = base.x + base.size / 2;
+        const cy = Math.max(90, Math.min(B_LABEL_MAX_Y, base.y + base.size * 0.72));
+        const k = e.drainBeat ?? 0;
+        const label = `吸われた経験値  ${Math.round(e.drained)}`;
+        g.save();
+        g.globalAlpha = a;
+        g.translate(cx, cy);
+        g.scale(1 + 0.12 * k, 1 + 0.12 * k);
+        g.font = `900 30px ${e.font ?? 'sans-serif'}`;
+        const w = g.measureText(label).width + 44;
+        g.fillStyle = `rgba(40, 0, 50, ${0.72 + 0.2 * k})`;
+        g.shadowColor = '#b85cff';
+        g.shadowBlur = 12 + 22 * k;
+        g.beginPath();
+        g.roundRect(-w / 2, -24, w, 48, 24);
+        g.fill();
+        g.shadowBlur = 0;
+        g.lineWidth = 3;
+        g.strokeStyle = k > 0.3 ? '#ff9fd0' : '#b77cff';
+        g.stroke();
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillStyle = '#f3dcff';
+        g.fillText(label, 0, 1);
+        g.restore();
+      }
       for (const popup of this.expPopups) {
         if (popup.unit !== e.unit) continue;
         const st = popup.style;
@@ -114,6 +152,14 @@ export class BoundCharmView {
         g.fillStyle = st.color;
         g.fillText(popup.text, 0, 0);
         g.shadowBlur = 0;
+        if (popup.sub) {
+          g.font = popup.subFont;
+          g.lineWidth = 5;
+          g.strokeText(popup.sub, 0, st.size * 0.72);
+          g.fillStyle = '#ffd6ec';
+          g.fillText(popup.sub, 0, st.size * 0.72);
+          g.font = popup.font;
+        }
         if (st.hearts > 0) {
           const w = g.measureText(popup.text).width / 2 + st.size * 0.45;
           const beat = 1 + 0.15 * Math.sin(popup.age * 14);

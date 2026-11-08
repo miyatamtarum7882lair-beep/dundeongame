@@ -214,15 +214,18 @@ export class PairBonds {
     const look = RUB[pair.attrs[0]] ?? RUB.bust;
     const attrY = { mouth: -56, bust: -26, hand: -10, hip: 0, foot: 30 }[pair.attrs[0]] ?? -20;
     c.fx({ type: 'burst', x: mid.x, y: mid.y + attrY, shapes: look.shapes, colors: [ta.main, tb.main, ta.glow, '#ffd6ec'],
-      count: 5 + Math.round(9 * k), speed: [30, 80 + 80 * k], size: [4, 7 + 3 * k], life: 0.9, gravity: -60, glow: k > 0.5 });
+      count: 14 + Math.round(18 * k), speed: [40, 120 + 100 * k], size: [5, 9 + 4 * k], life: 1.2, gravity: -60, glow: true });
+    // 4 秒ごとの、ぐっと深まる一回：二人の色の大きな波と、はじけるハート
+    c.fx({ type: 'ring', x: mid.x, y: mid.y + attrY, r: 60 + 50 * k, color: tb.main, width: 5, alpha: 0.6 + 0.3 * k, life: 0.7 });
+    c.fx({ type: 'burst', delay: 0.25, x: mid.x, y: mid.y + attrY, shapes: ['heart', 'heartLine'], colors: [ta.main, tb.main, '#ff2d86'], count: 10 + Math.round(10 * k), speed: [90, 200], size: [6, 10], life: 0.9, glow: true });
     c.fx({ type: 'ring', x: mid.x, y: mid.y + attrY, r: 18 + 16 * k, squash: pair.attrs[0] === 'bust' ? 0.7 : 1, color: ta.main, width: 3, alpha: 0.5 + 0.3 * k, life: 0.4 });
-    if (Math.random() < 0.55 + 0.3 * k) {
+    {
       const text = look.texts[Math.floor(Math.random() * look.texts.length)];
-      c.fx({ type: 'callout', x: mid.x + (Math.random() - 0.5) * 50, y: mid.y + attrY - 40, text, color: Math.random() < 0.5 ? ta.main : tb.main, size: 16 + 8 * k, life: 1.0, wobble: 0.08 });
+      c.fx({ type: 'callout', x: mid.x + (Math.random() - 0.5) * 50, y: mid.y + attrY - 40, text, color: Math.random() < 0.5 ? ta.main : tb.main, size: 20 + 10 * k, life: 1.6, wobble: 0.08 });
     }
     c.emit('se', { id: 'pairRub', tx: pair.a.tx, ty: pair.a.ty, gain: 0.6 + 0.5 * k, params: { attr: pair.attrs[0], progress: k } });
     // ときどき、二人の声。進むほど甘くなる
-    if (Math.random() < 0.35 + 0.3 * k) {
+    if (Math.random() < 0.75 + 0.25 * k) {
       const lines = PAIR_LINES[pair.attrs[0]] ?? PAIR_LINES.bust;
       const who = Math.random() < 0.5 ? pair.a : pair.b;
       c.speak(who, lines[Math.min(lines.length - 1, Math.floor(k * lines.length))]);

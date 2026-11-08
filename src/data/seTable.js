@@ -119,6 +119,10 @@ export const SE_TABLE = {
   giftEquip: { synth: 'giftEquip', gain: 1.0, spatial: false },
   gearMelt: { synth: 'gearMelt', gain: 0.9, spatial: true },
   itemUse: { synth: 'itemUse', gain: 0.9, spatial: false },
+  expSquish: { synth: 'expSquish', gain: 0.9, spatial: false },
+  // 録音したキスの音（assets/se/kissSample.mp3・vacuumSample.mp3）。無いときは合成音
+  kissSample: { synth: 'kiss', gain: 1.0, spatial: true, clear: true },
+  vacuumSample: { synth: 'vacuumKiss', gain: 0.9, spatial: true, clear: true },
   pouchRummage: { synth: 'pouchRummage', gain: 0.9, spatial: true },
   snatchUse: { synth: 'snatchUse', gain: 0.9, spatial: true },
   shopBell: { synth: 'shopBell', gain: 0.9, spatial: false },

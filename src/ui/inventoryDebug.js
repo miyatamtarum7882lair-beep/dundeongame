@@ -2,7 +2,7 @@
 // デバッグ：所持金・雪辱ポイント・アイテム・装備（部位ごと／袋）・盗まれた物を自由に変更する。
 // タイトルのデバッグ設定と、メニューの「持ち物」タブの両方から使う。変更はすぐセーブデータに入る。
 import { ENEMIES } from '../data/enemies.js';
-import { ITEMS, GEAR, SLOTS, SLOT_NAMES, giftName } from '../data/shopCatalog.js';
+import { ITEMS, GEAR, SLOTS, SLOT_NAMES, giftName, BASE_UPGRADES } from '../data/shopCatalog.js';
 import { ensureEconomy, makeGear } from '../battle/economy.js';
 
 function el(tag, text = '', style = {}) {
@@ -72,7 +72,19 @@ export function buildInventoryDebug(save, B, onChange) {
       btn('+1000', () => { run.gold = (run.gold ?? 0) + 1000; changed(); }),
       btn('0 にする', () => { run.gold = 0; changed(); }));
     row(root, '雪辱ポイント', num(p.rp ?? 0, 0, 999999, (v) => { p.rp = v; onChange?.(); }),
-      btn('+100', () => { p.rp = (p.rp ?? 0) + 100; changed(); }));
+      btn('+100', () => { p.rp = (p.rp ?? 0) + 100; changed(); }),
+      btn('+1000', () => { p.rp = (p.rp ?? 0) + 1000; changed(); }),
+      btn('-100', () => { p.rp = Math.max(0, (p.rp ?? 0) - 100); changed(); }),
+      btn('0 にする', () => { p.rp = 0; changed(); }));
+
+    // ---- 拠点の強化（雪辱ポイントで得た永続能力）----
+    root.append(heading('拠点の強化（雪辱ポイントで得た永続能力）'));
+    for (const [id, up] of Object.entries(BASE_UPGRADES)) {
+      row(root, up.name, num(p.baseUpgrades[id] ?? 0, 0, up.max, (v) => { p.baseUpgrades[id] = v; onChange?.(); }, '64px'),
+        el('span', `/ ${up.max}　${up.desc}`, { color: '#cbbbd0', fontSize: '12px' }));
+    }
+    row(root, 'まとめて', btn('全部最大', () => { for (const [id, up] of Object.entries(BASE_UPGRADES)) p.baseUpgrades[id] = up.max; changed(); }),
+      btn('全部 0', () => { for (const id of Object.keys(BASE_UPGRADES)) p.baseUpgrades[id] = 0; changed(); }));
 
     // ---- アイテム ----
     root.append(heading('アイテム'));

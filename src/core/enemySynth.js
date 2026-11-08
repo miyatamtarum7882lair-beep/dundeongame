@@ -225,6 +225,15 @@ export const ENEMY_SYNTH = {
     heartbeat(rig, { start: 0.45, gain: 0.45 });
     heartbeat(rig, { start: 0.85, gain: 0.35 });
   },
+  // 経験値を吸われる：「ぐにっ、ぐにっ」と柔らかく押しつぶされる湿った音
+  expSquish(rig) {
+    for (const at of [0]) {   // 1回のドレインに1回
+      noise(rig, { filter: 'lowpass', f0: 900, f1: 220, q: 6, start: at, dur: 0.16, gain: 0.32, attack: 0.012 });
+      tone(rig, { type: 'sine', f0: 210, f1: 92, start: at, dur: 0.15, gain: 0.3, attack: 0.008 });
+      tone(rig, { type: 'triangle', f0: 420, f1: 160, start: at + 0.02, dur: 0.1, gain: 0.08, attack: 0.005 });
+      noise(rig, { f0: 1500, f1: 700, q: 3, start: at + 0.09, dur: 0.06, gain: 0.08, attack: 0.004 });
+    }
+  },
   // アイテムを使った
   itemUse(rig) {
     sparkle(rig, { gain: 0.07 });

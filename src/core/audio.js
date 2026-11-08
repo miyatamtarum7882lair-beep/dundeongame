@@ -6,6 +6,7 @@ import { clamp } from './util.js';
 // 合成音の部品は synthParts.js、敵の固有技の音は enemySynth.js
 import { tone, noise, vib, chime, heartbeat } from './synthParts.js';
 import { ENEMY_SYNTH } from './enemySynth.js';
+import { KISS_SE } from '../data/kissSounds.js';
 
 // ---- 仮の合成音（本番の音は assets/se/ に置いて差し替える）----
 export const SYNTH = {
@@ -217,6 +218,7 @@ export class AudioEngine {
     this.voices = [];
     this.volume = { master: 1, bgm: 0.8, se: 1 };
     this.spatial = true;
+    this.streams = new Map();   // 長い録音（拘束中のキスの音など）。id → { el, node, gain }
   }
 
   get state() {
@@ -317,6 +319,8 @@ export class AudioEngine {
       return false;
     }
     if (!this.ctx || this.ctx.state !== 'running') return false;
+    // キスの音は、両耳をふさがれてもこもらせない（耳元で鳴っているので）
+    if (def.clear || KISS_SE.has(id)) clear = true;
 
     const { ctx, B } = this;
     const now = ctx.currentTime;
@@ -382,8 +386,116 @@ export class AudioEngine {
     }
 
     this.voices.push(voice);
-    window.setTimeout(() => this.releaseVoice(voice), (durationSec + 0.2) * 1000);
+    voice.timer = window.setTimeout(() => this.releaseVoice(voice), (durationSec + 0.2) * 1000);
     return true;
+  }
+
+  /**
+   * 録音を、あとから止められる形で鳴らす（バキュームなど長い音）。offset: 'random' でランダムな位置から
+   * 戻り値の handle.fade(sec) で、フェードして止める
+   */
+  playHandle(id, { pan = 0, gain = 1, offset = 0, loop = false, clear = true, fadeIn = 0.05 } = {}) {
+    const def = SE_TABLE[id];
+    const buffer = this.buffers.get(id);
+    if (!def || !this.ctx || this.ctx.state !== 'running') return null;
+    if (!buffer) {
+      // 録音が読めていなければ、合成音を1回だけ
+      this.playSE(id, { pan, gain, clear });
+      return { fade() {}, stopped: true };
+    }
+    const { ctx } = this;
+    const now = ctx.currentTime;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime((def.gain ?? 1) * gain, now + fadeIn);
+    let node = g;
+    let panner = null;
+    if (this.spatial && ctx.createStereoPanner) {
+      panner = ctx.createStereoPanner();
+      panner.pan.value = clamp(pan, -1, 1);
+      g.connect(panner);
+      node = panner;
+    }
+    node.connect(clear ? this.clearBus : this.seBus);
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = loop;
+    src.connect(g);
+    const start = offset === 'random' ? Math.random() * Math.max(0, buffer.duration - 4) : Math.min(offset, buffer.duration);
+    src.start(now, start);
+    const handle = {
+      stopped: false,
+      fade: (sec = 0.6) => {
+        if (handle.stopped) return;
+        handle.stopped = true;
+        const t = ctx.currentTime;
+        g.gain.cancelScheduledValues(t);
+        g.gain.setValueAtTime(g.gain.value, t);
+        g.gain.linearRampToValueAtTime(0.0001, t + sec);
+        try { src.stop(t + sec + 0.05); } catch (error) { /* 止まっている */ }
+        window.setTimeout(() => { g.disconnect(); panner?.disconnect(); }, (sec + 0.2) * 1000);
+      }
+    };
+    src.onended = () => {
+      if (!handle.stopped) {
+        handle.stopped = true;
+        g.disconnect();
+        panner?.disconnect();
+      }
+    };
+    return handle;
+  }
+
+  /**
+   * 長い録音を流し続ける（13 分ある拘束中のキスの音など）。全部は読み込まず、少しずつ再生する。
+   * level: 0 で止める（フェード）。始めるたびにランダムな位置から。左右はファイル側で決まっているので、定位はしない
+   */
+  setStream(id, url, level, { fadeSec = 0.5 } = {}) {
+    if (!this.ctx) return;
+    const { ctx } = this;
+    let s = this.streams.get(id);
+    if (level <= 0) {
+      if (s && s.level > 0) {
+        s.level = 0;
+        const t = ctx.currentTime;
+        s.gain.gain.cancelScheduledValues(t);
+        s.gain.gain.setValueAtTime(s.gain.gain.value, t);
+        s.gain.gain.linearRampToValueAtTime(0, t + fadeSec);
+        const el = s.el;
+        s.pauseTimer = window.setTimeout(() => { if (s.level <= 0) el.pause(); }, (fadeSec + 0.1) * 1000);
+      }
+      return;
+    }
+    if (!s) {
+      const el = new Audio();
+      el.src = url;
+      el.loop = true;
+      el.preload = 'auto';
+      const node = ctx.createMediaElementSource(el);
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      node.connect(gain);
+      gain.connect(this.clearBus);   // キスの音は、こもらせない
+      s = { el, node, gain, level: 0 };
+      this.streams.set(id, s);
+    }
+    const t = ctx.currentTime;
+    if (s.level <= 0) {
+      window.clearTimeout(s.pauseTimer);
+      const el = s.el;
+      const begin = () => {
+        if (Number.isFinite(el.duration) && el.duration > 10) el.currentTime = Math.random() * (el.duration - 10);
+        void el.play().catch(() => {});
+      };
+      if (el.readyState >= 1) begin();
+      else el.addEventListener('loadedmetadata', begin, { once: true });
+    }
+    if (Math.abs(s.level - level) > 0.001) {
+      s.gain.gain.cancelScheduledValues(t);
+      s.gain.gain.setValueAtTime(s.gain.gain.value, t);
+      s.gain.gain.linearRampToValueAtTime(level, t + fadeSec);
+    }
+    s.level = level;
   }
 
   stopVoice(voice) {

@@ -6,6 +6,7 @@ import { Combat } from '../src/battle/combat.js';
 import { Unit } from '../src/dungeon/unit.js';
 import { makeGear } from '../src/battle/economy.js';
 import { placementFor } from '../src/ui/boundCharmMath.js';
+import { kissKindOf, isKissBind, KISS_SE } from '../src/data/kissSounds.js';
 
 function setup(specs) {
   const hero = new Unit({ id: 1, kind: 'hero', speciesId: 'hero', name: '主人公', tx: 5, ty: 5 });
@@ -113,4 +114,60 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.equal(Object.values(s.save.currentRun.heroStatus.gauges).reduce((a, b) => a + b, 0), g2);
 }
 
-console.log('debug items / gloves / snatch / gaze: all checks passed');
+// チャームポイントに触れる：MP・経験値を吸われ、耐性が永続で下がり、癖が進む
+{
+  const s = setup([['kitten', 6, 5]]);
+  s.combat.hs.mp = 300;
+  s.combat.hs.exp = 20;
+  const resist = s.save.persistent.resistances.mouth;
+  const touch = s.save.persistent.debuffs.touchHabit.count;
+  const r = s.combat.gaze.touch(s.enemies[0], 'mouth');
+  finish(s.combat);
+  assert.ok(r.mp > 0 && s.combat.hs.mp < 300, 'MP を吸われる');
+  assert.ok(r.exp > 0, '経験値を吸われる');
+  assert.equal(s.save.persistent.resistances.mouth, resist - B.charmTouch.resistDrop);
+  assert.equal(s.save.persistent.debuffs.touchHabit.count, touch + B.charmTouch.touchHabitGain);
+  assert.ok(s.combat.conditions.has('charmed'));
+  assert.ok(s.logs.some((l) => l.kind === 'charmTouched'));
+}
+
+// キス攻撃の音の分類・こすり合わせの時間
+{
+  assert.equal(kissKindOf('kissAttack'), 'kiss');
+  assert.equal(kissKindOf('drainBerochu'), 'vacuum');
+  assert.equal(kissKindOf('pinkBreath'), null);
+  assert.ok(isKissBind('kittenKissHold') && !isKissBind('peachBreathHold'));
+  assert.ok(KISS_SE.has('vacuumKiss') && KISS_SE.has('kittenKissHold'));
+  assert.equal(B.pairBond.durationSec, 20);
+  assert.equal(B.pairBond.pulseSec, 4);
+  assert.ok(B.pairBond.stages.every((t) => t < 20));
+}
+
+// 雪辱ポイントで得た拠点の強化を吸われる
+{
+  const s = setup([['kitten', 6, 5]]);
+  s.save.persistent.baseUpgrades = { maxMp: 2 };
+  const mp = s.combat.hs.maxMp;
+  const r = s.combat.eco.drainBaseUpgrade(s.enemies[0]);
+  finish(s.combat);
+  assert.equal(r.id, 'maxMp');
+  assert.equal(s.save.persistent.baseUpgrades.maxMp, 1);
+  assert.equal(s.combat.hs.maxMp, mp - 20);
+  assert.ok(s.logs.some((l) => l.kind === 'baseUpgradeDrained'));
+  s.save.persistent.baseUpgrades = {};
+  assert.equal(s.combat.eco.drainBaseUpgrade(s.enemies[0]), null, '何も無ければ吸われない');
+}
+
+// 拘束技以外で MP が 0 になると、その子に拘束される
+{
+  const s = setup([['kitten', 6, 5]]);
+  s.combat.hs.mp = 1;
+  withRandom(0.99, () => s.combat.useSkill(s.enemies[0], 'kittenTouch', {}));
+  finish(s.combat);
+  assert.equal(s.combat.hs.mp, 0);
+  assert.ok(s.combat.bound, '拘束に移る');
+  assert.ok(s.combat.bound.binders.some((b) => b.unit === s.enemies[0]));
+  assert.ok(s.logs.some((l) => l.kind === 'mpZeroCaptured'));
+}
+
+console.log('debug items / gloves / snatch / gaze / touch / kiss / rp drain / mp0 capture: all checks passed');

@@ -586,6 +586,19 @@ export function openGameMenu(o) {
     top.append(el('div', `雪辱ポイント：${p.rp ?? 0}`, { fontSize: '20px', fontWeight: 'bold', color: '#9fe3ff' }));
     top.append(el('div', '敗北・ダンジョンクリアでもらえる。最大MP・所持金・お守りは次の冒険から、耐性と値引きはすぐに効く。',
       { fontSize: '12px', color: '#cbbbd0', marginTop: '4px' }));
+    // デバッグ：雪辱ポイントと強化の段を直接変える
+    const dbgRow = el('div', '', { display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px', alignItems: 'center' });
+    const setRp = (v) => { p.rp = Math.max(0, v); o.onSettings(); render(); };
+    dbgRow.append(
+      el('span', 'デバッグ：', { color: '#cbbbd0', fontSize: '12px' }),
+      button('+100', () => setRp((p.rp ?? 0) + 100), { small: true }),
+      button('+1000', () => setRp((p.rp ?? 0) + 1000), { small: true }),
+      button('-100', () => setRp((p.rp ?? 0) - 100), { small: true }),
+      button('0 にする', () => setRp(0), { small: true }),
+      button('強化を全部最大', () => { for (const [id, up] of Object.entries(BASE_UPGRADES)) p.baseUpgrades[id] = up.max; o.onSettings(); render(); }, { small: true }),
+      button('強化を全部 0', () => { for (const id of Object.keys(BASE_UPGRADES)) p.baseUpgrades[id] = 0; o.onSettings(); render(); }, { small: true })
+    );
+    top.append(dbgRow);
     body.append(top);
     const list = card('強化');
     const msg = el('div', '', { color: PINK, minHeight: '1.2em' });
