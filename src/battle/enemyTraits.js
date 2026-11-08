@@ -129,7 +129,7 @@ export function onLand(c, pl) {
   // 自分から差し出す
   if (flags.accepted && def.giveMp) {
     const hs = c.hs;
-    const give = Math.min(hs.mp, Math.round(hs.maxMp * def.giveMp));
+    const give = Math.min(hs.mp, Math.round(c.B.battle.mpDrainBase * def.giveMp));
     if (give > 0) {
       hs.mp -= give;
       c.fx({ type: 'damage', delay: 0.3, x: hb.x, y: hy - 44, text: `MP -${give}`, style: 'mp', big: true });

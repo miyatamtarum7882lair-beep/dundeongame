@@ -30,16 +30,17 @@ const kinds = (events) => events.map((e) => e.kind);
   assert.deepEqual(hc.addStatus('charmed', 1), []);
 }
 
-// 別の遭遇で3回発症すると、永続段階 I。対抗行動で1段階戻る
+// 別の遭遇で permanentOnsets 回発症すると、永続段階 I。対抗行動で1段階戻る
 {
   const save = createDefaultSave();
   const hc = new HeroConditions(B, () => save);
-  for (const key of ['f1', 'f1', 'f2']) {
+  const keys = ['f1', 'f1', ...Array.from({ length: C.permanentOnsets - 2 }, (_, i) => 'f' + (i + 2))];
+  for (const key of keys) {
     hc.gain('temptHabit', C.onsetAt, { floorKey: key });
     save.currentRun.heroStatus.gauges.temptHabit = 0;
   }
   assert.equal(hc.stage('temptHabit'), 0, '同じ階の発症は1回として数える');
-  const ev = hc.gain('temptHabit', C.onsetAt, { floorKey: 'f3' });
+  const ev = hc.gain('temptHabit', C.onsetAt, { floorKey: 'last' });
   assert.ok(ev.some((e) => e.kind === 'condPermanent' && e.stage === 1));
   assert.equal(hc.stage('temptHabit'), 1);
   for (let i = 0; i < C.recoveryNeed[0] - 1; i++) hc.recordResist('temptHabit');

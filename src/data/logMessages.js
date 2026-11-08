@@ -251,6 +251,54 @@ export const LOG_KINDS = {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: '{name}：{text}'
   },
+  perkNew: {
+    mark: '★', color: 'purple', importance: 'major', se: null,
+    text: '{name}が永続能力「{perk}」を覚えた（ゲームをまたいで残る）'
+  },
+  temptStreakCaptured: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '誘惑に{n}回続けて乗ってしまい、{name}にそのまま抱かれてしまった'
+  },
+  temptBind: {
+    mark: '♥', color: 'pink', importance: 'minor', se: null,
+    text: '誘惑に乗った代償：{name}の拘束から抜け出しにくく、深く吸われる（抜け出しても MP は戻らない）'
+  },
+  condStage5: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '{cond}が最終段階 V に……虜の刻印「{special}」が刻まれた'
+  },
+  boundSpecial: {
+    mark: '♥', color: 'pink', importance: 'minor', se: null,
+    text: '{name}に抱かれたまま、{skill}で吸われた（MP -{mp}・EXP -{exp}）'
+  },
+  boundTouched: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '拘束されたまま、{name}の{attr}に自分から触れてしまった（{n}回目）'
+  },
+  perkGift: {
+    mark: '★', color: 'purple', importance: 'major', se: null,
+    text: '{name}が{from}から永続能力「{perk}」{level}段をもらった（追加枠）'
+  },
+  pairAttrEffect: {
+    mark: '♥', color: 'pink', importance: 'minor', se: null,
+    text: '{a}と{b}の{act}：{effect}'
+  },
+  perkUp: {
+    mark: '▲', color: 'purple', importance: 'minor', se: null,
+    text: '{name}の永続能力「{perk}」が {level} 段になった'
+  },
+  encoreAccepted: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '{name}のおかわりの誘いに……また、抱かれにいってしまった'
+  },
+  encoreRefused: {
+    mark: '◇', color: 'white', importance: 'minor', se: null,
+    text: '{name}のおかわりの誘いを断った'
+  },
+  inviteRefused: {
+    mark: '◇', color: 'white', importance: 'minor', se: null,
+    text: '{name}の誘いを、やり過ごした（このターンは、もう誘ってこない）'
+  },
   inviteChain: {
     mark: '▼', color: 'pink', importance: 'minor', se: null,
     text: '誘いの連鎖 {n}回目：見せつけが来やすく、誘いが長く、代償も重くなった'

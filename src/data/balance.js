@@ -80,7 +80,7 @@ export const B = deepFreeze({
 
   // ---- 戦闘 ----
   battle: {
-    rate: { sword: 0.13, fist: 0.22 },
+    rate: { sword: 0.30, fist: 0.38 },   // 主人公の攻撃の基本の割合（敵の最大HP比）。レベル差が大きいと上限（weapons.maxRate）まで届く
     levelDiffRate: 0.06,
     guardMul: 0.5,
     guardEvade: 0.15,          // 防御中の、回避できる技への回避率の上乗せ
@@ -94,6 +94,9 @@ export const B = deepFreeze({
     nonBindPowerMul: 1.5,   // 拘束技以外（通常・特殊）の技の威力
     mpZeroCapture: true,    // 拘束技以外で MP が 0 になると、その子に拘束されて絶頂する
     heroLevelMax: 1000,     // 主人公のレベルの上限
+    drainPerEnemyLevel: 0.012, // 敵のレベル 1 ごとに、ドレインの基礎値が +1.2%（Lv51 で ×1.6）
+    drainLevelMulMax: 3.0,     // 上限（Lv168 あたりで ×3）
+    mpDrainBase: 300,       // MP の吸収の基礎値。吸われる MP は「この値 × 各技の割合」（主人公の最大MP・レベルには比例しない）
     expDrainBase: 100,      // 経験値の吸収の基礎値。吸われる量は「この値 × 各技の割合」（主人公のレベルには比例しない）
     regenRate: 0.01,
     hpToMpRate: 0.6,
@@ -437,7 +440,6 @@ export const B = deepFreeze({
     max: 5,
     yandereEscapeMul: 0.1,      // ヤンデレちゃん：逃げた回数ごとの、その子の拘束の脱出必要数
     jiangshiLearnMul: 0.12,     // キョンシーちゃん：覚えた逃げ方ごとの脱出必要数
-    kamoRequestMul: 0.5,        // 白銀の小悪魔：カモ認定すると、おねだりの間隔がこの倍率
     kamoDrainMul: 1.25,
     giveUpSurrender: 0.08,      // 無表情サキュバス：諦めた回数ごとの、拘束開始時の「身を任せ」
     giveUpCap: 0.4,
@@ -459,11 +461,16 @@ export const B = deepFreeze({
     dangerAt: 7,
     decayEveryTurns: 8,       // 発生源の敵が近くにいないと、このターン数ごとに1減る
     floorCarry: 0.5,          // 次の階へ持ち越す割合
-    permanentOnsets: 3,       // 別の階での発症がこの回数で、永続段階が1つ進む
-    maxStage: 4,
+    permanentOnsets: 2,       // 別の機会での発症がこの回数で、永続段階が1つ進む（付きやすく）
+    defeatOnsets: 2,          // 負けたとき、負かした子の蓄積デバフに刻まれる発症の回数（これだけで永続段階が進む）
+    bystanderOnsets: 1,       // 負けたとき、その場にいたほかの子の蓄積デバフに刻まれる発症の回数
+    climaxOnset: true,        // 絶頂させられると、拘束役の蓄積デバフに発症が1回刻まれる（その階で1回）
+    maxStage: 5,              // V は最終段階（その子ならではの名前と、虜の刻印の効果）
     stageGainMul: 0.2,        // 永続段階1つごとの、ゲージの増え方の上乗せ
     stageFloor: 1,            // 永続段階1つごとの、ゲージの下限
-    recoveryNeed: [4, 6, 8, 10],  // 段階 I〜IV を1つ下げるのに必要な対抗行動の回数
+    recoveryNeed: [4, 6, 8, 10, 14],  // 段階 I〜V を1つ下げるのに必要な対抗行動の回数
+    // 永続段階 V（虜の刻印）：その子が見えている間、毎ターン MP がその子へ流れ込み（その子が育つ）、見せつけが来やすい
+    stage5: { mpLeakRate: 0.03, showOffMul: 2.0 },
     nearRange: 4,
     bindHitGain: 1.5,         // 拘束攻撃を受けるたびに、その子専用の蓄積デバフが増える量
     bindGainPerSec: 0.2,      // 拘束で吸われている間、その子専用の蓄積デバフが1秒ごとに増える量
@@ -482,8 +489,8 @@ export const B = deepFreeze({
     majorFrom: 0.55
   },
   weapons: {
-    sword: { minRate: 0.08, maxRate: 0.24 },
-    fist: { minRate: 0.14, maxRate: 0.34, touchChance: 0.30 }
+    sword: { minRate: 0.08, maxRate: 0.55 },   // 与えるダメージの上限：敵の最大HPの 55%
+    fist: { minRate: 0.14, maxRate: 0.70, touchChance: 0.30 }   // 上限：敵の最大HPの 70%
   },
   damage: { minRate: 0.08, maxRate: 0.34 },
   resist: { floor: -80, floorMin: -60 },    // floorMin は記憶の祭壇での緩和後
@@ -500,6 +507,8 @@ export const B = deepFreeze({
     tickSec: 2,               // 拘束中の1ターン（状態異常・バフの経過）
     moveSec: 0.5,             // 拘束中、まわりの敵が動く間隔（拘束に加わりやすくする）
     pulseSec: 1.2,            // ドレインパルスの基本間隔（拘束役ごとのリズムは bindPatterns.js）
+    escalatePerSec: 0.05,     // 拘束が長引くほど、吸われる量が増えていく（1秒ごと +5%）
+    escalateMax: 3.0,         // 最大でこの倍率まで（絶頂中も続く）
     joinSkillChance: 0.6,     // 追加で拘束に加わる子が、その子の拘束技として使ってくる確率
     joinSightMargin: 3,       // 拘束中に寄ってくるのは、見えている範囲から このマス数 以内にいる敵だけ
     joinSkillMul: 1.5,        // そのときの、最初の吸い上げの大きさ
@@ -580,7 +589,17 @@ export const B = deepFreeze({
     familiarSpeedCap: 1.0,
     weakShareChance: 0.6,     // 4 秒ごとの押し付けで、主人公の弱点を教え合う確率
     weakShareMax: 5,          // 部位ごとに覚えられる段数
-    weakShareMul: 0.08        // 教え合った弱点の部位を責める技が、1段ごとにこれだけ強くなる
+    weakShareMul: 0.08,       // 教え合った弱点の部位を責める技が、1段ごとにこれだけ強くなる
+    // こすり合わせる部位ごとの効果（同じ部位どうしは満額、違う部位どうしは両方を半分ずつ）
+    //   mp/exp 見ているだけで吸われる量  cond 蓄積デバフ  speed 絆の進む速さ  heat 熱が伝わる範囲（マス）
+    //   levelGain 能力上昇のレベル  weakChance/weakSteps 弱点を教え合う確率・1回で覚える段  watch 目が離せなくなる確率  unite 完遂後の連携の強さ
+    attrEffects: {
+      mouth: { exp: 1.6, cond: 1.4, label: 'キス：見ているだけで経験値を吸われる・蓄積デバフが溜まる' },
+      bust: { mp: 1.7, watch: 2.0, label: '胸：見ているだけで MP を吸われる・目が離せなくなる' },
+      hip: { heat: 2, levelGain: 1.5, label: 'お尻：まわりの子まで火照る・能力上昇が大きい' },
+      foot: { speed: 1.35, unite: 1.2, label: '脚：絆が早く結ばれる・連携が強くなる' },
+      hand: { weakChance: 1.5, weakSteps: 2, cond: 1.2, label: '恋人つなぎ：弱点を深く教え合う' }
+    }
   },
   // ユナイト攻撃（絆を結んだ二人の連携）
   unite: {
@@ -653,7 +672,7 @@ export const B = deepFreeze({
   ],
   // 重ね責めの、部位ごとの効果（level は 1〜3：二人・三人・四人）
   sameAttrEffects: {
-    mouth: { requestEveryMul: 0.5, escapeLossPerSec: 0.04 },          // ×level：おねだりの間隔・脱出の進みが戻る量
+    mouth: { touchDrainPerLevel: 0.5 },                                // 唇の封印：触れたときに吸われる量 +50% × level
     bust: { sinkPulses: 6, forcePressSec: 1.5 },                       // (sinkPulses - level) 回で、forcePressSec × level 秒、勝手に押し付ける
     hand: { ledTurnsPerLevel: 3 },                                     // 解放後、攻撃のたびにチャームポイントへ触れてしまうターン数
     hip: { expSqueezePerLevel: 0.35, stunPerLevel: 1 },                // MP の代わりに経験値を搾る割合・解放後に立てないターン数
@@ -708,7 +727,8 @@ export const B = deepFreeze({
     chainSecPer: 1.5,       // 誘いの時間 +1.5 秒/回
     chainTouchMulPer: 0.15, // 触れたときの代償 +0.15/回
     chainCooldownPer: 1,    // 同じ子が次に見せつけるまでのターン -1/回
-    chainMax: 6
+    chainMax: 6,
+    chainDelaySec: 1.4      // 誘いに乗ったあと、続けて見せつけてくるまでの秒数（その間、ほかの子は動かない）
   },
   // 見つめてしまう：マウスで敵の上にカーソルを乗せ続ける（gaze.js）
   gaze: {
@@ -719,6 +739,23 @@ export const B = deepFreeze({
     rampMax: 2,           // 最大 +200%
     statusTurns: 2,       // 「目が離せない」のターン数（見つめている間は更新され続ける）
     lineChance: 0.3       // 1回ごとに、その子が何か言う確率
+  },
+  // 絶頂のあとの「おかわりの誘い」：解放した子たちがこちらを向いたまま、もう一度誘ってくる
+  encore: {
+    delaySec: 1.2,          // 解放されてから、誘いが来るまで
+    timeoutSec: 6,          // 答えないと、受け入れたことになる
+    mpKeep: 0.35,           // 受け入れると、戻った MP のうちこれだけしか残らない（すぐ次の絶頂へ）
+    drainMul: 1.4,          // 受け入れたあとの拘束は、深く吸われる
+    loseHabit: 1,           // 受け入れると、その子への負け癖
+    refuseCond: 1.0         // 断っても、その子の蓄積デバフは少し進む
+  },
+  // 敵の永続能力（enemyPerks.js）。ゲームをまたいで残る
+  enemyPerks: {
+    levelsPerSlot: 50,      // 累計で上がったレベル 50 ごとに、1 枠ひらく（すぐに1つ覚える）
+    maxSlots: 5,
+    bonusSlots: 5,          // 追加枠：レベルでは増えない。こすり合わせを完遂すると、相手から能力を1つもらう
+    maxLevel: 10,           // それぞれの能力は 10 段まで
+    biasWeight: 4           // その子のチャームポイントに合う能力は、この倍覚えやすい
   },
   // 敗北後の夢（dream.js）
   dream: {
@@ -878,7 +915,15 @@ export const B = deepFreeze({
   softness: {
     default: 50,
     tiers: { normal: 25, soft: 50, melting: 75 },
-    drainBonus: 0.30,
+    // ⑧ 柔らかさで、拘束の吸うリズムが変わる（1秒あたりの量はほぼ同じ）
+    //   柔らかさ 0 で間隔 ×firmEvery（小刻み）、50 で ×1、100 で ×meltEvery（ゆっくり長く吸う）。1回の量も同じ倍率
+    //   柔らかい子（soft 以上）で間隔が trickleMinSec 以上なら、吸ったあと trickleAt 後に小さな追加の吸収（1回ぶんの trickleShare）
+    rhythm: { firmEvery: 0.75, meltEvery: 1.5, trickleMinSec: 1.6, trickleAt: 0.45, trickleShare: 0.3 },
+    // ③ 柔らかい子に吸われるたびに、画面の縁がとろけるように染まる（離れてもしばらく残る）
+    edge: { minSoft: 50, gainPerPulse: 0.14, decayBoundSec: 14, decayFreeSec: 5, maxAlpha: 0.32 },
+    drainBonus: 0.5,          // 柔らかさ 100 で、吸われる量 +50%
+    critChance: 0.2,          // 柔らかさ 100 で、どの技でも 20% でクリティカル（フラッシュバック）。ほかの場面の確率も ×(1+柔らかさ)
+    critPower: 0.4,           // 柔らかさ 100 で、クリティカルの威力 +40%
     escapeBonus: 0.20,
     touchBonus: 0.15
   },
@@ -954,6 +999,7 @@ export const B = deepFreeze({
     fovRadius: 7,
     roomLit: true,
     enemySpecies: ENEMIES.map((enemy) => enemy.id),
+    defaultSpawnWeight: 1,            // 出現率の標準（デバッグ設定の「敵ごとの出現頻度」で上書き）。階・格・群れ・前に出た種族などは見ない
     // 個体ごとの重み。デバッグ画面で指定した敵は、その値で上書きできる。
     enemyRankWeightByFloor: {
       1: { basic: 1, unique: 0.45, elite: 0.15 },   // 1 階から、いろいろな子が出る
@@ -1022,17 +1068,50 @@ export const B = deepFreeze({
     fadeHoldSec: 4
   },
   cursor: { heartColor: '#ff4fa3', size: 32 },
-  expPopup: { mergeSec: 0.25 },
-  // 拘束中のおねだり（数値は仮）
-  bindRequest: {
-    firstSec: 4,             // 拘束されてから最初のおねだりまで
-    everySec: 7,             // 次のおねだりまで
-    timeoutSec: 3.5,         // 答えないと受け入れたことになる
-    acceptPushback: 0.3,     // 受け入れると、脱出の進みがこの割合だけ戻る
-    acceptSurrender: 0.12,   // 受け入れると、降参の度合いが増える
-    blissSec: 4,             // 受け入れたあと、甘い演出が強まる時間
-    refuseSec: 4,            // 拒んだあと、吸われる量が増える時間
-    refuseDrainMul: 1.4,
+  // 吸われた経験値のポップアップの大きさ：主人公が次のレベルに上がるのに必要な経験値に対する割合で決める
+  //   smallRatio 以下で最小、bigRatio で最大（そのあいだは対数で伸びる）
+  expPopup: { mergeSec: 0.25, smallRatio: 0.005, bigRatio: 0.5 },
+  // 拘束中、拘束役がときどき特殊技（射程 1 の技だけ。遠距離の技は使わない）を使い、追加で吸う
+  boundSpecial: {
+    chancePerSec: 0.035,     // 拘束役ひとりあたり、1秒ごとの確率（少なめ）
+    cooldownSec: 14,         // 同じ子が次に使えるまで
+    gapSec: 6,               // 拘束全体で、続けて使われない間
+    mpMul: 2.2,              // その技の MP の割合に掛ける（基礎値 battle.mpDrainBase）
+    expMul: 2.2,             // その技の経験値の割合に掛ける（技に経験値が無ければ、MP の割合の半分）
+    condMul: 0.5             // その技の蓄積デバフ
+  },
+  // 誘惑に続けて乗る（選択肢で受け入れる・見せつけの誘いで触れる）。断ると数え直し
+  temptStreak: {
+    count: 3,                // この回数続けて乗ると、その子に即座に拘束され、吸われる
+    captureDelaySec: 0.7,
+    drainMul: 1.6            // そのときの拘束で吸われる量
+  },
+  // 誘惑に乗って拘束に入ったときの代償（選択肢で受け入れた拘束・3回続けて乗った拘束）。streak は3回続けて乗ったときの強さの倍率
+  temptBind: {
+    escapeMul: 1.35,         // 脱出に必要なもがき
+    surrender: 0.2,          // はじめから身を任せている度合い
+    escalateStartSec: 8,     // 吸う量のエスカレートが、この秒数ぶん進んだところから始まる
+    noEscapeMp: true,        // 抜け出しても MP が戻らない
+    loseHabitChance: 0.35,   // その子への負け癖（3回続けたときは必ず）
+    streakMul: 1.6
+  },
+  // 拘束中に、拘束役のチャームポイントへ自分から触れる（背後から抱きついている子には届かない）。デメリットしかない
+  boundTouch: {
+    cooldownSec: 0.9,        // 続けて触れられるまでの間
+    mpRate: 0.05,            // 吸われる MP（× battle.mpDrainBase）
+    expRate: 0.18,           // 吸われる経験値（× battle.expDrainBase）
+    chainPer: 0.15,          // 同じ拘束で触れるたびに +15%（最大 chainMax 回ぶん）
+    chainMax: 6,
+    stackPer: 0.06,          // 触れた回数だけ、この拘束で吸われる量がずっと増える
+    stackMax: 0.6,
+    pushback: 0.12,          // 脱出の進みが、必要回数のこの割合だけ戻る
+    surrender: 0.05,         // 身を任せる度合い
+    condGain: 0.8,           // その子の蓄積デバフ
+    resistDrop: 1,           // その部位の耐性（永続）
+    loseChance: 0.08,        // その子への負け癖
+    critChance: 0.2,         // フラッシュバック（クリティカル）。柔らかさで上がる
+    perkGrowChance: 0.2,     // 触れさせた子の永続能力が上がる
+    blissSec: 3,             // 触れたあと、甘い演出が強まる時間
     lowMpWhisperRatio: 0.25  // MPがこの割合を下回ると、拘束役が囁く
   },
   // 前に負けた敵と再会したときの煽り。負けた回数がこの数以上で、段階が上がる

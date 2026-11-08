@@ -265,15 +265,22 @@ export const ENEMY_SYNTH = {
     heartbeat(rig, { start: 0.55, gain: 0.45 });
   },
   // 1回のドレインに1回。音程のある「コロン」にならないよう、ノイズ主体の湿った圧縮音にする
+  // params.soft（0〜1。無ければ 0.5）：柔らかいほど低く・長く・湿った「むにゅぅ……」、硬いほど短く高い「きゅっ」
   expSquish(rig) {
-    // ぐ：こもった低い押しつぶし（帯域ノイズが沈み込む）
-    noise(rig, { filter: 'bandpass', f0: 520, f1: 260, q: 2.2, dur: 0.14, gain: 0.42, attack: 0.025 });
-    noise(rig, { filter: 'lowpass', f0: 380, f1: 140, q: 1.2, dur: 0.16, gain: 0.3, attack: 0.02 });
+    const s = Math.max(0, Math.min(1, rig.params?.soft ?? 0.5));
+    const pitch = 1.45 - 0.9 * s;     // 硬い 1.45 倍 〜 柔らかい 0.55 倍
+    const len = 0.6 + 1.1 * s;        // 硬い 0.6 倍 〜 柔らかい 1.7 倍
+    const wet = 0.6 + 0.8 * s;        // 湿り（低域の厚み）
+    // ぐ：こもった低い押しつぶし（帯域ノイズが沈み込む）。柔らかいほど、ゆっくり沈む
+    noise(rig, { filter: 'bandpass', f0: 520 * pitch, f1: 260 * pitch, q: 2.2, dur: 0.14 * len, gain: 0.42, attack: 0.025 * len });
+    noise(rig, { filter: 'lowpass', f0: 380 * pitch, f1: 140 * pitch, q: 1.2, dur: 0.16 * len, gain: 0.3 * wet, attack: 0.02 * len });
     // に：粘る、こすれる中域（細かいざらつき）
-    noise(rig, { filter: 'bandpass', f0: 900, f1: 1400, q: 4, start: 0.08, dur: 0.1, gain: 0.18, attack: 0.03 });
-    // っ：吸い付いて離れる、短い湿った破裂
-    noise(rig, { filter: 'highpass', f0: 1800, f1: 1100, q: 0.9, start: 0.19, dur: 0.035, gain: 0.16, attack: 0.002 });
-    noise(rig, { filter: 'lowpass', f0: 700, f1: 200, start: 0.19, dur: 0.06, gain: 0.22, attack: 0.002 });
+    noise(rig, { filter: 'bandpass', f0: 900 * pitch, f1: 1400 * pitch, q: 4, start: 0.08 * len, dur: 0.1 * len, gain: 0.18, attack: 0.03 });
+    // 柔らかい子：沈み込んだまま、むにゅぅ……と低くうねる
+    if (s > 0.5) noise(rig, { filter: 'bandpass', f0: 300, f1: 170, q: 3, start: 0.1 * len, dur: 0.22 * len, gain: 0.2 * (s - 0.5) * 2, attack: 0.06 });
+    // っ：吸い付いて離れる、短い湿った破裂（硬いほど鋭い）
+    noise(rig, { filter: 'highpass', f0: 1800 * pitch, f1: 1100 * pitch, q: 0.9, start: 0.19 * len, dur: 0.035, gain: 0.16 * (1.3 - 0.6 * s), attack: 0.002 });
+    noise(rig, { filter: 'lowpass', f0: 700 * pitch, f1: 200 * pitch, start: 0.19 * len, dur: 0.06 * len, gain: 0.22 * wet, attack: 0.002 });
   },
   // アイテムを使った
   itemUse(rig) {

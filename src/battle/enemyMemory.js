@@ -7,7 +7,7 @@
 export const MEMORY_LABELS = {
   escapes: (n) => `逃げた回数 ${n}回（逃げるほど、抜け出しにくくなる）`,
   learn: (n) => `覚えた逃げ方 ${n}つ（同じ逃げ方は効きにくい）`,
-  kamo: () => 'カモ認定（おねだりが増え、吸われる量が増える）',
+  kamo: () => 'カモ認定（吸われる量が増える）',
   giveUps: (n) => `抵抗をやめた回数 ${n}回（拘束の始まりから、身を任せてしまう）`,
   confidence: (n) => `自信 ${'★'.repeat(n)}（技が強くなっている）`,
   absorbed: (n) => `奪った魔力の累計 ${n}（吸い方がうまくなっていく）`,
@@ -61,7 +61,8 @@ export function escapeMulFor(p, raceId, B) {
 /** 教え合った弱点（部位）を責めるときの倍率 */
 export function weakShareMulFor(p, raceId, attr, B) {
   const n = p.enemyMemory?.[raceId]?.weakShared?.[attr] ?? 0;
-  return 1 + B.pairBond.weakShareMul * n;
+  const seer = 1 + 0.08 * (p.enemyPerks?.[raceId]?.slots?.find((s) => s.id === 'weakSeer')?.level ?? 0);   // 永続能力：見透かし
+  return 1 + B.pairBond.weakShareMul * n * seer;
 }
 
 /** この種族から受ける吸収の倍率 */

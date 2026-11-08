@@ -4,7 +4,7 @@
 // 各メソッドはイベントの配列を返す。表示・音は呼び出し側（combat.js）が受け持つ。
 //   { kind: 'condGain' | 'condWarn' | 'condOnset' | 'condDanger' | 'condMax' | 'condPermanent' | 'condRecover', id, ... }
 //   { kind: 'statusAdd' | 'statusEnd', id, turns }
-import { CONDITIONS, STATUSES } from '../data/conditioning.js';
+import { CONDITIONS, STATUSES, STAGE5_NAMES } from '../data/conditioning.js';
 
 const emptyRun = () => ({ gauges: {}, statuses: [], grace: {}, quiet: {} });
 
@@ -220,7 +220,7 @@ export class HeroConditions {
       const v = this.value(id);
       const stage = this.stage(id);
       if (v <= 0 && stage <= 0) continue;
-      const stageText = stage > 0 ? ` ${['', 'I', 'II', 'III', 'IV'][stage]}` : '';
+      const stageText = stage >= 5 ? `・${STAGE5_NAMES[id] ?? 'V'}` : stage > 0 ? ` ${['', 'I', 'II', 'III', 'IV'][stage]}` : '';
       rows.push({
         id: `cond:${id}`,
         kind: 'state',

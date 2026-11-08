@@ -11,6 +11,7 @@ import { Combat } from '../battle/combat.js';
 import { EnemyPhase } from '../battle/enemyPhase.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { generateFloor, generateArena, speciesPicker, TILE } from './generate.js';
+import { perkAdd, perkMul } from '../battle/enemyPerks.js';
 import { hasLearned } from '../battle/skillEvolution.js';
 import { FloorMap } from './floorMap.js';
 import { Unit } from './unit.js';
@@ -143,7 +144,7 @@ export class Exploration extends Emitter {
     const enemy = this.spawn(
       {
         kind: 'enemy', speciesId: def.id, name: def.name, spriteId: def.id,
-        color: ATTRS[def.attr].color, level, maxHp: enemyMaxHp(level, B, def.rank, save.currentRun.floor),
+        color: ATTRS[def.attr].color, level, maxHp: Math.round(enemyMaxHp(level, B, def.rank, save.currentRun.floor) * perkMul(save.persistent, def.id, 'stubbornLife')),
         advancedSkill: def.advancedSkill ?? null
       },
       x, y
@@ -152,6 +153,8 @@ export class Exploration extends Emitter {
     if (this.combat.eco.luresRace(def.id)) enemy.lured = true;
     // 逃げたことを覚えているヤンデレちゃんは、最初から居場所を知っている
     if ((save.persistent.enemyMemory?.[def.id]?.escapes ?? 0) > 0) enemy.lured = true;
+    // 永続能力：しつこい追跡
+    if (Math.random() < perkAdd(save.persistent, def.id, 'tracker')) enemy.lured = true;
     // 指定技のフィニッシュで覚えた上位技は、次に出会った個体も使える
     enemy.advancedSkillUnlocked = hasLearned(save.persistent, def.id, def.advancedSkill);
     return enemy;
@@ -178,10 +181,8 @@ export class Exploration extends Emitter {
 
   randomSpecies() {
     const run = this.save.currentRun;
-    // 援軍も、いまいる種族とは違う子が出やすい
-    const here = {};
-    for (const u of this.units) if (u.kind === 'enemy') here[u.speciesId] = (here[u.speciesId] ?? 0) + 1;
-    return speciesPicker(run.floor, this.B, this.save.persistent.debugSettings?.enemySpawnWeights).pickVaried(Math.random, here);
+    // 援軍も、設定の出現率だけで選ぶ
+    return speciesPicker(run.floor, this.B, this.save.persistent.debugSettings?.enemySpawnWeights).pick(Math.random);
   }
 
   // 大広間の霧に気づく・中に入ると待ち伏せ
@@ -404,9 +405,12 @@ export class Exploration extends Emitter {
   }
 
   tryAct(held) {
+    // おかわりの誘いに答えるまでは、行動不能でも勝手にターンを進めない（誘いを断ったことにしない）
+    if (this.combat.encore && this.combat.stunTurns > 0) return false;
     // 行動不能（拳の接触ペナルティ）。次の1ターンを自動で消費する
     if (this.combat.stunTurns > 0) {
       this.combat.stunTurns -= 1;
+      this.combat.autoTurn = true;   // 自分で動いたターンではない（余韻は、これだけでは終わらない）
       this.buffer = null;
       this.emit('stunned');
       return this.doWait();
@@ -553,6 +557,12 @@ export class Exploration extends Emitter {
     if (!this.units.includes(unit)) return false;
     this.travel = null;
     this.buffer = null;
+    if (opts.invited) {
+      // 見せつけの誘いに乗った：時間が止まったまま、続けて誘われる（ターンは進まない）
+      this.combat.gaze.touch(unit, attr, opts);
+      this.combat.continueInvite(unit);
+      return true;
+    }
     this.beginTurn();
     this.combat.gaze.touch(unit, attr, opts);
     this.endHeroAction(null);
@@ -598,6 +608,8 @@ export class Exploration extends Emitter {
   }
 
   beginTurn() {
+    // 見せつけの誘いが出ているのに、触れずに別の行動をした：断った扱い
+    if (this.onBeginTurn) this.onBeginTurn();
     for (const u of this.units) u.beginTurn();
     this.combat.beginTurn();
   }

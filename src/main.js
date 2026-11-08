@@ -14,6 +14,9 @@ import { Input } from './core/input.js';
 import { MouseHud } from './ui/mouseHud.js';
 import { HeartCursor } from './ui/heartCursor.js';
 import { CharmTouchView } from './ui/charmTouchView.js';
+import { EncoreShowView } from './ui/encoreShowView.js';
+import { openEnemyInspect } from './ui/enemyInspect.js';
+import { getSoftness, softHearts, softnessTier } from './battle/softness.js';
 import { openDreamView } from './ui/dreamView.js';
 import { themeOf } from './data/enemyThemes.js';
 import { applyDream } from './battle/dream.js';
@@ -161,7 +164,7 @@ function updateGazeAndTouch(dt) {
     const fill = bound.selfLocked ? 1 : Math.min(1, (bound.holdSec ?? 0) / B.selfPress.lockSec);
     heartCursor.update(clock.realDtSec, { big: true, fill });
   } else {
-    heartCursor.update(clock.realDtSec, { big: Boolean(charmTouch.hover) });
+    heartCursor.update(clock.realDtSec, { big: Boolean(charmTouch.hover || boundCharm.hover?.touchable) });
   }
 }
 
@@ -185,6 +188,22 @@ function updateKissBindStreams() {
   audio.setStream('kissBindRight', 'assets/stream/kissBindRight.mp3', right * level);
   audio.setStream('kissBindLeft', 'assets/stream/kissBindLeft.mp3', left * level);
   audio.setStream('kissBindCenter', 'assets/stream/kissBindCenter.mp3', center * level);
+}
+
+// 敵を調べる（右クリック・V キー）。開いている間はゲームの時間を止める
+let inspectOpen = false;
+function inspectEnemy(unit) {
+  if (inspectOpen) return;
+  inspectOpen = true;
+  clock.pause('inspect');
+  openEnemyInspect({
+    unit, save, B, combat,
+    loadPortrait: (id) => loadEnemyPortrait(id),
+    onClose: () => {
+      inspectOpen = false;
+      clock.resume('inspect');
+    }
+  });
 }
 
 // 画面上のボタンからの行動は、キー入力と同じ流れで探索へ渡す
@@ -293,6 +312,11 @@ const boundCharm = new BoundCharmView({
   loadPortrait: loadEnemyPortrait,
   getHero: () => exploration.hero
 });
+boundCharm.canTouch = (u) => combat.boundTouchReachable(u);
+boundCharm.getSoft = (u, attr) => {
+  const v = getSoftness(u.speciesId, attr, B, save.persistent);
+  return { hearts: softHearts(v, B), melting: softnessTier(v, B) === 'melting' };
+};
 const later = (sec, fn) => (sec > 0 ? clock.after(sec, fn) : fn());
 // 敵どうしのこすり合わせのカットイン
 const pairView = new PairBondView({
@@ -400,6 +424,29 @@ combat.on('se', ({ id, tx, ty, delay = 0, behind = false, gain = 1, ally = false
 combat.on('log', (kind, params) => floatLog.pushKind(kind, params));
 // 拘束中、ドレインパルスごとに、その子の絵の上へ「-N EXP」
 // 見せつけの誘い：その子の一枚絵が浮かび、見せつけた部位が「触って？」と手招きする
+charmTouch.onInviteRefused = (unit) => combat.refuseInvite(unit);
+// おかわりの誘い：吸い取った経験値を、チャームポイントで見せびらかす
+const encoreShow = new EncoreShowView({
+  loadPortrait: (id) => loadEnemyPortrait(id),
+  getPoint: (speciesId, attr) => getCharmPointsForAttr(save.persistent, speciesId, attr, B.charm)[0],
+  getCharmCfg: () => charmCfg,
+  fontFamily: B.ui.fontFamily
+});
+combat.on('encoreStart', ({ encore }) => {
+  // 見せつけの誘いが出ていたら閉じる（おかわりの誘いを優先）
+  charmTouch.invite = null;
+  charmTouch.hide();
+  encoreShow.show({ unit: encore.unit, attr: encore.attr, amount: encore.amount, total: encore.total, theme: combat.theme(encore.unit) });
+});
+combat.on('encoreEnd', () => encoreShow.hide());
+exploration.onBeginTurn = () => {
+  if (combat.encore) combat.answerEncore('refuse');   // 誘いに答えずに動いた：離れる
+  if (!charmTouch.invite) return;
+  const unit = charmTouch.invite.unit;
+  charmTouch.invite = null;
+  charmTouch.hide();
+  combat.refuseInvite(unit);
+};
 combat.on('showOffInvite', ({ unit, attr, sec }) => {
   charmTouch.inviteFrom(unit, attr, sec, battleFx.toScreen(combat.body(unit).x, combat.body(unit).y));
 });
@@ -415,8 +462,9 @@ combat.on('bindDrainPopup', ({ unit }) => {
   const b = combat.bound.binders.find((x) => x.unit === unit);
   if (b && b.attr === sameAttrEmblem.attr) sameAttrEmblem.flash = 1;
 });
-combat.on('bindDrainPopup', ({ unit, exp, mp, pressing }) => {
-  boundCharm.addExpPopup(unit, exp, B.battle.expDrainBase, B.ui.fontFamily, mp, pressing);
+combat.on('bindDrainPopup', ({ unit, exp, mp, pressing, soft }) => {
+  boundCharm.addExpPopup(unit, exp, expPopupRef(), B.ui.fontFamily, mp, pressing, B.expPopup.smallRatio / B.expPopup.bigRatio, soft ?? 0.5);
+  softEdgeOnPulse(soft ?? 0, combat.theme(unit));
 });
 // ---- キス攻撃の録音（キス・バキューム）。技が終わったらフェードで止める ----
 const kissHandles = new Map();
@@ -440,6 +488,10 @@ combat.on('drainPulse', ({ strength = 1, delay = 0 }) =>
 // 敵が吸い取った経験値のポップアップ。続けざまのヒットは短い間まとめて1つにする。
 // 量が多いほど大きく、濃いピンクになる（基準は主人公の今のレベルの必要EXP）
 const pendingExpPopups = new Map();
+// 大きさの基準：主人公が次のレベルに上がるのに必要な経験値 × bigRatio で最大
+function expPopupRef() {
+  return Math.max(1, expNeeded(combat.hs.level, B) * B.expPopup.bigRatio);
+}
 combat.on('enemyExperience', ({ enemy, amount }) => {
   const cur = pendingExpPopups.get(enemy);
   if (cur) {
@@ -450,12 +502,12 @@ combat.on('enemyExperience', ({ enemy, amount }) => {
   later(B.expPopup.mergeSec, () => {
     const total = pendingExpPopups.get(enemy)?.amount ?? amount;
     pendingExpPopups.delete(enemy);
-    const ref = B.battle.expDrainBase;
+    const ref = expPopupRef();
     // 拘束中の分は、ドレインパルスごとのポップアップ（bindDrainPopup）で出す
     if (combat.bound?.binders.some((binder) => binder.unit === enemy)) return;
     if (!exploration.units.includes(enemy)) return;
     const pos = combat.body(enemy);
-    battleFx.handle({ type: 'expGain', x: pos.x, y: combat.head(enemy).y - 24, amount: total, ref });
+    battleFx.handle({ type: 'expGain', x: pos.x, y: combat.head(enemy).y - 24, amount: total, ref, low: B.expPopup.smallRatio / B.expPopup.bigRatio });
   });
 });
 // 経験値を吸われたとき：レベル表示の演出と音（音は短い間隔で鳴りすぎないようにする）
@@ -466,7 +518,7 @@ combat.on('heroExpDrained', (info) => {
   // 経験値を吸われるたびに「ぐにっ、ぐにっ」
   if (performance.now() / 1000 - lastSquishSe >= B.audio.squishIntervalSec) {
     lastSquishSe = performance.now() / 1000;
-    audio.playSE('expSquish', { gain: 0.8 + 0.2 * Math.min(1, info.amount / Math.max(1, B.battle.expDrainBase * 0.2)) });
+    audio.playSE('expSquish', { gain: 0.8 + 0.2 * Math.min(1, info.amount / Math.max(1, B.battle.expDrainBase * 0.2)), params: info.soft != null ? { soft: info.soft } : {} });
   }
   if (info.levelsLost > 0) {
     audio.playSE('levelDown');
@@ -495,14 +547,6 @@ combat.on('uniteWhisper', ({ sec }) => {
 combat.on('learning', (events) => announceLearning(events));
 // 台詞の順番を作るための、少し遅れた処理
 combat.on('later', ({ sec, fn }) => later(sec, fn));
-// 拘束中のおねだり
-let bindRequest = null;
-combat.on('bindRequest', ({ request }) => {
-  bindRequest = request;
-});
-combat.on('bindRequestEnd', () => {
-  bindRequest = null;
-});
 combat.on('defeatRecap', (info) => {
   // 敗北のあとは、回想 → 夢 → 拠点（模擬戦の敗北は除く）
   if (!exploration.arena && combat.defeated) pendingAfterDefeat = { raceId: combat.defeated.raceId };
@@ -942,7 +986,6 @@ function endRecollection() {
   combat.harvest = null;
   if (timeMode.mode !== 'TURN') timeMode.leave();
   boundCharm.clear();
-  bindRequest = null;
   audio.setMuffle(0);
   exploration.startFloor(save.currentRun.floor || 1);
   bgm.play('explore');
@@ -1018,16 +1061,24 @@ function handleInput() {
     }
     if (clock.paused) continue;
     if (timeMode.mode === 'BOUND') {
-      // おねだりの答えをクリックしたら、その1回は連打に数えない
-      if (ev.action === 'click' && bindRequest && combat.bound) {
-        const hit = bindRequestHits.find((r) => ev.x >= r.x && ev.x <= r.x + r.w && ev.y >= r.y && ev.y <= r.y + r.h);
+      // 拘束役のチャームポイントの上をクリック：触れてしまう（その1回は連打に数えない）。背後の子には届かない
+      if (ev.action === 'click' && combat.bound) {
+        const hit = boundCharm.hitAt(ev.x, ev.y);
         if (hit) {
-          combat.answerBindRequest(hit.answer);
+          combat.boundTouch(hit.unit);
           clickUsed = true;
         }
       }
       if (!exploration.phaseBusy() && ev.action === 'struggle' && !clickUsed) combat.struggle();
       continue;
+    }
+    // おかわりの誘いの答えをクリック
+    if (ev.action === 'click' && combat.encore) {
+      const hit = encoreHits.find((r) => ev.x >= r.x && ev.x <= r.x + r.w && ev.y >= r.y && ev.y <= r.y + r.h);
+      if (hit) {
+        combat.answerEncore(hit.answer);
+        continue;
+      }
     }
     if (ev.action === 'click' && charmTouch.contains(ev.x, ev.y)) {
       // 一枚絵の上のクリックは、移動にしない。チャームポイントの上なら、触れてしまう
@@ -1040,6 +1091,14 @@ function handleInput() {
         charmTouch.hide();
       }
       continue;
+    }
+    if (ev.action === 'look') {
+      const t = tileAtPointer(ev.x, ev.y);
+      const u = exploration.unitAt(t.tx, t.ty);
+      if (u?.kind === 'enemy' && exploration.map.isVisible(u.tx, u.ty)) {
+        inspectEnemy(u);
+        continue;
+      }
     }
     if (ev.action === 'click' || ev.action === 'look') {
       const tile = tileAtPointer(ev.x, ev.y);
@@ -1057,8 +1116,14 @@ function handleInput() {
 
   for (const code of input.drainRaw()) {
     // 拘束中のおねだりへの答え（1: 受け入れる / 2: 拒む / 3: お金を差し出す）
-    if (bindRequest && combat.bound && !clock.paused && /^(Digit|Numpad)[123]$/.test(code)) {
-      combat.answerBindRequest(code.endsWith('1') ? 'accept' : code.endsWith('2') ? 'refuse' : 'tribute');
+    if (combat.encore && !clock.paused && /^(Digit|Numpad)[12]$/.test(code)) {
+      combat.answerEncore(code.endsWith('1') ? 'accept' : 'refuse');
+      continue;
+    }
+    if (code === 'KeyV' && !combat.bound && !titleActive) {
+      const t = tileAtPointer(input.pointer.x, input.pointer.y);
+      const u = exploration.unitAt(t.tx, t.ty);
+      if (u?.kind === 'enemy' && exploration.map.isVisible(u.tx, u.ty)) inspectEnemy(u);
       continue;
     }
     if (code === 'F3') debugHud.toggle();
@@ -1237,6 +1302,7 @@ function drawBoundGauge(g) {
   const ratio = bound.requiredClicks > 0 ? clamp(bound.escapeProgress / bound.requiredClicks, 0, 1) : 0;
   const locked = combat.climax.escapeLocked() || Boolean(bound.selfLocked);
   const ct = combat.charmTierOf(bound);
+  const esc = combat.bindEscalation(bound);
   g.save();
   g.fillStyle = 'rgba(12, 8, 18, 0.88)';
   g.fillRect(x - 18, y - 31, width + 36, 58);
@@ -1248,6 +1314,12 @@ function drawBoundGauge(g) {
   g.textBaseline = 'bottom';
   g.fillStyle = '#fff2f8';
   g.fillText(locked ? '脱出できない' : `脱出進捗  ${Math.round(ratio * 100)}%`, B.render.logicalWidth / 2, y - 7);
+  if (esc > 1.05) {
+    g.textAlign = 'left';
+    g.fillStyle = esc >= 2 ? '#ff2d86' : '#ff9fd0';
+    g.fillText(`吸われる量 ×${esc.toFixed(1)}↑`, x - 10, y - 7);
+    g.textAlign = 'center';
+  }
   if (ct.tier) {
     g.textAlign = 'right';
     g.fillStyle = '#ff9fd0';
@@ -1415,8 +1487,59 @@ function drawSameAttrEmblem(g) {
   g.restore();
 }
 
+// ③ 柔らかい子に吸われるたびに、画面の縁がとろけるように染まる。波打ちながら、上の縁から蜜が垂れるように広がり、離れてもしばらく残る
+const softEdge = { level: 0, color: '255, 79, 163' };
+function softEdgeOnPulse(soft, theme) {
+  const E = B.softness.edge;
+  if (soft * 100 < E.minSoft) return;
+  const k = (soft * 100 - E.minSoft) / (100 - E.minSoft);   // 0〜1
+  softEdge.level = Math.min(1, softEdge.level + E.gainPerPulse * (0.4 + 0.6 * k));
+  const m = /^#([0-9a-f]{6})$/i.exec(theme?.main ?? '');
+  if (m) softEdge.color = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)).join(', ');
+}
+function drawSoftEdge(g, dt) {
+  const E = B.softness.edge;
+  if (softEdge.level <= 0.001) { softEdge.level = 0; return; }
+  softEdge.level = Math.max(0, softEdge.level - dt / (combat.bound ? E.decayBoundSec : E.decayFreeSec));
+  const { logicalWidth: lw, logicalHeight: lh } = B.render;
+  const t = clock.time;
+  const lv = softEdge.level;
+  const a = E.maxAlpha * lv;
+  const c = softEdge.color;
+  g.save();
+  // 縁：ゆっくり波打つ
+  const wave = 0.04 * Math.sin(t * 1.3) + 0.025 * Math.sin(t * 2.9 + 1);
+  const grad = g.createRadialGradient(lw / 2, lh / 2, lh * (0.5 - 0.12 * lv + wave), lw / 2, lh / 2, lh * 0.92);
+  grad.addColorStop(0, `rgba(${c}, 0)`);
+  grad.addColorStop(1, `rgba(${c}, ${a})`);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, lw, lh);
+  // 上の縁から、蜜が垂れるように（長さは濃さしだい。ゆっくり揺れる）
+  const n = 9;
+  for (let i = 0; i < n; i++) {
+    const x = (i + 0.5) * lw / n + Math.sin(t * 0.7 + i * 2.1) * 18;
+    const len = lh * (0.06 + 0.16 * lv) * (0.6 + 0.4 * Math.sin(t * 0.9 + i * 1.7) ** 2);
+    const w = 26 + 14 * Math.sin(i * 3.3) ** 2;
+    const dg = g.createLinearGradient(0, 0, 0, len);
+    dg.addColorStop(0, `rgba(${c}, ${a * 0.9})`);
+    dg.addColorStop(1, `rgba(${c}, 0)`);
+    g.fillStyle = dg;
+    g.beginPath();
+    g.moveTo(x - w / 2, 0);
+    g.quadraticCurveTo(x - w * 0.35, len * 0.7, x, len);
+    g.quadraticCurveTo(x + w * 0.35, len * 0.7, x + w / 2, 0);
+    g.closePath();
+    g.fill();
+  }
+  g.restore();
+}
+
 // 自分から押し付けている間：画面のふちが、鼓動に合わせてピンクに脈打つ（離れられなくなると濃く）
 function drawSelfPressVignette(g) {
+  if (!combat.bound) {
+    boundCharm.press = 0;
+    return;
+  }
   const k = boundCharm.press ?? 0;
   if (k <= 0.01) return;
   const { logicalWidth: lw, logicalHeight: lh } = B.render;
@@ -1439,8 +1562,73 @@ function drawSelfPressVignette(g) {
   g.restore();
 }
 
-// おねだりの答えの当たり判定（論理座標）。描くたびに作り直す
-let bindRequestHits = [];
+// おかわりの誘い：画面の下に、誘いの言葉と答え方。中央に大きなハートが脈打つ
+let encoreHits = [];
+function drawEncore(g) {
+  const enc = combat.encore;
+  encoreHits = [];
+  if (!enc) return;
+  const theme = combat.theme(enc.unit);
+  const { logicalWidth: lw, logicalHeight: lh } = B.render;
+  const left = Math.max(0, 1 - enc.age / enc.timeoutSec);
+  const appear = Math.min(1, enc.age / 0.3);
+  const beat = Math.pow(Math.max(0, Math.sin(clock.time * 6)), 3);
+  g.save();
+  g.globalAlpha = appear;
+  // 画面のふちが甘く染まり、中央に大きなハート
+  const vig = g.createRadialGradient(lw / 2, lh / 2, lh * 0.35, lw / 2, lh / 2, lh * 0.95);
+  vig.addColorStop(0, 'rgba(255, 79, 163, 0)');
+  vig.addColorStop(1, `rgba(255, 79, 163, ${0.25 + 0.15 * beat})`);
+  g.fillStyle = vig;
+  g.fillRect(0, 0, lw, lh);
+  g.textBaseline = 'middle';
+  // 枠
+  const w = 640;
+  const h = 96;
+  const x = (lw - w) / 2;
+  const y = lh - 230;
+  g.fillStyle = 'rgba(30, 6, 30, 0.9)';
+  g.beginPath();
+  g.roundRect(x, y, w, h, 14);
+  g.fill();
+  g.lineWidth = 2;
+  g.strokeStyle = theme.main;
+  g.shadowColor = theme.main;
+  g.shadowBlur = 14 + 10 * beat;
+  g.stroke();
+  g.shadowBlur = 0;
+  g.textAlign = 'left';
+  g.font = `bold 13px ${B.ui.fontFamily}`;
+  g.fillStyle = theme.glow;
+  g.fillText(`♡ ${enc.unit.name}の、おかわりの誘い`, x + 16, y + 16);
+  g.font = `bold 18px ${B.ui.fontFamily}`;
+  g.fillStyle = '#fff0f7';
+  g.fillText(`「${enc.line}」`, x + 16, y + 44, w - 32);
+  g.font = `bold 15px ${B.ui.fontFamily}`;
+  const mp = input.pointer;
+  const answers = [['accept', '1 もう一回……♡', '#ff4fa3', x + 16], ['refuse', '2 離れる', '#d9c6e6', x + 190]];
+  for (const [answer, label, color, ax] of answers) {
+    const tw = g.measureText(label).width;
+    const r = { answer, x: ax - 6, y: y + 62, w: tw + 12, h: 24 };
+    encoreHits.push(r);
+    const hover = mp.x >= r.x && mp.x <= r.x + r.w && mp.y >= r.y && mp.y <= r.y + r.h;
+    g.fillStyle = hover ? 'rgba(255, 79, 163, 0.35)' : 'rgba(255, 255, 255, 0.08)';
+    g.beginPath();
+    g.roundRect(r.x, r.y, r.w, r.h, 7);
+    g.fill();
+    g.fillStyle = color;
+    g.fillText(label, ax, y + 74);
+  }
+  g.fillStyle = 'rgba(0, 0, 0, 0.6)';
+  g.fillRect(x + w - 166, y + 68, 150, 10);
+  g.fillStyle = theme.main;
+  g.fillRect(x + w - 166, y + 68, 150 * left, 10);
+  g.font = `11px ${B.ui.fontFamily}`;
+  g.fillStyle = '#cbbbd0';
+  g.fillText('答えないと……', x + w - 166, y + 88);
+  g.restore();
+}
+
 
 // マウスの位置（論理座標）→ マス。キャラの絵（足元より上）を押しても、そのキャラのマスにする
 function tileAtPointer(x, y) {
@@ -1477,7 +1665,7 @@ function drawPointerTile(g) {
   let color = '#ffd6ec';
   if (self) label = exploration.onStairs ? '階段を降りる' : '足踏み';
   else if (unit?.kind === 'enemy') {
-    label = combat.gaze.locked && combat.gaze.target === unit ? '目が離せない……' : d === 1 ? '攻撃' : '近づく';
+    label = combat.gaze.locked && combat.gaze.target === unit ? '目が離せない……' : `${d === 1 ? '攻撃' : '近づく'}（右クリックで調べる）`;
     color = PINK_HOVER;
     drawGazeRing(g, unit);
   }
@@ -1540,75 +1728,6 @@ function drawGazeRing(g, unit) {
   g.restore();
 }
 
-// 拘束中のおねだり：脱出ゲージの上に、台詞と答え方と残り時間を出す
-function drawBindRequest(g) {
-  const req = bindRequest;
-  if (!req || !combat.bound) {
-    bindRequestHits = [];
-    return;
-  }
-  const theme = combat.theme(req.unit);
-  const { logicalWidth: lw, logicalHeight: lh } = B.render;
-  const w = 720;
-  const h = 92;
-  const x = (lw - w) / 2;
-  const y = lh - 228;
-  const left = Math.max(0, 1 - req.age / req.timeoutSec);
-  const appear = Math.min(1, req.age / 0.2);
-  g.save();
-  g.globalAlpha = appear;
-  g.fillStyle = 'rgba(30, 6, 30, 0.9)';
-  g.beginPath();
-  g.roundRect(x, y, w, h, 14);
-  g.fill();
-  g.lineWidth = 2;
-  g.strokeStyle = theme.main;
-  g.shadowColor = theme.main;
-  g.shadowBlur = 14;
-  g.stroke();
-  g.shadowBlur = 0;
-  g.textAlign = 'left';
-  g.textBaseline = 'middle';
-  g.font = `bold 13px ${B.ui.fontFamily}`;
-  g.fillStyle = theme.glow;
-  g.fillText(`♡ ${req.unit.name}のおねだり`, x + 16, y + 16);
-  g.font = `bold 18px ${B.ui.fontFamily}`;
-  g.fillStyle = '#fff0f7';
-  g.fillText(`「${req.line}」`, x + 16, y + 42, w - 32);
-  g.font = `bold 14px ${B.ui.fontFamily}`;
-  // 答え：キー（1/2/3）でも、クリックでも選べる
-  const gold = save.currentRun.gold;
-  const answers = [
-    ['accept', '1 受け入れる', theme.main, x + 16],
-    ['refuse', '2 拒む（強く吸われる）', '#d9c6e6', x + 128],
-    ['tribute', `3 貢ぐ（${Math.max(B.tribute.min, Math.round(gold * B.tribute.rate))}G・脱出が進む）`, gold >= B.tribute.min ? '#ffd36b' : '#7d6a5a', x + 300]
-  ];
-  bindRequestHits = [];
-  const lipsSealed = (() => { const c = combat.charmTierOf(); return Boolean(c.tier && c.attr === 'mouth'); })();
-  if (lipsSealed) {
-    answers[1][1] = '2 （唇をふさがれて、断れない）';
-    answers[1][2] = '#7d6a75';
-    answers[2][2] = '#7d6a75';
-  }
-  const mp = input.pointer;
-  for (const [answer, label, color, ax] of answers) {
-    const w2 = g.measureText(label).width;
-    const r = { answer, x: ax - 6, y: y + 60, w: w2 + 12, h: 24 };
-    bindRequestHits.push(r);
-    const hover = mp.x >= r.x && mp.x <= r.x + r.w && mp.y >= r.y && mp.y <= r.y + r.h;
-    g.fillStyle = hover ? 'rgba(255, 79, 163, 0.35)' : 'rgba(255, 255, 255, 0.08)';
-    g.beginPath();
-    g.roundRect(r.x, r.y, r.w, r.h, 7);
-    g.fill();
-    g.fillStyle = color;
-    g.fillText(label, ax, y + 72);
-  }
-  g.fillStyle = 'rgba(0, 0, 0, 0.6)';
-  g.fillRect(x + w - 166, y + 66, 150, 10);
-  g.fillStyle = theme.main;
-  g.fillRect(x + w - 166, y + 66, 150 * left, 10);
-  g.restore();
-}
 
 // ずるっこ悪魔ちゃんの罠：足元に、脈打つハートの魔法陣（見えているマスだけ）
 function drawTraps(g) {
@@ -1831,9 +1950,12 @@ function render() {
   floatLog.draw(gHires, logRect());
   debugHud.draw(gHires, debugLines());
   drawBindFormation(gHires);
+  drawSoftEdge(gHires, clock.realDtSec);
   drawSelfPressVignette(gHires);
   drawSameAttrEmblem(gHires);
-  drawBindRequest(gHires);
+  encoreShow.update(clock.realDtSec);
+  encoreShow.draw(gHires);
+  drawEncore(gHires);
   drawBoundGauge(gHires);
   if (clock.reasons.has('esc')) drawPauseText(gHires);   // Esc の一時停止だけ（タイトル・拠点・夢の裏には出さない）
   mouseHud.update({
@@ -1859,10 +1981,12 @@ function loop(nowMs) {
     // 右クリック長押し（または F キー）で、自分から押し付けてしまう
     combat.selfPress.update(dt, Boolean(input.pointer.rightDown || input.heldCodes.has('KeyF')));
     boundCharm.setPressing(Boolean(combat.bound?.pressing), clock.realDtSec);
+    boundCharm.updateHover(input.pointer.x, input.pointer.y);
     combat.boundUpdate(dt);
     if (combat.defeated) exploration.handleDefeat();
   }
   combat.climax.update(dt);
+  if (!clock.paused && !titleActive) combat.encoreUpdate(dt);
   // 経験値を吸い尽くされた敗北などは、探索中でも拾う
   if (combat.defeated && !exploration.defeatSeq && !titleActive) exploration.handleDefeat();
   if (!titleActive && !combat.defeated) combat.bonds.update(dt);

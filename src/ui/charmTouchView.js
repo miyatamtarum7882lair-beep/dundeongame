@@ -84,7 +84,9 @@ export class CharmTouchView {
       this.invite.left -= dt;
       if (this.invite.left <= 0 && !overPanel) {
         if (this.unit === this.invite.unit) this.hide();
+        const unit = this.invite.unit;
         this.invite = null;
+        this.onInviteRefused?.(unit);   // 触れずにやり過ごした
       }
     }
     if (!enabled) {

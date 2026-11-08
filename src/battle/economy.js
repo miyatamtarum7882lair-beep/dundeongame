@@ -13,6 +13,7 @@ import { loseHeroExp } from './expDrain.js';
 import { expNeeded } from './damage.js';
 import { corruptionState } from '../data/corruption.js';
 import { applyDreamToRun } from './dream.js';
+import { perkMul } from './enemyPerks.js';
 
 export function ensureEconomy(p) {
   p.equipment ??= {};
@@ -243,7 +244,7 @@ export class Economy {
     if (id === 'manaVial') {
       const heal = Math.round(e.maxHp * S.healRate);
       e.hp = Math.min(e.maxHp, e.hp + heal);
-      const lose = Math.min(hs.mp, Math.round(hs.maxMp * S.mpStealRate));
+      const lose = Math.min(hs.mp, Math.round(this.B.battle.mpDrainBase * S.mpStealRate));
       hs.mp -= lose;
       c.fx({ type: 'flow', delay: 1.1, from: { x: hb.x, y: c.head(hero).y + 4 }, to: c.head(e), shapes: ['heart', 'dot'], colors: [th.main, '#9fe3ff'], count: 14, size: [4, 7], life: 0.7, glow: true });
       c.fx({ type: 'damage', delay: 1.2, x: hb.x, y: c.head(hero).y - 20, text: `MP -${lose}`, style: 'mp' });
@@ -298,7 +299,7 @@ export class Economy {
 
   // ---- 敵からの贈り物（呪いの装備）----
   rollGift(enemy, attr, kind) {
-    const chance = this.B.gifts.chance[kind] ?? 0;
+    const chance = (this.B.gifts.chance[kind] ?? 0) * (enemy ? perkMul(this.combat.p, enemy.speciesId, 'giftGiver') : 1);
     if (!enemy || Math.random() >= chance) return null;
     return this.forceGift(enemy, attr);
   }

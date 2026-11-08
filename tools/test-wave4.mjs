@@ -119,18 +119,22 @@ const use = (s, i, skill, ctx = {}) => { withRandom(0.99, () => s.combat.useSkil
   assert.ok(relatedSpecies('silverBunny').includes('sweetBunny'));
   let related = 0;
   let packs = 0;
-  // 隣り合って湧いた二人（同じ群れ）を数える
-  for (let seed = 1; seed <= 60; seed++) {
-    const sp = generateFloor(seed, 3, B).enemySpawns;
-    for (let i = 0; i < sp.length; i++) {
-      for (let j = i + 1; j < sp.length; j++) {
-        if (Math.max(Math.abs(sp[i].x - sp[j].x), Math.abs(sp[i].y - sp[j].y)) > B.dungeon.packRadius) continue;
-        packs += 1;
-        if (sharedGroup(sp[i].species, sp[j].species) || sp[i].species === sp[j].species) related += 1;
-      }
-    }
+  // 出現率は設定だけで決まる：設定が無ければ、どの子もだいたい同じくらい出る
+  const count = {};
+  for (let seed = 1; seed <= 300; seed++) {
+    for (const sp of generateFloor(seed * 7919, 1 + (seed % 3), B).enemySpawns) count[sp.species] = (count[sp.species] ?? 0) + 1;
   }
-  assert.ok(packs > 0 && related / packs > 0.6, `同じ群れは、同じ子・関連のある敵が多い（${(related / packs).toFixed(2)}）`);
+  const values = Object.values(count);
+  const mean = values.reduce((x, y) => x + y, 0) / ENEMIES.length;
+  assert.equal(values.length, ENEMIES.length, 'すべての子が出る');
+  assert.ok(values.every((v) => v > mean * 0.5 && v < mean * 1.6), '偏りが無い');
+  // 設定で 0 にした子は出ない・多くした子はよく出る
+  const w = { kitten: 0, mikuGirl: 10 };
+  let kitten = 0;
+  let miku = 0;
+  for (let seed = 1; seed <= 100; seed++) for (const sp of generateFloor(seed, 1, B, w).enemySpawns) { if (sp.species === 'kitten') kitten++; if (sp.species === 'mikuGirl') miku++; }
+  assert.equal(kitten, 0);
+  assert.ok(miku > 50);
 }
 
 // 連携攻撃：同じまとまりは専用技（絆が無くても起きる）

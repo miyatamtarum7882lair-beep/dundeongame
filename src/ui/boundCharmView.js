@@ -18,12 +18,31 @@ export class BoundCharmView {
     this.expPopups = [];
     this.press = 0;        // 自分から押し付けている度合い（0〜1、なめらかに）
     this.pressKick = 0;    // パルスの瞬間の「ぎゅっ」
+    this.hits = [];        // 触れられるチャームポイントの当たり判定 { unit, x, y, w, h }
+    this.hover = null;     // カーソルの下の { unit, touchable }
+    this.canTouch = () => true;
+    this.getSoft = () => null;   // (unit, attr) → { hearts, melting }
+  }
+
+  /** カーソルの下の拘束役（触れられるかどうかも） */
+  hitAt(x, y) {
+    for (let i = this.hits.length - 1; i >= 0; i--) {
+      const r = this.hits[i];
+      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return r;
+    }
+    return null;
+  }
+
+  updateHover(x, y) {
+    const r = this.hitAt(x, y);
+    this.hover = r ? { unit: r.unit, touchable: this.canTouch(r.unit) } : null;
+    return this.hover;
   }
 
   /** 自分から押し付けている（毎フレーム） */
   setPressing(on, dt) {
     this.press = Math.max(0, Math.min(1, this.press + (on ? dt * 3 : -dt * 2.5)));
-    this.pressKick = Math.max(0, this.pressKick - dt * 3);
+    this.pressKick = Math.max(0, this.pressKick - dt * 1.5);   // ゆっくり戻る（揺れないように）
   }
 
   kick() {
@@ -31,17 +50,17 @@ export class BoundCharmView {
   }
 
   // 拘束中に敵が吸い取った経験値。量が多いほど大きく濃く出す（ref は主人公の必要EXP）
-  addExpPopup(unit, amount, ref = 0, fontFamily = 'sans-serif', mp = 0, pressing = false) {
+  addExpPopup(unit, amount, ref = 0, fontFamily = 'sans-serif', mp = 0, pressing = false, lowRatio = null, soft = 0.5) {
     if (!this.entries.has(unit)) return false;
     if (!(amount > 0) && !(mp > 0)) return false;
     // 拘束中は分かりやすいよう、大きく・長く出す（チャームポイントの絵の真ん中）
-    const style = expPopupStyle(amount, ref, { minPx: 44, maxPx: 92, maxRatio: 0.35 });
-    style.life *= 1.5;
+    const style = expPopupStyle(amount, ref, { minPx: 36, maxPx: 92, lowRatio: lowRatio ?? 0.01 });
+    style.life *= 1.5 * (1 + 0.6 * Math.max(0, soft - 0.3));   // 柔らかいほど、ゆっくり消える
     const n = this.expPopups.filter((p) => p.unit === unit).length;
     this.expPopups.push({
-      unit, text: amount > 0 ? `-${Math.max(1, Math.round(amount))} EXP` : `MP -${Math.round(mp)}`, sub: pressing ? '自分から差し出した♡' : amount > 0 && mp > 0 ? `MP -${Math.round(mp)}` : '吸われた♡', style, age: 0, life: style.life,
+      unit, text: amount > 0 ? `-${Math.max(1, Math.round(amount))} EXP` : `MP -${Math.round(mp)}`, sub: amount > 0 && mp > 0 ? `MP -${Math.round(mp)}` : '吸われた♡', style, age: 0, life: style.life,
       font: `900 ${style.size}px ${fontFamily}`, subFont: `900 ${Math.round(style.size * 0.38)}px ${fontFamily}`,
-      jitter: (n % 3 - 1) * 46 + (Math.random() - 0.5) * 40, jy: (Math.random() - 0.5) * 50
+      jitter: (n % 3 - 1) * 46 + (Math.random() - 0.5) * 40, jy: (Math.random() - 0.5) * 50, soft
     });
     return true;
   }
@@ -66,15 +85,19 @@ export class BoundCharmView {
       const side = bindSideOf(unit.tx - hero.tx, unit.ty - hero.ty, hero.dir);
       const points = this.getPoint(unit.speciesId, attr, skillId);
       const canvases = points.map((point) => buildCharmCanvas(img, point, this.cfg, side));
-      this.entries.set(unit, { unit, side, canvases, age: 0 });
+      this.entries.set(unit, { unit, side, canvases, age: 0, soft: this.getSoft(unit, attr) });
     } finally {
       this.pending.delete(unit);
     }
   }
 
   clear() {
+    this.press = 0;          // 押し付けの演出も消す（画面中央の文字が残らないように）
+    this.pressKick = 0;
     this.wanted = new Set();
     this.entries.clear();
+    this.hits = [];
+    this.hover = null;
     this.expPopups = [];
   }
 
@@ -88,6 +111,7 @@ export class BoundCharmView {
   }
 
   draw(g) {
+    this.hits = [];
     if (this.entries.size === 0) return;
     const anchor = this.getAnchor?.() ?? { x: this.cfg.anchorX, y: this.cfg.anchorY };
     const place = {
@@ -101,29 +125,68 @@ export class BoundCharmView {
       const a = smooth(Math.min(1, e.age / this.cfg.fadeInSec));
       if (a <= 0) continue;
       const base0 = placementFor(e.side, place);
-      // 押し付けている間は、絵が大きく主人公のほうへ押し寄せる（パルスの瞬間にさらに迫る）
-      const k = this.press * (0.7 + 0.3 * smooth(this.pressKick));
-      const grow = 1 + 0.14 * k + 0.08 * this.pressKick * this.press;
-      const cx0 = base0.x + base0.size / 2;
-      const cy0 = base0.y + base0.size / 2;
+      // 押し付けている間は、その場でチャームポイントの絵が大きくなる（位置は動かさない。パルスではほんの少しだけ膨らむ）
+      const grow = 1 + 0.22 * smooth(this.press) + 0.025 * smooth(this.pressKick) * this.press;
+      const cx = base0.x + base0.size / 2;
+      const cy = base0.y + base0.size / 2;
       const size = base0.size * grow;
-      const cx = cx0 + (anchor.x - cx0) * 0.18 * k;
-      const cy = cy0 + (anchor.y - cy0) * 0.18 * k;
       const base = { x: cx - size / 2, y: cy - size / 2, size };
+      const hov = this.hover?.unit === e.unit ? this.hover : null;
       e.canvases.forEach((canvas, index) => {
         const spread = (index - (e.canvases.length - 1) / 2) * this.cfg.sizePx * 0.58;
         const horizontal = e.side === 'front' || e.side === 'back';
+        const rx = base.x + (horizontal ? spread : 0);
+        const ry = base.y + (horizontal ? 0 : spread);
+        this.hits.push({ unit: e.unit, x: rx, y: ry, w: base.size, h: base.size });
         g.save();
         g.globalAlpha = a;
-        g.drawImage(canvas, base.x + (horizontal ? spread : 0), base.y + (horizontal ? 0 : spread), base.size, base.size);
+        g.drawImage(canvas, rx, ry, base.size, base.size);
+        // ⑤ 柔らかさの印（左上）。とろける子は、ハートからしずくが垂れる
+        if (index === 0 && e.soft?.hearts > 0) {
+          const hs = 9;
+          for (let i = 0; i < e.soft.hearts; i++) {
+            const hx = rx + 18 + i * (hs * 2.3);
+            const hy = ry + 18;
+            const bob = e.soft.melting ? Math.sin(performance.now() / 600 + i) * 1.5 : 0;
+            g.save();
+            g.translate(hx, hy + bob);
+            drawShape(g, 'heart', hs, '#ff6fb5');
+            if (e.soft.melting) {
+              const drip = (performance.now() / 1400 + i * 0.33) % 1;
+              g.globalAlpha *= 1 - drip;
+              g.fillStyle = '#ff6fb5';
+              g.beginPath();
+              g.ellipse(0, hs * 0.9 + drip * 10, 2.2, 3.2, 0, 0, Math.PI * 2);
+              g.fill();
+            }
+            g.restore();
+          }
+        }
+        // カーソルを合わせると、触れられるかどうかの案内だけ出す（枠線は出さない）
+        if (hov && index === 0) {
+          g.font = `900 15px ${this.cfg.fontFamily ?? 'sans-serif'}`;
+          g.textAlign = 'center';
+          g.lineWidth = 4;
+          g.strokeStyle = 'rgba(40, 0, 24, 0.9)';
+          const text = hov.touchable ? 'クリックで、触れてしまう……♡' : '（背中からで、手が届かない）';
+          g.strokeText(text, rx + base.size / 2, ry + base.size - 14);
+          g.fillStyle = hov.touchable ? '#ffd6ec' : '#c9b8c6';
+          g.fillText(text, rx + base.size / 2, ry + base.size - 14);
+        }
         g.restore();
       });
       for (const popup of this.expPopups) {
         if (popup.unit !== e.unit) continue;
         const st = popup.style;
         const t = popup.age / popup.life;
-        const popIn = Math.min(1, popup.age / 0.16);
-        const pop = (0.5 + 0.5 * popIn) * (1 + (1 - popIn) * 0.5 * st.t);
+        // 柔らかいほど、ぷるんと膨らんで出る（行き過ぎて、ぷるぷる戻る）
+        const sf = Math.max(0, (popup.soft ?? 0.5) - 0.3) / 0.7;   // 0〜1
+        const inSec = 0.16 + 0.14 * sf;
+        const popIn = Math.min(1, popup.age / inSec);
+        const jiggle = sf * 0.22 * Math.exp(-popup.age * 5) * Math.sin(popup.age * 26);
+        const pop = (0.5 + 0.5 * popIn) * (1 + (1 - popIn) * 0.5 * st.t) * (1 + jiggle);
+        // 消えるとき：柔らかいほど、横にとろけて縦に垂れる
+        const melt = sf * Math.max(0, (t - 0.55) / 0.45);
         // チャームポイント（切り抜きの中心）から湧いて、上へ
         const horizontal = e.side === 'front' || e.side === 'back';
         const spread0 = -((e.canvases.length - 1) / 2) * this.cfg.sizePx * 0.58;
@@ -133,8 +196,9 @@ export class BoundCharmView {
         const y = Math.max(70, Math.min(600, cy + popup.jy)) - (1 - Math.pow(1 - t, 2)) * st.rise * 1.4;
         g.save();
         g.translate(x, y);
-        g.scale(pop, pop);
-        g.globalAlpha = Math.max(0, Math.min(1, (1 - t) / 0.3));
+        g.scale(pop * (1 + 0.18 * melt), pop * (1 - 0.12 * melt + 0.1 * jiggle));
+        if (melt > 0) g.translate(0, 10 * melt);
+        g.globalAlpha = Math.max(0, Math.min(1, (1 - t) / (0.3 + 0.25 * sf)));
         g.font = popup.font;
         g.textAlign = 'center';
         g.textBaseline = 'middle';

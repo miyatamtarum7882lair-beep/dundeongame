@@ -231,13 +231,9 @@ assert.equal(uniteNameOf(rubAttrsOf('demonicChinaGirl', 'kitten')).includes('サ
   assert.ok(save.currentRun.gold < 200);
   assert.equal(save.persistent.stolenItems.length, 1);
   assert.ok(logs.some((l) => l.kind === 'goldStolen') && logs.some((l) => l.kind === 'itemStolen'));
-  // 拘束中に貢ぐ：脱出が進み、その子が強くなる
-  combat.startBound(enemies[0], 'thiefHold', true, { answer: 'accept', drainMul: 1 });
+  // 貢ぐ：その子が強くなる
   save.currentRun.gold = 300;
-  const before = combat.bound.escapeProgress;
-  combat.bound.request = { unit: enemies[0], line: '', age: 0, timeoutSec: 5 };
-  combat.answerBindRequest('tribute');
-  assert.ok(combat.bound.escapeProgress > before);
+  combat.eco.tribute(enemies[0]);
   assert.ok(save.persistent.tributes.thiefGirl > 0);
   assert.ok(combat.eco.drainMulFrom('thiefGirl') > 1);
 }

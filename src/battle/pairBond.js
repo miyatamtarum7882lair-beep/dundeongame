@@ -12,6 +12,8 @@ import { sharedGroup, ENEMY_GROUPS } from '../data/enemyGroups.js';
 import { conditionOfRace } from './economy.js';
 import { getMarkScore, markTier, recordMarkEvent } from './learning.js';
 import { memoryOf } from './enemyMemory.js';
+import { perkMul, giftPerk } from './enemyPerks.js';
+import { unitsLevelDrainMul } from './drainLevel.js';
 
 // 部位の組み合わせごとの見せ方
 const RUB = {
@@ -23,6 +25,28 @@ const RUB = {
 };
 
 export const pairKey = (a, b) => [a, b].sort().join('|');
+
+/**
+ * こすり合わせる部位ごとの効果（B.pairBond.attrEffects）。同じ部位どうしは満額、違う部位どうしは両方を半分ずつ。
+ * @returns {{ mp, exp, cond, speed, heat, levelGain, weakChance, weakSteps, watch, unite, labels: string[] }}
+ */
+export function rubEffectOf(attrs, B) {
+  const AE = B.pairBond.attrEffects ?? {};
+  const same = attrs[0] === attrs[1];
+  const out = { mp: 1, exp: 1, cond: 1, speed: 1, heat: 0, levelGain: 1, weakChance: 1, weakSteps: 1, watch: 1, unite: 1, labels: [] };
+  for (const a of same ? [attrs[0]] : attrs) {
+    const e = AE[a];
+    if (!e) continue;
+    const k = same ? 1 : 0.5;
+    for (const key of ['mp', 'exp', 'cond', 'speed', 'levelGain', 'weakChance', 'watch', 'unite']) {
+      if (e[key] !== undefined) out[key] *= 1 + (e[key] - 1) * k;
+    }
+    if (e.heat) out.heat += Math.round(e.heat * k);
+    if (e.weakSteps) out.weakSteps = Math.max(out.weakSteps, same ? e.weakSteps : 1);
+    if (e.label) out.labels.push(e.label);
+  }
+  return out;
+}
 
 // 弱点を教え合う声 [教える側, 聞く側]
 const WEAK_LINES = {
@@ -161,10 +185,12 @@ export class PairBonds {
     const attrs = rubAttrsOf(a.speciesId, b.speciesId);
     const known = c.p.pairBonds?.[pairKey(a.speciesId, b.speciesId)]?.completed ?? 0;
     const twin = a.speciesId === b.speciesId;
+    const fx = rubEffectOf(attrs, c.B);
     const pair = {
-      a, b, attrs, elapsed: 0, stage: 0, pulse: 0, twin, mock: Boolean(opts.mock), mockStacks: 0,
+      a, b, attrs, fx, elapsed: 0, stage: 0, pulse: 0, twin, mock: Boolean(opts.mock), mockStacks: 0,
       // 前に絆を結んだことのある二人は、慣れていて早い。同じ子どうしは、もっと早い
       speed: (1 + Math.min(this.B.familiarSpeedCap, known * this.B.familiarSpeedPerBond)) * (twin ? this.B.twinSpeedMul : 1)
+        * Math.max(perkMul(c.p, a.speciesId, 'rubMaster'), perkMul(c.p, b.speciesId, 'rubMaster')) * fx.speed
     };
     a.bonding = pair;
     b.bonding = pair;
@@ -191,6 +217,14 @@ export class PairBonds {
       if (!this.active.includes(pair)) return;
       c.fx({ type: 'callout', x: mid.x, y: mid.y - 96, text: 'いいよ……♡', color: tb.main, size: 22, life: 1.4 });
     });
+    // 部位ごとの効果を見せる
+    if (fx.labels.length) {
+      c.later(1.4, () => {
+        if (!this.active.includes(pair)) return;
+        c.fx({ type: 'callout', x: mid.x, y: mid.y - 130, text: fx.labels.join('／'), color: '#ffd6ec', size: 15, life: 2.4 });
+      });
+      c.emit('log', 'pairAttrEffect', { a: a.name, b: b.name, act: rubLabelOf(attrs), effect: fx.labels.join('／') });
+    }
     return pair;
   }
 
@@ -250,7 +284,9 @@ export class PairBonds {
     const mid = this.mid(pair);
     const ta = c.theme(pair.a);
     const tb = c.theme(pair.b);
-    const twin = pair.twin ? W.twinMul : 1;
+    const twin = (pair.twin ? W.twinMul : 1) * Math.max(perkMul(c.p, pair.a.speciesId, 'rubShow'), perkMul(c.p, pair.b.speciesId, 'rubShow'));
+    const ef = pair.fx ?? rubEffectOf(pair.attrs, c.B);
+    const lvK = unitsLevelDrainMul([pair.a, pair.b], c.B);   // 敵のレベル
     // なめた擦り付け：目の前で見入るほど、吸われる量が増えていく
     const MK = c.B.mockRub;
     const mock = pair.mock ? MK.drainMul * (1 + MK.stackPerPulse * pair.mockStacks) : 1;
@@ -260,9 +296,9 @@ export class PairBonds {
     c.fx({ type: 'ring', x: mid.x, y: mid.y - 20, r: 80 + 80 * k, color: tb.main, width: 4, alpha: 0.5, life: 0.8 });
     if (pair.twin) c.fx({ type: 'callout', x: mid.x, y: mid.y - 150, text: '双子の共鳴♡', color: ta.main, size: 18, life: 1.0 });
     const hs = c.hs;
-    const mp = Math.min(hs.mp, Math.round(hs.maxMp * W.watchMpRate * (1 + k) * twin * mock));
+    const mp = Math.min(hs.mp, Math.round(c.B.battle.mpDrainBase * W.watchMpRate * (1 + k) * twin * mock * ef.mp * lvK));
     hs.mp -= mp;
-    const res = c.drainHeroExp(W.watchExpRate * (1 + k) * twin * mock);
+    const res = c.drainHeroExp(W.watchExpRate * (1 + k) * twin * mock * ef.exp * lvK);
     if (mp + res.lost > 0) {
       c.fx({ type: 'flow', from: { x: hb.x, y: hy + 6 }, to: { x: mid.x, y: mid.y - 30 }, shapes: ['heart', 'heartLine', 'dot'], colors: [ta.main, tb.main, '#b85cff'], count: 10 + Math.round(10 * k), size: [4, 8], life: 0.8, glow: true });
       if (res.lost > 0) c.fx({ type: 'damage', delay: 0.3, x: hb.x, y: hy - 30, text: `EXP -${res.lost}`, style: 'exp' });
@@ -273,7 +309,7 @@ export class PairBonds {
     let heated = 0;
     for (const u of c.exp.units) {
       if (u.kind !== 'enemy' || u === pair.a || u === pair.b || u.lured) continue;
-      if (Math.min(chebyshev(u.tx, u.ty, pair.a.tx, pair.a.ty), chebyshev(u.tx, u.ty, pair.b.tx, pair.b.ty)) > W.heatRange) continue;
+      if (Math.min(chebyshev(u.tx, u.ty, pair.a.tx, pair.a.ty), chebyshev(u.tx, u.ty, pair.b.tx, pair.b.ty)) > W.heatRange + ef.heat) continue;
       u.lured = true;
       heated += 1;
       c.fx({ type: 'burst', x: c.body(u).x, y: c.head(u).y, shapes: ['heart'], colors: [c.theme(u).main], count: 6, speed: [40, 100], size: [4, 7], life: 0.7, gravity: -40 });
@@ -317,15 +353,17 @@ export class PairBonds {
   shareWeakness(pair) {
     const c = this.combat;
     const W = this.B;
-    const attrs = ['mouth', 'bust', 'hand', 'hip', 'foot'];
+    // 教え合うのは、いまこすり合わせている部位の弱さ（足どうしなら足）。違う部位どうしなら、主人公が弱いほう
+    const attrs = [...new Set(pair.attrs)];
     const attr = attrs.reduce((best, a) => (c.eco.resistanceOf(a) < c.eco.resistanceOf(best) ? a : best), attrs[0]);
+    const steps = (pair.fx ?? rubEffectOf(pair.attrs, c.B)).weakSteps;
     const label = ATTRS[attr]?.label ?? attr;
     let learned = false;
     for (const u of [pair.a, pair.b]) {
       const m = memoryOf(c.p, u.speciesId);
       m.weakShared ??= {};
       if ((m.weakShared[attr] ?? 0) < W.weakShareMax) {
-        m.weakShared[attr] = (m.weakShared[attr] ?? 0) + 1;
+        m.weakShared[attr] = Math.min(W.weakShareMax, (m.weakShared[attr] ?? 0) + steps);
         learned = true;
       }
     }
@@ -389,14 +427,14 @@ export class PairBonds {
     // 見せつけの吸収・熱の伝染・強い演出
     this.watchDrain(pair, k);
     // こすり合わせながら、主人公の弱点を教え合う
-    if (Math.random() < this.B.weakShareChance) this.shareWeakness(pair);
+    if (Math.random() < Math.min(0.95, this.B.weakShareChance * (pair.fx?.weakChance ?? 1))) this.shareWeakness(pair);
     // 見せつけられて、目が離せない
     if (!c.bound) {
       for (const u of [pair.a, pair.b]) {
         const condId = conditionOfRace(u.speciesId);
-        if (condId) c.handleEvents(c.conditions.gain(condId, this.B.watchCondGain * (1 + k), { floorKey: c.floorKey() }), u, null);
+        if (condId) c.handleEvents(c.conditions.gain(condId, this.B.watchCondGain * (1 + k) * (pair.fx?.cond ?? 1), { floorKey: c.floorKey() }), u, null);
       }
-      if (pair.stage >= 1 && !pair.watched && Math.random() < this.B.watchStatusChance) {
+      if (pair.stage >= 1 && !pair.watched && Math.random() < Math.min(0.9, this.B.watchStatusChance * (pair.fx?.watch ?? 1))) {
         pair.watched = true;
         c.handleEvents(c.conditions.addStatus('feinted', 2), pair.a, null);
         c.emit('log', 'pairWatched', { a: pair.a.name, b: pair.b.name });
@@ -414,7 +452,8 @@ export class PairBonds {
     const ta = c.theme(a);
     if (stage === 1) {
       // 能力上昇：その場でレベルが上がり、技が強くなる
-      const gain = Math.round(B.levelGain * (pair.twin ? B.twinMul : 1));
+      const gain = Math.round(B.levelGain * (pair.twin ? B.twinMul : 1) * (pair.fx?.levelGain ?? 1)
+        * Math.max(perkMul(c.p, a.speciesId, 'levelSurge'), perkMul(c.p, b.speciesId, 'levelSurge')));
       for (const u of [a, b]) {
         u.level += gain;
         u.maxHp += c.B.enemy.hpPerLevel * gain;
@@ -456,7 +495,7 @@ export class PairBonds {
     for (const [u, partner] of [[a, b], [b, a]]) {
       u.bondPartner = partner;
       u.bondAttrs = pair.attrs;
-      u.bondPower = Math.max(u.bondPower ?? 1, this.B.completePowerMul);
+      u.bondPower = Math.max(u.bondPower ?? 1, this.B.completePowerMul * (pair.fx?.unite ?? 1));
     }
     // 双子の共鳴：同じ子どうしで絆を結ぶと、その種族の吸い方が永続でうまくなる
     if (pair.twin) {
@@ -494,6 +533,11 @@ export class PairBonds {
     c.fx({ type: 'speedLines', x: mid.x, y: mid.y, color: ta.main, count: 60, alpha: 0.5 });
     c.fx({ type: 'flash', delay: 0.2, color: ta.main, alpha: 0.4 });
     c.emit('pairCompleteCutin', { a, b, attrs: pair.attrs });
+    // 絆を結んだ二人は、自分の永続能力を1つずつ、相手の追加枠へ渡し合う（追加枠がいっぱいなら、どれか1つが上がる）
+    const toB = giftPerk(c.p, a.speciesId, b.speciesId, charmAttrsOf(b.speciesId), c.B);
+    const toA = giftPerk(c.p, b.speciesId, a.speciesId, charmAttrsOf(a.speciesId), c.B);
+    c.later(2.2, () => c.perkEvents(toB, b));
+    c.later(2.8, () => c.perkEvents(toA, a));
     c.emit('persist');
   }
 

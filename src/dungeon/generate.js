@@ -20,14 +20,13 @@ const centerOf = (room) => ({
   y: room.y + Math.floor(room.h / 2)
 });
 
-// その階に出る敵の種族を、ランクの重み（とデバッグの上書き）で選ぶ。rnd は 0〜1 を返す関数
+// 敵の種族を、設定の出現率だけで選ぶ（階・格・前に出た種族などは見ない）。rnd は 0〜1 を返す関数
 export function speciesPicker(floor, B, enemySpawnWeights = {}) {
   const D = B.dungeon;
-  const rankWeights = D.enemyRankWeightByFloor[Math.min(Math.max(1, floor), D.floorsPerDungeon)];
+  // 出現率は、設定（デバッグの「敵ごとの出現頻度」）だけで決める。設定していない子は、みな同じ（defaultSpawnWeight）
   const weighted = D.enemySpecies.map((species) => ({
     species,
-    weight: Math.max(0, Number(enemySpawnWeights[species]
-      ?? rankWeights[ENEMIES_BY_ID[species]?.rank] ?? 0) || 0)
+    weight: Math.max(0, Number(enemySpawnWeights[species] ?? D.defaultSpawnWeight ?? 1) || 0)
   })).filter((entry) => entry.weight > 0);
   const total = weighted.reduce((sum, entry) => sum + entry.weight, 0);
   return {
@@ -198,13 +197,8 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
       const key = c.y * w + c.x;
       if (taken.has(key)) continue;
       taken.add(key);
-      let sp;
-      if (!packLeader) sp = species.pickVaried(rnd, used);
-      else if (rnd() < (D.samePackChance ?? 0)) sp = packLeader;
-      else {
-        sp = species.pickRelated(packLeader, rnd, D.relatedPackChance ?? 0);
-        if (sp !== packLeader && (used[sp] ?? 0) >= 1 && rnd() < 0.6) sp = species.pickVaried(rnd, used);
-      }
+      // 1体ずつ、設定の出現率だけで選ぶ（群れの仲間も、前に出た種族も関係なし）
+      const sp = pickSpecies();
       packLeader ??= sp;
       used[sp] = (used[sp] ?? 0) + 1;
       enemySpawns.push({ x: c.x, y: c.y, species: sp });

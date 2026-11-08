@@ -29,10 +29,12 @@ const hex = (rgb) => `#${rgb.map((v) => v.toString(16).padStart(2, '0')).join(''
  * @param {number} ref    基準量（主人公の必要EXP）
  * @returns {{ t, size, color, glow, outline, hearts, life, rise }}
  */
-export function expPopupStyle(amount, ref, { minPx = 18, maxPx = 56, maxRatio = 0.5 } = {}) {
-  const ratio = ref > 0 ? Math.max(0, amount) / ref : 0;
-  // 少量でも差が見えるよう、平方根で伸ばす
-  const t = Math.min(1, Math.sqrt(ratio / maxRatio));
+// ref × maxRatio で最大、その lowRatio 倍以下で最小。そのあいだは対数で伸びる（少量どうしの差も、多量どうしの差も見える）
+export function expPopupStyle(amount, ref, { minPx = 18, maxPx = 56, maxRatio = 1, lowRatio = 0.01 } = {}) {
+  const hi = Math.max(1, ref * maxRatio);
+  const lo = Math.max(0.5, hi * lowRatio);
+  const a = Math.max(0, amount);
+  const t = a <= lo ? 0 : Math.min(1, Math.log(a / lo) / Math.log(hi / lo));
   const rgb = mixStops(t);
   return {
     t,

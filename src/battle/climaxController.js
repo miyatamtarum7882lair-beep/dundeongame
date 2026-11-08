@@ -198,6 +198,7 @@ export class ClimaxController {
     this.phase = 'none';
     this.setCount(before + 1);
     this.afterglowLeft = turns;
+    this.afterglowActed = 0;   // 余韻のあいだに、自分で動いたターン数
     this.releaseBinders('climax');
     this.restoreMp();
     this.emit('climaxEnd', {
@@ -219,8 +220,11 @@ export class ClimaxController {
   }
 
   /** 主人公の行動1回（TURNモード）ごとに呼ぶ。boundTick では呼ばない。 */
-  onHeroTurnEnd() {
+  // 余韻は最低でも1ターン（自分で動いたターン）続く。行動不能で勝手に過ぎたターンだけでは終わらない
+  onHeroTurnEnd({ voluntary = true } = {}) {
     if (this.afterglowLeft <= 0) return;
+    if (voluntary) this.afterglowActed = (this.afterglowActed ?? 0) + 1;
+    if (this.afterglowLeft === 1 && (this.afterglowActed ?? 0) < 1) return;
     this.afterglowLeft -= 1;
     if (this.afterglowLeft > 0) {
       this.emit('afterglowTurn', { left: this.afterglowLeft });

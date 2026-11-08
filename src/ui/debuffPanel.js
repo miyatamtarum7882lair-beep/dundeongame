@@ -1,5 +1,5 @@
 // 永続デバフの欄。負け癖（敵ごと）と耐性は、図鑑・メニューで確認する
-import { CONDITIONS, PERMANENT_STAGE_NAMES } from '../data/conditioning.js';
+import { CONDITIONS, condStageLabel } from '../data/conditioning.js';
 
 const ALLY_NAMES = { mage: '魔法使い', priest: '僧侶' };
 const DEEPEN_SEC = 2.4;
@@ -36,10 +36,10 @@ export function collectDebuffs(persistent, B) {
   for (const [id, stage] of Object.entries(d.allyTarget)) {
     push(`ally_${id}`, `${ALLY_NAMES[id] ?? id}狙われ癖`, stage / H.allyTargetMax);
   }
-  // 蓄積デバフの永続段階（I〜IV）
+  // 蓄積デバフの永続段階（I〜V。V はその子ならではの名前）
   for (const [id, st] of Object.entries(persistent.conditioning ?? {})) {
     if (!CONDITIONS[id] || !(st?.stage > 0)) continue;
-    push(`cond:${id}`, `${CONDITIONS[id].name} ${PERMANENT_STAGE_NAMES[st.stage]}`, st.stage / B.conditioning.maxStage);
+    push(`cond:${id}`, st.stage >= 5 ? `♥${condStageLabel(id, st.stage)}` : condStageLabel(id, st.stage), st.stage / B.conditioning.maxStage);
   }
   return list.sort((a, b) => b.strength - a.strength).slice(0, B.debuffPanel.maxRows);
 }

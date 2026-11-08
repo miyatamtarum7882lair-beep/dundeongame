@@ -84,6 +84,7 @@ export class SelfPress {
     if (!bound || dt <= 0 || c.defeated) return;
     const S = this.S;
     const wasPressing = bound.pressing;
+    const byHand = Boolean(holding);   // 自分で押しているか（勝手に押し付けているときは false）
     // 離れられなくなったら、押していなくても押し付け続ける。乳圧の催眠でも、勝手に押し付けてしまう
     if (bound.selfLocked) holding = true;
     if ((bound.forcedPressSec ?? 0) > 0) {
@@ -114,7 +115,7 @@ export class SelfPress {
       }
     }
     // 脱出の進みが、押し付けるほど戻っていく
-    bound.escapeProgress = Math.max(0, bound.escapeProgress - bound.requiredClicks * S.escapeLossPerSec * dt);
+    if (byHand) bound.escapeProgress = Math.max(0, bound.escapeProgress - bound.requiredClicks * S.escapeLossPerSec * dt);
     // 演出：主人公から拘束役へハートが流れ込む
     this.fxTimer += dt;
     if (this.fxTimer >= S.fxEverySec) {

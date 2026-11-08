@@ -7,7 +7,7 @@
 import { ENEMIES, ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_DEFS } from '../data/skills.js';
-import { CONDITIONS, STATUSES, PERMANENT_STAGE_NAMES } from '../data/conditioning.js';
+import { CONDITIONS, STATUSES, PERMANENT_STAGE_NAMES, STAGE5_NAMES, STAGE5_EFFECT } from '../data/conditioning.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { themeOf } from '../data/enemyThemes.js';
 import { collectDebuffs } from './debuffPanel.js';
@@ -19,6 +19,9 @@ import { ITEMS, SLOTS, SLOT_NAMES, BASE_UPGRADES } from '../data/shopCatalog.js'
 import { ensureEconomy } from '../battle/economy.js';
 import { memoryLines } from '../battle/enemyMemory.js';
 import { buildInventoryDebug } from './inventoryDebug.js';
+import { PERKS, perkText } from '../battle/enemyPerks.js';
+import { buildSoftnessList, softHearts } from '../battle/softness.js';
+import { softHeartsEl } from './softHearts.js';
 
 const RANK_NAMES = { basic: 'ベーシック', unique: 'ユニーク', elite: 'エリート' };
 const ATTR_ORDER = ['mouth', 'bust', 'hand', 'hip', 'foot'];
@@ -238,7 +241,7 @@ export function openGameMenu(o) {
     srow('敗北した回数', `${st.defeatCount ?? 0} 回`, PINK);
     srow('誘惑を受け入れた', `${st.acceptCount ?? 0} 回`);
     srow('時間切れで受け入れた', `${st.timeoutCount ?? 0} 回`);
-    srow('おねだりを受け入れた', `${st.requestAcceptCount ?? 0} 回`);
+    srow('拘束中に自分から触れた', `${st.requestAcceptCount ?? 0} 回`);
     srow('冒険の回数', `${p.runCount} 回`);
     cols.append(rec);
   }
@@ -323,7 +326,7 @@ export function openGameMenu(o) {
     const condId = Object.keys(CONDITIONS).find((c) => CONDITIONS[c].source === id);
     if (condId) {
       const stage = p.conditioning?.[condId]?.stage ?? 0;
-      row('この子の蓄積デバフ', `${CONDITIONS[condId].name}${stage ? `（永続 ${PERMANENT_STAGE_NAMES[stage]}）` : ''}`, stage ? PINK : '#fff0f7');
+      row('この子の蓄積デバフ', `${CONDITIONS[condId].name}${stage >= 5 ? `（永続 V「${STAGE5_NAMES[condId]}」：${STAGE5_EFFECT}）` : stage ? `（永続 ${PERMANENT_STAGE_NAMES[stage]}）` : ''}`, stage ? PINK : '#fff0f7');
     }
     for (const text of memoryLines(p, id)) row('この子が覚えていること', text, PINK);
     head.append(art, info);
@@ -361,6 +364,25 @@ export function openGameMenu(o) {
     }
     skills.append(table);
     detail.append(skills);
+
+    // 永続能力（ゲームをまたいで残る）と、チャームポイントの柔らかさ
+    const perkCard = card('永続能力と柔らかさ');
+    const pst = p.enemyPerks?.[id] ?? { lifetimeLevels: 0, slots: [] };
+    const EP = B.enemyPerks;
+    perkCard.append(el('div', `累計で上がったレベル ${pst.lifetimeLevels}　枠 ${pst.slots.length} / ${EP.maxSlots}（${EP.levelsPerSlot} ごとに 1 枠）`, { fontSize: '12px', color: '#cbbbd0', marginBottom: '4px' }));
+    if (!pst.slots.length) perkCard.append(el('div', 'まだ何も覚えていない', { fontSize: '13px', color: '#887' }));
+    for (const sl of pst.slots) {
+      perkCard.append(el('div', `★ ${PERKS[sl.id]?.name ?? sl.id} ${sl.level}段：${perkText(sl.id, sl.level)}`, { fontSize: '13px', color: '#d7b5ff', margin: '2px 0' }));
+    }
+    for (const sl of pst.bonusSlots ?? []) {
+      perkCard.append(el('div', `☆ ${PERKS[sl.id]?.name ?? sl.id} ${sl.level}段：${perkText(sl.id, sl.level)}（追加枠・${ENEMIES_BY_ID[sl.from]?.name ?? sl.from}から）`, { fontSize: '13px', color: '#ffb5e6', margin: '2px 0' }));
+    }
+    for (const sv of buildSoftnessList(id, B, p)) {
+      const sr = el('div', `${sv.label}の柔らかさ ${sv.value}（${sv.tierName}）`, { fontSize: '13px', color: ATTRS[sv.attr]?.color ?? '#fff', margin: '2px 0' });
+      sr.prepend(softHeartsEl(softHearts(sv.value, B), sv.tier === 'melting'));
+      perkCard.append(sr);
+    }
+    detail.append(perkCard);
 
     // 絆
     const bonds = Object.entries(p.pairBonds ?? {}).filter(([key]) => key.split('|').includes(id));

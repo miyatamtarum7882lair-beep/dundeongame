@@ -277,4 +277,57 @@ export const STATUSES = {
   tripped: { name: '転倒', color: '#ff2f8f', stun: 1, mult: { evade: 0.3 }, graceTurns: 2 }
 };
 
-export const PERMANENT_STAGE_NAMES = ['', 'I', 'II', 'III', 'IV'];
+export const PERMANENT_STAGE_NAMES = ['', 'I', 'II', 'III', 'IV', 'V'];
+
+// 永続段階 V（最終段階）の、その子ならではの名前
+export const STAGE5_NAMES = {
+  temptHabit: 'キトゥンの愛玩物',
+  pinkDrunk: '醒めない桃色酔い',
+  hipPressure: '狐尻の座布団',
+  thiefMark: '盗まれきった心',
+  heartCaptive: 'ミクの永遠の虜',
+  cantRefuse: 'おねだりの言いなり',
+  falseRelief: '天使の揺り籠',
+  boneless: '骨の髄まで蕩けて',
+  clingy: 'ギャルの抱き枕',
+  submission: '永遠の懺悔者',
+  drowsy: '醒めない夢の住人',
+  chased: '狩られるための獲物',
+  ladyCareless: 'お嬢様のお気に入り',
+  pampered: '甘やかしの揺り籠',
+  chargeFear: '怪力の腕の中',
+  manaLeakBody: '底の抜けた器',
+  pressureHabit: 'ベルベットの敷物',
+  whisperWeak: '囁きの操り人形',
+  weakSpot: '妖手の手綱',
+  sakuraFall: '散り果てた花',
+  trapHabit: '罠の常連さん',
+  fatigue: '搾り尽くされた抜け殻',
+  defeatDependence: '敗北中毒',
+  possessionMark: 'ヤンデレの所有物',
+  serviceHabit: '小悪魔メイドの召使い',
+  jiangshiCling: '終わらない添い寝',
+  begWeakness: '白銀のお財布',
+  helplessness: '無抵抗の人形',
+  careDependence: 'お世話なしでは生きられない',
+  charmSeal: '魔性の刻印・完成',
+  weakExposure: '弱点さらしの玩具',
+  gazeNailed: 'アイドルの盲信者',
+  selfRuin: '堕落の底',
+  manaAbsorbHabit: 'サキュバスの魔力袋',
+  gazeDependence: 'むちむちの信者',
+  manaTribute: '王女への献上品',
+  resistDrain: '祈りを捨てた者',
+  backFear: '白銀に背を預けて',
+  faceLock: 'メイドの腕の中'
+};
+
+// 永続段階 V の効果（虜の刻印）。数値は balance.js の conditioning.stage5
+export const STAGE5_EFFECT = 'その子が見えている間、毎ターン MP がその子へ流れ込む・その子の見せつけが来やすい';
+
+/** 永続段階の表示：I〜IV は「名前 段階」、V は特別な名前 */
+export function condStageLabel(id, stage) {
+  const name = CONDITIONS[id]?.name ?? id;
+  if (stage >= 5) return `${STAGE5_NAMES[id] ?? name}（${name} V）`;
+  return stage > 0 ? `${name} ${PERMANENT_STAGE_NAMES[stage]}` : name;
+}

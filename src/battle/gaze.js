@@ -4,6 +4,7 @@
 //   カーソルを外すと止まる。見つめた時間は、その子ごとに数える（離すとゆっくり冷める）。
 // 時間はゲーム内時計（一時停止中は進まない）。
 import { conditionOfRace } from './economy.js';
+import { enemyLevelDrainMul } from './drainLevel.js';
 import { ATTRS } from '../data/enemies.js';
 
 // 一枚絵のチャームポイントに触れてしまったときの、その子の声
@@ -100,8 +101,13 @@ export class Gaze {
     const chain = Math.min(SO.chainMax, run.inviteChain ?? 0);
     let mul = inv ? SO.touchMul + SO.chainTouchMulPer * chain : 1;
     // 誘いに乗るほど、次も乗ってしまう（この冒険の間）
-    if (inv) run.inviteChain = (run.inviteChain ?? 0) + 1;
+    if (inv) {
+      run.inviteChain = (run.inviteChain ?? 0) + 1;
+      c.noteTempted(unit);   // 3回続けて乗ると、そのまま拘束される
+      c.growPerkOf(unit);   // 誘いに乗らせた子の永続能力が強くなる
+    }
     const T = c.B.charmTouch;
+    mul *= enemyLevelDrainMul(unit.level, c.B);   // 敵のレベル
     const { p, hs } = c;
     const hero = c.exp.hero;
     const hb = c.body(hero);
@@ -128,7 +134,7 @@ export class Gaze {
     const lines = TOUCH_LINES[attr] ?? TOUCH_LINES.all;
     c.later(0.5, () => { if (c.exp.units.includes(unit)) c.speak(unit, lines[Math.floor(Math.random() * lines.length)]); });
     // 触れた手から、魔力と経験値が吸い出される
-    const mp = Math.min(hs.mp, Math.round(hs.maxMp * T.mpRate * mul));
+    const mp = Math.min(hs.mp, Math.round(c.B.battle.mpDrainBase * T.mpRate * mul));
     hs.mp -= mp;
     result.mp = mp;
     if (mp > 0) c.fx({ type: 'damage', delay: 0.4, x: hb.x, y: hy - 30, text: `MP -${mp}`, style: 'mp', big: true });

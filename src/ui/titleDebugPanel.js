@@ -1,6 +1,7 @@
 import { ENEMIES } from '../data/enemies.js';
 import { saveSchema } from '../data/saveSchema.js';
 import { buildInventoryDebug } from './inventoryDebug.js';
+import { resetEnemyData } from '../core/resetEnemyData.js';
 
 const make = (tag, text = '') => {
   const node = document.createElement(tag);
@@ -224,7 +225,7 @@ export function openTitleDebugPanel({ save, B, onClose }) {
   syncLose();
 
   const frequency = section(panel, '敵ごとの出現頻度');
-  const description = make('p', '未調整の敵は階層別の標準頻度です。調整するとその階でも指定値で出現し、0%で停止します。');
+  const description = make('p', '出現率はここの設定だけで決まります（階・格・群れなどは関係しません）。未調整の敵はみな100%、0%で出なくなります。');
   Object.assign(description.style, { margin: '0 0 6px', color: '#cbbbd0', fontSize: '13px' });
   frequency.append(description);
   // 調整した頻度をすべて消して、標準（階ごとの重み）に戻す
@@ -242,13 +243,81 @@ export function openTitleDebugPanel({ save, B, onClose }) {
   for (const enemyId of B.dungeon.enemySpecies) {
     const enemy = ENEMIES.find((entry) => entry.id === enemyId);
     if (!enemy) continue;
-    const rankWeights = B.dungeon.enemyRankWeightByFloor[Math.min(Math.max(1, run.floor), B.dungeon.floorsPerDungeon)];
-    const defaultWeight = rankWeights[enemy.rank] ?? 0;
+    const defaultWeight = B.dungeon.defaultSpawnWeight ?? 1;   // 標準はみな同じ
     const weight = Math.round((options.enemySpawnWeights[enemyId] ?? defaultWeight) * 100);
     addRow(frequency, enemy.name, rangeControl(weight, 0, 300, (percent) => {
       options.enemySpawnWeights[enemyId] = percent / 100;
     }));
   }
+
+  // ---- 危険な操作：敵情報の初期化（いちばん下・誤って押さないよう、確認のチェックと二度押しが必要）----
+  const danger = make('section');
+  Object.assign(danger.style, {
+    marginTop: '36px', padding: '14px', border: '2px dashed #c0405a', borderRadius: '10px', background: 'rgba(80, 10, 25, .35)'
+  });
+  const dangerTitle = make('h3', '⚠ 危険な操作：敵情報の初期化');
+  Object.assign(dangerTitle.style, { margin: '0 0 6px', fontSize: '15px', color: '#ff7a8f' });
+  const dangerNote = make('p', '敵の成長と、敵が覚えていること（種族レベル・育った能力・技の進化・上位技・カモ度・敵ごとの記憶・吸った経験値の累計・絆・貢いだ額・雪辱の敵）をすべて消します。元に戻せません。');
+  Object.assign(dangerNote.style, { margin: '0 0 8px', fontSize: '12px', color: '#e8c5cc', lineHeight: '1.6' });
+  danger.append(dangerTitle, dangerNote);
+  const check = (label) => {
+    const wrap = make('label');
+    Object.assign(wrap.style, { display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px', margin: '4px 0', color: '#f5eafa', cursor: 'pointer' });
+    const box = make('input');
+    box.type = 'checkbox';
+    wrap.append(box, make('span', label));
+    danger.append(wrap);
+    return box;
+  };
+  const withHero = check('主人公側に残った、敵ごとの負け癖・蓄積デバフ・贈り物（呪いの装備）も消す');
+  const withCodex = check('図鑑の記録（出会った・倒した・負けた回数、見た技）も消す');
+  const sep = make('div');
+  Object.assign(sep.style, { borderTop: '1px solid #6a3040', margin: '8px 0' });
+  danger.append(sep);
+  const understand = check('元に戻せないことを理解した');
+  const resetBtn = make('button', '敵情報を初期化する');
+  resetBtn.type = 'button';
+  resetBtn.disabled = true;
+  Object.assign(resetBtn.style, {
+    marginTop: '6px', padding: '9px 14px', cursor: 'pointer', color: '#fff', borderRadius: '7px',
+    border: '1px solid #ff7a8f', background: '#5a1424', font: `600 14px ${B.ui.fontFamily}`, opacity: '0.45'
+  });
+  const result = make('div');
+  Object.assign(result.style, { marginTop: '8px', fontSize: '12px', color: '#ffb9c6', minHeight: '1em', lineHeight: '1.6' });
+  let armedUntil = 0;
+  let armTimer = 0;
+  const disarm = () => {
+    armedUntil = 0;
+    resetBtn.textContent = '敵情報を初期化する';
+    resetBtn.style.background = '#5a1424';
+  };
+  understand.addEventListener('change', () => {
+    resetBtn.disabled = !understand.checked;
+    resetBtn.style.opacity = understand.checked ? '1' : '0.45';
+    disarm();
+  });
+  resetBtn.addEventListener('click', () => {
+    if (!understand.checked) return;
+    const now = performance.now();
+    if (now > armedUntil) {
+      // 1回目：確認の状態にする（4秒以内にもう一度押すと実行）
+      armedUntil = now + 4000;
+      resetBtn.textContent = 'もう一度押すと初期化します（4秒以内）';
+      resetBtn.style.background = '#a01c3a';
+      window.clearTimeout(armTimer);
+      armTimer = window.setTimeout(disarm, 4000);
+      return;
+    }
+    window.clearTimeout(armTimer);
+    const done = resetEnemyData(save.persistent, { withHero: withHero.checked, withCodex: withCodex.checked });
+    disarm();
+    understand.checked = false;
+    resetBtn.disabled = true;
+    resetBtn.style.opacity = '0.45';
+    result.textContent = `初期化しました：${done.join('・')}`;
+  });
+  danger.append(resetBtn, result);
+  panel.append(danger);
 
   const footer = make('div');
   Object.assign(footer.style, { display: 'flex', gap: '10px', marginTop: '18px' });

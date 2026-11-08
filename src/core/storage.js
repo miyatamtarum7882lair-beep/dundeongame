@@ -1,6 +1,7 @@
 // File: src/core/storage.js
 import { saveSchema, SAVE_VERSION, createDefaultSave, newRunHero } from '../data/saveSchema.js';
 import { B } from '../data/balance.js';
+import { migratePerkIds } from '../battle/enemyPerks.js';
 import { ENEMIES } from '../data/enemies.js';
 import { RACE_ABILITIES, isAbilityAvailable } from '../data/raceAbilities.js';
 
@@ -77,6 +78,7 @@ export function migrate(data) {
     data.persistent.debugSettings = { ...(data.persistent.debugSettings ?? {}), ...data.currentRun.debugOptions };
     delete data.currentRun.debugOptions;
   }
+  migratePerkIds(data.persistent);   // 消した永続能力を、新しいものへ置き換える
   data.version = SAVE_VERSION;
   return data;
 }

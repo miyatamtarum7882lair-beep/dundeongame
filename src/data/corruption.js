@@ -12,7 +12,7 @@ export const CORRUPTION = {
     climax: 2,           // 絶頂させられた
     acceptChoice: 2,     // 選択肢で自分から受け入れた
     timeoutChoice: 2,    // 見とれて時間切れ
-    acceptRequest: 1,    // 拘束中のおねだりを受け入れた
+    acceptRequest: 1,    // 拘束中に、自分からチャームポイントへ触れた
     loseHabitStage: 1,   // 負け癖の段階（敵ごと）
     conditionStage: 5    // 蓄積デバフの永続段階
   },
