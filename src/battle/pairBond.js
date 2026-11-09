@@ -28,7 +28,7 @@ export const pairKey = (a, b) => [a, b].sort().join('|');
 
 /**
  * こすり合わせる部位ごとの効果（B.pairBond.attrEffects）。同じ部位どうしは満額、違う部位どうしは両方を半分ずつ。
- * @returns {{ mp, exp, cond, speed, heat, levelGain, weakChance, weakSteps, watch, unite, labels: string[] }}
+ * @returns {{ mp, exp, cond, speed, heat, levelGain, weakChance, weakSteps, watch, unite, labels: string[], shorts: string[] }}  labels は詳しい説明（ログ・図鑑）、shorts は頭上に出す短い説明
  */
 export function rubEffectOf(attrs, B, sameN = null) {
   const AE = B.pairBond.attrEffects ?? {};
@@ -36,7 +36,7 @@ export function rubEffectOf(attrs, B, sameN = null) {
   // 同じチャームポイントどうし：同じ部位の人数ぶん、効果が強くなる
   const n = sameN ?? (same ? 2 : 1);
   const boost = same ? 1 + (B.pairBond.sameAttrBonus ?? 0) * Math.max(0, n - 1) : 0.5;
-  const out = { mp: 1, exp: 1, cond: 1, speed: 1, heat: 0, levelGain: 1, weakChance: 1, weakSteps: 1, watch: 1, unite: 1, labels: [] };
+  const out = { mp: 1, exp: 1, cond: 1, speed: 1, heat: 0, levelGain: 1, weakChance: 1, weakSteps: 1, watch: 1, unite: 1, labels: [], shorts: [] };
   for (const a of same ? [attrs[0]] : attrs) {
     const e = AE[a];
     if (!e) continue;
@@ -47,6 +47,7 @@ export function rubEffectOf(attrs, B, sameN = null) {
     if (e.heat) out.heat += Math.round(e.heat * k);
     if (e.weakSteps) out.weakSteps = Math.max(out.weakSteps, same ? e.weakSteps : 1);
     if (e.label) out.labels.push(e.label);
+    if (e.short ?? e.label) out.shorts.push(e.short ?? e.label);
   }
   return out;
 }
@@ -238,7 +239,7 @@ export class PairBonds {
     if (fx.labels.length) {
       c.later(1.4, () => {
         if (!this.active.includes(pair)) return;
-        c.fx({ type: 'callout', x: mid.x, y: mid.y - 130, text: fx.labels.join('／'), color: '#ffd6ec', size: 15, life: 2.4 });
+        c.fx({ type: 'callout', x: mid.x, y: mid.y - 130, text: fx.shorts.join('／'), color: '#ffd6ec', size: 15, life: 2.4 });
       });
       c.emit('log', 'pairAttrEffect', { a: a.name, b: b.name, act: rubLabelOf(attrs), effect: fx.labels.join('／') });
     }
@@ -272,7 +273,7 @@ export class PairBonds {
     c.emit('anim', { unit: u, tag: 'skill_sexyPose' });
     c.emit('se', { id: 'pairStart', tx: u.tx, ty: u.ty });
     const th = c.theme(u);
-    c.fx({ type: 'callout', x: mid.x, y: mid.y - 120, text: same ? `${u.name}も加わった♡ 同じ${ATTRS[u.rubAttr]?.label ?? ''}で ${n}人がかり` : `${u.name}も加わった♡（${n}人）`, color: th.main, size: 20, life: 1.8 });
+    c.fx({ type: 'callout', x: mid.x, y: mid.y - 120, text: `${u.name}も♡ ${n}人がかり`, color: th.main, size: 20, life: 1.6 });
     c.fx({ type: 'burst', x: c.body(u).x, y: c.head(u).y, shapes: ['heart', 'heartLine'], colors: [th.main, th.glow], count: 14, speed: [60, 160], size: [5, 9], life: 0.9, gravity: -40, glow: true });
     c.later(0.4, () => { if (c.exp.units.includes(u)) c.speak(u, same ? 'わたしのも、いっしょに……♡' : 'ずるーい、わたしもまぜて♡'); });
     c.emit('log', 'pairJoin', { name: u.name, n, same: same ? `同じ${ATTRS[u.rubAttr]?.label ?? ''}どうし・効果が上がる` : '' });

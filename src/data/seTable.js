@@ -137,6 +137,8 @@ export const SE_TABLE = {
   heelStep: { synth: 'heelStep', gain: 0.6, spatial: true },
   // 絶頂の音。public/assets/se/climaxBurst.wav（M_dangeon 直下の wav をコピー）を使う。無ければ合成音
   climaxBurst: { synth: 'climaxStart', gain: 1.0, spatial: false },
+  // 絶頂中にレベルが下がったとき（射精音）。climaxBurst と同じ wav（射精音1.wav）を使う
+  climaxLevelDown: { file: 'climaxBurst', synth: 'climaxStart', gain: 1.0, spatial: false },
   expDrained: { synth: 'expDrained', gain: 0.8, spatial: false },
   levelDown: { synth: 'levelDown', gain: 1.0, spatial: false },
   glyphHum: { synth: 'glyphHum', gain: 0.7, spatial: true },

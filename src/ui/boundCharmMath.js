@@ -56,3 +56,25 @@ export function placementFor(side, { anchorX, anchorY, offsetPx, sideOffsetPx = 
   const cy = anchorY + (side === 'back' ? offsetPx : side === 'front' ? -offsetPx : 0);
   return { x: cx - sizePx / 2, y: cy - sizePx / 2, size: sizePx };
 }
+
+// 吸い上げ1回の「波形」（柔らかさ soft 0〜1）。パルスの間隔は変えず、1回のふくらみ方だけを変える。
+//   しっかり：短く鋭く、小さく脈打つ
+//   やわらか：ゆっくり吸い付き、ふわっと戻りながら、もう一度小さくふくらむ
+//   とろける：横にとろけて広がり、長く尾を引く
+// 長さは maxSec（前のパルスからの間隔の 9 割まで）に収める。戻り値はその瞬間の横・縦の倍率
+export function suckWaveDur(soft) {
+  return 0.22 + 0.6 * soft;
+}
+export function suckWave(t, soft, maxSec = Infinity) {
+  const dur = Math.min(suckWaveDur(soft), maxSec);
+  if (!(dur > 0) || t < 0 || t >= dur) return { sx: 1, sy: 1 };
+  const u = t / dur;                                   // 0〜1
+  const atk = 0.08 + 0.22 * soft;                      // 吸い付くまで（柔らかいほどゆっくり）
+  const rise = u < atk ? Math.sin((u / atk) * Math.PI / 2) : 1;
+  const fall = u < atk ? 1 : Math.pow(1 - (u - atk) / (1 - atk), 1.4 - 0.8 * soft);
+  const second = soft > 0.4 ? (soft - 0.4) * 0.6 * Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (u - 0.5) / 0.4)))) : 0;
+  const env = rise * fall + second;
+  const amp = 0.03 + 0.05 * soft;
+  const melt = Math.max(0, soft - 0.6) * 2.5;          // とろける：横に広がり、縦につぶれる
+  return { sx: 1 + amp * env * (1 + 0.8 * melt), sy: 1 + amp * env * (1 - 1.4 * melt) };
+}

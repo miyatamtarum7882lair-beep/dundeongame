@@ -2,6 +2,8 @@
 // 戦闘中に、マップ上の敵の能力と技を調べる（右クリック、またはカーソルを合わせて V キー）。
 // 開いている間はゲームの時間が止まる。Esc か「閉じる」で戻る。
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
+import { el, card as kitCard, fitPanel, uiScaleOf } from './uiKit.js';
+const card = (title) => kitCard(title, { compact: true });
 import { SKILL_DEFS } from '../data/skills.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { CONDITIONS, STATUSES, PERMANENT_STAGE_NAMES, STAGE5_NAMES, STAGE5_EFFECT } from '../data/conditioning.js';
@@ -23,21 +25,8 @@ const CAT_NAMES = { attack: '通常', bind: '拘束', special: '特殊' };
 const RESIST_NAMES = { dodge: '避けられる（拒否で回避しやすい）', contest: '力比べ（押し返せる）', interrupt: '構え中に中断できる', guard: '身構えると軽くなる' };
 const RHYTHM_NAMES = { steady: '基本', vacuum: '吸い続ける', squeeze: '押しつぶす', smother: 'うずめる', stroke: 'なでる', heavy: 'ずしっ', grind: 'ぐりぐり', rhythm: '電気あんま', stomp: 'ぎゅうっ' };
 
-function el(tag, text = '', style = {}) {
-  const n = document.createElement(tag);
-  if (text) n.textContent = text;
-  Object.assign(n.style, style);
-  return n;
-}
-
-function card(title) {
-  const box = el('section', '', { padding: '10px 12px', borderRadius: '10px', background: 'rgba(255,255,255,.05)', border: '1px solid rgba(255,190,225,.25)', marginBottom: '10px' });
-  box.append(el('h3', title, { margin: '0 0 6px', fontSize: '14px', color: '#ffb9dc' }));
-  return box;
-}
-
 function row(parent, label, value, color = '#fff0f7') {
-  const r = el('div', '', { display: 'grid', gridTemplateColumns: '150px 1fr', gap: '10px', fontSize: '13px', margin: '2px 0' });
+  const r = el('div', '', { display: 'grid', gridTemplateColumns: '150px 1fr', gap: '10px', fontSize: '14px', margin: '2px 0' });
   r.append(el('span', label, { color: '#d9b3ce' }), el('span', value, { color }));
   parent.append(r);
   return r;
@@ -87,10 +76,15 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
     background: 'rgba(8, 4, 14, .72)', color: '#fff', fontFamily: B.ui.fontFamily
   });
   const panel = el('div', '', {
-    width: 'min(880px, calc(100vw - 32px))', maxHeight: 'calc(100vh - 32px)', overflowY: 'auto', boxSizing: 'border-box',
+    overflowY: 'auto', boxSizing: 'border-box',
     padding: '16px 18px', borderRadius: '14px', background: 'rgba(18,13,27,.96)', border: `1px solid ${th.main}`, boxShadow: `0 0 30px ${th.main}55`
   });
   root.append(panel);
+  {
+    const sc = uiScaleOf(save);
+    fitPanel(panel, { scale: sc, w: 880, h: 0 });
+    panel.style.maxHeight = `calc((100vh - 32px) / ${sc})`;
+  }
 
   // 見出し：一枚絵・名前・レベル・HP
   const head = el('div', '', { display: 'flex', gap: '14px', alignItems: 'flex-start', marginBottom: '10px', flexWrap: 'wrap' });

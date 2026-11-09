@@ -1,0 +1,129 @@
+// File: src/ui/baseCampView.js
+// 拠点（ベースキャンプ）。画面いっぱいに表示し、スクロールを出さない。
+//   上：ステータスの札（レベル・所持金・雪辱ポイント・堕ち度・冒険の回数）
+//   左：「ダンジョンに入る」と、いまの状態（永続デバフ・堕ち度の恩恵）
+//   右：施設のタイル（大きな押しやすいボタン）
+// 画面が小さいときは、はみ出さないように全体を縮める（設定の大きさが上限）。
+import { el, UI, PINK, GOLD, uiScaleOf } from './uiKit.js';
+import { CORRUPTION, corruptionState } from '../data/corruption.js';
+import { FALL_BLESSINGS, fallRpMul } from '../data/fallBlessings.js';
+import { collectDebuffs } from './debuffPanel.js';
+
+// 拠点のレイアウトの基準の大きさ（この大きさで組み、zoom で合わせる）
+const BASE_W = 1180;
+const BASE_H = 660;
+
+function chip(label, value, color) {
+  const c = el('div', '', {
+    padding: '8px 16px', borderRadius: '12px', background: 'rgba(255,255,255,.06)', border: `1px solid ${UI.line}`,
+    display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: '96px'
+  });
+  c.append(el('div', label, { fontSize: '13px', color: UI.dim }), el('div', value, { fontSize: '20px', fontWeight: 'bold', color }));
+  return c;
+}
+
+function tile({ icon, label, desc, onClick, accent = '#65546d' }) {
+  const b = el('button', '', {
+    display: 'grid', gridTemplateColumns: '46px 1fr', alignItems: 'center', gap: '10px', textAlign: 'left',
+    padding: '12px 16px', borderRadius: '14px', cursor: 'pointer', color: '#fff', minHeight: '0',
+    background: 'rgba(41,34,48,.92)', border: `1px solid ${accent}`, font: 'inherit'
+  });
+  b.type = 'button';
+  const ic = el('div', icon, { fontSize: '30px', textAlign: 'center', color: accent === '#65546d' ? '#ffb9dc' : accent });
+  const t = el('div');
+  t.append(el('div', label, { fontSize: '19px', fontWeight: 'bold' }));
+  if (desc) t.append(el('div', desc, { fontSize: '13px', color: UI.dim, marginTop: '2px' }));
+  b.append(ic, t);
+  b.addEventListener('mouseenter', () => { b.style.background = 'rgba(80,44,74,.95)'; });
+  b.addEventListener('mouseleave', () => { b.style.background = 'rgba(41,34,48,.92)'; });
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+/**
+ * @param {object} o
+ * @param {object} o.B
+ * @param {object} o.save
+ * @param {() => void} o.onEnter ダンジョンに入る
+ * @param {{icon, label, desc, onClick, accent?}[]} o.tiles
+ * @returns {{ root: HTMLElement, fit: () => void }}
+ */
+export function buildBaseCamp({ B, save, onEnter, tiles }) {
+  const run = save.currentRun;
+  const p = save.persistent;
+  const cs = corruptionState(p);
+  const root = el('main', '', {
+    position: 'fixed', inset: '0', zIndex: '900', overflow: 'hidden', color: '#fff', fontFamily: B.ui.fontFamily,
+    background: 'radial-gradient(ellipse at 30% 40%, rgba(70, 30, 70, 0.96), rgba(6, 5, 12, 0.99))'
+  });
+  const stage = el('div', '', {
+    width: `${BASE_W}px`, height: `${BASE_H}px`, display: 'grid', gridTemplateRows: 'auto 1fr', gap: '16px',
+    padding: '20px 24px', boxSizing: 'border-box', position: 'absolute', left: '50%', top: '50%', transformOrigin: 'center'
+  });
+  root.append(stage);
+
+  // 上：見出しと札
+  const top = el('div', '', { display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'nowrap' });
+  const title = el('div');
+  title.append(el('div', '拠点', { fontSize: '36px', fontWeight: 'bold', letterSpacing: '.08em' }),
+    el('div', '準備ができたら、ダンジョンへ', { fontSize: '14px', color: UI.dim }));
+  top.append(title, el('div', '', { flex: '1' }));
+  top.append(
+    chip('レベル', `Lv${run.hero.level}`, '#fff'),
+    chip('所持金', `${run.gold ?? 0} G`, GOLD),
+    chip('雪辱ポイント', `${p.rp ?? 0}`, '#9fe3ff'),
+    chip('堕ち度', cs.level ? `${'♥'.repeat(cs.level)} ${CORRUPTION.names[cs.level]}` : '—', CORRUPTION.colors[cs.level] ?? PINK),
+    chip('冒険の回数', `${p.runCount ?? 0} 回`, '#fff')
+  );
+  stage.append(top);
+
+  // 本体：左（出発と状態）・右（施設）
+  const main = el('div', '', { display: 'grid', gridTemplateColumns: '400px 1fr', gap: '18px', minHeight: '0' });
+  stage.append(main);
+
+  const left = el('div', '', { display: 'grid', gridTemplateRows: 'auto 1fr', gap: '14px', minHeight: '0' });
+  const go = el('button', '', {
+    padding: '22px 18px', borderRadius: '18px', cursor: 'pointer', color: '#fff', font: 'inherit',
+    background: 'linear-gradient(135deg, #c2448a, #6c397f)', border: '2px solid #ff9dcc', boxShadow: '0 0 28px rgba(255,79,163,.35)'
+  });
+  go.type = 'button';
+  go.append(el('div', '♥ ダンジョンに入る', { fontSize: '28px', fontWeight: 'bold' }), el('div', 'いつも 1 階から。敵は Lv1 から', { fontSize: '14px', color: '#ffe3f2', marginTop: '4px' }));
+  go.addEventListener('click', onEnter);
+  left.append(go);
+
+  // いまの状態（はみ出す分は省く）
+  const state = el('div', '', {
+    borderRadius: '14px', background: 'rgba(255,255,255,.05)', border: `1px solid ${UI.line}`, padding: '14px 16px',
+    display: 'flex', flexDirection: 'column', gap: '6px', overflow: 'hidden', minHeight: '0'
+  });
+  state.append(el('div', 'いまの状態', { fontSize: '17px', fontWeight: 'bold', color: UI.head }));
+  const debuffs = collectDebuffs(p, B);
+  state.append(el('div', debuffs.length ? `永続デバフ ${debuffs.length} 個` : '永続デバフ：まだ何も刻まれていない', { fontSize: '15px', color: debuffs.length ? PINK : UI.dim }));
+  for (const d of debuffs.slice(0, 4)) state.append(el('div', `♡ ${d.label}`, { fontSize: '14px', color: '#ffc4e1', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }));
+  if (debuffs.length > 4) state.append(el('div', `ほか ${debuffs.length - 4} 個（ステータスで確認）`, { fontSize: '13px', color: UI.dim }));
+  state.append(el('div', `雪辱ポイント ×${fallRpMul(p, B).toFixed(2)}`, { fontSize: '15px', color: '#9fe3ff', marginTop: '6px' }));
+  const blessings = FALL_BLESSINGS.filter((b) => cs.level >= b.level);
+  state.append(el('div', blessings.length ? `堕ち度の恩恵：${blessings.map((b) => b.name).join('・')}` : '堕ち度の恩恵：まだない', { fontSize: '14px', color: blessings.length ? PINK : UI.dim }));
+  left.append(state);
+  main.append(left);
+
+  // 施設のタイル（行数に合わせて高さを分ける）
+  const cols = 2;
+  const rows = Math.ceil(tiles.length / cols);
+  const grid = el('div', '', {
+    display: 'grid', gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)`, gap: '12px', minHeight: '0'
+  });
+  for (const t of tiles) grid.append(tile(t));
+  main.append(grid);
+
+  // 画面に合わせる：設定の大きさを上限に、はみ出さないように縮める（スクロールを出さない）
+  const fit = () => {
+    const want = uiScaleOf(save) / 1.2;   // 「大きい」で、この基準の大きさ
+    const k = Math.min(want, window.innerWidth / BASE_W, window.innerHeight / BASE_H);
+    stage.style.transform = `translate(-50%, -50%) scale(${k})`;
+  };
+  fit();
+  window.addEventListener('resize', fit);
+  root.addEventListener('remove-listeners', () => window.removeEventListener('resize', fit));
+  return { root, fit };
+}

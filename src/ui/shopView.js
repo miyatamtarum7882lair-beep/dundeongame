@@ -3,30 +3,12 @@
 //   道具 / 装備 / 呪いを外す（敵からの贈り物）/ 買い戻し（盗まれた物）/ 取引（負け癖と引き換えに値引き）
 // 一枚絵は public/assets/portraits/merchant.(png|jpg|webp)。無ければ仮の絵を描く。
 import { ENEMIES, ENEMIES_BY_ID } from '../data/enemies.js';
+import { el, button, fitPanel, uiScaleOf } from './uiKit.js';
 import { ITEMS, GEAR, SLOTS, SLOT_NAMES } from '../data/shopCatalog.js';
 import { corruptionState } from '../data/corruption.js';
 
 const PINK = '#ff4fa3';
 const GOLD = '#ffd36b';
-
-function el(tag, text = '', style = {}) {
-  const node = document.createElement(tag);
-  if (text) node.textContent = text;
-  Object.assign(node.style, style);
-  return node;
-}
-
-function button(label, onClick, { primary = false, disabled = false, color = null } = {}) {
-  const b = el('button', label, {
-    padding: '6px 12px', cursor: disabled ? 'default' : 'pointer', color: '#fff', borderRadius: '8px', font: '600 13px inherit',
-    border: `1px solid ${color ?? (primary ? '#ff9dcc' : '#65546d')}`, opacity: disabled ? '0.45' : '1',
-    background: primary ? 'linear-gradient(135deg, #a83e78, #6c397f)' : '#292230'
-  });
-  b.type = 'button';
-  b.disabled = disabled;
-  b.addEventListener('click', onClick);
-  return b;
-}
 
 // 行商ちゃん（travelingMerchant.yaml）：丁寧で柔らかい接客口調。堕ち度が高いほど甘い誘いと含み笑いが増える
 const GREETINGS = [
@@ -51,9 +33,10 @@ export function openShop({ save, B, eco, loadPortrait, playSe, onClose }) {
     background: 'radial-gradient(ellipse at 30% 50%, rgba(80,40,30,.85), rgba(10,6,12,.95))'
   });
   const panel = el('div', '', {
-    width: 'min(1060px, calc(100vw - 32px))', height: 'min(690px, calc(100vh - 32px))', display: 'grid', gridTemplateColumns: 'minmax(260px, 340px) 1fr', gridTemplateRows: 'minmax(0, 1fr)',
+    display: 'grid', gridTemplateColumns: 'minmax(260px, 340px) 1fr', gridTemplateRows: 'minmax(0, 1fr)',
     background: 'rgba(24,14,22,.95)', border: `1px solid ${GOLD}88`, borderRadius: '16px', overflow: 'hidden', boxShadow: '0 18px 60px rgba(0,0,0,.6)'
   });
+  fitPanel(panel, { scale: uiScaleOf(save), w: 1060, h: 690 });
   const left = el('div', '', { position: 'relative', background: 'linear-gradient(180deg, #3a1f2b, #160c14)', overflow: 'hidden', minHeight: '0' });
   const art = el('canvas', '', { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'block', objectFit: 'cover' });
   art.width = 340;

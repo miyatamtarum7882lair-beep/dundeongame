@@ -1,0 +1,594 @@
+// File: src/battle/combatBind.js
+// Combat のメソッド群：拘束の開始・陣形・脱出・拘束中に触れる。combat.js から Combat.prototype へ取り込む。
+import { ATTRS } from '../data/enemies.js';
+import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
+import { SKILL_DEFS } from '../data/skills.js';
+import { joinEffectFor } from '../data/flashbackData.js';
+import { drainAbilityId } from '../data/raceAbilities.js';
+import { recordSkillSeen } from './learning.js';
+import { addAbilityProgress, getAbilityLevel } from './raceGrowth.js';
+import { getSoftness, bindersSoftness } from './softness.js';
+import { calcRequiredClicks } from './escape.js';
+import { enemyExpNeeded } from './enemyStats.js';
+import { SKILL_STAGES } from '../data/skillStages.js';
+import { speechFor, sceneLineFor } from '../data/enemyDialogue.js';
+import { CONDITIONS, STATUSES } from '../data/conditioning.js';
+import { isEvolved } from './skillEvolution.js';
+import { formationFor } from '../data/bindFormations.js';
+import { bindSideOf } from '../ui/boundCharmMath.js';
+import { charmAttrsOf } from '../data/charmAttrs.js';
+import { conditionOfRace } from './economy.js';
+import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
+import { perkMul, perkAdd, addLifetimeLevels, perkMulMax } from './enemyPerks.js';
+import { softCrit } from './softness.js';
+import { bindPatternFor } from '../data/bindPatterns.js';
+import { remember, escapeMulFor, startSurrenderFor } from './enemyMemory.js';
+import { tickPressure, escapeMulForBound } from './enemyTraits.js';
+import { bindTag, BOUND_TOUCH_LINES } from './combatShared.js';
+
+export const bindMethods = {
+  startBound(e, skillId, preFlashed = false, choiceResult = null) {
+    if (this.climax.blocksBinding()) {
+      this.autoGuardBind(e);
+      return;
+    }
+    if (this.bound) return this.addBoundBinder(e, skillId);
+    if (!choiceResult && this.offerChoice(e, skillId, (result) => this.startBound(e, skillId, preFlashed, result))) return;
+    // 拘束の台詞は、拘束の演出（大きな文字）と重なるので吹き出しは出さない
+    if (!choiceResult) this.speak(e, sceneLineFor(e.speciesId, 'bind') ?? speechFor(e.speciesId, this.attrOf(e.speciesId)), { bubble: !SKILL_STAGES[skillId]?.bind });
+    const bindAttr = SKILL_DEFS[skillId]?.attr ?? this.attrOf(e.speciesId);
+    if (!preFlashed) {
+      this.emitSkillName(e, skillId, 0.9);
+      const body = this.body(e);
+      const flashSec = this.B.stage.defaults.special.flashSec;
+      this.emit('skillFlash', { x: body.x, y: body.y, attr: bindAttr, color: this.theme(e).main, sec: flashSec });
+      if (this.save.settings.flashback !== 'off') this.emit('se', { id: 'skillFlash', tx: e.tx, ty: e.ty });
+    }
+    const dx = e.tx - this.exp.hero.tx;
+    const dy = e.ty - this.exp.hero.ty;
+    const heroDir = this.exp.hero.dir;
+    // 体勢崩し中は、尻の拘束が背面からになる
+    const isBackBind = dx * heroDir.dx + dy * heroDir.dy < 0 || this.conditions.backBind(bindAttr);
+    this.bound = {
+      binders: [],
+      isBackBind,
+      elapsed: 0,
+      sincePulse: 0,
+      pulseTimer: Math.max(0, this.B.bound.pulseSec - this.B.bound.firstPulseDelaySec),
+      idleSec: 0,
+      surrenderRate: isBackBind ? this.B.bound.backSurrenderGain : 0,
+      escapeProgress: 0,
+      requiredClicks: 0,
+      choiceDrainMul: choiceResult?.drainMul ?? 1
+    };
+    this.addBoundBinder(e, skillId, false);
+    recordSkillSeen(this.p, e.speciesId, skillId);
+    this.bound.surrenderRate = Math.min(1, this.bound.surrenderRate + startSurrenderFor(this.p, e.speciesId, this.B) + perkAdd(this.p, e.speciesId, 'meltHeart'));
+    this.bound.requiredClicks = this.getRequiredClicks();
+    if (choiceResult?.answer === 'accept') this.applyTemptBind(this.bound, e, Boolean(choiceResult.streak));
+    // 選択肢付きの拘束を受け入れたら、その敵の蓄積デバフが進む
+    const bindDef = SKILL_DEFS[skillId];
+    if (choiceResult && choiceResult.answer !== 'resist' && bindDef?.cond) {
+      const mulC = choiceResult.answer === 'timeout' ? this.B.temptation.timeoutCondMul : this.B.temptation.acceptCondMul;
+      this.handleEvents(this.conditions.gain(bindDef.cond.id, bindDef.cond.gain * mulC, {
+        floorKey: this.floorKey(), voluntary: choiceResult.answer === 'accept'
+      }), e, skillId);
+    }
+    this.actedThisTurn = true;
+    this.emit('anim', { unit: this.exp.hero, tag: 'bound' });
+    this.emit('boundStart', { binder: e, skillId, isBackBind });
+    // 気配を感じ取って集まっていた子が、そろって加わる（連携）
+    if (e.sensing === 'pack') this.later(0.5, () => this.packJoin(e));
+    if (this.requestFlashback('bind', e, SKILL_DEFS[skillId]?.attr ?? this.attrOf(e.speciesId), isBackBind ? `${skillId}:back:${this.exp.turnCount}` : skillId)) {
+      // クリティカル：この拘束は、深く吸われる（絶頂中も）
+      this.bound.critical = true;
+      this.bound.choiceDrainMul = (this.bound.choiceDrainMul ?? 1) * this.B.critical.bindMul;
+      this.criticalFx(e, skillId);
+    }
+    this.emit('se', { id: SKILL_DEFS[skillId]?.se ?? 'bind', tx: e.tx, ty: e.ty });
+    if (isBackBind) {
+      // 背後から抱きすくめられる：最初から少し身を任せてしまう
+      this.bound.surrenderRate = Math.min(1, this.bound.surrenderRate + this.B.backAttack.bindSurrender);
+      const hb = this.body(this.exp.hero);
+      this.fx({ type: 'wash', color: '#7a0050', alpha: 0.35, mode: 'edge', life: 1.2, inSec: 0.05 });
+      this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: this.head(this.exp.hero).y - 100, text: '背後から、抱きすくめられた……', color: this.theme(e).main, size: 26, life: 1.8, rise: 10 });
+      this.fx({ type: 'swirl', x: hb.x, y: hb.y - 10, shapes: ['ribbon', 'heartLine', 'heart'], colors: [this.theme(e).main, '#7a0050', '#ffd6ec'], count: 22, r0: 110, r1: 10, turns: -1.4, life: 1.0, size: [5, 10], glow: true });
+      this.emit('se', { id: 'backAttack', tx: e.tx, ty: e.ty });
+    }
+    this.bindEffect(e, skillId, false);
+    this.fx({ type: 'tint', delay: 0.15 });
+    this.emit('persist');
+  },
+
+  addBoundBinder(e, skillId, pushBack = true, attrOverride = null) {
+    const bound = this.bound;
+    if (!bound || bound.binders.length >= this.B.bound.maxBinders) return false;
+    if (bound.binders.some((b) => b.unit === e)) return false;
+    const skill = SKILL_DEFS[skillId];
+    const ratio = bound.requiredClicks ? bound.escapeProgress / bound.requiredClicks : 0;
+    const attr = attrOverride ?? skill.attr ?? this.attrOf(e.speciesId);
+    bound.binders.push({ unit: e, skillId, attr });
+    // 拘束攻撃を受けるたびに、その子専用の蓄積デバフ（→ 永続段階）が進む
+    this.bindCondGain(e, skillId, this.B.conditioning.bindHitGain);
+    e.setDir(this.exp.hero.tx - e.tx, this.exp.hero.ty - e.ty);
+    this.emit('anim', { unit: e, tag: bindTag(this.exp.hero.tx - e.tx, this.exp.hero.ty - e.ty) });
+    if (pushBack) {
+      this.abilityEvents(addAbilityProgress(this.p, e.speciesId, 'uniteAttack', this.B, {
+        pts: 1, grownThisBattle: this.grown
+      }));
+    }
+    bound.requiredClicks = this.getRequiredClicks();
+    if (pushBack) {
+      bound.escapeProgress = Math.max(
+        0,
+        Math.min(bound.requiredClicks, ratio * bound.requiredClicks - this.B.bound.unitePushback * bound.requiredClicks)
+      );
+      this.emit('log', 'uniteJoin', { name: e.name });
+      const effect = joinEffectFor(attr);
+      this.emit('se', {
+        id: effect?.se ?? 'unite',
+        tx: e.tx,
+        ty: e.ty,
+        gain: effect?.gain ?? 1
+      });
+      this.emit('se', { id: 'bindJoin', tx: e.tx, ty: e.ty });
+      this.joinEffect(e, bound.binders.length);
+      this.bindEffect(e, skillId, false);
+      if (Math.random() < this.B.bound.joinSkillChance) {
+        this.emitSkillName(e, skillId, 1.2);
+        const me = bound.binders.find((b) => b.unit === e);
+        const P = bindPatternFor(skillId, attr);
+        this.later(0.5, () => { if (this.bound?.binders.includes(me)) this.binderPulse(me, P, Math.max(P.everySec, 1.2) * this.B.bound.joinSkillMul); });
+      }
+      this.emit('boundChanged', { binders: bound.binders.map((b) => b.unit) });
+      this.climax.extend();
+    }
+    this.updateFormation();
+    this.updateCharmTier();
+    return true;
+  },
+
+  // 別の敵が拘束に加わったときの演出。人数が増えるほど派手になる
+  joinEffect(e, count) {
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const hh = this.head(hero);
+    const theme = this.theme(e);
+    const k = Math.min(1, (count - 1) / 3);
+    this.fx({ type: 'flow', from: this.head(e), to: { x: hb.x, y: hb.y - 16 }, shapes: ['heart', 'heart', 'heartLine'],
+      colors: [theme.main, theme.glow, theme.accent], count: 14, life: 0.45, spanSec: 0.3, arc: 30, size: [6, 10], glow: true });
+    this.fx({ type: 'speedLines', delay: 0.15, x: hb.x, y: hb.y, color: theme.main, count: 40 + 20 * k, alpha: 0.5 });
+    this.fx({ type: 'flash', delay: 0.15, color: theme.main, alpha: 0.2 + 0.2 * k });
+    this.fx({ type: 'ring', delay: 0.15, x: hb.x, y: hb.y + 40, r: 90 + 30 * k, squash: 0.45, color: theme.main, width: 7, alpha: 0.75, life: 0.5 });
+    this.fx({ type: 'burst', delay: 0.18, x: hb.x, y: hb.y - 10, shapes: ['heart', 'heartLine'], colors: [theme.main, theme.glow, '#ff2d86'],
+      count: 16 + 14 * k, speed: [120, 300], size: [6, 12], life: 0.8, glow: true });
+    this.fx({ type: 'shake', delay: 0.15, power: 0.6 + 0.6 * k });
+    this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hh.y - 40, text: `追加拘束！ ×${count}`, color: theme.main, size: 30 + 8 * k, wobble: 0.1 });
+    this.fx({ type: 'callout', delay: 0.45, x: this.body(e).x, y: this.head(e).y - 30, text: `${e.name}も♡`, color: theme.glow, size: 20 });
+    this.emit('drainPulse', { strength: 1, delay: 0.15 });
+  },
+
+  // 主人公から見た、拘束している敵の向き
+  binderSides() {
+    const hero = this.exp.hero;
+    return (this.bound?.binders ?? []).map(({ unit }) => bindSideOf(unit.tx - hero.tx, unit.ty - hero.ty, hero.dir));
+  },
+
+  // 複数方向からの拘束の陣形を求め直す。新しく成立した陣形は演出で知らせる
+  updateFormation() {
+    const bound = this.bound;
+    if (!bound) return;
+    const before = new Set(bound.formation?.ids ?? []);
+    bound.formation = formationFor(this.binderSides());
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const hh = this.head(hero);
+    bound.formation.active.forEach((f, i) => {
+      if (before.has(f.id)) return;
+      const d = 0.5 + i * 0.35;
+      this.emit('log', 'formationOn', { name: f.name, desc: f.desc });
+      this.emit('se', { id: 'formationOn', delay: d });
+      this.fx({ type: 'callout', delay: d, x: hb.x, y: hh.y - 80, text: `【${f.name}】`, color: f.color, size: 30, wobble: 0.06, life: 1.6 });
+      this.fx({ type: 'wash', delay: d, color: f.color, alpha: 0.3, life: 1.0 });
+      this.fx({ type: 'swirl', delay: d, x: hb.x, y: hb.y - 10, shapes: ['heart', 'heartLine'], colors: [f.color, '#ffd6ec'],
+        count: 16, r0: 130, r1: 30, turns: 1.2, life: 0.9, size: [6, 10], glow: true });
+      const sides = this.binderSides();
+      for (const [side, line] of Object.entries(f.lines ?? {})) {
+        const i = sides.indexOf(side);
+        if (i >= 0) this.later(d + 0.3, () => this.bound && this.speak(this.bound.binders[i]?.unit, line));
+      }
+      if (f.chorus) {
+        this.fx({ type: 'callout', delay: d + 0.6, x: hb.x, y: hh.y - 120, text: f.chorus, color: f.color, size: 34, wobble: 0.08, life: 2.0 });
+        this.emit('log', 'formationChorus', { line: f.chorus });
+      }
+    });
+    if (before.size !== bound.formation.ids.length || bound.formation.ids.some((id) => !before.has(id))) {
+      this.refreshBoundRequirement();
+    }
+    this.emit('bindFormation', { formation: bound.formation });
+  },
+
+  bindEffect(e, skillId, pulse = false) {
+    // 台本に拘束の演出があれば、そちらを使う
+    const custom = SKILL_STAGES[skillId]?.bind?.[pulse ? 'pulse' : 'start'];
+    if (custom) {
+      this.runCueList(e, custom, pulse ? 'hit' : 'start', { evolved: isEvolved(this.p, e.speciesId, skillId) });
+      return;
+    }
+    const hero = this.exp.hero;
+    const body = this.body(hero);
+    const head = this.head(hero);
+    const dx = Math.sign(e.tx - hero.tx);
+    const dy = Math.sign(e.ty - hero.ty);
+    const attr = SKILL_DEFS[skillId]?.attr ?? this.attrOf(e.speciesId);
+    const scale = pulse ? 0.72 : 1;
+    if (attr === 'mouth') {
+      this.fx({ type: 'kiss', x: body.x + dx * 16, y: head.y + 8 + dy * 8, dx, dy });
+    } else if (attr === 'bust') {
+      this.fx({ type: pulse ? 'hearts' : 'bindHeartWave', x: body.x, y: body.y - 22, count: 5, size: scale, color: '#ff9dcc' });
+      if (!pulse) this.fx({ type: 'impact', x: body.x, y: body.y - 20, size: 38 });
+    } else if (attr === 'hip') {
+      this.fx({ type: 'slash', x: body.x, y: body.y + 8, dx: dx || 1, dy: dy || 0 });
+      if (!pulse) this.fx({ type: 'ring', x: body.x, y: body.y + 8, r: 42 });
+    } else if (skillId === 'footStomp') {
+      this.fx({ type: 'impact', x: body.x, y: body.y + 34, size: 42 });
+      this.fx({ type: 'shake', power: pulse ? 0.35 : 0.7 });
+    } else {
+      this.fx({ type: 'sparkle', x: body.x, y: body.y + 34, color: '#ffe38a' });
+    }
+  },
+
+  refreshBoundRequirement() {
+    const bound = this.bound;
+    if (!bound) return;
+    const ratio = bound.requiredClicks ? bound.escapeProgress / bound.requiredClicks : 0;
+    bound.requiredClicks = this.getRequiredClicks();
+    bound.escapeProgress = Math.min(bound.requiredClicks, ratio * bound.requiredClicks);
+  },
+
+  getRequiredClicks() {
+    const bound = this.bound;
+    const binders = bound.binders;
+    const first = binders[0];
+    const res = this.eco.resistanceOf(first.attr);
+    const softness = bindersSoftness(
+      binders.map(({ unit, attr }) => ({ raceId: unit.speciesId, attr })),
+      this.B,
+      this.p
+    );
+    const abilityLevel = binders.reduce(
+      (sum, b) => sum + getAbilityLevel(this.p, b.unit.speciesId, drainAbilityId(b.attr)),
+      0
+    ) / binders.length;
+    const unite = this.B.escape.uniteCoef[Math.min(binders.length, this.B.escape.uniteCoef.length) - 1];
+    const base = calcRequiredClicks({
+      unite,
+      resCoef: 1 + Math.max(0, -Math.max(res, this.B.resist.floor)) / 100 * 0.5,
+      yieldCoef: 1 / (1 - 0.35 * bound.surrenderRate),
+      raceCoef: 1 + 0.02 * abilityLevel,
+      softEscapeMul: softness.escapeMul,
+      isBackBind: bound.isBackBind
+    }, this.B);
+    // 一時状態（油断・誘惑受容など）と、発症中の蓄積デバフで脱出しにくくなる
+    const condMul = this.conditions.mult('escapeNeed') * this.conditions.boost(first.unit.speciesId, 'escape')
+      * (bound.formation?.escape ?? 1)
+      * Math.max(...binders.map((b) => this.eco.escapeMulFrom(b.unit.speciesId)))   // 贈り物の呪い
+      * Math.max(...binders.map((b) => escapeMulFor(this.p, b.unit.speciesId, this.B)))   // 逃げた回数・覚えた逃げ方
+      * escapeMulForBound(this, bound)   // 重圧
+      * (bound.temptEscapeMul ?? 1);   // 誘惑に乗って拘束に入った
+    // デバフ・贈り物・記憶などで増える分は弱める（増えすぎて抜け出せないのを防ぐ）
+    const raw = this.buffs.mult('escapeNeed') * condMul;
+    const damp = this.B.escape.debuffDamp ?? 1;
+    const mul = raw > 1 ? 1 + (raw - 1) * damp : raw;
+    return Math.max(1, Math.round(base * mul));
+  },
+
+  struggle() {
+    const bound = this.bound;
+    if (!bound) return false;
+    if (this.climax.escapeLocked()) return true;
+    if (bound.selfLocked) return true;   // 自分から溺れている間は、もがけない
+    bound.idleSec = 0;
+    bound.surrenderRate = Math.max(0, bound.surrenderRate - 0.01);
+    this.refreshBoundRequirement();
+    // 集中力低下などで、もがき1回の効きが落ちる
+    bound.escapeProgress = Math.min(bound.requiredClicks, bound.escapeProgress + this.conditions.mult('struggle'));
+    this.emit('se', { id: 'tick', tx: this.exp.hero.tx, ty: this.exp.hero.ty });
+    this.fx({ type: 'ring', x: this.body(this.exp.hero).x, y: this.body(this.exp.hero).y, r: 36 });
+    if (bound.escapeProgress >= bound.requiredClicks) this.escapeBound();
+    return true;
+  },
+
+  // 拘束で吸われている間も、その子専用の蓄積デバフ（→ 永続段階）が進む
+  bindCondGain(unit, skillId, amount) {
+    if (!(amount > 0)) return;
+    const condId = SKILL_DEFS[skillId]?.cond?.id ?? conditionOfRace(unit.speciesId);
+    if (!condId || !CONDITIONS[condId]) return;
+    this.handleEvents(this.conditions.gain(condId, amount, { floorKey: this.floorKey() }), unit, skillId);
+  },
+
+  // 余韻中の拘束攻撃は自動防御する（敵のターンだけ消費する）
+  autoGuardBind(e) {
+    this.actedThisTurn = true;
+    const hb = this.body(this.exp.hero);
+    this.fx({ type: 'ring', x: hb.x, y: hb.y, r: 60, color: '#96dcff' });
+    this.fx({ type: 'sparks', x: hb.x, y: hb.y - 20, color: '#96dcff', count: 8 });
+    this.emit('se', { id: 'autoGuard', tx: e.tx, ty: e.ty });
+    this.emit('log', 'autoGuard', { name: e.name });
+  },
+
+  boundSecond() {
+    if (this.bound?.defeatShow) return;
+    const bound = this.bound;
+    if (!bound) return;
+    const wasClimax = this.climax.isClimax();
+    this.checkClimaxStart();
+    if (!this.bound) return;
+    if (wasClimax) return;
+    if (this.climax.isClimax()) return;
+    bound.elapsed += 1;
+    bound.idleSec += 1;
+    if (tickPressure(this, bound)) this.refreshBoundRequirement();
+    // 拘束中、動けないうちにポーチを漁られる
+    if (Math.random() < this.B.itemSnatch.bindChancePerSec) {
+      const binder = bound.binders?.[Math.floor(Math.random() * bound.binders.length)]?.unit;
+      if (binder) this.eco.snatchAndUse(binder);
+    }
+    if (bound.idleSec >= this.B.bound.idleSurrenderSec) {
+      bound.surrenderRate = Math.min(1, bound.surrenderRate + this.B.bound.surrenderPerIdleSec * perkMulMax(this.p, bound.binders.map((b) => b.unit), 'idleSweet'));
+      this.refreshBoundRequirement();
+    }
+  },
+
+  // 拘束中の吸収パルス。毎フレーム呼ぶ（dtSec はポーズ中 0）。
+  // 1回の吸収量は前回からの秒数に比例するので、間隔を変えても毎秒の吸収量は変わらない
+  boundUpdate(dtSec) {
+    const bound = this.bound;
+    if (!bound || !(dtSec > 0)) return;
+    bound.blissSec = Math.max(0, (bound.blissSec ?? 0) - dtSec);
+    bound.touchCdSec = Math.max(0, (bound.touchCdSec ?? 0) - dtSec);
+    // 絶頂の搾り取り：感じ取って、ためているあいだは吸わない
+    if (this.updateSqueeze(dtSec) || !this.bound) return;
+    // 絶頂が近い：経験値を凝縮させるために焦らす（combatScent.js）
+    this.updateEdge(dtSec);
+    if (this.climax.isClimax()) {
+      this.climaxPulses(dtSec);
+      return;
+    }
+    // 拘束役ごとに、それぞれのリズムで吸う（自分から押し付けていると、間隔が詰まる）
+    const speed = bound.pressing ? this.B.selfPress.pulseRateMul : 1;
+    if (bound.edge?.phase !== 'edge') this.updateBoundSpecial(dtSec);   // 焦らしている間は、技を出さない
+    if (!this.bound) return;
+    const R = this.B.softness.rhythm;
+    for (const b of [...bound.binders]) {
+      const P = this.binderPattern(b);
+      // 柔らかい子：吸ったあと、少し遅れて、もう一度小さく吸う（1回ぶんの量を分けるだけ）
+      if (b.trickleSec > 0) {
+        b.trickleSec -= dtSec * speed;
+        if (b.trickleSec <= 0) {
+          this.binderPulse(b, { ...P, amountMul: P.amountMul * R.trickleShare, minor: true }, P.everySec);
+          if (!this.bound || this.hs.mp <= 0) break;
+        }
+      }
+      if (b.surgeSec > 0) b.surgeSec = Math.max(0, b.surgeSec - dtSec);
+      const surge = b.surgeSec > 0 ? this.B.boundSpecial.bindSurgePulseMul : 1;
+      b.pulseTimer = (b.pulseTimer ?? Math.max(0, P.everySec - this.B.bound.firstPulseDelaySec)) + dtSec * speed * surge;
+      if (b.pulseTimer < P.everySec) continue;
+      b.pulseTimer -= P.everySec;
+      if (P.trickle) {
+        this.binderPulse(b, { ...P, amountMul: P.amountMul * (1 - R.trickleShare) }, P.everySec);
+        b.trickleSec = P.everySec * R.trickleAt;
+      } else {
+        this.binderPulse(b, P, P.everySec);
+      }
+      if (!this.bound || this.hs.mp <= 0) break;
+    }
+    this.checkClimaxStart();
+  },
+
+  // ---- 拘束中に、拘束役のチャームポイントへ触れる ----
+  // 自分から触れてしまう（デメリットしかない）。背後から抱きついている子には、手が届かない
+  /** 手が届くか（背後から抱きついている子には届かない） */
+  boundTouchReachable(unit) {
+    const bound = this.bound;
+    if (!bound || this.defeated || this.encore) return false;
+    const b = bound.binders.find((x) => x.unit === unit);
+    if (!b) return false;
+    const hero = this.exp.hero;
+    const behind = (unit.tx - hero.tx) * hero.dir.dx + (unit.ty - hero.ty) * hero.dir.dy < 0;
+    return !(behind || (bound.isBackBind && bound.binders[0] === b));
+  },
+
+  canBoundTouch(unit) {
+    return this.boundTouchReachable(unit) && (this.bound.touchCdSec ?? 0) <= 0;
+  },
+
+  boundTouch(unit) {
+    if (!this.canBoundTouch(unit)) return false;
+    const { B, p, hs } = this;
+    const T = B.boundTouch;
+    const bound = this.bound;
+    const b = bound.binders.find((x) => x.unit === unit);
+    const attr = b.attr === 'all' ? this.attrOf(unit.speciesId) : b.attr;
+    const label = ATTRS[attr]?.label ?? '';
+    bound.touchCdSec = T.cooldownSec;
+    bound.touchCount = (bound.touchCount ?? 0) + 1;
+    bound.blissSec = T.blissSec;
+    const n = bound.touchCount;
+    // 柔らかいほど・触れるほど・唇を重ねられているほど、深く吸われる
+    const soft = bindersSoftness([{ raceId: unit.speciesId, attr }], B, p);
+    const lips = this.charmTierOf(bound);
+    const lipsMul = lips.tier && lips.attr === 'mouth' ? 1 + B.sameAttrEffects.mouth.touchDrainPerLevel * lips.tier.level : 1;
+    let mul = soft.drainMul * lvMul(unit.level, B) * perkMul(p, unit.speciesId, 'touchLure') * lipsMul * (1 + T.chainPer * Math.min(T.chainMax, n - 1));
+    const crit = Math.random() < T.critChance * softCrit(unit.speciesId, attr, B, p).chanceMul * perkMul(p, unit.speciesId, 'suctionSkin')
+      && this.requestFlashback('touch', unit, attr, `boundTouch:${attr}:${n}`);
+    if (crit) mul *= B.critical.touchMul ?? 1.5;
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const hy = this.head(hero).y;
+    const th = this.theme(unit);
+    // 吸われる
+    const mp = Math.min(hs.mp, Math.round(B.battle.mpDrainBase * T.mpRate * mul));
+    hs.mp -= mp;
+    this.drainSoft = getSoftness(unit.speciesId, attr, B, p) / 100;
+    const res = this.drainHeroExp(T.expRate * mul);
+    this.later(0.4, () => this.gainDrainExperience(unit, mp + res.lost * 2));
+    this.emit('bindDrainPopup', { unit, exp: res.lost, mp, pressing: true, soft: this.drainSoft });
+    this.drainSoft = null;
+    // 脱出が遠のき、身を任せていく
+    bound.escapeProgress = Math.max(0, bound.escapeProgress - bound.requiredClicks * T.pushback);
+    bound.surrenderRate = Math.min(1, bound.surrenderRate + T.surrender);
+    this.refreshBoundRequirement();
+    // その子の蓄積デバフ・その部位の耐性・接触癖
+    this.bindCondGain(unit, b.skillId, T.condGain * mul);
+    if (p.resistances[attr] !== undefined) {
+      const cur = p.resistances[attr];
+      const next = Math.max(B.resist.floor, cur - T.resistDrop);
+      p.resistances[attr] = next;
+      if (next !== cur) this.emit('log', 'resistDown', { attr: label, from: cur, to: next });
+    }
+    const th2 = p.debuffs.touchHabit;
+    th2.count += 1;
+    const stage = Math.min(B.habit.touchMax, Math.floor(th2.count / B.habit.touchPerStage));
+    if (stage > th2.stage) {
+      th2.stage = stage;
+      this.emit('log', 'touchHabitUp', { stage });
+      this.deepenDebuff('touch', '接触の記憶');
+    }
+    if (Math.random() < T.loseChance) {
+      const byRace = p.debuffs.loseHabit.byRace;
+      const before = byRace[unit.speciesId] ?? 0;
+      if (before < B.habit.loseMax) {
+        byRace[unit.speciesId] = before + 1;
+        this.emit('log', 'loseHabitUp', { name: unit.name, stage: before + 1 });
+      }
+    }
+    p.stats.requestAcceptCount = (p.stats.requestAcceptCount ?? 0) + 1;   // 堕ち度：自分から求めた
+    this.rememberYield(unit);
+    this.eco.rollGift(unit, attr, 'request');
+    if (Math.random() < T.perkGrowChance) this.growPerkOf(unit);
+    // 演出
+    this.fallSting(0.6 + 0.1 * Math.min(4, n));
+    this.emit('se', { id: 'heartPop', tx: unit.tx, ty: unit.ty });
+    this.emit('se', { id: 'temptAccept', gain: 0.7 });
+    this.emit('selfPressPulse', {});
+    this.emit('drainPulse', { strength: 1 });
+    this.fx({ type: 'wash', color: th.main, alpha: 0.22 + (crit ? 0.15 : 0), mode: 'full', life: 1.0 });
+    this.fx({ type: 'burst', x: hb.x, y: hb.y - 20, shapes: ['heart', 'heart', 'heartLine'], colors: [th.main, th.glow, '#ff2d86'], count: 18 + 4 * Math.min(4, n), speed: [100, 260], size: [6, 12], life: 1.0, glow: true });
+    this.fx({ type: 'callout', x: hb.x, y: hy - 70, text: n > 1 ? `（また、${label}に……触れてしまった ×${n}）` : `（${unit.name}の${label}に……触れてしまった）`, color: th.main, size: 20, life: 1.6 });
+    if (crit) this.criticalFx(unit, b.skillId);
+    const lines = BOUND_TOUCH_LINES[attr] ?? BOUND_TOUCH_LINES.bust;
+    this.later(0.3, () => this.speak(unit, lines[Math.min(lines.length - 1, n - 1)]));
+    this.emit('log', 'boundTouched', { name: unit.name, attr: label, n });
+    this.emit('persist');
+    return true;
+  },
+
+  gainDrainExperience(enemy, amount) {
+    if (this.exhausted && !this.defeated && enemy) this.exhaustDefeat(enemy);
+    if (!(amount > 0)) return;
+    // この拘束で、それぞれの子が吸い取った量（おかわりの誘いで見せびらかす）
+    if (this.bound?.binders.some((b) => b.unit === enemy)) {
+      this.bound.taken ??= new Map();
+      this.bound.taken.set(enemy, (this.bound.taken.get(enemy) ?? 0) + amount);
+    }
+    // 吸われた経験値の行き先（種族ごとの累計。図鑑・オーラ）
+    this.p.drainedBy ??= {};
+    this.p.drainedBy[enemy.speciesId] = (this.p.drainedBy[enemy.speciesId] ?? 0) + amount;
+    const absorbedExp = amount * (this.B.enemy.absorbExpMultiplier ?? 1) * perkMul(this.p, enemy.speciesId, 'greedyGrowth');
+    enemy.exp += absorbedExp;
+    this.emit('enemyExperience', { enemy, amount: absorbedExp });
+    // 一気に何レベルも上がっても、演出とログは1回にまとめる
+    let gained = 0;
+    const raceId = enemy.speciesId;
+    while (enemy.exp >= enemyExpNeeded(enemy.level + gained, this.B)) {
+      enemy.exp -= enemyExpNeeded(enemy.level + gained, this.B);
+      gained += 1;
+    }
+    if (gained > 0) {
+      this.p.enemyLevels[raceId] = (this.p.enemyLevels[raceId] ?? 0) + gained;
+      // 累計で上がったレベル：50 ごとに枠がひらき、永続能力を覚える（ゲームをまたいで残る）
+      this.perkEvents(addLifetimeLevels(this.p, raceId, gained, charmAttrsOf(raceId), this.B), enemy);
+      const raceUnits = this.exp.units.filter((unit) => unit.kind === 'enemy' && unit.speciesId === raceId);
+      if (!raceUnits.includes(enemy)) raceUnits.push(enemy);
+      for (const unit of raceUnits) {
+        unit.level += gained;
+        unit.maxHp += this.B.enemy.hpPerLevel * gained;
+        unit.hp = Math.min(unit.maxHp, unit.hp + this.B.enemy.hpPerLevel * gained);
+        if (!this.exp.units.includes(unit)) continue;
+        this.emit('anim', { unit, tag: 'skill_sexyPose' });
+        const pos = this.body(unit);
+        const th = this.theme(unit);
+        const big = Math.min(3, gained);
+        this.fx({ type: 'burst', x: pos.x, y: this.head(unit).y, shapes: ['heart', 'heartLine'], colors: [th.main, th.glow, th.accent], count: 10 + 6 * big, speed: [60, 140 + 30 * big], size: [5, 8 + big], life: 0.9, gravity: -50, glow: true });
+        this.fx({ type: 'ring', x: pos.x, y: pos.y + 40, r: 50 + 8 * big, squash: 0.45, color: th.main, width: 5, alpha: 0.7, life: 0.5 });
+        this.fx({ type: 'callout', x: pos.x, y: this.head(unit).y - 34, text: gained > 1 ? `Lv UP×${gained}♡` : 'Lv UP♡', color: th.main, size: 30 + 4 * big, life: 1.6, rise: 16, wobble: 0.06 });
+      }
+      // レベルが上がっただけのログは流さない（ポップアップで見せる）。永続能力など、レベルに関わる出来事のログは別に流れる
+    }
+    if (!enemy.advancedSkill || enemy.advancedSkillUnlocked) return;
+    enemy.drainExp += amount;
+    if (enemy.drainExp < this.B.enemy.specialUnlockDrain) return;
+    enemy.drainExp = this.B.enemy.specialUnlockDrain;
+    enemy.advancedSkillUnlocked = true;
+    const skillName = DEFEAT_SKILLS[enemy.advancedSkill]?.name ?? enemy.advancedSkill;
+    this.emit('log', 'enemySkillLearn', { name: enemy.name, skill: skillName });
+    this.emit('anim', { unit: enemy, tag: 'skill_sexyPose' });
+    this.fx({ type: 'sparkle', x: this.body(enemy).x, y: this.head(enemy).y });
+  },
+
+  escapeBound(reason = 'escape') {
+    const bound = this.bound;
+    if (!bound) return;
+    if (bound.defeatShow) {
+      if (reason === 'climax') this.endDefeatShow();
+      return;
+    }
+    const byClimax = reason === 'climax';
+    if (!byClimax && this.climax.escapeLocked()) return;
+    if (!byClimax && bound.selfLocked) return;   // 絶頂するまで、離れられない
+    const hero = this.exp.hero;
+    for (const { unit } of bound.binders) {
+      const dx = Math.sign(unit.tx - hero.tx);
+      const dy = Math.sign(unit.ty - hero.ty);
+      const x = unit.tx + dx;
+      const y = unit.ty + dy;
+      if (this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y)) unit.moveTo(x, y);
+      unit.setDir(hero.tx - unit.tx, hero.ty - unit.ty);   // 離れても、こちらを向いたまま
+      unit.bindImmune = true;
+    }
+    if (!byClimax) {
+      this.showOffPriority = true;   // 抜け出したら、次は見せつけ
+      const tax = Math.min(...bound.binders.map((b) => perkMul(this.p, b.unit.speciesId, 'escapeTax')));
+      if (!bound.noEscapeMp) this.hs.mp = Math.min(this.hs.maxMp, this.hs.mp + Math.round(this.B.bound.escapeRecoverMp * Math.max(0.2, tax)));
+    }
+    if (!byClimax) {
+      for (const { unit } of bound.binders) {
+        const key = unit.speciesId === 'yandereGirl' ? 'escapes' : unit.speciesId === 'jiangshiGirl' ? 'learn' : null;
+        if (key && remember(this.p, unit.speciesId, key, this.B)) {
+          this.later(0.3, () => this.speak(unit, key === 'escapes' ? '……逃げたね。覚えたよ' : 'その逃げ方、おぼえちゃった♡'));
+          this.emit('log', key === 'escapes' ? 'memoryEscape' : 'memoryLearn', { name: unit.name });
+        }
+      }
+    }
+    this.escapeInvulnTurns = 1;
+    const aftermath = bound.sameAttr;
+    if (aftermath?.attr === 'foot') this.lastFootTameLevel = aftermath.level;
+    this.bound = null;
+    this.sameAttrAftermath(aftermath);
+    for (const [id, def] of Object.entries(STATUSES)) if (def.consumeOnBind) this.conditions.consume(id);
+    this.emit('bindFormation', { formation: null });
+    this.emit('anim', { unit: hero, tag: 'idle' });
+    this.emit('boundEnd', { escaped: true, reason: byClimax ? 'climax' : 'escape' });
+    // 拘束が解けたあとの順番：おかわりの誘い → 見せつけ → ほかの行動
+    if (byClimax && !this.defeated && Math.random() < this.encoreChance(bound.binders.map((b) => b.unit))) this.startEncore(bound.binders.map((b) => b.unit), bound);
+    else if (!this.defeated) this.showOffPriority = true;
+    this.emit('se', { id: 'bindRelease', tx: hero.tx, ty: hero.ty });
+    this.emit('persist');
+  },
+
+  boundTurnElapsed() {
+    this.exp.refresh();
+    this.exp.turnCount += 1;
+  },
+};

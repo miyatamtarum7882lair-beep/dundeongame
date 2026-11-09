@@ -14,6 +14,7 @@ import { expNeeded } from './damage.js';
 import { corruptionState } from '../data/corruption.js';
 import { applyDreamToRun } from './dream.js';
 import { perkMul } from './enemyPerks.js';
+import { hasBlessing, fallRpMul } from '../data/fallBlessings.js';
 
 export function ensureEconomy(p) {
   p.equipment ??= {};
@@ -475,7 +476,7 @@ export class Economy {
   pay(gold, method) {
     const c = this.combat;
     if (method === 'exp') {
-      const need = Math.round(gold * this.B.merchant.expPerGold);
+      const need = Math.round(gold * this.B.merchant.expPerGold * (hasBlessing(this.p, 'thrallNectar') ? this.B.fall.nectarExpMul : 1));
       const hs = c.hs;
       const res = loseHeroExp(hs, need, { needFn: (lv) => expNeeded(lv, this.B), levelUp: this.B.battle.levelUp, minLevel: 1, keepHp: true });
       if (res.lost <= 0) return { ok: false, message: 'もう吸える経験値が無いみたい♡' };
@@ -551,7 +552,7 @@ export class Economy {
 
   rpForDefeat(floor, climaxes) {
     const R = this.B.baseCamp.rpOnDefeat;
-    return R.base + R.perFloor * Math.max(0, floor - 1) + R.perClimax * climaxes;
+    return Math.round((R.base + R.perFloor * Math.max(0, floor - 1) + R.perClimax * climaxes) * fallRpMul(this.p, this.B));
   }
 }
 

@@ -1,0 +1,520 @@
+// File: src/battle/combatClimax.js
+// Combat のメソッド群：経験値の吸収・絶頂・おかわり・見せつけ・MP0 の捕獲。combat.js から Combat.prototype へ取り込む。
+import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
+import { SKILL_DEFS } from '../data/skills.js';
+import { chebyshev } from '../dungeon/gridMath.js';
+import { expNeeded } from './damage.js';
+import { ClimaxController } from './climaxController.js';
+import { loseHeroExp } from './expDrain.js';
+import { sceneLineFor, climaxVoiceFor } from '../data/enemyDialogue.js';
+import { recordEvoProgress, learnAdvanced } from './skillEvolution.js';
+import { charmAttrsOf } from '../data/charmAttrs.js';
+import { conditionOfRace } from './economy.js';
+import { enemyLevelDrainMul as lvMul, unitsLevelDrainMul } from './drainLevel.js';
+import { perkMul, perkStep, perkMulMax } from './enemyPerks.js';
+import { corruptionState } from '../data/corruption.js';
+import { SO_CRIT, ENCORE_AFTER, ENCORE_INVITE, SHOW_OFF_LINES } from './combatShared.js';
+import { hasBlessing } from '../data/fallBlessings.js';
+
+export const climaxMethods = {
+  // 主人公のEXPを失う。足りなければレベルが下がる
+  drainHeroExp(rate) {
+    const { B, hs } = this;
+    rate *= this.conditions.mult('expTaken');
+    rate *= this.tuning().drainMul;   // 強さの設定：吸われる量   // 弱点看破などで、経験値が吸われやすくなる
+    rate *= 1 + B.habit.levelLeakExpPerStage * (this.p.debuffs.levelLeakHabit?.stage ?? 0);   // レベル漏れ癖
+    // 吸われる量は基礎値から（主人公のレベルには比例しない）
+    const amount = Math.max(1, Math.round(B.battle.expDrainBase * rate));
+    this.runStats();   // 吸われる前のレベルを、このランの最高レベルとして記録しておく
+    const res = loseHeroExp(hs, amount, {
+      needFn: (lv) => expNeeded(lv, B),
+      levelUp: B.battle.levelUp,
+      minLevel: B.bound.expDrainMinLevel,
+      keepHp: true
+    });
+    if (res.lost > 0) {
+      if (this.harvest) {
+        this.harvest.expLost += res.lost;
+        this.harvest.levelsLost += res.levelsLost;
+      }
+      const rs = this.runStats();
+      rs.expLost += res.lost;
+      // 堕ち度の恩恵「溺れる悦び」：吸われた分の一部が、所持金になって戻る
+      if (hasBlessing(this.p, 'drownJoy')) {
+        this.joyCarry = (this.joyCarry ?? 0) + res.lost * B.fall.joyGoldPerExp;
+        const g = Math.floor(this.joyCarry);
+        if (g > 0) { this.joyCarry -= g; this.save.currentRun.gold = (this.save.currentRun.gold ?? 0) + g; }
+      }
+      this.emit('heroExpDrained', { amount: res.lost, levelsLost: res.levelsLost, level: hs.level, soft: this.drainSoft ?? null });
+      // レベル1・経験値0まで吸い尽くされた：吸った子（gainDrainExperience）が分かったところで強制敗北
+      if (hs.level <= 1 && hs.exp <= 0 && !this.defeated) this.exhausted = true;
+    }
+    if (res.levelsLost > 0) {
+      // 絶頂の最中（搾り取りの一撃を含む）にレベルが下がった：射精音を1回
+      const now = Date.now() / 1000;
+      if ((this.climax.isClimax() || this.bound?.squeeze) && now - (this.lastLevelDownSeAt ?? -Infinity) >= B.squeeze.levelDownSeCdSec) {
+        this.lastLevelDownSeAt = now;
+        this.emit('se', { id: 'climaxLevelDown', exact: true });
+      }
+      // レベル漏れ癖：レベルが下がるたびに溜まる（永続）
+      const lk = (this.p.debuffs.levelLeakHabit ??= { count: 0, stage: 0 });
+      lk.count += res.levelsLost;
+      const lst = Math.min(B.habit.levelLeakMax, Math.floor(lk.count / B.habit.levelLeakPerStage));
+      if (lst > lk.stage) {
+        lk.stage = lst;
+        this.emit('log', 'levelLeakUp', { stage: lst });
+        this.deepenDebuff('levelLeak', 'レベル漏れ癖');
+      }
+      const hb = this.body(this.exp.hero);
+      this.fx({
+        type: 'damage',
+        x: hb.x,
+        y: this.head(this.exp.hero).y - 52,
+        text: `Lv -${res.levelsLost}`,
+        style: 'mp',
+        big: true
+      });
+      this.emit('log', 'levelDown', { level: hs.level });
+    }
+    return res;
+  },
+
+  checkClimaxStart() {
+    if (!this.bound || this.climax.isClimax()) return;
+    // 絶頂しかけたのを感じ取って、吸うのを止めてためる → 全員の技で搾り取る（combatSqueeze.js）
+    // （テストで later が即時のときは、これまでどおりすぐに絶頂する）
+    if (this.hs.mp <= 0 && this.B.squeeze.enabled && !this.bound.defeatShow && this.stage.live()) {
+      if (!this.bound.squeeze) this.squeezeSense();
+      return;
+    }
+    this.climax.tryStart({ bound: true, mp: this.hs.mp });
+  },
+
+  // 絶頂中の毎秒処理（ClimaxController.onSecond から）。MPは0なので、EXPが削られ続ける
+  climaxSecond({ drainMult, progress }) {
+    const { B } = this;
+    const bound = this.bound;
+    if (!bound) return;
+    // 経験値は、拘束役ごとのリズム（climaxPulses）で吸う。ここでは毎秒の倍率を覚えておく
+    bound.climaxMult = drainMult;
+    bound.climaxProgress = progress;
+    // 絶頂中は、その子専用の蓄積デバフがいっそう深く刻まれる
+    const showCond = bound.defeatShow ? B.defeatHarvest.bindShow.condMul : 1;
+    for (const { unit, skillId } of bound.binders) this.bindCondGain(unit, skillId, B.conditioning.bindGainPerSec * B.conditioning.climaxGainMul * showCond);
+    const n = bound.binders.length;
+    for (const { unit } of bound.binders) {
+      this.emit('se', {
+        id: 'climaxPulse',
+        tx: unit.tx,
+        ty: unit.ty,
+        behind: bound.isBackBind,
+        gain: 1 / Math.sqrt(n),
+        params: { progress }
+      });
+    }
+    for (const { unit, skillId } of bound.binders) this.bindEffect(unit, skillId, true);
+    // 拘束役が、絶頂に合わせて囁く（性格で言い方が違う）
+    const voice = bound.binders[Math.floor(Math.random() * bound.binders.length)]?.unit;
+    if (voice) {
+      const hb2 = this.body(this.exp.hero);
+      this.fx({ type: 'callout', x: hb2.x + (Math.random() - 0.5) * 120, y: this.head(this.exp.hero).y - 20 - Math.random() * 50,
+        text: climaxVoiceFor(voice.speciesId), color: this.theme(voice).main, size: 24 + 10 * progress, wobble: 0.1, life: 1.2 });
+    }
+    this.fx({ type: 'shake', power: 0.6 + 0.8 * progress });
+    this.emit('drainPulse', { strength: 0.6 });
+    this.emit('persist');
+  },
+
+  // ClimaxController のイベントに対する、戦闘側の演出
+  onClimaxEvent(name, payload = {}) {
+    if (name === 'climaxEnd') {
+      this.save.currentRun.afterglowTurns = payload.afterglowTurns ?? 0;
+    } else if (name === 'afterglowTurn') {
+      this.save.currentRun.afterglowTurns = payload.left ?? 0;
+    } else if (name === 'afterglowEnd') {
+      this.save.currentRun.afterglowTurns = 0;
+    }
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    if (name === 'climaxStart') {
+      this.onFinish();
+      this.p.stats.climaxCount = (this.p.stats.climaxCount ?? 0) + 1;
+      this.runStats().climaxes += 1;
+      const lead = this.bound?.binders[0]?.unit;
+      if (lead) {
+        const line = sceneLineFor(lead.speciesId, 'climaxStart');
+        this.speak(lead, line);
+        this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(hero).y - 70, text: line.length > 14 ? 'イけ♡' : line,
+          color: this.theme(lead).main, size: 40, wobble: 0.12, life: 1.6 });
+      }
+      const first = this.bound?.binders[0]?.unit;
+      this.flashback?.cancel();
+      // 絶頂の音（wav）を、0.5秒ずらして2回重ねる
+      for (const delay of this.B.climaxSe.delays) this.emit('se', { id: 'climaxBurst', delay, exact: true });
+      this.emit('se', {
+        id: 'climaxStart',
+        tx: first?.tx ?? hero.tx,
+        ty: first?.ty ?? hero.ty,
+        behind: this.bound?.isBackBind ?? false
+      });
+      this.fx({ type: 'shake', power: 1.4 });
+      this.fx({ type: 'tint' });
+      this.fx({ type: 'ring', x: hb.x, y: hb.y, r: 112, color: '#ff4fa3' });
+      this.fx({ type: 'ring', delay: 0.2, x: hb.x, y: hb.y, r: 74, color: '#ff9dcc' });
+      this.emit('drainPulse', { strength: 1 });
+      if (payload.hpLoss) {
+        this.fx({
+          type: 'damage',
+          delay: 0.2,
+          x: hb.x,
+          y: this.head(hero).y,
+          text: String(payload.hpLoss),
+          style: 'hero',
+          big: true
+        });
+      }
+      this.emit('log', 'climaxStart', { hpLoss: payload.hpLoss ?? 0 });
+      this.climaxStartDrain(payload.count ?? 1);
+    } else if (name === 'climaxRelease') {
+      const first = this.bound?.binders[0];
+      this.emit('se', { id: 'climaxPulse', tx: first?.unit.tx ?? hero.tx, ty: first?.unit.ty ?? hero.ty, gain: 1.15 });
+      this.fx({ type: 'ring', x: hb.x, y: hb.y, r: 86, color: '#ff4fa3' });
+      this.fx({ type: 'hearts', x: hb.x, y: this.head(hero).y, count: 12, size: 1.25 });
+      for (const { unit } of this.bound?.binders ?? []) {
+        const point = this.body(unit);
+        this.fx({ type: 'impact', x: point.x, y: point.y, size: 48 });
+      }
+    } else if (name === 'climaxExtend') {
+      this.emit('se', { id: 'climaxExtend' });
+      this.fx({ type: 'ring', x: hb.x, y: hb.y, r: 90, color: '#ff4fa3' });
+      this.fx({ type: 'hearts', x: hb.x, y: this.head(hero).y, count: 10, size: 1.2 });
+      this.emit('log', 'climaxExtend', { addSec: payload.addSec ?? 0 });
+    } else if (name === 'climaxEnd') {
+      this.fx({ type: 'sparkle', x: hb.x, y: this.head(hero).y });
+      this.emit('log', 'climaxEnd', { turns: payload.afterglowTurns ?? 0 });
+    } else if (name === 'afterglowEnd') {
+      this.emit('log', 'afterglowEnd', {});
+    }
+  },
+
+  // 絶頂の瞬間に、まとめて大きく吸い上げる。拘束役が多いほど、絶頂を重ねているほど多い
+  climaxStartDrain(count) {
+    const { B } = this;
+    const bound = this.bound;
+    if (!bound?.binders.length) return;
+    // 絶頂した：拘束役それぞれの専用の蓄積デバフが、どっと溜まる
+    for (const { unit, skillId } of bound.binders) this.bindCondGain(unit, skillId, B.conditioning.climaxStartGain ?? 0);
+    if (this.eco.consumeAmulet()) return;   // 身代わりのお守り
+    if (Math.random() < B.rpDrain.climaxChance) {
+      const thief = bound.binders[Math.floor(Math.random() * bound.binders.length)].unit;
+      this.later(1.2, () => this.eco.drainBaseUpgrade(thief));
+    }
+    const C = B.climax.startDrain;
+    const n = bound.binders.length;
+    const rate = C.expRate * (1 + C.perBinder * (n - 1)) * (1 + Math.min(C.countCap, C.perCount * (count - 1)))
+      * this.buffs.mult('drainTaken') * (bound.choiceDrainMul ?? 1) * perkMulMax(this.p, bound.binders.map((b) => b.unit), 'climaxBurst')
+      * unitsLevelDrainMul(bound.binders.map((b) => b.unit), B)
+      * this.condenseMul();   // 焦らして凝縮させた分
+    const res = this.drainHeroExp(rate);
+    if (!(res.lost > 0)) return;
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const hy = this.head(hero).y;
+    for (const [i, { unit }] of bound.binders.entries()) {
+      const share = res.lost * B.bound.expShareRate * C.shareMul / n;
+      this.later(0.25 + i * 0.12, () => this.gainDrainExperience(unit, share));
+      const th = this.theme(unit);
+      const eb = this.body(unit);
+      this.fx({ type: 'flow', delay: 0.2 + i * 0.12, from: { x: hb.x, y: hb.y - 20 }, to: { x: eb.x, y: this.head(unit).y + 20 },
+        shapes: ['heart', 'dot', 'heart'], colors: ['#b85cff', th.main, '#ffd6ec'], count: 26, size: [5, 10], life: 0.9, spread: 26, glow: true });
+      this.fx({ type: 'ring', delay: 0.9 + i * 0.12, x: eb.x, y: eb.y, r: 70, color: th.main, width: 6, alpha: 0.8, life: 0.5 });
+    }
+    this.fx({ type: 'wash', color: '#9b3dff', alpha: 0.28, mode: 'full', life: 1.3, inSec: 0.15 });
+    this.fx({ type: 'burst', delay: 0.1, x: hb.x, y: hy, shapes: ['heart', 'heartLine', 'dot'], colors: ['#b85cff', '#ff4fa3', '#ffd6ec'],
+      count: 34, speed: [160, 360], size: [6, 13], life: 1.1, gravity: 80, glow: true });
+    this.fx({ type: 'damage', delay: 0.35, x: hb.x, y: hy - 70, text: `EXP -${res.lost}`, style: 'exp', big: true });
+    this.emit('se', { id: 'expDrained', delay: 0.2, gain: 1.3 });
+    this.emit('se', { id: 'levelDown', delay: 0.55, gain: res.levelsLost > 0 ? 1 : 0.5 });
+    this.emit('log', 'climaxStartDrain', { amount: res.lost });
+  },
+
+  // MP0 フィニッシュ。拘束技の進化（finish）と、指定技による上位技の永続習得
+  onFinish() {
+    // 絶頂させた子たちの永続能力が強くなる
+    for (const { unit } of this.bound?.binders ?? []) this.growPerkOf(unit);
+    if (this.B.conditioning.climaxOnset) {
+      for (const { unit } of this.bound?.binders ?? []) {
+        const cid = conditionOfRace(unit.speciesId);
+        if (cid) this.handleEvents(this.conditions.markOnset(cid, `climax:${this.floorKey()}`), unit, null);
+      }
+    }
+    for (const { unit, skillId } of this.bound?.binders ?? []) {
+      const raceId = unit.speciesId;
+      this.handleEvents(recordEvoProgress(this.p, raceId, skillId, SKILL_DEFS[skillId], 'finish'), unit, skillId);
+      const advanced = ENEMIES_BY_ID[raceId]?.advancedSkill;
+      if (!advanced || SKILL_DEFS[advanced]?.advancedFrom !== skillId) continue;
+      if (!learnAdvanced(this.p, raceId, advanced)) continue;
+      for (const u of this.exp.units) {
+        if (u.kind === 'enemy' && u.speciesId === raceId) u.advancedSkillUnlocked = true;
+      }
+      this.emit('log', 'advancedLearned', { name: unit.name, skill: this.skillLabel(advanced) });
+      this.emit('se', { id: 'skillEvolve', tx: unit.tx, ty: unit.ty });
+      this.celebrateEnemy(unit, '上位技 習得');
+    }
+    this.emit('persist');
+  },
+
+  // 永続デバフが深まった。画面と永続デバフの欄で知らせる（id は debuffPanel の collectDebuffs と同じ）
+  deepenDebuff(id, label) {
+    this.emit('debuffDeepen', { id, label });
+    this.emit('se', { id: 'debuffDeepen', delay: 0.15 });
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    this.fx({ type: 'wash', color: '#c2006b', alpha: 0.32, mode: 'full', life: 1.4, inSec: 0.25 });
+    this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: this.head(hero).y - 60, text: `「${label}」が刻まれた…`, color: '#ff4fa3', size: 24, life: 1.8, rise: 20 });
+    this.fx({ type: 'burst', delay: 0.15, x: hb.x, y: this.head(hero).y - 30, shapes: ['heart', 'heartLine'], colors: ['#c2006b', '#ff4fa3', '#ffd6ec'],
+      count: 18, speed: [60, 160], size: [6, 11], life: 1.4, gravity: 160, glow: true });
+  },
+
+  // ---- 絶頂のあと：おかわりの誘い ----
+  // 解放した子たちがこちらを向いたまま余韻を見せつけ、少しして「もう一回……♡」と誘ってくる
+  startEncore(units, boundInfo = null) {
+    const E = this.B.encore;
+    const alive = units.filter((u) => this.exp.units.includes(u));
+    if (!alive.length) return;
+    this.stage.begin('encore', { hold: true });   // 拘束解除 → おかわり：ほかの演出より先
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const hy = this.head(hero).y;
+    // 余韻：みんながこちらを向いて、甘いハートが漂ってくる
+    alive.forEach((u, i) => {
+      const th = this.theme(u);
+      this.emit('anim', { unit: u, tag: i % 2 ? 'skill_blowKiss' : 'skill_sexyPose', delay: 0.2 + 0.2 * i });
+      this.fx({ type: 'flow', delay: 0.3 + 0.2 * i, from: this.head(u), to: { x: hb.x, y: hy + 4 }, shapes: ['heart', 'heartLine'], colors: [th.main, '#ffd6ec'], count: 12, size: [4, 8], life: 1.0, glow: true });
+      this.later(0.5 + 0.7 * i, () => { if (this.exp.units.includes(u)) this.speak(u, ENCORE_AFTER[Math.floor(Math.random() * ENCORE_AFTER.length)]); });
+    });
+    this.fx({ type: 'wash', color: '#ff4fa3', alpha: 0.2, mode: 'edge', life: 2.0, inSec: 0.4 });
+    this.later(E.delaySec, () => {
+      if (this.bound || this.defeated) { this.stage.end('encore'); return; }
+      const unit = alive.find((u) => this.exp.units.includes(u));
+      if (!unit) { this.stage.end('encore'); return; }
+      // 構えていた技や、出かけていた選択肢は取りやめる（誘いを邪魔しない）
+      for (const u of this.exp.units) if (u.kind === 'enemy') u.pendingSkill = null;
+      this.clearChoice();
+      // いちばんたくさん吸い取った子が、それを見せびらかしながら誘ってくる
+      const taken = boundInfo?.taken ?? new Map();
+      const showy = [...alive].filter((u) => this.exp.units.includes(u)).sort((a, b) => (taken.get(b) ?? 0) - (taken.get(a) ?? 0))[0] ?? unit;
+      const binder = boundInfo?.binders.find((b) => b.unit === showy);
+      this.encore = {
+        unit: showy, units: alive.filter((u) => this.exp.units.includes(u)), age: 0, timeoutSec: E.timeoutSec,
+        line: ENCORE_INVITE[Math.floor(Math.random() * ENCORE_INVITE.length)],
+        attr: binder?.attr ?? this.attrOf(showy.speciesId),
+        amount: Math.round(taken.get(showy) ?? 0),
+        total: this.p.drainedBy?.[showy.speciesId] ?? 0
+      };
+      // 見せびらかしの台詞（量に触れる）
+      this.later(0.9, () => { if (this.encore?.unit === showy) this.speak(showy, `見て？ あなたの経験値、ここに……${this.encore.amount}も♡ ほら、まだ温かいよ`); });
+      this.speak(showy, this.encore.line, { bubble: false });
+      this.emit('se', { id: 'temptPrelude', tx: showy.tx, ty: showy.ty, gain: 0.8 });
+      this.emit('se', { id: 'snatchUse', delay: 0.3, tx: showy.tx, ty: showy.ty, gain: 0.8 });
+      this.emit('encoreStart', { encore: this.encore });
+    });
+  },
+
+  // おかわりの誘いが来る確率：負け癖・その子の永続デバフ・誘いに乗った回数で上がる
+  encoreChance(units) {
+    const C = this.B.encore.chance;
+    const byRace = this.p.debuffs.loseHabit.byRace;
+    const lose = Math.max(0, ...units.map((u) => byRace[u.speciesId] ?? 0));
+    const cond = Math.max(0, ...units.map((u) => { const cid = conditionOfRace(u.speciesId); return cid ? this.conditions.stage(cid) : 0; }));
+    const invite = this.save.currentRun.inviteChain ?? 0;
+    return Math.min(C.max, C.base + C.perLose * lose + C.perCondStage * cond + C.perInvite * invite);
+  },
+
+  // 毎フレーム（探索中）。答えないと、受け入れたことになる
+  encoreUpdate(dt) {
+    if (!this.encore) return;
+    this.encore.age += dt;
+    if (this.encore.age >= this.encore.timeoutSec) this.answerEncore('timeout');
+  },
+
+  // accept：自分から、もう一回 / timeout：答えられないまま流される / refuse：離れる
+  answerEncore(answer) {
+    const enc = this.encore;
+    if (!enc) return false;
+    this.encore = null;
+    this.stage.end('encore');
+    this.emit('encoreEnd', { answer });
+    const E = this.B.encore;
+    const u = enc.unit;
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const hy = this.head(hero).y;
+    const th = this.theme(u);
+    if (answer === 'refuse') {
+      this.speak(u, 'ちぇ……。じゃあ、余韻が消えたら、また来るね♡');
+      const cid = conditionOfRace(u.speciesId);
+      if (cid) this.handleEvents(this.conditions.gain(cid, E.refuseCond * perkMul(this.p, u.speciesId, 'encoreBrand'), { floorKey: this.floorKey() }), u, null);
+      this.emit('log', 'encoreRefused', { name: u.name });
+      this.showOffPriority = true;   // おかわりを断ったら、次は見せつけ
+      return true;
+    }
+    // もう一回：余韻の守りを捨て、戻った MP も差し出して、自分から抱かれにいく
+    const p = this.p;
+    this.climax.afterglowLeft = 0;
+    this.hs.mp = Math.round(this.hs.mp * E.mpKeep);
+    if (answer === 'accept') {
+      const byRace = p.debuffs.loseHabit.byRace;
+      const before = byRace[u.speciesId] ?? 0;
+      if (before < this.B.habit.loseMax) {
+        byRace[u.speciesId] = Math.min(this.B.habit.loseMax, before + E.loseHabit);
+        this.emit('log', 'loseHabitUp', { name: u.name, stage: byRace[u.speciesId] });
+      }
+      p.stats.encoreCount = (p.stats.encoreCount ?? 0) + 1;
+      this.growPerkOf(u);
+    }
+    this.fallSting(answer === 'accept' ? 1 : 0.7);
+    this.fx({ type: 'wash', color: th.main, alpha: 0.4, mode: 'full', life: 1.4, inSec: 0.1 });
+    this.fx({ type: 'callout', x: hb.x, y: hy - 120, text: answer === 'accept' ? '（自分から……もう一回……♡）' : '（答えられないまま、また……）', color: '#ff2d86', size: 26, life: 1.8, rise: 10 });
+    this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 10 }, to: this.head(u), shapes: ['heart', 'heart', 'heartLine'], colors: ['#ff2d86', th.main, '#ffd6ec'], count: 26, size: [5, 10], life: 0.8, glow: true });
+    this.emit('log', 'encoreAccepted', { name: u.name });
+    this.speak(u, answer === 'accept' ? 'ふふ、自分からおかわり？♡ ……いいよ、からっぽになるまで、ね' : 'ほら、答えないなら……そういうことだよね♡');
+    this.later(0.5, () => {
+      if (this.bound || this.defeated || !this.exp.units.includes(u)) return;
+      u.bindImmune = false;
+      if (chebyshev(u.tx, u.ty, hero.tx, hero.ty) > 1) this.pullToward(u, true);
+      const bindId = ENEMIES_BY_ID[u.speciesId]?.bindSkills?.find((id) => SKILL_DEFS[id]);
+      if (!bindId) return;
+      this.startBound(u, bindId, true, { answer: 'accept', drainMul: E.drainMul * perkMul(this.p, u.speciesId, 'encoreChain') });
+      // さっきまで一緒だった子たちも、また加わる
+      for (const o of enc.units) {
+        if (o === u || !this.exp.units.includes(o) || !this.bound) continue;
+        o.bindImmune = false;
+        if (chebyshev(o.tx, o.ty, hero.tx, hero.ty) > 1) this.pullToward(o, true);
+        const id = ENEMIES_BY_ID[o.speciesId]?.bindSkills?.find((x) => SKILL_DEFS[x]);
+        if (id && chebyshev(o.tx, o.ty, hero.tx, hero.ty) <= 1) this.addBoundBinder(o, id);
+      }
+    });
+    return true;
+  },
+
+  // 誘いを断った（触れずにやり過ごした）：そのターンは、もう誘ってこない。連鎖も途切れる
+  refuseInvite(unit) {
+    this.showOffRefusedTurn = this.exp.turnCount;
+    this.inviteSequence = null;
+    this.temptStreak = null;
+    if (unit && this.exp.units.includes(unit)) this.speak(unit, 'ふーん……触らないんだ。……つまんないの');
+    this.emit('log', 'inviteRefused', { name: unit?.name ?? '' });
+  },
+
+  // 誘いに乗った：ターンを使わず、すぐに次の見せつけが来る（同じ子か、見えているほかの子）。その間、ほかの子は動かない
+  continueInvite(unit) {
+    const SO = this.B.showOff;
+    this.sweetBreath();   // 触れて誘いに乗った
+    if (this.temptCapturePending) return;   // 3回続けて乗った：次の見せつけではなく、そのまま捕まる
+    this.inviteSequence = { last: unit };
+    this.stage.begin('invite', { hold: true });
+    this.later(SO.chainDelaySec, () => {
+      if (!this.inviteSequence || this.defeated || this.bound) { this.stage.end('invite'); return; }
+      const hero = this.exp.hero;
+      const near = (u) => u.kind === 'enemy' && u.hp > 0 && this.exp.units.includes(u) && this.exp.map.isVisible(u.tx, u.ty)
+        && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= SO.maxDist && !u.bonding;
+      const next = near(unit) ? unit : this.exp.units.find(near);
+      if (!next) {
+        this.inviteSequence = null;
+        this.stage.end('invite');
+        return;
+      }
+      this.showOff(next, { chained: true });
+    });
+  },
+
+  // チャームポイントを見せつけられる：フラッシュバックの演出。見とれて MP が抜け、その子の蓄積デバフが進む
+  showOff(e, { chained = false } = {}) {
+    const { B, hs } = this;
+    const SO = B.showOff;
+    const hero = this.exp.hero;
+    const attrs = charmAttrsOf(e.speciesId);
+    const attr = attrs[Math.floor(Math.random() * attrs.length)] ?? this.attrOf(e.speciesId);
+    const label = ATTRS[attr]?.label ?? '';
+    const chain = Math.min(SO.chainMax, this.save.currentRun.inviteChain ?? 0);
+    e.showOffCooldown = this.exp.turnCount + Math.max(3, SO.cooldownTurns - SO.chainCooldownPer * chain);
+    e.showOffCount = (e.showOffCount ?? 0) + 1;
+    this.stage.begin(chained ? 'invite' : 'showOff', { sec: B.showStage.showOffSec });
+    if (chained) this.fx({ type: 'callout', x: this.body(hero).x, y: this.head(hero).y - 150, text: '（また、見せつけられて……）', color: '#ff9fd0', size: 16, life: 1.4 });
+    this.actedThisTurn = true;
+    e.setDir(hero.tx - e.tx, hero.ty - e.ty);
+    hero.setDir(Math.sign(e.tx - hero.tx), Math.sign(e.ty - hero.ty));   // 思わず、そちらを向いてしまう
+    this.emit('anim', { unit: e, tag: 'skill_sexyPose' });
+    const th = this.theme(e);
+    const eb = this.body(e);
+    const eh = this.head(e);
+    const hb = this.body(hero);
+    const hy = this.head(hero).y;
+    const yOf = { mouth: eh.y + 6, bust: eb.y - 16, hand: eb.y + 2, hip: eb.y + 14, foot: eb.y + 36 };
+    // フラッシュバック（その子の一枚絵の、その部位）
+    const crit = this.requestFlashback('strong', e, attr, `showOff:${attr}:${e.showOffCount}`);
+    const cm = crit ? SO_CRIT(B) : 1;
+    this.fx({ type: 'ring', x: eb.x, y: yOf[attr] ?? eb.y, r: 44, color: th.main, width: 5, alpha: 0.85, life: 0.6 });
+    this.fx({ type: 'swirl', x: eb.x, y: yOf[attr] ?? eb.y, shapes: ['heart', 'heartLine'], colors: [th.main, th.glow, '#ffd6ec'], count: 18, r0: 80, r1: 6, turns: 1.2, life: 0.8, size: [5, 9], glow: true });
+    this.fx({ type: 'flow', delay: 0.3, from: { x: eb.x, y: yOf[attr] ?? eb.y }, to: { x: hb.x, y: hy + 4 }, shapes: ['heart', 'heartLine'], colors: [th.main, '#ffd6ec'], count: 14, size: [4, 8], life: 0.7, glow: true });
+    this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hy - 90, text: `（${e.name}の${label}から、目が離せない……♡）`, color: th.main, size: 22, life: 1.8, rise: 10 });
+    this.emit('se', { id: 'temptPrelude', tx: e.tx, ty: e.ty, gain: 0.8, params: { variant: `${e.speciesId}:showOff` } });
+    this.later(0.3, () => this.speak(e, SHOW_OFF_LINES[attr]?.[Math.floor(Math.random() * 3)] ?? 'ほら、見て♡'));
+    // 効果
+    const mp = Math.min(hs.mp, Math.round(B.battle.mpDrainBase * SO.mpRate * cm * perkMul(this.p, e.speciesId, 'showOffDrain') * lvMul(e.level, B)));
+    hs.mp -= mp;
+    if (mp > 0) this.fx({ type: 'damage', delay: 0.5, x: hb.x, y: hy - 30, text: `MP -${mp}`, style: 'mp', big: crit });
+    if (crit) this.criticalFx(e, 'sexyPose');
+    const condId = conditionOfRace(e.speciesId);
+    if (condId) this.handleEvents(this.conditions.gain(condId, SO.condGain * cm, { floorKey: this.floorKey() }), e, null);
+    this.handleEvents(this.conditions.addStatus('gazeLocked', SO.gazeTurns + perkStep(this.p, e.speciesId, 'gazeChain')), e, null);
+    this.emit('log', 'showOff', { name: e.name, attr: label });
+    // 「触って？」の誘い：その子の一枚絵が浮かび、見せつけた部位が手招きする
+    this.emit('showOffInvite', { unit: e, attr, sec: (SO.inviteSec + SO.chainSecPer * chain) * perkMul(this.p, e.speciesId, 'beckonHands') });
+    // 見とれて、一歩近づいてしまう
+    if (Math.random() < SO.pullChance && chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) {
+      this.later(0.9, () => {
+        const dx = Math.sign(e.tx - hero.tx);
+        const dy = Math.sign(e.ty - hero.ty);
+        const nx = hero.tx + dx;
+        const ny = hero.ty + dy;
+        if (this.bound || !this.exp.map.isWalkable(nx, ny) || this.exp.unitAt(nx, ny)) return;
+        hero.moveTo(nx, ny);
+        this.exp.refresh();
+        this.emit('heroPulled', { toward: e });
+        this.fx({ type: 'callout', x: this.body(hero).x, y: this.head(hero).y - 50, text: '（ふらっと、近づいて……）', color: '#ff9fd0', size: 16, life: 1.2 });
+      });
+    }
+    this.emit('persist');
+  },
+
+  // 自分から敗北に向かう選択をしたときの、堕ちていく音。堕ち度が高いほど深く長い
+  fallSting(k = 0.5) {
+    const mood = corruptionState(this.p).mood;
+    this.emit('se', { id: 'fallSting', gain: 0.8 + 0.4 * k, params: { k: Math.min(1, k * 0.6 + mood * 0.6) } });
+  },
+
+  // MP が尽きたところを、その子に抱きすくめられる（拘束 → 絶頂）
+  mpZeroCapture(e) {
+    if (!this.B.battle.mpZeroCapture || this.bound || this.defeated || !this.exp.units.includes(e)) return false;
+    const bindId = ENEMIES_BY_ID[e.speciesId]?.bindSkills?.find((id) => SKILL_DEFS[id]);
+    if (!bindId) return false;
+    const hero = this.exp.hero;
+    if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) this.pullToward(e, true);
+    if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) return false;
+    const th = this.theme(e);
+    const hb = this.body(hero);
+    this.fx({ type: 'wash', color: th.main, alpha: 0.35, mode: 'full', life: 1.0, inSec: 0.1 });
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 90, text: 'MP が尽きて……もう、逃げられない♡', color: th.main, size: 26, life: 1.6, rise: 12 });
+    this.emit('se', { id: 'bind', tx: e.tx, ty: e.ty });
+    this.emit('log', 'mpZeroCaptured', { name: e.name });
+    this.speak(e, 'あ、からっぽになっちゃった？ ……じゃあ、このまま最後まで、ね♡');
+    e.pendingSkill = null;
+    this.later(0.5, () => {
+      if (this.bound || this.defeated || !this.exp.units.includes(e)) return;
+      this.startBound(e, bindId, true, { answer: 'timeout', drainMul: 1 });
+    });
+    return true;
+  },
+};

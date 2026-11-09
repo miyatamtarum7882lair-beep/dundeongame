@@ -17,6 +17,7 @@ import { FloorMap } from './floorMap.js';
 import { Unit } from './unit.js';
 import { Camera } from './camera.js';
 import { ACTION_DIRS, DIRS8, canStep, bfsDistances, chebyshev, tileFeet } from './gridMath.js';
+import { fallRpMul } from '../data/fallBlessings.js';
 
 const ALLY_INFO = {
   priest: { name: '僧侶', color: '#f4f0ff' },
@@ -677,6 +678,7 @@ export class Exploration extends Emitter {
     this.busyTotal = this.combat.actedThisTurn ? this.B.explore.combatSec : this.B.explore.moveSec;
     this.busySec = this.busyTotal;
     this.alliesAct(swappedAlly);
+    this.combat.stage.newTurn();
     this.enemiesAct(false, () => this.finishHeroTurn());
   }
 
@@ -689,6 +691,7 @@ export class Exploration extends Emitter {
     if (this.combat.defeated) this.handleDefeat();
     this.emit('heroTurnDone');
     if (!this.combat.bound && !this.combat.defeated) {
+      this.combat.planIntents();   // 次の敵ターンの行動を決めて、頭上に予告する
       this.combat.comboChain = 0;
       this.startHeroTurn(false);
     }
@@ -788,7 +791,7 @@ export class Exploration extends Emitter {
       isPresent: (enemy) => this.units.includes(enemy),
       act: (enemy) => this.actEnemy(enemy, boundPhase),
       shouldStop: () => Boolean(this.combat.defeated) || (!boundPhase && Boolean(this.combat.bound)),
-      isBusy: () => this.combat.director.busy() || Boolean(this.combat.choice),
+      isBusy: () => this.combat.director.busy() || Boolean(this.combat.choice) || this.combat.stage.blocksPhase(),
       onDone: () => {
         this.enemyPhase = null;
         onDone?.();
@@ -846,11 +849,15 @@ export class Exploration extends Emitter {
     const aware = (seen && pathDist >= 0 && pathDist <= D.aggroRange)
       || (e.lured && pathDist >= 0)
       || (boundPhase && pathDist >= 0 && pathDist <= D.bindAggroRange);
+    // 経験値の匂い：絶頂が近いほど・経験値が多いほど、遠くの子も嗅ぎつける
+    const scent = this.combat.scentRange();
+    const scented = !aware && scent > 0 && pathDist >= 0 && pathDist <= scent;
+    if (scented) this.combat.sniffed(e, { visible: this.map.isVisible(e.tx, e.ty) || this.nearSight(e.tx, e.ty, 1) });
 
     if (boundPhase && this.combat.bound) {
       // 拘束中に寄ってくるのは、見えている範囲から少し（joinSightMargin マス）の敵だけ。遠くの敵は気づかない
       const near = pathDist >= 0 && this.nearSight(e.tx, e.ty, this.B.bound.joinSightMargin ?? 3);
-      const boundAware = near && (seen || e.lured || pathDist <= D.bindAggroRange + (this.B.bound.joinSightMargin ?? 3));
+      const boundAware = (near && (seen || e.lured || pathDist <= D.bindAggroRange + (this.B.bound.joinSightMargin ?? 3))) || scented;
       const diagonal = Math.abs(e.tx - this.hero.tx) === 1 && Math.abs(e.ty - this.hero.ty) === 1;
       if (diagonal && this.stepTowardBindPosition(e)) {
         // 拘束位置へ移動して同じ行動内で演出に入るため、移動前座標への補間を止める。
@@ -866,6 +873,11 @@ export class Exploration extends Emitter {
       return;
     }
 
+    // 匂いを嗅ぎつけた子は、見えていなくても寄ってくる
+    if (scented && dist > 1) {
+      this.stepToward(e);
+      return;
+    }
     if (aware || dist <= 1) {
       const diagonal = Math.abs(e.tx - this.hero.tx) === 1 && Math.abs(e.ty - this.hero.ty) === 1;
       if (diagonal && this.stepTowardBindPosition(e)) {
@@ -912,13 +924,35 @@ export class Exploration extends Emitter {
     else this.startFloor(run.floor + 1);
   }
 
+  // ダンジョンの途中で、拠点へ戻る（撤退）。レベル・経験値・所持金はクリアと同じく持ち帰る。報酬は無い。
+  // 拘束中・敗北中・敵の番・誘いや選択肢の最中は戻れない。戻れないときは理由を返す
+  canRetreat() {
+    const c = this.combat;
+    if (c.defeated || this.defeatSeq) return '負けている最中は戻れない';
+    if (c.bound) return '拘束されている間は戻れない';
+    if (c.encore || c.choice || c.inviteSequence) return '誘われている最中は戻れない';
+    if (this.enemyPhase) return '敵の番が終わるまで待って';
+    return null;
+  }
+
+  retreatToBase() {
+    const why = this.canRetreat();
+    if (why) return why;
+    const p = this.save.persistent;
+    p.runCount += 1;
+    this.emit('retreat');
+    resetRun(this.save);
+    this.combat.eco.applyNewRun();
+    return null;
+  }
+
   // ステップ2では、クリア後に最初からやり直す（リザルトや拠点は後のステップ）
   clearDungeon() {
     const p = this.save.persistent;
     onDungeonClear(p, this.B);
     p.clearCount += 1;
     p.runCount += 1;
-    p.rp = (p.rp ?? 0) + this.B.baseCamp.rpOnClear;
+    p.rp = (p.rp ?? 0) + Math.round(this.B.baseCamp.rpOnClear * fallRpMul(p, this.B));
     this.emit('dungeonClear');
     resetRun(this.save);
     this.combat.eco.applyNewRun();   // 次の冒険は、拠点の「ダンジョンに入る」から

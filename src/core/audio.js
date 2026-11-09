@@ -319,7 +319,7 @@ export class AudioEngine {
   async loadFile(id) {
     for (const ext of this.B.audio.fileExts) {
       try {
-        const res = await fetch(`assets/se/${id}.${ext}`);
+        const res = await fetch(`assets/se/${SE_TABLE[id]?.file ?? id}.${ext}`);
         if (!res.ok) continue;
         const type = res.headers.get('content-type') ?? '';
         if (type.includes('text/html')) continue;   // 開発サーバーが index.html を返したとき

@@ -22,64 +22,12 @@ import { buildInventoryDebug } from './inventoryDebug.js';
 import { PERKS, perkText } from '../battle/enemyPerks.js';
 import { buildSoftnessList, softHearts } from '../battle/softness.js';
 import { softHeartsEl } from './softHearts.js';
+import { FALL_BLESSINGS, FALL_EXCHANGE, exchangeText, doExchange, fallLevel, fallRpMul } from '../data/fallBlessings.js';
+import { CORRUPTION } from '../data/corruption.js';
+import { PINK, el, button, card, rowGrid, bar, fitPanel, uiScaleOf, UI_SCALES, UI_SCALE_NAMES } from './uiKit.js';
 
 const RANK_NAMES = { basic: 'ベーシック', unique: 'ユニーク', elite: 'エリート' };
 const ATTR_ORDER = ['mouth', 'bust', 'hand', 'hip', 'foot'];
-const PINK = '#ff4fa3';
-
-function el(tag, text = '', style = {}) {
-  const node = document.createElement(tag);
-  if (text) node.textContent = text;
-  Object.assign(node.style, style);
-  return node;
-}
-
-function button(label, onClick, { primary = false, small = false, color = null } = {}) {
-  const b = el('button', label, {
-    padding: small ? '4px 10px' : '8px 14px', cursor: 'pointer', color: '#fff', borderRadius: '8px',
-    font: `600 ${small ? 12 : 14}px inherit`,
-    border: `1px solid ${color ?? (primary ? '#ff9dcc' : '#65546d')}`,
-    background: primary ? 'linear-gradient(135deg, #a83e78, #6c397f)' : '#292230'
-  });
-  b.type = 'button';
-  b.addEventListener('click', onClick);
-  return b;
-}
-
-function card(title) {
-  const box = el('section', '', {
-    padding: '12px 14px', borderRadius: '12px', background: 'rgba(255,255,255,.05)',
-    border: '1px solid rgba(255,190,225,.25)', marginBottom: '12px'
-  });
-  if (title) box.append(el('h3', title, { margin: '0 0 8px', fontSize: '15px', color: '#ffb9dc' }));
-  return box;
-}
-
-function rowGrid(parent) {
-  const grid = el('div', '', { display: 'grid', gridTemplateColumns: 'minmax(120px, auto) 1fr', gap: '5px 14px', fontSize: '14px' });
-  parent.append(grid);
-  return (label, value, color = '#fff0f7') => {
-    grid.append(el('div', label, { color: '#d9b3ce' }));
-    const v = typeof value === 'string' || typeof value === 'number' ? el('div', String(value), { color, fontWeight: 'bold' }) : value;
-    grid.append(v);
-  };
-}
-
-// 耐性などのバー。負の値ほどピンクが濃い
-function bar(value, min, max, color) {
-  const wrap = el('div', '', { display: 'flex', alignItems: 'center', gap: '8px' });
-  const track = el('div', '', { flex: '1', height: '10px', borderRadius: '6px', background: 'rgba(0,0,0,.5)', position: 'relative', overflow: 'hidden' });
-  const zero = (0 - min) / (max - min);
-  const pos = (value - min) / (max - min);
-  const fill = el('div', '', {
-    position: 'absolute', top: '0', bottom: '0', borderRadius: '6px', background: color,
-    left: `${Math.min(zero, pos) * 100}%`, width: `${Math.abs(pos - zero) * 100}%`
-  });
-  const mid = el('div', '', { position: 'absolute', top: '0', bottom: '0', left: `${zero * 100}%`, width: '1px', background: '#fff8' });
-  track.append(fill, mid);
-  wrap.append(track, el('span', value > 0 ? `+${value}` : String(value), { minWidth: '36px', textAlign: 'right', fontWeight: 'bold', color }));
-  return wrap;
-}
 
 function skillName(id) {
   return DEFEAT_SKILLS[id]?.name ?? id;
@@ -146,7 +94,7 @@ export function openGameMenu(o) {
     fontFamily: B.ui.fontFamily
   });
   const panel = el('div', '', {
-    width: 'min(1040px, calc(100vw - 32px))', height: 'min(720px, calc(100vh - 32px))', display: 'flex', flexDirection: 'column',
+    display: 'flex', flexDirection: 'column',
     background: 'rgba(18,13,27,.94)', border: '1px solid #9d668d', borderRadius: '14px', boxShadow: '0 18px 60px rgba(0,0,0,.6)',
     overflow: 'hidden'
   });
@@ -154,6 +102,9 @@ export function openGameMenu(o) {
   const body = el('div', '', { flex: '1', overflow: 'auto', padding: '14px 16px' });
   panel.append(tabs, body);
   root.append(panel);
+  // 表示の大きさ（設定）に合わせて、パネルを丸ごと拡大する
+  const fit = () => fitPanel(panel, { scale: uiScaleOf(save), w: 1040, h: 720 });
+  fit();
 
   const TABS = [['status', 'ステータス'], ['bag', '持ち物'], ['codex', '図鑑'], ['recollection', '回想部屋'], ['base', '拠点'], ['settings', '設定']];
   function renderTabs() {
@@ -165,6 +116,20 @@ export function openGameMenu(o) {
     }
     tabs.append(el('div', '', { flex: '1' }));
     if (o.inSandbox()) tabs.append(button('回想を終える', () => { close(); o.endRecollection(); }, { color: PINK }));
+    else if (o.retreat) {
+      // 拠点へ戻る：押すと確認に変わり、もう一度押すと戻る
+      const rb = button('拠点へ戻る', () => {
+        if (!rb.dataset.armed) {
+          rb.dataset.armed = '1';
+          rb.textContent = '本当に戻る？（もう一度）';
+          rb.style.borderColor = PINK;
+          return;
+        }
+        close();
+        o.retreat();
+      });
+      tabs.append(rb);
+    }
     tabs.append(button('閉じる（Esc / M）', close));
   }
 
@@ -637,6 +602,41 @@ export function openGameMenu(o) {
   }
 
   // ---- 拠点（雪辱ポイントで、次の冒険を少しだけ楽にする）----
+  // 堕ちるほど得るもの：恩恵と、堕ち度でひらく交換所
+  function renderFall() {
+    const lv = fallLevel(p);
+    const box = card(`堕ち度「${CORRUPTION.names[lv] || 'なし'}」の恩恵`);
+    box.append(el('div', `雪辱ポイント ×${fallRpMul(p, B).toFixed(2)}（堕ちるほど、敗北でもらえる量が増える）`, { color: '#9fe3ff', fontWeight: 'bold', marginBottom: '6px' }));
+    for (const b of FALL_BLESSINGS) {
+      const on = lv >= b.level;
+      const r = el('div', '', { display: 'grid', gridTemplateColumns: '92px 1fr', gap: '10px', alignItems: 'baseline', margin: '5px 0', opacity: on ? '1' : '0.45' });
+      r.append(el('span', `${on ? '♥' : '♡'} ${CORRUPTION.names[b.level]}`, { color: CORRUPTION.colors[b.level], fontWeight: 'bold' }));
+      const t = el('div');
+      t.append(el('div', b.name, { fontWeight: 'bold', color: on ? PINK : '#d9b3ce' }), el('div', b.desc, { fontSize: '13px', color: '#cbbbd0' }));
+      r.append(t);
+      box.append(r);
+    }
+    body.append(box);
+    const ex = card('堕ちた者の交換所');
+    const msg = el('div', '', { color: PINK, minHeight: '1.2em' });
+    for (const e of FALL_EXCHANGE) {
+      const open = lv >= e.level;
+      const r = el('div', '', { display: 'grid', gridTemplateColumns: '1fr auto auto', gap: '10px', alignItems: 'center', margin: '6px 0', opacity: open ? '1' : '0.5' });
+      const info = el('div');
+      info.append(el('div', `${e.name}${open ? '' : `　（${CORRUPTION.names[e.level]}でひらく）`}`, { fontWeight: 'bold' }), el('div', exchangeText(e), { fontSize: '13px', color: '#cbbbd0' }));
+      r.append(info, el('span', `${e.cost} pt`, { color: '#9fe3ff', fontWeight: 'bold' }));
+      r.append(button('交換', () => {
+        const err = doExchange(save, e);
+        if (err) { msg.textContent = err; return; }
+        o.onSettings();
+        render();
+      }, { small: true, primary: open && (p.rp ?? 0) >= e.cost, disabled: !open }));
+      ex.append(r);
+    }
+    ex.append(msg);
+    body.append(ex);
+  }
+
   function renderBase() {
     const top = card('拠点');
     top.append(el('div', `雪辱ポイント：${p.rp ?? 0}`, { fontSize: '20px', fontWeight: 'bold', color: '#9fe3ff' }));
@@ -681,6 +681,7 @@ export function openGameMenu(o) {
     }
     list.append(msg);
     body.append(list);
+    renderFall();
     const links = card('ほかの施設');
     links.append(el('div', '図鑑・回想部屋（模擬戦）は、上のタブから。', { color: '#ffe3f2' }));
     body.append(links);
@@ -713,6 +714,41 @@ export function openGameMenu(o) {
       row(label, wrap);
     }
     body.append(sound);
+
+    const view = card('表示');
+    const vrow = rowGrid(view);
+    const scaleSel = el('select', '', { padding: '6px', fontSize: '15px' });
+    for (const k of Object.keys(UI_SCALES)) {
+      const opt = el('option', UI_SCALE_NAMES[k]);
+      opt.value = k;
+      scaleSel.append(opt);
+    }
+    scaleSel.value = s.uiScale ?? 'large';
+    scaleSel.addEventListener('change', () => { s.uiScale = scaleSel.value; fit(); o.onSettings(); });
+    vrow('メニューと画面の文字の大きさ', scaleSel);
+    body.append(view);
+
+    // 強さの設定
+    const tune = card('強さ');
+    tune.append(el('div', '好みに合わせて変えられます。脱出に必要なクリック数と、与えるダメージは変わりません。', { fontSize: '13px', color: '#cbbbd0', marginBottom: '8px' }));
+    const trow = rowGrid(tune);
+    s.tuning ??= { drainMul: 1, showFreq: 'normal', bindLen: 1 };
+    const pick = (opts, value, onChange) => {
+      const sel = el('select', '', { padding: '6px', fontSize: '15px' });
+      for (const [v, l] of opts) {
+        const opt = el('option', l);
+        opt.value = String(v);
+        sel.append(opt);
+      }
+      sel.value = String(value);
+      sel.addEventListener('change', () => { onChange(sel.value); o.onSettings(); });
+      return sel;
+    };
+    trow('吸われる経験値', pick(B.tuning.drainMuls.map((v) => [v, `×${v}${v === 1 ? '（標準）' : ''}`]), s.tuning.drainMul ?? 1, (v) => { s.tuning.drainMul = Number(v); }));
+    trow('演出の頻度', pick([['low', '少なめ'], ['normal', '標準'], ['high', '多め']], s.tuning.showFreq ?? 'normal', (v) => { s.tuning.showFreq = v; }));
+    trow('拘束の長さ', pick(B.tuning.bindLens.map((v) => [v, `×${v}${v === 1 ? '（標準）' : ''}`]), s.tuning.bindLen ?? 1, (v) => { s.tuning.bindLen = Number(v); }));
+    tune.append(el('div', '演出の頻度：見せつけ・なめた擦り付けの起こりやすさと、敵の1ターンに出る大きな演出の数。拘束の長さ：MP が吸われる速さ（長いほどゆっくり吸われる）。', { fontSize: '12px', color: '#cbbbd0', marginTop: '8px' }));
+    body.append(tune);
 
     const fx = card('演出');
     const frow = rowGrid(fx);

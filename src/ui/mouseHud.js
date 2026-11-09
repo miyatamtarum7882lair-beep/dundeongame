@@ -42,6 +42,7 @@ export class MouseHud {
       ['interact', '足元', 'E：階段の上なら降りる'],
       ['log', 'ログ', 'L'],
       ['map', '地図', 'Tab'],
+      ['retreat', '拠点へ', 'ダンジョンを出て、拠点へ戻る（2回押し）'],
       ['pause', '⏸', 'Esc：一時停止']
     ];
     for (const [id, label, key] of defs) {

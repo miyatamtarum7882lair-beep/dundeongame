@@ -279,6 +279,38 @@ export const LOG_KINDS = {
     mark: '★', color: 'gold', importance: 'major', se: null,
     text: '{name}が最上位技「{skill}」を会得した……'
   },
+  expScent: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: '{name}が、経験値の{verb}……'
+  },
+  senseTease: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: '{name}は{how}、絶頂が近いのに気づいた……すぐには捕まえず、焦らしてくる'
+  },
+  sensePack: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: 'もうすぐ絶頂なのを感じ取られた……{names}が、目配せをして集まってくる'
+  },
+  packJoin: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '目配せした子たちが、そろって抱きついてきた（{n}人）'
+  },
+  edgeStart: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '絶頂が近いのを感じ取られた……{names}が、経験値を凝縮させるために焦らしてくる'
+  },
+  edgeCue: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '「せーの♡」……凝縮した経験値（×{condense}）を、みんなでそろって吸いにくる'
+  },
+  squeezeSense: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '絶頂しかけたのを感じ取られた……みんな、吸うのを止めて構えている'
+  },
+  squeezeStrike: {
+    mark: '♥', color: 'pink', importance: 'minor', se: null,
+    text: '{name}の「{skill}」で搾り取られた（EXP -{exp}）'
+  },
   pairJoin: {
     mark: '♥', color: 'pink', importance: 'minor', se: null,
     text: '{name}も、こすり合わせに加わった（{n}人）{same}'

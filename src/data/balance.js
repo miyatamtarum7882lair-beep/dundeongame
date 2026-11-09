@@ -615,11 +615,11 @@ export const B = deepFreeze({
     //   mp/exp 見ているだけで吸われる量  cond 蓄積デバフ  speed 絆の進む速さ  heat 熱が伝わる範囲（マス）
     //   levelGain 能力上昇のレベル  weakChance/weakSteps 弱点を教え合う確率・1回で覚える段  watch 目が離せなくなる確率  unite 完遂後の連携の強さ
     attrEffects: {
-      mouth: { exp: 1.6, cond: 1.4, label: 'キス：見ているだけで経験値を吸われる・蓄積デバフが溜まる' },
-      bust: { mp: 1.7, watch: 2.0, label: '胸：見ているだけで MP を吸われる・目が離せなくなる' },
-      hip: { heat: 2, levelGain: 1.5, label: 'お尻：まわりの子まで火照る・能力上昇が大きい' },
-      foot: { speed: 1.35, unite: 1.2, label: '脚：絆が早く結ばれる・連携が強くなる' },
-      hand: { weakChance: 1.5, weakSteps: 2, cond: 1.2, label: '恋人つなぎ：弱点を深く教え合う' }
+      mouth: { exp: 1.6, cond: 1.4, label: 'キス：見ているだけで経験値を吸われる・蓄積デバフが溜まる', short: 'キス：経験値吸収・デバフ↑' },
+      bust: { mp: 1.7, watch: 2.0, label: '胸：見ているだけで MP を吸われる・目が離せなくなる', short: '胸：MP吸収・目が離せない' },
+      hip: { heat: 2, levelGain: 1.5, label: 'お尻：まわりの子まで火照る・能力上昇が大きい', short: 'お尻：火照り・能力↑' },
+      foot: { speed: 1.35, unite: 1.2, label: '脚：絆が早く結ばれる・連携が強くなる', short: '脚：絆が早い・連携↑' },
+      hand: { weakChance: 1.5, weakSteps: 2, cond: 1.2, label: '恋人つなぎ：弱点を深く教え合う', short: '恋人つなぎ：弱点を教え合う' }
     }
   },
   // ユナイト攻撃（絆を結んだ二人の連携）
@@ -729,6 +729,79 @@ export const B = deepFreeze({
     specialChance: 0.12     // それ以外の特殊技でも、ときどき
   },
   // 敵がチャームポイントを見せつけてくる（フラッシュバックの演出）
+  // 経験値を嗅ぐ（combatScent.js）
+  scent: {
+    mpWeight: 1.0,          // 気配の強さ：MP が減るほど（絶頂が近いほど）。経験値の量には左右されない
+    edgeBonus: 0.3,         // 焦らされている間は、気配がいっそう強い
+    minScent: 0.3,          // これより弱い気配は、届かない（MP が 7 割を切ると届き始める）
+    baseRange: 4,           // 気配が届く距離（歩数）＝ baseRange + rangePerScent × 気配
+    rangePerScent: 10,
+    // 拘束されていないとき
+    teaseAt: 0.5,           // MP がこの割合を切ると、感じ取った子は焦らす（すぐには捕まえず、見せつけや技で MP を削る）
+    teaseBindMul: 0.35,     // 焦らすあいだの、拘束の選ばれやすさ
+    teaseSpecialMul: 1.6,   // 焦らすあいだの、特殊技の選ばれやすさ
+    teaseAttackMul: 0.6,
+    teaseShowOffMul: 1.8,   // 焦らすあいだの、見せつけの起こりやすさ
+    packAt: 0.2,            // MP がこの割合を切ると、目配せをして集まり、捕まえにくる
+    packBindMul: 3.0,       // 集まったときの、拘束の選ばれやすさ
+    packJoinRange: 3,       // 誰かが捕まえた瞬間に、そろって加わる距離
+    fieldMinRange: 6,       // この距離までの子は、いつでも気配を感じ取る
+    // 焦らし：拘束中に MP がこの割合を切ると、敵は経験値を凝縮させるために寸止めする
+    edgeAt: 0.2,
+    edgeSec: 4.5,           // 焦らす秒数（拘束役が1人増えるごとに +edgeSecPerBinder）
+    edgeSecPerBinder: 1.0,
+    edgeMpMul: 0.18,        // 焦らし役の吸う MP（寸止め。MP は 1 より下がらない）
+    edgeExpMul: 0.3,        // 焦らし役の吸う経験値（溜めておくので控えめ）
+    roleSec: 1.8,           // 焦らし役を交代する間隔（連携）
+    lineEverySec: 1.6,
+    condensePerSec: 0.12,   // 凝縮：1秒ごとに、搾り取りで吸われる量 +12%（人数が多いほど速い）
+    condensePerBinder: 0.3,
+    condenseMax: 1.5,       // 凝縮の上限（×2.5）
+    cueMpMul: 4.0           // 合図のあと、全員そろって吸う MP の倍率（一気に絶頂させる）
+  },
+  // 絶頂の搾り取り（combatSqueeze.js）。MP が尽きると、拘束している子たちが感じ取って吸うのを止め、
+  // ためのあと全員が技を繰り出す。最初の一撃で絶頂し、絶頂の間も技を重ねてくる
+  squeeze: {
+    enabled: true,
+    senseSec: 1.5,          // 吸うのを止めて、ためる秒数
+    strikeGapSec: 0.45,     // 拘束役が順に技を繰り出す間隔
+    firstRate: 1.2,         // 最初の一撃（絶頂の瞬間）で吸われる量（経験値の基礎値 battle.expDrainBase の倍率）
+    strikeRate: 0.7,        // 続く一撃
+    duringEverySec: 1.4,    // 絶頂の間、技を重ねてくる間隔
+    duringRate: 0.45,       // 絶頂の間の一撃（絶頂の倍率が上がるほど増える）
+    shareMul: 1.0,          // 吸った経験値のうち、その子の経験値になる割合
+    levelDownSeCdSec: 1.0   // 絶頂中にレベルが下がったときの音（射精音）を、続けて鳴らさない間隔
+  },
+  // 強さの設定（settings.tuning）の選択肢
+  tuning: {
+    drainMuls: [0.5, 0.75, 1.0, 1.5, 2.0, 3.0],        // 吸われる経験値の倍率
+    showFreqs: { low: 0.5, normal: 1.0, high: 1.6 },   // 見せつけ・なめた擦り付けの起こりやすさ、1ターンの大きな演出の数
+    bindLens: [0.6, 0.8, 1.0, 1.3, 1.6, 2.0]           // 拘束の長さ（MP が吸われる速さを割る）
+  },
+  // 堕ちるほど得るもの（fallBlessings.js）。堕ち度の段階 0〜5
+  fall: {
+    rpPerLevel: 0.15,       // 雪辱ポイント：段階ごとに +15%（堕落で +75%）
+    breathMpRate: 0.05,     // 甘い呼吸：誘いに乗ると、最大MPのこれだけ戻る
+    meltHpMul: 0.85,        // とろけ肌：絶頂で減る HP
+    joyGoldPerExp: 0.08,    // 溺れる悦び：吸われた経験値 1 あたりの所持金
+    nectarExpMul: 0.8       // 虜の甘露：経験値払いの必要量
+  },
+  // 行動予告（敵の頭上に、次の行動を出す）
+  intent: {
+    maxDist: 7,             // この距離までの、見えている敵だけ
+    hideMove: true          // 近づくだけ（移動）は出さない
+  },
+  // 大きな演出の交通整理（showStage.js）
+  showStage: {
+    perTurn: 1,             // 敵の1ターンに出る大きな演出（見せつけ・選択肢・最上位技・連携・なめた擦り付け）の数
+    maxSec: 14,             // 何があっても、この秒数で舞台から降りる
+    defaultSec: 2.0,
+    gapSec: 0.3,            // 演出と演出のあいだの、ひと呼吸
+    showOffSec: 2.2,        // 見せつけの一枚絵が浮かぶまで
+    temptSec: 2.4,          // 誘いに乗った／わざと当たったあとの流れ
+    uniteSec: 2.6,
+    mockRubSec: 1.4
+  },
   showOff: {
     chance: 0.12,           // 見えている敵が、行動の代わりに見せつけてくる確率
     maxDist: 6,
@@ -949,7 +1022,8 @@ export const B = deepFreeze({
     // ⑧ 柔らかさで、拘束の吸うリズムが変わる（1秒あたりの量はほぼ同じ）
     //   柔らかさ 0 で間隔 ×firmEvery（小刻み）、50 で ×1、100 で ×meltEvery（ゆっくり長く吸う）。1回の量も同じ倍率
     //   柔らかい子（soft 以上）で間隔が trickleMinSec 以上なら、吸ったあと trickleAt 後に小さな追加の吸収（1回ぶんの trickleShare）
-    rhythm: { firmEvery: 0.75, meltEvery: 1.5, trickleMinSec: 1.6, trickleAt: 0.45, trickleShare: 0.3 },
+    // パルスの間隔は柔らかさで変えない（間隔の短い子がいるため）。柔らかさは 1 回の吸い上げの波形で見せる（boundCharmMath.suckWave）
+    rhythm: { firmEvery: 1.0, meltEvery: 1.0, trickleMinSec: 1.6, trickleAt: 0.45, trickleShare: 0.3 },
     // ③ 柔らかい子に吸われるたびに、画面の縁がとろけるように染まる（離れてもしばらく残る）
     edge: { minSoft: 50, gainPerPulse: 0.14, decayBoundSec: 14, decayFreeSec: 5, maxAlpha: 0.32 },
     drainBonus: 0.5,          // 柔らかさ 100 で、吸われる量 +50%
@@ -1180,7 +1254,7 @@ export const B = deepFreeze({
   // 強くなった敵の頭上のハート（上位技 2、進化した技 1つにつき 1、敵の成長 levelsPerHeart ごとに 1）
   enemyPower: { advanced: 2, evolvedSkill: 1, levelsPerHeart: 3, max: 5 },
   climaxSe: { delays: [0, 0.5] },   // 絶頂の音（climaxBurst）を鳴らすタイミング（秒）。重ねて鳴らす
-  bgm: { fadeSec: 1.2, synthWhileLoading: false },   // BGM の切り替えのフェード。曲は public/assets/bgm/<explore|bound>.ogg など
+  bgm: { fadeSec: 1.2, synthWhileLoading: false, layerGain: 0.9, layerBpm: 76 },   // BGM の切り替えのフェード（曲は public/assets/bgm/<explore|bound>.ogg など）。layer*：状況で重ねる音
   footsteps: { enemyRange: 6, enemyIntervalSec: 0.08 },   // 敵の足音が聞こえる距離（マス）と、鳴らす最短間隔
   // レベル表示（画面座標）。吸われた分の残像と、吸い出されるハートの量
   levelHud: {

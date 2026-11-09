@@ -39,6 +39,23 @@ export class BgmPlayer {
     this.loading = new Set();
     this.timer = null;
     this.mood = 0;
+    // 状況で重ねる音（曲がファイルでも合成でも、上から重ねる）
+    //   binders 拘束している人数 / group こすり合わせの最大人数 / stage5 永続段階 V があるか
+    this.layers = { binders: 0, group: 0, stage5: false };
+    this.layerOut = null;
+    this.layerClock = null;
+  }
+
+  // 状況で重ねる音。拘束中に人数が増えるほど甘い鈴が、4人がかりのこすり合わせでは吐息と瞬く音が、
+  // 永続段階 V では低い鼓動と下降する鐘が重なる
+  setLayers(layers) {
+    this.layers = { ...this.layers, ...layers };
+    if (this.layerActive()) this.ensureTimer();
+  }
+
+  layerActive() {
+    const L = this.layers;
+    return L.binders >= 2 || L.group >= 3 || L.stage5;
   }
 
   // 堕ち度（0〜1）。合成のループの甘さに反映する
@@ -134,6 +151,7 @@ export class BgmPlayer {
   // 合成のループ：先読みして、拍ごとに音を予約する
   schedule() {
     const ctx = this.audio.ctx;
+    if (ctx && this.audio.bgmBus) this.scheduleLayers(ctx);
     const list = [this.current, ...this.fading].filter((e) => e?.synth && !e.done);
     if (!ctx || list.length === 0) return;
     for (const entry of list) {
@@ -144,6 +162,59 @@ export class BgmPlayer {
         this.playBeat(entry, s.beat, s.nextBeat, spb);
         s.beat += 1;
         s.nextBeat += spb;
+      }
+    }
+  }
+
+  scheduleLayers(ctx) {
+    if (!this.layerActive()) {
+      this.layerClock = null;
+      return;
+    }
+    if (!this.layerOut) {
+      this.layerOut = ctx.createGain();
+      this.layerOut.gain.value = this.cfg.layerGain ?? 0.9;
+      this.layerOut.connect(this.audio.bgmBus);
+    }
+    const spb = 60 / (this.cfg.layerBpm ?? 76);
+    this.layerClock ??= { next: ctx.currentTime + 0.1, beat: 0 };
+    const c = this.layerClock;
+    while (c.next < ctx.currentTime + 0.35) {
+      this.playLayerBeat(c.beat, c.next, spb);
+      c.beat += 1;
+      c.next += spb;
+    }
+  }
+
+  playLayerBeat(beat, t, spb) {
+    const out = this.layerOut;
+    const L = this.layers;
+    const bar = Math.floor(beat / 4);
+    const inBar = beat % 4;
+    const chord = CHORDS[bar % CHORDS.length];
+    // 拘束の人数（2〜4人）：高い鈴が甘く重なり、小節の頭に薄いパッド
+    if (L.binders >= 2) {
+      const k = Math.min(1, (L.binders - 1) / 3);
+      const tone = chord.tones[(beat + bar) % chord.tones.length] + 24;
+      this.bell(out, NOTE(tone), t, 0.012 + 0.014 * k);
+      if (L.binders >= 3) this.bell(out, NOTE(tone - 5), t + spb / 2, 0.01 + 0.01 * k);
+      if (inBar === 0) for (const n of chord.tones.slice(-2)) this.pad(out, NOTE(n + 12), t, spb * 4, 0.012 + 0.016 * k);
+    }
+    // こすり合わせの人数（3〜4人）：吐息と、瞬くような音
+    if (L.group >= 3) {
+      const k = Math.min(1, (L.group - 2) / 2);
+      if (inBar === 2 && (L.group >= 4 || bar % 2 === 0)) this.breath(out, t, spb * 1.6);
+      if (Math.random() < 0.35 + 0.3 * k) this.bell(out, NOTE(chord.tones[(beat * 3) % chord.tones.length] + 31), t + spb * 0.25, 0.008 + 0.01 * k);
+    }
+    // 永続段階 V：低い鼓動と、2小節ごとに下降する鐘
+    if (L.stage5) {
+      if (inBar === 0 || inBar === 2) {
+        this.thump(out, t, 0.12);
+        this.thump(out, t + spb * 0.3, 0.08);
+      }
+      if (inBar === 0 && bar % 2 === 0) {
+        const top = chord.tones[chord.tones.length - 1] + 12;
+        [0, 3, 7].forEach((d, i) => this.bell(out, NOTE(top - d), t + i * spb * 0.5, 0.016));
       }
     }
   }

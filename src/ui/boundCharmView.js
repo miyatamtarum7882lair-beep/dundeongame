@@ -1,4 +1,4 @@
-import { bindSideOf, placementFor } from './boundCharmMath.js';
+import { bindSideOf, placementFor, suckWave } from './boundCharmMath.js';
 import { buildCharmCanvas } from './charmCanvas.js';
 import { expPopupStyle } from './expPopupStyle.js';
 import { drawShape } from './fxShapes.js';
@@ -51,6 +51,16 @@ export class BoundCharmView {
     this.pressKick = 1;
   }
 
+  /** 吸われた1回：柔らかさに合わせた波形でふくらむ（間隔は変えない。前の間隔の 9 割に収める） */
+  suck(unit, soft = 0.5) {
+    const e = this.entries.get(unit);
+    if (!e) return;
+    const now = e.age;
+    const gap = e.lastSuckAt !== undefined ? now - e.lastSuckAt : Infinity;
+    e.lastSuckAt = now;
+    e.suckWave = { t: 0, soft: Math.max(0, Math.min(1, soft)), maxSec: gap * 0.9 };
+  }
+
   // 拘束中に敵が吸い取った経験値。量が多いほど大きく濃く出す（ref は主人公の必要EXP）
   addExpPopup(unit, amount, ref = 0, fontFamily = 'sans-serif', mp = 0, pressing = false, lowRatio = null, soft = 0.5) {
     if (!this.entries.has(unit)) return false;
@@ -58,6 +68,13 @@ export class BoundCharmView {
     // 拘束中は分かりやすいよう、大きく・長く出す（チャームポイントの絵の真ん中）
     const style = expPopupStyle(amount, ref, { minPx: 36, maxPx: 92, lowRatio: lowRatio ?? 0.01 });
     style.life *= 1.5 * (1 + 0.6 * Math.max(0, soft - 0.3));   // 柔らかいほど、ゆっくり消える
+    // 大きな文字で吸われた：その子のチャームポイントが、むわっと滲む
+    const bloomAt = this.cfg.bloomAt ?? 0.55;
+    if (amount > 0 && style.t >= bloomAt) {
+      const e = this.entries.get(unit);
+      const k = Math.min(1, (style.t - bloomAt) / Math.max(0.01, 1 - bloomAt));
+      e.bloom = { t: 0, k: 0.45 + 0.55 * k, dur: 1.2 + 0.8 * k + 0.6 * soft };
+    }
     const n = this.expPopups.filter((p) => p.unit === unit).length;
     this.expPopups.push({
       unit, text: amount > 0 ? `-${Math.max(1, Math.round(amount))} EXP` : `MP -${Math.round(mp)}`, sub: amount > 0 && mp > 0 ? `MP -${Math.round(mp)}` : '吸われた♡', style, age: 0, life: style.life,
@@ -187,6 +204,8 @@ export class BoundCharmView {
     for (const e of this.entries.values()) {
       e.age += dt;
       e.drainBeat = Math.max(0, (e.drainBeat ?? 0) - dt * 2.5);
+      if (e.suckWave) e.suckWave.t += dt;
+      if (e.bloom) { e.bloom.t += dt; if (e.bloom.t >= e.bloom.dur) e.bloom = null; }
     }
     for (const popup of this.expPopups) popup.age += dt;
     this.expPopups = this.expPopups.filter((popup) => popup.age < popup.life && this.entries.has(popup.unit));
@@ -222,7 +241,44 @@ export class BoundCharmView {
         this.hits.push({ unit: e.unit, x: rx, y: ry, w: base.size, h: base.size });
         g.save();
         g.globalAlpha = a;
-        g.drawImage(canvas, rx, ry, base.size, base.size);
+        const w = e.suckWave ? suckWave(e.suckWave.t, e.suckWave.soft, e.suckWave.maxSec) : { sx: 1, sy: 1 };
+        if (w.sx !== 1 || w.sy !== 1) {
+          // 下端を支点に、吸い付くようにふくらむ
+          const px = rx + base.size / 2;
+          const py = ry + base.size;
+          g.save();
+          g.translate(px, py);
+          g.scale(w.sx, w.sy);
+          g.drawImage(canvas, -base.size / 2, -base.size, base.size, base.size);
+          g.restore();
+        } else {
+          g.drawImage(canvas, rx, ry, base.size, base.size);
+        }
+        // むわっと滲む：にじんだ絵が外へ広がり、桃色の熱気がこもる
+        if (e.bloom) {
+          const u = e.bloom.t / e.bloom.dur;
+          const inten = e.bloom.k * (u < 0.15 ? u / 0.15 : Math.pow(1 - (u - 0.15) / 0.85, 1.5));
+          const cx = rx + base.size / 2;
+          const cy = ry + base.size / 2;
+          g.save();
+          g.globalCompositeOperation = 'lighter';
+          g.filter = `blur(${Math.round(5 + 16 * u)}px)`;
+          g.globalAlpha = a * 0.5 * inten;
+          const sc = 1.03 + 0.14 * u;
+          g.drawImage(canvas, cx - (base.size * sc) / 2, cy - (base.size * sc) / 2, base.size * sc, base.size * sc);
+          g.filter = 'none';
+          const r = base.size * (0.45 + 0.3 * u);
+          const haze = g.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
+          haze.addColorStop(0, `rgba(255, 120, 196, ${(0.32 * inten).toFixed(3)})`);
+          haze.addColorStop(0.6, `rgba(220, 90, 255, ${(0.14 * inten).toFixed(3)})`);
+          haze.addColorStop(1, 'rgba(255, 120, 196, 0)');
+          g.globalAlpha = a;
+          g.fillStyle = haze;
+          g.beginPath();
+          g.arc(cx, cy, r, 0, Math.PI * 2);
+          g.fill();
+          g.restore();
+        }
         // ⑤ 柔らかさの印（左上）。とろける子は、ハートからしずくが垂れる
         if (index === 0 && e.soft?.hearts > 0) {
           const hs = 9;

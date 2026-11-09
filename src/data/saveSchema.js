@@ -49,6 +49,9 @@ export const saveSchema = {
     integerScaleOnly: false,
     codexShowNumbers: true,       // 敵図鑑でカモ度の数値を表示する
     showMinimap: true,
+    // 強さの設定（脱出に必要なクリック数・与えるダメージには触れない）
+    tuning: { drainMul: 1.0, showFreq: 'normal', bindLen: 1.0 },
+    uiScale: 'large',             // 'normal' | 'large' | 'xlarge'（メニュー・パネルの大きさ）
     charmCenterTransparency: 0.4,
     charmInnerRatio: 0.68
   },

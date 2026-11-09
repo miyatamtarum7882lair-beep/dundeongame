@@ -857,15 +857,22 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.equal(typeof t.combat.answerBindRequest, 'undefined');
 }
 
-// 柔らかさで吸うリズムが変わる：柔らかいほどゆっくり長く、硬いほど小刻み（1秒あたりの量は同じ）
+// 柔らかさでパルスの間隔は変えない（間隔の短い子がいるため）。柔らかさは1回の吸い上げの波形で見せる
 {
   const { softRhythm, softHearts } = await import('../src/battle/softness.js');
   const P = { id: 'squeeze', everySec: 2.4, amountMul: 1.2 };
   const firm = softRhythm(P, 0, B);
   const mid = softRhythm(P, 50, B);
   const melt = softRhythm(P, 100, B);
-  assert.ok(firm.everySec < mid.everySec && mid.everySec < melt.everySec);
-  assert.equal(mid.everySec, 2.4);
+  assert.ok(firm.everySec === 2.4 && mid.everySec === 2.4 && melt.everySec === 2.4, 'パルスの間隔は柔らかさで変えない');
+  {
+    const { suckWave, suckWaveDur } = await import('../src/ui/boundCharmMath.js');
+    assert.ok(suckWaveDur(1) > suckWaveDur(0), '柔らかいほど、長くふくらむ');
+    const peak = (sv) => Math.max(...Array.from({ length: 60 }, (_, i) => suckWave(i * 0.015, sv).sx));
+    assert.ok(peak(1) > peak(0), '柔らかいほど、大きくふくらむ');
+    assert.ok(suckWave(0.3, 1).sy < suckWave(0.3, 1).sx, 'とろける子は横に広がる');
+    assert.deepEqual(suckWave(0.5, 1, 0.3), { sx: 1, sy: 1 }, '前の間隔の中に収める（短い子でも重ならない）');
+  }
   for (const r of [firm, mid, melt]) assert.ok(Math.abs(r.amountMul / r.everySec - 1.2 / 2.4) < 1e-9, '1秒あたりの量は同じ');
   assert.equal(melt.trickle, true, '柔らかく間隔が長いと、追加の小さな吸収');
   assert.equal(softRhythm({ id: 'vacuum', everySec: 0.4, amountMul: 1 }, 100, B).trickle, false, '短い間隔の子には付けない');
@@ -1187,6 +1194,285 @@ console.log('encore / order / bound bind skill / deliberate approach: ok');
   for (let t = 0; t < B.pairBond.durationSec + 1; t += 0.5) s.combat.bonds.update(0.5);
   finish(s.combat);
   assert.ok(pair.extra.every((u) => (u.bondPower ?? 1) > 1), '加わった子も強くなる');
-  assert.ok(membersOf(pair).every((u) => !u.bonding), '終わったら、みんな離れる');
+  // （裏で新しい組が自然にできることはあるので、この組から離れたかを見る）
+  assert.ok(membersOf(pair).every((u) => u.bonding !== pair), '終わったら、みんな離れる');
 }
 console.log('group rub (4 members, same charm bonus): ok');
+
+// 大きな演出は1つずつ：舞台・1ターンの回数・優先度つきの順番待ち
+{
+  const { ShowStage } = await import('../src/battle/showStage.js');
+  const st = new ShowStage(B);
+  assert.ok(!st.busy() && st.canStart('showOff'));
+  st.begin('showOff', { sec: 1 });
+  assert.ok(st.busy(), '見せつけの間は、舞台がふさがる');
+  assert.ok(!st.canStart('choice'), '選択肢は、見せつけの後ろ');
+  assert.ok(st.canStart('encore'), 'おかわりは割り込める');
+  const ran = [];
+  st.request('choice', () => ran.push('choice'));
+  st.request('encore', () => { ran.push('encore'); st.begin('encore', { hold: true }); });
+  st.request('showOff', () => ran.push('stale'), { valid: () => false });
+  st.update(1.01);
+  assert.ok(st.busy(), '終わったあと、ひと呼吸おく');
+  st.update(B.showStage.gapSec + 0.01);
+  assert.deepEqual(ran, ['encore'], '優先度の高いおかわりから。状況が変わったものは捨てる');
+  st.end('encore');
+  st.update(B.showStage.gapSec + 0.01);
+  st.update(0.01);
+  assert.deepEqual(ran, ['encore', 'choice'], '空いたら、次が出る');
+  // 1ターンに上がれる大きな演出は perTurn 回まで。おかわり・誘いの連鎖は数えない
+  st.newTurn();
+  st.update(5);
+  st.begin('showOff', { sec: 0.1 });
+  st.update(1);
+  assert.ok(!st.canStart('choice'), '同じターンに2つ目は出ない');
+  assert.ok(st.canStart('invite'), '誘いの連鎖は続けられる');
+  st.newTurn();
+  assert.ok(st.canStart('choice'), '次のターンなら出る');
+  st.begin('ultimate', { hold: true });
+  st.update(B.showStage.maxSec + 0.1);
+  assert.ok(st.current === null, '何があっても maxSec で降りる');
+  st.request('choice', () => ran.push('x'));
+  st.clear();
+  st.update(5);
+  assert.ok(!ran.includes('x'), '敗北などで取りやめ');
+  // 戦闘の中：見せつけたターンは、ほかの子は選択肢を出さない
+  const s = setup([['kitten', 6, 5], ['mikuGirl', 8, 5]]);
+  s.combat.on('later', ({ fn }) => fn());
+  s.combat.stage.newTurn();
+  s.combat.showOff(s.enemies[0]);
+  assert.equal(s.combat.stage.current?.kind, 'showOff');
+  assert.equal(s.combat.offerChoice(s.enemies[1], 'mikuBlowKiss', () => {}), false, '見せつけの最中は、選択肢を出さない');
+  s.combat.stage.update(10);
+  assert.equal(s.combat.offerChoice(s.enemies[1], 'mikuBlowKiss', () => {}), false, '同じターンの2つ目も出さない');
+  s.combat.stage.newTurn();
+  assert.equal(s.combat.offerChoice(s.enemies[1], 'mikuBlowKiss', () => {}), true, '次のターンは出せる');
+  assert.equal(s.combat.stage.current?.kind, 'choice');
+  s.combat.resolveChoice('resist');
+  assert.notEqual(s.combat.stage.current?.kind, 'choice', '答えたら舞台を降りる');
+}
+console.log('show stage (one big show at a time): ok');
+{
+  const { ShowStage } = await import('../src/battle/showStage.js');
+  const st = new ShowStage(B);
+  st.begin('encore', { hold: true });
+  assert.ok(st.busy() && !st.blocksPhase(), 'おかわりの答えを待つ間、敵のフェーズは止めない');
+  st.begin('showOff', { sec: 1 });
+  assert.ok(st.blocksPhase());
+}
+
+// 行動予告：頭上に出した行動を、実際にそのとおり行う。届かなくなったら、ほかの行動に変わる
+{
+  const s = setup([['kitten', 6, 5], ['mikuGirl', 8, 5]]);
+  s.combat.exp.enemyDist = (u) => Math.max(Math.abs(u.tx - 5), Math.abs(u.ty - 5));
+  for (const e of s.enemies) e.showOffCooldown = Infinity;
+  for (let i = 0; i < 20; i++) {
+    s.combat.planIntents();
+    assert.ok(s.enemies.every((e) => e.intent && e.intent.kind), '見えている敵には、予告がつく');
+  }
+  // 拘束を予告：隣にいれば、そのとおり拘束を構える
+  const bindId = s.combat.enemyActions(s.enemies[0], 1, true).actions.find((a) => a.category === 'bind').skillId;
+  s.enemies[0].intent = { kind: 'bind', skillId: bindId };
+  withRandom(0.99, () => s.combat.enemyDecide(s.enemies[0], { dist: 1, sees: true }));
+  assert.ok(s.enemies[0].pendingSkill?.skillId === bindId || s.combat.bound, '予告どおり拘束にくる');
+  assert.equal(s.enemies[0].intent, null, '予告は使い切る');
+  // 構えている技は、次の予告にそのまま出る
+  s.combat.planIntents();
+  if (s.enemies[0].pendingSkill) assert.ok(s.enemies[0].intent?.pending && s.enemies[0].intent.kind === 'bind', '構え中の技が予告に出る');
+  // 拘束の予告でも、離れていれば近づくだけ
+  const t = setup([['kitten', 9, 5]]);
+  t.enemies[0].showOffCooldown = Infinity;
+  t.enemies[0].intent = { kind: 'bind', skillId: bindId };
+  const r = withRandom(0.5, () => t.combat.enemyDecide(t.enemies[0], { dist: 4, sees: true }));
+  assert.ok(!t.combat.bound && !t.enemies[0].pendingSkill, '離れていれば、拘束はできない');
+  assert.ok(r === 'move' || r === null);
+  // 見せつけを予告していないなら、ふいに見せつけてはこない
+  const u = setup([['kitten', 7, 5]]);
+  u.enemies[0].intent = { kind: 'idle' };
+  withRandom(0.0, () => u.combat.enemyDecide(u.enemies[0], { dist: 2, sees: true }));
+  assert.ok(!u.logs.some((l) => l.kind === 'showOff'), '予告にない見せつけはしない');
+  // 見せつけを予告していれば、見せつけてくる
+  const v = setup([['kitten', 7, 5]]);
+  v.enemies[0].intent = { kind: 'showOff' };
+  let shown = 0;
+  v.combat.showOff = () => { shown += 1; };
+  withRandom(0.99, () => v.combat.enemyDecide(v.enemies[0], { dist: 2, sees: true }));
+  assert.equal(shown, 1, '予告どおり見せつけ');
+}
+console.log('intent telegraph: ok');
+
+// 堕ちるほど得るもの：雪辱ポイントの倍率・恩恵・交換所
+{
+  const { fallLevel, fallRpMul, hasBlessing, FALL_EXCHANGE, doExchange } = await import('../src/data/fallBlessings.js');
+  const s = setup([['kitten', 6, 5]]);
+  const p = s.save.persistent;
+  const rp0 = s.combat.eco.rpForDefeat(3, 2);
+  assert.equal(fallLevel(p), 0);
+  p.stats.defeatCount = 30;   // 堕ち度を上げる
+  assert.equal(fallLevel(p), 5, '堕落');
+  assert.ok(s.combat.eco.rpForDefeat(3, 2) > rp0, '堕ちるほど雪辱ポイントが増える');
+  assert.ok(fallRpMul(p, B) > 1.5);
+  assert.ok(hasBlessing(p, 'sweetBreath') && hasBlessing(p, 'fallenGrace'));
+  // 甘い呼吸：誘いに乗ると MP が戻る
+  s.combat.hs.mp = 10;
+  s.combat.sweetBreath();
+  assert.ok(s.combat.hs.mp > 10);
+  // 溺れる悦び：吸われると所持金
+  const g0 = s.save.currentRun.gold ?? 0;
+  s.save.currentRun.hero.exp = 100000;
+  for (let i = 0; i < 20; i++) s.combat.drainHeroExp(5);
+  assert.ok((s.save.currentRun.gold ?? 0) > g0, '吸われた分が所持金に');
+  // 交換所
+  p.rp = 1000;
+  const kit = FALL_EXCHANGE.find((e) => e.level === 5);
+  assert.equal(doExchange(s.save, kit), null);
+  assert.ok(p.consumables.charmAmulet >= 1 && p.rp === 1000 - kit.cost);
+  p.stats.defeatCount = 0;
+  assert.ok(doExchange(s.save, kit), '堕ち度が足りないと交換できない');
+}
+console.log('fall blessings: ok');
+
+// 強さの設定：吸われる量・演出の頻度・拘束の長さ（脱出のクリック数は変わらない）
+{
+  const s = setup([['kitten', 6, 5]]);
+  s.combat.hs.exp = 100000;
+  const before = s.combat.hs.exp;
+  s.combat.drainHeroExp(5);
+  const base = before - s.combat.hs.exp;
+  s.save.settings.tuning.drainMul = 2;
+  const b2 = s.combat.hs.exp;
+  s.combat.drainHeroExp(5);
+  assert.ok(b2 - s.combat.hs.exp >= base * 1.8, '吸われる量の倍率');
+  s.save.settings.tuning.showFreq = 'high';
+  assert.ok(s.combat.stage.perTurn() >= 2, '演出が多め：1ターンに2つまで');
+  s.save.settings.tuning.showFreq = 'low';
+  assert.equal(s.combat.stage.perTurn(), 1);
+  const clicks = s.combat.getRequiredClicks.toString();
+  assert.ok(!clicks.includes('tuning'), '脱出のクリック数には触れない');
+}
+console.log('tuning settings: ok');
+
+// 絶頂の搾り取り：感じ取って吸うのを止め、ためのあと全員が技を繰り出す。最初の一撃で絶頂し、絶頂中も技を重ねる
+{
+  const s = setup([['kitten', 6, 5], ['mikuGirl', 4, 5]]);
+  const later = [];
+  s.combat.on('later', ({ sec, fn }) => later.push({ sec, fn }));
+  const flush = () => { while (later.length) later.shift().fn(); };
+  s.combat.hs.exp = 10 ** 7;
+  s.combat.startBound(s.enemies[0], 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  flush();
+  if (s.combat.bound.binders.length < 2) s.combat.addBoundBinder(s.enemies[1], s.combat.bound.binders[0].skillId);
+  flush();
+  const shows = [];
+  const ses = [];
+  s.combat.on('boundSkillShow', (x) => shows.push(x.kind));
+  s.combat.on('se', (x) => ses.push(x.id));
+  s.combat.hs.mp = 0;
+  s.combat.checkClimaxStart();
+  assert.ok(s.combat.bound.squeeze?.phase === 'sense', '絶頂を感じ取る');
+  assert.ok(!s.combat.climax.isClimax(), 'まだ絶頂していない（ためている）');
+  const exp0 = s.combat.hs.exp;
+  s.combat.boundUpdate(0.5);
+  flush();
+  assert.equal(s.combat.hs.exp, exp0, 'ためている間は、吸わない');
+  // ためが終わると、最初の一撃で絶頂
+  s.combat.boundUpdate(B.squeeze.senseSec);
+  flush();
+  assert.ok(s.combat.climax.isClimax(), '最初の一撃で絶頂');
+  assert.ok(s.combat.hs.exp < exp0, '技を食らった瞬間に吸われる');
+  for (let i = 0; i < 6; i++) { s.combat.boundUpdate(0.5); flush(); }
+  const n = s.combat.bound?.binders.length ?? 0;
+  assert.ok(shows.filter((k) => k === 'squeeze').length >= Math.min(2, n) + 1, '全員が技を繰り出し、絶頂中も重ねる');
+  assert.ok(s.logs.some((l) => l.kind === 'squeezeSense') && s.logs.some((l) => l.kind === 'squeezeStrike'));
+  // 絶頂中の一撃でレベルが1下がると、射精音を1回
+  if (s.combat.bound && s.combat.climax.isClimax()) {
+    s.combat.hs.exp = 0;
+    s.combat.lastLevelDownSeAt = -Infinity;
+    const lv0 = s.combat.hs.level;
+    s.combat.squeezeStrike(s.combat.bound.binders[0], { during: true });
+    assert.ok(s.combat.hs.level < lv0, 'レベルが下がった');
+    assert.equal(ses.filter((x) => x === 'climaxLevelDown').length >= 1, true, '絶頂中にレベルが下がると、射精音');
+  }
+}
+console.log('climax squeeze: ok');
+
+// 経験値を嗅ぐ：匂い・焦らし（寸止めで凝縮）・連携（交代と合図）
+{
+  const s = setup([['kitten', 6, 5], ['mikuGirl', 4, 5]]);
+  const later = [];
+  s.combat.on('later', ({ fn }) => later.push(fn));
+  const flush = () => { while (later.length) later.shift()(); };
+  // 匂い：MP が減るほど強く、届く距離が伸びる
+  s.combat.hs.mp = s.combat.hs.maxMp;
+  s.combat.hs.exp = 0;
+  const far0 = s.combat.scentRange();
+  s.combat.hs.mp = Math.round(s.combat.hs.maxMp * 0.1);
+  assert.ok(s.combat.scentRange() > far0, '絶頂が近いほど、匂いが遠くまで届く');
+  const e = s.enemies[0];
+  s.combat.sniffed(e);
+  s.combat.sniffed(e);
+  assert.equal(s.logs.filter((l) => l.kind === 'expScent').length, 1, '嗅ぎつけたのは、その階で1回だけ出す');
+  // 焦らし
+  s.combat.hs.mp = s.combat.hs.maxMp;
+  s.combat.hs.exp = 10 ** 7;
+  s.combat.startBound(s.enemies[0], 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  flush();
+  if (s.combat.bound.binders.length < 2) s.combat.addBoundBinder(s.enemies[1], s.combat.bound.binders[0].skillId);
+  flush();
+  s.combat.hs.mp = Math.round(s.combat.hs.maxMp * B.scent.edgeAt) - 1;
+  s.combat.boundUpdate(0.05);
+  flush();
+  assert.ok(s.combat.bound.edge?.phase === 'edge', 'MP が少なくなると、焦らし始める');
+  const shows = [];
+  s.combat.on('boundSkillShow', (x) => shows.push(x.kind));
+  // 焦らしている間は絶頂しない（寸止め）。凝縮が溜まる
+  const n = s.combat.bound.binders.length;
+  const dur = B.scent.edgeSec + B.scent.edgeSecPerBinder * (n - 1);
+  for (let t = 0; t < dur - 0.3; t += 0.1) {
+    s.combat.boundUpdate(0.1);
+    flush();
+    assert.ok(s.combat.hs.mp >= 1 && !s.combat.climax.isClimax(), '焦らしの間は、MP が尽きない');
+  }
+  assert.ok(s.combat.bound.condense > 0.3, '経験値が凝縮していく');
+  if (n >= 2) assert.ok(shows.includes('edge'), '焦らし役を交代する（連携）');
+  // 合図：そろって吸い、絶頂 → 搾り取りに凝縮が乗る
+  for (let i = 0; i < 80 && !s.combat.climax.isClimax(); i++) { s.combat.boundUpdate(0.1); flush(); }
+  assert.ok(s.logs.some((l) => l.kind === 'edgeCue'), 'せーの♡');
+  assert.ok(s.combat.climax.isClimax(), '合図のあと、絶頂させる');
+  assert.ok(s.combat.condenseMul() > 1.3, '凝縮した分を、搾り取りで上乗せ');
+}
+console.log('exp scent / edging: ok');
+
+// 経験値の気配：経験値の量には左右されない。拘束されていないときも、焦らす → 集まって、そろって捕まえる
+{
+  const s = setup([['kitten', 6, 5], ['mikuGirl', 4, 5], ['blackRibbon', 5, 7]]);
+  s.combat.hs.mp = s.combat.hs.maxMp;
+  s.combat.hs.exp = 0;
+  const r0 = s.combat.expScent();
+  s.combat.hs.exp = 10 ** 6;
+  assert.equal(s.combat.expScent(), r0, '経験値が溜まっていても、気配は強くならない');
+  // 焦らす：拘束は選ばれにくく、特殊技は選ばれやすい
+  const e = s.enemies[0];
+  const base = s.combat.enemyActions(e, 1, true).actions;
+  s.combat.hs.mp = Math.round(s.combat.hs.maxMp * 0.4);
+  const tease = s.combat.enemyActions(e, 1, true).actions;
+  assert.equal(e.sensing, 'tease');
+  const w = (list, cat) => list.filter((a) => a.category === cat).reduce((t, a) => t + a.weight, 0);
+  assert.ok(w(tease, 'bind') < w(base, 'bind'), '焦らすあいだは、すぐには捕まえない');
+  assert.ok(s.combat.senseShowOffMul(e) > 1, '見せつけで焦らす');
+  assert.ok(s.logs.some((l) => l.kind === 'senseTease'));
+  // 集まる：拘束が選ばれやすい。誰かが捕まえると、まわりの子もそろって加わる
+  s.combat.hs.mp = Math.round(s.combat.hs.maxMp * 0.1);
+  const pack = s.combat.enemyActions(e, 1, true).actions;
+  assert.ok(w(pack, 'bind') > w(base, 'bind'), '集まったら、捕まえにくる');
+  for (const u of s.enemies) s.combat.enemyActions(u, 2, true);
+  assert.ok(s.enemies.every((u) => u.sensing === 'pack'));
+  s.combat.startBound(e, 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  assert.ok(s.combat.bound.binders.length >= 2, 'そろって加わる（連携）');
+  assert.ok(s.logs.some((l) => l.kind === 'packJoin'));
+  // 感じ方は子によって違う
+  const { senseKindOf } = await import('../src/battle/combatScent.js');
+  const tags = new Set(['kitten', 'mikuGirl', 'blackRibbon', 'kissHunter', 'pinkFox', 'pleadingBunny', 'blondeBunny'].map((id) => senseKindOf(id).tag));
+  assert.ok(tags.size >= 3, '嗅ぐだけでなく、肌で感じる・味わう……');
+}
+console.log('field sensing: ok');
