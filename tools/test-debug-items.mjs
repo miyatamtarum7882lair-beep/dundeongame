@@ -655,7 +655,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   s.combat.startBound(s.enemies[0], 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
   s.combat.climax.afterglowLeft = 5;
   s.combat.hs.mp = 200;
-  s.combat.escapeBound('climax');
+  withRandom(0.0, () => s.combat.escapeBound('climax'));   // おかわりは確率（負け癖などで上がる）
   const e = s.enemies[0];
   assert.equal(Math.sign(s.hero.tx - e.tx), e.dir.dx, 'こちらを向いている');
   assert.ok(s.combat.encore, 'おかわりの誘い');
@@ -668,7 +668,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   // 断ると、拘束されない
   const t = setup([['kitten', 6, 5]]);
   t.combat.startBound(t.enemies[0], 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
-  t.combat.escapeBound('climax');
+  withRandom(0.0, () => t.combat.escapeBound('climax'));
   t.combat.answerEncore('refuse');
   finish(t.combat);
   assert.equal(t.combat.bound, null);
@@ -706,7 +706,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   s.combat.addBoundBinder(s.enemies[1], 'mikuBegKiss');
   s.combat.gainDrainExperience(s.enemies[1], 80);
   s.combat.gainDrainExperience(s.enemies[0], 20);
-  s.combat.escapeBound('climax');
+  withRandom(0.0, () => s.combat.escapeBound('climax'));
   assert.equal(s.combat.encore.unit, s.enemies[1], 'いちばん吸い取った子');
   assert.ok(s.combat.encore.amount >= 80, 'その子が吸い取った量');
   assert.ok(s.combat.encore.attr);
@@ -959,7 +959,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   const ksid = k.combat.boundSpecialSkillOf(k.enemies[0]);
   assert.ok(ksid && (B.skills[ksid]?.range ?? 1) > 1, '遠距離の技も使う');
   const names = [];
-  k.combat.on('skillName', (e) => names.push(e.title));
+  k.combat.on('boundSkillShow', (e) => names.push(e.title));
   k.combat.hs.mp = 5000; k.combat.hs.maxMp = 5000;
   k.combat.boundSpecialAttack(k.combat.bound.binders[0], ksid);
   assert.ok(names.some((n) => n.startsWith('ゼロ距離')), 'ゼロ距離の技名');
@@ -1125,3 +1125,68 @@ console.log('turns / sword / combo / deliberate: ok');
   assert.ok(isEvolved(a.save.persistent, 'kitten', 'kittenFullTemptation'), '上位技が改になる');
 }
 console.log('ultimate skills: ok');
+
+// おかわりの確率・順番（おかわり → 見せつけ）・拘束中の拘束技・わざと当たる3回目の流れ
+{
+  const t = setup([['kitten', 6, 5]]);
+  const p0 = t.combat.encoreChance([t.enemies[0]]);
+  t.save.persistent.debuffs.loseHabit.byRace.kitten = 5;
+  assert.ok(t.combat.encoreChance([t.enemies[0]]) > p0, '負け癖が多いほど、おかわりが来やすい');
+  t.combat.startBound(t.enemies[0], 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  withRandom(0.999, () => t.combat.escapeBound('climax'));
+  assert.ok(!t.combat.encore, 'おかわりが来ないこともある');
+  assert.equal(t.combat.showOffPriority, true, '次は見せつけが先');
+  // 拘束中の拘束技：速く・深くなり、部位ごとの効果
+  const b = setup([['blondeBunny', 6, 5]]);
+  const { ENEMIES_BY_ID } = await import('../src/data/enemies.js');
+  const bid = ENEMIES_BY_ID.blondeBunny.bindSkills[0];
+  b.combat.startBound(b.enemies[0], bid, true, { answer: 'resist', drainMul: 1 });
+  const shows = [];
+  b.combat.on('boundSkillShow', (x) => shows.push(x));
+  const sr = b.combat.bound.surrenderRate;
+  b.combat.boundBindSkill(b.combat.bound.binders[0], bid);
+  assert.ok(b.combat.bound.binders[0].surgeSec > 0, 'しばらく速く・深く');
+  assert.ok(b.combat.bound.surrenderRate > sr, '胸：沈み込み');
+  assert.equal(shows[0]?.kind, 'bind', 'チャームポイントの絵の上に出す');
+  // わざと当たる3回目：近づいて、ゼロ距離で撃ち、拘束
+  const dl = setup([['mikuGirl', 8, 5]]);
+  dl.combat.hs.mp = dl.combat.hs.maxMp = 5000;
+  const zero = [];
+  dl.combat.on('skillName', (x) => zero.push(x.title));
+  dl.combat.exp.stepToward = (u) => { if (Math.abs(u.tx - 5) > 1) { u.tx -= 1; return true; } return false; };
+  for (let i = 0; i < 3 && !dl.combat.bound; i++) {
+    dl.combat.choice = { enemy: dl.enemies[0], skillId: 'mikuBlowKiss', continueSkill: () => {}, info: {} };
+    dl.combat.resolveChoice('deliberate');
+  }
+  assert.ok(Math.abs(dl.enemies[0].tx - 5) <= 1, '近づいてくる');
+  assert.ok(zero.some((x) => x.startsWith('ゼロ距離')), 'ゼロ距離で撃つ');
+  assert.ok(dl.combat.bound, 'そのまま拘束');
+}
+console.log('encore / order / bound bind skill / deliberate approach: ok');
+
+// こすり合わせは4人まで。同じチャームポイントどうしだと効果が上がる
+{
+  const { rubEffectOf, membersOf } = await import('../src/battle/pairBond.js');
+  // 口どうし（同じ部位）は、人数が増えるほど効果が強い。違う部位どうしは半分
+  const same2 = rubEffectOf(['mouth', 'mouth'], B, 2);
+  const same4 = rubEffectOf(['mouth', 'mouth'], B, 4);
+  const mixed = rubEffectOf(['mouth', 'bust'], B);
+  assert.ok(same4.exp > same2.exp && same2.exp > mixed.exp, '同じ部位ほど・人数ほど強い');
+  assert.ok(same2.exp > 1 + (B.pairBond.attrEffects.mouth.exp - 1), '2人でも、同じ部位なら上乗せ');
+  // 隣の子が加わってくる（口の子どうし：キトゥン・ミク・リボン・キスハンター）
+  const s = setup([['kitten', 9, 5], ['mikuGirl', 10, 5], ['blackRibbon', 9, 6], ['kissHunter', 10, 6], ['pleadingBunny', 11, 5]]);
+  const pair = s.combat.bonds.start(s.enemies[0], s.enemies[1]);
+  const fx0 = pair.fx.exp;
+  for (let i = 0; i < 6; i++) withRandom(0.0, () => s.combat.bonds.tryStart(1));
+  assert.equal(membersOf(pair).length, B.pairBond.maxMembers, '4人まで');
+  assert.ok(s.enemies.some((u) => !u.bonding), '5人目は加わらない');
+  assert.ok(pair.fx.exp > fx0, '同じ部位の子が加わると、効果が上がる');
+  assert.ok(pair.groupMul > 1, '人数ぶん、吸われる量も増える');
+  assert.ok(s.logs.some((l) => l.kind === 'pairJoin'));
+  // 加わった子も、完遂で強くなる
+  for (let t = 0; t < B.pairBond.durationSec + 1; t += 0.5) s.combat.bonds.update(0.5);
+  finish(s.combat);
+  assert.ok(pair.extra.every((u) => (u.bondPower ?? 1) > 1), '加わった子も強くなる');
+  assert.ok(membersOf(pair).every((u) => !u.bonding), '終わったら、みんな離れる');
+}
+console.log('group rub (4 members, same charm bonus): ok');

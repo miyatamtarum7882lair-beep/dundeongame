@@ -279,6 +279,14 @@ export const LOG_KINDS = {
     mark: '★', color: 'gold', importance: 'major', se: null,
     text: '{name}が最上位技「{skill}」を会得した……'
   },
+  pairJoin: {
+    mark: '♥', color: 'pink', importance: 'minor', se: null,
+    text: '{name}も、こすり合わせに加わった（{n}人）{same}'
+  },
+  boundBindSkill: {
+    mark: '♥', color: 'pink', importance: 'minor', se: null,
+    text: '{name}が拘束したまま「{skill}」を重ねてきた……{effect}'
+  },
   heroCombo: {
     mark: '★', color: 'gold', importance: 'minor', se: null,
     text: '連撃発生！ もう一度動ける（{n}連撃）'

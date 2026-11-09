@@ -16,6 +16,7 @@ export class BoundCharmView {
     this.pending = new Set();
     this.wanted = new Set();
     this.expPopups = [];
+    this.skillShows = [];   // 拘束中に使われた技（その子の絵の上に出す）
     this.press = 0;        // 自分から押し付けている度合い（0〜1、なめらかに）
     this.pressKick = 0;    // パルスの瞬間の「ぎゅっ」
     this.hits = [];        // 触れられるチャームポイントの当たり判定 { unit, x, y, w, h }
@@ -66,6 +67,83 @@ export class BoundCharmView {
     return true;
   }
 
+  /** 拘束中に使われた技：その子のチャームポイントの絵の上に、技名と効果を出す */
+  addSkillShow(unit, { title, sub = '', color = '#ff4fa3', kind = 'special' }, fontFamily = 'sans-serif') {
+    if (!this.entries.has(unit)) return false;
+    this.skillShows = this.skillShows.filter((x) => x.unit !== unit);
+    this.skillShows.push({ unit, title, sub, color, kind, age: 0, life: 2.6, font: fontFamily });
+    return true;
+  }
+
+  drawSkillShow(g, sh, base) {
+    const t = sh.age / sh.life;
+    const a = Math.min(1, sh.age / 0.15, (sh.life - sh.age) / 0.4);
+    if (a <= 0) return;
+    const cx = base.x + base.size / 2;
+    const cy = base.y + base.size / 2;
+    const pop = 1 + 0.3 * Math.max(0, 1 - sh.age / 0.2);
+    const gold = sh.kind === 'zero' ? '#ffd36b' : sh.kind === 'bind' ? '#ff2d86' : '#ffd6ec';
+    g.save();
+    g.globalAlpha = a;
+    // 絵のふちが、技の色で光る
+    g.lineWidth = 5;
+    g.strokeStyle = sh.color;
+    g.shadowColor = sh.color;
+    g.shadowBlur = 18 + 10 * Math.sin(sh.age * 14);
+    g.beginPath();
+    g.arc(cx, cy, base.size * 0.47, 0, Math.PI * 2);
+    g.stroke();
+    g.shadowBlur = 0;
+    // 帯
+    const bandH = 46;
+    const by = cy - base.size * 0.18;
+    const grad = g.createLinearGradient(base.x, 0, base.x + base.size, 0);
+    grad.addColorStop(0, 'rgba(40, 0, 25, 0)');
+    grad.addColorStop(0.15, 'rgba(60, 0, 36, 0.88)');
+    grad.addColorStop(0.85, 'rgba(60, 0, 36, 0.88)');
+    grad.addColorStop(1, 'rgba(40, 0, 25, 0)');
+    g.fillStyle = grad;
+    g.fillRect(base.x - 20, by - bandH / 2, base.size + 40, bandH);
+    g.fillStyle = gold;
+    g.fillRect(base.x, by - bandH / 2, base.size, 2);
+    g.fillRect(base.x, by + bandH / 2 - 2, base.size, 2);
+    g.translate(cx, by - 6);
+    g.scale(pop, pop);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    let size = 22;
+    g.font = `900 ${size}px ${sh.font}`;
+    while (size > 12 && g.measureText(sh.title).width > base.size + 30) { size -= 1; g.font = `900 ${size}px ${sh.font}`; }
+    g.lineJoin = 'round';
+    g.lineWidth = 5;
+    g.strokeStyle = 'rgba(30, 0, 18, 0.95)';
+    g.strokeText(sh.title, 0, 0);
+    g.fillStyle = sh.kind === 'zero' ? '#ffe9b0' : '#ffffff';
+    g.shadowColor = sh.color;
+    g.shadowBlur = 12;
+    g.fillText(sh.title, 0, 0);
+    g.shadowBlur = 0;
+    if (sh.sub) {
+      g.font = `bold 11px ${sh.font}`;
+      g.lineWidth = 3;
+      g.strokeText(sh.sub, 0, 18);
+      g.fillStyle = gold;
+      g.fillText(sh.sub, 0, 18);
+    }
+    g.restore();
+    // 絵から舞い上がるハート
+    g.save();
+    for (let i = 0; i < 8; i++) {
+      const ph = (t * 1.6 + i / 8) % 1;
+      g.globalAlpha = a * (1 - ph);
+      g.save();
+      g.translate(cx + Math.sin(i * 1.9 + sh.age * 3) * base.size * 0.35, cy + base.size * 0.3 - ph * base.size * 0.7);
+      drawShape(g, 'heart', 5 + (i % 3) * 2, i % 2 ? sh.color : gold);
+      g.restore();
+    }
+    g.restore();
+  }
+
   /** Match overlays to current binders; their side stays fixed until released. */
   async sync(binders) {
     const units = binders.map((binder) => binder.unit);
@@ -97,12 +175,15 @@ export class BoundCharmView {
     this.pressKick = 0;
     this.wanted = new Set();
     this.entries.clear();
+    this.skillShows = [];
     this.hits = [];
     this.hover = null;
     this.expPopups = [];
   }
 
   update(dt) {
+    for (const x of this.skillShows) x.age += dt;
+    this.skillShows = this.skillShows.filter((x) => x.age < x.life);
     for (const e of this.entries.values()) {
       e.age += dt;
       e.drainBeat = Math.max(0, (e.drainBeat ?? 0) - dt * 2.5);
@@ -176,6 +257,8 @@ export class BoundCharmView {
         }
         g.restore();
       });
+      const show = this.skillShows.find((x) => x.unit === e.unit);
+      if (show) this.drawSkillShow(g, show, base);
       for (const popup of this.expPopups) {
         if (popup.unit !== e.unit) continue;
         const st = popup.style;

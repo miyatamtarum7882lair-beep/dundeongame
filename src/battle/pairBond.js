@@ -30,14 +30,17 @@ export const pairKey = (a, b) => [a, b].sort().join('|');
  * こすり合わせる部位ごとの効果（B.pairBond.attrEffects）。同じ部位どうしは満額、違う部位どうしは両方を半分ずつ。
  * @returns {{ mp, exp, cond, speed, heat, levelGain, weakChance, weakSteps, watch, unite, labels: string[] }}
  */
-export function rubEffectOf(attrs, B) {
+export function rubEffectOf(attrs, B, sameN = null) {
   const AE = B.pairBond.attrEffects ?? {};
   const same = attrs[0] === attrs[1];
+  // 同じチャームポイントどうし：同じ部位の人数ぶん、効果が強くなる
+  const n = sameN ?? (same ? 2 : 1);
+  const boost = same ? 1 + (B.pairBond.sameAttrBonus ?? 0) * Math.max(0, n - 1) : 0.5;
   const out = { mp: 1, exp: 1, cond: 1, speed: 1, heat: 0, levelGain: 1, weakChance: 1, weakSteps: 1, watch: 1, unite: 1, labels: [] };
   for (const a of same ? [attrs[0]] : attrs) {
     const e = AE[a];
     if (!e) continue;
-    const k = same ? 1 : 0.5;
+    const k = boost;
     for (const key of ['mp', 'exp', 'cond', 'speed', 'levelGain', 'weakChance', 'watch', 'unite']) {
       if (e[key] !== undefined) out[key] *= 1 + (e[key] - 1) * k;
     }
@@ -125,6 +128,11 @@ export function rubLabelOf(attrs) {
   return `${ATTRS[x]?.label}と${ATTRS[y]?.label}のこすり合わせ`;
 }
 
+// 組のみんな（はじめの二人＋加わってきた子）
+export function membersOf(pair) {
+  return [pair.a, pair.b, ...(pair.extra ?? [])];
+}
+
 export class PairBonds {
   /** @param {import('./combat.js').Combat} combat */
   constructor(combat) {
@@ -137,10 +145,7 @@ export class PairBonds {
   }
 
   reset() {
-    for (const pair of this.active) {
-      pair.a.bonding = null;
-      pair.b.bonding = null;
-    }
+    for (const pair of this.active) for (const u of membersOf(pair)) u.bonding = null;
     this.active = [];
   }
 
@@ -150,8 +155,8 @@ export class PairBonds {
     if (c.bound?.binders.some((b) => b.unit === u)) return false;
     const hero = c.exp.hero;
     const d = chebyshev(u.tx, u.ty, hero.tx, hero.ty);
-    // 主人公のすぐ隣にいる敵は、こすり合わせより主人公を狙う。見えている敵だけ（見せつけるため）
-    return d >= 2 && d <= this.B.range && c.exp.map.isVisible(u.tx, u.ty);
+    // 主人公のすぐ隣にいる敵は、こすり合わせより主人公を狙う。見えていなくても、裏で始まる
+    return d >= 2 && d <= this.B.range;
   }
 
   /**
@@ -160,8 +165,18 @@ export class PairBonds {
    */
   tryStart(chanceScale = 1) {
     const c = this.combat;
-    if (c.defeated || this.active.length >= this.B.maxActive) return null;
+    if (c.defeated) return null;
     const units = c.exp.units.filter((u) => this.eligible(u));
+    // 隣にいる子が、いまのこすり合わせに加わってくる（4人まで）
+    for (const pair of this.active) {
+      const members = membersOf(pair);
+      if (members.length >= (this.B.maxMembers ?? 2)) continue;
+      const cand = units.find((u) => members.some((m) => chebyshev(u.tx, u.ty, m.tx, m.ty) === 1));
+      if (!cand) continue;
+      const same = charmAttrsOf(cand.speciesId).includes(pair.attrs[0]) && pair.attrs[0] === pair.attrs[1];
+      if (Math.random() < (this.B.joinChance ?? 0) * chanceScale * (same ? this.B.joinSameAttrMul ?? 1 : 1)) return this.join(pair, cand);
+    }
+    if (this.active.length >= this.B.maxActive) return null;
     for (const a of units) {
       for (const b of units) {
         if (a === b || a.id > b.id) continue;
@@ -192,6 +207,8 @@ export class PairBonds {
       speed: (1 + Math.min(this.B.familiarSpeedCap, known * this.B.familiarSpeedPerBond)) * (twin ? this.B.twinSpeedMul : 1)
         * Math.max(perkMul(c.p, a.speciesId, 'rubMaster'), perkMul(c.p, b.speciesId, 'rubMaster')) * fx.speed
     };
+    pair.baseSpeed = pair.speed;
+    pair.baseFxSpeed = fx.speed;
     a.bonding = pair;
     b.bonding = pair;
     a.setDir(b.tx - a.tx, b.ty - a.ty);
@@ -228,6 +245,40 @@ export class PairBonds {
     return pair;
   }
 
+  // 組の効果を、人数と同じ部位の人数から決め直す
+  refreshGroup(pair) {
+    const members = membersOf(pair);
+    const main = pair.attrs[0];
+    const same = pair.attrs[0] === pair.attrs[1];
+    const sameN = same ? members.filter((u, i) => i < 2 || (u.rubAttr ?? null) === main).length : 1;
+    pair.sameN = sameN;
+    pair.fx = rubEffectOf(pair.attrs, this.combat.B, sameN);
+    pair.groupMul = 1 + (this.B.memberDrainPer ?? 0) * (members.length - 2);
+    pair.speed = (pair.baseSpeed ?? pair.speed) * (pair.fx.speed / (pair.baseFxSpeed ?? 1)) * (1 + (this.B.memberSpeedPer ?? 0) * (members.length - 2));
+  }
+
+  join(pair, u) {
+    const c = this.combat;
+    pair.extra ??= [];
+    pair.extra.push(u);
+    u.bonding = pair;
+    const attrs = charmAttrsOf(u.speciesId);
+    u.rubAttr = attrs.includes(pair.attrs[0]) ? pair.attrs[0] : attrs[0];
+    const mid = this.mid(pair);
+    u.setDir(Math.sign(Math.round(mid.x) - c.body(u).x), Math.sign(Math.round(mid.y) - c.body(u).y));
+    this.refreshGroup(pair);
+    const n = membersOf(pair).length;
+    const same = u.rubAttr === pair.attrs[0] && pair.attrs[0] === pair.attrs[1];
+    c.emit('anim', { unit: u, tag: 'skill_sexyPose' });
+    c.emit('se', { id: 'pairStart', tx: u.tx, ty: u.ty });
+    const th = c.theme(u);
+    c.fx({ type: 'callout', x: mid.x, y: mid.y - 120, text: same ? `${u.name}も加わった♡ 同じ${ATTRS[u.rubAttr]?.label ?? ''}で ${n}人がかり` : `${u.name}も加わった♡（${n}人）`, color: th.main, size: 20, life: 1.8 });
+    c.fx({ type: 'burst', x: c.body(u).x, y: c.head(u).y, shapes: ['heart', 'heartLine'], colors: [th.main, th.glow], count: 14, speed: [60, 160], size: [5, 9], life: 0.9, gravity: -40, glow: true });
+    c.later(0.4, () => { if (c.exp.units.includes(u)) c.speak(u, same ? 'わたしのも、いっしょに……♡' : 'ずるーい、わたしもまぜて♡'); });
+    c.emit('log', 'pairJoin', { name: u.name, n, same: same ? `同じ${ATTRS[u.rubAttr]?.label ?? ''}どうし・効果が上がる` : '' });
+    return pair;
+  }
+
   mid(pair) {
     const c = this.combat;
     const pa = c.body(pair.a);
@@ -237,25 +288,35 @@ export class PairBonds {
 
   // 毎フレーム（ポーズ中は dt = 0）
   update(dt) {
-    if (!(dt > 0) || !this.active.length) return;
+    if (!(dt > 0)) return;
     const c = this.combat;
+    // 裏でも、ときどき始まる（主人公のターンを待たない）
+    this.bgTimer = (this.bgTimer ?? 0) + dt;
+    if (this.bgTimer >= 1) {
+      this.bgTimer -= 1;
+      this.tryStart(this.B.backgroundStartScale ?? 0.2);
+    }
+    if (!this.active.length) return;
     for (const pair of [...this.active]) {
       if (!c.exp.units.includes(pair.a) || !c.exp.units.includes(pair.b)) {
         this.stop(pair, 'gone');
         continue;
       }
-      // 片方が拘束に加わったら、そこで終わる
+      // 加わった子がいなくなった・拘束に加わった：その子だけ抜ける
+      if (pair.extra?.length) {
+        const left = pair.extra.filter((u) => !c.exp.units.includes(u) || c.bound?.binders.some((b) => b.unit === u));
+        if (left.length) {
+          for (const u of left) if (u.bonding === pair) u.bonding = null;
+          pair.extra = pair.extra.filter((u) => !left.includes(u));
+          this.refreshGroup(pair);
+        }
+      }
+      // はじめの二人のどちらかが拘束に加わったら、そこで終わる
       if (c.bound?.binders.some((b) => b.unit === pair.a || b.unit === pair.b)) {
         this.stop(pair, 'joined');
         continue;
       }
-      const seen = c.exp.map.isVisible(pair.a.tx, pair.a.ty) || c.exp.map.isVisible(pair.b.tx, pair.b.ty);
-      if (!seen) {
-        pair.hidden = (pair.hidden ?? 0) + dt;
-        if (pair.hidden >= this.B.hiddenStopSec) this.stop(pair, 'hidden');
-        continue;
-      }
-      pair.hidden = 0;
+      // 見えていなくても、どんなときでも裏で進む（見せつけの吸収は、見えているときだけ）
       pair.elapsed += dt * pair.speed;
       pair.pulse += dt;
       if (pair.pulse >= this.B.pulseSec) {
@@ -286,7 +347,7 @@ export class PairBonds {
     const tb = c.theme(pair.b);
     const twin = (pair.twin ? W.twinMul : 1) * Math.max(perkMul(c.p, pair.a.speciesId, 'rubShow'), perkMul(c.p, pair.b.speciesId, 'rubShow'));
     const ef = pair.fx ?? rubEffectOf(pair.attrs, c.B);
-    const lvK = unitsLevelDrainMul([pair.a, pair.b], c.B);   // 敵のレベル
+    const lvK = unitsLevelDrainMul(membersOf(pair), c.B) * (pair.groupMul ?? 1);   // 敵のレベル・人数
     // なめた擦り付け：目の前で見入るほど、吸われる量が増えていく
     const MK = c.B.mockRub;
     const mock = pair.mock ? MK.drainMul * (1 + MK.stackPerPulse * pair.mockStacks) : 1;
@@ -303,12 +364,13 @@ export class PairBonds {
       c.fx({ type: 'flow', from: { x: hb.x, y: hy + 6 }, to: { x: mid.x, y: mid.y - 30 }, shapes: ['heart', 'heartLine', 'dot'], colors: [ta.main, tb.main, '#b85cff'], count: 10 + Math.round(10 * k), size: [4, 8], life: 0.8, glow: true });
       if (res.lost > 0) c.fx({ type: 'damage', delay: 0.3, x: hb.x, y: hy - 30, text: `EXP -${res.lost}`, style: 'exp' });
       else if (mp > 0) c.fx({ type: 'damage', delay: 0.3, x: hb.x, y: hy - 30, text: `MP -${mp}`, style: 'mp' });
-      for (const u of [pair.a, pair.b]) c.later(0.6, () => c.gainDrainExperience(u, (mp + res.lost) / 2));
+      const mem = membersOf(pair);
+      for (const u of mem) c.later(0.6, () => c.gainDrainExperience(u, (mp + res.lost) / mem.length));
     }
     // 熱の伝染：まわりの敵も火照って、主人公のもとへ寄ってくる
     let heated = 0;
     for (const u of c.exp.units) {
-      if (u.kind !== 'enemy' || u === pair.a || u === pair.b || u.lured) continue;
+      if (u.kind !== 'enemy' || membersOf(pair).includes(u) || u.lured) continue;
       if (Math.min(chebyshev(u.tx, u.ty, pair.a.tx, pair.a.ty), chebyshev(u.tx, u.ty, pair.b.tx, pair.b.ty)) > W.heatRange + ef.heat) continue;
       u.lured = true;
       heated += 1;
@@ -359,7 +421,7 @@ export class PairBonds {
     const steps = (pair.fx ?? rubEffectOf(pair.attrs, c.B)).weakSteps;
     const label = ATTRS[attr]?.label ?? attr;
     let learned = false;
-    for (const u of [pair.a, pair.b]) {
+    for (const u of membersOf(pair)) {
       const m = memoryOf(c.p, u.speciesId);
       m.weakShared ??= {};
       if ((m.weakShared[attr] ?? 0) < W.weakShareMax) {
@@ -421,7 +483,8 @@ export class PairBonds {
     // ときどき、二人の声。進むほど甘くなる
     if (Math.random() < 0.75 + 0.25 * k) {
       const lines = PAIR_LINES[pair.attrs[0]] ?? PAIR_LINES.bust;
-      const who = Math.random() < 0.5 ? pair.a : pair.b;
+      const mem = membersOf(pair);
+      const who = mem[Math.floor(Math.random() * mem.length)];
       c.speak(who, lines[Math.min(lines.length - 1, Math.floor(k * lines.length))]);
     }
     // 見せつけの吸収・熱の伝染・強い演出
@@ -430,7 +493,7 @@ export class PairBonds {
     if (Math.random() < Math.min(0.95, this.B.weakShareChance * (pair.fx?.weakChance ?? 1))) this.shareWeakness(pair);
     // 見せつけられて、目が離せない
     if (!c.bound) {
-      for (const u of [pair.a, pair.b]) {
+      for (const u of membersOf(pair)) {
         const condId = conditionOfRace(u.speciesId);
         if (condId) c.handleEvents(c.conditions.gain(condId, this.B.watchCondGain * (1 + k) * (pair.fx?.cond ?? 1), { floorKey: c.floorKey() }), u, null);
       }
@@ -454,7 +517,7 @@ export class PairBonds {
       // 能力上昇：その場でレベルが上がり、技が強くなる
       const gain = Math.round(B.levelGain * (pair.twin ? B.twinMul : 1) * (pair.fx?.levelGain ?? 1)
         * Math.max(perkMul(c.p, a.speciesId, 'levelSurge'), perkMul(c.p, b.speciesId, 'levelSurge')));
-      for (const u of [a, b]) {
+      for (const u of membersOf(pair)) {
         u.level += gain;
         u.maxHp += c.B.enemy.hpPerLevel * gain;
         u.hp = Math.min(u.maxHp, u.hp + c.B.enemy.hpPerLevel * gain);
@@ -465,22 +528,22 @@ export class PairBonds {
     } else if (stage === 2) {
       // 負け癖の共有（永続）と、こすり合わせた部位の技の強化
       const byRace = c.p.debuffs.loseHabit.byRace;
-      const shared = Math.max(byRace[a.speciesId] ?? 0, byRace[b.speciesId] ?? 0);
+      const shared = Math.max(...membersOf(pair).map((u) => byRace[u.speciesId] ?? 0));
       const changed = [];
       if (shared > 0) {
-        for (const u of [a, b]) {
+        for (const u of membersOf(pair)) {
           if ((byRace[u.speciesId] ?? 0) < shared) {
             byRace[u.speciesId] = shared;
             changed.push(u.name);
           }
         }
       }
-      for (const u of [a, b]) {
+      for (const u of membersOf(pair)) {
         u.bondSkillAttrs = [...new Set([...(u.bondSkillAttrs ?? []), ...pair.attrs])];
         u.bondSkillMul = Math.max(u.bondSkillMul ?? 1, B.skillMul);
       }
       c.emit('log', changed.length ? 'pairShareHabit' : 'pairStage2', { a: a.name, b: b.name, stage: shared, names: changed.join('と') });
-      if (changed.length) c.deepenDebuff(`lose:${(changed[0] === a.name ? a : b).speciesId}`, `負け癖の共有・${changed.join('と')}`);
+      if (changed.length) c.deepenDebuff(`lose:${(membersOf(pair).find((u) => u.name === changed[0]) ?? a).speciesId}`, `負け癖の共有・${changed.join('と')}`);
       c.fx({ type: 'callout', x: mid.x, y: mid.y - 110, text: changed.length ? '負け癖、半分こ♡' : `${ATTRS[pair.attrs[0]]?.label ?? ''}の技が強化♡`, color: ta.main, size: 22, life: 1.5 });
     }
     c.emit('se', { id: 'pairStage', tx: a.tx, ty: a.ty });
@@ -538,17 +601,25 @@ export class PairBonds {
     const toA = giftPerk(c.p, b.speciesId, a.speciesId, charmAttrsOf(a.speciesId), c.B);
     c.later(2.2, () => c.perkEvents(toB, b));
     c.later(2.8, () => c.perkEvents(toA, a));
+    // 加わった子たち：連携の強さと、組の誰かから永続能力を1つ
+    (pair.extra ?? []).forEach((u, i) => {
+      u.bondPower = Math.max(u.bondPower ?? 1, this.B.completePowerMul * (pair.fx?.unite ?? 1));
+      const giver = [a, b][i % 2];
+      const ev = giftPerk(c.p, giver.speciesId, u.speciesId, charmAttrsOf(u.speciesId), c.B);
+      c.later(3.2 + 0.5 * i, () => c.perkEvents(ev, u));
+    });
     c.emit('persist');
   }
 
   stop(pair, reason) {
     const c = this.combat;
     this.active = this.active.filter((p) => p !== pair);
-    for (const u of [pair.a, pair.b]) {
+    for (const u of membersOf(pair)) {
       if (u.bonding === pair) u.bonding = null;
     }
-    pair.a.bondDoneWith = [...(pair.a.bondDoneWith ?? []), pair.b.id];
-    pair.b.bondDoneWith = [...(pair.b.bondDoneWith ?? []), pair.a.id];
+    // 組のみんなは、すぐにまた同じ相手とは始めない
+    const mem = membersOf(pair);
+    for (const u of mem) u.bondDoneWith = [...new Set([...(u.bondDoneWith ?? []), ...mem.filter((m) => m !== u).map((m) => m.id)])];
     if (reason === 'interrupted') {
       const mid = this.mid(pair);
       c.emit('log', 'pairInterrupted', { a: pair.a.name, b: pair.b.name });

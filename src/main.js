@@ -337,11 +337,18 @@ const pairView = new PairBondView({
   stages: B.pairBond.stages,
   durationSec: B.pairBond.durationSec
 });
-// 見えている組のうち、いちばん進んでいるもの（拘束中は拘束の絵が優先なので出さない）
-function shownPair() {
-  if (combat.bound || titleActive) return null;
-  const visible = combat.bonds.active.filter((pr) => exploration.map.isVisible(pr.a.tx, pr.a.ty) || exploration.map.isVisible(pr.b.tx, pr.b.ty));
-  return visible.sort((x, y) => y.elapsed - x.elapsed)[0] ?? null;
+// 見えている組すべて（それぞれ、その二人の頭上に出す。拘束中も出す）
+function shownPairs() {
+  if (titleActive) return [];
+  return combat.bonds.active.filter((pr) => exploration.map.isVisible(pr.a.tx, pr.a.ty) || exploration.map.isVisible(pr.b.tx, pr.b.ty));
+}
+// 二人の頭の上の真ん中（画面の論理座標）
+function pairAnchor(pr) {
+  const ha = combat.head(pr.a);
+  const hb = combat.head(pr.b);
+  const pa = combat.body(pr.a);
+  const pb = combat.body(pr.b);
+  return battleFx.toScreen((pa.x + pb.x) / 2, Math.min(ha.y, hb.y) - 72);
 }
 const heroMpRatio = () => (combat.hs.maxMp > 0 ? combat.hs.mp / combat.hs.maxMp : 1);
 const drainFx = new DrainFx({
@@ -460,6 +467,11 @@ combat.on('showOffInvite', ({ unit, attr, sec }) => {
   charmTouch.inviteFrom(unit, attr, sec, battleFx.toScreen(combat.body(unit).x, combat.body(unit).y));
 });
 combat.on('selfPressPulse', () => boundCharm.kick());
+// 拘束中に使われた技：その子のチャームポイントの絵の上に出す
+combat.on('boundSkillShow', ({ unit, title, sub, color, kind }) => {
+  boundCharm.addSkillShow(unit, { title, sub, color, kind }, B.ui.fontFamily);
+  audio.playSE(kind === 'bind' ? 'climaxExtend' : 'heartPop', { gain: 0.8 });
+});
 // 重ね責め：紋章を出し、同じ部位のパルスで光らせる
 let sameAttrEmblem = null;
 combat.on('sameAttrTier', (info) => {
@@ -1977,7 +1989,7 @@ function render() {
   drainFx.drawEdge(gHires);
   drawEnemyLabels(gHires, dungeonView, save.persistent, B, clock.time);
   drawPairBonds(gHires);
-  pairView.draw(gHires, (u) => combat.theme(u), (pr) => combat.bonds.progress(pr), (pr) => combat.bonds.remainingSec(pr));
+  pairView.draw(gHires, pairAnchor, (u) => combat.theme(u), (pr) => combat.bonds.progress(pr), (pr) => combat.bonds.remainingSec(pr));
   drawNpcLabels(gHires);
   drawDrainAuras(gHires);
   drawAttackTiles(gHires);
@@ -2058,8 +2070,8 @@ function loop(nowMs) {
   if (!clock.paused && !titleActive) combat.encoreUpdate(dt);
   // 経験値を吸い尽くされた敗北などは、探索中でも拾う
   if (combat.defeated && !exploration.defeatSeq && !titleActive) exploration.handleDefeat();
-  if (!titleActive && !combat.defeated) combat.bonds.update(dt);
-  pairView.update(dt, shownPair());
+  if (!titleActive) combat.bonds.update(dt);   // こすり合わせは、どんなときでも裏で進む
+  pairView.update(dt, shownPairs());
   combat.flashback.update(dt);
   enemyChoiceView.update(dt);
   eventState.update(clock.time);

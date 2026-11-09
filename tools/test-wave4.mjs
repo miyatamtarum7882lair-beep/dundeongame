@@ -147,22 +147,17 @@ const use = (s, i, skill, ctx = {}) => { withRandom(0.99, () => s.combat.useSkil
   assert.equal(d.combat.uniteType(d.enemies[0], d.enemies[1]).effect, 'whisper');
 }
 
-// こすり合わせ：見えていないと始まらず、見えなくなると止まる
+// こすり合わせ：見えていなくても、どんなときでも裏で始まり、進む
 {
-  let seen = true;
+  let seen = false;
   const s = setup([['blondeMaid', 9, 5], ['sweetCatMaid', 10, 5]], { visible: () => seen });
-  seen = false;
-  assert.equal(withRandom(0.0, () => s.combat.bonds.tryStart(1)), null, '見えていないと始まらない');
-  seen = true;
   const pair = withRandom(0.0, () => s.combat.bonds.tryStart(1));
-  assert.ok(pair, '見えていれば始まる');
+  assert.ok(pair, '見えていなくても始まる');
   s.combat.bonds.update(2);
   const el = pair.elapsed;
-  seen = false;
   s.combat.bonds.update(2);
-  assert.equal(pair.elapsed, el, '見えない間は進まない');
-  s.combat.bonds.update(B.pairBond.hiddenStopSec);
-  assert.equal(s.combat.bonds.active.length, 0, 'しばらく見えないと終わる');
+  assert.ok(pair.elapsed > el, '見えない間も進む');
+  assert.equal(s.combat.bonds.active.length, 1, '見えなくても終わらない');
   // 見せつけられると、二人の蓄積デバフが進む
   seen = true;
   const t = setup([['kitten', 9, 5], ['mikuGirl', 10, 5]]);

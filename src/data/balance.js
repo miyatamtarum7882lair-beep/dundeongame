@@ -585,6 +585,13 @@ export const B = deepFreeze({
     watchCondGain: 0.5,       // 見せつけられている間、二人の蓄積デバフが1回ごと（4秒ごと）に増える量
     watchStatusChance: 0.25,  // 段階1以降、目移り（目が離せない）になる確率
     maxActive: 2,
+    backgroundStartScale: 0.2,
+    maxMembers: 4,            // こすり合わせに加われるのは、4人まで（隣にいる子が加わってくる）
+    joinChance: 0.35,         // 1回（主人公の1ターン／裏では1秒ごと）に、隣の子が加わってくる確率
+    joinSameAttrMul: 2.0,     // 同じチャームポイントの子は、加わりやすい
+    memberDrainPer: 0.35,     // 1人増えるごとに、見ているだけで吸われる量 +35%
+    memberSpeedPer: 0.15,     // 1人増えるごとに、絆の進む速さ +15%
+    sameAttrBonus: 0.3,       // 同じチャームポイントどうし：部位の効果が、同じ部位の人数ぶん強くなる（2人で +30%、4人で +90%）   // 主人公のターンを待たずに、1秒ごとに裏で始まる確率の倍率
     range: 12,                // 主人公からこの距離までの敵だけ（見せるため）
     pulseSec: 4,              // 4 秒ごとに、ぐっと深まる（音・声・見せつけ）
     levelGain: 4,
@@ -757,6 +764,8 @@ export const B = deepFreeze({
   },
   // 絶頂のあとの「おかわりの誘い」：解放した子たちがこちらを向いたまま、もう一度誘ってくる
   encore: {
+    // 起こる確率：基本 + 拘束していた子への負け癖・その子の永続デバフの段階・誘いに乗った回数で上がる
+    chance: { base: 0.35, perLose: 0.07, perCondStage: 0.06, perInvite: 0.05, max: 0.95 },
     delaySec: 1.2,          // 解放されてから、誘いが来るまで
     timeoutSec: 6,          // 答えないと、受け入れたことになる
     mpKeep: 0.35,           // 受け入れると、戻った MP のうちこれだけしか残らない（すぐ次の絶頂へ）
@@ -1109,9 +1118,22 @@ export const B = deepFreeze({
   boundSpecial: {
     // 遠距離の技も使う。そのときは「ゼロ距離」で放つ（ゼロ距離投げキッスなど）。zeroRangeMul はそのときの吸う量
     zeroRangeMul: 1.3,
-    chancePerSec: 0.035,     // 拘束役ひとりあたり、1秒ごとの確率（少なめ）
-    cooldownSec: 14,         // 同じ子が次に使えるまで
-    gapSec: 6,               // 拘束全体で、続けて使われない間
+    chancePerSec: 0.09,      // 拘束役ひとりあたり、1秒ごとの確率
+    cooldownSec: 9,          // 同じ子が次に使えるまで
+    gapSec: 3.5,             // 拘束全体で、続けて使われない間
+    // 拘束中に、拘束技も使ってくる（使う技のうち、この割合）。使うと、しばらくその子の吸うリズムが速く・深くなり、技ごとの効果がある
+    bindShare: 0.4,
+    bindSurgeSec: 7,         // 速く・深くなる時間
+    bindSurgePulseMul: 1.7,  // 吸うリズムの速さ
+    bindSurgeDrainMul: 1.6,  // 1回に吸う量
+    // 部位ごとの効果
+    bindEffects: {
+      mouth: { expRate: 0.25, cond: 1.5 },     // 深いキス：経験値をひと息に吸う・その子の蓄積デバフ
+      bust: { surrender: 0.2 },                // 沈み込み：身を任せる度合い
+      hand: { pushback: 0.3 },                 // 指絡め：脱出の進みが戻る
+      hip: { mpRate: 0.14 },                   // 重圧：MP をまとめて搾る
+      foot: { escalateSec: 10 }                // 踏みしだき：吸う量のエスカレートが一気に進む
+    },
     mpMul: 2.2,              // その技の MP の割合に掛ける（基礎値 battle.mpDrainBase）
     expMul: 2.2,             // その技の経験値の割合に掛ける（技に経験値が無ければ、MP の割合の半分）
     condMul: 0.5             // その技の蓄積デバフ
