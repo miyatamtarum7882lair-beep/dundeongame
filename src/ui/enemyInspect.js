@@ -12,6 +12,7 @@ import { memoryLines } from '../battle/enemyMemory.js';
 import { isEvolved } from '../battle/skillEvolution.js';
 import { PERKS, perkText } from '../battle/enemyPerks.js';
 import { enemyLevelDrainMul } from '../battle/drainLevel.js';
+import { ULTIMATE_BY_RACE } from '../data/ultimateSkills.js';
 import { bindPatternFor } from '../data/bindPatterns.js';
 import { conditionOfRace } from '../battle/economy.js';
 import { themeOf } from '../data/enemyThemes.js';
@@ -160,17 +161,19 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
   const skills = card('技');
   const list = [
     [def?.normalSkill, '通常'], ...(def?.bindSkills ?? []).map((s) => [s, '拘束']), ...(def?.skills ?? []).map((s) => [s, '特殊']),
-    [def?.advancedSkill, '上位']
+    [def?.advancedSkill, '上位'],
+    [ULTIMATE_BY_RACE[race]?.id, '最上位']
   ].filter(([s]) => s && SKILL_DEFS[s]);
   for (const [sid, kind] of list) {
     const sdef = SKILL_DEFS[sid];
     const evolved = isEvolved(p, race, sid);
-    const learned = kind === '上位' ? (unit.advancedSkillUnlocked ? '（使ってくる）' : '（まだ使わない）') : '';
+    const learned = kind === '上位' ? (unit.advancedSkillUnlocked ? '（使ってくる）' : '（まだ使わない）')
+      : kind === '最上位' ? (combat.ultimateReady(unit) ? '（使ってくる）' : `（上位技が「改」になり、Lv${B.ultimate.minLevel} 以上で使う）`) : '';
     const name = `${DEFEAT_SKILLS[sid]?.name ?? sid}${evolved ? '・改' : ''}`;
     const box = el('div', '', { padding: '6px 0', borderTop: '1px solid rgba(255,190,225,.12)' });
     const top = el('div', '', { display: 'flex', gap: '8px', alignItems: 'baseline', flexWrap: 'wrap' });
     top.append(
-      el('span', kind, { fontSize: '12px', color: '#bba', minWidth: '34px' }),
+      el('span', kind, { fontSize: '12px', color: kind === '最上位' ? '#ffd36b' : '#bba', minWidth: '34px', fontWeight: kind === '最上位' ? 'bold' : 'normal' }),
       el('span', name, { fontWeight: 'bold', color: evolved ? PINK : '#fff' }),
       el('span', ATTRS[sdef.attr]?.label ?? '', { color: ATTRS[sdef.attr]?.color ?? '#fff', fontSize: '12px' }),
       el('span', `${CAT_NAMES[sdef.category] ?? ''}${learned}`, { fontSize: '12px', color: '#cbbbd0' })

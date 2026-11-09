@@ -35,6 +35,8 @@ export const SE_TABLE = {
   heartPop: { synth: 'heartPop', gain: 0.8, spatial: true },
   missWhoosh: { synth: 'missWhoosh', gain: 0.8, spatial: true },
   skillEvolve: { synth: 'skillEvolve', gain: 0.9, spatial: false },
+  ultimateCharge: { synth: 'ultimateCharge', gain: 1.0, spatial: true },
+  ultimateBoom: { synth: 'ultimateBoom', gain: 1.0, spatial: false },
   choiceAppear: { synth: 'choiceAppear', gain: 0.8, spatial: false },
   choiceWarning: { synth: 'choiceWarning', gain: 0.8, spatial: false },
   temptAccept: { synth: 'temptAccept', gain: 0.8, spatial: false },

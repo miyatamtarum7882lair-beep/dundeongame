@@ -13,6 +13,7 @@ import { WAVE1_SKILL_DEFS } from './skillsWave1.js';
 import { WAVE2_SKILL_DEFS } from './skillsWave2.js';
 import { WAVE3_SKILL_DEFS } from './skillsWave3.js';
 import { WAVE4_SKILL_DEFS } from './skillsWave4.js';
+import { ULTIMATE_SKILL_DEFS } from './ultimateSkills.js';
 
 export const SKILL_DEFS = {
   normalAttack: { category: 'attack', fx: 'hit', se: 'thud' },
@@ -85,5 +86,7 @@ export const SKILL_DEFS = {
   // ---- 後半9体（skillsWave2.js）----
   ...WAVE2_SKILL_DEFS,
   ...WAVE3_SKILL_DEFS,
-  ...WAVE4_SKILL_DEFS
+  ...WAVE4_SKILL_DEFS,
+  // ---- 最上位技（ultimateSkills.js）----
+  ...ULTIMATE_SKILL_DEFS
 };

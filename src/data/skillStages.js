@@ -28,6 +28,7 @@ import { WAVE1_STAGES } from './skillStagesWave1.js';
 import { WAVE2_STAGES } from './skillStagesWave2.js';
 import { WAVE3_STAGES } from './skillStagesWave3.js';
 import { WAVE4_STAGES } from './skillStagesWave4.js';
+import { ULTIMATE_STAGES } from './ultimateSkills.js';
 
 export const SKILL_STAGES = {
   ...WAVE1_STAGES,
@@ -426,5 +427,7 @@ export const SKILL_STAGES = {
       { at: 'end', id: 'flash', color: '$main', alpha: 0.3 },
       { at: 'end', id: 'callout', text: '極上プレス♡', color: '$main', size: 42, wobble: 0.1, life: 1.3 }
     ]
-  }
+  },
+  // ---- 最上位技（ultimateSkills.js）----
+  ...ULTIMATE_STAGES
 };

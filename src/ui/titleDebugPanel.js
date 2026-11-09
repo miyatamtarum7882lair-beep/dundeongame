@@ -195,6 +195,8 @@ export function openTitleDebugPanel({ save, B, onClose }) {
   addRow(habits, '懇願癖', numberControl(d.beggingHabit.stage, 0, B.habit.beggingMax, (n) => { d.beggingHabit.stage = n; }));
   addRow(habits, '僧侶狙いの癖', numberControl(d.allyTarget.priest, 0, B.habit.allyTargetMax, (n) => { d.allyTarget.priest = n; }));
   addRow(habits, '魔法使い狙いの癖', numberControl(d.allyTarget.mage, 0, B.habit.allyTargetMax, (n) => { d.allyTarget.mage = n; }));
+  d.levelLeakHabit ??= { count: 0, stage: 0 };
+  addRow(habits, 'レベル漏れ癖', numberControl(d.levelLeakHabit.stage, 0, B.habit.levelLeakMax, (n) => { d.levelLeakHabit.stage = n; d.levelLeakHabit.count = n * B.habit.levelLeakPerStage; }));
   for (const [attr, label] of [['mouth', '口'], ['bust', '胸'], ['hand', '手'], ['hip', '尻'], ['foot', '足']]) {
     addRow(habits, `${label}の耐性`, numberControl(save.persistent.resistances[attr], B.resist.floor, 100, (n) => {
       save.persistent.resistances[attr] = n;

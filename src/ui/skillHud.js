@@ -24,6 +24,11 @@ export class SkillHud {
     this.toScreen = toScreen;
     this.banner = null;
     this.flashState = null;
+    this.portraits = new Map();   // 最上位技の帯に出す、その子の一枚絵
+  }
+
+  setPortrait(raceId, img) {
+    if (img) this.portraits.set(raceId, img);
   }
 
   show(info) {
@@ -72,10 +77,163 @@ export class SkillHud {
     g.restore();
   }
 
+  // 最上位技：画面の上下に黒い帯（映画のように）、斜めに走る金と桃色の帯、その子の一枚絵の切り抜き、
+  // 「最上位技」の金の印、照りが流れる大きな技名、舞い上がる光の粒
+  drawUltimate(g, b) {
+    const { logicalWidth: lw, logicalHeight: lh } = this.render;
+    const inSec = 0.35;
+    const outSec = 0.5;
+    const t = b.age;
+    const a = Math.max(0, Math.min(1, t / inSec, (b.holdSec + outSec - t) / outSec));
+    if (a <= 0.003) return;
+    const ease = 1 - Math.pow(1 - Math.min(1, t / 0.5), 3);
+    const main = b.color ?? ATTRS[b.attr]?.color ?? '#ff4fa3';
+    const gold = '#ffd36b';
+    g.save();
+    // 上下の黒い帯
+    const bar = 64 * ease * a;
+    g.fillStyle = 'rgba(0, 0, 0, 0.92)';
+    g.fillRect(0, 0, lw, bar);
+    g.fillRect(0, lh - bar, lw, bar);
+    g.fillStyle = gold;
+    g.globalAlpha = 0.8 * a;
+    g.fillRect(0, bar - 2, lw, 2);
+    g.fillRect(0, lh - bar, lw, 2);
+    // 斜めの帯
+    const cy = 168;
+    const bandH = 92;
+    const slide = (1 - ease) * lw * 0.6;
+    g.globalAlpha = a;
+    g.save();
+    g.translate(lw / 2 - slide, cy);
+    g.transform(1, 0, -0.18, 1, 0, 0);
+    const band = g.createLinearGradient(-lw / 2, 0, lw / 2, 0);
+    band.addColorStop(0, 'rgba(40, 0, 24, 0)');
+    band.addColorStop(0.18, 'rgba(60, 0, 36, 0.92)');
+    band.addColorStop(0.5, 'rgba(110, 0, 60, 0.95)');
+    band.addColorStop(0.82, 'rgba(60, 0, 36, 0.92)');
+    band.addColorStop(1, 'rgba(40, 0, 24, 0)');
+    g.fillStyle = band;
+    g.fillRect(-lw / 2, -bandH / 2, lw, bandH);
+    g.fillStyle = gold;
+    g.fillRect(-lw / 2, -bandH / 2, lw, 3);
+    g.fillRect(-lw / 2, bandH / 2 - 3, lw, 3);
+    g.fillStyle = main;
+    g.fillRect(-lw / 2, -bandH / 2 + 5, lw, 2);
+    g.fillRect(-lw / 2, bandH / 2 - 7, lw, 2);
+    // 照りが流れる
+    const sx = ((t * 520) % (lw + 400)) - lw / 2 - 200;
+    const sheen = g.createLinearGradient(sx - 90, 0, sx + 90, 0);
+    sheen.addColorStop(0, 'rgba(255, 240, 200, 0)');
+    sheen.addColorStop(0.5, 'rgba(255, 240, 200, 0.35)');
+    sheen.addColorStop(1, 'rgba(255, 240, 200, 0)');
+    g.fillStyle = sheen;
+    g.fillRect(-lw / 2, -bandH / 2, lw, bandH);
+    g.restore();
+    // その子の一枚絵（左の斜めの窓）
+    const img = this.portraits.get(b.raceId);
+    if (img) {
+      const pw = 230;
+      const px = 70 - slide * 0.6;
+      g.save();
+      g.beginPath();
+      g.moveTo(px + 40, cy - bandH / 2 - 26);
+      g.lineTo(px + pw + 40, cy - bandH / 2 - 26);
+      g.lineTo(px + pw - 10, cy + bandH / 2 + 26);
+      g.lineTo(px - 10, cy + bandH / 2 + 26);
+      g.closePath();
+      g.clip();
+      const s = Math.max(pw / img.width, (bandH + 52) / (img.height * 0.42));
+      const iw = img.width * s;
+      const ih = img.height * s;
+      g.globalAlpha = a;
+      g.drawImage(img, px + 15 + pw / 2 - iw / 2, cy - bandH / 2 - 26 - ih * 0.08, iw, ih);
+      const fade = g.createLinearGradient(px, 0, px + pw + 40, 0);
+      fade.addColorStop(0, 'rgba(60, 0, 36, 0)');
+      fade.addColorStop(1, 'rgba(60, 0, 36, 0.55)');
+      g.fillStyle = fade;
+      g.fillRect(px - 20, cy - bandH, pw + 80, bandH * 2);
+      g.restore();
+      g.save();
+      g.globalAlpha = a;
+      g.strokeStyle = gold;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(px + 40, cy - bandH / 2 - 26);
+      g.lineTo(px + pw + 40, cy - bandH / 2 - 26);
+      g.lineTo(px + pw - 10, cy + bandH / 2 + 26);
+      g.lineTo(px - 10, cy + bandH / 2 + 26);
+      g.closePath();
+      g.stroke();
+      g.restore();
+    }
+    // 「最上位技」の印と、技名
+    const tx = lw / 2 + (img ? 110 : 0) + slide;
+    g.globalAlpha = a;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = `900 15px ${this.fontFamily}`;
+    const tag = '♛ 最 上 位 技 ♛';
+    const tw = g.measureText(tag).width + 28;
+    g.fillStyle = gold;
+    g.beginPath();
+    g.roundRect(tx - tw / 2, cy - bandH / 2 - 14, tw, 26, 13);
+    g.fill();
+    g.fillStyle = '#3a0020';
+    g.fillText(tag, tx, cy - bandH / 2 - 1);
+    const pop = 1 + 0.25 * Math.max(0, 1 - t / 0.25);
+    g.save();
+    g.translate(tx, cy + 8);
+    g.scale(pop, pop);
+    g.font = `900 42px ${this.fontFamily}`;
+    let size = 42;
+    while (size > 24 && g.measureText(b.title).width > lw * 0.62) {
+      size -= 2;
+      g.font = `900 ${size}px ${this.fontFamily}`;
+    }
+    g.lineJoin = 'round';
+    g.lineWidth = 9;
+    g.strokeStyle = '#2a0016';
+    g.strokeText(b.title, 0, 0);
+    g.lineWidth = 3;
+    g.strokeStyle = gold;
+    g.strokeText(b.title, 0, 0);
+    const tg = g.createLinearGradient(0, -size / 2, 0, size / 2);
+    tg.addColorStop(0, '#ffffff');
+    tg.addColorStop(0.5, '#ffe3f2');
+    tg.addColorStop(1, main);
+    g.fillStyle = tg;
+    g.shadowColor = main;
+    g.shadowBlur = 18;
+    g.fillText(b.title, 0, 0);
+    g.restore();
+    if (b.sub) {
+      g.font = `bold 14px ${this.fontFamily}`;
+      g.fillStyle = '#ffd6ec';
+      g.fillText(`― ${b.sub} ―`, tx, cy + bandH / 2 - 14);
+    }
+    // 舞い上がる光の粒
+    for (let i = 0; i < 26; i++) {
+      const ph = (t * 0.6 + i * 0.137) % 1;
+      const x = ((i * 97) % lw);
+      const y = cy + bandH / 2 + 40 - ph * 180;
+      g.globalAlpha = a * (1 - ph) * 0.9;
+      g.fillStyle = i % 3 === 0 ? gold : i % 3 === 1 ? main : '#ffffff';
+      g.beginPath();
+      g.arc(x, y, 1.5 + (i % 4), 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+  }
+
   // 技名の帯。HUD の描画の並びに置く
   drawBanner(g) {
     const b = this.banner;
     if (!b) return;
+    if (b.ultimate) {
+      this.drawUltimate(g, b);
+      return;
+    }
     const c = this.cfg.banner;
     const alpha = bannerAlpha(b.age, b.holdSec, c.fadeInSec, c.fadeOutSec);
     if (alpha <= 0.003) return;

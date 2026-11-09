@@ -143,6 +143,18 @@ export class ClimaxController {
     return true;
   }
 
+  /** 敗北の演出：HP を減らさずに、決まった長さの絶頂を始める */
+  startForced(durationSec) {
+    const before = this.getCount();
+    this.duration = durationSec;
+    this.elapsed = 0;
+    this.chargeElapsed = 0;
+    this.secondsDone = 0;
+    this.extended = 0;
+    this.phase = 'charge';
+    this.emit('climaxStart', { durationSec: this.duration, count: before + 1, hpLoss: 0 });
+  }
+
   /**
    * 絶頂中に拘束者が増えたときの延長。
    * 絶頂中でなければ 0 を返して何もしない（finish() 通過後の拘束は通常の新規拘束）。

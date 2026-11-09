@@ -948,15 +948,21 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   t.combat.startBound(t.enemies[0], ENEMIES_BY_ID.blondeBunny.bindSkills[0], true, { answer: 'resist', drainMul: 1 });
   const b = t.combat.bound.binders[0];
   const sid = t.combat.boundSpecialSkillOf(b.unit);
-  assert.ok(sid && (B.skills[sid]?.range ?? 1) <= 1, '射程 1 の技だけ');
+  assert.ok(sid, '拘束中に使う特殊技がある');
   t.combat.hs.mp = 5000; t.combat.hs.maxMp = 5000;
   t.combat.boundSpecialAttack(b, sid);
   assert.ok(t.combat.hs.mp < 5000);
   assert.ok(t.logs.some((l) => l.kind === 'boundSpecial'));
-  // 遠距離の技しかない子は使わない
+  // 遠距離の技も、ゼロ距離で使う
   const k = setup([['kitten', 6, 5]]);
   k.combat.startBound(k.enemies[0], 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
-  assert.equal(k.combat.boundSpecialSkillOf(k.enemies[0]), null);
+  const ksid = k.combat.boundSpecialSkillOf(k.enemies[0]);
+  assert.ok(ksid && (B.skills[ksid]?.range ?? 1) > 1, '遠距離の技も使う');
+  const names = [];
+  k.combat.on('skillName', (e) => names.push(e.title));
+  k.combat.hs.mp = 5000; k.combat.hs.maxMp = 5000;
+  k.combat.boundSpecialAttack(k.combat.bound.binders[0], ksid);
+  assert.ok(names.some((n) => n.startsWith('ゼロ距離')), 'ゼロ距離の技名');
   // 頻度は少なめ：60 秒で数回まで
   const r = setup([['blondeBunny', 6, 5]]);
   r.combat.startBound(r.enemies[0], ENEMIES_BY_ID.blondeBunny.bindSkills[0], true, { answer: 'resist', drainMul: 1 });
@@ -986,7 +992,20 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   s.combat.addBoundBinder(s.enemies[1], 'mikuBegKiss');
   s.combat.defeatByClimax();
   assert.equal(s.combat.defeated.binders.length, 2);
-  s.combat.defeatHarvest();
+  // 拘束されたまま、絶頂が終わるまで吸われ続ける（ドレイン倍率が大きい・蓄積デバフも溜まる）
+  s.combat.hs.level = 20; s.combat.hs.exp = 0;
+  let done = false;
+  s.combat.defeatHarvest(() => { done = true; });
+  assert.ok(s.combat.bound?.defeatShow, '敗北のときも拘束される');
+  assert.equal(s.combat.bound.choiceDrainMul, B.defeatHarvest.bindShow.drainMul);
+  assert.equal(s.combat.climax.isClimax(), true, '絶頂が始まる');
+  const g0 = s.combat.conditions.value('temptHabit');
+  for (let i = 0; i < 400 && s.combat.bound; i++) { s.combat.boundUpdate(0.1); s.combat.climax.update(0.1); }
+  assert.equal(s.combat.bound, null, '絶頂が終わると離される');
+  assert.ok(done, '終わってから敗北が確定する');
+  assert.ok(s.combat.harvest.expLost > 0, '吸われた');
+  assert.ok(s.logs.some((l) => l.kind === 'defeatBindShow'));
+  assert.ok(s.combat.conditions.value('temptHabit') > g0 || s.combat.conditions.stage('temptHabit') >= 1, '演出中も蓄積デバフが溜まる');
   finish(s.combat);
   const lose = s.save.persistent.debuffs.loseHabit.byRace;
   assert.ok((lose.mikuGirl ?? 0) >= 1, '拘束していたもう一人への負け癖も進む');
@@ -994,3 +1013,115 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
 }
 
 console.log('debug items / gloves / snatch / gaze / touch / kiss / rp drain / mp0 capture / drainedBy / selfPress / dream / run carry / weak share: all checks passed');
+
+// 永続デバフ欄：段階の数だけハートを重ねる。5段階目は特別。汎用デバフも5段階・レベル漏れ癖
+{
+  const { collectDebuffs, HABIT_STAGE5_NAMES } = await import('../src/ui/debuffPanel.js');
+  const t = setup([['kitten', 6, 5]]);
+  const p = t.save.persistent;
+  assert.equal(B.habit.beggingMax, 5);
+  assert.equal(B.habit.levelLeakMax, 5);
+  p.conditioning = { temptHabit: { stage: 2, onsetKeys: [], recovery: 0 }, pinkDrunk: { stage: 5, onsetKeys: [], recovery: 0 } };
+  p.debuffs.touchHabit.stage = 5;
+  const list = collectDebuffs(p, B);
+  const c2 = list.find((d) => d.id === 'cond:temptHabit');
+  assert.equal(c2.stage, 2); assert.equal(c2.max, 5); assert.equal(c2.final, false);
+  assert.ok(list.find((d) => d.id === 'cond:pinkDrunk').final);
+  const touch = list.find((d) => d.id === 'touch');
+  assert.ok(touch.final && touch.label.includes(HABIT_STAGE5_NAMES.touch));
+  assert.ok(list[0].final, '最終段階が先に並ぶ');
+  // レベル漏れ癖：レベルが下がるたびに溜まり、欄に出る
+  t.combat.hs.level = 30; t.combat.hs.exp = 0;
+  for (let i = 0; i < 6; i++) t.combat.drainHeroExp(5);
+  assert.ok(p.debuffs.levelLeakHabit.stage >= 1, 'レベル漏れ癖 ' + JSON.stringify(p.debuffs.levelLeakHabit));
+  assert.ok(collectDebuffs(p, B).some((d) => d.id === 'levelLeak'));
+  assert.ok(t.logs.some((l) => l.kind === 'levelLeakUp'));
+}
+console.log('debuff panel stages: ok');
+
+// 剣は 3 マス・拳は 1 マス。連撃。わざと当たる。選択肢の説明
+{
+  const t = setup([['kitten', 6, 5], ['mikuGirl', 6, 4], ['pinkFox', 6, 6]]);
+  t.hero.dir = { dx: 1, dy: 0 };
+  const tiles = t.combat.attackTiles(1, 0, 'sword').map((x) => `${x.tx - t.hero.tx},${x.ty - t.hero.ty}`).sort();
+  assert.deepEqual(tiles, ['1,-1', '1,0', '1,1'].sort(), '剣は正面と斜め前の 3 マス');
+  assert.equal(t.combat.attackTiles(1, 1, 'sword').length, 3);
+  assert.equal(t.combat.attackTiles(1, 0, 'fist').length, 1);
+  if (t.enemies.every((e) => Math.abs(e.tx - t.hero.tx) <= 1 && Math.abs(e.ty - t.hero.ty) <= 1)) {
+    const hp0 = t.enemies.map((e) => e.hp);
+    t.combat.hs.weapon = 'sword';
+    withRandom(0.99, () => t.combat.heroAttackDir(Math.sign(t.enemies[0].tx - t.hero.tx), 0));
+    assert.ok(t.enemies.filter((e, i) => e.hp < hp0[i]).length >= 2, '3 マスまとめて斬る');
+  }
+  // 連撃：拳は 50%。触れてしまったら止まる
+  assert.equal(B.weapons.sword.comboRate, 0.10);
+  assert.equal(B.weapons.fist.comboRate, 0.50);
+  const c = setup([['kitten', 6, 5], ['mikuGirl', 9, 9]]);
+  c.combat.hs.weapon = 'fist';
+  const dx = Math.sign(c.enemies[0].tx - c.hero.tx), dy = Math.sign(c.enemies[0].ty - c.hero.ty);
+  c.enemies[0].hp = c.enemies[0].maxHp = 99999;
+  let r = withRandom(0.4, () => c.combat.heroAttackDir(dx, dy));   // 0.4 < 触れる確率? → 触れたら連撃なし
+  if (c.combat.touchedOnAttack) assert.equal(r.combo, false, '触れたら連撃は止まる');
+  r = withRandom(0.45, () => { const m = Math.random; return c.combat.heroAttackDir(dx, dy); });
+  // 選択肢：説明と、わざと当たる
+  const ch = setup([['mikuGirl', 9, 5]]);
+  const notes = ch.combat.choiceNotes(ch.enemies[0], 'mikuBlowKiss');
+  assert.ok(notes.accept.includes('ふらふら'), '離れた所からの技を受け入れると、寄っていってしまう');
+  assert.ok(notes.deliberate, 'わざと当たる選択肢');
+  assert.ok(notes.skill.length > 0 && notes.resist.length > 0);
+  assert.equal(ch.combat.canDeliberate('mikuBlowKiss'), true);
+  assert.equal(ch.combat.canDeliberate('pafuHold'), false);
+  // わざと当たる3回で、魅了されて拘束
+  const dl = setup([['mikuGirl', 7, 5]]);
+  dl.combat.hs.mp = 5000; dl.combat.hs.maxMp = 5000;
+  for (let i = 0; i < 3 && !dl.combat.bound; i++) {
+    dl.combat.choice = { enemy: dl.enemies[0], skillId: 'mikuBlowKiss', continueSkill: () => {}, info: {} };
+    dl.combat.resolveChoice('deliberate');
+  }
+  assert.ok(dl.combat.bound, '3回わざと当たると、魅了されて拘束される');
+  assert.ok(dl.logs.some((l) => l.kind === 'deliberateCharmed'));
+}
+console.log('turns / sword / combo / deliberate: ok');
+
+// 最上位技：全39体に1つずつ。上位技が「改」＋レベルで使ってくる。特別な帯・演出・受けたあと
+{
+  const { ULTIMATES, ULTIMATE_BY_RACE } = await import('../src/data/ultimateSkills.js');
+  const { ENEMIES } = await import('../src/data/enemies.js');
+  const { SKILL_DEFS } = await import('../src/data/skills.js');
+  const { DEFEAT_SKILLS } = await import('../src/data/defeatSkills.js');
+  const { SKILL_STAGES } = await import('../src/data/skillStages.js');
+  assert.equal(ULTIMATES.length, ENEMIES.length, '全員に1つ');
+  for (const e of ENEMIES) {
+    const u = ULTIMATE_BY_RACE[e.id];
+    assert.ok(u, e.id);
+    assert.ok(SKILL_DEFS[u.id]?.ultimate && DEFEAT_SKILLS[u.id]?.name && SKILL_STAGES[u.id] && B.skills[u.id], u.id);
+  }
+  assert.equal(new Set(ULTIMATES.map((u) => u.name)).size, ULTIMATES.length, '名前はすべて違う');
+  const t = setup([['kitten', 6, 5]]);
+  const e = t.enemies[0];
+  e.advancedSkill = 'kittenFullTemptation';
+  e.advancedSkillUnlocked = true;
+  assert.equal(t.combat.ultimateReady(e), false, 'はじめは使わない');
+  const { evoState } = await import('../src/battle/skillEvolution.js');
+  evoState(t.save.persistent, 'kitten', 'kittenFullTemptation').evolved = true;
+  e.level = B.ultimate.minLevel - 1;
+  assert.equal(t.combat.ultimateReady(e), false, 'レベルが足りない');
+  e.level = B.ultimate.minLevel;
+  assert.equal(t.combat.ultimateReady(e), true, '上位技・改＋レベルで使う');
+  assert.ok(t.logs.some((l) => l.kind === 'ultimateUnlocked'));
+  // 使う：特別な帯・吸われる・受けたあと魅了
+  const names = [];
+  t.combat.on('skillName', (x) => names.push(x));
+  t.combat.hs.mp = 5000; t.combat.hs.maxMp = 5000;
+  withRandom(0.99, () => t.combat.useSkill(e, 'ult_kitten', { choiceResolved: true }));
+  finish(t.combat);
+  assert.ok(names.some((x) => x.ultimate && x.title.includes('永遠支配')), '最上位技の帯');
+  assert.ok(t.combat.hs.mp < 5000, '吸われる');
+  assert.ok(t.combat.conditions.has('charmed') || t.combat.bound, '受けたあと、魅了か拘束');
+  // 上位技は使うと「改」になる
+  const a = setup([['kitten', 6, 5]]);
+  for (let i = 0; i < B.ultimate.advancedEvolveUses + 1; i++) { a.combat.hs.mp = a.combat.hs.maxMp = 9999; withRandom(0.99, () => a.combat.useSkill(a.enemies[0], 'kittenFullTemptation', { choiceResolved: true })); finish(a.combat); }
+  const { isEvolved } = await import('../src/battle/skillEvolution.js');
+  assert.ok(isEvolved(a.save.persistent, 'kitten', 'kittenFullTemptation'), '上位技が改になる');
+}
+console.log('ultimate skills: ok');

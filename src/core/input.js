@@ -115,7 +115,12 @@ export class Input {
       this.pointer.rightDown = true;   // 拘束中の長押し：自分から押し付ける
       // 右クリック：その方向を向く（ターンは進まない）
       const q = this.mapPointer(e.clientX, e.clientY);
-      this.queue.push({ action: 'look', shift: false, repeat: false, source: 'pointer', x: q.x, y: q.y });
+      this.queue.push({ action: 'look', shift: e.shiftKey, repeat: false, source: 'pointer', x: q.x, y: q.y });
+      return;
+    }
+    if (e.button === 1) {
+      const q = this.mapPointer(e.clientX, e.clientY);
+      this.queue.push({ action: 'inspect', shift: false, repeat: false, source: 'pointer', x: q.x, y: q.y });
       return;
     }
     if (e.button !== 0) return;

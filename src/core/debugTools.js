@@ -101,6 +101,7 @@ export const DEBUG_ACTIONS = [
       d.touchHabit = { count: 0, stage: 0 };
       d.beggingHabit.stage = 0;
       d.allyTarget = { mage: 0, priest: 0 };
+      d.levelLeakHabit = { count: 0, stage: 0 };
       return '癖をすべて消した';
     }
   },
@@ -176,6 +177,7 @@ export const DEBUG_ACTIONS = [
       d.beggingHabit.stage = Math.min(value, H.beggingMax);
       d.allyTarget.mage = Math.min(value, H.allyTargetMax);
       d.allyTarget.priest = Math.min(value, H.allyTargetMax);
+      d.levelLeakHabit = { stage: Math.min(value, H.levelLeakMax), count: Math.min(value, H.levelLeakMax) * H.levelLeakPerStage };
       return `癖を ${value} 段にした（上限の範囲内）`;
     }
   },

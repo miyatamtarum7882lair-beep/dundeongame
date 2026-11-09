@@ -1,6 +1,7 @@
 // File: src/data/balance.js
 // すべての暫定値はここに集約する。コードへ直書きしない。値は読み取り専用。
 import { ENEMIES } from './enemies.js';
+import { ULTIMATE_SKILL_NUMS } from './ultimateSkills.js';
 function deepFreeze(obj) {
   for (const value of Object.values(obj)) {
     if (value && typeof value === 'object') deepFreeze(value);
@@ -413,7 +414,18 @@ export const B = deepFreeze({
     faceThisWay: { mpRate: 0.04, range: 4, windup: true, evade: 0.3, allyCharm: 10 },
     lookAwayQ: { mpRate: 0.08, range: 4, windup: true, evade: 0.25, allyCharm: 12 },
     noEscapeMaid: { hpRate: 0.1, mpRate: 0.04, range: 4, windup: true, evade: 0.3, allyCharm: 10 },
-    pinkEscort: { mpRate: 0.24, expRate: 0.06, range: 1, windup: true, allyCharm: 26 }
+    pinkEscort: { mpRate: 0.24, expRate: 0.06, range: 1, windup: true, allyCharm: 26 },
+    // ---- 最上位技（ultimateSkills.js）----
+    ...ULTIMATE_SKILL_NUMS
+  },
+  // 最上位技：上位技が「改」になり、その子のレベルが minLevel 以上で使ってくる
+  ultimate: {
+    minLevel: 50,
+    advancedEvolveUses: 3,  // 上位技は、これだけ使うと「改」になる
+    weightMul: 1.6,         // 使える技の中で、選ばれやすさ
+    cooldownTurns: 10,      // 同じ子が次に使えるまで
+    charmTurns: 2,          // 受けたあと「魅了」
+    bindChance: 0.45        // 受けたあと、そのまま抱きつかれて拘束される確率
   },
   // 後半10体の専用の仕組み（enemyTraits.js）
   traits: {
@@ -489,8 +501,10 @@ export const B = deepFreeze({
     majorFrom: 0.55
   },
   weapons: {
-    sword: { minRate: 0.08, maxRate: 0.55 },   // 与えるダメージの上限：敵の最大HPの 55%
-    fist: { minRate: 0.14, maxRate: 0.70, touchChance: 0.30 }   // 上限：敵の最大HPの 70%
+    // 剣：向いている方向の、正面と斜め前の 3 マスをまとめて斬る。拳：正面の 1 マス
+    //   comboRate：攻撃が当たったとき、もう一度自分のターンになる確率（チャームポイントに触れてしまったら止まる）
+    sword: { minRate: 0.08, maxRate: 0.55, comboRate: 0.10 },   // 与えるダメージの上限：敵の最大HPの 55%
+    fist: { minRate: 0.14, maxRate: 0.70, touchChance: 0.30, comboRate: 0.50 }   // 上限：敵の最大HPの 70%
   },
   damage: { minRate: 0.08, maxRate: 0.34 },
   resist: { floor: -80, floorMin: -60 },    // floorMin は記憶の祭壇での緩和後
@@ -732,6 +746,7 @@ export const B = deepFreeze({
   },
   // 見つめてしまう：マウスで敵の上にカーソルを乗せ続ける（gaze.js）
   gaze: {
+    graceSec: 3.0,        // カーソルを合わせてから、この秒数は見つめたことにならない（猶予）
     startSec: 1.5,        // この秒数見つめると「目が離せない」
     tickSec: 1.0,         // その後、この秒数ごとに蓄積デバフが進む
     gainPerTick: 0.25,    // 1回に進む量（その子の蓄積デバフ）
@@ -872,7 +887,14 @@ export const B = deepFreeze({
     maxResistAttrs: 5,
     condFill: 3,            // まわりの敵の蓄積デバフが、それぞれこれだけ溜まる
     forceGift: true,        // 負かした敵が、贈り物（呪いの装備）を着けさせる
-    tailSec: 2.6
+    tailSec: 2.6,
+    // 拘束されたまま、絶頂が終わるまで吸われ続ける（拘束していた子がいるとき）
+    bindShow: {
+      startDelaySec: 1.4,   // 「敗北……」のあと、抱きすくめられるまで
+      drainMul: 5.0,        // 吸われる量の倍率（ふだんの拘束・絶頂より大幅に多い）
+      durationMul: 1.5,     // 絶頂の長さ（ふだんの絶頂の秒数に掛ける）
+      condMul: 3.0          // 蓄積デバフの溜まり方
+    }
   },
   erosion: {
     limit: 100,
@@ -936,8 +958,13 @@ export const B = deepFreeze({
     fallMax: 5,
     touchMax: 5,
     touchPerStage: 3,
-    beggingMax: 3,
-    allyTargetMax: 5
+    beggingMax: 5,
+    allyTargetMax: 5,
+    // レベル漏れ癖：経験値を吸われてレベルが下がるたびに溜まる。levelLeakPerStage 回ごとに1段（最大5段）
+    //   1段ごとに、吸われる経験値が levelLeakExpPerStage ずつ増える
+    levelLeakMax: 5,
+    levelLeakPerStage: 3,
+    levelLeakExpPerStage: 0.06
   },
 
   // ---- 敵の学習（v6.6）----
@@ -1026,6 +1053,13 @@ export const B = deepFreeze({
     wanderChance: 0.5,
     allies: ['priest']
   },
+  // 接敵したら、自分のターンと敵のターンをはっきり分ける（連打の誤動作を防ぐ）
+  turn: {
+    engageRange: 2,         // 見えている敵がこのマス以内にいたら「接敵」
+    bannerSec: 0.9,         // 「自分のターン」の表示
+    inputLockSec: 0.4,      // 自分のターンになってから、この秒数の入力は受け付けない（連打の残りを捨てる）
+    comboMax: 3             // 連撃が続けて起こる上限
+  },
   explore: {
     moveSec: 0.12,
     tapWindowSec: 0.2,
@@ -1073,6 +1107,8 @@ export const B = deepFreeze({
   expPopup: { mergeSec: 0.25, smallRatio: 0.005, bigRatio: 0.5 },
   // 拘束中、拘束役がときどき特殊技（射程 1 の技だけ。遠距離の技は使わない）を使い、追加で吸う
   boundSpecial: {
+    // 遠距離の技も使う。そのときは「ゼロ距離」で放つ（ゼロ距離投げキッスなど）。zeroRangeMul はそのときの吸う量
+    zeroRangeMul: 1.3,
     chancePerSec: 0.035,     // 拘束役ひとりあたり、1秒ごとの確率（少なめ）
     cooldownSec: 14,         // 同じ子が次に使えるまで
     gapSec: 6,               // 拘束全体で、続けて使われない間
@@ -1097,6 +1133,7 @@ export const B = deepFreeze({
   },
   // 拘束中に、拘束役のチャームポイントへ自分から触れる（背後から抱きついている子には届かない）。デメリットしかない
   boundTouch: {
+    mashGuardSec: 0.6,       // もがいた直後（連打中）のクリックは、触れずにもがきとして数える
     cooldownSec: 0.9,        // 続けて触れられるまでの間
     mpRate: 0.05,            // 吸われる MP（× battle.mpDrainBase）
     expRate: 0.18,           // 吸われる経験値（× battle.expDrainBase）
@@ -1230,7 +1267,9 @@ export const B = deepFreeze({
     evolveManualAccept: 3,    // 自発的受容の累計で技が進化する回数
     evolveTimeoutAccept: 4,   // 時間切れ受容の累計で技が進化する回数
     // 離れた所からの誘惑を受け入れたとき：技が強く効き、自分から歩み寄ってそのまま拘束される
-    rangedAccept: { drainMul: 1.7, condMul: 1.6, bindDrainMul: 1.5, surrender: 0.35, stepSec: 0.22, maxSteps: 10 }
+    rangedAccept: { drainMul: 1.7, condMul: 1.6, bindDrainMul: 1.5, surrender: 0.35, stepSec: 0.22, maxSteps: 10 },
+    // わざと当たる（投げキッス・セクシーポーズのような、見とれて受けてしまう技）。その子は続けて使ってきて、3回続けると魅了されて拘束される
+    deliberate: { drainMul: 1.6, condMul: 2.4, chainSec: 1.3, captureAt: 3 }
   },
   buffs: {
     durationTurns: 20

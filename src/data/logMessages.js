@@ -271,6 +271,26 @@ export const LOG_KINDS = {
     mark: '♥', color: 'pink', importance: 'minor', se: null,
     text: '{name}に抱かれたまま、{skill}で吸われた（MP -{mp}・EXP -{exp}）'
   },
+  defeatBindShow: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '敗北……{names}に抱きすくめられたまま、絶頂が終わるまで吸われ続ける'
+  },
+  ultimateUnlocked: {
+    mark: '★', color: 'gold', importance: 'major', se: null,
+    text: '{name}が最上位技「{skill}」を会得した……'
+  },
+  heroCombo: {
+    mark: '★', color: 'gold', importance: 'minor', se: null,
+    text: '連撃発生！ もう一度動ける（{n}連撃）'
+  },
+  heroComboStop: {
+    mark: '♥', color: 'pink', importance: 'minor', se: null,
+    text: 'チャームポイントに触れてしまい、連撃が止まった'
+  },
+  deliberateCharmed: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '{name}の技に{n}回続けてわざと当たり、魅了されて動けなくなった'
+  },
   boundTouched: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: '拘束されたまま、{name}の{attr}に自分から触れてしまった（{n}回目）'
@@ -382,6 +402,10 @@ export const LOG_KINDS = {
   touchPenalty: {
     mark: '▼', color: 'purple', importance: 'minor', se: 'debuffDown',
     text: '{name}に触れてしまった…（{effect}）'
+  },
+  levelLeakUp: {
+    mark: '▼', color: 'purple', importance: 'major', se: 'debuffDown',
+    text: 'レベル漏れ癖が深まった…（{stage}段）経験値が漏れやすくなる'
   },
   touchHabitUp: {
     mark: '▼', color: 'purple', importance: 'major', se: 'debuffDown',

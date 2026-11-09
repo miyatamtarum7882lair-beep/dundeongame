@@ -35,7 +35,8 @@ export class BoundCharmView {
 
   updateHover(x, y) {
     const r = this.hitAt(x, y);
-    this.hover = r ? { unit: r.unit, touchable: this.canTouch(r.unit) } : null;
+    const t = r ? this.canTouch(r.unit) : null;
+    this.hover = r && t !== null ? { unit: r.unit, touchable: t } : null;
     return this.hover;
   }
 

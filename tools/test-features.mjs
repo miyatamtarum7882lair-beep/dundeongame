@@ -70,14 +70,16 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.ok(enemies[0].exp > enemyExp || enemies[0].level > 1, '拘束役が経験値を得る');
 }
 
-// 敵のレベルが一気に上がっても、ログは1回
+// 敵のレベルが上がっても、レベル上昇だけのログは流さない（ポップアップは大きめに1回）
 {
   const { combat, enemies, logs } = setup();
+  const pops = [];
+  combat.on('fx', (e) => { if (e.type === 'callout' && String(e.text).startsWith('Lv UP')) pops.push(e); });
   combat.gainDrainExperience(enemies[0], 5000);
-  const ups = logs.filter((l) => l.kind === 'enemyLevelUp');
-  assert.equal(ups.length, 1);
-  assert.ok(ups[0].gain > 1);
-  assert.equal(enemies[0].level, 1 + ups[0].gain);
+  assert.equal(logs.filter((l) => l.kind === 'enemyLevelUp').length, 0);
+  assert.ok(enemies[0].level > 2);
+  assert.equal(pops.length, 1);
+  assert.ok(pops[0].size >= 30, '大きめ');
 }
 
 // 敵どうしの絆：durationSec 秒で、能力上昇 → 負け癖の共有 → 完遂（ユナイト攻撃が使える）

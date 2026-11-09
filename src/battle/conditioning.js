@@ -220,11 +220,11 @@ export class HeroConditions {
       const v = this.value(id);
       const stage = this.stage(id);
       if (v <= 0 && stage <= 0) continue;
-      const stageText = stage >= 5 ? `・${STAGE5_NAMES[id] ?? 'V'}` : stage > 0 ? ` ${['', 'I', 'II', 'III', 'IV'][stage]}` : '';
+      const stageText = stage >= 5 ? '' : stage > 0 ? ` ${['', 'I', 'II', 'III', 'IV'][stage]}` : '';
       rows.push({
         id: `cond:${id}`,
         kind: 'state',
-        label: `${def.name}${stageText}`,
+        label: stage >= 5 ? `♥${STAGE5_NAMES[id] ?? def.name}` : `${def.name}${stageText}`,
         detail: v >= c.dangerAt ? '危険' : v >= c.onsetAt ? '発症' : v >= c.warnAt ? '前兆' : `${Math.floor(v)}/${c.max}`,
         ratio: Math.min(1, v / c.max),
         color: def.color

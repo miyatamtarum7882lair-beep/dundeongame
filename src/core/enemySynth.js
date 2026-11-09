@@ -30,6 +30,24 @@ export const ENEMY_SYNTH = {
     tone(rig, { type: 'triangle', f0: 70, f1: 45, start: 0.55, dur: 0.3, gain: 0.35, attack: 0.004 });
     tone(rig, { type: 'triangle', f0: 62, f1: 40, start: 0.78, dur: 0.35, gain: 0.3, attack: 0.004 });
   },
+  // 最上位技の構え：低いうねりがせり上がり、金色の鐘が重なっていく
+  ultimateCharge(rig) {
+    vib(rig, { type: 'sawtooth', f0: 55, f1: 110, dur: 1.4, gain: 0.09, attack: 0.5, vibHz: 6, vibDepth: 6 });
+    noise(rig, { filter: 'bandpass', f0: 300, f1: 2400, q: 1.2, dur: 1.3, gain: 0.14, attack: 0.9 });
+    [523, 659, 784, 1047].forEach((f, i) => chime(rig, { f, start: 0.3 + i * 0.22, dur: 1.0, gain: 0.06 }));
+    heartbeat(rig, { start: 0.2, gain: 0.4 });
+    heartbeat(rig, { start: 0.9, gain: 0.5 });
+  },
+  // 最上位技の発動：白い閃光の破裂、低い衝撃、甘い和音が長く尾を引く
+  ultimateBoom(rig) {
+    noise(rig, { filter: 'highpass', f0: 5000, f1: 1200, q: 0.8, dur: 0.25, gain: 0.25, attack: 0.002 });
+    tone(rig, { type: 'triangle', f0: 120, f1: 32, dur: 0.9, gain: 0.55, attack: 0.003 });
+    noise(rig, { filter: 'lowpass', f0: 1200, f1: 120, dur: 0.8, gain: 0.3, attack: 0.003 });
+    [659, 831, 988, 1319, 1661].forEach((f, i) => chime(rig, { f, start: 0.12 + i * 0.06, dur: 2.2, gain: 0.07 }));
+    vib(rig, { f0: 330, f1: 440, start: 0.3, dur: 1.8, gain: 0.07, attack: 0.4, vibHz: 5, vibDepth: 8 });
+    sparkle(rig, { start: 0.2, gain: 0.08 });
+    heartbeat(rig, { start: 0.6, gain: 0.6 });
+  },
   // 選択肢が出た（甘い膨らみと鼓動）
   choiceAppear(rig) {
     vib(rig, { f0: 330, f1: 440, dur: 0.7, gain: 0.08, attack: 0.25, vibHz: 5, vibDepth: 6 });

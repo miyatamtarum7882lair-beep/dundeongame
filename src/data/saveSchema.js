@@ -79,7 +79,8 @@ export const saveSchema = {
       fallHabit: { stage: 0 },
       touchHabit: { count: 0, stage: 0 },
       beggingHabit: { stage: 0 },
-      allyTarget: { mage: 0, priest: 0 }
+      allyTarget: { mage: 0, priest: 0 },
+      levelLeakHabit: { count: 0, stage: 0 }   // レベル漏れ癖（レベルが下がった回数）
     },
     resistances: { mouth: 0, bust: 0, hip: 0, foot: 0, hand: 0 },
     consumables: { soothingIncense: 0, purifyingDrop: 0, manaVial: 0, charmAmulet: 0, lurePerfume: 0 },

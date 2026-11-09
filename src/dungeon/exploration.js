@@ -328,7 +328,7 @@ export class Exploration extends Emitter {
   // ---- 入力 ----
   // events: input.drain() の結果のうち、探索用のもの。enabled が false のときは捨てる
   handleEvents(events, enabled) {
-    if (!enabled) {
+    if (!enabled || this.turnLockSec > 0) {
       this.buffer = null;
       return;
     }
@@ -350,7 +350,15 @@ export class Exploration extends Emitter {
         this.travel = null;
         const dx = Math.sign(ev.tx - this.hero.tx);
         const dy = Math.sign(ev.ty - this.hero.ty);
-        if (dx || dy) this.hero.setDir(dx, dy);   // 向きだけ変える。ターンは進まない
+        if (!dx && !dy) continue;
+        // 右クリック：まずその方向を向く。同じ方向にもう一度右クリックで、その向きへ攻撃（剣なら 3 マス）
+        const facing = this.faceArmed && this.hero.dir.dx === dx && this.hero.dir.dy === dy;
+        if (facing) {
+          this.buffer = { kind: 'attack', dx, dy, age: 0 };
+        } else {
+          this.hero.setDir(dx, dy);   // 向きだけ変える。ターンは進まない
+          this.faceArmed = true;
+        }
       }
       if (ev.source === 'key') this.travel = null;   // キーを押したら、自動の歩きは止める
     }
@@ -388,6 +396,15 @@ export class Exploration extends Emitter {
   update(dtSec, input, enabled) {
     const E = this.B.explore;
     this.time += dtSec;
+    this.turnBannerSec = Math.max(0, (this.turnBannerSec ?? 0) - dtSec);
+    if (this.turnLockSec > 0) {
+      // 自分のターンになった直後：連打の残りを捨てる
+      this.turnLockSec = Math.max(0, this.turnLockSec - dtSec);
+      this.buffer = null;
+      this.holdSec = 0;
+      this.camera.update(dtSec, this.heroFeet(), this.map);
+      return;
+    }
     this.busySec = Math.max(0, this.busySec - dtSec);
     this.bannerSec = Math.max(0, this.bannerSec - dtSec);
     for (const u of this.units) u.walkLinger = Math.max(0, u.walkLinger - dtSec);
@@ -423,6 +440,7 @@ export class Exploration extends Emitter {
       if (b.kind === 'wait') return this.doWait();
       if (b.kind === 'guard') return this.doGuard();
       if (b.kind === 'interact') return this.doInteract();
+      if (b.kind === 'attack') return this.doAttack(b.dx, b.dy);
       const vec = held.dx || held.dy ? held : b;   // 押したままなら、いまの押下状態を優先
       return this.doMove(vec.dx, vec.dy, held.shift || b.shift);
     }
@@ -522,12 +540,7 @@ export class Exploration extends Emitter {
       this.emit('merchant', other);
       return false;
     }
-    if (other && other.kind === 'enemy') {
-      this.beginTurn();
-      this.combat.heroAttack(other);
-      this.endHeroAction(null);
-      return true;
-    }
+    if (other && other.kind === 'enemy') return this.doAttack(dx, dy);
 
     this.beginTurn();
     let swapped = null;
@@ -543,6 +556,47 @@ export class Exploration extends Emitter {
       this.combat.triggerTrap(trap);
     }
     this.endHeroAction(swapped);
+    return true;
+  }
+
+  // その向きへ攻撃する（剣は正面と斜め前の 3 マス、拳は正面）。誰もいなければ向くだけ
+  doAttack(dx, dy) {
+    const hero = this.hero;
+    hero.setDir(dx, dy);
+    this.faceArmed = false;
+    const hasTarget = this.combat.attackTiles(dx, dy).some((t) => this.unitAt(t.tx, t.ty)?.kind === 'enemy');
+    if (!hasTarget) return false;
+    this.beginTurn();
+    const r = this.combat.heroAttackDir(dx, dy);
+    if (r.combo) {
+      // 連撃：敵は動かず、もう一度自分のターン
+      this.turnCount += 1;
+      this.refresh();
+      this.busyTotal = this.B.explore.combatSec;
+      this.busySec = this.busyTotal;
+      this.startHeroTurn(true, '連撃！ もう一度');
+      return true;
+    }
+    this.endHeroAction(null);
+    return true;
+  }
+
+  // 接敵しているか：見えている敵が近くにいる
+  engaged() {
+    const R = this.B.turn.engageRange;
+    return this.units.some((u) => u.kind === 'enemy' && this.map.isVisible(u.tx, u.ty) && chebyshev(u.tx, u.ty, this.hero.tx, this.hero.ty) <= R);
+  }
+
+  // 自分のターンが来た：接敵中（または強制）なら表示して、直後の入力（連打の残り）を捨てる
+  startHeroTurn(force = false, label = '自分のターン') {
+    if (!force && !this.engaged()) return false;
+    this.turnLockSec = this.B.turn.inputLockSec;
+    this.turnBannerSec = this.B.turn.bannerSec;
+    this.turnLabel = label;
+    this.buffer = null;
+    this.travel = null;
+    this.faceArmed = false;
+    this.emit('heroTurn', { label, force });
     return true;
   }
 
@@ -585,7 +639,7 @@ export class Exploration extends Emitter {
   // 拘束中の1ターン（B.bound.tickSec ごと）。仲間が動き、状態異常やバフのターンが進む。
   // 敵の移動は boundMove が、もっと短い間隔で受け持つ
   boundTick() {
-    if (!this.combat.bound || this.enemyPhase) return;
+    if (!this.combat.bound || this.enemyPhase || this.combat.bound.defeatShow) return;
     for (const u of this.units) if (u.kind !== 'enemy') u.beginTurn();
     this.combat.beginTurn();
     this.alliesAct(null);
@@ -608,6 +662,7 @@ export class Exploration extends Emitter {
   }
 
   beginTurn() {
+    this.faceArmed = false;
     // 見せつけの誘いが出ているのに、触れずに別の行動をした：断った扱い
     if (this.onBeginTurn) this.onBeginTurn();
     for (const u of this.units) u.beginTurn();
@@ -633,6 +688,10 @@ export class Exploration extends Emitter {
 
     if (this.combat.defeated) this.handleDefeat();
     this.emit('heroTurnDone');
+    if (!this.combat.bound && !this.combat.defeated) {
+      this.combat.comboChain = 0;
+      this.startHeroTurn(false);
+    }
   }
 
   // 歩数地図を使って、主人公へ1歩近づく。動けたら true
@@ -829,8 +888,7 @@ export class Exploration extends Emitter {
   handleDefeat() {
     if (this.defeatSeq) return;
     this.defeatSeq = true;
-    const sec = this.combat.defeatHarvest();
-    this.combat.later(sec, () => {
+    this.combat.defeatHarvest(() => {
       this.combat.finalizeDefeat();
       this.defeatSeq = false;
       if (this.arena) {

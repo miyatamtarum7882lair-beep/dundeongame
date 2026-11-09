@@ -145,13 +145,18 @@ const charmTouch = new CharmTouchView({
   getChain: () => save.currentRun.inviteChain ?? 0,
   B
 });
+const gazeHover = { unit: null, sec: 0 };
+let lastStruggleAt = -Infinity;
 function updateGazeAndTouch(dt) {
   const p = input.pointer;
   const enabled = !titleActive && !clock.paused && !recapView.active() && !enemyChoiceView.active()
     && eventState.state === 'NONE' && timeMode.mode === 'TURN' && !combat.defeated;
   const overPanel = enabled && p.overCanvas && charmTouch.contains(p.x, p.y);
-  // 一枚絵を見ている間も、その子を見つめ続けている
-  const gazed = overPanel ? charmTouch.unit : gazedEnemy();
+  // 一枚絵を見ている間も、その子を見つめ続けている。カーソルを合わせてから graceSec 秒は、まだ見つめていない（猶予）
+  const hovered = overPanel ? charmTouch.unit : gazedEnemy();
+  if (hovered !== gazeHover.unit) { gazeHover.unit = hovered; gazeHover.sec = 0; }
+  else if (hovered && dt > 0) gazeHover.sec += dt;
+  const gazed = hovered && (overPanel || gazeHover.sec >= B.gaze.graceSec) ? hovered : null;
   combat.gaze.update(dt, gazed);
   const target = combat.gaze.target;
   const enemyScreen = target ? battleFx.toScreen(combat.body(target).x, combat.body(target).y) : null;
@@ -253,7 +258,11 @@ const skillHud = new SkillHud({
   getSettings: () => save.settings,
   toScreen: (x, y) => battleFx.toScreen(x, y)
 });
-combat.on('skillName', (info) => skillHud.show(info));
+combat.on('skillName', (info) => {
+  skillHud.show(info);
+  // 最上位技：帯に、その子の一枚絵を出す
+  if (info.ultimate && info.raceId) void loadEnemyPortrait(info.raceId).then((img) => skillHud.setPortrait(info.raceId, img)).catch(() => {});
+});
 combat.on('skillFlash', (info) => skillHud.flash(info));
 exploration.on('heroTurnDone', () => {
   if (!combat.bound && timeMode.mode === 'TURN') {
@@ -312,7 +321,7 @@ const boundCharm = new BoundCharmView({
   loadPortrait: loadEnemyPortrait,
   getHero: () => exploration.hero
 });
-boundCharm.canTouch = (u) => combat.boundTouchReachable(u);
+boundCharm.canTouch = (u) => (combat.bound?.defeatShow ? null : combat.boundTouchReachable(u));
 boundCharm.getSoft = (u, attr) => {
   const v = getSoftness(u.speciesId, attr, B, save.persistent);
   return { hearts: softHearts(v, B), melting: softnessTier(v, B) === 'melting' };
@@ -592,7 +601,8 @@ combat.on('boundChanged', ({ binders }) => {
     console.error('拘束画像の読み込みに失敗しました', error);
   });
 });
-combat.on('boundEnd', () => {
+combat.on('boundEnd', ({ defeated } = {}) => {
+  if (!defeated) exploration.startHeroTurn(true);
   bgm.play('explore');
   boundCharm.clear();
   if (timeMode.mode === 'BOUND') timeMode.leave();
@@ -1062,14 +1072,14 @@ function handleInput() {
     if (clock.paused) continue;
     if (timeMode.mode === 'BOUND') {
       // 拘束役のチャームポイントの上をクリック：触れてしまう（その1回は連打に数えない）。背後の子には届かない
-      if (ev.action === 'click' && combat.bound) {
+      if (ev.action === 'click' && combat.bound && clock.time - lastStruggleAt > B.boundTouch.mashGuardSec) {
         const hit = boundCharm.hitAt(ev.x, ev.y);
-        if (hit) {
-          combat.boundTouch(hit.unit);
-          clickUsed = true;
-        }
+        if (hit && combat.boundTouch(hit.unit)) clickUsed = true;
       }
-      if (!exploration.phaseBusy() && ev.action === 'struggle' && !clickUsed) combat.struggle();
+      if (!exploration.phaseBusy() && ev.action === 'struggle' && !clickUsed) {
+        combat.struggle();
+        lastStruggleAt = clock.time;
+      }
       continue;
     }
     // おかわりの誘いの答えをクリック
@@ -1092,13 +1102,12 @@ function handleInput() {
       }
       continue;
     }
-    if (ev.action === 'look') {
+    // 敵を調べる：Shift＋右クリック・中クリック・V キー（向きは変えない）
+    if ((ev.action === 'look' && ev.shift) || ev.action === 'inspect') {
       const t = tileAtPointer(ev.x, ev.y);
       const u = exploration.unitAt(t.tx, t.ty);
-      if (u?.kind === 'enemy' && exploration.map.isVisible(u.tx, u.ty)) {
-        inspectEnemy(u);
-        continue;
-      }
+      if (u?.kind === 'enemy' && exploration.map.isVisible(u.tx, u.ty)) inspectEnemy(u);
+      continue;
     }
     if (ev.action === 'click' || ev.action === 'look') {
       const tile = tileAtPointer(ev.x, ev.y);
@@ -1646,6 +1655,64 @@ function tileAtPointer(x, y) {
   return { tx: Math.floor((x - o.x) / T), ty: Math.floor((y - o.y) / T) };
 }
 
+// 自分のターン（接敵中）：いま攻撃できるマスを緑で示す（剣は正面と斜め前の 3 マス、拳は正面）
+function drawAttackTiles(g) {
+  if (titleActive || !canExplore() || exploration.phaseBusy() || combat.bound || combat.defeated) return;
+  if (!exploration.engaged()) return;
+  const hero = exploration.hero;
+  const T = B.tile.size;
+  const tiles = combat.attackTiles(hero.dir.dx, hero.dir.dy);
+  const pulse = 0.5 + 0.5 * Math.sin(clock.time * 5);
+  g.save();
+  for (const t of tiles) {
+    if (!exploration.map.isWalkable(t.tx, t.ty) && !exploration.unitAt(t.tx, t.ty)) continue;
+    const u = exploration.unitAt(t.tx, t.ty);
+    const foe = u?.kind === 'enemy';
+    const s = battleFx.toScreen(t.tx * T, t.ty * T);
+    g.globalAlpha = foe ? 0.32 + 0.18 * pulse : 0.16;
+    g.fillStyle = foe ? '#4dff88' : '#7dffaa';
+    g.beginPath();
+    g.roundRect(s.x + 4, s.y + 4, T - 8, T - 8, 8);
+    g.fill();
+    g.globalAlpha = foe ? 0.9 : 0.45;
+    g.lineWidth = foe ? 2.5 : 1.5;
+    g.strokeStyle = '#3dff7a';
+    g.stroke();
+  }
+  g.restore();
+}
+
+// 「自分のターン」「連撃！」の表示
+function drawTurnBanner(g) {
+  const sec = exploration.turnBannerSec ?? 0;
+  if (sec <= 0 || titleActive) return;
+  const total = B.turn.bannerSec;
+  const t = 1 - sec / total;
+  const a = Math.min(1, t / 0.15, sec / 0.25);
+  const { logicalWidth: lw } = B.render;
+  const y = 150;
+  const combo = (exploration.turnLabel ?? '').startsWith('連撃');
+  g.save();
+  g.globalAlpha = a;
+  const grad = g.createLinearGradient(0, y - 26, 0, y + 26);
+  grad.addColorStop(0, combo ? 'rgba(90, 60, 0, 0)' : 'rgba(0, 60, 30, 0)');
+  grad.addColorStop(0.5, combo ? 'rgba(90, 60, 0, 0.75)' : 'rgba(0, 60, 30, 0.75)');
+  grad.addColorStop(1, combo ? 'rgba(90, 60, 0, 0)' : 'rgba(0, 60, 30, 0)');
+  g.fillStyle = grad;
+  g.fillRect(0, y - 26, lw, 52);
+  g.font = `900 ${30 + 6 * Math.max(0, 1 - t * 4)}px ${B.ui.fontFamily}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineJoin = 'round';
+  g.lineWidth = 6;
+  g.strokeStyle = 'rgba(0, 20, 10, 0.9)';
+  const text = exploration.turnLabel ?? '自分のターン';
+  g.strokeText(text, lw / 2, y);
+  g.fillStyle = combo ? '#ffe066' : '#7dffaa';
+  g.fillText(text, lw / 2, y);
+  g.restore();
+}
+
 // マウスの下のマスを、ハートの枠で示す（敵なら攻撃、行商ちゃんなら話す、遠くなら歩く）
 function drawPointerTile(g) {
   if (titleActive || !canExplore() || exploration.phaseBusy()) return;
@@ -1665,7 +1732,7 @@ function drawPointerTile(g) {
   let color = '#ffd6ec';
   if (self) label = exploration.onStairs ? '階段を降りる' : '足踏み';
   else if (unit?.kind === 'enemy') {
-    label = combat.gaze.locked && combat.gaze.target === unit ? '目が離せない……' : `${d === 1 ? '攻撃' : '近づく'}（右クリックで調べる）`;
+    label = combat.gaze.locked && combat.gaze.target === unit ? '目が離せない……' : `${d === 1 ? '攻撃' : '近づく'}（Shift＋右クリックで調べる）`;
     color = PINK_HOVER;
     drawGazeRing(g, unit);
   }
@@ -1913,6 +1980,7 @@ function render() {
   pairView.draw(gHires, (u) => combat.theme(u), (pr) => combat.bonds.progress(pr), (pr) => combat.bonds.remainingSec(pr));
   drawNpcLabels(gHires);
   drawDrainAuras(gHires);
+  drawAttackTiles(gHires);
   drawPointerTile(gHires);
   charmTouch.draw(gHires, (u) => combat.theme(u), (attr) => ATTRS[attr]?.label ?? '', B.ui.fontFamily);
   battleFx.drawWorld(gHires);
@@ -1940,6 +2008,7 @@ function render() {
   drawPartyPanel(gHires, exploration, B);
   crest.draw(gHires, B.ui.fontFamily);
   skillHud.drawBanner(gHires);
+  drawTurnBanner(gHires);
   flashbackFx.drawOverlay(gHires);
   const minimapBottom = 16 + exploration.map.h * B.explore.minimapScale + 24;
   drawDebuffPanel(gHires, save.persistent, B, {

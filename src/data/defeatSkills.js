@@ -4,6 +4,7 @@ import { WAVE1_SKILL_NAMES } from './skillsWave1.js';
 import { WAVE2_SKILL_NAMES } from './skillsWave2.js';
 import { WAVE3_SKILL_NAMES } from './skillsWave3.js';
 import { WAVE4_SKILL_NAMES } from './skillsWave4.js';
+import { ULTIMATE_SKILL_NAMES } from './ultimateSkills.js';
 
 export const DEFEAT_SKILLS = {
   normalAttack: { name: '通常攻撃', kind: 'basic' },
@@ -44,5 +45,6 @@ export const DEFEAT_SKILLS = {
   ...WAVE1_SKILL_NAMES,
   ...WAVE2_SKILL_NAMES,
   ...WAVE3_SKILL_NAMES,
-  ...WAVE4_SKILL_NAMES
+  ...WAVE4_SKILL_NAMES,
+  ...ULTIMATE_SKILL_NAMES
 };

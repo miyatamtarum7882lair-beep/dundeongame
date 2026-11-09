@@ -1,7 +1,16 @@
 // 永続デバフの欄。負け癖（敵ごと）と耐性は、図鑑・メニューで確認する
-import { CONDITIONS, condStageLabel } from '../data/conditioning.js';
+import { CONDITIONS, STAGE5_NAMES } from '../data/conditioning.js';
 
 const ALLY_NAMES = { mage: '魔法使い', priest: '僧侶' };
+// 汎用デバフの 5 段階目（最終段階）の特別な名前
+export const HABIT_STAGE5_NAMES = {
+  fall: '腰砕けの常習',
+  touch: '触れずにいられない手',
+  beg: '命乞いの常連',
+  ally_mage: '魔法使いを差し出す癖',
+  ally_priest: '僧侶を差し出す癖',
+  levelLeak: '零れ続ける経験'
+};
 const DEEPEN_SEC = 2.4;
 const deepened = new Map();   // デバフID → 深まった時刻（clock.time）
 
@@ -25,23 +34,28 @@ export function collectDebuffs(persistent, B) {
   const d = persistent.debuffs;
   const H = B.habit;
   const list = [];
-  const push = (id, label, ratio) => {
-    if (ratio > 0) list.push({ id, label, strength: Math.min(1, ratio) });
+  // stage / max：ハートを重ねて、何段階までいったか見せる。最終段階（5）は特別な表示
+  const push = (id, label, stage, max) => {
+    if (!(stage > 0)) return;
+    const final = stage >= 5 && stage >= max;
+    const name = final && HABIT_STAGE5_NAMES[id] ? HABIT_STAGE5_NAMES[id] : label;
+    list.push({ id, label: name, stage, max, final, strength: Math.min(1, stage / max) });
   };
 
   // 敵ごとの負け癖は図鑑・回想部屋で、属性の耐性はメニューの「ステータス」で確認する（この欄には出さない）
-  push('fall', '転倒癖', d.fallHabit.stage / H.fallMax);
-  push('touch', '接触の記憶', d.touchHabit.stage / H.touchMax);
-  push('beg', '命乞い癖', d.beggingHabit.stage / H.beggingMax);
+  push('fall', '転倒癖', d.fallHabit.stage, H.fallMax);
+  push('touch', '接触の記憶', d.touchHabit.stage, H.touchMax);
+  push('beg', '命乞い癖', d.beggingHabit.stage, H.beggingMax);
+  push('levelLeak', 'レベル漏れ癖', d.levelLeakHabit?.stage ?? 0, H.levelLeakMax);
   for (const [id, stage] of Object.entries(d.allyTarget)) {
-    push(`ally_${id}`, `${ALLY_NAMES[id] ?? id}狙われ癖`, stage / H.allyTargetMax);
+    push(`ally_${id}`, `${ALLY_NAMES[id] ?? id}狙われ癖`, stage, H.allyTargetMax);
   }
   // 蓄積デバフの永続段階（I〜V。V はその子ならではの名前）
   for (const [id, st] of Object.entries(persistent.conditioning ?? {})) {
     if (!CONDITIONS[id] || !(st?.stage > 0)) continue;
-    push(`cond:${id}`, st.stage >= 5 ? `♥${condStageLabel(id, st.stage)}` : condStageLabel(id, st.stage), st.stage / B.conditioning.maxStage);
+    push(`cond:${id}`, st.stage >= 5 ? (STAGE5_NAMES[id] ?? CONDITIONS[id].name) : CONDITIONS[id].name, st.stage, B.conditioning.maxStage);
   }
-  return list.sort((a, b) => b.strength - a.strength).slice(0, B.debuffPanel.maxRows);
+  return list.sort((a, b) => (b.final - a.final) || (b.strength - a.strength)).slice(0, B.debuffPanel.maxRows);
 }
 
 function roundedRect(g, x, y, w, h, r) {
@@ -83,6 +97,23 @@ function drawHeart(g, x, y, size, color) {
   g.shadowBlur = 0;
   g.strokeStyle = 'rgba(255, 235, 248, 0.68)';
   g.lineWidth = 0.8;
+  g.stroke();
+  g.restore();
+}
+
+function drawHeartOutline(g, x, y, size, color) {
+  g.save();
+  g.translate(x, y);
+  g.scale(size / 18, size / 18);
+  g.beginPath();
+  g.moveTo(0, 7);
+  g.bezierCurveTo(-2, 5, -9, 0, -9, -4);
+  g.bezierCurveTo(-9, -10, -2, -11, 0, -5);
+  g.bezierCurveTo(2, -11, 9, -10, 9, -4);
+  g.bezierCurveTo(9, 0, 2, 5, 0, 7);
+  g.closePath();
+  g.strokeStyle = color;
+  g.lineWidth = 1.6;
   g.stroke();
   g.restore();
 }
@@ -144,10 +175,29 @@ function drawChip(g, item, x, y, cfg, index, font, time, animate) {
       g.fill();
     }
   }
+  // 最終段階（V）：濃い紅に、金色がかった光の縁と、流れる照り。外へ小さなハートが立ちのぼる
+  if (item.final) {
+    const pulse = 0.5 + 0.5 * Math.sin(t * 3 + index);
+    g.save();
+    g.shadowColor = `rgba(255, 200, 120, ${(0.5 + 0.4 * pulse).toFixed(2)})`;
+    g.shadowBlur = 12 + 10 * pulse;
+    roundedRect(g, x - 2, y - 2, w + 4, h + 4, 8);
+    g.lineWidth = 2;
+    g.strokeStyle = `rgba(255, 214, 150, ${(0.7 + 0.3 * pulse).toFixed(2)})`;
+    g.stroke();
+    g.restore();
+    for (let i = 0; i < 3; i += 1) {
+      const ph = (t * 0.6 + i / 3 + index * 0.13) % 1;
+      g.save();
+      g.globalAlpha = 0.7 * (1 - ph);
+      drawHeart(g, x + 14 + ((i * 47 + index * 23) % Math.max(1, w - 28)), y - ph * 14, 7 + 3 * (1 - ph), '#ffb3d9');
+      g.restore();
+    }
+  }
   // 本体。軽い：ほぼ透明 → 重い：濃い紅のゼリー
   const fillA = 0.08 + 0.82 * ease;
-  const top = mixHex('#ff9cd0', '#e0007a', ease);
-  const bottom = mixHex('#ff7ab8', '#7a0040', ease);
+  const top = item.final ? '#c2006b' : mixHex('#ff9cd0', '#e0007a', ease);
+  const bottom = item.final ? '#3d0024' : mixHex('#ff7ab8', '#7a0040', ease);
   g.shadowColor = `rgba(255, 0, 140, ${(0.15 + 0.55 * ease).toFixed(2)})`;
   g.shadowBlur = 2 + 14 * ease;
   const gradient = g.createLinearGradient(x, y, x, y + h);
@@ -194,15 +244,41 @@ function drawChip(g, item, x, y, cfg, index, font, time, animate) {
   g.lineTo(x + w - 8, y + 2);
   g.stroke();
 
-  // ハート。重いほど増え、脈打つ
-  g.globalAlpha = 0.5 + 0.5 * ease;
-  const heartCount = Math.max(1, Math.min(3, Math.ceil(s * 3)));
-  const hs = Math.min(15, h * 0.48);
-  const heartsX = x + w - 10 - (heartCount - 1) * (hs + 2);
-  const heartColor = mixHex('#ffd6ec', '#ffc9ed', ease);
-  for (let i = 0; i < heartCount; i += 1) {
-    const beat = 1 + (s > 0.5 ? 0.12 * Math.max(0, Math.sin(t * 5 + i)) : 0);
-    drawHeart(g, heartsX + i * (hs + 2), y + h / 2 + 1, hs * beat, heartColor);
+  // ハート：段階の数だけ、少しずつ重ねて並べる（まだの段階は薄い輪郭）。何段階までいったかが分かる
+  const max = Math.max(1, item.max ?? 5);
+  const stage = Math.min(max, item.stage ?? Math.ceil(s * max));
+  const hs = Math.min(14, h * 0.46);
+  const step = hs * 0.58;
+  const heartsW = hs + (max - 1) * step;
+  const heartsX = x + w - 8 - heartsW + hs / 2;
+  for (let i = 0; i < max; i += 1) {
+    const hx = heartsX + i * step;
+    const hy = y + h / 2 + 1;
+    if (i >= stage) {
+      drawHeartOutline(g, hx, hy, hs * 0.9, 'rgba(255, 214, 236, 0.45)');
+      continue;
+    }
+    const beat = 1 + (item.final ? 0.16 * Math.max(0, Math.sin(t * 4 - i * 0.6)) : s > 0.5 ? 0.1 * Math.max(0, Math.sin(t * 5 + i)) : 0);
+    g.globalAlpha = 0.65 + 0.35 * ease;
+    const col = item.final ? (i === max - 1 ? '#ffffff' : mixHex('#ff2d86', '#b0005a', i / max)) : mixHex('#ffd6ec', '#ff6fb5', (i + 1) / max);
+    drawHeart(g, hx, hy, hs * beat, col);
+  }
+  const heartCount = max;
+
+  // 最終段階：斜めの照りが、ゆっくり流れる
+  if (item.final) {
+    g.save();
+    roundedRect(g, x, y, w, h, 6);
+    g.clip();
+    const sx = x - 40 + ((t * 60 + index * 37) % (w + 80));
+    const sheen = g.createLinearGradient(sx - 24, y, sx + 24, y + h);
+    sheen.addColorStop(0, 'rgba(255, 230, 200, 0)');
+    sheen.addColorStop(0.5, 'rgba(255, 230, 200, 0.45)');
+    sheen.addColorStop(1, 'rgba(255, 230, 200, 0)');
+    g.globalAlpha = 1;
+    g.fillStyle = sheen;
+    g.fillRect(x, y, w, h);
+    g.restore();
   }
 
   // 深まった瞬間の白い照り
@@ -218,12 +294,12 @@ function drawChip(g, item, x, y, cfg, index, font, time, animate) {
   g.font = `bold ${Math.round(Math.min(14, h * 0.5))}px ${font}`;
   g.textAlign = 'left';
   g.textBaseline = 'middle';
-  const label = fitLabel(g, item.label, w - 16 - heartCount * (hs + 2));
+  const label = fitLabel(g, item.label, w - 14 - heartsW);
   g.lineJoin = 'round';
   g.lineWidth = 3;
   g.strokeStyle = s < 0.5 ? 'rgba(40, 6, 28, 0.85)' : 'rgba(90, 0, 50, 0.8)';
   g.strokeText(label, x + 6, y + h / 2);
-  g.fillStyle = s < 0.5 ? mixHex('#ffe3f2', '#ffc2e0', ease) : '#fff0fa';
+  g.fillStyle = item.final ? '#ffe6c4' : s < 0.5 ? mixHex('#ffe3f2', '#ffc2e0', ease) : '#fff0fa';
   g.fillText(label, x + 6, y + h / 2);
   g.restore();
 }

@@ -408,6 +408,14 @@ export function openGameMenu(o) {
       button('種族Lv ＋', () => { p.enemyLevels[id] = (p.enemyLevels[id] ?? 0) + 1; after('種族のレベルを上げた'); }, { small: true }),
       button('全技を進化', () => { for (const [sid] of all) evoState(p, id, sid).evolved = true; after('すべての技を進化させた'); }, { small: true }),
       button('進化を戻す', () => { for (const [sid] of all) evoState(p, id, sid).evolved = false; after('進化を戻した'); }, { small: true }),
+      button('最上位技を解放', () => {
+        p.learnedSkills[id] ??= [];
+        if (def.advancedSkill && !p.learnedSkills[id].includes(def.advancedSkill)) p.learnedSkills[id].push(def.advancedSkill);
+        if (def.advancedSkill) evoState(p, id, def.advancedSkill).evolved = true;
+        p.enemyLevels ??= {};
+        p.enemyLevels[id] = Math.max(p.enemyLevels[id] ?? 0, B.ultimate.minLevel);
+        after('最上位技を使えるようにした（上位技・改＋レベル）');
+      }, { small: true }),
       button('上位技を習得', () => {
         p.learnedSkills[id] ??= [];
         if (def.advancedSkill && !p.learnedSkills[id].includes(def.advancedSkill)) p.learnedSkills[id].push(def.advancedSkill);

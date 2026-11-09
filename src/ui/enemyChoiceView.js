@@ -107,6 +107,7 @@ export class EnemyChoiceView {
       if (!this.current || this.current.answer) return;
       if (event.key === '1' || event.key === 'ArrowLeft') this.choose('resist');
       else if (event.key === '2' || event.key === 'ArrowRight') this.choose('accept');
+      else if (event.key === '3' && this.current.deliberate) this.choose('deliberate');
       else return;
       event.preventDefault();
     });
@@ -116,7 +117,7 @@ export class EnemyChoiceView {
     return Boolean(this.current);
   }
 
-  show({ enemyId, name, skillName, choice, theme = null }) {
+  show({ enemyId, name, skillName, choice, theme = null, notes = null, deliberate = null }) {
     this.clear();
     ensureStyles();
     const main = theme?.main ?? '#ff7ac0';
@@ -209,8 +210,15 @@ export class EnemyChoiceView {
       boxSizing: 'border-box', background: 'rgba(12, 6, 22, .5)', backdropFilter: 'blur(6px)',
       transform: 'translateY(40px)', opacity: '0', transition: 'transform .5s cubic-bezier(.2,1.3,.4,1) .15s, opacity .4s ease .15s'
     });
-    const makeButton = (label, answer) => {
-      const button = el('button', label);
+    const makeButton = (label, answer, note = '') => {
+      const button = el('button', '');
+      const title = el('div', label);
+      button.append(title);
+      if (note) {
+        const sub = el('div', note);
+        style(sub, { marginTop: '5px', font: `600 clamp(11px, 1.5vw, 13px) ${this.fontFamily}`, lineHeight: '1.35', opacity: '.92', whiteSpace: 'normal' });
+        button.append(sub);
+      }
       button.type = 'button';
       button.className = `ecv-btn ${answer === 'resist' ? 'ecv-resist' : 'ecv-accept'}`;
       style(button, {
@@ -226,7 +234,18 @@ export class EnemyChoiceView {
       button.addEventListener('click', () => this.choose(answer));
       return button;
     };
-    buttons.append(makeButton(`1  ${choice.resistLabel}`, 'resist'), makeButton(`2  ♥ ${choice.acceptLabel}`, 'accept'));
+    buttons.append(makeButton(`1  ${choice.resistLabel}`, 'resist', notes?.resist ?? ''), makeButton(`2  ♥ ${choice.acceptLabel}`, 'accept', notes?.accept ?? ''));
+    if (deliberate) {
+      const d = makeButton(`3  ♥♥ ${deliberate}`, 'deliberate', notes?.deliberate ?? '');
+      d.style.background = 'linear-gradient(180deg, #ff2d86, #7a0040)';
+      buttons.append(d);
+    }
+    // どんな技か・答えないとどうなるか
+    if (notes) {
+      const info = el('div', `技：${notes.skill}　／　${notes.timeout}`);
+      style(info, { width: '100%', textAlign: 'center', color: '#ffd6ec', font: `600 clamp(11px, 1.5vw, 13px) ${this.fontFamily}`, lineHeight: '1.4' });
+      buttons.prepend(info);
+    }
     foreground.append(speech, buttons);
     root.append(portrait, shade, fx, foreground);
     document.body.append(root);
@@ -235,7 +254,7 @@ export class EnemyChoiceView {
       root, portrait, fx, line, timer, timerFill, timerHeart, buttons, speech, name, image: null, choice,
       main, glow, elapsed: 0, answer: null, replyLeft: 0, answerAge: 0,
       fullText: `「${choice.intro}」`, typed: 0,
-      particles: [], spawnAcc: 0, beatAt: 0.35, beatAge: 9, warned: false
+      particles: [], spawnAcc: 0, beatAt: 0.35, beatAge: 9, warned: false, deliberate: Boolean(deliberate)
     };
     this.current = entry;
     requestAnimationFrame(() => {
