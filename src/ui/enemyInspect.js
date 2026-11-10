@@ -11,6 +11,7 @@ import { buildSoftnessList, softCrit, softnessEffects, softHearts } from '../bat
 import { softHeartsEl } from './softHearts.js';
 import { getMarkScore, markTier, MARK_TIER_NAMES } from '../battle/learning.js';
 import { memoryLines } from '../battle/enemyMemory.js';
+import { edgeMasteryText, edgeLevelOf } from '../battle/edgeMastery.js';
 import { isEvolved } from '../battle/skillEvolution.js';
 import { PERKS, perkText } from '../battle/enemyPerks.js';
 import { enemyLevelDrainMul } from '../battle/drainLevel.js';
@@ -120,6 +121,7 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
   row(info, 'この子への負け癖', lose ? `${lose} / ${B.habit.loseMax} 段` : 'なし', lose ? PINK : '#fff0f7');
   row(info, 'あなたから吸った経験値', String(Math.round(p.drainedBy?.[race] ?? 0)), '#d7b5ff');
   { const t = tasteOf(race); row(info, '経験値の味の好み', `${t.label}（${t.desc}）`, '#ffd36b'); }
+  row(info, '焦らしの腕前', edgeMasteryText(p, race, B), edgeLevelOf(p, race) > 0 ? '#ffd36b' : '#fff0f7');
   const cid = conditionOfRace(race);
   if (cid) {
     const gauge = save.currentRun.heroStatus?.gauges?.[cid] ?? 0;

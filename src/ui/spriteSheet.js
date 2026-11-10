@@ -1,3 +1,4 @@
+import { ENEMIES_BY_ID } from '../data/enemies.js';
 // File: src/ui/spriteSheet.js
 // スプライトシート（assets/sprites/<ID>.png と <ID>.json）の読み込みと描画。
 // シートは npm run sprite が出力する PNG（透過・24色）。JPG は透過を持てないため使えない。
@@ -44,7 +45,10 @@ async function readSheet(id, bust = false) {
 // 起動時に、使うキャラごとに1回呼ぶ。force: true で読み直す（失敗しても、前に読めた絵は残す）
 export async function loadSpriteSheet(id, { force = false } = {}) {
   if (force || !sheets.has(id)) {
-    const next = await readSheet(id, force);
+    let next = await readSheet(id, force);
+    // ドット絵がまだ無い追加キャラは、似た子の絵で代用する（enemies.js の spriteFallback）
+    const fallback = ENEMIES_BY_ID[id]?.spriteFallback;
+    if (!next && fallback) next = await readSheet(fallback, force);
     if (next || !sheets.has(id)) sheets.set(id, next);
   }
   return sheets.get(id);

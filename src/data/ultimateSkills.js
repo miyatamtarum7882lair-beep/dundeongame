@@ -44,7 +44,16 @@ const LIST = [
   ['bluePrincess', '王女の絶対徴収令', 'bust', 1, '王女の命令です。あなたのすべてを献上なさい', '献上、ご苦労さま♡', '献上なさい'],
   ['blackSister', '絶対重圧・神罰の聖座', 'hip', 1, '神に代わって、その罪……重みで裁きます', '裁きは、下されました', 'ずしん'],
   ['silverBunny', '白銀の完全収奪・極', 'bust', 1, '背中も前も、ぜんぶもらうね♡', '白銀に、染まっちゃったね♡', 'ぎゅっ♡'],
-  ['assertiveMaid', '桃色エスコート・永遠の寝室', 'bust', 1, 'さあ、参りましょう。……二度と出られないお部屋へ', 'ようこそ、永遠のお部屋へ♡', 'こちらへ♡']
+  ['assertiveMaid', '桃色エスコート・永遠の寝室', 'bust', 1, 'さあ、参りましょう。……二度と出られないお部屋へ', 'ようこそ、永遠のお部屋へ♡', 'こちらへ♡'],
+  ['amaamaOtete', '大海賊の全財産略奪', 'hand', 1, '旦那のお宝、最後の一枚まで……ぜーんぶ、あたしの指でいただくね♡', '略奪完了♡ もう何も残ってないね', 'いただき♡'],
+  ['muniMuni', '永遠の甘やかしご奉仕', 'bust', 1, 'ご主人様……これからはずっと、わたくしの胸の中でお過ごしくださいませ', 'おやすみなさいませ、永遠に……♡', 'むにっ♡'],
+  ['cosplayer', '極濃煮詰め・わる～い子の全身しぼり', 'mouth', 1, 'イライラも経験値も、ぐつぐつ煮詰めて……どろっどろの極濃にしてから、ぜーんぶ吸ってあげる♡', 'はい、極濃いただきました♡ ……もう、あたしに煮詰められないとダメだね', 'ぐつぐつ♡'],
+  ['chapatsuJD', '女子大生の極上テクニック', 'bust', 1, 'あたしの本気のテク……覚悟してね？♡', 'ほら、上手だったでしょ？♡', 'むにゅ♡'],
+  ['majo', '大魔女の千年の味見', 'mouth', 1, '坊やの魔力、骨の髄まで……千年かけて味わってあげる♡', 'ごちそうさま……永遠に、わたしの常備食よ♡', 'れろ♡'],
+  ['odoriko', '終わらない夜の舞', 'hip', 1, 'この踊りが終わるとき……あなたはもう、立てません♡', 'お粗末さまでした……永遠に、わたしの観客です♡', 'しゃらん♡'],
+  ['teisatu', '終身刑・取り調べ室', 'bust', 1, '判決を言い渡します。……終身、わたしの取り調べ室で過ごすこと♡', '収監完了です♡', '確保♡'],
+  ['tia', 'ずっ友ぱふぱふ・無限', 'bust', 1, 'もう、ずーっと離さないよ？ 一生くっついてよ～ね♡', 'ずっ友確定～♡', 'ぎゅっ♡'],
+  ['yellowHip', '全国一斉・おしり配達', 'hip', 1, '本日の配達先は……ぜんぶ、お客さんの上です♡', 'すべての配達、完了しました……♡', 'どすっ♡']
 ];
 
 // 部位ごとの見せ方
@@ -54,6 +63,12 @@ const LOOK = {
   hip: { fx: 'hit', motion: 'skill_sexyPose', shapes: ['heart', 'petal', 'heartLine'] },
   foot: { fx: 'stomp', motion: 'skill_sexyPose', shapes: ['heart', 'ribbon', 'heartLine'] },
   hand: { fx: 'kiss', motion: 'skill_sexyPose', shapes: ['heart', 'star', 'heartLine'] }
+};
+
+// その子ならではの、最上位技の追加の性質
+const ULT_EXTRA = {
+  // 濃くする専門：一気に煮詰めてから吸う（MP がいくつでも）
+  cosplayer: { densify: 6, densityBurst: { flat: 80, pct: 0.6, fretMul: 1.6 } }
 };
 
 const condOf = (raceId) => Object.keys(CONDITIONS).find((id) => CONDITIONS[id].source === raceId) ?? null;
@@ -69,7 +84,7 @@ export const ULTIMATE_SKILL_DEFS = Object.fromEntries(ULTIMATES.map((u) => {
   const cond = condOf(u.raceId);
   return [u.id, {
     category: 'special', attr: u.attr, fx: LOOK[u.attr].fx, se: 'ultimateBoom', motion: LOOK[u.attr].motion,
-    windupSe: 'ultimateCharge', ultimate: true, ...(cond ? { cond: { id: cond, gain: 4 } } : {})
+    windupSe: 'ultimateCharge', ultimate: true, ...(cond ? { cond: { id: cond, gain: 4 } } : {}), ...(ULT_EXTRA[u.raceId] ?? {})
   }];
 }));
 

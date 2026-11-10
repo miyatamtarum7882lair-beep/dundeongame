@@ -266,7 +266,7 @@ export const bindMethods = {
     const unite = this.B.escape.uniteCoef[Math.min(binders.length, this.B.escape.uniteCoef.length) - 1];
     const base = calcRequiredClicks({
       unite,
-      resCoef: 1 + Math.max(0, -Math.max(res, this.B.resist.floor)) / 100 * 0.5,
+      resCoef: 1 + Math.max(0, -Math.max(res, this.B.resist.escapeFloor ?? this.B.resist.floor)) / 100 * 0.5,   // 脱出のクリック数は -80 までで頭打ち
       yieldCoef: 1 / (1 - 0.35 * bound.surrenderRate),
       raceCoef: 1 + 0.02 * abilityLevel,
       softEscapeMul: softness.escapeMul,

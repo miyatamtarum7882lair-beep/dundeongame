@@ -5,6 +5,7 @@
 //   ・濃いほど、吸われる経験値が多い（drainHeroExp）。絶頂で、ほとんど搾り出される
 //   ・味の好み（data/expTaste.js）：子によって好きな濃さが違い、焦らし方が変わる
 import { tasteOf, tasteCfg, tasteExpMul } from '../data/expTaste.js';
+import { edgeLevelOf, edgeMasteryMul } from './edgeMastery.js';
 
 export const densityMethods = {
   expDensity() {
@@ -35,13 +36,34 @@ export const densityMethods = {
    * 技を1段受けた。MP が少なければ、経験値が濃くなる
    * @returns {number} 濃くなった量
    */
-  densityOnHit(skillId, def, hitCount, mpBefore) {
+  densityOnHit(skillId, def, hitCount, mpBefore, unit = null, { finisher = false } = {}) {
     const { hs } = this;
     const D = this.B.expDensity;
     const r = mpBefore / Math.max(1, hs.maxMp);
-    if (r > D.mpAt) return 0;
-    const low = 1 + (D.lowMpBonus ?? 0) * (1 - r / Math.max(0.01, D.mpAt));
-    const gain = (D.hitGain * this.densifyMulOf(skillId, def) * low) / Math.max(1, hitCount);
+    const sp = this.densitySpecialist(unit);   // 濃くする専門の子は、MP がいくつでも濃くする
+    const mpAt = Math.max(sp?.mpAt ?? D.mpAt, finisher ? (D.finisherMpAt ?? D.mpAt) : 0);   // 必殺技は、MP が多くても濃くする
+    if (r > mpAt) return 0;
+    const low = (1 + (D.lowMpBonus ?? 0) * (1 - r / Math.max(0.01, mpAt))) * (sp?.hitMul ?? 1);
+    const skill = unit ? edgeMasteryMul(edgeLevelOf(this.p, unit.speciesId), this.B).hitDensity : 1;   // 焦らしの上手な子ほど、よく濃くする
+    const fin = finisher ? (D.finisherMul ?? 1) : 1;
+    const gain = (D.hitGain * this.densifyMulOf(skillId, def) * low * skill * fin) / Math.max(1, hitCount);
+    return this.addDensity(gain);
+  },
+
+  /** 濃くする専門の子なら、その数値（balance.expDensity.specialists） */
+  densitySpecialist(unit) {
+    return unit ? this.B.expDensity.specialists?.[unit.speciesId] ?? null : null;
+  },
+
+  /**
+   * 一気に煮詰める技（技の定義の densityBurst）：MP に関係なく、決まった量 ＋ いまの濃さの割合だけ濃くなる。
+   * イライラしていると、さらに煮詰まる（fretMul）。多段の技は、段に分けて
+   */
+  densityBurstOnHit(def, hitCount) {
+    const db = def?.densityBurst;
+    if (!db) return 0;
+    const fret = this.conditions?.has?.('fretful') ? (db.fretMul ?? 1) : 1;
+    const gain = ((db.flat ?? 0) + (db.pct ?? 0) * this.expDensity()) * fret / Math.max(1, hitCount);
     return this.addDensity(gain);
   },
 
@@ -73,6 +95,30 @@ export const densityMethods = {
     this.emit('log', 'edgeHabitUp', { stage: st.stage, label });
     this.deepenDebuff('edge', label);
     this.emit('persist');
+  },
+
+  // 見とれ癖：擦り付け合いに見とれた秒数で溜まる（永続）
+  rubGazeHabitGain(sec) {
+    const H = this.B.habit;
+    const d = this.p.debuffs;
+    const st = (d.rubGazeHabit ??= { progress: 0, stage: 0 });
+    if (!(sec > 0) || st.stage >= H.rubGazeMax) return;
+    st.progress += sec;
+    let up = false;
+    while (st.stage < H.rubGazeMax && st.progress >= H.rubGazeNeedBase + H.rubGazeNeedPer * st.stage) {
+      st.progress -= H.rubGazeNeedBase + H.rubGazeNeedPer * st.stage;
+      st.stage += 1;
+      up = true;
+    }
+    if (!up) return;
+    const label = st.stage >= H.rubGazeMax ? '見せつけの虜' : '見とれ癖';
+    this.emit('log', 'rubGazeHabitUp', { stage: st.stage, label });
+    this.deepenDebuff('rubGaze', label);
+    this.emit('persist');
+  },
+
+  rubGazeStage() {
+    return this.p.debuffs.rubGazeHabit?.stage ?? 0;
   },
 
   edgeHabitStage() {

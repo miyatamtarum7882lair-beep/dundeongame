@@ -98,7 +98,7 @@ export const B = deepFreeze({
     heroLevelMax: 9999,     // 主人公のレベルの上限
     drainPerEnemyLevel: 0.012, // 敵のレベル 1 ごとに、ドレインの基礎値が +1.2%（Lv51 で ×1.6）
     drainLevelMulMax: 3.0,     // 上限（Lv168 あたりで ×3）
-    mpDrainBase: 300,       // MP の吸収の基礎値。吸われる MP は「この値 × 各技の割合」（主人公の最大MP・レベルには比例しない）
+    mpDrainBase: 180,       // MP の吸収の基礎値（300 → 180：MP の減り方を緩やかに）。吸われる MP は「この値 × 各技の割合」（主人公の最大MP・レベルには比例しない）
     expDrainBase: 100,      // 経験値の吸収の基礎値。吸われる量は「この値 × 各技の割合」（主人公のレベルには比例しない）
     regenRate: 0.01,
     hpToMpRate: 0.6,
@@ -416,6 +416,69 @@ export const B = deepFreeze({
     lookAwayQ: { mpRate: 0.08, range: 4, windup: true, evade: 0.25, allyCharm: 12 },
     noEscapeMaid: { hpRate: 0.1, mpRate: 0.04, range: 4, windup: true, evade: 0.3, allyCharm: 10 },
     pinkEscort: { mpRate: 0.24, expRate: 0.06, range: 1, windup: true, allyCharm: 26 },
+    // いじわる海賊メイド（手）：経験値（お宝）を盗むのが得意
+    pirateFingerTwirl: { hpRate: 0.08, mpRate: 0.04, expRate: 0.02, range: 1 },
+    treasureGropeHold: { mpRate: 0.13, range: 1 },
+    quickPickpocket: { mpRate: 0.03, expRate: 0.1, range: 2, windup: true, evade: 0.3, allyCharm: 10 },
+    holdHandsOffer: { mpRate: 0.06, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
+    tenFingerTease: { mpRate: 0.12, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14 },
+    plunderHands: { mpRate: 0.2, expRate: 0.14, range: 1, windup: true, allyCharm: 26 },
+    // 甘やかし銀髪メイド（胸）：とことん甘やかして、依存させる
+    maidBustWelcome: { hpRate: 0.08, mpRate: 0.05, range: 1 },
+    muniServiceHold: { mpRate: 0.15, range: 1 },
+    restOffer: { mpRate: 0.06, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
+    goodBoyPat: { mpRate: 0.05, range: 1, allyCharm: 10 },
+    muniSandwich: { mpRate: 0.13, range: 1, windup: true, evade: 0.2, allyCharm: 14 },
+    blissfulService: { mpRate: 0.26, expRate: 0.05, range: 1, windup: true, allyCharm: 26 },
+    // わるい猫コスプレイヤー（手・口・胸・足）：挑発してイライラさせ、イライラを「解消」させるときに大きく吸う
+    catPawPoke: { hpRate: 0.08, mpRate: 0.04, range: 1 },
+    softSnareHold: { mpRate: 0.14, range: 1 },
+    provokeTaunt: { mpRate: 0.04, range: 4, windup: true, evade: 0.3, allyCharm: 10 },
+    toeTeasePoke: { mpRate: 0.06, range: 1, windup: true, evade: 0.25, allyCharm: 10 },
+    ventRelief: { mpRate: 0.06, expRate: 0.07, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'fretful', mul: 2.4 } },
+    wholeBodySnare: { mpRate: 0.14, expRate: 0.16, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'fretful', mul: 1.6 } },
+    // ふわとろ女子大生（胸）：やわらかさと、上手なテクニック
+    fuwaTouch: { hpRate: 0.08, mpRate: 0.05, range: 1 },
+    techniqueHold: { mpRate: 0.15, range: 1 },
+    tryMeOffer: { mpRate: 0.07, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
+    cleavagePress: { hpRate: 0.1, mpRate: 0.06, range: 1, windup: true, evade: 0.2, allyCharm: 10 },
+    techPafu: { mpRate: 0.14, expRate: 0.03, range: 1, windup: true, evade: 0.2, allyCharm: 16 },
+    meltDownPafu: { mpRate: 0.27, expRate: 0.06, range: 1, windup: true, allyCharm: 26 },
+    // とろけ舌のエルフ魔女（口・胸）：魔力漏出しているほど、味見の吐息で大きく吸う
+    witchLick: { hpRate: 0.08, mpRate: 0.05, range: 1 },
+    tongueSpellHold: { mpRate: 0.14, range: 1 },
+    tasteTestOffer: { mpRate: 0.06, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
+    okSignCharm: { mpRate: 0.05, range: 4, windup: true, evade: 0.3, allyCharm: 10 },
+    lickSpellBreath: { mpRate: 0.08, expRate: 0.03, range: 2, windup: true, evade: 0.25, allyCharm: 14, bonusWhen: { status: 'manaLeak', mul: 2 } },
+    grandTasteRitual: { mpRate: 0.24, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'manaLeak', mul: 1.5 } },
+    // ベールの踊り子（尻・足）：見とれている間に、こね腰で大きく吸う
+    veilHipSway: { hpRate: 0.08, mpRate: 0.05, range: 1 },
+    danceHipHold: { mpRate: 0.14, range: 1 },
+    privateDanceOffer: { mpRate: 0.05, range: 4, windup: true, evade: 0.3, allyCharm: 12 },
+    barefootStep: { hpRate: 0.08, mpRate: 0.07, range: 1, windup: true, evade: 0.25, allyCharm: 10 },
+    bellyRollGrind: { mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'gazeLocked', mul: 2.2 } },
+    midnightRondo: { mpRate: 0.24, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'gazeLocked', mul: 1.5 } },
+    // 取り締まり婦警（胸・足）：服従している相手を、ボディチェックで大きく吸う
+    patdownPress: { hpRate: 0.08, mpRate: 0.05, range: 1 },
+    arrestHold: { mpRate: 0.15, range: 1 },
+    questioningOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
+    thighCuffLock: { hpRate: 0.06, mpRate: 0.07, range: 1, windup: true, evade: 0.25, allyCharm: 10 },
+    bodyCheckPress: { mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'obedient', mul: 2.2 } },
+    custodyPress: { mpRate: 0.25, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'obedient', mul: 1.5 } },
+    // ひとなつっこい金髪ギャル（胸）：油断している相手を、距離ゼロぱふぱふで大きく吸う
+    galHugTouch: { hpRate: 0.08, mpRate: 0.05, range: 1 },
+    clingyCuddleHold: { mpRate: 0.15, range: 1 },
+    selfieOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
+    friendlyLeanIn: { mpRate: 0.05, range: 3, windup: true, evade: 0.3, allyCharm: 10 },
+    zeroDistancePafu: { mpRate: 0.09, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'careless', mul: 2.2 } },
+    bestieMeltdown: { mpRate: 0.26, expRate: 0.06, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'careless', mul: 1.5 } },
+    // おしり配達便のお姉さん（尻）：圧迫されている相手へ、おしりで大きく「お届け」する
+    hipBumpDelivery: { hpRate: 0.1, mpRate: 0.04, range: 1 },
+    parcelHipHold: { mpRate: 0.14, range: 1 },
+    signHereOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
+    wallHipPin: { hpRate: 0.06, mpRate: 0.07, range: 1, windup: true, evade: 0.25, allyCharm: 10 },
+    expressHipDrop: { hpRate: 0.1, mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'cornered', mul: 2.2 } },
+    cashOnDeliveryHip: { mpRate: 0.25, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'cornered', mul: 1.5 } },
     // ---- 最上位技（ultimateSkills.js）----
     ...ULTIMATE_SKILL_NUMS
   },
@@ -519,7 +582,7 @@ export const B = deepFreeze({
     fist: { minRate: 0.14, maxRate: 0.70, touchChance: 0.30, comboRate: 0.50 }   // 上限：敵の最大HPの 70%
   },
   damage: { minRate: 0.08, maxRate: 0.34 },
-  resist: { floor: -80, floorMin: -60 },    // floorMin は記憶の祭壇での緩和後
+  resist: { floor: -999, floorMin: -60, escapeFloor: -80 },    // floor：耐性の下限。escapeFloor：脱出のクリック数に効くのはここまで。floorMin は記憶の祭壇での緩和後
   escape: {
     baseClicks: 6,            // 拘束からの脱出に必要なクリック数（少なめ）
     debuffDamp: 0.35,         // デバフ・贈り物・記憶などで増える分を、この割合に弱める（1 で元どおり）
@@ -602,7 +665,9 @@ export const B = deepFreeze({
       lureRetrySec: 1.0,      // 誰も動けなかったとき、また探すまで
       lureMinK: 0.5,          // これくらい深く見とれていると
       lureDist: 6,            // この距離までの二人が寄っていく
-      lureMaxActive: 3        // 見とれている間は、こすり合わせがここまで同時に起きる
+      lureMaxActive: 3,       // 見とれている間は、こすり合わせがここまで同時に起きる
+      densityPerSec: 8,       // 見とれている間、経験値が濃くなる（1秒ごと。MP に関係なく）
+      densityPerPulse: 12     // こすり合わせの「ぐっ」のたびに、見とれている深さぶん濃くなる
     },
     view: { scale: 1.9, artAlpha: 0.72, zoomStartSec: 0.5, zoomFullSec: 1.6, zoomMax: 2.8, gazeStartSec: 1.0 },   // 表示の大きさ・絵の透け具合・見とれるまで
     durationSec: 20,          // 絆が結ばれるまで（上限 20 秒）
@@ -818,6 +883,16 @@ export const B = deepFreeze({
     freqMax: 4,             // 最大 ×4
     finisherMul: 3.0,       // 自分から食らいに行った必殺技の威力（クリティカルに上乗せ）
     finisherCondGain: 2,    // その子の蓄積デバフ
+    // 必殺技を自分から食らうと、最後の一撃で何かを吸い取られて、その子の力になる（どれか1つ・ときどき2つ）
+    steal: {
+      extraChance: 0.35,    // もう1つ吸い取られる確率
+      rpRate: 0.25,         // 雪辱ポイント：持っている分のこれだけ（最低 rpMin）
+      rpMin: 1,
+      rpRacePts: 0.5,       //   吸った子の種族レベルの点数（1pt ごと）
+      resist: 10,           // 耐性：その子の部位の耐性がこれだけ下がる（永続）。吸った子の永続能力が1段上がる
+      levels: 5,            // レベル：これだけ下がる。吸った子は、その経験値を自分のものにする
+      weights: { rp: 1, upgrade: 1, resist: 1.2, levels: 1.2 }
+    },
     backMul: 2.5,           // お願いされて自分から背中を向けたときの、その技の威力（背後からの強さに上乗せ）
     backCondGain: 1.5,      // その子の蓄積デバフ
     racePts: 6
@@ -826,7 +901,10 @@ export const B = deepFreeze({
   //   濃いほど、吸われる経験値が多い。絶頂で、濃くなった分を搾り出される。子によって味の好みが違う（data/expTaste.js）
   expDensity: {
     mpAt: 0.3,              // MP がこの割合以下のときに技を受けると、濃くなる
-    hitGain: 6,             // 技1回で濃くなる量（多段の技は、段に分けて）
+    hitGain: 18,            // 技1回で濃くなる量（多段の技は、段に分けて）
+    // 必殺技（自分から食らいに行った技・上位技・最上位技）：MP がいくつでも濃くなり、量は ×finisherMul
+    finisherMul: 3,
+    finisherMpAt: 1,
     lowMpBonus: 1.0,        // MP が少ないほど、さらに濃くなる（MP 0 で +100%）
     // 濃くなりやすい技（技の定義の densify が優先）
     kissMul: 2.5,           // キス
@@ -840,6 +918,10 @@ export const B = deepFreeze({
     climaxKeep: 0.25,       // 絶頂のあと、残る濃さ（ほとんど搾り出される）
     layer: 100,             // ゲージ1本ぶん（それを超えると、色が深くなって2本目に入る）
     popupMin: 3,            // これ以上濃くなったときだけ、主人公の上に出す
+    // 濃くする専門の子：MP がいくつでも技で濃くする（mpAt）。技で濃くする量 ×hitMul・焦らしの間に濃くする速さ ×edgeMul
+    specialists: {
+      cosplayer: { mpAt: 1, hitMul: 2.5, edgeMul: 2.5 }
+    },
     // 味の好み（焦らし方と、濃さのおいしさ）
     tastes: {
       rich: { edgeSecMul: 1.8, edgeAtAdd: 0.1, condenseMul: 1.5, edgeMpMul: 1.0, teaseBindMul: 0.4, showOffMul: 1.0, likePer: 0.004 },
@@ -1169,10 +1251,52 @@ export const B = deepFreeze({
     escapeBonus: 0.20,
     touchBonus: 0.15
   },
+  // あきらめる（メニュー。battle/combatGiveUp.js）：HP 1 になって拘束され、思いっきり濃くされてから搾り取られて倒れる
+  giveUp: {
+    mpKeep: 0.08,          // MP はここまで下がる（すぐに焦らしへ）
+    maxBinders: 4,         // 寄ってくる子の数
+    drainMul: 1.8,         // 吸われる量
+    densityWaves: 4,       // 濃くされる回数
+    firstWaveSec: 0.8,
+    waveGapSec: 0.9,
+    densityFlat: 60,       // 1回で濃くなる量：決まった量 ＋ いまの濃さの割合
+    densityPct: 0.4,
+    edgeDensityMul: 3      // 焦らしの間も、濃くなるのが速い
+  },
+  // 焦らしの腕前（battle/edgeMastery.js）：敵の種族ごと・永続。焦らすほど上手くなる
+  //   経験：焦らし役 1秒 xpPerSec／見ている子 その watchShare 倍（上手な子のを見ると seniorMul 倍）／合図 cueXp／焦らしたあとの絶頂 climaxXp
+  //   レベル L から上がるのに needBase + needPer × L。まわりの子より下手なら、1 Lv 差ごとに +catchUpPer（最大 catchUpMax 倍）
+  //   L ごとに：焦らす時間 +secPer／焦らしの間に濃くなる速さ +densityPer／技で濃くする量 +hitDensityPer／凝縮の速さ +condensePer（それぞれ上限つき）
+  edgeMastery: {
+    max: 99,
+    needBase: 6,
+    needPer: 1.5,
+    xpPerSec: 1,
+    watchShare: 0.4,
+    seniorMul: 2,
+    cueXp: 2,
+    climaxXp: 3,
+    catchUpPer: 0.2,
+    catchUpMax: 3,
+    secPer: 0.03, secMax: 3,
+    densityPer: 0.05, densityMax: 5,
+    hitDensityPer: 0.03, hitDensityMax: 3,
+    condensePer: 0.02, condenseMax: 2.5,
+    announceFrom: 5,
+    titles: [[0, '焦らし見習い'], [5, '焦らし上手'], [15, '寸止め名人'], [30, '焦らしの達人'], [60, '寸止めの女王']]
+  },
   habit: {
     // 焦らさせ癖：経験値が濃くなるほど溜まる（濃さ edgeNeedBase + edgeNeedPer × 段 で1段）。
     //   段ごとに、焦らしが長く（edgeSecPer）、早く始まり（edgeAtPer）、焦らしの間に濃くなりやすい（edgeDensityPer）
     edgeMax: 5,
+    // 見とれ癖：擦り付け合いに見とれた秒数で溜まる（rubGazeNeedBase + rubGazeNeedPer × 段 で1段）。
+    //   段ごとに、見とれている間 濃くなりやすく（rubGazeDensityPer）、MP が抜けやすく（rubGazeMpPer）、ほかの子が寄ってくるのが速い（rubGazeLurePer）
+    rubGazeMax: 5,
+    rubGazeNeedBase: 8,
+    rubGazeNeedPer: 6,
+    rubGazeDensityPer: 0.3,
+    rubGazeMpPer: 0.12,
+    rubGazeLurePer: 0.2,
     edgeNeedBase: 60,
     edgeNeedPer: 40,
     edgeSecPer: 0.15,

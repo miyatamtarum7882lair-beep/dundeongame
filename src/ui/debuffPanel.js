@@ -11,7 +11,8 @@ export const HABIT_STAGE5_NAMES = {
   ally_mage: '魔法使いを差し出す癖',
   ally_priest: '僧侶を差し出す癖',
   levelLeak: '零れ続ける経験',
-  edge: '寸止め中毒'
+  edge: '寸止め中毒',
+  rubGaze: '見せつけの虜'
 };
 const DEEPEN_SEC = 2.4;
 const deepened = new Map();   // デバフID → 深まった時刻（clock.time）
@@ -62,6 +63,15 @@ export function debuffDesc(persistent, B, id, stage, max) {
       stage < max ? `次の段まで：濃さ あと ${Math.max(0, Math.ceil(need - (st.progress ?? 0)))}` : '最終段階'
     ];
   }
+  if (id === 'rubGaze') {
+    const st = persistent.debuffs.rubGazeHabit ?? { progress: 0, stage };
+    const need = H.rubGazeNeedBase + H.rubGazeNeedPer * stage;
+    return [
+      '擦り付け合いに見とれるほど溜まる',
+      `見とれている間 経験値が ${pct(H.rubGazeDensityPer * stage)} 濃くなりやすく、MP が ${pct(H.rubGazeMpPer * stage)} 抜けやすく、ほかの子が ${pct(H.rubGazeLurePer * stage)} 速く寄ってくる`,
+      stage < max ? `次の段まで：見とれる あと ${Math.max(0, Math.ceil(need - (st.progress ?? 0)))} 秒` : '最終段階'
+    ];
+  }
   if (id === 'levelLeak') return ['レベルが下がるたびに溜まる', `吸われる経験値 +${pct(H.levelLeakExpPerStage * stage)}`];
   if (id === 'touch') return ['チャームポイントに触れるたびに溜まる', 'いまは記録のみ（能力への影響はない）'];
   if (id === 'fall') return ['堕ちた記録', 'いまは記録のみ（能力への影響はない）'];
@@ -88,6 +98,7 @@ export function collectDebuffs(persistent, B) {
   push('beg', '命乞い癖', d.beggingHabit.stage, H.beggingMax);
   push('levelLeak', 'レベル漏れ癖', d.levelLeakHabit?.stage ?? 0, H.levelLeakMax);
   push('edge', '焦らさせ癖', d.edgeHabit?.stage ?? 0, H.edgeMax);
+  push('rubGaze', '見とれ癖', d.rubGazeHabit?.stage ?? 0, H.rubGazeMax);
   for (const [id, stage] of Object.entries(d.allyTarget)) {
     push(`ally_${id}`, `${ALLY_NAMES[id] ?? id}狙われ癖`, stage, H.allyTargetMax);
   }

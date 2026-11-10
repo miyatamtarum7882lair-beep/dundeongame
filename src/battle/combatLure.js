@@ -11,9 +11,20 @@ import { chebyshev, canStep } from '../dungeon/gridMath.js';
 import { ULTIMATE_BY_RACE } from '../data/ultimateSkills.js';
 import { conditionOfRace } from './economy.js';
 import { finisherStyleOf } from '../data/finisherStyles.js';
+import { ATTRS } from '../data/enemies.js';
+import { loseHeroExp } from './expDrain.js';
+import { expNeeded } from './damage.js';
+import { charmAttrsOf } from '../data/charmAttrs.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const FINISHER_LINES = ['ふふ、自分から来たの？♡ ……いいよ、ぜんぶあげる', 'わかってて来たんだ♡ ……じゃあ、本気で', 'その顔……食らいたかったんだね♡'];
+// 吸い取ったときの台詞
+const STEAL_LINES = {
+  rp: 'その悔しさ、おいしい……♡ 次はもっと、悔しがらせてあげる',
+  upgrade: 'あなたが積み上げたもの、ぜーんぶ、わたしのものになっていくね♡',
+  resist: 'ここ、もう守れないね♡ ……わたしの中で、ずっと溶かしてあげる',
+  levels: 'ん……レベル、ごちそうさま♡ あなたの強さ、ちゃーんと覚えたよ'
+};
 const BACK_LINES = ['あはっ♡ ほんとに後ろ向いてくれた……いい子♡', 'ありがと♡ ……じゃあ、後ろから、いっぱい', '背中、無防備……♡ もう、逃がさない'];
 const BACK_ASK_LINES = ['ねえ……後ろ、向いて？♡ いいこと、してあげる', 'ちょっとだけ、背中見せて？♡ ……お願い', '後ろ向いてくれたら……すっごく気持ちよくしてあげる♡', 'ね、目つぶって、後ろ向いて？♡ ……こわくないよ'];
 const BACK_SULK_LINES = ['……向いてくれないの？♡ じゃあ、正面から', 'ちぇ……後ろからが、いちばん効くのに♡', 'ふーん……警戒してるんだ♡'];
@@ -210,6 +221,12 @@ export const lureMethods = {
     if (st.kissMark) this.fx({ type: 'kiss' });
     if (st.swirl) this.fx({ type: 'swirl', x: hb.x, y: hb.y - 20, shapes: st.shapes, colors: [th.main, th.glow], count: 14, r0: 120, r1: 10, turns: 1.0, life: 0.8, size: [4, 8], glow: true });
     if (st.sparkle) this.fx({ type: 'sparkle', x: hb.x + ox * 0.4, y: hy + oy * 0.4 });
+    if (st.densify) {
+      // 煮詰め：一撃ごとに、経験値がどろっと濃くなる（MP に関係なく）
+      const g = this.addDensity(st.densify * (1 + 0.25 * index));
+      this.fx({ type: 'cloud', from: { x: hb.x, y: hb.y - 10 }, to: { x: hb.x, y: hb.y - 40 }, colors: ['#ffb347', th.main], count: 8, r: [10, 34], life: 1.0, spread: 30, lift: 18 });
+      this.fx({ type: 'callout', x: hb.x - 80, y: hy - 60 - 10 * index, text: `経験値が煮詰まる +${Math.round(g)}（濃さ ${Math.round(this.expDensity())}）`, color: '#ffb347', size: 15 + index, life: 1.0, rise: 10 });
+    }
     if (last) {
       this.fx({ type: 'wash', color: th.main, alpha: 0.32, mode: 'full', life: 1.2, inSec: 0.1 });
       this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 220, color: th.main, width: 8, alpha: 0.9, life: 0.9 });
@@ -217,7 +234,114 @@ export const lureMethods = {
       this.fx({ type: 'callout', delay: 0.15, x: hb.x, y: hy - 140, text: st.finish, color: th.main, size: 30, life: 1.8, wobble: 0.1 });
       this.fx({ type: 'shake', power: 1.2 });
       this.later(0.3, () => { if (this.exp.units.includes(e)) this.speak(e, st.finish); });
+      if (pl.ctx?.lure === 'finisher') this.later(0.9, () => this.finisherSteal(e));   // 何かを吸い取って、自分の力にする
     }
+  },
+
+  // ---- 必殺技の吸い取り：主人公の何かを吸い取って、その子の力にする ----
+  finisherSteal(e) {
+    if (!e || !this.exp.units.includes(e) || this.defeated) return [];
+    const S = this.B.lure.steal;
+    const pool = this.stealOptions(e);
+    const took = [];
+    const pickOne = () => {
+      const left = pool.filter((o) => !took.includes(o.id));
+      const total = left.reduce((t, o) => t + o.w, 0);
+      let r = Math.random() * total;
+      for (const o of left) { r -= o.w; if (r <= 0) return o; }
+      return left[left.length - 1] ?? null;
+    };
+    const first = pickOne();
+    if (!first) return [];
+    took.push(first.id);
+    const second = Math.random() < S.extraChance ? pickOne() : null;
+    if (second) took.push(second.id);
+    this.emit('se', { id: 'demonSteal' });
+    [first, second].filter(Boolean).forEach((o, i) => this.later(i * 1.3, () => this.stealDo(e, o.id, i)));
+    return took;
+  },
+
+  // いま吸い取れるもの
+  stealOptions(e) {
+    const S = this.B.lure.steal;
+    const p = this.p;
+    const out = [];
+    if ((p.rp ?? 0) > 0) out.push({ id: 'rp', w: S.weights.rp });
+    if (Object.values(p.baseUpgrades ?? {}).some((v) => v > 0)) out.push({ id: 'upgrade', w: S.weights.upgrade });
+    if (this.stealResistAttr(e)) out.push({ id: 'resist', w: S.weights.resist });
+    if (this.hs.level > (this.B.bound.expDrainMinLevel ?? 1)) out.push({ id: 'levels', w: S.weights.levels });
+    return out;
+  },
+
+  stealResistAttr(e) {
+    const attrs = charmAttrsOf(e.speciesId);
+    return attrs.find((a) => this.p.resistances[a] !== undefined && this.p.resistances[a] > this.B.resist.floor) ?? null;
+  },
+
+  stealDo(e, id, i) {
+    if (!this.exp.units.includes(e)) return;
+    const S = this.B.lure.steal;
+    const p = this.p;
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const hy = this.head(hero).y;
+    const eh = this.head(e);
+    const th = this.theme(e);
+    let lost = '';
+    let gained = '';
+    let color = '#b06bff';
+    if (id === 'rp') {
+      const n = Math.min(p.rp, Math.max(S.rpMin, Math.round(p.rp * S.rpRate)));
+      p.rp -= n;
+      this.raceGain(e, n * S.rpRacePts);
+      lost = `雪辱ポイント -${n}`;
+      gained = `雪辱を喰らって、種族の糧に`;
+      color = '#9fe3ff';
+    } else if (id === 'upgrade') {
+      const r = this.eco.drainBaseUpgrade(e);
+      if (!r) return;
+      lost = '拠点の加護';
+      gained = '加護を、わたしの力に';
+      color = '#9fe3ff';
+    } else if (id === 'resist') {
+      const a = this.stealResistAttr(e);
+      if (!a) return;
+      const cur = p.resistances[a];
+      p.resistances[a] = Math.max(this.B.resist.floor, cur - S.resist);
+      this.emit('log', 'resistDown', { attr: ATTRS[a]?.label ?? a, from: cur, to: p.resistances[a] });
+      this.growPerkOf(e);
+      lost = `${ATTRS[a]?.label ?? a}の耐性 ${cur} → ${p.resistances[a]}`;
+      gained = '耐性を吸って、永続能力が深まる';
+      color = '#ff6fd0';
+    } else if (id === 'levels') {
+      const hs = this.hs;
+      const minLv = this.B.bound.expDrainMinLevel ?? 1;
+      const n = Math.min(S.levels, hs.level - minLv);
+      if (n <= 0) return;
+      let amount = hs.exp;
+      for (let k = 1; k < n; k++) amount += expNeeded(hs.level - k, this.B);
+      amount += 1;   // ちょうど n 段下がるところまで
+      const res = loseHeroExp(hs, amount, { needFn: (lv) => expNeeded(lv, this.B), levelUp: this.B.battle.levelUp, minLevel: minLv, keepHp: true });
+      this.runStats().expLost += res.lost;
+      this.gainDrainExperience(e, res.lost);
+      this.emit('heroExpDrained', { amount: res.lost, levelsLost: res.levelsLost, level: hs.level });
+      lost = `レベル -${res.levelsLost}`;
+      gained = `レベル ${res.levelsLost} 段ぶんの経験値を、自分のものに`;
+      color = '#ffd36b';
+    }
+    // 演出：主人公から黒紫の靄が抜け、その子へ吸い込まれて、その子が光る
+    this.fx({ type: 'wash', color: '#3a0040', alpha: 0.35, mode: 'full', life: 1.3, inSec: 0.2 });
+    this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 90, color: '#7a2bff', width: 6, alpha: 0.9, life: 0.7 });
+    this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 10 }, to: eh, shapes: ['dot', 'star', 'heart', 'fluff'], colors: ['#2a0033', '#7a2bff', color, th.main], count: 40, size: [5, 11], life: 1.0, glow: true });
+    this.fx({ type: 'callout', delay: 0.1, x: hb.x, y: hy - 110 - i * 30, text: `吸い取られた……　${lost}`, color, size: 22, life: 2.2, rise: 10, wobble: 0.06 });
+    this.fx({ type: 'burst', delay: 0.9, x: this.body(e).x, y: eh.y, shapes: ['star', 'heart'], colors: ['#7a2bff', th.main, '#ffffff'], count: 26, speed: [60, 200], size: [5, 10], life: 1.1, gravity: -40, glow: true });
+    this.fx({ type: 'ring', delay: 0.9, x: this.body(e).x, y: this.body(e).y, r: 110, color: '#7a2bff', width: 6, alpha: 0.8, life: 0.8 });
+    this.fx({ type: 'callout', delay: 1.0, x: this.body(e).x, y: eh.y - 70, text: `${gained}♡`, color: th.main, size: 18, life: 2.0, rise: 12 });
+    this.emit('se', { id: 'demonAbsorb', delay: 0.8 });
+    this.emit('anim', { unit: e, tag: 'skill_sexyPose', delay: 0.9 });
+    this.later(1.1, () => { if (this.exp.units.includes(e)) this.speak(e, STEAL_LINES[id] ?? 'ふふ……もらっちゃった♡'); });
+    this.emit('log', 'finisherSteal', { name: e.name, lost, gained });
+    this.emit('persist');
   },
 
   // お願いされて、自分から背中を向けた：後ろから、その技をとても強く受ける

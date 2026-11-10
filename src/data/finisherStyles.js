@@ -30,6 +30,13 @@ export const FINISHER_STYLES = {
     texts: ['ぎゅっ♡', 'ぐりっ♡', 'ふみっ♡', 'ぐりぐり♡'], finish: 'ふみふみ、おしまい♡',
     shapes: ['star', 'heart'], ring: true
   },
+  // 濃くする専門の子：一撃ごとに、経験値をぐつぐつ煮詰める（densify：一撃ごとに、MP に関係なく濃くなる量）
+  densityBrew: {
+    label: '極濃煮詰め', hits: 7, spread: 2.6, variance: 0,
+    texts: ['ぐつぐつ……♡', 'もっと濃く♡', 'どろっ……♡', '煮詰まってきた♡', 'まだ薄い♡', 'とろっとろ♡', 'ぐつぐつぐつ……♡'],
+    finish: 'はい、極濃♡ ……ぜーんぶ、ちょうだい',
+    shapes: ['heart', 'bubble', 'dot'], swirl: true, densify: 14
+  },
   handTease: {
     label: '指先の連弾', hits: 8, spread: 1.8,
     texts: ['つー♡', 'くりっ♡', 'すり♡', 'こちょ♡'], finish: 'ぜんぶ、触っちゃった♡',
@@ -48,15 +55,19 @@ function hashOf(s) {
  * @param {string} speciesId
  * @param {{ attr?: string, fx?: string }} def 技の定義
  */
+// 子によっては、技の部位に関係なく決まった型
+const STYLE_BY_RACE = { cosplayer: 'densityBrew' };
+
 export function finisherStyleOf(speciesId, def) {
   const attr = def?.attr;
-  const key = def?.fx === 'breath' ? 'breathHaze'
+  const key0 = def?.fx === 'breath' ? 'breathHaze'
     : attr === 'mouth' ? (hashOf(speciesId) % 3 === 0 ? 'breathHaze' : 'kissRain')
       : attr === 'bust' ? 'pafuPress'
         : attr === 'hip' ? 'hipCrush'
           : attr === 'foot' ? 'footStomp'
             : attr === 'hand' ? 'handTease'
               : 'kissRain';
+  const key = STYLE_BY_RACE[speciesId] ?? key0;
   const base = FINISHER_STYLES[key];
   const h = hashOf(`${speciesId}:${key}`);
   const extra = h % ((base.variance ?? 2) + 1);   // 敵ごとに回数が少し違う

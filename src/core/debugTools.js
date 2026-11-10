@@ -85,7 +85,7 @@ export const DEBUG_ACTIONS = [
   },
   {
     id: 'setResistAll', group: 'player', label: '耐性4属性を一括設定',
-    input: { label: '値', def: () => 0, min: -100, max: 100 },
+    input: { label: '値', def: () => 0, min: -999, max: 100 },
     run(save, B, { value }) {
       const r = save.persistent.resistances;
       for (const key of Object.keys(r)) r[key] = value;

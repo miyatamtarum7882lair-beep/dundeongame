@@ -7,7 +7,7 @@
 
 const PINK = '#ff4fa3';
 // 使っても縮めないボタン（2回押しの「拠点へ」・一時停止）
-const KEEP_OPEN = new Set(['retreat', 'pause']);
+const KEEP_OPEN = new Set(['retreat', 'pause', 'giveUp']);
 
 /**
  * @param {object} o
@@ -67,6 +67,7 @@ export class MouseHud {
       ['log', 'ログ', 'L'],
       ['map', '地図', 'Tab'],
       ['retreat', '拠点へ', 'ダンジョンを出て、拠点へ戻る（2回押し）'],
+      ['giveUp', 'あきらめる', 'HP 1 になって敵に身を任せる。思いっきり濃くされて、搾り取られて敗北する（2回押し）'],
       ['pause', '⏸', 'Esc：一時停止']
     ];
     for (const [id, label, key] of defs) {

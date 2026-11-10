@@ -179,6 +179,8 @@ export function openTitleDebugPanel({ save, B, onClose }) {
   addRow(habits, 'レベル漏れ癖', numberControl(d.levelLeakHabit.stage, 0, B.habit.levelLeakMax, (n) => { d.levelLeakHabit.stage = n; d.levelLeakHabit.count = n * B.habit.levelLeakPerStage; }));
   d.edgeHabit ??= { progress: 0, stage: 0 };
   addRow(habits, '焦らさせ癖', numberControl(d.edgeHabit.stage, 0, B.habit.edgeMax, (n) => { d.edgeHabit.stage = n; d.edgeHabit.progress = 0; }));
+  d.rubGazeHabit ??= { progress: 0, stage: 0 };
+  addRow(habits, '見とれ癖', numberControl(d.rubGazeHabit.stage, 0, B.habit.rubGazeMax, (n) => { d.rubGazeHabit.stage = n; d.rubGazeHabit.progress = 0; }));
   for (const [attr, label] of [['mouth', '口'], ['bust', '胸'], ['hand', '手'], ['hip', '尻'], ['foot', '足']]) {
     addRow(habits, `${label}の耐性`, numberControl(save.persistent.resistances[attr], B.resist.floor, 100, (n) => {
       save.persistent.resistances[attr] = n;

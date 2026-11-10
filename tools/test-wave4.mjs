@@ -26,7 +26,7 @@ for (const id of WAVE4) {
   assert.ok(CLIMAX_VOICE[id] && Object.values(CONDITIONS).some((c) => c.source === id), id);
   assert.ok(!JSON.stringify(d).includes('射精'), `${id}: 台詞の言い換え`);
 }
-assert.equal(ENEMIES.length, 39);
+assert.equal(ENEMIES.filter((e) => !e.custom).length, 39);   // 追加キャラ（custom）は別に数える
 
 function setup(specs, { visible = () => true } = {}) {
   const hero = new Unit({ id: 1, kind: 'hero', speciesId: 'hero', name: '主人公', tx: 5, ty: 5 });

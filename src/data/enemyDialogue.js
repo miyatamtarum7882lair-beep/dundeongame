@@ -10,12 +10,16 @@ import { WAVE1_DIALOGUE } from './enemyDialogueWave1.js';
 import { WAVE2_DIALOGUE } from './enemyDialogueWave2.js';
 import { WAVE3_DIALOGUE } from './enemyDialogueWave3.js';
 import { WAVE4_DIALOGUE } from './enemyDialogueWave4.js';
+import { WAVE5_DIALOGUE } from './enemyDialogueWave5.js';
+import { WAVE6_DIALOGUE } from './enemyDialogueWave6.js';
 
 export const ENEMY_DIALOGUE = {
   ...WAVE1_DIALOGUE,
   ...WAVE2_DIALOGUE,
   ...WAVE3_DIALOGUE,
   ...WAVE4_DIALOGUE,
+  ...WAVE5_DIALOGUE,
+  ...WAVE6_DIALOGUE,
   // 一人称：あたし／呼び方：ザコくん／生意気で軽快、挑発が多い
   kitten: {
     choice: {
@@ -216,7 +220,16 @@ export const CLIMAX_VOICE = {
   bluePrincess: 'びゅー。',
   blackSister: 'びゅー。',
   silverBunny: 'びゅ〜……♡',
-  assertiveMaid: 'びゅー♡'
+  assertiveMaid: 'びゅー♡',
+  amaamaOtete: 'びゅー♡ お宝～',
+  muniMuni: 'びゅ〜……♡',
+  cosplayer: 'びゅー笑',
+  chapatsuJD: 'びゅ〜♡',
+  majo: 'びゅる……♡ ごくっ',
+  odoriko: 'びゅ……♡',
+  teisatu: 'びゅー……♡ 押収です',
+  tia: 'びゅーっ♡ あはっ',
+  yellowHip: 'びゅ～……♡ 受領です'
 };
 
 export function climaxVoiceFor(speciesId) {

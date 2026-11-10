@@ -33,6 +33,7 @@ import { densityMethods } from './combatDensity.js';
 import { lureMethods } from './combatLure.js';
 import { teachMethods } from './combatTeach.js';
 import { kamoMethods } from './combatKamo.js';
+import { giveUpMethods } from './combatGiveUp.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 import { setRaceBonusConfig } from './enemyPerks.js';
 
@@ -355,5 +356,6 @@ mixin(Combat,
   densityMethods,
   lureMethods,
   teachMethods,
-  kamoMethods
+  kamoMethods,
+  giveUpMethods
 );

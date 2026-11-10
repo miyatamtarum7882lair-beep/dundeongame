@@ -26,7 +26,18 @@ const extraCsv = fs.readFileSync(path.join(root, 'M_dangeon_additional_18_enemie
     return { id: m[2], name: m[3], rank: m[4], attrs: m[5].split(',').map((a) => ({ '口': 'mouth', '胸': 'bust', '尻': 'hip', '足': 'foot', '手': 'hand' })[a.trim()]) };
   });
 const extra = extraCsv.filter((row) => ENEMIES_BY_ID[row.id]);
-assert.equal(ENEMIES.length, 21 + extra.length);
+// 追加キャラ（オリジナル。enemies.js の custom）：一枚絵・技・絵（ドット絵か、代用の絵）があるか
+const custom = ENEMIES.filter((enemy) => enemy.custom);
+for (const enemy of custom) {
+  const portraitDir = path.join(root, 'public', 'assets', 'portraits');
+  assert.ok(['png', 'jpg', 'jpeg', 'webp'].some((ext) => fs.existsSync(path.join(portraitDir, `${enemy.id}.${ext}`))), `${enemy.id}: 一枚絵がない`);
+  const sheetDir = path.join(root, 'public', 'assets', 'sprites');
+  assert.ok(fs.existsSync(path.join(sheetDir, `${enemy.id}.png`)) || fs.existsSync(path.join(sheetDir, `${enemy.spriteFallback}.png`)), `${enemy.id}: 絵がない`);
+  for (const skillId of [enemy.normalSkill, ...enemy.bindSkills, ...enemy.skills, enemy.advancedSkill]) {
+    assert.ok(SKILL_DEFS[skillId] && B.skills[skillId], `${enemy.id}: 技 ${skillId} が未定義`);
+  }
+}
+assert.equal(ENEMIES.length, 21 + extra.length + custom.length);
 assert.equal(new Set(ENEMIES.map((enemy) => enemy.id)).size, ENEMIES.length);
 for (const row of extra) {
   const enemy = ENEMIES_BY_ID[row.id];

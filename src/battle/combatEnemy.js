@@ -540,7 +540,8 @@ export const enemyMethods = {
     if (mpLoss > 0) pl.mpTried = true;   // 吸おうとした（MP が 1 で止まっていても、尽きたところへの一撃）
     mpLoss = Math.min(this.mpRoom(), mpLoss);   // 拘束されていなければ、MP は 1 で止まる
     // 経験値の濃さ：MP が少ないときに受けると、濃くなる（キス・ぱふぱふ・投げキッス・遠くからの技ほど）
-    const dg = this.densityOnHit(skillId, def, count, hs.mp);
+    const finisher = pl.ctx?.lure === 'finisher' || !!def?.ultimate || !!def?.advancedFrom;   // 必殺技：多めに濃くする
+    const dg = this.densityOnHit(skillId, def, count, hs.mp, e, { finisher }) + this.densityBurstOnHit(def, count);
     if (dg > 0) pl.densityGain = (pl.densityGain ?? 0) + dg;
     let expLost = 0;
     if (nums.expRate && per.exp > 0) {

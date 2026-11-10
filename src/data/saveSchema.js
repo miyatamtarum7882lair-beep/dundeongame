@@ -85,7 +85,8 @@ export const saveSchema = {
       beggingHabit: { stage: 0 },
       allyTarget: { mage: 0, priest: 0 },
       levelLeakHabit: { count: 0, stage: 0 },   // レベル漏れ癖（レベルが下がった回数）
-      edgeHabit: { progress: 0, stage: 0 }      // 焦らさせ癖（経験値が濃くなった量で溜まる）
+      edgeHabit: { progress: 0, stage: 0 },     // 焦らさせ癖（経験値が濃くなった量で溜まる）
+      rubGazeHabit: { progress: 0, stage: 0 }   // 見とれ癖（擦り付け合いに見とれた秒数で溜まる）
     },
     resistances: { mouth: 0, bust: 0, hip: 0, foot: 0, hand: 0 },
     consumables: { soothingIncense: 0, purifyingDrop: 0, manaVial: 0, charmAmulet: 0, lurePerfume: 0 },
@@ -104,6 +105,7 @@ export const saveSchema = {
     // v13 デバッグ設定。ランをまたいで残る（敗北・クリアで新しいランになっても戻らない）
     debugSettings: { priestCompanion: true, enemySpawnWeights: {}, startLevel: 1, maxHpBonus: 0, maxMpBonus: 0 },
     drainedBy: {},    // 吸われた経験値の行き先（種族ID → 累計）
+    edgeMastery: {},  // 焦らしの腕前（種族ID → { level, xp }）。焦らすほど上手くなる
     enemyPerks: {},   // 敵の永続能力（種族ID → { lifetimeLevels, slots: [{ id, level }] }）。ゲームをまたいで残る
     pairBonds: {}     // v13 敵どうしの絆（チャームポイントのこすり合わせ）。'a|b' → { count, completed, lastAt }
   },

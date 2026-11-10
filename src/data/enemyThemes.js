@@ -45,7 +45,16 @@ export const ENEMY_THEMES = {
   bluePrincess: { main: '#ff8fc4', sub: '#5f8fff', glow: '#f0f4ff', accent: '#ffd36b' },
   blackSister: { main: '#d0307a', sub: '#2a1a3a', glow: '#f3d9ea', accent: '#8a2d6e' },
   silverBunny: { main: '#ff8cc0', sub: '#d6e2f0', glow: '#ffffff', accent: '#ff4fa3' },
-  assertiveMaid: { main: '#ff8fc4', sub: '#ff4f8a', glow: '#fff0f7', accent: '#c94f8f' }
+  assertiveMaid: { main: '#ff8fc4', sub: '#ff4f8a', glow: '#fff0f7', accent: '#c94f8f' },
+  amaamaOtete: { main: '#ff4f8a', sub: '#ffd36b', glow: '#ffe0ec', accent: '#2b1a24' },
+  muniMuni: { main: '#ff9fcf', sub: '#e6e6f0', glow: '#fff6fb', accent: '#c46aa0' },
+  cosplayer: { main: '#ff6fb5', sub: '#ffffff', glow: '#ffe6f4', accent: '#ffcf4f' },
+  chapatsuJD: { main: '#ff8fb0', sub: '#d9a066', glow: '#fff0f2', accent: '#b0405e' },
+  majo: { main: '#ff6fb5', sub: '#b88cff', glow: '#f6eaff', accent: '#3a2a3e' },
+  odoriko: { main: '#ff7fa8', sub: '#e0b04f', glow: '#fff3e0', accent: '#5a3a7a' },
+  teisatu: { main: '#ff7fb0', sub: '#4f7bff', glow: '#eef2ff', accent: '#c8f02a' },
+  tia: { main: '#ff8fc4', sub: '#5b8fd6', glow: '#fff4f9', accent: '#ffd9a0' },
+  yellowHip: { main: '#ff8fb0', sub: '#ffd23f', glow: '#fffbe6', accent: '#3a3030' }
 };
 
 const DEFAULT_THEME = { main: '#ff7ac0', sub: '#d17aff', glow: '#ffe3f2', accent: '#ff3d8b' };

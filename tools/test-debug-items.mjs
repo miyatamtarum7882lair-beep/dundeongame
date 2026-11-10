@@ -2019,3 +2019,247 @@ console.log('race level bonuses: ok');
   assert.ok(list.find((d) => d.id === 'edge').desc.some((l) => /次の段まで/.test(l)), '焦らさせ癖の詳細');
 }
 console.log('finisher styles / blue gal / ii-kamo / debuff details: ok');
+
+// 必殺技の吸い取り：雪辱ポイント・拠点の加護・耐性・レベル5 を吸い取って、その子の力にする／耐性の下限 -999
+{
+  const mk = () => {
+    const s = setup([['kitten', 6, 5]]);
+    s.combat.later = (sec, fn) => fn();
+    const ses = [];
+    s.combat.on('se', (x) => ses.push(x.id));
+    return { ...s, ses };
+  };
+  // 雪辱ポイント
+  let s = mk();
+  s.save.persistent.rp = 40;
+  const { raceLevelOf, perkState } = await import('../src/battle/enemyPerks.js');
+  s.combat.stealDo(s.enemies[0], 'rp', 0);
+  assert.equal(s.save.persistent.rp, 30, '雪辱ポイントを吸われる（25%）');
+  assert.ok(s.logs.some((l) => l.kind === 'finisherSteal'));
+  assert.ok(s.ses.includes('demonAbsorb'), '悪魔のような音');
+  // 耐性：下がって、その子の永続能力が深まる
+  s = mk();
+  perkState(s.save.persistent, 'kitten').slots = [{ id: 'manaHunger', level: 1 }];
+  const r0 = s.save.persistent.resistances.mouth;
+  s.combat.stealDo(s.enemies[0], 'resist', 0);
+  assert.equal(s.save.persistent.resistances.mouth, r0 - B.lure.steal.resist, '耐性を吸われる');
+  assert.equal(s.save.persistent.enemyPerks.kitten.slots[0].level, 2, '吸った子の永続能力が深まる');
+  // レベル5
+  s = mk();
+  s.combat.hs.level = 20; s.combat.hs.exp = 3;
+  const lv0 = s.enemies[0].level;
+  s.combat.stealDo(s.enemies[0], 'levels', 0);
+  assert.equal(s.combat.hs.level, 15, 'レベルを5吸われる');
+  assert.ok(s.enemies[0].level > lv0, '吸った子が、その経験値で強くなる');
+  // 必殺技の最後で、1つ（ときどき2つ）吸われる
+  s = mk();
+  s.save.persistent.rp = 10;
+  s.combat.hs.level = 20;
+  const took = withRandom(0.0, () => s.combat.finisherSteal(s.enemies[0]));
+  assert.ok(took.length >= 1, `何かを吸い取られる（${took.join('・')}）`);
+  assert.ok(s.ses.includes('demonSteal'));
+  // 耐性の下限 -999。脱出のクリック数は -80 で頭打ち
+  assert.equal(B.resist.floor, -999);
+  const clicksAt = (res) => {
+    const t = setup([['kitten', 6, 5]]);
+    t.save.persistent.resistances.mouth = res;
+    t.combat.startBound(t.enemies[0], 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+    return t.combat.bound.requiredClicks;
+  };
+  assert.equal(clicksAt(-999), clicksAt(-80), '脱出のクリック数は変わらない');
+}
+console.log('finisher steal / resist floor: ok');
+
+// 追加キャラ4体：チャームポイント・台詞・蓄積デバフ・イライラの「解消」
+{
+  const { charmAttrsOf } = await import('../src/data/charmAttrs.js');
+  const { ENEMY_DIALOGUE } = await import('../src/data/enemyDialogue.js');
+  const { CONDITIONS } = await import('../src/data/conditioning.js');
+  assert.deepEqual(charmAttrsOf('amaamaOtete'), ['hand']);
+  assert.deepEqual(charmAttrsOf('muniMuni'), ['bust']);
+  assert.deepEqual(new Set(charmAttrsOf('cosplayer')), new Set(['hand', 'mouth', 'bust', 'foot']));
+  assert.deepEqual(charmAttrsOf('chapatsuJD'), ['bust']);
+  assert.deepEqual(new Set(charmAttrsOf('majo')), new Set(['mouth', 'bust']));
+  assert.deepEqual(new Set(charmAttrsOf('odoriko')), new Set(['hip', 'foot']));
+  assert.deepEqual(new Set(charmAttrsOf('teisatu')), new Set(['bust', 'foot']));
+  assert.deepEqual(charmAttrsOf('tia'), ['bust']);
+  assert.deepEqual(charmAttrsOf('yellowHip'), ['hip']);
+  for (const id of ['amaamaOtete', 'muniMuni', 'cosplayer', 'chapatsuJD', 'majo', 'odoriko', 'teisatu', 'tia', 'yellowHip']) {
+    const d = ENEMY_DIALOGUE[id];
+    assert.ok(d?.choice && d.speech && d.lines.bind && d.lines.defeat, `${id}: 台詞`);
+    assert.ok(Object.values(CONDITIONS).some((c) => c.source === id), `${id}: 蓄積デバフ`);
+  }
+  // イライラしていると、「解消」で大きく吸われる
+  const lossWith = (fretful) => {
+    const s = setup([['cosplayer', 6, 5]]);
+    if (fretful) s.combat.conditions.addStatus('fretful', 3);
+    const mp0 = s.combat.hs.mp;
+    withRandom(0.99, () => s.combat.useSkill(s.enemies[0], 'ventRelief', { choiceResolved: true, choiceAnswer: 'accept' }));
+    finish(s.combat);
+    return mp0 - s.combat.hs.mp;
+  };
+  const calm = lossWith(false);
+  const fret = lossWith(true);
+  assert.ok(fret > calm * 2, `イライラしていると、解消で大きく吸われる（MP -${calm} → -${fret}）`);
+  // 第2弾：その子の技でかかる状態のとき、決め技が大きく吸う
+  for (const [id, skillId, status] of [['majo', 'lickSpellBreath', 'manaLeak'], ['odoriko', 'bellyRollGrind', 'gazeLocked'], ['teisatu', 'bodyCheckPress', 'obedient'], ['tia', 'zeroDistancePafu', 'careless'], ['yellowHip', 'expressHipDrop', 'cornered']]) {
+    const loss = (on) => {
+      const s = setup([[id, 6, 5]]);
+      if (on) s.combat.conditions.addStatus(status, 3);
+      const mp0 = s.combat.hs.mp;
+      withRandom(0.99, () => s.combat.useSkill(s.enemies[0], skillId, { choiceResolved: true, choiceAnswer: 'accept' }));
+      finish(s.combat);
+      return mp0 - s.combat.hs.mp;
+    };
+    const off = loss(false), on = loss(true);
+    assert.ok(on > off * 1.6, `${id}: ${status} のとき ${skillId} が大きく吸う（MP -${off} → -${on}）`);
+  }
+}
+console.log('custom enemies: ok');
+
+// 焦らしの腕前：焦らすほど上手くなる。上手いほど、焦らしが長く、早く濃くなる
+{
+  const { ENEMIES_BY_ID: EB } = await import('../src/data/enemies.js');
+  const { addEdgeXp, edgeLevelOf, edgeMasteryMul, edgeTitleOf } = await import('../src/battle/edgeMastery.js');
+  const p0 = {};
+  assert.equal(addEdgeXp(p0, 'kitten', 5, B), 0);
+  assert.equal(addEdgeXp(p0, 'kitten', 1, B), 1, '経験が貯まると上がる');
+  assert.equal(edgeLevelOf(p0, 'kitten'), 1);
+  assert.ok(edgeMasteryMul(30, B).sec > 1.5 && edgeMasteryMul(999, B).sec === B.edgeMastery.secMax, '上限つき');
+  assert.equal(edgeTitleOf(30, B), '焦らしの達人');
+  const edgeWith = (level) => {
+    const u = setup([['kitten', 6, 5]]);
+    u.combat.p.edgeMastery = { kitten: { level, xp: 0 } };
+    u.combat.stage.live = () => true;
+    u.combat.startBound(u.enemies[0], EB.kitten.bindSkills[0], true, { answer: 'timeout' });
+    u.combat.startEdge();
+    const d0 = u.combat.expDensity();
+    const xp0 = u.combat.p.edgeMastery.kitten.xp;
+    u.combat.bound.edge.t = 0;
+    u.combat.updateEdge(0.5);
+    return { dur: u.combat.bound.edge.dur, gain: u.combat.expDensity() - d0, practiced: u.combat.p.edgeMastery.kitten.xp > xp0 || u.combat.p.edgeMastery.kitten.level > level };
+  };
+  const novice = edgeWith(0);
+  const master = edgeWith(30);
+  assert.ok(master.dur > novice.dur * 1.5, `上手な子は長く焦らす（${novice.dur.toFixed(1)} → ${master.dur.toFixed(1)}秒）`);
+  assert.ok(master.gain > novice.gain * 2, `上手な子は早く濃くする（${novice.gain.toFixed(2)} → ${master.gain.toFixed(2)}）`);
+  assert.ok(novice.practiced, '焦らすと、経験を積む');
+  // 技で濃くする量も、上手な子ほど多い
+  const hitGain = (level) => {
+    const u = setup([['kitten', 6, 5]]);
+    u.combat.p.edgeMastery = { kitten: { level, xp: 0 } };
+    return u.combat.densityOnHit('kittenBlowKiss', { fx: 'blowKiss' }, 1, 1, u.enemies[0]);
+  };
+  assert.ok(hitGain(30) > hitGain(0) * 1.5, '技で濃くする量も増える');
+  // まわりの子より下手なら、早く追いつく
+  const t = setup([['kitten', 6, 5], ['mikuGirl', 7, 5]]);
+  t.combat.p.edgeMastery = { mikuGirl: { level: 10, xp: 0 } };
+  assert.ok(t.combat.edgeCatchUpMul('kitten') > 1, '追いつき');
+  assert.equal(t.combat.edgeCatchUpMul('mikuGirl'), 1);
+}
+console.log('edge mastery: ok');
+
+// わるい猫コスプレイヤー：経験値を濃くする専門。必殺技は、一気に煮詰める
+{
+  const { tasteOf: tasteOfC } = await import('../src/data/expTaste.js');
+  const { finisherStyleOf } = await import('../src/data/finisherStyles.js');
+  const { SKILL_DEFS: SD } = await import('../src/data/skills.js');
+  assert.equal(tasteOfC('cosplayer').id, 'rich', '濃いめ好き');
+  assert.equal(finisherStyleOf('cosplayer', SD.wholeBodySnare).key, 'densityBrew', '必殺技は煮詰めの型');
+  // MP が満タンでも、技で濃くする（ほかの子は濃くしない）
+  const fullHit = (race, skillId) => {
+    const s = setup([[race, 6, 5]]);
+    return s.combat.densityOnHit(skillId, SD[skillId], 1, s.combat.hs.maxMp, s.enemies[0]);
+  };
+  assert.ok(fullHit('cosplayer', 'toeTeasePoke') > 0, 'MP が満タンでも濃くする');
+  assert.equal(fullHit('kitten', 'kittenBlowKiss'), 0, 'ふつうの子は、MP が多いと濃くしない');
+  // 必殺技：一気に煮詰めて、経験値をよく吸う。イライラしているとさらに
+  const brew = (fret) => {
+    const s = setup([['cosplayer', 6, 5]]);
+    s.save.currentRun.expDensity = 50;
+    if (fret) s.combat.conditions.addStatus('fretful', 3);
+    withRandom(0.99, () => s.combat.useSkill(s.enemies[0], 'wholeBodySnare', {}));
+    finish(s.combat);
+    return s.combat.expDensity();
+  };
+  const calm = brew(false);
+  assert.ok(calm > 50 + 40, `必殺技で一気に煮詰まる（50 → ${calm.toFixed(0)}）`);
+  assert.ok(brew(true) > calm, 'イライラしていると、さらに煮詰まる');
+}
+console.log('cosplayer density specialist: ok');
+
+// 必殺技は、MP が多くても経験値を濃くし、量も多い
+{
+  const s = setup([['kitten', 6, 5]]);
+  const def = { fx: 'kiss', category: 'special' };
+  const full = s.combat.hs.maxMp;
+  assert.equal(s.combat.densityOnHit('x', def, 1, full, s.enemies[0]), 0, 'ふつうの技は、MP が多いと濃くしない');
+  assert.ok(s.combat.densityOnHit('x', def, 1, full, s.enemies[0], { finisher: true }) > 0, '必殺技は、MP が多くても濃くする');
+  const low = Math.floor(full * 0.2);
+  const normal = s.combat.densityOnHit('x', def, 1, low, s.enemies[0]);
+  const fin = s.combat.densityOnHit('x', def, 1, low, s.enemies[0], { finisher: true });
+  assert.ok(fin >= normal * B.expDensity.finisherMul, `必殺技は ×finisherMul 以上（${normal.toFixed(1)} → ${fin.toFixed(1)}）`);
+  assert.equal(B.battle.mpDrainBase, 180);
+}
+console.log('finisher density / gentler mp: ok');
+
+// 擦り付け合いに見とれる：経験値が濃くなり、見とれ癖（永続）が溜まる
+{
+  const s = setup([['kitten', 8, 5], ['mikuGirl', 9, 5]]);
+  const pair = s.combat.bonds.start(s.enemies[0], s.enemies[1]);
+  const d0 = s.combat.expDensity();
+  for (let i = 0; i < 20; i++) s.combat.bonds.gazeTick(pair, 1, 0.1);
+  assert.ok(s.combat.expDensity() > d0 + 10, `見とれると、MP が多くても濃くなる（${d0} → ${s.combat.expDensity().toFixed(1)}）`);
+  for (let i = 0; i < 100; i++) s.combat.bonds.gazeTick(pair, 1, 0.1);
+  assert.ok(s.combat.rubGazeStage() >= 1, '見とれ癖が刻まれる');
+  assert.ok(s.logs.some((l) => l.kind === 'rubGazeHabitUp'));
+  const { collectDebuffs } = await import('../src/ui/debuffPanel.js');
+  assert.ok(collectDebuffs(s.save.persistent, B).some((x) => x.id === 'rubGaze'), '永続デバフの欄に出る');
+  // 見とれ癖が深いほど、よく濃くなる
+  const gain = (stage) => {
+    const t = setup([['kitten', 8, 5], ['mikuGirl', 9, 5]]);
+    t.save.persistent.debuffs.rubGazeHabit = { progress: 0, stage };
+    const pr = t.combat.bonds.start(t.enemies[0], t.enemies[1]);
+    const before = t.combat.expDensity();
+    t.combat.bonds.gazeTick(pr, 1, 0.5);
+    return t.combat.expDensity() - before;
+  };
+  assert.ok(gain(4) > gain(0) * 1.8, '見とれ癖が深いほど、濃くなりやすい');
+}
+console.log('rub gaze density / habit: ok');
+
+// あきらめる：HP 1 で拘束され、もがけず、思いっきり濃くされる → 焦らし → 絶頂で敗北
+{
+  const s = setup([['kitten', 9, 5], ['mikuGirl', 5, 9]]);
+  s.combat.stage.live = () => true;
+  const waves = [];
+  s.combat.later = (sec, fn) => waves.push(fn);
+  assert.equal(s.combat.giveUpBlocked(), null);
+  assert.ok(s.combat.giveUp(), 'あきらめた');
+  assert.equal(s.combat.hs.hp, 1, 'HP 1');
+  assert.ok(s.combat.bound?.giveUp && s.combat.bound.selfLocked, 'もがけない拘束');
+  assert.equal(s.combat.bound.binders.length, 2, '近くの子が寄ってきて、みんなで拘束');
+  assert.ok(s.combat.bound.binders.every((b) => Math.max(Math.abs(b.unit.tx - 5), Math.abs(b.unit.ty - 5)) === 1), '隣へ');
+  const d0 = s.combat.expDensity();
+  for (const fn of waves.splice(0)) fn();
+  assert.ok(s.combat.expDensity() > d0 + B.giveUp.densityFlat * B.giveUp.densityWaves, `思いっきり濃くされる（${d0} → ${s.combat.expDensity().toFixed(0)}）`);
+  assert.ok(s.combat.giveUpBlocked(), '二度はあきらめられない');
+  // MP が尽きる → まず焦らし → 合図 → 搾り取り → 絶頂で HP が尽きて敗北
+  s.combat.hs.mp = 0;
+  s.combat.checkClimaxStart();
+  assert.equal(s.combat.bound.edge?.phase, 'edge', 'まず焦らされる');
+  const dEdge = s.combat.expDensity();
+  s.combat.bound.edge.t = 0;
+  s.combat.updateEdge(0.5);
+  assert.ok(s.combat.expDensity() - dEdge > B.expDensity.edgePerSec * 0.5 * 2, '焦らしの間も、とても速く濃くなる');
+  s.combat.edgeCue();
+  s.combat.hs.mp = 0;
+  for (let i = 0; i < 400 && !s.combat.defeated; i++) {
+    s.combat.hs.mp = 0;
+    s.combat.checkClimaxStart();
+    s.combat.updateSqueeze?.(0.1);
+    s.combat.climax.update?.(0.1);
+  }
+  assert.ok(s.combat.defeated, '絶頂で倒れる（敗北）');
+}
+console.log('give up: ok');

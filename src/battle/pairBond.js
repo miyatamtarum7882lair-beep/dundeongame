@@ -359,6 +359,10 @@ export class PairBonds {
     const MK = c.B.mockRub;
     const mock = (pair.mock ? MK.drainMul * (1 + MK.stackPerPulse * pair.mockStacks) : 1) * (1 + (W.gaze?.drainMul ?? 0) * (pair.gazeK ?? 0));   // 見とれていると、もっと吸われる
     if (pair.mock) this.mockPulse(pair);
+    if ((pair.gazeK ?? 0) > 0.2 && W.gaze?.densityPerPulse) {
+      const dg = c.addDensity(W.gaze.densityPerPulse * pair.gazeK * (1 + c.B.habit.rubGazeDensityPer * c.rubGazeStage()));
+      c.densityPopup(dg, 1 + pair.gazeK);
+    }
     // 押し付けた瞬間の衝撃：画面がピンクに脈打ち、波が主人公まで届く
     c.fx({ type: 'wash', color: ta.main, alpha: 0.08 + 0.12 * k, mode: 'edge', life: 0.6, inSec: 0.05 });
     c.fx({ type: 'ring', x: mid.x, y: mid.y - 20, r: 80 + 80 * k, color: tb.main, width: 4, alpha: 0.5, life: 0.8 });
@@ -487,10 +491,11 @@ export class PairBonds {
     // 見とれている隙に、ほかの子たちも寄ってきて、こすり合わせを始める
     if (G.lureEverySec && k >= (G.lureMinK ?? 0.5)) {
       pair.lureT = (pair.lureT ?? G.lureFirstSec ?? G.lureEverySec) - dt;
-      if (pair.lureT <= 0) pair.lureT = this.gazeLure() ? G.lureEverySec : G.lureRetrySec ?? 1;
+      if (pair.lureT <= 0) pair.lureT = (this.gazeLure() ? G.lureEverySec : G.lureRetrySec ?? 1) / (1 + c.B.habit.rubGazeLurePer * c.rubGazeStage());   // 見とれ癖：速く寄ってくる
     }
     // MP が少しずつ抜けて、二人へ
-    pair.gazeMpCarry = (pair.gazeMpCarry ?? 0) + hs.maxMp * G.mpPerSec * (0.5 + 0.5 * k) * dt;
+    const habitK = c.rubGazeStage();
+    pair.gazeMpCarry = (pair.gazeMpCarry ?? 0) + hs.maxMp * G.mpPerSec * (0.5 + 0.5 * k) * (1 + c.B.habit.rubGazeMpPer * habitK) * dt;
     const mp = Math.min(c.mpRoom(), Math.floor(pair.gazeMpCarry));
     if (mp > 0) {
       pair.gazeMpCarry -= mp;
@@ -503,6 +508,13 @@ export class PairBonds {
       const res = c.drainHeroExp(G.expPerSec * k * dt);
       if (res.lost > 0) { const mem = membersOf(pair); for (const u of mem) c.gainDrainExperience(u, res.lost / mem.length); }
     }
+    // 経験値が濃くなる（MP に関係なく。見とれ癖が深いほど）
+    if (G.densityPerSec) {
+      const dg = c.addDensity(G.densityPerSec * k * (1 + c.B.habit.rubGazeDensityPer * habitK) * dt);
+      pair.gazeDensityShown = (pair.gazeDensityShown ?? 0) + dg;
+    }
+    // 見とれ癖：見とれた秒数で溜まる（永続）
+    c.rubGazeHabitGain(dt * k);
     // 見とれた時間ぶん、完遂したときの強化が大きくなる
     pair.gazeSec = (pair.gazeSec ?? 0) + dt * k;
     // 蓄積デバフ：二人の
@@ -521,6 +533,10 @@ export class PairBonds {
       pair.gazeFxT = 0.7;
       c.fx({ type: 'flow', from: { x: hb.x, y: hy + 4 }, to: { x: mid.x, y: mid.y - 30 }, shapes: ['heart', 'heartLine'], colors: [c.theme(pair.a).main, c.theme(pair.b).main, '#ffd6ec'], count: 6 + Math.round(8 * k), size: [4, 7], life: 0.8, glow: true });
       if (mp > 0) c.fx({ type: 'damage', delay: 0.2, x: hb.x, y: hy - 30, text: `MP -${mp}`, style: 'mp' });
+      if ((pair.gazeDensityShown ?? 0) >= 1) {
+        c.fx({ type: 'callout', x: hb.x - 70, y: hy - 54, text: `見とれて、経験値が濃くなる +${Math.round(pair.gazeDensityShown)}`, color: '#ffb347', size: 15, life: 1.0, rise: 12 });
+        pair.gazeDensityShown = 0;
+      }
     }
   }
 

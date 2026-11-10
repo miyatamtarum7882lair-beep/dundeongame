@@ -11,6 +11,7 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { tasteOf, tasteCfg } from '../data/expTaste.js';
+import { edgeLevelOf, edgeMasteryMul, addEdgeXp, edgeTitleOf } from './edgeMastery.js';
 
 // 感じ方（子によって違う）：頭上の短い言葉・台詞・ログの言い方
 const SENSE_KINDS = [
@@ -193,9 +194,12 @@ export const scentMethods = {
       const n = bound.binders.length;
       const T = tasteCfg(B, ed.taste);
       const crowd = 1 + S.condensePerBinder * (T.perBinderMul ?? 1) * (n - 1);
-      bound.condense = Math.min(S.condenseMax, (bound.condense ?? 0) + S.condensePerSec * (T.condenseMul ?? 1) * crowd * dtSec);
-      // 経験値の濃さも、寸止めのあいだ濃くなっていく（上限なし）
-      this.addDensity(B.expDensity.edgePerSec * (T.condenseMul ?? 1) * crowd * (1 + B.habit.edgeDensityPer * this.edgeHabitStage()) * dtSec);
+      const teaserNow = bound.binders[ed.role % Math.max(1, n)]?.unit;
+      const skill = edgeMasteryMul(edgeLevelOf(this.p, teaserNow?.speciesId), B);   // 焦らしの腕前（焦らし役の）
+      bound.condense = Math.min(S.condenseMax, (bound.condense ?? 0) + S.condensePerSec * (T.condenseMul ?? 1) * crowd * skill.condense * dtSec);
+      // 経験値の濃さも、寸止めのあいだ濃くなっていく（上限なし）。上手な子ほど早い
+      this.addDensity(B.expDensity.edgePerSec * (T.condenseMul ?? 1) * crowd * (1 + B.habit.edgeDensityPer * this.edgeHabitStage()) * skill.density * (this.densitySpecialist(teaserNow)?.edgeMul ?? 1) * (bound.giveUp ? B.giveUp.edgeDensityMul : 1) * dtSec);
+      this.edgePractice(teaserNow, dtSec);
       // 焦らし役の交代（連携）
       ed.roleT += dtSec;
       if (ed.roleT >= S.roleSec && n >= 2) {
@@ -236,7 +240,9 @@ export const scentMethods = {
     const taste = tasteOf(bound.binders[0]?.unit?.speciesId);   // 焦らし方は、先頭の子の好みで
     const T = tasteCfg(B, taste);
     const habitK = 1 + B.habit.edgeSecPer * this.edgeHabitStage();   // 焦らさせ癖：長く焦らされる
-    bound.edge = { phase: 'edge', t: 0, dur: (S.edgeSec + S.edgeSecPerBinder * (n - 1)) * (T.edgeSecMul ?? 1) * habitK, role: 0, roleT: 0, lineT: 0.6, taste };
+    const masterLv = Math.max(0, ...bound.binders.map((b) => edgeLevelOf(this.p, b.unit.speciesId)));   // いちばん上手な子が仕切る
+    const skillK = edgeMasteryMul(masterLv, B).sec;
+    bound.edge = { phase: 'edge', t: 0, dur: (S.edgeSec + S.edgeSecPerBinder * (n - 1)) * (T.edgeSecMul ?? 1) * habitK * skillK, role: 0, roleT: 0, lineT: 0.6, taste, masterLv };
     const hb = this.body(this.exp.hero);
     this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 130, text: pick(['絶頂の気配を、感じ取られた……♡', '絶頂の匂いを、嗅ぎつけられた……♡', 'イきそうなのが、ぜんぶ伝わってる……♡']), color: '#ff2d86', size: 26, life: 1.8, wobble: 0.08 });
     this.fx({ type: 'wash', color: '#ffd36b', alpha: 0.12, mode: 'edge', life: 2.0, inSec: 0.3 });
@@ -246,11 +252,14 @@ export const scentMethods = {
       this.fx({ type: 'flow', delay: i * 0.12, from: this.head(this.exp.hero), to: this.head(u), shapes: ['heart', 'dot'], colors: ['#ffd36b', th.main], count: 10, size: [3, 6], life: 0.9, glow: true });
       const kind = senseKindOf(u.speciesId);
       const tu = tasteOf(u.speciesId);
-      this.emit('boundSkillShow', { unit: u, title: i === 0 ? `焦らし♡（${tu.label}）` : `${kind.tag}（${tu.short}）`, sub: i === 0 ? `${tu.desc}` : '気配を感じながら、待っている', color: th.main, kind: 'edge' });
+      const lv = edgeLevelOf(this.p, u.speciesId);
+      const skillTag = lv > 0 ? `　焦らしの腕前 Lv${lv}「${edgeTitleOf(lv, B)}」` : '';
+      this.emit('boundSkillShow', { unit: u, title: i === 0 ? `焦らし♡（${tu.label}）` : `${kind.tag}（${tu.short}）`, sub: (i === 0 ? `${tu.desc}` : '気配を感じながら、待っている') + skillTag, color: th.main, kind: 'edge' });
     });
     const lead = bound.binders[0]?.unit;
     if (lead) this.speak(lead, taste.id === 'fresh' ? `${senseKindOf(lead.speciesId).tag} あ、もうイきそう♡ ……ちょっとだけ、ね？` : `${senseKindOf(lead.speciesId).tag} あ、もうイきそう。……まだ、だーめ♡`);
     this.emit('log', 'edgeTaste', { name: lead?.name ?? '', taste: taste.label, desc: taste.desc });
+    if (masterLv >= B.edgeMastery.announceFrom) this.emit('log', 'edgeMasterLead', { level: masterLv, title: edgeTitleOf(masterLv, B), mul: skillK.toFixed(2) });
     this.emit('se', { id: 'temptPrelude', gain: 0.8 });
     this.emit('log', 'edgeStart', { names: bound.binders.map((b) => b.unit.name).join('・') });
   },
@@ -261,6 +270,7 @@ export const scentMethods = {
     if (!bound?.edge) return;
     bound.edge.phase = 'cue';
     bound.edge.t = 0;
+    for (const b of bound.binders) this.edgeGain(b.unit, this.B.edgeMastery.cueXp);
     bound.binders.forEach((b, i) => {
       b.pulseTimer = this.binderPattern(b).everySec;   // 同じフレームで、そろって1回吸う（そのあとは、いつものリズム）
       const u = b.unit;
@@ -284,6 +294,45 @@ export const scentMethods = {
     const teaser = i === ed.role % Math.max(1, this.bound.binders.length);
     const T = tasteCfg(this.B, ed.taste);
     return teaser ? { mp: S.edgeMpMul * (T.edgeMpMul ?? 1), exp: S.edgeExpMul, floor: true, skip: false } : { mp: 0, exp: 0, floor: true, skip: true };
+  },
+
+  // ---- 焦らしの腕前（edgeMastery.js）----
+  // 焦らしの間（毎フレーム）：焦らし役は練習になり、ほかの子は見て覚える（上手な子のを見ると、よく覚える）
+  edgePractice(teaser, dtSec) {
+    const M = this.B.edgeMastery;
+    const tLv = edgeLevelOf(this.p, teaser?.speciesId);
+    for (const b of this.bound?.binders ?? []) {
+      const u = b.unit;
+      if (u === teaser) { this.edgeGain(u, M.xpPerSec * dtSec); continue; }
+      const senior = tLv > edgeLevelOf(this.p, u.speciesId) ? M.seniorMul : 1;
+      this.edgeGain(u, M.xpPerSec * M.watchShare * senior * dtSec);
+    }
+  },
+
+  // まわりの子より下手なら、早く追いつく（教え合い）
+  edgeCatchUpMul(raceId) {
+    const M = this.B.edgeMastery;
+    let top = 0;
+    for (const u of this.exp.units) {
+      if (u.kind !== 'enemy' || u.hp <= 0 || u.speciesId === raceId) continue;
+      top = Math.max(top, edgeLevelOf(this.p, u.speciesId));
+    }
+    const gap = top - edgeLevelOf(this.p, raceId);
+    return gap > 0 ? Math.min(M.catchUpMax, 1 + M.catchUpPer * gap) : 1;
+  },
+
+  /** その子の種族が、焦らしの経験を積む。上手くなったら、頭上とログで知らせる */
+  edgeGain(u, xp) {
+    if (!u?.speciesId || !(xp > 0)) return 0;
+    const up = addEdgeXp(this.p, u.speciesId, xp * this.edgeCatchUpMul(u.speciesId), this.B);
+    if (!up) return 0;
+    const lv = edgeLevelOf(this.p, u.speciesId);
+    const title = edgeTitleOf(lv, this.B);
+    const h = this.head(u);
+    this.fx({ type: 'callout', x: h.x, y: h.y - 48, text: `焦らしが上手くなった♡ Lv${lv}`, color: '#ffd36b', size: 16, life: 1.6, rise: 14 });
+    this.emit('log', 'edgeMasteryUp', { name: u.name, level: lv, title });
+    this.emit('persist');
+    return up;
   },
 
   // 凝縮した経験値の倍率（絶頂の搾り取りで使う）

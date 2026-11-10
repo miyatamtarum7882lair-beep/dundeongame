@@ -227,6 +227,53 @@ export const CONDITIONS = {
     name: '顔そらし不能', source: 'assertiveMaid', color: '#ff8fc4',
     onsetStatus: 'feinted', onsetTurns: 3, boost: { drain: 0.07, escape: 0.05 },
     hint: '顔を逸らすほど覚えられる。視線誘導の予備動作で離れる'
+  },
+  // ---- 追加キャラ（オリジナル）----
+  stickyFingers: {
+    name: 'おてて癖', source: 'amaamaOtete', color: '#e8406a',
+    onsetStatus: 'handLed', onsetTurns: 3, boost: { drain: 0.08, escape: 0.04 },
+    hint: '手をつなぐ誘いは断る。指先の連打は、横へ避ける'
+  },
+  pamperedMelt: {
+    name: '甘やかされ癖', source: 'muniMuni', color: '#f0c8e0',
+    onsetStatus: 'dependent', onsetTurns: 3, boost: { drain: 0.07, escape: 0.06 },
+    hint: '「お休みになりませんか」は断る。甘えるほど、離れられなくなる'
+  },
+  irritation: {
+    name: 'イライラ癖', source: 'cosplayer', color: '#ff5a6e',
+    onsetStatus: 'fretful', onsetTurns: 3, boost: { drain: 0.08, escape: 0.05 },
+    hint: '挑発は聞き流す。イライラしていると、経験値が一気に煮詰められて、大きく吸われる'
+  },
+  techSwamp: {
+    name: 'テク沼', source: 'chapatsuJD', color: '#ffa07a',
+    onsetStatus: 'tempted', onsetTurns: 2, boost: { drain: 0.08, escape: 0.05 },
+    hint: '「試してみる？」は断る。谷間プレスの予備動作で、横へ逃げる'
+  },
+  // ---- 追加キャラ・第2弾 ----
+  witchTaste: {
+    name: '味見され癖', source: 'majo', color: '#b88cff',
+    onsetStatus: 'manaLeak', onsetTurns: 3, boost: { drain: 0.08, escape: 0.04 },
+    hint: '「味見させて？」は断る。魔力が漏れている間は、吐息の呪文から離れる'
+  },
+  danceSpell: {
+    name: '踊りの虜', source: 'odoriko', color: '#e0b04f',
+    onsetStatus: 'gazeLocked', onsetTurns: 3, boost: { drain: 0.07, escape: 0.05 },
+    hint: '踊りの誘いは目を伏せる。見とれている間に、こね腰が来る'
+  },
+  custodyHabit: {
+    name: '取り調べ癖', source: 'teisatu', color: '#4f7bff',
+    onsetStatus: 'obedient', onsetTurns: 3, boost: { drain: 0.08, escape: 0.05 },
+    hint: '職務質問には従わない。服従している間のボディチェックは、とても重い'
+  },
+  galDistance: {
+    name: '距離感バグ', source: 'tia', color: '#ffb0d0',
+    onsetStatus: 'careless', onsetTurns: 3, boost: { drain: 0.07, escape: 0.05 },
+    hint: '写真の誘いは一歩下がる。油断していると、ゼロ距離ぱふぱふで大きく吸われる'
+  },
+  hipDelivery: {
+    name: 'おしり宅配の常連', source: 'yellowHip', color: '#ffd23f',
+    onsetStatus: 'cornered', onsetTurns: 3, boost: { drain: 0.08, escape: 0.05 },
+    hint: '壁際に寄らない。圧迫されている間のヒップドロップは、とても重い'
   }
 };
 
@@ -273,6 +320,9 @@ export const STATUSES = {
   // 背中ががら空き：胸と手の拘束が背面からになる（白銀バニー）
   backExposed: { name: '背中がら空き', color: '#d6e2f0', mult: { evade: 0.6 }, backBind: true, attrs: ['bust', 'hand'] },
   exhausted: { name: '疲弊', color: '#ffd36b', mult: { evade: 0.6, escapeNeed: 1.15, struggle: 0.85 } },
+  // ---- 追加キャラ ----
+  // 挑発されてイライラしている：避けにくく、吸われやすい。わるい猫コスプレイヤーの「解消」の技で大きく吸われる
+  fretful: { name: 'イライラ', color: '#ff5a6e', mult: { evade: 0.6, drainTaken: 1.2 } },
   flowerMark: { name: '花印', color: '#ff9fc6', condTick: { id: 'sakuraFall', gain: 0.6 } },
   tripped: { name: '転倒', color: '#ff2f8f', stun: 1, mult: { evade: 0.3 }, graceTurns: 2 }
 };
@@ -319,7 +369,16 @@ export const STAGE5_NAMES = {
   manaTribute: '王女への献上品',
   resistDrain: '祈りを捨てた者',
   backFear: '白銀に背を預けて',
-  faceLock: 'メイドの腕の中'
+  faceLock: 'メイドの腕の中',
+  stickyFingers: '海賊メイドのお宝袋',
+  pamperedMelt: '甘やかしの揺りかご',
+  irritation: 'わる～い子の解消係',
+  techSwamp: 'テクの沼の底',
+  witchTaste: '魔女の常備食',
+  danceSpell: '踊り子の専属観客',
+  custodyHabit: '無期限の被疑者',
+  galDistance: 'ずっ友の指定席',
+  hipDelivery: '定期便の受取人'
 };
 
 // 永続段階 V の効果（虜の刻印）。数値は balance.js の conditioning.stage5

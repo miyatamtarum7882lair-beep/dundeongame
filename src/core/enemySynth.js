@@ -471,6 +471,24 @@ export const ENEMY_SYNTH = {
     tone(rig, { f0: 1568, start: 0.32, dur: 0.15, gain: 0.08 });
     whoosh(rig, { start: 0.3, dur: 0.25, f0: 400, f1: 1600, gain: 0.12 });
   },
+  // 必殺技で吸い取られる：低いうなり・吸い込む逆さの風・不協和の下降（悪魔が魂をすする）
+  demonSteal(rig) {
+    vib(rig, { type: 'sawtooth', f0: 82, f1: 55, dur: 1.4, gain: 0.16, attack: 0.08, vibHz: 7, vibDepth: 6, release: 0.5 });
+    vib(rig, { type: 'sawtooth', f0: 116, f1: 78, dur: 1.4, gain: 0.1, attack: 0.1, vibHz: 5.5, vibDepth: 5, release: 0.5 });   // 三全音（悪魔の音程）
+    whoosh(rig, { dur: 1.0, f0: 3200, f1: 260, gain: 0.22, q: 1.6 });   // 吸い込む
+    noise(rig, { filter: 'lowpass', f0: 300, f1: 90, dur: 1.2, gain: 0.18, attack: 0.3 });
+    tone(rig, { type: 'square', f0: 440, f1: 110, start: 0.1, dur: 0.9, gain: 0.05, attack: 0.02 });
+    tone(rig, { type: 'square', f0: 311, f1: 78, start: 0.15, dur: 0.9, gain: 0.04, attack: 0.02 });
+    heartbeat(rig, { start: 1.0, gain: 0.5 });
+  },
+  // 吸い取った力を、自分のものにする：暗い和音が持ち上がり、低いくすくす笑い
+  demonAbsorb(rig) {
+    [98, 139, 165, 196].forEach((f, i) => vib(rig, { type: 'sawtooth', f0: f, f1: f * 2, start: i * 0.03, dur: 0.9, gain: 0.05, attack: 0.25, vibHz: 6, vibDepth: 8 }));
+    chime(rig, { f: 233, start: 0.6, dur: 1.4, gain: 0.1, bright: 1.6 });
+    chime(rig, { f: 330, start: 0.62, dur: 1.4, gain: 0.07, bright: 1.6 });   // 三全音の鐘
+    for (let i = 0; i < 4; i++) tone(rig, { type: 'triangle', f0: 196 - (i % 2) * 24, start: 0.9 + i * 0.09, dur: 0.07, gain: 0.07 });   // ふふふ……
+    noise(rig, { filter: 'bandpass', f0: 900, f1: 220, q: 2, start: 0.55, dur: 0.6, gain: 0.08 });
+  },
   // 青髪ギャル：むぎゅっ（重く柔らかい）
   muchiPress(rig) {
     tone(rig, { type: 'triangle', f0: 130, f1: 48, dur: 0.3, gain: 0.42, attack: 0.004 });

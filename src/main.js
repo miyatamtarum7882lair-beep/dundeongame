@@ -140,6 +140,19 @@ mouseHud = new MouseHud({
       }
       retreatArmedAt = -Infinity;
       retreatToBase();
+    },
+    giveUp: () => {
+      if (titleActive) return;
+      const why = combat.giveUpBlocked();
+      if (why) { floatLog.push({ text: `あきらめられない（${why}）`, color: 'red', mark: '◇' }); return; }
+      if (clock.time - giveUpArmedAt > 3) {
+        giveUpArmedAt = clock.time;
+        floatLog.push({ text: 'あきらめる？ もう一度押すと、HP 1 になって身を任せます（敗北します）', color: 'gold', mark: '◇', importance: 'major' });
+        return;
+      }
+      giveUpArmedAt = -Infinity;
+      if (clock.paused) clock.togglePause('esc');
+      if (!combat.giveUp()) floatLog.push({ text: 'あきらめられなかった……', color: 'red', mark: '◇' });
     }
   }
 });
@@ -785,6 +798,7 @@ exploration.on('retreat', () => {
   bgm.play('explore');
   showBaseCamp();
 });
+let giveUpArmedAt = -Infinity;   // ツールバーの「あきらめる」：2回押しで確定
 let retreatArmedAt = -Infinity;   // ツールバーの「拠点へ戻る」：2回押しで確定
 exploration.on('dungeonClear', () => {
   floatLog.push({ text: 'ダンジョンをクリアした！ 拠点に戻ります', color: 'gold', mark: '▲', importance: 'major' });
@@ -2152,7 +2166,7 @@ function render() {
   kissMarks.draw(gHires);
   if (save.settings.showMinimap) drawMinimap(gHires, exploration, B);
   drawExploreHud(gHires, exploration, B);
-  levelHud.draw(gHires, combat.hs, B.ui.fontFamily);
+  if (!combat.bound) levelHud.draw(gHires, combat.hs, B.ui.fontFamily);   // 拘束中は、いちばん上に描く（下）
   drawGold(gHires);
   boundCharm.draw(gHires);
   drainFx.drawParticles(gHires);
@@ -2192,6 +2206,7 @@ function render() {
   encoreShow.draw(gHires);
   drawEncore(gHires);
   drawBoundGauge(gHires);
+  if (combat.bound) levelHud.draw(gHires, combat.hs, B.ui.fontFamily);   // 拘束中は、レベルがいちばん上（吸われていくのが見えるように）
   if (clock.reasons.has('esc')) drawPauseText(gHires);   // Esc の一時停止だけ（タイトル・拠点・夢の裏には出さない）
   mouseHud.update({
     visible: !titleActive && !recapView.active(),

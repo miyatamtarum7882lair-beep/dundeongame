@@ -60,6 +60,8 @@ export const SE_TABLE = {
   squeezeHug: { synth: 'squeezeHug', gain: 0.9, spatial: true },
   gazeLock: { synth: 'gazeLock', gain: 0.9, spatial: true },
   muchiPress: { synth: 'muchiPress', gain: 0.9, spatial: true },
+  demonSteal: { synth: 'demonSteal', gain: 1.0 },     // 必殺技で、何かを吸い取られる
+  demonAbsorb: { synth: 'demonAbsorb', gain: 0.9 },   // 吸い取った力を、自分のものにする
   thighSquish: { synth: 'thighSquish', gain: 0.9, spatial: true },
   pamperPat: { synth: 'pamperPat', gain: 0.9, spatial: true },
   countBell: { synth: 'countBell', gain: 0.9, spatial: true },

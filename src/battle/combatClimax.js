@@ -150,6 +150,8 @@ export const climaxMethods = {
       this.p.stats.climaxCount = (this.p.stats.climaxCount ?? 0) + 1;
       // 種族レベル：絶頂させた子たち
       for (const { unit } of this.bound?.binders ?? []) this.raceGain(unit, this.B.raceLevel.climaxPts);
+      // 焦らしの腕前：焦らしてから絶頂させると、上手くなる
+      if (this.bound?.edged) for (const { unit } of this.bound.binders) this.edgeGain(unit, this.B.edgeMastery.climaxXp);
       this.runStats().climaxes += 1;
       const lead = this.bound?.binders[0]?.unit;
       if (lead) {

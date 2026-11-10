@@ -136,7 +136,38 @@ export const ENEMIES = [
     advancedSkill: 'silverPlunder', choiceSkill: null },
   { id: 'assertiveMaid', name: '強引な桃髪メイド', attr: 'bust', sourceAttrs: ['bust', 'mouth'], rank: 'elite', maid: true,
     normalSkill: 'maidGuide', bindSkills: ['pinkGazeBind'], skills: ['faceThisWay', 'lookAwayQ', 'noEscapeMaid'],
-    advancedSkill: 'pinkEscort', choiceSkill: 'lookAwayQ' }
+    advancedSkill: 'pinkEscort', choiceSkill: 'lookAwayQ' },
+
+  // 追加キャラ（オリジナル。技は skillsWave5.js）。ドット絵ができるまでは spriteFallback の絵で代用する
+  { id: 'amaamaOtete', name: 'いじわる海賊メイド', attr: 'hand', rank: 'elite', maid: true, custom: true, spriteFallback: 'littleDevilMaid',
+    normalSkill: 'pirateFingerTwirl', bindSkills: ['treasureGropeHold'], skills: ['quickPickpocket', 'holdHandsOffer', 'tenFingerTease'],
+    advancedSkill: 'plunderHands', choiceSkill: 'holdHandsOffer' },
+  { id: 'muniMuni', name: '甘やかし銀髪メイド', attr: 'bust', rank: 'elite', maid: true, custom: true, spriteFallback: 'silverFoxMaid',
+    normalSkill: 'maidBustWelcome', bindSkills: ['muniServiceHold'], skills: ['restOffer', 'goodBoyPat', 'muniSandwich'],
+    advancedSkill: 'blissfulService', choiceSkill: 'restOffer' },
+  { id: 'cosplayer', name: 'わるい猫コスプレイヤー', attr: 'bust', sourceAttrs: ['hand', 'mouth', 'bust', 'foot'], rank: 'elite', custom: true, spriteFallback: 'sweetCatMaid',
+    normalSkill: 'catPawPoke', bindSkills: ['softSnareHold'], skills: ['provokeTaunt', 'toeTeasePoke', 'ventRelief'],
+    advancedSkill: 'wholeBodySnare', choiceSkill: 'provokeTaunt' },
+  { id: 'chapatsuJD', name: 'ふわとろ女子大生', attr: 'bust', rank: 'elite', custom: true, spriteFallback: 'blueHairGal',
+    normalSkill: 'fuwaTouch', bindSkills: ['techniqueHold'], skills: ['tryMeOffer', 'cleavagePress', 'techPafu'],
+    advancedSkill: 'meltDownPafu', choiceSkill: 'tryMeOffer' },
+
+  // 追加キャラ・第2弾（オリジナル。技は skillsWave6.js）
+  { id: 'majo', name: 'とろけ舌のエルフ魔女', attr: 'mouth', sourceAttrs: ['mouth', 'bust'], rank: 'elite', custom: true,
+    normalSkill: 'witchLick', bindSkills: ['tongueSpellHold'], skills: ['tasteTestOffer', 'okSignCharm', 'lickSpellBreath'],
+    advancedSkill: 'grandTasteRitual', choiceSkill: 'tasteTestOffer' },
+  { id: 'odoriko', name: 'ベールの踊り子', attr: 'hip', sourceAttrs: ['hip', 'foot'], rank: 'elite', custom: true,
+    normalSkill: 'veilHipSway', bindSkills: ['danceHipHold'], skills: ['privateDanceOffer', 'barefootStep', 'bellyRollGrind'],
+    advancedSkill: 'midnightRondo', choiceSkill: 'privateDanceOffer' },
+  { id: 'teisatu', name: '取り締まり婦警', attr: 'bust', sourceAttrs: ['bust', 'foot'], rank: 'elite', custom: true,
+    normalSkill: 'patdownPress', bindSkills: ['arrestHold'], skills: ['questioningOffer', 'thighCuffLock', 'bodyCheckPress'],
+    advancedSkill: 'custodyPress', choiceSkill: 'questioningOffer' },
+  { id: 'tia', name: 'ひとなつっこい金髪ギャル', attr: 'bust', rank: 'elite', custom: true,
+    normalSkill: 'galHugTouch', bindSkills: ['clingyCuddleHold'], skills: ['selfieOffer', 'friendlyLeanIn', 'zeroDistancePafu'],
+    advancedSkill: 'bestieMeltdown', choiceSkill: 'selfieOffer' },
+  { id: 'yellowHip', name: 'おしり配達便のお姉さん', attr: 'hip', rank: 'elite', custom: true,
+    normalSkill: 'hipBumpDelivery', bindSkills: ['parcelHipHold'], skills: ['signHereOffer', 'wallHipPin', 'expressHipDrop'],
+    advancedSkill: 'cashOnDeliveryHip', choiceSkill: 'signHereOffer' }
 ];
 // 既存の銀狐メイドさんも、メイド連携に加わる
 for (const e of ENEMIES) if (e.id === 'silverFoxMaid') e.maid = true;

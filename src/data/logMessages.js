@@ -315,9 +315,21 @@ export const LOG_KINDS = {
     mark: '♥', color: 'pink', importance: 'minor', se: null,
     text: '{name}の「{skill}」で搾り取られた（EXP -{exp}）'
   },
+  finisherSteal: {
+    mark: '▼', color: 'purple', importance: 'major', se: null,
+    text: '{name}の必殺技に、吸い取られた……（{lost}）　{gained}'
+  },
   kamoNotice: {
     mark: '◆', color: 'gold', importance: 'minor', se: null,
     text: '{name}が、いいカモを見つけてすり寄ってくる……'
+  },
+  rubGazeHabitUp: {
+    mark: '▼', color: 'pink', importance: 'major', se: null,
+    text: '擦り付け合いに見とれるほど……「{label}」が深まった（{stage}段）。見とれている間、濃くなりやすく、MP が抜けやすくなる'
+  },
+  giveUp: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: 'あきらめた……{names}に抱きすくめられて、もう、もがけない'
   },
   edgeHabitUp: {
     mark: '▼', color: 'pink', importance: 'major', se: null,
@@ -358,6 +370,14 @@ export const LOG_KINDS = {
   lureBack: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: '{name}にお願いされて、自分から背中を向けてしまった……後ろから{skill}を受ける'
+  },
+  edgeMasteryUp: {
+    mark: '★', color: 'gold', importance: 'minor', se: null,
+    text: '{name}の焦らしが上手くなった……（焦らしの腕前 Lv{level}「{title}」）'
+  },
+  edgeMasterLead: {
+    mark: '♡', color: 'gold', importance: 'minor', se: null,
+    text: '「{title}」（Lv{level}）が焦らしを仕切っている……焦らしが長い（×{mul}）'
   },
   edgeTaste: {
     mark: '♡', color: 'pink', importance: 'minor', se: null,

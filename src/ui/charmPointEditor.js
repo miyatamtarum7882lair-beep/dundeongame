@@ -4,7 +4,10 @@
 import { buildCharmCanvas } from './charmCanvas.js';
 import { charmCrop } from './boundCharmMath.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
-import { ENEMY_PROFILES } from '../data/enemyProfiles.js';
+import { ENEMY_PROFILES as YAML_PROFILES } from '../data/enemyProfiles.js';
+import { CUSTOM_PROFILES } from '../data/enemyProfilesCustom.js';
+
+const ENEMY_PROFILES = { ...YAML_PROFILES, ...CUSTOM_PROFILES };
 import { loadSpriteSheet, pickFrame, drawFrame } from './spriteSheet.js';
 
 const SRC = 520;       // 1枚絵の表示領域（正方形）

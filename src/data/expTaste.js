@@ -43,7 +43,11 @@ export const TASTES = {
 const ORDER = ['rich', 'fresh', 'aged', 'sweet'];
 
 /** その子の味の好み（種族ごとに決まる。charmPoint の感じ方とは別の決め方） */
+// 子によっては、決まった好み
+const TASTE_BY_RACE = { cosplayer: 'rich' };
+
 export function tasteOf(speciesId) {
+  if (TASTE_BY_RACE[speciesId]) return TASTES[TASTE_BY_RACE[speciesId]];
   let h = 7;
   for (const ch of String(speciesId)) h = (h * 131 + ch.charCodeAt(0) * 7) >>> 0;
   return TASTES[ORDER[h % ORDER.length]];

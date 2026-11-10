@@ -15,7 +15,7 @@ export const ENEMY_GROUPS = {
     unite: { name: 'いたずら双子悪魔の左右囁き', effect: 'whisper', line: '右から「びゅー……♡」、左から「だしちゃえだしちゃえ……♡」' }
   },
   succubus: {
-    name: 'サキュバス', members: ['pinkSuccubus', 'expressionlessSuccubus', 'demonicLady', 'corruptionLady'],
+    name: 'サキュバス', members: ['pinkSuccubus', 'expressionlessSuccubus', 'demonicLady', 'corruptionLady', 'majo'],
     unite: { name: '淫魔の二重吸精', effect: 'doubleDrain', line: '二人で、ぜんぶ吸ってあげる……♡' }
   },
   sister: {
@@ -27,15 +27,15 @@ export const ENEMY_GROUPS = {
     unite: { name: '高貴なる二重命令', effect: 'command', line: '跪きなさい。……二人に、ね♡' }
   },
   chase: {
-    name: '追跡者', members: ['yandereGirl', 'kissHunter', 'blondeMaid', 'thiefGirl', 'jiangshiGirl'],
+    name: '追跡者', members: ['yandereGirl', 'kissHunter', 'blondeMaid', 'thiefGirl', 'jiangshiGirl', 'amaamaOtete', 'teisatu', 'yellowHip'],
     unite: { name: '逃げ場なしの包囲捕獲', effect: 'capture', line: 'もう、どこにも行かせない♡' }
   },
   pamper: {
-    name: '甘やかし', members: ['sweetBunny', 'pamperingLady', 'dreamLady', 'sweetCatMaid', 'angelGirl', 'blueHairGal'],
+    name: '甘やかし', members: ['sweetBunny', 'pamperingLady', 'dreamLady', 'sweetCatMaid', 'angelGirl', 'blueHairGal', 'muniMuni', 'chapatsuJD', 'tia'],
     unite: { name: 'あまあま挟み撃ち', effect: 'lullaby', line: 'よしよし……二人で、とろとろにしてあげる♡' }
   },
   gaze: {
-    name: '視線', members: ['shyIdol', 'curvyLittleDevil', 'assertiveMaid', 'blondeBunny', 'demonicLady'],
+    name: '視線', members: ['shyIdol', 'curvyLittleDevil', 'assertiveMaid', 'blondeBunny', 'demonicLady', 'cosplayer', 'odoriko'],
     unite: { name: '視線包囲・目線ロック', effect: 'gaze', line: 'こっち見て♡ ……ううん、こっちも♡' }
   }
 };

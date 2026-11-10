@@ -41,5 +41,14 @@ export const SOFTNESS = {
   bluePrincess: { bust: 84, mouth: 71, hand: 60 },   // 青髪プリンセス
   blackSister: { hip: 90 },   // 黒衣のシスター
   silverBunny: { bust: 86, hand: 66 },   // 白銀バニー
-  assertiveMaid: { bust: 92, mouth: 83 }    // 強引な桃髪メイド
+  assertiveMaid: { bust: 92, mouth: 83 },   // 強引な桃髪メイド
+  amaamaOtete: { hand: 78 },   // いじわる海賊メイド
+  muniMuni: { bust: 96 },   // 甘やかし銀髪メイド
+  cosplayer: { bust: 90, hand: 80, mouth: 82, foot: 76 },   // わるい猫コスプレイヤー（体ぜんぶがやわらかい）
+  chapatsuJD: { bust: 98 },   // ふわとろ女子大生（いちばんやわらかい胸）
+  majo: { mouth: 92, bust: 94 },   // とろけ舌のエルフ魔女
+  odoriko: { hip: 93, foot: 80 },   // ベールの踊り子
+  teisatu: { bust: 92, foot: 86 },   // 取り締まり婦警（太もも）
+  tia: { bust: 94 },   // ひとなつっこい金髪ギャル
+  yellowHip: { hip: 97 }    // おしり配達便のお姉さん
 };

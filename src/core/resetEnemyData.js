@@ -20,11 +20,12 @@ export function resetEnemyData(persistent, { withHero = false, withCodex = false
   p.enemyMemory = {};
   p.drainedBy = {};
   p.enemyPerks = {};
+  p.edgeMastery = {};
   p.pairBonds = {};
   p.tributes = {};
   p.revengeEnemies = [];
   delete p.dreamEnemyLevels;
-  done.push('永続能力', '種族レベル・育った能力', '技の進化・上位技', 'カモ度・最後に負けた技', '敵ごとの記憶', '吸った経験値の累計', '絆', '貢いだ額', '雪辱の敵');
+  done.push('永続能力', '種族レベル・育った能力', '技の進化・上位技', 'カモ度・最後に負けた技', '敵ごとの記憶', '吸った経験値の累計', '焦らしの腕前', '絆', '貢いだ額', '雪辱の敵');
   if (withHero) {
     p.debuffs ??= {};
     p.debuffs.loseHabit = { byRace: {} };
