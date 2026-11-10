@@ -21,7 +21,8 @@ export const climaxMethods = {
   drainHeroExp(rate) {
     const { B, hs } = this;
     rate *= this.conditions.mult('expTaken');
-    rate *= this.tuning().drainMul;   // 強さの設定：吸われる量   // 弱点看破などで、経験値が吸われやすくなる
+    rate *= this.tuning().drainMul;
+    rate *= this.densityExpMul();   // 経験値の濃さ（上限なし）   // 強さの設定：吸われる量   // 弱点看破などで、経験値が吸われやすくなる
     rate *= 1 + B.habit.levelLeakExpPerStage * (this.p.debuffs.levelLeakHabit?.stage ?? 0);   // レベル漏れ癖
     // 吸われる量は基礎値から（主人公のレベルには比例しない）
     const amount = Math.max(1, Math.round(B.battle.expDrainBase * rate));
@@ -81,6 +82,13 @@ export const climaxMethods = {
 
   checkClimaxStart() {
     if (!this.bound || this.climax.isClimax()) return;
+    // 必ず焦らしを挟む：まだ焦らしていない（または焦らしの最中）なら、MP を 1 残して焦らす。合図のあとで、はじめて絶頂する
+    const ed = this.bound.edge;
+    if (this.hs.mp <= 0 && !this.bound.defeatShow && this.B.scent.forceEdge && this.stage.live() && (!this.bound.edged || ed?.phase === 'edge')) {
+      this.hs.mp = 1;
+      if (!this.bound.edged) this.startEdge();
+      return;
+    }
     // 絶頂しかけたのを感じ取って、吸うのを止めてためる → 全員の技で搾り取る（combatSqueeze.js）
     // （テストで later が即時のときは、これまでどおりすぐに絶頂する）
     if (this.hs.mp <= 0 && this.B.squeeze.enabled && !this.bound.defeatShow && this.stage.live()) {
@@ -129,6 +137,7 @@ export const climaxMethods = {
   onClimaxEvent(name, payload = {}) {
     if (name === 'climaxEnd') {
       this.save.currentRun.afterglowTurns = payload.afterglowTurns ?? 0;
+      this.densityClimaxSpend();   // 濃くなった分は、ほとんど搾り出された
     } else if (name === 'afterglowTurn') {
       this.save.currentRun.afterglowTurns = payload.left ?? 0;
     } else if (name === 'afterglowEnd') {
@@ -139,6 +148,8 @@ export const climaxMethods = {
     if (name === 'climaxStart') {
       this.onFinish();
       this.p.stats.climaxCount = (this.p.stats.climaxCount ?? 0) + 1;
+      // 種族レベル：絶頂させた子たち
+      for (const { unit } of this.bound?.binders ?? []) this.raceGain(unit, this.B.raceLevel.climaxPts);
       this.runStats().climaxes += 1;
       const lead = this.bound?.binders[0]?.unit;
       if (lead) {
@@ -343,6 +354,8 @@ export const climaxMethods = {
     const enc = this.encore;
     if (!enc) return false;
     this.encore = null;
+    const pendRub = this.pendingAfterRub;   // おかわりを断ったら、絶頂のあとのこすり合わせへ
+    this.pendingAfterRub = null;
     this.stage.end('encore');
     this.emit('encoreEnd', { answer });
     const E = this.B.encore;
@@ -357,12 +370,14 @@ export const climaxMethods = {
       if (cid) this.handleEvents(this.conditions.gain(cid, E.refuseCond * perkMul(this.p, u.speciesId, 'encoreBrand'), { floorKey: this.floorKey() }), u, null);
       this.emit('log', 'encoreRefused', { name: u.name });
       this.showOffPriority = true;   // おかわりを断ったら、次は見せつけ
+      if (pendRub) this.later(0.8, () => { if (!this.bound && !this.defeated) this.startAfterRub(pendRub); });
       return true;
     }
     // もう一回：余韻の守りを捨て、戻った MP も差し出して、自分から抱かれにいく
     const p = this.p;
     this.climax.afterglowLeft = 0;
     this.hs.mp = Math.round(this.hs.mp * E.mpKeep);
+    this.raceGain(u, this.B.raceLevel.temptPts);   // 種族レベル：誘惑が成功した
     if (answer === 'accept') {
       const byRace = p.debuffs.loseHabit.byRace;
       const before = byRace[u.speciesId] ?? 0;
@@ -411,6 +426,7 @@ export const climaxMethods = {
   continueInvite(unit) {
     const SO = this.B.showOff;
     this.sweetBreath();   // 触れて誘いに乗った
+    if (unit) this.raceGain(unit, this.B.raceLevel.temptPts);   // 種族レベル：誘惑が成功した
     if (this.temptCapturePending) return;   // 3回続けて乗った：次の見せつけではなく、そのまま捕まる
     this.inviteSequence = { last: unit };
     this.stage.begin('invite', { hold: true });
@@ -462,7 +478,7 @@ export const climaxMethods = {
     this.emit('se', { id: 'temptPrelude', tx: e.tx, ty: e.ty, gain: 0.8, params: { variant: `${e.speciesId}:showOff` } });
     this.later(0.3, () => this.speak(e, SHOW_OFF_LINES[attr]?.[Math.floor(Math.random() * 3)] ?? 'ほら、見て♡'));
     // 効果
-    const mp = Math.min(hs.mp, Math.round(B.battle.mpDrainBase * SO.mpRate * cm * perkMul(this.p, e.speciesId, 'showOffDrain') * lvMul(e.level, B)));
+    const mp = Math.min(this.mpRoom(), Math.round(B.battle.mpDrainBase * SO.mpRate * cm * perkMul(this.p, e.speciesId, 'showOffDrain') * lvMul(e.level, B)));
     hs.mp -= mp;
     if (mp > 0) this.fx({ type: 'damage', delay: 0.5, x: hb.x, y: hy - 30, text: `MP -${mp}`, style: 'mp', big: crit });
     if (crit) this.criticalFx(e, 'sexyPose');

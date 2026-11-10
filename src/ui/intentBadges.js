@@ -4,6 +4,9 @@
 
 export const INTENT_STYLE = {
   showOff: { label: '見せつけ', color: '#ff7ac8', heart: true },
+  mockRub: { label: 'なめた擦り付け', color: '#ff9fd0', heart: true },
+  finisher: { label: '必殺技', color: '#ffd36b', heart: true },
+  backTease: { label: '後ろを向いて♡', color: '#ff7ac8', heart: true },
   tempt: { label: '誘惑', color: '#ff2d86', heart: true },
   bind: { label: '拘束', color: '#c24dff', heart: true },
   ultimate: { label: '最上位技', color: '#ffd36b', heart: true },
@@ -13,6 +16,50 @@ export const INTENT_STYLE = {
   idle: { label: '様子見', color: '#b9a8c4', heart: false },
   move: { label: '接近', color: '#b9a8c4', heart: false }
 };
+
+// 誘いの印：敵の目の前のマス。自分から乗ると、強く食らう
+function drawLureMark(g, o, u, it, B, time, scale) {
+  const T = B.tile.size;
+  const x = o.x + (it.mark.x - u.tx) * T;
+  const y = o.y + (it.mark.y - u.ty) * T - T * 0.5;
+  const fin = it.kind === 'finisher';
+  const color = fin ? '#ffd36b' : '#ff7ac8';
+  const p = 0.5 + 0.5 * Math.sin(time * 5);
+  g.save();
+  // 床の輪
+  g.globalAlpha = 0.35 + 0.25 * p;
+  g.fillStyle = color;
+  g.beginPath();
+  g.ellipse(x, y + 8, T * 0.42, T * 0.2, 0, 0, Math.PI * 2);
+  g.fill();
+  g.globalAlpha = 0.9;
+  g.strokeStyle = it.volunteered ? '#ffffff' : color;
+  g.lineWidth = 2.5;
+  g.setLineDash([6, 4]);
+  g.lineDashOffset = -time * 20;
+  g.beginPath();
+  g.ellipse(x, y + 8, T * 0.46, T * 0.23, 0, 0, Math.PI * 2);
+  g.stroke();
+  g.setLineDash([]);
+  // 浮かぶハート（必殺技は星つき）
+  const s = 9 * (1 + 0.12 * p);
+  g.globalAlpha = 1;
+  g.shadowColor = color;
+  g.shadowBlur = 12;
+  g.fillStyle = color;
+  heartPath(g, x, y - 18 - 4 * p, s);
+  g.fill();
+  g.shadowBlur = 0;
+  // ひとこと
+  g.font = `bold ${Math.round(11 * scale)}px ${B.ui.fontFamily}`;
+  g.lineWidth = 3;
+  g.strokeStyle = 'rgba(0,0,0,0.85)';
+  const t = it.volunteered ? '自分から……♡' : fin ? '乗ると：自分から食らう' : '乗ると：お尻に飛び込む';
+  g.strokeText(t, x, y + 30);
+  g.fillStyle = it.volunteered ? '#ffffff' : color;
+  g.fillText(t, x, y + 30);
+  g.restore();
+}
 
 function heartPath(g, x, y, s) {
   g.beginPath();
@@ -43,13 +90,15 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
     if (it.kind === 'move' && B.intent.hideMove) continue;
     const st = INTENT_STYLE[it.kind];
     if (!st) continue;
-    const big = it.kind === 'bind' || it.kind === 'tempt' || it.kind === 'showOff' || it.kind === 'ultimate';
+    const big = it.kind === 'bind' || it.kind === 'tempt' || it.kind === 'showOff' || it.kind === 'ultimate' || it.kind === 'mockRub' || it.kind === 'finisher' || it.kind === 'backTease';
     const pulse = big ? 1 + 0.06 * Math.sin(time * 6 + (o.x % 7)) : 1;
     const k = scale * pulse;
-    let sub = nameOf && (it.kind === 'tempt' || it.kind === 'ultimate' || it.kind === 'special' || it.kind === 'ranged' || it.kind === 'bind') ? nameOf(u) : '';
+    let sub = nameOf && (it.kind === 'tempt' || it.kind === 'finisher' || it.kind === 'backTease' || it.kind === 'ultimate' || it.kind === 'special' || it.kind === 'ranged' || it.kind === 'bind') ? nameOf(u) : '';
     // 経験値の気配を感じ取っている子（焦らす・集まる）
+    if (it.kind === 'backTease') sub = it.volunteered ? '♡ 背中を向けた……後ろから来る' : `背中を向けると強く：${sub}`;
     if (u.sensing) sub = u.sensing === 'pack' ? '♡ 目配せして集まっている' : (sub ? '♡ 焦らしながら ' + sub : '♡ 感じ取って、焦らしている');
     const text = it.pending ? `${st.label}（構え）` : st.label;
+    if (it.mark) drawLureMark(g, o, u, it, B, time, scale);
     const cx = o.x;
     const cy = o.y - B.tile.spriteH - 50;
     g.save();

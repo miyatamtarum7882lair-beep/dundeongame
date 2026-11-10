@@ -78,7 +78,7 @@ export const ULTIMATE_SKILL_NAMES = Object.fromEntries(ULTIMATES.map((u) => [u.i
 
 // balance.js の skills へ（数値）
 export const ULTIMATE_SKILL_NUMS = Object.fromEntries(ULTIMATES.map((u) => [u.id, {
-  mpRate: 0.42, expRate: 0.14, range: u.range, windup: true, evade: 0.05, allyCharm: 30
+  mpRate: 1.1, expRate: 0.55, range: u.range, windup: true, evade: 0.01, allyCharm: 60
 }]));
 
 // 演出の台本（skillStages.js へ）：暗転 → 魔法陣 → 吸い上げ 16 連 → 決め

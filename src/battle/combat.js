@@ -28,7 +28,13 @@ import { climaxMethods } from './combatClimax.js';
 import { defeatMethods } from './combatDefeat.js';
 import { squeezeMethods } from './combatSqueeze.js';
 import { scentMethods } from './combatScent.js';
+import { raceMethods } from './combatRace.js';
+import { densityMethods } from './combatDensity.js';
+import { lureMethods } from './combatLure.js';
+import { teachMethods } from './combatTeach.js';
+import { kamoMethods } from './combatKamo.js';
 import { hasBlessing } from '../data/fallBlessings.js';
+import { setRaceBonusConfig } from './enemyPerks.js';
 
 export class Combat extends Emitter {
   constructor(B, save, exp) {
@@ -45,6 +51,8 @@ export class Combat extends Emitter {
     this.bound = null;
     this.choice = null;
     this.escapeInvulnTurns = 0;
+    this.on('log', (kind, params) => this.teachOnLog(kind, params));
+    setRaceBonusConfig(B);   // 種族レベルの吸う力（enemyPerks.perkMul）   // 負け癖の追いつき（combatTeach.js）
 
     const run = () => this.save.currentRun;
     this.buffs = new BuffManager();
@@ -101,6 +109,21 @@ export class Combat extends Emitter {
 
   get hs() {
     return this.save.currentRun.hero;
+  }
+
+  // 拘束されていないとき、MP は 1 より下がらない（1 ＝ 尽きかけ）。0 になるのは拘束中だけ（焦らしのあと、絶頂へ）
+  mpFloor() {
+    return this.bound ? 0 : 1;
+  }
+
+  // いま減らせる MP
+  mpRoom() {
+    return Math.max(0, this.hs.mp - this.mpFloor());
+  }
+
+  // MP が尽きた（拘束されていなければ 1、拘束中は 0）
+  mpSpent() {
+    return this.hs.mp <= this.mpFloor();
   }
 
   get p() {
@@ -192,7 +215,18 @@ export class Combat extends Emitter {
   speak(e, line, { bubble = true } = {}) {
     if (!line) return;
     const head = this.head(e);
-    if (bubble) this.fx({ type: 'bubble', x: head.x, y: head.y - 30, text: line, color: this.theme(e).main });
+    if (bubble) {
+      // こすり合わせ中の子は、頭上にこすり合わせの表示があるので、組の外側（顔の横）に出す
+      const pair = e.bonding;
+      if (pair) {
+        const others = [pair.a, pair.b, ...(pair.extra ?? [])].filter((u) => u !== e);
+        const midX = others.reduce((t, u) => t + this.head(u).x, 0) / Math.max(1, others.length);
+        const side = head.x >= midX ? 1 : -1;
+        this.fx({ type: 'bubble', x: head.x + side * 96, y: head.y + 18, text: line, color: this.theme(e).main });
+      } else {
+        this.fx({ type: 'bubble', x: head.x, y: head.y - 30, text: line, color: this.theme(e).main });
+      }
+    }
     this.emit('log', 'enemySpeak', { name: e.name, line });
   }
 
@@ -316,5 +350,10 @@ mixin(Combat,
   climaxMethods,
   defeatMethods,
   squeezeMethods,
-  scentMethods
+  scentMethods,
+  raceMethods,
+  densityMethods,
+  lureMethods,
+  teachMethods,
+  kamoMethods
 );

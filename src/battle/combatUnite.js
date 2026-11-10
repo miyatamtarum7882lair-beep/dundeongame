@@ -90,7 +90,7 @@ export const uniteMethods = {
         * (a.bondPower ?? 1) * (b.bondPower ?? 1) * (a.bondPartner === b ? 1 : U.groupPowerMul)
         * perkMulMax(this.p, [a, b], 'uniteBreath')   // 永続能力：二人の息
         * unitsLevelDrainMul([a, b], B);   // 敵のレベル
-      const mp = Math.min(hs.mp, Math.round(B.battle.mpDrainBase * U.mpRate * (E.mp ?? 1) * scale));
+      const mp = Math.min(this.mpRoom(), Math.round(B.battle.mpDrainBase * U.mpRate * (E.mp ?? 1) * scale));
       hs.mp -= mp;
       const res = this.drainHeroExp(U.expRate * (E.exp ?? 1) * scale);
       const hb = this.body(this.exp.hero);
@@ -103,7 +103,7 @@ export const uniteMethods = {
         if (condId) this.handleEvents(this.conditions.gain(condId, U.condGain * (E.cond ?? 1), { floorKey: this.floorKey() }), u, null);
       }
       this.uniteEffect(type, a, b);
-      if (hs.mp === 0) this.emit('log', 'mpEmpty', {});
+      if (this.mpSpent()) this.emit('log', 'mpEmpty', {});
       this.emit('persist');
     });
     if (E.noBind) return;

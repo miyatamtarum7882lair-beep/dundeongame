@@ -1,0 +1,115 @@
+// File: src/battle/combatDensity.js
+// Combat のメソッド群：経験値の濃さと、味の好み。
+//   ・濃さ（上限なし）：MP が少ない（30% 以下）ときに敵の技を受けると、経験値が濃くなっていく。
+//     キス・ぱふぱふ・投げキッス・遠くから届く技ほど、よく濃くなる。焦らし（寸止め）の間も濃くなる
+//   ・濃いほど、吸われる経験値が多い（drainHeroExp）。絶頂で、ほとんど搾り出される
+//   ・味の好み（data/expTaste.js）：子によって好きな濃さが違い、焦らし方が変わる
+import { tasteOf, tasteCfg, tasteExpMul } from '../data/expTaste.js';
+
+export const densityMethods = {
+  expDensity() {
+    return Math.max(0, this.save.currentRun.expDensity ?? 0);
+  },
+
+  // 吸われる経験値の倍率（濃さ）
+  densityExpMul() {
+    return 1 + this.expDensity() * (this.B.expDensity.expPer ?? 0);
+  },
+
+  // その技で、どれだけ濃くなりやすいか
+  densifyMulOf(skillId, def) {
+    const D = this.B.expDensity;
+    if (def?.densify != null) return def.densify;
+    if (def?.fx === 'blowKiss' || /blowKiss/i.test(skillId)) return D.blowKissMul;
+    const ranged = (this.B.skills?.[skillId]?.range ?? 1) > 1;
+    let m = 1;
+    if (def?.fx === 'kiss' || /kiss|chu/i.test(skillId)) m = Math.max(m, D.kissMul);
+    if (def?.fx === 'embrace' || /pafu/i.test(skillId)) m = Math.max(m, D.pafuMul);
+    if (def?.fx === 'breath') m = Math.max(m, D.breathMul);
+    if (ranged) m = Math.max(m, D.rangedMul);
+    if (m === 1 && def?.category === 'special') m = D.specialMul;
+    return m;
+  },
+
+  /**
+   * 技を1段受けた。MP が少なければ、経験値が濃くなる
+   * @returns {number} 濃くなった量
+   */
+  densityOnHit(skillId, def, hitCount, mpBefore) {
+    const { hs } = this;
+    const D = this.B.expDensity;
+    const r = mpBefore / Math.max(1, hs.maxMp);
+    if (r > D.mpAt) return 0;
+    const low = 1 + (D.lowMpBonus ?? 0) * (1 - r / Math.max(0.01, D.mpAt));
+    const gain = (D.hitGain * this.densifyMulOf(skillId, def) * low) / Math.max(1, hitCount);
+    return this.addDensity(gain);
+  },
+
+  addDensity(gain) {
+    if (!(gain > 0)) return 0;
+    const run = this.save.currentRun;
+    const before = run.expDensity ?? 0;
+    run.expDensity = before + gain;
+    this.emit('expDensity', { gain, total: run.expDensity, before });
+    this.edgeHabitGain(gain);
+    return gain;
+  },
+
+  // 焦らさせ癖：経験値が濃くなった量で溜まる（永続）
+  edgeHabitGain(gain) {
+    const H = this.B.habit;
+    const d = this.p.debuffs;
+    const st = (d.edgeHabit ??= { progress: 0, stage: 0 });
+    if (st.stage >= H.edgeMax) return;
+    st.progress += gain;
+    let up = false;
+    while (st.stage < H.edgeMax && st.progress >= H.edgeNeedBase + H.edgeNeedPer * st.stage) {
+      st.progress -= H.edgeNeedBase + H.edgeNeedPer * st.stage;
+      st.stage += 1;
+      up = true;
+    }
+    if (!up) return;
+    const label = st.stage >= H.edgeMax ? '寸止め中毒' : '焦らさせ癖';
+    this.emit('log', 'edgeHabitUp', { stage: st.stage, label });
+    this.deepenDebuff('edge', label);
+    this.emit('persist');
+  },
+
+  edgeHabitStage() {
+    return this.p.debuffs.edgeHabit?.stage ?? 0;
+  },
+
+  // 濃くなったことを、主人公の上に出す（技1回ぶんをまとめて）
+  densityPopup(gain, mul = 1) {
+    if (!(gain >= (this.B.expDensity.popupMin ?? 0))) return;
+    const hb = this.body(this.exp.hero);
+    const y = this.head(this.exp.hero).y;
+    const big = mul >= 2.5;
+    this.fx({ type: 'callout', delay: 0.3, x: hb.x - 70, y: y - 54, text: `${big ? 'とろっ……♡ ' : ''}経験値が濃くなる +${Math.round(gain)}`, color: big ? '#ff2d86' : '#ffb347', size: big ? 18 : 15, life: 1.3, rise: 12 });
+    this.fx({ type: 'hearts', delay: 0.3, x: hb.x, y: y - 10, count: big ? 6 : 3, size: 0.8 });
+  },
+
+  // 絶頂：濃くなった分を、ほとんど搾り出される
+  densityClimaxSpend() {
+    const run = this.save.currentRun;
+    const before = run.expDensity ?? 0;
+    if (before <= 0) return;
+    run.expDensity = before * (this.B.expDensity.climaxKeep ?? 0);
+    this.emit('expDensity', { gain: run.expDensity - before, total: run.expDensity, before, spent: true });
+    this.emit('log', 'densitySpent', { from: Math.round(before), to: Math.round(run.expDensity) });
+  },
+
+  // ---- 味の好み ----
+  tasteOfUnit(u) {
+    return tasteOf(u?.speciesId);
+  },
+
+  tasteCfgOf(u) {
+    return tasteCfg(this.B, tasteOf(u?.speciesId));
+  },
+
+  // その子が、いまの濃さで吸う経験値の倍率
+  tasteExpMulOf(u) {
+    return tasteExpMul(this.B, tasteOf(u?.speciesId), this.expDensity());
+  }
+};

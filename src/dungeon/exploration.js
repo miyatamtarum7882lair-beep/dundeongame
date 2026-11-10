@@ -358,6 +358,7 @@ export class Exploration extends Emitter {
           this.buffer = { kind: 'attack', dx, dy, age: 0 };
         } else {
           this.hero.setDir(dx, dy);   // 向きだけ変える。ターンは進まない
+          this.combat.heroFaced?.();   // 背中を向けた（後ろを向いて♡）
           this.faceArmed = true;
         }
       }
@@ -425,8 +426,9 @@ export class Exploration extends Emitter {
   tryAct(held) {
     // おかわりの誘いに答えるまでは、行動不能でも勝手にターンを進めない（誘いを断ったことにしない）
     if (this.combat.encore && this.combat.stunTurns > 0) return false;
-    // 行動不能（拳の接触ペナルティ）。次の1ターンを自動で消費する
-    if (this.combat.stunTurns > 0) {
+    // 行動不能（拳の接触ペナルティ・魅了など）。次の1ターンを自動で消費する。
+    // ターンが始まったあとに付いた分（遅れて届いた技の効果）は、このターンではなく次のターンに回す
+    if (this.combat.stunTurns > 0 && this.turnStun !== false) {
       this.combat.stunTurns -= 1;
       this.combat.autoTurn = true;   // 自分で動いたターンではない（余韻は、これだけでは終わらない）
       this.buffer = null;
@@ -527,6 +529,7 @@ export class Exploration extends Emitter {
     if (!dx && !dy) return false;
     const hero = this.hero;
     hero.setDir(dx, dy);
+    this.combat.heroFaced?.();   // 背中を向けた（後ろを向いて♡）
     if (shift) return false;   // 向きだけ変える。ターンは進まない
 
     if (!canStep(this.walk, hero.tx, hero.ty, dx, dy)) return false;   // 壁。ターンは進まない
@@ -556,6 +559,7 @@ export class Exploration extends Emitter {
       this.traps = this.traps.filter((t) => t !== trap);
       this.combat.triggerTrap(trap);
     }
+    this.combat.heroSteppedOn?.(nx, ny);   // 誘いの印に、自分から乗った
     this.endHeroAction(swapped);
     return true;
   }
@@ -591,8 +595,12 @@ export class Exploration extends Emitter {
   // 自分のターンが来た：接敵中（または強制）なら表示して、直後の入力（連打の残り）を捨てる
   startHeroTurn(force = false, label = '自分のターン') {
     if (!force && !this.engaged()) return false;
-    this.turnLockSec = this.B.turn.inputLockSec;
-    this.turnBannerSec = this.B.turn.bannerSec;
+    // 行動不能（魅了・転倒など）：このターンは動けないことを、はっきり見せてから流す
+    const stunned = this.combat.stunTurns > 0 && !this.combat.encore;
+    this.turnStun = stunned;
+    if (stunned) label = `動けない……（あと${this.combat.stunTurns}ターン）`;
+    this.turnLockSec = this.B.turn.inputLockSec + (stunned ? this.B.turn.stunShowSec : 0);
+    this.turnBannerSec = this.B.turn.bannerSec + (stunned ? this.B.turn.stunShowSec : 0);
     this.turnLabel = label;
     this.buffer = null;
     this.travel = null;
@@ -690,6 +698,7 @@ export class Exploration extends Emitter {
 
     if (this.combat.defeated) this.handleDefeat();
     this.emit('heroTurnDone');
+    this.turnStun = this.combat.stunTurns > 0;   // 接敵していなくて「自分のターン」を出さないときも、ここで決める
     if (!this.combat.bound && !this.combat.defeated) {
       this.combat.planIntents();   // 次の敵ターンの行動を決めて、頭上に予告する
       this.combat.comboChain = 0;
@@ -846,9 +855,13 @@ export class Exploration extends Emitter {
     const seen = this.map.isVisible(e.tx, e.ty);
     const pathDist = this.heroDist[e.ty * w + e.tx];
     // 見えていて近い敵に加え、声を聞きつけた敵と、拘束中に近くにいる敵も、主人公へ向かってくる
+    // カモ度「いいカモ」：見えていなくても居場所が分かり、すり寄ってくる
+    const kamo = !boundPhase && Boolean(this.combat.kamoAware?.(e, pathDist));
+    if (kamo) this.combat.kamoNotice(e, seen);
     const aware = (seen && pathDist >= 0 && pathDist <= D.aggroRange)
       || (e.lured && pathDist >= 0)
-      || (boundPhase && pathDist >= 0 && pathDist <= D.bindAggroRange);
+      || (boundPhase && pathDist >= 0 && pathDist <= D.bindAggroRange)
+      || kamo;
     // 経験値の匂い：絶頂が近いほど・経験値が多いほど、遠くの子も嗅ぎつける
     const scent = this.combat.scentRange();
     const scented = !aware && scent > 0 && pathDist >= 0 && pathDist <= scent;
@@ -889,6 +902,10 @@ export class Exploration extends Emitter {
       }
       if (this.combat.enemyDecide(e, { dist, sees: seen, bindImmediately: diagonal }) === 'move') {
         this.stepToward(e);
+        // いいカモ：離れていれば、もう 1 歩すり寄る
+        if (kamo && chebyshev(e.tx, e.ty, this.hero.tx, this.hero.ty) >= this.B.kamo.rushFrom && this.stepToward(e)) {
+          if (this.map.isVisible(e.tx, e.ty)) this.combat.kamoRushFx(e);
+        }
       }
       return;
     }

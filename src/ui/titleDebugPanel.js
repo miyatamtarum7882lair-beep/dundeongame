@@ -2,6 +2,7 @@ import { ENEMIES } from '../data/enemies.js';
 import { saveSchema } from '../data/saveSchema.js';
 import { buildInventoryDebug } from './inventoryDebug.js';
 import { resetEnemyData } from '../core/resetEnemyData.js';
+import { charmAttrsOf } from '../data/charmAttrs.js';
 
 const make = (tag, text = '') => {
   const node = document.createElement(tag);
@@ -119,8 +120,8 @@ export function openTitleDebugPanel({ save, B, onClose }) {
   const baseLevel = run.hero.level;
   const baseMaxHp = run.hero.maxHp;
   const baseMaxMp = run.hero.maxMp;
-  let maxHpBonus = 0;
-  let maxMpBonus = 0;
+  const maxHpBonus = 0;
+  const maxMpBonus = 0;
   const syncStart = () => {
     options.startLevel = run.hero.level;
     options.maxHpBonus = run.hero.maxHp - (saveSchema.currentRun.hero.maxHp + (run.hero.level - 1) * B.battle.levelUp.hp);
@@ -160,27 +161,6 @@ export function openTitleDebugPanel({ save, B, onClose }) {
   }
   addRow(hero, 'レベル（− / ＋で増減）', levelControls);
 
-  const makeMaxStatButtons = (field, step, lowerBound, setBonus) => {
-    const controls = make('div');
-    const value = make('span', String(run.hero[field]));
-    statOutputs[field] = value;
-    Object.assign(controls.style, { display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: '6px', alignItems: 'center' });
-    for (const [label, delta] of [[`−${step}`, -step], [`＋${step}`, step]]) {
-      const button = make('button', label);
-      button.type = 'button';
-      button.addEventListener('click', () => {
-        const next = Math.max(lowerBound, Math.min(99999, run.hero[field] + delta));
-        setBonus(next - run.hero[field]);
-        setLevel(run.hero.level);
-        value.textContent = String(run.hero[field]);
-      });
-      controls.append(button);
-    }
-    controls.append(value);
-    return controls;
-  };
-  addRow(hero, '最大HP', makeMaxStatButtons('maxHp', 10, 1, (delta) => { maxHpBonus += delta; }));
-  addRow(hero, '最大MP', makeMaxStatButtons('maxMp', 10, 0, (delta) => { maxMpBonus += delta; }));
 
   const inventory = section(panel, '持ち物（所持金・アイテム・装備）');
   inventory.append(buildInventoryDebug(save, B, () => {}));
@@ -197,6 +177,8 @@ export function openTitleDebugPanel({ save, B, onClose }) {
   addRow(habits, '魔法使い狙いの癖', numberControl(d.allyTarget.mage, 0, B.habit.allyTargetMax, (n) => { d.allyTarget.mage = n; }));
   d.levelLeakHabit ??= { count: 0, stage: 0 };
   addRow(habits, 'レベル漏れ癖', numberControl(d.levelLeakHabit.stage, 0, B.habit.levelLeakMax, (n) => { d.levelLeakHabit.stage = n; d.levelLeakHabit.count = n * B.habit.levelLeakPerStage; }));
+  d.edgeHabit ??= { progress: 0, stage: 0 };
+  addRow(habits, '焦らさせ癖', numberControl(d.edgeHabit.stage, 0, B.habit.edgeMax, (n) => { d.edgeHabit.stage = n; d.edgeHabit.progress = 0; }));
   for (const [attr, label] of [['mouth', '口'], ['bust', '胸'], ['hand', '手'], ['hip', '尻'], ['foot', '足']]) {
     addRow(habits, `${label}の耐性`, numberControl(save.persistent.resistances[attr], B.resist.floor, 100, (n) => {
       save.persistent.resistances[attr] = n;
@@ -242,14 +224,53 @@ export function openTitleDebugPanel({ save, B, onClose }) {
     resetFreq.disabled = true;
   });
   frequency.append(resetFreq);
+  // チャームポイントごとに「〇〇のみ出現」：その部位を持つ子だけ 100%、ほかは 0%
+  const onlyRow = make('div');
+  Object.assign(onlyRow.style, { display: 'flex', flexWrap: 'wrap', gap: '6px', margin: '0 0 10px', alignItems: 'center' });
+  const onlyNote = make('span', '');
+  Object.assign(onlyNote.style, { fontSize: '12px', color: '#ffb9dc', marginLeft: '4px' });
+  const sliders = new Map();   // 敵ID → { input, output }
+  const setWeight = (enemyId, percent) => {
+    options.enemySpawnWeights[enemyId] = percent / 100;
+    const sl = sliders.get(enemyId);
+    if (sl) {
+      sl.input.value = String(percent);
+      sl.output.textContent = `${percent}%`;
+    }
+  };
+  for (const [attr, label] of [['mouth', '口'], ['bust', '胸'], ['hand', '手'], ['hip', '尻'], ['foot', '足']]) {
+    const ids = B.dungeon.enemySpecies.filter((id) => charmAttrsOf(id).includes(attr));
+    const b = make('button', `${label}のみ出現（${ids.length}体）`);
+    b.type = 'button';
+    Object.assign(b.style, { padding: '6px 10px', cursor: 'pointer', borderRadius: '7px', border: '1px solid #ff9dcc', background: '#3b2142', color: '#fff', font: `600 13px ${B.ui.fontFamily}` });
+    b.addEventListener('click', () => {
+      for (const id of B.dungeon.enemySpecies) setWeight(id, ids.includes(id) ? 100 : 0);
+      onlyNote.textContent = `${label}のチャームポイントを持つ子だけが出ます（次の階から）`;
+      resetFreq.disabled = false;
+      resetFreq.textContent = '出現頻度の調整をすべて戻す';
+    });
+    onlyRow.append(b);
+  }
+  const allBtn = make('button', 'すべて出現（100%）');
+  allBtn.type = 'button';
+  Object.assign(allBtn.style, { padding: '6px 10px', cursor: 'pointer', borderRadius: '7px', border: '1px solid #65546d', background: '#292230', color: '#fff', font: `600 13px ${B.ui.fontFamily}` });
+  allBtn.addEventListener('click', () => {
+    for (const id of B.dungeon.enemySpecies) setWeight(id, 100);
+    onlyNote.textContent = 'すべての子が同じ確率で出ます';
+  });
+  onlyRow.append(allBtn, onlyNote);
+  frequency.append(onlyRow);
   for (const enemyId of B.dungeon.enemySpecies) {
     const enemy = ENEMIES.find((entry) => entry.id === enemyId);
     if (!enemy) continue;
     const defaultWeight = B.dungeon.defaultSpawnWeight ?? 1;   // 標準はみな同じ
     const weight = Math.round((options.enemySpawnWeights[enemyId] ?? defaultWeight) * 100);
-    addRow(frequency, enemy.name, rangeControl(weight, 0, 300, (percent) => {
+    const attrs = charmAttrsOf(enemyId).map((a) => ({ mouth: '口', bust: '胸', hand: '手', hip: '尻', foot: '足' })[a] ?? a).join('・');
+    const control = rangeControl(weight, 0, 300, (percent) => {
       options.enemySpawnWeights[enemyId] = percent / 100;
-    }));
+    });
+    sliders.set(enemyId, { input: control.querySelector('input'), output: control.querySelector('span') });
+    addRow(frequency, `${enemy.name}（${attrs}）`, control);
   }
 
   // ---- 危険な操作：敵情報の初期化（いちばん下・誤って押さないよう、確認のチェックと二度押しが必要）----

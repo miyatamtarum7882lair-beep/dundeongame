@@ -15,7 +15,8 @@ function setup(specs) {
   const walk = (x, y) => x >= 0 && y >= 0 && x < 30 && y < 30;
   const exp = {
     hero, units, walk, turnCount: 0, map: { isWalkable: walk, isVisible: () => true },
-    unitAt: (x, y) => units.find((u) => u.tx === x && u.ty === y) ?? null, refresh: () => {}, removeUnit: (u) => units.splice(units.indexOf(u), 1), stepToward: () => false
+    unitAt: (x, y) => units.find((u) => u.tx === x && u.ty === y) ?? null, refresh: () => {}, removeUnit: (u) => units.splice(units.indexOf(u), 1), stepToward: () => false,
+    enemyDist: (e) => Math.max(Math.abs(e.tx - hero.tx), Math.abs(e.ty - hero.ty))
   };
   const save = createDefaultSave();
   Object.assign(save.currentRun.hero, { level: 20, hpLevel: 20 });
@@ -27,15 +28,15 @@ function setup(specs) {
 const finish = (c) => { for (let i = 0; i < 300 && c.director.busy(); i++) c.director.update(0.1); };
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
 
-// レベルの上限は 1000
+// レベルの上限は 9999
 {
-  assert.equal(B.battle.heroLevelMax, 1000);
-  assert.equal(B.debug.heroLevelMax, 1000);
+  assert.equal(B.battle.heroLevelMax, 9999);
+  assert.equal(B.debug.heroLevelMax, 9999);
   const s = setup([['kitten', 6, 5]]);
-  s.save.currentRun.hero.level = 999;
+  s.save.currentRun.hero.level = 9998;
   s.save.currentRun.hero.exp = 10 ** 9;
   s.combat.killEnemy(s.enemies[0], 0);
-  assert.equal(s.save.currentRun.hero.level, 1000, '1000 で止まる');
+  assert.equal(s.save.currentRun.hero.level, 9999, '9999 で止まる');
 }
 
 // 触れたがりの手袋：剣でも、攻撃するたびに必ずチャームポイントに触れてしまう
@@ -162,13 +163,13 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.equal(s.combat.eco.drainBaseUpgrade(s.enemies[0]), null, '何も無ければ吸われない');
 }
 
-// 拘束技以外で MP が 0 になると、その子に拘束される
+// 拘束技以外で MP が尽きる（拘束されていなければ 1 で止まる）と、その子に拘束される
 {
   const s = setup([['kitten', 6, 5]]);
   s.combat.hs.mp = 1;
   withRandom(0.99, () => s.combat.useSkill(s.enemies[0], 'kittenTouch', {}));
   finish(s.combat);
-  assert.equal(s.combat.hs.mp, 0);
+  assert.equal(s.combat.hs.mp, 1, '拘束の外では、MP は 0 にならない');
   assert.ok(s.combat.bound, '拘束に移る');
   assert.ok(s.combat.bound.binders.some((b) => b.unit === s.enemies[0]));
   assert.ok(s.logs.some((l) => l.kind === 'mpZeroCaptured'));
@@ -712,16 +713,16 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.ok(s.combat.encore.attr);
 }
 
-// 敵の永続能力：累計レベル 50 ごとに覚え、きっかけで段が上がる（ゲームをまたいで残る）
+// 敵の永続能力：種族レベル 50 ごとに覚え、きっかけで段が上がる（ゲームをまたいで残る）
 {
   const { addLifetimeLevels, growPerk, perkLevel, PERKS } = await import('../src/battle/enemyPerks.js');
   const save = createDefaultSave();
   const p = save.persistent;
-  let ev = addLifetimeLevels(p, 'kitten', 49, ['mouth'], B);
+  let ev = addLifetimeLevels(p, 'kitten', 48, ['mouth'], B);   // 種族レベルは 1 から：1 + 48 = 49
   assert.equal(ev.length, 0);
   ev = addLifetimeLevels(p, 'kitten', 1, ['mouth'], B);
   assert.equal(ev.length, 1, '50 で1つ覚える');
-  addLifetimeLevels(p, 'kitten', 1000, ['mouth'], B);
+  addLifetimeLevels(p, 'kitten', 300, ['mouth'], B);   // 種族レベル 350（1000 からは追加の枠）
   assert.equal(p.enemyPerks.kitten.slots.length, B.enemyPerks.maxSlots, '最大 5 枠');
   for (let k = 0; k < 100; k++) growPerk(p, 'kitten', ['mouth'], B);
   assert.ok(p.enemyPerks.kitten.slots.every((x) => x.level <= B.enemyPerks.maxLevel && x.level === 10), '10 段で最大');
@@ -735,10 +736,10 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
     if (PERKS[e1.id].bias.includes('bust')) bustBias++;
   }
   assert.ok(bustBias > 100, '胸に合う能力が多い（' + bustBias + '/200）');
-  // 戦闘中：レベルが上がると覚え、絶頂させると段が上がる
+  // 戦闘中：種族レベルが上がると覚え、絶頂させると段が上がる
   const t = setup([['kitten', 6, 5]]);
   t.save.persistent.enemyPerks = { kitten: { lifetimeLevels: 49, slots: [] } };
-  t.combat.gainDrainExperience(t.enemies[0], 500);
+  t.combat.raceGain(t.enemies[0], 100);
   assert.ok(t.save.persistent.enemyPerks.kitten.slots.length >= 1);
   assert.ok(t.logs.some((l) => l.kind === 'perkNew'));
   const lv0 = t.save.persistent.enemyPerks.kitten.slots[0].level;
@@ -768,7 +769,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.equal(after, before + 1);
   // 50 レベルごとの枠は、追加枠と別
   const { addLifetimeLevels } = await import('../src/battle/enemyPerks.js');
-  addLifetimeLevels(p, 'darkSister', 1000, ['foot'], B);
+  addLifetimeLevels(p, 'darkSister', 400, ['foot'], B);
   assert.equal(p.enemyPerks.darkSister.slots.length, B.enemyPerks.maxSlots);
   // 古いセーブ：消した能力は置き換わる
   const old = { enemyPerks: { a: { lifetimeLevels: 50, slots: [{ id: 'supple', level: 4 }] } } };
@@ -1367,6 +1368,8 @@ console.log('tuning settings: ok');
   const ses = [];
   s.combat.on('boundSkillShow', (x) => shows.push(x.kind));
   s.combat.on('se', (x) => ses.push(x.id));
+  s.combat.bound.edged = true;   // 焦らしは済んで、合図のあと
+  s.combat.bound.edge = { phase: 'cue', t: 0 };
   s.combat.hs.mp = 0;
   s.combat.checkClimaxStart();
   assert.ok(s.combat.bound.squeeze?.phase === 'sense', '絶頂を感じ取る');
@@ -1476,3 +1479,543 @@ console.log('exp scent / edging: ok');
   assert.ok(tags.size >= 3, '嗅ぐだけでなく、肌で感じる・味わう……');
 }
 console.log('field sensing: ok');
+
+// 不具合の確認：合図（せーの♡）のあと、絶頂中のパルスが毎フレームにならない／拘束中の行動不能は持ち越さない
+{
+  const s = setup([['kitten', 6, 5]]);
+  const later = [];
+  s.combat.on('later', ({ fn }) => later.push(fn));
+  const flush = () => { while (later.length) later.shift()(); };
+  s.combat.hs.exp = 10 ** 7;
+  s.combat.startBound(s.enemies[0], 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  flush();
+  s.combat.hs.mp = Math.round(s.combat.hs.maxMp * B.scent.edgeAt) - 1;
+  for (let i = 0; i < 1500 && !s.combat.climax.isClimax(); i++) { s.combat.boundUpdate(1 / 60); flush(); }
+  assert.ok(s.combat.climax.isClimax(), '絶頂した');
+  let pops = 0;
+  s.combat.on('bindDrainPopup', (x) => { if (x.pattern !== 'squeeze') pops += 1; });
+  const b = s.combat.bound.binders[0];
+  const every = s.combat.binderPattern(b).everySec;
+  for (let i = 0; i < 120 && s.combat.climax.isClimax(); i++) { s.combat.boundUpdate(1 / 60); flush(); }
+  assert.ok(pops <= Math.ceil(2 / every) + 1, `絶頂中のパルスは、いつものリズム（2秒で ${pops} 回）`);
+  // 拘束中に付いた行動不能は、解放後のターンへ持ち越さない
+  const t = setup([['kitten', 6, 5]]);
+  t.combat.startBound(t.enemies[0], 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  t.combat.handleEvents([{ type: 'statusAdd', id: 'charmed', turns: 2, stun: 1 }], t.enemies[0], null);
+  assert.equal(t.combat.stunTurns, 0, '拘束中は、行動不能を溜めない');
+  t.combat.stunTurns = 2;
+  t.combat.escapeBound('escape');
+  assert.equal(t.combat.stunTurns, 0, '解放されたら、自分のターンは飛ばされない');
+}
+console.log('climax pulse rate / stun carry-over fixes: ok');
+
+// 種族レベル：保存され、きっかけごとに上がり、50 ごとに枠・100 で最上位技・上限 1000
+{
+  const { raceLevelOf, RACE_LEVEL_MAX, raceSlotCount } = await import('../src/battle/enemyPerks.js');
+  const s = setup([['kitten', 6, 5], ['mikuGirl', 4, 5]]);
+  const p = s.save.persistent;
+  const e = s.enemies[0];
+  assert.equal(raceLevelOf(p, 'kitten'), 1, '種族レベルは 1 から');
+  // 前の「累計で上がったレベル」を引き継ぐ
+  const q = createDefaultSave().persistent;
+  q.enemyPerks = { kitten: { lifetimeLevels: 73, slots: [] } };
+  const { perkState } = await import('../src/battle/enemyPerks.js');
+  assert.equal(perkState(q, 'kitten').raceLevel, 73, '引き継ぎ');
+  // きっかけ：誘惑が成功した・絶頂させた・吸った経験値・こすり合わせ・ゲームオーバー
+  const ups = [];
+  s.combat.on('raceLevelUp', (x) => ups.push(x));
+  const lvAt = () => raceLevelOf(p, 'kitten');
+  let lv = lvAt();
+  s.combat.choice = { enemy: e, skillId: 'kittenDare', continueSkill: () => {}, info: {} };
+  s.combat.resolveChoice('accept');
+  assert.ok(lvAt() > lv || p.enemyPerks.kitten.raceExp > 0, '誘惑が成功すると上がる');
+  lv = lvAt();
+  s.combat.startBound(e, 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  s.combat.onClimaxEvent('climaxStart', { count: 1 });
+  assert.ok(lvAt() > lv, '絶頂させると上がる');
+  assert.ok(ups.some((x) => x.bound), '拘束中は、チャームポイントの絵の上に出す');
+  lv = lvAt();
+  s.combat.hs.level = 10;
+  s.combat.gainDrainExperience(e, 5000);
+  assert.ok(lvAt() > lv, '吸った経験値の累計で上がる');
+  s.combat.escapeBound('escape');
+  lv = raceLevelOf(p, 'mikuGirl');
+  const pair = s.combat.bonds.start(s.enemies[1], e);
+  s.combat.bonds.complete(pair);
+  assert.ok(raceLevelOf(p, 'mikuGirl') > lv, 'こすり合わせを完遂すると上がる');
+  lv = lvAt();
+  s.combat.defeated = { raceId: 'kitten', skillId: 'kittenKissHold', attr: 'mouth', name: 'kitten' };
+  s.combat.finalizeDefeat();
+  assert.ok(lvAt() > lv, 'ゲームオーバーで上がる');
+  // 100 で最上位技（ほかの条件なし）
+  s.combat.raceGain(e, 10 ** 5);
+  assert.ok(raceLevelOf(p, 'kitten') >= 100);
+  assert.ok(s.logs.some((l) => l.kind === 'raceUltimate'), '最上位技がひらいた');
+  e.advancedSkillUnlocked = false;
+  assert.ok(s.combat.ultimateReady(e), '種族レベル 100 なら、上位技・改がなくても使える');
+  assert.equal(p.enemyPerks.kitten.slots.length, raceSlotCount(raceLevelOf(p, 'kitten'), B), '50 ごとに枠');
+  // 上限 1000
+  s.combat.raceGain(e, 10 ** 9);
+  assert.equal(raceLevelOf(p, 'kitten'), RACE_LEVEL_MAX, '上限 9999');
+  assert.equal(RACE_LEVEL_MAX, 9999);
+  assert.equal(p.enemyPerks.kitten.slots.length, B.enemyPerks.maxSlots + B.raceLevel.extraSlotsAt.length, '9999 で枠は 9 つ');
+  // 保存される（persistent の中）
+  assert.equal(JSON.parse(JSON.stringify(s.save)).persistent.enemyPerks.kitten.raceLevel, RACE_LEVEL_MAX);
+}
+console.log('race level: ok');
+
+// なめた擦り付け：予告に入り、予告どおり始める。2マス先の仲間は呼び寄せる。負けたことがあれば、誰でもなめてくる
+{
+  const s = setup([['kitten', 6, 5], ['mikuGirl', 8, 5]]);
+  s.combat.exp.enemyDist = (u) => Math.max(Math.abs(u.tx - 5), Math.abs(u.ty - 5));
+  const e = s.enemies[0];
+  assert.equal(s.combat.mockRubReady(e, 1, true), false, '初対面で、負けたこともなければ、なめない');
+  s.save.persistent.stats.defeatCount = 1;
+  assert.equal(s.combat.mockRubReady(e, 1, true), true, '負けたことがあれば、なめてくる');
+  // 予告に入る
+  let planned = 0;
+  for (let i = 0; i < 200; i++) { const it = s.combat.rollIntent(e); if (it?.kind === 'mockRub') planned += 1; }
+  assert.ok(planned > 20, `予告に入る（${planned}/200）`);
+  // 予告どおり始める。2マス先の子を呼び寄せる
+  e.intent = { kind: 'mockRub' };
+  withRandom(0.99, () => s.combat.enemyDecide(e, { dist: 1, sees: true }));
+  assert.equal(s.combat.bonds.active.length, 1, '目の前で、こすり合わせを始めた');
+  assert.equal(Math.max(Math.abs(s.enemies[1].tx - e.tx), Math.abs(s.enemies[1].ty - e.ty)), 1, '仲間を隣まで呼び寄せた');
+}
+console.log('mock rub: ok');
+
+// こすり合わせに見とれる：カーソルを合わせ続けると拡大し、MP が抜け、早く進み、蓄積デバフが溜まる
+{
+  const { PairBondView } = await import('../src/ui/pairBondView.js');
+  const v = new PairBondView({ loadPortrait: async () => null, getPoint: () => ({}), getCharmCfg: () => ({}), fontFamily: 'x', cfg: B.pairBond.view });
+  const fake = {};
+  v.hits = [{ pair: fake, x: 100, y: 100, r: 60 }];
+  assert.equal(v.updateGaze(0.3, 100, 100, true), null, 'すぐには見とれない');
+  assert.equal(v.zoomOf(fake), 1, 'まだ拡大しない');
+  for (let i = 0; i < 20; i++) v.updateGaze(0.1, 100, 100, true);
+  assert.ok(v.zoomOf(fake) > 1.5, 'しばらく合わせると拡大する');
+  const gz = v.updateGaze(0.1, 100, 100, true);
+  assert.ok(gz && gz.pair === fake && gz.k > 0, '見とれている');
+  for (let i = 0; i < 20; i++) v.updateGaze(0.1, 500, 500, true);
+  assert.equal(v.zoomOf(fake), 1, '離すと戻る');
+  // デメリット
+  const s = setup([['kitten', 8, 5], ['mikuGirl', 9, 5]]);
+  const pair = s.combat.bonds.start(s.enemies[0], s.enemies[1]);
+  const mp0 = s.combat.hs.mp;
+  const e0 = pair.elapsed;
+  for (let i = 0; i < 30; i++) { s.combat.bonds.gazeTick(pair, 1, 0.1); }
+  assert.ok(s.combat.hs.mp < mp0, 'MP が抜ける');
+  assert.ok(s.logs.some((l) => l.kind === 'pairGaze'));
+  const t = setup([['kitten', 8, 5], ['mikuGirl', 9, 5]]);
+  const p2 = t.combat.bonds.start(t.enemies[0], t.enemies[1]);
+  const rem0 = t.combat.bonds.remainingSec(p2);
+  t.combat.bonds.gazeTick(p2, 1, 0.1);
+  assert.ok(t.combat.bonds.remainingSec(p2) >= rem0 + B.pairBond.gaze.addSec - 0.5, '見とれると、こすり合わせが10秒長くなる');
+  t.combat.bonds.gazeTick(p2, 1, 0.1);
+  assert.ok(t.combat.bonds.remainingSec(p2) < rem0 + B.pairBond.gaze.addSec * 2 - 1, '10秒が足されるのは、はじめて見とれたときだけ');
+  assert.ok(e0 >= 0);
+}
+console.log('rub gaze: ok');
+
+// 見とれている隙に、ほかの子たちが寄ってきて、こすり合わせを始める／拘束が解けたら、行動予告は決め直す
+{
+  const s = setup([['kitten', 8, 5], ['mikuGirl', 9, 5], ['kitten', 5, 9], ['mikuGirl', 9, 9]]);
+  s.combat.later = (sec, fn) => fn();
+  const pair = s.combat.bonds.start(s.enemies[0], s.enemies[1]);
+  const [c, d] = [s.enemies[2], s.enemies[3]];
+  const d0 = Math.max(Math.abs(c.tx - d.tx), Math.abs(c.ty - d.ty));
+  let steps = 0;
+  for (let i = 0; i < 200 && !c.bonding; i++) { s.combat.bonds.gazeTick(pair, 1, 0.1); }
+  steps = d0;
+  assert.ok(c.bonding && c.bonding === d.bonding && c.bonding !== pair, `ほかの二人が寄ってきて、こすり合わせを始めた（はじめ ${steps} マス）`);
+  assert.equal(Math.max(Math.abs(c.tx - d.tx), Math.abs(c.ty - d.ty)), 1, '隣り合っている');
+  assert.ok(c.bonding.mock, 'なめた擦り付け（攻撃すればやめさせられる）');
+  // 見とれていなければ、寄ってこない
+  const t = setup([['kitten', 8, 5], ['mikuGirl', 9, 5], ['kitten', 5, 9], ['mikuGirl', 9, 9]]);
+  const p2 = t.combat.bonds.start(t.enemies[0], t.enemies[1]);
+  for (let i = 0; i < 100; i++) t.combat.bonds.gazeTick(null, 0, 0.1);
+  assert.equal(t.enemies[2].tx, 5, '見とれていないと動かない');
+  assert.ok(p2 && !t.enemies[2].bonding);
+
+  // 拘束前の行動予告は、拘束が始まると消え、解けたら決め直される
+  const u = setup([['kitten', 6, 5], ['mikuGirl', 9, 9]]);
+  const stale = { kind: 'bind', stale: true };
+  u.enemies[1].intent = stale;
+  const { ENEMIES_BY_ID: EB } = await import('../src/data/enemies.js');
+  u.combat.startBound(u.enemies[0], EB.kitten.bindSkills[0], true, { answer: 'timeout' });
+  assert.ok(u.combat.bound, '拘束された');
+  assert.equal(u.enemies[1].intent, null, '拘束が始まると、前の予告は消える');
+  u.enemies[1].intent = stale;
+  u.combat.escapeBound();
+  assert.equal(u.combat.bound, null, '抜け出した');
+  assert.notEqual(u.enemies[1].intent, stale, '拘束が解けたら、予告は決め直される（前の予告は残らない）');
+}
+console.log('gaze lure / intents after bind: ok');
+
+// 永続デバフに上限は無い／完遂の高揚／最上位技の強化／重ね責めはほかの部位の子にも
+{
+  const { collectDebuffs } = await import('../src/ui/debuffPanel.js');
+  const save = createDefaultSave();
+  const p = save.persistent;
+  const { CONDITIONS } = await import('../src/data/conditioning.js');
+  p.conditioning ??= {};
+  for (const id of Object.keys(CONDITIONS).slice(0, 12)) p.conditioning[id] = { ...(p.conditioning[id] ?? {}), stage: 2 };
+  assert.ok(collectDebuffs(p, B).length > 8, `永続デバフは 8 個を超えても出る（${collectDebuffs(p, B).length} 個）`);
+  // 完遂：レベル・HP・高揚
+  const s = setup([['kitten', 8, 5], ['mikuGirl', 9, 5]]);
+  const pair = s.combat.bonds.start(s.enemies[0], s.enemies[1]);
+  s.enemies[0].hp = 10;
+  const lv0 = s.enemies[0].level;
+  s.combat.bonds.complete(pair);
+  assert.ok(s.enemies[0].level > lv0, '完遂でレベルが上がる');
+  assert.equal(s.enemies[0].hp, s.enemies[0].maxHp, '完遂で HP が回復');
+  assert.ok(s.enemies[0].bondFeverUntil > s.combat.exp.turnCount, '完遂の高揚');
+  assert.ok(s.enemies[0].bondPower >= B.pairBond.completePowerMul);
+  // 最上位技
+  const { ULTIMATE_SKILL_NUMS } = await import('../src/data/ultimateSkills.js');
+  const anyUlt = Object.values(ULTIMATE_SKILL_NUMS)[0];
+  assert.ok(anyUlt.mpRate >= 1 && anyUlt.expRate >= 0.5, '最上位技の吸う量');
+  // 重ね責め：ほかの部位の子も上がる
+  const t = setup([['kitten', 6, 5]]);
+  const tier = { drainMul: 1.5 };
+  assert.equal(t.combat.charmTierDrainMul({ attr: 'mouth' }, { tier, attr: 'mouth' }), 1.5);
+  const other = t.combat.charmTierDrainMul({ attr: 'bust' }, { tier, attr: 'mouth' });
+  assert.ok(other > 1 && other < 1.5, `ほかの部位の子も、吸う量が上がる（×${other}）`);
+  assert.equal(t.combat.charmTierDrainMul({ attr: 'bust' }, { tier: null, attr: 'mouth' }), 1);
+}
+console.log('debuff cap / rub complete / ultimate / tier others: ok');
+
+// 経験値の濃さ（上限なし）と、味の好み
+const { ENEMIES_BY_ID: ENEMIES_BY_ID_T } = await import('../src/data/enemies.js');
+{
+  const { SKILL_DEFS: SD } = await import('../src/data/skills.js');
+  const { tasteOf, tasteExpMul } = await import('../src/data/expTaste.js');
+  const s = setup([['kitten', 6, 5]]);
+  const c = s.combat;
+  c.hs.mp = c.hs.maxMp;
+  assert.equal(c.densityOnHit('kissAttack', SD.kissAttack, 1, c.hs.mp), 0, 'MP が多いときは濃くならない');
+  const low = Math.floor(c.hs.maxMp * 0.25);
+  const g1 = c.densityOnHit('kittenTouch', { category: 'attack', fx: 'hit' }, 1, low);
+  const gKiss = c.densityOnHit('kissAttack', SD.kissAttack, 1, low);
+  const gPafu = c.densityOnHit('pafuAttack', SD.pafuAttack, 1, low);
+  const gBlow = c.densityOnHit('blowKiss', SD.blowKiss, 1, low);
+  assert.ok(g1 > 0, 'MP 30% 以下で技を受けると濃くなる');
+  assert.ok(gKiss > g1 * 2 && gPafu > g1 * 2 && gBlow > gKiss, `キス・ぱふぱふ・投げキッスは、特に濃くなる（${g1.toFixed(1)} / ${gKiss.toFixed(1)} / ${gPafu.toFixed(1)} / ${gBlow.toFixed(1)}）`);
+  assert.ok(c.densityOnHit('blowKiss', SD.blowKiss, 1, 0) > gBlow, 'MP が少ないほど、さらに濃くなる');
+  // 上限なし
+  c.addDensity(100000);
+  assert.ok(c.expDensity() > 100000, '濃さに上限は無い');
+  assert.ok(c.densityExpMul() > 1000, '濃いほど、吸われる経験値が多い');
+  // 吸われる量
+  const t = setup([['kitten', 6, 5]]);
+  t.save.currentRun.hero.exp = 10 ** 9; t.combat.hs.exp = 10 ** 9;
+  const a = t.combat.drainHeroExp(1).lost;
+  t.combat.addDensity(100);
+  const b = t.combat.drainHeroExp(1).lost;
+  assert.ok(b >= a * 1.9, `濃さ 100 で、吸われる経験値 ×2（${a} → ${b}）`);
+  // 絶頂で搾り出される
+  t.combat.densityClimaxSpend();
+  assert.ok(t.combat.expDensity() < 100 * 0.5, '絶頂で、ほとんど搾り出される');
+  // 味の好み：濃いめ好きは濃いほど、あっさり好きは薄いほどおいしい
+  const rich = tasteOf('kitten');
+  const fresh = tasteOf('mikuGirl');
+  assert.equal(rich.id, 'rich');
+  assert.equal(fresh.id, 'fresh');
+  assert.ok(tasteExpMul(B, rich, 300) > tasteExpMul(B, rich, 0), '濃いめ好き：濃いほどよく吸う');
+  assert.ok(tasteExpMul(B, fresh, 0) > tasteExpMul(B, fresh, 300), 'あっさり好き：薄いうちほどよく吸う');
+  // 焦らし方：濃いめ好きは長く、あっさり好きは短い。寸止めの間も濃くなる
+  const edgeOf = (race) => {
+    const u = setup([[race, 6, 5]]);
+    u.combat.stage.live = () => true;
+    u.combat.startBound(u.enemies[0], ENEMIES_BY_ID_T[race].bindSkills[0], true, { answer: 'timeout' });
+    u.combat.startEdge();
+    const d0 = u.combat.expDensity();
+    u.combat.bound.edge.t = 0;
+    u.combat.updateEdge(0.5);
+    return { dur: u.combat.bound.edge.dur, gain: u.combat.expDensity() - d0 };
+  };
+  const er = edgeOf('kitten');
+  const ef = edgeOf('mikuGirl');
+  assert.ok(er.dur > ef.dur * 2, `濃いめ好きは長く焦らし、あっさり好きはすぐ（${er.dur.toFixed(1)}秒 / ${ef.dur.toFixed(1)}秒）`);
+  assert.ok(er.gain > 0, '寸止めの間も、経験値が濃くなる');
+}
+console.log('exp density / taste: ok');
+
+// 誘いの印：必殺技・後ろを向いて♡（自分から乗ると強く食らう・その子は出しやすくなる）
+{
+  const { perkState } = await import('../src/battle/enemyPerks.js');
+  const L = B.lure;
+  const fin0 = L.finisherChance;
+  // 必殺技：普通に食らう／自分から食らいに行く
+  const mpLossOf = (lure) => {
+    const s = setup([['kitten', 7, 5]]);
+    s.combat.later = (sec, fn) => fn();
+    const e = s.enemies[0];
+    const it = withRandom(0.0, () => s.combat.rollLureIntent(e, 2, true));
+    assert.equal(it?.kind, 'finisher', '必殺技を予告する');
+    assert.ok(it.mark && Math.max(Math.abs(it.mark.x - e.tx), Math.abs(it.mark.y - e.ty)) === 1, '目の前のマスに印');
+    e.intent = it;
+    s.hero.moveTo(it.mark.x, it.mark.y);
+    if (lure) s.combat.heroSteppedOn(it.mark.x, it.mark.y);
+    assert.equal(Boolean(it.volunteered), lure);
+    const mp0 = s.combat.hs.mp;
+    withRandom(0.5, () => s.combat.enemyDecide(e, { dist: 1, sees: true }));
+    finish(s.combat);
+    return { lost: mp0 - s.combat.hs.mp, s };
+  };
+  const plain = mpLossOf(false);
+  const lured = mpLossOf(true);
+  assert.ok(lured.lost > plain.lost * 2, `自分から食らいに行くと、ずっと強い（MP -${plain.lost} → -${lured.lost}）`);
+  assert.ok(lured.s.logs.some((l) => l.kind === 'lureFinisher'));
+  assert.ok(lured.s.combat.lureFreqMul('kitten', 'finisher') > 1, 'その子は、必殺技を出しやすくなる');
+  // 後ろを向いて♡：後ろから技を当てたくて、背中を向けてとお願いしてくる
+  const { SKILL_DEFS: SD } = await import('../src/data/skills.js');
+  const backLoss = (turn) => {
+    const s = setup([['kitten', 6, 5]]);
+    s.combat.later = (sec, fn) => fn();
+    s.combat.finisherSkillOf = () => null;
+    const e = s.enemies[0];
+    s.hero.setDir(1, 0);   // その子のほうを向いている
+    const it = withRandom(0.0, () => s.combat.rollLureIntent(e, 1, true));
+    assert.equal(it?.kind, 'backTease', '後ろを向いて♡とお願いしてくる');
+    assert.ok(it.skillId && SD[it.skillId]?.category !== 'bind', '後ろから当てたい技がある（拘束ではない）');
+    e.intent = it;
+    if (turn) {
+      s.hero.setDir(-1, 0);   // 背中を向ける
+      s.combat.heroFaced();
+      assert.ok(it.volunteered, '自分から背中を向けた');
+    }
+    const mp0 = s.combat.hs.mp;
+    withRandom(0.5, () => s.combat.enemyDecide(e, { dist: 1, sees: true }));
+    finish(s.combat);
+    assert.equal(s.combat.bound, null, 'お尻で拘束はしない');
+    return { lost: mp0 - s.combat.hs.mp, s };
+  };
+  const front = backLoss(false);
+  const back = backLoss(true);
+  assert.ok(back.lost > front.lost * 2, `背中を向けると、後ろからとても強く受ける（MP -${front.lost} → -${back.lost}）`);
+  assert.ok(back.s.logs.some((l) => l.kind === 'lureBack'));
+  assert.ok(back.s.combat.lureFreqMul('kitten', 'back') > 1, 'その子は、お願いしてきやすくなる');
+  // 向き直したら、取り消し
+  {
+    const s = setup([['kitten', 6, 5]]);
+    s.combat.finisherSkillOf = () => null;
+    const e = s.enemies[0];
+    s.hero.setDir(1, 0);
+    e.intent = withRandom(0.0, () => s.combat.rollLureIntent(e, 1, true));
+    s.hero.setDir(-1, 0); s.combat.heroFaced();
+    s.hero.setDir(1, 0); s.combat.heroFaced();
+    assert.equal(e.intent.volunteered, false, '向き直せば、取り消せる');
+    // もう背中側にいる子は、お願いしない
+    s.hero.setDir(-1, 0);
+    assert.equal(withRandom(0.0, () => s.combat.rollLureIntent(e, 1, true)), null, 'すでに背中側なら、お願いしない');
+  }
+}
+console.log('lure marks: ok');
+
+// 壁際の拘束：囲める子が少ないぶん、ひとりひとりが強く吸う
+{
+  const drainAt = (walls) => {
+    const s = setup([['kitten', 6, 5]]);
+    const blocked = new Set(walls.map(([x, y]) => `${x},${y}`));
+    s.combat.exp.map.isWalkable = (x, y) => !blocked.has(`${x},${y}`);
+    s.combat.startBound(s.enemies[0], 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+    return s;
+  };
+  const open = drainAt([]);
+  const corner = drainAt([[5, 4], [4, 5]]);
+  assert.equal(open.combat.bound.wall.sides, 0);
+  assert.equal(corner.combat.bound.wall.sides, 2, '壁に面している方向');
+  assert.ok(corner.combat.wallBindMul() > 1.5, `壁の隅では吸う量が上がる（×${corner.combat.wallBindMul().toFixed(2)}）`);
+  assert.equal(open.combat.wallBindMul(), 1, '開けた場所では、そのまま');
+  assert.ok(corner.logs.some((l) => l.kind === 'wallBind'));
+  assert.equal(corner.combat.bound.requiredClicks, open.combat.bound.requiredClicks, '抜け出しのクリック数は変えない');
+}
+console.log('wall bind: ok');
+
+// 教え合い：追いつき・拘束中に教える・絶頂のあとのこすり合わせで経験値を分け合う
+{
+  const { perkState } = await import('../src/battle/enemyPerks.js');
+  const s = setup([['kitten', 6, 5], ['mikuGirl', 4, 5]]);
+  s.combat.later = (sec, fn) => fn();
+  perkState(s.save.persistent, 'kitten').raceLevel = 80;
+  perkState(s.save.persistent, 'mikuGirl').raceLevel = 1;
+  assert.ok(s.combat.teachCatchUpMul('mikuGirl') > 3, `種族レベルが低い子は、伸びが速い（×${s.combat.teachCatchUpMul('mikuGirl').toFixed(1)}）`);
+  assert.equal(s.combat.teachCatchUpMul('kitten'), 1, '高い子は、そのまま');
+  // 負け癖の追いつき
+  s.save.persistent.debuffs.loseHabit.byRace.kitten = 4;
+  s.save.persistent.debuffs.loseHabit.byRace.mikuGirl = 0;
+  withRandom(0.0, () => { s.save.persistent.debuffs.loseHabit.byRace.mikuGirl = 1; s.combat.emit('log', 'loseHabitUp', { name: s.enemies[1].name, stage: 1 }); });
+  assert.equal(s.save.persistent.debuffs.loseHabit.byRace.mikuGirl, 2, '負け癖が、まわりの子に追いつく');
+  // 拘束中に教える
+  const [k, m] = s.enemies;
+  s.combat.startBound(k, ENEMIES_BY_ID_T.kitten.bindSkills[0], true, { answer: 'timeout' });
+  s.combat.addBoundBinder(m, ENEMIES_BY_ID_T.mikuGirl.bindSkills[0]);
+  const lv0 = s.save.persistent.enemyPerks.mikuGirl.raceLevel;
+  s.combat.updateTeachBind(5);
+  const jb = s.combat.bound.binders.find((b) => b.unit === m);
+  assert.ok(jb.taughtMul > 1, '教わった子は、吸う量が上がる');
+  assert.ok(s.save.persistent.enemyPerks.mikuGirl.raceLevel > lv0, '教わった子の種族レベルが伸びる');
+  assert.ok(s.logs.some((l) => l.kind === 'teachBind'));
+  // 絶頂のあと：二人でこすり合わせ、吸った経験値を分け合う
+  s.combat.bound.taken = new Map([[k, 500], [m, 300]]);
+  const exp0 = m.exp + m.level * 1e6;
+  const drained0 = s.save.persistent.drainedBy?.mikuGirl ?? 0;
+  withRandom(0.99, () => s.combat.escapeBound('climax'));
+  const pair = s.combat.bonds.active.find((pr) => pr.afterglow);
+  assert.ok(pair && k.bonding === pair && m.bonding === pair, '絶頂のあと、拘束していた二人がこすり合わせる');
+  assert.equal(Math.max(Math.abs(k.tx - m.tx), Math.abs(k.ty - m.ty)), 1, '反対側にいても、歩み寄って隣り合う');
+  assert.ok(pair.afterShare.given > 0, '吸った経験値を分け合った');
+  assert.ok(m.exp + m.level * 1e6 > exp0, '相方の吸った分をもらった');
+  assert.equal(s.save.persistent.drainedBy?.mikuGirl ?? 0, drained0, '分けてもらった分は、吸った累計に数えない');
+  assert.ok(s.logs.some((l) => l.kind === 'afterRubStart'));
+}
+console.log('teaching / after-climax rub: ok');
+
+// おかわりを断ったら、そのあとで絶頂のあとのこすり合わせ
+{
+  const s = setup([['kitten', 6, 5], ['mikuGirl', 4, 5]]);
+  s.combat.later = (sec, fn) => fn();
+  s.combat.startBound(s.enemies[0], 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  s.combat.addBoundBinder(s.enemies[1], 'mikuBegKiss');
+  withRandom(0.0, () => s.combat.escapeBound('climax'));
+  assert.ok(s.combat.encore, 'おかわりの誘いが先');
+  assert.ok(!s.combat.bonds.active.some((p) => p.afterglow), 'おかわりの間は、まだこすり合わせない');
+  s.combat.answerEncore('refuse');
+  assert.ok(s.combat.bonds.active.some((p) => p.afterglow), '断ったら、二人でこすり合わせて分け合う');
+}
+console.log('encore refuse → after rub: ok');
+
+// 拘束の外では MP は 1 より下がらない／拘束されたら必ず焦らしを挟む／必殺技の印は1歩で乗れるマスだけ／焦らさせ癖
+{
+  // MP の下限
+  const s = setup([['kitten', 8, 5], ['mikuGirl', 9, 5]]);
+  const pair = s.combat.bonds.start(s.enemies[0], s.enemies[1]);
+  s.combat.hs.mp = 5;
+  for (let i = 0; i < 400; i++) s.combat.bonds.gazeTick(pair, 1, 0.1);
+  assert.equal(s.combat.hs.mp, 1, '拘束の外では、MP は 1 で止まる');
+  assert.equal(s.combat.mpSpent(), true, 'MP 1 は「尽きた」');
+  // 必ず焦らしを挟む
+  const t = setup([['kitten', 6, 5]]);
+  t.combat.stage.live = () => true;
+  t.combat.later = () => {};
+  t.combat.startBound(t.enemies[0], 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  assert.equal(t.combat.mpFloor(), 0, '拘束中は 0 まで');
+  t.combat.hs.mp = 0;
+  t.combat.checkClimaxStart();
+  assert.ok(!t.combat.climax.isClimax() && !t.combat.bound.squeeze, 'MP 0 でも、すぐには絶頂しない');
+  assert.equal(t.combat.bound.edge?.phase, 'edge', 'まず焦らす');
+  assert.equal(t.combat.hs.mp, 1, '寸止め（MP 1）');
+  t.combat.hs.mp = 0;
+  t.combat.checkClimaxStart();
+  assert.ok(!t.combat.bound.squeeze && t.combat.hs.mp === 1, '焦らしの最中は、絶頂させない');
+  t.combat.edgeCue();
+  t.combat.hs.mp = 0;
+  t.combat.checkClimaxStart();
+  assert.equal(t.combat.bound.squeeze?.phase, 'sense', '合図のあと、はじめて絶頂へ');
+  assert.equal(t.combat.bound.edge, null);
+  t.combat.checkClimaxStart();
+  assert.ok(!t.combat.bound.edge && t.combat.hs.mp === 0, '搾り取りに入ったら、もう一度焦らしには戻らない');
+  // 必殺技の印：1歩で乗れるマスだけ
+  const u = setup([['kitten', 8, 5]]);
+  assert.equal(u.combat.lureMarkTile(u.enemies[0]), null, '3マス先の子は、1歩で乗れる印が置けない');
+  assert.equal(withRandom(0.0, () => u.combat.rollLureIntent(u.enemies[0], 3, true))?.kind === 'finisher', false, '印が置けなければ、わざと食らう必殺技にしない');
+  u.enemies[0].moveTo(7, 6);
+  const m = u.combat.lureMarkTile(u.enemies[0]);
+  assert.ok(m && Math.max(Math.abs(m.x - 5), Math.abs(m.y - 5)) === 1 && Math.max(Math.abs(m.x - 7), Math.abs(m.y - 6)) === 1, '主人公の1歩先で、その子の目の前');
+  // 焦らさせ癖
+  const v = setup([['kitten', 6, 5]]);
+  v.combat.later = (sec, fn) => fn();
+  assert.equal(v.combat.edgeHabitStage(), 0);
+  v.combat.addDensity(B.habit.edgeNeedBase + 1);
+  assert.equal(v.combat.edgeHabitStage(), 1, '経験値が濃くなると、焦らさせ癖が溜まる');
+  assert.ok(v.logs.some((l) => l.kind === 'edgeHabitUp'));
+  const { collectDebuffs } = await import('../src/ui/debuffPanel.js');
+  assert.ok(collectDebuffs(v.save.persistent, B).some((d) => d.id === 'edge'), '永続デバフの欄に出る');
+  const durOf = (stage) => {
+    const w = setup([['kitten', 6, 5]]);
+    w.save.persistent.debuffs.edgeHabit = { progress: 0, stage };
+    w.combat.stage.live = () => true;
+    w.combat.later = () => {};
+    w.combat.startBound(w.enemies[0], 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+    w.combat.startEdge();
+    return w.combat.bound.edge.dur;
+  };
+  assert.ok(durOf(3) > durOf(0) * 1.3, '焦らさせ癖が深いほど、長く焦らされる');
+}
+console.log('mp floor / forced edge / reachable mark / edge habit: ok');
+
+// 種族レベルの恩恵（上限 9999・HP は変えない）：吸う力・段の上限・追加の枠
+{
+  const { raceDrainMul, perkMaxLevel, raceSlotCount, perkMul, perkState, growPerk } = await import('../src/battle/enemyPerks.js');
+  assert.ok(Math.abs(raceDrainMul(100, B) - 1.2) < 0.01 && Math.abs(raceDrainMul(9999, B) - 3.0) < 0.01, '吸う力：100 で ×1.2、9999 で ×3.0');
+  assert.equal(perkMaxLevel(1, B), 10);
+  assert.equal(perkMaxLevel(9999, B), 29, '段の上限：9999 で 29 段');
+  assert.equal(raceSlotCount(250, B), 5);
+  assert.equal(raceSlotCount(1000, B), 6, '1000 で 6 枠');
+  // 吸う力は、実際の吸い取り（魔力喰らい・経験値喰らいの倍率）に乗る。HP は変わらない
+  const s = setup([['kitten', 6, 5]]);
+  const p = s.save.persistent;
+  const m0 = perkMul(p, 'kitten', 'manaHunger');
+  const hp0 = s.enemies[0].maxHp;
+  perkState(p, 'kitten').raceLevel = 2500;
+  assert.ok(perkMul(p, 'kitten', 'manaHunger') > m0 * 1.9 && perkMul(p, 'kitten', 'expHunger') > 1.9, '種族レベルが高いほど、よく吸う');
+  assert.equal(s.enemies[0].maxHp, hp0, 'HP は変わらない');
+  // 段の上限が上がる
+  perkState(p, 'kitten').slots = [{ id: 'manaHunger', level: 10 }];
+  for (let i = 0; i < 50; i++) growPerk(p, 'kitten', ['mouth'], B);
+  assert.equal(p.enemyPerks.kitten.slots[0].level, perkMaxLevel(2500, B), '段が 10 を超えて上がる');
+}
+console.log('race level bonuses: ok');
+
+// 必殺技は敵ごとに違う／青髪ギャルは足・胸／いいカモはすり寄る／永続デバフの詳細
+{
+  const { finisherStyleOf, finisherStage } = await import('../src/data/finisherStyles.js');
+  const { SKILL_DEFS: SD } = await import('../src/data/skills.js');
+  const kiss = finisherStyleOf('kitten', SD.kittenBlowKiss);
+  const hip = finisherStyleOf('pinkFox', { attr: 'hip' });
+  const foot = finisherStyleOf('darkSister', { attr: 'foot' });
+  assert.ok(new Set([kiss.key, hip.key, foot.key]).size === 3, `部位で型が変わる（${kiss.label}・${hip.label}・${foot.label}）`);
+  assert.ok(new Set([kiss.hits, hip.hits, foot.hits]).size >= 2, '攻撃回数も違う');
+  const st = finisherStage({ flashSec: 0, durationSec: 1, hits: { count: 1, startSec: 0.3, endSec: 0.3 }, perHit: { hp: 1, mp: 1, exp: 1 }, fx: [], se: [] }, foot);
+  assert.equal(st.hits.count, foot.hits);
+  assert.ok(Math.abs(st.perHit.mp * st.hits.count - 1) < 1e-9, '吸う量は回数で割る（合計は同じ）');
+  // 自分から食らいに行くと、その型の回数で当たり、一枚絵のカットイン（ultimate）が出る
+  const s = setup([['kitten', 7, 5]]);
+  s.combat.later = (sec, fn) => fn();
+  const names = [];
+  s.combat.on('skillName', (x) => names.push(x));
+  const e = s.enemies[0];
+  const it = withRandom(0.0, () => s.combat.rollLureIntent(e, 2, true));
+  e.intent = it;
+  s.hero.moveTo(it.mark.x, it.mark.y);
+  s.combat.heroSteppedOn(it.mark.x, it.mark.y);
+  withRandom(0.5, () => s.combat.enemyDecide(e, { dist: 1, sees: true }));
+  assert.ok(names.some((n) => n.ultimate && n.raceId === 'kitten' && /必殺技/.test(n.title)), '必殺技のカットイン（一枚絵）');
+  // 青髪ギャル
+  const { charmAttrsOf } = await import('../src/data/charmAttrs.js');
+  assert.deepEqual(charmAttrsOf('blueHairGal'), ['bust', 'foot'], '青髪ギャルは胸・足');
+  // いいカモ
+  const { MARK_TIER_NAMES } = await import('../src/battle/learning.js');
+  assert.equal(MARK_TIER_NAMES.knowing, 'いいカモ');
+  const k = setup([['kitten', 15, 5]]);
+  assert.equal(k.combat.kamoAware(k.enemies[0], 10), false, 'ふつうの子は、見えないと気づかない');
+  k.save.persistent.markScore = k.save.persistent.markScore ?? {};
+  const { applyMarkEvent } = await import('../src/battle/learning.js');
+  for (let i = 0; i < 20; i++) applyMarkEvent(k.save.persistent, 'kitten', 'betrayalDefeat', B);
+  assert.equal(k.combat.isKamo(k.enemies[0]), true);
+  assert.equal(k.combat.kamoAware(k.enemies[0], 10), true, 'いいカモなら、見えなくても居場所が分かる');
+  const acts = [{ category: 'bind', weight: 1 }, { category: 'attack', weight: 1 }];
+  k.combat.kamoWeights(k.enemies[0], acts);
+  assert.ok(acts[0].weight > 1 && acts[1].weight === 1, '搾り取り（拘束）を選びやすい');
+  // 永続デバフの詳細
+  const { collectDebuffs } = await import('../src/ui/debuffPanel.js');
+  const q = createDefaultSave().persistent;
+  q.conditioning = { temptHabit: { stage: 2, onsetKeys: [] } };
+  q.debuffs.edgeHabit = { progress: 10, stage: 1 };
+  const list = collectDebuffs(q, B);
+  const cond = list.find((d) => d.id === 'cond:temptHabit');
+  assert.ok(cond.desc.length >= 3 && cond.desc.some((l) => /小悪魔キトゥン/.test(l)) && cond.desc.some((l) => /防ぎ方/.test(l)), '蓄積デバフの詳細');
+  assert.ok(list.find((d) => d.id === 'edge').desc.some((l) => /次の段まで/.test(l)), '焦らさせ癖の詳細');
+}
+console.log('finisher styles / blue gal / ii-kamo / debuff details: ok');

@@ -49,8 +49,9 @@ import { FlashbackFx } from './ui/flashbackFx.js';
 import { buildCharmCanvas } from './ui/charmCanvas.js';
 import { drawEnemyLabels } from './ui/enemyLabels.js';
 import { drawPartyPanel } from './ui/partyPanel.js';
-import { drawDebuffPanel, markDebuffDeepen } from './ui/debuffPanel.js';
-import { buildStatusEntries, drawStatusPanel } from './ui/statusPanel.js';
+import { DensityGauge } from './ui/densityGauge.js';
+import { drawDebuffPanel, markDebuffDeepen, debuffPanelWidth } from './ui/debuffPanel.js';
+import { buildStatusEntries, drawStatusPanel, drawStatusTooltip } from './ui/statusPanel.js';
 import { SkillHud } from './ui/skillHud.js';
 import { EnemyChoiceView } from './ui/enemyChoiceView.js';
 import { LevelHud } from './ui/levelHud.js';
@@ -187,7 +188,7 @@ function updateGazeAndTouch(dt) {
     const fill = bound.selfLocked ? 1 : Math.min(1, (bound.holdSec ?? 0) / B.selfPress.lockSec);
     heartCursor.update(clock.realDtSec, { big: true, fill });
   } else {
-    heartCursor.update(clock.realDtSec, { big: Boolean(charmTouch.hover || boundCharm.hover?.touchable) });
+    heartCursor.update(clock.realDtSec, { big: Boolean(charmTouch.hover || boundCharm.hover?.touchable || (!combat.bound && pairView.hitAt(input.pointer.x, input.pointer.y))) });
   }
 }
 
@@ -302,6 +303,13 @@ const charmCfg = {
   },
   get innerRatio() {
     return save.settings.charmInnerRatio ?? B.charm.innerRatio;
+  },
+  // 拘束中のチャームポイントの表示の大きさ
+  get sizeMul() {
+    return save.settings.charmSizeMul ?? B.charm.sizeMul ?? 1;
+  },
+  get sizePx() {
+    return B.charm.sizePx * this.sizeMul;
   }
 };
 async function loadEnemyPortrait(speciesId) {
@@ -353,7 +361,8 @@ const pairView = new PairBondView({
   fontFamily: B.ui.fontFamily,
   pulseSec: B.pairBond.pulseSec,
   stages: B.pairBond.stages,
-  durationSec: B.pairBond.durationSec
+  durationSec: B.pairBond.durationSec,
+  cfg: B.pairBond.view
 });
 // 見えている組すべて（それぞれ、その二人の頭上に出す。拘束中も出す）
 function shownPairs() {
@@ -485,6 +494,14 @@ combat.on('showOffInvite', ({ unit, attr, sec }) => {
   charmTouch.inviteFrom(unit, attr, sec, battleFx.toScreen(combat.body(unit).x, combat.body(unit).y));
 });
 combat.on('selfPressPulse', () => boundCharm.kick());
+// 種族レベルが上がった（拘束中は、その子のチャームポイントの絵の上に、経験値のポップアップに添えて）
+combat.on('raceLevelUp', ({ unit, level, bound }) => {
+  if (bound) boundCharm.addRaceLevelPopup(unit, level, B.ui.fontFamily);
+  audio.playSE('enemyGrow', { gain: 0.6 });
+});
+// 経験値の濃さ（画面の左側。上限なし）
+const densityGauge = new DensityGauge(B);
+combat.on('expDensity', (ev) => densityGauge.onChange(ev));
 // 焦らし：経験値の凝縮ゲージ（拘束中の画面下）
 let edgeGauge = null;
 combat.on('edgeState', (st) => { edgeGauge = { ...st, at: clock.time }; });
@@ -522,7 +539,7 @@ function drawEdgeGauge(g) {
   g.textBaseline = 'middle';
   g.lineWidth = 3;
   g.strokeStyle = 'rgba(0,0,0,0.85)';
-  const text = cue ? `せーの♡　凝縮 ×${(1 + edgeGauge.condense).toFixed(1)} を一気に` : `焦らし中♡　経験値凝縮 ×${(1 + edgeGauge.condense).toFixed(1)}`;
+  const text = cue ? `せーの♡　凝縮 ×${(1 + edgeGauge.condense).toFixed(1)} を一気に` : `焦らし中♡${edgeGauge.taste ? `（${edgeGauge.taste}）` : ''}　経験値凝縮 ×${(1 + edgeGauge.condense).toFixed(1)}`;
   g.strokeText(text, W / 2, y + h / 2 + 1);
   g.fillStyle = '#fff3fa';
   g.fillText(text, W / 2, y + h / 2 + 1);
@@ -809,6 +826,10 @@ function openCharmEditor() {
     },
     onInnerChange: (value) => {
       save.settings.charmInnerRatio = Math.min(0.9, Math.max(0.3, value));
+      scheduleSave(save);
+    },
+    onSizeChange: (value) => {
+      save.settings.charmSizeMul = Math.min(1.8, Math.max(0.7, value));
       scheduleSave(save);
     },
     onTransparencyCommit: () => flushSave(save)
@@ -1352,6 +1373,19 @@ function runDebugKey(code) {
 
 // ---- 描画 ----
 let bgmLayerTimer = 0;
+let rubGaze = null;   // こすり合わせに見とれている { pair, k, sec }
+// 見とれている：画面の縁が桃色に霞み、ほかが少し暗くなる
+function drawRubGazeVeil(g, k) {
+  const { logicalWidth: W, logicalHeight: H } = B.render;
+  const a = 0.15 + 0.3 * k;
+  g.save();
+  const grad = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.7);
+  grad.addColorStop(0, 'rgba(255, 79, 163, 0)');
+  grad.addColorStop(1, `rgba(255, 79, 163, ${a.toFixed(3)})`);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, W, H);
+  g.restore();
+}
 function logRect() {
   const { logicalWidth: w, logicalHeight: h } = B.render;
   return { x: 0, y: 0, w, h };
@@ -2062,6 +2096,8 @@ function drawHallMist(g) {
   g.restore();
 }
 
+// 右下の状態アイコン（当たり判定）
+const statusHud = { hits: [], debuffHits: [], k: 1, debuffTop: 24 };
 function render() {
   const { gPixel, gHires } = beginFrame(layers, B);
   dungeonView.draw(gPixel, exploration, battleFx.offset);
@@ -2072,9 +2108,38 @@ function render() {
   flashbackFx.drawArt(gHires);
   drainFx.drawEdge(gHires);
   drawEnemyLabels(gHires, dungeonView, save.persistent, B, clock.time);
+  // 永続デバフの欄は、見せつけ・こすり合わせ・一枚絵より後ろ（それらを隠さない）
+  {
+    const minimapBottom = 16 + exploration.map.h * B.explore.minimapScale + 24;
+    const debuffTop = save.settings.showMinimap ? minimapBottom : 24;
+    const hk = hudScaleOf(save);
+    statusHud.debuffTop = debuffTop;
+    withHudScale(gHires, hk, B.render.logicalWidth - 16, debuffTop, () => statusHud.debuffHits = drawDebuffPanel(gHires, save.persistent, B, {
+      time: clock.time,
+      top: debuffTop,
+      animate: save.settings.flashback !== 'reduced'
+    }));
+    // 右下の状態欄（蓄積デバフの進み・バフ）も、同じく後ろ。アイコンで、永続デバフの欄の幅まで
+    statusHud.k = hk;
+    withHudScale(gHires, hk, B.render.logicalWidth - 16, B.render.logicalHeight - 16, () => statusHud.hits = drawStatusPanel(
+      gHires,
+      buildStatusEntries({
+        buffs: combat.buffs.entries(),
+        afterglowTurns: combat.climax.afterglowLeft,
+        erectTurns: combat.flashback.erectTurnsLeft(),
+        erectTotalTurns: combat.flashback.erectTotalTurns(),
+        buffTurns: B.buffs.durationTurns
+      }).concat(combat.conditions.entries()),
+      {
+        width: B.render.logicalWidth, height: B.render.logicalHeight, fontFamily: B.ui.fontFamily,
+        maxWidth: debuffPanelWidth(B), size: B.debuffPanel.iconSize, gap: B.debuffPanel.iconGap
+      }
+    ));
+  }
   if (!combat.bound && !combat.defeated) drawIntentBadges(gHires, dungeonView, B, clock.time, (u) => (u.intent?.skillId ? combat.skillLabel(u.intent.skillId, u) : ''), hudScaleOf(save));
   drawPairBonds(gHires);
   pairView.draw(gHires, pairAnchor, (u) => combat.theme(u), (pr) => combat.bonds.progress(pr), (pr) => combat.bonds.remainingSec(pr));
+  if (rubGaze) drawRubGazeVeil(gHires, rubGaze.k);
   drawNpcLabels(gHires);
   drawDrainAuras(gHires);
   drawAttackTiles(gHires);
@@ -2092,30 +2157,31 @@ function render() {
   boundCharm.draw(gHires);
   drainFx.drawParticles(gHires);
   const hudK = hudScaleOf(save);
-  withHudScale(gHires, hudK, B.render.logicalWidth - 16, B.render.logicalHeight - 16, () => drawStatusPanel(
-    gHires,
-    buildStatusEntries({
-      buffs: combat.buffs.entries(),
-      afterglowTurns: combat.climax.afterglowLeft,
-      erectTurns: combat.flashback.erectTurnsLeft(),
-      erectTotalTurns: combat.flashback.erectTotalTurns(),
-      buffTurns: B.buffs.durationTurns
-    }).concat(combat.conditions.entries()),
-    { width: B.render.logicalWidth, height: B.render.logicalHeight, fontFamily: B.ui.fontFamily }
-  ));
   withHudScale(gHires, hudK, 16, 104, () => drawPartyPanel(gHires, exploration, B));
+  densityGauge.update(clock.realDtSec, combat.expDensity());
+  withHudScale(gHires, hudK, 16, 236, () => densityGauge.draw(gHires, { x: 16, y: 236, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily }));
   crest.draw(gHires, B.ui.fontFamily);
   skillHud.drawBanner(gHires);
   drawTurnBanner(gHires);
   flashbackFx.drawOverlay(gHires);
-  const minimapBottom = 16 + exploration.map.h * B.explore.minimapScale + 24;
-  const debuffTop = save.settings.showMinimap ? minimapBottom : 24;
-  withHudScale(gHires, hudK, B.render.logicalWidth - 16, debuffTop, () => drawDebuffPanel(gHires, save.persistent, B, {
-    time: clock.time,
-    top: debuffTop,
-    animate: save.settings.flashback !== 'reduced'
-  }));
   floatLog.draw(gHires, logRect());
+  // 状態アイコンにカーソルを合わせたら、名前と状態
+  {
+    const p = input.pointer;
+    const ax = B.render.logicalWidth - 16;
+    const ay = B.render.logicalHeight - 16;
+    const k = statusHud.k || 1;
+    const ux = ax + (p.x - ax) / k;
+    const uy = ay + (p.y - ay) / k;
+    const hov = p.overCanvas && !titleActive ? statusHud.hits.find((h) => ux >= h.x && ux <= h.x + h.w && uy >= h.y && uy <= h.y + h.h) : null;
+    if (hov) withHudScale(gHires, k, ax, ay, () => drawStatusTooltip(gHires, hov, { fontFamily: B.ui.fontFamily, width: B.render.logicalWidth }));
+    // 右上の永続デバフのアイコン
+    const dy0 = statusHud.debuffTop ?? 24;
+    const vx = ax + (p.x - ax) / k;
+    const vy = dy0 + (p.y - dy0) / k;
+    const dh = !hov && p.overCanvas && !titleActive ? statusHud.debuffHits.find((h) => vx >= h.x && vx <= h.x + h.w && vy >= h.y && vy <= h.y + h.h) : null;
+    if (dh) withHudScale(gHires, k, ax, dy0, () => drawStatusTooltip(gHires, dh, { fontFamily: B.ui.fontFamily, width: B.render.logicalWidth }));
+  }
   debugHud.draw(gHires, debugLines());
   drawBindFormation(gHires);
   drawEdgeGauge(gHires);
@@ -2170,6 +2236,13 @@ function loop(nowMs) {
     });
   }
   pairView.update(dt, shownPairs());
+  // こすり合わせの表示にカーソルを合わせ続けると、拡大して見とれる（デメリットは bonds.gazeTick）
+  {
+    const canGaze = !titleActive && !clock.paused && !combat.bound && !combat.defeated && Boolean(input.pointer.overCanvas)
+      && !gameMenu?.isOpen?.() && !enemyChoiceView.active();
+    rubGaze = pairView.updateGaze(dt, input.pointer.x, input.pointer.y, canGaze);
+    combat.bonds.gazeTick(rubGaze?.pair ?? null, rubGaze?.k ?? 0, dt);
+  }
   combat.flashback.update(dt);
   enemyChoiceView.update(dt);
   eventState.update(clock.time);
@@ -2200,5 +2273,5 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, clock, audio, eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS };
+  window.__game = { B, save, clock, audio, eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
 }

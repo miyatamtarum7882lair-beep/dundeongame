@@ -53,7 +53,8 @@ export const saveSchema = {
     tuning: { drainMul: 1.0, showFreq: 'normal', bindLen: 1.0 },
     uiScale: 'large',             // 'normal' | 'large' | 'xlarge'（メニュー・パネルの大きさ）
     charmCenterTransparency: 0.4,
-    charmInnerRatio: 0.68
+    charmInnerRatio: 0.68,
+    charmSizeMul: null        // 拘束中のチャームポイントの表示の大きさ（null なら balance.charm.sizeMul）
   },
   persistent: {
     runCount: 0,
@@ -83,7 +84,8 @@ export const saveSchema = {
       touchHabit: { count: 0, stage: 0 },
       beggingHabit: { stage: 0 },
       allyTarget: { mage: 0, priest: 0 },
-      levelLeakHabit: { count: 0, stage: 0 }   // レベル漏れ癖（レベルが下がった回数）
+      levelLeakHabit: { count: 0, stage: 0 },   // レベル漏れ癖（レベルが下がった回数）
+      edgeHabit: { progress: 0, stage: 0 }      // 焦らさせ癖（経験値が濃くなった量で溜まる）
     },
     resistances: { mouth: 0, bust: 0, hip: 0, foot: 0, hand: 0 },
     consumables: { soothingIncense: 0, purifyingDrop: 0, manaVial: 0, charmAmulet: 0, lurePerfume: 0 },
@@ -108,6 +110,7 @@ export const saveSchema = {
   currentRun: {
     seed: 0, dungeon: 1, floor: 1, floorState: {}, gold: 0,
     erosion: 0,
+    expDensity: 0,          // 経験値の濃さ（上限なし。MP が少ないときに技を受けると濃くなる）
     defeatHistory: [],
     hero: { hp: 100, maxHp: 100, mp: 300, maxMp: 300, level: 1, hpLevel: 1, exp: 0, regretStacks: 0, weapon: 'sword' },
     allies: {

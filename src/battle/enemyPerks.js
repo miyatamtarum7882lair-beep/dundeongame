@@ -1,10 +1,12 @@
 // File: src/battle/enemyPerks.js
 // 敵の永続能力。種族ごとに、ゲームをまたいで残る（persistent.enemyPerks[raceId]）。
-//   枠    その種族の「累計で上がったレベル」が 50 ごとに 1 枠ひらき、すぐに永続能力を1つ覚える（最大 5 枠）
+//   枠    その種族の「種族レベル」が 50 ごとに 1 枠ひらき、すぐに永続能力を1つ覚える（最大 5 枠）
+//   種族レベル  1〜9999。絶頂させた・こすり合わせを完遂した・誘惑が成功した・ゲームオーバー・吸った経験値の累計で上がる。
+//               100 で最上位技がひらく
 //   段階  それぞれの永続能力は 1〜10 段。絶頂させたとき・ゲームオーバーのとき・こすり合わせで絆を結んだとき・
 //         誘いに乗らせたとき・おかわりさせたときに、どれか1つが 1 段上がる（10 で最大）
 //   傾き  チャームポイント（部位）ごとに覚えやすい能力が違う（bias）
-// 保存形式：{ lifetimeLevels, slots: [{ id, level }] }
+// 保存形式：{ raceLevel, raceExp, lifetimeLevels（旧：累計で上がったレベル）, slots: [{ id, level }], bonusSlots }
 
 export const PERKS = {
   sweetSuction: { name: '甘い吸引', per: 0.03, unit: '%', desc: '吸われる量（すべて）', bias: [] },
@@ -68,8 +70,82 @@ export function migratePerkIds(p) {
 export function perkState(p, raceId) {
   p.enemyPerks ??= {};
   p.enemyPerks[raceId] ??= { lifetimeLevels: 0, slots: [] };
-  p.enemyPerks[raceId].bonusSlots ??= [];
-  return p.enemyPerks[raceId];
+  const st = p.enemyPerks[raceId];
+  st.bonusSlots ??= [];
+  // 種族レベル：前の「累計で上がったレベル」をそのまま引き継ぐ（1〜1000）
+  if (!Number.isFinite(st.raceLevel)) st.raceLevel = Math.max(1, Math.min(RACE_LEVEL_MAX, st.lifetimeLevels ?? 0));
+  st.raceExp ??= 0;
+  return st;
+}
+
+export const RACE_LEVEL_MAX = 9999;
+
+/**
+ * 種族レベルの恩恵（HP は変えない）
+ *   吸う力：MP・経験値を吸う量が、種族レベルの平方根で伸びる
+ *   枠：50 ごとに 1 枠（250 で 5 枠）。さらに 1000・2500・5000・9999 で 1 枠ずつ（最大 9 枠）
+ *   段の上限：250 から 500 ごとに +1 段（10 → 29 段）
+ */
+export function raceDrainMul(level, B) {
+  return 1 + (B.raceLevel.drainPerSqrt ?? 0) * Math.sqrt(Math.max(0, (level ?? 1) - 1));
+}
+
+export function perkMaxLevel(level, B) {
+  const R = B.raceLevel;
+  const extra = R.perkCapPer ? Math.floor(Math.max(0, (level ?? 1) - (R.perkCapFrom ?? 0)) / R.perkCapPer) : 0;
+  return B.enemyPerks.maxLevel + extra;
+}
+
+
+/** その種族の種族レベル（保存されていなければ 1） */
+export function raceLevelOf(p, raceId) {
+  const st = p.enemyPerks?.[raceId];
+  if (!st) return 1;
+  return Number.isFinite(st.raceLevel) ? st.raceLevel : Math.max(1, Math.min(RACE_LEVEL_MAX, st.lifetimeLevels ?? 0));
+}
+
+/** 次の種族レベルまでに要る点数 */
+export function raceExpNeed(level, B) {
+  const R = B.raceLevel;
+  return Math.min(R.needMax ?? Infinity, R.baseNeed + R.needPerTen * Math.floor(level / 10));
+}
+
+/** 種族レベルで、ひらいている枠の数 */
+export function raceSlotCount(level, B) {
+  const base = Math.min(B.enemyPerks.maxSlots, Math.floor(level / B.enemyPerks.levelsPerSlot));
+  return base + (B.raceLevel.extraSlotsAt ?? []).filter((at) => level >= at).length;
+}
+
+// 枠が足りなければ、ひらいてすぐに永続能力を覚える
+function openSlots(st, raceId, attrs, B, rnd) {
+  const events = [];
+  const open = raceSlotCount(st.raceLevel, B);
+  while (st.slots.length < open) {
+    const id = pickPerk(attrs, allSlots(st).map((s) => s.id), rnd, B);
+    if (!id) break;
+    st.slots.push({ id, level: 1 });
+    events.push({ kind: 'perkNew', raceId, id, level: 1 });
+  }
+  return events;
+}
+
+/**
+ * 種族レベルの経験（点数）を足す。上がった数・新しい永続能力・最上位技がひらいたか、を返す
+ * @returns {{ gained:number, level:number, events:Array, ultimate:boolean }}
+ */
+export function addRaceExp(p, raceId, pts, attrs, B, rnd = Math.random) {
+  const st = perkState(p, raceId);
+  const before = st.raceLevel;
+  st.raceExp += Math.max(0, pts);
+  while (st.raceLevel < RACE_LEVEL_MAX && st.raceExp >= raceExpNeed(st.raceLevel, B)) {
+    st.raceExp -= raceExpNeed(st.raceLevel, B);
+    st.raceLevel += 1;
+  }
+  if (st.raceLevel >= RACE_LEVEL_MAX) st.raceExp = 0;
+  const gained = st.raceLevel - before;
+  const events = gained > 0 ? openSlots(st, raceId, attrs, B, rnd) : [];
+  const at = B.raceLevel.ultimateAt;
+  return { gained, level: st.raceLevel, events, ultimate: before < at && st.raceLevel >= at };
 }
 
 /** ふつうの枠と、追加枠（こすり合わせでもらった能力）を合わせたもの */
@@ -89,7 +165,16 @@ export function perkLevel(p, raceId, id) {
 
 /** 1 + 1段ごとの割合 × 段 */
 export function perkMul(p, raceId, id) {
-  return 1 + (PERKS[id]?.per ?? 0) * perkLevel(p, raceId, id);
+  const base = 1 + (PERKS[id]?.per ?? 0) * perkLevel(p, raceId, id);
+  // 種族レベルの吸う力は、魔力喰らい・経験値喰らいと同じところに乗る（どちらの吸い方にも）
+  return HUNGER.has(id) && raceBonusB ? base * raceDrainMul(raceLevelOf(p, raceId), raceBonusB) : base;
+}
+
+// 種族レベルの吸う力の設定（Combat が作られるときに渡す）
+const HUNGER = new Set(['manaHunger', 'expHunger']);
+let raceBonusB = null;
+export function setRaceBonusConfig(B) {
+  raceBonusB = B;
 }
 
 /** 5段ごとに +1（深い刻印・絡む視線・根付く負け癖） */
@@ -133,22 +218,15 @@ function pickPerk(attrs, owned, rnd = Math.random, B) {
 }
 
 /**
- * 累計で上がったレベルを足す。50 ごとに枠がひらき、すぐに永続能力を1つ覚える。
+ * 種族レベルを足す。50 ごとに枠がひらき、すぐに永続能力を1つ覚える。
  * @returns {Array<{kind:'perkNew', raceId, id, level}>}
  */
 export function addLifetimeLevels(p, raceId, gained, attrs, B, rnd = Math.random) {
-  const E = B.enemyPerks;
+  // 種族レベルを直接上げる（デバッグ・確認用）
   const st = perkState(p, raceId);
-  st.lifetimeLevels += gained;
-  const events = [];
-  const open = Math.min(E.maxSlots, Math.floor(st.lifetimeLevels / E.levelsPerSlot));
-  while (st.slots.length < open) {
-    const id = pickPerk(attrs, allSlots(st).map((s) => s.id), rnd, B);
-    if (!id) break;
-    st.slots.push({ id, level: 1 });
-    events.push({ kind: 'perkNew', raceId, id, level: 1 });
-  }
-  return events;
+  st.lifetimeLevels = (st.lifetimeLevels ?? 0) + gained;
+  st.raceLevel = Math.min(RACE_LEVEL_MAX, st.raceLevel + gained);
+  return openSlots(st, raceId, attrs, B, rnd);
 }
 
 /**
@@ -157,7 +235,8 @@ export function addLifetimeLevels(p, raceId, gained, attrs, B, rnd = Math.random
  */
 export function growPerk(p, raceId, attrs, B, rnd = Math.random) {
   const st = perkState(p, raceId);
-  const open = allSlots(st).filter((s) => s.level < B.enemyPerks.maxLevel);
+  const cap = perkMaxLevel(st.raceLevel, B);   // 種族レベルが高いほど、段の上限が高い
+  const open = allSlots(st).filter((s) => s.level < cap);
   if (!open.length) return [];
   const weights = open.map((s) => (PERKS[s.id]?.bias.some((a) => attrs.includes(a)) ? 2 : 1));
   let roll = rnd() * weights.reduce((a, b) => a + b, 0);
@@ -187,7 +266,7 @@ export function giftPerk(p, giverRace, receiverRace, receiverAttrs, B, rnd = Mat
     return [{ kind: 'perkGift', raceId: receiverRace, id: s.id, level: s.level, from: giverRace }];
   }
   // 追加枠がいっぱい（または渡せるものが無い）：どれか1つがランダムで上がる
-  const open = allSlots(rst).filter((s) => s.level < E.maxLevel);
+  const open = allSlots(rst).filter((s) => s.level < perkMaxLevel(rst.raceLevel, B));
   if (!open.length) return [];
   const slot = open[Math.floor(rnd() * open.length)];
   slot.level += 1;

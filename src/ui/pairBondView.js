@@ -2,6 +2,8 @@
 // 敵どうしのこすり合わせの表示。見えている組ごとに、その二人の頭上へ小さく出す（左右の空きには出さない）。
 // 二人のチャームポイント（こすり合わせている部位）の一枚絵を丸く切り抜き、進むほど近づいて押し付け合う。
 // 口ならキス（顔が重なる）、胸なら押しつぶし合う、尻なら揺れながらこすれる、足・手なら絡み合う。
+// 絵は少し透けて（ゲームの邪魔にならないように）、ゲージは透けない。
+// カーソルをしばらく合わせると、ぐっと拡大して見とれてしまう（gaze：デメリットは pairBond.gazeTick）。
 import { buildCharmCanvas } from './charmCanvas.js';
 import { ATTRS } from '../data/enemies.js';
 
@@ -17,7 +19,11 @@ export class PairBondView {
    * @param {() => object} o.getCharmCfg
    * @param {string} o.fontFamily
    */
-  constructor({ loadPortrait, getPoint, getCharmCfg, fontFamily, pulseSec = 4, stages = [], durationSec = 20 }) {
+  constructor({ loadPortrait, getPoint, getCharmCfg, fontFamily, pulseSec = 4, stages = [], durationSec = 20, cfg = {} }) {
+    this.cfg = { scale: 1.5, artAlpha: 0.72, zoomStartSec: 0.5, zoomFullSec: 1.6, zoomMax: 2.0, gazeStartSec: 1.0, ...cfg };
+    this.hits = [];            // 組ごとの当たり判定（画面の論理座標の円）
+    this.gazeSecs = new Map(); // 組 → カーソルを合わせ続けている秒数
+    this.gazePair = null;
     this.pulseSec = pulseSec;
     this.marks = stages.map((s) => s / durationSec);   // 段階の印（能力上昇・負け癖の共有）
     this.loadPortrait = loadPortrait;
@@ -45,6 +51,43 @@ export class PairBondView {
     return null;
   }
 
+  /** カーソルの下にある組（いちばん手前） */
+  hitAt(x, y) {
+    for (let i = this.hits.length - 1; i >= 0; i--) {
+      const h = this.hits[i];
+      if ((x - h.x) ** 2 + (y - h.y) ** 2 <= h.r * h.r) return h.pair;
+    }
+    return null;
+  }
+
+  /**
+   * カーソルを合わせ続けると、拡大して見とれる。enabled が false なら数えない。
+   * @returns {{ pair, k:number, sec:number } | null}  k：見とれの深さ 0〜1（gazeStartSec を過ぎてから）
+   */
+  updateGaze(dt, x, y, enabled) {
+    const C = this.cfg;
+    const over = enabled ? this.hitAt(x, y) : null;
+    for (const [pr, sec] of [...this.gazeSecs]) {
+      if (pr === over) continue;
+      const ns = Math.min(sec, C.zoomFullSec) - dt * 3;   // 離れると、すっと戻る
+      if (ns <= 0) this.gazeSecs.delete(pr);
+      else this.gazeSecs.set(pr, ns);
+    }
+    if (over) this.gazeSecs.set(over, (this.gazeSecs.get(over) ?? 0) + dt);
+    const sec = over ? this.gazeSecs.get(over) : 0;
+    this.gazePair = over && sec >= C.gazeStartSec ? over : null;
+    if (!this.gazePair) return null;
+    return { pair: over, sec, k: Math.min(1, (sec - C.gazeStartSec) / Math.max(0.1, C.zoomFullSec - C.gazeStartSec + 1)) };
+  }
+
+  zoomOf(pair) {
+    const C = this.cfg;
+    const sec = this.gazeSecs.get(pair) ?? 0;
+    const u = Math.max(0, Math.min(1, (sec - C.zoomStartSec) / Math.max(0.1, C.zoomFullSec - C.zoomStartSec)));
+    const sm = u * u * (3 - 2 * u);
+    return 1 + (C.zoomMax - 1) * sm;
+  }
+
   // pairs：表示する組（見えているもの）。組ごとに、ふわっと出て消える
   update(dt, pairs) {
     this.time += dt;
@@ -67,15 +110,32 @@ export class PairBondView {
    * @param {(unit) => {main, glow, sub}} themeOf @param {(pair) => number} progressOf
    */
   draw(g, anchorOf, themeOf, progressOf, remainingOf) {
+    this.hits = [];
     if (!this.fades?.size) return;
-    for (const [pair, fade] of this.fades) {
+    // 見とれている組は、いちばん手前に描く
+    const list = [...this.fades].sort((a, b) => (this.gazeSecs.get(a[0]) ?? 0) - (this.gazeSecs.get(b[0]) ?? 0));
+    for (const [pair, fade] of list) {
       const at = anchorOf(pair);
-      if (at) this.drawPair(g, pair, at.x, at.y, fade, themeOf, progressOf(pair), remainingOf(pair));
+      if (!at) continue;
+      const zoom = this.zoomOf(pair);
+      const sc = this.cfg.scale * zoom;
+      // 拡大すると画面の外へはみ出さないよう、少し下へずらす
+      // 大きくした分だけ上へ（名前に重ならないように）。拡大するときは、画面の外へはみ出さないよう少し下へ
+      const y = Math.max(28 + 44 * sc, at.y - (this.cfg.scale - 1) * 50 - (zoom - 1) * 30);
+      g.save();
+      g.translate(at.x, y);
+      g.scale(sc, sc);
+      this.drawPair(g, pair, 0, 0, fade, themeOf, progressOf(pair), remainingOf(pair), zoom);
+      g.restore();
+      this.hits.push({ pair, x: at.x, y, r: 48 * sc });
     }
   }
 
-  drawPair(g, pair, CX, CY, fade, themeOf, k, remaining) {
+  drawPair(g, pair, CX, CY, fade, themeOf, k, remaining, zoom = 1) {
     const S = 50;
+    // 絵は少し透ける。見とれるほど、はっきり見えてくる
+    const zk = Math.min(1, (zoom - 1) / Math.max(0.01, this.cfg.zoomMax - 1));
+    const artAlpha = this.cfg.artAlpha + (1 - this.cfg.artAlpha) * zk;
     const t = this.time;
     const [attrA, attrB] = pair.attrs;
     const ta = themeOf(pair.a);
@@ -98,7 +158,7 @@ export class PairBondView {
     else if (attrA === 'hip') { dyA = 3 * Math.sin(t); dyB = -3 * Math.sin(t); }
     else { dyA = 2 * rub; dyB = -2 * rub; }
     g.save();
-    g.globalAlpha = fade;
+    g.globalAlpha = fade * artAlpha;
     const beat = 0.5 + 0.5 * Math.pow(Math.max(0, Math.sin(t * (4 + 4 * k))), 3);
     const bg = g.createRadialGradient(CX, CY, 4, CX, CY, 70);
     bg.addColorStop(0, `rgba(255, 79, 163, ${(0.22 + 0.25 * k + 0.1 * beat + 0.3 * impact).toFixed(3)})`);
@@ -161,7 +221,7 @@ export class PairBondView {
       g.textAlign = 'center';
       g.fillText('♥', CX + Math.sin(i * 2.1 + t) * (14 + 18 * ph), CY - 10 - ph * 46);
     }
-    g.globalAlpha = fade;
+    g.globalAlpha = fade;   // 文字とゲージは透かさない
     // していること・進み具合
     g.textAlign = 'center';
     g.textBaseline = 'middle';

@@ -1,5 +1,6 @@
 // 永続デバフの欄。負け癖（敵ごと）と耐性は、図鑑・メニューで確認する
-import { CONDITIONS, STAGE5_NAMES } from '../data/conditioning.js';
+import { CONDITIONS, STAGE5_NAMES, STATUSES } from '../data/conditioning.js';
+import { ENEMIES_BY_ID } from '../data/enemies.js';
 
 const ALLY_NAMES = { mage: '魔法使い', priest: '僧侶' };
 // 汎用デバフの 5 段階目（最終段階）の特別な名前
@@ -9,7 +10,8 @@ export const HABIT_STAGE5_NAMES = {
   beg: '命乞いの常連',
   ally_mage: '魔法使いを差し出す癖',
   ally_priest: '僧侶を差し出す癖',
-  levelLeak: '零れ続ける経験'
+  levelLeak: '零れ続ける経験',
+  edge: '寸止め中毒'
 };
 const DEEPEN_SEC = 2.4;
 const deepened = new Map();   // デバフID → 深まった時刻（clock.time）
@@ -30,6 +32,44 @@ function mixHex(a, b, t) {
   return `rgb(${from.map((value, i) => Math.round(value + (to[i] - value) * t)).join(', ')})`;
 }
 
+// 永続デバフの詳細（カーソルを合わせたときに出す）。どう溜まるか・いまの効き目・防ぎ方
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+const pct = (v) => `${Math.round(v * 100)}%`;
+export function debuffDesc(persistent, B, id, stage, max) {
+  const H = B.habit;
+  if (id.startsWith('cond:')) {
+    const cid = id.slice(5);
+    const def = CONDITIONS[cid];
+    const C = B.conditioning;
+    if (!def) return [];
+    const src = ENEMIES_BY_ID[def.source]?.name ?? def.source;
+    const st = STATUSES[def.onsetStatus];
+    const lines = [
+      `${src}の技を受けると溜まる蓄積デバフが、刻まれたもの（永続 ${ROMAN[stage] ?? stage}）`,
+      `ゲージが ${pct((C.stageGainMul ?? 0) * stage)} 溜まりやすく、${(C.stageFloor ?? 0) * stage} より下がらない`,
+      `発症すると「${st?.name ?? def.onsetStatus}」（${def.onsetTurns}ターン）。発症中は ${src}に吸われやすく、抜け出しにくい`
+    ];
+    if (stage >= 5) lines.push(`最終段階：MP がじわじわ漏れ、見せつけが ${C.stage5?.showOffMul ?? 2} 倍起こる`);
+    if (def.hint) lines.push(`防ぎ方：${def.hint}`);
+    return lines;
+  }
+  if (id === 'edge') {
+    const st = persistent.debuffs.edgeHabit ?? { progress: 0, stage };
+    const need = H.edgeNeedBase + H.edgeNeedPer * stage;
+    return [
+      '経験値が濃くなるほど溜まる',
+      `焦らしが ${pct(H.edgeSecPer * stage)} 長く、MP が ${pct(H.edgeAtPer * stage)} 多くても焦らされ始め、焦らしの間 ${pct(H.edgeDensityPer * stage)} 濃くなりやすい`,
+      stage < max ? `次の段まで：濃さ あと ${Math.max(0, Math.ceil(need - (st.progress ?? 0)))}` : '最終段階'
+    ];
+  }
+  if (id === 'levelLeak') return ['レベルが下がるたびに溜まる', `吸われる経験値 +${pct(H.levelLeakExpPerStage * stage)}`];
+  if (id === 'touch') return ['チャームポイントに触れるたびに溜まる', 'いまは記録のみ（能力への影響はない）'];
+  if (id === 'fall') return ['堕ちた記録', 'いまは記録のみ（能力への影響はない）'];
+  if (id === 'beg') return ['命乞いをした記録', 'いまは記録のみ（能力への影響はない）'];
+  if (id.startsWith('ally_')) return ['仲間が「カモ」として狙われていく記録', 'いまは記録のみ（能力への影響はない）'];
+  return [];
+}
+
 export function collectDebuffs(persistent, B) {
   const d = persistent.debuffs;
   const H = B.habit;
@@ -39,7 +79,7 @@ export function collectDebuffs(persistent, B) {
     if (!(stage > 0)) return;
     const final = stage >= 5 && stage >= max;
     const name = final && HABIT_STAGE5_NAMES[id] ? HABIT_STAGE5_NAMES[id] : label;
-    list.push({ id, label: name, stage, max, final, strength: Math.min(1, stage / max) });
+    list.push({ id, label: name, stage, max, final, strength: Math.min(1, stage / max), desc: debuffDesc(persistent, B, id, stage, max) });
   };
 
   // 敵ごとの負け癖は図鑑・回想部屋で、属性の耐性はメニューの「ステータス」で確認する（この欄には出さない）
@@ -47,6 +87,7 @@ export function collectDebuffs(persistent, B) {
   push('touch', '接触の記憶', d.touchHabit.stage, H.touchMax);
   push('beg', '命乞い癖', d.beggingHabit.stage, H.beggingMax);
   push('levelLeak', 'レベル漏れ癖', d.levelLeakHabit?.stage ?? 0, H.levelLeakMax);
+  push('edge', '焦らさせ癖', d.edgeHabit?.stage ?? 0, H.edgeMax);
   for (const [id, stage] of Object.entries(d.allyTarget)) {
     push(`ally_${id}`, `${ALLY_NAMES[id] ?? id}狙われ癖`, stage, H.allyTargetMax);
   }
@@ -55,7 +96,9 @@ export function collectDebuffs(persistent, B) {
     if (!CONDITIONS[id] || !(st?.stage > 0)) continue;
     push(`cond:${id}`, st.stage >= 5 ? (STAGE5_NAMES[id] ?? CONDITIONS[id].name) : CONDITIONS[id].name, st.stage, B.conditioning.maxStage);
   }
-  return list.sort((a, b) => (b.final - a.final) || (b.strength - a.strength)).slice(0, B.debuffPanel.maxRows);
+  const sorted = list.sort((a, b) => (b.final - a.final) || (b.strength - a.strength));
+  const max = B.debuffPanel.maxRows;
+  return Number.isFinite(max) ? sorted.slice(0, max) : sorted;
 }
 
 function roundedRect(g, x, y, w, h, r) {
@@ -70,13 +113,6 @@ function roundedRect(g, x, y, w, h, r) {
   g.lineTo(x, y + r);
   g.quadraticCurveTo(x, y, x + r, y);
   g.closePath();
-}
-
-function fitLabel(g, label, maxWidth) {
-  if (g.measureText(label).width <= maxWidth) return label;
-  let text = label;
-  while (text.length > 1 && g.measureText(`${text}…`).width > maxWidth) text = text.slice(0, -1);
-  return `${text}…`;
 }
 
 function drawHeart(g, x, y, size, color) {
@@ -119,8 +155,10 @@ function drawHeartOutline(g, x, y, size, color) {
 }
 
 // 軽いものは枠だけが透けて見え、重くなるほどピンクが濃くなり、縁から色がにじみ出す
-function drawChip(g, item, x, y, cfg, index, font, time, animate) {
-  const { chipW: w, chipH: h } = cfg;
+// 永続デバフ1つ：小さな四角いアイコン。重いほど濃い紅のゼリー。名前の1文字目と、段階のハート（下に小さく）
+function drawDebuffIcon(g, item, x, y, size, index, font, time, animate) {
+  const w = size;
+  const h = size;
   const s = item.strength;
   const t = animate ? time : 0;
   const ease = s * s * (3 - 2 * s);
@@ -130,8 +168,8 @@ function drawChip(g, item, x, y, cfg, index, font, time, animate) {
 
   g.save();
   if (hit !== null) {
-    // 深まった瞬間：欄がふくらみ、光の輪と色のにじみが外へ広がる
-    const pop = 1 + 0.18 * Math.max(0, 1 - since / 0.35) * Math.sin(Math.min(1, since / 0.35) * Math.PI);
+    // 深まった瞬間：ふくらみ、光の輪が外へ広がる
+    const pop = 1 + 0.3 * Math.max(0, 1 - since / 0.35) * Math.sin(Math.min(1, since / 0.35) * Math.PI);
     g.translate(x + w / 2, y + h / 2);
     g.scale(pop, pop);
     g.translate(-(x + w / 2), -(y + h / 2));
@@ -139,77 +177,47 @@ function drawChip(g, item, x, y, cfg, index, font, time, animate) {
     g.globalAlpha = 0.8 * (1 - hit);
     g.strokeStyle = '#ff2d86';
     g.shadowColor = '#ff2d86';
-    g.shadowBlur = 18;
-    g.lineWidth = 3;
-    const grow = 4 + 26 * (1 - Math.pow(1 - hit, 2));
-    roundedRect(g, x - grow, y - grow * 0.6, w + grow * 2, h + grow * 1.2, 10);
+    g.shadowBlur = 14;
+    g.lineWidth = 2.5;
+    const grow = 3 + 16 * (1 - Math.pow(1 - hit, 2));
+    roundedRect(g, x - grow, y - grow, w + grow * 2, h + grow * 2, 8);
     g.stroke();
-    g.shadowBlur = 0;
-    // 色が外へにじみ広がっていく
-    const spread = 8 + 30 * Math.sqrt(hit);
-    const bleed = g.createRadialGradient(x + w / 2, y + h / 2, h * 0.3, x + w / 2, y + h / 2, w / 2 + spread);
-    bleed.addColorStop(0, 'rgba(255, 45, 134, 0.45)');
-    bleed.addColorStop(1, 'rgba(255, 45, 134, 0)');
-    g.globalAlpha = 1 - hit;
-    g.fillStyle = bleed;
-    g.beginPath();
-    g.ellipse(x + w / 2, y + h / 2, w / 2 + spread, h / 2 + spread * 0.6, 0, 0, Math.PI * 2);
-    g.fill();
     g.restore();
   }
-  // にじみ：重いほど、欄の縁から濃いピンクが外へ染み出していく（ゆっくり呼吸するように濃淡が変わる）
-  if (s >= 0.2) {
-    const blots = Math.ceil(s * 5);
-    const color = ease > 0.5 ? '176, 0, 90' : '255, 79, 163';
-    for (let i = 0; i < blots; i += 1) {
-      const bx = x + 10 + ((i * 41 + index * 17) % Math.max(1, w - 20));
-      const by = i % 2 === 0 ? y + h - 1 : y + 2;
-      const breathe = 1 + 0.12 * Math.sin(t * 0.9 + i * 1.7 + index);
-      const r = (5 + 9 * ease) * breathe;
-      const grad = g.createRadialGradient(bx, by, 0, bx, by, r * 1.6);
-      grad.addColorStop(0, `rgba(${color}, ${(0.22 + 0.4 * ease).toFixed(2)})`);
-      grad.addColorStop(1, `rgba(${color}, 0)`);
-      g.fillStyle = grad;
-      g.beginPath();
-      g.ellipse(bx, by, r * 1.6, r, 0, 0, Math.PI * 2);
-      g.fill();
-    }
-  }
-  // 最終段階（V）：濃い紅に、金色がかった光の縁と、流れる照り。外へ小さなハートが立ちのぼる
+  // 最終段階（V）：金色がかった光の縁と、立ちのぼる小さなハート
   if (item.final) {
     const pulse = 0.5 + 0.5 * Math.sin(t * 3 + index);
     g.save();
     g.shadowColor = `rgba(255, 200, 120, ${(0.5 + 0.4 * pulse).toFixed(2)})`;
-    g.shadowBlur = 12 + 10 * pulse;
-    roundedRect(g, x - 2, y - 2, w + 4, h + 4, 8);
-    g.lineWidth = 2;
+    g.shadowBlur = 8 + 8 * pulse;
+    roundedRect(g, x - 1.5, y - 1.5, w + 3, h + 3, 7);
+    g.lineWidth = 1.6;
     g.strokeStyle = `rgba(255, 214, 150, ${(0.7 + 0.3 * pulse).toFixed(2)})`;
     g.stroke();
     g.restore();
-    for (let i = 0; i < 3; i += 1) {
-      const ph = (t * 0.6 + i / 3 + index * 0.13) % 1;
-      g.save();
-      g.globalAlpha = 0.7 * (1 - ph);
-      drawHeart(g, x + 14 + ((i * 47 + index * 23) % Math.max(1, w - 28)), y - ph * 14, 7 + 3 * (1 - ph), '#ffb3d9');
-      g.restore();
-    }
+    const ph = (t * 0.6 + index * 0.13) % 1;
+    g.save();
+    g.globalAlpha = 0.7 * (1 - ph);
+    drawHeart(g, x + w * 0.75, y - ph * 10, 5 + 2 * (1 - ph), '#ffb3d9');
+    g.restore();
   }
-  // 本体。軽い：ほぼ透明 → 重い：濃い紅のゼリー
-  const fillA = 0.08 + 0.82 * ease;
+  // 本体
   const top = item.final ? '#c2006b' : mixHex('#ff9cd0', '#e0007a', ease);
   const bottom = item.final ? '#3d0024' : mixHex('#ff7ab8', '#7a0040', ease);
   g.shadowColor = `rgba(255, 0, 140, ${(0.15 + 0.55 * ease).toFixed(2)})`;
-  g.shadowBlur = 2 + 14 * ease;
+  g.shadowBlur = 2 + 8 * ease;
+  g.fillStyle = 'rgba(20, 8, 22, 0.8)';
+  roundedRect(g, x, y, w, h, 6);
+  g.fill();
   const gradient = g.createLinearGradient(x, y, x, y + h);
   gradient.addColorStop(0, top);
   gradient.addColorStop(1, bottom);
-  roundedRect(g, x, y, w, h, 6);
-  g.globalAlpha = fillA;
+  g.globalAlpha = 0.25 + 0.7 * ease;
   g.fillStyle = gradient;
+  roundedRect(g, x, y, w, h, 6);
   g.fill();
   g.shadowBlur = 0;
-
-  // 重いものは、表面がゆっくり波打つ液のように見せる
+  // 重いものは、液面がゆっくり波打つ
   if (s > 0.35) {
     g.save();
     roundedRect(g, x, y, w, h, 6);
@@ -217,70 +225,20 @@ function drawChip(g, item, x, y, cfg, index, font, time, animate) {
     g.globalAlpha = 0.25 + 0.45 * ease;
     g.fillStyle = mixHex('#ff4fa3', '#b0005a', ease);
     g.beginPath();
-    const level = y + h * (0.55 - 0.35 * ease);
+    const level = y + h * (0.6 - 0.35 * ease);
     g.moveTo(x, y + h);
-    for (let px = 0; px <= w; px += 6) {
-      g.lineTo(x + px, level + Math.sin(px * 0.08 + t * 2.2 + index) * (2 + 2 * ease));
-    }
+    for (let px = 0; px <= w; px += 4) g.lineTo(x + px, level + Math.sin(px * 0.2 + t * 2.2 + index) * (1 + 1.5 * ease));
     g.lineTo(x + w, y + h);
     g.closePath();
     g.fill();
     g.restore();
   }
-
-  // 枠。軽いものは細く透けた線、重いものは光る濃いピンク
-  g.globalAlpha = 0.35 + 0.65 * ease;
-  g.lineWidth = 1 + 1.4 * ease;
-  g.strokeStyle = mixHex('#ffc2e0', '#ff2d8f', ease);
+  // 枠
+  g.globalAlpha = 0.45 + 0.55 * ease;
+  g.lineWidth = 1 + 1.2 * ease;
+  g.strokeStyle = item.final ? '#ffd696' : mixHex('#ffc2e0', '#ff2d8f', ease);
   roundedRect(g, x, y, w, h, 6);
   g.stroke();
-
-  // 上の縁の照り
-  g.globalAlpha = 0.25 + 0.5 * ease;
-  g.strokeStyle = 'rgba(255, 240, 250, 0.9)';
-  g.lineWidth = 1;
-  g.beginPath();
-  g.moveTo(x + 6, y + 2);
-  g.lineTo(x + w - 8, y + 2);
-  g.stroke();
-
-  // ハート：段階の数だけ、少しずつ重ねて並べる（まだの段階は薄い輪郭）。何段階までいったかが分かる
-  const max = Math.max(1, item.max ?? 5);
-  const stage = Math.min(max, item.stage ?? Math.ceil(s * max));
-  const hs = Math.min(14, h * 0.46);
-  const step = hs * 0.58;
-  const heartsW = hs + (max - 1) * step;
-  const heartsX = x + w - 8 - heartsW + hs / 2;
-  for (let i = 0; i < max; i += 1) {
-    const hx = heartsX + i * step;
-    const hy = y + h / 2 + 1;
-    if (i >= stage) {
-      drawHeartOutline(g, hx, hy, hs * 0.9, 'rgba(255, 214, 236, 0.45)');
-      continue;
-    }
-    const beat = 1 + (item.final ? 0.16 * Math.max(0, Math.sin(t * 4 - i * 0.6)) : s > 0.5 ? 0.1 * Math.max(0, Math.sin(t * 5 + i)) : 0);
-    g.globalAlpha = 0.65 + 0.35 * ease;
-    const col = item.final ? (i === max - 1 ? '#ffffff' : mixHex('#ff2d86', '#b0005a', i / max)) : mixHex('#ffd6ec', '#ff6fb5', (i + 1) / max);
-    drawHeart(g, hx, hy, hs * beat, col);
-  }
-  const heartCount = max;
-
-  // 最終段階：斜めの照りが、ゆっくり流れる
-  if (item.final) {
-    g.save();
-    roundedRect(g, x, y, w, h, 6);
-    g.clip();
-    const sx = x - 40 + ((t * 60 + index * 37) % (w + 80));
-    const sheen = g.createLinearGradient(sx - 24, y, sx + 24, y + h);
-    sheen.addColorStop(0, 'rgba(255, 230, 200, 0)');
-    sheen.addColorStop(0.5, 'rgba(255, 230, 200, 0.45)');
-    sheen.addColorStop(1, 'rgba(255, 230, 200, 0)');
-    g.globalAlpha = 1;
-    g.fillStyle = sheen;
-    g.fillRect(x, y, w, h);
-    g.restore();
-  }
-
   // 深まった瞬間の白い照り
   if (hit !== null && since < 0.6) {
     g.globalAlpha = 0.55 * (1 - since / 0.6);
@@ -288,32 +246,62 @@ function drawChip(g, item, x, y, cfg, index, font, time, animate) {
     roundedRect(g, x, y, w, h, 6);
     g.fill();
   }
-
-  // 名前
+  // 名前の1文字目
   g.globalAlpha = 1;
-  g.font = `bold ${Math.round(Math.min(14, h * 0.5))}px ${font}`;
-  g.textAlign = 'left';
+  g.font = `bold ${Math.round(size * 0.46)}px ${font}`;
+  g.textAlign = 'center';
   g.textBaseline = 'middle';
-  const label = fitLabel(g, item.label, w - 14 - heartsW);
   g.lineJoin = 'round';
-  g.lineWidth = 3;
-  g.strokeStyle = s < 0.5 ? 'rgba(40, 6, 28, 0.85)' : 'rgba(90, 0, 50, 0.8)';
-  g.strokeText(label, x + 6, y + h / 2);
-  g.fillStyle = item.final ? '#ffe6c4' : s < 0.5 ? mixHex('#ffe3f2', '#ffc2e0', ease) : '#fff0fa';
-  g.fillText(label, x + 6, y + h / 2);
+  g.lineWidth = 2.5;
+  g.strokeStyle = 'rgba(40, 6, 28, 0.85)';
+  const glyph = String(item.label ?? '').replace(/^♥/, '').slice(0, 1);
+  g.strokeText(glyph, x + w / 2, y + h * 0.42);
+  g.fillStyle = item.final ? '#ffe6c4' : '#fff0fa';
+  g.fillText(glyph, x + w / 2, y + h * 0.42);
+  // 段階：下に小さなハートを並べる（まだの段階は薄い輪郭）
+  const max = Math.max(1, item.max ?? 5);
+  const stage = Math.min(max, item.stage ?? Math.ceil(s * max));
+  const hs = Math.max(3, size * 0.16);
+  const step = Math.min(hs * 1.05, (w - 6) / max);
+  const hx0 = x + w / 2 - ((max - 1) * step) / 2;
+  const hy = y + h - hs * 0.9 - 1;
+  for (let i = 0; i < max; i += 1) {
+    if (i >= stage) {
+      drawHeartOutline(g, hx0 + i * step, hy, hs * 0.9, 'rgba(255, 214, 236, 0.5)');
+      continue;
+    }
+    const col = item.final ? (i === max - 1 ? '#ffffff' : '#ff6fb5') : mixHex('#ffd6ec', '#ff6fb5', (i + 1) / max);
+    drawHeart(g, hx0 + i * step, hy, hs, col);
+  }
   g.restore();
 }
 
+/**
+ * 永続デバフの欄（右上）。アイコンで並べる。数に上限なし（多ければ下へ行を足す）
+ * @returns {{x:number,y:number,w:number,h:number,item:object}[]} カーソルの当たり判定
+ */
 export function drawDebuffPanel(g, persistent, B, { top = 24, time = 0, animate = true } = {}) {
+  const hits = [];
   const items = collectDebuffs(persistent, B);
-  if (items.length === 0) return;
+  if (items.length === 0) return hits;
   const cfg = B.debuffPanel;
-  const totalW = cfg.columns * cfg.chipW + (cfg.columns - 1) * cfg.gap;
-  const left = B.render.logicalWidth - 16 - totalW;
+  const size = cfg.iconSize;
+  const gap = cfg.iconGap;
+  const right = B.render.logicalWidth - 16;
   const font = B.ui.fontFamily;
   items.forEach((item, index) => {
-    const col = index % cfg.columns;
-    const row = Math.floor(index / cfg.columns);
-    drawChip(g, item, left + col * (cfg.chipW + cfg.gap), top + row * (cfg.chipH + (cfg.rowGap ?? cfg.gap)), cfg, index, font, time, animate);
+    const col = index % cfg.perRow;
+    const row = Math.floor(index / cfg.perRow);
+    const x = right - size - col * (size + gap);
+    const y = top + row * (size + gap);
+    hits.push({ x, y, w: size, h: size, item });
+    drawDebuffIcon(g, item, x, y, size, index, font, time, animate);
   });
+  return hits;
+}
+
+/** アイコンの欄の幅（右下の状態アイコンも、この幅に収める） */
+export function debuffPanelWidth(B) {
+  const c = B.debuffPanel;
+  return c.perRow * c.iconSize + (c.perRow - 1) * c.iconGap;
 }

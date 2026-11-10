@@ -1,5 +1,5 @@
 // File: src/ui/enemyLabels.js
-// 敵の頭上の表示（高解像度層）。名前、レベル、HPバー、カモ度の段階（◇ 見慣れ／◆ 見切り）。
+// 敵の頭上の表示（高解像度層）。名前、レベル、HPバー、カモ度の段階（◇ 見慣れ／◆ いいカモ）。
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { markTier, getMarkScore } from '../battle/learning.js';
 import { enemyExpNeeded } from '../battle/enemyStats.js';

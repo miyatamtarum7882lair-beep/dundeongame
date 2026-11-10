@@ -25,6 +25,7 @@ import { softHeartsEl } from './softHearts.js';
 import { FALL_BLESSINGS, FALL_EXCHANGE, exchangeText, doExchange, fallLevel, fallRpMul } from '../data/fallBlessings.js';
 import { CORRUPTION } from '../data/corruption.js';
 import { PINK, el, button, card, rowGrid, bar, fitPanel, uiScaleOf, UI_SCALES, UI_SCALE_NAMES } from './uiKit.js';
+import { raceLevelOf, RACE_LEVEL_MAX, raceDrainMul, perkMaxLevel, raceSlotCount } from '../battle/enemyPerks.js';
 
 const RANK_NAMES = { basic: 'ベーシック', unique: 'ユニーク', elite: 'エリート' };
 const ATTR_ORDER = ['mouth', 'bust', 'hand', 'hip', 'foot'];
@@ -334,7 +335,10 @@ export function openGameMenu(o) {
     const perkCard = card('永続能力と柔らかさ');
     const pst = p.enemyPerks?.[id] ?? { lifetimeLevels: 0, slots: [] };
     const EP = B.enemyPerks;
-    perkCard.append(el('div', `累計で上がったレベル ${pst.lifetimeLevels}　枠 ${pst.slots.length} / ${EP.maxSlots}（${EP.levelsPerSlot} ごとに 1 枠）`, { fontSize: '12px', color: '#cbbbd0', marginBottom: '4px' }));
+    const rl = raceLevelOf(p, id);
+    perkCard.append(el('div', `種族レベル ${rl} / ${RACE_LEVEL_MAX}`, { fontSize: '16px', fontWeight: 'bold', color: '#ffd36b' }));
+    perkCard.append(el('div', `吸う力 ×${raceDrainMul(rl, B).toFixed(2)}（MP・経験値）　能力の段の上限 ${perkMaxLevel(rl, B)}段`, { fontSize: '12px', color: '#ffe7a8' }));
+    perkCard.append(el('div', `枠 ${pst.slots.length} / ${raceSlotCount(rl, B)}（種族レベル ${EP.levelsPerSlot} ごとに 1 枠・${(B.raceLevel.extraSlotsAt ?? []).join('・')} でさらに 1 枠）　最上位技：${rl >= B.raceLevel.ultimateAt ? 'ひらいている' : `種族Lv${B.raceLevel.ultimateAt} でひらく`}`, { fontSize: '12px', color: '#cbbbd0', marginBottom: '4px' }));
     if (!pst.slots.length) perkCard.append(el('div', 'まだ何も覚えていない', { fontSize: '13px', color: '#887' }));
     for (const sl of pst.slots) {
       perkCard.append(el('div', `★ ${PERKS[sl.id]?.name ?? sl.id} ${sl.level}段：${perkText(sl.id, sl.level)}`, { fontSize: '13px', color: '#d7b5ff', margin: '2px 0' }));

@@ -173,7 +173,7 @@ export class SkillHud {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.font = `900 15px ${this.fontFamily}`;
-    const tag = '♛ 最 上 位 技 ♛';
+    const tag = b.tag ?? '♛ 最 上 位 技 ♛';   // 必殺技は「必殺技」の印
     const tw = g.measureText(tag).width + 28;
     g.fillStyle = gold;
     g.beginPath();

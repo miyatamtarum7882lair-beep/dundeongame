@@ -4,6 +4,8 @@
 import { buildCharmCanvas } from './charmCanvas.js';
 import { charmCrop } from './boundCharmMath.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
+import { ENEMY_PROFILES } from '../data/enemyProfiles.js';
+import { loadSpriteSheet, pickFrame, drawFrame } from './spriteSheet.js';
 
 const SRC = 520;       // 1枚絵の表示領域（正方形）
 const PREVIEW = 256;
@@ -27,7 +29,7 @@ function el(tag, style = {}, props = {}) {
  */
 export function openCharmPointEditor({
   enemies, attrLabels, attrColors = {}, cfg, loadPortrait, importPortrait, getPoints, setPoints, resetPoint,
-  onTransparencyChange, onTransparencyCommit, onInnerChange, onClose
+  onTransparencyChange, onTransparencyCommit, onInnerChange, onSizeChange, onClose
 }) {
   let currentId = null;
   let img = null;
@@ -43,7 +45,7 @@ export function openCharmPointEditor({
   });
   const list = el('div', { width: '260px', overflowY: 'auto', borderRight: '1px solid #444', padding: '8px' });
   const center = el('div', { flex: '1', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', padding: '12px' });
-  const side = el('div', { width: '300px', borderLeft: '1px solid #444', padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto' });
+  const side = el('div', { width: '300px', borderLeft: '1px solid #444', padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box' });
   root.append(list, center, side);
 
   const title = el('div', { fontSize: '16px', fontWeight: 'bold' }, { textContent: 'チャームポイント設定' });
@@ -71,13 +73,23 @@ export function openCharmPointEditor({
   const inner = el('input', { width: '100%' }, {
     type: 'range', min: '0.3', max: '0.9', step: '0.02', value: String(cfg.innerRatio)
   });
+  const sizeLabel = el('div');
+  const sizeIn = el('input', { width: '100%' }, {
+    type: 'range', min: '0.7', max: '1.8', step: '0.05', value: String(cfg.sizeMul ?? 1)
+  });
   const resetBtn = el('button', { padding: '6px' }, { textContent: 'この敵を初期値に戻す' });
   const portraitBtn = el('button', { padding: '6px' }, { textContent: 'この敵の画像を選ぶ' });
   const portraitInput = el('input', { display: 'none' }, { type: 'file', accept: 'image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp' });
   const closeBtn = el('button', { padding: '6px' }, { textContent: '閉じる（Esc）' });
   const message = el('div', { color: '#ff9ccf', minHeight: '1.2em' });
+  // その子の立ち姿（ドット絵の待機モーション）と性格
+  const who = el('div', { display: 'grid', gridTemplateColumns: '120px 1fr', gap: '10px', alignItems: 'start' });
+  const sprite = el('canvas', { width: '120px', height: '150px', imageRendering: 'pixelated', background: 'radial-gradient(ellipse at 50% 85%, rgba(255,79,163,.25), rgba(0,0,0,0) 70%), #1c1724', borderRadius: '8px' }, { width: 120, height: 150 });
+  const profile = el('div', { fontSize: '13px', lineHeight: '1.5', color: '#e9dcef' });
+  who.append(sprite, profile);
+  side.append(who);
   side.append(slotTitle, slotBar, previewTitle, preview, zoomLabel, zoom, transparencyLabel, transparency,
-    innerLabel, inner, portraitBtn, portraitInput, resetBtn, closeBtn, message);
+    innerLabel, inner, sizeLabel, sizeIn, portraitBtn, portraitInput, resetBtn, closeBtn, message);
 
   const buttons = new Map();
   for (const e of enemies) {
@@ -109,6 +121,7 @@ export function openCharmPointEditor({
     zoomLabel.textContent = point ? `拡大率 ×${point.zoom.toFixed(2)}` : '';
     transparencyLabel.textContent = `中心の透過率 ${(cfg.centerTransparency * 100).toFixed(0)}%`;
     innerLabel.textContent = `はっきり見える中心の広さ ${(cfg.innerRatio * 100).toFixed(0)}%`;
+    sizeLabel.textContent = `拘束中の表示の大きさ ×${(cfg.sizeMul ?? 1).toFixed(2)}`;
     if (!img || !point) return;
 
     const { w, h, scale, ox, oy } = layout();
@@ -178,8 +191,55 @@ export function openCharmPointEditor({
     redraw();
   }
 
+  // 性格の欄を、その子のものに
+  function showProfile(id) {
+    const pr = ENEMY_PROFILES[id];
+    const name = enemies.find((e) => e.id === id)?.name ?? id;
+    profile.replaceChildren();
+    profile.append(el('div', { fontSize: '15px', fontWeight: 'bold', color: '#ffb9dc' }, { textContent: name }));
+    if (!pr) {
+      profile.append(el('div', { color: '#aaa' }, { textContent: '性格の設定がありません' }));
+      return;
+    }
+    profile.append(el('div', { fontWeight: 'bold', margin: '2px 0 4px' }, { textContent: `性格：${pr.archetype}` }));
+    for (const t of pr.traits.slice(0, 4)) profile.append(el('div', { color: '#d9c4e0' }, { textContent: `♡ ${t}` }));
+    const speech = [pr.firstPerson && `一人称「${pr.firstPerson}」`, pr.heroCall && `呼び方「${pr.heroCall}」`].filter(Boolean).join('・');
+    if (speech) profile.append(el('div', { marginTop: '4px', color: '#ffd6ec' }, { textContent: speech }));
+    if (pr.tone) profile.append(el('div', { color: '#cbbbd0', fontSize: '12px' }, { textContent: `口調：${pr.tone}` }));
+  }
+
+  // 立ち姿を、待機モーションで動かす
+  let spriteSheet = null;
+  let spriteRaf = 0;
+  const spriteStart = performance.now();
+  function drawSprite() {
+    const g = sprite.getContext('2d');
+    g.clearRect(0, 0, sprite.width, sprite.height);
+    g.imageSmoothingEnabled = false;
+    if (spriteSheet) {
+      const { frameW, frameH } = spriteSheet.meta;
+      const k = Math.max(1, Math.floor(Math.min((sprite.width - 8) / frameW, (sprite.height - 8) / frameH)));
+      const frame = pickFrame(spriteSheet, 'idle', (performance.now() - spriteStart) / 1000);
+      g.save();
+      g.translate(sprite.width / 2, sprite.height - 6);
+      g.scale(k, k);
+      drawFrame(g, spriteSheet, frame, 0, 0);
+      g.restore();
+    } else {
+      g.fillStyle = '#777';
+      g.font = '12px sans-serif';
+      g.textAlign = 'center';
+      g.fillText('ドット絵なし', sprite.width / 2, sprite.height / 2);
+    }
+    spriteRaf = requestAnimationFrame(drawSprite);
+  }
+  spriteRaf = requestAnimationFrame(drawSprite);
+
   async function select(id) {
     currentId = id;
+    showProfile(id);
+    spriteSheet = null;
+    void loadSpriteSheet(id).then((sh) => { if (currentId === id) spriteSheet = sh; });
     const token = ++loadToken;
     for (const [bid, b] of buttons) b.style.background = bid === id ? '#6b2f55' : '#2a2536';
     message.textContent = '読み込み中…';
@@ -274,6 +334,11 @@ export function openCharmPointEditor({
     redraw();
   });
   inner.addEventListener('change', () => onTransparencyCommit?.());
+  sizeIn.addEventListener('input', () => {
+    onSizeChange?.(Number(sizeIn.value));
+    redraw();
+  });
+  sizeIn.addEventListener('change', () => onTransparencyCommit?.());
   resetBtn.addEventListener('click', () => {
     if (!currentId) return;
     points = resetPoint(currentId).map((entry) => ({ ...entry }));
@@ -295,6 +360,7 @@ export function openCharmPointEditor({
   window.addEventListener('keydown', onKey, true);
 
   function close() {
+    cancelAnimationFrame(spriteRaf);
     window.removeEventListener('keydown', onKey, true);
     root.remove();
     onClose?.();

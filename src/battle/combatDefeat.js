@@ -378,6 +378,17 @@ export const defeatMethods = {
     if (!d) return;
     const { B, p } = this;
     const run = this.save.currentRun;
+    // 種族レベル：ゲームオーバーにした子と、そばにいた子
+    {
+      const killer = this.exp.units.find((u) => u.kind === 'enemy' && u.speciesId === d.raceId);
+      this.raceGain(killer ?? d.raceId, B.raceLevel.gameOverPts);
+      const others = new Set();
+      for (const u of this.exp.units) {
+        if (u.kind !== 'enemy' || u.speciesId === d.raceId || others.has(u.speciesId) || !this.exp.map.isVisible(u.tx, u.ty)) continue;
+        others.add(u.speciesId);
+        this.raceGain(u, B.raceLevel.gameOverOtherPts);
+      }
+    }
 
     const present = this.exp.units
       .filter((u) => u.kind === 'enemy' && this.exp.map.isVisible(u.tx, u.ty))

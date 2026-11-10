@@ -124,7 +124,9 @@ export const squeezeMethods = {
     const base = first ? Q.firstRate : during ? Q.duringRate * (bound.climaxMult ?? B.climax.drainMultStart) / B.climax.drainMultStart : Q.strikeRate;
     const rate = base * lvMul(u.level, B) * (soft.drainMul ?? 1) * this.buffs.mult('drainTaken') * (bound.choiceDrainMul ?? 1)
       * perkMul(p, u.speciesId, 'sweetSuction') * perkMul(p, u.speciesId, 'expHunger') * this.bindEscalation(bound)
-      * this.condenseMul();   // 焦らして凝縮させた分
+      * this.condenseMul()   // 焦らして凝縮させた分
+      * this.tasteExpMulOf(u)   // 好みの濃さなら、よく吸う
+      * this.wallBindMul();   // 壁際
     this.drainSoft = getSoftness(u.speciesId, b.attr, B, p) / 100;
     const res = this.drainHeroExp(rate);
     const softV = this.drainSoft;

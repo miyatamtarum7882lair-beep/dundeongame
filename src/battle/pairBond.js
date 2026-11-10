@@ -203,7 +203,7 @@ export class PairBonds {
     const twin = a.speciesId === b.speciesId;
     const fx = rubEffectOf(attrs, c.B);
     const pair = {
-      a, b, attrs, fx, elapsed: 0, stage: 0, pulse: 0, twin, mock: Boolean(opts.mock), mockStacks: 0,
+      a, b, attrs, fx, elapsed: 0, stage: 0, pulse: 0, twin, mock: Boolean(opts.mock), mockStacks: 0, afterglow: Boolean(opts.afterglow),
       // 前に絆を結んだことのある二人は、慣れていて早い。同じ子どうしは、もっと早い
       speed: (1 + Math.min(this.B.familiarSpeedCap, known * this.B.familiarSpeedPerBond)) * (twin ? this.B.twinSpeedMul : 1)
         * Math.max(perkMul(c.p, a.speciesId, 'rubMaster'), perkMul(c.p, b.speciesId, 'rubMaster')) * fx.speed
@@ -212,18 +212,21 @@ export class PairBonds {
     pair.baseFxSpeed = fx.speed;
     a.bonding = pair;
     b.bonding = pair;
+    a.intent = null;   // こすり合わせを始めた子の行動予告は消す
+    b.intent = null;
     a.setDir(b.tx - a.tx, b.ty - a.ty);
     b.setDir(a.tx - b.tx, a.ty - b.ty);
     this.active.push(pair);
     c.emit('anim', { unit: a, tag: 'skill_sexyPose' });
     c.emit('anim', { unit: b, tag: 'skill_sexyPose' });
     c.emit('se', { id: 'pairStart', tx: a.tx, ty: a.ty });
-    c.emit('log', 'pairStart', { a: a.name, b: b.name, act: rubLabelOf(attrs) });
+    if (opts.extraSec) pair.extraSec = opts.extraSec;
+    c.emit('log', 'pairStart', { a: a.name, b: b.name, act: rubLabelOf(attrs), sec: Math.round(this.remainingSec(pair)) });
     const mid = this.mid(pair);
     const ta = c.theme(a);
     const tb = c.theme(b);
     c.fx({ type: 'glyph', x: mid.x, y: mid.y + 46, style: 'heart', color: ta.main, sub: tb.main, r: 56, life: 1.6, spin: 1 });
-    c.fx({ type: 'callout', x: mid.x, y: mid.y - 96, text: pair.mock ? 'ねえ、目の前でしちゃお♡ どうせ止めないし' : twin ? 'わたしどうし……ぴったり重なるね♡' : known ? 'また、しよ……？♡' : 'ねぇ……しよ？♡', color: ta.main, size: 22, life: 1.4 });
+    c.fx({ type: 'callout', x: mid.x, y: mid.y - 96, text: pair.afterglow ? 'ねえ……さっきの、分けっこしよ♡' : pair.mock ? 'ねえ、目の前でしちゃお♡ どうせ止めないし' : twin ? 'わたしどうし……ぴったり重なるね♡' : known ? 'また、しよ……？♡' : 'ねぇ……しよ？♡', color: ta.main, size: 22, life: 1.4 });
     if (pair.mock) {
       // なめられている：攻撃すればすぐやめさせられる、と分かるように
       const hb = c.body(c.exp.hero);
@@ -263,6 +266,7 @@ export class PairBonds {
     pair.extra ??= [];
     pair.extra.push(u);
     u.bonding = pair;
+    u.intent = null;
     const attrs = charmAttrsOf(u.speciesId);
     u.rubAttr = attrs.includes(pair.attrs[0]) ? pair.attrs[0] : attrs[0];
     const mid = this.mid(pair);
@@ -318,7 +322,9 @@ export class PairBonds {
         continue;
       }
       // 見えていなくても、どんなときでも裏で進む（見せつけの吸収は、見えているときだけ）
-      pair.elapsed += dt * pair.speed;
+      // 見とれていると、こすり合わせが早く進む（gazeTick）
+      const gz = pair.gazeK ?? 0;
+      pair.elapsed += dt * pair.speed * (1 + (this.B.gaze?.speedBonus ?? 0) * gz);
       pair.pulse += dt;
       if (pair.pulse >= this.B.pulseSec) {
         pair.pulse -= this.B.pulseSec;
@@ -329,7 +335,7 @@ export class PairBonds {
         pair.stage += 1;
         this.applyStage(pair, pair.stage);
       }
-      if (pair.elapsed >= this.B.durationSec) this.complete(pair);
+      if (pair.elapsed >= this.durOf(pair)) this.complete(pair);
     }
   }
 
@@ -351,14 +357,14 @@ export class PairBonds {
     const lvK = unitsLevelDrainMul(membersOf(pair), c.B) * (pair.groupMul ?? 1);   // 敵のレベル・人数
     // なめた擦り付け：目の前で見入るほど、吸われる量が増えていく
     const MK = c.B.mockRub;
-    const mock = pair.mock ? MK.drainMul * (1 + MK.stackPerPulse * pair.mockStacks) : 1;
+    const mock = (pair.mock ? MK.drainMul * (1 + MK.stackPerPulse * pair.mockStacks) : 1) * (1 + (W.gaze?.drainMul ?? 0) * (pair.gazeK ?? 0));   // 見とれていると、もっと吸われる
     if (pair.mock) this.mockPulse(pair);
     // 押し付けた瞬間の衝撃：画面がピンクに脈打ち、波が主人公まで届く
     c.fx({ type: 'wash', color: ta.main, alpha: 0.08 + 0.12 * k, mode: 'edge', life: 0.6, inSec: 0.05 });
     c.fx({ type: 'ring', x: mid.x, y: mid.y - 20, r: 80 + 80 * k, color: tb.main, width: 4, alpha: 0.5, life: 0.8 });
     if (pair.twin) c.fx({ type: 'callout', x: mid.x, y: mid.y - 150, text: '双子の共鳴♡', color: ta.main, size: 18, life: 1.0 });
     const hs = c.hs;
-    const mp = Math.min(hs.mp, Math.round(c.B.battle.mpDrainBase * W.watchMpRate * (1 + k) * twin * mock * ef.mp * lvK));
+    const mp = Math.min(c.mpRoom(), Math.round(c.B.battle.mpDrainBase * W.watchMpRate * (1 + k) * twin * mock * ef.mp * lvK));
     hs.mp -= mp;
     const res = c.drainHeroExp(W.watchExpRate * (1 + k) * twin * mock * ef.exp * lvK);
     if (mp + res.lost > 0) {
@@ -453,18 +459,154 @@ export class PairBonds {
     c.emit('persist');
   }
 
+  /**
+   * 見とれている（カーソルを合わせ続けている）。毎フレーム呼ぶ。pair が null なら、見とれていない
+   * デメリット：MP が少しずつ抜ける・こすり合わせが早く進む・見せつけの吸収が増える・二人の蓄積デバフが溜まる
+   */
+  gazeTick(pair, k, dt) {
+    const c = this.combat;
+    const G = this.B.gaze;
+    for (const pr of this.active) if (pr !== pair) pr.gazeK = Math.max(0, (pr.gazeK ?? 0) - dt * 2);
+    if (!pair || !this.active.includes(pair) || c.bound || c.defeated) return;
+    pair.gazeK = Math.max(pair.gazeK ?? 0, k);
+    const hs = c.hs;
+    const hero = c.exp.hero;
+    const hb = c.body(hero);
+    const hy = c.head(hero).y;
+    const mid = this.mid(pair);
+    // はじめて見とれた：一言とログ
+    if (!pair.gazedOnce) {
+      pair.gazedOnce = true;
+      pair.extraSec = (pair.extraSec ?? 0) + (G.addSec ?? 0);   // 見とれた：そのぶん長く見せつけられる
+      c.fx({ type: 'callout', x: hb.x, y: hy - 90, text: `（目が……離せない……♡）　こすり合わせ +${G.addSec}秒`, color: c.theme(pair.a).main, size: 20, life: 2.0 });
+      c.fx({ type: 'callout', delay: 0.3, x: mid.x, y: mid.y - 150, text: `+${G.addSec}秒♡`, color: '#ff2d86', size: 28, life: 1.6, wobble: 0.1 });
+      c.emit('log', 'pairGaze', { a: pair.a.name, b: pair.b.name });
+      c.emit('se', { id: 'heartPop', gain: 0.8 });
+      c.later(0.4, () => { if (this.active.includes(pair)) c.speak(pair.b, 'ふふ、じーっと見てる♡ ……もっと見せてあげよっか'); });
+    }
+    // 見とれている隙に、ほかの子たちも寄ってきて、こすり合わせを始める
+    if (G.lureEverySec && k >= (G.lureMinK ?? 0.5)) {
+      pair.lureT = (pair.lureT ?? G.lureFirstSec ?? G.lureEverySec) - dt;
+      if (pair.lureT <= 0) pair.lureT = this.gazeLure() ? G.lureEverySec : G.lureRetrySec ?? 1;
+    }
+    // MP が少しずつ抜けて、二人へ
+    pair.gazeMpCarry = (pair.gazeMpCarry ?? 0) + hs.maxMp * G.mpPerSec * (0.5 + 0.5 * k) * dt;
+    const mp = Math.min(c.mpRoom(), Math.floor(pair.gazeMpCarry));
+    if (mp > 0) {
+      pair.gazeMpCarry -= mp;
+      hs.mp -= mp;
+      const mem = membersOf(pair);
+      for (const u of mem) c.gainDrainExperience(u, (mp * c.B.bound.expShareRate) / mem.length);
+    }
+    // 経験値も、少しずつ抜けていく
+    if (G.expPerSec) {
+      const res = c.drainHeroExp(G.expPerSec * k * dt);
+      if (res.lost > 0) { const mem = membersOf(pair); for (const u of mem) c.gainDrainExperience(u, res.lost / mem.length); }
+    }
+    // 見とれた時間ぶん、完遂したときの強化が大きくなる
+    pair.gazeSec = (pair.gazeSec ?? 0) + dt * k;
+    // 蓄積デバフ：二人の
+    pair.gazeCondCarry = (pair.gazeCondCarry ?? 0) + G.condPerSec * k * dt;
+    if (pair.gazeCondCarry >= 0.5) {
+      const amt = pair.gazeCondCarry;
+      pair.gazeCondCarry = 0;
+      for (const u of [pair.a, pair.b]) {
+        const cid = conditionOfRace(u.speciesId);
+        if (cid) c.handleEvents(c.conditions.gain(cid, amt, { floorKey: c.floorKey() }), u, null);
+      }
+    }
+    // 見とれている印：ハートが主人公から二人へ吸い込まれる
+    pair.gazeFxT = (pair.gazeFxT ?? 0) - dt;
+    if (pair.gazeFxT <= 0) {
+      pair.gazeFxT = 0.7;
+      c.fx({ type: 'flow', from: { x: hb.x, y: hy + 4 }, to: { x: mid.x, y: mid.y - 30 }, shapes: ['heart', 'heartLine'], colors: [c.theme(pair.a).main, c.theme(pair.b).main, '#ffd6ec'], count: 6 + Math.round(8 * k), size: [4, 7], life: 0.8, glow: true });
+      if (mp > 0) c.fx({ type: 'damage', delay: 0.2, x: hb.x, y: hy - 30, text: `MP -${mp}`, style: 'mp' });
+    }
+  }
+
+  /**
+   * 見とれている隙に：見えているほかの子どうしが、1歩ずつ寄っていき、隣り合ったらこすり合わせを始める。
+   * 何か起きたら true
+   */
+  gazeLure() {
+    const c = this.combat;
+    const G = this.B.gaze;
+    if (this.active.length >= (G.lureMaxActive ?? this.B.maxActive)) return false;
+    const units = c.exp.units.filter((u) => this.eligible(u) && c.exp.map.isVisible(u.tx, u.ty));
+    let best = null;
+    for (const a of units) {
+      for (const b of units) {
+        if (a === b || a.id > b.id || (a.bondDoneWith ?? []).includes(b.id)) continue;
+        const d = chebyshev(a.tx, a.ty, b.tx, b.ty);
+        if (d > (G.lureDist ?? 6)) continue;
+        if (!best || d < best.d) best = { a, b, d };
+      }
+    }
+    if (!best) return false;
+    const { a, b } = best;
+    if (best.d === 1) {
+      a.intent = null;
+      b.intent = null;
+      const pair = this.start(a, b, { mock: true });
+      c.later(0.5, () => { if (this.active.includes(pair)) c.speak(a, 'ふふ、見とれてる……♡ わたしたちのも、見て？'); });
+      return true;
+    }
+    // 1歩ずつ寄る（遠いほうが動く。両方とも寄れるなら、二人とも）
+    let moved = this.stepCloser(b, a);
+    if (best.d > 2) moved = this.stepCloser(a, b) || moved;
+    if (moved && !b.lureSpoke) {
+      b.lureSpoke = true;
+      c.speak(b, 'ねえ、こっちも……しよ？♡');
+    }
+    return moved;
+  }
+
+  // u を target へ1歩近づける（主人公の隣には入らない。nearHero なら隣も通る）
+  stepCloser(u, target, nearHero = false) {
+    const c = this.combat;
+    const ex = c.exp;
+    const hero = ex.hero;
+    const cur = chebyshev(u.tx, u.ty, target.tx, target.ty);
+    let best = null;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const x = u.tx + dx;
+        const y = u.ty + dy;
+        if (!ex.walk(x, y) || ex.unitAt(x, y) || chebyshev(x, y, hero.tx, hero.ty) < (nearHero ? 1 : 2)) continue;
+        if (dx && dy && (!ex.walk(u.tx + dx, u.ty) || !ex.walk(u.tx, u.ty + dy))) continue;   // 角を斜めに抜けない
+        const d = chebyshev(x, y, target.tx, target.ty);
+        if (d >= cur) continue;
+        if (!best || d < best.d) best = { x, y, d };
+      }
+    }
+    if (!best) return false;
+    u.setDir(best.x - u.tx, best.y - u.ty);
+    u.moveTo(best.x, best.y);
+    u.intent = null;
+    c.emit('unitStep', u);
+    return true;
+  }
+
+  // その組の長さ（見とれると伸びる）
+  durOf(pair) {
+    return this.B.durationSec + (pair.extraSec ?? 0);
+  }
+
   progress(pair) {
-    return Math.min(1, pair.elapsed / this.B.durationSec);
+    return Math.min(1, pair.elapsed / this.durOf(pair));
   }
 
   remainingSec(pair) {
-    return Math.max(0, (this.B.durationSec - pair.elapsed) / pair.speed);
+    return Math.max(0, (this.durOf(pair) - pair.elapsed) / pair.speed);
   }
 
   // こすり合わせの1回。進むほど派手になる
   rubPulse(pair) {
     const c = this.combat;
     const k = this.progress(pair);
+    if (pair.afterglow) c.afterRubShare?.(pair);   // 絶頂のあと：吸った経験値を分け合う
+    c.teachRub?.(pair);   // 先輩が後輩に、こすり付け方を教える
     const mid = this.mid(pair);
     const ta = c.theme(pair.a);
     const tb = c.theme(pair.b);
@@ -555,11 +697,26 @@ export class PairBonds {
   complete(pair) {
     const c = this.combat;
     const { a, b } = pair;
+    const members = membersOf(pair);
     this.stop(pair, 'complete');
+    for (const u of members) c.raceGain?.(u, c.B.raceLevel.rubPts);   // 種族レベル：こすり合わせを完遂した
+    // 見とれていた時間ぶん、強化が大きくなる
+    const gazeK = 1 + (this.B.gaze?.powerPerSec ?? 0) * (pair.gazeSec ?? 0);
+    const power = this.B.completePowerMul * (pair.fx?.unite ?? 1) * gazeK;
     for (const [u, partner] of [[a, b], [b, a]]) {
       u.bondPartner = partner;
       u.bondAttrs = pair.attrs;
-      u.bondPower = Math.max(u.bondPower ?? 1, this.B.completePowerMul * (pair.fx?.unite ?? 1));
+      u.bondPower = Math.max(u.bondPower ?? 1, power);
+    }
+    // 完遂の高揚：組のみんなのレベルが上がり、HP が回復し、しばらく吸う量がさらに上がる
+    const lvGain = Math.round((this.B.completeLevelGain ?? 0) * (pair.twin ? this.B.twinMul : 1) * gazeK);
+    for (const u of members) {
+      if (lvGain > 0) {
+        u.level += lvGain;
+        u.maxHp += c.B.enemy.hpPerLevel * lvGain;
+      }
+      u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * (this.B.completeHeal ?? 0)));
+      u.bondFeverUntil = c.exp.turnCount + (this.B.completeFeverTurns ?? 0);
     }
     // 双子の共鳴：同じ子どうしで絆を結ぶと、その種族の吸い方が永続でうまくなる
     if (pair.twin) {
@@ -585,7 +742,15 @@ export class PairBonds {
     c.fx({ type: 'glyph', x: mid.x, y: mid.y + 46, style: 'heart', color: ta.main, sub: tb.main, r: 80, life: 2.2, spin: 2 });
     c.fx({ type: 'burst', x: mid.x, y: mid.y - 30, shapes: ['heart', 'heart', 'heartLine', 'star'], colors: [ta.main, tb.main, ta.glow, '#ffffff'],
       count: 34, speed: [80, 260], size: [6, 12], life: 1.3, gravity: -40, glow: true });
-    c.fx({ type: 'callout', x: mid.x, y: mid.y - 120, text: `絆の契り：${name}`, color: ta.main, size: 26, life: 2.2, wobble: 0.06 });
+    c.fx({ type: 'callout', x: mid.x, y: mid.y - 120, text: `絆の契り：${name}`, color: ta.main, size: 30, life: 2.6, wobble: 0.06 });
+    // 演出の強化：二重の輪・画面いっぱいのハートの雨・高揚の知らせ
+    c.fx({ type: 'ring', x: mid.x, y: mid.y - 20, r: 140, color: ta.main, width: 6, alpha: 0.9, life: 1.0 });
+    c.fx({ type: 'ring', delay: 0.25, x: mid.x, y: mid.y - 20, r: 220, color: tb.main, width: 4, alpha: 0.7, life: 1.2 });
+    c.fx({ type: 'shake', power: 1.0 });
+    c.fx({ type: 'hearts', x: mid.x, y: mid.y - 60, count: 24, size: 1.4 });
+    c.fx({ type: 'swirl', x: mid.x, y: mid.y - 30, shapes: ['heart', 'heartLine', 'ribbon'], colors: [ta.main, tb.main, '#ffd6ec'], count: 30, r0: 160, r1: 10, turns: 1.6, life: 1.2, size: [6, 11], glow: true });
+    c.fx({ type: 'callout', delay: 0.9, x: mid.x, y: mid.y - 185, text: `完遂の高揚♡　Lv+${lvGain}・HP 全回復・しばらく吸う量 ×${(this.B.completeFeverMul ?? 1).toFixed(2)}`, color: '#ffd36b', size: 18, life: 2.4 });
+    c.emit('se', { id: 'climaxExtend', delay: 0.5, gain: 0.9 });
     c.later(0.4, () => {
       if (c.exp.units.includes(a)) c.speak(a, 'す〜……きっ♡♡♡ すきすきすきすき……♡');
     });
@@ -604,7 +769,7 @@ export class PairBonds {
     c.later(2.8, () => c.perkEvents(toA, a));
     // 加わった子たち：連携の強さと、組の誰かから永続能力を1つ
     (pair.extra ?? []).forEach((u, i) => {
-      u.bondPower = Math.max(u.bondPower ?? 1, this.B.completePowerMul * (pair.fx?.unite ?? 1));
+      u.bondPower = Math.max(u.bondPower ?? 1, power);
       const giver = [a, b][i % 2];
       const ev = giftPerk(c.p, giver.speciesId, u.speciesId, charmAttrsOf(u.speciesId), c.B);
       c.later(3.2 + 0.5 * i, () => c.perkEvents(ev, u));

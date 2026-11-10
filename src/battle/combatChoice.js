@@ -178,6 +178,7 @@ export const choiceMethods = {
     if (answer === 'timeout') this.emit('log', 'choiceTimeout', { name: enemy.name });
     else if (answer === 'accept') this.emit('log', 'choiceAccepted', { name: enemy.name });
     if (answer !== 'resist') this.emit('se', { id: 'temptAccept', tx: enemy.tx, ty: enemy.ty, gain: 0.7 });
+    if (answer !== 'resist') this.raceGain(enemy, this.B.raceLevel.temptPts);   // 種族レベル：誘惑が成功した
     if (answer === 'accept') this.fallSting(0.6);   // 自分から受け入れた：堕ちていく音
     if (answer === 'accept') this.sweetBreath();
     active.continueSkill({ answer, drainMul, deliberate });
@@ -389,7 +390,7 @@ export const choiceMethods = {
     this.emit('se', { id: def.se ?? 'temptPrelude', tx: e.tx, ty: e.ty, params: { variant: `${e.speciesId}:${skillId}` } });
     this.zeroRangeFx(e, skillId);
     const k = B.boundSpecial.zeroRangeMul * D.drainMul * lvMul(e.level, B);
-    const mp = Math.min(hs.mp, Math.round(B.battle.mpDrainBase * (n.mpRate ?? 0.05) * 2 * k));
+    const mp = Math.min(this.mpRoom(), Math.round(B.battle.mpDrainBase * (n.mpRate ?? 0.05) * 2 * k));
     hs.mp -= mp;
     const res = this.drainHeroExp((n.expRate || (n.mpRate ?? 0.05) * 0.5) * 2 * k);
     this.gainDrainExperience(e, mp * B.bound.expShareRate + res.lost);

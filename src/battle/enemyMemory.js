@@ -4,6 +4,8 @@
 //   learn    キョンシーちゃん：覚えた逃げ方の数 → 同じように抜けにくくなる
 //   kamo     白銀の小悪魔：一度でもお願いを聞いた（カモ認定）→ おねだりが増え、吸う量も増える
 //   giveUps  無表情サキュバス：抵抗をやめた回数 → 拘束の始まりから身を任せてしまう
+import { markTier, getMarkScore } from './learning.js';
+
 export const MEMORY_LABELS = {
   escapes: (n) => `逃げた回数 ${n}回（逃げるほど、抜け出しにくくなる）`,
   learn: (n) => `覚えた逃げ方 ${n}つ（同じ逃げ方は効きにくい）`,
@@ -70,7 +72,8 @@ export function drainMulFor(p, raceId, B) {
   const m = p.enemyMemory?.[raceId];
   const kamo = m?.kamo ? B.memory.kamoDrainMul : 1;
   const twin = 1 + (B.pairBond?.twinResonancePerBond ?? 0) * Math.min(B.pairBond?.twinResonanceMax ?? 0, m?.twinBonds ?? 0);   // 双子の共鳴
-  return kamo * twin;
+  const iiKamo = markTier(getMarkScore(p, raceId), B) === 'knowing' ? (B.kamo?.drainMul ?? 1) : 1;   // カモ度「いいカモ」：搾り取る
+  return kamo * twin * iiKamo;
 }
 
 /** 拘束の始まりの「身を任せ」の上乗せ */

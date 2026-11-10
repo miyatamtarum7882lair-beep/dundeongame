@@ -11,7 +11,7 @@ export const SOFTNESS = {
   pleadingBunny: { mouth: 64 },   // おねだりバニー
   angelGirl: { bust: 82 },   // 天使ちゃん
   blondeBunny: { bust: 92 },   // グラマーバニーさん
-  blueHairGal: { bust: 85, hip: 73, foot: 61 },   // 青髪ギャル
+  blueHairGal: { bust: 85, foot: 61 },   // 青髪ギャル（胸・足）
   darkSister: { foot: 69 },   // シスターさん
   dreamLady: { mouth: 76, bust: 86, foot: 80 },   // 夢見のお姉さん
   kissHunter: { mouth: 88 },   // キスハンター

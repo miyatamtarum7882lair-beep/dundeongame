@@ -29,12 +29,13 @@ export const B = deepFreeze({
     centerTransparency: 0.4,
     innerRatio: 0.68,      // 中心（はっきり見える範囲）の広さ。0〜1
     edgeSharpness: 1.8,    // 大きいほど、中心の外ですぐ消える
-    sizePx: 700,
+    sizePx: 700,           // 拘束中のチャームポイントの絵の大きさ（設定の「表示の大きさ」を掛ける）
+    sizeMul: 1.12,         // 表示の大きさの初期値
     offsetPx: 210,
     sideOffsetPx: 380,     // 左右から拘束されたときの絵の位置（外側へ）
     anchorX: 640,
     anchorY: 360,
-    outputPx: 384,
+    outputPx: 512,         // 絵の解像度（大きく出してもぼやけないように）
     fadeInSec: 0.35
   },
   drainFx: {
@@ -94,7 +95,7 @@ export const B = deepFreeze({
     levelUp: { hp: 10, mp: 8, healRate: 0.3 },
     nonBindPowerMul: 1.5,   // 拘束技以外（通常・特殊）の技の威力
     mpZeroCapture: true,    // 拘束技以外で MP が 0 になると、その子に拘束されて絶頂する
-    heroLevelMax: 1000,     // 主人公のレベルの上限
+    heroLevelMax: 9999,     // 主人公のレベルの上限
     drainPerEnemyLevel: 0.012, // 敵のレベル 1 ごとに、ドレインの基礎値が +1.2%（Lv51 で ×1.6）
     drainLevelMulMax: 3.0,     // 上限（Lv168 あたりで ×3）
     mpDrainBase: 300,       // MP の吸収の基礎値。吸われる MP は「この値 × 各技の割合」（主人公の最大MP・レベルには比例しない）
@@ -423,9 +424,12 @@ export const B = deepFreeze({
     minLevel: 50,
     advancedEvolveUses: 3,  // 上位技は、これだけ使うと「改」になる
     weightMul: 1.6,         // 使える技の中で、選ばれやすさ
-    cooldownTurns: 10,      // 同じ子が次に使えるまで
-    charmTurns: 2,          // 受けたあと「魅了」
-    bindChance: 0.45        // 受けたあと、そのまま抱きつかれて拘束される確率
+    cooldownTurns: 7,       // 同じ子が次に使えるまで
+    charmTurns: 3,          // 受けたあと「魅了」
+    bindChance: 0.8,        // 受けたあと、そのまま抱きつかれて拘束される確率
+    bindDrainMul: 2.2,      // そのあとの拘束で吸われる量
+    condGain: 3,            // 受けたあと、その子の蓄積デバフがどっと溜まる
+    resistDrop: 2           // 受けたあと、その部位の耐性が下がる（永続）
   },
   // 後半10体の専用の仕組み（enemyTraits.js）
   traits: {
@@ -491,13 +495,21 @@ export const B = deepFreeze({
   },
   // 力比べ（ピンク髪きつねちゃん）
   contest: { base: 0.55, perLevel: 0.02, offBalancePenalty: 0.15, perGauge: 0.03, min: 0.15, max: 0.85 },
+  // 同じチャームポイントで重ねて拘束されているとき、ほかの部位の子の吸う量にも、その強化のこれだけが乗る
+  charmTierOthers: { drainShare: 0.6 },
   debuffPanel: {
-    columns: 3,
+    // アイコン（右上の永続デバフ・右下の状態アイコン、どちらも同じ大きさ・同じ幅）
+    iconSize: 28,
+    iconGap: 3,
+    perRow: 10,           // 1 行の数（多ければ、永続デバフは下へ・状態アイコンは上へ行を足す）
+    columns: 3,           // （拠点などの一覧用）
     chipW: 150,
     chipH: 24,
     gap: 4,
     rowGap: 5,            // 行の間（詰めて表示する）
-    maxRows: 8,
+    maxRows: Infinity,    // 出す数の上限は無し（入りきらないときは縮めて全部出す）
+    maxHeightRatio: 0.32, // 画面の高さのこの割合までに収める（多いときは、行を縦に重ねて全部出す）
+    minRowStep: 15,       // 重ねるときの、行の間隔の下限（名前が読めるくらい）
     majorFrom: 0.55
   },
   weapons: {
@@ -518,6 +530,8 @@ export const B = deepFreeze({
     clicksPerSec: 5
   },
   bound: {
+    // 壁際の拘束：上下左右のうち壁に面している方向ごとに、吸う量 +perSide（囲める子が少ないぶん。抜け出しのクリック数は変えない）
+    wall: { perSide: 0.4, maxMul: 2.4 },
     tickSec: 2,               // 拘束中の1ターン（状態異常・バフの経過）
     moveSec: 0.5,             // 拘束中、まわりの敵が動く間隔（拘束に加わりやすくする）
     pulseSec: 1.2,            // ドレインパルスの基本間隔（拘束役ごとのリズムは bindPatterns.js）
@@ -573,6 +587,24 @@ export const B = deepFreeze({
   },
   // 敵どうしの絆（チャームポイントのこすり合わせ）。時間はリアルタイムの秒
   pairBond: {
+    // こすり合わせの表示にカーソルを合わせ続けると、拡大して見とれる（pairBondView・pairBond.gazeTick）
+    gaze: {
+      addSec: 10,             // はじめて見とれたとき、こすり合わせが +10 秒長くなる（そのぶん長く見せつけられる）
+      mpPerSec: 0.035,        // 見とれている間、最大MPのこれだけが毎秒抜けて、二人へ
+      expPerSec: 0.08,        // 見とれている間、経験値も抜ける（経験値の基礎値 battle.expDrainBase の割合）
+      speedBonus: 0,          // こすり合わせの進み方（長くなるので、速めない）
+      drainMul: 1.5,          // 見せつけの吸収 +150%
+      condPerSec: 1.2,        // 二人の蓄積デバフ
+      powerPerSec: 0.02,      // 見とれているほど、完遂したときの二人の強化が大きくなる（1秒ごと +2%）
+      // 見とれている隙に、ほかの子どうしが寄っていって、こすり合わせを始める
+      lureFirstSec: 1.5,      // 見とれてから、最初に動き出すまで
+      lureEverySec: 1.2,      // 1歩ずつ寄る間隔
+      lureRetrySec: 1.0,      // 誰も動けなかったとき、また探すまで
+      lureMinK: 0.5,          // これくらい深く見とれていると
+      lureDist: 6,            // この距離までの二人が寄っていく
+      lureMaxActive: 3        // 見とれている間は、こすり合わせがここまで同時に起きる
+    },
+    view: { scale: 1.9, artAlpha: 0.72, zoomStartSec: 0.5, zoomFullSec: 1.6, zoomMax: 2.8, gazeStartSec: 1.0 },   // 表示の大きさ・絵の透け具合・見とれるまで
     durationSec: 20,          // 絆が結ばれるまで（上限 20 秒）
     stages: [7, 14],         // 能力上昇 → 負け癖の共有・部位の技の強化
     startChance: 0.3,         // 主人公の1ターンごと、隣り合った二人が始める確率（見えている二人だけ）
@@ -597,7 +629,11 @@ export const B = deepFreeze({
     levelGain: 4,
     powerMul: 1.4,
     skillMul: 1.8,
-    completePowerMul: 1.6,
+    completePowerMul: 2.0,   // 完遂した二人の強さ（拘束で吸う量など）
+    completeLevelGain: 6,     // 完遂したとき、組のみんなのレベル
+    completeHeal: 1.0,        // 完遂したとき、組のみんなの HP がこれだけ回復（最大HP比）
+    completeFeverTurns: 12,   // 完遂したあと、この敵ターンのあいだ、二人の吸う量がさらに上がる（余韻の高揚）
+    completeFeverMul: 1.35,
     twinMul: 1.5,             // 同じ子どうしは、能力上昇・見せつけの吸収がこの倍率で強い
     twinSpeedMul: 1.25,       // 同じ子どうしは、早く絆が結ばれる
     // 見せつけの吸収：見えている間、4 秒ごとに見ているだけで吸われる（二人へ流れ込む）
@@ -707,8 +743,10 @@ export const B = deepFreeze({
   // なめた擦り付け：主人公をカモだと思っている子が、目の前でチャームポイントをこすり合わせ始める。
   // 攻撃すればすぐやめさせられるのに、見入っていると代償が重くなっていく
   mockRub: {
-    chance: 0.2,            // 行動の代わりに始める確率（カモ度が「見慣れ」以上か、負け癖がある子）
-    maxDist: 2,             // 主人公からこのマス以内（目の前）
+    chance: 0.3,            // 行動の代わりに始める確率（主人公をなめている子：カモ度が「見慣れ」以上・負け癖・負けたことがある・MP が減っている）
+    maxDist: 3,             // 主人公からこのマス以内（目の前）
+    callDist: 2,            // この距離の仲間なら、隣まで呼び寄せて始める
+    defeatsToMock: 1,       // これだけ負けたことがあると、誰でもなめてくる
     drainMul: 1.8,          // 見ているだけで吸われる量の倍率
     stackPerPulse: 0.5,     // 4 秒ごとに、見入るほど +50%
     condGain: 0.8,          // 4 秒ごとに、二人の蓄積デバフ
@@ -730,6 +768,86 @@ export const B = deepFreeze({
   },
   // 敵がチャームポイントを見せつけてくる（フラッシュバックの演出）
   // 経験値を嗅ぐ（combatScent.js）
+  // カモ度「いいカモ」の子（combatKamo.js）：見つけると、積極的にすり寄って搾り取りにくる
+  kamo: {
+    senseRange: 12,         // 見えていなくても、この歩数まで主人公の居場所が分かる
+    rushFrom: 3,            // この距離より離れていると、1 ターンに 2 歩すり寄る
+    bindMul: 1.6,           // 拘束（搾り取り）の選ばれやすさ
+    drainMul: 1.2           // 吸う量
+  },
+  // 敵どうしの教え合い（combatTeach.js）
+  teach: {
+    loseWeight: 10,         // 先輩度：種族レベル ＋ 負け癖1段 × これ
+    minGap: 5,              // 先輩度がこれだけ違うと、教える／追いつく
+    catchUpPer: 0.06,       // 追いつき：種族レベルが、この階のいちばん高い子より 1 低いごとに、伸び +6%
+    catchUpMax: 5,          // 最大 ×5
+    loseCatchUpChance: 0.4, // 負け癖が上がったとき、まわりの子より低ければ、もう1段上がる確率（差1段ごと）
+    gapKPer: 20,            // 教える効き目：差 20 ごとに +1 倍（最大 gapKMax）
+    gapKMax: 3,
+    // 拘束中
+    bindFirstSec: 2.5,      // 拘束されてから、最初に教えるまで
+    bindEverySec: 5,
+    bindMaxPer: 3,          // 1回の拘束で教える回数
+    bindPts: 10,            // 後輩の種族レベルの点数
+    bindDrainUp: 0.2,       // 後輩の吸う量 +20%（1回ごと。差が大きいほど多い）
+    bindDrainCap: 2.0,
+    bindLoseChance: 0.35,   // 後輩の負け癖が、先輩に近づく確率
+    // こすり合わせ中（4 秒ごとに深まるたび）
+    rubChance: 0.6,
+    rubPts: 8,
+    rubLoseChance: 0.2
+  },
+  // 絶頂のあとのこすり合わせ（combatTeach.js）：拘束していた子たちが、二人ずつ組になって、吸った経験値を分け合う
+  afterRub: {
+    enabled: true,
+    sec: 12,                // こすり合わせの長さ
+    maxDist: 6,             // この距離までの子どうしで組む（隣り合うまで歩み寄る）
+    firstShareSec: 1.6,     // 始まってから、最初に分け合うまで
+    shares: 4,              // 分け合う回数（始まり ＋ 深まるたび）
+    shareRate: 0.3,         // 1回に、相方が吸った分のこれだけをもらう
+    minShare: 20,           // 吸った分が少なくても、これだけはあることにする
+    racePts: 4              // 分け合うたびの、種族レベルの点数
+  },
+  // 誘いの印（combatLure.js）：必殺技・後ろを向いて♡。敵の目の前のマスに印を出し、自分から乗ると強く食らう
+  lure: {
+    enabled: true,
+    maxDist: 4,             // この距離までの、見えている子
+    finisherChance: 0.16,   // 必殺技を予告する確率（自分から食らいに行かれた回数で上がる）
+    backChance: 0.14,       // 「後ろを向いて♡」とお願いしてくる確率（後ろから当てたい技があるとき）
+    freqPerLure: 0.6,       // 自分から食らいに行かれた1回ごとに、その子の確率 +60%
+    freqMax: 4,             // 最大 ×4
+    finisherMul: 3.0,       // 自分から食らいに行った必殺技の威力（クリティカルに上乗せ）
+    finisherCondGain: 2,    // その子の蓄積デバフ
+    backMul: 2.5,           // お願いされて自分から背中を向けたときの、その技の威力（背後からの強さに上乗せ）
+    backCondGain: 1.5,      // その子の蓄積デバフ
+    racePts: 6
+  },
+  // 経験値の濃さ（上限なし）：MP が少ないときに敵の技を受けると、経験値が濃くなっていく。
+  //   濃いほど、吸われる経験値が多い。絶頂で、濃くなった分を搾り出される。子によって味の好みが違う（data/expTaste.js）
+  expDensity: {
+    mpAt: 0.3,              // MP がこの割合以下のときに技を受けると、濃くなる
+    hitGain: 6,             // 技1回で濃くなる量（多段の技は、段に分けて）
+    lowMpBonus: 1.0,        // MP が少ないほど、さらに濃くなる（MP 0 で +100%）
+    // 濃くなりやすい技（技の定義の densify が優先）
+    kissMul: 2.5,           // キス
+    pafuMul: 2.5,           // ぱふぱふ・抱擁
+    blowKissMul: 3.5,       // 投げキッス
+    rangedMul: 3.0,         // 遠くから届く技
+    breathMul: 1.8,         // 甘い吐息
+    specialMul: 1.3,        // そのほかの特殊技
+    edgePerSec: 5,          // 焦らし（寸止め）の間も、1秒ごとに濃くなる（人数が多いほど速い）
+    expPer: 0.01,           // 吸われる経験値 ×(1 + 濃さ × expPer)（濃さ 100 で ×2。上限なし）
+    climaxKeep: 0.25,       // 絶頂のあと、残る濃さ（ほとんど搾り出される）
+    layer: 100,             // ゲージ1本ぶん（それを超えると、色が深くなって2本目に入る）
+    popupMin: 3,            // これ以上濃くなったときだけ、主人公の上に出す
+    // 味の好み（焦らし方と、濃さのおいしさ）
+    tastes: {
+      rich: { edgeSecMul: 1.8, edgeAtAdd: 0.1, condenseMul: 1.5, edgeMpMul: 1.0, teaseBindMul: 0.4, showOffMul: 1.0, likePer: 0.004 },
+      fresh: { edgeSecMul: 0.35, edgeAtAdd: -0.1, condenseMul: 0.6, edgeMpMul: 1.6, teaseBindMul: 3.0, showOffMul: 0.6, lightBonus: 0.4, lightUntil: 60 },
+      aged: { edgeSecMul: 1.5, edgeAtAdd: 0.05, condenseMul: 1.2, edgeMpMul: 0.5, teaseBindMul: 0.7, showOffMul: 1.0, likePer: 0.002, perBinderMul: 2.0 },
+      sweet: { edgeSecMul: 1.1, edgeAtAdd: 0, condenseMul: 1.0, edgeMpMul: 1.0, teaseBindMul: 0.8, showOffMul: 1.8, sweetBonus: 0.5, sweetCenter: 100, sweetWidth: 90 }
+    }
+  },
   scent: {
     mpWeight: 1.0,          // 気配の強さ：MP が減るほど（絶頂が近いほど）。経験値の量には左右されない
     edgeBonus: 0.3,         // 焦らされている間は、気配がいっそう強い
@@ -747,6 +865,7 @@ export const B = deepFreeze({
     packJoinRange: 3,       // 誰かが捕まえた瞬間に、そろって加わる距離
     fieldMinRange: 6,       // この距離までの子は、いつでも気配を感じ取る
     // 焦らし：拘束中に MP がこの割合を切ると、敵は経験値を凝縮させるために寸止めする
+    forceEdge: true,        // 拘束されたら、絶頂の前に必ず焦らしを挟む（MP 0 で捕まっても、すぐには絶頂しない）
     edgeAt: 0.2,
     edgeSec: 4.5,           // 焦らす秒数（拘束役が1人増えるごとに +edgeSecPerBinder）
     edgeSecPerBinder: 1.0,
@@ -847,8 +966,26 @@ export const B = deepFreeze({
     refuseCond: 1.0         // 断っても、その子の蓄積デバフは少し進む
   },
   // 敵の永続能力（enemyPerks.js）。ゲームをまたいで残る
+  // 種族レベル（enemyPerks.js の raceLevel・combatRace.js）。ゲームをまたいで残る。1〜1000
+  raceLevel: {
+    baseNeed: 8,            // 次の種族レベルまでの点数 = baseNeed + needPerTen × (いまのレベル ÷ 10 の切り捨て)
+    needPerTen: 2,
+    ptsPerHeroLevel: 25,    // 吸った経験値の累計：主人公の「次のレベルまでの経験値」1 本ぶんで、この点数
+    climaxPts: 30,          // 絶頂させた（拘束していた子それぞれ）
+    rubPts: 20,             // こすり合わせを完遂した（組のみんな）
+    temptPts: 10,           // 誘惑が成功した（選択肢で受け入れた・見せつけに触れた・おかわりに応じた）
+    gameOverPts: 80,        // ゲームオーバーにした子
+    gameOverOtherPts: 30,   // ゲームオーバーのとき、そばにいた子
+    ultimateAt: 100,        // この種族レベルで、最上位技がひらく
+    needMax: 40,            // 1 レベルに要る点数の上限（上がるほど重くなるが、ここで止まる）
+    // 種族レベルの恩恵（HP は変えない）
+    drainPerSqrt: 0.02,     // 吸う力（MP・経験値）×(1 + drainPerSqrt × √(種族レベル − 1))：100 で ×1.2、1000 で ×1.63、9999 で ×3.0
+    extraSlotsAt: [1000, 2500, 5000, 9999],   // この種族レベルで、永続能力の枠がさらに 1 つずつひらく（5 → 最大 9 枠）
+    perkCapFrom: 250,       // この種族レベルから、永続能力の段の上限が上がる
+    perkCapPer: 500         //   そこから、この数ごとに +1 段（10 段 → 9999 で 29 段）
+  },
   enemyPerks: {
-    levelsPerSlot: 50,      // 累計で上がったレベル 50 ごとに、1 枠ひらく（すぐに1つ覚える）
+    levelsPerSlot: 50,      // 種族レベル 50 ごとに、1 枠ひらく（すぐに1つ覚える）
     maxSlots: 5,
     bonusSlots: 5,          // 追加枠：レベルでは増えない。こすり合わせを完遂すると、相手から能力を1つもらう
     maxLevel: 10,           // それぞれの能力は 10 段まで
@@ -1033,6 +1170,14 @@ export const B = deepFreeze({
     touchBonus: 0.15
   },
   habit: {
+    // 焦らさせ癖：経験値が濃くなるほど溜まる（濃さ edgeNeedBase + edgeNeedPer × 段 で1段）。
+    //   段ごとに、焦らしが長く（edgeSecPer）、早く始まり（edgeAtPer）、焦らしの間に濃くなりやすい（edgeDensityPer）
+    edgeMax: 5,
+    edgeNeedBase: 60,
+    edgeNeedPer: 40,
+    edgeSecPer: 0.15,
+    edgeAtPer: 0.03,
+    edgeDensityPer: 0.2,
     loseMax: 8,
     loseAbsorbPerStage: 0.12,
     loseMpPerStage: 0.10,
@@ -1138,6 +1283,7 @@ export const B = deepFreeze({
   },
   // 接敵したら、自分のターンと敵のターンをはっきり分ける（連打の誤動作を防ぐ）
   turn: {
+    stunShowSec: 0.9,         // 行動不能で流れるターンは、これだけ長く「動けない」を見せてから流す
     engageRange: 2,         // 見えている敵がこのマス以内にいたら「接敵」
     bannerSec: 0.9,         // 「自分のターン」の表示
     inputLockSec: 0.4,      // 自分のターンになってから、この秒数の入力は受け付けない（連打の残りを捨てる）
@@ -1387,7 +1533,7 @@ export const B = deepFreeze({
     charmMax: 100
   },
   debug: {
-    heroLevelMax: 1000,
+    heroLevelMax: 9999,
     spatialLog: false,
     bindLog: false
   }

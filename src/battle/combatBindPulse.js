@@ -49,7 +49,7 @@ export const bindPulseMethods = {
     const hb = this.body(hero);
     for (const u of this.exp.units) {
       if (u.kind !== 'enemy' || u.hp <= 0 || !this.stage5Of(u.speciesId) || !(this.exp.map.isVisible?.(u.tx, u.ty) ?? true)) continue;
-      const mp = Math.min(hs.mp, Math.max(1, Math.round(B.battle.mpDrainBase * B.conditioning.stage5.mpLeakRate * lvMul(u.level, B))));
+      const mp = Math.min(this.mpRoom(), Math.max(1, Math.round(B.battle.mpDrainBase * B.conditioning.stage5.mpLeakRate * lvMul(u.level, B))));
       if (mp <= 0) break;
       hs.mp -= mp;
       const th = this.theme(u);
@@ -208,10 +208,11 @@ export const bindPulseMethods = {
       const P = this.binderPattern(b);
       b.pulseTimer = (b.pulseTimer ?? 0) + dtSec * speed;
       if (b.pulseTimer < P.everySec) continue;
-      b.pulseTimer -= P.everySec;
+      // 1フレームで吸うのは1回まで（溜まりすぎたタイマーで、毎フレーム吸い続けないように）
+      b.pulseTimer = Math.min(P.everySec, b.pulseTimer - P.everySec);
       const u = b.unit;
       const rate = B.bound.expDrainPerSec * mult * this.buffs.mult('drainTaken') * (bound.choiceDrainMul ?? 1)
-        * (P.amountMul ?? 1) * P.everySec / n * ((cti0) => (cti0.tier && cti0.attr === b.attr ? cti0.tier.drainMul : 1))(this.charmTierOf(bound))
+        * (P.amountMul ?? 1) * P.everySec / n * this.charmTierDrainMul(b, this.charmTierOf(bound)) * this.wallBindMul()
         * this.bindEscalation(bound)
         * perkMul(this.p, u.speciesId, 'sweetSuction') * perkMul(this.p, u.speciesId, 'bindEmbrace') * perkMul(this.p, u.speciesId, 'climaxRule') * perkMul(this.p, u.speciesId, 'expHunger')
         * this.selfPress.drainMulFor(u) * weakShareMulFor(this.p, u.speciesId, b.attr, B)
@@ -235,6 +236,41 @@ export const bindPulseMethods = {
     const bound = this.bound;
     if (!bound) return;
     for (const b of [...bound.binders]) this.binderPulse(b, { id: 'steady', ...BIND_PATTERNS.steady }, durationSec);
+  },
+
+  // 壁際の拘束：主人公の上下左右のうち、壁に面している方向の数。そのぶん囲める子が少ないので、吸う量が上がる
+  wallBindInfo() {
+    const W = this.B.bound.wall;
+    const hero = this.exp.hero;
+    let sides = 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (!this.exp.map.isWalkable(hero.tx + dx, hero.ty + dy)) sides += 1;
+    }
+    return { sides, mul: sides > 0 ? Math.min(W.maxMul, 1 + W.perSide * sides) : 1 };
+  },
+
+  wallBindMul() {
+    return this.bound?.wall?.mul ?? 1;
+  },
+
+  announceWallBind(e) {
+    const w = this.bound?.wall;
+    if (!w || w.sides <= 0) return;
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const label = w.sides >= 3 ? '行き止まり' : w.sides === 2 ? '壁の隅' : '壁際';
+    this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: this.head(hero).y - 120, text: `${label}で、逃げ場がない……♡　吸われる量 ×${w.mul.toFixed(2)}`, color: '#ff7ac8', size: 20, life: 2.0, wobble: 0.06 });
+    this.fx({ type: 'wash', delay: 0.5, color: '#ff4fa3', alpha: 0.1, mode: 'edge', life: 1.4, inSec: 0.2 });
+    this.later(0.9, () => { if (this.bound) this.speak(e, w.sides >= 2 ? 'ふふ、壁に追い詰めちゃった♡ ……ここなら、ひとりで独り占め' : '壁があると、ぎゅーって押し付けやすいね♡'); });
+    this.emit('log', 'wallBind', { label, mul: w.mul.toFixed(2) });
+  },
+
+  // 重ね責めの吸う量：同じ部位の子は強化そのまま、ほかの部位の子にも、その一部が乗る（みんなが勢いづく）
+  charmTierDrainMul(b, cti) {
+    if (!cti?.tier) return 1;
+    const m = cti.tier.drainMul ?? 1;
+    if (cti.attr === b.attr) return m;
+    return 1 + (m - 1) * (this.B.charmTierOthers?.drainShare ?? 0);
   },
 
   // 拘束しているチャームポイントの種類（拘束役みんなのチャームポイントを合わせる）と、その強化
@@ -421,7 +457,8 @@ export const bindPulseMethods = {
     const evolved = isEvolved(this.p, u.speciesId, b.skillId) ? B.skillEvolution.powerMul : 1;
     const cond = this.conditions.boost(u.speciesId, 'drain');
     const formation = bound.formation?.drain(b.attr) ?? 1;
-    const bond = (u.bondPower ?? 1) * ((u.bondSkillAttrs ?? []).includes(b.attr) ? (u.bondSkillMul ?? 1) : 1)
+    const fever = (u.bondFeverUntil ?? -1) > this.exp.turnCount ? (B.pairBond.completeFeverMul ?? 1) : 1;   // 完遂の高揚
+    const bond = (u.bondPower ?? 1) * fever * ((u.bondSkillAttrs ?? []).includes(b.attr) ? (u.bondSkillMul ?? 1) : 1)
       * (b.unite ? B.unite.bindDrainMul : 1)
       * this.eco.drainMulFrom(u.speciesId)   // 贈り物の呪い・貢いだ額
       * drainMulFor(this.p, u.speciesId, B)   // カモ認定
@@ -444,14 +481,17 @@ export const bindPulseMethods = {
     const perkK = perkMul(this.p, u.speciesId, 'sweetSuction') * perkMul(this.p, u.speciesId, 'bindEmbrace')
       * perkMul(this.p, u.speciesId, n >= 2 ? 'crowdFever' : 'monopoly');
     const surgeK = b.surgeSec > 0 ? B.boundSpecial.bindSurgeDrainMul : 1;   // 拘束技を重ねられている
-    const k = mul * scale * choiceMul * (P.amountMul ?? 1) * (ct?.drainMul ?? 1) * this.bindEscalation(bound) * perkK * lvMul(u.level, B) * surgeK;
+    const k = mul * scale * choiceMul * (P.amountMul ?? 1) * this.charmTierDrainMul(b, cti) * this.bindEscalation(bound) * perkK * lvMul(u.level, B) * surgeK
+      * (b.taughtMul ?? 1)   // 先輩に教わった
+      * this.wallBindMul()   // 壁際
+      * (this.isKamo(u) ? B.kamo.drainMul : 1);   // いいカモから搾り取る
     let amount = Math.min(hs.mp, Math.max(1, Math.round(B.bound.mpPerSec / this.tuning().bindLen * durationSec * k * edge.mp * perkMul(this.p, u.speciesId, 'manaHunger'))));
     if (edge.floor) amount = Math.max(0, Math.min(amount, hs.mp - 1));   // 寸止め：絶頂させない
     hs.mp -= amount;
     this.eco.wearGear([b]);   // その部位の装備が溶かされていく
     const expMul = (SKILL_DEFS[b.skillId]?.bindExpMul ?? 1) * bindExpMulFor(this, b, bound);
     this.drainSoft = P.soft ?? null;
-    const res = this.drainHeroExp(B.bound.expDrainPerSec * durationSec * k * expMul * edge.exp * perkMul(this.p, u.speciesId, 'expHunger'));
+    const res = this.drainHeroExp(B.bound.expDrainPerSec * durationSec * k * expMul * edge.exp * perkMul(this.p, u.speciesId, 'expHunger') * this.tasteExpMulOf(u));
     this.drainSoft = null;
     this.gainDrainExperience(u, amount * B.bound.expShareRate);
     this.bindCondGain(u, b.skillId, B.conditioning.bindGainPerSec * durationSec * (ct?.condMul ?? 1));

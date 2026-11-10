@@ -26,6 +26,7 @@ import { kissKindOf } from '../data/kissSounds.js';
 import { drainMulFor, weakShareMulFor } from './enemyMemory.js';
 import { powerMulFor, resistBonusMulFor, onLand } from './enemyTraits.js';
 import { attackTag, bindTag } from './combatShared.js';
+import { finisherStage } from '../data/finisherStyles.js';
 
 export const enemyMethods = {
   // ---- 敵の行動 ----
@@ -47,6 +48,11 @@ export const enemyMethods = {
       else this.useSkill(e, pending.skillId, pending.ctx);
       return null;
     }
+    // 誘いの印（必殺技・後ろを向いて♡）：自分から印に乗ってきたら、強く
+    if (intent?.kind === 'finisher' || intent?.kind === 'backTease') {
+      const r = this.resolveLure(e, intent, dist);
+      if (r !== undefined) return r;
+    }
 
     // 絆を結んだ相方が近くにいれば、二人でユナイト攻撃
     const unitePartner = this.unitePartnerFor(e, dist);
@@ -57,12 +63,10 @@ export const enemyMethods = {
     }
     // なめた擦り付け：カモだと思っている子が、目の前で仲間とチャームポイントをこすり合わせ始める
     const MK = B.mockRub;
-    if (!intent && sees && dist <= MK.maxDist && !this.bound && !bindImmediately && !e.bonding && this.stage.canStart('mockRub') && this.bonds.active.length < B.pairBond.maxActive
-      && (markTier(getMarkScore(p, e.speciesId), B) !== 'stranger' || (p.debuffs.loseHabit.byRace[e.speciesId] ?? 0) > 0)
-      && Math.random() < MK.chance * this.tuning().showFreq) {
-      const partner = this.exp.units.find((u) => u !== e && u.kind === 'enemy' && !u.bonding && u.hp > 0
-        && chebyshev(u.tx, u.ty, e.tx, e.ty) === 1 && this.exp.map.isVisible(u.tx, u.ty)
-        && !this.bound?.binders.some((b) => b.unit === u) && !(e.bondDoneWith ?? []).includes(u.id));
+    const mockPlanned = intent?.kind === 'mockRub';
+    if ((mockPlanned || !intent) && !bindImmediately && this.stage.canStart('mockRub') && this.mockRubReady(e, dist, sees)
+      && (mockPlanned || Math.random() < MK.chance * this.tuning().showFreq)) {
+      const partner = this.mockRubPartner(e, true);
       if (partner) {
         this.stage.begin('mockRub', { sec: B.showStage.mockRubSec });
         this.bonds.start(e, partner, { mock: true });
@@ -155,6 +159,7 @@ export const enemyMethods = {
       rememberedSkillId: getRememberedSkill(p, e.speciesId)?.skillId ?? null
     };
     this.senseWeights(e, actions);   // 経験値の気配を感じ取っている（combatScent.js）
+    this.kamoWeights(e, actions);    // いいカモ：搾り取り（拘束）を選びやすい（combatKamo.js）
     return { actions, ctx };
   },
 
@@ -175,12 +180,23 @@ export const enemyMethods = {
     }
   },
 
+  clearIntents() {
+    for (const u of this.exp.units) if (u.kind === 'enemy') u.intent = null;
+  },
+
   rollIntent(e) {
     const { B, p } = this;
-    const dist = this.exp.enemyDist(e);
+    const dist = this.exp.enemyDist?.(e) ?? chebyshev(e.tx, e.ty, this.exp.hero.tx, this.exp.hero.ty);
     const sees = this.exp.map.isVisible(e.tx, e.ty);
     const SO = B.showOff;
     const chain = Math.min(SO.chainMax, this.save.currentRun.inviteChain ?? 0);
+    // 次の敵ターンに、目の前で仲間とこすり合わせてくるか（なめた擦り付け）
+    if (this.mockRubReady(e, dist, sees) && Math.random() < B.mockRub.chance * this.tuning().showFreq && this.mockRubPartner(e, false)) {
+      return { kind: 'mockRub' };
+    }
+    // 必殺技・後ろを向いて♡（足元に印を出す。自分から乗ったら強くなる）
+    const lure = this.rollLureIntent(e, dist, sees);
+    if (lure) return lure;
     // 次の敵ターンに見せつけてくるか
     if (sees && dist <= SO.maxDist && (e.showOffCooldown ?? -Infinity) <= this.exp.turnCount + 1
       && (this.showOffPriority || Math.random() < SO.chance * this.tuning().showFreq * this.senseShowOffMul(e) * (1 + SO.chainChancePer * chain) * perkMul(p, e.speciesId, 'showOffEyes') * (this.stage5Of(e.speciesId) ? B.conditioning.stage5.showOffMul : 1))) {
@@ -201,6 +217,44 @@ export const enemyMethods = {
     if (choiceFor(e.speciesId, picked.skillId)) return 'tempt';
     if ((this.B.skills[picked.skillId]?.range ?? 1) > 1) return 'ranged';
     return 'special';
+  },
+
+  // なめた擦り付けを始められるか：目の前（maxDist 以内）で見えていて、主人公をなめている
+  //   なめる理由：カモ度が「見慣れ」以上・その子への負け癖・負けたことがある・MP が減っている（気配を感じ取っている）
+  mockRubReady(e, dist, sees) {
+    const { B, p } = this;
+    const MK = B.mockRub;
+    if (!sees || dist > MK.maxDist || this.bound || e.bonding || this.bonds.active.length >= B.pairBond.maxActive) return false;
+    return markTier(getMarkScore(p, e.speciesId), B) !== 'stranger'
+      || (p.debuffs.loseHabit.byRace[e.speciesId] ?? 0) > 0
+      || (p.stats.defeatCount ?? 0) >= MK.defeatsToMock
+      || Boolean(this.fieldSenseStage());
+  },
+
+  // こすり合わせる相方：隣の子。2 マス先の子なら、隣まで呼び寄せる（pull: true のとき動かす）
+  mockRubPartner(e, pull) {
+    const ok = (u) => u !== e && u.kind === 'enemy' && !u.bonding && u.hp > 0 && this.exp.map.isVisible(u.tx, u.ty)
+      && !this.bound?.binders.some((b) => b.unit === u) && !(e.bondDoneWith ?? []).includes(u.id);
+    const near = this.exp.units.find((u) => ok(u) && chebyshev(u.tx, u.ty, e.tx, e.ty) === 1);
+    if (near) return near;
+    const far = this.exp.units.find((u) => ok(u) && chebyshev(u.tx, u.ty, e.tx, e.ty) <= this.B.mockRub.callDist);
+    if (!far) return null;
+    if (!pull) return far;
+    // 相方を、その子の隣（相方からも1歩）へ呼び寄せる
+    const hero = this.exp.hero;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const x = e.tx + dx;
+        const y = e.ty + dy;
+        if ((!dx && !dy) || chebyshev(x, y, far.tx, far.ty) !== 1 || (x === hero.tx && y === hero.ty)) continue;
+        if (!this.exp.walk?.(x, y) || this.exp.unitAt(x, y)) continue;
+        far.moveTo(x, y);
+        this.emit('unitStep', far);
+        this.speak(e, 'ねえ、こっち来て♡ ……見せつけちゃお');
+        return far;
+      }
+    }
+    return null;
   },
 
   // 何もせずに様子を見る。ときどき、からかう台詞と小さなハートを出す
@@ -434,15 +488,18 @@ export const enemyMethods = {
     if (def.category === 'special' && !ctx?.choiceResolved) {
       this.speak(e, speechFor(e.speciesId, attr, skillId));
     }
-    if (this.shouldBanner(def, SKILL_STAGES[skillId])) {
+    const fin = perf.payload.lureStyle;
+    if (this.shouldBanner(def, SKILL_STAGES[skillId]) || fin) {
+      // 必殺技：その子の一枚絵のカットイン（最上位技と同じ大きな表示）
       this.emit('skillName', {
         key: skillId,
-        title: skillName,
-        sub: e.name,
+        title: fin ? `必殺技「${skillName}」` : skillName,
+        sub: fin ? `${e.name}　${fin.label}・${stage.hits.count}連撃` : e.name,
         attr,
         color: this.theme(e).main,
         holdSec: Math.max(this.B.stage.banner.holdMinSec, stage.flashSec + stage.durationSec + 0.2),
-        ...(def.ultimate ? { ultimate: true, raceId: e.speciesId } : {})
+        ...(def.ultimate || fin ? { ultimate: true, raceId: e.speciesId } : {}),
+        ...(fin && !def.ultimate ? { tag: '♥ 必 殺 技 ♥' } : {})
       });
     }
     this.runCues(perf, 'start', 0);
@@ -480,7 +537,11 @@ export const enemyMethods = {
       mpLoss += Math.round(B.battle.mpDrainBase * (hpLoss / hs.maxHp) * B.battle.hpToMpRate * lvMul(e.level, B));
       hpLoss = 0;
     }
-    mpLoss = Math.min(hs.mp, mpLoss);
+    if (mpLoss > 0) pl.mpTried = true;   // 吸おうとした（MP が 1 で止まっていても、尽きたところへの一撃）
+    mpLoss = Math.min(this.mpRoom(), mpLoss);   // 拘束されていなければ、MP は 1 で止まる
+    // 経験値の濃さ：MP が少ないときに受けると、濃くなる（キス・ぱふぱふ・投げキッス・遠くからの技ほど）
+    const dg = this.densityOnHit(skillId, def, count, hs.mp);
+    if (dg > 0) pl.densityGain = (pl.densityGain ?? 0) + dg;
     let expLost = 0;
     if (nums.expRate && per.exp > 0) {
       expLost = this.drainHeroExp(nums.expRate * pl.mpMul * per.exp * guard * scale * perkMul(this.p, e.speciesId, 'expHunger') * lvMul(e.level, B)).lost;
@@ -511,9 +572,11 @@ export const enemyMethods = {
       }
     }
     this.runCues(perf, 'hit', index, { hpLoss, mpLoss, expLost });
+    if (pl.lureStyle) this.finisherHitFx(pl, index, count);   // 必殺技：一撃ごとの演出
+    if (index === count - 1 && pl.densityGain > 0) this.densityPopup(pl.densityGain, this.densifyMulOf(skillId, def));
     this.witness((nums.allyCharm ?? (def.category === 'attack' ? B.ally.charmOnHit : B.ally.charmOnDrain)) / count);
 
-    if (mpLoss > 0 && hs.mp === 0 && !pl.mpEmptyLogged) {
+    if (mpLoss > 0 && this.mpSpent() && !pl.mpEmptyLogged) {
       pl.mpEmptyLogged = true;
       this.emit('log', 'mpEmpty', {});
     }
@@ -568,7 +631,7 @@ export const enemyMethods = {
     if (total.exp > 0) {
       this.handleEvents(recordEvoProgress(this.p, e.speciesId, pl.skillId, pl.def, 'exp_absorbed', total.exp), e, pl.skillId);
     }
-    if (pl.def?.countdown && total.mp > 0 && this.hs.mp === 0) {
+    if (pl.def?.countdown && total.mp > 0 && this.mpSpent()) {
       this.handleEvents(recordEvoProgress(this.p, e.speciesId, pl.skillId, pl.def, 'mp_zero', 1), e, pl.skillId);
     }
     if (!cancelled) {
@@ -581,7 +644,7 @@ export const enemyMethods = {
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) onLand(this, pl);
     }
     // 拘束技以外で MP が尽きた：その子に捕まって、そのまま絶頂へ
-    if (pl.def?.category !== 'bind' && total.mp > 0 && this.hs.mp <= 0) this.mpZeroCapture(e);
+    if (pl.def?.category !== 'bind' && (total.mp > 0 || pl.mpTried) && this.mpSpent()) this.mpZeroCapture(e);
     this.emit('persist');
   },
 
@@ -715,7 +778,7 @@ export const enemyMethods = {
     const hs = this.hs;
     const run = this.conditions.run;
     const leaked = run.leaked ?? 0;
-    const amount = Math.min(hs.mp, Math.round(leaked * mul));
+    const amount = Math.min(this.mpRoom(), Math.round(leaked * mul));
     run.leaked = 0;
     const hb = this.body(this.exp.hero);
     const eb = this.body(e);
@@ -875,12 +938,13 @@ export const enemyMethods = {
           const st = STATUSES[ev.id];
           this.emit('log', 'statusAdd', { status: st.name, turns: ev.turns });
           this.fx({ type: 'callout', delay: 0.35, x: hb.x, y: hh.y - 70, text: st.name, color: st.color, size: 22 });
-          if (ev.stun) this.stunTurns += ev.stun;
+          // 行動を失う状態：拘束中・絶頂中に付いた分は、解放後のターンへ持ち越さない
+          if (ev.stun && !this.bound && !this.climax.isClimax()) this.stunTurns += ev.stun;
           break;
         }
         case 'statusLeak': {
           const hs = this.hs;
-          const leak = Math.min(hs.mp, Math.max(1, Math.round(this.B.battle.mpDrainBase * ev.rate)));
+          const leak = Math.min(this.mpRoom(), Math.max(1, Math.round(this.B.battle.mpDrainBase * ev.rate)));
           if (leak <= 0) break;
           hs.mp -= leak;
           this.conditions.run.leaked = (this.conditions.run.leaked ?? 0) + leak;
@@ -985,6 +1049,7 @@ export const enemyMethods = {
     const heroBack = this.exp.hero.dir;
     flags.backstab = (e.tx - this.exp.hero.tx) * heroBack.dx + (e.ty - this.exp.hero.ty) * heroBack.dy < 0;
     if (flags.backstab && !blocked && this.backAttackFx(e, skillId, attr)) crit = true;
+    if (ctx?.lure && !crit) crit = this.requestFlashback('strong', e, attr, `lure:${skillId}:${fbN}`);   // 自分から食らいに行った
     flags.critical = Boolean(crit && !blocked);
 
     let mpMul = 1;
@@ -1018,13 +1083,19 @@ export const enemyMethods = {
       this.criticalFx(e, skillId);
     }
     mpMul *= weakShareMulFor(p, e.speciesId, attr, B);   // 仲間と教え合った弱点
+    if (ctx?.lure) {
+      mpMul *= ctx.lure === 'finisher' ? B.lure.finisherMul : B.lure.backMul;   // 自分から食らいに行った・背中を向けた
+      flags.lured = true;
+    }
     let stage = normalizeStage(SKILL_STAGES[skillId], def.category, B.stage);
     if (ctx?.preFlashed) stage = { ...stage, flashSec: 0 };
+    if (ctx?.finisher) stage = finisherStage(stage, ctx.finisher);   // 必殺技：その子ならではの攻撃回数と間隔
     this.director.start({
       stage,
       payload: {
         e, skillId, def, nums, attr, ctx, mpMul, powerMul, flags, blocked,
         choiceDrainMul: ctx?.choiceDrainMul ?? 1,
+        lureStyle: ctx?.finisher ?? null,
         skillName: this.skillLabel(skillId, e),
         total: { hp: 0, mp: 0, exp: 0 },
         mpEmptyLogged: false

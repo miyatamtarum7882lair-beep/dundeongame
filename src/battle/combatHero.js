@@ -60,7 +60,7 @@ export const heroMethods = {
       this.emit('anim', { unit: enemy, tag: 'hit', delay: d + 0.05 });
       // 永続能力：仕返しのキス
       if (hs.mp > 0 && Math.random() < perkAdd(p, enemy.speciesId, 'counterKiss')) {
-        const back = Math.min(hs.mp, Math.round(B.battle.mpDrainBase * B.battle.touch.mpRate * lvMul(enemy.level, B)));
+        const back = Math.min(this.mpRoom(), Math.round(B.battle.mpDrainBase * B.battle.touch.mpRate * lvMul(enemy.level, B)));
         hs.mp -= back;
         const hb0 = this.body(hero);
         this.fx({ type: 'hearts', delay: d + 0.2, x: hb0.x, y: hb0.y - 24, count: 5, size: 0.8 });
@@ -132,7 +132,7 @@ export const heroMethods = {
       this.stunTurns += 1;
       effect = '行動不能';
     } else if (kind === 1) {
-      const lose = Math.min(hs.mp, Math.round(B.battle.mpDrainBase * B.battle.touch.mpRate * lvMul(enemy.level, B)));
+      const lose = Math.min(this.mpRoom(), Math.round(B.battle.mpDrainBase * B.battle.touch.mpRate * lvMul(enemy.level, B)));
       hs.mp -= lose;
       effect = `MP -${lose}`;
     } else {

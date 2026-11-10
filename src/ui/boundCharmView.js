@@ -84,6 +84,26 @@ export class BoundCharmView {
     return true;
   }
 
+  /** 種族レベルが上がった：経験値のポップアップに添えて、金色で出す */
+  addRaceLevelPopup(unit, level, fontFamily = 'sans-serif') {
+    if (!this.entries.has(unit)) return false;
+    // 続けて上がったときは、出ている札の Lv を書き換えて出し直す（重ねない）
+    const cur = this.expPopups.find((x) => x.unit === unit && x.race && x.age < x.life * 0.7);
+    if (cur) {
+      cur.sub = `Lv${level}`;
+      cur.age = 0;
+      return true;
+    }
+    const size = 34;
+    const style = { t: 0.6, size, color: '#ffd36b', glow: 'rgba(255, 190, 80, 0.85)', outline: 'rgba(70, 0, 36, 0.92)', hearts: 2, life: 2.2, rise: 46 };
+    this.expPopups.push({
+      unit, text: '種族レベルが上がった！', sub: `Lv${level}`, style, age: 0, life: style.life,
+      font: `900 ${size}px ${fontFamily}`, subFont: `900 ${Math.round(size * 0.6)}px ${fontFamily}`,
+      jitter: 0, jy: -96, soft: 0.5, race: true
+    });
+    return true;
+  }
+
   /** 拘束中に使われた技：その子のチャームポイントの絵の上に、技名と効果を出す */
   addSkillShow(unit, { title, sub = '', color = '#ff4fa3', kind = 'special' }, fontFamily = 'sans-serif') {
     if (!this.entries.has(unit)) return false;

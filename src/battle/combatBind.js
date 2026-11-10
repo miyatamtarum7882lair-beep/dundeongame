@@ -19,7 +19,7 @@ import { bindSideOf } from '../ui/boundCharmMath.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { conditionOfRace } from './economy.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
-import { perkMul, perkAdd, addLifetimeLevels, perkMulMax } from './enemyPerks.js';
+import { perkMul, perkAdd, perkMulMax } from './enemyPerks.js';
 import { softCrit } from './softness.js';
 import { bindPatternFor } from '../data/bindPatterns.js';
 import { remember, escapeMulFor, startSurrenderFor } from './enemyMemory.js';
@@ -49,6 +49,7 @@ export const bindMethods = {
     const heroDir = this.exp.hero.dir;
     // 体勢崩し中は、尻の拘束が背面からになる
     const isBackBind = dx * heroDir.dx + dy * heroDir.dy < 0 || this.conditions.backBind(bindAttr);
+    this.clearIntents();   // 拘束前の行動予告は、もう当てにならない
     this.bound = {
       binders: [],
       isBackBind,
@@ -61,7 +62,9 @@ export const bindMethods = {
       requiredClicks: 0,
       choiceDrainMul: choiceResult?.drainMul ?? 1
     };
+    this.bound.wall = this.wallBindInfo();   // 壁際：囲める子は少ないぶん、ひとりひとりが強く吸う
     this.addBoundBinder(e, skillId, false);
+    this.announceWallBind(e);
     recordSkillSeen(this.p, e.speciesId, skillId);
     this.bound.surrenderRate = Math.min(1, this.bound.surrenderRate + startSurrenderFor(this.p, e.speciesId, this.B) + perkAdd(this.p, e.speciesId, 'meltHeart'));
     this.bound.requiredClicks = this.getRequiredClicks();
@@ -351,6 +354,7 @@ export const bindMethods = {
     if (this.updateSqueeze(dtSec) || !this.bound) return;
     // 絶頂が近い：経験値を凝縮させるために焦らす（combatScent.js）
     this.updateEdge(dtSec);
+    this.updateTeachBind(dtSec);   // 先輩が後輩に、吸い方を教える
     if (this.climax.isClimax()) {
       this.climaxPulses(dtSec);
       return;
@@ -374,7 +378,7 @@ export const bindMethods = {
       const surge = b.surgeSec > 0 ? this.B.boundSpecial.bindSurgePulseMul : 1;
       b.pulseTimer = (b.pulseTimer ?? Math.max(0, P.everySec - this.B.bound.firstPulseDelaySec)) + dtSec * speed * surge;
       if (b.pulseTimer < P.everySec) continue;
-      b.pulseTimer -= P.everySec;
+      b.pulseTimer = Math.min(P.everySec, b.pulseTimer - P.everySec);   // 1フレームで吸うのは1回まで
       if (P.trickle) {
         this.binderPulse(b, { ...P, amountMul: P.amountMul * (1 - R.trickleShare) }, P.everySec);
         b.trickleSec = P.everySec * R.trickleAt;
@@ -484,17 +488,21 @@ export const bindMethods = {
     return true;
   },
 
-  gainDrainExperience(enemy, amount) {
+  gainDrainExperience(enemy, amount, { shared = false } = {}) {
     if (this.exhausted && !this.defeated && enemy) this.exhaustDefeat(enemy);
     if (!(amount > 0)) return;
     // この拘束で、それぞれの子が吸い取った量（おかわりの誘いで見せびらかす）
-    if (this.bound?.binders.some((b) => b.unit === enemy)) {
+    if (!shared && this.bound?.binders.some((b) => b.unit === enemy)) {
       this.bound.taken ??= new Map();
       this.bound.taken.set(enemy, (this.bound.taken.get(enemy) ?? 0) + amount);
     }
     // 吸われた経験値の行き先（種族ごとの累計。図鑑・オーラ）
-    this.p.drainedBy ??= {};
-    this.p.drainedBy[enemy.speciesId] = (this.p.drainedBy[enemy.speciesId] ?? 0) + amount;
+    // 分けてもらった分（絶頂のあとのこすり合わせ）は、吸った累計には数えない
+    if (!shared) {
+      this.p.drainedBy ??= {};
+      this.p.drainedBy[enemy.speciesId] = (this.p.drainedBy[enemy.speciesId] ?? 0) + amount;
+      this.raceGainFromDrain(enemy, amount);   // 種族レベル：吸った経験値の累計
+    }
     const absorbedExp = amount * (this.B.enemy.absorbExpMultiplier ?? 1) * perkMul(this.p, enemy.speciesId, 'greedyGrowth');
     enemy.exp += absorbedExp;
     this.emit('enemyExperience', { enemy, amount: absorbedExp });
@@ -507,8 +515,6 @@ export const bindMethods = {
     }
     if (gained > 0) {
       this.p.enemyLevels[raceId] = (this.p.enemyLevels[raceId] ?? 0) + gained;
-      // 累計で上がったレベル：50 ごとに枠がひらき、永続能力を覚える（ゲームをまたいで残る）
-      this.perkEvents(addLifetimeLevels(this.p, raceId, gained, charmAttrsOf(raceId), this.B), enemy);
       const raceUnits = this.exp.units.filter((unit) => unit.kind === 'enemy' && unit.speciesId === raceId);
       if (!raceUnits.includes(enemy)) raceUnits.push(enemy);
       for (const unit of raceUnits) {
@@ -575,14 +581,26 @@ export const bindMethods = {
     const aftermath = bound.sameAttr;
     if (aftermath?.attr === 'foot') this.lastFootTameLevel = aftermath.level;
     this.bound = null;
+    this.stunTurns = 0;   // 拘束中に溜まった行動不能は持ち越さない（腰が抜けた分は、このあと足す）
     this.sameAttrAftermath(aftermath);
     for (const [id, def] of Object.entries(STATUSES)) if (def.consumeOnBind) this.conditions.consume(id);
     this.emit('bindFormation', { formation: null });
     this.emit('anim', { unit: hero, tag: 'idle' });
     this.emit('boundEnd', { escaped: true, reason: byClimax ? 'climax' : 'escape' });
     // 拘束が解けたあとの順番：おかわりの誘い → 見せつけ → ほかの行動
-    if (byClimax && !this.defeated && Math.random() < this.encoreChance(bound.binders.map((b) => b.unit))) this.startEncore(bound.binders.map((b) => b.unit), bound);
+    // 絶頂のあと：おかわりの誘いが来なければ、拘束していた子たちが二人ずつこすり合わせて、吸った経験値を分け合う。
+    // おかわりを断ったときも、そのあとで始める（受け入れたら、次の絶頂のあとに）
+    this.pendingAfterRub = null;
+    if (byClimax && !this.defeated && Math.random() < this.encoreChance(bound.binders.map((b) => b.unit))) {
+      this.pendingAfterRub = bound;
+      this.startEncore(bound.binders.map((b) => b.unit), bound);
+    } else if (byClimax && !this.defeated) {
+      if (!this.startAfterRub(bound).length) this.showOffPriority = true;
+    }
     else if (!this.defeated) this.showOffPriority = true;
+    // 行動予告は、拘束が解けたいまの状況で決め直す（拘束前の予告を残さない）
+    this.clearIntents();
+    if (!this.defeated) this.planIntents();
     this.emit('se', { id: 'bindRelease', tx: hero.tx, ty: hero.ty });
     this.emit('persist');
   },

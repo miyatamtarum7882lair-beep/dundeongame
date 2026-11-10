@@ -303,6 +303,10 @@ export const LOG_KINDS = {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: '「せーの♡」……凝縮した経験値（×{condense}）を、みんなでそろって吸いにくる'
   },
+  raceUltimate: {
+    mark: '★', color: 'gold', importance: 'major', se: null,
+    text: '{name}の種族レベルが {level} に届いた……最上位技「{skill}」がひらいた'
+  },
   squeezeSense: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: '絶頂しかけたのを感じ取られた……みんな、吸うのを止めて構えている'
@@ -310,6 +314,62 @@ export const LOG_KINDS = {
   squeezeStrike: {
     mark: '♥', color: 'pink', importance: 'minor', se: null,
     text: '{name}の「{skill}」で搾り取られた（EXP -{exp}）'
+  },
+  kamoNotice: {
+    mark: '◆', color: 'gold', importance: 'minor', se: null,
+    text: '{name}が、いいカモを見つけてすり寄ってくる……'
+  },
+  edgeHabitUp: {
+    mark: '▼', color: 'pink', importance: 'major', se: null,
+    text: '経験値が濃くなるほど……「{label}」が深まった（{stage}段）。焦らしが長く、早く始まるようになる'
+  },
+  wallBind: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: '{label}で捕まった……逃げ場がなく、ひとりひとりが強く吸ってくる（×{mul}）'
+  },
+  loseHabitCatchUp: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: '{name}への負け癖が、まわりの子に追いついた……（{stage}段）'
+  },
+  loseHabitTaught: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: '{a}に教わって、{b}への負け癖が深まった……（{stage}段）'
+  },
+  teachBind: {
+    mark: '♡', color: 'gold', importance: 'minor', se: null,
+    text: '{a}が{b}に、吸い方を教えている……'
+  },
+  teachRub: {
+    mark: '♡', color: 'gold', importance: 'minor', se: null,
+    text: '{a}が{b}に、こすり付けながら教えている……'
+  },
+  afterRubStart: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '絶頂の余韻で、{names}がこすり合わせて、吸った経験値を分け合いはじめた……'
+  },
+  afterRubShare: {
+    mark: '♡', color: 'gold', importance: 'minor', se: null,
+    text: '{a}と{b}が、口移しのように経験値を分け合っている……'
+  },
+  lureFinisher: {
+    mark: '♥', color: 'gold', importance: 'major', se: null,
+    text: '自分から、{name}の{skill}を食らいに行ってしまった……'
+  },
+  lureBack: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '{name}にお願いされて、自分から背中を向けてしまった……後ろから{skill}を受ける'
+  },
+  edgeTaste: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: '{name}は{taste}……{desc}'
+  },
+  densitySpent: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: '濃くなった経験値を、搾り出された……（濃さ {from} → {to}）'
+  },
+  pairGaze: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: '{a}と{b}のこすり合わせに、見とれてしまった……（こすり合わせが10秒長くなり、MP と経験値が抜けていく）'
   },
   pairJoin: {
     mark: '♥', color: 'pink', importance: 'minor', se: null,
@@ -585,7 +645,7 @@ export const LOG_KINDS = {
   },
   pairStart: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
-    text: '{a}と{b}が、{act}を始めた…（30秒で絆が結ばれる）'
+    text: '{a}と{b}が、{act}を始めた…（{sec}秒で絆が結ばれる）'
   },
   pairStage1: {
     mark: '▲', color: 'gold', importance: 'major', se: 'enemyGrow',

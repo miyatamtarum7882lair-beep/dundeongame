@@ -99,8 +99,11 @@ export function buildBaseCamp({ B, save, onEnter, tiles }) {
   state.append(el('div', 'いまの状態', { fontSize: '17px', fontWeight: 'bold', color: UI.head }));
   const debuffs = collectDebuffs(p, B);
   state.append(el('div', debuffs.length ? `永続デバフ ${debuffs.length} 個` : '永続デバフ：まだ何も刻まれていない', { fontSize: '15px', color: debuffs.length ? PINK : UI.dim }));
-  for (const d of debuffs.slice(0, 4)) state.append(el('div', `♡ ${d.label}`, { fontSize: '14px', color: '#ffc4e1', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }));
-  if (debuffs.length > 4) state.append(el('div', `ほか ${debuffs.length - 4} 個（ステータスで確認）`, { fontSize: '13px', color: UI.dim }));
+  const SHOW = 16;
+  const debuffGrid = el('div', '', { display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: '10px', rowGap: '2px' });
+  for (const d of debuffs.slice(0, SHOW)) debuffGrid.append(el('div', `♡ ${d.label}`, { fontSize: '13px', color: '#ffc4e1', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }));
+  if (debuffs.length) state.append(debuffGrid);
+  if (debuffs.length > SHOW) state.append(el('div', `ほか ${debuffs.length - SHOW} 個（ステータスで確認）`, { fontSize: '13px', color: UI.dim }));
   state.append(el('div', `雪辱ポイント ×${fallRpMul(p, B).toFixed(2)}`, { fontSize: '15px', color: '#9fe3ff', marginTop: '6px' }));
   const blessings = FALL_BLESSINGS.filter((b) => cs.level >= b.level);
   state.append(el('div', blessings.length ? `堕ち度の恩恵：${blessings.map((b) => b.name).join('・')}` : '堕ち度の恩恵：まだない', { fontSize: '14px', color: blessings.length ? PINK : UI.dim }));

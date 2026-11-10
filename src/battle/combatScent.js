@@ -10,6 +10,7 @@
 import { chebyshev } from '../dungeon/gridMath.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
+import { tasteOf, tasteCfg } from '../data/expTaste.js';
 
 // 感じ方（子によって違う）：頭上の短い言葉・台詞・ログの言い方
 const SENSE_KINDS = [
@@ -110,8 +111,9 @@ export const scentMethods = {
     if (!e.sensing) return;
     const S = this.B.scent;
     this.senseAnnounce(e);
+    const T = tasteCfg(this.B, tasteOf(e.speciesId));   // 味の好み：濃いめ好きは待ち、あっさり好きはすぐ捕まえる
     for (const a of actions) {
-      if (a.category === 'bind') a.weight *= e.sensing === 'pack' ? S.packBindMul : S.teaseBindMul;
+      if (a.category === 'bind') a.weight *= e.sensing === 'pack' ? S.packBindMul : S.teaseBindMul * (T.teaseBindMul ?? 1);
       else if (a.category === 'special') a.weight *= e.sensing === 'pack' ? 1 : S.teaseSpecialMul;
       else if (a.category === 'attack' && e.sensing === 'tease') a.weight *= S.teaseAttackMul;
     }
@@ -119,7 +121,7 @@ export const scentMethods = {
 
   // 見せつけの起こりやすさ（焦らすあいだは、見せつけて MP を削る）
   senseShowOffMul(e) {
-    return e?.sensing === 'tease' ? this.B.scent.teaseShowOffMul : 1;
+    return e?.sensing === 'tease' ? this.B.scent.teaseShowOffMul * (tasteCfg(this.B, tasteOf(e.speciesId)).showOffMul ?? 1) : 1;
   },
 
   // 段階が変わったとき、見えている子が一言（その段階で1回）
@@ -132,7 +134,7 @@ export const scentMethods = {
     const h = this.head(e);
     this.fx({ type: 'callout', x: h.x, y: h.y - 40, text: kind.tag, color: this.theme(e).main, size: 18, life: 1.4, rise: 10 });
     if (stage === 'tease') {
-      this.speak(e, pick(TEASE_LINES));
+      this.speak(e, Math.random() < 0.6 ? tasteOf(e.speciesId).teaseLine : pick(TEASE_LINES));
       this.emit('log', 'senseTease', { name: e.name, how: kind.how });
     } else {
       this.speak(e, pick(PACK_LINES));
@@ -177,7 +179,10 @@ export const scentMethods = {
     const bound = this.bound;
     if (!bound || bound.defeatShow || this.climax.isClimax() || bound.squeeze) return;
     if (!bound.edge) {
-      if (bound.edged || !this.stage.live() || hs.mp <= 0 || hs.mp / Math.max(1, hs.maxMp) > S.edgeAt) return;
+      const T0 = tasteCfg(B, tasteOf(bound.binders[0]?.unit?.speciesId));
+      const habitAt = B.habit.edgeAtPer * this.edgeHabitStage();   // 焦らさせ癖：早く焦らされる
+      if (bound.edged || !this.stage.live() || hs.mp / Math.max(1, hs.maxMp) > S.edgeAt + (T0.edgeAtAdd ?? 0) + habitAt) return;
+      if (hs.mp <= 0) hs.mp = 1;   // 尽きていても、まず焦らす
       this.startEdge();
       return;
     }
@@ -186,7 +191,11 @@ export const scentMethods = {
     if (ed.phase === 'edge') {
       // 凝縮：焦らしている間、経験値が濃くなっていく（人数が多いほど速い）
       const n = bound.binders.length;
-      bound.condense = Math.min(S.condenseMax, (bound.condense ?? 0) + S.condensePerSec * (1 + S.condensePerBinder * (n - 1)) * dtSec);
+      const T = tasteCfg(B, ed.taste);
+      const crowd = 1 + S.condensePerBinder * (T.perBinderMul ?? 1) * (n - 1);
+      bound.condense = Math.min(S.condenseMax, (bound.condense ?? 0) + S.condensePerSec * (T.condenseMul ?? 1) * crowd * dtSec);
+      // 経験値の濃さも、寸止めのあいだ濃くなっていく（上限なし）
+      this.addDensity(B.expDensity.edgePerSec * (T.condenseMul ?? 1) * crowd * (1 + B.habit.edgeDensityPer * this.edgeHabitStage()) * dtSec);
       // 焦らし役の交代（連携）
       ed.roleT += dtSec;
       if (ed.roleT >= S.roleSec && n >= 2) {
@@ -203,16 +212,16 @@ export const scentMethods = {
       if (ed.lineT <= 0) {
         ed.lineT = S.lineEverySec;
         const teaser = bound.binders[ed.role % Math.max(1, n)]?.unit;
-        if (teaser) this.speak(teaser, pick(EDGE_LINES));
+        if (teaser) this.speak(teaser, Math.random() < 0.55 ? pick(tasteOf(teaser.speciesId).edgeLines) : pick(EDGE_LINES));
         const sniffer = bound.binders.find((b, i) => i !== ed.role % Math.max(1, n))?.unit;
         if (sniffer) {
           const h = this.head(sniffer);
-          this.fx({ type: 'callout', x: h.x, y: h.y - 30, text: pick(SNIFFER_LINES), color: this.theme(sniffer).main, size: 16, life: 1.2, rise: 8 });
+          this.fx({ type: 'callout', x: h.x, y: h.y - 30, text: pick(Math.random() < 0.5 ? tasteOf(sniffer.speciesId).sniffLines : SNIFFER_LINES), color: this.theme(sniffer).main, size: 16, life: 1.2, rise: 8 });
         }
         const hb = this.body(this.exp.hero);
         this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 100, text: `（寸止め……経験値が、濃く……　凝縮 ×${(1 + bound.condense).toFixed(1)}）`, color: '#ffd36b', size: 16, life: 1.3 });
       }
-      this.emit('edgeState', { phase: 'edge', condense: bound.condense, left: Math.max(0, ed.dur - ed.t) });
+      this.emit('edgeState', { phase: 'edge', condense: bound.condense, left: Math.max(0, ed.dur - ed.t), taste: ed.taste.label });
       if (ed.t >= ed.dur) this.edgeCue();
     }
   },
@@ -224,7 +233,10 @@ export const scentMethods = {
     const n = bound.binders.length;
     bound.edged = true;
     bound.condense = bound.condense ?? 0;
-    bound.edge = { phase: 'edge', t: 0, dur: S.edgeSec + S.edgeSecPerBinder * (n - 1), role: 0, roleT: 0, lineT: 0.6 };
+    const taste = tasteOf(bound.binders[0]?.unit?.speciesId);   // 焦らし方は、先頭の子の好みで
+    const T = tasteCfg(B, taste);
+    const habitK = 1 + B.habit.edgeSecPer * this.edgeHabitStage();   // 焦らさせ癖：長く焦らされる
+    bound.edge = { phase: 'edge', t: 0, dur: (S.edgeSec + S.edgeSecPerBinder * (n - 1)) * (T.edgeSecMul ?? 1) * habitK, role: 0, roleT: 0, lineT: 0.6, taste };
     const hb = this.body(this.exp.hero);
     this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 130, text: pick(['絶頂の気配を、感じ取られた……♡', '絶頂の匂いを、嗅ぎつけられた……♡', 'イきそうなのが、ぜんぶ伝わってる……♡']), color: '#ff2d86', size: 26, life: 1.8, wobble: 0.08 });
     this.fx({ type: 'wash', color: '#ffd36b', alpha: 0.12, mode: 'edge', life: 2.0, inSec: 0.3 });
@@ -233,10 +245,12 @@ export const scentMethods = {
       const th = this.theme(u);
       this.fx({ type: 'flow', delay: i * 0.12, from: this.head(this.exp.hero), to: this.head(u), shapes: ['heart', 'dot'], colors: ['#ffd36b', th.main], count: 10, size: [3, 6], life: 0.9, glow: true });
       const kind = senseKindOf(u.speciesId);
-      this.emit('boundSkillShow', { unit: u, title: i === 0 ? '焦らし♡' : kind.tag, sub: i === 0 ? 'わざと弱く吸って、寸止めにする' : '気配を感じながら、待っている', color: th.main, kind: 'edge' });
+      const tu = tasteOf(u.speciesId);
+      this.emit('boundSkillShow', { unit: u, title: i === 0 ? `焦らし♡（${tu.label}）` : `${kind.tag}（${tu.short}）`, sub: i === 0 ? `${tu.desc}` : '気配を感じながら、待っている', color: th.main, kind: 'edge' });
     });
     const lead = bound.binders[0]?.unit;
-    if (lead) this.speak(lead, `${senseKindOf(lead.speciesId).tag} あ、もうイきそう。……まだ、だーめ♡`);
+    if (lead) this.speak(lead, taste.id === 'fresh' ? `${senseKindOf(lead.speciesId).tag} あ、もうイきそう♡ ……ちょっとだけ、ね？` : `${senseKindOf(lead.speciesId).tag} あ、もうイきそう。……まだ、だーめ♡`);
+    this.emit('log', 'edgeTaste', { name: lead?.name ?? '', taste: taste.label, desc: taste.desc });
     this.emit('se', { id: 'temptPrelude', gain: 0.8 });
     this.emit('log', 'edgeStart', { names: bound.binders.map((b) => b.unit.name).join('・') });
   },
@@ -248,10 +262,10 @@ export const scentMethods = {
     bound.edge.phase = 'cue';
     bound.edge.t = 0;
     bound.binders.forEach((b, i) => {
-      b.pulseTimer = 1e6;   // 同じフレームで、そろって吸う
+      b.pulseTimer = this.binderPattern(b).everySec;   // 同じフレームで、そろって1回吸う（そのあとは、いつものリズム）
       const u = b.unit;
       this.emit('boundSkillShow', { unit: u, title: i === 0 ? pick(CUE_LINES) : 'せーの♡', sub: `凝縮した経験値を、みんなで（×${(1 + (bound.condense ?? 0)).toFixed(1)}）`, color: this.theme(u).main, kind: 'cue' });
-      if (i === 0) this.speak(u, pick(CUE_LINES));
+      if (i === 0) this.speak(u, bound.edge.taste?.cueLine ?? pick(CUE_LINES));
     });
     this.fx({ type: 'shake', power: 1.0 });
     this.emit('se', { id: 'climaxExtend', gain: 0.9 });
@@ -268,7 +282,8 @@ export const scentMethods = {
     if (ed.phase === 'cue') return { mp: S.cueMpMul, exp: 1, floor: false, skip: false };
     const i = this.bound.binders.indexOf(b);
     const teaser = i === ed.role % Math.max(1, this.bound.binders.length);
-    return teaser ? { mp: S.edgeMpMul, exp: S.edgeExpMul, floor: true, skip: false } : { mp: 0, exp: 0, floor: true, skip: true };
+    const T = tasteCfg(this.B, ed.taste);
+    return teaser ? { mp: S.edgeMpMul * (T.edgeMpMul ?? 1), exp: S.edgeExpMul, floor: true, skip: false } : { mp: 0, exp: 0, floor: true, skip: true };
   },
 
   // 凝縮した経験値の倍率（絶頂の搾り取りで使う）

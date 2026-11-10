@@ -4,7 +4,8 @@ import { clamp } from '../core/util.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 
 export const MARK_TIERS = ['stranger', 'familiar', 'knowing'];
-export const MARK_TIER_NAMES = { stranger: '初見', familiar: '見慣れ', knowing: '見切り' };
+// knowing（いいカモ）：見つけると、積極的にすり寄って搾り取りにくる（combatKamo.js）
+export const MARK_TIER_NAMES = { stranger: '初見', familiar: '見慣れ', knowing: 'いいカモ' };
 
 // ---- 図鑑の記録 ----
 export function ensureCodexEntry(persistent, raceId) {

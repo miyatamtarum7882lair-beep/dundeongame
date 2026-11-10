@@ -1,10 +1,13 @@
 // File: src/ui/mouseHud.js
 // マウスだけで遊ぶための、画面上の操作ボタン（上の中央）。
+// 普段は「☰」だけの小さなボタンに縮めておき、押すと展開する（ボタンを使うと、また縮む）。
 //   ☰ メニュー / 持ち物 / 足踏み / 防御 / 武器の持ち替え / 足元（階段を降りる）/ ログ / 地図 / 一時停止
 // ゲーム画面の論理座標（1280×720）で置き、画面の拡大率に合わせて縮める。
 // マップの操作：左クリック＝そのマスへ（隣なら1歩・敵なら攻撃・行商ちゃんなら話す・自分なら足踏み）、右クリック＝その方向を向く。
 
 const PINK = '#ff4fa3';
+// 使っても縮めないボタン（2回押しの「拠点へ」・一時停止）
+const KEEP_OPEN = new Set(['retreat', 'pause']);
 
 /**
  * @param {object} o
@@ -31,6 +34,27 @@ export class MouseHud {
     });
     this.root.append(this.bar);
     container.append(this.root);
+
+    // 縮めたときの、開くボタン
+    this.expanded = false;
+    this.toggle = document.createElement('button');
+    this.toggle.type = 'button';
+    this.toggle.title = '操作ボタンを開く・閉じる';
+    Object.assign(this.toggle.style, {
+      padding: '5px 12px', cursor: 'pointer', color: '#ffe9f4', borderRadius: '8px', whiteSpace: 'nowrap',
+      font: `600 13px ${B.ui.fontFamily}`, border: '1px solid #7b4f74', background: 'linear-gradient(180deg, #4a2652, #2c1636)'
+    });
+    this.toggle.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+    this.toggle.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      this.toggle.blur();
+      this.setExpanded(!this.expanded);
+    });
+    this.bar.append(this.toggle);
+    // 展開している間に、画面のほかの場所を押したら縮める
+    document.addEventListener('pointerdown', (ev) => {
+      if (this.expanded && !this.bar.contains(ev.target)) this.setExpanded(false);
+    });
 
     this.buttons = {};
     const defs = [
@@ -59,11 +83,28 @@ export class MouseHud {
         ev.stopPropagation();
         b.blur();   // スペースキーなどでボタンが押され直さないように
         actions[id]?.();
+        if (!KEEP_OPEN.has(id)) this.setExpanded(false);   // 使ったら、また縮める（2回押しの「拠点へ」・一時停止はそのまま）
       });
       this.buttons[id] = b;
       this.bar.append(b);
     }
+    this.setExpanded(false);
     this.fit();
+  }
+
+  setExpanded(on) {
+    this.expanded = on;
+    for (const b of Object.values(this.buttons)) b.style.display = on ? '' : 'none';
+    // 縮めている間も、一時停止中・階段の上は分かるように
+    this.refreshToggle();
+  }
+
+  refreshToggle() {
+    const hot = !this.expanded && (this.hotStairs || this.isPaused);
+    const text = this.expanded ? '▲ 閉じる' : this.isPaused ? '☰ ▶ 一時停止中' : this.hotStairs ? '☰ 階段を降りる ▼' : '☰ ▼';
+    if (this.toggle.textContent !== text) this.toggle.textContent = text;
+    this.toggle.style.borderColor = hot ? PINK : '#7b4f74';
+    this.toggle.style.boxShadow = hot ? `0 0 10px ${PINK}` : 'none';
   }
 
   fit() {
@@ -86,5 +127,8 @@ export class MouseHud {
     set('interact', onStairs ? '階段を降りる' : '足元', onStairs, bound);
     set('pause', paused ? '▶ 再開' : '⏸', paused);
     for (const id of ['wait', 'guard', 'items']) set(id, this.buttons[id].textContent, false, bound);
+    this.hotStairs = Boolean(onStairs);
+    this.isPaused = Boolean(paused);
+    this.refreshToggle();
   }
 }
