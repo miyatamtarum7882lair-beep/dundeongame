@@ -1662,6 +1662,33 @@ export const B = deepFreeze({
       // 夜の店（建物の中）：お金の山が 1 店に shopGold 個。装備が落ちている確率も上がる
       shopGold: { min: 1, max: 2 },
       equipChance: 0.5
+    },
+    // ステージ4：夢魔の寝室（夢のいちばん深いところ）。3 階
+    boudoir: {
+      enemyLevelAdd: 10,
+      memoryBias: 0.5,           // 負け癖 1 段ごとに、その子の出やすさ +50%（甘い思い出）
+      dungeon: {
+        layout: 'boudoir',
+        width: 64,
+        height: 46,
+        floorsPerDungeon: 3,
+        fovRadius: 6,
+        corridorWidth: { min: 2, max: 2 },
+        extraCorridorRate: 0.3,
+        enemiesPerFloor: { min: 3, max: 5, perFloor: 1 },
+        packSize: { min: 1, max: 2 },
+        reinforce: { everyTurns: 28, maxEnemies: 8, minPathDist: 10 },
+        aggroRange: 9
+      },
+      // 移ろう通路：通路は 2 組。両方開いている shiftEvery ターン → 片方の組が消える closeTurns ターン → … をくり返す（部屋はそのまま）
+      shiftEvery: 12,
+      closeTurns: 8,
+      // 目覚めのしるし：need 個踏むと出口が現れる。それより多く踏むと、出口が近くへ移る
+      wake: { need: 2, tiles: { min: 3, max: 4 } },
+      // 夢の深さ：経験値の濃さ depthDensity で最も深い。深いほど、出口は遠くに現れる（minDist〜maxDist マス）
+      depth: { depthDensity: 900, minDist: 6, maxDist: 34 },
+      // 偽の出口：踏むと「起きた……と思った？♡」。遠くの部屋へ戻され、ambush 体に囲まれる。濃さ +density
+      fakeExit: { min: 2, max: 2, ambush: 2, density: 60, minPathDist: 12 }
     }
   },
   dungeon: {

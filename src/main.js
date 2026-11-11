@@ -850,6 +850,23 @@ exploration.on('toutInvite', (u) => {
     }
   });
 });
+// 夢魔の寝室：通路が移ろう・目覚めのしるし・偽の出口・目を覚ます
+exploration.on('dreamShift', () => {
+  floatLog.push({ text: '夢がゆらいだ……通路の形が変わった', color: 'pink', mark: '☾', key: 'dreamShift' });
+  audio.playSE('heartPop');
+});
+exploration.on('dreamWake', ({ wakes, need, exit, closer }) => {
+  const text = closer ? '目覚めのしるし……出口が、近くへ移った' : exit ? `目覚めのしるしが揃った（${need}/${need}）。どこかに、出口の光が灯った` : `目覚めのしるし（${wakes}/${need}）……少しだけ、意識が戻る`;
+  floatLog.push({ text, color: 'cyan', mark: '✧', importance: exit ? 'major' : 'minor' });
+  if (exit) skillHud.show({ key: 'dreamExit', title: closer ? '出口が近づいた' : '出口が現れた', sub: '夢が深い（経験値が濃い）ほど、出口は遠くに灯る', color: '#fff6c8', holdSec: 3 });
+});
+exploration.on('fakeExit', ({ came }) => {
+  floatLog.push({ text: `起きた……と思ったのに、まだ夢の中。${came} 人に囲まれていた`, color: 'pink', mark: '♥', importance: 'major' });
+});
+exploration.on('awaken', ({ count }) => {
+  skillHud.show({ key: 'awaken', title: '勇者は、目を覚ました', sub: `夢魔の夢から抜け出した（${count} 回目）。……けれど、夜が来れば、また夢の入り口へ`, color: '#fff6c8', holdSec: 6 });
+  floatLog.push({ text: '朝の光……勇者は、夢魔の夢から目を覚ました！', color: 'gold', mark: '☀', importance: 'major' });
+});
 exploration.on('nightFall', ({ levelAdd }) => {
   skillHud.show({ key: 'nightFall', title: '夜になった', sub: `ネオンが灯り、街の出口が開いた。街の子たちが元気になる（Lv +${levelAdd}）`, color: '#b46bff', holdSec: 3.6 });
   floatLog.push({ text: '夜になった……出口が開いた（地図に印）。街の子たちは、夜のほうが元気', color: 'pink', mark: '☾', importance: 'major' });
@@ -860,8 +877,11 @@ exploration.on('goldCashOut', ({ gold, rp }) => {
   floatLog.push({ text: `余ったお金 ${gold}G を、雪辱ポイント ${rp} に換えた`, color: 'cyan', mark: '▲', importance: 'major' });
 });
 // 敗北：夢魔の夢に囚われる
-exploration.on('dreamCaptured', () => {
-  floatLog.push({ text: '勇者は夢魔の夢に囚われた……この夢の中で、一生を過ごすことになる。――そして、また夢の入り口で目を覚ます', color: 'pink', mark: '♥', importance: 'major' });
+exploration.on('dreamCaptured', ({ stageId } = {}) => {
+  const text = stageId === 'boudoir'
+    ? '夢のいちばん深いところで、勇者は囚われた……「ずっと、ここにいていいんだよ♡」もう、目を覚ましたいとも思えない。――それでも、夢の入り口で、また目を開ける'
+    : '勇者は夢魔の夢に囚われた……この夢の中で、一生を過ごすことになる。――そして、また夢の入り口で目を覚ます';
+  floatLog.push({ text, color: 'pink', mark: '♥', importance: 'major' });
 });
 // 左上のアイテムの枠から使った
 exploration.on('itemUsed', (res) => {
@@ -2111,6 +2131,7 @@ function drawGazeRing(g, unit) {
 // 特別な階のマス：カジノのルーレット（金の輪と、回る星）・必殺技の印（金のハート）
 // 繁華街：夕暮れから夜へ、画面が紫に沈んでいく（夜はネオンの桃色が縁ににじむ）
 function drawNightTint(g) {
+  drawDreamTint(g);
   const n = exploration.night;
   if (!n) return;
   const k = n.fallen ? 1 : Math.min(1, n.turns / Math.max(1, n.at));
@@ -2127,6 +2148,37 @@ function drawNightTint(g) {
     g.globalAlpha = 0.8 + 0.2 * Math.sin(clock.time * 1.5);
     g.fillStyle = grad;
     g.fillRect(0, 0, w, h);
+  }
+  g.restore();
+}
+
+// 夢魔の寝室：夢が深い（経験値が濃い）ほど、画面がとろけて、縁から桃色がにじむ
+function drawDreamTint(g) {
+  if (!exploration.dream) return;
+  const k = exploration.dreamDepth();
+  const w = B.render.logicalWidth;
+  const h = B.render.logicalHeight;
+  const t = clock.time;
+  g.save();
+  g.globalAlpha = 0.1 + 0.25 * k;
+  g.fillStyle = '#2a0838';
+  g.fillRect(0, 0, w, h);
+  const grad = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * (0.45 - 0.2 * k), w / 2, h / 2, Math.max(w, h) * 0.7);
+  grad.addColorStop(0, 'rgba(255, 140, 230, 0)');
+  grad.addColorStop(1, `rgba(255, 140, 230, ${(0.15 + 0.35 * k).toFixed(3)})`);
+  g.globalAlpha = 0.85 + 0.15 * Math.sin(t * (1 + k * 2));
+  g.fillStyle = grad;
+  g.fillRect(0, 0, w, h);
+  // とろけるしずく（深いほど多い）
+  const n = Math.round(4 + 14 * k);
+  for (let i = 0; i < n; i++) {
+    const p = (t * (0.08 + 0.02 * (i % 4)) + i * 0.37) % 1;
+    const x = ((i * 157) % w);
+    g.globalAlpha = (0.15 + 0.25 * k) * (1 - p);
+    g.fillStyle = i % 2 ? '#ff9de0' : '#c99bff';
+    g.beginPath();
+    g.ellipse(x, p * h * 0.35, 3 + k * 3, 8 + p * 20, 0, 0, Math.PI * 2);
+    g.fill();
   }
   g.restore();
 }
@@ -2230,6 +2282,30 @@ function drawSpecialTiles(g) {
   for (const tile of tiles) {
     if (!exploration.map.explored[tile.y * exploration.map.w + tile.x]) continue;
     const p = battleFx.toScreen(tile.x * T + T / 2, tile.y * T + T - 10);
+    if (tile.kind === 'fakeExit') continue;   // 偽の出口は、本物と同じ見た目（dungeonView が描く）
+    if (tile.kind === 'wake') {
+      // 目覚めのしるし：鈴のような光
+      const vis = exploration.map.isVisible(tile.x, tile.y);
+      const bob = Math.sin(t * 3 + tile.x) * 4;
+      g.save();
+      g.globalAlpha = vis ? 1 : 0.4;
+      g.shadowColor = '#fff6c8';
+      g.shadowBlur = 16 + 6 * Math.sin(t * 4);
+      const glow = g.createRadialGradient(p.x, p.y - 26 + bob, 2, p.x, p.y - 26 + bob, 26);
+      glow.addColorStop(0, 'rgba(255, 246, 200, 0.85)');
+      glow.addColorStop(1, 'rgba(255, 246, 200, 0)');
+      g.fillStyle = glow;
+      g.beginPath();
+      g.arc(p.x, p.y - 26 + bob, 26, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#fff6c8';
+      g.font = `bold 34px ${B.ui.fontFamily}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('✧', p.x, p.y - 26 + bob);
+      g.restore();
+      continue;
+    }
     if (tile.kind === 'neon') {
       // ネオン看板：立て看板に、部位の名前とハート。ゆらめく
       const vis = exploration.map.isVisible(tile.x, tile.y);

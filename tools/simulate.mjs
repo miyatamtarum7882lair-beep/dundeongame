@@ -135,6 +135,8 @@ function runOnce(save, index) {
     const near = exp.units.filter((u) => u !== h && Math.max(Math.abs(u.tx - h.tx), Math.abs(u.ty - h.ty)) <= 1).map((u) => `${u.kind}:${u.name}`);
     console.log(`
 [時間切れ ${index + 1}] 主人公(${h.tx},${h.ty}) 階段(${exp.map.stairs.x},${exp.map.stairs.y}) 道=${JSON.stringify(nextStepToward(exp, exp.map.stairs))} ターン=${exp.turnCount}`);
+    { const wk = (exp.specialTiles ?? []).filter((t) => t.kind === "wake"); console.log("  wakeSteps", JSON.stringify(wk.map((t) => [t.x, t.y, nextStepToward(exp, t), nextStepToward(exp, t, true), exp.map.tileAt(t.x, t.y)]))); }
+    console.log(`  夢=${JSON.stringify(exp.dream ? { w: exp.dream.wakes, n: exp.dream.need, exit: exp.dream.exit, ph: exp.dream.phase } : null)} しるし=${JSON.stringify((exp.specialTiles ?? []).map((t) => [t.kind, t.x, t.y]))}`);
     console.log(`  拘束=${Boolean(combat.bound)} 絶頂=${combat.climax.isClimax()} 選択肢=${Boolean(combat.choice)} おかわり=${Boolean(combat.encore)} 敵の番=${Boolean(exp.enemyPhase)} 敗北中=${Boolean(exp.defeatSeq)} 引き寄せ=${Boolean(combat.rangedPull)}`);
     console.log(`  busy=${exp.busySec.toFixed(2)} lock=${(exp.turnLockSec ?? 0).toFixed(2)} buffer=${JSON.stringify(exp.buffer)} travel=${Boolean(exp.travel)} 行動不能=${combat.stunTurns} 演出中=${combat.director.busy()} 舞台=${JSON.stringify(combat.stage.current ?? combat.stage.active ?? null)} 隣=${near.join(",")}`);
   }
@@ -159,7 +161,15 @@ function botAct(exp) {
     return;
   }
   // 階段へ。敵が通路をふさいでいれば、敵を無視した道で進み、ふさいでいる敵を攻撃する
-  const step = nextStepToward(exp, exp.map.stairs) ?? (stuck ? null : nextStepToward(exp, exp.map.stairs, true));
+  // 夢魔の寝室：出口が灯るまでは、いちばん近い目覚めのしるしへ
+  let goal = exp.map.stairs;
+  if (exp.dream && !exp.dream.exit) {
+    const h = exp.hero;
+    const wakes = (exp.specialTiles ?? []).filter((t) => t.kind === 'wake');
+    wakes.sort((a, b) => (Math.abs(a.x - h.tx) + Math.abs(a.y - h.ty)) - (Math.abs(b.x - h.tx) + Math.abs(b.y - h.ty)));
+    if (wakes[0]) goal = wakes[0];
+  }
+  const step = nextStepToward(exp, goal) ?? (stuck ? null : nextStepToward(exp, goal, true));
   if (step && (step.dx || step.dy)) {   // 繁華街：出口の場所に着いても、夜までは足踏み
     if (exp.unitAt(hero.tx + step.dx, hero.ty + step.dy)?.kind === 'enemy') bot.triedTurn = exp.turnCount;
     move(step.dx, step.dy);
@@ -175,6 +185,7 @@ function nextStepToward(exp, goal, throughEnemies = false) {
   const start = hero.ty * W + hero.tx;
   const target = goal.y * W + goal.x;
   const prev = new Map([[start, -1]]);
+  const fakes = new Set((exp.specialTiles ?? []).filter((t) => t.kind === 'fakeExit').map((t) => t.y * W + t.x));
   const queue = [start];
   while (queue.length) {
     const cur = queue.shift();
@@ -190,6 +201,7 @@ function nextStepToward(exp, goal, throughEnemies = false) {
         if (dx && dy && (!exp.walk(cx + dx, cy) || !exp.walk(cx, cy + dy))) continue;   // 角は切らない
         const k = ny * W + nx;
         if (prev.has(k)) continue;
+        if (fakes.has(k) && k !== target) continue;   // 夢魔の寝室：偽の出口は避けて通る（出口が灯る前の「出口」は、みな偽物）
         const occ = exp.unitAt(nx, ny);
         if (occ && occ.kind !== 'ally' && !(throughEnemies && occ.kind === 'enemy') && k !== target) continue;   // 仲間とは入れ替われる
         prev.set(k, cur);

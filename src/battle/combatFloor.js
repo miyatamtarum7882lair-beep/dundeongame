@@ -124,6 +124,28 @@ export const floorMethods = {
     if (tile.kind === 'roulette') this.casinoSpin();
     if (tile.kind === 'lureMark') this.floorLureMark(tile);
     if (tile.kind === 'neon') this.neonStep(tile);
+    if (tile.kind === 'wake') this.wakeStep(tile);
+    if (tile.kind === 'fakeExit') this.fakeExitStep(tile);
+  },
+
+  // 夢魔の寝室：目覚めのしるし（鈴の音で、少しだけ意識が戻る）
+  wakeStep() {
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    this.fx({ type: 'ring', x: hb.x, y: hb.y - 20, r: 120, color: '#fff6c8', width: 6, alpha: 0.9, life: 0.8 });
+    this.fx({ type: 'burst', x: hb.x, y: this.head(hero).y, shapes: ['star', 'dot'], colors: ['#ffffff', '#fff6c8', '#9fe3ff'], count: 18, speed: [60, 170], size: [3, 7], life: 0.8 });
+    this.emit('se', { id: 'buffGain', gain: 1 });
+    this.exp.onWake?.();
+  },
+
+  // 偽の出口：「起きた……と思った？♡」
+  fakeExitStep() {
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    this.fx({ type: 'wash', color: '#d68cff', alpha: 0.45, mode: 'full', life: 1.2, inSec: 0.1 });
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: '起きた……と思った？♡', color: '#ff8fe0', size: 30, life: 1.8, wobble: 0.08 });
+    this.emit('se', { id: 'debuffDeepen' });
+    this.exp.onFakeExit?.();
   },
 
   // 繁華街のネオン看板：看板の子の部位に見とれて、その部位の耐性が少しのあいだ下がる。看板の下には、お金

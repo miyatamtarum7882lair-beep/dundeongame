@@ -20,6 +20,12 @@ export class FloorMap {
 
     // 床に接している壁だけを描く（奥の壁は描かない）
     this.edge = new Uint8Array(this.w * this.h);
+    this.computeEdges();
+  }
+
+  /** 床に接している壁の印（夢魔の寝室で、通路が移り変わったら描き直す） */
+  computeEdges() {
+    this.edge.fill(0);
     for (let y = 0; y < this.h; y++) {
       for (let x = 0; x < this.w; x++) {
         if (this.tiles[y * this.w + x] !== TILE.WALL) continue;

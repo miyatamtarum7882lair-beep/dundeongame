@@ -655,6 +655,10 @@ export const LOG_KINDS = {
     mark: '★', color: 'cyan', importance: 'major', se: null,
     text: '身代わりのお守りが、吸い上げを防いでくれた！'
   },
+  dreamShift: {
+    mark: '☾', color: 'pink', importance: 'minor', se: null,
+    text: '夢がゆらいだ……通路の形が変わった'
+  },
   neonGaze: {
     mark: '♡', color: 'pink', importance: 'minor', se: null,
     text: 'ネオン看板の{attr}に見とれた……{attr}の耐性 -{n}（{turns} ターン）。看板の下に、お金が落ちていた'

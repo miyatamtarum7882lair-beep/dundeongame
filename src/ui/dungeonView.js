@@ -44,6 +44,22 @@ const CITY = {
   neon: ['#ff5fd2', '#b46bff', '#ff8fe0', '#7f9cff', '#ffd36b'],
   dim: 'rgba(6, 0, 14, 0.55)'
 };
+// 夢魔の寝室（ステージ4）の色：ふかふかの絨毯、薄絹の通路、重いカーテン、雲のようなもや
+const DREAM = {
+  rugA: '#4a2a5c',
+  rugB: '#452657',
+  rugHeart: '#7a3f8f',
+  veilA: '#5a3a74',
+  veilB: '#53356c',
+  veilShine: 'rgba(255, 220, 255, 0.18)',
+  curtain: ['#7a2f6e', '#8c3a80', '#6a2660'],
+  curtainShade: '#4a1846',
+  tassel: '#ffd36b',
+  canopy: '#2a1030',
+  canopyLine: '#3a1842',
+  haze: ['rgba(255, 150, 230, 0.10)', 'rgba(200, 140, 255, 0.10)'],
+  dim: 'rgba(14, 0, 22, 0.55)'
+};
 // タイルごとに決まった乱数（毎フレーム同じ見た目にする）
 const hash = (x, y, k = 0) => {
   let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(k + 1, 83492791);
@@ -136,8 +152,92 @@ export class DungeonView {
 
   dim(g, x, y, meadow = false) {
     const T = this.B.tile.size;
-    g.fillStyle = meadow === 'city' ? CITY.dim : meadow ? MEADOW.dim : COLORS.dim;
+    g.fillStyle = meadow === 'dream' ? DREAM.dim : meadow === 'city' ? CITY.dim : meadow ? MEADOW.dim : COLORS.dim;
     g.fillRect(x * T, y * T, T, T);
+  }
+
+  // ---- 夢魔の寝室 ----
+  drawDreamFloor(g, x, y, deco, stairs, time) {
+    const T = this.B.tile.size;
+    const px = x * T;
+    const py = y * T;
+    if (deco === DECO.VEIL) {
+      // 薄絹の通路：ゆらめく光
+      g.fillStyle = (x + y) % 2 === 0 ? DREAM.veilA : DREAM.veilB;
+      g.fillRect(px, py, T, T);
+      g.fillStyle = DREAM.veilShine;
+      g.globalAlpha = 0.6 + 0.4 * Math.sin(time * 2 + x * 0.7 + y * 0.5);
+      g.fillRect(px, py + T * 0.3, T, 6);
+      g.globalAlpha = 1;
+    } else {
+      g.fillStyle = (x + y) % 2 === 0 ? DREAM.rugA : DREAM.rugB;
+      g.fillRect(px, py, T, T);
+      if ((x + y * 3) % 4 === 0) {
+        // 絨毯のハート
+        g.fillStyle = DREAM.rugHeart;
+        const cx = px + T / 2;
+        const cy = py + T / 2;
+        g.beginPath();
+        g.moveTo(cx, cy + 6);
+        g.bezierCurveTo(cx - 9, cy, cx - 6, cy - 8, cx, cy - 3);
+        g.bezierCurveTo(cx + 6, cy - 8, cx + 9, cy, cx, cy + 6);
+        g.fill();
+      }
+    }
+    if (stairs) this.drawDreamExit(g, px, py, time);
+  }
+
+  // 出口（本物も偽物も、同じに見える）：光の扉
+  drawDreamExit(g, px, py, time) {
+    const T = this.B.tile.size;
+    g.globalAlpha = 0.55 + 0.3 * Math.sin(time * 3);
+    g.fillStyle = '#fff6c8';
+    g.fillRect(px + 6, py + 6, T - 12, T - 12);
+    g.globalAlpha = 1;
+    for (let i = 0; i < STAIR_SHADES.length; i++) {
+      g.fillStyle = STAIR_SHADES[i];
+      g.fillRect(px + 8 + i * 3, py + 8 + i * 13, T - 16 - i * 6, 9);
+    }
+  }
+
+  // 壁：重いカーテン（手前）と、天蓋の布（奥）
+  drawDreamWall(g, x, y, face, time) {
+    const T = this.B.tile.size;
+    const px = x * T;
+    const py = y * T;
+    if (face) {
+      const sway = Math.sin(time * 1.2 + x * 0.8) * 2;
+      for (let i = 0; i < 4; i++) {
+        g.fillStyle = DREAM.curtain[(i + x) % 3];
+        g.fillRect(px + i * (T / 4) + sway * (i % 2 ? 1 : -1) * 0.5, py, T / 4 + 1, T);
+      }
+      g.fillStyle = DREAM.curtainShade;
+      g.fillRect(px, py + T - 6, T, 6);
+      g.fillStyle = DREAM.tassel;
+      if ((x % 3) === 0) g.fillRect(px + T / 2 - 2, py + T * 0.55, 4, 10);
+    } else this.drawDreamCanopy(g, x, y, false, time);
+  }
+
+  drawDreamCanopy(g, x, y, unseen, time = 0) {
+    const T = this.B.tile.size;
+    const px = x * T;
+    const py = y * T;
+    g.fillStyle = DREAM.canopy;
+    g.fillRect(px, py, T, T);
+    g.fillStyle = DREAM.canopyLine;
+    g.fillRect(px + ((y % 2) ? 0 : T / 2), py, 2, T);
+    // 雲のようなもや（ゆっくり流れる）
+    const k = hash(x, y, 60);
+    if (k < 0.35) {
+      g.fillStyle = DREAM.haze[Math.floor(k * 10) % 2];
+      g.beginPath();
+      g.arc(px + T / 2 + Math.sin(time * 0.5 + x) * 6, py + T / 2, T * (0.4 + k), 0, Math.PI * 2);
+      g.fill();
+    }
+    if (unseen) {
+      g.fillStyle = 'rgba(10, 0, 16, 0.45)';
+      g.fillRect(px, py, T, T);
+    }
   }
 
   // ---- 繁華街 ----
@@ -377,11 +477,13 @@ export class DungeonView {
 
     // 1. 床と階段（草原は、芝・小道・草むら・花畑）
     const city = map.dcfg?.layout === 'district';
+    const dream = map.dcfg?.layout === 'boudoir';
+    const fakes = dream ? new Set((exp.specialTiles ?? []).filter((t) => t.kind === 'fakeExit').map((t) => t.y * map.w + t.x)) : null;
     const meadow = map.stageId === 'meadow';
     const time = performance.now() / 1000;
-    const dimKind = city ? 'city' : meadow;
+    const dimKind = dream ? 'dream' : city ? 'city' : meadow;
     // 草原：歩けない所・まだ見ていない所・地図の外は、深い森の梢（黒くしない）。繁華街は、街の屋根
-    if (meadow || city) {
+    if (meadow || city || dream) {
       const fx0 = Math.floor(camX / T) - 1;
       const fy0 = Math.floor(camY / T) - 1;
       const fx1 = Math.ceil((camX + lw) / T) + 1;
@@ -391,7 +493,8 @@ export class DungeonView {
           const inside = x >= 0 && y >= 0 && x < map.w && y < map.h;
           const i = y * map.w + x;
           if (inside && map.explored[i] && (map.tiles[i] !== TILE.WALL || map.edge[i])) continue;
-          if (city) this.drawRooftop(g, x, y, !inside || !map.explored[i], time);
+          if (dream) this.drawDreamCanopy(g, x, y, !inside || !map.explored[i], time);
+          else if (city) this.drawRooftop(g, x, y, !inside || !map.explored[i], time);
           else this.drawDeepForest(g, x, y, !inside || !map.explored[i]);
         }
       }
@@ -402,7 +505,8 @@ export class DungeonView {
         if (!map.explored[i]) continue;
         const t = map.tiles[i];
         if (t === TILE.WALL) continue;
-        if (city) this.drawCityFloor(g, x, y, map.deco[i], t === TILE.STAIRS, time);
+        if (dream) this.drawDreamFloor(g, x, y, map.deco[i], t === TILE.STAIRS || fakes.has(i), time);
+        else if (city) this.drawCityFloor(g, x, y, map.deco[i], t === TILE.STAIRS, time);
         else if (meadow) this.drawMeadowFloor(g, x, y, map.deco[i], t === TILE.STAIRS);
         else this.drawFloor(g, x, y, t === TILE.STAIRS);
         if (!map.visible[i]) this.dim(g, x, y, dimKind);
@@ -426,7 +530,8 @@ export class DungeonView {
       for (let x = x0; x <= x1; x++) {
         const i = y * map.w + x;
         if (!map.explored[i] || map.tiles[i] !== TILE.WALL || !map.edge[i]) continue;
-        if (city) this.drawCityWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time);
+        if (dream) this.drawDreamWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time);
+        else if (city) this.drawCityWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time);
         else if (meadow) this.drawMeadowWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL);
         else this.drawWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL);
         if (!map.visible[i]) this.dim(g, x, y, dimKind);

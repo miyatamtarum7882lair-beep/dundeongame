@@ -10,7 +10,7 @@ import { stageDungeon, stageCfg } from '../data/stages.js';
 
 export const TILE = { WALL: 0, FLOOR: 1, STAIRS: 2 };
 // 地面の飾り（歩けるかどうかは変えない）。草原の小道・草むら・花畑。繁華街の道路・店の床・店の入り口
-export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, DOOR: 6 };
+export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, DOOR: 6, VEIL: 7 };   // VEIL：夢魔の寝室の、移り変わる通路（薄絹の道）
 
 const ATTR_KEYS = ['mouth', 'bust', 'hand', 'hip', 'foot'];
 
@@ -300,7 +300,8 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
       for (let x = room.x; x < room.x + room.w; x++) carve(x, y);
     }
   }
-  const halls = TC.layout === 'hall' || meadow ? 0 : ri(D.halls.min, D.halls.max);
+  const boudoir = D.layout === 'boudoir';   // 夢魔の寝室：部屋はそのまま、通路が 2 組あって入れ替わる
+  const halls = TC.layout === 'hall' || meadow || boudoir ? 0 : ri(D.halls.min, D.halls.max);
   for (let i = 0; i < D.rooms.attempts && rooms.filter((r) => r.hall).length < halls; i++) {
     const rw = ri(D.halls.minW, D.halls.maxW);
     const rh = ri(D.halls.minH, D.halls.maxH);
@@ -325,14 +326,22 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   }
 
   // 2. 通路でつなぐ（左から順に全部つなぎ、さらにループを作る）。通路は幅 cw マス
+  //    夢魔の寝室：通路は 2 組（どちらの組だけでも、全部の部屋がつながる）。ときどき、片方の組が消える
+  const roomMask = boudoir ? Uint8Array.from(tiles, (t) => (t === TILE.WALL ? 0 : 1)) : null;
+  const masks = boudoir ? [new Uint8Array(w * h), new Uint8Array(w * h)] : null;
+  let grp = 0;
+  const ccarve = (x, y) => {
+    if (!masks) return carve(x, y);
+    if (x > 0 && y > 0 && x < w - 1 && y < h - 1) masks[grp][y * w + x] = 1;
+  };
   const hLine = (x0, x1, y, cw) => {
     for (let dy = 0; dy < cw; dy++) {
-      for (let x = Math.min(x0, x1); x <= Math.max(x0, x1) + cw - 1; x++) carve(x, y + dy);
+      for (let x = Math.min(x0, x1); x <= Math.max(x0, x1) + cw - 1; x++) ccarve(x, y + dy);
     }
   };
   const vLine = (y0, y1, x, cw) => {
     for (let dx = 0; dx < cw; dx++) {
-      for (let y = Math.min(y0, y1); y <= Math.max(y0, y1) + cw - 1; y++) carve(x + dx, y);
+      for (let y = Math.min(y0, y1); y <= Math.max(y0, y1) + cw - 1; y++) ccarve(x + dx, y);
     }
   };
   const connect = (a, b) => {
@@ -350,7 +359,23 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   const order = meadow ? [] : [...rooms].sort((a, b) => centerOf(a).x - centerOf(b).x);
   for (let i = 1; i < order.length; i++) connect(order[i - 1], order[i]);
   const extra = meadow ? 0 : Math.floor(rooms.length * D.extraCorridorRate);
-  for (let i = 0; i < extra; i++) {
+  if (boudoir) {
+    // 組 1：ばらばらの順でつなぐ（組 0 とは違う道になる）
+    grp = 1;
+    const shuffled = [...rooms].sort(() => rnd() - 0.5);
+    for (let i = 1; i < shuffled.length; i++) connect(shuffled[i - 1], shuffled[i]);
+    for (let i = 0; i < extra; i++) {
+      grp = i % 2;
+      const a = rooms[ri(0, rooms.length - 1)];
+      const b = rooms[ri(0, rooms.length - 1)];
+      if (a !== b) connect(a, b);
+    }
+    for (let k = 0; k < tiles.length; k++) {
+      if (roomMask[k]) continue;
+      if (masks[0][k] || masks[1][k]) deco[k] = DECO.VEIL;
+      if (masks[0][k] || masks[1][k]) tiles[k] = TILE.FLOOR;   // 始めは、どちらの通路も開いている
+    }
+  } else for (let i = 0; i < extra; i++) {
     const a = rooms[ri(0, rooms.length - 1)];
     const b = rooms[ri(0, rooms.length - 1)];
     if (a !== b) connect(a, b);
@@ -458,12 +483,25 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
     }
   }
 
+  // 夢魔の寝室：目覚めのしるし（集めると出口が現れる）と、偽の出口。どちらも部屋の中に
+  if (boudoir && SC.wake) {
+    const taken3 = new Set(enemySpawns.map((s) => s.y * w + s.x));
+    const free = cells.filter((c) => !c.start && !taken3.has(c.y * w + c.x) && !(c.x === stairs.x && c.y === stairs.y) && c.d > 3);
+    const put = (kind, n) => {
+      for (let i = 0; i < n && free.length; i++) {
+        const c = free.splice(ri(0, free.length - 1), 1)[0];
+        specialTiles.push({ x: c.x, y: c.y, kind });
+      }
+    };
+    put('wake', ri(SC.wake.tiles.min, SC.wake.tiles.max));
+    put('fakeExit', ri(SC.fakeExit.min, SC.fakeExit.max));
+  }
   // 繁華街のネオン看板（敵のいない所だけ）
   if (dist0) {
     const taken2 = new Set(enemySpawns.map((s) => s.y * w + s.x));
     for (const t of dist0.neon) if (!taken2.has(t.y * w + t.x) && !(t.x === stairs.x && t.y === stairs.y) && dist[t.y * w + t.x] > 2) specialTiles.push(t);
   }
-  return { w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, toutSpots };
+  return { w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, toutSpots, shift: boudoir ? { masks, roomMask } : null };
 }
 
 // 回想部屋の模擬戦用：ひと部屋だけのアリーナ。主人公は中央寄りの左、敵は画面に収まる距離に二人ずつ並ぶ

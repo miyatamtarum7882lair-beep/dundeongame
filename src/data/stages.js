@@ -20,7 +20,12 @@ export const STAGES = [
     color: '#ff5fd2', bg: '#0a0614',
     unlockAfter: 'meadow'
   },
-  { id: 'stage4', no: 4, name: '？？？', short: '？？？', desc: '準備中', color: '#e3b69f', bg: '#06050c', planned: true, unlockAfter: 'district' }
+  {
+    id: 'boudoir', no: 4, name: '夢魔の寝室', short: '寝室',
+    desc: '夢のいちばん深いところ。通路は移ろい、偽の出口が誘う。目覚めのしるしを集めて、目を覚まそう',
+    color: '#d68cff', bg: '#12061a',
+    unlockAfter: 'district'
+  }
 ];
 
 export const STAGES_BY_ID = Object.fromEntries(STAGES.map((s) => [s.id, s]));
@@ -60,8 +65,12 @@ export function spawnWeightsFor(persistent, B, stageId) {
       out[sp] = st[sp];
       continue;
     }
-    const w = base[sp] ?? B.dungeon.defaultSpawnWeight ?? 1;
-    out[sp] = favored.has(sp) ? w * bias.mul : w;
+    let w = base[sp] ?? B.dungeon.defaultSpawnWeight ?? 1;
+    if (favored.has(sp)) w *= bias.mul;
+    // 夢魔の寝室：負け癖が深い子ほど「甘い思い出」として出てくる
+    const mem = B.stages?.[stageId]?.memoryBias;
+    if (mem) w *= 1 + mem * (persistent?.debuffs?.loseHabit?.byRace?.[sp] ?? 0);
+    out[sp] = w;
   }
   return out;
 }
