@@ -59,6 +59,7 @@ export const teachMethods = {
 
   // 負け癖が上がった（どこから上がっても）：まわりの子より低ければ、追いつくように、もう1段上がることがある
   teachOnLog(kind, params) {
+    if (!(this.B.teach.loseCatchUpChance > 0)) return;   // 負け癖は、手を出した子だけが上がる（追いつきはしない）
     if (kind !== 'loseHabitUp' || this.teachCatching) return;
     const T = this.B.teach;
     const raceId = this.exp.units.find((u) => u.kind === 'enemy' && u.name === params?.name)?.speciesId
@@ -100,7 +101,7 @@ export const teachMethods = {
     apprenticeTaught(this, junior, k);   // 見習いサキュバスは、教わるほど自信がつく
     const byRace = this.p.debuffs.loseHabit.byRace;
     const sj = byRace[junior.speciesId] ?? 0;
-    if (sj < (byRace[senior.speciesId] ?? 0) && sj < this.B.habit.loseMax && Math.random() < loseChance) {
+    if (loseChance > 0 && sj < (byRace[senior.speciesId] ?? 0) && sj < this.B.habit.loseMax && Math.random() < loseChance) {
       this.teachCatching = true;
       try {
         byRace[junior.speciesId] = sj + 1;
@@ -155,7 +156,7 @@ export const teachMethods = {
     const hs = this.head(senior);
     const hj = this.head(junior);
     this.fx({ type: 'flow', from: hs, to: hj, shapes: ['heart', 'star'], colors: [ts.main, '#ffd36b'], count: 12, size: [4, 7], life: 0.9, glow: true });
-    this.fx({ type: 'callout', x: (hs.x + hj.x) / 2, y: Math.min(hs.y, hj.y) - 150, text: `${senior.name}が、${junior.name}に教えている……♡`, color: '#ffd36b', size: 16, life: 1.8, rise: 8 });
+    this.fx({ type: 'callout', x: (hs.x + hj.x) / 2, y: Math.max(hs.y, hj.y) + 150, text: `${senior.name}が、${junior.name}に教えている……♡`, color: '#ffd36b', size: 16, life: 1.8, rise: 8 });
     this.speak(senior, pick(TEACH_RUB));
     this.later(0.9, () => { if (this.exp.units.includes(junior)) this.speak(junior, pick(LEARN_RUB)); });
     this.emit('log', 'teachRub', { a: senior.name, b: junior.name });
@@ -220,7 +221,7 @@ export const teachMethods = {
     this.fx({ type: 'flow', delay: 0.35, from: hbb, to: ha, shapes: ['heart', 'dot', 'heartLine'], colors: ['#ffd36b', tb.main, '#fff3c4'], count: 16, size: [4, 8], life: 0.9, glow: true });
     this.fx({ type: 'ring', delay: 0.5, x: mid.x, y: mid.y + 10, r: 70, color: '#ffd36b', width: 4, alpha: 0.8, life: 0.7 });
     this.fx({ type: 'hearts', delay: 0.5, x: mid.x, y: mid.y, count: 10, size: 1.0 });
-    this.fx({ type: 'callout', delay: 0.6, x: mid.x, y: mid.y - 160, text: `経験値を分け合っている♡　EXP +${Math.round(toA + toB)}`, color: '#ffd36b', size: 20, life: 1.8, rise: 10, wobble: 0.06 });
+    this.fx({ type: 'callout', delay: 0.6, x: mid.x, y: mid.y + 108, text: `経験値を分け合っている♡　EXP +${Math.round(toA + toB)}`, color: '#ffd36b', size: 20, life: 1.8, rise: 10, wobble: 0.06 });
     this.speak(S.n % 2 ? a : b, pick(SHARE_LINES));
     this.emit('se', { id: 'heartPop', gain: 0.8 });
     if (S.n === 1) this.emit('log', 'afterRubShare', { a: a.name, b: b.name });

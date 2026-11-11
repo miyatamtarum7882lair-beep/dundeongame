@@ -22,7 +22,7 @@ function setup(specs = [['kitten', 6, 5]]) {
     stepToward: () => false
   };
   const save = createDefaultSave();
-  Object.assign(save.currentRun.hero, { level: 20, hpLevel: 20 });
+  Object.assign(save.currentRun.hero, { level: 1000, hpLevel: 1000 });
   const combat = new Combat(B, save, exp);
   const logs = [];
   combat.on('log', (kind, params) => logs.push({ kind, ...params }));
@@ -51,7 +51,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   const hs = combat.hs;
   const maxHp = hs.maxHp;
   combat.drainHeroExp(3);
-  assert.ok(hs.level < 20);
+  assert.ok(hs.level < 1000);
   assert.equal(hs.maxHp, maxHp);
 }
 
@@ -82,7 +82,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.ok(pops[0].size >= 30, '大きめ');
 }
 
-// 敵どうしの絆：durationSec 秒で、能力上昇 → 負け癖の共有 → 完遂（ユナイト攻撃が使える）
+// 敵どうしの絆：durationSec 秒で、能力上昇 → 部位の技の強化（負け癖は共有しない） → 完遂（ユナイト攻撃が使える）
 {
   const { combat, save, enemies, logs } = setup([['kitten', 9, 5], ['mikuGirl', 10, 5]]);
   const [a, b] = enemies;
@@ -92,8 +92,8 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   for (let t = 0; t < B.pairBond.stages[0] + 0.5; t += 0.5) combat.bonds.update(0.5);
   assert.ok(a.level >= 1 + B.pairBond.levelGain, '能力上昇（見せつけの吸収で、さらに上がることもある）');
   for (let t = 0; t < 10; t += 0.5) combat.bonds.update(0.5);
-  assert.equal(save.persistent.debuffs.loseHabit.byRace.mikuGirl, 3, '負け癖の共有');
-  assert.ok(logs.some((l) => l.kind === 'pairShareHabit'));
+  assert.ok(!(save.persistent.debuffs.loseHabit.byRace.mikuGirl > 0), '負け癖は共有しない（手を出された子だけにつく）');
+  assert.ok(logs.some((l) => l.kind === 'pairStage2'));
   for (let t = 0; t < 12; t += 0.5) combat.bonds.update(0.5);
   assert.equal(a.bondPartner, b);
   assert.equal(b.bondPartner, a);
@@ -195,12 +195,13 @@ assert.equal(uniteNameOf(rubAttrsOf('demonicChinaGirl', 'kitten')).includes('サ
   // 部位ごとの名前
   const names = ['mouth', 'hand', 'hip', 'foot'].map((a) => eco.forceGift(enemies[0], a).name);
   assert.deepEqual(names, ['グラマーバニーさんの刻印', 'グラマーバニーさんの手袋', 'グラマーバニーさんのパンツ', 'グラマーバニーさんの靴下']);
-  // 商人ちゃんに、お金か経験値で外してもらう
+  // 行商ちゃんに、お金で外してもらう（経験値払いは無い）
   save.currentRun.gold = 0;
-  assert.equal(eco.removeGift('bust', 'gold').ok, false);
+  assert.equal(eco.removeGift('bust').ok, false);
+  save.currentRun.gold = 9999;
   const lv = combat.hs.level;
-  assert.equal(eco.removeGift('bust', 'exp').ok, true, '経験値払い');
-  assert.ok(combat.hs.level < lv || combat.hs.exp >= 0);
+  assert.equal(eco.removeGift('bust').ok, true);
+  assert.equal(combat.hs.level, lv, 'レベルは吸われない');
   assert.equal(p.equipment.slots.bust, null);
 }
 {
@@ -214,10 +215,11 @@ assert.equal(uniteNameOf(rubAttrsOf('demonicChinaGirl', 'kitten')).includes('サ
   for (let i = 0; i < plate.maxDur; i++) eco.wearGear([{ attr: 'bust', unit: enemies[0] }]);
   assert.equal(save.persistent.equipment.slots.bust, null, '溶かされて無くなる');
   assert.ok(logs.some((l) => l.kind === 'gearMelted'));
-  // 堕ち度が上がるほど値上がり、負け癖を差し出すと半額
+  // 行商ちゃんは味方：堕ち度が上がっても値上がりしない
   const base = eco.price(100);
-  eco.dealLoseHabit('kitten');
-  assert.equal(eco.price(100), Math.round(base * B.merchant.dealDiscount));
+  save.persistent.corruptionShift = 400;
+  assert.equal(eco.price(100), base);
+  assert.ok(typeof eco.dealLoseHabit === 'undefined', '負け癖の取引は無い');
   // アイテム
   eco.buyItem('manaVial', 'gold');
   combat.hs.mp = 0;

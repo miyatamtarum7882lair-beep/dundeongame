@@ -757,7 +757,7 @@ export const enemyMethods = {
   // カウントダウンの中断。成功すればカウントが止まり、永続段階の回復も進む
   rollInterrupt(e) {
     const c = this.B.interrupt;
-    const chance = clamp(c.base + (this.hs.level - e.level) * c.perLevel - this.conditions.value('submission') * 0.03, c.min, c.max);
+    const chance = clamp(c.base + (1 - e.level) * c.perLevel - this.conditions.value('submission') * 0.03, c.min, c.max);   // 主人公のレベルは見ない
     const ok = Math.random() < chance;
     this.emit('log', ok ? 'countInterrupted' : 'countNotInterrupted', { name: e.name });
     if (ok) this.handleEvents(this.conditions.recordResist('submission'), e, 'countdown');
@@ -885,7 +885,7 @@ export const enemyMethods = {
   rollContest(e) {
     const { B, hs } = this;
     const c = B.contest;
-    let chance = c.base + (hs.level - e.level) * c.perLevel;
+    let chance = c.base + (1 - e.level) * c.perLevel;   // 主人公のレベルは見ない
     if (this.conditions.has('offBalance')) chance -= c.offBalancePenalty;
     chance -= this.conditions.value('hipPressure') * c.perGauge;
     const win = Math.random() < clamp(chance, c.min, c.max);

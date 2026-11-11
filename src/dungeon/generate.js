@@ -9,8 +9,93 @@ import { floorThemeSpecies, floorThemePairs } from '../data/floorThemes.js';
 import { stageDungeon, stageCfg } from '../data/stages.js';
 
 export const TILE = { WALL: 0, FLOOR: 1, STAIRS: 2 };
-// 地面の飾り（歩けるかどうかは変えない）。草原の小道・草むら・花畑
-export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3 };
+// 地面の飾り（歩けるかどうかは変えない）。草原の小道・草むら・花畑。繁華街の道路・店の床・店の入り口
+export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, DOOR: 6 };
+
+const ATTR_KEYS = ['mouth', 'bust', 'hand', 'hip', 'foot'];
+
+/**
+ * 繁華街：碁盤の目の大通り（幅 roadWidth）と、ところどころの路地。区画の中に建物（夜の店）があり、入り口で道とつながる
+ * 部屋は、店（shop）と道の区切り（street・交差点は cross）。客引きの立つ場所（店の入り口の前）・ネオン看板のマスも決める
+ */
+function buildDistrict({ w, h, D, SC, tiles, deco, rnd, ri }) {
+  const rooms = [];
+  const RW = D.roadWidth;
+  const inside = (x, y) => x > 0 && y > 0 && x < w - 1 && y < h - 1;
+  const carve = (x, y, d) => {
+    if (!inside(x, y)) return;
+    tiles[y * w + x] = TILE.FLOOR;
+    deco[y * w + x] = d;
+  };
+  // 1. 大通り
+  const xs = [];
+  for (let x = 2; x + RW < w - 1; x += D.blockW) xs.push(x);
+  const ys = [];
+  for (let y = 2; y + RW < h - 1; y += D.blockH) ys.push(y);
+  const lastX = xs.at(-1);
+  const lastY = ys.at(-1);
+  for (const y0 of ys) for (let y = y0; y < y0 + RW; y++) for (let x = xs[0]; x < lastX + RW; x++) carve(x, y, DECO.ROAD);
+  for (const x0 of xs) for (let x = x0; x < x0 + RW; x++) for (let y = ys[0]; y < lastY + RW; y++) carve(x, y, DECO.ROAD);
+  // 交差点と、道の区切り（敵を置く場所・始まりの場所）
+  for (const x0 of xs) for (const y0 of ys) rooms.push({ x: x0, y: y0, w: RW, h: RW, cx: x0 + 1, cy: y0 + 1, street: true, cross: true });
+  for (let i = 0; i + 1 < xs.length; i++) for (const y0 of ys) rooms.push({ x: xs[i] + RW, y: y0, w: xs[i + 1] - xs[i] - RW, h: RW, street: true });
+  for (let j = 0; j + 1 < ys.length; j++) for (const x0 of xs) rooms.push({ x: x0, y: ys[j] + RW, w: RW, h: ys[j + 1] - ys[j] - RW, street: true });
+  // 2. 区画ごとに、夜の店（建物の中）と路地
+  const touts = [];
+  for (let i = 0; i + 1 < xs.length; i++) {
+    for (let j = 0; j + 1 < ys.length; j++) {
+      const bx0 = xs[i] + RW;
+      const bx1 = xs[i + 1] - 1;
+      const by0 = ys[j] + RW;
+      const by1 = ys[j + 1] - 1;
+      // 路地：区画をまっすぐ横切る（幅 2）
+      if (rnd() < D.alleyChance) {
+        if (rnd() < 0.5) {
+          const ax = ri(bx0 + 2, Math.max(bx0 + 2, bx1 - 3));
+          for (let y = by0; y <= by1; y++) { carve(ax, y, DECO.ROAD); carve(ax + 1, y, DECO.ROAD); }
+          rooms.push({ x: ax, y: by0, w: 2, h: by1 - by0 + 1, street: true, alley: true });
+        } else {
+          const ay = ri(by0 + 2, Math.max(by0 + 2, by1 - 3));
+          for (let x = bx0; x <= bx1; x++) { carve(x, ay, DECO.ROAD); carve(x, ay + 1, DECO.ROAD); }
+          rooms.push({ x: bx0, y: ay, w: bx1 - bx0 + 1, h: 2, street: true, alley: true });
+        }
+        continue;
+      }
+      if (rnd() >= D.shopChance) continue;
+      // 店：区画の内側に 1 マスの外壁を残して、床を張る
+      const sw = Math.max(5, bx1 - bx0 + 1 - 2 - ri(0, 3));
+      const sh = Math.max(4, by1 - by0 + 1 - 2 - ri(0, 2));
+      const sx = bx0 + 1 + ri(0, Math.max(0, bx1 - bx0 + 1 - 2 - sw));
+      const sy = by0 + 1 + ri(0, Math.max(0, by1 - by0 + 1 - 2 - sh));
+      for (let y = sy; y < sy + sh; y++) for (let x = sx; x < sx + sw; x++) carve(x, y, DECO.SHOP);
+      // 入り口：上下左右の道のどれかへ、壁を抜く（幅 2）
+      const side = ri(0, 3);
+      let door;
+      let front;
+      if (side === 0) { const x = ri(sx, sx + sw - 2); for (let y = by0 - 0; y < sy; y++) { carve(x, y, DECO.DOOR); carve(x + 1, y, DECO.DOOR); } door = { x, y: by0 }; front = { x, y: by0 - 1 }; }
+      else if (side === 1) { const x = ri(sx, sx + sw - 2); for (let y = sy + sh; y <= by1; y++) { carve(x, y, DECO.DOOR); carve(x + 1, y, DECO.DOOR); } door = { x, y: by1 }; front = { x, y: by1 + 1 }; }
+      else if (side === 2) { const y = ri(sy, sy + sh - 2); for (let x = bx0; x < sx; x++) { carve(x, y, DECO.DOOR); carve(x, y + 1, DECO.DOOR); } door = { x: bx0, y }; front = { x: bx0 - 1, y }; }
+      else { const y = ri(sy, sy + sh - 2); for (let x = sx + sw; x <= bx1; x++) { carve(x, y, DECO.DOOR); carve(x, y + 1, DECO.DOOR); } door = { x: bx1, y }; front = { x: bx1 + 1, y }; }
+      const room = { x: sx, y: sy, w: sw, h: sh, cx: sx + Math.floor(sw / 2), cy: sy + Math.floor(sh / 2), shop: true, door, front, id: rooms.length };
+      rooms.push(room);
+      touts.push(room);
+    }
+  }
+  // 3. ネオン看板：建物の壁に面した道のマス
+  const N = SC.neon;
+  const neon = [];
+  if (N) {
+    const wallNear = (x, y) => [[0, -1], [0, 1], [-1, 0], [1, 0]].some(([dx, dy]) => tiles[(y + dy) * w + x + dx] === TILE.WALL);
+    const cand = [];
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) if (deco[y * w + x] === DECO.ROAD && wallNear(x, y)) cand.push({ x, y });
+    const n = ri(N.min, N.max);
+    for (let k = 0; k < n && cand.length; k++) {
+      const c = cand.splice(ri(0, cand.length - 1), 1)[0];
+      neon.push({ x: c.x, y: c.y, kind: 'neon', attr: ATTR_KEYS[ri(0, ATTR_KEYS.length - 1)] });
+    }
+  }
+  return { rooms, shops: touts, neon };
+}
 
 /**
  * 草原：楕円の野原を森の中に置き、曲がりくねった土の小道でつなぐ。野原にはぽつんと木が立ち、草むらと花畑がある
@@ -179,9 +264,9 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   const SD = stageDungeon(B, stageId);
   const SC = stageCfg(B, stageId);
   const TC0 = theme ? B.floorThemes.themes[theme.id] ?? {} : {};
-  // 草原では、地形を変える特別な階（大広間・回廊）の地形は使わない
-  const TC = SD.layout === 'meadow' && TC0.layout ? { ...TC0, layout: null } : TC0;
-  const D = TC.dungeon ? { ...SD, ...TC.dungeon, ...(SD.layout === 'meadow' ? { layout: 'meadow' } : {}) } : SD;
+  // 草原・繁華街では、地形を変える特別な階（大広間・回廊）の地形は使わない
+  const TC = SD.layout && TC0.layout ? { ...TC0, layout: null } : TC0;
+  const D = TC.dungeon ? { ...SD, ...TC.dungeon, ...(SD.layout ? { layout: SD.layout } : {}) } : SD;
   // 出てよい子だけ（ほかは出現率 0）
   const allowed = floorThemeSpecies(theme);
   if (allowed?.length) {
@@ -201,8 +286,13 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
 
   // 1. 部屋を置く。先に大広間、そのあと普通の部屋（草原は、野原と小道）
   const rooms = [];
-  const meadow = D.layout === 'meadow';
-  if (meadow) rooms.push(...buildMeadow({ w, h, D, SC, tiles, deco, rnd, ri }));
+  const district = D.layout === 'district';
+  const meadow = D.layout === 'meadow' || district;   // 繁華街も、部屋と通路の作りは使わない
+  let dist0 = null;
+  if (district) {
+    dist0 = buildDistrict({ w, h, D, SC, tiles, deco, rnd, ri });
+    rooms.push(...dist0.rooms);
+  } else if (meadow) rooms.push(...buildMeadow({ w, h, D, SC, tiles, deco, rnd, ri }));
   if (TC.layout === 'hall') {
     const room = { x: 4, y: 4, w: Math.min(w - 8, TC.hallW ?? 40), h: Math.min(h - 8, TC.hallH ?? 26), hall: true };
     rooms.push(room);
@@ -268,8 +358,8 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
 
   // 3. 開始位置と階段
   const walkable = (x, y) => x >= 0 && y >= 0 && x < w && y < h && tiles[y * w + x] !== TILE.WALL;
-  // 草原は、つながっている野原の真ん中から始める
-  const startRooms = meadow ? rooms.filter((r) => tiles[r.cy * w + r.cx] !== TILE.WALL) : rooms;
+  // 草原は、つながっている野原の真ん中から始める。繁華街は、交差点から
+  const startRooms = district ? rooms.filter((r) => r.cross) : meadow ? rooms.filter((r) => tiles[r.cy * w + r.cx] !== TILE.WALL) : rooms;
   const startRoom = startRooms[ri(0, startRooms.length - 1)];
   const start = meadow ? { x: startRoom.cx, y: startRoom.cy } : centerOf(startRoom);
   const dist = bfsDistances(w, h, walkable, start.x, start.y);
@@ -294,8 +384,18 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   deco[stairs.y * w + stairs.x] = DECO.NONE;
 
   // 4. 敵の初期位置（開始位置から離れた、部屋の中）。数体ずつの群れで置く
+  // 繁華街：客引きの立つ場所（店の入り口の前）は空けておく
+  const toutSpots = [];
+  if (district && SC.touts) {
+    const shops = dist0.shops.filter((r) => dist[r.front.y * w + r.front.x] >= D.enemyMinDistance && tiles[r.front.y * w + r.front.x] !== TILE.WALL);
+    const n = Math.min(shops.length, ri(SC.touts.min, SC.touts.max));
+    for (let k = 0; k < n; k++) {
+      const r = shops.splice(ri(0, shops.length - 1), 1)[0];
+      toutSpots.push({ x: r.front.x, y: r.front.y, shop: r.id });
+    }
+  }
   const spawnPool = cells.filter(
-    (c) => !c.start && c.d >= D.enemyMinDistance && !(c.x === stairs.x && c.y === stairs.y)
+    (c) => !c.start && c.d >= D.enemyMinDistance && !(c.x === stairs.x && c.y === stairs.y) && !toutSpots.some((t) => t.x === c.x && t.y === c.y)
   );
   const perFloor = D.enemiesPerFloor;
   const deeper = (Math.min(Math.max(1, floor), D.floorsPerDungeon) - 1) * (perFloor.perFloor ?? 0);
@@ -358,7 +458,12 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
     }
   }
 
-  return { w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D };
+  // 繁華街のネオン看板（敵のいない所だけ）
+  if (dist0) {
+    const taken2 = new Set(enemySpawns.map((s) => s.y * w + s.x));
+    for (const t of dist0.neon) if (!taken2.has(t.y * w + t.x) && !(t.x === stairs.x && t.y === stairs.y) && dist[t.y * w + t.x] > 2) specialTiles.push(t);
+  }
+  return { w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, toutSpots };
 }
 
 // 回想部屋の模擬戦用：ひと部屋だけのアリーナ。主人公は中央寄りの左、敵は画面に収まる距離に二人ずつ並ぶ

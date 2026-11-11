@@ -1,6 +1,7 @@
 // File: src/core/storage.js
 import { saveSchema, SAVE_VERSION, createDefaultSave, newRunHero } from '../data/saveSchema.js';
 import { B } from '../data/balance.js';
+import { heroStartLevel } from '../battle/heroBonus.js';
 import { migratePerkIds } from '../battle/enemyPerks.js';
 import { ENEMIES } from '../data/enemies.js';
 import { RACE_ABILITIES, isAbilityAvailable } from '../data/raceAbilities.js';
@@ -195,29 +196,24 @@ export function flushSave(save) {
   return saveNow(save);
 }
 
-// 新しいランの開始時に呼ぶ
-// 冒険の終わり（敗北・クリア）。主人公のレベル・経験値・最大HP/MP・所持金は引き継ぐ（吸われた分はそのまま）。
+// 冒険の終わり（敗北・クリア・撤退）。夢魔の夢：拠点に戻ると、勇者は毎回同じレベル（勇者の力の解放で上がる）に戻る。
+// 所持金は 0 から（余ったお金は、終わるときに雪辱ポイントに換えてある）。拾った武器も、その冒険だけ。
 // 敵の種族レベルは戻る（累計で吸った経験値・負け癖・記憶などは残る）
 export function resetRun(save) {
-  const prev = save.currentRun;
   save.currentRun = structuredClone(saveSchema.currentRun);
-  if (prev?.hero && Number.isFinite(prev.hero.level)) {
-    const hero = save.currentRun.hero;
-    hero.level = prev.hero.level;
-    hero.exp = prev.hero.exp ?? 0;
-    hero.hpLevel = prev.hero.hpLevel ?? prev.hero.level;
-    hero.maxHp = prev.hero.maxHp;
-    hero.maxMp = Math.max(1, prev.hero.maxMp - (prev.hero.tempMaxMp ?? 0));   // 夢の上乗せは、その冒険だけ
-    hero.weapon = prev.hero.weapon ?? hero.weapon;
-    hero.upMp = prev.hero.upMp ?? 0;   // 反映済みの拠点の強化（二重に足さない）
-    hero.upHp = prev.hero.upHp ?? 0;
-    hero.hp = hero.maxHp;
-    hero.mp = hero.maxMp;
-    save.currentRun.gold = prev.gold ?? 0;
-  } else {
-    save.currentRun.hero = newRunHero(save.persistent, B.battle.levelUp);
-  }
+  save.currentRun.hero = newRunHero(save.persistent, B.battle.levelUp, heroStartLevel(save.persistent, B));
+  save.currentRun.gold = 0;
   save.persistent.enemyLevels = {};
+  // 部位の装備（拾った物）は、その冒険だけ。敵からの贈り物（呪い）は着けたまま
+  const eq = save.persistent.equipment;
+  if (eq?.slots) for (const k of Object.keys(eq.slots)) if (eq.slots[k]?.kind === 'gear') eq.slots[k] = null;
+  if (eq?.bag) eq.bag = eq.bag.filter((it) => it?.kind !== 'gear');
+}
+
+/** ダンジョンに入る：夢の中の勇者を、最初の姿に戻す（レベル・HP・MP・武器） */
+export function freshDreamHero(save) {
+  save.currentRun.hero = newRunHero(save.persistent, B.battle.levelUp, heroStartLevel(save.persistent, B));
+  return save.currentRun.hero;
 }
 
 // バックアップ用

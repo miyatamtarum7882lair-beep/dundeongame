@@ -7,7 +7,10 @@ import { getCharmPointsForAttr, getCharmPoints, setCharmPoints, resetCharmPoint 
 import { DEFEAT_SKILLS } from './data/defeatSkills.js';
 import { SKILL_DEFS as SKILL_DEFS_DEBUG } from './data/skills.js';
 import { expNeeded } from './battle/damage.js';
-import { loadSave, saveNow, scheduleSave, flushSave, saveCharmPointsNow } from './core/storage.js';
+import { loadSave, saveNow, scheduleSave, flushSave, saveCharmPointsNow, freshDreamHero } from './core/storage.js';
+import { openPickupView } from './ui/pickupView.js';
+import { openToutView } from './ui/toutView.js';
+import { pickupInfo } from './battle/pickups.js';
 import { createLayers, fitLayers, beginFrame, clientToLogical } from './core/renderScale.js';
 import { GameClock } from './core/timer.js';
 import { Input } from './core/input.js';
@@ -35,7 +38,7 @@ import { openTitleDebugPanel } from './ui/titleDebugPanel.js';
 import { Exploration } from './dungeon/exploration.js';
 import { DungeonView } from './ui/dungeonView.js';
 import { drawMinimap } from './ui/minimap.js';
-import { drawExploreHud } from './ui/exploreHud.js';
+import { WEAPON_BUTTON, drawExploreHud } from './ui/exploreHud.js';
 import { getPortrait, initPortraitLoader, preloadPortrait, importPortrait } from './ui/portraitLoader.js';
 import { BoundCharmView } from './ui/boundCharmView.js';
 import { openCharmPointEditor } from './ui/charmPointEditor.js';
@@ -52,7 +55,7 @@ import { drawPartyPanel } from './ui/partyPanel.js';
 import { DensityGauge } from './ui/densityGauge.js';
 import { STAGES, stageOf } from './data/stages.js';
 import { openRunSkillView } from './ui/runSkillView.js';
-import { magicOf } from './battle/heroBonus.js';
+import { RUN_SKILLS_BY_ID } from './data/runSkills.js';
 import { drawDebuffPanel, markDebuffDeepen, markDebuffFire, debuffPanelWidth } from './ui/debuffPanel.js';
 import { buildStatusEntries, drawStatusPanel, drawStatusTooltip } from './ui/statusPanel.js';
 import { SkillHud } from './ui/skillHud.js';
@@ -125,7 +128,6 @@ mouseHud = new MouseHud({
     items: () => openMenu('bag'),
     wait: () => pushExploreAction({ action: 'wait', source: 'pointer' }),
     guard: () => pushExploreAction({ action: 'guard', source: 'pointer' }),
-    magic: () => pushExploreAction({ action: 'magic', source: 'pointer' }),
     weapon: () => pushExploreAction({ action: 'weaponSwitch', source: 'pointer' }),
     interact: () => pushExploreAction({ action: 'interact', source: 'pointer' }),
     log: () => floatLog.toggleHistory(),
@@ -615,7 +617,7 @@ combat.on('drainPulse', ({ strength = 1, delay = 0 }) =>
 const pendingExpPopups = new Map();
 // 大きさの基準：主人公が次のレベルに上がるのに必要な経験値 × bigRatio で最大
 function expPopupRef() {
-  return Math.max(1, expNeeded(combat.hs.level, B) * B.expPopup.bigRatio);
+  return Math.max(1, (B.battle.exp.ref ?? expNeeded(combat.hs.level, B)) * B.expPopup.bigRatio);
 }
 combat.on('enemyExperience', ({ enemy, amount }) => {
   const cur = pendingExpPopups.get(enemy);
@@ -640,6 +642,7 @@ let lastExpDrainSe = -Infinity;
 let lastSquishSe = -Infinity;
 combat.on('heroExpDrained', (info) => {
   levelHud.onDrain(info, combat.hs);
+  if (info.quiet && !info.levelsLost) return;   // 見とれている間は、音を立てずに、じーっと減っていく
   // 経験値を吸われるたびに「ぐにっ、ぐにっ」
   if (performance.now() / 1000 - lastSquishSe >= B.audio.squishIntervalSec) {
     lastSquishSe = performance.now() / 1000;
@@ -807,8 +810,63 @@ exploration.on('unitStep', (unit) => {
   lastEnemyStep = clock.time;
   audio.playSE('heelStep', { ...spatialAudioOptions(unit.tx, unit.ty), params: { alt: unit.tx % 2 === 0 } });
 });
+exploration.on('fallDecay', (info) => floatLog.pushKind('fallDecay', info));
 exploration.on('magicFail', (why) => {
   floatLog.push({ text: why, color: 'white', mark: '✦', key: 'magicFail' });
+});
+// 床に落ちている物
+exploration.on('pickupGold', () => audio.playSE('coinTribute'));
+let pickupView = null;
+exploration.on('pickupEquip', (pk) => {
+  if (pickupView) return;
+  clock.pause('pickup');
+  audio.playSE('skillEvolve');
+  pickupView = openPickupView({
+    B, info: pickupInfo(pk, save, B), rare: pk.kind === 'weapon',
+    onChoose: (choice) => {
+      pickupView = null;
+      clock.resume('pickup');
+      const res = exploration.resolvePickup(pk, choice);
+      if (res.message) floatLog.push({ text: res.message, color: 'gold', mark: '◆', importance: 'major' });
+      if (res.ok) audio.playSE('buffGain');
+      scheduleSave(save);
+    }
+  });
+});
+// 繁華街：客引き・夜
+let toutView = null;
+exploration.on('toutInvite', (u) => {
+  if (toutView) return;
+  clock.pause('tout');
+  audio.playSE('heartPop');
+  toutView = openToutView({
+    B, name: u.name, color: combat.theme(u).main, refuseMp: B.stages.district.touts.refuseMp,
+    onChoose: (choice) => {
+      toutView = null;
+      clock.resume('tout');
+      exploration.resolveTout(u, choice);
+      audio.playSE(choice === 'follow' ? 'debuffDeepen' : 'tick');
+      scheduleSave(save);
+    }
+  });
+});
+exploration.on('nightFall', ({ levelAdd }) => {
+  skillHud.show({ key: 'nightFall', title: '夜になった', sub: `ネオンが灯り、街の出口が開いた。街の子たちが元気になる（Lv +${levelAdd}）`, color: '#b46bff', holdSec: 3.6 });
+  floatLog.push({ text: '夜になった……出口が開いた（地図に印）。街の子たちは、夜のほうが元気', color: 'pink', mark: '☾', importance: 'major' });
+  audio.playSE('ultimateCharge');
+});
+// 冒険が終わった：余ったお金を雪辱ポイントに
+exploration.on('goldCashOut', ({ gold, rp }) => {
+  floatLog.push({ text: `余ったお金 ${gold}G を、雪辱ポイント ${rp} に換えた`, color: 'cyan', mark: '▲', importance: 'major' });
+});
+// 敗北：夢魔の夢に囚われる
+exploration.on('dreamCaptured', () => {
+  floatLog.push({ text: '勇者は夢魔の夢に囚われた……この夢の中で、一生を過ごすことになる。――そして、また夢の入り口で目を覚ます', color: 'pink', mark: '♥', importance: 'major' });
+});
+// 左上のアイテムの枠から使った
+exploration.on('itemUsed', (res) => {
+  if (res?.message) floatLog.push({ text: res.message, color: res.ok ? 'cyan' : 'white', mark: '◇', key: 'itemUsed' });
+  scheduleSave(save);
 });
 // 敵を何体か倒した：その冒険だけの技能を選ぶ（選ぶまで時間は止まる）
 let runSkillView = null;
@@ -989,6 +1047,9 @@ function showBaseCamp() {
       delete save.persistent.dreamEnemyLevels;
       save.currentRun.seed = (Math.random() * 0xffffffff) >>> 0;   // 入るたびに、違う形・違う敵
       save.currentRun.floor = 1;   // ダンジョンは毎回 1 階から
+      // 夢魔の夢：入るたびに、勇者は同じレベル（勇者の力の解放で上がる）・素の剣から
+      freshDreamHero(save);
+      save.currentRun.gold = 0;   // 所持金は 0 から（床に落ちているのを拾う）
       combat.eco.applyBaseStats();   // 拠点で強化した最大MP・最大HP
       // ダンジョンに入るときは、HP と MP を全回復
       save.currentRun.hero.hp = save.currentRun.hero.maxHp;
@@ -1007,6 +1068,7 @@ function showBaseCamp() {
         floatLog.push({ text: `堕落の祝福：${ITEMS[id].name}をもらった`, importance: 'major', color: '#ff4fa3' });
       }
       exploration.startFloor(1);
+      later(1.4, () => { combat.grantEntrySkill(); scheduleSave(save); });   // 入るとき、ランダムなスキルを 1 つ
       scheduleSave(save);
       closeTitle();
     },
@@ -1282,6 +1344,8 @@ function handleInput() {
         continue;
       }
     }
+    // 左上の武器・スキルのボタン
+    if (ev.action === 'click' && !combat.bound && !titleActive && hudButtonAt(ev.x, ev.y)) continue;
     if (ev.action === 'click' && charmTouch.contains(ev.x, ev.y)) {
       // 一枚絵の上のクリックは、移動にしない。チャームポイントの上なら、触れてしまう
       const hover = charmTouch.hover;
@@ -1618,7 +1682,7 @@ function drawHeroDensityAura(g) {
   drawDensityAura(g, { x: feet.x, feetY: feet.y, headY: head.y, density: combat.expDensity(), time: clock.time, B });
 }
 
-// 濃いとき（ヤバい段階から）：主人公がつぶやき、近くの子が匂いに気づいて寄ってくる
+// 濃いとき（熟れごろから）：主人公がつぶやき、近くの子が匂いに気づいて寄ってくる
 const densityMood = { murmurT: 4, sniffT: 3 };
 const DENSITY_MURMURS = ['（濃くなりすぎてる……次に捕まったら……）', '（体の奥が、どろっとして……熱い……）', '（だめ……今、捕まったら、ぜんぶ……）', '（匂い、きっと漏れてる……）'];
 const DENSITY_SNIFFS = ['くんくん……♡ すっごく濃い匂い', 'あっちから、どろっどろの匂いがする♡', 'ねえ、そんなに濃くして……誘ってるの？♡', 'いま捕まえたら、すっごいことになりそ♡'];
@@ -2045,6 +2109,118 @@ function drawGazeRing(g, unit) {
 
 // ずるっこ悪魔ちゃんの罠：足元に、脈打つハートの魔法陣（見えているマスだけ）
 // 特別な階のマス：カジノのルーレット（金の輪と、回る星）・必殺技の印（金のハート）
+// 繁華街：夕暮れから夜へ、画面が紫に沈んでいく（夜はネオンの桃色が縁ににじむ）
+function drawNightTint(g) {
+  const n = exploration.night;
+  if (!n) return;
+  const k = n.fallen ? 1 : Math.min(1, n.turns / Math.max(1, n.at));
+  const w = B.render.logicalWidth;
+  const h = B.render.logicalHeight;
+  g.save();
+  g.globalAlpha = 0.08 + 0.17 * k;
+  g.fillStyle = '#1a0630';
+  g.fillRect(0, 0, w, h);
+  if (n.fallen) {
+    const grad = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
+    grad.addColorStop(0, 'rgba(255, 95, 210, 0)');
+    grad.addColorStop(1, 'rgba(255, 95, 210, 0.22)');
+    g.globalAlpha = 0.8 + 0.2 * Math.sin(clock.time * 1.5);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, w, h);
+  }
+  g.restore();
+}
+
+// 客引きの頭上の札
+function drawToutMarks(g) {
+  const T = B.tile.size;
+  g.save();
+  for (const u of exploration.units) {
+    if (!u.tout || u.tout.done || !exploration.map.isVisible(u.tx, u.ty)) continue;
+    const p = battleFx.toScreen(u.tx * T + T / 2, u.ty * T - 70);
+    const bob = Math.sin(clock.time * 3 + u.id) * 3;
+    g.font = `bold 13px ${B.ui.fontFamily}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const text = '♥ 寄っていかない？';
+    const tw = g.measureText(text).width + 16;
+    g.fillStyle = 'rgba(40, 6, 40, 0.88)';
+    g.strokeStyle = '#ff5fd2';
+    g.lineWidth = 1.5;
+    g.shadowColor = '#ff5fd2';
+    g.shadowBlur = 8;
+    g.beginPath();
+    g.roundRect(p.x - tw / 2, p.y - 11 + bob, tw, 22, 11);
+    g.fill();
+    g.stroke();
+    g.shadowBlur = 0;
+    g.fillStyle = '#ffd6f2';
+    g.fillText(text, p.x, p.y + bob);
+  }
+  g.restore();
+}
+
+// 床に落ちている物：お金（金色の粒）と装備（ふわふわ浮かぶ札）
+const PICKUP_GLYPH = { sword: '剣', axe: '斧', spear: '槍', glove: '拳' };
+function drawPickups(g) {
+  const list = exploration.pickups ?? [];
+  if (!list.length) return;
+  const T = B.tile.size;
+  const t = clock.time;
+  g.save();
+  for (const pk of list) {
+    if (!exploration.map.isVisible(pk.x, pk.y)) continue;
+    const p = battleFx.toScreen(pk.x * T + T / 2, pk.y * T + T - 14);
+    const bob = Math.sin(t * 3 + pk.x * 1.7) * 3;
+    if (pk.kind === 'gold') {
+      g.save();
+      g.shadowColor = '#ffd36b';
+      g.shadowBlur = 10;
+      for (let i = 0; i < 3; i++) {
+        g.fillStyle = i === 1 ? '#fff0a8' : '#ffc94a';
+        g.beginPath();
+        g.ellipse(p.x - 8 + i * 8, p.y - 4 - (i === 1 ? 5 : 0) + bob * 0.3, 6, 4, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.restore();
+      continue;
+    }
+    const rare = pk.kind === 'weapon';
+    const color = rare ? '#ffd36b' : '#9fe3ff';
+    const glyph = rare ? PICKUP_GLYPH[pk.item.id] ?? '武' : '装';
+    const y = p.y - 22 + bob;
+    g.save();
+    g.globalAlpha = 0.35;
+    g.fillStyle = color;
+    g.beginPath();
+    g.ellipse(p.x, p.y, 16, 6, 0, 0, Math.PI * 2);
+    g.fill();
+    g.globalAlpha = 1;
+    g.shadowColor = color;
+    g.shadowBlur = 12 + 6 * Math.sin(t * 4);
+    g.fillStyle = 'rgba(30, 14, 36, 0.92)';
+    g.strokeStyle = color;
+    g.lineWidth = 2;
+    g.beginPath();
+    g.roundRect(p.x - 13, y - 13, 26, 26, 7);
+    g.fill();
+    g.stroke();
+    g.shadowBlur = 0;
+    g.font = `bold 15px ${B.ui.fontFamily}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = color;
+    g.fillText(glyph, p.x, y + 1);
+    if (rare && pk.item.plus) {
+      g.font = `bold 10px ${B.ui.fontFamily}`;
+      g.fillStyle = '#ffffff';
+      g.fillText(`+${pk.item.plus}`, p.x + 13, y - 12);
+    }
+    g.restore();
+  }
+  g.restore();
+}
+
 function drawSpecialTiles(g) {
   const tiles = exploration.specialTiles ?? [];
   if (!tiles.length) return;
@@ -2054,6 +2230,33 @@ function drawSpecialTiles(g) {
   for (const tile of tiles) {
     if (!exploration.map.explored[tile.y * exploration.map.w + tile.x]) continue;
     const p = battleFx.toScreen(tile.x * T + T / 2, tile.y * T + T - 10);
+    if (tile.kind === 'neon') {
+      // ネオン看板：立て看板に、部位の名前とハート。ゆらめく
+      const vis = exploration.map.isVisible(tile.x, tile.y);
+      const label = { mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' }[tile.attr] ?? '♥';
+      const c = { mouth: '#ff5fd2', bust: '#ff8fe0', hip: '#b46bff', foot: '#7f9cff', hand: '#ffd36b' }[tile.attr] ?? '#ff5fd2';
+      const flick = 0.75 + 0.25 * Math.sin(t * 5 + tile.x * 2) * (Math.sin(t * 13 + tile.y) > 0.9 ? 0.2 : 1);
+      g.save();
+      g.globalAlpha = vis ? flick : 0.35;
+      g.fillStyle = 'rgba(20, 6, 26, 0.9)';
+      g.strokeStyle = c;
+      g.lineWidth = 3;
+      g.shadowColor = c;
+      g.shadowBlur = 14;
+      g.beginPath();
+      g.roundRect(p.x - 22, p.y - 46, 44, 34, 8);
+      g.fill();
+      g.stroke();
+      g.shadowBlur = 8;
+      g.fillStyle = c;
+      g.font = `bold 16px ${B.ui.fontFamily}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(`♥${label}`, p.x, p.y - 29);
+      g.fillRect(p.x - 2, p.y - 12, 4, 10);
+      g.restore();
+      continue;
+    }
     const pulse = 0.55 + 0.45 * Math.sin(t * 4 + tile.x);
     const color = tile.kind === 'roulette' ? '#ffd36b' : '#ffcf4f';
     g.save();
@@ -2210,20 +2413,172 @@ function drawPairBonds(g) {
   g.restore();
 }
 
-// 所持金（HP・MP の下）
-function drawGold(g) {
+// 左上のスキル（最大 5 枠）と、その下のアイテム。押すとすぐ使う。カーソルを合わせると説明
+const hudSlots = [];
+const SLOT = { size: 28, gap: 6, x: 16, y: 74 };
+function drawSlot(g, x, y, o) {
+  const size = SLOT.size;
+  const ready = o.ready;
+  const pulse = ready && o.glow ? 0.5 + 0.5 * Math.sin(clock.time * 3) : 0;
   g.save();
+  g.fillStyle = 'rgba(20, 14, 30, 0.9)';
+  g.strokeStyle = ready ? o.color : 'rgba(160, 160, 190, 0.6)';
+  g.lineWidth = o.hover ? 3 : 2;
+  g.shadowColor = o.color;
+  g.shadowBlur = ready && o.glow ? 6 + 6 * pulse : 0;
+  g.beginPath();
+  g.roundRect(x, y, size, size, 7);
+  g.fill();
+  g.stroke();
+  g.shadowBlur = 0;
+  g.font = `bold 17px ${B.ui.fontFamily}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = ready ? o.color : 'rgba(200, 200, 220, 0.5)';
+  g.fillText(o.icon, x + size / 2, y + size / 2 + 1);
+  if (o.wait > 0) {
+    // クールタイム：残りの割合だけ、扇形に暗く
+    const f = o.wait / Math.max(1, o.cooldown);
+    g.save();
+    g.beginPath();
+    g.roundRect(x, y, size, size, 7);
+    g.clip();
+    g.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    g.beginPath();
+    g.moveTo(x + size / 2, y + size / 2);
+    g.arc(x + size / 2, y + size / 2, size * 0.75, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f);
+    g.closePath();
+    g.fill();
+    g.restore();
+    g.font = `bold 14px ${B.ui.fontFamily}`;
+    g.lineWidth = 3;
+    g.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+    g.strokeText(String(o.wait), x + size / 2, y + size / 2 + 1);
+    g.fillStyle = '#ffffff';
+    g.fillText(String(o.wait), x + size / 2, y + size / 2 + 1);
+  }
+  // 右下：キー / 個数
+  if (o.corner) {
+    g.font = `bold 9px ${B.ui.fontFamily}`;
+    g.textAlign = 'right';
+    g.textBaseline = 'bottom';
+    g.lineWidth = 2.5;
+    g.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+    g.strokeText(o.corner, x + size - 2, y + size - 1);
+    g.fillStyle = '#ffe3f2';
+    g.fillText(o.corner, x + size - 2, y + size - 1);
+  }
+  g.restore();
+}
+
+function hudSlotHover() {
+  const p = input.pointer;
+  if (!p.overCanvas || titleActive) return null;
+  return hudSlots.find((r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h) ?? null;
+}
+
+function drawSkillSlots(g) {
+  const hov = hudSlotHover();
+  hudSlots.length = 0;
+  if (titleActive) return;
+  const { size, gap } = SLOT;
+  const ids = combat.skillSlotIds();
+  ids.forEach((id, i) => {
+    const s = RUN_SKILLS_BY_ID[id];
+    const x = SLOT.x + i * (size + gap);
+    const r = { kind: 'skill', id, x, y: SLOT.y, w: size, h: size, key: i + 1 };
+    hudSlots.push(r);
+    const wait = combat.skillWait(id);
+    drawSlot(g, x, SLOT.y, { icon: s.icon, color: s.color ?? '#ffe066', ready: !wait, glow: true, wait, cooldown: combat.skillCooldown(id), corner: String(i + 1), hover: hov?.kind === 'skill' && hov.id === id });
+  });
+  // アイテム（持っている消耗品）
+  const iy = ids.length ? SLOT.y + size + 6 : SLOT.y;
+  const items = ITEM_IDS.filter((id) => !ITEMS[id].passive && (save.persistent.consumables?.[id] ?? 0) > 0);
+  items.forEach((id, i) => {
+    const x = SLOT.x + i * (size + gap);
+    hudSlots.push({ kind: 'item', id, x, y: iy, w: size, h: size });
+    const n = save.persistent.consumables[id];
+    drawSlot(g, x, iy, { icon: ITEMS[id].icon ?? '◇', color: '#ffb3d9', ready: combat.eco.canUseItem(id), glow: false, wait: 0, corner: `×${n}`, hover: hov?.kind === 'item' && hov.id === id });
+  });
+}
+
+// カーソルを合わせたスキル・アイテムの説明（いちばん前に描く）
+function drawHudSlotTooltip(g) {
+  const r = hudSlotHover();
+  if (!r) return;
+  let title;
+  let sub;
+  let desc;
+  let color;
+  if (r.kind === 'skill') {
+    const s = RUN_SKILLS_BY_ID[r.id];
+    const wait = combat.skillWait(r.id);
+    const cd = combat.skillCooldown(r.id);
+    title = `${s.icon} ${s.name}`;
+    color = s.color ?? '#ffe066';
+    sub = wait ? `あと ${wait} ターンで使える（クールダウン ${cd} ターン）` : `クリックか ${r.key} キーで使う（クールダウン ${cd} ターン）`;
+    desc = s.desc(B.runSkills.values, B.runSkills.active);
+  } else {
+    const it = ITEMS[r.id];
+    title = `${it.icon ?? '◇'} ${it.name}　×${save.persistent.consumables?.[r.id] ?? 0}`;
+    color = '#ffb3d9';
+    sub = combat.eco.canUseItem(r.id) ? 'クリックで使う（1 ターン）' : '今は使えない';
+    desc = it.desc;
+  }
+  const MAXW = 300;
+  g.save();
+  g.font = `12px ${B.ui.fontFamily}`;
+  const lines = [];
+  let cur = '';
+  for (const ch of String(desc)) {
+    if (g.measureText(cur + ch).width > MAXW && cur) { lines.push(cur); cur = ''; }
+    cur += ch;
+  }
+  if (cur) lines.push(cur);
+  let w = 0;
+  for (const l of lines) w = Math.max(w, g.measureText(l).width);
+  w = Math.max(w, g.measureText(sub).width);
   g.font = `bold 14px ${B.ui.fontFamily}`;
+  w = Math.max(w, g.measureText(title).width) + 20;
+  const h = 46 + lines.length * 17;
+  const x = Math.min(B.render.logicalWidth - 8 - w, r.x);
+  const y = r.y + r.h + 6;
+  g.fillStyle = 'rgba(24, 8, 26, 0.95)';
+  g.strokeStyle = color;
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.roundRect(x, y, w, h, 8);
+  g.fill();
+  g.stroke();
   g.textAlign = 'left';
   g.textBaseline = 'middle';
-  g.lineJoin = 'round';
-  g.lineWidth = 3;
-  g.strokeStyle = 'rgba(0, 0, 0, 0.85)';
-  g.fillStyle = '#ffd36b';
-  const text = `所持金 ${save.currentRun.gold}G`;
-  g.strokeText(text, 18, 88);
-  g.fillText(text, 18, 88);
+  g.fillStyle = color;
+  g.fillText(title, x + 10, y + 14);
+  g.font = `12px ${B.ui.fontFamily}`;
+  g.fillStyle = '#ffd6ec';
+  g.fillText(sub, x + 10, y + 32);
+  g.fillStyle = '#ffffff';
+  lines.forEach((l, i) => g.fillText(l, x + 10, y + 50 + i * 17));
   g.restore();
+}
+
+// 左上の HUD のボタン（武器・スキル・アイテム）を押した：持ち替え・発動・使う。押したら true
+function hudButtonAt(x, y) {
+  const inR = (r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+  if (inR(WEAPON_BUTTON)) {
+    pushExploreAction({ action: 'weaponSwitch', source: 'pointer' });
+    return true;
+  }
+  const s = hudSlots.find(inR);
+  if (s?.kind === 'skill') {
+    pushExploreAction({ action: 'skill', skillId: s.id, source: 'pointer' });
+    return true;
+  }
+  if (s?.kind === 'item') {
+    pushExploreAction({ action: 'item', itemId: s.id, source: 'pointer' });
+    return true;
+  }
+  return false;
 }
 
 // 行商ちゃんの名札（ぶつかると店が開く）
@@ -2285,15 +2640,15 @@ function drawHallMist(g) {
 const statusHud = { hits: [], debuffHits: [], k: 1, debuffTop: 24 };
 function render() {
   const { gPixel, gHires } = beginFrame(layers, B);
-  // 魔法の矢のボタンは、覚えているときだけ出す
-  const magicBtn = mouseHud?.buttons?.magic;
-  if (magicBtn) magicBtn.style.display = magicOf(save, B) ? '' : 'none';
   dungeonView.draw(gPixel, exploration, battleFx.offset);
   battleFx.drawTint(gHires);
   crest.drawVignette(gHires);
   drawHallMist(gHires);
   drawTraps(gHires);
+  drawNightTint(gHires);
   drawSpecialTiles(gHires);
+  drawPickups(gHires);
+  drawToutMarks(gHires);
   flashbackFx.drawArt(gHires);
   drainFx.drawEdge(gHires);
   drawEnemyLabels(gHires, dungeonView, save.persistent, B, clock.time);
@@ -2328,7 +2683,8 @@ function render() {
   }
   if (!combat.bound && !combat.defeated) drawIntentBadges(gHires, dungeonView, B, clock.time, (u) => (u.intent?.skillId ? combat.skillLabel(u.intent.skillId, u) : ''), hudScaleOf(save));
   drawPairBonds(gHires);
-  pairView.draw(gHires, pairAnchor, (u) => combat.theme(u), (pr) => combat.bonds.progress(pr), (pr) => combat.bonds.remainingSec(pr));
+  const pairMarks = (pr) => B.pairBond.stages.map((sec) => sec / combat.bonds.durOf(pr));   // 見とれて長くなった分、印の位置もずれる
+  pairView.draw(gHires, pairAnchor, (u) => combat.theme(u), (pr) => combat.bonds.progress(pr), (pr) => combat.bonds.remainingSec(pr), pairMarks, 'back');
   if (rubGaze) drawRubGazeVeil(gHires, rubGaze.k);
   drawNpcLabels(gHires);
   drawDrainAuras(gHires);
@@ -2345,7 +2701,7 @@ function render() {
   if (save.settings.showMinimap) drawMinimap(gHires, exploration, B);
   drawExploreHud(gHires, exploration, B);
   if (!combat.bound) levelHud.draw(gHires, combat.hs, B.ui.fontFamily);   // 拘束中は、いちばん上に描く（下）
-  drawGold(gHires);
+  drawSkillSlots(gHires);
   boundCharm.draw(gHires);
   drainFx.drawParticles(gHires);
   const hudK = hudScaleOf(save);
@@ -2375,6 +2731,9 @@ function render() {
     const dh = !hov && p.overCanvas && !titleActive ? statusHud.debuffHits.find((h) => vx >= h.x && vx <= h.x + h.w && vy >= h.y && vy <= h.y + h.h) : null;
     if (dh) withHudScale(gHires, k, ax, dy0, () => drawStatusTooltip(gHires, dh, { fontFamily: B.ui.fontFamily, width: B.render.logicalWidth }));
   }
+  // 見とれて拡大しているこすり合わせ（チャームポイントとゲージ）は、いちばん前に
+  pairView.draw(gHires, pairAnchor, (u) => combat.theme(u), (pr) => combat.bonds.progress(pr), (pr) => combat.bonds.remainingSec(pr), pairMarks, 'front');
+  drawHudSlotTooltip(gHires);
   debugHud.draw(gHires, debugLines());
   drawBindFormation(gHires);
   drawEdgeGauge(gHires);

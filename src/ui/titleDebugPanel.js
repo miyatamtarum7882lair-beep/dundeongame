@@ -4,6 +4,7 @@ import { buildInventoryDebug } from './inventoryDebug.js';
 import { resetEnemyData } from '../core/resetEnemyData.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { FLOOR_THEMES } from '../data/floorThemes.js';
+import { STAGES, spawnWeightsFor } from '../data/stages.js';
 
 const make = (tag, text = '') => {
   const node = document.createElement(tag);
@@ -17,6 +18,7 @@ function ensureDebugOptions(persistent) {
   const d = persistent.debugSettings;
   d.priestCompanion ??= true;
   d.enemySpawnWeights ??= {};
+  d.stageSpawnWeights ??= {};   // ステージごとの出現頻度（ステージID → 敵ID → 重み）。あれば、そのステージでは共通の設定より優先
   d.startLevel ??= 1;
   d.maxHpBonus ??= 0;
   d.maxMpBonus ??= 0;
@@ -233,9 +235,37 @@ export function openTitleDebugPanel({ save, B, onClose }) {
   syncLose();
 
   const frequency = section(panel, '敵ごとの出現頻度');
-  const description = make('p', '出現率はここの設定だけで決まります（階・格・群れなどは関係しません）。未調整の敵はみな100%、0%で出なくなります。');
+  const description = make('p', '出現率はここの設定だけで決まります（階・格・群れなどは関係しません）。未調整の敵はみな100%、0%で出なくなります。ステージを選ぶと、そのステージだけの頻度を調整できます（共通の設定より優先。繁華街は、ギャル・バニー・サキュバスが最初から多め）。');
   Object.assign(description.style, { margin: '0 0 6px', color: '#cbbbd0', fontSize: '13px' });
   frequency.append(description);
+  // 調整するステージ：'all' は全ステージ共通（enemySpawnWeights）、ほかはそのステージだけ（stageSpawnWeights[id]）
+  let target = 'all';
+  const targetObj = () => (target === 'all' ? options.enemySpawnWeights : (options.stageSpawnWeights ??= {})[target] ??= {});
+  const effectiveWeight = (id) => (target === 'all'
+    ? options.enemySpawnWeights[id] ?? (B.dungeon.defaultSpawnWeight ?? 1)
+    : spawnWeightsFor({ debugSettings: options }, B, target)[id]);
+  const stageSel = make('select');
+  Object.assign(stageSel.style, { padding: '6px', margin: '0 0 8px', font: `600 13px ${B.ui.fontFamily}` });
+  for (const [id, label] of [['all', '全ステージ共通'], ...STAGES.filter((s) => !s.planned).map((s) => [s.id, `ステージ${s.no} ${s.name}だけ`])]) {
+    const o = make('option', label);
+    o.value = id;
+    stageSel.append(o);
+  }
+  const stageReset = make('button', 'このステージの調整を消す');
+  stageReset.type = 'button';
+  Object.assign(stageReset.style, { margin: '0 0 8px 8px', padding: '6px 10px', cursor: 'pointer' });
+  stageReset.disabled = true;
+  stageReset.addEventListener('click', () => {
+    if (target === 'all') return;
+    delete options.stageSpawnWeights[target];
+    refreshSliders();
+  });
+  addRow(frequency, '調整するステージ', stageSel);
+  frequency.append(stageReset);
+  stageSel.addEventListener('change', () => {
+    target = stageSel.value;
+    refreshSliders();
+  });
   // 調整した頻度をすべて消して、標準（階ごとの重み）に戻す
   const overridden = Object.keys(options.enemySpawnWeights ?? {}).length;
   const resetFreq = make('button', overridden ? `出現頻度の調整をすべて戻す（${overridden}体ぶん調整中）` : '出現頻度は標準のまま');
@@ -254,8 +284,16 @@ export function openTitleDebugPanel({ save, B, onClose }) {
   const onlyNote = make('span', '');
   Object.assign(onlyNote.style, { fontSize: '12px', color: '#ffb9dc', marginLeft: '4px' });
   const sliders = new Map();   // 敵ID → { input, output }
+  const refreshSliders = () => {
+    for (const [id, sl] of sliders) {
+      const v = Math.round(effectiveWeight(id) * 100);
+      sl.input.value = String(Math.min(300, v));
+      sl.output.textContent = `${v}%`;
+    }
+    stageReset.disabled = target === 'all';
+  };
   const setWeight = (enemyId, percent) => {
-    options.enemySpawnWeights[enemyId] = percent / 100;
+    targetObj()[enemyId] = percent / 100;
     const sl = sliders.get(enemyId);
     if (sl) {
       sl.input.value = String(percent);
@@ -288,10 +326,10 @@ export function openTitleDebugPanel({ save, B, onClose }) {
     const enemy = ENEMIES.find((entry) => entry.id === enemyId);
     if (!enemy) continue;
     const defaultWeight = B.dungeon.defaultSpawnWeight ?? 1;   // 標準はみな同じ
-    const weight = Math.round((options.enemySpawnWeights[enemyId] ?? defaultWeight) * 100);
+    const weight = Math.round((options.enemySpawnWeights[enemyId] ?? defaultWeight) * 100);   // 開いたときは「共通」
     const attrs = charmAttrsOf(enemyId).map((a) => ({ mouth: '口', bust: '胸', hand: '手', hip: '尻', foot: '足' })[a] ?? a).join('・');
     const control = rangeControl(weight, 0, 300, (percent) => {
-      options.enemySpawnWeights[enemyId] = percent / 100;
+      targetObj()[enemyId] = percent / 100;
     });
     sliders.set(enemyId, { input: control.querySelector('input'), output: control.querySelector('span') });
     addRow(frequency, `${enemy.name}（${attrs}）`, control);

@@ -118,21 +118,7 @@ export const defeatMethods = {
     for (const u of binderUnits) if (!present.includes(u)) present.push(u);
     const culprits = [...new Set([...(cause ? [cause] : []), ...binderUnits])];
     const harvest = { expLost: 0, levelsLost: 0, debuffs: [], enemies: present.map((u) => u.name), gold: 0 };
-    // 所持金は、すべて貢がされる
-    const run = this.save.currentRun;
-    if (run.gold > 0) {
-      harvest.gold = run.gold;
-      p.tributes ??= {};
-      p.tributes[d.raceId] = (p.tributes[d.raceId] ?? 0) + run.gold;
-      run.gold = 0;
-      this.later(0.9, () => {
-        const target = cause ?? present[0];
-        if (!target) return;
-        this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 10 }, to: this.head(target), shapes: ['dot', 'dot', 'heart'], colors: ['#ffd36b', '#fff2b0', '#ff4fa3'], count: 26, size: [4, 8], life: 0.8, glow: true });
-        this.fx({ type: 'damage', x: hb.x, y: hy - 100, text: `-${harvest.gold}G`, style: 'mp', big: true });
-        this.emit('se', { id: 'coinTribute' });
-      });
-    }
+    // 所持金は貢がされない（拠点に戻るときに、雪辱ポイントに換わる）
     this.harvest = harvest;
     this.clearChoice();
     this.director.clear();
@@ -257,12 +243,17 @@ export const defeatMethods = {
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const hy = this.head(hero).y;
+    // 負け癖：無理やり負かされたときは上がらない。自分からあきらめたときだけ
+    const voluntary = Boolean(this.save.currentRun.gaveUp);
     {
       const byRace = p.debuffs.loseHabit.byRace;
       const seenRace = new Set([d.raceId]);
+      // その場にいただけの子（手を出していない子）は、負け癖が上がらない
       for (const u of present) {
         if (seenRace.has(u.speciesId)) continue;
         seenRace.add(u.speciesId);
+        if (!voluntary) continue;
+        if (!culprits.includes(u) && !u.hitHero) continue;   // 技を当てた子・拘束した子だけ
         if (Math.random() >= H.bystanderLoseChance) continue;
         const before = byRace[u.speciesId] ?? 0;
         if (before >= B.habit.loseMax) continue;
@@ -274,7 +265,7 @@ export const defeatMethods = {
       for (const u of culprits) {
         if (u.speciesId === d.raceId) continue;
         const before = byRace[u.speciesId] ?? 0;
-        const next = Math.min(B.habit.loseMax, before + 1 + (H.causeLoseExtra ?? 0));
+        const next = voluntary ? Math.min(B.habit.loseMax, before + 1 + (H.causeLoseExtra ?? 0)) : before;
         if (next > before) {
           byRace[u.speciesId] = next;
           harvest.debuffs.push(`負け癖・${u.name} ${before} → ${next}`);
@@ -297,7 +288,7 @@ export const defeatMethods = {
         }
       }
       // 負かした敵の負け癖は、さらに深く
-      if (H.causeLoseExtra) {
+      if (H.causeLoseExtra && voluntary) {
         const before = byRace[d.raceId] ?? 0;
         const next = Math.min(B.habit.loseMax, before + H.causeLoseExtra);
         if (next > before) {
@@ -404,15 +395,20 @@ export const defeatMethods = {
 
     const byRace = p.debuffs.loseHabit.byRace;
     const beforeLose = byRace[d.raceId] ?? 0;
-    byRace[d.raceId] = Math.min(B.habit.loseMax, (byRace[d.raceId] ?? 0) + 1 + perkStep(p, d.raceId, 'habitRoots'));
-    this.emit('log', 'loseHabitUp', { name: d.name, stage: byRace[d.raceId] });
-    this.deepenDebuff(`lose:${d.raceId}`, `負け癖・${d.name}`);
+    const gaveUp = Boolean(this.save.currentRun.gaveUp);   // 負け癖は、自分からあきらめたときだけ
+    if (gaveUp) {
+      byRace[d.raceId] = Math.min(B.habit.loseMax, (byRace[d.raceId] ?? 0) + 1 + perkStep(p, d.raceId, 'habitRoots'));
+      this.emit('log', 'loseHabitUp', { name: d.name, stage: byRace[d.raceId] });
+      this.deepenDebuff(`lose:${d.raceId}`, `負け癖・${d.name}`);
+    }
 
     // 拘束していたほかの子たちへの負け癖・その部位の耐性も
     for (const bd of d.binders ?? []) {
       if (bd.raceId === d.raceId) continue;
-      byRace[bd.raceId] = Math.min(B.habit.loseMax, (byRace[bd.raceId] ?? 0) + 1 + perkStep(p, bd.raceId, 'habitRoots'));
-      this.emit('log', 'loseHabitUp', { name: bd.name, stage: byRace[bd.raceId] });
+      if (gaveUp) {
+        byRace[bd.raceId] = Math.min(B.habit.loseMax, (byRace[bd.raceId] ?? 0) + 1 + perkStep(p, bd.raceId, 'habitRoots'));
+        this.emit('log', 'loseHabitUp', { name: bd.name, stage: byRace[bd.raceId] });
+      }
       const a2 = bd.attr === 'all' ? 'mouth' : bd.attr;
       if (a2 !== (d.attr === 'all' ? 'mouth' : d.attr) && p.resistances[a2] !== undefined) {
         const c2 = p.resistances[a2];

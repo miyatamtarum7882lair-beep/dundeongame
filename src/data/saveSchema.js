@@ -24,7 +24,11 @@ export const DEFAULT_KEY_BINDINGS = {
   downRight: ['Numpad3'],
   weaponSwitch: ['KeyQ'],
   guard: ['KeyG'],
-  magic: ['KeyR'],            // 魔法の矢（技能で覚えたとき）
+  skill1: ['Digit1', 'KeyR'], // 左上のスキルの枠 1〜5（技能で覚えたとき）
+  skill2: ['Digit2', 'KeyF'],
+  skill3: ['Digit3', 'KeyC'],
+  skill4: ['Digit4', 'KeyX'],
+  skill5: ['Digit5', 'KeyZ'],
   wait: ['Space'],            // 向きだけ変える操作は Shift＋方向（イベントの shift で判定）
   interact: ['KeyE'],
   struggle: ['Enter', 'NumpadEnter'],   // 左クリックも struggle として届く
@@ -120,12 +124,15 @@ export const saveSchema = {
     runSkills: {},          // この冒険だけの技能（data/runSkills.js の ID → 取った回数）
     runSkillOffer: null,    // 選んでいる最中の技能の候補
     entryHero: null,        // ステージに入ったときのレベル・経験値（技能「取り戻す」）
+    skillSlots: [],         // 覚えたスキル（押して使う技能）の、左上の枠の順
+    skillCd: {},            // スキルのクールダウン（ID → 残りターン）
     erosion: 0,
     floorTheme: null,       // いまの階が特別な階なら { id, attr }（data/floorThemes.js）
     floorMarkRp: 0,         // 必殺技の印の床：帰りにもらえる雪辱ポイント
     expDensity: 0,          // 経験値の濃さ（上限なし。MP が少ないときに技を受けると濃くなる）
     defeatHistory: [],
-    hero: { hp: 100, maxHp: 100, mp: 300, maxMp: 300, level: 1, hpLevel: 1, exp: 0, regretStacks: 0, weapon: 'sword' },
+    // weapon：いま使っている方（'sword' = 持っている武器 / 'fist'）。mainWeapon：剣・斧・槍（+つき）。glove：拳に着けるグローブ
+    hero: { hp: 100, maxHp: 100, mp: 300, maxMp: 300, level: 1, hpLevel: 1, exp: 0, regretStacks: 0, weapon: 'sword', mainWeapon: { id: 'sword', plus: 0 }, glove: null },
     allies: {
       mage: { status: 'ACTIVE', hp: 120, mp: 150, charmGauge: 0 },
       priest: { status: 'ACTIVE', hp: 120, mp: 150, charmGauge: 0, turnCounter: 0 }
@@ -145,11 +152,11 @@ export function createDefaultSave() {
   return structuredClone(saveSchema);
 }
 
-/** 新しいランの主人公。デバッグ設定の開始レベル・最大HP/MPの上乗せを反映する */
-export function newRunHero(persistent, levelUp) {
+/** 新しいランの主人公。startLevel：夢の中の勇者のレベル（デバッグ設定の開始レベルが 2 以上なら、そちら）。最大HP/MPの上乗せも反映する */
+export function newRunHero(persistent, levelUp, startLevel = 1) {
   const hero = structuredClone(saveSchema.currentRun.hero);
   const d = persistent?.debugSettings ?? {};
-  const level = Math.max(1, Math.round(d.startLevel ?? 1));
+  const level = Math.max(1, Math.round((d.startLevel ?? 1) > 1 ? d.startLevel : startLevel));
   hero.level = level;
   hero.hpLevel = level;
   hero.maxHp = Math.max(1, hero.maxHp + (level - 1) * levelUp.hp + (d.maxHpBonus ?? 0));

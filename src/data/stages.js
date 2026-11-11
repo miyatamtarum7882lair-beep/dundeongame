@@ -14,8 +14,13 @@ export const STAGES = [
     color: '#9fe39a', bg: '#0b1a0d',
     unlockAfter: 'dungeon'   // このステージを1回クリアすると入れる
   },
-  { id: 'stage3', no: 3, name: '？？？', short: '？？？', desc: '準備中', color: '#9fb6e3', bg: '#06050c', planned: true, unlockAfter: 'meadow' },
-  { id: 'stage4', no: 4, name: '？？？', short: '？？？', desc: '準備中', color: '#e3b69f', bg: '#06050c', planned: true, unlockAfter: 'stage3' }
+  {
+    id: 'district', no: 3, name: '淫魔の繁華街', short: '繁華街',
+    desc: 'ネオンの灯る夜の街。夜が更けるまで出口は開かない。客引き・ネオン看板・夜の店に気をつけて',
+    color: '#ff5fd2', bg: '#0a0614',
+    unlockAfter: 'meadow'
+  },
+  { id: 'stage4', no: 4, name: '？？？', short: '？？？', desc: '準備中', color: '#e3b69f', bg: '#06050c', planned: true, unlockAfter: 'district' }
 ];
 
 export const STAGES_BY_ID = Object.fromEntries(STAGES.map((s) => [s.id, s]));
@@ -36,6 +41,36 @@ export function stageUnlocked(persistent, id) {
 export function stageDungeon(B, id) {
   const over = B.stages?.[id]?.dungeon;
   return over ? { ...B.dungeon, ...over } : B.dungeon;
+}
+
+/**
+ * そのステージの、敵ごとの出現の重み（敵ID → 重み）
+ *   1. デバッグの「ステージごとの出現頻度」（debugSettings.stageSpawnWeights[stageId]）があれば、それ
+ *   2. なければ、共通の出現頻度（debugSettings.enemySpawnWeights）× ステージのよく出る子（balance.stages[id].spawnBias）
+ */
+export function spawnWeightsFor(persistent, B, stageId) {
+  const d = persistent?.debugSettings ?? {};
+  const base = d.enemySpawnWeights ?? {};
+  const st = d.stageSpawnWeights?.[stageId] ?? {};
+  const bias = B.stages?.[stageId]?.spawnBias;
+  const favored = new Set(bias ? [...(bias.species ?? []), ...(bias.groups ?? []).flatMap((g) => bias.groupMembers?.[g] ?? [])] : []);
+  const out = {};
+  for (const sp of B.dungeon.enemySpecies) {
+    if (st[sp] != null) {
+      out[sp] = st[sp];
+      continue;
+    }
+    const w = base[sp] ?? B.dungeon.defaultSpawnWeight ?? 1;
+    out[sp] = favored.has(sp) ? w * bias.mul : w;
+  }
+  return out;
+}
+
+/** そのステージの、よく出る子（ID の集合） */
+export function favoredSpecies(B, stageId) {
+  const bias = B.stages?.[stageId]?.spawnBias;
+  if (!bias) return new Set();
+  return new Set([...(bias.species ?? []), ...(bias.groups ?? []).flatMap((g) => bias.groupMembers?.[g] ?? [])]);
 }
 
 /** そのステージの数値（なければ空） */

@@ -9,6 +9,7 @@ import { CORRUPTION, corruptionState } from '../data/corruption.js';
 import { FALL_BLESSINGS, fallRpMul } from '../data/fallBlessings.js';
 import { collectDebuffs } from './debuffPanel.js';
 import { STAGES, STAGES_BY_ID, stageUnlocked } from '../data/stages.js';
+import { heroStartLevel } from '../battle/heroBonus.js';
 
 // 拠点のレイアウトの基準の大きさ（この大きさで組み、zoom で合わせる）
 const BASE_W = 1180;
@@ -66,12 +67,11 @@ export function buildBaseCamp({ B, save, onEnter, tiles }) {
   // 上：見出しと札
   const top = el('div', '', { display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'nowrap' });
   const title = el('div');
-  title.append(el('div', '拠点', { fontSize: '36px', fontWeight: 'bold', letterSpacing: '.08em' }),
-    el('div', '準備ができたら、ステージを選んで冒険へ（いつも 1 階から。敵は Lv1 から）', { fontSize: '14px', color: UI.dim }));
+  title.append(el('div', '夢の入り口', { fontSize: '36px', fontWeight: 'bold', letterSpacing: '.08em' }),
+    el('div', '魔王を倒した勇者は、夢魔の夢に囚われた。HP が尽きるか、レベルが 1 まで吸われたら、夢の中で一生を過ごすことになる。抜け出して、目を覚まそう', { fontSize: '13px', color: UI.dim, maxWidth: '560px', lineHeight: '1.4' }));
   top.append(title, el('div', '', { flex: '1' }));
   top.append(
-    chip('レベル', `Lv${run.hero.level}`, '#fff'),
-    chip('所持金', `${run.gold ?? 0} G`, GOLD),
+    chip('勇者のレベル', `Lv${heroStartLevel(p, B)}`, '#fff'),
     chip('雪辱ポイント', `${p.rp ?? 0}`, '#9fe3ff'),
     chip('堕ち度', cs.level ? `${'♥'.repeat(cs.level)} ${CORRUPTION.names[cs.level]}` : '—', CORRUPTION.colors[cs.level] ?? PINK),
     chip('冒険の回数', `${p.runCount ?? 0} 回`, '#fff')

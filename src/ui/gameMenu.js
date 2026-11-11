@@ -24,7 +24,7 @@ import { buildSoftnessList, softHearts } from '../battle/softness.js';
 import { softHeartsEl } from './softHearts.js';
 import { FALL_BLESSINGS, FALL_EXCHANGE, exchangeText, doExchange, fallLevel, fallRpMul, fallCosts } from '../data/fallBlessings.js';
 import { CORRUPTION, corruptionState, corruptionBreakdown } from '../data/corruption.js';
-import { comboRateFor, maxRateFor, touchChanceAdd, expGainMul, drainTakenMul, densityGainMul, resistBonus, killHealRate, magicOf } from '../battle/heroBonus.js';
+import { comboRateFor, maxRateFor, touchChanceAdd, expGainMul, drainTakenMul, densityGainMul, resistBonus, killHealRate, magicOf, mainWeaponOf, gloveOf, weaponLabel } from '../battle/heroBonus.js';
 import { RUN_SKILLS, runSkillDesc } from '../data/runSkills.js';
 import { stageOf } from '../data/stages.js';
 import { expNeeded } from '../battle/damage.js';
@@ -163,30 +163,32 @@ export function openGameMenu(o) {
     row('HP', `${hs.hp} / ${hs.maxHp}（絶頂のときだけ減る）`);
     row('MP', `${hs.mp} / ${hs.maxMp}${hs.tempMaxMp ? `（この冒険だけ +${hs.tempMaxMp}）` : ''}`);
     row('経験値の濃さ', `${Math.round(run.expDensity ?? 0)}（吸われる経験値 ×${(o.densityExpMul ? o.densityExpMul() : 1).toFixed(2)}）`, '#ff9fd0');
-    row('いまの武器', hs.weapon === 'fist' ? '拳' : '剣');
+    row('いまの武器', hs.weapon === 'fist' ? (gloveOf(save) ? `拳（${weaponLabel(gloveOf(save), B)}）` : '拳') : weaponLabel(mainWeaponOf(save), B));
     row('ステージ', `ステージ${stageOf(run.stageId).no} ${stageOf(run.stageId).name}　${run.floor}階`);
     row('倒した敵', `${run.kills ?? 0} 体（${B.runSkills.everyKills} 体ごとに技能を選べる）`);
     row('所持金', `${run.gold} G`, '#ffd36b');
     row('雪辱ポイント', `${p.rp ?? 0}`, '#9fe3ff');
     cols.append(hero);
 
-    // 攻撃：1回の攻撃で、敵の最大HPのどれだけを削るか（レベル差で上下し、下限〜上限におさまる）
+    // 攻撃：1回の攻撃で、敵の最大HPのどれだけを削るか（レベル差は見ない。装備・技能で上がる）
     const atk = card('攻撃（敵の最大HPに対する割合）');
-    atk.append(el('div', '基本の割合 × レベル差の補正（1Lv 差ごとに ±' + pc(B.battle.levelDiffRate) + '）× ゆらぎ（±10%）。下限と上限の間におさまる', { fontSize: '12px', color: '#cbbbd0', marginBottom: '8px' }));
+    atk.append(el('div', `武器の割合の ${pc(B.weapons.rollMin)}〜100%。レベル差は関係ない。拾った武器（+）・グローブ・技能で上がる。拳でチャームポイントに触れてしまうと、ダメージは無い`, { fontSize: '12px', color: '#cbbbd0', marginBottom: '8px' }));
     const arow = rowGrid(atk);
     const gearMul = o.attackMul ? o.attackMul() : 1;
+    const mw = mainWeaponOf(save);
+    const gl = gloveOf(save);
+    const reach = { sword: '正面と斜め前の 3 マス', axe: 'まわり 8 マスすべて', spear: '剣の 3 マス ＋ 正面 2 マス先' };
     for (const w of ['sword', 'fist']) {
-      const W = B.weapons[w];
-      const name = w === 'sword' ? '剣' : '拳';
-      arow(`${name}の攻撃割合`, `基本 ${pc(B.battle.rate[w])}（下限 ${pc(W.minRate)} 〜 上限 ${pc(maxRateFor(save, B, w))}）`, w === hs.weapon ? '#ffe066' : '#fff');
+      const name = w === 'sword' ? weaponLabel(mw, B) : (gl ? `拳（${weaponLabel(gl, B)}）` : '拳');
+      arow(`${name}の攻撃割合`, pc(maxRateFor(save, B, w)), w === hs.weapon ? '#ffe066' : '#fff');
       arow(`${name}の連撃率`, pc(comboRateFor(save, B, w)));
     }
-    arow('剣の届く範囲', '正面と斜め前の 3 マス');
+    arow(`${weaponLabel(mw, B)}の届く範囲`, reach[mw.id] ?? reach.sword);
     arow('拳の届く範囲', '正面の 1 マス');
-    arow('拳で触れてしまう確率', `${pc(Math.max(0, B.weapons.fist.touchChance + touchChanceAdd(save, B)))}（敵の柔らかさで、さらに上がる）`);
+    arow('拳で触れてしまう確率', `${pc(Math.max(0, B.weapons.fist.touchChance + touchChanceAdd(save, B)))}（敵の柔らかさで、さらに上がる。触れるとダメージ無し）`);
     if (gearMul !== 1) arow('装備による攻撃の倍率', `×${gearMul.toFixed(2)}`);
     const mg = magicOf(save, B);
-    arow('魔法の矢', mg ? `敵の最大HPの ${pc(mg.rate)}・射程 ${mg.range} マス・MP ${pc(mg.mpCost)}` : 'まだ使えない', mg ? '#9fe3ff' : '#887');
+    arow('魔法の矢', mg ? `敵の最大HPの ${pc(mg.rate)}・射程 ${mg.range} マス・${mg.cooldown} ターンに 1 回${mg.wait ? `（あと ${mg.wait}）` : '（撃てる）'}` : 'まだ使えない', mg ? '#9fe3ff' : '#887');
     cols.append(atk);
 
     // 守り・そのほかの補正
@@ -290,7 +292,8 @@ export function openGameMenu(o) {
     }
     box.append(el('div', '変化・代償', { fontSize: '13px', fontWeight: 'bold', color: '#ffd6ec', marginTop: '8px' }));
     for (const c of fallCosts(cs.level, B)) box.append(el('div', `・${c.name}：${c.desc}`, { fontSize: '12px', color: c.on ? '#ffe3f2' : '#887', margin: '2px 0' }));
-    box.append(el('div', '「堕落の蜜」で上げる・「清めの聖水」で下げることもできる（行商ちゃんから買える）', { fontSize: '12px', color: '#9fe3ff', marginTop: '6px' }));
+    box.append(el('div', '次の階へ進む・クリアする・拠点に戻るたびに、1 段階ずつ醒める（下がる）', { fontSize: '12px', color: '#9fe3ff', marginTop: '6px' }));
+    box.append(el('div', '「堕落の蜜」で上げる・「清めの聖水」で下げることもできる（行商ちゃんから買える）', { fontSize: '12px', color: '#9fe3ff', marginTop: '2px' }));
     return box;
   }
 

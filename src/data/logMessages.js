@@ -237,7 +237,7 @@ export const LOG_KINDS = {
   },
   heroLevelUp: {
     mark: '▲', color: 'gold', importance: 'major', se: 'learn',
-    text: '主人公のレベルが上がった！（Lv{level}）'
+    text: '勇者の力が少し戻った！（+{ups} → Lv{level}）'
   },
   weaponSwitch: {
     mark: '◇', color: 'white', importance: 'minor', se: 'tick',
@@ -641,7 +641,7 @@ export const LOG_KINDS = {
   },
   giftAche: {
     mark: '▼', color: 'purple', importance: 'major', se: 'debuffDown',
-    text: '{text}（負け癖・{name}：{stage}段）'
+    text: '{text}（{name}の蓄積デバフが疼く）'
   },
   gearMelted: {
     mark: '▼', color: 'purple', importance: 'major', se: null,
@@ -654,6 +654,22 @@ export const LOG_KINDS = {
   amuletBlock: {
     mark: '★', color: 'cyan', importance: 'major', se: null,
     text: '身代わりのお守りが、吸い上げを防いでくれた！'
+  },
+  neonGaze: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: 'ネオン看板の{attr}に見とれた……{attr}の耐性 -{n}（{turns} ターン）。看板の下に、お金が落ちていた'
+  },
+  toutRefuse: {
+    mark: '・', color: 'pink', importance: 'minor', se: null,
+    text: '{name}の誘いを断った。後ろ髪を引かれる……MP -{mp}'
+  },
+  toutFollow: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '{name}について、夜の店に入ってしまった……'
+  },
+  merchantRestore: {
+    mark: '▲', color: 'gold', importance: 'major', se: null,
+    text: '行商ちゃんが、吸われた力を呼び戻してくれた（+{levels} → Lv{level}）'
   },
   merchantHere: {
     mark: '◇', color: 'gold', importance: 'minor', se: null,
@@ -796,6 +812,10 @@ export const LOG_KINDS = {
     mark: '▽', color: 'pink', importance: 'minor', se: null,
     text: '{name}は、少し自信をなくした…'
   },
+  fallDecay: {
+    mark: '▽', color: 'cyan', importance: 'minor', se: null,
+    text: '甘い熱が少し醒めた……堕ち度「{name}」（{points} 点）'
+  },
   runSkillOffer: {
     mark: '★', color: 'gold', importance: 'major', se: null,
     text: '敵を {kills} 体倒した！ この冒険だけの技能を選べる'
@@ -812,9 +832,17 @@ export const LOG_KINDS = {
     mark: '↺', color: 'gold', importance: 'major', se: null,
     text: 'レベルと経験値が、入ったときの状態（Lv{level}）に戻った'
   },
+  entrySkill: {
+    mark: '✦', color: 'gold', importance: 'major', se: null,
+    text: '夢の入り口で、スキル「{name}」を思い出した'
+  },
+  skillUse: {
+    mark: '✦', color: 'cyan', importance: 'minor', se: null,
+    text: 'スキル「{name}」！（次まで {cd} ターン）'
+  },
   heroMagic: {
     mark: '✦', color: 'cyan', importance: 'minor', se: null,
-    text: '魔法の矢！ {name}に {dmg} ダメージ（MP -{mp}）'
+    text: '魔法の矢！ {name}に {dmg} ダメージ（次まで {cd} ターン）'
   },
   flowerScent: {
     mark: '✿', color: 'pink', importance: 'minor', se: null,

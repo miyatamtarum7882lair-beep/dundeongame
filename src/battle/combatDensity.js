@@ -71,6 +71,8 @@ export const densityMethods = {
   addDensity(gain) {
     if (!(gain > 0)) return 0;
     gain *= densityGainMul(this.save, this.B);   // 技能「冷静な頭」
+    const D = this.B.expDensity;
+    if (this.hs.mp / Math.max(1, this.hs.maxMp) >= (D.highMpAt ?? 2)) gain *= D.highMpMul ?? 1;   // MP が半分以上なら、ほとんど濃くならない
     const run = this.save.currentRun;
     const before = run.expDensity ?? 0;
     run.expDensity = before + gain;
@@ -79,7 +81,7 @@ export const densityMethods = {
     return gain;
   },
 
-  // 濃い（ヤバい段階）まま捕まった：その場で宣言される
+  // 濃い（熟れごろ以上の）まま捕まった：その場で宣言される
   densityBindWarn(e) {
     const A = this.B.densityAura;
     const d = this.expDensity();
@@ -90,7 +92,7 @@ export const densityMethods = {
     const hb = this.body(hero);
     const hy = this.head(hero).y;
     this.fx({ type: 'wash', color: info.color, alpha: 0.35, mode: 'full', life: 1.4, inSec: 0.1 });
-    this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: hy - 150, text: tier > A.dangerTier ? '臨界の経験値を、つかまえた……♡' : 'どろっどろの経験値、つかまえた……♡', color: info.color, size: 30, life: 2.0, wobble: 0.1 });
+    this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: hy - 150, text: tier > A.dangerTier ? '食べごろの経験値、つかまえた……♡' : '熟れごろの経験値、つかまえた……♡', color: info.color, size: 30, life: 2.0, wobble: 0.1 });
     this.fx({ type: 'callout', delay: 0.7, x: hb.x, y: hy - 112, text: `（濃さ ${Math.round(d)}……ぜんぶ、吸われる）`, color: '#ffd6ec', size: 18, life: 2.0 });
     this.fx({ type: 'shake', delay: 0.3, power: 1.0 });
     this.emit('se', { id: 'temptPrelude', gain: 1.0 });

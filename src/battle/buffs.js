@@ -6,7 +6,13 @@ export const BUFFS = {
   escapeAid: { label: '脱出補助', desc: '脱出必要数-30%', mult: { escapeNeed: 0.7 } },
 };
 
+// 僧侶がかけるのは、この 3 つ（下は、スキルでかかるもの）
 export const BUFF_IDS = Object.keys(BUFFS);
+Object.assign(BUFFS, {
+  focus: { label: '集中', desc: '与えるダメージが上がる', mult: { damage: B.runSkills.active.focus.damageMul } },
+  barrier: { label: '聖なる結界', desc: '吸われる量が減る', mult: { drainTaken: B.runSkills.active.barrier.drainMul } },
+  stealth: { label: '気配消し', desc: '敵に気づかれにくい（隣に来るまで）', mult: {} }
+});
 
 export class BuffManager {
   constructor() {
@@ -14,9 +20,8 @@ export class BuffManager {
   }
 
   /** 重ねがけは持続ターンの更新。 */
-  add(id) {
+  add(id, turns = B.buffs.durationTurns) {
     if (!BUFFS[id]) return null;
-    const turns = B.buffs.durationTurns;
     const cur = this.items.find((b) => b.id === id);
     if (cur) {
       cur.turnsLeft = turns;
@@ -62,6 +67,10 @@ export class BuffManager {
     this.items = list
       .filter((b) => BUFFS[b.id] && b.turnsLeft > 0)
       .map((b) => ({ id: b.id, turnsLeft: Math.floor(b.turnsLeft) }));
+  }
+
+  has(id) {
+    return this.items.some((b) => b.id === id && b.turnsLeft > 0);
   }
 
   clear() {

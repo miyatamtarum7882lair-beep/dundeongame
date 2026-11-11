@@ -16,14 +16,13 @@ export const FALL_BLESSINGS = [
   { level: 1, id: 'sweetBreath', name: '甘い呼吸', desc: '誘い（選択肢）を自分から受け入れるたびに、MP が最大値の 5% 戻る' },
   { level: 2, id: 'meltSkin', name: 'とろけ肌', desc: '絶頂で減る HP が 15% 少なくなる（倒れにくくなる）' },
   { level: 3, id: 'drownJoy', name: '溺れる悦び', desc: '経験値を吸われるたびに、吸われた量 1 につき 0.08 G が所持金になって戻る' },
-  { level: 4, id: 'thrallNectar', name: '虜の甘露', desc: '行商ちゃんに経験値で払うとき、必要な経験値が 20% 少なくなる' },
+  { level: 4, id: 'sweetCoins', name: '甘い小銭', desc: '床に落ちているお金を拾うとき、30% 多くもらえる' },
   { level: 5, id: 'fallenGrace', name: '堕落の祝福', desc: 'ステージに入るたびに、アイテムを 1 つもらえる（種類はランダム）' }
 ];
 
 /** 堕ち度の代償・ずっと続く変化（段階ごと。lv はいまの段階） */
 export function fallCosts(lv, B) {
   return [
-    { name: '行商ちゃんの値上がり', desc: `値段 +${Math.round(B.merchant.corruptionPriceMul * lv * 100)}%（1段ごとに +${Math.round(B.merchant.corruptionPriceMul * 100)}%）`, on: lv > 0 },
     { name: '甘い世界', desc: '段階が上がるほど、BGM が甘く変わり、画面の縁が桃色に染まる', on: lv > 0 },
     { name: '雪辱ポイントの増加（得）', desc: `敗北・クリアでもらえる雪辱ポイント ×${(1 + B.fall.rpPerLevel * lv).toFixed(2)}（1段ごとに +${Math.round(B.fall.rpPerLevel * 100)}%）`, on: lv > 0 }
   ];

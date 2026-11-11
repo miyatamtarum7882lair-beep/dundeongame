@@ -5,6 +5,7 @@
 //                   hallOmen（大広間の霧に気づいた） / ambush（大広間で待ち伏せされた）
 import { Emitter, clamp } from '../core/util.js';
 import { resetRun } from '../core/storage.js';
+import { makeFloorPickups } from '../battle/pickups.js';
 import { onDungeonClear, recordEncounter } from '../battle/learning.js';
 import { enemyLevel, enemyMaxHp } from '../battle/enemyStats.js';
 import { Combat } from '../battle/combat.js';
@@ -17,9 +18,11 @@ import { FloorMap } from './floorMap.js';
 import { Unit } from './unit.js';
 import { Camera } from './camera.js';
 import { ACTION_DIRS, DIRS8, canStep, bfsDistances, chebyshev, tileFeet } from './gridMath.js';
-import { fallRpMul } from '../data/fallBlessings.js';
+import { fallRpMul, hasBlessing } from '../data/fallBlessings.js';
 import { pickFloorTheme, FLOOR_THEMES } from '../data/floorThemes.js';
-import { stageDungeon, stageCfg } from '../data/stages.js';
+import { stageDungeon, stageCfg, spawnWeightsFor } from '../data/stages.js';
+import { voluntaryLose } from '../battle/enemyTraits.js';
+import { decayCorruption, corruptionState, CORRUPTION } from '../data/corruption.js';
 
 const ALLY_INFO = {
   priest: { name: '僧侶', color: '#f4f0ff' },
@@ -77,11 +80,12 @@ export class Exploration extends Emitter {
     const arena = this.arena;
     // 特別な階（data/floorThemes.js）：ときどき。デバッグで決め打ちもできる
     let theme = arena ? null : pickFloorTheme(floor, B, Math.random, save.persistent.debugSettings?.floorTheme ?? null);
-    // 草原では、地形を変える特別な階（大広間・回廊）にはならない
-    if (theme && FLOOR_THEMES[theme.id]?.layout && stageDungeon(B, run.stageId).layout === 'meadow') theme = null;
+    // 草原・繁華街では、地形を変える特別な階（大広間・回廊）にはならない
+    if (theme && FLOOR_THEMES[theme.id]?.layout && stageDungeon(B, run.stageId).layout) theme = null;
+    this.night = null;
     const gen = arena
       ? generateArena(arena.enemies.length)
-      : generateFloor(run.seed, floor, B, save.persistent.debugSettings?.enemySpawnWeights, run.speciesUsed ?? {}, theme, run.stageId ?? null);
+      : generateFloor(run.seed, floor, B, spawnWeightsFor(save.persistent, B, run.stageId), run.speciesUsed ?? {}, theme, run.stageId ?? null);
     this.map = new FloorMap(gen);
     this.walk = (x, y) => this.map.isWalkable(x, y);
     this.units = [];
@@ -121,6 +125,8 @@ export class Exploration extends Emitter {
     }
     this.reinforceTurns = 0;
     this.specialTiles = gen.specialTiles ?? [];   // 特別な階のマス（ルーレット・必殺技の印）
+    this.pickups = arena ? [] : makeFloorPickups(this, gen, floor, B);   // 床に落ちているお金・装備
+    if (!arena) this.setupDistrict(gen);   // 繁華街：夜・客引き
     this.combat.floorStart(theme);
     this.traps = [];   // ずるっこ悪魔ちゃんの罠 { x, y, species, turns, color }
     // 大広間：桃色の霧が漏れていて、入ると甘い香りで MP が回復する代わりに、敵に囲まれる
@@ -137,7 +143,7 @@ export class Exploration extends Emitter {
     this.bannerSec = B.explore.bannerSec;
     this.refresh();
     this.camera.snap(this.heroFeet(), this.map);
-    this.emit('floorStart', { floor, total: B.dungeon.floorsPerDungeon });
+    this.emit('floorStart', { floor, total: this.dcfg.floorsPerDungeon });
   }
 
   // 行商ちゃん（商人）：始まりの部屋と大広間以外の部屋の真ん中あたりに、ときどき店を開いている
@@ -159,7 +165,8 @@ export class Exploration extends Emitter {
     const { B, save } = this;
     const def = ENEMIES_BY_ID[speciesId];
     if (!def) return null;
-    const level = levelOverride ?? enemyLevel(def.id, save.currentRun.floor, save.persistent, B) + (stageCfg(B, save.currentRun.stageId).enemyLevelAdd ?? 0);   // 先のステージほど強い
+    const SCx = stageCfg(B, save.currentRun.stageId);
+    const level = levelOverride ?? enemyLevel(def.id, save.currentRun.floor, save.persistent, B) + (SCx.enemyLevelAdd ?? 0) + (this.night?.fallen ? SCx.night?.levelAdd ?? 0 : 0);   // 先のステージほど強い。繁華街の夜は、さらに
     const enemy = this.spawn(
       {
         kind: 'enemy', speciesId: def.id, name: def.name, spriteId: def.id,
@@ -200,8 +207,111 @@ export class Exploration extends Emitter {
 
   randomSpecies() {
     const run = this.save.currentRun;
-    // 援軍も、設定の出現率だけで選ぶ
-    return speciesPicker(run.floor, this.B, this.save.persistent.debugSettings?.enemySpawnWeights).pick(Math.random);
+    // 援軍も、設定の出現率（ステージのよく出る子・デバッグのステージごとの頻度を含む）だけで選ぶ
+    return speciesPicker(run.floor, this.B, spawnWeightsFor(this.save.persistent, this.B, run.stageId)).pick(Math.random);
+  }
+
+  // ---- 繁華街（ステージ3）----
+  // 夜になるまで出口（階段）は隠れている。客引きは店の入り口の前に立って、近づくと誘ってくる
+  setupDistrict(gen) {
+    const SC = stageCfg(this.B, this.save.currentRun.stageId);
+    if (!SC.night || this.map.dcfg?.layout !== 'district') return;
+    const s = gen.stairs;
+    this.night = { turns: 0, at: SC.night.turns, fallen: false, stairs: { x: s.x, y: s.y } };
+    this.map.tiles[s.y * this.map.w + s.x] = TILE.FLOOR;   // 夜までは、ただの道
+    this.shops = (gen.rooms ?? []).filter((r) => r.shop);
+    for (const t of gen.toutSpots ?? []) {
+      const species = this.randomSpecies();
+      const spot = this.unitAt(t.x, t.y) ? this.freeNear(t.x, t.y) : t;
+      const u = species ? this.spawnEnemy(species, spot.x, spot.y) : null;
+      if (!u) continue;
+      u.lured = false;
+      u.tout = { shop: t.shop, done: false };
+      // 店の入り口のほうを向いて立つ
+      const shop = this.shops.find((r) => r.id === t.shop);
+      if (shop) u.setDir(Math.sign(shop.cx - u.tx), Math.sign(shop.cy - u.ty));
+    }
+  }
+
+  /** 夜まであと何ターンか（繁華街でなければ null。もう夜なら 0） */
+  nightLeft() {
+    if (!this.night) return null;
+    return this.night.fallen ? 0 : Math.max(0, this.night.at - this.night.turns);
+  }
+
+  tickNight() {
+    const n = this.night;
+    if (!n || n.fallen) return;
+    n.turns += 1;
+    if (n.turns < n.at) return;
+    const SC = stageCfg(this.B, this.save.currentRun.stageId);
+    if (!SC.night) { this.night = null; return; }   // 冒険が終わって、別のステージに戻った
+    n.fallen = true;
+    const { x, y } = n.stairs;
+    this.map.tiles[y * this.map.w + x] = TILE.STAIRS;
+    this.map.explored[y * this.map.w + x] = 1;
+    // 夜は、街の子たちが元気になる
+    for (const u of this.units) if (u.kind === 'enemy') u.level += SC.night.levelAdd;
+    this.emit('nightFall', { x, y, levelAdd: SC.night.levelAdd });
+    this.refresh();
+  }
+
+  /** 客引き：隣まで来たら、誘ってくる（1 人 1 回） */
+  checkTouts() {
+    if (!this.night) return null;
+    const h = this.hero;
+    const u = this.units.find((e) => e.kind === 'enemy' && e.tout && !e.tout.done && e.hp >= e.maxHp
+      && chebyshev(e.tx, e.ty, h.tx, h.ty) <= 1 && this.map.isVisible(e.tx, e.ty));
+    if (!u) return null;
+    u.tout.done = true;
+    u.setDir(Math.sign(h.tx - u.tx), Math.sign(h.ty - u.ty));
+    this.emit('toutInvite', u);
+    return u;
+  }
+
+  /** 客引きへの答え：'follow'（ついていく）／'refuse'（断る） */
+  resolveTout(u, choice) {
+    const c = this.combat;
+    const T = stageCfg(this.B, this.save.currentRun.stageId).touts;
+    if (!T || !this.units.includes(u)) return { ok: false };
+    const hs = c.hs;
+    if (choice !== 'follow') {
+      const lose = Math.min(hs.mp, Math.round(hs.maxMp * T.refuseMp));
+      hs.mp -= lose;
+      u.lured = true;   // 拗ねて、追いかけてくる
+      c.speak(u, 'え～、つれないなぁ……♡ 待ってよぉ');
+      c.emit('log', 'toutRefuse', { name: u.name, mp: lose });
+      return { ok: true, mp: lose };
+    }
+    // ついていく：店の中へ。中の子たちが気づいて寄ってくる。店の奥のお金
+    const shop = this.shops?.find((r) => r.id === u.tout.shop);
+    if (!shop) return { ok: false };
+    const h = this.hero;
+    const spot = this.unitAt(shop.cx, shop.cy) ? this.freeNear(shop.cx, shop.cy) : { x: shop.cx, y: shop.cy };
+    h.tx = spot.x;
+    h.ty = spot.y;
+    h.fromX = spot.x;
+    h.fromY = spot.y;
+    this.travel = null;
+    const near = this.freeNear(spot.x, spot.y);
+    u.tx = near.x;
+    u.ty = near.y;
+    u.fromX = near.x;
+    u.fromY = near.y;
+    u.lured = true;
+    for (const e of this.units) {
+      if (e.kind === 'enemy' && e.tx >= shop.x && e.tx < shop.x + shop.w && e.ty >= shop.y && e.ty < shop.y + shop.h) e.lured = true;
+    }
+    const floor = this.save.currentRun.floor;
+    const g = this.freeNear(spot.x + 1, spot.y + 1);
+    this.pickups.push({ x: g.x, y: g.y, kind: 'gold', amount: T.bonusGold * floor });
+    c.addDensity?.(T.density);
+    if (Math.random() < T.loseChance) voluntaryLose(c, u, 'tout');   // 自分からついていった
+    c.speak(u, 'いらっしゃ～い♡ ほら、みんな待ってたよ？');
+    c.emit('log', 'toutFollow', { name: u.name });
+    this.refresh();
+    this.camera.snap(this.heroFeet(), this.map);
+    return { ok: true };
   }
 
   // 大広間の霧に気づく・中に入ると待ち伏せ
@@ -284,7 +394,9 @@ export class Exploration extends Emitter {
     if (this.arena) return;
     const R = this.dcfg.reinforce;
     this.reinforceTurns += 1;
-    if (this.reinforceTurns < R.everyTurns || this.enemyCount() >= R.maxEnemies) return;
+    // 繁華街の夜は、援軍が早い
+    const every = this.night?.fallen ? stageCfg(this.B, this.save.currentRun.stageId).night?.reinforceEvery ?? R.everyTurns : R.everyTurns;
+    if (this.reinforceTurns < every || this.enemyCount() >= R.maxEnemies) return;
     this.reinforceTurns = 0;
     const cell = this.hiddenSpawnCell(R.minPathDist);
     const species = this.randomSpecies();
@@ -391,8 +503,13 @@ export class Exploration extends Emitter {
         this.buffer = { kind: 'wait', age: 0 };
       } else if (ev.action === 'guard') {
         this.buffer = { kind: 'guard', age: 0 };
-      } else if (ev.action === 'magic') {
-        this.buffer = { kind: 'magic', age: 0 };
+      } else if (ev.action === 'magic' || ev.action === 'skill' || /^skill[1-5]$/.test(ev.action)) {
+        // スキル：枠の番号（skill1〜5）か、ID（クリック）。昔の「魔法」キーは枠 1
+        const slots = this.combat.skillSlotIds();
+        const id = ev.action === 'skill' ? ev.skillId : slots[ev.action === 'magic' ? 0 : Number(ev.action.slice(5)) - 1];
+        if (id) this.buffer = { kind: 'skill', id, age: 0 };
+      } else if (ev.action === 'item') {
+        this.buffer = { kind: 'item', id: ev.itemId, age: 0 };
       } else if (ev.action === 'interact') {
         this.buffer = { kind: 'interact', age: 0 };
       } else if (ev.action === 'weaponSwitch') {
@@ -494,7 +611,8 @@ export class Exploration extends Emitter {
       this.buffer = null;
       if (b.kind === 'wait') return this.doWait();
       if (b.kind === 'guard') return this.doGuard();
-      if (b.kind === 'magic') return this.doMagic();
+      if (b.kind === 'skill') return this.doSkill(b.id);
+      if (b.kind === 'item') return this.doItem(b.id);
       if (b.kind === 'interact') return this.doInteract();
       if (b.kind === 'attack') return this.doAttack(b.dx, b.dy);
       const vec = held.dx || held.dy ? held : b;   // 押したままなら、いまの押下状態を優先
@@ -556,7 +674,9 @@ export class Exploration extends Emitter {
       if (nx < 0 || ny < 0 || nx >= w || ny >= this.map.h) continue;
       const dv = dist[ny * w + nx];
       if (dv < 0 || !canStep(this.walk, hero.tx, hero.ty, dir.dx, dir.dy)) continue;
-      if (!best || dv < best.dv) best = { dx: dir.dx, dy: dir.dy, dv };
+      // 同じ歩数なら、目的地へまっすぐ向かう向き（直線上なら斜めを挟まない）
+      const ex = (t.tx - nx) ** 2 + (t.ty - ny) ** 2;
+      if (!best || dv < best.dv || (dv === best.dv && ex < best.ex)) best = { dx: dir.dx, dy: dir.dy, dv, ex };
     }
     if (!best) return this.stopTravel('blocked');
     const arriving = hero.tx + best.dx === t.tx && hero.ty + best.dy === t.ty;
@@ -614,6 +734,8 @@ export class Exploration extends Emitter {
     }
     this.combat.heroSteppedOn?.(nx, ny);   // 誘いの印に、自分から乗った
     this.combat.floorStep(nx, ny);   // 特別な階のマス
+    this.checkPickup(nx, ny);        // 床に落ちている物
+    this.checkTouts();               // 繁華街：客引き
     this.checkGrassAmbush(nx, ny);   // 草原：草むらの待ち伏せ
     this.endHeroAction(swapped);
     return true;
@@ -694,15 +816,29 @@ export class Exploration extends Emitter {
     return true;
   }
 
-  // 魔法の矢（その冒険だけの技能）。撃てないときは、理由を出してターンを使わない
-  doMagic() {
-    const why = this.combat.magicBlocked();
+  // スキル（その冒険だけの技能）。使えないときは、理由を出してターンを使わない
+  doSkill(id) {
+    const why = this.combat.skillBlocked(id);
     if (why) {
       this.emit('magicFail', why);
       return false;
     }
     this.beginTurn();
-    this.combat.heroMagic();
+    this.combat.heroSkill(id);
+    this.endHeroAction(null);
+    return true;
+  }
+
+  doMagic() {
+    return this.doSkill('magic');
+  }
+
+  // 左上のアイテムの枠：その場で使う（1ターン）
+  doItem(id) {
+    const res = this.combat.eco.useItem(id);
+    this.emit('itemUsed', res);
+    if (!res.ok) return false;
+    this.beginTurn();
     this.endHeroAction(null);
     return true;
   }
@@ -761,6 +897,7 @@ export class Exploration extends Emitter {
   finishHeroTurn() {
     this.combat.endTurn();
     this.tickReinforce();
+    this.tickNight();
     this.combat.bonds.tryStart(1);
     this.emit('turn', this.turnCount);
 
@@ -915,6 +1052,8 @@ export class Exploration extends Emitter {
     if (this.combat.bound?.binders.some((b) => b.unit === e) || this.combat.defeated) return;
     // 相方とチャームポイントをこすり合わせている間は、動かない
     if (e.bonding) return;
+    // 客引き：誘うまでは、店の前から動かない（叩かれたら、ふつうの子に）
+    if (e.tout && !e.tout.done && e.hp >= e.maxHp && !boundPhase) return;
     if (e.stunTurns > 0) {
       e.stunTurns -= 1;   // ひるみ中は動かない
       return;
@@ -927,14 +1066,16 @@ export class Exploration extends Emitter {
     const kamo = !boundPhase && Boolean(this.combat.kamoAware?.(e, pathDist));
     if (kamo) this.combat.kamoNotice(e, seen);
     // 草むらに隠れていると、近くに来るまで気づかれない（草原）
-    const hide = this.map.inTallGrass?.(this.hero.tx, this.hero.ty) ? this.B.stages?.[this.map.stageId]?.tallGrass?.hideAggro : null;
+    // スキル「気配消し」：隣に来るまで気づかれない
+    const sneak = this.combat.buffs?.has?.('stealth');
+    const hide = sneak ? 1 : this.map.inTallGrass?.(this.hero.tx, this.hero.ty) ? this.B.stages?.[this.map.stageId]?.tallGrass?.hideAggro : null;
     const aware = (seen && pathDist >= 0 && pathDist <= (hide != null ? Math.min(hide, D.aggroRange) : D.aggroRange))
       || (e.lured && pathDist >= 0)
       || (boundPhase && pathDist >= 0 && pathDist <= D.bindAggroRange)
       || kamo;
     // 経験値の匂い：絶頂が近いほど・経験値が多いほど、遠くの子も嗅ぎつける
     const scent = this.combat.scentRange();
-    const scented = !aware && scent > 0 && pathDist >= 0 && pathDist <= scent;
+    const scented = !aware && !sneak && scent > 0 && pathDist >= 0 && pathDist <= scent;
     if (scented) this.combat.sniffed(e, { visible: this.map.isVisible(e.tx, e.ty) || this.nearSight(e.tx, e.ty, 1) });
 
     if (boundPhase && this.combat.bound) {
@@ -981,6 +1122,65 @@ export class Exploration extends Emitter {
     }
     if (Math.random() < D.wanderChance) this.wanderStep(e);
   }
+  // ---- 床に落ちている物 ----
+  // お金は拾う。装備は「調べる」（画面で、装備するか選ぶ。main.js の pickupEquip）
+  checkPickup(x, y) {
+    const pk = this.pickups?.find((p) => p.x === x && p.y === y);
+    if (!pk) return;
+    if (pk.kind === 'gold') {
+      this.pickups = this.pickups.filter((p) => p !== pk);
+      const b = this.combat.body(this.hero);
+      const mul = hasBlessing(this.save.persistent, 'sweetCoins') ? 1.3 : 1;   // 堕ち度の恩恵「甘い小銭」
+      this.combat.eco.gainGold(pk.amount * mul, b.x, this.combat.head(this.hero).y - 10);
+      this.emit('pickupGold', pk);
+      return;
+    }
+    this.emit('pickupEquip', pk);
+  }
+
+  /** 調べた装備をどうするか：'equip' / 'bag' / 'leave' */
+  resolvePickup(pk, choice) {
+    if (!this.pickups?.includes(pk) || choice === 'leave') return { ok: false };
+    const hero = this.save.currentRun.hero;
+    let res = { ok: true };
+    if (pk.kind === 'weapon') {
+      if (choice !== 'equip') return { ok: false };
+      const w = pk.item;
+      if (w.id === 'glove') {
+        const old = hero.glove;
+        hero.glove = w;
+        hero.weapon = 'fist';
+        if (old) pk.item = old;   // 外した物は、足元に置いていく
+        res.message = `${this.B.weapons.glove.name}${w.plus ? ` +${w.plus}` : ''}を拳に着けた`;
+        if (!old) this.pickups = this.pickups.filter((p) => p !== pk);
+      } else {
+        const old = hero.mainWeapon ?? { id: 'sword', plus: 0 };
+        hero.mainWeapon = w;
+        hero.weapon = 'sword';
+        const plain = old.id === 'sword' && !old.plus;
+        if (plain) this.pickups = this.pickups.filter((p) => p !== pk);
+        else pk.item = old;
+        res.message = `${this.B.weapons[w.id].name}${w.plus ? ` +${w.plus}` : ''}に持ち替えた`;
+      }
+    } else {
+      res = choice === 'equip' ? this.combat.eco.equipPicked(pk.item) : this.combat.eco.bagPicked(pk.item);
+      this.pickups = this.pickups.filter((p) => p !== pk);
+    }
+    this.combat.emit('persist');
+    return res;
+  }
+
+  // 冒険が終わった：余ったお金を、雪辱ポイントに換える
+  cashOutGold(reason) {
+    const run = this.save.currentRun;
+    const gold = Math.max(0, Math.floor(run.gold ?? 0));
+    const rp = Math.floor(gold / this.B.pickups.goldPerRp);
+    if (rp > 0) this.save.persistent.rp = (this.save.persistent.rp ?? 0) + rp;
+    run.gold = 0;
+    if (gold > 0) this.emit('goldCashOut', { gold, rp, reason });
+    return rp;
+  }
+
   // ---- 敗北 ----
   // ステップ2では、学習を記録して、新しいランを1階から始める（リザルトは後のステップ）
   // 倒れたあと、敵が経験値を吸い尽くす演出を見せてから、新しいランを始める
@@ -994,10 +1194,23 @@ export class Exploration extends Emitter {
         this.emit('arenaExit', { reason: 'defeat' });
         return;
       }
+      this.fallDecay('base');   // 拠点に戻った：堕ち度が少し醒める
+      this.cashOutGold('defeat');
+      this.emit('dreamCaptured');   // 夢魔の夢に囚われた（夢の中で一生を……）
       resetRun(this.save);
       this.combat.eco.applyNewRun();
       this.emit('runReset');   // 次の冒険は、拠点の「ダンジョンに入る」から
     });
+  }
+
+  // 堕ち度が醒める：次の階へ・クリア・拠点へ戻るたびに 1 段階下がる
+  fallDecay(reason) {
+    const p = this.save.persistent;
+    const before = corruptionState(p).level;
+    const d = decayCorruption(p);
+    if (!d) return;
+    const after = corruptionState(p).level;
+    this.emit('fallDecay', { reason, from: before, to: after, name: CORRUPTION.names[after] || 'なし', points: -d });
   }
 
   // ---- 階段 ----
@@ -1008,6 +1221,7 @@ export class Exploration extends Emitter {
       return;
     }
     const run = this.save.currentRun;
+    this.fallDecay(run.floor >= this.dcfg.floorsPerDungeon ? 'clear' : 'floor');   // 一時状態・蓄積デバフのゲージは、次の階の始まりに戻る
     if (run.floor >= this.dcfg.floorsPerDungeon) this.clearDungeon();
     else this.startFloor(run.floor + 1);
   }
@@ -1026,8 +1240,10 @@ export class Exploration extends Emitter {
   retreatToBase() {
     const why = this.canRetreat();
     if (why) return why;
+    this.fallDecay('base');
     const p = this.save.persistent;
     p.runCount += 1;
+    this.cashOutGold('retreat');
     this.emit('retreat');
     resetRun(this.save);
     this.combat.eco.applyNewRun();
@@ -1046,6 +1262,7 @@ export class Exploration extends Emitter {
     p.clearCount += 1;
     p.runCount += 1;
     p.rp = (p.rp ?? 0) + Math.round(this.B.baseCamp.rpOnClear * fallRpMul(p, this.B));
+    this.cashOutGold('clear');
     this.emit('dungeonClear');
     resetRun(this.save);
     this.combat.eco.applyNewRun();   // 次の冒険は、拠点の「ダンジョンに入る」から

@@ -319,7 +319,7 @@ export const lureMethods = {
       const n = Math.min(S.levels, hs.level - minLv);
       if (n <= 0) return;
       let amount = hs.exp;
-      for (let k = 1; k < n; k++) amount += expNeeded(hs.level - k, this.B);
+      for (let k = 1; k < n; k++) amount += expNeeded(hs.level - k, this.B) - 1;   // 下がった段は「必要値 - 1」から始まる
       amount += 1;   // ちょうど n 段下がるところまで
       const res = loseHeroExp(hs, amount, { needFn: (lv) => expNeeded(lv, this.B), levelUp: this.B.battle.levelUp, minLevel: minLv, keepHp: true });
       this.runStats().expLost += res.lost;

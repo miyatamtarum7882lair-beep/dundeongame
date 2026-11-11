@@ -37,19 +37,20 @@ export class LevelHud {
   }
 
   // 経験値を吸われた（Combat の heroExpDrained）
-  onDrain({ amount, levelsLost }, hero) {
+  // quiet：数字を出さない（見とれている間の、じわじわとした吸い取り。演出だけ）
+  onDrain({ amount, levelsLost, quiet = false }, hero) {
     const c = this.cfg;
     const need = expNeeded(hero.level, this.B);
     const nowRatio = clamp01(hero.exp / need);
     // 残像の起点：レベルが下がったなら満タンから、そうでなければ吸われる前の位置から
     const before = levelsLost > 0 ? 1 : clamp01((hero.exp + amount) / need);
     this.ghost = { ratio: Math.max(this.ghost?.ratio ?? 0, before), hold: c.ghostHoldSec };
-    const k = clamp01(amount / need / c.bigDrainRatio);
+    const k = clamp01(amount / Math.max(need, this.B.battle.exp.ref ?? need) / c.bigDrainRatio);
     this.shake = Math.max(this.shake, 0.25 + 0.75 * k);
     this.flash = 1;
     const count = Math.round((c.particleMin + (c.particleMax - c.particleMin) * k) * (this.reduced ? 0.4 : 1));
     for (let i = 0; i < count; i++) this.spawnParticle(nowRatio, before);
-    this.texts.push({ text: `-${amount} EXP`, age: 0, life: 1.1, size: 14 + 10 * k, dx: rand(-6, 6) });
+    if (!quiet || levelsLost > 0) this.texts.push({ text: `-${amount} EXP`, age: 0, life: 1.1, size: 14 + 10 * k, dx: rand(-6, 6) });
     if (levelsLost > 0) {
       this.down = { age: 0, levels: levelsLost };
       this.levelPop = 1;

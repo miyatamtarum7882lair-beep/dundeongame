@@ -48,7 +48,7 @@ const kinds = (events) => events.map((e) => e.kind);
   assert.equal(hc.stage('temptHabit'), 0);
 }
 
-// 階をまたぐと一時状態は消え、ゲージは半分だけ残る。近くに発生源がいないと減っていく
+// 階をまたぐと一時状態は消え、ゲージも戻る（通常デバフのリセット）。近くに発生源がいないと減っていく
 {
   const save = createDefaultSave();
   const hc = new HeroConditions(B, () => save);
@@ -58,7 +58,8 @@ const kinds = (events) => events.map((e) => e.kind);
   assert.equal(hc.backBind('mouth'), false);
   hc.onFloorStart();
   assert.equal(hc.has('offBalance'), false);
-  assert.equal(hc.value('hipPressure'), 3);
+  assert.equal(hc.value('hipPressure'), 0, '次の階では、ゲージがリセットされる');
+  hc.gain('hipPressure', 3);
   for (let i = 0; i < C.decayEveryTurns; i++) hc.tickTurn(new Set());
   assert.equal(hc.value('hipPressure'), 2);
 }

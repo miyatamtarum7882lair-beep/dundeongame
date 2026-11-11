@@ -25,7 +25,9 @@ export class PairBondView {
     this.gazeSecs = new Map(); // 組 → カーソルを合わせ続けている秒数
     this.gazePair = null;
     this.pulseSec = pulseSec;
-    this.marks = stages.map((s) => s / durationSec);   // 段階の印（能力上昇・負け癖の共有）
+    this.stages = stages;      // 段階の秒数（能力上昇・部位の技の強化）。印の位置は、組ごとの長さで割る
+    this.durationSec = durationSec;
+    this.marks = stages.map((s) => s / durationSec);
     this.loadPortrait = loadPortrait;
     this.getPoint = getPoint;
     this.getCharmCfg = getCharmCfg;
@@ -109,30 +111,33 @@ export class PairBondView {
    * 組ごとに、その二人の頭上へ小さく出す。anchorOf(pair) → 画面の論理座標 {x, y}（二人の頭の上の真ん中）
    * @param {(unit) => {main, glow, sub}} themeOf @param {(pair) => number} progressOf
    */
-  draw(g, anchorOf, themeOf, progressOf, remainingOf) {
-    this.hits = [];
+  //   marksOf(pair)：段階の印の位置（0〜1）。見とれて長くなった組は、印の位置もずれる
+  //   layer：'back' は拡大していない組だけ、'front' は拡大している組だけ（ほかの表示より前面に）、'all' は全部
+  draw(g, anchorOf, themeOf, progressOf, remainingOf, marksOf = null, layer = 'all') {
+    if (layer !== 'front') this.hits = [];
     if (!this.fades?.size) return;
-    // 見とれている組は、いちばん手前に描く
     const list = [...this.fades].sort((a, b) => (this.gazeSecs.get(a[0]) ?? 0) - (this.gazeSecs.get(b[0]) ?? 0));
     for (const [pair, fade] of list) {
+      const zoom = this.zoomOf(pair);
+      const zoomed = zoom > 1.01;
+      if ((layer === 'back' && zoomed) || (layer === 'front' && !zoomed)) continue;
       const at = anchorOf(pair);
       if (!at) continue;
-      const zoom = this.zoomOf(pair);
-      const sc = this.cfg.scale * zoom;
-      // 拡大すると画面の外へはみ出さないよう、少し下へずらす
-      // 大きくした分だけ上へ（名前に重ならないように）。拡大するときは、画面の外へはみ出さないよう少し下へ
-      const y = Math.max(28 + 44 * sc, at.y - (this.cfg.scale - 1) * 50 - (zoom - 1) * 30);
+      const sc = this.cfg.scale;
+      // 拡大するのは、チャームポイントの絵とゲージだけ。画面の上にはみ出さないよう、拡大した分だけ下へ
+      const y = Math.max(28 + 44 * sc * zoom, at.y - (sc - 1) * 50);
       g.save();
       g.translate(at.x, y);
       g.scale(sc, sc);
-      this.drawPair(g, pair, 0, 0, fade, themeOf, progressOf(pair), remainingOf(pair), zoom);
+      this.drawPair(g, pair, 0, 0, fade, themeOf, progressOf(pair), remainingOf(pair), zoom, marksOf ? marksOf(pair) : this.marks);
       g.restore();
-      this.hits.push({ pair, x: at.x, y, r: 48 * sc });
+      if (layer !== 'front' || !this.hits.some((h) => h.pair === pair)) this.hits.push({ pair, x: at.x, y, r: 48 * sc * zoom });
     }
   }
 
-  drawPair(g, pair, CX, CY, fade, themeOf, k, remaining, zoom = 1) {
+  drawPair(g, pair, CX, CY, fade, themeOf, k, remaining, zoom = 1, marks = this.marks) {
     const S = 50;
+    const Z = zoom;   // チャームポイントの絵とゲージだけ、この倍率で大きくする
     // 絵は少し透ける。見とれるほど、はっきり見えてくる
     const zk = Math.min(1, (zoom - 1) / Math.max(0.01, this.cfg.zoomMax - 1));
     const artAlpha = this.cfg.artAlpha + (1 - this.cfg.artAlpha) * zk;
@@ -160,11 +165,11 @@ export class PairBondView {
     g.save();
     g.globalAlpha = fade * artAlpha;
     const beat = 0.5 + 0.5 * Math.pow(Math.max(0, Math.sin(t * (4 + 4 * k))), 3);
-    const bg = g.createRadialGradient(CX, CY, 4, CX, CY, 70);
+    const bg = g.createRadialGradient(CX, CY, 4, CX, CY, 70 * Z);
     bg.addColorStop(0, `rgba(255, 79, 163, ${(0.22 + 0.25 * k + 0.1 * beat + 0.3 * impact).toFixed(3)})`);
     bg.addColorStop(1, 'rgba(255, 79, 163, 0)');
     g.fillStyle = bg;
-    g.fillRect(CX - 80, CY - 70, 160, 140);
+    g.fillRect(CX - 80 * Z, CY - 70 * Z, 160 * Z, 140 * Z);
     const drawArt = (art, x, y, sq, th, flip) => {
       g.save();
       g.translate(x, y);
@@ -183,6 +188,10 @@ export class PairBondView {
       g.stroke();
       g.restore();
     };
+    g.save();
+    g.translate(CX, CY);
+    g.scale(Z, Z);
+    g.translate(-CX, -CY);
     drawArt(artA, CX + dxA, CY + dyA, sqA, ta, false);
     drawArt(artB, CX + dxB, CY + dyB, sqB, tb, true);
     // 加わってきた子たち：両脇から小さく寄り添う
@@ -213,13 +222,14 @@ export class PairBondView {
     g.bezierCurveTo(hs * 1.1, hs * 0.1, hs * 0.2, hs * 0.7, 0, hs * 0.9);
     g.fill();
     g.restore();
+    g.restore();   // ここまで Z 倍
     for (let i = 0; i < 4 + Math.round(6 * k); i += 1) {
       const ph = (t * (0.5 + 0.4 * k) + i * 0.37) % 1;
       g.globalAlpha = fade * (1 - ph) * 0.9;
       g.fillStyle = i % 2 ? ta.main : tb.main;
       g.font = `bold ${8 + (i % 3) * 2}px ${this.font}`;
       g.textAlign = 'center';
-      g.fillText('♥', CX + Math.sin(i * 2.1 + t) * (14 + 18 * ph), CY - 10 - ph * 46);
+      g.fillText('♥', CX + Math.sin(i * 2.1 + t) * (14 + 18 * ph) * Z, CY - 10 * Z - ph * 46);
     }
     g.globalAlpha = fade;   // 文字とゲージは透かさない
     // していること・進み具合
@@ -234,30 +244,66 @@ export class PairBondView {
     g.strokeStyle = 'rgba(40, 0, 25, 0.9)';
     const n = 2 + (pair.extra?.length ?? 0);
     const label = `♡ ${verb}${n > 2 ? ` ${n}人がかり` : ''}${pair.twin ? '・双子の共鳴' : ''}${(pair.sameN ?? 0) >= 3 ? '・同じ部位で強化' : ''} ♡`;
-    g.strokeText(label, CX, CY - S / 2 - 10);
+    g.strokeText(label, CX, CY - (S / 2) * Z - 10);
     g.fillStyle = '#ffe3f2';
-    g.fillText(label, CX, CY - S / 2 - 10);
-    const bw = 84;
+    g.fillText(label, CX, CY - (S / 2) * Z - 10);
+    const bw = 84 * Z;
+    const bh = 5 * Math.sqrt(Z);
     const bx = CX - bw / 2;
-    const by = CY + S / 2 + 6;
-    g.fillStyle = 'rgba(0,0,0,0.6)';
-    g.fillRect(bx, by, bw, 5);
-    const grad = g.createLinearGradient(bx, 0, bx + bw, 0);
-    grad.addColorStop(0, ta.main);
-    grad.addColorStop(1, tb.main);
-    g.fillStyle = grad;
-    g.fillRect(bx, by, bw * k, 5);
-    g.fillStyle = '#ffffff';
-    for (const f of this.marks) g.fillRect(bx + bw * f - 0.5, by - 1, 1, 7);
-    g.font = `bold 10px ${this.font}`;
-    g.strokeText(`あと ${Math.ceil(remaining)} 秒`, CX, by + 13);
-    g.fillText(`あと ${Math.ceil(remaining)} 秒`, CX, by + 13);
+    const by = CY + (S / 2) * Z + 6;
+    const r = bh / 2;
+    const pill = (x, w) => {
+      g.beginPath();
+      g.moveTo(x + r, by);
+      g.lineTo(x + Math.max(r, w - r), by);
+      g.arc(x + Math.max(r, w - r), by + r, r, -Math.PI / 2, Math.PI / 2);
+      g.lineTo(x + r, by + bh);
+      g.arc(x + r, by + r, r, Math.PI / 2, Math.PI * 1.5);
+      g.closePath();
+    };
+    // 溝：ほんのり桃色のグラデーション
+    const trough = g.createLinearGradient(bx, 0, bx + bw, 0);
+    trough.addColorStop(0, 'rgba(60, 0, 35, 0.75)');
+    trough.addColorStop(1, 'rgba(110, 10, 60, 0.75)');
+    g.fillStyle = trough;
+    pill(bx, bw);
+    g.fill();
+    // 中身：二人の色が、とろっと混ざるグラデーション（先端が光る）
+    if (k > 0) {
+      const grad = g.createLinearGradient(bx, 0, bx + bw, 0);
+      grad.addColorStop(0, ta.main);
+      grad.addColorStop(0.5, '#ff6fb5');
+      grad.addColorStop(1, tb.main);
+      g.save();
+      g.shadowColor = '#ff4fa3';
+      g.shadowBlur = 6 * Z;
+      g.fillStyle = grad;
+      pill(bx, Math.max(bh, bw * k));
+      g.fill();
+      g.restore();
+      g.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      g.fillRect(bx + r, by + bh * 0.15, Math.max(0, bw * k - 2 * r), bh * 0.3);
+    }
+    // 段階の印：控えめな小さな点（組ごとの長さに合わせた位置）
+    for (const f of marks) {
+      if (!(f > 0 && f < 1)) continue;
+      g.fillStyle = k >= f ? 'rgba(255, 255, 255, 0.55)' : 'rgba(255, 214, 236, 0.35)';
+      g.beginPath();
+      g.arc(bx + bw * f, by + bh / 2, Math.max(1, bh * 0.28), 0, Math.PI * 2);
+      g.fill();
+    }
+    g.font = `bold ${Math.round(10 * Math.sqrt(Z))}px ${this.font}`;
+    g.fillStyle = '#ffe3f2';
+    g.strokeStyle = 'rgba(40, 0, 25, 0.9)';
+    g.lineWidth = 3;
+    g.strokeText(`あと ${Math.ceil(remaining)} 秒`, CX, by + bh + 9 * Math.sqrt(Z));
+    g.fillText(`あと ${Math.ceil(remaining)} 秒`, CX, by + bh + 9 * Math.sqrt(Z));
     if (pair.sharedAttr && (pair.sharedAge ?? 99) < 4) {
       g.font = `bold 11px ${this.font}`;
       g.fillStyle = '#ff4fa3';
       const w = `弱点「${ATTRS[pair.sharedAttr]?.label}」を教え合っている……`;
-      g.strokeText(w, CX, CY - S / 2 - 26);
-      g.fillText(w, CX, CY - S / 2 - 26);
+      g.strokeText(w, CX, CY - (S / 2) * Z - 26);
+      g.fillText(w, CX, CY - (S / 2) * Z - 26);
     }
     g.restore();
   }

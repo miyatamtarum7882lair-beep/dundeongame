@@ -25,6 +25,25 @@ const MEADOW = {
   flowers: ['#ff9dcc', '#ffffff', '#fff07a', '#ffb0e0', '#ff6fa8'],
   dim: 'rgba(0, 8, 0, 0.5)'
 };
+// 繁華街（ステージ3）の色：夜の路面と、桃色・紫のネオン
+const CITY = {
+  roadA: '#2b2238',
+  roadB: '#271f33',
+  roadLine: '#4a3a5e',
+  puddle: 'rgba(255, 95, 210, 0.16)',
+  puddle2: 'rgba(160, 110, 255, 0.14)',
+  shopA: '#4a1f45',
+  shopB: '#42193e',
+  shopDot: '#6b2c62',
+  door: '#ff5fd2',
+  roofA: '#17111f',
+  roofB: '#1b1424',
+  roofEdge: '#2a2036',
+  face: '#251a32',
+  faceLine: '#1a1224',
+  neon: ['#ff5fd2', '#b46bff', '#ff8fe0', '#7f9cff', '#ffd36b'],
+  dim: 'rgba(6, 0, 14, 0.55)'
+};
 // タイルごとに決まった乱数（毎フレーム同じ見た目にする）
 const hash = (x, y, k = 0) => {
   let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(k + 1, 83492791);
@@ -117,8 +136,108 @@ export class DungeonView {
 
   dim(g, x, y, meadow = false) {
     const T = this.B.tile.size;
-    g.fillStyle = meadow ? MEADOW.dim : COLORS.dim;
+    g.fillStyle = meadow === 'city' ? CITY.dim : meadow ? MEADOW.dim : COLORS.dim;
     g.fillRect(x * T, y * T, T, T);
+  }
+
+  // ---- 繁華街 ----
+  // 路面：濡れたアスファルトにネオンの映り込み。店の床：絨毯。入り口：光る敷居
+  drawCityFloor(g, x, y, deco, stairs, time) {
+    const T = this.B.tile.size;
+    const px = x * T;
+    const py = y * T;
+    if (deco === DECO.SHOP || deco === DECO.DOOR) {
+      g.fillStyle = (x + y) % 2 === 0 ? CITY.shopA : CITY.shopB;
+      g.fillRect(px, py, T, T);
+      g.fillStyle = CITY.shopDot;
+      g.fillRect(px + T / 2 - 3, py + T / 2 - 3, 6, 6);
+      if (deco === DECO.DOOR) {
+        g.globalAlpha = 0.55 + 0.25 * Math.sin(time * 3 + x);
+        g.fillStyle = CITY.door;
+        g.fillRect(px, py, T, 4);
+        g.fillRect(px, py + T - 4, T, 4);
+        g.globalAlpha = 1;
+      }
+    } else {
+      g.fillStyle = (x + y) % 2 === 0 ? CITY.roadA : CITY.roadB;
+      g.fillRect(px, py, T, T);
+      if (hash(x, y, 5) < 0.18) {
+        g.fillStyle = hash(x, y, 6) < 0.5 ? CITY.puddle : CITY.puddle2;
+        g.beginPath();
+        g.ellipse(px + T * (0.3 + 0.4 * hash(x, y, 7)), py + T * (0.4 + 0.3 * hash(x, y, 8)), T * 0.28, T * 0.1, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      if (hash(x, y, 9) < 0.08) {
+        g.fillStyle = CITY.roadLine;
+        g.fillRect(px + 8, py + T / 2 - 2, T - 16, 4);
+      }
+    }
+    if (!stairs) return;
+    // 出口：夜の街の、光るゲート
+    g.fillStyle = '#ffd36b';
+    g.globalAlpha = 0.5 + 0.3 * Math.sin(time * 4);
+    g.fillRect(px + 6, py + 6, T - 12, T - 12);
+    g.globalAlpha = 1;
+    for (let i = 0; i < STAIR_SHADES.length; i++) {
+      g.fillStyle = STAIR_SHADES[i];
+      g.fillRect(px + 8 + i * 3, py + 8 + i * 13, T - 16 - i * 6, 9);
+    }
+  }
+
+  // 建物：道に面した壁は、窓の灯りとネオン管。奥は屋上
+  drawCityWall(g, x, y, face, time) {
+    const T = this.B.tile.size;
+    const px = x * T;
+    const py = y * T;
+    if (face) {
+      g.fillStyle = CITY.face;
+      g.fillRect(px, py, T, T);
+      g.fillStyle = CITY.faceLine;
+      g.fillRect(px, py + T - 6, T, 6);
+      // 窓（ついたり消えたり）
+      for (let i = 0; i < 2; i++) {
+        const on = hash(x, y, 20 + i) < 0.6;
+        g.fillStyle = on ? (hash(x, y, 30 + i) < 0.5 ? '#ffb0e6' : '#c9a6ff') : '#140d1c';
+        g.fillRect(px + 8 + i * (T / 2), py + 14, T / 2 - 16, 16);
+      }
+      // ネオン管（ゆらめく）
+      if (hash(x, y, 40) < 0.45) {
+        const c = CITY.neon[Math.floor(hash(x, y, 41) * CITY.neon.length)];
+        g.globalAlpha = 0.75 + 0.25 * Math.sin(time * (2 + hash(x, y, 42) * 3) + x * 1.3);
+        g.fillStyle = c;
+        g.fillRect(px + 4, py + 4, T - 8, 3);
+        g.fillRect(px + 4, py + 36, T - 8, 3);
+        g.globalAlpha = 1;
+      }
+    } else this.drawRooftop(g, x, y, false, time);
+  }
+
+  // 屋上（見ていない所・地図の外も、街の屋根で埋める。黒くしない）
+  drawRooftop(g, x, y, unseen, time = 0) {
+    const T = this.B.tile.size;
+    const px = x * T;
+    const py = y * T;
+    g.fillStyle = (x + y) % 2 ? CITY.roofA : CITY.roofB;
+    g.fillRect(px, py, T, T);
+    g.fillStyle = CITY.roofEdge;
+    g.fillRect(px, py, T, 2);
+    g.fillRect(px, py, 2, T);
+    const r = hash(x, y, 50);
+    if (r < 0.12) {
+      // 屋上の看板の灯り
+      const c = CITY.neon[Math.floor(hash(x, y, 51) * CITY.neon.length)];
+      g.globalAlpha = (unseen ? 0.35 : 0.7) * (0.7 + 0.3 * Math.sin(time * 2 + y));
+      g.fillStyle = c;
+      g.fillRect(px + 10, py + 22, T - 20, 6);
+      g.globalAlpha = 1;
+    } else if (r < 0.3) {
+      g.fillStyle = '#2d2340';
+      g.fillRect(px + 14, py + 14, 18, 14);
+    }
+    if (unseen) {
+      g.fillStyle = 'rgba(4, 0, 10, 0.45)';
+      g.fillRect(px, py, T, T);
+    }
   }
 
   // ---- 草原 ----
@@ -257,9 +376,12 @@ export class DungeonView {
     g.translate(-camX, -camY);
 
     // 1. 床と階段（草原は、芝・小道・草むら・花畑）
+    const city = map.dcfg?.layout === 'district';
     const meadow = map.stageId === 'meadow';
-    // 草原：歩けない所・まだ見ていない所・地図の外は、深い森の梢（黒くしない）
-    if (meadow) {
+    const time = performance.now() / 1000;
+    const dimKind = city ? 'city' : meadow;
+    // 草原：歩けない所・まだ見ていない所・地図の外は、深い森の梢（黒くしない）。繁華街は、街の屋根
+    if (meadow || city) {
       const fx0 = Math.floor(camX / T) - 1;
       const fy0 = Math.floor(camY / T) - 1;
       const fx1 = Math.ceil((camX + lw) / T) + 1;
@@ -269,7 +391,8 @@ export class DungeonView {
           const inside = x >= 0 && y >= 0 && x < map.w && y < map.h;
           const i = y * map.w + x;
           if (inside && map.explored[i] && (map.tiles[i] !== TILE.WALL || map.edge[i])) continue;
-          this.drawDeepForest(g, x, y, !inside || !map.explored[i]);
+          if (city) this.drawRooftop(g, x, y, !inside || !map.explored[i], time);
+          else this.drawDeepForest(g, x, y, !inside || !map.explored[i]);
         }
       }
     }
@@ -279,9 +402,10 @@ export class DungeonView {
         if (!map.explored[i]) continue;
         const t = map.tiles[i];
         if (t === TILE.WALL) continue;
-        if (meadow) this.drawMeadowFloor(g, x, y, map.deco[i], t === TILE.STAIRS);
+        if (city) this.drawCityFloor(g, x, y, map.deco[i], t === TILE.STAIRS, time);
+        else if (meadow) this.drawMeadowFloor(g, x, y, map.deco[i], t === TILE.STAIRS);
         else this.drawFloor(g, x, y, t === TILE.STAIRS);
-        if (!map.visible[i]) this.dim(g, x, y, meadow);
+        if (!map.visible[i]) this.dim(g, x, y, dimKind);
       }
     }
 
@@ -302,9 +426,10 @@ export class DungeonView {
       for (let x = x0; x <= x1; x++) {
         const i = y * map.w + x;
         if (!map.explored[i] || map.tiles[i] !== TILE.WALL || !map.edge[i]) continue;
-        if (meadow) this.drawMeadowWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL);
+        if (city) this.drawCityWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time);
+        else if (meadow) this.drawMeadowWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL);
         else this.drawWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL);
-        if (!map.visible[i]) this.dim(g, x, y, meadow);
+        if (!map.visible[i]) this.dim(g, x, y, dimKind);
       }
       const list = rows.get(y);
       // 草むらの葉先は、その行のキャラより手前に

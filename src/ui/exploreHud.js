@@ -1,6 +1,7 @@
 // File: src/ui/exploreHud.js
 // 探索中の表示（高解像度層）。階数、HP・MP、武器、階の表示、階段の案内。Lv・EXP は levelHud.js
 import { stageOf } from '../data/stages.js';
+import { floorThemeLabel } from '../data/floorThemes.js';
 import { clamp01 } from '../core/util.js';
 
 
@@ -16,18 +17,32 @@ function bar(g, x, y, w, h, ratio, color) {
   g.fillRect(x, y, w * clamp01(ratio), h);
 }
 
-function drawWeaponIcon(g, weapon) {
+// 左上の武器のボタン（押すと持ち替える）
+export const WEAPON_BUTTON = { x: 232, y: 42, w: 34, h: 34 };
+
+function drawWeaponIcon(g, hero, font) {
+  const weapon = hero.weapon;
   const x = 232;
   const y = 42;
+  const main = hero.mainWeapon ?? { id: 'sword', plus: 0 };
+  const extra = weapon === 'fist' ? hero.glove : main;   // 拾った武器（+）・グローブ
+  const rare = weapon === 'fist' ? Boolean(hero.glove) : main.id !== 'sword' || main.plus > 0;
   g.save();
   g.fillStyle = 'rgba(24, 18, 28, 0.88)';
-  g.strokeStyle = 'rgba(255, 224, 166, 0.9)';
-  g.lineWidth = 2;
+  g.strokeStyle = rare ? '#ffd36b' : 'rgba(255, 224, 166, 0.9)';
+  g.lineWidth = rare ? 2.5 : 2;
   g.beginPath();
   g.roundRect(x, y, 34, 34, 8);
   g.fill();
   g.stroke();
-  if (weapon === 'fist') {
+  if (weapon !== 'fist' && main.id !== 'sword') {
+    // 斧・槍
+    g.font = `bold 20px ${font}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = '#ffd36b';
+    g.fillText(main.id === 'axe' ? '斧' : '槍', x + 17, y + 18);
+  } else if (weapon === 'fist') {
     g.fillStyle = '#ffd7aa';
     g.strokeStyle = '#fff1dc';
     g.lineWidth = 1.5;
@@ -66,6 +81,17 @@ function drawWeaponIcon(g, weapon) {
     g.lineTo(x + 17, y + 29);
     g.stroke();
   }
+  if (extra?.plus || (weapon === 'fist' && hero.glove)) {
+    g.font = `bold 10px ${font}`;
+    g.textAlign = 'right';
+    g.textBaseline = 'bottom';
+    g.lineWidth = 2.5;
+    g.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+    const t = weapon === 'fist' ? `G${extra.plus ? `+${extra.plus}` : ''}` : `+${extra.plus}`;
+    g.strokeText(t, x + 33, y + 34);
+    g.fillStyle = '#ffe066';
+    g.fillText(t, x + 33, y + 34);
+  }
   g.restore();
 }
 
@@ -86,8 +112,25 @@ export function drawExploreHud(g, exp, B) {
   g.textAlign = 'left';
 
   g.font = `bold 18px ${B.ui.fontFamily}`;
-  g.fillStyle = '#ffffff';
-  text(g, `ステージ${stage.no} ${stage.short}　${run.floor}F / ${total}F`, 16, 14);
+  // 特別な階なら、その階の名前（色つき）
+  const theme = floorThemeLabel(run.floorTheme);
+  g.fillStyle = theme ? theme.color : '#ffffff';
+  const title = theme ? `${theme.name}　${run.floor}F / ${total}F` : `ステージ${stage.no} ${stage.short}　${run.floor}F / ${total}F`;
+  text(g, title, 16, 14);
+  // 繁華街：夜まで（夜になるまで、出口は開かない）
+  const left = exp.nightLeft?.();
+  if (left != null) {
+    // 右上（地図の下）に
+    g.save();
+    g.font = `bold 15px ${B.ui.fontFamily}`;
+    g.textAlign = 'right';
+    g.fillStyle = left ? '#c9a6ff' : '#ff8fe0';
+    text(g, left ? `☾ 夜まで あと ${left} ターン` : '☾ 夜：出口が開いた', lw - 16, 160);
+    g.font = `12px ${B.ui.fontFamily}`;
+    g.fillStyle = '#e8d8f5';
+    text(g, left ? '出口は、夜になると現れる' : '街の子たちは、夜のほうが元気', lw - 16, 180);
+    g.restore();
+  }
 
   bar(g, 16, 44, 200, 10, hero.hp / hero.maxHp, '#ff6b8a');
   bar(g, 16, 60, 200, 10, hero.mp / hero.maxMp, '#6bb8ff');
@@ -97,7 +140,7 @@ export function drawExploreHud(g, exp, B) {
   text(g, 'MP ' + hero.mp + '/' + hero.maxMp, 22, 58);
 
   g.fillStyle = '#ffd36b';
-  drawWeaponIcon(g, hero.weapon);
+  drawWeaponIcon(g, hero, B.ui.fontFamily);
   // レベルの表示は ui/levelHud.js（経験値を吸われたときの演出つき）
 
   // 階の表示。ふわっと出て、ゆっくり消える（点滅しない）

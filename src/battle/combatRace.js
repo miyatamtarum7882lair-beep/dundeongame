@@ -40,7 +40,7 @@ export const raceMethods = {
   // 吸った経験値の累計：主人公の「次のレベルまでの経験値」の割合で数える（レベルが高くても低くても同じ伸び方）
   raceGainFromDrain(unit, amount) {
     if (!(amount > 0) || !unit) return;
-    const ref = Math.max(1, expNeeded(this.hs.level, this.B));
+    const ref = Math.max(1, this.B.battle.exp.ref ?? expNeeded(this.hs.level, this.B));
     this.raceGain(unit, (amount / ref) * this.B.raceLevel.ptsPerHeroLevel);
   },
 

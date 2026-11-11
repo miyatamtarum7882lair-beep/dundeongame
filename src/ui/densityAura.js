@@ -1,9 +1,9 @@
 // File: src/ui/densityAura.js
-// 経験値の濃さが、主人公の見た目に出る（次に捕まったらヤバい、という雰囲気）。
-//   段階（balance.densityAura.tiers）：とろり → とろとろ → どろどろ → 次に捕まったらヤバい → 臨界
+// 経験値の濃さが、主人公の見た目に出る（熟れていく甘さ）。
+//   段階（balance.densityAura.tiers）：ほんのり甘い → とろり → とろとろ → 熟れごろ♡ → 食べごろ♡
 //   ・足元と体のまわりに、桃色〜琥珀色のもや。心臓の鼓動のように脈打ち、段階が上がるほど速く、大きい
 //   ・体から、とろっとした泡とハートが立ちのぼる（段階が上がるほど多い）
-//   ・ヤバい段階から：画面の縁が脈打ち、濃さゲージの下に警告が点滅する（拘束されていないとき）
+//   ・濃さゲージの下に、蜜のしたたる名札。熟れごろから、画面の縁がほんのり脈打つ（拘束されていないとき）
 
 /** 濃さの段階（0〜） */
 export function densityTierOf(density, B) {
@@ -100,54 +100,139 @@ export function drawDensityAura(g, { x, feetY, headY, density, time, B }) {
 }
 
 /**
- * 画面の縁の脈と、警告（拘束されていないとき。ヤバい段階から）
+ * 濃さゲージの下の名札（とろっと甘い札。段階が上がるほど、蜜がしたたり、ハートが脈打つ）と、
+ * 熟れごろ以上で画面の縁がほんのり桃色に脈打つ（拘束されていないとき）
  * @param {CanvasRenderingContext2D} g
  */
 export function drawDensityDanger(g, { width, height, density, time, B, gaugeX, gaugeY, font, bound }) {
   const info = densityTierInfo(density, B);
   const A = B.densityAura;
   if (!info.tier) return;
-  if (info.tier < A.dangerTier) {
-    // まだ平気：段階の名前だけ、静かに
-    g.save();
-    g.globalAlpha = 0.85;
-    g.font = `bold 13px ${font}`;
-    g.textAlign = 'left';
-    g.textBaseline = 'top';
-    g.lineJoin = 'round';
-    g.lineWidth = 3;
-    g.strokeStyle = '#2a0016';
-    g.strokeText(info.label, gaugeX, gaugeY);
-    g.fillStyle = info.color;
-    g.fillText(info.label, gaugeX, gaugeY);
-    g.restore();
-    return;
-  }
-  const over = info.tier - A.dangerTier + 1;
+  const hot = info.tier >= A.dangerTier;
+  const over = Math.max(0, info.tier - A.dangerTier + 1);
   const bpm = A.beatBase + A.beatPerTier * info.tier;
   const ph = (time * bpm / 60) % 1;
   const beat = Math.exp(-ph * 8);
   g.save();
-  if (!bound) {
-    // 画面の縁が、鼓動に合わせて桃色に脈打つ
-    const grad = g.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.32, width / 2, height / 2, Math.max(width, height) * 0.72);
+  if (hot && !bound) {
+    const grad = g.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.34, width / 2, height / 2, Math.max(width, height) * 0.72);
     grad.addColorStop(0, 'rgba(255, 60, 140, 0)');
     grad.addColorStop(1, info.color);
-    g.globalAlpha = (0.12 + 0.08 * over) * (0.5 + 0.5 * beat);
+    g.globalAlpha = (0.08 + 0.06 * over) * (0.5 + 0.5 * beat);
     g.fillStyle = grad;
     g.fillRect(0, 0, width, height);
   }
-  // 濃さゲージの下の警告
-  g.globalAlpha = 0.65 + 0.35 * beat;
-  g.font = `900 ${15 + 2 * over}px ${font}`;
+  // 名札
+  const big = hot ? 1 : 0;
+  g.globalAlpha = 1;
+  g.font = `bold ${14 + 3 * big}px ${font}`;
+  const label = info.label;
+  const tw = g.measureText(label).width;
+  const heartR = 7 + 2 * big;
+  const padX = 10;
+  const w = tw + heartR * 2 + padX * 2 + 6;
+  const h = 24 + 4 * big;
+  const x = gaugeX;
+  const y = gaugeY;
+  const r = h / 2;
+  const pill = () => {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.lineTo(x + w - r, y);
+    g.arc(x + w - r, y + r, r, -Math.PI / 2, Math.PI / 2);
+    g.lineTo(x + r, y + h);
+    g.arc(x + r, y + r, r, Math.PI / 2, Math.PI * 1.5);
+    g.closePath();
+  };
+  // 本体：蜜のような、上が明るく下が濃いグラデーション
+  const body = g.createLinearGradient(0, y, 0, y + h);
+  body.addColorStop(0, '#ffe0ef');
+  body.addColorStop(0.35, info.color);
+  body.addColorStop(1, '#7a0040');
+  g.save();
+  g.shadowColor = info.color;
+  g.shadowBlur = 6 + (hot ? 10 * beat : 2);
+  g.globalAlpha = 0.92;
+  g.fillStyle = body;
+  pill();
+  g.fill();
+  g.restore();
+  // 照り
+  g.save();
+  pill();
+  g.clip();
+  g.globalAlpha = 0.35;
+  g.fillStyle = '#ffffff';
+  g.fillRect(x + r * 0.6, y + 2, w - r * 1.2, h * 0.28);
+  // ゆっくり流れる光の帯
+  const sweep = ((time * 0.35) % 1.6) - 0.3;
+  const sg = g.createLinearGradient(x + w * sweep - 30, 0, x + w * sweep + 30, 0);
+  sg.addColorStop(0, 'rgba(255,255,255,0)');
+  sg.addColorStop(0.5, 'rgba(255,255,255,0.35)');
+  sg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.globalAlpha = 1;
+  g.fillStyle = sg;
+  g.fillRect(x, y, w, h);
+  g.restore();
+  // 縁
+  g.lineWidth = 1.5;
+  g.strokeStyle = 'rgba(255, 230, 242, 0.85)';
+  pill();
+  g.stroke();
+  // 脈打つハート
+  const hx = x + padX + heartR;
+  const hy = y + h / 2;
+  const hs = heartR * (1 + 0.25 * beat);
+  g.save();
+  g.translate(hx, hy + 1);
+  g.fillStyle = '#ffffff';
+  g.shadowColor = '#ff2d86';
+  g.shadowBlur = 8;
+  g.beginPath();
+  g.moveTo(0, hs * 0.8);
+  g.bezierCurveTo(-hs * 1.1, 0, -hs * 0.7, -hs * 1.0, 0, -hs * 0.35);
+  g.bezierCurveTo(hs * 0.7, -hs * 1.0, hs * 1.1, 0, 0, hs * 0.8);
+  g.fill();
+  g.restore();
+  // 名前
   g.textAlign = 'left';
-  g.textBaseline = 'top';
+  g.textBaseline = 'middle';
   g.lineJoin = 'round';
-  g.lineWidth = 4;
-  g.strokeStyle = '#2a0016';
-  const text = `⚠ ${info.label}`;
-  g.strokeText(text, gaugeX, gaugeY);
-  g.fillStyle = info.color;
-  g.fillText(text, gaugeX, gaugeY);
+  g.lineWidth = 3;
+  g.strokeStyle = 'rgba(80, 0, 40, 0.8)';
+  g.strokeText(label, hx + heartR + 6, hy + 1);
+  g.fillStyle = '#ffffff';
+  g.fillText(label, hx + heartR + 6, hy + 1);
+  // したたる蜜（段階が上がるほど多い）
+  const drops = info.tier + (hot ? 2 : 0);
+  for (let i = 0; i < drops; i++) {
+    const p = (time * (0.45 + 0.07 * i) + i * 0.41) % 1;
+    const dx = x + r + ((i * 37) % Math.max(1, w - 2 * r));
+    const stretch = Math.min(1, p * 3);
+    const fall = Math.max(0, p - 0.33) / 0.67;
+    const dy = y + h + 2 + fall * fall * 26;
+    g.globalAlpha = 0.85 * (1 - fall);
+    g.fillStyle = info.color;
+    g.beginPath();
+    g.ellipse(dx, dy - 2 + (fall ? 0 : stretch * 3), 2 + 0.6 * big, 2.6 + 2 * stretch, 0, 0, Math.PI * 2);
+    g.fill();
+    g.globalAlpha *= 0.7;
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.arc(dx - 0.7, dy - 2.5, 0.8, 0, Math.PI * 2);
+    g.fill();
+  }
+  // ひとこと（とろとろから）
+  if (info.sub) {
+    g.globalAlpha = 0.75 + 0.25 * (hot ? beat : 0);
+    g.font = `bold 12px ${font}`;
+    g.textAlign = 'left';
+    g.textBaseline = 'top';
+    g.lineWidth = 3;
+    g.strokeStyle = 'rgba(40, 0, 22, 0.85)';
+    g.strokeText(info.sub, x + 4, y + h + 8);
+    g.fillStyle = '#ffd6ec';
+    g.fillText(info.sub, x + 4, y + h + 8);
+  }
   g.restore();
 }

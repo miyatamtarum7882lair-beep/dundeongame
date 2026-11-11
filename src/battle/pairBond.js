@@ -5,6 +5,7 @@
 //   段階2（stages[1] 秒）  負け癖の共有：主人公の負け癖が、二人のうち重いほうにそろう（永続）。こすり合わせた部位の技が強化
 //   完遂（durationSec 秒）  特別な能力：二人でユナイト攻撃ができるようになる。絆は永続で記録され、次からは早く結ばれる
 // こすり合わせている間、二人は動かない。主人公が攻撃すると中断する（それまでの強化は残る）。
+import { voluntaryLose } from './enemyTraits.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { chebyshev } from '../dungeon/gridMath.js';
@@ -227,7 +228,7 @@ export class PairBonds {
     const ta = c.theme(a);
     const tb = c.theme(b);
     c.fx({ type: 'glyph', x: mid.x, y: mid.y + 46, style: 'heart', color: ta.main, sub: tb.main, r: 56, life: 1.6, spin: 1 });
-    c.fx({ type: 'callout', x: mid.x, y: mid.y - 96, text: pair.afterglow ? 'ねえ……さっきの、分けっこしよ♡' : pair.mock ? 'ねえ、目の前でしちゃお♡ どうせ止めないし' : twin ? 'わたしどうし……ぴったり重なるね♡' : known ? 'また、しよ……？♡' : 'ねぇ……しよ？♡', color: ta.main, size: 22, life: 1.4 });
+    c.fx({ type: 'callout', x: mid.x, y: mid.y + 50, text: pair.afterglow ? 'ねえ……さっきの、分けっこしよ♡' : pair.mock ? 'ねえ、目の前でしちゃお♡ どうせ止めないし' : twin ? 'わたしどうし……ぴったり重なるね♡' : known ? 'また、しよ……？♡' : 'ねぇ……しよ？♡', color: ta.main, size: 22, life: 1.4 });
     if (pair.mock) {
       // なめられている：攻撃すればすぐやめさせられる、と分かるように
       const hb = c.body(c.exp.hero);
@@ -237,13 +238,13 @@ export class PairBonds {
     }
     c.later(0.8, () => {
       if (!this.active.includes(pair)) return;
-      c.fx({ type: 'callout', x: mid.x, y: mid.y - 96, text: 'いいよ……♡', color: tb.main, size: 22, life: 1.4 });
+      c.fx({ type: 'callout', x: mid.x, y: mid.y + 50, text: 'いいよ……♡', color: tb.main, size: 22, life: 1.4 });
     });
     // 部位ごとの効果を見せる
     if (fx.labels.length) {
       c.later(1.4, () => {
         if (!this.active.includes(pair)) return;
-        c.fx({ type: 'callout', x: mid.x, y: mid.y - 130, text: fx.shorts.join('／'), color: '#ffd6ec', size: 15, life: 2.4 });
+        c.fx({ type: 'callout', x: mid.x, y: mid.y + 92, text: fx.shorts.join('／'), color: '#ffd6ec', size: 15, life: 2.4 });
       });
       c.emit('log', 'pairAttrEffect', { a: a.name, b: b.name, act: rubLabelOf(attrs), effect: fx.labels.join('／') });
     }
@@ -278,7 +279,7 @@ export class PairBonds {
     c.emit('anim', { unit: u, tag: 'skill_sexyPose' });
     c.emit('se', { id: 'pairStart', tx: u.tx, ty: u.ty });
     const th = c.theme(u);
-    c.fx({ type: 'callout', x: mid.x, y: mid.y - 120, text: `${u.name}も♡ ${n}人がかり`, color: th.main, size: 20, life: 1.6 });
+    c.fx({ type: 'callout', x: mid.x, y: mid.y + 76, text: `${u.name}も♡ ${n}人がかり`, color: th.main, size: 20, life: 1.6 });
     c.fx({ type: 'burst', x: c.body(u).x, y: c.head(u).y, shapes: ['heart', 'heartLine'], colors: [th.main, th.glow], count: 14, speed: [60, 160], size: [5, 9], life: 0.9, gravity: -40, glow: true });
     c.later(0.4, () => { if (c.exp.units.includes(u)) c.speak(u, same ? 'わたしのも、いっしょに……♡' : 'ずるーい、わたしもまぜて♡'); });
     c.emit('log', 'pairJoin', { name: u.name, n, same: same ? `同じ${ATTRS[u.rubAttr]?.label ?? ''}どうし・効果が上がる` : '' });
@@ -367,7 +368,7 @@ export class PairBonds {
     // 押し付けた瞬間の衝撃：画面がピンクに脈打ち、波が主人公まで届く
     c.fx({ type: 'wash', color: ta.main, alpha: 0.08 + 0.12 * k, mode: 'edge', life: 0.6, inSec: 0.05 });
     c.fx({ type: 'ring', x: mid.x, y: mid.y - 20, r: 80 + 80 * k, color: tb.main, width: 4, alpha: 0.5, life: 0.8 });
-    if (pair.twin) c.fx({ type: 'callout', x: mid.x, y: mid.y - 150, text: '双子の共鳴♡', color: ta.main, size: 18, life: 1.0 });
+    if (pair.twin) c.fx({ type: 'callout', x: mid.x, y: mid.y + 108, text: '双子の共鳴♡', color: ta.main, size: 18, life: 1.0 });
     const hs = c.hs;
     const mp = Math.min(c.mpRoom(), Math.round(c.B.battle.mpDrainBase * W.watchMpRate * (1 + k) * twin * mock * ef.mp * lvK));
     hs.mp -= mp;
@@ -458,7 +459,7 @@ export class PairBonds {
       c.emit('log', 'kamoRumor', { a: hi.name, b: lo.name });
     }
     const mid = this.mid(pair);
-    c.fx({ type: 'callout', x: mid.x, y: mid.y - 130, text: `弱点「${label}」を教え合っている……`, color: '#ff4fa3', size: 18, life: 2.0, rise: 8 });
+    c.fx({ type: 'callout', x: mid.x, y: mid.y + 92, text: `弱点「${label}」を教え合っている……`, color: '#ff4fa3', size: 18, life: 2.0, rise: 8 });
     c.fx({ type: 'flow', from: { x: mid.x, y: mid.y - 60 }, to: c.head(c.exp.hero), shapes: ['heartLine', 'dot'], colors: ['#ff4fa3', '#ffd6ec'], count: 8, size: [3, 6], life: 0.8 });
     if (learned) c.emit('log', 'weakShared', { a: pair.a.name, b: pair.b.name, attr: label });
     c.emit('persist');
@@ -484,7 +485,7 @@ export class PairBonds {
       pair.gazedOnce = true;
       pair.extraSec = (pair.extraSec ?? 0) + (G.addSec ?? 0);   // 見とれた：そのぶん長く見せつけられる
       c.fx({ type: 'callout', x: hb.x, y: hy - 90, text: `（目が……離せない……♡）　こすり合わせ +${G.addSec}秒`, color: c.theme(pair.a).main, size: 20, life: 2.0 });
-      c.fx({ type: 'callout', delay: 0.3, x: mid.x, y: mid.y - 150, text: `+${G.addSec}秒♡`, color: '#ff2d86', size: 28, life: 1.6, wobble: 0.1 });
+      c.fx({ type: 'callout', delay: 0.3, x: mid.x, y: mid.y + 108, text: `+${G.addSec}秒♡`, color: '#ff2d86', size: 28, life: 1.6, wobble: 0.1 });
       c.emit('log', 'pairGaze', { a: pair.a.name, b: pair.b.name });
       c.emit('se', { id: 'heartPop', gain: 0.8 });
       c.later(0.4, () => { if (this.active.includes(pair)) c.speak(pair.b, 'ふふ、じーっと見てる♡ ……もっと見せてあげよっか'); });
@@ -507,7 +508,7 @@ export class PairBonds {
     }
     // 経験値も、少しずつ抜けていく
     if (G.expPerSec) {
-      const res = c.drainHeroExp(G.expPerSec * k * dt);
+      const res = c.drainHeroExp(G.expPerSec * k * dt, { quiet: true });   // じーっと、音を立てずに
       if (res.lost > 0) { const mem = membersOf(pair); for (const u of mem) c.gainDrainExperience(u, res.lost / mem.length); }
     }
     // 経験値が濃くなる（MP に関係なく。見とれ癖が深いほど）
@@ -519,6 +520,11 @@ export class PairBonds {
     c.rubGazeHabitGain(dt * k);
     // 見とれた時間ぶん、完遂したときの強化が大きくなる
     pair.gazeSec = (pair.gazeSec ?? 0) + dt * k;
+    // 負け癖：自分から見とれ続けた（組ごとに 1 回）
+    if (!pair.gazeLoseDone && pair.gazeSec >= c.B.habit.loseOn.gazeSec) {
+      pair.gazeLoseDone = true;
+      for (const u of [pair.a, pair.b]) voluntaryLose(c, u, 'gaze');
+    }
     // 蓄積デバフ：二人の
     pair.gazeCondCarry = (pair.gazeCondCarry ?? 0) + G.condPerSec * k * dt;
     if (pair.gazeCondCarry >= 0.5) {
@@ -534,7 +540,6 @@ export class PairBonds {
     if (pair.gazeFxT <= 0) {
       pair.gazeFxT = 0.7;
       c.fx({ type: 'flow', from: { x: hb.x, y: hy + 4 }, to: { x: mid.x, y: mid.y - 30 }, shapes: ['heart', 'heartLine'], colors: [c.theme(pair.a).main, c.theme(pair.b).main, '#ffd6ec'], count: 6 + Math.round(8 * k), size: [4, 7], life: 0.8, glow: true });
-      if (mp > 0) c.fx({ type: 'damage', delay: 0.2, x: hb.x, y: hy - 30, text: `MP -${mp}`, style: 'mp' });
       if ((pair.gazeDensityShown ?? 0) >= 1) {
         c.fx({ type: 'callout', x: hb.x - 70, y: hy - 54, text: `見とれて、経験値が濃くなる +${Math.round(pair.gazeDensityShown)}`, color: '#ffb347', size: 15, life: 1.0, rise: 12 });
         pair.gazeDensityShown = 0;
@@ -685,27 +690,18 @@ export class PairBonds {
         u.bondPower = Math.max(u.bondPower ?? 1, B.powerMul * (pair.twin ? 1.1 : 1));
       }
       c.emit('log', 'pairStage1', { a: a.name, b: b.name, gain });
-      c.fx({ type: 'callout', x: mid.x, y: mid.y - 110, text: `能力上昇 Lv+${gain}♡`, color: ta.main, size: 22, life: 1.5 });
+      c.fx({ type: 'callout', x: mid.x, y: mid.y + 60, text: `能力上昇 Lv+${gain}♡`, color: ta.main, size: 22, life: 1.5 });
     } else if (stage === 2) {
-      // 負け癖の共有（永続）と、こすり合わせた部位の技の強化
-      const byRace = c.p.debuffs.loseHabit.byRace;
-      const shared = Math.max(...membersOf(pair).map((u) => byRace[u.speciesId] ?? 0));
+      // こすり合わせた部位の技の強化（負け癖は共有しない：負け癖は、主人公が手を出された子にだけつく）
+      const shared = 0;
       const changed = [];
-      if (shared > 0) {
-        for (const u of membersOf(pair)) {
-          if ((byRace[u.speciesId] ?? 0) < shared) {
-            byRace[u.speciesId] = shared;
-            changed.push(u.name);
-          }
-        }
-      }
       for (const u of membersOf(pair)) {
         u.bondSkillAttrs = [...new Set([...(u.bondSkillAttrs ?? []), ...pair.attrs])];
         u.bondSkillMul = Math.max(u.bondSkillMul ?? 1, B.skillMul);
       }
       c.emit('log', changed.length ? 'pairShareHabit' : 'pairStage2', { a: a.name, b: b.name, stage: shared, names: changed.join('と') });
       if (changed.length) c.deepenDebuff(`lose:${(membersOf(pair).find((u) => u.name === changed[0]) ?? a).speciesId}`, `負け癖の共有・${changed.join('と')}`);
-      c.fx({ type: 'callout', x: mid.x, y: mid.y - 110, text: changed.length ? '負け癖、半分こ♡' : `${ATTRS[pair.attrs[0]]?.label ?? ''}の技が強化♡`, color: ta.main, size: 22, life: 1.5 });
+      c.fx({ type: 'callout', x: mid.x, y: mid.y + 60, text: changed.length ? '負け癖、半分こ♡' : `${ATTRS[pair.attrs[0]]?.label ?? ''}の技が強化♡`, color: ta.main, size: 22, life: 1.5 });
     }
     c.emit('se', { id: 'pairStage', tx: a.tx, ty: a.ty });
     c.fx({ type: 'ring', x: mid.x, y: mid.y + 40, r: 70, squash: 0.45, color: ta.main, width: 5, alpha: 0.8, life: 0.6 });
@@ -760,14 +756,14 @@ export class PairBonds {
     c.fx({ type: 'glyph', x: mid.x, y: mid.y + 46, style: 'heart', color: ta.main, sub: tb.main, r: 80, life: 2.2, spin: 2 });
     c.fx({ type: 'burst', x: mid.x, y: mid.y - 30, shapes: ['heart', 'heart', 'heartLine', 'star'], colors: [ta.main, tb.main, ta.glow, '#ffffff'],
       count: 34, speed: [80, 260], size: [6, 12], life: 1.3, gravity: -40, glow: true });
-    c.fx({ type: 'callout', x: mid.x, y: mid.y - 120, text: `絆の契り：${name}`, color: ta.main, size: 30, life: 2.6, wobble: 0.06 });
+    c.fx({ type: 'callout', x: mid.x, y: mid.y + 76, text: `絆の契り：${name}`, color: ta.main, size: 30, life: 2.6, wobble: 0.06 });
     // 演出の強化：二重の輪・画面いっぱいのハートの雨・高揚の知らせ
     c.fx({ type: 'ring', x: mid.x, y: mid.y - 20, r: 140, color: ta.main, width: 6, alpha: 0.9, life: 1.0 });
     c.fx({ type: 'ring', delay: 0.25, x: mid.x, y: mid.y - 20, r: 220, color: tb.main, width: 4, alpha: 0.7, life: 1.2 });
     c.fx({ type: 'shake', power: 1.0 });
     c.fx({ type: 'hearts', x: mid.x, y: mid.y - 60, count: 24, size: 1.4 });
     c.fx({ type: 'swirl', x: mid.x, y: mid.y - 30, shapes: ['heart', 'heartLine', 'ribbon'], colors: [ta.main, tb.main, '#ffd6ec'], count: 30, r0: 160, r1: 10, turns: 1.6, life: 1.2, size: [6, 11], glow: true });
-    c.fx({ type: 'callout', delay: 0.9, x: mid.x, y: mid.y - 185, text: `完遂の高揚♡　Lv+${lvGain}・HP 全回復・しばらく吸う量 ×${(this.B.completeFeverMul ?? 1).toFixed(2)}`, color: '#ffd36b', size: 18, life: 2.4 });
+    c.fx({ type: 'callout', delay: 0.9, x: mid.x, y: mid.y + 124, text: `完遂の高揚♡　Lv+${lvGain}・HP 全回復・しばらく吸う量 ×${(this.B.completeFeverMul ?? 1).toFixed(2)}`, color: '#ffd36b', size: 18, life: 2.4 });
     c.emit('se', { id: 'climaxExtend', delay: 0.5, gain: 0.9 });
     c.later(0.4, () => {
       if (c.exp.units.includes(a)) c.speak(a, 'す〜……きっ♡♡♡ すきすきすきすき……♡');
@@ -776,7 +772,7 @@ export class PairBonds {
       if (c.exp.units.includes(b)) c.speak(b, 'これで、二人いっしょに……♡ ねえ、次はあなたの番だよ？');
     });
     const group = sharedGroup(a.speciesId, b.speciesId);
-    c.fx({ type: 'callout', delay: 1.6, x: mid.x, y: mid.y - 150, text: group ? `${ENEMY_GROUPS[group].name}の連携を覚えた` : '二人の連携を覚えた', color: tb.main, size: 18, life: 1.8 });
+    c.fx({ type: 'callout', delay: 1.6, x: mid.x, y: mid.y + 108, text: group ? `${ENEMY_GROUPS[group].name}の連携を覚えた` : '二人の連携を覚えた', color: tb.main, size: 18, life: 1.8 });
     c.fx({ type: 'speedLines', x: mid.x, y: mid.y, color: ta.main, count: 60, alpha: 0.5 });
     c.fx({ type: 'flash', delay: 0.2, color: ta.main, alpha: 0.4 });
     c.emit('pairCompleteCutin', { a, b, attrs: pair.attrs });
@@ -807,7 +803,7 @@ export class PairBonds {
     if (reason === 'interrupted') {
       const mid = this.mid(pair);
       c.emit('log', 'pairInterrupted', { a: pair.a.name, b: pair.b.name });
-      c.fx({ type: 'callout', x: mid.x, y: mid.y - 96, text: pair.mock ? 'あーあ、止められちゃった♡ ……でも、ずっと見てたよね？' : 'あんっ、じゃましないでよぉ…！', color: c.theme(pair.a).main, size: 18, life: 1.5 });
+      c.fx({ type: 'callout', x: mid.x, y: mid.y + 50, text: pair.mock ? 'あーあ、止められちゃった♡ ……でも、ずっと見てたよね？' : 'あんっ、じゃましないでよぉ…！', color: c.theme(pair.a).main, size: 18, life: 1.5 });
     }
   }
 

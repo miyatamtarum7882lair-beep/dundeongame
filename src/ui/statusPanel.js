@@ -33,6 +33,7 @@ export function buildStatusEntries({
     rows.push({
       id: buff.id,
       kind: 'buff',
+      label: buff.label,
       icon: buff.icon ?? BUFF_ICONS[buff.id] ?? 'star',
       detail: String(buff.turnsLeft),
       ratio: clamp01(buff.turnsLeft / Math.max(1, buffTurns)),
@@ -182,7 +183,7 @@ export function drawStatusTooltip(g, hit, { fontFamily, width }) {
   if (!hit) return;
   const e = hit.entry ?? { label: hit.item.label, detail: hit.item.final ? '最終段階' : `${hit.item.stage} / ${hit.item.max} 段階（永続）`, color: '#ff6fb5' };
   const below = Boolean(hit.item);   // 右上の欄は、アイコンの下に出す
-  const title = e.kind === 'buff' ? ({ atkUp: '攻撃力アップ', drainGuard: '吸収ガード', escapeAid: '脱出しやすい' }[e.id] ?? e.id) : String(e.label ?? '');
+  const title = e.kind === 'buff' ? ({ atkUp: '攻撃力アップ', drainGuard: '吸収ガード', escapeAid: '脱出しやすい' }[e.id] ?? e.label ?? e.id) : String(e.label ?? '');
   const sub = e.kind === 'buff' ? `残り ${e.detail} ターン` : String(e.detail ?? '');
   g.save();
   // 詳細（永続デバフ）：決まった幅で折り返す

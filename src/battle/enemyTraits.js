@@ -68,6 +68,12 @@ export function onLand(c, pl) {
   const hy = c.head(hero).y;
   const th = c.theme(e);
   const m = memoryOf(p, e.speciesId);
+  e.hitHero = true;
+  // 負け癖：自分から選んで受けたときだけ（誘いを受け入れた・印に乗った・わざと当たった）
+  const LO = B.habit.loseOn;
+  const ctx = pl.ctx ?? {};
+  const chance = ctx.lure ? LO.lure : flags.deliberate ? LO.deliberate : (flags.accepted && !flags.timeout) ? LO.accept : 0;
+  if (chance > 0 && Math.random() < chance) voluntaryLose(c, e, ctx.lure ? 'lure' : flags.deliberate ? 'deliberate' : 'accept');
 
   // 盗賊：当たるたびに盗む
   if (def.steal) thiefSteal(c, e, def.steal);
@@ -202,6 +208,16 @@ export function escapeMulForBound(c, bound) {
 //   見習いの自信（見習いサキュバス） はじめはよく失敗する。決まる・受け入れてもらう・絶頂させる・ほかの子の技を見る・
 //                                     先輩に教わる、で自信がつき（永続）、段階ごとに威力が上がって失敗しなくなる
 // ======================================================================
+/** 自分から選んだことで、その子の負け癖が 1 段上がる */
+export function voluntaryLose(c, unit, reason = '') {
+  const byRace = c.p.debuffs.loseHabit.byRace;
+  const before = byRace[unit.speciesId] ?? 0;
+  if (before >= c.B.habit.loseMax) return false;
+  byRace[unit.speciesId] = before + 1;
+  c.emit('log', 'loseHabitUp', { name: unit.name, stage: before + 1, reason });
+  return true;
+}
+
 const APPRENTICE = 'bedroomDevil';
 const APPRENTICE_LABELS = ['おどおど', 'ちょっと慣れた', '自信がついてきた', 'ノリノリ', '一人前のサキュバス'];
 const pickOne = (a) => (a?.length ? a[Math.floor(Math.random() * a.length)] : null);

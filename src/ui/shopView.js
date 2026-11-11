@@ -1,6 +1,6 @@
 // File: src/ui/shopView.js
-// 行商ちゃんの店。お金のほかに「経験値払い」もできる。堕ち度が上がるほど値段が上がる。
-//   道具 / 装備 / 呪いを外す（敵からの贈り物）/ 買い戻し（盗まれた物）/ 取引（負け癖と引き換えに値引き）
+// 行商ちゃんの店。夢の中で勇者の味方をしてくれる、ただひとりの子（お金だけ。値上がりも、誘惑も無い）。
+//   品ぞろえ（階ごとに 5 枠：道具 2・回復・永続デバフの解除・スキル）／力を呼び戻す（吸われたレベルの半分）／呪いを外す（敵からの贈り物）／買い戻し（盗まれた物）
 // 一枚絵は public/assets/portraits/merchant.(png|jpg|webp)。無ければ仮の絵を描く。
 import { ENEMIES, ENEMIES_BY_ID } from '../data/enemies.js';
 import { el, button, fitPanel, uiScaleOf } from './uiKit.js';
@@ -10,23 +10,20 @@ import { corruptionState } from '../data/corruption.js';
 const PINK = '#ff4fa3';
 const GOLD = '#ffd36b';
 
-// 行商ちゃん（travelingMerchant.yaml）：丁寧で柔らかい接客口調。堕ち度が高いほど甘い誘いと含み笑いが増える
+// 行商ちゃん：丁寧で柔らかい接客口調。勇者の味方で、夢から抜け出すのを応援してくれる
 const GREETINGS = [
-  'いらっしゃいませ♪ 今日もいい品が入っていますよ。',
-  'お支払いは、お金か経験値から選べますよ。',
-  'あら、お客さま。少しお疲れのご様子ですね？',
-  'ふふ、経験値払いにも慣れてきましたね♡',
-  'あら、またいらしたんですね。今日は何を差し出してくださいます？♡',
-  'お客さま、もうお金なんて要りませんよね？♡ ……経験値で、いかがですか？'
+  'いらっしゃいませ♪ 勇者さま、ご無事でなによりです。',
+  'この夢の中で、勇者さまの味方は私だけですから……しっかり支えますね。',
+  '少しお疲れのご様子ですね。無理はなさらないでくださいね？',
+  '吸われてしまった力も、少しなら呼び戻せますよ。',
+  '甘い匂いに負けないで……出口は、きっとこの先です。',
+  'どんなに夢が深くなっても、私はここで待っていますからね。'
 ];
 
 export function openShop({ save, B, eco, loadPortrait, playSe, onClose }) {
   const p = save.persistent;
-  let tab = 'items';
-  let method = 'gold';
-  const level = corruptionState(p).level;
-  let line = GREETINGS[Math.min(GREETINGS.length - 1, level)];
-  let dealRace = ENEMIES.find((e) => p.codex.entries[e.id]?.seen)?.id ?? ENEMIES[0].id;
+  let tab = 'stock';
+  let line = GREETINGS[Math.floor(Math.random() * GREETINGS.length)];
 
   const root = el('div', '', {
     position: 'fixed', inset: '0', zIndex: '950', display: 'grid', placeItems: 'center', fontFamily: B.ui.fontFamily, color: '#fff',
@@ -92,23 +89,17 @@ export function openShop({ save, B, eco, loadPortrait, playSe, onClose }) {
     bubble.textContent = `「${line}」`;
   };
 
-  // 値段の表示（経験値払いなら EXP に換算）
-  const cost = (gold) => (method === 'exp' ? `${Math.round(gold * B.merchant.expPerGold)} EXP` : `${gold} G`);
+  const cost = (gold) => `${gold} G`;
 
   function afterPay(res, okLine) {
     if (!res.ok) {
-      say(method === 'gold' ? 'お金が足りませんか？ ……経験値で、いいよ？♡' : res.message);
+      say(res.message === 'お金が足りない' ? 'ごめんなさい、お金が少し足りないみたいです……床に落ちているお金も、拾ってみてくださいね' : res.message);
       playSe('choiceWarning');
       render();
       return false;
     }
-    if (res.paidExp) {
-      say(res.levelsLost > 0 ? 'んっ……♡ レベルごと、いただいちゃいました♡' : '経験値でのお支払い、確かにいただきました♪');
-      playSe('expDrained');
-    } else {
-      say(okLine);
-      playSe('coinTribute');
-    }
+    say(okLine);
+    playSe('coinTribute');
     render();
     return true;
   }
@@ -118,18 +109,10 @@ export function openShop({ save, B, eco, loadPortrait, playSe, onClose }) {
     const hs = save.currentRun.hero;
     head.append(el('div', `所持金 ${save.currentRun.gold} G`, { color: GOLD, fontWeight: 'bold' }));
     head.append(el('div', `Lv${hs.level}  EXP ${hs.exp}`, { color: '#c08bff', fontWeight: 'bold' }));
-    if (save.currentRun.merchantDeal) head.append(el('div', '次のお買い物は半額♡', { color: PINK, fontWeight: 'bold' }));
     head.append(el('div', '', { flex: '1' }));
-    for (const [id, label] of [['gold', 'お金で払う'], ['exp', '経験値で払う']]) {
-      head.append(button(label, () => {
-        method = id;
-        if (id === 'exp') say('経験値でのお支払いですね♡ ……ふふ、たっぷりいただきますよ');
-        render();
-      }, { primary: method === id, color: id === 'exp' ? PINK : GOLD }));
-    }
     head.append(button('店を出る（Esc）', close));
     const tabs = el('div', '', { display: 'flex', gap: '6px', width: '100%', marginTop: '6px', flexWrap: 'wrap' });
-    for (const [id, label] of [['items', '道具'], ['gear', '装備'], ['gift', '呪いを外す'], ['back', '買い戻し'], ['deal', '取引']]) {
+    for (const [id, label] of [['stock', '品ぞろえ'], ['gift', '呪いを外す'], ['back', '買い戻し']]) {
       tabs.append(button(label, () => { tab = id; render(); }, { primary: tab === id }));
     }
     head.append(tabs);
@@ -143,7 +126,7 @@ export function openShop({ save, B, eco, loadPortrait, playSe, onClose }) {
     const info = el('div');
     info.append(el('div', name, { fontWeight: 'bold' }), el('div', desc, { fontSize: '12px', color: '#cbbbd0' }));
     if (extra) info.append(extra);
-    r.append(info, el('div', priceText, { color: method === 'exp' ? '#c08bff' : GOLD, fontWeight: 'bold', whiteSpace: 'nowrap' }), action);
+    r.append(info, el('div', priceText, { color: GOLD, fontWeight: 'bold', whiteSpace: 'nowrap' }), action);
     body.append(r);
   }
 
@@ -151,53 +134,37 @@ export function openShop({ save, B, eco, loadPortrait, playSe, onClose }) {
     renderHead();
     bubble.textContent = `「${line}」`;
     body.replaceChildren();
-    const mul = eco.priceMul();
-    if (mul > 1.001) body.append(el('div', `（堕ち度のぶん、値段が ${Math.round((mul - 1) * 100)}% 上がっている）`, { fontSize: '12px', color: PINK, marginBottom: '8px' }));
-    if (tab === 'items') {
-      for (const [id, it] of Object.entries(ITEMS)) {
-        const price = eco.price(it.price);
-        row(`${it.name}（所持 ${p.consumables[id] ?? 0}）`, it.desc, cost(price), button('買う', () => afterPay(eco.buyItem(id, method), `はい、『ちゃり～ん……♡』 ${it.name}、お買い上げありがとうございます♪`), { primary: true }));
-      }
-    } else if (tab === 'gear') {
-      for (const [id, g] of Object.entries(GEAR)) {
-        const cur = p.equipment.slots[g.slot];
-        const note = cur?.kind === 'gift' ? `　※いまは「${cur.name}」が外れないので、袋にしまわれます` : '';
-        row(`${g.name}（${SLOT_NAMES[g.slot]}）`, `${g.desc ?? `${SLOT_NAMES[g.slot]}への耐性 +${g.resist}`}・耐久 ${g.dur}（拘束されるたびに溶かされる）${note}`, cost(eco.price(g.price)),
-          button('買う', () => afterPay(eco.buyGear(id, method), `${g.name}ですね♪ ……あの子たちに溶かされないと、いいですね♡`), { primary: true }));
-      }
+    if (tab === 'stock') {
+      // 力を呼び戻す：この冒険で吸われたレベルの半分（階ごとに 1 回）
+      const r = eco.restoreInfo();
+      const act = r.used ? el('div', 'この階では済み', { color: '#887', fontWeight: 'bold' })
+        : r.n <= 0 ? el('div', '吸われていない', { color: '#887', fontWeight: 'bold' })
+          : button('お願いする', () => afterPay(eco.restoreLevels(), `はい、ぎゅっ……♪ 吸われた力、${r.n} レベルぶん呼び戻しましたよ`), { primary: true, color: GOLD });
+      row(`▲ 力を呼び戻す（+${r.n} レベル）`, `この冒険で吸われたレベル（${r.lost}）の半分を戻してもらう。この階で 1 回だけ`, r.used || r.n <= 0 ? '—' : cost(r.price), act);
+      body.append(el('div', '今日の品ぞろえは、この 5 つだけ。売り切れたら、この階ではおしまい', { fontSize: '12px', color: '#ffe3f2', marginBottom: '8px' }));
+      eco.merchantStock().forEach((slot, i) => {
+        const info = eco.stockInfo(slot);
+        const own = slot.kind === 'item' ? `（所持 ${p.consumables[slot.id] ?? 0}）` : '';
+        const act = slot.sold
+          ? el('div', '売り切れ', { color: '#887', fontWeight: 'bold' })
+          : button('買う', () => afterPay(eco.buyStock(i), slot.kind === 'skill' ? '勇者さまなら、きっとすぐ使いこなせますよ♪' : slot.kind === 'heal' ? 'はい、ゆっくり息をして……少し、楽になりましたか？' : `はい、『ちゃり～ん……♡』 お買い上げありがとうございます♪`), { primary: true });
+        row(`${info.icon} ${info.name}${own}`, info.desc, slot.sold ? '—' : cost(eco.price(slot.base)), act);
+      });
     } else if (tab === 'gift') {
       const gifts = SLOTS.map((s) => p.equipment.slots[s]).filter((g) => g?.kind === 'gift');
       if (!gifts.length) body.append(el('div', '呪いの装備は着けていない', { color: '#cbbbd0' }));
-      else say('あら、可愛いものを着けていますね♡ 外して差し上げてもいいですけど……お高いですよ？');
+      else say('あの子たちからの贈り物ですね……大丈夫、私が外してあげます。');
       for (const g of gifts) {
         row(`${g.name}（${g.level}段）`, `${ENEMIES_BY_ID[g.raceId]?.name ?? ''}からの贈り物。自分では外せない`, cost(eco.giftRemovePrice(g)),
-          button('外してもらう', () => afterPay(eco.removeGift(g.slot, method), 'はい、外れましたよ♡ ……でも、体はまだ覚えているかもしれませんね'), { primary: true }));
+          button('外してもらう', () => afterPay(eco.removeGift(g.slot), 'はい、外れましたよ。もう、あの子たちの匂いはしません'), { primary: true }));
       }
     } else if (tab === 'back') {
       if (!p.stolenItems.length) body.append(el('div', '盗まれた物は無い', { color: '#cbbbd0' }));
       p.stolenItems.forEach((st, i) => {
         const it = ITEMS[st.id];
         row(it.name, `${ENEMIES_BY_ID[st.raceId]?.name ?? ''}に盗まれた物。どこかで手に入れてきたみたい`, cost(eco.price(it.price * B.merchant.buyBackMul)),
-          button('買い戻す', () => afterPay(eco.buyBack(i, method), '買い戻しですね。こちらからどうぞ♪ ……少し割高ですけど♡'), { primary: true }));
+          button('買い戻す', () => afterPay(eco.buyBack(i), 'あの子たちから取り返しておきました。どうぞ、お持ちください♪'), { primary: true }));
       });
-    } else {
-      body.append(el('div', '「負け癖を一段、差し出しますか？ 次のお買い物は半額ですよ♡」（選んだ子への負け癖が1段進む）', { color: '#ffe3f2', marginBottom: '8px' }));
-      const sel = el('select', '', { padding: '6px', marginRight: '8px' });
-      for (const e of ENEMIES.filter((x) => p.codex.entries[x.id]?.seen || x.id === dealRace)) {
-        const opt = el('option', `${e.name}（いま ${p.debuffs.loseHabit.byRace[e.id] ?? 0} 段）`);
-        opt.value = e.id;
-        sel.append(opt);
-      }
-      sel.value = dealRace;
-      sel.addEventListener('change', () => { dealRace = sel.value; });
-      body.append(sel, button('負け癖を差し出す', () => {
-        const res = eco.dealLoseHabit(dealRace);
-        if (res.ok) {
-          say(`${ENEMIES_BY_ID[dealRace].name}への負け癖、一段いただきました♡ 次のお買い物は半額ですよ`);
-          playSe('debuffDeepen');
-        } else say(res.message);
-        render();
-      }, { primary: true, color: PINK }));
     }
   }
 

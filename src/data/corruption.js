@@ -49,6 +49,19 @@ export function corruptionPoints(persistent) {
   return Math.max(0, corruptionBreakdown(persistent).reduce((a, r) => a + r.pts, 0));
 }
 
+/**
+ * 堕ち度を 1 段階下げる（段階の中での進み具合はそのまま）。段階 0 なら 0 点まで。下がった点数を返す
+ * 堕ち度は「上下する値」：負けると上がり、次の階へ進む・クリア・拠点に戻るたびに少し醒める
+ */
+export function decayCorruption(persistent) {
+  const t = CORRUPTION.thresholds;
+  const st = corruptionState(persistent);
+  if (st.points <= 0) return 0;
+  const L = st.level;
+  const target = L > 0 ? Math.floor(t[L - 1] + (t[L] - t[L - 1]) * Math.min(st.fill, 0.99)) : 0;
+  return shiftCorruption(persistent, target - st.points);
+}
+
 /** アイテムで堕ち度の点数を増減する（合計がマイナスにはならない）。変わった点数を返す */
 export function shiftCorruption(persistent, delta) {
   const before = corruptionPoints(persistent);

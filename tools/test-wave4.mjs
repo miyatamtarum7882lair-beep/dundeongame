@@ -38,7 +38,7 @@ function setup(specs, { visible = () => true } = {}) {
     unitAt: (x, y) => units.find((u) => u.tx === x && u.ty === y) ?? null, refresh: () => {}, removeUnit: () => {}, stepToward: () => false
   };
   const save = createDefaultSave();
-  Object.assign(save.currentRun.hero, { level: 20, hpLevel: 20 });
+  Object.assign(save.currentRun.hero, { level: 1000, hpLevel: 1000 });
   const combat = new Combat(B, save, exp);
   const logs = [];
   combat.on('log', (kind, params) => logs.push({ kind, ...params }));

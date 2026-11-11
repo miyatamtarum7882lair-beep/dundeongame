@@ -19,7 +19,7 @@ function setup(specs) {
     enemyDist: (e) => Math.max(Math.abs(e.tx - hero.tx), Math.abs(e.ty - hero.ty))
   };
   const save = createDefaultSave();
-  Object.assign(save.currentRun.hero, { level: 20, hpLevel: 20 });
+  Object.assign(save.currentRun.hero, { level: 1000, hpLevel: 1000 });
   const combat = new Combat(B, save, exp);
   const logs = [];
   combat.on('log', (kind, params) => logs.push({ kind, ...params }));
@@ -247,7 +247,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
 }
 
 
-// 冒険の終わり：主人公のレベル・所持金は引き継ぎ、敵の種族レベルは戻る（吸った累計などは残る）
+// 冒険の終わり：夢の入り口に戻る。勇者のレベルは毎回同じ（勇者の力の解放で上がる）、所持金は 0。敵の種族レベルは戻る（吸った累計などは残る）
 {
   const { resetRun } = await import('../src/core/storage.js');
   const { enemyLevel } = await import('../src/battle/enemyStats.js');
@@ -257,11 +257,11 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   save.persistent.enemyLevels = { kitten: 9 };
   save.persistent.drainedBy = { kitten: 500 };
   assert.equal(enemyLevel('kitten', 1, save.persistent, B), 1 + 9);
+  save.persistent.baseUpgrades = { heroPower: 2 };
   resetRun(save);
-  assert.equal(save.currentRun.hero.level, 12);
-  assert.equal(save.currentRun.hero.maxMp, 388);
-  assert.equal(save.currentRun.hero.hp, 210, 'HP は満タンで始まる');
-  assert.equal(save.currentRun.gold, 345);
+  assert.equal(save.currentRun.hero.level, B.heroDream.startLevel + 2 * B.heroDream.levelPerUnlock, '毎回同じレベル（解放ぶん上がる）');
+  assert.equal(save.currentRun.hero.hp, save.currentRun.hero.maxHp, 'HP は満タンで始まる');
+  assert.equal(save.currentRun.gold, 0, '所持金は 0 から');
   assert.deepEqual(save.persistent.enemyLevels, {});
   assert.equal(enemyLevel('kitten', 1, save.persistent, B), 1, '敵は Lv1 に戻る');
   assert.equal(save.persistent.drainedBy.kitten, 500, '吸った累計は残る');
@@ -825,8 +825,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.ok(sz(need * 0.02, 10) < sz(need * 0.1, 10) && sz(need * 0.1, 10) < sz(need * 0.3, 10));
   assert.equal(sz(need * B.expPopup.bigRatio, 10), 92, '必要経験値の半分で最大');
   assert.equal(sz(need * 0.001, 10), 36);
-  // 同じ量でも、レベルが高い（必要経験値が多い）ほど小さく見える
-  assert.ok(sz(50, 30) < sz(50, 2), sz(50, 30) + ' < ' + sz(50, 2));
+  // （夢の中の勇者は 1 レベルの経験値が一律なので、レベルでの見え方の違いは無い）
 }
 
 // 拘束中に、拘束役のチャームポイントへ触れる。背後の子には届かない
@@ -1016,7 +1015,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.ok(s.combat.conditions.value('temptHabit') > g0 || s.combat.conditions.stage('temptHabit') >= 1, '演出中も蓄積デバフが溜まる');
   finish(s.combat);
   const lose = s.save.persistent.debuffs.loseHabit.byRace;
-  assert.ok((lose.mikuGirl ?? 0) >= 1, '拘束していたもう一人への負け癖も進む');
+  assert.ok(!((lose.mikuGirl ?? 0) >= 1) && !((lose.kitten ?? 0) >= 1), '無理やり負かされたときは、負け癖は進まない（自分から選んだときだけ）');
   assert.ok(s.combat.conditions.stage('heartCaptive') >= 1 || Object.values(s.save.persistent.conditioning).some((c) => c.stage >= 1));
 }
 
@@ -1039,7 +1038,7 @@ console.log('debug items / gloves / snatch / gaze / touch / kiss / rp drain / mp
   assert.ok(touch.final && touch.label.includes(HABIT_STAGE5_NAMES.touch));
   assert.ok(list[0].final, '最終段階が先に並ぶ');
   // レベル漏れ癖：レベルが下がるたびに溜まり、欄に出る
-  t.combat.hs.level = 30; t.combat.hs.exp = 0;
+  t.combat.hs.level = 1000; t.combat.hs.exp = 0;
   for (let i = 0; i < 6; i++) t.combat.drainHeroExp(5);
   assert.ok(p.debuffs.levelLeakHabit.stage >= 1, 'レベル漏れ癖 ' + JSON.stringify(p.debuffs.levelLeakHabit));
   assert.ok(collectDebuffs(p, B).some((d) => d.id === 'levelLeak'));
@@ -1702,7 +1701,8 @@ const { ENEMIES_BY_ID: ENEMIES_BY_ID_T } = await import('../src/data/enemies.js'
   assert.ok(g1 > 0, 'MP 30% 以下で技を受けると濃くなる');
   assert.ok(gKiss > g1 * 2 && gPafu > g1 * 2 && gBlow > gKiss, `キス・ぱふぱふ・投げキッスは、特に濃くなる（${g1.toFixed(1)} / ${gKiss.toFixed(1)} / ${gPafu.toFixed(1)} / ${gBlow.toFixed(1)}）`);
   assert.ok(c.densityOnHit('blowKiss', SD.blowKiss, 1, 0) > gBlow, 'MP が少ないほど、さらに濃くなる');
-  // 上限なし
+  // 上限なし（MP が半分以上だと、ほとんど濃くならない）
+  c.hs.mp = 1;
   c.addDensity(100000);
   assert.ok(c.expDensity() > 100000, '濃さに上限は無い');
   assert.ok(c.densityExpMul() > 1000, '濃いほど、吸われる経験値が多い');
@@ -1710,6 +1710,7 @@ const { ENEMIES_BY_ID: ENEMIES_BY_ID_T } = await import('../src/data/enemies.js'
   const t = setup([['kitten', 6, 5]]);
   t.save.currentRun.hero.exp = 10 ** 9; t.combat.hs.exp = 10 ** 9;
   const a = t.combat.drainHeroExp(1).lost;
+  t.combat.hs.mp = 1;
   t.combat.addDensity(100);
   const b = t.combat.drainHeroExp(1).lost;
   assert.ok(b >= a * 1.9, `濃さ 100 で、吸われる経験値 ×2（${a} → ${b}）`);
@@ -1833,7 +1834,7 @@ console.log('lure marks: ok');
 }
 console.log('wall bind: ok');
 
-// 教え合い：追いつき・拘束中に教える・絶頂のあとのこすり合わせで経験値を分け合う
+// 教え合い：追いつき（種族レベルだけ）・拘束中に教える・絶頂のあとのこすり合わせで経験値を分け合う
 {
   const { perkState } = await import('../src/battle/enemyPerks.js');
   const s = setup([['kitten', 6, 5], ['mikuGirl', 4, 5]]);
@@ -1846,7 +1847,7 @@ console.log('wall bind: ok');
   s.save.persistent.debuffs.loseHabit.byRace.kitten = 4;
   s.save.persistent.debuffs.loseHabit.byRace.mikuGirl = 0;
   withRandom(0.0, () => { s.save.persistent.debuffs.loseHabit.byRace.mikuGirl = 1; s.combat.emit('log', 'loseHabitUp', { name: s.enemies[1].name, stage: 1 }); });
-  assert.equal(s.save.persistent.debuffs.loseHabit.byRace.mikuGirl, 2, '負け癖が、まわりの子に追いつく');
+  assert.equal(s.save.persistent.debuffs.loseHabit.byRace.mikuGirl, 1, '負け癖は、まわりの子に追いつかない（手を出した子だけ上がる）');
   // 拘束中に教える
   const [k, m] = s.enemies;
   s.combat.startBound(k, ENEMIES_BY_ID_T.kitten.bindSkills[0], true, { answer: 'timeout' });
@@ -1927,6 +1928,7 @@ console.log('encore refuse → after rub: ok');
   const v = setup([['kitten', 6, 5]]);
   v.combat.later = (sec, fn) => fn();
   assert.equal(v.combat.edgeHabitStage(), 0);
+  v.combat.hs.mp = 1;
   v.combat.addDensity(B.habit.edgeNeedBase + 1);
   assert.equal(v.combat.edgeHabitStage(), 1, '経験値が濃くなると、焦らさせ癖が溜まる');
   assert.ok(v.logs.some((l) => l.kind === 'edgeHabitUp'));
@@ -2046,10 +2048,10 @@ console.log('finisher styles / blue gal / ii-kamo / debuff details: ok');
   assert.equal(s.save.persistent.enemyPerks.kitten.slots[0].level, 2, '吸った子の永続能力が深まる');
   // レベル5
   s = mk();
-  s.combat.hs.level = 20; s.combat.hs.exp = 3;
+  s.combat.hs.level = 1000; s.combat.hs.exp = 3;
   const lv0 = s.enemies[0].level;
   s.combat.stealDo(s.enemies[0], 'levels', 0);
-  assert.equal(s.combat.hs.level, 15, 'レベルを5吸われる');
+  assert.equal(s.combat.hs.level, 1000 - B.lure.steal.levels, 'レベルを吸われる');
   assert.ok(s.enemies[0].level > lv0, '吸った子が、その経験値で強くなる');
   // 必殺技の最後で、1つ（ときどき2つ）吸われる
   s = mk();
@@ -2209,7 +2211,12 @@ console.log('finisher density / gentler mp: ok');
   const pair = s.combat.bonds.start(s.enemies[0], s.enemies[1]);
   const d0 = s.combat.expDensity();
   for (let i = 0; i < 20; i++) s.combat.bonds.gazeTick(pair, 1, 0.1);
-  assert.ok(s.combat.expDensity() > d0 + 10, `見とれると、MP が多くても濃くなる（${d0} → ${s.combat.expDensity().toFixed(1)}）`);
+  assert.ok(s.combat.expDensity() > d0, `見とれると濃くなる（MP が半分以上なので、少しだけ。${d0} → ${s.combat.expDensity().toFixed(1)}）`);
+  const low = setup([['kitten', 8, 5], ['mikuGirl', 9, 5]]);
+  const lp = low.combat.bonds.start(low.enemies[0], low.enemies[1]);
+  low.combat.hs.mp = Math.round(low.combat.hs.maxMp * 0.3);
+  for (let i = 0; i < 20; i++) low.combat.bonds.gazeTick(lp, 1, 0.1);
+  assert.ok(low.combat.expDensity() > (s.combat.expDensity() - d0) * 4, 'MP が少ないと、ずっと濃くなる');
   for (let i = 0; i < 100; i++) s.combat.bonds.gazeTick(pair, 1, 0.1);
   assert.ok(s.combat.rubGazeStage() >= 1, '見とれ癖が刻まれる');
   assert.ok(s.logs.some((l) => l.kind === 'rubGazeHabitUp'));

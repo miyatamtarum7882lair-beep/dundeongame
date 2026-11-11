@@ -155,7 +155,7 @@ export function buildCodexEntry(raceId, persistent, B) {
     loseHabit: {
       stage: loseStage,
       max: H.loseMax,
-      absorbUp: loseStage * H.loseAbsorbPerStage,
+      absorbUp: loseStage * H.loseMpPerStage,   // 吸われる MP（技・拘束）
       mpDrainUp: loseStage * H.loseMpPerStage,
       attackDown: Math.min(loseStage * H.loseAttackPerStage, H.loseAttackCap)
     },

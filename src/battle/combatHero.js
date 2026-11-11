@@ -4,11 +4,11 @@ import { ATTRS } from '../data/enemies.js';
 import { recordMarkEvent } from './learning.js';
 import { addAbilityProgress } from './raceGrowth.js';
 import { touchChanceAddFor } from './softness.js';
-import { rollRate, calcDamage, expNeeded, expReward } from './damage.js';
+import { calcDamage, expNeeded, expReward } from './damage.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 import { perkMul, perkAdd } from './enemyPerks.js';
 import { thiefReturn } from './enemyTraits.js';
-import { comboRateFor, maxRateFor, touchChanceAdd, killHealRate } from './heroBonus.js';
+import { comboRateFor, maxRateFor, touchChanceAdd, killHealRate, attackKindOf, mainWeaponOf, weaponLabel } from './heroBonus.js';
 import { WEAPON_NAMES, TOUCH_GEAR_LINES, attackTag } from './combatShared.js';
 
 export const heroMethods = {
@@ -16,7 +16,8 @@ export const heroMethods = {
   toggleWeapon() {
     const hs = this.hs;
     hs.weapon = hs.weapon === 'fist' ? 'sword' : 'fist';
-    this.emit('log', 'weaponSwitch', { weapon: WEAPON_NAMES[hs.weapon] });
+    const name = hs.weapon === 'fist' ? (hs.glove ? `拳（${weaponLabel(hs.glove, this.B)}）` : WEAPON_NAMES.fist) : weaponLabel(mainWeaponOf(this.save), this.B);
+    this.emit('log', 'weaponSwitch', { weapon: name });
     this.emit('persist');
   },
 
@@ -34,14 +35,16 @@ export const heroMethods = {
     const hs = this.hs;
     const hero = this.exp.hero;
     const weapon = hs.weapon === 'fist' ? 'fist' : 'sword';
-    const W = B.weapons[weapon];
 
     // 負け癖が深いほど、その種族への攻撃が弱くなる
     const stage = p.debuffs.loseHabit.byRace[enemy.speciesId] ?? 0;
     const cut = Math.min(stage * B.habit.loseAttackPerStage, B.habit.loseAttackCap);
-    const rate = rollRate(B.battle.rate[weapon] * (1 - cut), W.minRate, maxRateFor(this.save, B, weapon), hs.level - enemy.level, B);   // 上限は、技能「攻撃上限アップ」で上がる
+    // レベル差は見ない。武器の割合（装備・技能で上がる）の rollMin〜100%
+    const rate = maxRateFor(this.save, B, weapon) * (1 - cut) * (B.weapons.rollMin + (1 - B.weapons.rollMin) * Math.random());
     const touchGear = this.eco.touchGear() ?? (this.conditions.has('handLed') ? { name: '絡められた指', touchAlways: true } : null);
-    const dmg = Math.max(1, Math.round(calcDamage(enemy.maxHp, rate) * this.eco.attackMul()));
+    // チャームポイントに触れてしまったら、ダメージは無い
+    const touched = Boolean(touchGear) || (weapon === 'fist' && this.rollTouch(enemy));
+    const dmg = touched ? 0 : Math.max(1, Math.round(calcDamage(enemy.maxHp, rate) * this.eco.attackMul() * this.buffs.mult('damage')));   // スキル「集中」
     enemy.hp = Math.max(0, enemy.hp - dmg);
     this.bonds.interrupt(enemy);
 
@@ -55,10 +58,11 @@ export const heroMethods = {
     if (weapon === 'sword') this.fx({ type: 'slash', delay: d, x: b.x, y: b.y, dx, dy });
     else this.fx({ type: 'impact', delay: d + 0.04, x: b.x, y: b.y, size: 36 });
     this.fx({ type: 'sparks', delay: d + 0.05, x: b.x, y: b.y, color: '#fff0b8', count: weapon === 'fist' ? 10 : 6 });
-    this.fx({ type: 'damage', delay: d + 0.06, x: b.x, y: this.head(enemy).y, text: String(dmg), style: 'enemy' });
+    if (touched) this.fx({ type: 'damage', delay: d + 0.06, x: b.x, y: this.head(enemy).y, text: 'ふにっ♡', style: 'mp' });
+    else this.fx({ type: 'damage', delay: d + 0.06, x: b.x, y: this.head(enemy).y, text: String(dmg), style: 'enemy' });
     this.emit('se', { id: weapon === 'sword' ? 'slash' : 'thud', tx: enemy.tx, ty: enemy.ty, delay: d });
 
-    if (enemy.hp > 0) {
+    if (enemy.hp > 0 && !touched) {
       this.emit('anim', { unit: enemy, tag: 'hit', delay: d + 0.05 });
       // 永続能力：仕返しのキス
       if (hs.mp > 0 && Math.random() < perkAdd(p, enemy.speciesId, 'counterKiss')) {
@@ -70,22 +74,37 @@ export const heroMethods = {
         this.later(0.2, () => this.speak(enemy, 'いたぁい……仕返し、ちゅっ♡'));
       }
     }
-    if (touchGear) this.touchCheck(enemy, d, touchGear);
-    else if (weapon === 'fist') this.touchCheck(enemy, d);
+    if (touched) this.touchCheck(enemy, d, touchGear, true);
     if (enemy.hp <= 0) this.killEnemy(enemy, d + 0.1);
   },
 
-  // 攻撃できるマス：剣は正面と斜め前の 3 マス、拳は正面の 1 マス
+  // 攻撃できるマス：剣は正面と斜め前の 3 マス、槍はそれに正面 2 マス先、斧はまわり 8 マス、拳は正面の 1 マス
   attackTiles(dx, dy, weapon = this.hs.weapon) {
     const hero = this.exp.hero;
     if (!dx && !dy) return [];
+    const kind = attackKindOf(this.save, weapon);
+    if (kind === 'axe') {
+      const all = [];
+      for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) if (x || y) all.push({ tx: hero.tx + x, ty: hero.ty + y });
+      return all;
+    }
     const front = [{ dx, dy }];
-    if (weapon !== 'fist') {
+    if (kind !== 'fist') {
       if (dx && dy) front.push({ dx, dy: 0 }, { dx: 0, dy });
       else if (dx) front.push({ dx, dy: -1 }, { dx, dy: 1 });
       else front.push({ dx: -1, dy }, { dx: 1, dy });
     }
+    // 槍：正面の 2 マス先（あいだが壁なら届かない）
+    if (kind === 'spear' && this.exp.walk?.(hero.tx + dx, hero.ty + dy) !== false) front.push({ dx: dx * 2, dy: dy * 2 });
     return front.map((d) => ({ tx: hero.tx + d.dx, ty: hero.ty + d.dy }));
+  },
+
+  /** 拳で、チャームポイントに触れてしまうか（拳の型・技能「触れない拳」・グローブで下がる） */
+  rollTouch(enemy) {
+    const { B, p } = this;
+    const attr = this.attrOf(enemy.speciesId);
+    const chance = Math.max(0, B.weapons.fist.touchChance + touchChanceAddFor(enemy.speciesId, attr, B, p) + perkAdd(p, enemy.speciesId, 'touchTrap') + touchChanceAdd(this.save, B));
+    return Math.random() < chance;
   },
 
   // 向いている方向へ攻撃（剣は 3 マス）。当たった数と、連撃が起きたかを返す
@@ -117,14 +136,14 @@ export const heroMethods = {
 
   // 拳で非拘束の敵を殴ったときの接触ペナルティ（5.3）
   // gear: 触れたがりの手袋など。着けていると必ず触れてしまう（剣でも）
-  touchCheck(enemy, d, gear = null) {
+  // forced：もう触れてしまったと決まっている（heroAttack で、ダメージを無しにしたとき）
+  touchCheck(enemy, d, gear = null, forced = false) {
     // 余韻中でも、癖は進む
     const { B, p } = this;
     const hs = this.hs;
     const hero = this.exp.hero;
     const attr = this.attrOf(enemy.speciesId);
-    const chance = Math.max(0, B.weapons.fist.touchChance + touchChanceAddFor(enemy.speciesId, attr, B, p) + perkAdd(p, enemy.speciesId, 'touchTrap') + touchChanceAdd(this.save, B));   // 拳の型・技能「触れない拳」で下がる
-    if (!gear && Math.random() >= chance) return;
+    if (!gear && !forced && !this.rollTouch(enemy)) return;
     this.touchedOnAttack = true;   // チャームポイントに触れてしまった：連撃は止まる
     if (gear) this.gearTouchFx(enemy, attr, d, gear);
 
@@ -216,10 +235,11 @@ export const heroMethods = {
     }
     this.runSkillOnKill();   // 何体か倒すごとに、その冒険だけの技能を選べる
 
+    let ups = 0;
     while (hs.level < B.battle.heroLevelMax && hs.exp >= expNeeded(hs.level, B)) {
       hs.exp -= expNeeded(hs.level, B);
       hs.level += 1;
-      this.runStats();
+      ups += 1;
       // 最大HPは、そのランで初めて届いたレベルのときだけ増える（レベルダウンでは減らないため）
       hs.hpLevel = Math.max(hs.hpLevel ?? hs.level - 1, hs.level - 1);
       if (hs.level > hs.hpLevel) {
@@ -227,8 +247,11 @@ export const heroMethods = {
         hs.hpLevel = hs.level;
       }
       hs.maxMp += B.battle.levelUp.mp;
-      hs.hp = Math.min(hs.maxHp, hs.hp + Math.round(hs.maxHp * B.battle.levelUp.healRate));
-      this.emit('log', 'heroLevelUp', { level: hs.level });
+    }
+    if (ups > 0) {
+      this.runStats();
+      hs.hp = Math.min(hs.maxHp, hs.hp + Math.round(hs.maxHp * B.battle.levelUp.healRate));   // 上がったときに 1 回だけ
+      this.emit('log', 'heroLevelUp', { level: hs.level, ups });
       const hb = this.body(hero);
       this.fx({ type: 'sparkle', delay: d + 0.15, x: hb.x, y: hb.y });
     }

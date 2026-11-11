@@ -26,6 +26,7 @@ export const giveUpMethods = {
   /** あきらめる。始まったら true */
   giveUp() {
     if (this.giveUpBlocked()) return false;
+    this.save.currentRun.gaveUp = true;   // 自分からあきらめた（負け癖は、このときだけ負けで上がる）
     const { B, hs } = this;
     const G = B.giveUp;
     const hero = this.exp.hero;

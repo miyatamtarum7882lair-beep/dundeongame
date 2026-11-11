@@ -18,7 +18,7 @@ import { CONDITIONS } from '../src/data/conditioning.js';
   assert.ok(!stageUnlocked(p, 'meadow'), 'ダンジョンをクリアするまで、草原には入れない');
   p.stageClears.dungeon = 1;
   assert.ok(stageUnlocked(p, 'meadow'));
-  assert.ok(!stageUnlocked(p, 'stage3'), '準備中のステージには入れない');
+  assert.ok(!stageUnlocked(p, 'stage4'), '準備中のステージには入れない');
   assert.ok(stageUnlocked({ debugSettings: { allStages: true } }, 'meadow'), 'デバッグなら選べる');
   assert.equal(stageDungeon(B, 'meadow').layout, 'meadow');
   assert.equal(stageDungeon(B, 'dungeon'), B.dungeon);
@@ -47,9 +47,18 @@ for (let seed = 1; seed <= 12; seed++) {
 function enter(stageId, theme = null) {
   const save = createDefaultSave();
   save.currentRun.stageId = stageId;
+  save.currentRun.seed = 1 + Math.floor(Math.random() * 1e9);   // 種を先に決めておく（最初の乱数を、特別な階の抽選に使う）
   save.persistent.debugSettings = { ...(save.persistent.debugSettings ?? {}), floorTheme: theme };
   const exp = new Exploration(B, save);
-  exp.startFloor(1);
+  // 特別な階を決めていなければ、ふつうの階にする（確率に外れるように）
+  const r = Math.random;
+  let first = !theme;
+  if (first) Math.random = () => { if (first) { first = false; return 0.999; } return r(); };
+  try {
+    exp.startFloor(1);
+  } finally {
+    Math.random = r;
+  }
   return { save, exp, c: exp.combat };
 }
 
@@ -58,10 +67,11 @@ function enter(stageId, theme = null) {
   const m = enter('meadow');
   assert.equal(m.exp.map.stageId, 'meadow');
   assert.equal(m.exp.dcfg.fovRadius, B.stages.meadow.dungeon.fovRadius);
-  const e = m.exp.units.find((u) => u.kind === 'enemy');
+  const plain = (u) => u.kind === 'enemy' && !u.chief && !u.dojoRole;   // 特別な階の、メイド長・先輩などは除く
+  const e = m.exp.units.find(plain);
   assert.equal(e.level, enemyLevel(e.speciesId, 1, m.save.persistent, B) + B.stages.meadow.enemyLevelAdd, '草原の敵は少し強い');
   const d = enter('dungeon');
-  const e2 = d.exp.units.find((u) => u.kind === 'enemy');
+  const e2 = d.exp.units.find(plain);
   assert.equal(e2.level, enemyLevel(e2.speciesId, 1, d.save.persistent, B));
   assert.equal(enter('meadow', 'bigHall').save.currentRun.floorTheme, null, '草原は、大広間の階にならない');
   assert.equal(enter('meadow', 'darkness').save.currentRun.floorTheme?.id, 'darkness', '地形を変えない特別な階にはなる');
@@ -78,11 +88,14 @@ function enter(stageId, theme = null) {
   for (let y = 0; y < map.h; y++) {
     for (let x = 0; x < map.w; x++) map.deco[y * map.w + x] = DECO.NONE;
   }
+  // 草むらがなければ見えるマス（木の陰は除く）から選ぶ
+  map.explored.fill(0);
+  map.updateVisibility(hero.tx, hero.ty, B);
   for (let dx = -4; dx <= 4; dx++) {
     for (let dy = -4; dy <= 4; dy++) {
       const x = hero.tx + dx;
       const y = hero.ty + dy;
-      if (!map.isWalkable(x, y)) continue;
+      if (!map.isWalkable(x, y) || !map.isVisible(x, y)) continue;
       const d = Math.max(Math.abs(dx), Math.abs(dy));
       if (d === 1 && !near) near = { x, y };
       if (d >= 3 && !far) far = { x, y };
@@ -174,3 +187,29 @@ function enter(stageId, theme = null) {
   assert.ok(fired.includes('levelLeak'), '経験値を吸われた瞬間、レベル漏れ癖が光る');
 }
 console.log('stages / debuff glow: ok');
+
+// クリックで遠くへ歩く：まっすぐ横なら、斜めを挟まない
+{
+  const d = enter('dungeon');
+  const exp = d.exp;
+  const map = exp.map;
+  for (const u of exp.units.filter((x) => x !== exp.hero)) exp.removeUnit(u);
+  for (let y = 1; y < map.h - 1; y++) for (let x = 1; x < map.w - 1; x++) map.tiles[y * map.w + x] = TILE.FLOOR;
+  map.explored.fill(1);
+  const hero = exp.hero;
+  hero.tx = 3;
+  hero.ty = 5;
+  const moves = [];
+  exp.doMove = (dx, dy) => {
+    moves.push([dx, dy]);
+    hero.tx += dx;
+    hero.ty += dy;
+    return true;
+  };
+  exp.clickTile(15, 5);
+  for (let i = 0; i < 30 && exp.travel; i++) exp.travelStep();
+  assert.equal(hero.tx, 15);
+  assert.ok(moves.every(([, dy]) => dy === 0), `斜めを挟まない ${JSON.stringify(moves)}`);
+  // 特別な階の名前（左上）
+}
+console.log('travel straight: ok');

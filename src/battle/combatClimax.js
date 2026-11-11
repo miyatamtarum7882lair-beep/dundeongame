@@ -18,7 +18,8 @@ import { hasBlessing } from '../data/fallBlessings.js';
 
 export const climaxMethods = {
   // 主人公のEXPを失う。足りなければレベルが下がる
-  drainHeroExp(rate) {
+  // quiet：音を鳴らさない（見とれている間の、じわじわとした吸い取り）
+  drainHeroExp(rate, { quiet = false } = {}) {
     const { B, hs } = this;
     rate *= this.conditions.mult('expTaken');
     rate *= this.tuning().drainMul;
@@ -47,7 +48,7 @@ export const climaxMethods = {
         const g = Math.floor(this.joyCarry);
         if (g > 0) { this.joyCarry -= g; this.save.currentRun.gold = (this.save.currentRun.gold ?? 0) + g; }
       }
-      this.emit('heroExpDrained', { amount: res.lost, levelsLost: res.levelsLost, level: hs.level, soft: this.drainSoft ?? null });
+      this.emit('heroExpDrained', { amount: res.lost, levelsLost: res.levelsLost, level: hs.level, soft: this.drainSoft ?? null, quiet });
       // レベル1・経験値0まで吸い尽くされた：吸った子（gainDrainExperience）が分かったところで強制敗北
       if (hs.level <= 1 && hs.exp <= 0 && !this.defeated) this.exhausted = true;
     }

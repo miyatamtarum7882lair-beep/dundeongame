@@ -182,7 +182,7 @@ export const scentMethods = {
     if (!bound.edge) {
       const T0 = tasteCfg(B, tasteOf(bound.binders[0]?.unit?.speciesId));
       const habitAt = B.habit.edgeAtPer * this.edgeHabitStage();   // 焦らさせ癖：早く焦らされる
-      if (bound.edged || !this.stage.live() || hs.mp / Math.max(1, hs.maxMp) > S.edgeAt + (T0.edgeAtAdd ?? 0) + habitAt) return;
+      if (bound.edged || !this.stage.live() || hs.mp / Math.max(1, hs.maxMp) > Math.min(S.edgeAtMax ?? 1, S.edgeAt + (T0.edgeAtAdd ?? 0) + habitAt)) return;   // MP 10% ほどから
       if (hs.mp <= 0) hs.mp = 1;   // 尽きていても、まず焦らす
       this.startEdge();
       return;

@@ -160,7 +160,7 @@ function botAct(exp) {
   }
   // 階段へ。敵が通路をふさいでいれば、敵を無視した道で進み、ふさいでいる敵を攻撃する
   const step = nextStepToward(exp, exp.map.stairs) ?? (stuck ? null : nextStepToward(exp, exp.map.stairs, true));
-  if (step) {
+  if (step && (step.dx || step.dy)) {   // 繁華街：出口の場所に着いても、夜までは足踏み
     if (exp.unitAt(hero.tx + step.dx, hero.ty + step.dy)?.kind === 'enemy') bot.triedTurn = exp.turnCount;
     move(step.dx, step.dy);
   } else {

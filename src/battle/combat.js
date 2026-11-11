@@ -39,6 +39,7 @@ import { comboMethods } from './combatCombo.js';
 import { floorMethods } from './combatFloor.js';
 import { debuffGlowMethods } from './combatDebuffGlow.js';
 import { runSkillMethods } from './combatRunSkill.js';
+import { skillMethods } from './combatSkills.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 import { setRaceBonusConfig } from './enemyPerks.js';
 
@@ -297,6 +298,7 @@ export class Combat extends Emitter {
   // ---- ターンの終わり ----
   endTurn() {
     this.eco.endTurn();
+    this.magicTick();   // スキルのクールダウン
     const { B } = this;
     const hs = this.hs;
     const hero = this.exp.hero;
@@ -368,5 +370,6 @@ mixin(Combat,
   comboMethods,
   floorMethods,
   debuffGlowMethods,
-  runSkillMethods
+  runSkillMethods,
+  skillMethods
 );

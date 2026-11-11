@@ -17,6 +17,8 @@ import { perkMul } from './enemyPerks.js';
 import { hasBlessing, fallRpMul } from '../data/fallBlessings.js';
 import { shiftCorruption } from '../data/corruption.js';
 import { expGainMul, resistBonus } from './heroBonus.js';
+import { collectDebuffs } from '../ui/debuffPanel.js';
+import { ACTIVE_SKILLS, RUN_SKILLS_BY_ID, activeSkillIds } from '../data/runSkills.js';
 
 export function ensureEconomy(p) {
   p.equipment ??= {};
@@ -55,6 +57,7 @@ export class Economy {
     const p = this.p;
     let v = p.resistances[attr] ?? 0;
     if (!forEscape) v -= this.combat.floorResistDrop?.(attr) ?? 0;   // ○の階
+    if (!forEscape) v -= this.combat.neonResistDrop?.(attr) ?? 0;    // 繁華街のネオン看板に見とれた
     if (!forEscape) v += resistBonus(this.combat.save, this.B);   // 技能「心の盾」（脱出のクリック数には入れない）
     const item = p.equipment.slots[attr];
     if (item?.kind === 'gear' && item.dur > 0) v += item.resist;
@@ -368,11 +371,10 @@ export class Economy {
     for (const s of SLOTS) {
       const g = p.equipment.slots[s];
       if (g?.kind !== 'gift' || Math.random() >= G.acheChancePerLevel * g.level) continue;
-      const byRace = p.debuffs.loseHabit.byRace;
-      const before = byRace[g.raceId] ?? 0;
-      if (before >= this.B.habit.loseMax) continue;
-      byRace[g.raceId] = before + 1;
-      c.emit('log', 'giftAche', { text: GIFT_ACHE[s], name: ENEMIES_BY_ID[g.raceId]?.name ?? g.raceId, stage: before + 1 });
+      // 負け癖は、自分から選んだときだけ。疼きは、その子の蓄積デバフを溜める
+      const cid = conditionOfRace(g.raceId);
+      if (cid) c.handleEvents(c.conditions.gain(cid, G.acheCond ?? 2, { floorKey: c.floorKey() }), null, null);
+      c.emit('log', 'giftAche', { text: GIFT_ACHE[s], name: ENEMIES_BY_ID[g.raceId]?.name ?? g.raceId, stage: g.level });
     }
   }
 
@@ -488,35 +490,165 @@ export class Economy {
 
   endTurn() {
     if ((this.run.perfumeTurns ?? 0) > 0) this.run.perfumeTurns -= 1;
+    if (this.run.neonGaze?.turns > 0) this.run.neonGaze.turns -= 1;
   }
 
-  // ---- 行商ちゃん ----
+  // ---- 床で拾った部位の装備 ----
+  // 装備する：いま着けている物は持ち物へ。外せない贈り物を着けていたら、拾った物は持ち物へ
+  equipPicked(item) {
+    const slots = this.p.equipment.slots;
+    const cur = slots[item.slot];
+    if (cur?.kind === 'gift') {
+      this.p.equipment.bag.push(item);
+      return { ok: true, bagged: true, message: `${cur.name}が外れないので、${item.name}は持ち物にしまった` };
+    }
+    if (cur) this.p.equipment.bag.push(cur);
+    slots[item.slot] = item;
+    return { ok: true, message: `${item.name}を装備した${cur ? `（${cur.name}は持ち物へ）` : ''}` };
+  }
+
+  bagPicked(item) {
+    this.p.equipment.bag.push(item);
+    return { ok: true, message: `${item.name}を持ち物にしまった` };
+  }
+
+  // ---- 行商ちゃんの品ぞろえ：階ごとに 5 枠（道具 2・回復・永続デバフの解除・スキル）----
+  merchantStock() {
+    const run = this.run;
+    if (run.merchantStock?.floor === run.floor && run.merchantStock?.stage === run.stageId) return run.merchantStock.slots;
+    const S = this.B.merchant.stock;
+    const items = Object.keys(ITEMS).filter((id) => !ITEMS[id].passive);
+    const pickItem = (not) => {
+      const pool = items.filter((id) => !not.includes(id));
+      return pool[Math.floor(Math.random() * pool.length)];
+    };
+    const slots = [];
+    const a = pickItem([]);
+    slots.push({ kind: 'item', id: a, base: ITEMS[a].price });
+    const b = pickItem([a]);
+    slots.push({ kind: 'item', id: b, base: ITEMS[b].price });
+    slots.push({ kind: 'heal', base: S.heal });
+    const deb = collectDebuffs({ ...this.p }, { ...this.B, debuffPanel: { ...this.B.debuffPanel, maxRows: Infinity } });
+    if (deb.length) {
+      const d = deb[Math.floor(Math.random() * deb.length)];
+      slots.push({ kind: 'cure', id: d.id, name: d.label, base: S.cure });
+    } else {
+      const c = pickItem([a, b]);
+      slots.push({ kind: 'item', id: c, base: ITEMS[c].price });
+    }
+    const have = this.run.runSkills ?? {};
+    const sk = activeSkillIds(this.run, this.B.runSkills.maxActive).length < this.B.runSkills.maxActive
+      ? ACTIVE_SKILLS.filter((s) => !have[s.id]) : [];
+    if (sk.length) {
+      const s = sk[Math.floor(Math.random() * sk.length)];
+      slots.push({ kind: 'skill', id: s.id, base: S.skill });
+    } else {
+      const c = pickItem(slots.filter((x) => x.kind === 'item').map((x) => x.id));
+      slots.push({ kind: 'item', id: c, base: ITEMS[c].price });
+    }
+    run.merchantStock = { floor: run.floor, stage: run.stageId, slots };
+    return slots;
+  }
+
+  buyStock(index, method) {
+    const slot = this.merchantStock()[index];
+    if (!slot || slot.sold) return { ok: false, message: '売り切れです♡' };
+    const c = this.combat;
+    if (slot.kind === 'skill' && activeSkillIds(this.run, this.B.runSkills.maxActive).length >= this.B.runSkills.maxActive) return { ok: false, message: 'スキルの枠が、もういっぱいみたいですね' };
+    const res = this.pay(this.price(slot.base), method);
+    if (!res.ok) return res;
+    slot.sold = true;
+    if (slot.kind === 'item') this.p.consumables[slot.id] = (this.p.consumables[slot.id] ?? 0) + 1;
+    else if (slot.kind === 'heal') {
+      const hs = c.hs;
+      hs.mp = hs.maxMp;
+      hs.hp = hs.maxHp;
+      this.run.expDensity = 0;
+      this.run.heroStatus && (this.run.heroStatus.statuses = []);
+    } else if (slot.kind === 'cure') this.cureDebuff(slot.id);
+    else if (slot.kind === 'skill') {
+      this.run.runSkillOffer = [slot.id];
+      c.chooseRunSkill(slot.id);
+    }
+    c.emit('persist');
+    return res;
+  }
+
+  /** 永続デバフを 1 段浅くする（debuffPanel の ID） */
+  cureDebuff(id) {
+    const p = this.p;
+    const d = p.debuffs;
+    if (id.startsWith('cond:')) {
+      const st = p.conditioning?.[id.slice(5)];
+      if (st?.stage > 0) st.stage -= 1;
+      return true;
+    }
+    if (id.startsWith('ally_')) {
+      const k = id.slice(5);
+      d.allyTarget[k] = Math.max(0, (d.allyTarget[k] ?? 0) - 1);
+      return true;
+    }
+    const key = { fall: 'fallHabit', touch: 'touchHabit', beg: 'beggingHabit', levelLeak: 'levelLeakHabit', edge: 'edgeHabit', rubGaze: 'rubGazeHabit' }[id];
+    const o = d[key];
+    if (!o || !(o.stage > 0)) return false;
+    const old = o.stage;
+    o.stage -= 1;
+    if (typeof o.count === 'number') o.count = Math.floor(o.count * o.stage / old);
+    if (typeof o.progress === 'number') o.progress = 0;
+    return true;
+  }
+
+  /** 品ぞろえの名前と説明 */
+  stockInfo(slot) {
+    if (slot.kind === 'item') return { name: ITEMS[slot.id].name, desc: ITEMS[slot.id].desc, icon: ITEMS[slot.id].icon ?? '◇' };
+    if (slot.kind === 'heal') return { name: '甘い介抱', desc: 'HP・MP を全回復して、経験値の濃さを 0 に。一時的な状態異常も消える', icon: '✚' };
+    if (slot.kind === 'cure') return { name: `癖ほどき「${slot.name}」`, desc: `永続デバフ「${slot.name}」を 1 段浅くする`, icon: '❀' };
+    const s = RUN_SKILLS_BY_ID[slot.id];
+    return { name: `スキル「${s.name}」`, desc: `${s.desc(this.B.runSkills.values, this.B.runSkills.active)}（クールダウン ${this.B.runSkills.active[s.id].cooldown} ターン。この冒険だけ）`, icon: s.icon };
+  }
+
+  // ---- 行商ちゃん（味方。お金だけで、値上がりも無い）----
   priceMul() {
-    const level = corruptionState(this.combat.p).level;
-    const disc = 1 - 0.05 * (this.p.baseUpgrades.merchantDiscount ?? 0);
-    return (1 + this.B.merchant.corruptionPriceMul * level) * disc * (this.run.merchantDeal ? this.B.merchant.dealDiscount : 1);
+    return 1 - 0.05 * (this.p.baseUpgrades.merchantDiscount ?? 0);
   }
 
   price(base) {
     return Math.max(1, Math.round(base * this.priceMul()));
   }
 
-  // 支払い。お金か、経験値で（経験値で払うと、レベルが吸われる）
-  pay(gold, method) {
-    const c = this.combat;
-    if (method === 'exp') {
-      const need = Math.round(gold * this.B.merchant.expPerGold * (hasBlessing(this.p, 'thrallNectar') ? this.B.fall.nectarExpMul : 1));
-      const hs = c.hs;
-      const res = loseHeroExp(hs, need, { needFn: (lv) => expNeeded(lv, this.B), levelUp: this.B.battle.levelUp, minLevel: 1, keepHp: true });
-      if (res.lost <= 0) return { ok: false, message: 'もう吸える経験値が無いみたい♡' };
-      c.emit('heroExpDrained', { amount: res.lost, levelsLost: res.levelsLost, level: hs.level });
-      this.run.merchantDeal = false;
-      return { ok: true, paidExp: res.lost, levelsLost: res.levelsLost };
-    }
+  pay(gold) {
     if (this.run.gold < gold) return { ok: false, message: 'お金が足りない' };
     this.run.gold -= gold;
-    this.run.merchantDeal = false;
     return { ok: true, paidGold: gold };
+  }
+
+  /** この冒険で吸われたレベル（入ったときより下がった分） */
+  levelsLostThisRun() {
+    const e = this.run.entryHero;
+    return e ? Math.max(0, e.level - this.combat.hs.level) : 0;
+  }
+
+  /** 力を呼び戻す：吸われたレベルの半分を戻す（階ごとに 1 回） */
+  restoreInfo() {
+    const lost = this.levelsLostThisRun();
+    const n = Math.ceil(lost * this.B.merchant.restore.share);
+    const used = this.run.merchantRestoreFloor === `${this.run.stageId}:${this.run.floor}`;
+    return { lost, n, used, price: this.price(this.B.merchant.restore.price) };
+  }
+
+  restoreLevels() {
+    const r = this.restoreInfo();
+    if (r.used) return { ok: false, message: 'この階では、もう呼び戻してもらった' };
+    if (r.n <= 0) return { ok: false, message: '吸われたレベルは無い' };
+    const res = this.pay(r.price);
+    if (!res.ok) return res;
+    const hs = this.combat.hs;
+    hs.level += r.n;
+    hs.exp = 0;
+    this.run.merchantRestoreFloor = `${this.run.stageId}:${this.run.floor}`;
+    this.combat.emit('log', 'merchantRestore', { levels: r.n, level: hs.level });
+    this.combat.emit('persist');
+    return { ...res, levels: r.n };
   }
 
   buyItem(id, method) {
@@ -558,22 +690,10 @@ export class Economy {
     return res;
   }
 
-  // 負け癖を差し出して、次の買い物を値引きしてもらう
-  dealLoseHabit(raceId) {
-    const byRace = this.p.debuffs.loseHabit.byRace;
-    const before = byRace[raceId] ?? 0;
-    if (before >= this.B.habit.loseMax) return { ok: false, message: 'もうこれ以上は深まらない' };
-    byRace[raceId] = before + 1;
-    this.run.merchantDeal = true;
-    this.combat.emit('log', 'loseHabitUp', { name: ENEMIES_BY_ID[raceId]?.name ?? raceId, stage: before + 1 });
-    return { ok: true };
-  }
-
   // ---- 拠点 ----
   applyNewRun() {
     const p = this.p;
     const u = p.baseUpgrades;
-    this.run.gold = (this.run.gold ?? 0) + 50 * (u.startGold ?? 0);   // 所持金は引き継ぎ、へそくりを足す
     const amulets = u.amulet ?? 0;
     if ((p.consumables.charmAmulet ?? 0) < amulets) p.consumables.charmAmulet = amulets;
     const vials = u.startVial ?? 0;   // 小瓶の持ち込み

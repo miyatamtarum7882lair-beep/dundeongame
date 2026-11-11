@@ -4,14 +4,14 @@ import { ENEMIES_BY_ID } from './enemies.js';
 
 // 消耗品。保存先は persistent.consumables[id]（個数）
 export const ITEMS = {
-  soothingIncense: { name: '安らぎの香', price: 60, desc: '蓄積デバフのゲージをすべて 3 下げる' },
-  purifyingDrop: { name: '浄めの雫', price: 50, desc: '一時的な状態異常（魅了・油断など）をすべて消す' },
-  manaVial: { name: '魔力の小瓶', price: 40, desc: 'MP を最大値の 40% 回復する' },
+  soothingIncense: { icon: '♨', name: '安らぎの香', price: 60, desc: '蓄積デバフのゲージをすべて 3 下げる' },
+  purifyingDrop: { icon: '◍', name: '浄めの雫', price: 50, desc: '一時的な状態異常（魅了・油断など）をすべて消す' },
+  manaVial: { icon: '⚗', name: '魔力の小瓶', price: 40, desc: 'MP を最大値の 40% 回復する' },
   charmAmulet: { name: '身代わりのお守り', price: 150, desc: '持っているだけで、絶頂の瞬間の吸い上げを 1 回だけ防ぐ（自動で消費）', passive: true },
-  lurePerfume: { name: '誘惑の香水', price: 80, desc: 'この階の敵をすべて呼び寄せる。20 ターンの間、倒した敵の経験値が 1.5 倍' },
+  lurePerfume: { icon: '❦', name: '誘惑の香水', price: 80, desc: 'この階の敵をすべて呼び寄せる。20 ターンの間、倒した敵の経験値が 1.5 倍' },
   // 堕ち度を操作する（data/corruption.js の corruptionShift）
-  fallNectar: { name: '堕落の蜜', price: 60, desc: '堕ち度が 12 点上がる。甘さで MP が最大値の 30% 回復する' },
-  purityWater: { name: '清めの聖水', price: 140, desc: '堕ち度が 12 点下がる（0 より下にはならない）' }
+  fallNectar: { icon: '❣', name: '堕落の蜜', price: 60, desc: '堕ち度が 12 点上がる。甘さで MP が最大値の 30% 回復する' },
+  purityWater: { icon: '✧', name: '清めの聖水', price: 140, desc: '堕ち度が 12 点下がる（0 より下にはならない）' }
 };
 export const ITEM_IDS = Object.keys(ITEMS);
 
@@ -31,7 +31,7 @@ export const GEAR = {
   knightGreaves: { slot: 'foot', name: '聖騎士の脛当て', resist: 15, dur: 40, price: 210 },
   // 触れたがりの手袋：攻撃が強くなる代わりに、攻撃するたびに必ず敵のチャームポイントに触れてしまう（剣でも）
   clingyGloves: {
-    slot: 'hand', name: '触れたがりの手袋', resist: -6, dur: 60, price: 120, touchAlways: true, attackMul: 1.6,
+    slot: 'hand', noDrop: true, name: '触れたがりの手袋', resist: -6, dur: 60, price: 120, touchAlways: true, attackMul: 1.6,
     desc: '攻撃 ×1.6。そのかわり、攻撃するたびに必ず敵のチャームポイントに触れてしまう（剣でも）。手への耐性 -6'
   }
 };
@@ -60,13 +60,13 @@ export function giftName(raceId, slot) {
 // 拠点の強化。雪辱ポイント（敗北・クリアでもらえる）で買う。cost は次の段階の値段
 //   数値は balance.js の baseUpgradeValues（効き目は battle/heroBonus.js・economy.applyBaseStats）
 export const BASE_UPGRADES = {
+  heroPower: { name: '勇者の力の解放', desc: '夢の中で、勇者が取り戻すレベル +100（ダンジョンに入るときのレベル）', max: 20, cost: (lv) => 30 + lv * 25 },
   maxMp: { name: '魔力の器', desc: '最大 MP +20', max: 10, cost: (lv) => 20 + lv * 15 },
   maxHp: { name: '体力の器', desc: '最大 HP +10（絶頂で倒れにくくなる）', max: 10, cost: (lv) => 20 + lv * 15 },
   resistAll: { name: '心の鎧', desc: 'すべてのチャームポイントへの耐性 +3', max: 8, cost: (lv) => 25 + lv * 20 },
   swordForm: { name: '剣の型', desc: '剣の連撃率 +3%', max: 5, cost: (lv) => 30 + lv * 25 },
   fistForm: { name: '拳の型', desc: '拳で攻撃したとき、チャームポイントに触れてしまう確率 -4%', max: 5, cost: (lv) => 30 + lv * 25 },
   expBonus: { name: '経験の心得', desc: '敵を倒したときの経験値 +8%', max: 5, cost: (lv) => 30 + lv * 25 },
-  startGold: { name: 'へそくり', desc: '冒険を始めるときの所持金 +50G', max: 10, cost: (lv) => 15 + lv * 10 },
   startVial: { name: '小瓶の持ち込み', desc: '冒険を始めるとき、魔力の小瓶を 1 つ持っていく', max: 3, cost: (lv) => 30 + lv * 30 },
   amulet: { name: 'お守りの持ち込み', desc: '冒険を始めるとき、身代わりのお守りを 1 つ持っていく', max: 3, cost: (lv) => 40 + lv * 40 },
   merchantDiscount: { name: '常連さん', desc: '行商ちゃんの値段 -5%', max: 6, cost: (lv) => 30 + lv * 25 }

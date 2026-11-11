@@ -123,6 +123,29 @@ export const floorMethods = {
     this.exp.specialTiles = tiles.filter((t) => t !== tile);
     if (tile.kind === 'roulette') this.casinoSpin();
     if (tile.kind === 'lureMark') this.floorLureMark(tile);
+    if (tile.kind === 'neon') this.neonStep(tile);
+  },
+
+  // 繁華街のネオン看板：看板の子の部位に見とれて、その部位の耐性が少しのあいだ下がる。看板の下には、お金
+  neonStep(tile) {
+    const N = this.B.stages?.[this.exp.map.stageId]?.neon;
+    if (!N) return;
+    const run = this.save.currentRun;
+    run.neonGaze = { attr: tile.attr, turns: N.turns, drop: N.resistDrop };
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const label = ATTR_LABEL[tile.attr] ?? tile.attr;
+    this.fx({ type: 'burst', x: hb.x, y: hb.y - 30, shapes: ['heart', 'heartLine'], colors: ['#ff5fd2', '#b46bff', '#ffffff'], count: 16, speed: [60, 160], size: [4, 8], life: 0.8, glow: true });
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 50, text: `（${label}の看板に、見とれちゃった……♡）`, color: '#ff5fd2', size: 18, life: 1.5 });
+    this.emit('se', { id: 'heartPop' });
+    this.eco.gainGold(N.gold * Math.max(1, run.floor), hb.x, this.head(hero).y - 20);
+    this.emit('log', 'neonGaze', { attr: label, n: N.resistDrop, turns: N.turns });
+  },
+
+  /** ネオン看板で下がっている耐性（その部位） */
+  neonResistDrop(attr) {
+    const g = this.save.currentRun.neonGaze;
+    return g && g.turns > 0 && g.attr === attr ? g.drop : 0;
   },
 
   // 草原の花畑：甘い香り。MP が少し戻る代わりに、経験値が濃くなり、近くの子が香りに気づく

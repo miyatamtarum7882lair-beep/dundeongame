@@ -82,7 +82,7 @@ export const B = deepFreeze({
 
   // ---- 戦闘 ----
   battle: {
-    rate: { sword: 0.30, fist: 0.38 },   // 主人公の攻撃の基本の割合（敵の最大HP比）。レベル差が大きいと上限（weapons.maxRate）まで届く
+    rate: { sword: 0.35, fist: 0.55 },   // （参考）主人公の攻撃の基本の割合。実際の値は weapons.*.maxRate（レベル差は見ない）
     levelDiffRate: 0.06,
     guardMul: 0.5,
     guardEvade: 0.15,          // 防御中の、回避できる技への回避率の上乗せ
@@ -91,8 +91,9 @@ export const B = deepFreeze({
     comboChance: 0.75,         // 連携技を次の行動で使う確率
     idleTalkChance: 0.4,       // 敵が様子見したとき、台詞を言う確率
     drainPerLevel: 0.10,
-    exp: { base: 12, perEnemyLevel: 6, need: 45, needPerLevel: 30 },   // 必要経験値は 1.5 倍（元 30 / 20）
-    levelUp: { hp: 10, mp: 8, healRate: 0.3 },
+    // 夢の中の勇者：1 レベルは need の経験値（一律。Lv1000 なら 3 万）。ref は、演出と種族の伸びの基準にする「経験値のひとかたまり」
+    exp: { base: 12, perEnemyLevel: 6, need: 30, needPerLevel: 0, ref: 300 },
+    levelUp: { hp: 0, mp: 0, healRate: 0.1 },   // レベルは「勇者の力の残り」。上がっても最大HP・MPは増えない（healRate は、上がったとき 1 回だけ）
     nonBindPowerMul: 1.5,   // 拘束技以外（通常・特殊）の技の威力
     mpZeroCapture: true,    // 拘束技以外で MP が 0 になると、その子に拘束されて絶頂する
     heroLevelMax: 9999,     // 主人公のレベルの上限
@@ -633,7 +634,7 @@ export const B = deepFreeze({
     onsetAt: 5,
     dangerAt: 7,
     decayEveryTurns: 8,       // 発生源の敵が近くにいないと、このターン数ごとに1減る
-    floorCarry: 0.5,          // 次の階へ持ち越す割合
+    floorCarry: 0,            // 次の階へ持ち越す割合（0：階が変わると、ゲージは永続段階の下限まで戻る）
     permanentOnsets: 2,       // 別の機会での発症がこの回数で、永続段階が1つ進む（付きやすく）
     defeatOnsets: 2,          // 負けたとき、負かした子の蓄積デバフに刻まれる発症の回数（これだけで永続段階が進む）
     bystanderOnsets: 1,       // 負けたとき、その場にいたほかの子の蓄積デバフに刻まれる発症の回数
@@ -670,10 +671,26 @@ export const B = deepFreeze({
     majorFrom: 0.55
   },
   weapons: {
-    // 剣：向いている方向の、正面と斜め前の 3 マスをまとめて斬る。拳：正面の 1 マス
+    // 1 回の攻撃で、敵の最大HPの maxRate（の 85〜100%）を削る。レベル差は見ない。装備（武器の +・グローブ）や技能で上がる
     //   comboRate：攻撃が当たったとき、もう一度自分のターンになる確率（チャームポイントに触れてしまったら止まる）
-    sword: { minRate: 0.08, maxRate: 0.55, comboRate: 0.10 },   // 与えるダメージの上限：敵の最大HPの 55%
-    fist: { minRate: 0.14, maxRate: 0.70, touchChance: 0.30, comboRate: 0.50 }   // 上限：敵の最大HPの 70%
+    sword: { name: '剣', minRate: 0.05, maxRate: 0.35, comboRate: 0.10 },                 // 正面と斜め前の 3 マス
+    fist: { name: '拳', minRate: 0.05, maxRate: 0.55, touchChance: 0.10, comboRate: 0.50 }, // 正面の 1 マス。触れてしまうと、ダメージは無い
+    axe: { name: '斧', minRate: 0.05, maxRate: 0.32, comboRate: 0.05, rare: true },        // まわり 8 マスすべて
+    spear: { name: '槍', minRate: 0.05, maxRate: 0.33, comboRate: 0.08, rare: true },      // 剣の 3 マス ＋ 正面 2 マス先
+    glove: { name: 'グローブ', maxRate: 0.68, comboAdd: 0.10, touchAdd: -0.04, rare: true }, // 拳を強くする（拳のときに効く）
+    plusRate: 0.04,      // 拾った武器の +1 ごとに、maxRate がこれだけ上がる
+    rollMin: 0.85        // 1 回のダメージは、maxRate のこの割合〜100%
+  },
+  // 夢魔の夢：拠点に戻るたびに、勇者のレベルは startLevel に戻る。HP 0 か Lv1 で、夢の中で一生を過ごす（敗北）
+  //   雪辱ポイントの「勇者の力の解放」1 段ごとに、levelPerUnlock 上がる
+  heroDream: { startLevel: 1000, levelPerUnlock: 100 },
+  // 床に落ちている物：お金（拾うと所持金）と、ときどき装備（調べると、すぐ装備するか選べる）
+  pickups: {
+    gold: { min: 3, max: 5, base: 8, perFloor: 4, spread: 0.5 },   // 1 つの山 = (base + perFloor×階) × (1 ± spread)
+    equipChance: 0.3,          // 1 階に装備が 1 つ落ちている確率
+    weaponShare: 0.5,          // そのうち武器（斧・槍・グローブ・剣+）の割合。残りは部位の装備
+    plusChance: [0.6, 0.3, 0.1], // 武器の +0 / +1 / +2
+    goldPerRp: 5               // 冒険が終わったら、余ったお金 goldPerRp G ごとに雪辱ポイント 1
   },
   damage: { minRate: 0.08, maxRate: 0.34 },
   resist: { floor: -999, floorMin: -60, escapeFloor: -80 },    // floor：耐性の下限。escapeFloor：脱出のクリック数に効くのはここまで。floorMin は記憶の祭壇での緩和後
@@ -747,7 +764,7 @@ export const B = deepFreeze({
     // こすり合わせの表示にカーソルを合わせ続けると、拡大して見とれる（pairBondView・pairBond.gazeTick）
     gaze: {
       addSec: 10,             // はじめて見とれたとき、こすり合わせが +10 秒長くなる（そのぶん長く見せつけられる）
-      mpPerSec: 0.035,        // 見とれている間、最大MPのこれだけが毎秒抜けて、二人へ
+      mpPerSec: 0.015,        // 見とれている間、最大MPのこれだけが毎秒抜けて、二人へ（穏やかに）
       expPerSec: 0.08,        // 見とれている間、経験値も抜ける（経験値の基礎値 battle.expDrainBase の割合）
       speedBonus: 0,          // こすり合わせの進み方（長くなるので、速めない）
       drainMul: 1.5,          // 見せつけの吸収 +150%
@@ -906,7 +923,7 @@ export const B = deepFreeze({
   },
   // ---- お金・貢ぎ・装備・アイテム ----
   economy: {
-    killGold: { base: 6, perLevel: 2 },     // 敵を倒したときの所持金
+    killGold: { base: 0, perLevel: 0 },     // 敵を倒しても、お金は落とさない（床に落ちているのを拾う）
     // 盗む技：所持金の割合と、アイテムを1つ盗む確率
     steal: {
       thiefSlip: { gold: 0.08 },
@@ -997,7 +1014,7 @@ export const B = deepFreeze({
     minGap: 5,              // 先輩度がこれだけ違うと、教える／追いつく
     catchUpPer: 0.06,       // 追いつき：種族レベルが、この階のいちばん高い子より 1 低いごとに、伸び +6%
     catchUpMax: 5,          // 最大 ×5
-    loseCatchUpChance: 0.4, // 負け癖が上がったとき、まわりの子より低ければ、もう1段上がる確率（差1段ごと）
+    loseCatchUpChance: 0,   // （使わない：負け癖は、手を出した子だけが上がる）
     gapKPer: 20,            // 教える効き目：差 20 ごとに +1 倍（最大 gapKMax）
     gapKMax: 3,
     // 拘束中
@@ -1007,11 +1024,11 @@ export const B = deepFreeze({
     bindPts: 10,            // 後輩の種族レベルの点数
     bindDrainUp: 0.2,       // 後輩の吸う量 +20%（1回ごと。差が大きいほど多い）
     bindDrainCap: 2.0,
-    bindLoseChance: 0.35,   // 後輩の負け癖が、先輩に近づく確率
+    bindLoseChance: 0,      // （使わない：教え合いで負け癖は上がらない。先輩扱いはそのまま）
     // こすり合わせ中（4 秒ごとに深まるたび）
     rubChance: 0.6,
     rubPts: 8,
-    rubLoseChance: 0.2
+    rubLoseChance: 0
   },
   // 絶頂のあとのこすり合わせ（combatTeach.js）：拘束していた子たちが、二人ずつ組になって、吸った経験値を分け合う
   afterRub: {
@@ -1041,7 +1058,7 @@ export const B = deepFreeze({
       rpMin: 1,
       rpRacePts: 0.5,       //   吸った子の種族レベルの点数（1pt ごと）
       resist: 10,           // 耐性：その子の部位の耐性がこれだけ下がる（永続）。吸った子の永続能力が1段上がる
-      levels: 5,            // レベル：これだけ下がる。吸った子は、その経験値を自分のものにする
+      levels: 50,           // レベル：これだけ下がる。吸った子は、その経験値を自分のものにする
       weights: { rp: 1, upgrade: 1, resist: 1.2, levels: 1.2 }
     },
     backMul: 2.5,           // お願いされて自分から背中を向けたときの、その技の威力（背後からの強さに上乗せ）
@@ -1053,6 +1070,8 @@ export const B = deepFreeze({
   expDensity: {
     mpAt: 0.3,              // MP がこの割合以下のときに技を受けると、濃くなる
     hitGain: 18,            // 技1回で濃くなる量（多段の技は、段に分けて）
+    highMpAt: 0.5,          // MP がこの割合以上なら、濃くなる量 ×highMpMul（どこから濃くなっても）
+    highMpMul: 0.15,
     // 必殺技（自分から食らいに行った技・上位技・最上位技）：MP がいくつでも濃くなり、量は ×finisherMul
     finisherMul: 3,
     finisherMpAt: 1,
@@ -1077,9 +1096,9 @@ export const B = deepFreeze({
     },
     // 味の好み（焦らし方と、濃さのおいしさ）
     tastes: {
-      rich: { edgeSecMul: 1.8, edgeAtAdd: 0.1, condenseMul: 1.5, edgeMpMul: 1.0, teaseBindMul: 0.4, showOffMul: 1.0, likePer: 0.004 },
-      fresh: { edgeSecMul: 0.35, edgeAtAdd: -0.1, condenseMul: 0.6, edgeMpMul: 1.6, teaseBindMul: 3.0, showOffMul: 0.6, lightBonus: 0.4, lightUntil: 60 },
-      aged: { edgeSecMul: 1.5, edgeAtAdd: 0.05, condenseMul: 1.2, edgeMpMul: 0.5, teaseBindMul: 0.7, showOffMul: 1.0, likePer: 0.002, perBinderMul: 2.0 },
+      rich: { edgeSecMul: 1.8, edgeAtAdd: 0.03, condenseMul: 1.5, edgeMpMul: 1.0, teaseBindMul: 0.4, showOffMul: 1.0, likePer: 0.004 },
+      fresh: { edgeSecMul: 0.35, edgeAtAdd: -0.04, condenseMul: 0.6, edgeMpMul: 1.6, teaseBindMul: 3.0, showOffMul: 0.6, lightBonus: 0.4, lightUntil: 60 },
+      aged: { edgeSecMul: 1.5, edgeAtAdd: 0.02, condenseMul: 1.2, edgeMpMul: 0.5, teaseBindMul: 0.7, showOffMul: 1.0, likePer: 0.002, perBinderMul: 2.0 },
       sweet: { edgeSecMul: 1.1, edgeAtAdd: 0, condenseMul: 1.0, edgeMpMul: 1.0, teaseBindMul: 0.8, showOffMul: 1.8, sweetBonus: 0.5, sweetCenter: 100, sweetWidth: 90 }
     }
   },
@@ -1101,7 +1120,8 @@ export const B = deepFreeze({
     fieldMinRange: 6,       // この距離までの子は、いつでも気配を感じ取る
     // 焦らし：拘束中に MP がこの割合を切ると、敵は経験値を凝縮させるために寸止めする
     forceEdge: true,        // 拘束されたら、絶頂の前に必ず焦らしを挟む（MP 0 で捕まっても、すぐには絶頂しない）
-    edgeAt: 0.2,
+    edgeAt: 0.1,
+    edgeAtMax: 0.14,        // 好み・焦らさせ癖で早まっても、ここまで
     edgeSec: 4.5,           // 焦らす秒数（拘束役が1人増えるごとに +edgeSecPerBinder）
     edgeSecPerBinder: 1.0,
     edgeMpMul: 0.18,        // 焦らし役の吸う MP（寸止め。MP は 1 より下がらない）
@@ -1309,16 +1329,18 @@ export const B = deepFreeze({
     resistDownPerLevel: 6,       // その部位の耐性 -6/段
     expBonusPerLevel: 0.15,      // 恩恵：倒した敵の経験値 +15%/段
     goldBonusPerLevel: 0.2,      // 恩恵：拾うお金 +20%/段
-    acheChancePerLevel: 0.2      // 階の始まりに、その種族の負け癖が進む確率/段
+    acheChancePerLevel: 0.2,     // 階の始まりに疼く確率/段（その種族の蓄積デバフが溜まる。負け癖は進まない）
+    acheCond: 2
   },
   // 行商ちゃん
   merchant: {
     floorChance: 0.7,
-    corruptionPriceMul: 0.12,    // 堕ち度1段ごとの値上がり
-    expPerGold: 2,               // 経験値で払うときの換算
-    dealDiscount: 0.5,           // 負け癖を差し出したときの値引き
     removeGift: { base: 120, perLevel: 80 },
-    buyBackMul: 2
+    buyBackMul: 2,
+    // 品ぞろえ：階ごとに 5 枠（道具 2・回復・永続デバフの解除・スキル）。売り切れたら、その階はおしまい
+    stock: { heal: 90, cure: 160, skill: 140 },
+    // 力を呼び戻す：この冒険で吸われたレベルの share を戻す（階ごとに 1 回）
+    restore: { share: 0.5, price: 100 }
   },
   // 拠点（雪辱ポイント）
   baseCamp: {
@@ -1333,8 +1355,26 @@ export const B = deepFreeze({
     offer: 3,
     values: {
       swordCombo: 0.2, fistCombo: 0.15, attackCap: 0.15,
-      magicRate: 0.22, magicRange: 6, magicMpCost: 0.06, magicPower: 0.3,
+      magicRate: 0.22, magicRange: 6, magicCooldown: 10, magicPower: 0.3,
       mpUp: 60, drainGuard: 0.12, coolHead: 0.2, expBoost: 0.3, killHeal: 0.05, steadyHand: 0.15, heartGuard: 10
+    },
+    // スキル（押して使う技能）。左上に maxActive 枠まで。強いものほど cooldown（主人公のターン数）が長い
+    maxActive: 5,
+    active: {
+      magic: { cooldown: 10 },                                   // 値は values.magic*
+      shockwave: { cooldown: 8, push: 2, stun: 1, rate: 0.08 },  // 隣の敵を押し返す
+      heal: { cooldown: 12, mpRate: 0.25 },                      // MP 回復
+      coolSplash: { cooldown: 12, densityMul: 0.6 },             // 濃さを下げる
+      cleanse: { cooldown: 14, gaugeDrop: 3 },                   // 状態異常を消す・蓄積を下げる
+      drainBack: { cooldown: 14, rate: 0.2, mpRate: 0.15 },      // 隣の敵から吸い返す
+      whirl: { cooldown: 15, rate: 0.3 },                        // まわり 8 マスを斬る
+      focus: { cooldown: 16, turns: 3, damageMul: 1.6 },         // 攻撃が強くなる
+      flash: { cooldown: 18, range: 4, stun: 2 },                // 近くの敵をひるませる
+      stealth: { cooldown: 20, turns: 6 },                       // 気づかれにくい
+      blink: { cooldown: 22, minDist: 10, safeRange: 4 },        // 遠くへ跳ぶ
+      barrier: { cooldown: 24, turns: 5, drainMul: 0.4 },        // 吸われにくい
+      thunder: { cooldown: 30, rate: 0.35 },                     // 見えている敵すべて
+      timeStop: { cooldown: 40, turns: 3 }                       // 敵すべてが止まる
     }
   },
   // 堕ち度を操作するアイテム（堕落の蜜・清めの聖水）
@@ -1422,11 +1462,11 @@ export const B = deepFreeze({
   //   dangerTier から：画面の縁が脈打ち、警告が出て、心音が鳴り、主人公がつぶやき、近くの子が匂いに気づく。捕まると、その場で宣言される
   densityAura: {
     tiers: [
-      { at: 40, label: 'とろり', color: '#ffb347' },
-      { at: 120, label: 'とろとろ', color: '#ff9a5c' },
-      { at: 300, label: 'どろどろ', color: '#ff6f91' },
-      { at: 700, label: '次に捕まったらヤバい', color: '#ff3f8e' },
-      { at: 1500, label: '臨界……捕まったら終わる', color: '#e0207a' }
+      { at: 40, label: 'ほんのり甘い', sub: '', color: '#ffb347' },
+      { at: 120, label: 'とろり', sub: '', color: '#ff9a5c' },
+      { at: 300, label: 'とろとろ', sub: '甘い匂いが、ただよいはじめた', color: '#ff6f91' },
+      { at: 700, label: '熟れごろ♡', sub: 'みんな、あなたの匂いに気づいてる', color: '#ff3f8e' },
+      { at: 1500, label: '食べごろ♡', sub: '捕まったら……ぜんぶ、吸われちゃう', color: '#e0207a' }
     ],
     beatBase: 60,
     beatPerTier: 14,
@@ -1485,9 +1525,13 @@ export const B = deepFreeze({
     edgeNeedBase: 60,
     edgeNeedPer: 40,
     edgeSecPer: 0.15,
-    edgeAtPer: 0.03,
+    edgeAtPer: 0.01,
     edgeDensityPer: 0.2,
-    loseMax: 8,
+    loseMax: 10,
+    // 負け癖は、自分から選んだときだけ上がる（無理やり捕まって負けたときは上がらない。あきらめたときは上がる）
+    //   accept：誘いを受け入れて技を受けた / lure：印に乗って、わざと食らった / deliberate：見とれて、わざと当たった（確率）
+    //   gazeSec：擦り付け合いに、これだけ見とれ続けると、その二人に 1 段（組ごとに 1 回）
+    loseOn: { accept: 0.35, lure: 0.6, deliberate: 0.5, gazeSec: 8 },
     loseAbsorbPerStage: 0.12,
     loseMpPerStage: 0.10,
     loseAttackPerStage: 0.04,
@@ -1500,7 +1544,7 @@ export const B = deepFreeze({
     // レベル漏れ癖：経験値を吸われてレベルが下がるたびに溜まる。levelLeakPerStage 回ごとに1段（最大5段）
     //   1段ごとに、吸われる経験値が levelLeakExpPerStage ずつ増える
     levelLeakMax: 5,
-    levelLeakPerStage: 3,
+    levelLeakPerStage: 60,   // 夢の中の勇者はレベルが多い（1 段 = 経験値 30）ので、多めに
     levelLeakExpPerStage: 0.06
   },
 
@@ -1579,6 +1623,45 @@ export const B = deepFreeze({
         ambushChance: 0.3, ambush: { min: 1, max: 3 }, ambushRange: 4, ambushCooldown: 8, ambushMaxEnemies: 11 },
       // 花畑：踏むと MP が mpHeal 回復する代わりに、経験値が density 濃くなる。lureRange 以内の子が、lureChance で香りに気づく
       flowers: { patches: { min: 3, max: 5 }, rMin: 1, rMax: 3, mpHeal: 0.03, density: 10, lureRange: 7, lureChance: 0.35 }
+    },
+    // ステージ3：淫魔の繁華街。碁盤の目の大通りと路地、建物（夜の店）。2 階だけ
+    district: {
+      enemyLevelAdd: 20,
+      // よく出る子：ギャル・バニー・サキュバス（重み ×mul）。デバッグで、ステージごとに変えられる
+      spawnBias: {
+        mul: 4,
+        species: ['blueHairGal', 'tia', 'latexGal'],
+        groups: ['bunny', 'succubus'],
+        groupMembers: {
+          bunny: ['pleadingBunny', 'blondeBunny', 'powerBunny', 'velvetBunny', 'sweetBunny', 'silverBunny'],
+          succubus: ['pinkSuccubus', 'expressionlessSuccubus', 'demonicLady', 'corruptionLady', 'majo', 'whipDemoness', 'succubusNun', 'heartEyeDevil', 'bedroomDevil']
+        }
+      },
+      dungeon: {
+        layout: 'district',
+        width: 68,
+        height: 44,
+        floorsPerDungeon: 2,
+        fovRadius: 8,
+        roomLit: true,
+        // 碁盤の目：大通り（幅 roadWidth）を blockW × blockH ごとに。区画ごとに shopChance で夜の店（建物）。alleyChance で路地
+        blockW: 15, blockH: 12, roadWidth: 3, shopChance: 0.8, alleyChance: 0.35,
+        enemiesPerFloor: { min: 9, max: 11, perFloor: 1 },
+        packSize: { min: 2, max: 3 },
+        reinforce: { everyTurns: 12, maxEnemies: 14, minPathDist: 9 },
+        aggroRange: 12
+      },
+      // 夜：階に入って turns ターンで夜になり、出口（階段）が現れる。夜は敵のレベル +levelAdd・援軍が早い
+      night: { turns: 75, levelAdd: 6, reinforceEvery: 6 },
+      // 客引き：店の前に立っている子。近づくと誘ってくる（1 階に min〜max 人・1 人 1 回だけ）
+      //   断る：MP が最大値の refuseMp 減る（後ろ髪を引かれる）。その子は追ってくる
+      //   ついていく：店の中へ。中の子に囲まれる代わりに、店の奥のお金（bonusGold × 階）。濃さ +density。loseChance で負け癖
+      touts: { min: 1, max: 2, refuseMp: 0.06, bonusGold: 30, density: 40, loseChance: 0.35 },
+      // ネオン看板：踏むと、看板の子の部位に見とれる（その部位の耐性 -resistDrop が turns ターン）。代わりに、看板の下のお金（gold × 階）
+      neon: { min: 4, max: 6, resistDrop: 10, turns: 10, gold: 10 },
+      // 夜の店（建物の中）：お金の山が 1 店に shopGold 個。装備が落ちている確率も上がる
+      shopGold: { min: 1, max: 2 },
+      equipChance: 0.5
     }
   },
   dungeon: {
@@ -1618,7 +1701,7 @@ export const B = deepFreeze({
     enemyMinDistance: 7,
     aggroRange: 9,
     wanderChance: 0.5,
-    allies: ['priest']
+    allies: []   // 僧侶ちゃんは、いったん出さない（戻すときは ['priest']）
   },
   // 接敵したら、自分のターンと敵のターンをはっきり分ける（連打の誤動作を防ぐ）
   turn: {
