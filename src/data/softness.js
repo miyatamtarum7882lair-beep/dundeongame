@@ -50,5 +50,16 @@ export const SOFTNESS = {
   odoriko: { hip: 93, foot: 80 },   // ベールの踊り子
   teisatu: { bust: 92, foot: 86 },   // 取り締まり婦警（太もも）
   tia: { bust: 94 },   // ひとなつっこい金髪ギャル
-  yellowHip: { hip: 97 }    // おしり配達便のお姉さん
+  yellowHip: { hip: 99 },   // もちもちおしりのお姉さん（いちばんやわらかいおしり）
+  silverBob: { bust: 92, hand: 80 },   // 銀髪の吸血鬼
+  whipDemoness: { bust: 95, hand: 72, mouth: 84 },   // 鞭と爪の魔族のお姉さん
+  fangTwintail: { hand: 80, bust: 90, foot: 82 },   // 八重歯ツインテ
+  mercenary: { bust: 96, foot: 88 },   // ゴーグルの盗賊お姉さん
+  backlessBeauty: { hip: 96 },   // 背中見せの黒髪お姉さん
+  succubusNun: { bust: 97, foot: 82, mouth: 86 },   // 堕ちたシスター淫魔
+  heartEyeDevil: { bust: 99, mouth: 85 },   // ハート目のおっぱいサキュバス（胸がとても強い）
+  nurse: { bust: 95, hand: 84 },   // 片目隠れの看護師
+  latexGal: { hip: 98 },   // エナメルの銀髪ギャル
+  bedroomDevil: { bust: 92, hand: 78 },   // 見習いサキュバス
+  roseMaid: { bust: 90, mouth: 88 }    // 薔薇のゴスロリメイド
 };

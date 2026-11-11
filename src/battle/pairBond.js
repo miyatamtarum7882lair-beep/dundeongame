@@ -177,7 +177,8 @@ export class PairBonds {
       const same = charmAttrsOf(cand.speciesId).includes(pair.attrs[0]) && pair.attrs[0] === pair.attrs[1];
       if (Math.random() < (this.B.joinChance ?? 0) * chanceScale * (same ? this.B.joinSameAttrMul ?? 1 : 1)) return this.join(pair, cand);
     }
-    if (this.active.length >= this.B.maxActive) return null;
+    const hallK = c.floorCfg?.() ?? {};   // 大広間の宴：こすり合わせが、あちこちで
+    if (this.active.length >= this.B.maxActive + (hallK.rubMaxActiveAdd ?? 0)) return null;
     for (const a of units) {
       for (const b of units) {
         if (a === b || a.id > b.id) continue;
@@ -188,7 +189,7 @@ export class PairBonds {
         const mul = a.speciesId === b.speciesId ? this.B.sameSpeciesMul
           : sharedGroup(a.speciesId, b.speciesId) ? this.B.relatedMul
             : x === y ? this.B.sameAttrMul : this.B.otherMul;
-        const chance = (c.bound ? this.B.bindStartChance : this.B.startChance) * chanceScale * mul;
+        const chance = (c.bound ? this.B.bindStartChance : this.B.startChance) * chanceScale * mul * (hallK.rubMul ?? 1);
         if (Math.random() >= chance) continue;
         return this.start(a, b);
       }
@@ -495,6 +496,7 @@ export class PairBonds {
     }
     // MP が少しずつ抜けて、二人へ
     const habitK = c.rubGazeStage();
+    if (habitK > 0) c.fireDebuff('rubGaze');   // 見とれ癖が効いている（見とれている間ずっと）
     pair.gazeMpCarry = (pair.gazeMpCarry ?? 0) + hs.maxMp * G.mpPerSec * (0.5 + 0.5 * k) * (1 + c.B.habit.rubGazeMpPer * habitK) * dt;
     const mp = Math.min(c.mpRoom(), Math.floor(pair.gazeMpCarry));
     if (mp > 0) {

@@ -92,7 +92,7 @@ export const lureMethods = {
     }
     // 後ろを向いて♡：いま正面にいて、後ろから当てたい技があるとき
     const backSkill = isBehindHero(this.exp.hero, e) ? null : this.backSkillOf(e, dist, sees);
-    if (backSkill && Math.random() < L.backChance * freq * this.lureFreqMul(e.speciesId, 'back')) {
+    if (backSkill && Math.random() < L.backChance * freq * this.lureFreqMul(e.speciesId, 'back') * (this.floorCfg().backMul ?? 1)) {
       if (this.exp.map.isVisible(e.tx, e.ty) && Math.random() < 0.7) this.speak(e, pick(BACK_ASK_LINES));
       return { kind: 'backTease', skillId: backSkill };
     }
@@ -134,7 +134,7 @@ export const lureMethods = {
       const hb = this.body(this.exp.hero);
       const hy = this.head(this.exp.hero).y;
       const th = this.theme(e);
-      const text = it.kind === 'finisher' ? '（自分から……必殺技の前に、立ってしまった♡）' : '（自分から……お尻のほうへ、近づいてしまった♡）';
+      const text = it.kind === 'finisher' ? '（自分から……必殺技の前に、立ってしまった♡）' : it.kind === 'combo' ? '（自分から……二人の間に、入ってしまった♡）' : '（自分から……お尻のほうへ、近づいてしまった♡）';
       this.fx({ type: 'callout', x: hb.x, y: hy - 100, text, color: it.kind === 'finisher' ? '#ffd36b' : '#ff7ac8', size: 20, life: 1.8, wobble: 0.08 });
       this.fx({ type: 'flow', from: { x: hb.x, y: hy }, to: this.head(e), shapes: ['heart', 'heartLine'], colors: [th.main, '#ffd6ec'], count: 14, size: [4, 8], life: 0.9, glow: true });
       this.emit('se', { id: 'heartPop', gain: 0.9 });

@@ -3,6 +3,7 @@ import { saveSchema } from '../data/saveSchema.js';
 import { buildInventoryDebug } from './inventoryDebug.js';
 import { resetEnemyData } from '../core/resetEnemyData.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
+import { FLOOR_THEMES } from '../data/floorThemes.js';
 
 const make = (tag, text = '') => {
   const node = document.createElement(tag);
@@ -115,6 +116,27 @@ export function openTitleDebugPanel({ save, B, onClose }) {
   priest.checked = options.priestCompanion !== false;
   priest.addEventListener('change', () => { options.priestCompanion = priest.checked; });
   addRow(party, '僧侶を同行させる', priest);
+
+  // ステージ：クリアしていなくても、作ってあるステージを全部選べる
+  const stageSec = section(panel, 'ステージ');
+  const allStages = make('input');
+  allStages.type = 'checkbox';
+  allStages.checked = Boolean(options.allStages);
+  allStages.addEventListener('change', () => { options.allStages = allStages.checked; });
+  addRow(stageSec, 'すべてのステージを選べる', allStages);
+
+  // 特別な階：決め打ち（毎階その階になる）
+  const floorSec = section(panel, '特別な階');
+  const themeSel = make('select');
+  Object.assign(themeSel.style, { width: '100%', padding: '7px' });
+  for (const [id, label] of [['', 'ふつう（ときどき特別な階）'], ...Object.entries(FLOOR_THEMES).map(([k, v]) => [k, v.name.replace('{attr}', 'ひとつの部位')])]) {
+    const o = make('option', label);
+    o.value = id;
+    themeSel.append(o);
+  }
+  themeSel.value = options.floorTheme ?? '';
+  themeSel.addEventListener('change', () => { options.floorTheme = themeSel.value || null; });
+  addRow(floorSec, '毎階この階にする', themeSel);
 
   const hero = section(panel, '主人公');
   const baseLevel = run.hero.level;

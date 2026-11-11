@@ -209,6 +209,8 @@ export function resetRun(save) {
     hero.maxHp = prev.hero.maxHp;
     hero.maxMp = Math.max(1, prev.hero.maxMp - (prev.hero.tempMaxMp ?? 0));   // 夢の上乗せは、その冒険だけ
     hero.weapon = prev.hero.weapon ?? hero.weapon;
+    hero.upMp = prev.hero.upMp ?? 0;   // 反映済みの拠点の強化（二重に足さない）
+    hero.upHp = prev.hero.upHp ?? 0;
     hero.hp = hero.maxHp;
     hero.mp = hero.maxMp;
     save.currentRun.gold = prev.gold ?? 0;

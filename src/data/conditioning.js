@@ -271,9 +271,65 @@ export const CONDITIONS = {
     hint: '写真の誘いは一歩下がる。油断していると、ゼロ距離ぱふぱふで大きく吸われる'
   },
   hipDelivery: {
-    name: 'おしり宅配の常連', source: 'yellowHip', color: '#ffd23f',
+    name: 'もちもち尻の虜', source: 'yellowHip', color: '#ffd23f',
     onsetStatus: 'cornered', onsetTurns: 3, boost: { drain: 0.08, escape: 0.05 },
     hint: '壁際に寄らない。圧迫されている間のヒップドロップは、とても重い'
+  },
+  // ---- 追加キャラ・第3弾 ----
+  bloodThirst: {
+    name: '吸血され癖', source: 'silverBob', color: '#d0304a',
+    onsetStatus: 'bitten', onsetTurns: 3, boost: { drain: 0.08, escape: 0.04 },
+    hint: '「いただいてもよろしいですか？」は断る。吸血の印がある間は、胸に近づかない'
+  },
+  whipTraining: {
+    name: '鞭の躾け', source: 'whipDemoness', color: '#8a2dbe',
+    onsetStatus: 'whipped', onsetTurns: 3, boost: { drain: 0.07, escape: 0.06 },
+    hint: '跪かない。鞭の跡がある間の爪と胸の挟み責めは、とても重い'
+  },
+  fangTease: {
+    name: 'からかわれ癖', source: 'fangTwintail', color: '#c0203a',
+    onsetStatus: 'flustered', onsetTurns: 3, boost: { drain: 0.07, escape: 0.05 },
+    hint: 'ピースの誘いはそっぽを向く。ドキドキしている間の胸押しつけは重い'
+  },
+  pickpocketHabit: {
+    name: '盗まれ癖', source: 'mercenary', color: '#c9a24f',
+    onsetStatus: 'exposed', onsetTurns: 3, boost: { drain: 0.07, escape: 0.05 },
+    hint: '持ち物は見せない。隙だらけの間の戦利品ぱふぱふは重い'
+  },
+  backView: {
+    name: '後ろ姿の虜', source: 'backlessBeauty', color: '#e0b04f',
+    onsetStatus: 'feinted', onsetTurns: 3, boost: { drain: 0.07, escape: 0.05 },
+    hint: '振り向きの誘いは目をそらす。目移りしている間のヒッププレスは、とても重い'
+  },
+  fallenPrayer: {
+    name: '堕落の祈り', source: 'succubusNun', color: '#9a5fd0',
+    onsetStatus: 'corrupted', onsetTurns: 3, boost: { drain: 0.08, escape: 0.05 },
+    hint: '懺悔に応じない。堕落している間の胸の祈祷は、とても重い'
+  },
+  heartBust: {
+    name: '爆乳中毒', source: 'heartEyeDevil', color: '#ff6fb5',
+    onsetStatus: 'limp', onsetTurns: 3, boost: { drain: 0.09, escape: 0.05 },
+    hint: '「触りたい？」には目を閉じる。骨抜きの間の爆乳プレスは、とても重い'
+  },
+  checkupHabit: {
+    name: '通院癖', source: 'nurse', color: '#4fd0e0',
+    onsetStatus: 'treated', onsetTurns: 3, boost: { drain: 0.08, escape: 0.04 },
+    hint: '診察は断る。回復してもらったあとの採取は、とても重い'
+  },
+  latexShine: {
+    name: 'エナメル中毒', source: 'latexGal', color: '#b0203a',
+    onsetStatus: 'offBalance', onsetTurns: 3, boost: { drain: 0.07, escape: 0.06 },
+    hint: '前かがみに見とれない。体勢を崩している間のヒップ潰しは重い'
+  },
+  apprenticeBond: {
+    name: '練習台の癖', source: 'bedroomDevil', color: '#c0405a',
+    onsetStatus: 'hesitant', onsetTurns: 3, boost: { drain: 0.06, escape: 0.05 },
+    hint: '練習台にならない。自信をつけさせるほど、あの子は強くなる'
+  },
+  roseService: {
+    name: '薔薇のご奉仕', source: 'roseMaid', color: '#d0203a',
+    onsetStatus: 'dependent', onsetTurns: 3, boost: { drain: 0.08, escape: 0.05 },
+    hint: 'お茶の誘いは断る。依存している間の胸のご奉仕は、とても重い'
   }
 };
 
@@ -324,7 +380,12 @@ export const STATUSES = {
   // 挑発されてイライラしている：避けにくく、吸われやすい。わるい猫コスプレイヤーの「解消」の技で大きく吸われる
   fretful: { name: 'イライラ', color: '#ff5a6e', mult: { evade: 0.6, drainTaken: 1.2 } },
   flowerMark: { name: '花印', color: '#ff9fc6', condTick: { id: 'sakuraFall', gain: 0.6 } },
-  tripped: { name: '転倒', color: '#ff2f8f', stun: 1, mult: { evade: 0.3 }, graceTurns: 2 }
+  tripped: { name: '転倒', color: '#ff2f8f', stun: 1, mult: { evade: 0.3 }, graceTurns: 2 },
+  // ---- 追加キャラ・第3弾 ----
+  bitten: { name: '吸血の印', color: '#d0304a', mult: { drainTaken: 1.15, escapeNeed: 1.1 } },
+  whipped: { name: '鞭の跡', color: '#8a2dbe', mult: { evade: 0.7, escapeNeed: 1.2 } },
+  flustered: { name: 'ドキドキ', color: '#ff4f8a', mult: { evade: 0.6, drainTaken: 1.1 } },
+  treated: { name: '診察済み', color: '#4fd0e0', mult: { drainTaken: 1.2, escapeNeed: 1.15 } }
 };
 
 export const PERMANENT_STAGE_NAMES = ['', 'I', 'II', 'III', 'IV', 'V'];
@@ -378,7 +439,18 @@ export const STAGE5_NAMES = {
   danceSpell: '踊り子の専属観客',
   custodyHabit: '無期限の被疑者',
   galDistance: 'ずっ友の指定席',
-  hipDelivery: '定期便の受取人'
+  hipDelivery: 'もちもち尻の下敷き',
+  bloodThirst: '吸血鬼の専用の杯',
+  whipTraining: '鞭の下の愛玩物',
+  fangTease: 'ツインテの専属おもちゃ',
+  pickpocketHabit: '盗賊の隠し財産',
+  backView: '後ろ姿の囚人',
+  fallenPrayer: '堕ちた礼拝堂の信徒',
+  heartBust: '谷間の永住者',
+  checkupHabit: '専属病棟の入院患者',
+  latexShine: 'エナメル尻の座布団',
+  apprenticeBond: '見習いの専属練習台',
+  roseService: '薔薇園の永久ご主人様'
 };
 
 // 永続段階 V の効果（虜の刻印）。数値は balance.js の conditioning.stage5

@@ -1,6 +1,6 @@
 // File: src/dungeon/floorMap.js
 // 1つの階の地図。壁・床・階段と、見たことのある場所、いま見えている場所を持つ。
-import { TILE } from './generate.js';
+import { TILE, DECO } from './generate.js';
 import { computeFov } from './fov.js';
 
 export class FloorMap {
@@ -11,6 +11,10 @@ export class FloorMap {
     this.rooms = gen.rooms;
     this.start = gen.start;
     this.stairs = gen.stairs;
+    this.theme = gen.theme ?? null;   // 特別な階（data/floorThemes.js）
+    this.stageId = gen.stageId ?? null;   // ステージ（data/stages.js）
+    this.dcfg = gen.dcfg ?? null;         // そのステージの地形・視界の設定（なければ balance.dungeon）
+    this.deco = gen.deco ?? new Uint8Array(this.w * this.h);   // 地面の飾り（草原の小道・草むら・花畑）
     this.explored = new Uint8Array(this.w * this.h);
     this.visible = new Uint8Array(this.w * this.h);
 
@@ -49,6 +53,10 @@ export class FloorMap {
     return this.tileAt(x, y) === TILE.WALL;
   }
 
+  decoAt(x, y) {
+    return this.inBounds(x, y) ? this.deco[y * this.w + x] : DECO.NONE;
+  }
+
   isVisible(x, y) {
     return this.inBounds(x, y) && this.visible[y * this.w + x] === 1;
   }
@@ -59,8 +67,10 @@ export class FloorMap {
 
   // 主人公が動くたびに呼ぶ
   updateVisibility(hx, hy, B) {
-    computeFov(this, hx, hy, B.dungeon.fovRadius, this.visible);
-    if (B.dungeon.roomLit) {
+    const D = this.dcfg ?? B.dungeon;
+    const dark = this.theme?.id === 'darkness';
+    computeFov(this, hx, hy, dark ? B.floorThemes.themes.darkness.fovRadius : D.fovRadius, this.visible);
+    if (D.roomLit && !dark) {
       const room = this.roomAt(hx, hy);
       if (room) {
         for (let y = room.y - 1; y <= room.y + room.h; y++) {
@@ -73,5 +83,20 @@ export class FloorMap {
     for (let i = 0; i < this.visible.length; i++) {
       if (this.visible[i]) this.explored[i] = 1;
     }
+    // 草むらの奥は見えない（地面は覚えるが、中にいる子は、近くに来ないと見えない）
+    const see = B.stages?.[this.stageId]?.tallGrass?.seeRange;
+    if (see != null) {
+      for (let i = 0; i < this.visible.length; i++) {
+        if (!this.visible[i] || this.deco[i] !== DECO.GRASS) continue;
+        const x = i % this.w;
+        const y = (i - x) / this.w;
+        if (Math.max(Math.abs(x - hx), Math.abs(y - hy)) > see) this.visible[i] = 0;
+      }
+    }
+  }
+
+  /** 草むらの中か */
+  inTallGrass(x, y) {
+    return this.decoAt(x, y) === DECO.GRASS;
   }
 }

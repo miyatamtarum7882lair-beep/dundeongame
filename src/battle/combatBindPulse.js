@@ -1,5 +1,6 @@
 // File: src/battle/combatBindPulse.js
 // Combat のメソッド群：拘束中のパルス・拘束中の技・同部位・段階 V。combat.js から Combat.prototype へ取り込む。
+import { drainTakenMul } from './heroBonus.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_DEFS } from '../data/skills.js';
@@ -485,7 +486,7 @@ export const bindPulseMethods = {
       * (b.taughtMul ?? 1)   // 先輩に教わった
       * this.wallBindMul()   // 壁際
       * (this.isKamo(u) ? B.kamo.drainMul : 1);   // いいカモから搾り取る
-    let amount = Math.min(hs.mp, Math.max(1, Math.round(B.bound.mpPerSec / this.tuning().bindLen * durationSec * k * edge.mp * perkMul(this.p, u.speciesId, 'manaHunger'))));
+    let amount = Math.min(hs.mp, Math.max(1, Math.round(B.bound.mpPerSec / this.tuning().bindLen * durationSec * k * edge.mp * perkMul(this.p, u.speciesId, 'manaHunger') * drainTakenMul(this.save, B))));   // 技能「吸われにくい体」
     if (edge.floor) amount = Math.max(0, Math.min(amount, hs.mp - 1));   // 寸止め：絶頂させない
     hs.mp -= amount;
     this.eco.wearGear([b]);   // その部位の装備が溶かされていく
@@ -494,6 +495,7 @@ export const bindPulseMethods = {
     const res = this.drainHeroExp(B.bound.expDrainPerSec * durationSec * k * expMul * edge.exp * perkMul(this.p, u.speciesId, 'expHunger') * this.tasteExpMulOf(u));
     this.drainSoft = null;
     this.gainDrainExperience(u, amount * B.bound.expShareRate);
+    if (!this.bound) return;   // 経験値を吸い尽くされて倒れた（拘束は終わっている）
     this.bindCondGain(u, b.skillId, B.conditioning.bindGainPerSec * durationSec * (ct?.condMul ?? 1));
     if (ct?.surrenderPerSec) bound.surrenderRate = Math.min(1, bound.surrenderRate + ct.surrenderPerSec * durationSec);
     if (ct) {

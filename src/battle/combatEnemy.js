@@ -24,7 +24,8 @@ import { perkMul } from './enemyPerks.js';
 import { softCrit } from './softness.js';
 import { kissKindOf } from '../data/kissSounds.js';
 import { drainMulFor, weakShareMulFor } from './enemyMemory.js';
-import { powerMulFor, resistBonusMulFor, onLand } from './enemyTraits.js';
+import { powerMulFor, resistBonusMulFor, onLand, apprenticeFumble } from './enemyTraits.js';
+import { drainTakenMul } from './heroBonus.js';
 import { attackTag, bindTag } from './combatShared.js';
 import { finisherStage } from '../data/finisherStyles.js';
 
@@ -53,12 +54,17 @@ export const enemyMethods = {
       const r = this.resolveLure(e, intent, dist);
       if (r !== undefined) return r;
     }
+    // 予告した組み合わせ技（印に乗っていれば、自分から食らう）
+    if (intent?.kind === 'combo') {
+      const r = this.resolveComboIntent(e, intent, dist);
+      if (r !== undefined) return r;
+    }
 
-    // 絆を結んだ相方が近くにいれば、二人でユナイト攻撃
+    // 絆を結んだ相方（や同じまとまりの仲間）が近くにいれば、二人で組み合わせ技（combatCombo.js）
     const unitePartner = this.unitePartnerFor(e, dist);
     if (unitePartner && this.stage.canStart('unite')) {
-      this.stage.begin('unite', { sec: B.showStage.uniteSec });
-      this.uniteAttack(e, unitePartner);
+      this.stage.begin('unite', { sec: B.combo.stageSec });
+      this.comboAttack(e, unitePartner);
       return null;
     }
     // なめた擦り付け：カモだと思っている子が、目の前で仲間とチャームポイントをこすり合わせ始める
@@ -178,6 +184,12 @@ export const enemyMethods = {
       const pend = e.pendingSkill;
       e.intent = pend ? { kind: this.intentKind(e, { category: pend.category, skillId: pend.skillId }), skillId: pend.skillId, pending: true } : this.rollIntent(e);
     }
+    // 組み合わせ技の相方は「連携待ち」
+    for (const e of this.exp.units) {
+      if (e.intent?.kind !== 'combo') continue;
+      const p = this.exp.units.find((u) => u.id === e.intent.partnerId);
+      if (p) p.intent = { kind: 'comboPartner', partnerId: e.id, comboName: e.intent.comboName };
+    }
   },
 
   clearIntents() {
@@ -194,6 +206,9 @@ export const enemyMethods = {
     if (this.mockRubReady(e, dist, sees) && Math.random() < B.mockRub.chance * this.tuning().showFreq && this.mockRubPartner(e, false)) {
       return { kind: 'mockRub' };
     }
+    // 組み合わせ技（二人の間に印。自分から乗ったら強くなる）
+    const combo = this.rollComboIntent(e, dist, sees);
+    if (combo) return combo;
     // 必殺技・後ろを向いて♡（足元に印を出す。自分から乗ったら強くなる）
     const lure = this.rollLureIntent(e, dist, sees);
     if (lure) return lure;
@@ -530,7 +545,7 @@ export const enemyMethods = {
     }
     let mpLoss = 0;
     if (nums.mpRate && per.mp > 0) {
-      mpLoss = Math.round(B.battle.mpDrainBase * nums.mpRate * pl.mpMul * per.mp * guard * scale * perkMul(this.p, e.speciesId, 'manaHunger') * lvMul(e.level, B));
+      mpLoss = Math.round(B.battle.mpDrainBase * nums.mpRate * pl.mpMul * per.mp * guard * scale * perkMul(this.p, e.speciesId, 'manaHunger') * lvMul(e.level, B) * drainTakenMul(this.save, B));   // 技能「吸われにくい体」
     }
     // HP は絶頂のときにしか減らない。それ以外の打撃は、体の力（MP）が抜けていく分に変わる
     if (hpLoss > 0 && !this.climax.isClimax()) {
@@ -998,6 +1013,8 @@ export const enemyMethods = {
       resisted: answer === 'resist',
       careless: this.conditions.has('careless')
     };
+    // 見習いサキュバス：自信がないうちは、よく失敗する
+    if (apprenticeFumble(this, e, skillId, def, flags)) return;
     let blocked = false;
     if (def.resist === 'contest') {
       // 断る＝押し返す。選択肢が出なかったときも、力比べになる
@@ -1085,9 +1102,11 @@ export const enemyMethods = {
     }
     mpMul *= weakShareMulFor(p, e.speciesId, attr, B);   // 仲間と教え合った弱点
     if (ctx?.lure) {
-      mpMul *= ctx.lure === 'finisher' ? B.lure.finisherMul : B.lure.backMul;   // 自分から食らいに行った・背中を向けた
+      mpMul *= ctx.lure === 'finisher' ? B.lure.finisherMul : B.lure.backMul * (this.floorCfg().backPowerMul ?? 1);   // 自分から食らいに行った・背中を向けた（後ろを向いて♡の回廊は、さらに）
       flags.lured = true;
     }
+    // 治療と吸精（看護師）：吸う前に、MP を回復させる（選択肢の技は、受け入れたときだけ）
+    if (def.mpHeal && !blocked && (!def.acceptStatus || flags.accepted)) this.mpHealBy(e, def.mpHeal);
     let stage = normalizeStage(SKILL_STAGES[skillId], def.category, B.stage);
     if (ctx?.preFlashed) stage = { ...stage, flashSec: 0 };
     if (ctx?.finisher) stage = finisherStage(stage, ctx.finisher);   // 必殺技：その子ならではの攻撃回数と間隔
@@ -1103,6 +1122,20 @@ export const enemyMethods = {
       }
     });
     this.actedThisTurn = true;
+  },
+
+  /** 敵の治療：最大MPの rate だけ回復させる（看護師） */
+  mpHealBy(e, rate) {
+    const hs = this.hs;
+    const n = Math.min(hs.maxMp - hs.mp, Math.round(hs.maxMp * rate));
+    if (!(n > 0)) return 0;
+    hs.mp += n;
+    const hb = this.body(this.exp.hero);
+    const hy = this.head(this.exp.hero).y;
+    this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 70, color: '#bff5e6', width: 5, alpha: 0.8, life: 0.8 });
+    this.fx({ type: 'damage', delay: 0.15, x: hb.x, y: hy - 44, text: `MP +${n}`, style: 'heal', big: true });
+    this.emit('log', 'nurseHeal', { name: e.name, amount: n });
+    return n;
   },
 
   witness(gain) {

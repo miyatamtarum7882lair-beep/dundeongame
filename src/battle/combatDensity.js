@@ -4,6 +4,7 @@
 //     キス・ぱふぱふ・投げキッス・遠くから届く技ほど、よく濃くなる。焦らし（寸止め）の間も濃くなる
 //   ・濃いほど、吸われる経験値が多い（drainHeroExp）。絶頂で、ほとんど搾り出される
 //   ・味の好み（data/expTaste.js）：子によって好きな濃さが違い、焦らし方が変わる
+import { densityGainMul } from './heroBonus.js';
 import { tasteOf, tasteCfg, tasteExpMul } from '../data/expTaste.js';
 import { edgeLevelOf, edgeMasteryMul } from './edgeMastery.js';
 
@@ -69,12 +70,32 @@ export const densityMethods = {
 
   addDensity(gain) {
     if (!(gain > 0)) return 0;
+    gain *= densityGainMul(this.save, this.B);   // 技能「冷静な頭」
     const run = this.save.currentRun;
     const before = run.expDensity ?? 0;
     run.expDensity = before + gain;
     this.emit('expDensity', { gain, total: run.expDensity, before });
     this.edgeHabitGain(gain);
     return gain;
+  },
+
+  // 濃い（ヤバい段階）まま捕まった：その場で宣言される
+  densityBindWarn(e) {
+    const A = this.B.densityAura;
+    const d = this.expDensity();
+    const tier = A.tiers.filter((t) => d >= t.at).length;
+    if (!e || tier < A.dangerTier) return;
+    const info = A.tiers[tier - 1];
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const hy = this.head(hero).y;
+    this.fx({ type: 'wash', color: info.color, alpha: 0.35, mode: 'full', life: 1.4, inSec: 0.1 });
+    this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: hy - 150, text: tier > A.dangerTier ? '臨界の経験値を、つかまえた……♡' : 'どろっどろの経験値、つかまえた……♡', color: info.color, size: 30, life: 2.0, wobble: 0.1 });
+    this.fx({ type: 'callout', delay: 0.7, x: hb.x, y: hy - 112, text: `（濃さ ${Math.round(d)}……ぜんぶ、吸われる）`, color: '#ffd6ec', size: 18, life: 2.0 });
+    this.fx({ type: 'shake', delay: 0.3, power: 1.0 });
+    this.emit('se', { id: 'temptPrelude', gain: 1.0 });
+    this.later(0.9, () => { if (this.exp.units.includes(e)) this.speak(e, tier > A.dangerTier ? 'うわ……こんなに濃いの、はじめて♡ ぜーんぶ、いただくね' : 'すっごい濃い匂い……♡ 捕まえちゃった、もう離さない'); });
+    this.emit('log', 'densityBound', { name: e.name, density: Math.round(d), label: info.label });
   },
 
   // 焦らさせ癖：経験値が濃くなった量で溜まる（永続）

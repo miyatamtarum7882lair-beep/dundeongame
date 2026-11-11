@@ -242,9 +242,19 @@ assert.equal(uniteNameOf(rubAttrsOf('demonicChinaGirl', 'kitten')).includes('サ
 {
   // 拠点：最大MP・所持金・お守り
   const save = createDefaultSave();
-  save.persistent.baseUpgrades = { maxMp: 2 };
-  const hero = newRunHero(save.persistent, B.battle.levelUp);
-  assert.equal(hero.maxMp, saveSchema.currentRun.hero.maxMp + 40);
+  save.persistent.baseUpgrades = { maxMp: 2, maxHp: 1 };
+  save.currentRun.hero = newRunHero(save.persistent, B.battle.levelUp);
+  const { combat: c2 } = setup([]);
+  c2.save.persistent.baseUpgrades = { maxMp: 2, maxHp: 1 };
+  c2.save.currentRun.hero = save.currentRun.hero;
+  c2.eco.applyBaseStats();
+  assert.equal(c2.save.currentRun.hero.maxMp, saveSchema.currentRun.hero.maxMp + 40, '魔力の器');
+  assert.equal(c2.save.currentRun.hero.maxHp, saveSchema.currentRun.hero.maxHp + 10, '体力の器');
+  c2.eco.applyBaseStats();
+  assert.equal(c2.save.currentRun.hero.maxMp, saveSchema.currentRun.hero.maxMp + 40, '二重には増えない');
+  c2.save.persistent.baseUpgrades.maxMp = 3;
+  c2.eco.applyBaseStats();
+  assert.equal(c2.save.currentRun.hero.maxMp, saveSchema.currentRun.hero.maxMp + 60, '買い足した分だけ増える');
 }
 
 

@@ -1,0 +1,176 @@
+// ステージ（data/stages.js）：草原の地形・草むら・花畑・解放。永続デバフの発動中の光り方
+import assert from 'node:assert/strict';
+import { B } from '../src/data/balance.js';
+import { createDefaultSave } from '../src/data/saveSchema.js';
+import { Exploration } from '../src/dungeon/exploration.js';
+import { generateFloor, TILE, DECO } from '../src/dungeon/generate.js';
+import { bfsDistances } from '../src/dungeon/gridMath.js';
+import { STAGES, stageUnlocked, stageDungeon } from '../src/data/stages.js';
+import { enemyLevel } from '../src/battle/enemyStats.js';
+import { CONDITIONS } from '../src/data/conditioning.js';
+
+// ステージの一覧と解放
+{
+  assert.equal(STAGES.length, 4);
+  assert.deepEqual(STAGES.map((s) => s.no), [1, 2, 3, 4]);
+  const p = { stageClears: {}, debugSettings: {} };
+  assert.ok(stageUnlocked(p, 'dungeon'));
+  assert.ok(!stageUnlocked(p, 'meadow'), 'ダンジョンをクリアするまで、草原には入れない');
+  p.stageClears.dungeon = 1;
+  assert.ok(stageUnlocked(p, 'meadow'));
+  assert.ok(!stageUnlocked(p, 'stage3'), '準備中のステージには入れない');
+  assert.ok(stageUnlocked({ debugSettings: { allStages: true } }, 'meadow'), 'デバッグなら選べる');
+  assert.equal(stageDungeon(B, 'meadow').layout, 'meadow');
+  assert.equal(stageDungeon(B, 'dungeon'), B.dungeon);
+}
+
+// 草原の地形：野原と小道。全部つながっていて、草むらと花畑がある
+for (let seed = 1; seed <= 12; seed++) {
+  const g = generateFloor(seed * 7919, 1 + (seed % 3), B, {}, {}, null, 'meadow');
+  const walk = (x, y) => x >= 0 && y >= 0 && x < g.w && y < g.h && g.tiles[y * g.w + x] !== TILE.WALL;
+  assert.ok(walk(g.start.x, g.start.y), '始まりは床');
+  const dist = bfsDistances(g.w, g.h, walk, g.start.x, g.start.y);
+  for (let k = 0; k < g.tiles.length; k++) if (g.tiles[k] !== TILE.WALL) assert.ok(dist[k] >= 0, '床はぜんぶつながっている');
+  assert.equal(g.tiles[g.stairs.y * g.w + g.stairs.x], TILE.STAIRS);
+  const count = (d) => g.deco.reduce((s, v) => s + (v === d ? 1 : 0), 0);
+  assert.ok(count(DECO.GRASS) > 20 && count(DECO.FLOWER) > 0 && count(DECO.PATH) > 50, '草むら・花畑・小道');
+  assert.ok(g.enemySpawns.length >= B.stages.meadow.dungeon.enemiesPerFloor.min - 1, '敵がいる');
+  assert.ok(g.rooms.every((r) => r.clearing), '部屋は野原');
+}
+// ダンジョンは今までどおり（飾りなし）
+{
+  const g = generateFloor(5, 1, B);
+  assert.ok(g.deco.every((v) => v === DECO.NONE));
+  assert.ok(g.rooms.length >= B.dungeon.rooms.min);
+}
+
+function enter(stageId, theme = null) {
+  const save = createDefaultSave();
+  save.currentRun.stageId = stageId;
+  save.persistent.debugSettings = { ...(save.persistent.debugSettings ?? {}), floorTheme: theme };
+  const exp = new Exploration(B, save);
+  exp.startFloor(1);
+  return { save, exp, c: exp.combat };
+}
+
+// 草原に入る：視界・敵の強さ・特別な階の地形
+{
+  const m = enter('meadow');
+  assert.equal(m.exp.map.stageId, 'meadow');
+  assert.equal(m.exp.dcfg.fovRadius, B.stages.meadow.dungeon.fovRadius);
+  const e = m.exp.units.find((u) => u.kind === 'enemy');
+  assert.equal(e.level, enemyLevel(e.speciesId, 1, m.save.persistent, B) + B.stages.meadow.enemyLevelAdd, '草原の敵は少し強い');
+  const d = enter('dungeon');
+  const e2 = d.exp.units.find((u) => u.kind === 'enemy');
+  assert.equal(e2.level, enemyLevel(e2.speciesId, 1, d.save.persistent, B));
+  assert.equal(enter('meadow', 'bigHall').save.currentRun.floorTheme, null, '草原は、大広間の階にならない');
+  assert.equal(enter('meadow', 'darkness').save.currentRun.floorTheme?.id, 'darkness', '地形を変えない特別な階にはなる');
+}
+
+// 草むら：奥は見えない（隣なら見える）。主人公が中にいると、気づかれにくい
+{
+  const m = enter('meadow');
+  const map = m.exp.map;
+  const hero = m.exp.hero;
+  // 主人公から2〜5マス先の、見えるはずの草むら
+  let far = null;
+  let near = null;
+  for (let y = 0; y < map.h; y++) {
+    for (let x = 0; x < map.w; x++) map.deco[y * map.w + x] = DECO.NONE;
+  }
+  for (let dx = -4; dx <= 4; dx++) {
+    for (let dy = -4; dy <= 4; dy++) {
+      const x = hero.tx + dx;
+      const y = hero.ty + dy;
+      if (!map.isWalkable(x, y)) continue;
+      const d = Math.max(Math.abs(dx), Math.abs(dy));
+      if (d === 1 && !near) near = { x, y };
+      if (d >= 3 && !far) far = { x, y };
+    }
+  }
+  map.deco[far.y * map.w + far.x] = DECO.GRASS;
+  map.deco[near.y * map.w + near.x] = DECO.GRASS;
+  map.updateVisibility(hero.tx, hero.ty, B);
+  assert.ok(!map.isVisible(far.x, far.y), '草むらの奥は見えない');
+  assert.ok(map.explored[far.y * map.w + far.x], '地面は覚える');
+  assert.ok(map.isVisible(near.x, near.y), '隣の草むらは見える');
+  assert.ok(map.inTallGrass(far.x, far.y));
+}
+
+// 草むらの待ち伏せ：踏み込むと、まわりの見えない草むらから飛び出してくる（しばらくは起きない）
+{
+  const m = enter('meadow');
+  const map = m.exp.map;
+  const hero = m.exp.hero;
+  for (const u of m.exp.units.filter((x) => x.kind === 'enemy')) m.exp.removeUnit(u);
+  map.deco.fill(DECO.NONE);
+  for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) if (map.isWalkable(hero.tx + dx, hero.ty + dy)) map.deco[(hero.ty + dy) * map.w + hero.tx + dx] = DECO.GRASS;
+  map.updateVisibility(hero.tx, hero.ty, B);
+  const seen = [];
+  m.exp.on('grassAmbush', (e) => seen.push(e));
+  const r = Math.random;
+  Math.random = () => 0;
+  try {
+    const out = m.exp.checkGrassAmbush(hero.tx, hero.ty);
+    assert.ok(out.length >= 1 && out.every((u) => u.lured && map.inTallGrass(u.tx, u.ty)), '草むらから飛び出してくる');
+    assert.equal(seen.length, 1);
+    assert.equal(m.exp.checkGrassAmbush(hero.tx, hero.ty).length, 0, 'しばらくは起きない');
+  } finally {
+    Math.random = r;
+  }
+  const d = enter('dungeon');
+  assert.equal(d.exp.checkGrassAmbush(d.exp.hero.tx, d.exp.hero.ty).length, 0, 'ダンジョンでは起きない');
+}
+
+// 花畑：MP が戻る代わりに、濃くなる・香りに気づかれる
+{
+  const m = enter('meadow');
+  const map = m.exp.map;
+  const hero = m.exp.hero;
+  map.deco[hero.ty * map.w + hero.tx] = DECO.FLOWER;
+  m.c.hs.mp = 10;
+  const d0 = m.save.currentRun.expDensity ?? 0;
+  const logs = [];
+  m.c.on('log', (k) => logs.push(k));
+  const r = Math.random;
+  Math.random = () => 0;
+  try {
+    m.c.floorStep(hero.tx, hero.ty);
+  } finally {
+    Math.random = r;
+  }
+  assert.ok(m.c.hs.mp > 10, 'MP が戻る');
+  assert.ok((m.save.currentRun.expDensity ?? 0) > d0, '濃くなる');
+  assert.ok(logs.includes('flowerScent'));
+}
+
+// クリアすると、次のステージが入れるようになる
+{
+  const d = enter('dungeon');
+  const seen = [];
+  d.exp.on('stageClear', (e) => seen.push(e));
+  d.exp.clearDungeon();
+  assert.equal(d.save.persistent.stageClears.dungeon, 1);
+  assert.equal(seen[0]?.stageId, 'dungeon');
+  assert.ok(stageUnlocked(d.save.persistent, 'meadow'));
+}
+
+// 永続デバフ：発動中は光る（欄のID）。吸われた瞬間にも光る
+{
+  const d = enter('dungeon');
+  const c = d.c;
+  const cid = Object.keys(CONDITIONS).find((id) => CONDITIONS[id].source === 'kitten');
+  c.p.conditioning = { [cid]: { stage: 2 } };
+  assert.ok(!c.activeDebuffIds().has(`cond:${cid}`), '発症していなければ、光らない');
+  c.conditions.addStatus(CONDITIONS[cid].onsetStatus, 3);
+  assert.ok(c.activeDebuffIds().has(`cond:${cid}`), '発症中は光る');
+  const fired = [];
+  c.on('debuffFire', ({ id }) => fired.push(id));
+  const kitten = d.exp.spawnEnemy('kitten', d.exp.hero.tx + 1, d.exp.hero.ty);
+  c.gainDrainExperience(kitten, 10);
+  assert.ok(fired.includes(`cond:${cid}`), 'その子に吸われた瞬間に光る');
+  c.p.debuffs.levelLeakHabit = { count: 0, stage: 1 };
+  c.drainHeroExp(0.1);
+  assert.ok(fired.includes('levelLeak'), '経験値を吸われた瞬間、レベル漏れ癖が光る');
+}
+console.log('stages / debuff glow: ok');

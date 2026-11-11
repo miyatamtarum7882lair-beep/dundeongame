@@ -472,13 +472,91 @@ export const B = deepFreeze({
     friendlyLeanIn: { mpRate: 0.05, range: 3, windup: true, evade: 0.3, allyCharm: 10 },
     zeroDistancePafu: { mpRate: 0.09, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'careless', mul: 2.2 } },
     bestieMeltdown: { mpRate: 0.26, expRate: 0.06, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'careless', mul: 1.5 } },
-    // おしり配達便のお姉さん（尻）：圧迫されている相手へ、おしりで大きく「お届け」する
+    // もちもちおしりのお姉さん（尻）：圧迫されている相手へ、おしりで大きく乗る
     hipBumpDelivery: { hpRate: 0.1, mpRate: 0.04, range: 1 },
     parcelHipHold: { mpRate: 0.14, range: 1 },
     signHereOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
     wallHipPin: { hpRate: 0.06, mpRate: 0.07, range: 1, windup: true, evade: 0.25, allyCharm: 10 },
     expressHipDrop: { hpRate: 0.1, mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'cornered', mul: 2.2 } },
     cashOnDeliveryHip: { mpRate: 0.25, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'cornered', mul: 1.5 } },
+    // ---- 追加キャラ・第3弾（skillsWave7.js）----
+    // 銀髪の吸血鬼（胸・手）：吸血の印がついている相手を、吸血ぱふぱふで大きく吸う
+    nightPalmStroke: { hpRate: 0.08, mpRate: 0.05, range: 1 },
+    vampireCradleHold: { mpRate: 0.15, range: 1 },
+    bloodSampleOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
+    crimsonBeckon: { mpRate: 0.05, range: 3, windup: true, evade: 0.3, allyCharm: 10 },
+    bloodPafuDrain: { mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'bitten', mul: 2.2 } },
+    eternalNightFeast: { mpRate: 0.25, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'bitten', mul: 1.5 } },
+    // 鞭と爪の魔族のお姉さん（胸・手・口）：焦らしの名人（expDensity.specialists）。鞭の跡がついている相手を、爪と胸で大きく吸う
+    clawTrace: { hpRate: 0.08, mpRate: 0.05, range: 1 },
+    whipBindHold: { mpRate: 0.14, range: 1 },
+    kneelOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
+    edgeWhipCrack: { hpRate: 0.06, mpRate: 0.06, range: 2, windup: true, evade: 0.25, allyCharm: 10 },
+    clawBustPress: { mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'whipped', mul: 2.2 } },
+    endlessEdgeLesson: { mpRate: 0.24, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'whipped', mul: 1.5 } },
+    // 八重歯ツインテ（手・胸・足）：ドキドキしている相手を、胸押しつけで大きく吸う
+    vSignPoke: { hpRate: 0.08, mpRate: 0.05, range: 1 },
+    twintailWrapHold: { mpRate: 0.15, range: 1 },
+    peaceSignOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
+    thighhighStomp: { hpRate: 0.08, mpRate: 0.07, range: 1, windup: true, evade: 0.25, allyCharm: 10 },
+    fangGrinPress: { mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'flustered', mul: 2.2 } },
+    punkRiotSqueeze: { mpRate: 0.25, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'flustered', mul: 1.5 } },
+    // ゴーグルの盗賊お姉さん（胸・足）：当たるたびに雪辱ポイントを盗む（traits.thief）。隙だらけの相手を、戦利品ぱふぱふで大きく吸う
+    brushPastSquish: { hpRate: 0.08, mpRate: 0.04, range: 1 },
+    thighLockFrisk: { mpRate: 0.14, range: 1 },
+    stickUpOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
+    sweepPickpocket: { hpRate: 0.08, mpRate: 0.06, range: 1, windup: true, evade: 0.25, allyCharm: 10 },
+    lootPafuPress: { mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'exposed', mul: 2.2 } },
+    grandHeistHug: { mpRate: 0.24, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'exposed', mul: 1.5 } },
+    // 背中見せの黒髪お姉さん（尻）：目移りしている相手を、背中ごしのヒッププレスで大きく吸う
+    glanceBackSway: { hpRate: 0.08, mpRate: 0.05, range: 1 },
+    hipSeatHold: { mpRate: 0.15, range: 1 },
+    overShoulderOffer: { mpRate: 0.05, range: 4, windup: true, evade: 0.3, allyCharm: 12 },
+    chainSwayTease: { mpRate: 0.05, range: 2, windup: true, evade: 0.3, allyCharm: 10 },
+    backlessHipPress: { hpRate: 0.06, mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'feinted', mul: 2.2 } },
+    goldenBackFinale: { mpRate: 0.25, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'feinted', mul: 1.5 } },
+    // 堕ちたシスター淫魔（胸・足・口）：堕落している相手を、胸の祈祷で大きく吸う
+    sinfulBlessKiss: { hpRate: 0.08, mpRate: 0.05, range: 1 },
+    habitPafuHold: { mpRate: 0.15, range: 1 },
+    confessionOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
+    stockingPrayerStep: { hpRate: 0.08, mpRate: 0.07, range: 1, windup: true, evade: 0.25, allyCharm: 10 },
+    fallenBustPrayer: { mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'corrupted', mul: 2.2 } },
+    blackMassEmbrace: { mpRate: 0.25, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'corrupted', mul: 1.5 } },
+    // ハート目のおっぱいサキュバス（胸・口）：胸がとても強い（胸の技は、ほかの子より強め）。骨抜きの相手を、爆乳プレスで大きく吸う
+    heavyBustBounce: { hpRate: 0.1, mpRate: 0.07, range: 1 },
+    cleavageCaptureHold: { mpRate: 0.19, range: 1 },
+    heartEyeOffer: { mpRate: 0.06, range: 3, windup: true, evade: 0.25, allyCharm: 14 },
+    tongueHeartKiss: { mpRate: 0.05, range: 3, windup: true, evade: 0.3, allyCharm: 10 },
+    megaBustCrush: { hpRate: 0.08, mpRate: 0.11, expRate: 0.05, range: 1, windup: true, evade: 0.2, allyCharm: 16, bonusWhen: { status: 'limp', mul: 2.3 } },
+    infiniteCleavage: { mpRate: 0.3, expRate: 0.08, range: 1, windup: true, allyCharm: 30, bonusWhen: { status: 'limp', mul: 1.6 } },
+    // 片目隠れの看護師（胸・手）：MP を回復させてから吸う（技の定義の mpHeal）。診察済みの相手を、胸の採取で大きく吸う
+    pulseCheckTouch: { hpRate: 0.06, mpRate: 0.05, range: 1 },
+    examBedHold: { mpRate: 0.15, range: 1 },
+    checkupOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
+    healingHands: { mpRate: 0.02, range: 2, windup: true, evade: 0.3, allyCharm: 8 },
+    bustSampleDrain: { mpRate: 0.09, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'treated', mul: 2.3 } },
+    intensiveCarePafu: { mpRate: 0.28, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'treated', mul: 1.5 } },
+    // エナメルの銀髪ギャル（尻）：体勢を崩している相手を、エナメルヒップ潰しで大きく吸う
+    enamelHipTap: { hpRate: 0.1, mpRate: 0.04, range: 1 },
+    garterHipHold: { mpRate: 0.15, range: 1 },
+    lookBackOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
+    shinyBendOver: { mpRate: 0.05, range: 2, windup: true, evade: 0.3, allyCharm: 10 },
+    enamelHipCrush: { hpRate: 0.1, mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'offBalance', mul: 2.2 } },
+    patentLeatherCage: { mpRate: 0.25, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'offBalance', mul: 1.5 } },
+    // 見習いサキュバス（胸・手）：自信の段階で、威力と失敗の確率が変わる（traits.apprentice）。ためらっている相手を、教わったぱふぱふで大きく吸う
+    shakyHandTouch: { hpRate: 0.08, mpRate: 0.05, range: 1 },
+    practiceHugHold: { mpRate: 0.15, range: 1 },
+    practiceOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
+    braveBlowKiss: { mpRate: 0.05, range: 3, windup: true, evade: 0.3, allyCharm: 10 },
+    learnedPafu: { mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'hesitant', mul: 2.2 } },
+    graduationDrain: { mpRate: 0.26, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'hesitant', mul: 1.5 } },
+    // 薔薇のゴスロリメイド（胸・口）：依存している相手を、胸のご奉仕で大きく吸う
+    roseLipTouch: { hpRate: 0.08, mpRate: 0.05, range: 1 },
+    pearlBustHold: { mpRate: 0.15, range: 1 },
+    teaTimeOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
+    thornWhisper: { hpRate: 0.04, mpRate: 0.06, range: 2, windup: true, evade: 0.3, allyCharm: 10 },
+    roseBustService: { mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'dependent', mul: 2.2 } },
+    eternalRoseGarden: { mpRate: 0.25, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'dependent', mul: 1.5 } },
     // ---- 最上位技（ultimateSkills.js）----
     ...ULTIMATE_SKILL_NUMS
   },
@@ -499,6 +577,22 @@ export const B = deepFreeze({
     charmChainStatuses: ['unfocused', 'weakened', 'manaLeak'],   // 魅了中に当たると連鎖して付く
     weakLearnMul: 0.1,          // いじわる小悪魔ちゃん：盗めた回数ごとに、経験値ドレイン +10%
     confidenceMul: 0.08,        // 控えめアイドル：自信1段ごとに技の威力 +8%
+    // ゴーグルの盗賊：技が当たるたびに、雪辱ポイントを盗む（持っている分の rpPct・最低 rpMin。技の steal 倍）。
+    //   盗んだ分はその子が持っていて、倒すと returnMul 倍で取り返せる。1体が持てるのは maxLoot まで
+    thief: { rpPct: 0.03, rpMin: 1, returnMul: 1.5, maxLoot: 80 },
+    // 見習いサキュバス：自信（永続・点数）。points の段階ごとに、威力 powerMul・失敗の確率 fumble
+    //   自信がつく：技が当たる land／拘束 bind／選択肢を受け入れてもらう accept／絶頂させる climax／
+    //     近く（watchRange マス）で、ほかの子の技が決まるのを見る watch／先輩に教わる taught（×教えの強さ）／組み合わせ技 combo
+    //   自信をなくす：選択肢を断られる resist
+    apprentice: {
+      points: [0, 12, 35, 70, 120],
+      powerMul: [0.55, 0.8, 1.0, 1.3, 1.7],
+      fumble: [0.45, 0.3, 0.15, 0.05, 0],
+      gain: { land: 3, bind: 5, accept: 8, climax: 18, watch: 1, taught: 4, combo: 12 },
+      resist: 2,
+      watchRange: 4,
+      max: 200
+    },
     absorbPerStage: 300,        // 桃髪サキュバス：奪ったMPの累計がこの値ごとに1段（最大 memory.max）
     absorbMul: 0.1,
     gazeMax: 4,                 // むちむち小悪魔：視線ロックがこの値で動けなくなる
@@ -724,6 +818,63 @@ export const B = deepFreeze({
     }
   },
   // ユナイト攻撃（絆を結んだ二人の連携）
+  // 特別な階（data/floorThemes.js・battle/combatFloor.js）。chanceByFloor：何階目に、どれくらいの確率でなるか。weights：種類の出やすさ
+  floorThemes: {
+    enabled: true,
+    chanceByFloor: [0.25, 0.45, 0.5],
+    weights: { maidManor: 1, bunnyCasino: 1, comboTrial: 1, edgeCorridor: 1, darkness: 1, attrFloor: 1, bigHall: 1, lureFloor: 1, backCorridor: 1, dojo: 1 },
+    themes: {
+      maidManor: { comboMul: 2.5, chiefLevel: 6, chiefHpMul: 1.8, dungeon: { enemiesPerFloor: { min: 5, max: 7, perFloor: 1 }, packSize: { min: 2, max: 3 } } },
+      bunnyCasino: {
+        specialTiles: { kind: 'roulette', count: 9 }, rpJackpot: 25, rpSmall: 8, densityMin: 40, densityPct: 0.5, healMp: 0.3,
+        outcomes: [{ id: 'jackpot', w: 0.12 }, { id: 'small', w: 0.25 }, { id: 'density', w: 0.2 }, { id: 'heal', w: 0.15 }, { id: 'rush', w: 0.16 }, { id: 'charm', w: 0.12 }]
+      },
+      comboTrial: { comboMul: 3, codexRp: 15, dungeon: { packSize: { min: 2, max: 2 }, enemiesPerFloor: { min: 4, max: 6, perFloor: 2 } } },
+      edgeCorridor: { edgeSecMul: 2, exitEdgeHabit: 1 },
+      darkness: { fovRadius: 3, smellBase: 3, smellPerDensity: 0.012, smellMax: 14 },
+      attrFloor: { resistDrop: 30, exitRecover: 4 },
+      bigHall: { layout: 'hall', hallW: 40, hallH: 26, rubMul: 3, rubMaxActiveAdd: 2, dungeon: { enemiesPerFloor: { min: 7, max: 9, perFloor: 1 }, packSize: { min: 2, max: 3 }, enemyMinDistance: 6 } },
+      lureFloor: { specialTiles: { kind: 'lureMark', count: 10 }, rpPerMark: 6, rushRange: 8 },
+      backCorridor: {
+        layout: 'corridor', backMul: 2, backPowerMul: 1.2, followChance: 0.25,   // followChance：後ろからついてくる子の割合
+        dungeon: { rooms: { min: 9, max: 12, attempts: 160, minSize: 3, maxSize: 5 }, halls: { min: 0, max: 0, minW: 13, maxW: 17, minH: 9, maxH: 12 }, corridorWidth: { min: 1, max: 2 }, extraCorridorRate: 0.2 }
+      },
+      dojo: { seniorLevel: 6, teachEveryTurns: 3, teachLevel: 1, teachRange: 2, teachRacePts: 2, dungeon: { packSize: { min: 2, max: 2 } } }
+    }
+  },
+  // 組み合わせ技（battle/combatCombo.js・data/comboSkills.js）：ユナイト攻撃の代わり。必殺技と同じくらいの演出と効果
+  //   連撃：一撃ごとに MP（mpDrainBase × mpRate ÷ 回数）と経験値（expRate ÷ 回数）を吸い、必殺技と同じく経験値を濃くする（×densityMul）
+  //   種類の強さ：固有 uniqueMul・まとまり groupMul・汎用 genericMul
+  //   連携拘束：chantEverySec ごとに「せーの♡」で二人そろって吸う（chantMpRate・chantExpRate）。濃さ +chantDensity（焦らしの間は ×chantEdgeDensityMul で、吸わない）
+  combo: {
+    stageSec: 6.5,
+    firstHitSec: 1.4,
+    spreadSec: 2.8,
+    minHits: 6,
+    joinHits: 4,
+    joinSpreadSec: 1.4,
+    bindDelaySec: 1.3,
+    mpRate: 0.5,
+    expRate: 0.8,
+    densityMul: 1.5,
+    condMul: 1.5,
+    uniqueMul: 1.4,
+    groupMul: 1.15,
+    genericMul: 1.0,
+    bindDrainMul: 1.25,
+    chantFirstSec: 1.5,
+    chantEverySec: 3.0,
+    chantMpRate: 0.09,
+    chantExpRate: 0.12,
+    chantDensity: 14,
+    chantEdgeDensityMul: 1.8,
+    // 行動予告：組み合わせ技の印（自分から乗ると ×lureMul で食らい、その二人は組み合わせ技を出しやすくなる）
+    intentChance: 0.18,
+    intentMaxDist: 2,
+    intentPartnerRange: 3,
+    lureMul: 1.8,
+    uniqueChance: 0.35       // 絆もまとまりも無い、固有の二人が連携する確率
+  },
   unite: {
     chance: 0.45,
     partnerRange: 2,          // 相方が主人公からこの距離にいれば
@@ -920,7 +1071,9 @@ export const B = deepFreeze({
     popupMin: 3,            // これ以上濃くなったときだけ、主人公の上に出す
     // 濃くする専門の子：MP がいくつでも技で濃くする（mpAt）。技で濃くする量 ×hitMul・焦らしの間に濃くする速さ ×edgeMul
     specialists: {
-      cosplayer: { mpAt: 1, hitMul: 2.5, edgeMul: 2.5 }
+      cosplayer: { mpAt: 1, hitMul: 2.5, edgeMul: 2.5 },
+      // 焦らしの名人（鞭と爪の魔族）：焦らしの間に濃くする速さ ×edgeMul・焦らす時間 ×edgeSecMul（いっしょに拘束していれば、ほかの子の焦らしも長くなる）
+      whipDemoness: { edgeMul: 2.2, edgeSecMul: 1.8 }
     },
     // 味の好み（焦らし方と、濃さのおいしさ）
     tastes: {
@@ -1172,6 +1325,20 @@ export const B = deepFreeze({
     rpOnDefeat: { base: 10, perFloor: 5, perClimax: 2 },
     rpOnClear: 60
   },
+  // 拠点の強化（data/shopCatalog.js の BASE_UPGRADES）の 1 段あたり
+  baseUpgradeValues: { maxMp: 20, maxHp: 10, swordForm: 0.03, fistForm: 0.04, expBonus: 0.08 },
+  // その冒険だけの技能（data/runSkills.js）。敵を everyKills 体倒すごとに、offer 個から 1 つ選べる
+  runSkills: {
+    everyKills: 10,
+    offer: 3,
+    values: {
+      swordCombo: 0.2, fistCombo: 0.15, attackCap: 0.15,
+      magicRate: 0.22, magicRange: 6, magicMpCost: 0.06, magicPower: 0.3,
+      mpUp: 60, drainGuard: 0.12, coolHead: 0.2, expBoost: 0.3, killHeal: 0.05, steadyHand: 0.15, heartGuard: 10
+    }
+  },
+  // 堕ち度を操作するアイテム（堕落の蜜・清めの聖水）
+  fallItems: { nectarPts: 12, nectarMp: 0.3, purityPts: 12 },
   // 敗北の搾取（ゲームオーバー時）
   defeatHarvest: {
     range: 7,               // 見えていなくても、この距離の敵は集まってくる
@@ -1250,6 +1417,24 @@ export const B = deepFreeze({
     critPower: 0.4,           // 柔らかさ 100 で、クリティカルの威力 +40%
     escapeBonus: 0.20,
     touchBonus: 0.15
+  },
+  // 経験値の濃さの見た目（ui/densityAura.js）：段階ごとに、主人公のまわりのもや・泡・鼓動が強くなる
+  //   dangerTier から：画面の縁が脈打ち、警告が出て、心音が鳴り、主人公がつぶやき、近くの子が匂いに気づく。捕まると、その場で宣言される
+  densityAura: {
+    tiers: [
+      { at: 40, label: 'とろり', color: '#ffb347' },
+      { at: 120, label: 'とろとろ', color: '#ff9a5c' },
+      { at: 300, label: 'どろどろ', color: '#ff6f91' },
+      { at: 700, label: '次に捕まったらヤバい', color: '#ff3f8e' },
+      { at: 1500, label: '臨界……捕まったら終わる', color: '#e0207a' }
+    ],
+    beatBase: 60,
+    beatPerTier: 14,
+    dropsPerTier: 4,
+    dangerTier: 4,
+    murmurEverySec: 9,      // 主人公のつぶやき
+    sniffEverySec: 6,       // 近くの子が匂いに気づく
+    sniffRange: 5
   },
   // あきらめる（メニュー。battle/combatGiveUp.js）：HP 1 になって拘束され、思いっきり濃くされてから搾り取られて倒れる
   giveUp: {
@@ -1366,6 +1551,36 @@ export const B = deepFreeze({
     verticalPitch: 0.04
   },
   // ---- 探索（ステップ1）----
+  // ステージ（data/stages.js）。dungeon は balance.dungeon に重ねる（地形・視界・敵の数など）
+  stages: {
+    meadow: {
+      enemyLevelAdd: 4,          // 敵のレベル（ダンジョンより強い）
+      dungeon: {
+        layout: 'meadow',
+        width: 74,
+        height: 50,
+        fovRadius: 10,           // 外は明るく、遠くまで見える（その代わり、部屋ごとに明るくはならない）
+        roomLit: false,
+        // 野原（楕円の空き地）。森（壁）に囲まれ、曲がりくねった土の小道でつながる
+        clearings: { min: 7, max: 10, rMin: 4, rMax: 8, attempts: 260, margin: 3 },
+        pathWidth: { min: 2, max: 3 },
+        pathWander: 0.3,         // 小道の曲がりやすさ
+        extraCorridorRate: 0.45,
+        treeScatter: 0.03,       // 野原の中に、ぽつんと立つ木
+        enemiesPerFloor: { min: 6, max: 8, perFloor: 1 },
+        packSize: { min: 1, max: 3 },
+        reinforce: { everyTurns: 26, maxEnemies: 8, minPathDist: 10 },
+        aggroRange: 14           // 見通しがいいので、遠くからでも気づかれる
+      },
+      // 草むら：奥は seeRange マス以内に来ないと見えない（隠れている敵も）。主人公が入っていると、敵が気づく距離が hideAggro まで縮む
+      //   待ち伏せ：草むらに踏み込むと ambushChance で、まわり（ambushRange マス以内の、見えない草むら）から ambush 体が飛び出してくる。
+      //   一度飛び出したら ambushCooldown ターンは起きない。その階の敵が ambushMaxEnemies 以上なら起きない
+      tallGrass: { patches: { min: 7, max: 10 }, rMin: 2, rMax: 4, seeRange: 1, hideAggro: 3,
+        ambushChance: 0.3, ambush: { min: 1, max: 3 }, ambushRange: 4, ambushCooldown: 8, ambushMaxEnemies: 11 },
+      // 花畑：踏むと MP が mpHeal 回復する代わりに、経験値が density 濃くなる。lureRange 以内の子が、lureChance で香りに気づく
+      flowers: { patches: { min: 3, max: 5 }, rMin: 1, rMax: 3, mpHeal: 0.03, density: 10, lureRange: 7, lureChance: 0.35 }
+    }
+  },
   dungeon: {
     width: 66,
     height: 46,

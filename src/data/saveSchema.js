@@ -24,6 +24,7 @@ export const DEFAULT_KEY_BINDINGS = {
   downRight: ['Numpad3'],
   weaponSwitch: ['KeyQ'],
   guard: ['KeyG'],
+  magic: ['KeyR'],            // 魔法の矢（技能で覚えたとき）
   wait: ['Space'],            // 向きだけ変える操作は Shift＋方向（イベントの shift で判定）
   interact: ['KeyE'],
   struggle: ['Enter', 'NumpadEnter'],   // 左クリックも struggle として届く
@@ -105,13 +106,23 @@ export const saveSchema = {
     // v13 デバッグ設定。ランをまたいで残る（敗北・クリアで新しいランになっても戻らない）
     debugSettings: { priestCompanion: true, enemySpawnWeights: {}, startLevel: 1, maxHpBonus: 0, maxMpBonus: 0 },
     drainedBy: {},    // 吸われた経験値の行き先（種族ID → 累計）
+    comboCodex: {},   // 図鑑：組み合わせ技の試練で見つけた固有の組み合わせ技（技ID → 回数）
+    stageClears: {},  // ステージごとのクリア回数（ステージID → 回数）。次のステージが解放される
+    corruptionShift: 0,   // 堕ち度の点数の増減（堕落の蜜・清めの聖水）
     edgeMastery: {},  // 焦らしの腕前（種族ID → { level, xp }）。焦らすほど上手くなる
     enemyPerks: {},   // 敵の永続能力（種族ID → { lifetimeLevels, slots: [{ id, level }] }）。ゲームをまたいで残る
     pairBonds: {}     // v13 敵どうしの絆（チャームポイントのこすり合わせ）。'a|b' → { count, completed, lastAt }
   },
   currentRun: {
     seed: 0, dungeon: 1, floor: 1, floorState: {}, gold: 0,
+    stageId: 'dungeon',     // ステージ（data/stages.js）。拠点で選ぶ
+    kills: 0,               // この冒険で倒した敵の数（何体かごとに、技能を選べる）
+    runSkills: {},          // この冒険だけの技能（data/runSkills.js の ID → 取った回数）
+    runSkillOffer: null,    // 選んでいる最中の技能の候補
+    entryHero: null,        // ステージに入ったときのレベル・経験値（技能「取り戻す」）
     erosion: 0,
+    floorTheme: null,       // いまの階が特別な階なら { id, attr }（data/floorThemes.js）
+    floorMarkRp: 0,         // 必殺技の印の床：帰りにもらえる雪辱ポイント
     expDensity: 0,          // 経験値の濃さ（上限なし。MP が少ないときに技を受けると濃くなる）
     defeatHistory: [],
     hero: { hp: 100, maxHp: 100, mp: 300, maxMp: 300, level: 1, hpLevel: 1, exp: 0, regretStacks: 0, weapon: 'sword' },
@@ -142,7 +153,7 @@ export function newRunHero(persistent, levelUp) {
   hero.level = level;
   hero.hpLevel = level;
   hero.maxHp = Math.max(1, hero.maxHp + (level - 1) * levelUp.hp + (d.maxHpBonus ?? 0));
-  hero.maxMp = Math.max(0, hero.maxMp + (level - 1) * levelUp.mp + (d.maxMpBonus ?? 0) + 20 * (persistent?.baseUpgrades?.maxMp ?? 0));
+  hero.maxMp = Math.max(0, hero.maxMp + (level - 1) * levelUp.mp + (d.maxMpBonus ?? 0));   // 拠点の強化（魔力の器・体力の器）は economy.applyBaseStats で足す
   hero.hp = hero.maxHp;
   hero.mp = hero.maxMp;
   return hero;

@@ -21,19 +21,42 @@ export const CORRUPTION = {
   colors: ['#ffd6ec', '#ffb3d9', '#ff7ac0', '#ff4fa3', '#e0207f', '#b0005a']
 };
 
-export function corruptionPoints(persistent) {
+/**
+ * 点数の内訳（どこから何点か）。アイテム（堕落の蜜・清めの聖水）での増減は persistent.corruptionShift
+ * @returns {{ label: string, count: number, per: number, pts: number }[]}
+ */
+export function corruptionBreakdown(persistent) {
   const P = CORRUPTION.points;
   const s = persistent.stats ?? {};
-  let pts = (s.defeatCount ?? 0) * P.defeat
-    + (s.climaxCount ?? 0) * P.climax
-    + (s.acceptCount ?? 0) * P.acceptChoice
-    + (s.timeoutCount ?? 0) * P.timeoutChoice
-    + (s.requestAcceptCount ?? 0) * P.acceptRequest;
-  for (const stage of Object.values(persistent.debuffs?.loseHabit?.byRace ?? {})) pts += stage * P.loseHabitStage;
-  for (const [id, st] of Object.entries(persistent.conditioning ?? {})) {
-    if (CONDITIONS[id]) pts += (st?.stage ?? 0) * P.conditionStage;
-  }
-  return pts;
+  const lose = Object.values(persistent.debuffs?.loseHabit?.byRace ?? {}).reduce((a, v) => a + (v ?? 0), 0);
+  let cond = 0;
+  for (const [id, st] of Object.entries(persistent.conditioning ?? {})) if (CONDITIONS[id]) cond += st?.stage ?? 0;
+  const rows = [
+    { label: '敗北した', count: s.defeatCount ?? 0, per: P.defeat },
+    { label: '絶頂させられた', count: s.climaxCount ?? 0, per: P.climax },
+    { label: '誘いを自分から受け入れた', count: s.acceptCount ?? 0, per: P.acceptChoice },
+    { label: '見とれて時間切れ', count: s.timeoutCount ?? 0, per: P.timeoutChoice },
+    { label: '拘束中に自分から触れた', count: s.requestAcceptCount ?? 0, per: P.acceptRequest },
+    { label: '負け癖の段階（敵ごとの合計）', count: lose, per: P.loseHabitStage },
+    { label: '蓄積デバフの永続段階（合計）', count: cond, per: P.conditionStage }
+  ].map((r) => ({ ...r, pts: r.count * r.per }));
+  const shift = persistent.corruptionShift ?? 0;
+  if (shift) rows.push({ label: shift > 0 ? '堕落の蜜' : '清めの聖水', count: 1, per: shift, pts: shift });
+  return rows;
+}
+
+export function corruptionPoints(persistent) {
+  return Math.max(0, corruptionBreakdown(persistent).reduce((a, r) => a + r.pts, 0));
+}
+
+/** アイテムで堕ち度の点数を増減する（合計がマイナスにはならない）。変わった点数を返す */
+export function shiftCorruption(persistent, delta) {
+  const before = corruptionPoints(persistent);
+  persistent.corruptionShift = (persistent.corruptionShift ?? 0) + delta;
+  // 下げすぎた分は持ち越さない（記録が増えたら、すぐ戻るように）
+  const raw = corruptionBreakdown(persistent).reduce((a, r) => a + r.pts, 0);
+  if (raw < 0) persistent.corruptionShift -= raw;
+  return corruptionPoints(persistent) - before;
 }
 
 // { level 0〜5, fill 今の段階の中での進み 0〜1, mood 全体の深さ 0〜1 }

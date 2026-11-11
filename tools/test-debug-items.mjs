@@ -2263,3 +2263,56 @@ console.log('rub gaze density / habit: ok');
   assert.ok(s.combat.defeated, '絶頂で倒れる（敗北）');
 }
 console.log('give up: ok');
+
+// 組み合わせ技：固有 ＞ まとまり ＞ 汎用。必殺技なみの連撃のあと、連携拘束で「せーの♡」
+{
+  const { COMBOS, GENERIC_COMBOS, GROUP_COMBOS } = await import('../src/data/comboSkills.js');
+  const { ENEMIES: EN, ENEMIES_BY_ID: EB } = await import('../src/data/enemies.js');
+  const { STATUSES } = await import('../src/data/conditioning.js');
+  for (const e of EN) assert.ok(COMBOS.some((c) => c.members.includes(e.id)), `${e.id}: 固有の組み合わせ技がない`);
+  for (const c of [...COMBOS, ...Object.values(GENERIC_COMBOS), ...Object.values(GROUP_COMBOS)]) {
+    for (const m of c.members ?? []) assert.ok(EB[m], `${c.name}: ${m} がいない`);
+    if (c.status) assert.ok(STATUSES[c.status.id], `${c.name}: 状態 ${c.status.id}`);
+    assert.ok(c.intro.length === 2 && c.texts.length >= 4 && c.chant.length >= 2 && c.finish, c.name);
+  }
+  assert.equal(new Set(COMBOS.map((c) => c.members.slice().sort().join('|'))).size, COMBOS.length, '同じ二人の固有技は一つ');
+  const s = setup([['majo', 6, 5], ['cosplayer', 5, 6]]);
+  const k = s.combat.comboOf(s.enemies[0], s.enemies[1]);
+  assert.equal(k.kind, 'unique');
+  assert.equal(k.a.speciesId, 'cosplayer', '言い手の順に並べ直す');
+  assert.equal(setup([['blondeMaid', 6, 5], ['assertiveMaid', 5, 6]]).combat.comboOf(...setup([['blondeMaid', 6, 5], ['assertiveMaid', 5, 6]]).enemies).kind, 'group');
+  assert.equal(setup([['kitten', 6, 5], ['velvetBunny', 5, 6]]).combat.comboOf(...setup([['kitten', 6, 5], ['velvetBunny', 5, 6]]).enemies).kind, 'generic');
+  // 連撃：MP が満タンでも濃くなり、二人がかりの連携拘束になる
+  const mp0 = s.combat.hs.mp;
+  const d0 = s.combat.expDensity();
+  s.combat.comboAttack(s.enemies[0], s.enemies[1]);
+  assert.ok(s.combat.hs.mp < mp0, '吸われる');
+  assert.ok(s.combat.expDensity() > d0 + 30, `MP が多くても、たっぷり濃くなる（+${(s.combat.expDensity() - d0).toFixed(0)}）`);
+  assert.ok(s.logs.some((l) => l.kind === 'comboFinish'));
+  assert.equal(s.combat.bound?.binders.length, 2, '二人がかりで拘束');
+  assert.ok(s.combat.bound.combo, '連携拘束');
+  // 「せーの♡」：二人そろって吸う
+  s.combat.bound.edge = null;
+  s.combat.bound.edged = true;
+  s.combat.hs.mp = s.combat.hs.maxMp;
+  const mp1 = s.combat.hs.mp;
+  s.combat.updateComboBind(B.combo.chantFirstSec + 0.01);
+  assert.ok(s.combat.hs.mp < mp1, 'せーの♡で吸う');
+  assert.equal(s.combat.bound.combo.count, 1);
+  // 焦らしの間は、吸わずに煮詰める
+  s.combat.bound.edge = { phase: 'edge', t: 0, dur: 99, role: 0, roleT: 0, lineT: 9, taste: { id: 'rich' } };
+  const mp2 = s.combat.hs.mp;
+  const d2 = s.combat.expDensity();
+  s.combat.updateComboBind(B.combo.chantEverySec + 0.01);
+  assert.equal(s.combat.hs.mp, mp2, '焦らしの間は吸わない');
+  assert.ok(s.combat.expDensity() > d2, '二人で煮詰める');
+  // 拘束中に絆の相方が加わると、組み合わせ技になる
+  const j = setup([['kitten', 6, 5], ['mikuGirl', 4, 5]]);
+  j.enemies[0].bondPartner = j.enemies[1];
+  j.enemies[1].bondPartner = j.enemies[0];
+  j.combat.startBound(j.enemies[0], 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  j.combat.tryUnite(j.enemies[1]);
+  assert.ok(j.combat.bound.combo, '加わったら連携拘束');
+  assert.ok(j.logs.some((l) => l.kind === 'uniteAttack'));
+}
+console.log('combo skills: ok');

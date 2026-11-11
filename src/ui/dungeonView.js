@@ -2,8 +2,35 @@
 // ダンジョンの描画（ドット層）。床 → 壁とキャラ（奥の行から手前の行へ）の順に描く。
 import { SpriteActor } from './spriteActor.js';
 import { loadSpriteSheet } from './spriteSheet.js';
-import { TILE } from '../dungeon/generate.js';
+import { TILE, DECO } from '../dungeon/generate.js';
 import { tileFeet, depthRow, visibleRange } from '../dungeon/gridMath.js';
+
+// 草原（ステージ2）の色
+const MEADOW = {
+  grassA: '#4f8f3e',
+  grassB: '#4a883a',
+  tuft: '#6fb04f',
+  tuftDark: '#3c7230',
+  path: '#9a7a4e',
+  pathDark: '#86683f',
+  pebble: '#b89a6c',
+  tall: '#3f7d34',
+  tallBlade: '#5fa646',
+  tallTip: '#8fd06a',
+  forest: '#1d3d1e',
+  forestDark: '#163018',
+  canopy: ['#2e6b2c', '#3a8036', '#4d9a43'],
+  trunk: '#5a3b24',
+  trunkDark: '#43291a',
+  flowers: ['#ff9dcc', '#ffffff', '#fff07a', '#ffb0e0', '#ff6fa8'],
+  dim: 'rgba(0, 8, 0, 0.5)'
+};
+// タイルごとに決まった乱数（毎フレーム同じ見た目にする）
+const hash = (x, y, k = 0) => {
+  let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(k + 1, 83492791);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
 
 const COLORS = {
   floorA: '#2a2540',
@@ -88,10 +115,130 @@ export class DungeonView {
     }
   }
 
-  dim(g, x, y) {
+  dim(g, x, y, meadow = false) {
     const T = this.B.tile.size;
-    g.fillStyle = COLORS.dim;
+    g.fillStyle = meadow ? MEADOW.dim : COLORS.dim;
     g.fillRect(x * T, y * T, T, T);
+  }
+
+  // ---- 草原 ----
+  // 地面：芝・土の小道・草むら・花畑
+  drawMeadowFloor(g, x, y, deco, stairs) {
+    const T = this.B.tile.size;
+    const px = x * T;
+    const py = y * T;
+    if (deco === DECO.PATH) {
+      g.fillStyle = (x + y) % 2 === 0 ? MEADOW.path : MEADOW.pathDark;
+      g.fillRect(px, py, T, T);
+      g.fillStyle = MEADOW.pebble;
+      for (let i = 0; i < 3; i++) g.fillRect(px + Math.floor(hash(x, y, i) * (T - 6)), py + Math.floor(hash(x, y, i + 9) * (T - 6)), 4, 3);
+    } else {
+      g.fillStyle = (x + y) % 2 === 0 ? MEADOW.grassA : MEADOW.grassB;
+      g.fillRect(px, py, T, T);
+      // 芝のふさ
+      for (let i = 0; i < 4; i++) {
+        const tx = px + 4 + Math.floor(hash(x, y, i) * (T - 12));
+        const ty = py + 6 + Math.floor(hash(x, y, i + 5) * (T - 14));
+        g.fillStyle = i % 2 ? MEADOW.tuft : MEADOW.tuftDark;
+        g.fillRect(tx, ty, 2, 5);
+        g.fillRect(tx + 3, ty + 1, 2, 4);
+      }
+      if (deco === DECO.GRASS) {
+        // 草むら：背の高い草（奥の分。手前の葉先は、キャラの後に drawTallGrassFront で）
+        g.fillStyle = MEADOW.tall;
+        g.fillRect(px, py, T, T);
+        for (let i = 0; i < 9; i++) {
+          const bx = px + 2 + Math.floor((i / 9) * (T - 4) + hash(x, y, i) * 5);
+          g.fillStyle = i % 3 ? MEADOW.tallBlade : MEADOW.tallTip;
+          g.fillRect(bx, py + 6 + Math.floor(hash(x, y, i + 20) * 10), 3, T * 0.5);
+        }
+      } else if (deco === DECO.FLOWER) {
+        for (let i = 0; i < 7; i++) {
+          const fx = px + 4 + Math.floor(hash(x, y, i + 30) * (T - 10));
+          const fy = py + 4 + Math.floor(hash(x, y, i + 40) * (T - 10));
+          g.fillStyle = MEADOW.tuftDark;
+          g.fillRect(fx + 2, fy + 4, 1, 4);
+          g.fillStyle = MEADOW.flowers[Math.floor(hash(x, y, i + 50) * MEADOW.flowers.length)];
+          g.fillRect(fx, fy, 2, 2);
+          g.fillRect(fx + 3, fy, 2, 2);
+          g.fillRect(fx + 1, fy - 2, 3, 2);
+          g.fillRect(fx + 1, fy + 2, 3, 2);
+          g.fillStyle = '#ffe36b';
+          g.fillRect(fx + 2, fy + 1, 1, 1);
+        }
+      }
+    }
+    if (!stairs) return;
+    // 出口：木の板の下り階段（草原でも同じ形）
+    for (let i = 0; i < STAIR_SHADES.length; i++) {
+      g.fillStyle = STAIR_SHADES[i];
+      g.fillRect(px + 8 + i * 3, py + 8 + i * 13, T - 16 - i * 6, 9);
+    }
+  }
+
+  // 森：手前に地面があれば幹と丸い葉、なければ葉の茂み
+  drawMeadowWall(g, x, y, face) {
+    const T = this.B.tile.size;
+    const px = x * T;
+    const py = y * T;
+    g.fillStyle = MEADOW.forest;
+    g.fillRect(px, py, T, T);
+    const lean = Math.floor((hash(x, y, 3) - 0.5) * 8);
+    if (face) {
+      // 幹
+      g.fillStyle = MEADOW.trunkDark;
+      g.fillRect(px + T / 2 - 7 + lean, py + T * 0.55, 14, T * 0.45);
+      g.fillStyle = MEADOW.trunk;
+      g.fillRect(px + T / 2 - 5 + lean, py + T * 0.55, 8, T * 0.45);
+    }
+    // 葉：重ねた丸
+    const blobs = face ? [[0.5, 0.36, 0.42], [0.3, 0.42, 0.28], [0.7, 0.42, 0.28], [0.5, 0.2, 0.26]] : [[0.3, 0.3, 0.34], [0.72, 0.36, 0.34], [0.48, 0.7, 0.36], [0.5, 0.42, 0.3]];
+    blobs.forEach(([bx, by, r], i) => {
+      g.fillStyle = MEADOW.canopy[Math.min(2, i === 3 ? 2 : i % 2)];
+      g.beginPath();
+      g.arc(px + T * bx + lean, py + T * by, T * r, 0, Math.PI * 2);
+      g.fill();
+    });
+    // 葉の照り
+    g.fillStyle = MEADOW.canopy[2];
+    g.fillRect(px + T * 0.38 + lean, py + T * (face ? 0.12 : 0.22), 6, 3);
+  }
+
+  // 深い森：重なった梢を上から見たところ。まだ見ていない所は、少し暗く（霧がかかったように）
+  drawDeepForest(g, x, y, unseen) {
+    const T = this.B.tile.size;
+    const px = x * T;
+    const py = y * T;
+    g.fillStyle = (x + y) % 3 ? MEADOW.forest : MEADOW.forestDark;
+    g.fillRect(px, py, T, T);
+    const tones = ['#234a24', '#2a5a2a', '#1f4220'];
+    for (let k = 0; k < 3; k++) {
+      g.fillStyle = tones[Math.floor(hash(x, y, k + 80) * tones.length)];
+      g.beginPath();
+      g.arc(px + T * (0.2 + 0.6 * hash(x, y, k + 90)), py + T * (0.2 + 0.6 * hash(x, y, k + 95)), T * (0.28 + 0.14 * hash(x, y, k + 99)), 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = '#3a7536';
+    g.fillRect(px + Math.floor(hash(x, y, 7) * (T - 8)), py + Math.floor(hash(x, y, 8) * (T - 6)), 5, 3);
+    if (unseen) {
+      g.fillStyle = 'rgba(4, 14, 6, 0.45)';
+      g.fillRect(px, py, T, T);
+    }
+  }
+
+  // 草むらの手前の葉先：キャラの足元を隠す（草むらの中にいるように見える）
+  drawTallGrassFront(g, x, y) {
+    const T = this.B.tile.size;
+    const px = x * T;
+    const py = y * T;
+    for (let i = 0; i < 7; i++) {
+      const bx = px + 1 + Math.floor((i / 7) * (T - 3) + hash(x, y, i + 60) * 6);
+      const h = 16 + Math.floor(hash(x, y, i + 70) * 12);
+      g.fillStyle = i % 2 ? MEADOW.tallBlade : MEADOW.tall;
+      g.fillRect(bx, py + T - h, 3, h);
+      g.fillStyle = MEADOW.tallTip;
+      g.fillRect(bx, py + T - h, 3, 3);
+    }
   }
 
   // ドット層（gPixel）に描く。shake は BattleFx の画面の揺れ
@@ -109,15 +256,32 @@ export class DungeonView {
     g.save();
     g.translate(-camX, -camY);
 
-    // 1. 床と階段
+    // 1. 床と階段（草原は、芝・小道・草むら・花畑）
+    const meadow = map.stageId === 'meadow';
+    // 草原：歩けない所・まだ見ていない所・地図の外は、深い森の梢（黒くしない）
+    if (meadow) {
+      const fx0 = Math.floor(camX / T) - 1;
+      const fy0 = Math.floor(camY / T) - 1;
+      const fx1 = Math.ceil((camX + lw) / T) + 1;
+      const fy1 = Math.ceil((camY + lh) / T) + 1;
+      for (let y = fy0; y <= fy1; y++) {
+        for (let x = fx0; x <= fx1; x++) {
+          const inside = x >= 0 && y >= 0 && x < map.w && y < map.h;
+          const i = y * map.w + x;
+          if (inside && map.explored[i] && (map.tiles[i] !== TILE.WALL || map.edge[i])) continue;
+          this.drawDeepForest(g, x, y, !inside || !map.explored[i]);
+        }
+      }
+    }
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) {
         const i = y * map.w + x;
         if (!map.explored[i]) continue;
         const t = map.tiles[i];
         if (t === TILE.WALL) continue;
-        this.drawFloor(g, x, y, t === TILE.STAIRS);
-        if (!map.visible[i]) this.dim(g, x, y);
+        if (meadow) this.drawMeadowFloor(g, x, y, map.deco[i], t === TILE.STAIRS);
+        else this.drawFloor(g, x, y, t === TILE.STAIRS);
+        if (!map.visible[i]) this.dim(g, x, y, meadow);
       }
     }
 
@@ -138,11 +302,25 @@ export class DungeonView {
       for (let x = x0; x <= x1; x++) {
         const i = y * map.w + x;
         if (!map.explored[i] || map.tiles[i] !== TILE.WALL || !map.edge[i]) continue;
-        this.drawWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL);
-        if (!map.visible[i]) this.dim(g, x, y);
+        if (meadow) this.drawMeadowWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL);
+        else this.drawWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL);
+        if (!map.visible[i]) this.dim(g, x, y, meadow);
       }
       const list = rows.get(y);
-      if (!list) continue;
+      // 草むらの葉先は、その行のキャラより手前に
+      const grassFront = () => {
+        if (!meadow) return;
+        for (let x = x0; x <= x1; x++) {
+          const i = y * map.w + x;
+          if (!map.explored[i] || map.deco[i] !== DECO.GRASS || map.tiles[i] === TILE.WALL) continue;
+          this.drawTallGrassFront(g, x, y);
+          if (!map.visible[i]) this.dim(g, x, y, true);
+        }
+      };
+      if (!list) {
+        grassFront();
+        continue;
+      }
       list.sort((a, b) => a.feet.y - b.feet.y);
       for (const d of list) {
         const v = this.viewFor(d.unit);
@@ -153,6 +331,7 @@ export class DungeonView {
           this.overlays.push({ unit: d.unit, x: d.feet.x - camX, y: d.feet.y - camY });
         }
       }
+      grassFront();
     }
     g.restore();
   }

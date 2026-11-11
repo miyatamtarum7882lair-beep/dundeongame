@@ -8,6 +8,7 @@ import { el, UI, PINK, GOLD, uiScaleOf } from './uiKit.js';
 import { CORRUPTION, corruptionState } from '../data/corruption.js';
 import { FALL_BLESSINGS, fallRpMul } from '../data/fallBlessings.js';
 import { collectDebuffs } from './debuffPanel.js';
+import { STAGES, STAGES_BY_ID, stageUnlocked } from '../data/stages.js';
 
 // 拠点のレイアウトの基準の大きさ（この大きさで組み、zoom で合わせる）
 const BASE_W = 1180;
@@ -44,7 +45,7 @@ function tile({ icon, label, desc, onClick, accent = '#65546d' }) {
  * @param {object} o
  * @param {object} o.B
  * @param {object} o.save
- * @param {() => void} o.onEnter ダンジョンに入る
+ * @param {(stageId: string) => void} o.onEnter ステージに入る
  * @param {{icon, label, desc, onClick, accent?}[]} o.tiles
  * @returns {{ root: HTMLElement, fit: () => void }}
  */
@@ -66,7 +67,7 @@ export function buildBaseCamp({ B, save, onEnter, tiles }) {
   const top = el('div', '', { display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'nowrap' });
   const title = el('div');
   title.append(el('div', '拠点', { fontSize: '36px', fontWeight: 'bold', letterSpacing: '.08em' }),
-    el('div', '準備ができたら、ダンジョンへ', { fontSize: '14px', color: UI.dim }));
+    el('div', '準備ができたら、ステージを選んで冒険へ（いつも 1 階から。敵は Lv1 から）', { fontSize: '14px', color: UI.dim }));
   top.append(title, el('div', '', { flex: '1' }));
   top.append(
     chip('レベル', `Lv${run.hero.level}`, '#fff'),
@@ -82,13 +83,30 @@ export function buildBaseCamp({ B, save, onEnter, tiles }) {
   stage.append(main);
 
   const left = el('div', '', { display: 'grid', gridTemplateRows: 'auto 1fr', gap: '14px', minHeight: '0' });
-  const go = el('button', '', {
-    padding: '22px 18px', borderRadius: '18px', cursor: 'pointer', color: '#fff', font: 'inherit',
-    background: 'linear-gradient(135deg, #c2448a, #6c397f)', border: '2px solid #ff9dcc', boxShadow: '0 0 28px rgba(255,79,163,.35)'
-  });
-  go.type = 'button';
-  go.append(el('div', '♥ ダンジョンに入る', { fontSize: '28px', fontWeight: 'bold' }), el('div', 'いつも 1 階から。敵は Lv1 から', { fontSize: '14px', color: '#ffe3f2', marginTop: '4px' }));
-  go.addEventListener('click', onEnter);
+  // 冒険に出る：ステージを選ぶ（2×2）。まだ入れないステージは、解放の条件を出す
+  const go = el('div', '', { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' });
+  for (const s of STAGES) {
+    const open = stageUnlocked(p, s.id);
+    const clears = p.stageClears?.[s.id] ?? 0;
+    const card = el('button', '', {
+      padding: '12px 10px', borderRadius: '14px', cursor: open ? 'pointer' : 'default', color: '#fff', font: 'inherit', textAlign: 'left',
+      background: open ? `linear-gradient(135deg, ${s.color}55, rgba(60,30,70,.85))` : 'rgba(255,255,255,.04)',
+      border: `2px solid ${open ? s.color : 'rgba(255,255,255,.12)'}`, boxShadow: open ? `0 0 18px ${s.color}55` : 'none', opacity: open ? '1' : '0.55',
+      minHeight: '92px', display: 'flex', flexDirection: 'column', gap: '3px'
+    });
+    card.type = 'button';
+    card.disabled = !open;
+    const need = s.unlockAfter ? STAGES_BY_ID[s.unlockAfter] : null;
+    const sub = s.planned ? '準備中' : open ? s.desc : `ステージ${need?.no}「${need?.name}」をクリアすると入れる`;
+    card.append(
+      el('div', `ステージ${s.no}`, { fontSize: '12px', color: open ? s.color : UI.dim, fontWeight: 'bold' }),
+      el('div', open || !s.planned ? `♥ ${s.name}` : '？？？', { fontSize: '17px', fontWeight: 'bold' }),
+      el('div', sub, { fontSize: '11px', color: '#ffe3f2', lineHeight: '1.35' }),
+      ...(clears ? [el('div', `クリア ${clears} 回`, { fontSize: '11px', color: GOLD })] : [])
+    );
+    if (open) card.addEventListener('click', () => onEnter(s.id));
+    go.append(card);
+  }
   left.append(go);
 
   // いまの状態（はみ出す分は省く）

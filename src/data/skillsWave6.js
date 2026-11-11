@@ -4,7 +4,7 @@
 //   ベールの踊り子（尻・足）：踊りで目を奪い、見とれている間に腰と素足で搾る
 //   取り締まり婦警（胸・足）：職務質問で従わせ、服従している相手を「ボディチェック」で吸う
 //   ひとなつっこい金髪ギャル（胸）：距離感ゼロで油断させ、油断しているところをぱふぱふで吸う
-//   おしり配達便のお姉さん（尻）：壁際へ追い込み、圧迫されているところへおしりを「お届け」する
+//   もちもちおしりのお姉さん（尻）：大きくてもちもちのおしりで、壁際へ追い込み、圧迫されているところへおしりで乗る
 // どの子も「その子の技でかかる状態」のときに、決め技が大きく吸う（balance の bonusWhen）
 export const WAVE6_SKILL_DEFS = {
   // ---- とろけ舌のエルフ魔女（口・胸）----
@@ -63,7 +63,7 @@ export const WAVE6_SKILL_DEFS = {
   bestieMeltdown: { category: 'special', attr: 'bust', fx: 'embrace', se: 'pafuDrain', motion: 'skill_sexyPose', windupSe: 'idolSparkle',
     cond: { id: 'galDistance', gain: 3 }, status: { id: 'dependent', turns: 3, chance: 1 }, advancedFrom: 'clingyCuddleHold' },
 
-  // ---- おしり配達便のお姉さん（尻）----
+  // ---- もちもちおしりのお姉さん（尻）----
   hipBumpDelivery: { category: 'attack', attr: 'hip', fx: 'hit', se: 'hipBounce',
     cond: { id: 'hipDelivery', gain: 0.6 }, evolve: { type: 'repeated_use', need: 15 } },
   parcelHipHold: { category: 'bind', attr: 'hip', fx: 'embrace', se: 'hipStroke', bindExpMul: 1.4, evolve: { type: 'finish', need: 1 } },
@@ -107,10 +107,10 @@ export const WAVE6_SKILL_NAMES = {
   zeroDistancePafu: { name: '距離ゼロぱふぱふ', kind: 'special', attr: 'bust' },
   bestieMeltdown: { name: 'ずっと一緒だよ、ぱふぱふ', kind: 'special', attr: 'bust' },
 
-  hipBumpDelivery: { name: 'おしりで、どんっ', kind: 'basic', attr: 'hip' },
-  parcelHipHold: { name: 'お届け物ホールド', kind: 'bind', attr: 'hip' },
-  signHereOffer: { name: '受け取りのサイン、ください', kind: 'special', attr: 'hip' },
+  hipBumpDelivery: { name: 'おしりで、ぽよんっ', kind: 'basic', attr: 'hip' },
+  parcelHipHold: { name: 'もちもち尻ホールド', kind: 'bind', attr: 'hip' },
+  signHereOffer: { name: '……触ってみます？', kind: 'special', attr: 'hip' },
   wallHipPin: { name: '壁際おしり押さえ', kind: 'special', attr: 'hip' },
-  expressHipDrop: { name: '速達ヒップドロップ', kind: 'special', attr: 'hip' },
-  cashOnDeliveryHip: { name: '代金は経験値でお支払い', kind: 'special', attr: 'hip' }
+  expressHipDrop: { name: 'もちもちヒップドロップ', kind: 'special', attr: 'hip' },
+  cashOnDeliveryHip: { name: 'おしりの下で、ぜんぶ', kind: 'special', attr: 'hip' }
 };

@@ -30,6 +30,7 @@ import { WAVE3_STAGES } from './skillStagesWave3.js';
 import { WAVE4_STAGES } from './skillStagesWave4.js';
 import { WAVE5_STAGES } from './skillStagesWave5.js';
 import { WAVE6_STAGES } from './skillStagesWave6.js';
+import { WAVE7_STAGES } from './skillStagesWave7.js';
 import { ULTIMATE_STAGES } from './ultimateSkills.js';
 
 export const SKILL_STAGES = {
@@ -39,6 +40,7 @@ export const SKILL_STAGES = {
   ...WAVE4_STAGES,
   ...WAVE5_STAGES,
   ...WAVE6_STAGES,
+  ...WAVE7_STAGES,
   drainBerochu: {
     name: 'どれいんべろちゅー',
     flashSec: 0.25,

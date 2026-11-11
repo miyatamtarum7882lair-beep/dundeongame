@@ -27,6 +27,7 @@ export const climaxMethods = {
     // 吸われる量は基礎値から（主人公のレベルには比例しない）
     const amount = Math.max(1, Math.round(B.battle.expDrainBase * rate));
     this.runStats();   // 吸われる前のレベルを、このランの最高レベルとして記録しておく
+    if ((this.p.debuffs.levelLeakHabit?.stage ?? 0) > 0) this.fireDebuff('levelLeak');   // レベル漏れ癖が効いた
     const res = loseHeroExp(hs, amount, {
       needFn: (lv) => expNeeded(lv, B),
       levelUp: B.battle.levelUp,

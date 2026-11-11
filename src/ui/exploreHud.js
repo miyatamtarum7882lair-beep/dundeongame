@@ -1,5 +1,6 @@
 // File: src/ui/exploreHud.js
 // 探索中の表示（高解像度層）。階数、HP・MP、武器、階の表示、階段の案内。Lv・EXP は levelHud.js
+import { stageOf } from '../data/stages.js';
 import { clamp01 } from '../core/util.js';
 
 
@@ -72,7 +73,8 @@ function drawWeaponIcon(g, weapon) {
 export function drawExploreHud(g, exp, B) {
   const run = exp.save.currentRun;
   const hero = run.hero;
-  const total = B.dungeon.floorsPerDungeon;
+  const total = exp.dcfg?.floorsPerDungeon ?? B.dungeon.floorsPerDungeon;
+  const stage = stageOf(run.stageId);
   const lw = B.render.logicalWidth;
   const lh = B.render.logicalHeight;
 
@@ -85,7 +87,7 @@ export function drawExploreHud(g, exp, B) {
 
   g.font = `bold 18px ${B.ui.fontFamily}`;
   g.fillStyle = '#ffffff';
-  text(g, `ダンジョン1　${run.floor}F / ${total}F`, 16, 14);
+  text(g, `ステージ${stage.no} ${stage.short}　${run.floor}F / ${total}F`, 16, 14);
 
   bar(g, 16, 44, 200, 10, hero.hp / hero.maxHp, '#ff6b8a');
   bar(g, 16, 60, 200, 10, hero.mp / hero.maxMp, '#6bb8ff');
@@ -108,7 +110,7 @@ export function drawExploreHud(g, exp, B) {
     g.textBaseline = 'middle';
     g.lineWidth = 6;
     g.fillStyle = '#ffffff';
-    text(g, `${run.floor}F`, lw / 2, lh * 0.28);
+    text(g, run.floor === 1 ? `${stage.name}　${run.floor}F` : `${run.floor}F`, lw / 2, lh * 0.28);
     g.globalAlpha = 1;
   }
 
@@ -118,7 +120,7 @@ export function drawExploreHud(g, exp, B) {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillStyle = '#ffd36b';
-    text(g, isExit ? 'E：出口から出る（ダンジョンクリア）' : 'E：階段を降りる', lw / 2, lh * 0.82);
+    text(g, isExit ? `E：出口から出る（${stage.short}クリア）` : 'E：階段を降りる', lw / 2, lh * 0.82);
   }
   g.restore();
 }

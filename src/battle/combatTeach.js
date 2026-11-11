@@ -8,6 +8,7 @@
 import { chebyshev } from '../dungeon/gridMath.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { raceLevelOf } from './enemyPerks.js';
+import { apprenticeTaught } from './enemyTraits.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const TEACH_BIND = [
@@ -96,6 +97,7 @@ export const teachMethods = {
     const T = this.B.teach;
     const k = Math.min(T.gapKMax, 1 + gap / T.gapKPer);
     this.raceGain(junior, pts * k);
+    apprenticeTaught(this, junior, k);   // 見習いサキュバスは、教わるほど自信がつく
     const byRace = this.p.debuffs.loseHabit.byRace;
     const sj = byRace[junior.speciesId] ?? 0;
     if (sj < (byRace[senior.speciesId] ?? 0) && sj < this.B.habit.loseMax && Math.random() < loseChance) {

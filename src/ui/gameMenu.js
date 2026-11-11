@@ -22,8 +22,12 @@ import { buildInventoryDebug } from './inventoryDebug.js';
 import { PERKS, perkText } from '../battle/enemyPerks.js';
 import { buildSoftnessList, softHearts } from '../battle/softness.js';
 import { softHeartsEl } from './softHearts.js';
-import { FALL_BLESSINGS, FALL_EXCHANGE, exchangeText, doExchange, fallLevel, fallRpMul } from '../data/fallBlessings.js';
-import { CORRUPTION } from '../data/corruption.js';
+import { FALL_BLESSINGS, FALL_EXCHANGE, exchangeText, doExchange, fallLevel, fallRpMul, fallCosts } from '../data/fallBlessings.js';
+import { CORRUPTION, corruptionState, corruptionBreakdown } from '../data/corruption.js';
+import { comboRateFor, maxRateFor, touchChanceAdd, expGainMul, drainTakenMul, densityGainMul, resistBonus, killHealRate, magicOf } from '../battle/heroBonus.js';
+import { RUN_SKILLS, runSkillDesc } from '../data/runSkills.js';
+import { stageOf } from '../data/stages.js';
+import { expNeeded } from '../battle/damage.js';
 import { PINK, el, button, card, rowGrid, bar, fitPanel, uiScaleOf, UI_SCALES, UI_SCALE_NAMES } from './uiKit.js';
 import { raceLevelOf, RACE_LEVEL_MAX, raceDrainMul, perkMaxLevel, raceSlotCount } from '../battle/enemyPerks.js';
 
@@ -150,16 +154,68 @@ export function openGameMenu(o) {
     const hs = save.currentRun.hero;
     const cols = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '12px' });
     body.append(cols);
+    const run = save.currentRun;
     const hero = card('主人公');
     const row = rowGrid(hero);
+    const pc = (v) => `${Math.round(v * 100)}%`;
     row('レベル', `Lv${hs.level}`);
+    row('経験値', `${hs.exp} / ${expNeeded(hs.level, B)}（次のレベルまで ${Math.max(0, expNeeded(hs.level, B) - hs.exp)}）`);
     row('HP', `${hs.hp} / ${hs.maxHp}（絶頂のときだけ減る）`);
-    row('MP', `${hs.mp} / ${hs.maxMp}`);
-    row('経験値', `${hs.exp}`);
-    row('階', `${save.currentRun.floor}階`);
-    row('所持金', `${save.currentRun.gold} G`, '#ffd36b');
+    row('MP', `${hs.mp} / ${hs.maxMp}${hs.tempMaxMp ? `（この冒険だけ +${hs.tempMaxMp}）` : ''}`);
+    row('経験値の濃さ', `${Math.round(run.expDensity ?? 0)}（吸われる経験値 ×${(o.densityExpMul ? o.densityExpMul() : 1).toFixed(2)}）`, '#ff9fd0');
+    row('いまの武器', hs.weapon === 'fist' ? '拳' : '剣');
+    row('ステージ', `ステージ${stageOf(run.stageId).no} ${stageOf(run.stageId).name}　${run.floor}階`);
+    row('倒した敵', `${run.kills ?? 0} 体（${B.runSkills.everyKills} 体ごとに技能を選べる）`);
+    row('所持金', `${run.gold} G`, '#ffd36b');
     row('雪辱ポイント', `${p.rp ?? 0}`, '#9fe3ff');
     cols.append(hero);
+
+    // 攻撃：1回の攻撃で、敵の最大HPのどれだけを削るか（レベル差で上下し、下限〜上限におさまる）
+    const atk = card('攻撃（敵の最大HPに対する割合）');
+    atk.append(el('div', '基本の割合 × レベル差の補正（1Lv 差ごとに ±' + pc(B.battle.levelDiffRate) + '）× ゆらぎ（±10%）。下限と上限の間におさまる', { fontSize: '12px', color: '#cbbbd0', marginBottom: '8px' }));
+    const arow = rowGrid(atk);
+    const gearMul = o.attackMul ? o.attackMul() : 1;
+    for (const w of ['sword', 'fist']) {
+      const W = B.weapons[w];
+      const name = w === 'sword' ? '剣' : '拳';
+      arow(`${name}の攻撃割合`, `基本 ${pc(B.battle.rate[w])}（下限 ${pc(W.minRate)} 〜 上限 ${pc(maxRateFor(save, B, w))}）`, w === hs.weapon ? '#ffe066' : '#fff');
+      arow(`${name}の連撃率`, pc(comboRateFor(save, B, w)));
+    }
+    arow('剣の届く範囲', '正面と斜め前の 3 マス');
+    arow('拳の届く範囲', '正面の 1 マス');
+    arow('拳で触れてしまう確率', `${pc(Math.max(0, B.weapons.fist.touchChance + touchChanceAdd(save, B)))}（敵の柔らかさで、さらに上がる）`);
+    if (gearMul !== 1) arow('装備による攻撃の倍率', `×${gearMul.toFixed(2)}`);
+    const mg = magicOf(save, B);
+    arow('魔法の矢', mg ? `敵の最大HPの ${pc(mg.rate)}・射程 ${mg.range} マス・MP ${pc(mg.mpCost)}` : 'まだ使えない', mg ? '#9fe3ff' : '#887');
+    cols.append(atk);
+
+    // 守り・そのほかの補正
+    const def = card('守り・そのほか');
+    const drow = rowGrid(def);
+    drow('吸われる MP', `×${drainTakenMul(save, B).toFixed(2)}`);
+    drow('経験値が濃くなる量', `×${densityGainMul(save, B).toFixed(2)}`);
+    drow('耐性の上乗せ（技能）', `+${resistBonus(save, B)}`);
+    drow('倒したときの経験値', `×${expGainMul(save, B).toFixed(2)}`);
+    drow('倒したときの MP 回復', pc(killHealRate(save, B)));
+    cols.append(def);
+
+    // その冒険だけの技能
+    const rsCard = card('この冒険だけの技能');
+    const have = RUN_SKILLS.filter((s) => (run.runSkills?.[s.id] ?? 0) > 0);
+    if (!have.length) rsCard.append(el('div', `まだない（敵を ${B.runSkills.everyKills} 体倒すごとに、1 つ選べる）`, { color: '#cbbbd0' }));
+    for (const s of have) {
+      rsCard.append(el('div', `${s.icon} ${s.name}${s.max > 1 ? ` ×${run.runSkills[s.id]}` : ''}`, { fontWeight: 'bold', color: '#ffe066', marginTop: '4px' }), el('div', runSkillDesc(s, B), { fontSize: '12px', color: '#cbbbd0' }));
+    }
+    cols.append(rsCard);
+
+    // 拠点の強化（雪辱ポイント）
+    const upCard = card('拠点の強化');
+    const urow = rowGrid(upCard);
+    for (const [id, up] of Object.entries(BASE_UPGRADES)) {
+      const n = p.baseUpgrades?.[id] ?? 0;
+      urow(up.name, n ? `${n} / ${up.max}段　${up.desc}` : `0 / ${up.max}段`, n ? '#9fe3ff' : '#887');
+    }
+    cols.append(upCard);
 
     const res = card('チャームポイントへの耐性');
     res.append(el('div', 'マイナスほど、その部位の誘惑に弱くなっている（拘束からの脱出・吸われる量に影響）', { fontSize: '12px', color: '#cbbbd0', marginBottom: '8px' }));
@@ -210,6 +266,32 @@ export function openGameMenu(o) {
     srow('拘束中に自分から触れた', `${st.requestAcceptCount ?? 0} 回`);
     srow('冒険の回数', `${p.runCount} 回`);
     cols.append(rec);
+
+    cols.append(fallCard());
+  }
+
+  // 堕ち度：いまの段階・点数の内訳・恩恵と代償（ステータス・拠点の強化の両方で出す）
+  function fallCard() {
+    const cs = corruptionState(p);
+    const box = card(`堕ち度「${CORRUPTION.names[cs.level] || 'なし'}」（${cs.level} / 5 段）`);
+    const next = CORRUPTION.thresholds[cs.level + 1];
+    box.append(el('div', next != null ? `${cs.points} 点（次の段階「${CORRUPTION.names[cs.level + 1]}」まで あと ${next - cs.points} 点）` : `${cs.points} 点（最大）`, { color: CORRUPTION.colors[cs.level] ?? PINK, fontWeight: 'bold', marginBottom: '6px' }));
+    box.append(el('div', '段階の境目：' + CORRUPTION.thresholds.slice(1).map((t, i) => `${CORRUPTION.names[i + 1]} ${t}点`).join('・'), { fontSize: '12px', color: '#cbbbd0', marginBottom: '8px' }));
+    box.append(el('div', '点数の内訳（誘惑に負けた記録から、毎回計算する）', { fontSize: '13px', fontWeight: 'bold', color: '#ffd6ec' }));
+    const brow = rowGrid(box);
+    for (const r of corruptionBreakdown(p)) {
+      if (!r.count) continue;
+      brow(r.label, r.per === r.pts && r.count === 1 ? `${r.pts > 0 ? '+' : ''}${r.pts} 点` : `${r.count} × ${r.per} = ${r.pts} 点`);
+    }
+    box.append(el('div', '恩恵（その段階以上で、ずっと効く）', { fontSize: '13px', fontWeight: 'bold', color: '#ffd6ec', marginTop: '8px' }));
+    for (const b of FALL_BLESSINGS) {
+      const on = cs.level >= b.level;
+      box.append(el('div', `${on ? '♥' : '♡'} ${CORRUPTION.names[b.level]}：${b.name} — ${b.desc}`, { fontSize: '12px', color: on ? '#ffc4e1' : '#887', margin: '2px 0' }));
+    }
+    box.append(el('div', '変化・代償', { fontSize: '13px', fontWeight: 'bold', color: '#ffd6ec', marginTop: '8px' }));
+    for (const c of fallCosts(cs.level, B)) box.append(el('div', `・${c.name}：${c.desc}`, { fontSize: '12px', color: c.on ? '#ffe3f2' : '#887', margin: '2px 0' }));
+    box.append(el('div', '「堕落の蜜」で上げる・「清めの聖水」で下げることもできる（行商ちゃんから買える）', { fontSize: '12px', color: '#9fe3ff', marginTop: '6px' }));
+    return box;
   }
 
   // ---- 図鑑 ----
@@ -609,18 +691,7 @@ export function openGameMenu(o) {
   // 堕ちるほど得るもの：恩恵と、堕ち度でひらく交換所
   function renderFall() {
     const lv = fallLevel(p);
-    const box = card(`堕ち度「${CORRUPTION.names[lv] || 'なし'}」の恩恵`);
-    box.append(el('div', `雪辱ポイント ×${fallRpMul(p, B).toFixed(2)}（堕ちるほど、敗北でもらえる量が増える）`, { color: '#9fe3ff', fontWeight: 'bold', marginBottom: '6px' }));
-    for (const b of FALL_BLESSINGS) {
-      const on = lv >= b.level;
-      const r = el('div', '', { display: 'grid', gridTemplateColumns: '92px 1fr', gap: '10px', alignItems: 'baseline', margin: '5px 0', opacity: on ? '1' : '0.45' });
-      r.append(el('span', `${on ? '♥' : '♡'} ${CORRUPTION.names[b.level]}`, { color: CORRUPTION.colors[b.level], fontWeight: 'bold' }));
-      const t = el('div');
-      t.append(el('div', b.name, { fontWeight: 'bold', color: on ? PINK : '#d9b3ce' }), el('div', b.desc, { fontSize: '13px', color: '#cbbbd0' }));
-      r.append(t);
-      box.append(r);
-    }
-    body.append(box);
+    body.append(fallCard());
     const ex = card('堕ちた者の交換所');
     const msg = el('div', '', { color: PINK, minHeight: '1.2em' });
     for (const e of FALL_EXCHANGE) {

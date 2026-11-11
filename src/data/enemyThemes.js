@@ -54,7 +54,18 @@ export const ENEMY_THEMES = {
   odoriko: { main: '#ff7fa8', sub: '#e0b04f', glow: '#fff3e0', accent: '#5a3a7a' },
   teisatu: { main: '#ff7fb0', sub: '#4f7bff', glow: '#eef2ff', accent: '#c8f02a' },
   tia: { main: '#ff8fc4', sub: '#5b8fd6', glow: '#fff4f9', accent: '#ffd9a0' },
-  yellowHip: { main: '#ff8fb0', sub: '#ffd23f', glow: '#fffbe6', accent: '#3a3030' }
+  yellowHip: { main: '#ff8fb0', sub: '#ffd23f', glow: '#fffbe6', accent: '#3a3030' },
+  silverBob: { main: '#ff6f9f', sub: '#d0304a', glow: '#fff0f4', accent: '#3a3040' },
+  whipDemoness: { main: '#ff5fa8', sub: '#8a2dbe', glow: '#f6eaff', accent: '#1e1420' },
+  fangTwintail: { main: '#ff4f8a', sub: '#c0203a', glow: '#ffe6ee', accent: '#2a1a30' },
+  mercenary: { main: '#ff8fb0', sub: '#c9a24f', glow: '#fff6e6', accent: '#3a3a40' },
+  backlessBeauty: { main: '#ff7fa8', sub: '#e0b04f', glow: '#fff3e0', accent: '#1a1418' },
+  succubusNun: { main: '#ff6fb5', sub: '#9a5fd0', glow: '#fff0fa', accent: '#ffd36b' },
+  heartEyeDevil: { main: '#ff6fb5', sub: '#ffb0d8', glow: '#fff0f7', accent: '#3a2030' },
+  nurse: { main: '#ff8fc4', sub: '#4fd0e0', glow: '#f0fffe', accent: '#ffffff' },
+  latexGal: { main: '#ff6f9f', sub: '#b0203a', glow: '#fff0f2', accent: '#2a1414' },
+  bedroomDevil: { main: '#ff8fb8', sub: '#c0405a', glow: '#fff2f6', accent: '#5a2a3a' },
+  roseMaid: { main: '#ff5f8f', sub: '#d0203a', glow: '#fff0f2', accent: '#1a1018' }
 };
 
 const DEFAULT_THEME = { main: '#ff7ac0', sub: '#d17aff', glow: '#ffe3f2', accent: '#ff3d8b' };

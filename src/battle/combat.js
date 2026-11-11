@@ -28,12 +28,17 @@ import { climaxMethods } from './combatClimax.js';
 import { defeatMethods } from './combatDefeat.js';
 import { squeezeMethods } from './combatSqueeze.js';
 import { scentMethods } from './combatScent.js';
+import { apprenticeClimax } from './enemyTraits.js';
 import { raceMethods } from './combatRace.js';
 import { densityMethods } from './combatDensity.js';
 import { lureMethods } from './combatLure.js';
 import { teachMethods } from './combatTeach.js';
 import { kamoMethods } from './combatKamo.js';
 import { giveUpMethods } from './combatGiveUp.js';
+import { comboMethods } from './combatCombo.js';
+import { floorMethods } from './combatFloor.js';
+import { debuffGlowMethods } from './combatDebuffGlow.js';
+import { runSkillMethods } from './combatRunSkill.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 import { setRaceBonusConfig } from './enemyPerks.js';
 
@@ -53,6 +58,7 @@ export class Combat extends Emitter {
     this.choice = null;
     this.escapeInvulnTurns = 0;
     this.on('log', (kind, params) => this.teachOnLog(kind, params));
+    this.on('log', (kind) => { if (kind === 'climaxStart') apprenticeClimax(this); });   // 見習いサキュバス：絶頂させると、自信がつく
     setRaceBonusConfig(B);   // 種族レベルの吸う力（enemyPerks.perkMul）   // 負け癖の追いつき（combatTeach.js）
 
     const run = () => this.save.currentRun;
@@ -316,6 +322,7 @@ export class Combat extends Emitter {
       if (chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= B.conditioning.nearRange) near.add(u.speciesId);
     }
     this.handleEvents(this.conditions.tickTurn(near), null, null);
+    this.floorTurn();   // 特別な階（暗闇の匂い・道場の教え）
 
     for (const u of this.exp.units) {
       if (u.cooldown > 0) u.cooldown -= 1;
@@ -357,5 +364,9 @@ mixin(Combat,
   lureMethods,
   teachMethods,
   kamoMethods,
-  giveUpMethods
+  giveUpMethods,
+  comboMethods,
+  floorMethods,
+  debuffGlowMethods,
+  runSkillMethods
 );

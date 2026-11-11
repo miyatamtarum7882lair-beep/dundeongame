@@ -131,13 +131,13 @@ export const WAVE6_STAGES = {
   bestieMeltdown: finisher({ intro: 'これからはずーっと一緒だよ？ ……ね、キミ♡', outro: 'あは、もうあたしなしじゃ無理っしょ？♡', shapes: ['heart', 'star'] }),
 
   // ======================================================================
-  // おしり配達便のお姉さん：黄色い荷札と、どしんと重い一撃
+  // もちもちおしりのお姉さん：黄色いハートと、どしんと重いおしり
   // ======================================================================
   hipBumpDelivery: touch({ shapes: ['heart', 'star'], impact: 24 }),
-  parcelHipHold: bind({ text: 'お届けものでーす……♡ 受け取るまで、どきませんよ', shapes: ['heart', 'star'] }),
-  signHereOffer: choice({ intro: 'お届けものです……受け取りのサイン、くださーい', give: '受け取りたい…', accepted: 'はい、受け取りましたね……♡ では、お届けします', resistText: '受け取りを断った',
+  parcelHipHold: bind({ text: 'つかまえました……♡ おしりの下から、出られませんよ', shapes: ['heart', 'star'] }),
+  signHereOffer: choice({ intro: '……さっきから、おしりばっかり見てますよね。……触ってみます？', give: '触ってみたい…', accepted: 'ふふ……もちもちでしょう？♡ じゃあ、もっと近くで', resistText: '目をそらした',
     extraHit: [{ at: 'hit', id: 'burst', anchor: 'hero', shapes: ['star', 'heart'], colors: ['#ffd23f', '$main'], count: 8, speed: [30, 80], size: [4, 7], life: 0.9, gravity: -30 }] }),
   wallHipPin: heavy({ text: 'むぎゅっ……♡ 壁とおしりで、はさんじゃいます', power: 0.7, mark: false }),
-  expressHipDrop: heavy({ text: 'ずどんっ♡ 速達でーす', power: 1.0 }),
-  cashOnDeliveryHip: finisher({ intro: 'お支払いは……経験値で、ぜんぶ、いただきますね♡', outro: 'まいどありがとうございました……♡ またご利用ください', shapes: ['heart', 'star'], style: 'star' })
+  expressHipDrop: heavy({ text: 'ずどんっ♡ もちもちヒップドロップ', power: 1.0 }),
+  cashOnDeliveryHip: finisher({ intro: 'おしりの下で、ゆっくりしていってください……ぜんぶ、出るまで♡', outro: 'ごちそうさまでした……♡ また、おしりの下に来てくださいね', shapes: ['heart', 'star'], style: 'star' })
 };

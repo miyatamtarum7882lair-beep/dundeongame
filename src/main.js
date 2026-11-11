@@ -50,11 +50,15 @@ import { buildCharmCanvas } from './ui/charmCanvas.js';
 import { drawEnemyLabels } from './ui/enemyLabels.js';
 import { drawPartyPanel } from './ui/partyPanel.js';
 import { DensityGauge } from './ui/densityGauge.js';
-import { drawDebuffPanel, markDebuffDeepen, debuffPanelWidth } from './ui/debuffPanel.js';
+import { STAGES, stageOf } from './data/stages.js';
+import { openRunSkillView } from './ui/runSkillView.js';
+import { magicOf } from './battle/heroBonus.js';
+import { drawDebuffPanel, markDebuffDeepen, markDebuffFire, debuffPanelWidth } from './ui/debuffPanel.js';
 import { buildStatusEntries, drawStatusPanel, drawStatusTooltip } from './ui/statusPanel.js';
 import { SkillHud } from './ui/skillHud.js';
 import { EnemyChoiceView } from './ui/enemyChoiceView.js';
 import { LevelHud } from './ui/levelHud.js';
+import { drawDensityAura, drawDensityDanger, densityTierOf } from './ui/densityAura.js';
 import { hudScaleOf, withHudScale, fitPanel, uiScaleOf } from './ui/uiKit.js';
 import { buildBaseCamp } from './ui/baseCampView.js';
 import { drawIntentBadges } from './ui/intentBadges.js';
@@ -121,6 +125,7 @@ mouseHud = new MouseHud({
     items: () => openMenu('bag'),
     wait: () => pushExploreAction({ action: 'wait', source: 'pointer' }),
     guard: () => pushExploreAction({ action: 'guard', source: 'pointer' }),
+    magic: () => pushExploreAction({ action: 'magic', source: 'pointer' }),
     weapon: () => pushExploreAction({ action: 'weaponSwitch', source: 'pointer' }),
     interact: () => pushExploreAction({ action: 'interact', source: 'pointer' }),
     log: () => floatLog.toggleHistory(),
@@ -294,8 +299,15 @@ combat.on('skillName', (info) => {
   skillHud.show(info);
   // 最上位技：帯に、その子の一枚絵を出す
   if (info.ultimate && info.raceId) void loadEnemyPortrait(info.raceId).then((img) => skillHud.setPortrait(info.raceId, img)).catch(() => {});
+  if (info.ultimate && info.raceId2) void loadEnemyPortrait(info.raceId2).then((img) => skillHud.setPortrait(info.raceId2, img)).catch(() => {});   // 組み合わせ技：二人目
 });
 combat.on('skillFlash', (info) => skillHud.flash(info));
+// 永続デバフが効いた瞬間（吸われた瞬間など）：欄のアイコンが光る
+combat.on('debuffFire', ({ id }) => markDebuffFire(id, clock.time));
+// 特別な階に入った：名前と説明を、帯で
+combat.on('floorTheme', ({ name, desc, color }) => {   // ログは combat の log（floorTheme）が出す
+  skillHud.show({ key: 'floorTheme', title: `特別な階：${name}`, sub: desc, color, holdSec: 4.2 });
+});
 exploration.on('heroTurnDone', () => {
   if (!combat.bound && timeMode.mode === 'TURN') {
     inputGate.onAction(Math.max(0, exploration.busySec ?? 0));
@@ -741,6 +753,19 @@ exploration.on('hallOmen', () => {
   audio.playSE('temptPrelude', { gain: 0.6 });
 });
 // 大広間の待ち伏せ：甘い香り → 縁から敵が次々と姿を現す
+// 草原の草むらの待ち伏せ：がさっ、と飛び出してくる
+exploration.on('grassAmbush', ({ enemies }) => {
+  floatLog.push({ text: `草むらから ${enemies.length} 人が飛び出してきた！`, color: 'pink', mark: '！', importance: 'major' });
+  audio.playSE('formationOn');
+  enemies.forEach((e, i) => {
+    const d = 0.1 + i * 0.15;
+    const b = combat.body(e);
+    const theme = combat.theme(e);
+    battleFx.handle({ type: 'burst', delay: d, x: b.x, y: b.y + 20, shapes: ['petal', 'star'], colors: ['#5fa646', '#8fd06a', theme.main], count: 16, speed: [60, 200], size: [4, 8], life: 0.8, gravity: 120 });
+    battleFx.handle({ type: 'callout', delay: d, x: b.x, y: combat.head(e).y - 30, text: 'がさっ♡', color: theme.main, size: 24, wobble: 0.1 });
+    later(d, () => audio.playSE('heelStep', { ...spatialAudioOptions(e.tx, e.ty), gain: 1.2 }));
+  });
+});
 exploration.on('ambush', ({ enemies, mpGain }) => {
   floatLog.pushKind('ambush', { count: enemies.length, mp: mpGain });
   audio.playSE('formationOn');
@@ -782,6 +807,28 @@ exploration.on('unitStep', (unit) => {
   lastEnemyStep = clock.time;
   audio.playSE('heelStep', { ...spatialAudioOptions(unit.tx, unit.ty), params: { alt: unit.tx % 2 === 0 } });
 });
+exploration.on('magicFail', (why) => {
+  floatLog.push({ text: why, color: 'white', mark: '✦', key: 'magicFail' });
+});
+// 敵を何体か倒した：その冒険だけの技能を選ぶ（選ぶまで時間は止まる）
+let runSkillView = null;
+function showRunSkillOffer() {
+  const offer = save.currentRun.runSkillOffer;
+  if (runSkillView || !offer?.length) return;
+  clock.pause('runSkill');
+  audio.playSE('skillEvolve');
+  runSkillView = openRunSkillView({
+    B, options: offer, kills: save.currentRun.kills ?? 0, have: save.currentRun.runSkills ?? {},
+    onChoose: (id) => {
+      runSkillView = null;
+      combat.chooseRunSkill(id);
+      clock.resume('runSkill');
+      scheduleSave(save);
+    }
+  });
+}
+combat.on('runSkillOffer', () => later(0.9, () => showRunSkillOffer()));
+exploration.on('floorStart', () => later(1.2, () => showRunSkillOffer()));   // 選んでいる途中で閉じた：階の始めに、もう一度
 exploration.on('nothing', () => {
   floatLog.push({ text: 'ここには何もない', color: 'white', mark: '◇', key: 'nothing' });
 });
@@ -800,8 +847,13 @@ exploration.on('retreat', () => {
 });
 let giveUpArmedAt = -Infinity;   // ツールバーの「あきらめる」：2回押しで確定
 let retreatArmedAt = -Infinity;   // ツールバーの「拠点へ戻る」：2回押しで確定
+exploration.on('stageClear', ({ stageId, count }) => {
+  // はじめてクリアした：次のステージに入れるようになる
+  const next = STAGES.find((st) => st.unlockAfter === stageId && !st.planned);
+  if (count === 1 && next) floatLog.push({ text: `ステージ${next.no}「${next.name}」に入れるようになった！`, color: 'gold', mark: '★', importance: 'major' });
+});
 exploration.on('dungeonClear', () => {
-  floatLog.push({ text: 'ダンジョンをクリアした！ 拠点に戻ります', color: 'gold', mark: '▲', importance: 'major' });
+  floatLog.push({ text: `${stageOf(save.currentRun.stageId).name}をクリアした！ 拠点に戻ります`, color: 'gold', mark: '▲', importance: 'major' });
   later(1.5, () => showBaseCamp());
 });
 exploration.start();
@@ -930,15 +982,23 @@ function showBaseCamp() {
   const view = buildBaseCamp({
     B,
     save,
-    onEnter: () => {
+    onEnter: (stageId = 'dungeon') => {
+      save.currentRun.stageId = stageId;   // ステージ（data/stages.js）
       // ダンジョンに入るたびに、敵は Lv1 から（吸った累計・負け癖・記憶などは残る）
       save.persistent.enemyLevels = { ...(save.persistent.dreamEnemyLevels ?? {}) };
       delete save.persistent.dreamEnemyLevels;
       save.currentRun.seed = (Math.random() * 0xffffffff) >>> 0;   // 入るたびに、違う形・違う敵
       save.currentRun.floor = 1;   // ダンジョンは毎回 1 階から
+      combat.eco.applyBaseStats();   // 拠点で強化した最大MP・最大HP
       // ダンジョンに入るときは、HP と MP を全回復
       save.currentRun.hero.hp = save.currentRun.hero.maxHp;
       save.currentRun.hero.mp = save.currentRun.hero.maxMp;
+      // その冒険だけの技能は、入るたびに最初から。入ったときのレベルを覚える（技能「取り戻す」）
+      const h0 = save.currentRun.hero;
+      save.currentRun.kills = 0;
+      save.currentRun.runSkills = {};
+      save.currentRun.runSkillOffer = null;
+      save.currentRun.entryHero = { level: h0.level, exp: h0.exp, hpLevel: h0.hpLevel, maxHp: h0.maxHp, maxMp: h0.maxMp - (h0.tempMaxMp ?? 0) };
       // 堕ち度の恩恵「堕落の祝福」：入るたびに、アイテムを1つ
       if (hasBlessing(save.persistent, 'fallenGrace')) {
         const ids = ITEM_IDS;
@@ -1033,6 +1093,8 @@ function openMenu(tab = 'status') {
     },
     onTestSe: () => audio.playSE('heartPop'),
     resistanceOf: (attr) => combat.eco.resistanceOf(attr),
+    attackMul: () => combat.eco.attackMul(),
+    densityExpMul: () => combat.densityExpMul(),
     canUseItem: (id) => combat.eco.canUseItem(id) && timeMode.mode === 'TURN' && !titleActive,
     useItem: (id) => {
       if (titleActive || timeMode.mode !== 'TURN') return { ok: false, message: '冒険の最中にだけ使える' };
@@ -1545,6 +1607,47 @@ function drawBindFormation(g) {
 }
 
 // 吸われた経験値の行き先：あなたからたくさん吸った子ほど、足元のオーラが濃い
+// 経験値の濃さが、主人公の見た目に出る（ui/densityAura.js）
+function drawHeroDensityAura(g) {
+  if (titleActive) return;
+  const hero = exploration.hero;
+  if (!hero) return;
+  const bx = combat.body(hero).x;
+  const feet = battleFx.toScreen(bx, hero.ty * B.tile.size + B.tile.size - 4);
+  const head = battleFx.toScreen(bx, combat.head(hero).y);
+  drawDensityAura(g, { x: feet.x, feetY: feet.y, headY: head.y, density: combat.expDensity(), time: clock.time, B });
+}
+
+// 濃いとき（ヤバい段階から）：主人公がつぶやき、近くの子が匂いに気づいて寄ってくる
+const densityMood = { murmurT: 4, sniffT: 3 };
+const DENSITY_MURMURS = ['（濃くなりすぎてる……次に捕まったら……）', '（体の奥が、どろっとして……熱い……）', '（だめ……今、捕まったら、ぜんぶ……）', '（匂い、きっと漏れてる……）'];
+const DENSITY_SNIFFS = ['くんくん……♡ すっごく濃い匂い', 'あっちから、どろっどろの匂いがする♡', 'ねえ、そんなに濃くして……誘ってるの？♡', 'いま捕まえたら、すっごいことになりそ♡'];
+function updateDensityMood(dt) {
+  if (titleActive || clock.paused || combat.defeated) return;
+  const A = B.densityAura;
+  const tier = densityTierOf(combat.expDensity(), B);
+  if (tier < A.dangerTier || combat.bound) return;
+  const hero = exploration.hero;
+  densityMood.murmurT -= dt;
+  if (densityMood.murmurT <= 0) {
+    densityMood.murmurT = A.murmurEverySec;
+    const hb = combat.body(hero);
+    combat.fx({ type: 'callout', x: hb.x, y: combat.head(hero).y - 70, text: DENSITY_MURMURS[Math.floor(Math.random() * DENSITY_MURMURS.length)], color: '#ff8fc4', size: 17, life: 2.2, rise: 6 });
+  }
+  densityMood.sniffT -= dt;
+  if (densityMood.sniffT <= 0) {
+    densityMood.sniffT = A.sniffEverySec;
+    const near = exploration.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && exploration.map.isVisible(u.tx, u.ty)
+      && Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty)) <= A.sniffRange);
+    const u = near[Math.floor(Math.random() * near.length)];
+    if (u) {
+      u.lured = true;   // 匂いをたどって、寄ってくる
+      combat.speak(u, DENSITY_SNIFFS[Math.floor(Math.random() * DENSITY_SNIFFS.length)]);
+      combat.emit('log', 'densityMurmur', { name: u.name });
+    }
+  }
+}
+
 function drawDrainAuras(g) {
   const tiers = B.drainedBy.tiers;
   const drained = save.persistent.drainedBy ?? {};
@@ -1941,6 +2044,74 @@ function drawGazeRing(g, unit) {
 
 
 // ずるっこ悪魔ちゃんの罠：足元に、脈打つハートの魔法陣（見えているマスだけ）
+// 特別な階のマス：カジノのルーレット（金の輪と、回る星）・必殺技の印（金のハート）
+function drawSpecialTiles(g) {
+  const tiles = exploration.specialTiles ?? [];
+  if (!tiles.length) return;
+  const T = B.tile.size;
+  const t = clock.time;
+  g.save();
+  for (const tile of tiles) {
+    if (!exploration.map.explored[tile.y * exploration.map.w + tile.x]) continue;
+    const p = battleFx.toScreen(tile.x * T + T / 2, tile.y * T + T - 10);
+    const pulse = 0.55 + 0.45 * Math.sin(t * 4 + tile.x);
+    const color = tile.kind === 'roulette' ? '#ffd36b' : '#ffcf4f';
+    g.save();
+    g.translate(p.x, p.y);
+    g.scale(1, 0.42);
+    g.globalAlpha = exploration.map.isVisible(tile.x, tile.y) ? 0.5 + 0.35 * pulse : 0.3;
+    g.strokeStyle = color;
+    g.lineWidth = 3;
+    g.shadowColor = color;
+    g.shadowBlur = 12;
+    g.beginPath();
+    g.arc(0, 0, 24, 0, Math.PI * 2);
+    g.stroke();
+    if (tile.kind === 'roulette') {
+      g.rotate(t * 2);
+      for (let i = 0; i < 8; i++) {
+        g.fillStyle = i % 2 ? '#ff4fa3' : '#ffd36b';
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.arc(0, 0, 18, (i / 8) * Math.PI * 2, ((i + 1) / 8) * Math.PI * 2);
+        g.closePath();
+        g.globalAlpha *= 0.9;
+        g.fill();
+      }
+    } else {
+      g.setLineDash([6, 4]);
+      g.lineDashOffset = -t * 20;
+      g.beginPath();
+      g.arc(0, 0, 30, 0, Math.PI * 2);
+      g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = color;
+      g.font = 'bold 22px sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('♥', 0, 0);
+    }
+    g.restore();
+  }
+  g.restore();
+}
+
+// 暗闇の階：主人公のまわりだけ見える
+function drawDarkness(g) {
+  if (titleActive || exploration.map?.theme?.id !== 'darkness') return;
+  const hero = exploration.hero;
+  const T = B.tile.size;
+  const c = battleFx.toScreen(combat.body(hero).x, hero.ty * T + T / 2);
+  const r = B.floorThemes.themes.darkness.fovRadius * T;
+  const grad = g.createRadialGradient(c.x, c.y, r * 0.55, c.x, c.y, r * 1.5);
+  grad.addColorStop(0, 'rgba(8, 0, 14, 0)');
+  grad.addColorStop(1, 'rgba(8, 0, 14, 0.92)');
+  g.save();
+  g.fillStyle = grad;
+  g.fillRect(0, 0, B.render.logicalWidth, B.render.logicalHeight);
+  g.restore();
+}
+
 function drawTraps(g) {
   const traps = exploration.traps ?? [];
   if (!traps.length) return;
@@ -2114,11 +2285,15 @@ function drawHallMist(g) {
 const statusHud = { hits: [], debuffHits: [], k: 1, debuffTop: 24 };
 function render() {
   const { gPixel, gHires } = beginFrame(layers, B);
+  // 魔法の矢のボタンは、覚えているときだけ出す
+  const magicBtn = mouseHud?.buttons?.magic;
+  if (magicBtn) magicBtn.style.display = magicOf(save, B) ? '' : 'none';
   dungeonView.draw(gPixel, exploration, battleFx.offset);
   battleFx.drawTint(gHires);
   crest.drawVignette(gHires);
   drawHallMist(gHires);
   drawTraps(gHires);
+  drawSpecialTiles(gHires);
   flashbackFx.drawArt(gHires);
   drainFx.drawEdge(gHires);
   drawEnemyLabels(gHires, dungeonView, save.persistent, B, clock.time);
@@ -2131,7 +2306,8 @@ function render() {
     withHudScale(gHires, hk, B.render.logicalWidth - 16, debuffTop, () => statusHud.debuffHits = drawDebuffPanel(gHires, save.persistent, B, {
       time: clock.time,
       top: debuffTop,
-      animate: save.settings.flashback !== 'reduced'
+      animate: save.settings.flashback !== 'reduced',
+      active: titleActive ? null : combat.activeDebuffIds()   // 発動中の永続デバフは光る
     }));
     // 右下の状態欄（蓄積デバフの進み・バフ）も、同じく後ろ。アイコンで、永続デバフの欄の幅まで
     statusHud.k = hk;
@@ -2156,6 +2332,8 @@ function render() {
   if (rubGaze) drawRubGazeVeil(gHires, rubGaze.k);
   drawNpcLabels(gHires);
   drawDrainAuras(gHires);
+  drawHeroDensityAura(gHires);
+  drawDarkness(gHires);
   drawAttackTiles(gHires);
   drawPointerTile(gHires);
   charmTouch.draw(gHires, (u) => combat.theme(u), (attr) => ATTRS[attr]?.label ?? '', B.ui.fontFamily);
@@ -2174,6 +2352,7 @@ function render() {
   withHudScale(gHires, hudK, 16, 104, () => drawPartyPanel(gHires, exploration, B));
   densityGauge.update(clock.realDtSec, combat.expDensity());
   withHudScale(gHires, hudK, 16, 236, () => densityGauge.draw(gHires, { x: 16, y: 236, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily }));
+  if (!titleActive) withHudScale(gHires, hudK, 16, 236, () => drawDensityDanger(gHires, { width: B.render.logicalWidth, height: B.render.logicalHeight, density: combat.expDensity(), time: clock.time, B, gaugeX: 16, gaugeY: 236 + 160, font: B.ui.fontFamily, bound: Boolean(combat.bound) }));
   crest.draw(gHires, B.ui.fontFamily);
   skillHud.drawBanner(gHires);
   drawTurnBanner(gHires);
@@ -2271,12 +2450,13 @@ function loop(nowMs) {
   flashbackFx.update(dt);
   drainFx.update(dt);
   heartbeat.update(dt, {
-    mpRatio: heroMpRatio(),
+    mpRatio: densityTierOf(combat.expDensity(), B) >= B.densityAura.dangerTier ? Math.min(heroMpRatio(), 0.2) : heroMpRatio(),   // 濃い（ヤバい）ときも、心音が鳴る
     climax: combat.climax.isClimax(),
     enabled: save.settings.lowMpHeartbeat !== false && combat.hs.hp > 0 && !combat.defeated
   });
   boundCharm.update(dt);
   levelHud.update(dt, combat.hs);
+  updateDensityMood(dt);
   crest.update(dt);
   recapView.update(clock.realDtSec);
   heartFx.update(dt);

@@ -65,6 +65,7 @@ export const bindMethods = {
     this.bound.wall = this.wallBindInfo();   // 壁際：囲める子は少ないぶん、ひとりひとりが強く吸う
     this.addBoundBinder(e, skillId, false);
     this.announceWallBind(e);
+    this.densityBindWarn(e);   // 濃いまま捕まった：宣言される
     recordSkillSeen(this.p, e.speciesId, skillId);
     this.bound.surrenderRate = Math.min(1, this.bound.surrenderRate + startSurrenderFor(this.p, e.speciesId, this.B) + perkAdd(this.p, e.speciesId, 'meltHeart'));
     this.bound.requiredClicks = this.getRequiredClicks();
@@ -82,6 +83,7 @@ export const bindMethods = {
     this.emit('boundStart', { binder: e, skillId, isBackBind });
     // 気配を感じ取って集まっていた子が、そろって加わる（連携）
     if (e.sensing === 'pack') this.later(0.5, () => this.packJoin(e));
+    if (!this.bound) return;   // 始まった直後に終わった（吸い尽くされて倒れた など）
     if (this.requestFlashback('bind', e, SKILL_DEFS[skillId]?.attr ?? this.attrOf(e.speciesId), isBackBind ? `${skillId}:back:${this.exp.turnCount}` : skillId)) {
       // クリティカル：この拘束は、深く吸われる（絶頂中も）
       this.bound.critical = true;
@@ -253,7 +255,7 @@ export const bindMethods = {
     const bound = this.bound;
     const binders = bound.binders;
     const first = binders[0];
-    const res = this.eco.resistanceOf(first.attr);
+    const res = this.eco.resistanceOf(first.attr, { forEscape: true });
     const softness = bindersSoftness(
       binders.map(({ unit, attr }) => ({ raceId: unit.speciesId, attr })),
       this.B,
@@ -355,6 +357,8 @@ export const bindMethods = {
     // 絶頂が近い：経験値を凝縮させるために焦らす（combatScent.js）
     this.updateEdge(dtSec);
     this.updateTeachBind(dtSec);   // 先輩が後輩に、吸い方を教える
+    this.updateComboBind(dtSec);   // 組み合わせ技の連携拘束：「せーの♡」で二人そろって吸う
+    if (!this.bound) return;
     if (this.climax.isClimax()) {
       this.climaxPulses(dtSec);
       return;
@@ -491,6 +495,7 @@ export const bindMethods = {
   gainDrainExperience(enemy, amount, { shared = false } = {}) {
     if (this.exhausted && !this.defeated && enemy) this.exhaustDefeat(enemy);
     if (!(amount > 0)) return;
+    if (!shared) this.fireDrainDebuffs(enemy);   // 吸われた瞬間：その子の永続デバフが光る
     // この拘束で、それぞれの子が吸い取った量（おかわりの誘いで見せびらかす）
     if (!shared && this.bound?.binders.some((b) => b.unit === enemy)) {
       this.bound.taken ??= new Map();

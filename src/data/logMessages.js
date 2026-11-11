@@ -687,9 +687,65 @@ export const LOG_KINDS = {
     mark: '◇', color: 'white', importance: 'minor', se: null,
     text: '{a}と{b}のこすり合わせを止めた'
   },
+  densityBound: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '「{label}」まで濃くなった経験値を、{name}に捕まえられた……（濃さ {density}）'
+  },
+  densityMurmur: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: '{name}が、濃い経験値の匂いに気づいた……'
+  },
+  floorTheme: {
+    mark: '◆', color: 'gold', importance: 'major', se: null,
+    text: '特別な階「{name}」……{desc}'
+  },
+  floorResistDrop: {
+    mark: '▼', color: 'pink', importance: 'minor', se: null,
+    text: 'この階では、{attr}の耐性が {n} 下がっている……'
+  },
+  floorResistRecover: {
+    mark: '◆', color: 'gold', importance: 'major', se: null,
+    text: '{attr}の階を抜けた。{attr}の耐性が {n} 戻った'
+  },
+  floorEdgeRelief: {
+    mark: '◆', color: 'gold', importance: 'major', se: null,
+    text: '寸止めの回廊を抜けた。焦らさせ癖が浅くなった（{stage}段）'
+  },
+  floorMarkRp: {
+    mark: '◆', color: 'gold', importance: 'major', se: null,
+    text: '必殺技の印を踏んだぶん、雪辱ポイント +{n}'
+  },
+  floorLureMark: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '印を踏んだ……{name}が駆け寄ってくる'
+  },
+  casinoSpin: {
+    mark: '◆', color: 'gold', importance: 'minor', se: null,
+    text: 'ルーレット：{text}'
+  },
+  comboCodex: {
+    mark: '★', color: 'gold', importance: 'major', se: null,
+    text: '組み合わせ技の試練：「{name}」の二人を倒した{first}。雪辱ポイント +{rp}'
+  },
+  dojoTeach: {
+    mark: '♡', color: 'gold', importance: 'minor', se: null,
+    text: '{senior}に教わって、{junior}が強くなった（Lv{level}）'
+  },
+  darkSmell: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: '暗闇の中で、{name}が濃い匂いに気づいた……'
+  },
+  lureCombo: {
+    mark: '♥', color: 'gold', importance: 'major', se: null,
+    text: '自分から、{a}と{b}の間に飛び込んでしまった……'
+  },
+  comboFinish: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '「{skill}」で、二人がかりで搾られた……（MP -{mp}・経験値 -{exp}・濃さ +{density}）'
+  },
   uniteAttack: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
-    text: '{a}と{b}のユナイト攻撃「{skill}」！'
+    text: '{a}と{b}の{label}「{skill}」！'
   },
   climaxStartDrain: {
     mark: '♥', color: 'purple', importance: 'major', se: null,
@@ -718,6 +774,55 @@ export const LOG_KINDS = {
   priestBuff: {
     mark: '◇', color: 'cyan', importance: 'minor', se: 'learn',
     text: '{ally}の加護！「{buff}」（{turns}ターン）'
+  },
+  // ---- 追加キャラ・第3弾 ----
+  thiefSteal: {
+    mark: '◆', color: 'gold', importance: 'minor', se: null,
+    text: '{name}に、雪辱ポイントを {amount} 盗まれた…（盗まれた分 {loot}）'
+  },
+  thiefReturn: {
+    mark: '◆', color: 'gold', importance: 'major', se: null,
+    text: '{name}を倒して、雪辱ポイントを {amount} 取り返した！'
+  },
+  nurseHeal: {
+    mark: '＋', color: 'cyan', importance: 'minor', se: null,
+    text: '{name}の治療で、MP が {amount} 回復した…（このあと、吸われる）'
+  },
+  apprenticeUp: {
+    mark: '▲', color: 'gold', importance: 'major', se: null,
+    text: '{name}は自信をつけた…（{label}）'
+  },
+  apprenticeDown: {
+    mark: '▽', color: 'pink', importance: 'minor', se: null,
+    text: '{name}は、少し自信をなくした…'
+  },
+  runSkillOffer: {
+    mark: '★', color: 'gold', importance: 'major', se: null,
+    text: '敵を {kills} 体倒した！ この冒険だけの技能を選べる'
+  },
+  runSkillGet: {
+    mark: '★', color: 'gold', importance: 'major', se: null,
+    text: '技能「{name}」を身につけた（{stack}）'
+  },
+  runSkillSkip: {
+    mark: '・', color: 'white', importance: 'minor', se: null,
+    text: '技能は選ばなかった'
+  },
+  runSkillRestore: {
+    mark: '↺', color: 'gold', importance: 'major', se: null,
+    text: 'レベルと経験値が、入ったときの状態（Lv{level}）に戻った'
+  },
+  heroMagic: {
+    mark: '✦', color: 'cyan', importance: 'minor', se: null,
+    text: '魔法の矢！ {name}に {dmg} ダメージ（MP -{mp}）'
+  },
+  flowerScent: {
+    mark: '✿', color: 'pink', importance: 'minor', se: null,
+    text: '花畑の甘い香り……MP +{mp}・濃さ +{density}（香りに気づいた子 {lured}）'
+  },
+  apprenticeFumble: {
+    mark: '・', color: 'pink', importance: 'minor', se: null,
+    text: '{name}は、技を失敗した'
   }
 };
 

@@ -22,6 +22,15 @@ export function markDebuffDeepen(id, time) {
   deepened.set(id, time);
 }
 
+// その瞬間に効いた（吸われた瞬間など）：一瞬強く光る。続けて効いているあいだは、光りっぱなし
+const FIRE_SEC = 0.9;
+const fired = new Map();   // デバフID → 効いた時刻（clock.time）
+export function markDebuffFire(id, time) {
+  const last = fired.get(id);
+  if (last != null && time - last < 0.35) return;   // 毎フレーム来ても、光り直すのは少し間をあけて
+  fired.set(id, time);
+}
+
 function parseHex(hex) {
   const n = Number.parseInt(hex.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
@@ -167,11 +176,14 @@ function drawHeartOutline(g, x, y, size, color) {
 
 // 軽いものは枠だけが透けて見え、重くなるほどピンクが濃くなり、縁から色がにじみ出す
 // 永続デバフ1つ：小さな四角いアイコン。重いほど濃い紅のゼリー。名前の1文字目と、段階のハート（下に小さく）
-function drawDebuffIcon(g, item, x, y, size, index, font, time, animate) {
+function drawDebuffIcon(g, item, x, y, size, index, font, time, animate, active = false) {
   const w = size;
   const h = size;
   const s = item.strength;
   const t = animate ? time : 0;
+  const fireAt = fired.get(item.id);
+  const fireK = fireAt != null && time - fireAt >= 0 && time - fireAt <= FIRE_SEC ? 1 - (time - fireAt) / FIRE_SEC : 0;
+  if (fireAt != null && time - fireAt > FIRE_SEC) fired.delete(item.id);
   const ease = s * s * (3 - 2 * s);
   const since = deepened.has(item.id) ? time - deepened.get(item.id) : Infinity;
   if (since > DEEPEN_SEC) deepened.delete(item.id);
@@ -212,6 +224,35 @@ function drawDebuffIcon(g, item, x, y, size, index, font, time, animate) {
     drawHeart(g, x + w * 0.75, y - ph * 10, 5 + 2 * (1 - ph), '#ffb3d9');
     g.restore();
   }
+  // 発動中：ピンクの光がゆっくり脈打つ（ずっと）。効いた瞬間：白く強く光り、輪が広がる
+  if (active || fireK > 0) {
+    const pulse = 0.5 + 0.5 * Math.sin(time * 6 + index);
+    const k = Math.max(active ? 0.55 + 0.45 * pulse : 0, fireK);
+    g.save();
+    g.shadowColor = fireK > 0.5 ? '#ffffff' : '#ff4fb0';
+    g.shadowBlur = 10 + 16 * k;
+    g.globalAlpha = 0.5 + 0.5 * k;
+    g.fillStyle = 'rgba(255, 79, 176, 0.35)';
+    roundedRect(g, x - 3, y - 3, w + 6, h + 6, 8);
+    g.fill();
+    g.lineWidth = 2 + 1.5 * k;
+    g.strokeStyle = fireK > 0 ? mixHex('#ff4fb0', '#ffffff', fireK) : '#ff7ac8';
+    roundedRect(g, x - 2, y - 2, w + 4, h + 4, 8);
+    g.stroke();
+    g.restore();
+    if (fireK > 0) {
+      g.save();
+      g.globalAlpha = 0.9 * fireK;
+      g.strokeStyle = '#ffe3f2';
+      g.shadowColor = '#ff2d86';
+      g.shadowBlur = 12;
+      g.lineWidth = 2;
+      const grow = 2 + 14 * (1 - fireK);
+      roundedRect(g, x - grow, y - grow, w + grow * 2, h + grow * 2, 9);
+      g.stroke();
+      g.restore();
+    }
+  }
   // 本体
   const top = item.final ? '#c2006b' : mixHex('#ff9cd0', '#e0007a', ease);
   const bottom = item.final ? '#3d0024' : mixHex('#ff7ab8', '#7a0040', ease);
@@ -250,6 +291,13 @@ function drawDebuffIcon(g, item, x, y, size, index, font, time, animate) {
   g.strokeStyle = item.final ? '#ffd696' : mixHex('#ffc2e0', '#ff2d8f', ease);
   roundedRect(g, x, y, w, h, 6);
   g.stroke();
+  // 効いた瞬間の照り
+  if (fireK > 0) {
+    g.globalAlpha = 0.45 * fireK;
+    g.fillStyle = '#ffe3f2';
+    roundedRect(g, x, y, w, h, 6);
+    g.fill();
+  }
   // 深まった瞬間の白い照り
   if (hit !== null && since < 0.6) {
     g.globalAlpha = 0.55 * (1 - since / 0.6);
@@ -291,7 +339,7 @@ function drawDebuffIcon(g, item, x, y, size, index, font, time, animate) {
  * 永続デバフの欄（右上）。アイコンで並べる。数に上限なし（多ければ下へ行を足す）
  * @returns {{x:number,y:number,w:number,h:number,item:object}[]} カーソルの当たり判定
  */
-export function drawDebuffPanel(g, persistent, B, { top = 24, time = 0, animate = true } = {}) {
+export function drawDebuffPanel(g, persistent, B, { top = 24, time = 0, animate = true, active = null } = {}) {
   const hits = [];
   const items = collectDebuffs(persistent, B);
   if (items.length === 0) return hits;
@@ -306,7 +354,7 @@ export function drawDebuffPanel(g, persistent, B, { top = 24, time = 0, animate 
     const x = right - size - col * (size + gap);
     const y = top + row * (size + gap);
     hits.push({ x, y, w: size, h: size, item });
-    drawDebuffIcon(g, item, x, y, size, index, font, time, animate);
+    drawDebuffIcon(g, item, x, y, size, index, font, time, animate, Boolean(active?.has(item.id)));
   });
   return hits;
 }

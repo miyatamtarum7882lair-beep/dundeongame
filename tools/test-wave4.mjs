@@ -139,7 +139,7 @@ const use = (s, i, skill, ctx = {}) => { withRandom(0.99, () => s.combat.useSkil
 
 // 連携攻撃：同じまとまりは専用技（絆が無くても起きる）
 {
-  const s = setup([['blondeMaid', 6, 5], ['sweetCatMaid', 5, 6]]);
+  const s = setup([['blondeMaid', 6, 5], ['assertiveMaid', 5, 6]]);   // 固有の組み合わせ技を持たない二人
   assert.equal(s.combat.uniteType(s.enemies[0], s.enemies[1]).effect, 'chorus');
   withRandom(0.01, () => s.combat.enemyDecide(s.enemies[0], { dist: 1, sees: true }));
   assert.ok(s.logs.some((l) => l.kind === 'uniteAttack' && l.skill === 'メイド隊の総力ご奉仕'));

@@ -12,6 +12,7 @@ import { WAVE3_DIALOGUE } from './enemyDialogueWave3.js';
 import { WAVE4_DIALOGUE } from './enemyDialogueWave4.js';
 import { WAVE5_DIALOGUE } from './enemyDialogueWave5.js';
 import { WAVE6_DIALOGUE } from './enemyDialogueWave6.js';
+import { WAVE7_DIALOGUE } from './enemyDialogueWave7.js';
 
 export const ENEMY_DIALOGUE = {
   ...WAVE1_DIALOGUE,
@@ -20,6 +21,7 @@ export const ENEMY_DIALOGUE = {
   ...WAVE4_DIALOGUE,
   ...WAVE5_DIALOGUE,
   ...WAVE6_DIALOGUE,
+  ...WAVE7_DIALOGUE,
   // 一人称：あたし／呼び方：ザコくん／生意気で軽快、挑発が多い
   kitten: {
     choice: {
@@ -229,7 +231,18 @@ export const CLIMAX_VOICE = {
   odoriko: 'びゅ……♡',
   teisatu: 'びゅー……♡ 押収です',
   tia: 'びゅーっ♡ あはっ',
-  yellowHip: 'びゅ～……♡ 受領です'
+  yellowHip: 'びゅ～……♡ おしりで、出ちゃいましたね',
+  silverBob: 'びゅ……♡ こくん、いただきました',
+  whipDemoness: 'びゅー……♡ よく我慢したわね',
+  fangTwintail: 'びゅーっ♡ あはっ、ざこ～',
+  mercenary: 'びゅー♡ 戦利品～',
+  backlessBeauty: 'びゅ……♡ ……出たね',
+  succubusNun: 'びゅ～……♡ 主よ、お受けします',
+  heartEyeDevil: 'びゅ～っ♡ おっぱいで出たね',
+  nurse: 'びゅー♡ 採取完了です',
+  latexGal: 'びゅ～……♡ ウケる',
+  bedroomDevil: 'びゅ……♡ で、できました……！',
+  roseMaid: 'びゅ～……♡ お受けいたしました'
 };
 
 export function climaxVoiceFor(speciesId) {

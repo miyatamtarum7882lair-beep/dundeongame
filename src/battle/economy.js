@@ -15,6 +15,8 @@ import { corruptionState } from '../data/corruption.js';
 import { applyDreamToRun } from './dream.js';
 import { perkMul } from './enemyPerks.js';
 import { hasBlessing, fallRpMul } from '../data/fallBlessings.js';
+import { shiftCorruption } from '../data/corruption.js';
+import { expGainMul, resistBonus } from './heroBonus.js';
 
 export function ensureEconomy(p) {
   p.equipment ??= {};
@@ -48,9 +50,12 @@ export class Economy {
   get run() { return this.combat.save.currentRun; }
 
   // ---- 耐性（基本値 + 装備 + 拠点）----
-  resistanceOf(attr) {
+  // forEscape：脱出のクリック数に使うとき（特別な階の耐性ダウンは入れない）
+  resistanceOf(attr, { forEscape = false } = {}) {
     const p = this.p;
     let v = p.resistances[attr] ?? 0;
+    if (!forEscape) v -= this.combat.floorResistDrop?.(attr) ?? 0;   // ○の階
+    if (!forEscape) v += resistBonus(this.combat.save, this.B);   // 技能「心の盾」（脱出のクリック数には入れない）
     const item = p.equipment.slots[attr];
     if (item?.kind === 'gear' && item.dur > 0) v += item.resist;
     if (item?.kind === 'gift') v -= this.B.gifts.resistDownPerLevel * item.level;
@@ -118,7 +123,7 @@ export class Economy {
 
   expRewardMul() {
     const perfume = (this.run.perfumeTurns ?? 0) > 0 ? this.B.economy.perfumeExpMul : 1;
-    return perfume * (1 + this.B.gifts.expBonusPerLevel * this.allGiftLevel());
+    return perfume * (1 + this.B.gifts.expBonusPerLevel * this.allGiftLevel()) * expGainMul(this.combat.save, this.B);   // 経験の心得・技能「経験の糧」
   }
 
   // 盗む技が当たった：お金と、ときどきアイテムを盗まれる
@@ -270,6 +275,18 @@ export class Economy {
       c.handleEvents(c.conditions.addStatus('feinted', 3), e, null);
       c.fx({ type: 'cloud', delay: 0.9, from: c.body(e), to: hb, colors: ['#ff9fd0', '#ffd6ec', th.main], count: 20, r: [30, 90], life: 1.8, spread: 110, lift: 20 });
       return { text: '誘惑の香水を、その子自身に振りかけられた。この階の敵がみんな寄ってくる', callout: '（みんなの匂いが、混ざって……♡）', line: 'しゅっ♡ ふふ、これでみーんな、あなたのところに集まってくるよ？ 楽しみだね♡' };
+    }
+    if (id === 'fallNectar') {
+      // 堕落の蜜：口移しで飲まされる
+      const d = shiftCorruption(this.p, this.B.fallItems.nectarPts);
+      c.handleEvents(c.conditions.addStatus('charmed', 1), e, null);
+      gainCond(condId, 1.5, e);
+      return { text: `堕落の蜜を、口移しで飲まされた（堕ち度 +${d}）`, callout: '（甘い……とろとろが、喉の奥まで……♡）', line: 'んー……ちゅ♡ ほら、ぜんぶ飲んで？ もっと、こっちに堕ちておいで♡' };
+    }
+    if (id === 'purityWater') {
+      // 清めの聖水：目の前で捨てられる
+      gainCond(condId, 1, e);
+      return { text: '清めの聖水を、目の前で地面にこぼされた', callout: '（ああ……清めの水が……）', line: 'こんなの要らないよね？ ……ほら、ぜーんぶこぼしちゃった♡' };
     }
     // 身代わりのお守り：キスで穢されて、砕かれる
     c.later(1.1, () => c.gainDrainExperience(e, S.amuletExp));
@@ -431,6 +448,18 @@ export class Economy {
       hs.mp += n;
       c.fx({ type: 'damage', x: hb.x, y: hy - 20, text: `MP +${n}`, style: 'heal' });
       message = `MP が ${n} 回復した`;
+    } else if (id === 'fallNectar') {
+      const F = this.B.fallItems;
+      const d = shiftCorruption(this.p, F.nectarPts);
+      const n = Math.min(hs.maxMp - hs.mp, Math.round(hs.maxMp * F.nectarMp));
+      hs.mp += n;
+      c.fx({ type: 'damage', x: hb.x, y: hy - 20, text: `MP +${n}`, style: 'heal' });
+      c.fx({ type: 'wash', color: '#ff4fa3', alpha: 0.3, mode: 'full', life: 1.2 });
+      message = `甘い……体の奥まで、とろけていく（堕ち度 +${d}）`;
+    } else if (id === 'purityWater') {
+      const d = shiftCorruption(this.p, -this.B.fallItems.purityPts);
+      c.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 90, color: '#9fe3ff', width: 6, alpha: 0.9, life: 0.9 });
+      message = `冷たい水が、甘い熱を洗い流していく（堕ち度 ${d}）`;
     } else if (id === 'lurePerfume') {
       this.run.perfumeTurns = E.perfumeTurns;
       for (const u of c.exp.units) if (u.kind === 'enemy') u.lured = true;
@@ -547,7 +576,31 @@ export class Economy {
     this.run.gold = (this.run.gold ?? 0) + 50 * (u.startGold ?? 0);   // 所持金は引き継ぎ、へそくりを足す
     const amulets = u.amulet ?? 0;
     if ((p.consumables.charmAmulet ?? 0) < amulets) p.consumables.charmAmulet = amulets;
+    const vials = u.startVial ?? 0;   // 小瓶の持ち込み
+    if ((p.consumables.manaVial ?? 0) < vials) p.consumables.manaVial = vials;
+    this.applyBaseStats();
     applyDreamToRun(p, this.run);   // 敗北後の夢で選んだこと
+  }
+
+  /**
+   * 拠点の強化（魔力の器・体力の器）を、主人公の最大MP・最大HPに反映する。何度呼んでも二重には増えない
+   * （hero.upMp・upHp に、反映済みの量を覚えておく）
+   */
+  applyBaseStats() {
+    const hero = this.run.hero;
+    if (!hero) return;
+    const u = this.p.baseUpgrades ?? {};
+    const V = this.B.baseUpgradeValues;
+    const mp = V.maxMp * (u.maxMp ?? 0);
+    const hp = V.maxHp * (u.maxHp ?? 0);
+    const dMp = mp - (hero.upMp ?? 0);
+    const dHp = hp - (hero.upHp ?? 0);
+    hero.maxMp = Math.max(1, hero.maxMp + dMp);
+    hero.maxHp = Math.max(1, hero.maxHp + dHp);
+    hero.mp = Math.min(hero.maxMp, hero.mp + Math.max(0, dMp));
+    hero.hp = Math.min(hero.maxHp, hero.hp + Math.max(0, dHp));
+    hero.upMp = mp;
+    hero.upHp = hp;
   }
 
   rpForDefeat(floor, climaxes) {

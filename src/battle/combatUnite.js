@@ -6,6 +6,7 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { partnerReady, uniteTypeFor } from './pairBond.js';
 import { ENEMY_GROUPS, sharedGroup } from '../data/enemyGroups.js';
+import { uniqueComboOf } from '../data/comboSkills.js';
 import { conditionOfRace } from './economy.js';
 import { unitsLevelDrainMul } from './drainLevel.js';
 import { perkMul, perkMulMax } from './enemyPerks.js';
@@ -32,7 +33,7 @@ export const uniteMethods = {
       const me = this.bound.binders.find((b) => b.unit === e);
       me.unite = true;
       partner.unite = true;
-      this.uniteFlourish(partner.unit, e, true);
+      this.comboJoin(partner.unit, e);   // 組み合わせ技（短い連撃のあと、連携拘束）
     }
     return ok;
   },
@@ -74,58 +75,9 @@ export const uniteMethods = {
     return type;
   },
 
-  // 二人同時の攻撃：大きく吸い、二人ぶんの蓄積デバフを進め、種類ごとの効果のあと、二人がかりで拘束する
+  // 二人同時の攻撃：組み合わせ技（combatCombo.js）になった
   uniteAttack(a, b) {
-    const { B, hs } = this;
-    const U = B.unite;
-    this.actedThisTurn = true;
-    a.uniteReadyTurn = this.exp.turnCount + U.cooldownTurns;
-    b.uniteReadyTurn = a.uniteReadyTurn;
-    const type = this.uniteFlourish(a, b);
-    this.emit('log', 'uniteAttack', { a: a.name, b: b.name, skill: type.name });
-    const E = U.effects[type.effect] ?? {};
-    this.later(0.55, () => {
-      if (this.defeated) return;
-      const scale = this.climax.drainScale() * this.buffs.mult('drainTaken') * this.conditions.mult('drainTaken')
-        * (a.bondPower ?? 1) * (b.bondPower ?? 1) * (a.bondPartner === b ? 1 : U.groupPowerMul)
-        * perkMulMax(this.p, [a, b], 'uniteBreath')   // 永続能力：二人の息
-        * unitsLevelDrainMul([a, b], B);   // 敵のレベル
-      const mp = Math.min(this.mpRoom(), Math.round(B.battle.mpDrainBase * U.mpRate * (E.mp ?? 1) * scale));
-      hs.mp -= mp;
-      const res = this.drainHeroExp(U.expRate * (E.exp ?? 1) * scale);
-      const hb = this.body(this.exp.hero);
-      const hy = this.head(this.exp.hero).y;
-      if (mp > 0) this.fx({ type: 'damage', x: hb.x, y: hy - 26, text: `MP -${mp}`, style: 'mp', big: true });
-      if (res.lost > 0) this.fx({ type: 'damage', x: hb.x, y: hy - 56, text: `EXP -${res.lost}`, style: 'exp', big: true });
-      for (const u of [a, b]) {
-        this.gainDrainExperience(u, (mp + res.lost) / 2);
-        const condId = conditionOfRace(u.speciesId);
-        if (condId) this.handleEvents(this.conditions.gain(condId, U.condGain * (E.cond ?? 1), { floorKey: this.floorKey() }), u, null);
-      }
-      this.uniteEffect(type, a, b);
-      if (this.mpSpent()) this.emit('log', 'mpEmpty', {});
-      this.emit('persist');
-    });
-    if (E.noBind) return;
-    // 続けて、二人がかりで拘束する
-    this.later(E.bindDelay ?? 1.2, () => {
-      if (this.defeated || this.bound || this.climax.blocksBinding()) return;
-      if (!this.exp.units.includes(a) || !this.exp.units.includes(b)) return;
-      const bindA = ENEMIES_BY_ID[a.speciesId]?.bindSkills.find((id) => SKILL_DEFS[id]);
-      const bindB = ENEMIES_BY_ID[b.speciesId]?.bindSkills.find((id) => SKILL_DEFS[id]);
-      if (!bindA || !bindB) return;
-      const hero = this.exp.hero;
-      if (chebyshev(b.tx, b.ty, hero.tx, hero.ty) > 1) this.exp.stepToward?.(b);
-      this.startBound(a, bindA, true, { answer: 'unite', drainMul: U.bindDrainMul * (E.bindDrain ?? 1) });
-      if (!this.bound) return;
-      this.bound.binders[0].unite = true;
-      this.bound.surrenderRate = Math.min(1, this.bound.surrenderRate + (E.surrender ?? 0));
-      if (chebyshev(b.tx, b.ty, hero.tx, hero.ty) <= 1 && this.addBoundBinder(b, bindB)) {
-        const me = this.bound.binders.find((x) => x.unit === b);
-        if (me) me.unite = true;
-      }
-      this.refreshBoundRequirement();
-    });
+    return this.comboAttack(a, b);
   },
 
   // 連携攻撃の種類ごとの追加効果
@@ -215,10 +167,13 @@ export const uniteMethods = {
     const hero = this.exp.hero;
     const ok = (p) => p && p !== e && p.hp > 0 && !p.bonding && !(p.stunTurns > 0) && (p.uniteReadyTurn ?? 0) <= this.exp.turnCount
       && chebyshev(p.tx, p.ty, hero.tx, hero.ty) <= U.partnerRange;
+    const fm = this.floorCfg().comboMul ?? 1;   // メイド屋敷・組み合わせ技の試練
     const bonded = partnerReady(e, this.exp.units);
-    if (ok(bonded)) return Math.random() < U.chance ? bonded : null;
+    if (ok(bonded)) return Math.random() < U.chance * fm ? bonded : null;
+    const uniques = this.exp.units.filter((u) => u.kind === 'enemy' && ok(u) && uniqueComboOf(e.speciesId, u.speciesId));
+    if (uniques.length && Math.random() < this.B.combo.uniqueChance * fm) return uniques[Math.floor(Math.random() * uniques.length)];
     const mates = this.exp.units.filter((u) => u.kind === 'enemy' && ok(u) && sharedGroup(e.speciesId, u.speciesId));
-    if (!mates.length || Math.random() >= U.groupChance) return null;
+    if (!mates.length || Math.random() >= U.groupChance * fm) return null;
     return mates[Math.floor(Math.random() * mates.length)];
   },
 };

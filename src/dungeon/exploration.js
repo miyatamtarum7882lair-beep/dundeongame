@@ -18,6 +18,8 @@ import { Unit } from './unit.js';
 import { Camera } from './camera.js';
 import { ACTION_DIRS, DIRS8, canStep, bfsDistances, chebyshev, tileFeet } from './gridMath.js';
 import { fallRpMul } from '../data/fallBlessings.js';
+import { pickFloorTheme, FLOOR_THEMES } from '../data/floorThemes.js';
+import { stageDungeon, stageCfg } from '../data/stages.js';
 
 const ALLY_INFO = {
   priest: { name: '僧侶', color: '#f4f0ff' },
@@ -25,6 +27,11 @@ const ALLY_INFO = {
 };
 
 export class Exploration extends Emitter {
+  // いまのステージの地形・敵の設定（balance.dungeon に stages[id].dungeon を重ねたもの）
+  get dcfg() {
+    return this.map?.dcfg ?? stageDungeon(this.B, this.save.currentRun.stageId);
+  }
+
   constructor(B, save) {
     super();
     this.B = B;
@@ -68,9 +75,13 @@ export class Exploration extends Emitter {
 
     // 回想部屋の模擬戦は、ひと部屋のアリーナ
     const arena = this.arena;
+    // 特別な階（data/floorThemes.js）：ときどき。デバッグで決め打ちもできる
+    let theme = arena ? null : pickFloorTheme(floor, B, Math.random, save.persistent.debugSettings?.floorTheme ?? null);
+    // 草原では、地形を変える特別な階（大広間・回廊）にはならない
+    if (theme && FLOOR_THEMES[theme.id]?.layout && stageDungeon(B, run.stageId).layout === 'meadow') theme = null;
     const gen = arena
       ? generateArena(arena.enemies.length)
-      : generateFloor(run.seed, floor, B, save.persistent.debugSettings?.enemySpawnWeights, run.speciesUsed ?? {});
+      : generateFloor(run.seed, floor, B, save.persistent.debugSettings?.enemySpawnWeights, run.speciesUsed ?? {}, theme, run.stageId ?? null);
     this.map = new FloorMap(gen);
     this.walk = (x, y) => this.map.isWalkable(x, y);
     this.units = [];
@@ -94,7 +105,12 @@ export class Exploration extends Emitter {
     if (arena) {
       gen.enemySpawns.forEach((s, i) => this.spawnEnemy(arena.enemies[i].speciesId, s.x, s.y, arena.enemies[i].level));
     } else {
-      for (const s of gen.enemySpawns) this.spawnEnemy(s.species, s.x, s.y);
+      for (const s of gen.enemySpawns) {
+        const u = this.spawnEnemy(s.species, s.x, s.y);
+        if (!u) continue;
+        if (s.comboId) { u.comboId = s.comboId; u.comboPack = s.pack; }   // 組み合わせ技の試練の二人組
+        if (s.role) { u.dojoRole = s.role; u.dojoPack = s.pack; }         // 道場の先輩と後輩
+      }
       // この冒険で出た種族を覚えておく（次の階で出にくくする）
       run.speciesUsed ??= {};
       for (const s of gen.enemySpawns) run.speciesUsed[s.species] = (run.speciesUsed[s.species] ?? 0) + 1;
@@ -104,6 +120,8 @@ export class Exploration extends Emitter {
       this.combat.eco.onFloorStart();   // 着けている贈り物が疼く
     }
     this.reinforceTurns = 0;
+    this.specialTiles = gen.specialTiles ?? [];   // 特別な階のマス（ルーレット・必殺技の印）
+    this.combat.floorStart(theme);
     this.traps = [];   // ずるっこ悪魔ちゃんの罠 { x, y, species, turns, color }
     // 大広間：桃色の霧が漏れていて、入ると甘い香りで MP が回復する代わりに、敵に囲まれる
     this.halls = (gen.rooms ?? []).filter((r) => r.hall).map((r) => {
@@ -141,7 +159,7 @@ export class Exploration extends Emitter {
     const { B, save } = this;
     const def = ENEMIES_BY_ID[speciesId];
     if (!def) return null;
-    const level = levelOverride ?? enemyLevel(def.id, save.currentRun.floor, save.persistent, B);
+    const level = levelOverride ?? enemyLevel(def.id, save.currentRun.floor, save.persistent, B) + (stageCfg(B, save.currentRun.stageId).enemyLevelAdd ?? 0);   // 先のステージほど強い
     const enemy = this.spawn(
       {
         kind: 'enemy', speciesId: def.id, name: def.name, spriteId: def.id,
@@ -189,7 +207,7 @@ export class Exploration extends Emitter {
   // 大広間の霧に気づく・中に入ると待ち伏せ
   checkHalls() {
     const h = this.hero;
-    const A = this.B.dungeon.ambush;
+    const A = this.dcfg.ambush;
     for (const hall of this.halls ?? []) {
       if (hall.sprung) continue;
       const inside = h.tx >= hall.x + 1 && h.tx < hall.x + hall.w - 1 && h.ty >= hall.y + 1 && h.ty < hall.y + hall.h - 1;
@@ -229,10 +247,42 @@ export class Exploration extends Emitter {
     }
   }
 
+  // 草原の草むら：踏み込むと、まわりの草むらから敵が飛び出してくることがある
+  checkGrassAmbush(x, y) {
+    if (this.arena || !this.map.inTallGrass?.(x, y)) return [];
+    const G = this.B.stages?.[this.map.stageId]?.tallGrass;
+    if (!G?.ambushChance) return [];
+    const turn = this.turnCount ?? 0;
+    if (turn < (this.grassAmbushReadyTurn ?? 0) || this.enemyCount() >= G.ambushMaxEnemies) return [];
+    if (Math.random() >= G.ambushChance) return [];
+    const cells = [];
+    for (let dy = -G.ambushRange; dy <= G.ambushRange; dy++) {
+      for (let dx = -G.ambushRange; dx <= G.ambushRange; dx++) {
+        const cx = x + dx;
+        const cy = y + dy;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 2 || !this.map.inTallGrass(cx, cy) || !this.walk(cx, cy) || this.unitAt(cx, cy) || this.map.isVisible(cx, cy)) continue;
+        cells.push({ x: cx, y: cy });
+      }
+    }
+    if (!cells.length) return [];
+    this.grassAmbushReadyTurn = turn + G.ambushCooldown;
+    const n = Math.min(cells.length, G.ambush.min + Math.floor(Math.random() * (G.ambush.max - G.ambush.min + 1)));
+    const spawned = [];
+    for (let i = 0; i < n; i++) {
+      const c = cells.splice(Math.floor(Math.random() * cells.length), 1)[0];
+      const e = this.spawnEnemy(this.randomSpecies(), c.x, c.y);
+      if (!e) continue;
+      e.lured = true;
+      spawned.push(e);
+    }
+    if (spawned.length) this.emit('grassAmbush', { enemies: spawned });
+    return spawned;
+  }
+
   // 時間がたつと、見えない所から敵が増える
   tickReinforce() {
     if (this.arena) return;
-    const R = this.B.dungeon.reinforce;
+    const R = this.dcfg.reinforce;
     this.reinforceTurns += 1;
     if (this.reinforceTurns < R.everyTurns || this.enemyCount() >= R.maxEnemies) return;
     this.reinforceTurns = 0;
@@ -245,10 +295,10 @@ export class Exploration extends Emitter {
 
   // 拘束されたとき：声を聞きつけた敵が、見えない所から近づいてくる
   callToBind() {
-    const C = this.B.dungeon.bindCall;
+    const C = this.dcfg.bindCall;
     const n = C.min + Math.floor(Math.random() * (C.max - C.min + 1));
     let came = 0;
-    for (let i = 0; i < n && this.enemyCount() < this.B.dungeon.reinforce.maxEnemies; i++) {
+    for (let i = 0; i < n && this.enemyCount() < this.dcfg.reinforce.maxEnemies; i++) {
       const cell = this.hiddenSpawnCell(C.minPathDist, C.maxPathDist);
       const species = this.randomSpecies();
       if (!cell || !species) break;
@@ -310,7 +360,7 @@ export class Exploration extends Emitter {
 
     const on = this.map.tileAt(h.tx, h.ty) === TILE.STAIRS;
     if (on && !this.onStairs) {
-      this.emit('stairs', { isExit: this.save.currentRun.floor >= this.B.dungeon.floorsPerDungeon });
+      this.emit('stairs', { isExit: this.save.currentRun.floor >= this.dcfg.floorsPerDungeon });
     }
     this.onStairs = on;
   }
@@ -341,6 +391,8 @@ export class Exploration extends Emitter {
         this.buffer = { kind: 'wait', age: 0 };
       } else if (ev.action === 'guard') {
         this.buffer = { kind: 'guard', age: 0 };
+      } else if (ev.action === 'magic') {
+        this.buffer = { kind: 'magic', age: 0 };
       } else if (ev.action === 'interact') {
         this.buffer = { kind: 'interact', age: 0 };
       } else if (ev.action === 'weaponSwitch') {
@@ -442,6 +494,7 @@ export class Exploration extends Emitter {
       this.buffer = null;
       if (b.kind === 'wait') return this.doWait();
       if (b.kind === 'guard') return this.doGuard();
+      if (b.kind === 'magic') return this.doMagic();
       if (b.kind === 'interact') return this.doInteract();
       if (b.kind === 'attack') return this.doAttack(b.dx, b.dy);
       const vec = held.dx || held.dy ? held : b;   // 押したままなら、いまの押下状態を優先
@@ -560,6 +613,8 @@ export class Exploration extends Emitter {
       this.combat.triggerTrap(trap);
     }
     this.combat.heroSteppedOn?.(nx, ny);   // 誘いの印に、自分から乗った
+    this.combat.floorStep(nx, ny);   // 特別な階のマス
+    this.checkGrassAmbush(nx, ny);   // 草原：草むらの待ち伏せ
     this.endHeroAction(swapped);
     return true;
   }
@@ -635,6 +690,19 @@ export class Exploration extends Emitter {
   doGuard() {
     this.beginTurn();
     this.combat.heroGuard();
+    this.endHeroAction(null);
+    return true;
+  }
+
+  // 魔法の矢（その冒険だけの技能）。撃てないときは、理由を出してターンを使わない
+  doMagic() {
+    const why = this.combat.magicBlocked();
+    if (why) {
+      this.emit('magicFail', why);
+      return false;
+    }
+    this.beginTurn();
+    this.combat.heroMagic();
     this.endHeroAction(null);
     return true;
   }
@@ -842,7 +910,7 @@ export class Exploration extends Emitter {
   }
 
   actEnemy(e, boundPhase) {
-    const D = this.B.dungeon;
+    const D = this.dcfg;
     const w = this.map.w;
     if (this.combat.bound?.binders.some((b) => b.unit === e) || this.combat.defeated) return;
     // 相方とチャームポイントをこすり合わせている間は、動かない
@@ -858,7 +926,9 @@ export class Exploration extends Emitter {
     // カモ度「いいカモ」：見えていなくても居場所が分かり、すり寄ってくる
     const kamo = !boundPhase && Boolean(this.combat.kamoAware?.(e, pathDist));
     if (kamo) this.combat.kamoNotice(e, seen);
-    const aware = (seen && pathDist >= 0 && pathDist <= D.aggroRange)
+    // 草むらに隠れていると、近くに来るまで気づかれない（草原）
+    const hide = this.map.inTallGrass?.(this.hero.tx, this.hero.ty) ? this.B.stages?.[this.map.stageId]?.tallGrass?.hideAggro : null;
+    const aware = (seen && pathDist >= 0 && pathDist <= (hide != null ? Math.min(hide, D.aggroRange) : D.aggroRange))
       || (e.lured && pathDist >= 0)
       || (boundPhase && pathDist >= 0 && pathDist <= D.bindAggroRange)
       || kamo;
@@ -932,12 +1002,13 @@ export class Exploration extends Emitter {
 
   // ---- 階段 ----
   descend() {
+    this.combat.floorExit();   // 特別な階を抜けたご褒美
     if (this.arena) {
       this.emit('arenaExit', { reason: 'exit' });
       return;
     }
     const run = this.save.currentRun;
-    if (run.floor >= this.B.dungeon.floorsPerDungeon) this.clearDungeon();
+    if (run.floor >= this.dcfg.floorsPerDungeon) this.clearDungeon();
     else this.startFloor(run.floor + 1);
   }
 
@@ -966,6 +1037,11 @@ export class Exploration extends Emitter {
   // ステップ2では、クリア後に最初からやり直す（リザルトや拠点は後のステップ）
   clearDungeon() {
     const p = this.save.persistent;
+    // ステージのクリア回数（次のステージが解放される）
+    const sid = this.save.currentRun.stageId ?? 'dungeon';
+    p.stageClears ??= {};
+    p.stageClears[sid] = (p.stageClears[sid] ?? 0) + 1;
+    this.emit('stageClear', { stageId: sid, count: p.stageClears[sid] });
     onDungeonClear(p, this.B);
     p.clearCount += 1;
     p.runCount += 1;

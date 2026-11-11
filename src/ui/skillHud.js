@@ -77,6 +77,40 @@ export class SkillHud {
     g.restore();
   }
 
+  // 一枚絵の斜めの窓（px：窓の左端）
+  drawPortraitWindow(g, img, px, cy, bandH, a, gold) {
+    const pw = 230;
+    const path = () => {
+      g.beginPath();
+      g.moveTo(px + 40, cy - bandH / 2 - 26);
+      g.lineTo(px + pw + 40, cy - bandH / 2 - 26);
+      g.lineTo(px + pw - 10, cy + bandH / 2 + 26);
+      g.lineTo(px - 10, cy + bandH / 2 + 26);
+      g.closePath();
+    };
+    g.save();
+    path();
+    g.clip();
+    const s = Math.max(pw / img.width, (bandH + 52) / (img.height * 0.42));
+    const iw = img.width * s;
+    const ih = img.height * s;
+    g.globalAlpha = a;
+    g.drawImage(img, px + 15 + pw / 2 - iw / 2, cy - bandH / 2 - 26 - ih * 0.08, iw, ih);
+    const fade = g.createLinearGradient(px, 0, px + pw + 40, 0);
+    fade.addColorStop(0, 'rgba(60, 0, 36, 0)');
+    fade.addColorStop(1, 'rgba(60, 0, 36, 0.55)');
+    g.fillStyle = fade;
+    g.fillRect(px - 20, cy - bandH, pw + 80, bandH * 2);
+    g.restore();
+    g.save();
+    g.globalAlpha = a;
+    g.strokeStyle = gold;
+    g.lineWidth = 2;
+    path();
+    g.stroke();
+    g.restore();
+  }
+
   // 最上位技：画面の上下に黒い帯（映画のように）、斜めに走る金と桃色の帯、その子の一枚絵の切り抜き、
   // 「最上位技」の金の印、照りが流れる大きな技名、舞い上がる光の粒
   drawUltimate(g, b) {
@@ -130,45 +164,13 @@ export class SkillHud {
     g.fillStyle = sheen;
     g.fillRect(-lw / 2, -bandH / 2, lw, bandH);
     g.restore();
-    // その子の一枚絵（左の斜めの窓）
+    // その子の一枚絵（左の斜めの窓）。組み合わせ技は、二人目を右の窓に
     const img = this.portraits.get(b.raceId);
-    if (img) {
-      const pw = 230;
-      const px = 70 - slide * 0.6;
-      g.save();
-      g.beginPath();
-      g.moveTo(px + 40, cy - bandH / 2 - 26);
-      g.lineTo(px + pw + 40, cy - bandH / 2 - 26);
-      g.lineTo(px + pw - 10, cy + bandH / 2 + 26);
-      g.lineTo(px - 10, cy + bandH / 2 + 26);
-      g.closePath();
-      g.clip();
-      const s = Math.max(pw / img.width, (bandH + 52) / (img.height * 0.42));
-      const iw = img.width * s;
-      const ih = img.height * s;
-      g.globalAlpha = a;
-      g.drawImage(img, px + 15 + pw / 2 - iw / 2, cy - bandH / 2 - 26 - ih * 0.08, iw, ih);
-      const fade = g.createLinearGradient(px, 0, px + pw + 40, 0);
-      fade.addColorStop(0, 'rgba(60, 0, 36, 0)');
-      fade.addColorStop(1, 'rgba(60, 0, 36, 0.55)');
-      g.fillStyle = fade;
-      g.fillRect(px - 20, cy - bandH, pw + 80, bandH * 2);
-      g.restore();
-      g.save();
-      g.globalAlpha = a;
-      g.strokeStyle = gold;
-      g.lineWidth = 2;
-      g.beginPath();
-      g.moveTo(px + 40, cy - bandH / 2 - 26);
-      g.lineTo(px + pw + 40, cy - bandH / 2 - 26);
-      g.lineTo(px + pw - 10, cy + bandH / 2 + 26);
-      g.lineTo(px - 10, cy + bandH / 2 + 26);
-      g.closePath();
-      g.stroke();
-      g.restore();
-    }
+    const img2 = b.raceId2 ? this.portraits.get(b.raceId2) : null;
+    if (img) this.drawPortraitWindow(g, img, 70 - slide * 0.6, cy, bandH, a, gold);
+    if (img2) this.drawPortraitWindow(g, img2, lw - 70 - 230 - 40 + slide * 0.6, cy, bandH, a, gold);
     // 「最上位技」の印と、技名
-    const tx = lw / 2 + (img ? 110 : 0) + slide;
+    const tx = lw / 2 + (img && !img2 ? 110 : 0) + slide;
     g.globalAlpha = a;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
