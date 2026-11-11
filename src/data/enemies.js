@@ -73,7 +73,7 @@ export const ENEMIES = [
   { id: 'demonicChinaGirl', name: '魔性のチャイナ娘', attr: 'bust', sourceAttrs: ['bust', 'hand'], rank: 'elite',
     normalSkill: 'devilHand', bindSkills: ['demonicHug'], skills: ['weakSpotFound', 'mysticHandDrain', 'zakoPunish'],
     advancedSkill: 'demonicExpHarvest', choiceSkill: 'weakSpotFound' },
-  { id: 'sakuraEnchantress', name: '桜の妖女', attr: 'hip', rank: 'elite', normalSkill: 'sakuraPush',
+  { id: 'sakuraEnchantress', name: '見返りの妖女', attr: 'hip', rank: 'elite', normalSkill: 'sakuraPush',
     bindSkills: ['sakuraHipHold'], skills: ['sakuraStorm', 'corruptionMark', 'sakuraExpHunt'],
     advancedSkill: 'thousandSakura', choiceSkill: 'sakuraStorm' },
   { id: 'tricksterDevil', name: 'ずるっこ悪魔ちゃん', attr: 'foot', rank: 'elite', normalSkill: 'sneakyKick',

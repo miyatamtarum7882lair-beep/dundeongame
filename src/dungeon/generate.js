@@ -423,7 +423,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
     (c) => !c.start && c.d >= D.enemyMinDistance && !(c.x === stairs.x && c.y === stairs.y) && !toutSpots.some((t) => t.x === c.x && t.y === c.y)
   );
   const perFloor = D.enemiesPerFloor;
-  const deeper = (Math.min(Math.max(1, floor), D.floorsPerDungeon) - 1) * (perFloor.perFloor ?? 0);
+  const deeper = Math.floor((Math.min(Math.max(1, floor), D.floorsPerDungeon) - 1) * (perFloor.perFloor ?? 0));   // perFloor は小数でもよい（0.5 なら 2 階ごとに +1）
   const count = Math.min(ri(perFloor.min + deeper, perFloor.max + deeper), spawnPool.length);
   const enemySpawns = [];
   const species = speciesPicker(floor, B, enemySpawnWeights);

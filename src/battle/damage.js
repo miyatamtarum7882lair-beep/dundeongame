@@ -14,7 +14,15 @@ export function calcDamage(maxHp, rate) {
 
 export function expNeeded(level, B) {
   const E = B.battle.exp;
-  return E.need + E.needPerLevel * (level - 1);
+  return Math.max(1, Math.round(E.need + E.needPerLevel * (level - 1)));
+}
+
+/** 釣り合いの単位（balance.battle.exp.feel）→ 主人公の本物の経験値、の倍率。レベルが高いほど大きい */
+export function expScale(level, B) {
+  const F = B.battle.exp.feel;
+  if (!F) return 1;
+  const feel = Math.max(1, F.need + F.needPerLevel * (Math.max(1, level) - 1));
+  return expNeeded(level, B) / feel;
 }
 
 export function expReward(enemyLevel, B) {

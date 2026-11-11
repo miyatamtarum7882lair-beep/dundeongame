@@ -1,7 +1,10 @@
 import { ENEMIES } from '../data/enemies.js';
 import { saveSchema } from '../data/saveSchema.js';
+import { heroStartLevel } from '../battle/heroBonus.js';
 import { buildInventoryDebug } from './inventoryDebug.js';
 import { resetEnemyData } from '../core/resetEnemyData.js';
+import { resetAllData } from '../core/resetAllData.js';
+import { saveNow, saveCharmPointsNow } from '../core/storage.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { FLOOR_THEMES } from '../data/floorThemes.js';
 import { STAGES, spawnWeightsFor } from '../data/stages.js';
@@ -19,7 +22,10 @@ function ensureDebugOptions(persistent) {
   d.priestCompanion ??= true;
   d.enemySpawnWeights ??= {};
   d.stageSpawnWeights ??= {};   // ステージごとの出現頻度（ステージID → 敵ID → 重み）。あれば、そのステージでは共通の設定より優先
-  d.startLevel ??= 1;
+  // 開始レベル・最大HP/MP の上乗せの上書きは、もう使わない（勇者の力の解放で決める）。前のセーブに残っていたら消す
+  delete d.startLevel;
+  delete d.maxHpBonus;
+  delete d.maxMpBonus;
   d.maxHpBonus ??= 0;
   d.maxMpBonus ??= 0;
   return d;
@@ -140,51 +146,11 @@ export function openTitleDebugPanel({ save, B, onClose }) {
   themeSel.addEventListener('change', () => { options.floorTheme = themeSel.value || null; });
   addRow(floorSec, '毎階この階にする', themeSel);
 
+  // 主人公のレベルは、拠点の強化「勇者の力の解放」で決まる（デバッグで上書きしない）
   const hero = section(panel, '主人公');
-  const baseLevel = run.hero.level;
-  const baseMaxHp = run.hero.maxHp;
-  const baseMaxMp = run.hero.maxMp;
-  const maxHpBonus = 0;
-  const maxMpBonus = 0;
-  const syncStart = () => {
-    options.startLevel = run.hero.level;
-    options.maxHpBonus = run.hero.maxHp - (saveSchema.currentRun.hero.maxHp + (run.hero.level - 1) * B.battle.levelUp.hp);
-    options.maxMpBonus = run.hero.maxMp - (saveSchema.currentRun.hero.maxMp + (run.hero.level - 1) * B.battle.levelUp.mp);
-  };
-  const statOutputs = {};
-  const setLevel = (level) => {
-    const state = run.hero;
-    level = Math.max(1, Math.min(B.debug.heroLevelMax, Math.round(level)));
-    const hpRatio = state.maxHp > 0 ? state.hp / state.maxHp : 1;
-    const mpRatio = state.maxMp > 0 ? state.mp / state.maxMp : 1;
-    const delta = level - baseLevel;
-    state.level = level;
-    state.exp = 0;
-    state.maxHp = Math.min(99999, Math.max(1, baseMaxHp + delta * B.battle.levelUp.hp + maxHpBonus));
-    state.maxMp = Math.min(99999, Math.max(0, baseMaxMp + delta * B.battle.levelUp.mp + maxMpBonus));
-    state.hp = Math.max(1, Math.min(state.maxHp, Math.round(state.maxHp * hpRatio)));
-    state.mp = Math.max(0, Math.min(state.maxMp, Math.round(state.maxMp * mpRatio)));
-    state.hpLevel = Math.max(state.hpLevel ?? 1, level);
-    syncStart();
-    if (statOutputs.maxHp) statOutputs.maxHp.textContent = String(state.maxHp);
-    if (statOutputs.maxMp) statOutputs.maxMp.textContent = String(state.maxMp);
-  };
-  const levelInput = numberControl(run.hero.level, 1, B.debug.heroLevelMax, setLevel);
-  const levelControls = make('div');
-  Object.assign(levelControls.style, { display: 'grid', gridTemplateColumns: '38px 1fr 38px', gap: '6px' });
-  for (const [label, delta] of [['−', -1], ['+', 1]]) {
-    const button = make('button', label);
-    button.type = 'button';
-    button.addEventListener('click', () => {
-      const next = Math.max(1, Math.min(B.debug.heroLevelMax, run.hero.level + delta));
-      levelInput.value = String(next);
-      setLevel(next);
-    });
-    levelControls.append(button);
-    if (delta < 0) levelControls.append(levelInput);
-  }
-  addRow(hero, 'レベル（− / ＋で増減）', levelControls);
-
+  const heroNote = make('p', `冒険に入るときのレベル：Lv${heroStartLevel(save.persistent, B)}（拠点の強化「勇者の力の解放」で調整します。雪辱ポイントは「持ち物」の欄で増やせます）`);
+  Object.assign(heroNote.style, { margin: '0', color: '#cbbbd0', fontSize: '13px' });
+  hero.append(heroNote);
 
   const inventory = section(panel, '持ち物（所持金・アイテム・装備）');
   inventory.append(buildInventoryDebug(save, B, () => {}));
@@ -403,6 +369,74 @@ export function openTitleDebugPanel({ save, B, onClose }) {
   });
   danger.append(resetBtn, result);
   panel.append(danger);
+
+  // ---- 危険な操作：すべてのデータの初期化（敵も勇者も、はじめから）----
+  const wipe = make('section');
+  Object.assign(wipe.style, {
+    marginTop: '18px', padding: '14px', border: '2px dashed #ff3050', borderRadius: '10px', background: 'rgba(110, 6, 24, .45)'
+  });
+  const wipeTitle = make('h3', '⚠ 危険な操作：すべてのデータの初期化');
+  Object.assign(wipeTitle.style, { margin: '0 0 6px', fontSize: '15px', color: '#ff5a75' });
+  const wipeNote = make('p', '敵の成長・記憶と、勇者の進み具合（雪辱ポイント・拠点の強化・永続デバフ・堕ち度・図鑑・クリア記録・持ち物・お金・装備・いまの冒険）をすべて消して、はじめの状態に戻します。設定（音量・キー配置など）とデバッグ設定は残ります。元に戻せません。実行すると、保存して読み込み直します。');
+  Object.assign(wipeNote.style, { margin: '0 0 8px', fontSize: '12px', color: '#f0c8d0', lineHeight: '1.6' });
+  wipe.append(wipeTitle, wipeNote);
+  const wipeCheck = (label) => {
+    const wrap = make('label');
+    Object.assign(wrap.style, { display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px', margin: '4px 0', color: '#f5eafa', cursor: 'pointer' });
+    const box = make('input');
+    box.type = 'checkbox';
+    wrap.append(box, make('span', label));
+    wipe.append(wrap);
+    return box;
+  };
+  const wipeCharm = wipeCheck('チャームポイントの設定（一枚絵のどこが弱点か）も消す');
+  const wipeSep = make('div');
+  Object.assign(wipeSep.style, { borderTop: '1px solid #7a2638', margin: '8px 0' });
+  wipe.append(wipeSep);
+  const wipeOk = wipeCheck('すべてのデータが消え、元に戻せないことを理解した');
+  const wipeBtn = make('button', 'すべてのデータを初期化する');
+  wipeBtn.type = 'button';
+  wipeBtn.disabled = true;
+  Object.assign(wipeBtn.style, {
+    marginTop: '6px', padding: '9px 14px', cursor: 'pointer', color: '#fff', borderRadius: '7px',
+    border: '1px solid #ff5a75', background: '#6a0c20', font: `600 14px ${B.ui.fontFamily}`, opacity: '0.45'
+  });
+  const wipeResult = make('div');
+  Object.assign(wipeResult.style, { marginTop: '8px', fontSize: '12px', color: '#ffb9c6', minHeight: '1em', lineHeight: '1.6' });
+  let wipeArmedUntil = 0;
+  let wipeTimer = 0;
+  const wipeDisarm = () => {
+    wipeArmedUntil = 0;
+    wipeBtn.textContent = 'すべてのデータを初期化する';
+    wipeBtn.style.background = '#6a0c20';
+  };
+  wipeOk.addEventListener('change', () => {
+    wipeBtn.disabled = !wipeOk.checked;
+    wipeBtn.style.opacity = wipeOk.checked ? '1' : '0.45';
+    wipeDisarm();
+  });
+  wipeBtn.addEventListener('click', () => {
+    if (!wipeOk.checked) return;
+    const now = performance.now();
+    if (now > wipeArmedUntil) {
+      // 1回目：確認の状態にする（4秒以内にもう一度押すと実行）
+      wipeArmedUntil = now + 4000;
+      wipeBtn.textContent = 'もう一度押すと、すべて消します（4秒以内）';
+      wipeBtn.style.background = '#b0102e';
+      window.clearTimeout(wipeTimer);
+      wipeTimer = window.setTimeout(wipeDisarm, 4000);
+      return;
+    }
+    window.clearTimeout(wipeTimer);
+    const done = resetAllData(save, { withCharm: wipeCharm.checked });
+    if (wipeCharm.checked) saveCharmPointsNow({});   // 別に取ってある控えも空に（読み込み時に戻ってこないように）
+    saveNow(save);
+    wipeBtn.disabled = true;
+    wipeResult.textContent = `初期化しました：${done.join('・')}。読み込み直します……`;
+    window.setTimeout(() => window.location.reload(), 900);
+  });
+  wipe.append(wipeBtn, wipeResult);
+  panel.append(wipe);
 
   const footer = make('div');
   Object.assign(footer.style, { display: 'flex', gap: '10px', marginTop: '18px' });

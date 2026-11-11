@@ -13,7 +13,7 @@ import { conditionOfRace } from './economy.js';
 import { finisherStyleOf } from '../data/finisherStyles.js';
 import { ATTRS } from '../data/enemies.js';
 import { loseHeroExp } from './expDrain.js';
-import { expNeeded } from './damage.js';
+import { expNeeded, expScale } from './damage.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -323,7 +323,7 @@ export const lureMethods = {
       amount += 1;   // ちょうど n 段下がるところまで
       const res = loseHeroExp(hs, amount, { needFn: (lv) => expNeeded(lv, this.B), levelUp: this.B.battle.levelUp, minLevel: minLv, keepHp: true });
       this.runStats().expLost += res.lost;
-      this.gainDrainExperience(e, res.lost);
+      this.gainDrainExperience(e, res.lost / expScale(hs.level + res.levelsLost, this.B));
       this.emit('heroExpDrained', { amount: res.lost, levelsLost: res.levelsLost, level: hs.level });
       lost = `レベル -${res.levelsLost}`;
       gained = `レベル ${res.levelsLost} 段ぶんの経験値を、自分のものに`;

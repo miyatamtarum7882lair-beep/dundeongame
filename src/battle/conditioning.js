@@ -161,7 +161,7 @@ export class HeroConditions {
     for (const s of run.statuses) {
       const leak = STATUSES[s.id]?.mpLeak;
       if (leak) events.push({ kind: 'statusLeak', id: s.id, rate: leak });
-      // 付いている間、蓄積デバフが増えていく状態（花印など）
+      // 付いている間、蓄積デバフが増えていく状態（後ろ姿の残像など）
       const tick = STATUSES[s.id]?.condTick;
       if (tick) events.push(...this.gain(tick.id, tick.gain));
     }

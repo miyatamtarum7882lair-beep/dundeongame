@@ -13,7 +13,7 @@ export const ENEMY_HINTS = {
   velvetBunny: '広い場所へ誘導し、押し込まれる前に側面へ回る',
   darkSister: 'カウント開始を予備動作で見抜き、中断する',
   powerBunny: '予備動作を見たら横へ回避し、外した隙を突く',
-  sakuraEnchantress: '印を優先して解除し、長期戦を避ける',
+  sakuraEnchantress: '振り向かれたら目をそらす。焼き付いた残像は清めて、長期戦を避ける',
   demonicChinaGirl: '距離を保ち、盗取の予備動作を中断する',
   littleDevilLady: '誘導に乗らず、予備動作で距離を取り直す',
   silverFoxMaid: '漏出を早めに解除し、まとめて回収する技を阻止する',

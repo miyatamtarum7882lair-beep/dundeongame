@@ -8,6 +8,7 @@ export const INTENT_STYLE = {
   finisher: { label: '必殺技', color: '#ffd36b', heart: true },
   combo: { label: '組み合わせ技', color: '#ff4fa3', heart: true },
   comboPartner: { label: '連携待ち', color: '#ff9fd0', heart: true },
+  unite: { label: '連携攻撃', color: '#ff4fa3', heart: true },
   backTease: { label: '後ろを向いて♡', color: '#ff7ac8', heart: true },
   tempt: { label: '誘惑', color: '#ff2d86', heart: true },
   bind: { label: '拘束', color: '#c24dff', heart: true },
@@ -93,14 +94,14 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
     if (it.kind === 'move' && B.intent.hideMove) continue;
     const st = INTENT_STYLE[it.kind];
     if (!st) continue;
-    const big = it.kind === 'bind' || it.kind === 'tempt' || it.kind === 'showOff' || it.kind === 'ultimate' || it.kind === 'mockRub' || it.kind === 'finisher' || it.kind === 'backTease' || it.kind === 'combo' || it.kind === 'comboPartner';
+    const big = it.kind === 'bind' || it.kind === 'tempt' || it.kind === 'showOff' || it.kind === 'ultimate' || it.kind === 'mockRub' || it.kind === 'finisher' || it.kind === 'backTease' || it.kind === 'combo' || it.kind === 'comboPartner' || it.kind === 'unite';
     const pulse = big ? 1 + 0.06 * Math.sin(time * 6 + (o.x % 7)) : 1;
     const k = scale * pulse;
     let sub = nameOf && (it.kind === 'tempt' || it.kind === 'finisher' || it.kind === 'backTease' || it.kind === 'ultimate' || it.kind === 'special' || it.kind === 'ranged' || it.kind === 'bind') ? nameOf(u) : '';
     // 経験値の気配を感じ取っている子（焦らす・集まる）
     if (it.kind === 'backTease') sub = it.volunteered ? '♡ 背中を向けた……後ろから来る' : `背中を向けると強く：${sub}`;
     if (it.kind === 'combo') sub = it.volunteered ? '♡ 二人の間に入った……' : `${it.unique ? '固有・' : ''}${it.comboName}（印に乗ると強く）`;
-    if (it.kind === 'comboPartner') sub = it.comboName ?? '';
+    if (it.kind === 'comboPartner' || it.kind === 'unite') sub = it.comboName ?? '';
     if (u.sensing) sub = u.sensing === 'pack' ? '♡ 目配せして集まっている' : (sub ? '♡ 焦らしながら ' + sub : '♡ 感じ取って、焦らしている');
     const text = it.pending ? `${st.label}（構え）` : st.label;
     if (it.mark) drawLureMark(g, o, u, it, B, time, scale);

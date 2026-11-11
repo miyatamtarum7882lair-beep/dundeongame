@@ -378,7 +378,7 @@ export class PairBonds {
       if (res.lost > 0) c.fx({ type: 'damage', delay: 0.3, x: hb.x, y: hy - 30, text: `EXP -${res.lost}`, style: 'exp' });
       else if (mp > 0) c.fx({ type: 'damage', delay: 0.3, x: hb.x, y: hy - 30, text: `MP -${mp}`, style: 'mp' });
       const mem = membersOf(pair);
-      for (const u of mem) c.later(0.6, () => c.gainDrainExperience(u, (mp + res.lost) / mem.length));
+      for (const u of mem) c.later(0.6, () => c.gainDrainExperience(u, (mp + res.units) / mem.length));
     }
     // 熱の伝染：まわりの敵も火照って、主人公のもとへ寄ってくる
     let heated = 0;
@@ -509,7 +509,7 @@ export class PairBonds {
     // 経験値も、少しずつ抜けていく
     if (G.expPerSec) {
       const res = c.drainHeroExp(G.expPerSec * k * dt, { quiet: true });   // じーっと、音を立てずに
-      if (res.lost > 0) { const mem = membersOf(pair); for (const u of mem) c.gainDrainExperience(u, res.lost / mem.length); }
+      if (res.lost > 0) { const mem = membersOf(pair); for (const u of mem) c.gainDrainExperience(u, res.units / mem.length); }
     }
     // 経験値が濃くなる（MP に関係なく。見とれ癖が深いほど）
     if (G.densityPerSec) {

@@ -18,7 +18,7 @@ function el(tag, text = '', style = {}) {
  * @param {(id: string|null) => void} o.onChoose
  * @returns {{ root: HTMLElement, close: () => void }}
  */
-export function openRunSkillView({ B, options, kills, have, onChoose }) {
+export function openRunSkillView({ B, options, kills, have, onChoose, title = null }) {
   const root = el('div', '', {
     position: 'fixed', inset: '0', zIndex: '940', display: 'grid', placeItems: 'center', fontFamily: B.ui.fontFamily, color: '#fff',
     background: 'radial-gradient(ellipse at center, rgba(70, 40, 20, 0.82), rgba(8, 5, 12, 0.94))'
@@ -26,7 +26,7 @@ export function openRunSkillView({ B, options, kills, have, onChoose }) {
   const panel = el('div', '', { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', padding: '20px', maxWidth: '980px' });
   root.append(panel);
   panel.append(
-    el('div', `★ 敵を ${kills} 体倒した ★`, { fontSize: '30px', fontWeight: 'bold', color: '#ffe066', textShadow: '0 0 16px rgba(255,224,102,.6)' }),
+    el('div', title ?? `★ 敵を ${kills} 体倒した ★`, { fontSize: '30px', fontWeight: 'bold', color: '#ffe066', textShadow: '0 0 16px rgba(255,224,102,.6)' }),
     el('div', 'この冒険のあいだだけの技能を、1 つ選べる（拠点に戻ると消える）', { fontSize: '15px', color: '#ffe9c0' })
   );
   const row = el('div', '', { display: 'grid', gridTemplateColumns: `repeat(${options.length}, minmax(220px, 280px))`, gap: '14px' });

@@ -157,7 +157,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   finish(s.combat);
   assert.equal(r.id, 'maxMp');
   assert.equal(s.save.persistent.baseUpgrades.maxMp, 1);
-  assert.equal(s.combat.hs.maxMp, mp - 20);
+  assert.equal(s.combat.hs.maxMp, mp - B.baseUpgradeValues.maxMp);
   assert.ok(s.logs.some((l) => l.kind === 'baseUpgradeDrained'));
   s.save.persistent.baseUpgrades = {};
   assert.equal(s.combat.eco.drainBaseUpgrade(s.enemies[0]), null, '何も無ければ吸われない');
@@ -558,16 +558,19 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.equal(withRandom(0.0, () => f.combat.stumbleCheck()), true);
 }
 
-// 吸われる経験値は基礎値から（主人公のレベルに比例しない）
+// 吸われる経験値：釣り合いの単位（基礎値から）は同じ。本物の量は、レベルが高いほど大きい（一度に何万も）
 {
+  const { expScale } = await import('../src/battle/damage.js');
   const lo = setup([['kitten', 6, 5]]);
   const hi = setup([['kitten', 6, 5]]);
-  Object.assign(lo.combat.hs, { level: 3, exp: 50 });
-  Object.assign(hi.combat.hs, { level: 30, exp: 50 });
-  const a = lo.combat.drainHeroExp(0.2).lost;
-  const b = hi.combat.drainHeroExp(0.2).lost;
-  assert.equal(a, Math.round(B.battle.expDrainBase * 0.2));
-  assert.equal(a, b, 'レベルが違っても、同じ量');
+  Object.assign(lo.combat.hs, { level: 300, exp: 50 });
+  Object.assign(hi.combat.hs, { level: 3000, exp: 50 });
+  const a = lo.combat.drainHeroExp(0.2);
+  const b = hi.combat.drainHeroExp(0.2);
+  assert.ok(Math.abs(a.units - B.battle.expDrainBase * 0.2) < 1, '敵が育つ量は基礎値から');
+  assert.ok(Math.abs(a.units - b.units) < 1, 'レベルが違っても、敵が育つ量は同じ');
+  assert.equal(a.lost, Math.round(B.battle.expDrainBase * 0.2 * expScale(300, B)));
+  assert.ok(b.lost > a.lost && a.lost > 1000, `高いレベルほど、本物の量は大きい（${a.lost} → ${b.lost}）`);
 }
 
 // デバッグ：敵情報の初期化
@@ -1038,7 +1041,7 @@ console.log('debug items / gloves / snatch / gaze / touch / kiss / rp drain / mp
   assert.ok(touch.final && touch.label.includes(HABIT_STAGE5_NAMES.touch));
   assert.ok(list[0].final, '最終段階が先に並ぶ');
   // レベル漏れ癖：レベルが下がるたびに溜まり、欄に出る
-  t.combat.hs.level = 1000; t.combat.hs.exp = 0;
+  t.combat.hs.level = 200; t.combat.hs.exp = 0;   // 1 レベルが軽い（約 26）ところで
   for (let i = 0; i < 6; i++) t.combat.drainHeroExp(5);
   assert.ok(p.debuffs.levelLeakHabit.stage >= 1, 'レベル漏れ癖 ' + JSON.stringify(p.debuffs.levelLeakHabit));
   assert.ok(collectDebuffs(p, B).some((d) => d.id === 'levelLeak'));
@@ -1078,15 +1081,15 @@ console.log('debuff panel stages: ok');
   assert.ok(notes.skill.length > 0 && notes.resist.length > 0);
   assert.equal(ch.combat.canDeliberate('mikuBlowKiss'), true);
   assert.equal(ch.combat.canDeliberate('pafuHold'), false);
-  // わざと当たる3回で、魅了されて拘束
+  // わざと当たる3回で、触れられてもいないのに果てる（C・見とれて果てる。拘束はされない）
   const dl = setup([['mikuGirl', 7, 5]]);
   dl.combat.hs.mp = 5000; dl.combat.hs.maxMp = 5000;
-  for (let i = 0; i < 3 && !dl.combat.bound; i++) {
+  for (let i = 0; i < 3 && !dl.combat.solo; i++) {
     dl.combat.choice = { enemy: dl.enemies[0], skillId: 'mikuBlowKiss', continueSkill: () => {}, info: {} };
     dl.combat.resolveChoice('deliberate');
   }
-  assert.ok(dl.combat.bound, '3回わざと当たると、魅了されて拘束される');
-  assert.ok(dl.logs.some((l) => l.kind === 'deliberateCharmed'));
+  assert.ok(dl.logs.some((l) => l.kind === 'soloGazeStart'), '3回わざと当たると、見とれて果てる');
+  assert.equal(dl.combat.bound, null, '拘束はされない');
 }
 console.log('turns / sword / combo / deliberate: ok');
 
@@ -1155,9 +1158,10 @@ console.log('ultimate skills: ok');
   assert.ok(b.combat.bound.binders[0].surgeSec > 0, 'しばらく速く・深く');
   assert.ok(b.combat.bound.surrenderRate > sr, '胸：沈み込み');
   assert.equal(shows[0]?.kind, 'bind', 'チャームポイントの絵の上に出す');
-  // わざと当たる3回目：近づいて、ゼロ距離で撃ち、拘束
+  // わざと当たる3回目：ふだんは「見とれて果てる」（C）。シーンを始められないときは、近づいて、ゼロ距離で撃ち、拘束
   const dl = setup([['mikuGirl', 8, 5]]);
   dl.combat.hs.mp = dl.combat.hs.maxMp = 5000;
+  dl.combat.startSoloScene = () => false;   // シーンを始められないとき
   const zero = [];
   dl.combat.on('skillName', (x) => zero.push(x.title));
   dl.combat.exp.stepToward = (u) => { if (Math.abs(u.tx - 5) > 1) { u.tx -= 1; return true; } return false; };
@@ -1335,7 +1339,7 @@ console.log('fall blessings: ok');
 // 強さの設定：吸われる量・演出の頻度・拘束の長さ（脱出のクリック数は変わらない）
 {
   const s = setup([['kitten', 6, 5]]);
-  s.combat.hs.exp = 100000;
+  s.combat.hs.exp = 100000000;   // レベルをまたがない量（Lv1000 の 1 回は十数万）
   const before = s.combat.hs.exp;
   s.combat.drainHeroExp(5);
   const base = before - s.combat.hs.exp;
@@ -2201,7 +2205,7 @@ console.log('cosplayer density specialist: ok');
   const normal = s.combat.densityOnHit('x', def, 1, low, s.enemies[0]);
   const fin = s.combat.densityOnHit('x', def, 1, low, s.enemies[0], { finisher: true });
   assert.ok(fin >= normal * B.expDensity.finisherMul, `必殺技は ×finisherMul 以上（${normal.toFixed(1)} → ${fin.toFixed(1)}）`);
-  assert.equal(B.battle.mpDrainBase, 180);
+  assert.equal(B.battle.mpDrainBase, 140);   // 技で MP が尽きると果てるので、さらに緩やかに
 }
 console.log('finisher density / gentler mp: ok');
 

@@ -15,7 +15,7 @@ import { isEvolved, hasLearned, evoState } from '../battle/skillEvolution.js';
 import { getMarkScore, markTier, MARK_TIER_NAMES } from '../battle/learning.js';
 import { DEBUG_ACTIONS } from '../core/debugTools.js';
 import { uniteNameOf, rubAttrsOf } from '../battle/pairBond.js';
-import { ITEMS, SLOTS, SLOT_NAMES, BASE_UPGRADES } from '../data/shopCatalog.js';
+import { ITEMS, SLOTS, SLOT_NAMES, BASE_UPGRADES, upgradeDesc } from '../data/shopCatalog.js';
 import { ensureEconomy } from '../battle/economy.js';
 import { memoryLines } from '../battle/enemyMemory.js';
 import { buildInventoryDebug } from './inventoryDebug.js';
@@ -204,7 +204,7 @@ export function openGameMenu(o) {
     // その冒険だけの技能
     const rsCard = card('この冒険だけの技能');
     const have = RUN_SKILLS.filter((s) => (run.runSkills?.[s.id] ?? 0) > 0);
-    if (!have.length) rsCard.append(el('div', `まだない（敵を ${B.runSkills.everyKills} 体倒すごとに、1 つ選べる）`, { color: '#cbbbd0' }));
+    if (!have.length) rsCard.append(el('div', `まだない（敵を ${Math.max(3, B.runSkills.everyKills - B.baseUpgradeValues.battleSense * (p.baseUpgrades?.battleSense ?? 0))} 体倒すごとに、1 つ選べる）`, { color: '#cbbbd0' }));
     for (const s of have) {
       rsCard.append(el('div', `${s.icon} ${s.name}${s.max > 1 ? ` ×${run.runSkills[s.id]}` : ''}`, { fontWeight: 'bold', color: '#ffe066', marginTop: '4px' }), el('div', runSkillDesc(s, B), { fontSize: '12px', color: '#cbbbd0' }));
     }
@@ -215,7 +215,7 @@ export function openGameMenu(o) {
     const urow = rowGrid(upCard);
     for (const [id, up] of Object.entries(BASE_UPGRADES)) {
       const n = p.baseUpgrades?.[id] ?? 0;
-      urow(up.name, n ? `${n} / ${up.max}段　${up.desc}` : `0 / ${up.max}段`, n ? '#9fe3ff' : '#887');
+      urow(up.name, n ? `${n} / ${up.max}段　${upgradeDesc(up, n, B)}` : `0 / ${up.max}段`, n ? '#9fe3ff' : '#887');
     }
     cols.append(upCard);
 
@@ -742,8 +742,10 @@ export function openGameMenu(o) {
       const cost = up.cost(lv);
       const r = el('div', '', { display: 'grid', gridTemplateColumns: '1fr auto auto', gap: '10px', alignItems: 'center', margin: '6px 0' });
       const info = el('div');
-      info.append(el('div', `${up.name}　${'♥'.repeat(lv)}${'♡'.repeat(up.max - lv)}`, { fontWeight: 'bold' }),
-        el('div', up.desc, { fontSize: '12px', color: '#cbbbd0' }));
+      // 段が多い強化（勇者の力の解放など）は、♥ を並べずに数字で
+      const steps = up.max > 10 ? `${lv} / ${up.max}段` : `${'♥'.repeat(lv)}${'♡'.repeat(up.max - lv)}`;
+      info.append(el('div', `${up.name}　${steps}`, { fontWeight: 'bold' }),
+        el('div', upgradeDesc(up, lv, B), { fontSize: '12px', color: '#cbbbd0' }));
       r.append(info, el('span', maxed ? '最大' : `${cost} pt`, { color: '#9fe3ff', fontWeight: 'bold' }));
       r.append(button('強化', () => {
         if (maxed || (p.rp ?? 0) < cost) {

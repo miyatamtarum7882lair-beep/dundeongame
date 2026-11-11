@@ -160,13 +160,14 @@ export const uniteMethods = {
   },
 
   // この敵が、いまユナイト攻撃できる相方。絆を結んだ相手が最優先、いなければ近くにいる同じまとまりの仲間
-  unitePartnerFor(e, dist) {
+  //   exclude：選ばない相方（予告で、ほかの連携に入っている子など）
+  unitePartnerFor(e, dist, exclude = null) {
     const U = this.B.unite;
     if (dist > 1 || this.bound || this.climax.blocksBinding()) return null;
     if ((e.uniteReadyTurn ?? 0) > this.exp.turnCount) return null;
     const hero = this.exp.hero;
     const ok = (p) => p && p !== e && p.hp > 0 && !p.bonding && !(p.stunTurns > 0) && (p.uniteReadyTurn ?? 0) <= this.exp.turnCount
-      && chebyshev(p.tx, p.ty, hero.tx, hero.ty) <= U.partnerRange;
+      && chebyshev(p.tx, p.ty, hero.tx, hero.ty) <= U.partnerRange && !exclude?.(p);
     const fm = this.floorCfg().comboMul ?? 1;   // メイド屋敷・組み合わせ技の試練
     const bonded = partnerReady(e, this.exp.units);
     if (ok(bonded)) return Math.random() < U.chance * fm ? bonded : null;
@@ -175,5 +176,14 @@ export const uniteMethods = {
     const mates = this.exp.units.filter((u) => u.kind === 'enemy' && ok(u) && sharedGroup(e.speciesId, u.speciesId));
     if (!mates.length || Math.random() >= U.groupChance * fm) return null;
     return mates[Math.floor(Math.random() * mates.length)];
+  },
+
+  /** 予告した連携攻撃を、いま始められるか（相方がまだ隣にいて、動ける） */
+  uniteStillReady(e, partner, dist) {
+    const U = this.B.unite;
+    if (!partner || dist > 1 || this.bound || this.climax.blocksBinding()) return false;
+    if (!this.exp.units.includes(partner) || partner.hp <= 0 || partner.bonding || partner.stunTurns > 0) return false;
+    const hero = this.exp.hero;
+    return chebyshev(partner.tx, partner.ty, hero.tx, hero.ty) <= U.partnerRange;
   },
 };

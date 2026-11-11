@@ -158,14 +158,15 @@ export const densityMethods = {
     this.fx({ type: 'hearts', delay: 0.3, x: hb.x, y: y - 10, count: big ? 6 : 3, size: 0.8 });
   },
 
-  // 絶頂：濃くなった分を、ほとんど搾り出される
+  // 絶頂：濃くなった分を、ほとんど搾り出される。暴発（D）は出し切れず、半分残る
   densityClimaxSpend() {
     const run = this.save.currentRun;
     const before = run.expDensity ?? 0;
     if (before <= 0) return;
-    run.expDensity = before * (this.B.expDensity.climaxKeep ?? 0);
+    const burst = this.solo?.kind === 'burst';
+    run.expDensity = before * (burst ? this.B.solo.burstKeep.density : this.B.expDensity.climaxKeep ?? 0);
     this.emit('expDensity', { gain: run.expDensity - before, total: run.expDensity, before, spent: true });
-    this.emit('log', 'densitySpent', { from: Math.round(before), to: Math.round(run.expDensity) });
+    this.emit('log', burst ? 'densityHalfSpent' : 'densitySpent', { from: Math.round(before), to: Math.round(run.expDensity) });
   },
 
   // ---- 味の好み ----

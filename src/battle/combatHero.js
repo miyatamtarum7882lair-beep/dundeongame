@@ -4,7 +4,7 @@ import { ATTRS } from '../data/enemies.js';
 import { recordMarkEvent } from './learning.js';
 import { addAbilityProgress } from './raceGrowth.js';
 import { touchChanceAddFor } from './softness.js';
-import { calcDamage, expNeeded, expReward } from './damage.js';
+import { calcDamage, expNeeded, expReward, expScale } from './damage.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 import { perkMul, perkAdd } from './enemyPerks.js';
 import { thiefReturn } from './enemyTraits.js';
@@ -215,7 +215,7 @@ export const heroMethods = {
     const { B } = this;
     const hs = this.hs;
     const hero = this.exp.hero;
-    const exp = Math.round(expReward(enemy.level, B) * this.eco.expRewardMul() * Math.max(0.3, perkMul(this.p, enemy.speciesId, 'stingyExp')));
+    const exp = Math.round(expReward(enemy.level, B) * this.eco.expRewardMul() * Math.max(0.3, perkMul(this.p, enemy.speciesId, 'stingyExp')) * expScale(hs.level, B));
     hs.exp += exp;
     this.eco.killReward(enemy);
     this.floorOnKill(enemy);   // 組み合わせ技の試練：二人とも倒した

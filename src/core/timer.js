@@ -5,6 +5,7 @@ export class GameClock {
     this.maxDtSec = maxDtSec;   // タブ切り替え後などの時間の飛びを抑える
     this.lastMs = null;
     this.time = 0;              // ゲーム内の経過秒（ポーズ中は進まない）
+    this.speed = 1;             // 早送りの倍率（Ctrl を押している間）
     this.realDtSec = 0;         // 実時間の経過（デバッグ表示用）
     this.reasons = new Set();   // ポーズの理由。1つでもあれば停止
     this.timers = new Map();
@@ -35,7 +36,7 @@ export class GameClock {
     this.realDtSec = real;
     if (this.paused) return 0;
 
-    const dt = Math.min(real, this.maxDtSec);
+    const dt = Math.min(real, this.maxDtSec) * this.speed;
     this.time += dt;
     this.runTimers();
     return dt;

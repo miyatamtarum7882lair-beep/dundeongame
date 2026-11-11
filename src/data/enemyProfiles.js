@@ -29,7 +29,7 @@ export const ENEMY_PROFILES = {
   pinkSuccubus: {"concept":"累積MP吸収量に応じ吸収技が成長","archetype":"余裕たっぷりで支配的な悪女","traits":[],"firstPerson":"","heroCall":"","tone":"余裕たっぷりで支配的な悪女"},
   pleadingBunny: {"concept":"恥じらうふりの経験値泥棒","archetype":"恥ずかしがりを演じる計算高い女性","traits":["演技上手","経験値盗取に喜ぶ"],"firstPerson":"提案：わたし（原シート参照）","heroCall":"お兄さん","tone":"遠慮がちから意地悪に変わる"},
   powerBunny: {"concept":"怪力突進で捕まえる豪快バニー","archetype":"明るく豪快なおてんばお姉さん","traits":["力比べ好き","勝ち気"],"firstPerson":"提案：わたし（原シート参照）","heroCall":"キミ","tone":"元気で親しみやすい"},
-  sakuraEnchantress: {"concept":"甘い罠で男を破滅させる妖女","archetype":"意地悪で嗜虐的な妖女","traits":["失敗を楽しむ","長期弱体化を狙う"],"firstPerson":"提案：わたし（原シート参照）","heroCall":"坊や","tone":"甘い大人の口調"},
+  sakuraEnchantress: {"concept":"振り向きざまの後ろ姿で誘い、ついてきた男を破滅させる妖女","archetype":"意地悪で嗜虐的な妖女","traits":["失敗を楽しむ","長期弱体化を狙う"],"firstPerson":"提案：わたし（原シート参照）","heroCall":"坊や","tone":"甘い大人の口調"},
   shyIdol: {"concept":"ビーム命中で自信と技の演出が成長","archetype":"控えめな敬語から優しい敬語の意地悪な性格に成長","traits":[],"firstPerson":"","heroCall":"","tone":"控えめな敬語から優しい敬語の意地悪な性格に成長"},
   silverBunny: {"concept":"背面捕縛でMPと経験値を同時に盗む","archetype":"優しい口調で意地悪する余裕のある悪女","traits":[],"firstPerson":"","heroCall":"","tone":"優しい口調で意地悪する余裕のある悪女"},
   silverDevil: {"concept":"おねだりを聞く客を記憶し要求を強める","archetype":"甘えん坊を演じる計算高い腹黒","traits":[],"firstPerson":"","heroCall":"","tone":"甘えん坊を演じる計算高い腹黒"},

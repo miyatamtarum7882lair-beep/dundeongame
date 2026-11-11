@@ -140,7 +140,7 @@ export function openShop({ save, B, eco, loadPortrait, playSe, onClose }) {
       const act = r.used ? el('div', 'この階では済み', { color: '#887', fontWeight: 'bold' })
         : r.n <= 0 ? el('div', '吸われていない', { color: '#887', fontWeight: 'bold' })
           : button('お願いする', () => afterPay(eco.restoreLevels(), `はい、ぎゅっ……♪ 吸われた力、${r.n} レベルぶん呼び戻しましたよ`), { primary: true, color: GOLD });
-      row(`▲ 力を呼び戻す（+${r.n} レベル）`, `この冒険で吸われたレベル（${r.lost}）の半分を戻してもらう。この階で 1 回だけ`, r.used || r.n <= 0 ? '—' : cost(r.price), act);
+      row(`▲ 力を呼び戻す（+${r.n} レベル）`, `この冒険で吸われたレベル（${r.lost}）のうち ${r.n} レベルを戻してもらう。この階で 1 回だけ`, r.used || r.n <= 0 ? '—' : cost(r.price), act);
       body.append(el('div', '今日の品ぞろえは、この 5 つだけ。売り切れたら、この階ではおしまい', { fontSize: '12px', color: '#ffe3f2', marginBottom: '8px' }));
       eco.merchantStock().forEach((slot, i) => {
         const info = eco.stockInfo(slot);

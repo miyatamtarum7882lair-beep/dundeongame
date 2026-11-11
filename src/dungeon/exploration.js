@@ -21,6 +21,7 @@ import { ACTION_DIRS, DIRS8, canStep, bfsDistances, chebyshev, tileFeet } from '
 import { fallRpMul, hasBlessing } from '../data/fallBlessings.js';
 import { pickFloorTheme, FLOOR_THEMES } from '../data/floorThemes.js';
 import { stageDungeon, stageCfg, spawnWeightsFor } from '../data/stages.js';
+import { pickDetours } from '../data/detours.js';
 import { voluntaryLose } from '../battle/enemyTraits.js';
 import { decayCorruption, corruptionState, CORRUPTION } from '../data/corruption.js';
 
@@ -75,6 +76,11 @@ export class Exploration extends Emitter {
     run.floor = floor;
     this.enemyPhase = null;
     this.merchant = null;
+    // 寄り道で選んだ部屋の効果（この階だけ）
+    this.floorDetour = this.arena ? null : run.detour ?? null;
+    run.detour = null;
+    const DT = B.detour?.[this.floorDetour] ?? {};
+    this.floorBoost = this.floorDetour === 'treasure' ? { goldMul: DT.goldMul, equip: true } : {};
 
     // 回想部屋の模擬戦は、ひと部屋のアリーナ
     const arena = this.arena;
@@ -144,13 +150,75 @@ export class Exploration extends Emitter {
     this.onStairs = false;
     this.bannerSec = B.explore.bannerSec;
     this.refresh();
+    this.applyFloorDetour();
     this.camera.snap(this.heroFeet(), this.map);
-    this.emit('floorStart', { floor, total: this.dcfg.floorsPerDungeon });
+    this.emit('floorStart', { floor, total: this.dcfg.floorsPerDungeon, detour: this.floorDetour });
+  }
+
+  /** 階段を降りた：頭が少し冷えて、経験値の濃さが下がる */
+  coolDensity() {
+    const run = this.save.currentRun;
+    const before = run.expDensity ?? 0;
+    if (before <= 0) return;
+    run.expDensity = Math.round(before * (this.B.expDensity.floorKeep ?? 1));
+    this.combat.emit('expDensity', { gain: run.expDensity - before, total: run.expDensity, before, cooled: true });
+  }
+
+  // ---- 寄り道 ----
+  /** 階段を降りるときの選択肢（拠点の強化「道しるべ」で +1） */
+  detourOptions() {
+    const n = this.B.detour.offer + this.B.baseUpgradeValues.detourPlus * (this.save.persistent.baseUpgrades?.detourPlus ?? 0);
+    return pickDetours(n);
+  }
+
+  /** 寄り道を選んだ：その場で効くものを済ませて、次の階へ */
+  resolveDetour(id) {
+    const pend = this.pendingDetour;
+    if (!pend) return;
+    this.pendingDetour = null;
+    const run = this.save.currentRun;
+    const D = this.B.detour;
+    if (!pend.options.includes(id)) id = null;
+    run.detour = id;
+    const hs = this.combat.hs;
+    if (id === 'spring') {
+      hs.hp = Math.max(hs.hp, Math.round(hs.maxHp * D.spring.hpRate));
+      hs.mp = Math.max(hs.mp, Math.round(hs.maxMp * D.spring.mpRate));
+    }
+    this.emit('detourChosen', { id });
+    this.startFloor(pend.floor);
+    if (id === 'temptation') {
+      this.combat.addDensity?.(D.temptation.density);
+      this.combat.offerRunSkill('♥ 誘惑の小部屋で、ひとつ選ぶ ♥');
+    }
+  }
+
+  /** 階の始まり：寄り道の効果で、敵を増やす・減らす */
+  applyFloorDetour() {
+    const id = this.floorDetour;
+    if (!id) return;
+    const DT = this.B.detour[id] ?? {};
+    if (DT.extraEnemies) {
+      const R = this.dcfg.reinforce;
+      for (let i = 0; i < DT.extraEnemies; i++) {
+        const cell = this.hiddenSpawnCell(R?.minPathDist ?? 8);
+        const sp = this.randomSpecies();
+        if (cell && sp) this.spawnEnemy(sp, cell.x, cell.y);
+      }
+    }
+    if (DT.enemyCut) {
+      const foes = this.units.filter((u) => u.kind === 'enemy' && !u.tout && !u.comboId && !u.dojoRole);
+      const cut = Math.round(foes.length * DT.enemyCut);
+      for (const u of foes.sort(() => Math.random() - 0.5).slice(0, cut)) this.removeUnit(u);
+    }
+    this.refresh();
   }
 
   // 行商ちゃん（商人）：始まりの部屋と大広間以外の部屋の真ん中あたりに、ときどき店を開いている
   spawnMerchant(gen) {
-    if (Math.random() >= this.B.merchant.floorChance) return null;
+    // 寄り道「行商ちゃんの部屋」なら必ず。拠点の強化「行商ちゃんとの縁」で出やすくなる
+    const chance = this.floorDetour === 'merchant' ? 1 : this.B.merchant.floorChance + this.B.baseUpgradeValues.merchantLuck * (this.save.persistent.baseUpgrades?.merchantLuck ?? 0);
+    if (Math.random() >= chance) return null;
     const rooms = (gen.rooms ?? []).filter((r) => !r.hall
       && !(gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h));
     for (const r of rooms.sort(() => Math.random() - 0.5)) {
@@ -159,6 +227,18 @@ export class Exploration extends Emitter {
       if (!this.map.isWalkable(x, y) || this.unitAt(x, y)) continue;
       this.merchant = this.spawn({ kind: 'npc', speciesId: 'merchant', name: '行商ちゃん', spriteId: 'gyousyoumaid', color: '#ffd36b' }, x, y);
       return this.merchant;
+    }
+    // 寄り道で約束した行商ちゃんは、部屋の真ん中が空いていなくても、どこかの部屋で店を開く
+    if (this.floorDetour === 'merchant') {
+      for (const r of [...rooms, ...(gen.rooms ?? [])]) {   // 大広間しか無い階なら、大広間でも
+        for (let y = r.y; y < r.y + r.h; y++) {
+          for (let x = r.x; x < r.x + r.w; x++) {
+            if (!this.map.isWalkable(x, y) || this.unitAt(x, y)) continue;
+            this.merchant = this.spawn({ kind: 'npc', speciesId: 'merchant', name: '行商ちゃん', spriteId: 'gyousyoumaid', color: '#ffd36b' }, x, y);
+            return this.merchant;
+          }
+        }
+      }
     }
     return null;
   }
@@ -323,6 +403,7 @@ export class Exploration extends Emitter {
   placeDreamExit(closer = false) {
     const d = this.dream;
     const D = stageCfg(this.B, this.save.currentRun.stageId).depth;
+    if (!D) { this.dream = null; return null; }   // 冒険が終わって、別のステージに戻った
     const map = this.map;
     if (d.exit) map.tiles[d.exit.y * map.w + d.exit.x] = TILE.FLOOR;
     const depth = closer ? 0 : this.dreamDepth();
@@ -546,7 +627,8 @@ export class Exploration extends Emitter {
     const R = this.dcfg.reinforce;
     this.reinforceTurns += 1;
     // 繁華街の夜は、援軍が早い
-    const every = this.night?.fallen ? stageCfg(this.B, this.save.currentRun.stageId).night?.reinforceEvery ?? R.everyTurns : R.everyTurns;
+    let every = this.night?.fallen ? stageCfg(this.B, this.save.currentRun.stageId).night?.reinforceEvery ?? R.everyTurns : R.everyTurns;
+    if (this.floorDetour === 'quiet') every = Math.round(every * this.B.detour.quiet.reinforceMul);   // 静かな回廊
     if (this.reinforceTurns < every || this.enemyCount() >= R.maxEnemies) return;
     this.reinforceTurns = 0;
     const cell = this.hiddenSpawnCell(R.minPathDist);
@@ -1152,12 +1234,13 @@ export class Exploration extends Emitter {
 
   enemiesAct(boundPhase = false, onDone = null) {
     const list = this.units.filter((u) => u.kind === 'enemy');
+    this.combat.phaseSerial = (this.combat.phaseSerial ?? 0) + 1;   // 敵の番の通し番号（連携攻撃で動いた相方は、この番ではもう動かない）
     this.enemyPhase = new EnemyPhase({
       units: list,
       isPresent: (enemy) => this.units.includes(enemy),
       act: (enemy) => this.actEnemy(enemy, boundPhase),
       shouldStop: () => Boolean(this.combat.defeated) || (!boundPhase && Boolean(this.combat.bound)),
-      isBusy: () => this.combat.director.busy() || Boolean(this.combat.choice) || this.combat.stage.blocksPhase(),
+      isBusy: () => this.combat.director.busy() || Boolean(this.combat.choice) || Boolean(this.combat.solo) || this.combat.stage.blocksPhase(),
       onDone: () => {
         this.enemyPhase = null;
         onDone?.();
@@ -1167,7 +1250,7 @@ export class Exploration extends Emitter {
   }
 
   phaseBusy() {
-    return Boolean(this.enemyPhase) || Boolean(this.defeatSeq) || Boolean(this.combat.rangedPull);
+    return Boolean(this.enemyPhase) || Boolean(this.defeatSeq) || Boolean(this.combat.rangedPull) || Boolean(this.combat.solo);
   }
 
   updatePhase() {
@@ -1367,6 +1450,7 @@ export class Exploration extends Emitter {
 
   // ---- 階段 ----
   descend() {
+    if (this.pendingDetour) return;   // 寄り道を選んでいる最中
     this.combat.floorExit();   // 特別な階を抜けたご褒美
     if (this.arena) {
       this.emit('arenaExit', { reason: 'exit' });
@@ -1374,8 +1458,13 @@ export class Exploration extends Emitter {
     }
     const run = this.save.currentRun;
     this.fallDecay(run.floor >= this.dcfg.floorsPerDungeon ? 'clear' : 'floor');   // 一時状態・蓄積デバフのゲージは、次の階の始まりに戻る
+    if (run.floor < this.dcfg.floorsPerDungeon) this.coolDensity();
     if (run.floor >= this.dcfg.floorsPerDungeon) this.clearDungeon();
-    else this.startFloor(run.floor + 1);
+    else if (this.handlers.get('detour')?.size) {
+      // 寄り道を選んでから、次の階へ（選ぶ画面が無いとき＝シミュレーターなどは、そのまま降りる）
+      this.pendingDetour = { floor: run.floor + 1, options: this.detourOptions() };
+      this.emit('detour', { options: this.pendingDetour.options, floor: run.floor + 1 });
+    } else this.startFloor(run.floor + 1);
   }
 
   // ダンジョンの途中で、拠点へ戻る（撤退）。レベル・経験値・所持金はクリアと同じく持ち帰る。報酬は無い。

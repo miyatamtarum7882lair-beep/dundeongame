@@ -24,7 +24,11 @@ export class DensityGauge {
   }
 
   /** combat の 'expDensity' イベント */
-  onChange({ gain, total, spent }) {
+  onChange({ gain, total, spent, cooled }) {
+    if (cooled) {
+      this.pops.push({ text: `階段で頭が冷えた ${Math.round(gain)}`, t: 0, color: '#9fe3ff' });
+      return;
+    }
     if (spent) {
       this.flash = 1;
       this.pops.push({ text: '搾り出された……♡', t: 0, color: '#ff2d86' });

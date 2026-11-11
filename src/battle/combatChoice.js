@@ -2,11 +2,12 @@
 // Combat のメソッド群：選択肢・遠くからの誘惑・わざと当たる。combat.js から Combat.prototype へ取り込む。
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
-import { canStep, chebyshev } from '../dungeon/gridMath.js';
+import { canStep, chebyshev, ACTION_DIRS } from '../dungeon/gridMath.js';
 import { normalizeStage } from './skillStage.js';
-import { choiceFor } from '../data/enemyDialogue.js';
+import { choiceFor, sceneLineFor } from '../data/enemyDialogue.js';
 import { CONDITIONS, STATUSES } from '../data/conditioning.js';
 import { recordChoice } from './skillEvolution.js';
+import { expScale } from './damage.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 import { remember } from './enemyMemory.js';
 import { onResist } from './enemyTraits.js';
@@ -32,7 +33,7 @@ export const choiceMethods = {
     else parts.push(n.range > 1 ? `離れた所から届く技（射程 ${n.range}）` : 'すぐそばで使う技');
     const drains = [];
     if (n.mpRate) drains.push(`MP 約${Math.round(n.mpRate * B.battle.mpDrainBase * lv)}`);
-    if (n.expRate) drains.push(`経験値 約${Math.round(n.expRate * B.battle.expDrainBase * lv)}`);
+    if (n.expRate) drains.push(`経験値 約${Math.round(n.expRate * B.battle.expDrainBase * lv * expScale(this.hs.level, B)).toLocaleString()}`);
     if (drains.length) parts.push(`当たると ${drains.join('・')} を吸われる`);
     const cond = def.cond?.id && CONDITIONS[def.cond.id] ? CONDITIONS[def.cond.id].name : null;
     if (cond) parts.push(`「${cond}」が溜まる`);
@@ -61,12 +62,35 @@ export const choiceMethods = {
     };
   },
 
+  /** 体が覚える：この冒険で、その種族の誘いを受け入れた・振り払った回数（すねたかどうか） */
+  temptMemory(speciesId) {
+    const run = this.save.currentRun;
+    run.temptMemory ??= {};
+    return (run.temptMemory[speciesId] ??= { accept: 0, refuse: 0, sulk: false });
+  },
+
+  /** 誘いの技の重み（enemyActions から）：受け入れた子ほど、しつこく誘ってくる */
+  temptWeightMul(speciesId) {
+    const M = this.B.temptation.memory;
+    const mem = this.temptMemory(speciesId);
+    if (mem.sulk) return 1;
+    return 1 + M.weightPerAccept * Math.min(M.maxStack, mem.accept);
+  },
+
   offerChoice(enemy, skillId, continueSkill) {
-    const choice = choiceFor(enemy.speciesId, skillId);
+    let choice = choiceFor(enemy.speciesId, skillId);
     if (!choice || this.choice || this.encore || this.inviteSequence || !this.stage.canStart('choice')) return false;
-    // 同じ敵の選択肢は、数ターン空ける（v6 ルール9）
+    const M = this.B.temptation.memory;
+    const mem = this.temptMemory(enemy.speciesId);
+    if (mem.sulk) return false;   // すねている：もう誘ってこない
+    // 同じ敵の選択肢は、数ターン空ける（v6 ルール9）。受け入れた子ほど、早く次を誘ってくる
     if ((enemy.choiceCooldown ?? 0) > 0) return false;
-    enemy.choiceCooldown = this.B.temptation.cooldownTurns;
+    enemy.choiceCooldown = Math.max(1, Math.round(this.B.temptation.cooldownTurns * (mem.accept > 0 ? M.acceptCooldownMul : 1)));
+    // 受け入れたことのある子は、勇者の迷いを見透かして迫ってくる（心情代弁）
+    if (mem.accept > 0) {
+      const line = sceneLineFor(enemy.speciesId, 'request');
+      if (line) choice = { ...choice, intro: line };
+    }
     // 技名 → 敵の誘惑 → 選択肢の画面、の順に見せる。前置きの間も this.choice があるので、他の敵は待つ
     const active = {
       enemy, skillId, continueSkill, prelude: true,
@@ -115,7 +139,52 @@ export const choiceMethods = {
     this.fx({ type: 'wash', delay: 0.4, color: theme.main, alpha: 0.24, life: sec, inSec: 0.6 });
     const head = this.head(e);
     this.fx({ type: 'bubble', delay: 0.3, x: head.x, y: head.y - 30, text: active.info.choice.intro, color: theme.main, life: sec });
+    this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hb.y + 64, text: '攻撃・移動で 振り払う', color: '#d9c8e0', size: 16, life: sec - 0.2, rise: 0 });
     this.emit('log', 'enemySpeak', { name: e.name, line: active.info.choice.intro });
+  },
+
+  /** 迷ったら負け：前置きの間に動いた。その場で振り払う（選択肢の画面は出さない） */
+  //   技は撃たれずに終わる。移動の入力なら、その方向へ 1 歩離れる（動けなければ、その場で振り払う）
+  quickResist(action = null) {
+    const active = this.choice;
+    if (!active || !active.prelude) return false;
+    active.prelude = false;
+    const e = active.enemy;
+    const { skillId } = active;
+    const def = SKILL_DEFS[skillId];
+    // 選択肢を閉じる（技の続き continueSkill は呼ばない：撃たせない）
+    this.choice = null;
+    this.stage.end('choice');
+    this.emit('enemyChoiceEnd');
+    this.handleEvents(recordChoice(this.p, e.speciesId, skillId, 'resist', this.B), e, skillId);
+    this.temptStreak = null;
+    onResist(this, e);
+    if (def?.cond) this.handleEvents(this.conditions.recordResist(def.cond.id), e, skillId);
+    this.rememberTempt(e, 'resist');
+    // 前置きを打ち切る
+    const cur = this.director.current;
+    if (cur?.payload?.prelude && cur.payload.active === active) this.director.finish(cur, true);
+    // 移動の入力：その方向へ 1 歩
+    const dir = ACTION_DIRS[action];
+    const hero = this.exp.hero;
+    let moved = false;
+    if (dir) {
+      const [dx, dy] = dir;
+      const nx = hero.tx + dx;
+      const ny = hero.ty + dy;
+      if (canStep(this.exp.walk, hero.tx, hero.ty, dx, dy) && !this.exp.unitAt(nx, ny)) {
+        hero.moveTo(nx, ny);
+        hero.setDir(dx, dy);
+        this.exp.refresh();
+        this.emit('anim', { unit: hero, tag: 'flee' });
+        moved = true;
+      }
+    }
+    const hb = this.body(hero);
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: moved ? '振り払って、離れた' : '振り払った', color: '#d9c8e0', size: 20, life: 1.2, rise: 12 });
+    this.emit('se', { id: 'missWhoosh', tx: e.tx, ty: e.ty });
+    this.emit('log', 'choiceShrugged', { name: e.name });
+    return true;
   },
 
   // 前置きが終わったら、選択肢の画面を出す（その間に決着していなければ）
@@ -164,6 +233,7 @@ export const choiceMethods = {
     if (answer === 'resist') this.temptStreak = null;
     else if (answer === 'timeout') this.p.stats.timeoutCount = (this.p.stats.timeoutCount ?? 0) + 1;
     if (answer === 'resist') onResist(this, enemy);
+    this.rememberTempt(enemy, answer);
     if (answer === 'resist' && def?.cond) {
       this.handleEvents(this.conditions.recordResist(def.cond.id), enemy, skillId);
     }
@@ -187,6 +257,22 @@ export const choiceMethods = {
     // 誘惑に乗ると、その子の「贈り物」を無理やり着けさせられることがある
     if (answer !== 'resist') this.eco.rollGift(enemy, def?.attr ?? this.attrOf(enemy.speciesId), answer);
     return true;
+  },
+
+  /** 体が覚える：受け入れたか、振り払ったか。一度も受け入れずに何度も振り払われた子は、すねる */
+  rememberTempt(enemy, answer) {
+    const M = this.B.temptation.memory;
+    const mem = this.temptMemory(enemy.speciesId);
+    if (answer === 'resist') mem.refuse += 1;
+    else mem.accept += 1;
+    if (answer === 'resist' && mem.accept === 0 && mem.refuse >= M.sulkAfter && !mem.sulk) {
+      mem.sulk = true;
+      this.later(0.9, () => {
+        if (!this.exp.units.includes(enemy)) return;
+        this.speak(enemy, sceneLineFor(enemy.speciesId, 'requestRefuse') ?? 'つれないのね……もう、いいわ');
+        this.emit('log', 'temptSulk', { name: enemy.name });
+      });
+    }
   },
 
   clearChoice() {
@@ -334,7 +420,9 @@ export const choiceMethods = {
     if (n >= D.captureAt) {
       e.deliberateHits = 0;
       this.later(D.chainSec, () => {
-        if (this.defeated || this.bound || !this.exp.units.includes(e)) return;
+        if (this.defeated || this.bound || this.solo || !this.exp.units.includes(e)) return;
+        // C：わざと受け続けて、魅了されたまま果てる（触れられてもいないのに）
+        if (this.startSoloScene([e], { skillId, kind: 'gaze' })) return;
         const hb = this.body(hero);
         this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 110, text: '魅了されて、動けない……', color: '#ff2d86', size: 30, life: 2.0, wobble: 0.1 });
         this.emit('log', 'deliberateCharmed', { name: e.name, n });
@@ -347,7 +435,7 @@ export const choiceMethods = {
     this.fx({ type: 'callout', delay: 0.6, x: this.body(hero).x, y: this.head(hero).y - 175, text: `（わざと、当たってしまった……${n}回目）`, color: '#ff9fd0', size: 16, life: 1.6 });
     // 続けて使ってくる（技の演出が終わってから）
     const again = (tries = 0) => {
-      if (this.defeated || this.bound || this.encore || !this.exp.units.includes(e) || e.hp <= 0) return;
+      if (this.defeated || this.bound || this.encore || this.solo || !this.exp.units.includes(e) || e.hp <= 0) return;
       if (this.director.busy() || this.choice) {
         if (tries < 20) this.later(0.4, () => again(tries + 1));
         return;
@@ -361,7 +449,7 @@ export const choiceMethods = {
 
   // 魅了されて動けないところへ、一歩ずつ近づいてくる → ゼロ距離で撃つ → 拘束
   deliberateApproach(e, skillId, steps) {
-    if (this.defeated || this.bound || !this.exp.units.includes(e)) return;
+    if (this.defeated || this.bound || this.solo || !this.exp.units.includes(e)) return;
     const hero = this.exp.hero;
     if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1 && steps < 12) {
       const moved = this.exp.stepToward?.(e);
@@ -393,7 +481,7 @@ export const choiceMethods = {
     const mp = Math.min(this.mpRoom(), Math.round(B.battle.mpDrainBase * (n.mpRate ?? 0.05) * 2 * k));
     hs.mp -= mp;
     const res = this.drainHeroExp((n.expRate || (n.mpRate ?? 0.05) * 0.5) * 2 * k);
-    this.gainDrainExperience(e, mp * B.bound.expShareRate + res.lost);
+    this.gainDrainExperience(e, mp * B.bound.expShareRate + res.units);
     const hb = this.body(this.exp.hero);
     if (mp > 0) this.fx({ type: 'damage', delay: 0.3, x: hb.x, y: this.head(this.exp.hero).y - 30, text: `MP -${mp}`, style: 'mp', big: true });
     if (res.lost > 0) this.fx({ type: 'damage', delay: 0.45, x: hb.x, y: this.head(this.exp.hero).y - 60, text: `EXP -${res.lost}`, style: 'exp', big: true });

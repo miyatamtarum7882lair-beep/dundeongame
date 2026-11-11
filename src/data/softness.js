@@ -22,7 +22,7 @@ export const SOFTNESS = {
   velvetBunny: { hip: 90 },   // ベルベットバニー
   whisperDevil: { mouth: 65 },   // ぽしょぽしょ悪魔ちゃん
   demonicChinaGirl: { bust: 90, hand: 55 },   // 魔性のチャイナ娘
-  sakuraEnchantress: { hip: 86 },   // 桜の妖女
+  sakuraEnchantress: { hip: 86 },   // 見返りの妖女
   tricksterDevil: { foot: 66 },   // ずるっこ悪魔ちゃん
   blondeMaid: { bust: 83, foot: 61 },   // 金髪メイドさん
   sweetBunny: { bust: 85 },   // 甘やかしバニー

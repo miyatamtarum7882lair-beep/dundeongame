@@ -25,6 +25,7 @@ import { uniteMethods } from './combatUnite.js';
 import { bindMethods } from './combatBind.js';
 import { bindPulseMethods } from './combatBindPulse.js';
 import { climaxMethods } from './combatClimax.js';
+import { soloMethods } from './combatSolo.js';
 import { defeatMethods } from './combatDefeat.js';
 import { squeezeMethods } from './combatSqueeze.js';
 import { scentMethods } from './combatScent.js';
@@ -76,7 +77,8 @@ export class Combat extends Emitter {
       },
       releaseBinders: () => this.escapeBound('climax'),
       restoreMp: () => {
-        this.hs.mp = this.hs.maxMp;
+        // 暴発（D）は出し切れなかったので、MP も半分しか戻らない
+        this.hs.mp = this.solo?.kind === 'burst' ? Math.round(this.hs.maxMp * this.B.solo.burstKeep.mp) : this.hs.maxMp;
       },
       onSecond: (info) => this.climaxSecond(info),
       getHp: () => this.hs.hp,
@@ -358,6 +360,7 @@ mixin(Combat,
   bindMethods,
   bindPulseMethods,
   climaxMethods,
+  soloMethods,
   defeatMethods,
   squeezeMethods,
   scentMethods,

@@ -58,6 +58,9 @@ export const comboMethods = {
       combo.tag = '♥ 自分から組み合わせ技 ♥';
     }
     const { def, a, b } = combo;
+    // 二人とも、この敵の番では、もう自分の行動をしない
+    a.actedPhase = this.phaseSerial;
+    b.actedPhase = this.phaseSerial;
     a.uniteReadyTurn = this.exp.turnCount + B.unite.cooldownTurns;
     b.uniteReadyTurn = a.uniteReadyTurn;
     if (!joined) this.actedThisTurn = true;
@@ -121,7 +124,7 @@ export const comboMethods = {
     total.mp += mpLoss;
     total.exp += res.lost;
     total.density += dg;
-    this.gainDrainExperience(u, mpLoss + res.lost);
+    this.gainDrainExperience(u, mpLoss + res.units);
     // 演出
     const ox = side * (40 + Math.random() * 40);
     const oy = (Math.random() - 0.5) * 50;
@@ -171,6 +174,7 @@ export const comboMethods = {
     this.emit('log', 'comboFinish', { skill: def.name, mp: Math.round(total.mp), exp: Math.round(total.exp), density: Math.round(total.density) });
     if (this.mpSpent()) this.emit('log', 'mpEmpty', {});
     if (this.bound) this.checkClimaxStart();
+    else this.soloAfterCombo(combo);   // 連携技で MP が尽きた：二人のシーン（技で果てる）
     this.emit('persist');
   },
 
@@ -178,7 +182,7 @@ export const comboMethods = {
   comboBind(combo) {
     const { B } = this;
     const { a, b, mul } = combo;
-    if (this.defeated || this.bound || this.climax.blocksBinding()) return;
+    if (this.defeated || this.bound || this.solo || this.climax.isClimax() || this.climax.blocksBinding()) return;
     if (!this.exp.units.includes(a) || !this.exp.units.includes(b)) return;
     const bindA = ENEMIES_BY_ID[a.speciesId]?.bindSkills.find((id) => SKILL_DEFS[id]);
     const bindB = ENEMIES_BY_ID[b.speciesId]?.bindSkills.find((id) => SKILL_DEFS[id]);
@@ -319,6 +323,6 @@ export const comboMethods = {
     const res = this.drainHeroExp(C.chantExpRate * mul * scale);
     if (mpLoss > 0) this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: hy - 20, text: `MP -${mpLoss}`, style: 'mp', big: true });
     if (res.lost > 0) this.fx({ type: 'damage', delay: 0.3, x: hb.x, y: hy - 50, text: `EXP -${res.lost}`, style: 'exp', big: true });
-    for (const u of [a, b]) this.gainDrainExperience(u, (mpLoss + res.lost) / 2);
+    for (const u of [a, b]) this.gainDrainExperience(u, (mpLoss + res.units) / 2);
   }
 };

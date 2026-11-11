@@ -655,6 +655,34 @@ export const LOG_KINDS = {
     mark: '★', color: 'cyan', importance: 'major', se: null,
     text: '身代わりのお守りが、吸い上げを防いでくれた！'
   },
+  densityHalfSpent: {
+    mark: '♡', color: 'pink', importance: 'major', se: null,
+    text: '暴発して……出し切れなかった。濃さが半分残っている（{from} → {to}）。MP も半分しか戻らない'
+  },
+  soloGazeStart: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '{name}の「{skill}」に見とれて……触れられてもいないのに、果ててしまった'
+  },
+  soloBurstStart: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '焦らされて溜まっていたものが、{name}の前で暴発した……'
+  },
+  condensedEscape: {
+    mark: '♡', color: 'pink', importance: 'major', se: null,
+    text: '焦らされたまま逃げた……溜まったものが、まだ残っている（何かが当たると暴発する）'
+  },
+  soloSceneStart: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '{name}の「{skill}」で、MP が尽きた……'
+  },
+  choiceShrugged: {
+    mark: '◇', color: 'white', importance: 'minor', se: null,
+    text: '{name}の誘いを、振り払った'
+  },
+  temptSulk: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: '{name}はすねてしまった。もう誘ってこない'
+  },
   dreamShift: {
     mark: '☾', color: 'pink', importance: 'minor', se: null,
     text: '夢がゆらいだ……通路の形が変わった'

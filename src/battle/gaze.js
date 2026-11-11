@@ -142,7 +142,7 @@ export class Gaze {
     const res = c.drainHeroExp(T.expRate * mul);
     result.exp = res.lost;
     if (res.lost > 0) c.fx({ type: 'damage', delay: 0.55, x: hb.x, y: hy - 66, text: `EXP -${res.lost}`, style: 'exp', big: true });
-    c.later(0.8, () => c.gainDrainExperience(unit, mp + res.lost * 2));
+    c.later(0.8, () => c.gainDrainExperience(unit, mp + res.units * 2));
     // その部位の耐性が、永続で下がる
     if (attr && p.resistances[attr] !== undefined) {
       const cur = p.resistances[attr];

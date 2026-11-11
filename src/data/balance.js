@@ -91,15 +91,19 @@ export const B = deepFreeze({
     comboChance: 0.75,         // 連携技を次の行動で使う確率
     idleTalkChance: 0.4,       // 敵が様子見したとき、台詞を言う確率
     drainPerLevel: 0.10,
-    // 夢の中の勇者：1 レベルは need の経験値（一律。Lv1000 なら 3 万）。ref は、演出と種族の伸びの基準にする「経験値のひとかたまり」
-    exp: { base: 12, perEnemyLevel: 6, need: 30, needPerLevel: 0, ref: 300 },
+    // 夢の中の勇者：1 レベルは need + needPerLevel ×（レベル - 1）の経験値（Lv1000 で約 4 万・Lv5000 で約 20 万）。一度に 1 万、2 万と吸われる重さ。
+    //   feel：釣り合いの単位。吸われる量・倒したときの経験値・敵の育ち方は、この小さな単位で調整してあり、
+    //   「本物の必要経験値 ÷ feel の必要経験値」倍（damage.js の expScale）に換算して、主人公の経験値に効かせる。
+    //   吸われて下がるほど 1 レベルが軽くなり、坂を転げ落ちるように下がっていく。ref は、演出と種族の伸びの基準にする「feel 単位のひとかたまり」
+    exp: { base: 12, perEnemyLevel: 6, need: 45, needPerLevel: 40, ref: 300, feel: { need: 12, needPerLevel: 0.1 } },
     levelUp: { hp: 0, mp: 0, healRate: 0.1 },   // レベルは「勇者の力の残り」。上がっても最大HP・MPは増えない（healRate は、上がったとき 1 回だけ）
     nonBindPowerMul: 1.5,   // 拘束技以外（通常・特殊）の技の威力
     mpZeroCapture: true,    // 拘束技以外で MP が 0 になると、その子に拘束されて絶頂する
     heroLevelMax: 9999,     // 主人公のレベルの上限
     drainPerEnemyLevel: 0.012, // 敵のレベル 1 ごとに、ドレインの基礎値が +1.2%（Lv51 で ×1.6）
     drainLevelMulMax: 3.0,     // 上限（Lv168 あたりで ×3）
-    mpDrainBase: 180,       // MP の吸収の基礎値（300 → 180：MP の減り方を緩やかに）。吸われる MP は「この値 × 各技の割合」（主人公の最大MP・レベルには比例しない）
+    mpDrainBase: 140,       // MP の吸収の基礎値（300 → 180 → 140：拘束の外でも、技で MP が尽きると果てるので、さらに緩やかに）。吸われる MP は「この値 × 各技の割合」（主人公の最大MP・レベルには比例しない）
+    drainPulseMaxLevels: 10,   // 1 回の吸い上げ（パルス）で失うのは、レベル 10 段ぶんの経験値まで（combatClimax.drainHeroExp）
     expDrainBase: 100,      // 経験値の吸収の基礎値。吸われる量は「この値 × 各技の割合」（主人公のレベルには比例しない）
     regenRate: 0.01,
     hpToMpRate: 0.6,
@@ -273,7 +277,7 @@ export const B = deepFreeze({
     mysticHandDrain: { mpRate: 0.04, expRate: 0.06, range: 1, windup: true, allyCharm: 14, bonusWhen: { status: 'weakExposed', mul: 1.5 } },
     zakoPunish: { hpRate: 0.10, mpRate: 0.05, range: 1, windup: true, evade: 0.2, allyCharm: 10 },
     demonicExpHarvest: { mpRate: 0.15, expRate: 0.12, range: 1, windup: true, allyCharm: 24 },
-    // 桜の妖女（elite）
+    // 見返りの妖女（elite）
     sakuraPush: { hpRate: 0.12, mpRate: 0.03, range: 1 },
     sakuraHipHold: { mpRate: 0.14, range: 1 },
     sakuraStorm: { mpRate: 0.05, range: 4, windup: true, evade: 0.25, allyCharm: 12 },
@@ -1086,6 +1090,7 @@ export const B = deepFreeze({
     edgePerSec: 5,          // 焦らし（寸止め）の間も、1秒ごとに濃くなる（人数が多いほど速い）
     expPer: 0.01,           // 吸われる経験値 ×(1 + 濃さ × expPer)（濃さ 100 で ×2。上限なし）
     climaxKeep: 0.25,       // 絶頂のあと、残る濃さ（ほとんど搾り出される）
+    floorKeep: 0.4,         // 階段を降りると、頭が少し冷えて濃さがこれだけ残る（階が多くても、濃さが際限なく溜まらないように）
     layer: 100,             // ゲージ1本ぶん（それを超えると、色が深くなって2本目に入る）
     popupMin: 3,            // これ以上濃くなったときだけ、主人公の上に出す
     // 濃くする専門の子：MP がいくつでも技で濃くする（mpAt）。技で濃くする量 ×hitMul・焦らしの間に濃くする速さ ×edgeMul
@@ -1342,13 +1347,43 @@ export const B = deepFreeze({
     // 力を呼び戻す：この冒険で吸われたレベルの share を戻す（階ごとに 1 回）
     restore: { share: 0.5, price: 100 }
   },
+  // 寄り道：階段を降りるとき、offer 個の部屋から 1 つ選んで次の階へ（拠点の強化「道しるべ」で +1）
+  detour: {
+    offer: 3,
+    spring: { mpRate: 1, hpRate: 1 },                       // 休憩の泉：HP・MP を回復
+    merchant: {},                                            // 行商ちゃんの部屋：次の階に行商ちゃんが必ずいる
+    temptation: { density: 120, extraEnemies: 2 },           // 誘惑の小部屋：その場でスキルを選べる。濃さ +density、次の階の敵 +extraEnemies
+    treasure: { goldMul: 2, extraEnemies: 2 },               // 宝物の間：次の階のお金の山 ×goldMul、装備が必ず 1 つ。敵 +extraEnemies
+    quiet: { enemyCut: 0.4, reinforceMul: 1.6 }              // 静かな回廊：次の階の敵 -40%、援軍が来るまで ×1.6
+  },
+  // 技で果てる「その子のシーン」（battle/combatSolo.js・ui/soloSceneView.js）
+  //   startMul：絶頂の瞬間のまとめての吸い上げ（拘束の絶頂に対する倍率）／expPerSec：絶頂中、毎秒吸われる量（経験値の基礎値に対する割合）
+  //   shareMul：吸った分のうち、その子が育つ割合／ultimateMul：奥義で果てたときの倍率
+  //   sceneSec：画面の段の長さ（見抜き・責め 3 つ・余韻）。クリックで次の段へ
+  //   pulsesPerSec：絶頂中、1 秒を何回に分けて吸うか（そのたびに経験値のポップアップと音。音の最短間隔 levelHud.drainSeIntervalSec より間をあける）
+  //   kindMul：果て方ごとの吸われる量の倍率（skill 必殺技・combo 連携技・ultimate 奥義・gaze 見とれて果てる・burst 暴発）
+  //   burstTurns：焦らされたまま拘束から逃げたとき、「凝縮」が残るターン数（その間に何かが当たると暴発）
+  //   burstKeep：暴発のあと（出し切れなかった）。濃さは density だけ残り、MP は最大の mp までしか戻らない
+  solo: { startMul: 0.75, expPerSec: 0.35, pulsesPerSec: 2, shareMul: 0.8, kindMul: { skill: 1, combo: 1, ultimate: 1.4, gaze: 1, burst: 0.8 }, burstTurns: 6,
+    burstKeep: { density: 0.5, mp: 0.5 },
+    sceneSec: { see: 2.6, tease: 2.2, after: 3.0 } },
+  // 演出の早送り：Ctrl を押している間、ゲームの時間が speed 倍で進む（拘束・選択肢の最中は等速）
+  fastForward: { speed: 3 },
   // 拠点（雪辱ポイント）
   baseCamp: {
     rpOnDefeat: { base: 10, perFloor: 5, perClimax: 2 },
     rpOnClear: 60
   },
   // 拠点の強化（data/shopCatalog.js の BASE_UPGRADES）の 1 段あたり
-  baseUpgradeValues: { maxMp: 20, maxHp: 10, swordForm: 0.03, fistForm: 0.04, expBonus: 0.08 },
+  baseUpgradeValues: {
+    maxMp: 50, maxHp: 10, swordForm: 0.03, fistForm: 0.04, expBonus: 0.08,
+    entryPick: 1,          // 夢の選び手：入るときのスキルの候補 +1/段（0 段はランダムに 1 つ）
+    battleSense: 1,        // 戦いの勘：技能を選べるまでの撃破数 -1/段
+    merchantLuck: 0.1,     // 行商ちゃんとの縁：行商ちゃんがいる確率 +10%/段
+    pickupLuck: 0.12,      // 落とし物の勘：装備が落ちている確率 +12%/段
+    restoreUp: 0.1,        // 呼び戻しの心得：「力を呼び戻す」で戻るレベルの割合 +10%/段
+    detourPlus: 1          // 道しるべ：寄り道の選択肢 +1/段
+  },
   // その冒険だけの技能（data/runSkills.js）。敵を everyKills 体倒すごとに、offer 個から 1 つ選べる
   runSkills: {
     everyKills: 10,
@@ -1611,7 +1646,7 @@ export const B = deepFreeze({
         pathWander: 0.3,         // 小道の曲がりやすさ
         extraCorridorRate: 0.45,
         treeScatter: 0.03,       // 野原の中に、ぽつんと立つ木
-        enemiesPerFloor: { min: 6, max: 8, perFloor: 1 },
+        enemiesPerFloor: { min: 4, max: 6, perFloor: 0.5 },
         packSize: { min: 1, max: 3 },
         reinforce: { everyTurns: 26, maxEnemies: 8, minPathDist: 10 },
         aggroRange: 14           // 見通しがいいので、遠くからでも気づかれる
@@ -1624,7 +1659,7 @@ export const B = deepFreeze({
       // 花畑：踏むと MP が mpHeal 回復する代わりに、経験値が density 濃くなる。lureRange 以内の子が、lureChance で香りに気づく
       flowers: { patches: { min: 3, max: 5 }, rMin: 1, rMax: 3, mpHeal: 0.03, density: 10, lureRange: 7, lureChance: 0.35 }
     },
-    // ステージ3：淫魔の繁華街。碁盤の目の大通りと路地、建物（夜の店）。2 階だけ
+    // ステージ3：淫魔の繁華街。碁盤の目の大通りと路地、建物（夜の店）。3 階
     district: {
       enemyLevelAdd: 20,
       // よく出る子：ギャル・バニー・サキュバス（重み ×mul）。デバッグで、ステージごとに変えられる
@@ -1641,12 +1676,12 @@ export const B = deepFreeze({
         layout: 'district',
         width: 68,
         height: 44,
-        floorsPerDungeon: 2,
+        floorsPerDungeon: 3,
         fovRadius: 8,
         roomLit: true,
         // 碁盤の目：大通り（幅 roadWidth）を blockW × blockH ごとに。区画ごとに shopChance で夜の店（建物）。alleyChance で路地
         blockW: 15, blockH: 12, roadWidth: 3, shopChance: 0.8, alleyChance: 0.35,
-        enemiesPerFloor: { min: 9, max: 11, perFloor: 1 },
+        enemiesPerFloor: { min: 9, max: 11, perFloor: 0.5 },
         packSize: { min: 2, max: 3 },
         reinforce: { everyTurns: 12, maxEnemies: 14, minPathDist: 9 },
         aggroRange: 12
@@ -1663,7 +1698,7 @@ export const B = deepFreeze({
       shopGold: { min: 1, max: 2 },
       equipChance: 0.5
     },
-    // ステージ4：夢魔の寝室（夢のいちばん深いところ）。3 階
+    // ステージ4：夢魔の寝室（夢のいちばん深いところ）。4 階
     boudoir: {
       enemyLevelAdd: 10,
       memoryBias: 0.5,           // 負け癖 1 段ごとに、その子の出やすさ +50%（甘い思い出）
@@ -1671,11 +1706,11 @@ export const B = deepFreeze({
         layout: 'boudoir',
         width: 64,
         height: 46,
-        floorsPerDungeon: 3,
+        floorsPerDungeon: 4,
         fovRadius: 6,
         corridorWidth: { min: 2, max: 2 },
         extraCorridorRate: 0.3,
-        enemiesPerFloor: { min: 3, max: 5, perFloor: 1 },
+        enemiesPerFloor: { min: 3, max: 5, perFloor: 0.5 },
         packSize: { min: 1, max: 2 },
         reinforce: { everyTurns: 28, maxEnemies: 8, minPathDist: 10 },
         aggroRange: 9
@@ -1694,7 +1729,7 @@ export const B = deepFreeze({
   dungeon: {
     width: 66,
     height: 46,
-    floorsPerDungeon: 3,
+    floorsPerDungeon: 5,
     // 複数の敵に囲まれやすいよう、広めの部屋と大広間、幅の広い通路にする
     rooms: { min: 6, max: 9, attempts: 120, minSize: 6, maxSize: 11 },
     halls: { min: 1, max: 2, minW: 13, maxW: 17, minH: 9, maxH: 12 },   // 大広間
@@ -1710,7 +1745,7 @@ export const B = deepFreeze({
       2: { basic: 0.8, unique: 0.7, elite: 0.35 },
       3: { basic: 0.5, unique: 0.8, elite: 0.7 }
     },
-    enemiesPerFloor: { min: 3, max: 5, perFloor: 1 },   // 階が深いほど perFloor ずつ増える
+    enemiesPerFloor: { min: 3, max: 4, perFloor: 0.5 },   // 階が深いほど perFloor ずつ増える
     packSize: { min: 1, max: 2 },     // 敵は1〜2体ずつ（固まりすぎない）
     packSpread: 9,                    // 群れどうしは、このマス数以上離す
     repeatPenalty: 0.2,               // 同じ階で同じ種族が続かないよう、出た種族の重みにこの倍率（援軍にも効く）
@@ -1955,6 +1990,13 @@ export const B = deepFreeze({
     timeoutCondMul: 2.3,      // 時間切れ（自動受容）。受け入れより少しだけ多い
     resistEvadeBonus: 0.55,   // 「避ける」を選んだときの回避率の上乗せ（必ず避けられるわけではない）
     cooldownTurns: 4,         // 同じ敵が選択肢を出せるようになるまでのターン数
+    // 迷ったら負け：誘いの前置き（preludeSec）の間に攻撃・移動などをすれば、その場で振り払える。手が止まったら、選択肢の画面が開く
+    // 体が覚える（この冒険のあいだ、種族ごと）：
+    //   受け入れた（時間切れ・わざとを含む）子ほど、誘いが早く（cooldown ×acceptCooldownMul）、しつこく（誘いの技の重み +weightPerAccept/回、maxStack 回まで）なり、
+    //   誘い文句も、勇者の迷いを見透かす台詞に変わる。
+    //   一度も受け入れずに sulkAfter 回振り払われた子は、すねて、この冒険ではもう誘ってこない（普通に技を使ってくる）
+    memory: { acceptCooldownMul: 0.5, weightPerAccept: 0.5, maxStack: 3, sulkAfter: 3 },
+    shrugGraceSec: 0.35,      // 前置きが出た直後のこの秒数は、振り払いに数えない（自分のターンの連打の残り）
     evolveManualAccept: 3,    // 自発的受容の累計で技が進化する回数
     evolveTimeoutAccept: 4,   // 時間切れ受容の累計で技が進化する回数
     // 離れた所からの誘惑を受け入れたとき：技が強く効き、自分から歩み寄ってそのまま拘束される

@@ -27,7 +27,7 @@ function enter(stageId = 'district') {
   assert.equal(STAGES_BY_ID.district.no, 3);
   assert.ok(!stageUnlocked({ stageClears: {}, debugSettings: {} }, 'district'));
   assert.ok(stageUnlocked({ stageClears: { meadow: 1 }, debugSettings: {} }, 'district'));
-  assert.equal(B.stages.district.dungeon.floorsPerDungeon, 2);
+  assert.equal(B.stages.district.dungeon.floorsPerDungeon, 3);
 }
 
 // 街の形：全部つながっていて、店（建物の中）・道路・客引きの場所・ネオン看板がある
@@ -76,7 +76,7 @@ for (let seed = 1; seed <= 10; seed++) {
   exp.refresh();
   exp.checkTouts();
   exp.checkTouts();
-  assert.equal(asks.length, 1, '1 人 1 回');
+  assert.equal(asks.filter((u) => u === tout).length, 1, '1 人 1 回');   // 近くにもう一人いても、その子は 1 回だけ
   const mp = c.hs.mp;
   exp.resolveTout(tout, 'refuse');
   assert.ok(c.hs.mp < mp, '断ると MP が少し減る');

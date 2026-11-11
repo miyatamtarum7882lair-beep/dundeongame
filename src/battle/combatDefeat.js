@@ -4,7 +4,7 @@ import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { recordDefeat } from './learning.js';
-import { expNeeded } from './damage.js';
+import { expNeeded, expScale } from './damage.js';
 import { climaxDurationSec } from './climaxController.js';
 import { loseHeroExp } from './expDrain.js';
 import { SKILL_STAGES } from '../data/skillStages.js';
@@ -74,19 +74,25 @@ export const defeatMethods = {
 
   // 絶頂開始時のHPドレインで倒れたとき
   defeatByClimax() {
-    const first = this.bound?.binders[0];
+    const binders = this.climaxBinders();   // 拘束役、または技で果てたシーンの子
+    const soloAttr = this.solo?.attr;
+    const first = binders[0];
     if (first && !this.defeated) {
       this.defeated = {
         raceId: first.unit.speciesId,
         skillId: first.skillId,
-        attr: first.attr,
+        attr: first.attr ?? soloAttr,
         name: first.unit.name,
-        binders: this.bound.binders.map((b) => ({ unit: b.unit, raceId: b.unit.speciesId, attr: b.attr, skillId: b.skillId, name: b.unit.name }))
+        binders: binders.map((b) => ({ unit: b.unit, raceId: b.unit.speciesId, attr: b.attr ?? soloAttr, skillId: b.skillId, name: b.unit.name }))
       };
       const skillName = DEFEAT_SKILLS[first.skillId]?.name ?? first.skillId;
       this.emit('log', 'heroDefeated', { name: first.unit.name, skill: skillName });
     }
     this.emit('anim', { unit: this.exp.hero, tag: 'down' });
+    if (this.solo) {
+      this.solo = null;   // その子のシーンの最中に、果てて倒れた
+      this.emit('soloSceneEnd', { defeated: true });
+    }
     this.bound = null;
     this.emit('bindFormation', { formation: null });
     this.emit('boundEnd', { escaped: false, defeated: true });
@@ -151,9 +157,11 @@ export const defeatMethods = {
     const total = B.battle.expDrainBase * H.expRate * (1 + H.perEnemy * Math.max(0, present.length - 1));
     for (let w = 0; w < waves; w++) {
       this.later(H.firstWaveSec + w * H.waveGapSec, () => {
-        const res = loseHeroExp(hs, Math.round(total / waves), {
+        const sc = expScale(hs.level, B);
+        const res = loseHeroExp(hs, Math.round((total / waves) * sc), {
           needFn: (lv) => expNeeded(lv, B), levelUp: B.battle.levelUp, minLevel: 1, keepHp: true
         });
+        res.units = res.lost / sc;
         harvest.expLost += res.lost;
         harvest.levelsLost += res.levelsLost;
         if (res.lost > 0) this.emit('heroExpDrained', { amount: res.lost, levelsLost: res.levelsLost, level: hs.level });
@@ -163,7 +171,7 @@ export const defeatMethods = {
           const eb = this.body(u);
           this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 20 }, to: { x: eb.x, y: this.head(u).y + 20 },
             shapes: ['heart', 'dot', 'heartLine'], colors: ['#b85cff', th.main, '#ffd6ec'], count: 18, size: [5, 10], life: 0.8, spread: 30, glow: true });
-          this.later(0.7, () => this.gainDrainExperience(u, (res.lost * H.shareMul) / takers.length));
+          this.later(0.7, () => this.gainDrainExperience(u, (res.units * H.shareMul) / takers.length));
         }
         this.fx({ type: 'burst', x: hb.x, y: hy, shapes: ['heart', 'heartLine'], colors: ['#b85cff', '#ff4fa3', '#ffd6ec'],
           count: 20 + 6 * w, speed: [100, 260], size: [5, 11], life: 1.0, gravity: 60, glow: true });

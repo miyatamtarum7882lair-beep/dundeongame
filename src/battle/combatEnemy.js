@@ -36,6 +36,11 @@ export const enemyMethods = {
     const { B, p } = this;
     // おかわりの誘いの最中は、ほかの子は様子を見ている（誘いを邪魔しない）
     if (this.encore) return null;
+    // 連携攻撃で、この敵の番にもう動いた（相方として巻き込まれた）
+    if (e.actedPhase != null && e.actedPhase === this.phaseSerial) {
+      e.intent = null;
+      return null;
+    }
     // 予告していた行動（このターンで使い切る）
     const intent = e.intent ?? null;
     e.intent = null;
@@ -60,11 +65,22 @@ export const enemyMethods = {
       if (r !== undefined) return r;
     }
 
-    // 絆を結んだ相方（や同じまとまりの仲間）が近くにいれば、二人で組み合わせ技（combatCombo.js）
-    const unitePartner = this.unitePartnerFor(e, dist);
+    // 連携待ち：相方が始めるのを待つ（自分では攻撃しない。離れていれば近づく）
+    if (intent?.kind === 'comboPartner') return dist > 1 ? 'move' : null;
+    // 絆を結んだ相方（や同じまとまりの仲間）と、二人で組み合わせ技（combatCombo.js）
+    //   予告していれば、その相方と。予告が出ていない子（見えていない子など）は、その場で決める
+    const unitePartner = intent?.kind === 'unite'
+      ? (this.uniteStillReady(e, this.exp.units.find((u) => u.id === intent.partnerId), dist) ? this.exp.units.find((u) => u.id === intent.partnerId) : null)
+      : intent ? null : this.unitePartnerFor(e, dist);
     if (unitePartner && this.stage.canStart('unite')) {
       this.stage.begin('unite', { sec: B.combo.stageSec });
       this.comboAttack(e, unitePartner);
+      return null;
+    }
+    // 予告した連携攻撃が、もうできない（相方が離れた・倒れた）：近ければ様子見、離れていれば近づく
+    if (intent?.kind === 'unite') {
+      if (dist > 1) return 'move';
+      this.enemyIdle(e);
       return null;
     }
     // なめた擦り付け：カモだと思っている子が、目の前で仲間とチャームポイントをこすり合わせ始める
@@ -80,6 +96,12 @@ export const enemyMethods = {
         return null;
       }
     }
+    // 予告した擦り付けが、いまは始められない：くじを引き直さず、様子見（離れていれば近づく）
+    if (mockPlanned) {
+      if (dist > 1 && !sees) return 'move';
+      this.enemyIdle(e);
+      return null;
+    }
     // 見えているところから、チャームポイントを見せつけてくる
     const SO = B.showOff;
     const chain = Math.min(SO.chainMax, this.save.currentRun.inviteChain ?? 0);
@@ -92,6 +114,12 @@ export const enemyMethods = {
       this.showOff(e);
       return null;
     }
+    // 予告した見せつけが、いまは始められない（ほかの子が見せつけている・離れすぎ）：様子見か、近づく
+    if (intent?.kind === 'showOff') {
+      if (!sees || dist > SO.maxDist) return 'move';
+      this.enemyIdle(e);
+      return null;
+    }
     // 隣にいると、ときどきポーチを漁られ、奪ったアイテムをその場で使われる
     if (!intent && dist <= 1 && !this.bound && !bindImmediately && Math.random() < B.itemSnatch.chance * perkMul(p, e.speciesId, 'thiefHands') && this.eco.snatchAndUse(e)) return null;
 
@@ -102,6 +130,8 @@ export const enemyMethods = {
     const planned = intent?.skillId ? actions.find((x) => x.skillId === intent.skillId)
       : intent?.kind === 'move' ? actions.find((x) => x.category === 'move')
         : intent?.kind === 'idle' ? actions.find((x) => x.category === 'idle') : null;
+    // 予告した技が届かなくなった（勇者が離れた）：くじを引き直さず、近づく
+    if (intent?.skillId && !planned && dist > (B.skills[intent.skillId]?.range ?? 1)) return 'move';
     const picked = planned
       ?? (combo && Math.random() < B.battle.comboChance ? combo : pickWeighted(applyLearning(actions, ctx, B)));
     if (!picked) return null;
@@ -151,7 +181,9 @@ export const enemyMethods = {
       return s?.category === 'special' && dist <= range && (dist <= 1 || sees);
     });
     for (const id of specials) {
-      actions.push({ id, category: 'special', skillId: id, weight: W.special / specials.length });
+      // 受け入れたことのある子は、誘いの技をしつこく使ってくる（体が覚える）
+      const tempt = id === def.choiceSkill ? this.temptWeightMul(e.speciesId) : 1;
+      actions.push({ id, category: 'special', skillId: id, weight: (W.special / specials.length) * tempt });
     }
     // 最上位技：上位技が「改」になり、レベルが届いた子だけ。使ったあとはしばらく使わない
     const ult = this.ultimateReady(e) ? ULTIMATE_BY_RACE[e.speciesId] : null;
@@ -175,20 +207,28 @@ export const enemyMethods = {
   planIntents() {
     const { B } = this;
     const hero = this.exp.hero;
+    for (const e of this.exp.units) if (e.kind === 'enemy') e.intent = null;
+    const plan = { shows: 0, partners: new Set(), leaders: new Set() };
     for (const e of this.exp.units) {
       if (e.kind !== 'enemy') continue;
-      e.intent = null;
       if (this.bound || this.defeated || e.hp <= 0 || e.bonding || !this.exp.map.isVisible(e.tx, e.ty)) continue;
       if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > B.intent.maxDist) continue;
+      if (plan.partners.has(e.id)) continue;   // ほかの子の連携に入っている（あとで「連携待ち」）
       // 構えている技があれば、それが次の行動
       const pend = e.pendingSkill;
-      e.intent = pend ? { kind: this.intentKind(e, { category: pend.category, skillId: pend.skillId }), skillId: pend.skillId, pending: true } : this.rollIntent(e);
+      e.intent = pend ? { kind: this.intentKind(e, { category: pend.category, skillId: pend.skillId }), skillId: pend.skillId, pending: true } : this.rollIntent(e, plan);
+      if (e.intent?.kind === 'showOff' || e.intent?.kind === 'mockRub') plan.shows += 1;
+      if (e.intent?.kind === 'combo' || e.intent?.kind === 'unite') {
+        plan.leaders.add(e.id);
+        plan.partners.add(e.intent.partnerId);
+      }
     }
-    // 組み合わせ技の相方は「連携待ち」
+    // 組み合わせ技・連携攻撃の相方は「連携待ち」
     for (const e of this.exp.units) {
-      if (e.intent?.kind !== 'combo') continue;
+      if (e.intent?.kind !== 'combo' && e.intent?.kind !== 'unite') continue;
       const p = this.exp.units.find((u) => u.id === e.intent.partnerId);
-      if (p) p.intent = { kind: 'comboPartner', partnerId: e.id, comboName: e.intent.comboName };
+      // 技を構えている相方は、そちらが先（予告は構えのまま）
+      if (p && !p.pendingSkill) p.intent = { kind: 'comboPartner', partnerId: e.id, comboName: e.intent.comboName };
     }
   },
 
@@ -196,14 +236,20 @@ export const enemyMethods = {
     for (const u of this.exp.units) if (u.kind === 'enemy') u.intent = null;
   },
 
-  rollIntent(e) {
+  //   plan：予告の途中経過（shows：見せつけ・擦り付けの数／partners・leaders：連携に入っている子）
+  rollIntent(e, plan = { shows: 0, partners: new Set(), leaders: new Set() }) {
     const { B, p } = this;
     const dist = this.exp.enemyDist?.(e) ?? chebyshev(e.tx, e.ty, this.exp.hero.tx, this.exp.hero.ty);
     const sees = this.exp.map.isVisible(e.tx, e.ty);
     const SO = B.showOff;
     const chain = Math.min(SO.chainMax, this.save.currentRun.inviteChain ?? 0);
+    const showFree = plan.shows < 1;   // 見せつけ・擦り付けは、1 回の敵の番に 1 人まで
+    // 次の敵ターンに、相方と二人で連携攻撃（ほかの連携に入っている子は選ばない）
+    const busy = (u) => Boolean(u.pendingSkill) || plan.partners.has(u.id) || plan.leaders.has(u.id) || (u.intent && u.intent.kind !== 'move' && u.intent.kind !== 'idle' && u.intent.kind !== 'attack');   // 技を構えている子も選ばない
+    const unite = this.unitePartnerFor(e, dist, busy);
+    if (unite) return { kind: 'unite', partnerId: unite.id, comboName: this.comboOf(e, unite).def?.name ?? '' };
     // 次の敵ターンに、目の前で仲間とこすり合わせてくるか（なめた擦り付け）
-    if (this.mockRubReady(e, dist, sees) && Math.random() < B.mockRub.chance * this.tuning().showFreq && this.mockRubPartner(e, false)) {
+    if (showFree && this.mockRubReady(e, dist, sees) && Math.random() < B.mockRub.chance * this.tuning().showFreq && this.mockRubPartner(e, false)) {
       return { kind: 'mockRub' };
     }
     // 組み合わせ技（二人の間に印。自分から乗ったら強くなる）
@@ -213,7 +259,7 @@ export const enemyMethods = {
     const lure = this.rollLureIntent(e, dist, sees);
     if (lure) return lure;
     // 次の敵ターンに見せつけてくるか
-    if (sees && dist <= SO.maxDist && (e.showOffCooldown ?? -Infinity) <= this.exp.turnCount + 1
+    if (showFree && sees && dist <= SO.maxDist && (e.showOffCooldown ?? -Infinity) <= this.exp.turnCount + 1
       && (this.showOffPriority || Math.random() < SO.chance * this.tuning().showFreq * this.senseShowOffMul(e) * (1 + SO.chainChancePer * chain) * perkMul(p, e.speciesId, 'showOffEyes') * (this.stage5Of(e.speciesId) ? B.conditioning.stage5.showOffMul : 1))) {
       return { kind: 'showOff' };
     }
@@ -559,8 +605,11 @@ export const enemyMethods = {
     const dg = this.densityOnHit(skillId, def, count, hs.mp, e, { finisher }) + this.densityBurstOnHit(def, count);
     if (dg > 0) pl.densityGain = (pl.densityGain ?? 0) + dg;
     let expLost = 0;
+    let expUnits = 0;
     if (nums.expRate && per.exp > 0) {
-      expLost = this.drainHeroExp(nums.expRate * pl.mpMul * per.exp * guard * scale * perkMul(this.p, e.speciesId, 'expHunger') * lvMul(e.level, B)).lost;
+      const r = this.drainHeroExp(nums.expRate * pl.mpMul * per.exp * guard * scale * perkMul(this.p, e.speciesId, 'expHunger') * lvMul(e.level, B));
+      expLost = r.lost;
+      expUnits = r.units;
     }
     hs.hp -= hpLoss;
     hs.mp -= mpLoss;
@@ -568,7 +617,7 @@ export const enemyMethods = {
     pl.total.mp += mpLoss;
     pl.total.exp += expLost;
 
-    const absorbed = mpLoss + expLost;
+    const absorbed = mpLoss + expUnits;   // 敵が育つのは、釣り合いの単位で
     if (absorbed > 0) this.gainDrainExperience(e, absorbed);
     if (absorbed > 0) this.emit('drainPulse', { strength: 0.5 });
 
@@ -659,8 +708,16 @@ export const enemyMethods = {
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) this.eco.steal(e, pl.skillId);
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) onLand(this, pl);
     }
-    // 拘束技以外で MP が尽きた：その子に捕まって、そのまま絶頂へ
-    if (pl.def?.category !== 'bind' && (total.mp > 0 || pl.mpTried) && this.mpSpent()) this.mpZeroCapture(e);
+    // D：焦らされたまま逃げて凝縮しているところに、技が当たった → 暴発
+    if (pl.def?.category !== 'bind' && !pl.blocked && !this.defeated && (total.mp > 0 || total.exp > 0 || total.hp > 0 || pl.def?.category === 'attack') && this.tryBurst(e, pl.skillId)) {
+      this.emit('persist');
+      return;
+    }
+    // 拘束技以外で MP が尽きた。とどめが見とれる軽い技なら C（見とれて果てる）、必殺技・奥義なら B（その子のシーン）。普通の攻撃なら、捕まって拘束 → 絶頂へ
+    if (pl.def?.category !== 'bind' && (total.mp > 0 || pl.mpTried) && this.mpSpent()) {
+      const solo = this.soloFinisherSkill(pl.def) && this.startSoloScene([e], { skillId: pl.skillId, kind: this.soloKindOf(pl.skillId) });
+      if (!solo) this.mpZeroCapture(e);
+    }
     this.emit('persist');
   },
 

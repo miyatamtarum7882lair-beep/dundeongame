@@ -38,7 +38,27 @@ const MINUTES = Number(opt('minutes', 15));
 const JSON_OUT = opt('json', null);
 const THEME = opt('theme', null);
 const STAGE = opt('stage', null);
-const DEBUG = Boolean(opt('debug', false));   // 時間切れのとき、止まっている理由を書き出す   // 特別な階を決め打ち（data/floorThemes.js の ID）
+const DEBUG = Boolean(opt('debug', false));
+// 群れ：敵の数を CROWD 倍に（援軍の上限も）。監査：敵の行動予測（頭上の予告）と、実際の行動を突き合わせる
+const CROWD = Number(opt('crowd', 1));
+const AUDIT = Boolean(opt('audit', false));
+const audit = { decided: 0, match: 0, fallbackMove: 0, mismatch: {}, samples: [], doubleAct: 0, uniteUnplanned: 0, errors: 0, comboPartnerActed: 0 };
+if (AUDIT) {
+  const orig = console.error;
+  console.error = (...a) => { audit.errors += 1; if (audit.errors <= 5) orig(...a); };
+}
+// balance は凍結されているので、群れのときは書き換えられる写しを使う
+const thaw = (v) => (Array.isArray(v) ? v.map(thaw) : v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, thaw(x)])) : v);
+const BX = CROWD > 1 ? thaw(B) : B;
+if (CROWD > 1) {
+  const mul = (o) => { if (!o) return; o.min = Math.round(o.min * CROWD); o.max = Math.round(o.max * CROWD); };
+  mul(BX.dungeon.enemiesPerFloor);
+  BX.dungeon.reinforce.maxEnemies = Math.round(BX.dungeon.reinforce.maxEnemies * CROWD);
+  for (const st of Object.values(BX.stages ?? {})) {
+    mul(st.dungeon?.enemiesPerFloor);
+    if (st.dungeon?.reinforce) st.dungeon.reinforce.maxEnemies = Math.round(st.dungeon.reinforce.maxEnemies * CROWD);
+  }
+}   // 時間切れのとき、止まっている理由を書き出す   // 特別な階を決め打ち（data/floorThemes.js の ID）
 const DT = 1 / 20;
 
 // ---- 乱数（種を固定できる） ----
@@ -65,9 +85,10 @@ function runOnce(save, index) {
   save.currentRun.hero.hp = save.currentRun.hero.maxHp;
   save.currentRun.hero.mp = save.currentRun.hero.maxMp;
 
-  const exp = new Exploration(B, save);
+  const exp = new Exploration(BX, save);
   const combat = exp.combat;
   combat.stage.live = () => true;
+  if (AUDIT) installAudit(combat, exp);
   // 演出の待ち（later）：ゲームと同じく、ゲーム内の時間で待ってから実行する
   const timers = [];
   combat.on('later', ({ sec, fn }) => timers.push({ t: sec, fn }));   // 画面は無いが、演出が見えている扱いにする（焦らし・見せつけなどが起きる）
@@ -89,6 +110,8 @@ function runOnce(save, index) {
     if (kind === 'heroDefeated' || kind === 'expExhausted') stat.defeatBy = p.name;
   });
   exp.on('floorStart', () => { stat.floor = save.currentRun.floor; });
+  // 寄り道：ランダムに 1 つ（--no-detour で、選ばずに降りる）
+  if (!process.argv.includes('--no-detour')) exp.on('detour', ({ options }) => exp.resolveDetour(options[Math.floor(Math.random() * options.length)]));
   exp.on('dungeonClear', () => { stat.outcome = 'clear'; ended = true; });
   exp.on('runReset', () => { stat.outcome = 'defeat'; ended = true; });
   exp.startFloor(1);
@@ -215,6 +238,63 @@ function nextStepToward(exp, goal, throughEnemies = false) {
   return { dx: (k % W) - hero.tx, dy: Math.floor(k / W) - hero.ty };
 }
 
+// ---- 監査：敵の予告と、実際の行動 ----
+function installAudit(combat, exp) {
+  let actor = null;       // いま enemyDecide している敵
+  let acted = null;       // その敵が実際にしたこと
+  let phaseActed = new Set();
+  let phaseTurn = -1;
+  const note = (what) => { if (actor && !acted) acted = what; };
+  const wrap = (obj, name, fn) => {
+    const o = obj[name].bind(obj);
+    obj[name] = (...a) => { fn(...a); return o(...a); };
+  };
+  wrap(combat, 'useSkill', (e, id) => { if (e === actor) note('skill:' + id); });
+  wrap(combat, 'prepareSkill', (e, id) => { if (e === actor) note('skill:' + id); });
+  wrap(combat, 'startBound', (e, id) => { if (e === actor) note('skill:' + id); });
+  wrap(combat, 'showOff', (e) => { if (e === actor) note('showOff'); });
+  wrap(combat, 'enemyIdle', (e) => { if (e === actor) note('idle'); });
+  wrap(combat, 'comboAttack', (a, b) => {
+    if (actor && (a === actor || b === actor)) note('unite');
+    // 連携した相方は、この敵の番で、もう自分の行動をしない（したら二重行動）
+    for (const u of [a, b]) phaseActed.add(u.id);
+  });
+  wrap(combat.bonds, 'start', (a) => { if (a === actor) note('mockRub'); });
+  const decide = combat.enemyDecide.bind(combat);
+  combat.enemyDecide = (e, ctx) => {
+    if (phaseTurn !== combat.phaseSerial) { phaseTurn = combat.phaseSerial; phaseActed = new Set(); }
+    const already = phaseActed.has(e.id);
+    const intent = e.intent ? { ...e.intent } : null;
+    actor = e;
+    acted = null;
+    const r = decide(e, ctx);
+    if (r === 'move' && !acted) acted = 'move';
+    actor = null;
+    if (already && acted) audit.doubleAct += 1;   // この敵の番に、すでに動いていたのに、また何かした
+    phaseActed.add(e.id);
+    if (!intent || e.pendingSkill === undefined) return r;
+    audit.decided += 1;
+    const did = acted ?? 'none';
+    const want = intent.skillId ? 'skill:' + intent.skillId
+      : intent.kind === 'move' ? 'move' : intent.kind === 'idle' ? 'idle' : intent.kind === 'showOff' ? 'showOff'
+        : intent.kind === 'mockRub' ? 'mockRub' : intent.kind === 'unite' ? 'unite' : intent.kind;
+    let ok = did === want;
+    // 印の誘い・組み合わせ技は、乗る／乗らないで変わる（どれでも正しい）
+    if (['combo', 'finisher', 'backTease'].includes(intent.kind)) ok = true;
+    if (intent.kind === 'comboPartner') { ok = did === 'none' || did === 'unite' || did === 'move'; if (!ok) audit.comboPartnerActed += 1; }
+    // 予告した技が、ほかの敵の動きなどで届かなくなった：近づく（正しい）
+    if (!ok && did === 'move' && intent.skillId) { audit.fallbackMove += 1; ok = true; }
+    if (did === 'unite' && want !== 'unite' && intent.kind !== 'combo' && intent.kind !== 'comboPartner') audit.uniteUnplanned += 1;
+    if (ok) audit.match += 1;
+    else {
+      const key = `${intent.kind}→${did.split(':')[0]}`;
+      audit.mismatch[key] = (audit.mismatch[key] ?? 0) + 1;
+      if (audit.samples.length < 12) audit.samples.push({ name: e.name, intent: want, did, dist: ctx?.dist });
+    }
+    return r;
+  };
+}
+
 // ---- まとめ ----
 const stats = [];
 let save = createDefaultSave();
@@ -252,6 +332,11 @@ console.table([
   row('最高レベル', stats.map((s) => s.peakLevel), (v) => v.toFixed(0)),
   row('選択肢の数', stats.map((s) => s.choices))
 ]);
+if (AUDIT) {
+  console.log(`\n監査（敵の数 ×${CROWD}）：予告どおり ${audit.match} / ${audit.decided}（${(100 * audit.match / Math.max(1, audit.decided)).toFixed(1)}%）・届かず近づいた ${audit.fallbackMove}・予告なしの連携攻撃 ${audit.uniteUnplanned}・連携待ちが動いた ${audit.comboPartnerActed}・同じ敵の番に二度動いた ${audit.doubleAct}・エラー ${audit.errors}`);
+  console.log('予告と違った行動：', JSON.stringify(audit.mismatch));
+  for (const x of audit.samples) console.log('  例：', JSON.stringify(x));
+}
 const causes = {};
 for (const s of stats) if (s.defeatBy) causes[s.defeatBy] = (causes[s.defeatBy] ?? 0) + 1;
 if (Object.keys(causes).length) {

@@ -11,13 +11,16 @@ export const runSkillMethods = {
     const run = this.save.currentRun;
     const R = this.B.runSkills;
     run.kills = (run.kills ?? 0) + 1;
-    if (this.exp.arena || run.kills % R.everyKills !== 0) return null;
+    // 拠点の強化「戦いの勘」：選べるまでの撃破数が減る
+    const every = Math.max(3, R.everyKills - this.B.baseUpgradeValues.battleSense * (this.p.baseUpgrades?.battleSense ?? 0));
+    if (this.exp.arena || run.kills % every !== 0) return null;
     return this.offerRunSkill();
   },
 
-  /** 選択肢を作って、画面に出してもらう（選び終わるまで run.runSkillOffer に残る） */
-  offerRunSkill() {
+  /** 選択肢を作って、画面に出してもらう（選び終わるまで run.runSkillOffer に残る）。title：画面の見出し（寄り道など） */
+  offerRunSkill(title = null) {
     const run = this.save.currentRun;
+    run.runSkillOfferTitle = title;
     const pool = runSkillCandidates(run, this.B.runSkills.maxActive);
     if (!pool.length) return null;
     const picks = [];
@@ -36,11 +39,20 @@ export const runSkillMethods = {
     return picks;
   },
 
-  /** ダンジョンに入ったとき：ランダムなスキルを 1 つ */
+  /** ダンジョンに入ったとき：ランダムなスキルを 1 つ（拠点の強化「夢の選び手」があれば、候補から選ぶ） */
   grantEntrySkill() {
     const run = this.save.currentRun;
     const pool = runSkillCandidates(run, this.B.runSkills.maxActive).filter((s) => s.active);
     if (!pool.length) return null;
+    const pickN = 1 + this.B.baseUpgradeValues.entryPick * (this.save.persistent.baseUpgrades?.entryPick ?? 0);
+    if (pickN > 1 && pool.length > 1) {
+      const picks = [];
+      while (picks.length < pickN && pool.length) picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0].id);
+      run.runSkillOffer = picks;
+      run.runSkillOfferTitle = '☾ 夢の入り口で、スキルを 1 つ選ぶ ☾';
+      this.emit('runSkillOffer', { options: picks, kills: run.kills ?? 0 });
+      return picks;
+    }
     const s = pool[Math.floor(Math.random() * pool.length)];
     run.runSkillOffer = [s.id];
     this.chooseRunSkill(s.id);

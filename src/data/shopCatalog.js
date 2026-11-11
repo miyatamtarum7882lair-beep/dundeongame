@@ -57,11 +57,28 @@ export function giftName(raceId, slot) {
   return `${ENEMIES_BY_ID[raceId]?.name ?? raceId}の${GIFT_NOUN[slot] ?? '贈り物'}`;
 }
 
+/** 拠点の強化の説明（段階によって変わるものは関数）。lv：いまの段階 */
+export function upgradeDesc(up, lv, B) {
+  return typeof up.desc === 'function' ? up.desc(lv, B) : up.desc;
+}
+
 // 拠点の強化。雪辱ポイント（敗北・クリアでもらえる）で買う。cost は次の段階の値段
 //   数値は balance.js の baseUpgradeValues（効き目は battle/heroBonus.js・economy.applyBaseStats）
 export const BASE_UPGRADES = {
-  heroPower: { name: '勇者の力の解放', desc: '夢の中で、勇者が取り戻すレベル +100（ダンジョンに入るときのレベル）', max: 20, cost: (lv) => 30 + lv * 25 },
-  maxMp: { name: '魔力の器', desc: '最大 MP +20', max: 10, cost: (lv) => 20 + lv * 15 },
+  heroPower: {
+    // 1 段 +100。90 段で上限の Lv9999（battle.heroLevelMax）
+    name: '勇者の力の解放', max: 90, cost: (lv) => 30 + lv * 25,
+    // 説明：いまの開始レベル → 次の段での開始レベル（最大まで上げたときのレベル）。数値は balance.heroDream
+    desc: (lv, B) => {
+      const D = B.heroDream;
+      const at = (n) => Math.min(B.battle.heroLevelMax ?? 9999, D.startLevel + D.levelPerUnlock * n);
+      const max = 90;
+      return lv >= max
+        ? `ダンジョンに入るときのレベル Lv${at(lv)}（最大）`
+        : `ダンジョンに入るときのレベル Lv${at(lv)} → Lv${at(lv + 1)}（最大まで上げると Lv${at(max)}）`;
+    }
+  },
+  maxMp: { name: '魔力の器', desc: '最大 MP +50', max: 10, cost: (lv) => 20 + lv * 15 },
   maxHp: { name: '体力の器', desc: '最大 HP +10（絶頂で倒れにくくなる）', max: 10, cost: (lv) => 20 + lv * 15 },
   resistAll: { name: '心の鎧', desc: 'すべてのチャームポイントへの耐性 +3', max: 8, cost: (lv) => 25 + lv * 20 },
   swordForm: { name: '剣の型', desc: '剣の連撃率 +3%', max: 5, cost: (lv) => 30 + lv * 25 },
@@ -69,5 +86,11 @@ export const BASE_UPGRADES = {
   expBonus: { name: '経験の心得', desc: '敵を倒したときの経験値 +8%', max: 5, cost: (lv) => 30 + lv * 25 },
   startVial: { name: '小瓶の持ち込み', desc: '冒険を始めるとき、魔力の小瓶を 1 つ持っていく', max: 3, cost: (lv) => 30 + lv * 30 },
   amulet: { name: 'お守りの持ち込み', desc: '冒険を始めるとき、身代わりのお守りを 1 つ持っていく', max: 3, cost: (lv) => 40 + lv * 40 },
-  merchantDiscount: { name: '常連さん', desc: '行商ちゃんの値段 -5%', max: 6, cost: (lv) => 30 + lv * 25 }
+  merchantDiscount: { name: '常連さん', desc: '行商ちゃんの値段 -5%', max: 6, cost: (lv) => 30 + lv * 25 },
+  entryPick: { name: '夢の選び手', desc: 'ダンジョンに入るときのスキルを、候補から選べる（1 段で 2 つから、2 段で 3 つから）', max: 2, cost: (lv) => 60 + lv * 60 },
+  battleSense: { name: '戦いの勘', desc: '技能を選べるまでの撃破数 -1（10 体 → 9 体 → 8 体）', max: 2, cost: (lv) => 80 + lv * 70 },
+  merchantLuck: { name: '行商ちゃんとの縁', desc: '行商ちゃんが店を開いている確率 +10%', max: 3, cost: (lv) => 30 + lv * 25 },
+  pickupLuck: { name: '落とし物の勘', desc: '床に装備が落ちている確率 +12%', max: 3, cost: (lv) => 35 + lv * 30 },
+  restoreUp: { name: '呼び戻しの心得', desc: '行商ちゃんの「力を呼び戻す」で戻るレベル +10%（吸われた分の 50% → 60%…）', max: 3, cost: (lv) => 40 + lv * 35 },
+  detourPlus: { name: '道しるべ', desc: '階段を降りるときの寄り道の選択肢 +1（3 つ → 4 つ）', max: 1, cost: () => 120 }
 };

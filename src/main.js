@@ -6,10 +6,13 @@ import { ENEMIES, ENEMIES_BY_ID, ATTRS } from './data/enemies.js';
 import { getCharmPointsForAttr, getCharmPoints, setCharmPoints, resetCharmPoint } from './data/charmPoint.js';
 import { DEFEAT_SKILLS } from './data/defeatSkills.js';
 import { SKILL_DEFS as SKILL_DEFS_DEBUG } from './data/skills.js';
-import { expNeeded } from './battle/damage.js';
+import { expNeeded, expScale } from './battle/damage.js';
 import { loadSave, saveNow, scheduleSave, flushSave, saveCharmPointsNow, freshDreamHero } from './core/storage.js';
 import { openPickupView } from './ui/pickupView.js';
 import { openToutView } from './ui/toutView.js';
+import { openDetourView } from './ui/detourView.js';
+import { SoloSceneView } from './ui/soloSceneView.js';
+import { DETOURS_BY_ID } from './data/detours.js';
 import { pickupInfo } from './battle/pickups.js';
 import { createLayers, fitLayers, beginFrame, clientToLogical } from './core/renderScale.js';
 import { GameClock } from './core/timer.js';
@@ -502,6 +505,33 @@ const encoreShow = new EncoreShowView({
   getCharmCfg: () => charmCfg,
   fontFamily: B.ui.fontFamily
 });
+// 技で果てる「その子のシーン」
+const soloView = new SoloSceneView({
+  B,
+  loadPortrait: (id) => loadEnemyPortrait(id),
+  onPeak: () => { if (!combat.soloPeak()) soloView.climaxEnded(); },
+  onEnd: () => { combat.soloEnd(); scheduleSave(save); },
+  playSE: (id, opts) => audio.playSE(id, opts)
+});
+combat.on('soloScene', (info) => {
+  charmTouch.invite = null;
+  soloView.show(info);
+});
+combat.on('soloPulse', () => soloView.onDrain());
+// その子のシーン：吸われた経験値は、吸った子の一枚絵の上に（画面の座標 → マップの座標）
+const soloAnchorWorld = (unit) => {
+  const a = soloView.anchorFor(unit);
+  return a ? { x: a.x + exploration.camera.x, y: a.y + exploration.camera.y } : null;
+};
+combat.on('soloDrainPopup', ({ unit, amount, delay = 0 }) => {
+  if (!(amount > 0)) return;
+  later(delay, () => {
+    const p = soloAnchorWorld(unit);
+    if (p) battleFx.handle({ type: 'damage', x: p.x, y: p.y, text: `EXP -${amount.toLocaleString()}`, style: 'exp', big: true });
+  });
+});
+combat.on('soloClimaxEnd', () => soloView.climaxEnded());
+combat.on('soloSceneEnd', ({ defeated } = {}) => { if (defeated) soloView.clear(); });
 combat.on('encoreStart', ({ encore }) => {
   // 見せつけの誘いが出ていたら閉じる（おかわりの誘いを優先）
   charmTouch.invite = null;
@@ -617,9 +647,10 @@ combat.on('drainPulse', ({ strength = 1, delay = 0 }) =>
 const pendingExpPopups = new Map();
 // 大きさの基準：主人公が次のレベルに上がるのに必要な経験値 × bigRatio で最大
 function expPopupRef() {
-  return Math.max(1, (B.battle.exp.ref ?? expNeeded(combat.hs.level, B)) * B.expPopup.bigRatio);
+  return Math.max(1, (B.battle.exp.ref ?? expNeeded(combat.hs.level, B)) * B.expPopup.bigRatio * expScale(combat.hs.level, B));
 }
-combat.on('enemyExperience', ({ enemy, amount }) => {
+combat.on('enemyExperience', ({ enemy, amount: units, shown }) => {
+  const amount = Math.round(shown ?? units);   // 見せるのは、主人公が失ったのと同じ本物の単位
   const cur = pendingExpPopups.get(enemy);
   if (cur) {
     cur.amount += amount;
@@ -633,8 +664,10 @@ combat.on('enemyExperience', ({ enemy, amount }) => {
     // 拘束中の分は、ドレインパルスごとのポップアップ（bindDrainPopup）で出す
     if (combat.bound?.binders.some((binder) => binder.unit === enemy)) return;
     if (!exploration.units.includes(enemy)) return;
-    const pos = combat.body(enemy);
-    battleFx.handle({ type: 'expGain', x: pos.x, y: combat.head(enemy).y - 24, amount: total, ref, low: B.expPopup.smallRatio / B.expPopup.bigRatio });
+    // その子のシーンの最中は、その子の一枚絵の上に
+    const onPortrait = soloView.active() ? soloAnchorWorld(enemy) : null;
+    const pos = onPortrait ?? { x: combat.body(enemy).x, y: combat.head(enemy).y - 24 };
+    battleFx.handle({ type: 'expGain', x: pos.x, y: pos.y, amount: total, ref, low: B.expPopup.smallRatio / B.expPopup.bigRatio });
   });
 });
 // 経験値を吸われたとき：レベル表示の演出と音（音は短い間隔で鳴りすぎないようにする）
@@ -646,7 +679,7 @@ combat.on('heroExpDrained', (info) => {
   // 経験値を吸われるたびに「ぐにっ、ぐにっ」
   if (performance.now() / 1000 - lastSquishSe >= B.audio.squishIntervalSec) {
     lastSquishSe = performance.now() / 1000;
-    audio.playSE('expSquish', { gain: 0.8 + 0.2 * Math.min(1, info.amount / Math.max(1, B.battle.expDrainBase * 0.2)), params: info.soft != null ? { soft: info.soft } : {} });
+    audio.playSE('expSquish', { gain: 0.8 + 0.2 * Math.min(1, info.amount / Math.max(1, B.battle.expDrainBase * 0.2 * expScale(combat.hs.level, B))), params: info.soft != null ? { soft: info.soft } : {} });
   }
   if (info.levelsLost > 0) {
     audio.playSE('levelDown');
@@ -833,6 +866,27 @@ exploration.on('pickupEquip', (pk) => {
     }
   });
 });
+// 寄り道：階段を降りるとき、部屋を 1 つ選ぶ（選ぶまで時間は止まる）
+let detourOpen = false;
+exploration.on('detour', ({ options, floor }) => {
+  if (detourOpen) return;
+  detourOpen = true;
+  clock.pause('detour');
+  audio.playSE('heartPop');
+  openDetourView({
+    B, options, floor,
+    onChoose: (id) => {
+      detourOpen = false;
+      clock.resume('detour');
+      exploration.resolveDetour(id);
+      const d = DETOURS_BY_ID[id];
+      if (d) floatLog.push({ text: `寄り道：${d.name}${id === 'spring' ? '（HP・MP が回復した）' : ''}`, importance: 'major', color: d.color, mark: d.icon });
+      audio.playSE(id === 'temptation' ? 'debuffDeepen' : 'buffGain');
+      scheduleSave(save);
+    }
+  });
+});
+
 // 繁華街：客引き・夜
 let toutView = null;
 exploration.on('toutInvite', (u) => {
@@ -896,9 +950,10 @@ function showRunSkillOffer() {
   clock.pause('runSkill');
   audio.playSE('skillEvolve');
   runSkillView = openRunSkillView({
-    B, options: offer, kills: save.currentRun.kills ?? 0, have: save.currentRun.runSkills ?? {},
+    B, options: offer, kills: save.currentRun.kills ?? 0, have: save.currentRun.runSkills ?? {}, title: save.currentRun.runSkillOfferTitle ?? null,
     onChoose: (id) => {
       runSkillView = null;
+      save.currentRun.runSkillOfferTitle = null;
       combat.chooseRunSkill(id);
       clock.resume('runSkill');
       scheduleSave(save);
@@ -1056,12 +1111,19 @@ function showBaseCamp() {
   closeTitle();
   titleActive = true;
   clock.pause('title');
+  bgm.setStage(null);   // 拠点は、いつもの曲
+  // 拠点にいる間の勇者は、次に入るときのレベル（拠点の表示・デバッグ欄・背景の表示をそろえる）
+  if (!combat.bound && !combat.solo) {
+    freshDreamHero(save);
+    combat.eco.applyBaseStats();
+  }
   let root = null;
   const view = buildBaseCamp({
     B,
     save,
     onEnter: (stageId = 'dungeon') => {
       save.currentRun.stageId = stageId;   // ステージ（data/stages.js）
+      bgm.setStage(stageId);               // ステージごとの BGM
       // ダンジョンに入るたびに、敵は Lv1 から（吸った累計・負け癖・記憶などは残る）
       save.persistent.enemyLevels = { ...(save.persistent.dreamEnemyLevels ?? {}) };
       delete save.persistent.dreamEnemyLevels;
@@ -1069,6 +1131,12 @@ function showBaseCamp() {
       save.currentRun.floor = 1;   // ダンジョンは毎回 1 階から
       // 夢魔の夢：入るたびに、勇者は同じレベル（勇者の力の解放で上がる）・素の剣から
       freshDreamHero(save);
+      // 通常デバフ（一時的な状態異常・蓄積デバフのゲージ・凝縮・余韻）は、入るたびに消える（永続デバフは残る）
+      combat.conditions.reset();
+      save.currentRun.condenseBy = null;
+      save.currentRun.afterglowTurns = 0;
+      combat.climax.restore({ afterglowTurns: 0 });
+      combat.stunTurns = 0;
       save.currentRun.gold = 0;   // 所持金は 0 から（床に落ちているのを拾う）
       combat.eco.applyBaseStats();   // 拠点で強化した最大MP・最大HP
       // ダンジョンに入るときは、HP と MP を全回復
@@ -1302,7 +1370,7 @@ exploration.on('arenaExit', ({ reason }) => {
 });
 
 function canExplore() {
-  return !clock.paused && !boundPortraitLoading && timeMode.mode === 'TURN' && eventState.state === 'NONE';
+  return !clock.paused && !boundPortraitLoading && timeMode.mode === 'TURN' && eventState.state === 'NONE' && !combat.solo;
 }
 
 // ---- 入力 ----
@@ -1317,6 +1385,15 @@ function handleInput() {
     input.drainRaw();
     return;
   }
+  // その子のシーンの間は、探索の操作を受け付けない。クリック / Enter / Space で次の段へ（Esc は一時停止）
+  if (soloView.active() || combat.solo) {
+    for (const event of input.drain()) {
+      if (event.action === 'pause') clock.togglePause('esc');
+      else if (!clock.paused && !event.repeat && ['click', 'struggle', 'wait', 'interact'].includes(event.action)) soloView.advance();
+    }
+    input.drainRaw();
+    return;
+  }
   if (enemyChoiceView.active()) {
     for (const event of input.drain()) {
       if (event.action === 'pause') clock.togglePause('esc');
@@ -1326,6 +1403,21 @@ function handleInput() {
   }
   const exploreActions = [];
   let clickUsed = false;
+  // 迷ったら負け：誘いの前置きの間に、攻撃・移動・待機・スキル（またはマップのクリック）をしたら、その場で振り払う
+  const SHRUG_ACTIONS = new Set(['up', 'down', 'left', 'right', 'upLeft', 'upRight', 'downLeft', 'downRight', 'wait', 'guard', 'interact', 'weaponSwitch', 'click', 'skill1', 'skill2', 'skill3', 'skill4', 'skill5']);
+  if (combat.choice?.prelude && !clock.paused) {
+    const evs = input.drain();
+    if (evs.some((ev) => ev.action === 'pause')) clock.togglePause('esc');
+    // 出た直後（連打の残り）と、押しっぱなしのキーの繰り返しは数えない
+    else if ((combat.director.current?.age ?? 0) >= B.temptation.shrugGraceSec
+      && evs.some((ev) => SHRUG_ACTIONS.has(ev.action) && !ev.repeat && !(ev.action === 'click' && charmTouch.contains(ev.x, ev.y)))) {
+      // 移動のキーなら、その方向へ 1 歩離れる（技は撃たれない）
+      const ev = evs.find((x) => SHRUG_ACTIONS.has(x.action) && !x.repeat);
+      combat.quickResist(ev?.shift ? null : ev?.action);
+    }
+    input.drainRaw();
+    return;
+  }
   for (const ev of [...input.drain(), ...pendingUiActions.splice(0)]) {
     if (ev.action === 'pause') {
       clock.togglePause('esc');
@@ -2769,6 +2861,7 @@ function render() {
   drawAttackTiles(gHires);
   drawPointerTile(gHires);
   charmTouch.draw(gHires, (u) => combat.theme(u), (attr) => ATTRS[attr]?.label ?? '', B.ui.fontFamily);
+  soloView.draw(gHires);   // 技で果てる「その子のシーン」：一枚絵と台詞（経験値のポップアップは、この上に）
   battleFx.drawWorld(gHires);
   skillHud.drawFlash(gHires);
   battleFx.drawScreen(gHires);
@@ -2789,7 +2882,7 @@ function render() {
   skillHud.drawBanner(gHires);
   drawTurnBanner(gHires);
   flashbackFx.drawOverlay(gHires);
-  floatLog.draw(gHires, logRect());
+  if (!soloView.active()) floatLog.draw(gHires, logRect());   // その子のシーンの間は、台詞と重ならないように隠す
   // 状態アイコンにカーソルを合わせたら、名前と状態
   {
     const p = input.pointer;
@@ -2832,8 +2925,23 @@ function render() {
 }
 
 // ---- メインループ ----
+// 演出の早送り：Ctrl を押している間（拘束・選択肢・敗北の回想の最中は等速）
+const ffBadge = document.createElement('div');
+ffBadge.textContent = '▶▶ 早送り';
+Object.assign(ffBadge.style, {
+  position: 'fixed', right: '16px', bottom: '16px', zIndex: '960', padding: '6px 14px', borderRadius: '12px', pointerEvents: 'none',
+  font: `bold 16px ${B.ui.fontFamily}`, color: '#2a1020', background: '#ffb9dc', boxShadow: '0 0 14px rgba(255,111,181,.7)', display: 'none'
+});
+document.body.append(ffBadge);
+function updateFastForward() {
+  const on = Boolean(input.ctrlHeld) && !titleActive && timeMode.mode === 'TURN' && !recapView.active() && !clock.paused;
+  clock.speed = on ? B.fastForward?.speed ?? 3 : 1;
+  ffBadge.style.display = on ? 'block' : 'none';
+}
+
 function loop(nowMs) {
   requestAnimationFrame(loop);
+  updateFastForward();
   const dt = clock.tick(nowMs);
   debugHud.update(clock.realDtSec);
   inputGate.update(dt);
@@ -2894,6 +3002,7 @@ function loop(nowMs) {
   updateDensityMood(dt);
   crest.update(dt);
   recapView.update(clock.realDtSec);
+  soloView.update(dt);
   heartFx.update(dt);
   kissMarks.update(dt);
   floatLog.update(dt);
@@ -2903,5 +3012,5 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, clock, audio, eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { B, save, clock, audio, bgm, eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
 }

@@ -102,6 +102,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   // ユナイト攻撃：隣にいる二人が、同時に吸って、二人がかりで拘束する
   a.moveTo(6, 5);
   b.moveTo(6, 6);
+  combat.hs.maxMp = 99999; combat.hs.mp = 99999;   // MP が残っていれば、二人がかりの拘束へ（尽きたら、二人のシーン：test-solo-scene.mjs）
   const mp = combat.hs.mp;
   withRandom(0.01, () => combat.enemyDecide(a, { dist: 1, sees: true }));
   assert.ok(logs.some((l) => l.kind === 'uniteAttack'));
@@ -151,14 +152,14 @@ assert.equal(uniteNameOf(rubAttrsOf('demonicChinaGirl', 'kitten')).includes('サ
   assert.ok(ids.includes('fall'));
 }
 
-// 新しいランの主人公：初期レベルは 1。デバッグ設定の開始レベルは、ランをまたいで残る
+// 新しいランの主人公：開始レベルは渡したもの（勇者の力の解放で決まる）。デバッグ設定の開始レベルは、もう効かない
 {
   assert.equal(saveSchema.currentRun.hero.level, 1);
   const save = createDefaultSave();
-  save.persistent.debugSettings.startLevel = 20;
+  save.persistent.debugSettings.startLevel = 5000;
   save.persistent.debugSettings.priestCompanion = false;
-  const hero = newRunHero(save.persistent, B.battle.levelUp);
-  assert.equal(hero.level, 20);
+  const hero = newRunHero(save.persistent, B.battle.levelUp, 20);
+  assert.equal(hero.level, 20, 'デバッグの開始レベルではなく、渡したレベル');
   assert.equal(hero.maxHp, saveSchema.currentRun.hero.maxHp + 19 * B.battle.levelUp.hp);
   // 古い保存：ラン側にあったデバッグ設定を、永続側へ移す
   const old = { version: 12, currentRun: { debugOptions: { priestCompanion: false, enemySpawnWeights: { kitten: 2 } }, hero: { level: 20 } }, persistent: {} };
@@ -250,13 +251,13 @@ assert.equal(uniteNameOf(rubAttrsOf('demonicChinaGirl', 'kitten')).includes('サ
   c2.save.persistent.baseUpgrades = { maxMp: 2, maxHp: 1 };
   c2.save.currentRun.hero = save.currentRun.hero;
   c2.eco.applyBaseStats();
-  assert.equal(c2.save.currentRun.hero.maxMp, saveSchema.currentRun.hero.maxMp + 40, '魔力の器');
+  assert.equal(c2.save.currentRun.hero.maxMp, saveSchema.currentRun.hero.maxMp + 2 * B.baseUpgradeValues.maxMp, '魔力の器');
   assert.equal(c2.save.currentRun.hero.maxHp, saveSchema.currentRun.hero.maxHp + 10, '体力の器');
   c2.eco.applyBaseStats();
-  assert.equal(c2.save.currentRun.hero.maxMp, saveSchema.currentRun.hero.maxMp + 40, '二重には増えない');
+  assert.equal(c2.save.currentRun.hero.maxMp, saveSchema.currentRun.hero.maxMp + 2 * B.baseUpgradeValues.maxMp, '二重には増えない');
   c2.save.persistent.baseUpgrades.maxMp = 3;
   c2.eco.applyBaseStats();
-  assert.equal(c2.save.currentRun.hero.maxMp, saveSchema.currentRun.hero.maxMp + 60, '買い足した分だけ増える');
+  assert.equal(c2.save.currentRun.hero.maxMp, saveSchema.currentRun.hero.maxMp + 3 * B.baseUpgradeValues.maxMp, '買い足した分だけ増える');
 }
 
 

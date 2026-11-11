@@ -132,7 +132,7 @@ export const saveSchema = {
     expDensity: 0,          // 経験値の濃さ（上限なし。MP が少ないときに技を受けると濃くなる）
     defeatHistory: [],
     // weapon：いま使っている方（'sword' = 持っている武器 / 'fist'）。mainWeapon：剣・斧・槍（+つき）。glove：拳に着けるグローブ
-    hero: { hp: 100, maxHp: 100, mp: 300, maxMp: 300, level: 1, hpLevel: 1, exp: 0, regretStacks: 0, weapon: 'sword', mainWeapon: { id: 'sword', plus: 0 }, glove: null },
+    hero: { hp: 100, maxHp: 100, mp: 800, maxMp: 800, level: 1, hpLevel: 1, exp: 0, regretStacks: 0, weapon: 'sword', mainWeapon: { id: 'sword', plus: 0 }, glove: null },
     allies: {
       mage: { status: 'ACTIVE', hp: 120, mp: 150, charmGauge: 0 },
       priest: { status: 'ACTIVE', hp: 120, mp: 150, charmGauge: 0, turnCounter: 0 }
@@ -156,7 +156,7 @@ export function createDefaultSave() {
 export function newRunHero(persistent, levelUp, startLevel = 1) {
   const hero = structuredClone(saveSchema.currentRun.hero);
   const d = persistent?.debugSettings ?? {};
-  const level = Math.max(1, Math.round((d.startLevel ?? 1) > 1 ? d.startLevel : startLevel));
+  const level = Math.max(1, Math.round(startLevel));   // 開始レベルは、勇者の力の解放で決まる（デバッグで上書きしない）
   hero.level = level;
   hero.hpLevel = level;
   hero.maxHp = Math.max(1, hero.maxHp + (level - 1) * levelUp.hp + (d.maxHpBonus ?? 0));

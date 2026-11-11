@@ -105,7 +105,7 @@ export const bindPulseMethods = {
     this.drainSoft = getSoftness(u.speciesId, b.attr, B, p) / 100;
     const res = this.drainHeroExp((n.expRate || (n.mpRate ?? 0) * 0.5) * S.expMul * k * perkMul(p, u.speciesId, 'expHunger'));
     this.drainSoft = null;
-    this.gainDrainExperience(u, mp * B.bound.expShareRate + res.lost);
+    this.gainDrainExperience(u, mp * B.bound.expShareRate + res.units);
     if (def.cond?.id && CONDITIONS[def.cond.id]) this.handleEvents(this.conditions.gain(def.cond.id, (def.cond.gain ?? 1) * S.condMul, { floorKey: this.floorKey() }), u, sid);
     // 演出：技名・その子の色の渦・主人公からの流れ
     const th = this.theme(u);
@@ -160,7 +160,7 @@ export const bindPulseMethods = {
       this.drainSoft = getSoftness(u.speciesId, b.attr, B, p) / 100;
       const res = this.drainHeroExp(fx.expRate * lv * (bound.choiceDrainMul ?? 1));
       this.drainSoft = null;
-      this.gainDrainExperience(u, res.lost);
+      this.gainDrainExperience(u, res.units);
       this.bindCondGain(u, sid, fx.cond ?? 0);
       this.emit('bindDrainPopup', { unit: u, exp: res.lost, mp: 0, pattern: 'bindSkill', pressing: bound.pressing, soft: this.drainSoft ?? 0.5 });
       effect = '深いキスで、経験値をひと息に';
@@ -221,7 +221,7 @@ export const bindPulseMethods = {
       this.drainSoft = P.soft;
       const res = this.drainHeroExp(rate);
       this.drainSoft = null;
-      this.gainDrainExperience(u, res.lost * B.bound.expShareRate);
+      this.gainDrainExperience(u, res.units * B.bound.expShareRate);
       b.pulseCount = (b.pulseCount ?? 0) + 1;
       const every = Math.max(1, Math.round(1.2 / P.everySec));
       this.bindPatternFx(b, P, b.pulseCount % every === 0);
@@ -348,7 +348,7 @@ export const bindPulseMethods = {
       // MP ではなく、経験値を搾られる
       const res = this.drainHeroExp(this.B.bound.expDrainPerSec * durationSec * E.expSqueezePerLevel * L * 3);
       if (res.lost > 0) {
-        this.gainDrainExperience(b.unit, res.lost);
+        this.gainDrainExperience(b.unit, res.units);
         this.emit('bindDrainPopup', { unit: b.unit, exp: res.lost, mp: 0, pattern: 'squeeze' });
       }
     }

@@ -3,7 +3,7 @@
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
-import { expNeeded } from './damage.js';
+import { expNeeded, expScale } from './damage.js';
 import { ClimaxController } from './climaxController.js';
 import { loseHeroExp } from './expDrain.js';
 import { sceneLineFor, climaxVoiceFor } from '../data/enemyDialogue.js';
@@ -25,8 +25,16 @@ export const climaxMethods = {
     rate *= this.tuning().drainMul;
     rate *= this.densityExpMul();   // 経験値の濃さ（上限なし）   // 強さの設定：吸われる量   // 弱点看破などで、経験値が吸われやすくなる
     rate *= 1 + B.habit.levelLeakExpPerStage * (this.p.debuffs.levelLeakHabit?.stage ?? 0);   // レベル漏れ癖
-    // 吸われる量は基礎値から（主人公のレベルには比例しない）
-    const amount = Math.max(1, Math.round(B.battle.expDrainBase * rate));
+    // 吸われる量は基礎値から（釣り合いの単位）。主人公の本物の経験値に換算する（レベルが高いほど、一度に何万も）
+    const scale = expScale(hs.level, B);
+    let amount = Math.max(1, Math.round(B.battle.expDrainBase * rate * scale));
+    // 1 回のパルスで失うのは、レベル drainPulseMaxLevels 段ぶんまで
+    const maxLv = B.battle.drainPulseMaxLevels;
+    if (maxLv > 0) {
+      let cap = hs.exp;
+      for (let k = 1; k <= maxLv && hs.level - k >= 1; k++) cap += expNeeded(hs.level - k, B) - 1;
+      amount = Math.min(amount, Math.max(1, cap));
+    }
     this.runStats();   // 吸われる前のレベルを、このランの最高レベルとして記録しておく
     if ((this.p.debuffs.levelLeakHabit?.stage ?? 0) > 0) this.fireDebuff('levelLeak');   // レベル漏れ癖が効いた
     const res = loseHeroExp(hs, amount, {
@@ -35,6 +43,7 @@ export const climaxMethods = {
       minLevel: B.bound.expDrainMinLevel,
       keepHp: true
     });
+    res.units = res.lost / scale;   // 敵が育つ量（釣り合いの単位）
     if (res.lost > 0) {
       if (this.harvest) {
         this.harvest.expLost += res.lost;
@@ -44,7 +53,7 @@ export const climaxMethods = {
       rs.expLost += res.lost;
       // 堕ち度の恩恵「溺れる悦び」：吸われた分の一部が、所持金になって戻る
       if (hasBlessing(this.p, 'drownJoy')) {
-        this.joyCarry = (this.joyCarry ?? 0) + res.lost * B.fall.joyGoldPerExp;
+        this.joyCarry = (this.joyCarry ?? 0) + res.units * B.fall.joyGoldPerExp;   // 釣り合いの単位で
         const g = Math.floor(this.joyCarry);
         if (g > 0) { this.joyCarry -= g; this.save.currentRun.gold = (this.save.currentRun.gold ?? 0) + g; }
       }
@@ -104,7 +113,10 @@ export const climaxMethods = {
   climaxSecond({ drainMult, progress }) {
     const { B } = this;
     const bound = this.bound;
-    if (!bound) return;
+    if (!bound) {
+      this.soloClimaxSecond({ drainMult, progress });   // 技で果てた（その子のシーン）
+      return;
+    }
     // 経験値は、拘束役ごとのリズム（climaxPulses）で吸う。ここでは毎秒の倍率を覚えておく
     bound.climaxMult = drainMult;
     bound.climaxProgress = progress;
@@ -140,6 +152,7 @@ export const climaxMethods = {
     if (name === 'climaxEnd') {
       this.save.currentRun.afterglowTurns = payload.afterglowTurns ?? 0;
       this.densityClimaxSpend();   // 濃くなった分は、ほとんど搾り出された
+      this.soloClimaxEnded();      // 技で果てたシーンなら、余韻へ
     } else if (name === 'afterglowTurn') {
       this.save.currentRun.afterglowTurns = payload.left ?? 0;
     } else if (name === 'afterglowEnd') {
@@ -151,18 +164,18 @@ export const climaxMethods = {
       this.onFinish();
       this.p.stats.climaxCount = (this.p.stats.climaxCount ?? 0) + 1;
       // 種族レベル：絶頂させた子たち
-      for (const { unit } of this.bound?.binders ?? []) this.raceGain(unit, this.B.raceLevel.climaxPts);
+      for (const { unit } of this.climaxBinders()) this.raceGain(unit, this.B.raceLevel.climaxPts);
       // 焦らしの腕前：焦らしてから絶頂させると、上手くなる
       if (this.bound?.edged) for (const { unit } of this.bound.binders) this.edgeGain(unit, this.B.edgeMastery.climaxXp);
       this.runStats().climaxes += 1;
-      const lead = this.bound?.binders[0]?.unit;
+      const lead = this.bound?.binders[0]?.unit;   // 技で果てたシーンでは、台詞は画面が見せる
       if (lead) {
         const line = sceneLineFor(lead.speciesId, 'climaxStart');
         this.speak(lead, line);
         this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(hero).y - 70, text: line.length > 14 ? 'イけ♡' : line,
           color: this.theme(lead).main, size: 40, wobble: 0.12, life: 1.6 });
       }
-      const first = this.bound?.binders[0]?.unit;
+      const first = this.climaxBinders()[0]?.unit;
       this.flashback?.cancel();
       // 絶頂の音（wav）を、0.5秒ずらして2回重ねる
       for (const delay of this.B.climaxSe.delays) this.emit('se', { id: 'climaxBurst', delay, exact: true });
@@ -216,27 +229,35 @@ export const climaxMethods = {
   climaxStartDrain(count) {
     const { B } = this;
     const bound = this.bound;
-    if (!bound?.binders.length) return;
-    // 絶頂した：拘束役それぞれの専用の蓄積デバフが、どっと溜まる
-    for (const { unit, skillId } of bound.binders) this.bindCondGain(unit, skillId, B.conditioning.climaxStartGain ?? 0);
+    const binders = this.climaxBinders();
+    if (!binders.length) return;
+    // 絶頂した：拘束役それぞれの専用の蓄積デバフが、どっと溜まる（シーンの子は、その子の蓄積デバフ）
+    for (const { unit, skillId } of binders) {
+      if (bound) this.bindCondGain(unit, skillId, B.conditioning.climaxStartGain ?? 0);
+      else {
+        const cid = conditionOfRace(unit.speciesId);
+        if (cid) this.handleEvents(this.conditions.gain(cid, B.conditioning.climaxStartGain ?? 0, { floorKey: this.floorKey() }), unit, null);
+      }
+    }
     if (this.eco.consumeAmulet()) return;   // 身代わりのお守り
     if (Math.random() < B.rpDrain.climaxChance) {
-      const thief = bound.binders[Math.floor(Math.random() * bound.binders.length)].unit;
+      const thief = binders[Math.floor(Math.random() * binders.length)].unit;
       this.later(1.2, () => this.eco.drainBaseUpgrade(thief));
     }
     const C = B.climax.startDrain;
-    const n = bound.binders.length;
+    const n = binders.length;
+    const soloMul = bound ? 1 : B.solo.startMul * (B.solo.kindMul?.[this.solo?.kind] ?? 1);   // その子のシーン（果て方ごと）
     const rate = C.expRate * (1 + C.perBinder * (n - 1)) * (1 + Math.min(C.countCap, C.perCount * (count - 1)))
-      * this.buffs.mult('drainTaken') * (bound.choiceDrainMul ?? 1) * perkMulMax(this.p, bound.binders.map((b) => b.unit), 'climaxBurst')
-      * unitsLevelDrainMul(bound.binders.map((b) => b.unit), B)
+      * this.buffs.mult('drainTaken') * (bound?.choiceDrainMul ?? 1) * perkMulMax(this.p, binders.map((b) => b.unit), 'climaxBurst')
+      * unitsLevelDrainMul(binders.map((b) => b.unit), B) * soloMul
       * this.condenseMul();   // 焦らして凝縮させた分
     const res = this.drainHeroExp(rate);
     if (!(res.lost > 0)) return;
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const hy = this.head(hero).y;
-    for (const [i, { unit }] of bound.binders.entries()) {
-      const share = res.lost * B.bound.expShareRate * C.shareMul / n;
+    for (const [i, { unit }] of binders.entries()) {
+      const share = res.units * B.bound.expShareRate * C.shareMul / n;
       this.later(0.25 + i * 0.12, () => this.gainDrainExperience(unit, share));
       const th = this.theme(unit);
       const eb = this.body(unit);
@@ -247,7 +268,10 @@ export const climaxMethods = {
     this.fx({ type: 'wash', color: '#9b3dff', alpha: 0.28, mode: 'full', life: 1.3, inSec: 0.15 });
     this.fx({ type: 'burst', delay: 0.1, x: hb.x, y: hy, shapes: ['heart', 'heartLine', 'dot'], colors: ['#b85cff', '#ff4fa3', '#ffd6ec'],
       count: 34, speed: [160, 360], size: [6, 13], life: 1.1, gravity: 80, glow: true });
-    this.fx({ type: 'damage', delay: 0.35, x: hb.x, y: hy - 70, text: `EXP -${res.lost}`, style: 'exp', big: true });
+    if (this.solo) {
+      // その子のシーン：一枚絵の上に（連携技なら、二人で分けて）
+      for (const { unit } of binders) this.emit('soloDrainPopup', { unit, amount: Math.round(res.lost / n), delay: 0.35 });
+    } else this.fx({ type: 'damage', delay: 0.35, x: hb.x, y: hy - 70, text: `EXP -${res.lost}`, style: 'exp', big: true });
     this.emit('se', { id: 'expDrained', delay: 0.2, gain: 1.3 });
     this.emit('se', { id: 'levelDown', delay: 0.55, gain: res.levelsLost > 0 ? 1 : 0.5 });
     this.emit('log', 'climaxStartDrain', { amount: res.lost });
@@ -256,14 +280,14 @@ export const climaxMethods = {
   // MP0 フィニッシュ。拘束技の進化（finish）と、指定技による上位技の永続習得
   onFinish() {
     // 絶頂させた子たちの永続能力が強くなる
-    for (const { unit } of this.bound?.binders ?? []) this.growPerkOf(unit);
+    for (const { unit } of this.climaxBinders()) this.growPerkOf(unit);
     if (this.B.conditioning.climaxOnset) {
-      for (const { unit } of this.bound?.binders ?? []) {
+      for (const { unit } of this.climaxBinders()) {
         const cid = conditionOfRace(unit.speciesId);
         if (cid) this.handleEvents(this.conditions.markOnset(cid, `climax:${this.floorKey()}`), unit, null);
       }
     }
-    for (const { unit, skillId } of this.bound?.binders ?? []) {
+    for (const { unit, skillId } of this.climaxBinders()) {
       const raceId = unit.speciesId;
       this.handleEvents(recordEvoProgress(this.p, raceId, skillId, SKILL_DEFS[skillId], 'finish'), unit, skillId);
       const advanced = ENEMIES_BY_ID[raceId]?.advancedSkill;
@@ -517,7 +541,7 @@ export const climaxMethods = {
 
   // MP が尽きたところを、その子に抱きすくめられる（拘束 → 絶頂）
   mpZeroCapture(e) {
-    if (!this.B.battle.mpZeroCapture || this.bound || this.defeated || !this.exp.units.includes(e)) return false;
+    if (!this.B.battle.mpZeroCapture || this.bound || this.solo || this.defeated || !this.exp.units.includes(e)) return false;
     const bindId = ENEMIES_BY_ID[e.speciesId]?.bindSkills?.find((id) => SKILL_DEFS[id]);
     if (!bindId) return false;
     const hero = this.exp.hero;

@@ -71,7 +71,19 @@ export function makeFloorPickups(exp, gen, floor, B) {
       }
     }
   }
-  if (Math.random() < (SC?.equipChance ?? P.equipChance)) {
+  // 拠点の強化「落とし物の勘」で装備が出やすく。寄り道「宝物の間」なら必ず
+  const boost = exp.floorBoost ?? {};
+  const luck = B.baseUpgradeValues.pickupLuck * (exp.save?.persistent?.baseUpgrades?.pickupLuck ?? 0);
+  if (boost.goldMul > 1) {
+    const extra = out.filter((o) => o.kind === 'gold' && !o.shop).length * (boost.goldMul - 1);
+    for (let i = 0; i < extra; i++) {
+      const c = take();
+      if (!c) break;
+      const amount = Math.max(1, Math.round((P.gold.base + P.gold.perFloor * floor) * (1 - P.gold.spread + Math.random() * 2 * P.gold.spread)));
+      out.push({ ...c, kind: 'gold', amount });
+    }
+  }
+  if (boost.equip || Math.random() < (SC?.equipChance ?? P.equipChance) + luck) {
     const c = take();
     if (c) {
       if (Math.random() < P.weaponShare) out.push({ ...c, kind: 'weapon', item: rollWeapon(B) });

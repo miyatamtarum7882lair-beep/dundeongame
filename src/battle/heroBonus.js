@@ -65,10 +65,15 @@ export function touchChanceAdd(save, B) {
   return gl - (lv(up, 'fistForm') * U.fistForm + lv(rs, 'steadyHand') * V.steadyHand);
 }
 
-/** 拠点に戻るたびに戻る、勇者のレベル（勇者の力の解放で上がる） */
+/** 拠点に戻るたびに戻る、勇者のレベル（勇者の力の解放で上がる。上限は battle.heroLevelMax） */
 export function heroStartLevel(persistent, B) {
+  return heroDreamLevel(persistent, B);
+}
+
+/** 勇者の力の解放の段階 lv での開始レベル（上限 battle.heroLevelMax） */
+export function heroDreamLevel(persistent, B, lv = persistent?.baseUpgrades?.heroPower ?? 0) {
   const D = B.heroDream;
-  return D.startLevel + D.levelPerUnlock * (persistent?.baseUpgrades?.heroPower ?? 0);
+  return Math.min(B.battle.heroLevelMax ?? 9999, D.startLevel + D.levelPerUnlock * lv);
 }
 
 /** 倒したときの経験値の倍率 */

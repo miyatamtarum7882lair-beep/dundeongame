@@ -16,6 +16,7 @@ export class Input {
     this.codeToActions = new Map();
     this.actionToCodes = new Map();
     this.heldCodes = new Set();
+    this.ctrlHeld = false;   // Ctrl を押している間（演出の早送り）
     this.queue = [];      // { action, shift, repeat, source, x?, y? }
     this.rawQueue = [];   // 押された瞬間のキーコード（デバッグキー用。再割り当ての対象外）
     this.pointer = { x: 0, y: 0 };
@@ -71,6 +72,7 @@ export class Input {
   }
 
   onKeyDown(e) {
+    if (e.key === 'Control') this.ctrlHeld = true;
     if (isTypingTarget(e.target)) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;   // ブラウザのショートカットを邪魔しない
 
@@ -88,6 +90,7 @@ export class Input {
   }
 
   onKeyUp(e) {
+    if (e.key === 'Control') this.ctrlHeld = false;
     this.heldCodes.delete(e.code);
   }
 
@@ -96,11 +99,13 @@ export class Input {
   }
 
   onBlur() {
+    this.ctrlHeld = false;
     this.pointer.rightDown = false;
     this.heldCodes.clear();
   }
 
   onPointerMove(e) {
+    this.ctrlHeld = e.ctrlKey;   // 離したのを取りこぼしても、マウスを動かせば直る
     const p = this.mapPointer(e.clientX, e.clientY);
     this.pointer.x = p.x;
     this.pointer.y = p.y;

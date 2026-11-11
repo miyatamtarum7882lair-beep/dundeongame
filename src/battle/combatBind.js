@@ -26,8 +26,10 @@ import { remember, escapeMulFor, startSurrenderFor } from './enemyMemory.js';
 import { tickPressure, escapeMulForBound } from './enemyTraits.js';
 import { bindTag, BOUND_TOUCH_LINES } from './combatShared.js';
 
+import { expScale } from './damage.js';
 export const bindMethods = {
   startBound(e, skillId, preFlashed = false, choiceResult = null) {
+    if (this.solo) return;   // その子のシーン（技で果てた）の最中は、拘束されない
     if (this.climax.blocksBinding()) {
       this.autoGuardBind(e);
       return;
@@ -440,7 +442,7 @@ export const bindMethods = {
     hs.mp -= mp;
     this.drainSoft = getSoftness(unit.speciesId, attr, B, p) / 100;
     const res = this.drainHeroExp(T.expRate * mul);
-    this.later(0.4, () => this.gainDrainExperience(unit, mp + res.lost * 2));
+    this.later(0.4, () => this.gainDrainExperience(unit, mp + res.units * 2));
     this.emit('bindDrainPopup', { unit, exp: res.lost, mp, pressing: true, soft: this.drainSoft });
     this.drainSoft = null;
     // 脱出が遠のき、身を任せていく
@@ -510,7 +512,7 @@ export const bindMethods = {
     }
     const absorbedExp = amount * (this.B.enemy.absorbExpMultiplier ?? 1) * perkMul(this.p, enemy.speciesId, 'greedyGrowth');
     enemy.exp += absorbedExp;
-    this.emit('enemyExperience', { enemy, amount: absorbedExp });
+    this.emit('enemyExperience', { enemy, amount: absorbedExp, shown: absorbedExp * expScale(this.hs.level, this.B) });
     // 一気に何レベルも上がっても、演出とログは1回にまとめる
     let gained = 0;
     const raceId = enemy.speciesId;
@@ -569,6 +571,7 @@ export const bindMethods = {
       unit.bindImmune = true;
     }
     if (!byClimax) {
+      this.condenseAfterEscape(bound);   // 焦らされたまま逃げた：凝縮が残る（D・暴発）
       this.showOffPriority = true;   // 抜け出したら、次は見せつけ
       const tax = Math.min(...bound.binders.map((b) => perkMul(this.p, b.unit.speciesId, 'escapeTax')));
       if (!bound.noEscapeMp) this.hs.mp = Math.min(this.hs.maxMp, this.hs.mp + Math.round(this.B.bound.escapeRecoverMp * Math.max(0.2, tax)));

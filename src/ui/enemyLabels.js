@@ -6,6 +6,7 @@ import { enemyExpNeeded } from '../battle/enemyStats.js';
 import { clamp01 } from '../core/util.js';
 import { themeOf } from '../data/enemyThemes.js';
 import { drawShape } from './fxShapes.js';
+import { raceLevelOf } from '../battle/enemyPerks.js';
 
 // 勢いづいた度合い（0〜max）。上位技の習得・進化した技・種族の成長から数える
 export function enemyPower(persistent, speciesId, B) {
@@ -93,12 +94,16 @@ export function drawEnemyLabels(g, view, persistent, B, time = 0) {
     // 名前とレベル
     const nameText = `${style.icon}${u.name}`;
     const lvText = ` Lv${u.level}`;
+    // 種族レベル（その種族が、これまでに吸って育った分。冒険が変わっても残る）
+    const raceText = ` 種族Lv${raceLevelOf(persistent, u.speciesId)}`;
     g.font = `bold 14px ${B.ui.fontFamily}`;
     const nameW = g.measureText(nameText).width;
     g.font = `12px ${B.ui.fontFamily}`;
     const lvW = g.measureText(lvText).width;
+    g.font = `bold 11px ${B.ui.fontFamily}`;
+    const raceW = g.measureText(raceText).width;
     const dot = 12;
-    const startX = Math.round(o.x - (dot + nameW + lvW) / 2);
+    const startX = Math.round(o.x - (dot + nameW + lvW + raceW) / 2);
     const baseY = by - 5;
 
     g.fillStyle = attr.color;
@@ -117,6 +122,10 @@ export function drawEnemyLabels(g, view, persistent, B, time = 0) {
     g.strokeText(lvText, startX + dot + nameW, baseY);
     g.fillStyle = '#ffd36b';
     g.fillText(lvText, startX + dot + nameW, baseY);
+    g.font = `bold 11px ${B.ui.fontFamily}`;
+    g.strokeText(raceText, startX + dot + nameW + lvW, baseY);
+    g.fillStyle = '#ff9fd0';
+    g.fillText(raceText, startX + dot + nameW + lvW, baseY);
 
     // 勢いづいた敵：名前の上に、強くなった分だけハートが並ぶ
     for (let i = 0; i < power; i++) {

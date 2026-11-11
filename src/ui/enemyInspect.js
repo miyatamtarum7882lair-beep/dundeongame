@@ -21,6 +21,10 @@ import { conditionOfRace } from '../battle/economy.js';
 import { themeOf } from '../data/enemyThemes.js';
 import { raceLevelOf, raceSlotCount, RACE_LEVEL_MAX, raceDrainMul, perkMaxLevel } from '../battle/enemyPerks.js';
 import { tasteOf } from '../data/expTaste.js';
+import { expScale } from '../battle/damage.js';
+
+// 経験値の目安は、いまの勇者のレベルでの本物の量（openEnemyInspect で決める）
+let expK = 1;
 
 // 次に永続能力の枠がひらく種族レベル（無ければ null）
 function nextSlotAt(rl, B) {
@@ -57,7 +61,7 @@ function skillLines(skillId, raceId, p, B, lvK = 1) {
   if (parts.length) out.push(parts.join('・'));
   const drains = [];
   if (n.mpRate) drains.push(`MP 約${Math.round(n.mpRate * B.battle.mpDrainBase * lvK)}`);
-  if (n.expRate) drains.push(`経験値 約${Math.round(n.expRate * B.battle.expDrainBase * lvK)}`);
+  if (n.expRate) drains.push(`経験値 約${Math.round(n.expRate * B.battle.expDrainBase * lvK * expK).toLocaleString()}`);
   if (n.hpRate) drains.push('打撃（MPに変わる）');
   if (drains.length) out.push(`吸う量：${drains.join('・')}（1回の目安）`);
   if (def.category === 'bind') {
@@ -80,6 +84,7 @@ function skillLines(skillId, raceId, p, B, lvK = 1) {
  * @param {() => void} o.onClose
  */
 export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose }) {
+  expK = expScale(save.currentRun?.hero?.level ?? 1, B);
   const p = save.persistent;
   const race = unit.speciesId;
   const def = ENEMIES_BY_ID[race];

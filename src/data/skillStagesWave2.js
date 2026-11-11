@@ -570,20 +570,20 @@ export const WAVE2_STAGES = {
   },
 
   // ======================================================================
-  // 桜の妖女：画面いっぱいの花吹雪と、咲くたびに堕ちる花印
+  // 見返りの妖女：振り向きざまに揺れるお尻と、まぶたに焼き付く後ろ姿
   // ======================================================================
-  sakuraPush: touch({ shapes: ['petal', 'heart'] }),
+  sakuraPush: touch({ shapes: ['heart', 'heartLine'] }),
   sakuraHipHold: {
     bind: {
       start: [
-        { id: 'swirl', anchor: 'hero', shape: 'petal', colors: ['$main', '#ffd6ec', '$sub'], count: 24, r0: 160, r1: 40, turns: 1.2, life: 1.2, size: [6, 10] },
+        { id: 'swirl', anchor: 'hero', shape: 'heart', colors: ['$main', '#ffd6ec', '$sub'], count: 24, r0: 160, r1: 40, turns: 1.2, life: 1.2, size: [6, 10] },
         { id: 'glyph', anchor: 'heroFeet', style: 'heart', mark: 'heart', color: '$main', sub: '$sub', r: 76, life: 1.8 },
-        { id: 'callout', text: '桜の下で、ゆっくり♡', color: '$main', size: 28, oy: -20 },
+        { id: 'callout', text: 'お尻で、ゆっくり♡', color: '$main', size: 28, oy: -20 },
         { id: 'wash', color: '$main', alpha: 0.2, life: 1.2 }
       ],
       pulse: [
-        { id: 'burst', anchor: 'heroHead', oy: -50, shape: 'petal', colors: ['$main', '#ffd6ec', '$sub'], count: 8, speed: [20, 70], size: [5, 9], life: 1.6, gravity: 50, sway: 14 },
-        { ...drainFlow({ shapes: ['petal', 'heart'], colors: ['$main', '#c08bff'] }) }
+        { id: 'burst', anchor: 'heroHead', oy: -50, shape: 'heart', colors: ['$main', '#ffd6ec', '$sub'], count: 8, speed: [20, 70], size: [5, 9], life: 1.6, gravity: 50, sway: 14 },
+        { ...drainFlow({ shapes: ['heart', 'heartLine'], colors: ['$main', '#c08bff'] }) }
       ]
     }
   },
@@ -593,15 +593,15 @@ export const WAVE2_STAGES = {
     hits: { count: 3, startSec: 0.6, endSec: 1.6 },
     hitNumbers: false,
     se: [{ at: 'start', id: '$skill' }, { at: 'end', id: 'temptAccept', when: 'accepted' }],
-    windup: [{ at: 'start', id: 'swirl', anchor: 'enemy', shape: 'petal', colors: ['$main', '#ffd6ec'], count: 14, r0: 30, r1: 90, turns: 0.6, rise: 20, life: 1.0, size: [5, 9] }],
+    windup: [{ at: 'start', id: 'swirl', anchor: 'enemy', shape: 'heart', colors: ['$main', '#ffd6ec'], count: 14, r0: 30, r1: 90, turns: 0.6, rise: 20, life: 1.0, size: [5, 9] }],
     fx: [
-      // 敵から主人公へ、画面を横切る花吹雪
-      { at: 'start', id: 'flow', from: 'enemy', to: 'hero', fromOffset: { oy: -40 }, toOffset: { ox: -200, oy: 40 }, shape: 'petal', colors: ['$main', '#ffd6ec', '$sub', '#ffffff'], count: 40, life: 1.2, spanSec: 1.0, arc: 60, wobble: 60, spread: 70, size: [5, 10] },
+      // 振り向いた敵から主人公へ、ハートが誘うように流れてくる
+      { at: 'start', id: 'flow', from: 'enemy', to: 'hero', fromOffset: { oy: -40 }, toOffset: { ox: -200, oy: 40 }, shape: 'heart', colors: ['$main', '#ffd6ec', '$sub', '#ffffff'], count: 40, life: 1.2, spanSec: 1.0, arc: 60, wobble: 60, spread: 70, size: [5, 10] },
       { at: 'start', id: 'wash', color: '$main', alpha: 0.18, life: 2.0, inSec: 0.5 },
-      { at: 'hit', id: 'burst', anchor: 'heroHead', shape: 'petal', colors: ['$main', '#ffd6ec', '$sub'], count: 10, speed: [40, 120], size: [5, 9], life: 1.4, gravity: 50, sway: 14 },
-      { at: 'end', id: 'callout', text: '……きれい', color: '$glow', size: 24, when: '!resisted' },
+      { at: 'hit', id: 'burst', anchor: 'heroHead', shape: 'heart', colors: ['$main', '#ffd6ec', '$sub'], count: 10, speed: [40, 120], size: [5, 9], life: 1.4, gravity: 50, sway: 14 },
+      { at: 'end', id: 'callout', text: '……目が、離せない', color: '$glow', size: 24, when: '!resisted' },
       { at: 'end', id: 'wash', color: '$sub', alpha: 0.3, mode: 'full', life: 1.6, when: 'accepted' },
-      { at: 'end', id: 'callout', text: 'ゆっくり、堕ちていきなさい♡', color: '$main', size: 28, oy: -40, when: 'accepted' },
+      { at: 'end', id: 'callout', text: 'どこまでも、ついていらっしゃい♡', color: '$main', size: 28, oy: -40, when: 'accepted' },
       gentleCue
     ]
   },
@@ -610,13 +610,13 @@ export const WAVE2_STAGES = {
     durationSec: 1.8,
     hits: { count: 1, startSec: 0.9 },
     se: [{ at: 'start', id: '$skill' }, { at: 'hit', id: 'conditionWarn', gain: 0.7 }],
-    windup: [{ at: 'start', id: 'burst', anchor: 'enemyHead', shape: 'petal', colors: ['$main', '$sub'], count: 6, speed: [20, 50], size: [6, 9], life: 1, gravity: 40 }],
+    windup: [{ at: 'start', id: 'burst', anchor: 'enemyHead', shape: 'heart', colors: ['$main', '$sub'], count: 6, speed: [20, 50], size: [6, 9], life: 1, gravity: 40 }],
     fx: [
-      { at: 'start', id: 'flow', from: 'enemyHead', to: 'hero', toOffset: { oy: -16 }, shape: 'petal', colors: ['$main', '$sub'], count: 10, life: 0.8, spanSec: 0.6, arc: 40, wobble: 14, size: [6, 9] },
-      // 胸に咲く花印（花びらが輪になって、中心にハート）
-      { at: 'hit', id: 'swirl', anchor: 'hero', oy: -16, shape: 'petal', colors: ['$main', '$sub'], count: 8, r0: 20, r1: 22, turns: 0.3, life: 1.6, size: [7, 9] },
+      { at: 'start', id: 'flow', from: 'enemyHead', to: 'hero', toOffset: { oy: -16 }, shape: 'heart', colors: ['$main', '$sub'], count: 10, life: 0.8, spanSec: 0.6, arc: 40, wobble: 14, size: [6, 9] },
+      // まぶたに焼き付く後ろ姿（ハートの輪）
+      { at: 'hit', id: 'swirl', anchor: 'hero', oy: -16, shape: 'heart', colors: ['$main', '$sub'], count: 8, r0: 20, r1: 22, turns: 0.3, life: 1.6, size: [7, 9] },
       { at: 'hit', id: 'burst', anchor: 'hero', oy: -16, shapes: ['heart'], colors: ['$sub'], count: 1, speed: [0, 0], size: [10, 10], life: 1.6, grow: 0.3, glow: true },
-      { at: 'hit', id: 'callout', text: '花印が咲いた…', color: '$main', size: 24 }
+      { at: 'hit', id: 'callout', text: '後ろ姿が、焼き付いた…', color: '$main', size: 24 }
     ]
   },
   sakuraExpHunt: {
@@ -626,10 +626,10 @@ export const WAVE2_STAGES = {
     hitNumbers: false,
     se: [{ at: 'start', id: '$skill' }, { at: 'hit', id: 'sakuraWind', every: 2, gain: 0.6 }],
     fx: [
-      { at: 'hit', id: 'burst', anchor: 'hero', shape: 'petal', colors: ['$main', '#ffd6ec', '$sub'], count: 8, speed: [120, 260], size: [5, 9], life: 0.8 },
-      { at: 'hit', ...drainFlow({ shapes: ['petal', 'dot'], colors: ['#c08bff', '$main'] }) },
-      { at: 'end', id: 'callout', anchor: 'enemyHead', text: '散りなさい♡', color: '$main', size: 26, oy: -30 },
-      { at: 'end', id: 'callout', text: '花印が吸われていく…', color: '$glow', size: 20, when: 'bonus' }
+      { at: 'hit', id: 'burst', anchor: 'hero', shape: 'heart', colors: ['$main', '#ffd6ec', '$sub'], count: 8, speed: [120, 260], size: [5, 9], life: 0.8 },
+      { at: 'hit', ...drainFlow({ shapes: ['heart', 'dot'], colors: ['#c08bff', '$main'] }) },
+      { at: 'end', id: 'callout', anchor: 'enemyHead', text: 'よそ見しないの♡', color: '$main', size: 26, oy: -30 },
+      { at: 'end', id: 'callout', text: '残像ごと、吸われていく…', color: '$glow', size: 20, when: 'bonus' }
     ]
   },
   thousandSakura: {
@@ -639,15 +639,15 @@ export const WAVE2_STAGES = {
     perHit: { mp: 1 / 12, exp: 1 / 12 },
     hitNumbers: false,
     se: [{ at: 'start', id: 'petalStorm' }, { at: 'hit', id: 'sakuraWind', every: 3, gain: 0.8 }, { at: 'end', id: 'petalStorm' }],
-    windup: [{ at: 'start', id: 'swirl', anchor: 'enemy', shape: 'petal', colors: ['$main', '#ffd6ec'], count: 20, r0: 20, r1: 120, turns: 0.8, life: 1.2, size: [5, 9] }],
+    windup: [{ at: 'start', id: 'swirl', anchor: 'enemy', shape: 'heart', colors: ['$main', '#ffd6ec'], count: 20, r0: 20, r1: 120, turns: 0.8, life: 1.2, size: [5, 9] }],
     fx: [
       { at: 'start', id: 'wash', color: '#3a0a40', alpha: 0.32, mode: 'full', life: 4.2, inSec: 1.0 },
       { at: 'start', id: 'glyph', anchor: 'heroFeet', style: 'heart', mark: 'heart', color: '$main', sub: '$sub', r: 120, life: 4.2, spin: 1 },
-      { at: 'hit', id: 'flow', from: 'enemy', to: 'hero', fromOffset: { ox: 200, oy: -120 }, toOffset: { ox: -200, oy: 60 }, shape: 'petal', colors: ['$main', '#ffd6ec', '$sub', '#ffffff'], count: 16, life: 1.0, spanSec: 0.4, arc: 40, wobble: 60, spread: 90, size: [5, 10] },
-      { at: 'hit', ...drainFlow({ shapes: ['petal', 'dot'], colors: ['#c08bff', '$main'] }) },
+      { at: 'hit', id: 'flow', from: 'enemy', to: 'hero', fromOffset: { ox: 200, oy: -120 }, toOffset: { ox: -200, oy: 60 }, shape: 'heart', colors: ['$main', '#ffd6ec', '$sub', '#ffffff'], count: 16, life: 1.0, spanSec: 0.4, arc: 40, wobble: 60, spread: 90, size: [5, 10] },
+      { at: 'hit', ...drainFlow({ shapes: ['heart', 'dot'], colors: ['#c08bff', '$main'] }) },
       { at: 'hit', id: 'shake', every: 4, power: 0.4 },
       { at: 'end', id: 'flash', color: '$main', alpha: 0.4 },
-      { at: 'end', id: 'callout', text: '破滅の千本桜……♡', color: '$main', size: 40, wobble: 0.06, life: 1.6 }
+      { at: 'end', id: 'callout', text: '破滅の後ろ姿……♡', color: '$main', size: 40, wobble: 0.06, life: 1.6 }
     ]
   },
 

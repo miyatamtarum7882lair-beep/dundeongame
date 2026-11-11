@@ -170,7 +170,7 @@ export class Economy {
     p.baseUpgrades[id] = before - 1;
     if (id === 'maxMp') {
       const hs = c.hs;
-      hs.maxMp = Math.max(1, hs.maxMp - 20);
+      hs.maxMp = Math.max(1, hs.maxMp - this.B.baseUpgradeValues.maxMp);
       hs.mp = Math.min(hs.mp, hs.maxMp);
     }
     const up = BASE_UPGRADES[id];
@@ -631,7 +631,7 @@ export class Economy {
   /** 力を呼び戻す：吸われたレベルの半分を戻す（階ごとに 1 回） */
   restoreInfo() {
     const lost = this.levelsLostThisRun();
-    const n = Math.ceil(lost * this.B.merchant.restore.share);
+    const n = Math.ceil(lost * Math.min(1, this.B.merchant.restore.share + this.B.baseUpgradeValues.restoreUp * (this.p.baseUpgrades?.restoreUp ?? 0)));
     const used = this.run.merchantRestoreFloor === `${this.run.stageId}:${this.run.floor}`;
     return { lost, n, used, price: this.price(this.B.merchant.restore.price) };
   }

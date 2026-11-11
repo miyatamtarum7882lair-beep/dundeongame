@@ -6,7 +6,7 @@ pleadingBunny  |  おねだりバニー  |  口  |  basic
 velvetBunny  |  ベルベットバニー  |  尻  |  unique
 darkSister  |  シスターさん  |  足  |  unique
 powerBunny  |  怪力バニーさん  |  胸  |  unique
-sakuraEnchantress  |  桜の妖女  |  尻  |  elite
+sakuraEnchantress  |  見返りの妖女  |  尻  |  elite
 demonicChinaGirl  |  魔性のチャイナ娘  |  胸 / 手  |  elite
 littleDevilLady  |  小悪魔お嬢さん  |  全  |  unique
 silverFoxMaid  |  銀狐メイドさん  |  足  |  unique

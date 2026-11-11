@@ -108,7 +108,7 @@ export const WAVE2_SKILL_DEFS = {
   demonicExpHarvest: { category: 'special', attr: 'hand', fx: 'kiss', se: 'handDrain', motion: 'skill_sexyPose', windupSe: 'chinaGong',
     cond: { id: 'weakSpot', gain: 2.5 }, advancedFrom: 'demonicHug' },
 
-  // ---- 桜の妖女（尻）：花吹雪と堕落の花印 ----
+  // ---- 見返りの妖女（尻）：振り向きざまの後ろ姿で誘い、ついてきた男を破滅させる。焼き付いた残像で「後追い癖」を育てる ----
   sakuraPush: { category: 'attack', attr: 'hip', fx: 'hit', se: 'sakuraWind',
     cond: { id: 'sakuraFall', gain: 0.5 }, evolve: { type: 'repeated_use', need: 15 } },
   sakuraHipHold: { category: 'bind', attr: 'hip', fx: 'embrace', se: 'sakuraWind', evolve: { type: 'finish', need: 1 } },
@@ -180,12 +180,12 @@ export const WAVE2_SKILL_NAMES = {
   mysticHandDrain: { name: 'レベルドレイン・妖手', kind: 'special', attr: 'hand' },
   zakoPunish: { name: 'ざぁこ♡のお仕置き', kind: 'special', attr: 'hand' },
   demonicExpHarvest: { name: '魔性の経験値搾取', kind: 'special', attr: 'hand' },
-  sakuraPush: { name: '桜尻のひと押し', kind: 'basic', attr: 'hip' },
-  sakuraHipHold: { name: '桜色ヒップホールド', kind: 'bind', attr: 'hip' },
-  sakuraStorm: { name: '桜吹雪の誘惑', kind: 'special', attr: 'hip' },
-  corruptionMark: { name: '堕落の花印', kind: 'special', attr: 'hip' },
-  sakuraExpHunt: { name: '桜散らしの経験値狩り', kind: 'special', attr: 'hip' },
-  thousandSakura: { name: '破滅の千本桜', kind: 'special', attr: 'hip' },
+  sakuraPush: { name: '振り向きヒップ', kind: 'basic', attr: 'hip' },
+  sakuraHipHold: { name: '後ろ向きヒップホールド', kind: 'bind', attr: 'hip' },
+  sakuraStorm: { name: '見返りの誘い', kind: 'special', attr: 'hip' },
+  corruptionMark: { name: '後ろ姿の焼き付け', kind: 'special', attr: 'hip' },
+  sakuraExpHunt: { name: '見とれた隙の経験値狩り', kind: 'special', attr: 'hip' },
+  thousandSakura: { name: '破滅の後ろ姿', kind: 'special', attr: 'hip' },
   sneakyKick: { name: 'ずるっこキック', kind: 'basic', attr: 'foot' },
   devilLegHold: { name: '小悪魔レッグホールド', kind: 'bind', attr: 'foot' },
   footTrap: { name: 'あしもと注意報♡', kind: 'special', attr: 'foot' },

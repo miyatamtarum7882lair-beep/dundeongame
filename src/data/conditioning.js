@@ -125,9 +125,9 @@ export const CONDITIONS = {
     hint: '挑発は聞き流して距離を取る。盗取の予備動作を見たら離れる'
   },
   sakuraFall: {
-    name: '花堕ち', source: 'sakuraEnchantress', color: '#ff9fc6',
+    name: '後追い癖', source: 'sakuraEnchantress', color: '#ff9fc6',
     onsetStatus: 'corrupted', onsetTurns: 4, boost: { drain: 0.07, escape: 0.05 },
-    hint: '花吹雪から視線を外して離れる。花印は長期戦の前に断つ'
+    hint: '振り向かれたら目をそらして立ち止まる。焼き付いた残像は、長期戦の前に清める'
   },
   trapHabit: {
     name: '罠踏み癖', source: 'tricksterDevil', color: '#ff2f8f',
@@ -336,6 +336,8 @@ export const CONDITIONS = {
 export const STATUSES = {
   careless: { name: '油断', color: '#ff8fc8', mult: { evade: 0.6, escapeNeed: 1.2 } },
   charmed: { name: '魅了', color: '#ff4fa3', stun: 1, mult: { evade: 0 }, graceTurns: 3 },
+  // 焦らされたまま拘束から逃げた：溜まったものが残っていて、何かが当たると暴発する（battle/combatSolo.js）
+  condensed: { name: '凝縮（暴発寸前）', color: '#ff2d86' },
   inattentive: { name: '注意散漫', color: '#ff9fd6', mult: { evade: 0.6 } },
   offBalance: { name: '体勢崩し', color: '#ff7fb0', mult: { evade: 0.5 }, backBind: true, attrs: ['hip'] },
   feinted: { name: '目移り', color: '#ffb3d9', mult: { evade: 0.5 } },
@@ -379,7 +381,7 @@ export const STATUSES = {
   // ---- 追加キャラ ----
   // 挑発されてイライラしている：避けにくく、吸われやすい。わるい猫コスプレイヤーの「解消」の技で大きく吸われる
   fretful: { name: 'イライラ', color: '#ff5a6e', mult: { evade: 0.6, drainTaken: 1.2 } },
-  flowerMark: { name: '花印', color: '#ff9fc6', condTick: { id: 'sakuraFall', gain: 0.6 } },
+  flowerMark: { name: '後ろ姿の残像', color: '#ff9fc6', condTick: { id: 'sakuraFall', gain: 0.6 } },   // まぶたの裏に焼き付いて、毎ターン後追い癖が溜まる
   tripped: { name: '転倒', color: '#ff2f8f', stun: 1, mult: { evade: 0.3 }, graceTurns: 2 },
   // ---- 追加キャラ・第3弾 ----
   bitten: { name: '吸血の印', color: '#d0304a', mult: { drainTaken: 1.15, escapeNeed: 1.1 } },
@@ -411,7 +413,7 @@ export const STAGE5_NAMES = {
   pressureHabit: 'ベルベットの敷物',
   whisperWeak: '囁きの操り人形',
   weakSpot: '妖手の手綱',
-  sakuraFall: '散り果てた花',
+  sakuraFall: 'あの後ろ姿の虜',
   trapHabit: '罠の常連さん',
   fatigue: '搾り尽くされた抜け殻',
   defeatDependence: '敗北中毒',

@@ -131,7 +131,7 @@ export const squeezeMethods = {
     const res = this.drainHeroExp(rate);
     const softV = this.drainSoft;
     this.drainSoft = null;
-    this.gainDrainExperience(u, res.lost * Q.shareMul);
+    this.gainDrainExperience(u, res.units * Q.shareMul);
     // 演出：技名をチャームポイントの絵の上に・主人公の目の前ではじける・吸い上げの流れ
     const title = sid ? this.skillLabel(sid, u) : '搾り取り';
     const cm = this.condenseMul();

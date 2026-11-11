@@ -656,7 +656,7 @@ export const ENEMY_SYNTH = {
     tone(rig, { type: 'triangle', f0: 600, f1: 200, dur: 0.08, gain: 0.12 });
     tone(rig, { type: 'triangle', f0: 1319, start: 0.12, dur: 0.06, gain: 0.06 });
   },
-  // 桜の妖女：桜を運ぶ風（と鈴）
+  // 見返りの妖女：ふわりと翻る裾の音（と鈴）
   sakuraWind(rig) {
     noise(rig, { f0: 600, f1: 1800, q: 0.7, dur: 0.9, gain: 0.12, attack: 0.35 });
     sparkle(rig, { start: 0.3, count: 3, spread: 0.4, base: 1760, gain: 0.04 });

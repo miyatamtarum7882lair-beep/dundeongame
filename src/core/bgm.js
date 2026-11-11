@@ -1,6 +1,7 @@
 // File: src/core/bgm.js
 // BGM。public/assets/bgm/<曲ID>.(ogg|mp3|wav) があればそれをループ再生し、無ければ合成のループを鳴らす。
-// 曲ID: explore（探索） / bound（拘束中）
+// 曲ID: explore（探索） / bound（拘束中）。ステージごとに曲が変わる：<曲ID>_<ステージID>（例 explore_meadow.ogg）。
+//   ステージ1（dungeon）と拠点は、これまでどおり explore / bound。ファイルが無ければ、ステージごとの合成のループ（STAGE_STYLES）
 // 曲の切り替えはクロスフェード。音量は AudioEngine の bgmBus（設定の BGM 音量）に従う。
 //
 // 合成のループ（仮の BGM）
@@ -20,6 +21,43 @@ const CHORDS = [
 const TRACKS = {
   explore: { bpm: 68, pad: 0.05, arp: 0.022, bass: 0.07, beat: 0, breath: true, arpEvery: 2 },
   bound: { bpm: 96, pad: 0.045, arp: 0.03, bass: 0.05, beat: 0.22, breath: false, arpEvery: 1 }
+};
+
+// ステージごとの曲の味つけ（合成のループ）。chords：和音の進行／track：曲ごとの上書き／padType・padCutoff：パッドの音色／hat：裏拍の刻み
+const STAGE_STYLES = {
+  // ステージ2：甘い香りの草原。明るい長調で、笛のような分散和音と、そよ風の吐息
+  meadow: {
+    chords: [
+      { root: 41, tones: [65, 69, 72, 76, 79] },   // Fmaj9
+      { root: 38, tones: [62, 65, 69, 72, 76] },   // Dm9
+      { root: 34, tones: [58, 62, 65, 69, 72] },   // B♭maj9
+      { root: 36, tones: [60, 65, 67, 70, 74] }    // C9sus4
+    ],
+    track: { explore: { bpm: 78, arp: 0.03, arpEvery: 1, pad: 0.04 }, bound: { bpm: 100, arp: 0.034 } },
+    padType: 'sine', padCutoff: 2200
+  },
+  // ステージ3：淫魔の繁華街。夜のラウンジ。少し速く、ジャズの和音と、裏拍の刻み
+  district: {
+    chords: [
+      { root: 33, tones: [57, 60, 64, 67, 71] },   // Am9
+      { root: 38, tones: [62, 66, 69, 72, 76] },   // D9
+      { root: 31, tones: [55, 59, 62, 66, 69] },   // Gmaj9
+      { root: 40, tones: [64, 68, 71, 74, 79] }    // E7(#9)
+    ],
+    track: { explore: { bpm: 92, bass: 0.09, arp: 0.018, beat: 0.06 }, bound: { bpm: 112, beat: 0.24 } },
+    padType: 'sawtooth', padCutoff: 900, hat: 0.02
+  },
+  // ステージ4：夢魔の寝室。とてもゆっくり。夢の中のオルゴールと、ぼやけたパッド
+  boudoir: {
+    chords: [
+      { root: 39, tones: [63, 67, 70, 74, 77] },   // E♭maj9
+      { root: 36, tones: [60, 63, 67, 70, 74] },   // Cm9
+      { root: 32, tones: [56, 60, 63, 67, 74] },   // A♭maj7(#11)
+      { root: 34, tones: [58, 63, 65, 70, 72] }    // B♭sus
+    ],
+    track: { explore: { bpm: 54, pad: 0.06, arp: 0.026, bass: 0.05 }, bound: { bpm: 84 } },
+    padType: 'triangle', padCutoff: 800, musicBox: true
+  }
 };
 
 export class BgmPlayer {
@@ -44,6 +82,23 @@ export class BgmPlayer {
     this.layers = { binders: 0, group: 0, stage5: false };
     this.layerOut = null;
     this.layerClock = null;
+    this.stage = null;         // いまのステージ（曲の味つけとファイル名）
+  }
+
+  // ステージを変える（null・dungeon は、これまでどおりの曲）
+  setStage(stageId) {
+    this.stage = STAGE_STYLES[stageId] ? stageId : null;
+    this.sync();
+  }
+
+  // 実際に鳴らす曲ID（ステージごと）
+  trackId(id = this.want) {
+    if (!id) return null;
+    return this.stage ? `${id}_${this.stage}` : id;
+  }
+
+  style() {
+    return STAGE_STYLES[this.stage] ?? null;
   }
 
   // 状況で重ねる音。拘束中に人数が増えるほど甘い鈴が、4人がかりのこすり合わせでは吐息と瞬く音が、
@@ -73,19 +128,20 @@ export class BgmPlayer {
   sync() {
     const ctx = this.audio.ctx;
     if (!ctx || !this.audio.bgmBus) return;
-    if (this.current?.id === this.want) return;
-    if (this.want && !this.buffers.has(this.want)) {
-      void this.load(this.want);
+    const id = this.trackId();
+    if (this.current?.id === id) return;
+    if (id && !this.buffers.has(id)) {
+      void this.load(id);
       if (!this.cfg.synthWhileLoading) return;
     }
     this.fadeOutCurrent();
-    if (!this.want) return;
+    if (!id) return;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, ctx.currentTime);
     gain.gain.linearRampToValueAtTime(1, ctx.currentTime + this.cfg.fadeSec);
     gain.connect(this.audio.bgmBus);
-    const entry = { id: this.want, gain };
-    const buffer = this.buffers.get(this.want);
+    const entry = { id, gain };
+    const buffer = this.buffers.get(id);
     if (buffer) {
       const src = ctx.createBufferSource();
       src.buffer = buffer;
@@ -94,7 +150,9 @@ export class BgmPlayer {
       src.start();
       entry.source = src;
     } else {
-      entry.synth = { track: TRACKS[this.want] ?? TRACKS.explore, nextBeat: ctx.currentTime + 0.1, beat: 0 };
+      const st = this.style();
+      const base = TRACKS[this.want] ?? TRACKS.explore;
+      entry.synth = { track: { ...base, ...(st?.track?.[this.want] ?? {}) }, chords: st?.chords ?? CHORDS, style: st, nextBeat: ctx.currentTime + 0.1, beat: 0 };
       this.ensureTimer();
     }
     this.current = entry;
@@ -135,11 +193,7 @@ export class BgmPlayer {
     this.buffers.set(id, buffer);
     this.loading.delete(id);
     // ファイルが見つかったら、合成のループから差し替える
-    if (buffer && this.current?.id === id && this.current.synth) {
-      const want = this.want;
-      this.fadeOutCurrent();
-      this.want = want;
-    }
+    if (buffer && this.current?.id === id && this.current.synth) this.fadeOutCurrent();
     this.sync();
   }
 
@@ -191,7 +245,8 @@ export class BgmPlayer {
     const L = this.layers;
     const bar = Math.floor(beat / 4);
     const inBar = beat % 4;
-    const chord = CHORDS[bar % CHORDS.length];
+    const chords = this.style()?.chords ?? CHORDS;
+    const chord = chords[bar % chords.length];
     // 拘束の人数（2〜4人）：高い鈴が甘く重なり、小節の頭に薄いパッド
     if (L.binders >= 2) {
       const k = Math.min(1, (L.binders - 1) / 3);
@@ -221,11 +276,18 @@ export class BgmPlayer {
 
   playBeat(entry, beat, t, spb) {
     const tr = entry.synth.track;
+    const st = entry.synth.style;
+    const chords = entry.synth.chords ?? CHORDS;
     const bar = Math.floor(beat / 4);
     const inBar = beat % 4;
-    const chord = CHORDS[bar % CHORDS.length];
+    const chord = chords[bar % chords.length];
     const out = entry.gain;
     const mood = this.mood;
+    this.padStyle = st;   // パッドの音色（ステージごと）
+    // 繁華街：裏拍の刻み（ハイハットのような、短いノイズ）
+    if (st?.hat) this.tick(out, t + spb / 2, st.hat);
+    // 寝室：小節の頭に、オルゴールの高い一音
+    if (st?.musicBox && inBar === 0) this.bell(out, NOTE(chord.tones[chord.tones.length - 1] + 24), t + spb * 0.5, 0.014);
     // パッド：小節の頭で、和音をゆっくり鳴らす。堕ち度が深いほど厚く甘い
     if (inBar === 0) {
       const voices = mood > 0.5 ? chord.tones : chord.tones.slice(0, 4);
@@ -258,7 +320,7 @@ export class BgmPlayer {
     const ctx = this.audio.ctx;
     const filt = ctx.createBiquadFilter();
     filt.type = 'lowpass';
-    filt.frequency.value = 1400;
+    filt.frequency.value = this.padStyle?.padCutoff ?? 1400;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(gain, t + dur * 0.35);
@@ -267,7 +329,7 @@ export class BgmPlayer {
     filt.connect(g).connect(out);
     for (const detune of [-7, 7]) {
       const osc = ctx.createOscillator();
-      osc.type = 'triangle';
+      osc.type = this.padStyle?.padType ?? 'triangle';
       osc.frequency.value = f;
       osc.detune.value = detune;
       osc.connect(filt);
@@ -303,6 +365,24 @@ export class BgmPlayer {
       osc.start(t);
       osc.stop(t + dur + 0.05);
     }
+  }
+
+  // 短いノイズの刻み（繁華街のハイハット）
+  tick(out, t, gain) {
+    const ctx = this.audio.ctx;
+    if (!this.audio.noiseBuffer) return;
+    const src = ctx.createBufferSource();
+    src.buffer = this.audio.noiseBuffer;
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'highpass';
+    filt.frequency.value = 7000;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(gain, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    src.connect(filt).connect(g).connect(out);
+    src.start(t);
+    src.stop(t + 0.08);
   }
 
   thump(out, t, gain) {
