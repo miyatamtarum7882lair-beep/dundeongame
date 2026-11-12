@@ -29,6 +29,7 @@ import { drainTakenMul } from './heroBonus.js';
 import { attackTag, bindTag } from './combatShared.js';
 import { finisherStage } from '../data/finisherStyles.js';
 import { hasAbility } from './combatAdventurer.js';
+import { applyStyleWeights, ambushWaiting, styleShowOffMul } from './enemyStyle.js';
 
 export const enemyMethods = {
   // ---- 敵の行動 ----
@@ -129,14 +130,15 @@ export const enemyMethods = {
     const combo = e.comboNext ? actions.find((a) => a.skillId === e.comboNext) : null;
     e.comboNext = null;
     const planned = intent?.skillId ? actions.find((x) => x.skillId === intent.skillId)
-      : intent?.kind === 'move' ? actions.find((x) => x.category === 'move')
+      : intent?.kind === 'move' ? (actions.find((x) => x.category === 'move' && !x.retreat === !intent.retreat) ?? actions.find((x) => x.category === 'move'))
         : intent?.kind === 'idle' ? actions.find((x) => x.category === 'idle') : null;
     // 予告した技が届かなくなった（勇者が離れた）：くじを引き直さず、近づく
     if (intent?.skillId && !planned && dist > this.skillRangeOf(e, intent.skillId)) return 'move';
     const picked = planned
       ?? (combo && Math.random() < B.battle.comboChance ? combo : pickWeighted(applyLearning(actions, ctx, B)));
+    e.ambushPounce = false;   // 飛びついた直後の一手は、ここまで
     if (!picked) return null;
-    if (picked.category === 'move') return 'move';
+    if (picked.category === 'move') return picked.retreat ? 'retreat' : 'move';
     if (picked.category === 'idle') {
       this.enemyIdle(e);
       return null;
@@ -197,6 +199,7 @@ export const enemyMethods = {
       teasingPlayLv: getAbilityLevel(p, e.speciesId, 'teasingPlay'),
       rememberedSkillId: getRememberedSkill(p, e.speciesId)?.skillId ?? null
     };
+    applyStyleWeights(this, e, actions, dist);   // 戦い方のくせ（enemyStyle.js）
     this.senseWeights(e, actions);   // 経験値の気配を感じ取っている（combatScent.js）
     this.kamoWeights(e, actions);    // いいカモ：搾り取り（拘束）を選びやすい（combatKamo.js）
     return { actions, ctx };
@@ -250,12 +253,39 @@ export const enemyMethods = {
     return Math.round(B.battle.mpDrainBase * base * lvMul(e.level, B) * perkMul(this.p, e.speciesId, 'manaHunger') * drainTakenMul(this.save, B));
   },
 
-  /** 予告の印：技で果てない（MP が尽きない）なら、焦らし（intent.edge） */
+  /** 予告の印：技で果てない（MP が尽きない・とどめの線より上に残る）なら、焦らし（intent.edge） */
   markIntentEdge(e) {
     const it = e.intent;
     if (!it?.skillId || !['special', 'tempt', 'ranged', 'ultimate', 'finisher', 'backTease'].includes(it.kind)) return;
     const mp = this.estimateSkillMp(e, it.skillId);
-    it.edge = this.hs.mp - mp > this.mpFloor();   // 受けても MP が残る：果てない（焦らされるだけ）
+    it.edge = this.hs.mp - mp > Math.max(this.mpFloor(), this.finishLine(it.skillId));   // 受けても MP が残る：果てない（焦らされるだけ）
+  },
+
+  /** とどめの線：必殺技で MP がこれ以下になったら、そのまま果てさせる（拘束中は無し） */
+  finishLine(skillId) {
+    if (this.bound) return 0;
+    const F = this.B.solo.finish;
+    if (!F) return 0;
+    return this.hs.maxMp * (SKILL_DEFS[skillId]?.ultimate ? F.ultimate ?? F.below : F.below);
+  },
+
+  /** 必殺技のとどめ：残りの MP も吸い切る（このあと、その子のシーンへ） */
+  trySkillFinish(e, pl) {
+    if (!this.soloFinisherSkill(pl.def) || pl.def.mpHeal || this.bound || this.mpSpent()) return false;   // 手当て（回復してから吸う技）は、とどめにしない
+    if (this.hs.mp > this.finishLine(pl.skillId)) return false;
+    if (!this.canSoloScene()) return false;
+    const rest = this.hs.mp - this.mpFloor();
+    if (!(rest > 0)) return false;
+    this.hs.mp = this.mpFloor();
+    pl.mpTried = true;
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const th = this.theme(e);
+    this.fx({ type: 'damage', x: hb.x, y: this.head(hero).y - 60, text: `MP -${Math.round(rest)}`, style: 'mp', big: true });
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 104, text: 'とどめ♡', color: th.main, size: 30, life: 1.3, rise: 12, wobble: 0.06 });
+    this.fx({ type: 'burst', x: hb.x, y: hb.y - 10, shapes: ['heart', 'heart', 'heartLine'], colors: [th.main, th.glow, '#ff2d86'], count: 24, speed: [120, 280], size: [6, 12], life: 0.9, glow: true });
+    this.emit('log', 'skillFinish', { name: e.name, skill: pl.skillName ?? this.skillLabel(pl.skillId, e) });
+    return true;
   },
 
   /** 技の射程。遠間の狙い（冒険者から吸い取った能力）があれば、離れて使う技（射程 2 以上）はさらに遠くまで */
@@ -278,6 +308,7 @@ export const enemyMethods = {
     const showFree = plan.shows < 1;   // 見せつけ・擦り付けは、1 回の敵の番に 1 人まで
     // 次の敵ターンに、相方と二人で連携攻撃（ほかの連携に入っている子は選ばない）
     const busy = (u) => Boolean(u.pendingSkill) || plan.partners.has(u.id) || plan.leaders.has(u.id) || (u.intent && u.intent.kind !== 'move' && u.intent.kind !== 'idle' && u.intent.kind !== 'attack');   // 技を構えている子も選ばない
+    if (ambushWaiting(B, e, dist)) return { kind: 'idle', ambush: true };   // 待ち伏せ：近くに来るまで、じっとしている
     const unite = this.unitePartnerFor(e, dist, busy);
     if (unite) return { kind: 'unite', partnerId: unite.id, comboName: this.comboOf(e, unite).def?.name ?? '' };
     // 次の敵ターンに、目の前で仲間とこすり合わせてくるか（なめた擦り付け）
@@ -298,7 +329,7 @@ export const enemyMethods = {
     const { actions, ctx } = this.enemyActions(e, dist, sees);
     const picked = pickWeighted(applyLearning(actions, ctx, B));
     if (!picked) return null;
-    return { kind: this.intentKind(e, picked), skillId: picked.skillId ?? null };
+    return { kind: this.intentKind(e, picked), skillId: picked.skillId ?? null, ...(picked.retreat ? { retreat: true } : {}) };
   },
 
   intentKind(e, picked) {
@@ -746,6 +777,8 @@ export const enemyMethods = {
       this.emit('persist');
       return;
     }
+    // とどめ：必殺技で MP が残りわずか（finish.below を切った）なら、焦らさずに残りも吸い切って、その子のシーンへ
+    if (!cancelled && !pl.blocked && !this.defeated && total.mp > 0) this.trySkillFinish(e, pl);
     // 拘束技以外で MP が尽きた。とどめが見とれる軽い技なら C（見とれて果てる）、必殺技・奥義なら B（その子のシーン）。普通の攻撃なら、捕まって拘束 → 絶頂へ
     if (pl.def?.category !== 'bind' && (total.mp > 0 || pl.mpTried) && this.mpSpent()) {
       const solo = this.soloFinisherSkill(pl.def) && this.startSoloScene([e], { skillId: pl.skillId, kind: this.soloKindOf(pl.skillId) });

@@ -12,6 +12,7 @@ import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { tasteOf, tasteCfg } from '../data/expTaste.js';
 import { edgeLevelOf, edgeMasteryMul, addEdgeXp, edgeTitleOf } from './edgeMastery.js';
+import { styleShowOffMul } from './enemyStyle.js';
 
 // 感じ方（子によって違う）：頭上の短い言葉・台詞・ログの言い方
 const SENSE_KINDS = [
@@ -122,7 +123,8 @@ export const scentMethods = {
 
   // 見せつけの起こりやすさ（焦らすあいだは、見せつけて MP を削る）
   senseShowOffMul(e) {
-    return e?.sensing === 'tease' ? this.B.scent.teaseShowOffMul * (tasteCfg(this.B, tasteOf(e.speciesId)).showOffMul ?? 1) : 1;
+    const style = styleShowOffMul(this.B, e);   // 戦い方（気まぐれ・誘い上手）
+    return style * (e?.sensing === 'tease' ? this.B.scent.teaseShowOffMul * (tasteCfg(this.B, tasteOf(e.speciesId)).showOffMul ?? 1) : 1);
   },
 
   // 段階が変わったとき、見えている子が一言（その段階で1回）

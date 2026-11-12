@@ -448,6 +448,14 @@ export const LOG_KINDS = {
     mark: '★', color: 'gold', importance: 'major', se: null,
     text: '{name}を助けた。お礼に{gift}をもらい、{name}は地上へ帰っていった'
   },
+  skillFinish: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '{name}の{skill}が、焦らさずに、そのまま最後まで搾り取る'
+  },
+  ambushSprung: {
+    mark: '！', color: 'pink', importance: 'minor', se: null,
+    text: '待ち伏せていた{name}が、飛びついてくる！'
+  },
   eliteSeen: {
     mark: '★', color: 'gold', importance: 'major', se: null,
     text: 'エリート個体の{name}がいる。「{trait}」：{desc}'

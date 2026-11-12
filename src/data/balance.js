@@ -1392,9 +1392,14 @@ export const B = deepFreeze({
   //   kindMul：果て方ごとの吸われる量の倍率（skill 必殺技・combo 連携技・ultimate 奥義・gaze 見とれて果てる・burst 暴発）
   //   burstTurns：焦らされたまま拘束から逃げたとき、「凝縮」が残るターン数（その間に何かが当たると暴発）
   //   burstKeep：暴発のあと（出し切れなかった）。濃さは density だけ残り、MP は最大の mp までしか戻らない
-  solo: { startMul: 0.75, expPerSec: 0.35, pulsesPerSec: 2, shareMul: 0.8, kindMul: { skill: 1, combo: 1, ultimate: 1.4, gaze: 1, burst: 0.8 }, burstTurns: 6,
-    burstKeep: { density: 0.5, mp: 0.5 },
-    sceneSec: { see: 2.6, tease: 2.2, after: 3.0 } },
+  //   burstSecMul：暴発の絶頂の長さ（ふつうの絶頂に対する倍率。短く、一気に吸われる）／sceneSec.afterBurst：暴発の余韻の段
+  //   growMul：絶頂の瞬間の吸い上げのうち、その子が育つ分の倍率（拘束の絶頂に対する）／levelBonus：果てさせた子が、そのほかに上がるレベル（果て方ごと）
+  //   finish：とどめ。必殺技で MP が最大の below（奥義は ultimate）を切ったら、焦らさずに残りも吸い切って果てさせる
+  solo: { startMul: 1.5, expPerSec: 0.7, pulsesPerSec: 2, shareMul: 1.8, kindMul: { skill: 1, combo: 1, ultimate: 1.4, gaze: 1, burst: 2.0 }, burstTurns: 6,
+    burstKeep: { density: 0.5, mp: 0.5 }, burstSecMul: 0.4,
+    growMul: 2, levelBonus: { skill: 1, combo: 1, ultimate: 2, gaze: 1, burst: 1 },
+    finish: { below: 0.3, ultimate: 0.5 },
+    sceneSec: { see: 2.6, tease: 2.2, after: 3.0, afterBurst: 1.2 } },
   // 演出の早送り：Ctrl を押している間、ゲームの時間が speed 倍で進む（拘束・選択肢の最中は等速）
   fastForward: { speed: 3 },
   // 拠点（雪辱ポイント）
@@ -1906,6 +1911,20 @@ export const B = deepFreeze({
   corruptionUi: { x: 16, y: 160, edgeAlpha: 0.14 },
   // 強くなった敵の頭上のハート（上位技 2、進化した技 1つにつき 1、敵の成長 levelsPerHeart ごとに 1）
   enemyPower: { advanced: 2, evolvedSkill: 1, levelsPerHeart: 3, max: 5 },
+  // 敵の戦い方（data/enemyStyles.js）。weights：行動の重みの倍率（attack・bind・special・idle・move）／tough：受けるダメージの倍率
+  enemyStyle: {
+    rush: { weights: { attack: 1.4, bind: 1.3, special: 0.8, idle: 0.3 }, tough: 1.2, extraStepFrom: 3 },
+    keep: { weights: { special: 1.8, bind: 0.6, attack: 0.7 }, retreat: 2.2, holdMoveMul: 0.3 },          // 隣：下がる重み retreat／2 マス先：近づく重み ×holdMoveMul
+    ambush: { triggerDist: 3, pounceBindMul: 4, pounceSteps: 1, weights: { bind: 1.3 } },                // 主人公が triggerDist 以内に来るまで動かない
+    cling: { weights: { bind: 2.0, idle: 0.4 }, aggroAdd: 6 },                                             // 気づく距離 +aggroAdd（見えていなくても）
+    tease: { weights: { idle: 2.2, special: 1.3, attack: 0.7 }, showOffMul: 1.8, driftChance: 0.3 },   // 気づいていても driftChance でふらつく
+    tank: { weights: { attack: 1.5, idle: 0.5 }, tough: 0.65, restEvery: 3 },                              // restEvery 回に 1 回、歩くのを休む
+    caster: { weights: { special: 2.2, bind: 0.5, attack: 0.7 }, tough: 0.9 },
+    pack: { gatherRange: 3, gatherChance: 0.6, allyTough: 0.7 },                                          // 仲間が隣にいると、受けるダメージ ×allyTough
+    stalker: { backRange: 3, weights: { bind: 1.2 } },
+    shy: { fleeHp: 0.45, retreat: 4, moveMul: 0.2, weights: { special: 1.4 }, tough: 1.1 },
+    tempter: { temptMul: 2.5, showOffMul: 1.6, weights: { special: 1.2 } }
+  },
   climaxSe: { delays: [0, 0.5] },   // 絶頂の音（climaxBurst）を鳴らすタイミング（秒）。重ねて鳴らす
   bgm: { fadeSec: 1.2, synthWhileLoading: false, layerGain: 0.9, layerBpm: 76 },   // BGM の切り替えのフェード（曲は public/assets/bgm/<explore|bound>.ogg など）。layer*：状況で重ねる音
   footsteps: { enemyRange: 6, enemyIntervalSec: 0.08 },   // 敵の足音が聞こえる距離（マス）と、鳴らす最短間隔

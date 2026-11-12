@@ -33,7 +33,7 @@ export class SoloSceneView {
       ...(sudden ? [] : [{ kind: 'see', text: info.lines.see, sec: S.see }]),
       ...(sudden ? [] : info.lines.tease.map((t, i) => ({ kind: 'tease', text: t, sec: S.tease, i }))),
       { kind: 'peak', text: info.lines.peak, sec: Infinity },
-      { kind: 'after', text: info.lines.after, sec: S.after }
+      { kind: 'after', text: info.lines.after, sec: info.kind === 'burst' ? S.afterBurst ?? S.after : S.after }
     ];
     const caption = info.kind === 'gaze' ? '触れられてもいないのに……' : info.kind === 'burst' ? '暴発' : null;
     const cur = {

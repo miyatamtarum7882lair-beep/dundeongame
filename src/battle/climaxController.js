@@ -121,11 +121,11 @@ export class ClimaxController {
    * 拘束中かつMP0のときだけ開始する。MPが減った直後に毎回呼ぶ。
    * 開始時に最大HPの固定割合を失い、HPが足りなければ敗北する。
    */
-  tryStart({ bound, mp }) {
+  tryStart({ bound, mp, durationMul = 1 }) {
     if (this.phase !== 'none') return false;
     if (!bound || mp > 0) return false;
     const before = this.getCount();
-    this.duration = climaxDurationSec(before);
+    this.duration = Math.max(1, Math.round(climaxDurationSec(before) * durationMul));   // durationMul：暴発は短く
     this.elapsed = 0;
     this.chargeElapsed = 0;
     this.secondsDone = 0;

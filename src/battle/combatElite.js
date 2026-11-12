@@ -7,6 +7,7 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { hasAbility } from './combatAdventurer.js';
 import { perkMul } from './enemyPerks.js';
 import { conditionOfRace } from './economy.js';
+import { styleToughMul } from './enemyStyle.js';
 
 export const isElite = (u) => Boolean(u?.elite);
 export const eliteHas = (u, trait) => u?.elite?.trait === trait;
@@ -21,6 +22,7 @@ export function damageTakenMul(c, u) {
   if (isElite(u)) mul *= B.elite.toughMul;
   if (hasAbility(u, 'ironWall')) mul *= B.fallenAbility.ironWall.damageMul;
   if (hasAbility(u, 'vigorous')) mul *= B.fallenAbility.vigorous.damageMul;
+  mul *= styleToughMul(c, u);   // 戦い方（どっしり・群れたがり など）
   // まわりの子を守る：エリートの「守護」（自分には効かない）
   let guard = 1;
   for (const o of c.exp.units) {

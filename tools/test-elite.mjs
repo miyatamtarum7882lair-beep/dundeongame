@@ -64,7 +64,7 @@ const hit = (t, e) => { const hp = e.hp; withRandom(0.5, () => t.c.heroAttack(e)
 {
   const t = setup();
   const g = t.c.makeElite(t.exp.spawnEnemy('kitten', 8, 7, 10), 'guardian');
-  const near = t.exp.spawnEnemy('pinkFox', 7, 7, 10);
+  const near = t.exp.spawnEnemy('littleDevilLady', 7, 7, 10);
   const far = t.exp.spawnEnemy('mikuGirl', 15, 11, 10);
   assert.equal(damageTakenMul(t.c, near), E.traits.guardian.damageMul, '守られている');
   assert.equal(damageTakenMul(t.c, far), 1, '離れていると守られない');

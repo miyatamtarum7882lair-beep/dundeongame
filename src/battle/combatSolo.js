@@ -10,6 +10,7 @@ import { soloSceneFor } from '../data/soloScenes.js';
 import { cdLinesFor } from '../data/soloScenesCD.js';
 import { conditionOfRace } from './economy.js';
 import { unitsLevelDrainMul } from './drainLevel.js';
+import { enemyExpNeeded } from './enemyStats.js';
 
 export const soloMethods = {
   /** シーンを始められるか（拘束・絶頂・余韻・敗北・ほかのシーンの最中は不可） */
@@ -55,7 +56,7 @@ export const soloMethods = {
     s.phase = 'climax';
     this.hs.mp = 0;
     // 拘束の絶頂と同じ仕組み（HP を失う・毎秒吸われる・余韻）。bound は「始めてよい」の印
-    const started = this.climax.tryStart({ bound: true, mp: 0 });
+    const started = this.climax.tryStart({ bound: true, mp: 0, durationMul: s.kind === 'burst' ? this.B.solo.burstSecMul ?? 1 : 1 });   // 暴発は短く、一気に
     if (!started) {
       s.phase = 'after';
       if (s.auto) this.soloEnd();
@@ -75,8 +76,24 @@ export const soloMethods = {
       const rec = (p.soloClimax[u.speciesId] ??= { skill: 0, combo: 0, ultimate: 0 });
       rec[s.kind] = (rec[s.kind] ?? 0) + 1;
     }
+    // 果てさせた子は、吸った分とは別に、レベルが上がる（技で果てさせた手応え）
+    this.soloLevelBonus(s);
     this.emit('soloClimaxEnd', { units: s.units });
     if (s.auto) this.soloEnd();
+  },
+
+  /** 技で果てさせた子の育ち：果て方ごとに levelBonus レベル分の経験値（吸った累計には数えない） */
+  soloLevelBonus(s) {
+    const { B } = this;
+    const n = B.solo.levelBonus?.[s.kind] ?? 0;
+    if (!(n > 0)) return;
+    for (const u of s.units) {
+      if (!this.exp.units.includes(u)) continue;
+      let need = Math.max(0, enemyExpNeeded(u.level, B) - (u.exp ?? 0));
+      for (let i = 1; i < n; i++) need += enemyExpNeeded(u.level + i, B);
+      const absorb = B.enemy.absorbExpMultiplier ?? 1;
+      this.gainDrainExperience(u, need / absorb + 0.01, { shared: true });
+    }
   },
 
   /** シーンを閉じる（画面の「余韻」が終わったところで呼ぶ） */

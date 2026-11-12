@@ -21,6 +21,7 @@ import { conditionOfRace } from '../battle/economy.js';
 import { themeOf } from '../data/enemyThemes.js';
 import { raceLevelOf, raceSlotCount, RACE_LEVEL_MAX, raceDrainMul, perkMaxLevel } from '../battle/enemyPerks.js';
 import { tasteOf } from '../data/expTaste.js';
+import { styleOf } from '../data/enemyStyles.js';
 import { expScale } from '../battle/damage.js';
 
 // 経験値の目安は、いまの勇者のレベルでの本物の量（openEnemyInspect で決める）
@@ -124,6 +125,7 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
     info.append(el('div', `★ エリート個体：タフ（受けるダメージ半分）・${T?.name ?? ''}`, { color: '#ffd36b', fontWeight: 'bold' }));
     if (T) info.append(el('div', T.desc, { color: '#ffe9b0', fontSize: '12px', marginBottom: '8px' }));
   }
+  { const st = styleOf(race); if (st) row(info, '戦い方', `${st.icon} ${st.name}（${st.desc}）`, '#9fe3ff'); }
   const score = getMarkScore(p, race);
   row(info, 'カモ度', `${score}（${MARK_TIER_NAMES[markTier(score, B)]}）`, score >= B.learning.tiers.familiar ? PINK : '#fff0f7');
   const lose = p.debuffs.loseHabit.byRace[race] ?? 0;

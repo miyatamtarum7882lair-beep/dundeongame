@@ -27,6 +27,7 @@ import { decayCorruption, corruptionState, CORRUPTION } from '../data/corruption
 import { ADVENTURERS } from '../data/adventurers.js';
 import { hasAbility } from '../battle/combatAdventurer.js';
 import { eliteHas, spawnToughness } from '../battle/combatElite.js';
+import { styleCfg, ambushWaiting } from '../battle/enemyStyle.js';
 
 const ALLY_INFO = {
   priest: { name: '僧侶', color: '#f4f0ff' },
@@ -1226,6 +1227,88 @@ export class Exploration extends Emitter {
     return true;
   }
 
+  // (tx, ty) のマスへ 1 歩近づく（背後取りが回り込むとき）。動けたら true
+  stepTowardTile(unit, tx, ty) {
+    const w = this.map.w;
+    const walkable = (x, y) => {
+      if (!this.walk(x, y)) return false;
+      const other = this.unitAt(x, y);
+      return !other || other === unit;
+    };
+    const dist = bfsDistances(w, this.map.h, walkable, tx, ty);
+    const cur = dist[unit.ty * w + unit.tx];
+    if (cur <= 0) return false;
+    let best = null;
+    let bestDist = cur;
+    for (const d of DIRS8) {
+      const nx = unit.tx + d.dx;
+      const ny = unit.ty + d.dy;
+      if (!this.map.inBounds(nx, ny) || (nx === this.hero.tx && ny === this.hero.ty)) continue;
+      const nd = dist[ny * w + nx];
+      if (nd < 0 || nd >= bestDist) continue;
+      if (!canStep(walkable, unit.tx, unit.ty, d.dx, d.dy)) continue;
+      best = { x: nx, y: ny };
+      bestDist = nd;
+    }
+    if (!best) return false;
+    unit.moveTo(best.x, best.y);
+    this.emit('unitStep', unit);
+    return true;
+  }
+
+  /**
+   * 主人公へ近づく 1 手（戦い方ごとの歩き方。battle/enemyStyle.js）
+   *   どっしり：ときどき休む／気まぐれ：ふらつく／群れたがり：仲間のそばへ／背後取り：背中側へ回り込む／せっかち：2 歩
+   */
+  styleMove(e) {
+    const S = styleCfg(this.B, e);
+    const id = S?.id;
+    const hero = this.hero;
+    if (id === 'tank') {
+      e.styleSteps = (e.styleSteps ?? 0) + 1;
+      if (e.styleSteps % S.restEvery === 0) return false;   // ひと休み
+    }
+    if (id === 'tease' && Math.random() < S.driftChance) {
+      this.wanderStep(e);
+      return true;
+    }
+    if (id === 'pack' && this.enemyDist(e) > 2 && Math.random() < S.gatherChance) {
+      const others = this.units.filter((u) => u !== e && u.kind === 'enemy' && u.hp > 0);
+      if (!others.some((u) => chebyshev(u.tx, u.ty, e.tx, e.ty) <= S.gatherRange)) {
+        const ally = others.filter((u) => chebyshev(u.tx, u.ty, e.tx, e.ty) <= 10)
+          .sort((a, b) => chebyshev(a.tx, a.ty, e.tx, e.ty) - chebyshev(b.tx, b.ty, e.tx, e.ty))[0];
+        if (ally && this.stepTowardUnit(e, ally)) return true;
+      }
+    }
+    if (id === 'stalker' && chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= S.backRange) {
+      const bx = hero.tx - (hero.dir?.dx ?? 0);
+      const by = hero.ty - (hero.dir?.dy ?? 1);
+      if (!(e.tx === bx && e.ty === by) && this.walk(bx, by) && !this.unitAt(bx, by) && this.stepTowardTile(e, bx, by)) return true;
+    }
+    const moved = this.stepToward(e);
+    if (this.hunterExtraStep(e)) return true;
+    if (id === 'rush' && moved && chebyshev(e.tx, e.ty, hero.tx, hero.ty) >= S.extraStepFrom) this.stepToward(e);
+    return moved;
+  }
+
+  /** 待ち伏せの子が飛び出す（主人公が近くに来た・叩かれた） */
+  springAmbush(e) {
+    const S = styleCfg(this.B, e);
+    if (S?.id !== 'ambush' || e.ambushSprung) return false;
+    e.ambushSprung = true;
+    e.ambushPounce = true;   // 最初の一手は、捕まえにくる
+    e.intent = null;         // 「様子見」の予告は取り消して、その場で決め直す
+    const c = this.combat;
+    if (this.map.isVisible(e.tx, e.ty)) {
+      const th = c.theme(e);
+      c.fx({ type: 'callout', x: c.body(e).x, y: c.head(e).y - 30, text: '！♡', color: th.main, size: 30, life: 1.0, rise: 14 });
+      c.emit('se', { id: 'warning', tx: e.tx, ty: e.ty });
+      c.emit('log', 'ambushSprung', { name: e.name });
+    }
+    for (let i = 0; i < (S.pounceSteps ?? 0); i++) if (this.enemyDist(e) > 1) this.stepToward(e);
+    return true;
+  }
+
   // 拘束を仕掛けられる前後左右のマスへ、壁と他ユニットを避けて近づく。
   stepTowardBindPosition(unit) {
     const hero = this.hero;
@@ -1606,9 +1689,16 @@ export class Exploration extends Emitter {
     this.combat.eliteTurn(e);           // エリートの能力（魅惑の香・呼び声）
     // 冒険者：吸っている最中なら吸い続ける。狙っているなら、近づいて捕まえる
     if (this.huntAdventurer(e, boundPhase)) return;
-    const dist = this.enemyDist(e);
+    let dist = this.enemyDist(e);
     const seen = this.map.isVisible(e.tx, e.ty);
     const pathDist = this.heroDist[e.ty * w + e.tx];
+    // 待ち伏せ：主人公が近くに来るまで、じっとしている（来たら飛び出す）
+    if (ambushWaiting(this.B, e, dist)) {
+      if (seen) e.setDir?.(this.hero.tx - e.tx, this.hero.ty - e.ty);
+      return;
+    }
+    if (this.springAmbush(e)) dist = this.enemyDist(e);
+    const style = styleCfg(this.B, e);
     // 見えていて近い敵に加え、声を聞きつけた敵と、拘束中に近くにいる敵も、主人公へ向かってくる
     // カモ度「いいカモ」：見えていなくても居場所が分かり、すり寄ってくる
     const kamo = !boundPhase && Boolean(this.combat.kamoAware?.(e, pathDist));
@@ -1620,6 +1710,7 @@ export class Exploration extends Emitter {
     const aware = (seen && pathDist >= 0 && pathDist <= (hide != null ? Math.min(hide, D.aggroRange) : D.aggroRange))
       || (e.lured && pathDist >= 0)
       || (boundPhase && pathDist >= 0 && pathDist <= D.bindAggroRange)
+      || (style?.id === 'cling' && !boundPhase && pathDist >= 0 && pathDist <= D.aggroRange + style.aggroAdd)   // べったり：遠くからでもついてくる
       || kamo;
     // 経験値の匂い：絶頂が近いほど・経験値が多いほど、遠くの子も嗅ぎつける
     const scent = this.combat.scentRange();
@@ -1660,9 +1751,13 @@ export class Exploration extends Emitter {
         this.combat.enemyDecide(e, { dist: 1, sees: seen, bindImmediately: true });
         return;
       }
-      if (this.combat.enemyDecide(e, { dist, sees: seen, bindImmediately: diagonal }) === 'move') {
-        this.stepToward(e);
-        this.hunterExtraStep(e);
+      const act = this.combat.enemyDecide(e, { dist, sees: seen, bindImmediately: diagonal });
+      if (act === 'retreat') {
+        this.fleeStep(e, [this.hero]);   // 間合い取り・恥ずかしがり：下がる
+        return;
+      }
+      if (act === 'move') {
+        this.styleMove(e);
         // いいカモ：離れていれば、もう 1 歩すり寄る
         if (kamo && chebyshev(e.tx, e.ty, this.hero.tx, this.hero.ty) >= this.B.kamo.rushFrom && this.stepToward(e)) {
           if (this.map.isVisible(e.tx, e.ty)) this.combat.kamoRushFx(e);

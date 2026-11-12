@@ -280,7 +280,7 @@ export const climaxMethods = {
     const hb = this.body(hero);
     const hy = this.head(hero).y;
     for (const [i, { unit }] of binders.entries()) {
-      const share = res.units * B.bound.expShareRate * C.shareMul / n;
+      const share = res.units * B.bound.expShareRate * C.shareMul * (bound ? 1 : B.solo.growMul ?? 1) / n;   // 技で果てさせた子は、よく育つ
       this.later(0.25 + i * 0.12, () => this.gainDrainExperience(unit, share));
       const th = this.theme(unit);
       const eb = this.body(unit);
