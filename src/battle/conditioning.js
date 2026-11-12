@@ -5,6 +5,7 @@
 //   { kind: 'condGain' | 'condWarn' | 'condOnset' | 'condDanger' | 'condMax' | 'condPermanent' | 'condRecover', id, ... }
 //   { kind: 'statusAdd' | 'statusEnd', id, turns }
 import { CONDITIONS, STATUSES, STAGE5_NAMES } from '../data/conditioning.js';
+import { statusEffectLines, conditionEffectLines } from '../data/statusEffects.js';
 
 const emptyRun = () => ({ gauges: {}, statuses: [], grace: {}, quiet: {} });
 
@@ -214,7 +215,7 @@ export class HeroConditions {
     for (const s of this.run.statuses) {
       const def = STATUSES[s.id];
       if (!def) continue;
-      rows.push({ id: s.id, kind: 'state', label: def.name, detail: `${s.turns}ターン`, ratio: null, color: def.color });
+      rows.push({ id: s.id, kind: 'state', label: def.name, detail: `${s.turns}ターン`, ratio: null, color: def.color, desc: statusEffectLines(s.id) });
     }
     for (const [id, def] of Object.entries(CONDITIONS)) {
       const v = this.value(id);
@@ -227,7 +228,8 @@ export class HeroConditions {
         label: stage >= 5 ? `♥${STAGE5_NAMES[id] ?? def.name}` : `${def.name}${stageText}`,
         detail: v >= c.dangerAt ? '危険' : v >= c.onsetAt ? '発症' : v >= c.warnAt ? '前兆' : `${Math.floor(v)}/${c.max}`,
         ratio: Math.min(1, v / c.max),
-        color: def.color
+        color: def.color,
+        desc: conditionEffectLines(id, c, v)   // カーソルを合わせたときの効果の説明
       });
     }
     return rows;

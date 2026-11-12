@@ -65,7 +65,20 @@ export function drawEnemyLabels(g, view, persistent, B, time = 0) {
     const def = ENEMIES_BY_ID[u.speciesId];
     const attr = ATTRS[def.attr];
     const style = TIER_STYLE[markTier(getMarkScore(persistent, u.speciesId), B)];
-    const top = o.y - B.tile.spriteH - 6;
+    const ly = o.ly ?? 0;                     // ほかの子の札と重ならないよう、上へずらした分（dungeonView.layoutOverlays）
+    const top = o.y - B.tile.spriteH - 6 + ly;
+    if (ly < -4) {
+      // ずれた札から、その子の頭まで細い線
+      g.save();
+      g.strokeStyle = 'rgba(255, 214, 236, 0.45)';
+      g.lineWidth = 1;
+      g.setLineDash([3, 3]);
+      g.beginPath();
+      g.moveTo(o.x, top + 8);
+      g.lineTo(o.x, o.y - B.tile.spriteH + 4);
+      g.stroke();
+      g.restore();
+    }
     const power = enemyPower(persistent, u.speciesId, B);
     const theme = themeOf(u.speciesId);
     if (power > 0) drawPowerAura(g, o.x, o.y, power, theme.main, time);
@@ -119,11 +132,23 @@ export function drawEnemyLabels(g, view, persistent, B, time = 0) {
     g.fillStyle = '#ffd36b';
     g.fillText(lvText, startX + dot + nameW, baseY);
 
+    // エリート個体：名前の上に、金の印と能力
+    if (u.elite) {
+      const T = B.elite?.traits?.[u.elite.trait];
+      const tag = `★ エリート・${T?.name ?? ''}`;
+      g.font = `bold 12px ${B.ui.fontFamily}`;
+      g.textAlign = 'center';
+      g.strokeStyle = 'rgba(70, 30, 0, 0.95)';
+      g.strokeText(tag, o.x, baseY - 17);
+      g.fillStyle = `rgba(255, 211, 107, ${(0.85 + 0.15 * Math.sin(time * 4)).toFixed(3)})`;
+      g.fillText(tag, o.x, baseY - 17);
+      g.textAlign = 'left';
+    }
     // 勢いづいた敵：名前の上に、強くなった分だけハートが並ぶ
     for (let i = 0; i < power; i++) {
       const beat = 1 + 0.15 * Math.max(0, Math.sin(time * 5 + i * 0.7));
       g.save();
-      g.translate(o.x - ((power - 1) * 11) / 2 + i * 11, baseY - 22);
+      g.translate(o.x - ((power - 1) * 11) / 2 + i * 11, baseY - 22 - (u.elite ? 16 : 0));
       g.scale(beat, beat);
       g.shadowColor = theme.main;
       g.shadowBlur = 6;

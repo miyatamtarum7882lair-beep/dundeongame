@@ -110,7 +110,7 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
     const text = it.pending ? `${base}（構え）` : base;
     if (it.mark) drawLureMark(g, o, u, it, B, time, scale);
     const cx = o.x;
-    const cy = o.y - B.tile.spriteH - 50;
+    const cy = o.y - B.tile.spriteH - 50 + (o.ly ?? 0) - (u.elite ? 16 : 0);   // 名前の札と一緒に、重ならないようにずらす
     g.save();
     g.translate(cx, cy);
     g.scale(k, k);

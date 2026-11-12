@@ -81,6 +81,23 @@ export const densityMethods = {
     return gain;
   },
 
+  /** ×decayAboveMul を超えた濃さは、時間とともに減衰していく（main.js のループから毎フレーム） */
+  densityDecay(dt) {
+    const D = this.B.expDensity;
+    const run = this.save.currentRun;
+    if (!run || !D.decayAboveMul || !(dt > 0)) return;
+    const cap = (D.decayAboveMul - 1) / D.expPer;
+    const now = run.expDensity ?? 0;
+    if (now <= cap) return;
+    const next = cap + (now - cap) * Math.exp(-D.decayPerSec * dt);
+    run.expDensity = next;
+    this.densityDecayAcc = (this.densityDecayAcc ?? 0) + (now - next);
+    if (this.densityDecayAcc >= 1) {
+      this.emit('expDensity', { gain: -this.densityDecayAcc, total: next, before: next + this.densityDecayAcc, decay: true });
+      this.densityDecayAcc = 0;
+    }
+  },
+
   // 濃い（熟れごろ以上の）まま捕まった：その場で宣言される
   densityBindWarn(e) {
     const A = this.B.densityAura;

@@ -15,6 +15,7 @@ import { getMarkScore, markTier, recordMarkEvent } from './learning.js';
 import { memoryOf } from './enemyMemory.js';
 import { perkMul, giftPerk } from './enemyPerks.js';
 import { unitsLevelDrainMul } from './drainLevel.js';
+import { enemyLevelUp } from './enemyStats.js';
 
 // 部位の組み合わせごとの見せ方
 const RUB = {
@@ -684,9 +685,7 @@ export class PairBonds {
       const gain = Math.round(B.levelGain * (pair.twin ? B.twinMul : 1) * (pair.fx?.levelGain ?? 1)
         * Math.max(perkMul(c.p, a.speciesId, 'levelSurge'), perkMul(c.p, b.speciesId, 'levelSurge')));
       for (const u of membersOf(pair)) {
-        u.level += gain;
-        u.maxHp += c.B.enemy.hpPerLevel * gain;
-        u.hp = Math.min(u.maxHp, u.hp + c.B.enemy.hpPerLevel * gain);
+        enemyLevelUp(u, gain, c.B);
         u.bondPower = Math.max(u.bondPower ?? 1, B.powerMul * (pair.twin ? 1.1 : 1));
       }
       c.emit('log', 'pairStage1', { a: a.name, b: b.name, gain });
@@ -725,11 +724,8 @@ export class PairBonds {
     // 完遂の高揚：組のみんなのレベルが上がり、HP が回復し、しばらく吸う量がさらに上がる
     const lvGain = Math.round((this.B.completeLevelGain ?? 0) * (pair.twin ? this.B.twinMul : 1) * gazeK);
     for (const u of members) {
-      if (lvGain > 0) {
-        u.level += lvGain;
-        u.maxHp += c.B.enemy.hpPerLevel * lvGain;
-      }
-      u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * (this.B.completeHeal ?? 0)));
+      if (lvGain > 0) enemyLevelUp(u, lvGain, c.B);
+      u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * (this.B.completeHeal ?? 0)));   // 完遂の高揚で、少し回復
       u.bondFeverUntil = c.exp.turnCount + (this.B.completeFeverTurns ?? 0);
     }
     // 双子の共鳴：同じ子どうしで絆を結ぶと、その種族の吸い方が永続でうまくなる

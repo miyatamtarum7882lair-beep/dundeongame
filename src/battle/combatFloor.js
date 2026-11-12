@@ -15,6 +15,7 @@ import { floorThemeLabel } from '../data/floorThemes.js';
 import { COMBO_BY_ID } from '../data/comboSkills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { DECO } from '../dungeon/generate.js';
+import { enemyLevelUp } from './enemyStats.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const ATTR_LABEL = { mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' };
@@ -50,8 +51,7 @@ export const floorMethods = {
       const chief = enemies.filter((u) => ENEMIES_BY_ID[u.speciesId]?.maid).sort((a, b) => chebyshev(a.tx, a.ty, st.x, st.y) - chebyshev(b.tx, b.ty, st.x, st.y))[0];
       if (chief) {
         chief.level += cfg.chiefLevel;
-        chief.maxHp = Math.round(chief.maxHp * cfg.chiefHpMul);
-        chief.hp = chief.maxHp;
+        chief.toughMul = (chief.toughMul ?? 1) / cfg.chiefHpMul;   // 女中頭は硬い（受けるダメージが減る）
         chief.name = `メイド長・${chief.name}`;
         chief.chief = true;
       }
@@ -60,8 +60,7 @@ export const floorMethods = {
       for (const u of enemies) {
         if (u.dojoRole === 'senior') {
           u.level += cfg.seniorLevel;
-          u.maxHp = Math.round(u.maxHp * (1 + 0.1 * cfg.seniorLevel));
-          u.hp = u.maxHp;
+          u.toughMul = (u.toughMul ?? 1) / (1 + 0.1 * cfg.seniorLevel);   // 先輩は硬い
           u.name = `先輩・${u.name}`;
         } else if (u.dojoRole === 'junior') {
           u.name = `後輩・${u.name}`;
@@ -99,9 +98,7 @@ export const floorMethods = {
         if (j.kind !== 'enemy' || j.dojoRole !== 'junior' || j.hp <= 0) continue;
         const s = this.exp.units.find((u) => u.dojoRole === 'senior' && u.dojoPack === j.dojoPack && u.hp > 0 && chebyshev(u.tx, u.ty, j.tx, j.ty) <= cfg.teachRange);
         if (!s) continue;
-        j.level += cfg.teachLevel;
-        j.maxHp += 8;
-        j.hp += 8;
+        enemyLevelUp(j, cfg.teachLevel, this.B);
         this.raceGain?.(j, cfg.teachRacePts ?? 0);
         if (this.exp.map.isVisible(j.tx, j.ty)) {
           const h = this.head(j);

@@ -184,6 +184,7 @@ export const comboMethods = {
     const { a, b, mul } = combo;
     if (this.defeated || this.bound || this.solo || this.climax.isClimax() || this.climax.blocksBinding()) return;
     if (!this.exp.units.includes(a) || !this.exp.units.includes(b)) return;
+    if (a.npcHold || b.npcHold) return;   // 連撃の間に、どちらかが冒険者に群がった：二人がかりの拘束はしない
     const bindA = ENEMIES_BY_ID[a.speciesId]?.bindSkills.find((id) => SKILL_DEFS[id]);
     const bindB = ENEMIES_BY_ID[b.speciesId]?.bindSkills.find((id) => SKILL_DEFS[id]);
     if (!bindA || !bindB) return;

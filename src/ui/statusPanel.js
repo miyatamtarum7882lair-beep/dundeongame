@@ -190,7 +190,7 @@ export function drawStatusTooltip(g, hit, { fontFamily, width }) {
   const MAXW = 340;
   g.font = `12px ${fontFamily}`;
   const lines = [];
-  for (const raw of hit.item?.desc ?? []) {
+  for (const raw of hit.item?.desc ?? hit.entry?.desc ?? []) {   // 永続デバフ（右上）・通常デバフ（右下）の効果の説明
     let cur = '';
     for (const ch of String(raw)) {
       if (g.measureText(cur + ch).width > MAXW && cur) { lines.push(cur); cur = ''; }

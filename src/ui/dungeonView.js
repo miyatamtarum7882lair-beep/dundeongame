@@ -558,7 +558,10 @@ export class DungeonView {
         const v = this.viewFor(d.unit);
         v.x = d.feet.x;
         v.y = d.feet.y;
+        const elite = d.unit.kind === 'enemy' && d.unit.elite;
+        if (elite) drawEliteAura(g, d.feet.x, d.feet.y, B.tile.spriteH, time, d.unit.id, false);
         v.draw(g);
+        if (elite) drawEliteAura(g, d.feet.x, d.feet.y, B.tile.spriteH, time, d.unit.id, true);
         if (d.unit.kind === 'enemy') {
           this.overlays.push({ unit: d.unit, x: d.feet.x - camX, y: d.feet.y - camY });
         } else if (d.unit.kind === 'adventurer') {
@@ -568,5 +571,77 @@ export class DungeonView {
       grassFront();
     }
     g.restore();
+    layoutOverlays(this.overlays, B);
+  }
+}
+
+/**
+ * エリート個体のオーラ。front=false：体の後ろに立ちのぼる炎（足元の輪と、縦長の光）。front=true：手前を舞い上がる火の粉
+ */
+function drawEliteAura(g, x, y, h, time, seed, front) {
+  g.save();
+  const beat = 0.5 + 0.5 * Math.sin(time * 3.2 + seed);
+  if (!front) {
+    // 足元の輪
+    g.save();
+    g.translate(x, y - 2);
+    g.scale(1, 0.36);
+    g.strokeStyle = `rgba(255, 211, 107, ${(0.55 + 0.35 * beat).toFixed(3)})`;
+    g.lineWidth = 3;
+    g.beginPath();
+    g.arc(0, 0, 26 + 4 * beat, 0, Math.PI * 2);
+    g.stroke();
+    g.restore();
+    // 立ちのぼる光（下ほど濃い）
+    for (let i = 0; i < 2; i++) {
+      const w = (i ? 24 : 34) + 3 * beat;
+      const grad = g.createLinearGradient(0, y, 0, y - h * (1.15 + 0.1 * beat));
+      grad.addColorStop(0, i ? 'rgba(255, 120, 200, 0.7)' : 'rgba(255, 211, 107, 0.7)');
+      grad.addColorStop(0.6, i ? 'rgba(255, 79, 163, 0.32)' : 'rgba(255, 190, 90, 0.3)');
+      grad.addColorStop(1, 'rgba(255, 79, 163, 0)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.ellipse(x, y - h * 0.5, w, h * 0.62, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+  } else {
+    // 火の粉：足元から頭の上へ、ゆらめきながら
+    for (let i = 0; i < 9; i++) {
+      const ph = (time * 0.55 + i / 9 + seed * 0.13) % 1;
+      const px = x + Math.sin(i * 2.1 + time * 2.4) * (12 + 10 * (1 - ph));
+      const py = y - 4 - ph * h * 1.1;
+      g.globalAlpha = (1 - ph) * 0.85;
+      g.fillStyle = i % 3 ? '#ffd36b' : '#ff7ac0';
+      const s = i % 3 ? 2 : 3;
+      g.fillRect(Math.round(px), Math.round(py), s, s);
+    }
+  }
+  g.restore();
+}
+
+/**
+ * 敵の頭上の札（名前・HP・予告）が重ならないように、上へずらす量（o.ly）を決める。
+ * 手前（画面の下）の子から順に置き、先に置いた札と重なる札は、重ならなくなるまで上へ。
+ * 幅は名前の長さからの目安（描く前なので測れない）。ずれた札には、enemyLabels が体まで細い線を引く
+ */
+export function layoutOverlays(overlays, B) {
+  const placed = [];
+  const sorted = [...overlays].sort((a, b) => b.y - a.y);
+  for (const o of sorted) {
+    const u = o.unit;
+    const intent = Boolean(u.intent) && !(u.intent.kind === 'move' && B.intent?.hideMove) && !u.bonding;
+    const nameW = (u.name?.length ?? 4) * 14 + 64;
+    const w = Math.max(nameW, intent ? 150 : 0);
+    const bottom = o.y - B.tile.spriteH + 6;           // HP バーの下
+    const height = (intent ? 74 : 36) + (u.elite ? 16 : 0);   // 名前と HP（＋予告の札・エリートの印）
+    const box = { x0: o.x - w / 2, x1: o.x + w / 2, y0: bottom - height, y1: bottom };
+    let ly = 0;
+    for (let guard = 0; guard < 12; guard++) {
+      const hit = placed.find((p) => box.x0 < p.x1 && box.x1 > p.x0 && box.y0 + ly < p.y1 && box.y1 + ly > p.y0);
+      if (!hit) break;
+      ly -= (box.y1 + ly) - hit.y0 + 2;                 // 重なった札の上へ
+    }
+    o.ly = ly;
+    placed.push({ x0: box.x0, x1: box.x1, y0: box.y0 + ly, y1: box.y1 + ly });
   }
 }

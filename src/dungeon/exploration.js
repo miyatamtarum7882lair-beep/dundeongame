@@ -26,6 +26,7 @@ import { voluntaryLose } from '../battle/enemyTraits.js';
 import { decayCorruption, corruptionState, CORRUPTION } from '../data/corruption.js';
 import { ADVENTURERS } from '../data/adventurers.js';
 import { hasAbility } from '../battle/combatAdventurer.js';
+import { eliteHas, spawnToughness } from '../battle/combatElite.js';
 
 const ALLY_INFO = {
   priest: { name: '僧侶', color: '#f4f0ff' },
@@ -72,6 +73,8 @@ export class Exploration extends Emitter {
 
   // ---- 階の開始 ----
   startFloor(floor) {
+    this.floorStartTurn = this.turnCount;   // この階に来たターン（階段の気配：revealStairsTurns）
+    this.stairsRevealed = false;
     const { B, save } = this;
     const run = save.currentRun;
     if (!run.seed) run.seed = (Math.random() * 0xffffffff) >>> 0;
@@ -124,6 +127,7 @@ export class Exploration extends Emitter {
         if (s.comboId) { u.comboId = s.comboId; u.comboPack = s.pack; }   // 組み合わせ技の試練の二人組
         if (s.role) { u.dojoRole = s.role; u.dojoPack = s.pack; }         // 道場の先輩と後輩
       }
+      this.combat.rollFloorElites(this.units.filter((u) => u.kind === 'enemy'));   // ときどき、エリート個体
       // この冒険で出た種族を覚えておく（次の階で出にくくする）
       run.speciesUsed ??= {};
       for (const s of gen.enemySpawns) run.speciesUsed[s.species] = (run.speciesUsed[s.species] ?? 0) + 1;
@@ -258,11 +262,12 @@ export class Exploration extends Emitter {
     const enemy = this.spawn(
       {
         kind: 'enemy', speciesId: def.id, name: def.name, spriteId: def.id,
-        color: ATTRS[def.attr].color, level, maxHp: Math.round(enemyMaxHp(level, B, def.rank, save.currentRun.floor) * perkMul(save.persistent, def.id, 'stubbornLife')),
+        color: ATTRS[def.attr].color, level, maxHp: enemyMaxHp(level, B),
         advancedSkill: def.advancedSkill ?? null
       },
       x, y
     );
+    enemy.toughMul = spawnToughness(save.persistent, def.id);   // 永続能力：しぶとさ（受けるダメージが減る）
     // 贈り物を着けていると、その子の種族は匂いをたどって追ってくる
     if (this.combat.eco.luresRace(def.id)) enemy.lured = true;
     // 逃げたことを覚えているヤンデレちゃんは、最初から居場所を知っている
@@ -631,6 +636,17 @@ export class Exploration extends Emitter {
     return spawned;
   }
 
+  // 同じ階に長くいると、次の階段の場所が分かる（ミニマップに出す）
+  checkRevealStairs() {
+    const n = this.B.explore.revealStairsTurns;
+    if (this.stairsRevealed || this.arena || !n || this.turnCount - (this.floorStartTurn ?? 0) < n) return;
+    this.stairsRevealed = true;
+    const m = this.map;
+    for (let i = 0; i < m.tiles.length; i++) if (m.tiles[i] === TILE.STAIRS) m.explored[i] = 1;
+    this.combat.emit('log', 'stairsRevealed', { turns: n });
+    this.combat.emit('se', { id: 'holyChime', gain: 0.5 });
+  }
+
   // 時間がたつと、見えない所から敵が増える
   tickReinforce() {
     if (this.arena) return;
@@ -644,7 +660,8 @@ export class Exploration extends Emitter {
     const cell = this.hiddenSpawnCell(R.minPathDist);
     const species = this.randomSpecies();
     if (!cell || !species) return;
-    this.spawnEnemy(species, cell.x, cell.y);
+    const e = this.spawnEnemy(species, cell.x, cell.y);
+    this.combat.rollReinforceElite(e);   // まれに、エリート個体
     this.emit('reinforce');
   }
 
@@ -663,10 +680,28 @@ export class Exploration extends Emitter {
         e.lured = true;
         came += 1;
         crowd.push(e);
+        this.combat.rollReinforceElite(e);
       }
     }
     this.adventurersWithCrowd(crowd);
     if (came > 0) this.emit('lured', { count: came });
+  }
+
+  // エリートの呼び声：見えない所から、仲間が駆けつける（主人公の居場所を知っている）
+  eliteCall(caller, [min, max]) {
+    const C = this.dcfg.bindCall;
+    const n = min + Math.floor(Math.random() * (max - min + 1));
+    const crowd = [];
+    for (let i = 0; i < n && this.enemyCount() < this.dcfg.reinforce.maxEnemies; i++) {
+      const cell = this.hiddenSpawnCell(C.minPathDist, C.maxPathDist);
+      const species = this.randomSpecies();
+      if (!cell || !species) break;
+      const e = this.spawnEnemy(species, cell.x, cell.y);
+      if (e) { e.lured = true; crowd.push(e); }
+    }
+    this.adventurersWithCrowd(crowd);
+    if (crowd.length) this.emit('lured', { count: crowd.length });
+    return crowd.length;
   }
 
   spawn(opts, tx, ty) {
@@ -1134,6 +1169,7 @@ export class Exploration extends Emitter {
   endHeroAction(swappedAlly) {
     if (this.enemyPhase) return;
     this.turnCount += 1;
+    this.checkRevealStairs();
     this.refresh();
     this.busyTotal = this.combat.actedThisTurn ? this.B.explore.combatSec : this.B.explore.moveSec;
     this.busySec = this.busyTotal;
@@ -1337,7 +1373,7 @@ export class Exploration extends Emitter {
         if (st.down <= 0) this.finishAdventurer(a);
         continue;
       }
-      if (st.binders.length) continue;   // 捕まっている：もがくだけ
+      if (st.binders.length) { st.danger = true; st.safe = 0; continue; }   // 捕まっている：もがくだけ
       if (st.stun > 0) {
         st.stun -= 1;
         continue;
@@ -1359,6 +1395,16 @@ export class Exploration extends Emitter {
       const threats = this.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && chebyshev(u.tx, u.ty, a.tx, a.ty) <= R.threatRange);
       const near = threats.filter((u) => chebyshev(u.tx, u.ty, a.tx, a.ty) === 1 && canStep(this.walk, a.tx, a.ty, u.tx - a.tx, u.ty - a.ty));
       const brave = st.def.brave ?? 0.2;
+      if (threats.length) { st.danger = true; st.safe = 0; }
+      else if (st.danger && chebyshev(a.tx, a.ty, hero.tx, hero.ty) <= R.rescue.rescueRange && !this.combat.bound && !this.combat.defeated) {
+        // 女の子に迫られたあと、主人公のそばで落ち着いた：助かった。お礼をして、地上へ帰っていく
+        st.safe = (st.safe ?? 0) + 1;
+        if (st.safe >= R.rescue.safeTurns) {
+          c.adventurerRescued(a);
+          this.removeUnit(a);
+          continue;
+        }
+      }
       if (near.length) {
         // 追いつかれた：たいていは殴りかかる。臆病な子は、まず逃げようとする
         const target = near[Math.floor(Math.random() * near.length)];
@@ -1457,9 +1503,11 @@ export class Exploration extends Emitter {
 
   // 狩猟本能（堕ちた猫耳の冒険者）：獲物がまだ離れていれば、もう 1 歩
   hunterExtraStep(e, prey = null) {
-    if (!hasAbility(e, 'hunter')) return false;
+    const swift = eliteHas(e, 'swift');   // エリートの俊足も、同じく 2 歩
+    if (!hasAbility(e, 'hunter') && !swift) return false;
     const target = prey ?? this.hero;
-    if (chebyshev(e.tx, e.ty, target.tx, target.ty) < this.B.fallenAbility.hunter.extraStepFrom) return false;
+    const from = swift ? this.B.elite.traits.swift.extraStepFrom : this.B.fallenAbility.hunter.extraStepFrom;
+    if (chebyshev(e.tx, e.ty, target.tx, target.ty) < from) return false;
     return prey ? this.stepTowardUnit(e, prey) : this.stepToward(e);   // 見た目は、ターンの始まりから 2 マスぶんをひと続きに動く
   }
 
@@ -1555,6 +1603,7 @@ export class Exploration extends Emitter {
       return;
     }
     this.combat.fallenAbilityTurn(e);   // 堕ちた子の能力（堕天の祝福）
+    this.combat.eliteTurn(e);           // エリートの能力（魅惑の香・呼び声）
     // 冒険者：吸っている最中なら吸い続ける。狙っているなら、近づいて捕まえる
     if (this.huntAdventurer(e, boundPhase)) return;
     const dist = this.enemyDist(e);

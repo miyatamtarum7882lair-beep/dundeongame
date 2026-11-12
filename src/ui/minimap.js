@@ -33,6 +33,28 @@ export function drawMinimap(g, exp, B) {
     }
   }
 
+  // 長くいると、次の階段の場所が分かる（光る輪）
+  if (exp.stairsRevealed) {
+    const tt = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
+    for (let i = 0; i < map.tiles.length; i++) {
+      if (map.tiles[i] !== TILE.STAIRS) continue;
+      const cx = x0 + (i % map.w) * s + s / 2;
+      const cy = y0 + Math.floor(i / map.w) * s + s / 2;
+      const beat = 0.5 + 0.5 * Math.sin(tt * 4);
+      g.save();
+      g.strokeStyle = '#ffd36b';
+      g.shadowColor = '#ffd36b';
+      g.shadowBlur = 6 + 6 * beat;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(cx, cy, s + 3 + 3 * beat, 0, Math.PI * 2);
+      g.stroke();
+      g.fillStyle = '#ffd36b';
+      g.fillRect(cx - s / 2 - 1, cy - s / 2 - 1, s + 2, s + 2);
+      g.restore();
+    }
+  }
+
   // 敵は、見えていなくても位置が分かる（甘い気配）。見えていない敵は、脈打つハートの光で
   const t = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
   for (const u of exp.units) {
@@ -50,12 +72,45 @@ export function drawMinimap(g, exp, B) {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText('♥', cx, cy);
+    if (u.elite) {
+      // エリート個体：金の輪と★（見えていなくても、はっきり）
+      g.shadowColor = '#ffd36b';
+      g.shadowBlur = 6 + 4 * beat;
+      g.globalAlpha = 1;
+      g.strokeStyle = '#ffd36b';
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.arc(cx, cy, s + 4 + 1.5 * beat, 0, Math.PI * 2);
+      g.stroke();
+      g.fillStyle = '#ffd36b';
+      g.font = `bold ${s + 5}px sans-serif`;
+      g.fillText('★', cx, cy - s - 6);
+    }
     g.restore();
   }
   for (const u of exp.units) {
     if (u.kind === 'enemy') continue;
     if (u.kind === 'npc' && !map.explored[u.ty * map.w + u.tx]) continue;
-    if (u.kind === 'adventurer' && !map.isVisible(u.tx, u.ty)) continue;   // 冒険者は、見えているときだけ
+    if (u.kind === 'adventurer') {
+      // 冒険者：見えていなくても、どこにいるか分かる。捕まっている子は、桃色に点滅
+      const cx = x0 + u.tx * s + s / 2;
+      const cy = y0 + u.ty * s + s / 2;
+      const caught = (u.adv?.binders?.length ?? 0) > 0;
+      const beat = 0.5 + 0.5 * Math.sin(t * (caught ? 8 : 3) + u.id);
+      g.save();
+      g.shadowColor = caught ? '#ff4fa3' : '#9fe3ff';
+      g.shadowBlur = 4 + 4 * beat;
+      g.fillStyle = caught ? (beat > 0.5 ? '#ff4fa3' : '#9fe3ff') : '#9fe3ff';
+      g.beginPath();
+      g.moveTo(cx, cy - s - 2);
+      g.lineTo(cx + s + 2, cy);
+      g.lineTo(cx, cy + s + 2);
+      g.lineTo(cx - s - 2, cy);
+      g.closePath();
+      g.fill();
+      g.restore();
+      continue;
+    }
     g.fillStyle = u.kind === 'hero' ? '#4da3ff' : u.kind === 'ally' ? '#ffffff' : u.kind === 'npc' ? '#ffd36b' : u.kind === 'adventurer' ? '#9fe3ff' : '#ff7bb5';
     const size = u.kind === 'hero' ? s + 2 : s + 1;
     g.fillRect(x0 + u.tx * s - (size - s) / 2, y0 + u.ty * s - (size - s) / 2, size, size);

@@ -7,6 +7,7 @@ import { magicOf } from './heroBonus.js';
 import { hasAbility } from './combatAdventurer.js';
 import { chebyshev, canStep } from '../dungeon/gridMath.js';
 import { TILE } from '../dungeon/generate.js';
+import { damageTakenMul } from './combatElite.js';
 
 const AROUND = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 
@@ -119,7 +120,7 @@ export const skillMethods = {
 
   // 敵にダメージ（スキル）。倒したら killEnemy
   skillHit(u, dmg, delay = 0.25, color = '#ffe066') {
-    if (hasAbility(u, 'ironWall')) dmg *= this.B.fallenAbility.ironWall.damageMul;   // 鉄壁（冒険者から吸い取った能力）
+    dmg *= damageTakenMul(this, u);   // エリート・鉄壁・守護など（battle/combatElite.js）
     dmg = Math.max(1, Math.round(dmg));
     u.hp = Math.max(0, u.hp - dmg);
     this.bonds?.interrupt?.(u);

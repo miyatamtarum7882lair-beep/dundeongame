@@ -15,7 +15,7 @@ import { Unit } from '../src/dungeon/unit.js';
 const WAVE4 = ['demonicLady', 'mischievousDevil', 'shyIdol', 'corruptionLady', 'pinkSuccubus', 'curvyLittleDevil', 'bluePrincess', 'blackSister', 'silverBunny', 'assertiveMaid'];
 for (const id of WAVE4) {
   const e = ENEMIES_BY_ID[id];
-  assert.ok(e && e.rank === 'elite', id);
+  assert.ok(e, id);
   for (const skillId of [e.normalSkill, ...e.bindSkills, ...e.skills, e.advancedSkill]) {
     assert.ok(SKILL_DEFS[skillId] && B.skills[skillId] && SKILL_STAGES[skillId], `${id}: ${skillId}`);
   }

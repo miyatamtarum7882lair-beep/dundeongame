@@ -25,7 +25,6 @@ export function listCodex(persistent, B) {
     const tier = found ? markTier(getMarkScore(persistent, e.id), B) : null;
     return {
       id: e.id,
-      rank: e.rank,
       discovered: found,
       name: found ? e.name : UNKNOWN,
       attr: found ? e.attr : null,
@@ -116,7 +115,6 @@ export function buildCodexEntry(raceId, persistent, B) {
     id: raceId,
     discovered: true,
     name: def.name,
-    rank: def.rank,
     attr: { id: def.attr, ...ATTRS[def.attr] },
     softness: buildSoftnessList(raceId, B),
     stats: {

@@ -27,14 +27,30 @@ export const ADVENTURERS = [
 
 export const ADVENTURERS_BY_ID = Object.fromEntries(ADVENTURERS.map((a) => [a.id, a]));
 
+// 助けたときのお礼（battle/combatAdventurer.js の adventurerRescued）。kind：skill（技能を 1 つ選ぶ）・item（アイテム）・gold（お金）・mp（MP 回復）
+export const ADVENTURER_GIFTS = {
+  npcMartialArtist: { kind: 'skill', line: '助かった！ 礼に、俺の技をひとつ教えてやる' },
+  npcCleric: { kind: 'mp', item: 'purifyingDrop', line: 'おお……あなたに祝福を。魔力を分けましょう' },
+  npcWarrior: { kind: 'skill', line: '借りができたな。戦い方を少し見せてやろう' },
+  npcThief: { kind: 'gold', mul: 1.5, line: 'へへ、恩に着るぜ。こいつは山分けだ' },
+  npcNoble: { kind: 'gold', mul: 3, line: 'ぼ、僕を助けたことを光栄に思うがいい！ ……ほら、礼だ' },
+  npcPerformer: { kind: 'item', item: 'soothingIncense', line: 'いやはや助かった！ 舞台の香を差し上げよう' },
+  npcTank: { kind: 'item', item: 'charmAmulet', line: '……面目ない。このお守りを持っていけ' },
+  npcArcher: { kind: 'item', item: 'manaVial', line: '恩に着る。こいつを持っていってくれ' },
+  npcScholar: { kind: 'skill', line: 'た、助かりました……お礼に、研究の成果を' },
+  angelSister: { kind: 'mp', item: 'purityWater', line: 'ありがとうございます……！ 主のお恵みを' },
+  indigoIdol: { kind: 'item', item: 'fallNectar', line: 'ありがと！ これ、ファンの子からもらったの♪' },
+  pinkCat: { kind: 'gold', mul: 1.5, line: 'にゃっ、助かったにゃ！ お宝、半分あげる！' }
+};
+
 // 特別な能力。堕ちた子（enemies.js の fallenAbility）と、冒険者を吸い尽くした子（ADVENTURERS の absorb）が持つ。
 // 堕ちた子は、どの子も「元・冒険者」も持つ。absorbName は、冒険者から吸い取ったときの呼び名
 export const FALLEN_ABILITIES = {
   common: { name: '元・冒険者', desc: 'かつての仲間（冒険者）をまっさきに狙い、速く吸い尽くす' },
-  blessing: { name: '堕天の祝福', absorbName: '癒しの祈り', desc: '毎ターン、まわりの女の子の傷を癒やす' },
+  blessing: { name: '堕天の祝福', absorbName: '癒しの祈り', desc: '数ターンごとに、まわりの女の子の傷を癒やす' },
   fanService: { name: 'ファンサービス', absorbName: '魅せる芸', desc: '男の冒険者は見とれて寄っていく。見つめると、すぐに目が離せなくなる' },
   hunter: { name: '狩猟本能', absorbName: '疾風の足さばき', desc: '獲物を追うときは、1 ターンに 2 歩動く' },
-  vigorous: { name: '戦士の体力', desc: '最大 HP が大きく増え、傷がすべて癒える' },
+  vigorous: { name: '戦士の体力', desc: '主人公から受けるダメージが減る' },
   evasive: { name: '盗賊の身のこなし', desc: '主人公の攻撃を、ときどきひらりとかわす' },
   noble: { name: '高貴な血', desc: 'レベルが大きく上がる' },
   ironWall: { name: '鉄壁', desc: '主人公から受けるダメージが半分になる' },

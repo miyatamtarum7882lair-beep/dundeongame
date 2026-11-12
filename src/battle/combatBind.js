@@ -9,7 +9,7 @@ import { recordSkillSeen } from './learning.js';
 import { addAbilityProgress, getAbilityLevel } from './raceGrowth.js';
 import { getSoftness, bindersSoftness } from './softness.js';
 import { calcRequiredClicks } from './escape.js';
-import { enemyExpNeeded } from './enemyStats.js';
+import { enemyExpNeeded, enemyLevelUp } from './enemyStats.js';
 import { SKILL_STAGES } from '../data/skillStages.js';
 import { speechFor, sceneLineFor } from '../data/enemyDialogue.js';
 import { CONDITIONS, STATUSES } from '../data/conditioning.js';
@@ -30,6 +30,7 @@ import { expScale } from './damage.js';
 export const bindMethods = {
   startBound(e, skillId, preFlashed = false, choiceResult = null) {
     if (this.solo) return;   // その子のシーン（技で果てた）の最中は、拘束されない
+    if (e.npcHold) return;   // 冒険者を吸っている子は、そちらをやめない（技の途中で冒険者に群がった子など）
     if (this.climax.blocksBinding()) {
       this.autoGuardBind(e);
       return;
@@ -528,9 +529,7 @@ export const bindMethods = {
       const raceUnits = this.exp.units.filter((unit) => unit.kind === 'enemy' && unit.speciesId === raceId);
       if (!raceUnits.includes(enemy)) raceUnits.push(enemy);
       for (const unit of raceUnits) {
-        unit.level += gained;
-        unit.maxHp += this.B.enemy.hpPerLevel * gained;
-        unit.hp = Math.min(unit.maxHp, unit.hp + this.B.enemy.hpPerLevel * gained);
+        enemyLevelUp(unit, gained, this.B);
         if (!this.exp.units.includes(unit)) continue;
         this.emit('anim', { unit, tag: 'skill_sexyPose' });
         const pos = this.body(unit);

@@ -432,6 +432,30 @@ export const LOG_KINDS = {
     mark: '▲', color: 'gold', importance: 'minor', se: null,
     text: '{name}を吸っている{enemy}が、強くなっていく……（{effect}）'
   },
+  eliteGaze: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: '{name}と目が合い、魅了されてしまった'
+  },
+  eliteLastWish: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: '{name}の置き土産：甘い香りで MP が {mp} 漏れ、経験値が {density} 濃くなった'
+  },
+  stairsRevealed: {
+    mark: '✦', color: 'gold', importance: 'major', se: null,
+    text: 'この階に {turns} ターンいた。次の階段の気配がする（ミニマップに出た）'
+  },
+  advRescued: {
+    mark: '★', color: 'gold', importance: 'major', se: null,
+    text: '{name}を助けた。お礼に{gift}をもらい、{name}は地上へ帰っていった'
+  },
+  eliteSeen: {
+    mark: '★', color: 'gold', importance: 'major', se: null,
+    text: 'エリート個体の{name}がいる。「{trait}」：{desc}'
+  },
+  eliteCall: {
+    mark: '★', color: 'gold', importance: 'major', se: null,
+    text: '{name}の呼び声に、{count}人の女の子が駆けつけてくる'
+  },
   advAbsorb: {
     mark: '★', color: 'gold', importance: 'major', se: null,
     text: '{enemy}は、{name}から「{ability}」を吸い取った（{desc}）'

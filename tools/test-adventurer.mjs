@@ -15,6 +15,7 @@ import { ENEMY_DIALOGUE } from '../src/data/enemyDialogue.js';
 import { CONDITIONS, STATUSES } from '../src/data/conditioning.js';
 import { ULTIMATE_BY_RACE } from '../src/data/ultimateSkills.js';
 import { expNeeded } from '../src/battle/damage.js';
+import { damageTakenMul } from '../src/battle/combatElite.js';
 
 // 吸い尽くされるまで、時間を進める（1 秒ずつ）
 const runUntil = (c, cond, maxSec = 200) => { let s = 0; for (; s < maxSec && !cond(); s++) c.adventurerUpdate(1); return s; };
@@ -310,12 +311,14 @@ const withRandom = (v, fn) => {
   assert.ok(sec <= Math.ceil(50 / R.fallenMul) + 1, `速く吸う（${sec} 秒）`);
 }
 
-// 堕天の祝福：まわりの女の子の傷を癒やす
+// 堕天の祝福：数ターンごとに、まわりの女の子の傷を癒やす
 {
   const t = setup({ species: 'angelSister', advAt: [16, 11], enemyAt: [10, 7] });
   const other = t.exp.spawnEnemy('kitten', 11, 7, 10);
   other.hp = Math.round(other.maxHp / 2);
   const hp = other.hp;
+  for (let i = 1; i < B.fallenAbility.blessing.everyTurns; i++) t.c.fallenAbilityTurn(t.e);
+  assert.equal(other.hp, hp, 'まだ癒やさない（頻度は少なめ）');
   t.c.fallenAbilityTurn(t.e);
   assert.ok(other.hp > hp, '癒やした');
 }
@@ -406,9 +409,8 @@ const withRandom = (v, fn) => {
   assert.equal(t.e.level, lv0 + R.stageBoosts[0].gain, '1 段目：レベル');
   t.c.adventurerUpdate(R.stageEverySec);
   assert.ok(t.e.bondPower > 1, '2 段目：吸う力');
-  const hp0 = t.e.maxHp;
   t.c.adventurerUpdate(R.stageEverySec);
-  assert.ok(t.e.maxHp > hp0, '3 段目：体力');
+  assert.ok(t.e.toughMul < 1, '3 段目：体が硬くなる');
   t.c.adventurerUpdate(R.stageEverySec);
   assert.ok(t.e.bondSkillMul > 1 && t.e.bondSkillAttrs.includes(t.e.npcAttr), '4 段目：部位の技');
   assert.ok(t.logs.filter((l) => l.kind === 'advStage').length >= 4);
@@ -446,7 +448,7 @@ const withRandom = (v, fn) => {
     runUntil(t.c, () => t.a.adv.down > 0);
     assert.ok(t.e.absorbed?.includes(ab), `${adv}: ${ab}`);
     assert.ok(t.logs.some((l) => l.kind === 'advAbsorb'), `${adv}: ログ`);
-    if (ab === 'vigorous') assert.equal(t.e.hp, t.e.maxHp, '全回復');
+    if (ab === 'vigorous') assert.ok(damageTakenMul(t.c, t.e) <= B.fallenAbility.vigorous.damageMul + 1e-9, '戦士の体力：硬い');
     if (ab === 'scholar') assert.ok(t.e.advancedSkillUnlocked, '上位技を覚えた');
     if (ab === 'noble') assert.ok(t.e.level >= Math.floor(lv0 * 1.2), '高貴な血');
   }

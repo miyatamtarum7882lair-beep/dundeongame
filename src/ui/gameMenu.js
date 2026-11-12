@@ -31,7 +31,6 @@ import { expNeeded } from '../battle/damage.js';
 import { PINK, el, button, card, rowGrid, bar, fitPanel, uiScaleOf, UI_SCALES, UI_SCALE_NAMES } from './uiKit.js';
 import { raceLevelOf, RACE_LEVEL_MAX, raceDrainMul, perkMaxLevel, raceSlotCount } from '../battle/enemyPerks.js';
 
-const RANK_NAMES = { basic: 'ベーシック', unique: 'ユニーク', elite: 'エリート' };
 const ATTR_ORDER = ['mouth', 'bust', 'hand', 'hip', 'foot'];
 
 function skillName(id) {
@@ -326,7 +325,7 @@ export function openGameMenu(o) {
       });
       b.type = 'button';
       b.append(el('div', found ? e.name : '？？？', { fontWeight: 'bold', fontSize: '13px' }));
-      b.append(el('div', found ? `${RANK_NAMES[e.rank]}・${charmAttrsOf(e.id).map((a) => ATTRS[a].label).join('/')}${lose ? `　負け癖${lose}` : ''}` : '未遭遇',
+      b.append(el('div', found ? `${charmAttrsOf(e.id).map((a) => ATTRS[a].label).join('/')}${lose ? `　負け癖${lose}` : ''}` : '未遭遇',
         { fontSize: '11px', color: lose ? PINK : '#bba' }));
       b.addEventListener('click', () => { selected = e.id; render(); });
       list.append(b);
@@ -356,7 +355,7 @@ export function openGameMenu(o) {
     }).catch(() => {});
     const info = el('div', '', { flex: '1', minWidth: '260px' });
     info.append(el('div', def.name, { fontSize: '22px', fontWeight: 'bold', color: th.main }));
-    info.append(el('div', `${RANK_NAMES[def.rank]}　チャームポイント：${charmAttrsOf(id).map((a) => ATTRS[a].label).join('・')}`, { color: th.glow, marginBottom: '8px' }));
+    info.append(el('div', `チャームポイント：${charmAttrsOf(id).map((a) => ATTRS[a].label).join('・')}`, { color: th.glow, marginBottom: '8px' }));
     const row = rowGrid(info);
     const score = getMarkScore(p, id);
     row('出会った回数', `${entry.encounters ?? 0} 回`);

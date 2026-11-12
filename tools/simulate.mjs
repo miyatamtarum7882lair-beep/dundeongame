@@ -137,7 +137,8 @@ function runOnce(save, index) {
     if (combat.encore) { combat.answerEncore('refuse'); stat.encores += 1; }
     if (combat.defeated && !exp.defeatSeq) exp.handleDefeat();
     combat.bonds.update(DT);
-    combat.adventurerUpdate(DT);   // 捕まっている冒険者は、リアルタイムで吸われる
+    combat.adventurerUpdate(DT);
+    combat.densityDecay(DT);   // 捕まっている冒険者は、リアルタイムで吸われる
     combat.flashback.update(DT);
     if (combat.choice && choiceT >= 0) {
       choiceT -= DT;

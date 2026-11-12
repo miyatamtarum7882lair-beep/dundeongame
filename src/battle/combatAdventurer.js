@@ -12,8 +12,10 @@ import { conditionOfRace } from './economy.js';
 import { expNeeded } from './damage.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
+import { enemyLevelUp } from './enemyStats.js';
+import { ITEMS } from '../data/shopCatalog.js';
 import {
-  FALLEN_ABILITIES, ADVENTURER_FAN_LINES,
+  FALLEN_ABILITIES, ADVENTURER_FAN_LINES, ADVENTURER_GIFTS,
   ADVENTURER_CAUGHT, ADVENTURER_DRAIN_LINES, ADVENTURER_WATCH_LINES, ADVENTURER_EMPTY_LINES, ADVENTURER_FALL_LINES
 } from '../data/adventurers.js';
 
@@ -210,9 +212,7 @@ export const adventurerMethods = {
 
   /** 冒険者を吸って、レベルが上がった（その子だけ。見えていれば、頭上に「Lv UP」） */
   adventurerLevelUp(e, n) {
-    e.level += n;
-    e.maxHp += this.B.enemy.hpPerLevel * n;
-    e.hp = Math.min(e.maxHp, e.hp + this.B.enemy.hpPerLevel * n);
+    enemyLevelUp(e, n, this.B);
     if (!this.exp.map.isVisible(e.tx, e.ty)) return;
     const th = this.theme(e);
     const b = this.body(e);
@@ -255,14 +255,11 @@ export const adventurerMethods = {
     const labels = [];
     for (const u of st.binders) {
       if (S.kind === 'level') {
-        u.level += S.gain;
-        u.maxHp += this.B.enemy.hpPerLevel * S.gain;
-        u.hp = Math.min(u.maxHp, u.hp + this.B.enemy.hpPerLevel * S.gain);
+        enemyLevelUp(u, S.gain, this.B);
       } else if (S.kind === 'power') {
         u.bondPower = Math.max(u.bondPower ?? 1, (u.bondPower ?? 1) * S.mul);
-      } else if (S.kind === 'heal') {
-        u.maxHp = Math.round(u.maxHp * S.maxHpMul);
-        u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * S.rate));
+      } else if (S.kind === 'guard') {
+        u.toughMul = (u.toughMul ?? 1) * S.mul;   // 主人公から受けるダメージが減る（combatElite.damageTakenMul）
       } else if (S.kind === 'skill') {
         u.bondSkillAttrs = [...new Set([...(u.bondSkillAttrs ?? []), u.npcAttr ?? this.attrOf(u.speciesId)])];
         u.bondSkillMul = Math.max(u.bondSkillMul ?? 1, S.mul);
@@ -271,7 +268,7 @@ export const adventurerMethods = {
     const e = st.binders[0];
     if (!e) return;
     const text = S.kind === 'level' ? `能力上昇 Lv+${S.gain}♡` : S.kind === 'power' ? '吸う力が強くなった♡'
-      : S.kind === 'heal' ? '体力が満ちていく♡' : `${{ mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' }[e.npcAttr] ?? ''}の技が強化♡`;
+      : S.kind === 'guard' ? '体が硬くなった♡' : `${{ mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' }[e.npcAttr] ?? ''}の技が強化♡`;
     labels.push(text);
     this.emit('log', 'advStage', { enemy: st.binders.map((u) => u.name).join('と'), name: a.name, n, effect: text.replace('♡', '') });
     if (!this.exp.map.isVisible(a.tx, a.ty)) return;
@@ -282,6 +279,49 @@ export const adventurerMethods = {
     this.emit('se', { id: 'pairStage', tx: e.tx, ty: e.ty, gain: 0.7 });
   },
 
+  /** 冒険者を助けた：お礼（技能・アイテム・お金・MP）をもらい、冒険者は地上へ帰っていく */
+  adventurerRescued(a) {
+    const R = this.B.adventurer.rescue;
+    const gift = ADVENTURER_GIFTS[a.adv.def.id] ?? { kind: 'gold', line: 'ありがとう、助かったよ' };
+    const b = this.body(a);
+    const y = this.head(a).y;
+    const names = [];
+    const giveItem = (id) => {
+      if (!id || !ITEMS[id]) return;
+      this.p.consumables[id] = (this.p.consumables[id] ?? 0) + R.items;
+      names.push(`${ITEMS[id].name}${R.items > 1 ? ` ×${R.items}` : ''}`);
+    };
+    if (gift.kind === 'gold') {
+      const n = this.eco.gainGold((R.gold[0] + Math.random() * (R.gold[1] - R.gold[0])) * (gift.mul ?? 1) * Math.max(1, this.save.currentRun.floor ?? 1), b.x, y - 30);
+      names.push(`${n}G`);
+    } else if (gift.kind === 'mp') {
+      const add = Math.min(this.hs.maxMp - this.hs.mp, Math.round(this.hs.maxMp * R.mpRate));
+      this.hs.mp += add;
+      const hb = this.body(this.exp.hero);
+      this.fx({ type: 'flow', from: { x: b.x, y: y + 6 }, to: { x: hb.x, y: this.head(this.exp.hero).y + 6 }, shapes: ['star', 'dot'], colors: ['#9fe3ff', '#ffffff'], count: 12, size: [4, 7], life: 0.7, glow: true });
+      this.fx({ type: 'damage', delay: 0.5, x: hb.x, y: this.head(this.exp.hero).y - 20, text: `MP +${add}`, style: 'heal' });
+      names.push('魔力');
+      giveItem(gift.item);
+    } else if (gift.kind === 'item') {
+      giveItem(gift.item);
+    } else if (gift.kind === 'skill') {
+      const offered = this.offerRunSkill(`☆ ${a.name}のお礼：技能を 1 つ選ぶ ☆`);
+      names.push(offered ? '技能' : '');
+      if (!offered) {
+        const n = this.eco.gainGold(R.gold[1] * Math.max(1, this.save.currentRun.floor ?? 1), b.x, y - 30);
+        names.push(`${n}G`);
+      }
+    }
+    this.speak(a, gift.line);
+    this.fx({ type: 'callout', x: b.x, y: y - 40, text: 'ありがとう！', color: '#9fe3ff', size: 22, life: 1.5 });
+    this.fx({ type: 'burst', x: b.x, y: b.y - 20, shapes: ['star', 'dot'], colors: ['#9fe3ff', '#ffffff', '#ffd36b'], count: 16, speed: [60, 160], size: [3, 7], life: 0.9 });
+    this.fx({ type: 'poof', delay: 0.9, x: b.x, y: b.y });
+    this.emit('se', { id: 'buffGain', gain: 0.7 });
+    this.emit('log', 'advRescued', { name: a.name, gift: names.filter(Boolean).join('と') || 'お礼' });
+    this.runStats().rescued = (this.runStats().rescued ?? 0) + 1;
+    this.emit('persist');
+  },
+
   /** 冒険者を吸い尽くした：その冒険者に応じた能力を得る（data/adventurers.js の absorb） */
   adventurerAbsorb(e, a) {
     const id = a.adv.def.absorb;
@@ -290,21 +330,14 @@ export const adventurerMethods = {
     const A = this.B.fallenAbility[id] ?? {};
     e.absorbed = [...(e.absorbed ?? []), id];
     // その場で効く能力
-    if (id === 'vigorous') {
-      e.maxHp = Math.round(e.maxHp * A.maxHpMul);
-      e.hp = e.maxHp;
-    } else if (id === 'noble') {
-      const gain = Math.round(e.level * (A.levelMul - 1));
-      e.level += gain;
-      e.maxHp += this.B.enemy.hpPerLevel * gain;
-      e.hp = Math.min(e.maxHp, e.hp + this.B.enemy.hpPerLevel * gain);
+    if (id === 'noble') {
+      enemyLevelUp(e, Math.round(e.level * (A.levelMul - 1)), this.B);
     } else if (id === 'scholar') {
       if (e.advancedSkill) {
         e.advancedSkillUnlocked = true;
         e.drainExp = this.B.enemy.specialUnlockDrain;
       }
-      e.level += A.levelGain;
-      e.maxHp += this.B.enemy.hpPerLevel * A.levelGain;
+      enemyLevelUp(e, A.levelGain, this.B);
     }
     const name = ab.absorbName ?? ab.name;
     this.emit('log', 'advAbsorb', { enemy: e.name, name: a.name, ability: name, desc: ab.desc });
@@ -407,9 +440,13 @@ export const adventurerMethods = {
    * 堕ちた子の、敵の番ごとの能力（行動とは別）。
    *   堕天の祝福：まわりの女の子（自分以外）の HP を癒やす
    */
+  // 堕天の祝福：数ターンごとに、まわりの女の子（自分以外）の傷を少し癒やす
   fallenAbilityTurn(e) {
     if (!hasAbility(e, 'blessing')) return;
     const A = this.B.fallenAbility.blessing;
+    e.blessT = (e.blessT ?? 0) + 1;
+    if (e.blessT < (A.everyTurns ?? 1)) return;
+    e.blessT = 0;
     const healed = [];
     for (const u of this.exp.units) {
       if (u === e || u.kind !== 'enemy' || u.hp <= 0 || u.hp >= u.maxHp) continue;

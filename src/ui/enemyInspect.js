@@ -37,7 +37,6 @@ function nextSlotAt(rl, B) {
 
 
 const PINK = '#ff4fa3';
-const RANK_NAMES = { basic: 'ベーシック', unique: 'ユニーク', elite: 'エリート', boss: 'ボス' };
 const CAT_NAMES = { attack: '通常', bind: '拘束', special: '特殊' };
 const RESIST_NAMES = { dodge: '避けられる（拒否で回避しやすい）', contest: '力比べ（押し返せる）', interrupt: '構え中に中断できる', guard: '身構えると軽くなる' };
 const RHYTHM_NAMES = { steady: '基本', vacuum: '吸い続ける', squeeze: '押しつぶす', smother: 'うずめる', stroke: 'なでる', heavy: 'ずしっ', grind: 'ぐりぐり', rhythm: '電気あんま', stomp: 'ぎゅうっ' };
@@ -119,7 +118,12 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
   }).catch(() => {});
   const info = el('div', '', { flex: '1', minWidth: '260px' });
   info.append(el('div', `${def?.name ?? race}　Lv${unit.level}`, { fontSize: '20px', fontWeight: 'bold', color: th.main }));
-  info.append(el('div', `${RANK_NAMES[def?.rank] ?? ''}　HP ${Math.max(0, Math.round(unit.hp))} / ${unit.maxHp}`, { color: th.glow, margin: '2px 0 8px' }));
+  info.append(el('div', `HP ${Math.max(0, Math.round(unit.hp))} / ${unit.maxHp}`, { color: th.glow, margin: '2px 0 8px' }));
+  if (unit.elite) {
+    const T = B.elite.traits[unit.elite.trait];
+    info.append(el('div', `★ エリート個体：タフ（受けるダメージ半分）・${T?.name ?? ''}`, { color: '#ffd36b', fontWeight: 'bold' }));
+    if (T) info.append(el('div', T.desc, { color: '#ffe9b0', fontSize: '12px', marginBottom: '8px' }));
+  }
   const score = getMarkScore(p, race);
   row(info, 'カモ度', `${score}（${MARK_TIER_NAMES[markTier(score, B)]}）`, score >= B.learning.tiers.familiar ? PINK : '#fff0f7');
   const lose = p.debuffs.loseHabit.byRace[race] ?? 0;

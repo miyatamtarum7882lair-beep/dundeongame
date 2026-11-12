@@ -37,7 +37,7 @@ export const PERKS = {
   levelSurge: { name: '絆の高まり', per: 0.1, unit: '%', desc: 'こすり合わせの「能力上昇」で上がるレベル', bias: ['mouth', 'foot'] },
   touchTrap: { name: '触れたら最後', per: 0.02, unit: 'pt', desc: '拳で殴ったとき、触れてしまう確率', bias: ['bust', 'hip'] },
   counterKiss: { name: '仕返しのキス', per: 0.04, unit: 'pt', desc: '殴られたとき、MP を吸い返す確率', bias: ['mouth'] },
-  stubbornLife: { name: 'しぶとさ', per: 0.05, unit: '%', desc: '最大 HP', bias: ['hip', 'foot'] },
+  stubbornLife: { name: 'しぶとさ', per: 0.05, unit: '%', desc: '打たれ強さ（受けるダメージが減る）', bias: ['hip', 'foot'] },
   showOffDrain: { name: '見せびらかし', per: 0.08, unit: '%', desc: '見せつけで吸われる MP', bias: ['bust', 'hip'] },
   beckonHands: { name: '焦らしの手招き', per: 0.06, unit: '%', desc: '見せつけの「触って？」が続く時間', bias: ['hand', 'bust'] },
   gazeChain: { name: '絡む視線', per: 0.2, unit: 'step', desc: '見せつけで目が離せなくなるターン（5段ごとに +1）', bias: ['mouth', 'foot'] },

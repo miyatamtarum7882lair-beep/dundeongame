@@ -3040,6 +3040,7 @@ function loop(nowMs) {
   }
   // 捕まっている冒険者は、リアルタイムで吸われていく（離れていても・主人公が拘束されていても）
   if (!titleActive) combat.adventurerUpdate(dt);
+  if (!titleActive) combat.densityDecay(dt);   // ×20 を超えた濃さは、減衰していく
   combat.flashback.update(dt);
   enemyChoiceView.update(dt);
   eventState.update(clock.time);
@@ -3074,4 +3075,5 @@ requestAnimationFrame(loop);
 if (import.meta.env?.DEV) {
   window.__game = { B, save, clock, audio, bgm, eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
+  window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }

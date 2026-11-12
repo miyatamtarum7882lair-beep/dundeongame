@@ -224,6 +224,7 @@ export const climaxMethods = {
         });
       }
       this.emit('log', 'climaxStart', { hpLoss: payload.hpLoss ?? 0 });
+      this.enemyClimaxHeal();   // 敵の HP が戻るのは、このときだけ（battle/combatElite.js）
       this.climaxStartDrain(payload.count ?? 1);
     } else if (name === 'climaxRelease') {
       const first = this.bound?.binders[0];

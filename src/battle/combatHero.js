@@ -7,6 +7,7 @@ import { touchChanceAddFor } from './softness.js';
 import { calcDamage, expNeeded, expReward, expScale } from './damage.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 import { perkMul, perkAdd } from './enemyPerks.js';
+import { damageTakenMul } from './combatElite.js';
 import { thiefReturn } from './enemyTraits.js';
 import { comboRateFor, maxRateFor, touchChanceAdd, killHealRate, attackKindOf, mainWeaponOf, weaponLabel } from './heroBonus.js';
 import { WEAPON_NAMES, TOUCH_GEAR_LINES, attackTag } from './combatShared.js';
@@ -46,8 +47,8 @@ export const heroMethods = {
     // チャームポイントに触れてしまったら、ダメージは無い
     const touched = Boolean(touchGear) || (weapon === 'fist' && this.rollTouch(enemy));
     // 冒険者から吸い取った能力：盗賊の身のこなし（ひらりとかわす）・鉄壁（ダメージ半分）
-    const dodged = !touched && hasAbility(enemy, 'evasive') && Math.random() < B.fallenAbility.evasive.dodge;
-    const wall = hasAbility(enemy, 'ironWall') ? B.fallenAbility.ironWall.damageMul : 1;
+    const dodged = !touched && ((hasAbility(enemy, 'evasive') && Math.random() < B.fallenAbility.evasive.dodge) || this.eliteDodges(enemy));
+    const wall = damageTakenMul(this, enemy);   // エリート・鉄壁・守護など（battle/combatElite.js）
     const dmg = touched || dodged ? 0 : Math.max(1, Math.round(calcDamage(enemy.maxHp, rate) * this.eco.attackMul() * this.buffs.mult('damage') * wall));   // スキル「集中」
     enemy.hp = Math.max(0, enemy.hp - dmg);
     this.bonds.interrupt(enemy);
@@ -79,6 +80,7 @@ export const heroMethods = {
         this.later(0.2, () => this.speak(enemy, 'いたぁい……仕返し、ちゅっ♡'));
       }
     }
+    if (!touched && !dodged) this.eliteThorns(enemy, d);   // エリートの甘い棘
     if (touched) this.touchCheck(enemy, d, touchGear, true);
     if (enemy.hp <= 0) this.killEnemy(enemy, d + 0.1);
   },
@@ -220,7 +222,8 @@ export const heroMethods = {
     const { B } = this;
     const hs = this.hs;
     const hero = this.exp.hero;
-    const exp = Math.round(expReward(enemy.level, B) * this.eco.expRewardMul() * Math.max(0.3, perkMul(this.p, enemy.speciesId, 'stingyExp')) * expScale(hs.level, B));
+    const exp = Math.round(expReward(enemy.level, B) * this.eco.expRewardMul() * Math.max(0.3, perkMul(this.p, enemy.speciesId, 'stingyExp')) * expScale(hs.level, B) * (enemy.elite ? B.elite.expMul : 1));
+    if (enemy.elite) this.eliteDeath(enemy, d);   // エリートの置き土産
     hs.exp += exp;
     this.eco.killReward(enemy);
     this.floorOnKill(enemy);   // 組み合わせ技の試練：二人とも倒した

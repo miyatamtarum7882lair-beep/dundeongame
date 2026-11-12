@@ -121,7 +121,7 @@ export class Economy {
   killReward(enemy) {
     const K = this.B.economy.killGold;
     const b = this.combat.body(enemy);
-    this.gainGold(K.base + K.perLevel * enemy.level, b.x, this.combat.head(enemy).y - 20);
+    this.gainGold((K.base + K.perLevel * enemy.level) * (enemy.elite ? this.B.elite.goldMul : 1), b.x, this.combat.head(enemy).y - 20);
   }
 
   expRewardMul() {
@@ -251,8 +251,7 @@ export class Economy {
       if (cid) c.handleEvents(c.conditions.gain(cid, n, { floorKey: c.floorKey() }), unit, null);
     };
     if (id === 'manaVial') {
-      const heal = Math.round(e.maxHp * S.healRate);
-      e.hp = Math.min(e.maxHp, e.hp + heal);
+      e.hp = Math.min(e.maxHp, e.hp + Math.round(e.maxHp * S.healRate));
       const lose = Math.min(c.mpRoom(), Math.round(this.B.battle.mpDrainBase * S.mpStealRate));
       hs.mp -= lose;
       c.fx({ type: 'flow', delay: 1.1, from: { x: hb.x, y: c.head(hero).y + 4 }, to: c.head(e), shapes: ['heart', 'dot'], colors: [th.main, '#9fe3ff'], count: 14, size: [4, 7], life: 0.7, glow: true });

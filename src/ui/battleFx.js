@@ -650,12 +650,23 @@ export class BattleFx {
           age: 0, life: e.life ?? 1.1
         });
         break;
-      case 'bubble':
+      case 'bubble': {
+        // ほかの吹き出しと重なるなら、重ならなくなるまで上へ（幅は文字数からの目安）
+        const size = e.size ?? 17;
+        const w = Math.min(e.maxW ?? 360, String(e.text ?? '').length * size) + 26;
+        let y = e.y;
+        for (let guard = 0; guard < 6; guard++) {
+          const hit = this.items.find((it) => it.kind === 'bubble' && it.age < it.life * 0.85
+            && Math.abs(it.x - e.x) < (w + it.w) / 2 && Math.abs(it.y - y) < 40);
+          if (!hit) break;
+          y = hit.y - 42;
+        }
         this.push({
-          kind: 'bubble', x: e.x, y: e.y, text: e.text, color: e.color ?? '#ff7ac0',
-          font: `bold ${e.size ?? 17}px ${this.fontFamily}`, maxW: e.maxW ?? 360, age: 0, life: e.life ?? 2.2
+          kind: 'bubble', x: e.x, y, text: e.text, color: e.color ?? '#ff7ac0', w,
+          font: `bold ${size}px ${this.fontFamily}`, maxW: e.maxW ?? 360, age: 0, life: e.life ?? 2.2
         });
         break;
+      }
       case 'wash':
         if (this.reduced && e.mode === 'full') break;
         this.washes.push({

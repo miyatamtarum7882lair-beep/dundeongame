@@ -42,7 +42,6 @@ assert.equal(new Set(ENEMIES.map((enemy) => enemy.id)).size, ENEMIES.length);
 for (const row of extra) {
   const enemy = ENEMIES_BY_ID[row.id];
   assert.equal(enemy.name, row.name, row.id);
-  assert.equal(enemy.rank, row.rank, row.id);
   assert.deepEqual(new Set(enemy.sourceAttrs ?? [enemy.attr]), new Set(row.attrs), `${row.id}: 部位`);
   rosterCsv.push({ id: row.id, name: row.name, rank: row.rank, attr: null });
 }
@@ -52,7 +51,6 @@ for (const row of rosterCsv) {
   const enemy = ENEMIES_BY_ID[row.id];
   assert.ok(enemy, `${row.id}: ロスターにいない`);
   assert.equal(enemy.name, row.name);
-  assert.equal(enemy.rank, row.rank);
   if (row.attr === '胸 / 手') assert.deepEqual(enemy.sourceAttrs, ['bust', 'hand']);
   else if (row.attr) assert.equal(enemy.attr, attrIds[row.attr]);
   const portraitDir = path.join(root, 'public', 'assets', 'portraits');
@@ -78,7 +76,7 @@ for (const row of rosterCsv) {
     assert.ok(leaders.length >= B.dungeon.enemiesPerFloor.min || leaders.length > 0);
   }
   assert.ok(kinds.size >= 12, '1 階の種族がばらけていない');
-  assert.ok([...kinds].some((id) => ENEMIES_BY_ID[id].rank !== 'basic'), '1 階でもユニーク・エリートが出る');
+  assert.ok(B.enemy.rank === undefined && ENEMIES.every((e) => e.rank === undefined), '種族の格は無い（強さはエリート個体で）');
 }
 const onlyAngel = Object.fromEntries(ENEMIES.map((enemy) => [enemy.id, enemy.id === 'angelGirl' ? 1 : 0]));
 assert.ok(generateFloor(1, 1, B, onlyAngel).enemySpawns.every((spawn) => spawn.species === 'angelGirl'));

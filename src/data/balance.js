@@ -96,7 +96,7 @@ export const B = deepFreeze({
     //   「本物の必要経験値 ÷ feel の必要経験値」倍（damage.js の expScale）に換算して、主人公の経験値に効かせる。
     //   吸われて下がるほど 1 レベルが軽くなり、坂を転げ落ちるように下がっていく。ref は、演出と種族の伸びの基準にする「feel 単位のひとかたまり」
     exp: { base: 12, perEnemyLevel: 6, need: 45, needPerLevel: 40, ref: 300, feel: { need: 12, needPerLevel: 0.1 } },
-    levelUp: { hp: 0, mp: 1, healRate: 0.1 },   // レベルは「勇者の力の残り」。最大MPはレベル 1 ごとに +1（100 ごとに +100。吸われて下がると減る）。最大HPは増えない（healRate は、上がったとき 1 回だけ）
+    levelUp: { hp: 1, mp: 1, healRate: 0.1 },   // レベルは「勇者の力の残り」。最大MPはレベル 1 ごとに +1（100 ごとに +100。吸われて下がると減る）。最大HPは増えない（healRate は、上がったとき 1 回だけ）
     nonBindPowerMul: 1.5,   // 拘束技以外（通常・特殊）の技の威力
     mpZeroCapture: true,    // 拘束技以外で MP が 0 になると、その子に拘束されて絶頂する
     heroLevelMax: 9999,     // 主人公のレベルの上限
@@ -123,9 +123,8 @@ export const B = deepFreeze({
     expPerLevel: 12,
     absorbExpMultiplier: 2,
     levelPerFloor: 1,
-    rankBonus: { basic: 0, unique: 2, elite: 4, boss: 7 },   // 旧：レベルの上乗せ（今は使わない。強さは rankHpMul）
-    rankHpMul: { basic: 1, unique: 1.5, elite: 2.0, boss: 3.0 },   // 敵はみな Lv1 から。格の強さは HP の倍率で
-    floorHpPerFloor: 0.25,    // 階が深いほど HP が多い（1階ごと +25%）
+    // 敵の最大 HP は baseHp ＋ hpPerLevel ×（レベル − 1）。主人公の攻撃は最大 HP の割合で入るので、硬さは受けるダメージの倍率（battle/combatElite.js damageTakenMul）で出す
+    climaxHealRate: 0.5,      // 主人公が絶頂したとき、絶頂させた子が最大 HP のこれだけ回復
     abilityPerLevel: 6,
     specialUnlockDrain: 50
   },
@@ -834,8 +833,8 @@ export const B = deepFreeze({
     powerMul: 1.4,
     skillMul: 1.8,
     completePowerMul: 2.0,   // 完遂した二人の強さ（拘束で吸う量など）
+    completeHeal: 0.4,        // 完遂したとき、組のみんなの HP がこれだけ回復（最大HP比。少なめ）
     completeLevelGain: 6,     // 完遂したとき、組のみんなのレベル
-    completeHeal: 1.0,        // 完遂したとき、組のみんなの HP がこれだけ回復（最大HP比）
     completeFeverTurns: 12,   // 完遂したあと、この敵ターンのあいだ、二人の吸う量がさらに上がる（余韻の高揚）
     completeFeverMul: 1.35,
     twinMul: 1.5,             // 同じ子どうしは、能力上昇・見せつけの吸収がこの倍率で強い
@@ -1112,7 +1111,9 @@ export const B = deepFreeze({
     breathMul: 1.8,         // 甘い吐息
     specialMul: 1.3,        // そのほかの特殊技
     edgePerSec: 5,          // 焦らし（寸止め）の間も、1秒ごとに濃くなる（人数が多いほど速い）
-    expPer: 0.01,           // 吸われる経験値 ×(1 + 濃さ × expPer)（濃さ 100 で ×2。上限なし）
+    expPer: 0.01,           // 吸われる経験値 ×(1 + 濃さ × expPer)（濃さ 100 で ×2）
+    decayAboveMul: 20,      // 倍率がこれを超えた分は、時間とともに減衰していく（濃さ 1900 = ×20）
+    decayPerSec: 0.06,      // 超えた分の、毎秒これだけの割合が抜ける（約 11 秒で半分）
     climaxKeep: 0.25,       // 絶頂のあと、残る濃さ（ほとんど搾り出される）
     floorKeep: 0.4,         // 階段を降りると、頭が少し冷えて濃さがこれだけ残る（階が多くても、濃さが際限なく溜まらないように）
     layer: 100,             // ゲージ1本ぶん（それを超えると、色が深くなって2本目に入る）
@@ -1333,7 +1334,7 @@ export const B = deepFreeze({
     chance: 0.12,             // 隣にいる敵が、行動の代わりにポーチを漁る確率
     bindChancePerSec: 0.04,   // 拘束中、1秒ごとに漁られる確率
     cooldownTurns: 8,         // 同じ敵が次に漁るまで
-    healRate: 0.4,            // 魔力の小瓶：敵の HP 回復
+    healRate: 0.2,            // 魔力の小瓶：敵の HP 回復
     mpStealRate: 0.15,        // 魔力の小瓶：口移しで主人公の MP を奪う（最大MP比）
     incenseGain: 2,           // 安らぎの香：その子の匂いに変えて焚かれ、その子の蓄積デバフが増える
     perfumeGain: 1,           // 誘惑の香水：見えている敵みんなの蓄積デバフが増える
@@ -1473,7 +1474,6 @@ export const B = deepFreeze({
     climaxBonusPerCount: 3,
     climaxBonusMax: 9,
     allyCaptured: 5,
-    eliteOrRevenge: 5,
     gainMin: 10,
     gainMax: 45
   },
@@ -1767,11 +1767,6 @@ export const B = deepFreeze({
     enemySpecies: ENEMIES.filter((enemy) => !enemy.npcOnly).map((enemy) => enemy.id),   // 堕ちた冒険者（npcOnly）は、ふだんは出ない
     defaultSpawnWeight: 1,            // 出現率の標準（デバッグ設定の「敵ごとの出現頻度」で上書き）。階・格・群れ・前に出た種族などは見ない
     // 個体ごとの重み。デバッグ画面で指定した敵は、その値で上書きできる。
-    enemyRankWeightByFloor: {
-      1: { basic: 1, unique: 0.45, elite: 0.15 },   // 1 階から、いろいろな子が出る
-      2: { basic: 0.8, unique: 0.7, elite: 0.35 },
-      3: { basic: 0.5, unique: 0.8, elite: 0.7 }
-    },
     enemiesPerFloor: { min: 3, max: 4, perFloor: 0.5 },   // 階が深いほど perFloor ずつ増える
     packSize: { min: 1, max: 2 },     // 敵は1〜2体ずつ（固まりすぎない）
     packSpread: 9,                    // 群れどうしは、このマス数以上離す
@@ -1808,6 +1803,7 @@ export const B = deepFreeze({
     cameraFollow: 14,
     bannerSec: 2.5,
     minimapScale: 3,
+    revealStairsTurns: 100,   // 同じ階でこのターン数を過ぎると、ミニマップに次の階段が出る
     bumpIntervalSec: 0.5,
     combatSec: 0.22
   },
@@ -2046,6 +2042,8 @@ export const B = deepFreeze({
     level: [100, 999],        // 冒険者のレベル（吸われるほど下がる）
     threatRange: 4,           // これ以内に女の子がいると、逃げる（勇気があれば向かっていく）
     followRange: 3,           // 主人公と出会ったあと、これより離れたら付いてくる
+    // 助けた：女の子に迫られた（捕まった）あと、主人公のそば（rescueRange）で、まわりに女の子がいないまま safeTurns ターン過ごすと、お礼をして帰っていく
+    rescue: { rescueRange: 2, safeTurns: 2, gold: [40, 90], mpRate: 0.3, items: 1 },
     huntRange: 6,             // 敵が冒険者を狙うのは、これ以内の見えている冒険者
     huntCloserChance: 0.85,   // 冒険者のほうが主人公より近いとき、冒険者を狙う確率
     huntAnyChance: 0.25,      // 主人公のほうが近くても、冒険者を狙う確率
@@ -2067,7 +2065,7 @@ export const B = deepFreeze({
     stageBoosts: [
       { kind: 'level', gain: 4 },                // レベルが上がる
       { kind: 'power', mul: 1.2 },               // 吸う力が強くなる（bondPower）
-      { kind: 'heal', rate: 0.3, maxHpMul: 1.15 },   // 最大 HP が増え、傷が癒える
+      { kind: 'guard', mul: 0.85 },              // 体が硬くなる（主人公から受けるダメージ ×0.85。重なる）
       { kind: 'skill', mul: 1.3 },               // 吸った部位の技が強化（bondSkillMul）
       { kind: 'level', gain: 6 }                 // さらにレベルが上がる（これ以降はくり返し）
     ],
@@ -2088,12 +2086,35 @@ export const B = deepFreeze({
   },
   // 堕ちた冒険者の特別な能力（enemies.js の fallenAbility。battle/combatAdventurer.js / dungeon/exploration.js）
   // どの子も「元・冒険者」：冒険者をまっさきに狙い（狙う範囲 +2）、速く吸う（adventurer.fallenMul）
+  // エリート個体：ときどき現れる、オーラをまとった子（battle/combatElite.js）。種族ではなく、その個体だけ
+  elite: {
+    floorChance: 0.3,         // 階の始まり：出た子のうち 1 人がエリートになる確率
+    perFloor: 0.12,           // 深い階ほど、この分ずつ出やすい
+    secondMul: 0.35,          // 2 人目のエリート（1 人目が出たときだけ）は、確率がこの倍
+    maxPerFloor: 2,           // 1 つの階に、同時にいるエリートの上限
+    reinforceChance: 0.08,    // 援軍・声を聞きつけて来た子が、エリートである確率
+    toughMul: 0.5,            // みなタフ：主人公から受けるダメージ ×0.5
+    traits: {
+      swift: { name: '俊足', desc: '主人公が離れていると、1 ターンに 2 歩迫ってくる', extraStepFrom: 2 },
+      allure: { name: '魅惑の香', desc: '近く（2 マス）にいるだけで、毎ターン MP が漏れ、その子の蓄積デバフが溜まる', range: 2, mpRate: 0.03, cond: 4 },
+      caller: { name: '呼び声', desc: '主人公を見つけると、仲間を呼び寄せる（1 回だけ）', sightRange: 7, count: [1, 2] },
+      guardian: { name: '守護', desc: 'まわり（2 マス）の女の子が主人公から受けるダメージ ×0.7', range: 2, damageMul: 0.7 },
+      leech: { name: '吸精', desc: '拘束・技で吸う量が 1.5 倍', mul: 1.5 },
+      elusive: { name: '幻惑の身のこなし', desc: '主人公の通常攻撃を 30% でかわす', dodge: 0.3 },
+      regen: { name: '再生', desc: '5 ターンごとに、最大 HP の 12% 回復する', everyTurns: 5, rate: 0.12 },
+      thorns: { name: '甘い棘', desc: '通常攻撃を当てると、MP を吸い返され、その子の蓄積デバフが溜まる', mpRate: 0.04, cond: 2 },
+      gaze: { name: '魅了の眼', desc: '3 マス以内で目が合うと、ときどき魅了される（1 ターン動けない）', range: 3, chance: 0.18, cooldown: 5 },
+      lastWish: { name: '置き土産', desc: '倒すと甘い香りが弾け、MP が漏れて経験値が濃くなる', mpRate: 0.1, density: 60 }
+    },
+    expMul: 2,                // 倒したときの経験値 ×expMul
+    goldMul: 2                // 倒したときのお金 ×goldMul
+  },
   fallenAbility: {
-    blessing: { range: 3, healPct: 0.06 },          // 堕天の祝福：毎ターン、まわりの女の子（自分以外）の HP を癒やす
+    blessing: { range: 3, healPct: 0.08, everyTurns: 4 },   // 堕天の祝福：everyTurns ターンごとに、まわりの女の子（自分以外）の HP を癒やす
     fanService: { lureRange: 6, gazeStartMul: 0.4 }, // ファンサービス：男の冒険者は見とれて寄っていく。見つめると、すぐ目が離せなくなる
     hunter: { extraStepFrom: 2 },                    // 狩猟本能：獲物（主人公・冒険者）がこれ以上離れていると、1 ターンに 2 歩動く
     // ここから下は、冒険者を吸い尽くしたときに得る能力（data/adventurers.js の absorb）
-    vigorous: { maxHpMul: 1.6 },                     // 戦士の体力：最大 HP ×1.6 ・全回復
+    vigorous: { damageMul: 0.65 },                   // 戦士の体力：主人公から受けるダメージ ×0.65
     evasive: { dodge: 0.3 },                         // 盗賊の身のこなし：主人公の攻撃をかわす確率
     noble: { levelMul: 1.25 },                       // 高貴な血：レベル ×1.25
     ironWall: { damageMul: 0.5 },                    // 鉄壁：主人公から受けるダメージ ×0.5

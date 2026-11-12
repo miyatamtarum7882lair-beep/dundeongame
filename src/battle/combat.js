@@ -42,6 +42,7 @@ import { debuffGlowMethods } from './combatDebuffGlow.js';
 import { runSkillMethods } from './combatRunSkill.js';
 import { skillMethods } from './combatSkills.js';
 import { adventurerMethods } from './combatAdventurer.js';
+import { eliteMethods } from './combatElite.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 import { setRaceBonusConfig } from './enemyPerks.js';
 
@@ -378,5 +379,6 @@ mixin(Combat,
   debuffGlowMethods,
   runSkillMethods,
   skillMethods,
-  adventurerMethods
+  adventurerMethods,
+  eliteMethods
 );

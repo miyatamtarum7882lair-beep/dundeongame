@@ -67,7 +67,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.equal(res, null);
   assert.equal(s.save.persistent.consumables.manaVial, 0, '奪われた');
   assert.ok(s.combat.hs.mp < 200, '口移しで MP を吸われた');
-  assert.ok(s.enemies[0].hp > 100, '敵が回復した');
+  assert.ok(s.enemies[0].hp > 100, '敵が少し回復した');
   assert.ok(s.logs.some((l) => l.kind === 'itemSnatched'));
   // 同じ敵は、しばらく漁らない
   s.save.persistent.consumables.soothingIncense = 1;
@@ -333,13 +333,13 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.ok(Math.abs(b.pulseTimer - 0.1 * B.selfPress.pulseRateMul) < 1e-9);
 }
 
-// 敵はダンジョンに入るたびに Lv1 から。格の強さは HP
+// 敵はダンジョンに入るたびに Lv1 から。最大 HP はレベルで上がる（硬さは受けるダメージの倍率。エリート個体など）
 {
   const { enemyLevel, enemyMaxHp } = await import('../src/battle/enemyStats.js');
   const p = createDefaultSave().persistent;
   assert.equal(enemyLevel('pinkSuccubus', 3, p, B), 1);
-  assert.ok(enemyMaxHp(1, B, 'elite', 1) > enemyMaxHp(1, B, 'basic', 1));
-  assert.ok(enemyMaxHp(1, B, 'basic', 3) > enemyMaxHp(1, B, 'basic', 1));
+  assert.equal(enemyMaxHp(1, B), B.enemy.baseHp);
+  assert.ok(enemyMaxHp(10, B) > enemyMaxHp(1, B), 'レベルで最大 HP が上がる');
 }
 
 // チャームポイントを見せつけてくる：フラッシュバック・目が離せない・蓄積デバフ
@@ -1681,7 +1681,7 @@ console.log('gaze lure / intents after bind: ok');
   const lv0 = s.enemies[0].level;
   s.combat.bonds.complete(pair);
   assert.ok(s.enemies[0].level > lv0, '完遂でレベルが上がる');
-  assert.equal(s.enemies[0].hp, s.enemies[0].maxHp, '完遂で HP が回復');
+  assert.ok(s.enemies[0].hp > 10 && s.enemies[0].hp < s.enemies[0].maxHp, '完遂で HP が少し回復');
   assert.ok(s.enemies[0].bondFeverUntil > s.combat.exp.turnCount, '完遂の高揚');
   assert.ok(s.enemies[0].bondPower >= B.pairBond.completePowerMul);
   // 最上位技
