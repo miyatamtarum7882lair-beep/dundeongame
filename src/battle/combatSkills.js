@@ -120,7 +120,8 @@ export const skillMethods = {
 
   // 敵にダメージ（スキル）。倒したら killEnemy
   skillHit(u, dmg, delay = 0.25, color = '#ffe066') {
-    dmg *= damageTakenMul(this, u);   // エリート・鉄壁・守護など（battle/combatElite.js）
+    const countered = this.checkCounter(u);   // 見せつけ返し：隣の子を技で叩こうとしても、手が止まる（離れていれば来ない）
+    dmg *= damageTakenMul(this, u) * this.charmBurnMul(u) * (countered ? this.B.counter.damageMul : 1);   // エリート・鉄壁・守護・目に焼き付いた子など
     dmg = Math.max(1, Math.round(dmg));
     u.hp = Math.max(0, u.hp - dmg);
     this.bonds?.interrupt?.(u);
@@ -129,6 +130,7 @@ export const skillMethods = {
     this.fx({ type: 'damage', delay: delay + 0.02, x: b.x, y: this.head(u).y - 10, text: String(dmg), style: 'enemy' });
     if (u.hp > 0) this.emit('anim', { unit: u, tag: 'hit', delay });
     else this.killEnemy(u, delay + 0.1);
+    if (countered && u.hp > 0) this.counterShowOff(u, delay + 0.1);
   },
 
   // 敵をひるませる（動けない）

@@ -18,8 +18,9 @@ import { WAVE6_SKILL_DEFS } from './skillsWave6.js';
 import { WAVE7_SKILL_DEFS } from './skillsWave7.js';
 import { WAVE8_SKILL_DEFS } from './skillsWave8.js';
 import { ULTIMATE_SKILL_DEFS } from './ultimateSkills.js';
+import { applyPatch, REVAMP_DEF_PATCH, REVAMP_NEW_DEFS } from './skillRevamp.js';
 
-export const SKILL_DEFS = {
+const BASE_SKILL_DEFS = {
   normalAttack: { category: 'attack', fx: 'hit', se: 'thud' },
   kissAttack: { category: 'attack', attr: 'mouth', fx: 'kiss', se: 'kissAir' },
   pafuAttack: { category: 'attack', attr: 'bust', fx: 'embrace', se: 'bustRub' },
@@ -96,5 +97,15 @@ export const SKILL_DEFS = {
   ...WAVE7_SKILL_DEFS,
   ...WAVE8_SKILL_DEFS,
   // ---- 最上位技（ultimateSkills.js）----
-  ...ULTIMATE_SKILL_DEFS
+  ...ULTIMATE_SKILL_DEFS,
+  // ---- 技の刷新で新しく作った技（skillRevamp.js）----
+  ...REVAMP_NEW_DEFS
 };
+
+// 技の刷新（skillRevamp.js）の差分を重ねたもの
+export const SKILL_DEFS = applyPatch(BASE_SKILL_DEFS, REVAMP_DEF_PATCH);
+for (const [id, patch] of Object.entries(REVAMP_DEF_PATCH)) {
+  const d = SKILL_DEFS[id];
+  // 選択肢を外した誘いの技は、選択肢の回数では進化できないので、使った回数で
+  if (d && patch.remove?.includes('resist') && d.evolve?.type === 'choice_count') SKILL_DEFS[id] = { ...d, evolve: { type: 'repeated_use', need: 8 } };
+}

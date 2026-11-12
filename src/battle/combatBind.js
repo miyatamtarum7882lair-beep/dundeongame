@@ -65,6 +65,7 @@ export const bindMethods = {
       requiredClicks: 0,
       choiceDrainMul: choiceResult?.drainMul ?? 1
     };
+    this.applyBindStyle(e, choiceResult);   // 戦い方の強み（どっしり・待ち伏せ・べったり・間合い取り。skillTypes.js）
     this.bound.wall = this.wallBindInfo();   // 壁際：囲める子は少ないぶん、ひとりひとりが強く吸う
     this.addBoundBinder(e, skillId, false);
     this.announceWallBind(e);
@@ -284,7 +285,8 @@ export const bindMethods = {
       * Math.max(...binders.map((b) => this.eco.escapeMulFrom(b.unit.speciesId)))   // 贈り物の呪い
       * Math.max(...binders.map((b) => escapeMulFor(this.p, b.unit.speciesId, this.B)))   // 逃げた回数・覚えた逃げ方
       * escapeMulForBound(this, bound)   // 重圧
-      * (bound.temptEscapeMul ?? 1);   // 誘惑に乗って拘束に入った
+      * (bound.temptEscapeMul ?? 1)   // 誘惑に乗って拘束に入った
+      * (bound.styleEscapeMul ?? 1);  // 戦い方（どっしり・飛びつき・追いすがり）
     // デバフ・贈り物・記憶などで増える分は弱める（増えすぎて抜け出せないのを防ぐ）
     const raw = this.buffs.mult('escapeNeed') * condMul;
     const damp = this.B.escape.debuffDamp ?? 1;
@@ -574,6 +576,7 @@ export const bindMethods = {
     }
     if (!byClimax) {
       this.condenseAfterEscape(bound);   // 焦らされたまま逃げた：凝縮が残る（D・暴発）
+      this.onBindEscaped(bound);         // べったりの子は、追いすがってくる
       this.showOffPriority = true;   // 抜け出したら、次は見せつけ
       const tax = Math.min(...bound.binders.map((b) => perkMul(this.p, b.unit.speciesId, 'escapeTax')));
       if (!bound.noEscapeMp) this.hs.mp = Math.min(this.hs.maxMp, this.hs.mp + Math.round(this.B.bound.escapeRecoverMp * Math.max(0.2, tax)));

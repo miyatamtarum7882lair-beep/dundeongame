@@ -14,6 +14,7 @@ import { WAVE5_DIALOGUE } from './enemyDialogueWave5.js';
 import { WAVE6_DIALOGUE } from './enemyDialogueWave6.js';
 import { WAVE7_DIALOGUE } from './enemyDialogueWave7.js';
 import { WAVE8_DIALOGUE } from './enemyDialogueWave8.js';
+import { REVAMP_NEW_LINES } from './skillRevamp.js';
 
 export const ENEMY_DIALOGUE = {
   ...WAVE1_DIALOGUE,
@@ -259,4 +260,10 @@ export function sceneLineFor(speciesId, scene) {
 export function familiarLineFor(speciesId, tier) {
   const tiers = ENEMY_DIALOGUE[speciesId]?.lines?.familiar ?? GENERIC_SCENE.familiar;
   return pickLine(tiers[Math.min(tier, tiers.length - 1)]);
+}
+
+// 技の刷新で新しく作った技の台詞（data/skillRevamp.js）
+for (const [sp, lines] of Object.entries(REVAMP_NEW_LINES)) {
+  if (!ENEMY_DIALOGUE[sp]) continue;
+  ENEMY_DIALOGUE[sp].skillLines = { ...(ENEMY_DIALOGUE[sp].skillLines ?? {}), ...lines };
 }

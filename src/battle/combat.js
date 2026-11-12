@@ -43,6 +43,8 @@ import { runSkillMethods } from './combatRunSkill.js';
 import { skillMethods } from './combatSkills.js';
 import { adventurerMethods } from './combatAdventurer.js';
 import { eliteMethods } from './combatElite.js';
+import { counterMethods } from './combatCounter.js';
+import { skillTypeMethods } from './skillTypes.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 import { setRaceBonusConfig } from './enemyPerks.js';
 
@@ -380,5 +382,7 @@ mixin(Combat,
   runSkillMethods,
   skillMethods,
   adventurerMethods,
-  eliteMethods
+  eliteMethods,
+  counterMethods,
+  skillTypeMethods
 );

@@ -43,6 +43,10 @@ export function applyStyleWeights(c, e, actions, dist) {
     const choiceSkill = ENEMIES_BY_ID[e.speciesId]?.choiceSkill;
     for (const a of actions) if (a.skillId && a.skillId === choiceSkill) a.weight *= S.temptMul;
   }
+  // 突進が当たった次の一手：捕まえにくる
+  if (S.id === 'rush' && e.rushPrimed) {
+    for (const a of actions) if (a.category === 'bind') a.weight *= S.primedBindMul;
+  }
   // 飛びついた直後の一手：まず捕まえにくる
   if (S.id === 'ambush' && e.ambushPounce) {
     for (const a of actions) if (a.category === 'bind') a.weight *= S.pounceBindMul;

@@ -1,6 +1,8 @@
 // レベル上限1000・触れたがりの手袋・アイテムを奪われて使われる・左右の拘束絵の位置
 import assert from 'node:assert/strict';
-import { B } from '../src/data/balance.js';
+import { B as B0 } from '../src/data/balance.js';
+// この確認は、以前の「自分の番に見せつけてくる」動き（showOff.proactive）で行う。見せつけ返しは test-counter.mjs
+const B = { ...B0, temptation: { ...B0.temptation, choiceSkills: null }, showOff: { ...B0.showOff, proactive: true }, counter: { ...B0.counter, enabled: false } };
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Combat } from '../src/battle/combat.js';
 import { Unit } from '../src/dungeon/unit.js';

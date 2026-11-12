@@ -20,6 +20,7 @@ import { Input } from './core/input.js';
 import { MouseHud } from './ui/mouseHud.js';
 import { HeartCursor } from './ui/heartCursor.js';
 import { CharmTouchView } from './ui/charmTouchView.js';
+import { CharmBurnView } from './ui/charmBurnView.js';
 import { EncoreShowView } from './ui/encoreShowView.js';
 import { openEnemyInspect } from './ui/enemyInspect.js';
 import { getSoftness, softHearts, softnessTier } from './battle/softness.js';
@@ -191,9 +192,17 @@ const charmTouch = new CharmTouchView({
   getChain: () => save.currentRun.inviteChain ?? 0,
   B
 });
+// 見せつけ返し：目に焼き付いたチャームポイントの残像
+const charmBurn = new CharmBurnView({
+  loadPortrait: (id) => loadEnemyPortrait(id),
+  getPoints: (id) => getCharmPoints(save.persistent, id, B.charm),
+  turnsLeft: () => save.currentRun.heroStatus?.statuses?.find((s) => s.id === 'charmBurn')?.turns ?? 0,
+  fontFamily: B.ui.fontFamily
+});
 const gazeHover = { unit: null, sec: 0 };
 let lastStruggleAt = -Infinity;
 function updateGazeAndTouch(dt) {
+  charmBurn.update(clock.realDtSec);
   const p = input.pointer;
   const enabled = !titleActive && !clock.paused && !recapView.active() && !enemyChoiceView.active()
     && eventState.state === 'NONE' && timeMode.mode === 'TURN' && !combat.defeated;
@@ -581,6 +590,10 @@ exploration.onBeginTurn = () => {
   charmTouch.hide();
   combat.refuseInvite(unit);
 };
+combat.on('charmBurn', ({ unit, attr, turns, delay }) => {
+  const th = combat.theme(unit);
+  charmBurn.start({ speciesId: unit.speciesId, attr, name: unit.name, label: ATTRS[attr]?.label ?? '', color: th.main, glow: th.glow, turns, delay });
+});
 combat.on('showOffInvite', ({ unit, attr, sec }) => {
   charmTouch.inviteFrom(unit, attr, sec, battleFx.toScreen(combat.body(unit).x, combat.body(unit).y));
 });
@@ -2533,6 +2546,35 @@ function drawDarkness(g) {
   g.restore();
 }
 
+// 視界を奪う（夢の霧）：主人公のまわりだけが見え、外側は桃色の霧に沈む（ふわふわ揺れる）
+function drawDreamFog(g) {
+  const dazzled = combat.conditions.has('dazzled');
+  if (titleActive || (!combat.conditions.has('dreamFog') && !dazzled)) return;
+  const hero = exploration.hero;
+  const T = B.tile.size;
+  const c = battleFx.toScreen(combat.body(hero).x, hero.ty * T + T / 2);
+  const t = clock.time;
+  const r = T * (B.skillTypes.fog.radius + 0.25 * Math.sin(t * 1.3));
+  const grad = g.createRadialGradient(c.x, c.y, r * 0.5, c.x, c.y, r * 1.6);
+  grad.addColorStop(0, dazzled ? 'rgba(255, 250, 235, 0)' : 'rgba(255, 170, 220, 0)');
+  grad.addColorStop(0.6, dazzled ? 'rgba(255, 245, 220, 0.6)' : 'rgba(255, 140, 205, 0.55)');
+  grad.addColorStop(1, dazzled ? 'rgba(255, 236, 200, 0.94)' : 'rgba(120, 40, 110, 0.93)');
+  g.save();
+  g.fillStyle = grad;
+  g.fillRect(0, 0, B.render.logicalWidth, B.render.logicalHeight);
+  // 漂うハートの泡
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + t * 0.15;
+    const rr = r * (1.25 + 0.25 * Math.sin(t * 0.7 + i));
+    g.globalAlpha = 0.35 + 0.25 * Math.sin(t * 2 + i);
+    g.fillStyle = i % 2 ? '#ffd6ec' : '#ff9fd0';
+    g.beginPath();
+    g.arc(c.x + Math.cos(a) * rr, c.y + Math.sin(a) * rr * 0.7, 3 + (i % 3), 0, Math.PI * 2);
+    g.fill();
+  }
+  g.restore();
+}
+
 function drawTraps(g) {
   const traps = exploration.traps ?? [];
   if (!traps.length) return;
@@ -2909,9 +2951,11 @@ function render() {
   drawDrainAuras(gHires);
   drawHeroDensityAura(gHires);
   drawDarkness(gHires);
+  drawDreamFog(gHires);   // 夢の霧（視界を奪う技）
   drawAttackTiles(gHires);
   drawPointerTile(gHires);
   charmTouch.draw(gHires, (u) => combat.theme(u), (attr) => ATTRS[attr]?.label ?? '', B.ui.fontFamily);
+  charmBurn.draw(gHires);   // 目に焼き付いたチャームポイント（見せつけ返し）
   soloView.draw(gHires);   // 技で果てる「その子のシーン」：一枚絵と台詞（経験値のポップアップは、この上に）
   battleFx.drawWorld(gHires);
   skillHud.drawFlash(gHires);

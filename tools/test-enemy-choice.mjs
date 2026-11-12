@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { B } from '../src/data/balance.js';
+import { B as B0 } from '../src/data/balance.js';
+// この確認は、どの子の誘いにも選択肢が出る設定で行う（いまは B.temptation.choiceSkills の技だけ）
+const B = { ...B0, temptation: { ...B0.temptation, choiceSkills: null } };
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { ENEMIES, ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { ENEMY_DIALOGUE, choiceFor } from '../src/data/enemyDialogue.js';
@@ -12,6 +14,8 @@ for (const [raceId, entry] of Object.entries(ENEMY_DIALOGUE)) {
   const enemy = ENEMIES_BY_ID[raceId];
   assert.ok(enemy, `unknown enemy: ${raceId}`);
   if (!entry.choice) continue;
+  // 選択肢を残した技（B.temptation.choiceSkills）だけ、その子が使える。ほかは技の刷新で外した
+  if (B0.temptation.choiceSkills && !B0.temptation.choiceSkills.includes(entry.choice.skillId)) continue;
   assert.ok([...enemy.skills, ...enemy.bindSkills].includes(entry.choice.skillId), `${raceId} cannot use ${entry.choice.skillId}`);
   assert.equal(choiceFor(raceId, entry.choice.skillId), entry.choice);
   assert.equal(choiceFor(raceId, enemy.normalSkill), null);
@@ -62,44 +66,45 @@ const offer = (combat, enemy, skillId) => {
   assert.ok(shown, '前置きのあとに選択肢の画面が出る');
 };
 
-// kitten：拒否して身構えると、誘惑癖は増えない
+// 技の刷新で、キトゥンの誘いは選択肢を出さなくなった。選択肢の仕組みは、残した誘いで確かめる
+// dreamLady：拒否して身構えると、眠気は増えない
 {
-  const { combat, save, enemy } = setup('kitten');
-  offer(combat, enemy, 'kittenDare');
+  const { combat, save, enemy } = setup('dreamLady');
+  offer(combat, enemy, 'lullaby');
   assert.ok(combat.choice);
   assert.equal(combat.director.busy(), false);
   combat.resolveChoice('resist');
   assert.equal(combat.choice, null);
   assert.equal(combat.guarding, true);
   finishStage(combat);
-  assert.equal(gauge(save, 'temptHabit'), 0);
+  assert.equal(gauge(save, 'drowsy'), 0);
 }
 
-// kitten：受け入れると、ドレイン強化・誘惑癖が大きく進み、誘惑受容の状態になる
+// assertiveMaid：受け入れると、ドレイン強化・蓄積デバフが大きく進み、受け入れたときの状態になる
 {
-  const { combat, save, enemy } = setup('kitten');
-  offer(combat, enemy, 'kittenDare');
+  const { combat, save, enemy } = setup('assertiveMaid');
+  offer(combat, enemy, 'lookAwayQ');
   combat.resolveChoice('accept');
   assert.equal(combat.director.current.payload.choiceDrainMul, B.temptation.acceptDrainMul);
   const crit = combat.director.current.payload.flags.critical ? B.critical.condMul : 1;   // フラッシュバックが出ればクリティカル
   finishStage(combat);
-  assert.ok(Math.abs(gauge(save, 'temptHabit') - 1 * B.temptation.acceptCondMul * crit) < 1e-9);
-  assert.ok(combat.conditions.has('tempted'));
-  assert.equal(save.persistent.skillEvolution.kitten.kittenDare.manual, 1);
+  assert.ok(Math.abs(gauge(save, 'faceLock') - SKILL_DEFS.lookAwayQ.cond.gain * B.temptation.acceptCondMul * crit) < 1e-9);
+  assert.ok(combat.conditions.has('charmed'));
+  assert.equal(save.persistent.skillEvolution.assertiveMaid.lookAwayQ.manual, 1);
   // 続けて使っても、クールダウン中は選択肢が出ない
-  combat.useSkill(enemy, 'kittenDare', {});
+  combat.useSkill(enemy, 'lookAwayQ', {});
   assert.equal(combat.choice, null);
   combat.director.clear();
 }
 
 // 時間切れは別カウント。ドレインは受け入れより強い
 {
-  const { combat, save, enemy } = setup('kitten');
-  offer(combat, enemy, 'kittenDare');
+  const { combat, save, enemy } = setup('assertiveMaid');
+  offer(combat, enemy, 'lookAwayQ');
   combat.resolveChoice('timeout');
   assert.equal(combat.director.current.payload.choiceDrainMul, B.temptation.timeoutDrainMul);
   finishStage(combat);
-  const st = save.persistent.skillEvolution.kitten.kittenDare;
+  const st = save.persistent.skillEvolution.assertiveMaid.lookAwayQ;
   assert.equal(st.timeout, 1);
   assert.equal(st.manual, 0);
 }
@@ -154,15 +159,15 @@ const offer = (combat, enemy, skillId) => {
 
 // 自発的受容3回で、技が一度だけ進化する（技名に「・改」）
 {
-  const { combat, save, enemy } = setup('kitten');
+  const { combat, save, enemy } = setup('assertiveMaid');
   for (let i = 0; i < B.temptation.evolveManualAccept; i++) {
     enemy.choiceCooldown = 0;
-    offer(combat, enemy, 'kittenDare');
+    offer(combat, enemy, 'lookAwayQ');
     combat.resolveChoice('accept');
     finishStage(combat);
   }
-  assert.equal(save.persistent.skillEvolution.kitten.kittenDare.evolved, true);
-  assert.equal(combat.skillLabel('kittenDare', enemy), 'ねえ、負けちゃう？♡・改');
+  assert.equal(save.persistent.skillEvolution.assertiveMaid.lookAwayQ.evolved, true);
+  assert.equal(combat.skillLabel('lookAwayQ', enemy), '目を逸らしますか？・改');
 }
 
 // 指定の拘束技でフィニッシュすると、拘束技が進化し、上位技を永続習得する

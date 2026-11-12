@@ -448,6 +448,30 @@ export const LOG_KINDS = {
     mark: '★', color: 'gold', importance: 'major', se: null,
     text: '{name}を助けた。お礼に{gift}をもらい、{name}は地上へ帰っていった'
   },
+  loanOpened: {
+    mark: '¥', color: 'gold', importance: 'major', se: null,
+    text: '{name}に MP を回復してもらった……{turns}ターン後に、MP {amount} を取り立てられる'
+  },
+  loanCollected: {
+    mark: '¥', color: 'pink', importance: 'major', se: null,
+    text: '{name}に MP {amount} を取り立てられた'
+  },
+  timedArmed: {
+    mark: '◷', color: 'pink', importance: 'major', se: null,
+    text: '{name}の「{skill}」の印が付いた。{turns}ターン後に発動する（{radius}マスより離れていれば外れる）'
+  },
+  timedMissed: {
+    mark: '◷', color: 'pink', importance: 'minor', se: null,
+    text: '{name}の「{skill}」は、離れていたので外れた'
+  },
+  clingRecatch: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '{name}に追いすがられて、捕まえ直された。今度は抜けにくい'
+  },
+  counterShowOff: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '{name}に{attr}を見せつけ返され、攻撃を躊躇ってしまった。{attr}が目に焼き付く'
+  },
   skillFinish: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: '{name}の{skill}が、焦らさずに、そのまま最後まで搾り取る'

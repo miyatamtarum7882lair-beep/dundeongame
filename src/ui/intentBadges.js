@@ -22,6 +22,112 @@ export const INTENT_STYLE = {
   npcDrain: { label: '冒険者を吸う', color: '#ff9fd0', heart: true }
 };
 
+// 見せつけ返しの構え（battle/combatCounter.js）：正面から叩こうとすると、手が止まる。背後から・離れてなら来ない
+function drawCounterMarks(g, view, B, time, scale) {
+  g.save();
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  for (const o of view.overlays) if (o.unit.timed && o.unit.hp > 0) drawTimedMark(g, o, o.unit, B, time, scale);
+  for (const o of view.overlays) if (o.unit.loan && o.unit.hp > 0) drawLoanMark(g, o, o.unit, B, scale);
+  for (const o of view.overlays) {
+    const u = o.unit;
+    if (!u.counterReady || u.hp <= 0 || u.bonding) continue;
+    const cx = o.x;
+    const cy = o.y - B.tile.spriteH - 50 + (o.ly ?? 0) - (u.elite ? 16 : 0) - (u.intent ? 44 : 0);   // 構えた子は予告を出さないので、ふだんは予告の札の位置
+    const beat = 0.5 + 0.5 * Math.sin(time * 5 + u.id);
+    g.save();
+    g.translate(cx, cy);
+    g.scale(scale, scale);
+    g.font = `bold 12px ${B.ui.fontFamily}`;
+    const text = '見せつけ返し';
+    const w = g.measureText(text).width + 34;
+    g.fillStyle = 'rgba(60, 0, 36, 0.85)';
+    g.strokeStyle = '#ff4fa3';
+    g.lineWidth = 1.6;
+    g.shadowColor = '#ff4fa3';
+    g.shadowBlur = 6 + 8 * beat;
+    g.beginPath();
+    g.roundRect(-w / 2, -10, w, 20, 10);
+    g.fill();
+    g.stroke();
+    g.shadowBlur = 0;
+    // 目のしるし（まつげ＋ハートの瞳）
+    const ex = -w / 2 + 14;
+    g.strokeStyle = '#ffd6ec';
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.ellipse(ex, 0, 8, 4.5, 0, 0, Math.PI * 2);
+    g.stroke();
+    g.fillStyle = '#ff4fa3';
+    heartPath(g, ex, -0.5, 2.6 + 0.6 * beat);
+    g.fill();
+    g.fillStyle = '#ffd6ec';
+    g.fillText(text, 8, 1);
+    g.restore();
+  }
+  g.restore();
+}
+
+// 時限の印：届く範囲の輪（足元）と、頭上の「あと N ターン」
+function drawTimedMark(g, o, u, B, time, scale) {
+  const T = B.tile.size;
+  const t = u.timed;
+  const urgent = (t.left ?? 1) <= 1;
+  const beat = 0.5 + 0.5 * Math.sin(time * (urgent ? 7 : 3) + u.id);
+  g.save();
+  // 足元の輪：この範囲にいると、発動したときに当たる
+  g.translate(o.x, o.y - 6);
+  g.scale(1, 0.5);
+  g.setLineDash([10, 8]);
+  g.lineDashOffset = -time * 20;
+  g.strokeStyle = urgent ? `rgba(255, 60, 140, ${(0.6 + 0.35 * beat).toFixed(3)})` : `rgba(255, 150, 210, ${(0.35 + 0.25 * beat).toFixed(3)})`;
+  g.lineWidth = urgent ? 4 : 3;
+  g.beginPath();
+  g.arc(0, 0, (t.radius + 0.5) * T, 0, Math.PI * 2);
+  g.stroke();
+  g.restore();
+  // 頭上の札
+  const cx = o.x;
+  const cy = o.y - B.tile.spriteH - 50 + (o.ly ?? 0) - (u.elite ? 16 : 0) - (u.intent ? 44 : 0) - (u.counterReady ? 26 : 0);
+  g.save();
+  g.translate(cx, cy);
+  g.scale(scale, scale);
+  g.font = `bold 12px ${B.ui.fontFamily}`;
+  const text = `◷ 時限 あと${t.left ?? '?'}ターン`;
+  const w = g.measureText(text).width + 18;
+  g.fillStyle = 'rgba(50, 0, 30, 0.85)';
+  g.strokeStyle = urgent ? '#ff3c8c' : '#ff9fd0';
+  g.lineWidth = 1.6;
+  g.beginPath();
+  g.roundRect(-w / 2, -10, w, 20, 10);
+  g.fill();
+  g.stroke();
+  g.fillStyle = urgent ? '#ffd6ec' : '#ffe9f4';
+  g.fillText(text, 0, 1);
+  g.restore();
+}
+
+// 貸し付け：頭上に「貸し MP N あと N ターン」
+function drawLoanMark(g, o, u, B, scale) {
+  const cy = o.y - B.tile.spriteH - 50 + (o.ly ?? 0) - (u.elite ? 16 : 0) - (u.intent ? 44 : 0) - (u.counterReady ? 26 : 0) - (u.timed ? 26 : 0);
+  g.save();
+  g.translate(o.x, cy);
+  g.scale(scale, scale);
+  g.font = `bold 12px ${B.ui.fontFamily}`;
+  const text = `¥ 貸し MP ${u.loan.amount}　あと${u.loan.left ?? '?'}ターン`;
+  const w = g.measureText(text).width + 18;
+  g.fillStyle = 'rgba(40, 20, 0, 0.85)';
+  g.strokeStyle = (u.loan.left ?? 1) <= 1 ? '#ffb020' : '#ffd36b';
+  g.lineWidth = 1.6;
+  g.beginPath();
+  g.roundRect(-w / 2, -10, w, 20, 10);
+  g.fill();
+  g.stroke();
+  g.fillStyle = '#fff0c8';
+  g.fillText(text, 0, 1);
+  g.restore();
+}
+
 // 誘いの印：敵の目の前のマス。自分から乗ると、強く食らう
 function drawLureMark(g, o, u, it, B, time, scale) {
   const T = B.tile.size;
@@ -86,6 +192,7 @@ function heartPath(g, x, y, s) {
  * @param {number} [scale]
  */
 export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
+  drawCounterMarks(g, view, B, time, scale);
   g.save();
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -106,6 +213,7 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
     if (it.kind === 'comboPartner' || it.kind === 'unite') sub = it.comboName ?? '';
     if (u.sensing) sub = u.sensing === 'pack' ? '♡ 目配せして集まっている' : (sub ? '♡ 焦らしながら ' + sub : '♡ 感じ取って、焦らしている');
     // 受けても果てない技：（焦らし）。果てる技は、そのまま（拘束の予告は変えない）
+    if (it.feint) sub = '……？';   // 偽りの予告：様子見のはずが、何か企んでいる（見破る手がかり）
     const base = it.edge ? `${st.label}（焦らし）` : st.label;
     const text = it.pending ? `${base}（構え）` : base;
     if (it.mark) drawLureMark(g, o, u, it, B, time, scale);

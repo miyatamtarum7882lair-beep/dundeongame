@@ -1,5 +1,7 @@
 // 敵ロスター。固有技が未実装の敵は、既存の共通技を仮に使用する。
 // skills は固有の特殊攻撃、bindSkills は使える拘束技。
+import { REVAMP_ROSTER } from './skillRevamp.js';
+
 export const ATTRS = {
   mouth: { label: '口', color: '#e0314f', icon: '唇' },
   bust: { label: '胸', color: '#ff7bb5', icon: 'ハート' },
@@ -216,6 +218,8 @@ export const ENEMIES = [
     normalSkill: 'nekoPawPunch', bindSkills: ['fluffyBustHold'], skills: ['peaceNyanOffer', 'pounceLick', 'nekoBustSmother'],
     advancedSkill: 'hungryCatFeast', choiceSkill: 'peaceNyanOffer' }
 ];
+// 技の刷新：必殺技は 1 体 2 つ（data/skillRevamp.js）
+for (const e of ENEMIES) if (REVAMP_ROSTER[e.id]) e.skills = [...REVAMP_ROSTER[e.id]];
 // 既存の銀狐メイドさんも、メイド連携に加わる
 for (const e of ENEMIES) if (e.id === 'silverFoxMaid') e.maid = true;
 

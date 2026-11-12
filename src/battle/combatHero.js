@@ -48,7 +48,9 @@ export const heroMethods = {
     const touched = Boolean(touchGear) || (weapon === 'fist' && this.rollTouch(enemy));
     // 冒険者から吸い取った能力：盗賊の身のこなし（ひらりとかわす）・鉄壁（ダメージ半分）
     const dodged = !touched && ((hasAbility(enemy, 'evasive') && Math.random() < B.fallenAbility.evasive.dodge) || this.eliteDodges(enemy));
-    const wall = damageTakenMul(this, enemy);   // エリート・鉄壁・守護など（battle/combatElite.js）
+    // 見せつけ返し：構えている子を正面から叩こうとすると、手が止まる（combatCounter.js）
+    const countered = !touched && !dodged && this.checkCounter(enemy);
+    const wall = damageTakenMul(this, enemy) * this.charmBurnMul(enemy) * (countered ? B.counter.damageMul : 1);   // エリート・鉄壁・守護・目に焼き付いた子など
     const dmg = touched || dodged ? 0 : Math.max(1, Math.round(calcDamage(enemy.maxHp, rate) * this.eco.attackMul() * this.buffs.mult('damage') * wall));   // スキル「集中」
     enemy.hp = Math.max(0, enemy.hp - dmg);
     this.bonds.interrupt(enemy);
@@ -83,6 +85,7 @@ export const heroMethods = {
     if (!touched && !dodged) this.eliteThorns(enemy, d);   // エリートの甘い棘
     if (touched) this.touchCheck(enemy, d, touchGear, true);
     if (enemy.hp <= 0) this.killEnemy(enemy, d + 0.1);
+    else if (countered) this.counterShowOff(enemy, d + 0.1);
   },
 
   // 攻撃できるマス：剣は正面と斜め前の 3 マス、槍はそれに正面 2 マス先、斧はまわり 8 マス、拳は正面の 1 マス

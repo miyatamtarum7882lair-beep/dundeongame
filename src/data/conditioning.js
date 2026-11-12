@@ -398,6 +398,9 @@ export const STATUSES = {
   // 挑発されてイライラしている：避けにくく、吸われやすい。わるい猫コスプレイヤーの「解消」の技で大きく吸われる
   fretful: { name: 'イライラ', color: '#ff5a6e', mult: { evade: 0.6, drainTaken: 1.2 } },
   flowerMark: { name: '後ろ姿の残像', color: '#ff9fc6', condTick: { id: 'sakuraFall', gain: 0.6 } },   // まぶたの裏に焼き付いて、毎ターン後追い癖が溜まる
+  dazzled: { name: '目がくらむ', color: '#fff3c0', mult: { evade: 0.85 } },   // 写真のフラッシュ（ひとなつっこい金髪ギャル）：視界が白くかすむ
+  dreamFog: { name: '夢の霧', color: '#ffb3e0', mult: { evade: 0.85 } },   // 視界を奪う（夢見のお姉さん）：画面が桃色の霧で狭まる
+  charmBurn: { name: '焼き付き', color: '#ff6fb8', mult: { evade: 0.85 } },   // 見せつけ返し：その子への攻撃にためらいが残る（combatCounter.js）
   tripped: { name: '転倒', color: '#ff2f8f', stun: 1, mult: { evade: 0.3 }, graceTurns: 2 },
   // ---- 追加キャラ・第3弾 ----
   bitten: { name: '吸血の印', color: '#d0304a', mult: { drainTaken: 1.15, escapeNeed: 1.1 } },

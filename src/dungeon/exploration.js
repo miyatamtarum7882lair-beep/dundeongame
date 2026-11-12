@@ -1698,6 +1698,14 @@ export class Exploration extends Emitter {
       return;
     }
     if (this.springAmbush(e)) dist = this.enemyDist(e);
+    // 時限の印：発動する番なら、それで終わり
+    if (!boundPhase && this.combat.fireTimed(e)) return;
+    if (!boundPhase && this.combat.collectLoan(e)) return;   // 貸し付けの取り立て
+    // 見せつけ返しを構えている子は、その番は動かない（主人公のほうを向いて待つ）
+    if ((e.counterReady || e.counterSpent) && !boundPhase) {
+      e.setDir?.(this.hero.tx - e.tx, this.hero.ty - e.ty);
+      return;
+    }
     const style = styleCfg(this.B, e);
     // 見えていて近い敵に加え、声を聞きつけた敵と、拘束中に近くにいる敵も、主人公へ向かってくる
     // カモ度「いいカモ」：見えていなくても居場所が分かり、すり寄ってくる
@@ -1719,7 +1727,7 @@ export class Exploration extends Emitter {
 
     if (boundPhase && this.combat.bound) {
       // 拘束中に寄ってくるのは、見えている範囲から少し（joinSightMargin マス）の敵だけ。遠くの敵は気づかない
-      const near = pathDist >= 0 && this.nearSight(e.tx, e.ty, this.B.bound.joinSightMargin ?? 3);
+      const near = pathDist >= 0 && this.nearSight(e.tx, e.ty, (this.B.bound.joinSightMargin ?? 3) + (style?.joinMarginAdd ?? 0));   // 群れたがりは、少し遠くからも加わりに来る
       const boundAware = (near && (seen || e.lured || pathDist <= D.bindAggroRange + (this.B.bound.joinSightMargin ?? 3))) || scented;
       const diagonal = Math.abs(e.tx - this.hero.tx) === 1 && Math.abs(e.ty - this.hero.ty) === 1;
       if (diagonal && this.stepTowardBindPosition(e)) {

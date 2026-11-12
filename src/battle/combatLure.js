@@ -33,6 +33,15 @@ export function isBehindHero(hero, e) {
   return (e.tx - hero.tx) * hero.dir.dx + (e.ty - hero.ty) * hero.dir.dy < 0;
 }
 
+/** 重みつきのくじ（{ id, w } の並び） */
+function pickByWeight(list) {
+  const total = list.reduce((a, x) => a + x.w, 0);
+  if (!(total > 0)) return null;
+  let r = Math.random() * total;
+  for (const x of list) if ((r -= x.w) <= 0) return x;
+  return list[list.length - 1];
+}
+
 export const lureMethods = {
   // その子が、自分から食らいに行かれた回数（種族ごと・ゲームをまたいで残る）
   lureCount(raceId, kind) {
@@ -51,14 +60,13 @@ export const lureMethods = {
     const def = ENEMIES_BY_ID[e.speciesId];
     const ids = [...(def?.skills ?? [])];
     if (e.advancedSkillUnlocked && e.advancedSkill) ids.push(e.advancedSkill);
-    let best = null;
-    for (const id of ids) {
-      if (SKILL_DEFS[id]?.category !== 'special') continue;
+    // 上位技を覚えていれば、それ。ほかは 2 つの必殺技から、強さに応じたくじで（いつも同じ技にならないように）
+    if (e.advancedSkillUnlocked && e.advancedSkill && SKILL_DEFS[e.advancedSkill]?.category === 'special') return e.advancedSkill;
+    const cands = ids.filter((id) => SKILL_DEFS[id]?.category === 'special' && !SKILL_DEFS[id]?.timed).map((id) => {
       const n = B.skills[id] ?? {};
-      const v = (n.mpRate ?? 0) + 2 * (n.expRate ?? 0) + (id === e.advancedSkill ? 0.5 : 0);
-      if (!best || v > best.v) best = { id, v };
-    }
-    return best?.id ?? null;
+      return { id, w: 0.05 + (n.mpRate ?? 0) + 2 * (n.expRate ?? 0) };
+    });
+    return pickByWeight(cands)?.id ?? null;
   },
 
   // 印を置くマス：その子の隣で、主人公が「1歩で」乗れる空きマス（主人公の隣・壁の角は斜めに抜けない）。無ければ null
@@ -103,8 +111,9 @@ export const lureMethods = {
   backSkillOf(e, dist, sees) {
     const { actions } = this.enemyActions(e, dist, sees);
     const usable = actions.filter((a) => a.skillId && a.category !== 'bind' && a.category !== 'move' && a.category !== 'idle');
-    const special = usable.filter((a) => a.category === 'special').sort((a, b) => (this.B.skills[b.skillId]?.mpRate ?? 0) - (this.B.skills[a.skillId]?.mpRate ?? 0))[0];
-    return (special ?? usable[0])?.skillId ?? null;
+    // 使える必殺技から、くじで（いつも同じ技にならないように）
+    const specials = usable.filter((a) => a.category === 'special' && !SKILL_DEFS[a.skillId]?.timed).map((a) => ({ id: a.skillId, w: 0.05 + (this.B.skills[a.skillId]?.mpRate ?? 0) }));
+    return pickByWeight(specials)?.id ?? usable[0]?.skillId ?? null;
   },
 
   // 主人公が向きを変えた（探索から）。お願いされていた子に背中を向けたら、自分から向いたことになる

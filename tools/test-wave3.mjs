@@ -96,12 +96,13 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.ok(combat.bound.surrenderRate >= B.memory.giveUpSurrender);
 }
 
-// ご褒美の罠・過保護の罠：自分から受け入れると、その子が成長する（時間切れは対象外）
+// ご褒美の罠・過保護の罠：技の刷新で選択肢を外したので、当たれば受け入れたときの状態が付く（自分から受け入れて育てる仕組みは無くなった）
 {
   const { combat, enemies, logs } = setup([['sweetCatMaid', 6, 5]]);
-  withRandom(0.99, () => combat.useSkill(enemies[0], 'leaveItToMe', { choiceResolved: true, choiceAnswer: 'accept', choiceDrainMul: 1 }));
+  withRandom(0.99, () => combat.useSkill(enemies[0], 'leaveItToMe', {}));
   finish(combat);
-  assert.ok(logs.some((l) => l.kind === 'acceptGrow'));
+  assert.ok(combat.conditions.has('dependent'), '当たれば依存');
+  assert.ok(!logs.some((l) => l.kind === 'acceptGrow'));
   const t = setup([['littleDevilMaid', 6, 5]]);
   withRandom(0.99, () => t.combat.useSkill(t.enemies[0], 'rewardOffer', { choiceResolved: true, choiceAnswer: 'timeout', choiceDrainMul: 1 }));
   finish(t.combat);

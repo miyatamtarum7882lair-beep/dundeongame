@@ -52,15 +52,28 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.ok(combat.hs.mp < mp0, '発症後は MP が減る');
 }
 
-// カウントダウン：集中して中断できれば、被害は無い
+// カウントダウン（時限の印）：使うと印だけ。数ターン後、近くにいれば発動し、離れていれば外れる
 {
-  const { combat, enemy } = setup('darkSister');
-  const before = { mp: combat.hs.mp, exp: combat.hs.exp, level: combat.hs.level };
-  withRandom(0, () => combat.useSkill(enemy, 'countdown', { choiceResolved: true, choiceAnswer: 'resist' }));
-  assert.equal(combat.director.current.payload.flags.interrupted, true);
+  const { combat, enemy, hero } = setup('darkSister');
+  combat.exp.turnCount = 0;
+  const mp0 = combat.hs.mp;
+  combat.useSkill(enemy, 'countdown', {});
+  assert.ok(enemy.timed, '印が付いた');
+  assert.equal(combat.director.busy(), false, 'その場では当たらない');
+  assert.equal(combat.fireTimed(enemy), false, 'まだ発動しない');
+  combat.exp.turnCount = SKILL_DEFS.countdown.timed.turns;
+  withRandom(0.99, () => assert.equal(combat.fireTimed(enemy), true, '近くにいれば発動'));
   finish(combat);
-  assert.equal(combat.hs.mp, before.mp);
-  assert.equal(combat.hs.level, before.level);
+  assert.ok(combat.hs.mp < mp0, '発動して吸われる');
+  // 離れていれば外れる
+  const u = setup('darkSister');
+  u.combat.exp.turnCount = 0;
+  u.combat.useSkill(u.enemy, 'countdown', {});
+  u.hero.moveTo(u.enemy.tx + 6, u.enemy.ty);
+  u.combat.exp.turnCount = 5;
+  assert.equal(u.combat.fireTimed(u.enemy), false, '離れていれば外れる');
+  assert.equal(u.enemy.timed, null);
+  void hero;
 }
 
 // あまあま祝福：HP は回復するが、偽りの祝福でターンごとに MP が漏れる

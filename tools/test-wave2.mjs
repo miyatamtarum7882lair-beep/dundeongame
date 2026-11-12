@@ -47,12 +47,13 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.equal(combat.bound.binders[0].skillId, 'powerHold');
 }
 
-// どっかーんヒップ：押し飛ばされる
+// どっかーんヒップ：どっしりの子は押し飛ばさない（隣に置いたまま責める。技の刷新）
 {
   const { combat, hero, enemy } = setup('powerBunny');
+  const x = hero.tx;
   withRandom(0.99, () => combat.useSkill(enemy, 'dokkanHip', {}));
   finish(combat);
-  assert.equal(hero.tx, 3, '敵から離れる向きに2マス');
+  assert.equal(hero.tx, x, '押し飛ばされない');
 }
 
 // 魔力漏出 → 定期回収：漏れた分をまとめて吸われる
@@ -67,7 +68,12 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   const leaked = save.currentRun.heroStatus.leaked;
   assert.ok(leaked > 0, '漏れた分が記録される');
   const mp = combat.hs.mp;
-  withRandom(0.99, () => combat.useSkill(enemy, 'periodicCollect', {}));
+  // 定期回収は時限の印：印を付けて、数ターン後に回収
+  combat.exp.turnCount = 0;
+  combat.useSkill(enemy, 'periodicCollect', {});
+  assert.ok(enemy.timed, '回収の印');
+  combat.exp.turnCount = SKILL_DEFS.periodicCollect.timed.turns;
+  withRandom(0.99, () => combat.fireTimed(enemy));
   finish(combat);
   assert.ok(mp - combat.hs.mp >= Math.round(leaked * B.skills.periodicCollect.collectMul), 'まとめて回収される');
   assert.equal(save.currentRun.heroStatus.leaked, 0);

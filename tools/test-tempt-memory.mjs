@@ -1,6 +1,8 @@
 // 迷ったら負け（前置きの間に動けば振り払える）・体が覚える（受け入れた子ほどしつこく、振り払われ続けた子はすねる）
 import assert from 'node:assert/strict';
-import { B } from '../src/data/balance.js';
+import { B as B0 } from '../src/data/balance.js';
+// この確認は、どの子の誘いにも選択肢が出る設定で行う（いまは B.temptation.choiceSkills の技だけ）
+const B = { ...B0, temptation: { ...B0.temptation, choiceSkills: null } };
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { Combat } from '../src/battle/combat.js';

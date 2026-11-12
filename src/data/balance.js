@@ -2,6 +2,7 @@
 // すべての暫定値はここに集約する。コードへ直書きしない。値は読み取り専用。
 import { ENEMIES } from './enemies.js';
 import { ULTIMATE_SKILL_NUMS } from './ultimateSkills.js';
+import { applyPatch, REVAMP_NUM_PATCH, REVAMP_NEW_NUMS } from './skillRevamp.js';
 function deepFreeze(obj) {
   for (const value of Object.values(obj)) {
     if (value && typeof value === 'object') deepFreeze(value);
@@ -89,6 +90,7 @@ export const B = deepFreeze({
     beatSec: 0.2,
     baseWeights: { move: 3, attack: 3, bind: 2, special: 1, idle: 0.6 },   // idle: 何もしない（様子見）
     comboChance: 0.75,         // 連携技を次の行動で使う確率
+    meleeSpecialMul: 2.5,      // 隣でしか使えない必殺技は、隣にいるとき、これだけ選ばれやすい
     idleTalkChance: 0.4,       // 敵が様子見したとき、台詞を言う確率
     drainPerLevel: 0.10,
     // 夢の中の勇者：1 レベルは need + needPerLevel ×（レベル - 1）の経験値（Lv1000 で約 4 万・Lv5000 で約 20 万）。一度に 1 万、2 万と吸われる重さ。
@@ -128,7 +130,8 @@ export const B = deepFreeze({
     abilityPerLevel: 6,
     specialUnlockDrain: 50
   },
-  skills: {
+  // 技の数値。技の刷新（data/skillRevamp.js）の差分を重ねる
+  skills: applyPatch({
     normalAttack: { hpRate: 0.11, range: 1 },
     kissAttack: { hpRate: 0.10, mpRate: 0.05, range: 1 },
     pafuAttack: { hpRate: 0.12, mpRate: 0.04, range: 1 },
@@ -586,8 +589,10 @@ export const B = deepFreeze({
     nekoBustSmother: { mpRate: 0.09, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'preyMarked', mul: 2.2 } },
     hungryCatFeast: { mpRate: 0.26, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'preyMarked', mul: 1.5 } },
     // ---- 最上位技（ultimateSkills.js）----
-    ...ULTIMATE_SKILL_NUMS
-  },
+    ...ULTIMATE_SKILL_NUMS,
+    // ---- 技の刷新で新しく作った技 ----
+    ...REVAMP_NEW_NUMS
+  }, REVAMP_NUM_PATCH),
   // 最上位技：上位技が「改」になり、その子のレベルが minLevel 以上で使ってくる
   ultimate: {
     minLevel: 50,
@@ -1206,8 +1211,21 @@ export const B = deepFreeze({
     uniteSec: 2.6,
     mockRubSec: 1.4
   },
+  // 見せつけ返し（battle/combatCounter.js）：主人公の番の始めに、近く（maxDist 以内）の子が構える（chance × 戦い方の styleMul）。同時に maxReady 人まで
+  //   構えている子を reach マス以内から攻撃すると（背後からは来ない）、威力が damageMul 倍になり、チャームポイントが目に焼き付く（burnTurns ターン）
+  //   焼き付いている間：その子の種族への攻撃 ×burnDamageMul・その子が構えやすい ×burnedMul
+  counter: {
+    enabled: true,
+    chance: 0.28, maxDist: 2, reach: 1, maxReady: 2, cooldownTurns: 5,
+    damageMul: 0.25,
+    burnTurns: 5, burnDamageMul: 0.75, burnedMul: 1.8,
+    burnDelaySec: 1.6,      // 部位のアップが引いてから、画面の端に残像が焼き付くまで
+    mpMul: 1.5,             // 見せつけで抜ける MP（showOff.mpRate に対する倍率）
+    styleMul: { tease: 2.2, tempter: 1.8, shy: 1.3, caster: 1.0, keep: 1.0, pack: 1.0, cling: 0.9, stalker: 0.8, ambush: 0.8, rush: 0.5, tank: 0.5 }
+  },
   showOff: {
-    chance: 0.12,           // 見えている敵が、行動の代わりに見せつけてくる確率
+    proactive: false,       // 自分の番に見せつけてくる（いまは無し。見せつけ返しに変わった）
+    chance: 0.12,           // 見えている敵が、行動の代わりに見せつけてくる確率（proactive のとき）
     maxDist: 6,
     cooldownTurns: 9,       // 同じ子が次に見せつけるまで
     condGain: 1.5,          // その子の蓄積デバフ
@@ -1912,18 +1930,26 @@ export const B = deepFreeze({
   // 強くなった敵の頭上のハート（上位技 2、進化した技 1つにつき 1、敵の成長 levelsPerHeart ごとに 1）
   enemyPower: { advanced: 2, evolvedSkill: 1, levelsPerHeart: 3, max: 5 },
   // 敵の戦い方（data/enemyStyles.js）。weights：行動の重みの倍率（attack・bind・special・idle・move）／tough：受けるダメージの倍率
+  //   強み（battle/skillTypes.js）：bindEscapeMul・bindDrainMul 拘束の脱出に必要な数・吸う量／condMul 技で溜まる蓄積デバフ／rangeAdd 離れて使う技の射程
   enemyStyle: {
-    rush: { weights: { attack: 1.4, bind: 1.3, special: 0.8, idle: 0.3 }, tough: 1.2, extraStepFrom: 3 },
-    keep: { weights: { special: 1.8, bind: 0.6, attack: 0.7 }, retreat: 2.2, holdMoveMul: 0.3 },          // 隣：下がる重み retreat／2 マス先：近づく重み ×holdMoveMul
-    ambush: { triggerDist: 3, pounceBindMul: 4, pounceSteps: 1, weights: { bind: 1.3 } },                // 主人公が triggerDist 以内に来るまで動かない
-    cling: { weights: { bind: 2.0, idle: 0.4 }, aggroAdd: 6 },                                             // 気づく距離 +aggroAdd（見えていなくても）
-    tease: { weights: { idle: 2.2, special: 1.3, attack: 0.7 }, showOffMul: 1.8, driftChance: 0.3 },   // 気づいていても driftChance でふらつく
-    tank: { weights: { attack: 1.5, idle: 0.5 }, tough: 0.65, restEvery: 3 },                              // restEvery 回に 1 回、歩くのを休む
-    caster: { weights: { special: 2.2, bind: 0.5, attack: 0.7 }, tough: 0.9 },
-    pack: { gatherRange: 3, gatherChance: 0.6, allyTough: 0.7 },                                          // 仲間が隣にいると、受けるダメージ ×allyTough
+    rush: { weights: { attack: 1.4, bind: 1.3, special: 0.8, idle: 0.3 }, tough: 1.2, extraStepFrom: 3, primedBindMul: 3 },   // 突進が当たった次の一手は、捕まえにくる
+    keep: { weights: { special: 1.8, bind: 0.6, attack: 0.7 }, retreat: 2.2, holdMoveMul: 0.3, rangeAdd: 1, bindDrainMul: 0.8 },   // 隣：下がる重み retreat／2 マス先：近づく重み ×holdMoveMul
+    ambush: { triggerDist: 3, pounceBindMul: 4, pounceSteps: 1, weights: { bind: 1.3 }, pounceEscapeMul: 1.5 },   // 主人公が triggerDist 以内に来るまで動かない。飛びつきで始まった拘束は抜けにくい
+    cling: { weights: { bind: 2.0, idle: 0.4 }, aggroAdd: 6, recatchTurns: 6, recatchEscapeMul: 1.6 },   // 抜け出されて recatchTurns 以内に捕まえ直すと、追いすがりの拘束
+    tease: { weights: { idle: 2.2, special: 1.3, attack: 0.7 }, showOffMul: 1.8, driftChance: 0.3, burnSkillMul: 1.3 },   // 焼き付いている間は、その子の技 ×burnSkillMul
+    tank: { weights: { attack: 1.5, idle: 0.5 }, tough: 0.65, restEvery: 3, bindEscapeMul: 1.4, bindDrainMul: 1.25 },   // restEvery 回に 1 回、歩くのを休む
+    caster: { weights: { special: 2.2, bind: 0.5, attack: 0.7 }, tough: 0.9, condMul: 1.3 },
+    pack: { gatherRange: 3, gatherChance: 0.6, allyTough: 0.7, joinMarginAdd: 1 },                         // 仲間が隣にいると、受けるダメージ ×allyTough。拘束に加わりに来る距離 +joinMarginAdd
     stalker: { backRange: 3, weights: { bind: 1.2 } },
-    shy: { fleeHp: 0.45, retreat: 4, moveMul: 0.2, weights: { special: 1.4 }, tough: 1.1 },
+    shy: { fleeHp: 0.45, retreat: 4, moveMul: 0.2, weights: { special: 1.4 }, tough: 1.1, farFrom: 3, farMul: 1.3 },   // farFrom マス以上離れて使う技 ×farMul
     tempter: { temptMul: 2.5, showOffMul: 1.6, weights: { special: 1.2 } }
+  },
+  // 技の型（data/skillRevamp.js・battle/skillTypes.js）
+  //   back：背後技（背後から ×backMul・正面から ×frontMul）／deepen：その気が深まるときの、残りターンの上限
+  skillTypes: {
+    back: { backMul: 2, frontMul: 0.6 },
+    deepen: { maxTurns: 8 },
+    fog: { radius: 2.2 }     // 夢の霧：見えている半径（マス）
   },
   climaxSe: { delays: [0, 0.5] },   // 絶頂の音（climaxBurst）を鳴らすタイミング（秒）。重ねて鳴らす
   bgm: { fadeSec: 1.2, synthWhileLoading: false, layerGain: 0.9, layerBpm: 76 },   // BGM の切り替えのフェード（曲は public/assets/bgm/<explore|bound>.ogg など）。layer*：状況で重ねる音
@@ -2018,6 +2044,20 @@ export const B = deepFreeze({
     flash: { localAlpha: 0.35, veilAlpha: 0.08, radiusPx: 150 }
   },
   temptation: {
+    // 選択肢（受け入れる／拒否する）を出す技。戦闘のテンポのため、わざと受けても不自然でない技だけ（見る・聴く・受け止める）。
+    //   ほかの子の誘いの技は、選択肢を出さずに、ふつうの技として当たる（技の刷新で差し替える。docs/skill-revamp-plan.md）
+    choiceSkills: [
+      'mikuBlowKiss',        // ミクちゃん：投げキッス（受け止める）
+      'lookAtMe',            // 控えめアイドル：わたしを見てください（見つめる）
+      'peachBreath',         // 黒髪リボンちゃん：桃色の吐息（吸い込む）
+      'lullaby',             // 夢見のお姉さん：ねんねの子守唄（聴く）
+      'sweetBlessing',       // 天使ちゃん：あまあま祝福（受け取る）
+      'privateDanceOffer',   // ベールの踊り子：踊りを見ていく
+      'sakuraStorm',         // 見返りの妖女：振り向いた後ろ姿を見る
+      'stillWatching',       // むちむち小悪魔：見とれ続ける
+      'lookAwayQ',           // 強引な桃髪メイド：目を逸らすか
+      'frontRowOffer'        // 堕ちた駆け出しアイドル：最前列で見る
+    ],
     warningSec: 3,
     timeoutSec: 6,
     preludeSec: 1.8,          // 技名 → 敵の誘惑を見せてから、選択肢の画面を出すまで

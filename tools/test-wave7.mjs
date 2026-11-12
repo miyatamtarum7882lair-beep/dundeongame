@@ -87,22 +87,18 @@ for (const [id, skillId, status] of [
   assert.equal(s.save.persistent.rp, 100 - loot + Math.round(loot * B.traits.thief.returnMul), '倒して取り返した（多めに）');
 }
 
-// 看護師：MP を回復させてから吸う（選択肢は、受け入れたときだけ回復）
+// 看護師：診察で「診察済み」にして、回復の手当ては「貸し付け」（技の刷新）。回復してくれて、あとで多めに取り立てる
 {
-  const healed = (answer) => {
-    const s = setup([['nurse', 6, 5]]);
-    s.combat.hs.mp = Math.round(s.combat.hs.maxMp * 0.3);
-    withRandom(0.0, () => s.combat.useSkill(s.enemies[0], 'checkupOffer', { choiceResolved: true, choiceAnswer: answer }));
-    finish(s.combat);
-    return s.logs.some((l) => l.kind === 'nurseHeal');
-  };
-  assert.ok(healed('accept'), '診察を受けると、回復する');
-  assert.ok(!healed('resist'), '断れば、回復しない');
   const s = setup([['nurse', 6, 5]]);
+  withRandom(0.99, () => s.combat.useSkill(s.enemies[0], 'checkupOffer', {}));
+  finish(s.combat);
+  assert.ok(s.combat.conditions.has('treated'), '診察済み');
   s.combat.hs.mp = 10;
+  s.combat.exp.turnCount = 0;
   withRandom(0.99, () => s.combat.useSkill(s.enemies[0], 'healingHands', {}));
   finish(s.combat);
   assert.ok(s.combat.hs.mp > 10, '手当てで MP が回復する');
+  assert.ok(s.enemies[0].loan, '貸しが付く');
 }
 
 // 焦らしの名人：いっしょに拘束していると、焦らしが長い・早く濃くなる

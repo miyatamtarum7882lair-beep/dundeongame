@@ -70,6 +70,13 @@ export const choiceMethods = {
   },
 
   /** 誘いの技の重み（enemyActions から）：受け入れた子ほど、しつこく誘ってくる */
+  /** 選択肢を出す技か（B.temptation.choiceSkills に入っている誘いだけ。ほかは、ふつうの技として当たる） */
+  activeChoiceFor(speciesId, skillId) {
+    const list = this.B.temptation.choiceSkills;
+    if (list && !list.includes(skillId)) return null;
+    return choiceFor(speciesId, skillId);
+  },
+
   temptWeightMul(speciesId) {
     const M = this.B.temptation.memory;
     const mem = this.temptMemory(speciesId);
@@ -78,7 +85,7 @@ export const choiceMethods = {
   },
 
   offerChoice(enemy, skillId, continueSkill) {
-    let choice = choiceFor(enemy.speciesId, skillId);
+    let choice = this.activeChoiceFor(enemy.speciesId, skillId);
     if (!choice || this.choice || this.encore || this.inviteSequence || !this.stage.canStart('choice')) return false;
     const M = this.B.temptation.memory;
     const mem = this.temptMemory(enemy.speciesId);

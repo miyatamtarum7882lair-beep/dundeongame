@@ -79,13 +79,20 @@ const use = (s, i, skill, ctx = {}) => { withRandom(0.99, () => s.combat.useSkil
   s.combat.resolveChoice('resist');
   assert.equal(s.save.currentRun.gazeLock, 0, '目を逸らすと戻る');
 }
-// 堕落のお姉さん：甘い取引で回復する代わりに、尻の耐性が永続で下がる
+// 堕落のお姉さん：甘い取引は「貸し付け」。その場で回復してくれて、あとで多めに取り立てられる（技の刷新）
 {
   const s = setup([['corruptionLady', 7, 5]]);
   s.combat.hs.mp = 10;
-  use(s, 0, 'sweetDealOffer', { choiceResolved: true, choiceAnswer: 'accept', choiceDrainMul: 1 });
-  assert.ok(s.combat.hs.mp > 10);
-  assert.ok(s.save.persistent.resistances.hip < 0);
+  s.combat.exp.turnCount = 0;
+  use(s, 0, 'sweetDealOffer');
+  assert.ok(s.combat.hs.mp > 10, 'その場で回復する');
+  const loan = s.enemies[0].loan;
+  assert.ok(loan && loan.amount > 0, '貸しが付いた');
+  s.combat.hs.mp = s.combat.hs.maxMp;
+  s.combat.exp.turnCount = loan.dueTurn;
+  const mp = s.combat.hs.mp;
+  assert.equal(s.combat.collectLoan(s.enemies[0]), true, '取り立てに来る');
+  assert.equal(mp - s.combat.hs.mp, loan.amount, '多めに取り立てられる');
 }
 // 白銀バニー：背後へ回り込み、背面から拘束すると経験値も吸う
 {

@@ -107,7 +107,7 @@ export const enemyMethods = {
     // 見えているところから、チャームポイントを見せつけてくる
     const SO = B.showOff;
     const chain = Math.min(SO.chainMax, this.save.currentRun.inviteChain ?? 0);
-    if (sees && dist <= SO.maxDist && !this.bound && !bindImmediately && this.stage.canStart('showOff') && (e.showOffCooldown ?? -Infinity) <= this.exp.turnCount
+    if (SO.proactive && sees && dist <= SO.maxDist && !this.bound && !bindImmediately && this.stage.canStart('showOff') && (e.showOffCooldown ?? -Infinity) <= this.exp.turnCount
       && this.showOffTurn !== this.exp.turnCount   // 敵の1ターンに、見せつけは1回だけ
       && this.showOffRefusedTurn !== this.exp.turnCount   // 誘いを断ったターンは、もう誘わない
       && (intent ? intent.kind === 'showOff' : (this.showOffPriority || Math.random() < SO.chance * this.tuning().showFreq * this.senseShowOffMul(e) * (1 + SO.chainChancePer * chain) * perkMul(p, e.speciesId, 'showOffEyes') * (this.stage5Of(e.speciesId) ? B.conditioning.stage5.showOffMul : 1)))) {
@@ -129,7 +129,8 @@ export const enemyMethods = {
     // 連携技（しっぽフェイント → ヒップアタックなど）は、次の行動で優先する
     const combo = e.comboNext ? actions.find((a) => a.skillId === e.comboNext) : null;
     e.comboNext = null;
-    const planned = intent?.skillId ? actions.find((x) => x.skillId === intent.skillId)
+    const planned = intent?.feint ? (actions.find((x) => x.skillId === intent.feint) ?? actions.find((x) => x.category === 'idle'))
+      : intent?.skillId ? actions.find((x) => x.skillId === intent.skillId)
       : intent?.kind === 'move' ? (actions.find((x) => x.category === 'move' && !x.retreat === !intent.retreat) ?? actions.find((x) => x.category === 'move'))
         : intent?.kind === 'idle' ? actions.find((x) => x.category === 'idle') : null;
     // 予告した技が届かなくなった（勇者が離れた）：くじを引き直さず、近づく
@@ -137,6 +138,7 @@ export const enemyMethods = {
     const picked = planned
       ?? (combo && Math.random() < B.battle.comboChance ? combo : pickWeighted(applyLearning(actions, ctx, B)));
     e.ambushPounce = false;   // 飛びついた直後の一手は、ここまで
+    e.rushPrimed = false;     // 突進のあとの一手も、ここまで
     if (!picked) return null;
     if (picked.category === 'move') return picked.retreat ? 'retreat' : 'move';
     if (picked.category === 'idle') {
@@ -180,13 +182,15 @@ export const enemyMethods = {
     if (e.advancedSkillUnlocked && e.advancedSkill) skillIds.push(e.advancedSkill);
     const specials = skillIds.filter((id) => {
       const s = SKILL_DEFS[id];
+      if (s?.timed && e.timed) return false;   // 時限の印は、発動するまで重ねない
       const range = this.skillRangeOf(e, id);
       return s?.category === 'special' && dist <= range && (dist <= 1 || sees);
     });
     for (const id of specials) {
       // 受け入れたことのある子は、誘いの技をしつこく使ってくる（体が覚える）
       const tempt = id === def.choiceSkill ? this.temptWeightMul(e.speciesId) : 1;
-      actions.push({ id, category: 'special', skillId: id, weight: (W.special / specials.length) * tempt });
+      const melee = (B.skills[id]?.range ?? 1) <= 1 && dist <= 1 ? B.battle.meleeSpecialMul ?? 1 : 1;
+      actions.push({ id, category: 'special', skillId: id, weight: (W.special / specials.length) * tempt * melee });
     }
     // 最上位技：上位技が「改」になり、レベルが届いた子だけ。使ったあとはしばらく使わない
     const ult = this.ultimateReady(e) ? ULTIMATE_BY_RACE[e.speciesId] : null;
@@ -236,6 +240,7 @@ export const enemyMethods = {
     }
     // その技で MP が尽きるか（果てる）、尽きないか（焦らし）。拘束の予告は、そのまま
     for (const e of this.exp.units) if (e.intent) this.markIntentEdge(e);
+    this.rollCounters();   // 見せつけ返しの構え（combatCounter.js）
     // 組み合わせ技・連携攻撃の相方は「連携待ち」
     for (const e of this.exp.units) {
       if (e.intent?.kind !== 'combo' && e.intent?.kind !== 'unite') continue;
@@ -290,7 +295,8 @@ export const enemyMethods = {
 
   /** 技の射程。遠間の狙い（冒険者から吸い取った能力）があれば、離れて使う技（射程 2 以上）はさらに遠くまで */
   skillRangeOf(e, skillId) {
-    const r = this.B.skills[skillId]?.range ?? 1;
+    const r0 = this.B.skills[skillId]?.range ?? 1;
+    const r = r0 + this.styleRangeAdd(e, r0);   // 間合い取り：離れて使う技の射程が伸びる
     return r >= 2 && hasAbility(e, 'longReach') ? r + this.B.fallenAbility.longReach.rangeAdd : r;
   },
 
@@ -322,13 +328,14 @@ export const enemyMethods = {
     const lure = this.rollLureIntent(e, dist, sees);
     if (lure) return lure;
     // 次の敵ターンに見せつけてくるか
-    if (showFree && sees && dist <= SO.maxDist && (e.showOffCooldown ?? -Infinity) <= this.exp.turnCount + 1
+    if (SO.proactive && showFree && sees && dist <= SO.maxDist && (e.showOffCooldown ?? -Infinity) <= this.exp.turnCount + 1
       && (this.showOffPriority || Math.random() < SO.chance * this.tuning().showFreq * this.senseShowOffMul(e) * (1 + SO.chainChancePer * chain) * perkMul(p, e.speciesId, 'showOffEyes') * (this.stage5Of(e.speciesId) ? B.conditioning.stage5.showOffMul : 1))) {
       return { kind: 'showOff' };
     }
     const { actions, ctx } = this.enemyActions(e, dist, sees);
     const picked = pickWeighted(applyLearning(actions, ctx, B));
     if (!picked) return null;
+    if (picked.skillId && SKILL_DEFS[picked.skillId]?.feint) return { kind: 'idle', feint: picked.skillId };   // 偽りの予告：様子見のふりをして、技を出す
     return { kind: this.intentKind(e, picked), skillId: picked.skillId ?? null, ...(picked.retreat ? { retreat: true } : {}) };
   },
 
@@ -338,7 +345,7 @@ export const enemyMethods = {
     if (picked.category === 'bind') return 'bind';
     if (picked.category === 'attack') return 'attack';
     if (SKILL_DEFS[picked.skillId]?.ultimate) return 'ultimate';
-    if (choiceFor(e.speciesId, picked.skillId)) return 'tempt';
+    if (this.activeChoiceFor(e.speciesId, picked.skillId)) return 'tempt';
     if ((this.B.skills[picked.skillId]?.range ?? 1) > 1) return 'ranged';
     return 'special';
   },
@@ -802,13 +809,14 @@ export const enemyMethods = {
       if (flags.critical) gain *= B.critical.condMul;
       gain *= perkMul(this.p, e.speciesId, 'whisperPoison');
       if (flags.rangedAccept) gain *= B.temptation.rangedAccept.condMul;
+      gain *= this.styleCondMul(e);   // 術師
       this.handleEvents(this.conditions.gain(def.cond.id, gain, {
         floorKey: this.floorKey(),
         voluntary: flags.accepted && !flags.timeout
       }), e, skillId);
     }
     if (def.status && !guarded && Math.random() < (def.status.chance ?? 1)) {
-      this.handleEvents(this.conditions.addStatus(def.status.id, def.status.turns), e, skillId);
+      if (!this.deepenStatus(def)) this.handleEvents(this.conditions.addStatus(def.status.id, def.status.turns), e, skillId);
     }
     if (def.acceptStatus && (flags.accepted || flags.contestLose)) {
       this.handleEvents(this.conditions.addStatus(def.acceptStatus.id, def.acceptStatus.turns), e, skillId);
@@ -836,12 +844,14 @@ export const enemyMethods = {
     // 足元に罠を仕掛ける
     if (def.traps) this.placeTraps(e, def.traps);
     // 突進が当たったら、そのまま抱きついて拘束に入る
-    if (def.chargeBind && !this.bound && !e.bindImmune && this.escapeInvulnTurns <= 0
+    if (def.pull && Math.abs(e.tx - this.exp.hero.tx) + Math.abs(e.ty - this.exp.hero.ty) <= 2) e.rushPrimed = true;   // せっかち：突進のあとは、捕まえにくる
+    if ((def.chargeBind || def.bindAfter) && !this.bound && !e.bindImmune && this.escapeInvulnTurns <= 0
       && Math.abs(e.tx - this.exp.hero.tx) + Math.abs(e.ty - this.exp.hero.ty) === 1) {
       const bindId = ENEMIES_BY_ID[e.speciesId]?.bindSkills?.[0];
       if (bindId) this.startBound(e, bindId, true, { answer: 'charge', drainMul: 1 });
     }
     if (def.maidCall) this.callMaids(e);
+    if (def.healAllies) this.healAlliesBy(e, def.healAllies);   // 祈りで、まわりの仲間を癒やす
     // 印を付けた種族の敵は、どこにいても追ってくる
     if (def.lure && !guarded) {
       for (const u of this.exp.units) if (u.kind === 'enemy' && u.speciesId === e.speciesId) u.lured = true;
@@ -1127,6 +1137,11 @@ export const enemyMethods = {
       })
     )) return;
 
+    // 時限の印：はじめは印だけを付けて、数ターン後に発動（skillTypes.js）
+    if (def.timed && !ctx?.timedFire) {
+      this.armTimed(e, skillId);
+      return;
+    }
     // 選択肢の結果と、演出の条件（台本の when）
     const answer = ctx?.choiceAnswer ?? null;
     const flags = {
@@ -1183,6 +1198,8 @@ export const enemyMethods = {
       && chebyshev(e.tx, e.ty, this.exp.hero.tx, this.exp.hero.ty) > 1);
     // にじり寄る技：主人公の隣まで一気に詰める
     if (def.pull || def.chargeBind) this.pullToward(e, def.chargeBind);
+    if (def.blink && !blocked) this.blinkBehind(e);                     // すり抜け：背中側へ回り込む
+    if (def.pullHero && !blocked) this.pullHeroToward(e, def.pullHero);   // 引き寄せ
     // 最初は無害な技：蓄積デバフが発症するか、技が進化するまでは被害を出さない
     flags.gentle = Boolean(def.gentle && !flags.evolved && !flags.rangedAccept
       && (!def.cond || this.conditions.value(def.cond.id) < B.conditioning.onsetAt));
@@ -1224,12 +1241,16 @@ export const enemyMethods = {
       this.criticalFx(e, skillId);
     }
     mpMul *= weakShareMulFor(p, e.speciesId, attr, B);   // 仲間と教え合った弱点
+    mpMul *= this.skillTypeMul(e, def, flags);   // 背後技・戦い方（恥ずかしがりの遠くから・気まぐれの焼き付き中）
     if (ctx?.lure) {
       mpMul *= ctx.lure === 'finisher' ? B.lure.finisherMul : B.lure.backMul * (this.floorCfg().backPowerMul ?? 1);   // 自分から食らいに行った・背中を向けた（後ろを向いて♡の回廊は、さらに）
       flags.lured = true;
     }
     // 治療と吸精（看護師）：吸う前に、MP を回復させる（選択肢の技は、受け入れたときだけ）
-    if (def.mpHeal && !blocked && (!def.acceptStatus || flags.accepted)) this.mpHealBy(e, def.mpHeal);
+    if (def.mpHeal && !blocked && (!def.acceptStatus || flags.accepted)) {
+      const healed = this.mpHealBy(e, def.mpHeal);
+      if (def.loan && healed > 0) this.openLoan(e, healed, def.loan);   // 貸し付け：あとで取り立てる
+    }
     let stage = normalizeStage(SKILL_STAGES[skillId], def.category, B.stage);
     if (ctx?.preFlashed) stage = { ...stage, flashSec: 0 };
     if (ctx?.finisher) stage = finisherStage(stage, ctx.finisher);   // 必殺技：その子ならではの攻撃回数と間隔

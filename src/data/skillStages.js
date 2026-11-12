@@ -33,6 +33,7 @@ import { WAVE6_STAGES } from './skillStagesWave6.js';
 import { WAVE7_STAGES } from './skillStagesWave7.js';
 import { WAVE8_STAGES } from './skillStagesWave8.js';
 import { ULTIMATE_STAGES } from './ultimateSkills.js';
+import { REVAMP_NEW_STAGES } from './skillRevamp.js';
 
 export const SKILL_STAGES = {
   ...WAVE1_STAGES,
@@ -437,5 +438,7 @@ export const SKILL_STAGES = {
     ]
   },
   // ---- 最上位技（ultimateSkills.js）----
-  ...ULTIMATE_STAGES
+  ...ULTIMATE_STAGES,
+  // ---- 技の刷新で新しく作った技（skillRevamp.js）----
+  ...REVAMP_NEW_STAGES
 };

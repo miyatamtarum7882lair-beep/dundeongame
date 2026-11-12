@@ -497,15 +497,15 @@ export const climaxMethods = {
   },
 
   // チャームポイントを見せつけられる：フラッシュバックの演出。見とれて MP が抜け、その子の蓄積デバフが進む
-  showOff(e, { chained = false } = {}) {
+  showOff(e, { chained = false, counter = false, attr: fixedAttr = null } = {}) {
     const { B, hs } = this;
     const SO = B.showOff;
     const hero = this.exp.hero;
     const attrs = charmAttrsOf(e.speciesId);
-    const attr = attrs[Math.floor(Math.random() * attrs.length)] ?? this.attrOf(e.speciesId);
+    const attr = fixedAttr ?? attrs[Math.floor(Math.random() * attrs.length)] ?? this.attrOf(e.speciesId);
     const label = ATTRS[attr]?.label ?? '';
     const chain = Math.min(SO.chainMax, this.save.currentRun.inviteChain ?? 0);
-    e.showOffCooldown = this.exp.turnCount + Math.max(3, SO.cooldownTurns - SO.chainCooldownPer * chain);
+    e.showOffCooldown = this.exp.turnCount + Math.max(3, (counter ? B.counter.cooldownTurns : SO.cooldownTurns) - SO.chainCooldownPer * chain);
     e.showOffCount = (e.showOffCount ?? 0) + 1;
     this.stage.begin(chained ? 'invite' : 'showOff', { sec: B.showStage.showOffSec });
     if (chained) this.fx({ type: 'callout', x: this.body(hero).x, y: this.head(hero).y - 150, text: '（また、見せつけられて……）', color: '#ff9fd0', size: 16, life: 1.4 });
@@ -525,18 +525,20 @@ export const climaxMethods = {
     this.fx({ type: 'ring', x: eb.x, y: yOf[attr] ?? eb.y, r: 44, color: th.main, width: 5, alpha: 0.85, life: 0.6 });
     this.fx({ type: 'swirl', x: eb.x, y: yOf[attr] ?? eb.y, shapes: ['heart', 'heartLine'], colors: [th.main, th.glow, '#ffd6ec'], count: 18, r0: 80, r1: 6, turns: 1.2, life: 0.8, size: [5, 9], glow: true });
     this.fx({ type: 'flow', delay: 0.3, from: { x: eb.x, y: yOf[attr] ?? eb.y }, to: { x: hb.x, y: hy + 4 }, shapes: ['heart', 'heartLine'], colors: [th.main, '#ffd6ec'], count: 14, size: [4, 8], life: 0.7, glow: true });
-    this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hy - 90, text: `（${e.name}の${label}から、目が離せない……♡）`, color: th.main, size: 22, life: 1.8, rise: 10 });
-    this.emit('se', { id: 'temptPrelude', tx: e.tx, ty: e.ty, gain: 0.8, params: { variant: `${e.speciesId}:showOff` } });
-    this.later(0.3, () => this.speak(e, SHOW_OFF_LINES[attr]?.[Math.floor(Math.random() * 3)] ?? 'ほら、見て♡'));
+    if (!counter) {
+      this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hy - 90, text: `（${e.name}の${label}から、目が離せない……♡）`, color: th.main, size: 22, life: 1.8, rise: 10 });
+      this.emit('se', { id: 'temptPrelude', tx: e.tx, ty: e.ty, gain: 0.8, params: { variant: `${e.speciesId}:showOff` } });
+      this.later(0.3, () => this.speak(e, SHOW_OFF_LINES[attr]?.[Math.floor(Math.random() * 3)] ?? 'ほら、見て♡'));
+    }
     // 効果
-    const mp = Math.min(this.mpRoom(), Math.round(B.battle.mpDrainBase * SO.mpRate * cm * perkMul(this.p, e.speciesId, 'showOffDrain') * lvMul(e.level, B)));
+    const mp = Math.min(this.mpRoom(), Math.round(B.battle.mpDrainBase * SO.mpRate * cm * (counter ? B.counter.mpMul : 1) * perkMul(this.p, e.speciesId, 'showOffDrain') * lvMul(e.level, B)));
     hs.mp -= mp;
     if (mp > 0) this.fx({ type: 'damage', delay: 0.5, x: hb.x, y: hy - 30, text: `MP -${mp}`, style: 'mp', big: crit });
     if (crit) this.criticalFx(e, 'sexyPose');
     const condId = conditionOfRace(e.speciesId);
     if (condId) this.handleEvents(this.conditions.gain(condId, SO.condGain * cm, { floorKey: this.floorKey() }), e, null);
     this.handleEvents(this.conditions.addStatus('gazeLocked', SO.gazeTurns + perkStep(this.p, e.speciesId, 'gazeChain')), e, null);
-    this.emit('log', 'showOff', { name: e.name, attr: label });
+    if (!counter) this.emit('log', 'showOff', { name: e.name, attr: label });
     // 「触って？」の誘い：その子の一枚絵が浮かび、見せつけた部位が手招きする
     this.emit('showOffInvite', { unit: e, attr, sec: (SO.inviteSec + SO.chainSecPer * chain) * perkMul(this.p, e.speciesId, 'beckonHands') });
     // 見とれて、一歩近づいてしまう
