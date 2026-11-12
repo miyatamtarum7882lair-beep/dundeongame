@@ -46,7 +46,8 @@ for (const row of extra) {
   assert.deepEqual(new Set(enemy.sourceAttrs ?? [enemy.attr]), new Set(row.attrs), `${row.id}: 部位`);
   rosterCsv.push({ id: row.id, name: row.name, rank: row.rank, attr: null });
 }
-assert.deepEqual(new Set(B.dungeon.enemySpecies), new Set(ENEMIES.map((enemy) => enemy.id)));
+// 堕ちた冒険者（npcOnly）は、ふだんは出ない
+assert.deepEqual(new Set(B.dungeon.enemySpecies), new Set(ENEMIES.filter((enemy) => !enemy.npcOnly).map((enemy) => enemy.id)));
 for (const row of rosterCsv) {
   const enemy = ENEMIES_BY_ID[row.id];
   assert.ok(enemy, `${row.id}: ロスターにいない`);

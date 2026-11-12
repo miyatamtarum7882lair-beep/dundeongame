@@ -125,8 +125,9 @@ const use = (s, i, skill, ctx = {}) => { withRandom(0.99, () => s.combat.useSkil
     for (const sp of generateFloor(seed * 7919, 1 + (seed % 3), B).enemySpawns) count[sp.species] = (count[sp.species] ?? 0) + 1;
   }
   const values = Object.values(count);
-  const mean = values.reduce((x, y) => x + y, 0) / ENEMIES.length;
-  assert.equal(values.length, ENEMIES.length, 'すべての子が出る');
+  const spawnable = ENEMIES.filter((e) => !e.npcOnly).length;   // 堕ちた冒険者は、ふだんは出ない
+  const mean = values.reduce((x, y) => x + y, 0) / spawnable;
+  assert.equal(values.length, spawnable, 'すべての子が出る');
   assert.ok(values.every((v) => v > mean * 0.5 && v < mean * 1.6), '偏りが無い');
   // 設定で 0 にした子は出ない・多くした子はよく出る
   const w = { kitten: 0, mikuGirl: 10 };

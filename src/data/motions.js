@@ -75,8 +75,31 @@ export const CHARACTER_MOTIONS = {
            'skill_blowKiss', 'skill_pinkBreath', 'skill_sexyPose',
            'beg', 'bind_down', 'bind_side'],
   dancer: ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit', 'skill_sexyPose',
-           'beg', 'bind_down', 'bind_side']
+           'beg', 'bind_down', 'bind_side'],
 };
+
+// 冒険者（味方の NPC。data/adventurers.js）。男は捕まって吸われる姿（bound）と、吸い尽くされた姿（down）まで。
+// 女の子は、堕ちると敵になるので、敵の技・拘束の姿も描いてある
+const NPC_MAN_MOTIONS = ['idle', 'walk_down', 'walk_up', 'walk_side', 'attack_down', 'attack_side', 'hit', 'trance', 'bound', 'down'];
+const NPC_GIRL_MOTIONS = ['idle', 'walk_down', 'walk_up', 'walk_side', 'attack_down', 'attack_side', 'hit',
+                          'skill_blowKiss', 'skill_pinkBreath', 'skill_sexyPose', 'beg', 'bind_down', 'bind_side'];
+
+// 絵の置き場所が work/<キャラID>/ でないキャラ（work/ からの相対パス）
+export const SPRITE_SOURCES = {
+  npcMartialArtist: 'npcMan/01_martial_artist',
+  npcCleric: 'npcMan/02_cleric',
+  npcWarrior: 'npcMan/03_warrior',
+  npcThief: 'npcMan/04_thief',
+  npcNoble: 'npcMan/05_noble',
+  npcPerformer: 'npcMan/06_traveling_performer',
+  npcTank: 'npcMan/07_tank',
+  npcArcher: 'npcMan/08_archer',
+  npcScholar: 'npcMan/09_scholar',
+  angelSister: 'npcGirl/angel_Sister',
+  indigoIdol: 'npcGirl/indigo_Idol',
+  pinkCat: 'npcGirl/pink_Cat'
+};
+for (const id of Object.keys(SPRITE_SOURCES)) CHARACTER_MOTIONS[id] = id.startsWith('npc') ? NPC_MAN_MOTIONS : NPC_GIRL_MOTIONS;
 
 export const DEFAULT_MOTIONS = ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit',
                                 'skill_blowKiss', 'skill_pinkBreath', 'skill_sexyPose',

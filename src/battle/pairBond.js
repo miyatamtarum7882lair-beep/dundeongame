@@ -153,7 +153,7 @@ export class PairBonds {
 
   eligible(u) {
     const c = this.combat;
-    if (u.kind !== 'enemy' || u.hp <= 0 || u.bonding || u.stunTurns > 0 || u.pendingSkill) return false;
+    if (u.kind !== 'enemy' || u.hp <= 0 || u.bonding || u.stunTurns > 0 || u.pendingSkill || u.npcHold) return false;   // 冒険者を吸っている子は、こすり合わせない
     if (c.bound?.binders.some((b) => b.unit === u)) return false;
     const hero = c.exp.hero;
     const d = chebyshev(u.tx, u.ty, hero.tx, hero.ty);

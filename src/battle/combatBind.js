@@ -111,6 +111,7 @@ export const bindMethods = {
     const bound = this.bound;
     if (!bound || bound.binders.length >= this.B.bound.maxBinders) return false;
     if (bound.binders.some((b) => b.unit === e)) return false;
+    if (e.npcHold) return false;   // 冒険者を吸っている子は、そちらをやめない
     const skill = SKILL_DEFS[skillId];
     const ratio = bound.requiredClicks ? bound.escapeProgress / bound.requiredClicks : 0;
     const attr = attrOverride ?? skill.attr ?? this.attrOf(e.speciesId);
@@ -494,8 +495,10 @@ export const bindMethods = {
     return true;
   },
 
-  gainDrainExperience(enemy, amount, { shared = false } = {}) {
-    if (this.exhausted && !this.defeated && enemy) this.exhaustDefeat(enemy);
+  // npc：冒険者から吸った分（主人公の敗北にはつながらない）
+  // shown：ポップアップに見せる量（主人公の経験値の単位。冒険者から吸った分など、育つ量と見せる量が違うとき）
+  gainDrainExperience(enemy, amount, { shared = false, npc = false, shown = null } = {}) {
+    if (this.exhausted && !this.defeated && enemy && !npc) this.exhaustDefeat(enemy);
     if (!(amount > 0)) return;
     if (!shared) this.fireDrainDebuffs(enemy);   // 吸われた瞬間：その子の永続デバフが光る
     // この拘束で、それぞれの子が吸い取った量（おかわりの誘いで見せびらかす）
@@ -512,7 +515,7 @@ export const bindMethods = {
     }
     const absorbedExp = amount * (this.B.enemy.absorbExpMultiplier ?? 1) * perkMul(this.p, enemy.speciesId, 'greedyGrowth');
     enemy.exp += absorbedExp;
-    this.emit('enemyExperience', { enemy, amount: absorbedExp, shown: absorbedExp * expScale(this.hs.level, this.B) });
+    this.emit('enemyExperience', { enemy, amount: absorbedExp, shown: shown ?? absorbedExp * this.stackedFallMul() });
     // 一気に何レベルも上がっても、演出とログは1回にまとめる
     let gained = 0;
     const raceId = enemy.speciesId;

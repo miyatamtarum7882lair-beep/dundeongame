@@ -65,7 +65,11 @@ export const ENEMY_THEMES = {
   nurse: { main: '#ff8fc4', sub: '#4fd0e0', glow: '#f0fffe', accent: '#ffffff' },
   latexGal: { main: '#ff6f9f', sub: '#b0203a', glow: '#fff0f2', accent: '#2a1414' },
   bedroomDevil: { main: '#ff8fb8', sub: '#c0405a', glow: '#fff2f6', accent: '#5a2a3a' },
-  roseMaid: { main: '#ff5f8f', sub: '#d0203a', glow: '#fff0f2', accent: '#1a1018' }
+  roseMaid: { main: '#ff5f8f', sub: '#d0203a', glow: '#fff0f2', accent: '#1a1018' },
+  // 堕ちた冒険者
+  angelSister: { main: '#ff9fd0', sub: '#2a3a6a', glow: '#fff6e0', accent: '#e8c36a' },
+  indigoIdol: { main: '#ff7ac8', sub: '#5a4fd0', glow: '#f0eeff', accent: '#2a2440' },
+  pinkCat: { main: '#ff4fa3', sub: '#3a3050', glow: '#ffe3f2', accent: '#c0207a' }
 };
 
 const DEFAULT_THEME = { main: '#ff7ac0', sub: '#d17aff', glow: '#ffe3f2', accent: '#ff3d8b' };

@@ -28,6 +28,7 @@ import { powerMulFor, resistBonusMulFor, onLand, apprenticeFumble } from './enem
 import { drainTakenMul } from './heroBonus.js';
 import { attackTag, bindTag } from './combatShared.js';
 import { finisherStage } from '../data/finisherStyles.js';
+import { hasAbility } from './combatAdventurer.js';
 
 export const enemyMethods = {
   // ---- 敵の行動 ----
@@ -48,7 +49,7 @@ export const enemyMethods = {
     if (e.pendingSkill) {
       const pending = e.pendingSkill;
       e.pendingSkill = null;
-      const range = B.skills[pending.skillId]?.range ?? 1;
+      const range = this.skillRangeOf(e, pending.skillId);
       if (dist > range || (pending.category === 'bind' && dist > 1)) return 'move';
       if (pending.category === 'bind') this.startBound(e, pending.skillId, pending.ctx?.preFlashed);
       else this.useSkill(e, pending.skillId, pending.ctx);
@@ -131,7 +132,7 @@ export const enemyMethods = {
       : intent?.kind === 'move' ? actions.find((x) => x.category === 'move')
         : intent?.kind === 'idle' ? actions.find((x) => x.category === 'idle') : null;
     // 予告した技が届かなくなった（勇者が離れた）：くじを引き直さず、近づく
-    if (intent?.skillId && !planned && dist > (B.skills[intent.skillId]?.range ?? 1)) return 'move';
+    if (intent?.skillId && !planned && dist > this.skillRangeOf(e, intent.skillId)) return 'move';
     const picked = planned
       ?? (combo && Math.random() < B.battle.comboChance ? combo : pickWeighted(applyLearning(actions, ctx, B)));
     if (!picked) return null;
@@ -177,7 +178,7 @@ export const enemyMethods = {
     if (e.advancedSkillUnlocked && e.advancedSkill) skillIds.push(e.advancedSkill);
     const specials = skillIds.filter((id) => {
       const s = SKILL_DEFS[id];
-      const range = B.skills[id]?.range ?? 1;
+      const range = this.skillRangeOf(e, id);
       return s?.category === 'special' && dist <= range && (dist <= 1 || sees);
     });
     for (const id of specials) {
@@ -214,6 +215,13 @@ export const enemyMethods = {
       if (this.bound || this.defeated || e.hp <= 0 || e.bonding || !this.exp.map.isVisible(e.tx, e.ty)) continue;
       if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > B.intent.maxDist) continue;
       if (plan.partners.has(e.id)) continue;   // ほかの子の連携に入っている（あとで「連携待ち」）
+      // 冒険者を狙う（吸っている最中なら、吸い続ける）。構えている技があれば、そちらが先
+      const prey = e.pendingSkill ? null : this.adventurerTargetOf(e);
+      e.npcTarget = prey;   // 冒険者を狙っている（捕まったら、ターンを待たずに群がる）
+      if (prey) {
+        e.intent = { kind: e.npcHold === prey ? 'npcDrain' : 'npcHunt', advId: prey.id };
+        continue;
+      }
       // 構えている技があれば、それが次の行動
       const pend = e.pendingSkill;
       e.intent = pend ? { kind: this.intentKind(e, { category: pend.category, skillId: pend.skillId }), skillId: pend.skillId, pending: true } : this.rollIntent(e, plan);
@@ -223,6 +231,8 @@ export const enemyMethods = {
         plan.partners.add(e.intent.partnerId);
       }
     }
+    // その技で MP が尽きるか（果てる）、尽きないか（焦らし）。拘束の予告は、そのまま
+    for (const e of this.exp.units) if (e.intent) this.markIntentEdge(e);
     // 組み合わせ技・連携攻撃の相方は「連携待ち」
     for (const e of this.exp.units) {
       if (e.intent?.kind !== 'combo' && e.intent?.kind !== 'unite') continue;
@@ -230,6 +240,28 @@ export const enemyMethods = {
       // 技を構えている相方は、そちらが先（予告は構えのまま）
       if (p && !p.pendingSkill) p.intent = { kind: 'comboPartner', partnerId: e.id, comboName: e.intent.comboName };
     }
+  },
+
+  /** その技で、勇者の MP がいくら減りそうか（見積もり。技の MP・HP の割合 × 敵のレベル × 吸われやすさ） */
+  estimateSkillMp(e, skillId) {
+    const { B } = this;
+    const n = B.skills[skillId] ?? {};
+    const base = (n.mpRate ?? 0) + (n.hpRate ?? 0) * B.battle.hpToMpRate;
+    return Math.round(B.battle.mpDrainBase * base * lvMul(e.level, B) * perkMul(this.p, e.speciesId, 'manaHunger') * drainTakenMul(this.save, B));
+  },
+
+  /** 予告の印：技で果てない（MP が尽きない）なら、焦らし（intent.edge） */
+  markIntentEdge(e) {
+    const it = e.intent;
+    if (!it?.skillId || !['special', 'tempt', 'ranged', 'ultimate', 'finisher', 'backTease'].includes(it.kind)) return;
+    const mp = this.estimateSkillMp(e, it.skillId);
+    it.edge = this.hs.mp - mp > this.mpFloor();   // 受けても MP が残る：果てない（焦らされるだけ）
+  },
+
+  /** 技の射程。遠間の狙い（冒険者から吸い取った能力）があれば、離れて使う技（射程 2 以上）はさらに遠くまで */
+  skillRangeOf(e, skillId) {
+    const r = this.B.skills[skillId]?.range ?? 1;
+    return r >= 2 && hasAbility(e, 'longReach') ? r + this.B.fallenAbility.longReach.rangeAdd : r;
   },
 
   clearIntents() {
@@ -285,7 +317,7 @@ export const enemyMethods = {
   mockRubReady(e, dist, sees) {
     const { B, p } = this;
     const MK = B.mockRub;
-    if (!sees || dist > MK.maxDist || this.bound || e.bonding || this.bonds.active.length >= B.pairBond.maxActive) return false;
+    if (!sees || dist > MK.maxDist || this.bound || e.bonding || e.npcHold || this.bonds.active.length >= B.pairBond.maxActive) return false;
     return markTier(getMarkScore(p, e.speciesId), B) !== 'stranger'
       || (p.debuffs.loseHabit.byRace[e.speciesId] ?? 0) > 0
       || (p.stats.defeatCount ?? 0) >= MK.defeatsToMock
@@ -294,7 +326,8 @@ export const enemyMethods = {
 
   // こすり合わせる相方：隣の子。2 マス先の子なら、隣まで呼び寄せる（pull: true のとき動かす）
   mockRubPartner(e, pull) {
-    const ok = (u) => u !== e && u.kind === 'enemy' && !u.bonding && u.hp > 0 && this.exp.map.isVisible(u.tx, u.ty)
+    // 冒険者を吸っている子は、呼び寄せない（吸うのをやめない）
+    const ok = (u) => u !== e && u.kind === 'enemy' && !u.bonding && !u.npcHold && u.hp > 0 && this.exp.map.isVisible(u.tx, u.ty)
       && !this.bound?.binders.some((b) => b.unit === u) && !(e.bondDoneWith ?? []).includes(u.id);
     const near = this.exp.units.find((u) => ok(u) && chebyshev(u.tx, u.ty, e.tx, e.ty) === 1);
     if (near) return near;

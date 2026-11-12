@@ -61,5 +61,8 @@ export const SOFTNESS = {
   nurse: { bust: 95, hand: 84 },   // 片目隠れの看護師
   latexGal: { hip: 98 },   // エナメルの銀髪ギャル
   bedroomDevil: { bust: 92, hand: 78 },   // 見習いサキュバス
-  roseMaid: { bust: 90, mouth: 88 }    // 薔薇のゴスロリメイド
+  roseMaid: { bust: 90, mouth: 88 },   // 薔薇のゴスロリメイド
+  angelSister: { bust: 88, hand: 80 },   // 堕ちた見習いシスター
+  indigoIdol: { foot: 92, bust: 86 },   // 堕ちた駆け出しアイドル
+  pinkCat: { bust: 94, mouth: 80 }   // 堕ちた猫耳の冒険者
 };

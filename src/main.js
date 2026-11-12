@@ -54,6 +54,10 @@ import { InputGate } from './core/inputGate.js';
 import { FlashbackFx } from './ui/flashbackFx.js';
 import { buildCharmCanvas } from './ui/charmCanvas.js';
 import { drawEnemyLabels } from './ui/enemyLabels.js';
+import { drawAdventurerLabels } from './ui/adventurerLabels.js';
+import { NpcBindView } from './ui/npcBindView.js';
+import { ADVENTURERS } from './data/adventurers.js';
+import { getSpriteSheet } from './ui/spriteSheet.js';
 import { drawPartyPanel } from './ui/partyPanel.js';
 import { DensityGauge } from './ui/densityGauge.js';
 import { STAGES, stageOf } from './data/stages.js';
@@ -98,7 +102,7 @@ const debugHud = new DebugHud();
 const exploration = new Exploration(B, save);
 const dungeonView = new DungeonView(B);
 // 全キャラのドット絵を読み込む（読んでいないキャラは色の四角で仮表示される）
-dungeonView.preload(['hero', 'priest', 'gyousyoumaid', ...ENEMIES.map((enemy) => enemy.id)]);
+dungeonView.preload(['hero', 'priest', 'gyousyoumaid', ...ENEMIES.map((enemy) => enemy.id), ...ADVENTURERS.map((a) => a.id)]);
 
 // ---- 演出 ----
 initPortraitLoader(B);
@@ -211,7 +215,7 @@ function updateGazeAndTouch(dt) {
     const fill = bound.selfLocked ? 1 : Math.min(1, (bound.holdSec ?? 0) / B.selfPress.lockSec);
     heartCursor.update(clock.realDtSec, { big: true, fill });
   } else {
-    heartCursor.update(clock.realDtSec, { big: Boolean(charmTouch.hover || boundCharm.hover?.touchable || (!combat.bound && pairView.hitAt(input.pointer.x, input.pointer.y))) });
+    heartCursor.update(clock.realDtSec, { big: Boolean(charmTouch.hover || boundCharm.hover?.touchable || (!combat.bound && (pairView.hitAt(input.pointer.x, input.pointer.y) || npcView.hitAt(input.pointer.x, input.pointer.y)))) });
   }
 }
 
@@ -394,6 +398,21 @@ const pairView = new PairBondView({
   durationSec: B.pairBond.durationSec,
   cfg: B.pairBond.view
 });
+// 冒険者が吸われている様子（吸っている子のチャームポイントの一枚絵）。カーソルを合わせ続けると、見入ってしまう
+const npcView = new NpcBindView({
+  loadPortrait: loadEnemyPortrait,
+  getPoints: (speciesId, attr) => getCharmPointsForAttr(save.persistent, speciesId, attr, B.charm),   // 拘束と同じチャームポイント
+  getCharmCfg: () => charmCfg,
+  fontFamily: B.ui.fontFamily
+});
+function shownNpcBinds() {
+  if (titleActive) return [];
+  return combat.adventurers().filter((a) => a.adv.binders.length && !(a.adv.down > 0) && exploration.map.isVisible(a.tx, a.ty));
+}
+// 捕まっている冒険者の頭の上（冒険者が吸われているように見せる。冒険者の向きには左右されない）
+function npcAnchor(a) {
+  return battleFx.toScreen(combat.body(a).x, combat.head(a).y - 118);   // 隣の子の名前・予告より上
+}
 // 見えている組すべて（それぞれ、その二人の頭上に出す。拘束中も出す）
 function shownPairs() {
   if (titleActive) return [];
@@ -477,8 +496,23 @@ combat.on('enemyChoiceStart', (info) => {
   enemyChoiceView.show(info);
 });
 combat.on('enemyChoiceEnd', () => enemyChoiceView.clear());
+// 絵が無いモーションは、近い絵で代わりに見せる（冒険者の女の子は、捕まった姿・倒れた姿を、命乞いの姿で）
+const ANIM_FALLBACK = { bound: ['beg', 'hit'], down: ['beg', 'hit'], trance: ['idle'] };
+const LOOP_TAGS = new Set(['bound', 'bind_down', 'bind_side', 'down']);
 combat.on('anim', ({ unit, tag, delay = 0 }) =>
-  later(delay, () => dungeonView.viewFor(unit).play(tag, { once: !['bound', 'bind_down', 'bind_side'].includes(tag) }))
+  later(delay, () => {
+    const view = dungeonView.viewFor(unit);
+    if (tag === 'stop') {   // 続けていたモーション（拘束の姿など）をやめる
+      view.action = null;
+      return;
+    }
+    const tags = getSpriteSheet(unit.spriteId)?.meta.tags;
+    const shown = tags && !tags[tag] ? (ANIM_FALLBACK[tag] ?? []).find((t) => tags[t]) ?? tag : tag;
+    // 拘束の姿は続ける（代わりの絵でも）。倒れた姿を続けるのは、冒険者だけ（主人公の敗北の姿は、今までどおり）
+    const loop = LOOP_TAGS.has(tag) && (tag !== 'down' || unit.kind === 'adventurer');
+    view.play(shown, { once: !loop });
+    if (loop && view.action) view.action.loop = true;
+  })
 );
 combat.on('se', ({ id, tx, ty, delay = 0, behind = false, gain = 1, ally = false, params = {}, exact = false, clear = false }) =>
   later(delay, () => {
@@ -647,10 +681,11 @@ combat.on('drainPulse', ({ strength = 1, delay = 0 }) =>
 const pendingExpPopups = new Map();
 // 大きさの基準：主人公が次のレベルに上がるのに必要な経験値 × bigRatio で最大
 function expPopupRef() {
-  return Math.max(1, (B.battle.exp.ref ?? expNeeded(combat.hs.level, B)) * B.expPopup.bigRatio * expScale(combat.hs.level, B));
+  return Math.max(1, (B.battle.exp.ref ?? expNeeded(combat.hs.level, B)) * B.expPopup.bigRatio * combat.stackedFallMul());
 }
 combat.on('enemyExperience', ({ enemy, amount: units, shown }) => {
   const amount = Math.round(shown ?? units);   // 見せるのは、主人公が失ったのと同じ本物の単位
+  if (!(amount > 0)) return;   // 見せない分（見入っている間の MP など）
   const cur = pendingExpPopups.get(enemy);
   if (cur) {
     cur.amount += amount;
@@ -679,7 +714,7 @@ combat.on('heroExpDrained', (info) => {
   // 経験値を吸われるたびに「ぐにっ、ぐにっ」
   if (performance.now() / 1000 - lastSquishSe >= B.audio.squishIntervalSec) {
     lastSquishSe = performance.now() / 1000;
-    audio.playSE('expSquish', { gain: 0.8 + 0.2 * Math.min(1, info.amount / Math.max(1, B.battle.expDrainBase * 0.2 * expScale(combat.hs.level, B))), params: info.soft != null ? { soft: info.soft } : {} });
+    audio.playSE('expSquish', { gain: 0.8 + 0.2 * Math.min(1, info.amount / Math.max(1, B.battle.expDrainBase * 0.2 * combat.stackedFallMul())), params: info.soft != null ? { soft: info.soft } : {} });
   }
   if (info.levelsLost > 0) {
     audio.playSE('levelDown');
@@ -948,13 +983,14 @@ function showRunSkillOffer() {
   const offer = save.currentRun.runSkillOffer;
   if (runSkillView || !offer?.length) return;
   clock.pause('runSkill');
-  audio.playSE('skillEvolve');
+  audio.playSE('skillBuff');   // バフがかかったような音
   runSkillView = openRunSkillView({
     B, options: offer, kills: save.currentRun.kills ?? 0, have: save.currentRun.runSkills ?? {}, title: save.currentRun.runSkillOfferTitle ?? null,
     onChoose: (id) => {
       runSkillView = null;
       save.currentRun.runSkillOfferTitle = null;
       combat.chooseRunSkill(id);
+      if (id) audio.playSE('buffGain');
       clock.resume('runSkill');
       scheduleSave(save);
     }
@@ -965,6 +1001,16 @@ exploration.on('floorStart', () => later(1.2, () => showRunSkillOffer()));   // 
 exploration.on('nothing', () => {
   floatLog.push({ text: 'ここには何もない', color: 'white', mark: '◇', key: 'nothing' });
 });
+// 通常デバフ（一時的な状態異常・蓄積デバフのゲージ・凝縮・余韻・行動不能）を、すべて消す。ダンジョンに入るとき（永続デバフは残る）
+function clearNormalDebuffs() {
+  combat.conditions.reset();
+  save.currentRun.condenseBy = null;
+  save.currentRun.afterglowTurns = 0;
+  combat.climax.restore({ afterglowTurns: 0 });
+  combat.stunTurns = 0;
+  combat.escapeInvulnTurns = 0;
+  exploration.refresh();
+}
 // 拠点へ戻る（ダンジョンの途中で撤退）
 function retreatToBase() {
   if (titleActive || save.sandboxBackup) return '回想の最中は戻れない';
@@ -1131,12 +1177,6 @@ function showBaseCamp() {
       save.currentRun.floor = 1;   // ダンジョンは毎回 1 階から
       // 夢魔の夢：入るたびに、勇者は同じレベル（勇者の力の解放で上がる）・素の剣から
       freshDreamHero(save);
-      // 通常デバフ（一時的な状態異常・蓄積デバフのゲージ・凝縮・余韻）は、入るたびに消える（永続デバフは残る）
-      combat.conditions.reset();
-      save.currentRun.condenseBy = null;
-      save.currentRun.afterglowTurns = 0;
-      combat.climax.restore({ afterglowTurns: 0 });
-      combat.stunTurns = 0;
       save.currentRun.gold = 0;   // 所持金は 0 から（床に落ちているのを拾う）
       combat.eco.applyBaseStats();   // 拠点で強化した最大MP・最大HP
       // ダンジョンに入るときは、HP と MP を全回復
@@ -1144,9 +1184,15 @@ function showBaseCamp() {
       save.currentRun.hero.mp = save.currentRun.hero.maxMp;
       // その冒険だけの技能は、入るたびに最初から。入ったときのレベルを覚える（技能「取り戻す」）
       const h0 = save.currentRun.hero;
+      // その冒険だけのもの（技能・スキルの枠とクールダウン・寄り道・誘いの記憶）は、入るたびに最初から。スキルは入ったあとで、また 1 つ手に入る
       save.currentRun.kills = 0;
       save.currentRun.runSkills = {};
       save.currentRun.runSkillOffer = null;
+      save.currentRun.runSkillOfferTitle = null;
+      save.currentRun.skillSlots = [];
+      save.currentRun.skillCd = {};
+      save.currentRun.detour = null;
+      save.currentRun.temptMemory = {};
       save.currentRun.entryHero = { level: h0.level, exp: h0.exp, hpLevel: h0.hpLevel, maxHp: h0.maxHp, maxMp: h0.maxMp - (h0.tempMaxMp ?? 0) };
       // 堕ち度の恩恵「堕落の祝福」：入るたびに、アイテムを1つ
       if (hasBlessing(save.persistent, 'fallenGrace')) {
@@ -1156,9 +1202,13 @@ function showBaseCamp() {
         floatLog.push({ text: `堕落の祝福：${ITEMS[id].name}をもらった`, importance: 'major', color: '#ff4fa3' });
       }
       exploration.startFloor(1);
-      later(1.4, () => { combat.grantEntrySkill(); scheduleSave(save); });   // 入るとき、ランダムなスキルを 1 つ
+      clearNormalDebuffs();   // 1 階を始めたあとで（階の始まりに足される蓄積ゲージ・贈り物の疼きも消す）
       scheduleSave(save);
       closeTitle();
+      // 入った瞬間に、ランダムなスキルを 1 つ（選べるなら、すぐに選ぶ画面。選ぶまで時間は止まる）
+      combat.grantEntrySkill();
+      showRunSkillOffer();
+      scheduleSave(save);
     },
     tiles: [
       { icon: '🎒', label: '装備・アイテム', desc: '部位の装備と、持ち物', onClick: () => openMenu('bag') },
@@ -2820,6 +2870,7 @@ function render() {
   flashbackFx.drawArt(gHires);
   drainFx.drawEdge(gHires);
   drawEnemyLabels(gHires, dungeonView, save.persistent, B, clock.time);
+  drawAdventurerLabels(gHires, dungeonView, B, clock.time);
   // 永続デバフの欄は、見せつけ・こすり合わせ・一枚絵より後ろ（それらを隠さない）
   {
     const minimapBottom = 16 + exploration.map.h * B.explore.minimapScale + 24;
@@ -2869,7 +2920,9 @@ function render() {
   kissMarks.draw(gHires);
   if (save.settings.showMinimap) drawMinimap(gHires, exploration, B);
   drawExploreHud(gHires, exploration, B);
-  if (!combat.bound) levelHud.draw(gHires, combat.hs, B.ui.fontFamily);   // 拘束中は、いちばん上に描く（下）
+  // 拘束中と、技名の帯（必殺技など）が出ている間は、レベルをいちばん上に描く（下）。帯や暗幕に隠れないように
+  const levelOnTop = Boolean(combat.bound) || Boolean(skillHud.banner);
+  if (!levelOnTop) levelHud.draw(gHires, combat.hs, B.ui.fontFamily);
   drawSkillSlots(gHires);
   boundCharm.draw(gHires);
   drainFx.drawParticles(gHires);
@@ -2902,6 +2955,7 @@ function render() {
   }
   // 見とれて拡大しているこすり合わせ（チャームポイントとゲージ）は、いちばん前に
   pairView.draw(gHires, pairAnchor, (u) => combat.theme(u), (pr) => combat.bonds.progress(pr), (pr) => combat.bonds.remainingSec(pr), pairMarks, 'front');
+  if (!skillHud.banner) npcView.draw(gHires, npcAnchor, (u) => combat.theme(u), (a) => combat.adventurerLevel(a));   // 技名の帯の間は出さない
   drawHudSlotTooltip(gHires);
   debugHud.draw(gHires, debugLines());
   drawBindFormation(gHires);
@@ -2913,7 +2967,7 @@ function render() {
   encoreShow.draw(gHires);
   drawEncore(gHires);
   drawBoundGauge(gHires);
-  if (combat.bound) levelHud.draw(gHires, combat.hs, B.ui.fontFamily);   // 拘束中は、レベルがいちばん上（吸われていくのが見えるように）
+  if (levelOnTop) levelHud.draw(gHires, combat.hs, B.ui.fontFamily);   // 拘束中・技名の帯の間は、レベルがいちばん上（吸われていくのが見えるように）
   if (clock.reasons.has('esc')) drawPauseText(gHires);   // Esc の一時停止だけ（タイトル・拠点・夢の裏には出さない）
   mouseHud.update({
     visible: !titleActive && !recapView.active(),
@@ -2979,7 +3033,13 @@ function loop(nowMs) {
       && !gameMenu?.isOpen?.() && !enemyChoiceView.active();
     rubGaze = pairView.updateGaze(dt, input.pointer.x, input.pointer.y, canGaze);
     combat.bonds.gazeTick(rubGaze?.pair ?? null, rubGaze?.k ?? 0, dt);
+    // 冒険者が吸われている表示（頭上のチャームポイント）にカーソルを合わせ続けると、拡大して見入ってしまう（combat.adventurerWatchTick）
+    npcView.update(dt, shownNpcBinds());
+    const watch = npcView.updateGaze(dt, input.pointer.x, input.pointer.y, canGaze && !combat.solo && eventState.state === 'NONE');
+    combat.adventurerWatchTick(watch?.adv ?? null, watch?.k ?? 0, dt);
   }
+  // 捕まっている冒険者は、リアルタイムで吸われていく（離れていても・主人公が拘束されていても）
+  if (!titleActive) combat.adventurerUpdate(dt);
   combat.flashback.update(dt);
   enemyChoiceView.update(dt);
   eventState.update(clock.time);
@@ -3013,4 +3073,5 @@ requestAnimationFrame(loop);
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
   window.__game = { B, save, clock, audio, bgm, eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
 }

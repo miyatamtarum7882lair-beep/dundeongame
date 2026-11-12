@@ -1,0 +1,83 @@
+// File: src/data/adventurers.js
+// 冒険者（味方の NPC）。ダンジョンにときどき居合わせる、ほかの冒険者たち。
+//   女の子たちには無力：殴ってもかすり傷しか与えられず、捕まると拘束されて吸われてしまう。
+//   吸われるのは、主人公から見えているときだけ（遠くで吸われていても、助けようがないので）。
+//   女の子の冒険者は、吸い尽くされると堕ちて、敵（fallenId）として現れる。
+// 絵: work/npcMan/<フォルダ>/ ・ work/npcGirl/<フォルダ>/（motions.js の SPRITE_SOURCES）
+//
+// brave  そばに女の子がいるとき、逃げずに向かっていく確率（毎ターン）
+// hit    殴ったときのダメージ（敵の最大HPの割合）。倒すことはできない（HP は 1 残る）
+// vigor  吸い尽くされるまでの量の倍率（1 が標準）
+// absorb 吸い尽くした子が、その冒険者から得る能力（FALLEN_ABILITIES の ID）
+export const ADVENTURERS = [
+  { id: 'npcMartialArtist', name: '武闘家', sex: 'man', brave: 0.55, hit: 0.07, vigor: 1.1, absorb: 'hunter' },
+  { id: 'npcCleric', name: '神官', sex: 'man', brave: 0.15, hit: 0.03, vigor: 0.9, absorb: 'blessing' },
+  { id: 'npcWarrior', name: '戦士', sex: 'man', brave: 0.5, hit: 0.08, vigor: 1.1, absorb: 'vigorous' },
+  { id: 'npcThief', name: '盗賊', sex: 'man', brave: 0.2, hit: 0.05, vigor: 0.9, absorb: 'evasive' },
+  { id: 'npcNoble', name: '貴族のお坊ちゃん', sex: 'man', brave: 0.1, hit: 0.02, vigor: 0.8, absorb: 'noble' },
+  { id: 'npcPerformer', name: '旅芸人', sex: 'man', brave: 0.2, hit: 0.03, vigor: 0.9, absorb: 'fanService' },
+  { id: 'npcTank', name: '重騎士', sex: 'man', brave: 0.6, hit: 0.06, vigor: 1.4, absorb: 'ironWall' },
+  { id: 'npcArcher', name: '弓使い', sex: 'man', brave: 0.3, hit: 0.05, vigor: 0.9, absorb: 'longReach' },
+  { id: 'npcScholar', name: '学者', sex: 'man', brave: 0.1, hit: 0.02, vigor: 0.8, absorb: 'scholar' },
+  // 女の子の冒険者：吸い尽くされると、堕ちて敵になる（enemies.js の同じ ID）。吸った子は、その子の能力を得る
+  { id: 'angelSister', name: '見習いシスター', sex: 'girl', brave: 0.25, hit: 0.04, vigor: 1.0, fallenId: 'angelSister', absorb: 'blessing' },
+  { id: 'indigoIdol', name: '駆け出しアイドル', sex: 'girl', brave: 0.3, hit: 0.04, vigor: 1.0, fallenId: 'indigoIdol', absorb: 'fanService' },
+  { id: 'pinkCat', name: '猫耳の冒険者', sex: 'girl', brave: 0.45, hit: 0.05, vigor: 1.0, fallenId: 'pinkCat', absorb: 'hunter' }
+];
+
+export const ADVENTURERS_BY_ID = Object.fromEntries(ADVENTURERS.map((a) => [a.id, a]));
+
+// 特別な能力。堕ちた子（enemies.js の fallenAbility）と、冒険者を吸い尽くした子（ADVENTURERS の absorb）が持つ。
+// 堕ちた子は、どの子も「元・冒険者」も持つ。absorbName は、冒険者から吸い取ったときの呼び名
+export const FALLEN_ABILITIES = {
+  common: { name: '元・冒険者', desc: 'かつての仲間（冒険者）をまっさきに狙い、速く吸い尽くす' },
+  blessing: { name: '堕天の祝福', absorbName: '癒しの祈り', desc: '毎ターン、まわりの女の子の傷を癒やす' },
+  fanService: { name: 'ファンサービス', absorbName: '魅せる芸', desc: '男の冒険者は見とれて寄っていく。見つめると、すぐに目が離せなくなる' },
+  hunter: { name: '狩猟本能', absorbName: '疾風の足さばき', desc: '獲物を追うときは、1 ターンに 2 歩動く' },
+  vigorous: { name: '戦士の体力', desc: '最大 HP が大きく増え、傷がすべて癒える' },
+  evasive: { name: '盗賊の身のこなし', desc: '主人公の攻撃を、ときどきひらりとかわす' },
+  noble: { name: '高貴な血', desc: 'レベルが大きく上がる' },
+  ironWall: { name: '鉄壁', desc: '主人公から受けるダメージが半分になる' },
+  longReach: { name: '遠間の狙い', desc: '離れたところから使う技が、さらに遠くまで届く' },
+  scholar: { name: '叡智', desc: '上位技をすぐに覚え、レベルも上がる' }
+};
+
+// 見とれた男の冒険者の声（ファンサービス）
+export const ADVENTURER_FAN_LINES = ['か、かわいい……', 'あ、あの子……どこかで……', '目が……離せない……'];
+
+// 捕まったときの声（冒険者の。主人公ではない）
+export const ADVENTURER_CAUGHT = {
+  man: ['う、うわっ……！ は、離せ……っ', 'なんだ、この力……抜けて……', 'た、助けてくれ……！'],
+  girl: ['きゃっ……！ や、やめて……っ', 'ち、力が……入らない……', 'た、助けて……！']
+};
+
+// 吸っている子の声。主人公に見せつける（心情代弁：見ている主人公の気持ちを、女の子が言い当てる）
+export const ADVENTURER_DRAIN_LINES = [
+  'ほら、見てて？ この人、こんなに簡単に吸われちゃうんだよ♡',
+  'ちゅー……♡ ふふ、次はあなたの番だからね',
+  '助けないの？ ……それとも、見ていたいのかな♡',
+  'うらやましそうな顔……♡ 代わってあげよっか？',
+  'こっちの経験値も、なかなか美味しい……♡'
+];
+
+// 見入っているときに、吸っている子が言う（主人公の目線に気づいて）
+export const ADVENTURER_WATCH_LINES = [
+  'じーっと見てる……♡ 本当は、自分がされたいんでしょ？',
+  'ふふ、目が離せないね♡ ……ゆっくり、見せてあげる',
+  '見てるだけで、そんなに濃くなっちゃうんだ……♡',
+  '止めないんだ？ ……悪い人♡'
+];
+
+// 吸い尽くされた男の冒険者：吸った子の一言
+export const ADVENTURER_EMPTY_LINES = [
+  'ごちそうさま♡ ……空っぽになっちゃった',
+  'もう一滴も出ないね♡ ……次は、あなた',
+  'ふぅ……♡ 美味しかった。おかわりは、あなたからもらおっかな'
+];
+
+// 女の子の冒険者が堕ちたとき
+export const ADVENTURER_FALL_LINES = {
+  angelSister: ['……あたたかい。祈りより、ずっと……♡', 'ねえ、勇者さま……♡ 一緒に、堕ちましょう？'],
+  indigoIdol: ['ステージより、こっちのほうが気持ちいい……♡', 'ねえ、見てて？ ……今度は、わたしが吸う番♡'],
+  pinkCat: ['にゃ……♡ なんだか、すっごくお腹すいた……', 'ねえ、勇者さま……♡ おいしそうな匂い、するね']
+};

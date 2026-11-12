@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
-import { MOTIONS_BY_ID, motionsFor } from '../src/data/motions.js';
+import { MOTIONS_BY_ID, motionsFor, SPRITE_SOURCES } from '../src/data/motions.js';
 import { DESIGNS, canvasSpec, FEET_LINE_PCT } from '../src/data/characterDesigns.js';
 
 const FRAME_W = 64;
@@ -43,7 +43,7 @@ const args = process.argv.slice(2);
 const command = COMMANDS.includes(args[0]) ? args.shift() : 'build';
 const [characterId, motionArg] = args;
 
-const workDir = (id) => path.join('work', id);
+const workDir = (id) => path.join('work', SPRITE_SOURCES[id] ?? id);   // 置き場所が別のキャラ（冒険者など）
 
 function getMotion(motionId) {
   const m = MOTIONS_BY_ID[motionId];

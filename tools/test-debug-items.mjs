@@ -558,19 +558,29 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.equal(withRandom(0.0, () => f.combat.stumbleCheck()), true);
 }
 
-// 吸われる経験値：釣り合いの単位（基礎値から）は同じ。本物の量は、レベルが高いほど大きい（一度に何万も）
+// 吸われる経験値：レベルによる換算はしない（どのレベルでも同じ量）。重なる堕落が深いほど大きい
 {
-  const { expScale } = await import('../src/battle/damage.js');
   const lo = setup([['kitten', 6, 5]]);
   const hi = setup([['kitten', 6, 5]]);
-  Object.assign(lo.combat.hs, { level: 300, exp: 50 });
-  Object.assign(hi.combat.hs, { level: 3000, exp: 50 });
+  Object.assign(lo.combat.hs, { level: 300, exp: 5000 });
+  Object.assign(hi.combat.hs, { level: 3000, exp: 5000 });
   const a = lo.combat.drainHeroExp(0.2);
   const b = hi.combat.drainHeroExp(0.2);
-  assert.ok(Math.abs(a.units - B.battle.expDrainBase * 0.2) < 1, '敵が育つ量は基礎値から');
-  assert.ok(Math.abs(a.units - b.units) < 1, 'レベルが違っても、敵が育つ量は同じ');
-  assert.equal(a.lost, Math.round(B.battle.expDrainBase * 0.2 * expScale(300, B)));
-  assert.ok(b.lost > a.lost && a.lost > 1000, `高いレベルほど、本物の量は大きい（${a.lost} → ${b.lost}）`);
+  assert.equal(a.lost, Math.round(B.battle.expDrainBase * 0.2), '基礎値 × 割合');
+  assert.equal(a.lost, b.lost, 'レベルが違っても、同じ量');
+  assert.ok(Math.abs(a.units - a.lost) < 1e-9, '敵が育つ量も同じ');
+  // 重なる堕落：永続デバフを 6 個重ねると 2 段（×10）
+  const d = hi.save.persistent.debuffs;
+  d.fallHabit.stage = 1; d.touchHabit.stage = 1; d.beggingHabit.stage = 1;
+  hi.save.persistent.conditioning = { temptHabit: { stage: 1, onsetKeys: [], recovery: 0 }, pinkDrunk: { stage: 1, onsetKeys: [], recovery: 0 }, whisperWeak: { stage: 1, onsetKeys: [], recovery: 0 } };
+  hi.combat.debuffEpoch += 1;
+  hi.combat.hs.exp = 1e7;
+  const c = hi.combat.drainHeroExp(0.2);
+  assert.equal(hi.combat.stackedFallMul(), B.stackedFall.expMul[1], '6 個で 2 段');
+  assert.equal(c.lost, Math.round(B.battle.expDrainBase * 0.2 * B.stackedFall.expMul[1]), '吸われる量も ×10');
+  assert.ok(Math.abs(c.units - B.battle.expDrainBase * 0.2) < 1, '敵が育つ量は、倍率をかける前');
+  assert.equal(hi.save.persistent.debuffs.stackedFall.stage, 2);
+  assert.ok(hi.logs.some((l) => l.kind === 'stackedFallUp'), '深まったと知らせる');
 }
 
 // デバッグ：敵情報の初期化
@@ -1041,8 +1051,8 @@ console.log('debug items / gloves / snatch / gaze / touch / kiss / rp drain / mp
   assert.ok(touch.final && touch.label.includes(HABIT_STAGE5_NAMES.touch));
   assert.ok(list[0].final, '最終段階が先に並ぶ');
   // レベル漏れ癖：レベルが下がるたびに溜まり、欄に出る
-  t.combat.hs.level = 200; t.combat.hs.exp = 0;   // 1 レベルが軽い（約 26）ところで
-  for (let i = 0; i < 6; i++) t.combat.drainHeroExp(5);
+  t.combat.hs.level = 200; t.combat.hs.exp = 0;
+  for (let i = 0; i < 6; i++) t.combat.drainHeroExp(500);   // 1 回 10 段（上限）× 6 回 ＝ 60 段
   assert.ok(p.debuffs.levelLeakHabit.stage >= 1, 'レベル漏れ癖 ' + JSON.stringify(p.debuffs.levelLeakHabit));
   assert.ok(collectDebuffs(p, B).some((d) => d.id === 'levelLeak'));
   assert.ok(t.logs.some((l) => l.kind === 'levelLeakUp'));
@@ -1100,7 +1110,7 @@ console.log('turns / sword / combo / deliberate: ok');
   const { SKILL_DEFS } = await import('../src/data/skills.js');
   const { DEFEAT_SKILLS } = await import('../src/data/defeatSkills.js');
   const { SKILL_STAGES } = await import('../src/data/skillStages.js');
-  assert.equal(ULTIMATES.length, ENEMIES.length, '全員に1つ');
+  assert.equal(ULTIMATES.length, ENEMIES.filter((e) => !e.kitFrom).length, '全員に1つ（技を借りている子は、最上位技も借りる）');
   for (const e of ENEMIES) {
     const u = ULTIMATE_BY_RACE[e.id];
     assert.ok(u, e.id);
@@ -2280,7 +2290,8 @@ console.log('give up: ok');
   const { COMBOS, GENERIC_COMBOS, GROUP_COMBOS } = await import('../src/data/comboSkills.js');
   const { ENEMIES: EN, ENEMIES_BY_ID: EB } = await import('../src/data/enemies.js');
   const { STATUSES } = await import('../src/data/conditioning.js');
-  for (const e of EN) assert.ok(COMBOS.some((c) => c.members.includes(e.id)), `${e.id}: 固有の組み合わせ技がない`);
+  // 堕ちた冒険者（npcOnly）は、まだ固有の組み合わせ技が無い（汎用の組み合わせ技を使う）
+  for (const e of EN.filter((x) => !x.npcOnly)) assert.ok(COMBOS.some((c) => c.members.includes(e.id)), `${e.id}: 固有の組み合わせ技がない`);
   for (const c of [...COMBOS, ...Object.values(GENERIC_COMBOS), ...Object.values(GROUP_COMBOS)]) {
     for (const m of c.members ?? []) assert.ok(EB[m], `${c.name}: ${m} がいない`);
     if (c.status) assert.ok(STATUSES[c.status.id], `${c.name}: 状態 ${c.status.id}`);

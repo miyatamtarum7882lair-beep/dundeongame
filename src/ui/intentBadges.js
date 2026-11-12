@@ -17,7 +17,9 @@ export const INTENT_STYLE = {
   ranged: { label: '遠くから', color: '#ffb3e0', heart: false },
   attack: { label: '攻撃', color: '#ffffff', heart: false },
   idle: { label: '様子見', color: '#b9a8c4', heart: false },
-  move: { label: '接近', color: '#b9a8c4', heart: false }
+  move: { label: '接近', color: '#b9a8c4', heart: false },
+  npcHunt: { label: '冒険者を狙う', color: '#9fe3ff', heart: false },
+  npcDrain: { label: '冒険者を吸う', color: '#ff9fd0', heart: true }
 };
 
 // 誘いの印：敵の目の前のマス。自分から乗ると、強く食らう
@@ -103,7 +105,9 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
     if (it.kind === 'combo') sub = it.volunteered ? '♡ 二人の間に入った……' : `${it.unique ? '固有・' : ''}${it.comboName}（印に乗ると強く）`;
     if (it.kind === 'comboPartner' || it.kind === 'unite') sub = it.comboName ?? '';
     if (u.sensing) sub = u.sensing === 'pack' ? '♡ 目配せして集まっている' : (sub ? '♡ 焦らしながら ' + sub : '♡ 感じ取って、焦らしている');
-    const text = it.pending ? `${st.label}（構え）` : st.label;
+    // 受けても果てない技：（焦らし）。果てる技は、そのまま（拘束の予告は変えない）
+    const base = it.edge ? `${st.label}（焦らし）` : st.label;
+    const text = it.pending ? `${base}（構え）` : base;
     if (it.mark) drawLureMark(g, o, u, it, B, time, scale);
     const cx = o.x;
     const cy = o.y - B.tile.spriteH - 50;

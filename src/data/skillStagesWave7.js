@@ -225,3 +225,6 @@ export const WAVE7_STAGES = {
   roseBustService: flurry({ count: 4, dur: 2.2, texts: ['ご奉仕いたします♡', 'むにゅ……♡', 'いかがですか？', 'もっと、甘えてくださいませ♡'], shapes: ['heart', 'petal'], ring: true }),
   eternalRoseGarden: finisher({ intro: '永遠の薔薇園へ、ご案内いたします……ご主人様♡', outro: 'これからは、ずっとわたくしのお庭で……♡', shapes: ['petal', 'heart'], style: 'star' })
 };
+
+// 第4弾（skillStagesWave8.js）でも使う
+export { choice, flurry, heavy };

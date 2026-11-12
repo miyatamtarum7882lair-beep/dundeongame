@@ -1,0 +1,503 @@
+// File: src/battle/combatAdventurer.js
+// 冒険者（味方の NPC。data/adventurers.js）と、女の子たちとのやりとり。Combat に mixin で取り込む。
+//   女の子は、近くの見えている冒険者を狙う：隣まで来ると捕まえる（捕まえるのは、主人公から見えているときだけ）。
+//   捕まえたら、こすり合わせのようにリアルタイムで吸う（40〜60 秒で吸い尽くす）。離れても・主人公が拘束されても続く。
+//   吸っている子に攻撃を当てると、放させられる。
+//   吸い尽くされた冒険者は倒れ、男は去り、女の子は堕ちて敵になる（exploration.finishAdventurer）。
+//   見入る：吸われている冒険者にカーソルを合わせ続けると、吸われる速さが上がり、MP が抜けて経験値が濃くなる。
+//   堕ちた子（元・冒険者。enemies.js の npcOnly）は、冒険者をよく狙い、速く吸う。
+// 冒険者の状態は unit.adv：{ def, vigor（0〜1）, level0, binders[], down, stun, met, watchSec, ... }
+import { chebyshev } from '../dungeon/gridMath.js';
+import { conditionOfRace } from './economy.js';
+import { expNeeded } from './damage.js';
+import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { SKILL_DEFS } from '../data/skills.js';
+import {
+  FALLEN_ABILITIES, ADVENTURER_FAN_LINES,
+  ADVENTURER_CAUGHT, ADVENTURER_DRAIN_LINES, ADVENTURER_WATCH_LINES, ADVENTURER_EMPTY_LINES, ADVENTURER_FALL_LINES
+} from '../data/adventurers.js';
+
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const between = ([a, b]) => a + Math.random() * (b - a);
+/** 堕ちた子（元・冒険者） */
+export const isFallen = (u) => Boolean(ENEMIES_BY_ID[u?.speciesId]?.npcOnly);
+/** 堕ちた子の特別な能力（'blessing' / 'fanService' / 'hunter'）。無ければ null */
+export const fallenAbilityOf = (u) => (u?.kind === 'enemy' ? ENEMIES_BY_ID[u.speciesId]?.fallenAbility ?? null : null);
+/** その子が、その能力を持っているか（堕ちた子の能力か、冒険者から吸い取った能力） */
+export const hasAbility = (u, id) => u?.kind === 'enemy' && (fallenAbilityOf(u) === id || (u.absorbed ?? []).includes(id));
+
+export const adventurerMethods = {
+  adventurers() {
+    return this.exp.units.filter((u) => u.kind === 'adventurer');
+  },
+
+  /** 女の子に狙われうる冒険者：倒れていない・見えている・まだ群がれる */
+  adventurerPrey(a) {
+    const st = a.adv;
+    if (!st || st.down > 0) return false;
+    // 捕まえ始めるのは、見えているときだけ。もう捕まっている冒険者には、見えていなくても群がる
+    if (!st.binders.length && !this.exp.map.isVisible(a.tx, a.ty)) return false;
+    return st.binders.length < (this.B.adventurer.maxBinders ?? 1);
+  },
+
+  /**
+   * この子が、次に冒険者を狙うか。狙うならその冒険者、狙わないなら null。
+   * 吸っている最中なら、その冒険者（放さない）
+   */
+  adventurerTargetOf(e) {
+    const R = this.B.adventurer;
+    if (!R || e.kind !== 'enemy') return null;
+    if (e.npcHold && this.exp.units.includes(e.npcHold)) return e.npcHold;
+    if (this.bound?.binders.some((b) => b.unit === e) || e.bonding || e.pendingSkill || e.stunTurns > 0) return null;
+    let best = null;
+    let bestD = Infinity;
+    for (const a of this.adventurers()) {
+      if (!this.adventurerPrey(a)) continue;
+      const d = chebyshev(e.tx, e.ty, a.tx, a.ty);
+      if (d > R.huntRange + (isFallen(e) ? 2 : 0) || d >= bestD) continue;
+      best = a;
+      bestD = d;
+    }
+    if (!best) return null;
+    const hero = this.exp.hero;
+    const heroD = chebyshev(e.tx, e.ty, hero.tx, hero.ty);
+    // 主人公のすぐ隣にいるなら、主人公が先
+    if (heroD <= 1 && bestD > 1) return null;
+    if (isFallen(e)) return best;   // 元・冒険者：かつての仲間を、まっさきに狙う
+    return Math.random() < (bestD < heroD ? R.huntCloserChance : R.huntAnyChance) ? best : null;
+  },
+
+  /** 冒険者を捕まえる（隣にいるとき）。ほかの子が吸っていれば、群がる */
+  adventurerBind(e, a) {
+    const st = a.adv;
+    const joined = st.binders.length > 0;
+    st.binders.push(e);
+    const R = this.B.adventurer;
+    st.drainSec ??= between(R.drainSec) * (st.def.vigor ?? 1);
+    st.pulseT = R.pulseSec;
+    st.lineT ??= between(R.lineEverySec);
+    e.npcHold = a;
+    e.npcHoldHp = e.hp;
+    // 吸うときの部位（拘束技の部位）。頭上の表示に、その子のチャームポイントの一枚絵を出す（ui/npcBindView.js）
+    const bindAttr = SKILL_DEFS[ENEMIES_BY_ID[e.speciesId]?.bindSkills?.[0]]?.attr;
+    e.npcAttr = bindAttr && bindAttr !== 'all' ? bindAttr : this.attrOf(e.speciesId, 'bust');
+    e.setDir(a.tx - e.tx, a.ty - e.ty);
+    a.setDir(e.tx - a.tx, e.ty - a.ty);
+    const side = a.tx !== e.tx;
+    this.emit('anim', { unit: e, tag: side ? 'bind_side' : 'bind_down' });
+    this.emit('anim', { unit: a, tag: 'bound' });
+    const th = this.theme(e);
+    const ab = this.body(a);
+    this.fx({ type: 'ring', x: ab.x, y: ab.y, r: 46, squash: 0.6, color: th.main, width: 4, alpha: 0.85, life: 0.5 });
+    this.fx({ type: 'burst', x: ab.x, y: ab.y - 20, shapes: ['heart', 'heartLine'], colors: [th.main, th.glow], count: 10, speed: [60, 150], size: [4, 7], life: 0.6, gravity: -40 });
+    this.emit('se', { id: 'heartPop', tx: a.tx, ty: a.ty });
+    if (joined) {
+      this.emit('log', 'advJoin', { name: a.name, enemy: e.name });
+    } else {
+      this.speak(a, pick(ADVENTURER_CAUGHT[st.def.sex] ?? ADVENTURER_CAUGHT.man));
+      this.emit('log', 'advCaught', { name: a.name, enemy: e.name });
+    }
+  },
+
+  /**
+   * 毎フレーム（ゲーム内の秒）：捕まっている冒険者は、リアルタイムで吸われる。
+   * 離れていても・主人公が拘束されていても続く（見えているときだけ、演出と声を出す）
+   */
+  adventurerUpdate(dt) {
+    if (!(dt > 0) || this.defeated) return;
+    const R = this.B.adventurer;
+    if (!R) return;
+    for (const a of this.adventurers()) {
+      const st = a.adv;
+      if (!st || st.down > 0 || !st.binders.length) continue;
+      // 吸っている子が、倒れた・離れた・こすり合わせを始めた：その子は手を離す
+      st.binders = st.binders.filter((e) => {
+        const ok = this.exp.units.includes(e) && e.hp > 0 && e.npcHold === a && !e.bonding && chebyshev(e.tx, e.ty, a.tx, a.ty) <= 1;
+        if (!ok && e.npcHold === a) {
+          e.npcHold = null;
+          if (this.exp.units.includes(e)) this.emit('anim', { unit: e, tag: 'stop' });
+        }
+        return ok;
+      });
+      if (!st.binders.length) {
+        this.emit('anim', { unit: a, tag: 'stop' });
+        continue;
+      }
+      this.adventurerSwarm(a, dt);   // その冒険者を狙っている子は、ターンを待たずに群がってくる
+      const e = st.binders[0];
+      // 速さ：二人目が加わる・堕ちた子が吸う・見入られている
+      let mul = 1 + R.joinMul * (st.binders.length - 1);
+      if (st.binders.some(isFallen)) mul *= R.fallenMul;
+      if (st.watchK > 0) mul *= 1 + (R.watch.speedMul - 1) * st.watchK;
+      // だんだん激しくなる：吸われた割合は（経った時間 / drainSec）^ escalatePow。はじめは少しずつ、終わりほど一気に
+      st.elapsed = (st.elapsed ?? 0) + dt * mul;
+      const prog = Math.min(1, st.elapsed / Math.max(1, st.drainSec ?? 50));
+      st.vigor = Math.max(0, 1 - Math.pow(prog, R.escalatePow ?? 1));
+      // 秒数ごとに、吸っている子が強くなる（こすり合わせの段階と同じ形。見入られていると早く進む）
+      const every = R.stageEverySec ?? 0;
+      while (every > 0 && st.vigor > 0 && st.elapsed >= every * ((st.stage ?? 0) + 1)) {
+        st.stage = (st.stage ?? 0) + 1;
+        this.adventurerStage(a, st.stage);
+      }
+      st.pulseT = (st.pulseT ?? R.pulseSec) - dt;
+      if (st.pulseT <= 0 || st.vigor <= 0) {
+        st.pulseT = R.pulseSec * (1 - (R.pulseQuicken ?? 0) * prog);   // 終わりに近いほど、吸い上げの間隔も短く
+        this.adventurerPulse(a, mul, prog);
+      }
+      if (st.vigor <= 0) {
+        this.adventurerEmptied(a, e);
+        continue;
+      }
+      // 見えていれば、ときどき主人公に見せつける
+      st.lineT = (st.lineT ?? between(R.lineEverySec)) - dt;
+      if (st.lineT <= 0) {
+        st.lineT = between(R.lineEverySec);
+        if (this.exp.map.isVisible(a.tx, a.ty)) this.speak(e, pick(st.watchK > 0 ? ADVENTURER_WATCH_LINES : ADVENTURER_DRAIN_LINES));
+      }
+    }
+  },
+
+  /** 吸い上げの区切り（pulseSec ごと）：吸った子が育ち、見えていれば演出を出す */
+  adventurerPulse(a, mul = 1, prog = 0) {
+    const R = this.B.adventurer;
+    const st = a.adv;
+    const levelBefore = st.shownLevel ?? st.level0;
+    const levelNow = this.adventurerLevel(a);
+    st.shownLevel = levelNow;
+    const lost = levelBefore - levelNow;
+    // 見せる経験値は、主人公の経験値の単位。いちばん激しいとき（吸い尽くす直前）の 1 回が、主人公のレベル popupLevels 段分
+    const shownExp = this.adventurerPopupExp(prog);
+    // 吸った子が育つ（吸ったレベルが多いほど）。ポップアップは、主人公の単位の量
+    for (const [i, e] of st.binders.entries()) {
+      const share = i ? R.joinMul : 1;
+      // ポップアップは、冒険者の頭上の表示の上に 1 つだけ（吸っている子の頭上には出さない。重なって見づらいので）
+      this.gainDrainExperience(e, Math.max(1, lost) * R.growPerLevel * share, { shared: true, npc: true, shown: 0 });
+      // 吸ったレベルの分だけ、その子のレベルが上がる（端数は持ち越す）
+      e.npcLevelCarry = (e.npcLevelCarry ?? 0) + Math.max(0, lost) * (R.levelPerNpcLevel ?? 0) * share;
+      const up = Math.floor(e.npcLevelCarry);
+      if (up > 0) {
+        e.npcLevelCarry -= up;
+        this.adventurerLevelUp(e, up);
+      }
+    }
+    if (!this.exp.map.isVisible(a.tx, a.ty) || lost <= 0) return;
+    const e = st.binders[0];
+    const th = this.theme(e);
+    const ab = this.body(a);
+    const big = Math.min(1, prog * 1.2);   // 激しくなるほど、演出も大きく
+    for (const b of st.binders) {
+      this.fx({ type: 'flow', from: { x: ab.x, y: ab.y - 20 }, to: { x: this.body(b).x, y: this.head(b).y + 10 }, shapes: ['heart', 'heartLine', 'dot'], colors: [th.main, th.glow, '#ffffff'], count: Math.round(6 + 4 * mul + 14 * big), size: [4, 7 + 3 * big], life: 0.8, glow: true });
+    }
+    this.fx({ type: 'damage', delay: 0.1, x: ab.x + (Math.random() - 0.5) * 30, y: this.head(a).y - 205, text: `-${shownExp.toLocaleString()} EXP`, style: 'mp', big: big > 0.5 });   // 頭上の表示の、さらに上
+    if (big > 0.6) this.fx({ type: 'ring', x: ab.x, y: ab.y, r: 40 + 20 * big, squash: 0.5, color: th.main, width: 3 + 3 * big, alpha: 0.6, life: 0.4 });
+    this.emit('se', { id: 'kissDrain', tx: a.tx, ty: a.ty, gain: 0.35 + 0.15 * Math.min(2, mul) + 0.4 * big });
+  },
+
+  /**
+   * 1 回の吸い上げで見せる経験値（主人公の経験値の単位）。
+   * いちばん激しいとき（吸い尽くす直前・見入られている）が、主人公のいまのレベルから popupLevels 段分。それより多くはならない
+   */
+  adventurerPopupExp(prog) {
+    const R = this.B.adventurer;
+    const L = this.hs.level;
+    let full = 0;
+    for (let k = 0; k < (R.popupLevels ?? 3); k++) full += expNeeded(Math.max(1, L - k), this.B);
+    // エスカレートの傾き（吸い尽くす直前を 1）。見入る・二人がかりは、そこへ早くたどり着くだけで、上限は同じ
+    const p = R.escalatePow ?? 1;
+    const rate = Math.pow(Math.max(0.02, Math.min(1, prog)), p - 1);
+    return Math.max(1, Math.round(full * rate));
+  },
+
+  /** 冒険者を吸って、レベルが上がった（その子だけ。見えていれば、頭上に「Lv UP」） */
+  adventurerLevelUp(e, n) {
+    e.level += n;
+    e.maxHp += this.B.enemy.hpPerLevel * n;
+    e.hp = Math.min(e.maxHp, e.hp + this.B.enemy.hpPerLevel * n);
+    if (!this.exp.map.isVisible(e.tx, e.ty)) return;
+    const th = this.theme(e);
+    const b = this.body(e);
+    this.fx({ type: 'callout', x: b.x + 34, y: b.y - 6, text: n > 1 ? `Lv UP×${n}♡` : 'Lv UP♡', color: th.main, size: 18, life: 1.0, rise: 10 });   // 体の横（頭上の表示と重ならないように）
+    this.fx({ type: 'burst', x: b.x, y: this.head(e).y, shapes: ['heart', 'heartLine'], colors: [th.main, th.glow], count: 6, speed: [50, 110], size: [4, 7], life: 0.7, gravity: -50 });
+  },
+
+  /**
+   * 冒険者が捕まっている間、その冒険者を狙っている子（e.npcTarget）は、ターンを待たずに swarmStepSec ごとに 1 歩ずつ寄ってきて、群がる
+   */
+  adventurerSwarm(a, dt) {
+    const R = this.B.adventurer;
+    const st = a.adv;
+    st.swarmT = (st.swarmT ?? R.swarmStepSec) - dt;
+    if (st.swarmT > 0) return;
+    st.swarmT = R.swarmStepSec;
+    for (const e of this.exp.units) {
+      if (st.binders.length >= R.maxBinders) return;
+      if (e.kind !== 'enemy' || e.npcTarget !== a || e.npcHold || e.hp <= 0 || e.bonding || e.stunTurns > 0 || e.pendingSkill) continue;
+      if (this.bound?.binders.some((b) => b.unit === e)) continue;
+      const d = chebyshev(e.tx, e.ty, a.tx, a.ty);
+      if (d <= 1 && (this.exp.walk?.(a.tx, a.ty) ?? true)) {
+        this.adventurerBind(e, a);
+        continue;
+      }
+      if (this.exp.stepTowardUnit?.(e, a)) {
+        e.fromX = e.tx;   // ターンの外の 1 歩：その場に置く
+        e.fromY = e.ty;
+      }
+    }
+  },
+
+  /** 秒数ごとの強化（stageBoosts。最後の段はくり返す） */
+  adventurerStage(a, n) {
+    const R = this.B.adventurer;
+    const list = R.stageBoosts ?? [];
+    if (!list.length) return;
+    const S = list[Math.min(n, list.length) - 1];
+    const st = a.adv;
+    const labels = [];
+    for (const u of st.binders) {
+      if (S.kind === 'level') {
+        u.level += S.gain;
+        u.maxHp += this.B.enemy.hpPerLevel * S.gain;
+        u.hp = Math.min(u.maxHp, u.hp + this.B.enemy.hpPerLevel * S.gain);
+      } else if (S.kind === 'power') {
+        u.bondPower = Math.max(u.bondPower ?? 1, (u.bondPower ?? 1) * S.mul);
+      } else if (S.kind === 'heal') {
+        u.maxHp = Math.round(u.maxHp * S.maxHpMul);
+        u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * S.rate));
+      } else if (S.kind === 'skill') {
+        u.bondSkillAttrs = [...new Set([...(u.bondSkillAttrs ?? []), u.npcAttr ?? this.attrOf(u.speciesId)])];
+        u.bondSkillMul = Math.max(u.bondSkillMul ?? 1, S.mul);
+      }
+    }
+    const e = st.binders[0];
+    if (!e) return;
+    const text = S.kind === 'level' ? `能力上昇 Lv+${S.gain}♡` : S.kind === 'power' ? '吸う力が強くなった♡'
+      : S.kind === 'heal' ? '体力が満ちていく♡' : `${{ mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' }[e.npcAttr] ?? ''}の技が強化♡`;
+    labels.push(text);
+    this.emit('log', 'advStage', { enemy: st.binders.map((u) => u.name).join('と'), name: a.name, n, effect: text.replace('♡', '') });
+    if (!this.exp.map.isVisible(a.tx, a.ty)) return;
+    const th = this.theme(e);
+    const b = this.body(e);
+    this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 40, text, color: th.main, size: 20, life: 1.5 });
+    this.fx({ type: 'ring', x: b.x, y: b.y + 30, r: 60, squash: 0.45, color: th.main, width: 4, alpha: 0.75, life: 0.5 });
+    this.emit('se', { id: 'pairStage', tx: e.tx, ty: e.ty, gain: 0.7 });
+  },
+
+  /** 冒険者を吸い尽くした：その冒険者に応じた能力を得る（data/adventurers.js の absorb） */
+  adventurerAbsorb(e, a) {
+    const id = a.adv.def.absorb;
+    const ab = FALLEN_ABILITIES[id];
+    if (!id || !ab || hasAbility(e, id)) return null;
+    const A = this.B.fallenAbility[id] ?? {};
+    e.absorbed = [...(e.absorbed ?? []), id];
+    // その場で効く能力
+    if (id === 'vigorous') {
+      e.maxHp = Math.round(e.maxHp * A.maxHpMul);
+      e.hp = e.maxHp;
+    } else if (id === 'noble') {
+      const gain = Math.round(e.level * (A.levelMul - 1));
+      e.level += gain;
+      e.maxHp += this.B.enemy.hpPerLevel * gain;
+      e.hp = Math.min(e.maxHp, e.hp + this.B.enemy.hpPerLevel * gain);
+    } else if (id === 'scholar') {
+      if (e.advancedSkill) {
+        e.advancedSkillUnlocked = true;
+        e.drainExp = this.B.enemy.specialUnlockDrain;
+      }
+      e.level += A.levelGain;
+      e.maxHp += this.B.enemy.hpPerLevel * A.levelGain;
+    }
+    const name = ab.absorbName ?? ab.name;
+    this.emit('log', 'advAbsorb', { enemy: e.name, name: a.name, ability: name, desc: ab.desc });
+    if (this.exp.map.isVisible(e.tx, e.ty)) {
+      const th = this.theme(e);
+      const b = this.body(e);
+      this.fx({ type: 'callout', delay: 0.9, x: b.x, y: this.head(e).y - 70, text: `能力「${name}」を吸い取った`, color: th.accent ?? th.main, size: 20, life: 2.2 });
+      this.fx({ type: 'swirl', delay: 0.8, x: b.x, y: b.y - 20, shapes: ['star', 'heart'], colors: ['#ffd36b', th.main, '#ffffff'], count: 16, r0: 70, r1: 8, turns: 1.2, life: 0.8, size: [4, 8], glow: true });
+    }
+    return id;
+  },
+
+  /** 冒険者のいまのレベル（吸われるほど下がる。見た目だけ） */
+  adventurerLevel(a) {
+    const st = a.adv;
+    return Math.max(1, Math.round(st.level0 * st.vigor));
+  },
+
+  /** 吸っている子たちが放す。stun：放された冒険者がふらつくターン数 */
+  adventurerRelease(a, { stun = 0, by = null } = {}) {
+    const st = a.adv;
+    for (const e of st.binders) {
+      if (e.npcHold === a) e.npcHold = null;
+      if (this.exp.units.includes(e)) this.emit('anim', { unit: e, tag: 'stop' });
+      if (by === e || (by == null && this.exp.units.includes(e))) this.emit('log', 'advFreed', { name: a.name, enemy: e.name });
+    }
+    st.binders = [];
+    st.stun = Math.max(st.stun, stun);
+    if (st.down <= 0) this.emit('anim', { unit: a, tag: stun ? 'hit' : 'stop' });
+  },
+
+  /**
+   * 主人公の行動のあと（冒険者が動く前）：吸っている子が倒された・攻撃されたら、放させる
+   */
+  adventurerCheckHolds() {
+    const R = this.B.adventurer;
+    for (const a of this.adventurers()) {
+      const st = a.adv;
+      if (!st.binders.length || st.down > 0) continue;
+      const gone = st.binders.filter((e) => !this.exp.units.includes(e) || e.hp <= 0);
+      const hit = R.releaseOnHit ? st.binders.filter((e) => !gone.includes(e) && e.hp < (e.npcHoldHp ?? e.hp)) : [];
+      if (!gone.length && !hit.length) continue;
+      for (const e of [...gone, ...hit]) if (e.npcHold === a) e.npcHold = null;
+      for (const e of hit) {
+        this.emit('anim', { unit: e, tag: 'stop' });
+        this.emit('log', 'advFreed', { name: a.name, enemy: e.name });
+        this.later(0.3, () => { if (this.exp.units.includes(e)) this.speak(e, 'いったぁ……もう、いいところだったのに'); });
+      }
+      st.binders = st.binders.filter((e) => !gone.includes(e) && !hit.includes(e));
+      if (!st.binders.length) {
+        st.stun = Math.max(st.stun, R.stunAfterRelease);
+        this.emit('anim', { unit: a, tag: 'hit' });
+      }
+    }
+  },
+
+  /** 吸い尽くされた：倒れる。消える（女の子は堕ちる）のは downTurns ターン後 */
+  adventurerEmptied(a, e) {
+    const R = this.B.adventurer;
+    const st = a.adv;
+    st.down = R.downTurns;
+    st.fallLevel = Math.max(e.level, 1) + (R.fallLevelAdd ?? 0);
+    for (const b of st.binders) {
+      if (b.npcHold === a) b.npcHold = null;
+      if (this.exp.units.includes(b)) this.emit('anim', { unit: b, tag: 'stop' });
+      if (this.exp.units.includes(b)) this.adventurerAbsorb(b, a);   // その冒険者に応じた能力を得る
+    }
+    st.binders = [];
+    this.emit('anim', { unit: a, tag: 'down' });
+    const th = this.theme(e);
+    const ab = this.body(a);
+    this.fx({ type: 'burst', x: ab.x, y: ab.y - 16, shapes: ['heart', 'heartLine', 'star'], colors: [th.main, th.glow, '#ffffff'], count: 22, speed: [80, 200], size: [4, 8], life: 0.9, gravity: -40, glow: true });
+    this.fx({ type: 'callout', delay: 0.2, x: ab.x, y: this.head(a).y - 40, text: st.def.fallenId ? '……♡' : '空っぽ……', color: th.main, size: 22, life: 1.6 });
+    this.emit('se', { id: 'levelDrainKiss', tx: a.tx, ty: a.ty, gain: 0.7 });
+    this.emit('log', 'advEmptied', { name: a.name, enemy: e.name });
+    if (!st.def.fallenId) this.later(0.6, () => { if (this.exp.units.includes(e)) this.speak(e, pick(ADVENTURER_EMPTY_LINES)); });
+    else this.later(0.6, () => { if (this.exp.units.includes(a)) this.speak(a, '……あ、れ……なんだか……♡'); });
+  },
+
+  /** 女の子の冒険者が、堕ちて敵になった（exploration.finishAdventurer から） */
+  adventurerFallen(enemy, a) {
+    const th = this.theme(enemy);
+    const b = this.body(enemy);
+    this.fx({ type: 'wash', color: th.main, alpha: 0.25, mode: 'full', life: 1.0, inSec: 0.1 });
+    this.fx({ type: 'swirl', x: b.x, y: b.y - 20, shapes: ['heart', 'heartLine'], colors: [th.main, th.glow, th.accent], count: 18, r0: 70, r1: 8, turns: 1.4, life: 0.9, size: [4, 8], glow: true });
+    this.fx({ type: 'callout', delay: 0.2, x: b.x, y: this.head(enemy).y - 50, text: '堕ちた……♡', color: th.main, size: 28, life: 1.8, wobble: 0.1 });
+    this.emit('anim', { unit: enemy, tag: 'skill_sexyPose' });
+    this.emit('se', { id: 'heartPop', tx: enemy.tx, ty: enemy.ty, gain: 1.0 });
+    const lines = ADVENTURER_FALL_LINES[enemy.speciesId] ?? ['……ふふ♡'];
+    this.later(0.5, () => { if (this.exp.units.includes(enemy)) this.speak(enemy, pick(lines)); });
+    this.emit('log', 'advFallen', { name: a.name, enemy: enemy.name, level: enemy.level });
+    const ab = FALLEN_ABILITIES[fallenAbilityOf(enemy)];
+    if (ab) {
+      this.fx({ type: 'callout', delay: 1.0, x: b.x, y: this.head(enemy).y - 84, text: `特別な能力「${ab.name}」`, color: th.accent, size: 20, life: 2.2 });
+      this.emit('log', 'advAbility', { enemy: enemy.name, ability: `${FALLEN_ABILITIES.common.name}・${ab.name}`, desc: `${FALLEN_ABILITIES.common.desc}。${ab.desc}` });
+    }
+  },
+
+  /**
+   * 堕ちた子の、敵の番ごとの能力（行動とは別）。
+   *   堕天の祝福：まわりの女の子（自分以外）の HP を癒やす
+   */
+  fallenAbilityTurn(e) {
+    if (!hasAbility(e, 'blessing')) return;
+    const A = this.B.fallenAbility.blessing;
+    const healed = [];
+    for (const u of this.exp.units) {
+      if (u === e || u.kind !== 'enemy' || u.hp <= 0 || u.hp >= u.maxHp) continue;
+      if (chebyshev(u.tx, u.ty, e.tx, e.ty) > A.range) continue;
+      u.hp = Math.min(u.maxHp, u.hp + Math.max(1, Math.round(u.maxHp * A.healPct)));
+      healed.push(u);
+    }
+    if (!healed.length || !this.exp.map.isVisible(e.tx, e.ty)) return;
+    const th = this.theme(e);
+    for (const u of healed) {
+      const b = this.body(u);
+      this.fx({ type: 'burst', x: b.x, y: b.y - 24, shapes: ['fluff', 'heart'], colors: ['#ffffff', th.accent, th.main], count: 8, speed: [30, 90], size: [4, 7], life: 0.8, gravity: -50 });
+    }
+    this.emit('se', { id: 'holyChime', tx: e.tx, ty: e.ty, gain: 0.5 });
+  },
+
+  /** ファンサービス：この男の冒険者を、見とれさせている堕ちたアイドル（いなければ null） */
+  adventurerIdolOf(a) {
+    if (a.adv?.def?.sex !== 'man') return null;
+    const A = this.B.fallenAbility.fanService;
+    return this.exp.units.find((u) => hasAbility(u, 'fanService') && u.hp > 0
+      && chebyshev(u.tx, u.ty, a.tx, a.ty) <= A.lureRange && this.exp.map.isVisible(u.tx, u.ty)) ?? null;
+  },
+
+  /** 男の冒険者が、堕ちたアイドルに見とれた（はじめて見とれたときだけ、声とログ） */
+  adventurerFanned(a, idol) {
+    this.emit('anim', { unit: a, tag: 'trance' });
+    if (a.adv.fanOf === idol.id) return;
+    a.adv.fanOf = idol.id;
+    this.speak(a, pick(ADVENTURER_FAN_LINES));
+    this.emit('log', 'advFan', { name: a.name, idol: idol.name });
+  },
+
+  /** 冒険者が殴る。女の子には無力：かすり傷しか与えられず、倒すことはできない（HP は 1 残る） */
+  adventurerAttack(a, e) {
+    const def = a.adv.def;
+    const dmg = Math.max(0, Math.min(e.hp - 1, Math.max(1, Math.round(e.maxHp * (def.hit ?? 0.04) * (0.8 + Math.random() * 0.4)))));
+    a.setDir(e.tx - a.tx, e.ty - a.ty);
+    this.emit('anim', { unit: a, tag: a.tx !== e.tx ? 'attack_side' : 'attack_down' });
+    const b = this.body(e);
+    this.fx({ type: 'impact', delay: 0.08, x: b.x, y: b.y, size: 24 });
+    if (dmg > 0) {
+      e.hp -= dmg;
+      this.fx({ type: 'damage', delay: 0.12, x: b.x, y: this.head(e).y, text: String(dmg), style: 'enemy' });
+      this.emit('anim', { unit: e, tag: 'hit', delay: 0.1 });
+    }
+    this.emit('se', { id: 'thud', tx: e.tx, ty: e.ty, delay: 0.08, gain: 0.6 });
+    this.emit('log', 'advHit', { name: a.name, enemy: e.name, dmg: Math.max(0, dmg) });
+    if (Math.random() < 0.3) this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['ふふ、くすぐったい♡', 'それで本気？ かわいい♡', 'いけない子……♡ 先に吸ってあげる'])); });
+  },
+
+  /**
+   * 見入る（毎フレーム）。a：カーソルの下の、吸われている冒険者（いなければ null）。k：見入っている深さ（0〜1）。dt はゲーム内の秒
+   * 見入っているあいだは吸われる速さが上がり（watch.speedMul）、MP が抜けて、経験値が濃くなる
+   */
+  adventurerWatchTick(a, k, dt) {
+    const W = this.B.adventurer?.watch;
+    for (const u of this.adventurers()) if (u !== a && u.adv.watchK) u.adv.watchK = 0;
+    if (!W || !a || !(dt > 0) || this.bound || this.defeated || this.solo) {
+      if (a?.adv) a.adv.watchK = 0;
+      return;
+    }
+    const st = a.adv;
+    if (!st || st.down > 0 || !st.binders.length) return;
+    const e = st.binders[0];
+    if (!this.exp.units.includes(e)) return;
+    st.watchSec = (st.watchSec ?? 0) + dt;
+    st.watchK = k;   // 見入っている深さ：吸われる速さが上がる（adventurerUpdate）
+    if (!st.watched) {
+      st.watched = true;
+      this.fx({ type: 'callout', x: this.body(a).x, y: this.head(a).y - 70, text: '見入っている……♡', color: this.theme(e).main, size: 20, life: 1.8 });
+      this.emit('se', { id: 'heartPop', gain: 0.7 });
+      this.emit('log', 'advWatch', { name: a.name });
+      this.later(0.5, () => { if (this.exp.units.includes(e)) this.speak(e, pick(ADVENTURER_WATCH_LINES)); });
+      st.watchLineT = W.lineEverySec;
+    }
+    // MP が抜けて、吸っている子へ
+    const hs = this.hs;
+    st.watchMpCarry = (st.watchMpCarry ?? 0) + hs.maxMp * W.mpPerSec * (0.5 + 0.5 * k) * dt;
+    const mp = Math.min(this.mpRoom(), Math.floor(st.watchMpCarry));
+    if (mp > 0) {
+      st.watchMpCarry -= mp;
+      hs.mp -= mp;
+      this.gainDrainExperience(e, mp * (this.B.bound.expShareRate ?? 0.5), { shared: true, npc: true, shown: 0 });   // ポップアップは、吸い上げのほう（主人公の単位）だけ
+    }
+    // 経験値が濃くなり、吸っている子の蓄積デバフが進む
+    this.addDensity(W.densityPerSec * k * dt);
+    const condId = conditionOfRace(e.speciesId);
+    if (condId) this.handleEvents(this.conditions.gain(condId, W.condPerSec * k * dt, { floorKey: this.floorKey() }), e, null);
+  }
+};

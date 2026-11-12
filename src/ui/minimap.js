@@ -55,7 +55,8 @@ export function drawMinimap(g, exp, B) {
   for (const u of exp.units) {
     if (u.kind === 'enemy') continue;
     if (u.kind === 'npc' && !map.explored[u.ty * map.w + u.tx]) continue;
-    g.fillStyle = u.kind === 'hero' ? '#4da3ff' : u.kind === 'ally' ? '#ffffff' : u.kind === 'npc' ? '#ffd36b' : '#ff7bb5';
+    if (u.kind === 'adventurer' && !map.isVisible(u.tx, u.ty)) continue;   // 冒険者は、見えているときだけ
+    g.fillStyle = u.kind === 'hero' ? '#4da3ff' : u.kind === 'ally' ? '#ffffff' : u.kind === 'npc' ? '#ffd36b' : u.kind === 'adventurer' ? '#9fe3ff' : '#ff7bb5';
     const size = u.kind === 'hero' ? s + 2 : s + 1;
     g.fillRect(x0 + u.tx * s - (size - s) / 2, y0 + u.ty * s - (size - s) / 2, size, size);
   }

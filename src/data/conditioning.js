@@ -330,6 +330,22 @@ export const CONDITIONS = {
     name: '薔薇のご奉仕', source: 'roseMaid', color: '#d0203a',
     onsetStatus: 'dependent', onsetTurns: 3, boost: { drain: 0.08, escape: 0.05 },
     hint: 'お茶の誘いは断る。依存している間の胸のご奉仕は、とても重い'
+  },
+  // ---- 堕ちた冒険者（第4弾）----
+  fallenVow: {
+    name: '堕落の誓い', source: 'angelSister', color: '#e8c36a',
+    onsetStatus: 'vowed', onsetTurns: 3, boost: { drain: 0.08, escape: 0.05 },
+    hint: '一緒に祈らない。誓っている間の片翼ぱふぱふは、とても重い'
+  },
+  idolCrush: {
+    name: 'ガチ恋', source: 'indigoIdol', color: '#5a4fd0',
+    onsetStatus: 'oshi', onsetTurns: 3, boost: { drain: 0.08, escape: 0.05 },
+    hint: '最前列には座らない。推している間の太ももサンドは、とても重い'
+  },
+  catPrey: {
+    name: '獲物の匂い', source: 'pinkCat', color: '#c0207a',
+    onsetStatus: 'preyMarked', onsetTurns: 3, boost: { drain: 0.08, escape: 0.05 },
+    hint: 'ぴーすに手を伸ばさない。獲物の印がある間の胸むぎゅーは、とても重い'
   }
 };
 
@@ -387,7 +403,11 @@ export const STATUSES = {
   bitten: { name: '吸血の印', color: '#d0304a', mult: { drainTaken: 1.15, escapeNeed: 1.1 } },
   whipped: { name: '鞭の跡', color: '#8a2dbe', mult: { evade: 0.7, escapeNeed: 1.2 } },
   flustered: { name: 'ドキドキ', color: '#ff4f8a', mult: { evade: 0.6, drainTaken: 1.1 } },
-  treated: { name: '診察済み', color: '#4fd0e0', mult: { drainTaken: 1.2, escapeNeed: 1.15 } }
+  treated: { name: '診察済み', color: '#4fd0e0', mult: { drainTaken: 1.2, escapeNeed: 1.15 } },
+  // ---- 堕ちた冒険者（第4弾）----
+  vowed: { name: '堕落の誓い', color: '#e8c36a', mult: { drainTaken: 1.15, escapeNeed: 1.15 } },
+  oshi: { name: '推し', color: '#5a4fd0', mult: { evade: 0.6, drainTaken: 1.1 } },
+  preyMarked: { name: '獲物の印', color: '#c0207a', mult: { evade: 0.7, escapeNeed: 1.2 } }
 };
 
 export const PERMANENT_STAGE_NAMES = ['', 'I', 'II', 'III', 'IV', 'V'];
@@ -452,7 +472,10 @@ export const STAGE5_NAMES = {
   checkupHabit: '専属病棟の入院患者',
   latexShine: 'エナメル尻の座布団',
   apprenticeBond: '見習いの専属練習台',
-  roseService: '薔薇園の永久ご主人様'
+  roseService: '薔薇園の永久ご主人様',
+  fallenVow: '堕天の礼拝堂の伴侶',
+  idolCrush: '永久最前列のガチ恋勢',
+  catPrey: '猫の餌皿'
 };
 
 // 永続段階 V の効果（虜の刻印）。数値は balance.js の conditioning.stage5

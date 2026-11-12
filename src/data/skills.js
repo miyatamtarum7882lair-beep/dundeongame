@@ -16,6 +16,7 @@ import { WAVE4_SKILL_DEFS } from './skillsWave4.js';
 import { WAVE5_SKILL_DEFS } from './skillsWave5.js';
 import { WAVE6_SKILL_DEFS } from './skillsWave6.js';
 import { WAVE7_SKILL_DEFS } from './skillsWave7.js';
+import { WAVE8_SKILL_DEFS } from './skillsWave8.js';
 import { ULTIMATE_SKILL_DEFS } from './ultimateSkills.js';
 
 export const SKILL_DEFS = {
@@ -93,6 +94,7 @@ export const SKILL_DEFS = {
   ...WAVE5_SKILL_DEFS,
   ...WAVE6_SKILL_DEFS,
   ...WAVE7_SKILL_DEFS,
+  ...WAVE8_SKILL_DEFS,
   // ---- 最上位技（ultimateSkills.js）----
   ...ULTIMATE_SKILL_DEFS
 };

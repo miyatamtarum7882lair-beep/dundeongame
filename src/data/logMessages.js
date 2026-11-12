@@ -387,6 +387,59 @@ export const LOG_KINDS = {
     mark: '♡', color: 'pink', importance: 'minor', se: null,
     text: '濃くなった経験値を、搾り出された……（濃さ {from} → {to}）'
   },
+  // ---- 冒険者（味方の NPC）----
+  advMet: {
+    mark: '◇', color: 'white', importance: 'minor', se: null,
+    text: '冒険者の{name}が居合わせている（女の子には無力。捕まると吸われてしまう）'
+  },
+  advCaught: {
+    mark: '♡', color: 'pink', importance: 'major', se: null,
+    text: '{enemy}が、{name}を捕まえた！（吸っている子に攻撃すると、放させられる）'
+  },
+  advJoin: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: '{enemy}も、{name}に群がった……'
+  },
+  advFreed: {
+    mark: '◇', color: 'white', importance: 'minor', se: null,
+    text: '{enemy}が{name}を放した'
+  },
+  advHit: {
+    mark: '・', color: 'white', importance: 'minor', se: null,
+    text: '{name}が{enemy}を殴った……が、かすり傷（{dmg}）'
+  },
+  advEmptied: {
+    mark: '▼', color: 'purple', importance: 'major', se: 'debuffDown',
+    text: '{name}は、{enemy}に吸い尽くされてしまった……'
+  },
+  advGone: {
+    mark: '・', color: 'white', importance: 'minor', se: null,
+    text: '{name}は、ふらふらと去っていった……'
+  },
+  advFallen: {
+    mark: '▼', color: 'purple', importance: 'major', se: 'debuffDown',
+    text: '{name}は堕ちて、「{enemy}」になってしまった……（Lv{level}）'
+  },
+  advAbility: {
+    mark: '★', color: 'gold', importance: 'major', se: null,
+    text: '{enemy}は「{ability}」を得た（{desc}）'
+  },
+  advFan: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: '{name}は、{idol}に見とれて、ふらふらと寄っていく……'
+  },
+  advStage: {
+    mark: '▲', color: 'gold', importance: 'minor', se: null,
+    text: '{name}を吸っている{enemy}が、強くなっていく……（{effect}）'
+  },
+  advAbsorb: {
+    mark: '★', color: 'gold', importance: 'major', se: null,
+    text: '{enemy}は、{name}から「{ability}」を吸い取った（{desc}）'
+  },
+  advWatch: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: '{name}が吸われるのに、見入ってしまった……（MP が抜け、経験値が濃くなる。そのあいだも吸われていく）'
+  },
   pairGaze: {
     mark: '♡', color: 'pink', importance: 'minor', se: null,
     text: '{a}と{b}のこすり合わせに、見とれてしまった……（こすり合わせが10秒長くなり、MP と経験値が抜けていく）'
@@ -655,6 +708,10 @@ export const LOG_KINDS = {
     mark: '★', color: 'cyan', importance: 'major', se: null,
     text: '身代わりのお守りが、吸い上げを防いでくれた！'
   },
+  stackedFallUp: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '永続デバフが {count} 個重なって、堕落が深まった（重なる堕落 {stage}段：吸われる経験値 ×{mul}）'
+  },
   densityHalfSpent: {
     mark: '♡', color: 'pink', importance: 'major', se: null,
     text: '暴発して……出し切れなかった。濃さが半分残っている（{from} → {to}）。MP も半分しか戻らない'
@@ -865,7 +922,7 @@ export const LOG_KINDS = {
     text: 'レベルと経験値が、入ったときの状態（Lv{level}）に戻った'
   },
   entrySkill: {
-    mark: '✦', color: 'gold', importance: 'major', se: null,
+    mark: '✦', color: 'gold', importance: 'major', se: 'skillBuff',
     text: '夢の入り口で、スキル「{name}」を思い出した'
   },
   skillUse: {

@@ -207,10 +207,10 @@ export class PairBondView {
       drawArt(art, x, y, 1, themeOf(u), side > 0);
       g.restore();
     });
-    // 二人のあいだのハート
-    const hs = (5 + 9 * k) * (1 + 0.15 * beat + 0.5 * impact) * (pair.twin ? 1.25 : 1);
+    // 二人のあいだのハート：チャームポイントが触れ合うところは見せたいので、二つの円の上の隙間に小さく
+    const hs = (3 + 5 * k) * (1 + 0.15 * beat + 0.5 * impact) * (pair.twin ? 1.25 : 1);
     g.save();
-    g.translate(CX, CY - 2);
+    g.translate(CX, CY - S * 0.42);
     g.fillStyle = '#ff2d86';
     g.shadowColor = '#ff4fa3';
     g.shadowBlur = 10;
@@ -229,7 +229,7 @@ export class PairBondView {
       g.fillStyle = i % 2 ? ta.main : tb.main;
       g.font = `bold ${8 + (i % 3) * 2}px ${this.font}`;
       g.textAlign = 'center';
-      g.fillText('♥', CX + Math.sin(i * 2.1 + t) * (14 + 18 * ph) * Z, CY - 10 * Z - ph * 46);
+      g.fillText('♥', CX + Math.sin(i * 2.1 + t) * (14 + 18 * ph) * Z, CY - S * 0.42 * Z - ph * 40);   // 上の隙間から立ちのぼる
     }
     g.globalAlpha = fade;   // 文字とゲージは透かさない
     // していること・進み具合

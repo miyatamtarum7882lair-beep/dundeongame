@@ -33,7 +33,7 @@ export const choiceMethods = {
     else parts.push(n.range > 1 ? `離れた所から届く技（射程 ${n.range}）` : 'すぐそばで使う技');
     const drains = [];
     if (n.mpRate) drains.push(`MP 約${Math.round(n.mpRate * B.battle.mpDrainBase * lv)}`);
-    if (n.expRate) drains.push(`経験値 約${Math.round(n.expRate * B.battle.expDrainBase * lv * expScale(this.hs.level, B)).toLocaleString()}`);
+    if (n.expRate) drains.push(`経験値 約${Math.round(n.expRate * B.battle.expDrainBase * lv * this.stackedFallMul()).toLocaleString()}`);
     if (drains.length) parts.push(`当たると ${drains.join('・')} を吸われる`);
     const cond = def.cond?.id && CONDITIONS[def.cond.id] ? CONDITIONS[def.cond.id].name : null;
     if (cond) parts.push(`「${cond}」が溜まる`);

@@ -3,6 +3,7 @@
 // ここから skills.js（定義）・defeatSkills.js（名前）・skillStages.js（演出の台本）・balance.js（数値）へ配る。
 // 演出は共通の型（ultimateStage）を、部位ごとの形と、その子の掛け声・決め台詞で変える。
 import { CONDITIONS } from './conditioning.js';
+import { ENEMIES } from './enemies.js';
 
 // [敵ID, 技名, 部位, 射程, 構えの台詞, 決め台詞, 掛け声]
 const LIST = [
@@ -64,7 +65,11 @@ const LIST = [
   ['nurse', '終わらない集中治療室', 'bust', 1, '治して、吸って、また治して……永遠の入院です♡', '退院は、ありません♡', '採取♡'],
   ['latexGal', 'エナメル尻の永久座布団', 'hip', 1, 'あんた、今日からうちの座布団ね。……一生', 'すわり心地、さいこ～', 'ぎゅむっ♡'],
   ['bedroomDevil', '一人前サキュバスの卒業吸精', 'bust', 1, 'おにいさんのおかげで、一人前になれました……だから、ぜんぶください♡', '卒業、です……♡ ずっと、わたしの練習台でいてくださいね', 'えいっ♡'],
-  ['roseMaid', '永遠の薔薇園・終身ご奉仕', 'bust', 1, 'ご主人様……これからは、永遠に薔薇園でお過ごしくださいませ', 'ずっと、わたくしがお世話いたします……♡', 'むにゅ♡']
+  ['roseMaid', '永遠の薔薇園・終身ご奉仕', 'bust', 1, 'ご主人様……これからは、永遠に薔薇園でお過ごしくださいませ', 'ずっと、わたくしがお世話いたします……♡', 'むにゅ♡'],
+  // 堕ちた冒険者（第4弾）
+  ['angelSister', '共に堕ちる祈り・片翼の楽園', 'bust', 1, '勇者さま……もう、こわくありません。一緒に、堕ちましょう', 'これで、ずっと一緒です……♡', '主よ……♡'],
+  ['indigoIdol', 'ワンマンライブ・永遠のアンコール', 'foot', 1, '勇者さんだけのワンマンライブ、開演です♡ ……終わらないよ？', 'アンコール、アンコール……♡ ずっと最前列ね', 'むにっ♡'],
+  ['pinkCat', '狩りの夜・獲物はあなた', 'bust', 1, 'にゃ……♡ 今夜の獲物は、勇者さまに決めた', 'ごちそうさま……♡ ずっと、あたしのごはんね', 'むぎゅっ♡']
 ];
 
 // 部位ごとの見せ方
@@ -94,6 +99,8 @@ export const ULTIMATES = LIST.map(([raceId, name, attr, range, windup, finish, c
   raceId, id: `ult_${raceId}`, name, attr, range, windup, finish, cry
 }));
 export const ULTIMATE_BY_RACE = Object.fromEntries(ULTIMATES.map((u) => [u.raceId, u]));
+// 技を借りている子（堕ちた冒険者。enemies.js の kitFrom）は、最上位技も借りる
+for (const e of ENEMIES) if (e.kitFrom && !ULTIMATE_BY_RACE[e.id] && ULTIMATE_BY_RACE[e.kitFrom]) ULTIMATE_BY_RACE[e.id] = ULTIMATE_BY_RACE[e.kitFrom];
 export const ULTIMATE_IDS = new Set(ULTIMATES.map((u) => u.id));
 
 // skills.js へ

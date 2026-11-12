@@ -644,6 +644,7 @@ export class Economy {
     if (!res.ok) return res;
     const hs = this.combat.hs;
     hs.level += r.n;
+    hs.maxMp += r.n * this.B.battle.levelUp.mp;   // 最大MPも、呼び戻したレベルの分だけ戻る
     hs.exp = 0;
     this.run.merchantRestoreFloor = `${this.run.stageId}:${this.run.floor}`;
     this.combat.emit('log', 'merchantRestore', { levels: r.n, level: hs.level });

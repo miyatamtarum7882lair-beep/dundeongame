@@ -202,7 +202,19 @@ export const ENEMIES = [
     advancedSkill: 'graduationDrain', choiceSkill: 'practiceOffer' },
   { id: 'roseMaid', name: '薔薇のゴスロリメイド', attr: 'bust', sourceAttrs: ['bust', 'mouth'], rank: 'elite', custom: true, maid: true,
     normalSkill: 'roseLipTouch', bindSkills: ['pearlBustHold'], skills: ['teaTimeOffer', 'thornWhisper', 'roseBustService'],
-    advancedSkill: 'eternalRoseGarden', choiceSkill: 'teaTimeOffer' }
+    advancedSkill: 'eternalRoseGarden', choiceSkill: 'teaTimeOffer' },
+
+  // 堕ちた冒険者（data/adventurers.js）：女の子の冒険者が吸い尽くされると、敵として現れる。ふだんは出てこない（npcOnly）
+  // 技は skillsWave8.js。特別な能力（fallenAbility）は balance.js の fallenAbility / battle/combatAdventurer.js
+  { id: 'angelSister', name: '堕ちた見習いシスター', attr: 'bust', sourceAttrs: ['bust', 'hand'], rank: 'unique', custom: true, npcOnly: true, fallenAbility: 'blessing',
+    normalSkill: 'prayerHandTouch', bindSkills: ['halfWingHold'], skills: ['prayTogetherOffer', 'fallenHymn', 'halfWingPafu'],
+    advancedSkill: 'fallenSaintEmbrace', choiceSkill: 'prayTogetherOffer' },
+  { id: 'indigoIdol', name: '堕ちた駆け出しアイドル', attr: 'foot', sourceAttrs: ['foot', 'bust'], rank: 'unique', custom: true, npcOnly: true, fallenAbility: 'fanService',
+    normalSkill: 'stageStepKick', bindSkills: ['encoreThighHold'], skills: ['frontRowOffer', 'skirtWink', 'thighSandwichLive'],
+    advancedSkill: 'finaleThighPress', choiceSkill: 'frontRowOffer' },
+  { id: 'pinkCat', name: '堕ちた猫耳の冒険者', attr: 'bust', sourceAttrs: ['bust', 'mouth'], rank: 'unique', custom: true, npcOnly: true, fallenAbility: 'hunter',
+    normalSkill: 'nekoPawPunch', bindSkills: ['fluffyBustHold'], skills: ['peaceNyanOffer', 'pounceLick', 'nekoBustSmother'],
+    advancedSkill: 'hungryCatFeast', choiceSkill: 'peaceNyanOffer' }
 ];
 // 既存の銀狐メイドさんも、メイド連携に加わる
 for (const e of ENEMIES) if (e.id === 'silverFoxMaid') e.maid = true;

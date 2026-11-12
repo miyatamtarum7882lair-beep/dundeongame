@@ -3,7 +3,8 @@
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
-import { expNeeded, expScale } from './damage.js';
+import { expNeeded } from './damage.js';
+import { stackedFallInfo } from './stackedFall.js';
 import { ClimaxController } from './climaxController.js';
 import { loseHeroExp } from './expDrain.js';
 import { sceneLineFor, climaxVoiceFor } from '../data/enemyDialogue.js';
@@ -19,17 +20,21 @@ import { hasBlessing } from '../data/fallBlessings.js';
 export const climaxMethods = {
   // 主人公のEXPを失う。足りなければレベルが下がる
   // quiet：音を鳴らさない（見とれている間の、じわじわとした吸い取り）
-  drainHeroExp(rate, { quiet = false } = {}) {
+  //   pulseSec：パルスの間隔（拘束のリズム・技で果てるシーン）。間隔が長いほど、1 回で失える段数が多い
+  drainHeroExp(rate, { quiet = false, pulseSec = null } = {}) {
     const { B, hs } = this;
     rate *= this.conditions.mult('expTaken');
     rate *= this.tuning().drainMul;
     rate *= this.densityExpMul();   // 経験値の濃さ（上限なし）   // 強さの設定：吸われる量   // 弱点看破などで、経験値が吸われやすくなる
     rate *= 1 + B.habit.levelLeakExpPerStage * (this.p.debuffs.levelLeakHabit?.stage ?? 0);   // レベル漏れ癖
-    // 吸われる量は基礎値から（釣り合いの単位）。主人公の本物の経験値に換算する（レベルが高いほど、一度に何万も）
-    const scale = expScale(hs.level, B);
+    // 吸われる量は基礎値から。重なる堕落が深いほど、一度に大きく（レベルによる換算はしない）
+    const scale = this.stackedFallMul();
     let amount = Math.max(1, Math.round(B.battle.expDrainBase * rate * scale));
-    // 1 回のパルスで失うのは、レベル drainPulseMaxLevels 段ぶんまで
-    const maxLv = B.battle.drainPulseMaxLevels;
+    // 1 回のパルスで失うのは、レベル drainPulseMaxLevels 段ぶんまで。間隔のあるパルスは、間隔に応じて（尻の重い責めは多く、バキュームキスは少なく）
+    const [minLv, maxLvCap] = B.battle.drainPulseLevelsRange ?? [1, Infinity];
+    let maxLv = pulseSec ? Math.max(minLv, Math.min(maxLvCap, Math.round(B.battle.drainPulseMaxLevels * pulseSec / B.battle.drainPulseRefSec))) : B.battle.drainPulseMaxLevels;
+    // 絶頂の最中は、たくさん吸われる（上限を大きく。拘束の絶頂も、技で果てるシーンも）
+    if (this.climax.isClimax()) maxLv = Math.min(B.battle.drainPulseClimaxMax ?? 60, Math.round(maxLv * (B.battle.drainPulseClimaxMul ?? 1)));
     if (maxLv > 0) {
       let cap = hs.exp;
       for (let k = 1; k <= maxLv && hs.level - k >= 1; k++) cap += expNeeded(hs.level - k, B) - 1;
@@ -86,7 +91,7 @@ export const climaxMethods = {
         style: 'mp',
         big: true
       });
-      this.emit('log', 'levelDown', { level: hs.level });
+      // レベルが下がったログは流さない（ポップアップとレベルの表示で見せる）
     }
     return res;
   },
@@ -107,6 +112,23 @@ export const climaxMethods = {
       return;
     }
     this.climax.tryStart({ bound: true, mp: this.hs.mp });
+  },
+
+  /** 重なる堕落の、吸われる経験値の倍率（ターンごと・永続デバフが深まったときに数え直す）。深まったら知らせる */
+  stackedFallMul() {
+    const key = `${this.exp.turnCount ?? 0}:${this.debuffEpoch ?? 0}`;
+    if (this.sfKey === key) return this.sfMul ?? 1;
+    this.sfKey = key;
+    const info = stackedFallInfo(this.p, this.B);
+    this.sfMul = info.mul;
+    this.p.debuffs.stackedFall ??= { stage: 0 };
+    const prev = this.p.debuffs.stackedFall.stage ?? 0;
+    this.p.debuffs.stackedFall.stage = info.stage;
+    if (info.stage > prev) {
+      this.emit('log', 'stackedFallUp', { stage: info.stage, count: info.count, mul: info.mul });
+      this.deepenDebuff('stackedFall', info.stage >= info.max ? '底なしの堕落' : `重なる堕落 ${info.stage}段`);
+    }
+    return this.sfMul;
   },
 
   // 絶頂中の毎秒処理（ClimaxController.onSecond から）。MPは0なので、EXPが削られ続ける

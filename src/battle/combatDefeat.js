@@ -4,7 +4,7 @@ import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { recordDefeat } from './learning.js';
-import { expNeeded, expScale } from './damage.js';
+import { expNeeded } from './damage.js';
 import { climaxDurationSec } from './climaxController.js';
 import { loseHeroExp } from './expDrain.js';
 import { SKILL_STAGES } from '../data/skillStages.js';
@@ -77,15 +77,17 @@ export const defeatMethods = {
     const binders = this.climaxBinders();   // 拘束役、または技で果てたシーンの子
     const soloAttr = this.solo?.attr;
     const first = binders[0];
+    // 技の無いシーン（暴発など）で果てたときは、その子の拘束技（無ければ通常攻撃）で倒れたことにする
+    const skillOf = (b) => b.skillId ?? ENEMIES_BY_ID[b.unit.speciesId]?.bindSkills?.[0] ?? ENEMIES_BY_ID[b.unit.speciesId]?.normalSkill;
     if (first && !this.defeated) {
       this.defeated = {
         raceId: first.unit.speciesId,
-        skillId: first.skillId,
+        skillId: skillOf(first),
         attr: first.attr ?? soloAttr,
         name: first.unit.name,
-        binders: binders.map((b) => ({ unit: b.unit, raceId: b.unit.speciesId, attr: b.attr ?? soloAttr, skillId: b.skillId, name: b.unit.name }))
+        binders: binders.map((b) => ({ unit: b.unit, raceId: b.unit.speciesId, attr: b.attr ?? soloAttr, skillId: skillOf(b), name: b.unit.name }))
       };
-      const skillName = DEFEAT_SKILLS[first.skillId]?.name ?? first.skillId;
+      const skillName = DEFEAT_SKILLS[this.defeated.skillId]?.name ?? this.defeated.skillId;
       this.emit('log', 'heroDefeated', { name: first.unit.name, skill: skillName });
     }
     this.emit('anim', { unit: this.exp.hero, tag: 'down' });
@@ -157,7 +159,7 @@ export const defeatMethods = {
     const total = B.battle.expDrainBase * H.expRate * (1 + H.perEnemy * Math.max(0, present.length - 1));
     for (let w = 0; w < waves; w++) {
       this.later(H.firstWaveSec + w * H.waveGapSec, () => {
-        const sc = expScale(hs.level, B);
+        const sc = this.stackedFallMul();   // 重なる堕落
         const res = loseHeroExp(hs, Math.round((total / waves) * sc), {
           needFn: (lv) => expNeeded(lv, B), levelUp: B.battle.levelUp, minLevel: 1, keepHp: true
         });

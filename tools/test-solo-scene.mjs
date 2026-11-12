@@ -232,4 +232,47 @@ for (const e of ENEMIES) {
   assert.equal(small.levelsLost, 0, '小さな吸い上げは、そのまま');
 }
 
+// パルスの上限は、間隔に応じて（尻の重い責め 3.6 秒なら 20 段・バキュームキス 0.4 秒なら少し）
+{
+  const t = setup();
+  const lv = (sec) => {
+    Object.assign(t.combat.hs, { level: 5000, hpLevel: 5000, exp: 0 });
+    return t.combat.drainHeroExp(1e9, { pulseSec: sec }).levelsLost;
+  };
+  assert.equal(lv(3.6), 20, '重い責め（3.6 秒ごと）は 20 段まで');
+  assert.equal(lv(B.battle.drainPulseRefSec), B.battle.drainPulseMaxLevels, '基準の間隔は 10 段');
+  assert.equal(lv(0.4), B.battle.drainPulseLevelsRange[0], 'バキュームキス（0.4 秒ごと）は、いちばん少なく');
+  Object.assign(t.combat.hs, { level: 5000, hpLevel: 5000, exp: 0 });
+  assert.equal(t.combat.drainHeroExp(1e9).levelsLost, B.battle.drainPulseMaxLevels, '間隔の無い吸い上げは 10 段');
+}
+
+// 予告：受けても MP が尽きない技は（焦らし）
+{
+  const t = setup();
+  const e = t.enemy;
+  e.intent = { kind: 'special', skillId: 'manaPlunder' };
+  t.combat.hs.mp = t.combat.hs.maxMp;
+  t.combat.markIntentEdge(e);
+  assert.equal(e.intent.edge, true, 'MP が十分あれば、焦らし');
+  t.combat.hs.mp = 2;
+  t.combat.markIntentEdge(e);
+  assert.equal(e.intent.edge, false, 'MP が尽きるなら、果てる');
+  e.intent = { kind: 'bind', skillId: 'levelDrainKiss' };
+  t.combat.markIntentEdge(e);
+  assert.equal(e.intent.edge, undefined, '拘束の予告は、そのまま');
+}
+
+// 絶頂の最中は、パルスの上限が大きい（たくさん吸われる）
+{
+  const t = setup();
+  t.combat.climax.isClimax = () => true;
+  const lv = (sec) => {
+    Object.assign(t.combat.hs, { level: 5000, hpLevel: 5000, exp: 0 });
+    return t.combat.drainHeroExp(1e12, sec ? { pulseSec: sec } : {}).levelsLost;
+  };
+  assert.equal(lv(0.5), Math.round(3 * B.battle.drainPulseClimaxMul), '技で果てるシーン（0.5 秒ごと）：3 段 → 12 段');
+  assert.equal(lv(3.6), B.battle.drainPulseClimaxMax, '重い責め：20 段 → 上限の 60 段');
+  assert.equal(lv(null), Math.round(B.battle.drainPulseMaxLevels * B.battle.drainPulseClimaxMul), '間隔の無い吸い上げ：10 段 → 40 段');
+}
+
 console.log('solo scene: ok');

@@ -41,6 +41,7 @@ import { floorMethods } from './combatFloor.js';
 import { debuffGlowMethods } from './combatDebuffGlow.js';
 import { runSkillMethods } from './combatRunSkill.js';
 import { skillMethods } from './combatSkills.js';
+import { adventurerMethods } from './combatAdventurer.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 import { setRaceBonusConfig } from './enemyPerks.js';
 
@@ -91,6 +92,8 @@ export class Combat extends Emitter {
       getBinderCount: () => this.bound?.binders.length ?? 1
     });
     this.climax.restore({ afterglowTurns: run().afterglowTurns ?? 0 });
+    this.debuffEpoch = 0;
+    this.on('debuffDeepen', () => { this.debuffEpoch += 1; });   // 重なる堕落を数え直す
     this.flashback = new FlashbackController({
       cfg: this.B.flashbackFx,
       getMode: () => this.save.settings.flashback ?? 'full',
@@ -374,5 +377,6 @@ mixin(Combat,
   floorMethods,
   debuffGlowMethods,
   runSkillMethods,
-  skillMethods
+  skillMethods,
+  adventurerMethods
 );

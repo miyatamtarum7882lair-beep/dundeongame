@@ -4,6 +4,7 @@
 //   ・heroSkill(id)：使えなかったら理由の文字列、使えたら null（ターンは exploration が進める）
 import { RUN_SKILLS_BY_ID, activeSkillIds } from '../data/runSkills.js';
 import { magicOf } from './heroBonus.js';
+import { hasAbility } from './combatAdventurer.js';
 import { chebyshev, canStep } from '../dungeon/gridMath.js';
 import { TILE } from '../dungeon/generate.js';
 
@@ -118,6 +119,7 @@ export const skillMethods = {
 
   // 敵にダメージ（スキル）。倒したら killEnemy
   skillHit(u, dmg, delay = 0.25, color = '#ffe066') {
+    if (hasAbility(u, 'ironWall')) dmg *= this.B.fallenAbility.ironWall.damageMul;   // 鉄壁（冒険者から吸い取った能力）
     dmg = Math.max(1, Math.round(dmg));
     u.hp = Math.max(0, u.hp - dmg);
     this.bonds?.interrupt?.(u);

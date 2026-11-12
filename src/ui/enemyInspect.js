@@ -84,7 +84,7 @@ function skillLines(skillId, raceId, p, B, lvK = 1) {
  * @param {() => void} o.onClose
  */
 export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose }) {
-  expK = expScale(save.currentRun?.hero?.level ?? 1, B);
+  expK = combat?.stackedFallMul?.() ?? 1;   // 重なる堕落
   const p = save.persistent;
   const race = unit.speciesId;
   const def = ENEMIES_BY_ID[race];

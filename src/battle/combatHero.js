@@ -10,6 +10,7 @@ import { perkMul, perkAdd } from './enemyPerks.js';
 import { thiefReturn } from './enemyTraits.js';
 import { comboRateFor, maxRateFor, touchChanceAdd, killHealRate, attackKindOf, mainWeaponOf, weaponLabel } from './heroBonus.js';
 import { WEAPON_NAMES, TOUCH_GEAR_LINES, attackTag } from './combatShared.js';
+import { hasAbility } from './combatAdventurer.js';
 
 export const heroMethods = {
   // ---- 主人公の行動 ----
@@ -44,7 +45,10 @@ export const heroMethods = {
     const touchGear = this.eco.touchGear() ?? (this.conditions.has('handLed') ? { name: '絡められた指', touchAlways: true } : null);
     // チャームポイントに触れてしまったら、ダメージは無い
     const touched = Boolean(touchGear) || (weapon === 'fist' && this.rollTouch(enemy));
-    const dmg = touched ? 0 : Math.max(1, Math.round(calcDamage(enemy.maxHp, rate) * this.eco.attackMul() * this.buffs.mult('damage')));   // スキル「集中」
+    // 冒険者から吸い取った能力：盗賊の身のこなし（ひらりとかわす）・鉄壁（ダメージ半分）
+    const dodged = !touched && hasAbility(enemy, 'evasive') && Math.random() < B.fallenAbility.evasive.dodge;
+    const wall = hasAbility(enemy, 'ironWall') ? B.fallenAbility.ironWall.damageMul : 1;
+    const dmg = touched || dodged ? 0 : Math.max(1, Math.round(calcDamage(enemy.maxHp, rate) * this.eco.attackMul() * this.buffs.mult('damage') * wall));   // スキル「集中」
     enemy.hp = Math.max(0, enemy.hp - dmg);
     this.bonds.interrupt(enemy);
 
@@ -59,10 +63,11 @@ export const heroMethods = {
     else this.fx({ type: 'impact', delay: d + 0.04, x: b.x, y: b.y, size: 36 });
     this.fx({ type: 'sparks', delay: d + 0.05, x: b.x, y: b.y, color: '#fff0b8', count: weapon === 'fist' ? 10 : 6 });
     if (touched) this.fx({ type: 'damage', delay: d + 0.06, x: b.x, y: this.head(enemy).y, text: 'ふにっ♡', style: 'mp' });
+    else if (dodged) this.fx({ type: 'damage', delay: d + 0.06, x: b.x, y: this.head(enemy).y, text: 'ひらり♡', style: 'heal' });
     else this.fx({ type: 'damage', delay: d + 0.06, x: b.x, y: this.head(enemy).y, text: String(dmg), style: 'enemy' });
     this.emit('se', { id: weapon === 'sword' ? 'slash' : 'thud', tx: enemy.tx, ty: enemy.ty, delay: d });
 
-    if (enemy.hp > 0 && !touched) {
+    if (enemy.hp > 0 && !touched && !dodged) {
       this.emit('anim', { unit: enemy, tag: 'hit', delay: d + 0.05 });
       // 永続能力：仕返しのキス
       if (hs.mp > 0 && Math.random() < perkAdd(p, enemy.speciesId, 'counterKiss')) {

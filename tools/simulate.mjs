@@ -16,7 +16,7 @@
 // 演出の待ち（later）は、ゲームと同じくゲーム内の時間で待つ。
 import fs from 'node:fs';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createDefaultSave, newRunHero } from '../src/data/saveSchema.js';
 import { resetRun } from '../src/core/storage.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 
@@ -81,7 +81,7 @@ function runOnce(save, index) {
   if (THEME) save.persistent.debugSettings = { ...(save.persistent.debugSettings ?? {}), floorTheme: String(THEME) };
   save.currentRun.seed = (Math.random() * 0xffffffff) >>> 0;
   save.currentRun.floor = 1;
-  if (LEVEL > 1) Object.assign(save.currentRun.hero, { level: LEVEL, hpLevel: LEVEL });
+  if (LEVEL > 1) save.currentRun.hero = newRunHero(save.persistent, B.battle.levelUp, LEVEL);   // ゲームと同じ作り方（最大MPもレベルの分）
   save.currentRun.hero.hp = save.currentRun.hero.maxHp;
   save.currentRun.hero.mp = save.currentRun.hero.maxMp;
 
@@ -137,6 +137,7 @@ function runOnce(save, index) {
     if (combat.encore) { combat.answerEncore('refuse'); stat.encores += 1; }
     if (combat.defeated && !exp.defeatSeq) exp.handleDefeat();
     combat.bonds.update(DT);
+    combat.adventurerUpdate(DT);   // 捕まっている冒険者は、リアルタイムで吸われる
     combat.flashback.update(DT);
     if (combat.choice && choiceT >= 0) {
       choiceT -= DT;

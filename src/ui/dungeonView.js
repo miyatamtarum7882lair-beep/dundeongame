@@ -471,6 +471,7 @@ export class DungeonView {
     const { x0, x1, y0, y1 } = visibleRange(camX, camY, lw, lh, T, map.w, map.h);
     const p = exp.progress();
     this.overlays = [];
+    this.advOverlays = [];   // 冒険者の頭上の表示（ui/adventurerLabels.js）
 
     g.save();
     g.translate(-camX, -camY);
@@ -516,7 +517,8 @@ export class DungeonView {
     // 2. キャラを、足元の行ごとに分ける
     const rows = new Map();
     for (const u of exp.units) {
-      const seen = u.kind !== 'enemy' || map.isVisible(u.tx, u.ty) || map.isVisible(u.fromX, u.fromY);
+      // 敵と冒険者は、見えているときだけ
+      const seen = (u.kind !== 'enemy' && u.kind !== 'adventurer') || map.isVisible(u.tx, u.ty) || map.isVisible(u.fromX, u.fromY);
       if (!seen) continue;
       const r = u.renderTile(p);
       const feet = tileFeet(r.x, r.y, T);
@@ -559,6 +561,8 @@ export class DungeonView {
         v.draw(g);
         if (d.unit.kind === 'enemy') {
           this.overlays.push({ unit: d.unit, x: d.feet.x - camX, y: d.feet.y - camY });
+        } else if (d.unit.kind === 'adventurer') {
+          this.advOverlays.push({ unit: d.unit, x: d.feet.x - camX, y: d.feet.y - camY });
         }
       }
       grassFront();

@@ -20,5 +20,8 @@ export const CUSTOM_PROFILES = {
   nurse: { concept: '治療で MP を回復させてから、胸でたっぷり採取する看護師', archetype: '明るくてやさしい、ちょっといじわるな看護師', traits: ['面倒見がいい', '治療が上手', '採取が好き'], firstPerson: 'わたし', heroCall: '患者さん', tone: '明るい敬語' },
   latexGal: { concept: '前かがみで体勢を崩させ、エナメルのおしりで潰すギャル', archetype: 'けだるいダウナー系の、エナメルの銀髪ギャル', traits: ['だるそう', 'おしりが大きい', 'からかうのが好き'], firstPerson: 'うち', heroCall: 'あんた', tone: 'けだるいギャル語' },
   bedroomDevil: { concept: 'はじめは自信がなく失敗ばかり。教わり、成功するほど自信をつけて一人前になっていく見習いサキュバス', archetype: 'おどおどした、見習いのサキュバス', traits: ['自信がない', 'がんばり屋', '教わったことはすぐ覚える'], firstPerson: 'わたし', heroCall: 'おにいさん', tone: 'おどおどした敬語（自信がつくと、小悪魔っぽく）' },
-  roseMaid: { concept: '敬語でお茶に誘って依存させ、胸でご奉仕して吸う薔薇のメイド', archetype: 'お嬢様のように上品な、薔薇のゴスロリメイド', traits: ['上品', '献身的', '少しだけ独占欲が強い'], firstPerson: 'わたくし', heroCall: 'ご主人様', tone: 'ていねいな敬語' }
+  roseMaid: { concept: '敬語でお茶に誘って依存させ、胸でご奉仕して吸う薔薇のメイド', archetype: 'お嬢様のように上品な、薔薇のゴスロリメイド', traits: ['上品', '献身的', '少しだけ独占欲が強い'], firstPerson: 'わたくし', heroCall: 'ご主人様', tone: 'ていねいな敬語' },
+  angelSister: { concept: '吸い尽くされて堕ちた見習いシスター。一緒に祈らせて堕落の誓いを立てさせ、片翼の胸で吸う', archetype: '気弱でまじめな、金髪の見習いシスター（片翼の天使）', traits: ['まじめ', '気弱', '堕ちることを祈りだと思っている'], firstPerson: 'わたし', heroCall: '勇者さま', tone: 'ていねいで少し気弱な敬語' },
+  indigoIdol: { concept: '吸い尽くされて堕ちた駆け出しアイドル。最前列に座らせて推しにさせ、太ももで挟んで吸う', archetype: '明るくて目立ちたがりの、藍色の髪のアイドル', traits: ['元気', '見られるのが好き', 'ファンサービスが過剰'], firstPerson: 'わたし', heroCall: '勇者さん', tone: '元気なアイドル口調' },
+  pinkCat: { concept: '吸い尽くされて堕ちた猫耳の冒険者。とびかかって獲物の印をつけ、胸でむぎゅっと吸う', archetype: '人なつっこくて食いしん坊な、ピンク髪の猫耳娘', traits: ['人なつっこい', '食いしん坊', '狩りが得意'], firstPerson: 'あたし', heroCall: '勇者さま', tone: '人なつっこい、ときどき「にゃ」' }
 };

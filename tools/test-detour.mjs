@@ -210,3 +210,20 @@ console.log('detour / new base upgrades / fast forward: ok');
   assert.deepEqual(save.persistent.charmPoints ?? {}, {}, '選べば、チャームポイントも消える');
   console.log('reset all data: ok');
 }
+
+// 最大MP：レベル 1 ごとに +1（100 ごとに +100）。魔力の器の分を足す。吸われてレベルが下がると減る
+{
+  const { newRunHero } = await import('../src/data/saveSchema.js');
+  const { loseHeroExp } = await import('../src/battle/expDrain.js');
+  const { expNeeded } = await import('../src/battle/damage.js');
+  const save = createDefaultSave();
+  const base = 800;
+  assert.equal(B.battle.levelUp.mp, 1);
+  assert.equal(newRunHero(save.persistent, B.battle.levelUp, 1000).maxMp, base + 999);
+  const h = newRunHero(save.persistent, B.battle.levelUp, 9999);
+  assert.equal(h.maxMp, base + 9998, 'Lv9999 で 10798（魔力の器なし）');
+  h.exp = 0;
+  loseHeroExp(h, expNeeded(9998, B) * 5, { needFn: (lv) => expNeeded(lv, B), levelUp: B.battle.levelUp, keepHp: true });
+  assert.ok(h.maxMp < base + 9998 && h.maxMp === base + h.level - 1, '吸われてレベルが下がると、最大MPも減る');
+  console.log('max mp per level: ok');
+}

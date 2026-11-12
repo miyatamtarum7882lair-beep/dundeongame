@@ -96,7 +96,7 @@ export const B = deepFreeze({
     //   「本物の必要経験値 ÷ feel の必要経験値」倍（damage.js の expScale）に換算して、主人公の経験値に効かせる。
     //   吸われて下がるほど 1 レベルが軽くなり、坂を転げ落ちるように下がっていく。ref は、演出と種族の伸びの基準にする「feel 単位のひとかたまり」
     exp: { base: 12, perEnemyLevel: 6, need: 45, needPerLevel: 40, ref: 300, feel: { need: 12, needPerLevel: 0.1 } },
-    levelUp: { hp: 0, mp: 0, healRate: 0.1 },   // レベルは「勇者の力の残り」。上がっても最大HP・MPは増えない（healRate は、上がったとき 1 回だけ）
+    levelUp: { hp: 0, mp: 1, healRate: 0.1 },   // レベルは「勇者の力の残り」。最大MPはレベル 1 ごとに +1（100 ごとに +100。吸われて下がると減る）。最大HPは増えない（healRate は、上がったとき 1 回だけ）
     nonBindPowerMul: 1.5,   // 拘束技以外（通常・特殊）の技の威力
     mpZeroCapture: true,    // 拘束技以外で MP が 0 になると、その子に拘束されて絶頂する
     heroLevelMax: 9999,     // 主人公のレベルの上限
@@ -104,7 +104,12 @@ export const B = deepFreeze({
     drainLevelMulMax: 3.0,     // 上限（Lv168 あたりで ×3）
     mpDrainBase: 140,       // MP の吸収の基礎値（300 → 180 → 140：拘束の外でも、技で MP が尽きると果てるので、さらに緩やかに）。吸われる MP は「この値 × 各技の割合」（主人公の最大MP・レベルには比例しない）
     drainPulseMaxLevels: 10,   // 1 回の吸い上げ（パルス）で失うのは、レベル 10 段ぶんの経験値まで（combatClimax.drainHeroExp）
-    expDrainBase: 100,      // 経験値の吸収の基礎値。吸われる量は「この値 × 各技の割合」（主人公のレベルには比例しない）
+    // 間隔のあるパルス（拘束のリズム・技で果てるシーン）は、間隔に応じて上限が変わる：10 段 × 間隔 ÷ drainPulseRefSec（尻の重い責め 3.6 秒で 20 段）
+    drainPulseRefSec: 1.8,
+    drainPulseLevelsRange: [2, 30],   // 間隔に応じた上限の、いちばん少ない・多い段数
+    drainPulseClimaxMul: 4,           // 絶頂の最中は、上限を 4 倍に（たくさん吸われる）
+    drainPulseClimaxMax: 60,          // 絶頂の最中の上限（1 回で 60 段まで）
+    expDrainBase: 100,      // 経験値の吸収の基礎値。吸われる量は「この値 × 各技の割合 × 重なる堕落の倍率」（レベルによる換算はしない）
     regenRate: 0.01,
     hpToMpRate: 0.6,
     climaxHpMul: 0.4,       // 絶頂中の打撃で減る HP の倍率（緩やかに）        // 絶頂以外の打撃は HP を減らさず、最大HP比 × この率 の MP を奪う
@@ -562,6 +567,25 @@ export const B = deepFreeze({
     thornWhisper: { hpRate: 0.04, mpRate: 0.06, range: 2, windup: true, evade: 0.3, allyCharm: 10 },
     roseBustService: { mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'dependent', mul: 2.2 } },
     eternalRoseGarden: { mpRate: 0.25, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'dependent', mul: 1.5 } },
+    // ---- 堕ちた冒険者（第4弾。skillsWave8.js）----
+    prayerHandTouch: { hpRate: 0.06, mpRate: 0.05, range: 1 },
+    halfWingHold: { mpRate: 0.15, range: 1 },
+    prayTogetherOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
+    fallenHymn: { mpRate: 0.06, range: 3, windup: true, evade: 0.3, allyCharm: 10 },
+    halfWingPafu: { mpRate: 0.09, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'vowed', mul: 2.2 } },
+    fallenSaintEmbrace: { mpRate: 0.26, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'vowed', mul: 1.5 } },
+    stageStepKick: { hpRate: 0.06, mpRate: 0.05, range: 1 },
+    encoreThighHold: { mpRate: 0.15, range: 1 },
+    frontRowOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
+    skirtWink: { mpRate: 0.05, range: 4, windup: true, evade: 0.3, allyCharm: 10 },
+    thighSandwichLive: { mpRate: 0.09, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'oshi', mul: 2.2 } },
+    finaleThighPress: { mpRate: 0.26, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'oshi', mul: 1.5 } },
+    nekoPawPunch: { hpRate: 0.06, mpRate: 0.05, range: 1 },
+    fluffyBustHold: { mpRate: 0.15, range: 1 },
+    peaceNyanOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
+    pounceLick: { mpRate: 0.07, range: 2, windup: true, evade: 0.25, allyCharm: 10 },
+    nekoBustSmother: { mpRate: 0.09, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'preyMarked', mul: 2.2 } },
+    hungryCatFeast: { mpRate: 0.26, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'preyMarked', mul: 1.5 } },
     // ---- 最上位技（ultimateSkills.js）----
     ...ULTIMATE_SKILL_NUMS
   },
@@ -1356,6 +1380,9 @@ export const B = deepFreeze({
     treasure: { goldMul: 2, extraEnemies: 2 },               // 宝物の間：次の階のお金の山 ×goldMul、装備が必ず 1 つ。敵 +extraEnemies
     quiet: { enemyCut: 0.4, reinforceMul: 1.6 }              // 静かな回廊：次の階の敵 -40%、援軍が来るまで ×1.6
   },
+  // 永続デバフ「重なる堕落」（battle/stackedFall.js）：ほかの永続デバフが at の数だけ重なるごとに 1 段。
+  //   段ごとに、吸われる経験値が expMul 倍（レベルによる換算の代わり。堕ちているほど、一度に何万も吸われる）
+  stackedFall: { at: [3, 6, 10, 15, 20], expMul: [3, 10, 30, 100, 300] },
   // 技で果てる「その子のシーン」（battle/combatSolo.js・ui/soloSceneView.js）
   //   startMul：絶頂の瞬間のまとめての吸い上げ（拘束の絶頂に対する倍率）／expPerSec：絶頂中、毎秒吸われる量（経験値の基礎値に対する割合）
   //   shareMul：吸った分のうち、その子が育つ割合／ultimateMul：奥義で果てたときの倍率
@@ -1737,7 +1764,7 @@ export const B = deepFreeze({
     extraCorridorRate: 0.5,
     fovRadius: 7,
     roomLit: true,
-    enemySpecies: ENEMIES.map((enemy) => enemy.id),
+    enemySpecies: ENEMIES.filter((enemy) => !enemy.npcOnly).map((enemy) => enemy.id),   // 堕ちた冒険者（npcOnly）は、ふだんは出ない
     defaultSpawnWeight: 1,            // 出現率の標準（デバッグ設定の「敵ごとの出現頻度」で上書き）。階・格・群れ・前に出た種族などは見ない
     // 個体ごとの重み。デバッグ画面で指定した敵は、その値で上書きできる。
     enemyRankWeightByFloor: {
@@ -2006,6 +2033,72 @@ export const B = deepFreeze({
   },
   buffs: {
     durationTurns: 20
+  },
+  // 冒険者（味方の NPC。data/adventurers.js / battle/combatAdventurer.js）
+  adventurer: {
+    spawnChance: 0.8,         // 階に、冒険者が居合わせる確率
+    countWeights: [0.5, 0.35, 0.15],   // 1 人・2 人・3 人の重み（最大 3 人）
+    maxAlive: 4,              // 階にいる冒険者は、これまで（敵がまとめて湧くときに、いっしょに来る分も含めて）
+    crowdChance: 0.6,         // 敵が 2 体以上まとめて湧いたとき（大広間の待ち伏せ・拘束の声など）、冒険者もいっしょに来る確率
+    crowdCount: [1, 2],       // そのときに来る人数
+    girlChance: 0.35,         // 女の子の冒険者である確率
+    minHeroDist: 8,           // 階の始まりから、これだけ離れた所に居る（敵が複数いる所のそば）
+    level: [100, 999],        // 冒険者のレベル（吸われるほど下がる）
+    threatRange: 4,           // これ以内に女の子がいると、逃げる（勇気があれば向かっていく）
+    followRange: 3,           // 主人公と出会ったあと、これより離れたら付いてくる
+    huntRange: 6,             // 敵が冒険者を狙うのは、これ以内の見えている冒険者
+    huntCloserChance: 0.85,   // 冒険者のほうが主人公より近いとき、冒険者を狙う確率
+    huntAnyChance: 0.25,      // 主人公のほうが近くても、冒険者を狙う確率
+    maxBinders: 3,            // ひとりの冒険者を、同時に吸える子の数（群がる）
+    swarmStepSec: 0.6,        // 冒険者が捕まっている間、その冒険者を狙っている子は、ターンを待たずにこの間隔で 1 歩ずつ群がってくる
+    // 捕まると、こすり合わせのようにリアルタイムで吸われる。離れても・主人公が拘束されても続く
+    drainSec: [40, 60],       // 吸い尽くされるまでの秒数（冒険者の vigor を掛ける）
+    pulseSec: 1.5,            // 吸い上げの演出・吸った子の成長の間隔（はじめ）
+    pulseQuicken: 0.5,        // 吸い尽くす直前には、間隔がこれだけ短くなる（1.5 秒 → 0.75 秒）
+    escalatePow: 2.2,         // だんだん激しくなる：吸われた割合 = (経った時間 / drainSec)^これ。はじめは少しずつ、終わりほど一気に
+    joinMul: 0.6,             // 二人目が加わると、これだけ速くなる
+    fallenMul: 1.5,           // 堕ちた子（元・冒険者）は、冒険者の弱いところを知っていて速く吸う
+    growPerLevel: 0.6,        // 吸った子が得る経験値（冒険者から吸ったレベル 1 につき。上位技を覚えるまでの分など）
+    levelPerNpcLevel: 0.1,    // 吸った子のレベル：冒険者から吸ったレベル 1 につき、これだけ上がる（Lv500 の冒険者を吸い尽くすと +50）
+    // 経験値のポップアップ：主人公の経験値の単位で見せる。いちばん激しいときの 1 回が、主人公のレベル popupLevels 段分
+    popupLevels: 3,
+    // 吸っている間、秒数ごとに吸っている子が強くなる（こすり合わせの段階と同じ形。見入られていると早く進む）
+    stageEverySec: 10,
+    stageBoosts: [
+      { kind: 'level', gain: 4 },                // レベルが上がる
+      { kind: 'power', mul: 1.2 },               // 吸う力が強くなる（bondPower）
+      { kind: 'heal', rate: 0.3, maxHpMul: 1.15 },   // 最大 HP が増え、傷が癒える
+      { kind: 'skill', mul: 1.3 },               // 吸った部位の技が強化（bondSkillMul）
+      { kind: 'level', gain: 6 }                 // さらにレベルが上がる（これ以降はくり返し）
+    ],
+    releaseOnHit: true,       // 吸っている子に攻撃を当てると、冒険者を放す
+    stunAfterRelease: 1,      // 放された冒険者は、このターン数ふらついて動けない
+    downTurns: 2,             // 吸い尽くされてから、消える（女の子は堕ちる）までのターン数
+    fallLevelAdd: 2,          // 堕ちた子のレベル：吸った子のレベル＋これ
+    lineEverySec: [7, 11],    // 吸っている子が、主人公に見せつける一言（見えているとき）
+    // 見入る：吸われている冒険者にカーソルを合わせ続けると、見入ってしまう（pairBond の見とれと同じ形）
+    watch: {
+      graceSec: 0.8,          // カーソルを合わせてから、見入るまで
+      mpPerSec: 0.012,        // 最大MPのこれだけが毎秒抜けて、吸っている子へ
+      densityPerSec: 0.8,     // 経験値が濃くなる（毎秒）
+      condPerSec: 0.6,        // 吸っている子の蓄積デバフ（毎秒）
+      speedMul: 2.5,          // 見入っているあいだは、吸われる速さがこの倍に（見入るほど、早く堕ちる）
+      lineEverySec: 5         // 吸っている子が、見入っている主人公に一言（この秒数ごと）
+    }
+  },
+  // 堕ちた冒険者の特別な能力（enemies.js の fallenAbility。battle/combatAdventurer.js / dungeon/exploration.js）
+  // どの子も「元・冒険者」：冒険者をまっさきに狙い（狙う範囲 +2）、速く吸う（adventurer.fallenMul）
+  fallenAbility: {
+    blessing: { range: 3, healPct: 0.06 },          // 堕天の祝福：毎ターン、まわりの女の子（自分以外）の HP を癒やす
+    fanService: { lureRange: 6, gazeStartMul: 0.4 }, // ファンサービス：男の冒険者は見とれて寄っていく。見つめると、すぐ目が離せなくなる
+    hunter: { extraStepFrom: 2 },                    // 狩猟本能：獲物（主人公・冒険者）がこれ以上離れていると、1 ターンに 2 歩動く
+    // ここから下は、冒険者を吸い尽くしたときに得る能力（data/adventurers.js の absorb）
+    vigorous: { maxHpMul: 1.6 },                     // 戦士の体力：最大 HP ×1.6 ・全回復
+    evasive: { dodge: 0.3 },                         // 盗賊の身のこなし：主人公の攻撃をかわす確率
+    noble: { levelMul: 1.25 },                       // 高貴な血：レベル ×1.25
+    ironWall: { damageMul: 0.5 },                    // 鉄壁：主人公から受けるダメージ ×0.5
+    longReach: { rangeAdd: 2 },                      // 遠間の狙い：射程 2 以上の技の射程 +2
+    scholar: { levelGain: 8 }                        // 叡智：上位技を覚え、レベル +8
   },
   priest: {
     expPerLevel: 120,

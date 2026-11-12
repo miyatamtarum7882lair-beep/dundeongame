@@ -188,6 +188,20 @@ export const SYNTH = {
     thump(0.17, 70, 46, 0.6, 0.18);
     rig.end = Math.max(rig.end, 0.17 + 0.18 + 0.05);
   },
+  // スキルを得る・選ぶ：力がみなぎるバフの音。下から駆け上がる光（スイープ）＋ 上がっていく和音 ＋ きらめき
+  skillBuff(rig) {
+    noise(rig, { filter: 'bandpass', f0: 600, f1: 5200, q: 2.5, dur: 0.45, gain: 0.12, attack: 0.15 });
+    tone(rig, { type: 'sawtooth', f0: 220, f1: 880, dur: 0.4, gain: 0.035, attack: 0.05 });
+    [523, 659, 784, 1047, 1319].forEach((f, i) => {
+      tone(rig, { type: 'triangle', f0: f, start: 0.18 + i * 0.055, dur: 0.7 - i * 0.06, gain: 0.1, attack: 0.008 });
+    });
+    tone(rig, { f0: 1047, start: 0.48, dur: 0.9, gain: 0.07, attack: 0.02 });
+    tone(rig, { f0: 1568, start: 0.48, dur: 0.9, gain: 0.05, attack: 0.02 });
+    [2637, 3136, 3520, 4186].forEach((f, i) => {
+      tone(rig, { f0: f, start: 0.5 + i * 0.07, dur: 0.22, gain: 0.03, attack: 0.003 });
+    });
+    noise(rig, { filter: 'highpass', f0: 5000, f1: 8000, start: 0.45, dur: 0.6, gain: 0.05, attack: 0.05 });
+  },
   buffGain(rig) {
     tone(rig, { type: 'triangle', f0: 880, dur: 0.18, gain: 0.12, attack: 0.005 });
     tone(rig, { type: 'triangle', f0: 1320, start: 0.1, dur: 0.3, gain: 0.12, attack: 0.005 });

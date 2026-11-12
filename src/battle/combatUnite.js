@@ -166,7 +166,8 @@ export const uniteMethods = {
     if (dist > 1 || this.bound || this.climax.blocksBinding()) return null;
     if ((e.uniteReadyTurn ?? 0) > this.exp.turnCount) return null;
     const hero = this.exp.hero;
-    const ok = (p) => p && p !== e && p.hp > 0 && !p.bonding && !(p.stunTurns > 0) && (p.uniteReadyTurn ?? 0) <= this.exp.turnCount
+    // 冒険者を吸っている子は、手が離せない
+    const ok = (p) => p && p !== e && p.hp > 0 && !p.bonding && !p.npcHold && !(p.stunTurns > 0) && (p.uniteReadyTurn ?? 0) <= this.exp.turnCount
       && chebyshev(p.tx, p.ty, hero.tx, hero.ty) <= U.partnerRange && !exclude?.(p);
     const fm = this.floorCfg().comboMul ?? 1;   // メイド屋敷・組み合わせ技の試練
     const bonded = partnerReady(e, this.exp.units);
@@ -182,7 +183,7 @@ export const uniteMethods = {
   uniteStillReady(e, partner, dist) {
     const U = this.B.unite;
     if (!partner || dist > 1 || this.bound || this.climax.blocksBinding()) return false;
-    if (!this.exp.units.includes(partner) || partner.hp <= 0 || partner.bonding || partner.stunTurns > 0) return false;
+    if (!this.exp.units.includes(partner) || partner.hp <= 0 || partner.bonding || partner.npcHold || partner.stunTurns > 0) return false;
     const hero = this.exp.hero;
     return chebyshev(partner.tx, partner.ty, hero.tx, hero.ty) <= U.partnerRange;
   },

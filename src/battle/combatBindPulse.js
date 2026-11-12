@@ -219,7 +219,7 @@ export const bindPulseMethods = {
         * this.selfPress.drainMulFor(u) * weakShareMulFor(this.p, u.speciesId, b.attr, B)
         * lvMul(u.level, B);   // 敵のレベル
       this.drainSoft = P.soft;
-      const res = this.drainHeroExp(rate);
+      const res = this.drainHeroExp(rate, { pulseSec: P.everySec });   // リズムの間隔に応じた上限
       this.drainSoft = null;
       this.gainDrainExperience(u, res.units * B.bound.expShareRate);
       b.pulseCount = (b.pulseCount ?? 0) + 1;

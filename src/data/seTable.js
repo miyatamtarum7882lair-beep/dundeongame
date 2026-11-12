@@ -30,6 +30,7 @@ export const SE_TABLE = {
   climaxExtend: { synth: 'climaxExtend', gain: 1.0, spatial: false },
   priestCast: { synth: 'priestCast', gain: 0.8, spatial: true },
   buffGain: { synth: 'buffGain', gain: 0.7, spatial: false },
+  skillBuff: { synth: 'skillBuff', gain: 0.9, spatial: false },   // スキルを得る・選ぶ（バフがかかったような音）
   autoGuard: { synth: 'autoGuard', gain: 0.9, spatial: true },
   // ---- 敵の固有技・状態異常・選択肢（enemySynth.js）----
   heartPop: { synth: 'heartPop', gain: 0.8, spatial: true },

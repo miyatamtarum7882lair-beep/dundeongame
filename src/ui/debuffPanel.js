@@ -45,6 +45,8 @@ function mixHex(a, b, t) {
 // 永続デバフの詳細（カーソルを合わせたときに出す）。どう溜まるか・いまの効き目・防ぎ方
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 const pct = (v) => `${Math.round(v * 100)}%`;
+import { stackedFallInfo } from '../battle/stackedFall.js';
+
 export function debuffDesc(persistent, B, id, stage, max) {
   const H = B.habit;
   if (id.startsWith('cond:')) {
@@ -115,6 +117,17 @@ export function collectDebuffs(persistent, B) {
   for (const [id, st] of Object.entries(persistent.conditioning ?? {})) {
     if (!CONDITIONS[id] || !(st?.stage > 0)) continue;
     push(`cond:${id}`, st.stage >= 5 ? (STAGE5_NAMES[id] ?? CONDITIONS[id].name) : CONDITIONS[id].name, st.stage, B.conditioning.maxStage);
+  }
+  // 重なる堕落：ここまでに並んだ永続デバフの数で深まる（吸われる経験値が大きくなる）
+  if (B.stackedFall) {
+    const sf = stackedFallInfo(persistent, B, list);
+    if (sf.stage > 0) {
+      list.push({
+        id: 'stackedFall', label: sf.stage >= sf.max ? '底なしの堕落' : '重なる堕落', stage: sf.stage, max: sf.max, final: sf.stage >= sf.max,
+        strength: sf.stage / sf.max,
+        desc: [`永続デバフが ${sf.count} 個重なっている`, `吸われる経験値 ×${sf.mul}`, sf.next ? `あと ${sf.next - sf.count} 個で、さらに深まる` : 'これ以上は深まらない']
+      });
+    }
   }
   const sorted = list.sort((a, b) => (b.final - a.final) || (b.strength - a.strength));
   const max = B.debuffPanel.maxRows;

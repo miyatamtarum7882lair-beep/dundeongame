@@ -1,0 +1,85 @@
+{
+  "frameW": 64,
+  "frameH": 96,
+  "frameCount": 33,
+  "tags": {
+    "idle": {
+      "from": 0,
+      "to": 1,
+      "fps": 2,
+      "loop": true
+    },
+    "walk_down": {
+      "from": 2,
+      "to": 5,
+      "fps": 6,
+      "loop": true
+    },
+    "walk_up": {
+      "from": 6,
+      "to": 9,
+      "fps": 6,
+      "loop": true
+    },
+    "walk_side": {
+      "from": 10,
+      "to": 13,
+      "fps": 6,
+      "loop": true
+    },
+    "attack_down": {
+      "from": 14,
+      "to": 15,
+      "fps": 8,
+      "loop": false
+    },
+    "attack_side": {
+      "from": 16,
+      "to": 17,
+      "fps": 8,
+      "loop": false
+    },
+    "hit": {
+      "from": 18,
+      "to": 18,
+      "fps": 8,
+      "loop": false
+    },
+    "skill_blowKiss": {
+      "from": 19,
+      "to": 20,
+      "fps": 6,
+      "loop": false
+    },
+    "skill_pinkBreath": {
+      "from": 21,
+      "to": 22,
+      "fps": 6,
+      "loop": false
+    },
+    "skill_sexyPose": {
+      "from": 23,
+      "to": 24,
+      "fps": 6,
+      "loop": false
+    },
+    "beg": {
+      "from": 25,
+      "to": 28,
+      "fps": 6,
+      "loop": false
+    },
+    "bind_down": {
+      "from": 29,
+      "to": 30,
+      "fps": 3,
+      "loop": true
+    },
+    "bind_side": {
+      "from": 31,
+      "to": 32,
+      "fps": 3,
+      "loop": true
+    }
+  }
+}

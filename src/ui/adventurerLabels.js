@@ -1,0 +1,50 @@
+// File: src/ui/adventurerLabels.js
+// 冒険者（味方の NPC）の足元の表示（高解像度層）。名前・レベルと、残りの精（吸われるほど減る水色のバー）。
+// 捕まっているときは「捕まっている！」、吸い尽くされたら「空っぽ」。
+import { clamp01 } from '../core/util.js';
+
+// view.advOverlays は DungeonView.draw が作る（各冒険者の足元の画面座標）
+export function drawAdventurerLabels(g, view, B, time = 0) {
+  const list = view.advOverlays ?? [];
+  if (!list.length) return;
+  g.save();
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  g.lineJoin = 'round';
+  g.lineWidth = 3;
+  for (const o of list) {
+    const u = o.unit;
+    const st = u.adv;
+    if (!st) continue;
+    // 足元の下に出す（隣の敵の頭上の表示と重ならないように）
+    const bw = 52;
+    const bx = Math.round(o.x - bw / 2);
+    const by = Math.round(o.y + 4);
+    const caught = st.binders.length > 0 && !(st.down > 0);
+    // 残りの精
+    g.fillStyle = 'rgba(0, 0, 0, 0.65)';
+    g.fillRect(bx - 1, by - 1, bw + 2, 6);
+    const pulse = caught ? 0.6 + 0.4 * Math.sin(time * 8) : 1;
+    g.globalAlpha = pulse;
+    g.fillStyle = caught ? '#ff9fd0' : '#9fe3ff';
+    g.fillRect(bx, by, bw * clamp01(st.vigor), 4);
+    g.globalAlpha = 1;
+
+    const lv = Math.max(1, Math.round(st.level0 * st.vigor));
+    const text = `${u.name} Lv${lv}`;
+    g.font = `bold 13px ${B.ui.fontFamily}`;
+    g.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+    g.strokeText(text, o.x, by + 18);
+    g.fillStyle = st.def.sex === 'girl' ? '#ffd6ec' : '#d6f2ff';
+    g.fillText(text, o.x, by + 18);
+
+    const tag = st.down > 0 ? '空っぽ……' : caught ? '捕まっている！' : st.stun > 0 ? 'ふらふら' : null;
+    if (tag) {
+      g.font = `bold 12px ${B.ui.fontFamily}`;
+      g.strokeText(tag, o.x, by + 34);
+      g.fillStyle = st.down > 0 ? '#c9a6ff' : caught ? '#ff4fa3' : '#ffffff';
+      g.fillText(tag, o.x, by + 34);
+    }
+  }
+  g.restore();
+}

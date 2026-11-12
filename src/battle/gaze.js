@@ -6,6 +6,7 @@
 import { conditionOfRace } from './economy.js';
 import { enemyLevelDrainMul } from './drainLevel.js';
 import { ATTRS } from '../data/enemies.js';
+import { hasAbility } from './combatAdventurer.js';
 
 // 一枚絵のチャームポイントに触れてしまったときの、その子の声
 const TOUCH_LINES = {
@@ -61,7 +62,9 @@ export class Gaze {
     if (dt <= 0) return;
     this.sec += dt;
     const th = c.theme(unit);
-    if (!this.locked && this.sec >= G.startSec) {
+    // ファンサービス（堕ちたアイドル）：見つめると、すぐ目が離せなくなる
+    const startSec = G.startSec * (hasAbility(unit, 'fanService') ? c.B.fallenAbility.fanService.gazeStartMul : 1);
+    if (!this.locked && this.sec >= startSec) {
       this.locked = true;
       this.tick = 0;
       c.handleEvents(c.conditions.addStatus('gazeLocked', G.statusTurns), unit, null);
@@ -78,7 +81,7 @@ export class Gaze {
     this.tick -= G.tickSec;
     // 見つめるほど、その子の蓄積デバフが進む（長く見つめるほど少しずつ強く）
     const condId = conditionOfRace(unit.speciesId);
-    const amount = G.gainPerTick * (1 + Math.min(G.rampMax, (this.sec - G.startSec) * G.rampPerSec));
+    const amount = G.gainPerTick * (1 + Math.min(G.rampMax, (this.sec - startSec) * G.rampPerSec));
     if (condId) c.handleEvents(c.conditions.gain(condId, amount, { floorKey: c.floorKey() }), unit, null);
     c.conditions.addStatus('gazeLocked', G.statusTurns);   // 見つめている間は切れない
     unit.gazedSec = (unit.gazedSec ?? 0) + G.tickSec;
