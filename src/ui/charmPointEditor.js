@@ -32,7 +32,7 @@ function el(tag, style = {}, props = {}) {
  */
 export function openCharmPointEditor({
   enemies, attrLabels, attrColors = {}, cfg, loadPortrait, importPortrait, getPoints, setPoints, resetPoint,
-  onTransparencyChange, onTransparencyCommit, onInnerChange, onSizeChange, onClose
+  onTransparencyChange, onTransparencyCommit, onInnerChange, onSizeChange, onClose, initialId = null
 }) {
   let currentId = null;
   let img = null;
@@ -371,6 +371,11 @@ export function openCharmPointEditor({
   closeBtn.addEventListener('click', close);
 
   document.body.append(root);
-  if (enemies.length > 0) void select(enemies[0].id);
+  // 拠点の立ち姿から開いたときは、その子を最初に
+  const first = enemies.find((e) => e.id === initialId) ?? enemies[0];
+  if (first) {
+    void select(first.id);
+    if (initialId) requestAnimationFrame(() => buttons.get(first.id)?.scrollIntoView?.({ block: 'center' }));
+  }
   return { close };
 }

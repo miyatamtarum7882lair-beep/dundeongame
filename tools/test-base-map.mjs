@@ -1,0 +1,79 @@
+// 拠点マップ（dungeon/baseMap.js・exploration.startBase）：扉 4 つ・置き物・全キャラの立ち姿。歩いて、ぶつかる（E）と調べる
+import assert from 'node:assert/strict';
+import { B } from '../src/data/balance.js';
+import { createDefaultSave } from '../src/data/saveSchema.js';
+import { freshDreamHero } from '../src/core/storage.js';
+import { Exploration } from '../src/dungeon/exploration.js';
+import { ENEMIES } from '../src/data/enemies.js';
+import { STAGES } from '../src/data/stages.js';
+import { BASE_PROPS } from '../src/dungeon/baseMap.js';
+
+const save = createDefaultSave();
+freshDreamHero(save);
+const exp = new Exploration(B, save);
+exp.startBase();
+const seen = [];
+exp.on('baseInteract', (u) => seen.push(u));
+
+assert.ok(exp.base, '拠点モード');
+assert.equal(exp.units.filter((u) => u.kind === 'enemy').length, 0, '敵はいない');
+const doors = exp.units.filter((u) => u.kind === 'prop' && u.prop.kind === 'door');
+assert.equal(doors.length, 4, '扉は 4 つ');
+assert.deepEqual(doors.map((d) => d.prop.stageId), STAGES.slice(0, 4).map((s) => s.id), 'ステージの順');
+assert.ok(doors.every((d) => exp.units.every((u) => u.ty >= d.ty)), '扉は上側（いちばん上の行）');
+for (const k of Object.keys(BASE_PROPS)) assert.ok(exp.units.some((u) => u.prop?.kind === k), `置き物 ${k}`);
+const statues = exp.units.filter((u) => u.kind === 'statue');
+assert.equal(statues.length, ENEMIES.length, '全キャラの立ち姿');
+assert.ok(statues.every((s) => s.ty > exp.units.find((u) => u.prop?.kind === 'wardrobe').ty), '立ち姿は下側');
+assert.ok(exp.map.explored.every((v) => v === 1), 'はじめから全部見えている');
+
+// 歩ける（ターンは進まない）。置き物にぶつかると調べる
+const h = exp.hero;
+const t0 = exp.turnCount;
+const x0 = h.tx;
+assert.equal(exp.doMove(1, 0, false), true);
+assert.equal(h.tx, x0 + 1);
+assert.equal(exp.turnCount, t0, 'ターンは進まない');
+exp.busySec = 0;
+const rack = exp.units.find((u) => u.prop?.kind === 'weaponRack');
+h.moveTo(rack.tx, rack.ty + 1);
+exp.doMove(0, -1, false);
+assert.equal(seen.at(-1), rack, 'ぶつかると調べる');
+assert.equal(h.ty, rack.ty + 1, '置き物の上には乗らない');
+// E：向いている先を調べる
+seen.length = 0;
+h.setDir(0, -1);
+exp.doInteract();
+assert.equal(seen.at(-1), rack, 'E で調べる');
+// 立ち姿の前で上を向いて調べる
+const st = statues[0];
+h.moveTo(st.tx, st.ty + 1);
+exp.doMove(0, -1, false);
+assert.equal(seen.at(-1), st);
+// 拠点では、攻撃・足踏み・スキル・アイテムは使わない
+assert.equal(exp.doWait(), false);
+assert.equal(exp.doAttack(0, -1), false);
+assert.equal(exp.doItem('manaVial'), false);
+
+// ステージに入ると、拠点モードを抜ける
+exp.startFloor(1);
+assert.ok(!exp.base);
+assert.ok(!exp.units.some((u) => u.kind === 'prop' || u.kind === 'statue'));
+
+// 勇者の力の解放を吸われると、レベルもどし薬で戻せるよう覚えておく
+{
+  const s2 = createDefaultSave();
+  s2.persistent.baseUpgrades = { heroPower: 3 };
+  freshDreamHero(s2);
+  const e2 = new Exploration(B, s2);
+  e2.arena = { enemies: [] };
+  e2.startFloor(1);
+  const foe = e2.spawnEnemy('kitten', e2.hero.tx + 1, e2.hero.ty, 5);
+  const r = Math.random;
+  Math.random = () => 0;   // 持っている強化のうち、最初のもの（勇者の力の解放）
+  try { e2.combat.eco.drainBaseUpgrade(foe); } finally { Math.random = r; }
+  assert.equal(s2.persistent.baseUpgrades.heroPower, 2);
+  assert.equal(s2.persistent.heroPowerDrained, 1, '吸われた段を覚えている');
+}
+
+console.log('base map: ok');

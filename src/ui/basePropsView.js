@@ -1,0 +1,220 @@
+// File: src/ui/basePropsView.js
+// 拠点マップの置き物（dungeon/baseMap.js）の見た目。dungeonView が、キャラと同じ奥行きの順で呼ぶ（ワールド座標）。
+//   扉（ステージ）・武器の棚・雪辱の祭壇・レベルもどし薬・衣装箱・姿見・本棚・オルゴール・立て札・帰り道。立ち姿の台座
+import { STAGES_BY_ID, stageUnlocked } from '../data/stages.js';
+
+function glow(g, x, y, r, color, a) {
+  const grad = g.createRadialGradient(x, y, 0, x, y, r);
+  grad.addColorStop(0, `${color}${Math.round(a * 255).toString(16).padStart(2, '0')}`);
+  grad.addColorStop(1, `${color}00`);
+  g.fillStyle = grad;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fill();
+}
+
+function shadow(g, x, y, w) {
+  g.fillStyle = 'rgba(0, 0, 0, 0.35)';
+  g.beginPath();
+  g.ellipse(x, y - 2, w, w * 0.32, 0, 0, Math.PI * 2);
+  g.fill();
+}
+
+function box(g, x, y, w, h, fill, stroke, r = 6) {
+  g.fillStyle = fill;
+  g.strokeStyle = stroke;
+  g.lineWidth = 2;
+  g.beginPath();
+  g.roundRect(x, y, w, h, r);
+  g.fill();
+  g.stroke();
+}
+
+/** 扉：ステージの色の、丸いアーチ。入れないステージは錠前 */
+function drawDoor(g, x, y, prop, persistent, t) {
+  const s = STAGES_BY_ID[prop.stageId];
+  const open = s && stageUnlocked(persistent, s.id) && !s.planned;
+  const c = s?.color ?? '#ff9dcc';
+  const w = 52;
+  const h = 104;
+  const top = y - h;
+  if (open) glow(g, x, y - 52, 70, c, 0.28 + 0.1 * Math.sin(t * 2 + x));
+  g.save();
+  // 枠
+  g.fillStyle = '#2a1c33';
+  g.strokeStyle = open ? c : '#5a4a60';
+  g.lineWidth = 4;
+  g.beginPath();
+  g.moveTo(x - w / 2, y);
+  g.lineTo(x - w / 2, top + w / 2);
+  g.arc(x, top + w / 2, w / 2, Math.PI, 0);
+  g.lineTo(x + w / 2, y);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  // 中の光（入れる扉は、甘い色が揺らめく）
+  const inner = g.createLinearGradient(x, top, x, y);
+  inner.addColorStop(0, open ? `${c}cc` : '#3a3040');
+  inner.addColorStop(1, open ? '#1a0c20' : '#201a24');
+  g.fillStyle = inner;
+  g.beginPath();
+  g.moveTo(x - w / 2 + 7, y - 2);
+  g.lineTo(x - w / 2 + 7, top + w / 2 + 2);
+  g.arc(x, top + w / 2 + 2, w / 2 - 7, Math.PI, 0);
+  g.lineTo(x + w / 2 - 7, y - 2);
+  g.closePath();
+  g.fill();
+  g.font = 'bold 22px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  if (open) {
+    g.fillStyle = '#ffffff';
+    g.globalAlpha = 0.7 + 0.3 * Math.sin(t * 3 + x);
+    g.fillText('♥', x, y - 46);
+  } else {
+    g.fillStyle = '#9a8aa0';
+    g.fillText('🔒', x, y - 46);
+  }
+  g.restore();
+}
+
+const DRAW = {
+  weaponRack(g, x, y) {
+    shadow(g, x, y, 26);
+    box(g, x - 26, y - 70, 52, 66, '#4a3020', '#c99a5a', 5);
+    // 剣・拳・槍・弓・杖
+    const items = [['#fff0b2', 'sword'], ['#ffd7aa', 'fist'], ['#bfe6ff', 'spear'], ['#c8f7a8', 'bow'], ['#d9b8ff', 'staff']];
+    items.forEach(([col, k], i) => {
+      const ix = x - 20 + i * 10;
+      g.strokeStyle = col;
+      g.fillStyle = col;
+      g.lineWidth = 3;
+      g.beginPath();
+      if (k === 'bow') g.arc(ix, y - 38, 14, -1.2, 1.2);
+      else { g.moveTo(ix, y - 64); g.lineTo(ix, y - 12); }
+      g.stroke();
+      if (k === 'staff') { g.beginPath(); g.arc(ix, y - 64, 4, 0, Math.PI * 2); g.fill(); }
+    });
+  },
+  upgradeAltar(g, x, y, t) {
+    glow(g, x, y - 50, 56, '#9fe3ff', 0.3 + 0.1 * Math.sin(t * 2));
+    shadow(g, x, y, 30);
+    box(g, x - 28, y - 30, 56, 28, '#3a3a5a', '#9fe3ff', 4);
+    box(g, x - 18, y - 46, 36, 18, '#4a4a70', '#9fe3ff', 4);
+    g.save();
+    g.fillStyle = '#dff6ff';
+    g.shadowColor = '#9fe3ff';
+    g.shadowBlur = 16;
+    g.font = 'bold 26px sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('✦', x, y - 68 + 4 * Math.sin(t * 2));
+    g.restore();
+  },
+  levelPotion(g, x, y, t) {
+    glow(g, x, y - 36, 44, '#ffd36b', 0.28 + 0.1 * Math.sin(t * 3));
+    shadow(g, x, y, 20);
+    box(g, x - 22, y - 16, 44, 14, '#5a4030', '#c99a5a', 3);
+    // 小瓶
+    g.fillStyle = 'rgba(255, 230, 160, 0.35)';
+    g.strokeStyle = '#fff0c0';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.ellipse(x, y - 34, 15, 17, 0, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    g.fillStyle = '#ffd36b';
+    g.beginPath();
+    g.ellipse(x, y - 28, 12, 9, 0, 0, Math.PI * 2);
+    g.fill();
+    box(g, x - 5, y - 60, 10, 12, '#c99a5a', '#fff0c0', 2);
+  },
+  wardrobe(g, x, y) {
+    shadow(g, x, y, 26);
+    box(g, x - 26, y - 44, 52, 40, '#6a3a4a', '#ffb9dc', 6);
+    g.strokeStyle = '#ffb9dc';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(x - 26, y - 30);
+    g.lineTo(x + 26, y - 30);
+    g.stroke();
+    g.fillStyle = '#ffd36b';
+    g.fillRect(x - 4, y - 34, 8, 8);
+  },
+  mirror(g, x, y, t) {
+    shadow(g, x, y, 18);
+    box(g, x - 18, y - 86, 36, 82, '#4a3040', '#ffd36b', 16);
+    const m = g.createLinearGradient(x - 14, y - 82, x + 14, y - 8);
+    m.addColorStop(0, '#d8f0ff');
+    m.addColorStop(0.5 + 0.2 * Math.sin(t), '#8aa8c8');
+    m.addColorStop(1, '#ffd6ec');
+    g.fillStyle = m;
+    g.beginPath();
+    g.roundRect(x - 13, y - 81, 26, 72, 12);
+    g.fill();
+  },
+  bookshelf(g, x, y) {
+    shadow(g, x, y, 28);
+    box(g, x - 28, y - 84, 56, 80, '#4a3020', '#c99a5a', 4);
+    const cols = ['#ff9fd0', '#9fe3ff', '#ffd36b', '#c8f7a8', '#d9b8ff', '#ff6b8a'];
+    for (let r = 0; r < 3; r++) {
+      for (let i = 0; i < 6; i++) {
+        g.fillStyle = cols[(i + r * 2) % cols.length];
+        g.fillRect(x - 24 + i * 8, y - 78 + r * 25, 6, 20);
+      }
+    }
+  },
+  musicBox(g, x, y, t) {
+    shadow(g, x, y, 22);
+    box(g, x - 22, y - 30, 44, 26, '#5a3060', '#ff9fd0', 5);
+    box(g, x - 22, y - 42, 44, 12, '#7a4080', '#ff9fd0', 5);
+    g.fillStyle = '#ffd6ec';
+    g.font = 'bold 18px sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('♪', x - 10 + 6 * Math.sin(t * 2), y - 60 + 4 * Math.cos(t * 2));
+    g.fillText('♫', x + 12 + 5 * Math.cos(t * 1.7), y - 70 + 4 * Math.sin(t * 1.7));
+  },
+  debugSign(g, x, y) {
+    shadow(g, x, y, 14);
+    g.fillStyle = '#8a6a40';
+    g.fillRect(x - 3, y - 50, 6, 48);
+    box(g, x - 22, y - 70, 44, 26, '#c9a46a', '#6a4a20', 4);
+    g.fillStyle = '#3a2a10';
+    g.font = 'bold 13px sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('DEBUG', x, y - 57);
+  },
+  exitPath(g, x, y, t) {
+    glow(g, x, y - 30, 40, '#ffffff', 0.18 + 0.08 * Math.sin(t * 2));
+    g.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    g.font = 'bold 28px sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('↩', x, y - 30);
+  }
+};
+
+/** 置き物を描く（dungeonView から。x, y は足元のワールド座標） */
+export function drawBaseProp(g, unit, x, y, persistent, t) {
+  const p = unit.prop;
+  if (!p) return;
+  g.save();
+  if (p.kind === 'door') drawDoor(g, x, y, p, persistent, t);
+  else DRAW[p.kind]?.(g, x, y, t);
+  g.restore();
+}
+
+/** 立ち姿の台座（キャラの足元） */
+export function drawStatuePedestal(g, x, y, color) {
+  g.save();
+  g.fillStyle = 'rgba(40, 24, 50, 0.9)';
+  g.strokeStyle = color;
+  g.lineWidth = 2;
+  g.beginPath();
+  g.ellipse(x, y - 3, 24, 8, 0, 0, Math.PI * 2);
+  g.fill();
+  g.stroke();
+  g.restore();
+}

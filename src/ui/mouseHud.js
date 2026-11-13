@@ -114,9 +114,14 @@ export class MouseHud {
   }
 
   /** 毎フレーム：見せる・隠す、ラベルと強調を更新する */
-  update({ visible, weapon, onStairs, paused, bound }) {
+  update({ visible, weapon, onStairs, paused, bound, base = false }) {
     this.root.style.display = visible ? 'block' : 'none';
     if (!visible) return;
+    // 拠点：攻撃・防御・足踏み・撤退・あきらめる は使わない
+    for (const id of ['weapon', 'guard', 'wait', 'retreat', 'giveUp']) {
+      const want = base ? 'none' : '';
+      if (this.buttons[id] && this.buttons[id].style.display !== want) this.buttons[id].style.display = want;
+    }
     const set = (id, text, hot = false, off = false) => {
       const b = this.buttons[id];
       if (b.textContent !== text) b.textContent = text;
@@ -125,7 +130,7 @@ export class MouseHud {
       b.style.opacity = off ? '0.45' : '1';
     };
     set('weapon', `${this.B.weapons[weapon]?.name ?? '剣'}で攻撃`, false, bound);
-    set('interact', onStairs ? '階段を降りる' : '足元', onStairs, bound);
+    set('interact', base ? '調べる' : onStairs ? '階段を降りる' : '足元', onStairs, bound);
     set('pause', paused ? '▶ 再開' : '⏸', paused);
     for (const id of ['wait', 'guard', 'items']) set(id, this.buttons[id].textContent, false, bound);
     this.hotStairs = Boolean(onStairs);

@@ -70,6 +70,24 @@ export function drawExploreHud(g, exp, B) {
   g.textAlign = 'left';
 
   g.font = `bold 18px ${B.ui.fontFamily}`;
+  // 拠点マップ：見出しと、雪辱ポイント・冒険の回数
+  if (exp.base) {
+    const p = exp.save.persistent;
+    g.fillStyle = '#ffd6ec';
+    text(g, '夢の入り口（拠点）', 16, 14);
+    bar(g, 16, 44, 200, 10, hero.hp / hero.maxHp, '#ff6b8a');
+    bar(g, 16, 60, 200, 10, hero.mp / hero.maxMp, '#6bb8ff');
+    g.font = `12px ${B.ui.fontFamily}`;
+    g.fillStyle = '#ffffff';
+    text(g, 'HP ' + hero.hp + '/' + hero.maxHp, 22, 42);
+    text(g, 'MP ' + hero.mp + '/' + hero.maxMp, 22, 58);
+    g.font = `bold 14px ${B.ui.fontFamily}`;
+    g.fillStyle = '#9fe3ff';
+    text(g, `雪辱ポイント ${p.rp ?? 0}　冒険 ${p.runCount ?? 0} 回`, 16, 80);
+    drawWeaponIcon(g, hero, B.ui.fontFamily);
+    g.restore();
+    return;
+  }
   // 特別な階なら、その階の名前（色つき）
   const theme = floorThemeLabel(run.floorTheme);
   g.fillStyle = theme ? theme.color : '#ffffff';

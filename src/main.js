@@ -62,7 +62,7 @@ import { ADVENTURERS } from './data/adventurers.js';
 import { getSpriteSheet } from './ui/spriteSheet.js';
 import { drawPartyPanel } from './ui/partyPanel.js';
 import { DensityGauge } from './ui/densityGauge.js';
-import { STAGES, stageOf } from './data/stages.js';
+import { STAGES, stageOf, STAGES_BY_ID, stageUnlocked } from './data/stages.js';
 import { openRunSkillView } from './ui/runSkillView.js';
 import { RUN_SKILLS_BY_ID } from './data/runSkills.js';
 import { drawDebuffPanel, markDebuffDeepen, markDebuffFire, debuffPanelWidth } from './ui/debuffPanel.js';
@@ -72,7 +72,8 @@ import { EnemyChoiceView } from './ui/enemyChoiceView.js';
 import { LevelHud } from './ui/levelHud.js';
 import { drawDensityAura, drawDensityDanger, densityTierOf } from './ui/densityAura.js';
 import { hudScaleOf, withHudScale, fitPanel, uiScaleOf } from './ui/uiKit.js';
-import { buildBaseCamp } from './ui/baseCampView.js';
+import { openWeaponRackView } from './ui/weaponRackView.js';
+import { BASE_PROPS } from './dungeon/baseMap.js';
 import { drawIntentBadges } from './ui/intentBadges.js';
 import { CorruptionCrest } from './ui/corruptionCrest.js';
 import { DefeatRecapView } from './ui/defeatRecapView.js';
@@ -83,7 +84,8 @@ import { PairBondView } from './ui/pairBondView.js';
 import { rubAttrsOf, membersOf } from './battle/pairBond.js';
 import { CONDITIONS } from './data/conditioning.js';
 import { hasBlessing } from './data/fallBlessings.js';
-import { ITEMS, ITEM_IDS } from './data/shopCatalog.js';
+import { ITEMS, ITEM_IDS, BASE_UPGRADES } from './data/shopCatalog.js';
+import { heroStartLevel } from './battle/heroBonus.js';
 import {
   recordDefeat, getMarkScore, markTier, MARK_TIER_NAMES, recordEncounter
 } from './battle/learning.js';
@@ -146,7 +148,7 @@ mouseHud = new MouseHud({
     },
     pause: () => clock.togglePause('esc'),
     retreat: () => {
-      if (titleActive) return;
+      if (atBase()) return;
       const why = exploration.canRetreat();
       if (why) { floatLog.push({ text: why, color: 'red', mark: '◇' }); return; }
       if (clock.time - retreatArmedAt > 3) {
@@ -158,7 +160,7 @@ mouseHud = new MouseHud({
       retreatToBase();
     },
     giveUp: () => {
-      if (titleActive) return;
+      if (atBase()) return;
       const why = combat.giveUpBlocked();
       if (why) { floatLog.push({ text: `あきらめられない（${why}）`, color: 'red', mark: '◇' }); return; }
       if (clock.time - giveUpArmedAt > 3) {
@@ -1048,7 +1050,8 @@ function clearNormalDebuffs() {
 }
 // 拠点へ戻る（ダンジョンの途中で撤退）
 function retreatToBase() {
-  if (titleActive || save.sandboxBackup) return '回想の最中は戻れない';
+  if (atBase()) return null;
+  if (save.sandboxBackup) return '回想の最中は戻れない';
   const why = exploration.retreatToBase();
   if (why) floatLog.push({ text: why, color: 'red', mark: '◇' });
   return why;
@@ -1070,11 +1073,13 @@ exploration.on('dungeonClear', () => {
   floatLog.push({ text: `${stageOf(save.currentRun.stageId).name}をクリアした！ 拠点に戻ります`, color: 'gold', mark: '▲', importance: 'major' });
   later(1.5, () => showBaseCamp());
 });
-exploration.start();
+exploration.startBase();   // タイトルの裏も、拠点マップ（ダンジョンの階のログを出さない）
 showTitleScreen();
 
-function openCharmEditor() {
+function openCharmEditor(initialId = null, onClose = null) {
   return openCharmPointEditor({
+    initialId,
+    onClose,
     enemies: ENEMIES,
     attrLabels: {
       ...Object.fromEntries(Object.entries(ATTRS).map(([key, def]) => [key, def.label])),
@@ -1181,104 +1186,213 @@ function showTitleScreen() {
     title: 'ダンジョンゲーム',
     subtitle: '甘い誘惑の待つダンジョンへ',
     buttons: [
-      ['ゲームを始める', () => showBaseCamp(), true],
+      ['冒険を始める', () => showBaseCamp(), true],
       ['設定', () => openMenu('settings')]
     ]
   });
 }
 
-// 拠点：画面いっぱいに表示し、スクロールを出さない（baseCampView.js）
+// ---- 拠点マップ（夢の入り口）。主人公を歩かせて、置き物を調べる（dungeon/baseMap.js）----
+//   上の扉 4 つ → ステージ。武器の棚・雪辱の祭壇・レベルもどし薬・衣装箱・姿見・本棚・オルゴール・立て札・帰り道。
+//   下の立ち姿 → その子のチャームポイント設定
+function atBase() {
+  return titleActive || Boolean(exploration.base);
+}
+
+/** 拠点にいる間の勇者：次に入るときのレベル・最大HP/MP（拠点の強化・選んだ武器）。HP・MP は満タン */
+function refreshBaseHero() {
+  if (combat.bound || combat.solo) return;
+  freshDreamHero(save);
+  combat.eco.applyBaseStats();
+  const hs = save.currentRun.hero;
+  hs.hp = hs.maxHp;
+  hs.mp = hs.maxMp;
+}
+
 function showBaseCamp() {
   closeTitle();
-  titleActive = true;
-  clock.pause('title');
+  titleActive = false;
   bgm.setStage(null);   // 拠点は、いつもの曲
-  // 拠点にいる間の勇者は、次に入るときのレベル（拠点の表示・デバッグ欄・背景の表示をそろえる）
-  if (!combat.bound && !combat.solo) {
-    freshDreamHero(save);
-    combat.eco.applyBaseStats();
+  if (timeMode.mode !== 'TURN') timeMode.leave();
+  combat.climax.reset();
+  boundCharm.clear();
+  audio.setMuffle(0);
+  refreshBaseHero();
+  exploration.startBase();
+  clearNormalDebuffs();
+  scheduleSave(save);
+  floatLog.push({ text: '夢の入り口（拠点）：歩いて、置き物にぶつかる（E）と調べられる。上の扉からステージへ', color: 'gold', mark: '✦', importance: 'major' });
+}
+
+/** ステージに入る（拠点の扉から） */
+function enterStage(stageId = 'dungeon') {
+  save.currentRun.stageId = stageId;   // ステージ（data/stages.js）
+  bgm.setStage(stageId);               // ステージごとの BGM
+  // ダンジョンに入るたびに、敵は Lv1 から（吸った累計・負け癖・記憶などは残る）
+  save.persistent.enemyLevels = { ...(save.persistent.dreamEnemyLevels ?? {}) };
+  delete save.persistent.dreamEnemyLevels;
+  save.currentRun.seed = (Math.random() * 0xffffffff) >>> 0;   // 入るたびに、違う形・違う敵
+  save.currentRun.floor = 1;   // ダンジョンは毎回 1 階から
+  // 夢魔の夢：入るたびに、勇者は同じレベル（勇者の力の解放で上がる）・選んだ武器で
+  freshDreamHero(save);
+  save.currentRun.gold = 0;   // 所持金は 0 から（床に落ちているのを拾う）
+  combat.eco.applyBaseStats();   // 拠点で強化した最大MP・最大HP
+  // ダンジョンに入るときは、HP と MP を全回復
+  save.currentRun.hero.hp = save.currentRun.hero.maxHp;
+  save.currentRun.hero.mp = save.currentRun.hero.maxMp;
+  const h0 = save.currentRun.hero;
+  // その冒険だけのもの（技能・スキルの枠とクールダウン・寄り道・誘いの記憶・装身具・追ってくる子）は、入るたびに最初から。スキルは入ったあとで、また 1 つ手に入る
+  save.currentRun.kills = 0;
+  save.currentRun.runSkills = {};
+  save.currentRun.runSkillOffer = null;
+  save.currentRun.runSkillOfferTitle = null;
+  save.currentRun.skillSlots = [];
+  save.currentRun.skillCd = {};
+  save.currentRun.detour = null;
+  save.currentRun.temptMemory = {};
+  save.currentRun.relics = [];
+  save.currentRun.pursuer = null;
+  save.currentRun.entryHero = { level: h0.level, exp: h0.exp, hpLevel: h0.hpLevel, maxHp: h0.maxHp, maxMp: h0.maxMp - (h0.tempMaxMp ?? 0) };
+  // 堕ち度の恩恵「堕落の祝福」：入るたびに、アイテムを1つ
+  if (hasBlessing(save.persistent, 'fallenGrace')) {
+    const ids = ITEM_IDS;
+    const id = ids[Math.floor(Math.random() * ids.length)];
+    save.persistent.consumables[id] = (save.persistent.consumables[id] ?? 0) + 1;
+    floatLog.push({ text: `堕落の祝福：${ITEMS[id].name}をもらった`, importance: 'major', color: '#ff4fa3' });
   }
-  let root = null;
-  const view = buildBaseCamp({
-    B,
-    save,
-    onEnter: (stageId = 'dungeon') => {
-      save.currentRun.stageId = stageId;   // ステージ（data/stages.js）
-      bgm.setStage(stageId);               // ステージごとの BGM
-      // ダンジョンに入るたびに、敵は Lv1 から（吸った累計・負け癖・記憶などは残る）
-      save.persistent.enemyLevels = { ...(save.persistent.dreamEnemyLevels ?? {}) };
-      delete save.persistent.dreamEnemyLevels;
-      save.currentRun.seed = (Math.random() * 0xffffffff) >>> 0;   // 入るたびに、違う形・違う敵
-      save.currentRun.floor = 1;   // ダンジョンは毎回 1 階から
-      // 夢魔の夢：入るたびに、勇者は同じレベル（勇者の力の解放で上がる）・素の剣から
-      freshDreamHero(save);
-      save.currentRun.gold = 0;   // 所持金は 0 から（床に落ちているのを拾う）
-      combat.eco.applyBaseStats();   // 拠点で強化した最大MP・最大HP
-      // ダンジョンに入るときは、HP と MP を全回復
-      save.currentRun.hero.hp = save.currentRun.hero.maxHp;
-      save.currentRun.hero.mp = save.currentRun.hero.maxMp;
-      // その冒険だけの技能は、入るたびに最初から。入ったときのレベルを覚える（技能「取り戻す」）
-      const h0 = save.currentRun.hero;
-      // その冒険だけのもの（技能・スキルの枠とクールダウン・寄り道・誘いの記憶）は、入るたびに最初から。スキルは入ったあとで、また 1 つ手に入る
-      save.currentRun.kills = 0;
-      save.currentRun.runSkills = {};
-      save.currentRun.runSkillOffer = null;
-      save.currentRun.runSkillOfferTitle = null;
-      save.currentRun.skillSlots = [];
-      save.currentRun.skillCd = {};
-      save.currentRun.detour = null;
-      save.currentRun.temptMemory = {};
-      save.currentRun.entryHero = { level: h0.level, exp: h0.exp, hpLevel: h0.hpLevel, maxHp: h0.maxHp, maxMp: h0.maxMp - (h0.tempMaxMp ?? 0) };
-      // 堕ち度の恩恵「堕落の祝福」：入るたびに、アイテムを1つ
-      if (hasBlessing(save.persistent, 'fallenGrace')) {
-        const ids = ITEM_IDS;
-        const id = ids[Math.floor(Math.random() * ids.length)];
-        save.persistent.consumables[id] = (save.persistent.consumables[id] ?? 0) + 1;
-        floatLog.push({ text: `堕落の祝福：${ITEMS[id].name}をもらった`, importance: 'major', color: '#ff4fa3' });
-      }
-      exploration.startFloor(1);
-      clearNormalDebuffs();   // 1 階を始めたあとで（階の始まりに足される蓄積ゲージ・贈り物の疼きも消す）
-      scheduleSave(save);
-      closeTitle();
-      // 入った瞬間に、ランダムなスキルを 1 つ（選べるなら、すぐに選ぶ画面。選ぶまで時間は止まる）
-      combat.grantEntrySkill();
-      showRunSkillOffer();
-      scheduleSave(save);
-    },
-    tiles: [
-      { icon: '🎒', label: '装備・アイテム', desc: '部位の装備と、持ち物', onClick: () => openMenu('bag') },
-      { icon: '♡', label: 'ステータス', desc: '耐性・永続デバフ・記録', onClick: () => openMenu('status') },
-      { icon: '📖', label: '図鑑・回想部屋', desc: '出会った子・負けた技の回想', onClick: () => openMenu('codex') },
-      { icon: '🏠', label: '拠点の強化・交換所', desc: '雪辱ポイントで強化・堕ち度でひらく交換', onClick: () => openMenu('base'), accent: '#9fe3ff' },
-      { icon: '✦', label: 'チャームポイント設定', desc: '一枚絵のどこが弱点か', onClick: () => openCharmEditor() },
-      { icon: '⚙', label: '設定', desc: '音量・表示の大きさ・強さ', onClick: () => openMenu('settings') },
-      { icon: '🛠', label: 'デバッグ設定', desc: '確認用', onClick: () => {
-        if (root.querySelector('[data-title-debug]')) return;
-        const editor = openTitleDebugPanel({
-          save,
-          B,
-          onClose: () => {
-            scheduleSave(save);
-            editor.remove();
-            showBaseCamp();   // 変えた内容を表示し直す
-          }
-        });
-        editor.dataset.titleDebug = 'true';
-        root.append(editor);
-      } },
-      { icon: '↩', label: 'タイトルへ戻る', desc: '', onClick: () => showTitleScreen() }
-    ]
+  exploration.startFloor(1);
+  clearNormalDebuffs();   // 1 階を始めたあとで（階の始まりに足される蓄積ゲージ・贈り物の疼きも消す）
+  scheduleSave(save);
+  // 入った瞬間に、ランダムなスキルを 1 つ（選べるなら、すぐに選ぶ画面。選ぶまで時間は止まる）
+  combat.grantEntrySkill();
+  showRunSkillOffer();
+  scheduleSave(save);
+}
+
+// 拠点の画面（武器の棚・デバッグ）を開いている間は、時間を止める（主人公が歩かない）
+function openBaseOverlay(reason, open) {
+  clock.pause(reason);
+  open(() => {
+    clock.resume(reason);
+    refreshBaseHero();
+    scheduleSave(save);
   });
-  root = view.root;
-  document.body.append(root);
-  closeTitle = () => {
-    if (!titleActive) return;
-    titleActive = false;
-    root.dispatchEvent(new Event('remove-listeners'));
-    root.remove();
-    clock.resume('title');
-    closeTitle = () => {};
-  };
+}
+
+function openWeaponRack() {
+  audio.playSE('heartPop');
+  openBaseOverlay('rack', (done) => openWeaponRackView({ B, save, onChange: () => { refreshBaseHero(); scheduleSave(save); }, onClose: done }));
+}
+
+function openBaseDebug() {
+  openBaseOverlay('debug', (done) => {
+    const editor = openTitleDebugPanel({ save, B, onClose: () => { editor.remove(); done(); } });
+    Object.assign(editor.style, { position: 'fixed', zIndex: '960' });
+    document.body.append(editor);
+  });
+}
+
+/** レベルもどし薬：敵に吸われた「勇者の力の解放」の段（開始レベル）を、吸われる前に戻す（無料・何度でも） */
+function drinkLevelPotion() {
+  const p = save.persistent;
+  const n = p.heroPowerDrained ?? 0;
+  const before = heroStartLevel(p, B);
+  const hero = exploration.hero;
+  const hb = combat.body(hero);
+  if (n <= 0) {
+    audio.playSE('tick');
+    floatLog.push({ text: `レベルもどし薬：吸われた力は無い（開始レベルは Lv${before} のまま）`, color: 'white', mark: '◇' });
+    return;
+  }
+  p.baseUpgrades.heroPower = Math.min(BASE_UPGRADES.heroPower.max, (p.baseUpgrades.heroPower ?? 0) + n);
+  p.heroPowerDrained = 0;
+  refreshBaseHero();
+  const after = heroStartLevel(p, B);
+  combat.fx({ type: 'ring', x: hb.x, y: hb.y - 20, r: 110, color: '#ffd36b', width: 7, alpha: 0.95, life: 0.9 });
+  combat.fx({ type: 'burst', x: hb.x, y: combat.head(hero).y, shapes: ['star', 'dot'], colors: ['#ffd36b', '#ffffff', '#fff0b2'], count: 28, speed: [80, 220], size: [4, 8], life: 1.0, gravity: -60, glow: true });
+  combat.fx({ type: 'callout', x: hb.x, y: combat.head(hero).y - 80, text: `Lv${before} → Lv${after}`, color: '#ffe066', size: 34, life: 1.8, wobble: 0.06 });
+  audio.playSE('learn');
+  floatLog.push({ text: `レベルもどし薬を飲んだ。吸われていた力が戻った（開始レベル Lv${before} → Lv${after}）`, color: 'gold', mark: '▲', importance: 'major' });
+  scheduleSave(save);
+}
+
+exploration.on('baseInteract', (u) => {
+  if (!exploration.base || clock.paused) return;
+  if (u.kind === 'statue') {
+    audio.playSE('heartPop');
+    openBaseOverlay('charm', (done) => openCharmEditor(u.speciesId, done));
+    return;
+  }
+  const p = u.prop;
+  switch (p?.kind) {
+    case 'door': {
+      const s = STAGES_BY_ID[p.stageId];
+      if (!s || s.planned) {
+        floatLog.push({ text: 'この扉の先は、まだ準備中', color: 'white', mark: '◇' });
+      } else if (!stageUnlocked(save.persistent, s.id)) {
+        const need = s.unlockAfter ? STAGES_BY_ID[s.unlockAfter] : null;
+        audio.playSE('tick');
+        floatLog.push({ text: `扉は閉ざされている（ステージ${need?.no}「${need?.name}」をクリアすると開く）`, color: 'white', mark: '🔒' });
+      } else {
+        audio.playSE('holyChime');
+        enterStage(s.id);
+      }
+      break;
+    }
+    case 'weaponRack': openWeaponRack(); break;
+    case 'upgradeAltar': openMenu('base'); break;
+    case 'levelPotion': drinkLevelPotion(); break;
+    case 'wardrobe': openMenu('bag'); break;
+    case 'mirror': openMenu('status'); break;
+    case 'bookshelf': openMenu('codex'); break;
+    case 'musicBox': openMenu('settings'); break;
+    case 'debugSign': openBaseDebug(); break;
+    case 'exitPath': showTitleScreen(); break;
+    default: break;
+  }
+});
+
+// 拠点の名札：置き物の名前（いつも）・立ち姿の名前（近くにいるときだけ）・操作の案内
+function drawBaseLabels(g) {
+  if (!exploration.base || titleActive) return;
+  const hero = exploration.hero;
+  const facing = exploration.baseFacing();
+  g.save();
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineJoin = 'round';
+  for (const u of exploration.units) {
+    if (u.kind !== 'prop' && u.kind !== 'statue') continue;
+    if (u.kind === 'statue' && u !== facing) continue;   // 立ち姿の名前は、向いている子だけ
+    const top = u.kind === 'statue' ? combat.head(u).y - 14 : u.prop?.kind === 'door' ? combat.body(u).y - 86 : combat.body(u).y - 62;
+    const pt = battleFx.toScreen(combat.body(u).x, top);
+    const isFacing = u === facing;
+    let name = u.name;
+    let color = '#ffe3f2';
+    if (u.prop?.kind === 'door') {
+      const s = STAGES_BY_ID[u.prop.stageId];
+      const open = s && stageUnlocked(save.persistent, s.id) && !s.planned;
+      name = `ステージ${s?.no ?? ''}　${s?.name ?? ''}`;
+      color = open ? s.color : '#9a8aa0';
+    } else if (u.prop?.kind === 'levelPotion' && (save.persistent.heroPowerDrained ?? 0) > 0) {
+      name = `${u.name}（吸われた力 ${save.persistent.heroPowerDrained} 段）`;
+      color = '#ffe066';
+    }
+    g.font = `bold ${isFacing ? 15 : 13}px ${B.ui.fontFamily}`;
+    g.lineWidth = 4;
+    g.strokeStyle = 'rgba(20, 8, 24, 0.9)';
+    g.fillStyle = isFacing ? '#ffffff' : color;
+    g.strokeText(name, pt.x, pt.y);
+    g.fillText(name, pt.x, pt.y);
+    if (isFacing) {
+      const hint = u.kind === 'statue' ? 'E：チャームポイント設定' : `E：${BASE_PROPS[u.prop?.kind]?.hint ?? (u.prop?.kind === 'door' ? '扉を開ける' : '調べる')}`;
+      g.font = `12px ${B.ui.fontFamily}`;
+      g.fillStyle = '#ffd36b';
+      g.strokeText(hint, pt.x, pt.y + 17);
+      g.fillText(hint, pt.x, pt.y + 17);
+    }
+  }
+  g.restore();
 }
 
 // ---- 敗北のあと：回想 → 夢 → 拠点 ----
@@ -1330,9 +1444,9 @@ function openMenu(tab = 'status') {
     resistanceOf: (attr) => combat.eco.resistanceOf(attr),
     attackMul: () => combat.eco.attackMul(),
     densityExpMul: () => combat.densityExpMul(),
-    canUseItem: (id) => combat.eco.canUseItem(id) && timeMode.mode === 'TURN' && !titleActive,
+    canUseItem: (id) => combat.eco.canUseItem(id) && timeMode.mode === 'TURN' && !atBase(),
     useItem: (id) => {
-      if (titleActive || timeMode.mode !== 'TURN') return { ok: false, message: '冒険の最中にだけ使える' };
+      if (atBase() || timeMode.mode !== 'TURN') return { ok: false, message: '冒険の最中にだけ使える' };
       const res = combat.eco.useItem(id);
       if (res.ok) pendingItemTurn = true;
       return res;
@@ -1342,13 +1456,13 @@ function openMenu(tab = 'status') {
     startRecollection,
     inSandbox: () => Boolean(save.sandboxBackup),
     endRecollection,
-    retreat: titleActive ? null : () => retreatToBase(),
+    retreat: atBase() ? null : () => retreatToBase(),
     runDebug: (id, opts) => {
       const res = debugAction(id, opts);
       floatLog.push({ text: res.message, color: res.ok ? 'cyan' : 'red', mark: '◇' });
       return res;
     },
-    openDebugSettings: titleActive ? () => {
+    openDebugSettings: atBase() ? () => {
       const editor = openTitleDebugPanel({ save, B, onClose: () => { scheduleSave(save); editor.remove(); } });
       Object.assign(editor.style, { position: 'fixed', zIndex: '960' });
       document.body.append(editor);
@@ -1356,6 +1470,7 @@ function openMenu(tab = 'status') {
     onClose: () => {
       gameMenu = null;
       clock.resume('menu');
+      if (exploration.base) refreshBaseHero();   // 拠点で強化した最大MP・開始レベルなどを、すぐに反映
       scheduleSave(save);
       // アイテムを使ったら、1ターン経つ
       if (pendingItemTurn) {
@@ -1367,8 +1482,10 @@ function openMenu(tab = 'status') {
 }
 
 // ---- 回想部屋：模擬戦・敗北の回想。始める前の状態を取っておき、終わったら元に戻す（結果は残らない）----
+let recollectFromBase = false;   // 拠点（本棚）から始めた回想は、終わったら拠点マップへ戻る
 function startRecollection(spec) {
   if (save.sandboxBackup) endRecollection();
+  recollectFromBase = atBase();
   flushSave(save);
   Object.defineProperty(save, 'sandboxBackup', { value: JSON.stringify(save), configurable: true, writable: true, enumerable: false });
   save.persistent.debugSettings.priestCompanion = Boolean(spec.priest);
@@ -1424,9 +1541,16 @@ function endRecollection() {
   if (timeMode.mode !== 'TURN') timeMode.leave();
   boundCharm.clear();
   audio.setMuffle(0);
+  refreshCorruption();
+  if (recollectFromBase) {
+    recollectFromBase = false;
+    flushSave(save);
+    showBaseCamp();
+    floatLog.push({ text: '回想を終えた。夢の入り口に戻った', color: 'white', mark: '◇' });
+    return;
+  }
   exploration.startFloor(save.currentRun.floor || 1);
   bgm.play('explore');
-  refreshCorruption();
   flushSave(save);
   floatLog.push({ text: '回想を終えた。元の冒険に戻った', color: 'white', mark: '◇' });
 }
@@ -2791,7 +2915,7 @@ function hudSlotHover() {
 function drawSkillSlots(g) {
   const hov = hudSlotHover();
   hudSlots.length = 0;
-  if (titleActive) return;
+  if (atBase()) return;
   const { size, gap } = SLOT;
   const ids = combat.skillSlotIds();
   ids.forEach((id, i) => {
@@ -2877,7 +3001,8 @@ function drawHudSlotTooltip(g) {
 function hudButtonAt(x, y) {
   const inR = (r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
   if (inR(WEAPON_BUTTON)) {
-    pushExploreAction({ action: 'weaponSwitch', source: 'pointer' });
+    if (exploration.base) openWeaponRack();   // 拠点では、武器の棚を開く
+    else pushExploreAction({ action: 'weaponSwitch', source: 'pointer' });
     return true;
   }
   const s = hudSlots.find(inR);
@@ -2999,6 +3124,7 @@ function render() {
   pairView.draw(gHires, pairAnchor, (u) => combat.theme(u), (pr) => combat.bonds.progress(pr), (pr) => combat.bonds.remainingSec(pr), pairMarks, 'back');
   if (rubGaze) drawRubGazeVeil(gHires, rubGaze.k);
   drawNpcLabels(gHires);
+  drawBaseLabels(gHires);   // 拠点の置き物・立ち姿の名札
   drawDrainAuras(gHires);
   drawHeroDensityAura(gHires);
   drawDarkness(gHires);
@@ -3066,6 +3192,7 @@ function render() {
   if (clock.reasons.has('esc')) drawPauseText(gHires);   // Esc の一時停止だけ（タイトル・拠点・夢の裏には出さない）
   mouseHud.update({
     visible: !titleActive && !recapView.active(),
+    base: Boolean(exploration.base),
     weapon: combat.hs.weapon,
     onStairs: exploration.onStairs,
     paused: clock.paused,

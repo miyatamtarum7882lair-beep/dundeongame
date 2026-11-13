@@ -10,6 +10,9 @@ import { onDungeonClear, recordEncounter } from '../battle/learning.js';
 import { enemyLevel } from '../battle/enemyStats.js';
 import { relicEff, floorHpMul } from '../battle/heroBonus.js';
 import { RELICS } from '../data/relics.js';
+import { generateBaseMap, BASE_PROPS } from './baseMap.js';
+import { ENEMIES } from '../data/enemies.js';
+import { STAGES } from '../data/stages.js';
 import { Combat } from '../battle/combat.js';
 import { EnemyPhase } from '../battle/enemyPhase.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
@@ -76,6 +79,7 @@ export class Exploration extends Emitter {
 
   // ---- 階の開始 ----
   startFloor(floor) {
+    this.base = false;   // 拠点マップを出て、ダンジョンへ
     this.floorStartTurn = this.turnCount;   // この階に来たターン（階段の気配：revealStairsTurns）
     this.stairsRevealed = false;
     this.floorWarned = false;    // 長居の警告（floorPressure.warnTurn）
@@ -170,6 +174,83 @@ export class Exploration extends Emitter {
     this.applyFloorDetour();
     this.camera.snap(this.heroFeet(), this.map);
     this.emit('floorStart', { floor, total: this.dcfg.floorsPerDungeon, detour: this.floorDetour });
+  }
+
+  // ---- 拠点マップ（夢の入り口）。敵はいない。置き物・扉・立ち姿を調べる（ぶつかる・E）----
+  startBase() {
+    this.base = true;
+    this.arena = null;
+    this.enemyPhase = null;
+    this.merchant = null;
+    this.night = null;
+    this.dream = null;
+    this.floorDetour = null;
+    this.floorBoost = {};
+    this.pendingPursuer = null;
+    this.pendingDetour = null;
+    this.travel = null;
+    this.buffer = null;
+    const gen = generateBaseMap(ENEMIES.map((e) => e.id), STAGES);
+    gen.dcfg = { ...this.B.dungeon, fovRadius: 99, roomLit: true, layout: null };
+    this.map = new FloorMap(gen);
+    this.map.explored.fill(1);   // 拠点は、はじめから全部見えている
+    this.walk = (x, y) => this.map.isWalkable(x, y);
+    this.units = [];
+    this.combat.resetFloor();
+    this.hero = this.spawn({ kind: 'hero', speciesId: 'hero', name: '主人公', spriteId: 'hero', color: '#4da3ff' }, gen.start.x, gen.start.y);
+    this.hero.setDir(0, -1);
+    for (const p of gen.props) {
+      const name = p.kind === 'door' ? `扉：${STAGES.find((s) => s.id === p.stageId)?.name ?? ''}` : BASE_PROPS[p.kind]?.name ?? p.kind;
+      const u = this.spawn({ kind: 'prop', speciesId: p.kind, name, spriteId: null, color: '#ffd36b' }, p.x, p.y);
+      u.prop = p;
+    }
+    for (const s of gen.statues) {
+      const def = ENEMIES_BY_ID[s.id];
+      const u = this.spawn({ kind: 'statue', speciesId: s.id, name: def?.name ?? s.id, spriteId: s.id, color: ATTRS[def?.attr]?.color ?? '#ff9fd0' }, s.x, s.y);
+      u.setDir(0, 1);
+    }
+    this.specialTiles = [];
+    this.pickups = [];
+    this.traps = [];
+    this.halls = [];
+    this.stairsRevealed = true;
+    this.onStairs = false;
+    this.busySec = 0;
+    this.holdSec = 0;
+    this.bannerSec = 0;
+    this.refresh();
+    this.camera.snap(this.heroFeet(), this.map);
+    this.emit('baseStart', {});
+  }
+
+  /** 拠点：1 歩。置き物・扉・立ち姿にぶつかったら、調べる */
+  baseStep(dx, dy, shift) {
+    const hero = this.hero;
+    hero.setDir(dx, dy);
+    if (shift) return false;
+    const nx = hero.tx + dx;
+    const ny = hero.ty + dy;
+    const other = this.unitAt(nx, ny);
+    if (other && (other.kind === 'prop' || other.kind === 'statue')) {
+      this.travel = null;
+      this.emit('baseInteract', other);
+      return false;
+    }
+    if (other || !canStep(this.walk, hero.tx, hero.ty, dx, dy)) return false;
+    for (const u of this.units) u.beginTurn();
+    hero.moveTo(nx, ny);
+    this.emit('unitStep', hero);
+    this.refresh();
+    this.busyTotal = this.B.explore.moveSec;
+    this.busySec = this.busyTotal;
+    return true;
+  }
+
+  /** 拠点：向いている先（隣）の置き物・立ち姿 */
+  baseFacing() {
+    const h = this.hero;
+    const u = this.unitAt(h.tx + h.dir.dx, h.ty + h.dir.dy);
+    return u && (u.kind === 'prop' || u.kind === 'statue') ? u : null;
   }
 
   /** 階段を降りた：頭が少し冷えて、経験値の濃さが下がる */
@@ -1132,6 +1213,7 @@ export class Exploration extends Emitter {
   // ---- 主人公の行動 ----
   doMove(dx, dy, shift) {
     if (!dx && !dy) return false;
+    if (this.base) return this.baseStep(dx, dy, shift);
     const hero = this.hero;
     hero.setDir(dx, dy);
     this.combat.heroFaced?.();   // 背中を向けた（後ろを向いて♡）
@@ -1177,6 +1259,7 @@ export class Exploration extends Emitter {
 
   // その向きへ攻撃する（剣は正面と斜め前の 3 マス、拳は正面）。誰もいなければ向くだけ
   doAttack(dx, dy, aimed = false) {
+    if (this.base) return false;
     const hero = this.hero;
     hero.setDir(dx, dy);
     this.faceArmed = false;
@@ -1229,6 +1312,7 @@ export class Exploration extends Emitter {
   }
 
   doWait() {
+    if (this.base) return false;
     this.beginTurn();
     this.endHeroAction(null);
     return true;
@@ -1252,6 +1336,7 @@ export class Exploration extends Emitter {
   }
 
   doGuard() {
+    if (this.base) return false;
     this.beginTurn();
     this.combat.heroGuard();
     this.endHeroAction(null);
@@ -1260,6 +1345,7 @@ export class Exploration extends Emitter {
 
   // スキル（その冒険だけの技能）。使えないときは、理由を出してターンを使わない
   doSkill(id) {
+    if (this.base) return false;
     const why = this.combat.skillBlocked(id);
     if (why) {
       this.emit('magicFail', why);
@@ -1277,6 +1363,7 @@ export class Exploration extends Emitter {
 
   // 左上のアイテムの枠：その場で使う（1ターン）
   doItem(id) {
+    if (this.base) return false;
     const res = this.combat.eco.useItem(id);
     this.emit('itemUsed', res);
     if (!res.ok) return false;
@@ -1286,6 +1373,11 @@ export class Exploration extends Emitter {
   }
 
   doInteract() {
+    if (this.base) {
+      const u = this.baseFacing();
+      if (u) this.emit('baseInteract', u);
+      return true;
+    }
     if (this.onStairs) this.descend();
     else this.emit('nothing');
     return true;

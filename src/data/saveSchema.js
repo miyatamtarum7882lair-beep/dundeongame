@@ -101,6 +101,7 @@ export const saveSchema = {
     stolenItems: [],   // v14 盗まれたアイテム { id, raceId }（行商ちゃんの店で買い戻せる）
     tributes: {},      // v14 種族ID → 貢いだお金の累計
     baseUpgrades: {},  // v14 拠点の強化 id → 段階
+    heroPowerDrained: 0,       // v15 敵に吸われた「勇者の力の解放」の段（拠点のレベルもどし薬で戻せる）
     selectedWeapon: 'sword',   // v15 次の冒険に持っていく武器（data/weapons.js。剣のほかは拠点の強化で開放）
     tacticWeights: {
       whisper: 1.0, tradeOffer: 1.0, pickpocket: 1.0,

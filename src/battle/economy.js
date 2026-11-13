@@ -169,6 +169,7 @@ export class Economy {
     const id = owned[Math.floor(Math.random() * owned.length)];
     const before = p.baseUpgrades[id];
     p.baseUpgrades[id] = before - 1;
+    if (id === 'heroPower') p.heroPowerDrained = (p.heroPowerDrained ?? 0) + 1;   // 拠点のレベルもどし薬で戻せる
     if (id === 'maxMp') {
       const hs = c.hs;
       hs.maxMp = Math.max(1, hs.maxMp - this.B.baseUpgradeValues.maxMp);

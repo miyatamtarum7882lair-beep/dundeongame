@@ -81,10 +81,12 @@ const passTurns = (t, n) => {
   passTurns(t, 30);
   assert.ok(reinforced - before >= 3, `長居すると次々と来る（30 ターンで ${reinforced - before} 人）`);
   for (const u of t.exp.units.filter((x) => x.kind === 'enemy')) t.exp.removeUnit(u);
+  let big = null;
+  t.exp.on('bigPursuer', ({ enemy }) => { big = enemy; });
   passTurns(t, F.bigTurn - t.exp.floorTurns());
   assert.ok(has(t.logs, 'bigPursuer'), '大物が階段から追ってくる');
-  const big = t.exp.units.find((u) => u.kind === 'enemy' && u.elite);
-  assert.ok(big && big.lured, 'エリートで、居場所を知っている');
+  // （援軍がまれにエリートで来ることがあるので、大物そのものを確かめる）
+  assert.ok(big && big.elite && big.lured, 'エリートで、居場所を知っている');
 }
 
 // ---- いちばん吸った子が、次の階まで追ってくる ----

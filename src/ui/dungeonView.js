@@ -1,5 +1,6 @@
 // File: src/ui/dungeonView.js
 // ダンジョンの描画（ドット層）。床 → 壁とキャラ（奥の行から手前の行へ）の順に描く。
+import { drawBaseProp, drawStatuePedestal } from './basePropsView.js';
 import { SpriteActor } from './spriteActor.js';
 import { loadSpriteSheet } from './spriteSheet.js';
 import { TILE, DECO } from '../dungeon/generate.js';
@@ -108,6 +109,7 @@ export class DungeonView {
       if (!alive.has(id)) this.views.delete(id);
     }
     for (const u of exp.units) {
+      if (u.kind === 'prop') continue;   // 拠点の置き物は、絵ではなく basePropsView が描く
       const v = this.viewFor(u);
       v.moving = u.walkLinger > 0;
       v.face(u.dir.dx, u.dir.dy);
@@ -555,6 +557,11 @@ export class DungeonView {
       }
       list.sort((a, b) => a.feet.y - b.feet.y);
       for (const d of list) {
+        if (d.unit.kind === 'prop') {
+          drawBaseProp(g, d.unit, d.feet.x, d.feet.y, exp.save.persistent, time);
+          continue;
+        }
+        if (d.unit.kind === 'statue') drawStatuePedestal(g, d.feet.x, d.feet.y, d.unit.color);
         const v = this.viewFor(d.unit);
         v.x = d.feet.x;
         v.y = d.feet.y;
