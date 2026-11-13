@@ -4,7 +4,7 @@
 //   ・堕ち度でひらく専用の交換所（雪辱ポイントで交換）
 //   ・段階ごとの特別な能力（恩恵）
 // 恩恵は「与えるダメージ」「脱出に必要なクリック数」には触れない。
-import { corruptionState, CORRUPTION } from './corruption.js';
+import { corruptionState, CORRUPTION, bestFallLevel } from './corruption.js';
 import { ITEMS } from './shopCatalog.js';
 
 export function fallLevel(persistent) {
@@ -17,7 +17,7 @@ export const FALL_BLESSINGS = [
   { level: 2, id: 'meltSkin', name: 'とろけ肌', desc: '絶頂で減る HP が 15% 少なくなる（倒れにくくなる）' },
   { level: 3, id: 'drownJoy', name: '溺れる悦び', desc: '経験値を吸われるたびに、吸われた量 1 につき 0.08 G が所持金になって戻る' },
   { level: 4, id: 'sweetCoins', name: '甘い小銭', desc: '床に落ちているお金を拾うとき、30% 多くもらえる' },
-  { level: 5, id: 'fallenGrace', name: '堕落の祝福', desc: 'ステージに入るたびに、アイテムを 1 つもらえる（種類はランダム）' }
+  { level: 5, id: 'fallenGrace', best: true, name: '堕落の祝福', desc: '一度でも堕落（5）まで堕ちたことがあれば、ステージに入るたびに、アイテムを 1 つもらえる（種類はランダム）' }
 ];
 
 /** 堕ち度の代償・ずっと続く変化（段階ごと。lv はいまの段階） */
@@ -30,7 +30,7 @@ export function fallCosts(lv, B) {
 
 export function hasBlessing(persistent, id) {
   const b = FALL_BLESSINGS.find((x) => x.id === id);
-  return Boolean(b) && fallLevel(persistent) >= b.level;
+  return Boolean(b) && (b.best ? bestFallLevel(persistent) : fallLevel(persistent)) >= b.level;
 }
 
 // 雪辱ポイントの倍率
@@ -56,7 +56,7 @@ export function exchangeText(entry) {
 /** 交換する。足りなければ理由の文字列、できたら null */
 export function doExchange(save, entry) {
   const p = save.persistent;
-  if (fallLevel(p) < entry.level) return `堕ち度「${CORRUPTION.names[entry.level]}」でひらく`;
+  if (bestFallLevel(p) < entry.level) return `一度でも堕ち度「${CORRUPTION.names[entry.level]}」まで堕ちると、ひらく`;
   if ((p.rp ?? 0) < entry.cost) return '雪辱ポイントが足りない';
   p.rp -= entry.cost;
   for (const [id, n] of Object.entries(entry.give.items ?? {})) p.consumables[id] = (p.consumables[id] ?? 0) + n;

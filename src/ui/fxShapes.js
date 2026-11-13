@@ -36,6 +36,23 @@ function note(g, s) {
   g.fill();
 }
 
+const FEATHER = new Path2D('M0 -1 C0.5 -0.6 0.45 0.3 0.05 0.8 L0 1 L-0.05 0.8 C-0.45 0.3 -0.5 -0.6 0 -1 Z');
+const DROP = new Path2D('M0 -1 C0.15 -0.55 0.7 -0.05 0.7 0.35 C0.7 0.75 0.35 1 0 1 C-0.35 1 -0.7 0.75 -0.7 0.35 C-0.7 -0.05 -0.15 -0.55 0 -1 Z');
+const BAT = new Path2D('M0 -0.25 L0.15 -0.5 L0.22 -0.2 C0.5 -0.55 0.9 -0.5 1 -0.15 C0.8 -0.2 0.7 0 0.72 0.2 C0.55 0.05 0.4 0.15 0.35 0.35 C0.2 0.15 0.1 0.2 0 0.4 C-0.1 0.2 -0.2 0.15 -0.35 0.35 C-0.4 0.15 -0.55 0.05 -0.72 0.2 C-0.7 0 -0.8 -0.2 -1 -0.15 C-0.9 -0.5 -0.5 -0.55 -0.22 -0.2 L-0.15 -0.5 Z');
+const MOON = new Path2D('M0.3 -0.95 C-0.45 -0.95 -0.95 -0.4 -0.95 0.1 C-0.95 0.65 -0.45 1 0.1 1 C0.5 1 0.8 0.8 0.95 0.5 C0.2 0.75 -0.5 0.2 -0.35 -0.4 C-0.25 -0.75 0 -0.9 0.3 -0.95 Z');
+const CROWN = new Path2D('M-1 0.6 L-0.9 -0.5 L-0.45 0.05 L0 -0.8 L0.45 0.05 L0.9 -0.5 L1 0.6 Z');
+const FLAME = new Path2D('M0 -1 C0.3 -0.5 0.85 -0.2 0.7 0.4 C0.6 0.85 0.3 1 0 1 C-0.3 1 -0.6 0.85 -0.7 0.4 C-0.8 -0.05 -0.4 -0.2 -0.25 -0.55 C-0.15 -0.25 0 -0.2 0.05 -0.35 C0.1 -0.55 0 -0.8 0 -1 Z');
+const FANG = new Path2D('M-0.9 -0.6 L-0.15 -0.6 L-0.5 0.9 Z M0.15 -0.6 L0.9 -0.6 L0.5 0.9 Z');
+const PAW_PAD = new Path2D('M0 0.05 C0.45 0.05 0.65 0.45 0.55 0.7 C0.45 0.95 0.2 0.85 0 0.85 C-0.2 0.85 -0.45 0.95 -0.55 0.7 C-0.65 0.45 -0.45 0.05 0 0.05 Z');
+const BELL = new Path2D('M0 -0.85 C0.45 -0.85 0.6 -0.4 0.6 0 C0.6 0.35 0.8 0.5 0.9 0.6 L-0.9 0.6 C-0.8 0.5 -0.6 0.35 -0.6 0 C-0.6 -0.4 -0.45 -0.85 0 -0.85 Z');
+
+function scaled(g, s, fn) {
+  g.save();
+  g.scale(s, s);
+  fn();
+  g.restore();
+}
+
 export const SHAPES = {
   dot(g, s) {
     g.beginPath();
@@ -100,6 +117,129 @@ export const SHAPES = {
     g.arc(0, 0, s, 0, Math.PI * 2);
     g.fill();
   },
+  // ---- 必殺技の演出用（その子らしさ）----
+  // 金貨（盗む・徴収する子）
+  coin(g, s) {
+    g.beginPath();
+    g.ellipse(0, 0, s, s * 0.82, 0, 0, Math.PI * 2);
+    g.fill();
+    g.globalAlpha *= 0.55;
+    g.lineWidth = Math.max(1, s * 0.16);
+    g.strokeStyle = '#7a4a00';
+    g.beginPath();
+    g.ellipse(0, 0, s * 0.62, s * 0.5, 0, 0, Math.PI * 2);
+    g.stroke();
+  },
+  // 羽根（天使・シスター）
+  feather(g, s) {
+    scaled(g, s, () => g.fill(FEATHER));
+  },
+  // 十字（シスター・看護師）
+  cross(g, s) {
+    g.fillRect(-s * 0.2, -s, s * 0.4, s * 2);
+    g.fillRect(-s * 0.7, -s * 0.5, s * 1.4, s * 0.4);
+  },
+  // しずく（舌・吸血・汗）
+  drop(g, s) {
+    scaled(g, s, () => g.fill(DROP));
+  },
+  // こうもり（吸血鬼・悪魔）
+  bat(g, s) {
+    scaled(g, s, () => g.fill(BAT));
+  },
+  // 三日月（夢・子守唄）
+  moon(g, s) {
+    scaled(g, s, () => g.fill(MOON));
+  },
+  // お札（キョンシー）
+  talisman(g, s) {
+    g.fillRect(-s * 0.42, -s, s * 0.84, s * 2);
+    g.globalAlpha *= 0.7;
+    g.fillStyle = '#c0102a';
+    g.fillRect(-s * 0.08, -s * 0.8, s * 0.16, s * 1.6);
+    g.fillRect(-s * 0.3, -s * 0.45, s * 0.6, s * 0.12);
+  },
+  // 瞳（魔眼・視線）
+  eye(g, s) {
+    g.beginPath();
+    g.moveTo(-s, 0);
+    g.quadraticCurveTo(0, -s * 0.9, s, 0);
+    g.quadraticCurveTo(0, s * 0.9, -s, 0);
+    g.fill();
+    g.globalAlpha *= 0.8;
+    g.fillStyle = '#2a0820';
+    g.beginPath();
+    g.arc(0, 0, s * 0.32, 0, Math.PI * 2);
+    g.fill();
+  },
+  // 薔薇（花びらを重ねる）
+  rose(g, s) {
+    for (let i = 0; i < 5; i++) {
+      g.save();
+      g.rotate((i * Math.PI * 2) / 5);
+      g.translate(0, -s * 0.42);
+      g.scale(s * 0.42, s * 0.6);
+      g.fill(PETAL);
+      g.restore();
+    }
+    g.globalAlpha *= 0.6;
+    g.fillStyle = '#5a0018';
+    g.beginPath();
+    g.arc(0, 0, s * 0.28, 0, Math.PI * 2);
+    g.fill();
+  },
+  // 王冠（お嬢様・王女）
+  crown(g, s) {
+    scaled(g, s, () => g.fill(CROWN));
+  },
+  // 鎖の輪（独占・拘束）
+  chain(g, s) {
+    g.lineWidth = Math.max(1.5, s * 0.28);
+    g.beginPath();
+    g.ellipse(-s * 0.4, 0, s * 0.55, s * 0.32, 0, 0, Math.PI * 2);
+    g.stroke();
+    g.beginPath();
+    g.ellipse(s * 0.4, 0, s * 0.55, s * 0.32, 0, 0, Math.PI * 2);
+    g.stroke();
+  },
+  // 肉球（猫の子）
+  paw(g, s) {
+    scaled(g, s, () => {
+      g.fill(PAW_PAD);
+      for (const [x, y] of [[-0.62, -0.15], [-0.22, -0.55], [0.22, -0.55], [0.62, -0.15]]) {
+        g.beginPath();
+        g.arc(x, y, 0.2, 0, Math.PI * 2);
+        g.fill();
+      }
+    });
+  },
+  // トランプ（ずるっこ）
+  card(g, s) {
+    g.fillRect(-s * 0.62, -s * 0.9, s * 1.24, s * 1.8);
+    g.globalAlpha *= 0.85;
+    g.fillStyle = '#d0104f';
+    g.save();
+    g.scale(s * 0.42, s * 0.42);
+    g.fill(HEART);
+    g.restore();
+  },
+  // 鐘（審判・ご奉仕の呼び鈴）
+  bell(g, s) {
+    scaled(g, s, () => {
+      g.fill(BELL);
+      g.beginPath();
+      g.arc(0, 0.75, 0.18, 0, Math.PI * 2);
+      g.fill();
+    });
+  },
+  // 牙（八重歯・吸血）
+  fang(g, s) {
+    scaled(g, s, () => g.fill(FANG));
+  },
+  // 炎（黒ミサ・魔女の儀式）
+  flame(g, s) {
+    scaled(g, s, () => g.fill(FLAME));
+  },
   // 速さの向きに伸びた光の筋（rotate は呼び出し側で速度の向きに合わせる）
   streak(g, s) {
     g.beginPath();
@@ -157,6 +297,24 @@ export function drawGlyphCore(g, style, r) {
         else g.lineTo(x, y);
       }
       g.stroke();
+      break;
+    }
+    case 'cross':
+    case 'eye':
+    case 'moon':
+    case 'crown':
+    case 'rose':
+    case 'bell':
+    case 'coin':
+    case 'paw':
+    case 'talisman':
+    case 'chain':
+    case 'flame':
+    case 'bat': {
+      // 必殺技の紋様：その子らしい形を、魔法陣の中心に薄く
+      g.globalAlpha *= 0.55;
+      g.fillStyle = g.strokeStyle;
+      SHAPES[style](g, r * 0.4, g.strokeStyle);
       break;
     }
     default: {

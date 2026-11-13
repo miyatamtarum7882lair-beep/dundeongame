@@ -231,6 +231,7 @@ export const densityMethods = {
     const binders = this.climaxBinders();
     if (!binders.length) return null;
     run.expDensity = 0;   // 先に 0 に（このドレインでは、もう使わない）
+    this.lastLevelDownSeAt = Date.now() / 1000;   // レベルが下がったときの射精音は、ここでは鳴らさない（下で 2 回鳴らす）
     this.emit('expDensity', { gain: -left, total: 0, before: left, spent: true });
     const res = this.drainHeroExp(left * this.B.expDensity.finalPerDensity, { focus: true });
     const hero = this.exp.hero;
@@ -241,6 +242,10 @@ export const densityMethods = {
     this.fx({ type: 'callout', x: hb.x, y: hy - 120, text: '濃いの、ぜんぶ……♡', color: '#ff2d86', size: 40, wobble: 0.12, life: 1.8 });
     this.fx({ type: 'burst', x: hb.x, y: hy, shapes: ['heart', 'heart', 'heartLine', 'dot'], colors: ['#ff2d86', '#b85cff', '#ffd6ec'], count: 60, speed: [160, 420], size: [7, 15], life: 1.3, gravity: 60, glow: true });
     this.emit('se', { id: 'expDrained', gain: 1.4 });
+    // 射精音を 2 回：搾り出される、どくん、どくん
+    const gap = this.B.expDensity.finalCumGapSec ?? 0.55;
+    this.emit('se', { id: 'climaxLevelDown', exact: true });
+    this.emit('se', { id: 'climaxLevelDown', exact: true, delay: gap });
     this.emit('drainPulse', { strength: 1 });
     if (res.lost > 0) {
       for (const { unit } of binders) {

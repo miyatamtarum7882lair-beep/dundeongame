@@ -898,6 +898,10 @@ export class Exploration extends Emitter {
   // 拘束されたとき：声を聞きつけた敵が、見えない所から近づいてくる
   callToBind() {
     const C = this.dcfg.bindCall;
+    if (this.arena || this.base) return;
+    // めったに来ない：chance のときだけ。来たら cooldownTurns は来ない
+    if (this.turnCount < (this.bindCallReadyTurn ?? 0) || Math.random() >= (C.chance ?? 1)) return;
+    this.bindCallReadyTurn = this.turnCount + (C.cooldownTurns ?? 0);
     const n = C.min + Math.floor(Math.random() * (C.max - C.min + 1));
     let came = 0;
     const crowd = [];

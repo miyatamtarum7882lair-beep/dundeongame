@@ -571,7 +571,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   Object.assign(hi.combat.hs, { level: 3000, exp: 5000 });
   const a = lo.combat.drainHeroExp(0.2);
   const b = hi.combat.drainHeroExp(0.2);
-  assert.equal(a.lost, Math.round(B.battle.expDrainBase * 0.2), '基礎値 × 割合');
+  assert.equal(a.lost, Math.round(B.battle.expDrainBase * 0.2 * B.battle.expDrainOutsideMul), '基礎値 × 割合（絶頂の外は抑えめ）');
   assert.equal(a.lost, b.lost, 'レベルが違っても、同じ量');
   assert.ok(Math.abs(a.units - a.lost) < 1e-9, '敵が育つ量も同じ');
   // 重なる堕落：永続デバフを 6 個重ねると 2 段（×10）
@@ -582,8 +582,8 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   hi.combat.hs.exp = 1e7;
   const c = hi.combat.drainHeroExp(0.2);
   assert.equal(hi.combat.stackedFallMul(), B.stackedFall.expMul[1], '6 個で 2 段');
-  assert.equal(c.lost, Math.round(B.battle.expDrainBase * 0.2 * B.stackedFall.expMul[1]), '吸われる量も ×10');
-  assert.ok(Math.abs(c.units - B.battle.expDrainBase * 0.2) < 1, '敵が育つ量は、倍率をかける前');
+  assert.equal(c.lost, Math.round(B.battle.expDrainBase * 0.2 * B.battle.expDrainOutsideMul * B.stackedFall.expMul[1]), '吸われる量も ×10');
+  assert.ok(Math.abs(c.units - B.battle.expDrainBase * 0.2 * B.battle.expDrainOutsideMul) < 1, '敵が育つ量は、倍率をかける前');
   assert.equal(hi.save.persistent.debuffs.stackedFall.stage, 2);
   assert.ok(hi.logs.some((l) => l.kind === 'stackedFallUp'), '深まったと知らせる');
 }
@@ -1057,7 +1057,7 @@ console.log('debug items / gloves / snatch / gaze / touch / kiss / rp drain / mp
   assert.ok(list[0].final, '最終段階が先に並ぶ');
   // レベル漏れ癖：レベルが下がるたびに溜まり、欄に出る
   t.combat.hs.level = 200; t.combat.hs.exp = 0;
-  for (let i = 0; i < 15; i++) t.combat.drainHeroExp(500);   // 絶頂の外は 1 回 4 段（上限）× 15 回 ＝ 60 段
+  for (let i = 0; i < 30; i++) t.combat.drainHeroExp(500);   // 絶頂の外は 1 回 2 段（上限）× 30 回 ＝ 60 段
   assert.ok(p.debuffs.levelLeakHabit.stage >= 1, 'レベル漏れ癖 ' + JSON.stringify(p.debuffs.levelLeakHabit));
   assert.ok(collectDebuffs(p, B).some((d) => d.id === 'levelLeak'));
   assert.ok(t.logs.some((l) => l.kind === 'levelLeakUp'));
@@ -1329,7 +1329,7 @@ console.log('intent telegraph: ok');
   const p = s.save.persistent;
   const rp0 = s.combat.eco.rpForDefeat(3, 2);
   assert.equal(fallLevel(p), 0);
-  p.stats.defeatCount = 30;   // 堕ち度を上げる
+  p.runFall = 5;   // 堕ち度を上げる（絶頂で 1 段ずつ）
   assert.equal(fallLevel(p), 5, '堕落');
   assert.ok(s.combat.eco.rpForDefeat(3, 2) > rp0, '堕ちるほど雪辱ポイントが増える');
   assert.ok(fallRpMul(p, B) > 1.5);
@@ -1348,8 +1348,12 @@ console.log('intent telegraph: ok');
   const kit = FALL_EXCHANGE.find((e) => e.level === 5);
   assert.equal(doExchange(s.save, kit), null);
   assert.ok(p.consumables.charmAmulet >= 1 && p.rp === 1000 - kit.cost);
-  p.stats.defeatCount = 0;
+  p.runFall = 0;
+  p.maxFall = 0;
   assert.ok(doExchange(s.save, kit), '堕ち度が足りないと交換できない');
+  p.maxFall = 5;
+  assert.equal(hasBlessing(p, 'fallenGrace'), true, '一度でも堕落まで堕ちていれば、入口の祝福');
+  assert.equal(hasBlessing(p, 'sweetBreath'), false, 'ほかの恩恵は、いまの段で');
 }
 console.log('fall blessings: ok');
 
@@ -2043,7 +2047,7 @@ console.log('race level bonuses: ok');
   q.debuffs.edgeHabit = { progress: 10, stage: 1 };
   const list = collectDebuffs(q, B);
   const cond = list.find((d) => d.id === 'cond:temptHabit');
-  assert.ok(cond.desc.length >= 3 && cond.desc.some((l) => /小悪魔キトゥン/.test(l)) && cond.desc.some((l) => /防ぎ方/.test(l)), '蓄積デバフの詳細');
+  assert.ok(cond.desc.length >= 3 && cond.desc.some((l) => /小悪魔キトゥン/.test(l)) && !cond.desc.some((l) => /防ぎ方/.test(l)), '蓄積デバフの詳細（防ぎ方は出さない）');
   assert.ok(list.find((d) => d.id === 'edge').desc.some((l) => /次の段まで/.test(l)), '焦らさせ癖の詳細');
 }
 console.log('finisher styles / blue gal / ii-kamo / debuff details: ok');
@@ -2194,6 +2198,28 @@ console.log('edge mastery: ok');
   const { SKILL_DEFS: SD } = await import('../src/data/skills.js');
   assert.equal(tasteOfC('cosplayer').id, 'rich', '濃いめ好き');
   assert.equal(finisherStyleOf('cosplayer', SD.wholeBodySnare).key, 'densityBrew', '必殺技は煮詰めの型');
+  // その子だけの必殺技：全員に型があり、演出が通しで動く（型ごとに違う fx の並び）
+  {
+    const { ENEMIES } = await import('../src/data/enemies.js');
+    const { FINISHER_MOTIFS, playFinisherHit } = await import('../src/battle/finisherFx.js');
+    const seqs = new Set();
+    for (const en of ENEMIES) {
+      const style = finisherStyleOf(en.id, { attr: en.attr === 'all' ? 'bust' : en.attr });
+      assert.ok(FINISHER_MOTIFS[style.motif], `${en.id} の型 ${style.motif}`);
+      const out = [];
+      const fake = {
+        exp: { hero: { tx: 5, ty: 5 } }, fx: (o) => out.push(o.type), emit: () => {},
+        theme: () => ({ main: '#ff7ac0', glow: '#ffd6ec' }), body: () => ({ x: 100, y: 100 }), head: () => ({ y: 60 })
+      };
+      const pl = { e: { tx: 6, ty: 5 }, lureStyle: style };
+      for (let i = 0; i < style.hits; i++) playFinisherHit(fake, pl, i, style.hits);
+      assert.ok(out.length >= style.hits, `${en.id}：演出が出る`);
+      seqs.add(out.join(','));
+    }
+    assert.ok(seqs.size >= 40, `演出が子ごとに違う（${seqs.size} 通り）`);
+    const labels = ENEMIES.map((en) => finisherStyleOf(en.id, { attr: en.attr }).label);
+    assert.ok(new Set(labels).size >= ENEMIES.length - 1, '必殺技の名前も子ごと');
+  }
   // MP が満タンでも、技で濃くする（ほかの子は濃くしない）
   const fullHit = (race, skillId) => {
     const s = setup([[race, 6, 5]]);

@@ -153,6 +153,13 @@ export const saveSchema = {
   }
 };
 
+/** 永続デバフをすべて消す（デバッグ）：癖・負け癖・蓄積デバフの永続段階・下がった耐性 */
+export function wipePermanentDebuffs(persistent) {
+  persistent.debuffs = structuredClone(saveSchema.persistent.debuffs);
+  persistent.conditioning = {};
+  for (const k of Object.keys(persistent.resistances ?? {})) persistent.resistances[k] = Math.max(0, persistent.resistances[k] ?? 0);
+}
+
 export function createDefaultSave() {
   return structuredClone(saveSchema);
 }

@@ -45,7 +45,7 @@ export class SoloSceneView {
       th: info.theme ?? { main: '#ff4fa3', glow: '#ffd6ec' },
       style: finisherStyleOf(lead.speciesId, { attr: info.attr }),
       images: info.units.map(() => null), sfx: null, caption,
-      points: info.units.map((u) => this.getPoint(u.speciesId, info.attr)),   // チャームポイント（その技の部位）
+      points: info.units.map((u, i) => this.getPoint(u.speciesId, info.attrs?.[i] ?? info.attr)),   // チャームポイント（その技の部位）
       focus: 0,          // チャームポイントへの寄り（0〜1）
       glow: 0,           // チャームポイントの光（吸われるたびに強く）
       streams: [],       // 吸い込まれていく経験値の光
@@ -138,7 +138,7 @@ export class SoloSceneView {
     if (!st) return;
     // チャームポイントへの寄り：責めが進むほど寄り、絶頂でいちばん寄る
     const F = this.B.solo.charmFocus;
-    const focusTarget = !c.points[0] ? 0 : st.kind === 'tease' ? F.tease * (st.i + 1) : st.kind === 'peak' ? 1 : st.kind === 'after' ? F.after : 0;
+    const focusTarget = !c.points.some(Boolean) ? 0 : st.kind === 'tease' ? F.tease * (st.i + 1) : st.kind === 'peak' ? 1 : st.kind === 'after' ? F.after : 0;
     c.focus += (focusTarget - c.focus) * Math.min(1, dt * 2.2);
     const target = st.kind === 'see' ? 1 : st.kind === 'tease' ? 1.04 + 0.04 * (st.i + 1) : st.kind === 'peak' ? 1.18 : 1.06;
     c.zoom += (target - c.zoom) * Math.min(1, dt * 3);
@@ -164,6 +164,7 @@ export class SoloSceneView {
     const { logicalWidth: W, logicalHeight: H } = this.B.render;
     const n = c.images.length;
     const F = this.B.solo.charmFocus;
+    if (n > 1) return this.layoutPanels(c, W, H, F);
     const k = c.zoom * (1 + 0.025 * c.pulse) * (1 + (F.zoom - 1) * c.focus);
     const ph = H * 0.96 * k;
     const gap = 10;
@@ -172,7 +173,7 @@ export class SoloSceneView {
     let x = W / 2 - total / 2;
     let y = H * 0.5 - ph * 0.46;
     const boxes = widths.map((w) => {
-      const b = { x, w, y, h: ph };
+      const b = { x, w, y, h: ph, clipX: 0, clipW: W };
       x += w + gap;
       return b;
     });
@@ -191,7 +192,51 @@ export class SoloSceneView {
       const side = Math.min(img.width, img.height) / Math.max(1, pt.zoom ?? 2);
       charm = { x: px + ox, y: py + oy, r: Math.max(40, Math.min(90, (side * b.w) / img.width * 0.35)) };
     }
-    return { boxes, total, ph, y, W, H, charm };
+    return { boxes, total, ph, y, W, H, charm, charms: [charm] };
+  }
+
+  /**
+   * 連携技（二人以上）：一人ずつ自分の枠に収め、枠の中で、その子自身のチャームポイントへ寄る
+   * （並び全体を拡大すると、相方が画面の外へはみ出し、主役の絵も切れてしまうため）
+   */
+  layoutPanels(c, W, H, F) {
+    const n = c.images.length;
+    const gap = 10;
+    const k = c.zoom * (1 + 0.025 * c.pulse);
+    let ph = H * 0.96 * k;
+    const ratio = c.images.map((img) => (img ? img.width / img.height : 0.6));
+    const room = W - 40 - gap * (n - 1);
+    const sum = ratio.reduce((s, r) => s + r, 0) * ph;
+    const fit = sum > room ? room / sum : 1;   // 枠は画面に収める
+    const widths = ratio.map((r) => r * ph * fit);
+    const total = widths.reduce((s, w) => s + w, 0) + gap * (n - 1);
+    ph *= fit;
+    const y = H * 0.5 - ph * 0.46;
+    const z = 1 + (F.zoom - 1) * c.focus;
+    let x = W / 2 - total / 2;
+    const boxes = [];
+    const charms = [];
+    widths.forEach((w, i) => {
+      const pt = c.points[i];
+      const img = c.images[i];
+      const b = { x, w, y, h: ph, clipX: x, clipW: w };
+      if (pt && img) {
+        // 寄る前の部位の位置 → 枠の中心（少し上）へ
+        const px0 = x + pt.cx * w;
+        const py0 = y + pt.cy * ph;
+        const tx = px0 + (x + w / 2 - px0) * c.focus;
+        const ty = py0 + (H * F.centerY - py0) * c.focus;
+        b.x = tx - pt.cx * w * z;
+        b.y = ty - pt.cy * ph * z;
+        b.w = w * z;
+        b.h = ph * z;
+        const side = Math.min(img.width, img.height) / Math.max(1, pt.zoom ?? 2);
+        charms.push({ x: tx, y: ty, r: Math.max(34, Math.min(80, (side * b.w) / img.width * 0.35)) });
+      } else charms.push(null);
+      boxes.push(b);
+      x += w + gap;
+    });
+    return { boxes, total, ph, y, W, H, charm: charms[0], charms };
   }
 
   /** その子の一枚絵の上の、ポップアップを出す位置（画面の座標）。少しずつばらす */
@@ -202,13 +247,14 @@ export class SoloSceneView {
     if (i < 0) return null;
     const L = this.layout();
     // チャームポイントで吸っているときは、その部位のまわりに
-    if (i === 0 && L.charm && c.focus > 0.3) {
+    const ch = L.charms[i];
+    if (ch && c.focus > 0.3) {
       const a = Math.random() * Math.PI * 2;
-      const r = L.charm.r * (0.9 + Math.random() * 0.8);
-      return { x: Math.max(60, Math.min(L.W - 60, L.charm.x + Math.cos(a) * r)), y: Math.max(60, Math.min(L.H - 200, L.charm.y + Math.sin(a) * r * 0.7 - 30)) };
+      const r = ch.r * (0.9 + Math.random() * 0.8);
+      return { x: Math.max(60, Math.min(L.W - 60, ch.x + Math.cos(a) * r)), y: Math.max(60, Math.min(L.H - 200, ch.y + Math.sin(a) * r * 0.7 - 30)) };
     }
     const b = L.boxes[i];
-    const cx = Math.max(60, Math.min(L.W - 60, b.x + b.w / 2));
+    const cx = Math.max(60, Math.min(L.W - 60, (b.clipW >= L.W ? b.x + b.w / 2 : b.clipX + b.clipW / 2)));
     return { x: cx + (Math.random() - 0.5) * Math.min(220, b.w * 0.6), y: L.H * 0.2 + Math.random() * L.H * 0.22 };
   }
 
@@ -228,17 +274,21 @@ export class SoloSceneView {
     g.fillRect(0, 0, W, H);
     // 一枚絵（中央）。脈打ち・寄り
     const L = this.layout();
-    const { total, ph, y } = L;
+    const { total } = L;
     g.globalAlpha = a;
     c.images.forEach((img, i) => {
-      const { x, w } = L.boxes[i];
+      const b = L.boxes[i];
+      // 一人きりなら一枚絵そのものの幅、連携技ならその子の枠
+      const solo = b.clipW >= W;
+      const x = solo ? b.x : b.clipX;
+      const w = solo ? b.w : b.clipW;
       if (img) {
         g.save();
         // 左右の端をぼかして、マップに溶かす
         g.beginPath();
-        g.rect(x, Math.max(0, y), w, H);
+        g.rect(x, Math.max(0, solo ? b.y : L.y), w, H);
         g.clip();
-        g.drawImage(img, x, L.boxes[i].y, w, ph);
+        g.drawImage(img, b.x, b.y, b.w, b.h);
         const fadeW = Math.min(90, w * 0.2);
         const lg = g.createLinearGradient(x, 0, x + fadeW, 0);
         lg.addColorStop(0, 'rgba(20, 2, 18, 1)');
@@ -256,7 +306,7 @@ export class SoloSceneView {
     });
     g.globalAlpha = 1;
     // チャームポイントで吸う：部位が光って脈打ち、吸い込まれていく経験値
-    if (L.charm && c.focus > 0.05) this.drawCharmDrain(g, c, L.charm, W, H, a);
+    if (c.focus > 0.05) for (const ch of L.charms) if (ch) this.drawCharmDrain(g, c, ch, W, H, a);
     // その子の色の縁の光
     g.fillStyle = `${c.th.main}${Math.round(40 * a * (0.5 + 0.5 * c.pulse)).toString(16).padStart(2, '0')}`;
     g.fillRect(0, 0, W, 6);

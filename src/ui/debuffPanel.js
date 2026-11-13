@@ -42,10 +42,11 @@ function mixHex(a, b, t) {
   return `rgb(${from.map((value, i) => Math.round(value + (to[i] - value) * t)).join(', ')})`;
 }
 
-// 永続デバフの詳細（カーソルを合わせたときに出す）。どう溜まるか・いまの効き目・防ぎ方
+// 永続デバフの詳細（カーソルを合わせたときに出す）。どう溜まるか・いまの効き目
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 const pct = (v) => `${Math.round(v * 100)}%`;
 import { stackedFallInfo } from '../battle/stackedFall.js';
+import { groupCarves } from '../battle/debuffSynergy.js';
 
 export function debuffDesc(persistent, B, id, stage, max) {
   const H = B.habit;
@@ -62,7 +63,6 @@ export function debuffDesc(persistent, B, id, stage, max) {
       `発症すると「${st?.name ?? def.onsetStatus}」（${def.onsetTurns}ターン）。発症中は ${src}に吸われやすく、抜け出しにくい`
     ];
     if (stage >= 5) lines.push(`最終段階：MP がじわじわ漏れ、見せつけが ${C.stage5?.showOffMul ?? 2} 倍起こる`);
-    if (def.hint) lines.push(`防ぎ方：${def.hint}`);
     return lines;
   }
   if (id === 'edge') {
@@ -117,6 +117,25 @@ export function collectDebuffs(persistent, B) {
   for (const [id, st] of Object.entries(persistent.conditioning ?? {})) {
     if (!CONDITIONS[id] || !(st?.stage > 0)) continue;
     push(`cond:${id}`, st.stage >= 5 ? (STAGE5_NAMES[id] ?? CONDITIONS[id].name) : CONDITIONS[id].name, st.stage, B.conditioning.maxStage);
+  }
+  // 女の子どうしの相乗効果（battle/debuffSynergy.js）：虜の名・系統の共鳴
+  const S = B.debuffSynergy;
+  if (S) {
+    for (const g of Object.values(groupCarves(persistent))) {
+      if (g.girls.length >= S.thrallAt) {
+        list.push({
+          id: `thrall:${g.id}`, label: `${g.name}の虜`, stage: Math.min(5, g.girls.length), max: 5, final: false, strength: Math.min(1, g.girls.length / 5),
+          desc: [`${g.name}の ${g.girls.length} 人に刻まれた`, `${g.name}の子すべてが、吸う量 ×${S.thrallMul}`]
+        });
+      }
+      if (g.count >= S.resonanceAt) {
+        const add = Math.min(S.resonanceCap, S.resonancePer * (g.count - S.resonanceAt + 1));
+        list.push({
+          id: `resonance:${g.id}`, label: `共鳴：${g.name}`, stage: Math.min(5, g.count - S.resonanceAt + 1), max: 5, final: false, strength: Math.min(1, add / S.resonanceCap),
+          desc: [`${g.name}から刻まれた永続デバフが ${g.count} 個、響き合っている`, `${g.name}の子が吸う量 +${Math.round(add * 100)}%`, '（重なる堕落の数には入らない）']
+        });
+      }
+    }
   }
   // 重なる堕落：ここまでに並んだ永続デバフの数で深まる（吸われる経験値が大きくなる）
   if (B.stackedFall) {

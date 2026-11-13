@@ -108,11 +108,21 @@ const finishStage = (combat) => {
   assert.equal(combat.canSoloScene(), false, '余韻（絶頂のあと）の間は、次のシーンは始まらない');
 }
 
-// HP が尽きる絶頂：その子に負けたことになり、シーンは閉じる
+// 堕ち度 5 より前の絶頂では、HP は 1 より下がらない
 {
   const t = setup();
   const { combat } = t;
   combat.hs.hp = 1;
+  combat.startSoloScene([t.enemy], { skillId: 'manaPlunder' });
+  assert.ok(!combat.defeated, 'まだ負けない');
+  assert.equal(combat.hs.hp, 1);
+}
+
+// 堕ち度 5 で絶頂：ちょうど HP 0。その子に負けたことになり、シーンは閉じる
+{
+  const t = setup();
+  const { combat } = t;
+  t.save.persistent.runFall = 5;
   let closed = null;
   combat.on('soloSceneEnd', (p) => { closed = p; });
   combat.startSoloScene([t.enemy], { skillId: 'manaPlunder' });
@@ -292,6 +302,29 @@ for (const e of ENEMIES) {
   assert.equal(lv(3.6), climax(base(3.6)), '重い責め');
   assert.equal(lv(null), climax(P.drainPulseMaxLevels), '間隔の無い吸い上げ');
   assert.ok(lv(null) > P.drainPulseMaxLevels * 10, '絶頂の外より、ずっと多く吸われる');
+}
+
+// 連携技のシーン：二人それぞれの枠の中で、その子自身のチャームポイントへ寄る（並び全体を拡大しない）
+{
+  const { SoloSceneView } = await import('../src/ui/soloSceneView.js');
+  const v = new SoloSceneView({ B, loadPortrait: () => new Promise(() => {}), getPoint: (id, attr) => (attr === 'hip' ? { cx: 0.5, cy: 0.75, zoom: 2 } : { cx: 0.3, cy: 0.35, zoom: 2 }) });
+  const units = [{ speciesId: 'blondeBunny', name: 'A' }, { speciesId: 'pinkFox', name: 'B' }];
+  v.show({ units, kind: 'combo', attr: 'bust', attrs: ['bust', 'hip'], lines: { see: 'a', tease: ['b'], peak: 'c', after: 'd' }, skillName: 'x' });
+  const c = v.cur;
+  assert.deepEqual(c.points.map((p) => p.cy), [0.35, 0.75], '相方は、その子自身の部位のチャームポイント');
+  c.images = [{ width: 600, height: 1000 }, { width: 600, height: 1000 }];
+  const { logicalWidth: W } = B.render;
+  for (const f of [0, 1]) {
+    c.focus = f;
+    c.zoom = 1.18;
+    const L = v.layout();
+    L.boxes.forEach((b, i) => {
+      assert.ok(b.clipX >= 0 && b.clipX + b.clipW <= W + 1, `枠は画面に収まる（focus ${f}）`);
+      const ch = L.charms[i];
+      assert.ok(ch.x >= b.clipX && ch.x <= b.clipX + b.clipW, `チャームポイントは、その子の枠の中（${i}・focus ${f}）`);
+    });
+    if (f === 1) L.charms.forEach((ch, i) => assert.ok(Math.abs(ch.x - (L.boxes[i].clipX + L.boxes[i].clipW / 2)) < 1, '寄りきると枠の真ん中'));
+  }
 }
 
 console.log('solo scene: ok');

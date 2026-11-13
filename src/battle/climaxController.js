@@ -57,6 +57,7 @@ export class ClimaxController {
     loseHp,
     onDefeat,
     getBinderCount = () => 1,
+    hpLossFor = null,   // 絶頂で減る HP を決める（無ければ startHpLossRate）
   }) {
     this.getCount = getCount;
     this.setCount = setCount;
@@ -68,6 +69,7 @@ export class ClimaxController {
     this.getMaxHp = getMaxHp;
     this.loseHp = loseHp;
     this.onDefeat = onDefeat;
+    this.hpLossFor = hpLossFor;
     this.getBinderCount = getBinderCount;
     this.phase = 'none'; // 'none' | 'climax'
     this.chargeElapsed = 0;
@@ -132,8 +134,8 @@ export class ClimaxController {
     this.extended = 0;
     this.phase = 'charge';
 
-    const hpLoss = climaxStartHpLoss(this.getMaxHp());
-    const dead = this.getHp() <= hpLoss;
+    const hpLoss = this.hpLossFor ? this.hpLossFor() : climaxStartHpLoss(this.getMaxHp());   // 堕ち度で決まる（combat.fallClimaxHpLoss）
+    const dead = hpLoss > 0 && this.getHp() <= hpLoss;
     this.emit('climaxStart', { durationSec: this.duration, count: before + 1, hpLoss });
     this.loseHp(hpLoss);
     if (dead) {

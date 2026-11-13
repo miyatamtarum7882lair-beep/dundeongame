@@ -65,7 +65,7 @@ import { DensityGauge } from './ui/densityGauge.js';
 import { STAGES, stageOf, STAGES_BY_ID, stageUnlocked } from './data/stages.js';
 import { openRunSkillView } from './ui/runSkillView.js';
 import { RUN_SKILLS_BY_ID } from './data/runSkills.js';
-import { drawDebuffPanel, markDebuffDeepen, markDebuffFire, debuffPanelWidth } from './ui/debuffPanel.js';
+import { drawDebuffPanel, markDebuffDeepen, markDebuffFire, debuffPanelWidth, collectDebuffs } from './ui/debuffPanel.js';
 import { buildStatusEntries, drawStatusPanel, drawStatusTooltip } from './ui/statusPanel.js';
 import { SkillHud } from './ui/skillHud.js';
 import { EnemyChoiceView } from './ui/enemyChoiceView.js';
@@ -77,7 +77,8 @@ import { BASE_PROPS } from './dungeon/baseMap.js';
 import { drawIntentBadges } from './ui/intentBadges.js';
 import { CorruptionCrest } from './ui/corruptionCrest.js';
 import { DefeatRecapView } from './ui/defeatRecapView.js';
-import { CORRUPTION } from './data/corruption.js';
+import { CORRUPTION, resetFall } from './data/corruption.js';
+import { wipePermanentDebuffs } from './data/saveSchema.js';
 import { openGameMenu } from './ui/gameMenu.js';
 import { openShop } from './ui/shopView.js';
 import { PairBondView } from './ui/pairBondView.js';
@@ -476,6 +477,7 @@ bgm.setMood(crest.state.mood);
 function refreshCorruption() {
   if (crest.refresh()) {
     floatLog.pushKind('corruptionUp', { name: CORRUPTION.names[crest.state.level] });
+    if (crest.state.level >= CORRUPTION.max) floatLog.push({ text: '堕ちきった……次に絶頂したら、もう果ててしまう（HP 0）', color: 'pink', mark: '♥', importance: 'major' });
     audio.playSE('conditionPermanent');
   }
   bgm.setMood(crest.state.mood);
@@ -1218,6 +1220,8 @@ function showBaseCamp() {
   boundCharm.clear();
   audio.setMuffle(0);
   refreshBaseHero();
+  resetFall(save.persistent);   // 拠点では、堕ち度は 0（雪辱ポイントは、敗北・クリアのときの段で計算済み）
+  refreshCorruption();
   exploration.startBase();
   clearNormalDebuffs();
   scheduleSave(save);
@@ -1252,6 +1256,8 @@ function enterStage(stageId = 'dungeon') {
   save.currentRun.temptMemory = {};
   save.currentRun.relics = [];
   save.currentRun.pursuer = null;
+  resetFall(save.persistent);   // 堕ち度は、ダンジョンに入るたびに 0（絶頂するたびに上がる）
+  refreshCorruption();
   save.currentRun.entryHero = { level: h0.level, exp: h0.exp, hpLevel: h0.hpLevel, maxHp: h0.maxHp, maxMp: h0.maxMp - (h0.tempMaxMp ?? 0) };
   // 堕ち度の恩恵「堕落の祝福」：入るたびに、アイテムを1つ
   if (hasBlessing(save.persistent, 'fallenGrace')) {
@@ -1290,6 +1296,27 @@ function openBaseDebug() {
     Object.assign(editor.style, { position: 'fixed', zIndex: '960' });
     document.body.append(editor);
   });
+}
+
+/** 浄化の泉（デバッグ）：永続デバフをすべて消す。2 回調べると確定 */
+let wipeArmedAt = -Infinity;
+function wipeDebuffsAtBase() {
+  const n = collectDebuffs(save.persistent, { ...B, debuffPanel: { ...B.debuffPanel, maxRows: Infinity } }).length;
+  if (clock.time - wipeArmedAt > 3) {
+    wipeArmedAt = clock.time;
+    audio.playSE('tick');
+    floatLog.push({ text: `浄化の泉（デバッグ）：永続デバフ ${n} 個をすべて消す？ もう一度調べると消える`, color: 'cyan', mark: '◇', importance: 'major' });
+    return;
+  }
+  wipeArmedAt = -Infinity;
+  wipePermanentDebuffs(save.persistent);
+  combat.debuffEpoch = (combat.debuffEpoch ?? 0) + 1;   // 重なる堕落を数え直す
+  const hero = exploration.hero;
+  const hb = combat.body(hero);
+  combat.fx({ type: 'ring', x: hb.x, y: hb.y - 20, r: 130, color: '#9fe3ff', width: 8, alpha: 0.95, life: 0.9 });
+  audio.playSE('holyChime');
+  floatLog.push({ text: `浄化の泉で、永続デバフ ${n} 個がすべて消えた（デバッグ）`, color: 'cyan', mark: '✧', importance: 'major' });
+  scheduleSave(save);
 }
 
 /** レベルもどし薬：敵に吸われた「勇者の力の解放」の段（開始レベル）を、吸われる前に戻す（無料・何度でも） */
@@ -1347,6 +1374,7 @@ exploration.on('baseInteract', (u) => {
     case 'bookshelf': openMenu('codex'); break;
     case 'musicBox': openMenu('settings'); break;
     case 'debugSign': openBaseDebug(); break;
+    case 'debuffWipe': wipeDebuffsAtBase(); break;
     case 'exitPath': showTitleScreen(); break;
     default: break;
   }

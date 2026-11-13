@@ -16,6 +16,7 @@ export const BASE_PROPS = {
   bookshelf: { name: '本棚', hint: '図鑑・回想部屋' },
   musicBox: { name: 'オルゴール', hint: '設定（音量・表示）' },
   debugSign: { name: '立て札', hint: 'デバッグ設定' },
+  debuffWipe: { name: '浄化の泉（デバッグ）', hint: '永続デバフをすべて消す（2 回で確定）' },
   exitPath: { name: '帰り道', hint: 'タイトルへ戻る' }
 };
 
@@ -50,6 +51,7 @@ export function generateBaseMap(statueIds, stages) {
   place('bookshelf', 23, 9);
   place('musicBox', 29, 9);
   place('debugSign', 34, 9);
+  place('debuffWipe', 34, 5);
   place('exitPath', 2, 7);
   // 下：立ち姿（行と行のあいだは通路。前に立って、上を向いて調べる）
   const statues = statueIds.map((id, i) => ({ id, x: 3 + (i % COLS) * 2, y: statueTop + Math.floor(i / COLS) * ROW_GAP }));

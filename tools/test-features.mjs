@@ -218,7 +218,7 @@ assert.equal(uniteNameOf(rubAttrsOf('demonicChinaGirl', 'kitten')).includes('サ
   assert.ok(logs.some((l) => l.kind === 'gearMelted'));
   // 行商ちゃんは味方：堕ち度が上がっても値上がりしない
   const base = eco.price(100);
-  save.persistent.corruptionShift = 400;
+  save.persistent.runFall = 5;
   assert.equal(eco.price(100), base);
   assert.ok(typeof eco.dealLoseHabit === 'undefined', '負け癖の取引は無い');
   // アイテム

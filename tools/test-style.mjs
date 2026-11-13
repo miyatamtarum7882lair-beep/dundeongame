@@ -151,15 +151,15 @@ const freeTile = (t, dx, dy) => {
   assert.equal(f.intent.edge, false, 'とどめの予告');
 }
 
-// 技で果てさせた子は、よく育つ（レベルのおまけ）
+// 技で果てさせた子は、永続技能を覚え、上位技がひらく（レベルのおまけは無い）
 {
   const t = setup();
   const e = t.exp.spawnEnemy('kitten', ...freeTile(t, 1, 0), 10);
-  const lv = e.level;
   t.c.hs.mp = 1;
   assert.ok(t.c.startSoloScene([e], { skillId: 'kittenTease' }));
   runClimax(t.c);
-  assert.ok(e.level >= lv + B.solo.levelBonus.skill, `レベルが上がる（${lv} → ${e.level}）`);
+  const st = t.save.persistent.enemyPerks?.kitten;
+  assert.ok((st?.bonusSlots?.length ?? 0) + (st?.slots?.length ?? 0) >= 1, '永続技能を覚えた');
   t.c.soloEnd();
 }
 

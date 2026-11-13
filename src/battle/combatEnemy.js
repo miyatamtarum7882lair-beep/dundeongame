@@ -1,5 +1,6 @@
 // File: src/battle/combatEnemy.js
 // Combat のメソッド群：敵の行動の抽選と技の進行（段階・合図・効果・罠）。combat.js から Combat.prototype へ取り込む。
+import { fallLevelOf, CORRUPTION } from '../data/corruption.js';
 import { clamp } from '../core/util.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
@@ -270,6 +271,19 @@ export const enemyMethods = {
     if (!it?.skillId || !['special', 'tempt', 'ranged', 'ultimate', 'finisher', 'backTease'].includes(it.kind)) return;
     const mp = this.estimateSkillMp(e, it.skillId);
     it.edge = this.hs.mp - mp > Math.max(this.mpFloor(), this.finishLine(it.skillId));   // 受けても MP が残る：果てない（焦らされるだけ）
+  },
+
+  /** 焦らしの技か：予告に出ていればそれを、出ていなければ同じ見積もりで決める */
+  isEdgeSkill(e, skillId) {
+    if (e.intent?.skillId === skillId && typeof e.intent.edge === 'boolean') return e.intent.edge;
+    const mp = this.estimateSkillMp(e, skillId);
+    return this.hs.mp - mp > Math.max(this.mpFloor(), this.finishLine(skillId));
+  },
+
+  /** 焦らしの技で、まだ吸ってよい MP（とどめの線と、MP の下限より上に残す） */
+  edgeMpRoom(skillId) {
+    const keep = Math.ceil(Math.max(this.mpFloor(), this.finishLine(skillId))) + 1;
+    return Math.max(0, this.hs.mp - keep);
   },
 
   /** とどめの線：必殺技で MP がこれ以下になったら、そのまま果てさせる（拘束中は無し） */
@@ -666,7 +680,8 @@ export const enemyMethods = {
     if (nums.hpRate && per.hp > 0) {
       const [lo, hi] = def.category === 'attack' ? [B.damage.minRate, B.damage.maxRate] : [0, 1];
       const rate = rollRate(nums.hpRate, lo, hi, 0, B);   // 主人公のレベルとの差は見ない
-      hpLoss = Math.min(hs.hp, Math.max(1, Math.round(hs.maxHp * rate * per.hp * guard * (pl.powerMul ?? 1) * (B.battle.climaxHpMul ?? 1))));
+      const floor = fallLevelOf(this.p) >= CORRUPTION.max ? 0 : 1;   // 堕ち度 5 より前は、HP 1 で止まる（倒れるのは堕ちきってから）
+      hpLoss = Math.max(0, Math.min(hs.hp - floor, Math.max(1, Math.round(hs.maxHp * rate * per.hp * guard * (pl.powerMul ?? 1) * (B.battle.climaxHpMul ?? 1)))));
     }
     let mpLoss = 0;
     if (nums.mpRate && per.mp > 0) {
@@ -677,7 +692,8 @@ export const enemyMethods = {
       mpLoss += Math.round(B.battle.mpDrainBase * (hpLoss / hs.maxHp) * B.battle.hpToMpRate * lvMul(e.level, B));
       hpLoss = 0;
     }
-    if (mpLoss > 0) pl.mpTried = true;   // 吸おうとした（MP が 1 で止まっていても、尽きたところへの一撃）
+    if (pl.edge && !this.bound) mpLoss = Math.min(mpLoss, this.edgeMpRoom(skillId));   // 焦らし：果てさせない
+    else if (mpLoss > 0) pl.mpTried = true;   // 吸おうとした（MP が 1 で止まっていても、尽きたところへの一撃）
     mpLoss = Math.min(this.mpRoom(), mpLoss);   // 拘束されていなければ、MP は 1 で止まる
     // 経験値の濃さ：MP が少ないときに受けると、濃くなる（キス・ぱふぱふ・投げキッス・遠くからの技ほど）
     const finisher = pl.ctx?.lure === 'finisher' || !!def?.ultimate || !!def?.advancedFrom;   // 必殺技：多めに濃くする
@@ -1063,6 +1079,7 @@ export const enemyMethods = {
           break;
         case 'condOnset':
           this.emit('log', 'condOnset', { cond: cond.name });
+          this.later(0.4, () => this.chainOnset(ev.id));   // 連鎖発症：ほかの子の蓄積ゲージも溜まる
           this.emit('se', { id: 'conditionOnset', delay: 0.1 });
           this.fx({ type: 'swirl', delay: 0.1, x: hb.x, y: hb.y - 10, shape: 'heartLine', colors: [cond.color, '#ffffff'], count: 10, r0: 30, r1: 90, turns: 0.6, life: 0.9, size: [7, 11] });
           this.fx({ type: 'wash', delay: 0.1, color: cond.color, alpha: 0.22, life: 1.0 });
@@ -1229,6 +1246,7 @@ export const enemyMethods = {
       const soft = softnessEffects(getSoftness(e.speciesId, attr, B, p), B).drainMul;
       mpMul = Math.min(B.bound.absorbCap, (1 + B.battle.drainPerLevel * drainLv) * (1 + loseMp) * soft);
       mpMul *= this.conditions.boost(e.speciesId, 'drain') * this.eco.drainMulFrom(e.speciesId) * drainMulFor(p, e.speciesId, B);
+      mpMul *= this.synergyDrainMul(e);   // 永続デバフの相乗効果：系統の共鳴・虜の名・噂の共有
       // 一度負けた相手ほど溶かされる（甘やかしバニーの敗北依存）
       if (nums.loseHabitBonus) mpMul *= 1 + nums.loseHabitBonus * (p.debuffs.loseHabit.byRace[e.speciesId] ?? 0);
       if (flags.careless && nums.carelessBonus) mpMul *= nums.carelessBonus;
@@ -1267,10 +1285,12 @@ export const enemyMethods = {
     let stage = normalizeStage(SKILL_STAGES[skillId], def.category, B.stage);
     if (ctx?.preFlashed) stage = { ...stage, flashSec: 0 };
     if (ctx?.finisher) stage = finisherStage(stage, ctx.finisher);   // 必殺技：その子ならではの攻撃回数と間隔
+    // 焦らし：予告で「焦らし」（受けても果てない）と出た技は、実際にも果てさせない（MP をとどめの線より上に残す）
+    const edge = def.category !== 'bind' && !this.bound && this.isEdgeSkill(e, skillId);
     this.director.start({
       stage,
       payload: {
-        e, skillId, def, nums, attr, ctx, mpMul, powerMul, flags, blocked,
+        e, skillId, def, nums, attr, ctx, mpMul, powerMul, flags, blocked, edge,
         choiceDrainMul: ctx?.choiceDrainMul ?? 1,
         lureStyle: ctx?.finisher ?? null,
         skillName: this.skillLabel(skillId, e),

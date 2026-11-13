@@ -250,6 +250,27 @@ export function growPerk(p, raceId, attrs, B, rnd = Math.random) {
 }
 
 /**
+ * 技で果てさせた：まだ持っていない永続能力を 1 つ、追加枠へ覚える（追加枠がいっぱい・覚えるものが無いときは、どれかが 1 段上がる）
+ * @returns {Array<{kind:'perkNew'|'perkUp', raceId, id, level}>}
+ */
+export function grantPerk(p, raceId, attrs, B, rnd = Math.random) {
+  const st = perkState(p, raceId);
+  if (st.bonusSlots.length < (B.enemyPerks.bonusSlots ?? 5)) {
+    const id = pickPerk(attrs, allSlots(st).map((s) => s.id), rnd, B);
+    if (id) {
+      st.bonusSlots.push({ id, level: 1, from: raceId });
+      return [{ kind: 'perkNew', raceId, id, level: 1 }];
+    }
+  }
+  // 段の上限は気にしない（技で果てさせた分の育ち）
+  const all = allSlots(st);
+  if (!all.length) return [];
+  const slot = all[Math.floor(rnd() * all.length)];
+  slot.level += 1;
+  return [{ kind: 'perkUp', raceId, id: slot.id, level: slot.level }];
+}
+
+/**
  * こすり合わせを完遂した：giver が自分の永続能力（ふつうの枠）を1つ、receiver の追加枠へ渡す。
  * 追加枠（最大 bonusSlots）はレベルでは増えない。いっぱいのとき・渡せる能力が無いときは、receiver の能力がどれか1段上がる。
  * @returns {Array<{kind:'perkGift'|'perkUp', raceId, id, level, from?}>}

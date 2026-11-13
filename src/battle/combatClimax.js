@@ -14,7 +14,7 @@ import { charmAttrsOf } from '../data/charmAttrs.js';
 import { conditionOfRace } from './economy.js';
 import { enemyLevelDrainMul as lvMul, unitsLevelDrainMul } from './drainLevel.js';
 import { perkMul, perkStep, perkMulMax } from './enemyPerks.js';
-import { corruptionState } from '../data/corruption.js';
+import { corruptionState, fallLevelOf, raiseFall, CORRUPTION } from '../data/corruption.js';
 import { SO_CRIT, ENCORE_AFTER, ENCORE_INVITE, SHOW_OFF_LINES } from './combatShared.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 
@@ -40,6 +40,9 @@ export const climaxMethods = {
       this.useClimaxPool();
     }
     this.drainBig = Boolean(focus || climaxing);   // ポップアップの、いちばん大きな文字を出してよいか
+    if (!climaxing) rate *= B.battle.expDrainOutsideMul ?? 1;   // 絶頂の外は、抑えめ
+    const fall = fallLevelOf(this.p);
+    rate *= 1 + (B.fall.drainPerLevel ?? 0) * fall;              // 堕ち度：深いほど、多く吸われる
     rate *= 1 + B.habit.levelLeakExpPerStage * (this.p.debuffs.levelLeakHabit?.stage ?? 0);   // レベル漏れ癖
     // 吸われる量は基礎値から。重なる堕落が深いほど、一度に大きく（レベルによる換算はしない）
     const scale = this.stackedFallMul();
@@ -50,6 +53,7 @@ export const climaxMethods = {
     // 絶頂の最中は、たくさん吸われる（上限を大きく。拘束の絶頂も、技で果てるシーンも）。経験値ドレインが主体の技も、上限が高い
     if (climaxing) maxLv = Math.min(B.battle.drainPulseClimaxMax ?? 60, Math.round(maxLv * (B.battle.drainPulseClimaxMul ?? 1)));
     else if (focus) maxLv = Math.round(maxLv * (B.battle.drainPulseFocusMul ?? 1));
+    maxLv = Math.round(maxLv * (1 + (B.fall.capPerLevel ?? 0) * fall));   // 堕ち度：深いほど、一度に吸われる上限も大きい
     if (maxLv > 0) {
       let cap = hs.exp;
       for (let k = 1; k <= maxLv && hs.level - k >= 1; k++) cap += expNeeded(hs.level - k, B) - 1;
@@ -131,6 +135,16 @@ export const climaxMethods = {
     this.climax.tryStart({ bound: true, mp: this.hs.mp });
   },
 
+  /** 絶頂で減る HP：堕ち度の段で決まる。堕ち度 5 なら、ちょうど 0（敗北）。それより前は 1 より下がらない */
+  fallClimaxHpLoss() {
+    const { B, hs } = this;
+    const L = fallLevelOf(this.p);
+    if (L >= CORRUPTION.max) return hs.hp;   // 堕ちきった：ちょうど HP 0
+    let n = Math.round(hs.maxHp * (B.fall.climaxHp?.[L] ?? B.climax.startHpLossRate));
+    if (hasBlessing(this.p, 'meltSkin')) n = Math.round(n * B.fall.meltHpMul);   // とろけ肌
+    return Math.max(0, Math.min(n, hs.hp - 1));
+  },
+
   /** 重なる堕落の、吸われる経験値の倍率（ターンごと・永続デバフが深まったときに数え直す）。深まったら知らせる */
   stackedFallMul() {
     const key = `${this.exp.turnCount ?? 0}:${this.debuffEpoch ?? 0}`;
@@ -203,6 +217,8 @@ export const climaxMethods = {
     if (name === 'climaxStart') {
       this.onFinish();
       this.p.stats.climaxCount = (this.p.stats.climaxCount ?? 0) + 1;
+      // 堕ち度：絶頂するたびに 1 段深くなる（HP の減りは、上がる前の段で決まっている）
+      if (raiseFall(this.p) > 0) this.emit('fallUp', { level: fallLevelOf(this.p), name: CORRUPTION.names[fallLevelOf(this.p)] });
       // 種族レベル：絶頂させた子たち
       for (const { unit } of this.climaxBinders()) this.raceGain(unit, this.B.raceLevel.climaxPts);
       // 焦らしの腕前：焦らしてから絶頂させると、上手くなる

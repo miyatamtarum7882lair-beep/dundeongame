@@ -186,6 +186,24 @@ const DRAW = {
     g.textBaseline = 'middle';
     g.fillText('DEBUG', x, y - 57);
   },
+  debuffWipe(g, x, y, t) {
+    glow(g, x, y - 30, 46, '#9fe3ff', 0.25 + 0.1 * Math.sin(t * 2));
+    shadow(g, x, y, 26);
+    box(g, x - 26, y - 22, 52, 20, '#3a4a6a', '#9fe3ff', 8);
+    g.fillStyle = 'rgba(160, 230, 255, 0.75)';
+    g.beginPath();
+    g.ellipse(x, y - 22, 20, 6, 0, 0, Math.PI * 2);
+    g.fill();
+    for (let i = 0; i < 3; i++) {
+      const k = (t * 1.2 + i / 3) % 1;
+      g.globalAlpha = 1 - k;
+      g.fillStyle = '#dff6ff';
+      g.beginPath();
+      g.arc(x - 8 + i * 8, y - 26 - k * 30, 3, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+  },
   exitPath(g, x, y, t) {
     glow(g, x, y - 30, 40, '#ffffff', 0.18 + 0.08 * Math.sin(t * 2));
     g.fillStyle = 'rgba(255, 255, 255, 0.85)';

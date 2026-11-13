@@ -480,10 +480,9 @@ export const adventurerMethods = {
     this.emit('log', 'advFan', { name: a.name, idol: idol.name });
   },
 
-  /** 冒険者が殴る。女の子には無力：かすり傷しか与えられず、倒すことはできない（HP は 1 残る） */
+  /** 冒険者が殴る。当たれば最大 HP の hitShare（1 割）を削る。ただし倒すことはできない（HP は 1 残る） */
   adventurerAttack(a, e) {
-    const def = a.adv.def;
-    const dmg = Math.max(0, Math.min(e.hp - 1, Math.max(1, Math.round(e.maxHp * (def.hit ?? 0.04) * (0.8 + Math.random() * 0.4)))));
+    const dmg = Math.max(0, Math.min(e.hp - 1, Math.max(1, Math.round(e.maxHp * (this.B.adventurer.hitShare ?? 0.1)))));
     a.setDir(e.tx - a.tx, e.ty - a.ty);
     this.emit('anim', { unit: a, tag: a.tx !== e.tx ? 'attack_side' : 'attack_down' });
     const b = this.body(e);

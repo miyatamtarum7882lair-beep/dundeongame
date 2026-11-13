@@ -200,6 +200,9 @@ const withRandom = (v, fn) => {
   t.e.hp = 3;
   for (let i = 0; i < 30; i++) t.c.adventurerAttack(t.a, t.e);
   assert.equal(t.e.hp, 1, '倒せない');
+  t.e.hp = t.e.maxHp;
+  t.c.adventurerAttack(t.a, t.e);
+  assert.equal(t.e.hp, t.e.maxHp - Math.round(t.e.maxHp * B.adventurer.hitShare), '当たれば 1 割削る');
   assert.ok(t.logs.some((l) => l.kind === 'advHit'));
 }
 

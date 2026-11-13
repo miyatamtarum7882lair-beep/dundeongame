@@ -143,7 +143,8 @@ export function expGainMul(save, B) {
 /** 吸われる MP の倍率 */
 export function drainTakenMul(save, B) {
   const { rs, V } = parts(save, B);
-  return Math.max(0.2, (1 - lv(rs, 'drainGuard') * V.drainGuard) * relicEff(save).drainMul);
+  const fall = Math.max(0, Math.min(5, save.persistent?.runFall ?? 0));   // 堕ち度：深いほど、多く吸われる
+  return Math.max(0.2, (1 - lv(rs, 'drainGuard') * V.drainGuard) * relicEff(save).drainMul) * (1 + (B.fall?.mpPerLevel ?? 0) * fall);
 }
 
 /** 経験値が濃くなる量の倍率 */

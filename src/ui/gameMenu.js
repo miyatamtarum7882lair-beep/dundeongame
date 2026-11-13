@@ -23,7 +23,7 @@ import { PERKS, perkText } from '../battle/enemyPerks.js';
 import { buildSoftnessList, softHearts } from '../battle/softness.js';
 import { softHeartsEl } from './softHearts.js';
 import { FALL_BLESSINGS, FALL_EXCHANGE, exchangeText, doExchange, fallLevel, fallRpMul, fallCosts } from '../data/fallBlessings.js';
-import { CORRUPTION, corruptionState, corruptionBreakdown } from '../data/corruption.js';
+import { CORRUPTION, corruptionState, bestFallLevel } from '../data/corruption.js';
 import { comboRateFor, comboMaxFor, touchChanceAdd, expGainMul, drainTakenMul, densityGainMul, resistBonus, killHealRate, magicOf, weaponLabel, attackBreakdown, heroWeapon, weaponRange, staffMpCost, relicEff, floorHpMul } from '../battle/heroBonus.js';
 import { WEAPON_INFO } from '../data/weapons.js';
 import { RELICS, relicsOf } from '../data/relics.js';
@@ -299,15 +299,14 @@ export function openGameMenu(o) {
   function fallCard() {
     const cs = corruptionState(p);
     const box = card(`堕ち度「${CORRUPTION.names[cs.level] || 'なし'}」（${cs.level} / 5 段）`);
-    const next = CORRUPTION.thresholds[cs.level + 1];
-    box.append(el('div', next != null ? `${cs.points} 点（次の段階「${CORRUPTION.names[cs.level + 1]}」まで あと ${next - cs.points} 点）` : `${cs.points} 点（最大）`, { color: CORRUPTION.colors[cs.level] ?? PINK, fontWeight: 'bold', marginBottom: '6px' }));
-    box.append(el('div', '段階の境目：' + CORRUPTION.thresholds.slice(1).map((t, i) => `${CORRUPTION.names[i + 1]} ${t}点`).join('・'), { fontSize: '12px', color: '#cbbbd0', marginBottom: '8px' }));
-    box.append(el('div', '点数の内訳（誘惑に負けた記録から、毎回計算する）', { fontSize: '13px', fontWeight: 'bold', color: '#ffd6ec' }));
+    const F = B.fall;
+    box.append(el('div', 'ダンジョンに入るたびに 0。絶頂するたびに 1 段深くなる。堕ち度 5 で絶頂すると、ちょうど HP が 0 になる（それより前の絶頂では、HP は 1 より下がらない）', { fontSize: '12px', color: '#ffe3f2', marginBottom: '6px', lineHeight: '1.5' }));
     const brow = rowGrid(box);
-    for (const r of corruptionBreakdown(p)) {
-      if (!r.count) continue;
-      brow(r.label, r.per === r.pts && r.count === 1 ? `${r.pts > 0 ? '+' : ''}${r.pts} 点` : `${r.count} × ${r.per} = ${r.pts} 点`);
-    }
+    brow('吸われる経験値', `×${(1 + F.drainPerLevel * cs.level).toFixed(2)}（1 段ごとに +${Math.round(F.drainPerLevel * 100)}%）`);
+    brow('吸われる MP', `×${(1 + F.mpPerLevel * cs.level).toFixed(2)}（1 段ごとに +${Math.round(F.mpPerLevel * 100)}%）`);
+    brow('一度に吸われる上限', `×${(1 + F.capPerLevel * cs.level).toFixed(2)}（1 段ごとに +${Math.round(F.capPerLevel * 100)}%）`);
+    brow('次の絶頂で減る HP', cs.level >= CORRUPTION.max ? 'ぜんぶ（HP 0）' : `最大HPの ${Math.round((F.climaxHp[cs.level] ?? 0) * 100)}%`);
+    brow('これまでの最高', `${bestFallLevel(p)} 段（交換所・堕落の祝福は、ここで決まる）`);
     box.append(el('div', '恩恵（その段階以上で、ずっと効く）', { fontSize: '13px', fontWeight: 'bold', color: '#ffd6ec', marginTop: '8px' }));
     for (const b of FALL_BLESSINGS) {
       const on = cs.level >= b.level;
@@ -315,8 +314,7 @@ export function openGameMenu(o) {
     }
     box.append(el('div', '変化・代償', { fontSize: '13px', fontWeight: 'bold', color: '#ffd6ec', marginTop: '8px' }));
     for (const c of fallCosts(cs.level, B)) box.append(el('div', `・${c.name}：${c.desc}`, { fontSize: '12px', color: c.on ? '#ffe3f2' : '#887', margin: '2px 0' }));
-    box.append(el('div', '次の階へ進む・クリアする・拠点に戻るたびに、1 段階ずつ醒める（下がる）', { fontSize: '12px', color: '#9fe3ff', marginTop: '6px' }));
-    box.append(el('div', '「堕落の蜜」で上げる・「清めの聖水」で下げることもできる（行商ちゃんから買える）', { fontSize: '12px', color: '#9fe3ff', marginTop: '2px' }));
+    box.append(el('div', '「堕落の蜜」で 1 段上げる・「清めの聖水」で 1 段下げることもできる（行商ちゃんから買える）', { fontSize: '12px', color: '#9fe3ff', marginTop: '6px' }));
     return box;
   }
 

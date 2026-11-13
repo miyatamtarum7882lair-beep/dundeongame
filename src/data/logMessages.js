@@ -147,9 +147,21 @@ export const LOG_KINDS = {
     mark: '♡', color: 'pink', importance: 'major', se: null,
     text: '{line}'
   },
+  rumorShared: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: '{name}は、{from}から弱点を聞いている……（吸われる量が増える）'
+  },
+  condChain: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '「{cond}」の発症に、{names}の甘い気配まで重なっていく……'
+  },
+  thrallNamed: {
+    mark: '♥', color: 'purple', importance: 'major', se: null,
+    text: '{group}の {n} 人に刻まれて……「{group}の虜」になってしまった'
+  },
   corruptionUp: {
     mark: '♡', color: 'purple', importance: 'major', se: null,
-    text: '堕ち度が深まった……【{name}】'
+    text: '堕ち度が深まった……【{name}】（吸われる量が増え、絶頂で減る HP も増える）'
   },
   enemyIdle: {
     mark: '◇', color: 'pink', importance: 'minor', se: null,

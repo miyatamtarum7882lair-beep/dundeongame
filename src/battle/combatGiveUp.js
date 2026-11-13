@@ -4,6 +4,7 @@
 //   経験値を思いっきり濃くされ（何度かに分けて、どろっと）、焦らされてから搾り取られ、絶頂で倒れる → 敗北・ゲームオーバー
 //   数値は balance.js の giveUp
 import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { shiftCorruption, CORRUPTION } from '../data/corruption.js';
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 const GIVE_UP_LINES = [
@@ -31,6 +32,8 @@ export const giveUpMethods = {
     const G = B.giveUp;
     const hero = this.exp.hero;
     hs.hp = 1;
+    shiftCorruption(this.p, CORRUPTION.max);   // 身を任せた：堕ちきる（次の絶頂で、ちょうど HP 0）
+    this.emit('persist');
     hs.mp = Math.min(hs.mp, Math.max(1, Math.round(hs.maxMp * G.mpKeep)));   // すぐに焦らしへ
     this.clearChoice?.();
     this.clearIntents?.();

@@ -8,7 +8,7 @@ import { collectDebuffs } from '../ui/debuffPanel.js';
 export function stackedFallInfo(persistent, B, list = null) {
   const S = B.stackedFall;
   const all = list ?? collectDebuffs(persistent, { ...B, debuffPanel: { ...B.debuffPanel, maxRows: Infinity } });
-  const count = all.filter((d) => d.id !== 'stackedFall').length;
+  const count = all.filter((d) => d.id !== 'stackedFall' && !d.id.startsWith('resonance:')).length;   // 系統の共鳴は数えない
   const stage = S.at.filter((n) => count >= n).length;
   return {
     count,

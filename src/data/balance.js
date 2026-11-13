@@ -104,12 +104,13 @@ export const B = deepFreeze({
     drainPerEnemyLevel: 0.012, // 敵のレベル 1 ごとに、ドレインの基礎値が +1.2%（Lv51 で ×1.6）
     drainLevelMulMax: 3.0,     // 上限（Lv168 あたりで ×3）
     mpDrainBase: 140,       // MP の吸収の基礎値（300 → 180 → 140：拘束の外でも、技で MP が尽きると果てるので、さらに緩やかに）。吸われる MP は「この値 × 各技の割合」（主人公の最大MP・レベルには比例しない）
-    drainPulseMaxLevels: 4,    // 1 回の吸い上げ（パルス）で失うのは、レベル 4 段ぶんの経験値まで（絶頂の外。combatClimax.drainHeroExp）
+    drainPulseMaxLevels: 2,    // 1 回の吸い上げ（パルス）で失うのは、レベル 2 段ぶんの経験値まで（絶頂の外。combatClimax.drainHeroExp）
+    expDrainOutsideMul: 0.4,   // 絶頂の外で吸われる経験値の倍率（絶頂の外は抑えめ。絶頂でまとめて吸われる）
     // 間隔のあるパルス（拘束のリズム・技で果てるシーン）は、間隔に応じて上限が変わる：4 段 × 間隔 ÷ drainPulseRefSec
     drainPulseRefSec: 1.8,
     drainPulseLevelsRange: [1, 12],   // 間隔に応じた上限の、いちばん少ない・多い段数
     drainPulseFocusMul: 3,            // 経験値ドレインが主体の技（経験値を吸う割合が MP より多い）は、絶頂の外でも上限 ×3
-    drainPulseClimaxMul: 15,          // 絶頂の最中は、上限を 15 倍に（たくさん吸われる）
+    drainPulseClimaxMul: 30,          // 絶頂の最中は、上限を 30 倍に（たくさん吸われる。絶頂の外の上限を下げた分）
     drainPulseClimaxMax: 150,         // 絶頂の最中の上限（1 回で 150 段まで）
     expDrainBase: 100,      // 経験値の吸収の基礎値。吸われる量は「この値 × 各技の割合 × 重なる堕落の倍率」（レベルによる換算はしない）
     regenRate: 0.01,
@@ -1135,6 +1136,7 @@ export const B = deepFreeze({
     expPer: 0.01,           // 絶頂で吸われる経験値 ×(1 + 濃さ × expPer)（濃さ 100 で ×2）
     decayAboveMul: 20,      // 倍率がこれを超えた分は、時間とともに減衰していく（濃さ 1900 = ×20）
     decayPerSec: 0.06,      // 超えた分の、毎秒これだけの割合が抜ける（約 11 秒で半分）
+    finalCumGapSec: 0.55,   // 最後のドレインの、2 回の射精音の間
     climaxPulseUse: 0.05,   // 絶頂中、吸われるたびに減る濃さ（絶頂した瞬間の濃さに対する割合）
     finalLeadSec: 2,        // 最後のドレイン：絶頂の残りがこの秒数になったら、溜めを始める
     finalChargeSec: 1.5,    // 溜めの長さ（そのあと、最後のドレイン）
@@ -1208,6 +1210,14 @@ export const B = deepFreeze({
   },
   // 堕ちるほど得るもの（fallBlessings.js）。堕ち度の段階 0〜5
   fall: {
+    // 堕ち度（data/corruption.js）：ダンジョンに入るたびに 0、絶頂するたびに +1（上限 5）。段ごとに：
+    //   drainPerLevel：吸われる量（経験値・MP）+ / capPerLevel：一度に吸われる上限（段数）+
+    //   climaxHp：絶頂で減る HP（最大HP比。堕ち度 0〜4 のとき）。堕ち度 5 で絶頂すると、ちょうど HP 0（敗北）
+    //   それより前の絶頂では、HP は 1 より下がらない
+    drainPerLevel: 0.3,
+    mpPerLevel: 0.15,
+    capPerLevel: 0.4,
+    climaxHp: [0.08, 0.11, 0.14, 0.17, 0.2],
     rpPerLevel: 0.15,       // 雪辱ポイント：段階ごとに +15%（堕落で +75%）
     breathMpRate: 0.05,     // 甘い呼吸：誘いに乗ると、最大MPのこれだけ戻る
     meltHpMul: 0.85,        // とろけ肌：絶頂で減る HP
@@ -1421,6 +1431,11 @@ export const B = deepFreeze({
   // 永続デバフ「重なる堕落」（battle/stackedFall.js）：ほかの永続デバフが at の数だけ重なるごとに 1 段。
   //   段ごとに、吸われる経験値が expMul 倍（レベルによる換算の代わり。堕ちているほど、一度に何万も吸われる）
   stackedFall: { at: [3, 6, 10, 15, 20], expMul: [3, 10, 30, 100, 300] },
+  // 永続デバフの、女の子どうしの相乗効果（battle/debuffSynergy.js）
+  //   系統の共鳴：同じ系統の子から resonanceAt 個以上 → その系統の子が吸う量 +resonancePer × 超えた数（上限 +resonanceCap）
+  //   虜の名：同じ系統の別々の thrallAt 人以上 → その系統の子すべて ×thrallMul
+  //   噂の共有：刻んだ子の rumorRange マス以内の子 ×rumorMul ／ 連鎖発症：ほかの子の蓄積ゲージ +chainGain
+  debuffSynergy: { resonanceAt: 2, resonancePer: 0.15, resonanceCap: 0.75, thrallAt: 3, thrallMul: 1.4, rumorRange: 2, rumorMul: 1.25, chainGain: 2 },
   // 技で果てる「その子のシーン」（battle/combatSolo.js・ui/soloSceneView.js）
   //   startMul：絶頂の瞬間のまとめての吸い上げ（拘束の絶頂に対する倍率）／expPerSec：絶頂中、毎秒吸われる量（経験値の基礎値に対する割合）
   //   shareMul：吸った分のうち、その子が育つ割合／ultimateMul：奥義で果てたときの倍率
@@ -1430,11 +1445,12 @@ export const B = deepFreeze({
   //   burstTurns：焦らされたまま拘束から逃げたとき、「凝縮」が残るターン数（その間に何かが当たると暴発）
   //   burstKeep：暴発のあと（出し切れなかった）。MP は最大の mp までしか戻らない。濃さは最後のドレインが無いので、使い残しが残る
   //   burstSecMul：暴発の絶頂の長さ（ふつうの絶頂に対する倍率。短く、一気に吸われる）／sceneSec.afterBurst：暴発の余韻の段
-  //   growMul：絶頂の瞬間の吸い上げのうち、その子が育つ分の倍率（拘束の絶頂に対する）／levelBonus：果てさせた子が、そのほかに上がるレベル（果て方ごと）
+  //   growMul：絶頂の瞬間の吸い上げのうち、その子が育つ分の倍率（拘束の絶頂に対する）
   //   finish：とどめ。必殺技で MP が最大の below（奥義は ultimate）を切ったら、焦らさずに残りも吸い切って果てさせる
   solo: { startMul: 1.5, expPerSec: 0.7, pulsesPerSec: 2, shareMul: 1.8, kindMul: { skill: 1, combo: 1, ultimate: 1.4, gaze: 1, burst: 2.0 }, burstTurns: 6,
     burstKeep: { mp: 0.5 }, burstSecMul: 0.4,   // 暴発：MP は半分までしか戻らない（濃さは最後のドレインが無いので、使い残しがそのまま残る）
-    growMul: 2, levelBonus: { skill: 1, combo: 1, ultimate: 2, gaze: 1, burst: 1 },
+    // 技で果てさせた子の育ち：レベルは上乗せしない。永続技能を perkGrants 個（果て方ごと）。上位技がまだなら開放（battle/combatSolo.soloGrowth）
+    growMul: 2, perkGrants: { skill: 2, combo: 2, ultimate: 3, gaze: 1, burst: 1 },
     finish: { below: 0.3, ultimate: 0.5 },
     sceneSec: { see: 2.6, tease: 2.2, after: 3.0, afterBurst: 1.2 },
     // チャームポイントで吸う（ui/soloSceneView.js）：責め 1 段ごとの寄り tease・余韻の寄り after・いちばん寄ったときの拡大 zoom・部位を置く高さ centerY（画面の割合）
@@ -1511,7 +1527,7 @@ export const B = deepFreeze({
     }
   },
   // 堕ち度を操作するアイテム（堕落の蜜・清めの聖水）
-  fallItems: { nectarPts: 12, nectarMp: 0.3, purityPts: 12 },
+  fallItems: { nectarPts: 1, nectarMp: 0.3, purityPts: 1 },   // 堕落の蜜・清めの聖水：堕ち度を 1 段上げる・下げる
   // 敗北の搾取（ゲームオーバー時）
   defeatHarvest: {
     range: 7,               // 見えていなくても、この距離の敵は集まってくる
@@ -1851,7 +1867,7 @@ export const B = deepFreeze({
     // 時間がたつと、見えない所から敵が増える（maxEnemies まで）
     reinforce: { everyTurns: 30, maxEnemies: 7, minPathDist: 10 },
     // 拘束されると、声を聞きつけた敵が見えない所から来る。bindAggroRange 以内の敵も気づいて寄ってくる
-    bindCall: { min: 1, max: 2, minPathDist: 5, maxPathDist: 12 },
+    bindCall: { chance: 0.25, min: 1, max: 1, cooldownTurns: 40, minPathDist: 5, maxPathDist: 12 },   // 拘束の声を聞きつけて来る子（chance で 1 人。来たら cooldownTurns は来ない）
     bindAggroRange: 18,
     // 大広間の待ち伏せ：入ると MP が mpRestore だけ戻り、縁に min〜max 体の敵が現れる
     ambush: { min: 3, max: 5, minDistance: 4, mpRestore: 0.25 },
@@ -2158,6 +2174,7 @@ export const B = deepFreeze({
   },
   // 冒険者（味方の NPC。data/adventurers.js / battle/combatAdventurer.js）
   adventurer: {
+    hitShare: 0.1,            // 冒険者の攻撃が当たると、女の子の最大 HP のこれだけを削る（倒せはしない。拘束されたら無力なのは変わらない）
     spawnChance: 0.8,         // 階に、冒険者が居合わせる確率
     countWeights: [0.5, 0.35, 0.15],   // 1 人・2 人・3 人の重み（最大 3 人）
     maxAlive: 4,              // 階にいる冒険者は、これまで（敵がまとめて湧くときに、いっしょに来る分も含めて）

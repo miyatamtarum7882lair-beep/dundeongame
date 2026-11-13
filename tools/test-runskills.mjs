@@ -6,7 +6,7 @@ import { Combat } from '../src/battle/combat.js';
 import { Unit } from '../src/dungeon/unit.js';
 import { RUN_SKILLS, ACTIVE_SKILLS, runSkillCandidates, runSkillDesc, activeSkillIds } from '../src/data/runSkills.js';
 import { comboRateFor, attackPower, touchChanceAdd, expGainMul, drainTakenMul, densityGainMul } from '../src/battle/heroBonus.js';
-import { corruptionPoints, corruptionState, shiftCorruption, corruptionBreakdown } from '../src/data/corruption.js';
+import { corruptionState, shiftCorruption, raiseFall, resetFall, bestFallLevel } from '../src/data/corruption.js';
 import { BASE_UPGRADES, ITEMS } from '../src/data/shopCatalog.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { ENEMY_DIALOGUE } from '../src/data/enemyDialogue.js';
@@ -115,26 +115,26 @@ function setup(specs = [['kitten', 6, 5]]) {
   assert.equal(s.save.persistent.consumables.manaVial, 2, '小瓶の持ち込み');
 }
 
-// 堕ち度：内訳・アイテムで上げ下げ（0 より下にはならない）
+// 堕ち度：その冒険だけ（0〜5）。絶頂で 1 段上がる。アイテムで 1 段上げ下げ（0 より下・5 より上にはならない）
 {
   const s = setup();
   const p = s.save.persistent;
-  p.stats.defeatCount = 3;
-  const pts0 = corruptionPoints(p);
-  assert.equal(pts0, 9);
-  assert.ok(corruptionBreakdown(p).some((r) => r.label === '敗北した' && r.pts === 9));
+  assert.equal(corruptionState(p).level, 0);
+  p.stats.defeatCount = 30;
+  assert.equal(corruptionState(p).level, 0, '負けた記録では上がらない');
   p.consumables.fallNectar = 1;
   s.combat.hs.mp = 10;
   assert.ok(s.combat.eco.useItem('fallNectar').ok);
-  assert.equal(corruptionPoints(p), pts0 + B.fallItems.nectarPts, '堕落の蜜で上がる');
+  assert.equal(corruptionState(p).level, 1, '堕落の蜜で 1 段');
   assert.ok(s.combat.hs.mp > 10, '甘さで MP が戻る');
-  assert.equal(corruptionState(p).level, 2);
   p.consumables.purityWater = 3;
   for (let i = 0; i < 3; i++) s.combat.eco.useItem('purityWater');
-  assert.equal(corruptionPoints(p), 0, '清めの聖水で下がる（0 まで）');
-  p.stats.defeatCount = 4;
-  assert.equal(corruptionPoints(p), 3, '下げすぎた分は持ち越さない');
-  assert.equal(shiftCorruption(p, 5), 5);
+  assert.equal(corruptionState(p).level, 0, '清めの聖水で下がる（0 まで）');
+  assert.equal(shiftCorruption(p, 9), 5, '5 まで');
+  assert.equal(raiseFall(p), 0, 'それ以上は上がらない');
+  resetFall(p);
+  assert.equal(corruptionState(p).level, 0, 'ダンジョンに入ると 0');
+  assert.equal(bestFallLevel(p), 5, 'これまでの最高は残る');
   assert.ok(ITEMS.fallNectar && ITEMS.purityWater);
 }
 
@@ -146,23 +146,14 @@ function setup(specs = [['kitten', 6, 5]]) {
 }
 console.log('run skills / base upgrades / corruption items: ok');
 
-// 堕ち度は、次の階・クリア・拠点に戻るたびに 1 段下がる
+// 堕ち度は、次の階・クリアで醒めない（ダンジョンに入るときだけ 0 に戻る）
 {
   const { decayCorruption, CORRUPTION } = await import('../src/data/corruption.js');
   const p = createDefaultSave().persistent;
-  p.stats.defeatCount = 15;   // 45 点 → 溺れ（3）
-  assert.equal(corruptionState(p).level, 3);
-  decayCorruption(p);
-  assert.equal(corruptionState(p).level, 2, '1 段下がる');
-  decayCorruption(p); decayCorruption(p);
-  assert.equal(corruptionState(p).level, 0);
-  decayCorruption(p);
-  assert.equal(corruptionPoints(p), 0, '0 点まで');
-  p.stats.defeatCount = 100;   // 最大を超えていても
-  p.corruptionShift = 0;
-  decayCorruption(p);
-  assert.equal(corruptionState(p).level, 4, '堕落 → 虜');
-  assert.ok(CORRUPTION.thresholds.length === 6);
+  shiftCorruption(p, 3);
+  assert.equal(decayCorruption(p), 0);
+  assert.equal(corruptionState(p).level, 3, '醒めない');
+  assert.equal(CORRUPTION.max, 5);
 }
 
 // MP が半分以上なら、濃さはほとんど上がらない

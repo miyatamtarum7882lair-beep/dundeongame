@@ -11,8 +11,8 @@ export const ITEMS = {
   lurePerfume: { icon: '❦', name: '誘惑の香水', price: 80, desc: 'この階の敵をすべて呼び寄せる。20 ターンの間、倒した敵の経験値が 1.5 倍' },
   uncurseCharm: { icon: '✧', name: '解呪の札', price: 120, desc: '着けている呪いの装身具を、すべて外す（祝福の装身具は残る）' },
   // 堕ち度を操作する（data/corruption.js の corruptionShift）
-  fallNectar: { icon: '❣', name: '堕落の蜜', price: 60, desc: '堕ち度が 12 点上がる。甘さで MP が最大値の 30% 回復する' },
-  purityWater: { icon: '✧', name: '清めの聖水', price: 140, desc: '堕ち度が 12 点下がる（0 より下にはならない）' }
+  fallNectar: { icon: '❣', name: '堕落の蜜', price: 60, desc: '堕ち度が 1 段上がる。甘さで MP が最大値の 30% 回復する' },
+  purityWater: { icon: '✧', name: '清めの聖水', price: 140, desc: '堕ち度が 1 段下がる（0 より下にはならない）' }
 };
 export const ITEM_IDS = Object.keys(ITEMS);
 

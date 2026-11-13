@@ -11,6 +11,7 @@ import { chebyshev, canStep } from '../dungeon/gridMath.js';
 import { ULTIMATE_BY_RACE } from '../data/ultimateSkills.js';
 import { conditionOfRace } from './economy.js';
 import { finisherStyleOf } from '../data/finisherStyles.js';
+import { playFinisherHit } from './finisherFx.js';
 import { ATTRS } from '../data/enemies.js';
 import { loseHeroExp } from './expDrain.js';
 import { expNeeded, expScale } from './damage.js';
@@ -215,30 +216,16 @@ export const lureMethods = {
     const hb = this.body(hero);
     const hy = this.head(hero).y;
     const last = index === count - 1;
-    const ox = (Math.random() - 0.5) * 90;
-    const oy = (Math.random() - 0.5) * 50;
-    this.fx({ type: 'callout', x: hb.x + ox, y: hy - 30 + oy, text: st.texts[index % st.texts.length], color: th.main, size: 22 + (last ? 6 : 0), life: 0.9, rise: 14, wobble: 0.08 });
-    this.fx({ type: 'burst', x: hb.x + ox * 0.5, y: hb.y - 10 + oy * 0.5, shapes: st.shapes, colors: [th.main, th.glow, '#ffffff'], count: 10 + 2 * index, speed: [60, 180], size: [5, 9], life: 0.8, gravity: -30, glow: true });
-    if (st.ring) this.fx({ type: 'ring', x: hb.x, y: hb.y, r: 80 + 22 * index, squash: 0.5, color: th.main, width: 5, alpha: 0.75, life: 0.5 });
-    if (st.heavy) {
-      this.fx({ type: 'flash', color: '#ffffff', alpha: 0.45, life: 0.22 });
-      this.fx({ type: 'shake', power: 1.5 });
-      this.fx({ type: 'speedLines', color: th.main, count: 40, alpha: 0.5 });
-    } else {
-      this.fx({ type: 'shake', power: 0.35 });
-    }
-    if (st.kissMark) this.fx({ type: 'kiss' });
-    if (st.swirl) this.fx({ type: 'swirl', x: hb.x, y: hb.y - 20, shapes: st.shapes, colors: [th.main, th.glow], count: 14, r0: 120, r1: 10, turns: 1.0, life: 0.8, size: [4, 8], glow: true });
-    if (st.sparkle) this.fx({ type: 'sparkle', x: hb.x + ox * 0.4, y: hy + oy * 0.4 });
+    playFinisherHit(this, pl, index, count);   // その子だけの演出（battle/finisherFx.js）
     if (st.densify) {
       // 煮詰め：一撃ごとに、経験値がどろっと濃くなる（MP に関係なく）
       const g = this.addDensity(st.densify * (1 + 0.25 * index));
-      this.fx({ type: 'cloud', from: { x: hb.x, y: hb.y - 10 }, to: { x: hb.x, y: hb.y - 40 }, colors: ['#ffb347', th.main], count: 8, r: [10, 34], life: 1.0, spread: 30, lift: 18 });
       this.fx({ type: 'callout', x: hb.x - 80, y: hy - 60 - 10 * index, text: `経験値が煮詰まる +${Math.round(g)}（濃さ ${Math.round(this.expDensity())}）`, color: '#ffb347', size: 15 + index, life: 1.0, rise: 10 });
     }
     if (last) {
-      this.fx({ type: 'wash', color: th.main, alpha: 0.32, mode: 'full', life: 1.2, inSec: 0.1 });
-      this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 220, color: th.main, width: 8, alpha: 0.9, life: 0.9 });
+      const fc = st.colors?.[0] ?? th.main;   // 締めは、その子の必殺技の色で
+      this.fx({ type: 'wash', color: fc, alpha: 0.24, mode: 'full', life: 1.2, inSec: 0.1 });
+      this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 220, color: fc, width: 8, alpha: 0.9, life: 0.9 });
       this.fx({ type: 'hearts', x: hb.x, y: hy, count: 24, size: 1.4 });
       this.fx({ type: 'callout', delay: 0.15, x: hb.x, y: hy - 140, text: st.finish, color: th.main, size: 30, life: 1.8, wobble: 0.1 });
       this.fx({ type: 'shake', power: 1.2 });

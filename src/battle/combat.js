@@ -42,6 +42,7 @@ import { debuffGlowMethods } from './combatDebuffGlow.js';
 import { runSkillMethods } from './combatRunSkill.js';
 import { skillMethods } from './combatSkills.js';
 import { weaponSkillMethods } from './combatWeaponSkills.js';
+import { synergyMethods } from './debuffSynergy.js';
 import { adventurerMethods } from './combatAdventurer.js';
 import { eliteMethods } from './combatElite.js';
 import { counterMethods } from './combatCounter.js';
@@ -93,15 +94,16 @@ export class Combat extends Emitter {
       getHp: () => this.hs.hp,
       getMaxHp: () => this.hs.maxHp,
       loseHp: (n) => {
-        if (hasBlessing(this.p, 'meltSkin')) n = Math.max(1, Math.round(n * this.B.fall.meltHpMul));   // とろけ肌
-        this.hs.hp = Math.max(0, this.hs.hp - n);
+        this.hs.hp = Math.max(0, this.hs.hp - n);   // 減る量は堕ち度で決まる（fallClimaxHpLoss。とろけ肌も、そこで）
       },
+      hpLossFor: () => this.fallClimaxHpLoss(),
       onDefeat: () => this.defeatByClimax(),
       getBinderCount: () => this.bound?.binders.length ?? 1
     });
     this.climax.restore({ afterglowTurns: run().afterglowTurns ?? 0 });
     this.debuffEpoch = 0;
     this.on('debuffDeepen', () => { this.debuffEpoch += 1; });   // 重なる堕落を数え直す
+    this.on('persist', () => this.checkThrall?.());               // 虜の名：はじめて虜になった系統を知らせる
     this.flashback = new FlashbackController({
       cfg: this.B.flashbackFx,
       getMode: () => this.save.settings.flashback ?? 'full',
@@ -387,6 +389,7 @@ mixin(Combat,
   runSkillMethods,
   skillMethods,
   weaponSkillMethods,
+  synergyMethods,
   adventurerMethods,
   eliteMethods,
   counterMethods,

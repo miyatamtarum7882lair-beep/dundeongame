@@ -470,6 +470,7 @@ export const bindPulseMethods = {
       * (b.unite ? B.unite.bindDrainMul : 1)
       * this.eco.drainMulFrom(u.speciesId)   // 贈り物の呪い・貢いだ額
       * drainMulFor(this.p, u.speciesId, B)   // カモ認定
+      * this.synergyDrainMul(u)   // 永続デバフの相乗効果：系統の共鳴・虜の名・噂の共有
       * bindDrainMulFor(this, b, bound)   // 丁寧な収奪・重圧
       * (maids >= 2 && ENEMIES_BY_ID[u.speciesId]?.maid ? B.memory.maidChorusMul : 1);   // メイドの合唱
     const press = this.selfPress.drainMulFor(u) * weakShareMulFor(this.p, u.speciesId, b.attr, B);   // 自分から押し付けている・教え合った弱点
