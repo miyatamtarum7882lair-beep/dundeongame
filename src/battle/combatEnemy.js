@@ -194,6 +194,7 @@ export const enemyMethods = {
     const specials = skillIds.filter((id) => {
       const s = SKILL_DEFS[id];
       if (s?.timed && e.timed) return false;   // 時限の印は、発動するまで重ねない
+      if (this.gimmickSkillBlocked(e, id)) return false;   // 仕掛けの連発・分身・相方のいない双子技
       const range = this.skillRangeOf(e, id);
       return s?.category === 'special' && dist <= range && (dist <= 1 || sees);
     });
@@ -823,7 +824,11 @@ export const enemyMethods = {
     // 拘束技以外で MP が尽きた。とどめが見とれる軽い技なら C（見とれて果てる）、必殺技・奥義なら B（その子のシーン）。普通の攻撃なら、捕まって拘束 → 絶頂へ
     if (pl.def?.category !== 'bind' && (total.mp > 0 || pl.mpTried) && this.mpSpent()) {
       const solo = this.soloFinisherSkill(pl.def) && this.startSoloScene([e], { skillId: pl.skillId, kind: this.soloKindOf(pl.skillId) });
-      if (!solo) this.mpZeroCapture(e);
+      if (!solo && !this.mpZeroCapture(e) && ENEMIES_BY_ID[e.speciesId]?.strong) {
+        // 拘束を持たない強敵：ふつうの攻撃で尽きても、その子のシーン（分身なら本体）
+        const lead = e.decoyOf != null ? this.exp.units.find((u) => u.id === e.decoyOf) ?? e : e;
+        this.startSoloScene([lead], { skillId: pl.skillId, kind: 'gaze' });
+      }
     }
     this.emit('persist');
   },
@@ -887,6 +892,7 @@ export const enemyMethods = {
     }
     if (def.maidCall) this.callMaids(e);
     if (def.healAllies) this.healAlliesBy(e, def.healAllies);   // 祈りで、まわりの仲間を癒やす
+    this.gimmickAfterHit(pl);   // 飛びかかって着地する（強敵）
     // 印を付けた種族の敵は、どこにいても追ってくる
     if (def.lure && !guarded) {
       for (const u of this.exp.units) if (u.kind === 'enemy' && u.speciesId === e.speciesId) u.lured = true;
@@ -1165,6 +1171,12 @@ export const enemyMethods = {
     // おかわりの誘いの最中は、ほかの子の技は届かない（構えていた技も取りやめる）
     if (this.encore && e !== this.encore.unit) return;
     if (this.telegraphDodged(e, skillId, ctx)) return;   // 突進の通り道・範囲技の届くマスから外れていた
+    if (def.setup) {
+      // 仕掛けの技（強敵）：当てて吸うのではなく、場を作る（combatGimmick.js）
+      recordSkillSeen(p, e.speciesId, skillId);
+      this.castSetup(e, skillId);
+      return;
+    }
     recordSkillSeen(p, e.speciesId, skillId);   // 図鑑：見たことのある技
     const nums = B.skills[skillId] ?? {};
     const attr = def.attr ?? this.attrOf(e.speciesId);
@@ -1280,6 +1292,7 @@ export const enemyMethods = {
     }
     mpMul *= weakShareMulFor(p, e.speciesId, attr, B);   // 仲間と教え合った弱点
     mpMul *= this.skillTypeMul(e, def, flags);   // 背後技・戦い方（恥ずかしがりの遠くから・気まぐれの焼き付き中）
+    mpMul *= this.gimmickPowerMul(e, def, flags);   // 強敵の仕掛け：分身は弱い・リボン・濡れた床・双子のステレオ
     if (ctx?.chargedUp) mpMul *= B.intentPlus.chargeUp.powerMul;   // 溜めの大技
     if (ctx?.lure) {
       mpMul *= ctx.lure === 'finisher' ? B.lure.finisherMul : B.lure.backMul * (this.floorCfg().backPowerMul ?? 1);   // 自分から食らいに行った・背中を向けた（後ろを向いて♡の回廊は、さらに）

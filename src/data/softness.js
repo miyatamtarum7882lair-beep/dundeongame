@@ -64,5 +64,23 @@ export const SOFTNESS = {
   roseMaid: { bust: 90, mouth: 88 },   // 薔薇のゴスロリメイド
   angelSister: { bust: 88, hand: 80 },   // 堕ちた見習いシスター
   indigoIdol: { foot: 92, bust: 86 },   // 堕ちた駆け出しアイドル
-  pinkCat: { bust: 94, mouth: 80 }   // 堕ちた猫耳の冒険者
+  pinkCat: { bust: 94, mouth: 80 },   // 堕ちた猫耳の冒険者
+  // 強敵・第5弾
+  lilacNeko: { bust: 95 },
+  cautionHood: { bust: 96 },
+  wetSilverLady: { bust: 98 },
+  jitoTwintail: { foot: 90, bust: 96 },
+  tongueBunny: { bust: 95, mouth: 92 },
+  hornedEmpress: { foot: 97 },
+  fangPuppy: { mouth: 90 },
+  heartHandBunny: { bust: 94 },
+  crimsonDemonMaid: { mouth: 96 },
+  ribbonMaid: { bust: 94 },
+  crimsonTwintail: { mouth: 95, bust: 98 },
+  furWolf: { hand: 93 },
+  beretDevil: { mouth: 90 },
+  momoImp: { bust: 99 },
+  smirkSuccubus: { bust: 96 },
+  shushCat: { hand: 92, mouth: 90 },
+  whisperTwins: { mouth: 93, bust: 92 }
 };

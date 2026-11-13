@@ -137,7 +137,7 @@ const use = (s, i, skill, ctx = {}) => { withRandom(0.99, () => s.combat.useSkil
   assert.equal(values.length, spawnable, 'すべての子が出る');
   assert.ok(values.every((v) => v > mean * 0.5 && v < mean * 1.6), '偏りが無い');
   // 設定で 0 にした子は出ない・多くした子はよく出る
-  const w = { kitten: 0, mikuGirl: 10 };
+  const w = { kitten: 0, mikuGirl: 20 };   // 敵が増えたので、重みも多めに
   let kitten = 0;
   let miku = 0;
   for (let seed = 1; seed <= 100; seed++) for (const sp of generateFloor(seed, 1, B, w).enemySpawns) { if (sp.species === 'kitten') kitten++; if (sp.species === 'mikuGirl') miku++; }

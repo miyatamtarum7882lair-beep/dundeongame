@@ -133,6 +133,7 @@ export class Exploration extends Emitter {
     if (arena) {
       gen.enemySpawns.forEach((s, i) => this.spawnEnemy(arena.enemies[i].speciesId, s.x, s.y, arena.enemies[i].level));
     } else {
+      this.limitStrongSpawns(gen.enemySpawns, floor);   // 強敵は、浅い階には出ない・1 階に 1 体まで
       for (const s of gen.enemySpawns) {
         const u = this.spawnEnemy(s.species, s.x, s.y);
         if (!u) continue;
@@ -366,6 +367,13 @@ export class Exploration extends Emitter {
     if (Math.random() < perkAdd(save.persistent, def.id, 'tracker')) enemy.lured = true;
     // 指定技のフィニッシュで覚えた上位技は、次に出会った個体も使える
     enemy.advancedSkillUnlocked = hasLearned(save.persistent, def.id, def.advancedSkill);
+    // 強敵（第5弾）：打たれ強い。双子は、片割れも隣に出る
+    if (def.strong) {
+      const S = B.strongEnemy;
+      enemy.maxHp = Math.round(enemy.maxHp * (def.twin ? S.twinHpMul : S.hpMul));
+      enemy.hp = enemy.maxHp;
+    }
+    if (def.twin && !this.noTwin) this.combat.spawnTwin?.(enemy);
     return enemy;
   }
 
@@ -391,7 +399,27 @@ export class Exploration extends Emitter {
   randomSpecies() {
     const run = this.save.currentRun;
     // 援軍も、設定の出現率（ステージのよく出る子・デバッグのステージごとの頻度を含む）だけで選ぶ
-    return speciesPicker(run.floor, this.B, spawnWeightsFor(this.save.persistent, this.B, run.stageId)).pick(Math.random);
+    const picker = speciesPicker(run.floor, this.B, spawnWeightsFor(this.save.persistent, this.B, run.stageId));
+    let sp = picker.pick(Math.random);
+    // 強敵は、浅い階・もう強敵がいる階には、援軍で来ない（選び直す。強敵しか出ない設定なら、そのまま）
+    const strongHere = (this.units ?? []).some((u) => u.kind === 'enemy' && u.decoyOf == null && ENEMIES_BY_ID[u.speciesId]?.strong);
+    for (let i = 0; i < 12 && ENEMIES_BY_ID[sp]?.strong && ((run.floor ?? 1) < this.B.strongEnemy.minFloor || strongHere); i++) sp = picker.pick(Math.random);
+    return sp;
+  }
+
+  /** 階の敵のうち、強敵を数える：浅い階では出さず、1 階に maxPerFloor 体まで（ほかは、ふつうの子に選び直す） */
+  limitStrongSpawns(spawns, floor) {
+    const S = this.B.strongEnemy;
+    const picker = speciesPicker(floor, this.B, spawnWeightsFor(this.save.persistent, this.B, this.save.currentRun.stageId));
+    let n = 0;
+    for (const s of spawns) {
+      if (!ENEMIES_BY_ID[s.species]?.strong || s.comboId || s.role) continue;
+      if (floor >= S.minFloor && n < S.maxPerFloor) { n += 1; continue; }
+      for (let i = 0; i < 12; i++) {
+        const sp = picker.pick(Math.random);
+        if (!ENEMIES_BY_ID[sp]?.strong) { s.species = sp; break; }
+      }
+    }
   }
 
   // ---- 繁華街（ステージ3）----
@@ -1242,6 +1270,14 @@ export class Exploration extends Emitter {
       return false;
     }
     if (other && other.kind === 'enemy') return this.doAttack(dx, dy);
+    // 強敵の結界：主人公だけを通さない。ぶつかると叩いて、ひびを入れる（combatGimmick.js）
+    if (!other && this.combat.barrierAt?.(nx, ny)) {
+      if (this.travel) this.stopTravel('結界');
+      this.beginTurn();
+      this.combat.hitBarrier(nx, ny);
+      this.endHeroAction(null);
+      return true;
+    }
     // 捕まっている・倒れている冒険者とは、入れ替われない
     if (other && other.kind === 'adventurer' && (other.adv.binders.length || other.adv.down > 0)) return false;
 
@@ -1259,6 +1295,7 @@ export class Exploration extends Emitter {
       this.combat.triggerTrap(trap);
     }
     this.combat.heroSteppedOn?.(nx, ny);   // 誘いの印に、自分から乗った
+    this.combat.heroSteppedGimmick?.(nx, ny);   // 強敵の仕掛け：投げキッスを踏みつぶす・罠を踏む
     this.combat.floorStep(nx, ny);   // 特別な階のマス
     this.checkPickup(nx, ny);        // 床に落ちている物
     this.checkTouts();               // 繁華街：客引き

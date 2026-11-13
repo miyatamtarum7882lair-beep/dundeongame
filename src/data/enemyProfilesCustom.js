@@ -23,5 +23,23 @@ export const CUSTOM_PROFILES = {
   roseMaid: { concept: '敬語でお茶に誘って依存させ、胸でご奉仕して吸う薔薇のメイド', archetype: 'お嬢様のように上品な、薔薇のゴスロリメイド', traits: ['上品', '献身的', '少しだけ独占欲が強い'], firstPerson: 'わたくし', heroCall: 'ご主人様', tone: 'ていねいな敬語' },
   angelSister: { concept: '吸い尽くされて堕ちた見習いシスター。一緒に祈らせて堕落の誓いを立てさせ、片翼の胸で吸う', archetype: '気弱でまじめな、金髪の見習いシスター（片翼の天使）', traits: ['まじめ', '気弱', '堕ちることを祈りだと思っている'], firstPerson: 'わたし', heroCall: '勇者さま', tone: 'ていねいで少し気弱な敬語' },
   indigoIdol: { concept: '吸い尽くされて堕ちた駆け出しアイドル。最前列に座らせて推しにさせ、太ももで挟んで吸う', archetype: '明るくて目立ちたがりの、藍色の髪のアイドル', traits: ['元気', '見られるのが好き', 'ファンサービスが過剰'], firstPerson: 'わたし', heroCall: '勇者さん', tone: '元気なアイドル口調' },
-  pinkCat: { concept: '吸い尽くされて堕ちた猫耳の冒険者。とびかかって獲物の印をつけ、胸でむぎゅっと吸う', archetype: '人なつっこくて食いしん坊な、ピンク髪の猫耳娘', traits: ['人なつっこい', '食いしん坊', '狩りが得意'], firstPerson: 'あたし', heroCall: '勇者さま', tone: '人なつっこい、ときどき「にゃ」' }
+  pinkCat: { concept: '吸い尽くされて堕ちた猫耳の冒険者。とびかかって獲物の印をつけ、胸でむぎゅっと吸う', archetype: '人なつっこくて食いしん坊な、ピンク髪の猫耳娘', traits: ['人なつっこい', '食いしん坊', '狩りが得意'], firstPerson: 'あたし', heroCall: '勇者さま', tone: '人なつっこい、ときどき「にゃ」' },
+  // ---- 強敵・第5弾（拘束は無い。仕掛けで追い詰める）----
+  lilacNeko: { concept: '背後をねこじゃらしの結界でふさぎ、陽だまりでとろけさせて、胸のまくらで吸う', archetype: 'のんびり屋で人なつっこい、紫の猫耳娘', traits: ['のんびり', '眠たがり', 'くっつき魔'], firstPerson: 'ボク', heroCall: 'キミ', tone: 'のんびり「〜だねぇ」' },
+  cautionHood: { concept: '立入禁止のテープで部屋ごと囲い、死角へ回り込んで谷間で押しつぶす', archetype: '気だるげで意地悪な、銀髪フードのお姉さん', traits: ['気だるい', '意地悪', '囲い込みが得意'], firstPerson: 'あたし', heroCall: 'おにーさん', tone: '気だるく意地悪「〜じゃん」' },
+  wetSilverLady: { concept: 'しずくの鏡像で惑わせ、濡れた床で踏ん張れなくして、ぬるりと谷間へ沈める', archetype: '余裕たっぷりの、濡れ髪の大人のお姉さま', traits: ['余裕がある', '色っぽい', '相手の視線を楽しむ'], firstPerson: 'わたくし', heroCall: '坊や', tone: '余裕のある大人の口調' },
+  jitoTwintail: { concept: 'ミクちゃんのお姉ちゃん。妹に近づく勇者をジト目で監視し、縦一列を踏みつけ、谷間のドームに閉じ込める', archetype: '無口でジト目の、妹思いのツインテールのお姉ちゃん', traits: ['無口', '妹思い（ミクちゃんの姉）', 'じつは独占欲が強い'], firstPerson: 'わたし', heroCall: 'へんたいさん', tone: '無口で短い「……じと」' },
+  tongueBunny: { concept: '追いかけてくる投げキッスと、まっすぐの投げキッスで仕留め、跳ねて残像を残しながら背後から胸と舌で吸う', archetype: '挑発的で投げキッスが得意な、舌出しバニーのギャル', traits: ['挑発的', '投げキッスが得意', '舐めるのが好き'], firstPerson: 'あたし', heroCall: 'ザコくん', tone: '挑発的なギャル口調' },
+  hornedEmpress: { concept: '玉座の領域で跪かせ、ヒールの雨を降らせ、号令で膝を折らせる。踏まれるほど逃げられなくなる', archetype: '高慢で絶対的な、角の生えた女帝', traits: ['高慢', '支配的', '足置き台を欲しがる'], firstPerson: '妾（わらわ）', heroCall: '下僕', tone: '古風な女王口調' },
+  fangPuppy: { concept: '遠吠えで群れ（分身）を呼んで囲み、一直線に駆け抜けて甘噛みする', archetype: '甘えん坊で生意気な、八重歯の犬耳娘', traits: ['甘えん坊', '生意気', '突っ込んでくる'], firstPerson: 'うち', heroCall: 'センパイ', tone: '甘えつつ生意気「〜っす」' },
+  heartHandBunny: { concept: '指のハートで結界を作って閉じ込め、目を離せなくして、扇形のハートビームで撃ち抜く', archetype: '明るくあざとい、緑髪のバニーガール', traits: ['あざとい', '明るい', 'ハートが好き'], firstPerson: 'わたし', heroCall: 'お兄さん', tone: '明るくあざとい' },
+  crimsonDemonMaid: { concept: '床にご奉仕陣を敷いて逃げ道を罠にし、まわりじゅうを舌技乱舞で舐め尽くす', archetype: '慇懃無礼な、角の生えた悪魔メイド', traits: ['慇懃無礼', '食いしん坊', '味見が好き'], firstPerson: 'わたし', heroCall: 'ご主人さま', tone: 'ていねいだが、からかう敬語' },
+  ribbonMaid: { concept: '紅いリボンで仲間を結んで強くし、お茶会に呼んで囲み、リボンで包んで胸で吸う', archetype: '天然で丁寧な、赤リボンのメイドさん', traits: ['天然', '世話好き', '仲間思い'], firstPerson: 'わたし', heroCall: '旦那さま', tone: '天然で丁寧な敬語' },
+  crimsonTwintail: { concept: '紅月の結界で前にしか進めなくし、紅眼の分身で惑わせ、市松模様に降る吐息で桃色に染める', archetype: '見下すのが好きな、紅い目の淫魔のお嬢さま', traits: ['高慢', '見下す', '口と胸で責める'], firstPerson: 'わたくし', heroCall: 'おバカさん', tone: '見下すお嬢さま言葉' },
+  furWolf: { concept: '「レベル出すの怖くないよー♡」と、やさしい声のまま容赦なく経験値を吸う。爪痕の縄張りと、月下の飛びかかり', archetype: 'やさしくて面倒見のいい、もふもふの狼娘', traits: ['やさしい声', 'ドレインは容赦ない', '甘やかし上手'], firstPerson: 'わたし', heroCall: 'あなた', tone: 'やさしい「こわくないよー♡」' },
+  beretDevil: { concept: 'いたずらで主人公と仲間の位置を入れ替えて囲ませ、気まぐれな分身で本物を分からなくする', archetype: '生意気でいたずら好きな、ベレー帽の小悪魔', traits: ['いたずら好き', '生意気', '気まぐれ'], firstPerson: 'あたし', heroCall: 'おにーさん', tone: '生意気な甘え声' },
+  momoImp: { concept: 'むちむちの体で近くの勇者を押しつぶし、桃色の霧で経験値を濃くして、胸にうずめて吸う', archetype: 'ぽわぽわした、むちむちの桃色インプ', traits: ['ぽわぽわ', 'のんき', '体が大きい'], firstPerson: 'わたし', heroCall: 'キミ', tone: 'ぽわぽわ' },
+  smirkSuccubus: { concept: '背後を結界でふさいで装飾品を黙らせ、影の分身を背中に立たせ、うしろからざこ扱いして吸う', archetype: 'にやにや見下す、銀髪ツインテの淫魔', traits: ['にやにや', '意地悪', '背後が好き'], firstPerson: 'あたし', heroCall: 'ざこさん', tone: 'にやにや意地悪' },
+  shushCat: { concept: '「しー」の静寂で敵の予告を見えなくし、影から現れて、手と口でないしょに吸う', archetype: '物静かで秘密めいた、金髪の猫耳お姉さん', traits: ['物静か', '秘密主義', '音を立てない'], firstPerson: 'わたし', heroCall: 'キミ', tone: '囁き声「しー……」' },
+  whisperTwins: { concept: 'ぽしょぽしょ悪魔の双子（姉のささ・妹のやき）。左右から挟んで両耳に囁き、ないしょ話の線でふさぎ、片方が倒れても起こしあう', archetype: '息ぴったりの、囁き上手な悪魔の双子', traits: ['息ぴったり', '交互にしゃべる', '耳が弱い子を見抜く'], firstPerson: 'わたし（ふたりとも）', heroCall: 'おにーさん', tone: '小声の甘い囁き。片方が言いかけ、片方が言い終える' }
 };

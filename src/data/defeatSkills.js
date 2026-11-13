@@ -8,6 +8,7 @@ import { WAVE5_SKILL_NAMES } from './skillsWave5.js';
 import { WAVE6_SKILL_NAMES } from './skillsWave6.js';
 import { WAVE7_SKILL_NAMES } from './skillsWave7.js';
 import { WAVE8_SKILL_NAMES } from './skillsWave8.js';
+import { WAVE9_SKILL_NAMES } from './skillsWave9.js';
 import { ULTIMATE_SKILL_NAMES } from './ultimateSkills.js';
 import { REVAMP_NEW_NAMES } from './skillRevamp.js';
 
@@ -55,6 +56,7 @@ export const DEFEAT_SKILLS = {
   ...WAVE6_SKILL_NAMES,
   ...WAVE7_SKILL_NAMES,
   ...WAVE8_SKILL_NAMES,
+  ...WAVE9_SKILL_NAMES,
   ...ULTIMATE_SKILL_NAMES,
   ...REVAMP_NEW_NAMES
 };

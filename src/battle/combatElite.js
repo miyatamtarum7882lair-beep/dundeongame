@@ -30,6 +30,7 @@ export function damageTakenMul(c, u) {
   if (hasAbility(u, 'ironWall')) mul *= B.fallenAbility.ironWall.damageMul;
   if (hasAbility(u, 'vigorous')) mul *= B.fallenAbility.vigorous.damageMul;
   mul *= styleToughMul(c, u);   // 戦い方（どっしり・群れたがり など）
+  mul *= c.gimmickShieldMul?.(u) ?? 1;   // 強敵の守り（谷間ドーム・むちむち）
   // まわりの子を守る：エリートの「守護」（自分には効かない）
   let guard = 1;
   for (const o of c.exp.units) {

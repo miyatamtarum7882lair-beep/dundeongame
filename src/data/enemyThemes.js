@@ -69,7 +69,25 @@ export const ENEMY_THEMES = {
   // 堕ちた冒険者
   angelSister: { main: '#ff9fd0', sub: '#2a3a6a', glow: '#fff6e0', accent: '#e8c36a' },
   indigoIdol: { main: '#ff7ac8', sub: '#5a4fd0', glow: '#f0eeff', accent: '#2a2440' },
-  pinkCat: { main: '#ff4fa3', sub: '#3a3050', glow: '#ffe3f2', accent: '#c0207a' }
+  pinkCat: { main: '#ff4fa3', sub: '#3a3050', glow: '#ffe3f2', accent: '#c0207a' },
+  // 強敵・第5弾
+  lilacNeko: { main: '#b98cff', sub: '#6b4fa8', glow: '#f1e8ff', accent: '#ff8fc8' },
+  cautionHood: { main: '#ff4f6e', sub: '#2a2a30', glow: '#fff0f2', accent: '#ffd23f' },
+  wetSilverLady: { main: '#7fd3ff', sub: '#1a2440', glow: '#eef8ff', accent: '#ff8fc8' },
+  jitoTwintail: { main: '#3fd6c9', sub: '#1f3a40', glow: '#e6fffb', accent: '#ff7ac8' },
+  tongueBunny: { main: '#ff6fa8', sub: '#1e2a5a', glow: '#fff0f6', accent: '#ffd36b' },
+  hornedEmpress: { main: '#e8b84a', sub: '#2a1a14', glow: '#fff6e0', accent: '#c0204a' },
+  fangPuppy: { main: '#8fd0ff', sub: '#3a4a6a', glow: '#eef8ff', accent: '#ff8fc8' },
+  heartHandBunny: { main: '#ff6fae', sub: '#1a1a22', glow: '#f0fff2', accent: '#9fe0a8' },
+  crimsonDemonMaid: { main: '#ff3f8e', sub: '#1a1018', glow: '#ffe6f0', accent: '#3f7fff' },
+  ribbonMaid: { main: '#ff5a6e', sub: '#3a2a30', glow: '#fff0f2', accent: '#d0203a' },
+  crimsonTwintail: { main: '#ff2d5a', sub: '#1a0a14', glow: '#ffe0e8', accent: '#b01040' },
+  furWolf: { main: '#c58bff', sub: '#4a3070', glow: '#f6eeff', accent: '#ff8fc8' },
+  beretDevil: { main: '#c070ff', sub: '#1a1a22', glow: '#f6eaff', accent: '#8fff7a' },
+  momoImp: { main: '#ff8fc0', sub: '#2a1a22', glow: '#fff0f6', accent: '#ff4f9a' },
+  smirkSuccubus: { main: '#ff4fa3', sub: '#2a1a20', glow: '#ffe6f2', accent: '#c0104a' },
+  shushCat: { main: '#ffb84a', sub: '#1a2a2a', glow: '#fff6e6', accent: '#3fd6c9' },
+  whisperTwins: { main: '#ff8fc8', sub: '#2a5a6a', glow: '#f0faff', accent: '#ff4f9a' }
 };
 
 const DEFAULT_THEME = { main: '#ff7ac0', sub: '#d17aff', glow: '#ffe3f2', accent: '#ff3d8b' };

@@ -62,7 +62,7 @@ export const heroMethods = {
     // 見せつけ返し：構えている子を正面から叩こうとすると、手が止まる（combatCounter.js）
     const countered = !touched && !dodged && !splash && this.checkCounter(enemy);
     const wall = damageTakenMul(this, enemy) * this.charmBurnMul(enemy) * (countered ? B.counter.damageMul : 1);   // エリート・鉄壁・守護・目に焼き付いた子など
-    const dmg = touched || dodged ? 0 : Math.max(1, Math.round(power * this.eco.attackMul() * this.buffs.mult('damage') * wall));   // スキル「集中」「気合」
+    const dmg = touched || dodged ? 0 : Math.max(1, Math.round(power * this.eco.attackMul() * this.buffs.mult('damage') * wall * (this.heroGimmickAttackMul?.() ?? 1)));   // スキル「集中」「気合」
     enemy.hp = Math.max(0, enemy.hp - dmg);
     this.onEnemyDamaged(enemy, dmg);   // 溜め・呼ぶ・おめかしは、崩れる
     this.bonds.interrupt(enemy);
@@ -339,6 +339,7 @@ export const heroMethods = {
   },
 
   killEnemy(enemy, d) {
+    if (this.decoyKilled?.(enemy, d)) return;   // 分身：消えるだけ（経験値もお金も無い）
     const { B } = this;
     const hs = this.hs;
     const hero = this.exp.hero;
@@ -364,6 +365,7 @@ export const heroMethods = {
       this.fx({ type: 'damage', delay: d + 0.2, x: hb0.x, y: this.head(hero).y - 20, text: `MP +${heal}`, style: 'heal' });
     }
     this.runSkillOnKill();   // 何体か倒すごとに、その冒険だけの技能を選べる
+    this.gimmickOnKill?.(enemy);   // 強敵：分身・結界を片づける。双子は起こしあう
 
     let ups = 0;
     while (hs.level < B.battle.heroLevelMax && hs.exp >= expNeeded(hs.level, B)) {

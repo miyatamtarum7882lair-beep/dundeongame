@@ -346,7 +346,25 @@ export const CONDITIONS = {
     name: '獲物の匂い', source: 'pinkCat', color: '#c0207a',
     onsetStatus: 'preyMarked', onsetTurns: 3, boost: { drain: 0.08, escape: 0.05 },
     hint: 'ぴーすに手を伸ばさない。獲物の印がある間の胸むぎゅーは、とても重い'
-  }
+  },
+  // ---- 強敵・第5弾 ----
+  nekoNap: { name: '陽だまりのお昼寝癖', source: 'lilacNeko', color: '#b98cff', onsetStatus: 'slowed', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: '陽だまりの中に長居しない。鈍っている間の胸まくらは、とても重い' },
+  cautionZone: { name: '立入禁止の常連', source: 'cautionHood', color: '#ff4f6e', onsetStatus: 'cornered', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: '死角に回り込ませない。テープの囲いは叩いて破る' },
+  wetGlance: { name: '濡れ肌への視線', source: 'wetSilverLady', color: '#7fd3ff', onsetStatus: 'gazeLocked', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: '水たまりの本物を探す。濡れた床から出る' },
+  jitoStare: { name: 'ジト目の監視', source: 'jitoTwintail', color: '#3fd6c9', onsetStatus: 'weakened', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: '踏みつけの列から外れる。ドームの間は近づかない' },
+  tongueBait: { name: '舌の誘い', source: 'tongueBunny', color: '#ff6fa8', onsetStatus: 'flustered', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: '追いかけてくる投げキッスは、踏んで消す' },
+  empressHeel: { name: '女帝のヒール跡', source: 'hornedEmpress', color: '#e8b84a', onsetStatus: 'obedient', onsetTurns: 3, boost: { drain: 0.12, escape: 0.08 }, hint: '号令の前に物陰へ。踏まれるほど、逃げられなくなる' },
+  puppyLove: { name: 'わんこの甘噛み癖', source: 'fangPuppy', color: '#8fd0ff', onsetStatus: 'flustered', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: '群れは偽物。突進の線から外れる' },
+  heartFrame: { name: 'ハートの額縁', source: 'heartHandBunny', color: '#ff6fae', onsetStatus: 'gazeLocked', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: 'ハートの結界の中では、押し切る' },
+  demonService: { name: '悪魔のご奉仕漬け', source: 'crimsonDemonMaid', color: '#ff3f8e', onsetStatus: 'limp', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: 'ご奉仕陣は踏まない。まわり 2 マスに入らない' },
+  ribbonTied: { name: '紅いリボンの結び目', source: 'ribbonMaid', color: '#ff5a6e', onsetStatus: 'dependent', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: 'リボン役を先に倒す。依存している間のリボン包みは重い' },
+  crimsonMoon: { name: '紅月の虜', source: 'crimsonTwintail', color: '#ff2d5a', onsetStatus: 'corrupted', onsetTurns: 3, boost: { drain: 0.12, escape: 0.06 }, hint: '紅く光る目が本物。市松模様の吐息は 1 歩でかわせる' },
+  wolfLullaby: { name: 'こわくないよの子守唄', source: 'furWolf', color: '#c58bff', onsetStatus: 'limp', onsetTurns: 3, boost: { drain: 0.12, escape: 0.05 }, hint: 'やさしい声に気を許さない。経験値を大きく吸われる' },
+  prankHabit: { name: 'いたずらの引っかかり癖', source: 'beretDevil', color: '#c070ff', onsetStatus: 'fretful', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: '分身はまとめて叩く。入れ替えに備えて、囲まれない場所で' },
+  peachMist: { name: '桃色の霧酔い', source: 'momoImp', color: '#ff8fc0', onsetStatus: 'cornered', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: '霧の外で戦う。隣に立ち続けない' },
+  smirkMock: { name: 'ざこ認定', source: 'smirkSuccubus', color: '#ff4fa3', onsetStatus: 'fretful', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: '背中を見せない。影の分身はひと叩きで消える' },
+  shushSecret: { name: 'ないしょの約束', source: 'shushCat', color: '#ffb84a', onsetStatus: 'unfocused', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: 'しーっの間は、離れて様子を見る' },
+  twinWhisper: { name: '双子の囁き癖', source: 'whisperTwins', color: '#ff8fc8', onsetStatus: 'gazeLocked', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: '左右から挟ませない。片方を倒したら、すぐもう片方も' }
 };
 
 export const STATUSES = {
@@ -410,7 +428,9 @@ export const STATUSES = {
   // ---- 堕ちた冒険者（第4弾）----
   vowed: { name: '堕落の誓い', color: '#e8c36a', mult: { drainTaken: 1.15, escapeNeed: 1.15 } },
   oshi: { name: '推し', color: '#5a4fd0', mult: { evade: 0.6, drainTaken: 1.1 } },
-  preyMarked: { name: '獲物の印', color: '#c0207a', mult: { evade: 0.7, escapeNeed: 1.2 } }
+  preyMarked: { name: '獲物の印', color: '#c0207a', mult: { evade: 0.7, escapeNeed: 1.2 } },
+  // 強敵・第5弾：ニヤけ顔の淫魔の「背後の結界」。装飾品の効き目が止まる（battle/heroBonus.js の relicEff）
+  relicSealed: { name: '装飾品の封印', color: '#c9a6ff', mult: {} }
 };
 
 export const PERMANENT_STAGE_NAMES = ['', 'I', 'II', 'III', 'IV', 'V'];
@@ -478,7 +498,24 @@ export const STAGE5_NAMES = {
   roseService: '薔薇園の永久ご主人様',
   fallenVow: '堕天の礼拝堂の伴侶',
   idolCrush: '永久最前列のガチ恋勢',
-  catPrey: '猫の餌皿'
+  catPrey: '猫の餌皿',
+  nekoNap: 'ねこの専用まくら',
+  cautionZone: '危険区域の住人',
+  wetGlance: '濡れ谷間の溺れ人',
+  jitoStare: 'ジト目姉妹の踏み台',
+  tongueBait: 'バニーの舐め飴',
+  empressHeel: '女帝の足置き台',
+  puppyLove: 'わんこの噛むおもちゃ',
+  heartFrame: 'ハートの中の住人',
+  demonService: '悪魔メイドの専属食材',
+  ribbonTied: 'リボン付きの贈り物',
+  crimsonMoon: '紅い夜の晩餐',
+  wolfLullaby: '狼のねぐらの抱き枕',
+  prankHabit: '小悪魔の永久おもちゃ',
+  peachMist: 'インプの胸の中の住人',
+  smirkMock: '公認ざこさん',
+  shushSecret: '沈黙の共犯者',
+  twinWhisper: '双子の囁き専用の耳'
 };
 
 // 永続段階 V の効果（虜の刻印）。数値は balance.js の conditioning.stage5

@@ -44,6 +44,32 @@ export function areaTiles(shape, ex, ey, hx, hy) {
     for (let k = 1; k <= shape.r; k++) for (const [x, y] of [[k, 0], [-k, 0], [0, k], [0, -k]]) tiles.push({ x: hx + x, y: hy + y });
     return tiles;
   }
+  // 強敵の範囲技（data/skillsWave9.js）
+  if (shape.shape === 'ring') {
+    // 自分のまわり r マス（外へ出れば外れる）
+    for (let y = -shape.r; y <= shape.r; y++) for (let x = -shape.r; x <= shape.r; x++) if (x || y) tiles.push({ x: ex + x, y: ey + y });
+    return tiles;
+  }
+  if (shape.shape === 'scatter') {
+    // 主人公のいるマスと、まわり r マスのうち n マスに降る（降らないマスへ逃げる）
+    tiles.push({ x: hx, y: hy });
+    const cand = [];
+    for (let y = -shape.r; y <= shape.r; y++) for (let x = -shape.r; x <= shape.r; x++) if (x || y) cand.push({ x: hx + x, y: hy + y });
+    while (tiles.length < shape.n && cand.length) tiles.push(cand.splice(Math.floor(Math.random() * cand.length), 1)[0]);
+    return tiles;
+  }
+  if (shape.shape === 'checker') {
+    // 市松模様：主人公のいるマスと同じ色のマスすべて（縦か横に 1 歩で外れる）
+    const par = (hx + hy) & 1;
+    for (let y = -shape.r; y <= shape.r; y++) for (let x = -shape.r; x <= shape.r; x++) if (((hx + x + hy + y) & 1) === par) tiles.push({ x: hx + x, y: hy + y });
+    return tiles;
+  }
+  if (shape.shape === 'column') {
+    // 縦か横の一列（その子から見て、主人公の向こうまで）。横へずれれば外れる
+    const vertical = Math.abs(hy - ey) >= Math.abs(hx - ex);
+    for (let k = -shape.len; k <= shape.len; k++) tiles.push(vertical ? { x: hx, y: hy + k } : { x: hx + k, y: hy });
+    return tiles;
+  }
   if (shape.shape === 'line') {
     const far = { x: ex + (hx - ex) * 8, y: ey + (hy - ey) * 8 };
     return lineTiles(ex, ey, far.x, far.y).slice(1).filter((t) => chebyshev(t.x, t.y, ex, ey) <= shape.len);
@@ -154,7 +180,9 @@ export const intentPlusMethods = {
         const tiles = lineTiles(u.tx, u.ty, hero.tx, hero.ty).slice(1);
         if (tiles.length >= 2) u.telegraph = { skillId: it.skillId, kind: 'path', tiles, locked };
       } else if (def.area) {
-        const tiles = areaTiles(def.area, u.tx, u.ty, hero.tx, hero.ty);
+        // 壁や部屋の外は塗らない（主人公のいるマスは残す）
+        const tiles = areaTiles(def.area, u.tx, u.ty, hero.tx, hero.ty)
+          .filter((t) => (t.x === hero.tx && t.y === hero.ty) || this.exp.map.isWalkable(t.x, t.y));
         if (has(tiles, hero.tx, hero.ty)) u.telegraph = { skillId: it.skillId, kind: 'area', tiles, locked };
       }
     }
@@ -340,6 +368,7 @@ export const intentPlusMethods = {
   /** 主人公の攻撃が当たった：溜め・呼ぶ・おめかしの子は、崩れる */
   onEnemyDamaged(e, dmg) {
     if (!(dmg > 0) || !e) return;
+    this.gimmickDamaged?.(e, dmg);   // 分身は、どんな一撃でも消える
     const it = e.intent;
     if (it && (it.kind === 'callAllies' || it.kind === 'primp')) e.intentBroken = true;
     const ch = e.charging;

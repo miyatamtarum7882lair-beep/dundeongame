@@ -46,7 +46,9 @@ export function relicEff(save) {
     attackMul: 1, comboAdd: 0, noCombo: false, expMul: 1, drainMul: 1, touchAny: 0, killDensity: 0, spawnMul: 1, stairsAtStart: false, pursuerAlways: false, debuffMul: 1,
     killHeal: 0, resistAll: 0, goldMul: 1, rangeAdd: 0, densityMul: 1, firstStrike: 1, eliteMul: 1, lowMpAttack: 1, skillCdMul: 1, climaxHpMul: 1
   };
-  for (const r of relicsOf(save.currentRun)) {
+  // ニヤけ顔の淫魔の「背後の結界」：封印されている間は、装飾品が効かない
+  const sealed = (save.currentRun?.heroStatus?.statuses ?? []).some((s) => s.id === 'relicSealed');
+  for (const r of sealed ? [] : relicsOf(save.currentRun)) {
     const e = RELICS[r.id].eff ?? {};
     for (const k of ['attackMul', 'expMul', 'drainMul', 'spawnMul', 'debuffMul', 'goldMul', 'densityMul', 'firstStrike', 'eliteMul', 'lowMpAttack', 'skillCdMul', 'climaxHpMul']) if (e[k]) out[k] *= e[k];
     for (const k of ['comboAdd', 'touchAny', 'killDensity', 'killHeal', 'resistAll', 'rangeAdd']) if (e[k]) out[k] += e[k];

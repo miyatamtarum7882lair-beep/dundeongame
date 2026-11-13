@@ -77,7 +77,8 @@ export const skillTypeMethods = {
     if (!t || this.exp.turnCount < t.fireTurn || this.bound || this.defeated) return false;
     e.timed = null;
     const hero = this.exp.hero;
-    if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > t.radius) {
+    // sight：発動のとき、その子から見えていなければ外れる（物陰に隠れる。角の女帝さまの号令）
+    if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > t.radius || (SKILL_DEFS[t.skillId]?.timed?.sight && !this.exp.map.isVisible(e.tx, e.ty))) {
       this.emit('log', 'timedMissed', { name: e.name, skill: this.skillLabel(t.skillId, e) });
       if (this.exp.map.isVisible?.(e.tx, e.ty)) this.speak(e, 'あら……離れてしまわれましたか');
       return false;

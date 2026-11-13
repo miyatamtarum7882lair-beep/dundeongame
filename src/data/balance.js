@@ -3,6 +3,7 @@
 import { ENEMIES } from './enemies.js';
 import { ULTIMATE_SKILL_NUMS } from './ultimateSkills.js';
 import { applyPatch, REVAMP_NUM_PATCH, REVAMP_NEW_NUMS } from './skillRevamp.js';
+import { WAVE9_SKILL_NUMS } from './skillsWave9.js';
 function deepFreeze(obj) {
   for (const value of Object.values(obj)) {
     if (value && typeof value === 'object') deepFreeze(value);
@@ -590,6 +591,8 @@ export const B = deepFreeze({
     pounceLick: { mpRate: 0.07, range: 2, windup: true, evade: 0.25, allyCharm: 10 },
     nekoBustSmother: { mpRate: 0.09, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'preyMarked', mul: 2.2 } },
     hungryCatFeast: { mpRate: 0.26, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'preyMarked', mul: 1.5 } },
+    // ---- 強敵17体（skillsWave9.js）----
+    ...WAVE9_SKILL_NUMS,
     // ---- 最上位技（ultimateSkills.js）----
     ...ULTIMATE_SKILL_NUMS,
     // ---- 技の刷新で新しく作った技 ----
@@ -2284,6 +2287,29 @@ export const B = deepFreeze({
     mp0HpLossRate: 0.6,
     rescueHits: 6,
     charmMax: 100
+  },
+  // 強敵（第5弾・enemies.js の strong）：拘束は無い代わりに、仕掛けを使う。打たれ強く、1 階に 1 体まで
+  strongEnemy: {
+    minFloor: 2,          // この階から出る（1 階には出ない）
+    maxPerFloor: 1,       // 1 階に出る数（双子は 2 人で 1 組）
+    hpMul: 1.7,           // HP の倍率
+    twinHpMul: 1.1        // 双子は 2 人いるので、ひとりずつは少しだけ
+  },
+  // 強敵の仕掛け（battle/combatGimmick.js）
+  gimmick: {
+    decoyPower: 0.35,     // 分身の技の強さ（本体の何倍）
+    stereoMul: 2.2,       // 双子が左右から挟んで囁くと
+    heartCageAttackMul: 2,   // ラブハート結界の中では、主人公の攻撃が強い（押し切れる）
+    reviveTurns: 5,       // 双子：片方が倒れてから、起こしにくるまで
+    reviveHpRate: 0.5,
+    missile: { speed: 1, max: 6 },
+    zone: {
+      sun: { mpRate: 0.03 },                       // 陽だまり：毎ターン MP が溶けて、鈍る
+      wet: { drainMul: 1.3 },                      // 濡れた床：受ける吸い上げ ×
+      mist: { mpRate: 0.02, density: 6 },          // 桃色の霧：経験値が濃くなる
+      domain: { mpRate: 0.025, kneelChance: 0.3 }, // 女帝の領域：ときどき跪かされる（1 ターン動けない）
+      heavy: { mpRate: 0.06, statusChance: 0.35 }  // むちむちの圧：隣にいると胸で押される
+    }
   },
   debug: {
     heroLevelMax: 9999,

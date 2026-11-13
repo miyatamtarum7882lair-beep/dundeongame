@@ -28,7 +28,11 @@ export const STYLE_OF = {
   chapatsuJD: 'tank', majo: 'keep', odoriko: 'tease', teisatu: 'rush', tia: 'pack', yellowHip: 'tank', silverBob: 'ambush',
   whipDemoness: 'tease', fangTwintail: 'rush', mercenary: 'ambush', backlessBeauty: 'tease', succubusNun: 'caster',
   heartEyeDevil: 'tank', nurse: 'tempter', latexGal: 'tease', bedroomDevil: 'shy', roseMaid: 'pack', angelSister: 'pack',
-  indigoIdol: 'keep', pinkCat: 'rush'
+  indigoIdol: 'keep', pinkCat: 'rush',
+  // 強敵・第5弾
+  lilacNeko: 'cling', cautionHood: 'stalker', wetSilverLady: 'tempter', jitoTwintail: 'tank', tongueBunny: 'ambush', hornedEmpress: 'keep',
+  fangPuppy: 'rush', heartHandBunny: 'tempter', crimsonDemonMaid: 'caster', ribbonMaid: 'pack', crimsonTwintail: 'caster', furWolf: 'ambush',
+  beretDevil: 'tease', momoImp: 'tank', smirkSuccubus: 'stalker', shushCat: 'stalker', whisperTwins: 'stalker'
 };
 
 /** その子の戦い方の id（割り当ての無い子は null） */

@@ -1,6 +1,13 @@
 // 敵ロスター。固有技が未実装の敵は、既存の共通技を仮に使用する。
 // skills は固有の特殊攻撃、bindSkills は使える拘束技。
 import { REVAMP_ROSTER } from './skillRevamp.js';
+import { WAVE9_KITS } from './skillsWave9.js';
+
+// 強敵（第5弾）：拘束は持たない。技は skillsWave9.js、仕掛けは battle/combatGimmick.js
+const W9 = (id, name, attr, extra = {}) => {
+  const k = WAVE9_KITS[id];
+  return { id, name, attr, custom: true, strong: true, normalSkill: k.normal, bindSkills: [], skills: [...k.skills], advancedSkill: k.adv, choiceSkill: null, ...extra };
+};
 
 export const ATTRS = {
   mouth: { label: '口', color: '#e0314f', icon: '唇' },
@@ -205,6 +212,25 @@ export const ENEMIES = [
   { id: 'roseMaid', name: '薔薇のゴスロリメイド', attr: 'bust', sourceAttrs: ['bust', 'mouth'], custom: true, maid: true,
     normalSkill: 'roseLipTouch', bindSkills: ['pearlBustHold'], skills: ['teaTimeOffer', 'thornWhisper', 'roseBustService'],
     advancedSkill: 'eternalRoseGarden', choiceSkill: 'teaTimeOffer' },
+
+  // 強敵・第5弾（tuika3。技は skillsWave9.js）。拘束の代わりに、結界・分身・範囲・場・罠などの仕掛けを使う
+  W9('lilacNeko', 'ゆるふわ紫ねこさん', 'bust'),
+  W9('cautionHood', '危険信号フードさん', 'bust'),
+  W9('wetSilverLady', '濡れ髪のお姉さま', 'bust'),
+  W9('jitoTwintail', 'ジト目ツインテさん', 'foot', { sourceAttrs: ['foot', 'bust'], sister: 'mikuGirl' }),
+  W9('tongueBunny', '舌出しバニーさん', 'bust', { sourceAttrs: ['bust', 'mouth'] }),
+  W9('hornedEmpress', '角の女帝さま', 'foot'),
+  W9('fangPuppy', '八重歯わんこ', 'mouth'),
+  W9('heartHandBunny', 'ハート手バニーさん', 'bust'),
+  W9('crimsonDemonMaid', '舌なめずりの悪魔メイド', 'mouth', { maid: true }),
+  W9('ribbonMaid', '赤リボンのメイドさん', 'bust', { maid: true }),
+  W9('crimsonTwintail', '紅眼の淫魔令嬢', 'mouth', { sourceAttrs: ['mouth', 'bust'] }),
+  W9('furWolf', 'もふもふ狼娘', 'hand'),
+  W9('beretDevil', 'ベレー帽の小悪魔', 'mouth'),
+  W9('momoImp', 'むちむち桃色インプ', 'bust'),
+  W9('smirkSuccubus', 'ニヤけ顔の淫魔', 'bust'),
+  W9('shushCat', 'しーっの猫お姉さん', 'hand', { sourceAttrs: ['hand', 'mouth'] }),
+  W9('whisperTwins', 'ぽしょぽしょ悪魔の双子', 'mouth', { sourceAttrs: ['mouth', 'bust'], twin: { names: ['ささ', 'やき'] } }),
 
   // 堕ちた冒険者（data/adventurers.js）：女の子の冒険者が吸い尽くされると、敵として現れる。ふだんは出てこない（npcOnly）
   // 技は skillsWave8.js。特別な能力（fallenAbility）は balance.js の fallenAbility / battle/combatAdventurer.js

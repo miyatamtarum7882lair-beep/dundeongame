@@ -80,6 +80,7 @@ import { hudScaleOf, withHudScale, fitPanel, uiScaleOf } from './ui/uiKit.js';
 import { openWeaponRackView } from './ui/weaponRackView.js';
 import { BASE_PROPS } from './dungeon/baseMap.js';
 import { drawIntentBadges } from './ui/intentBadges.js';
+import { drawGimmicks } from './ui/gimmickView.js';
 import { CorruptionCrest } from './ui/corruptionCrest.js';
 import { DefeatRecapView } from './ui/defeatRecapView.js';
 import { CORRUPTION, resetFall } from './data/corruption.js';
@@ -3237,6 +3238,7 @@ function render() {
   crest.drawVignette(gHires);
   drawHallMist(gHires);
   drawTraps(gHires);
+  drawGimmicks(gHires, exploration, combat, battleFx, B, clock.time, dungeonView.overlays);   // 強敵の仕掛け（結界・場・罠・投げキッス・分身の目印）
   drawNightTint(gHires);
   drawSpecialTiles(gHires);
   drawPickups(gHires);
@@ -3274,7 +3276,7 @@ function render() {
       }
     ));
   }
-  if (!combat.bound && !combat.defeated) drawIntentBadges(gHires, dungeonView, B, clock.time, (u) => (u.intent?.skillId ? combat.skillLabel(u.intent.skillId, u) : ''), hudScaleOf(save));
+  if (!combat.bound && !combat.defeated && !combat.intentsHidden?.()) drawIntentBadges(gHires, dungeonView, B, clock.time, (u) => (u.intent?.skillId ? combat.skillLabel(u.intent.skillId, u) : ''), hudScaleOf(save));
   drawPairBonds(gHires);
   const pairMarks = (pr) => B.pairBond.stages.map((sec) => sec / combat.bonds.durOf(pr));   // 見とれて長くなった分、印の位置もずれる
   pairView.draw(gHires, pairAnchor, (u) => combat.theme(u), (pr) => combat.bonds.progress(pr), (pr) => combat.bonds.remainingSec(pr), pairMarks, 'back');

@@ -500,6 +500,25 @@ export const LOG_KINDS = {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: '残っていた経験値の濃さ {density} を、最後にぜんぶ搾り出された（EXP -{amount}）'
   },
+  // 強敵の仕掛け（battle/combatGimmick.js）
+  gimmickSet: { mark: '!', color: 'pink', importance: 'major', se: null, text: '{name}の「{skill}」！' },
+  gimmickFailed: { mark: '…', color: 'cyan', importance: 'minor', se: null, text: '{name}の「{skill}」は、うまくいかなかった' },
+  barrierSet: { mark: '▦', color: 'pink', importance: 'major', se: null, text: '{name}が結界を張った（{count}マス・{turns}ターン）。ぶつかると叩いて壊せる' },
+  barrierBroken: { mark: '✦', color: 'cyan', importance: 'minor', se: null, text: '結界を壊した！' },
+  decoysSpawned: { mark: '✧', color: 'pink', importance: 'major', se: null, text: '{name}が分身した（{count}人）。分身はひと叩きで消える' },
+  decoyPopped: { mark: '✦', color: 'cyan', importance: 'minor', se: null, text: '{name}の分身が消えた' },
+  zoneSet: { mark: '◎', color: 'pink', importance: 'major', se: null, text: '{name}の「{label}」が広がった（{turns}ターン）' },
+  gimmickTraps: { mark: '!', color: 'pink', importance: 'minor', se: null, text: '{name}が床に「{label}」を{count}つ刻んだ' },
+  missilesLaunched: { mark: '♥', color: 'pink', importance: 'major', se: null, text: '{name}の投げキッスが{count}つ、追いかけてくる（踏めば消せる）' },
+  missilePopped: { mark: '✦', color: 'cyan', importance: 'minor', se: null, text: '投げキッスを払いのけた' },
+  gimmickTrapSprung: { mark: '▼', color: 'pink', importance: 'minor', se: null, text: '「{label}」を踏んでしまった…' },
+  gimmickDrained: { mark: '▼', color: 'pink', importance: 'minor', se: null, text: '「{label}」に MP を吸われた（MP -{amount}）' },
+  silenceStart: { mark: '…', color: 'purple', importance: 'major', se: null, text: '{name}の「しーっ……」。{turns}ターン、敵の予告が見えない' },
+  silenceEnd: { mark: '✦', color: 'cyan', importance: 'minor', se: null, text: '静寂が解けた。敵の予告が、また見える' },
+  heroSwapped: { mark: '⇄', color: 'pink', importance: 'major', se: null, text: '{name}のいたずらで、{other}と入れ替えられた！' },
+  ribbonTied: { mark: '♥', color: 'pink', importance: 'major', se: null, text: '{name}が、まわりの{count}人をリボンで結んだ（技が強くなる）' },
+  twinDown: { mark: '!', color: 'gold', importance: 'major', se: null, text: '{name}が倒れた……{turns}ターン以内にもう片方も倒さないと、起こされる' },
+  twinRevived: { mark: '▲', color: 'gold', importance: 'major', se: null, text: '{name}が、片割れに起こされて戻ってきた！' },
   chargeWhiff: {
     mark: '»', color: 'cyan', importance: 'major', se: null,
     text: '{name}の「{skill}」を、通り道から外れてかわした。つんのめって動けない'

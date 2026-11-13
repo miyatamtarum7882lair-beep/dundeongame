@@ -49,6 +49,7 @@ import { eliteMethods } from './combatElite.js';
 import { counterMethods } from './combatCounter.js';
 import { skillTypeMethods } from './skillTypes.js';
 import { intentPlusMethods } from './combatIntents.js';
+import { gimmickMethods } from './combatGimmick.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 import { setRaceBonusConfig } from './enemyPerks.js';
 
@@ -227,6 +228,7 @@ export class Combat extends Emitter {
     this.conditions.onFloorStart();
     this.bonds.reset();
     this.save.currentRun.gazeLock = 0;
+    this.resetGimmicks();   // 強敵の仕掛け（結界・場・罠・投げキッス・しーっ）
   }
 
   beginTurn() {
@@ -328,6 +330,7 @@ export class Combat extends Emitter {
     const hadBuffs = this.buffs.items.length > 0;
     this.buffs.tick();
 
+    this.gimmickTurn();   // 強敵の仕掛けが進む（combatGimmick.js）
     // 罠は時間がたつと消える
     if (this.exp.traps?.length) {
       for (const t of this.exp.traps) t.turns -= 1;
@@ -396,5 +399,6 @@ mixin(Combat,
   eliteMethods,
   counterMethods,
   skillTypeMethods,
-  intentPlusMethods
+  intentPlusMethods,
+  gimmickMethods
 );

@@ -314,5 +314,91 @@ export const FINISHER_SIGNATURES = {
     motif: 'pounce', label: '狩りの夜・飛びかかり', hits: 5, spread: 2.0, se: 'catBreath', glyph: 'paw',
     texts: ['にゃっ！♡', 'つかまえた♡', 'ぺろっ♡', 'ごはん♡'],
     finish: 'ごちそうさま……♡ ずっと、あたしのごはんね', shapes: ['paw', 'fang', 'heart'], colors: [P, '#ffd6ec', W]
+  },
+  // 強敵・第5弾
+  lilacNeko: {
+    motif: 'pamper', label: 'おひるね胸まくら', hits: 5, spread: 2.6, se: 'catPurr', glyph: 'paw',
+    texts: ['ふにゃ……♡', 'むにゅ～ん', 'おやすみ～', 'ごろごろ♡'],
+    finish: 'おやすみ……ずぅっと、ボクの胸の中で♡', shapes: ['fluff', 'heart', 'paw'], colors: ['#b98cff', '#f1e8ff', W]
+  },
+  cautionHood: {
+    motif: 'capture', label: '立入禁止・確保', hits: 5, spread: 2.0, se: 'lockClick', glyph: 'chain',
+    texts: ['はい、確保♡', 'むぎゅっ', '逃げ道なし', '危険でーす♡'],
+    finish: '永久に、立入禁止の内側ね♡', shapes: ['star', 'heart', 'chain'], colors: ['#ffd23f', '#ff4f6e', W]
+  },
+  wetSilverLady: {
+    motif: 'sink', label: '谷間の深海', hits: 5, spread: 2.6, se: 'manaDrip', glyph: 'moon',
+    texts: ['ぬるっ……♡', '沈んで', '息を止めて', 'もっと深く♡'],
+    finish: 'ふふ……もう浮かんでこられないわね♡', shapes: ['bubble', 'heart', 'dot'], colors: ['#7fd3ff', '#eef8ff', P]
+  },
+  jitoTwintail: {
+    motif: 'stomp', label: 'お姉ちゃんのじと踏み', hits: 4, spread: 1.8, se: 'heelStep',
+    texts: ['……ふみっ', '……じと', '……ミクの分', '……むぎゅ'],
+    finish: '……じと。わたしだけ見てて', shapes: ['ribbon', 'heart', 'star'], colors: ['#3fd6c9', '#e6fffb', P]
+  },
+  tongueBunny: {
+    motif: 'lick', label: '投げキッス千本・べろちゅー', hits: 8, spread: 2.4, se: 'kittenBlowKiss', glyph: 'heart',
+    texts: ['ちゅっ♡', 'べぇ～♡', 'ぱふっ♡', 'れろぉ♡', 'どストライク♡'],
+    finish: 'ザコくんの味、もう覚えちゃった♡', shapes: ['lips', 'heart', 'star'], colors: ['#ff6fa8', '#ffd36b', W]
+  },
+  hornedEmpress: {
+    motif: 'royal', label: '女帝の足置き台', hits: 4, spread: 2.2, se: 'royalBell', glyph: 'crown',
+    texts: ['跪け', 'ぐりっ', '頭が高い', '良い高さだ'],
+    finish: '生涯、妾の足置き台じゃ', shapes: ['ribbon', 'heart', 'star'], colors: [GOLD, '#c0204a', W]
+  },
+  fangPuppy: {
+    motif: 'bite', label: 'わんこの全力甘噛み', hits: 6, spread: 2.0, se: 'kittenTouch', glyph: 'paw',
+    texts: ['かぷっ♡', 'はむはむ', 'センパイ♡', 'もっとっす！'],
+    finish: 'センパイの経験値、うちのごほうびっす♡', shapes: ['fang', 'heart', 'paw'], colors: ['#8fd0ff', P, W]
+  },
+  heartHandBunny: {
+    motif: 'beam', label: 'ラブハート・ビーム', hits: 5, spread: 2.0, se: 'heartBeam', glyph: 'heart',
+    texts: ['ハート♡', 'どーん♡', 'ぎゅっ♡', 'こっち見て♡'],
+    finish: 'ハートの中に、閉じ込めちゃった♡', shapes: ['heart', 'heartLine', 'star'], colors: ['#ff6fae', '#9fe0a8', W]
+  },
+  crimsonDemonMaid: {
+    motif: 'service', label: '悪魔メイドのフルコース', hits: 7, spread: 2.6, se: 'tasteLick', glyph: 'bat',
+    texts: ['お味見を♡', 'れろ……', 'じゅる……♡', 'おいしゅうございます', 'もうひと皿'],
+    finish: 'ごちそうさまでした、ご主人さま♡', shapes: ['lips', 'heart', 'star'], colors: ['#ff3f8e', '#3f7fff', W]
+  },
+  ribbonMaid: {
+    motif: 'hug', label: '紅いリボンの贈り物', hits: 5, spread: 2.4, se: 'teacupClink', glyph: 'heart',
+    texts: ['きゅっ♡', '結びますね', 'ほどけません♡', 'むにゅ♡'],
+    finish: '蝶結び、完成です♡', shapes: ['ribbon', 'heart', 'petal'], colors: ['#d0203a', '#ff5a6e', W]
+  },
+  crimsonTwintail: {
+    motif: 'gaze', label: '紅月の晩餐', hits: 6, spread: 2.4, se: 'peachBreath', glyph: 'moon',
+    texts: ['はぁ……♡', '吸って', 'おバカさん♡', '紅く染まって', 'お果てなさい'],
+    finish: 'ごきげんよう。紅い夜は、まだ明けなくてよ', shapes: ['heart', 'lips', 'petal'], colors: ['#ff2d5a', '#b01040', W]
+  },
+  furWolf: {
+    motif: 'heal', label: 'こわくないよ・満月の搾り取り', hits: 6, spread: 2.8, se: 'pamperPat', glyph: 'moon',
+    texts: ['こわくないよー♡', 'よしよし', 'レベル出そうね♡', 'じょうずじょうず', 'ぜんぶ、ね♡'],
+    finish: 'えらかったねぇ♡ ……もう、なんにも残ってないね', shapes: ['fluff', 'heart', 'paw'], colors: ['#c58bff', '#f6eeff', P]
+  },
+  beretDevil: {
+    motif: 'trick', label: '小悪魔の大いたずら', hits: 6, spread: 2.0, se: 'insultGiggle',
+    texts: ['ぺろっ♡', 'ひっかかった♡', 'チョロ～い', 'つんつん♡'],
+    finish: 'いたずら大成功～♡', shapes: ['star', 'lips', 'heart'], colors: ['#c070ff', '#8fff7a', W]
+  },
+  momoImp: {
+    motif: 'muchi', label: '桃色楽園・うずまり', hits: 4, spread: 2.4, se: 'pafuBounce', glyph: 'heart',
+    texts: ['ぽよん♡', 'むぎゅ～', 'うずまって♡', 'ぽわぽわ～'],
+    finish: 'キミの経験値、あったかぁい♡', shapes: ['bubble', 'heart', 'fluff'], colors: ['#ff8fc0', '#fff0f6', W]
+  },
+  smirkSuccubus: {
+    motif: 'surround', label: '完全ざこ認定', hits: 6, spread: 2.2, se: 'insultGiggle', glyph: 'eye',
+    texts: ['ざこさん♡', 'にやにや', 'うしろ取った♡', 'ざーこ♡'],
+    finish: 'はい、一生ざこさん♡', shapes: ['heart', 'star', 'heartLine'], colors: ['#ff4fa3', '#c0104a', W]
+  },
+  shushCat: {
+    motif: 'whisper', label: 'ないしょの夜', hits: 5, spread: 2.6, se: 'whisperPosho',
+    texts: ['しー……', 'すり……♡', 'ないしょ', 'ふぅ……♡'],
+    finish: '……今夜のことは、ないしょ', shapes: ['heart', 'dot', 'lips'], colors: ['#ffb84a', '#3fd6c9', W]
+  },
+  whisperTwins: {
+    motif: 'obsess', label: '双子のステレオ囁き', hits: 6, spread: 2.4, se: 'whisperPosho',
+    texts: ['（ささ）ぽしょ', '（やき）ぽしょ♡', '（ささ）右から', '（やき）左から♡'],
+    finish: '（ささ）もう、わたしたちの声しか（やき）……聞こえないね♡', shapes: ['lips', 'heart', 'bubble'], colors: ['#ff8fc8', '#2a5a6a', W]
   }
 };

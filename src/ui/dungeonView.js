@@ -567,7 +567,13 @@ export class DungeonView {
         v.y = d.feet.y;
         const elite = d.unit.kind === 'enemy' && d.unit.elite;
         if (elite) drawEliteAura(g, d.feet.x, d.feet.y, B.tile.spriteH, time, d.unit.id, false);
-        v.draw(g);
+        // 強敵の分身：残像（ghost）は半透明
+        if (d.unit.decoyLook === 'ghost') {
+          g.save();
+          g.globalAlpha = 0.55 + 0.1 * Math.sin(time * 6 + d.unit.id);
+          v.draw(g);
+          g.restore();
+        } else v.draw(g);
         if (elite) drawEliteAura(g, d.feet.x, d.feet.y, B.tile.spriteH, time, d.unit.id, true);
         if (d.unit.kind === 'enemy') {
           this.overlays.push({ unit: d.unit, x: d.feet.x - camX, y: d.feet.y - camY });
