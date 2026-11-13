@@ -142,6 +142,7 @@ export const climaxMethods = {
     if (L >= CORRUPTION.max) return hs.hp;   // 堕ちきった：ちょうど HP 0
     let n = Math.round(hs.maxHp * (B.fall.climaxHp?.[L] ?? B.climax.startHpLossRate));
     if (hasBlessing(this.p, 'meltSkin')) n = Math.round(n * B.fall.meltHpMul);   // とろけ肌
+    n = Math.round(n * relicEff(this.save).climaxHpMul);   // 呪い「甘い足枷」
     return Math.max(0, Math.min(n, hs.hp - 1));
   },
 

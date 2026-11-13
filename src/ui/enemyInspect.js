@@ -121,9 +121,13 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
   info.append(el('div', `${def?.name ?? race}　Lv${unit.level}`, { fontSize: '20px', fontWeight: 'bold', color: th.main }));
   info.append(el('div', `HP ${Math.max(0, Math.round(unit.hp))} / ${unit.maxHp}`, { color: th.glow, margin: '2px 0 8px' }));
   if (unit.elite) {
-    const T = B.elite.traits[unit.elite.trait];
-    info.append(el('div', `★ エリート個体：タフ（受けるダメージ半分）・${T?.name ?? ''}`, { color: '#ffd36b', fontWeight: 'bold' }));
-    if (T) info.append(el('div', T.desc, { color: '#ffe9b0', fontSize: '12px', marginBottom: '8px' }));
+    const ids = unit.elite.traits ?? [unit.elite.trait];
+    info.append(el('div', `★ エリート個体：タフ（受けるダメージ ×${B.elite.toughMul}）`, { color: '#ffd36b', fontWeight: 'bold' }));
+    for (const id of ids) {
+      const T = B.elite.traits[id];
+      if (T) info.append(el('div', `・${T.name}：${T.desc}`, { color: '#ffe9b0', fontSize: '12px' }));
+    }
+    info.append(el('div', '', { marginBottom: '8px' }));
   }
   { const st = styleOf(race); if (st) row(info, '戦い方', `${st.icon} ${st.name}（${st.desc}）`, '#9fe3ff'); }
   const score = getMarkScore(p, race);
@@ -140,8 +144,6 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
     row(info, 'この子の蓄積デバフ', `${CONDITIONS[cid].name}　${gauge.toFixed(1)} / ${B.conditioning.max}${st >= 5 ? `　永続 V「${STAGE5_NAMES[cid]}」` : st ? `　永続 ${PERMANENT_STAGE_NAMES[st]}` : ''}`, st ? PINK : '#fff0f7');
     if (st >= 5) row(info, '虜の刻印', STAGE5_EFFECT, PINK);
   }
-  const gift = combat.eco.giftLevel(race);
-  if (gift) row(info, '着けている贈り物', `${gift} 段（この子に吸われやすい）`, PINK);
   for (const text of memoryLines(p, race)) row(info, '覚えていること', text, PINK);
   head.append(art, info);
   panel.append(head);

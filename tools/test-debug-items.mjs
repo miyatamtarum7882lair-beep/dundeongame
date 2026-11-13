@@ -6,7 +6,7 @@ const B = { ...B0, temptation: { ...B0.temptation, choiceSkills: null }, showOff
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Combat } from '../src/battle/combat.js';
 import { Unit } from '../src/dungeon/unit.js';
-import { makeGear } from '../src/battle/economy.js';
+import { makeArmor } from '../src/data/equipment.js';
 import { placementFor } from '../src/ui/boundCharmMath.js';
 import { kissKindOf, isKissBind, KISS_SE } from '../src/data/kissSounds.js';
 
@@ -44,7 +44,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
 // 触れたがりの手袋：剣でも、攻撃するたびに必ずチャームポイントに触れてしまう
 {
   const s = setup([['kitten', 6, 5]]);
-  s.save.persistent.equipment.slots.hand = makeGear('clingyGloves');
+  s.save.persistent.equipment.armor = makeArmor('clingyGloves');
   s.save.currentRun.hero.weapon = 'sword';
   for (let i = 0; i < 3; i++) withRandom(0.99, () => s.combat.heroAttack(s.enemies[0]));
   assert.equal(s.logs.filter((l) => l.kind === 'gearTouch').length, 3, '毎回触れる');
@@ -222,12 +222,6 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   t.save.persistent.debuffs.loseHabit.byRace.kitten = 5;
   t.combat.selfPress.update(5, false);
   assert.equal(t.combat.bound.pressing, false);
-  // 贈り物を着けていると、もっと重い
-  const u = setup([['kitten', 6, 5]]);
-  u.save.persistent.equipment.slots.mouth = { kind: 'gift', id: 'gift:kitten:mouth', slot: 'mouth', raceId: 'kitten', name: 'x', level: 2 };
-  u.combat.startBound(u.enemies[0], 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
-  u.combat.selfPress.update(0.1, true);
-  assert.ok(u.combat.selfPress.drainMulFor(u.enemies[0]) > plain, '贈り物で吸われる量がさらに増える');
 }
 
 // 敗北後の夢：選んだ内容が、次の冒険の始まりに反映される
@@ -243,7 +237,8 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.equal(run.hero.maxMp, Math.round(mp * B.dream.sweetMpMul));
   assert.equal(p.dreamNext, undefined);
   applyDream(p, B, 'kitten', 'again');
-  assert.equal(p.equipment.slots.mouth?.kind, 'gift');
+  assert.equal(p.tributes.kitten, B.dream.againTribute, 'また会いたい：その子に貢いだのと同じ');
+  assert.ok(!p.equipment?.slots, '贈り物（部位ごとの装備）は無い');
   applyDreamToRun(p, run);
   assert.equal(run.gold, B.dream.againGold);
   applyDream(p, B, 'kitten', 'refuse');
@@ -1605,6 +1600,32 @@ console.log('race level: ok');
   withRandom(0.99, () => s.combat.enemyDecide(e, { dist: 1, sees: true }));
   assert.equal(s.combat.bonds.active.length, 1, '目の前で、こすり合わせを始めた');
   assert.equal(Math.max(Math.abs(s.enemies[1].tx - e.tx), Math.abs(s.enemies[1].ty - e.ty)), 1, '仲間を隣まで呼び寄せた');
+}
+// こすり合わせさせられる側にも「こすり合わせ」の予告が出る。技を構えている子は相方にしない
+{
+  const s = setup([['kitten', 6, 5], ['mikuGirl', 8, 5]]);
+  s.combat.exp.enemyDist = (u) => Math.max(Math.abs(u.tx - 5), Math.abs(u.ty - 5));
+  s.save.persistent.stats.defeatCount = 1;
+  const [e, m] = s.enemies;
+  let it = null;
+  for (let i = 0; i < 200 && it?.kind !== 'mockRub'; i++) it = s.combat.rollIntent(e);
+  assert.equal(it.kind, 'mockRub');
+  assert.equal(it.partnerId, m.id, '相方が決まっている');
+  // 予告の仕上げ：相方の札
+  e.intent = it;
+  const orig = s.combat.rollIntent;
+  s.combat.rollIntent = (u) => (u === e ? it : { kind: 'finisher' });
+  s.combat.planIntents();
+  s.combat.rollIntent = orig;
+  assert.equal(e.intent?.kind, 'mockRub', '予告はそのまま');
+  assert.equal(m.intent?.kind, 'mockRubPartner', 'させられる側にも、こすり合わせの札');
+  // 技を構えている子は、相方にしない
+  m.pendingSkill = { skillId: 'mikuBlowKiss', category: 'special', ctx: {} };
+  assert.equal(s.combat.mockRubPartner(e, false), null, '構えている子は選ばない');
+  m.pendingSkill = null;
+  // 必殺技を予告している子は、裏のこすり合わせに巻き込まれない
+  m.intent = { kind: 'finisher' };
+  assert.equal(s.combat.bonds.eligible(m), false);
 }
 console.log('mock rub: ok');
 

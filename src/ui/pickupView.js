@@ -1,6 +1,6 @@
 // File: src/ui/pickupView.js
-// 床に落ちていた装備を調べる画面。「装備する／持ち物に入れる（部位の装備だけ）／置いていく」
-//   キー：E か Enter で装備する、B で持ち物、Esc か 0 で置いていく
+// 床に落ちていた装備を調べる画面。「装備する／置いていく」。装備したらステータスがどう変わるかも出す
+//   キー：E か Enter で装備する、Esc か 0 で置いていく
 function el(tag, text = '', style = {}) {
   const node = document.createElement(tag);
   if (text) node.textContent = text;
@@ -9,16 +9,17 @@ function el(tag, text = '', style = {}) {
 }
 
 /**
- * @param {{ B: object, info: { title: string, desc: string, now: string, canBag: boolean }, rare: boolean, onChoose: (choice: 'equip'|'bag'|'leave') => void }} o
+ * @param {{ B: object, info: { title: string, desc: string, now: string, canBag: boolean }, rare: boolean, compare?: HTMLElement|null, onChoose: (choice: 'equip'|'bag'|'leave') => void }} o
+ *   compare：装備したら、ステータスがどう変わるか（ui/heroStatus.js の compareBox）
  */
-export function openPickupView({ B, info, rare, onChoose }) {
+export function openPickupView({ B, info, rare, compare = null, onChoose }) {
   const color = rare ? '#ffd36b' : '#9fe3ff';
   const root = el('div', '', {
     position: 'fixed', inset: '0', zIndex: '940', display: 'grid', placeItems: 'center', fontFamily: B.ui.fontFamily, color: '#fff',
     background: 'radial-gradient(ellipse at center, rgba(40, 20, 50, 0.7), rgba(8, 5, 12, 0.9))'
   });
   const panel = el('div', '', {
-    display: 'flex', flexDirection: 'column', gap: '12px', padding: '22px 26px', minWidth: '360px', maxWidth: '520px', borderRadius: '18px',
+    display: 'flex', flexDirection: 'column', gap: '12px', padding: '22px 26px', minWidth: '360px', maxWidth: '600px', borderRadius: '18px',
     background: 'linear-gradient(160deg, rgba(60,30,70,.95), rgba(20,10,26,.97))', border: `2px solid ${color}`, boxShadow: `0 0 26px ${color}55`
   });
   root.append(panel);
@@ -28,6 +29,7 @@ export function openPickupView({ B, info, rare, onChoose }) {
     el('div', info.desc, { fontSize: '14px', color: '#ffeedd', lineHeight: '1.6' }),
     el('div', info.now, { fontSize: '13px', color: '#cbbbd0' })
   );
+  if (compare) panel.append(compare);
   const row = el('div', '', { display: 'flex', gap: '10px', marginTop: '8px', flexWrap: 'wrap' });
   panel.append(row);
   let done = false;

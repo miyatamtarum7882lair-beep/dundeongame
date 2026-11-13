@@ -82,7 +82,7 @@ for (let i = 0; i < 10; i++) {
     a.exp.pendingDetour = { floor: 1, options: ['treasure'] };
     a.exp.resolveDetour('treasure');
     golds += a.exp.pickups.filter((p) => p.kind === 'gold' && !p.shop).length;
-    assert.ok(a.exp.pickups.some((p) => p.kind === 'weapon' || p.kind === 'gear'), '装備が必ず落ちている');
+    assert.ok(a.exp.pickups.some((p) => ['weapon', 'weaponItem', 'gear'].includes(p.kind)), '装備が必ず落ちている');
   }
   assert.ok(golds > base * 1.3, `お金の山が増える（${base} → ${golds}）`);
 }

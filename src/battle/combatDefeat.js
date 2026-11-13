@@ -245,7 +245,7 @@ export const defeatMethods = {
     onEnd?.();
   },
 
-  // 敗北の代償を刻む（負け癖・蓄積デバフ・贈り物・耐性・拠点の強化）
+  // 敗北の代償を刻む（負け癖・蓄積デバフ・耐性・拠点の強化）
   defeatMarks(d, present, culprits, cause) {
     const { B, p } = this;
     const H = B.defeatHarvest;
@@ -271,7 +271,7 @@ export const defeatMethods = {
         harvest.debuffs.push(`負け癖・${u.name} ${before} → ${before + 1}`);
         this.emit('log', 'loseHabitUp', { name: u.name, stage: before + 1 });
       }
-      // 拘束していたほかの子たちも、負かした子と同じように刻む（負け癖・永続デバフ・贈り物）
+      // 拘束していたほかの子たちも、負かした子と同じように刻む（負け癖・永続デバフ）
       for (const u of culprits) {
         if (u.speciesId === d.raceId) continue;
         const before = byRace[u.speciesId] ?? 0;
@@ -290,11 +290,6 @@ export const defeatMethods = {
             harvest.debuffs.push(`${condStageLabel(cid, this.conditions.stage(cid))}に悪化`);
             this.handleEvents(ev, u, null);
           }
-        }
-        if (H.forceGift) {
-          const binder = (d.binders ?? []).find((x) => x.unit === u);
-          const gift = this.eco.forceGift(u, binder?.attr ?? this.attrOf(u.speciesId));
-          if (gift) harvest.debuffs.push(`${gift.name}を着けられた（${gift.level}段）`);
         }
       }
       // 負かした敵の負け癖は、さらに深く
@@ -322,11 +317,6 @@ export const defeatMethods = {
         const thief = (i === 0 ? cause : null) ?? present[i % Math.max(1, present.length)];
         const r = thief ? this.eco.drainBaseUpgrade(thief) : null;
         if (r) harvest.debuffs.push(`${r.name} ${r.before} → ${r.after}段（拠点の強化を吸われた）`);
-      }
-      // 負かした敵が、贈り物（呪いの装備）を着けさせる
-      if (H.forceGift && cause) {
-        const gift = this.eco.forceGift(cause, this.attrOf(cause.speciesId));
-        if (gift) harvest.debuffs.push(`${gift.name}を着けられた（${gift.level}段）`);
       }
       // 負かした敵の蓄積デバフ：発症を1回ぶん刻む（永続段階へ近づく）
       const condId = Object.keys(CONDITIONS).find((id) => CONDITIONS[id].source === d.raceId);

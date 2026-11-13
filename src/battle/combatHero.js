@@ -47,7 +47,9 @@ export const heroMethods = {
     const stage = p.debuffs.loseHabit.byRace[enemy.speciesId] ?? 0;
     const cut = Math.min(stage * B.habit.loseAttackPerStage * rel.debuffMul, Math.min(0.95, B.habit.loseAttackCap * rel.debuffMul));
     // 攻撃力（武器・砥石・技能・装身具）の rollMin〜100%。レベル差は見ない
-    const power = attackPower(this.save, B) * mul * (1 - cut) * (B.weapons.rollMin + (1 - B.weapons.rollMin) * Math.random());
+    // 装飾品：先手の指輪（無傷の子）・狩人の徽章（エリート）・狂戦士の首飾り（MP が 3 割以下）
+    const relicMul = (enemy.hp >= enemy.maxHp ? rel.firstStrike : 1) * (enemy.elite ? rel.eliteMul : 1) * (hs.mp <= hs.maxMp * 0.3 ? rel.lowMpAttack : 1);
+    const power = attackPower(this.save, B) * mul * (1 - cut) * relicMul * (B.weapons.rollMin + (1 - B.weapons.rollMin) * Math.random());
     // 杖は、触れてしまうことが無い
     const staff = weapon === 'staff';
     const touchGear = staff ? null : this.eco.touchGear() ?? (this.conditions.has('handLed') ? { name: '絡められた指', touchAlways: true } : null);

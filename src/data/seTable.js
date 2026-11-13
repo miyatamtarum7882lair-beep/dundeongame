@@ -125,7 +125,6 @@ export const SE_TABLE = {
   idolSparkle: { synth: 'idolSparkle', gain: 0.9, spatial: true },
   heartBeam: { synth: 'heartBeam', gain: 1.0, spatial: true },
   succubusSuck: { synth: 'succubusSuck', gain: 1.0, spatial: true },
-  giftEquip: { synth: 'giftEquip', gain: 1.0, spatial: false },
   gearMelt: { synth: 'gearMelt', gain: 0.9, spatial: true },
   itemUse: { synth: 'itemUse', gain: 0.9, spatial: false },
   expSquish: { synth: 'expSquish', gain: 0.9, spatial: false },

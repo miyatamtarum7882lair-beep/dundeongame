@@ -124,6 +124,7 @@ export const floorMethods = {
     if (tile.kind === 'wake') this.wakeStep(tile);
     if (tile.kind === 'fakeExit') this.fakeExitStep(tile);
     if (tile.kind === 'altar') this.altarStep(tile);
+    if (tile.kind === 'soulScent') this.soulScentStep(tile);   // エリートの魂の残り香
   },
 
   // 祭壇：触れると、その階の全域が見える（代償は無し）

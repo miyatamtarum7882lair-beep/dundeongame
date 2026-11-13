@@ -16,6 +16,7 @@ import { conditionOfRace } from './economy.js';
 import { unitsLevelDrainMul } from './drainLevel.js';
 import { perkMulMax } from './enemyPerks.js';
 import { thiefSteal, apprenticeGain } from './enemyTraits.js';
+import { playFinisherHit } from './finisherFx.js';
 
 const FX_OF_ATTR = { mouth: 'kiss', bust: 'embrace', hip: 'hit', foot: 'stomp', hand: 'kiss' };
 const KIND_LABEL = { unique: '固有組み合わせ技', group: '組み合わせ技', generic: '組み合わせ技' };
@@ -57,6 +58,16 @@ export const comboMethods = {
       combo.mul *= C.lureMul;   // 自分から食らいに行った
       combo.tag = '♥ 自分から組み合わせ技 ♥';
     }
+    // 連携行動の段取り（data/duoPlays.js）：固有・まとまりの技でなければ、部位の組み合わせごとの段取りで動く
+    if (combo.kind === 'generic') {
+      const duo = this.duoPlayFor(combo.a, combo.b);
+      if (duo) {
+        Object.assign(combo, duo);
+        combo.def = { ...combo.def, name: duo.play.name, attr: duo.play.attr, shapes: duo.play.shapes, texts: duo.play.texts, finish: duo.play.finish };
+        combo.mul *= 1 + (B.duo?.samePer ?? 0) * this.duoMarkStage(duo.play.id);   // 同じ段取りを刻まれているほど、効く
+        combo.tag = '♥ 連携行動 ♥';
+      }
+    }
     const { def, a, b } = combo;
     // 二人とも、この敵の番では、もう自分の行動をしない
     a.actedPhase = this.phaseSerial;
@@ -84,11 +95,16 @@ export const comboMethods = {
     }
     this.fx({ type: 'wash', color: ta.main, alpha: 0.25, mode: 'edge', life: 1.4, inSec: 0.2 });
     this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hy - 120, text: 'せーのっ♡', color: tb.main, size: 32, wobble: 0.1, life: 1.2 });
-    this.later(0.25, () => { if (this.exp.units.includes(a)) this.speak(a, def.intro[0]); });
-    this.later(0.85, () => { if (this.exp.units.includes(b)) this.speak(b, def.intro[1]); });
+    // 段取り（気を引いて、その隙に）。段取りが無いときは、掛け合いの台詞
+    const pre = combo.play && !joined ? this.duoPrelude(combo) : 0;
+    if (!combo.play) {
+      this.later(0.25, () => { if (this.exp.units.includes(a)) this.speak(a, def.intro[0]); });
+      this.later(0.85, () => { if (this.exp.units.includes(b)) this.speak(b, def.intro[1]); });
+    }
     // 連撃
     const n = joined ? C.joinHits : Math.max(C.minHits, def.texts.length);
-    const start = joined ? 0.7 : C.firstHitSec;
+    const start = (joined ? 0.7 : C.firstHitSec) + pre;
+    if (pre > 0 && this.stage.current?.kind === 'unite') this.stage.current.left = Math.min(this.stage.cfg.maxSec, this.stage.current.left + pre);   // 段取りの分、見せ場を長く
     const gap = (joined ? C.joinSpreadSec : C.spreadSec) / Math.max(1, n - 1);
     const total = { mp: 0, exp: 0, density: 0 };
     for (let i = 0; i < n; i++) this.later(start + i * gap, () => this.comboHit(combo, i, n, total));
@@ -104,7 +120,9 @@ export const comboMethods = {
     const { B, hs } = this;
     const C = B.combo;
     const { def, a, b, mul } = combo;
-    const u = i % 2 === 0 ? a : b;
+    // 段取りのある連携は、順番どおり（L：気を引く役／S：本命）。無ければ交互に
+    const role = combo.play ? combo.play.order[i % combo.play.order.length] : null;
+    const u = role ? (role === 'L' ? combo.lead : combo.strike) : i % 2 === 0 ? a : b;
     if (!this.exp.units.includes(u)) return;
     const th = this.theme(u);
     const hero = this.exp.hero;
@@ -137,6 +155,11 @@ export const comboMethods = {
     if (res.lost > 0) this.fx({ type: 'damage', delay: 0.3, x: hb.x - side * 30, y: hy - 40, text: `EXP -${res.lost}`, style: 'exp' });
     this.emit('se', { id: 'uniteStrike', tx: u.tx, ty: u.ty, gain: 0.6 + 0.5 * (i / Math.max(1, n - 1)) });
     this.emit('drainPulse', { strength: last ? 1 : 0.6 });
+    if (combo.play) {
+      // その役の責め方（必殺技の演出の型）を重ねる
+      const motif = role === 'L' ? combo.play.motif.lead : combo.play.motif.strike;
+      playFinisherHit(this, { e: u, lureStyle: { motif, texts: def.texts, finish: def.finish, shapes: def.shapes, colors: [th.main, th.glow, '#ffffff'], spread: 1 } }, i, n, { quiet: true, open: false, fin: false });
+    }
   },
 
   // 決め：状態・蓄積デバフ・まとまりの効果
@@ -167,6 +190,7 @@ export const comboMethods = {
       if (condId) this.handleEvents(this.conditions.gain(condId, B.unite.condGain * C.condMul * (kind === 'unique' ? C.uniqueMul : 1), { floorKey: this.floorKey() }), u, null);
     }
     if (kind === 'group' && def.effect) this.uniteEffect({ effect: def.effect, status: def.status?.id }, a, b);
+    if (combo.play) this.duoMarkUp(combo.play);   // 連携行動を成功させられた：その段取りの永続デバフ
     // 固有技の追加の効果：治療（MP 回復）・盗み・見習いの授業
     if (def.heal) this.mpHealBy(b, def.heal);
     if (def.steal) thiefSteal(this, [a, b].find((u) => u.speciesId === 'mercenary') ?? a, def.steal);

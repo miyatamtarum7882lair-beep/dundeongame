@@ -47,13 +47,19 @@ export function openCharmPointEditor({
     background: 'rgba(10,8,16,0.96)', color: '#fff', font: '14px sans-serif'
   });
   const list = el('div', { width: '260px', overflowY: 'auto', borderRight: '1px solid #444', padding: '8px' });
-  const center = el('div', { flex: '1', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', padding: '12px' });
-  const side = el('div', { width: '300px', borderLeft: '1px solid #444', padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box' });
+  // 1枚絵は画面の高さいっぱい、残りの幅に設定を 2 列で並べる（スクロールしなくても全部見える）
+  const center = el('div', { flex: '0 0 auto', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', padding: '10px 12px' });
+  const side = el('div', { flex: '1', minWidth: '0', borderLeft: '1px solid #444', padding: '12px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', alignContent: 'start', gap: '14px', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box' });
+  const colA = el('div', { display: 'flex', flexDirection: 'column', gap: '8px', minWidth: '0' });
+  const colB = el('div', { display: 'flex', flexDirection: 'column', gap: '8px', minWidth: '0' });
+  side.append(colA, colB);
   root.append(list, center, side);
+  if (enemies.length <= 1) list.style.display = 'none';   // 立ち姿から開いた：その子だけ（一覧は出さない）
 
   const title = el('div', { fontSize: '16px', fontWeight: 'bold' }, { textContent: 'チャームポイント設定' });
-  const hint = el('div', { color: '#bbb', maxWidth: `${SRC}px`, textAlign: 'center' });
-  const src = el('canvas', { cursor: 'crosshair', background: '#222', touchAction: 'none' }, { width: SRC, height: SRC });
+  const hint = el('div', { color: '#bbb', maxWidth: `${SRC}px`, textAlign: 'center', fontSize: '12px' });
+  const fitPx = 'min(calc(100vh - 84px), 640px)';
+  const src = el('canvas', { cursor: 'crosshair', background: '#222', touchAction: 'none', width: fitPx, height: fitPx }, { width: SRC, height: SRC });
   center.append(title, hint, src);
 
   // チャームポイントの数だけ並ぶ切り替えボタン
@@ -90,8 +96,8 @@ export function openCharmPointEditor({
   const sprite = el('canvas', { width: '120px', height: '150px', imageRendering: 'pixelated', background: 'radial-gradient(ellipse at 50% 85%, rgba(255,79,163,.25), rgba(0,0,0,0) 70%), #1c1724', borderRadius: '8px' }, { width: 120, height: 150 });
   const profile = el('div', { fontSize: '13px', lineHeight: '1.5', color: '#e9dcef' });
   who.append(sprite, profile);
-  side.append(who);
-  side.append(slotTitle, slotBar, previewTitle, preview, zoomLabel, zoom, transparencyLabel, transparency,
+  colA.append(who, slotTitle, slotBar, previewTitle, preview);
+  colB.append(zoomLabel, zoom, transparencyLabel, transparency,
     innerLabel, inner, sizeLabel, sizeIn, portraitBtn, portraitInput, resetBtn, closeBtn, message);
 
   const buttons = new Map();
@@ -277,8 +283,10 @@ export function openCharmPointEditor({
   function moveTo(ev) {
     if (!img || !point) return;
     const { w, h, scale, ox, oy } = layout();
-    point.cx = Math.min(1, Math.max(0, (ev.offsetX - ox) / (w * scale)));
-    point.cy = Math.min(1, Math.max(0, (ev.offsetY - oy) / (h * scale)));
+    // 1枚絵は画面に合わせて拡大・縮小して見せている：表示の座標を、絵の座標へ
+    const k = SRC / (src.clientWidth || SRC);
+    point.cx = Math.min(1, Math.max(0, (ev.offsetX * k - ox) / (w * scale)));
+    point.cy = Math.min(1, Math.max(0, (ev.offsetY * k - oy) / (h * scale)));
     redraw();
   }
 

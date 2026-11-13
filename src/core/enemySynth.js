@@ -233,19 +233,12 @@ export const ENEMY_SYNTH = {
     vib(rig, { type: 'sine', f0: 110, f1: 220, dur: 0.9, gain: 0.12, attack: 0.3, vibHz: 6, vibDepth: 10 });
     heartbeat(rig, { start: 0.6, gain: 0.5 });
   },
-  // ---- お金・贈り物・装備・アイテム・商人 ----
+  // ---- お金・装備・アイテム・商人 ----
   // 貢ぐ：硬貨がちゃりんと落ちて、甘い鼓動
   coinTribute(rig) {
     [2637, 3136, 2794, 3520].forEach((f, i) => tone(rig, { type: 'triangle', f0: f, f1: f * 0.98, start: i * 0.06, dur: 0.12, gain: 0.07, attack: 0.002 }));
     chime(rig, { f: 1568, start: 0.22, dur: 0.6, gain: 0.06 });
     heartbeat(rig, { start: 0.32, gain: 0.35 });
-  },
-  // 贈り物を着けさせられる：布がきゅっと締まり、甘い和音が絡みつく
-  giftEquip(rig) {
-    noise(rig, { f0: 900, f1: 2600, q: 2.5, dur: 0.3, gain: 0.12, attack: 0.12 });
-    tone(rig, { type: 'sine', f0: 220, f1: 140, start: 0.25, dur: 0.25, gain: 0.18, attack: 0.02 });
-    [659, 831, 988, 1319].forEach((f, i) => vib(rig, { type: 'triangle', f0: f, start: 0.3 + i * 0.07, dur: 0.9, gain: 0.05, attack: 0.15, vibHz: 6, vibDepth: 7 }));
-    heartbeat(rig, { start: 0.55, gain: 0.5 });
   },
   // 装備が溶かされた：とろりと溶ける音
   gearMelt(rig) {

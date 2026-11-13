@@ -86,16 +86,82 @@ function setup() {
   t.c.startBound(e, 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
   t.c.hs.mp = 0;
   t.c.climax.tryStart({ bound: true, mp: 0 });
+  t.c.climax.update(B.climax.chargeSec + 0.01);
   t.c.climaxFinalCheck({ remainingSec: B.expDensity.finalLeadSec + 1 });
   assert.ok(!t.logs.some((l) => l.kind === 'densityFinalCharge'), 'まだ溜めない');
   t.c.climaxFinalCheck({ remainingSec: B.expDensity.finalLeadSec });
   assert.ok(t.logs.some((l) => l.kind === 'densityFinalCharge'), '溜めはじめた');
   assert.ok(!t.logs.some((l) => l.kind === 'densityFinalDrain'), '溜めの間は、まだ吸わない');
+  assert.equal(t.c.climax.frozen, true, '溜めと絞りの間は、絶頂の時間を止めて待つ');
+  const lineSaid = t.logs.some((l) => l.kind === 'densityFinalCharge');
+  assert.ok(lineSaid);
   const job = later.find((x) => Math.abs(x.sec - B.expDensity.finalChargeSec) < 1e-9);
-  assert.ok(job, '溜めのあとに、最後のドレイン');
+  assert.ok(job, '溜めのあとに、絞り');
+  const squeezes = [];
+  t.c.on('finalSqueeze', (e) => squeezes.push(e));
+  later.length = 0;
   job.fn();
+  // 絞り：finalSqueezes 回。最後の 1 回で吸う
+  const jobs = later.slice().sort((a, b) => a.sec - b.sec);
+  assert.equal(jobs.length, B.expDensity.finalSqueezes + 1, '絞り ＋ 絶頂を終える');
+  for (const j of jobs.slice(0, -1)) {
+    if (!squeezes.length || !squeezes.at(-1).last) assert.ok(!t.logs.some((l) => l.kind === 'densityFinalDrain'), '絞りきるまでは吸わない');
+    j.fn();
+  }
+  assert.equal(squeezes.length, B.expDensity.finalSqueezes);
+  assert.ok(squeezes.at(-1).last && squeezes.at(-1).word.includes('最後の一滴'));
   assert.ok(t.logs.some((l) => l.kind === 'densityFinalDrain'));
   assert.equal(t.c.expDensity(), 0);
+  jobs.at(-1).fn();
+  assert.equal(t.c.climax.frozen, false);
+  t.c.climax.update(0.01);
+  assert.ok(!t.c.climax.isClimax(), '出し切ったら、絶頂が終わる');
+}
+
+// 最後のドレインは、いつも起きる：何度吸われても濃さの finalReserve は残り、濃さ 0 でも finalMinDensity 分で吸う
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('kitten', t.hero.tx + 1, t.hero.ty, 10);
+  t.c.hs.mp = 1;
+  t.c.addDensity(200);
+  t.c.startBound(e, 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  t.c.hs.mp = 0;
+  assert.ok(t.c.climax.tryStart({ bound: true, mp: 0 }));
+  t.c.hs.exp = 10 ** 9;
+  const start = t.c.climaxPool.start;
+  for (let i = 0; i < 100; i++) t.c.drainHeroExp(0.01);
+  assert.ok(Math.abs(t.c.expDensity() - start * B.expDensity.finalReserve) < 1e-6, '最後のドレインの分は残る');
+}
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('kitten', t.hero.tx + 1, t.hero.ty, 10);
+  t.c.hs.mp = 1;
+  t.c.startBound(e, 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  t.c.hs.mp = 0;
+  assert.ok(t.c.climax.tryStart({ bound: true, mp: 0 }));
+  assert.equal(t.c.expDensity(), 0, '濃さ 0 のまま絶頂');
+  t.c.hs.exp = 10 ** 9;
+  for (let i = 0; i < 400 && t.c.climax.isClimax(); i++) t.c.climax.update(0.1);
+  assert.ok(t.logs.some((l) => l.kind === 'densityFinalDrain'), '濃さ 0 でも、最後のドレインが起きる');
+}
+// 溜めの間、絶頂は止まって待つ（溜めの長さは、絶頂の残りに縛られない）。溜めの間に吸い上げは起きない
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('kitten', t.hero.tx + 1, t.hero.ty, 10);
+  const later = [];
+  t.c.handlers.get('later')?.clear?.();
+  t.c.on('later', (x) => later.push(x));
+  t.c.hs.mp = 1;
+  t.c.startBound(e, 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  t.c.hs.mp = 0;
+  t.c.climax.tryStart({ bound: true, mp: 0 });
+  t.c.climax.update(B.climax.chargeSec + 0.01);
+  t.c.climaxFinalCheck({ remainingSec: 1 });
+  assert.ok(later.some((x) => Math.abs(x.sec - B.expDensity.finalChargeSec) < 1e-9), '溜めは finalChargeSec');
+  const el = t.c.climax.elapsed;
+  t.c.climax.update(5);
+  assert.equal(t.c.climax.elapsed, el, '止まっている');
+  assert.ok(t.c.climax.isClimax());
 }
 
 console.log('density pool: ok');

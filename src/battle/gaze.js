@@ -158,8 +158,6 @@ export class Gaze {
     const condId = conditionOfRace(unit.speciesId);
     if (condId) c.handleEvents(c.conditions.gain(condId, T.condGain * mul, { floorKey: c.floorKey() }), unit, null);
     c.handleEvents(c.conditions.addStatus('charmed', inv ? SO.touchCharmedTurns : T.charmedTurns), unit, null);
-    // 誘いに乗った：その子の贈り物を着けさせられる
-    if (inv && Math.random() < SO.touchGiftChance) c.later(1.0, () => c.eco.forceGift(unit, attr));
     // 接触癖・負け癖
     const th2 = p.debuffs.touchHabit;
     th2.count += Math.round(T.touchHabitGain * mul);

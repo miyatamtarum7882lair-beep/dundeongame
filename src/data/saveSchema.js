@@ -35,8 +35,7 @@ export const DEFAULT_KEY_BINDINGS = {
   struggle: ['Enter', 'NumpadEnter'],   // 左クリックも struggle として届く
   log: ['KeyL'],
   map: ['Tab'],
-  menu: ['KeyM'],             // メニュー（ステータス・図鑑・回想部屋・設定）
-  items: ['KeyI'],            // 持ち物（アイテム・装備）
+  menu: ['KeyM'],             // ステータス（ステージ中だけ）
   pause: ['Escape']
 };
 
@@ -92,12 +91,13 @@ export const saveSchema = {
       allyTarget: { mage: 0, priest: 0 },
       levelLeakHabit: { count: 0, stage: 0 },   // レベル漏れ癖（レベルが下がった回数）
       edgeHabit: { progress: 0, stage: 0 },     // 焦らさせ癖（経験値が濃くなった量で溜まる）
-      rubGazeHabit: { progress: 0, stage: 0 }   // 見とれ癖（擦り付け合いに見とれた秒数で溜まる）
+      rubGazeHabit: { progress: 0, stage: 0 },  // 見とれ癖（擦り付け合いに見とれた秒数で溜まる）
+      duoMarks: {}                               // 連携行動の永続デバフ（段取りの id → 段。data/duoPlays.js）
     },
     resistances: { mouth: 0, bust: 0, hip: 0, foot: 0, hand: 0 },
     consumables: { soothingIncense: 0, purifyingDrop: 0, manaVial: 0, charmAmulet: 0, lurePerfume: 0 },
-    // v14 装備（部位ごと）。敵からの贈り物（呪いの装備）もここ。ランをまたいで残る
-    equipment: { slots: { mouth: null, hand: null, bust: null, hip: null, foot: null }, bag: [] },
+    // 防具（data/equipment.js）。その冒険だけ。武器は currentRun.hero.weaponItem、装飾品は currentRun.relics / relicBag
+    equipment: { armor: null },
     stolenItems: [],   // v14 盗まれたアイテム { id, raceId }（行商ちゃんの店で買い戻せる）
     tributes: {},      // v14 種族ID → 貢いだお金の累計
     baseUpgrades: {},  // v14 拠点の強化 id → 段階
@@ -136,7 +136,8 @@ export const saveSchema = {
     defeatHistory: [],
     // weapon：持っていった武器（sword / fist / spear / bow / staff。冒険の中では持ち替えない）。weaponPlus：砥石で上げた +
     hero: { hp: 100, maxHp: 100, mp: 800, maxMp: 800, level: 1, hpLevel: 1, exp: 0, regretStacks: 0, weapon: 'sword', weaponPlus: 0 },
-    relics: [],             // v15 着けている装身具（data/relics.js。呪いを含む）{ id }
+    relics: [],             // v15 着けている装飾品（data/relics.js。呪いを含む。2 枠）{ id }
+    relicBag: [],           // 持っている装飾品（枠が埋まっていた。ステータス画面で付け替える）{ id, known }
     pursuer: null,          // v15 前の階でいちばん吸った子（次の階で追ってくる）
     allies: {
       mage: { status: 'ACTIVE', hp: 120, mp: 150, charmGauge: 0 },

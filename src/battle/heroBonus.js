@@ -2,7 +2,7 @@
 // 主人公の強さの上乗せを、1か所で計算する。
 //   ・拠点の強化（雪辱ポイント。persistent.baseUpgrades。data/shopCatalog.js の BASE_UPGRADES）
 //   ・その冒険だけの技能（currentRun.runSkills。data/runSkills.js）
-//   ・持っていった武器（currentRun.hero.weapon。data/weapons.js）と、砥石の +（hero.weaponPlus）
+//   ・持っていった武器（currentRun.hero.weapon。data/weapons.js）、拾った武器（hero.weaponItem。data/equipment.js）と、砥石の +（hero.weaponPlus）
 //   ・着けている装身具（currentRun.relics。data/relics.js。呪いを含む）
 // ステータスの一覧（gameMenu）も、ここの値をそのまま出す。
 import { WEAPON_IDS } from '../data/weapons.js';
@@ -27,20 +27,29 @@ export function weaponPlusOf(save) {
   return Math.max(0, save.currentRun.hero?.weaponPlus ?? 0);
 }
 
+/** 拾って持っている武器（種類が合っているときだけ） */
+export function weaponItemOf(save) {
+  const it = save.currentRun.hero?.weaponItem;
+  return it && it.type === heroWeapon(save) ? it : null;
+}
+
 /** 武器の名前（+つき） */
 export function weaponLabel(save, B) {
   const id = heroWeapon(save);
   const plus = weaponPlusOf(save);
-  return `${B.weapons[id]?.name ?? id}${plus ? ` +${plus}` : ''}`;
+  return `${weaponItemOf(save)?.name ?? B.weapons[id]?.name ?? id}${plus ? ` +${plus}` : ''}`;
 }
 
 /** 装身具の効き目を合わせたもの（掛け算のものは積、足し算のものは和、フラグは どれか） */
 export function relicEff(save) {
-  const out = { attackMul: 1, comboAdd: 0, noCombo: false, expMul: 1, drainMul: 1, touchAny: 0, killDensity: 0, spawnMul: 1, stairsAtStart: false, pursuerAlways: false, debuffMul: 1 };
+  const out = {
+    attackMul: 1, comboAdd: 0, noCombo: false, expMul: 1, drainMul: 1, touchAny: 0, killDensity: 0, spawnMul: 1, stairsAtStart: false, pursuerAlways: false, debuffMul: 1,
+    killHeal: 0, resistAll: 0, goldMul: 1, rangeAdd: 0, densityMul: 1, firstStrike: 1, eliteMul: 1, lowMpAttack: 1, skillCdMul: 1, climaxHpMul: 1
+  };
   for (const r of relicsOf(save.currentRun)) {
     const e = RELICS[r.id].eff ?? {};
-    for (const k of ['attackMul', 'expMul', 'drainMul', 'spawnMul', 'debuffMul']) if (e[k]) out[k] *= e[k];
-    for (const k of ['comboAdd', 'touchAny', 'killDensity']) if (e[k]) out[k] += e[k];
+    for (const k of ['attackMul', 'expMul', 'drainMul', 'spawnMul', 'debuffMul', 'goldMul', 'densityMul', 'firstStrike', 'eliteMul', 'lowMpAttack', 'skillCdMul', 'climaxHpMul']) if (e[k]) out[k] *= e[k];
+    for (const k of ['comboAdd', 'touchAny', 'killDensity', 'killHeal', 'resistAll', 'rangeAdd']) if (e[k]) out[k] += e[k];
     for (const k of ['noCombo', 'stairsAtStart', 'pursuerAlways']) if (e[k]) out[k] = true;
   }
   return out;
@@ -57,7 +66,7 @@ export function attackBreakdown(save, B) {
   const { rs, V } = parts(save, B);
   const W = B.weapons;
   const id = heroWeapon(save);
-  const base = W[id]?.attack ?? W.sword.attack;
+  const base = (W[id]?.attack ?? W.sword.attack) + (weaponItemOf(save)?.atk ?? 0);
   const plus = W.plusAttack * weaponPlusOf(save);
   const skill = (1 + lv(rs, 'attackCap') * V.attackCap) * (1 + lv(rs, EDGE[id]) * (V[EDGE[id]] ?? 0));
   const relic = relicEff(save).attackMul;
@@ -99,7 +108,8 @@ export function weaponRange(save, B) {
   const { rs, V } = parts(save, B);
   const id = heroWeapon(save);
   const base = B.weapons[id]?.range ?? 1;
-  return base + (id === 'bow' ? lv(rs, 'bowRange') * V.bowRange : 0);
+  const add = id === 'bow' || id === 'staff' ? relicEff(save).rangeAdd : 0;   // 鷹の目の片眼鏡
+  return base + (id === 'bow' ? lv(rs, 'bowRange') * V.bowRange : 0) + add;
 }
 
 /** 杖で 1 発撃つときの MP（最大MPの割合 → 数） */
@@ -150,19 +160,19 @@ export function drainTakenMul(save, B) {
 /** 経験値が濃くなる量の倍率 */
 export function densityGainMul(save, B) {
   const { rs, V } = parts(save, B);
-  return Math.max(0.2, 1 - lv(rs, 'coolHead') * V.coolHead);
+  return Math.max(0.2, (1 - lv(rs, 'coolHead') * V.coolHead) * relicEff(save).densityMul);   // 涼風の扇・蜜壺のペンダント
 }
 
 /** チャームポイントの耐性の上乗せ（吸われる量にだけ。脱出には入れない） */
 export function resistBonus(save, B) {
   const { rs, V } = parts(save, B);
-  return lv(rs, 'heartGuard') * V.heartGuard;
+  return lv(rs, 'heartGuard') * V.heartGuard + relicEff(save).resistAll;   // 守りのブローチ・鉄の処女・双子の指輪
 }
 
 /** 敵を倒したときの MP の回復（最大MP比） */
 export function killHealRate(save, B) {
   const { rs, V } = parts(save, B);
-  return lv(rs, 'killHeal') * V.killHeal;
+  return lv(rs, 'killHeal') * V.killHeal + relicEff(save).killHeal;   // 癒しの耳飾り・血の聖杯
 }
 
 /** 魔法の矢：使えるか・威力（攻撃力。rate × enemy.hpBase）・射程・クールダウン（ターン）・あと何ターンで撃てるか */

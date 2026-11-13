@@ -1,10 +1,10 @@
 // File: src/ui/shopView.js
 // 行商ちゃんの店。夢の中で勇者の味方をしてくれる、ただひとりの子（お金だけ。値上がりも、誘惑も無い）。
-//   品ぞろえ（階ごとに 5 枠：道具 2・回復・永続デバフの解除・スキル）／力を呼び戻す（吸われたレベルの半分）／呪いを外す（敵からの贈り物）／買い戻し（盗まれた物）
+//   品ぞろえ（階ごとに 5 枠：道具 2・回復・永続デバフの解除・スキル）／力を呼び戻す（吸われたレベルの半分）／買い戻し（盗まれた物）
 // 一枚絵は public/assets/portraits/merchant.(png|jpg|webp)。無ければ仮の絵を描く。
 import { ENEMIES, ENEMIES_BY_ID } from '../data/enemies.js';
 import { el, button, fitPanel, uiScaleOf } from './uiKit.js';
-import { ITEMS, GEAR, SLOTS, SLOT_NAMES } from '../data/shopCatalog.js';
+import { ITEMS } from '../data/shopCatalog.js';
 import { corruptionState } from '../data/corruption.js';
 
 const PINK = '#ff4fa3';
@@ -112,7 +112,7 @@ export function openShop({ save, B, eco, loadPortrait, playSe, onClose }) {
     head.append(el('div', '', { flex: '1' }));
     head.append(button('店を出る（Esc）', close));
     const tabs = el('div', '', { display: 'flex', gap: '6px', width: '100%', marginTop: '6px', flexWrap: 'wrap' });
-    for (const [id, label] of [['stock', '品ぞろえ'], ['gift', '呪いを外す'], ['back', '買い戻し']]) {
+    for (const [id, label] of [['stock', '品ぞろえ'], ['back', '買い戻し']]) {
       tabs.append(button(label, () => { tab = id; render(); }, { primary: tab === id }));
     }
     head.append(tabs);
@@ -150,14 +150,6 @@ export function openShop({ save, B, eco, loadPortrait, playSe, onClose }) {
           : button('買う', () => afterPay(eco.buyStock(i), slot.kind === 'skill' ? '勇者さまなら、きっとすぐ使いこなせますよ♪' : slot.kind === 'heal' ? 'はい、ゆっくり息をして……少し、楽になりましたか？' : `はい、『ちゃり～ん……♡』 お買い上げありがとうございます♪`), { primary: true });
         row(`${info.icon} ${info.name}${own}`, info.desc, slot.sold ? '—' : cost(eco.price(slot.base)), act);
       });
-    } else if (tab === 'gift') {
-      const gifts = SLOTS.map((s) => p.equipment.slots[s]).filter((g) => g?.kind === 'gift');
-      if (!gifts.length) body.append(el('div', '呪いの装備は着けていない', { color: '#cbbbd0' }));
-      else say('あの子たちからの贈り物ですね……大丈夫、私が外してあげます。');
-      for (const g of gifts) {
-        row(`${g.name}（${g.level}段）`, `${ENEMIES_BY_ID[g.raceId]?.name ?? ''}からの贈り物。自分では外せない`, cost(eco.giftRemovePrice(g)),
-          button('外してもらう', () => afterPay(eco.removeGift(g.slot), 'はい、外れましたよ。もう、あの子たちの匂いはしません'), { primary: true }));
-      }
     } else if (tab === 'back') {
       if (!p.stolenItems.length) body.append(el('div', '盗まれた物は無い', { color: '#cbbbd0' }));
       p.stolenItems.forEach((st, i) => {

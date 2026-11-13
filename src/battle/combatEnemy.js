@@ -74,6 +74,12 @@ export const enemyMethods = {
 
     // 連携待ち：相方が始めるのを待つ（自分では攻撃しない。離れていれば近づく）
     if (intent?.kind === 'comboPartner') return dist > 1 ? 'move' : null;
+    // こすり合わせの相方：呼ばれるのを待つ（その場で、相手のほうを向いて）
+    if (intent?.kind === 'mockRubPartner') {
+      const mate = this.exp.units.find((u) => u.id === intent.partnerId);
+      if (mate) e.setDir?.(mate.tx - e.tx, mate.ty - e.ty);
+      return null;
+    }
     // 絆を結んだ相方（や同じまとまりの仲間）と、二人で組み合わせ技（combatCombo.js）
     //   予告していれば、その相方と。予告が出ていない子（見えていない子など）は、その場で決める
     const unitePartner = intent?.kind === 'unite'
@@ -239,7 +245,7 @@ export const enemyMethods = {
       const pend = e.pendingSkill;
       e.intent = pend ? { kind: this.intentKind(e, { category: pend.category, skillId: pend.skillId }), skillId: pend.skillId, pending: true } : this.rollIntent(e, plan);
       if (e.intent?.kind === 'showOff' || e.intent?.kind === 'mockRub') plan.shows += 1;
-      if (e.intent?.kind === 'combo' || e.intent?.kind === 'unite') {
+      if (e.intent?.kind === 'combo' || e.intent?.kind === 'unite' || (e.intent?.kind === 'mockRub' && e.intent.partnerId != null)) {
         plan.leaders.add(e.id);
         plan.partners.add(e.intent.partnerId);
       }
@@ -248,6 +254,12 @@ export const enemyMethods = {
     // その技で MP が尽きるか（果てる）、尽きないか（焦らし）。拘束の予告は、そのまま
     for (const e of this.exp.units) if (e.intent) this.markIntentEdge(e);
     this.rollCounters();   // 見せつけ返しの構え（combatCounter.js）
+    // なめた擦り付けの相方は「こすり合わせ」（させられる側にも、同じ札を出す）
+    for (const e of this.exp.units) {
+      if (e.intent?.kind !== 'mockRub' || e.intent.partnerId == null) continue;
+      const p = this.exp.units.find((u) => u.id === e.intent.partnerId);
+      if (p && !p.pendingSkill) p.intent = { kind: 'mockRubPartner', partnerId: e.id, partnerName: e.name };
+    }
     // 組み合わせ技・連携攻撃の相方は「連携待ち」
     for (const e of this.exp.units) {
       if (e.intent?.kind !== 'combo' && e.intent?.kind !== 'unite') continue;
@@ -340,8 +352,9 @@ export const enemyMethods = {
     const unite = this.unitePartnerFor(e, dist, busy);
     if (unite) return { kind: 'unite', partnerId: unite.id, comboName: this.comboOf(e, unite).def?.name ?? '' };
     // 次の敵ターンに、目の前で仲間とこすり合わせてくるか（なめた擦り付け）
-    if (showFree && this.mockRubReady(e, dist, sees) && Math.random() < B.mockRub.chance * this.tuning().showFreq && this.mockRubPartner(e, false)) {
-      return { kind: 'mockRub' };
+    if (showFree && this.mockRubReady(e, dist, sees) && Math.random() < B.mockRub.chance * this.tuning().showFreq) {
+      const mate = this.mockRubPartner(e, false);
+      if (mate && !plan?.partners?.has(mate.id) && !plan?.leaders?.has(mate.id)) return { kind: 'mockRub', partnerId: mate.id, partnerName: mate.name };
     }
     // 組み合わせ技（二人の間に印。自分から乗ったら強くなる）
     const combo = this.rollComboIntent(e, dist, sees);
@@ -387,11 +400,14 @@ export const enemyMethods = {
   // こすり合わせる相方：隣の子。2 マス先の子なら、隣まで呼び寄せる（pull: true のとき動かす）
   mockRubPartner(e, pull) {
     // 冒険者を吸っている子は、呼び寄せない（吸うのをやめない）
-    const ok = (u) => u !== e && u.kind === 'enemy' && !u.bonding && !u.npcHold && u.hp > 0 && this.exp.map.isVisible(u.tx, u.ty)
+    // 技を構えている子は、相方にしない（構えた技を、こすり合わせで取りやめさせない）
+    const ok = (u) => u !== e && u.kind === 'enemy' && !u.bonding && !u.npcHold && !u.pendingSkill && u.hp > 0 && this.exp.map.isVisible(u.tx, u.ty)
       && !this.bound?.binders.some((b) => b.unit === u) && !(e.bondDoneWith ?? []).includes(u.id);
-    const near = this.exp.units.find((u) => ok(u) && chebyshev(u.tx, u.ty, e.tx, e.ty) === 1);
+    // 予告で決めた相方がいれば、その子（「こすり合わせ」の札を出していた子）
+    const pref = e.intent?.kind === 'mockRub' ? this.exp.units.find((u) => u.id === e.intent.partnerId && ok(u)) : null;
+    const near = pref && chebyshev(pref.tx, pref.ty, e.tx, e.ty) === 1 ? pref : this.exp.units.find((u) => ok(u) && chebyshev(u.tx, u.ty, e.tx, e.ty) === 1);
     if (near) return near;
-    const far = this.exp.units.find((u) => ok(u) && chebyshev(u.tx, u.ty, e.tx, e.ty) <= this.B.mockRub.callDist);
+    const far = pref && chebyshev(pref.tx, pref.ty, e.tx, e.ty) <= this.B.mockRub.callDist ? pref : this.exp.units.find((u) => ok(u) && chebyshev(u.tx, u.ty, e.tx, e.ty) <= this.B.mockRub.callDist);
     if (!far) return null;
     if (!pull) return far;
     // 相方を、その子の隣（相方からも1歩）へ呼び寄せる
@@ -501,14 +517,6 @@ export const enemyMethods = {
 
   // 前に負けた敵と再会したとき：勝った記憶で煽ってくる。負けた回数が多いほど強く
   encounterTaunt(u) {
-    const gift = this.eco.giftsOf(u.speciesId)[0];
-    if (gift) {
-      // 自分の贈り物を着けているのに気づく
-      this.speak(u, `あっ……わたしの${gift.name.split('の').pop()}、着けてくれてるんだ♡`);
-      const hb = this.body(this.exp.hero);
-      this.fx({ type: 'burst', x: hb.x, y: hb.y - 10, shapes: ['heart'], colors: [this.theme(u).main, '#ffd6ec'], count: 10, speed: [40, 120], size: [5, 8], life: 0.9, gravity: -40 });
-      return;
-    }
     const defeats = this.p.codex?.entries?.[u.speciesId]?.defeats ?? 0;
     if (defeats <= 0) return;
     const C = this.B.encounterTaunt;

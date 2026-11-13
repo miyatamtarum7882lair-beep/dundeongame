@@ -13,7 +13,7 @@ const KEEP_OPEN = new Set(['retreat', 'pause', 'giveUp']);
  * @param {object} o
  * @param {HTMLElement} o.container ゲーム画面の入れ物（layers.container）
  * @param {object} o.B
- * @param {Record<string, () => void>} o.actions  menu, items, wait, guard, weapon, interact, log, map, pause
+ * @param {Record<string, () => void>} o.actions  menu, wait, guard, weapon, interact, log, map, pause
  */
 export class MouseHud {
   constructor({ container, B, actions }) {
@@ -58,8 +58,7 @@ export class MouseHud {
 
     this.buttons = {};
     const defs = [
-      ['menu', '☰ メニュー', 'M'],
-      ['items', '持ち物', 'I'],
+      ['menu', 'ステータス', 'M'],
       ['wait', '足踏み', 'Space・自分をクリック'],
       ['guard', '防御', 'G'],
       ['weapon', '攻撃', 'Q：向いている方向へ攻撃（弓・杖は直線の先まで）'],
@@ -117,9 +116,9 @@ export class MouseHud {
   update({ visible, weapon, onStairs, paused, bound, base = false }) {
     this.root.style.display = visible ? 'block' : 'none';
     if (!visible) return;
-    // 拠点：攻撃・防御・足踏み・撤退・あきらめる は使わない
-    for (const id of ['weapon', 'guard', 'wait', 'retreat', 'giveUp']) {
-      const want = base ? 'none' : '';
+    // 拠点：攻撃・防御・足踏み・撤退・あきらめる・ステータス（姿見で見る）は使わない
+    for (const id of ['weapon', 'guard', 'wait', 'retreat', 'giveUp', 'menu']) {
+      const want = base || !this.expanded ? 'none' : '';   // 縮めている間は出さない
       if (this.buttons[id] && this.buttons[id].style.display !== want) this.buttons[id].style.display = want;
     }
     const set = (id, text, hot = false, off = false) => {
@@ -132,7 +131,7 @@ export class MouseHud {
     set('weapon', `${this.B.weapons[weapon]?.name ?? '剣'}で攻撃`, false, bound);
     set('interact', base ? '調べる' : onStairs ? '階段を降りる' : '足元', onStairs, bound);
     set('pause', paused ? '▶ 再開' : '⏸', paused);
-    for (const id of ['wait', 'guard', 'items']) set(id, this.buttons[id].textContent, false, bound);
+    for (const id of ['wait', 'guard']) set(id, this.buttons[id].textContent, false, bound);
     this.hotStairs = Boolean(onStairs);
     this.isPaused = Boolean(paused);
     this.refreshToggle();

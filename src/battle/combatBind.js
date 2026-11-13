@@ -283,12 +283,11 @@ export const bindMethods = {
     // 一時状態（油断・誘惑受容など）と、発症中の蓄積デバフで脱出しにくくなる
     const condMul = this.conditions.mult('escapeNeed') * this.conditions.boost(first.unit.speciesId, 'escape')
       * (bound.formation?.escape ?? 1)
-      * Math.max(...binders.map((b) => this.eco.escapeMulFrom(b.unit.speciesId)))   // 贈り物の呪い
       * Math.max(...binders.map((b) => escapeMulFor(this.p, b.unit.speciesId, this.B)))   // 逃げた回数・覚えた逃げ方
       * escapeMulForBound(this, bound)   // 重圧
       * (bound.temptEscapeMul ?? 1)   // 誘惑に乗って拘束に入った
       * (bound.styleEscapeMul ?? 1);  // 戦い方（どっしり・飛びつき・追いすがり）
-    // デバフ・贈り物・記憶などで増える分は弱める（増えすぎて抜け出せないのを防ぐ）
+    // デバフ・記憶などで増える分は弱める（増えすぎて抜け出せないのを防ぐ）
     const raw = this.buffs.mult('escapeNeed') * condMul;
     const damp = this.B.escape.debuffDamp ?? 1;
     const mul = raw > 1 ? 1 + (raw - 1) * damp : raw;
@@ -480,7 +479,6 @@ export const bindMethods = {
     }
     p.stats.requestAcceptCount = (p.stats.requestAcceptCount ?? 0) + 1;   // 堕ち度：自分から求めた
     this.rememberYield(unit);
-    this.eco.rollGift(unit, attr, 'request');
     if (Math.random() < T.perkGrowChance) this.growPerkOf(unit);
     // 演出
     this.fallSting(0.6 + 0.1 * Math.min(4, n));

@@ -85,6 +85,8 @@ export class Exploration extends Emitter {
     this.floorWarned = false;    // 長居の警告（floorPressure.warnTurn）
     this.floorSurged = false;    // 敵がよく湧きはじめた（floorPressure.surgeTurn）
     this.bigPursuerCame = false; // 階段から大物が追ってきた（floorPressure.bigTurn）
+    this.blindLeft = 0;          // 目隠しの手（エリート）は、階をまたがない
+    this.hiddenTiles = [];
     const { B, save } = this;
     const run = save.currentRun;
     if (!run.seed) run.seed = (Math.random() * 0xffffffff) >>> 0;
@@ -145,7 +147,6 @@ export class Exploration extends Emitter {
     if (!arena) {
       this.spawnMerchant(gen);
       this.spawnAdventurers();   // 冒険者（味方の NPC）が居合わせる
-      this.combat.eco.onFloorStart();   // 着けている贈り物が疼く
     }
     this.reinforceTurns = 0;
     this.specialTiles = gen.specialTiles ?? [];   // 特別な階のマス（ルーレット・必殺技の印）
@@ -359,8 +360,6 @@ export class Exploration extends Emitter {
       x, y
     );
     enemy.toughMul = spawnToughness(save.persistent, def.id);   // 永続能力：しぶとさ（受けるダメージが減る）
-    // 贈り物を着けていると、その子の種族は匂いをたどって追ってくる
-    if (this.combat.eco.luresRace(def.id)) enemy.lured = true;
     // 逃げたことを覚えているヤンデレちゃんは、最初から居場所を知っている
     if ((save.persistent.enemyMemory?.[def.id]?.escapes ?? 0) > 0) enemy.lured = true;
     // 永続能力：しつこい追跡
@@ -802,7 +801,7 @@ export class Exploration extends Emitter {
     }
     const run = this.save.currentRun;
     run.pursuer = best && (best.d >= P.minDrain || always)
-      ? { speciesId: best.u.speciesId, level: best.u.level, name: best.u.name, drained: Math.round(best.d), elite: Boolean(best.u.elite) }
+      ? { speciesId: best.u.speciesId, level: best.u.level, name: best.u.name, drained: Math.round(best.d), elite: best.u.elite ? [...(best.u.elite.traits ?? [best.u.elite.trait])] : null }
       : null;
   }
 
@@ -830,8 +829,12 @@ export class Exploration extends Emitter {
     if (!e) return null;
     e.lured = true;
     e.pursuer = true;
-    if (p.elite) this.combat.makeElite(e);
+    // 追いかけてくる子は、エリートの能力を得ている（もともとエリートなら、その能力に 1 つ足す）
+    const had = Array.isArray(p.elite) ? p.elite.filter((id) => id !== 'stairGuard') : [];   // 階段番は、追いかけるのをやめてしまうので持ち越さない
+    if (had.length) this.combat.makeElite(e, had);
+    const add = this.combat.addEliteTrait(e);
     this.emit('pursuerArrived', { enemy: e, info: p });
+    if (add) this.combat.emit('log', 'pursuerElite', { name: e.name, trait: this.B.elite.traits[add]?.name ?? add });
     this.combat.emit('log', 'pursuerArrived', { name: e.name, drained: p.drained });
     this.combat.speak?.(e, 'みぃつけた♡ さっきの、すっごく美味しかったから……追いかけてきちゃった');
     return e;
@@ -972,7 +975,10 @@ export class Exploration extends Emitter {
   refresh() {
     const h = this.hero;
     const p = this.save.persistent;
+    this.map.blindR = (this.blindLeft ?? 0) > 0 ? this.B.elite.traits.blindfold.radius : null;   // 目隠しの手
     this.map.updateVisibility(h.tx, h.ty, this.B);
+    this.hiddenTiles = [];
+    this.applyHiding();   // 隠れんぼ：離れている子は見えない
     this.heroDist = bfsDistances(this.map.w, this.map.h, this.walk, h.tx, h.ty);
 
     for (const u of this.units) {
@@ -1424,6 +1430,8 @@ export class Exploration extends Emitter {
   endHeroAction(swappedAlly) {
     if (this.enemyPhase) return;
     this.turnCount += 1;
+    if ((this.blindLeft ?? 0) > 0) this.blindLeft -= 1;   // 目隠しの手
+    if (this.specialTiles?.some((t) => t.untilTurn != null)) this.specialTiles = this.specialTiles.filter((t) => t.untilTurn == null || t.untilTurn > this.turnCount);   // 魂の残り香が消える
     this.checkRevealStairs();
     this.refresh();
     this.busyTotal = this.combat.actedThisTurn ? this.B.explore.combatSec : this.B.explore.moveSec;
@@ -1887,7 +1895,10 @@ export class Exploration extends Emitter {
     this.enemyPhase = new EnemyPhase({
       units: list,
       isPresent: (enemy) => this.units.includes(enemy),
-      act: (enemy) => this.actEnemy(enemy, boundPhase),
+      act: (enemy) => {
+        this.actEnemy(enemy, boundPhase);
+        this.applyHiding();   // 動いたあとも、隠れんぼの子は見えないまま
+      },
       shouldStop: () => Boolean(this.combat.defeated) || (!boundPhase && Boolean(this.combat.bound)),
       isBusy: () => this.combat.director.busy() || Boolean(this.combat.choice) || Boolean(this.combat.solo) || this.combat.stage.blocksPhase(),
       onDone: () => {
@@ -1944,6 +1955,15 @@ export class Exploration extends Emitter {
     }
     this.combat.fallenAbilityTurn(e);   // 堕ちた子の能力（堕天の祝福）
     this.combat.eliteTurn(e);           // エリートの能力（魅惑の香・呼び声）
+    if (!boundPhase && eliteHas(e, 'stairGuard') && this.map.stairs && !this.arena) {
+      // 階段番：主人公が階段に近づくまで、階段のそばで待つ
+      const s = this.map.stairs;
+      const G = this.B.elite.traits.stairGuard;
+      if (chebyshev(this.hero.tx, this.hero.ty, s.x, s.y) > G.guardRange) {
+        if (chebyshev(e.tx, e.ty, s.x, s.y) > G.stayDist) this.stepTowardUnit(e, { tx: s.x, ty: s.y });
+        return;
+      }
+    }
     // 冒険者：吸っている最中なら吸い続ける。狙っているなら、近づいて捕まえる
     if (this.huntAdventurer(e, boundPhase)) return;
     let dist = this.enemyDist(e);
@@ -2061,21 +2081,15 @@ export class Exploration extends Emitter {
       this.pickups = this.pickups.filter((p) => p !== pk);
       res.message = `砥石で、${this.B.weapons[hero.weapon]?.name ?? '武器'}が +${hero.weaponPlus} になった（攻撃力 +${this.B.weapons.plusAttack * (pk.item.plus ?? 1)}）`;
     } else if (pk.kind === 'relic') {
-      // 装身具：着けるまで、呪われているか分からない。呪いは外せない
+      // 装飾品：着けるまで、呪われているか分からない。呪いは外せない。枠が埋まっていたら持ち物へ
       if (choice !== 'equip') return { ok: false };
-      const r = pk.item;
-      const def = RELICS[r.id];
-      const run = this.save.currentRun;
-      run.relics ??= [];
-      run.relics.push({ id: r.id });
+      res = this.combat.eco.gainRelic(pk.item);
       this.pickups = this.pickups.filter((p) => p !== pk);
-      if (def.cursed) {
-        res.cursed = true;
-        res.message = `${def.name}は、呪われていた……！（${def.cost}）`;
-        this.combat.cursedFx?.(def);
-      } else res.message = `${def.name}を身に着けた（${def.desc}）`;
+      if (res.cursed) this.combat.cursedFx?.(RELICS[pk.item.id]);
     } else {
-      res = choice === 'equip' ? this.combat.eco.equipPicked(pk.item) : this.combat.eco.bagPicked(pk.item);
+      // 武器・防具：拾ったときだけ持ち替えられる
+      if (choice !== 'equip') return { ok: false };
+      res = this.combat.eco.equipPicked(pk.item);
       this.pickups = this.pickups.filter((p) => p !== pk);
     }
     this.combat.emit('persist');
@@ -2126,8 +2140,32 @@ export class Exploration extends Emitter {
   }
 
   // ---- 階段 ----
+  /** 隠れんぼ（エリート）：離れている子のいるマスは見えない（minimap にも映らない：u.hiding） */
+  applyHiding() {
+    const m = this.map;
+    if (!m?.visible) return;
+    for (const i of this.hiddenTiles ?? []) m.visible[i] = 1;
+    this.hiddenTiles = [];
+    const R = this.B.elite.traits.hide.range;
+    const h = this.hero;
+    for (const u of this.units) {
+      if (u.kind !== 'enemy') continue;
+      u.hiding = u.hp > 0 && eliteHas(u, 'hide') && chebyshev(u.tx, u.ty, h.tx, h.ty) > R;
+      if (!u.hiding) continue;
+      for (const [x, y] of [[u.tx, u.ty], [u.fromX ?? u.tx, u.fromY ?? u.ty]]) {
+        const i = y * m.w + x;
+        const other = this.units.some((o) => o !== u && o.tx === x && o.ty === y);   // ほかの子・主人公のいるマスまで隠さない
+        if (m.visible[i] && !other) {
+          m.visible[i] = 0;
+          this.hiddenTiles.push(i);
+        }
+      }
+    }
+  }
+
   descend() {
     if (this.pendingDetour) return;   // 寄り道を選んでいる最中
+    if (!this.arena && this.combat.stairToll?.()) return;   // 階段番のエリート：一度だけ引き止められる
     this.combat.floorExit();   // 特別な階を抜けたご褒美
     if (this.arena) {
       this.emit('arenaExit', { reason: 'exit' });

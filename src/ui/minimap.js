@@ -58,7 +58,7 @@ export function drawMinimap(g, exp, B) {
   // 敵は、見えていなくても位置が分かる（甘い気配）。見えていない敵は、脈打つハートの光で
   const t = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
   for (const u of exp.units) {
-    if (u.kind !== 'enemy') continue;
+    if (u.kind !== 'enemy' || u.hiding) continue;   // 隠れんぼのエリートは映らない
     const cx = x0 + u.tx * s + s / 2;
     const cy = y0 + u.ty * s + s / 2;
     const seen = map.isVisible(u.tx, u.ty);

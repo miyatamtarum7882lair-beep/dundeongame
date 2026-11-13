@@ -733,8 +733,8 @@ export const B = deepFreeze({
   // 床に落ちている物：お金（拾うと所持金）と、ときどき装備（調べると、すぐ装備するか選べる）
   pickups: {
     gold: { min: 3, max: 5, base: 8, perFloor: 4, spread: 0.5 },   // 1 つの山 = (base + perFloor×階) × (1 ± spread)
-    equipChance: 0.3,          // 1 階に装備が 1 つ落ちている確率
-    weaponShare: 0.5,          // そのうち砥石（いまの武器 +1〜+2）の割合。残りは部位の装備
+    equipChance: 0.4,          // 1 階に装備が 1 つ落ちている確率
+    shares: { whetstone: 0.25, weapon: 0.35, armor: 0.4 },   // そのうち砥石（いまの武器 +1〜+2）・武器・防具の割合
     plusChance: [0.6, 0.3, 0.1], // 武器の +0 / +1 / +2
     goldPerRp: 5               // 冒険が終わったら、余ったお金 goldPerRp G ごとに雪辱ポイント 1
   },
@@ -742,7 +742,7 @@ export const B = deepFreeze({
   resist: { floor: -999, floorMin: -60, escapeFloor: -80 },    // floor：耐性の下限。escapeFloor：脱出のクリック数に効くのはここまで。floorMin は記憶の祭壇での緩和後
   escape: {
     baseClicks: 6,            // 拘束からの脱出に必要なクリック数（少なめ）
-    debuffDamp: 0.35,         // デバフ・贈り物・記憶などで増える分を、この割合に弱める（1 で元どおり）
+    debuffDamp: 0.35,         // デバフ・記憶などで増える分を、この割合に弱める（1 で元どおり）
     uniteCoef: [1.0, 1.6, 2.2, 2.8, 3.4],
     backCoef: 1.25,
     minClicks: 4,
@@ -909,6 +909,9 @@ export const B = deepFreeze({
   //   連撃：一撃ごとに MP（mpDrainBase × mpRate ÷ 回数）と経験値（expRate ÷ 回数）を吸い、必殺技と同じく経験値を濃くする（×densityMul）
   //   種類の強さ：固有 uniqueMul・まとまり groupMul・汎用 genericMul
   //   連携拘束：chantEverySec ごとに「せーの♡」で二人そろって吸う（chantMpRate・chantExpRate）。濃さ +chantDensity（焦らしの間は ×chantEdgeDensityMul で、吸わない）
+  // 連携行動の段取り（battle/combatDuo.js・data/duoPlays.js）。成功させられると永続デバフが 1 段（最大 maxStage）
+  //   その部位の子に吸われる量 +attrPer × 段（いちばん重いもの）／同じ段取りの連携は、さらに +samePer × 段
+  duo: { maxStage: 5, attrPer: 0.06, samePer: 0.2 },
   combo: {
     stageSec: 6.5,
     firstHitSec: 1.4,
@@ -1138,9 +1141,14 @@ export const B = deepFreeze({
     decayPerSec: 0.06,      // 超えた分の、毎秒これだけの割合が抜ける（約 11 秒で半分）
     finalCumGapSec: 0.55,   // 最後のドレインの、2 回の射精音の間
     climaxPulseUse: 0.05,   // 絶頂中、吸われるたびに減る濃さ（絶頂した瞬間の濃さに対する割合）
-    finalLeadSec: 2,        // 最後のドレイン：絶頂の残りがこの秒数になったら、溜めを始める
-    finalChargeSec: 1.5,    // 溜めの長さ（そのあと、最後のドレイン）
-    finalPerDensity: 0.5,   // 最後のドレイン：残っていた濃さ 1 あたり、経験値の基礎値のこれだけ（さらに、絶頂した瞬間の倍率が掛かる）
+    finalLeadSec: 1,        // 最後のドレイン：絶頂の残りがこの秒数になったら始める（絶頂の時間は止めて待つ）
+    finalChargeSec: 2.6,    // 溜めの長さ（その子の台詞・鼓動・チャームポイントへ集まる光）
+    finalSqueezes: 4,       // そのあと、チャームポイントで絞る回数（最後の 1 回で、残りの濃さを特大で吸う）
+    finalSqueezeGapSec: 0.6,
+    finalAfterSec: 1.2,     // 出し切ったあと、絶頂を終えるまで
+    finalPerDensity: 0.5,
+    finalReserve: 0.4,      // 絶頂中の吸い上げでは、絶頂した瞬間の濃さのこれだけは使わずに残す（最後のドレインの分）
+    finalMinDensity: 40,    // 最後のドレインは、濃さがこれより薄くても、これだけの濃さとして吸う（濃さ 0 でも起きる）   // 最後のドレイン：残っていた濃さ 1 あたり、経験値の基礎値のこれだけ（さらに、絶頂した瞬間の倍率が掛かる）
     floorKeep: 0.4,         // 階段を降りると、頭が少し冷えて濃さがこれだけ残る（階が多くても、濃さが際限なく溜まらないように）
     layer: 100,             // ゲージ1本ぶん（それを超えると、色が深くなって2本目に入る）
     popupMin: 3,            // これ以上濃くなったときだけ、主人公の上に出す
@@ -1265,7 +1273,6 @@ export const B = deepFreeze({
     inviteSec: 5,           // 誘いの一枚絵が出ている秒数
     touchMul: 1.8,          // 誘いに乗って触れたときの、デメリットの倍率（MP・経験値・耐性・蓄積デバフ）
     touchLoseChance: 0.8,   // 誘いに乗って触れたとき、その子への負け癖が進む確率
-    touchGiftChance: 0.6,   // 誘いに乗って触れたとき、その子の贈り物を着けさせられる確率
     touchCharmedTurns: 2,
     // 誘いの連鎖：誘いに乗るたび（この冒険の間）、次の見せつけが来やすく、誘いが長く、代償も重くなる
     chainChancePer: 0.4,    // 見せつけの確率 +40%/回（最大 chainMax 回ぶん）
@@ -1329,7 +1336,8 @@ export const B = deepFreeze({
     refuseResist: 4,        // 拒む：その子の部位への耐性（永続）
     refuseEnemyLevel: 2,    // 拒む：その子の種族のレベル
     againGold: 150,         // また会いたい：次の冒険の所持金
-    againVials: 2           // また会いたい：魔力の小瓶
+    againVials: 2,          // また会いたい：魔力の小瓶
+    againTribute: 500       // また会いたい：その子に、この額を貢いだのと同じ（吸われる量 +20%）
   },
   // 拘束中に「自分から押し付けてしまう」（selfPress.js）
   selfPress: {
@@ -1337,12 +1345,6 @@ export const B = deepFreeze({
     escapeLossPerSec: 0.12, // 押している間、脱出の進みが毎秒これだけ戻る（必要数に対する割合）
     condPerSec: 0.3,        // 押している間、拘束役の蓄積デバフが毎秒進む
     fxEverySec: 0.45,
-    // 拘束役の贈り物（呪いの装備）を着けていると、段ごとに重くなる
-    giftDrainPerLevel: 0.5, // 吸われる量 +50%/段
-    giftCondPerLevel: 1.0,  // 蓄積デバフ +100%/段
-    giftTickSec: 3,         // この秒数ごとに
-    giftDeepenChance: 0.2,  // 贈り物が深く食い込む（段が上がる）確率/段
-    giftLoseChance: 0.15,   // その子への負け癖が進む確率/段
     pulseRateMul: 1.3,      // 押し付けている間、ドレインパルスの間隔が詰まる（1.3 倍の速さ）
     // 押し付け続けると、自分から離れられなくなる（絶頂するまで拘束が続く）
     lockSec: 3,             // この秒数、続けて押し付けると
@@ -1397,22 +1399,9 @@ export const B = deepFreeze({
     drainPerGold: 0.0004,        // 貢いだ累計 × この値だけ、その種族の吸収が強くなる
     drainCap: 0.6
   },
-  // 敵からの贈り物（呪いの装備）
-  gifts: {
-    chance: { accept: 0.4, timeout: 0.55, request: 0.3 },
-    maxLevel: 3,
-    drainPerLevel: 0.2,          // その種族の吸収 +20%/段
-    escapePerLevel: 0.1,         // その種族の拘束の脱出必要数 +10%/段
-    resistDownPerLevel: 6,       // その部位の耐性 -6/段
-    expBonusPerLevel: 0.15,      // 恩恵：倒した敵の経験値 +15%/段
-    goldBonusPerLevel: 0.2,      // 恩恵：拾うお金 +20%/段
-    acheChancePerLevel: 0.2,     // 階の始まりに疼く確率/段（その種族の蓄積デバフが溜まる。負け癖は進まない）
-    acheCond: 2
-  },
   // 行商ちゃん
   merchant: {
     floorChance: 0.7,
-    removeGift: { base: 120, perLevel: 80 },
     buyBackMul: 2,
     // 品ぞろえ：階ごとに 5 枠（道具 2・回復・永続デバフの解除・スキル）。売り切れたら、その階はおしまい
     stock: { heal: 90, cure: 160, skill: 140 },
@@ -1543,7 +1532,6 @@ export const B = deepFreeze({
     resistDrop: 6,
     maxResistAttrs: 5,
     condFill: 3,            // まわりの敵の蓄積デバフが、それぞれこれだけ溜まる
-    forceGift: true,        // 負かした敵が、贈り物（呪いの装備）を着けさせる
     tailSec: 2.6,
     // 拘束されたまま、絶頂が終わるまで吸われ続ける（拘束していた子がいるとき）
     bindShow: {
@@ -2236,7 +2224,9 @@ export const B = deepFreeze({
     secondMul: 0.35,          // 2 人目のエリート（1 人目が出たときだけ）は、確率がこの倍
     maxPerFloor: 2,           // 1 つの階に、同時にいるエリートの上限
     reinforceChance: 0.08,    // 援軍・声を聞きつけて来た子が、エリートである確率
-    toughMul: 0.5,            // みなタフ：主人公から受けるダメージ ×0.5
+    toughMul: 0.6,            // みなタフ：主人公から受けるダメージ ×0.6
+    minDamageMul: 0.35,       // 硬さの下限：エリート・鉄壁・守護・しぶとさ・戦い方がどれだけ重なっても、受けるダメージはこれより減らない（どの子にも）
+    traitCount: { second: 0.35, third: 0.15, perFloor: 0.05 },   // 能力の数：2 つ目・3 つ目がつく確率（深い階ほど +perFloor）
     traits: {
       swift: { name: '俊足', desc: '主人公が離れていると、1 ターンに 2 歩迫ってくる', extraStepFrom: 2 },
       allure: { name: '魅惑の香', desc: '近く（2 マス）にいるだけで、毎ターン MP が漏れ、その子の蓄積デバフが溜まる', range: 2, mpRate: 0.03, cond: 4 },
@@ -2244,10 +2234,25 @@ export const B = deepFreeze({
       guardian: { name: '守護', desc: 'まわり（2 マス）の女の子が主人公から受けるダメージ ×0.7', range: 2, damageMul: 0.7 },
       leech: { name: '吸精', desc: '拘束・技で吸う量が 1.5 倍', mul: 1.5 },
       elusive: { name: '幻惑の身のこなし', desc: '主人公の通常攻撃を 30% でかわす', dodge: 0.3 },
-      regen: { name: '再生', desc: '5 ターンごとに、最大 HP の 12% 回復する', everyTurns: 5, rate: 0.12 },
+      regen: { name: '再生', desc: '5 ターンごとに、最大 HP の 8% 回復する', everyTurns: 5, rate: 0.08 },
       thorns: { name: '甘い棘', desc: '通常攻撃を当てると、MP を吸い返され、その子の蓄積デバフが溜まる', mpRate: 0.04, cond: 2 },
       gaze: { name: '魅了の眼', desc: '3 マス以内で目が合うと、ときどき魅了される（1 ターン動けない）', range: 3, chance: 0.18, cooldown: 5 },
-      lastWish: { name: '置き土産', desc: '倒すと甘い香りが弾け、MP が漏れて経験値が濃くなる', mpRate: 0.1, density: 60 }
+      lastWish: { name: '置き土産', desc: '倒すと甘い香りが弾け、MP が漏れて経験値が濃くなる', mpRate: 0.1, density: 60 },
+      meromero: { name: 'メロメロボディ', desc: '通常攻撃を当てると、30% でメロメロになる（魅了：1 ターン動けない）', chance: 0.3, turns: 1 },
+      veil: { name: '甘いヴェール', desc: '最初に受けた通常攻撃を 1 回だけ、ふわりと受け流す' },
+      frenzy: { name: '昂り', desc: 'HP が半分を切ると、吸う量 ×1.6', below: 0.5, mul: 1.6 },
+      gourmet: { name: '美食家', desc: '経験値が濃いほど、吸う量が増える（濃さ 100 ごとに +25%、最大 ×2）', per: 0.25, step: 100, max: 2 },
+      packLeader: { name: '群れの長', desc: 'まわり（2 マス）の女の子が吸う量 ×1.3', range: 2, mul: 1.3 },
+      beckon: { name: '手招き', desc: '3 マス以内にいると、ときどき 1 歩引き寄せられる', range: 3, chance: 0.25, cooldown: 3 },
+      blowKiss: { name: '投げキッスの雨', desc: '見えていれば、離れていても 4 ターンごとに MP を 5% 吸う', everyTurns: 4, range: 6, mpRate: 0.05 },
+      whisper: { name: '耳もとの囁き', desc: '3 マス以内にいると、毎ターン経験値の濃さ +3', range: 3, density: 3 },
+      warp: { name: '神出鬼没', desc: '主人公が 4 マス以上離れていると、6 ターンごとにすぐそばへ現れる', minDist: 4, everyTurns: 6 },
+      blindfold: { name: '目隠しの手', desc: '背後に回られると、ときどき目隠しされ、3 ターンの間、視界がまわり 1 マスだけになる', chance: 0.35, turns: 3, radius: 1, cooldown: 8 },
+      shadowStep: { name: '影縫い', desc: '隣まで来ると、主人公の背後へ回り込もうとする', chance: 0.5 },
+      stairGuard: { name: '階段番', desc: '階段の近くから離れない。降りようとすると、一度だけ引き止めて技を使ってくる', guardRange: 5, stayDist: 2 },
+      hide: { name: '隠れんぼ', desc: '3 マスより離れていると見えない（マップにも映らない）', range: 3 },
+      queenBee: { name: '女王蜂', desc: 'この子がいる間、階のほかの女の子が 2 ターンごとに最大 HP の 4% 回復する（先に倒すべき子）', everyTurns: 2, rate: 0.04 },
+      soulScent: { name: '魂の残り香', desc: '倒すと、まわりに甘い香りが 30 ターン残る。踏むとその子の蓄積デバフが溜まり、MP が漏れる', turns: 30, radius: 1, cond: 3, mpRate: 0.03 }
     },
     expMul: 2,                // 倒したときの経験値 ×expMul
     goldMul: 2                // 倒したときのお金 ×goldMul

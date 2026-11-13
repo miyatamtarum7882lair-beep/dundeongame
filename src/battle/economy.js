@@ -1,14 +1,15 @@
 // File: src/battle/economy.js
-// お金・貢ぎ・装備・敵からの贈り物（呪いの装備）・アイテム・拠点の強化。
+// お金・貢ぎ・装備・アイテム・拠点の強化。
 //   所持金        save.currentRun.gold（ランごと。敗北するとすべて貢がされる）
-//   装備          save.persistent.equipment = { slots: { mouth, hand, bust, hip, foot }, bag: [] }（ランをまたぐ）
+//   装備          武器 hero.weaponItem・防具 persistent.equipment.armor・装飾品 currentRun.relics / relicBag（data/equipment.js。どれもその冒険だけ）
 //   アイテム      save.persistent.consumables[id] = 個数
 //   盗まれた物    save.persistent.stolenItems = [{ id, raceId }]（行商ちゃんの店で買い戻せる）
 //   貢いだ額      save.persistent.tributes[raceId]
 //   拠点          save.persistent.baseUpgrades[id] = 段階、雪辱ポイントは persistent.rp
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { CONDITIONS } from '../data/conditioning.js';
-import { ITEMS, GEAR, SLOTS, GIFT_LINES, GIFT_ACHE, giftName, BASE_UPGRADES } from '../data/shopCatalog.js';
+import { ITEMS, BASE_UPGRADES } from '../data/shopCatalog.js';
+import { ARMORS, ACCESSORY_SLOTS, armorMpRate } from '../data/equipment.js';
 import { loseHeroExp } from './expDrain.js';
 import { expNeeded } from './damage.js';
 import { corruptionState } from '../data/corruption.js';
@@ -16,16 +17,19 @@ import { applyDreamToRun } from './dream.js';
 import { perkMul } from './enemyPerks.js';
 import { hasBlessing, fallRpMul } from '../data/fallBlessings.js';
 import { shiftCorruption } from '../data/corruption.js';
-import { expGainMul, resistBonus } from './heroBonus.js';
+import { expGainMul, resistBonus, relicEff } from './heroBonus.js';
 import { RELICS, hasCurse } from '../data/relics.js';
 import { collectDebuffs } from '../ui/debuffPanel.js';
 import { RUN_SKILLS_BY_ID, runSkillCandidates, slotOpenFor } from '../data/runSkills.js';
 
 export function ensureEconomy(p) {
   p.equipment ??= {};
-  p.equipment.slots ??= {};
-  for (const s of SLOTS) p.equipment.slots[s] ??= null;
-  p.equipment.bag ??= [];
+  // 前の「部位ごとの装備・袋・贈り物」は、防具 1 枠になった（どれもその冒険だけの物なので、引き継がない）
+  if ('slots' in p.equipment || 'bag' in p.equipment) {
+    delete p.equipment.slots;
+    delete p.equipment.bag;
+  }
+  if (p.equipment.armor === undefined) p.equipment.armor = null;
   p.consumables ??= {};
   for (const id of Object.keys(ITEMS)) p.consumables[id] ??= 0;
   p.stolenItems ??= [];
@@ -34,13 +38,6 @@ export function ensureEconomy(p) {
   return p;
 }
 
-export function makeGear(id) {
-  const g = GEAR[id];
-  const item = { kind: 'gear', id, slot: g.slot, name: g.name, resist: g.resist, dur: g.dur, maxDur: g.dur };
-  if (g.touchAlways) item.touchAlways = true;
-  if (g.attackMul) item.attackMul = g.attackMul;
-  return item;
-}
 
 export class Economy {
   /** @param {import('./combat.js').Combat} combat */
@@ -60,58 +57,61 @@ export class Economy {
     if (!forEscape) v -= this.combat.floorResistDrop?.(attr) ?? 0;   // ○の階
     if (!forEscape) v -= this.combat.neonResistDrop?.(attr) ?? 0;    // 繁華街のネオン看板に見とれた
     if (!forEscape) v += resistBonus(this.combat.save, this.B);   // 技能「心の盾」（脱出のクリック数には入れない）
-    const item = p.equipment.slots[attr];
-    if (item?.kind === 'gear' && item.dur > 0) v += item.resist;
-    if (item?.kind === 'gift') v -= this.B.gifts.resistDownPerLevel * item.level;
+    v += this.armorResist(attr);
     v += 3 * (p.baseUpgrades.resistAll ?? 0);
     return v;
   }
 
-  // 攻撃すると必ずチャームポイントに触れてしまう装備（触れたがりの手袋）
+  /** 着けている防具（溶かされていなければ） */
+  armor() {
+    const a = this.p.equipment.armor;
+    return a?.kind === 'armor' && a.dur > 0 ? a : null;
+  }
+
+  armorResist(attr) {
+    return this.armor()?.resists?.[attr] ?? 0;
+  }
+
+  /**
+   * 防具の最大MPを、いま着ている物に合わせる（着替え・溶けた・冒険の始まり・拠点）。
+   * hero.armorMp：防具で足している分。着ていない時の最大MP × mpRate
+   */
+  syncArmorMp() {
+    const hero = this.run.hero;
+    if (!hero) return 0;
+    const had = hero.armorMp ?? 0;
+    const base = Math.max(1, hero.maxMp - had);
+    const want = Math.round(base * armorMpRate(this.armor()));
+    const d = want - had;
+    if (!d) return 0;
+    hero.maxMp = Math.max(1, hero.maxMp + d);
+    hero.mp = Math.max(0, Math.min(hero.maxMp, hero.mp + Math.max(0, d)));
+    hero.armorMp = want;
+    return d;
+  }
+
+  // 攻撃すると必ずチャームポイントに触れてしまう防具（触れたがりの手袋）
   touchGear() {
-    for (const s of SLOTS) {
-      const it = this.p.equipment.slots[s];
-      if (it?.kind === 'gear' && it.dur > 0 && (it.touchAlways || GEAR[it.id]?.touchAlways)) return it;
-    }
-    return null;
+    const a = this.armor();
+    return a && (a.touchAlways || ARMORS[a.id]?.touchAlways) ? a : null;
   }
 
   attackMul() {
-    let m = 1;
-    for (const s of SLOTS) {
-      const it = this.p.equipment.slots[s];
-      if (it?.kind === 'gear' && it.dur > 0) m *= it.attackMul ?? GEAR[it.id]?.attackMul ?? 1;
-    }
-    return m;
+    const a = this.armor();
+    return a ? (a.attackMul ?? ARMORS[a.id]?.attackMul ?? 1) : 1;
   }
 
-  giftsOf(raceId) {
-    return SLOTS.map((s) => this.p.equipment.slots[s]).filter((it) => it?.kind === 'gift' && it.raceId === raceId);
-  }
-
-  giftLevel(raceId) {
-    return this.giftsOf(raceId).reduce((sum, g) => sum + g.level, 0);
-  }
-
-  allGiftLevel() {
-    return SLOTS.reduce((sum, s) => sum + (this.p.equipment.slots[s]?.kind === 'gift' ? this.p.equipment.slots[s].level : 0), 0);
-  }
-
-  // その種族から受ける吸収の倍率（贈り物の呪い・貢いだ額）
+  // その種族から受ける吸収の倍率（貢いだ額。永続能力「貢がせ上手」で伸びる）
   drainMulFrom(raceId) {
     const T = this.B.tribute;
-    const tribute = Math.min(T.drainCap, (this.p.tributes[raceId] ?? 0) * T.drainPerGold);
-    return (1 + this.B.gifts.drainPerLevel * this.giftLevel(raceId)) * (1 + tribute);
-  }
-
-  escapeMulFrom(raceId) {
-    return 1 + this.B.gifts.escapePerLevel * this.giftLevel(raceId);
+    const tribute = Math.min(T.drainCap, (this.p.tributes[raceId] ?? 0) * T.drainPerGold * perkMul(this.combat.p, raceId, 'tributeLure'));
+    return 1 + tribute;
   }
 
   // ---- お金 ----
   gainGold(amount, x, y) {
     const c = this.combat;
-    const n = Math.max(0, Math.round(amount * (1 + this.B.gifts.goldBonusPerLevel * this.allGiftLevel())));
+    const n = Math.max(0, Math.round(amount * relicEff(this.combat.save).goldMul));   // 招き猫の根付・黄金の首輪
     if (!n) return 0;
     this.run.gold += n;
     if (x !== undefined) c.fx({ type: 'damage', delay: 0.3, x, y, text: `+${n}G`, style: 'heal' });
@@ -127,7 +127,7 @@ export class Economy {
 
   expRewardMul() {
     const perfume = (this.run.perfumeTurns ?? 0) > 0 ? this.B.economy.perfumeExpMul : 1;
-    return perfume * (1 + this.B.gifts.expBonusPerLevel * this.allGiftLevel()) * expGainMul(this.combat.save, this.B);   // 経験の心得・技能「経験の糧」
+    return perfume * expGainMul(this.combat.save, this.B);   // 経験の心得・技能「経験の糧」
   }
 
   // 盗む技が当たった：お金と、ときどきアイテムを盗まれる
@@ -319,80 +319,16 @@ export class Economy {
     return amount;
   }
 
-  // ---- 敵からの贈り物（呪いの装備）----
-  rollGift(enemy, attr, kind) {
-    const chance = (this.B.gifts.chance[kind] ?? 0) * (enemy ? perkMul(this.combat.p, enemy.speciesId, 'giftGiver') : 1);
-    if (!enemy || Math.random() >= chance) return null;
-    return this.forceGift(enemy, attr);
-  }
-
-  forceGift(enemy, attr) {
-    const c = this.combat;
-    const p = this.p;
-    const slot = SLOTS.includes(attr) ? attr : (ENEMIES_BY_ID[enemy.speciesId]?.attr ?? 'mouth');
-    const slotKey = SLOTS.includes(slot) ? slot : 'mouth';
-    const cur = p.equipment.slots[slotKey];
-    const G = this.B.gifts;
-    let item;
-    if (cur?.kind === 'gift' && cur.raceId === enemy.speciesId) {
-      if (cur.level >= G.maxLevel) return null;
-      cur.level += 1;
-      item = cur;
-      c.emit('log', 'giftDeepen', { name: enemy.name, item: item.name, level: item.level });
-    } else {
-      if (cur) p.equipment.bag.push(cur);   // 着けていた物は脱がされる
-      item = { kind: 'gift', id: `gift:${enemy.speciesId}:${slotKey}`, slot: slotKey, raceId: enemy.speciesId, name: giftName(enemy.speciesId, slotKey), level: 1 };
-      p.equipment.slots[slotKey] = item;
-      c.emit('log', 'giftEquip', { name: enemy.name, item: item.name, removed: cur?.name ?? '' });
-    }
-    // 演出：その子の色で包まれ、名前が刻まれる
-    const hero = c.exp.hero;
-    const hb = c.body(hero);
-    const hy = c.head(hero).y;
-    const th = c.theme(enemy);
-    const y = { mouth: hy + 6, hand: hb.y + 6, bust: hb.y - 18, hip: hb.y + 14, foot: hb.y + 38 }[slotKey];
-    c.later(0.6, () => {
-      c.fx({ type: 'wash', color: th.main, alpha: 0.26, mode: 'full', life: 1.3 });
-      c.fx({ type: 'swirl', x: hb.x, y, shapes: ['heart', 'ribbon', 'heartLine'], colors: [th.main, th.glow, '#ffd6ec'], count: 18, r0: 90, r1: 8, turns: 1.4, life: 0.9, size: [5, 9], glow: true });
-      c.fx({ type: 'burst', delay: 0.85, x: hb.x, y, shapes: ['heart', 'heart'], colors: [th.main, '#ff2d86'], count: 14, speed: [60, 160], size: [5, 9], life: 0.9, glow: true });
-      c.fx({ type: 'callout', delay: 0.5, x: hb.x, y: hy - 130, text: item.level > 1 ? `${item.name}が食い込む…（${item.level}段）` : `${item.name}を着けられた…`, color: th.main, size: 24, life: 2.0, rise: 14 });
-      c.emit('se', { id: 'giftEquip', tx: enemy.tx, ty: enemy.ty });
-      const lines = GIFT_LINES[slotKey];
-      c.speak(enemy, lines[Math.min(lines.length - 1, item.level - 1)]);
-    });
-    c.emit('persist');
-    return item;
-  }
-
-  // 階の始まり：着けている贈り物が疼いて、その子への負け癖が進むことがある
-  onFloorStart() {
-    const c = this.combat;
-    const p = this.p;
-    const G = this.B.gifts;
-    for (const s of SLOTS) {
-      const g = p.equipment.slots[s];
-      if (g?.kind !== 'gift' || Math.random() >= G.acheChancePerLevel * g.level) continue;
-      // 負け癖は、自分から選んだときだけ。疼きは、その子の蓄積デバフを溜める
-      const cid = conditionOfRace(g.raceId);
-      if (cid) c.handleEvents(c.conditions.gain(cid, G.acheCond ?? 2, { floorKey: c.floorKey() }), null, null);
-      c.emit('log', 'giftAche', { text: GIFT_ACHE[s], name: ENEMIES_BY_ID[g.raceId]?.name ?? g.raceId, stage: g.level });
-    }
-  }
-
-  // 贈り物を着けた種族は、匂いをたどって追ってくる
-  luresRace(raceId) {
-    return this.giftLevel(raceId) > 0;
-  }
-
-  // 拘束の吸収1回ごとに、その部位の装備が溶かされる
+  // 拘束の吸収1回ごとに、責められた部位を覆う防具が溶かされる
   wearGear(binders) {
     const c = this.combat;
     for (const { attr, unit } of binders) {
-      const item = this.p.equipment.slots[attr];
-      if (item?.kind !== 'gear' || item.dur <= 0) continue;
+      const item = this.armor();
+      if (!item || !item.resists?.[attr]) continue;
       item.dur = Math.max(0, item.dur - this.B.economy.gearWearPerPulse);
       if (item.dur > 0) continue;
-      this.p.equipment.slots[attr] = null;
+      this.p.equipment.armor = null;
+      this.syncArmorMp();   // 溶けたら、増えていた最大MPも戻る
       const hb = c.body(c.exp.hero);
       c.emit('log', 'gearMelted', { name: unit.name, item: item.name });
       c.emit('se', { id: 'gearMelt', tx: unit.tx, ty: unit.ty });
@@ -401,27 +337,42 @@ export class Economy {
     }
   }
 
-  // ---- 装備の付け外し（贈り物は自分では外せない）----
-  equipFromBag(index) {
-    const p = this.p;
-    const item = p.equipment.bag[index];
-    if (!item || item.kind !== 'gear') return { ok: false, message: 'それは着けられない' };
-    const cur = p.equipment.slots[item.slot];
-    if (cur?.kind === 'gift') return { ok: false, message: `${cur.name}が外れない……（行商ちゃんに頼むしかない）` };
-    p.equipment.bag.splice(index, 1);
-    if (cur) p.equipment.bag.push(cur);
-    p.equipment.slots[item.slot] = item;
-    return { ok: true, message: `${item.name}を装備した` };
+  // ---- 装飾品（2 枠）：拾うと空いている枠に着ける。埋まっていたら持ち物へ（ステータス画面で付け替える）----
+  /** 拾った装飾品。戻り値 { equipped, cursed, message } */
+  gainRelic(r) {
+    const run = this.run;
+    run.relics ??= [];
+    run.relicBag ??= [];
+    const def = RELICS[r.id];
+    if (run.relics.length < ACCESSORY_SLOTS) {
+      run.relics.push({ id: r.id });
+      return { ok: true, equipped: true, cursed: Boolean(def.cursed), message: def.cursed ? `${def.name}は、呪われていた……！（${def.cost}）` : `${def.name}を身に着けた（${def.desc}）` };
+    }
+    run.relicBag.push({ id: r.id, known: Boolean(r.known) });
+    return { ok: true, equipped: false, message: `${def.name}を拾った（装飾品の枠が埋まっている。ステータス画面で付け替えられる）` };
   }
 
-  unequip(slot) {
-    const p = this.p;
-    const cur = p.equipment.slots[slot];
-    if (!cur) return { ok: false, message: '何も着けていない' };
-    if (cur.kind === 'gift') return { ok: false, message: `${cur.name}が外れない……（行商ちゃんに頼むしかない）` };
-    p.equipment.slots[slot] = null;
-    p.equipment.bag.push(cur);
-    return { ok: true, message: `${cur.name}を外した` };
+  /** 装飾品の付け替え：slot（0/1）を、持ち物の bagIndex と入れ替える（bagIndex が null なら外す）。呪いは外せない */
+  swapRelic(slot, bagIndex) {
+    const run = this.run;
+    run.relics ??= [];
+    run.relicBag ??= [];
+    const cur = run.relics[slot] ?? null;
+    if (cur && RELICS[cur.id]?.cursed) return { ok: false, message: `${RELICS[cur.id].name}は呪われていて、外せない` };
+    const next = bagIndex === null || bagIndex === undefined ? null : run.relicBag[bagIndex];
+    if (bagIndex !== null && bagIndex !== undefined && !next) return { ok: false, message: 'もう無い' };
+    if (next) run.relicBag.splice(bagIndex, 1);
+    if (cur) run.relicBag.push({ id: cur.id, known: true });
+    if (next) {
+      if (slot < run.relics.length) run.relics[slot] = { id: next.id };
+      else run.relics.push({ id: next.id });
+    } else if (cur) run.relics.splice(slot, 1);
+    const def = next ? RELICS[next.id] : null;
+    if (def?.cursed) {
+      this.combat.cursedFx?.(def);
+    }
+    this.combat.emit('persist');
+    return { ok: true, cursed: Boolean(def?.cursed), message: def ? (def.cursed ? `${def.name}は、呪われていた……！（${def.cost}）` : `${def.name}を身に着けた`) : `${RELICS[cur?.id]?.name ?? ''}を外した` };
   }
 
   // ---- アイテム ----
@@ -502,23 +453,19 @@ export class Economy {
     if (this.run.neonGaze?.turns > 0) this.run.neonGaze.turns -= 1;
   }
 
-  // ---- 床で拾った部位の装備 ----
-  // 装備する：いま着けている物は持ち物へ。外せない贈り物を着けていたら、拾った物は持ち物へ
+  // ---- 床で拾った武器・防具：拾ったときだけ持ち替えられる。いままでの物は、その場に置いていく ----
   equipPicked(item) {
-    const slots = this.p.equipment.slots;
-    const cur = slots[item.slot];
-    if (cur?.kind === 'gift') {
-      this.p.equipment.bag.push(item);
-      return { ok: true, bagged: true, message: `${cur.name}が外れないので、${item.name}は持ち物にしまった` };
+    if (item.kind === 'weapon') {
+      const hero = this.run.hero;
+      const before = hero.weaponItem?.name ?? this.B.weapons[hero.weapon]?.name ?? '';
+      hero.weapon = item.type;
+      hero.weaponItem = item;
+      return { ok: true, message: `${item.name}に持ち替えた（${before}は置いていった）` };
     }
-    if (cur) this.p.equipment.bag.push(cur);
-    slots[item.slot] = item;
-    return { ok: true, message: `${item.name}を装備した${cur ? `（${cur.name}は持ち物へ）` : ''}` };
-  }
-
-  bagPicked(item) {
-    this.p.equipment.bag.push(item);
-    return { ok: true, message: `${item.name}を持ち物にしまった` };
+    const cur = this.p.equipment.armor;
+    this.p.equipment.armor = item;
+    const d = this.syncArmorMp();
+    return { ok: true, message: `${item.name}を着た${d > 0 ? `（最大MP +${d}）` : ''}${cur ? `（${cur.name}は置いていった）` : ''}` };
   }
 
   // ---- 行商ちゃんの品ぞろえ：階ごとに 5 枠（道具 2・回復・永続デバフの解除・スキル）----
@@ -663,29 +610,6 @@ export class Economy {
   buyItem(id, method) {
     const res = this.pay(this.price(ITEMS[id].price), method);
     if (res.ok) this.p.consumables[id] = (this.p.consumables[id] ?? 0) + 1;
-    return res;
-  }
-
-  buyGear(id, method) {
-    const res = this.pay(this.price(GEAR[id].price), method);
-    if (!res.ok) return res;
-    const item = makeGear(id);
-    const cur = this.p.equipment.slots[item.slot];
-    if (!cur) this.p.equipment.slots[item.slot] = item;
-    else this.p.equipment.bag.push(item);
-    return { ...res, equipped: !cur };
-  }
-
-  giftRemovePrice(item) {
-    const R = this.B.merchant.removeGift;
-    return this.price(R.base + R.perLevel * (item.level - 1));
-  }
-
-  removeGift(slot, method) {
-    const item = this.p.equipment.slots[slot];
-    if (item?.kind !== 'gift') return { ok: false, message: '外す物が無い' };
-    const res = this.pay(this.giftRemovePrice(item), method);
-    if (res.ok) this.p.equipment.slots[slot] = null;
     return res;
   }
 

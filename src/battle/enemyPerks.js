@@ -23,7 +23,7 @@ export const PERKS = {
   callFriends: { name: '仲間呼び', per: 0.05, unit: '%', desc: '拘束に加わってくる確率', bias: ['hand', 'foot'] },
   rubMaster: { name: '擦り付け上手', per: 0.06, unit: '%', desc: 'こすり合わせの速さ', bias: ['bust', 'hip'] },
   backTaker: { name: '背後取り', per: 0.05, unit: '%', desc: '背後からの技の威力', bias: ['hip', 'foot'] },
-  giftGiver: { name: '贈り物上手', per: 0.05, unit: '%', desc: '贈り物（呪いの装備）を着けさせる確率', bias: ['hand', 'foot'] },
+  tributeLure: { name: '貢がせ上手', per: 0.08, unit: '%', desc: '貢がせた額で強くなる吸収の伸び', bias: ['hand', 'foot'] },
   weakSeer: { name: '見透かし', per: 0.08, unit: '%', desc: '教え合った弱点の効き目', bias: ['mouth', 'hand'] },
   tracker: { name: 'しつこい追跡', per: 0.06, unit: '%', desc: '階の始まりに居場所を嗅ぎつける確率', bias: ['foot', 'hip'] },
   touchLure: { name: '触れさせ上手', per: 0.06, unit: '%', desc: '拘束中に自分から触れたとき、吸われる量', bias: ['mouth', 'bust'] },
@@ -54,7 +54,7 @@ export const PERKS = {
 export const PERK_IDS = Object.keys(PERKS);
 
 // 消した能力 → 置き換える能力（古いセーブ用。段はそのまま引き継ぐ）
-const REPLACED = { supple: 'rubShow', clingyArms: 'uniteBreath', evadeSeal: 'levelSurge', sweetVoice: 'touchLure' };
+const REPLACED = { supple: 'rubShow', clingyArms: 'uniteBreath', evadeSeal: 'levelSurge', sweetVoice: 'touchLure', giftGiver: 'tributeLure' };
 
 /** 古いセーブに残った、消した能力を置き換える（storage.js の migrate から） */
 export function migratePerkIds(p) {

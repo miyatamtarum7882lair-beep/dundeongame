@@ -1,9 +1,9 @@
 // File: src/ui/gameMenu.js
-// メニュー（M キー / タイトル）。タブ：ステータス・図鑑・回想部屋・設定。
-//   ステータス … レベル、属性ごとの耐性、永続デバフ、記録
+// メニューの画面（ひとつずつ独立。タブは無い）。拠点のそれぞれの置き物から開く（ステータスは ui/statusView.js）。
 //   図鑑       … 出会った敵の一枚絵・チャームポイント・技（進化・上位技・その技で負けた回数）・負け癖・絆。デバッグ操作も兼ねる
 //   回想部屋   … 負けた技の回想（再現）と、敵を選んでの模擬戦（結果は保存されない）。デバッグ操作
-//   設定       … 音量（全体・BGM・効果音）など
+//   拠点       … 雪辱ポイントで強化・堕ち度・交換所（雪辱の祭壇）
+//   設定       … 音量（全体・BGM・効果音）など（オルゴール・タイトル）
 import { ENEMIES, ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_DEFS } from '../data/skills.js';
@@ -15,7 +15,7 @@ import { isEvolved, hasLearned, evoState } from '../battle/skillEvolution.js';
 import { getMarkScore, markTier, MARK_TIER_NAMES } from '../battle/learning.js';
 import { DEBUG_ACTIONS } from '../core/debugTools.js';
 import { uniteNameOf, rubAttrsOf } from '../battle/pairBond.js';
-import { ITEMS, SLOTS, SLOT_NAMES, BASE_UPGRADES, upgradeDesc } from '../data/shopCatalog.js';
+import { BASE_UPGRADES, upgradeDesc } from '../data/shopCatalog.js';
 import { ensureEconomy } from '../battle/economy.js';
 import { memoryLines } from '../battle/enemyMemory.js';
 import { buildInventoryDebug } from './inventoryDebug.js';
@@ -24,17 +24,10 @@ import { buildSoftnessList, softHearts } from '../battle/softness.js';
 import { softHeartsEl } from './softHearts.js';
 import { FALL_BLESSINGS, FALL_EXCHANGE, exchangeText, doExchange, fallLevel, fallRpMul, fallCosts } from '../data/fallBlessings.js';
 import { CORRUPTION, corruptionState, bestFallLevel } from '../data/corruption.js';
-import { comboRateFor, comboMaxFor, touchChanceAdd, expGainMul, drainTakenMul, densityGainMul, resistBonus, killHealRate, magicOf, weaponLabel, attackBreakdown, heroWeapon, weaponRange, staffMpCost, relicEff, floorHpMul } from '../battle/heroBonus.js';
-import { WEAPON_INFO } from '../data/weapons.js';
-import { RELICS, relicsOf } from '../data/relics.js';
-import { stageDungeon } from '../data/stages.js';
-import { RUN_SKILLS, runSkillDesc } from '../data/runSkills.js';
-import { stageOf } from '../data/stages.js';
-import { expNeeded } from '../battle/damage.js';
-import { PINK, el, button, card, rowGrid, bar, fitPanel, uiScaleOf, UI_SCALES, UI_SCALE_NAMES } from './uiKit.js';
+import { PINK, el, button, card, rowGrid, fitPanel, uiScaleOf, UI_SCALES, UI_SCALE_NAMES } from './uiKit.js';
 import { raceLevelOf, RACE_LEVEL_MAX, raceDrainMul, perkMaxLevel, raceSlotCount } from '../battle/enemyPerks.js';
 
-const ATTR_ORDER = ['mouth', 'bust', 'hand', 'hip', 'foot'];
+
 
 function skillName(id) {
   return DEFEAT_SKILLS[id]?.name ?? id;
@@ -90,9 +83,9 @@ function evolveConditionLines(p, B, raceId, sid, kind) {
 export function openGameMenu(o) {
   const { save, B } = o;
   const p = ensureEconomy(save.persistent);
-  let tab = o.tab ?? 'status';
+  let tab = o.tab ?? 'settings';
   let showAll = false;         // 図鑑：未遭遇も表示（デバッグ）
-  let debugBagOpen = false;    // 持ち物：デバッグ欄を開いているか
+  let debugBagOpen = false;    // 設定：所持金・アイテムのデバッグ欄を開いているか
   let selected = ENEMIES[0].id;
 
   const root = el('div', '', {
@@ -113,14 +106,11 @@ export function openGameMenu(o) {
   const fit = () => fitPanel(panel, { scale: uiScaleOf(save), w: 1040, h: 720 });
   fit();
 
-  const TABS = [['status', 'ステータス'], ['bag', '持ち物'], ['codex', '図鑑'], ['recollection', '回想部屋'], ['base', '拠点'], ['settings', '設定']];
+  const TITLES = { codex: '図鑑', recollection: '回想部屋', base: '雪辱の祭壇', settings: '設定' };
+  if (!TITLES[tab]) tab = 'settings';
   function renderTabs() {
     tabs.replaceChildren();
-    for (const [id, label] of TABS) {
-      const active = id === tab;
-      const b = button(label, () => { tab = id; render(); }, { primary: active });
-      tabs.append(b);
-    }
+    tabs.append(el('div', TITLES[tab], { fontSize: '19px', fontWeight: 'bold', color: '#ffd6ec', padding: '2px 4px' }));
     tabs.append(el('div', '', { flex: '1' }));
     if (o.inSandbox()) tabs.append(button('回想を終える', () => { close(); o.endRecollection(); }, { color: PINK }));
     else if (o.retreat) {
@@ -137,184 +127,36 @@ export function openGameMenu(o) {
       });
       tabs.append(rb);
     }
-    tabs.append(button('閉じる（Esc / M）', close));
+    tabs.append(button('閉じる（Esc）', close));
   }
 
   function render() {
     renderTabs();
     body.replaceChildren();
-    if (tab === 'status') renderStatus();
-    else if (tab === 'codex') renderCodex();
+    if (tab === 'codex') renderCodex();
     else if (tab === 'recollection') renderRecollection();
-    else if (tab === 'bag') renderBag();
     else if (tab === 'base') renderBase();
     else renderSettings();
   }
 
-  // ---- ステータス ----
-  function renderStatus() {
-    const hs = save.currentRun.hero;
-    const cols = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '12px' });
-    body.append(cols);
-    const run = save.currentRun;
-    const hero = card('主人公');
-    const row = rowGrid(hero);
-    const pc = (v) => `${Math.round(v * 100)}%`;
-    row('レベル', `Lv${hs.level}`);
-    row('経験値', `${hs.exp} / ${expNeeded(hs.level, B)}（次のレベルまで ${Math.max(0, expNeeded(hs.level, B) - hs.exp)}）`);
-    row('HP', `${hs.hp} / ${hs.maxHp}（絶頂のときだけ減る）`);
-    row('MP', `${hs.mp} / ${hs.maxMp}${hs.tempMaxMp ? `（この冒険だけ +${hs.tempMaxMp}）` : ''}`);
-    row('経験値の濃さ', `${Math.round(run.expDensity ?? 0)}（絶頂で吸われる経験値 ×${(o.densityExpMul ? o.densityExpMul() : 1).toFixed(2)}）`, '#ff9fd0');
-    row('武器', weaponLabel(save, B));
-    row('ステージ', `ステージ${stageOf(run.stageId).no} ${stageOf(run.stageId).name}　${run.floor}階`);
-    row('倒した敵', `${run.kills ?? 0} 体（${B.runSkills.everyKills} 体ごとに技能を選べる）`);
-    row('所持金', `${run.gold} G`, '#ffd36b');
-    row('雪辱ポイント', `${p.rp ?? 0}`, '#9fe3ff');
-    cols.append(hero);
-
-    // 攻撃力：1 回の攻撃で入る量（この rollMin〜100%）。敵の HP は 100 ×（1 + 増え幅 ×（階 − 1））
-    const wid = heroWeapon(save);
-    const winfo = WEAPON_INFO[wid];
-    const bd = attackBreakdown(save, B);
-    const gearMul = o.attackMul ? o.attackMul() : 1;
-    const dcfg = stageDungeon(B, run.stageId);
-    const enemyHp = Math.round(B.enemy.hpBase * floorHpMul(dcfg, run.floor));
-    const atk = card(`攻撃（${weaponLabel(save, B)}）`);
-    atk.append(el('div', `1 回の攻撃で、攻撃力の ${pc(B.weapons.rollMin)}〜100% が入る（レベル差は関係ない）。この階の敵の HP は ${enemyHp}（1 階ごとに +${pc(dcfg.hpPerFloor ?? 0.2)}）。敵の頭上の「あと◯発」が、倒すまでの目安`, { fontSize: '12px', color: '#cbbbd0', marginBottom: '8px' }));
-    const arow = rowGrid(atk);
-    const total = bd.total * gearMul;
-    const parts = [`武器 ${bd.base}`];
-    if (bd.plus) parts.push(`砥石 +${bd.plus}`);
-    let formula = parts.join(' ');
-    if (bd.skill !== 1) formula += ` × 技能 ${bd.skill.toFixed(2)}`;
-    if (bd.relic !== 1) formula += ` × 装身具 ${bd.relic.toFixed(2)}`;
-    if (gearMul !== 1) formula += ` × 装備 ${gearMul.toFixed(2)}`;
-    arow('攻撃力', `${Math.round(total)}（${formula}）`, '#ffe066');
-    arow('この階の敵を倒すまで', `約 ${Math.max(1, Math.ceil(enemyHp / (total * (1 + B.weapons.rollMin) / 2)))} 発（硬い子・エリートは、もっと）`);
-    arow('届く範囲', winfo.reach);
-    arow('特徴', winfo.trait);
-    if (wid === 'bow' || wid === 'staff') arow('射程', `${weaponRange(save, B)} マス`);
-    if (wid === 'staff') arow('1 発の MP', `${staffMpCost(save, B)}`);
-    arow('連撃率', `${pc(comboRateFor(save, B))}（続けて最大 ${comboMaxFor(save, B)} 回）`);
-    if (wid === 'fist') arow('触れてしまう確率', `${pc(Math.max(0, B.weapons.fist.touchChance + touchChanceAdd(save, B)))}（敵の柔らかさで、さらに上がる。触れるとダメージ無し。連撃は止まらない）`);
-    const rel = relicEff(save);
-    if (rel.touchAny > 0) arow('触れてしまう確率（呪い）', pc(rel.touchAny), '#ff9fd0');
-    const mg = magicOf(save, B);
-    if (mg) arow('魔法の矢', `攻撃力 ${Math.round(mg.rate * B.enemy.hpBase)}・射程 ${mg.range} マス・${mg.cooldown} ターンに 1 回${mg.wait ? `（あと ${mg.wait}）` : '（撃てる）'}`, '#9fe3ff');
-    cols.append(atk);
-
-    // 装身具（呪いを含む）
-    const relCard = card('装身具');
-    const rl = relicsOf(run);
-    if (!rl.length) relCard.append(el('div', 'まだ何も着けていない（床に落ちていることがある。呪われていると外せない）', { color: '#cbbbd0' }));
-    for (const r of rl) {
-      const d = RELICS[r.id];
-      relCard.append(el('div', `${d.icon} ${d.name}${d.cursed ? '（呪い）' : ''}`, { fontWeight: 'bold', color: d.cursed ? '#ff9fd0' : '#d9a6ff', marginTop: '4px' }),
-        el('div', d.cursed ? `${d.desc}。代償：${d.cost}` : d.desc, { fontSize: '12px', color: '#cbbbd0' }));
-    }
-    cols.append(relCard);
-
-    // 守り・そのほかの補正
-    const def = card('守り・そのほか');
-    const drow = rowGrid(def);
-    drow('吸われる MP', `×${drainTakenMul(save, B).toFixed(2)}`);
-    drow('経験値が濃くなる量', `×${densityGainMul(save, B).toFixed(2)}`);
-    drow('耐性の上乗せ（技能）', `+${resistBonus(save, B)}`);
-    drow('倒したときの経験値', `×${expGainMul(save, B).toFixed(2)}`);
-    drow('倒したときの MP 回復', pc(killHealRate(save, B)));
-    cols.append(def);
-
-    // その冒険だけの技能
-    const rsCard = card('この冒険だけの技能');
-    const have = RUN_SKILLS.filter((s) => (run.runSkills?.[s.id] ?? 0) > 0);
-    if (!have.length) rsCard.append(el('div', `まだない（敵を ${Math.max(3, B.runSkills.everyKills - B.baseUpgradeValues.battleSense * (p.baseUpgrades?.battleSense ?? 0))} 体倒すごとに、1 つ選べる）`, { color: '#cbbbd0' }));
-    for (const s of have) {
-      rsCard.append(el('div', `${s.icon} ${s.name}${s.max > 1 ? ` ×${run.runSkills[s.id]}` : ''}`, { fontWeight: 'bold', color: '#ffe066', marginTop: '4px' }), el('div', runSkillDesc(s, B), { fontSize: '12px', color: '#cbbbd0' }));
-    }
-    cols.append(rsCard);
-
-    // 拠点の強化（雪辱ポイント）
-    const upCard = card('拠点の強化');
-    const urow = rowGrid(upCard);
-    for (const [id, up] of Object.entries(BASE_UPGRADES)) {
-      const n = p.baseUpgrades?.[id] ?? 0;
-      urow(up.name, n ? `${n} / ${up.max}段　${upgradeDesc(up, n, B)}` : `0 / ${up.max}段`, n ? '#9fe3ff' : '#887');
-    }
-    cols.append(upCard);
-
-    const res = card('チャームポイントへの耐性');
-    res.append(el('div', 'マイナスほど、その部位の誘惑に弱くなっている（拘束からの脱出・吸われる量に影響）', { fontSize: '12px', color: '#cbbbd0', marginBottom: '8px' }));
-    const rrow = rowGrid(res);
-    for (const attr of ATTR_ORDER) {
-      const v = o.resistanceOf ? o.resistanceOf(attr) : (p.resistances[attr] ?? 0);
-      const item = p.equipment.slots[attr];
-      const label = item ? `${ATTRS[attr].label}（${item.name}）` : ATTRS[attr].label;
-      rrow(label, bar(v, B.resist.floor, 100, v < 0 ? ATTRS[attr].color : '#9fe3ff'));
-    }
-    cols.append(res);
-
-    const deb = card('永続デバフ');
-    const list = collectDebuffs(p, { ...B, debuffPanel: { ...B.debuffPanel, maxRows: 99 } });
-    if (!list.length) deb.append(el('div', 'まだ何も刻まれていない', { color: '#cbbbd0' }));
-    for (const item of list) {
-      deb.append(el('div', `♡ ${item.label}`, { color: `rgba(255, ${Math.round(200 - 140 * item.strength)}, ${Math.round(225 - 90 * item.strength)}, 1)`, fontWeight: 'bold', margin: '2px 0' }));
-    }
-    deb.append(el('div', '敵ごとの負け癖は「図鑑」で確認できます', { fontSize: '12px', color: '#cbbbd0', marginTop: '8px' }));
-    cols.append(deb);
-
-    // 吸われた経験値の行き先
-    const dest = card('吸われた経験値の行き先');
-    const drainedList = Object.entries(p.drainedBy ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 8);
-    if (!drainedList.length) dest.append(el('div', 'まだ誰にも吸われていない', { color: '#cbbbd0' }));
-    const top = drainedList[0]?.[1] ?? 1;
-    drainedList.forEach(([rid, n], i) => {
-      const tier = B.drainedBy.tiers.filter((t) => n >= t).length;
-      const r = el('div', '', { display: 'grid', gridTemplateColumns: '22px 1fr 70px', gap: '8px', alignItems: 'center', margin: '4px 0', fontSize: '13px' });
-      const th = themeOf(rid);
-      const info = el('div');
-      info.append(el('div', `${ENEMIES_BY_ID[rid]?.name ?? rid}${tier ? `　♥${B.drainedBy.tierNames[tier - 1]}` : ''}`, { color: th.main, fontWeight: 'bold' }));
-      const track = el('div', '', { height: '7px', borderRadius: '4px', background: 'rgba(0,0,0,.5)', overflow: 'hidden' });
-      track.append(el('div', '', { height: '100%', width: `${(n / top) * 100}%`, background: `linear-gradient(90deg, #b85cff, ${th.main})` }));
-      info.append(track);
-      r.append(el('span', `${i + 1}`, { color: '#d7b5ff', fontWeight: 'bold', textAlign: 'center' }), info, el('span', String(Math.round(n)), { textAlign: 'right', color: '#d7b5ff', fontWeight: 'bold' }));
-      dest.append(r);
-    });
-    cols.append(dest);
-
-    const rec = card('記録');
-    const srow = rowGrid(rec);
-    const st = p.stats;
-    srow('絶頂した回数', `${st.climaxCount ?? 0} 回`, '#ff9fd0');
-    srow('敗北した回数', `${st.defeatCount ?? 0} 回`, PINK);
-    srow('誘惑を受け入れた', `${st.acceptCount ?? 0} 回`);
-    srow('時間切れで受け入れた', `${st.timeoutCount ?? 0} 回`);
-    srow('拘束中に自分から触れた', `${st.requestAcceptCount ?? 0} 回`);
-    srow('冒険の回数', `${p.runCount} 回`);
-    cols.append(rec);
-
-    cols.append(fallCard());
-  }
-
-  // 堕ち度：いまの段階・点数の内訳・恩恵と代償（ステータス・拠点の強化の両方で出す）
+  // 堕ち度：いまの段階・恩恵と代償（ステータス・雪辱の祭壇の両方で出す）
   function fallCard() {
     const cs = corruptionState(p);
-    const box = card(`堕ち度「${CORRUPTION.names[cs.level] || 'なし'}」（${cs.level} / 5 段）`);
+    const box = card(`堕ち度「${CORRUPTION.names[cs.level] || 'なし'}」　${cs.level} / 5`);
     const F = B.fall;
-    box.append(el('div', 'ダンジョンに入るたびに 0。絶頂するたびに 1 段深くなる。堕ち度 5 で絶頂すると、ちょうど HP が 0 になる（それより前の絶頂では、HP は 1 より下がらない）', { fontSize: '12px', color: '#ffe3f2', marginBottom: '6px', lineHeight: '1.5' }));
     const brow = rowGrid(box);
-    brow('吸われる経験値', `×${(1 + F.drainPerLevel * cs.level).toFixed(2)}（1 段ごとに +${Math.round(F.drainPerLevel * 100)}%）`);
-    brow('吸われる MP', `×${(1 + F.mpPerLevel * cs.level).toFixed(2)}（1 段ごとに +${Math.round(F.mpPerLevel * 100)}%）`);
-    brow('一度に吸われる上限', `×${(1 + F.capPerLevel * cs.level).toFixed(2)}（1 段ごとに +${Math.round(F.capPerLevel * 100)}%）`);
-    brow('次の絶頂で減る HP', cs.level >= CORRUPTION.max ? 'ぜんぶ（HP 0）' : `最大HPの ${Math.round((F.climaxHp[cs.level] ?? 0) * 100)}%`);
-    brow('これまでの最高', `${bestFallLevel(p)} 段（交換所・堕落の祝福は、ここで決まる）`);
-    box.append(el('div', '恩恵（その段階以上で、ずっと効く）', { fontSize: '13px', fontWeight: 'bold', color: '#ffd6ec', marginTop: '8px' }));
+    brow('吸われる経験値', `×${(1 + F.drainPerLevel * cs.level).toFixed(2)}`);
+    brow('吸われる MP', `×${(1 + F.mpPerLevel * cs.level).toFixed(2)}`);
+    brow('一度に吸われる上限', `×${(1 + F.capPerLevel * cs.level).toFixed(2)}`);
+    brow('次の絶頂で減る HP', cs.level >= CORRUPTION.max ? 'ぜんぶ' : `最大HPの ${Math.round((F.climaxHp[cs.level] ?? 0) * 100)}%`);
+    brow('これまでの最高', `${bestFallLevel(p)} 段`);
+    box.append(el('div', '恩恵', { fontSize: '13px', fontWeight: 'bold', color: '#ffd6ec', marginTop: '8px' }));
     for (const b of FALL_BLESSINGS) {
       const on = cs.level >= b.level;
       box.append(el('div', `${on ? '♥' : '♡'} ${CORRUPTION.names[b.level]}：${b.name} — ${b.desc}`, { fontSize: '12px', color: on ? '#ffc4e1' : '#887', margin: '2px 0' }));
     }
-    box.append(el('div', '変化・代償', { fontSize: '13px', fontWeight: 'bold', color: '#ffd6ec', marginTop: '8px' }));
+    box.append(el('div', '代償', { fontSize: '13px', fontWeight: 'bold', color: '#ffd6ec', marginTop: '8px' }));
     for (const c of fallCosts(cs.level, B)) box.append(el('div', `・${c.name}：${c.desc}`, { fontSize: '12px', color: c.on ? '#ffe3f2' : '#887', margin: '2px 0' }));
-    box.append(el('div', '「堕落の蜜」で 1 段上げる・「清めの聖水」で 1 段下げることもできる（行商ちゃんから買える）', { fontSize: '12px', color: '#9fe3ff', marginTop: '6px' }));
     return box;
   }
 
@@ -618,99 +460,6 @@ export function openGameMenu(o) {
     o.startRecollection(spec);
   }
 
-  // ---- 持ち物（アイテム・装備）----
-  function renderBag() {
-    const msg = el('div', '', { color: PINK, minHeight: '1.2em', marginBottom: '6px', fontWeight: 'bold' });
-    body.append(msg);
-    const items = card('アイテム');
-    for (const [id, it] of Object.entries(ITEMS)) {
-      const n = p.consumables[id] ?? 0;
-      const r = el('div', '', { display: 'flex', gap: '10px', alignItems: 'center', margin: '4px 0' });
-      const info = el('div', '', { flex: '1' });
-      info.append(el('div', `${it.name} × ${n}`, { fontWeight: 'bold', color: n ? '#fff' : '#887' }), el('div', it.desc, { fontSize: '12px', color: '#cbbbd0' }));
-      r.append(info);
-      if (!it.passive) {
-        const ok = n > 0 && o.canUseItem?.(id);
-        r.append(button('使う（1ターン）', () => {
-          const res = o.useItem(id);
-          if (res.ok) close();
-          else msg.textContent = res.message;
-        }, { small: true, primary: ok }));
-      } else {
-        r.append(el('span', '持っているだけで効く', { fontSize: '12px', color: '#9fe3ff' }));
-      }
-      items.append(r);
-    }
-    body.append(items);
-
-    const eq = card('装備（部位ごと）');
-    eq.append(el('div', '装備は拘束されるたびに、その部位を責める子に溶かされていく。敵からの贈り物（呪いの装備）は、自分では外せない。',
-      { fontSize: '12px', color: '#cbbbd0', marginBottom: '8px' }));
-    const G = B.gifts;
-    for (const slot of SLOTS) {
-      const it = p.equipment.slots[slot];
-      const r = el('div', '', { display: 'grid', gridTemplateColumns: '36px 1fr auto', gap: '10px', alignItems: 'center', margin: '5px 0' });
-      r.append(el('div', SLOT_NAMES[slot], { fontWeight: 'bold', color: ATTRS[slot].color, fontSize: '16px', textAlign: 'center' }));
-      const info = el('div');
-      if (!it) {
-        info.append(el('div', 'なし', { color: '#887' }));
-      } else if (it.kind === 'gift') {
-        const lv = it.level;
-        info.append(el('div', `♥ ${it.name}（${lv}段）`, { fontWeight: 'bold', color: themeOf(it.raceId).main }));
-        info.append(el('div', `恩恵：倒した敵の経験値 +${Math.round(G.expBonusPerLevel * lv * 100)}%・拾うお金 +${Math.round(G.goldBonusPerLevel * lv * 100)}%`,
-          { fontSize: '12px', color: '#9fe3ff' }));
-        info.append(el('div', `呪い：${ENEMIES_BY_ID[it.raceId]?.name}に吸われる量 +${Math.round(G.drainPerLevel * lv * 100)}%・拘束から抜けにくい・${SLOT_NAMES[slot]}の耐性 -${G.resistDownPerLevel * lv}・匂いをたどって追ってくる・ときどき疼いて負け癖が進む`,
-          { fontSize: '12px', color: PINK }));
-      } else {
-        info.append(el('div', `${it.name}　${SLOT_NAMES[slot]}耐性 +${it.resist}　耐久 ${it.dur}/${it.maxDur}`, { fontWeight: 'bold' }));
-        info.append(bar(it.dur, 0, it.maxDur, '#9fe3ff'));
-      }
-      r.append(info);
-      if (it?.kind === 'gear') {
-        r.append(button('外す', () => {
-          msg.textContent = o.unequip(slot).message;
-          o.onSettings();
-          render();
-        }, { small: true }));
-      } else {
-        r.append(el('span'));
-      }
-      eq.append(r);
-    }
-    if (p.equipment.bag.length) {
-      eq.append(el('div', '袋の中', { color: '#ffb9dc', fontWeight: 'bold', marginTop: '8px' }));
-      p.equipment.bag.forEach((it, i) => {
-        const r = el('div', '', { display: 'flex', gap: '10px', alignItems: 'center', margin: '3px 0' });
-        const dur = it.kind === 'gear' ? `・耐久 ${it.dur}/${it.maxDur}` : '';
-        r.append(el('span', `${it.name}（${SLOT_NAMES[it.slot]}${dur}）`, { flex: '1' }));
-        if (it.kind === 'gear') {
-          r.append(button('装備する', () => {
-            msg.textContent = o.equipFromBag(i).message;
-            o.onSettings();
-            render();
-          }, { small: true }));
-        }
-        eq.append(r);
-      });
-    }
-    body.append(eq);
-
-    // デバッグ：所持金・アイテム・装備を自由に変更（開いたまま操作できるよう、折りたたみ）
-    const dbg = card('');
-    const det = el('details');
-    det.open = debugBagOpen;
-    det.addEventListener('toggle', () => { debugBagOpen = det.open; });
-    det.append(el('summary', 'デバッグ：所持金・アイテム・装備を変更する', { cursor: 'pointer', color: '#ffb9dc', fontWeight: 'bold' }));
-    det.append(buildInventoryDebug(save, B, () => {
-      o.onSettings();
-      const top = body.scrollTop;
-      render();
-      body.scrollTop = top;
-    }));
-    dbg.append(det);
-    body.append(dbg);
-  }
-
   // ---- 拠点（雪辱ポイントで、次の冒険を少しだけ楽にする）----
   // 堕ちるほど得るもの：恩恵と、堕ち度でひらく交換所
   function renderFall() {
@@ -784,9 +533,6 @@ export function openGameMenu(o) {
     list.append(msg);
     body.append(list);
     renderFall();
-    const links = card('ほかの施設');
-    links.append(el('div', '図鑑・回想部屋（模擬戦）は、上のタブから。', { color: '#ffe3f2' }));
-    body.append(links);
   }
 
   // ---- 設定 ----
@@ -871,11 +617,26 @@ export function openGameMenu(o) {
       frow(label, c);
     }
     body.append(fx);
+
+    // デバッグ：所持金・アイテム・装備を自由に変更（開いたまま操作できるよう、折りたたみ）
+    const dbg = card('');
+    const det = el('details');
+    det.open = debugBagOpen;
+    det.addEventListener('toggle', () => { debugBagOpen = det.open; });
+    det.append(el('summary', 'デバッグ：所持金・アイテム・装備を変更する', { cursor: 'pointer', color: '#ffb9dc', fontWeight: 'bold' }));
+    det.append(buildInventoryDebug(save, B, () => {
+      o.onSettings();
+      const top = body.scrollTop;
+      render();
+      body.scrollTop = top;
+    }));
+    dbg.append(det);
+    body.append(dbg);
   }
 
   function onKey(ev) {
     ev.stopPropagation();
-    if (ev.key === 'Escape' || ev.code === 'KeyM' || ev.code === 'KeyI') {
+    if (ev.key === 'Escape' || ev.code === 'KeyM') {
       if (ev.target?.tagName === 'INPUT' && ev.key !== 'Escape') return;
       ev.preventDefault();
       close();

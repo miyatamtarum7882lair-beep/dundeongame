@@ -148,8 +148,7 @@ export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null)
 
     // エリート個体：名前の上に、金の印と能力
     if (u.elite) {
-      const T = B.elite?.traits?.[u.elite.trait];
-      const tag = `★ エリート・${T?.name ?? ''}`;
+      const tag = `★ エリート・${(u.elite.traits ?? [u.elite.trait]).map((id) => B.elite?.traits?.[id]?.name ?? '').join('・')}`;
       g.font = `bold 12px ${B.ui.fontFamily}`;
       g.textAlign = 'center';
       g.strokeStyle = 'rgba(70, 30, 0, 0.95)';

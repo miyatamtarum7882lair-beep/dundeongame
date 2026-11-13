@@ -320,7 +320,7 @@ export function openTitleDebugPanel({ save, B, onClose }) {
     danger.append(wrap);
     return box;
   };
-  const withHero = check('主人公側に残った、敵ごとの負け癖・蓄積デバフ・贈り物（呪いの装備）も消す');
+  const withHero = check('主人公側に残った、敵ごとの負け癖・蓄積デバフも消す');
   const withCodex = check('図鑑の記録（出会った・倒した・負けた回数、見た技）も消す');
   const sep = make('div');
   Object.assign(sep.style, { borderTop: '1px solid #6a3040', margin: '8px 0' });

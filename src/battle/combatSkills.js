@@ -3,7 +3,7 @@
 //   ・クールダウンは currentRun.skillCd[id]（主人公のターンごとに 1 減る）。値は balance.runSkills.active
 //   ・heroSkill(id)：使えなかったら理由の文字列、使えたら null（ターンは exploration が進める）
 import { RUN_SKILLS_BY_ID, activeSkillIds } from '../data/runSkills.js';
-import { magicOf } from './heroBonus.js';
+import { magicOf, relicEff } from './heroBonus.js';
 import { hasAbility } from './combatAdventurer.js';
 import { chebyshev, canStep } from '../dungeon/gridMath.js';
 import { TILE } from '../dungeon/generate.js';
@@ -22,7 +22,8 @@ export const skillMethods = {
   },
 
   skillCooldown(id) {
-    return this.B.runSkills.active[id]?.cooldown ?? 10;
+    const base = this.B.runSkills.active[id]?.cooldown ?? 10;
+    return Math.max(1, Math.round(base * relicEff(this.save).skillCdMul));   // 時の砂時計
   },
 
   /** あと何ターンで使えるか */

@@ -110,10 +110,45 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = typeof v ==
   exp.resolvePickup(pk, 'equip');
   assert.equal(save.currentRun.hero.weaponPlus, 2, '砥石で +2');
   assert.ok(!exp.pickups.includes(pk), '使った砥石は消える');
-  const g = { x: hero.tx, y: hero.ty, kind: 'gear', item: { kind: 'gear', id: 'ironPlate', slot: 'bust', name: '鉄の胸当て', resist: 8, dur: 24, maxDur: 24 } };
+  const { makeArmor, makeWeaponItem } = await import('../src/data/equipment.js');
+  const g = { x: hero.tx, y: hero.ty, kind: 'gear', item: makeArmor('ironPlate') };
   exp.pickups.push(g);
   exp.resolvePickup(g, 'equip');
-  assert.equal(save.persistent.equipment.slots.bust.id, 'ironPlate');
+  assert.equal(save.persistent.equipment.armor.id, 'ironPlate', '防具を着た');
+  // 武器：拾ったときに持ち替える（種類も変わる）
+  const atk0 = (await import('../src/battle/heroBonus.js')).attackPower(save, B);
+  const wpk = { x: hero.tx, y: hero.ty, kind: 'weaponItem', item: makeWeaponItem('holySword') };
+  exp.pickups.push(wpk);
+  exp.resolvePickup(wpk, 'equip');
+  assert.equal(save.currentRun.hero.weaponItem.id, 'holySword');
+  assert.ok((await import('../src/battle/heroBonus.js')).attackPower(save, B) > atk0, '攻撃力が上がる');
+  // 装飾品：2 枠。埋まっていたら持ち物へ。持ち物と付け替えられる。呪いは外せない
+  save.currentRun.relics = [];
+  save.currentRun.relicBag = [];
+  for (const id of ['luckyBell', 'warmRing', 'sharpCharm']) {
+    const r = { x: hero.tx, y: hero.ty, kind: 'relic', item: { id, cursed: false, known: false } };
+    exp.pickups.push(r);
+    exp.resolvePickup(r, 'equip');
+  }
+  assert.deepEqual(save.currentRun.relics.map((r) => r.id), ['luckyBell', 'warmRing']);
+  assert.deepEqual(save.currentRun.relicBag.map((r) => r.id), ['sharpCharm'], '枠が埋まっていたら持ち物へ');
+  assert.ok(exp.combat.eco.swapRelic(0, 0).ok);
+  assert.deepEqual(save.currentRun.relics.map((r) => r.id), ['sharpCharm', 'warmRing']);
+  assert.deepEqual(save.currentRun.relicBag.map((r) => r.id), ['luckyBell'], '外した物は持ち物へ');
+  save.currentRun.relics[1] = { id: 'fallBrand' };
+  assert.equal(exp.combat.eco.swapRelic(1, 0).ok, false, '呪いは外せない');
+  assert.ok(exp.combat.eco.swapRelic(0, null).ok, '外す');
+  assert.deepEqual(save.currentRun.relics.map((r) => r.id), ['fallBrand']);
+  save.currentRun.relics = [];
+  save.currentRun.relicBag = [];
+  // 落ちている武器：開放した種類だけ。1 階は ★1 だけ
+  const { rollWeaponItem } = await import('../src/battle/pickups.js');
+  const { WEAPON_ITEMS } = await import('../src/data/equipment.js');
+  for (let i = 0; i < 50; i++) {
+    const w = rollWeaponItem(save.persistent, 1);
+    assert.equal(w.type, 'sword', '剣しか開放していない');
+    assert.equal(WEAPON_ITEMS[w.id].tier, 1);
+  }
   for (let i = 0; i < 50; i++) {
     const w = rollWeapon(B);
     assert.equal(w.id, 'whetstone');
@@ -157,17 +192,19 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = typeof v ==
 }
 console.log('dream / weapons / pickups / merchant stock: ok');
 
-// 負けても、お金は貢がされずに雪辱ポイントへ。部位の装備は冒険ごとに無くなる（贈り物＝呪いは残る）
+// 負けても、お金は貢がされずに雪辱ポイントへ。装備は冒険ごとに無くなる
 {
   const save = createDefaultSave();
-  save.persistent.equipment = { slots: { mouth: null, hand: null, bust: { kind: 'gear', id: 'ironPlate', slot: 'bust', name: 'x', resist: 8, dur: 5, maxDur: 24 }, hip: { kind: 'gift', id: 'g', slot: 'hip', raceId: 'kitten', name: 'y', level: 1 }, foot: null }, bag: [{ kind: 'gear', id: 'sturdyBoots' }] };
+  const { makeArmor, ARMORS } = await import('../src/data/equipment.js');
+  save.persistent.equipment = { armor: makeArmor('ironPlate') };
+  save.currentRun.relics = [{ id: 'luckyBell' }];
+  save.currentRun.relicBag = [{ id: 'warmRing' }];
   resetRun(save);
-  assert.equal(save.persistent.equipment.slots.bust, null, '装備は無くなる');
-  assert.equal(save.persistent.equipment.slots.hip.kind, 'gift', '呪いは残る');
-  assert.equal(save.persistent.equipment.bag.length, 0);
-  const { GEAR } = await import('../src/data/shopCatalog.js');
+  assert.equal(save.persistent.equipment.armor, null, '防具は無くなる');
+  assert.equal(save.currentRun.relics.length, 0);
+  assert.equal(save.currentRun.relicBag.length, 0);
   const { rollGear } = await import('../src/battle/pickups.js');
-  for (let i = 0; i < 200; i++) assert.ok(!GEAR[rollGear().id].touchAlways, '触れたがりの手袋は出ない');
+  for (let i = 0; i < 200; i++) assert.ok(!ARMORS[rollGear().id].touchAlways, '触れたがりの手袋は出ない');
   const fs = await import('node:fs');
   const src = fs.readFileSync(new URL('../src/battle/combatDefeat.js', import.meta.url), 'utf8');
   assert.ok(!/p\.tributes\[d\.raceId\]/.test(src), '負けても所持金は貢がされない');

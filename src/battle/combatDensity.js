@@ -8,6 +8,22 @@ import { densityGainMul } from './heroBonus.js';
 import { tasteOf, tasteCfg, tasteExpMul } from '../data/expTaste.js';
 import { edgeLevelOf, edgeMasteryMul } from './edgeMastery.js';
 
+// 最後のドレイン：溜めの台詞と、絞るときの言葉（部位ごと）
+const FINAL_LINES = {
+  bust: 'まだ出るでしょ？ ……胸で挟んで、最後の一滴まで搾ってあげる♡',
+  mouth: 'ちゅ……まだ残ってる。最後の一滴まで、吸い出してあげる♡',
+  hand: 'ほら、ぎゅーって……最後の一滴まで、この手で搾り取ってあげる♡',
+  hip: '逃がさないよ……お尻で押し潰して、最後の一滴まで搾り出してあげる♡',
+  foot: 'まだ残ってるの？ ……足で踏んで、最後の一滴まで搾ってあげる♡'
+};
+const SQUEEZE_WORDS = {
+  bust: ['むにゅっ……', 'ぎゅうっ……', 'むぎゅうう……', '最後の一滴まで……♡'],
+  mouth: ['ちゅうっ……', 'じゅるっ……', 'ちゅううう……', '最後の一滴まで……♡'],
+  hand: ['ぎゅっ……', 'ぎゅうっ……', 'ぎゅううう……', '最後の一滴まで……♡'],
+  hip: ['ぐりっ……', 'ぐにゅうっ……', 'ずっしり……', '最後の一滴まで……♡'],
+  foot: ['ぐっ……', 'ぐりぐりっ……', 'ぎゅうう……', '最後の一滴まで……♡']
+};
+
 export const densityMethods = {
   expDensity() {
     return Math.max(0, this.save.currentRun.expDensity ?? 0);
@@ -187,38 +203,103 @@ export const densityMethods = {
     const run = this.save.currentRun;
     const before = run.expDensity ?? 0;
     if (!pool || !(pool.start > 0) || before <= 0) return;
-    const use = Math.min(before, pool.start * (this.B.expDensity.climaxPulseUse ?? 0));
+    // 最後のドレインの分は、残しておく（吸われる回数が多くても、最後のドレインが消えないように）
+    const floor = pool.burst ? 0 : pool.start * (this.B.expDensity.finalReserve ?? 0);
+    const use = Math.min(Math.max(0, before - floor), pool.start * (this.B.expDensity.climaxPulseUse ?? 0));
     if (!(use > 0)) return;
     run.expDensity = before - use;
     this.emit('expDensity', { gain: -use, total: run.expDensity, before, spent: true });
   },
 
-  /** 絶頂の残りが finalLeadSec になったら、最後のドレインの溜めを始める（finalChargeSec のあと、最後のドレイン） */
+  /**
+   * 絶頂の残りが finalLeadSec になったら、最後のドレインを始める。絶頂の時間は止めて待つ：
+   *   溜め（finalChargeSec。その子の台詞・鼓動・チャームポイントへ集まる光）
+   *   → 絞り（finalSqueezes 回、finalSqueezeGapSec ごと。最後の 1 回で、残りの濃さを特大で吸う）
+   *   → 余韻（finalAfterSec）→ 絶頂を終える
+   */
   climaxFinalCheck(info) {
     const pool = this.climaxPool;
     const D = this.B.expDensity;
     if (!pool || pool.burst || pool.finalStarted || this.defeated) return;
-    if (info.remainingSec > D.finalLeadSec + 1e-9 || !(this.expDensity() > 0)) return;
+    if (info.remainingSec > D.finalLeadSec + 1e-9) return;   // 濃さが無くても、最後のドレインは起きる（最低 finalMinDensity 分）
     pool.finalStarted = true;
-    this.climaxFinalChargeFx(D.finalChargeSec);
-    this.later(D.finalChargeSec, () => {
-      if (this.climaxPool === pool && this.climax.isClimax()) this.climaxFinalDrain();
-    });
+    this.climax.freeze(true);
+    const charge = D.finalChargeSec;
+    this.climaxFinalChargeFx(charge);
+    this.later(charge, () => this.climaxFinalSqueeze(pool));
   },
 
-  /** 最後のドレインの溜め：ハートが主人公へ集まり、鼓動が早まる */
+  /** 最後のドレインの台詞と部位（いちばん前で絞っている子） */
+  finalDrainLead() {
+    const b = this.climaxBinders()[0];
+    const unit = b?.unit ?? null;
+    const attr = b?.attr ?? this.solo?.attr ?? (unit ? this.attrOf(unit.speciesId) : 'mouth');
+    return { unit, attr, line: FINAL_LINES[attr] ?? FINAL_LINES.mouth, squeeze: SQUEEZE_WORDS[attr] ?? SQUEEZE_WORDS.mouth };
+  },
+
+  /** 最後のドレインの溜め：台詞のあと、鼓動が早まり、光とハートがチャームポイントへ集まっていく */
   climaxFinalChargeFx(sec) {
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const hy = this.head(hero).y;
-    this.fx({ type: 'swirl', x: hb.x, y: hb.y - 20, shapes: ['heart', 'heart', 'heartLine'], colors: ['#ff2d86', '#b85cff', '#ffd6ec'], count: 34, r0: 200, r1: 14, turns: 1.6, life: sec, size: [6, 12], glow: true });
-    this.fx({ type: 'wash', color: '#ff2d86', alpha: 0.22, mode: 'edge', life: sec + 0.3, inSec: sec * 0.8 });
-    this.fx({ type: 'callout', x: hb.x, y: hy - 100, text: 'まだ、濃いのが残ってる……♡', color: '#ff7ab8', size: 26, wobble: 0.1, life: sec });
-    for (let i = 0; i < 3; i++) this.emit('se', { id: 'lowMpHeartbeat', delay: i * sec / 3, gain: 0.7 + 0.15 * i });
-    if (this.solo) this.emit('soloPulse', { progress: 0.9, lost: 0, levelsLost: 0 });
-    const lead = this.climaxBinders()[0]?.unit;
-    if (lead && this.exp.units.includes(lead)) this.speak(lead, 'ほら……最後に、ぜんぶ出して♡');
+    const { unit, attr, line } = this.finalDrainLead();
+    this.fx({ type: 'wash', color: '#2a0420', alpha: 0.35, mode: 'edge', life: sec + 0.6, inSec: sec * 0.5 });
+    this.fx({ type: 'wash', color: '#ff2d86', alpha: 0.18, mode: 'edge', life: sec + 0.4, inSec: sec * 0.9 });
+    // 鼓動：だんだん早く・強く
+    const beats = 6;
+    for (let i = 0; i < beats; i++) this.emit('se', { id: 'lowMpHeartbeat', delay: sec * (1 - Math.pow(1 - i / beats, 1.6)), gain: 0.55 + 0.1 * i });
+    // 技のシーン（一枚絵）では、台詞と光はシーンの画面が出す。マップの上には重ねない
+    if (unit && this.exp.units.includes(unit) && !this.solo) {
+      this.speak(unit, line);
+      const eb = this.body(unit);
+      // その子のチャームポイントへ、主人公から光が集まっていく（まだ吸わない：ためる）
+      this.fx({ type: 'swirl', delay: 0.5, x: eb.x, y: this.head(unit).y + 10, shapes: ['heart', 'dot', 'heartLine'], colors: [this.theme(unit).main, '#ffd6ec', '#b85cff'], count: 30, r0: 160, r1: 10, turns: 1.4, life: sec - 0.4, size: [5, 10], glow: true });
+      this.fx({ type: 'flow', delay: 0.6, from: { x: hb.x, y: hb.y - 20 }, to: { x: eb.x, y: this.head(unit).y + 20 }, shapes: ['dot', 'heart'], colors: ['#ffd6ec', this.theme(unit).main], count: 14, size: [3, 6], life: sec - 0.5, spread: 20, glow: true });
+    }
+    if (!this.solo) this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: hy - 100, text: 'まだ、濃いのが残ってる……♡', color: '#ff7ab8', size: 26, wobble: 0.1, life: sec });
+    this.emit('finalDrainCharge', { sec, unit, attr, line, solo: Boolean(this.solo) });
     this.emit('log', 'densityFinalCharge', {});
+  },
+
+  /** 絞り：チャームポイントで、ぎゅっ、ぎゅうっ……と。最後の 1 回で、残りの濃さを特大で吸う */
+  climaxFinalSqueeze(pool) {
+    const D = this.B.expDensity;
+    const n = Math.max(1, D.finalSqueezes ?? 4);
+    const gap = D.finalSqueezeGapSec ?? 0.55;
+    const alive = () => this.climaxPool === pool && this.climax.isClimax() && !this.defeated;
+    if (!alive()) {
+      this.climax.freeze(false);
+      return;
+    }
+    const { unit, attr, squeeze } = this.finalDrainLead();
+    for (let i = 0; i < n; i++) {
+      this.later(i * gap, () => {
+        if (!alive()) return;
+        const last = i === n - 1;
+        this.emit('finalSqueeze', { i, n, last, unit, attr, word: squeeze[Math.min(i, squeeze.length - 1)] });
+        if (last) {
+          this.climaxFinalDrain();
+          return;
+        }
+        const k = (i + 1) / n;
+        this.emit('drainPulse', { strength: 0.5 + 0.4 * k });
+        this.emit('se', { id: 'bindSuck', gain: 0.6 + 0.4 * k });
+        this.emit('se', { id: 'lowMpHeartbeat', gain: 0.8 + 0.3 * k });
+        const hero = this.exp.hero;
+        const hb = this.body(hero);
+        if (unit && this.exp.units.includes(unit) && !this.solo) {
+          const eb = this.body(unit);
+          this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 20 }, to: { x: eb.x, y: this.head(unit).y + 20 }, shapes: ['heart', 'dot'], colors: ['#ff2d86', this.theme(unit).main], count: 10 + 8 * i, size: [4, 9], life: 0.55, spread: 18, glow: true });
+          this.fx({ type: 'callout', x: eb.x + 50, y: this.head(unit).y - 30 - 12 * i, text: squeeze[Math.min(i, squeeze.length - 1)], color: this.theme(unit).main, size: 22 + 4 * i, life: 0.9, rise: 10 });
+        }
+        if (this.solo) this.emit('soloPulse', { progress: 0.95, lost: 0, levelsLost: 0 });
+      });
+    }
+    // 出し切った余韻のあとで、絶頂を終える（残りの秒の吸い上げは、もう無い）
+    this.later((n - 1) * gap + (D.finalAfterSec ?? 0.9), () => {
+      if (this.climaxPool !== pool) return;
+      this.climax.finishNow();
+    });
   },
 
   /** 最後のドレイン：絶頂の終わりに濃さが残っていれば、0 にして特大で吸う（暴発では起きない） */
@@ -226,20 +307,21 @@ export const densityMethods = {
     const pool = this.climaxPool;
     const run = this.save.currentRun;
     const left = run.expDensity ?? 0;
-    if (!pool || pool.burst || pool.finalDone || !(left > 0) || this.defeated) return null;
+    if (!pool || pool.burst || pool.finalDone || this.defeated) return null;
     pool.finalDone = true;
     const binders = this.climaxBinders();
     if (!binders.length) return null;
     run.expDensity = 0;   // 先に 0 に（このドレインでは、もう使わない）
     this.lastLevelDownSeAt = Date.now() / 1000;   // レベルが下がったときの射精音は、ここでは鳴らさない（下で 2 回鳴らす）
-    this.emit('expDensity', { gain: -left, total: 0, before: left, spent: true });
-    const res = this.drainHeroExp(left * this.B.expDensity.finalPerDensity, { focus: true });
+    if (left > 0) this.emit('expDensity', { gain: -left, total: 0, before: left, spent: true });
+    const power = Math.max(left, this.B.expDensity.finalMinDensity ?? 0);   // 濃さが薄くても、最後はこれだけ搾り出す
+    const res = this.drainHeroExp(power * this.B.expDensity.finalPerDensity, { focus: true });
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const hy = this.head(hero).y;
     const n = binders.length;
     this.fx({ type: 'wash', color: '#ff2d86', alpha: 0.4, mode: 'full', life: 1.4, inSec: 0.08 });
-    this.fx({ type: 'callout', x: hb.x, y: hy - 120, text: '濃いの、ぜんぶ……♡', color: '#ff2d86', size: 40, wobble: 0.12, life: 1.8 });
+    if (!this.solo) this.fx({ type: 'callout', x: hb.x, y: hy - 120, text: '濃いの、ぜんぶ……♡', color: '#ff2d86', size: 40, wobble: 0.12, life: 1.8 });
     this.fx({ type: 'burst', x: hb.x, y: hy, shapes: ['heart', 'heart', 'heartLine', 'dot'], colors: ['#ff2d86', '#b85cff', '#ffd6ec'], count: 60, speed: [160, 420], size: [7, 15], life: 1.3, gravity: 60, glow: true });
     this.emit('se', { id: 'expDrained', gain: 1.4 });
     // 射精音を 2 回：搾り出される、どくん、どくん

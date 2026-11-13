@@ -47,6 +47,7 @@ const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 const pct = (v) => `${Math.round(v * 100)}%`;
 import { stackedFallInfo } from '../battle/stackedFall.js';
 import { groupCarves } from '../battle/debuffSynergy.js';
+import { DUO_MARKS } from '../data/duoPlays.js';
 
 export function debuffDesc(persistent, B, id, stage, max) {
   const H = B.habit;
@@ -117,6 +118,17 @@ export function collectDebuffs(persistent, B) {
   for (const [id, st] of Object.entries(persistent.conditioning ?? {})) {
     if (!CONDITIONS[id] || !(st?.stage > 0)) continue;
     push(`cond:${id}`, st.stage >= 5 ? (STAGE5_NAMES[id] ?? CONDITIONS[id].name) : CONDITIONS[id].name, st.stage, B.conditioning.maxStage);
+  }
+  // 連携行動の永続デバフ（battle/combatDuo.js）：両耳疼き など
+  const DU = B.duo;
+  for (const [id, stage] of Object.entries(d.duoMarks ?? {})) {
+    const m = DUO_MARKS[id];
+    if (!m || !(stage > 0) || !DU) continue;
+    const parts = [...new Set(m.attrs)].map((a) => ({ mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' }[a] ?? a)).join('・');
+    list.push({
+      id: `duo:${id}`, label: m.label, stage, max: DU.maxStage, final: stage >= DU.maxStage, strength: Math.min(1, stage / DU.maxStage),
+      desc: [m.desc, `${parts}の子に吸われる量 +${Math.round(DU.attrPer * stage * 100)}%`, `同じ連携を受けると、さらに +${Math.round(DU.samePer * stage * 100)}%`]
+    });
   }
   // 女の子どうしの相乗効果（battle/debuffSynergy.js）：虜の名・系統の共鳴
   const S = B.debuffSynergy;

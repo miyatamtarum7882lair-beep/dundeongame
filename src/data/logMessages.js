@@ -576,6 +576,46 @@ export const LOG_KINDS = {
     mark: '！', color: 'pink', importance: 'minor', se: null,
     text: '待ち伏せていた{name}が、飛びついてくる！'
   },
+  eliteMeromero: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '{name}の体に触れてしまい……メロメロになった（メロメロボディ）'
+  },
+  eliteBeckon: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: '{name}に手招きされ、1 歩引き寄せられた'
+  },
+  eliteWarp: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: '{name}が、すぐそばに現れた（神出鬼没）'
+  },
+  eliteShadowStep: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: '{name}が、背後へ回り込んだ（影縫い）'
+  },
+  eliteBlindfold: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '{name}に後ろから目隠しされた……{turns} ターン、まわりしか見えない'
+  },
+  eliteStairToll: {
+    mark: '★', color: 'gold', importance: 'major', se: null,
+    text: '階段番の{name}に、引き止められた'
+  },
+  eliteSoulScent: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: '{name}の甘い香りが、あたりに残った（{turns} ターン）'
+  },
+  soulScentStep: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: '{name}の残り香を踏んでしまった……'
+  },
+  duoMarkUp: {
+    mark: '♥', color: 'purple', importance: 'major', se: null,
+    text: '二人の連携に、まんまと乗せられた……永続デバフ「{label}」（{stage} 段）：{desc}'
+  },
+  pursuerElite: {
+    mark: '★', color: 'gold', importance: 'major', se: null,
+    text: '追いかけてきた{name}は、エリートの力「{trait}」を得ている'
+  },
   eliteSeen: {
     mark: '★', color: 'gold', importance: 'major', se: null,
     text: 'エリート個体の{name}がいる。「{trait}」：{desc}'
@@ -835,18 +875,6 @@ export const LOG_KINDS = {
   tribute: {
     mark: '♥', color: 'gold', importance: 'major', se: null,
     text: '{name}に {amount}G を貢いだ…（累計 {total}G）'
-  },
-  giftEquip: {
-    mark: '♥', color: 'pink', importance: 'major', se: null,
-    text: '{name}に「{item}」を無理やり着けさせられた…（自分では外せない）'
-  },
-  giftDeepen: {
-    mark: '♥', color: 'pink', importance: 'major', se: null,
-    text: '「{item}」がさらに馴染んでいく…（{level}段）'
-  },
-  giftAche: {
-    mark: '▼', color: 'purple', importance: 'major', se: 'debuffDown',
-    text: '{text}（{name}の蓄積デバフが疼く）'
   },
   gearMelted: {
     mark: '▼', color: 'purple', importance: 'major', se: null,

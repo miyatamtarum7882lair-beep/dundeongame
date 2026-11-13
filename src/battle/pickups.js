@@ -1,11 +1,12 @@
 // File: src/battle/pickups.js
 // 床に落ちている物（夢の中のダンジョン）。数値は balance.js の pickups。
 //   gold   ：踏むと拾う（所持金）
-//   weapon ：砥石（いまの武器 +1〜+2。その冒険だけ）。踏むと「使う／置いていく」
-//   relic  ：装身具（data/relics.js）。着けるまで、呪われているか分からない。踏むと「着ける／置いていく」
-//   gear   ：部位の装備（耐性）。踏むと「装備する／持ち物に入れる／置いていく」
-import { GEAR, SLOT_NAMES } from '../data/shopCatalog.js';
-import { makeGear } from './economy.js';
+//   weapon     ：砥石（いまの武器 +1〜+2。その冒険だけ）。踏むと「使う／置いていく」
+//   weaponItem ：武器（data/equipment.js）。拾ったときだけ持ち替えられる。「持ち替える／置いていく」
+//   gear       ：防具（部位ごとの耐性）。拾ったときだけ着け替えられる。「着る／置いていく」
+//   relic      ：装飾品（data/relics.js）。着けるまで、呪われているか分からない。枠が埋まっていたら持ち物へ
+import { ARMORS, WEAPON_ITEMS, makeArmor, makeWeaponItem, armorText, ACCESSORY_SLOTS } from '../data/equipment.js';
+import { weaponUnlocked } from '../data/weapons.js';
 import { weaponLabel, attackPower } from './heroBonus.js';
 import { TILE } from '../dungeon/generate.js';
 import { RELICS, rollRelic } from '../data/relics.js';
@@ -25,10 +26,18 @@ export function rollWeapon(B) {
   return { id: 'whetstone', plus: Math.max(1, rollPlus(B)) };
 }
 
-/** 落ちている部位の装備を 1 つ作る（触れたがりの手袋のような、呪いめいた物は落ちていない） */
+/** 落ちている防具を 1 つ作る（触れたがりの手袋のような、呪いめいた物は落ちていない） */
 export function rollGear() {
-  const ids = Object.keys(GEAR).filter((id) => !GEAR[id].touchAlways && !GEAR[id].noDrop);
-  return makeGear(ids[Math.floor(Math.random() * ids.length)]);
+  const ids = Object.keys(ARMORS).filter((id) => !ARMORS[id].touchAlways && !ARMORS[id].noDrop);
+  return makeArmor(ids[Math.floor(Math.random() * ids.length)]);
+}
+
+/** 落ちている武器を 1 つ作る：開放した種類だけ。深い階ほど、良い物まで出る（1 階 ★1、2〜3 階 ★2 まで、4 階〜 ★3 まで） */
+export function rollWeaponItem(persistent, floor = 1, rnd = Math.random) {
+  const top = Math.min(3, 1 + Math.floor(Math.max(1, floor) / 2));
+  const ids = Object.keys(WEAPON_ITEMS).filter((id) => WEAPON_ITEMS[id].tier <= top && weaponUnlocked(persistent, WEAPON_ITEMS[id].type));
+  if (!ids.length) return null;
+  return makeWeaponItem(ids[Math.floor(rnd() * ids.length)]);
 }
 
 /** その階に落とす物 */
@@ -83,11 +92,16 @@ export function makeFloorPickups(exp, gen, floor, B) {
   if (boost.equip || Math.random() < (SC?.equipChance ?? P.equipChance) + luck) {
     const c = take();
     if (c) {
-      if (Math.random() < P.weaponShare) out.push({ ...c, kind: 'weapon', item: rollWeapon(B) });
+      // 砥石・武器・防具
+      const S = P.shares;
+      const r = Math.random() * (S.whetstone + S.weapon + S.armor);
+      const wi = r >= S.whetstone && r < S.whetstone + S.weapon ? rollWeaponItem(exp.save?.persistent, floor) : null;
+      if (r < S.whetstone) out.push({ ...c, kind: 'weapon', item: rollWeapon(B) });
+      else if (wi) out.push({ ...c, kind: 'weaponItem', item: wi });
       else out.push({ ...c, kind: 'gear', item: rollGear() });
     }
   }
-  // 装身具（呪われているかもしれない）
+  // 装飾品（呪われているかもしれない）
   if (B.relics && Math.random() < B.relics.relicChance) {
     const c = take();
     if (c) out.push({ ...c, kind: 'relic', item: rollRelic(B, exp.save?.persistent) });
@@ -110,22 +124,31 @@ export function pickupInfo(pk, save, B) {
     const r = pk.item;
     const def = RELICS[r.id];
     const have = (save.currentRun.relics ?? []).map((x) => RELICS[x.id]?.name).filter(Boolean);
+    const full = have.length >= ACCESSORY_SLOTS;
     // 呪われているかは、着けるまで分からない（呪いの目利きで見抜けたら、代償も出す）
     const hint = r.known
       ? (def.cursed ? `【呪い】${def.cost}（着けたら外せない）` : '【祝福】呪いは無い')
       : '呪われているかどうかは、着けるまで分からない（呪いは外せない）';
     return {
-      title: `${def.icon} ${def.name}`, head: r.known && def.cursed ? '☠ 呪いの気配がする装身具 ☠' : '✧ 装身具が落ちている ✧', equipLabel: '着ける',
+      title: `${def.icon} ${def.name}`, head: r.known && def.cursed ? '☠ 呪いの気配がする装飾品 ☠' : '✧ 装飾品が落ちている ✧', equipLabel: full ? '拾う' : '着ける',
       desc: `${def.desc}。${hint}`, cursedKnown: Boolean(r.known && def.cursed),
-      now: `着けている物：${have.length ? have.join('・') : 'なし'}`, canBag: false
+      now: full ? `装飾品の枠は埋まっている（${have.join('・')}）。拾うと持ち物へ。ステータス画面で付け替えられる` : `着けている物：${have.length ? have.join('・') : 'なし'}`, canBag: false
+    };
+  }
+  if (pk.kind === 'weaponItem') {
+    const it = pk.item;
+    return {
+      title: `${it.name}（${W[it.type]?.name ?? it.type}）`, head: '✦ 武器が落ちている ✦', equipLabel: '持ち替える',
+      desc: `攻撃力 ${(W[it.type]?.attack ?? 0) + it.atk}（${W[it.type]?.name ?? ''}の素の攻撃力 +${it.atk}）。持ち替えるのは、拾ったときだけ`,
+      now: `いま：${weaponLabel(save, B)}（攻撃力 ${Math.round(attackPower(save, B))}）`, canBag: false
     };
   }
   const g = pk.item;
-  const cur = save.persistent.equipment?.slots?.[g.slot];
+  const cur = save.persistent.equipment?.armor;
   return {
-    title: `${g.name}（${SLOT_NAMES[g.slot]}）`,
-    desc: `${SLOT_NAMES[g.slot]}への耐性 +${g.resist}・耐久 ${g.dur}（拘束されるたびに溶かされる）`,
-    now: `いま：${cur ? cur.name : 'なし'}${cur?.kind === 'gift' ? '（外せない贈り物）' : ''}`,
-    canBag: true
+    title: g.name, head: '✦ 防具が落ちている ✦', equipLabel: '着る',
+    desc: `耐性 ${armorText(g)}・耐久 ${g.dur}（拘束されるたびに、責められた部位を覆う防具が溶かされる）。着替えるのは、拾ったときだけ`,
+    now: `いま：${cur ? `${cur.name}（${armorText(cur)}）` : 'なし'}`,
+    canBag: false
   };
 }

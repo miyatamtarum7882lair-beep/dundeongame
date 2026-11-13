@@ -12,9 +12,10 @@ function el(tag, text = '', style = {}) {
 }
 
 /**
- * @param {{ B: object, save: object, onChange: () => void, onClose: () => void }} o
+ * @param {{ B: object, save: object, onChange: () => void, onClose: () => void, compareFor?: (id: string) => (HTMLElement|null) }} o
+ *   compareFor：その武器に持ち替えたら、ステータスがどう変わるか（ui/heroStatus.js の compareBox）
  */
-export function openWeaponRackView({ B, save, onChange, onClose }) {
+export function openWeaponRackView({ B, save, onChange, onClose, compareFor = null }) {
   const p = save.persistent;
   const root = el('div', '', {
     position: 'fixed', inset: '0', zIndex: '940', display: 'grid', placeItems: 'center', fontFamily: B.ui.fontFamily, color: '#fff',
@@ -36,7 +37,16 @@ export function openWeaponRackView({ B, save, onChange, onClose }) {
     color: '#eee', background: 'rgba(255,255,255,.08)', border: '1px solid rgba(255,255,255,.3)'
   });
   close.type = 'button';
-  panel.append(head, grid, msg, close);
+  // 武器にカーソルを合わせると、持ち替えたときのステータスの変化が出る
+  const cmp = el('div', '', { minHeight: compareFor ? '150px' : '0' });
+  const showCompare = (id) => {
+    if (!compareFor) return;
+    cmp.textContent = '';
+    const box = id && id !== selectedWeapon(p) ? compareFor(id) : null;
+    if (box) cmp.append(box);
+    else cmp.append(el('div', '武器にカーソルを合わせると、持ち替えたときのステータスの変化が出る', { fontSize: '13px', color: '#cbbbd0', padding: '8px 2px' }));
+  };
+  panel.append(head, grid, cmp, msg, close);
 
   const render = () => {
     grid.textContent = '';
@@ -48,7 +58,7 @@ export function openWeaponRackView({ B, save, onChange, onClose }) {
       const open = weaponUnlocked(p, id);
       const on = id === cur;
       const card = el('div', '', {
-        display: 'flex', flexDirection: 'column', gap: '6px', padding: '12px 10px', borderRadius: '14px', minHeight: '250px',
+        display: 'flex', flexDirection: 'column', gap: '6px', padding: '12px 10px', borderRadius: '14px', minHeight: '210px',
         background: on ? `linear-gradient(160deg, ${info.color}44, rgba(40,20,50,.9))` : 'rgba(255,255,255,.05)',
         border: `2px solid ${on ? info.color : open ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.08)'}`, opacity: open ? '1' : '0.75'
       });
@@ -72,6 +82,7 @@ export function openWeaponRackView({ B, save, onChange, onClose }) {
           msg.textContent = `${W.name}を持っていく`;
           onChange?.();
           render();
+          showCompare(null);
         });
       } else {
         const up = BASE_UPGRADES[info.unlock];
@@ -90,10 +101,12 @@ export function openWeaponRackView({ B, save, onChange, onClose }) {
         });
       }
       card.append(btn);
+      card.addEventListener('mouseenter', () => showCompare(id));
       grid.append(card);
     }
   };
   render();
+  showCompare(null);
 
   let done = false;
   const finish = () => {

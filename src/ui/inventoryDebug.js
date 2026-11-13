@@ -1,9 +1,11 @@
 // File: src/ui/inventoryDebug.js
-// デバッグ：所持金・雪辱ポイント・アイテム・装備（部位ごと／袋）・盗まれた物を自由に変更する。
-// タイトルのデバッグ設定と、メニューの「持ち物」タブの両方から使う。変更はすぐセーブデータに入る。
+// デバッグ：所持金・雪辱ポイント・アイテム・装備（武器・防具・装飾品）・盗まれた物を自由に変更する。
+// タイトルのデバッグ設定と、設定画面の両方から使う。変更はすぐセーブデータに入る。
 import { ENEMIES } from '../data/enemies.js';
-import { ITEMS, GEAR, SLOTS, SLOT_NAMES, giftName, BASE_UPGRADES, upgradeDesc } from '../data/shopCatalog.js';
-import { ensureEconomy, makeGear } from '../battle/economy.js';
+import { ITEMS, BASE_UPGRADES, upgradeDesc } from '../data/shopCatalog.js';
+import { ensureEconomy } from '../battle/economy.js';
+import { WEAPON_ITEMS, ARMORS, ACCESSORY_SLOTS, makeWeaponItem, makeArmor, armorText } from '../data/equipment.js';
+import { RELICS } from '../data/relics.js';
 
 function el(tag, text = '', style = {}) {
   const node = document.createElement(tag);
@@ -95,57 +97,46 @@ export function buildInventoryDebug(save, B, onChange) {
     row(root, 'まとめて', btn('全部 10 個', () => { for (const id of Object.keys(ITEMS)) p.consumables[id] = 10; changed(); }),
       btn('全部 0 個', () => { for (const id of Object.keys(ITEMS)) p.consumables[id] = 0; changed(); }));
 
-    // ---- 装備（部位ごと）----
-    root.append(heading('装備（部位ごと）'));
-    for (const slot of SLOTS) {
-      const cur = p.equipment.slots[slot];
-      const sel = el('select', '', { padding: '4px', maxWidth: '220px' });
-      const add = (value, label) => {
+    // ---- 装備：武器・防具・装飾品（data/equipment.js）----
+    root.append(heading('装備'));
+    const pick = (opts, value, onPick) => {
+      const sel = el('select', '', { padding: '4px', maxWidth: '260px' });
+      for (const [v, label] of opts) {
         const o = el('option', label);
-        o.value = value;
+        o.value = v;
         sel.append(o);
-      };
-      add('', 'なし');
-      for (const [id, g] of Object.entries(GEAR)) if (g.slot === slot) add(`gear:${id}`, `${g.name}（耐性 ${g.resist >= 0 ? '+' : ''}${g.resist}）`);
-      for (const e of ENEMIES) add(`gift:${e.id}`, `♥ ${giftName(e.id, slot)}`);
-      sel.value = cur ? (cur.kind === 'gift' ? `gift:${cur.raceId}` : `gear:${cur.id}`) : '';
-      sel.addEventListener('change', () => {
-        const v = sel.value;
-        if (!v) p.equipment.slots[slot] = null;
-        else if (v.startsWith('gear:')) p.equipment.slots[slot] = makeGear(v.slice(5));
-        else {
-          const raceId = v.slice(5);
-          p.equipment.slots[slot] = { kind: 'gift', id: `gift:${raceId}:${slot}`, slot, raceId, name: giftName(raceId, slot), level: 1 };
-        }
-        changed();
-      });
-      const extra = [];
-      if (cur?.kind === 'gift') {
-        extra.push(el('span', '段', { color: '#cbbbd0' }), num(cur.level, 1, B.gifts.maxLevel, (v) => { cur.level = v; onChange?.(); }, '56px'));
-      } else if (cur?.kind === 'gear') {
-        extra.push(el('span', '耐久', { color: '#cbbbd0' }), num(cur.dur, 0, cur.maxDur, (v) => { cur.dur = v; onChange?.(); }, '64px'),
-          btn('直す', () => { cur.dur = cur.maxDur; changed(); }));
       }
-      row(root, SLOT_NAMES[slot], sel, ...extra);
+      sel.value = value;
+      sel.addEventListener('change', () => { onPick(sel.value); changed(); });
+      return sel;
+    };
+    const relicOpts = Object.entries(RELICS).map(([id, r]) => [id, `${r.icon} ${r.name}${r.cursed ? '（呪い）' : ''}`]);
+    const hero = run.hero;
+    row(root, '武器', pick([['', `素の武器（${B.weapons[hero.weapon]?.name ?? ''}）`], ...Object.entries(WEAPON_ITEMS).map(([id, w]) => [id, `${B.weapons[w.type]?.name}：${w.name}（+${w.atk}）`])],
+      hero.weaponItem?.id ?? '', (v) => {
+        if (!v) hero.weaponItem = null;
+        else {
+          const it = makeWeaponItem(v);
+          hero.weaponItem = it;
+          hero.weapon = it.type;
+        }
+      }));
+    const arm = p.equipment.armor;
+    const extra = arm ? [el('span', '耐久', { color: '#cbbbd0' }), num(arm.dur, 0, arm.maxDur, (v) => { arm.dur = v; onChange?.(); }, '64px'), btn('直す', () => { arm.dur = arm.maxDur; changed(); })] : [];
+    row(root, '防具', pick([['', 'なし'], ...Object.entries(ARMORS).map(([id, a]) => [id, `${a.name}（${armorText({ id, resists: a.resists })}）`])],
+      arm?.id ?? '', (v) => { p.equipment.armor = v ? makeArmor(v) : null; }), ...extra);
+    run.relics ??= [];
+    for (let k = 0; k < ACCESSORY_SLOTS; k++) {
+      row(root, `装飾品 ${k + 1}`, pick([['', 'なし'], ...relicOpts], run.relics[k]?.id ?? '', (v) => {
+        const list = run.relics.slice(0, ACCESSORY_SLOTS);
+        if (v) list[k] = { id: v };
+        else list.splice(k, 1);
+        run.relics = list.filter(Boolean);
+      }));
     }
-    row(root, 'まとめて', btn('全部外す（贈り物も）', () => { for (const s of SLOTS) p.equipment.slots[s] = null; changed(); }),
-      btn('贈り物だけ外す', () => { for (const s of SLOTS) if (p.equipment.slots[s]?.kind === 'gift') p.equipment.slots[s] = null; changed(); }));
-
-    // ---- 袋 ----
-    root.append(heading(`袋の中（${p.equipment.bag.length}）`));
-    const addSel = el('select', '', { padding: '4px', maxWidth: '240px' });
-    for (const [id, g] of Object.entries(GEAR)) {
-      const o = el('option', `${SLOT_NAMES[g.slot]}：${g.name}`);
-      o.value = id;
-      addSel.append(o);
-    }
-    row(root, '袋に入れる', addSel, btn('入れる', () => { p.equipment.bag.push(makeGear(addSel.value)); changed(); }),
-      btn('袋を空にする', () => { p.equipment.bag.length = 0; changed(); }));
-    p.equipment.bag.forEach((it, i) => {
-      const dur = it.kind === 'gear' ? `・耐久 ${it.dur}/${it.maxDur}` : '';
-      row(root, `　${i + 1}.`, el('span', `${it.name}（${SLOT_NAMES[it.slot]}${dur}）`),
-        btn('捨てる', () => { p.equipment.bag.splice(i, 1); changed(); }));
-    });
+    run.relicBag ??= [];
+    row(root, `持ち物の装飾品（${run.relicBag.length}）`, pick([['', '足す…'], ...relicOpts], '', (v) => { if (v) run.relicBag.push({ id: v, known: true }); }),
+      btn('空にする', () => { run.relicBag.length = 0; changed(); }));
 
     // ---- 盗まれた物 ----
     root.append(heading('盗まれた物'));

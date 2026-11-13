@@ -221,10 +221,8 @@ export function resetRun(save) {
   save.currentRun.hero = newRunHero(save.persistent, B.battle.levelUp, heroStartLevel(save.persistent, B));
   save.currentRun.gold = 0;
   save.persistent.enemyLevels = {};
-  // 部位の装備（拾った物）は、その冒険だけ。敵からの贈り物（呪い）は着けたまま
-  const eq = save.persistent.equipment;
-  if (eq?.slots) for (const k of Object.keys(eq.slots)) if (eq.slots[k]?.kind === 'gear') eq.slots[k] = null;
-  if (eq?.bag) eq.bag = eq.bag.filter((it) => it?.kind !== 'gear');
+  // 防具（拾った物）は、その冒険だけ（武器・装飾品は currentRun ごと新しくなる）
+  if (save.persistent.equipment) save.persistent.equipment.armor = null;
 }
 
 /** ダンジョンに入る：夢の中の勇者を、最初の姿に戻す（レベル・HP・MP・武器） */

@@ -6,9 +6,51 @@
 //   チャームポイントで吸う：責めが進むほど、一枚絵がその技の部位（チャームポイント）へ寄っていき、絶頂ではその部位が画面の中心に。
 //     吸われるたびに、主人公の側（画面の下）から、経験値の光とハートがその部位へ吸い込まれ、部位が脈打って光る。
 //     吸った経験値のポップアップも、その部位のまわりに出る
+//   部位ごとの動き（絶頂でいちばん強く）：胸は押し付ける・口は吸い付く・手はしごいて握る・尻は擦り付けて押し潰す・足は踏みつける
+//   最後のドレイン（combat の finalDrainCharge → finalSqueeze）：台詞で溜めて、チャームポイントで最後の一滴まで絞る
 import { finisherStyleOf } from '../data/finisherStyles.js';
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+/**
+ * 部位ごとの一枚絵の動き。t：秒、k：強さ（責め 0.35・絶頂 1）、kick：絞った瞬間の押し込み（0〜1.6）
+ * 戻り値は、チャームポイントを中心にした ずれ・拡大・傾き
+ */
+export function charmMotion(attr, t, k, kick = 0) {
+  const pos = (v) => Math.max(0, v);
+  switch (attr) {
+    case 'bust': {
+      // 押し付ける：むにゅっと迫って、平たく潰れる
+      const p = pos(Math.sin(t * 4.2)) ** 2;
+      return { dx: 0, dy: 10 * k * p + 14 * kick, sx: 1 + 0.06 * k * p + 0.1 * kick, sy: 1 + 0.025 * k * p + 0.04 * kick, rot: 0 };
+    }
+    case 'mouth': {
+      // 吸い付く：小刻みに、ちゅうっと寄ってくる
+      const p = pos(Math.sin(t * 7)) ** 3;
+      const s = 1 + 0.05 * k * p + 0.08 * kick;
+      return { dx: 0, dy: -6 * k * p - 8 * kick, sx: s, sy: s, rot: 0 };
+    }
+    case 'hand': {
+      // しごいて、ぎゅっと握る
+      const p = Math.sin(t * 5.5);
+      return { dx: 0, dy: 16 * k * p, sx: 1 + 0.02 * k - 0.04 * kick, sy: 1 + 0.02 * k + 0.05 * kick, rot: 0.01 * k * p };
+    }
+    case 'hip': {
+      // 擦り付けて、ずっしり押し潰す
+      const p = Math.sin(t * 3.2);
+      const s = 1 + 0.04 * k * Math.abs(p) + 0.08 * kick;
+      return { dx: 18 * k * p, dy: 8 * k * Math.abs(Math.sin(t * 6.4)) + 16 * kick, sx: s, sy: s - 0.02 * k, rot: 0.025 * k * p };
+    }
+    case 'foot': {
+      // 踏みつける：すっと下ろして、ゆっくり持ち上げる
+      const f = (t * 1.3) % 1;
+      const p = f < 0.25 ? f / 0.25 : 1 - (f - 0.25) / 0.75;
+      return { dx: 0, dy: 22 * k * p * p + 20 * kick, sx: 1 + 0.04 * k * p + 0.06 * kick, sy: 1 + 0.04 * k * p + 0.03 * kick, rot: 0 };
+    }
+    default:
+      return { dx: 0, dy: 0, sx: 1 + 0.03 * k * pos(Math.sin(t * 4)) + 0.06 * kick, sy: 1 + 0.03 * k * pos(Math.sin(t * 4)) + 0.06 * kick, rot: 0 };
+  }
+}
 
 export class SoloSceneView {
   /**
@@ -49,7 +91,10 @@ export class SoloSceneView {
       focus: 0,          // チャームポイントへの寄り（0〜1）
       glow: 0,           // チャームポイントの光（吸われるたびに強く）
       streams: [],       // 吸い込まれていく経験値の光
-      sucks: []          // チャームポイントへ縮んでいく輪
+      sucks: [],         // チャームポイントへ縮んでいく輪
+      final: null,       // 最後のドレイン { phase: 'charge'|'squeeze', age, sec, line }
+      kick: 0,           // 絞った瞬間の押し込み
+      t: 0               // 動きの時計
     };
     this.cur = cur;
     info.units.forEach((u, i) => {
@@ -80,6 +125,28 @@ export class SoloSceneView {
       c.sfx = { text: c.style.finish ?? '♡', age: 0 };
       this.onPeak?.();
     }
+  }
+
+  /** 最後のドレインの溜め：台詞が出て、だんだん寄り、光がチャームポイントへ集まっていく */
+  finalCharge({ sec = 2.5, line = '' } = {}) {
+    const c = this.cur;
+    if (!c) return;
+    c.final = { phase: 'charge', age: 0, sec, line };
+    c.sfx = null;
+  }
+
+  /** 絞る：ぎゅっ、ぎゅうっ……。最後の 1 回は、いちばん強く（閃光） */
+  finalSqueeze({ i = 0, n = 4, last = false, word = '' } = {}) {
+    const c = this.cur;
+    if (!c) return;
+    c.final ??= { phase: 'squeeze', age: 0, sec: 0, line: '' };
+    c.final.phase = 'squeeze';
+    c.final.i = i;
+    c.kick = last ? 1.6 : 0.7 + 0.5 * (i + 1) / n;
+    c.sfx = { text: word, age: 0 };
+    this.onDrain(last ? 1 : 0.5 + 0.4 * (i + 1) / n);
+    c.sucks.push({ age: 0, life: 0.7, r0: last ? 260 : 150 + 30 * i });
+    if (last) c.flash = 0.85;
   }
 
   /** 絶頂が終わった（combat の soloClimaxEnd） */
@@ -134,13 +201,32 @@ export class SoloSceneView {
     for (const s of c.sucks) s.age += dt;
     c.sucks = c.sucks.filter((s) => s.age < s.life);
     if (c.sfx) c.sfx.age += dt;
+    c.kick = Math.max(0, c.kick - dt * 2.6);
     const st = c.steps[c.index];
     if (!st) return;
+    // 最後のドレインの溜め：光とハートが、だんだん多くチャームポイントへ集まり、部位が熱を帯びていく
+    const fin = c.final;
+    if (fin) {
+      fin.age += dt;
+      if (fin.phase === 'charge') {
+        const q = clamp01(fin.age / Math.max(0.1, fin.sec));
+        c.glow = Math.max(c.glow, 0.3 + 0.9 * q);
+        fin.acc = (fin.acc ?? 0) + dt * (8 + 40 * q);
+        while (fin.acc >= 1) {
+          fin.acc -= 1;
+          c.streams.push({ sx: (Math.random() - 0.5) * 700, sy: 20 + Math.random() * 80, bend: (Math.random() - 0.5) * 420, age: 0, life: 1.1 + Math.random() * 0.5, size: 3 + Math.random() * 5, heart: Math.random() < 0.5 });
+        }
+        if (c.streams.length > 220) c.streams.splice(0, c.streams.length - 220);
+      }
+    }
+    // 部位ごとの動きの時計（溜めの間は、じっと押し当てたまま、ゆっくりに）
+    c.t += dt * (fin?.phase === 'charge' ? 0.35 : 1);
     // チャームポイントへの寄り：責めが進むほど寄り、絶頂でいちばん寄る
     const F = this.B.solo.charmFocus;
     const focusTarget = !c.points.some(Boolean) ? 0 : st.kind === 'tease' ? F.tease * (st.i + 1) : st.kind === 'peak' ? 1 : st.kind === 'after' ? F.after : 0;
     c.focus += (focusTarget - c.focus) * Math.min(1, dt * 2.2);
-    const target = st.kind === 'see' ? 1 : st.kind === 'tease' ? 1.04 + 0.04 * (st.i + 1) : st.kind === 'peak' ? 1.18 : 1.06;
+    const finQ = fin ? (fin.phase === 'charge' ? clamp01(fin.age / Math.max(0.1, fin.sec)) : 1) : 0;
+    const target = st.kind === 'see' ? 1 : st.kind === 'tease' ? 1.04 + 0.04 * (st.i + 1) : st.kind === 'peak' ? 1.18 + 0.14 * finQ : 1.06;
     c.zoom += (target - c.zoom) * Math.min(1, dt * 3);
     if (c.age >= st.sec) this.goto(c.index + 1);
   }
@@ -272,9 +358,11 @@ export class SoloSceneView {
     veil.addColorStop(1, `rgba(20, 2, 18, ${0.25 * a})`);
     g.fillStyle = veil;
     g.fillRect(0, 0, W, H);
-    // 一枚絵（中央）。脈打ち・寄り
+    // 一枚絵（中央）。脈打ち・寄り・部位ごとの動き（チャームポイントを中心に）
     const L = this.layout();
     const { total } = L;
+    const k = !st ? 0 : st.kind === 'peak' ? 1 : st.kind === 'tease' ? 0.35 : st.kind === 'after' ? 0.12 : 0;
+    const motions = c.info.units.map((u, i) => charmMotion(c.info.attrs?.[i] ?? c.info.attr, c.t + i * 0.37, k, c.kick));
     g.globalAlpha = a;
     c.images.forEach((img, i) => {
       const b = L.boxes[i];
@@ -288,7 +376,15 @@ export class SoloSceneView {
         g.beginPath();
         g.rect(x, Math.max(0, solo ? b.y : L.y), w, H);
         g.clip();
+        const m = motions[i];
+        const pv = L.charms[i] ?? { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+        g.save();
+        g.translate(pv.x + m.dx, pv.y + m.dy);
+        g.rotate(m.rot);
+        g.scale(m.sx, m.sy);
+        g.translate(-pv.x, -pv.y);
         g.drawImage(img, b.x, b.y, b.w, b.h);
+        g.restore();
         const fadeW = Math.min(90, w * 0.2);
         const lg = g.createLinearGradient(x, 0, x + fadeW, 0);
         lg.addColorStop(0, 'rgba(20, 2, 18, 1)');
@@ -306,7 +402,25 @@ export class SoloSceneView {
     });
     g.globalAlpha = 1;
     // チャームポイントで吸う：部位が光って脈打ち、吸い込まれていく経験値
-    if (c.focus > 0.05) for (const ch of L.charms) if (ch) this.drawCharmDrain(g, c, ch, W, H, a);
+    if (c.focus > 0.05) {
+      L.charms.forEach((ch, i) => {
+        if (!ch) return;
+        const m = motions[i] ?? { dx: 0, dy: 0, sx: 1 };
+        this.drawCharmDrain(g, c, { ...ch, x: ch.x + m.dx, y: ch.y + m.dy, r: ch.r * m.sx }, W, H, a);
+      });
+    }
+    // 最後のドレインの溜め：まわりが暗くなり、チャームポイントだけが浮かぶ
+    if (c.final) {
+      const q = c.final.phase === 'charge' ? clamp01(c.final.age / Math.max(0.1, c.final.sec)) : 1;
+      const ch = L.charms.find(Boolean);
+      const cx = ch ? ch.x : W / 2;
+      const cy = ch ? ch.y : H / 2;
+      const vg = g.createRadialGradient(cx, cy, (ch?.r ?? 120) * 0.9, cx, cy, W * 0.7);
+      vg.addColorStop(0, 'rgba(20, 2, 18, 0)');
+      vg.addColorStop(1, `rgba(20, 2, 18, ${(0.55 * q * a).toFixed(3)})`);
+      g.fillStyle = vg;
+      g.fillRect(0, 0, W, H);
+    }
     // その子の色の縁の光
     g.fillStyle = `${c.th.main}${Math.round(40 * a * (0.5 + 0.5 * c.pulse)).toString(16).padStart(2, '0')}`;
     g.fillRect(0, 0, W, 6);
@@ -316,10 +430,13 @@ export class SoloSceneView {
       const t = c.sfx.age;
       const s = 1 + 0.25 * Math.max(0, 1 - t * 4);
       g.save();
-      g.translate(W / 2 + total / 2 + 30, H * 0.36 - 10 * Math.min(1, t));
+      g.font = `900 40px ${this.B.ui.fontFamily}`;
+      // 一枚絵の右横。長い言葉（最後の一滴まで……）でも、画面からはみ出さないように
+      const tw = g.measureText(c.sfx.text).width * s;
+      const tx = Math.max(24, Math.min(W / 2 + total / 2 + 30, W - tw - 24));
+      g.translate(tx, H * 0.36 - 10 * Math.min(1, t));
       g.scale(s, s);
       g.globalAlpha = a * clamp01(2 - t * 0.6);
-      g.font = `900 40px ${this.B.ui.fontFamily}`;
       g.textAlign = 'left';
       g.lineWidth = 6;
       g.strokeStyle = 'rgba(40, 0, 30, 0.9)';
@@ -436,10 +553,11 @@ export class SoloSceneView {
     g.textAlign = 'left';
     g.textBaseline = 'middle';
     g.fillText(name, bx + 36, by - 1);
-    // 台詞（折り返す）
+    // 台詞（折り返す）。最後のドレインの間は、その子の「最後の一滴まで」の台詞
     g.font = `bold 26px ${font}`;
     g.fillStyle = '#fff';
-    const lines = wrap(g, `「${st.text}」`, boxW - 64);
+    const text = st.kind === 'peak' && c.final?.line ? c.final.line : st.text;
+    const lines = wrap(g, `「${text}」`, boxW - 64);
     const lh = 36;
     const top = by + boxH / 2 - ((lines.length - 1) * lh) / 2 + 4;
     lines.slice(0, 3).forEach((ln, i) => g.fillText(ln, bx + 32, top + i * lh));

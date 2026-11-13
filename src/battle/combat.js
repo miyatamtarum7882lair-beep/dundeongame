@@ -43,6 +43,7 @@ import { runSkillMethods } from './combatRunSkill.js';
 import { skillMethods } from './combatSkills.js';
 import { weaponSkillMethods } from './combatWeaponSkills.js';
 import { synergyMethods } from './debuffSynergy.js';
+import { duoMethods } from './combatDuo.js';
 import { adventurerMethods } from './combatAdventurer.js';
 import { eliteMethods } from './combatElite.js';
 import { counterMethods } from './combatCounter.js';
@@ -390,6 +391,7 @@ mixin(Combat,
   skillMethods,
   weaponSkillMethods,
   synergyMethods,
+  duoMethods,
   adventurerMethods,
   eliteMethods,
   counterMethods,

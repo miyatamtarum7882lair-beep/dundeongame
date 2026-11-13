@@ -24,7 +24,13 @@ assert.ok(doors.every((d) => exp.units.every((u) => u.ty >= d.ty)), '扉は上�
 for (const k of Object.keys(BASE_PROPS)) assert.ok(exp.units.some((u) => u.prop?.kind === k), `置き物 ${k}`);
 const statues = exp.units.filter((u) => u.kind === 'statue');
 assert.equal(statues.length, ENEMIES.length, '全キャラの立ち姿');
-assert.ok(statues.every((s) => s.ty > exp.units.find((u) => u.prop?.kind === 'wardrobe').ty), '立ち姿は下側');
+assert.ok(statues.every((s) => s.ty > exp.units.find((u) => u.prop?.kind === 'bookshelf').ty), '立ち姿は下側');
+// 5 人ずつのまとまり：まとまりの中は隣り合い、まとまりのあいだは 1 マス空く
+{
+  const row = statues.filter((s) => s.ty === statues[0].ty).sort((a, b) => a.tx - b.tx);
+  assert.deepEqual(row.slice(0, 6).map((s) => s.tx - row[0].tx), [0, 1, 2, 3, 4, 6], '5 人ずつ');
+  assert.ok(exp.map.w <= 20, '拠点はコンパクト');
+}
 assert.ok(exp.map.explored.every((v) => v === 1), 'はじめから全部見えている');
 
 // 歩ける（ターンは進まない）。置き物にぶつかると調べる

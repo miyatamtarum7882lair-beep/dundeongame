@@ -26,6 +26,9 @@ const RUB = {
   hand: { verb: '恋人つなぎ', texts: ['ぎゅっ♡', 'なでなで♡', 'にぎにぎ♡'], shapes: ['heart', 'star'], unite: 'ダブル・ハンド' }
 };
 
+// 裏で始まるこすり合わせに巻き込まない予告（予告した大技が、黙って中断されないように）
+const RUB_BUSY = new Set(['finisher', 'ultimate', 'combo', 'comboPartner', 'unite', 'backTease', 'chargeUp', 'pincer', 'mockRub', 'mockRubPartner']);
+
 export const pairKey = (a, b) => [a, b].sort().join('|');
 
 /**
@@ -155,6 +158,7 @@ export class PairBonds {
   eligible(u) {
     const c = this.combat;
     if (u.kind !== 'enemy' || u.hp <= 0 || u.bonding || u.stunTurns > 0 || u.pendingSkill || u.npcHold) return false;   // 冒険者を吸っている子は、こすり合わせない
+    if (RUB_BUSY.has(u.intent?.kind)) return false;   // 必殺技などを予告している子は、裏のこすり合わせで取りやめさせない（予告どおりに動く）
     if (c.bound?.binders.some((b) => b.unit === u)) return false;
     const hero = c.exp.hero;
     const d = chebyshev(u.tx, u.ty, hero.tx, hero.ty);

@@ -261,8 +261,6 @@ export const choiceMethods = {
     active.continueSkill({ answer, drainMul, deliberate });
     if (deliberate) this.afterDeliberate(enemy, skillId);
     else if (answer === 'accept') this.noteTempted(enemy);
-    // 誘惑に乗ると、その子の「贈り物」を無理やり着けさせられることがある
-    if (answer !== 'resist') this.eco.rollGift(enemy, def?.attr ?? this.attrOf(enemy.speciesId), answer);
     return true;
   },
 

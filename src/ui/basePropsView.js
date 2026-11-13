@@ -1,6 +1,6 @@
 // File: src/ui/basePropsView.js
 // 拠点マップの置き物（dungeon/baseMap.js）の見た目。dungeonView が、キャラと同じ奥行きの順で呼ぶ（ワールド座標）。
-//   扉（ステージ）・武器の棚・雪辱の祭壇・レベルもどし薬・衣装箱・姿見・本棚・オルゴール・立て札・帰り道。立ち姿の台座
+//   扉（ステージ）・武器の棚・雪辱の祭壇・レベルもどし薬・姿見・本棚・回想の水晶・オルゴール・立て札・帰り道。立ち姿の台座
 import { STAGES_BY_ID, stageUnlocked } from '../data/stages.js';
 
 function glow(g, x, y, r, color, a) {
@@ -129,17 +129,30 @@ const DRAW = {
     g.fill();
     box(g, x - 5, y - 60, 10, 12, '#c99a5a', '#fff0c0', 2);
   },
-  wardrobe(g, x, y) {
-    shadow(g, x, y, 26);
-    box(g, x - 26, y - 44, 52, 40, '#6a3a4a', '#ffb9dc', 6);
-    g.strokeStyle = '#ffb9dc';
+  memoryCrystal(g, x, y, t) {
+    glow(g, x, y - 44, 50, '#ff9fd0', 0.26 + 0.1 * Math.sin(t * 2.2));
+    shadow(g, x, y, 20);
+    box(g, x - 20, y - 16, 40, 14, '#4a3050', '#ff9fd0', 4);
+    // 水晶（中で、ハートがゆっくり揺れる）
+    const cy = y - 44 + 3 * Math.sin(t * 1.6);
+    const grad = g.createRadialGradient(x - 6, cy - 8, 2, x, cy, 22);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.4, '#ffc4e1');
+    grad.addColorStop(1, '#a0508a');
+    g.fillStyle = grad;
+    g.strokeStyle = '#ffd6ec';
     g.lineWidth = 2;
     g.beginPath();
-    g.moveTo(x - 26, y - 30);
-    g.lineTo(x + 26, y - 30);
+    g.arc(x, cy, 20, 0, Math.PI * 2);
+    g.fill();
     g.stroke();
-    g.fillStyle = '#ffd36b';
-    g.fillRect(x - 4, y - 34, 8, 8);
+    g.fillStyle = 'rgba(255, 79, 163, 0.85)';
+    g.font = 'bold 18px sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.globalAlpha = 0.6 + 0.4 * Math.sin(t * 3);
+    g.fillText('♥', x, cy + 1);
+    g.globalAlpha = 1;
   },
   mirror(g, x, y, t) {
     shadow(g, x, y, 18);
@@ -202,6 +215,105 @@ const DRAW = {
       g.arc(x - 8 + i * 8, y - 26 - k * 30, 3, 0, Math.PI * 2);
       g.fill();
     }
+    g.globalAlpha = 1;
+  },
+  // デバッグの装備棚：剣と盾と指輪が掛かった棚に、DEBUG の札
+  debugArmory(g, x, y) {
+    shadow(g, x, y, 26);
+    box(g, x - 26, y - 64, 52, 60, '#4a3a2a', '#c9a46a', 5);
+    g.strokeStyle = '#fff0b2';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(x - 14, y - 56);
+    g.lineTo(x - 14, y - 18);
+    g.moveTo(x - 20, y - 26);
+    g.lineTo(x - 8, y - 26);
+    g.stroke();
+    g.fillStyle = '#9fe3ff';
+    g.strokeStyle = '#dff6ff';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(x + 2, y - 54);
+    g.lineTo(x + 18, y - 54);
+    g.lineTo(x + 18, y - 36);
+    g.lineTo(x + 10, y - 26);
+    g.lineTo(x + 2, y - 36);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.strokeStyle = '#d9a6ff';
+    g.beginPath();
+    g.arc(x + 10, y - 16, 5, 0, Math.PI * 2);
+    g.stroke();
+    box(g, x - 22, y - 80, 44, 16, '#c9a46a', '#6a4a20', 3);
+    g.fillStyle = '#3a2a10';
+    g.font = 'bold 11px sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('DEBUG', x, y - 72);
+  },
+  // 案内猫：座って、しっぽをゆらゆら。ときどき「?」
+  guideCat(g, x, y, t) {
+    glow(g, x, y - 26, 40, '#ffb9dc', 0.2 + 0.08 * Math.sin(t * 2));
+    shadow(g, x, y, 18);
+    const body = '#f4e6f0';
+    const line = '#5a3a5a';
+    g.lineWidth = 2;
+    g.strokeStyle = line;
+    // しっぽ
+    g.beginPath();
+    g.moveTo(x + 12, y - 8);
+    g.quadraticCurveTo(x + 30, y - 14 + 6 * Math.sin(t * 2.4), x + 24, y - 34 + 4 * Math.sin(t * 2.4));
+    g.lineWidth = 6;
+    g.strokeStyle = body;
+    g.stroke();
+    g.lineWidth = 2;
+    g.strokeStyle = line;
+    // からだ
+    g.fillStyle = body;
+    g.beginPath();
+    g.ellipse(x, y - 14, 16, 14, 0, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    // 頭と耳
+    const hy = y - 36 + 1.2 * Math.sin(t * 1.5);
+    g.beginPath();
+    g.moveTo(x - 13, hy - 4);
+    g.lineTo(x - 11, hy - 20);
+    g.lineTo(x - 2, hy - 10);
+    g.lineTo(x + 2, hy - 10);
+    g.lineTo(x + 11, hy - 20);
+    g.lineTo(x + 13, hy - 4);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.beginPath();
+    g.ellipse(x, hy, 14, 11, 0, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    g.fillStyle = '#ff9fd0';
+    g.beginPath();
+    g.moveTo(x - 10, hy - 8); g.lineTo(x - 9, hy - 16); g.lineTo(x - 4, hy - 10); g.closePath();
+    g.moveTo(x + 10, hy - 8); g.lineTo(x + 9, hy - 16); g.lineTo(x + 4, hy - 10); g.closePath();
+    g.fill();
+    // 目（ときどき、まばたき）・鼻・首輪
+    const blink = (t % 4) < 0.15;
+    g.fillStyle = '#3a2040';
+    if (blink) { g.fillRect(x - 7, hy - 1, 5, 1.5); g.fillRect(x + 2, hy - 1, 5, 1.5); }
+    else { g.beginPath(); g.arc(x - 5, hy - 1, 2.2, 0, Math.PI * 2); g.arc(x + 5, hy - 1, 2.2, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#ff6fae';
+    g.beginPath(); g.arc(x, hy + 3, 1.6, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ff4fa3';
+    g.fillRect(x - 9, hy + 9, 18, 3);
+    g.fillStyle = '#ffd36b';
+    g.beginPath(); g.arc(x, hy + 13, 2.6, 0, Math.PI * 2); g.fill();
+    // ふきだしの「?」
+    g.globalAlpha = 0.6 + 0.4 * Math.sin(t * 3);
+    g.fillStyle = '#ffffff';
+    g.font = 'bold 16px sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('?', x + 16, hy - 22 + 2 * Math.sin(t * 3));
     g.globalAlpha = 1;
   },
   exitPath(g, x, y, t) {

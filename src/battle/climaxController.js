@@ -78,6 +78,20 @@ export class ClimaxController {
     this.extended = 0;
     this.secondsDone = 0;
     this.afterglowLeft = 0;
+    this.frozen = false;   // 最後のドレインの溜め・絞りの間は、絶頂の時間を止めて待つ
+  }
+
+  /** 絶頂の時間を止める／動かす（最後のドレインの溜めと絞り。combatDensity） */
+  freeze(on) {
+    this.frozen = Boolean(on) && this.isClimax();
+  }
+
+  /** 残りの秒を飛ばして、次の update で終える（最後のドレインのあと。毎秒の吸い上げは、もう起きない） */
+  finishNow() {
+    this.frozen = false;
+    if (this.phase !== 'climax') return;
+    this.elapsed = this.duration;
+    this.secondsDone = Math.ceil(this.duration);
   }
 
   isClimax() {
@@ -132,6 +146,7 @@ export class ClimaxController {
     this.chargeElapsed = 0;
     this.secondsDone = 0;
     this.extended = 0;
+    this.frozen = false;
     this.phase = 'charge';
 
     const hpLoss = this.hpLossFor ? this.hpLossFor() : climaxStartHpLoss(this.getMaxHp());   // 堕ち度で決まる（combat.fallClimaxHpLoss）
@@ -153,6 +168,7 @@ export class ClimaxController {
     this.chargeElapsed = 0;
     this.secondsDone = 0;
     this.extended = 0;
+    this.frozen = false;
     this.phase = 'charge';
     this.emit('climaxStart', { durationSec: this.duration, count: before + 1, hpLoss: 0 });
   }
@@ -186,7 +202,7 @@ export class ClimaxController {
       this.phase = 'climax';
       this.emit('climaxRelease', {});
     }
-    if (this.phase !== 'climax') return;
+    if (this.phase !== 'climax' || this.frozen) return;
     this.elapsed = Math.min(this.duration, this.elapsed + dt);
     const target = Math.floor(this.elapsed + 1e-9);
     while (this.secondsDone < target) {
@@ -227,6 +243,7 @@ export class ClimaxController {
   /** 敗北など、通常終了以外で絶頂を打ち切る。解除・MP回復・余韻は発生しない。 */
   abort() {
     this.phase = 'none';
+    this.frozen = false;
     this.elapsed = 0;
     this.chargeElapsed = 0;
     this.secondsDone = 0;

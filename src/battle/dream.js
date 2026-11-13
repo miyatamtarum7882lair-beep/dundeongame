@@ -3,7 +3,6 @@
 // 三択に答えると、選んだ内容で次の冒険の始まりが少し変わる（どれを選んでも代償がある）。
 //   persistent.dreamNext = { raceId, choice, mpMul?, gold? }  次の冒険の始まりに economy.applyNewRun が反映して消す
 import { ENEMIES_BY_ID } from '../data/enemies.js';
-import { giftName, SLOTS } from '../data/shopCatalog.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 
 export const DREAM_CHOICES = {
@@ -19,8 +18,8 @@ export const DREAM_CHOICES = {
   },
   again: {
     label: 'また会いたい',
-    desc: '次の冒険は所持金 +150G・魔力の小瓶 ×2。そのかわり、この子の贈り物を着けたまま目覚める',
-    reply: 'うれしい……♡ じゃあこれ、着けたまま起きてね。どこにいても、わたしの匂いがするように'
+    desc: '次の冒険は所持金 +150G・魔力の小瓶 ×2。そのかわり、この子に吸われる量 +20%（貢いだのと同じ）',
+    reply: 'うれしい……♡ じゃあ、起きてもわたしのこと忘れないでね。次に会ったら、いっぱいもらうから'
   }
 };
 
@@ -53,17 +52,10 @@ export function applyDream(p, B, raceId, choice) {
     p.dreamNext.gold = B.dream.againGold;
     p.consumables ??= {};
     p.consumables.manaVial = (p.consumables.manaVial ?? 0) + B.dream.againVials;
-    // その子の贈り物を、着けたまま目覚める
-    const attr = ENEMIES_BY_ID[raceId]?.attr;
-    const slot = SLOTS.includes(attr) ? attr : 'mouth';
-    p.equipment ??= { slots: {}, bag: [] };
-    const cur = p.equipment.slots[slot];
-    if (cur?.kind === 'gift' && cur.raceId === raceId) cur.level = Math.min(B.gifts.maxLevel, cur.level + 1);
-    else {
-      if (cur) p.equipment.bag.push(cur);
-      p.equipment.slots[slot] = { kind: 'gift', id: `gift:${raceId}:${slot}`, slot, raceId, name: giftName(raceId, slot), level: 1 };
-    }
-    notes.push(`所持金 +${B.dream.againGold}G・魔力の小瓶 ×${B.dream.againVials}`, `${p.equipment.slots[slot].name}を着けたまま目覚めた`);
+    // その子に貢いだのと同じだけ、吸われやすくなる
+    p.tributes ??= {};
+    p.tributes[raceId] = (p.tributes[raceId] ?? 0) + B.dream.againTribute;
+    notes.push(`所持金 +${B.dream.againGold}G・魔力の小瓶 ×${B.dream.againVials}`, `${name}に吸われる量 +${Math.round(B.dream.againTribute * B.tribute.drainPerGold * 100)}%`);
   }
   return notes;
 }

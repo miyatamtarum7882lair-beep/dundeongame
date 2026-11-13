@@ -177,44 +177,56 @@ assert.equal(uniteNameOf(rubAttrsOf('demonicChinaGirl', 'kitten')).includes('サ
   assert.equal(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)), 1);
 }
 
-// ---- お金・贈り物・装備・アイテム・商人・拠点 ----
+// ---- お金・装備・アイテム・商人・拠点 ----
 {
-  const { combat, save, enemies, logs } = setup([['blondeBunny', 6, 5]]);
-  const eco = combat.eco;
+  // 敵からの贈り物（呪いの装備）は無くなった：古いセーブに残っていても外れる
+  const { combat, save } = setup([['blondeBunny', 6, 5]]);
   const p = save.persistent;
-  // 誘惑に乗ると、その子の贈り物（部位ごと）を無理やり着けさせられる
-  const gift = eco.forceGift(enemies[0], 'bust');
-  assert.equal(gift.name, 'グラマーバニーさんのブラ');
-  assert.equal(p.equipment.slots.bust.kind, 'gift');
-  assert.ok(logs.some((l) => l.kind === 'giftEquip'));
-  assert.equal(eco.unequip('bust').ok, false, '自分では外せない');
-  eco.forceGift(enemies[0], 'bust');
-  assert.equal(p.equipment.slots.bust.level, 2, '同じ子の贈り物は馴染んでいく');
-  assert.ok(eco.drainMulFrom('blondeBunny') > 1.3, 'その子に吸われやすい');
-  assert.ok(eco.resistanceOf('bust') < 0, 'その部位の耐性が下がる');
-  assert.ok(eco.expRewardMul() > 1, '恩恵：経験値が増える');
-  // 部位ごとの名前
-  const names = ['mouth', 'hand', 'hip', 'foot'].map((a) => eco.forceGift(enemies[0], a).name);
-  assert.deepEqual(names, ['グラマーバニーさんの刻印', 'グラマーバニーさんの手袋', 'グラマーバニーさんのパンツ', 'グラマーバニーさんの靴下']);
-  // 行商ちゃんに、お金で外してもらう（経験値払いは無い）
-  save.currentRun.gold = 0;
-  assert.equal(eco.removeGift('bust').ok, false);
-  save.currentRun.gold = 9999;
-  const lv = combat.hs.level;
-  assert.equal(eco.removeGift('bust').ok, true);
-  assert.equal(combat.hs.level, lv, 'レベルは吸われない');
-  assert.equal(p.equipment.slots.bust, null);
+  p.equipment = { slots: { bust: { kind: 'gift', id: 'gift:blondeBunny:bust', slot: 'bust', raceId: 'blondeBunny', name: 'x', level: 2 } }, bag: [{ kind: 'gift', id: 'g' }] };
+  const eco = combat.eco;
+  void eco.p;   // 読み込み直し（ensureEconomy）
+  assert.equal(p.equipment.slots, undefined, '前の部位ごとの装備・贈り物は消える');
+  assert.equal(p.equipment.bag, undefined);
+  assert.equal(p.equipment.armor, null);
+  assert.equal(eco.forceGift, undefined);
+  assert.equal(eco.drainMulFrom('blondeBunny'), 1);
+  // 貢いだ額で、その子に吸われやすくなる
+  p.tributes.blondeBunny = 500;
+  assert.ok(Math.abs(eco.drainMulFrom('blondeBunny') - (1 + 500 * B.tribute.drainPerGold)) < 1e-9);
 }
 {
-  // 装備：耐性が上がり、拘束されるたびに溶かされる
+  // 防具：覆っている部位の耐性が上がり、そこを責められるたびに溶かされる
   const { combat, save, enemies, logs } = setup([['blondeBunny', 6, 5]]);
   const eco = combat.eco;
   save.currentRun.gold = 1000;
-  assert.ok(eco.buyGear('ironPlate', 'gold').ok);
-  assert.equal(eco.resistanceOf('bust'), 8);
-  const plate = save.persistent.equipment.slots.bust;
-  for (let i = 0; i < plate.maxDur; i++) eco.wearGear([{ attr: 'bust', unit: enemies[0] }]);
-  assert.equal(save.persistent.equipment.slots.bust, null, '溶かされて無くなる');
+  const { makeArmor } = await import('../src/data/equipment.js');
+  eco.equipPicked(makeArmor('chainMail'));
+  assert.equal(eco.resistanceOf('bust'), 10);
+  assert.equal(eco.resistanceOf('hip'), 10);
+  assert.equal(eco.resistanceOf('mouth'), 0);
+  const mail = save.persistent.equipment.armor;
+  eco.wearGear([{ attr: 'mouth', unit: enemies[0] }]);
+  assert.equal(mail.dur, mail.maxDur, '覆っていない部位では溶けない');
+  for (let i = 0; i < mail.maxDur; i++) eco.wearGear([{ attr: 'bust', unit: enemies[0] }]);
+  assert.equal(save.persistent.equipment.armor, null, '溶かされて無くなる');
+  // 防具によっては最大MPが増える：着ている間だけ。着替える・溶けると戻る
+  {
+    const hs = combat.hs;
+    const bare = hs.maxMp;
+    hs.mp = bare;
+    eco.equipPicked(makeArmor('prayerRobe'));
+    assert.equal(hs.maxMp, bare + Math.round(bare * 0.25), '祈りの法衣：最大MP +25%');
+    assert.equal(hs.mp, hs.maxMp, '増えた分だけ MP も入る');
+    eco.equipPicked(makeArmor('nunHabit'));
+    assert.equal(hs.maxMp, bare + Math.round(bare * 0.12), '着替えると、その防具の分に');
+    eco.equipPicked(makeArmor('ironPlate'));
+    assert.equal(hs.maxMp, bare, 'MP の増えない防具なら元どおり');
+    assert.ok(hs.mp <= hs.maxMp);
+    eco.equipPicked(makeArmor('starCape'));
+    const cape = save.persistent.equipment.armor;
+    for (let i = 0; i < cape.maxDur; i++) eco.wearGear([{ attr: 'hip', unit: enemies[0] }]);
+    assert.equal(hs.maxMp, bare, '溶けたら戻る');
+  }
   assert.ok(logs.some((l) => l.kind === 'gearMelted'));
   // 行商ちゃんは味方：堕ち度が上がっても値上がりしない
   const base = eco.price(100);

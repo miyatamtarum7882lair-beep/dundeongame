@@ -75,8 +75,9 @@ export class FloorMap {
   updateVisibility(hx, hy, B) {
     const D = this.dcfg ?? B.dungeon;
     const dark = this.theme?.id === 'darkness';
-    computeFov(this, hx, hy, dark ? B.floorThemes.themes.darkness.fovRadius : D.fovRadius, this.visible);
-    if (D.roomLit && !dark) {
+    // 目隠し（エリートの目隠しの手）：まわりだけ
+    computeFov(this, hx, hy, this.blindR ?? (dark ? B.floorThemes.themes.darkness.fovRadius : D.fovRadius), this.visible);
+    if (D.roomLit && !dark && this.blindR == null) {
       const room = this.roomAt(hx, hy);
       if (room) {
         for (let y = room.y - 1; y <= room.y + room.h; y++) {

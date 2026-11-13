@@ -718,16 +718,17 @@ function openFx(k) {
 }
 
 /** 一撃ごとの演出（言葉・その型の演出・音）。最後の一撃では、型の締めも */
-export function playFinisherHit(c, pl, index, count) {
+export function playFinisherHit(c, pl, index, count, { quiet = false, open = true, fin = true } = {}) {
   const k = kit(c, pl, index, count);
   const m = FINISHER_MOTIFS[k.st.motif] ?? FINISHER_MOTIFS.kiss;
-  if (index === 0) {
+  if (index === 0 && open) {
     openFx(k);
     m.open?.(k);
   }
-  if (m.say !== false) k.say(k.text(), { size: 22 + (k.last ? 6 : 0) });
+  // quiet：言葉はほかで出している（連携行動の連撃）
+  if (m.say !== false && !quiet) k.say(k.text(), { size: 22 + (k.last ? 6 : 0) });
   m.hit(k);
   if (k.st.se) k.se(k.st.se, 0.45 + 0.25 * k.t);
-  if (k.last) m.fin?.(k);
+  if (k.last && fin) m.fin?.(k);
   return k;
 }

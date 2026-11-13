@@ -9,6 +9,11 @@ import { SKILL_DEFS as SKILL_DEFS_DEBUG } from './data/skills.js';
 import { expNeeded, expScale } from './battle/damage.js';
 import { loadSave, saveNow, scheduleSave, flushSave, saveCharmPointsNow, freshDreamHero } from './core/storage.js';
 import { openPickupView } from './ui/pickupView.js';
+import { snapshot, withChange, compareBox, gearResist, statusTable } from './ui/heroStatus.js';
+import { openStatusView } from './ui/statusView.js';
+import { openGuideCatView } from './ui/guideCatView.js';
+import { ACCESSORY_SLOTS, WEAPON_ITEMS, ARMORS, makeWeaponItem, makeArmor } from './data/equipment.js';
+import { openDebugLoadoutView } from './ui/debugLoadoutView.js';
 import { openToutView } from './ui/toutView.js';
 import { openDetourView } from './ui/detourView.js';
 import { SoloSceneView } from './ui/soloSceneView.js';
@@ -136,8 +141,7 @@ mouseHud = new MouseHud({
   container: layers.container,
   B,
   actions: {
-    menu: () => openMenu('status'),
-    items: () => openMenu('bag'),
+    menu: () => { if (!atBase()) openStatus(); },
     wait: () => pushExploreAction({ action: 'wait', source: 'pointer' }),
     guard: () => pushExploreAction({ action: 'guard', source: 'pointer' }),
     weapon: () => pushExploreAction({ action: 'weaponSwitch', source: 'pointer' }),
@@ -580,6 +584,15 @@ combat.on('soloDrainPopup', ({ unit, amount, delay = 0 }) => {
   });
 });
 combat.on('soloClimaxEnd', () => soloView.climaxEnded());
+// 最後のドレイン：溜め（台詞）→ チャームポイントで絞る。技のシーンなら一枚絵で、拘束ならチャームポイントの枠で
+combat.on('finalDrainCharge', (e) => { if (soloView.active()) soloView.finalCharge(e); });
+combat.on('finalSqueeze', (e) => {
+  if (soloView.active()) soloView.finalSqueeze(e);
+  if (combat.bound) {
+    boundCharm.kick();
+    if (e.unit) boundCharm.suck(e.unit, 1);
+  }
+});
 combat.on('soloSceneEnd', ({ defeated } = {}) => { if (defeated) soloView.clear(); });
 combat.on('encoreStart', ({ encore }) => {
   // 見せつけの誘いが出ていたら閉じる（おかわりの誘いを優先）
@@ -928,7 +941,7 @@ exploration.on('pickupEquip', (pk) => {
   clock.pause('pickup');
   audio.playSE('skillEvolve');
   pickupView = openPickupView({
-    B, info: pickupInfo(pk, save, B), rare: pk.kind === 'weapon' || pk.kind === 'relic',
+    B, info: pickupInfo(pk, save, B), rare: pk.kind === 'weapon' || pk.kind === 'weaponItem' || pk.kind === 'relic', compare: pickupCompare(pk),
     onChoose: (choice) => {
       pickupView = null;
       clock.resume('pickup');
@@ -1082,7 +1095,8 @@ function openCharmEditor(initialId = null, onClose = null) {
   return openCharmPointEditor({
     initialId,
     onClose,
-    enemies: ENEMIES,
+    // 立ち姿から開いたときは、その子だけ
+    enemies: initialId ? ENEMIES.filter((e) => e.id === initialId) : ENEMIES,
     attrLabels: {
       ...Object.fromEntries(Object.entries(ATTRS).map(([key, def]) => [key, def.label])),
     },
@@ -1195,17 +1209,63 @@ function showTitleScreen() {
 }
 
 // ---- 拠点マップ（夢の入り口）。主人公を歩かせて、置き物を調べる（dungeon/baseMap.js）----
-//   上の扉 4 つ → ステージ。武器の棚・雪辱の祭壇・レベルもどし薬・衣装箱・姿見・本棚・オルゴール・立て札・帰り道。
-//   下の立ち姿 → その子のチャームポイント設定
+//   上の扉 4 つ → ステージ。武器の棚・雪辱の祭壇・レベルもどし薬・姿見・本棚・回想の水晶・オルゴール・立て札・帰り道。
+//   下の立ち姿（5 人ずつ） → その子だけのチャームポイント設定
 function atBase() {
   return titleActive || Boolean(exploration.base);
 }
 
 /** 拠点にいる間の勇者：次に入るときのレベル・最大HP/MP（拠点の強化・選んだ武器）。HP・MP は満タン */
+// 装備を変えたら、ステータスがどう変わるか（床の装備・武器の棚）
+function statusEnv() {
+  return { resistBaseOf: (a) => combat.eco.resistanceOf(a) - gearResist(save, a) };
+}
+function pickupCompare(pk) {
+  let after = null;
+  if (pk.kind === 'weapon') after = withChange(save, (s) => { s.currentRun.hero.weaponPlus = (s.currentRun.hero.weaponPlus ?? 0) + (pk.item.plus ?? 1); });
+  else if (pk.kind === 'weaponItem') after = withChange(save, (s) => { s.currentRun.hero.weapon = pk.item.type; s.currentRun.hero.weaponItem = structuredClone(pk.item); });
+  else if (pk.kind === 'relic') {
+    // 呪われているかは着けるまで分からない：見抜けていて、枠が空いているときだけ
+    if (!pk.item.known || (save.currentRun.relics ?? []).length >= ACCESSORY_SLOTS) return null;
+    after = withChange(save, (s) => { s.currentRun.relics = [...(s.currentRun.relics ?? []), { id: pk.item.id }]; });
+  } else if (pk.kind === 'gear') after = withChange(save, (s) => { s.persistent.equipment.armor = structuredClone(pk.item); });
+  if (!after) return null;
+  const env = statusEnv();
+  return compareBox(snapshot(save, B, env), snapshot(after, B, env), { title: '装備すると' });
+}
+function rackCompare(id) {
+  const env = statusEnv();
+  const after = withChange(save, (s) => { s.persistent.selectedWeapon = id; s.currentRun.hero.weapon = id; s.currentRun.hero.weaponItem = null; });
+  return compareBox(snapshot(save, B, env), snapshot(after, B, env), { title: '持ち替えると' });
+}
+
+// デバッグの装備棚（ui/debugLoadoutView.js）で選んだ装備を着ける。ステージに入るとき・拠点で
+function applyDebugLoadout() {
+  const lo = save.persistent.debugSettings?.loadout;
+  const run = save.currentRun;
+  const hero = run.hero;
+  if (lo?.weapon && WEAPON_ITEMS[lo.weapon]) {
+    const it = makeWeaponItem(lo.weapon);
+    hero.weapon = it.type;
+    hero.weaponItem = it;
+  }
+  save.persistent.equipment ??= {};
+  if (lo?.armor && ARMORS[lo.armor]) save.persistent.equipment.armor = makeArmor(lo.armor);
+  const ids = (lo?.relics ?? []).filter((id) => RELICS[id]).slice(0, ACCESSORY_SLOTS);
+  if (ids.length) run.relics = ids.map((id) => ({ id }));
+  combat.eco.syncArmorMp();   // 防具で増える最大MP
+}
+
 function refreshBaseHero() {
   if (combat.bound || combat.solo) return;
   freshDreamHero(save);
   combat.eco.applyBaseStats();
+  // 拠点では、装備はデバッグの装備棚で選んだ物だけ
+  save.persistent.equipment ??= {};
+  save.persistent.equipment.armor = null;
+  save.currentRun.relics = [];
+  save.currentRun.relicBag = [];
+  applyDebugLoadout();
   const hs = save.currentRun.hero;
   hs.hp = hs.maxHp;
   hs.mp = hs.maxMp;
@@ -1255,7 +1315,13 @@ function enterStage(stageId = 'dungeon') {
   save.currentRun.detour = null;
   save.currentRun.temptMemory = {};
   save.currentRun.relics = [];
+  save.currentRun.relicBag = [];
   save.currentRun.pursuer = null;
+  // 装備は床で拾う（デバッグの装備棚で選んでいれば、それを着けて始まる）
+  save.persistent.equipment ??= {};
+  save.persistent.equipment.armor = null;
+  applyDebugLoadout();
+  save.currentRun.hero.mp = save.currentRun.hero.maxMp;
   resetFall(save.persistent);   // 堕ち度は、ダンジョンに入るたびに 0（絶頂するたびに上がる）
   refreshCorruption();
   save.currentRun.entryHero = { level: h0.level, exp: h0.exp, hpLevel: h0.hpLevel, maxHp: h0.maxHp, maxMp: h0.maxMp - (h0.tempMaxMp ?? 0) };
@@ -1267,7 +1333,7 @@ function enterStage(stageId = 'dungeon') {
     floatLog.push({ text: `堕落の祝福：${ITEMS[id].name}をもらった`, importance: 'major', color: '#ff4fa3' });
   }
   exploration.startFloor(1);
-  clearNormalDebuffs();   // 1 階を始めたあとで（階の始まりに足される蓄積ゲージ・贈り物の疼きも消す）
+  clearNormalDebuffs();   // 1 階を始めたあとで（階の始まりに足される蓄積ゲージも消す）
   scheduleSave(save);
   // 入った瞬間に、ランダムなスキルを 1 つ（選べるなら、すぐに選ぶ画面。選ぶまで時間は止まる）
   combat.grantEntrySkill();
@@ -1287,7 +1353,7 @@ function openBaseOverlay(reason, open) {
 
 function openWeaponRack() {
   audio.playSE('heartPop');
-  openBaseOverlay('rack', (done) => openWeaponRackView({ B, save, onChange: () => { refreshBaseHero(); scheduleSave(save); }, onClose: done }));
+  openBaseOverlay('rack', (done) => openWeaponRackView({ B, save, compareFor: rackCompare, onChange: () => { refreshBaseHero(); scheduleSave(save); }, onClose: done }));
 }
 
 function openBaseDebug() {
@@ -1369,9 +1435,11 @@ exploration.on('baseInteract', (u) => {
     case 'weaponRack': openWeaponRack(); break;
     case 'upgradeAltar': openMenu('base'); break;
     case 'levelPotion': drinkLevelPotion(); break;
-    case 'wardrobe': openMenu('bag'); break;
-    case 'mirror': openMenu('status'); break;
+    case 'mirror': openStatus(); break;
+    case 'guideCat': openGuideCat(); break;
+    case 'debugArmory': openDebugArmory(); break;
     case 'bookshelf': openMenu('codex'); break;
+    case 'memoryCrystal': openMenu('recollection'); break;
     case 'musicBox': openMenu('settings'); break;
     case 'debugSign': openBaseDebug(); break;
     case 'debuffWipe': wipeDebuffsAtBase(); break;
@@ -1455,8 +1523,50 @@ function showDefeatDream() {
   });
 }
 
-// ---- メニュー（ステータス・図鑑・回想部屋・設定）----
-function openMenu(tab = 'status') {
+// ---- メニューの画面（ひとつずつ独立）：ステータス（ステージ中の M・姿見）・図鑑（本棚）・回想部屋（水晶）・雪辱の祭壇・設定（オルゴール・タイトル）----
+// ---- ステータス：マップを少しぼかして、その上に（ui/statusView.js）----
+let statusView = null;
+function openStatus() {
+  if (statusView?.isOpen() || gameMenu?.isOpen()) return;
+  clock.pause('status');
+  statusView = openStatusView({
+    save, B,
+    resistanceOf: (attr) => combat.eco.resistanceOf(attr),
+    swapRelic: (slot, bagIndex) => {
+      const res = combat.eco.swapRelic(slot, bagIndex);
+      if (res.ok) audio.playSE(res.cursed ? 'tick' : 'buffGain');
+      return res;
+    },
+    retreat: atBase() ? null : () => retreatToBase(),
+    inSandbox: () => Boolean(save.sandboxBackup),
+    endRecollection,
+    onChange: () => scheduleSave(save),
+    onClose: () => {
+      statusView = null;
+      clock.resume('status');
+      scheduleSave(save);
+    }
+  });
+}
+
+// ---- デバッグの装備棚（拠点）：武器・防具・装飾品を自由に選ぶ ----
+function openDebugArmory() {
+  audio.playSE('heartPop');
+  openBaseOverlay('debugArmory', (done) => openDebugLoadoutView({
+    B, save,
+    apply: () => { refreshBaseHero(); scheduleSave(save); },
+    status: () => statusTable(snapshot(save, B, statusEnv())),
+    onClose: done
+  }));
+}
+
+// ---- 案内猫（拠点）：ゲームの仕組みの Q&A（ui/guideCatView.js）----
+function openGuideCat() {
+  audio.playSE('heartPop');
+  openBaseOverlay('guideCat', (done) => openGuideCatView({ B, save, onClose: done }));
+}
+
+function openMenu(tab = 'settings') {
   if (gameMenu?.isOpen()) return;
   clock.pause('menu');
   gameMenu = openGameMenu({
@@ -1479,8 +1589,6 @@ function openMenu(tab = 'status') {
       if (res.ok) pendingItemTurn = true;
       return res;
     },
-    unequip: (slot) => combat.eco.unequip(slot),
-    equipFromBag: (i) => combat.eco.equipFromBag(i),
     startRecollection,
     inSandbox: () => Boolean(save.sandboxBackup),
     endRecollection,
@@ -1665,11 +1773,8 @@ function handleInput() {
       continue;
     }
     if (ev.action === 'menu') {
-      openMenu('status');
-      continue;
-    }
-    if (ev.action === 'items') {
-      openMenu('bag');
+      // ステージ中はステータスだけ。拠点では、それぞれの置き物から開く
+      if (!atBase()) openStatus();
       continue;
     }
     if (clock.paused) continue;
@@ -2568,8 +2673,9 @@ function drawPickups(g) {
     }
     const rare = pk.kind === 'weapon';
     const relic = pk.kind === 'relic';
-    const color = relic ? (pk.item.known && RELICS[pk.item.id]?.cursed ? '#ff4fa3' : RELIC_COLOR) : rare ? '#ffd36b' : '#9fe3ff';
-    const glyph = relic ? '？' : rare ? '砥' : '装';
+    const arm = pk.kind === 'weaponItem';
+    const color = relic ? (pk.item.known && RELICS[pk.item.id]?.cursed ? '#ff4fa3' : RELIC_COLOR) : rare || arm ? '#ffd36b' : '#9fe3ff';
+    const glyph = relic ? '？' : rare ? '砥' : arm ? '武' : '防';
     const y = p.y - 22 + bob;
     g.save();
     g.globalAlpha = 0.35;
@@ -2633,6 +2739,28 @@ function drawSpecialTiles(g) {
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText('✧', p.x, p.y - 26 + bob);
+      g.restore();
+      continue;
+    }
+    if (tile.kind === 'soulScent') {
+      // 魂の残り香：その子の色の、ゆらめく甘い霧とハート（期限が近いほど薄く）
+      const vis = exploration.map.isVisible(tile.x, tile.y);
+      const left = Math.max(0, Math.min(1, ((tile.untilTurn ?? 0) - exploration.turnCount) / (B.elite.traits.soulScent.turns || 1)));
+      const bob = Math.sin(t * 2.5 + tile.x + tile.y) * 3;
+      g.save();
+      g.globalAlpha = (vis ? 0.75 : 0.3) * (0.35 + 0.65 * left);
+      const glow = g.createRadialGradient(p.x, p.y - 10, 2, p.x, p.y - 10, 26);
+      glow.addColorStop(0, tile.color ?? '#ff7ac0');
+      glow.addColorStop(1, 'rgba(255, 122, 192, 0)');
+      g.fillStyle = glow;
+      g.beginPath();
+      g.ellipse(p.x, p.y - 8, 26, 14, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = tile.color ?? '#ff7ac0';
+      g.font = `bold 16px ${B.ui.fontFamily}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('♡', p.x, p.y - 22 + bob);
       g.restore();
       continue;
     }
