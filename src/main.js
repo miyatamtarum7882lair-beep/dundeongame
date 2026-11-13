@@ -14,6 +14,7 @@ import { openDetourView } from './ui/detourView.js';
 import { SoloSceneView } from './ui/soloSceneView.js';
 import { DETOURS_BY_ID } from './data/detours.js';
 import { pickupInfo } from './battle/pickups.js';
+import { RELICS } from './data/relics.js';
 import { createLayers, fitLayers, beginFrame, clientToLogical } from './core/renderScale.js';
 import { GameClock } from './core/timer.js';
 import { Input } from './core/input.js';
@@ -554,13 +555,14 @@ const soloView = new SoloSceneView({
   loadPortrait: (id) => loadEnemyPortrait(id),
   onPeak: () => { if (!combat.soloPeak()) soloView.climaxEnded(); },
   onEnd: () => { combat.soloEnd(); scheduleSave(save); },
-  playSE: (id, opts) => audio.playSE(id, opts)
+  playSE: (id, opts) => audio.playSE(id, opts),
+  getPoint: (speciesId, attr) => getCharmPointsForAttr(save.persistent, speciesId, attr, B.charm)?.[0] ?? null   // その技の部位のチャームポイント
 });
 combat.on('soloScene', (info) => {
   charmTouch.invite = null;
   soloView.show(info);
 });
-combat.on('soloPulse', () => soloView.onDrain());
+combat.on('soloPulse', ({ lost = 0 } = {}) => soloView.onDrain(Math.min(1, 0.35 + lost / Math.max(1, expPopupRef() * 0.4))));   // 吸われた量が多いほど、たくさん吸い込まれる
 // その子のシーン：吸われた経験値は、吸った子の一枚絵の上に（画面の座標 → マップの座標）
 const soloAnchorWorld = (unit) => {
   const a = soloView.anchorFor(unit);
@@ -666,7 +668,7 @@ combat.on('bindDrainPopup', ({ unit }) => {
   if (b && b.attr === sameAttrEmblem.attr) sameAttrEmblem.flash = 1;
 });
 combat.on('bindDrainPopup', ({ unit, exp, mp, pressing, soft }) => {
-  boundCharm.addExpPopup(unit, exp, expPopupRef(), B.ui.fontFamily, mp, pressing, B.expPopup.smallRatio / B.expPopup.bigRatio, soft ?? 0.5);
+  boundCharm.addExpPopup(unit, exp, expPopupRef(), B.ui.fontFamily, mp, pressing, B.expPopup.smallRatio / B.expPopup.bigRatio, soft ?? 0.5, combat.drainBig ? 1 : B.expPopup.normalMaxT);   // いちばん大きな文字は、経験値ドレインが主体の技と絶頂だけ
   boundCharm.suck(unit, soft ?? 0.5);   // 柔らかさで変わる、吸い上げの波形
   softEdgeOnPulse(soft ?? 0, combat.theme(unit));
 });
@@ -696,17 +698,19 @@ const pendingExpPopups = new Map();
 function expPopupRef() {
   return Math.max(1, (B.battle.exp.ref ?? expNeeded(combat.hs.level, B)) * B.expPopup.bigRatio * combat.stackedFallMul());
 }
-combat.on('enemyExperience', ({ enemy, amount: units, shown }) => {
+combat.on('enemyExperience', ({ enemy, amount: units, shown, big }) => {
   const amount = Math.round(shown ?? units);   // 見せるのは、主人公が失ったのと同じ本物の単位
   if (!(amount > 0)) return;   // 見せない分（見入っている間の MP など）
   const cur = pendingExpPopups.get(enemy);
   if (cur) {
     cur.amount += amount;
+    cur.big ||= Boolean(big);
     return;
   }
-  pendingExpPopups.set(enemy, { amount });
+  pendingExpPopups.set(enemy, { amount, big: Boolean(big) });
   later(B.expPopup.mergeSec, () => {
     const total = pendingExpPopups.get(enemy)?.amount ?? amount;
+    const bigOk = pendingExpPopups.get(enemy)?.big ?? false;
     pendingExpPopups.delete(enemy);
     const ref = expPopupRef();
     // 拘束中の分は、ドレインパルスごとのポップアップ（bindDrainPopup）で出す
@@ -715,7 +719,7 @@ combat.on('enemyExperience', ({ enemy, amount: units, shown }) => {
     // その子のシーンの最中は、その子の一枚絵の上に
     const onPortrait = soloView.active() ? soloAnchorWorld(enemy) : null;
     const pos = onPortrait ?? { x: combat.body(enemy).x, y: combat.head(enemy).y - 24 };
-    battleFx.handle({ type: 'expGain', x: pos.x, y: pos.y, amount: total, ref, low: B.expPopup.smallRatio / B.expPopup.bigRatio });
+    battleFx.handle({ type: 'expGain', x: pos.x, y: pos.y, amount: total, ref, low: B.expPopup.smallRatio / B.expPopup.bigRatio, tMax: bigOk ? 1 : B.expPopup.normalMaxT });
   });
 });
 // 経験値を吸われたとき：レベル表示の演出と音（音は短い間隔で鳴りすぎないようにする）
@@ -727,13 +731,13 @@ combat.on('heroExpDrained', (info) => {
   // 経験値を吸われるたびに「ぐにっ、ぐにっ」
   if (performance.now() / 1000 - lastSquishSe >= B.audio.squishIntervalSec) {
     lastSquishSe = performance.now() / 1000;
-    audio.playSE('expSquish', { gain: 0.8 + 0.2 * Math.min(1, info.amount / Math.max(1, B.battle.expDrainBase * 0.2 * combat.stackedFallMul())), params: info.soft != null ? { soft: info.soft } : {} });
+    audio.playSE('expSquish', { gain: 0.8 + 0.2 * Math.min(1, info.amount / Math.max(1, B.battle.expDrainBase * 0.2 * combat.stackedFallMul())), params: { ...(info.soft != null ? { soft: info.soft } : {}), attr: info.attr } });   // 部位ごとに、吸われる音が違う
   }
   if (info.levelsLost > 0) {
     audio.playSE('levelDown');
   } else if (clock.time - lastExpDrainSe >= B.levelHud.drainSeIntervalSec) {
     lastExpDrainSe = clock.time;
-    audio.playSE('expDrained');
+    audio.playSE('expDrained', { params: { attr: info.attr } });
   }
 });
 combat.on('debuffDeepen', ({ id }) => markDebuffDeepen(id, clock.time));
@@ -832,6 +836,23 @@ exploration.on('encounter', (unit) => {
   combat.encounterTaunt(unit);
 });
 exploration.on('stunned', () => floatLog.pushKind('stunned'));
+// 長居の警告：画面の縁が桃色に脈打ち、甘い気配を知らせる（主人公は喋らない。地の文で）
+exploration.on('floorWarn', () => {
+  const hero = exploration.hero;
+  const hb = combat.body(hero);
+  combat.fx({ type: 'wash', color: '#ff4fa3', alpha: 0.28, mode: 'edge', life: 2.4, inSec: 0.3 });
+  combat.fx({ type: 'callout', x: hb.x, y: combat.head(hero).y - 110, text: 'これ以上ここにいると……危ない', color: '#ff9fd0', size: 30, life: 2.6, wobble: 0.05 });
+});
+exploration.on('bigPursuer', ({ enemy }) => {
+  const b = combat.body(enemy);
+  combat.fx({ type: 'burst', x: b.x, y: b.y - 30, shapes: ['heart', 'star'], colors: ['#ff4fa3', '#ffd36b', '#ffffff'], count: 24, speed: [80, 220], size: [5, 10], life: 1.0, glow: true });
+  audio.playSE('formationOn');
+});
+exploration.on('pursuerArrived', ({ enemy }) => {
+  const b = combat.body(enemy);
+  combat.fx({ type: 'swirl', x: b.x, y: b.y - 20, shapes: ['heart', 'heartLine'], colors: ['#ff4fa3', '#ff9fd0'], count: 18, r0: 70, r1: 6, turns: 1.2, life: 0.9, size: [4, 8], glow: true });
+  audio.playSE('temptPrelude', { gain: 0.7 });
+});
 exploration.on('hallOmen', () => {
   floatLog.pushKind('hallOmen', {});
   audio.playSE('temptPrelude', { gain: 0.6 });
@@ -903,13 +924,14 @@ exploration.on('pickupEquip', (pk) => {
   clock.pause('pickup');
   audio.playSE('skillEvolve');
   pickupView = openPickupView({
-    B, info: pickupInfo(pk, save, B), rare: pk.kind === 'weapon',
+    B, info: pickupInfo(pk, save, B), rare: pk.kind === 'weapon' || pk.kind === 'relic',
     onChoose: (choice) => {
       pickupView = null;
       clock.resume('pickup');
       const res = exploration.resolvePickup(pk, choice);
-      if (res.message) floatLog.push({ text: res.message, color: 'gold', mark: '◆', importance: 'major' });
-      if (res.ok) audio.playSE('buffGain');
+      // 呪われていたときは、ログ（relicCursed）と演出が出る
+      if (res.message && !res.cursed) floatLog.push({ text: res.message, color: 'gold', mark: '◆', importance: 'major' });
+      if (res.ok && !res.cursed) audio.playSE('buffGain');
       scheduleSave(save);
     }
   });
@@ -2368,7 +2390,7 @@ function drawToutMarks(g) {
 }
 
 // 床に落ちている物：お金（金色の粒）と装備（ふわふわ浮かぶ札）
-const PICKUP_GLYPH = { sword: '剣', axe: '斧', spear: '槍', glove: '拳' };
+const RELIC_COLOR = '#d9a6ff';
 function drawPickups(g) {
   const list = exploration.pickups ?? [];
   if (!list.length) return;
@@ -2393,8 +2415,9 @@ function drawPickups(g) {
       continue;
     }
     const rare = pk.kind === 'weapon';
-    const color = rare ? '#ffd36b' : '#9fe3ff';
-    const glyph = rare ? PICKUP_GLYPH[pk.item.id] ?? '武' : '装';
+    const relic = pk.kind === 'relic';
+    const color = relic ? (pk.item.known && RELICS[pk.item.id]?.cursed ? '#ff4fa3' : RELIC_COLOR) : rare ? '#ffd36b' : '#9fe3ff';
+    const glyph = relic ? '？' : rare ? '砥' : '装';
     const y = p.y - 22 + bob;
     g.save();
     g.globalAlpha = 0.35;
@@ -2458,6 +2481,34 @@ function drawSpecialTiles(g) {
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText('✧', p.x, p.y - 26 + bob);
+      g.restore();
+      continue;
+    }
+    if (tile.kind === 'altar') {
+      // 祭壇：白い光の柱と、浮かぶ眼のしるし
+      const vis = exploration.map.isVisible(tile.x, tile.y);
+      const bob = Math.sin(t * 2 + tile.x) * 3;
+      g.save();
+      g.globalAlpha = vis ? 1 : 0.4;
+      g.fillStyle = 'rgba(60, 40, 70, 0.95)';
+      g.strokeStyle = '#fff6c8';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.roundRect(p.x - 16, p.y - 18, 32, 18, 4);
+      g.fill();
+      g.stroke();
+      const glow = g.createLinearGradient(p.x, p.y - 80, p.x, p.y - 18);
+      glow.addColorStop(0, 'rgba(255, 246, 200, 0)');
+      glow.addColorStop(1, `rgba(255, 246, 200, ${0.35 + 0.15 * Math.sin(t * 3)})`);
+      g.fillStyle = glow;
+      g.fillRect(p.x - 12, p.y - 80, 24, 62);
+      g.shadowColor = '#fff6c8';
+      g.shadowBlur = 14;
+      g.fillStyle = '#fff6c8';
+      g.font = `bold 22px ${B.ui.fontFamily}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('◉', p.x, p.y - 40 + bob);
       g.restore();
       continue;
     }
@@ -2911,7 +2962,7 @@ function render() {
   drawToutMarks(gHires);
   flashbackFx.drawArt(gHires);
   drainFx.drawEdge(gHires);
-  drawEnemyLabels(gHires, dungeonView, save.persistent, B, clock.time);
+  drawEnemyLabels(gHires, dungeonView, save.persistent, B, clock.time, (u) => combat.hitsToKill(u));
   drawAdventurerLabels(gHires, dungeonView, B, clock.time);
   // 永続デバフの欄は、見せつけ・こすり合わせ・一枚絵より後ろ（それらを隠さない）
   {

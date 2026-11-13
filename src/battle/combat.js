@@ -41,10 +41,12 @@ import { floorMethods } from './combatFloor.js';
 import { debuffGlowMethods } from './combatDebuffGlow.js';
 import { runSkillMethods } from './combatRunSkill.js';
 import { skillMethods } from './combatSkills.js';
+import { weaponSkillMethods } from './combatWeaponSkills.js';
 import { adventurerMethods } from './combatAdventurer.js';
 import { eliteMethods } from './combatElite.js';
 import { counterMethods } from './combatCounter.js';
 import { skillTypeMethods } from './skillTypes.js';
+import { intentPlusMethods } from './combatIntents.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 import { setRaceBonusConfig } from './enemyPerks.js';
 
@@ -84,7 +86,10 @@ export class Combat extends Emitter {
         // 暴発（D）は出し切れなかったので、MP も半分しか戻らない
         this.hs.mp = this.solo?.kind === 'burst' ? Math.round(this.hs.maxMp * this.B.solo.burstKeep.mp) : this.hs.maxMp;
       },
-      onSecond: (info) => this.climaxSecond(info),
+      onSecond: (info) => {
+        this.climaxSecond(info);
+        this.climaxFinalCheck(info);   // 最後のドレイン：残りが少なくなったら溜めて、残りの濃さを特大で
+      },
       getHp: () => this.hs.hp,
       getMaxHp: () => this.hs.maxHp,
       loseHp: (n) => {
@@ -381,8 +386,10 @@ mixin(Combat,
   debuffGlowMethods,
   runSkillMethods,
   skillMethods,
+  weaponSkillMethods,
   adventurerMethods,
   eliteMethods,
   counterMethods,
-  skillTypeMethods
+  skillTypeMethods,
+  intentPlusMethods
 );

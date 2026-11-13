@@ -68,6 +68,31 @@ export const SYNTH = {
     noise(rig, { filter: 'highpass', f0: 5200, f1: 1800, q: 0.6, start: 0.015, dur: 0.11, gain: 0.12 });
     tone(rig, { type: 'triangle', f0: 1180, f1: 360, dur: 0.16, gain: 0.07, attack: 0.004 });
   },
+  // 弓：弦が「びぃん」と鳴って、矢が風を切る
+  bowShot(rig) {
+    tone(rig, { type: 'triangle', f0: 220, f1: 180, dur: 0.18, gain: 0.16, attack: 0.002 });
+    tone(rig, { type: 'sine', f0: 440, f1: 360, dur: 0.12, gain: 0.07, attack: 0.002 });
+    noise(rig, { filter: 'bandpass', f0: 1800, f1: 4200, q: 1.4, start: 0.03, dur: 0.2, gain: 0.12, attack: 0.02 });
+  },
+  // 杖：きらめく魔力の弾が、ぱちっと弾ける
+  staffShot(rig) {
+    vib(rig, { type: 'sine', f0: 660, f1: 1320, dur: 0.22, gain: 0.1, attack: 0.01, vibHz: 18, vibDepth: 30 });
+    chime(rig, { f: 1760, start: 0.1, dur: 0.35, gain: 0.06 });
+    noise(rig, { filter: 'highpass', f0: 3000, f1: 6000, q: 0.7, start: 0.12, dur: 0.12, gain: 0.08 });
+  },
+  // 呪われていた：甘く、沈んでいく和音
+  cursed(rig) {
+    tone(rig, { type: 'triangle', f0: 523, f1: 392, dur: 0.9, gain: 0.12, attack: 0.02 });
+    tone(rig, { type: 'triangle', f0: 622, f1: 466, dur: 0.9, gain: 0.09, attack: 0.02 });
+    tone(rig, { type: 'sine', f0: 131, f1: 98, start: 0.1, dur: 1.0, gain: 0.18, attack: 0.05 });
+    chime(rig, { f: 1046, start: 0.35, dur: 0.8, gain: 0.05 });
+  },
+  // 長居の警告：遠くで鳴る、甘い鐘が 2 つ
+  floorWarn(rig) {
+    chime(rig, { f: 784, dur: 1.2, gain: 0.09 });
+    chime(rig, { f: 622, start: 0.45, dur: 1.4, gain: 0.08 });
+    tone(rig, { type: 'sine', f0: 98, f1: 92, start: 0.2, dur: 1.2, gain: 0.12, attack: 0.1 });
+  },
   // 殴られる音
   thud(rig) {
     tone(rig, { type: 'triangle', f0: 150, f1: 48, dur: 0.24, gain: 0.42, attack: 0.003 });

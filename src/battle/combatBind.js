@@ -35,6 +35,7 @@ export const bindMethods = {
       this.autoGuardBind(e);
       return;
     }
+    if (!this.bound && (!choiceResult || ['charge', 'timeout', 'unite'].includes(choiceResult.answer)) && this.tryParry?.(e)) return;   // 剣のスキル「受け流し」
     if (this.bound) return this.addBoundBinder(e, skillId);
     if (!choiceResult && this.offerChoice(e, skillId, (result) => this.startBound(e, skillId, preFlashed, result))) return;
     // 拘束の台詞は、拘束の演出（大きな文字）と重なるので吹き出しは出さない
@@ -511,6 +512,7 @@ export const bindMethods = {
     }
     // 吸われた経験値の行き先（種族ごとの累計。図鑑・オーラ）
     // 分けてもらった分（絶頂のあとのこすり合わせ）は、吸った累計には数えない
+    if (!shared && !npc) enemy.floorDrained = (enemy.floorDrained ?? 0) + amount;   // この階で吸った量（いちばん吸った子は、次の階まで追ってくる）
     if (!shared) {
       this.p.drainedBy ??= {};
       this.p.drainedBy[enemy.speciesId] = (this.p.drainedBy[enemy.speciesId] ?? 0) + amount;
@@ -518,7 +520,7 @@ export const bindMethods = {
     }
     const absorbedExp = amount * (this.B.enemy.absorbExpMultiplier ?? 1) * perkMul(this.p, enemy.speciesId, 'greedyGrowth');
     enemy.exp += absorbedExp;
-    this.emit('enemyExperience', { enemy, amount: absorbedExp, shown: shown ?? absorbedExp * this.stackedFallMul() });
+    this.emit('enemyExperience', { enemy, amount: absorbedExp, shown: shown ?? absorbedExp * this.stackedFallMul(), big: Boolean(this.drainBig) });
     // 一気に何レベルも上がっても、演出とログは1回にまとめる
     let gained = 0;
     const raceId = enemy.speciesId;

@@ -11,7 +11,12 @@ export const BUFF_IDS = Object.keys(BUFFS);
 Object.assign(BUFFS, {
   focus: { label: '集中', desc: '与えるダメージが上がる', mult: { damage: B.runSkills.active.focus.damageMul } },
   barrier: { label: '聖なる結界', desc: '吸われる量が減る', mult: { drainTaken: B.runSkills.active.barrier.drainMul } },
-  stealth: { label: '気配消し', desc: '敵に気づかれにくい（隣に来るまで）', mult: {} }
+  stealth: { label: '気配消し', desc: '敵に気づかれにくい（隣に来るまで）', mult: {} },
+  // 武器のスキル（battle/combatWeaponSkills.js）
+  comboStance: { label: '連撃の構え', desc: '連撃が起きやすい', mult: {} },
+  parry: { label: '受け流し', desc: '次に捕まえに来た手を、1 回はじく', mult: {} },
+  kiai: { label: '気合', desc: '与えるダメージが上がる', mult: { damage: B.runSkills.active.kiai.damageMul } },
+  hedge: { label: '槍衾', desc: '敵のターンのあと、隣の子を突く', mult: {} }
 });
 
 export class BuffManager {
@@ -67,6 +72,10 @@ export class BuffManager {
     this.items = list
       .filter((b) => BUFFS[b.id] && b.turnsLeft > 0)
       .map((b) => ({ id: b.id, turnsLeft: Math.floor(b.turnsLeft) }));
+  }
+
+  remove(id) {
+    this.items = this.items.filter((b) => b.id !== id);
   }
 
   has(id) {

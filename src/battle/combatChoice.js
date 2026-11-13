@@ -491,7 +491,7 @@ export const choiceMethods = {
     this.gainDrainExperience(e, mp * B.bound.expShareRate + res.units);
     const hb = this.body(this.exp.hero);
     if (mp > 0) this.fx({ type: 'damage', delay: 0.3, x: hb.x, y: this.head(this.exp.hero).y - 30, text: `MP -${mp}`, style: 'mp', big: true });
-    if (res.lost > 0) this.fx({ type: 'damage', delay: 0.45, x: hb.x, y: this.head(this.exp.hero).y - 60, text: `EXP -${res.lost}`, style: 'exp', big: true });
+    if (res.lost > 0) this.fx({ type: 'damage', delay: 0.45, x: hb.x, y: this.head(this.exp.hero).y - 60, text: `EXP -${res.lost}`, style: 'exp', big: false });
     if (def.cond?.id && CONDITIONS[def.cond.id]) this.handleEvents(this.conditions.gain(def.cond.id, (def.cond.gain ?? 1) * D.condMul, { floorKey: this.floorKey() }), e, skillId);
     this.later(1.3, () => this.temptCapture(e, { line: 'ほら……もう、つかまえた♡', text: '魅了されて動けないまま、抱きすくめられた……' }));
   },

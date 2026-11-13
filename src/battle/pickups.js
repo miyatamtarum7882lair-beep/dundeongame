@@ -1,14 +1,14 @@
 // File: src/battle/pickups.js
 // 床に落ちている物（夢の中のダンジョン）。数値は balance.js の pickups。
 //   gold   ：踏むと拾う（所持金）
-//   weapon ：剣+・斧・槍・グローブ（その冒険だけ）。踏むと「装備する／置いていく」
+//   weapon ：砥石（いまの武器 +1〜+2。その冒険だけ）。踏むと「使う／置いていく」
+//   relic  ：装身具（data/relics.js）。着けるまで、呪われているか分からない。踏むと「着ける／置いていく」
 //   gear   ：部位の装備（耐性）。踏むと「装備する／持ち物に入れる／置いていく」
 import { GEAR, SLOT_NAMES } from '../data/shopCatalog.js';
 import { makeGear } from './economy.js';
-import { weaponLabel } from './heroBonus.js';
+import { weaponLabel, attackPower } from './heroBonus.js';
 import { TILE } from '../dungeon/generate.js';
-
-const RARE_WEAPONS = ['axe', 'spear', 'glove', 'sword'];
+import { RELICS, rollRelic } from '../data/relics.js';
 
 function rollPlus(B) {
   const c = B.pickups.plusChance;
@@ -20,12 +20,9 @@ function rollPlus(B) {
   return 0;
 }
 
-/** 落ちている武器を 1 つ作る（剣は +1 以上だけ） */
+/** 落ちている砥石を 1 つ作る（+1〜+2） */
 export function rollWeapon(B) {
-  const id = RARE_WEAPONS[Math.floor(Math.random() * RARE_WEAPONS.length)];
-  let plus = rollPlus(B);
-  if (id === 'sword') plus = Math.max(1, plus);
-  return { id, plus };
+  return { id: 'whetstone', plus: Math.max(1, rollPlus(B)) };
 }
 
 /** 落ちている部位の装備を 1 つ作る（触れたがりの手袋のような、呪いめいた物は落ちていない） */
@@ -90,6 +87,11 @@ export function makeFloorPickups(exp, gen, floor, B) {
       else out.push({ ...c, kind: 'gear', item: rollGear() });
     }
   }
+  // 装身具（呪われているかもしれない）
+  if (B.relics && Math.random() < B.relics.relicChance) {
+    const c = take();
+    if (c) out.push({ ...c, kind: 'relic', item: rollRelic(B, exp.save?.persistent) });
+  }
   return out;
 }
 
@@ -97,16 +99,26 @@ export function makeFloorPickups(exp, gen, floor, B) {
 export function pickupInfo(pk, save, B) {
   const W = B.weapons;
   if (pk.kind === 'weapon') {
-    const w = pk.item;
-    const def = W[w.id];
-    const rate = Math.round(((w.id === 'glove' ? W.glove.maxRate : def.maxRate) + W.plusRate * (w.plus ?? 0)) * 100);
-    const reach = { sword: '正面と斜め前の 3 マス', axe: 'まわり 8 マスすべて', spear: '剣の 3 マス ＋ 正面 2 マス先', glove: '拳（正面の 1 マス）' }[w.id];
-    const extra = w.id === 'glove'
-      ? `拳の割合 ${rate}%・連撃率 +${Math.round(W.glove.comboAdd * 100)}%・触れてしまう確率 ${Math.round(W.glove.touchAdd * 100)}%`
-      : `1 回で敵の最大HPの ${rate}%・連撃率 ${Math.round(def.comboRate * 100)}%`;
-    const hero = save.currentRun.hero;
-    const cur = w.id === 'glove' ? (hero.glove ? weaponLabel(hero.glove, B) : 'なし（素手）') : weaponLabel(hero.mainWeapon ?? { id: 'sword', plus: 0 }, B);
-    return { title: weaponLabel(w, B), desc: `${reach}。${extra}`, now: `いま：${cur}`, canBag: false };
+    const n = pk.item.plus ?? 1;
+    return {
+      title: `砥石 +${n}`, head: '✦ 砥石が落ちている ✦', equipLabel: '使う',
+      desc: `いまの武器を +${n} する（攻撃力 +${W.plusAttack * n}。この冒険だけ）`,
+      now: `いま：${weaponLabel(save, B)}（攻撃力 ${Math.round(attackPower(save, B))}）`, canBag: false
+    };
+  }
+  if (pk.kind === 'relic') {
+    const r = pk.item;
+    const def = RELICS[r.id];
+    const have = (save.currentRun.relics ?? []).map((x) => RELICS[x.id]?.name).filter(Boolean);
+    // 呪われているかは、着けるまで分からない（呪いの目利きで見抜けたら、代償も出す）
+    const hint = r.known
+      ? (def.cursed ? `【呪い】${def.cost}（着けたら外せない）` : '【祝福】呪いは無い')
+      : '呪われているかどうかは、着けるまで分からない（呪いは外せない）';
+    return {
+      title: `${def.icon} ${def.name}`, head: r.known && def.cursed ? '☠ 呪いの気配がする装身具 ☠' : '✧ 装身具が落ちている ✧', equipLabel: '着ける',
+      desc: `${def.desc}。${hint}`, cursedKnown: Boolean(r.known && def.cursed),
+      now: `着けている物：${have.length ? have.join('・') : 'なし'}`, canBag: false
+    };
   }
   const g = pk.item;
   const cur = save.persistent.equipment?.slots?.[g.slot];

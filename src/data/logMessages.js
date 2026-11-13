@@ -239,10 +239,6 @@ export const LOG_KINDS = {
     mark: '▲', color: 'gold', importance: 'major', se: 'learn',
     text: '勇者の力が少し戻った！（+{ups} → Lv{level}）'
   },
-  weaponSwitch: {
-    mark: '◇', color: 'white', importance: 'minor', se: 'tick',
-    text: '{weapon}に持ちかえた'
-  },
   itemSnatched: {
     mark: '▼', color: 'pink', importance: 'major', se: null,
     text: '{name}に{item}を奪われた！'
@@ -444,9 +440,97 @@ export const LOG_KINDS = {
     mark: '✦', color: 'gold', importance: 'major', se: null,
     text: 'この階に {turns} ターンいた。次の階段の気配がする（ミニマップに出た）'
   },
+  stairsCollar: {
+    mark: '◎', color: 'pink', importance: 'minor', se: null,
+    text: '首輪が、階段のほうへ引っぱる……（階段の場所がミニマップに出た）'
+  },
+  floorWarn: {
+    mark: '⚠', color: 'pink', importance: 'major', se: null,
+    text: '甘い気配が濃くなってきた……これ以上この階にいると、危ない（もうすぐ、女の子たちが次々と集まってくる）'
+  },
+  floorSurge: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '甘い匂いに誘われて、女の子たちが次々と集まりはじめた……'
+  },
+  bigPursuer: {
+    mark: '★', color: 'pink', importance: 'major', se: null,
+    text: '来た階段から、{name}が降りてきた。長居した匂いを、たどってきたらしい'
+  },
+  pursuerArrived: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: 'さっきの階で吸い足りなかった{name}が、匂いを追って降りてきた（前の階で EXP {drained} を吸った子）'
+  },
+  altarRevealed: {
+    mark: '✦', color: 'gold', importance: 'major', se: null,
+    text: '祭壇に触れると、この階の姿が頭の中に広がった（地図がすべて出た）'
+  },
+  parried: {
+    mark: '⛉', color: 'gold', importance: 'minor', se: null,
+    text: '{name}の手を、受け流した'
+  },
+  relicCursed: {
+    mark: '☠', color: 'pink', importance: 'major', se: null,
+    text: '{name}は呪われていた……（{cost}）'
+  },
+  relicCleansed: {
+    mark: '✧', color: 'cyan', importance: 'major', se: null,
+    text: '呪いが解けて、{names}が外れた'
+  },
   advRescued: {
     mark: '★', color: 'gold', importance: 'major', se: null,
     text: '{name}を助けた。お礼に{gift}をもらい、{name}は地上へ帰っていった'
+  },
+  densityFinalCharge: {
+    mark: '♥', color: 'pink', importance: 'minor', se: null,
+    text: '残っている経験値の濃さが、ひとところに溜まっていく……'
+  },
+  densityFinalDrain: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '残っていた経験値の濃さ {density} を、最後にぜんぶ搾り出された（EXP -{amount}）'
+  },
+  chargeWhiff: {
+    mark: '»', color: 'cyan', importance: 'major', se: null,
+    text: '{name}の「{skill}」を、通り道から外れてかわした。つんのめって動けない'
+  },
+  areaWhiff: {
+    mark: '◎', color: 'cyan', importance: 'minor', se: null,
+    text: '{name}の「{skill}」の届く範囲から、外れていた'
+  },
+  pincerBind: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '{a}と{b}に、両側から挟まれた'
+  },
+  chargeUpStart: {
+    mark: '◆', color: 'pink', importance: 'major', se: null,
+    text: '{name}が「{skill}」を溜めている（{turns}ターン）。溜めの間に強く叩けば、崩せる'
+  },
+  chargeUpBroken: {
+    mark: '◆', color: 'cyan', importance: 'major', se: null,
+    text: '{name}の溜めが崩れた'
+  },
+  chargeUpMissed: {
+    mark: '◆', color: 'cyan', importance: 'minor', se: null,
+    text: '{name}の溜めた「{skill}」は、届かなかった'
+  },
+  alliesCalled: {
+    mark: '！', color: 'pink', importance: 'major', se: null,
+    text: '{name}が仲間を呼んだ（{count}人）'
+  },
+  primped: {
+    mark: '♪', color: 'pink', importance: 'major', se: null,
+    text: '{name}がおめかしした。技が強くなる'
+  },
+  intentInterrupted: {
+    mark: '✦', color: 'cyan', importance: 'minor', se: null,
+    text: '{name}の「{what}」を、叩いて止めた'
+  },
+  enemyFled: {
+    mark: '…', color: 'pink', importance: 'major', se: null,
+    text: '{name}に逃げきられた。物陰で回復して、また来る'
+  },
+  enemyCovered: {
+    mark: '♥', color: 'pink', importance: 'minor', se: null,
+    text: '{name}が{ally}をかばった'
   },
   loanOpened: {
     mark: '¥', color: 'gold', importance: 'major', se: null,

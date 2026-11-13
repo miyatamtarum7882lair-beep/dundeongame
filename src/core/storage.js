@@ -79,6 +79,23 @@ export function migrate(data) {
     data.persistent.debugSettings = { ...(data.persistent.debugSettings ?? {}), ...data.currentRun.debugOptions };
     delete data.currentRun.debugOptions;
   }
+  // v15：剣の型・拳の型は無くなった（武器の熟練へ）。払った雪辱ポイントを戻す。持ち替えの武器（斧・槍・グローブ）は剣に
+  if (previousVersion < 15 && isPlainObject(data.persistent?.baseUpgrades)) {
+    const up = data.persistent.baseUpgrades;
+    let refund = 0;
+    for (const id of ['swordForm', 'fistForm']) {
+      for (let lv = 0; lv < (up[id] ?? 0); lv++) refund += 30 + lv * 25;
+      delete up[id];
+    }
+    if (refund) data.persistent.rp = (data.persistent.rp ?? 0) + refund;
+  }
+  if (previousVersion < 15 && isPlainObject(data.currentRun?.hero)) {
+    const h = data.currentRun.hero;
+    if (!['sword', 'fist', 'spear', 'bow', 'staff'].includes(h.weapon)) h.weapon = 'sword';
+    h.weaponPlus = h.mainWeapon?.plus ?? 0;
+    delete h.mainWeapon;
+    delete h.glove;
+  }
   migratePerkIds(data.persistent);   // 消した永続能力を、新しいものへ置き換える
   data.version = SAVE_VERSION;
   return data;

@@ -4,25 +4,18 @@ import { ATTRS } from '../data/enemies.js';
 import { recordMarkEvent } from './learning.js';
 import { addAbilityProgress } from './raceGrowth.js';
 import { touchChanceAddFor } from './softness.js';
-import { calcDamage, expNeeded, expReward, expScale } from './damage.js';
+import { expNeeded, expReward, expScale } from './damage.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 import { perkMul, perkAdd } from './enemyPerks.js';
 import { damageTakenMul } from './combatElite.js';
 import { thiefReturn } from './enemyTraits.js';
-import { comboRateFor, maxRateFor, touchChanceAdd, killHealRate, attackKindOf, mainWeaponOf, weaponLabel } from './heroBonus.js';
-import { WEAPON_NAMES, TOUCH_GEAR_LINES, attackTag } from './combatShared.js';
+import { comboRateFor, comboMaxFor, touchChanceAdd, killHealRate, heroWeapon, attackPower, weaponRange, staffMpCost, staffSplashMul, spearFar, relicEff } from './heroBonus.js';
+import { TOUCH_GEAR_LINES, attackTag } from './combatShared.js';
+import { canStep, chebyshev } from '../dungeon/gridMath.js';
 import { hasAbility } from './combatAdventurer.js';
 
 export const heroMethods = {
   // ---- 主人公の行動 ----
-  toggleWeapon() {
-    const hs = this.hs;
-    hs.weapon = hs.weapon === 'fist' ? 'sword' : 'fist';
-    const name = hs.weapon === 'fist' ? (hs.glove ? `拳（${weaponLabel(hs.glove, this.B)}）` : WEAPON_NAMES.fist) : weaponLabel(mainWeaponOf(this.save), this.B);
-    this.emit('log', 'weaponSwitch', { weapon: name });
-    this.emit('persist');
-  },
-
   heroGuard() {
     const hero = this.exp.hero;
     this.guarding = true;
@@ -32,27 +25,44 @@ export const heroMethods = {
     this.emit('se', { id: 'tick', tx: hero.tx, ty: hero.ty });
   },
 
-  heroAttack(enemy) {
+  /** いま持っている武器（sword / fist / spear / bow / staff） */
+  heroWeaponId() {
+    return heroWeapon(this.save);
+  },
+
+  /**
+   * 1 体に、武器で攻撃する。
+   *   mul：この一撃の倍率（剣の連撃・槍の 2 マス先・弓の距離・杖の弾けなど） / splash：杖の弾け（見た目を小さく）
+   *   noTouch：触れてしまう判定をしない（正拳など）
+   */
+  heroAttack(enemy, { mul = 1, splash = false, noTouch = false, far = false } = {}) {
     const { B, p } = this;
+    enemy = this.coverFor(enemy);   // かばう：弱った仲間への攻撃を、隣の子が受ける
     const hs = this.hs;
     const hero = this.exp.hero;
-    const weapon = hs.weapon === 'fist' ? 'fist' : 'sword';
+    const weapon = this.heroWeaponId();
+    const rel = relicEff(this.save);
 
-    // 負け癖が深いほど、その種族への攻撃が弱くなる
+    // 負け癖が深いほど、その種族への攻撃が弱くなる（呪い「堕落の烙印」で、さらに）
     const stage = p.debuffs.loseHabit.byRace[enemy.speciesId] ?? 0;
-    const cut = Math.min(stage * B.habit.loseAttackPerStage, B.habit.loseAttackCap);
-    // レベル差は見ない。武器の割合（装備・技能で上がる）の rollMin〜100%
-    const rate = maxRateFor(this.save, B, weapon) * (1 - cut) * (B.weapons.rollMin + (1 - B.weapons.rollMin) * Math.random());
-    const touchGear = this.eco.touchGear() ?? (this.conditions.has('handLed') ? { name: '絡められた指', touchAlways: true } : null);
+    const cut = Math.min(stage * B.habit.loseAttackPerStage * rel.debuffMul, Math.min(0.95, B.habit.loseAttackCap * rel.debuffMul));
+    // 攻撃力（武器・砥石・技能・装身具）の rollMin〜100%。レベル差は見ない
+    const power = attackPower(this.save, B) * mul * (1 - cut) * (B.weapons.rollMin + (1 - B.weapons.rollMin) * Math.random());
+    // 杖は、触れてしまうことが無い
+    const staff = weapon === 'staff';
+    const touchGear = staff ? null : this.eco.touchGear() ?? (this.conditions.has('handLed') ? { name: '絡められた指', touchAlways: true } : null);
     // チャームポイントに触れてしまったら、ダメージは無い
-    const touched = Boolean(touchGear) || (weapon === 'fist' && this.rollTouch(enemy));
+    const touched = !noTouch && !staff && !splash && (Boolean(touchGear)
+      || (weapon === 'fist' && this.rollTouch(enemy))
+      || (rel.touchAny > 0 && Math.random() < rel.touchAny));   // 呪い「甘える手」
     // 冒険者から吸い取った能力：盗賊の身のこなし（ひらりとかわす）・鉄壁（ダメージ半分）
     const dodged = !touched && ((hasAbility(enemy, 'evasive') && Math.random() < B.fallenAbility.evasive.dodge) || this.eliteDodges(enemy));
     // 見せつけ返し：構えている子を正面から叩こうとすると、手が止まる（combatCounter.js）
-    const countered = !touched && !dodged && this.checkCounter(enemy);
+    const countered = !touched && !dodged && !splash && this.checkCounter(enemy);
     const wall = damageTakenMul(this, enemy) * this.charmBurnMul(enemy) * (countered ? B.counter.damageMul : 1);   // エリート・鉄壁・守護・目に焼き付いた子など
-    const dmg = touched || dodged ? 0 : Math.max(1, Math.round(calcDamage(enemy.maxHp, rate) * this.eco.attackMul() * this.buffs.mult('damage') * wall));   // スキル「集中」
+    const dmg = touched || dodged ? 0 : Math.max(1, Math.round(power * this.eco.attackMul() * this.buffs.mult('damage') * wall));   // スキル「集中」「気合」
     enemy.hp = Math.max(0, enemy.hp - dmg);
+    this.onEnemyDamaged(enemy, dmg);   // 溜め・呼ぶ・おめかしは、崩れる
     this.bonds.interrupt(enemy);
 
     this.actedThisTurn = true;
@@ -60,56 +70,127 @@ export const heroMethods = {
     const dx = enemy.tx - hero.tx;
     const dy = enemy.ty - hero.ty;
     const b = this.body(enemy);
+    const hb = this.body(hero);
 
-    this.emit('anim', { unit: hero, tag: attackTag(dx, dy) });
-    if (weapon === 'sword') this.fx({ type: 'slash', delay: d, x: b.x, y: b.y, dx, dy });
-    else this.fx({ type: 'impact', delay: d + 0.04, x: b.x, y: b.y, size: 36 });
+    if (!splash) this.emit('anim', { unit: hero, tag: attackTag(Math.sign(dx), Math.sign(dy)) });
+    if (weapon === 'sword' || weapon === 'spear') this.fx({ type: 'slash', delay: d, x: b.x, y: b.y, dx: Math.sign(dx), dy: Math.sign(dy) });
+    else if (weapon === 'fist') this.fx({ type: 'impact', delay: d + 0.04, x: b.x, y: b.y, size: 36 });
+    else if (weapon === 'bow' && !splash) {
+      this.fx({ type: 'flow', delay: d, from: { x: hb.x, y: hb.y - 24 }, to: { x: b.x, y: b.y - 20 }, shapes: ['dot', 'dot', 'star'], colors: ['#c8f7a8', '#ffffff'], count: 10, size: [2, 4], life: 0.22, spread: 4 });
+    } else if (weapon === 'staff' && !splash) {
+      this.fx({ type: 'flow', delay: d, from: { x: hb.x, y: hb.y - 30 }, to: { x: b.x, y: b.y - 20 }, shapes: ['star', 'heart', 'dot'], colors: ['#d9b8ff', '#ffffff', '#ff9bd0'], count: 16, size: [3, 7], life: 0.3, glow: true });
+      this.fx({ type: 'ring', delay: d + 0.28, x: b.x, y: b.y - 16, r: 70, color: '#d9b8ff', width: 5, alpha: 0.85, life: 0.4 });
+    }
     this.fx({ type: 'sparks', delay: d + 0.05, x: b.x, y: b.y, color: '#fff0b8', count: weapon === 'fist' ? 10 : 6 });
-    if (touched) this.fx({ type: 'damage', delay: d + 0.06, x: b.x, y: this.head(enemy).y, text: 'ふにっ♡', style: 'mp' });
-    else if (dodged) this.fx({ type: 'damage', delay: d + 0.06, x: b.x, y: this.head(enemy).y, text: 'ひらり♡', style: 'heal' });
-    else this.fx({ type: 'damage', delay: d + 0.06, x: b.x, y: this.head(enemy).y, text: String(dmg), style: 'enemy' });
-    this.emit('se', { id: weapon === 'sword' ? 'slash' : 'thud', tx: enemy.tx, ty: enemy.ty, delay: d });
+    const td = weapon === 'bow' || weapon === 'staff' ? d + 0.24 : d + 0.06;
+    if (touched) this.fx({ type: 'damage', delay: td, x: b.x, y: this.head(enemy).y, text: 'ふにっ♡', style: 'mp' });
+    else if (dodged) this.fx({ type: 'damage', delay: td, x: b.x, y: this.head(enemy).y, text: 'ひらり♡', style: 'heal' });
+    else this.fx({ type: 'damage', delay: td, x: b.x, y: this.head(enemy).y, text: String(dmg), style: 'enemy' });
+    if (!splash) {
+      const se = { sword: 'slash', spear: 'slash', fist: 'thud', bow: 'bowShot', staff: 'staffShot' }[weapon] ?? 'slash';
+      this.emit('se', { id: se, tx: enemy.tx, ty: enemy.ty, delay: d });
+      if (weapon === 'bow' || weapon === 'staff') this.emit('se', { id: 'thud', tx: enemy.tx, ty: enemy.ty, delay: d + 0.22, gain: 0.5 });
+    }
 
     if (enemy.hp > 0 && !touched && !dodged) {
-      this.emit('anim', { unit: enemy, tag: 'hit', delay: d + 0.05 });
+      this.emit('anim', { unit: enemy, tag: 'hit', delay: td });
       // 永続能力：仕返しのキス
       if (hs.mp > 0 && Math.random() < perkAdd(p, enemy.speciesId, 'counterKiss')) {
         const back = Math.min(this.mpRoom(), Math.round(B.battle.mpDrainBase * B.battle.touch.mpRate * lvMul(enemy.level, B)));
         hs.mp -= back;
-        const hb0 = this.body(hero);
-        this.fx({ type: 'hearts', delay: d + 0.2, x: hb0.x, y: hb0.y - 24, count: 5, size: 0.8 });
-        this.fx({ type: 'damage', delay: d + 0.25, x: hb0.x, y: this.head(hero).y - 30, text: `MP -${back}`, style: 'mp' });
+        this.fx({ type: 'hearts', delay: d + 0.2, x: hb.x, y: hb.y - 24, count: 5, size: 0.8 });
+        this.fx({ type: 'damage', delay: d + 0.25, x: hb.x, y: this.head(hero).y - 30, text: `MP -${back}`, style: 'mp' });
         this.later(0.2, () => this.speak(enemy, 'いたぁい……仕返し、ちゅっ♡'));
       }
+      // 槍：2 マス先の子は、ときどき 1 マス押し返す
+      if (far && weapon === 'spear' && Math.random() < spearFar(this.save, B).push) this.pushEnemy(enemy, Math.sign(dx), Math.sign(dy), 1);
     }
     if (!touched && !dodged) this.eliteThorns(enemy, d);   // エリートの甘い棘
     if (touched) this.touchCheck(enemy, d, touchGear, true);
     if (enemy.hp <= 0) this.killEnemy(enemy, d + 0.1);
     else if (countered) this.counterShowOff(enemy, d + 0.1);
+    return { dmg, touched, dodged };
   },
 
-  // 攻撃できるマス：剣は正面と斜め前の 3 マス、槍はそれに正面 2 マス先、斧はまわり 8 マス、拳は正面の 1 マス
-  attackTiles(dx, dy, weapon = this.hs.weapon) {
+  /** その子を倒すまでの、いまの武器での目安の回数（平均のダメージ。槍・弓の間合いは見ない） */
+  hitsToKill(u) {
+    if (!u || u.hp <= 0) return 0;
+    const { B, p } = this;
+    const rel = relicEff(this.save);
+    const stage = p.debuffs.loseHabit.byRace[u.speciesId] ?? 0;
+    const cut = Math.min(stage * B.habit.loseAttackPerStage * rel.debuffMul, Math.min(0.95, B.habit.loseAttackCap * rel.debuffMul));
+    const avg = attackPower(this.save, B) * (1 - cut) * ((1 + B.weapons.rollMin) / 2) * this.eco.attackMul() * this.buffs.mult('damage') * damageTakenMul(this, u) * this.charmBurnMul(u);
+    return avg > 0 ? Math.ceil(u.hp / avg) : 0;
+  },
+
+  /** 敵を n マス押す（壁やほかの子で止まる） */
+  pushEnemy(u, dx, dy, n) {
+    let moved = 0;
+    for (let i = 0; i < n; i++) {
+      const nx = u.tx + dx;
+      const ny = u.ty + dy;
+      if (!canStep(this.exp.walk, u.tx, u.ty, dx, dy) || this.exp.unitAt(nx, ny)) break;
+      u.moveTo(nx, ny);
+      u.setDir?.(-dx, -dy);
+      moved += 1;
+    }
+    if (moved) this.bonds?.interrupt?.(u);
+    return moved;
+  },
+
+  /** 向いている方向の直線（壁で止まる）。range マスまでのマス */
+  lineTiles(dx, dy, range) {
+    const hero = this.exp.hero;
+    const out = [];
+    let x = hero.tx;
+    let y = hero.ty;
+    for (let i = 0; i < range; i++) {
+      if (!canStep(this.exp.walk, x, y, dx, dy)) break;
+      x += dx;
+      y += dy;
+      out.push({ tx: x, ty: y });
+    }
+    return out;
+  },
+
+  /** 直線のいちばん手前の敵（見えている子だけ。ほかの子が先にいたら、そこで止まる） */
+  lineTarget(dx, dy, range) {
+    for (const [i, t] of this.lineTiles(dx, dy, range).entries()) {
+      const u = this.exp.unitAt(t.tx, t.ty);
+      if (!u) continue;
+      if (u.kind === 'enemy' && u.hp > 0 && this.exp.map.isVisible(t.tx, t.ty)) return { u, d: i + 1 };
+      return null;
+    }
+    return null;
+  },
+
+  // 攻撃できるマス：剣は前 3 マス、槍はそれに正面 2 マス先、拳は正面の 1 マス、弓・杖は向いている方向の直線
+  attackTiles(dx, dy) {
     const hero = this.exp.hero;
     if (!dx && !dy) return [];
-    const kind = attackKindOf(this.save, weapon);
-    if (kind === 'axe') {
-      const all = [];
-      for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) if (x || y) all.push({ tx: hero.tx + x, ty: hero.ty + y });
-      return all;
+    const weapon = this.heroWeaponId();
+    if (weapon === 'bow' || weapon === 'staff') {
+      const hit = this.lineTarget(dx, dy, weaponRange(this.save, this.B));
+      return hit ? [{ tx: hit.u.tx, ty: hit.u.ty }] : [];
     }
     const front = [{ dx, dy }];
-    if (kind !== 'fist') {
+    if (weapon !== 'fist') {
       if (dx && dy) front.push({ dx, dy: 0 }, { dx: 0, dy });
       else if (dx) front.push({ dx, dy: -1 }, { dx, dy: 1 });
       else front.push({ dx: -1, dy }, { dx: 1, dy });
     }
     // 槍：正面の 2 マス先（あいだが壁なら届かない）
-    if (kind === 'spear' && this.exp.walk?.(hero.tx + dx, hero.ty + dy) !== false) front.push({ dx: dx * 2, dy: dy * 2 });
+    if (weapon === 'spear' && this.exp.walk?.(hero.tx + dx, hero.ty + dy) !== false) front.push({ dx: dx * 2, dy: dy * 2 });
     return front.map((d) => ({ tx: hero.tx + d.dx, ty: hero.ty + d.dy }));
   },
 
-  /** 拳で、チャームポイントに触れてしまうか（拳の型・技能「触れない拳」・グローブで下がる） */
+  /** 攻撃できないなら、その理由（杖の MP など）。できるなら null */
+  attackBlocked() {
+    if (this.heroWeaponId() === 'staff' && this.hs.mp < staffMpCost(this.save, this.B)) return '杖で撃つ MP が足りない';
+    return null;
+  },
+
+  /** 拳で、チャームポイントに触れてしまうか（技能「触れない拳」で下がる） */
   rollTouch(enemy) {
     const { B, p } = this;
     const attr = this.attrOf(enemy.speciesId);
@@ -117,31 +198,65 @@ export const heroMethods = {
     return Math.random() < chance;
   },
 
-  // 向いている方向へ攻撃（剣は 3 マス）。当たった数と、連撃が起きたかを返す
+  // 向いている方向へ攻撃（武器ごとの届き方）。当たった数と、連撃が起きたかを返す
   heroAttackDir(dx, dy) {
     const { B } = this;
-    const weapon = this.hs.weapon === 'fist' ? 'fist' : 'sword';
-    const targets = this.attackTiles(dx, dy, weapon)
-      .map((t) => this.exp.unitAt(t.tx, t.ty))
-      .filter((u) => u?.kind === 'enemy' && u.hp > 0);
-    if (!targets.length) return { hits: 0, combo: false };
-    this.touchedOnAttack = false;
-    for (const u of targets) if (this.exp.units.includes(u)) this.heroAttack(u);
-    // 連撃：攻撃が当たったとき、もう一度自分のターン。チャームポイントに触れてしまったら止まる
+    const weapon = this.heroWeaponId();
+    const hero = this.exp.hero;
     const chain = this.comboChain ?? 0;
-    const combo = !this.touchedOnAttack && !this.bound && !this.defeated && chain < B.turn.comboMax
-      && this.exp.units.some((u) => u.kind === 'enemy') && Math.random() < comboRateFor(this.save, B, weapon);   // 剣の型・技能「連撃」で上がる
+    this.touchedOnAttack = false;
+    let hits = 0;
+    if (weapon === 'bow' || weapon === 'staff') {
+      const hit = this.lineTarget(dx, dy, weaponRange(this.save, B));
+      if (!hit) return { hits: 0, combo: false };
+      hits = 1;
+      if (weapon === 'bow') {
+        const W = B.weapons.bow;
+        const mul = hit.d <= 1 ? W.nearMul : hit.d >= W.farFrom ? W.farMul : 1;   // 寄られると弱い・離れているほど強い
+        this.heroAttack(hit.u, { mul });
+      } else {
+        this.hs.mp = Math.max(0, this.hs.mp - staffMpCost(this.save, B));   // 1 発ごとに MP
+        const cx = hit.u.tx;
+        const cy = hit.u.ty;
+        this.heroAttack(hit.u);
+        // まわりにも弾ける
+        const sm = staffSplashMul(this.save, B);
+        for (const u of this.exp.units.filter((x) => x.kind === 'enemy' && x.hp > 0 && x !== hit.u && chebyshev(x.tx, x.ty, cx, cy) === 1)) {
+          if (this.exp.units.includes(u)) this.heroAttack(u, { mul: sm, splash: true });
+          hits += 1;
+        }
+      }
+    } else {
+      const tiles = this.attackTiles(dx, dy);
+      const targets = tiles
+        .map((t) => ({ u: this.exp.unitAt(t.tx, t.ty), far: chebyshev(t.tx, t.ty, hero.tx, hero.ty) >= 2 }))
+        .filter((t) => t.u?.kind === 'enemy' && t.u.hp > 0);
+      if (!targets.length) return { hits: 0, combo: false };
+      hits = targets.length;
+      // 剣：連撃が続くほど、一撃ごとに強くなる
+      const chainMul = weapon === 'sword' ? 1 + B.weapons.sword.chainMul * chain : 1;
+      for (const t of targets) {
+        if (!this.exp.units.includes(t.u)) continue;
+        const farMul = weapon === 'spear' && t.far ? spearFar(this.save, B).mul : 1;
+        this.heroAttack(t.u, { mul: chainMul * farMul, far: t.far });
+      }
+    }
+    // 連撃：攻撃が当たったとき、もう一度自分のターン。チャームポイントに触れてしまったら止まる（拳は止まらない）
+    const stopped = this.touchedOnAttack && weapon !== 'fist';
+    const rate = comboRateFor(this.save, B) + (this.buffs.has?.('comboStance') ? B.runSkills.active.comboStance.comboAdd : 0);
+    const combo = !stopped && !this.bound && !this.defeated && chain < comboMaxFor(this.save, B)
+      && this.exp.units.some((u) => u.kind === 'enemy') && Math.random() < (relicEff(this.save).noCombo ? 0 : rate);
     this.comboChain = combo ? chain + 1 : 0;
     if (combo) {
-      const hb = this.body(this.exp.hero);
-      this.fx({ type: 'callout', delay: 0.15, x: hb.x, y: this.head(this.exp.hero).y - 70, text: chain ? `連撃発生！×${chain + 2}` : '連撃発生！', color: '#ffe066', size: 30, life: 1.1, wobble: 0.08 });
+      const hb = this.body(hero);
+      this.fx({ type: 'callout', delay: 0.15, x: hb.x, y: this.head(hero).y - 70, text: chain ? `連撃発生！×${chain + 2}` : '連撃発生！', color: '#ffe066', size: 30, life: 1.1, wobble: 0.08 });
       this.fx({ type: 'ring', delay: 0.1, x: hb.x, y: hb.y, r: 60, color: '#ffe066', width: 4, alpha: 0.8, life: 0.5 });
       this.emit('se', { id: 'skillEvolve', gain: 0.6 });
       this.emit('log', 'heroCombo', { n: chain + 2 });
-    } else if (this.touchedOnAttack && chain > 0) {
+    } else if (stopped && chain > 0) {
       this.emit('log', 'heroComboStop', {});
     }
-    return { hits: targets.length, combo };
+    return { hits, combo };
   },
 
   // 拳で非拘束の敵を殴ったときの接触ペナルティ（5.3）
@@ -228,6 +343,8 @@ export const heroMethods = {
     const exp = Math.round(expReward(enemy.level, B) * this.eco.expRewardMul() * Math.max(0.3, perkMul(this.p, enemy.speciesId, 'stingyExp')) * expScale(hs.level, B) * (enemy.elite ? B.elite.expMul : 1));
     if (enemy.elite) this.eliteDeath(enemy, d);   // エリートの置き土産
     hs.exp += exp;
+    const kd = relicEff(this.save).killDensity;   // 呪い「渇望の刃」：倒すたびに、経験値が濃くなる
+    if (kd > 0) this.addDensity?.(kd);
     this.eco.killReward(enemy);
     this.floorOnKill(enemy);   // 組み合わせ技の試練：二人とも倒した
     thiefReturn(this, enemy);   // 盗賊：盗まれていた雪辱ポイントを取り返す

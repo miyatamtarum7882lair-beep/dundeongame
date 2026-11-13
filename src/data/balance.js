@@ -83,7 +83,6 @@ export const B = deepFreeze({
 
   // ---- 戦闘 ----
   battle: {
-    rate: { sword: 0.35, fist: 0.55 },   // （参考）主人公の攻撃の基本の割合。実際の値は weapons.*.maxRate（レベル差は見ない）
     levelDiffRate: 0.06,
     guardMul: 0.5,
     guardEvade: 0.15,          // 防御中の、回避できる技への回避率の上乗せ
@@ -105,12 +104,13 @@ export const B = deepFreeze({
     drainPerEnemyLevel: 0.012, // 敵のレベル 1 ごとに、ドレインの基礎値が +1.2%（Lv51 で ×1.6）
     drainLevelMulMax: 3.0,     // 上限（Lv168 あたりで ×3）
     mpDrainBase: 140,       // MP の吸収の基礎値（300 → 180 → 140：拘束の外でも、技で MP が尽きると果てるので、さらに緩やかに）。吸われる MP は「この値 × 各技の割合」（主人公の最大MP・レベルには比例しない）
-    drainPulseMaxLevels: 10,   // 1 回の吸い上げ（パルス）で失うのは、レベル 10 段ぶんの経験値まで（combatClimax.drainHeroExp）
-    // 間隔のあるパルス（拘束のリズム・技で果てるシーン）は、間隔に応じて上限が変わる：10 段 × 間隔 ÷ drainPulseRefSec（尻の重い責め 3.6 秒で 20 段）
+    drainPulseMaxLevels: 4,    // 1 回の吸い上げ（パルス）で失うのは、レベル 4 段ぶんの経験値まで（絶頂の外。combatClimax.drainHeroExp）
+    // 間隔のあるパルス（拘束のリズム・技で果てるシーン）は、間隔に応じて上限が変わる：4 段 × 間隔 ÷ drainPulseRefSec
     drainPulseRefSec: 1.8,
-    drainPulseLevelsRange: [2, 30],   // 間隔に応じた上限の、いちばん少ない・多い段数
-    drainPulseClimaxMul: 4,           // 絶頂の最中は、上限を 4 倍に（たくさん吸われる）
-    drainPulseClimaxMax: 60,          // 絶頂の最中の上限（1 回で 60 段まで）
+    drainPulseLevelsRange: [1, 12],   // 間隔に応じた上限の、いちばん少ない・多い段数
+    drainPulseFocusMul: 3,            // 経験値ドレインが主体の技（経験値を吸う割合が MP より多い）は、絶頂の外でも上限 ×3
+    drainPulseClimaxMul: 15,          // 絶頂の最中は、上限を 15 倍に（たくさん吸われる）
+    drainPulseClimaxMax: 150,         // 絶頂の最中の上限（1 回で 150 段まで）
     expDrainBase: 100,      // 経験値の吸収の基礎値。吸われる量は「この値 × 各技の割合 × 重なる堕落の倍率」（レベルによる換算はしない）
     regenRate: 0.01,
     hpToMpRate: 0.6,
@@ -119,13 +119,14 @@ export const B = deepFreeze({
     touch: { mpRate: 0.08, resistDrop: 3 }
   },
   enemy: {
-    baseHp: 60,
-    hpPerLevel: 14,
+    // 敵の HP：hpBase ×（1 + 階ごとの増え幅 ×（階 − 1））。増え幅はステージごと（dungeon.hpPerFloor。階の少ないステージほど大きい）。
+    //   レベルでは増えない（主人公の攻撃力は weapons.*.attack。攻撃力 55 なら、HP 120 の子は 3 回で倒れる）
+    hpBase: 100,
+    levelUpHeal: 0.05,        // 吸って育ったとき、1 レベルごとに最大 HP のこれだけ回復（最大 HP は増えない）
     expBase: 30,
     expPerLevel: 12,
     absorbExpMultiplier: 2,
     levelPerFloor: 1,
-    // 敵の最大 HP は baseHp ＋ hpPerLevel ×（レベル − 1）。主人公の攻撃は最大 HP の割合で入るので、硬さは受けるダメージの倍率（battle/combatElite.js damageTakenMul）で出す
     climaxHealRate: 0.5,      // 主人公が絶頂したとき、絶頂させた子が最大 HP のこれだけ回復
     abilityPerLevel: 6,
     specialUnlockDrain: 50
@@ -703,16 +704,28 @@ export const B = deepFreeze({
     majorFrom: 0.55
   },
   weapons: {
-    // 1 回の攻撃で、敵の最大HPの maxRate（の 85〜100%）を削る。レベル差は見ない。装備（武器の +・グローブ）や技能で上がる
-    //   comboRate：攻撃が当たったとき、もう一度自分のターンになる確率（チャームポイントに触れてしまったら止まる）
-    sword: { name: '剣', minRate: 0.05, maxRate: 0.35, comboRate: 0.10 },                 // 正面と斜め前の 3 マス
-    fist: { name: '拳', minRate: 0.05, maxRate: 0.55, touchChance: 0.10, comboRate: 0.50 }, // 正面の 1 マス。触れてしまうと、ダメージは無い
-    axe: { name: '斧', minRate: 0.05, maxRate: 0.32, comboRate: 0.05, rare: true },        // まわり 8 マスすべて
-    spear: { name: '槍', minRate: 0.05, maxRate: 0.33, comboRate: 0.08, rare: true },      // 剣の 3 マス ＋ 正面 2 マス先
-    glove: { name: 'グローブ', maxRate: 0.68, comboAdd: 0.10, touchAdd: -0.04, rare: true }, // 拳を強くする（拳のときに効く）
-    plusRate: 0.04,      // 拾った武器の +1 ごとに、maxRate がこれだけ上がる
-    rollMin: 0.85        // 1 回のダメージは、maxRate のこの割合〜100%
+    // ステージに入る前に 1 本選ぶ（冒険の中では持ち替えない）。剣のほかは、雪辱ポイントで開放する（data/weapons.js）
+    //   attack：1 回の攻撃力（rollMin〜100% で入る）。敵の HP は enemy.hpBase（100）×階の増え幅
+    //   comboRate：攻撃が当たったとき、もう一度自分のターンになる確率（チャームポイントに触れてしまったら止まる。拳は止まらない）
+    sword: { name: '剣', attack: 35, comboRate: 0.10, chainMul: 0.15 },                  // 正面と斜め前の 3 マス。連撃が続くほど、一撃ごとに +chainMul
+    fist: { name: '拳', attack: 55, comboRate: 0.50, touchChance: 0.10 },                // 正面の 1 マス。触れてしまうとダメージは無いが、連撃は止まらない
+    spear: { name: '槍', attack: 33, comboRate: 0.08, farMul: 1.2, pushChance: 0.5 },    // 前 3 マス ＋ 正面 2 マス先。2 マス先は ×farMul、pushChance で 1 マス押し返す
+    bow: { name: '弓', attack: 30, comboRate: 0.12, range: 6, nearMul: 0.6, farFrom: 3, farMul: 1.2 },   // 向いている方向の直線、いちばん手前の 1 体。隣は ×nearMul、farFrom マス以上は ×farMul
+    staff: { name: '杖', attack: 30, comboRate: 0.05, range: 4, splashMul: 0.5, mpCost: 0.015 },        // 向いている方向の直線、最初の 1 体で弾け、まわりにも ×splashMul。1 発ごとに最大MPの mpCost を使う。触れない
+    plusAttack: 4,       // 武器の +1 ごとに、攻撃力 +plusAttack（砥石で上がる）
+    rollMin: 0.85        // 1 回のダメージは、攻撃力のこの割合〜100%
   },
+  // 階に長くいると：warnTurn で「これ以上いると危ない」と知らせ、階段の場所が分かる（explore.revealStairsTurns）。
+  //   それまで援軍は calmMul 倍の間隔（かなり抑える）。surgeTurn からは surgeMul 倍の間隔で、maxEnemies も +surgeMaxAdd
+  //   bigTurn で、階段からエリートの大物が追ってくる（主人公の居場所を知っている）
+  floorPressure: { warnTurn: 100, surgeTurn: 120, calmMul: 3, surgeMul: 0.3, surgeMaxAdd: 6, bigTurn: 160, bigLevelAdd: 10 },
+  // その階でいちばん経験値を吸った子は、階段を降りても匂いを追ってくる（delayTurns ターン後、来た階段から。レベル +levelAdd）。
+  //   minDrain：これ以上吸っていないと追ってこない（呪い「見張られの首輪」なら必ず・早く）
+  pursuer: { minDrain: 1, delayTurns: 14, collarDelay: 5, levelAdd: 4 },
+  // 祭壇：ときどき部屋に置いてある。調べる（上に乗る）と、その階の全域が見える（代償は無し）
+  altar: { chance: 0.4 },
+  // 床の装身具（data/relics.js）：relicChance で 1 階に 1 つ。cursedChance で呪われている（着けるまで分からない。拠点の「呪いの目利き」で見抜けることがある）
+  relics: { relicChance: 0.35, cursedChance: 0.55, appraisePerLevel: 0.3 },
   // 夢魔の夢：拠点に戻るたびに、勇者のレベルは startLevel に戻る。HP 0 か Lv1 で、夢の中で一生を過ごす（敗北）
   //   雪辱ポイントの「勇者の力の解放」1 段ごとに、levelPerUnlock 上がる
   heroDream: { startLevel: 1000, levelPerUnlock: 100 },
@@ -720,7 +733,7 @@ export const B = deepFreeze({
   pickups: {
     gold: { min: 3, max: 5, base: 8, perFloor: 4, spread: 0.5 },   // 1 つの山 = (base + perFloor×階) × (1 ± spread)
     equipChance: 0.3,          // 1 階に装備が 1 つ落ちている確率
-    weaponShare: 0.5,          // そのうち武器（斧・槍・グローブ・剣+）の割合。残りは部位の装備
+    weaponShare: 0.5,          // そのうち砥石（いまの武器 +1〜+2）の割合。残りは部位の装備
     plusChance: [0.6, 0.3, 0.1], // 武器の +0 / +1 / +2
     goldPerRp: 5               // 冒険が終わったら、余ったお金 goldPerRp G ごとに雪辱ポイント 1
   },
@@ -1098,7 +1111,10 @@ export const B = deepFreeze({
     racePts: 6
   },
   // 経験値の濃さ（上限なし）：MP が少ないときに敵の技を受けると、経験値が濃くなっていく。
-  //   濃いほど、吸われる経験値が多い。絶頂で、濃くなった分を搾り出される。子によって味の好みが違う（data/expTaste.js）
+  //   濃さは絶頂のときにだけ使われる（ふだんのドレインには掛からない）。絶頂した瞬間の濃さを「溜め」にして、
+  //   絶頂の間のドレインは、すべてその瞬間の倍率で吸われる。吸われるたびに溜めの climaxPulseUse ずつ濃さが減り、
+  //   最後のドレインで残りの濃さを 0 にして、残っていた分 × finalPerDensity の特大のドレイン（暴発では起きない）。
+  //   子によって味の好みが違う（data/expTaste.js）
   expDensity: {
     mpAt: 0.3,              // MP がこの割合以下のときに技を受けると、濃くなる
     hitGain: 18,            // 技1回で濃くなる量（多段の技は、段に分けて）
@@ -1116,10 +1132,13 @@ export const B = deepFreeze({
     breathMul: 1.8,         // 甘い吐息
     specialMul: 1.3,        // そのほかの特殊技
     edgePerSec: 5,          // 焦らし（寸止め）の間も、1秒ごとに濃くなる（人数が多いほど速い）
-    expPer: 0.01,           // 吸われる経験値 ×(1 + 濃さ × expPer)（濃さ 100 で ×2）
+    expPer: 0.01,           // 絶頂で吸われる経験値 ×(1 + 濃さ × expPer)（濃さ 100 で ×2）
     decayAboveMul: 20,      // 倍率がこれを超えた分は、時間とともに減衰していく（濃さ 1900 = ×20）
     decayPerSec: 0.06,      // 超えた分の、毎秒これだけの割合が抜ける（約 11 秒で半分）
-    climaxKeep: 0.25,       // 絶頂のあと、残る濃さ（ほとんど搾り出される）
+    climaxPulseUse: 0.05,   // 絶頂中、吸われるたびに減る濃さ（絶頂した瞬間の濃さに対する割合）
+    finalLeadSec: 2,        // 最後のドレイン：絶頂の残りがこの秒数になったら、溜めを始める
+    finalChargeSec: 1.5,    // 溜めの長さ（そのあと、最後のドレイン）
+    finalPerDensity: 0.5,   // 最後のドレイン：残っていた濃さ 1 あたり、経験値の基礎値のこれだけ（さらに、絶頂した瞬間の倍率が掛かる）
     floorKeep: 0.4,         // 階段を降りると、頭が少し冷えて濃さがこれだけ残る（階が多くても、濃さが際限なく溜まらないように）
     layer: 100,             // ゲージ1本ぶん（それを超えると、色が深くなって2本目に入る）
     popupMin: 3,            // これ以上濃くなったときだけ、主人公の上に出す
@@ -1409,15 +1428,17 @@ export const B = deepFreeze({
   //   pulsesPerSec：絶頂中、1 秒を何回に分けて吸うか（そのたびに経験値のポップアップと音。音の最短間隔 levelHud.drainSeIntervalSec より間をあける）
   //   kindMul：果て方ごとの吸われる量の倍率（skill 必殺技・combo 連携技・ultimate 奥義・gaze 見とれて果てる・burst 暴発）
   //   burstTurns：焦らされたまま拘束から逃げたとき、「凝縮」が残るターン数（その間に何かが当たると暴発）
-  //   burstKeep：暴発のあと（出し切れなかった）。濃さは density だけ残り、MP は最大の mp までしか戻らない
+  //   burstKeep：暴発のあと（出し切れなかった）。MP は最大の mp までしか戻らない。濃さは最後のドレインが無いので、使い残しが残る
   //   burstSecMul：暴発の絶頂の長さ（ふつうの絶頂に対する倍率。短く、一気に吸われる）／sceneSec.afterBurst：暴発の余韻の段
   //   growMul：絶頂の瞬間の吸い上げのうち、その子が育つ分の倍率（拘束の絶頂に対する）／levelBonus：果てさせた子が、そのほかに上がるレベル（果て方ごと）
   //   finish：とどめ。必殺技で MP が最大の below（奥義は ultimate）を切ったら、焦らさずに残りも吸い切って果てさせる
   solo: { startMul: 1.5, expPerSec: 0.7, pulsesPerSec: 2, shareMul: 1.8, kindMul: { skill: 1, combo: 1, ultimate: 1.4, gaze: 1, burst: 2.0 }, burstTurns: 6,
-    burstKeep: { density: 0.5, mp: 0.5 }, burstSecMul: 0.4,
+    burstKeep: { mp: 0.5 }, burstSecMul: 0.4,   // 暴発：MP は半分までしか戻らない（濃さは最後のドレインが無いので、使い残しがそのまま残る）
     growMul: 2, levelBonus: { skill: 1, combo: 1, ultimate: 2, gaze: 1, burst: 1 },
     finish: { below: 0.3, ultimate: 0.5 },
-    sceneSec: { see: 2.6, tease: 2.2, after: 3.0, afterBurst: 1.2 } },
+    sceneSec: { see: 2.6, tease: 2.2, after: 3.0, afterBurst: 1.2 },
+    // チャームポイントで吸う（ui/soloSceneView.js）：責め 1 段ごとの寄り tease・余韻の寄り after・いちばん寄ったときの拡大 zoom・部位を置く高さ centerY（画面の割合）
+    charmFocus: { tease: 0.18, after: 0.4, zoom: 1.7, centerY: 0.42 } },
   // 演出の早送り：Ctrl を押している間、ゲームの時間が speed 倍で進む（拘束・選択肢の最中は等速）
   fastForward: { speed: 3 },
   // 拠点（雪辱ポイント）
@@ -1427,7 +1448,7 @@ export const B = deepFreeze({
   },
   // 拠点の強化（data/shopCatalog.js の BASE_UPGRADES）の 1 段あたり
   baseUpgradeValues: {
-    maxMp: 50, maxHp: 10, swordForm: 0.03, fistForm: 0.04, expBonus: 0.08,
+    maxMp: 50, maxHp: 10, expBonus: 0.08,
     entryPick: 1,          // 夢の選び手：入るときのスキルの候補 +1/段（0 段はランダムに 1 つ）
     battleSense: 1,        // 戦いの勘：技能を選べるまでの撃破数 -1/段
     merchantLuck: 0.1,     // 行商ちゃんとの縁：行商ちゃんがいる確率 +10%/段
@@ -1441,11 +1462,17 @@ export const B = deepFreeze({
     offer: 3,
     values: {
       swordCombo: 0.2, fistCombo: 0.15, attackCap: 0.15,
+      // 武器の能力（data/weapons.js）
+      swordChain: 1, swordEdge: 0.15, fistPower: 0.15, spearReach: 0.2, spearPush: 0.25, spearEdge: 0.15,
+      bowRange: 2, bowRapid: 0.15, bowPower: 0.15, staffThrift: 0.3, staffPower: 0.15, staffSplash: 0.25,
       magicRate: 0.22, magicRange: 6, magicCooldown: 10, magicPower: 0.3,
       mpUp: 60, drainGuard: 0.12, coolHead: 0.2, expBoost: 0.3, killHeal: 0.05, steadyHand: 0.15, heartGuard: 10
     },
-    // スキル（押して使う技能）。左上に maxActive 枠まで。強いものほど cooldown（主人公のターン数）が長い
+    // スキル（押して使う技能）。左上に maxActive 枠まで（武器のスキル weaponSlots 枠・ほかのスキル otherSlots 枠）。強いものほど cooldown（主人公のターン数）が長い
+    //   power：攻撃のスキルの威力（攻撃力 power。敵の HP は enemy.hpBase ×階の増え幅）
     maxActive: 5,
+    weaponSlots: 2,
+    otherSlots: 3,
     active: {
       magic: { cooldown: 10 },                                   // 値は values.magic*
       shockwave: { cooldown: 8, push: 2, stun: 1, rate: 0.08 },  // 隣の敵を押し返す
@@ -1453,14 +1480,34 @@ export const B = deepFreeze({
       coolSplash: { cooldown: 12, densityMul: 0.6 },             // 濃さを下げる
       cleanse: { cooldown: 14, gaugeDrop: 3 },                   // 状態異常を消す・蓄積を下げる
       drainBack: { cooldown: 14, rate: 0.2, mpRate: 0.15 },      // 隣の敵から吸い返す
-      whirl: { cooldown: 15, rate: 0.3 },                        // まわり 8 マスを斬る
+      whirl: { cooldown: 15, mul: 0.9 },                         // 剣：まわり 8 マスを斬る（攻撃力 ×mul）
       focus: { cooldown: 16, turns: 3, damageMul: 1.6 },         // 攻撃が強くなる
       flash: { cooldown: 18, range: 4, stun: 2 },                // 近くの敵をひるませる
       stealth: { cooldown: 20, turns: 6 },                       // 気づかれにくい
       blink: { cooldown: 22, minDist: 10, safeRange: 4 },        // 遠くへ跳ぶ
       barrier: { cooldown: 24, turns: 5, drainMul: 0.4 },        // 吸われにくい
       thunder: { cooldown: 30, rate: 0.35 },                     // 見えている敵すべて
-      timeStop: { cooldown: 40, turns: 3 }                       // 敵すべてが止まる
+      timeStop: { cooldown: 40, turns: 3 },                      // 敵すべてが止まる
+      // ---- 武器のスキル（data/weapons.js）----
+      lunge: { cooldown: 8, steps: 2, mul: 1.5 },                // 剣：踏み込み斬り
+      parry: { cooldown: 18, turns: 6 },                          // 剣：受け流し（次の拘束を 1 回はじく）
+      comboStance: { cooldown: 16, turns: 3, comboAdd: 0.4 },     // 剣：連撃の構え
+      seiken: { cooldown: 8, mul: 2.5 },                          // 拳：正拳（触れない）
+      hakkei: { cooldown: 12, push: 3, stun: 2, mul: 0.8 },       // 拳：発勁
+      barrage: { cooldown: 14, hits: 4, mul: 0.5 },               // 拳：乱打
+      kiai: { cooldown: 16, turns: 3, damageMul: 1.3 },           // 拳：気合
+      sweep: { cooldown: 10, mul: 1.0 },                          // 槍：薙ぎ払い（前 3 マス ＋ 2 マス先の 3 マス）
+      thrust: { cooldown: 12, len: 4, mul: 1.4 },                 // 槍：突進突き（直線を貫く）
+      hedge: { cooldown: 18, turns: 3, mul: 0.6 },                // 槍：槍衾（敵のターンのあと、隣の子を突く）
+      vault: { cooldown: 10, dist: 2 },                           // 槍：跳躍
+      pierceShot: { cooldown: 10, range: 8, mul: 1.2 },           // 弓：貫通矢
+      spreadShot: { cooldown: 12, mul: 0.8 },                     // 弓：拡散矢（向きと、その両隣の 3 方向）
+      pinShot: { cooldown: 14, stun: 3, mul: 0.6 },               // 弓：影縫い
+      backstep: { cooldown: 8, dist: 2 },                         // 弓：飛び退き
+      flamePillar: { cooldown: 10, range: 5, mul: 1.3 },          // 杖：炎の柱（十字）
+      holyChain: { cooldown: 14, range: 5, stun: 3 },             // 杖：聖なる鎖
+      meditate: { cooldown: 14, mpRate: 0.3 },                    // 杖：瞑想
+      purgeLight: { cooldown: 20, mul: 0.5 }                      // 杖：浄化の光（見えている子すべて ＋ 状態異常を消す）
     }
   },
   // 堕ち度を操作するアイテム（堕落の蜜・清めの聖水）
@@ -1727,6 +1774,7 @@ export const B = deepFreeze({
         width: 68,
         height: 44,
         floorsPerDungeon: 3,
+        hpPerFloor: 0.4,         // 3 階しかないので、1 階ごとの増え幅を大きく
         fovRadius: 8,
         roomLit: true,
         // 碁盤の目：大通り（幅 roadWidth）を blockW × blockH ごとに。区画ごとに shopChance で夜の店（建物）。alleyChance で路地
@@ -1757,6 +1805,7 @@ export const B = deepFreeze({
         width: 64,
         height: 46,
         floorsPerDungeon: 4,
+        hpPerFloor: 0.27,        // （仮）夢魔の寝室は、あとで個別に決める
         fovRadius: 6,
         corridorWidth: { min: 2, max: 2 },
         extraCorridorRate: 0.3,
@@ -1780,6 +1829,7 @@ export const B = deepFreeze({
     width: 66,
     height: 46,
     floorsPerDungeon: 5,
+    hpPerFloor: 0.2,                  // 1 階深くなるごとに、敵の HP +20%（階の少ないステージほど大きい）
     // 複数の敵に囲まれやすいよう、広めの部屋と大広間、幅の広い通路にする
     rooms: { min: 6, max: 9, attempts: 120, minSize: 6, maxSize: 11 },
     halls: { min: 1, max: 2, minW: 13, maxW: 17, minH: 9, maxH: 12 },   // 大広間
@@ -1826,7 +1876,7 @@ export const B = deepFreeze({
     cameraFollow: 14,
     bannerSec: 2.5,
     minimapScale: 3,
-    revealStairsTurns: 100,   // 同じ階でこのターン数を過ぎると、ミニマップに次の階段が出る
+    revealStairsTurns: 100,   // 同じ階でこのターン数を過ぎると、ミニマップに次の階段が出る（floorPressure.warnTurn の警告と同じとき）
     bumpIntervalSec: 0.5,
     combatSec: 0.22
   },
@@ -1863,7 +1913,8 @@ export const B = deepFreeze({
   cursor: { heartColor: '#ff4fa3', size: 32 },
   // 吸われた経験値のポップアップの大きさ：主人公が次のレベルに上がるのに必要な経験値に対する割合で決める
   //   smallRatio 以下で最小、bigRatio で最大（そのあいだは対数で伸びる）
-  expPopup: { mergeSec: 0.25, smallRatio: 0.005, bigRatio: 0.5 },
+  // normalMaxT：経験値ドレインが主体の技・絶頂のほかは、ポップアップの大きさをここまで（いちばん大きな文字は出さない）
+  expPopup: { mergeSec: 0.25, smallRatio: 0.005, bigRatio: 0.5, normalMaxT: 0.68 },
   // 拘束中、拘束役がときどき特殊技（射程 1 の技だけ。遠距離の技は使わない）を使い、追加で吸う
   boundSpecial: {
     // 遠距離の技も使う。そのときは「ゼロ距離」で放つ（ゼロ距離投げキッスなど）。zeroRangeMul はそのときの吸う量
@@ -1943,6 +1994,22 @@ export const B = deepFreeze({
     stalker: { backRange: 3, weights: { bind: 1.2 } },
     shy: { fleeHp: 0.45, retreat: 4, moveMul: 0.2, weights: { special: 1.4 }, tough: 1.1, farFrom: 3, farMul: 1.3 },   // farFrom マス以上離れて使う技 ×farMul
     tempter: { temptMul: 2.5, showOffMul: 1.6, weights: { special: 1.2 } }
+  },
+  // 新しい行動予告（battle/combatIntents.js）
+  //   chargeLine：突進の通り道から外れると空振り、whiffStun ターン動けない
+  //   pincer：挟み撃ち（styles の子が、近くの仲間と）／cover：かばう（仲間の HP が allyHp を切ったら）
+  //   chargeUp：溜めの大技（turns ターン溜めて、威力 ×powerMul・蓄積デバフ ×condMul。回避できない。溜めの間に最大 HP の breakRate を削ると崩れる）
+  //   callAllies：仲間を呼ぶ（range マス以内の子を maxCall 人まで呼び寄せ、足りなければ spawn 人の援軍）／primp：おめかし（技 ×mul、上限 cap、max 回まで）
+  //   snatch：ポーチを狙う（itemSnatch.chance × chanceMul、styles の子は ×styleMul）／flee：逃げる（恥ずかしがりは shyHp、ほかは anyHp を切ると anyChance で。escapeDist 離れたら逃げきって HP を healRate まで回復）
+  intentPlus: {
+    chargeLine: { whiffStun: 1 },
+    pincer: { chance: 0.5, styles: ['pack', 'cling'] },
+    cover: { chance: 0.7, allyHp: 0.5, heroDist: 3, styles: ['pack'] },
+    chargeUp: { chance: 0.22, styles: ['tank', 'caster'], turns: 2, breakRate: 0.3, powerMul: 3.5, condMul: 2 },   // 溜めた大技は避けられない（離れるか、崩すしかない）
+    callAllies: { chance: 0.15, styles: ['pack'], range: 10, maxCall: 2, spawn: [1, 1], cooldownTurns: 8 },
+    primp: { chance: 0.08, styles: ['tease', 'tempter'], mul: 1.25, cap: 2, max: 2 },
+    snatch: { chanceMul: 1, styles: ['stalker'], styleMul: 3 },
+    flee: { shyHp: 0.45, anyHp: 0.25, anyChance: 0.25, steps: 2, escapeDist: 5, healRate: 1 }
   },
   // 技の型（data/skillRevamp.js・battle/skillTypes.js）
   //   back：背後技（背後から ×backMul・正面から ×frontMul）／deepen：その気が深まるときの、残りターンの上限

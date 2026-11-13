@@ -20,6 +20,7 @@ import { bindPatternFor, BIND_PATTERNS } from '../data/bindPatterns.js';
 import { SAME_ATTR_TIERS, sameAttrTierName } from '../data/charmTiers.js';
 import { drainMulFor, weakShareMulFor } from './enemyMemory.js';
 import { bindDrainMulFor, bindExpMulFor } from './enemyTraits.js';
+import { expFocusOf } from './combatClimax.js';
 
 export const bindPulseMethods = {
   // ---- 永続段階 V（虜の刻印） ----
@@ -103,8 +104,10 @@ export const bindPulseMethods = {
     const mp = Math.min(hs.mp, Math.round(B.battle.mpDrainBase * (n.mpRate ?? 0) * S.mpMul * k * perkMul(p, u.speciesId, 'manaHunger')));
     hs.mp -= mp;
     this.drainSoft = getSoftness(u.speciesId, b.attr, B, p) / 100;
-    const res = this.drainHeroExp((n.expRate || (n.mpRate ?? 0) * 0.5) * S.expMul * k * perkMul(p, u.speciesId, 'expHunger'));
+    this.drainAttr = b.attr;
+    const res = this.drainHeroExp((n.expRate || (n.mpRate ?? 0) * 0.5) * S.expMul * k * perkMul(p, u.speciesId, 'expHunger'), { focus: expFocusOf(n) });
     this.drainSoft = null;
+    this.drainAttr = null;
     this.gainDrainExperience(u, mp * B.bound.expShareRate + res.units);
     if (def.cond?.id && CONDITIONS[def.cond.id]) this.handleEvents(this.conditions.gain(def.cond.id, (def.cond.gain ?? 1) * S.condMul, { floorKey: this.floorKey() }), u, sid);
     // 演出：技名・その子の色の渦・主人公からの流れ
@@ -158,8 +161,10 @@ export const bindPulseMethods = {
     let effect = '';
     if (fx.expRate) {
       this.drainSoft = getSoftness(u.speciesId, b.attr, B, p) / 100;
-      const res = this.drainHeroExp(fx.expRate * lv * (bound.choiceDrainMul ?? 1));
+      this.drainAttr = b.attr;
+      const res = this.drainHeroExp(fx.expRate * lv * (bound.choiceDrainMul ?? 1), { focus: expFocusOf(fx) });
       this.drainSoft = null;
+      this.drainAttr = null;
       this.gainDrainExperience(u, res.units);
       this.bindCondGain(u, sid, fx.cond ?? 0);
       this.emit('bindDrainPopup', { unit: u, exp: res.lost, mp: 0, pattern: 'bindSkill', pressing: bound.pressing, soft: this.drainSoft ?? 0.5 });
@@ -219,8 +224,10 @@ export const bindPulseMethods = {
         * this.selfPress.drainMulFor(u) * weakShareMulFor(this.p, u.speciesId, b.attr, B)
         * lvMul(u.level, B);   // 敵のレベル
       this.drainSoft = P.soft;
+      this.drainAttr = b.attr;
       const res = this.drainHeroExp(rate, { pulseSec: P.everySec });   // リズムの間隔に応じた上限
       this.drainSoft = null;
+      this.drainAttr = null;
       this.gainDrainExperience(u, res.units * B.bound.expShareRate);
       b.pulseCount = (b.pulseCount ?? 0) + 1;
       const every = Math.max(1, Math.round(1.2 / P.everySec));

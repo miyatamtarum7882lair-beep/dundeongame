@@ -3,6 +3,7 @@
 import { stageOf } from '../data/stages.js';
 import { floorThemeLabel } from '../data/floorThemes.js';
 import { clamp01 } from '../core/util.js';
+import { WEAPON_INFO } from '../data/weapons.js';
 
 
 function text(g, str, x, y) {
@@ -17,80 +18,37 @@ function bar(g, x, y, w, h, ratio, color) {
   g.fillRect(x, y, w * clamp01(ratio), h);
 }
 
-// 左上の武器のボタン（押すと持ち替える）
+// 左上の武器のボタン（押すと、向いている方向へ攻撃。Q と同じ）
 export const WEAPON_BUTTON = { x: 232, y: 42, w: 34, h: 34 };
 
 function drawWeaponIcon(g, hero, font) {
-  const weapon = hero.weapon;
+  const id = WEAPON_INFO[hero.weapon] ? hero.weapon : 'sword';
+  const info = WEAPON_INFO[id];
+  const plus = hero.weaponPlus ?? 0;
   const x = 232;
   const y = 42;
-  const main = hero.mainWeapon ?? { id: 'sword', plus: 0 };
-  const extra = weapon === 'fist' ? hero.glove : main;   // 拾った武器（+）・グローブ
-  const rare = weapon === 'fist' ? Boolean(hero.glove) : main.id !== 'sword' || main.plus > 0;
   g.save();
   g.fillStyle = 'rgba(24, 18, 28, 0.88)';
-  g.strokeStyle = rare ? '#ffd36b' : 'rgba(255, 224, 166, 0.9)';
-  g.lineWidth = rare ? 2.5 : 2;
+  g.strokeStyle = plus > 0 ? '#ffd36b' : 'rgba(255, 224, 166, 0.9)';
+  g.lineWidth = plus > 0 ? 2.5 : 2;
   g.beginPath();
   g.roundRect(x, y, 34, 34, 8);
   g.fill();
   g.stroke();
-  if (weapon !== 'fist' && main.id !== 'sword') {
-    // 斧・槍
-    g.font = `bold 20px ${font}`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillStyle = '#ffd36b';
-    g.fillText(main.id === 'axe' ? '斧' : '槍', x + 17, y + 18);
-  } else if (weapon === 'fist') {
-    g.fillStyle = '#ffd7aa';
-    g.strokeStyle = '#fff1dc';
-    g.lineWidth = 1.5;
-    g.beginPath();
-    g.roundRect(x + 10, y + 17, 16, 11, 4);
-    g.fill();
-    g.stroke();
-    for (let i = 0; i < 4; i += 1) {
-      g.beginPath();
-      g.roundRect(x + 9 + i * 4.2, y + 9 + (i === 0 || i === 3 ? 2 : 0), 5, 12, 2.5);
-      g.fill();
-      g.stroke();
-    }
-    g.beginPath();
-    g.roundRect(x + 5, y + 17, 8, 6, 3);
-    g.fill();
-    g.stroke();
-  } else {
-    g.fillStyle = '#fff0b2';
-    g.strokeStyle = '#fff8dd';
-    g.lineWidth = 1;
-    g.beginPath();
-    g.moveTo(x + 17, y + 4);
-    g.lineTo(x + 22, y + 19);
-    g.lineTo(x + 17, y + 24);
-    g.lineTo(x + 12, y + 19);
-    g.closePath();
-    g.fill();
-    g.stroke();
-    g.strokeStyle = '#d79c53';
-    g.lineWidth = 3;
-    g.beginPath();
-    g.moveTo(x + 9, y + 19);
-    g.lineTo(x + 25, y + 19);
-    g.moveTo(x + 17, y + 23);
-    g.lineTo(x + 17, y + 29);
-    g.stroke();
-  }
-  if (extra?.plus || (weapon === 'fist' && hero.glove)) {
+  g.font = `bold 20px ${font}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = info.color;
+  g.fillText(info.glyph, x + 17, y + 18);
+  if (plus > 0) {
     g.font = `bold 10px ${font}`;
     g.textAlign = 'right';
     g.textBaseline = 'bottom';
     g.lineWidth = 2.5;
     g.strokeStyle = 'rgba(0, 0, 0, 0.9)';
-    const t = weapon === 'fist' ? `G${extra.plus ? `+${extra.plus}` : ''}` : `+${extra.plus}`;
-    g.strokeText(t, x + 33, y + 34);
+    g.strokeText(`+${plus}`, x + 33, y + 34);
     g.fillStyle = '#ffe066';
-    g.fillText(t, x + 33, y + 34);
+    g.fillText(`+${plus}`, x + 33, y + 34);
   }
   g.restore();
 }

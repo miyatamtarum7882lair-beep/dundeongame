@@ -30,6 +30,7 @@ import { attackTag, bindTag } from './combatShared.js';
 import { finisherStage } from '../data/finisherStyles.js';
 import { hasAbility } from './combatAdventurer.js';
 import { applyStyleWeights, ambushWaiting, styleShowOffMul } from './enemyStyle.js';
+import { expFocusOf } from './combatClimax.js';
 
 export const enemyMethods = {
   // ---- 敵の行動 ----
@@ -56,6 +57,9 @@ export const enemyMethods = {
       else this.useSkill(e, pending.skillId, pending.ctx);
       return null;
     }
+    // 新しい予告（溜め・呼ぶ・おめかし・ポーチ・逃げる・かばう・挟み撃ち）
+    const plusAct = this.resolvePlusIntent(e, intent, dist);
+    if (plusAct !== undefined) return plusAct;
     // 誘いの印（必殺技・後ろを向いて♡）：自分から印に乗ってきたら、強く
     if (intent?.kind === 'finisher' || intent?.kind === 'backTease') {
       const r = this.resolveLure(e, intent, dist);
@@ -123,7 +127,7 @@ export const enemyMethods = {
       return null;
     }
     // 隣にいると、ときどきポーチを漁られ、奪ったアイテムをその場で使われる
-    if (!intent && dist <= 1 && !this.bound && !bindImmediately && Math.random() < B.itemSnatch.chance * perkMul(p, e.speciesId, 'thiefHands') && this.eco.snatchAndUse(e)) return null;
+    // （ポーチを漁るのは、予告「ポーチを狙っている」のときだけ。combatIntents.js）
 
     const { actions, ctx } = this.enemyActions(e, dist, sees);
     // 連携技（しっぽフェイント → ヒップアタックなど）は、次の行動で優先する
@@ -217,6 +221,7 @@ export const enemyMethods = {
     const hero = this.exp.hero;
     for (const e of this.exp.units) if (e.kind === 'enemy') e.intent = null;
     const plan = { shows: 0, partners: new Set(), leaders: new Set() };
+    this.clearPlusIntentState();
     for (const e of this.exp.units) {
       if (e.kind !== 'enemy') continue;
       if (this.bound || this.defeated || e.hp <= 0 || e.bonding || !this.exp.map.isVisible(e.tx, e.ty)) continue;
@@ -238,6 +243,7 @@ export const enemyMethods = {
         plan.partners.add(e.intent.partnerId);
       }
     }
+    this.planPlusIntents();   // 挟み撃ち・かばう・突進の通り道・範囲技（combatIntents.js）
     // その技で MP が尽きるか（果てる）、尽きないか（焦らし）。拘束の予告は、そのまま
     for (const e of this.exp.units) if (e.intent) this.markIntentEdge(e);
     this.rollCounters();   // 見せつけ返しの構え（combatCounter.js）
@@ -315,6 +321,8 @@ export const enemyMethods = {
     // 次の敵ターンに、相方と二人で連携攻撃（ほかの連携に入っている子は選ばない）
     const busy = (u) => Boolean(u.pendingSkill) || plan.partners.has(u.id) || plan.leaders.has(u.id) || (u.intent && u.intent.kind !== 'move' && u.intent.kind !== 'idle' && u.intent.kind !== 'attack');   // 技を構えている子も選ばない
     if (ambushWaiting(B, e, dist)) return { kind: 'idle', ambush: true };   // 待ち伏せ：近くに来るまで、じっとしている
+    const plus = this.rollPlusIntent(e, dist, sees);   // 溜め・仲間を呼ぶ・おめかし・ポーチ・逃げる（combatIntents.js）
+    if (plus) return plus;
     const unite = this.unitePartnerFor(e, dist, busy);
     if (unite) return { kind: 'unite', partnerId: unite.id, comboName: this.comboOf(e, unite).def?.name ?? '' };
     // 次の敵ターンに、目の前で仲間とこすり合わせてくるか（なめた擦り付け）
@@ -678,7 +686,9 @@ export const enemyMethods = {
     let expLost = 0;
     let expUnits = 0;
     if (nums.expRate && per.exp > 0) {
-      const r = this.drainHeroExp(nums.expRate * pl.mpMul * per.exp * guard * scale * perkMul(this.p, e.speciesId, 'expHunger') * lvMul(e.level, B));
+      this.drainAttr = pl.attr;   // 吸っている部位（音を変える）
+      const r = this.drainHeroExp(nums.expRate * pl.mpMul * per.exp * guard * scale * perkMul(this.p, e.speciesId, 'expHunger') * lvMul(e.level, B), { focus: expFocusOf(nums) });
+      this.drainAttr = null;
       expLost = r.lost;
       expUnits = r.units;
     }
@@ -760,7 +770,7 @@ export const enemyMethods = {
       if (total.exp > 0) {
         this.fx({
           type: 'damage', x: hb.x, y: headY - (total.mp > 0 ? 62 : 26),
-          text: `EXP -${total.exp}`, style: 'exp', big: true
+          text: `EXP -${total.exp}`, style: 'exp', big: expFocusOf(pl.nums)
         });
       }
     }
@@ -810,6 +820,7 @@ export const enemyMethods = {
       gain *= perkMul(this.p, e.speciesId, 'whisperPoison');
       if (flags.rangedAccept) gain *= B.temptation.rangedAccept.condMul;
       gain *= this.styleCondMul(e);   // 術師
+      if (pl.ctx?.chargedUp) gain *= B.intentPlus.chargeUp.condMul ?? 1;   // 溜めた大技
       this.handleEvents(this.conditions.gain(def.cond.id, gain, {
         floorKey: this.floorKey(),
         voluntary: flags.accepted && !flags.timeout
@@ -1128,6 +1139,7 @@ export const enemyMethods = {
     if (!def) return;
     // おかわりの誘いの最中は、ほかの子の技は届かない（構えていた技も取りやめる）
     if (this.encore && e !== this.encore.unit) return;
+    if (this.telegraphDodged(e, skillId, ctx)) return;   // 突進の通り道・範囲技の届くマスから外れていた
     recordSkillSeen(p, e.speciesId, skillId);   // 図鑑：見たことのある技
     const nums = B.skills[skillId] ?? {};
     const attr = def.attr ?? this.attrOf(e.speciesId);
@@ -1167,7 +1179,7 @@ export const enemyMethods = {
       blocked = flags.interrupted;
     } else if (def.resist === 'guard' && flags.resisted) {
       this.guarding = true;   // 身構える：この技の被害を減らし、追加効果を防ぐ
-    } else if (def.category === 'special' && !flags.accepted) {
+    } else if (def.category === 'special' && !flags.accepted && !ctx?.chargedUp) {   // 溜めた大技は、避けられない
       const bonus = flags.resisted && def.resist === 'dodge' ? B.temptation.resistEvadeBonus * resistBonusMulFor(this, e) : 0;
       const hb0 = this.exp.hero.dir;
       const behind = (e.tx - this.exp.hero.tx) * hb0.dx + (e.ty - this.exp.hero.ty) * hb0.dy < 0;
@@ -1242,6 +1254,7 @@ export const enemyMethods = {
     }
     mpMul *= weakShareMulFor(p, e.speciesId, attr, B);   // 仲間と教え合った弱点
     mpMul *= this.skillTypeMul(e, def, flags);   // 背後技・戦い方（恥ずかしがりの遠くから・気まぐれの焼き付き中）
+    if (ctx?.chargedUp) mpMul *= B.intentPlus.chargeUp.powerMul;   // 溜めの大技
     if (ctx?.lure) {
       mpMul *= ctx.lure === 'finisher' ? B.lure.finisherMul : B.lure.backMul * (this.floorCfg().backPowerMul ?? 1);   // 自分から食らいに行った・背中を向けた（後ろを向いて♡の回廊は、さらに）
       flags.lured = true;

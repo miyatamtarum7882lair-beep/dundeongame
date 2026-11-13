@@ -293,3 +293,22 @@ Object.assign(REVAMP_NUM_PATCH, {
   stickUpOffer: { range: 3 },
   peaceNyanOffer: { range: 3 }
 });
+
+// ==== 範囲技：届くマスを床に出す（battle/combatIntents.js。外へ出れば外れる）====
+//   line：まっすぐ len マス／cone：向きに沿って広がる扇 len マス／blast：主人公のいたマスのまわり r マス
+const AREA = {
+  peachBreath: { shape: 'cone', len: 3 },
+  lullaby: { shape: 'cone', len: 3 },
+  skirtWink: { shape: 'cone', len: 4 },
+  holyLullaby: { shape: 'blast', r: 1 },
+  fluffyDream: { shape: 'blast', r: 1 },
+  featherConfess: { shape: 'blast', r: 1 },
+  fallenBustPrayer: { shape: 'blast', r: 1 },
+  mikuBlowKiss: { shape: 'line', len: 4 },
+  kittenBlowKiss: { shape: 'line', len: 4 },
+  sexyBeam: { shape: 'line', len: 5 },
+  charmEye: { shape: 'line', len: 4 },
+  okSignCharm: { shape: 'line', len: 4 },
+  braveBlowKiss: { shape: 'line', len: 3 }
+};
+for (const [id, area] of Object.entries(AREA)) REVAMP_DEF_PATCH[id] = { ...(REVAMP_DEF_PATCH[id] ?? {}), area };

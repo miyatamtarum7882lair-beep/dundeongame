@@ -17,8 +17,9 @@ import { perkMul } from './enemyPerks.js';
 import { hasBlessing, fallRpMul } from '../data/fallBlessings.js';
 import { shiftCorruption } from '../data/corruption.js';
 import { expGainMul, resistBonus } from './heroBonus.js';
+import { RELICS, hasCurse } from '../data/relics.js';
 import { collectDebuffs } from '../ui/debuffPanel.js';
-import { ACTIVE_SKILLS, RUN_SKILLS_BY_ID, activeSkillIds } from '../data/runSkills.js';
+import { RUN_SKILLS_BY_ID, runSkillCandidates, slotOpenFor } from '../data/runSkills.js';
 
 export function ensureEconomy(p) {
   p.equipment ??= {};
@@ -163,7 +164,7 @@ export class Economy {
     const c = this.combat;
     const p = this.p;
     if (!e) return null;
-    const owned = Object.keys(BASE_UPGRADES).filter((id) => (p.baseUpgrades[id] ?? 0) > 0);
+    const owned = Object.keys(BASE_UPGRADES).filter((id) => (p.baseUpgrades[id] ?? 0) > 0 && !BASE_UPGRADES[id].noDrain);
     if (!owned.length) return null;
     const id = owned[Math.floor(Math.random() * owned.length)];
     const before = p.baseUpgrades[id];
@@ -425,6 +426,7 @@ export class Economy {
   // ---- アイテム ----
   canUseItem(id) {
     if (!ITEMS[id] || ITEMS[id].passive) return false;
+    if (id === 'uncurseCharm' && !hasCurse(this.run)) return false;   // 呪いが無ければ使わない
     return (this.p.consumables[id] ?? 0) > 0 && !this.combat.bound && !this.combat.defeated;
   }
 
@@ -461,6 +463,13 @@ export class Economy {
       const d = shiftCorruption(this.p, -this.B.fallItems.purityPts);
       c.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 90, color: '#9fe3ff', width: 6, alpha: 0.9, life: 0.9 });
       message = `冷たい水が、甘い熱を洗い流していく（堕ち度 ${d}）`;
+    } else if (id === 'uncurseCharm') {
+      const off = (this.run.relics ?? []).filter((r) => RELICS[r.id]?.cursed);
+      this.run.relics = (this.run.relics ?? []).filter((r) => !RELICS[r.id]?.cursed);
+      c.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 100, color: '#ffffff', width: 7, alpha: 0.95, life: 0.9 });
+      const names = off.map((r) => RELICS[r.id].name).join('・');
+      c.emit('log', 'relicCleansed', { names });
+      message = `${names}の呪いが、ほどけて落ちた`;
     } else if (id === 'lurePerfume') {
       this.run.perfumeTurns = E.perfumeTurns;
       for (const u of c.exp.units) if (u.kind === 'enemy') u.lured = true;
@@ -535,9 +544,8 @@ export class Economy {
       const c = pickItem([a, b]);
       slots.push({ kind: 'item', id: c, base: ITEMS[c].price });
     }
-    const have = this.run.runSkills ?? {};
-    const sk = activeSkillIds(this.run, this.B.runSkills.maxActive).length < this.B.runSkills.maxActive
-      ? ACTIVE_SKILLS.filter((s) => !have[s.id]) : [];
+    // スキル：持っている武器のスキルと、ほかのスキル（それぞれの枠が空いているものだけ）
+    const sk = runSkillCandidates(this.run, this.B, this.p).filter((s) => s.active);
     if (sk.length) {
       const s = sk[Math.floor(Math.random() * sk.length)];
       slots.push({ kind: 'skill', id: s.id, base: S.skill });
@@ -553,7 +561,7 @@ export class Economy {
     const slot = this.merchantStock()[index];
     if (!slot || slot.sold) return { ok: false, message: '売り切れです♡' };
     const c = this.combat;
-    if (slot.kind === 'skill' && activeSkillIds(this.run, this.B.runSkills.maxActive).length >= this.B.runSkills.maxActive) return { ok: false, message: 'スキルの枠が、もういっぱいみたいですね' };
+    if (slot.kind === 'skill' && !slotOpenFor(this.run, this.B, RUN_SKILLS_BY_ID[slot.id])) return { ok: false, message: 'スキルの枠が、もういっぱいみたいですね' };
     const res = this.pay(this.price(slot.base), method);
     if (!res.ok) return res;
     slot.sold = true;

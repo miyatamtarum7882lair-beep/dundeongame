@@ -5,7 +5,7 @@ import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Combat } from '../src/battle/combat.js';
 import { Unit } from '../src/dungeon/unit.js';
 import { RUN_SKILLS, ACTIVE_SKILLS, runSkillCandidates, runSkillDesc, activeSkillIds } from '../src/data/runSkills.js';
-import { comboRateFor, maxRateFor, touchChanceAdd, expGainMul, drainTakenMul, densityGainMul } from '../src/battle/heroBonus.js';
+import { comboRateFor, attackPower, touchChanceAdd, expGainMul, drainTakenMul, densityGainMul } from '../src/battle/heroBonus.js';
 import { corruptionPoints, corruptionState, shiftCorruption, corruptionBreakdown } from '../src/data/corruption.js';
 import { BASE_UPGRADES, ITEMS } from '../src/data/shopCatalog.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
@@ -52,10 +52,10 @@ function setup(specs = [['kitten', 6, 5]]) {
 {
   const s = setup();
   const run = s.save.currentRun;
-  const base = comboRateFor(s.save, B, 'sword');
+  const base = comboRateFor(s.save, B);
   run.runSkills = { swordCombo: 1, fistCombo: 1, attackCap: 1, drainGuard: 1, coolHead: 1, expBoost: 1, steadyHand: 1 };
-  assert.ok(Math.abs(comboRateFor(s.save, B, 'sword') - (base + B.runSkills.values.swordCombo)) < 1e-9, '剣の連撃率 +20%');
-  assert.ok(maxRateFor(s.save, B, 'sword') > B.weapons.sword.maxRate, '攻撃上限アップ');
+  assert.ok(Math.abs(comboRateFor(s.save, B) - (base + B.runSkills.values.swordCombo)) < 1e-9, '剣の連撃率 +20%');
+  assert.ok(attackPower(s.save, B) > B.weapons.sword.attack, '攻撃上限アップ');
   assert.ok(touchChanceAdd(s.save, B) < 0);
   assert.ok(expGainMul(s.save, B) > 1 && drainTakenMul(s.save, B) < 1 && densityGainMul(s.save, B) < 1);
   run.expDensity = 0;
@@ -106,10 +106,9 @@ function setup(specs = [['kitten', 6, 5]]) {
   assert.ok(Object.keys(BASE_UPGRADES).length >= 10);
   assert.ok(BASE_UPGRADES.maxMp.max >= 10);
   const s = setup();
-  const base = comboRateFor(s.save, B, 'sword');
-  s.save.persistent.baseUpgrades = { swordForm: 2, fistForm: 1, expBonus: 1 };
-  assert.ok(comboRateFor(s.save, B, 'sword') > base);
-  assert.ok(touchChanceAdd(s.save, B) < 0 && expGainMul(s.save, B) > 1);
+  s.save.persistent.baseUpgrades = { expBonus: 1 };
+  assert.ok(expGainMul(s.save, B) > 1);
+  assert.ok(!BASE_UPGRADES.swordForm && !BASE_UPGRADES.fistForm, '剣の型・拳の型は、武器の熟練へ');
   s.save.persistent.baseUpgrades.startVial = 2;
   s.save.persistent.consumables.manaVial = 0;
   s.combat.eco.applyNewRun();
@@ -236,16 +235,16 @@ console.log('voluntary lose habit: ok');
     const picks = s.combat.offerRunSkill();
     assert.ok(picks.some((id) => RUN_SKILLS.find((x) => x.id === id).active), '必ずスキルを 1 つ');
   }
-  // 5 枠まで。埋まったら、新しいスキルは候補に出ない
+  // 武器のスキル 2 枠・ほかのスキル 3 枠。埋まったら、新しいスキルは候補に出ない（武器のスキルが前）
   const s = setup();
   const run = s.save.currentRun;
-  const five = ['whirl', 'heal', 'flash', 'focus', 'barrier'];
+  const five = ['heal', 'whirl', 'flash', 'lunge', 'focus'];
   for (const id of five) {
     run.runSkillOffer = [id];
     s.combat.chooseRunSkill(id);
   }
-  assert.deepEqual(activeSkillIds(run), five, '覚えた順に並ぶ');
-  assert.ok(!runSkillCandidates(run, B.runSkills.maxActive).some((x) => x.active), '5 枠まで');
+  assert.deepEqual(activeSkillIds(run), ['whirl', 'lunge', 'heal', 'flash', 'focus'], '武器のスキルが前、それぞれ覚えた順');
+  assert.ok(!runSkillCandidates(run, B, s.save.persistent).some((x) => x.active), '5 枠まで');
   const picks = s.combat.offerRunSkill();
   assert.ok(picks.every((id) => !RUN_SKILLS.find((x) => x.id === id).active));
 }
@@ -301,8 +300,10 @@ console.log('voluntary lose habit: ok');
     assert.ok(s.combat.buffs.mult('drainTaken') < 1);
     s.combat.heroSkill('stealth');
     assert.ok(s.combat.buffs.has('stealth'));
-    // 6 枠目は覚えられない（候補に出ない）
-    assert.ok(!runSkillCandidates(s.save.currentRun, B.runSkills.maxActive).some((x) => x.active));
+    // ほかのスキルの枠（3）が埋まっていたら、ほかのスキルは候補に出ない（武器のスキルは出る）
+    const cand = runSkillCandidates(s.save.currentRun, B, s.save.persistent);
+    assert.ok(!cand.some((x) => x.active && !x.weapon));
+    assert.ok(cand.some((x) => x.active && x.weapon));
   }
   // 魔法の矢の古い呼び方も、そのまま使える
   {

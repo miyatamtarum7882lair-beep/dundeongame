@@ -1,7 +1,7 @@
 // File: src/ui/mouseHud.js
 // マウスだけで遊ぶための、画面上の操作ボタン（上の中央）。
 // 普段は「☰」だけの小さなボタンに縮めておき、押すと展開する（ボタンを使うと、また縮む）。
-//   ☰ メニュー / 持ち物 / 足踏み / 防御 / 武器の持ち替え / 足元（階段を降りる）/ ログ / 地図 / 一時停止
+//   ☰ メニュー / 持ち物 / 足踏み / 防御 / 向いている方向へ攻撃 / 足元（階段を降りる）/ ログ / 地図 / 一時停止
 // ゲーム画面の論理座標（1280×720）で置き、画面の拡大率に合わせて縮める。
 // マップの操作：左クリック＝そのマスへ（隣なら1歩・敵なら攻撃・行商ちゃんなら話す・自分なら足踏み）、右クリック＝その方向を向く。
 
@@ -62,7 +62,7 @@ export class MouseHud {
       ['items', '持ち物', 'I'],
       ['wait', '足踏み', 'Space・自分をクリック'],
       ['guard', '防御', 'G'],
-      ['weapon', '剣', 'Q：剣と拳を持ち替える（ターンは進まない）'],
+      ['weapon', '攻撃', 'Q：向いている方向へ攻撃（弓・杖は直線の先まで）'],
       ['interact', '足元', 'E：階段の上なら降りる'],
       ['log', 'ログ', 'L'],
       ['map', '地図', 'Tab'],
@@ -124,7 +124,7 @@ export class MouseHud {
       b.style.boxShadow = hot ? `0 0 10px ${PINK}` : 'none';
       b.style.opacity = off ? '0.45' : '1';
     };
-    set('weapon', weapon === 'fist' ? '拳' : '剣', false, bound);
+    set('weapon', `${this.B.weapons[weapon]?.name ?? '剣'}で攻撃`, false, bound);
     set('interact', onStairs ? '階段を降りる' : '足元', onStairs, bound);
     set('pause', paused ? '▶ 再開' : '⏸', paused);
     for (const id of ['wait', 'guard', 'items']) set(id, this.buttons[id].textContent, false, bound);

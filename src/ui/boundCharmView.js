@@ -62,11 +62,11 @@ export class BoundCharmView {
   }
 
   // 拘束中に敵が吸い取った経験値。量が多いほど大きく濃く出す（ref は主人公の必要EXP）
-  addExpPopup(unit, amount, ref = 0, fontFamily = 'sans-serif', mp = 0, pressing = false, lowRatio = null, soft = 0.5) {
+  addExpPopup(unit, amount, ref = 0, fontFamily = 'sans-serif', mp = 0, pressing = false, lowRatio = null, soft = 0.5, tMax = 1) {
     if (!this.entries.has(unit)) return false;
     if (!(amount > 0) && !(mp > 0)) return false;
     // 拘束中は分かりやすいよう、大きく・長く出す（チャームポイントの絵の真ん中）
-    const style = expPopupStyle(amount, ref, { minPx: 36, maxPx: 92, lowRatio: lowRatio ?? 0.01 });
+    const style = expPopupStyle(amount, ref, { minPx: 36, maxPx: 92, lowRatio: lowRatio ?? 0.01, tMax });
     style.life *= 1.5 * (1 + 0.6 * Math.max(0, soft - 0.3));   // 柔らかいほど、ゆっくり消える
     // 大きな文字で吸われた：その子のチャームポイントが、むわっと滲む
     const bloomAt = this.cfg.bloomAt ?? 0.55;

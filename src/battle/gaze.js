@@ -144,7 +144,7 @@ export class Gaze {
     c.fx({ type: 'flow', delay: 0.4, from: { x: hb.x, y: hb.y - 10 }, to: c.head(unit), shapes: ['heart', 'dot', 'heartLine'], colors: ['#b85cff', th.main, '#ffd6ec'], count: 24, size: [5, 9], life: 0.8, glow: true });
     const res = c.drainHeroExp(T.expRate * mul);
     result.exp = res.lost;
-    if (res.lost > 0) c.fx({ type: 'damage', delay: 0.55, x: hb.x, y: hy - 66, text: `EXP -${res.lost}`, style: 'exp', big: true });
+    if (res.lost > 0) c.fx({ type: 'damage', delay: 0.55, x: hb.x, y: hy - 66, text: `EXP -${res.lost}`, style: 'exp', big: false });
     c.later(0.8, () => c.gainDrainExperience(unit, mp + res.units * 2));
     // その部位の耐性が、永続で下がる
     if (attr && p.resistances[attr] !== undefined) {

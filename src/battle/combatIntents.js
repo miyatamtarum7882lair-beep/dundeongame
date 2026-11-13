@@ -1,0 +1,378 @@
+// File: src/battle/combatIntents.js
+// Combat のメソッド群：見て判断できる、新しい行動予告（数値は balance.js の intentPlus）。
+//   位置で避ける：①突進の通り道（床に矢印。線から外れれば空振り）②範囲技の届くマス（床を塗る。外へ出れば外れる）
+//                ③挟み撃ち（二人が左右・前後から挟むマス。間を抜ければ外れる）
+//   割り込める  ：④溜めの大技（2 ターン溜めて大技。溜めの間に叩けば崩れる）⑤仲間を呼ぶ ⑥おめかし（どちらも、その番に叩けば止まる）
+//   狙いが分かる：⑦ポーチを狙っている ⑧逃げようとしている（逃げきると回復）⑨かばう（弱った仲間への攻撃を、代わりに受ける）
+import { chebyshev } from '../dungeon/gridMath.js';
+import { SKILL_DEFS } from '../data/skills.js';
+import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { styleIdOf } from './enemyStyle.js';
+import { perkMul } from './enemyPerks.js';
+
+const sign = Math.sign;
+
+/** (x0,y0) から (x1,y1) へのマス（両端を含む） */
+function lineTiles(x0, y0, x1, y1) {
+  const out = [];
+  const dx = Math.abs(x1 - x0);
+  const dy = -Math.abs(y1 - y0);
+  const sx = x0 < x1 ? 1 : -1;
+  const sy = y0 < y1 ? 1 : -1;
+  let err = dx + dy;
+  let x = x0;
+  let y = y0;
+  for (let i = 0; i < 64; i++) {
+    out.push({ x, y });
+    if (x === x1 && y === y1) break;
+    const e2 = 2 * err;
+    if (e2 >= dy) { err += dy; x += sx; }
+    if (e2 <= dx) { err += dx; y += sy; }
+  }
+  return out;
+}
+
+/**
+ * 範囲技の届くマス。shape：line（まっすぐ）・cone（扇）・blast（主人公のいたマスに、十字）
+ *   どれも、1 歩動けば外へ出られる形にする（十字は斜めに、扇は横に）
+ */
+export function areaTiles(shape, ex, ey, hx, hy) {
+  const d = { x: sign(hx - ex), y: sign(hy - ey) };
+  const tiles = [];
+  if (shape.shape === 'blast') {
+    tiles.push({ x: hx, y: hy });
+    for (let k = 1; k <= shape.r; k++) for (const [x, y] of [[k, 0], [-k, 0], [0, k], [0, -k]]) tiles.push({ x: hx + x, y: hy + y });
+    return tiles;
+  }
+  if (shape.shape === 'line') {
+    const far = { x: ex + (hx - ex) * 8, y: ey + (hy - ey) * 8 };
+    return lineTiles(ex, ey, far.x, far.y).slice(1).filter((t) => chebyshev(t.x, t.y, ex, ey) <= shape.len);
+  }
+  // cone：向きに沿って、ゆっくり広がる細い扇（k マス先の横幅は 1 + 2 × floor((k-1)/2)）
+  const diag = d.x && d.y;
+  for (let k = 1; k <= shape.len; k++) {
+    const half = Math.floor((k - 1) / 2);
+    if (!diag) {
+      const px = -d.y;
+      const py = d.x;
+      for (let s = -half; s <= half; s++) tiles.push({ x: ex + d.x * k + px * s, y: ey + d.y * k + py * s });
+    } else {
+      tiles.push({ x: ex + d.x * k, y: ey + d.y * k });
+      for (let s = 1; s <= half; s++) tiles.push({ x: ex + d.x * k - d.x * s, y: ey + d.y * k }, { x: ex + d.x * k, y: ey + d.y * k - d.y * s });
+    }
+  }
+  return tiles;
+}
+
+const has = (tiles, x, y) => tiles.some((t) => t.x === x && t.y === y);
+
+export const intentPlusMethods = {
+  /** 予告のくじの前に：この子だけの新しい予告（溜め・仲間を呼ぶ・おめかし・ポーチ・逃げる）。無ければ null */
+  rollPlusIntent(e, dist, sees) {
+    const { B } = this;
+    const I = B.intentPlus;
+    const style = styleIdOf(e.speciesId);
+    if (e.charging) return { kind: 'chargeUp', skillId: e.charging.skillId, step: I.chargeUp.turns - e.charging.left + 1, of: I.chargeUp.turns };
+    if (!sees) return null;
+    // 逃げようとしている：恥ずかしがりは弱ると、ほかの子もひどく弱ると、ときどき
+    const hpRate = e.hp / Math.max(1, e.maxHp);
+    if (!e.fled && style !== 'tank' && ((style === 'shy' && hpRate < I.flee.shyHp) || (hpRate < I.flee.anyHp && Math.random() < I.flee.anyChance))) {
+      return { kind: 'flee' };
+    }
+    // ポーチを狙っている：近くにいて、ポーチに道具がある
+    if (dist <= 2 && this.eco.canSnatch(e) && Math.random() < B.itemSnatch.chance * I.snatch.chanceMul * (I.snatch.styles.includes(style) ? I.snatch.styleMul : 1) * perkMul(this.p, e.speciesId, 'thiefHands')) {
+      return { kind: 'snatch' };
+    }
+    // 溜めの大技：届く必殺技があるとき
+    if (I.chargeUp.styles.includes(style) && Math.random() < I.chargeUp.chance) {
+      const sk = (ENEMIES_BY_ID[e.speciesId]?.skills ?? []).filter((id) => SKILL_DEFS[id]?.category === 'special' && !SKILL_DEFS[id]?.timed && dist <= this.skillRangeOf(e, id));
+      if (sk.length) return { kind: 'chargeUp', skillId: sk[Math.floor(Math.random() * sk.length)], step: 0, of: I.chargeUp.turns };
+    }
+    // 仲間を呼ぶ
+    if (I.callAllies.styles.includes(style) && dist >= 2 && (e.calledTurn ?? -99) + I.callAllies.cooldownTurns <= this.exp.turnCount && Math.random() < I.callAllies.chance) {
+      return { kind: 'callAllies' };
+    }
+    // おめかし
+    if (I.primp.styles.includes(style) && (e.primpCount ?? 0) < I.primp.max && dist >= 2 && Math.random() < I.primp.chance) {
+      return { kind: 'primp' };
+    }
+    return null;
+  },
+
+  /** 予告を決めたあと：二人の予告（挟み撃ち・かばう）と、床に出す予告（突進の通り道・範囲技） */
+  planPlusIntents() {
+    const { B } = this;
+    const I = B.intentPlus;
+    const hero = this.exp.hero;
+    const units = this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.bonding && !u.npcHold);
+    const free = (u) => !u.pendingSkill && !u.charging && (!u.intent || ['move', 'attack', 'bind', 'idle'].includes(u.intent.kind)) && !u.counterReady;
+    // ⑨かばう：弱った仲間の隣にいる群れたがりの子
+    for (const u of units) {
+      if (!free(u) || !I.cover.styles.includes(styleIdOf(u.speciesId)) || Math.random() >= I.cover.chance) continue;
+      const ally = units.find((o) => o !== u && o.hp < o.maxHp * I.cover.allyHp && chebyshev(o.tx, o.ty, u.tx, u.ty) <= 1 && chebyshev(o.tx, o.ty, hero.tx, hero.ty) <= I.cover.heroDist && !units.some((x) => x.covering === o.id));
+      if (!ally) continue;
+      u.intent = { kind: 'cover', allyId: ally.id, allyName: ally.name };
+      u.covering = ally.id;
+    }
+    // ③挟み撃ち：二人で、主人公の左右（前後）の空いたマスへ。どちらも 1 歩で届く
+    const sides = [[[-1, 0], [1, 0]], [[0, -1], [0, 1]]];
+    const used = new Set();
+    for (const a of units) {
+      if (used.has(a.id) || !free(a) || !I.pincer.styles.includes(styleIdOf(a.speciesId)) || chebyshev(a.tx, a.ty, hero.tx, hero.ty) > 2) continue;
+      if (Math.random() >= I.pincer.chance) continue;
+      let done = false;
+      for (const b of units) {
+        if (done || b === a || used.has(b.id) || !free(b) || chebyshev(b.tx, b.ty, hero.tx, hero.ty) > 2) continue;
+        for (const [s1, s2] of sides) {
+          for (const [p, q] of [[s1, s2], [s2, s1]]) {
+            const ta = { x: hero.tx + p[0], y: hero.ty + p[1] };
+            const tb = { x: hero.tx + q[0], y: hero.ty + q[1] };
+            const okTile = (t, u) => this.exp.map.isWalkable(t.x, t.y) && (!this.exp.unitAt(t.x, t.y) || this.exp.unitAt(t.x, t.y) === u) && chebyshev(t.x, t.y, u.tx, u.ty) <= 1;
+            if (!okTile(ta, a) || !okTile(tb, b)) continue;
+            const heroAt = { x: hero.tx, y: hero.ty };
+            a.intent = { kind: 'pincer', tile: ta, partnerId: b.id, heroAt };
+            b.intent = { kind: 'pincer', tile: tb, partnerId: a.id, heroAt };
+            used.add(a.id).add(b.id);
+            done = true;
+            break;
+          }
+          if (done) break;
+        }
+      }
+    }
+    // ①②床に出す予告：突進の通り道・範囲技の届くマス
+    for (const u of units) {
+      const it = u.intent;
+      // 構えた技・溜めている技の予告は、構えたときの位置のまま（主人公に合わせて動き直さない）
+      const locked = Boolean(it?.pending || (it?.kind === 'chargeUp' && u.charging));
+      if (locked && u.telegraph?.locked && u.telegraph.skillId === it.skillId) continue;
+      u.telegraph = null;
+      if (!it?.skillId || !['special', 'ranged', 'tempt', 'ultimate', 'chargeUp'].includes(it.kind)) continue;
+      const def = SKILL_DEFS[it.skillId];
+      if (!def) continue;
+      if (def.pull || def.chargeBind) {
+        const tiles = lineTiles(u.tx, u.ty, hero.tx, hero.ty).slice(1);
+        if (tiles.length >= 2) u.telegraph = { skillId: it.skillId, kind: 'path', tiles, locked };
+      } else if (def.area) {
+        const tiles = areaTiles(def.area, u.tx, u.ty, hero.tx, hero.ty);
+        if (has(tiles, hero.tx, hero.ty)) u.telegraph = { skillId: it.skillId, kind: 'area', tiles, locked };
+      }
+    }
+  },
+
+  /** 技を出す前：床の予告から外れていれば、空振り（true を返すと、技はここで終わり） */
+  telegraphDodged(e, skillId, ctx) {
+    const t = e.telegraph;
+    if (!t || t.skillId !== skillId || ctx?.lure || ctx?.timedFire) return false;
+    e.telegraph = null;
+    const hero = this.exp.hero;
+    if (has(t.tiles, hero.tx, hero.ty)) return false;
+    if (t.kind === 'path') {
+      // 突進の空振り：通り道を走り抜けて、つんのめる（1 ターン動けない）
+      let last = null;
+      for (const p of t.tiles) {
+        if (!this.exp.map.isWalkable(p.x, p.y) || this.exp.unitAt(p.x, p.y)) break;
+        last = p;
+      }
+      const from = this.body(e);
+      if (last) {
+        e.moveTo(last.x, last.y);
+        e.fromX = e.tx;
+        e.fromY = e.ty;
+        this.exp.refresh?.();
+      }
+      const th = this.theme(e);
+      this.fx({ type: 'flow', from, to: this.body(e), shape: 'streak', colors: [th.main, th.glow], count: 18, life: 0.25, spanSec: 0.12, arc: 0, wobble: 10, size: [8, 14], glow: true });
+      this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 30, text: 'きゃっ……！？', color: th.main, size: 22, life: 1.2 });
+      e.stunTurns = Math.max(e.stunTurns ?? 0, this.B.intentPlus.chargeLine.whiffStun);
+      this.emit('log', 'chargeWhiff', { name: e.name, skill: this.skillLabel(skillId, e) });
+      this.actedThisTurn = true;
+      return true;
+    }
+    this.missSkill(e, skillId, false);
+    this.emit('log', 'areaWhiff', { name: e.name, skill: this.skillLabel(skillId, e) });
+    return true;
+  },
+
+  /** 予告どおりの行動（新しい予告）。扱ったら undefined 以外を返す（'move' / null） */
+  resolvePlusIntent(e, intent, dist) {
+    if (!intent) return undefined;
+    const { B } = this;
+    const I = B.intentPlus;
+    const hero = this.exp.hero;
+    const th = this.theme(e);
+    const say = (text) => { if (this.exp.map.isVisible?.(e.tx, e.ty)) this.speak(e, text); };
+    switch (intent.kind) {
+      case 'chargeUp': {
+        // 溜め始め（溜めの続きは continueCharge）
+        if (e.charging) return null;
+        e.charging = { skillId: intent.skillId, left: I.chargeUp.turns, dealt: 0, need: Math.max(1, Math.round(e.maxHp * I.chargeUp.breakRate)) };
+        this.actedThisTurn = true;
+        this.emit('anim', { unit: e, tag: 'skill_sexyPose' });
+        this.fx({ type: 'swirl', x: this.body(e).x, y: this.body(e).y - 10, shapes: ['heart', 'heartLine'], colors: [th.main, th.glow], count: 16, r0: 90, r1: 10, turns: 1.4, life: 0.9, size: [5, 9], glow: true });
+        say('ふふ……ちょっと、待っててね。とっておき、溜めてるから♡');
+        this.emit('log', 'chargeUpStart', { name: e.name, skill: this.skillLabel(intent.skillId, e), turns: I.chargeUp.turns });
+        return null;
+      }
+      case 'callAllies': {
+        this.actedThisTurn = true;
+        if (e.intentBroken) {
+          this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 30, text: '呼び声が、途切れた', color: '#9fe3ff', size: 18 });
+          this.emit('log', 'intentInterrupted', { name: e.name, what: '仲間を呼ぶ' });
+          return null;
+        }
+        e.calledTurn = this.exp.turnCount;
+        this.emit('anim', { unit: e, tag: 'skill_blowKiss' });
+        let n = 0;
+        for (const u of this.exp.units) {
+          if (n >= I.callAllies.maxCall || u === e || u.kind !== 'enemy' || u.hp <= 0 || u.npcHold) continue;
+          if (chebyshev(u.tx, u.ty, e.tx, e.ty) > I.callAllies.range || chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= 2) continue;
+          u.lured = true;
+          for (let i = 0; i < 2; i++) this.exp.stepToward?.(u);
+          n += 1;
+        }
+        if (n < I.callAllies.maxCall) n += this.exp.eliteCall?.(e, I.callAllies.spawn) ?? 0;
+        say('みんなー、こっちこっち♡ いいの、見つけたよ！');
+        this.fx({ type: 'ring', x: this.body(e).x, y: this.body(e).y, r: 90, color: th.main, width: 5, alpha: 0.8, life: 0.8 });
+        this.emit('se', { id: 'warning', tx: e.tx, ty: e.ty });
+        this.emit('log', 'alliesCalled', { name: e.name, count: n });
+        return null;
+      }
+      case 'primp': {
+        this.actedThisTurn = true;
+        if (e.intentBroken) {
+          this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 30, text: 'おめかし、台無し……', color: '#9fe3ff', size: 18 });
+          this.emit('log', 'intentInterrupted', { name: e.name, what: 'おめかし' });
+          return null;
+        }
+        e.primpCount = (e.primpCount ?? 0) + 1;
+        e.bondPower = Math.min(I.primp.cap, (e.bondPower ?? 1) * I.primp.mul);
+        this.emit('anim', { unit: e, tag: 'skill_sexyPose' });
+        this.fx({ type: 'burst', x: this.body(e).x, y: this.head(e).y, shapes: ['star', 'heart'], colors: ['#ffffff', th.main, '#ffd36b'], count: 20, speed: [60, 180], size: [4, 8], life: 1.0, gravity: -40, glow: true });
+        this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 34, text: 'おめかし完了♡', color: th.main, size: 22 });
+        say('じゃーん♡ ……ねえ、さっきより可愛いでしょ？');
+        this.emit('log', 'primped', { name: e.name });
+        return null;
+      }
+      case 'snatch': {
+        if (dist > 1) return 'move';
+        if (this.eco.snatchAndUse(e)) return null;
+        this.enemyIdle(e);
+        return null;
+      }
+      case 'flee': {
+        this.actedThisTurn = true;
+        for (let i = 0; i < I.flee.steps; i++) this.exp.fleeStep?.(e, [hero]);
+        e.setDir?.(e.tx - hero.tx, e.ty - hero.ty);
+        if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) >= I.flee.escapeDist) {
+          // 逃げきった：物陰で回復して、また来る
+          e.fled = true;
+          const heal = Math.round(e.maxHp * I.flee.healRate) - e.hp;
+          e.hp = Math.min(e.maxHp, e.hp + Math.max(0, heal));
+          if (heal > 0) this.fx({ type: 'damage', delay: 0.3, x: this.body(e).x, y: this.head(e).y - 10, text: `HP +${heal}`, style: 'heal' });
+          this.emit('log', 'enemyFled', { name: e.name });
+        } else say('や、やだ……来ないで……！');
+        return null;
+      }
+      case 'cover': {
+        this.actedThisTurn = true;
+        e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
+        say('この子には、指一本……触れさせないんだから');
+        return null;
+      }
+      case 'pincer': {
+        const partner = this.exp.units.find((u) => u.id === intent.partnerId);
+        // 主人公が動いた・相方がいない：挟み撃ちはやめて、近づく
+        if (hero.tx !== intent.heroAt.x || hero.ty !== intent.heroAt.y || !partner || partner.hp <= 0) return dist > 1 ? 'move' : undefined;
+        const t = intent.tile;
+        if ((e.tx !== t.x || e.ty !== t.y) && this.exp.map.isWalkable(t.x, t.y) && !this.exp.unitAt(t.x, t.y)) {
+          e.moveTo(t.x, t.y);
+          this.emit('unitStep', e);
+        }
+        e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
+        e.pincerPhase = this.phaseSerial;
+        this.actedThisTurn = true;
+        const ready = (u) => u.pincerPhase === this.phaseSerial && Math.abs(u.tx - hero.tx) + Math.abs(u.ty - hero.ty) === 1;
+        if (ready(e) && ready(partner) && !this.bound && this.escapeInvulnTurns <= 0) {
+          const bindOf = (u) => ENEMIES_BY_ID[u.speciesId]?.bindSkills?.[0];
+          this.emit('log', 'pincerBind', { a: partner.name, b: e.name });
+          this.fx({ type: 'callout', x: this.body(hero).x, y: this.head(hero).y - 90, text: '挟まれた――！', color: th.main, size: 26 });
+          const pb = bindOf(partner);
+          const eb = bindOf(e);
+          if (pb) this.startBound(partner, pb, false, { answer: 'charge', drainMul: 1 });
+          if (eb && this.bound) this.addBoundBinder(e, eb);
+        }
+        return null;
+      }
+      default:
+        return undefined;
+    }
+  },
+
+  /** 溜めの続き（exploration.actEnemy から。溜めている子は、ほかの行動をしない）。動いたら true */
+  continueCharge(e) {
+    const ch = e.charging;
+    if (!ch) return false;
+    const I = this.B.intentPlus.chargeUp;
+    ch.left -= 1;
+    const hero = this.exp.hero;
+    const th = this.theme(e);
+    if (ch.left > 0) {
+      this.fx({ type: 'swirl', x: this.body(e).x, y: this.body(e).y - 10, shapes: ['heart'], colors: [th.main, th.glow], count: 12, r0: 70, r1: 8, turns: 1.2, life: 0.8, size: [5, 9], glow: true });
+      return true;
+    }
+    e.charging = null;
+    const dist = this.exp.enemyDist?.(e) ?? chebyshev(e.tx, e.ty, hero.tx, hero.ty);
+    if (dist > this.skillRangeOf(e, ch.skillId)) {
+      this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 30, text: 'あ、あれ……？ 届かない……', color: th.main, size: 18 });
+      this.emit('log', 'chargeUpMissed', { name: e.name, skill: this.skillLabel(ch.skillId, e) });
+      return true;
+    }
+    e.setDir(hero.tx - e.tx, hero.ty - e.ty);
+    this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 40, text: '溜め、解放♡', color: th.main, size: 30, wobble: 0.1, life: 1.4 });
+    this.fx({ type: 'wash', color: th.main, alpha: 0.3, mode: 'full', life: 0.8, inSec: 0.05 });
+    this.emit('se', { id: 'flashback', gain: 0.8 });
+    this.useSkill(e, ch.skillId, { chargedUp: true, preFlashed: false });
+    void I;
+    return true;
+  },
+
+  /** 主人公の攻撃が当たった：溜め・呼ぶ・おめかしの子は、崩れる */
+  onEnemyDamaged(e, dmg) {
+    if (!(dmg > 0) || !e) return;
+    const it = e.intent;
+    if (it && (it.kind === 'callAllies' || it.kind === 'primp')) e.intentBroken = true;
+    const ch = e.charging;
+    if (ch) {
+      ch.dealt += dmg;
+      if (ch.dealt >= ch.need) {
+        e.charging = null;
+        e.intent = null;
+        e.stunTurns = Math.max(e.stunTurns ?? 0, 1);
+        const b = this.body(e);
+        this.fx({ type: 'burst', x: b.x, y: b.y - 20, shapes: ['star', 'dot'], colors: ['#9fe3ff', '#ffffff'], count: 16, speed: [80, 200], size: [4, 8], life: 0.7 });
+        this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 34, text: '溜めが崩れた！', color: '#9fe3ff', size: 24 });
+        this.emit('log', 'chargeUpBroken', { name: e.name });
+      }
+    }
+  },
+
+  /** かばう：弱った仲間への攻撃を、隣でかばっている子が代わりに受ける */
+  coverFor(enemy) {
+    const guard = this.exp.units.find((u) => u !== enemy && u.kind === 'enemy' && u.hp > 0 && u.covering === enemy.id && chebyshev(u.tx, u.ty, enemy.tx, enemy.ty) <= 1);
+    if (!guard) return enemy;
+    const b = this.body(guard);
+    this.fx({ type: 'callout', x: b.x, y: this.head(guard).y - 30, text: 'かばった！', color: this.theme(guard).main, size: 22 });
+    this.emit('log', 'enemyCovered', { name: guard.name, ally: enemy.name });
+    return guard;
+  },
+
+  /** 主人公の番の始めに、前の番の予告の名残を消す */
+  clearPlusIntentState() {
+    for (const u of this.exp.units) {
+      if (u.kind !== 'enemy') continue;
+      u.covering = null;
+      u.intentBroken = false;
+    }
+  }
+};

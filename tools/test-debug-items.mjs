@@ -64,6 +64,8 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   s.combat.hs.mp = 200;
   s.enemies[0].hp = 100;
   s.enemies[0].showOffCooldown = Infinity;   // 見せつけは、この確認では起こさない
+  // ポーチを漁るのは、予告「ポーチを狙っている」のときだけ
+  s.enemies[0].intent = { kind: 'snatch' };
   const res = withRandom(0.0, () => s.combat.enemyDecide(s.enemies[0], { dist: 1, sees: true }));
   finish(s.combat);
   assert.equal(res, null);
@@ -335,13 +337,14 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.ok(Math.abs(b.pulseTimer - 0.1 * B.selfPress.pulseRateMul) < 1e-9);
 }
 
-// 敵はダンジョンに入るたびに Lv1 から。最大 HP はレベルで上がる（硬さは受けるダメージの倍率。エリート個体など）
+// 敵はダンジョンに入るたびに Lv1 から。最大 HP は階で決まる（硬さは受けるダメージの倍率。エリート個体など）
 {
-  const { enemyLevel, enemyMaxHp } = await import('../src/battle/enemyStats.js');
+  const { enemyLevel } = await import('../src/battle/enemyStats.js');
+  const { floorHpMul } = await import('../src/battle/heroBonus.js');
   const p = createDefaultSave().persistent;
   assert.equal(enemyLevel('pinkSuccubus', 3, p, B), 1);
-  assert.equal(enemyMaxHp(1, B), B.enemy.baseHp);
-  assert.ok(enemyMaxHp(10, B) > enemyMaxHp(1, B), 'レベルで最大 HP が上がる');
+  assert.equal(floorHpMul(B.dungeon, 1), 1);
+  assert.ok(Math.abs(floorHpMul(B.dungeon, 2) - 1.2) < 1e-9, '1 階深くなるごとに +20%');
 }
 
 // チャームポイントを見せつけてくる：フラッシュバック・目が離せない・蓄積デバフ
@@ -1054,7 +1057,7 @@ console.log('debug items / gloves / snatch / gaze / touch / kiss / rp drain / mp
   assert.ok(list[0].final, '最終段階が先に並ぶ');
   // レベル漏れ癖：レベルが下がるたびに溜まり、欄に出る
   t.combat.hs.level = 200; t.combat.hs.exp = 0;
-  for (let i = 0; i < 6; i++) t.combat.drainHeroExp(500);   // 1 回 10 段（上限）× 6 回 ＝ 60 段
+  for (let i = 0; i < 15; i++) t.combat.drainHeroExp(500);   // 絶頂の外は 1 回 4 段（上限）× 15 回 ＝ 60 段
   assert.ok(p.debuffs.levelLeakHabit.stage >= 1, 'レベル漏れ癖 ' + JSON.stringify(p.debuffs.levelLeakHabit));
   assert.ok(collectDebuffs(p, B).some((d) => d.id === 'levelLeak'));
   assert.ok(t.logs.some((l) => l.kind === 'levelLeakUp'));
@@ -1065,17 +1068,19 @@ console.log('debuff panel stages: ok');
 {
   const t = setup([['kitten', 6, 5], ['mikuGirl', 6, 4], ['pinkFox', 6, 6]]);
   t.hero.dir = { dx: 1, dy: 0 };
-  const tiles = t.combat.attackTiles(1, 0, 'sword').map((x) => `${x.tx - t.hero.tx},${x.ty - t.hero.ty}`).sort();
+  const tiles = t.combat.attackTiles(1, 0).map((x) => `${x.tx - t.hero.tx},${x.ty - t.hero.ty}`).sort();
   assert.deepEqual(tiles, ['1,-1', '1,0', '1,1'].sort(), '剣は正面と斜め前の 3 マス');
-  assert.equal(t.combat.attackTiles(1, 1, 'sword').length, 3);
-  assert.equal(t.combat.attackTiles(1, 0, 'fist').length, 1);
+  assert.equal(t.combat.attackTiles(1, 1).length, 3);
+  t.combat.hs.weapon = 'fist';
+  assert.equal(t.combat.attackTiles(1, 0).length, 1);
+  t.combat.hs.weapon = 'sword';
   if (t.enemies.every((e) => Math.abs(e.tx - t.hero.tx) <= 1 && Math.abs(e.ty - t.hero.ty) <= 1)) {
     const hp0 = t.enemies.map((e) => e.hp);
     t.combat.hs.weapon = 'sword';
     withRandom(0.99, () => t.combat.heroAttackDir(Math.sign(t.enemies[0].tx - t.hero.tx), 0));
     assert.ok(t.enemies.filter((e, i) => e.hp < hp0[i]).length >= 2, '3 マスまとめて斬る');
   }
-  // 連撃：拳は 50%。触れてしまったら止まる
+  // 連撃：拳は 50%。拳は、触れてしまっても止まらない
   assert.equal(B.weapons.sword.comboRate, 0.10);
   assert.equal(B.weapons.fist.comboRate, 0.50);
   const c = setup([['kitten', 6, 5], ['mikuGirl', 9, 9]]);
@@ -1083,7 +1088,7 @@ console.log('debuff panel stages: ok');
   const dx = Math.sign(c.enemies[0].tx - c.hero.tx), dy = Math.sign(c.enemies[0].ty - c.hero.ty);
   c.enemies[0].hp = c.enemies[0].maxHp = 99999;
   let r = withRandom(0.4, () => c.combat.heroAttackDir(dx, dy));   // 0.4 < 触れる確率? → 触れたら連撃なし
-  if (c.combat.touchedOnAttack) assert.equal(r.combo, false, '触れたら連撃は止まる');
+  if (c.combat.touchedOnAttack) assert.ok(r.hits > 0, '拳は、触れても連撃の判定は続く');
   r = withRandom(0.45, () => { const m = Math.random; return c.combat.heroAttackDir(dx, dy); });
   // 選択肢：説明と、わざと当たる
   const ch = setup([['mikuGirl', 9, 5]]);
@@ -1729,7 +1734,12 @@ const { ENEMIES_BY_ID: ENEMIES_BY_ID_T } = await import('../src/data/enemies.js'
   t.combat.hs.mp = 1;
   t.combat.addDensity(100);
   const b = t.combat.drainHeroExp(1).lost;
-  assert.ok(b >= a * 1.9, `濃さ 100 で、吸われる経験値 ×2（${a} → ${b}）`);
+  assert.equal(b, a, '濃さは、ふだんのドレインには掛からない');
+  t.combat.openClimaxPool();          // 絶頂した瞬間の濃さを溜めに
+  t.combat.climax.phase = 'climax';   // 絶頂の最中だけ、濃さの分だけ多く吸われる
+  const c3 = t.combat.drainHeroExp(1).lost;
+  t.combat.climax.phase = 'none';
+  assert.ok(c3 >= a * 1.9, `絶頂のとき、濃さ 100 で ×2（${a} → ${c3}）`);
   // 絶頂で搾り出される
   t.combat.densityClimaxSpend();
   assert.ok(t.combat.expDensity() < 100 * 0.5, '絶頂で、ほとんど搾り出される');

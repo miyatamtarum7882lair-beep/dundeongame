@@ -24,7 +24,10 @@ import { buildSoftnessList, softHearts } from '../battle/softness.js';
 import { softHeartsEl } from './softHearts.js';
 import { FALL_BLESSINGS, FALL_EXCHANGE, exchangeText, doExchange, fallLevel, fallRpMul, fallCosts } from '../data/fallBlessings.js';
 import { CORRUPTION, corruptionState, corruptionBreakdown } from '../data/corruption.js';
-import { comboRateFor, maxRateFor, touchChanceAdd, expGainMul, drainTakenMul, densityGainMul, resistBonus, killHealRate, magicOf, mainWeaponOf, gloveOf, weaponLabel } from '../battle/heroBonus.js';
+import { comboRateFor, comboMaxFor, touchChanceAdd, expGainMul, drainTakenMul, densityGainMul, resistBonus, killHealRate, magicOf, weaponLabel, attackBreakdown, heroWeapon, weaponRange, staffMpCost, relicEff, floorHpMul } from '../battle/heroBonus.js';
+import { WEAPON_INFO } from '../data/weapons.js';
+import { RELICS, relicsOf } from '../data/relics.js';
+import { stageDungeon } from '../data/stages.js';
 import { RUN_SKILLS, runSkillDesc } from '../data/runSkills.js';
 import { stageOf } from '../data/stages.js';
 import { expNeeded } from '../battle/damage.js';
@@ -161,34 +164,55 @@ export function openGameMenu(o) {
     row('経験値', `${hs.exp} / ${expNeeded(hs.level, B)}（次のレベルまで ${Math.max(0, expNeeded(hs.level, B) - hs.exp)}）`);
     row('HP', `${hs.hp} / ${hs.maxHp}（絶頂のときだけ減る）`);
     row('MP', `${hs.mp} / ${hs.maxMp}${hs.tempMaxMp ? `（この冒険だけ +${hs.tempMaxMp}）` : ''}`);
-    row('経験値の濃さ', `${Math.round(run.expDensity ?? 0)}（吸われる経験値 ×${(o.densityExpMul ? o.densityExpMul() : 1).toFixed(2)}）`, '#ff9fd0');
-    row('いまの武器', hs.weapon === 'fist' ? (gloveOf(save) ? `拳（${weaponLabel(gloveOf(save), B)}）` : '拳') : weaponLabel(mainWeaponOf(save), B));
+    row('経験値の濃さ', `${Math.round(run.expDensity ?? 0)}（絶頂で吸われる経験値 ×${(o.densityExpMul ? o.densityExpMul() : 1).toFixed(2)}）`, '#ff9fd0');
+    row('武器', weaponLabel(save, B));
     row('ステージ', `ステージ${stageOf(run.stageId).no} ${stageOf(run.stageId).name}　${run.floor}階`);
     row('倒した敵', `${run.kills ?? 0} 体（${B.runSkills.everyKills} 体ごとに技能を選べる）`);
     row('所持金', `${run.gold} G`, '#ffd36b');
     row('雪辱ポイント', `${p.rp ?? 0}`, '#9fe3ff');
     cols.append(hero);
 
-    // 攻撃：1回の攻撃で、敵の最大HPのどれだけを削るか（レベル差は見ない。装備・技能で上がる）
-    const atk = card('攻撃（敵の最大HPに対する割合）');
-    atk.append(el('div', `武器の割合の ${pc(B.weapons.rollMin)}〜100%。レベル差は関係ない。拾った武器（+）・グローブ・技能で上がる。拳でチャームポイントに触れてしまうと、ダメージは無い`, { fontSize: '12px', color: '#cbbbd0', marginBottom: '8px' }));
-    const arow = rowGrid(atk);
+    // 攻撃力：1 回の攻撃で入る量（この rollMin〜100%）。敵の HP は 100 ×（1 + 増え幅 ×（階 − 1））
+    const wid = heroWeapon(save);
+    const winfo = WEAPON_INFO[wid];
+    const bd = attackBreakdown(save, B);
     const gearMul = o.attackMul ? o.attackMul() : 1;
-    const mw = mainWeaponOf(save);
-    const gl = gloveOf(save);
-    const reach = { sword: '正面と斜め前の 3 マス', axe: 'まわり 8 マスすべて', spear: '剣の 3 マス ＋ 正面 2 マス先' };
-    for (const w of ['sword', 'fist']) {
-      const name = w === 'sword' ? weaponLabel(mw, B) : (gl ? `拳（${weaponLabel(gl, B)}）` : '拳');
-      arow(`${name}の攻撃割合`, pc(maxRateFor(save, B, w)), w === hs.weapon ? '#ffe066' : '#fff');
-      arow(`${name}の連撃率`, pc(comboRateFor(save, B, w)));
-    }
-    arow(`${weaponLabel(mw, B)}の届く範囲`, reach[mw.id] ?? reach.sword);
-    arow('拳の届く範囲', '正面の 1 マス');
-    arow('拳で触れてしまう確率', `${pc(Math.max(0, B.weapons.fist.touchChance + touchChanceAdd(save, B)))}（敵の柔らかさで、さらに上がる。触れるとダメージ無し）`);
-    if (gearMul !== 1) arow('装備による攻撃の倍率', `×${gearMul.toFixed(2)}`);
+    const dcfg = stageDungeon(B, run.stageId);
+    const enemyHp = Math.round(B.enemy.hpBase * floorHpMul(dcfg, run.floor));
+    const atk = card(`攻撃（${weaponLabel(save, B)}）`);
+    atk.append(el('div', `1 回の攻撃で、攻撃力の ${pc(B.weapons.rollMin)}〜100% が入る（レベル差は関係ない）。この階の敵の HP は ${enemyHp}（1 階ごとに +${pc(dcfg.hpPerFloor ?? 0.2)}）。敵の頭上の「あと◯発」が、倒すまでの目安`, { fontSize: '12px', color: '#cbbbd0', marginBottom: '8px' }));
+    const arow = rowGrid(atk);
+    const total = bd.total * gearMul;
+    const parts = [`武器 ${bd.base}`];
+    if (bd.plus) parts.push(`砥石 +${bd.plus}`);
+    let formula = parts.join(' ');
+    if (bd.skill !== 1) formula += ` × 技能 ${bd.skill.toFixed(2)}`;
+    if (bd.relic !== 1) formula += ` × 装身具 ${bd.relic.toFixed(2)}`;
+    if (gearMul !== 1) formula += ` × 装備 ${gearMul.toFixed(2)}`;
+    arow('攻撃力', `${Math.round(total)}（${formula}）`, '#ffe066');
+    arow('この階の敵を倒すまで', `約 ${Math.max(1, Math.ceil(enemyHp / (total * (1 + B.weapons.rollMin) / 2)))} 発（硬い子・エリートは、もっと）`);
+    arow('届く範囲', winfo.reach);
+    arow('特徴', winfo.trait);
+    if (wid === 'bow' || wid === 'staff') arow('射程', `${weaponRange(save, B)} マス`);
+    if (wid === 'staff') arow('1 発の MP', `${staffMpCost(save, B)}`);
+    arow('連撃率', `${pc(comboRateFor(save, B))}（続けて最大 ${comboMaxFor(save, B)} 回）`);
+    if (wid === 'fist') arow('触れてしまう確率', `${pc(Math.max(0, B.weapons.fist.touchChance + touchChanceAdd(save, B)))}（敵の柔らかさで、さらに上がる。触れるとダメージ無し。連撃は止まらない）`);
+    const rel = relicEff(save);
+    if (rel.touchAny > 0) arow('触れてしまう確率（呪い）', pc(rel.touchAny), '#ff9fd0');
     const mg = magicOf(save, B);
-    arow('魔法の矢', mg ? `敵の最大HPの ${pc(mg.rate)}・射程 ${mg.range} マス・${mg.cooldown} ターンに 1 回${mg.wait ? `（あと ${mg.wait}）` : '（撃てる）'}` : 'まだ使えない', mg ? '#9fe3ff' : '#887');
+    if (mg) arow('魔法の矢', `攻撃力 ${Math.round(mg.rate * B.enemy.hpBase)}・射程 ${mg.range} マス・${mg.cooldown} ターンに 1 回${mg.wait ? `（あと ${mg.wait}）` : '（撃てる）'}`, '#9fe3ff');
     cols.append(atk);
+
+    // 装身具（呪いを含む）
+    const relCard = card('装身具');
+    const rl = relicsOf(run);
+    if (!rl.length) relCard.append(el('div', 'まだ何も着けていない（床に落ちていることがある。呪われていると外せない）', { color: '#cbbbd0' }));
+    for (const r of rl) {
+      const d = RELICS[r.id];
+      relCard.append(el('div', `${d.icon} ${d.name}${d.cursed ? '（呪い）' : ''}`, { fontWeight: 'bold', color: d.cursed ? '#ff9fd0' : '#d9a6ff', marginTop: '4px' }),
+        el('div', d.cursed ? `${d.desc}。代償：${d.cost}` : d.desc, { fontSize: '12px', color: '#cbbbd0' }));
+    }
+    cols.append(relCard);
 
     // 守り・そのほかの補正
     const def = card('守り・そのほか');
@@ -736,6 +760,7 @@ export function openGameMenu(o) {
     const list = card('強化');
     const msg = el('div', '', { color: PINK, minHeight: '1.2em' });
     for (const [id, up] of Object.entries(BASE_UPGRADES)) {
+      if (up.when && !up.when(p)) continue;   // 武器を開放するまで、その武器の熟練は出ない
       const lv = p.baseUpgrades[id] ?? 0;
       const maxed = lv >= up.max;
       const cost = up.cost(lv);

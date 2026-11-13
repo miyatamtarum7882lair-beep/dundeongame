@@ -53,7 +53,8 @@ const TIER_STYLE = {
 };
 
 // view.overlays は DungeonView.draw が作る（各敵の足元の画面座標）
-export function drawEnemyLabels(g, view, persistent, B, time = 0) {
+// hitsOf(u)：その子を倒すまでの、いまの武器での目安の回数（頭上に「あと◯発」）
+export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null) {
   g.save();
   g.textAlign = 'left';
   g.textBaseline = 'alphabetic';
@@ -91,6 +92,19 @@ export function drawEnemyLabels(g, view, persistent, B, time = 0) {
     g.fillRect(bx - 1, by - 1, bw + 2, 7);
     g.fillStyle = '#ff6b8a';
     g.fillRect(bx, by, bw * clamp01(u.hp / u.maxHp), 5);
+    // あと何発で倒れるか（いまの武器の平均のダメージで）
+    const hits = hitsOf ? hitsOf(u) : null;
+    if (hits > 0) {
+      g.save();
+      g.font = `bold 11px ${B.ui.fontFamily}`;
+      g.textBaseline = 'middle';
+      const t = `あと${hits}発`;
+      g.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+      g.strokeText(t, bx + bw + 4, by + 3);
+      g.fillStyle = hits <= 1 ? '#ffe066' : '#ffffff';
+      g.fillText(t, bx + bw + 4, by + 3);
+      g.restore();
+    }
     const xpProgress = clamp01(u.exp / enemyExpNeeded(u.level, B));
     g.fillStyle = 'rgba(0, 0, 0, 0.85)';
     g.fillRect(bx, by + 7, bw, u.advancedSkill && !u.advancedSkillUnlocked ? 8 : 4);

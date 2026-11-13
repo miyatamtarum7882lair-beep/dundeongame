@@ -1,7 +1,6 @@
 // File: src/battle/combatShared.js
 // Combat のメソッド群で共有する台詞・小さな関数。
 
-export const WEAPON_NAMES = { sword: '剣', fist: '拳' };
 export const SO_CRIT = (B) => B.critical.showOffMul;
 
 // 絶頂のあと、余韻の中で

@@ -19,8 +19,102 @@ export const INTENT_STYLE = {
   idle: { label: '様子見', color: '#b9a8c4', heart: false },
   move: { label: '接近', color: '#b9a8c4', heart: false },
   npcHunt: { label: '冒険者を狙う', color: '#9fe3ff', heart: false },
-  npcDrain: { label: '冒険者を吸う', color: '#ff9fd0', heart: true }
+  npcDrain: { label: '冒険者を吸う', color: '#ff9fd0', heart: true },
+  // 新しい予告（battle/combatIntents.js）
+  pincer: { label: '挟み撃ち', color: '#ff4fa3', heart: true },
+  cover: { label: 'かばう', color: '#9fe3ff', heart: false },
+  chargeUp: { label: '溜め', color: '#ffb020', heart: true },
+  callAllies: { label: '仲間を呼ぶ', color: '#ffd36b', heart: false },
+  primp: { label: 'おめかし', color: '#ff9fd0', heart: false },
+  snatch: { label: 'ポーチを狙っている', color: '#9fe3ff', heart: false },
+  flee: { label: '逃げようとしている', color: '#c9b8ff', heart: false }
 };
+
+// 床に出す予告：突進の通り道（矢印）・範囲技の届くマス・挟み撃ちのマス
+function drawGroundTelegraphs(g, view, B, time) {
+  const T = B.tile.size;
+  const at = (o, u, t) => ({ x: o.x + (t.x - u.tx) * T, y: o.y + (t.y - u.ty) * T - T * 0.5 });
+  const beat = 0.5 + 0.5 * Math.sin(time * 5);
+  g.save();
+  for (const o of view.overlays) {
+    const u = o.unit;
+    if (u.hp <= 0) continue;
+    const tg = u.telegraph;
+    if (tg?.kind === 'path') {
+      // 突進の通り道：マスを淡く塗り、矢印が流れる
+      const n = tg.tiles.length;
+      tg.tiles.forEach((t, i) => {
+        const p = at(o, u, t);
+        g.globalAlpha = 0.22 + 0.12 * beat;
+        g.fillStyle = '#ff7a3c';
+        g.fillRect(p.x - T / 2 + 3, p.y - T / 2 + 3, T - 6, T - 6);
+        const prev = i === 0 ? { x: u.tx, y: u.ty } : tg.tiles[i - 1];
+        const dx = t.x - prev.x;
+        const dy = t.y - prev.y;
+        const flow = ((time * 1.6 - i / n) % 1 + 1) % 1;
+        g.globalAlpha = 0.5 + 0.5 * flow;
+        g.save();
+        g.translate(p.x, p.y);
+        g.rotate(Math.atan2(dy, dx));
+        g.strokeStyle = '#ffd0b0';
+        g.lineWidth = 5;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(-10, -12);
+        g.lineTo(6, 0);
+        g.lineTo(-10, 12);
+        g.stroke();
+        g.restore();
+      });
+    } else if (tg?.kind === 'area') {
+      // 範囲技：届くマスを塗る（縁取り）
+      for (const t of tg.tiles) {
+        const p = at(o, u, t);
+        g.globalAlpha = 0.16 + 0.12 * beat;
+        g.fillStyle = '#ff4fa3';
+        g.fillRect(p.x - T / 2 + 2, p.y - T / 2 + 2, T - 4, T - 4);
+        g.globalAlpha = 0.55;
+        g.strokeStyle = '#ff9fd0';
+        g.lineWidth = 2;
+        g.strokeRect(p.x - T / 2 + 2, p.y - T / 2 + 2, T - 4, T - 4);
+      }
+    }
+    const it = u.intent;
+    if (it?.kind === 'pincer' && it.tile) {
+      // 挟み撃ち：入ってくるマス（主人公の両側）
+      const p = at(o, u, it.tile);
+      g.globalAlpha = 0.3 + 0.2 * beat;
+      g.fillStyle = '#ff4fa3';
+      g.fillRect(p.x - T / 2 + 4, p.y - T / 2 + 4, T - 8, T - 8);
+      g.globalAlpha = 0.95;
+      g.font = `900 ${Math.round(T * 0.42)}px ${B.ui.fontFamily}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineWidth = 4;
+      g.strokeStyle = 'rgba(40, 0, 30, 0.9)';
+      g.strokeText('挟', p.x, p.y);
+      g.fillStyle = '#ffd6ec';
+      g.fillText('挟', p.x, p.y);
+    }
+    if (it?.kind === 'cover') {
+      // かばう：かばっている子と仲間を、青い線で結ぶ
+      const ally = view.overlays.find((x) => x.unit.id === it.allyId);
+      if (ally) {
+        g.globalAlpha = 0.7;
+        g.strokeStyle = '#9fe3ff';
+        g.lineWidth = 3;
+        g.setLineDash([6, 5]);
+        g.lineDashOffset = -time * 18;
+        g.beginPath();
+        g.moveTo(o.x, o.y - 10);
+        g.lineTo(ally.x, ally.y - 10);
+        g.stroke();
+        g.setLineDash([]);
+      }
+    }
+  }
+  g.restore();
+}
 
 // 見せつけ返しの構え（battle/combatCounter.js）：正面から叩こうとすると、手が止まる。背後から・離れてなら来ない
 function drawCounterMarks(g, view, B, time, scale) {
@@ -192,6 +286,7 @@ function heartPath(g, x, y, s) {
  * @param {number} [scale]
  */
 export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
+  drawGroundTelegraphs(g, view, B, time);
   drawCounterMarks(g, view, B, time, scale);
   g.save();
   g.textAlign = 'center';
@@ -203,7 +298,7 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
     if (it.kind === 'move' && B.intent.hideMove) continue;
     const st = INTENT_STYLE[it.kind];
     if (!st) continue;
-    const big = it.kind === 'bind' || it.kind === 'tempt' || it.kind === 'showOff' || it.kind === 'ultimate' || it.kind === 'mockRub' || it.kind === 'finisher' || it.kind === 'backTease' || it.kind === 'combo' || it.kind === 'comboPartner' || it.kind === 'unite';
+    const big = it.kind === 'bind' || it.kind === 'tempt' || it.kind === 'showOff' || it.kind === 'ultimate' || it.kind === 'mockRub' || it.kind === 'finisher' || it.kind === 'backTease' || it.kind === 'combo' || it.kind === 'comboPartner' || it.kind === 'unite' || it.kind === 'pincer' || it.kind === 'chargeUp';
     const pulse = big ? 1 + 0.06 * Math.sin(time * 6 + (o.x % 7)) : 1;
     const k = scale * pulse;
     let sub = nameOf && (it.kind === 'tempt' || it.kind === 'finisher' || it.kind === 'backTease' || it.kind === 'ultimate' || it.kind === 'special' || it.kind === 'ranged' || it.kind === 'bind') ? nameOf(u) : '';
@@ -214,6 +309,14 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
     if (u.sensing) sub = u.sensing === 'pack' ? '♡ 目配せして集まっている' : (sub ? '♡ 焦らしながら ' + sub : '♡ 感じ取って、焦らしている');
     // 受けても果てない技：（焦らし）。果てる技は、そのまま（拘束の予告は変えない）
     if (it.feint) sub = '……？';   // 偽りの予告：様子見のはずが、何か企んでいる（見破る手がかり）
+    if (it.kind === 'chargeUp') sub = `${it.step ? `溜め ${it.step}/${it.of}` : '溜めはじめ'}　叩けば崩せる`;
+    if (it.kind === 'callAllies' || it.kind === 'primp') sub = 'この番に叩けば、止められる';
+    if (it.kind === 'cover') sub = `${it.allyName ?? '仲間'}を、かばう`;
+    if (it.kind === 'pincer') sub = '両側から挟まれる';
+    if (it.kind === 'snatch') sub = '隣に来ると、道具を盗まれる';
+    if (it.kind === 'flee') sub = '逃げきられると、回復される';
+    if (u.telegraph?.kind === 'path') sub = sub ? `${sub}（矢印から外れれば空振り）` : '矢印から外れれば空振り';
+    if (u.telegraph?.kind === 'area') sub = sub ? `${sub}（塗られたマスの外へ）` : '塗られたマスの外へ出れば外れる';
     const base = it.edge ? `${st.label}（焦らし）` : st.label;
     const text = it.pending ? `${base}（構え）` : base;
     if (it.mark) drawLureMark(g, o, u, it, B, time, scale);

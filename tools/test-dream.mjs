@@ -4,7 +4,7 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { resetRun, freshDreamHero } from '../src/core/storage.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { maxRateFor, heroStartLevel } from '../src/battle/heroBonus.js';
+import { attackPower, heroStartLevel } from '../src/battle/heroBonus.js';
 import { RUN_SKILLS_BY_ID } from '../src/data/runSkills.js';
 import { makeFloorPickups, rollWeapon } from '../src/battle/pickups.js';
 
@@ -39,15 +39,15 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = typeof v ==
   assert.equal(save.currentRun.gold, 0);
 }
 
-// 攻撃：レベル差を見ない。剣 35%・拳 55%。拳で触れてしまうと、ダメージは無い
+// 攻撃：レベル差を見ない。攻撃力は剣 35・拳 55（敵の HP は 100 × 階の増え幅）。拳で触れてしまうと、ダメージは無い
 {
   const { exp, c, save } = enter();
   const hero = exp.hero;
   for (const u of exp.units.filter((x) => x.kind === 'enemy')) exp.removeUnit(u);
   const e = exp.spawnEnemy('kitten', hero.tx + 1, hero.ty);
-  e.maxHp = 1000;
+  assert.equal(e.maxHp, B.enemy.hpBase, '1 階の敵の HP は 100');
   const hit = (weapon, level, touchRoll) => {
-    e.hp = 1000;
+    e.hp = e.maxHp = 1000;
     c.hs.weapon = weapon;
     c.hs.level = level;
     withRandom((() => { let i = 0; return () => (i++ === 0 ? touchRoll : 0.999); })(), () => c.heroAttack(e));
@@ -56,26 +56,27 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = typeof v ==
   const a = hit('sword', 1000, 0.999);
   const b = hit('sword', 1, 0.999);
   assert.equal(a, b, 'レベル差は関係ない');
-  assert.ok(Math.abs(a - 1000 * B.weapons.sword.maxRate) <= 2, `剣は 35%（${a}）`);
+  assert.ok(Math.abs(a - B.weapons.sword.attack) <= 1, `剣は 35（${a}）`);
   assert.equal(B.weapons.fist.touchChance, 0.10, '触れてしまう確率は基本 10%');
   const f = withRandom(0.999, () => { e.hp = 1000; c.hs.weapon = 'fist'; c.heroAttack(e); return 1000 - e.hp; });
-  assert.ok(Math.abs(f - 1000 * B.weapons.fist.maxRate) <= 2, `拳は 55%（${f}）`);
+  assert.ok(Math.abs(f - B.weapons.fist.attack) <= 1, `拳は 55（${f}）`);
   const touched = withRandom(0, () => { e.hp = 1000; c.hs.weapon = 'fist'; c.heroAttack(e); return 1000 - e.hp; });
   assert.equal(touched, 0, 'チャームポイントに触れたら、ダメージは無い');
-  // グローブ：拳が強くなる。武器の + で上がる
-  const f0 = maxRateFor(save, B, 'fist');
-  save.currentRun.hero.glove = { id: 'glove', plus: 1 };
-  assert.ok(maxRateFor(save, B, 'fist') > f0);
-  save.currentRun.hero.mainWeapon = { id: 'sword', plus: 2 };
-  assert.ok(Math.abs(maxRateFor(save, B, 'sword') - (B.weapons.sword.maxRate + 2 * B.weapons.plusRate)) < 1e-9);
-  // 斧はまわり 8 マス、槍は剣の 3 マス＋正面 2 マス先
-  save.currentRun.hero.mainWeapon = { id: 'axe', plus: 0 };
-  assert.equal(c.attackTiles(1, 0, 'sword').length, 8);
-  save.currentRun.hero.mainWeapon = { id: 'spear', plus: 0 };
-  const sp = c.attackTiles(1, 0, 'sword');
+  // 砥石の + で、攻撃力が上がる
+  save.currentRun.hero.weapon = 'sword';
+  const s0 = attackPower(save, B);
+  save.currentRun.hero.weaponPlus = 2;
+  assert.equal(attackPower(save, B), s0 + 2 * B.weapons.plusAttack);
+  save.currentRun.hero.weaponPlus = 0;
+  // 届く範囲：剣 3 マス・槍は 3 マス＋正面 2 マス先・拳 1 マス
+  assert.equal(c.attackTiles(1, 0).length, 3);
+  save.currentRun.hero.weapon = 'spear';
+  const sp = c.attackTiles(1, 0);
   assert.equal(sp.length, 4);
   assert.ok(sp.some((t) => t.tx === hero.tx + 2 && t.ty === hero.ty), '正面 2 マス先');
-  assert.equal(c.attackTiles(1, 0, 'fist').length, 1);
+  save.currentRun.hero.weapon = 'fist';
+  assert.equal(c.attackTiles(1, 0).length, 1);
+  save.currentRun.hero.weapon = 'sword';
 }
 
 // 床のお金：拾うと所持金。終わったら雪辱ポイントに換わる
@@ -96,31 +97,27 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = typeof v ==
   assert.equal(B.economy.killGold.base, 0);
 }
 
-// 床の装備：調べると、装備するか選べる（武器は、外した物が足元に残る）
+// 床の物：砥石（いまの武器 +）・部位の装備
 {
   const { exp, save } = enter();
   const hero = exp.hero;
   const seen = [];
   exp.on('pickupEquip', (p) => seen.push(p));
-  const pk = { x: hero.tx, y: hero.ty, kind: 'weapon', item: { id: 'axe', plus: 1 } };
+  const pk = { x: hero.tx, y: hero.ty, kind: 'weapon', item: { id: 'whetstone', plus: 2 } };
   exp.pickups.push(pk);
   exp.checkPickup(hero.tx, hero.ty);
   assert.equal(seen[0], pk, '調べる画面が出る');
   exp.resolvePickup(pk, 'equip');
-  assert.deepEqual(save.currentRun.hero.mainWeapon, { id: 'axe', plus: 1 });
-  assert.ok(!exp.pickups.includes(pk), '素の剣は残さない');
-  const pk2 = { x: hero.tx, y: hero.ty, kind: 'weapon', item: { id: 'spear', plus: 0 } };
-  exp.pickups.push(pk2);
-  exp.resolvePickup(pk2, 'equip');
-  assert.equal(pk2.item.id, 'axe', '外した斧は足元に');
+  assert.equal(save.currentRun.hero.weaponPlus, 2, '砥石で +2');
+  assert.ok(!exp.pickups.includes(pk), '使った砥石は消える');
   const g = { x: hero.tx, y: hero.ty, kind: 'gear', item: { kind: 'gear', id: 'ironPlate', slot: 'bust', name: '鉄の胸当て', resist: 8, dur: 24, maxDur: 24 } };
   exp.pickups.push(g);
   exp.resolvePickup(g, 'equip');
   assert.equal(save.persistent.equipment.slots.bust.id, 'ironPlate');
   for (let i = 0; i < 50; i++) {
     const w = rollWeapon(B);
-    assert.ok(['axe', 'spear', 'glove', 'sword'].includes(w.id));
-    if (w.id === 'sword') assert.ok(w.plus >= 1, '剣は +1 以上だけ');
+    assert.equal(w.id, 'whetstone');
+    assert.ok(w.plus >= 1, '砥石は +1 以上');
   }
   const many = Array.from({ length: 40 }, () => makeFloorPickups(exp, { start: { x: hero.tx, y: hero.ty } }, 3, B)).flat();
   assert.ok(many.some((p) => p.kind !== 'gold'), 'ときどき装備も');

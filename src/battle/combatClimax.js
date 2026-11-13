@@ -5,6 +5,7 @@ import { SKILL_DEFS } from '../data/skills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { expNeeded } from './damage.js';
 import { stackedFallInfo } from './stackedFall.js';
+import { relicEff } from './heroBonus.js';
 import { ClimaxController } from './climaxController.js';
 import { loseHeroExp } from './expDrain.js';
 import { sceneLineFor, climaxVoiceFor } from '../data/enemyDialogue.js';
@@ -17,15 +18,28 @@ import { corruptionState } from '../data/corruption.js';
 import { SO_CRIT, ENCORE_AFTER, ENCORE_INVITE, SHOW_OFF_LINES } from './combatShared.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 
+/** 経験値ドレインが主体の技か（経験値を吸う割合が、MP を吸う割合より多い） */
+export function expFocusOf(nums) {
+  const exp = nums?.expRate ?? 0;
+  return exp >= 0.04 && exp >= (nums?.mpRate ?? 0);
+}
+
 export const climaxMethods = {
   // 主人公のEXPを失う。足りなければレベルが下がる
   // quiet：音を鳴らさない（見とれている間の、じわじわとした吸い取り）
   //   pulseSec：パルスの間隔（拘束のリズム・技で果てるシーン）。間隔が長いほど、1 回で失える段数が多い
-  drainHeroExp(rate, { quiet = false, pulseSec = null } = {}) {
+  // focus：経験値ドレインが主体の技（絶頂の外でも上限が高く、大きな文字のポップアップが出る）
+  drainHeroExp(rate, { quiet = false, pulseSec = null, focus = false } = {}) {
     const { B, hs } = this;
-    rate *= this.conditions.mult('expTaken');
-    rate *= this.tuning().drainMul;
-    rate *= this.densityExpMul();   // 経験値の濃さ（上限なし）   // 強さの設定：吸われる量   // 弱点看破などで、経験値が吸われやすくなる
+    const climaxing = this.climax.isClimax() || Boolean(this.bound?.squeeze);
+    rate *= this.conditions.mult('expTaken');   // 弱点看破などで、経験値が吸われやすくなる
+    rate *= this.tuning().drainMul;              // 強さの設定：吸われる量
+    // 経験値の濃さは、絶頂のときだけ。絶頂の間は、絶頂した瞬間の倍率（溜め）で吸われ、吸われるたびに濃さを使う
+    if (climaxing) {
+      rate *= this.climaxPool?.mul ?? this.densityExpMul();
+      this.useClimaxPool();
+    }
+    this.drainBig = Boolean(focus || climaxing);   // ポップアップの、いちばん大きな文字を出してよいか
     rate *= 1 + B.habit.levelLeakExpPerStage * (this.p.debuffs.levelLeakHabit?.stage ?? 0);   // レベル漏れ癖
     // 吸われる量は基礎値から。重なる堕落が深いほど、一度に大きく（レベルによる換算はしない）
     const scale = this.stackedFallMul();
@@ -33,8 +47,9 @@ export const climaxMethods = {
     // 1 回のパルスで失うのは、レベル drainPulseMaxLevels 段ぶんまで。間隔のあるパルスは、間隔に応じて（尻の重い責めは多く、バキュームキスは少なく）
     const [minLv, maxLvCap] = B.battle.drainPulseLevelsRange ?? [1, Infinity];
     let maxLv = pulseSec ? Math.max(minLv, Math.min(maxLvCap, Math.round(B.battle.drainPulseMaxLevels * pulseSec / B.battle.drainPulseRefSec))) : B.battle.drainPulseMaxLevels;
-    // 絶頂の最中は、たくさん吸われる（上限を大きく。拘束の絶頂も、技で果てるシーンも）
-    if (this.climax.isClimax()) maxLv = Math.min(B.battle.drainPulseClimaxMax ?? 60, Math.round(maxLv * (B.battle.drainPulseClimaxMul ?? 1)));
+    // 絶頂の最中は、たくさん吸われる（上限を大きく。拘束の絶頂も、技で果てるシーンも）。経験値ドレインが主体の技も、上限が高い
+    if (climaxing) maxLv = Math.min(B.battle.drainPulseClimaxMax ?? 60, Math.round(maxLv * (B.battle.drainPulseClimaxMul ?? 1)));
+    else if (focus) maxLv = Math.round(maxLv * (B.battle.drainPulseFocusMul ?? 1));
     if (maxLv > 0) {
       let cap = hs.exp;
       for (let k = 1; k <= maxLv && hs.level - k >= 1; k++) cap += expNeeded(hs.level - k, B) - 1;
@@ -62,7 +77,9 @@ export const climaxMethods = {
         const g = Math.floor(this.joyCarry);
         if (g > 0) { this.joyCarry -= g; this.save.currentRun.gold = (this.save.currentRun.gold ?? 0) + g; }
       }
-      this.emit('heroExpDrained', { amount: res.lost, levelsLost: res.levelsLost, level: hs.level, soft: this.drainSoft ?? null, quiet });
+      // 吸っている部位（音を変える）：技・拘束の部位。その子のシーンなら、その技の部位
+      const attr = this.drainAttr ?? this.solo?.attr ?? this.bound?.binders?.[0]?.attr ?? null;
+      this.emit('heroExpDrained', { amount: res.lost, levelsLost: res.levelsLost, level: hs.level, soft: this.drainSoft ?? null, quiet, attr });
       // レベル1・経験値0まで吸い尽くされた：吸った子（gainDrainExperience）が分かったところで強制敗北
       if (hs.level <= 1 && hs.exp <= 0 && !this.defeated) this.exhausted = true;
     }
@@ -120,7 +137,7 @@ export const climaxMethods = {
     if (this.sfKey === key) return this.sfMul ?? 1;
     this.sfKey = key;
     const info = stackedFallInfo(this.p, this.B);
-    this.sfMul = info.mul;
+    this.sfMul = info.mul * relicEff(this.save).debuffMul;   // 呪い「堕落の烙印」
     this.p.debuffs.stackedFall ??= { stage: 0 };
     const prev = this.p.debuffs.stackedFall.stage ?? 0;
     this.p.debuffs.stackedFall.stage = info.stage;
@@ -171,6 +188,7 @@ export const climaxMethods = {
 
   // ClimaxController のイベントに対する、戦闘側の演出
   onClimaxEvent(name, payload = {}) {
+    if (name === 'climaxStart') this.openClimaxPool();   // 絶頂した瞬間の濃さを、溜めにする（いちばん先に）
     if (name === 'climaxEnd') {
       this.save.currentRun.afterglowTurns = payload.afterglowTurns ?? 0;
       this.densityClimaxSpend();   // 濃くなった分は、ほとんど搾り出された
@@ -294,7 +312,8 @@ export const climaxMethods = {
     if (this.solo) {
       // その子のシーン：一枚絵の上に（連携技なら、二人で分けて）
       for (const { unit } of binders) this.emit('soloDrainPopup', { unit, amount: Math.round(res.lost / n), delay: 0.35 });
-    } else this.fx({ type: 'damage', delay: 0.35, x: hb.x, y: hy - 70, text: `EXP -${res.lost}`, style: 'exp', big: true });
+      this.emit('soloPulse', { progress: 0, lost: res.lost * 2, levelsLost: res.levelsLost });   // 絶頂の瞬間：チャームポイントへ、どっと吸い込まれる
+    } else this.fx({ type: 'damage', delay: 0.35, x: hb.x, y: hy - 70, text: `EXP -${res.lost}`, style: 'exp', big: true });   // 絶頂の吸い上げは大きく
     this.emit('se', { id: 'expDrained', delay: 0.2, gain: 1.3 });
     this.emit('se', { id: 'levelDown', delay: 0.55, gain: res.levelsLost > 0 ? 1 : 0.5 });
     this.emit('log', 'climaxStartDrain', { amount: res.lost });

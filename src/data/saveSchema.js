@@ -1,8 +1,9 @@
 // File: src/data/saveSchema.js
 import { ENEMIES } from './enemies.js';
 import { RACE_ABILITIES, isAbilityAvailable } from './raceAbilities.js';
+import { selectedWeapon } from './weapons.js';
 
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 
 const defaultRaceAbilities = Object.fromEntries(ENEMIES.map((enemy) => [
   enemy.id,
@@ -100,6 +101,7 @@ export const saveSchema = {
     stolenItems: [],   // v14 盗まれたアイテム { id, raceId }（行商ちゃんの店で買い戻せる）
     tributes: {},      // v14 種族ID → 貢いだお金の累計
     baseUpgrades: {},  // v14 拠点の強化 id → 段階
+    selectedWeapon: 'sword',   // v15 次の冒険に持っていく武器（data/weapons.js。剣のほかは拠点の強化で開放）
     tacticWeights: {
       whisper: 1.0, tradeOffer: 1.0, pickpocket: 1.0,
       decoy: 1.0, scentField: 1.0, hostageTalk: 1.0, charmAlly: 1.0
@@ -131,8 +133,10 @@ export const saveSchema = {
     floorMarkRp: 0,         // 必殺技の印の床：帰りにもらえる雪辱ポイント
     expDensity: 0,          // 経験値の濃さ（上限なし。MP が少ないときに技を受けると濃くなる）
     defeatHistory: [],
-    // weapon：いま使っている方（'sword' = 持っている武器 / 'fist'）。mainWeapon：剣・斧・槍（+つき）。glove：拳に着けるグローブ
-    hero: { hp: 100, maxHp: 100, mp: 800, maxMp: 800, level: 1, hpLevel: 1, exp: 0, regretStacks: 0, weapon: 'sword', mainWeapon: { id: 'sword', plus: 0 }, glove: null },
+    // weapon：持っていった武器（sword / fist / spear / bow / staff。冒険の中では持ち替えない）。weaponPlus：砥石で上げた +
+    hero: { hp: 100, maxHp: 100, mp: 800, maxMp: 800, level: 1, hpLevel: 1, exp: 0, regretStacks: 0, weapon: 'sword', weaponPlus: 0 },
+    relics: [],             // v15 着けている装身具（data/relics.js。呪いを含む）{ id }
+    pursuer: null,          // v15 前の階でいちばん吸った子（次の階で追ってくる）
     allies: {
       mage: { status: 'ACTIVE', hp: 120, mp: 150, charmGauge: 0 },
       priest: { status: 'ACTIVE', hp: 120, mp: 150, charmGauge: 0, turnCounter: 0 }
@@ -163,5 +167,7 @@ export function newRunHero(persistent, levelUp, startLevel = 1) {
   hero.maxMp = Math.max(0, hero.maxMp + (level - 1) * levelUp.mp + (d.maxMpBonus ?? 0));   // 拠点の強化（魔力の器・体力の器）は economy.applyBaseStats で足す
   hero.hp = hero.maxHp;
   hero.mp = hero.maxMp;
+  hero.weapon = selectedWeapon(persistent);   // 拠点で選んだ武器（開放されていなければ剣）
+  hero.weaponPlus = 0;
   return hero;
 }

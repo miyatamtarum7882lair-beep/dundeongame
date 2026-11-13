@@ -323,7 +323,7 @@ export const comboMethods = {
     hs.mp -= mpLoss;
     const res = this.drainHeroExp(C.chantExpRate * mul * scale);
     if (mpLoss > 0) this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: hy - 20, text: `MP -${mpLoss}`, style: 'mp', big: true });
-    if (res.lost > 0) this.fx({ type: 'damage', delay: 0.3, x: hb.x, y: hy - 50, text: `EXP -${res.lost}`, style: 'exp', big: true });
+    if (res.lost > 0) this.fx({ type: 'damage', delay: 0.3, x: hb.x, y: hy - 50, text: `EXP -${res.lost}`, style: 'exp', big: false });
     for (const u of [a, b]) this.gainDrainExperience(u, (mpLoss + res.units) / 2);
   }
 };

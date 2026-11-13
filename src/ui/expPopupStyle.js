@@ -30,11 +30,12 @@ const hex = (rgb) => `#${rgb.map((v) => v.toString(16).padStart(2, '0')).join(''
  * @returns {{ t, size, color, glow, outline, hearts, life, rise }}
  */
 // ref × maxRatio で最大、その lowRatio 倍以下で最小。そのあいだは対数で伸びる（少量どうしの差も、多量どうしの差も見える）
-export function expPopupStyle(amount, ref, { minPx = 18, maxPx = 56, maxRatio = 1, lowRatio = 0.01 } = {}) {
+// tMax：大きさの上限（経験値ドレインが主体の技・絶頂のほかは、いちばん大きな文字まで行かない）
+export function expPopupStyle(amount, ref, { minPx = 18, maxPx = 56, maxRatio = 1, lowRatio = 0.01, tMax = 1 } = {}) {
   const hi = Math.max(1, ref * maxRatio);
   const lo = Math.max(0.5, hi * lowRatio);
   const a = Math.max(0, amount);
-  const t = a <= lo ? 0 : Math.min(1, Math.log(a / lo) / Math.log(hi / lo));
+  const t = a <= lo ? 0 : Math.min(tMax, 1, Math.log(a / lo) / Math.log(hi / lo));
   const rgb = mixStops(t);
   return {
     t,

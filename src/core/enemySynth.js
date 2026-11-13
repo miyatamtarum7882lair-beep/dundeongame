@@ -8,6 +8,27 @@ function insultGiggleLite(rig, start) {
   for (let i = 0; i < 3; i++) tone(rig, { type: 'triangle', f0: 1319 + (i % 2) * 196, start: start + i * 0.07, dur: 0.05, gain: 0.05 });
 }
 
+// 吸われる音を、チャームポイントの部位ごとに少し変える（expSquish・expDrained）
+//   pitch・len：高さと長さの倍率／extra：その部位だけの音／chimes：吸われたときの鈴の音
+const SQUISH_BY_ATTR = {
+  // 口：ちゅうっと吸い上げる、湿った吸引音（上がっていく）
+  mouth: { pitch: 1.15, len: 0.9, chimes: [2093, 1760, 1319],
+    extra: (rig, len) => noise(rig, { filter: 'bandpass', f0: 700, f1: 1900, q: 6, start: 0.04 * len, dur: 0.18 * len, gain: 0.16, attack: 0.04 }) },
+  // 胸：むにゅうっと沈む、柔らかく低いうねり
+  bust: { pitch: 0.82, len: 1.25, chimes: [1568, 1319, 1047],
+    extra: (rig, len) => noise(rig, { filter: 'lowpass', f0: 260, f1: 120, q: 1.4, start: 0.05 * len, dur: 0.3 * len, gain: 0.24, attack: 0.08 }) },
+  // 尻：ずしっと重く、押しつぶす
+  hip: { pitch: 0.7, len: 1.1, chimes: [1319, 1047, 784],
+    extra: (rig, len) => tone(rig, { f0: 90, f1: 48, start: 0.02, dur: 0.22 * len, gain: 0.26, attack: 0.004 }) },
+  // 足：ぎゅっとこすれる、乾いた摩擦
+  foot: { pitch: 1.05, len: 0.85, chimes: [1760, 1397, 1175],
+    extra: (rig, len) => noise(rig, { filter: 'bandpass', f0: 2400, f1: 1500, q: 3, start: 0.03 * len, dur: 0.12 * len, gain: 0.12, attack: 0.01 }) },
+  // 手：きゅっと絡めて、指先から抜けていく（高く短い）
+  hand: { pitch: 1.3, len: 0.75, chimes: [2349, 1976, 1568],
+    extra: (rig, len) => tone(rig, { type: 'triangle', f0: 1400, f1: 2200, start: 0.05 * len, dur: 0.1 * len, gain: 0.05, attack: 0.01 }) },
+  all: { pitch: 1, len: 1, chimes: [2093, 1760, 1319] }
+};
+
 export const ENEMY_SYNTH = {
   // ---- 共通 ----
   // ハートが弾ける
@@ -286,8 +307,10 @@ export const ENEMY_SYNTH = {
   // params.soft（0〜1。無ければ 0.5）：柔らかいほど低く・長く・湿った「むにゅぅ……」、硬いほど短く高い「きゅっ」
   expSquish(rig) {
     const s = Math.max(0, Math.min(1, rig.params?.soft ?? 0.5));
-    const pitch = 1.45 - 0.9 * s;     // 硬い 1.45 倍 〜 柔らかい 0.55 倍
-    const len = 0.6 + 1.1 * s;        // 硬い 0.6 倍 〜 柔らかい 1.7 倍
+    const A = SQUISH_BY_ATTR[rig.params?.attr] ?? SQUISH_BY_ATTR.all;   // 部位ごとの吸われ方（音の高さ・長さと、その部位だけの音）
+    const pitch = (1.45 - 0.9 * s) * A.pitch;   // 硬い 1.45 倍 〜 柔らかい 0.55 倍
+    const len = (0.6 + 1.1 * s) * A.len;        // 硬い 0.6 倍 〜 柔らかい 1.7 倍
+    A.extra?.(rig, len);
     const wet = 0.6 + 0.8 * s;        // 湿り（低域の厚み）
     // ぐ：こもった低い押しつぶし（帯域ノイズが沈み込む）。柔らかいほど、ゆっくり沈む
     noise(rig, { filter: 'bandpass', f0: 520 * pitch, f1: 260 * pitch, q: 2.2, dur: 0.14 * len, gain: 0.42, attack: 0.025 * len });
@@ -375,8 +398,9 @@ export const ENEMY_SYNTH = {
   },
   // 経験値を吸われた（きらめきが下へ吸い出される）
   expDrained(rig) {
-    noise(rig, { f0: 3200, f1: 900, q: 3, dur: 0.3, gain: 0.12, attack: 0.05 });
-    [2093, 1760, 1319].forEach((f, i) => chime(rig, { f, start: i * 0.05, dur: 0.3, gain: 0.04 }));
+    const A = SQUISH_BY_ATTR[rig.params?.attr] ?? SQUISH_BY_ATTR.all;
+    noise(rig, { f0: 3200 * A.pitch, f1: 900 * A.pitch, q: 3, dur: 0.3, gain: 0.12, attack: 0.05 });
+    A.chimes.forEach((f, i) => chime(rig, { f, start: i * 0.05, dur: 0.3, gain: 0.04 }));
   },
   // レベルが下がった（甘く沈む鐘と鼓動）
   levelDown(rig) {

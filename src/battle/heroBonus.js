@@ -2,7 +2,12 @@
 // 主人公の強さの上乗せを、1か所で計算する。
 //   ・拠点の強化（雪辱ポイント。persistent.baseUpgrades。data/shopCatalog.js の BASE_UPGRADES）
 //   ・その冒険だけの技能（currentRun.runSkills。data/runSkills.js）
+//   ・持っていった武器（currentRun.hero.weapon。data/weapons.js）と、砥石の +（hero.weaponPlus）
+//   ・着けている装身具（currentRun.relics。data/relics.js。呪いを含む）
 // ステータスの一覧（gameMenu）も、ここの値をそのまま出す。
+import { WEAPON_IDS } from '../data/weapons.js';
+import { relicsOf, RELICS } from '../data/relics.js';
+
 const lv = (o, id) => o?.[id] ?? 0;
 
 function parts(save, B) {
@@ -11,58 +16,111 @@ function parts(save, B) {
   return { up: p.baseUpgrades ?? {}, rs: run.runSkills ?? {}, V: B.runSkills.values, U: B.baseUpgradeValues };
 }
 
-/** 持っている武器（剣・斧・槍）。{ id, plus } */
-export function mainWeaponOf(save) {
-  return save.currentRun.hero?.mainWeapon ?? { id: 'sword', plus: 0 };
+/** 持っている武器の id（sword / fist / spear / bow / staff） */
+export function heroWeapon(save) {
+  const id = save.currentRun.hero?.weapon;
+  return WEAPON_IDS.includes(id) ? id : 'sword';
 }
 
-/** 拳に着けているグローブ（無ければ null） */
-export function gloveOf(save) {
-  return save.currentRun.hero?.glove ?? null;
+/** 砥石で上げた +（その冒険だけ） */
+export function weaponPlusOf(save) {
+  return Math.max(0, save.currentRun.hero?.weaponPlus ?? 0);
 }
 
 /** 武器の名前（+つき） */
-export function weaponLabel(w, B) {
-  if (!w) return '';
-  return `${B.weapons[w.id]?.name ?? w.id}${w.plus ? ` +${w.plus}` : ''}`;
+export function weaponLabel(save, B) {
+  const id = heroWeapon(save);
+  const plus = weaponPlusOf(save);
+  return `${B.weapons[id]?.name ?? id}${plus ? ` +${plus}` : ''}`;
 }
 
-/** 'sword'（持っている武器）か 'fist' のときの、届く範囲の種類：sword / axe / spear / fist */
-export function attackKindOf(save, weapon) {
-  return weapon === 'fist' ? 'fist' : mainWeaponOf(save).id;
+/** 装身具の効き目を合わせたもの（掛け算のものは積、足し算のものは和、フラグは どれか） */
+export function relicEff(save) {
+  const out = { attackMul: 1, comboAdd: 0, noCombo: false, expMul: 1, drainMul: 1, touchAny: 0, killDensity: 0, spawnMul: 1, stairsAtStart: false, pursuerAlways: false, debuffMul: 1 };
+  for (const r of relicsOf(save.currentRun)) {
+    const e = RELICS[r.id].eff ?? {};
+    for (const k of ['attackMul', 'expMul', 'drainMul', 'spawnMul', 'debuffMul']) if (e[k]) out[k] *= e[k];
+    for (const k of ['comboAdd', 'touchAny', 'killDensity']) if (e[k]) out[k] += e[k];
+    for (const k of ['noCombo', 'stairsAtStart', 'pursuerAlways']) if (e[k]) out[k] = true;
+  }
+  return out;
+}
+
+/** 武器の能力「◯の攻撃力 +」の段 */
+const EDGE = { sword: 'swordEdge', fist: 'fistPower', spear: 'spearEdge', bow: 'bowPower', staff: 'staffPower' };
+
+/**
+ * 攻撃力の内訳。total：1 回の攻撃力（この rollMin〜100% が入る）
+ *   base 武器 ＋ plus 砥石 → × skill 技能（攻撃上限アップ・武器の能力）× relic 装身具
+ */
+export function attackBreakdown(save, B) {
+  const { rs, V } = parts(save, B);
+  const W = B.weapons;
+  const id = heroWeapon(save);
+  const base = W[id]?.attack ?? W.sword.attack;
+  const plus = W.plusAttack * weaponPlusOf(save);
+  const skill = (1 + lv(rs, 'attackCap') * V.attackCap) * (1 + lv(rs, EDGE[id]) * (V[EDGE[id]] ?? 0));
+  const relic = relicEff(save).attackMul;
+  return { weapon: id, base, plus, skill, relic, total: (base + plus) * skill * relic };
+}
+
+/** 1 回の攻撃力（敵の HP は enemy.hpBase ×階の増え幅） */
+export function attackPower(save, B) {
+  return attackBreakdown(save, B).total;
 }
 
 /** 連撃率（攻撃が当たったとき、もう一度自分のターンになる確率） */
-export function comboRateFor(save, B, weapon) {
-  const { up, rs, V, U } = parts(save, B);
-  if (weapon === 'fist') {
-    const gl = gloveOf(save);
-    return Math.min(0.95, B.weapons.fist.comboRate + (gl ? B.weapons.glove.comboAdd : 0) + lv(rs, 'fistCombo') * V.fistCombo);
-  }
-  const base = B.weapons[mainWeaponOf(save).id]?.comboRate ?? 0;
-  return Math.min(0.95, base + lv(up, 'swordForm') * U.swordForm + lv(rs, 'swordCombo') * V.swordCombo);
-}
-
-/** 1回の攻撃で削る割合（敵の最大HP比）。武器（+）・グローブ・技能「攻撃上限アップ」で上がる */
-export function maxRateFor(save, B, weapon) {
+export function comboRateFor(save, B) {
   const { rs, V } = parts(save, B);
-  const W = B.weapons;
-  let base;
-  if (weapon === 'fist') {
-    const gl = gloveOf(save);
-    base = gl ? W.glove.maxRate + W.plusRate * (gl.plus ?? 0) : W.fist.maxRate;
-  } else {
-    const m = mainWeaponOf(save);
-    base = (W[m.id]?.maxRate ?? W.sword.maxRate) + W.plusRate * (m.plus ?? 0);
-  }
-  return base * (1 + lv(rs, 'attackCap') * V.attackCap);
+  const rel = relicEff(save);
+  if (rel.noCombo) return 0;
+  const id = heroWeapon(save);
+  let rate = (B.weapons[id]?.comboRate ?? 0) + rel.comboAdd;
+  if (id === 'sword') rate += lv(rs, 'swordCombo') * V.swordCombo;
+  if (id === 'fist') rate += lv(rs, 'fistCombo') * V.fistCombo;
+  if (id === 'bow') rate += lv(rs, 'bowRapid') * V.bowRapid;
+  return Math.min(0.95, Math.max(0, rate));
 }
 
-/** 拳で触れてしまう確率の増減（マイナスで減る） */
+/** 連撃が続けて起こる上限（剣の能力「連撃の極意」で増える） */
+export function comboMaxFor(save, B) {
+  const { rs, V } = parts(save, B);
+  return B.turn.comboMax + (heroWeapon(save) === 'sword' ? lv(rs, 'swordChain') * V.swordChain : 0);
+}
+
+/** 拳で触れてしまう確率の増減（マイナスで減る。技能「触れない拳」） */
 export function touchChanceAdd(save, B) {
-  const { up, rs, V, U } = parts(save, B);
-  const gl = gloveOf(save) ? B.weapons.glove.touchAdd : 0;
-  return gl - (lv(up, 'fistForm') * U.fistForm + lv(rs, 'steadyHand') * V.steadyHand);
+  const { rs, V } = parts(save, B);
+  return -(lv(rs, 'steadyHand') * V.steadyHand);
+}
+
+/** 弓・杖の射程 */
+export function weaponRange(save, B) {
+  const { rs, V } = parts(save, B);
+  const id = heroWeapon(save);
+  const base = B.weapons[id]?.range ?? 1;
+  return base + (id === 'bow' ? lv(rs, 'bowRange') * V.bowRange : 0);
+}
+
+/** 杖で 1 発撃つときの MP（最大MPの割合 → 数） */
+export function staffMpCost(save, B) {
+  const { rs, V } = parts(save, B);
+  const hs = save.currentRun.hero;
+  const k = Math.max(0, 1 - lv(rs, 'staffThrift') * V.staffThrift);
+  return Math.max(1, Math.round((hs?.maxMp ?? 0) * B.weapons.staff.mpCost * k));
+}
+
+/** 杖：当たった子のまわりへの威力 */
+export function staffSplashMul(save, B) {
+  const { rs, V } = parts(save, B);
+  return B.weapons.staff.splashMul + lv(rs, 'staffSplash') * V.staffSplash;
+}
+
+/** 槍：2 マス先の威力と、押し返す確率 */
+export function spearFar(save, B) {
+  const { rs, V } = parts(save, B);
+  const S = B.weapons.spear;
+  return { mul: S.farMul + lv(rs, 'spearReach') * V.spearReach, push: Math.min(1, S.pushChance + lv(rs, 'spearPush') * V.spearPush) };
 }
 
 /** 拠点に戻るたびに戻る、勇者のレベル（勇者の力の解放で上がる。上限は battle.heroLevelMax） */
@@ -71,21 +129,21 @@ export function heroStartLevel(persistent, B) {
 }
 
 /** 勇者の力の解放の段階 lv での開始レベル（上限 battle.heroLevelMax） */
-export function heroDreamLevel(persistent, B, lv = persistent?.baseUpgrades?.heroPower ?? 0) {
+export function heroDreamLevel(persistent, B, lvl = persistent?.baseUpgrades?.heroPower ?? 0) {
   const D = B.heroDream;
-  return Math.min(B.battle.heroLevelMax ?? 9999, D.startLevel + D.levelPerUnlock * lv);
+  return Math.min(B.battle.heroLevelMax ?? 9999, D.startLevel + D.levelPerUnlock * lvl);
 }
 
 /** 倒したときの経験値の倍率 */
 export function expGainMul(save, B) {
   const { up, rs, V, U } = parts(save, B);
-  return (1 + lv(up, 'expBonus') * U.expBonus) * (1 + lv(rs, 'expBoost') * V.expBoost);
+  return (1 + lv(up, 'expBonus') * U.expBonus) * (1 + lv(rs, 'expBoost') * V.expBoost) * relicEff(save).expMul;
 }
 
 /** 吸われる MP の倍率 */
 export function drainTakenMul(save, B) {
   const { rs, V } = parts(save, B);
-  return Math.max(0.2, 1 - lv(rs, 'drainGuard') * V.drainGuard);
+  return Math.max(0.2, (1 - lv(rs, 'drainGuard') * V.drainGuard) * relicEff(save).drainMul);
 }
 
 /** 経験値が濃くなる量の倍率 */
@@ -106,10 +164,15 @@ export function killHealRate(save, B) {
   return lv(rs, 'killHeal') * V.killHeal;
 }
 
-/** 魔法の矢：使えるか・威力（敵の最大HP比）・射程・クールダウン（ターン）・あと何ターンで撃てるか */
+/** 魔法の矢：使えるか・威力（攻撃力。rate × enemy.hpBase）・射程・クールダウン（ターン）・あと何ターンで撃てるか */
 export function magicOf(save, B) {
   const { rs, V } = parts(save, B);
   if (!lv(rs, 'magic')) return null;
   const k = lv(rs, 'magicPower');
   return { rate: V.magicRate * (1 + k * V.magicPower), range: V.magicRange + k, cooldown: B.runSkills.active.magic.cooldown, wait: Math.max(0, save.currentRun.skillCd?.magic ?? 0) };
+}
+
+/** 敵の HP（その階）：hpBase ×（1 + 増え幅 ×（階 − 1）） */
+export function floorHpMul(dcfg, floor) {
+  return 1 + (dcfg?.hpPerFloor ?? 0.2) * Math.max(0, (floor ?? 1) - 1);
 }

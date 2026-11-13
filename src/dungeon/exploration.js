@@ -7,7 +7,9 @@ import { Emitter, clamp } from '../core/util.js';
 import { resetRun } from '../core/storage.js';
 import { makeFloorPickups } from '../battle/pickups.js';
 import { onDungeonClear, recordEncounter } from '../battle/learning.js';
-import { enemyLevel, enemyMaxHp } from '../battle/enemyStats.js';
+import { enemyLevel } from '../battle/enemyStats.js';
+import { relicEff, floorHpMul } from '../battle/heroBonus.js';
+import { RELICS } from '../data/relics.js';
 import { Combat } from '../battle/combat.js';
 import { EnemyPhase } from '../battle/enemyPhase.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
@@ -76,6 +78,9 @@ export class Exploration extends Emitter {
   startFloor(floor) {
     this.floorStartTurn = this.turnCount;   // この階に来たターン（階段の気配：revealStairsTurns）
     this.stairsRevealed = false;
+    this.floorWarned = false;    // 長居の警告（floorPressure.warnTurn）
+    this.floorSurged = false;    // 敵がよく湧きはじめた（floorPressure.surgeTurn）
+    this.bigPursuerCame = false; // 階段から大物が追ってきた（floorPressure.bigTurn）
     const { B, save } = this;
     const run = save.currentRun;
     if (!run.seed) run.seed = (Math.random() * 0xffffffff) >>> 0;
@@ -143,6 +148,10 @@ export class Exploration extends Emitter {
     this.pickups = arena ? [] : makeFloorPickups(this, gen, floor, B);   // 床に落ちているお金・装備
     if (!arena) this.setupDistrict(gen);   // 繁華街：夜・客引き
     if (!arena) this.setupBoudoir(gen);    // 夢魔の寝室：移ろう通路・目覚めのしるし
+    if (!arena) this.placeAltar(gen);      // 祭壇：調べると、その階の全域が見える
+    this.floorStart = { x: gen.start.x, y: gen.start.y };   // 来た階段（大物・追ってくる子は、ここから来る）
+    if (!arena) this.preparePursuer();     // 前の階でいちばん吸った子が、匂いを追ってくる
+    if (!arena && relicEff(save).stairsAtStart) this.revealStairs(null);   // 呪い「見張られの首輪」：階段がすぐ分かる
     this.combat.floorStart(theme);
     this.traps = [];   // ずるっこ悪魔ちゃんの罠 { x, y, species, turns, color }
     // 大広間：桃色の霧が漏れていて、入ると甘い香りで MP が回復する代わりに、敵に囲まれる
@@ -263,7 +272,7 @@ export class Exploration extends Emitter {
     const enemy = this.spawn(
       {
         kind: 'enemy', speciesId: def.id, name: def.name, spriteId: def.id,
-        color: ATTRS[def.attr].color, level, maxHp: enemyMaxHp(level, B),
+        color: ATTRS[def.attr].color, level, maxHp: Math.round(B.enemy.hpBase * floorHpMul(this.dcfg, save.currentRun.floor)),
         advancedSkill: def.advancedSkill ?? null
       },
       x, y
@@ -640,12 +649,147 @@ export class Exploration extends Emitter {
   // 同じ階に長くいると、次の階段の場所が分かる（ミニマップに出す）
   checkRevealStairs() {
     const n = this.B.explore.revealStairsTurns;
-    if (this.stairsRevealed || this.arena || !n || this.turnCount - (this.floorStartTurn ?? 0) < n) return;
+    if (this.stairsRevealed || this.arena || !n || this.floorTurns() < n) return;
+    this.revealStairs(n);
+  }
+
+  /** 階段の場所を、ミニマップに出す（turns：何ターンいたか。null なら呪いの首輪） */
+  revealStairs(turns) {
+    if (this.stairsRevealed) return;
     this.stairsRevealed = true;
     const m = this.map;
     for (let i = 0; i < m.tiles.length; i++) if (m.tiles[i] === TILE.STAIRS) m.explored[i] = 1;
-    this.combat.emit('log', 'stairsRevealed', { turns: n });
+    this.combat.emit('log', turns === null ? 'stairsCollar' : 'stairsRevealed', { turns });
     this.combat.emit('se', { id: 'holyChime', gain: 0.5 });
+  }
+
+  /** この階に来てから何ターンか */
+  floorTurns() {
+    return this.turnCount - (this.floorStartTurn ?? 0);
+  }
+
+  // 長居すると：warnTurn で知らせる → surgeTurn から敵がよく湧く → bigTurn で大物が階段から追ってくる
+  checkFloorPressure() {
+    if (this.arena) return;
+    const F = this.B.floorPressure;
+    const t = this.floorTurns();
+    if (!this.floorWarned && t >= F.warnTurn) {
+      this.floorWarned = true;
+      this.emit('floorWarn', { turns: t });
+      this.combat.emit('log', 'floorWarn', { turns: t });
+      this.combat.emit('se', { id: 'floorWarn' });
+    }
+    if (!this.floorSurged && t >= F.surgeTurn) {
+      this.floorSurged = true;
+      this.reinforceTurns = Math.max(this.reinforceTurns, 999);   // すぐ 1 人目が来る
+      this.combat.emit('log', 'floorSurge', {});
+    }
+    if (!this.bigPursuerCame && t >= F.bigTurn) {
+      this.bigPursuerCame = true;
+      this.spawnBigPursuer();
+    }
+  }
+
+  /** 階段から、大物（エリート）が追ってくる */
+  spawnBigPursuer() {
+    const F = this.B.floorPressure;
+    const at = this.floorStart ?? { x: this.hero.tx, y: this.hero.ty };
+    const cell = this.unitAt(at.x, at.y) ? this.freeNear(at.x, at.y) : at;
+    const species = this.randomSpecies();
+    if (!cell || !species) return null;
+    const lv0 = enemyLevel(species, this.save.currentRun.floor, this.save.persistent, this.B) + (stageCfg(this.B, this.save.currentRun.stageId).enemyLevelAdd ?? 0);
+    const e = this.spawnEnemy(species, cell.x, cell.y, lv0 + F.bigLevelAdd);
+    if (!e) return null;
+    e.lured = true;
+    this.combat.makeElite(e);
+    this.adventurersWithCrowd([e]);
+    this.emit('bigPursuer', { enemy: e });
+    this.combat.emit('log', 'bigPursuer', { name: e.name });
+    return e;
+  }
+
+  // ---- 追ってくる子：前の階でいちばん吸った子 ----
+  /** 階段を降りる前：この階でいちばん吸った子を覚える */
+  rememberPursuer() {
+    const P = this.B.pursuer;
+    const always = relicEff(this.save).pursuerAlways;
+    let best = null;
+    for (const u of this.units) {
+      if (u.kind !== 'enemy' || u.hp <= 0 || u.npcOnly) continue;
+      const d = u.floorDrained ?? 0;
+      if (d > (best?.d ?? 0)) best = { u, d };
+    }
+    const run = this.save.currentRun;
+    run.pursuer = best && (best.d >= P.minDrain || always)
+      ? { speciesId: best.u.speciesId, level: best.u.level, name: best.u.name, drained: Math.round(best.d), elite: Boolean(best.u.elite) }
+      : null;
+  }
+
+  /** 階の始まり：追ってくる子を待たせる（delayTurns ターン後に、来た階段から） */
+  preparePursuer() {
+    const run = this.save.currentRun;
+    const p = run.pursuer;
+    run.pursuer = null;
+    this.pendingPursuer = null;
+    if (!p || !ENEMIES_BY_ID[p.speciesId]) return;
+    const P = this.B.pursuer;
+    const delay = relicEff(this.save).pursuerAlways ? P.collarDelay : P.delayTurns;
+    this.pendingPursuer = { ...p, at: this.turnCount + delay };
+  }
+
+  /** 追ってくる子が、来た階段から降りてくる */
+  tickPursuer() {
+    const p = this.pendingPursuer;
+    if (!p || this.arena || this.turnCount < p.at) return null;
+    this.pendingPursuer = null;
+    const at = this.floorStart ?? { x: this.hero.tx, y: this.hero.ty };
+    const cell = this.unitAt(at.x, at.y) ? this.freeNear(at.x, at.y) : at;
+    if (!cell) return null;
+    const e = this.spawnEnemy(p.speciesId, cell.x, cell.y, p.level + this.B.pursuer.levelAdd);
+    if (!e) return null;
+    e.lured = true;
+    e.pursuer = true;
+    if (p.elite) this.combat.makeElite(e);
+    this.emit('pursuerArrived', { enemy: e, info: p });
+    this.combat.emit('log', 'pursuerArrived', { name: e.name, drained: p.drained });
+    this.combat.speak?.(e, 'みぃつけた♡ さっきの、すっごく美味しかったから……追いかけてきちゃった');
+    return e;
+  }
+
+  // ---- 祭壇：調べる（上に乗る）と、その階の全域が見える ----
+  placeAltar(gen) {
+    if (Math.random() >= (this.B.altar?.chance ?? 0)) return null;
+    const rooms = (gen.rooms ?? []).filter((r) => !(gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h));
+    for (const r of rooms.sort(() => Math.random() - 0.5)) {
+      const x = r.x + Math.floor(r.w / 2);
+      const y = r.y + 1 + Math.floor(Math.random() * Math.max(1, r.h - 2));
+      if (this.map.tileAt(x, y) !== TILE.FLOOR || this.unitAt(x, y) || this.specialTiles.some((t) => t.x === x && t.y === y)) continue;
+      if (this.pickups?.some((p) => p.x === x && p.y === y)) continue;
+      const tile = { x, y, kind: 'altar' };
+      this.specialTiles.push(tile);
+      return tile;
+    }
+    return null;
+  }
+
+  /** 祭壇に触れた：その階の床・壁・階段がすべて地図に出る */
+  revealWholeMap() {
+    const m = this.map;
+    for (let i = 0; i < m.tiles.length; i++) if (m.tiles[i] !== TILE.WALL || this.nearFloor(i)) m.explored[i] = 1;
+    this.stairsRevealed = true;
+  }
+
+  nearFloor(i) {
+    const m = this.map;
+    const x = i % m.w;
+    const y = Math.floor(i / m.w);
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const t = m.tileAt(x + dx, y + dy);
+        if (t !== undefined && t !== TILE.WALL) return true;
+      }
+    }
+    return false;
   }
 
   // 時間がたつと、見えない所から敵が増える
@@ -656,7 +800,11 @@ export class Exploration extends Emitter {
     // 繁華街の夜は、援軍が早い
     let every = this.night?.fallen ? stageCfg(this.B, this.save.currentRun.stageId).night?.reinforceEvery ?? R.everyTurns : R.everyTurns;
     if (this.floorDetour === 'quiet') every = Math.round(every * this.B.detour.quiet.reinforceMul);   // 静かな回廊
-    if (this.reinforceTurns < every || this.enemyCount() >= R.maxEnemies) return;
+    const F = this.B.floorPressure;
+    const surge = this.floorTurns() >= F.surgeTurn;
+    every = Math.max(1, Math.round(every * (surge ? F.surgeMul : F.calmMul) * relicEff(this.save).spawnMul));   // 長居するまでは抑える・長居すると早い
+    const cap = R.maxEnemies + (surge ? F.surgeMaxAdd : 0);
+    if (this.reinforceTurns < every || this.enemyCount() >= cap) return;
     this.reinforceTurns = 0;
     const cell = this.hiddenSpawnCell(R.minPathDist);
     const species = this.randomSpecies();
@@ -795,7 +943,9 @@ export class Exploration extends Emitter {
       } else if (ev.action === 'interact') {
         this.buffer = { kind: 'interact', age: 0 };
       } else if (ev.action === 'weaponSwitch') {
-        this.combat.toggleWeapon();   // ターンは消費しない
+        // Q：向いている方向へ攻撃（弓・杖は直線の先まで届く）。武器は、ステージに入る前に選ぶ（持ち替えは無い）
+        const d = this.hero.dir ?? { dx: 0, dy: 1 };
+        if (d.dx || d.dy) this.buffer = { kind: 'attack', dx: Math.sign(d.dx), dy: Math.sign(d.dy), age: 0, aimed: true };
       } else if (ev.action === 'clickTile') {
         this.clickTile(ev.tx, ev.ty);
       } else if (ev.action === 'faceTile') {
@@ -896,7 +1046,7 @@ export class Exploration extends Emitter {
       if (b.kind === 'skill') return this.doSkill(b.id);
       if (b.kind === 'item') return this.doItem(b.id);
       if (b.kind === 'interact') return this.doInteract();
-      if (b.kind === 'attack') return this.doAttack(b.dx, b.dy);
+      if (b.kind === 'attack') return this.doAttack(b.dx, b.dy, b.aimed);
       const vec = held.dx || held.dy ? held : b;   // 押したままなら、いまの押下状態を優先
       return this.doMove(vec.dx, vec.dy, held.shift || b.shift);
     }
@@ -1026,12 +1176,20 @@ export class Exploration extends Emitter {
   }
 
   // その向きへ攻撃する（剣は正面と斜め前の 3 マス、拳は正面）。誰もいなければ向くだけ
-  doAttack(dx, dy) {
+  doAttack(dx, dy, aimed = false) {
     const hero = this.hero;
     hero.setDir(dx, dy);
     this.faceArmed = false;
     const hasTarget = this.combat.attackTiles(dx, dy).some((t) => this.unitAt(t.tx, t.ty)?.kind === 'enemy');
-    if (!hasTarget) return false;
+    if (!hasTarget) {
+      if (aimed) this.emit('magicFail', '向いている方向に、届く敵がいない');
+      return false;
+    }
+    const why = this.combat.attackBlocked();
+    if (why) {
+      this.emit('magicFail', why);
+      return false;
+    }
     this.beginTurn();
     const r = this.combat.heroAttackDir(dx, dy);
     if (r.combo) {
@@ -1181,7 +1339,10 @@ export class Exploration extends Emitter {
   }
 
   finishHeroTurn() {
+    this.combat.hedgeStrike?.();   // 槍衾：敵のターンのあと、隣の子を突く
     this.combat.endTurn();
+    this.checkFloorPressure();
+    this.tickPursuer();
     this.tickReinforce();
     this.tickNight();
     this.tickDream();
@@ -1701,6 +1862,7 @@ export class Exploration extends Emitter {
     // 時限の印：発動する番なら、それで終わり
     if (!boundPhase && this.combat.fireTimed(e)) return;
     if (!boundPhase && this.combat.collectLoan(e)) return;   // 貸し付けの取り立て
+    if (!boundPhase && this.combat.continueCharge(e)) return;   // 溜めの大技：溜めている間は、ほかの行動をしない
     // 見せつけ返しを構えている子は、その番は動かない（主人公のほうを向いて待つ）
     if ((e.counterReady || e.counterSpent) && !boundPhase) {
       e.setDir?.(this.hero.tx - e.tx, this.hero.ty - e.ty);
@@ -1797,24 +1959,25 @@ export class Exploration extends Emitter {
     const hero = this.save.currentRun.hero;
     let res = { ok: true };
     if (pk.kind === 'weapon') {
+      // 砥石：いまの武器が +plus
       if (choice !== 'equip') return { ok: false };
-      const w = pk.item;
-      if (w.id === 'glove') {
-        const old = hero.glove;
-        hero.glove = w;
-        hero.weapon = 'fist';
-        if (old) pk.item = old;   // 外した物は、足元に置いていく
-        res.message = `${this.B.weapons.glove.name}${w.plus ? ` +${w.plus}` : ''}を拳に着けた`;
-        if (!old) this.pickups = this.pickups.filter((p) => p !== pk);
-      } else {
-        const old = hero.mainWeapon ?? { id: 'sword', plus: 0 };
-        hero.mainWeapon = w;
-        hero.weapon = 'sword';
-        const plain = old.id === 'sword' && !old.plus;
-        if (plain) this.pickups = this.pickups.filter((p) => p !== pk);
-        else pk.item = old;
-        res.message = `${this.B.weapons[w.id].name}${w.plus ? ` +${w.plus}` : ''}に持ち替えた`;
-      }
+      hero.weaponPlus = (hero.weaponPlus ?? 0) + (pk.item.plus ?? 1);
+      this.pickups = this.pickups.filter((p) => p !== pk);
+      res.message = `砥石で、${this.B.weapons[hero.weapon]?.name ?? '武器'}が +${hero.weaponPlus} になった（攻撃力 +${this.B.weapons.plusAttack * (pk.item.plus ?? 1)}）`;
+    } else if (pk.kind === 'relic') {
+      // 装身具：着けるまで、呪われているか分からない。呪いは外せない
+      if (choice !== 'equip') return { ok: false };
+      const r = pk.item;
+      const def = RELICS[r.id];
+      const run = this.save.currentRun;
+      run.relics ??= [];
+      run.relics.push({ id: r.id });
+      this.pickups = this.pickups.filter((p) => p !== pk);
+      if (def.cursed) {
+        res.cursed = true;
+        res.message = `${def.name}は、呪われていた……！（${def.cost}）`;
+        this.combat.cursedFx?.(def);
+      } else res.message = `${def.name}を身に着けた（${def.desc}）`;
     } else {
       res = choice === 'equip' ? this.combat.eco.equipPicked(pk.item) : this.combat.eco.bagPicked(pk.item);
       this.pickups = this.pickups.filter((p) => p !== pk);
@@ -1875,6 +2038,7 @@ export class Exploration extends Emitter {
       return;
     }
     const run = this.save.currentRun;
+    if (run.floor < this.dcfg.floorsPerDungeon) this.rememberPursuer();   // いちばん吸った子は、次の階まで追ってくる
     this.fallDecay(run.floor >= this.dcfg.floorsPerDungeon ? 'clear' : 'floor');   // 一時状態・蓄積デバフのゲージは、次の階の始まりに戻る
     if (run.floor < this.dcfg.floorsPerDungeon) this.coolDensity();
     if (run.floor >= this.dcfg.floorsPerDungeon) this.clearDungeon();

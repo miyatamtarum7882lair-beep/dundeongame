@@ -10,6 +10,8 @@ import { FALL_BLESSINGS, fallRpMul } from '../data/fallBlessings.js';
 import { collectDebuffs } from './debuffPanel.js';
 import { STAGES, STAGES_BY_ID, stageUnlocked } from '../data/stages.js';
 import { heroStartLevel } from '../battle/heroBonus.js';
+import { WEAPON_IDS, WEAPON_INFO, weaponUnlocked, selectedWeapon, masteryLevel } from '../data/weapons.js';
+import { BASE_UPGRADES } from '../data/shopCatalog.js';
 
 // 拠点のレイアウトの基準の大きさ（この大きさで組み、zoom で合わせる）
 const BASE_W = 1180;
@@ -82,7 +84,7 @@ export function buildBaseCamp({ B, save, onEnter, tiles }) {
   const main = el('div', '', { display: 'grid', gridTemplateColumns: '400px 1fr', gap: '18px', minHeight: '0' });
   stage.append(main);
 
-  const left = el('div', '', { display: 'grid', gridTemplateRows: 'auto 1fr', gap: '14px', minHeight: '0' });
+  const left = el('div', '', { display: 'grid', gridTemplateRows: 'auto auto 1fr', gap: '12px', minHeight: '0' });
   // 冒険に出る：ステージを選ぶ（2×2）。まだ入れないステージは、解放の条件を出す
   const go = el('div', '', { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' });
   for (const s of STAGES) {
@@ -108,6 +110,42 @@ export function buildBaseCamp({ B, save, onEnter, tiles }) {
     go.append(card);
   }
   left.append(go);
+
+  // 持っていく武器（剣のほかは、雪辱ポイントの「◯の開放」で選べるようになる）
+  const wbox = el('div', '', {
+    borderRadius: '14px', background: 'rgba(255,255,255,.05)', border: `1px solid ${UI.line}`, padding: '10px 12px',
+    display: 'flex', flexDirection: 'column', gap: '6px'
+  });
+  const wrow = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '6px' });
+  const wdesc = el('div', '', { fontSize: '12px', color: '#ffe3f2', lineHeight: '1.4', minHeight: '34px' });
+  const renderWeapons = () => {
+    wrow.textContent = '';
+    const cur = selectedWeapon(p);
+    for (const id of WEAPON_IDS) {
+      const info = WEAPON_INFO[id];
+      const open = weaponUnlocked(p, id);
+      const on = id === cur;
+      const b = el('button', '', {
+        padding: '6px 2px', borderRadius: '10px', cursor: open ? 'pointer' : 'default', font: 'inherit', color: '#fff',
+        background: on ? `linear-gradient(135deg, ${info.color}66, rgba(60,30,70,.9))` : 'rgba(255,255,255,.05)',
+        border: `2px solid ${on ? info.color : open ? 'rgba(255,255,255,.25)' : 'rgba(255,255,255,.08)'}`, opacity: open ? '1' : '0.5',
+        display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1px'
+      });
+      b.type = 'button';
+      b.disabled = !open;
+      const mv = masteryLevel(p, id);
+      b.append(el('div', open ? info.glyph : '🔒', { fontSize: '20px', fontWeight: 'bold', color: open ? info.color : UI.dim }),
+        el('div', open ? `${B.weapons[id].name}${mv ? ` ★${mv}` : ''}` : `${BASE_UPGRADES[info.unlock]?.cost?.(0) ?? '?'}pt`, { fontSize: '11px', color: open ? '#fff' : UI.dim }));
+      b.title = open ? `${B.weapons[id].name}：${info.reach}。${info.style}` : `拠点の強化「${BASE_UPGRADES[info.unlock]?.name}」で開放`;
+      if (open) b.addEventListener('click', () => { p.selectedWeapon = id; renderWeapons(); });
+      wrow.append(b);
+    }
+    const info = WEAPON_INFO[cur];
+    wdesc.textContent = `${B.weapons[cur].name}（攻撃力 ${B.weapons[cur].attack}）：${info.reach}。${info.trait}`;
+  };
+  renderWeapons();
+  wbox.append(el('div', '持っていく武器', { fontSize: '14px', fontWeight: 'bold', color: UI.head }), wrow, wdesc);
+  left.append(wbox);
 
   // いまの状態（はみ出す分は省く）
   const state = el('div', '', {

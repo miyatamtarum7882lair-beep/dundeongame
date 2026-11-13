@@ -23,7 +23,7 @@ export function openPickupView({ B, info, rare, onChoose }) {
   });
   root.append(panel);
   panel.append(
-    el('div', rare ? '✦ 珍しい武器が落ちている ✦' : '装備が落ちている', { fontSize: '14px', color, fontWeight: 'bold' }),
+    el('div', info.head ?? (rare ? '✦ 珍しい物が落ちている ✦' : '装備が落ちている'), { fontSize: '14px', color: info.cursedKnown ? '#ff4fa3' : color, fontWeight: 'bold' }),
     el('div', info.title, { fontSize: '26px', fontWeight: 'bold' }),
     el('div', info.desc, { fontSize: '14px', color: '#ffeedd', lineHeight: '1.6' }),
     el('div', info.now, { fontSize: '13px', color: '#cbbbd0' })
@@ -47,7 +47,7 @@ export function openPickupView({ B, info, rare, onChoose }) {
     b.addEventListener('click', () => finish(c));
     row.append(b);
   };
-  btn('装備する（E）', 'equip', true);
+  btn(`${info.equipLabel ?? '装備する'}（E）`, 'equip', true);
   if (info.canBag) btn('持ち物に入れる（B）', 'bag', false);
   btn('置いていく（Esc）', 'leave', false);
   const onKey = (ev) => {

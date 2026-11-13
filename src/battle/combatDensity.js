@@ -175,15 +175,106 @@ export const densityMethods = {
     this.fx({ type: 'hearts', delay: 0.3, x: hb.x, y: y - 10, count: big ? 6 : 3, size: 0.8 });
   },
 
-  // 絶頂：濃くなった分を、ほとんど搾り出される。暴発（D）は出し切れず、半分残る
-  densityClimaxSpend() {
+  // ---- 絶頂の溜め：絶頂した瞬間の濃さ（とその倍率）。絶頂の間のドレインは、すべてこの倍率で ----
+  openClimaxPool() {
+    const start = this.expDensity();
+    this.climaxPool = { start, mul: this.densityExpMul(), burst: this.solo?.kind === 'burst' };
+  },
+
+  /** 吸われるたびに、溜めから濃さを使う（絶頂した瞬間の濃さの climaxPulseUse ずつ） */
+  useClimaxPool() {
+    const pool = this.climaxPool;
     const run = this.save.currentRun;
     const before = run.expDensity ?? 0;
-    if (before <= 0) return;
-    const burst = this.solo?.kind === 'burst';
-    run.expDensity = before * (burst ? this.B.solo.burstKeep.density : this.B.expDensity.climaxKeep ?? 0);
-    this.emit('expDensity', { gain: run.expDensity - before, total: run.expDensity, before, spent: true });
-    this.emit('log', burst ? 'densityHalfSpent' : 'densitySpent', { from: Math.round(before), to: Math.round(run.expDensity) });
+    if (!pool || !(pool.start > 0) || before <= 0) return;
+    const use = Math.min(before, pool.start * (this.B.expDensity.climaxPulseUse ?? 0));
+    if (!(use > 0)) return;
+    run.expDensity = before - use;
+    this.emit('expDensity', { gain: -use, total: run.expDensity, before, spent: true });
+  },
+
+  /** 絶頂の残りが finalLeadSec になったら、最後のドレインの溜めを始める（finalChargeSec のあと、最後のドレイン） */
+  climaxFinalCheck(info) {
+    const pool = this.climaxPool;
+    const D = this.B.expDensity;
+    if (!pool || pool.burst || pool.finalStarted || this.defeated) return;
+    if (info.remainingSec > D.finalLeadSec + 1e-9 || !(this.expDensity() > 0)) return;
+    pool.finalStarted = true;
+    this.climaxFinalChargeFx(D.finalChargeSec);
+    this.later(D.finalChargeSec, () => {
+      if (this.climaxPool === pool && this.climax.isClimax()) this.climaxFinalDrain();
+    });
+  },
+
+  /** 最後のドレインの溜め：ハートが主人公へ集まり、鼓動が早まる */
+  climaxFinalChargeFx(sec) {
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const hy = this.head(hero).y;
+    this.fx({ type: 'swirl', x: hb.x, y: hb.y - 20, shapes: ['heart', 'heart', 'heartLine'], colors: ['#ff2d86', '#b85cff', '#ffd6ec'], count: 34, r0: 200, r1: 14, turns: 1.6, life: sec, size: [6, 12], glow: true });
+    this.fx({ type: 'wash', color: '#ff2d86', alpha: 0.22, mode: 'edge', life: sec + 0.3, inSec: sec * 0.8 });
+    this.fx({ type: 'callout', x: hb.x, y: hy - 100, text: 'まだ、濃いのが残ってる……♡', color: '#ff7ab8', size: 26, wobble: 0.1, life: sec });
+    for (let i = 0; i < 3; i++) this.emit('se', { id: 'lowMpHeartbeat', delay: i * sec / 3, gain: 0.7 + 0.15 * i });
+    if (this.solo) this.emit('soloPulse', { progress: 0.9, lost: 0, levelsLost: 0 });
+    const lead = this.climaxBinders()[0]?.unit;
+    if (lead && this.exp.units.includes(lead)) this.speak(lead, 'ほら……最後に、ぜんぶ出して♡');
+    this.emit('log', 'densityFinalCharge', {});
+  },
+
+  /** 最後のドレイン：絶頂の終わりに濃さが残っていれば、0 にして特大で吸う（暴発では起きない） */
+  climaxFinalDrain() {
+    const pool = this.climaxPool;
+    const run = this.save.currentRun;
+    const left = run.expDensity ?? 0;
+    if (!pool || pool.burst || pool.finalDone || !(left > 0) || this.defeated) return null;
+    pool.finalDone = true;
+    const binders = this.climaxBinders();
+    if (!binders.length) return null;
+    run.expDensity = 0;   // 先に 0 に（このドレインでは、もう使わない）
+    this.emit('expDensity', { gain: -left, total: 0, before: left, spent: true });
+    const res = this.drainHeroExp(left * this.B.expDensity.finalPerDensity, { focus: true });
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const hy = this.head(hero).y;
+    const n = binders.length;
+    this.fx({ type: 'wash', color: '#ff2d86', alpha: 0.4, mode: 'full', life: 1.4, inSec: 0.08 });
+    this.fx({ type: 'callout', x: hb.x, y: hy - 120, text: '濃いの、ぜんぶ……♡', color: '#ff2d86', size: 40, wobble: 0.12, life: 1.8 });
+    this.fx({ type: 'burst', x: hb.x, y: hy, shapes: ['heart', 'heart', 'heartLine', 'dot'], colors: ['#ff2d86', '#b85cff', '#ffd6ec'], count: 60, speed: [160, 420], size: [7, 15], life: 1.3, gravity: 60, glow: true });
+    this.emit('se', { id: 'expDrained', gain: 1.4 });
+    this.emit('drainPulse', { strength: 1 });
+    if (res.lost > 0) {
+      for (const { unit } of binders) {
+        const share = res.units * this.B.bound.expShareRate / n;
+        this.later(0.3, () => this.gainDrainExperience(unit, share));
+        const eb = this.body(unit);
+        this.fx({ type: 'flow', delay: 0.15, from: { x: hb.x, y: hb.y - 20 }, to: { x: eb.x, y: this.head(unit).y + 20 },
+          shapes: ['heart', 'dot', 'heart'], colors: ['#ff2d86', this.theme(unit).main, '#ffd6ec'], count: 40, size: [6, 12], life: 1.0, spread: 30, glow: true });
+      }
+      if (this.solo) {
+        for (const { unit } of binders) this.emit('soloDrainPopup', { unit, amount: Math.round(res.lost / n), delay: 0.2 });
+        this.emit('soloPulse', { progress: 1, lost: res.lost * 3, levelsLost: res.levelsLost });
+      } else this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: hy - 80, text: `EXP -${res.lost}`, style: 'exp', big: true });
+    }
+    this.emit('log', 'densityFinalDrain', { density: Math.round(left), amount: res.lost });
+    return res;
+  },
+
+  // 絶頂の終わり：溜めをしまう。暴発（D）は最後のドレインが無いので、残りの濃さはそのまま
+  densityClimaxSpend() {
+    const pool = this.climaxPool;
+    this.climaxPool = null;
+    const run = this.save.currentRun;
+    const now = run.expDensity ?? 0;
+    if (!pool || !(pool.start > 0)) return;
+    if (pool.burst) {
+      this.emit('log', 'densityHalfSpent', { from: Math.round(pool.start), to: Math.round(now) });
+      return;
+    }
+    if (now > 0) {
+      run.expDensity = 0;
+      this.emit('expDensity', { gain: -now, total: 0, before: now, spent: true });
+    }
+    this.emit('log', 'densitySpent', { from: Math.round(pool.start), to: 0 });
   },
 
   // ---- 味の好み ----

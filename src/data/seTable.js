@@ -13,6 +13,10 @@ export const SE_TABLE = {
   flashback: { synth: 'flashbackHit', gain: 0.9, spatial: false },
   tick: { synth: 'tick', gain: 0.6, spatial: false },
   slash: { synth: 'slash', gain: 0.8, spatial: true },
+  bowShot: { synth: 'bowShot', gain: 0.8, spatial: true },     // 弓：弦が鳴って、矢が風を切る
+  staffShot: { synth: 'staffShot', gain: 0.8, spatial: true }, // 杖：きらめく魔力の弾が弾ける
+  cursed: { synth: 'cursed', gain: 0.9 },                       // 呪われていた：甘く沈む和音
+  floorWarn: { synth: 'floorWarn', gain: 0.9 },                 // 長居の警告：遠くで鳴る、甘い鐘
   thud: { synth: 'thud', gain: 0.9, spatial: true },
   warning: { synth: 'warning', gain: 0.65, spatial: true },
   skillFlash: { synth: 'skillFlash', gain: 0.6, spatial: true },

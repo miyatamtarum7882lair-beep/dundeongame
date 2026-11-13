@@ -21,7 +21,7 @@ export const runSkillMethods = {
   offerRunSkill(title = null) {
     const run = this.save.currentRun;
     run.runSkillOfferTitle = title;
-    const pool = runSkillCandidates(run, this.B.runSkills.maxActive);
+    const pool = runSkillCandidates(run, this.B, this.p);
     if (!pool.length) return null;
     const picks = [];
     // スキル（押して使う）を必ず 1 つ入れる（枠が空いていれば）
@@ -42,12 +42,19 @@ export const runSkillMethods = {
   /** ダンジョンに入ったとき：ランダムなスキルを 1 つ（拠点の強化「夢の選び手」があれば、候補から選ぶ） */
   grantEntrySkill() {
     const run = this.save.currentRun;
-    const pool = runSkillCandidates(run, this.B.runSkills.maxActive).filter((s) => s.active);
+    // 入り口のスキルは、武器のスキルから（武器ごとの戦い方を、最初から）
+    //   選べるとき（夢の選び手）、武器のスキルが足りなければ、ほかのスキルで埋める
+    const all = runSkillCandidates(run, this.B, this.p).filter((s) => s.active);
+    const weaponSk = all.filter((s) => s.weapon);
+    const others = all.filter((s) => !s.weapon);
+    const pool = weaponSk.length ? weaponSk : others;
     if (!pool.length) return null;
     const pickN = 1 + this.B.baseUpgradeValues.entryPick * (this.save.persistent.baseUpgrades?.entryPick ?? 0);
-    if (pickN > 1 && pool.length > 1) {
+    if (pickN > 1 && all.length > 1) {
       const picks = [];
-      while (picks.length < pickN && pool.length) picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0].id);
+      const take = (list) => list.splice(Math.floor(Math.random() * list.length), 1)[0].id;
+      while (picks.length < pickN && weaponSk.length) picks.push(take(weaponSk));
+      while (picks.length < pickN && others.length) picks.push(take(others));
       run.runSkillOffer = picks;
       run.runSkillOfferTitle = '☾ 夢の入り口で、スキルを 1 つ選ぶ ☾';
       this.emit('runSkillOffer', { options: picks, kills: run.kills ?? 0 });
@@ -114,6 +121,19 @@ export const runSkillMethods = {
     hs.mp = Math.min(hs.maxMp, hs.mp);
     this.emit('log', 'runSkillRestore', { level: e.level });
     return true;
+  },
+
+  /** 装身具が呪われていた：紫に沈む光と、甘い声 */
+  cursedFx(def) {
+    const hero = this.exp.hero;
+    if (!hero) return;
+    const hb = this.body(hero);
+    const hy = this.head(hero).y;
+    this.fx({ type: 'wash', color: '#7a2a8f', alpha: 0.35, mode: 'full', life: 1.4, inSec: 0.1 });
+    this.fx({ type: 'swirl', x: hb.x, y: hb.y - 20, shapes: ['heart', 'heartLine', 'dot'], colors: ['#b85cff', '#ff4fa3', '#2a1f40'], count: 26, r0: 110, r1: 8, turns: 1.4, life: 1.0, size: [4, 9], glow: true });
+    this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hy - 90, text: `${def.name}が、肌に吸いついて離れない……`, color: '#d9a6ff', size: 24, life: 2.0, rise: 10 });
+    this.emit('se', { id: 'cursed' });
+    this.emit('log', 'relicCursed', { name: def.name, cost: def.cost });
   },
 
   /** 主人公のターンが終わった：スキルのクールダウンが進む（名前は昔のまま） */

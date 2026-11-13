@@ -599,7 +599,7 @@ export class BattleFx {
         break;
       }
       case 'expGain': {
-        const style = expPopupStyle(e.amount, e.ref, { lowRatio: e.low ?? 0.01 });
+        const style = expPopupStyle(e.amount, e.ref, { lowRatio: e.low ?? 0.01, tMax: e.tMax ?? 1 });
         this.push({
           kind: 'expGain', x: e.x, y: e.y, text: expPopupText(e.amount), style,
           font: `900 ${style.size}px ${this.fontFamily}`, age: 0, life: style.life

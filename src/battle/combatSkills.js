@@ -81,10 +81,11 @@ export const skillMethods = {
     const wait = this.skillWait(id);
     if (wait > 0) return `${s.name}は、あと ${wait} ターンで使える`;
     const A = this.B.runSkills.active;
+    const ws = this.weaponSkillBlocked(id);   // 武器のスキル（combatWeaponSkills.js）
+    if (ws !== undefined) return ws;
     switch (id) {
       case 'magic': return this.magicTarget() ? null : '届くところに、見えている敵がいない';
       case 'shockwave':
-      case 'whirl':
       case 'drainBack': return this.enemiesAround(1).length ? null : '隣に敵がいない';
       case 'flash': return this.enemiesAround(A.flash.range, { visible: true }).length ? null : '近くに、見えている敵がいない';
       case 'thunder': return this.visibleEnemies().length ? null : '見えている敵がいない';
@@ -120,10 +121,12 @@ export const skillMethods = {
 
   // 敵にダメージ（スキル）。倒したら killEnemy
   skillHit(u, dmg, delay = 0.25, color = '#ffe066') {
+    u = this.coverFor(u);   // かばう
     const countered = this.checkCounter(u);   // 見せつけ返し：隣の子を技で叩こうとしても、手が止まる（離れていれば来ない）
     dmg *= damageTakenMul(this, u) * this.charmBurnMul(u) * (countered ? this.B.counter.damageMul : 1);   // エリート・鉄壁・守護・目に焼き付いた子など
     dmg = Math.max(1, Math.round(dmg));
     u.hp = Math.max(0, u.hp - dmg);
+    this.onEnemyDamaged(u, dmg);   // 溜め・呼ぶ・おめかしは、崩れる
     this.bonds?.interrupt?.(u);
     const b = this.body(u);
     this.fx({ type: 'burst', delay, x: b.x, y: b.y - 20, shapes: ['star', 'dot'], colors: [color, '#ffffff'], count: 12, speed: [70, 180], size: [3, 7], life: 0.55 });
@@ -155,7 +158,7 @@ export const skillMethods = {
     const target = this.magicTarget();
     const hero = this.exp.hero;
     hero.setDir?.(Math.sign(target.tx - hero.tx), Math.sign(target.ty - hero.ty));
-    const dmg = Math.max(1, Math.round(target.maxHp * m.rate * (0.9 + Math.random() * 0.2)));
+    const dmg = Math.max(1, Math.round(this.B.enemy.hpBase * m.rate * (0.9 + Math.random() * 0.2)));   // 攻撃力（敵の HP は hpBase ×階の増え幅）
     const hb = this.body(hero);
     const tb = this.body(target);
     this.emit('anim', { unit: hero, tag: 'attack_side' });
@@ -182,7 +185,7 @@ export const skillMethods = {
       }
       this.bonds?.interrupt?.(u);
       this.skillStun(u, A.stun, 0.15, 'ふらっ');
-      this.skillHit(u, u.maxHp * A.rate, 0.15, s.color);
+      this.skillHit(u, this.B.enemy.hpBase * A.rate, 0.15, s.color);
     }
   },
 
@@ -221,7 +224,7 @@ export const skillMethods = {
     hero.setDir?.(Math.sign(u.tx - hero.tx), Math.sign(u.ty - hero.ty));
     this.fx({ type: 'flow', from: { x: tb.x, y: tb.y - 20 }, to: { x: hb.x, y: hb.y - 20 }, shapes: ['heart', 'dot'], colors: ['#ff9bd0', '#ffffff'], count: 14, size: [4, 7], life: 0.5, glow: true });
     this.emit('se', { id: 'heartPop', gain: 0.8 });
-    this.skillHit(u, u.maxHp * A.rate, 0.1, s.color);
+    this.skillHit(u, this.B.enemy.hpBase * A.rate, 0.1, s.color);
     this.heroMpGain(this.hs.maxMp * A.mpRate);
   },
 
@@ -235,7 +238,7 @@ export const skillMethods = {
       if (u?.kind !== 'enemy' || u.hp <= 0) continue;
       const b = this.body(u);
       this.fx({ type: 'slash', x: b.x, y: b.y, dx, dy });
-      this.skillHit(u, u.maxHp * A.rate * (0.9 + Math.random() * 0.2), 0.1, s.color);
+      this.skillHit(u, this.weaponSkillDmg(A.mul), 0.1, s.color);   // 剣のスキル：攻撃力 × mul
     }
   },
 
@@ -293,7 +296,7 @@ export const skillMethods = {
       const b = this.body(u);
       const d = 0.1 + i * 0.06;
       this.fx({ type: 'flow', delay: d, from: { x: b.x, y: b.y - 200 }, to: { x: b.x, y: b.y - 20 }, shapes: ['star', 'dot'], colors: ['#c9a6ff', '#ffffff'], count: 10, size: [4, 8], life: 0.25, glow: true });
-      this.skillHit(u, u.maxHp * A.rate, d + 0.25, s.color);
+      this.skillHit(u, this.B.enemy.hpBase * A.rate, d + 0.25, s.color);
     });
   },
 

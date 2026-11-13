@@ -27,15 +27,17 @@ function setup({ arena = true } = {}) {
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
 const hit = (t, e) => { const hp = e.hp; withRandom(0.5, () => t.c.heroAttack(e)); return hp - e.hp; };
 
-// 種族の格は無い。最大 HP はレベルで決まり、レベルが上がると増える（主人公も）
+// 種族の格は無い。最大 HP は階で決まり、レベルでは増えない（主人公は、レベルで増える）
 {
   const t = setup();
   const a = t.exp.spawnEnemy('kitten', 7, 7, 10);
-  const b = t.exp.spawnEnemy('demonicChinaGirl', 5, 7, 10);
-  assert.equal(a.maxHp, b.maxHp, '種族で変わらない');
-  assert.equal(a.maxHp, B.enemy.baseHp + B.enemy.hpPerLevel * 9);
+  const b = t.exp.spawnEnemy('demonicChinaGirl', 5, 7, 1);
+  assert.equal(a.maxHp, b.maxHp, '種族・レベルで変わらない');
+  assert.equal(a.maxHp, B.enemy.hpBase, '1 階は 100');
+  a.hp = 50;
   enemyLevelUp(a, 3, B);
-  assert.equal(a.maxHp, b.maxHp + B.enemy.hpPerLevel * 3, '敵：レベルで最大 HP が上がる');
+  assert.equal(a.maxHp, b.maxHp, '敵：レベルが上がっても、最大 HP は変わらない');
+  assert.ok(a.hp > 50, '少し回復する');
   assert.ok(B.battle.levelUp.hp > 0, '主人公も、レベルで最大 HP が上がる');
   const hs = t.c.hs;
   const hp0 = hs.maxHp;

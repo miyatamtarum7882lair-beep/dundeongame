@@ -123,6 +123,19 @@ export const floorMethods = {
     if (tile.kind === 'neon') this.neonStep(tile);
     if (tile.kind === 'wake') this.wakeStep(tile);
     if (tile.kind === 'fakeExit') this.fakeExitStep(tile);
+    if (tile.kind === 'altar') this.altarStep(tile);
+  },
+
+  // 祭壇：触れると、その階の全域が見える（代償は無し）
+  altarStep() {
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    this.exp.revealWholeMap?.();
+    this.fx({ type: 'ring', x: hb.x, y: hb.y - 20, r: 160, color: '#fff6c8', width: 8, alpha: 0.9, life: 0.9 });
+    this.fx({ type: 'burst', x: hb.x, y: hb.y - 40, shapes: ['star', 'dot'], colors: ['#fff6c8', '#ffffff', '#ffd36b'], count: 26, speed: [80, 220], size: [3, 7], life: 1.0, gravity: -40, glow: true });
+    this.emit('se', { id: 'holyChime', gain: 0.9 });
+    this.emit('log', 'altarRevealed', {});
+    this.emit('persist');
   },
 
   // 夢魔の寝室：目覚めのしるし（鈴の音で、少しだけ意識が戻る）

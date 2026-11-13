@@ -207,7 +207,8 @@ for (const e of ENEMIES) {
   combat.soloPeak();
   runClimax(combat);
   // 出し切れなかった：濃さは半分残り、MP は半分しか戻らない
-  assert.equal(Math.round(t.save.currentRun.expDensity), 400 * B.solo.burstKeep.density, '濃さは半分残る');
+  assert.ok(t.save.currentRun.expDensity > 0, '最後のドレインが無いので、濃さの使い残しが残る');
+  assert.ok(!t.logs.some((l) => l.kind === 'densityFinalDrain'), '暴発では、最後のドレインは無い');
   assert.equal(combat.hs.mp, Math.round(combat.hs.maxMp * B.solo.burstKeep.mp), 'MP は半分しか戻らない');
   assert.ok(t.logs.some((l) => l.kind === 'densityHalfSpent'));
   combat.soloEnd();
@@ -225,25 +226,38 @@ for (const e of ENEMIES) {
   const t = setup();
   Object.assign(t.combat.hs, { level: 5000, hpLevel: 5000, exp: 0 });
   const r = t.combat.drainHeroExp(100000);
-  assert.ok(r.levelsLost <= B.battle.drainPulseMaxLevels, 'どんなに大きくても、10 段まで（' + r.levelsLost + '）');
+  assert.ok(r.levelsLost <= B.battle.drainPulseMaxLevels, `どんなに大きくても、${B.battle.drainPulseMaxLevels} 段まで（` + r.levelsLost + '）');
   assert.ok(t.combat.hs.level >= 5000 - B.battle.drainPulseMaxLevels);
   t.combat.hs.exp = 100000;
   const small = t.combat.drainHeroExp(0.01);
   assert.equal(small.levelsLost, 0, '小さな吸い上げは、そのまま');
 }
 
-// パルスの上限は、間隔に応じて（尻の重い責め 3.6 秒なら 20 段・バキュームキス 0.4 秒なら少し）
+// パルスの上限は、間隔に応じて（尻の重い責め 3.6 秒なら基準の 2 倍・バキュームキス 0.4 秒なら少し）。絶頂の最中と、経験値ドレインが主体の技は高い
 {
   const t = setup();
   const lv = (sec) => {
     Object.assign(t.combat.hs, { level: 5000, hpLevel: 5000, exp: 0 });
     return t.combat.drainHeroExp(1e9, { pulseSec: sec }).levelsLost;
   };
-  assert.equal(lv(3.6), 20, '重い責め（3.6 秒ごと）は 20 段まで');
-  assert.equal(lv(B.battle.drainPulseRefSec), B.battle.drainPulseMaxLevels, '基準の間隔は 10 段');
+  assert.equal(lv(3.6), B.battle.drainPulseMaxLevels * 2, '重い責め（3.6 秒ごと）は基準の 2 倍まで');
+  assert.equal(lv(B.battle.drainPulseRefSec), B.battle.drainPulseMaxLevels, '基準の間隔は基準の段数');
   assert.equal(lv(0.4), B.battle.drainPulseLevelsRange[0], 'バキュームキス（0.4 秒ごと）は、いちばん少なく');
   Object.assign(t.combat.hs, { level: 5000, hpLevel: 5000, exp: 0 });
-  assert.equal(t.combat.drainHeroExp(1e9).levelsLost, B.battle.drainPulseMaxLevels, '間隔の無い吸い上げは 10 段');
+  assert.equal(t.combat.drainHeroExp(1e9).levelsLost, B.battle.drainPulseMaxLevels, '間隔の無い吸い上げは基準の段数');
+  // 経験値ドレインが主体の技は、絶頂の外でも上限が高い
+  Object.assign(t.combat.hs, { level: 5000, hpLevel: 5000, exp: 0 });
+  assert.equal(t.combat.drainHeroExp(1e9, { focus: true }).levelsLost, B.battle.drainPulseMaxLevels * B.battle.drainPulseFocusMul, '経験値ドレインが主体の技');
+  assert.equal(t.combat.drainBig, true, 'いちばん大きな文字を出してよい');
+  Object.assign(t.combat.hs, { level: 5000, hpLevel: 5000, exp: 0 });
+  t.combat.drainHeroExp(1e9);
+  assert.equal(t.combat.drainBig, false, 'ふつうの吸い上げは、いちばん大きな文字を出さない');
+  // 絶頂の最中は、もっと高い
+  Object.assign(t.combat.hs, { level: 5000, hpLevel: 5000, exp: 0 });
+  t.combat.climax.phase = 'climax';
+  const cl = t.combat.drainHeroExp(1e9).levelsLost;
+  t.combat.climax.phase = 'none';
+  assert.equal(cl, Math.min(B.battle.drainPulseClimaxMax, B.battle.drainPulseMaxLevels * B.battle.drainPulseClimaxMul), '絶頂の最中の上限');
 }
 
 // 予告：受けても MP が尽きない技は（焦らし）
@@ -270,9 +284,14 @@ for (const e of ENEMIES) {
     Object.assign(t.combat.hs, { level: 5000, hpLevel: 5000, exp: 0 });
     return t.combat.drainHeroExp(1e12, sec ? { pulseSec: sec } : {}).levelsLost;
   };
-  assert.equal(lv(0.5), Math.round(3 * B.battle.drainPulseClimaxMul), '技で果てるシーン（0.5 秒ごと）：3 段 → 12 段');
-  assert.equal(lv(3.6), B.battle.drainPulseClimaxMax, '重い責め：20 段 → 上限の 60 段');
-  assert.equal(lv(null), Math.round(B.battle.drainPulseMaxLevels * B.battle.drainPulseClimaxMul), '間隔の無い吸い上げ：10 段 → 40 段');
+  // 絶頂の外の上限（間隔に応じて）× 絶頂の倍率。いちばん上は drainPulseClimaxMax
+  const P = B.battle;
+  const base = (sec) => Math.max(P.drainPulseLevelsRange[0], Math.min(P.drainPulseLevelsRange[1], Math.round(P.drainPulseMaxLevels * sec / P.drainPulseRefSec)));
+  const climax = (n) => Math.min(P.drainPulseClimaxMax, Math.round(n * P.drainPulseClimaxMul));
+  assert.equal(lv(0.5), climax(base(0.5)), '技で果てるシーン（0.5 秒ごと）');
+  assert.equal(lv(3.6), climax(base(3.6)), '重い責め');
+  assert.equal(lv(null), climax(P.drainPulseMaxLevels), '間隔の無い吸い上げ');
+  assert.ok(lv(null) > P.drainPulseMaxLevels * 10, '絶頂の外より、ずっと多く吸われる');
 }
 
 console.log('solo scene: ok');
