@@ -21,10 +21,16 @@ export const STAGES = [
     unlockAfter: 'meadow'
   },
   {
-    id: 'boudoir', no: 4, name: '夢魔の寝室', short: '寝室',
+    id: 'mirror', no: 4, name: '鏡の迷宮', short: '鏡',
+    desc: '鏡の衝立が並ぶ迷宮。映った子は本物とは限らない。鏡は割れば近道になるが、音で気づかれる。結界を張る子が待っている',
+    color: '#c9b8ff', bg: '#0c0818',
+    unlockAfter: 'district'
+  },
+  {
+    id: 'boudoir', no: 5, name: '夢魔の寝室', short: '寝室',
     desc: '夢のいちばん深いところ。通路は移ろい、偽の出口が誘う。目覚めのしるしを集めて、目を覚まそう',
     color: '#d68cff', bg: '#12061a',
-    unlockAfter: 'district'
+    unlockAfter: 'mirror'
   }
 ];
 

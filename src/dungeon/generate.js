@@ -10,7 +10,70 @@ import { stageDungeon, stageCfg } from '../data/stages.js';
 
 export const TILE = { WALL: 0, FLOOR: 1, STAIRS: 2 };
 // 地面の飾り（歩けるかどうかは変えない）。草原の小道・草むら・花畑。繁華街の道路・店の床・店の入り口
-export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, DOOR: 6, VEIL: 7 };   // VEIL：夢魔の寝室の、移り変わる通路（薄絹の道）
+export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, DOOR: 6, VEIL: 7, MIRROR: 8 };   // VEIL：夢魔の寝室の、移り変わる通路（薄絹の道）／MIRROR：鏡の迷宮の衝立（壁。体当たりで割れる）
+
+/**
+ * 鏡の迷宮：部屋を横切る鏡の衝立（壁のマスに DECO.MIRROR）。どの列にもすき間があり、部屋は分断しない
+ *   置いたあとで階のつながりを確かめ、切れてしまう部屋は元に戻す
+ */
+function placeMirrorPanes({ w, h, tiles, deco, rooms, rnd, ri, P }) {
+  const reach = () => {
+    const seen = new Uint8Array(w * h);
+    const first = tiles.findIndex((t) => t !== TILE.WALL);
+    if (first < 0) return true;
+    const q = [first];
+    seen[first] = 1;
+    while (q.length) {
+      const k = q.pop();
+      const x = k % w;
+      const y = (k - x) / w;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const n = ny * w + nx;
+        if (seen[n] || tiles[n] === TILE.WALL) continue;
+        seen[n] = 1;
+        q.push(n);
+      }
+    }
+    for (let k = 0; k < tiles.length; k++) if (tiles[k] !== TILE.WALL && !seen[k]) return false;
+    return true;
+  };
+  for (const r of rooms) {
+    if (r.w < 6 || r.h < 6 || rnd() >= (P.roomChance ?? 0.8)) continue;
+    const vertical = r.w >= r.h;
+    const span = vertical ? r.w : r.h;
+    const lines = Math.max(r.w, r.h) >= (P.bigRoom ?? 10) ? 2 : 1;
+    const c = vertical ? r.x + Math.floor(r.w / 2) : r.y + Math.floor(r.h / 2);
+    const lo = (vertical ? r.x : r.y) + 2;
+    const hi = (vertical ? r.x : r.y) + span - 3;
+    const picks = [];
+    for (let tries = 0; tries < 20 && picks.length < lines; tries++) {
+      const p = ri(lo, hi);
+      if (p >= c - 1 && p <= c + 3) continue;   // 部屋の真ん中（通路の入り口・始まりの位置）は空ける
+      if (picks.some((q) => Math.abs(q - p) < 2)) continue;
+      picks.push(p);
+    }
+    const placed = [];
+    for (const p of picks) {
+      const len = vertical ? r.h : r.w;
+      const gaps = new Set([ri(0, len - 1)]);
+      if (rnd() < (P.extraGapChance ?? 0.4)) gaps.add(ri(0, len - 1));
+      for (let i = 0; i < len; i++) {
+        if (gaps.has(i)) continue;
+        const x = vertical ? p : r.x + i;
+        const y = vertical ? r.y + i : p;
+        const k = y * w + x;
+        if (tiles[k] !== TILE.FLOOR) continue;
+        tiles[k] = TILE.WALL;
+        deco[k] = DECO.MIRROR;
+        placed.push(k);
+      }
+    }
+    if (!reach()) for (const k of placed) { tiles[k] = TILE.FLOOR; deco[k] = DECO.NONE; }
+  }
+}
 
 const ATTR_KEYS = ['mouth', 'bust', 'hand', 'hip', 'foot'];
 
@@ -380,6 +443,9 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
     const b = rooms[ri(0, rooms.length - 1)];
     if (a !== b) connect(a, b);
   }
+
+  // 鏡の迷宮：部屋に鏡の衝立を立てる
+  if (D.layout === 'mirror') placeMirrorPanes({ w, h, tiles, deco, rooms, rnd, ri, P: SC.panes ?? {} });
 
   // 3. 開始位置と階段
   const walkable = (x, y) => x >= 0 && y >= 0 && x < w && y < h && tiles[y * w + x] !== TILE.WALL;

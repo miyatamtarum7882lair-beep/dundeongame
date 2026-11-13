@@ -1803,7 +1803,40 @@ export const B = deepFreeze({
       shopGold: { min: 1, max: 2 },
       equipChance: 0.5
     },
-    // ステージ4：夢魔の寝室（夢のいちばん深いところ）。4 階
+    // ステージ4：鏡の迷宮。部屋に鏡の衝立が立ち、迷路のようになっている。4 階
+    mirror: {
+      enemyLevelAdd: 15,
+      // よく出る子：結界・分身を使う強敵（重み ×mul）
+      spawnBias: {
+        mul: 3,
+        species: ['lilacNeko', 'cautionHood', 'crimsonTwintail', 'heartHandBunny', 'smirkSuccubus', 'whisperTwins', 'wetSilverLady', 'beretDevil', 'fangPuppy', 'tongueBunny']
+      },
+      // 強敵：この迷宮では 1 階から、1 階に 2 体まで。結界を張る子が、どの階にも必ず 1 体はいる
+      strong: { minFloor: 1, maxPerFloor: 2, guarantee: ['lilacNeko', 'cautionHood', 'crimsonTwintail', 'heartHandBunny', 'smirkSuccubus', 'whisperTwins'] },
+      dungeon: {
+        layout: 'mirror',
+        width: 64,
+        height: 46,
+        floorsPerDungeon: 4,
+        hpPerFloor: 0.27,
+        fovRadius: 6,            // 鏡の向こうは見えない
+        corridorWidth: { min: 2, max: 3 },
+        extraCorridorRate: 0.35,
+        enemiesPerFloor: { min: 5, max: 7, perFloor: 0.5 },
+        packSize: { min: 1, max: 2 },
+        reinforce: { everyTurns: 22, maxEnemies: 10, minPathDist: 10 },
+        aggroRange: 10
+      },
+      // 鏡の衝立：部屋の roomChance で、部屋を横切る鏡の列（すき間が 1〜2 マス）。大きな部屋は 2 列
+      panes: { roomChance: 0.8, bigRoom: 10, extraGapChance: 0.4 },
+      // 鏡を割る：体当たりで割れて、通れるようになる。割れた音で、noise マス以内の子が気づいてやってくる
+      mirrorBreak: { noise: 8 },
+      // 鏡像：敵の chance で、そっくりの偽物が隣に立つ（max 体まで）。隣に来るまで見分けられない。ひと叩きで消える
+      reflections: { chance: 0.45, max: 4 },
+      // 合わせ鏡：鏡の前に立って番を終えると、chance で「鏡の中の自分が誘われる」。経験値が density 濃くなる
+      mirrorGaze: { chance: 0.3, density: 12 }
+    },
+    // ステージ5：夢魔の寝室（夢のいちばん深いところ）。4 階
     boudoir: {
       enemyLevelAdd: 10,
       memoryBias: 0.5,           // 負け癖 1 段ごとに、その子の出やすさ +50%（甘い思い出）

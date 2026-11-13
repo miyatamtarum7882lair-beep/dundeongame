@@ -500,6 +500,10 @@ export const LOG_KINDS = {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: '残っていた経験値の濃さ {density} を、最後にぜんぶ搾り出された（EXP -{amount}）'
   },
+  // 鏡の迷宮
+  mirrorBroken: { mark: '✦', color: 'cyan', importance: 'major', se: null, text: '鏡を割った！ 通れるようになった（割れた音に {count} 人が気づいた）' },
+  reflectionRevealed: { mark: '◇', color: 'cyan', importance: 'minor', se: null, text: '{name}は、ただの鏡像だった（ひと叩きで消える）' },
+  mirrorGaze: { mark: '♥', color: 'purple', importance: 'minor', se: null, text: '鏡の中の自分が、誘われている……経験値の濃さ +{density}' },
   // 強敵の仕掛け（battle/combatGimmick.js）
   gimmickSet: { mark: '!', color: 'pink', importance: 'major', se: null, text: '{name}の「{skill}」！' },
   gimmickFailed: { mark: '…', color: 'cyan', importance: 'minor', se: null, text: '{name}の「{skill}」は、うまくいかなかった' },

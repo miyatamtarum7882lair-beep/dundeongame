@@ -16,7 +16,7 @@ import { STAGES } from '../data/stages.js';
 import { Combat } from '../battle/combat.js';
 import { EnemyPhase } from '../battle/enemyPhase.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
-import { generateFloor, generateArena, speciesPicker, TILE } from './generate.js';
+import { generateFloor, generateArena, speciesPicker, TILE, DECO } from './generate.js';
 import { perkAdd, perkMul } from '../battle/enemyPerks.js';
 import { hasLearned } from '../battle/skillEvolution.js';
 import { FloorMap } from './floorMap.js';
@@ -135,12 +135,15 @@ export class Exploration extends Emitter {
     } else {
       this.limitStrongSpawns(gen.enemySpawns, floor);   // 強敵は、浅い階には出ない・1 階に 1 体まで
       for (const s of gen.enemySpawns) {
+        if (s.extra) { const c = this.freeNear(s.x, s.y); s.x = c.x; s.y = c.y; }
         const u = this.spawnEnemy(s.species, s.x, s.y);
         if (!u) continue;
         if (s.comboId) { u.comboId = s.comboId; u.comboPack = s.pack; }   // 組み合わせ技の試練の二人組
         if (s.role) { u.dojoRole = s.role; u.dojoPack = s.pack; }         // 道場の先輩と後輩
       }
       this.combat.rollFloorElites(this.units.filter((u) => u.kind === 'enemy'));   // ときどき、エリート個体
+      const RF = stageCfg(B, run.stageId).reflections;
+      if (RF) this.combat.seedReflections?.(RF);   // 鏡の迷宮：そっくりの鏡像
       // この冒険で出た種族を覚えておく（次の階で出にくくする）
       run.speciesUsed ??= {};
       for (const s of gen.enemySpawns) run.speciesUsed[s.species] = (run.speciesUsed[s.species] ?? 0) + 1;
@@ -402,24 +405,93 @@ export class Exploration extends Emitter {
     const picker = speciesPicker(run.floor, this.B, spawnWeightsFor(this.save.persistent, this.B, run.stageId));
     let sp = picker.pick(Math.random);
     // 強敵は、浅い階・もう強敵がいる階には、援軍で来ない（選び直す。強敵しか出ない設定なら、そのまま）
-    const strongHere = (this.units ?? []).some((u) => u.kind === 'enemy' && u.decoyOf == null && ENEMIES_BY_ID[u.speciesId]?.strong);
-    for (let i = 0; i < 12 && ENEMIES_BY_ID[sp]?.strong && ((run.floor ?? 1) < this.B.strongEnemy.minFloor || strongHere); i++) sp = picker.pick(Math.random);
+    const S = this.strongCfg();
+    const strongHere = (this.units ?? []).filter((u) => u.kind === 'enemy' && u.decoyOf == null && ENEMIES_BY_ID[u.speciesId]?.strong).length >= S.maxPerFloor;
+    for (let i = 0; i < 12 && ENEMIES_BY_ID[sp]?.strong && ((run.floor ?? 1) < S.minFloor || strongHere); i++) sp = picker.pick(Math.random);
     return sp;
   }
 
   /** 階の敵のうち、強敵を数える：浅い階では出さず、1 階に maxPerFloor 体まで（ほかは、ふつうの子に選び直す） */
+  /** 強敵の出かた（ステージで変わる：鏡の迷宮は 1 階から 2 体まで、結界を張る子が必ず） */
+  strongCfg() {
+    return { ...this.B.strongEnemy, ...(stageCfg(this.B, this.save.currentRun.stageId).strong ?? {}) };
+  }
+
   limitStrongSpawns(spawns, floor) {
-    const S = this.B.strongEnemy;
-    const picker = speciesPicker(floor, this.B, spawnWeightsFor(this.save.persistent, this.B, this.save.currentRun.stageId));
+    const S = this.strongCfg();
+    const weights = spawnWeightsFor(this.save.persistent, this.B, this.save.currentRun.stageId);
+    const picker = speciesPicker(floor, this.B, weights);
     let n = 0;
     for (const s of spawns) {
-      if (!ENEMIES_BY_ID[s.species]?.strong || s.comboId || s.role) continue;
+      if (!ENEMIES_BY_ID[s.species]?.strong) continue;
+      if (s.comboId || s.role) { n += 1; continue; }   // 特別な階の二人組は、そのまま（数には入れる）
       if (floor >= S.minFloor && n < S.maxPerFloor) { n += 1; continue; }
       for (let i = 0; i < 12; i++) {
         const sp = picker.pick(Math.random);
         if (!ENEMIES_BY_ID[sp]?.strong) { s.species = sp; break; }
       }
     }
+    // 必ず出る強敵（鏡の迷宮の、結界を張る子）：まだいなければ、ひとりを入れ替える
+    const want = (S.guarantee ?? []).filter((id) => ENEMIES_BY_ID[id] && (weights[id] ?? 1) > 0);
+    if (want.length && floor >= S.minFloor && !spawns.some((s) => want.includes(s.species))) {
+      // 強敵がまだ上限に届いていなければ、ふつうの子と入れ替える。届いていれば、強敵どうしで入れ替える
+      const free = (s) => !s.comboId && !s.role;
+      const slot = n < S.maxPerFloor
+        ? [...spawns].reverse().find((s) => free(s) && !ENEMIES_BY_ID[s.species]?.strong)
+        : [...spawns].reverse().find((s) => free(s) && ENEMIES_BY_ID[s.species]?.strong);
+      const pick = want[Math.floor(Math.random() * want.length)];
+      if (slot) slot.species = pick;
+      else if (spawns.length && n < S.maxPerFloor) spawns.push({ x: spawns.at(-1).x, y: spawns.at(-1).y, species: pick, extra: true });   // 入れ替えられる子がいない階（道場など）は、ひとり増やす
+    }
+  }
+
+  /** 鏡の衝立か（鏡の迷宮） */
+  isMirrorPane(x, y) {
+    return Boolean(this.map && !this.base && this.map.tileAt(x, y) === TILE.WALL && this.map.decoAt(x, y) === DECO.MIRROR);
+  }
+
+  /** 鏡を割る：通れるようになる。割れた音で、まわりの子が気づいてやってくる（ターンを使う） */
+  smashMirror(x, y) {
+    const M = stageCfg(this.B, this.save.currentRun.stageId).mirrorBreak ?? { noise: 8 };
+    if (this.travel) this.stopTravel('鏡');
+    this.beginTurn();
+    const k = y * this.map.w + x;
+    this.map.tiles[k] = TILE.FLOOR;
+    this.map.deco[k] = DECO.NONE;
+    this.map.computeEdges();
+    let heard = 0;
+    for (const u of this.units) {
+      if (u.kind !== 'enemy' || chebyshev(u.tx, u.ty, x, y) > M.noise) continue;
+      if (!u.lured) heard += 1;
+      u.lured = true;
+    }
+    const c = this.combat;
+    const p = c.body({ tx: x, ty: y });
+    c.emit('anim', { unit: this.hero, tag: 'attack_side' });
+    c.emit('se', { id: 'thud', tx: x, ty: y });
+    c.emit('se', { id: 'bubblePop', tx: x, ty: y, delay: 0.05 });
+    c.fx({ type: 'impact', x: p.x, y: p.y - 20, size: 56, color: '#e8e0ff' });
+    c.fx({ type: 'burst', x: p.x, y: p.y - 30, shapes: ['star', 'dot', 'heartLine'], colors: ['#ffffff', '#c9b8ff', '#ffd6ec'], count: 26, speed: [100, 280], size: [3, 8], life: 0.8, gravity: 260 });
+    c.fx({ type: 'callout', x: p.x, y: p.y - 80, text: heard ? `パリーン！（${heard} 人が気づいた）` : 'パリーン！', color: '#e8e0ff', size: 22 });
+    c.emit('log', 'mirrorBroken', { count: heard });
+    c.actedThisTurn = true;
+    this.endHeroAction(null);
+    return true;
+  }
+
+  /** 合わせ鏡：鏡の前で番を終えると、鏡の中の自分が誘われる（経験値が濃くなる） */
+  tickMirror() {
+    if (this.base || !this.map) return;
+    const M = stageCfg(this.B, this.save.currentRun.stageId).mirrorGaze;
+    if (!M || this.combat.bound || this.combat.solo || this.combat.defeated) return;
+    const h = this.hero;
+    const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => this.isMirrorPane(h.tx + dx, h.ty + dy));
+    if (!near || Math.random() >= M.chance) return;
+    this.combat.addDensity?.(M.density);
+    const hb = this.combat.body(h);
+    this.combat.fx({ type: 'callout', x: hb.x, y: this.combat.head(h).y - 70, text: '鏡の中の自分が、誘われている……', color: '#c9b8ff', size: 18, life: 1.8 });
+    this.combat.fx({ type: 'burst', x: hb.x, y: hb.y - 30, shapes: ['heart', 'star'], colors: ['#c9b8ff', '#ffd6ec'], count: 8, speed: [20, 60], size: [4, 7], life: 1.0, gravity: -40 });
+    this.combat.emit('log', 'mirrorGaze', { density: M.density });
   }
 
   // ---- 繁華街（ステージ3）----
@@ -1257,6 +1329,8 @@ export class Exploration extends Emitter {
     this.combat.heroFaced?.();   // 背中を向けた（後ろを向いて♡）
     if (shift) return false;   // 向きだけ変える。ターンは進まない
 
+    // 鏡の迷宮：鏡の衝立に体当たりすると、割れて通れるようになる（音で、まわりの子が気づく）
+    if (this.isMirrorPane(hero.tx + dx, hero.ty + dy)) return this.smashMirror(hero.tx + dx, hero.ty + dy);
     if (!canStep(this.walk, hero.tx, hero.ty, dx, dy)) return false;   // 壁。ターンは進まない
     // 踏みしだきの躾け：足がもつれて転ぶ（ターンを使う）
     if (!this.unitAt(hero.tx + dx, hero.ty + dy) && this.combat.stumbleCheck()) return this.doWait();
@@ -1487,6 +1561,7 @@ export class Exploration extends Emitter {
     this.tickReinforce();
     this.tickNight();
     this.tickDream();
+    this.tickMirror();   // 鏡の迷宮：合わせ鏡
     this.combat.bonds.tryStart(1);
     this.emit('turn', this.turnCount);
 

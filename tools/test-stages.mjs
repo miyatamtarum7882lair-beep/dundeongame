@@ -11,8 +11,9 @@ import { CONDITIONS } from '../src/data/conditioning.js';
 
 // ステージの一覧と解放
 {
-  assert.equal(STAGES.length, 4);
-  assert.deepEqual(STAGES.map((s) => s.no), [1, 2, 3, 4]);
+  assert.equal(STAGES.length, 5);
+  assert.deepEqual(STAGES.map((s) => s.no), [1, 2, 3, 4, 5]);
+  assert.deepEqual(STAGES.map((s) => s.id), ['dungeon', 'meadow', 'district', 'mirror', 'boudoir'], '鏡の迷宮が 4、夢魔の寝室が 5');
   const p = { stageClears: {}, debugSettings: {} };
   assert.ok(stageUnlocked(p, 'dungeon'));
   assert.ok(!stageUnlocked(p, 'meadow'), 'ダンジョンをクリアするまで、草原には入れない');

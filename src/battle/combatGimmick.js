@@ -298,6 +298,10 @@ export const gimmickMethods = {
     } finally {
       this.exp.noTwin = false;
     }
+    if (n > 0 && s.silent) {
+      for (const d of this.decoysOf(e)) d.reflection = Boolean(s.reflection);
+      return n;
+    }
     if (n > 0) {
       e.decoyTell = s.tell ?? 'none';
       e.decoyShuffle = Boolean(s.shuffle);
@@ -308,6 +312,30 @@ export const gimmickMethods = {
       this.exp.refresh?.();
     }
     return n;
+  },
+
+  /** 鏡の迷宮：階の始めに、敵の何人かのそばに、そっくりの鏡像を立てる（エリートには付けない） */
+  seedReflections(R) {
+    let n = 0;
+    for (const e of this.exp.units.filter((u) => u.kind === 'enemy' && u.decoyOf == null && !u.elite && !u.comboId && !u.dojoRole)) {
+      if (n >= R.max) break;
+      if (Math.random() >= R.chance) continue;
+      n += this.spawnDecoys(e, { n: 1, turns: 99999, tell: 'none', look: 'clone', place: 'aroundSelf', silent: true, reflection: true });
+    }
+    return n;
+  },
+
+  /** 鏡像に隣まで近づいた：ただの鏡像だと分かる（半透明になる） */
+  revealReflections() {
+    const hero = this.exp.hero;
+    for (const d of this.exp.units) {
+      if (!d.reflection || d.revealed || d.hp <= 0 || chebyshev(d.tx, d.ty, hero.tx, hero.ty) > 1) continue;
+      d.revealed = true;
+      d.decoyLook = 'ghost';
+      const p = this.body(d);
+      this.fx({ type: 'callout', x: p.x, y: this.head(d).y - 24, text: 'ただの鏡像……！', color: '#c9b8ff', size: 18 });
+      this.emit('log', 'reflectionRevealed', { name: d.name });
+    }
   },
 
   /** 跳んで背後へ。跳んだ跡に、残像を残す（舌出しバニー） */
@@ -395,6 +423,7 @@ export const gimmickMethods = {
 
   /** 主人公が、そのマスへ歩いた（exploration.doMove）。投げキッスを踏みつぶす・罠を踏む */
   heroSteppedGimmick(x, y) {
+    this.revealReflections();
     const hz = this.hazards();
     for (const m of hz.filter((h) => h.kind === 'missile' && h.x === x && h.y === y)) {
       this.exp.hazards = this.hazards().filter((h) => h !== m);
@@ -688,7 +717,7 @@ export const gimmickMethods = {
     for (const u of this.exp.units) {
       if (u.kind !== 'enemy' || u.decoyOf == null) continue;
       const o = this.exp.units.find((x) => x.id === u.decoyOf);
-      if (o) { u.maxHp = o.maxHp; u.hp = Math.max(1, o.hp); }
+      if (o) { u.maxHp = o.maxHp; u.hp = Math.max(1, o.hp); u.name = o.name; }
     }
     // 双子：倒れた片割れを、起こしにくる
     for (const u of [...this.exp.units]) {
@@ -721,6 +750,7 @@ export const gimmickMethods = {
       this.speak(sib, '……ぽしょ。起こしてくれて、ありがと');
       this.emit('log', 'twinRevived', { name: sib.name });
     }
+    this.revealReflections();
     if ((this.silenceTurns ?? 0) > 0) {
       this.silenceTurns -= 1;
       if (this.silenceTurns === 0) this.emit('log', 'silenceEnd', {});

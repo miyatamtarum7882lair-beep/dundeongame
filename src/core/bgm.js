@@ -47,7 +47,18 @@ const STAGE_STYLES = {
     track: { explore: { bpm: 92, bass: 0.09, arp: 0.018, beat: 0.06 }, bound: { bpm: 112, beat: 0.24 } },
     padType: 'sawtooth', padCutoff: 900, hat: 0.02
   },
-  // ステージ4：夢魔の寝室。とてもゆっくり。夢の中のオルゴールと、ぼやけたパッド
+  // ステージ4：鏡の迷宮。ガラスのように澄んだ、少し不安な響き（オルゴール）
+  mirror: {
+    chords: [
+      { root: 37, tones: [61, 65, 68, 72, 75] },   // D♭maj9
+      { root: 34, tones: [58, 61, 65, 68, 73] },   // B♭m9
+      { root: 30, tones: [54, 58, 61, 65, 70] },   // G♭maj9
+      { root: 32, tones: [56, 60, 63, 66, 70] }    // A♭7
+    ],
+    track: { explore: { bpm: 66, pad: 0.05, arp: 0.03, bass: 0.05 }, bound: { bpm: 96 } },
+    padType: 'sine', padCutoff: 1400, musicBox: true
+  },
+  // ステージ5：夢魔の寝室。とてもゆっくり。夢の中のオルゴールと、ぼやけたパッド
   boudoir: {
     chords: [
       { root: 39, tones: [63, 67, 70, 74, 77] },   // E♭maj9

@@ -1,6 +1,6 @@
 // File: src/dungeon/baseMap.js
 // 拠点マップ（夢の入り口）。主人公を歩かせて、置き物を調べる（ぶつかる・E）。
-//   上：ステージの扉 4 つ（data/stages.js の順）
+//   上：ステージの扉 5 つ（data/stages.js の順）
 //   中：置き物（武器の棚・雪辱の祭壇・レベルもどし薬・姿見・本棚・回想の水晶・オルゴール・デバッグの立て札・帰り道・案内猫）
 //   下：キャラの立ち姿。5 人ずつのまとまり（調べると、その子だけのチャームポイント設定）
 // 置き物の見た目は ui/basePropsView.js、調べたときの処理は main.js（baseInteract）。
@@ -28,7 +28,7 @@ const GROUP_GAP = 1;     // まとまりのあいだ（縦の通路）
 const TOP = 3;           // 扉の行（上に壁を厚めに取り、扉の名前が画面の上にはみ出さないように）
 const ROW_GAP = 2;       // 立ち姿の行の間隔（あいだの 1 行が通路）
 const W = GROUPS_PER_ROW * GROUP + (GROUPS_PER_ROW - 1) * GROUP_GAP + 2;   // 幅（左右の壁を含む）= 19
-const DOOR_X = [2, 7, 11, 16];
+const DOOR_X = [2, 5, 9, 13, 16];
 
 /**
  * 拠点マップを作る。
