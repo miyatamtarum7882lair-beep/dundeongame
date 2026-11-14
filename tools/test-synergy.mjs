@@ -111,7 +111,7 @@ const put = (t, sp, dx, dy) => {
     const exp = new Exploration(B, save);
     const gen = exp.startFloor(save.currentRun.floor);
     void gen;
-    const n = exp.units.filter((u) => u.kind === 'enemy').length;
+    const n = exp.units.filter((u) => u.kind === 'enemy' && !u.eventSpawn).length;   // 採用面接の階（イベント）で増えた子は除く
     const planned = exp.lastPlannedEnemies ?? n;
     if (n > planned) over += 1;
   }

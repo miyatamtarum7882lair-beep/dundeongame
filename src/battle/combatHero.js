@@ -61,7 +61,7 @@ export const heroMethods = {
     const w10 = touched ? null : this.w10DefendMod?.(enemy, { weapon, splash }) ?? null;
     const pressed = Boolean(w10?.press);
     // 冒険者から吸い取った能力：盗賊の身のこなし（ひらりとかわす）・鉄壁（ダメージ半分）
-    const dodged = !touched && (Boolean(w10?.dodge) || pressed || (hasAbility(enemy, 'evasive') && Math.random() < B.fallenAbility.evasive.dodge) || this.eliteDodges(enemy));
+    const dodged = !touched && (Boolean(w10?.dodge) || pressed || (hasAbility(enemy, 'evasive') && Math.random() < B.fallenAbility.evasive.dodge) || this.eliteDodges(enemy) || Boolean(this.awakenDodges?.(enemy)));   // 目覚めた力：化け狐の変化
     // 見せつけ返し：構えている子を正面から叩こうとすると、手が止まる（combatCounter.js）
     const countered = !touched && !dodged && !splash && this.checkCounter(enemy);
     const wall = damageTakenMul(this, enemy) * this.charmBurnMul(enemy) * (countered ? B.counter.damageMul : 1) * (w10?.mul ?? 1);   // エリート・鉄壁・守護・目に焼き付いた子など
@@ -357,6 +357,7 @@ export const heroMethods = {
 
   killEnemy(enemy, d) {
     if (this.decoyKilled?.(enemy, d)) return;   // 分身：消えるだけ（経験値もお金も無い）
+    if (this.eventSpareCheck?.(enemy)) return;   // 見習いサキュバス：見逃すか、とどめをさすか（イベント）
     const { B } = this;
     const hs = this.hs;
     const hero = this.exp.hero;

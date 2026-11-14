@@ -80,6 +80,8 @@ export class Exploration extends Emitter {
 
   // ---- 階の開始 ----
   startFloor(floor) {
+    // 階を降りる：見逃した子（イベント）。拠点・模擬戦からは数えない
+    if (!this.base && !this.arena && !this.floorWasArena && this.map && this.units?.length) this.combat.eventsFloorLeave?.(this.units.slice());
     this.base = false;   // 拠点マップを出て、ダンジョンへ
     this.floorStartTurn = this.turnCount;   // この階に来たターン（階段の気配：revealStairsTurns）
     this.stairsRevealed = false;
@@ -102,6 +104,7 @@ export class Exploration extends Emitter {
 
     // 回想部屋の模擬戦は、ひと部屋のアリーナ
     const arena = this.arena;
+    this.floorWasArena = Boolean(arena);   // 次に階を移るとき、見逃しを数えない
     // 特別な階（data/floorThemes.js）：ときどき。デバッグで決め打ちもできる
     let theme = arena ? null : pickFloorTheme(floor, B, Math.random, save.persistent.debugSettings?.floorTheme ?? null);
     // 草原・繁華街では、地形を変える特別な階（大広間・回廊）にはならない
@@ -169,6 +172,7 @@ export class Exploration extends Emitter {
     if (!arena) {
       this.spawnMerchant(gen, Boolean(variant?.merchant));   // 大娼館の売店の階・ロビーには、必ず
       this.spawnAdventurers();   // 冒険者（味方の NPC）が居合わせる
+      this.combat.eventsFloorStart?.();   // イベントの場所（寝室・隠し金庫・狐の社・行商ちゃん？・採用面接の階）
     }
     this.reinforceTurns = 0;
     this.specialTiles = gen.specialTiles ?? [];   // 特別な階のマス（ルーレット・必殺技の印）
@@ -400,6 +404,7 @@ export class Exploration extends Emitter {
     if (def.twin && !this.noTwin) this.combat.spawnTwin?.(enemy);
     if (def.wave10 && !this.noTwin) this.combat.w10Spawned?.(enemy);   // 強敵・第6弾：双子の相方・組み合わせ技の相方
     else if (def.kawarimi) enemy.kawarimiLeft = B.wave10.kawarimi.perFloor;
+    this.combat.awakenSpawned?.(enemy);   // 目覚めた力（金庫番の執念：HP）
     return enemy;
   }
 
@@ -1789,6 +1794,7 @@ export class Exploration extends Emitter {
 
   finishHeroTurn() {
     this.combat.hedgeStrike?.();   // 槍衾：敵のターンのあと、隣の子を突く
+    this.combat.thornStrike?.();   // 聖なる棘：技を当ててきた子に返す
     this.combat.endTurn();
     this.checkFloorPressure();
     this.tickPursuer();
@@ -2325,6 +2331,7 @@ export class Exploration extends Emitter {
       if (seen) this.combat.enemyDecide(e, { dist, sees: seen });
       return;
     }
+    if (!boundPhase && this.combat.fenceAct?.(e)) return;   // 盗品の闇取引：盗品を持って、行商ちゃんのところへ
     if (!boundPhase) this.combat.synergyAct?.(e);   // 相乗効果：追い込み
     if (!boundPhase && this.combat.w10Act?.(e)) return;   // 強敵・第6弾：交互に動く・指揮・武器を持って逃げる・しつこく詰める
     this.combat.fallenAbilityTurn(e);   // 堕ちた子の能力（堕天の祝福）

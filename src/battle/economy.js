@@ -20,7 +20,8 @@ import { shiftCorruption } from '../data/corruption.js';
 import { expGainMul, resistBonus, relicEff } from './heroBonus.js';
 import { RELICS, hasCurse } from '../data/relics.js';
 import { collectDebuffs } from '../ui/debuffPanel.js';
-import { RUN_SKILLS_BY_ID, runSkillCandidates, slotOpenFor } from '../data/runSkills.js';
+import { RUN_SKILLS_BY_ID, runSkillCandidates, slotOpenFor, runSkillDesc } from '../data/runSkills.js';
+import { gearBuyBackBase } from './combatFence.js';
 
 export function ensureEconomy(p) {
   p.equipment ??= {};
@@ -137,7 +138,11 @@ export class Economy {
     const c = this.combat;
     const hb = c.body(c.exp.hero);
     const hy = c.head(c.exp.hero).y;
-    const gold = Math.min(this.run.gold, Math.round(this.run.gold * (S.gold ?? 0)));
+    const A = this.B.awaken;
+    const deep = c.awakenOf?.(e, `fence_${e.speciesId}`) ?? false;   // 目覚めた力（大怪盗の手口・七つの海の手癖）
+    const goldMul = deep && e.speciesId !== 'mercenary' ? A.thiefGold : 1;
+    const itemChance = !deep ? S.item : e.speciesId === 'thiefGirl' ? 1 : Math.min(1, (S.item ?? 0) * A.thiefItem);
+    const gold = Math.min(this.run.gold, Math.round(this.run.gold * Math.min(1, (S.gold ?? 0) * goldMul)));
     if (gold > 0) {
       this.run.gold -= gold;
       this.p.tributes[e.speciesId] = (this.p.tributes[e.speciesId] ?? 0) + gold;
@@ -146,13 +151,17 @@ export class Economy {
       c.fx({ type: 'damage', delay: 0.2, x: hb.x, y: hy - 70, text: `-${gold}G`, style: 'mp' });
       c.emit('se', { id: 'coinTribute', tx: e.tx, ty: e.ty, gain: 0.7 });
     }
-    if (S.item && Math.random() < S.item) {
+    if (itemChance && Math.random() < itemChance) {
       const owned = Object.entries(this.p.consumables).filter(([, n]) => n > 0).map(([id]) => id);
       if (owned.length) {
         const id = owned[Math.floor(Math.random() * owned.length)];
         this.p.consumables[id] -= 1;
-        this.p.stolenItems.push({ id, raceId: e.speciesId });
-        c.emit('log', 'itemStolen', { name: e.name, item: ITEMS[id].name });
+        // シーフ系の子は、盗品を持ったまま（倒せば取り返せる。行商ちゃんに売られると、買い戻しに並ぶ）
+        if (c.fenceHold?.(e, { kind: 'item', id })) c.w10Log(`${e.name}に「${ITEMS[id].name}」を盗まれた！ 倒せば取り返せる`);
+        else {
+          this.p.stolenItems.push({ id, raceId: e.speciesId });
+          c.emit('log', 'itemStolen', { name: e.name, item: ITEMS[id].name });
+        }
         c.fx({ type: 'callout', delay: 0.35, x: c.body(e).x, y: c.head(e).y - 30, text: `${ITEMS[id].name}、もーらい♡`, color: c.theme(e).main, size: 18 });
       }
     }
@@ -460,6 +469,7 @@ export class Economy {
       const before = hero.weaponItem?.name ?? this.B.weapons[hero.weapon]?.name ?? '';
       hero.weapon = item.type;
       hero.weaponItem = item;
+      delete hero.weaponLost;   // 盗まれて素手だった：新しい武器を拾えば、また戦える
       return { ok: true, message: `${item.name}に持ち替えた（${before}は置いていった）` };
     }
     const cur = this.p.equipment.armor;
@@ -559,7 +569,9 @@ export class Economy {
     if (slot.kind === 'heal') return { name: '甘い介抱', desc: 'HP・MP を全回復して、経験値の濃さを 0 に。一時的な状態異常も消える', icon: '✚' };
     if (slot.kind === 'cure') return { name: `癖ほどき「${slot.name}」`, desc: `永続デバフ「${slot.name}」を 1 段浅くする`, icon: '❀' };
     const s = RUN_SKILLS_BY_ID[slot.id];
-    return { name: `スキル「${s.name}」`, desc: `${s.desc(this.B.runSkills.values, this.B.runSkills.active)}（クールダウン ${this.B.runSkills.active[s.id].cooldown} ターン。この冒険だけ）`, icon: s.icon };
+    const n = this.run.runSkills?.[s.id] ?? 0;
+    const lvTag = s.max > 1 && n > 0 ? ` Lv${n}→${n + 1}` : '';
+    return { name: `スキル「${s.name}」${lvTag}`, desc: `${runSkillDesc(s, this.B, n + 1)}（この冒険だけ）`, icon: s.icon };
   }
 
   // ---- 行商ちゃん（味方。お金だけで、値上がりも無い）----
@@ -620,6 +632,18 @@ export class Economy {
     if (!res.ok) return res;
     this.p.stolenItems.splice(index, 1);
     this.p.consumables[st.id] = (this.p.consumables[st.id] ?? 0) + 1;
+    return res;
+  }
+
+  /** 売られた装備を買い戻す（currentRun.fencedGear） */
+  buyBackGear(index) {
+    const g = this.run.fencedGear?.[index];
+    if (!g) return { ok: false, message: 'もう無い' };
+    const res = this.pay(this.price(gearBuyBackBase(this.B, g)));
+    if (!res.ok) return res;
+    this.run.fencedGear.splice(index, 1);
+    this.combat.fenceReturn(g);
+    this.combat.emit('persist');
     return res;
   }
 

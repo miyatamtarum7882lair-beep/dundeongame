@@ -4,6 +4,9 @@
 //   武器・防具は拾ったときだけ変えられる。装飾品は、ここで持ち物と付け替えられる（呪いは外せない）
 //   ステージ中は M キー・画面下の「ステータス」、拠点は姿見から開く。Esc / M で閉じる
 import { snapshot, gearResist, UP } from './heroStatus.js';
+import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { EVENTS, EVENT_IDS } from '../data/events.js';
+import { AWAKENINGS } from '../data/awakenings.js';
 import { WEAPON_INFO } from '../data/weapons.js';
 import { PARTS, PART_NAMES, ACCESSORY_SLOTS } from '../data/equipment.js';
 import { ATTRS } from '../data/enemies.js';
@@ -167,6 +170,39 @@ export function openStatusView(o) {
     render();
   }
 
+  // イベント（進行中の進め方）と、目覚めた力
+  function eventsSide() {
+    const p = save.persistent;
+    const box = el('div', '', { display: 'flex', flexDirection: 'column', gap: '8px' });
+    box.append(el('div', '♡ イベント', { fontSize: '15px', fontWeight: 'bold', color: '#ffb9dc' }));
+    const live = EVENT_IDS.filter((id) => { const st = p.events?.[id]; return st && (st.seen || st.n > 0) && !st.done; });
+    if (!live.length) box.append(el('div', '進行中のイベントは無い（見つけると、ここに進め方が出る）', { fontSize: '12px', color: '#cbbbd0' }));
+    for (const id of live) {
+      const ev = EVENTS[id];
+      const st = p.events[id];
+      const a = AWAKENINGS[id];
+      const card = el('div', '', { padding: '10px 12px', borderRadius: '12px', background: CARD_BG, border: `1px solid ${PINK}66` });
+      card.append(
+        el('div', `${ev.icon} ${ev.name}　${st.n} / ${ev.goal}`, { fontSize: '15px', fontWeight: 'bold', color: '#ffd6ec' }),
+        el('div', `進め方：${ev.how}`, { fontSize: '12px', color: '#fff0f7', marginTop: '3px', lineHeight: '1.45' }),
+        el('div', `達成すると：${ENEMIES_BY_ID[ev.enemy]?.name ?? ''}の力「${a?.name ?? ''}」が目覚める（永続。${a?.desc ?? ''}）。目覚めた子を倒すと、雪辱ポイントが多めにもらえる`, { fontSize: '12px', color: '#ff9fd0', marginTop: '2px', lineHeight: '1.45' })
+      );
+      const track = el('div', '', { height: '6px', borderRadius: '3px', background: 'rgba(0,0,0,.45)', overflow: 'hidden', marginTop: '6px' });
+      track.append(el('div', '', { height: '100%', width: `${(st.n / ev.goal) * 100}%`, background: 'linear-gradient(90deg, #ff4fa3, #ffb3d9)' }));
+      card.append(track);
+      box.append(card);
+    }
+    const woke = Object.keys(AWAKENINGS).filter((id) => p.awakened?.[id]);
+    if (woke.length) {
+      box.append(el('div', '目覚めた力（永続）', { fontSize: '13px', fontWeight: 'bold', color: '#ff4fa3', marginTop: '4px' }));
+      for (const id of woke) {
+        const a = AWAKENINGS[id];
+        box.append(el('div', `♥ ${ENEMIES_BY_ID[a.enemy]?.name ?? ''}「${a.name}」：${a.desc}（倒すと雪辱ポイント +${B.awaken.rpKill}・誘惑をはねのけると +${B.awaken.rpResist}）`, { fontSize: '12px', color: '#ffd6ec', lineHeight: '1.45' }));
+      }
+    }
+    return box;
+  }
+
   function render() {
     panel.textContent = '';
     const env = o.resistanceOf ? { resistBaseOf: (a) => o.resistanceOf(a) - gearResist(save, a) } : {};
@@ -175,6 +211,7 @@ export function openStatusView(o) {
     const cols = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '18px' });
     cols.append(heroSide(s), gearSide(s));
     panel.append(cols);
+    panel.append(eventsSide());
     panel.append(el('div', msgText, { minHeight: '1.2em', fontSize: '13px', color: '#ff9fd0' }));
   }
 

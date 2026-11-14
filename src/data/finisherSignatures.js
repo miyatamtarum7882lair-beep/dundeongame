@@ -398,8 +398,8 @@ export const FINISHER_SIGNATURES = {
   },
   whisperTwins: {
     motif: 'obsess', label: '双子のステレオ囁き', hits: 6, spread: 2.4, se: 'whisperPosho',
-    texts: ['（ささ）ぽしょ', '（やき）ぽしょ♡', '（ささ）右から', '（やき）左から♡'],
-    finish: '（ささ）もう、わたしたちの声しか（やき）……聞こえないね♡', shapes: ['lips', 'heart', 'bubble'], colors: ['#ff8fc8', '#2a5a6a', W]
+    texts: ['（ささめ）ぽしょ', '（ひそか）ぽしょ♡', '（ささめ）右から', '（ひそか）左から♡'],
+    finish: '（ささめ）もう、わたしたちの声しか（ひそか）……聞こえないね♡', shapes: ['lips', 'heart', 'bubble'], colors: ['#ff8fc8', '#2a5a6a', W]
   },
   // 強敵・第6弾
   shackleAne: {motif: 'capture', label: '鎖の双子・つながれた天国', hits: 5, spread: 2.2, se: 'lockClick', glyph: 'chain', texts: ['じゃらっ♡', 'つかまえた', 'きゅっ', 'もう逃げられない'], finish: 'つながれたまま、ずっと二人のもの♡', shapes: ['chain', 'heart', 'star'], colors: ['#c9a6ff', '#ff6fae', '#ffffff']},

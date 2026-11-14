@@ -989,6 +989,9 @@ export const B = deepFreeze({
       heartThief: { gold: 0.2, item: 0.2 },
       heartjackMaster: { gold: 0.4, item: 0.5 },
       sneakyTaste: { gold: 0.15 },
+      quickPickpocket: { gold: 0.15, item: 0.3 },   // 海賊メイド
+      plunderHands: { gold: 0.25, item: 0.4 },
+      sweepPickpocket: { gold: 0.15, item: 0.3 },   // 盗賊お姉さん
       secretLevelDrain: { gold: 0.1 }
     },
     gearWearPerPulse: 1,         // 拘束の吸収1回ごとに、その部位の装備が溶かされる量
@@ -1408,6 +1411,65 @@ export const B = deepFreeze({
     drainPerGold: 0.0004,        // 貢いだ累計 × この値だけ、その種族の吸収が強くなる
     drainCap: 0.6
   },
+  // 盗品の闇取引（battle/combatFence.js）：シーフ系の子が盗んだ装備・アイテムを、行商ちゃんに売って強くなる
+  fence: {
+    thieves: ['thiefGirl', 'mercenary', 'amaamaOtete', 'whimCat'],   // シーフちゃん・盗賊お姉さん・海賊メイド・気まぐれ猫
+    // 盗む技が当たったとき、装備（武器・防具・装飾品）も盗まれる確率
+    gearChance: {
+      backstabSteal: 0.3, heartThief: 0.25, heartjackMaster: 0.5,            // シーフちゃん
+      sweepPickpocket: 0.3, lootPafuPress: 0.35, grandHeistHug: 0.6,         // 盗賊お姉さん
+      quickPickpocket: 0.3, plunderHands: 0.45                               // 海賊メイド
+    },
+    steps: 2,               // 行商ちゃんへ向かう歩数（1 ターン）。盗賊は逃げ足が速い
+    price: { weapon: [60, 90, 150, 240], armor: 110, relic: 160 },   // 買い戻しの値段（武器は tier ごと）
+    merchantLines: [
+      'ご、ごめんなさい勇者さま……商売は、商売なんです……',
+      'お代はきっちり……あとで買い戻せるように、とっておきますね……',
+      'こ、これ勇者さまの……！ でも、持ち込まれたら断れなくて……'
+    ],
+    thiefLines: [
+      'まいどあり～♡ これで、もっと勝てなくなっちゃうね♡',
+      'あんたの装備、いい値で売れたよ♡ お礼に、たっぷり使ってあげる♡',
+      '取り返したい？ ふふ、じゃあ……奪い返しにおいで♡'
+    ]
+  },
+  // イベント（data/events.js・battle/combatEvents.js）：ステージをまたいで進む、敵ごとの出来事
+  events: {
+    minFloor: 2,
+    floorChance: 0.4,      // 階ごとに、イベントの場所が 1 つ現れる確率（寝室・隠し金庫・狐の社・行商ちゃん？・採用面接の階）
+    weights: { napRoom: 1, thiefVault: 1.4, foxOmikuji: 1, fakeMerchant: 0.8, maidInterview: 0.8, chinaScroll: 0.9, policeCheck: 0.9, confession: 0.9, witchPotion: 0.9 },
+    napRoom: { drowsy: 60, maids: [1, 2] },          // 寝室：眠気 +drowsy、添い寝メイドが 1〜2 人
+    omikuji: { weights: { daikichi: 0.2, kichi: 0.35, kyou: 0.3, daikyou: 0.15 }, kichiMp: 0.3, focusTurns: 5, daikyouDensity: 40, charmTurns: 2 },
+    fakeMerchant: { price: 35, offers: 3 },          // 行商ちゃん？：格安の装飾品（買うと、呪いの装飾品）
+    interview: { maids: 2 },                          // 採用面接の階：メイド長と、メイドが maids 人
+    apprenticeGain: 4,                                // 見逃すと、見習いサキュバスの自信も増える
+    witchPotion: { weights: { good: 0.35, odd: 0.35, bad: 0.3 }, goodTurns: 5, oddDensityMul: 0.5, badDensity: 40, badCharm: 2 },   // 調合台の薬
+    whisperTurns: 3,                                  // 内緒話：左右から挟まれて、これだけ過ごす
+    // イベントの途中の子は、出やすい（出やすさ ×(1 + perStep × 進んだ回数)。達成したら、ふつうに戻る）
+    spawnBoost: { bedroomDevil: { event: 'apprenticeDebut', perStep: 6 } }
+  },
+  // 目覚めた力（data/awakenings.js）。目覚めた子を倒す・その子の誘惑をはねのけると、雪辱ポイント（力の数 ×）
+  awaken: {
+    rpKill: 15, rpResist: 4,
+    thiefGold: 2, thiefGear: 2, thiefItem: 2,          // 盗賊たち：お金・装備・アイテムを盗む
+    mercLoot: 2,                                      // 根こそぎの盗賊：雪辱ポイントを盗む量・上限
+    catFleeSteps: 2, catPress: 0.85, catPressMp: 2.5, // 気まぐれ猫
+    apprenticeMul: 1.4,                               // 一人前のサキュバス
+    napAura: 2, napRange: 2,                          // 深い眠りへの誘い
+    commandTurns: 3, commandMul: 1.5,                 // 完璧な采配
+    vaultHp: 1.6, vaultLootPer: 50, vaultMax: 0.8,    // 金庫番の執念
+    foxStairs: 2, foxMul: 1.3, foxDodge: 0.25,        // 狐の神託・化け狐の変化
+    casinoTurns: 2, casinoLoseMul: 2,                 // 仕組まれた賭け
+    chinaSealTurns: 2,                                // 秘伝の点穴
+    policeSeize: 0.3,                                 // 押収
+    tutorCage: 3, tutorWrongMul: 2,                   // 居残り補習
+    mirrorMul: 1.4, mirrorTurns: 2,                   // 写し身の極み
+    tasteMaxAdd: 3, tastePerMarkAdd: 0.2,             // おかわり自由
+    sisterBind: 1.5, sisterMul: 1.2,                  // 祈りの束縛
+    witchCharm: 0.35, witchCharmTurns: 2,             // 惚れ薬の調合
+    whisperMul: 1.6,                                  // 囁きの重奏
+    maidMul: 1.5                                      // ご奉仕の連携
+  },
   // 行商ちゃん
   merchant: {
     floorChance: 0.7,
@@ -1446,7 +1508,8 @@ export const B = deepFreeze({
   //   growMul：絶頂の瞬間の吸い上げのうち、その子が育つ分の倍率（拘束の絶頂に対する）
   //   finish：とどめ。必殺技で MP が最大の below（奥義は ultimate）を切ったら、焦らさずに残りも吸い切って果てさせる
   solo: { startMul: 1.5, expPerSec: 0.7, pulsesPerSec: 2, shareMul: 1.8, kindMul: { skill: 1, combo: 1, ultimate: 1.4, gaze: 1, burst: 2.0 }, burstTurns: 6,
-    burstKeep: { mp: 0.5 }, burstSecMul: 0.4,   // 暴発：MP は半分までしか戻らない（濃さは最後のドレインが無いので、使い残しがそのまま残る）
+    burstKeep: { mp: 0.5 }, burstSecMul: 0.4,
+    burstAfterglowMul: 0.35,   // 暴発の余韻（行動不能になりやすいターン数）：ふつうの絶頂のこれだけ（最低 1 ターン）   // 暴発：MP は半分までしか戻らない（濃さは最後のドレインが無いので、使い残しがそのまま残る）
     // 技で果てさせた子の育ち：レベルは上乗せしない。永続技能を perkGrants 個（果て方ごと）。上位技がまだなら開放（battle/combatSolo.soloGrowth）
     growMul: 2, perkGrants: { skill: 2, combo: 2, ultimate: 3, gaze: 1, burst: 1 },
     finish: { below: 0.3, ultimate: 0.5 },
@@ -1480,11 +1543,38 @@ export const B = deepFreeze({
       swordChain: 1, swordEdge: 0.15, fistPower: 0.15, spearReach: 0.2, spearPush: 0.25, spearEdge: 0.15,
       bowRange: 2, bowRapid: 0.15, bowPower: 0.15, staffThrift: 0.3, staffPower: 0.15, staffSplash: 0.25,
       magicRate: 0.22, magicRange: 6, magicCooldown: 10, magicPower: 0.3,
-      mpUp: 60, drainGuard: 0.12, coolHead: 0.2, expBoost: 0.3, killHeal: 0.05, steadyHand: 0.15, heartGuard: 10
+      mpUp: 60, drainGuard: 0.12, coolHead: 0.2, killHeal: 0.05, steadyHand: 0.15, heartGuard: 10,
+      quickMind: 0.1,     // 早い立ち直り：スキルのクールダウン -10%/回
+      keenEye: 0.05,      // 見切りの目：敵の技を避ける確率 +5%/回
+      calmBreath: 0.01    // 静かな呼吸：毎ターン MP 最大値の 1%/回
     },
     // スキル（押して使う技能）。左上に maxActive 枠まで（武器のスキル weaponSlots 枠・ほかのスキル otherSlots 枠）。強いものほど cooldown（主人公のターン数）が長い
     //   power：攻撃のスキルの威力（攻撃力 power。敵の HP は enemy.hpBase ×階の増え幅）
     maxActive: 5,
+    // スキルレベル（武器以外のスキル）。もう一度選ぶと 1 上がる（max まで）。
+    //   1 レベルごとに grow の値を足し（ターン・マスは切り捨て）、クールダウンを cdCut ずつ縮める
+    levels: {
+      max: 3,
+      cdCut: 0.15,
+      grow: {
+        magic: { pow: 0.3 },                     // 魔法の矢：威力 +30%
+        shockwave: { rate: 0.05, stun: 0.5 },
+        heal: { mpRate: 0.1 },
+        coolSplash: { densityMul: -0.12 },
+        cleanse: { gaugeDrop: 1 },
+        drainBack: { rate: 0.1, mpRate: 0.05 },
+        mikiri: { turns: 1, evade: 0.08 },
+        focus: { damageMul: 0.2, turns: 0.5 },
+        flash: { range: 1, stun: 0.5 },
+        seal: { turns: 1, range: 1 },
+        stealth: { turns: 2 },
+        thornAura: { rate: 0.12, turns: 1 },
+        blink: {},                               // クールダウンだけ縮む
+        steadfast: { turns: 1 },
+        barrier: { drainMul: -0.1, turns: 1 },
+        thunder: { rate: 0.15 }
+      }
+    },
     weaponSlots: 2,
     otherSlots: 3,
     active: {
@@ -1496,12 +1586,15 @@ export const B = deepFreeze({
       drainBack: { cooldown: 14, rate: 0.2, mpRate: 0.15 },      // 隣の敵から吸い返す
       whirl: { cooldown: 15, mul: 0.9 },                         // 剣：まわり 8 マスを斬る（攻撃力 ×mul）
       focus: { cooldown: 16, turns: 3, damageMul: 1.6 },         // 攻撃が強くなる
+      mikiri: { cooldown: 16, turns: 4, evade: 0.25 },           // 敵の技を避けやすい
+      seal: { cooldown: 18, range: 5, turns: 3 },                // 1 体の技・拘束を封じる
       flash: { cooldown: 18, range: 4, stun: 2 },                // 近くの敵をひるませる
       stealth: { cooldown: 20, turns: 6 },                       // 気づかれにくい
+      thornAura: { cooldown: 20, turns: 5, rate: 0.3 },          // 技を当ててきた子に返す
       blink: { cooldown: 22, minDist: 10, safeRange: 4 },        // 遠くへ跳ぶ
+      steadfast: { cooldown: 22, turns: 4 },                     // 状態異常にかからない
       barrier: { cooldown: 24, turns: 5, drainMul: 0.4 },        // 吸われにくい
       thunder: { cooldown: 30, rate: 0.35 },                     // 見えている敵すべて
-      timeStop: { cooldown: 40, turns: 3 },                      // 敵すべてが止まる
       // ---- 武器のスキル（data/weapons.js）----
       lunge: { cooldown: 8, steps: 2, mul: 1.5 },                // 剣：踏み込み斬り
       parry: { cooldown: 18, turns: 6 },                          // 剣：受け流し（次の拘束を 1 回はじく）

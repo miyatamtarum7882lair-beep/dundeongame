@@ -104,6 +104,7 @@ export class HeroConditions {
   addStatus(id, turns) {
     const def = STATUSES[id];
     if (!def || !(turns > 0)) return [];
+    if (this.blockStatus?.(id)) return [];   // スキル「不動の心」
     const run = this.run;
     if ((run.grace[id] ?? 0) > 0) return [];
     const cur = run.statuses.find((s) => s.id === id);

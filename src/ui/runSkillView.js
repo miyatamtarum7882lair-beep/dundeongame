@@ -1,6 +1,6 @@
 // File: src/ui/runSkillView.js
 // その冒険だけの技能を選ぶ画面。カードを 1 つ選ぶか、「選ばない」。数字キー 1〜3 でも選べる（0 で選ばない）
-import { RUN_SKILLS_BY_ID, runSkillDesc } from '../data/runSkills.js';
+import { RUN_SKILLS_BY_ID, runSkillDesc, skillHasLevels } from '../data/runSkills.js';
 
 function el(tag, text = '', style = {}) {
   const node = document.createElement(tag);
@@ -42,17 +42,19 @@ export function openRunSkillView({ B, options, kills, have, onChoose, title = nu
   options.forEach((id, i) => {
     const s = RUN_SKILLS_BY_ID[id];
     const n = have?.[id] ?? 0;
+    const leveled = skillHasLevels(s);
+    const up = leveled && n > 0;   // 持っているスキルのレベル上げ
     const card = el('button', '', {
       padding: '18px 16px', borderRadius: '16px', cursor: 'pointer', color: '#fff', font: 'inherit', textAlign: 'left',
-      background: 'linear-gradient(160deg, rgba(255,224,102,.22), rgba(60,30,70,.92))', border: '2px solid #ffe066',
+      background: up ? 'linear-gradient(160deg, rgba(255,111,181,.3), rgba(60,30,70,.92))' : 'linear-gradient(160deg, rgba(255,224,102,.22), rgba(60,30,70,.92))', border: up ? '2px solid #ff8fc8' : '2px solid #ffe066',
       boxShadow: '0 0 22px rgba(255,224,102,.3)', display: 'flex', flexDirection: 'column', gap: '8px', minHeight: '170px'
     });
     card.type = 'button';
     card.append(
       el('div', `${i + 1}`, { fontSize: '12px', color: '#ffe066', fontWeight: 'bold' }),
-      el('div', `${s.icon} ${s.name}`, { fontSize: '22px', fontWeight: 'bold' }),
-      el('div', runSkillDesc(s, B), { fontSize: '14px', color: '#ffeedd', lineHeight: '1.5' }),
-      el('div', s.max > 1 ? `${n} / ${s.max} 回` : (s.once ? 'すぐに効く' : ''), { fontSize: '12px', color: '#cbbbd0', marginTop: 'auto' })
+      el('div', `${s.icon} ${s.name}${up ? `  Lv${n} → Lv${n + 1}` : ''}`, { fontSize: '22px', fontWeight: 'bold', color: up ? '#ffd6ec' : '#fff' }),
+      el('div', runSkillDesc(s, B, n + 1), { fontSize: '14px', color: '#ffeedd', lineHeight: '1.5' }),
+      el('div', leveled ? (up ? `スキルレベル UP（最大 Lv${s.max}）` : `Lv1（もう一度選ぶと、最大 Lv${s.max} まで上がる）`) : s.max > 1 ? `${n} / ${s.max} 回` : (s.once ? 'すぐに効く' : ''), { fontSize: '12px', color: up ? '#ffb3d9' : '#cbbbd0', marginTop: 'auto' })
     );
     card.addEventListener('mouseenter', () => { card.style.transform = 'translateY(-4px)'; });
     card.addEventListener('mouseleave', () => { card.style.transform = ''; });

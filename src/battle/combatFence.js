@@ -1,0 +1,225 @@
+// File: src/battle/combatFence.js
+// Combat のメソッド群：盗品の闇取引（シーフ系の敵 × 行商ちゃん）。数値は balance.js の fence
+//   1. シーフ系の子（fence.thieves）の盗む技が当たると、お金・アイテムに加えて、ときどき装備（武器・防具・装飾品）を盗まれる
+//      盗まれた物は、その子が持っている（currentRun.loot = [{ thiefId, kind, ... }]）。倒せば取り返せる
+//   2. 行商ちゃんがいる階では、盗品を持った子は、行商ちゃんのところへ走っていく（気まぐれ猫が奪った武器も）
+//   3. たどり着かれると、盗品を売られる。売った子は全回復し、その種族の力が目覚める（永続。data/awakenings.js の fence_<種族>）
+//        シーフちゃん：大怪盗の手口／盗賊お姉さん：根こそぎの盗賊／海賊メイド：七つの海の手癖／気まぐれ猫：気まぐれの本性
+//      売られた物は、行商ちゃんの「買い戻し」に並ぶ（装備は currentRun.fencedGear、アイテムは persistent.stolenItems）
+//   4. 階を移ると、持ち逃げされた物も、行商ちゃんの「買い戻し」に流れる
+import { RELICS } from '../data/relics.js';
+import { ITEMS } from '../data/shopCatalog.js';
+import { chebyshev } from '../dungeon/gridMath.js';
+
+/** 盗品の名前 */
+export function lootName(l) {
+  if (l.kind === 'weapon') return l.item?.name ?? '武器';
+  if (l.kind === 'armor') return l.item?.name ?? '防具';
+  if (l.kind === 'relic') return RELICS[l.id]?.name ?? '装飾品';
+  return ITEMS[l.id]?.name ?? 'アイテム';
+}
+
+/** 素の武器（拠点で選んだ種類）を、盗品として持てる形にする */
+export function plainWeaponItem(B, type) {
+  return { plain: true, type, name: B.weapons[type]?.name ?? '武器', tier: 0, atk: 0 };
+}
+
+/** 買い戻しの値段（行商ちゃんの値引きの前） */
+export function gearBuyBackBase(B, g) {
+  const P = B.fence.price;
+  if (g.kind === 'weapon') return P.weapon[Math.max(0, Math.min(P.weapon.length - 1, g.item?.tier ?? 1))];
+  if (g.kind === 'armor') return P.armor;
+  return P.relic;
+}
+
+export const fenceMethods = {
+  fenceCfg() {
+    return this.B.fence;
+  },
+
+  isFenceThief(e) {
+    return Boolean(e && this.B.fence.thieves.includes(e.speciesId));
+  },
+
+  /** その子が持っている盗品 */
+  lootOf(e) {
+    return (this.save.currentRun.loot ?? []).filter((l) => l.thiefId === e.id);
+  },
+
+  /** 盗品を持たせる（アイテムは economy.steal から。持たせたら true） */
+  fenceHold(e, loot) {
+    if (!this.isFenceThief(e)) return false;
+    const run = this.save.currentRun;
+    run.loot ??= [];
+    run.loot.push({ ...loot, thiefId: e.id, raceId: e.speciesId });
+    return true;
+  },
+
+  /** 盗む技が当たった（combatEnemy から）：ときどき装備も盗まれる */
+  fenceSteal(e, skillId) {
+    if (!this.isFenceThief(e) || this.defeated) return null;
+    const F = this.B.fence;
+    const chance = (F.gearChance[skillId] ?? 0) * (this.awakenOf?.(e, `fence_${e.speciesId}`) ? this.B.awaken.thiefGear : 1);   // 目覚めた盗賊は、よく盗む
+    if (!(chance > 0) || Math.random() >= chance) return null;
+    const run = this.save.currentRun;
+    const hero = run.hero;
+    const p = this.p;
+    const pool = [];
+    if (hero && hero.stolenBy == null && !hero.weaponLost) pool.push('weapon');   // 拾った武器が無ければ、素の武器（素手になる）
+    if (p.equipment?.armor) pool.push('armor');
+    if ((run.relicBag ?? []).length || (run.relics ?? []).some((r) => !RELICS[r.id]?.cursed)) pool.push('relic');
+    if (!pool.length) return null;
+    const kind = pool[Math.floor(Math.random() * pool.length)];
+    let loot;
+    if (kind === 'weapon') {
+      if (hero.weaponItem) {
+        loot = { kind, item: hero.weaponItem };
+        hero.weaponItem = null;   // 素の武器（拠点で選んだ種類）に戻る
+      } else {
+        loot = { kind, item: plainWeaponItem(this.B, hero.weapon) };
+        hero.weaponLost = true;   // 素の武器を盗まれた：素手（取り返す・買い戻すまで）
+      }
+    } else if (kind === 'armor') {
+      loot = { kind, item: p.equipment.armor };
+      p.equipment.armor = null;
+      this.eco.syncArmorMp();
+    } else {
+      // 持ち物の装飾品から。無ければ、着けている物（呪いは盗めない）
+      if ((run.relicBag ?? []).length) {
+        const i = Math.floor(Math.random() * run.relicBag.length);
+        loot = { kind, id: run.relicBag.splice(i, 1)[0].id };
+      } else {
+        const idx = run.relics.map((r, i) => (RELICS[r.id]?.cursed ? -1 : i)).filter((i) => i >= 0);
+        const i = idx[Math.floor(Math.random() * idx.length)];
+        loot = { kind, id: run.relics.splice(i, 1)[0].id };
+      }
+    }
+    this.fenceHold(e, loot);
+    const name = lootName(loot);
+    const eb = this.body(e);
+    const hb = this.body(this.exp.hero);
+    this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 20 }, to: { x: eb.x, y: eb.y - 30 }, shapes: ['star', 'heart', 'dot'], colors: ['#ffd36b', '#ffffff', this.theme(e).main], count: 16, size: [4, 8], life: 0.55, glow: true });
+    this.fx({ type: 'callout', delay: 0.4, x: eb.x, y: this.head(e).y - 40, text: `${name}、いただき♡`, color: '#ffd36b', size: 20, life: 1.6 });
+    this.emit('se', { id: 'heartSteal', tx: e.tx, ty: e.ty, delay: 0.2 });
+    this.w10Log(`${e.name}に「${name}」を盗まれた！ 倒せば取り返せる${this.exp.merchant ? '……行商ちゃんのところへ持っていく気だ' : ''}`);
+    return loot;
+  },
+
+  /** 盗品（か、奪った武器）を持っていて、行商ちゃんへ向かう子か */
+  fenceCarrying(e) {
+    if (!this.exp.merchant || !this.exp.units.includes(this.exp.merchant)) return false;
+    const hero = this.save.currentRun.hero;
+    return this.lootOf(e).length > 0 || hero?.stolenBy === e.id;   // 気まぐれ猫が奪った武器（素の武器でも）
+  },
+
+  /** 敵の番（actEnemy から）：盗品を持っていたら、行商ちゃんのところへ。動いたら true */
+  fenceAct(e) {
+    if (!this.fenceCarrying(e) || this.bound) return false;
+    const m = this.exp.merchant;
+    if (chebyshev(e.tx, e.ty, m.tx, m.ty) <= 1) {
+      this.fenceSell(e);
+      return true;
+    }
+    let moved = false;
+    for (let i = 0; i < this.B.fence.steps; i++) {
+      if (!this.exp.stepTowardUnit(e, m)) break;
+      moved = true;
+      if (chebyshev(e.tx, e.ty, m.tx, m.ty) <= 1) break;
+    }
+    if (moved) {
+      e.setDir?.(Math.sign(m.tx - e.tx), Math.sign(m.ty - e.ty));
+      return true;
+    }
+    // 道がふさがっている（主人公や、ほかの子が通路に立っている）：主人公から離れて、すきをうかがう
+    if (chebyshev(e.tx, e.ty, this.exp.hero.tx, this.exp.hero.ty) <= 2 && this.exp.fleeStep(e, [this.exp.hero])) return true;
+    return false;   // 逃げ場も無い：ふつうに動く
+  },
+
+  /** 行商ちゃんに盗品を売った：買い戻しに並び、売った子は強くなる */
+  fenceSell(e) {
+    const run = this.save.currentRun;
+    const F = this.B.fence;
+    const sold = this.lootOf(e);
+    run.loot = (run.loot ?? []).filter((l) => l.thiefId !== e.id);
+    // 気まぐれ猫が奪っていた武器も、売られる（素の武器に戻る）
+    if (run.hero?.stolenBy === e.id) {
+      delete run.hero.stolenBy;
+      if (run.hero.weaponItem) sold.push({ kind: 'weapon', item: run.hero.weaponItem });
+      else {
+        sold.push({ kind: 'weapon', item: plainWeaponItem(this.B, run.hero.weapon) });
+        run.hero.weaponLost = true;   // 素の武器を売られた：買い戻すまで素手
+      }
+      run.hero.weaponItem = null;
+    }
+    if (!sold.length) return;
+    run.fencedGear ??= [];
+    for (const l of sold) {
+      if (l.kind === 'item') this.p.stolenItems.push({ id: l.id, raceId: e.speciesId });
+      else run.fencedGear.push({ kind: l.kind, item: l.item ?? null, id: l.id ?? null, raceId: e.speciesId });
+    }
+    // 全回復。その種族の力が目覚める（永続）
+    e.hp = e.maxHp;
+    e.fenceSold = (e.fenceSold ?? 0) + sold.length;
+    const awakenId = `fence_${e.speciesId}`;
+    const fresh = !this.awakened(awakenId);
+    // 演出：盗品が行商ちゃんへ、お金と甘い光が売った子へ
+    const m = this.exp.merchant;
+    const eb = this.body(e);
+    const mb = this.body(m);
+    const th = this.theme(e);
+    this.fx({ type: 'flow', from: { x: eb.x, y: eb.y - 30 }, to: { x: mb.x, y: mb.y - 30 }, shapes: ['star', 'dot'], colors: ['#ffffff', '#ffd36b'], count: 14, size: [4, 7], life: 0.5, glow: true });
+    this.fx({ type: 'flow', delay: 0.5, from: { x: mb.x, y: mb.y - 30 }, to: { x: eb.x, y: eb.y - 30 }, shapes: ['dot', 'heart'], colors: ['#ffd36b', '#fff2b0', th.main], count: 22, size: [4, 8], life: 0.6, glow: true });
+    this.fx({ type: 'ring', delay: 1.0, x: eb.x, y: eb.y - 20, r: 70, color: '#ff4fa3', width: 7, alpha: 0.95, life: 0.7 });
+    this.fx({ type: 'burst', delay: 1.0, x: eb.x, y: eb.y - 30, shapes: ['heart', 'star'], colors: ['#ff4fa3', '#ffd36b', '#ffffff'], count: 26, speed: [80, 220], size: [4, 9], life: 0.9 });
+    this.fx({ type: 'callout', delay: 0.1, x: mb.x, y: this.head(m).y - 40, text: F.merchantLines[Math.floor(Math.random() * F.merchantLines.length)], color: '#ffd36b', size: 17, life: 2.4 });
+    this.fx({ type: 'callout', delay: 0.9, x: eb.x, y: this.head(e).y - 60, text: F.thiefLines[Math.floor(Math.random() * F.thiefLines.length)], color: th.main, size: 19, life: 2.4 });
+    this.emit('se', { id: 'coinTribute', tx: e.tx, ty: e.ty, delay: 0.5 });
+    this.emit('se', { id: 'skillEvolve', tx: e.tx, ty: e.ty, delay: 1.0, gain: 0.9 });
+    const names = sold.map(lootName).join('・');
+    this.w10Log(`${e.name}が、行商ちゃんに「${names}」を売ってしまった……（買い戻しに並んだ）`);
+    if (fresh) this.awaken(awakenId);   // 特別な音と演出（combatEvents.js）
+    this.emit('persist');
+  },
+
+  /** 倒した（gimmickOnKill から）：盗品を取り返す */
+  fenceOnKill(e) {
+    const run = this.save.currentRun;
+    const mine = this.lootOf(e);
+    if (!mine.length) return;
+    run.loot = run.loot.filter((l) => l.thiefId !== e.id);
+    for (const l of mine) this.fenceReturn(l);
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(hero).y - 80, text: `取り返した！（${mine.map(lootName).join('・')}）`, color: '#9fe3ff', size: 20, life: 1.8 });
+    this.emit('se', { id: 'buffGain', delay: 0.3 });
+    this.w10Log(`盗まれていた「${mine.map(lootName).join('・')}」を取り返した`);
+  },
+
+  /** 盗品を主人公に戻す（取り返した・買い戻した） */
+  fenceReturn(l) {
+    const run = this.save.currentRun;
+    if (l.kind === 'item') this.p.consumables[l.id] = (this.p.consumables[l.id] ?? 0) + 1;
+    else if (l.kind === 'relic') this.eco.gainRelic({ id: l.id, known: true });
+    else if (l.kind === 'weapon') {
+      if (l.item?.plain) {
+        delete run.hero.weaponLost;   // 素の武器が戻った
+        run.hero.weapon = l.item.type ?? run.hero.weapon;
+      } else this.eco.equipPicked({ ...l.item, kind: 'weapon' });
+    } else if (l.kind === 'armor') this.eco.equipPicked({ ...l.item, kind: 'armor' });
+  },
+
+  /** 階の始め：持ち逃げされた物は、行商ちゃんの「買い戻し」へ */
+  resetFence() {
+    const run = this.save.currentRun;
+    const left = run?.loot ?? [];
+    if (!run || !left.length) return;
+    run.fencedGear ??= [];
+    for (const l of left) {
+      if (l.kind === 'item') this.p.stolenItems.push({ id: l.id, raceId: l.raceId ?? 'thiefGirl' });
+      else run.fencedGear.push({ kind: l.kind, item: l.item ?? null, id: l.id ?? null, raceId: l.raceId ?? null });
+    }
+    run.loot = [];
+    this.w10Log('持ち逃げされた物は、どこかで行商ちゃんの手に渡ったらしい（買い戻しに並ぶ）', true);
+  }
+};
+

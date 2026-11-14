@@ -315,7 +315,7 @@ const has = (log, kind) => log.some((l) => l.kind === kind);
   const a = spawn(t, 'whisperTwins', 1, 0);
   const b = t.c.twinOf(a);
   assert.ok(b, '片割れも出る');
-  assert.ok(a.name.includes('ささ') && b.name.includes('やき'));
+  assert.ok(a.name.includes('ささめ') && b.name.includes('ひそか'));
   b.moveTo(t.hero.tx - 1, t.hero.ty);
   assert.ok(t.c.stereoReady(a), '左右から挟んでいる');
   assert.ok(t.c.gimmickPowerMul(a, SKILL_DEFS.stereoWhisper) >= B.gimmick.stereoMul);

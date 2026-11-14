@@ -53,11 +53,12 @@ function setup(specs = [['kitten', 6, 5]]) {
   const s = setup();
   const run = s.save.currentRun;
   const base = comboRateFor(s.save, B);
-  run.runSkills = { swordCombo: 1, fistCombo: 1, attackCap: 1, drainGuard: 1, coolHead: 1, expBoost: 1, steadyHand: 1 };
+  run.runSkills = { swordCombo: 1, fistCombo: 1, attackCap: 1, drainGuard: 1, coolHead: 1, steadyHand: 1 };
   assert.ok(Math.abs(comboRateFor(s.save, B) - (base + B.runSkills.values.swordCombo)) < 1e-9, '剣の連撃率 +20%');
   assert.ok(attackPower(s.save, B) > B.weapons.sword.attack, '攻撃上限アップ');
   assert.ok(touchChanceAdd(s.save, B) < 0);
-  assert.ok(expGainMul(s.save, B) > 1 && drainTakenMul(s.save, B) < 1 && densityGainMul(s.save, B) < 1);
+  assert.ok(expGainMul(s.save, B) === 1, '経験の糧は無くなった');
+  assert.ok(drainTakenMul(s.save, B) < 1 && densityGainMul(s.save, B) < 1);
   run.expDensity = 0;
   s.combat.hs.mp = 1;
   s.combat.addDensity(100);
@@ -219,7 +220,8 @@ console.log('voluntary lose habit: ok');
   assert.ok(ACTIVE_SKILLS.length >= 12, '十数種類');
   const A = B.runSkills.active;
   assert.ok(ACTIVE_SKILLS.every((x) => A[x.id]?.cooldown > 0), 'クールダウンがある');
-  assert.ok(A.timeStop.cooldown > A.thunder.cooldown && A.thunder.cooldown > A.whirl.cooldown && A.whirl.cooldown > A.shockwave.cooldown, '強いものほど長い');
+  assert.ok(!A.timeStop && !RUN_SKILLS.some((x) => x.id === 'timeStop' || x.id === 'expBoost'), '時止め・経験の糧は無い');
+  assert.ok(A.thunder.cooldown > A.whirl.cooldown && A.whirl.cooldown > A.shockwave.cooldown, '強いものほど長い');
   // 候補には必ずスキルが入る
   for (let k = 0; k < 30; k++) {
     const s = setup();
@@ -235,9 +237,10 @@ console.log('voluntary lose habit: ok');
     s.combat.chooseRunSkill(id);
   }
   assert.deepEqual(activeSkillIds(run), ['whirl', 'lunge', 'heal', 'flash', 'focus'], '武器のスキルが前、それぞれ覚えた順');
-  assert.ok(!runSkillCandidates(run, B, s.save.persistent).some((x) => x.active), '5 枠まで');
+  const cand5 = runSkillCandidates(run, B, s.save.persistent).filter((x) => x.active);
+  assert.ok(cand5.every((x) => run.runSkills[x.id] > 0 && !x.weapon), '5 枠まで（出るのは、持っているスキルのレベル上げだけ）');
   const picks = s.combat.offerRunSkill();
-  assert.ok(picks.every((id) => !RUN_SKILLS.find((x) => x.id === id).active));
+  assert.ok(picks.every((id) => !RUN_SKILLS.find((x) => x.id === id).active || run.runSkills[id] > 0));
 }
 
 // スキルの効き目
@@ -267,12 +270,85 @@ console.log('voluntary lose habit: ok');
     assert.equal(s.enemies[0].tx, 6 + B.runSkills.active.shockwave.push);
     assert.ok(s.enemies[0].stunTurns >= 1);
   }
-  // 時止め・閃光：ひるむ
+  // スキルレベル：もう一度選ぶと上がる（最大 levels.max）。強くなり、クールダウンが縮む。枠の場所はそのまま
   {
-    const s = setup([['kitten', 6, 5], ['kitten', 20, 20]]);
-    learn(s, 'timeStop');
-    s.combat.heroSkill('timeStop');
-    assert.ok(s.enemies.every((e) => e.stunTurns >= B.runSkills.active.timeStop.turns), '階の敵すべて');
+    const s = setup([['kitten', 6, 5]]);
+    const run = s.save.currentRun;
+    for (const id of ['heal', 'flash', 'focus']) learn(s, id);
+    const cd1 = s.combat.skillCooldown('heal');
+    const r1 = s.combat.skillA('heal').mpRate;
+    learn(s, 'heal');
+    assert.equal(run.runSkills.heal, 2);
+    assert.deepEqual(activeSkillIds(run), ['heal', 'flash', 'focus'], 'レベル上げで枠の場所は変わらない');
+    assert.ok(s.combat.skillA('heal').mpRate > r1 && s.combat.skillCooldown('heal') < cd1, 'Lv2：強く、早く');
+    assert.ok(runSkillCandidates(run, B, s.save.persistent).some((x) => x.id === 'heal'), 'Lv3 まで候補に出る');
+    learn(s, 'heal');
+    assert.equal(run.runSkills.heal, B.runSkills.levels.max);
+    assert.ok(!runSkillCandidates(run, B, s.save.persistent).some((x) => x.id === 'heal'), '最大なら出ない');
+    assert.ok(/Lv|ターン/.test(runSkillDesc(ACTIVE_SKILLS.find((x) => x.id === 'heal'), B, 3)));
+    // 武器のスキルは、1 回きり
+    learn(s, 'whirl');
+    assert.ok(!runSkillCandidates(run, B, s.save.persistent).some((x) => x.id === 'whirl'));
+    // 集中のバフも、レベルの倍率
+    learn(s, 'focus');
+    s.combat.heroSkill('focus');
+    assert.ok(Math.abs(s.combat.buffs.mult('damage') - (B.runSkills.active.focus.damageMul + B.runSkills.levels.grow.focus.damageMul)) < 1e-9);
+  }
+  // 封印の印：技も拘束も使えず、ついてくるだけ。ターンが過ぎると解ける
+  {
+    const s = setup([['kitten', 6, 5]]);
+    learn(s, 'seal');
+    assert.equal(s.combat.heroSkill('seal'), null);
+    const e = s.enemies[0];
+    assert.ok(e.sealTurns > 0);
+    assert.equal(s.combat.enemyDecide(e, { dist: 1, sees: true }), 'move', '封印中は動くだけ');
+    for (let i = 0; i < 10; i++) s.combat.skillTurnEnd();
+    assert.equal(e.sealTurns, 0);
+  }
+  // 見切り・見切りの目：避けやすい
+  {
+    const s = setup([['kitten', 6, 5]]);
+    const e0 = s.combat.evadeChance({ evade: 0.1 });
+    learn(s, 'mikiri');
+    s.combat.heroSkill('mikiri');
+    const e1 = s.combat.evadeChance({ evade: 0.1 });
+    assert.ok(e1 > e0 + 0.2 - 1e-9, `見切り ${e0} → ${e1}`);
+    s.save.currentRun.runSkills.keenEye = 2;
+    assert.ok(s.combat.evadeChance({ evade: 0 }) > 0, '見切りの目：もとは避けられない技でも');
+  }
+  // 不動の心：いまの状態異常を消し、しばらく新しくかからない
+  {
+    const s = setup([['kitten', 6, 5]]);
+    learn(s, 'steadfast');
+    s.combat.conditions.addStatus('careless', 3);
+    assert.ok(s.combat.conditions.has('careless'));
+    s.combat.heroSkill('steadfast');
+    assert.ok(!s.combat.conditions.has('careless'));
+    s.combat.conditions.addStatus('careless', 3);
+    assert.ok(!s.combat.conditions.has('careless'), 'かからない');
+  }
+  // 聖なる棘：技を当ててきた子に、敵のターンのあとに返す
+  {
+    const s = setup([['kitten', 6, 5]]);
+    learn(s, 'thornAura');
+    s.combat.heroSkill('thornAura');
+    const e = s.enemies[0];
+    const hp = e.hp;
+    s.combat.thornAuraMark(e);
+    s.combat.thornStrike();
+    assert.ok(e.hp < hp, '返した');
+  }
+  // 静かな呼吸・早い立ち直り
+  {
+    const s = setup([['kitten', 6, 5]]);
+    learn(s, 'heal');
+    const cd = s.combat.skillCooldown('heal');
+    s.save.currentRun.runSkills.quickMind = 2;
+    assert.ok(s.combat.skillCooldown('heal') < cd);
+    s.save.currentRun.runSkills.calmBreath = 1;
+    s.combat.hs.mp = 0;
+    s.combat.skillTurnEnd();
+    assert.ok(s.combat.hs.mp > 0);
   }
   // 癒し・冷や水・集中・結界・気配消し
   {
@@ -293,7 +369,7 @@ console.log('voluntary lose habit: ok');
     assert.ok(s.combat.buffs.has('stealth'));
     // ほかのスキルの枠（3）が埋まっていたら、ほかのスキルは候補に出ない（武器のスキルは出る）
     const cand = runSkillCandidates(s.save.currentRun, B, s.save.persistent);
-    assert.ok(!cand.some((x) => x.active && !x.weapon));
+    assert.ok(!cand.some((x) => x.active && !x.weapon && !(s.save.currentRun.runSkills[x.id] > 0)), '新しいスキルは出ない（持っているもののレベル上げだけ）');
     assert.ok(cand.some((x) => x.active && x.weapon));
   }
   // 魔法の矢の古い呼び方も、そのまま使える

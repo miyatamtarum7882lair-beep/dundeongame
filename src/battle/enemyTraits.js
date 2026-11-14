@@ -227,7 +227,9 @@ export function thiefSteal(c, e, mul = 1) {
   const p = c.p;
   const T = c.B.traits.thief;
   if (!(mul > 0) || !((p.rp ?? 0) > 0)) return 0;
-  const room = Math.max(0, T.maxLoot - (e.loot ?? 0));
+  const deep = c.awakenOf?.(e, 'fence_mercenary') ? c.B.awaken.mercLoot : 1;   // 目覚めた力：根こそぎの盗賊
+  mul *= deep;
+  const room = Math.max(0, T.maxLoot * deep - (e.loot ?? 0));
   const n = Math.min(p.rp, room, Math.max(T.rpMin, Math.round(p.rp * T.rpPct * mul)));
   if (!(n > 0)) return 0;
   p.rp -= n;
@@ -295,6 +297,7 @@ export function apprenticeGain(c, e, pts) {
 /** 見習いサキュバスの失敗。失敗したら true（技は出ない） */
 export function apprenticeFumble(c, e, skillId, def, flags) {
   if (e.speciesId !== APPRENTICE || def.category === 'bind' || flags.accepted || def.ultimate) return false;
+  if (c.awakenOf?.(e, 'apprenticeDebut')) return false;   // 目覚めた力：一人前のサキュバス（もう失敗しない）
   const A = c.B.traits.apprentice;
   const chance = A.fumble[apprenticeStage(c.p, c.B)] ?? 0;
   if (!(Math.random() < chance)) return false;

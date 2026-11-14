@@ -433,6 +433,8 @@ export const intentPlusMethods = {
   /** 主人公の攻撃が当たった：溜め・呼ぶ・おめかしの子は、崩れる */
   onEnemyDamaged(e, dmg) {
     if (!(dmg > 0) || !e) return;
+    e.hitByHero = true;
+    this.eventsEnemyHit?.(e);   // イベント「写し身の双子の鏡」：写し身を叩いてしまった   // イベント「気まぐれ猫のなつき」：叩いた子は、なつかない
     this.gimmickDamaged?.(e, dmg);   // 分身は、どんな一撃でも消える
     this.w10Damaged?.(e, dmg);       // 体力を分け合う双子
     const it = e.intent;

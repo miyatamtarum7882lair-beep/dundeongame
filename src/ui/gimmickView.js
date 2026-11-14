@@ -3,6 +3,7 @@
 //   どれも「見て、避けられる」ように、はっきり描く（ピンクとハートを基調に）
 
 import { SYNERGY_KINDS } from '../data/enemySynergies.js';
+import { awakeningsOf } from '../data/awakenings.js';
 
 function heartPath(g, x, y, s) {
   g.beginPath();
@@ -214,10 +215,10 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
   // 5b. 強敵・第6弾（battle/combatWave10.js）
   //   抜き打ちテストの答えのマス・にせの階段（化かし）・おさんぽリード・頭上の数字（いいね・拍・賭けの残り・奪った武器・ツケ）
   for (const h of exp.hazards ?? []) {
-    if ((h.kind !== 'quiz' && h.kind !== 'fakeStairs') || !vis(h.x, h.y)) continue;
+    if ((h.kind !== 'quiz' && h.kind !== 'fakeStairs' && h.kind !== 'eventSpot') || !vis(h.x, h.y)) continue;
     const p = tl(h.x, h.y);
     g.save();
-    if (h.kind === 'quiz') {
+    if (h.kind === 'quiz' || h.kind === 'eventSpot') {   // イベントの場所（寝室・金庫・社）も、同じ札
       const beat = 0.5 + 0.5 * Math.sin(time * 4 + h.x);
       g.globalAlpha = 0.35 + 0.2 * beat;
       g.fillStyle = h.color;
@@ -283,6 +284,12 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
     if (u.beat > 0) tags.push([`♪${u.beat}/4`, '#ffe14f']);
     if (u.wager) tags.push([`賭け あと${Math.max(0, u.wager.until - exp.turnCount)}`, '#3fd6c9']);
     if (exp.save?.currentRun?.hero?.stolenBy === u.id) tags.push(['武器を持ってる', '#ffcf6b']);
+    const loot = (exp.save?.currentRun?.loot ?? []).filter((l) => l.thiefId === u.id).length;
+    if (loot) tags.push([`盗品 ×${loot}`, '#ffd36b']);
+    if (u.fenceSold) tags.push(['闇取引♡', '#ff4fa3']);
+    if (u.kind === 'enemy' && awakeningsOf(exp.save?.persistent, u.speciesId).length) tags.push([`目覚め♡×${awakeningsOf(exp.save.persistent, u.speciesId).length}`, '#ff2d86']);
+    if (u.fakeMerchant && exp.hero && Math.max(Math.abs(u.tx - exp.hero.tx), Math.abs(u.ty - exp.hero.ty)) <= 2) tags.push(['……しっぽ？', '#ff8fb0']);
+    if (u.sealTurns > 0) tags.push([`封印 ${u.sealTurns}`, '#e0c0ff']);
     if (u.clinging) tags.push(['ぴったり♡', '#ff8fb8']);
     if ((u.commanding ?? -1) > exp.turnCount) tags.push(['指揮ちゅう', '#e0304f']);
     if (!tags.length) continue;

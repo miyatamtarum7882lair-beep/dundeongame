@@ -51,6 +51,8 @@ import { skillTypeMethods } from './skillTypes.js';
 import { intentPlusMethods } from './combatIntents.js';
 import { gimmickMethods } from './combatGimmick.js';
 import { wave10Methods } from './combatWave10.js';
+import { fenceMethods } from './combatFence.js';
+import { eventMethods } from './combatEvents.js';
 import { enemySynergyMethods } from './combatSynergy.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 import { setRaceBonusConfig } from './enemyPerks.js';
@@ -119,6 +121,7 @@ export class Combat extends Emitter {
       isBlocked: () => this.climax.isClimax() || this.climax.isAfterglow()
     });
     this.conditions = new HeroConditions(this.B, () => this.save);
+    this.conditions.blockStatus = () => this.buffs?.has?.('steadfast') ?? false;   // スキル「不動の心」
     this.bonds = new PairBonds(this);
     this.eco = new Economy(this);
     this.gaze = new Gaze(this);
@@ -231,6 +234,7 @@ export class Combat extends Emitter {
     this.bonds.reset();
     this.save.currentRun.gazeLock = 0;
     this.resetGimmicks();   // 強敵の仕掛け（結界・場・罠・投げキッス・しーっ）
+    this.resetFence();      // 盗品の闇取引：持ち逃げされた物は、行商ちゃんの買い戻しへ
     this.resetWave10();     // 強敵・第6弾（奪われた武器は戻る・尻の重みなど）
   }
 
@@ -405,5 +409,7 @@ mixin(Combat,
   intentPlusMethods,
   gimmickMethods,
   wave10Methods,
-  enemySynergyMethods
+  enemySynergyMethods,
+  fenceMethods,
+  eventMethods
 );

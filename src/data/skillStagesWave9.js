@@ -97,7 +97,7 @@ export const WAVE9_STAGES = {
 
   // ---- ぽしょぽしょ悪魔の双子 ----
   twinEarTouch: touch({ shapes: ['heart', 'lips'], impact: 16 }),
-  stereoWhisper: twoStep({ texts: ['（ささ）おにーさん……', '（やき）……ぽしょぽしょ♡', '（ささ）右と', '（やき）左から♡'], shapes: ['lips', 'heart'] }),
+  stereoWhisper: twoStep({ texts: ['（ささめ）おにーさん……', '（ひそか）……ぽしょぽしょ♡', '（ささめ）右と', '（ひそか）左から♡'], shapes: ['lips', 'heart'] }),
   heartCutoutPafu: flurry({ count: 4, dur: 2.2, texts: ['ハートの窓から……', 'ぱふっ♡', 'のぞいて？', 'えへへ♡'], shapes: ['heart', 'bubble'], ring: true }),
-  twinStereoHeaven: finisher({ intro: '（ささ）おにーさん、右から……（やき）……左からも♡ ぜんぶ、聞こえてるよね？', outro: '（ささ）ごちそうさま♡（やき）……また、ふたりで囁いてあげる', shapes: ['lips', 'heart'], style: 'heart' })
+  twinStereoHeaven: finisher({ intro: '（ささめ）おにーさん、右から……（ひそか）……左からも♡ ぜんぶ、聞こえてるよね？', outro: '（ささめ）ごちそうさま♡（ひそか）……また、ふたりで囁いてあげる', shapes: ['lips', 'heart'], style: 'heart' })
 };

@@ -78,9 +78,20 @@ export function spawnWeightsFor(persistent, B, stageId) {
     // 夢魔の寝室：負け癖が深い子ほど「甘い思い出」として出てくる
     const mem = B.stages?.[stageId]?.memoryBias;
     if (mem) w *= 1 + mem * (persistent?.debuffs?.loseHabit?.byRace?.[sp] ?? 0);
+    // イベントの途中の子は、よく出てくる（見習いサキュバス：見逃すほど、また会いに来る）
+    w *= eventSpawnMul(persistent, B, sp);
     out[sp] = w;
   }
   return out;
+}
+
+/** イベントの途中の子の出やすさ（balance.events.spawnBoost。達成すると、ふつうに戻る） */
+export function eventSpawnMul(persistent, B, sp) {
+  const boost = B.events?.spawnBoost?.[sp];
+  if (!boost) return 1;
+  const st = persistent?.events?.[boost.event];
+  if (!st || st.done || !(st.n > 0)) return 1;
+  return 1 + boost.perStep * st.n;
 }
 
 /** そのステージの、よく出る子（ID の集合） */

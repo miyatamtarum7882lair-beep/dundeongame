@@ -256,7 +256,7 @@ const passTurns = (t, n) => {
   assert.ok(cand.every((x) => !x.weapon || x.weapon === 'bow'), 'ほかの武器のものは出ない');
   for (const id of ['heal', 'flash', 'focus']) learn(s, id);
   cand = runSkillCandidates(s.save.currentRun, B, s.save.persistent);
-  assert.ok(!cand.some((x) => x.active), '5 枠いっぱい');
+  assert.ok(cand.filter((x) => x.active).every((x) => ['heal', 'flash', 'focus'].includes(x.id)), '5 枠いっぱい（出るのは、持っているスキルのレベル上げだけ）');
   assert.deepEqual(activeSkillIds(s.save.currentRun), ['pierceShot', 'backstep', 'heal', 'flash', 'focus']);
   // 熟練：0 段はスキル 2・能力 2。2 段ですべて
   const p = createDefaultSave().persistent;

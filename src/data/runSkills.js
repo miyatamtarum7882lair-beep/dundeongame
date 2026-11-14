@@ -6,7 +6,9 @@
 //           枠は武器のスキル balance.runSkills.weaponSlots 枠・ほかのスキル otherSlots 枠（武器のスキルが前）。
 //           クールダウンは balance.runSkills.active[id].cooldown（強いものほど長い）。効き目は battle/combatSkills.js・combatWeaponSkills.js
 //   数値は balance.js の runSkills.values / runSkills.active。常時の効き目は battle/heroBonus.js
+//   スキルレベル：武器以外のスキルは、もう一度選ぶとレベルが上がる（balance.runSkills.levels。最大 max）。効き目が強くなり、クールダウンが縮む
 import { weaponPoolIds } from './weapons.js';
+import { B as BAL } from './balance.js';
 
 export const RUN_SKILLS = [
   { id: 'attackCap', name: '攻撃上限アップ', icon: '▲', max: 2, desc: (v) => `攻撃力 +${pct(v.attackCap)}（どの武器でも）` },
@@ -15,9 +17,11 @@ export const RUN_SKILLS = [
   { id: 'mpUp', name: '魔力の泉', icon: '◆', max: 3, desc: (v) => `最大MP +${v.mpUp}（この冒険のあいだ）。MP も ${v.mpUp} 回復する` },
   { id: 'drainGuard', name: '吸われにくい体', icon: '◇', max: 3, desc: (v) => `吸われる MP -${pct(v.drainGuard)}` },
   { id: 'coolHead', name: '冷静な頭', icon: '❄', max: 2, desc: (v) => `いまの経験値の濃さを半分にする。この冒険のあいだ、濃くなる量 -${pct(v.coolHead)}` },
-  { id: 'expBoost', name: '経験の糧', icon: '★', max: 2, desc: (v) => `敵を倒したときの経験値 +${pct(v.expBoost)}` },
   { id: 'killHeal', name: '勝利の一息', icon: '♪', max: 2, desc: (v) => `敵を倒すたび、MP が最大値の ${pct(v.killHeal)} 回復する` },
   { id: 'heartGuard', name: '心の盾', icon: '♡', max: 2, desc: (v) => `すべてのチャームポイントへの耐性 +${v.heartGuard}（吸われる量にだけ効く。脱出のクリック数は変わらない）` },
+  { id: 'quickMind', name: '早い立ち直り', icon: '⟲', max: 2, desc: (v) => `すべてのスキルのクールダウン -${pct(v.quickMind)}` },
+  { id: 'keenEye', name: '見切りの目', icon: '◎', max: 2, desc: (v) => `敵の技を避ける確率 +${pct(v.keenEye)}` },
+  { id: 'calmBreath', name: '静かな呼吸', icon: '〜', max: 2, desc: (v) => `拘束されていないとき、毎ターン MP が最大値の ${pct(v.calmBreath)} 回復する` },
 
   // ---- 武器の能力（その武器のときだけ） ----
   { id: 'swordEdge', weapon: 'sword', name: '剣の冴え', icon: '⚔', max: 2, desc: (v) => `剣の攻撃力 +${pct(v.swordEdge)}` },
@@ -60,20 +64,24 @@ export const RUN_SKILLS = [
 
   // ---- ほかのスキル（押して使う。クールダウンの短い順。枠は otherSlots） ----
   { id: 'shockwave', name: '衝撃波', icon: '◎', active: true, color: '#ffd36b', desc: (v, a) => `隣にいる敵を ${a.shockwave.push} マス押し返し、${a.shockwave.stun} ターンひるませる（小さなダメージ）` },
-  { id: 'magic', name: '魔法の矢', icon: '✦', active: true, color: '#9fe3ff', desc: (v) => `${v.magicRange}マス以内の、いちばん近い見えている敵を撃つ（攻撃力 ${Math.round(v.magicRate * 100)}。MP は使わない）` },
+  { id: 'magic', name: '魔法の矢', icon: '✦', active: true, color: '#9fe3ff', desc: (v, a) => `${v.magicRange}マス以内の、いちばん近い見えている敵を撃つ（攻撃力 ${Math.round(v.magicRate * (1 + (a.magic.pow ?? 0)) * 100)}。MP は使わない）` },
   { id: 'heal', name: '癒しの祈り', icon: '✚', active: true, color: '#7dffb0', desc: (v, a) => `MP を最大値の ${pct(a.heal.mpRate)} 回復する` },
   { id: 'coolSplash', name: '冷や水', icon: '≈', active: true, color: '#7fd0ff', desc: (v, a) => `経験値の濃さを ${pct(1 - a.coolSplash.densityMul)} 下げる` },
   { id: 'cleanse', name: '清めの息', icon: '❀', active: true, color: '#ffffff', desc: (v, a) => `魅了・油断などの状態異常をすべて消し、蓄積デバフのゲージを ${a.cleanse.gaugeDrop} 下げる` },
   { id: 'drainBack', name: '吸い返し', icon: '⇆', active: true, color: '#ff9bd0', desc: (v, a) => `隣の敵 1 体に攻撃力 ${Math.round(a.drainBack.rate * 100)} のダメージ。MP を最大値の ${pct(a.drainBack.mpRate)} 取り戻す` },
+  { id: 'mikiri', name: '見切り', icon: '⟡', active: true, color: '#c8f0ff', desc: (v, a) => `${a.mikiri.turns} ターンのあいだ、敵の技を避ける確率 +${pct(a.mikiri.evade)}` },
   { id: 'focus', name: '集中', icon: '◉', active: true, color: '#ff9a4f', desc: (v, a) => `${a.focus.turns} ターンのあいだ、武器で与えるダメージ ×${a.focus.damageMul}` },
   { id: 'flash', name: '閃光', icon: '☀', active: true, color: '#fff6a8', desc: (v, a) => `${a.flash.range} マス以内の見えている敵を、${a.flash.stun} ターンひるませる（動けない）` },
+  { id: 'seal', name: '封印の印', icon: '⊘', active: true, color: '#e0c0ff', desc: (v, a) => `${a.seal.range} マス以内のいちばん近い見えている敵に印。${a.seal.turns} ターンのあいだ、技も拘束も使えず、ついてくるだけになる` },
   { id: 'stealth', name: '気配消し', icon: '☾', active: true, color: '#b9a6ff', desc: (v, a) => `${a.stealth.turns} ターンのあいだ、隣に来るまで敵に気づかれない（匂いでも見つからない）` },
+  { id: 'thornAura', name: '聖なる棘', icon: '✠', active: true, color: '#fff0a0', desc: (v, a) => `${a.thornAura.turns} ターンのあいだ、技を当ててきた子に、攻撃力 ${Math.round(a.thornAura.rate * 100)} のダメージを返す（誘いに乗ったときは返らない）` },
   { id: 'blink', name: '瞬間移動', icon: '➶', active: true, color: '#9ff0ff', desc: (v, a) => `${a.blink.minDist} マス以上離れた、近くに敵のいない場所へ跳ぶ` },
   { id: 'barrier', name: '聖なる結界', icon: '◈', active: true, color: '#fff0a0', desc: (v, a) => `${a.barrier.turns} ターンのあいだ、吸われる MP・経験値 -${pct(1 - a.barrier.drainMul)}` },
-  { id: 'thunder', name: '雷鳴', icon: 'ϟ', active: true, color: '#c9a6ff', desc: (v, a) => `見えている敵すべてに、攻撃力 ${Math.round(a.thunder.rate * 100)} のダメージ` },
-  { id: 'timeStop', name: '時止め', icon: '⌛', active: true, color: '#ff8fe0', desc: (v, a) => `階にいる敵すべてが、${a.timeStop.turns} ターン動けなくなる` }
+  { id: 'steadfast', name: '不動の心', icon: '⛰', active: true, color: '#ffd6a0', desc: (v, a) => `いまの状態異常を消し、${a.steadfast.turns} ターンのあいだ、新しい状態異常にかからない` },
+  { id: 'thunder', name: '雷鳴', icon: 'ϟ', active: true, color: '#c9a6ff', desc: (v, a) => `見えている敵すべてに、攻撃力 ${Math.round(a.thunder.rate * 100)} のダメージ` }
 ];
-for (const s of RUN_SKILLS) if (s.active) s.max = 1;
+// 武器のスキルは 1 回きり。ほかのスキルは、レベルを上げられる
+for (const s of RUN_SKILLS) if (s.active) s.max = s.weapon ? 1 : BAL.runSkills.levels.max;
 
 export const RUN_SKILLS_BY_ID = Object.fromEntries(RUN_SKILLS.map((s) => [s.id, s]));
 export const ACTIVE_SKILLS = RUN_SKILLS.filter((s) => s.active);
@@ -111,6 +119,7 @@ export function skillSlotRoom(run, B) {
 /** そのスキルの枠が空いているか */
 export function slotOpenFor(run, B, skill) {
   if (!skill?.active) return true;
+  if ((run?.runSkills?.[skill.id] ?? 0) > 0) return true;   // 持っているスキルのレベル上げは、枠を使わない
   const room = skillSlotRoom(run, B);
   return skill.weapon ? room.weapon > 0 : room.other > 0;
 }
@@ -130,10 +139,34 @@ export function runSkillCandidates(run, B = null, persistent = null) {
     && slotOpenFor(run, B, s));
 }
 
-/** 説明文（数値入り。スキルはクールダウンも） */
-export function runSkillDesc(skill, B) {
+/**
+ * レベル level のスキルの数値（balance.runSkills.active に levels.grow を足し、クールダウンを levels.cdCut ずつ縮める）
+ *   もとが整数の値（ターン・マス）は、切り捨てて整数のまま
+ */
+export function skillParams(B, id, level = 1) {
+  const base = B.runSkills.active[id] ?? {};
+  const L = B.runSkills.levels;
+  const k = Math.max(0, Math.min(L.max, level) - 1);
+  const out = { ...base };
+  for (const [f, d] of Object.entries(L.grow[id] ?? {})) {
+    const b0 = base[f] ?? 0;
+    const v = b0 + d * k;
+    out[f] = Number.isInteger(base[f]) ? Math.floor(v + 1e-9) : Math.round(v * 1000) / 1000;
+  }
+  if (base.cooldown) out.cooldown = Math.max(1, Math.round(base.cooldown * (1 - L.cdCut * k)));
+  return out;
+}
+
+/** 説明文（数値入り。スキルはクールダウンも）。level：そのレベルの数値で（候補では、次のレベル） */
+export function runSkillDesc(skill, B, level = 1) {
   const R = B.runSkills;
-  const text = skill.desc(R.values, R.active);
+  const a = skill.active ? { ...R.active, [skill.id]: skillParams(B, skill.id, level) } : R.active;
+  const text = skill.desc(R.values, a);
   const tag = skill.active ? (skill.weapon ? '【武器のスキル】' : '【スキル】') : (skill.weapon ? '【武器の能力】' : '');
-  return skill.active ? `${tag}${text}。使うと ${R.active[skill.id].cooldown} ターン使えない` : `${tag}${text}`;
+  return skill.active ? `${tag}${text}。使うと ${a[skill.id].cooldown} ターン使えない` : `${tag}${text}`;
+}
+
+/** レベルのあるスキルか（武器以外の、押して使うスキル） */
+export function skillHasLevels(skill) {
+  return Boolean(skill?.active && skill.max > 1);
 }

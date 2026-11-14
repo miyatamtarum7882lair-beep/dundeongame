@@ -239,7 +239,7 @@ export const ENEMIES = [
   W9('momoImp', 'むちむち桃色インプ', 'bust'),
   W9('smirkSuccubus', 'ニヤけ顔の淫魔', 'bust'),
   W9('shushCat', 'しーっの猫お姉さん', 'hand', { sourceAttrs: ['hand', 'mouth'] }),
-  W9('whisperTwins', 'ぽしょぽしょ悪魔の双子', 'mouth', { sourceAttrs: ['mouth', 'bust'], twin: { names: ['ささ', 'やき'] } }),
+  W9('whisperTwins', 'ぽしょぽしょ悪魔の双子', 'mouth', { sourceAttrs: ['mouth', 'bust'], twin: { names: ['ささめ', 'ひそか'] } }),
 
   // 強敵・第6弾（tuika4。技は skillsWave10.js）。1〜6 は双子（二人一組）。お尻の子はずっしり重く、しつこい
   W10('shackleAne', '鎖の双子・くさり', ['foot', 'bust']),

@@ -636,6 +636,8 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   const s = setup([['kitten', 6, 5], ['mikuGirl', 7, 5]]);
   s.combat.defeated = { raceId: 'kitten', skillId: 'kittenKissHold', attr: 'mouth', name: 'kitten' };
   s.combat.defeatHarvest();
+  // まわりの子が群がって拘束してくる：絶頂が終わるまで進める
+  for (let i = 0; i < 400 && s.combat.bound; i++) { s.combat.boundUpdate(0.1); s.combat.climax.update(0.1); }
   finish(s.combat);
   assert.ok(s.combat.conditions.stage('temptHabit') >= 1, '負けただけで、負かした子の永続段階が進む');
   // 絶頂させられると、拘束役の蓄積デバフに発症が刻まれる
@@ -1030,6 +1032,21 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   const lose = s.save.persistent.debuffs.loseHabit.byRace;
   assert.ok(!((lose.mikuGirl ?? 0) >= 1) && !((lose.kitten ?? 0) >= 1), '無理やり負かされたときは、負け癖は進まない（自分から選んだときだけ）');
   assert.ok(s.combat.conditions.stage('heartCaptive') >= 1 || Object.values(s.save.persistent.conditioning).some((c) => c.stage >= 1));
+}
+
+// ゲームオーバー：拘束していなかったまわりの子も、寄ってきて拘束に加わる（上限まで）
+{
+  const s = setup([['kitten', 6, 5], ['mikuGirl', 9, 5], ['pinkFox', 5, 8]]);
+  s.combat.startBound(s.enemies[0], 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  s.combat.defeatByClimax();
+  s.combat.defeatHarvest(() => {});
+  const units = s.combat.bound.binders.map((b) => b.unit);
+  assert.ok(units.includes(s.enemies[1]) && units.includes(s.enemies[2]), 'まわりの子も加わる');
+  const hero = s.combat.exp.hero;
+  assert.ok(units.every((u) => Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty)) <= 1), 'みんな隣へ寄ってくる');
+  assert.ok(units.length <= B.bound.maxBinders);
+  for (let i = 0; i < 400 && s.combat.bound; i++) { s.combat.boundUpdate(0.1); s.combat.climax.update(0.1); }
+  assert.equal(s.combat.bound, null);
 }
 
 console.log('debug items / gloves / snatch / gaze / touch / kiss / rp drain / mp0 capture / drainedBy / selfPress / dream / run carry / weak share: all checks passed');

@@ -2,7 +2,7 @@
 // Combat のメソッド群：スキル（押して使う技能。data/runSkills.js の active）。
 //   ・クールダウンは currentRun.skillCd[id]（主人公のターンごとに 1 減る）。値は balance.runSkills.active
 //   ・heroSkill(id)：使えなかったら理由の文字列、使えたら null（ターンは exploration が進める）
-import { RUN_SKILLS_BY_ID, activeSkillIds } from '../data/runSkills.js';
+import { RUN_SKILLS_BY_ID, activeSkillIds, skillParams } from '../data/runSkills.js';
 import { magicOf, relicEff } from './heroBonus.js';
 import { hasAbility } from './combatAdventurer.js';
 import { chebyshev, canStep } from '../dungeon/gridMath.js';
@@ -21,9 +21,20 @@ export const skillMethods = {
     return this.skillSlotIds().includes(id);
   },
 
+  /** スキルのレベル（覚えていなければ 1） */
+  skillLevel(id) {
+    return Math.max(1, this.save.currentRun.runSkills?.[id] ?? 1);
+  },
+
+  /** いまのレベルでのスキルの数値（balance.runSkills.active ＋ levels） */
+  skillA(id) {
+    return skillParams(this.B, id, this.skillLevel(id));
+  },
+
   skillCooldown(id) {
-    const base = this.B.runSkills.active[id]?.cooldown ?? 10;
-    return Math.max(1, Math.round(base * relicEff(this.save).skillCdMul));   // 時の砂時計
+    const base = this.skillA(id).cooldown ?? 10;
+    const quick = 1 - (this.save.currentRun.runSkills?.quickMind ?? 0) * this.B.runSkills.values.quickMind;   // 早い立ち直り
+    return Math.max(1, Math.round(base * relicEff(this.save).skillCdMul * quick));   // 時の砂時計
   },
 
   /** あと何ターンで使えるか */
@@ -41,6 +52,54 @@ export const skillMethods = {
     }
   },
 
+  /** 主人公のターンの終わり（magicTick から）：静かな呼吸・封印の残り */
+  skillTurnEnd() {
+    const run = this.save.currentRun;
+    const breath = (run.runSkills?.calmBreath ?? 0) * this.B.runSkills.values.calmBreath;
+    if (breath > 0 && !this.bound && !this.defeated) {
+      const hs = this.hs;
+      hs.mp = Math.min(hs.maxMp, hs.mp + Math.max(1, Math.round(hs.maxMp * breath)));
+    }
+    for (const u of this.exp.units ?? []) if (u.kind === 'enemy' && u.sealTurns > 0) u.sealTurns -= 1;
+  },
+
+  /** 封印の印の的（射程内の、見えている、いちばん近い敵） */
+  sealTarget() {
+    const A = this.skillA('seal');
+    const hero = this.exp.hero;
+    let best = null;
+    for (const u of this.visibleEnemies()) {
+      const d = chebyshev(u.tx, u.ty, hero.tx, hero.ty);
+      if (d <= A.range && (!best || d < best.d)) best = { u, d };
+    }
+    return best?.u ?? null;
+  },
+
+  /** 聖なる棘：技を当ててきた子を覚えておく（applySkillEffects から）。敵のターンのあとに返す */
+  thornAuraMark(e) {
+    if (!this.buffs.has('thornAura') || !e || e.hp <= 0) return;
+    this.thornQueue ??= [];
+    if (!this.thornQueue.includes(e)) this.thornQueue.push(e);
+  },
+
+  /** 聖なる棘：敵のターンのあと（exploration.finishHeroTurn から） */
+  thornStrike() {
+    const q = this.thornQueue ?? [];
+    this.thornQueue = [];
+    if (!q.length || this.defeated) return 0;
+    const A = this.skillA('thornAura');
+    let n = 0;
+    for (const u of q) {
+      if (u.hp <= 0 || !this.exp.units.includes(u)) continue;
+      const b = this.body(u);
+      this.fx({ type: 'burst', x: b.x, y: b.y - 20, shapes: ['star', 'dot'], colors: ['#fff0a0', '#ffffff'], count: 10, speed: [60, 150], size: [3, 6], life: 0.5 });
+      this.skillHit(u, this.B.enemy.hpBase * A.rate, 0.1 + n * 0.08, '#fff0a0');
+      n += 1;
+    }
+    if (n) this.emit('se', { id: 'slash', gain: 0.6 });
+    return n;
+  },
+
   // ---- 的 ----
   enemiesAround(range = 1, { visible = false } = {}) {
     const hero = this.exp.hero;
@@ -55,7 +114,7 @@ export const skillMethods = {
 
   /** 瞬間移動の行き先（離れていて、近くに敵がいない床） */
   blinkCell() {
-    const A = this.B.runSkills.active.blink;
+    const A = this.skillA('blink');
     const exp = this.exp;
     const w = exp.map.w;
     const enemies = exp.units.filter((u) => u.kind === 'enemy');
@@ -81,16 +140,15 @@ export const skillMethods = {
     if (this.bound || this.defeated) return '今は使えない';
     const wait = this.skillWait(id);
     if (wait > 0) return `${s.name}は、あと ${wait} ターンで使える`;
-    const A = this.B.runSkills.active;
     const ws = this.weaponSkillBlocked(id);   // 武器のスキル（combatWeaponSkills.js）
     if (ws !== undefined) return ws;
     switch (id) {
       case 'magic': return this.magicTarget() ? null : '届くところに、見えている敵がいない';
       case 'shockwave':
       case 'drainBack': return this.enemiesAround(1).length ? null : '隣に敵がいない';
-      case 'flash': return this.enemiesAround(A.flash.range, { visible: true }).length ? null : '近くに、見えている敵がいない';
+      case 'flash': return this.enemiesAround(this.skillA('flash').range, { visible: true }).length ? null : '近くに、見えている敵がいない';
+      case 'seal': return this.sealTarget() ? null : '届くところに、見えている敵がいない';
       case 'thunder': return this.visibleEnemies().length ? null : '見えている敵がいない';
-      case 'timeStop': return this.exp.units.some((u) => u.kind === 'enemy') ? null : '敵がいない';
       case 'heal': return this.hs.mp < this.hs.maxMp ? null : 'MP は満タン';
       case 'coolSplash': return (this.save.currentRun.expDensity ?? 0) > 0 ? null : '経験値は濃くなっていない';
       case 'blink': return this.blinkCell() ? null : '跳べる場所がない';
@@ -170,7 +228,7 @@ export const skillMethods = {
   },
 
   skill_shockwave(s, hero, hb) {
-    const A = this.B.runSkills.active.shockwave;
+    const A = this.skillA('shockwave');
     this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 80, color: s.color, width: 7, alpha: 0.9, life: 0.45 });
     this.emit('anim', { unit: hero, tag: 'guard' });
     this.emit('se', { id: 'thud', gain: 0.9 });
@@ -191,7 +249,7 @@ export const skillMethods = {
   },
 
   skill_heal(s, hero, hb) {
-    const A = this.B.runSkills.active.heal;
+    const A = this.skillA('heal');
     this.fx({ type: 'sparkle', x: hb.x, y: hb.y });
     this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 56, color: s.color, width: 4, alpha: 0.8, life: 0.6 });
     this.emit('se', { id: 'buffGain' });
@@ -199,7 +257,7 @@ export const skillMethods = {
   },
 
   skill_coolSplash(s, hero, hb) {
-    const A = this.B.runSkills.active.coolSplash;
+    const A = this.skillA('coolSplash');
     const run = this.save.currentRun;
     run.expDensity = Math.floor((run.expDensity ?? 0) * A.densityMul);
     this.fx({ type: 'burst', x: hb.x, y: this.head(hero).y, shapes: ['dot'], colors: ['#7fd0ff', '#ffffff'], count: 20, speed: [60, 160], size: [3, 6], life: 0.7 });
@@ -207,7 +265,7 @@ export const skillMethods = {
   },
 
   skill_cleanse(s, hero, hb) {
-    const A = this.B.runSkills.active.cleanse;
+    const A = this.skillA('cleanse');
     const st = this.save.currentRun.heroStatus;
     if (st) {
       st.statuses = [];
@@ -219,7 +277,7 @@ export const skillMethods = {
   },
 
   skill_drainBack(s, hero, hb) {
-    const A = this.B.runSkills.active.drainBack;
+    const A = this.skillA('drainBack');
     const u = this.enemiesAround(1).sort((a, b) => b.hp - a.hp)[0];
     const tb = this.body(u);
     hero.setDir?.(Math.sign(u.tx - hero.tx), Math.sign(u.ty - hero.ty));
@@ -230,7 +288,7 @@ export const skillMethods = {
   },
 
   skill_whirl(s, hero, hb) {
-    const A = this.B.runSkills.active.whirl;
+    const A = this.skillA('whirl');
     this.emit('anim', { unit: hero, tag: 'attack_side' });
     this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 70, color: s.color, width: 9, alpha: 0.85, life: 0.4 });
     this.emit('se', { id: 'slash' });
@@ -244,14 +302,14 @@ export const skillMethods = {
   },
 
   skill_focus(s, hero, hb) {
-    const A = this.B.runSkills.active.focus;
-    this.buffs.add('focus', A.turns + 1);   // このターンの終わりに 1 減るぶん
+    const A = this.skillA('focus');
+    this.buffs.add('focus', A.turns + 1, { damage: A.damageMul });   // このターンの終わりに 1 減るぶん。倍率はレベルで変わる
     this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 48, color: s.color, width: 5, alpha: 0.9, life: 0.6 });
     this.emit('se', { id: 'buffGain' });
   },
 
   skill_flash(s, hero, hb) {
-    const A = this.B.runSkills.active.flash;
+    const A = this.skillA('flash');
     this.fx({ type: 'ring', x: hb.x, y: hb.y - 20, r: 160, color: s.color, width: 10, alpha: 0.95, life: 0.5 });
     this.fx({ type: 'burst', x: hb.x, y: hb.y - 30, shapes: ['star'], colors: ['#ffffff', '#fff6a8'], count: 24, speed: [120, 280], size: [4, 8], life: 0.6 });
     this.emit('se', { id: 'skillEvolve', gain: 0.8 });
@@ -262,7 +320,7 @@ export const skillMethods = {
   },
 
   skill_stealth(s, hero, hb) {
-    const A = this.B.runSkills.active.stealth;
+    const A = this.skillA('stealth');
     this.buffs.add('stealth', A.turns + 1);
     for (const u of this.exp.units) if (u.kind === 'enemy' && chebyshev(u.tx, u.ty, hero.tx, hero.ty) > 1) u.lured = false;   // 呼び寄せられていた子も、見失う
     this.fx({ type: 'burst', x: hb.x, y: hb.y - 20, shapes: ['dot'], colors: ['#b9a6ff', '#2a1f40'], count: 18, speed: [30, 90], size: [4, 8], life: 0.9 });
@@ -283,15 +341,15 @@ export const skillMethods = {
   },
 
   skill_barrier(s, hero, hb) {
-    const A = this.B.runSkills.active.barrier;
-    this.buffs.add('barrier', A.turns + 1);
+    const A = this.skillA('barrier');
+    this.buffs.add('barrier', A.turns + 1, { drainTaken: A.drainMul });
     this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 64, color: s.color, width: 6, alpha: 0.9, life: 0.8 });
     this.fx({ type: 'sparkle', x: hb.x, y: hb.y });
     this.emit('se', { id: 'buffGain' });
   },
 
   skill_thunder(s, hero, hb) {
-    const A = this.B.runSkills.active.thunder;
+    const A = this.skillA('thunder');
     this.emit('se', { id: 'skillEvolve', gain: 1 });
     this.visibleEnemies().forEach((u, i) => {
       const b = this.body(u);
@@ -301,16 +359,46 @@ export const skillMethods = {
     });
   },
 
-  skill_timeStop(s, hero, hb) {
-    const A = this.B.runSkills.active.timeStop;
-    this.fx({ type: 'ring', x: hb.x, y: hb.y - 20, r: 220, color: s.color, width: 12, alpha: 0.8, life: 0.9 });
-    this.emit('se', { id: 'skillEvolve', gain: 1 });
-    for (const u of this.exp.units) {
-      if (u.kind !== 'enemy') continue;
-      this.bonds?.interrupt?.(u);
-      u.stunTurns = Math.max(u.stunTurns ?? 0, A.turns);
-      if (this.exp.map.isVisible(u.tx, u.ty)) this.skillStun(u, A.turns, 0.3, '……止まった');
-    }
+  skill_mikiri(s, hero, hb) {
+    const A = this.skillA('mikiri');
+    this.buffs.add('mikiri', A.turns + 1, { evadeAdd: A.evade });
+    this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 52, color: s.color, width: 4, alpha: 0.9, life: 0.6 });
+    this.fx({ type: 'burst', x: hb.x, y: this.head(hero).y, shapes: ['star', 'dot'], colors: ['#c8f0ff', '#ffffff'], count: 14, speed: [80, 180], size: [3, 6], life: 0.5 });
+    this.emit('se', { id: 'buffGain' });
+  },
+
+  skill_seal(s, hero, hb) {
+    const A = this.skillA('seal');
+    const u = this.sealTarget();
+    const tb = this.body(u);
+    hero.setDir?.(Math.sign(u.tx - hero.tx), Math.sign(u.ty - hero.ty));
+    u.sealTurns = Math.max(u.sealTurns ?? 0, A.turns + 1);   // このターンの終わりに 1 減るぶん
+    u.intent = null;
+    u.pendingSkill = null;
+    this.bonds?.interrupt?.(u);
+    this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 30 }, to: { x: tb.x, y: tb.y - 20 }, shapes: ['star', 'dot'], colors: ['#e0c0ff', '#ffffff'], count: 14, size: [4, 7], life: 0.4, glow: true });
+    this.fx({ type: 'ring', delay: 0.35, x: tb.x, y: tb.y - 20, r: 44, color: s.color, width: 6, alpha: 0.95, life: 0.6 });
+    this.fx({ type: 'damage', delay: 0.4, x: tb.x, y: this.head(u).y - 24, text: '封印', style: 'heal' });
+    this.emit('se', { id: 'skillEvolve', gain: 0.7 });
+  },
+
+  skill_thornAura(s, hero, hb) {
+    const A = this.skillA('thornAura');
+    this.buffs.add('thornAura', A.turns + 1);
+    this.thornQueue = [];
+    this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 60, color: s.color, width: 5, alpha: 0.9, life: 0.7 });
+    this.fx({ type: 'burst', x: hb.x, y: hb.y - 20, shapes: ['star'], colors: ['#fff0a0', '#ffffff'], count: 16, speed: [90, 200], size: [3, 6], life: 0.5 });
+    this.emit('se', { id: 'buffGain' });
+  },
+
+  skill_steadfast(s, hero, hb) {
+    const A = this.skillA('steadfast');
+    const st = this.save.currentRun.heroStatus;
+    if (st) st.statuses = [];
+    this.buffs.add('steadfast', A.turns + 1);
+    this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 58, color: s.color, width: 7, alpha: 0.9, life: 0.8 });
+    this.fx({ type: 'burst', x: hb.x, y: hb.y - 10, shapes: ['dot'], colors: ['#ffd6a0', '#ffffff'], count: 16, speed: [40, 110], size: [4, 7], life: 0.8 });
+    this.emit('se', { id: 'buffGain' });
   }
 };
 

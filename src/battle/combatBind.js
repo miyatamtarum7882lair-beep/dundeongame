@@ -48,6 +48,7 @@ export const bindMethods = {
       this.emit('skillFlash', { x: body.x, y: body.y, attr: bindAttr, color: this.theme(e).main, sec: flashSec });
       if (this.save.settings.flashback !== 'off') this.emit('se', { id: 'skillFlash', tx: e.tx, ty: e.ty });
     }
+    this.eventsOnBound?.(e);   // イベント「採用面接」：メイドに捕まった
     const dx = e.tx - this.exp.hero.tx;
     const dy = e.ty - this.exp.hero.ty;
     const heroDir = this.exp.hero.dir;
@@ -66,6 +67,7 @@ export const bindMethods = {
       requiredClicks: 0,
       choiceDrainMul: choiceResult?.drainMul ?? 1
     };
+    if (this.awakenOf?.(e, 'confession')) this.bound.choiceDrainMul = (this.bound.choiceDrainMul ?? 1) * this.B.awaken.sisterBind;   // 目覚めた力：祈りの束縛
     this.applyBindStyle(e, choiceResult);   // 戦い方の強み（どっしり・待ち伏せ・べったり・間合い取り。skillTypes.js）
     this.bound.wall = this.wallBindInfo();   // 壁際：囲める子は少ないぶん、ひとりひとりが強く吸う
     this.addBoundBinder(e, skillId, false);
@@ -119,6 +121,7 @@ export const bindMethods = {
     const ratio = bound.requiredClicks ? bound.escapeProgress / bound.requiredClicks : 0;
     const attr = attrOverride ?? skill.attr ?? this.attrOf(e.speciesId);
     bound.binders.push({ unit: e, skillId, attr });
+    this.eventsOnBound?.(e);   // イベント「採用面接」：あとから加わったメイドに捕まっても
     // 拘束攻撃を受けるたびに、その子専用の蓄積デバフ（→ 永続段階）が進む
     this.bindCondGain(e, skillId, this.B.conditioning.bindHitGain);
     e.setDir(this.exp.hero.tx - e.tx, this.exp.hero.ty - e.ty);

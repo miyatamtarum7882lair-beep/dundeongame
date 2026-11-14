@@ -1,6 +1,9 @@
 // File: src/data/seTable.js
 // synth は audio.js の合成音の名前。assets/se/<ID>.ogg などを置くと、そちらが優先される。
 export const SE_TABLE = {
+  // イベント（battle/combatEvents.js）
+  awakenUnlock: { synth: 'awakenUnlock', gain: 1.1, spatial: false },
+  eventProgress: { synth: 'eventProgress', gain: 0.8, spatial: false },
   // 演出の強化（enemySynth.js）。大量に吸われる・重い衝撃・吸い上げのうねり
   megaDrain: { synth: 'megaDrain', gain: 1.1, spatial: false },
   drainGulp: { synth: 'drainGulp', gain: 0.95, spatial: false },

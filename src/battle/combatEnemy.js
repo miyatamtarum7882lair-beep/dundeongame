@@ -40,6 +40,12 @@ export const enemyMethods = {
     const { B, p } = this;
     // おかわりの誘いの最中は、ほかの子は様子を見ている（誘いを邪魔しない）
     if (this.encore) return null;
+    // スキル「封印の印」：技も拘束も使えず、ついてくるだけ
+    if (e.sealTurns > 0) {
+      e.intent = null;
+      e.pendingSkill = null;
+      return 'move';
+    }
     // 連携攻撃で、この敵の番にもう動いた（相方として巻き込まれた）
     if (e.actedPhase != null && e.actedPhase === this.phaseSerial) {
       e.intent = null;
@@ -812,6 +818,7 @@ export const enemyMethods = {
       if (!pl.blocked && !this.defeated) this.applySkillEffects(pl);
       if (pl.flags?.rangedAccept && !this.defeated) this.rangedAcceptFollow(e, pl.flags.timeout);
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) this.eco.steal(e, pl.skillId);
+      if (!pl.blocked && !pl.flags?.gentle && !this.defeated) this.fenceSteal?.(e, pl.skillId);   // 盗品の闇取引：装備も盗まれる
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) onLand(this, pl);
     }
     // D：焦らされたまま逃げて凝縮しているところに、技が当たった → 暴発
@@ -900,15 +907,17 @@ export const enemyMethods = {
     if (flags.accepted || flags.contestLose) {
       this.handleEvents(recordEvoProgress(this.p, e.speciesId, skillId, def, 'choice_count'), e, skillId);
       this.onTemptAccepted(e, def, flags);
-    }
+    } else this.thornAuraMark?.(e);   // 聖なる棘：敵のターンのあとに返す（誘いに乗ったときは返らない）
   },
 
   // 回避率。技の基本値 + 選択肢・防御の上乗せ に、主人公の状態の倍率を掛ける
   evadeChance(nums, bonus = 0) {
     const base = nums.evade ?? 0;
-    if (base <= 0 && bonus <= 0) return 0;
+    // スキル「見切り」・技能「見切りの目」
+    const skill = this.buffs.evadeAdd() + (this.save.currentRun.runSkills?.keenEye ?? 0) * this.B.runSkills.values.keenEye;
+    if (base <= 0 && bonus <= 0 && skill <= 0) return 0;
     const guard = this.guarding ? this.B.battle.guardEvade : 0;
-    return clamp((base + bonus + guard) * this.conditions.mult('evade'), 0, 0.95);
+    return clamp((base + bonus + guard + skill) * this.conditions.mult('evade'), 0, 0.95);
   },
 
   // 技をかわした
@@ -1208,12 +1217,14 @@ export const enemyMethods = {
       if (!flags.accepted) {
         flags.contestWin = this.rollContest(e);
         blocked = flags.contestWin;
+        if (blocked) this.awakenResisted?.(e);   // 目覚めた子の誘惑をはねのけた
       }
       flags.contestLose = !flags.contestWin;
     } else if (def.resist === 'interrupt' && flags.resisted) {
       // 集中して中断する：成功すればカウントは止まる
       flags.interrupted = this.rollInterrupt(e);
       blocked = flags.interrupted;
+      if (blocked) this.awakenResisted?.(e);
     } else if (def.resist === 'guard' && flags.resisted) {
       this.guarding = true;   // 身構える：この技の被害を減らし、追加効果を防ぐ
     } else if (def.category === 'special' && !flags.accepted && !ctx?.chargedUp) {   // 溜めた大技は、避けられない
@@ -1222,6 +1233,7 @@ export const enemyMethods = {
       const behind = (e.tx - this.exp.hero.tx) * hb0.dx + (e.ty - this.exp.hero.ty) * hb0.dy < 0;
       if (Math.random() < this.evadeChance(nums, bonus) * (behind ? B.backAttack.evadeMul : 1)) {
         this.missSkill(e, skillId, flags.resisted);
+        if (flags.resisted) this.awakenResisted?.(e);
         return;
       }
       if (flags.resisted) this.emit('log', 'choiceBlocked', { name: e.name });

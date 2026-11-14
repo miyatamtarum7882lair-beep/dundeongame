@@ -16,7 +16,11 @@ Object.assign(BUFFS, {
   comboStance: { label: '連撃の構え', desc: '連撃が起きやすい', mult: {} },
   parry: { label: '受け流し', desc: '次に捕まえに来た手を、1 回はじく', mult: {} },
   kiai: { label: '気合', desc: '与えるダメージが上がる', mult: { damage: B.runSkills.active.kiai.damageMul } },
-  hedge: { label: '槍衾', desc: '敵のターンのあと、隣の子を突く', mult: {} }
+  hedge: { label: '槍衾', desc: '敵のターンのあと、隣の子を突く', mult: {} },
+  // ほかのスキル
+  mikiri: { label: '見切り', desc: '敵の技を避けやすい', mult: {} },
+  thornAura: { label: '聖なる棘', desc: '技を当ててきた子に、ダメージを返す', mult: {} },
+  steadfast: { label: '不動の心', desc: '状態異常にかからない', mult: {} }
 });
 
 export class BuffManager {
@@ -25,14 +29,15 @@ export class BuffManager {
   }
 
   /** 重ねがけは持続ターンの更新。 */
-  add(id, turns = B.buffs.durationTurns) {
+  add(id, turns = B.buffs.durationTurns, mult = null) {
     if (!BUFFS[id]) return null;
     const cur = this.items.find((b) => b.id === id);
     if (cur) {
       cur.turnsLeft = turns;
+      if (mult) cur.mult = { ...mult };
       return { id, refreshed: true };
     }
-    this.items.push({ id, turnsLeft: turns });
+    this.items.push(mult ? { id, turnsLeft: turns, mult: { ...mult } } : { id, turnsLeft: turns });
     return { id, refreshed: false };
   }
 
@@ -51,8 +56,15 @@ export class BuffManager {
   /** 指定ステータスの倍率（複数バフは積）。 */
   mult(stat) {
     let m = 1;
-    for (const b of this.items) m *= BUFFS[b.id].mult[stat] ?? 1;
+    for (const b of this.items) m *= b.mult?.[stat] ?? BUFFS[b.id].mult[stat] ?? 1;   // スキルのバフは、かけたときのレベルの倍率
     return m;
+  }
+
+  /** 足し算の上乗せ（見切り：回避率） */
+  evadeAdd() {
+    let a = 0;
+    for (const b of this.items) a += b.mult?.evadeAdd ?? 0;
+    return a;
   }
 
   entries() {
@@ -71,7 +83,7 @@ export class BuffManager {
   restore(list = []) {
     this.items = list
       .filter((b) => BUFFS[b.id] && b.turnsLeft > 0)
-      .map((b) => ({ id: b.id, turnsLeft: Math.floor(b.turnsLeft) }));
+      .map((b) => (b.mult ? { id: b.id, turnsLeft: Math.floor(b.turnsLeft), mult: { ...b.mult } } : { id: b.id, turnsLeft: Math.floor(b.turnsLeft) }));
   }
 
   remove(id) {

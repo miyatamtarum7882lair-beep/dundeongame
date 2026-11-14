@@ -81,8 +81,9 @@ export const runSkillMethods = {
     run.runSkills ??= {};
     run.runSkills[id] = (run.runSkills[id] ?? 0) + 1;
     if (s.active) {
-      run.skillSlots = this.skillSlotIds().filter((x) => x !== id);
-      run.skillSlots.push(id);
+      // 覚えた順に枠へ（レベル上げのときは、枠の場所はそのまま）
+      run.skillSlots = this.skillSlotIds();
+      if (!run.skillSlots.includes(id)) run.skillSlots.push(id);
     }
     const hs = this.hs;
     // 取った瞬間に効くもの
@@ -98,10 +99,10 @@ export const runSkillMethods = {
       const hb = this.body(hero);
       this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 90, color: '#ffe066', width: 6, alpha: 0.9, life: 0.8 });
       this.fx({ type: 'burst', x: hb.x, y: this.head(hero).y, shapes: ['star', 'heart'], colors: ['#ffe066', '#ffffff', '#9fe3ff'], count: 18, speed: [60, 180], size: [4, 8], life: 0.9 });
-      this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: `${s.icon} ${s.name}`, color: '#ffe066', size: 26, life: 1.6, wobble: 0.06 });
+      this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: `${s.icon} ${s.name}${s.active && s.max > 1 && run.runSkills[id] > 1 ? ` Lv${run.runSkills[id]}！` : ''}`, color: '#ffe066', size: 26, life: 1.6, wobble: 0.06 });
     }
     this.emit('se', { id: 'skillEvolve', gain: 0.8 });
-    this.emit('log', 'runSkillGet', { name: s.name, stack: run.runSkills[id] });
+    this.emit('log', 'runSkillGet', { name: s.name, stack: s.active && s.max > 1 ? `Lv${run.runSkills[id]}` : run.runSkills[id] });
     this.emit('persist');
     return true;
   },
@@ -139,6 +140,7 @@ export const runSkillMethods = {
   /** 主人公のターンが終わった：スキルのクールダウンが進む（名前は昔のまま） */
   magicTick() {
     this.skillTick();
+    this.skillTurnEnd();
   },
 
   /** 魔法の矢の的（射程内の、見えている、いちばん近い敵） */

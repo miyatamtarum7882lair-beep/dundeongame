@@ -69,6 +69,7 @@ import { drawPartyPanel } from './ui/partyPanel.js';
 import { DensityGauge } from './ui/densityGauge.js';
 import { STAGES, stageOf, STAGES_BY_ID, stageUnlocked } from './data/stages.js';
 import { openRunSkillView } from './ui/runSkillView.js';
+import { openEventChoiceView } from './ui/eventChoiceView.js';
 import { RUN_SKILLS_BY_ID } from './data/runSkills.js';
 import { drawDebuffPanel, markDebuffDeepen, markDebuffFire, debuffPanelWidth, collectDebuffs } from './ui/debuffPanel.js';
 import { buildStatusEntries, drawStatusPanel, drawStatusTooltip } from './ui/statusPanel.js';
@@ -1064,6 +1065,23 @@ function showRunSkillOffer() {
   });
 }
 combat.on('runSkillOffer', () => later(0.9, () => showRunSkillOffer()));
+// イベントの選択肢（見習いサキュバスを見逃す・とどめをさす など。battle/combatEvents.js）
+let eventChoiceView = null;
+combat.on('eventChoice', (spec) => later(0.5, () => {
+  if (eventChoiceView || combat.pendingEventChoice !== spec) return;
+  if (combat.defeated || atBase()) { combat.resolveEventChoice(spec.defaultId); return; }
+  clock.pause('eventChoice');
+  audio.playSE('eventProgress');
+  eventChoiceView = openEventChoiceView({
+    B, spec,
+    onChoose: (id) => {
+      eventChoiceView = null;
+      combat.resolveEventChoice(id);
+      clock.resume('eventChoice');
+      scheduleSave(save);
+    }
+  });
+}));
 exploration.on('floorStart', () => later(1.2, () => showRunSkillOffer()));   // 選んでいる途中で閉じた：階の始めに、もう一度
 exploration.on('nothing', () => {
   floatLog.push({ text: 'ここには何もない', color: 'white', mark: '◇', key: 'nothing' });
@@ -1708,11 +1726,13 @@ function endRecollection() {
   floatLog.push({ text: '回想を終えた。元の冒険に戻った', color: 'white', mark: '◇' });
 }
 // 行商ちゃんにぶつかると、店が開く
-exploration.on('merchant', () => {
+exploration.on('merchant', (npc) => {
   if (shopView?.isOpen()) return;
   clock.pause('shop');
   shopView = openShop({
     save, B, eco: combat.eco,
+    // 行商ちゃん？（化け狐）：格安の品。買うと、正体を現す
+    fake: npc?.fakeMerchant ? { offers: () => combat.fakeMerchantOffers(npc), buy: (i) => combat.fakeMerchantBuy(npc, i) } : null,
     loadPortrait: loadEnemyPortrait,
     playSe: (id) => audio.playSE(id),
     onClose: () => {
@@ -3123,10 +3143,11 @@ function drawHudSlotTooltip(g) {
     const s = RUN_SKILLS_BY_ID[r.id];
     const wait = combat.skillWait(r.id);
     const cd = combat.skillCooldown(r.id);
-    title = `${s.icon} ${s.name}`;
+    const slv = combat.skillLevel(r.id);
+    title = `${s.icon} ${s.name}${s.max > 1 ? `  Lv${slv}` : ''}`;
     color = s.color ?? '#ffe066';
     sub = wait ? `あと ${wait} ターンで使える（クールダウン ${cd} ターン）` : `クリックか ${r.key} キーで使う（クールダウン ${cd} ターン）`;
-    desc = s.desc(B.runSkills.values, B.runSkills.active);
+    desc = s.desc(B.runSkills.values, { ...B.runSkills.active, [r.id]: combat.skillA(r.id) });
   } else {
     const it = ITEMS[r.id];
     title = `${it.icon ?? '◇'} ${it.name}　×${save.persistent.consumables?.[r.id] ?? 0}`;

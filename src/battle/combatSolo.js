@@ -60,7 +60,8 @@ export const soloMethods = {
     s.phase = 'climax';
     this.hs.mp = 0;
     // 拘束の絶頂と同じ仕組み（HP を失う・毎秒吸われる・余韻）。bound は「始めてよい」の印
-    const started = this.climax.tryStart({ bound: true, mp: 0, durationMul: s.kind === 'burst' ? this.B.solo.burstSecMul ?? 1 : 1 });   // 暴発は短く、一気に
+    const burst = s.kind === 'burst';
+    const started = this.climax.tryStart({ bound: true, mp: 0, durationMul: burst ? this.B.solo.burstSecMul ?? 1 : 1, afterglowMul: burst ? this.B.solo.burstAfterglowMul ?? 1 : 1 });   // 暴発は短く、一気に。余韻も少なめ
     if (!started) {
       s.phase = 'after';
       if (s.auto) this.soloEnd();

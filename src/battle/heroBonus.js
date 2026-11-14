@@ -6,6 +6,7 @@
 //   ・着けている装身具（currentRun.relics。data/relics.js。呪いを含む）
 // ステータスの一覧（gameMenu）も、ここの値をそのまま出す。
 import { WEAPON_IDS } from '../data/weapons.js';
+import { skillParams } from '../data/runSkills.js';
 import { relicsOf, RELICS } from '../data/relics.js';
 import { weaponItemEff } from '../data/equipment.js';
 
@@ -17,30 +18,36 @@ function parts(save, B) {
   return { up: p.baseUpgrades ?? {}, rs: run.runSkills ?? {}, V: B.runSkills.values, U: B.baseUpgradeValues };
 }
 
+/** 武器が手もとに無い（気まぐれ猫に奪われている・シーフに盗まれた／売られた素の武器） */
+export function weaponGone(save) {
+  const h = save.currentRun?.hero;
+  return h?.stolenBy != null || Boolean(h?.weaponLost);
+}
+
 /** 持っている武器の id（sword / fist / spear / bow / staff） */
 export function heroWeapon(save) {
-  if (save.currentRun?.hero?.stolenBy != null) return 'fist';   // 気まぐれ猫に武器を奪われている：素手
+  if (weaponGone(save)) return 'fist';   // 奪われている・盗まれた：素手
   const id = save.currentRun.hero?.weapon;
   return WEAPON_IDS.includes(id) ? id : 'sword';
 }
 
 /** 砥石で上げた +（その冒険だけ） */
 export function weaponPlusOf(save) {
-  if (save.currentRun?.hero?.stolenBy != null) return 0;
+  if (weaponGone(save)) return 0;
   return Math.max(0, save.currentRun.hero?.weaponPlus ?? 0);
 }
 
 /** 拾って持っている武器（種類が合っているときだけ） */
 export function weaponItemOf(save) {
   const it = save.currentRun.hero?.weaponItem;
-  if (save.currentRun.hero?.stolenBy != null) return null;
+  if (weaponGone(save)) return null;
   return it && it.type === heroWeapon(save) ? it : null;
 }
 
 /** 武器の名前（+つき） */
 export function weaponLabel(save, B) {
   const id = heroWeapon(save);
-  if (save.currentRun?.hero?.stolenBy != null) return '素手（武器を奪われた）';
+  if (weaponGone(save)) return '素手（武器を奪われた）';
   const plus = weaponPlusOf(save);
   return `${weaponItemOf(save)?.name ?? B.weapons[id]?.name ?? id}${plus ? ` +${plus}` : ''}`;
 }
@@ -79,7 +86,7 @@ export function attackBreakdown(save, B) {
   const { rs, V } = parts(save, B);
   const W = B.weapons;
   const id = heroWeapon(save);
-  const bare = save.currentRun?.hero?.stolenBy != null ? (B.wave10?.steal?.bareMul ?? 0.6) : 1;   // 奪われて素手
+  const bare = weaponGone(save) ? (B.wave10?.steal?.bareMul ?? 0.6) : 1;   // 奪われて素手
   const base = ((W[id]?.attack ?? W.sword.attack) + (weaponItemOf(save)?.atk ?? 0)) * bare;
   const plus = W.plusAttack * weaponPlusOf(save);
   const skill = (1 + lv(rs, 'attackCap') * V.attackCap) * (1 + lv(rs, EDGE[id]) * (V[EDGE[id]] ?? 0));
@@ -168,7 +175,7 @@ export function heroDreamLevel(persistent, B, lvl = persistent?.baseUpgrades?.he
 /** 倒したときの経験値の倍率 */
 export function expGainMul(save, B) {
   const { up, rs, V, U } = parts(save, B);
-  return (1 + lv(up, 'expBonus') * U.expBonus) * (1 + lv(rs, 'expBoost') * V.expBoost) * relicEff(save).expMul;
+  return (1 + lv(up, 'expBonus') * U.expBonus) * relicEff(save).expMul;
 }
 
 /** 吸われる MP の倍率 */
@@ -201,7 +208,8 @@ export function magicOf(save, B) {
   const { rs, V } = parts(save, B);
   if (!lv(rs, 'magic')) return null;
   const k = lv(rs, 'magicPower');
-  return { rate: V.magicRate * (1 + k * V.magicPower), range: V.magicRange + k, cooldown: B.runSkills.active.magic.cooldown, wait: Math.max(0, save.currentRun.skillCd?.magic ?? 0) };
+  const L = skillParams(B, 'magic', lv(rs, 'magic'));   // スキルレベル
+  return { rate: V.magicRate * (1 + k * V.magicPower) * (1 + (L.pow ?? 0)), range: V.magicRange + k, cooldown: L.cooldown, wait: Math.max(0, save.currentRun.skillCd?.magic ?? 0) };
 }
 
 /** 敵の HP（その階）：hpBase ×（1 + 増え幅 ×（階 − 1）） */

@@ -587,8 +587,10 @@ export const gimmickMethods = {
       const p = this.body(u);
       this.fx({ type: 'burst', x: p.x, y: p.y - 30, shapes: ['heart', 'star'], colors: [th.main, th.glow], count: 10, speed: [40, 130], size: [4, 8], life: 0.6 });
     }
-    // 入れ替わった足元に、ハートが残る（見分けるヒント）
-    this.hazards().push({ kind: 'mark', x: a.x, y: a.y, turns: 2, owner: e.id, color: th.main, label: '入れ替わりの跡' });
+    // 入れ替わった足元に、ハートが残る（見分けるヒント）。目覚めた双子（写し身の極み）は、跡を残さず、しばらく技が強い
+    if (this.awakenOf?.(e, 'mirrorTwins')) {
+      e.mirrorBoost = sib.mirrorBoost = this.exp.turnCount + this.B.awaken.mirrorTurns;
+    } else this.hazards().push({ kind: 'mark', x: a.x, y: a.y, turns: 2, owner: e.id, color: th.main, label: '入れ替わりの跡' });
     this.exp.refresh?.();
     return true;
   },
@@ -628,7 +630,8 @@ export const gimmickMethods = {
       this.handleEvents(this.conditions.addStatus('gazeLocked', 2), e, null);
     }
     mul *= this.w10PowerMul?.(e, def, flags) ?? 1;
-    mul *= this.synergyPowerMul?.(e, def, flags) ?? 1;   // 敵どうしの相乗効果：昂ぶり・挟み撃ち・仇討ち   // 強敵・第6弾：尻の重み・急かし・バズり・罪・味見の印
+    mul *= this.synergyPowerMul?.(e, def, flags) ?? 1;
+    mul *= this.awakenPowerMul?.(e) ?? 1;   // 目覚めた力
     return mul;
   },
 
@@ -661,6 +664,7 @@ export const gimmickMethods = {
     if (def?.landAfter && this.exp.units.includes(e)) this.pullToward(e, true);
     this.w10AfterHit?.(pl);   // 強敵・第6弾
     this.synergyAfterHit?.(pl);   // 相乗効果：癖の上塗り・味比べ
+    this.eventsAfterHit?.(pl);   // 目覚めた力：秘伝の点穴・押収
   },
 
   /** 分身にダメージ：どんな一撃でも消える（onEnemyDamaged から） */
@@ -673,6 +677,8 @@ export const gimmickMethods = {
     for (const d of this.decoysOf(enemy)) this.decoyKilled(d, 0.2);
     this.exp.barriers = this.barriers().filter((b) => !(b.owner === enemy.id && b.untilOwnerDies));
     this.exp.hazards = this.hazards().filter((h) => !(h.owner === enemy.id && (h.follow || h.kind === 'zone')));
+    this.fenceOnKill?.(enemy);   // 盗品の闇取引：盗品を取り返す
+    this.eventsOnKill?.(enemy);   // 目覚めた子：雪辱ポイントが多め
     this.w10OnKill?.(enemy);   // 強敵・第6弾：奪われた武器・賭け・双子
     this.synergyOnKill?.(enemy);   // 相乗効果：仇討ち・支えあい
     const sib = this.twinOf(enemy);
@@ -798,6 +804,7 @@ export const gimmickMethods = {
       if (this.silenceTurns === 0) this.emit('log', 'silenceEnd', {});
     }
     this.w10Turn?.();   // 強敵・第6弾
+    this.eventsTurn?.();   // イベント：見かけた子を覚えておく
     this.synergyTurn?.();   // 敵どうしの相乗効果
     this.exp.refresh?.();
   },

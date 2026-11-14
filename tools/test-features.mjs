@@ -132,8 +132,12 @@ assert.equal(uniteNameOf(rubAttrsOf('demonicChinaGirl', 'kitten')).includes('サ
   const resist = save.persistent.resistances.mouth;
   let recap = null;
   combat.on('defeatRecap', (r) => { recap = r; });
-  withRandom(0.01, () => combat.defeatHarvest());
-  assert.ok(combat.harvest.expLost > 0);
+  // 拘束していた子がいなくても、まわりの子（拘束の技を持つ子）が群がって拘束してくる
+  assert.equal(withRandom(0.01, () => combat.defeatHarvest()), -1, '拘束の演出');
+  assert.ok(combat.bound?.defeatShow, '敗北の拘束');
+  assert.equal(combat.bound.binders.length, 2, 'まわりの二人とも');
+  for (let i = 0; i < 400 && combat.bound; i++) combat.climax.update?.(0.1);
+  if (combat.bound) combat.endDefeatShow();
   assert.ok(save.persistent.resistances.mouth < resist);
   assert.ok(enemies[1].exp > 0 || enemies[1].level > 1);
   combat.finalizeDefeat();
@@ -246,8 +250,11 @@ assert.equal(uniteNameOf(rubAttrsOf('demonicChinaGirl', 'kitten')).includes('サ
   save.persistent.consumables.manaVial = 1;
   withRandom(0.01, () => combat.eco.steal(enemies[0], 'heartjackMaster'));
   assert.ok(save.currentRun.gold < 200);
+  // シーフちゃんは盗品を持ったまま（倒せば取り返せる）。階を移ると、行商ちゃんの買い戻しに並ぶ
+  assert.equal(combat.lootOf(enemies[0]).length, 1);
+  combat.resetFence();
   assert.equal(save.persistent.stolenItems.length, 1);
-  assert.ok(logs.some((l) => l.kind === 'goldStolen') && logs.some((l) => l.kind === 'itemStolen'));
+  assert.ok(logs.some((l) => l.kind === 'goldStolen'));
   // 貢ぐ：その子が強くなる
   save.currentRun.gold = 300;
   combat.eco.tribute(enemies[0]);

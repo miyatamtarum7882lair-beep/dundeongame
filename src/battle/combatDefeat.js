@@ -132,7 +132,9 @@ export const defeatMethods = {
     this.director.clear();
 
     // 拘束していた子がいれば：もう一度抱きすくめられ、絶頂が終わるまで吸われ続ける
-    const showUnits = H.bindShow ? binderUnits.slice(0, B.bound.maxBinders) : [];
+    //   まわりにいたほかの子（拘束の技を持つ子）も、群がってきて拘束に加わる（拘束していた子がいなくても）
+    const joiners = H.bindShow ? present.filter((u) => !binderUnits.includes(u) && u.decoyOf == null && ENEMIES_BY_ID[u.speciesId]?.bindSkills?.length) : [];
+    const showUnits = H.bindShow ? [...binderUnits, ...joiners].slice(0, B.bound.maxBinders) : [];
     // 暗転と、勝ち誇る声
     this.fx({ type: 'wash', color: '#3a0030', alpha: 0.45, mode: 'full', life: showUnits.length ? 2.4 : H.firstWaveSec + H.waves * H.waveGapSec + H.tailSec + 0.6, inSec: 0.4 });
     this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hy - 80, text: '敗北……', color: '#ff4fa3', size: 46, life: 2.2, rise: 10 });
@@ -202,9 +204,23 @@ export const defeatMethods = {
     const { B } = this;
     const S = B.defeatHarvest.bindShow;
     const d = this.defeated;
-    const alive = units.filter((u) => this.exp.units.includes(u));
-    if (!alive.length) { onEnd(); return; }
     const hero = this.exp.hero;
+    // 離れていた子は、主人公のまわりの空いたマスへ寄ってくる（空きが無ければ、加われない）
+    const joined = [];
+    const alive = units.filter((u) => {
+      if (!this.exp.units.includes(u)) return false;
+      if (Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty)) <= 1) return true;
+      const spot = this.defeatJoinSpot(u);
+      if (!spot) return false;
+      const from = this.body(u);
+      u.moveTo(spot.x, spot.y);
+      u.fromX = spot.x; u.fromY = spot.y;
+      const to = this.body(u);
+      this.fx({ type: 'flow', from: { x: from.x, y: from.y - 20 }, to: { x: to.x, y: to.y - 20 }, shapes: ['heart', 'dot'], colors: [this.theme(u).main, '#ffd6ec'], count: 10, size: [4, 8], life: 0.4, glow: true });
+      joined.push(u);
+      return true;
+    });
+    if (!alive.length) { onEnd(); return; }
     const binders = alive.map((u) => {
       const bd = (d?.binders ?? []).find((x) => x.unit === u);
       const skillId = bd?.skillId ?? ENEMIES_BY_ID[u.speciesId]?.bindSkills?.[0];
@@ -226,8 +242,30 @@ export const defeatMethods = {
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: binders.length > 1 ? `${binders.length}人に抱きすくめられて……もう、終わるまで離してもらえない` : 'もう一度、抱きすくめられて……終わるまで、離してもらえない', color: th.main, size: 24, life: 2.2, rise: 10 });
     this.later(0.4, () => this.speak(binders[0].unit, 'まだ終わりじゃないよ？ ……最後に、いちばん深いところまで吸ってあげる♡'));
     this.emit('log', 'defeatBindShow', { names: binders.map((b) => b.unit.name).join('と') });
+    if (joined.length) {
+      this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: this.head(hero).y - 150, text: `まわりの ${joined.length} 人も、群がって抱きついてきた……`, color: '#ff4fa3', size: 22, life: 2.2 });
+      joined.forEach((u, i) => this.later(1.0 + 0.6 * i, () => { if (this.exp.units.includes(u)) this.speak(u, sceneLineFor(u.speciesId, 'bind') ?? 'わたしも、まぜて♡'); }));
+      this.exp.refresh?.();
+    }
     // 絶頂（HP は減らない）。ふだんより長く
     this.climax.startForced(climaxDurationSec(this.save.currentRun.climaxCount ?? 0) * S.durationMul);
+  },
+
+  /** 敗北の拘束に加わる子の行き先：主人公のまわりの空いたマス（いちばん近いところ） */
+  defeatJoinSpot(u) {
+    const hero = this.exp.hero;
+    let best = null;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const x = hero.tx + dx;
+        const y = hero.ty + dy;
+        if (!this.exp.walk(x, y) || this.exp.unitAt(x, y)) continue;
+        const d = Math.max(Math.abs(u.tx - x), Math.abs(u.ty - y));
+        if (!best || d < best.d) best = { x, y, d };
+      }
+    }
+    return best;
   },
 
   // 絶頂が終わった：離されて、倒れ込む

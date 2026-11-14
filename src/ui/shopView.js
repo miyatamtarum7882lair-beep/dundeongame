@@ -6,6 +6,7 @@ import { ENEMIES, ENEMIES_BY_ID } from '../data/enemies.js';
 import { el, button, fitPanel, uiScaleOf } from './uiKit.js';
 import { ITEMS } from '../data/shopCatalog.js';
 import { corruptionState } from '../data/corruption.js';
+import { lootName, gearBuyBackBase } from '../battle/combatFence.js';
 
 const PINK = '#ff4fa3';
 const GOLD = '#ffd36b';
@@ -20,10 +21,10 @@ const GREETINGS = [
   'どんなに夢が深くなっても、私はここで待っていますからね。'
 ];
 
-export function openShop({ save, B, eco, loadPortrait, playSe, onClose }) {
+export function openShop({ save, B, eco, loadPortrait, playSe, onClose, fake = null }) {
   const p = save.persistent;
   let tab = 'stock';
-  let line = GREETINGS[Math.floor(Math.random() * GREETINGS.length)];
+  let line = fake ? 'いらっしゃいませ♪ ……今日は、とくべつに、うんとお安くしておくのじゃ……です♡' : GREETINGS[Math.floor(Math.random() * GREETINGS.length)];
 
   const root = el('div', '', {
     position: 'fixed', inset: '0', zIndex: '950', display: 'grid', placeItems: 'center', fontFamily: B.ui.fontFamily, color: '#fff',
@@ -112,7 +113,7 @@ export function openShop({ save, B, eco, loadPortrait, playSe, onClose }) {
     head.append(el('div', '', { flex: '1' }));
     head.append(button('店を出る（Esc）', close));
     const tabs = el('div', '', { display: 'flex', gap: '6px', width: '100%', marginTop: '6px', flexWrap: 'wrap' });
-    for (const [id, label] of [['stock', '品ぞろえ'], ['back', '買い戻し']]) {
+    for (const [id, label] of fake ? [['stock', '大安売り']] : [['stock', '品ぞろえ'], ['back', '買い戻し']]) {
       tabs.append(button(label, () => { tab = id; render(); }, { primary: tab === id }));
     }
     head.append(tabs);
@@ -134,6 +135,19 @@ export function openShop({ save, B, eco, loadPortrait, playSe, onClose }) {
     renderHead();
     bubble.textContent = `「${line}」`;
     body.replaceChildren();
+    if (fake) {
+      // 行商ちゃん？（化け狐）：どれも格安。買うと……
+      body.append(el('div', '本日かぎりの大安売り。どれも、ふだんでは考えられないお値段です♡', { fontSize: '12px', color: '#ffe3f2', marginBottom: '8px' }));
+      fake.offers().forEach((o, i) => {
+        row(`${o.icon} ${o.name}（装飾品）`, o.desc, cost(o.price), button('買う', () => {
+          const res = fake.buy(i);
+          if (!res.ok) { afterPay(res, ''); return; }
+          playSe('coinTribute');
+          close();
+        }, { primary: true }));
+      });
+      return;
+    }
     if (tab === 'stock') {
       // 力を呼び戻す：この冒険で吸われたレベルの半分（階ごとに 1 回）
       const r = eco.restoreInfo();
@@ -151,7 +165,14 @@ export function openShop({ save, B, eco, loadPortrait, playSe, onClose }) {
         row(`${info.icon} ${info.name}${own}`, info.desc, slot.sold ? '—' : cost(eco.price(slot.base)), act);
       });
     } else if (tab === 'back') {
-      if (!p.stolenItems.length) body.append(el('div', '盗まれた物は無い', { color: '#cbbbd0' }));
+      const gear = save.currentRun.fencedGear ?? [];
+      if (!p.stolenItems.length && !gear.length) body.append(el('div', '盗まれた物は無い', { color: '#cbbbd0' }));
+      // 盗品として持ち込まれた装備（この冒険だけ）
+      gear.forEach((g, i) => {
+        const kind = { weapon: '武器', armor: '防具', relic: '装飾品' }[g.kind] ?? '';
+        row(`【${kind}】${lootName(g)}`, `${ENEMIES_BY_ID[g.raceId]?.name ?? 'シーフ'}が売りに来た、勇者さまの装備`, cost(eco.price(gearBuyBackBase(B, g))),
+          button('買い戻す', () => afterPay(eco.buyBackGear(i), 'ちゃんと、とっておきましたから……どうぞ、お持ちください'), { primary: true }));
+      });
       p.stolenItems.forEach((st, i) => {
         const it = ITEMS[st.id];
         row(it.name, `${ENEMIES_BY_ID[st.raceId]?.name ?? ''}に盗まれた物。どこかで手に入れてきたみたい`, cost(eco.price(it.price * B.merchant.buyBackMul)),

@@ -30,6 +30,26 @@ const SQUISH_BY_ATTR = {
 };
 
 export const ENEMY_SYNTH = {
+  // ---- イベント（battle/combatEvents.js）----
+  // 敵の力が目覚めた：低く沈むうなりから、妖しい和音が開いて、鼓動とハートのきらめきが降る（約 2.6 秒）
+  awakenUnlock(rig) {
+    vib(rig, { type: 'sawtooth', f0: 42, f1: 84, dur: 1.4, gain: 0.14, attack: 0.5, vibHz: 5, vibDepth: 4 });
+    noise(rig, { filter: 'bandpass', f0: 180, f1: 1200, q: 3, dur: 1.3, gain: 0.22, attack: 0.6 });
+    // ふっと止まって、どんっ
+    tone(rig, { type: 'sine', f0: 88, f1: 30, start: 1.3, dur: 0.8, gain: 0.6, attack: 0.003 });
+    noise(rig, { filter: 'lowpass', f0: 1800, f1: 140, q: 0.9, start: 1.3, dur: 0.5, gain: 0.32, attack: 0.002 });
+    // 妖しい和音（短調に、増四度を混ぜる）
+    [311, 370, 466, 622, 740].forEach((f, i) => chime(rig, { f, start: 1.34 + i * 0.05, dur: 1.6, gain: 0.07, bright: 1.1 }));
+    [1245, 1480, 1865].forEach((f, i) => chime(rig, { f, start: 1.6 + i * 0.09, dur: 1.0, gain: 0.045, bright: 1.4 }));
+    sparkle(rig, { start: 1.45, count: 12, spread: 0.9, base: 1760, gain: 0.05 });
+    heartbeat(rig, { start: 1.8, gain: 0.7 });
+    heartbeat(rig, { start: 2.25, gain: 0.5 });
+  },
+  // イベントが進んだ：鈴が三つ、上へ
+  eventProgress(rig) {
+    [1047, 1319, 1760].forEach((f, i) => chime(rig, { f, start: i * 0.09, dur: 0.7, gain: 0.07, bright: 1.2 }));
+    sparkle(rig, { start: 0.22, count: 5, spread: 0.3, base: 2093, gain: 0.035 });
+  },
   // ---- 演出の強化：大量に吸われる・重い衝撃・吸い上げのうねり ----
   // 最後のドレイン：ごくっ、ごくっと何度も飲み下され、吸い上げのうねりが長く引いて、甘く沈む（約 2.4 秒）
   megaDrain(rig) {
