@@ -15,7 +15,7 @@ import { ENEMY_DIALOGUE } from '../src/data/enemyDialogue.js';
 import { CONDITIONS, STATUSES } from '../src/data/conditioning.js';
 import { ULTIMATE_BY_RACE } from '../src/data/ultimateSkills.js';
 import { expNeeded } from '../src/battle/damage.js';
-import { damageTakenMul } from '../src/battle/combatElite.js';
+import { toughMulOf, syncToughHp } from '../src/battle/combatElite.js';
 
 // 吸い尽くされるまで、時間を進める（1 秒ずつ）
 const runUntil = (c, cond, maxSec = 200) => { let s = 0; for (; s < maxSec && !cond(); s++) c.adventurerUpdate(1); return s; };
@@ -451,7 +451,7 @@ const withRandom = (v, fn) => {
     runUntil(t.c, () => t.a.adv.down > 0);
     assert.ok(t.e.absorbed?.includes(ab), `${adv}: ${ab}`);
     assert.ok(t.logs.some((l) => l.kind === 'advAbsorb'), `${adv}: ログ`);
-    if (ab === 'vigorous') assert.ok(damageTakenMul(t.c, t.e) <= B.fallenAbility.vigorous.damageMul + 1e-9, '戦士の体力：硬い');
+    if (ab === 'vigorous') assert.ok(toughMulOf(t.c, t.e) <= B.fallenAbility.vigorous.damageMul + 1e-9, '戦士の体力：硬い（HP が増える）');
     if (ab === 'scholar') assert.ok(t.e.advancedSkillUnlocked, '上位技を覚えた');
     if (ab === 'noble') assert.ok(t.e.level >= Math.floor(lv0 * 1.2), '高貴な血');
   }
@@ -464,10 +464,14 @@ const withRandom = (v, fn) => {
   const hit = () => { const hp = t.e.hp; withRandom(0.5, () => t.c.heroAttack(t.e)); return hp - t.e.hp; };
   t.c.hs.weapon = 'sword';
   const plain = hit();
+  const hp0 = t.e.maxHp;
   t.e.absorbed = ['ironWall'];
+  syncToughHp(t.c, t.e);
+  assert.equal(t.e.maxHp, Math.round(hp0 / B.fallenAbility.ironWall.damageMul), '鉄壁：HP が 2 倍');
   const walled = hit();
-  assert.ok(walled > 0 && walled <= Math.ceil(plain * B.fallenAbility.ironWall.damageMul) + 1, `鉄壁 ${plain} → ${walled}`);
+  assert.ok(walled >= plain * 0.8, `鉄壁でも、受けるダメージは減らない ${plain} → ${walled}`);
   t.e.absorbed = ['evasive'];
+  syncToughHp(t.c, t.e);   // 鉄壁が外れて、HP がもとに戻る
   const hp = t.e.hp;
   withRandom(0, () => t.c.heroAttack(t.e));
   assert.equal(t.e.hp, hp, 'ひらりとかわす');

@@ -217,6 +217,21 @@ export class HeroConditions {
       if (!def) continue;
       rows.push({ id: s.id, kind: 'state', label: def.name, detail: `${s.turns}ターン`, ratio: null, color: def.color, desc: statusEffectLines(s.id) });
     }
+    // 強敵・第6弾（battle/combatWave10.js）：たまっていくもの
+    const run = this.run;
+    const W = this.B.wave10 ?? {};
+    const extra = [
+      ['hipLoad', '尻の重み', '#a35cff', W.hip?.max ?? 5, (n) => `×${n}`, ['吸われる MP・経験値が増える', '歩こうとしても、足が動かないことがある', 'お尻の子が近くにいる間は、抜けない']],
+      ['taste', '味見の印', '#7fc8ff', W.taste?.max ?? 5, (n) => `×${n}`, ['きいの「おかわり」が、印 1 つにつき重くなる（使うと消える）']],
+      ['drowsy', '眠気', '#c9c9e8', W.drowsy?.max ?? 100, (n) => `${Math.round(n)}%`, ['いっぱいになると、眠ってしまう']],
+      ['tab', 'ツケ', '#c08b5a', 0, (n) => `${Math.round(n)}G`, ['お尻の技で、お金から取り立てられる。足りない分は、お尻の重み']]
+    ];
+    for (const [key, label, color, max, fmt, desc] of extra) {
+      const n = run[key] ?? 0;
+      if (n > 0) rows.push({ id: `w10:${key}`, kind: 'state', label, detail: fmt(n), ratio: max ? Math.min(1, n / max) : null, color, desc });
+    }
+    const sins = this.getSave().currentRun.sins ?? 0;
+    if (sins > 0) rows.push({ id: 'w10:sins', kind: 'state', label: '罪', detail: `${sins}`, ratio: null, color: '#e8c36a', desc: ['触れた・誘いに乗った・果てた回数', 'マスクの修道女の技が、罪の数だけ重くなる'] });
     for (const [id, def] of Object.entries(CONDITIONS)) {
       const v = this.value(id);
       const stage = this.stage(id);

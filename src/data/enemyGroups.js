@@ -3,11 +3,11 @@
 // 1体が複数のまとまりに入ってもよい。
 export const ENEMY_GROUPS = {
   maid: {
-    name: 'メイド隊', members: ['blondeMaid', 'littleDevilMaid', 'sweetCatMaid', 'assertiveMaid', 'silverFoxMaid', 'roseMaid'],
+    name: 'メイド隊', members: ['blondeMaid', 'littleDevilMaid', 'sweetCatMaid', 'assertiveMaid', 'silverFoxMaid', 'roseMaid', 'nappingMaid', 'headMaid'],
     unite: { name: 'メイド隊の総力ご奉仕', effect: 'chorus', line: '「「経験値、だして……♡」」' }
   },
   bunny: {
-    name: 'バニーズ', members: ['pleadingBunny', 'blondeBunny', 'powerBunny', 'velvetBunny', 'sweetBunny', 'silverBunny'],
+    name: 'バニーズ', members: ['pleadingBunny', 'blondeBunny', 'powerBunny', 'velvetBunny', 'sweetBunny', 'silverBunny', 'casinoBunny', 'secretaryBunny', 'poleBunny', 'barBunny'],
     unite: { name: 'バニーズ・ラビットラッシュ', effect: 'rush', line: 'ぴょ～ん、挟み撃ち♡' }
   },
   devil: {
@@ -19,7 +19,7 @@ export const ENEMY_GROUPS = {
     unite: { name: '淫魔の二重吸精', effect: 'doubleDrain', line: '二人で、ぜんぶ吸ってあげる……♡' }
   },
   sister: {
-    name: 'シスター', members: ['darkSister', 'blackSister', 'angelGirl', 'succubusNun'],
+    name: 'シスター', members: ['darkSister', 'blackSister', 'angelGirl', 'succubusNun', 'maskedNun'],
     unite: { name: '二重の審判', effect: 'judgment', line: 'ご、よん、さん、に、いち……ぜろ。' }
   },
   noble: {

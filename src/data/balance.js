@@ -4,6 +4,7 @@ import { ENEMIES } from './enemies.js';
 import { ULTIMATE_SKILL_NUMS } from './ultimateSkills.js';
 import { applyPatch, REVAMP_NUM_PATCH, REVAMP_NEW_NUMS } from './skillRevamp.js';
 import { WAVE9_SKILL_NUMS } from './skillsWave9.js';
+import { WAVE10_SKILL_NUMS } from './skillsWave10.js';
 function deepFreeze(obj) {
   for (const value of Object.values(obj)) {
     if (value && typeof value === 'object') deepFreeze(value);
@@ -31,7 +32,7 @@ export const B = deepFreeze({
     centerTransparency: 0.4,
     innerRatio: 0.68,      // 中心（はっきり見える範囲）の広さ。0〜1
     edgeSharpness: 1.8,    // 大きいほど、中心の外ですぐ消える
-    sizePx: 700,           // 拘束中のチャームポイントの絵の大きさ（設定の「表示の大きさ」を掛ける）
+    sizePx: 590,           // 拘束中のチャームポイントの絵の大きさ（設定の「表示の大きさ」を掛ける。少し小さめ）
     sizeMul: 1.12,         // 表示の大きさの初期値
     offsetPx: 210,
     sideOffsetPx: 380,     // 左右から拘束されたときの絵の位置（外側へ）
@@ -593,6 +594,8 @@ export const B = deepFreeze({
     hungryCatFeast: { mpRate: 0.26, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'preyMarked', mul: 1.5 } },
     // ---- 強敵17体（skillsWave9.js）----
     ...WAVE9_SKILL_NUMS,
+    // ---- 強敵22体（skillsWave10.js）----
+    ...WAVE10_SKILL_NUMS,
     // ---- 最上位技（ultimateSkills.js）----
     ...ULTIMATE_SKILL_NUMS,
     // ---- 技の刷新で新しく作った技 ----
@@ -842,6 +845,9 @@ export const B = deepFreeze({
     watchCondGain: 0.5,       // 見せつけられている間、二人の蓄積デバフが1回ごと（4秒ごと）に増える量
     watchStatusChance: 0.25,  // 段階1以降、目移り（目が離せない）になる確率
     maxActive: 2,
+    crowdRef: 5,              // 敵がこの数より多いと、こすり合わせが起こりにくくなる（人数の比の crowdPow 乗）
+    crowdPow: 2,
+    startCooldownSec: 12,     // ひと組が始まったら、この秒数は新しい組が始まらない（大広間の宴は除く）
     backgroundStartScale: 0.2,
     maxMembers: 4,            // こすり合わせに加われるのは、4人まで（隣にいる子が加わってくる）
     joinChance: 0.35,         // 1回（主人公の1ターン／裏では1秒ごと）に、隣の子が加わってくる確率
@@ -2233,7 +2239,7 @@ export const B = deepFreeze({
     stageBoosts: [
       { kind: 'level', gain: 4 },                // レベルが上がる
       { kind: 'power', mul: 1.2 },               // 吸う力が強くなる（bondPower）
-      { kind: 'guard', mul: 0.85 },              // 体が硬くなる（主人公から受けるダメージ ×0.85。重なる）
+      { kind: 'guard', mul: 0.85 },              // 体が丈夫になる（HP ×1/0.85。重なる）
       { kind: 'skill', mul: 1.3 },               // 吸った部位の技が強化（bondSkillMul）
       { kind: 'level', gain: 6 }                 // さらにレベルが上がる（これ以降はくり返し）
     ],
@@ -2261,14 +2267,14 @@ export const B = deepFreeze({
     secondMul: 0.35,          // 2 人目のエリート（1 人目が出たときだけ）は、確率がこの倍
     maxPerFloor: 2,           // 1 つの階に、同時にいるエリートの上限
     reinforceChance: 0.08,    // 援軍・声を聞きつけて来た子が、エリートである確率
-    toughMul: 0.6,            // みなタフ：主人公から受けるダメージ ×0.6
+    toughMul: 0.6,            // みなタフ：HP ×1/0.6（約 1.7 倍。受けるダメージは減らない）
     minDamageMul: 0.35,       // 硬さの下限：エリート・鉄壁・守護・しぶとさ・戦い方がどれだけ重なっても、受けるダメージはこれより減らない（どの子にも）
     traitCount: { second: 0.35, third: 0.15, perFloor: 0.05 },   // 能力の数：2 つ目・3 つ目がつく確率（深い階ほど +perFloor）
     traits: {
       swift: { name: '俊足', desc: '主人公が離れていると、1 ターンに 2 歩迫ってくる', extraStepFrom: 2 },
       allure: { name: '魅惑の香', desc: '近く（2 マス）にいるだけで、毎ターン MP が漏れ、その子の蓄積デバフが溜まる', range: 2, mpRate: 0.03, cond: 4 },
       caller: { name: '呼び声', desc: '主人公を見つけると、仲間を呼び寄せる（1 回だけ）', sightRange: 7, count: [1, 2] },
-      guardian: { name: '守護', desc: 'まわり（2 マス）の女の子が主人公から受けるダメージ ×0.7', range: 2, damageMul: 0.7 },
+      guardian: { name: '守護', desc: 'まわり（2 マス）の女の子の HP が増える（×1.4）', range: 2, damageMul: 0.7 },
       leech: { name: '吸精', desc: '拘束・技で吸う量が 1.5 倍', mul: 1.5 },
       elusive: { name: '幻惑の身のこなし', desc: '主人公の通常攻撃を 30% でかわす', dodge: 0.3 },
       regen: { name: '再生', desc: '5 ターンごとに、最大 HP の 8% 回復する', everyTurns: 5, rate: 0.08 },
@@ -2299,10 +2305,10 @@ export const B = deepFreeze({
     fanService: { lureRange: 6, gazeStartMul: 0.4 }, // ファンサービス：男の冒険者は見とれて寄っていく。見つめると、すぐ目が離せなくなる
     hunter: { extraStepFrom: 2 },                    // 狩猟本能：獲物（主人公・冒険者）がこれ以上離れていると、1 ターンに 2 歩動く
     // ここから下は、冒険者を吸い尽くしたときに得る能力（data/adventurers.js の absorb）
-    vigorous: { damageMul: 0.65 },                   // 戦士の体力：主人公から受けるダメージ ×0.65
+    vigorous: { damageMul: 0.65 },                   // 戦士の体力：HP ×1/0.65
     evasive: { dodge: 0.3 },                         // 盗賊の身のこなし：主人公の攻撃をかわす確率
     noble: { levelMul: 1.25 },                       // 高貴な血：レベル ×1.25
-    ironWall: { damageMul: 0.5 },                    // 鉄壁：主人公から受けるダメージ ×0.5
+    ironWall: { damageMul: 0.5 },                    // 鉄壁：HP ×2
     longReach: { rangeAdd: 2 },                      // 遠間の狙い：射程 2 以上の技の射程 +2
     scholar: { levelGain: 8 }                        // 叡智：上位技を覚え、レベル +8
   },
@@ -2344,6 +2350,56 @@ export const B = deepFreeze({
       domain: { mpRate: 0.025, kneelChance: 0.3 }, // 女帝の領域：ときどき跪かされる（1 ターン動けない）
       heavy: { mpRate: 0.06, statusChance: 0.35 }  // むちむちの圧：隣にいると胸で押される
     }
+  },
+  // 敵どうしの相乗効果（data/enemySynergies.js・battle/combatSynergy.js）
+  synergy: {
+    range: 5,            // 二人がこのマス以内にいると効く
+    inviteChance: 0.5,   // 階の始め：組み合わせの相方が一緒に出てくる確率（1 つの階で 1 回）
+    maxInvites: 1,       // 1 つの階で、一緒に出てくる相方の数
+    powerMul: 1.25,      // 昂ぶり
+    guardMul: 0.75,      // かばいあい：HP ×1/0.75（約 1.33 倍）
+    mendRate: 0.04,      // 癒やしあい：毎ターン、最大HPの
+    soakGain: 0.8,       // 癖の上塗り：相方の蓄積デバフ
+    gazeRange: 4,        // 目移り
+    breathRange: 2,      // 二人の吐息
+    breathMp: 0.03,
+    avengeMul: 1.6,      // 仇討ち：技の倍率（ずっと）
+    avengeHeal: 0.3,
+    tasteDensity: 4,     // 味比べ：経験値が濃くなる量
+    softTouch: 0.1,      // 柔らかさ自慢：拳で触れてしまう確率 +
+    reviveTurns: 2,      // 支えあい
+    reviveHp: 0.35,
+    pincerMul: 1.6       // 挟み撃ち
+  },
+  // 強敵・第6弾（battle/combatWave10.js）
+  wave10: {
+    pairHpMul: 1.15,          // 双子（二人一組）のひとりずつの HP 倍率（体力を分け合う双子は 1.7 のまま）
+    companionChance: 0.45,    // 組み合わせ技の相方（既存の子）が、一緒に出てくる確率
+    // お尻のずっしり（尻の重み）：お尻がチャームポイントの子（妖精姫は除く）の技でたまる
+    hip: { max: 5, drainPer: 0.07, stuckPer: 0.07, decayTurns: 4, nearRange: 3 },
+    chain: { mpRate: 0.05 },                       // 手錠の鎖にぶつかると、しめつけられる
+    leash: { mpRate: 0.07 },                       // リードの外へ行こうとすると、引き戻される
+    share: { regenRate: 0.03, apart: 3 },          // 写し身：離れていると回復
+    taste: { max: 5, perMark: 0.45, frenzyAdd: 2 },// 味見の印：1 つにつき、おかわりの威力 +
+    stream: { range: 7, perTurn: 6, perAttack: 6, perDrain: 15, buzzAt: 100, buzzMul: 1.3, buzzTurns: 8 },
+    kawarimi: { perFloor: 1 },
+    smoke: { blind: 3 },
+    wager: { turns: 5, goldBase: 60, goldPerFloor: 15, loseMpRate: 0.28, loseHip: 2 },
+    steal: { pressChance: 0.5, pressMpRate: 0.08, bareMul: 0.6, fleeRange: 4 },
+    overtime: { range: 7, mul: 1.2 },
+    beat: { range: 8, dropRange: 2, dropMpRate: 0.04, unmaskMul: 1.3, unmaskAt: 0.5 },
+    seal: { order: ['attack', 'move', 'item'] },
+    fox: { charmTurns: 1 },
+    cling: { weaponMul: 0.5 },
+    gazeTrap: { range: 3, mpRate: 0.05, lockChance: 0.35 },
+    evasive: { dodge: 0.5 },
+    quiz: { cageTurns: 4, wrongMpRate: 0.12, rightStun: 2 },
+    sins: { per: 0.08, cap: 2.5 },
+    kneel: { mpRate: 0.18 },
+    tab: { perTurn: 8, range: 7, mpPerGold: 0.004 },
+    drowsy: { max: 100, aura: 8, auraRange: 3, bed: 35, sleepTurns: 2 },
+    command: { rushRange: 99 },
+    zone: { spot: { mpRate: 0.04 } }
   },
   debug: {
     heroLevelMax: 9999,

@@ -15,6 +15,7 @@ import { WAVE6_DIALOGUE } from './enemyDialogueWave6.js';
 import { WAVE7_DIALOGUE } from './enemyDialogueWave7.js';
 import { WAVE8_DIALOGUE } from './enemyDialogueWave8.js';
 import { WAVE9_DIALOGUE } from './enemyDialogueWave9.js';
+import { WAVE10_DIALOGUE } from './enemyDialogueWave10.js';
 import { REVAMP_NEW_LINES } from './skillRevamp.js';
 
 export const ENEMY_DIALOGUE = {
@@ -27,6 +28,7 @@ export const ENEMY_DIALOGUE = {
   ...WAVE7_DIALOGUE,
   ...WAVE8_DIALOGUE,
   ...WAVE9_DIALOGUE,
+  ...WAVE10_DIALOGUE,
   // 一人称：あたし／呼び方：ザコくん／生意気で軽快、挑発が多い
   kitten: {
     choice: {

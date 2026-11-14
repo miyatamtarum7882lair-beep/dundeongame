@@ -2,11 +2,20 @@
 // skills は固有の特殊攻撃、bindSkills は使える拘束技。
 import { REVAMP_ROSTER } from './skillRevamp.js';
 import { WAVE9_KITS } from './skillsWave9.js';
+import { WAVE10_KITS, WAVE10_TRAITS } from './skillsWave10.js';
 
 // 強敵（第5弾）：拘束は持たない。技は skillsWave9.js、仕掛けは battle/combatGimmick.js
 const W9 = (id, name, attr, extra = {}) => {
   const k = WAVE9_KITS[id];
   return { id, name, attr, custom: true, strong: true, normalSkill: k.normal, bindSkills: [], skills: [...k.skills], advancedSkill: k.adv, choiceSkill: null, ...extra };
+};
+
+// 強敵（第6弾）：拘束は持たない。技は skillsWave10.js、仕掛けと特性は battle/combatWave10.js
+const W10 = (id, name, attrs, extra = {}) => {
+  const k = WAVE10_KITS[id];
+  const t = WAVE10_TRAITS[id] ?? {};
+  return { id, name, attr: attrs[0], sourceAttrs: attrs.length > 1 ? attrs : undefined, custom: true, strong: true, wave10: true,
+    normalSkill: k.normal, bindSkills: [], skills: [...k.skills], advancedSkill: k.adv, choiceSkill: null, ...t, ...extra };
 };
 
 export const ATTRS = {
@@ -231,6 +240,30 @@ export const ENEMIES = [
   W9('smirkSuccubus', 'ニヤけ顔の淫魔', 'bust'),
   W9('shushCat', 'しーっの猫お姉さん', 'hand', { sourceAttrs: ['hand', 'mouth'] }),
   W9('whisperTwins', 'ぽしょぽしょ悪魔の双子', 'mouth', { sourceAttrs: ['mouth', 'bust'], twin: { names: ['ささ', 'やき'] } }),
+
+  // 強敵・第6弾（tuika4。技は skillsWave10.js）。1〜6 は双子（二人一組）。お尻の子はずっしり重く、しつこい
+  W10('shackleAne', '鎖の双子・くさり', ['foot', 'bust']),
+  W10('leashImo', '鎖の双子・りーど', ['foot', 'mouth']),
+  W10('peachHorn', '写し身の双子・もも', ['bust', 'mouth']),
+  W10('violetHorn', '写し身の双子・すみれ', ['bust', 'hand']),
+  W10('tasteAo', '味見の双子・あお', ['mouth', 'hand']),
+  W10('tasteKii', '味見の双子・きい', ['mouth', 'bust']),
+  W10('streamerGal', '配信者ギャル', ['foot', 'bust']),
+  W10('kunoichi', '桃色くノ一', ['bust', 'mouth', 'foot']),
+  W10('casinoBunny', 'ディーラーバニー', ['hip']),
+  W10('whimCat', '気まぐれ猫', ['bust', 'hand']),
+  W10('secretaryBunny', '秘書バニー', ['bust', 'hand']),
+  W10('maskDJ', 'マスクのDJ', ['bust', 'hand']),
+  W10('bunChina', 'お団子チャイナ', ['mouth', 'foot', 'bust', 'hand']),
+  W10('foxMiko', '狐の巫女さま', ['hip', 'hand']),
+  W10('clingyDevil', '密着小悪魔', ['bust', 'mouth']),
+  W10('poleBunny', 'ポールダンサー兎', ['hip', 'foot']),
+  W10('sheerFairy', '透け衣の妖精姫', ['hip', 'hand']),
+  W10('fallenTutor', '堕天使の女教師', ['hip', 'foot']),
+  W10('maskedNun', 'マスクの修道女', ['hip']),
+  W10('barBunny', 'バーカウンターのバニー', ['hip']),
+  W10('nappingMaid', '添い寝メイド', ['hip', 'mouth'], { maid: true }),
+  W10('headMaid', '悪魔メイド長', ['hip'], { maid: true }),
 
   // 堕ちた冒険者（data/adventurers.js）：女の子の冒険者が吸い尽くされると、敵として現れる。ふだんは出てこない（npcOnly）
   // 技は skillsWave8.js。特別な能力（fallenAbility）は balance.js の fallenAbility / battle/combatAdventurer.js

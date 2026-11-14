@@ -434,6 +434,7 @@ export const intentPlusMethods = {
   onEnemyDamaged(e, dmg) {
     if (!(dmg > 0) || !e) return;
     this.gimmickDamaged?.(e, dmg);   // 分身は、どんな一撃でも消える
+    this.w10Damaged?.(e, dmg);       // 体力を分け合う双子
     const it = e.intent;
     if (it && (it.kind === 'callAllies' || it.kind === 'primp')) e.intentBroken = true;
     const ch = e.charging;

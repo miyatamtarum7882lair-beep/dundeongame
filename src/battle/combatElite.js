@@ -20,10 +20,10 @@ export function eliteTraitNames(B, u) {
 }
 
 /**
- * 主人公から受けるダメージの倍率（攻撃・スキル・魔法、すべて）。
- * 主人公の攻撃は最大 HP の割合で入るので、硬さは HP の多さではなく、この倍率で出す
+ * 硬さ（もとは「受けるダメージの倍率」だったもの）。いまは受けるダメージを減らさず、その逆数だけ HP を増やす（syncToughHp）
+ *   エリート・しぶとさ・鉄壁・戦士の体力・戦い方・強敵の守り・相乗効果のかばいあい・エリートの守護・女中頭・先輩など
  */
-export function damageTakenMul(c, u) {
+export function toughMulOf(c, u) {
   const B = c.B;
   let mul = u.toughMul ?? 1;
   if (isElite(u)) mul *= B.elite.toughMul;
@@ -31,6 +31,7 @@ export function damageTakenMul(c, u) {
   if (hasAbility(u, 'vigorous')) mul *= B.fallenAbility.vigorous.damageMul;
   mul *= styleToughMul(c, u);   // 戦い方（どっしり・群れたがり など）
   mul *= c.gimmickShieldMul?.(u) ?? 1;   // 強敵の守り（谷間ドーム・むちむち）
+  mul *= c.synergyGuardMul?.(u) ?? 1;    // 相乗効果：かばいあい
   // まわりの子を守る：エリートの「守護」（自分には効かない）
   let guard = 1;
   for (const o of c.exp.units) {
@@ -40,6 +41,27 @@ export function damageTakenMul(c, u) {
   }
   // どれだけ重なっても、ここより硬くはならない（エリート・鉄壁・守護・しぶとさ・戦い方が重なって、倒せなくなるのを防ぐ）
   return Math.max(B.elite.minDamageMul ?? 0, mul * guard);
+}
+
+/**
+ * 硬さを HP に置き換える：硬さ ×0.5 なら HP ×2。硬さが変わったら（エリートになった・守りが切れた など）、残りの割合を保ったまま HP を合わせる
+ * 分身は本体の HP を写すので、合わせない
+ */
+export function syncToughHp(c, u) {
+  if (!u || u.kind !== 'enemy' || u.decoyOf != null) return;
+  const f = 1 / toughMulOf(c, u);
+  const cur = u.hpToughF ?? 1;
+  if (Math.abs(f - cur) < 1e-6) return;
+  const k = f / cur;
+  u.maxHp = Math.max(1, Math.round(u.maxHp * k));
+  if (u.hp > 0) u.hp = Math.min(u.maxHp, Math.max(1, Math.round(u.hp * k)));
+  u.hpToughF = f;
+}
+
+/** 主人公から受けるダメージの倍率：もう減らさない（硬さは HP で出す。呼ばれたときに HP を合わせる） */
+export function damageTakenMul(c, u) {
+  syncToughHp(c, u);
+  return 1;
 }
 
 /** しぶとさ（永続能力）：受けるダメージが減る。出たときに決める */
@@ -59,6 +81,7 @@ export const eliteMethods = {
     const n = list ? 0 : this.eliteTraitCount();
     for (const id of list ?? []) this.addEliteTrait(e, id);
     for (let i = 0; i < n; i++) this.addEliteTrait(e);
+    syncToughHp(this, e);   // エリートの硬さは、HP で
     return e;
   },
 

@@ -122,7 +122,7 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
   info.append(el('div', `HP ${Math.max(0, Math.round(unit.hp))} / ${unit.maxHp}`, { color: th.glow, margin: '2px 0 8px' }));
   if (unit.elite) {
     const ids = unit.elite.traits ?? [unit.elite.trait];
-    info.append(el('div', `★ エリート個体：タフ（受けるダメージ ×${B.elite.toughMul}）`, { color: '#ffd36b', fontWeight: 'bold' }));
+    info.append(el('div', `★ エリート個体：タフ（HP ×${(1 / B.elite.toughMul).toFixed(1)}）`, { color: '#ffd36b', fontWeight: 'bold' }));
     for (const id of ids) {
       const T = B.elite.traits[id];
       if (T) info.append(el('div', `・${T.name}：${T.desc}`, { color: '#ffe9b0', fontSize: '12px' }));

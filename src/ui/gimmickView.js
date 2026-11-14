@@ -2,6 +2,8 @@
 // 強敵の仕掛け（battle/combatGimmick.js）を床に描く：結界・場・罠・追いかけてくる投げキッス・分身の本体の目印・しーっ……
 //   どれも「見て、避けられる」ように、はっきり描く（ピンクとハートを基調に）
 
+import { SYNERGY_KINDS } from '../data/enemySynergies.js';
+
 function heartPath(g, x, y, s) {
   g.beginPath();
   g.moveTo(x, y + s * 0.35);
@@ -206,6 +208,131 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
         g.fill();
       }
     }
+    g.restore();
+  }
+
+  // 5b. 強敵・第6弾（battle/combatWave10.js）
+  //   抜き打ちテストの答えのマス・にせの階段（化かし）・おさんぽリード・頭上の数字（いいね・拍・賭けの残り・奪った武器・ツケ）
+  for (const h of exp.hazards ?? []) {
+    if ((h.kind !== 'quiz' && h.kind !== 'fakeStairs') || !vis(h.x, h.y)) continue;
+    const p = tl(h.x, h.y);
+    g.save();
+    if (h.kind === 'quiz') {
+      const beat = 0.5 + 0.5 * Math.sin(time * 4 + h.x);
+      g.globalAlpha = 0.35 + 0.2 * beat;
+      g.fillStyle = h.color;
+      g.fillRect(p.x + 3, p.y + 3, T - 6, T - 6);
+      g.globalAlpha = 1;
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 2;
+      g.strokeRect(p.x + 3, p.y + 3, T - 6, T - 6);
+      g.font = `bold 16px ${B.ui.fontFamily}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineWidth = 4;
+      g.strokeStyle = 'rgba(30, 6, 20, 0.9)';
+      g.strokeText(h.label, p.x + T / 2, p.y + T / 2);
+      g.fillStyle = '#ffffff';
+      g.fillText(h.label, p.x + T / 2, p.y + T / 2);
+    } else {
+      // にせの階段：本物の階段と同じように見える（ほんの少しだけ、揺らぐ）
+      const wob = Math.sin(time * 1.3 + h.x) * 1.5;
+      g.globalAlpha = 0.95;
+      g.fillStyle = '#2a1a24';
+      g.fillRect(p.x + 6, p.y + 6, T - 12, T - 12);
+      g.strokeStyle = '#ffd6ec';
+      g.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        const y = p.y + 12 + i * ((T - 24) / 3) + wob;
+        g.beginPath();
+        g.moveTo(p.x + 10 + i * 4, y);
+        g.lineTo(p.x + T - 10 - i * 4, y);
+        g.stroke();
+      }
+    }
+    g.restore();
+  }
+  const leash = combat?.leash;
+  if (leash) {
+    const owner = exp.units.find((u) => u.id === leash.owner);
+    if (owner && vis(owner.tx, owner.ty)) {
+      const a = fx.toScreen(exp.hero.tx * T + T / 2, exp.hero.ty * T + T / 2);
+      const b = fx.toScreen(owner.tx * T + T / 2, owner.ty * T + T / 2);
+      g.save();
+      g.strokeStyle = '#ff8fc8';
+      g.lineWidth = 3;
+      g.setLineDash([8, 5]);
+      g.lineDashOffset = -time * 20;
+      g.beginPath();
+      g.moveTo(a.x, a.y - 30);
+      g.quadraticCurveTo((a.x + b.x) / 2, Math.max(a.y, b.y) - 10, b.x, b.y - 30);
+      g.stroke();
+      g.setLineDash([]);
+      // 行ける範囲（リードの長さ）
+      g.globalAlpha = 0.5;
+      const c0 = tl(owner.tx - leash.r, owner.ty - leash.r);
+      g.strokeRect(c0.x, c0.y, T * (leash.r * 2 + 1), T * (leash.r * 2 + 1));
+      g.restore();
+    }
+  }
+  for (const o of overlays) {
+    const u = o.unit;
+    if (!u || u.kind !== 'enemy' || u.decoyOf != null) continue;
+    const tags = [];
+    if (u.likes > 0) tags.push([`♥${Math.round(u.likes)}いいね`, '#ff7ac8']);
+    if (u.beat > 0) tags.push([`♪${u.beat}/4`, '#ffe14f']);
+    if (u.wager) tags.push([`賭け あと${Math.max(0, u.wager.until - exp.turnCount)}`, '#3fd6c9']);
+    if (exp.save?.currentRun?.hero?.stolenBy === u.id) tags.push(['武器を持ってる', '#ffcf6b']);
+    if (u.clinging) tags.push(['ぴったり♡', '#ff8fb8']);
+    if ((u.commanding ?? -1) > exp.turnCount) tags.push(['指揮ちゅう', '#e0304f']);
+    if (!tags.length) continue;
+    g.save();
+    g.font = `bold 13px ${B.ui.fontFamily}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    tags.forEach(([t, c], i) => {
+      const y = o.y - B.tile.spriteH - 50 - i * 16;   // 名前と体力の棒より上
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(30, 6, 20, 0.9)';
+      g.strokeText(t, o.x, y);
+      g.fillStyle = c;
+      g.fillText(t, o.x, y);
+    });
+    g.restore();
+  }
+
+  // 5c. 敵どうしの相乗効果（battle/combatSynergy.js）：二人のあいだを、ハートの点線でつなぐ
+  for (const l of combat?.synergyLinks?.() ?? []) {
+    if (!vis(l.a.tx, l.a.ty) || !vis(l.b.tx, l.b.ty)) continue;
+    const a = fx.toScreen(l.a.tx * T + T / 2, l.a.ty * T + T / 2);
+    const b = fx.toScreen(l.b.tx * T + T / 2, l.b.ty * T + T / 2);
+    const color = SYNERGY_KINDS[l.kinds[0]]?.color ?? '#ff7ac0';
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2 - 34;
+    g.save();
+    g.globalAlpha = 0.55 + 0.25 * Math.sin(time * 3);
+    g.strokeStyle = color;
+    g.lineWidth = 2;
+    g.setLineDash([4, 6]);
+    g.lineDashOffset = -time * 14;
+    g.beginPath();
+    g.moveTo(a.x, a.y - 24);
+    g.quadraticCurveTo(mx, my - 18, b.x, b.y - 24);
+    g.stroke();
+    g.setLineDash([]);
+    g.globalAlpha = 0.95;
+    g.fillStyle = color;
+    heartPath(g, mx, my - 6, 10);
+    g.fill();
+    g.font = `bold 12px ${B.ui.fontFamily}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const t = l.kinds.map((k) => SYNERGY_KINDS[k]?.label ?? k).join('・');
+    g.lineWidth = 3;
+    g.strokeStyle = 'rgba(30, 6, 20, 0.9)';
+    g.strokeText(t, mx, my + 10);
+    g.fillStyle = '#ffffff';
+    g.fillText(t, mx, my + 10);
     g.restore();
   }
 

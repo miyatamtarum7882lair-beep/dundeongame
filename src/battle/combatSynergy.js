@@ -1,0 +1,231 @@
+// File: src/battle/combatSynergy.js
+// Combat のメソッド群：敵どうしの相乗効果（data/enemySynergies.js）。数値は balance.js の synergy。
+//   固有の組み合わせ技を持つ二人が synergy.range マス以内にいると、そばにいるだけで効く（組み合わせ技とは別）
+//   階の始めに、ときどき組み合わせの相方が一緒に出てくる（synergyInvite）
+import { chebyshev } from '../dungeon/gridMath.js';
+import { uniqueComboOf, combosOfRace } from '../data/comboSkills.js';
+import { SYNERGY_OF, SYNERGY_KINDS } from '../data/enemySynergies.js';
+import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { SKILL_DEFS } from '../data/skills.js';
+import { syncToughHp } from './combatElite.js';
+
+const pairId = (a, b) => (a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`);
+
+export const enemySynergyMethods = {
+  synergyOk(u) {
+    return Boolean(u && u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && this.exp.units.includes(u));
+  },
+
+  /** いま効いている二人組：[{ a, b, combo, kinds }] */
+  synergyLinks() {
+    const R = this.B.synergy.range;
+    const list = this.exp.units.filter((u) => this.synergyOk(u));
+    const out = [];
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const a = list[i];
+        const b = list[j];
+        if (a.speciesId === b.speciesId || chebyshev(a.tx, a.ty, b.tx, b.ty) > R) continue;
+        const combo = uniqueComboOf(a.speciesId, b.speciesId);
+        const kinds = combo ? SYNERGY_OF[combo.id] : null;
+        if (kinds?.length) out.push({ a, b, combo, kinds });
+      }
+    }
+    return out;
+  },
+
+  /** その子に効いている相乗効果：kind → 相方の一覧 */
+  synergyOf(e) {
+    const out = new Map();
+    if (!this.synergyOk(e)) return out;
+    for (const l of this.synergyLinks()) {
+      if (l.a !== e && l.b !== e) continue;
+      const p = l.a === e ? l.b : l.a;
+      for (const k of l.kinds) {
+        if (!out.has(k)) out.set(k, []);
+        out.get(k).push(p);
+      }
+    }
+    return out;
+  },
+
+  // ---------- 技の威力・受けるダメージ・触れやすさ ----------
+  synergyPowerMul(e, def, flags = {}) {
+    const S = this.B.synergy;
+    let mul = e?.synAvenge ? S.avengeMul : 1;
+    const syn = this.synergyOf(e);
+    if (syn.has('power')) mul *= S.powerMul;
+    if (syn.has('pincer')) {
+      const hero = this.exp.hero;
+      const ax = e.tx - hero.tx;
+      const ay = e.ty - hero.ty;
+      const p = syn.get('pincer').find((u) => chebyshev(u.tx, u.ty, hero.tx, hero.ty) === 1 && u.tx - hero.tx === -ax && u.ty - hero.ty === -ay);
+      if (p && Math.max(Math.abs(ax), Math.abs(ay)) === 1) {
+        mul *= S.pincerMul;
+        flags.pincer = true;
+        const hb = this.body(hero);
+        this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: this.head(hero).y - 100, text: `挟み撃ち♡（${e.name}と${p.name}）`, color: SYNERGY_KINDS.pincer.color, size: 22, wobble: 0.08 });
+      }
+    }
+    return mul;
+  },
+
+  synergyGuardMul(u) {
+    return this.synergyOf(u).has('guard') ? this.B.synergy.guardMul : 1;
+  },
+
+  synergyTouchAdd(e) {
+    return this.synergyOf(e).has('soft') ? this.B.synergy.softTouch : 0;
+  },
+
+  /** 技が当たったあと：癖の上塗り・味比べ */
+  synergyAfterHit(pl) {
+    const { e, def, flags = {} } = pl;
+    if (!e || !def || (flags.resisted && def.resist === 'guard')) return;
+    const S = this.B.synergy;
+    const syn = this.synergyOf(e);
+    for (const p of syn.get('soak') ?? []) {
+      const cond = SKILL_DEFS[ENEMIES_BY_ID[p.speciesId]?.normalSkill]?.cond;
+      if (cond) this.handleEvents(this.conditions.gain(cond.id, S.soakGain, { floorKey: this.floorKey() }), p, null);
+    }
+    if (syn.has('taste')) this.addDensity?.(S.tasteDensity);
+  },
+
+  // ---------- 敵の番・ターンの終わり ----------
+  /** exploration.actEnemy から：追い込み（離れていても、1 歩よけいに詰める） */
+  synergyAct(e) {
+    const hero = this.exp.hero;
+    if (!this.synergyOf(e).has('hunt')) return;
+    if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) >= 2 && (e.lured || this.exp.map.isVisible?.(e.tx, e.ty))) this.exp.stepToward(e);
+  },
+
+  synergyTurn() {
+    const S = this.B.synergy;
+    const hero = this.exp.hero;
+    const busy = Boolean(this.bound || this.solo || this.defeated);
+    const turn = this.exp.turnCount;
+    const st = this.exp.synergy ?? (this.exp.synergy = { active: new Set(), revived: new Set() });
+    const links = this.synergyLinks();
+    const now = new Set();
+    for (const l of links) {
+      const key = pairId(l.a, l.b);
+      now.add(key);
+      const seen = this.exp.map.isVisible?.(l.a.tx, l.a.ty) || this.exp.map.isVisible?.(l.b.tx, l.b.ty);
+      // 効き始め：二人のあいだに、ハートをつなぐ
+      if (!st.active.has(key) && seen) {
+        const pa = this.body(l.a);
+        const pb = this.body(l.b);
+        const color = SYNERGY_KINDS[l.kinds[0]]?.color ?? '#ff7ac0';
+        this.fx({ type: 'flow', from: { x: pa.x, y: pa.y - 30 }, to: { x: pb.x, y: pb.y - 30 }, shapes: ['heart', 'heartLine'], colors: [color, '#ffffff'], count: 10, life: 0.5, spanSec: 0.3, arc: 40, size: [4, 8], glow: true });
+        this.fx({ type: 'callout', x: (pa.x + pb.x) / 2, y: Math.min(this.head(l.a).y, this.head(l.b).y) - 40, text: `相乗効果「${l.kinds.map((k) => SYNERGY_KINDS[k].label).join('・')}」`, color, size: 18, life: 1.8 });
+        this.emit('log', 'w10', { text: `${l.a.name}と${l.b.name}の相乗効果「${l.kinds.map((k) => SYNERGY_KINDS[k].label).join('・')}」（${l.kinds.map((k) => SYNERGY_KINDS[k].desc).join('／')}）` });
+      }
+      if (busy) continue;
+      if (l.kinds.includes('mend')) {
+        for (const u of [l.a, l.b]) {
+          if (u.hp >= u.maxHp) continue;
+          const heal = Math.max(1, Math.round(u.maxHp * S.mendRate));
+          u.hp = Math.min(u.maxHp, u.hp + heal);
+          if (this.exp.map.isVisible?.(u.tx, u.ty)) this.fx({ type: 'damage', x: this.body(u).x, y: this.head(u).y, text: `+${heal}`, style: 'heal' });
+        }
+      }
+      if (l.kinds.includes('gaze') && this.exp.map.isVisible?.(l.a.tx, l.a.ty) && this.exp.map.isVisible?.(l.b.tx, l.b.ty)
+        && chebyshev(l.a.tx, l.a.ty, hero.tx, hero.ty) <= S.gazeRange && chebyshev(l.b.tx, l.b.ty, hero.tx, hero.ty) <= S.gazeRange) {
+        this.handleEvents(this.conditions.addStatus('feinted', 1), l.a, null);
+      }
+      if (l.kinds.includes('breath') && chebyshev(l.a.tx, l.a.ty, hero.tx, hero.ty) <= S.breathRange && chebyshev(l.b.tx, l.b.ty, hero.tx, hero.ty) <= S.breathRange) {
+        const hb = this.body(hero);
+        this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: '右から、左から……ふぅっ♡', color: SYNERGY_KINDS.breath.color, size: 18 });
+        this.gimmickDrain(l.a, S.breathMp, null, '二人の吐息');
+      }
+    }
+    st.active = now;
+    for (const u of this.exp.units) if (u.kind === 'enemy' && u.hp > 0) syncToughHp(this, u);   // 硬さ（守り・かばいあいなど）は、HP で
+    // 支えあい：倒れた相方を起こす
+    for (const u of [...this.exp.units]) {
+      const rv = u.synRevive;
+      if (!rv || !this.synergyOk(u) || turn < rv.turn) continue;
+      u.synRevive = null;
+      if (busy) continue;
+      const spot = this.exp.freeNear(u.tx, u.ty);
+      if (spot.x === u.tx && spot.y === u.ty) continue;
+      this.exp.noTwin = true;
+      let r = null;
+      try {
+        r = this.exp.spawnEnemy(rv.speciesId, spot.x, spot.y, rv.level);
+      } finally {
+        this.exp.noTwin = false;
+      }
+      if (!r) continue;
+      r.hp = Math.max(1, Math.round(r.maxHp * S.reviveHp));
+      r.lured = true;
+      r.synRevived = true;
+      const p = this.body(r);
+      this.fx({ type: 'burst', x: p.x, y: p.y - 30, shapes: ['heart', 'star'], colors: [SYNERGY_KINDS.revive.color, '#ffffff'], count: 16, speed: [60, 180], size: [5, 9], life: 0.8, glow: true });
+      this.speak(u, 'ほら、起きて。……まだ、いっしょに遊ぶんでしょ？');
+      this.emit('log', 'w10', { text: `${u.name}が、${r.name}を起こした（支えあい）` });
+    }
+  },
+
+  /** 敵が倒れた（gimmickOnKill から）：仇討ち・支えあい */
+  synergyOnKill(enemy) {
+    const S = this.B.synergy;
+    if (enemy.decoyOf != null || enemy.synRevived) return;
+    const st = this.exp.synergy ?? (this.exp.synergy = { active: new Set(), revived: new Set() });
+    for (const p of this.exp.units) {
+      if (!this.synergyOk(p) || p === enemy || p.speciesId === enemy.speciesId || chebyshev(p.tx, p.ty, enemy.tx, enemy.ty) > S.range) continue;
+      const combo = uniqueComboOf(enemy.speciesId, p.speciesId);
+      const kinds = combo ? SYNERGY_OF[combo.id] ?? [] : [];
+      if (kinds.includes('avenge') && !p.synAvenge) {
+        p.synAvenge = true;
+        p.lured = true;
+        p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * S.avengeHeal));
+        this.later(0.5, () => this.speak(p, `${enemy.name}を……！ ぜったい、許さない`));
+        this.emit('log', 'w10', { text: `${p.name}の仇討ち！（回復して、技がずっと強くなった）` });
+      }
+      if (kinds.includes('revive') && !st.revived.has(combo.id) && !p.synRevive) {
+        st.revived.add(combo.id);
+        p.synRevive = { turn: this.exp.turnCount + S.reviveTurns, speciesId: enemy.speciesId, level: enemy.level };
+        this.later(0.5, () => this.speak(p, `${enemy.name}……すぐ、起こしてあげるからね`));
+        this.emit('log', 'w10', { text: `${p.name}がそばにいる……${S.reviveTurns} ターンで、${enemy.name}が起こされる（支えあい）` });
+      }
+    }
+  },
+
+  // ---------- 階の始め ----------
+  /** 組み合わせの相方が、一緒に出てくる（階の敵が出そろったあと） */
+  synergyInvite() {
+    const S = this.B.synergy;
+    if (this.exp.arena) return 0;
+    this.exp.synergy = { active: new Set(), revived: new Set() };
+    const enemies = this.exp.units.filter((u) => this.synergyOk(u)).sort(() => Math.random() - 0.5);
+    if (Math.random() >= S.inviteChance) return 0;   // 1 つの階で 1 回だけ振る
+    if (this.exp.units.some((u) => u.kind === 'enemy' && u.companionOf != null)) return 0;   // 第6弾の相方が来ていれば、それで 1 組
+    const strongCap = this.exp.strongCfg?.().maxPerFloor ?? 1;
+    let n = 0;
+    for (const e of enemies) {
+      if (n >= S.maxInvites) break;
+      const here = new Set(this.exp.units.filter((u) => u.kind === 'enemy').map((u) => u.speciesId));
+      const partners = combosOfRace(e.speciesId).map((c) => c.members.find((m) => m !== e.speciesId))
+        .filter((m) => m && !here.has(m) && ENEMIES_BY_ID[m] && !ENEMIES_BY_ID[m].npcOnly && !ENEMIES_BY_ID[m].pair && !ENEMIES_BY_ID[m].twin && SYNERGY_OF[uniqueComboOf(e.speciesId, m)?.id]);
+      const strongNow = this.exp.units.filter((u) => u.kind === 'enemy' && u.decoyOf == null && ENEMIES_BY_ID[u.speciesId]?.strong).length;
+      const ok = partners.filter((m) => !ENEMIES_BY_ID[m].strong || strongNow < strongCap);
+      if (!ok.length) continue;
+      const sp = ok[Math.floor(Math.random() * ok.length)];
+      const spot = this.exp.freeNear(e.tx, e.ty);
+      if (spot.x === e.tx && spot.y === e.ty) continue;
+      this.exp.noTwin = true;
+      let c = null;
+      try {
+        c = this.exp.spawnEnemy(sp, spot.x, spot.y);
+      } finally {
+        this.exp.noTwin = false;
+      }
+      if (!c) continue;
+      c.lured = e.lured;
+      c.companionOf = e.id;
+      n += 1;
+    }
+    return n;
+  }
+};

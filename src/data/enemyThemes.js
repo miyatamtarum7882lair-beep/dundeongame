@@ -87,7 +87,30 @@ export const ENEMY_THEMES = {
   momoImp: { main: '#ff8fc0', sub: '#2a1a22', glow: '#fff0f6', accent: '#ff4f9a' },
   smirkSuccubus: { main: '#ff4fa3', sub: '#2a1a20', glow: '#ffe6f2', accent: '#c0104a' },
   shushCat: { main: '#ffb84a', sub: '#1a2a2a', glow: '#fff6e6', accent: '#3fd6c9' },
-  whisperTwins: { main: '#ff8fc8', sub: '#2a5a6a', glow: '#f0faff', accent: '#ff4f9a' }
+  whisperTwins: { main: '#ff8fc8', sub: '#2a5a6a', glow: '#f0faff', accent: '#ff4f9a' },
+  // 強敵・第6弾
+  shackleAne: {main: '#c9a6ff', sub: '#2a1a3a', glow: '#f6eeff', accent: '#ff6fae'},
+  leashImo: {main: '#ff8fc8', sub: '#2a1a3a', glow: '#fff0f6', accent: '#c9a6ff'},
+  peachHorn: {main: '#ff6f9a', sub: '#3a1a2a', glow: '#ffe6ee', accent: '#ffb3c8'},
+  violetHorn: {main: '#9a7fff', sub: '#1e1a3a', glow: '#efeaff', accent: '#ff8fc8'},
+  tasteAo: {main: '#7fc8ff', sub: '#1a2a4a', glow: '#eef8ff', accent: '#ff6fa8'},
+  tasteKii: {main: '#ffc46b', sub: '#3a2a1a', glow: '#fff6e6', accent: '#ff6fa8'},
+  streamerGal: {main: '#ff7ac8', sub: '#1e1e24', glow: '#fff0f6', accent: '#ffffff'},
+  kunoichi: {main: '#ff9f6b', sub: '#3a1a14', glow: '#fff0e6', accent: '#ff4f6e'},
+  casinoBunny: {main: '#3fd6c9', sub: '#0e1a20', glow: '#e6fffb', accent: '#ff7ac0'},
+  whimCat: {main: '#ffcf6b', sub: '#3a2a1a', glow: '#fff6e0', accent: '#ff7ac0'},
+  secretaryBunny: {main: '#6b8fff', sub: '#14183a', glow: '#eef2ff', accent: '#3fd6e0'},
+  maskDJ: {main: '#ffe14f', sub: '#1a1a1a', glow: '#fffbe0', accent: '#3fd6c9'},
+  bunChina: {main: '#ff6f8f', sub: '#1a1414', glow: '#fff0f2', accent: '#e8c36a'},
+  foxMiko: {main: '#ff7a9a', sub: '#3a1018', glow: '#ffeef2', accent: '#e8c36a'},
+  clingyDevil: {main: '#ff8fb8', sub: '#2a1a20', glow: '#fff0f6', accent: '#c0104a'},
+  poleBunny: {main: '#ffffff', sub: '#3a3a48', glow: '#fff6fb', accent: '#ff6fae'},
+  sheerFairy: {main: '#e6c8ff', sub: '#3a3060', glow: '#fbf6ff', accent: '#9fe3ff'},
+  fallenTutor: {main: '#ff6fae', sub: '#1a1420', glow: '#ffeef6', accent: '#4a4a5a'},
+  maskedNun: {main: '#e8c36a', sub: '#14141e', glow: '#fff6e0', accent: '#c0204a'},
+  barBunny: {main: '#c08b5a', sub: '#1a1010', glow: '#fff0e0', accent: '#a35cff'},
+  nappingMaid: {main: '#c9c9e8', sub: '#2a2a3a', glow: '#f6f6ff', accent: '#ff8fc8'},
+  headMaid: {main: '#e0304f', sub: '#140c10', glow: '#ffe6ea', accent: '#e8c36a'}
 };
 
 const DEFAULT_THEME = { main: '#ff7ac0', sub: '#d17aff', glow: '#ffe3f2', accent: '#ff3d8b' };

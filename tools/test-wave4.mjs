@@ -128,7 +128,7 @@ const use = (s, i, skill, ctx = {}) => { withRandom(0.99, () => s.combat.useSkil
   let packs = 0;
   // 出現率は設定だけで決まる：設定が無ければ、どの子もだいたい同じくらい出る
   const count = {};
-  for (let seed = 1; seed <= 300; seed++) {
+  for (let seed = 1; seed <= 900; seed++) {   // 子が増えたので、多めに数える
     for (const sp of generateFloor(seed * 7919, 1 + (seed % 3), B).enemySpawns) count[sp.species] = (count[sp.species] ?? 0) + 1;
   }
   const values = Object.values(count);

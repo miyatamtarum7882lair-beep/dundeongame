@@ -226,6 +226,7 @@ export const climaxMethods = {
       if (this.bound?.edged) for (const { unit } of this.bound.binders) this.edgeGain(unit, this.B.edgeMastery.climaxXp);
       this.runStats().climaxes += 1;
       this.brothelClimaxFee?.();   // 大娼館：お代
+      this.w10OnClimax?.();        // 罪がひとつ（マスクの修道女）
       const lead = this.bound?.binders[0]?.unit;   // 技で果てたシーンでは、台詞は画面が見せる
       if (lead) {
         const line = sceneLineFor(lead.speciesId, 'climaxStart');

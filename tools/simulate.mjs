@@ -31,7 +31,7 @@ const opt = (name, def) => {
 const RUNS = Number(opt('runs', 20));
 const SEED = Number(opt('seed', 1));
 const CARRY = Boolean(opt('carry', false));
-const LEVEL = Number(opt('level', 1));
+const LEVEL = Number(opt('level', 5000));   // 基本はレベル 5000（--level で変えられる）
 const CPS = Number(opt('cps', 5));
 const CHOICE = String(opt('choice', 'resist'));
 const MINUTES = Number(opt('minutes', 15));

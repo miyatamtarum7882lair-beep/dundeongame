@@ -185,18 +185,29 @@ export class PairBonds {
     }
     const hallK = c.floorCfg?.() ?? {};   // 大広間の宴：こすり合わせが、あちこちで
     if (this.active.length >= this.B.maxActive + (hallK.rubMaxActiveAdd ?? 0)) return null;
+    if ((this.startCooldown ?? 0) > 0 && !hallK.rubMul) return null;   // 始まったばかり：しばらくは、ほかの二人は始めない
+    // 敵が多いほど、起こりにくい（crowdRef 人までは そのまま。それより多いと、人数の比の crowdPow 乗）
+    const crowd = Math.min(1, ((this.B.crowdRef ?? 99) / Math.max(1, c.exp.units.filter((u) => u.kind === 'enemy').length)) ** (this.B.crowdPow ?? 1));
+    // 隣り合う組を集めて、1 組だけ選び、1 回だけ振る（敵が多くて隣り合う組が多くても、起こりやすくならない）
+    const cands = [];
     for (const a of units) {
       for (const b of units) {
         if (a === b || a.id > b.id) continue;
         if (chebyshev(a.tx, a.ty, b.tx, b.ty) !== 1) continue;
         if ((a.bondDoneWith ?? []).includes(b.id)) continue;
+        cands.push([a, b]);
+      }
+    }
+    if (cands.length) {
+      const [a, b] = cands[Math.floor(Math.random() * cands.length)];
+      {
         // 同じ子どうしが、いちばん始めやすい。違う子どうしは、関連・同じ部位なら少し、それ以外は起こりにくい
         const [x, y] = rubAttrsOf(a.speciesId, b.speciesId);
         const mul = a.speciesId === b.speciesId ? this.B.sameSpeciesMul
           : sharedGroup(a.speciesId, b.speciesId) ? this.B.relatedMul
             : x === y ? this.B.sameAttrMul : this.B.otherMul;
-        const chance = (c.bound ? this.B.bindStartChance : this.B.startChance) * chanceScale * mul * (hallK.rubMul ?? 1);
-        if (Math.random() >= chance) continue;
+        const chance = (c.bound ? this.B.bindStartChance : this.B.startChance) * chanceScale * mul * (hallK.rubMul ?? 1) * crowd;
+        if (Math.random() >= chance) return null;
         return this.start(a, b);
       }
     }
@@ -224,6 +235,7 @@ export class PairBonds {
     a.setDir(b.tx - a.tx, b.ty - a.ty);
     b.setDir(a.tx - b.tx, a.ty - b.ty);
     this.active.push(pair);
+    this.startCooldown = this.B.startCooldownSec ?? 0;
     c.emit('anim', { unit: a, tag: 'skill_sexyPose' });
     c.emit('anim', { unit: b, tag: 'skill_sexyPose' });
     c.emit('se', { id: 'pairStart', tx: a.tx, ty: a.ty });
@@ -304,6 +316,7 @@ export class PairBonds {
     const c = this.combat;
     // 裏でも、ときどき始まる（主人公のターンを待たない）
     this.bgTimer = (this.bgTimer ?? 0) + dt;
+    if ((this.startCooldown ?? 0) > 0) this.startCooldown -= dt;
     if (this.bgTimer >= 1) {
       this.bgTimer -= 1;
       this.tryStart(this.B.backgroundStartScale ?? 0.2);

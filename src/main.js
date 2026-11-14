@@ -81,6 +81,7 @@ import { openWeaponRackView } from './ui/weaponRackView.js';
 import { BASE_PROPS } from './dungeon/baseMap.js';
 import { drawIntentBadges } from './ui/intentBadges.js';
 import { drawGimmicks } from './ui/gimmickView.js';
+import { SE_LAYERS, SE_LAYER_NEAR } from './data/seLayers.js';
 import { CorruptionCrest } from './ui/corruptionCrest.js';
 import { DefeatRecapView } from './ui/defeatRecapView.js';
 import { CORRUPTION, resetFall } from './data/corruption.js';
@@ -533,8 +534,9 @@ combat.on('anim', ({ unit, tag, delay = 0 }) =>
     if (loop && view.action) view.action.loop = true;
   })
 );
-combat.on('se', ({ id, tx, ty, delay = 0, behind = false, gain = 1, ally = false, params = {}, exact = false, clear = false }) =>
+combat.on('se', ({ id, tx, ty, delay = 0, behind = false, gain = 1, ally = false, params = {}, exact = false, clear = false, layered = false }) =>
   later(delay, () => {
+    if (!layered) playSeLayers(id, tx, ty, gain, params);   // 演出の強化：大事な音に、音と揺れ・光を重ねる（data/seLayers.js）
     const position = spatialAudioOptions(tx, ty);
     audio.playSE(id, {
       ...position,
@@ -709,6 +711,17 @@ combat.on('kissSound', ({ phase, perf, kind, unit }) => {
 combat.on('drainPulse', ({ strength = 1, delay = 0 }) =>
   later(delay, () => drainFx.pulse(strength))
 );
+// 演出の強化：大事な音に、別の音を重ね、画面を揺らし・光らせる（data/seLayers.js）
+function playSeLayers(id, tx, ty, gain, params) {
+  const L = SE_LAYERS[id];
+  if (!L) return;
+  for (const [lid, lg, ld] of L.layers ?? []) combat.emit('se', { id: lid, tx, ty, gain: gain * lg, delay: ld, params, layered: true });
+  const hero = exploration.hero;
+  const near = tx == null || !hero || Math.max(Math.abs(tx - hero.tx), Math.abs(ty - hero.ty)) <= SE_LAYER_NEAR;
+  if (!near) return;
+  if (L.shake) battleFx.handle({ type: 'shake', power: L.shake * Math.min(1.5, gain) });
+  if (L.flash) battleFx.handle({ type: 'flash', color: L.flash[0], alpha: L.flash[1], life: 0.3 });
+}
 // 敵が吸い取った経験値のポップアップ。続けざまのヒットは短い間まとめて1つにする。
 // 量が多いほど大きく、濃いピンクになる（基準は主人公の今のレベルの必要EXP）
 const pendingExpPopups = new Map();
@@ -717,6 +730,7 @@ function expPopupRef() {
   return Math.max(1, (B.battle.exp.ref ?? expNeeded(combat.hs.level, B)) * B.expPopup.bigRatio * combat.stackedFallMul());
 }
 combat.on('enemyExperience', ({ enemy, amount: units, shown, big }) => {
+  if (enemy?.bonding) return;   // こすり合わせ中に得た経験値は、ポップアップしない（うるさくなるので）
   const amount = Math.round(shown ?? units);   // 見せるのは、主人公が失ったのと同じ本物の単位
   if (!(amount > 0)) return;   // 見せない分（見入っている間の MP など）
   const cur = pendingExpPopups.get(enemy);
@@ -1528,6 +1542,7 @@ function showDefeatDream() {
 // ---- ステータス：マップを少しぼかして、その上に（ui/statusView.js）----
 let statusView = null;
 function openStatus() {
+  if (combat.bound) return;   // 拘束中は、メニューを開かない
   if (statusView?.isOpen() || gameMenu?.isOpen()) return;
   clock.pause('status');
   statusView = openStatusView({
@@ -1568,6 +1583,7 @@ function openGuideCat() {
 }
 
 function openMenu(tab = 'settings') {
+  if (combat.bound) return;   // 拘束中は、メニューを開かない
   if (gameMenu?.isOpen()) return;
   clock.pause('menu');
   gameMenu = openGameMenu({
@@ -2026,62 +2042,63 @@ function drawPauseText(g) {
   g.restore();
 }
 
+// 脱出ゲージ：細い棒と「脱出 ◯%」だけ。もがいていない間は、だんだん透けていく（もがくと、また濃くなる）
+const boundGaugeFade = { bound: null, last: 0, at: 0 };
 function drawBoundGauge(g) {
   const bound = combat.bound;
   if (!bound) return;
-  const width = 500;
-  const height = 18;
+  const now = clock.time;
+  const F = boundGaugeFade;
+  if (F.bound !== bound) { F.bound = bound; F.last = bound.escapeProgress; F.at = now; }
+  if (bound.escapeProgress > F.last + 1e-6) F.at = now;   // もがいた
+  F.last = bound.escapeProgress;
+  const idle = now - F.at;
+  const alpha = Math.max(0.12, 1 - Math.max(0, idle - 0.8) / 1.6);   // 0.8 秒もがかないと、1.6 秒かけて透けていく
+  const width = 360;
+  const height = 10;
   const x = (B.render.logicalWidth - width) / 2;
-  const y = B.render.logicalHeight - 50;
+  const y = B.render.logicalHeight - 40;
   const ratio = bound.requiredClicks > 0 ? clamp(bound.escapeProgress / bound.requiredClicks, 0, 1) : 0;
   const locked = combat.climax.escapeLocked() || Boolean(bound.selfLocked);
-  const ct = combat.charmTierOf(bound);
   const esc = combat.bindEscalation(bound);
   g.save();
-  g.fillStyle = 'rgba(12, 8, 18, 0.88)';
-  g.fillRect(x - 18, y - 31, width + 36, 58);
-  g.strokeStyle = 'rgba(255, 222, 242, 0.85)';
-  g.lineWidth = 2;
-  g.strokeRect(x - 18, y - 31, width + 36, 58);
-  g.font = `bold 15px ${B.ui.fontFamily}`;
+  g.globalAlpha = alpha;
+  g.fillStyle = 'rgba(10, 4, 14, 0.7)';
+  g.beginPath();
+  g.roundRect(x - 2, y - 2, width + 4, height + 4, 7);
+  g.fill();
+  if (ratio > 0) {
+    const grad = g.createLinearGradient(x, 0, x + width, 0);
+    grad.addColorStop(0, locked ? '#6b4a5c' : '#ff9fd0');
+    grad.addColorStop(1, locked ? '#8d6379' : '#ff4fa3');
+    g.fillStyle = grad;
+    g.beginPath();
+    g.roundRect(x, y, Math.max(height, width * ratio), height, 5);
+    g.fill();
+  }
+  g.font = `bold 13px ${B.ui.fontFamily}`;
   g.textAlign = 'center';
   g.textBaseline = 'bottom';
-  g.fillStyle = '#fff2f8';
-  g.fillText(locked ? '脱出できない' : `脱出進捗  ${Math.round(ratio * 100)}%`, B.render.logicalWidth / 2, y - 7);
-  if (esc > 1.05) {
-    g.textAlign = 'left';
-    g.fillStyle = esc >= 2 ? '#ff2d86' : '#ff9fd0';
-    g.fillText(`吸われる量 ×${esc.toFixed(1)}↑`, x - 10, y - 7);
-    g.textAlign = 'center';
-  }
-  if (ct.tier) {
-    g.textAlign = 'right';
-    g.fillStyle = '#ff9fd0';
-    g.fillText(`♥ ${ct.tier.name}（${ATTRS[ct.attr]?.label ?? ''}×${ct.count}）`, x + width + 10, y - 7);
-    g.textAlign = 'center';
-  }
-  g.fillStyle = 'rgba(0, 0, 0, 0.85)';
-  g.fillRect(x, y, width, height);
-  g.fillStyle = locked ? '#8d6379' : '#ff79b7';
-  g.fillRect(x, y, width * ratio, height);
-  // 自分から押し付けている（右クリック長押し）：デメリットしかない
-  const py = y - 40;
-  g.font = `bold ${bound.pressing ? 15 : 12}px ${B.ui.fontFamily}`;
-  g.textBaseline = 'bottom';
+  g.lineWidth = 3;
+  g.strokeStyle = 'rgba(20, 0, 16, 0.85)';
+  const label = (locked ? '脱出できない' : `脱出 ${Math.round(ratio * 100)}%`) + (esc > 1.05 ? `　吸われる量 ×${esc.toFixed(1)}` : '');
+  g.strokeText(label, B.render.logicalWidth / 2, y - 4);
+  g.fillStyle = esc >= 2 ? '#ff9fd0' : '#fff2f8';
+  g.fillText(label, B.render.logicalWidth / 2, y - 4);
+  // 自分から押し付けている（右クリック長押し）：これだけは、はっきり見せる
   if (bound.pressing) {
-    const mul = Math.max(...bound.binders.map((b) => combat.selfPress.drainMulFor(b.unit)));
+    g.globalAlpha = 1;
+    const mul = Math.max(...bound.binders.map((u) => combat.selfPress.drainMulFor(u.unit)));
     const beat = 0.5 + 0.5 * Math.sin(clock.time * 14);
     g.shadowColor = '#ff4fa3';
     g.shadowBlur = 8 + 10 * beat;
+    g.font = `bold 15px ${B.ui.fontFamily}`;
     g.fillStyle = '#ff9fd0';
     const left = Math.max(0, B.selfPress.lockSec - (bound.holdSec ?? 0));
     g.fillText(bound.selfLocked
       ? `♥ もう離れられない……絶頂するまで（吸われる量 ×${mul.toFixed(1)}）`
-      : `♥ 自分から押し付けている……（×${mul.toFixed(1)}・あと ${left.toFixed(1)} 秒で離れられなくなる）`, B.render.logicalWidth / 2, py);
+      : `♥ 自分から押し付けている……（×${mul.toFixed(1)}・あと ${left.toFixed(1)} 秒で離れられなくなる）`, B.render.logicalWidth / 2, y - 24);
     g.shadowBlur = 0;
-  } else {
-    g.fillStyle = 'rgba(217, 179, 206, 0.7)';
-    g.fillText('右クリック長押し：自分から押し付けてしまう', B.render.logicalWidth / 2, py);
   }
   g.restore();
 }
@@ -3349,7 +3366,7 @@ function render() {
   if (levelOnTop) levelHud.draw(gHires, combat.hs, B.ui.fontFamily);   // 拘束中・技名の帯の間は、レベルがいちばん上（吸われていくのが見えるように）
   if (clock.reasons.has('esc')) drawPauseText(gHires);   // Esc の一時停止だけ（タイトル・拠点・夢の裏には出さない）
   mouseHud.update({
-    visible: !titleActive && !recapView.active(),
+    visible: !titleActive && !recapView.active() && !combat.bound,   // 拘束中は、メニューのボタンを出さない
     base: Boolean(exploration.base),
     weapon: combat.hs.weapon,
     onStairs: exploration.onStairs,

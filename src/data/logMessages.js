@@ -511,6 +511,9 @@ export const LOG_KINDS = {
   grandMirrorBroken: { mark: '✦', color: 'cyan', importance: 'major', se: null, text: '大きな姿見を割った。この階の鏡がぜんぶ曇った（弁償 {fee}G）' },
   barrierMirrored: { mark: '▦', color: 'purple', importance: 'major', se: null, text: '結界が鏡に映って、{count} マス増えた（その鏡を割れば消える）' },
   climaxFee: { mark: '¥', color: 'pink', importance: 'major', se: null, text: 'お代として {amount}G を取られた' },
+  // 強敵・第6弾（battle/combatWave10.js）
+  w10: { mark: '♥', color: 'pink', importance: 'major', se: null, text: '{text}' },
+  w10minor: { mark: '・', color: 'cyan', importance: 'minor', se: null, text: '{text}' },
   // 強敵の仕掛け（battle/combatGimmick.js）
   gimmickSet: { mark: '!', color: 'pink', importance: 'major', se: null, text: '{name}の「{skill}」！' },
   gimmickFailed: { mark: '…', color: 'cyan', importance: 'minor', se: null, text: '{name}の「{skill}」は、うまくいかなかった' },

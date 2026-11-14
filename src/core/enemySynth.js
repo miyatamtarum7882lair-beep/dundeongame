@@ -30,6 +30,60 @@ const SQUISH_BY_ATTR = {
 };
 
 export const ENEMY_SYNTH = {
+  // ---- 演出の強化：大量に吸われる・重い衝撃・吸い上げのうねり ----
+  // 最後のドレイン：ごくっ、ごくっと何度も飲み下され、吸い上げのうねりが長く引いて、甘く沈む（約 2.4 秒）
+  megaDrain(rig) {
+    // 吸い上げのうねり：低いところから、ぐうっと上がっていく湿った吸引
+    noise(rig, { filter: 'bandpass', f0: 220, f1: 1600, q: 4, dur: 1.6, gain: 0.32, attack: 0.5 });
+    noise(rig, { filter: 'lowpass', f0: 400, f1: 900, q: 1.2, dur: 1.8, gain: 0.26, attack: 0.3 });
+    vib(rig, { type: 'sawtooth', f0: 55, f1: 110, dur: 1.6, gain: 0.1, attack: 0.4, vibHz: 7, vibDepth: 6 });
+    // ごくっ、ごくっ……（だんだん速く、深く）
+    const gulps = [0.15, 0.48, 0.76, 1.0, 1.2, 1.36, 1.5];
+    gulps.forEach((t, i) => {
+      tone(rig, { type: 'triangle', f0: 120 - i * 6, f1: 42, start: t, dur: 0.16, gain: 0.32 + 0.03 * i, attack: 0.004 });
+      noise(rig, { filter: 'lowpass', f0: 900, f1: 180, q: 2, start: t, dur: 0.12, gain: 0.22, attack: 0.003 });
+      noise(rig, { filter: 'bandpass', f0: 1400, f1: 600, q: 6, start: t + 0.05, dur: 0.08, gain: 0.08, attack: 0.01 });
+    });
+    // 最後に、どくんと大きく吸い切られて、甘く沈む鐘
+    tone(rig, { type: 'sine', f0: 70, f1: 30, start: 1.62, dur: 0.7, gain: 0.55, attack: 0.004 });
+    noise(rig, { filter: 'lowpass', f0: 1200, f1: 120, q: 1, start: 1.62, dur: 0.6, gain: 0.35, attack: 0.004 });
+    [784, 622, 523, 392].forEach((f, i) => chime(rig, { f, start: 1.7 + i * 0.12, dur: 1.2, gain: 0.07, bright: 1.2 }));
+    sparkle(rig, { start: 1.65, count: 8, spread: 0.6, base: 1568, gain: 0.05 });
+    heartbeat(rig, { start: 1.9, gain: 0.6 });
+  },
+  // 絞りのひと押し：ごくっ（最後のドレインの手前）
+  drainGulp(rig) {
+    tone(rig, { type: 'triangle', f0: 130, f1: 46, dur: 0.18, gain: 0.4, attack: 0.004 });
+    noise(rig, { filter: 'lowpass', f0: 1000, f1: 200, q: 2, dur: 0.14, gain: 0.25, attack: 0.003 });
+    noise(rig, { filter: 'bandpass', f0: 500, f1: 1500, q: 5, start: 0.04, dur: 0.22, gain: 0.14, attack: 0.08 });
+  },
+  // 重い衝撃：どんっと沈む低音と、柔らかい圧
+  impactBoom(rig) {
+    tone(rig, { type: 'sine', f0: 95, f1: 34, dur: 0.5, gain: 0.5, attack: 0.003 });
+    noise(rig, { filter: 'lowpass', f0: 1600, f1: 160, q: 0.9, dur: 0.35, gain: 0.32, attack: 0.002 });
+    noise(rig, { filter: 'bandpass', f0: 380, f1: 220, q: 2.5, start: 0.05, dur: 0.3, gain: 0.12, attack: 0.03 });
+  },
+  // 吸い上げのうねり（吸う技に重ねる）
+  suctionSwell(rig) {
+    noise(rig, { filter: 'bandpass', f0: 300, f1: 1400, q: 5, dur: 0.55, gain: 0.2, attack: 0.25 });
+    tone(rig, { type: 'sine', f0: 160, f1: 90, start: 0.4, dur: 0.25, gain: 0.18, attack: 0.01 });
+  },
+  // きらめきが、下へ吸い出されていく（経験値が抜ける）
+  sparkleFall(rig) {
+    [2637, 2349, 2093, 1760, 1568, 1319].forEach((f, i) => chime(rig, { f, start: i * 0.045, dur: 0.35, gain: 0.035 }));
+    noise(rig, { filter: 'highpass', f0: 6000, f1: 2500, dur: 0.35, gain: 0.05, attack: 0.02 });
+  },
+  // ハートが大きく弾ける（拘束・絶頂の脈）
+  heartBurst(rig) {
+    tone(rig, { f0: 600, f1: 1300, dur: 0.1, gain: 0.14 });
+    [1047, 1319, 1568].forEach((f, i) => chime(rig, { f, start: 0.04 + i * 0.03, dur: 0.6, gain: 0.05 }));
+    noise(rig, { f0: 2600, q: 1.4, dur: 0.08, gain: 0.1 });
+  },
+  // 甘く沈んでいく下降音（レベルが下がる・負けに近づく）
+  descendSweep(rig) {
+    vib(rig, { type: 'triangle', f0: 880, f1: 220, dur: 0.9, gain: 0.08, attack: 0.05, vibHz: 6, vibDepth: 10 });
+    noise(rig, { filter: 'lowpass', f0: 2400, f1: 300, q: 1, dur: 0.8, gain: 0.1, attack: 0.1 });
+  },
   // ---- 共通 ----
   // ハートが弾ける
   heartPop(rig) {

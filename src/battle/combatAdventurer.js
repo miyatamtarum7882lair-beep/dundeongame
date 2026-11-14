@@ -268,7 +268,7 @@ export const adventurerMethods = {
     const e = st.binders[0];
     if (!e) return;
     const text = S.kind === 'level' ? `能力上昇 Lv+${S.gain}♡` : S.kind === 'power' ? '吸う力が強くなった♡'
-      : S.kind === 'guard' ? '体が硬くなった♡' : `${{ mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' }[e.npcAttr] ?? ''}の技が強化♡`;
+      : S.kind === 'guard' ? 'HP が増えた♡' : `${{ mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' }[e.npcAttr] ?? ''}の技が強化♡`;
     labels.push(text);
     this.emit('log', 'advStage', { enemy: st.binders.map((u) => u.name).join('と'), name: a.name, n, effect: text.replace('♡', '') });
     if (!this.exp.map.isVisible(a.tx, a.ty)) return;

@@ -50,10 +50,10 @@ export const FALLEN_ABILITIES = {
   blessing: { name: '堕天の祝福', absorbName: '癒しの祈り', desc: '数ターンごとに、まわりの女の子の傷を癒やす' },
   fanService: { name: 'ファンサービス', absorbName: '魅せる芸', desc: '男の冒険者は見とれて寄っていく。見つめると、すぐに目が離せなくなる' },
   hunter: { name: '狩猟本能', absorbName: '疾風の足さばき', desc: '獲物を追うときは、1 ターンに 2 歩動く' },
-  vigorous: { name: '戦士の体力', desc: '主人公から受けるダメージが減る' },
+  vigorous: { name: '戦士の体力', desc: 'HP が多い' },
   evasive: { name: '盗賊の身のこなし', desc: '主人公の攻撃を、ときどきひらりとかわす' },
   noble: { name: '高貴な血', desc: 'レベルが大きく上がる' },
-  ironWall: { name: '鉄壁', desc: '主人公から受けるダメージが半分になる' },
+  ironWall: { name: '鉄壁', desc: 'HP が 2 倍' },
   longReach: { name: '遠間の狙い', desc: '離れたところから使う技が、さらに遠くまで届く' },
   scholar: { name: '叡智', desc: '上位技をすぐに覚え、レベルも上がる' }
 };

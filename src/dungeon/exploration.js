@@ -32,7 +32,7 @@ import { voluntaryLose } from '../battle/enemyTraits.js';
 import { decayCorruption, corruptionState, CORRUPTION } from '../data/corruption.js';
 import { ADVENTURERS } from '../data/adventurers.js';
 import { hasAbility } from '../battle/combatAdventurer.js';
-import { eliteHas, spawnToughness } from '../battle/combatElite.js';
+import { eliteHas, spawnToughness, syncToughHp } from '../battle/combatElite.js';
 import { styleCfg, ambushWaiting } from '../battle/enemyStyle.js';
 
 const ALLY_INFO = {
@@ -147,6 +147,7 @@ export class Exploration extends Emitter {
       gen.enemySpawns.forEach((s, i) => this.spawnEnemy(arena.enemies[i].speciesId, s.x, s.y, arena.enemies[i].level));
     } else {
       this.limitStrongSpawns(gen.enemySpawns, floor);   // 強敵は、浅い階には出ない・1 階に 1 体まで
+      this.floorSpawning = true;   // 階の始めの湧き（組み合わせの相方が一緒に来るのは、このときだけ。援軍では来ない）
       for (const s of gen.enemySpawns) {
         if (s.extra) { const c = this.freeNear(s.x, s.y); s.x = c.x; s.y = c.y; }
         const u = this.spawnEnemy(s.species, s.x, s.y);
@@ -154,6 +155,11 @@ export class Exploration extends Emitter {
         if (s.comboId) { u.comboId = s.comboId; u.comboPack = s.pack; }   // 組み合わせ技の試練の二人組
         if (s.role) { u.dojoRole = s.role; u.dojoPack = s.pack; }         // 道場の先輩と後輩
       }
+      this.combat.w10FloorReady?.();   // 双子の二人組（組み合わせ技の試練）：二組にならないよう、組み直す
+      this.combat.synergyInvite?.();   // 組み合わせの相方が、一緒に出てくる（相乗効果）
+      this.lastPlannedEnemies = gen.enemySpawns.length;
+      this.trimFloorEnemies(gen.enemySpawns.length, gen.brothel ? new Set(gen.brothel.doors.map((d) => d.room)) : null);   // 大娼館：扉のある部屋の子（指名待ち・格子など）は帰さない
+      this.floorSpawning = false;   // 相方が増えた分は、ほかの子を減らして、階の敵の数をそろえる
       this.combat.rollFloorElites(this.units.filter((u) => u.kind === 'enemy'));   // ときどき、エリート個体
       if (gen.brothel) this.setupBrothel(gen, variant);   // 大娼館：扉の札・格子・館の場・お出迎え・囚われの客・指名ナンバーワン
       // この冒険で出た種族を覚えておく（次の階で出にくくする）
@@ -387,10 +393,13 @@ export class Exploration extends Emitter {
     // 強敵（第5弾）：打たれ強い。双子は、片割れも隣に出る
     if (def.strong) {
       const S = B.strongEnemy;
-      enemy.maxHp = Math.round(enemy.maxHp * (def.twin ? S.twinHpMul : S.hpMul));
+      enemy.maxHp = Math.round(enemy.maxHp * (def.twin ? S.twinHpMul : def.pair && !def.pair.share ? B.wave10.pairHpMul : S.hpMul));
       enemy.hp = enemy.maxHp;
     }
+    syncToughHp(this.combat, enemy);   // 硬さ（しぶとさ・戦い方など）は、HP で
     if (def.twin && !this.noTwin) this.combat.spawnTwin?.(enemy);
+    if (def.wave10 && !this.noTwin) this.combat.w10Spawned?.(enemy);   // 強敵・第6弾：双子の相方・組み合わせ技の相方
+    else if (def.kawarimi) enemy.kawarimiLeft = B.wave10.kawarimi.perFloor;
     return enemy;
   }
 
@@ -457,6 +466,35 @@ export class Exploration extends Emitter {
       if (slot) slot.species = pick;
       else if (spawns.length && n < S.maxPerFloor) spawns.push({ x: spawns.at(-1).x, y: spawns.at(-1).y, species: pick, extra: true });   // 入れ替えられる子がいない階（道場など）は、ひとり増やす
     }
+  }
+
+/**
+   * 階の敵の数を budget にそろえる：双子の相方・組み合わせの相方が増えた分だけ、ふつうの子（ひとりで来た子）を帰す。
+   * 強敵・双子・相方・特別な階の二人組・相方を連れてきた子は残す。主人公から遠い子から
+   */
+  trimFloorEnemies(budget, protectRooms = null) {
+    const inProtected = (u) => protectRooms && this.map.rooms.some((r, i) => protectRooms.has(i) && u.tx >= r.x && u.tx < r.x + r.w && u.ty >= r.y && u.ty < r.y + r.h);
+    const enemies = this.units.filter((u) => u.kind === 'enemy');
+    let extra = enemies.length - budget;
+    if (extra <= 0) return 0;
+    const brought = new Set(enemies.map((u) => u.companionOf).filter((x) => x != null));
+    const free = enemies.filter((u) => !ENEMIES_BY_ID[u.speciesId]?.strong && u.twinId == null && u.companionOf == null && !brought.has(u.id) && !u.comboId && !u.dojoRole && !inProtected(u))
+      .sort((a, b) => chebyshev(b.tx, b.ty, this.hero.tx, this.hero.ty) - chebyshev(a.tx, a.ty, this.hero.tx, this.hero.ty));
+    // 特別な階（道場・組み合わせの試練）で、帰せるふつうの子がいなければ：一緒に来た相方 → 自動で出た双子の相方 の順に帰す
+    const far = (a, b) => chebyshev(b.tx, b.ty, this.hero.tx, this.hero.ty) - chebyshev(a.tx, a.ty, this.hero.tx, this.hero.ty);
+    const companions = enemies.filter((u) => u.companionOf != null).sort(far);
+    const partners = enemies.filter((u) => u.pairSpawned && u.companionOf == null).sort(far);
+    let n = 0;
+    for (const u of [...free, ...companions, ...partners]) {
+      if (extra <= 0) break;
+      if (!this.units.includes(u) || inProtected(u)) continue;
+      const sib = u.twinId != null ? this.units.find((o) => o.id === u.twinId) : null;
+      if (sib) sib.twinId = null;
+      this.removeUnit(u);
+      extra -= 1;
+      n += 1;
+    }
+    return n;
   }
 
   // ---- 大娼館（data/brothelFloors.js）----
@@ -1513,6 +1551,13 @@ export class Exploration extends Emitter {
     if (!canStep(this.walk, hero.tx, hero.ty, dx, dy)) return false;   // 壁。ターンは進まない
     // 踏みしだきの躾け：足がもつれて転ぶ（ターンを使う）
     if (!this.unitAt(hero.tx + dx, hero.ty + dy) && this.combat.stumbleCheck()) return this.doWait();
+    // 強敵・第6弾：点穴・影縫い（動けない）・リード（引き戻される）・尻の重み（足が動かない）・妖精の粉（流される）
+    if (!this.unitAt(hero.tx + dx, hero.ty + dy)) {
+      const w10 = this.combat.w10MoveCheck?.(dx, dy) ?? null;
+      if (w10 === 'wait') return this.doWait();
+      if (w10 === 'block') return false;
+      if (w10?.dx != null) { dx = w10.dx; dy = w10.dy; }
+    }
     const nx = hero.tx + dx;
     const ny = hero.ty + dy;
     const other = this.unitAt(nx, ny);
@@ -1540,8 +1585,11 @@ export class Exploration extends Emitter {
       swapped = other;
       other.moveTo(hero.tx, hero.ty);   // 位置を入れ替える
     }
+    const fromX = hero.tx;
+    const fromY = hero.ty;
     hero.moveTo(nx, ny);
     this.emit('unitStep', hero);
+    this.combat.w10HeroMoved?.(fromX, fromY);   // 密着している子がついてくる・テストの答え・にせの階段
     this.openRoomDoor(nx, ny, true);   // 大娼館：個室の扉を開けた
     this.ringBell(nx, ny);            // 大娼館：呼び鈴を鳴らした
     const trap = this.traps?.find((t) => t.x === nx && t.y === ny);
@@ -1666,6 +1714,11 @@ export class Exploration extends Emitter {
   // 左上のアイテムの枠：その場で使う（1ターン）
   doItem(id) {
     if (this.base) return false;
+    const sealed = this.combat.w10ItemBlocked?.();   // 点穴：道具
+    if (sealed) {
+      this.emit('magicFail', sealed);
+      return false;
+    }
     const res = this.combat.eco.useItem(id);
     this.emit('itemUsed', res);
     if (!res.ok) return false;
@@ -2272,6 +2325,8 @@ export class Exploration extends Emitter {
       if (seen) this.combat.enemyDecide(e, { dist, sees: seen });
       return;
     }
+    if (!boundPhase) this.combat.synergyAct?.(e);   // 相乗効果：追い込み
+    if (!boundPhase && this.combat.w10Act?.(e)) return;   // 強敵・第6弾：交互に動く・指揮・武器を持って逃げる・しつこく詰める
     this.combat.fallenAbilityTurn(e);   // 堕ちた子の能力（堕天の祝福）
     this.combat.eliteTurn(e);           // エリートの能力（魅惑の香・呼び声）
     if (!boundPhase && eliteHas(e, 'stairGuard') && this.map.stairs && !this.arena) {

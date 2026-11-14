@@ -1,6 +1,14 @@
 // File: src/data/seTable.js
 // synth は audio.js の合成音の名前。assets/se/<ID>.ogg などを置くと、そちらが優先される。
 export const SE_TABLE = {
+  // 演出の強化（enemySynth.js）。大量に吸われる・重い衝撃・吸い上げのうねり
+  megaDrain: { synth: 'megaDrain', gain: 1.1, spatial: false },
+  drainGulp: { synth: 'drainGulp', gain: 0.95, spatial: false },
+  impactBoom: { synth: 'impactBoom', gain: 0.85, spatial: true },
+  suctionSwell: { synth: 'suctionSwell', gain: 0.7, spatial: true },
+  sparkleFall: { synth: 'sparkleFall', gain: 0.7, spatial: false },
+  heartBurst: { synth: 'heartBurst', gain: 0.7, spatial: true },
+  descendSweep: { synth: 'descendSweep', gain: 0.8, spatial: false },
   kissDrain: { synth: 'kiss', gain: 0.9, spatial: true },
   kissAir: { synth: 'kiss', gain: 0.7, spatial: true },
   bustRub: { synth: 'rub', gain: 0.9, spatial: true },

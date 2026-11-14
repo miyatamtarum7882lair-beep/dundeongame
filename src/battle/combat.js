@@ -50,6 +50,8 @@ import { counterMethods } from './combatCounter.js';
 import { skillTypeMethods } from './skillTypes.js';
 import { intentPlusMethods } from './combatIntents.js';
 import { gimmickMethods } from './combatGimmick.js';
+import { wave10Methods } from './combatWave10.js';
+import { enemySynergyMethods } from './combatSynergy.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 import { setRaceBonusConfig } from './enemyPerks.js';
 
@@ -229,6 +231,7 @@ export class Combat extends Emitter {
     this.bonds.reset();
     this.save.currentRun.gazeLock = 0;
     this.resetGimmicks();   // 強敵の仕掛け（結界・場・罠・投げキッス・しーっ）
+    this.resetWave10();     // 強敵・第6弾（奪われた武器は戻る・尻の重みなど）
   }
 
   beginTurn() {
@@ -400,5 +403,7 @@ mixin(Combat,
   counterMethods,
   skillTypeMethods,
   intentPlusMethods,
-  gimmickMethods
+  gimmickMethods,
+  wave10Methods,
+  enemySynergyMethods
 );

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { damageTakenMul, isElite } from '../src/battle/combatElite.js';
+import { damageTakenMul, toughMulOf, isElite } from '../src/battle/combatElite.js';
 import { chebyshev } from '../src/dungeon/gridMath.js';
 import { enemyLevelUp } from '../src/battle/enemyStats.js';
 import { expNeeded } from '../src/battle/damage.js';
@@ -56,10 +56,13 @@ const hit = (t, e) => { const hp = e.hp; withRandom(0.5, () => t.c.heroAttack(e)
   e.maxHp = e.hp = 100000;
   t.c.hs.weapon = 'sword';
   const plain = hit(t, e);
+  const hp0 = e.maxHp;
   t.c.makeElite(e, 'swift');
+  assert.equal(e.maxHp, Math.round(hp0 / E.toughMul), 'タフ：HP が増える');
   const tough = hit(t, e);
-  assert.ok(tough > 0 && tough <= Math.ceil(plain * E.toughMul) + 1, `タフ ${plain} → ${tough}`);
-  assert.equal(damageTakenMul(t.c, e), E.toughMul);
+  assert.ok(tough >= plain * 0.8, `受けるダメージは減らない ${plain} → ${tough}`);
+  assert.equal(damageTakenMul(t.c, e), 1);
+  assert.equal(toughMulOf(t.c, e), E.toughMul);
 }
 
 // 守護：まわりの子が受けるダメージが減る（自分には効かない）
@@ -68,9 +71,9 @@ const hit = (t, e) => { const hp = e.hp; withRandom(0.5, () => t.c.heroAttack(e)
   const g = t.c.makeElite(t.exp.spawnEnemy('kitten', 8, 7, 10), 'guardian');
   const near = t.exp.spawnEnemy('littleDevilLady', 7, 7, 10);
   const far = t.exp.spawnEnemy('mikuGirl', 15, 11, 10);
-  assert.equal(damageTakenMul(t.c, near), E.traits.guardian.damageMul, '守られている');
-  assert.equal(damageTakenMul(t.c, far), 1, '離れていると守られない');
-  assert.equal(damageTakenMul(t.c, g), E.toughMul, '自分は守護の対象外');
+  assert.equal(toughMulOf(t.c, near), E.traits.guardian.damageMul, '守られている（HP が増える）');
+  assert.equal(toughMulOf(t.c, far), 1, '離れていると守られない');
+  assert.equal(toughMulOf(t.c, g), E.toughMul, '自分は守護の対象外');
 }
 
 // 魅惑の香：近くにいるだけで MP が漏れ、蓄積デバフが溜まる
@@ -249,7 +252,7 @@ assert.ok(E.traits.meromero, 'メロメロボディ');
   const g = t.c.makeElite(t.exp.spawnEnemy('kitten', 8, 7, 10), 'guardian');
   const e = t.c.makeElite(t.exp.spawnEnemy('pinkFox', 7, 7, 10), 'swift');
   e.toughMul = 0.2;   // しぶとさ・鉄壁などが重なった
-  assert.equal(damageTakenMul(t.c, e), E.minDamageMul, `下限 ${E.minDamageMul}`);
+  assert.equal(toughMulOf(t.c, e), E.minDamageMul, `下限 ${E.minDamageMul}（HP は最大でも 1/下限 倍）`);
   void g;
 }
 

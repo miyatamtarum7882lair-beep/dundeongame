@@ -32,7 +32,9 @@ export const STYLE_OF = {
   // 強敵・第5弾
   lilacNeko: 'cling', cautionHood: 'stalker', wetSilverLady: 'tempter', jitoTwintail: 'tank', tongueBunny: 'ambush', hornedEmpress: 'keep',
   fangPuppy: 'rush', heartHandBunny: 'tempter', crimsonDemonMaid: 'caster', ribbonMaid: 'pack', crimsonTwintail: 'caster', furWolf: 'ambush',
-  beretDevil: 'tease', momoImp: 'tank', smirkSuccubus: 'stalker', shushCat: 'stalker', whisperTwins: 'stalker'
+  beretDevil: 'tease', momoImp: 'tank', smirkSuccubus: 'stalker', shushCat: 'stalker', whisperTwins: 'stalker',
+  // 強敵・第6弾
+  shackleAne: 'keep', leashImo: 'stalker', peachHorn: 'cling', violetHorn: 'cling', tasteAo: 'stalker', tasteKii: 'rush', streamerGal: 'keep', kunoichi: 'ambush', casinoBunny: 'tank', whimCat: 'tease', secretaryBunny: 'caster', maskDJ: 'caster', bunChina: 'tempter', foxMiko: 'caster', clingyDevil: 'cling', poleBunny: 'tease', sheerFairy: 'keep', fallenTutor: 'caster', maskedNun: 'caster', barBunny: 'tank', nappingMaid: 'tempter', headMaid: 'keep'
 };
 
 /** その子の戦い方の id（割り当ての無い子は null） */

@@ -1,6 +1,6 @@
 // File: src/battle/combatHero.js
 // Combat のメソッド群：主人公の行動（武器・攻撃・連撃・攻撃時のふれあい・撃破）。combat.js から Combat.prototype へ取り込む。
-import { ATTRS } from '../data/enemies.js';
+import { ATTRS, ENEMIES_BY_ID } from '../data/enemies.js';
 import { recordMarkEvent } from './learning.js';
 import { addAbilityProgress } from './raceGrowth.js';
 import { touchChanceAddFor } from './softness.js';
@@ -57,11 +57,14 @@ export const heroMethods = {
     const touched = !noTouch && !staff && !splash && (Boolean(touchGear)
       || (weapon === 'fist' && this.rollTouch(enemy))
       || (rel.touchAny > 0 && Math.random() < rel.touchAny));   // 呪い「甘える手」
+    // 強敵・第6弾：変わり身・ふわり・胸の押しつけ（武器を取り返そうとした）・密着で鈍る
+    const w10 = touched ? null : this.w10DefendMod?.(enemy, { weapon, splash }) ?? null;
+    const pressed = Boolean(w10?.press);
     // 冒険者から吸い取った能力：盗賊の身のこなし（ひらりとかわす）・鉄壁（ダメージ半分）
-    const dodged = !touched && ((hasAbility(enemy, 'evasive') && Math.random() < B.fallenAbility.evasive.dodge) || this.eliteDodges(enemy));
+    const dodged = !touched && (Boolean(w10?.dodge) || pressed || (hasAbility(enemy, 'evasive') && Math.random() < B.fallenAbility.evasive.dodge) || this.eliteDodges(enemy));
     // 見せつけ返し：構えている子を正面から叩こうとすると、手が止まる（combatCounter.js）
     const countered = !touched && !dodged && !splash && this.checkCounter(enemy);
-    const wall = damageTakenMul(this, enemy) * this.charmBurnMul(enemy) * (countered ? B.counter.damageMul : 1);   // エリート・鉄壁・守護・目に焼き付いた子など
+    const wall = damageTakenMul(this, enemy) * this.charmBurnMul(enemy) * (countered ? B.counter.damageMul : 1) * (w10?.mul ?? 1);   // エリート・鉄壁・守護・目に焼き付いた子など
     // 肉球ミトン：触れてしまっても、いくらかのダメージは入る（手袋や指絡めで触れたときは入らない）
     const touchHit = touched && !touchGear && weapon === 'fist' ? rel.touchDamage : 0;
     const dmg = dodged || (touched && !touchHit) ? 0 : Math.max(1, Math.round(power * this.eco.attackMul() * this.buffs.mult('damage') * wall * (this.heroGimmickAttackMul?.() ?? 1) * (touched ? touchHit : 1)));   // スキル「集中」「気合」
@@ -88,7 +91,7 @@ export const heroMethods = {
     this.fx({ type: 'sparks', delay: d + 0.05, x: b.x, y: b.y, color: '#fff0b8', count: weapon === 'fist' ? 10 : 6 });
     const td = weapon === 'bow' || weapon === 'staff' ? d + 0.24 : d + 0.06;
     if (touched) this.fx({ type: 'damage', delay: td, x: b.x, y: this.head(enemy).y, text: 'ふにっ♡', style: 'mp' });
-    else if (dodged) this.fx({ type: 'damage', delay: td, x: b.x, y: this.head(enemy).y, text: 'ひらり♡', style: 'heal' });
+    else if (dodged) this.fx({ type: 'damage', delay: td, x: b.x, y: this.head(enemy).y, text: pressed ? 'むにゅっ♡' : w10?.kawarimi ? '丸太♡' : 'ひらり♡', style: pressed ? 'mp' : 'heal' });
     else this.fx({ type: 'damage', delay: td, x: b.x, y: this.head(enemy).y, text: String(dmg), style: 'enemy' });
     if (!splash) {
       const se = { sword: 'slash', spear: 'slash', fist: 'thud', bow: 'bowShot', staff: 'staffShot' }[weapon] ?? 'slash';
@@ -111,7 +114,8 @@ export const heroMethods = {
     }
     if (!touched && !dodged) this.eliteThorns(enemy, d);   // エリートの甘い棘
     if (touched) this.touchCheck(enemy, d, touchGear, true);
-    if (enemy.hp <= 0) this.killEnemy(enemy, d + 0.1);
+    this.w10AfterHeroAttack?.(enemy, { touched, dmg, mod: w10 });   // 罪・拍ずれ・変わり身・押しつけ
+    if (enemy.hp <= 0 && this.exp.units.includes(enemy)) this.killEnemy(enemy, d + 0.1);
     else if (countered) this.counterShowOff(enemy, d + 0.1);
     return { dmg, touched, dodged };
   },
@@ -129,6 +133,7 @@ export const heroMethods = {
 
   /** 敵を n マス押す（壁やほかの子で止まる） */
   pushEnemy(u, dx, dy, n) {
+    if (ENEMIES_BY_ID[u?.speciesId]?.heavyHip) return 0;   // お尻がずっしり重い子は、押し返せない
     let moved = 0;
     for (let i = 0; i < n; i++) {
       const nx = u.tx + dx;
@@ -190,6 +195,8 @@ export const heroMethods = {
 
   /** 攻撃できないなら、その理由（杖の MP など）。できるなら null */
   attackBlocked() {
+    const sealed = this.w10AttackBlocked?.();   // 点穴：攻撃
+    if (sealed) return sealed;
     if (this.heroWeaponId() === 'staff' && this.hs.mp < staffMpCost(this.save, this.B)) return '杖で撃つ MP が足りない';
     return null;
   },
@@ -198,7 +205,7 @@ export const heroMethods = {
   rollTouch(enemy) {
     const { B, p } = this;
     const attr = this.attrOf(enemy.speciesId);
-    const chance = Math.max(0, B.weapons.fist.touchChance + touchChanceAddFor(enemy.speciesId, attr, B, p) + perkAdd(p, enemy.speciesId, 'touchTrap') + touchChanceAdd(this.save, B));
+    const chance = Math.max(0, B.weapons.fist.touchChance + touchChanceAddFor(enemy.speciesId, attr, B, p) + perkAdd(p, enemy.speciesId, 'touchTrap') + touchChanceAdd(this.save, B) + (this.synergyTouchAdd?.(enemy) ?? 0));   // 相乗効果：柔らかさ自慢
     return Math.random() < chance;
   },
 
@@ -207,7 +214,7 @@ export const heroMethods = {
     if (!enemy || this.heroWeaponId() !== 'fist') return null;
     const { B, p } = this;
     const attr = this.attrOf(enemy.speciesId);
-    return fistTouchRate(this.save, B, touchChanceAddFor(enemy.speciesId, attr, B, p) + perkAdd(p, enemy.speciesId, 'touchTrap'));
+    return fistTouchRate(this.save, B, touchChanceAddFor(enemy.speciesId, attr, B, p) + perkAdd(p, enemy.speciesId, 'touchTrap') + (this.synergyTouchAdd?.(enemy) ?? 0));
   },
 
   // 向いている方向へ攻撃（武器ごとの届き方）。当たった数と、連撃が起きたかを返す

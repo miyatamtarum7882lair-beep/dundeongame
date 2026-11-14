@@ -248,6 +248,9 @@ export const densityMethods = {
     // 鼓動：だんだん早く・強く
     const beats = 6;
     for (let i = 0; i < beats; i++) this.emit('se', { id: 'lowMpHeartbeat', delay: sec * (1 - Math.pow(1 - i / beats, 1.6)), gain: 0.55 + 0.1 * i });
+    // 吸い上げのうねりが、だんだん近づいてくる
+    for (let i = 0; i < 3; i++) this.emit('se', { id: 'suctionSwell', delay: sec * (0.25 + 0.25 * i), gain: 0.5 + 0.25 * i, layered: true });
+    this.fx({ type: 'speedLines', delay: sec * 0.6, color: '#ffd6ec', count: 40, alpha: 0.35, x: hb.x, y: hy, life: sec * 0.5 });
     // 技のシーン（一枚絵）では、台詞と光はシーンの画面が出す。マップの上には重ねない
     if (unit && this.exp.units.includes(unit) && !this.solo) {
       this.speak(unit, line);
@@ -284,7 +287,10 @@ export const densityMethods = {
         const k = (i + 1) / n;
         this.emit('drainPulse', { strength: 0.5 + 0.4 * k });
         this.emit('se', { id: 'bindSuck', gain: 0.6 + 0.4 * k });
+        this.emit('se', { id: 'drainGulp', gain: 0.7 + 0.4 * k });   // ごくっ
         this.emit('se', { id: 'lowMpHeartbeat', gain: 0.8 + 0.3 * k });
+        this.fx({ type: 'shake', power: 0.6 + 0.8 * k });
+        this.fx({ type: 'wash', color: '#ff2d86', alpha: 0.1 + 0.12 * k, mode: 'edge', life: 0.4, inSec: 0.03 });
         const hero = this.exp.hero;
         const hb = this.body(hero);
         if (unit && this.exp.units.includes(unit) && !this.solo) {
@@ -324,6 +330,23 @@ export const densityMethods = {
     if (!this.solo) this.fx({ type: 'callout', x: hb.x, y: hy - 120, text: '濃いの、ぜんぶ……♡', color: '#ff2d86', size: 40, wobble: 0.12, life: 1.8 });
     this.fx({ type: 'burst', x: hb.x, y: hy, shapes: ['heart', 'heart', 'heartLine', 'dot'], colors: ['#ff2d86', '#b85cff', '#ffd6ec'], count: 60, speed: [160, 420], size: [7, 15], life: 1.3, gravity: 60, glow: true });
     this.emit('se', { id: 'expDrained', gain: 1.4 });
+    this.emit('se', { id: 'megaDrain', gain: 1.2 });   // 大量に吸われる：ごくっ、ごくっ……と飲み下されて、甘く沈む
+    // 大量に吸われる見た目：画面が大きく揺れて白く光り、主人公から全員へ、光とハートの奔流
+    this.fx({ type: 'shake', power: 3 });
+    this.later(0.5, () => this.fx({ type: 'shake', power: 2.2 }));
+    this.later(1.0, () => this.fx({ type: 'shake', power: 1.6 }));
+    this.fx({ type: 'flash', color: '#ffffff', alpha: 0.55, life: 0.35 });
+    this.fx({ type: 'speedLines', color: '#ff9fd0', count: 70, alpha: 0.6, x: hb.x, y: hy, life: 1.2 });
+    this.fx({ type: 'ring', x: hb.x, y: hy, r: 260, color: '#ff2d86', width: 10, alpha: 0.8, life: 0.9 });
+    this.fx({ type: 'ring', delay: 0.25, x: hb.x, y: hy, r: 380, color: '#b85cff', width: 8, alpha: 0.6, life: 1.1 });
+    for (const [bi, { unit }] of binders.entries()) {
+      if (!unit || !this.exp.units.includes(unit)) continue;
+      const eb = this.body(unit);
+      for (let w = 0; w < 4; w++) {
+        this.fx({ type: 'flow', delay: 0.05 + 0.28 * w + 0.06 * bi, from: { x: hb.x, y: hy + 10 }, to: { x: eb.x, y: this.head(unit).y + 20 }, shapes: ['heart', 'heartLine', 'dot', 'star'], colors: ['#ff2d86', '#ffd6ec', '#b85cff', this.theme(unit).main], count: 26, size: [5, 12], life: 0.7, spread: 30, arc: 50, glow: true });
+      }
+      this.fx({ type: 'burst', delay: 1.2, x: eb.x, y: this.head(unit).y, shapes: ['heart', 'star'], colors: [this.theme(unit).main, '#ffffff'], count: 30, speed: [80, 260], size: [6, 12], life: 1.0, glow: true });
+    }
     // 射精音を 2 回：搾り出される、どくん、どくん
     const gap = this.B.expDensity.finalCumGapSec ?? 0.55;
     this.emit('se', { id: 'climaxLevelDown', exact: true });

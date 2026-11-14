@@ -400,5 +400,28 @@ export const FINISHER_SIGNATURES = {
     motif: 'obsess', label: '双子のステレオ囁き', hits: 6, spread: 2.4, se: 'whisperPosho',
     texts: ['（ささ）ぽしょ', '（やき）ぽしょ♡', '（ささ）右から', '（やき）左から♡'],
     finish: '（ささ）もう、わたしたちの声しか（やき）……聞こえないね♡', shapes: ['lips', 'heart', 'bubble'], colors: ['#ff8fc8', '#2a5a6a', W]
-  }
+  },
+  // 強敵・第6弾
+  shackleAne: {motif: 'capture', label: '鎖の双子・つながれた天国', hits: 5, spread: 2.2, se: 'lockClick', glyph: 'chain', texts: ['じゃらっ♡', 'つかまえた', 'きゅっ', 'もう逃げられない'], finish: 'つながれたまま、ずっと二人のもの♡', shapes: ['chain', 'heart', 'star'], colors: ['#c9a6ff', '#ff6fae', '#ffffff']},
+  leashImo: {motif: 'capture', label: 'おさんぽリード・ずっと', hits: 5, spread: 2, se: 'lockClick', glyph: 'chain', texts: ['くいっ♡', 'こっちこっち', 'いい子♡', 'わんわん？'], finish: 'もう、首輪はずさないからね～♡', shapes: ['chain', 'heart', 'ribbon'], colors: ['#ff8fc8', '#c9a6ff', '#ffffff']},
+  peachHorn: {motif: 'hug', label: '左右からぎゅっ・ハート合わせ', hits: 6, spread: 2.4, se: 'pafuBounce', glyph: 'heart', texts: ['右から♡', '左から♡', 'ぎゅ～っ', 'ぱふっ♡'], finish: '二人でひとつ……あなたも、ひとつにしてあげた♡', shapes: ['heart', 'bubble', 'star'], colors: ['#ff6f9a', '#9a7fff', '#ffffff']},
+  violetHorn: {motif: 'pamper', label: 'すみれ色のとどめ', hits: 5, spread: 2.2, se: 'pamperHum', glyph: 'heart', texts: ['……なでなで', '……むにゅ', '……ふふ', '……おやすみ'], finish: '……すみれ色に、染まっちゃったね', shapes: ['petal', 'heart', 'bubble'], colors: ['#9a7fff', '#ff6f9a', '#ffffff']},
+  tasteAo: {motif: 'lick', label: '……ぜんぶ、あじみ', hits: 5, spread: 2, se: 'tasteLick', texts: ['……ぺろ', '……あじみ', '……しるし', '……あまい'], finish: '……おいしかった', shapes: ['lips', 'dot', 'heart'], colors: ['#7fc8ff', '#ff6fa8', '#ffffff']},
+  tasteKii: {motif: 'bite', label: '美食の双子・フルコース', hits: 7, spread: 2.4, se: 'deepDrainKiss', texts: ['いただきまーす♡', 'おかわり！', 'もぐもぐ♡', 'デザート♡', 'まだまだ！'], finish: '完食～♡ また味見させてね', shapes: ['lips', 'heart', 'star'], colors: ['#ffc46b', '#ff6fa8', '#ffffff']},
+  streamerGal: {motif: 'selfie', label: 'バズり確定・神回', hits: 6, spread: 2.4, se: 'idolSparkle', glyph: 'eye', texts: ['はい、ドアップ♡', 'コメ欄やば', 'スパチャ♡', '神回！'], finish: 'バズり確定～♡ 切り抜き、いっぱい作られちゃうね', shapes: ['star', 'heart', 'dot'], colors: ['#ff7ac8', '#ffffff', '#1e1e24']},
+  kunoichi: {motif: 'trick', label: 'くノ一秘伝・桃色吸精', hits: 6, spread: 2.4, se: 'missWhoosh', glyph: 'talisman', texts: ['にんっ♡', 'うしろだよ', '影縫い', 'むぎゅっ'], finish: '任務完了♡ ……あなたの経験値、里に持って帰るね', shapes: ['star', 'lips', 'heart'], colors: ['#ff9f6b', '#ff4f6e', '#ffffff']},
+  casinoBunny: {motif: 'crush', label: 'オールイン・ヒッププレス', hits: 5, spread: 2.6, se: 'dokkan', glyph: 'coin', texts: ['ずしっ♡', 'ベット', '大当たり', 'まだどきませんわ'], finish: '配当は、あなたの全部。……ごちそうさま', shapes: ['star', 'heart', 'dot'], colors: ['#3fd6c9', '#ff7ac0', '#ffffff']},
+  whimCat: {motif: 'hug', label: 'ねこの抱っこ天国', hits: 6, spread: 2.6, se: 'pafuBounce', glyph: 'paw', texts: ['むにゅうっ♡', 'とりかえしたい？', 'ぎゅーっ', 'にゃは♡'], finish: 'もう返してあげなーい。かわりに、あたしの胸あげる♡', shapes: ['paw', 'heart', 'bubble'], colors: ['#ffcf6b', '#ff7ac0', '#ffffff']},
+  secretaryBunny: {motif: 'seal', label: '定時後のご奉仕', hits: 5, spread: 2.2, se: 'countBell', glyph: 'bell', texts: ['確認いたします', '残業です', '処理いたします', '……完了'], finish: '本日の業務、完了。あなたの経験値は、こちらで処理いたします', shapes: ['star', 'heart', 'dot'], colors: ['#6b8fff', '#3fd6e0', '#ffffff']},
+  maskDJ: {motif: 'song', label: 'アンコール・ドロップ', hits: 6, spread: 2.4, se: 'musicBox', texts: ['……♪', 'ドンッ', '……♪', 'ドロップ♡'], finish: '……♪ フロア、満員', shapes: ['note', 'heart', 'star'], colors: ['#ffe14f', '#3fd6c9', '#ffffff']},
+  bunChina: {motif: 'squeeze', label: '百穴同時・極楽', hits: 6, spread: 2.4, se: 'chinaGong', texts: ['ハイヤッ', 'ここのツボ', '効くネ？', '極楽ヨ♡'], finish: 'アイヤ、もう全身、気持ちいいツボになっちゃったネ', shapes: ['star', 'heart', 'dot'], colors: ['#ff6f8f', '#e8c36a', '#ffffff']},
+  foxMiko: {motif: 'crush', label: '狐の嫁入り', hits: 5, spread: 2.6, se: 'foxHipAttack', glyph: 'fox', texts: ['ずっしり', 'お供えじゃ', 'こん♡', 'まだ乗っておるぞえ'], finish: 'これで夫婦じゃ。……もう、帰り道は無いぞえ', shapes: ['fluff', 'heart', 'star'], colors: ['#ff7a9a', '#e8c36a', '#ffffff']},
+  clingyDevil: {motif: 'hug', label: 'ぜったい離さない', hits: 6, spread: 2.6, se: 'muchiPress', glyph: 'heart', texts: ['ぴったり♡', 'むにゅうっ', 'はなさない', 'ずーっと'], finish: 'ね？ 離れられなくなったでしょ♡', shapes: ['heart', 'bubble', 'star'], colors: ['#ff8fb8', '#c0104a', '#ffffff']},
+  poleBunny: {motif: 'sway', label: 'ポールダンス・フィナーレ', hits: 5, spread: 2.6, se: 'hipBounce', texts: ['くるっ', 'ずしっ♡', '見てて', 'フィナーレ'], finish: 'ずっと見てたね♡ ……お代は、全部', shapes: ['star', 'heart', 'dot'], colors: ['#ffffff', '#ff6fae', '#3a3a48']},
+  sheerFairy: {motif: 'shine', label: '妖精のゆりかご', hits: 5, spread: 2.4, se: 'dreamFloat', glyph: 'moon', texts: ['ふわぁ', 'きらきら', 'ふわり', 'ねんね'], finish: 'ふわふわ……もう、地面に戻れないね', shapes: ['star', 'heart', 'dot'], colors: ['#e6c8ff', '#9fe3ff', '#ffffff']},
+  fallenTutor: {motif: 'crush', label: '個人授業', hits: 5, spread: 2.6, se: 'wallPress', glyph: 'cross', texts: ['はい、ここ', 'ずしっ♡', '居残りね', 'よくできました'], finish: 'はい、よくできました♡ ……明日も、居残りね', shapes: ['heart', 'star', 'dot'], colors: ['#ff6fae', '#4a4a5a', '#ffffff']},
+  maskedNun: {motif: 'holy', label: '黒い告解室', hits: 5, spread: 2.6, se: 'repentToll', glyph: 'cross', texts: ['罪をひとつ', 'ずっしり', '懺悔を', '赦しは無い'], finish: '赦しは、ありません。……罪は、ずっと残るの', shapes: ['star', 'heart', 'dot'], colors: ['#e8c36a', '#c0204a', '#ffffff']},
+  barBunny: {motif: 'crush', label: '閉店後のお会計', hits: 5, spread: 2.6, se: 'dokkan', glyph: 'coin', texts: ['ずしっ', 'ツケよ', 'お会計', 'まいど'], finish: 'まいど。……またツケで飲みにいらっしゃい', shapes: ['star', 'heart', 'dot'], colors: ['#c08b5a', '#a35cff', '#ffffff']},
+  nappingMaid: {motif: 'pamper', label: '永遠のお昼寝', hits: 5, spread: 2.6, se: 'harpLullaby', glyph: 'moon', texts: ['ねんねん', 'ずしっ……', 'おやすみ', 'まだ眠って'], finish: 'ずっと、わたくしの下で、お眠りくださいませ', shapes: ['note', 'heart', 'star'], colors: ['#c9c9e8', '#ff8fc8', '#ffffff']},
+  headMaid: {motif: 'service', label: 'メイド長のフルサービス', hits: 6, spread: 2.6, se: 'maidBell', glyph: 'crown', texts: ['お座りなさい', 'ずしっ', '総員', 'お受け取りを'], finish: 'ご満足いただけましたね。……では、お代を', shapes: ['star', 'heart', 'dot'], colors: ['#e0304f', '#e8c36a', '#ffffff']}
 };

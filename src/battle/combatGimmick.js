@@ -93,6 +93,7 @@ export const gimmickMethods = {
           if (this.hazards().filter((h) => h.kind === 'missile').length >= this.B.gimmick.missile.max) return true;
           break;
         default:
+          if (this.w10SetupBlocked?.(e, s)) return true;   // 強敵・第6弾
           break;
       }
     }
@@ -144,7 +145,7 @@ export const gimmickMethods = {
         e.shield = { mul: s.mul, until: this.exp.turnCount + s.turns };
         const b = this.body(e);
         this.fx({ type: 'ring', x: b.x, y: b.y - 20, r: 64, color: this.theme(e).main, width: 6, alpha: 0.85, life: 0.9 });
-        this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 46, text: `${s.label ?? '守り'}（受けるダメージ ×${s.mul}）`, color: this.theme(e).main, size: 18, life: 1.6 });
+        this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 46, text: `${s.label ?? '守り'}（HP ×${(1 / s.mul).toFixed(1)}）`, color: this.theme(e).main, size: 18, life: 1.6 });
         return true;
       }
       case 'sealRelic': {
@@ -158,7 +159,7 @@ export const gimmickMethods = {
         return true;
       case 'hop': return this.hopWithImages(e, s) > 0;
       default:
-        return false;
+        return this.w10Setup?.(e, s, skillId) ?? false;   // 強敵・第6弾（combatWave10.js）
     }
   },
 
@@ -202,7 +203,7 @@ export const gimmickMethods = {
     for (const [i, t] of tiles.entries()) {
       const old = list.findIndex((b) => b.x === t.x && b.y === t.y);
       if (old >= 0) list.splice(old, 1);
-      list.push({ x: t.x, y: t.y, turns: s.turns, hp: s.hp ?? 1, maxHp: s.hp ?? 1, owner: e.id, color: th.main, sub: th.glow, label: s.label ?? '', heartCage: Boolean(s.heartCage), untilOwnerDies: Boolean(s.untilOwnerDies) });
+      list.push({ x: t.x, y: t.y, turns: s.turns, hp: s.hp ?? 1, maxHp: s.hp ?? 1, owner: e.id, color: th.main, sub: th.glow, label: s.label ?? '', heartCage: Boolean(s.heartCage), untilOwnerDies: Boolean(s.untilOwnerDies || s.chain), chain: Boolean(s.chain) });
       const p = this.body({ tx: t.x, ty: t.y });
       this.fx({ type: 'glyph', delay: 0.04 * i, x: p.x, y: p.y + 42, style: 'heart', color: th.main, sub: th.glow, r: 28, life: 0.7 });
     }
@@ -279,6 +280,8 @@ export const gimmickMethods = {
     if (!b) return false;
     b.hp -= 1;
     const p = this.body({ tx: x, ty: y });
+    // 手錠の鎖：ぶつかると、締めつけられる（強敵・第6弾）
+    if (b.chain) this.gimmickDrain(this.exp.units.find((u) => u.id === b.owner && u.kind === 'enemy') ?? null, this.B.wave10.chain.mpRate, 'foot', '手錠の鎖');
     this.emit('anim', { unit: this.exp.hero, tag: 'attack_side' });
     this.emit('se', { id: 'thud', tx: x, ty: y });
     this.fx({ type: 'impact', x: p.x, y: p.y - 10, size: 40, color: b.color });
@@ -476,9 +479,10 @@ export const gimmickMethods = {
     const owner = this.exp.units.find((u) => u.id === t.owner && u.kind === 'enemy') ?? null;
     const hero = this.exp.hero;
     const hb = this.body(hero);
-    this.emit('se', { id: 'trapSpring', tx: hero.tx, ty: hero.ty });
+    this.emit('se', { id: t.trap === 'bed' ? 'harpLullaby' : 'trapSpring', tx: hero.tx, ty: hero.ty });
     this.fx({ type: 'glyph', x: hb.x, y: hb.y + 42, style: t.trap === 'claw' ? 'star' : 'heart', color: t.color, sub: '#ffffff', r: 56, life: 0.8, spin: 4 });
-    const text = t.trap === 'claw' ? 'なでなで……♡（爪痕を踏んだ）' : 'ご奉仕陣、発動♡';
+    const text = t.trap === 'claw' ? 'なでなで……♡（爪痕を踏んだ）' : t.trap === 'bed' ? 'ふかふか……（ベッドに倒れこんだ）' : 'ご奉仕陣、発動♡';
+    if (t.trap === 'bed') this.w10AddDrowsy?.(this.B.wave10.drowsy.bed, owner);
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 40, text, color: t.color, size: 24, wobble: 0.1 });
     this.emit('anim', { unit: hero, tag: 'hit' });
     this.emit('log', 'gimmickTrapSprung', { label: t.label });
@@ -623,6 +627,8 @@ export const gimmickMethods = {
       this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: this.head(this.exp.hero).y - 96, text: '両耳から――ステレオ囁き♡', color: this.theme(e).main, size: 24, wobble: 0.08, life: 1.6 });
       this.handleEvents(this.conditions.addStatus('gazeLocked', 2), e, null);
     }
+    mul *= this.w10PowerMul?.(e, def, flags) ?? 1;
+    mul *= this.synergyPowerMul?.(e, def, flags) ?? 1;   // 敵どうしの相乗効果：昂ぶり・挟み撃ち・仇討ち   // 強敵・第6弾：尻の重み・急かし・バズり・罪・味見の印
     return mul;
   },
 
@@ -644,7 +650,7 @@ export const gimmickMethods = {
     return this.barriers().some((b) => b.heartCage && chebyshev(b.x, b.y, hero.tx, hero.ty) <= 1) ? this.B.gimmick.heartCageAttackMul : 1;
   },
 
-  /** 敵の受けるダメージの倍率（守り）。combatElite.damageTakenMul から */
+  /** 守りの硬さ（HP の倍率の逆数）。combatElite.toughMulOf から */
   gimmickShieldMul(u) {
     return u?.shield && u.shield.until >= this.exp.turnCount ? u.shield.mul : 1;
   },
@@ -653,6 +659,8 @@ export const gimmickMethods = {
   gimmickAfterHit(pl) {
     const { e, def } = pl;
     if (def?.landAfter && this.exp.units.includes(e)) this.pullToward(e, true);
+    this.w10AfterHit?.(pl);   // 強敵・第6弾
+    this.synergyAfterHit?.(pl);   // 相乗効果：癖の上塗り・味比べ
   },
 
   /** 分身にダメージ：どんな一撃でも消える（onEnemyDamaged から） */
@@ -665,6 +673,8 @@ export const gimmickMethods = {
     for (const d of this.decoysOf(enemy)) this.decoyKilled(d, 0.2);
     this.exp.barriers = this.barriers().filter((b) => !(b.owner === enemy.id && b.untilOwnerDies));
     this.exp.hazards = this.hazards().filter((h) => !(h.owner === enemy.id && (h.follow || h.kind === 'zone')));
+    this.w10OnKill?.(enemy);   // 強敵・第6弾：奪われた武器・賭け・双子
+    this.synergyOnKill?.(enemy);   // 相乗効果：仇討ち・支えあい
     const sib = this.twinOf(enemy);
     if (sib && ENEMIES_BY_ID[enemy.speciesId]?.twin) {
       const G = this.B.gimmick;
@@ -697,6 +707,7 @@ export const gimmickMethods = {
     e.twinId = sib.id;
     sib.twinId = e.id;
     sib.lured = e.lured;
+    sib.pairSpawned = true;   // 自動で出た片割れ（階の敵の数をそろえるとき、最後に帰せる）
     return sib;
   },
 
@@ -786,6 +797,8 @@ export const gimmickMethods = {
       this.silenceTurns -= 1;
       if (this.silenceTurns === 0) this.emit('log', 'silenceEnd', {});
     }
+    this.w10Turn?.();   // 強敵・第6弾
+    this.synergyTurn?.();   // 敵どうしの相乗効果
     this.exp.refresh?.();
   },
 
@@ -810,6 +823,10 @@ export const gimmickMethods = {
           this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: '膝が、勝手に……', color: z.color, size: 20 });
         }
         this.gimmickDrain(owner, Z.domain.mpRate, z.attr, z.label);
+        break;
+      case 'spot':
+        this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: 'スポットライトの中……目が、離せない', color: z.color, size: 18 });
+        this.gimmickDrain(owner, this.B.wave10.zone.spot.mpRate, z.attr ?? 'hip', z.label);
         break;
       case 'heavy':
         if (owner && chebyshev(owner.tx, owner.ty, hero.tx, hero.ty) <= 1) {

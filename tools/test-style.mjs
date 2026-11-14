@@ -5,7 +5,7 @@ import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { STYLE_OF, ENEMY_STYLES, styleOf } from '../src/data/enemyStyles.js';
-import { damageTakenMul } from '../src/battle/combatElite.js';
+import { toughMulOf as damageTakenMul } from '../src/battle/combatElite.js';   // 硬さ（いまは HP に置き換わる）
 import { chebyshev } from '../src/dungeon/gridMath.js';
 import { climaxDurationSec } from '../src/battle/climaxController.js';
 

@@ -364,7 +364,30 @@ export const CONDITIONS = {
   peachMist: { name: '桃色の霧酔い', source: 'momoImp', color: '#ff8fc0', onsetStatus: 'cornered', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: '霧の外で戦う。隣に立ち続けない' },
   smirkMock: { name: 'ざこ認定', source: 'smirkSuccubus', color: '#ff4fa3', onsetStatus: 'fretful', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: '背中を見せない。影の分身はひと叩きで消える' },
   shushSecret: { name: 'ないしょの約束', source: 'shushCat', color: '#ffb84a', onsetStatus: 'unfocused', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: 'しーっの間は、離れて様子を見る' },
-  twinWhisper: { name: '双子の囁き癖', source: 'whisperTwins', color: '#ff8fc8', onsetStatus: 'gazeLocked', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: '左右から挟ませない。片方を倒したら、すぐもう片方も' }
+  twinWhisper: { name: '双子の囁き癖', source: 'whisperTwins', color: '#ff8fc8', onsetStatus: 'gazeLocked', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: '左右から挟ませない。片方を倒したら、すぐもう片方も' },
+  // ---- 強敵・第6弾 ----
+  chainBound: { name: '鎖の跡', source: 'shackleAne', color: '#c9a6ff', onsetStatus: 'cornered', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: '鎖を張らせない。どちらかを先に倒す' },
+  leashWalk: { name: 'おさんぽ癖', source: 'leashImo', color: '#ff8fc8', onsetStatus: 'flustered', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: 'リードの間は、りーどのそばで戦う' },
+  mirrorHeart: { name: '写し身の鼓動', source: 'peachHorn', color: '#ff6f9a', onsetStatus: 'cornered', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: '挟まれない。体力は二人で 1 本' },
+  violetLaze: { name: 'すみれ色のけだるさ', source: 'violetHorn', color: '#9a7fff', onsetStatus: 'slowed', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: '離して回復させない。片方に張り付く' },
+  tasteMarked: { name: '味見の印', source: 'tasteAo', color: '#7fc8ff', onsetStatus: 'gazeLocked', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: 'あおを先に倒して、印を増やさない' },
+  secondPlate: { name: 'おかわり癖', source: 'tasteKii', color: '#ffc46b', onsetStatus: 'limp', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: '印が多いときは、きいから離れる' },
+  liveViewer: { name: '配信の常連', source: 'streamerGal', color: '#ff7ac8', onsetStatus: 'gazeLocked', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: '物陰で、いいねを止める' },
+  ninjaShadow: { name: '影の印', source: 'kunoichi', color: '#ff9f6b', onsetStatus: 'weakened', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: '変わり身のあとは、背後に気をつける' },
+  gamblerDebt: { name: '賭けの借り', source: 'casinoBunny', color: '#3fd6c9', onsetStatus: 'offBalance', onsetTurns: 3, boost: { drain: 0.12, escape: 0.06 }, hint: '賭けを持ちかけられたら、5 ターンで倒しきる' },
+  catStolen: { name: 'ねこの押しつけ癖', source: 'whimCat', color: '#ffcf6b', onsetStatus: 'flustered', onsetTurns: 3, boost: { drain: 0.12, escape: 0.05 }, hint: '武器を取られたら、無理に叩かず、まわりから片づける' },
+  overtimeSlave: { name: '残業癖', source: 'secretaryBunny', color: '#6b8fff', onsetStatus: 'obedient', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: '秘書バニーを先に倒して、残業を止める' },
+  beatSync: { name: 'ビートの同調', source: 'maskDJ', color: '#ffe14f', onsetStatus: 'cowed', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: 'ドロップの拍の前に、DJ を叩いて拍をずらす' },
+  pressurePoints: { name: 'ツボの開き', source: 'bunChina', color: '#ff6f8f', onsetStatus: 'weakened', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: '封じられていない行動で立て直す' },
+  foxBewitched: { name: '狐の化かされ癖', source: 'foxMiko', color: '#ff7a9a', onsetStatus: 'offBalance', onsetTurns: 3, boost: { drain: 0.12, escape: 0.06 }, hint: 'にせの階段に乗らない。お尻の下から早く出る' },
+  clingWarm: { name: '密着のぬくもり', source: 'clingyDevil', color: '#ff8fb8', onsetStatus: 'cornered', onsetTurns: 3, boost: { drain: 0.12, escape: 0.05 }, hint: '拳で引きはがす。剣や弓では半分しか効かない' },
+  poleGaze: { name: 'ステージの残像', source: 'poleBunny', color: '#ff6fae', onsetStatus: 'gazeLocked', onsetTurns: 3, boost: { drain: 0.12, escape: 0.06 }, hint: '近くでは、彼女に背を向けて移動する' },
+  fairyFloat: { name: 'ふわふわ癖', source: 'sheerFairy', color: '#e6c8ff', onsetStatus: 'slowed', onsetTurns: 3, boost: { drain: 0.1, escape: 0.05 }, hint: '離れたところから叩く' },
+  tutorLesson: { name: '補習の常連', source: 'fallenTutor', color: '#ff6fae', onsetStatus: 'obedient', onsetTurns: 3, boost: { drain: 0.12, escape: 0.06 }, hint: '抜き打ちテストは落ち着いて答える' },
+  nunSin: { name: '罪の重み', source: 'maskedNun', color: '#e8c36a', onsetStatus: 'corrupted', onsetTurns: 3, boost: { drain: 0.14, escape: 0.06 }, hint: '触れない・誘いに乗らない。罪を増やさない' },
+  barTab: { name: 'ツケの重み', source: 'barBunny', color: '#c08b5a', onsetStatus: 'offBalance', onsetTurns: 3, boost: { drain: 0.12, escape: 0.06 }, hint: '見られている間はツケがたまる。早めに倒す' },
+  napDrowsy: { name: 'お昼寝癖', source: 'nappingMaid', color: '#c9c9e8', onsetStatus: 'slowed', onsetTurns: 3, boost: { drain: 0.12, escape: 0.06 }, hint: 'ベッドを踏まない。眠気が満ちる前に離れる' },
+  maidCommand: { name: 'メイド長への服従', source: 'headMaid', color: '#e0304f', onsetStatus: 'obedient', onsetTurns: 3, boost: { drain: 0.12, escape: 0.06 }, hint: 'メイド長を先に倒して、指揮を止める' }
 };
 
 export const STATUSES = {
@@ -430,7 +453,12 @@ export const STATUSES = {
   oshi: { name: '推し', color: '#5a4fd0', mult: { evade: 0.6, drainTaken: 1.1 } },
   preyMarked: { name: '獲物の印', color: '#c0207a', mult: { evade: 0.7, escapeNeed: 1.2 } },
   // 強敵・第5弾：ニヤけ顔の淫魔の「背後の結界」。装飾品の効き目が止まる（battle/heroBonus.js の relicEff）
-  relicSealed: { name: '装飾品の封印', color: '#c9a6ff', mult: {} }
+  relicSealed: { name: '装飾品の封印', color: '#c9a6ff', mult: {} },
+  // 強敵・第6弾（battle/combatWave10.js）
+  leashed: { name: 'おさんぽリード', color: '#ff8fc8', mult: { escapeNeed: 1.1 } },          // りーどから 2 マスより遠くへ行けない
+  shadowSewn: { name: '影縫い', color: '#ff9f6b', mult: { evade: 0.7 }, graceTurns: 2 },       // 歩けない（攻撃はできる）
+  fairyDust: { name: '妖精の粉', color: '#e6c8ff', mult: { evade: 0.85 } },                   // 歩くと、横へ流されることがある
+  pointSealed: { name: '点穴', color: '#ff6f8f', mult: {} }                                   // 攻撃・移動・道具のどれかを封じられている
 };
 
 export const PERMANENT_STAGE_NAMES = ['', 'I', 'II', 'III', 'IV', 'V'];
@@ -515,7 +543,29 @@ export const STAGE5_NAMES = {
   peachMist: 'インプの胸の中の住人',
   smirkMock: '公認ざこさん',
   shushSecret: '沈黙の共犯者',
-  twinWhisper: '双子の囁き専用の耳'
+  twinWhisper: '双子の囁き専用の耳',
+  chainBound: '鎖の双子の飼い犬',
+  leashWalk: '永遠のおさんぽ係',
+  mirrorHeart: '写し身の間のクッション',
+  violetLaze: 'すみれ色の抱き枕',
+  tasteMarked: '味見の常連食材',
+  secondPlate: '双子の食べ放題',
+  liveViewer: '公開搾りの常連ゲスト',
+  ninjaShadow: 'くノ一の里の捕虜',
+  gamblerDebt: '負け越しの座布団',
+  catStolen: 'ねこの胸の住人',
+  overtimeSlave: '無期限残業の社員',
+  beatSync: 'フロアの踊り子',
+  pressurePoints: '全身ツボの人形',
+  foxBewitched: '狐の婿',
+  clingWarm: 'ぴったりの抱き枕',
+  poleGaze: '最前列の常連客',
+  fairyFloat: '妖精の国の住人',
+  tutorLesson: '永久居残りの生徒',
+  nunSin: '罪深い子羊',
+  barTab: 'ツケだらけの常連',
+  napDrowsy: '永遠のお昼寝係',
+  maidCommand: 'メイド長の椅子'
 };
 
 // 永続段階 V の効果（虜の刻印）。数値は balance.js の conditioning.stage5
