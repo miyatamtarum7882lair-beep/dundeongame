@@ -3245,7 +3245,7 @@ function render() {
   drawToutMarks(gHires);
   flashbackFx.drawArt(gHires);
   drainFx.drawEdge(gHires);
-  drawEnemyLabels(gHires, dungeonView, save.persistent, B, clock.time, (u) => combat.hitsToKill(u));
+  drawEnemyLabels(gHires, dungeonView, save.persistent, B, clock.time, (u) => combat.hitsToKill(u), (u) => combat.touchRateFor(u));
   drawAdventurerLabels(gHires, dungeonView, B, clock.time);
   // 永続デバフの欄は、見せつけ・こすり合わせ・一枚絵より後ろ（それらを隠さない）
   {

@@ -9,7 +9,7 @@ import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 import { perkMul, perkAdd } from './enemyPerks.js';
 import { damageTakenMul } from './combatElite.js';
 import { thiefReturn } from './enemyTraits.js';
-import { comboRateFor, comboMaxFor, touchChanceAdd, killHealRate, heroWeapon, attackPower, weaponRange, staffMpCost, staffSplashMul, spearFar, relicEff } from './heroBonus.js';
+import { comboRateFor, comboMaxFor, touchChanceAdd, killHealRate, heroWeapon, attackPower, weaponRange, staffMpCost, staffSplashMul, spearFar, relicEff, fistTouchRate } from './heroBonus.js';
 import { TOUCH_GEAR_LINES, attackTag } from './combatShared.js';
 import { canStep, chebyshev } from '../dungeon/gridMath.js';
 import { hasAbility } from './combatAdventurer.js';
@@ -62,7 +62,9 @@ export const heroMethods = {
     // 見せつけ返し：構えている子を正面から叩こうとすると、手が止まる（combatCounter.js）
     const countered = !touched && !dodged && !splash && this.checkCounter(enemy);
     const wall = damageTakenMul(this, enemy) * this.charmBurnMul(enemy) * (countered ? B.counter.damageMul : 1);   // エリート・鉄壁・守護・目に焼き付いた子など
-    const dmg = touched || dodged ? 0 : Math.max(1, Math.round(power * this.eco.attackMul() * this.buffs.mult('damage') * wall * (this.heroGimmickAttackMul?.() ?? 1)));   // スキル「集中」「気合」
+    // 肉球ミトン：触れてしまっても、いくらかのダメージは入る（手袋や指絡めで触れたときは入らない）
+    const touchHit = touched && !touchGear && weapon === 'fist' ? rel.touchDamage : 0;
+    const dmg = dodged || (touched && !touchHit) ? 0 : Math.max(1, Math.round(power * this.eco.attackMul() * this.buffs.mult('damage') * wall * (this.heroGimmickAttackMul?.() ?? 1) * (touched ? touchHit : 1)));   // スキル「集中」「気合」
     enemy.hp = Math.max(0, enemy.hp - dmg);
     this.onEnemyDamaged(enemy, dmg);   // 溜め・呼ぶ・おめかしは、崩れる
     this.bonds.interrupt(enemy);
@@ -200,6 +202,14 @@ export const heroMethods = {
     return Math.random() < chance;
   },
 
+  /** 拳で、その子に触れてしまう確率（頭上の「さわり率」）。拳でなければ null */
+  touchRateFor(enemy) {
+    if (!enemy || this.heroWeaponId() !== 'fist') return null;
+    const { B, p } = this;
+    const attr = this.attrOf(enemy.speciesId);
+    return fistTouchRate(this.save, B, touchChanceAddFor(enemy.speciesId, attr, B, p) + perkAdd(p, enemy.speciesId, 'touchTrap'));
+  },
+
   // 向いている方向へ攻撃（武器ごとの届き方）。当たった数と、連撃が起きたかを返す
   heroAttackDir(dx, dy) {
     const { B } = this;
@@ -214,7 +224,7 @@ export const heroMethods = {
       hits = 1;
       if (weapon === 'bow') {
         const W = B.weapons.bow;
-        const mul = hit.d <= 1 ? W.nearMul : hit.d >= W.farFrom ? W.farMul : 1;   // 寄られると弱い・離れているほど強い
+        const mul = hit.d <= 1 ? Math.min(1, W.nearMul + relicEff(this.save).nearMulAdd) : hit.d >= W.farFrom ? W.farMul : 1;   // 寄られると弱い・離れているほど強い（短弓は弱くなりにくい）
         this.heroAttack(hit.u, { mul });
       } else {
         this.hs.mp = Math.max(0, this.hs.mp - staffMpCost(this.save, B));   // 1 発ごとに MP
@@ -236,7 +246,7 @@ export const heroMethods = {
       if (!targets.length) return { hits: 0, combo: false };
       hits = targets.length;
       // 剣：連撃が続くほど、一撃ごとに強くなる
-      const chainMul = weapon === 'sword' ? 1 + B.weapons.sword.chainMul * chain : 1;
+      const chainMul = weapon === 'sword' ? 1 + (B.weapons.sword.chainMul + relicEff(this.save).chainAdd) * chain : 1;   // 連鎖のサーベル
       for (const t of targets) {
         if (!this.exp.units.includes(t.u)) continue;
         const farMul = weapon === 'spear' && t.far ? spearFar(this.save, B).mul : 1;

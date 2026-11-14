@@ -365,7 +365,7 @@ export const enemyMethods = {
     if (lure) return lure;
     // 次の敵ターンに見せつけてくるか
     if (SO.proactive && showFree && sees && dist <= SO.maxDist && (e.showOffCooldown ?? -Infinity) <= this.exp.turnCount + 1
-      && (this.showOffPriority || Math.random() < SO.chance * this.tuning().showFreq * this.senseShowOffMul(e) * (1 + SO.chainChancePer * chain) * perkMul(p, e.speciesId, 'showOffEyes') * (this.stage5Of(e.speciesId) ? B.conditioning.stage5.showOffMul : 1))) {
+      && (this.showOffPriority || Math.random() < SO.chance * this.tuning().showFreq * this.senseShowOffMul(e) * (1 + SO.chainChancePer * chain) * perkMul(p, e.speciesId, 'showOffEyes') * (this.stage5Of(e.speciesId) ? B.conditioning.stage5.showOffMul : 1) * (this.exp.brothelVariant?.showOffMul ?? 1) * (e.caged ? 2 : 1))) {
       return { kind: 'showOff' };
     }
     const { actions, ctx } = this.enemyActions(e, dist, sees);

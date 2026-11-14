@@ -7,7 +7,7 @@
 //   relic      ：装飾品（data/relics.js）。着けるまで、呪われているか分からない。枠が埋まっていたら持ち物へ
 import { ARMORS, WEAPON_ITEMS, makeArmor, makeWeaponItem, armorText, ACCESSORY_SLOTS } from '../data/equipment.js';
 import { weaponUnlocked } from '../data/weapons.js';
-import { weaponLabel, attackPower } from './heroBonus.js';
+import { weaponLabel, attackPower, heroWeapon } from './heroBonus.js';
 import { TILE } from '../dungeon/generate.js';
 import { RELICS, rollRelic } from '../data/relics.js';
 
@@ -32,10 +32,13 @@ export function rollGear() {
   return makeArmor(ids[Math.floor(Math.random() * ids.length)]);
 }
 
-/** 落ちている武器を 1 つ作る：開放した種類だけ。深い階ほど、良い物まで出る（1 階 ★1、2〜3 階 ★2 まで、4 階〜 ★3 まで） */
-export function rollWeaponItem(persistent, floor = 1, rnd = Math.random) {
+/**
+ * 落ちている武器を 1 つ作る：いま持っている種類（type）だけ。深い階ほど、良い物まで出る（1 階 ★1、2〜3 階 ★2 まで、4 階〜 ★3 まで）
+ *   type を省くと、開放した種類から（デバッグ用）
+ */
+export function rollWeaponItem(persistent, floor = 1, rnd = Math.random, type = null) {
   const top = Math.min(3, 1 + Math.floor(Math.max(1, floor) / 2));
-  const ids = Object.keys(WEAPON_ITEMS).filter((id) => WEAPON_ITEMS[id].tier <= top && weaponUnlocked(persistent, WEAPON_ITEMS[id].type));
+  const ids = Object.keys(WEAPON_ITEMS).filter((id) => WEAPON_ITEMS[id].tier <= top && (type ? WEAPON_ITEMS[id].type === type : weaponUnlocked(persistent, WEAPON_ITEMS[id].type)));
   if (!ids.length) return null;
   return makeWeaponItem(ids[Math.floor(rnd() * ids.length)]);
 }
@@ -95,7 +98,7 @@ export function makeFloorPickups(exp, gen, floor, B) {
       // 砥石・武器・防具
       const S = P.shares;
       const r = Math.random() * (S.whetstone + S.weapon + S.armor);
-      const wi = r >= S.whetstone && r < S.whetstone + S.weapon ? rollWeaponItem(exp.save?.persistent, floor) : null;
+      const wi = r >= S.whetstone && r < S.whetstone + S.weapon ? rollWeaponItem(exp.save?.persistent, floor, Math.random, exp.save ? heroWeapon(exp.save) : null) : null;   // いま持っている種類の武器だけ
       if (r < S.whetstone) out.push({ ...c, kind: 'weapon', item: rollWeapon(B) });
       else if (wi) out.push({ ...c, kind: 'weaponItem', item: wi });
       else out.push({ ...c, kind: 'gear', item: rollGear() });
@@ -139,7 +142,7 @@ export function pickupInfo(pk, save, B) {
     const it = pk.item;
     return {
       title: `${it.name}（${W[it.type]?.name ?? it.type}）`, head: '✦ 武器が落ちている ✦', equipLabel: '持ち替える',
-      desc: `攻撃力 ${(W[it.type]?.attack ?? 0) + it.atk}（${W[it.type]?.name ?? ''}の素の攻撃力 +${it.atk}）。持ち替えるのは、拾ったときだけ`,
+      desc: `攻撃力 ${(W[it.type]?.attack ?? 0) + it.atk}（${W[it.type]?.name ?? ''}の素の攻撃力 +${it.atk}）。${WEAPON_ITEMS[it.id]?.desc ? `効果：${WEAPON_ITEMS[it.id].desc}。` : ''}持ち替えるのは、拾ったときだけ`,
       now: `いま：${weaponLabel(save, B)}（攻撃力 ${Math.round(attackPower(save, B))}）`, canBag: false
     };
   }

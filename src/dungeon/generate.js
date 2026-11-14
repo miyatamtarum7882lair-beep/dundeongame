@@ -10,69 +10,114 @@ import { stageDungeon, stageCfg } from '../data/stages.js';
 
 export const TILE = { WALL: 0, FLOOR: 1, STAIRS: 2 };
 // 地面の飾り（歩けるかどうかは変えない）。草原の小道・草むら・花畑。繁華街の道路・店の床・店の入り口
-export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, DOOR: 6, VEIL: 7, MIRROR: 8 };   // VEIL：夢魔の寝室の、移り変わる通路（薄絹の道）／MIRROR：鏡の迷宮の衝立（壁。体当たりで割れる）
+export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, DOOR: 6, VEIL: 7, MIRROR: 8, ROOMDOOR: 9 };   // VEIL：夢魔の寝室の、移り変わる通路（薄絹の道）／MIRROR：大娼館の鏡張りの壁（技が跳ね返る。2 回の体当たりで割れて曇る）／ROOMDOOR：大娼館の個室の扉（閉じていると向こうが見えない）
+
 
 /**
- * 鏡の迷宮：部屋を横切る鏡の衝立（壁のマスに DECO.MIRROR）。どの列にもすき間があり、部屋は分断しない
- *   置いたあとで階のつながりを確かめ、切れてしまう部屋は元に戻す
+ * 大娼館（data/brothelFloors.js の階 V）：個室の扉・鏡張りの壁・大きな姿見・呼び鈴・お出迎えの列・館の場
+ *   扉の札は、部屋の中の敵で決まる（いない：空室／いる：接客中か指名待ち。格子見世は格子）
  */
-function placeMirrorPanes({ w, h, tiles, deco, rooms, rnd, ri, P }) {
-  const reach = () => {
-    const seen = new Uint8Array(w * h);
-    const first = tiles.findIndex((t) => t !== TILE.WALL);
-    if (first < 0) return true;
-    const q = [first];
-    seen[first] = 1;
-    while (q.length) {
-      const k = q.pop();
-      const x = k % w;
-      const y = (k - x) / w;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = x + dx;
-        const ny = y + dy;
-        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-        const n = ny * w + nx;
-        if (seen[n] || tiles[n] === TILE.WALL) continue;
-        seen[n] = 1;
-        q.push(n);
+function buildBrothel({ w, h, tiles, deco, rooms, start, stairs, enemySpawns, cells, rnd, ri, V }) {
+  const inRoom = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+  const isFloor = (x, y) => x > 0 && y > 0 && x < w - 1 && y < h - 1 && tiles[y * w + x] !== TILE.WALL;
+  const isStart = (x, y) => x === start.x && y === start.y;
+  const isStairs = (x, y) => x === stairs.x && y === stairs.y;
+  const startRoom = rooms.findIndex((r) => inRoom(r, start.x, start.y));
+  const doors = [];
+  const kinds = {};
+  const doorSet = new Set();
+  rooms.forEach((r, ri0) => {
+    if (r.hall || ri0 === startRoom || rnd() >= (V.doorRate ?? 1)) return;
+    // 部屋の外周のすぐ外で、床になっているマス（通路の入り口）。辺ごとの連続した並びが 3 マスまでなら扉
+    const sides = [
+      Array.from({ length: r.w }, (_, i) => ({ x: r.x + i, y: r.y - 1 })),
+      Array.from({ length: r.w }, (_, i) => ({ x: r.x + i, y: r.y + r.h })),
+      Array.from({ length: r.h }, (_, i) => ({ x: r.x - 1, y: r.y + i })),
+      Array.from({ length: r.h }, (_, i) => ({ x: r.x + r.w, y: r.y + i }))
+    ];
+    const mine = [];
+    let open = false;
+    for (const side of sides) {
+      let run = [];
+      const flush = () => {
+        if (run.length > 3) open = true;
+        else mine.push(...run);
+        run = [];
+      };
+      for (const c of side) {
+        if (isFloor(c.x, c.y) && !rooms.some((o, k) => k !== ri0 && inRoom(o, c.x, c.y))) run.push(c);
+        else flush();
       }
+      flush();
     }
-    for (let k = 0; k < tiles.length; k++) if (tiles[k] !== TILE.WALL && !seen[k]) return false;
-    return true;
-  };
+    if (open || !mine.length || mine.some((c) => isStairs(c.x, c.y) || isStart(c.x, c.y))) return;
+    const n = enemySpawns.filter((sp) => inRoom(r, sp.x, sp.y)).length;
+    kinds[ri0] = n === 0 ? 'vacant' : V.lattice ? 'lattice' : rnd() < (V.nominate ?? 0.3) ? 'nominate' : 'busy';
+    for (const c of mine) {
+      doors.push({ x: c.x, y: c.y, room: ri0, kind: kinds[ri0] });
+      doorSet.add(c.y * w + c.x);
+      if (kinds[ri0] !== 'lattice') deco[c.y * w + c.x] = DECO.ROOMDOOR;
+    }
+  });
+  // 鏡張りの壁：部屋の床に、縦か横で接している壁。扉のそばと、角は除く
   for (const r of rooms) {
-    if (r.w < 6 || r.h < 6 || rnd() >= (P.roomChance ?? 0.8)) continue;
-    const vertical = r.w >= r.h;
-    const span = vertical ? r.w : r.h;
-    const lines = Math.max(r.w, r.h) >= (P.bigRoom ?? 10) ? 2 : 1;
-    const c = vertical ? r.x + Math.floor(r.w / 2) : r.y + Math.floor(r.h / 2);
-    const lo = (vertical ? r.x : r.y) + 2;
-    const hi = (vertical ? r.x : r.y) + span - 3;
-    const picks = [];
-    for (let tries = 0; tries < 20 && picks.length < lines; tries++) {
-      const p = ri(lo, hi);
-      if (p >= c - 1 && p <= c + 3) continue;   // 部屋の真ん中（通路の入り口・始まりの位置）は空ける
-      if (picks.some((q) => Math.abs(q - p) < 2)) continue;
-      picks.push(p);
+    const ring = [];
+    for (let x = r.x; x < r.x + r.w; x++) ring.push({ x, y: r.y - 1 }, { x, y: r.y + r.h });
+    for (let y = r.y; y < r.y + r.h; y++) ring.push({ x: r.x - 1, y }, { x: r.x + r.w, y });
+    for (const c of ring) {
+      const k = c.y * w + c.x;
+      if (c.x <= 0 || c.y <= 0 || c.x >= w - 1 || c.y >= h - 1 || tiles[k] !== TILE.WALL) continue;
+      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => doorSet.has((c.y + dy) * w + c.x + dx))) continue;
+      if (rnd() < (V.mirrorRate ?? 0.2)) deco[k] = DECO.MIRROR;
     }
-    const placed = [];
-    for (const p of picks) {
-      const len = vertical ? r.h : r.w;
-      const gaps = new Set([ri(0, len - 1)]);
-      if (rnd() < (P.extraGapChance ?? 0.4)) gaps.add(ri(0, len - 1));
-      for (let i = 0; i < len; i++) {
-        if (gaps.has(i)) continue;
-        const x = vertical ? p : r.x + i;
-        const y = vertical ? r.y + i : p;
-        const k = y * w + x;
-        if (tiles[k] !== TILE.FLOOR) continue;
-        tiles[k] = TILE.WALL;
-        deco[k] = DECO.MIRROR;
-        placed.push(k);
-      }
-    }
-    if (!reach()) for (const k of placed) { tiles[k] = TILE.FLOOR; deco[k] = DECO.NONE; }
   }
+  const taken = new Set([...enemySpawns.map((sp) => sp.y * w + sp.x), ...doorSet, start.y * w + start.x, stairs.y * w + stairs.x]);
+  // 大きな姿見（鏡の大広間）：大広間の真ん中の少し上
+  let grandMirror = null;
+  const hall = rooms.find((r) => r.hall);
+  if (V.grandMirror && hall) {
+    const gx = hall.x + Math.floor(hall.w / 2);
+    const gy = hall.y + Math.floor(hall.h / 2) - 2;
+    if (!isStart(gx, gy) && !isStairs(gx, gy)) {
+      for (let i = enemySpawns.length - 1; i >= 0; i--) if (enemySpawns[i].x === gx && enemySpawns[i].y === gy) enemySpawns.splice(i, 1);
+      tiles[gy * w + gx] = TILE.WALL;
+      deco[gy * w + gx] = DECO.MIRROR;
+      grandMirror = { x: gx, y: gy };
+      taken.add(gy * w + gx);
+    }
+  }
+  const free = cells.filter((c) => !c.start && c.d > 3 && !taken.has(c.y * w + c.x) && tiles[c.y * w + c.x] !== TILE.WALL);
+  const takeFree = () => {
+    if (!free.length) return null;
+    const c = free.splice(ri(0, free.length - 1), 1)[0];
+    taken.add(c.y * w + c.x);
+    return c;
+  };
+  // 呼び鈴
+  const bells = [];
+  const [b0, b1] = V.bells ?? [2, 2];
+  for (let i = ri(b0, b1); i > 0; i--) {
+    const c = takeFree();
+    if (c) bells.push({ x: c.x, y: c.y, used: false });
+  }
+  // 館の場（湯けむり・お香）
+  const zones = [];
+  for (let i = 0; i < (V.zones?.n ?? 0); i++) {
+    const c = takeFree();
+    if (c) zones.push({ x: c.x, y: c.y, zone: V.zones.zone, r: V.zones.r });
+  }
+  // お出迎えの列（ロビー）：大広間のいちばん上の行に、1 マスおきに並ぶ
+  const greeters = [];
+  if (V.greeters && hall) {
+    const n = ri(V.greeters[0], V.greeters[1]);
+    for (let x = hall.x + 1; x < hall.x + hall.w - 1 && greeters.length < n; x += 2) {
+      const y = hall.y;
+      if (!isFloor(x, y) || taken.has(y * w + x)) continue;
+      greeters.push({ x, y });
+      taken.add(y * w + x);
+    }
+  }
+  return { variant: V.id, doors, kinds, bells, zones, greeters, grandMirror };
 }
 
 const ATTR_KEYS = ['mouth', 'bust', 'hand', 'hip', 'foot'];
@@ -323,13 +368,18 @@ export function speciesPicker(floor, B, enemySpawnWeights = {}) {
 
 // theme：特別な階（data/floorThemes.js）。地形・出る子・二人組・特別なマスが変わる
 // stageId：ステージ（data/stages.js）。地形の作り（草原など）・敵の数が変わる
-export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = {}, theme = null, stageId = null) {
+// variant：大娼館の階（data/brothelFloors.js）。地形の上書きと、扉・鏡・呼び鈴など
+export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = {}, theme = null, stageId = null, variant = null) {
   const SD = stageDungeon(B, stageId);
   const SC = stageCfg(B, stageId);
   const TC0 = theme ? B.floorThemes.themes[theme.id] ?? {} : {};
   // 草原・繁華街では、地形を変える特別な階（大広間・回廊）の地形は使わない
   const TC = SD.layout && TC0.layout ? { ...TC0, layout: null } : TC0;
-  const D = TC.dungeon ? { ...SD, ...TC.dungeon, ...(SD.layout ? { layout: SD.layout } : {}) } : SD;
+  const D0 = TC.dungeon ? { ...SD, ...TC.dungeon, ...(SD.layout ? { layout: SD.layout } : {}) } : SD;
+  const D = variant ? {
+    ...D0, ...(variant.dungeon ?? {}),
+    enemiesPerFloor: { ...D0.enemiesPerFloor, min: D0.enemiesPerFloor.min + (variant.enemyAdd ?? 0), max: D0.enemiesPerFloor.max + (variant.enemyAdd ?? 0) }
+  } : D0;
   // 出てよい子だけ（ほかは出現率 0）
   const allowed = floorThemeSpecies(theme);
   if (allowed?.length) {
@@ -443,9 +493,6 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
     const b = rooms[ri(0, rooms.length - 1)];
     if (a !== b) connect(a, b);
   }
-
-  // 鏡の迷宮：部屋に鏡の衝立を立てる
-  if (D.layout === 'mirror') placeMirrorPanes({ w, h, tiles, deco, rooms, rnd, ri, P: SC.panes ?? {} });
 
   // 3. 開始位置と階段
   const walkable = (x, y) => x >= 0 && y >= 0 && x < w && y < h && tiles[y * w + x] !== TILE.WALL;
@@ -567,7 +614,9 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
     const taken2 = new Set(enemySpawns.map((s) => s.y * w + s.x));
     for (const t of dist0.neon) if (!taken2.has(t.y * w + t.x) && !(t.x === stairs.x && t.y === stairs.y) && dist[t.y * w + t.x] > 2) specialTiles.push(t);
   }
-  return { w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, toutSpots, shift: boudoir ? { masks, roomMask } : null };
+  // 大娼館：扉・鏡張りの壁・呼び鈴など
+  const brothel = variant ? buildBrothel({ w, h, tiles, deco, rooms, start, stairs, enemySpawns, cells, rnd, ri, V: variant }) : null;
+  return { w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, toutSpots, shift: boudoir ? { masks, roomMask } : null, brothel };
 }
 
 // 回想部屋の模擬戦用：ひと部屋だけのアリーナ。主人公は中央寄りの左、敵は画面に収まる距離に二人ずつ並ぶ

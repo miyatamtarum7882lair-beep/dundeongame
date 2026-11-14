@@ -209,7 +209,57 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
     g.restore();
   }
 
-  // 6. しーっ……（予告が見えない）
+  // 6. 大娼館：個室の扉の札と、呼び鈴
+  const br = exp.brothel;
+  if (br) {
+    const shown = new Set();
+    const TAG = { vacant: ['空室', '#bcd6ff'], busy: ['接客中', '#ff9fd0'], nominate: ['指名待ち♡', '#ff4f9a'] };
+    for (const d of br.doors) {
+      if (d.opened || d.kind === 'lattice' || shown.has(d.room) || !map.explored[d.y * map.w + d.x]) continue;
+      shown.add(d.room);
+      const [label, color] = TAG[d.kind] ?? TAG.vacant;
+      const p = fx.toScreen(d.x * T + T / 2, d.y * T);
+      g.save();
+      g.globalAlpha = vis(d.x, d.y) ? 0.95 : 0.6;
+      g.font = `bold 15px ${B.ui.fontFamily}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      const w = g.measureText(label).width + 14;
+      g.fillStyle = 'rgba(30, 6, 20, 0.85)';
+      g.fillRect(p.x - w / 2, p.y - 14, w, 20);
+      g.strokeStyle = color;
+      g.lineWidth = 2;
+      g.strokeRect(p.x - w / 2, p.y - 14, w, 20);
+      g.fillStyle = color;
+      g.fillText(label, p.x, p.y - 4);
+      g.restore();
+    }
+    for (const b of br.bells) {
+      if (b.used || !map.explored[b.y * map.w + b.x]) continue;
+      const p = fx.toScreen(b.x * T + T / 2, b.y * T + T / 2);
+      const sway = Math.sin(time * 3 + b.x) * 0.25;
+      g.save();
+      g.globalAlpha = vis(b.x, b.y) ? 1 : 0.5;
+      g.translate(p.x, p.y - 6);
+      g.rotate(sway);
+      g.shadowColor = '#ffd36b';
+      g.shadowBlur = 12;
+      g.fillStyle = '#ffd36b';
+      g.beginPath();
+      g.moveTo(-11, 8);
+      g.quadraticCurveTo(-11, -12, 0, -12);
+      g.quadraticCurveTo(11, -12, 11, 8);
+      g.closePath();
+      g.fill();
+      g.fillStyle = '#b8862a';
+      g.beginPath();
+      g.arc(0, 10, 3, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+  }
+
+  // 7. しーっ……（予告が見えない）
   const quiet = combat?.silenceTurns ?? 0;
   if (quiet > 0) {
     const W = B.render.logicalWidth;

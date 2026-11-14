@@ -47,8 +47,8 @@ const STAGE_STYLES = {
     track: { explore: { bpm: 92, bass: 0.09, arp: 0.018, beat: 0.06 }, bound: { bpm: 112, beat: 0.24 } },
     padType: 'sawtooth', padCutoff: 900, hat: 0.02
   },
-  // ステージ4：鏡の迷宮。ガラスのように澄んだ、少し不安な響き（オルゴール）
-  mirror: {
+  // ステージ4：大娼館。甘くけだるい、夜の館の響き（オルゴール）
+  brothel: {
     chords: [
       { root: 37, tones: [61, 65, 68, 72, 75] },   // D♭maj9
       { root: 34, tones: [58, 61, 65, 68, 73] },   // B♭m9

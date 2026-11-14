@@ -500,10 +500,17 @@ export const LOG_KINDS = {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: '残っていた経験値の濃さ {density} を、最後にぜんぶ搾り出された（EXP -{amount}）'
   },
-  // 鏡の迷宮
-  mirrorBroken: { mark: '✦', color: 'cyan', importance: 'major', se: null, text: '鏡を割った！ 通れるようになった（割れた音に {count} 人が気づいた）' },
-  reflectionRevealed: { mark: '◇', color: 'cyan', importance: 'minor', se: null, text: '{name}は、ただの鏡像だった（ひと叩きで消える）' },
-  mirrorGaze: { mark: '♥', color: 'purple', importance: 'minor', se: null, text: '鏡の中の自分が、誘われている……経験値の濃さ +{density}' },
+  // 大娼館
+  brothelFloor: { mark: '♛', color: 'pink', importance: 'major', se: null, text: '「{name}」――{desc}' },
+  doorVacant: { mark: '◇', color: 'cyan', importance: 'minor', se: null, text: '空室だった' },
+  doorBusy: { mark: '!', color: 'pink', importance: 'major', se: null, text: '接客中の部屋を開けてしまった。{name}たちに気づかれた' },
+  doorNominate: { mark: '♥', color: 'pink', importance: 'major', se: null, text: '「指名待ち」の扉を開けてしまった……{name}に見とれて、動けない' },
+  bellRung: { mark: '♪', color: 'gold', importance: 'major', se: null, text: '呼び鈴を鳴らした。ボーイさんのお世話：MP +{mp}・チップ {gold}G・階段の場所（{count} 人が気づいた）' },
+  mirrorCracked: { mark: '…', color: 'cyan', importance: 'minor', se: null, text: '鏡にひびが入った（もう一度で割れる。弁償 {fee}G）' },
+  mirrorBroken: { mark: '✦', color: 'cyan', importance: 'major', se: null, text: '鏡を割った。もう技は跳ね返らない（弁償 {fee}G）' },
+  grandMirrorBroken: { mark: '✦', color: 'cyan', importance: 'major', se: null, text: '大きな姿見を割った。この階の鏡がぜんぶ曇った（弁償 {fee}G）' },
+  barrierMirrored: { mark: '▦', color: 'purple', importance: 'major', se: null, text: '結界が鏡に映って、{count} マス増えた（その鏡を割れば消える）' },
+  climaxFee: { mark: '¥', color: 'pink', importance: 'major', se: null, text: 'お代として {amount}G を取られた' },
   // 強敵の仕掛け（battle/combatGimmick.js）
   gimmickSet: { mark: '!', color: 'pink', importance: 'major', se: null, text: '{name}の「{skill}」！' },
   gimmickFailed: { mark: '…', color: 'cyan', importance: 'minor', se: null, text: '{name}の「{skill}」は、うまくいかなかった' },

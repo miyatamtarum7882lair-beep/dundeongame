@@ -2,6 +2,8 @@
 // 探索中の表示（高解像度層）。階数、HP・MP、武器、階の表示、階段の案内。Lv・EXP は levelHud.js
 import { stageOf } from '../data/stages.js';
 import { floorThemeLabel } from '../data/floorThemes.js';
+import { brothelFloorOf } from '../data/brothelFloors.js';
+import { fistTouchRate } from '../battle/heroBonus.js';
 import { clamp01 } from '../core/util.js';
 import { WEAPON_INFO } from '../data/weapons.js';
 
@@ -20,6 +22,23 @@ function bar(g, x, y, w, h, ratio, color) {
 
 // 左上の武器のボタン（押すと、向いている方向へ攻撃。Q と同じ）
 export const WEAPON_BUTTON = { x: 232, y: 42, w: 34, h: 34 };
+
+/** 拳のとき：武器の横に「さわり率」（技能・武器・装飾品を合わせた、いまの基本の値。敵ごとの値は頭上に出る） */
+function drawTouchRate(g, exp, B) {
+  const r = fistTouchRate(exp.save, B);
+  if (r == null) return;
+  g.save();
+  g.font = `bold 12px ${B.ui.fontFamily}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const t = `さわり率 ${Math.round(r * 100)}%`;   // 武器アイコンの真下（レベルの丸に隠れないように）
+  g.lineWidth = 3;
+  g.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+  g.strokeText(t, 249, 90);
+  g.fillStyle = r >= 0.2 ? '#ff4f9a' : '#ffb3d9';
+  g.fillText(t, 249, 90);
+  g.restore();
+}
 
 function drawWeaponIcon(g, hero, font) {
   const id = WEAPON_INFO[hero.weapon] ? hero.weapon : 'sword';
@@ -90,8 +109,11 @@ export function drawExploreHud(g, exp, B) {
   }
   // 特別な階なら、その階の名前（色つき）
   const theme = floorThemeLabel(run.floorTheme);
-  g.fillStyle = theme ? theme.color : '#ffffff';
-  const title = theme ? `${theme.name}　${run.floor}F / ${total}F` : `ステージ${stage.no} ${stage.short}　${run.floor}F / ${total}F`;
+  // 大娼館：その階の名前（お出迎えのロビー・鏡の大広間 など。data/brothelFloors.js）
+  const brothel = run.brothelFloorName ? brothelFloorOf(run, run.floor) : null;
+  g.fillStyle = brothel ? brothel.color : theme ? theme.color : '#ffffff';
+  const title = brothel ? `${stage.short}・${brothel.name}　${run.floor}F / ${total}F`
+    : theme ? `${theme.name}　${run.floor}F / ${total}F` : `ステージ${stage.no} ${stage.short}　${run.floor}F / ${total}F`;
   text(g, title, 16, 14);
   // 夢魔の寝室：目覚めのしるし・夢の深さ
   if (exp.dream) {
@@ -130,6 +152,7 @@ export function drawExploreHud(g, exp, B) {
 
   g.fillStyle = '#ffd36b';
   drawWeaponIcon(g, hero, B.ui.fontFamily);
+  drawTouchRate(g, exp, B);   // 拳：チャームポイントさわり率
   // レベルの表示は ui/levelHud.js（経験値を吸われたときの演出つき）
 
   // 階の表示。ふわっと出て、ゆっくり消える（点滅しない）

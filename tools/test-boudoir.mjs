@@ -27,8 +27,8 @@ function enter() {
 {
   assert.equal(STAGES_BY_ID.boudoir.no, 5);
   assert.ok(!stageUnlocked({ stageClears: { meadow: 1 }, debugSettings: {} }, 'boudoir'));
-  assert.ok(!stageUnlocked({ stageClears: { district: 1 }, debugSettings: {} }, 'boudoir'), '鏡の迷宮を抜けるまで入れない');
-  assert.ok(stageUnlocked({ stageClears: { mirror: 1 }, debugSettings: {} }, 'boudoir'));
+  assert.ok(!stageUnlocked({ stageClears: { district: 1 }, debugSettings: {} }, 'boudoir'), '大娼館を抜けるまで入れない');
+  assert.ok(stageUnlocked({ stageClears: { brothel: 1 }, debugSettings: {} }, 'boudoir'));
 }
 
 // 通路は 2 組。どちらの組だけでも、全部の部屋・しるしにたどり着ける

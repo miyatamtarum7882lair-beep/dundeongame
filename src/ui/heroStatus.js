@@ -4,9 +4,9 @@
 //   snapshot(save, B, env)：いまの値をまとめる。env.resistBaseOf(attr) は「防具を除いた耐性」（無ければ基本値）
 //   withChange(save, fn)：save を写して fn で変えたもの（比べる用。元の save は変えない）
 import { ATTRS } from '../data/enemies.js';
-import { ARMORS, PARTS, ACCESSORY_SLOTS, armorText, armorMpRate } from '../data/equipment.js';
+import { ARMORS, PARTS, ACCESSORY_SLOTS, armorText, armorMpRate, WEAPON_ITEMS } from '../data/equipment.js';
 import { RELICS, relicsOf } from '../data/relics.js';
-import { attackBreakdown, weaponLabel, heroWeapon } from '../battle/heroBonus.js';
+import { attackBreakdown, weaponLabel, heroWeapon, fistTouchRate } from '../battle/heroBonus.js';
 
 function el(tag, text = '', style = {}) {
   const node = document.createElement(tag);
@@ -61,6 +61,8 @@ export function snapshot(save, B, env = {}) {
   return {
     weaponType: heroWeapon(save),
     weapon: weaponLabel(save, B),
+    weaponDesc: WEAPON_ITEMS[save.currentRun.hero?.weaponItem?.id]?.desc ?? '',
+    touchRate: fistTouchRate(save, B),
     attack: Math.round(total),
     armor: armor ? { name: armor.name, text: armorText(armor), resists: armor.resists, dur: armor.dur, maxDur: armor.maxDur, desc: ARMORS[armor.id]?.desc ?? '' } : null,
     accessories,

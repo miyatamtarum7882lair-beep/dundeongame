@@ -7,6 +7,7 @@
 // ステータスの一覧（gameMenu）も、ここの値をそのまま出す。
 import { WEAPON_IDS } from '../data/weapons.js';
 import { relicsOf, RELICS } from '../data/relics.js';
+import { weaponItemEff } from '../data/equipment.js';
 
 const lv = (o, id) => o?.[id] ?? 0;
 
@@ -44,7 +45,9 @@ export function weaponLabel(save, B) {
 export function relicEff(save) {
   const out = {
     attackMul: 1, comboAdd: 0, noCombo: false, expMul: 1, drainMul: 1, touchAny: 0, killDensity: 0, spawnMul: 1, stairsAtStart: false, pursuerAlways: false, debuffMul: 1,
-    killHeal: 0, resistAll: 0, goldMul: 1, rangeAdd: 0, densityMul: 1, firstStrike: 1, eliteMul: 1, lowMpAttack: 1, skillCdMul: 1, climaxHpMul: 1
+    killHeal: 0, resistAll: 0, goldMul: 1, rangeAdd: 0, densityMul: 1, firstStrike: 1, eliteMul: 1, lowMpAttack: 1, skillCdMul: 1, climaxHpMul: 1,
+    // 武器の効果（data/equipment.js の WEAPON_ITEMS の eff）
+    touchAdd: 0, touchDamage: 0, chainAdd: 0, comboMaxAdd: 0, farMulAdd: 0, pushAdd: 0, nearMulAdd: 0, splashAdd: 0, mpCostMul: 1
   };
   // ニヤけ顔の淫魔の「背後の結界」：封印されている間は、装飾品が効かない
   const sealed = (save.currentRun?.heroStatus?.statuses ?? []).some((s) => s.id === 'relicSealed');
@@ -54,6 +57,10 @@ export function relicEff(save) {
     for (const k of ['comboAdd', 'touchAny', 'killDensity', 'killHeal', 'resistAll', 'rangeAdd']) if (e[k]) out[k] += e[k];
     for (const k of ['noCombo', 'stairsAtStart', 'pursuerAlways']) if (e[k]) out[k] = true;
   }
+  // 拾った武器の効果（封印されても、武器は効く）
+  const w = weaponItemEff(weaponItemOf(save));
+  for (const k of ['attackMul', 'expMul', 'drainMul', 'goldMul', 'densityMul', 'firstStrike', 'eliteMul', 'lowMpAttack', 'mpCostMul']) if (w[k]) out[k] *= w[k];
+  for (const k of ['comboAdd', 'killHeal', 'resistAll', 'rangeAdd', 'touchAdd', 'touchDamage', 'chainAdd', 'comboMaxAdd', 'farMulAdd', 'pushAdd', 'nearMulAdd', 'splashAdd']) if (w[k]) out[k] += w[k];
   return out;
 }
 
@@ -96,13 +103,19 @@ export function comboRateFor(save, B) {
 /** 連撃が続けて起こる上限（剣の能力「連撃の極意」で増える） */
 export function comboMaxFor(save, B) {
   const { rs, V } = parts(save, B);
-  return B.turn.comboMax + (heroWeapon(save) === 'sword' ? lv(rs, 'swordChain') * V.swordChain : 0);
+  return B.turn.comboMax + (heroWeapon(save) === 'sword' ? lv(rs, 'swordChain') * V.swordChain : 0) + relicEff(save).comboMaxAdd;
 }
 
 /** 拳で触れてしまう確率の増減（マイナスで減る。技能「触れない拳」） */
 export function touchChanceAdd(save, B) {
   const { rs, V } = parts(save, B);
-  return -(lv(rs, 'steadyHand') * V.steadyHand);
+  return -(lv(rs, 'steadyHand') * V.steadyHand) + relicEff(save).touchAdd;   // 武器（絹の手袋・罪深いナックル など）
+}
+
+/** 拳で、その子のチャームポイントに触れてしまう確率（拳でなければ null）。頭上・左上の「さわり率」と同じ値 */
+export function fistTouchRate(save, B, extra = 0) {
+  if (heroWeapon(save) !== 'fist') return null;
+  return Math.max(0, Math.min(1, B.weapons.fist.touchChance + touchChanceAdd(save, B) + extra));
 }
 
 /** 弓・杖の射程 */
@@ -119,20 +132,21 @@ export function staffMpCost(save, B) {
   const { rs, V } = parts(save, B);
   const hs = save.currentRun.hero;
   const k = Math.max(0, 1 - lv(rs, 'staffThrift') * V.staffThrift);
-  return Math.max(1, Math.round((hs?.maxMp ?? 0) * B.weapons.staff.mpCost * k));
+  return Math.max(1, Math.round((hs?.maxMp ?? 0) * B.weapons.staff.mpCost * k * relicEff(save).mpCostMul));
 }
 
 /** 杖：当たった子のまわりへの威力 */
 export function staffSplashMul(save, B) {
   const { rs, V } = parts(save, B);
-  return B.weapons.staff.splashMul + lv(rs, 'staffSplash') * V.staffSplash;
+  return B.weapons.staff.splashMul + lv(rs, 'staffSplash') * V.staffSplash + relicEff(save).splashAdd;
 }
 
 /** 槍：2 マス先の威力と、押し返す確率 */
 export function spearFar(save, B) {
   const { rs, V } = parts(save, B);
   const S = B.weapons.spear;
-  return { mul: S.farMul + lv(rs, 'spearReach') * V.spearReach, push: Math.min(1, S.pushChance + lv(rs, 'spearPush') * V.spearPush) };
+  const rel = relicEff(save);
+  return { mul: S.farMul + lv(rs, 'spearReach') * V.spearReach + rel.farMulAdd, push: Math.min(1, S.pushChance + lv(rs, 'spearPush') * V.spearPush + rel.pushAdd) };
 }
 
 /** 拠点に戻るたびに戻る、勇者のレベル（勇者の力の解放で上がる。上限は battle.heroLevelMax） */

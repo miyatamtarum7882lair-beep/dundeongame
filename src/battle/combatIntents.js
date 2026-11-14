@@ -9,6 +9,7 @@ import { SKILL_DEFS } from '../data/skills.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { styleIdOf } from './enemyStyle.js';
 import { perkMul } from './enemyPerks.js';
+import { TILE, DECO } from '../dungeon/generate.js';
 
 const sign = Math.sign;
 
@@ -91,6 +92,66 @@ export function areaTiles(shape, ex, ey, hx, hy) {
 }
 
 const has = (tiles, x, y) => tiles.some((t) => t.x === x && t.y === y);
+
+/**
+ * 大娼館：鏡張りの壁で、まっすぐ・扇の技が跳ね返る（2 回まで）。ふつうの壁では止まる
+ *   walk(x, y)：通れるマスか／mirror(x, y)：鏡張りの壁か
+ */
+export function reflectArea(shape, ex, ey, hx, hy, walk, mirror) {
+  const ray = (tx, ty, len) => {
+    const pts = lineTiles(ex, ey, ex + (tx - ex) * 8, ey + (ty - ey) * 8).slice(1);
+    const out = [];
+    let px = ex;
+    let py = ey;
+    let dx = 0;
+    let dy = 0;
+    let i = 0;
+    let free = false;
+    let bounces = 0;
+    for (let steps = 0, guard = 0; steps < len && guard < 64; guard++) {
+      let nx;
+      let ny;
+      if (!free) {
+        const t = pts[i++];
+        if (!t) break;
+        nx = t.x;
+        ny = t.y;
+        dx = nx - px;
+        dy = ny - py;
+      } else {
+        nx = px + dx;
+        ny = py + dy;
+      }
+      if (!walk(nx, ny)) {
+        if (!mirror(nx, ny) || bounces >= 2) break;
+        bounces += 1;
+        const bx = dx && !walk(px + dx, py);
+        const by = dy && !walk(px, py + dy);
+        if (dx && dy && bx && !by) dx = -dx;
+        else if (dx && dy && by && !bx) dy = -dy;
+        else { dx = -dx; dy = -dy; }
+        free = true;
+        continue;
+      }
+      out.push({ x: nx, y: ny, reflected: bounces > 0 });
+      px = nx;
+      py = ny;
+      steps += 1;
+    }
+    return out;
+  };
+  const seen = new Set();
+  const out = [];
+  const add = (list) => { for (const t of list) { const k = t.x + ',' + t.y; if (!seen.has(k)) { seen.add(k); out.push(t); } } };
+  if (shape.shape === 'line') add(ray(hx, hy, shape.len));
+  else {
+    // 扇：いちばん遠い列の各マスへ、光線を引く
+    const base = areaTiles(shape, ex, ey, hx, hy);
+    const far = base.filter((t) => chebyshev(t.x, t.y, ex, ey) === shape.len);
+    for (const t of far.length ? far : base) add(ray(t.x, t.y, shape.len));
+  }
+  return out;
+}
 
 export const intentPlusMethods = {
   /** 予告のくじの前に：この子だけの新しい予告（溜め・仲間を呼ぶ・おめかし・ポーチ・逃げる）。無ければ null */
@@ -181,7 +242,11 @@ export const intentPlusMethods = {
         if (tiles.length >= 2) u.telegraph = { skillId: it.skillId, kind: 'path', tiles, locked };
       } else if (def.area) {
         // 壁や部屋の外は塗らない（主人公のいるマスは残す）
-        const tiles = areaTiles(def.area, u.tx, u.ty, hero.tx, hero.ty)
+        const map = this.exp.map;
+        const bounce = this.exp.brothel && (def.area.shape === 'line' || def.area.shape === 'cone');   // 大娼館：鏡で跳ね返る
+        const tiles = (bounce
+          ? reflectArea(def.area, u.tx, u.ty, hero.tx, hero.ty, (x, y) => map.isWalkable(x, y), (x, y) => map.tileAt(x, y) === TILE.WALL && map.decoAt(x, y) === DECO.MIRROR)
+          : areaTiles(def.area, u.tx, u.ty, hero.tx, hero.ty))
           .filter((t) => (t.x === hero.tx && t.y === hero.ty) || this.exp.map.isWalkable(t.x, t.y));
         if (has(tiles, hero.tx, hero.ty)) u.telegraph = { skillId: it.skillId, kind: 'area', tiles, locked };
       }

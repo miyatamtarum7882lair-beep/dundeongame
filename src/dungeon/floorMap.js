@@ -56,7 +56,8 @@ export class FloorMap {
   }
 
   isOpaque(x, y) {
-    return this.tileAt(x, y) === TILE.WALL;
+    // 大娼館の個室の扉：閉じていると、向こうが見えない
+    return this.tileAt(x, y) === TILE.WALL || this.decoAt(x, y) === DECO.ROOMDOOR;
   }
 
   decoAt(x, y) {

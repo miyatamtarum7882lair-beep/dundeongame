@@ -12,22 +12,55 @@ export const PARTS = ['mouth', 'bust', 'hand', 'hip', 'foot'];
 export const ACCESSORY_SLOTS = 2;
 
 // ---- 武器（type：武器の種類。tier が高いほど深い階で落ちやすい）----
+//   ダンジョンに落ちているのは、いま持っている種類の武器だけ（battle/pickups.js の rollWeaponItem）
+//   eff：武器の効果（battle/heroBonus.js の relicEff に合わさる。装飾品と同じ名前の効果は、同じように効く）
+//     attackMul 攻撃 ×／comboAdd 連撃率 +／comboMaxAdd 連撃の上限 +／chainAdd 剣：連撃 1 回ごとの上乗せ +
+//     firstStrike 無傷の子へ ×／eliteMul エリートへ ×／lowMpAttack MP が 3 割以下のとき ×／killHeal 倒すたび最大MPの + が戻る
+//     touchAdd 拳：さわり率 +（マイナスで減る）／touchDamage 拳：触れてしまっても、この割合のダメージ
+//     farMulAdd 槍：2 マス先の威力 +／pushAdd 槍：押し返す確率 +／nearMulAdd 弓：隣の子への威力 +／rangeAdd 弓・杖の射程 +
+//     splashAdd 杖：まわりへの威力 +／mpCostMul 杖：1 発の MP ×／resistAll 全部位の耐性 +／drainMul 吸われる MP ×
+//     densityMul 経験値が濃くなる量 ×／expMul 倒したときの経験値 ×／goldMul 拾うお金 ×
 export const WEAPON_ITEMS = {
-  steelSword: { type: 'sword', name: '鋼の剣', atk: 5, tier: 1 },
-  roseRapier: { type: 'sword', name: '薔薇の細剣', atk: 9, tier: 2 },
-  holySword: { type: 'sword', name: '聖騎士の剣', atk: 14, tier: 3 },
-  leatherKnuckle: { type: 'fist', name: '革のナックル', atk: 7, tier: 1 },
-  ironKnuckle: { type: 'fist', name: '鉄の拳鍔', atk: 13, tier: 2 },
-  dragonFist: { type: 'fist', name: '竜鱗の籠手', atk: 20, tier: 3 },
-  steelSpear: { type: 'spear', name: '鋼の槍', atk: 5, tier: 1 },
-  silverLance: { type: 'spear', name: '銀の長槍', atk: 9, tier: 2 },
-  holyLance: { type: 'spear', name: '聖槍', atk: 14, tier: 3 },
-  hunterBow: { type: 'bow', name: '狩人の弓', atk: 5, tier: 1 },
-  longBow: { type: 'bow', name: '長弓', atk: 9, tier: 2 },
-  starBow: { type: 'bow', name: '星読みの弓', atk: 13, tier: 3 },
-  oakStaff: { type: 'staff', name: '樫の杖', atk: 5, tier: 1 },
-  moonStaff: { type: 'staff', name: '月光の杖', atk: 9, tier: 2 },
-  starStaff: { type: 'staff', name: '星屑の杖', atk: 13, tier: 3 }
+  // 剣：連撃で押し切る
+  steelSword: { type: 'sword', name: '鋼の剣', atk: 5, tier: 1, desc: '素直な剣' },
+  twinEdge: { type: 'sword', name: '双刃の剣', atk: 3, tier: 1, eff: { comboAdd: 0.05, comboMaxAdd: 1 }, desc: '連撃率 +5%・連撃の上限 +1' },
+  roseRapier: { type: 'sword', name: '薔薇の細剣', atk: 9, tier: 2, eff: { comboAdd: 0.08 }, desc: '連撃率 +8%' },
+  heartbreaker: { type: 'sword', name: '初恋破りの剣', atk: 7, tier: 2, eff: { firstStrike: 1.4 }, desc: '無傷の子へのダメージ +40%' },
+  bloodBlade: { type: 'sword', name: '吸い返しの刃', atk: 11, tier: 2, eff: { killHeal: 0.04, drainMul: 1.1 }, desc: '倒すたびに最大MPの 4% が戻る／吸われる MP +10%' },
+  chainSaber: { type: 'sword', name: '連鎖のサーベル', atk: 10, tier: 3, eff: { chainAdd: 0.1 }, desc: '連撃が続くほど、さらに強くなる（1 回ごとに +10%）' },
+  holySword: { type: 'sword', name: '聖騎士の剣', atk: 14, tier: 3, eff: { eliteMul: 1.2 }, desc: 'エリートへのダメージ +20%' },
+  // 拳：一撃が重い。触れてしまう危うさ
+  leatherKnuckle: { type: 'fist', name: '革のナックル', atk: 7, tier: 1, desc: '素直なナックル' },
+  silkGlove: { type: 'fist', name: '絹の手袋', atk: 4, tier: 1, eff: { touchAdd: -0.06 }, desc: 'さわり率 -6%' },
+  ironKnuckle: { type: 'fist', name: '鉄の拳鍔', atk: 13, tier: 2, desc: '重い一撃' },
+  catPawMitt: { type: 'fist', name: '肉球ミトン', atk: 9, tier: 2, eff: { touchDamage: 0.5 }, desc: '触れてしまっても、半分のダメージは入る' },
+  monkWrap: { type: 'fist', name: '修行僧の拳布', atk: 10, tier: 2, eff: { comboAdd: 0.1, touchAdd: -0.03 }, desc: '連撃率 +10%・さわり率 -3%' },
+  dragonFist: { type: 'fist', name: '竜鱗の籠手', atk: 20, tier: 3, eff: { touchAdd: 0.04 }, desc: 'とても重いが、さわり率 +4%' },
+  sinfulKnuckle: { type: 'fist', name: '罪深いナックル', atk: 26, tier: 3, eff: { touchAdd: 0.12, densityMul: 1.2 }, desc: 'いちばん重いが、さわり率 +12%・経験値が濃くなりやすい' },
+  // 槍：間合いを保つ
+  steelSpear: { type: 'spear', name: '鋼の槍', atk: 5, tier: 1, desc: '素直な槍' },
+  longPike: { type: 'spear', name: '長柄のパイク', atk: 3, tier: 1, eff: { farMulAdd: 0.25 }, desc: '2 マス先の子へ、さらに +25%' },
+  silverLance: { type: 'spear', name: '銀の長槍', atk: 9, tier: 2, eff: { pushAdd: 0.15 }, desc: '押し返す確率 +15%' },
+  hookSpear: { type: 'spear', name: '鉤槍', atk: 7, tier: 2, eff: { pushAdd: 0.35 }, desc: '押し返す確率 +35%（近寄らせない）' },
+  guardHalberd: { type: 'spear', name: '守りの斧槍', atk: 6, tier: 2, eff: { resistAll: 5 }, desc: 'すべての部位の耐性 +5' },
+  dragoonLance: { type: 'spear', name: '竜騎士の槍', atk: 12, tier: 3, eff: { firstStrike: 1.3, farMulAdd: 0.15 }, desc: '無傷の子へ +30%・2 マス先へ +15%' },
+  holyLance: { type: 'spear', name: '聖槍', atk: 14, tier: 3, eff: { eliteMul: 1.2 }, desc: 'エリートへのダメージ +20%' },
+  // 弓：遠くから射る
+  hunterBow: { type: 'bow', name: '狩人の弓', atk: 5, tier: 1, desc: '素直な弓' },
+  shortBow: { type: 'bow', name: '短弓', atk: 3, tier: 1, eff: { nearMulAdd: 0.35 }, desc: '隣の子にも、弱くなりにくい' },
+  longBow: { type: 'bow', name: '長弓', atk: 9, tier: 2, eff: { rangeAdd: 1 }, desc: '射程 +1' },
+  eagleBow: { type: 'bow', name: '鷹の目の弓', atk: 6, tier: 2, eff: { rangeAdd: 2 }, desc: '射程 +2' },
+  rapidBow: { type: 'bow', name: '連弩', atk: 6, tier: 2, eff: { comboAdd: 0.12 }, desc: '連撃率 +12%' },
+  heartPiercer: { type: 'bow', name: 'ハート射抜きの弓', atk: 11, tier: 3, eff: { eliteMul: 1.3, expMul: 1.1 }, desc: 'エリートへ +30%・倒したときの経験値 +10%' },
+  starBow: { type: 'bow', name: '星読みの弓', atk: 13, tier: 3, eff: { rangeAdd: 1 }, desc: '射程 +1' },
+  // 杖：MP で撃つ
+  oakStaff: { type: 'staff', name: '樫の杖', atk: 5, tier: 1, desc: '素直な杖' },
+  thriftWand: { type: 'staff', name: '節約の小杖', atk: 2, tier: 1, eff: { mpCostMul: 0.6 }, desc: '1 発の MP -40%' },
+  moonStaff: { type: 'staff', name: '月光の杖', atk: 9, tier: 2, eff: { mpCostMul: 0.85 }, desc: '1 発の MP -15%' },
+  burstRod: { type: 'staff', name: '炸裂の杖', atk: 7, tier: 2, eff: { splashAdd: 0.3 }, desc: 'まわりに弾ける威力 +30%' },
+  prayerStaff: { type: 'staff', name: '祈りの杖', atk: 6, tier: 2, eff: { killHeal: 0.03, mpCostMul: 0.85 }, desc: '倒すたびに最大MPの 3% が戻る・1 発の MP -15%' },
+  starStaff: { type: 'staff', name: '星屑の杖', atk: 13, tier: 3, eff: { splashAdd: 0.15 }, desc: 'まわりに弾ける威力 +15%' },
+  abyssStaff: { type: 'staff', name: '深淵の杖', atk: 18, tier: 3, eff: { mpCostMul: 1.6, lowMpAttack: 1.5 }, desc: 'とても強いが 1 発の MP +60%。MP が 3 割以下だと、さらに ×1.5' }
 };
 
 // ---- 防具（resists：部位ごとの耐性）----
@@ -53,7 +86,12 @@ export const ARMORS = {
 
 export function makeWeaponItem(id) {
   const d = WEAPON_ITEMS[id];
-  return { kind: 'weapon', id, type: d.type, name: d.name, atk: d.atk };
+  return { kind: 'weapon', id, type: d.type, name: d.name, atk: d.atk, desc: d.desc ?? '' };
+}
+
+/** 武器の効果（拾った武器。素の武器は無し） */
+export function weaponItemEff(item) {
+  return item ? WEAPON_ITEMS[item.id]?.eff ?? {} : {};
 }
 
 export function makeArmor(id) {

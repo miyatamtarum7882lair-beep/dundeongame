@@ -1803,38 +1803,39 @@ export const B = deepFreeze({
       shopGold: { min: 1, max: 2 },
       equipChance: 0.5
     },
-    // ステージ4：鏡の迷宮。部屋に鏡の衝立が立ち、迷路のようになっている。4 階
-    mirror: {
+    // ステージ4：大娼館 桃源楼。7 階建て。1 階はロビー、2〜7 階は 10 種類の階から（data/brothelFloors.js）
+    brothel: {
       enemyLevelAdd: 15,
-      // よく出る子：結界・分身を使う強敵（重み ×mul）
+      // よく出る子：結界を張る強敵・メイド・バニー・サキュバス（重み ×mul）
       spawnBias: {
         mul: 3,
-        species: ['lilacNeko', 'cautionHood', 'crimsonTwintail', 'heartHandBunny', 'smirkSuccubus', 'whisperTwins', 'wetSilverLady', 'beretDevil', 'fangPuppy', 'tongueBunny']
+        species: ['lilacNeko', 'cautionHood', 'crimsonTwintail', 'heartHandBunny', 'smirkSuccubus', 'whisperTwins', 'crimsonDemonMaid', 'ribbonMaid', 'tongueBunny',
+          'roseMaid', 'blondeBunny', 'velvetBunny', 'pinkSuccubus', 'heartEyeDevil', 'demonicLady']
       },
-      // 強敵：この迷宮では 1 階から、1 階に 2 体まで。結界を張る子が、どの階にも必ず 1 体はいる
+      // 強敵：1 階から、1 階に 2 体まで。結界を張る子が、どの階にも必ず 1 体はいる
       strong: { minFloor: 1, maxPerFloor: 2, guarantee: ['lilacNeko', 'cautionHood', 'crimsonTwintail', 'heartHandBunny', 'smirkSuccubus', 'whisperTwins'] },
       dungeon: {
-        layout: 'mirror',
-        width: 64,
-        height: 46,
-        floorsPerDungeon: 4,
-        hpPerFloor: 0.27,
-        fovRadius: 6,            // 鏡の向こうは見えない
+        layout: 'brothel',
+        width: 62,
+        height: 44,
+        floorsPerDungeon: 7,
+        hpPerFloor: 0.18,
+        fovRadius: 7,
         corridorWidth: { min: 2, max: 3 },
         extraCorridorRate: 0.35,
-        enemiesPerFloor: { min: 5, max: 7, perFloor: 0.5 },
+        enemiesPerFloor: { min: 4, max: 6, perFloor: 0.3 },
         packSize: { min: 1, max: 2 },
-        reinforce: { everyTurns: 22, maxEnemies: 10, minPathDist: 10 },
+        reinforce: { everyTurns: 24, maxEnemies: 10, minPathDist: 10 },
         aggroRange: 10
       },
-      // 鏡の衝立：部屋の roomChance で、部屋を横切る鏡の列（すき間が 1〜2 マス）。大きな部屋は 2 列
-      panes: { roomChance: 0.8, bigRoom: 10, extraGapChance: 0.4 },
-      // 鏡を割る：体当たりで割れて、通れるようになる。割れた音で、noise マス以内の子が気づいてやってくる
-      mirrorBreak: { noise: 8 },
-      // 鏡像：敵の chance で、そっくりの偽物が隣に立つ（max 体まで）。隣に来るまで見分けられない。ひと叩きで消える
-      reflections: { chance: 0.45, max: 4 },
-      // 合わせ鏡：鏡の前に立って番を終えると、chance で「鏡の中の自分が誘われる」。経験値が density 濃くなる
-      mirrorGaze: { chance: 0.3, density: 12 }
+      climaxFee: 0.25,           // お代：果てるたびに、持っているお金のこれだけ
+      nominateDensity: 30,       // 「指名待ち」の扉を開けた：経験値の濃さ +（そのうえ、見とれて 1 ターン動けない）
+      mirrorHits: 2,             // 鏡張りの壁は、体当たり 2 回で割れて曇る
+      mirrorFee: 15,             // 弁償代（× 階）。足りない分は、体で払う（MP ×2）
+      grandMirrorFee: 100,       // 大きな姿見の弁償代（× 階）。割ると、その階の鏡がぜんぶ曇る
+      barrierMirrorRange: 3,     // 主人公から鏡まで、このマス以内で張られた結界は、鏡に映ってもう 1 組できる
+      // 呼び鈴：鳴らすと近くの子が来る（noise マス）。代わりに、ボーイさんがお世話してくれる：MP 回復・チップ（tip × 階）・階段の場所
+      bell: { noise: 10, mpHeal: 0.15, tip: 20 }
     },
     // ステージ5：夢魔の寝室（夢のいちばん深いところ）。4 階
     boudoir: {

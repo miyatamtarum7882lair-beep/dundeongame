@@ -17,6 +17,7 @@ import { Combat } from '../battle/combat.js';
 import { EnemyPhase } from '../battle/enemyPhase.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { generateFloor, generateArena, speciesPicker, TILE, DECO } from './generate.js';
+import { rollBrothelOrder, brothelFloorOf } from '../data/brothelFloors.js';
 import { perkAdd, perkMul } from '../battle/enemyPerks.js';
 import { hasLearned } from '../battle/skillEvolution.js';
 import { FloorMap } from './floorMap.js';
@@ -105,11 +106,23 @@ export class Exploration extends Emitter {
     let theme = arena ? null : pickFloorTheme(floor, B, Math.random, save.persistent.debugSettings?.floorTheme ?? null);
     // 草原・繁華街では、地形を変える特別な階（大広間・回廊）にはならない
     if (theme && FLOOR_THEMES[theme.id]?.layout && stageDungeon(B, run.stageId).layout) theme = null;
+    // 大娼館：7 階建て。1 階はロビー、2〜7 階は 10 種類から重ならないように（data/brothelFloors.js）
+    const brothelOn = !arena && stageDungeon(B, run.stageId).layout === 'brothel';
+    if (brothelOn && (floor <= 1 || !run.brothelOrder)) run.brothelOrder = rollBrothelOrder(Math.random, (stageDungeon(B, run.stageId).floorsPerDungeon ?? 7) - 1);
+    const variant = brothelOn ? brothelFloorOf(run, floor) : null;
+    if (variant) theme = null;
+    run.brothelFloorName = variant?.name ?? null;
+    this.brothel = null;
+    this.brothelVariant = variant;
+    if (variant?.goldPiles) this.floorBoost = { ...this.floorBoost, goldMul: Math.max(this.floorBoost.goldMul ?? 1, 1 + variant.goldPiles / 2) };
+    if (variant?.equipMul) this.floorBoost = { ...this.floorBoost, equip: true };
+    let weights = spawnWeightsFor(save.persistent, B, run.stageId);
+    if (variant?.favor) weights = Object.fromEntries(Object.entries(weights).map(([k, v]) => [k, variant.favor.includes(k) ? v * 3 : v]));
     this.night = null;
     this.dream = null;
     const gen = arena
       ? generateArena(arena.enemies.length)
-      : generateFloor(run.seed, floor, B, spawnWeightsFor(save.persistent, B, run.stageId), run.speciesUsed ?? {}, theme, run.stageId ?? null);
+      : generateFloor(run.seed, floor, B, weights, run.speciesUsed ?? {}, theme, run.stageId ?? null, variant);
     this.map = new FloorMap(gen);
     this.walk = (x, y) => this.map.isWalkable(x, y);
     this.units = [];
@@ -142,14 +155,13 @@ export class Exploration extends Emitter {
         if (s.role) { u.dojoRole = s.role; u.dojoPack = s.pack; }         // 道場の先輩と後輩
       }
       this.combat.rollFloorElites(this.units.filter((u) => u.kind === 'enemy'));   // ときどき、エリート個体
-      const RF = stageCfg(B, run.stageId).reflections;
-      if (RF) this.combat.seedReflections?.(RF);   // 鏡の迷宮：そっくりの鏡像
+      if (gen.brothel) this.setupBrothel(gen, variant);   // 大娼館：扉の札・格子・館の場・お出迎え・囚われの客・指名ナンバーワン
       // この冒険で出た種族を覚えておく（次の階で出にくくする）
       run.speciesUsed ??= {};
       for (const s of gen.enemySpawns) run.speciesUsed[s.species] = (run.speciesUsed[s.species] ?? 0) + 1;
     }
     if (!arena) {
-      this.spawnMerchant(gen);
+      this.spawnMerchant(gen, Boolean(variant?.merchant));   // 大娼館の売店の階・ロビーには、必ず
       this.spawnAdventurers();   // 冒険者（味方の NPC）が居合わせる
     }
     this.reinforceTurns = 0;
@@ -185,6 +197,8 @@ export class Exploration extends Emitter {
   startBase() {
     this.base = true;
     this.arena = null;
+    this.brothel = null;          // 大娼館の扉・呼び鈴・鏡は、階をまたがない
+    this.brothelVariant = null;
     this.enemyPhase = null;
     this.merchant = null;
     this.night = null;
@@ -321,9 +335,9 @@ export class Exploration extends Emitter {
   }
 
   // 行商ちゃん（商人）：始まりの部屋と大広間以外の部屋の真ん中あたりに、ときどき店を開いている
-  spawnMerchant(gen) {
+  spawnMerchant(gen, force = false) {
     // 寄り道「行商ちゃんの部屋」なら必ず。拠点の強化「行商ちゃんとの縁」で出やすくなる
-    const chance = this.floorDetour === 'merchant' ? 1 : this.B.merchant.floorChance + this.B.baseUpgradeValues.merchantLuck * (this.save.persistent.baseUpgrades?.merchantLuck ?? 0);
+    const chance = force || this.floorDetour === 'merchant' ? 1 : this.B.merchant.floorChance + this.B.baseUpgradeValues.merchantLuck * (this.save.persistent.baseUpgrades?.merchantLuck ?? 0);
     if (Math.random() >= chance) return null;
     const rooms = (gen.rooms ?? []).filter((r) => !r.hall
       && !(gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h));
@@ -335,7 +349,7 @@ export class Exploration extends Emitter {
       return this.merchant;
     }
     // 寄り道で約束した行商ちゃんは、部屋の真ん中が空いていなくても、どこかの部屋で店を開く
-    if (this.floorDetour === 'merchant') {
+    if (force || this.floorDetour === 'merchant') {
       for (const r of [...rooms, ...(gen.rooms ?? [])]) {   // 大広間しか無い階なら、大広間でも
         for (let y = r.y; y < r.y + r.h; y++) {
           for (let x = r.x; x < r.x + r.w; x++) {
@@ -445,53 +459,218 @@ export class Exploration extends Emitter {
     }
   }
 
-  /** 鏡の衝立か（鏡の迷宮） */
-  isMirrorPane(x, y) {
-    return Boolean(this.map && !this.base && this.map.tileAt(x, y) === TILE.WALL && this.map.decoAt(x, y) === DECO.MIRROR);
+  // ---- 大娼館（data/brothelFloors.js）----
+  /** 扉の札・格子・館の場・お出迎えの列・囚われの客・指名ナンバーワン */
+  setupBrothel(gen, V) {
+    const G = gen.brothel;
+    this.brothel = { ...G, mirrorHits: {} };
+    const c = this.combat;
+    const S = stageCfg(this.B, this.save.currentRun.stageId);
+    const rooms = this.map.rooms;
+    const inside = (idx) => {
+      const r = rooms[idx];
+      return r ? this.units.filter((u) => u.kind === 'enemy' && u.tx >= r.x && u.tx < r.x + r.w && u.ty >= r.y && u.ty < r.y + r.h) : [];
+    };
+    // 格子見世：扉の代わりに、壊せる格子。中の子は、格子が壊れるまで出てこない
+    for (const d of G.doors.filter((x) => x.kind === 'lattice')) {
+      c.barriers().push({ x: d.x, y: d.y, turns: 99999, hp: 3, maxHp: 3, owner: null, color: '#ff4f9a', sub: '#ffd6ec', label: '格子', latticeRoom: d.room });
+    }
+    for (const [idx, kind] of Object.entries(G.kinds)) {
+      if (kind === 'lattice') for (const u of inside(+idx)) { u.caged = true; u.cageRoom = +idx; }
+    }
+    // 館の場（湯けむり・お香）
+    for (const z of G.zones) {
+      c.hazards().push({ kind: 'zone', zone: z.zone, cx: z.x, cy: z.y, r: z.r, turns: 99999, follow: false, owner: null,
+        color: z.zone === 'wet' ? '#9fe3ff' : '#ff8fc0', sub: '#ffffff', label: z.zone === 'wet' ? '湯けむり' : 'お香', attr: null });
+    }
+    // お出迎えの列（ロビー）
+    for (const g of G.greeters) {
+      let sp = null;
+      for (let i = 0; i < 12; i++) {
+        sp = this.randomSpecies();
+        if (!ENEMIES_BY_ID[sp]?.strong) break;
+      }
+      const e = this.spawnEnemy(sp, g.x, g.y);
+      if (e) { e.greeter = true; e.setDir?.(0, 1); }
+    }
+    // 囚われの客の間：接客中の部屋で、冒険者（NPC）が吸われている。助けると、お礼
+    if (V.captives) {
+      const busy = Object.entries(G.kinds).filter(([, k]) => k === 'busy').map(([i]) => +i).sort(() => Math.random() - 0.5);
+      let n = V.captives[0] + Math.floor(Math.random() * (V.captives[1] - V.captives[0] + 1));
+      const used = new Set(this.units.filter((u) => u.kind === 'adventurer').map((u) => u.speciesId));
+      for (const idx of busy) {
+        if (n <= 0) break;
+        const e = inside(idx).find((u) => !u.npcHold);
+        if (!e) continue;
+        const spot = this.freeNear(e.tx, e.ty);
+        if (spot.x === e.tx && spot.y === e.ty) continue;
+        const pool = ADVENTURERS.filter((a) => !used.has(a.id));
+        const def = pool[Math.floor(Math.random() * pool.length)];
+        if (!def) break;
+        used.add(def.id);
+        const a = this.spawnAdventurer(def, spot.x, spot.y);
+        c.adventurerBind(e, a);
+        n -= 1;
+      }
+    }
+    // 貴賓室：結界を張る強敵が「指名ナンバーワン」（エリート）
+    if (V.vip) {
+      const want = S.strong?.guarantee ?? [];
+      const e = this.units.find((u) => u.kind === 'enemy' && u.decoyOf == null && want.includes(u.speciesId));
+      if (e) {
+        c.makeElite(e);
+        e.name = `指名No.1・${e.name}`;
+        e.vip = true;
+      }
+    }
+    c.emit('log', 'brothelFloor', { name: V.name, desc: V.desc });
   }
 
-  /** 鏡を割る：通れるようになる。割れた音で、まわりの子が気づいてやってくる（ターンを使う） */
+  /** 大娼館：鏡張りの壁か（大きな姿見も） */
+  isMirrorPane(x, y) {
+    return Boolean(this.brothel && this.map && !this.base && this.map.tileAt(x, y) === TILE.WALL && this.map.decoAt(x, y) === DECO.MIRROR);
+  }
+
+  /** 鏡張りの壁に体当たり：1 回目はひび、2 回目で割れて曇る（技が跳ね返らなくなり、映った結界も消える）。弁償代を払う（ターンを使う） */
   smashMirror(x, y) {
-    const M = stageCfg(this.B, this.save.currentRun.stageId).mirrorBreak ?? { noise: 8 };
+    const S = stageCfg(this.B, this.save.currentRun.stageId);
+    const c = this.combat;
+    const map = this.map;
+    const k = y * map.w + x;
+    const gm = this.brothel.grandMirror;
+    const grand = Boolean(gm && gm.x === x && gm.y === y);
+    const floor = this.save.currentRun.floor ?? 1;
+    const fee = Math.round((grand ? S.grandMirrorFee : S.mirrorFee) * floor);
     if (this.travel) this.stopTravel('鏡');
     this.beginTurn();
-    const k = y * this.map.w + x;
-    this.map.tiles[k] = TILE.FLOOR;
-    this.map.deco[k] = DECO.NONE;
-    this.map.computeEdges();
-    let heard = 0;
-    for (const u of this.units) {
-      if (u.kind !== 'enemy' || chebyshev(u.tx, u.ty, x, y) > M.noise) continue;
-      if (!u.lured) heard += 1;
-      u.lured = true;
-    }
-    const c = this.combat;
+    const hits = (this.brothel.mirrorHits[k] = (this.brothel.mirrorHits[k] ?? 0) + 1);
     const p = c.body({ tx: x, ty: y });
     c.emit('anim', { unit: this.hero, tag: 'attack_side' });
     c.emit('se', { id: 'thud', tx: x, ty: y });
-    c.emit('se', { id: 'bubblePop', tx: x, ty: y, delay: 0.05 });
-    c.fx({ type: 'impact', x: p.x, y: p.y - 20, size: 56, color: '#e8e0ff' });
-    c.fx({ type: 'burst', x: p.x, y: p.y - 30, shapes: ['star', 'dot', 'heartLine'], colors: ['#ffffff', '#c9b8ff', '#ffd6ec'], count: 26, speed: [100, 280], size: [3, 8], life: 0.8, gravity: 260 });
-    c.fx({ type: 'callout', x: p.x, y: p.y - 80, text: heard ? `パリーン！（${heard} 人が気づいた）` : 'パリーン！', color: '#e8e0ff', size: 22 });
-    c.emit('log', 'mirrorBroken', { count: heard });
+    if (hits < (S.mirrorHits ?? 2)) {
+      c.fx({ type: 'impact', x: p.x, y: p.y - 20, size: 40, color: '#e8e0ff' });
+      c.fx({ type: 'callout', x: p.x, y: p.y - 80, text: `ピシッ……（もう一度で割れる・弁償 ${fee}G）`, color: '#e8e0ff', size: 20 });
+      c.emit('log', 'mirrorCracked', { fee });
+    } else {
+      if (grand) {
+        for (let i = 0; i < map.deco.length; i++) if (map.deco[i] === DECO.MIRROR) map.deco[i] = DECO.NONE;
+        map.tiles[k] = TILE.FLOOR;   // 大きな姿見は、割れると通れる
+        this.brothel.grandMirror = null;
+        c.exp.barriers = c.barriers().filter((b) => b.mirrorKey == null);
+      } else {
+        map.deco[k] = DECO.NONE;
+        c.exp.barriers = c.barriers().filter((b) => b.mirrorKey !== k);
+      }
+      map.computeEdges();
+      const run = this.save.currentRun;
+      const paid = Math.min(run.gold ?? 0, fee);
+      run.gold = (run.gold ?? 0) - paid;
+      const short = fee - paid;
+      const hb = c.body(this.hero);
+      if (paid > 0) c.fx({ type: 'damage', delay: 0.3, x: hb.x, y: c.head(this.hero).y - 50, text: `弁償 -${paid}G`, style: 'mp' });
+      if (short > 0) {
+        const mp = Math.min(c.mpRoom(), short * 2);
+        c.hs.mp -= mp;
+        c.fx({ type: 'callout', delay: 0.4, x: hb.x, y: c.head(this.hero).y - 90, text: `お金が足りない……体で払う（MP -${mp}）`, color: '#ff7ac8', size: 20 });
+      }
+      c.fx({ type: 'impact', x: p.x, y: p.y - 20, size: 60, color: '#e8e0ff' });
+      c.fx({ type: 'burst', x: p.x, y: p.y - 30, shapes: ['star', 'dot', 'heartLine'], colors: ['#ffffff', '#c9b8ff', '#ffd6ec'], count: grand ? 40 : 24, speed: [100, 280], size: [3, 8], life: 0.8, gravity: 260 });
+      c.fx({ type: 'callout', x: p.x, y: p.y - 80, text: grand ? 'パリーン！ ……館じゅうの鏡が曇った' : 'パリーン！ 鏡が曇った', color: '#e8e0ff', size: 22 });
+      c.emit('log', grand ? 'grandMirrorBroken' : 'mirrorBroken', { fee: paid, short });
+    }
     c.actedThisTurn = true;
     this.endHeroAction(null);
     return true;
   }
 
-  /** 合わせ鏡：鏡の前で番を終えると、鏡の中の自分が誘われる（経験値が濃くなる） */
-  tickMirror() {
-    if (this.base || !this.map) return;
-    const M = stageCfg(this.B, this.save.currentRun.stageId).mirrorGaze;
-    if (!M || this.combat.bound || this.combat.solo || this.combat.defeated) return;
-    const h = this.hero;
-    const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => this.isMirrorPane(h.tx + dx, h.ty + dy));
-    if (!near || Math.random() >= M.chance) return;
-    this.combat.addDensity?.(M.density);
-    const hb = this.combat.body(h);
-    this.combat.fx({ type: 'callout', x: hb.x, y: this.combat.head(h).y - 70, text: '鏡の中の自分が、誘われている……', color: '#c9b8ff', size: 18, life: 1.8 });
-    this.combat.fx({ type: 'burst', x: hb.x, y: hb.y - 30, shapes: ['heart', 'star'], colors: ['#c9b8ff', '#ffd6ec'], count: 8, speed: [20, 60], size: [4, 7], life: 1.0, gravity: -40 });
-    this.combat.emit('log', 'mirrorGaze', { density: M.density });
+  doorAt(x, y) {
+    return this.brothel?.doors.find((d) => d.x === x && d.y === y) ?? null;
+  }
+
+  /** 個室の扉を開ける（主人公が入った・敵が通った）。札に書いてあったとおりのことが起きる */
+  openRoomDoor(x, y, byHero = false) {
+    const d = this.doorAt(x, y);
+    if (!d || d.opened || d.kind === 'lattice') return false;
+    for (const o of this.brothel.doors) {
+      if (o.room !== d.room || o.kind === 'lattice') continue;
+      o.opened = true;
+      this.map.deco[o.y * this.map.w + o.x] = DECO.NONE;
+    }
+    if (!byHero) return true;
+    const r = this.map.rooms[d.room];
+    const inside = r ? this.units.filter((u) => u.kind === 'enemy' && u.tx >= r.x && u.tx < r.x + r.w && u.ty >= r.y && u.ty < r.y + r.h) : [];
+    const c = this.combat;
+    const hb = c.body(this.hero);
+    const hy = c.head(this.hero).y;
+    const S = stageCfg(this.B, this.save.currentRun.stageId);
+    if (d.kind === 'vacant' || !inside.length) {
+      c.fx({ type: 'callout', x: hb.x, y: hy - 60, text: '空室', color: '#bcd6ff', size: 20 });
+      c.emit('log', 'doorVacant', {});
+      return true;
+    }
+    for (const u of inside) u.lured = true;
+    if (d.kind === 'nominate') {
+      // 指名待ち：手招きに乗ってしまった。見とれて動けず、経験値も濃くなる（得るものは無い）
+      c.handleEvents(c.conditions.addStatus('charmed', 1), inside[0], null);
+      c.addDensity?.(S.nominateDensity ?? 30);
+      c.fx({ type: 'wash', color: '#ff4f9a', alpha: 0.25, mode: 'full', life: 1.0 });
+      c.fx({ type: 'callout', x: hb.x, y: hy - 60, text: '指名してしまった……♡', color: '#ff4f9a', size: 24, wobble: 0.1 });
+      c.later(0.3, () => c.speak(inside[0], 'いらっしゃいませ♡ ご指名、ありがとうございます……♡'));
+      c.emit('log', 'doorNominate', { name: inside[0].name });
+    } else {
+      c.fx({ type: 'callout', x: hb.x, y: hy - 60, text: 'お邪魔虫……！', color: '#ff9fd0', size: 22 });
+      c.later(0.3, () => c.speak(inside[0], 'あら……のぞき見？ いけないお客さん♡'));
+      c.emit('log', 'doorBusy', { name: inside[0].name });
+    }
+    return true;
+  }
+
+  /** 呼び鈴：近くの子が集まってくる。代わりに、ボーイさんのお世話（MP 回復・チップ・階段の場所） */
+  ringBell(x, y) {
+    const b = this.brothel?.bells.find((o) => o.x === x && o.y === y && !o.used);
+    if (!b) return false;
+    b.used = true;
+    const S = stageCfg(this.B, this.save.currentRun.stageId).bell ?? { noise: 10, mpHeal: 0.15, tip: 20 };
+    const V = this.brothelVariant ?? {};
+    const c = this.combat;
+    let heard = 0;
+    for (const u of this.units) {
+      if (u.kind !== 'enemy' || u.caged || chebyshev(u.tx, u.ty, x, y) > S.noise) continue;
+      if (!u.lured) heard += 1;
+      u.lured = true;
+    }
+    const hs = c.hs;
+    const mp = Math.min(hs.maxMp - hs.mp, Math.round(hs.maxMp * S.mpHeal));
+    hs.mp += mp;
+    const floor = this.save.currentRun.floor ?? 1;
+    const tip = Math.round(S.tip * floor * (V.bellTipMul ?? 1));
+    const hb = c.body(this.hero);
+    c.eco.gainGold(tip, hb.x, c.head(this.hero).y - 40);
+    // 階段の場所を教えてもらう
+    for (let i = 0; i < this.map.tiles.length; i++) if (this.map.tiles[i] === TILE.STAIRS) this.map.explored[i] = 1;
+    this.stairsRevealed = true;
+    c.emit('se', { id: 'holyChime', tx: x, ty: y });
+    c.fx({ type: 'ring', x: hb.x, y: hb.y - 20, r: 120, color: '#ffd36b', width: 5, alpha: 0.8, life: 0.9 });
+    if (mp > 0) c.fx({ type: 'damage', delay: 0.2, x: hb.x, y: c.head(this.hero).y - 20, text: `MP +${mp}`, style: 'heal' });
+    c.fx({ type: 'callout', x: hb.x, y: c.head(this.hero).y - 80, text: `チリーン♪ ボーイさんのお世話（${heard} 人が気づいた）`, color: '#ffd36b', size: 20, life: 1.8 });
+    c.emit('log', 'bellRung', { count: heard, mp, gold: tip });
+    return true;
+  }
+
+  /** 格子が壊れた：中の子が出てくる */
+  onLatticeBroken(room) {
+    for (const u of this.units) {
+      if (u.kind !== 'enemy' || u.cageRoom !== room || !u.caged) continue;
+      u.caged = false;
+      u.lured = true;
+      this.combat.speak(u, 'やっと、出られた……♡ 待ってたのよ？');
+    }
+  }
+
+  /** 主人公の番の終わり：扉の上に立った子は、扉を開ける */
+  tickBrothel() {
+    if (!this.brothel) return;
+    for (const u of this.units) if (u.kind === 'enemy') this.openRoomDoor(u.tx, u.ty, false);
   }
 
   // ---- 繁華街（ステージ3）----
@@ -1363,6 +1542,8 @@ export class Exploration extends Emitter {
     }
     hero.moveTo(nx, ny);
     this.emit('unitStep', hero);
+    this.openRoomDoor(nx, ny, true);   // 大娼館：個室の扉を開けた
+    this.ringBell(nx, ny);            // 大娼館：呼び鈴を鳴らした
     const trap = this.traps?.find((t) => t.x === nx && t.y === ny);
     if (trap) {
       this.traps = this.traps.filter((t) => t !== trap);
@@ -1561,7 +1742,7 @@ export class Exploration extends Emitter {
     this.tickReinforce();
     this.tickNight();
     this.tickDream();
-    this.tickMirror();   // 鏡の迷宮：合わせ鏡
+    this.tickBrothel();   // 大娼館：扉を通った子・…
     this.combat.bonds.tryStart(1);
     this.emit('turn', this.turnCount);
 
@@ -2063,6 +2244,32 @@ export class Exploration extends Emitter {
     if (e.tout && !e.tout.done && e.hp >= e.maxHp && !boundPhase) return;
     if (e.stunTurns > 0) {
       e.stunTurns -= 1;   // ひるみ中は動かない
+      return;
+    }
+    // 大娼館：お出迎えの列の子は、主人公が前を通るまで並んで待つ。前を向いて通ると見せつけ、背を向けると後ろから
+    if (e.greeter && !e.greeterFree) {
+      const hero = this.hero;
+      if (e.hp < e.maxHp) e.greeterFree = true;
+      else if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) { e.setDir?.(0, 1); return; }
+      else {
+        e.greeterFree = true;
+        const back = (e.tx - hero.tx) * (hero.dir?.dx ?? 0) + (e.ty - hero.ty) * (hero.dir?.dy ?? 0) < 0;
+        if (!back && !boundPhase && !this.combat.bound) {
+          this.combat.showOff(e);
+          return;
+        }
+      }
+    }
+    // 格子見世：格子の向こうの子は、格子が壊れるまで出てこない（見せつけ・遠くからの技はしてくる）
+    // すり抜けの技などで格子の外へ出てしまった子は、もう閉じ込められていない
+    if (e.caged) {
+      const r = this.map.rooms[e.cageRoom];
+      if (!r || e.tx < r.x || e.tx >= r.x + r.w || e.ty < r.y || e.ty >= r.y + r.h) e.caged = false;
+    }
+    if (e.caged && !boundPhase) {
+      const dist = this.enemyDist(e);
+      const seen = this.map.isVisible(e.tx, e.ty);
+      if (seen) this.combat.enemyDecide(e, { dist, sees: seen });
       return;
     }
     this.combat.fallenAbilityTurn(e);   // 堕ちた子の能力（堕天の祝福）

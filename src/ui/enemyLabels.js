@@ -54,7 +54,8 @@ const TIER_STYLE = {
 
 // view.overlays は DungeonView.draw が作る（各敵の足元の画面座標）
 // hitsOf(u)：その子を倒すまでの、いまの武器での目安の回数（頭上に「あと◯発」）
-export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null) {
+// touchOf(u)：拳のとき、その子のチャームポイントに触れてしまう確率（頭上に「さわり◯%」）
+export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null, touchOf = null) {
   g.save();
   g.textAlign = 'left';
   g.textBaseline = 'alphabetic';
@@ -103,6 +104,18 @@ export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null)
       g.strokeText(t, bx + bw + 4, by + 3);
       g.fillStyle = hits <= 1 ? '#ffe066' : '#ffffff';
       g.fillText(t, bx + bw + 4, by + 3);
+      g.restore();
+    }
+    const touch = touchOf ? touchOf(u) : null;
+    if (touch != null) {
+      g.save();
+      g.font = `bold 11px ${B.ui.fontFamily}`;
+      g.textBaseline = 'middle';
+      const t = `さわり${Math.round(touch * 100)}%`;
+      g.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+      g.strokeText(t, bx + bw + 4, by + 15);
+      g.fillStyle = touch >= 0.2 ? '#ff4f9a' : '#ffb3d9';
+      g.fillText(t, bx + bw + 4, by + 15);
       g.restore();
     }
     const xpProgress = clamp01(u.exp / enemyExpNeeded(u.level, B));

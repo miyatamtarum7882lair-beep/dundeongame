@@ -21,16 +21,16 @@ export const STAGES = [
     unlockAfter: 'meadow'
   },
   {
-    id: 'mirror', no: 4, name: '鏡の迷宮', short: '鏡',
-    desc: '鏡の衝立が並ぶ迷宮。映った子は本物とは限らない。鏡は割れば近道になるが、音で気づかれる。結界を張る子が待っている',
-    color: '#c9b8ff', bg: '#0c0818',
+    id: 'brothel', no: 4, name: '大娼館 桃源楼', short: '娼館',
+    desc: '7 階建ての大娼館。個室の扉の札を見て、開けるか回り道するか。鏡張りの壁は技を跳ね返し、結界を映す。果てるたびに、お代を取られる',
+    color: '#ff6fae', bg: '#14060e',
     unlockAfter: 'district'
   },
   {
     id: 'boudoir', no: 5, name: '夢魔の寝室', short: '寝室',
     desc: '夢のいちばん深いところ。通路は移ろい、偽の出口が誘う。目覚めのしるしを集めて、目を覚まそう',
     color: '#d68cff', bg: '#12061a',
-    unlockAfter: 'mirror'
+    unlockAfter: 'brothel'
   }
 ];
 
@@ -45,7 +45,9 @@ export function stageUnlocked(persistent, id) {
   const s = STAGES_BY_ID[id];
   if (!s || s.planned) return false;
   if (!s.unlockAfter || persistent?.debugSettings?.allStages) return true;
-  return (persistent?.stageClears?.[s.unlockAfter] ?? 0) > 0;
+  // 鏡の迷宮（撤廃。大娼館に置き換え）を抜けた記録は、大娼館を抜けたことにする
+  const alias = s.unlockAfter === 'brothel' ? persistent?.stageClears?.mirror ?? 0 : 0;
+  return (persistent?.stageClears?.[s.unlockAfter] ?? 0) + alias > 0;
 }
 
 /** そのステージの地形・敵の設定（balance.dungeon に、stages[id].dungeon を重ねたもの） */

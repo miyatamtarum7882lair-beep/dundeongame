@@ -125,7 +125,7 @@ export function openStatusView(o) {
     const side = el('div', '', { display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '0' });
     side.append(el('div', '装備', { fontSize: '15px', fontWeight: 'bold', color: '#ffb9dc' }));
     const wi = WEAPON_INFO[s.weaponType];
-    side.append(slot('武器', wi?.glyph ?? '剣', wi?.color ?? GOLD, s.weapon, `攻撃力 ${s.attack}・${wi?.reach ?? ''}`, { locked: '拾ったときだけ持ち替え' }));
+    side.append(slot('武器', wi?.glyph ?? '剣', wi?.color ?? GOLD, s.weapon, `攻撃力 ${s.attack}・${wi?.reach ?? ''}${s.weaponDesc ? `・${s.weaponDesc}` : ''}${s.touchRate != null ? `・さわり率 ${Math.round(s.touchRate * 100)}%` : ''}`, { locked: '拾ったときだけ持ち替え' }));
     side.append(s.armor
       ? slot('防具', '防', '#9fe3ff', s.armor.name, `${s.armor.text}・耐久 ${s.armor.dur}/${s.armor.maxDur}${s.armor.desc ? `　${s.armor.desc}` : ''}`, { locked: '拾ったときだけ着替え' })
       : slot('防具', '防', '#9fe3ff', 'なし', '床に落ちている防具を拾うと着られる', { empty: true }));

@@ -11,6 +11,7 @@ import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 import { drainTakenMul } from './heroBonus.js';
+import { TILE, DECO } from '../dungeon/generate.js';
 
 const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 const pickLine = (list) => (Array.isArray(list) ? list[Math.floor(Math.random() * list.length)] : list) ?? null;
@@ -205,12 +206,67 @@ export const gimmickMethods = {
       const p = this.body({ tx: t.x, ty: t.y });
       this.fx({ type: 'glyph', delay: 0.04 * i, x: p.x, y: p.y + 42, style: 'heart', color: th.main, sub: th.glow, r: 28, life: 0.7 });
     }
+    this.mirrorBarrier(e, s, tiles);   // 大娼館：鏡のそばなら、結界が鏡に映ってもう 1 組
     const hb = this.body(this.exp.hero);
     const what = s.shape === 'cage' ? '囲まれた' : s.shape === 'line' ? '道をふさがれた' : '退路をふさがれた';
     this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(this.exp.hero).y - 80, text: `${s.label ? `「${s.label}」の結界に、` : '結界に、'}${what}`, color: th.main, size: 20, life: 1.8 });
     this.emit('se', { id: 'lockClick', tx: this.exp.hero.tx, ty: this.exp.hero.ty, delay: 0.2 });
     this.emit('log', 'barrierSet', { name: e.name, count: tiles.length, turns: s.turns });
     return true;
+  },
+
+  /**
+   * 大娼館：主人公の近く（barrierMirrorRange マス以内）に鏡張りの壁があると、結界が鏡に映って、主人公をはさんだ反対側にもう 1 組できる
+   *   囲い（cage）は、ひとまわり大きな輪。その鏡を割れば、映った結界は消える（exploration.smashMirror）
+   */
+  mirrorBarrier(e, s, tiles) {
+    if (!this.exp.brothel) return 0;
+    const map = this.exp.map;
+    const hero = this.exp.hero;
+    const R = this.B.stages?.brothel?.barrierMirrorRange ?? 3;
+    let key = null;
+    let best = Infinity;
+    for (let y = hero.ty - R; y <= hero.ty + R; y++) {
+      for (let x = hero.tx - R; x <= hero.tx + R; x++) {
+        if (map.tileAt(x, y) !== TILE.WALL || map.decoAt(x, y) !== DECO.MIRROR) continue;
+        const d = chebyshev(x, y, hero.tx, hero.ty);
+        if (d < best) { best = d; key = { k: y * map.w + x, x, y }; }
+      }
+    }
+    if (!key) return 0;
+    let extra;
+    if (s.shape === 'cage') {
+      const r = (s.r ?? 1) + 1;
+      extra = [];
+      for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (Math.max(Math.abs(x), Math.abs(y)) === r) extra.push({ x: hero.tx + x, y: hero.ty + y });
+    } else extra = tiles.map((t) => ({ x: 2 * hero.tx - t.x, y: 2 * hero.ty - t.y }));
+    const list = this.barriers();
+    extra = extra.filter((t) => map.isWalkable(t.x, t.y) && !this.exp.unitAt(t.x, t.y) && !(t.x === hero.tx && t.y === hero.ty) && !list.some((b) => b.x === t.x && b.y === t.y));
+    if (!extra.length) return 0;
+    const from = this.body({ tx: key.x, ty: key.y });
+    for (const t of extra) {
+      list.push({ x: t.x, y: t.y, turns: s.turns, hp: s.hp ?? 1, maxHp: s.hp ?? 1, owner: e.id, color: '#c9b8ff', sub: '#ffffff', label: '鏡の結界', untilOwnerDies: Boolean(s.untilOwnerDies), mirrorKey: key.k });
+      this.fx({ type: 'flow', from: { x: from.x, y: from.y - 30 }, to: this.body({ tx: t.x, ty: t.y }), shapes: ['heartLine', 'star'], colors: ['#c9b8ff', '#ffffff'], count: 4, life: 0.35, spanSec: 0.15, arc: 20, size: [4, 7] });
+    }
+    const hb = this.body(hero);
+    this.fx({ type: 'callout', delay: 0.6, x: hb.x, y: this.head(hero).y - 110, text: '結界が鏡に映った……！（その鏡を割れば消える）', color: '#c9b8ff', size: 20, life: 2.0 });
+    this.emit('log', 'barrierMirrored', { count: extra.length });
+    return extra.length;
+  },
+
+  /** 大娼館のお代：果てるたびに、持っているお金のいくらか（combatClimax から） */
+  brothelClimaxFee() {
+    const S = this.B.stages?.[this.save.currentRun.stageId];
+    if (!S?.climaxFee || !this.exp?.brothel) return 0;
+    const run = this.save.currentRun;
+    const fee = Math.floor((run.gold ?? 0) * S.climaxFee);
+    if (fee <= 0) return 0;
+    run.gold -= fee;
+    const hb = this.body(this.exp.hero);
+    this.fx({ type: 'damage', delay: 0.6, x: hb.x, y: this.head(this.exp.hero).y - 60, text: `お代 -${fee}G`, style: 'mp', big: true });
+    this.later(0.8, () => this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 100, text: 'お代は、いただきますね♡', color: '#ff6fae', size: 22 }));
+    this.emit('log', 'climaxFee', { amount: fee });
+    return fee;
   },
 
   barrierAt(x, y) {
@@ -228,6 +284,7 @@ export const gimmickMethods = {
     this.fx({ type: 'impact', x: p.x, y: p.y - 10, size: 40, color: b.color });
     if (b.hp <= 0) {
       this.exp.barriers = this.barriers().filter((o) => o !== b);
+      if (b.latticeRoom != null) this.exp.onLatticeBroken?.(b.latticeRoom);   // 格子見世：中の子が出てくる
       this.fx({ type: 'burst', x: p.x, y: p.y - 10, shapes: ['heartLine', 'heart', 'dot'], colors: [b.color, '#ffffff', b.sub], count: 18, speed: [80, 220], size: [4, 9], life: 0.7 });
       this.fx({ type: 'callout', x: p.x, y: p.y - 60, text: 'パリンッ', color: '#ffffff', size: 22 });
       this.emit('log', 'barrierBroken', {});
@@ -312,30 +369,6 @@ export const gimmickMethods = {
       this.exp.refresh?.();
     }
     return n;
-  },
-
-  /** 鏡の迷宮：階の始めに、敵の何人かのそばに、そっくりの鏡像を立てる（エリートには付けない） */
-  seedReflections(R) {
-    let n = 0;
-    for (const e of this.exp.units.filter((u) => u.kind === 'enemy' && u.decoyOf == null && !u.elite && !u.comboId && !u.dojoRole)) {
-      if (n >= R.max) break;
-      if (Math.random() >= R.chance) continue;
-      n += this.spawnDecoys(e, { n: 1, turns: 99999, tell: 'none', look: 'clone', place: 'aroundSelf', silent: true, reflection: true });
-    }
-    return n;
-  },
-
-  /** 鏡像に隣まで近づいた：ただの鏡像だと分かる（半透明になる） */
-  revealReflections() {
-    const hero = this.exp.hero;
-    for (const d of this.exp.units) {
-      if (!d.reflection || d.revealed || d.hp <= 0 || chebyshev(d.tx, d.ty, hero.tx, hero.ty) > 1) continue;
-      d.revealed = true;
-      d.decoyLook = 'ghost';
-      const p = this.body(d);
-      this.fx({ type: 'callout', x: p.x, y: this.head(d).y - 24, text: 'ただの鏡像……！', color: '#c9b8ff', size: 18 });
-      this.emit('log', 'reflectionRevealed', { name: d.name });
-    }
   },
 
   /** 跳んで背後へ。跳んだ跡に、残像を残す（舌出しバニー） */
@@ -423,7 +456,6 @@ export const gimmickMethods = {
 
   /** 主人公が、そのマスへ歩いた（exploration.doMove）。投げキッスを踏みつぶす・罠を踏む */
   heroSteppedGimmick(x, y) {
-    this.revealReflections();
     const hz = this.hazards();
     for (const m of hz.filter((h) => h.kind === 'missile' && h.x === x && h.y === y)) {
       this.exp.hazards = this.hazards().filter((h) => h !== m);
@@ -750,7 +782,6 @@ export const gimmickMethods = {
       this.speak(sib, '……ぽしょ。起こしてくれて、ありがと');
       this.emit('log', 'twinRevived', { name: sib.name });
     }
-    this.revealReflections();
     if ((this.silenceTurns ?? 0) > 0) {
       this.silenceTurns -= 1;
       if (this.silenceTurns === 0) this.emit('log', 'silenceEnd', {});

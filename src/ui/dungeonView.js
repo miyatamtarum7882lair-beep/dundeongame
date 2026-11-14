@@ -152,21 +152,28 @@ export class DungeonView {
     }
   }
 
-  /** 鏡の迷宮の床：磨かれた紫の市松。ときどき、光が映り込む */
-  drawMirrorFloor(g, x, y, stairs, time) {
+  /** 大娼館の床：深い紅の絨毯に、金の菱形の模様 */
+  drawBrothelFloor(g, x, y, stairs) {
     const T = this.B.tile.size;
     const px = x * T;
     const py = y * T;
-    g.fillStyle = (x + y) % 2 === 0 ? '#2a1f44' : '#221838';
+    g.fillStyle = (x + y) % 2 === 0 ? '#4a1030' : '#420d2b';
     g.fillRect(px, py, T, T);
-    g.fillStyle = 'rgba(201, 184, 255, 0.12)';
-    g.fillRect(px, py, T, 2);
-    g.fillRect(px, py, 2, T);
-    const s = hash(x, y, 7);
-    if (s < 0.18) {
-      g.fillStyle = `rgba(255, 214, 236, ${(0.12 + 0.1 * Math.sin(time * 1.6 + s * 40)).toFixed(3)})`;
-      g.fillRect(px + 10 + Math.floor(s * 120) % 30, py + 12, 14, 3);
+    // 金の菱形（4 マスで 1 つの模様）
+    if ((x + y) % 2 === 0) {
+      g.fillStyle = 'rgba(255, 211, 107, 0.22)';
+      const cx = px + T / 2;
+      const cy = py + T / 2;
+      g.beginPath();
+      g.moveTo(cx, cy - 10);
+      g.lineTo(cx + 10, cy);
+      g.lineTo(cx, cy + 10);
+      g.lineTo(cx - 10, cy);
+      g.closePath();
+      g.fill();
     }
+    g.fillStyle = 'rgba(255, 143, 192, 0.08)';
+    g.fillRect(px, py, T, 2);
     if (!stairs) return;
     for (let i = 0; i < STAIR_SHADES.length; i++) {
       g.fillStyle = STAIR_SHADES[i];
@@ -174,32 +181,48 @@ export class DungeonView {
     }
   }
 
-  /** 鏡の衝立：銀の枠に、桃色と藤色の鏡面。斜めの光が流れる（体当たりで割れる） */
-  drawMirrorPane(g, x, y, time) {
+  /** 個室の扉（閉じている）：桃色の両開きの扉と、金の取っ手 */
+  drawRoomDoor(g, x, y) {
     const T = this.B.tile.size;
     const px = x * T;
     const py = y * T;
-    // 足元の影
-    g.fillStyle = 'rgba(10, 5, 20, 0.5)';
-    g.fillRect(px + 4, py + T - 10, T - 8, 8);
-    // 枠（少し背が高い）
-    const top = py - 22;
-    g.fillStyle = '#d9d0ee';
-    g.fillRect(px + 5, top, T - 10, T + 14);
-    g.fillStyle = '#9d8fc4';
-    g.fillRect(px + 5, top + T + 10, T - 10, 4);
-    // 鏡面
+    g.fillStyle = '#2a0818';
+    g.fillRect(px + 4, py + 4, T - 8, T - 8);
+    g.fillStyle = '#c2386f';
+    g.fillRect(px + 7, py + 7, T / 2 - 9, T - 14);
+    g.fillRect(px + T / 2 + 2, py + 7, T / 2 - 9, T - 14);
+    g.fillStyle = '#ff8fc0';
+    g.fillRect(px + 11, py + 12, T / 2 - 17, 3);
+    g.fillRect(px + T / 2 + 6, py + 12, T / 2 - 17, 3);
+    g.fillStyle = '#ffd36b';
+    g.fillRect(px + T / 2 - 6, py + T / 2, 3, 6);
+    g.fillRect(px + T / 2 + 3, py + T / 2, 3, 6);
+  }
+
+  /** 鏡張りの壁：いつもの壁に、金の枠の鏡がはまっている。大きな姿見は背が高い（どちらも割れる） */
+  drawMirrorWall(g, x, y, face, time, grand = false) {
+    const T = this.B.tile.size;
+    const px = x * T;
+    const py = y * T;
+    if (!grand) this.drawWall(g, x, y, face);
+    else {
+      g.fillStyle = 'rgba(10, 5, 20, 0.5)';
+      g.fillRect(px + 4, py + T - 10, T - 8, 8);
+    }
+    const top = grand ? py - 30 : py + 6;
+    const hgt = grand ? T + 22 : T - 14;
+    g.fillStyle = '#ffd36b';
+    g.fillRect(px + 6, top, T - 12, hgt);
     const gx = px + 10;
-    const gy = top + 6;
+    const gy = top + 4;
     const gw = T - 20;
-    const gh = T + 2;
+    const gh = hgt - 8;
     const grad = g.createLinearGradient(gx, gy, gx, gy + gh);
-    grad.addColorStop(0, '#ffd6ec');
+    grad.addColorStop(0, '#ffe6f3');
     grad.addColorStop(0.5, '#c9b8ff');
     grad.addColorStop(1, '#8f7fd8');
     g.fillStyle = grad;
     g.fillRect(gx, gy, gw, gh);
-    // 流れる光
     const k = ((time * 0.35 + hash(x, y, 3)) % 1.6) - 0.3;
     g.save();
     g.beginPath();
@@ -209,19 +232,19 @@ export class DungeonView {
     g.beginPath();
     const lx = gx + k * gw * 1.4;
     g.moveTo(lx, gy);
-    g.lineTo(lx + 10, gy);
-    g.lineTo(lx - 14, gy + gh);
-    g.lineTo(lx - 24, gy + gh);
+    g.lineTo(lx + 8, gy);
+    g.lineTo(lx - 12, gy + gh);
+    g.lineTo(lx - 20, gy + gh);
     g.closePath();
     g.fill();
     g.restore();
-    // てっぺんのハート
-    g.fillStyle = '#ff7ac0';
-    const hx = px + T / 2;
-    const hy = top + 2;
-    g.fillRect(hx - 5, hy - 2, 4, 4);
-    g.fillRect(hx + 1, hy - 2, 4, 4);
-    g.fillRect(hx - 3, hy + 2, 6, 3);
+    if (grand) {
+      g.fillStyle = '#ff4f9a';
+      const hx = px + T / 2;
+      g.fillRect(hx - 6, top - 6, 5, 5);
+      g.fillRect(hx + 1, top - 6, 5, 5);
+      g.fillRect(hx - 4, top - 1, 8, 4);
+    }
   }
 
   dim(g, x, y, meadow = false) {
@@ -553,7 +576,8 @@ export class DungeonView {
     // 1. 床と階段（草原は、芝・小道・草むら・花畑）
     const city = map.dcfg?.layout === 'district';
     const dream = map.dcfg?.layout === 'boudoir';
-    const mirrorStage = map.dcfg?.layout === 'mirror';
+    const brothel = map.dcfg?.layout === 'brothel';
+    const grand = exp.brothel?.grandMirror ?? null;
     const fakes = dream ? new Set((exp.specialTiles ?? []).filter((t) => t.kind === 'fakeExit').map((t) => t.y * map.w + t.x)) : null;
     const meadow = map.stageId === 'meadow';
     const time = performance.now() / 1000;
@@ -584,7 +608,10 @@ export class DungeonView {
         if (dream) this.drawDreamFloor(g, x, y, map.deco[i], t === TILE.STAIRS || fakes.has(i), time);
         else if (city) this.drawCityFloor(g, x, y, map.deco[i], t === TILE.STAIRS, time);
         else if (meadow) this.drawMeadowFloor(g, x, y, map.deco[i], t === TILE.STAIRS);
-        else if (mirrorStage) this.drawMirrorFloor(g, x, y, t === TILE.STAIRS, time);
+        else if (brothel) {
+          this.drawBrothelFloor(g, x, y, t === TILE.STAIRS);
+          if (map.deco[i] === DECO.ROOMDOOR) this.drawRoomDoor(g, x, y);
+        }
         else this.drawFloor(g, x, y, t === TILE.STAIRS);
         if (!map.visible[i]) this.dim(g, x, y, dimKind);
       }
@@ -608,7 +635,7 @@ export class DungeonView {
       for (let x = x0; x <= x1; x++) {
         const i = y * map.w + x;
         if (!map.explored[i] || map.tiles[i] !== TILE.WALL || !map.edge[i]) continue;
-        if (mirrorStage && map.deco[i] === DECO.MIRROR) this.drawMirrorPane(g, x, y, time);
+        if (brothel && map.deco[i] === DECO.MIRROR) this.drawMirrorWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time, Boolean(grand && grand.x === x && grand.y === y));
         else if (dream) this.drawDreamWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time);
         else if (city) this.drawCityWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time);
         else if (meadow) this.drawMeadowWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL);
