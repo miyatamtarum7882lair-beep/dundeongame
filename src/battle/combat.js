@@ -55,6 +55,7 @@ import { wave10Methods } from './combatWave10.js';
 import { fenceMethods } from './combatFence.js';
 import { eventMethods } from './combatEvents.js';
 import { reworkMethods } from './combatRework.js';
+import { signatureMethods } from './combatSignature.js';
 import { enemySynergyMethods } from './combatSynergy.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 import { setRaceBonusConfig } from './enemyPerks.js';
@@ -420,5 +421,6 @@ mixin(Combat,
   enemySynergyMethods,
   fenceMethods,
   eventMethods,
-  reworkMethods
+  reworkMethods,
+  signatureMethods
 );

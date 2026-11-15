@@ -172,7 +172,7 @@ export const intentPlusMethods = {
     }
     // 溜めの大技：届く必殺技があるとき
     if (I.chargeUp.styles.includes(style) && Math.random() < I.chargeUp.chance) {
-      const sk = (ENEMIES_BY_ID[e.speciesId]?.skills ?? []).filter((id) => SKILL_DEFS[id]?.category === 'special' && !SKILL_DEFS[id]?.timed && dist <= this.skillRangeOf(e, id));
+      const sk = (ENEMIES_BY_ID[e.speciesId]?.skills ?? []).filter((id) => SKILL_DEFS[id]?.category === 'special' && !SKILL_DEFS[id]?.timed && !SKILL_DEFS[id]?.setup && dist <= this.skillRangeOf(e, id));
       if (sk.length) { const id = sk[Math.floor(Math.random() * sk.length)]; return { kind: 'chargeUp', skillId: id, step: 0, of: I.chargeUp.turns, range: this.chargeRangeOf(e, id) }; }
     }
     // 仲間を呼ぶ
@@ -452,6 +452,7 @@ export const intentPlusMethods = {
     this.eventsEnemyHit?.(e);   // イベント「写し身の双子の鏡」：写し身を叩いてしまった   // イベント「気まぐれ猫のなつき」：叩いた子は、なつかない
     this.gimmickDamaged?.(e, dmg);   // 分身は、どんな一撃でも消える
     this.reworkDamaged?.(e);         // 青髪ギャル：むちむちが剥がれる
+    this.sigDamaged?.(e);            // 看板の攻め：焦らしが抜ける・宣言に抗う
     this.w10Damaged?.(e, dmg);       // 体力を分け合う双子
     const it = e.intent;
     if (it && (it.kind === 'callAllies' || it.kind === 'primp')) e.intentBroken = true;

@@ -17,6 +17,7 @@ import { WAVE8_DIALOGUE } from './enemyDialogueWave8.js';
 import { WAVE9_DIALOGUE } from './enemyDialogueWave9.js';
 import { WAVE10_DIALOGUE } from './enemyDialogueWave10.js';
 import { REVAMP_NEW_LINES } from './skillRevamp.js';
+import { SIG_LINES } from './skillsSignature.js';
 
 export const ENEMY_DIALOGUE = {
   ...WAVE1_DIALOGUE,
@@ -267,7 +268,7 @@ export function familiarLineFor(speciesId, tier) {
 }
 
 // 技の刷新で新しく作った技の台詞（data/skillRevamp.js）
-for (const [sp, lines] of Object.entries(REVAMP_NEW_LINES)) {
+for (const [sp, lines] of Object.entries({ ...REVAMP_NEW_LINES, ...SIG_LINES })) {
   if (!ENEMY_DIALOGUE[sp]) continue;
   ENEMY_DIALOGUE[sp].skillLines = { ...(ENEMY_DIALOGUE[sp].skillLines ?? {}), ...lines };
 }

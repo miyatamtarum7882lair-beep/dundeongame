@@ -13,6 +13,7 @@ import { WAVE10_SKILL_NAMES } from './skillsWave10.js';
 import { DECOY_SKILL_NAMES } from './skillsDecoy.js';
 import { ULTIMATE_SKILL_NAMES } from './ultimateSkills.js';
 import { REVAMP_NEW_NAMES } from './skillRevamp.js';
+import { SIG_SKILL_NAMES } from './skillsSignature.js';
 
 export const DEFEAT_SKILLS = {
   normalAttack: { name: '通常攻撃', kind: 'basic' },
@@ -62,5 +63,6 @@ export const DEFEAT_SKILLS = {
   ...WAVE10_SKILL_NAMES,
   ...DECOY_SKILL_NAMES,
   ...ULTIMATE_SKILL_NAMES,
-  ...REVAMP_NEW_NAMES
+  ...REVAMP_NEW_NAMES,
+  ...SIG_SKILL_NAMES
 };

@@ -1,6 +1,7 @@
 // 敵ロスター。固有技が未実装の敵は、既存の共通技を仮に使用する。
 // skills は固有の特殊攻撃、bindSkills は使える拘束技。
 import { REVAMP_ROSTER } from './skillRevamp.js';
+import { SIG_ROSTER } from './skillsSignature.js';
 import { WAVE9_KITS } from './skillsWave9.js';
 import { WAVE10_KITS, WAVE10_TRAITS } from './skillsWave10.js';
 
@@ -279,6 +280,7 @@ export const ENEMIES = [
 ];
 // 技の刷新：必殺技は 1 体 2 つ（data/skillRevamp.js）
 for (const e of ENEMIES) if (REVAMP_ROSTER[e.id]) e.skills = [...REVAMP_ROSTER[e.id]];
+for (const e of ENEMIES) if (SIG_ROSTER[e.id]) e.skills = [...SIG_ROSTER[e.id]];   // 看板の攻め（skillsSignature.js）
 // 既存の銀狐メイドさんも、メイド連携に加わる
 for (const e of ENEMIES) if (e.id === 'silverFoxMaid') e.maid = true;
 

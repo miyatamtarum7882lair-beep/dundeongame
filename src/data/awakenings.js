@@ -3,10 +3,15 @@
 //   目覚めるきっかけ
 //     fence … 盗品の闇取引：その子に盗まれた物を、行商ちゃんに売られる（battle/combatFence.js）
 //     event … イベントを達成する（data/events.js。イベントの id と同じ id）
+//     feat  … 看板の攻めを、主人公に決める（data/skillsSignature.js の SIG_AWAKENINGS。battle/combatSignature.js の sigFeat）
 //   目覚めた子を倒す・その子の誘惑をはねのけると、雪辱ポイントを多めにもらえる（balance.js の awaken）
 //   also：同じ力を持つ、もう一人（双子）
 //   数値は balance.js の awaken。処理は battle/combatEvents.js（と、それぞれの子の仕組みの中）
+import { SIG_AWAKENINGS } from './skillsSignature.js';
+
 export const AWAKENINGS = {
+  // ---- 看板の攻め（skillsSignature.js）----
+  ...SIG_AWAKENINGS,
   // ---- 盗品の闇取引 ----
   fence_thiefGirl: { enemy: 'thiefGirl', from: 'fence', name: '大怪盗の手口', desc: '盗む技は必ず装備を狙い、アイテムも必ず盗む。盗んだら煙玉で遠くへ消える。盗品を持っている間、技 ×1.5。売られた物の買い戻しは 3 倍の値段' },
   fence_mercenary: { enemy: 'mercenary', from: 'fence', name: '根こそぎの盗賊', desc: '雪辱ポイントを盗む量 ×3・持てる上限 ×3。倒しても、盗まれた雪辱ポイントは半分しか戻らない。装備を盗む確率 ×2。売られた物の買い戻しは 3 倍の値段' },

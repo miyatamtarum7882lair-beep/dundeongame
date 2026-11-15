@@ -20,6 +20,7 @@ import { WAVE8_SKILL_DEFS } from './skillsWave8.js';
 import { WAVE9_SKILL_DEFS } from './skillsWave9.js';
 import { WAVE10_SKILL_DEFS } from './skillsWave10.js';
 import { DECOY_SKILL_DEFS } from './skillsDecoy.js';
+import { SIG_SKILL_DEFS, SIG_DEF_PATCH } from './skillsSignature.js';
 import { ULTIMATE_SKILL_DEFS } from './ultimateSkills.js';
 import { applyPatch, REVAMP_DEF_PATCH, REVAMP_NEW_DEFS } from './skillRevamp.js';
 
@@ -107,11 +108,15 @@ const BASE_SKILL_DEFS = {
   // ---- 最上位技（ultimateSkills.js）----
   ...ULTIMATE_SKILL_DEFS,
   // ---- 技の刷新で新しく作った技（skillRevamp.js）----
-  ...REVAMP_NEW_DEFS
+  ...REVAMP_NEW_DEFS,
+  // ---- 看板の攻め（skillsSignature.js）----
+  ...SIG_SKILL_DEFS
 };
 
 // 技の刷新（skillRevamp.js）の差分を重ねたもの
 export const SKILL_DEFS = applyPatch(BASE_SKILL_DEFS, REVAMP_DEF_PATCH);
+// 看板の攻め：残した必殺技も、範囲で（skillsSignature.js）
+for (const [id, patch] of Object.entries(SIG_DEF_PATCH)) if (SKILL_DEFS[id]) SKILL_DEFS[id] = { ...SKILL_DEFS[id], ...patch };
 for (const [id, patch] of Object.entries(REVAMP_DEF_PATCH)) {
   const d = SKILL_DEFS[id];
   // 選択肢を外した誘いの技は、選択肢の回数では進化できないので、使った回数で

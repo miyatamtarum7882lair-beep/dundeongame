@@ -75,6 +75,7 @@ const freeTile = (t, dx, dy) => {
   t.exp.fleeStep(keep, [t.hero]);
   assert.ok(chebyshev(keep.tx, keep.ty, t.hero.tx, t.hero.ty) > before, '下がった');
   void plain;
+  t.c.p.awakened = { sig_kitten: true };   // 目覚めたがり（看板の攻めを多めに選ぶ）を外して、誘い上手だけを見る
   const tempter = t.exp.spawnEnemy('kitten', ...freeTile(t, 0, 2), 10);
   const at = t.c.enemyActions(tempter, 2, true).actions;
   const choice = at.find((a) => a.skillId === 'kittenDare');

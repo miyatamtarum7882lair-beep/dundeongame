@@ -14,7 +14,7 @@ const WAVE2 = ['littleDevilLady', 'pamperingLady', 'powerBunny', 'silverFoxMaid'
 for (const id of WAVE2) {
   const e = ENEMIES.find((x) => x.id === id);
   for (const skillId of [e.normalSkill, ...e.bindSkills, ...e.skills, e.advancedSkill]) {
-    assert.ok(SKILL_DEFS[skillId] && B.skills[skillId] && SKILL_STAGES[skillId], `${id}: ${skillId}`);
+    assert.ok(SKILL_DEFS[skillId] && B.skills[skillId] && (SKILL_STAGES[skillId] || SKILL_DEFS[skillId].setup), `${id}: ${skillId}`);   // 仕掛けの技（看板の攻め）は combatSignature.js が演出する
   }
   assert.equal(SKILL_DEFS[e.advancedSkill].advancedFrom, e.bindSkills[0], `${id}: 上位技の習得条件`);
   const d = ENEMY_DIALOGUE[id];

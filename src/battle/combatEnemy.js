@@ -238,6 +238,7 @@ export const enemyMethods = {
     applyStyleWeights(this, e, actions, dist);   // 戦い方のくせ（enemyStyle.js）
     this.senseWeights(e, actions);   // 経験値の気配を感じ取っている（combatScent.js）
     this.kamoWeights(e, actions);    // いいカモ：搾り取り（拘束）を選びやすい（combatKamo.js）
+    this.sigGoalWeights?.(e, actions);   // 看板の攻め：目覚めたくて、それを狙ってくる（combatSignature.js）
     return { actions, ctx };
   },
 

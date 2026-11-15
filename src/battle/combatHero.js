@@ -55,7 +55,7 @@ export const heroMethods = {
     const touchGear = staff ? null : this.eco.touchGear() ?? (this.conditions.has('handLed') ? { name: '絡められた指', touchAlways: true } : null);
     // チャームポイントに触れてしまったら、ダメージは無い
     this.touchAttr = null;
-    const touched = !noTouch && !staff && !splash && (Boolean(touchGear)
+    const touched = !noTouch && !staff && !splash && (Boolean(this.sigPresentForce?.(enemy)) || Boolean(touchGear)   // 看板の攻め：チャームポイントの見せつけ
       || (weapon === 'fist' && this.rollTouch(enemy))
       || (rel.touchAny > 0 && Math.random() < rel.touchAny));   // 呪い「甘える手」
     // 強敵・第6弾：変わり身・ふわり・胸の押しつけ（武器を取り返そうとした）・密着で鈍る
@@ -115,6 +115,7 @@ export const heroMethods = {
     }
     if (!touched && !dodged) this.eliteThorns(enemy, d);   // エリートの甘い棘
     if (touched) this.touchCheck(enemy, d, touchGear, true);
+    if (touched) this.sigPresentTouched?.(enemy);   // 見せつけている子に触れてしまった
     this.w10AfterHeroAttack?.(enemy, { touched, dmg, mod: w10 });   // 罪・拍ずれ・変わり身・押しつけ
     if (enemy.hp <= 0 && this.exp.units.includes(enemy)) this.killEnemy(enemy, d + 0.1);
     else if (countered) this.counterShowOff(enemy, d + 0.1);

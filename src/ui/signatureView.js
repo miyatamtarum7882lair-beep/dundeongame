@@ -1,0 +1,280 @@
+// File: src/ui/signatureView.js
+// 看板の攻め（battle/combatSignature.js）を床に描く：新しい予告・地形・絶頂の宣言・暗闇
+//   どれも「見て、避けられる」ように。ピンクとハートが基調。目覚めた子は、金の縁ときらめきで豪華に
+import { STRIKE_PATTERNS, TERRAIN_KINDS, CHARM_LOOK } from '../data/signatures.js';
+
+const GOLD = '#ffd36b';
+
+function heartPath(g, x, y, s) {
+  g.beginPath();
+  g.moveTo(x, y + s * 0.35);
+  g.bezierCurveTo(x - s * 0.9, y - s * 0.2, x - s * 0.45, y - s * 0.95, x, y - s * 0.4);
+  g.bezierCurveTo(x + s * 0.45, y - s * 0.95, x + s * 0.9, y - s * 0.2, x, y + s * 0.35);
+  g.closePath();
+}
+
+function label(g, B, text, x, y, color, size = 15) {
+  g.font = `900 ${size}px ${B.ui.fontFamily}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineWidth = 4;
+  g.strokeStyle = 'rgba(40, 0, 30, 0.9)';
+  g.strokeText(text, x, y);
+  g.fillStyle = color;
+  g.fillText(text, x, y);
+}
+
+/** 目覚めた子：金の点線の縁と、ちらちら光る粒 */
+function awakeEdge(g, x, y, T, time, seed) {
+  g.globalAlpha = 0.75;
+  g.strokeStyle = GOLD;
+  g.lineWidth = 2;
+  g.setLineDash([4, 5]);
+  g.lineDashOffset = -time * 24;
+  g.strokeRect(x + 1, y + 1, T - 2, T - 2);
+  g.setLineDash([]);
+  const tw = 0.5 + 0.5 * Math.sin(time * 7 + seed * 2.1);
+  g.globalAlpha = 0.5 + 0.5 * tw;
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.arc(x + T * (0.2 + 0.6 * ((seed * 0.37) % 1)), y + T * (0.2 + 0.6 * ((seed * 0.73) % 1)), 2 + 1.5 * tw, 0, Math.PI * 2);
+  g.fill();
+}
+
+export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
+  if (!exp?.map || exp.base) return;
+  const T = B.tile.size;
+  const map = exp.map;
+  const hero = exp.hero;
+  const vis = (x, y) => map.isVisible(x, y);
+  const tl = (x, y) => fx.toScreen(x * T, y * T);
+  const mid = (x, y) => fx.toScreen(x * T + T / 2, y * T + T / 2);
+  const dark = (combat?.darkTurns ?? 0) > 0;
+  const sight = combat?.darkSight ?? B.signature.dark.sight;
+  const near = (x, y) => !dark || Math.max(Math.abs(x - hero.tx), Math.abs(y - hero.ty)) <= sight;
+  // 主人公の足もと（画面の座標）
+  const ho = overlays.find((o) => o.unit === hero);
+  const heroFeet = ho ? { x: ho.x, y: ho.y } : mid(hero.tx, hero.ty);
+  g.save();
+
+  // 1. 地形（床の下のほう）
+  for (const t of exp.terrain ?? []) {
+    const K = TERRAIN_KINDS[t.kind] ?? {};
+    if (t.cloud) {
+      // かたまり：香りの霧・スポットライト
+      for (let y = t.cy - t.r; y <= t.cy + t.r; y++) {
+        for (let x = t.cx - t.r; x <= t.cx + t.r; x++) {
+          if (!vis(x, y) || !map.isWalkable(x, y)) continue;
+          const p = tl(x, y);
+          if (t.kind === 'light') {
+            const c = mid(x, y);
+            const grd = g.createRadialGradient(c.x, c.y, 2, c.x, c.y, T * 0.75);
+            grd.addColorStop(0, 'rgba(255, 245, 200, 0.42)');
+            grd.addColorStop(1, 'rgba(255, 200, 230, 0)');
+            g.globalAlpha = 0.8 + 0.2 * Math.sin(time * 3);
+            g.fillStyle = grd;
+            g.fillRect(p.x, p.y, T, T);
+          } else {
+            const wob = Math.sin(time * 1.8 + x * 0.9 + y * 1.3);
+            g.globalAlpha = 0.22 + 0.08 * wob;
+            g.fillStyle = t.color;
+            g.beginPath();
+            g.arc(p.x + T / 2 + wob * 6, p.y + T / 2, T * 0.46, 0, Math.PI * 2);
+            g.fill();
+          }
+          if (t.awake) awakeEdge(g, p.x, p.y, T, time, x * 7 + y);
+        }
+      }
+      if (vis(t.cx, t.cy)) {
+        const c = mid(t.cx, t.cy);
+        g.globalAlpha = 0.95;
+        label(g, B, `${K.icon ?? ''} ${t.label}（${Math.max(0, t.turns)}）`, c.x, c.y - T * (t.r + 0.5), t.kind === 'light' ? '#fff3c0' : t.color, 14);
+      }
+      continue;
+    }
+    if (!vis(t.x, t.y)) continue;
+    const p = tl(t.x, t.y);
+    const c = mid(t.x, t.y);
+    if (t.kind === 'slick') {
+      // ぬるぬる床：水色とピンクのつや。斜めの光が流れる
+      g.globalAlpha = 0.28;
+      g.fillStyle = '#9fe3ff';
+      g.fillRect(p.x + 2, p.y + 2, T - 4, T - 4);
+      const s = ((time * 0.8 + (t.x + t.y) * 0.17) % 1) * T * 1.6 - T * 0.3;
+      g.globalAlpha = 0.5;
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(p.x + Math.max(0, s - T * 0.3), p.y + Math.min(T, T * 0.3 + (T - s)));
+      g.lineTo(p.x + Math.min(T, s), p.y + Math.max(0, T - s));
+      g.stroke();
+      g.globalAlpha = 0.4;
+      g.fillStyle = t.color;
+      heartPath(g, c.x + T * 0.22, c.y + T * 0.2, 8);
+      g.fill();
+    } else if (t.kind === 'sofa') {
+      // ふかふかソファ：丸い座面とハートのクッション
+      const ready = (t.ready ?? 0) <= (exp.turnCount ?? 0);
+      g.globalAlpha = ready ? 0.85 : 0.45;
+      g.fillStyle = t.color;
+      g.beginPath();
+      g.ellipse(c.x, c.y + 6, T * 0.42, T * 0.26, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#ffffff';
+      g.globalAlpha = ready ? 0.9 : 0.4;
+      heartPath(g, c.x, c.y + 2, 14 + (ready ? 2 * Math.sin(time * 3) : 0));
+      g.fill();
+    } else if (t.kind === 'stage') {
+      // 舞台：赤いじゅうたんと金の縁
+      g.globalAlpha = 0.24 + 0.06 * Math.sin(time * 2 + t.x);
+      g.fillStyle = '#e0204f';
+      g.fillRect(p.x + 1, p.y + 1, T - 2, T - 2);
+      g.globalAlpha = 0.55;
+      g.strokeStyle = '#ffb3c8';
+      g.lineWidth = 1.5;
+      g.strokeRect(p.x + 4, p.y + 4, T - 8, T - 8);
+    }
+    if (t.awake) awakeEdge(g, p.x, p.y, T, time, t.x * 5 + t.y * 3);
+  }
+
+  // 2. 予告：組ごとに。残りターンが少ないほど、濃く速く点滅する
+  //   波が何段もある組（波紋・リズム）は、マスごとに「次に弾けるまで」だけを描く（数字が重ならない）
+  const soonest = new Map();
+  for (const k of exp.strikes ?? []) {
+    if (k.fake || k.real) continue;
+    for (const t of k.tiles) {
+      const id = `${k.group}:${t.x},${t.y}`;
+      soonest.set(id, Math.min(soonest.get(id) ?? Infinity, k.delay));
+    }
+  }
+  const firstOf = new Map();
+  for (const k of exp.strikes ?? []) if (!k.real && (!firstOf.has(k.group) || k.delay < firstOf.get(k.group).delay)) firstOf.set(k.group, k);
+  for (const k of exp.strikes ?? []) {
+    const P = STRIKE_PATTERNS[k.pattern] ?? STRIKE_PATTERNS.area;
+    const urgent = k.delay <= 1;
+    const beat = 0.5 + 0.5 * Math.sin(time * (urgent ? 10 : 4));
+    const base = k.real ? 0.1 : urgent ? 0.26 : 0.14;
+    for (const t of k.tiles) {
+      if (!vis(t.x, t.y) || !near(t.x, t.y)) continue;
+      if (!k.fake && !k.real && (soonest.get(`${k.group}:${t.x},${t.y}`) ?? k.delay) < k.delay) continue;   // 先に弾ける波が描く
+      const p = tl(t.x, t.y);
+      g.globalAlpha = base + (k.real ? 0.05 : 0.14) * beat;
+      g.fillStyle = k.color;
+      g.fillRect(p.x + 2, p.y + 2, T - 4, T - 4);
+      g.globalAlpha = k.real ? 0.45 : 0.7;
+      g.strokeStyle = k.fake ? '#ffd6ec' : k.color;
+      g.lineWidth = urgent ? 3 : 2;
+      if (k.real) g.setLineDash([3, 4]);
+      g.strokeRect(p.x + 3, p.y + 3, T - 6, T - 6);
+      g.setLineDash([]);
+      const c = mid(t.x, t.y);
+      if (k.real) {
+        // 本命の印：小さなしっぽ（くるん）
+        g.globalAlpha = 0.85;
+        g.strokeStyle = k.color;
+        g.lineWidth = 3;
+        g.beginPath();
+        g.arc(c.x + 6, c.y + 6, 7, Math.PI * 0.2, Math.PI * 1.6);
+        g.stroke();
+      } else if (k.pattern === 'timed' || k.order) {
+        // 時限の数字・順に光る番号
+        g.globalAlpha = 0.95;
+        label(g, B, String(k.delay), c.x, c.y, urgent ? '#ffffff' : '#ffd6ec', Math.round(T * (urgent ? 0.42 : 0.34)));
+      } else if (k.reflected || t.reflected) {
+        g.globalAlpha = 0.8;
+        g.fillStyle = '#ffffff';
+        heartPath(g, c.x, c.y + 4, 8);
+        g.fill();
+      }
+      if (k.charm && !k.real) {
+        // チャームポイントの印（唇・胸・桃・足あと・手）
+        g.globalAlpha = 0.85;
+        label(g, B, CHARM_LOOK[k.charm]?.icon ?? '♥', p.x + T * 0.78, p.y + T * 0.24, '#ffffff', Math.round(T * 0.26));
+      }
+      if (k.awake) awakeEdge(g, p.x, p.y, T, time, t.x * 3 + t.y * 7 + k.id);
+    }
+    // 安全地帯の穴：白いハート
+    for (const h of k.holes ?? []) {
+      if (!vis(h.x, h.y)) continue;
+      const c = mid(h.x, h.y);
+      g.globalAlpha = 0.7 + 0.3 * beat;
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 3;
+      heartPath(g, c.x, c.y + 6, 22);
+      g.stroke();
+      g.globalAlpha = 0.25;
+      g.fillStyle = '#ffffff';
+      g.fill();
+    }
+    // 着地の予告：照準の輪
+    if (k.landing && k.center && vis(k.center.x, k.center.y)) {
+      const c = mid(k.center.x, k.center.y);
+      const r = T * (0.9 + 0.25 * (k.delay - 1) + 0.08 * beat);
+      g.globalAlpha = 0.85;
+      g.strokeStyle = k.awake ? GOLD : k.color;
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(c.x, c.y, r, 0, Math.PI * 2);
+      g.stroke();
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI / 2 + time;
+        g.beginPath();
+        g.moveTo(c.x + Math.cos(a) * r * 0.6, c.y + Math.sin(a) * r * 0.6);
+        g.lineTo(c.x + Math.cos(a) * r * 1.15, c.y + Math.sin(a) * r * 1.15);
+        g.stroke();
+      }
+    }
+    // 組の札：型の名前と残りターン（最初のマスの上）
+    const first = k.center ?? k.tiles[0];
+    if (first && vis(first.x, first.y) && near(first.x, first.y) && firstOf.get(k.group) === k) {
+      const c = mid(first.x, first.y);
+      g.globalAlpha = 0.95;
+      label(g, B, `${P.mark} ${k.label}${k.fake ? '' : ` あと${k.delay}`}`, c.x, c.y - T * 0.62, k.awake ? GOLD : '#ffd6ec', 13);
+    }
+  }
+
+  // 2b. チャームポイントの見せつけ：その子の足もとに脈打つ輪と、頭上の札（叩くと触れてしまう）
+  for (const o of overlays) {
+    const u = o.unit;
+    const pr = u?.presenting;
+    if (!pr || pr.until < (exp.turnCount ?? 0) || u.hp <= 0 || !vis(u.tx, u.ty)) continue;
+    const look = CHARM_LOOK[pr.attr] ?? {};
+    const beat = 0.5 + 0.5 * Math.sin(time * 6);
+    g.globalAlpha = 0.5 + 0.4 * beat;
+    g.strokeStyle = pr.awake ? GOLD : look.color ?? '#ff7ac8';
+    g.lineWidth = 4;
+    g.beginPath();
+    g.ellipse(o.x, o.y - 6, T * (0.5 + 0.08 * beat), T * 0.22, 0, 0, Math.PI * 2);
+    g.stroke();
+    g.globalAlpha = 0.95;
+    label(g, B, `${look.icon ?? '♥'} 見せつけ中（叩くと触れる）`, o.x, o.y - B.tile.spriteH - 84, pr.awake ? GOLD : '#ffd6ec', 13);
+  }
+
+  // 3. 絶頂の宣言：主人公の頭上に、大きなハートと残りの数
+  const d = combat?.declare;
+  if (d) {
+    const c = { x: heroFeet.x, y: heroFeet.y - B.tile.spriteH - 64 };
+    const pulse = 1 + 0.08 * Math.sin(time * (6 + (d.max - d.left) * 3));
+    g.globalAlpha = 0.92;
+    g.fillStyle = d.awake ? GOLD : d.color;
+    heartPath(g, c.x, c.y + 10, 30 * pulse);
+    g.fill();
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 2;
+    g.stroke();
+    label(g, B, String(d.left), c.x, c.y - 2, '#ffffff', 22);
+    label(g, B, `宣言 抗う ${d.resist}/${d.need}`, c.x, c.y + 26, '#ffd6ec', 12);
+  }
+
+  // 4. 暗闇：主人公のまわりだけ見える
+  if (dark) {
+    const c = { x: heroFeet.x, y: heroFeet.y - T * 0.5 };
+    const grd = g.createRadialGradient(c.x, c.y, T * (sight - 0.2), c.x, c.y, T * (sight + 2.2));
+    grd.addColorStop(0, 'rgba(18, 4, 26, 0)');
+    grd.addColorStop(1, 'rgba(18, 4, 26, 0.72)');
+    g.globalAlpha = 1;
+    g.fillStyle = grd;
+    g.fillRect(0, 0, B.render.logicalWidth, B.render.logicalHeight);
+  }
+  g.restore();
+}

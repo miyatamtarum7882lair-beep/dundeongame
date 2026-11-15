@@ -5,6 +5,7 @@ import { ULTIMATE_SKILL_NUMS } from './ultimateSkills.js';
 import { applyPatch, REVAMP_NUM_PATCH, REVAMP_NEW_NUMS } from './skillRevamp.js';
 import { WAVE9_SKILL_NUMS } from './skillsWave9.js';
 import { WAVE10_SKILL_NUMS } from './skillsWave10.js';
+import { SIG_SKILL_NUMS } from './skillsSignature.js';
 import { DECOY_SKILL_NUMS } from './skillsDecoy.js';
 function deepFreeze(obj) {
   for (const value of Object.values(obj)) {
@@ -604,7 +605,9 @@ export const B = deepFreeze({
     // ---- 最上位技（ultimateSkills.js）----
     ...ULTIMATE_SKILL_NUMS,
     // ---- 技の刷新で新しく作った技 ----
-    ...REVAMP_NEW_NUMS
+    ...REVAMP_NEW_NUMS,
+    // ---- 看板の攻め（skillsSignature.js）----
+    ...SIG_SKILL_NUMS
   }, REVAMP_NUM_PATCH),
   // 最上位技：上位技が「改」になり、その子のレベルが minLevel 以上で使ってくる
   ultimate: {
@@ -1458,6 +1461,53 @@ export const B = deepFreeze({
     gal: { stackMax: 5, stackPer: 0.15, crampedFree: 3, crampedMul: 1.5, dashEvery: 2, dashMpRate: 0.07, dashPin: 0.5 },
     // ふわとろ女子大生：テク上達（技が当たるたびに、この階のあいだ上達）・とろけ狙い（力が抜けている・誘惑されている間）
     jd: { techMax: 10, techPer: 0.08, meltMul: 1.4 }
+  },
+  // 女の子それぞれの攻め方の、共通のしくみ（battle/combatSignature.js・ui/signatureView.js）
+  //   技の setup に kind: 'strike' / 'terrain' / 'push' / 'dark' / 'declare' を書くと使える。種族ごとの常時の性質は data/signatures.js
+  //   その子の力が目覚めていると（data/awakenings.js）、演出が豪華になり、setup.awake の数値に置き換わる
+  signature: {
+    // A 新しい予告：床に刻んで、delay ターン後（主人公の番の終わり）に弾ける。そのマスにいなければ外れ
+    strike: {
+      mpRate: 0.14,          // 当たったときに吸われる（技ごとに setup.mpRate で上書き）
+      delay: 1,              // ふつうの予告：主人公が 1 回動いたら弾ける
+      timedDelay: 3,         // 時限の床：3・2・1 で弾ける
+      safeR: 3, safeHoles: 3, // 安全地帯：主人公のまわり safeR マスが全部塗られ、ハートの穴 safeHoles 個だけが安全
+      waves: 3,              // 順に光る：波の数（1 ターンに 1 つずつ）
+      rhythmR: 3,            // リズム（市松が交互に光る）の広さ
+      bounceLen: 8, bounces: 1, // 跳ね返る直線：長さと、壁で跳ね返る回数
+      landDelay: 2,          // 着地の予告：跳び上がって、2 ターン後に降ってくる
+      maxPerOwner: 1         // ひとりが同時に刻める予告の組の数
+    },
+    // B 地形を変える
+    terrain: {
+      slick: { turns: 8, n: 7, r: 2, maxSlide: 3, bumpMpRate: 0.1 },          // ぬるぬる床：踏むと、その向きへ滑る（最大 maxSlide マス）。滑った先に女の子がいたら、胸に飛びこむ
+      scent: { turns: 6, r: 1, mpRate: 0.05, temptChance: 0.3, temptTurns: 2 }, // 甘い香りの霧：毎ターン 1 マス主人公へ漂う。中にいると吸われ、誘惑される
+      sofa: { turns: 14, n: 1, mpRate: 0.12, pinTurns: 1, rearm: 3 },         // 家具（ソファ・ベッド・膝枕）：踏むと座りこんで動けない
+      light: { turns: 6, r: 1, mpRate: 0.05, gazeTurns: 1, speed: 1 },        // スポットライト：毎ターン主人公へ寄ってくる。中にいると見とれる
+      stage: { turns: 8, r: 2, powerMul: 1.4 },                               // その子の舞台（カーペット・ステージ）：主人公が上にいると、その子の技 ×powerMul
+      fence: { turns: 4, hp: 2 }                                              // ハートの柵：通路をふさぐ（叩けば壊せる）
+    },
+    push: { n: 2, wallMpRate: 0.12, wallPin: 1, bumpMpRate: 0.08 },   // 押し出し：壁に押しつけられたら、壁ドン（吸われて動けない）
+    dark: { turns: 4, sight: 2 },                                     // 部屋を暗くする：主人公から sight マスより遠い子の予告が見えない
+    // C 絶頂を誘う
+    declare: { count: 3, range: 4, resistNeed: 2, cooldown: 14 },     // 絶頂の宣言：その子の技が count 回当たると、一気にとどめ。叩く・離れて耐えると抗える（resistNeed 回）
+    lure: {
+      edgeMax: 4, edgeHoldMul: 0.6, edgeReleasePer: 0.6,   // 寸止め：当たるたびに焦らしが積もり（そのあいだは弱め）、積もりきると解放（×(1 + per × 積もり)）
+      permitPer: 1.2,                                      // 許しのささやき：MP が減るほど技が強い（MP 0 で ×(1 + permitPer)）
+      afterglowMul: 1.8, afterglowDashEvery: 3,            // 余韻への追い打ち：余韻のあいだ技が強く、2〜3 マス先から詰めてくる
+      syncMul: 1.35                                        // 合わせ技：同じ性質の子が、ふたりとも主人公の隣にいる
+    },
+    awake: { fxMul: 1.7 },   // 目覚めた子の演出の濃さ
+    feat: { pursueMul: 2.5, sayChance: 0.5 },
+    // チャームポイント技：当たったあとの、部位ごとの余韻（目覚めた子は、どれも 1 ターン長い）
+    charm: {
+      mouth: { label: 'キスの刻印（誘惑されやすい）', statuses: [{ id: 'tempted', turns: 2 }] },
+      bust: { label: '谷間へ吸い寄せられた', pull: 2, statuses: [{ id: 'limp', turns: 2 }] },
+      hip: { label: 'お尻に見とれて、腰くだけ', statuses: [{ id: 'gazeLocked', turns: 2 }, { id: 'pinned', turns: 1 }] },
+      foot: { label: '踏みしだかれて、足がもつれる', statuses: [{ id: 'footTamed', turns: 3 }, { id: 'slowed', turns: 2 }] },
+      hand: { label: '指を絡められた（攻撃すると触れてしまう）', statuses: [{ id: 'handLed', turns: 3 }] }
+    },
+    present: { turns: 2, mpRate: 0.18 },   // 見せつけ：そのあいだ叩くと、必ず触れてしまう（深く吸われる）   // 目覚めるまで、看板の攻めを pursueMul 倍選びやすい（目覚めたがって、それを狙ってくる）
   },
   // イベント（data/events.js・battle/combatEvents.js）：ステージをまたいで進む、敵ごとの出来事
   events: {

@@ -320,9 +320,13 @@ export const choiceMethods = {
     const path = this.pathToNeighbor(hero, e);
     this.rangedPull = true;
     const th = this.theme(e);
+    let stopped = false;
     path.forEach((cell, i) => {
       this.later(RA.stepSec * (i + 1), () => {
-        if (this.bound || this.defeated) return;
+        if (this.bound || this.defeated || stopped) return;
+        // 歩いているあいだに、ほかの子がそのマスへ入ってきた（または道が途切れた）：そこで止まる（同じマスに重ならない）
+        const other = this.exp.unitAt(cell.x, cell.y);
+        if ((other && other !== hero) || chebyshev(cell.x, cell.y, hero.tx, hero.ty) !== 1 || !this.exp.walk(cell.x, cell.y)) { stopped = true; return; }
         hero.moveTo(cell.x, cell.y);
         hero.setDir(e.tx - hero.tx, e.ty - hero.ty);
         this.exp.refresh?.();

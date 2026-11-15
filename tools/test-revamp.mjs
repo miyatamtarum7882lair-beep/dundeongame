@@ -36,7 +36,9 @@ const spawn = (t, sp, dx, dy) => {
   assert.equal(Object.keys(REVAMP_ROSTER).length, 62, '全員');
   for (const [id, skills] of Object.entries(REVAMP_ROSTER)) {
     const e = ENEMIES_BY_ID[id];
-    assert.equal(e.skills.length, 2, `${id}：必殺技は 2 つ`);
+    // 看板の攻め（skillsSignature.js）：時限の技しか当てる技が残らない子は、当てる技も残して 3 つ
+    const timedOnly = e.skills.length === 3 && e.skills.some((x) => SKILL_DEFS[x]?.timed) && e.skills.some((x) => SKILL_DEFS[x]?.setup);
+    assert.equal(e.skills.length, timedOnly ? 3 : 2, `${id}：必殺技は 2 つ`);
     for (const s of e.skills) {
       assert.ok(SKILL_DEFS[s] && B.skills[s], `${id}：${s} が定義されている`);
       if (!keep.has(s)) assert.ok(!SKILL_DEFS[s].resist && !SKILL_DEFS[s].acceptStatus, `${id}：${s} は選択肢を出さない`);

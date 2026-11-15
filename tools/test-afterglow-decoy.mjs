@@ -114,8 +114,8 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
 // ---- 溜め技：何の技か・届く範囲（床）が出る。届く範囲は広く、性能も高い ----
 {
   const t = setup();
-  const e = put(t, 'kitten', 3, 0);
-  const sk = (await import('../src/data/enemies.js')).ENEMIES_BY_ID.kitten.skills[0];
+  const e = put(t, 'kissHunter', 3, 0);   // 範囲の無い技（範囲のある技は、範囲のほうが出る）
+  const sk = (await import('../src/data/enemies.js')).ENEMIES_BY_ID.kissHunter.skills[0];
   e.intent = { kind: 'chargeUp', skillId: sk, step: 0, of: 2, range: t.c.chargeRangeOf(e, sk) };
   assert.equal(t.c.chargeRangeOf(e, sk), t.c.skillRangeOf(e, sk) + B.intentPlus.chargeUp.rangeAdd);
   e.charging = { skillId: sk, left: 2, dealt: 0, need: 999 };   // 溜めている

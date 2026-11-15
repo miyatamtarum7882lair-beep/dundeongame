@@ -1604,6 +1604,7 @@ export class Exploration extends Emitter {
     }
     this.combat.heroSteppedOn?.(nx, ny);   // 誘いの印に、自分から乗った
     this.combat.heroSteppedGimmick?.(nx, ny);   // 強敵の仕掛け：投げキッスを踏みつぶす・罠を踏む
+    this.combat.sigHeroStepped?.(nx, ny, dx, dy);   // 看板の攻め：ぬるぬる床で滑る・ソファに座りこむ
     this.combat.floorStep(nx, ny);   // 特別な階のマス
     this.checkPickup(nx, ny);        // 床に落ちている物
     this.checkTouts();               // 繁華街：客引き
@@ -2343,6 +2344,7 @@ export class Exploration extends Emitter {
       if (seen) this.combat.enemyDecide(e, { dist, sees: seen });
       return;
     }
+    if (!boundPhase && this.combat.sigAct?.(e)) return;   // 看板の攻め：跳び上がっている・余韻への追い打ち
     if (!boundPhase && this.combat.fenceAct?.(e)) return;   // 盗品の闇取引：盗品を持って、行商ちゃんのところへ
     if (!boundPhase && this.combat.reworkAct?.(e)) return;   // リワーク：気まぐれ猫の飛びつき
     if (!boundPhase) this.combat.synergyAct?.(e);   // 相乗効果：追い込み

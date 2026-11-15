@@ -17,7 +17,7 @@ for (const id of WAVE1) {
   for (const skillId of all) {
     assert.ok(SKILL_DEFS[skillId], `${id}: ${skillId} の定義`);
     assert.ok(B.skills[skillId], `${id}: ${skillId} の数値`);
-    assert.ok(SKILL_STAGES[skillId], `${id}: ${skillId} の演出`);
+    if (!SKILL_DEFS[skillId].setup) assert.ok(SKILL_STAGES[skillId], `${id}: ${skillId} の演出`);   // 仕掛けの技（看板の攻め）は combatSignature.js が演出する
   }
   assert.equal(SKILL_DEFS[e.advancedSkill].advancedFrom, e.bindSkills[0], `${id}: 上位技の習得条件`);
   const d = ENEMY_DIALOGUE[id];

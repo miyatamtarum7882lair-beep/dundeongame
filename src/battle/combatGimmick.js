@@ -25,6 +25,7 @@ export const gimmickMethods = {
       this.exp.hazards = [];
     }
     this.silenceTurns = 0;
+    this.sigReset?.();   // 看板の攻め：予告・地形・宣言
   },
 
   barriers() {
@@ -93,6 +94,7 @@ export const gimmickMethods = {
           if (this.hazards().filter((h) => h.kind === 'missile').length >= this.B.gimmick.missile.max) return true;
           break;
         default:
+          if (this.sigSetupBlocked?.(e, s)) return true;   // 看板の攻め（combatSignature.js）
           if (this.w10SetupBlocked?.(e, s)) return true;   // 強敵・第6弾
           break;
       }
@@ -159,7 +161,7 @@ export const gimmickMethods = {
         return true;
       case 'hop': return this.hopWithImages(e, s) > 0;
       default:
-        return this.w10Setup?.(e, s, skillId) ?? false;   // 強敵・第6弾（combatWave10.js）
+        return this.sigSetup?.(e, s, skillId) ?? this.w10Setup?.(e, s, skillId) ?? false;   // 看板の攻め（combatSignature.js）・強敵・第6弾（combatWave10.js）
     }
   },
 
@@ -645,6 +647,7 @@ export const gimmickMethods = {
     mul *= this.synergyPowerMul?.(e, def, flags) ?? 1;
     mul *= this.awakenPowerMul?.(e) ?? 1;   // 目覚めた力
     mul *= this.reworkPowerMul?.(e) ?? 1;   // リワーク：むちむち小悪魔の見とれ狙い
+    mul *= this.sigPowerMul?.(e, def) ?? 1;   // 看板の攻め：舞台・寸止め・許し・余韻・合わせ技
     return mul;
   },
 
@@ -679,6 +682,7 @@ export const gimmickMethods = {
     this.synergyAfterHit?.(pl);   // 相乗効果：癖の上塗り・味比べ
     this.eventsAfterHit?.(pl);   // 目覚めた力：秘伝の点穴・押収
     this.reworkAfterHit?.(pl);   // リワーク：気まぐれ猫のじゃれつき
+    this.sigAfterHit?.(pl);   // 看板の攻め：寸止めの積もり・絶頂の宣言
   },
 
   /** 分身にダメージ：どんな一撃でも消える（onEnemyDamaged から） */
@@ -695,6 +699,7 @@ export const gimmickMethods = {
     this.eventsOnKill?.(enemy);   // 目覚めた子：雪辱ポイントが多め
     this.w10OnKill?.(enemy);   // 強敵・第6弾：奪われた武器・賭け・双子
     this.synergyOnKill?.(enemy);   // 相乗効果：仇討ち・支えあい
+    this.sigOnKill?.(enemy);   // 看板の攻め：その子の予告・地形・宣言を片づける
     const sib = this.twinOf(enemy);
     if (sib && ENEMIES_BY_ID[enemy.speciesId]?.twin) {
       const G = this.B.gimmick;
@@ -820,6 +825,7 @@ export const gimmickMethods = {
     this.w10Turn?.();   // 強敵・第6弾
     this.eventsTurn?.();   // イベント：見かけた子を覚えておく
     this.synergyTurn?.();   // 敵どうしの相乗効果
+    this.sigTurn?.();   // 看板の攻め：予告が弾ける・地形が漂う・宣言
     this.exp.refresh?.();
   },
 

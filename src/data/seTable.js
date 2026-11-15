@@ -4,6 +4,15 @@ export const SE_TABLE = {
   // イベント（battle/combatEvents.js）
   awakenUnlock: { synth: 'awakenUnlock', gain: 1.1, spatial: false },
   eventProgress: { synth: 'eventProgress', gain: 0.8, spatial: false },
+  // 看板の攻め（battle/combatSignature.js）
+  sigMark: { synth: 'sigMark', gain: 0.8, spatial: true },
+  sigStrike: { synth: 'sigStrike', gain: 0.9, spatial: true },
+  sigSlide: { synth: 'sigSlide', gain: 0.75, spatial: true },
+  sigDark: { synth: 'sigDark', gain: 0.9, spatial: false },
+  sigDeclare: { synth: 'sigDeclare', gain: 1.0, spatial: false },
+  sigTick: { synth: 'sigTick', gain: 0.8, spatial: false },
+  sigDeclareFire: { synth: 'sigDeclareFire', gain: 1.1, spatial: false },
+  sigAwake: { synth: 'sigAwake', gain: 0.8, spatial: false },
   // 演出の強化（enemySynth.js）。大量に吸われる・重い衝撃・吸い上げのうねり
   megaDrain: { synth: 'megaDrain', gain: 1.1, spatial: false },
   drainGulp: { synth: 'drainGulp', gain: 0.95, spatial: false },

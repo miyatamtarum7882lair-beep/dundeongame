@@ -234,6 +234,24 @@ export function openStatusView(o) {
       card.append(track);
       box.append(card);
     }
+    // 目覚めの兆し：看板の攻めを決められるたびに進む（data/skillsSignature.js）
+    const near = Object.keys(AWAKENINGS).filter((id) => AWAKENINGS[id].from === 'feat' && !p.awakened?.[id] && (p.feats?.[id] ?? 0) > 0);
+    if (near.length) {
+      box.append(el('div', '♡ 目覚めの兆し', { fontSize: '15px', fontWeight: 'bold', color: '#ffb9dc', marginTop: '4px' }));
+      for (const id of near) {
+        const a = AWAKENINGS[id];
+        const n = p.feats[id];
+        const card = el('div', '', { padding: '8px 12px', borderRadius: '12px', background: CARD_BG, border: `1px solid ${PINK}44` });
+        card.append(
+          el('div', `${ENEMIES_BY_ID[a.enemy]?.name ?? ''}　${n} / ${a.feat.need}`, { fontSize: '14px', fontWeight: 'bold', color: '#ffd6ec' }),
+          el('div', `${a.feat.how}たびに進む。そろうと「${a.name}」が目覚める（永続。${a.desc}）。その子は目覚めたがって、この攻めを多めに使ってくる`, { fontSize: '12px', color: '#fff0f7', marginTop: '2px', lineHeight: '1.45' })
+        );
+        const track = el('div', '', { height: '6px', borderRadius: '3px', background: 'rgba(0,0,0,.45)', overflow: 'hidden', marginTop: '6px' });
+        track.append(el('div', '', { height: '100%', width: `${(n / a.feat.need) * 100}%`, background: 'linear-gradient(90deg, #ff4fa3, #ffb3d9)' }));
+        card.append(track);
+        box.append(card);
+      }
+    }
     const woke = Object.keys(AWAKENINGS).filter((id) => p.awakened?.[id]);
     if (woke.length) {
       box.append(el('div', '目覚めた力（永続）', { fontSize: '13px', fontWeight: 'bold', color: '#ff4fa3', marginTop: '4px' }));

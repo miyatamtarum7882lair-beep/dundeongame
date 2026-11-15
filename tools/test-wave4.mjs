@@ -17,7 +17,7 @@ for (const id of WAVE4) {
   const e = ENEMIES_BY_ID[id];
   assert.ok(e, id);
   for (const skillId of [e.normalSkill, ...e.bindSkills, ...e.skills, e.advancedSkill]) {
-    assert.ok(SKILL_DEFS[skillId] && B.skills[skillId] && SKILL_STAGES[skillId], `${id}: ${skillId}`);
+    assert.ok(SKILL_DEFS[skillId] && B.skills[skillId] && (SKILL_STAGES[skillId] || SKILL_DEFS[skillId].setup), `${id}: ${skillId}`);   // 仕掛けの技（看板の攻め）は combatSignature.js が演出する
   }
   const d = ENEMY_DIALOGUE[id];
   if (id === 'silverBunny') assert.equal(e.choiceSkill, null, '白銀バニーは選択肢なし');

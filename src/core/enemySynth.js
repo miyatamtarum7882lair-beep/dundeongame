@@ -45,6 +45,56 @@ export const ENEMY_SYNTH = {
     heartbeat(rig, { start: 1.8, gain: 0.7 });
     heartbeat(rig, { start: 2.25, gain: 0.5 });
   },
+  // ---- 看板の攻め（battle/combatSignature.js）----
+  // 予告が刻まれた：きゅいん、と床に光が走って、小さな鈴が二つ
+  sigMark(rig) {
+    whoosh(rig, { dur: 0.22, f0: 900, f1: 3200, gain: 0.12, q: 2 });
+    chime(rig, { f: 1568, start: 0.12, dur: 0.5, gain: 0.07, bright: 1.3 });
+    chime(rig, { f: 2093, start: 0.2, dur: 0.5, gain: 0.06, bright: 1.3 });
+  },
+  // 予告が弾けた：ぽんっと甘く弾けて、ハートの粒が散る
+  sigStrike(rig) {
+    tone(rig, { type: 'sine', f0: 240, f1: 70, dur: 0.22, gain: 0.4, attack: 0.003 });
+    noise(rig, { filter: 'bandpass', f0: 2600, f1: 900, q: 2, dur: 0.18, gain: 0.18, attack: 0.002 });
+    boing(rig, { start: 0.03, f0: 520, f1: 300, dur: 0.22, gain: 0.1 });
+    sparkle(rig, { start: 0.08, count: 5, spread: 0.25, base: 1976, gain: 0.04 });
+  },
+  // ぬるぬる床で滑る：にゅるっ
+  sigSlide(rig) {
+    noise(rig, { filter: 'bandpass', f0: 500, f1: 1800, q: 7, dur: 0.32, gain: 0.2, attack: 0.03 });
+    tone(rig, { type: 'triangle', f0: 380, f1: 820, dur: 0.28, gain: 0.08, attack: 0.02 });
+  },
+  // 部屋が暗くなる：ふっと灯が消えて、低いうなり
+  sigDark(rig) {
+    whoosh(rig, { dur: 0.4, f0: 2400, f1: 300, gain: 0.16, q: 1 });
+    vib(rig, { type: 'sawtooth', f0: 55, f1: 48, start: 0.2, dur: 1.2, gain: 0.08, attack: 0.3, vibHz: 4, vibDepth: 3 });
+    chime(rig, { f: 311, start: 0.35, dur: 1.2, gain: 0.05, bright: 0.8 });
+  },
+  // 絶頂の宣言：ささやきと、鼓動と、妖しい鐘
+  sigDeclare(rig) {
+    syllables(rig, { count: 6, gap: 0.09, f0: 3000, spread: 700, q: 4, gain: 0.08 });
+    heartbeat(rig, { start: 0.45, gain: 0.55 });
+    [622, 740, 932].forEach((f, i) => chime(rig, { f, start: 0.5 + i * 0.08, dur: 1.2, gain: 0.07, bright: 1.1 }));
+  },
+  // 宣言の残りが減った：どくん（高まるほど強く）
+  sigTick(rig) {
+    heartbeat(rig, { gain: 0.6 });
+    chime(rig, { f: 1245, start: 0.06, dur: 0.5, gain: 0.05, bright: 1.2 });
+  },
+  // 宣言どおり：吸い上げのうねりが一気に上がって、鐘が降る
+  sigDeclareFire(rig) {
+    noise(rig, { filter: 'bandpass', f0: 200, f1: 2400, q: 3, dur: 0.9, gain: 0.3, attack: 0.25 });
+    vib(rig, { type: 'sawtooth', f0: 70, f1: 160, dur: 0.9, gain: 0.1, attack: 0.2, vibHz: 8, vibDepth: 6 });
+    tone(rig, { type: 'sine', f0: 90, f1: 32, start: 0.9, dur: 0.7, gain: 0.55, attack: 0.003 });
+    [1047, 1319, 1568, 2093].forEach((f, i) => chime(rig, { f, start: 0.92 + i * 0.07, dur: 1.1, gain: 0.07, bright: 1.3 }));
+    sparkle(rig, { start: 0.95, count: 10, spread: 0.7, base: 1760, gain: 0.05 });
+    heartbeat(rig, { start: 1.3, gain: 0.6 });
+  },
+  // 目覚めた子の上乗せ：金色のきらめきと、短い和音
+  sigAwake(rig) {
+    [466, 622, 932].forEach((f, i) => chime(rig, { f, start: i * 0.04, dur: 0.9, gain: 0.06, bright: 1.4 }));
+    sparkle(rig, { start: 0.1, count: 8, spread: 0.5, base: 2349, gain: 0.045 });
+  },
   // イベントが進んだ：鈴が三つ、上へ
   eventProgress(rig) {
     [1047, 1319, 1760].forEach((f, i) => chime(rig, { f, start: i * 0.09, dur: 0.7, gain: 0.07, bright: 1.2 }));

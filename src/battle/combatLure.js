@@ -62,8 +62,8 @@ export const lureMethods = {
     const ids = [...(def?.skills ?? [])];
     if (e.advancedSkillUnlocked && e.advancedSkill) ids.push(e.advancedSkill);
     // 上位技を覚えていれば、それ。ほかは 2 つの必殺技から、強さに応じたくじで（いつも同じ技にならないように）
-    if (e.advancedSkillUnlocked && e.advancedSkill && SKILL_DEFS[e.advancedSkill]?.category === 'special') return e.advancedSkill;
-    const cands = ids.filter((id) => SKILL_DEFS[id]?.category === 'special' && !SKILL_DEFS[id]?.timed).map((id) => {
+    if (e.advancedSkillUnlocked && e.advancedSkill && SKILL_DEFS[e.advancedSkill]?.category === 'special' && !SKILL_DEFS[e.advancedSkill]?.setup) return e.advancedSkill;
+    const cands = ids.filter((id) => SKILL_DEFS[id]?.category === 'special' && !SKILL_DEFS[id]?.timed && !SKILL_DEFS[id]?.setup).map((id) => {
       const n = B.skills[id] ?? {};
       return { id, w: 0.05 + (n.mpRate ?? 0) + 2 * (n.expRate ?? 0) };
     });
@@ -111,7 +111,7 @@ export const lureMethods = {
   // 後ろから当てたい技：いまの距離で使える技（拘束技は除く）。特殊技があればそれ、なければ通常攻撃
   backSkillOf(e, dist, sees) {
     const { actions } = this.enemyActions(e, dist, sees);
-    const usable = actions.filter((a) => a.skillId && a.category !== 'bind' && a.category !== 'move' && a.category !== 'idle');
+    const usable = actions.filter((a) => a.skillId && a.category !== 'bind' && a.category !== 'move' && a.category !== 'idle' && !SKILL_DEFS[a.skillId]?.setup);
     // 使える必殺技から、くじで（いつも同じ技にならないように）
     const specials = usable.filter((a) => a.category === 'special' && !SKILL_DEFS[a.skillId]?.timed).map((a) => ({ id: a.skillId, w: 0.05 + (this.B.skills[a.skillId]?.mpRate ?? 0) }));
     return pickByWeight(specials)?.id ?? usable[0]?.skillId ?? null;
