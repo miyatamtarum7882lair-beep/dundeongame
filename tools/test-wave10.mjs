@@ -48,7 +48,7 @@ for (const id of IDS) {
 // チャームポイント（ご指定どおり）
 const ATTR = {
   kunoichi: ['bust', 'mouth', 'foot'], casinoBunny: ['hip'], maskDJ: ['bust', 'hand'], bunChina: ['mouth', 'foot', 'bust', 'hand'],
-  maskedNun: ['hip'], barBunny: ['hip'], nappingMaid: ['hip', 'mouth'], headMaid: ['hip'], whimCat: ['bust', 'hand'], clingyDevil: ['bust', 'mouth']
+  maskedNun: ['hip'], barBunny: ['hip'], nappingMaid: ['hip', 'mouth'], headMaid: ['hip'], whimCat: ['bust', 'mouth', 'foot'], clingyDevil: ['bust', 'mouth']
 };
 for (const [id, a] of Object.entries(ATTR)) assert.deepEqual(new Set(charmAttrsOf(id)), new Set(a), `${id} のチャームポイント`);
 // お尻の子（妖精姫は除く）は、ずっしり重い

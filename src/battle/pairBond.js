@@ -355,8 +355,41 @@ export class PairBonds {
         pair.stage += 1;
         this.applyStage(pair, pair.stage);
       }
+      this.overtimeTick(pair, dt);   // 見とれて延びた秒数：二人がぐんぐん強くなる
       if (pair.elapsed >= this.durOf(pair)) this.complete(pair);
     }
+  }
+
+  /**
+   * 見せつけの延長（見とれて延びた秒数。ふつうの長さ durationSec を超えたところから）：
+   *   beatSec ごとに、組のみんなのレベル +levelPerBeat・最大HP ×hpMulPerBeat（全回復）・完遂の強化 +powerPerBeat
+   */
+  overtimeTick(pair, dt) {
+    const O = this.B.gaze?.overtime;
+    if (!O || !(pair.extraSec > 0) || pair.elapsed < this.B.durationSec) return;
+    const c = this.combat;
+    pair.overtimeT = (pair.overtimeT ?? 0) + dt * pair.speed;
+    if (pair.overtimeT < O.beatSec || (pair.overtimeBeats ?? 0) >= O.maxBeats) return;
+    pair.overtimeT -= O.beatSec;
+    pair.overtimeBeats = (pair.overtimeBeats ?? 0) + 1;
+    const members = membersOf(pair);
+    for (const u of members) {
+      enemyLevelUp(u, O.levelPerBeat, c.B);
+      u.maxHp = Math.round(u.maxHp * O.hpMulPerBeat);
+      u.hp = u.maxHp;
+    }
+    pair.overtimePower = (pair.overtimePower ?? 0) + O.powerPerBeat;
+    if (c.bound || c.defeated) return;
+    const seen = c.exp.map.isVisible(pair.a.tx, pair.a.ty) || c.exp.map.isVisible(pair.b.tx, pair.b.ty);
+    if (!seen) return;
+    const mid = this.mid(pair);
+    const th = c.theme(pair.a);
+    const n = pair.overtimeBeats;
+    c.fx({ type: 'ring', x: mid.x, y: mid.y - 20, r: 70 + 14 * n, color: '#ff2d86', width: 5, alpha: 0.85, life: 0.7 });
+    c.fx({ type: 'burst', x: mid.x, y: mid.y - 30, shapes: ['heart', 'star'], colors: ['#ff2d86', th.main, '#ffd36b'], count: 14 + 2 * n, speed: [60, 180], size: [4, 9], life: 0.8 });
+    c.fx({ type: 'callout', x: mid.x, y: mid.y - 120 - 6 * Math.min(4, n), text: `見せつけの延長 ${n}：Lv+${O.levelPerBeat}・HP ×${O.hpMulPerBeat}♡`, color: '#ff2d86', size: 18 + Math.min(6, n), life: 1.4, wobble: 0.06 });
+    c.emit('se', { id: 'pairStage', tx: pair.a.tx, ty: pair.a.ty, gain: 0.6 + 0.05 * n });
+    if (n === 1) c.emit('log', 'w10', { text: `${pair.a.name}と${pair.b.name}の見せつけが延びた……見とれている間、二人がぐんぐん強くなっていく` });
   }
 
   // 4 秒ごとの「ぐっ」：見えていれば、見ているだけで MP と経験値が二人へ流れ込む。まわりの敵にも熱が伝わる
@@ -388,7 +421,7 @@ export class PairBonds {
     c.fx({ type: 'ring', x: mid.x, y: mid.y - 20, r: 80 + 80 * k, color: tb.main, width: 4, alpha: 0.5, life: 0.8 });
     if (pair.twin) c.fx({ type: 'callout', x: mid.x, y: mid.y + 108, text: '双子の共鳴♡', color: ta.main, size: 18, life: 1.0 });
     const hs = c.hs;
-    const mp = Math.min(c.mpRoom(), Math.round(c.B.battle.mpDrainBase * W.watchMpRate * (1 + k) * twin * mock * ef.mp * lvK));
+    const mp = Math.min(c.mpRoom(), c.afterglowCut(Math.round(c.B.battle.mpDrainBase * W.watchMpRate * (1 + k) * twin * mock * ef.mp * lvK)));
     hs.mp -= mp;
     const res = c.drainHeroExp(W.watchExpRate * (1 + k) * twin * mock * ef.exp * lvK);
     if (mp + res.lost > 0) {
@@ -502,7 +535,7 @@ export class PairBonds {
     if (!pair.gazedOnce) {
       pair.gazedOnce = true;
       pair.extraSec = (pair.extraSec ?? 0) + (G.addSec ?? 0);   // 見とれた：そのぶん長く見せつけられる
-      c.fx({ type: 'callout', x: hb.x, y: hy - 90, text: `（目が……離せない……♡）　こすり合わせ +${G.addSec}秒`, color: c.theme(pair.a).main, size: 20, life: 2.0 });
+      c.fx({ type: 'callout', x: hb.x, y: hy - 90, text: `（目が……離せない……♡）　こすり合わせ +${G.addSec}秒（延びたぶん、二人が強くなる）`, color: c.theme(pair.a).main, size: 20, life: 2.0 });
       c.fx({ type: 'callout', delay: 0.3, x: mid.x, y: mid.y + 108, text: `+${G.addSec}秒♡`, color: '#ff2d86', size: 28, life: 1.6, wobble: 0.1 });
       c.emit('log', 'pairGaze', { a: pair.a.name, b: pair.b.name });
       c.emit('se', { id: 'heartPop', gain: 0.8 });
@@ -517,7 +550,7 @@ export class PairBonds {
     const habitK = c.rubGazeStage();
     if (habitK > 0) c.fireDebuff('rubGaze');   // 見とれ癖が効いている（見とれている間ずっと）
     pair.gazeMpCarry = (pair.gazeMpCarry ?? 0) + hs.maxMp * G.mpPerSec * (0.5 + 0.5 * k) * (1 + c.B.habit.rubGazeMpPer * habitK) * dt;
-    const mp = Math.min(c.mpRoom(), Math.floor(pair.gazeMpCarry));
+    const mp = Math.min(c.mpRoom(), c.afterglowCut(Math.floor(pair.gazeMpCarry)));
     if (mp > 0) {
       pair.gazeMpCarry -= mp;
       hs.mp -= mp;
@@ -731,7 +764,7 @@ export class PairBonds {
     this.stop(pair, 'complete');
     for (const u of members) c.raceGain?.(u, c.B.raceLevel.rubPts);   // 種族レベル：こすり合わせを完遂した
     // 見とれていた時間ぶん、強化が大きくなる
-    const gazeK = 1 + (this.B.gaze?.powerPerSec ?? 0) * (pair.gazeSec ?? 0);
+    const gazeK = 1 + (this.B.gaze?.powerPerSec ?? 0) * (pair.gazeSec ?? 0) + (pair.overtimePower ?? 0);   // 見せつけの延長で、さらに
     const power = this.B.completePowerMul * (pair.fx?.unite ?? 1) * gazeK;
     for (const [u, partner] of [[a, b], [b, a]]) {
       u.bondPartner = partner;

@@ -57,36 +57,36 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.equal(t.logs.filter((l) => l.kind === 'touchPenalty').length, 0);
 }
 
-// アイテムを奪われて、その場で使われる
+// ポーチを漁られる：シーフ系の子だけ。盗んだ物は持ったまま（取り返すクエストが始まる）
 {
-  const s = setup([['kitten', 6, 5]]);
+  // シーフ以外は漁らない
+  const k = setup([['kitten', 6, 5]]);
+  k.save.persistent.consumables.manaVial = 1;
+  assert.equal(k.combat.eco.canSnatch(k.enemies[0]), false, 'シーフ以外は、ポーチを漁らない');
+  assert.equal(k.combat.eco.snatchAndUse(k.enemies[0]), null);
+  assert.equal(k.save.persistent.consumables.manaVial, 1);
+  // シーフ：予告「ポーチを狙っている」で漁る → 盗品として持つ・クエスト
+  const s = setup([['thiefGirl', 6, 5]]);
   s.save.persistent.consumables.manaVial = 1;
-  s.combat.hs.mp = 200;
-  s.enemies[0].hp = 100;
-  s.enemies[0].showOffCooldown = Infinity;   // 見せつけは、この確認では起こさない
-  // ポーチを漁るのは、予告「ポーチを狙っている」のときだけ
+  s.enemies[0].showOffCooldown = Infinity;
   s.enemies[0].intent = { kind: 'snatch' };
   const res = withRandom(0.0, () => s.combat.enemyDecide(s.enemies[0], { dist: 1, sees: true }));
   finish(s.combat);
   assert.equal(res, null);
-  assert.equal(s.save.persistent.consumables.manaVial, 0, '奪われた');
-  assert.ok(s.combat.hs.mp < 200, '口移しで MP を吸われた');
-  assert.ok(s.enemies[0].hp > 100, '敵が少し回復した');
+  assert.equal(s.save.persistent.consumables.manaVial, 0, '盗まれた');
+  assert.equal(s.combat.lootOf(s.enemies[0])[0]?.id, 'manaVial', '盗品として持っている（その場では使わない）');
   assert.ok(s.logs.some((l) => l.kind === 'itemSnatched'));
-  // 同じ敵は、しばらく漁らない
+  const q = s.save.currentRun.quests?.[0];
+  assert.ok(q && q.state === 'active' && q.items.length === 1, 'クエストが始まる');
+  // 同じ子は、しばらく漁らない
   s.save.persistent.consumables.soothingIncense = 1;
   assert.equal(s.combat.eco.snatchAndUse(s.enemies[0]), null);
-  // ほかのアイテムも、それぞれ使われる
-  for (const id of ['soothingIncense', 'purifyingDrop', 'lurePerfume', 'charmAmulet']) {
-    const t = setup([['mikuGirl', 6, 5]]);
-    t.save.persistent.consumables[id] = 1;
-    const r = t.combat.eco.snatchAndUse(t.enemies[0]);
-    finish(t.combat);
-    assert.equal(r?.id, id);
-    assert.equal(t.save.persistent.consumables[id], 0);
-  }
+  // 倒すと取り返して、クエスト達成
+  s.combat.killEnemy(s.enemies[0], 0);
+  assert.equal(s.save.persistent.consumables.manaVial, 1);
+  assert.equal(s.save.currentRun.quests[0].state, 'done');
   // 何も持っていなければ漁られない
-  const u = setup([['kitten', 6, 5]]);
+  const u = setup([['thiefGirl', 6, 5]]);
   assert.equal(u.combat.eco.snatchAndUse(u.enemies[0]), null);
 }
 

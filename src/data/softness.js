@@ -93,7 +93,7 @@ export const SOFTNESS = {
   streamerGal: {foot: 94, bust: 92},
   kunoichi: {bust: 96, mouth: 86, foot: 90},
   casinoBunny: {hip: 99},
-  whimCat: {bust: 100, hand: 84},
+  whimCat: {bust: 100, mouth: 90, foot: 92},
   secretaryBunny: {bust: 97, hand: 84},
   maskDJ: {bust: 96, hand: 86},
   bunChina: {mouth: 88, foot: 95, bust: 96, hand: 86},

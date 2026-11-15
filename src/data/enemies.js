@@ -251,7 +251,7 @@ export const ENEMIES = [
   W10('streamerGal', '配信者ギャル', ['foot', 'bust']),
   W10('kunoichi', '桃色くノ一', ['bust', 'mouth', 'foot']),
   W10('casinoBunny', 'ディーラーバニー', ['hip']),
-  W10('whimCat', '気まぐれ猫', ['bust', 'hand']),
+  W10('whimCat', '気まぐれ猫', ['bust', 'mouth', 'foot']),
   W10('secretaryBunny', '秘書バニー', ['bust', 'hand']),
   W10('maskDJ', 'マスクのDJ', ['bust', 'hand']),
   W10('bunChina', 'お団子チャイナ', ['mouth', 'foot', 'bust', 'hand']),

@@ -35,7 +35,7 @@ export const PERKS = {
   escapeTax: { name: '逃げ道ふさぎ', per: -0.08, unit: '%', desc: '抜け出したときに戻る MP', bias: ['hand', 'foot'] },
   greedyGrowth: { name: '貪欲な成長', per: 0.08, unit: '%', desc: '吸った経験値で育つ量', bias: ['mouth', 'hip'] },
   levelSurge: { name: '絆の高まり', per: 0.1, unit: '%', desc: 'こすり合わせの「能力上昇」で上がるレベル', bias: ['mouth', 'foot'] },
-  touchTrap: { name: '触れたら最後', per: 0.02, unit: 'pt', desc: '拳で殴ったとき、触れてしまう確率', bias: ['bust', 'hip'] },
+  touchTrap: { name: '触れたら最後', per: 0.01, unit: 'pt', desc: '拳で殴ったとき、触れてしまう確率', bias: ['bust', 'hip'] },
   counterKiss: { name: '仕返しのキス', per: 0.04, unit: 'pt', desc: '殴られたとき、MP を吸い返す確率', bias: ['mouth'] },
   stubbornLife: { name: 'しぶとさ', per: 0.05, unit: '%', desc: '打たれ強さ（HP が増える）', bias: ['hip', 'foot'] },
   showOffDrain: { name: '見せびらかし', per: 0.08, unit: '%', desc: '見せつけで吸われる MP', bias: ['bust', 'hip'] },

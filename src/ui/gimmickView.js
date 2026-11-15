@@ -288,8 +288,9 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
     if (loot) tags.push([`盗品 ×${loot}`, '#ffd36b']);
     if (u.fenceSold) tags.push(['闇取引♡', '#ff4fa3']);
     if (u.kind === 'enemy' && awakeningsOf(exp.save?.persistent, u.speciesId).length) tags.push([`目覚め♡×${awakeningsOf(exp.save.persistent, u.speciesId).length}`, '#ff2d86']);
-    if (u.fakeMerchant && exp.hero && Math.max(Math.abs(u.tx - exp.hero.tx), Math.abs(u.ty - exp.hero.ty)) <= 2) tags.push(['……しっぽ？', '#ff8fb0']);
     if (u.sealTurns > 0) tags.push([`封印 ${u.sealTurns}`, '#e0c0ff']);
+    if (u.muchi > 0) tags.push([`むちむち×${u.muchi}`, '#7fc8ff']);   // 青髪ギャル
+    if (u.techLv > 0) tags.push([`テク Lv${u.techLv}`, '#ffb36b']);   // ふわとろ女子大生
     if (u.clinging) tags.push(['ぴったり♡', '#ff8fb8']);
     if ((u.commanding ?? -1) > exp.turnCount) tags.push(['指揮ちゅう', '#e0304f']);
     if (!tags.length) continue;

@@ -83,14 +83,14 @@ export const WAVE4_SKILL_DEFS = {
     cond: { id: 'gazeDependence', gain: 0.6 }, evolve: { type: 'repeated_use', need: 15 } },
   curvyHipHold: { category: 'bind', attr: 'hip', fx: 'embrace', se: 'thighSquish', evolve: { type: 'finish', need: 1 } },
   lookBackTempt: { category: 'special', attr: 'hip', fx: 'pose', se: 'hipBounce', motion: 'skill_sexyPose',
-    gaze: true, cond: { id: 'gazeDependence', gain: 1.2 }, evolve: { type: 'debuff_max', need: 1 } },
+    gaze: true, cond: { id: 'gazeDependence', gain: 1.8 }, status: { id: 'gazeLocked', turns: 2, chance: 0.5 }, evolve: { type: 'debuff_max', need: 1 } },
   stillWatching: { category: 'special', attr: 'hip', fx: 'pose', se: 'gazeLock', motion: 'skill_sexyPose',
     resist: 'dodge', gentle: true, gaze: true, cond: { id: 'gazeDependence', gain: 2 }, acceptStatus: { id: 'feinted', turns: 4 },
     evolve: { type: 'choice_count', need: 3 } },
   gazeHipAttack: { category: 'special', attr: 'hip', fx: 'hit', se: 'dokkan', motion: 'skill_sexyPose', windupSe: 'hipBounce',
-    cond: { id: 'gazeDependence', gain: 1 }, evolve: { type: 'repeated_use', need: 8 } },
+    gaze: true, cond: { id: 'gazeDependence', gain: 1.5 }, evolve: { type: 'repeated_use', need: 8 } },
   gazeHipTrap: { category: 'special', attr: 'hip', fx: 'hit', se: 'thighSquish', motion: 'skill_sexyPose', windupSe: 'gazeLock',
-    gaze: true, cond: { id: 'gazeDependence', gain: 3 }, advancedFrom: 'curvyHipHold' },
+    gaze: true, cond: { id: 'gazeDependence', gain: 4 }, status: { id: 'gazeLocked', turns: 3, chance: 1 }, advancedFrom: 'curvyHipHold' },
 
   // ---- 青髪プリンセス（胸・口・手）：静かに、長く拘束するほど丁寧に徴収する ----
   princessFingertip: { category: 'attack', attr: 'hand', fx: 'hit', se: 'royalBell',

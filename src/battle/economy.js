@@ -205,106 +205,45 @@ export class Economy {
     return { id, name: up.name, before, after: before - 1 };
   }
 
-  // ---- アイテムを奪われ、その場で使われる ----
-  // 隣にいる敵（または拘束している敵）がポーチを漁り、奪ったアイテムを敵の都合のいいように使う
+  // ---- ポーチを漁られる（シーフ系の子だけ）----
+  // 隣にいるシーフ（または拘束しているシーフ）がポーチを漁り、アイテム・持ち物の装飾品を盗む。
+  //   盗まれると、取り返すクエストが始まる（battle/combatFence.js の fenceQuest。倒せば取り返せる・行商ちゃんに売られると失敗）
   canSnatch(e) {
-    if (!e || e.kind !== 'enemy') return false;
+    if (!e || e.kind !== 'enemy' || !this.combat.isFenceThief?.(e)) return false;
     if ((e.snatchCooldown ?? -Infinity) > this.combat.exp.turnCount) return false;
-    return Object.values(this.p.consumables).some((n) => n > 0);
+    return Object.values(this.p.consumables).some((n) => n > 0) || (this.run.relicBag ?? []).length > 0;
   }
 
+  /** シーフがポーチを漁って、盗む（クエストの始まり）。盗んだ物を返す */
   snatchAndUse(e) {
     if (!this.canSnatch(e)) return null;
     const c = this.combat;
     const S = this.B.itemSnatch;
-    const owned = Object.entries(this.p.consumables).filter(([, n]) => n > 0).map(([id]) => id);
-    const id = owned[Math.floor(Math.random() * owned.length)];
-    this.p.consumables[id] -= 1;
     e.snatchCooldown = c.exp.turnCount + S.cooldownTurns;
     c.actedThisTurn = true;
+    const items = Object.entries(this.p.consumables).filter(([, n]) => n > 0).map(([id]) => ({ kind: 'item', id }));
+    const relics = (this.run.relicBag ?? []).map((r, i) => ({ kind: 'relic', id: r.id, bagIndex: i }));
+    const pool = [...items, ...relics];
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    if (pick.kind === 'item') this.p.consumables[pick.id] -= 1;
+    else this.run.relicBag.splice(pick.bagIndex, 1);
+    const loot = { kind: pick.kind, id: pick.id };
     const hero = c.exp.hero;
     const hb = c.body(hero);
     const eb = c.body(e);
     const eh = c.head(e);
     const th = c.theme(e);
-    const name = ITEMS[id].name;
+    const name = pick.kind === 'item' ? ITEMS[pick.id].name : RELICS[pick.id]?.name ?? '装飾品';
     e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
     c.emit('anim', { unit: e, tag: 'skill_blowKiss' });
-    // 1) ポーチを漁られる → アイテムが敵の手へ
     c.fx({ type: 'ring', x: hb.x, y: hb.y + 6, r: 30, squash: 0.6, color: th.main, width: 3, alpha: 0.7, life: 0.4 });
     c.fx({ type: 'flow', delay: 0.25, from: { x: hb.x, y: hb.y + 4 }, to: { x: eb.x, y: eh.y }, shapes: ['star', 'heart', 'dot'], colors: ['#ffffff', '#9fe3ff', th.main], count: 14, size: [4, 8], life: 0.6, glow: true });
     c.fx({ type: 'callout', delay: 0.3, x: eb.x, y: eh.y - 34, text: `${name}、もーらい♡`, color: th.main, size: 20, life: 1.3 });
     c.emit('se', { id: 'pouchRummage', tx: e.tx, ty: e.ty });
     c.emit('log', 'itemSnatched', { name: e.name, item: name });
-    // 2) 敵が、自分の都合のいいように使う
-    const effect = this.snatchEffect(e, id);
-    c.later(0.9, () => {
-      c.fx({ type: 'wash', color: th.main, alpha: 0.2, mode: 'full', life: 1.0 });
-      c.fx({ type: 'burst', x: eb.x, y: eh.y, shapes: ['heart', 'star'], colors: [th.main, th.glow, '#ffffff'], count: 16, speed: [50, 150], size: [4, 8], life: 0.9, gravity: -40, glow: true });
-      c.fx({ type: 'callout', x: hb.x, y: c.head(hero).y - 70, text: effect.callout, color: th.main, size: 20, life: 1.6 });
-      c.emit('se', { id: 'snatchUse', tx: e.tx, ty: e.ty });
-      if (c.exp.units.includes(e)) c.speak(e, effect.line);
-      c.emit('log', 'itemSnatchUsed', { name: e.name, item: name, text: effect.text });
-    });
+    c.fenceHold(e, loot);   // 盗品として持つ（取り返すクエストが始まる）
     c.emit('persist');
-    return { id, ...effect };
-  }
-
-  snatchEffect(e, id) {
-    const c = this.combat;
-    const S = this.B.itemSnatch;
-    const hs = c.hs;
-    const hero = c.exp.hero;
-    const hb = c.body(hero);
-    const th = c.theme(e);
-    const condId = conditionOfRace(e.speciesId);
-    const gainCond = (cid, n, unit) => {
-      if (cid) c.handleEvents(c.conditions.gain(cid, n, { floorKey: c.floorKey() }), unit, null);
-    };
-    if (id === 'manaVial') {
-      e.hp = Math.min(e.maxHp, e.hp + Math.round(e.maxHp * S.healRate));
-      const lose = Math.min(c.mpRoom(), Math.round(this.B.battle.mpDrainBase * S.mpStealRate));
-      hs.mp -= lose;
-      c.fx({ type: 'flow', delay: 1.1, from: { x: hb.x, y: c.head(hero).y + 4 }, to: c.head(e), shapes: ['heart', 'dot'], colors: [th.main, '#9fe3ff'], count: 14, size: [4, 7], life: 0.7, glow: true });
-      c.fx({ type: 'damage', delay: 1.2, x: hb.x, y: c.head(hero).y - 20, text: `MP -${lose}`, style: 'mp' });
-      if (lose > 0) c.later(1.2, () => c.gainDrainExperience(e, lose));
-      return { text: `魔力の小瓶を飲まれ、口移しで MP を ${lose} 吸われた`, callout: '（口移しで、魔力ごと吸われる……♡）', line: 'んく……ぷは♡ 半分、口移しで返してあげる……ちゅ♡ ……あ、ごめん、ぜんぶ吸っちゃった♡' };
-    }
-    if (id === 'soothingIncense') {
-      gainCond(condId, S.incenseGain, e);
-      c.fx({ type: 'cloud', delay: 0.9, from: c.body(e), to: hb, colors: [th.main, th.glow, '#ffd6ec'], count: 16, r: [20, 70], life: 1.6, spread: 70, lift: 16 });
-      return { text: '安らぎの香を、その子の匂いに変えて焚かれた', callout: '（甘い匂いが、肺の奥まで……♡）', line: 'このお香、わたしの匂いに変えちゃった♡ ほら、深呼吸して？ もっと、わたしで満たしてあげる' };
-    }
-    if (id === 'purifyingDrop') {
-      c.handleEvents(c.conditions.addStatus('tempted', S.temptTurns), e, null);
-      return { text: '浄めの雫を、その子のチャームポイントに垂らして見せつけられた', callout: '（きらきら濡れて……目が、離せない♡）', line: 'ほら、見て♡ 浄めの雫、ここに垂らすと……きらきらしてきれいでしょ？ 触りたい？' };
-    }
-    if (id === 'lurePerfume') {
-      for (const u of c.exp.units) if (u.kind === 'enemy') u.lured = true;
-      for (const u of c.exp.units) {
-        if (u.kind !== 'enemy' || !c.exp.map.isVisible(u.tx, u.ty)) continue;
-        gainCond(conditionOfRace(u.speciesId), S.perfumeGain, u);
-      }
-      c.handleEvents(c.conditions.addStatus('feinted', 3), e, null);
-      c.fx({ type: 'cloud', delay: 0.9, from: c.body(e), to: hb, colors: ['#ff9fd0', '#ffd6ec', th.main], count: 20, r: [30, 90], life: 1.8, spread: 110, lift: 20 });
-      return { text: '誘惑の香水を、その子自身に振りかけられた。この階の敵がみんな寄ってくる', callout: '（みんなの匂いが、混ざって……♡）', line: 'しゅっ♡ ふふ、これでみーんな、あなたのところに集まってくるよ？ 楽しみだね♡' };
-    }
-    if (id === 'fallNectar') {
-      // 堕落の蜜：口移しで飲まされる
-      const d = shiftCorruption(this.p, this.B.fallItems.nectarPts);
-      c.handleEvents(c.conditions.addStatus('charmed', 1), e, null);
-      gainCond(condId, 1.5, e);
-      return { text: `堕落の蜜を、口移しで飲まされた（堕ち度 +${d}）`, callout: '（甘い……とろとろが、喉の奥まで……♡）', line: 'んー……ちゅ♡ ほら、ぜんぶ飲んで？ もっと、こっちに堕ちておいで♡' };
-    }
-    if (id === 'purityWater') {
-      // 清めの聖水：目の前で捨てられる
-      gainCond(condId, 1, e);
-      return { text: '清めの聖水を、目の前で地面にこぼされた', callout: '（ああ……清めの水が……）', line: 'こんなの要らないよね？ ……ほら、ぜーんぶこぼしちゃった♡' };
-    }
-    // 身代わりのお守り：キスで穢されて、砕かれる
-    c.later(1.1, () => c.gainDrainExperience(e, S.amuletExp));
-    gainCond(condId, 1, e);
-    return { text: '身代わりのお守りに口づけされ、砕かれた', callout: '（お守りが……あの子の色に……）', line: 'ちゅ♡ ……はい、もう守ってくれないね。これからは、わたしが守ってあげる♡' };
+    return loot;
   }
 
   // 拘束中のおねだりに、お金を差し出す（貢ぎ）。脱出が進む代わりに、その敵が強くなる
@@ -628,7 +567,7 @@ export class Economy {
   buyBack(index, method) {
     const st = this.p.stolenItems[index];
     if (!st) return { ok: false, message: 'もう無い' };
-    const res = this.pay(this.price(ITEMS[st.id].price * this.B.merchant.buyBackMul), method);
+    const res = this.pay(this.price(ITEMS[st.id].price * this.B.merchant.buyBackMul * (st.priceMul ?? 1)), method);
     if (!res.ok) return res;
     this.p.stolenItems.splice(index, 1);
     this.p.consumables[st.id] = (this.p.consumables[st.id] ?? 0) + 1;

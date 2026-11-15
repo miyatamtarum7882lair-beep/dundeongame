@@ -108,7 +108,7 @@ export const skillTypeMethods = {
     const th = this.theme(e);
     e.setDir(hero.tx - e.tx, hero.ty - e.ty);
     this.emit('anim', { unit: e, tag: 'skill_sexyPose' });
-    const pay = Math.min(this.mpRoom(), L.amount);
+    const pay = Math.min(this.mpRoom(), this.afterglowCut(L.amount));
     this.hs.mp -= pay;
     if (pay > 0) this.gainDrainExperience(e, pay * this.B.bound.expShareRate);
     this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 20 }, to: this.head(e), shapes: ['heart', 'dot'], colors: [th.main, '#ffd6ec'], count: 22, size: [5, 9], life: 0.8, glow: true });

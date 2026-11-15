@@ -114,7 +114,16 @@ const giveWeapon = (t) => { t.c.eco.equipPicked({ ...WEAPON_ITEMS.roseRapier, id
   giveWeapon(t);
   const cat = put(t, 'whimCat', 1, 0);
   t.run.hero.stolenBy = cat.id;
-  for (let i = 0; i < 20 && t.run.hero.stolenBy != null; i++) t.c.fenceAct(cat);
+  // 武器をくわえている間は、2 ターンに 1 回しか動かない（取り返しやすい）
+  const m0 = t.exp.merchant;
+  const dist = () => Math.max(Math.abs(cat.tx - m0.tx), Math.abs(cat.ty - m0.ty));
+  const d0 = dist();
+  t.c.fenceAct(cat);
+  const d1 = dist();
+  t.exp.turnCount += 1;
+  t.c.fenceAct(cat);
+  assert.ok(d1 === d0 - 1 && dist() === d1, '動いたら、次のターンはひと休み（1 歩ずつ）');
+  for (let i = 0; i < 40 && t.run.hero.stolenBy != null; i++) { t.exp.turnCount += 1; t.c.fenceAct(cat); }
   assert.equal(t.run.hero.stolenBy, undefined);
   assert.equal(t.run.hero.weaponItem, null, '素の武器に戻る');
   assert.ok(t.save.persistent.awakened?.fence_whimCat, '気まぐれの本性');
@@ -176,7 +185,7 @@ const giveWeapon = (t) => { t.c.eco.equipPicked({ ...WEAPON_ITEMS.roseRapier, id
   const cat = put(t, 'whimCat', 1, 0);
   t.run.hero.stolenBy = cat.id;
   assert.ok(t.c.fenceCarrying(cat), '素の武器でも、行商ちゃんへ向かう');
-  for (let i = 0; i < 20 && t.run.hero.stolenBy != null; i++) t.c.fenceAct(cat);
+  for (let i = 0; i < 40 && t.run.hero.stolenBy != null; i++) { t.exp.turnCount += 1; t.c.fenceAct(cat); }   // 2 ターンに 1 歩
   assert.equal(t.run.hero.stolenBy, undefined);
   assert.ok(t.run.hero.weaponLost && t.run.fencedGear.some((g) => g.item?.plain));
 }
@@ -189,5 +198,46 @@ const giveWeapon = (t) => { t.c.eco.equipPicked({ ...WEAPON_ITEMS.roseRapier, id
   const d0 = Math.max(Math.abs(e.tx - m.tx), Math.abs(e.ty - m.ty));
   t.c.fenceAct(e);
   assert.equal(Math.max(Math.abs(e.tx - m.tx), Math.abs(e.ty - m.ty)), d0 - B.fence.steps);
+}
+// ---- 闇取引で目覚める力（凶悪・意地悪に） ----
+{
+  const { thiefReturn, thiefSteal } = await import('../src/battle/enemyTraits.js');
+  const { gearBuyBackBase } = await import('../src/battle/combatFence.js');
+  const { attackPower } = await import('../src/battle/heroBonus.js');
+  // 大怪盗の手口：必ず装備を狙う・盗んだら煙玉で遠くへ・盗品を持つ間は技が強い
+  const t = setup({ merchant: false });
+  t.save.persistent.awakened = { fence_thiefGirl: true };
+  giveWeapon(t);
+  const e = put(t, 'thiefGirl', 1, 0);
+  const at = [e.tx, e.ty];
+  const loot = withRandom(0.99, () => t.c.fenceSteal(e, 'heartThief'));
+  assert.ok(loot, '必ず装備を狙う');
+  assert.ok(e.tx !== at[0] || e.ty !== at[1], '煙玉で消えた');
+  assert.equal(t.c.awakenPowerMul(e), B.awaken.thiefLootMul, '盗品を持つ間は技が強い');
+  // 売られた物は、買い戻しが 3 倍
+  const g = { kind: 'armor', priceMul: B.awaken.fenceBuyBackMul };
+  assert.equal(gearBuyBackBase(B, g), B.fence.price.armor * B.awaken.fenceBuyBackMul);
+  // 根こそぎの盗賊：倒しても半分しか戻らない
+  const t2 = setup({ merchant: false });
+  t2.save.persistent.rp = 1000;
+  t2.save.persistent.awakened = { fence_mercenary: true };
+  const m = put(t2, 'mercenary', 1, 0);
+  const took = thiefSteal(t2.c, m, 1);
+  const back = thiefReturn(t2.c, m);
+  assert.ok(back <= Math.ceil(took * 0.5) + 1, `半分しか戻らない ${took} → ${back}`);
+  // 七つの海の手癖：どの技でも、所持金を盗む
+  const t3 = setup({ merchant: false });
+  t3.save.persistent.awakened = { fence_amaamaOtete: true };
+  t3.run.gold = 1000;
+  const o = put(t3, 'amaamaOtete', 1, 0);
+  t3.c.eventsAfterHit({ e: o });
+  assert.ok(t3.run.gold < 1000, 'お金を盗まれた');
+  // 気まぐれの本性：奪われている間の素手は、ほとんど効かない
+  const t4 = setup({ merchant: false });
+  const cat = put(t4, 'whimCat', 1, 0);
+  t4.run.hero.stolenBy = cat.id;
+  const bare = attackPower(t4.save, B);
+  t4.save.persistent.awakened = { fence_whimCat: true };
+  assert.ok(attackPower(t4.save, B) < bare * 0.7, '素手がさらに弱い');
 }
 console.log('fence: ok');

@@ -38,12 +38,20 @@ export function drawAdventurerLabels(g, view, B, time = 0) {
     g.fillStyle = st.def.sex === 'girl' ? '#ffd6ec' : '#d6f2ff';
     g.fillText(text, o.x, by + 18);
 
-    const tag = st.down > 0 ? '空っぽ……' : caught ? '捕まっている！' : st.stun > 0 ? 'ふらふら' : null;
+    // 助ける条件の表示：捕まっている → 吸っている子を叩く／狙われている → 追い払う／そばに来て → 安心まで あと N ターン
+    const R = B.adventurer.rescue;
+    const left = Math.max(1, R.safeTurns - (st.safe ?? 0));
+    const tag = st.down > 0 ? ['空っぽ……', '#c9a6ff']
+      : caught ? ['捕まっている！（吸っている子を叩くと放す）', '#ff4fa3']
+        : st.stun > 0 ? ['ふらふら', '#ffffff']
+          : st.danger && st.threatNear ? ['助けて！（まわりの女の子を追い払って）', '#ffb36b']
+            : st.danger && !st.heroNear ? [`そばに来て……（${R.rescueRange} マス以内）`, '#9fe3ff']
+              : st.danger ? [`安心まで あと ${left} ターン`, '#9fffb8'] : null;
     if (tag) {
       g.font = `bold 12px ${B.ui.fontFamily}`;
-      g.strokeText(tag, o.x, by + 34);
-      g.fillStyle = st.down > 0 ? '#c9a6ff' : caught ? '#ff4fa3' : '#ffffff';
-      g.fillText(tag, o.x, by + 34);
+      g.strokeText(tag[0], o.x, by + 34);
+      g.fillStyle = tag[1];
+      g.fillText(tag[0], o.x, by + 34);
     }
   }
   g.restore();

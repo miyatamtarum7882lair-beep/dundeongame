@@ -3,7 +3,7 @@
 import { stageOf } from '../data/stages.js';
 import { floorThemeLabel } from '../data/floorThemes.js';
 import { brothelFloorOf } from '../data/brothelFloors.js';
-import { fistTouchRate } from '../battle/heroBonus.js';
+import { fistTouchRange } from '../battle/heroBonus.js';
 import { clamp01 } from '../core/util.js';
 import { WEAPON_INFO } from '../data/weapons.js';
 
@@ -25,17 +25,18 @@ export const WEAPON_BUTTON = { x: 232, y: 42, w: 34, h: 34 };
 
 /** 拳のとき：武器の横に「さわり率」（技能・武器・装飾品を合わせた、いまの基本の値。敵ごとの値は頭上に出る） */
 function drawTouchRate(g, exp, B) {
-  const r = fistTouchRate(exp.save, B);
-  if (r == null) return;
+  const range = fistTouchRange(exp.save, B);
+  if (range == null) return;
+  const r = range.max;
   g.save();
   g.font = `bold 12px ${B.ui.fontFamily}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  const t = `さわり率 ${Math.round(r * 100)}%`;   // 武器アイコンの真下（レベルの丸に隠れないように）
+  const t = `さわり ${Math.round(range.min * 100)}〜${Math.round(range.max * 100)}%`;   // 部位ごと（敵ごとの値は頭上）   // 武器アイコンの真下（レベルの丸に隠れないように）
   g.lineWidth = 3;
   g.strokeStyle = 'rgba(0, 0, 0, 0.9)';
   g.strokeText(t, 249, 90);
-  g.fillStyle = r >= 0.2 ? '#ff4f9a' : '#ffb3d9';
+  g.fillStyle = r >= 0.12 ? '#ff4f9a' : '#ffb3d9';
   g.fillText(t, 249, 90);
   g.restore();
 }
@@ -154,6 +155,22 @@ export function drawExploreHud(g, exp, B) {
   g.fillStyle = '#ffd36b';
   drawWeaponIcon(g, hero, B.ui.fontFamily);
   drawTouchRate(g, exp, B);   // 拳：チャームポイントさわり率
+  // 連続絶頂の残り：解放されてから chainTurns ターンのあいだ「♡ 連続絶頂まで あと N ターン」
+  const sinceClimax = (exp.turnCount ?? 0) - (run.lastClimaxEndTurn ?? -Infinity);
+  if (sinceClimax >= 0 && sinceClimax <= B.climax.chainTurns && !exp.base) {
+    const left = B.climax.chainTurns - sinceClimax;
+    g.save();
+    g.font = `bold 13px ${B.ui.fontFamily}`;
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    const t = `♡ 連続絶頂 ×${(run.climaxChain ?? 1) + 1} まで、あと ${left} ターン`;
+    g.lineWidth = 3;
+    g.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+    g.strokeText(t, 16, 212);   // 堕ち度のハートの下
+    g.fillStyle = left <= 3 ? '#ff4fa3' : '#ffb3d9';
+    g.fillText(t, 16, 212);
+    g.restore();
+  }
   // レベルの表示は ui/levelHud.js（経験値を吸われたときの演出つき）
 
   // 階の表示。ふわっと出て、ゆっくり消える（点滅しない）

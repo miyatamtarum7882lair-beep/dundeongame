@@ -51,7 +51,7 @@ export const bindPulseMethods = {
     const hb = this.body(hero);
     for (const u of this.exp.units) {
       if (u.kind !== 'enemy' || u.hp <= 0 || !this.stage5Of(u.speciesId) || !(this.exp.map.isVisible?.(u.tx, u.ty) ?? true)) continue;
-      const mp = Math.min(this.mpRoom(), Math.max(1, Math.round(B.battle.mpDrainBase * B.conditioning.stage5.mpLeakRate * lvMul(u.level, B))));
+      const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.max(1, Math.round(B.battle.mpDrainBase * B.conditioning.stage5.mpLeakRate * lvMul(u.level, B)))));
       if (mp <= 0) break;
       hs.mp -= mp;
       const th = this.theme(u);
@@ -493,7 +493,8 @@ export const bindPulseMethods = {
     const k = mul * scale * choiceMul * (P.amountMul ?? 1) * this.charmTierDrainMul(b, cti) * this.bindEscalation(bound) * perkK * lvMul(u.level, B) * surgeK
       * (b.taughtMul ?? 1)   // 先輩に教わった
       * this.wallBindMul()   // 壁際
-      * (this.isKamo(u) ? B.kamo.drainMul : 1);   // いいカモから搾り取る
+      * (this.isKamo(u) ? B.kamo.drainMul : 1)   // いいカモから搾り取る
+      * (u.decoyOf != null ? B.gimmick.decoyBindDrain : 1);   // 分身の拘束
     let amount = Math.min(hs.mp, Math.max(1, Math.round(B.bound.mpPerSec / this.tuning().bindLen * durationSec * k * edge.mp * perkMul(this.p, u.speciesId, 'manaHunger') * drainTakenMul(this.save, B))));   // 技能「吸われにくい体」
     if (edge.floor) amount = Math.max(0, Math.min(amount, hs.mp - 1));   // 寸止め：絶頂させない
     hs.mp -= amount;

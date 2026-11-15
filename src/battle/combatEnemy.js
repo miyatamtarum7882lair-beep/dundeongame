@@ -1,8 +1,10 @@
 // File: src/battle/combatEnemy.js
 // Combat のメソッド群：敵の行動の抽選と技の進行（段階・合図・効果・罠）。combat.js から Combat.prototype へ取り込む。
 import { fallLevelOf, CORRUPTION } from '../data/corruption.js';
+import { tasteOf, tasteCfg } from '../data/expTaste.js';
 import { clamp } from '../core/util.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { DECOY_BIND_OF } from '../data/skillsDecoy.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { RACE_ABILITIES_BY_ID, drainAbilityId } from '../data/raceAbilities.js';
@@ -40,6 +42,18 @@ export const enemyMethods = {
     const { B, p } = this;
     // おかわりの誘いの最中は、ほかの子は様子を見ている（誘いを邪魔しない）
     if (this.encore) return null;
+    // 分身：隣にいれば、本体の拘束の技で抱きついてくる（ほかの子の拘束にも加わる）。離れていれば寄ってくる
+    if (e.decoyOf != null && !e.sealTurns) {
+      const bindId = ENEMIES_BY_ID[e.speciesId]?.bindSkills?.[0] ?? DECOY_BIND_OF[this.attrOf(e.speciesId)] ?? DECOY_BIND_OF.mouth;   // 強敵（拘束の技が無い）の分身は「分身の抱擁」
+      if (bindId && dist <= 1 && !this.climax.blocksBinding() && !this.defeated && Math.random() < B.gimmick.decoyBindChance) {
+        e.intent = null;
+        e.pendingSkill = null;
+        this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 30, text: 'つかまえた♡', color: this.theme(e).main, size: 17 });
+        this.startBound(e, bindId);
+        return null;
+      }
+      if (bindId && dist > 1 && !this.bound) return 'move';
+    }
     // スキル「封印の印」：技も拘束も使えず、ついてくるだけ
     if (e.sealTurns > 0) {
       e.intent = null;
@@ -290,13 +304,26 @@ export const enemyMethods = {
     if (!it?.skillId || !['special', 'tempt', 'ranged', 'ultimate', 'finisher', 'backTease'].includes(it.kind)) return;
     const mp = this.estimateSkillMp(e, it.skillId);
     it.edge = this.hs.mp - mp > Math.max(this.mpFloor(), this.finishLine(it.skillId));   // 受けても MP が残る：果てない（焦らされるだけ）
+    it.tasteEdge = !it.edge && this.tasteHolds(e);   // 味の好み：まだ濃さが足りない。MP が少なくても、焦らす
+    if (it.tasteEdge) it.edge = true;
   },
 
   /** 焦らしの技か：予告に出ていればそれを、出ていなければ同じ見積もりで決める */
   isEdgeSkill(e, skillId) {
     if (e.intent?.skillId === skillId && typeof e.intent.edge === 'boolean') return e.intent.edge;
     const mp = this.estimateSkillMp(e, skillId);
-    return this.hs.mp - mp > Math.max(this.mpFloor(), this.finishLine(skillId));
+    return this.hs.mp - mp > Math.max(this.mpFloor(), this.finishLine(skillId)) || this.tasteHolds(e);
+  },
+
+  /**
+   * 経験値の味の好み（data/expTaste.js・balance.expDensity.tastes の holdUntil）：濃さが好みに届くまでは、MP が少なくても果てさせずに焦らす
+   *   濃いめ好き・熟成好き・とろとろ好きは焦らす。あっさり好きは、すぐ果てさせる
+   */
+  tasteHolds(e) {
+    if (!e || this.bound) return false;
+    const T = tasteCfg(this.B, tasteOf(e.speciesId));
+    if (!(T.holdUntil > 0) || this.expDensity() >= T.holdUntil) return false;
+    return Math.random() < (T.holdChance ?? 1);
   },
 
   /** 焦らしの技で、まだ吸ってよい MP（とどめの線と、MP の下限より上に残す） */
@@ -315,6 +342,7 @@ export const enemyMethods = {
 
   /** 必殺技のとどめ：残りの MP も吸い切る（このあと、その子のシーンへ） */
   trySkillFinish(e, pl) {
+    if (pl.edge) return false;   // 焦らしの技（味の好み）：とどめはまだ
     if (!this.soloFinisherSkill(pl.def) || pl.def.mpHeal || this.bound || this.mpSpent()) return false;   // 手当て（回復してから吸う技）は、とどめにしない
     if (this.hs.mp > this.finishLine(pl.skillId)) return false;
     if (!this.canSoloScene()) return false;
@@ -709,7 +737,7 @@ export const enemyMethods = {
     }
     if (pl.edge && !this.bound) mpLoss = Math.min(mpLoss, this.edgeMpRoom(skillId));   // 焦らし：果てさせない
     else if (mpLoss > 0) pl.mpTried = true;   // 吸おうとした（MP が 1 で止まっていても、尽きたところへの一撃）
-    mpLoss = Math.min(this.mpRoom(), mpLoss);   // 拘束されていなければ、MP は 1 で止まる
+    mpLoss = Math.min(this.mpRoom(), mpLoss);   // 余韻の倍率は drainScale で入っている   // 拘束されていなければ、MP は 1 で止まる
     // 経験値の濃さ：MP が少ないときに受けると、濃くなる（キス・ぱふぱふ・投げキッス・遠くからの技ほど）
     const finisher = pl.ctx?.lure === 'finisher' || !!def?.ultimate || !!def?.advancedFrom;   // 必殺技：多めに濃くする
     const dg = this.densityOnHit(skillId, def, count, hs.mp, e, { finisher }) + this.densityBurstOnHit(def, count);
@@ -977,7 +1005,7 @@ export const enemyMethods = {
     const hs = this.hs;
     const run = this.conditions.run;
     const leaked = run.leaked ?? 0;
-    const amount = Math.min(this.mpRoom(), Math.round(leaked * mul));
+    const amount = Math.min(this.mpRoom(), this.afterglowCut(Math.round(leaked * mul)));
     run.leaked = 0;
     const hb = this.body(this.exp.hero);
     const eb = this.body(e);
@@ -1144,7 +1172,7 @@ export const enemyMethods = {
         }
         case 'statusLeak': {
           const hs = this.hs;
-          const leak = Math.min(this.mpRoom(), Math.max(1, Math.round(this.B.battle.mpDrainBase * ev.rate)));
+          const leak = Math.min(this.mpRoom(), this.afterglowCut(Math.max(1, Math.round(this.B.battle.mpDrainBase * ev.rate))));
           if (leak <= 0) break;
           hs.mp -= leak;
           this.conditions.run.leaked = (this.conditions.run.leaked ?? 0) + leak;

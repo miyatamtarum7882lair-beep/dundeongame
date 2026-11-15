@@ -126,6 +126,7 @@ export const eventMethods = {
     const A = this.B.awaken;
     let m = 1;
     if (this.awakenOf(e, 'apprenticeDebut')) m *= A.apprenticeMul;
+    if (this.awakenOf(e, 'fence_thiefGirl') && this.lootOf?.(e).length) m *= A.thiefLootMul;   // 大怪盗の手口：盗品を持っている間
     if (this.awakenOf(e, 'thiefVault')) m *= 1 + Math.min(A.vaultMax, (e.loot ?? 0) / A.vaultLootPer);
     if (this.awakenOf(e, 'foxOmikuji') && this.hazards().some((h) => h.kind === 'fakeStairs' && h.owner === e.id)) m *= A.foxMul;
     if (this.awakenOf(e, 'mirrorTwins') && (e.mirrorBoost ?? -1) >= this.exp.turnCount) m *= A.mirrorMul;
@@ -536,6 +537,16 @@ export const eventMethods = {
       this.pointSeal = { kind, until: turn + A.chinaSealTurns, owner: e.id };
       this.handleEvents(this.conditions.addStatus('pointSealed', A.chinaSealTurns), e, null);
       this.w10Callout?.(`秘伝の点穴：${A.chinaSealTurns} ターン、「${{ attack: '攻撃', move: '移動', item: 'アイテム' }[kind]}」ができない`, this.theme(e).main, 100, 0.3);
+    }
+    if (this.awakenOf(e, 'fence_amaamaOtete')) {
+      const run = this.save.currentRun;
+      const gold = Math.min(run.gold ?? 0, Math.max(1, Math.round((run.gold ?? 0) * A.oteteGoldRate)));
+      if (gold > 0) {
+        run.gold -= gold;
+        this.p.tributes[e.speciesId] = (this.p.tributes[e.speciesId] ?? 0) + gold;
+        this.w10Callout?.(`七つの海の手癖：-${gold}G`, '#ffd36b', 96, 0.3);
+        this.emit('se', { id: 'coinTribute', tx: e.tx, ty: e.ty, gain: 0.6 });
+      }
     }
     if (this.awakenOf(e, 'witchPotion') && Math.random() < A.witchCharm) {
       this.handleEvents(this.conditions.addStatus('charmed', A.witchCharmTurns), e, null);

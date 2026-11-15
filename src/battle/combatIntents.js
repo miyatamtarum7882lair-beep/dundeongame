@@ -159,7 +159,7 @@ export const intentPlusMethods = {
     const { B } = this;
     const I = B.intentPlus;
     const style = styleIdOf(e.speciesId);
-    if (e.charging) return { kind: 'chargeUp', skillId: e.charging.skillId, step: I.chargeUp.turns - e.charging.left + 1, of: I.chargeUp.turns };
+    if (e.charging) return { kind: 'chargeUp', skillId: e.charging.skillId, step: I.chargeUp.turns - e.charging.left + 1, of: I.chargeUp.turns, range: this.chargeRangeOf(e, e.charging.skillId) };
     if (!sees) return null;
     // 逃げようとしている：恥ずかしがりは弱ると、ほかの子もひどく弱ると、ときどき
     const hpRate = e.hp / Math.max(1, e.maxHp);
@@ -173,7 +173,7 @@ export const intentPlusMethods = {
     // 溜めの大技：届く必殺技があるとき
     if (I.chargeUp.styles.includes(style) && Math.random() < I.chargeUp.chance) {
       const sk = (ENEMIES_BY_ID[e.speciesId]?.skills ?? []).filter((id) => SKILL_DEFS[id]?.category === 'special' && !SKILL_DEFS[id]?.timed && dist <= this.skillRangeOf(e, id));
-      if (sk.length) return { kind: 'chargeUp', skillId: sk[Math.floor(Math.random() * sk.length)], step: 0, of: I.chargeUp.turns };
+      if (sk.length) { const id = sk[Math.floor(Math.random() * sk.length)]; return { kind: 'chargeUp', skillId: id, step: 0, of: I.chargeUp.turns, range: this.chargeRangeOf(e, id) }; }
     }
     // 仲間を呼ぶ
     if (I.callAllies.styles.includes(style) && dist >= 2 && (e.calledTurn ?? -99) + I.callAllies.cooldownTurns <= this.exp.turnCount && Math.random() < I.callAllies.chance) {
@@ -250,13 +250,21 @@ export const intentPlusMethods = {
           .filter((t) => (t.x === hero.tx && t.y === hero.ty) || this.exp.map.isWalkable(t.x, t.y));
         if (has(tiles, hero.tx, hero.ty)) u.telegraph = { skillId: it.skillId, kind: 'area', tiles, locked };
       }
+      // 溜め技（範囲でも突進でもない）：解放したときに届くマス。外に出れば届かない
+      if (!u.telegraph && it.kind === 'chargeUp') {
+        const r = it.range ?? this.chargeRangeOf(u, it.skillId);
+        const map = this.exp.map;
+        const tiles = [];
+        for (let y = u.ty - r; y <= u.ty + r; y++) for (let x = u.tx - r; x <= u.tx + r; x++) if ((x !== u.tx || y !== u.ty) && map.isWalkable(x, y)) tiles.push({ x, y });
+        u.telegraph = { skillId: it.skillId, kind: 'reach', tiles, locked, range: r };
+      }
     }
   },
 
   /** 技を出す前：床の予告から外れていれば、空振り（true を返すと、技はここで終わり） */
   telegraphDodged(e, skillId, ctx) {
     const t = e.telegraph;
-    if (!t || t.skillId !== skillId || ctx?.lure || ctx?.timedFire) return false;
+    if (!t || t.skillId !== skillId || ctx?.lure || ctx?.timedFire || t.kind === 'reach') return false;   // 溜め技の届く範囲は、解放のときに距離で見る
     e.telegraph = null;
     const hero = this.exp.hero;
     if (has(t.tiles, hero.tx, hero.ty)) return false;
@@ -304,6 +312,7 @@ export const intentPlusMethods = {
         this.emit('anim', { unit: e, tag: 'skill_sexyPose' });
         this.fx({ type: 'swirl', x: this.body(e).x, y: this.body(e).y - 10, shapes: ['heart', 'heartLine'], colors: [th.main, th.glow], count: 16, r0: 90, r1: 10, turns: 1.4, life: 0.9, size: [5, 9], glow: true });
         say('ふふ……ちょっと、待っててね。とっておき、溜めてるから♡');
+        this.fx({ type: 'callout', delay: 0.2, x: this.body(e).x, y: this.head(e).y - 60, text: `溜め：「${this.skillLabel(intent.skillId, e)}」 届く ${this.chargeRangeOf(e, intent.skillId)} マス`, color: '#ffb020', size: 18, life: 2.2 });
         this.emit('log', 'chargeUpStart', { name: e.name, skill: this.skillLabel(intent.skillId, e), turns: I.chargeUp.turns });
         return null;
       }
@@ -402,6 +411,11 @@ export const intentPlusMethods = {
     }
   },
 
+  /** 溜め技の届く範囲（ふだんの射程 ＋ rangeAdd） */
+  chargeRangeOf(e, skillId) {
+    return this.skillRangeOf(e, skillId) + (this.B.intentPlus.chargeUp.rangeAdd ?? 0);
+  },
+
   /** 溜めの続き（exploration.actEnemy から。溜めている子は、ほかの行動をしない）。動いたら true */
   continueCharge(e) {
     const ch = e.charging;
@@ -416,7 +430,7 @@ export const intentPlusMethods = {
     }
     e.charging = null;
     const dist = this.exp.enemyDist?.(e) ?? chebyshev(e.tx, e.ty, hero.tx, hero.ty);
-    if (dist > this.skillRangeOf(e, ch.skillId)) {
+    if (dist > this.chargeRangeOf(e, ch.skillId)) {
       this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 30, text: 'あ、あれ……？ 届かない……', color: th.main, size: 18 });
       this.emit('log', 'chargeUpMissed', { name: e.name, skill: this.skillLabel(ch.skillId, e) });
       return true;
@@ -426,7 +440,8 @@ export const intentPlusMethods = {
     this.fx({ type: 'wash', color: th.main, alpha: 0.3, mode: 'full', life: 0.8, inSec: 0.05 });
     this.emit('se', { id: 'flashback', gain: 0.8 });
     this.useSkill(e, ch.skillId, { chargedUp: true, preFlashed: false });
-    void I;
+    // 溜めの余波：しばらく、とろけて動けない・目が離せない
+    if (I.statusTurns > 0 && !this.bound && !this.defeated) this.handleEvents(this.conditions.addStatus('gazeLocked', I.statusTurns), e, null);
     return true;
   },
 
@@ -436,6 +451,7 @@ export const intentPlusMethods = {
     e.hitByHero = true;
     this.eventsEnemyHit?.(e);   // イベント「写し身の双子の鏡」：写し身を叩いてしまった   // イベント「気まぐれ猫のなつき」：叩いた子は、なつかない
     this.gimmickDamaged?.(e, dmg);   // 分身は、どんな一撃でも消える
+    this.reworkDamaged?.(e);         // 青髪ギャル：むちむちが剥がれる
     this.w10Damaged?.(e, dmg);       // 体力を分け合う双子
     const it = e.intent;
     if (it && (it.kind === 'callAllies' || it.kind === 'primp')) e.intentBroken = true;

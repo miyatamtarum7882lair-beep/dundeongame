@@ -60,7 +60,8 @@ export const WAVE10_STAGES = {
   // ---- 気まぐれ猫 ----
   catBustNuzzle: touch({ shapes: ['heart', 'paw'], impact: 22 }),
   softBodyPress: F(['むにゅうっ♡', 'とりかえしたい？', 'やわらかいでしょ', 'ほら、もっと押しつけちゃう♡'], ['heart', 'paw', 'bubble'], 2.6),
-  kneadingPaws: F(['ふみふみ♡', 'にゃっ', 'ごろごろ', 'もみもみ♡'], ['paw', 'heart']),
+  kneadingPaws: F(['ふみふみ♡', 'あんよで、ぎゅっ', 'ごろごろ', 'ふみふみ……♡'], ['paw', 'heart']),
+  catTongueKiss: F(['ちゅ……ざらっ♡', 'ねこの舌だよ', 'ぺろぺろ……♡', 'くすぐったい？♡'], ['lips', 'heart', 'paw']),
   catCuddleHeaven: finisher({ intro: 'にゃは♡ 武器より、こっちのほうが好きでしょ？ ……ぎゅーっ', outro: 'もう返してあげなーい。かわりに、あたしの胸あげる♡', shapes: ['paw', 'heart'], style: 'heart' }),
 
   // ---- 秘書バニー ----

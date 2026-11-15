@@ -393,7 +393,19 @@ export const gimmickMethods = {
     this.fx({ type: 'callout', delay: d, x: b.x, y: this.head(enemy).y - 20, text: 'ざんねん、にせもの♡', color: th.main, size: 20 });
     this.emit('se', { id: 'bubblePop', tx: enemy.tx, ty: enemy.ty, delay: d });
     this.emit('log', 'decoyPopped', { name: enemy.name });
+    const bound = this.bound;
+    const wasBinding = bound?.binders?.some((x) => x.unit === enemy);
     this.exp.removeUnit(enemy);
+    if (wasBinding && !bound.defeatShow) {
+      bound.binders = bound.binders.filter((x) => x.unit !== enemy);
+      if (!bound.binders.length) {
+        this.fx({ type: 'callout', delay: d + 0.2, x: this.body(this.exp.hero).x, y: this.head(this.exp.hero).y - 80, text: '抱きついていた分身が、消えた……', color: th.main, size: 20, life: 1.6 });
+        this.escapeBound('decoyGone');
+      } else {
+        this.refreshBoundRequirement?.();
+        this.emit('boundChanged', { binders: bound.binders.map((x) => x.unit) });
+      }
+    }
     return true;
   },
 
@@ -503,7 +515,7 @@ export const gimmickMethods = {
     const { B, hs } = this;
     const lv = owner ? lvMul(owner.level, B) : 1;
     let mp = Math.round(B.battle.mpDrainBase * rate * lv * drainTakenMul(this.save, B) * this.conditions.mult('drainTaken') * this.wetMul());
-    mp = Math.min(this.mpRoom(), mp);
+    mp = Math.min(this.mpRoom(), this.afterglowCut(mp));
     const hero = this.exp.hero;
     const hb = this.body(hero);
     if (mp > 0) {
@@ -632,6 +644,7 @@ export const gimmickMethods = {
     mul *= this.w10PowerMul?.(e, def, flags) ?? 1;
     mul *= this.synergyPowerMul?.(e, def, flags) ?? 1;
     mul *= this.awakenPowerMul?.(e) ?? 1;   // 目覚めた力
+    mul *= this.reworkPowerMul?.(e) ?? 1;   // リワーク：むちむち小悪魔の見とれ狙い
     return mul;
   },
 
@@ -665,6 +678,7 @@ export const gimmickMethods = {
     this.w10AfterHit?.(pl);   // 強敵・第6弾
     this.synergyAfterHit?.(pl);   // 相乗効果：癖の上塗り・味比べ
     this.eventsAfterHit?.(pl);   // 目覚めた力：秘伝の点穴・押収
+    this.reworkAfterHit?.(pl);   // リワーク：気まぐれ猫のじゃれつき
   },
 
   /** 分身にダメージ：どんな一撃でも消える（onEnemyDamaged から） */

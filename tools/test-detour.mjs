@@ -21,7 +21,7 @@ function enter(stageId = 'dungeon') {
   try { exp.startFloor(1); } finally { Math.random = r; }
   return { save, exp, c: exp.combat };
 }
-const enemies = (exp) => exp.units.filter((u) => u.kind === 'enemy').length;
+const enemies = (exp) => exp.units.filter((u) => u.kind === 'enemy' && !u.eventSpawn).length;   // イベント（採用面接の階）で増えた子は数えない
 
 // 選択肢：重ならない。道しるべで +1
 {

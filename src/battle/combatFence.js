@@ -27,9 +27,10 @@ export function plainWeaponItem(B, type) {
 /** 買い戻しの値段（行商ちゃんの値引きの前） */
 export function gearBuyBackBase(B, g) {
   const P = B.fence.price;
-  if (g.kind === 'weapon') return P.weapon[Math.max(0, Math.min(P.weapon.length - 1, g.item?.tier ?? 1))];
-  if (g.kind === 'armor') return P.armor;
-  return P.relic;
+  const mul = g.priceMul ?? 1;   // 目覚めた盗賊に売られた物は高い
+  if (g.kind === 'weapon') return P.weapon[Math.max(0, Math.min(P.weapon.length - 1, g.item?.tier ?? 1))] * mul;
+  if (g.kind === 'armor') return P.armor * mul;
+  return P.relic * mul;
 }
 
 export const fenceMethods = {
@@ -52,14 +53,49 @@ export const fenceMethods = {
     const run = this.save.currentRun;
     run.loot ??= [];
     run.loot.push({ ...loot, thiefId: e.id, raceId: e.speciesId });
+    this.fenceQuest(e, loot);
     return true;
+  },
+
+  // ---- クエスト（この冒険だけ。currentRun.quests）：盗まれた物を取り返す ----
+  //   state：active（追いかけている）／done（取り返した）／failed（売られた・持ち逃げされた）。ステータス画面（M）の「クエスト」に出る
+  fenceQuest(e, loot) {
+    const run = this.save.currentRun;
+    run.quests ??= [];
+    let q = run.quests.find((x) => x.thiefId === e.id && x.state === 'active' && x.floor === run.floor);
+    const fresh = !q;
+    if (!q) {
+      q = { id: `q${run.quests.length + 1}`, thiefId: e.id, thief: e.name, raceId: e.speciesId, items: [], state: 'active', floor: run.floor };
+      run.quests.push(q);
+    }
+    q.items.push(lootName(loot));
+    const hero = this.exp.hero;
+    if (fresh && hero) {
+      const hb = this.body(hero);
+      this.fx({ type: 'callout', delay: 0.8, x: hb.x, y: this.head(hero).y - 120, text: `クエスト：${e.name}から「${lootName(loot)}」を取り返せ！`, color: '#ffd36b', size: 21, life: 2.6 });
+      this.emit('se', { id: 'eventProgress', delay: 0.8 });
+      this.w10Log(`クエスト開始：${e.name}を倒して、盗まれた「${lootName(loot)}」を取り返す${this.exp.merchant ? '（行商ちゃんに売られると失敗）' : ''}（ステータス画面（M）の「クエスト」）`);
+    }
+    return q;
+  },
+
+  /** クエストの終わり（done：取り返した／failed：売られた・持ち逃げ） */
+  fenceQuestEnd(thiefId, state, note = '') {
+    const run = this.save.currentRun;
+    for (const q of run.quests ?? []) {
+      if (q.state !== 'active' || (thiefId != null && q.thiefId !== thiefId)) continue;
+      q.state = state;
+      q.note = note;
+      this.w10Log(state === 'done' ? `クエスト達成：${q.thief}から「${q.items.join('・')}」を取り返した` : `クエスト失敗：${note}`);
+    }
   },
 
   /** 盗む技が当たった（combatEnemy から）：ときどき装備も盗まれる */
   fenceSteal(e, skillId) {
     if (!this.isFenceThief(e) || this.defeated) return null;
     const F = this.B.fence;
-    const chance = (F.gearChance[skillId] ?? 0) * (this.awakenOf?.(e, `fence_${e.speciesId}`) ? this.B.awaken.thiefGear : 1);   // 目覚めた盗賊は、よく盗む
+    const chance = this.awakenOf?.(e, 'fence_thiefGirl') && (F.gearChance[skillId] ?? 0) > 0 ? 1   // 大怪盗の手口：必ず装備を狙う
+      : (F.gearChance[skillId] ?? 0) * (this.awakenOf?.(e, `fence_${e.speciesId}`) ? this.B.awaken.thiefGear : 1);   // 目覚めた盗賊は、よく盗む
     if (!(chance > 0) || Math.random() >= chance) return null;
     const run = this.save.currentRun;
     const hero = run.hero;
@@ -102,7 +138,33 @@ export const fenceMethods = {
     this.fx({ type: 'callout', delay: 0.4, x: eb.x, y: this.head(e).y - 40, text: `${name}、いただき♡`, color: '#ffd36b', size: 20, life: 1.6 });
     this.emit('se', { id: 'heartSteal', tx: e.tx, ty: e.ty, delay: 0.2 });
     this.w10Log(`${e.name}に「${name}」を盗まれた！ 倒せば取り返せる${this.exp.merchant ? '……行商ちゃんのところへ持っていく気だ' : ''}`);
+    if (this.awakenOf?.(e, 'fence_thiefGirl')) this.thiefSmoke(e);   // 大怪盗の手口：煙玉で、遠くへ
     return loot;
+  },
+
+  /** 大怪盗の手口：盗んだら、煙玉で姿をくらます（見えない遠くへ） */
+  thiefSmoke(e) {
+    const [a, b] = this.B.awaken.thiefWarp;
+    let cell = this.exp.hiddenSpawnCell?.(a, b);
+    if (!cell) {
+      // 見えない所が無い（明るい部屋など）：主人公から a〜b マスの、空いた床
+      const hero = this.exp.hero;
+      const cands = [];
+      for (let y = hero.ty - b; y <= hero.ty + b; y++) for (let x = hero.tx - b; x <= hero.tx + b; x++) {
+        const d = chebyshev(x, y, hero.tx, hero.ty);
+        if (d >= a && d <= b && this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y)) cands.push({ x, y });
+      }
+      cell = cands[Math.floor(Math.random() * cands.length)] ?? null;
+    }
+    if (!cell) return false;
+    const p = this.body(e);
+    this.fx({ type: 'cloud', from: p, to: p, colors: ['#d8d0e0', '#a898b8', '#ffffff'], count: 18, r: [20, 60], life: 1.2, spread: 50, lift: 20 });
+    this.fx({ type: 'callout', x: p.x, y: this.head(e).y - 40, text: 'じゃあね♡ ……ドロン！', color: this.theme(e).main, size: 20 });
+    this.emit('se', { id: 'missWhoosh', tx: e.tx, ty: e.ty });
+    e.moveTo(cell.x, cell.y);
+    e.fromX = cell.x; e.fromY = cell.y;
+    this.exp.refresh?.();
+    return true;
   },
 
   /** 盗品（か、奪った武器）を持っていて、行商ちゃんへ向かう子か */
@@ -115,13 +177,15 @@ export const fenceMethods = {
   /** 敵の番（actEnemy から）：盗品を持っていたら、行商ちゃんのところへ。動いたら true */
   fenceAct(e) {
     if (!this.fenceCarrying(e) || this.bound) return false;
+    if (this.whimRests?.(e)) return true;   // 気まぐれ猫：武器をくわえたまま、ひと休み
     const m = this.exp.merchant;
     if (chebyshev(e.tx, e.ty, m.tx, m.ty) <= 1) {
       this.fenceSell(e);
       return true;
     }
     let moved = false;
-    for (let i = 0; i < this.B.fence.steps; i++) {
+    const steps = e.speciesId === 'whimCat' && this.save.currentRun.hero?.stolenBy === e.id ? 1 : this.B.fence.steps;   // 気まぐれ猫は、くわえて 1 歩ずつ
+    for (let i = 0; i < steps; i++) {
       if (!this.exp.stepTowardUnit(e, m)) break;
       moved = true;
       if (chebyshev(e.tx, e.ty, m.tx, m.ty) <= 1) break;
@@ -176,8 +240,16 @@ export const fenceMethods = {
     this.emit('se', { id: 'coinTribute', tx: e.tx, ty: e.ty, delay: 0.5 });
     this.emit('se', { id: 'skillEvolve', tx: e.tx, ty: e.ty, delay: 1.0, gain: 0.9 });
     const names = sold.map(lootName).join('・');
+    this.fenceQuestEnd(e.id, 'failed', `${e.name}に「${names}」を行商ちゃんへ売られた（買い戻しで取り戻せる）`);
     this.w10Log(`${e.name}が、行商ちゃんに「${names}」を売ってしまった……（買い戻しに並んだ）`);
     if (fresh) this.awaken(awakenId);   // 特別な音と演出（combatEvents.js）
+    // 目覚めた盗賊に売られた物は、買い戻しが高い
+    const priceMul = this.awakened(awakenId) ? this.B.awaken.fenceBuyBackMul : 1;
+    if (priceMul > 1) {
+      for (const g of (run.fencedGear ?? []).slice(-sold.length)) g.priceMul = priceMul;
+      for (const it of this.p.stolenItems.slice(-sold.filter((l) => l.kind === 'item').length || this.p.stolenItems.length)) if (it.raceId === e.speciesId) it.priceMul = priceMul;
+      this.w10Log(`${e.name}の盗品は、買い戻しが ${priceMul} 倍の値段になった`, true);
+    }
     this.emit('persist');
   },
 
@@ -193,6 +265,7 @@ export const fenceMethods = {
     this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(hero).y - 80, text: `取り返した！（${mine.map(lootName).join('・')}）`, color: '#9fe3ff', size: 20, life: 1.8 });
     this.emit('se', { id: 'buffGain', delay: 0.3 });
     this.w10Log(`盗まれていた「${mine.map(lootName).join('・')}」を取り返した`);
+    this.fenceQuestEnd(e.id, 'done');
   },
 
   /** 盗品を主人公に戻す（取り返した・買い戻した） */
@@ -219,6 +292,7 @@ export const fenceMethods = {
       else run.fencedGear.push({ kind: l.kind, item: l.item ?? null, id: l.id ?? null, raceId: l.raceId ?? null });
     }
     run.loot = [];
+    this.fenceQuestEnd(null, 'failed', '持ち逃げされた（行商ちゃんの買い戻しに並ぶ）');
     this.w10Log('持ち逃げされた物は、どこかで行商ちゃんの手に渡ったらしい（買い戻しに並ぶ）', true);
   }
 };

@@ -300,7 +300,7 @@ const stepOn = (t, h) => { t.hero.moveTo(h.x, h.y); t.c.eventsHeroMoved(); };
 // ---- 階の始め：イベントの場所が置かれる（たくさん試す） ----
 {
   const seen = new Set();
-  for (let i = 0; i < 160; i++) {
+  for (let i = 0; i < 320; i++) {   // 場所の種類が増えたので、多めに
     const save = createDefaultSave();
     save.currentRun.floor = 3;
     if (i % 2) save.persistent.stolenItems = [{ id: 'manaVial', raceId: 'thiefGirl' }];
@@ -445,7 +445,9 @@ const stepOn = (t, h) => { t.hero.moveTo(h.x, h.y); t.c.eventsHeroMoved(); };
   cc.phase = 'climax';
   cc.finish();
   const burst = cc.afterglowLeft;
-  assert.equal(burst, Math.max(1, Math.round(afterglowTurnsFor(before) * B.solo.burstAfterglowMul)));
+  const { fallLevelOf } = await import('../src/data/corruption.js');
+  const withFall = (n) => Math.max(B.climax.afterglowFallMin, n - B.climax.afterglowPerFall * fallLevelOf(t.p));   // 堕ち度が深いほど短い
+  assert.equal(burst, Math.max(1, Math.round(withFall(afterglowTurnsFor(before)) * B.solo.burstAfterglowMul)));
   assert.ok(burst < afterglowTurnsFor(before), `暴発の余韻 ${burst} < ふつう ${afterglowTurnsFor(before)}`);
   // 次のふつうの絶頂は、ふつうの長さ
   cc.afterglowLeft = 0;
@@ -453,6 +455,6 @@ const stepOn = (t, h) => { t.hero.moveTo(h.x, h.y); t.c.eventsHeroMoved(); };
   cc.tryStart({ bound: true, mp: 0 });
   cc.phase = 'climax';
   cc.finish();
-  assert.equal(cc.afterglowLeft, afterglowTurnsFor(b2));
+  assert.equal(cc.afterglowLeft, withFall(afterglowTurnsFor(b2)));
 }
 console.log('events: ok');

@@ -1,6 +1,7 @@
 // File: src/battle/combatClimax.js
 // Combat のメソッド群：経験値の吸収・絶頂・おかわり・見せつけ・MP0 の捕獲。combat.js から Combat.prototype へ取り込む。
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
+import { enemyLevelUp } from './enemyStats.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { expNeeded } from './damage.js';
@@ -201,11 +202,49 @@ export const climaxMethods = {
     this.emit('persist');
   },
 
+  /**
+   * 連続絶頂：前の絶頂から解放されて chainTurns ターン以内に、また絶頂した（N 回目の連続）。
+   *   その絶頂で吸われる量が増え（climax.chainMul）、拘束していた子が育つ。演出は N が大きいほど豪華
+   */
+  climaxChainStart() {
+    const C = this.B.climax;
+    const run = this.save.currentRun;
+    const gap = this.exp.turnCount - (run.lastClimaxEndTurn ?? -Infinity);
+    const chain = gap <= C.chainTurns ? (run.climaxChain ?? 1) + 1 : 1;
+    run.climaxChain = chain;
+    this.climax.chainMul = chain >= 2 ? Math.min(C.chainDrainCap, 1 + C.chainDrainPer * (chain - 1)) : 1;
+    if (chain < 2) return chain;
+    this.p.stats.bestClimaxChain = Math.max(this.p.stats.bestClimaxChain ?? 0, chain);
+    const lv = C.chainLevelPer * (chain - 1);
+    const units = (this.bound?.binders ?? []).map((b) => b.unit).concat(this.solo?.units ?? []);
+    for (const u of units) if (u && this.exp.units.includes(u)) enemyLevelUp(u, lv, this.B);
+    // 豪華な演出：N が大きいほど、派手に
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const hy = this.head(hero).y;
+    const k = Math.min(5, chain);
+    this.fx({ type: 'wash', color: '#ff2d86', alpha: 0.25 + 0.06 * k, mode: 'full', life: 1.4 + 0.2 * k, inSec: 0.05 });
+    this.fx({ type: 'callout', delay: 0.15, x: hb.x, y: hy - 150, text: `連続絶頂 ×${chain}！`, color: '#ffd36b', size: 40 + 6 * k, wobble: 0.14, life: 2.4 });
+    this.fx({ type: 'callout', delay: 0.6, x: hb.x, y: hy - 108, text: `ボーナス：吸われる量 ×${this.climax.chainMul.toFixed(2)}・あの子たち Lv+${lv}`, color: '#ffd6ec', size: 17, life: 2.6 });
+    for (let i = 0; i < k; i++) {
+      this.fx({ type: 'ring', delay: 0.1 * i, x: hb.x, y: hb.y - 20, r: 90 + 50 * i, color: i % 2 ? '#ffd36b' : '#ff2d86', width: 6, alpha: 0.9, life: 0.9 });
+      this.fx({ type: 'burst', delay: 0.12 * i, x: hb.x, y: hb.y - 30, shapes: ['heart', 'star', 'heartLine'], colors: ['#ff2d86', '#ffd36b', '#ffffff', '#ff9fd0'], count: 24 + 8 * i, speed: [120, 320], size: [5, 12], life: 1.2, glow: true });
+    }
+    this.fx({ type: 'swirl', x: hb.x, y: hb.y - 30, shapes: ['heart', 'heartLine'], colors: ['#ff2d86', '#ffd6ec'], count: 30 + 6 * k, r0: 240, r1: 10, turns: 1.6, life: 1.4, size: [6, 12], glow: true });
+    this.fx({ type: 'shake', power: 1.2 + 0.25 * k });
+    this.emit('se', { id: 'heartBurst', gain: 1 });
+    this.emit('se', { id: 'impactBoom', delay: 0.1, gain: 0.8 + 0.05 * k });
+    this.emit('se', { id: 'megaDrain', delay: 0.3, gain: 0.5 + 0.1 * k });
+    this.emit('log', 'w10', { text: `連続絶頂 ×${chain}！ 吸われる量 ×${this.climax.chainMul.toFixed(2)}、あの子たちのレベル +${lv}（解放されてから ${C.chainTurns} ターン以内に、また果てた）` });
+    return chain;
+  },
+
   // ClimaxController のイベントに対する、戦闘側の演出
   onClimaxEvent(name, payload = {}) {
     if (name === 'climaxStart') this.openClimaxPool();   // 絶頂した瞬間の濃さを、溜めにする（いちばん先に）
     if (name === 'climaxEnd') {
       this.save.currentRun.afterglowTurns = payload.afterglowTurns ?? 0;
+      this.save.currentRun.lastClimaxEndTurn = this.exp.turnCount;   // 連続絶頂：ここから数える
       this.densityClimaxSpend();   // 濃くなった分は、ほとんど搾り出された
       this.soloClimaxEnded();      // 技で果てたシーンなら、余韻へ
     } else if (name === 'afterglowTurn') {
@@ -225,6 +264,7 @@ export const climaxMethods = {
       // 焦らしの腕前：焦らしてから絶頂させると、上手くなる
       if (this.bound?.edged) for (const { unit } of this.bound.binders) this.edgeGain(unit, this.B.edgeMastery.climaxXp);
       this.runStats().climaxes += 1;
+      this.climaxChainStart();   // 連続絶頂ボーナス
       this.brothelClimaxFee?.();   // 大娼館：お代
       this.w10OnClimax?.();        // 罪がひとつ（マスクの修道女）
       const lead = this.bound?.binders[0]?.unit;   // 技で果てたシーンでは、台詞は画面が見せる
@@ -569,7 +609,7 @@ export const climaxMethods = {
       this.later(0.3, () => this.speak(e, SHOW_OFF_LINES[attr]?.[Math.floor(Math.random() * 3)] ?? 'ほら、見て♡'));
     }
     // 効果
-    const mp = Math.min(this.mpRoom(), Math.round(B.battle.mpDrainBase * SO.mpRate * cm * (counter ? B.counter.mpMul : 1) * perkMul(this.p, e.speciesId, 'showOffDrain') * lvMul(e.level, B)));
+    const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(B.battle.mpDrainBase * SO.mpRate * cm * (counter ? B.counter.mpMul : 1) * perkMul(this.p, e.speciesId, 'showOffDrain') * lvMul(e.level, B))));
     hs.mp -= mp;
     if (mp > 0) this.fx({ type: 'damage', delay: 0.5, x: hb.x, y: hy - 30, text: `MP -${mp}`, style: 'mp', big: crit });
     if (crit) this.criticalFx(e, 'sexyPose');

@@ -57,7 +57,8 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = typeof v ==
   const b = hit('sword', 1, 0.999);
   assert.equal(a, b, 'レベル差は関係ない');
   assert.ok(Math.abs(a - B.weapons.sword.attack) <= 1, `剣は 35（${a}）`);
-  assert.equal(B.weapons.fist.touchChance, 0.10, '触れてしまう確率は基本 10%');
+  // 触れてしまう確率は、チャームポイントの段階（低い・ふつう・高い）で決まる。胸・尻は高め（battle/touchRate.js）
+  assert.ok(B.touch.tierRate.low < B.touch.tierRate.mid && B.touch.tierRate.mid < B.touch.tierRate.high && B.touch.tierRate.high <= 0.1, 'さわり率は 3 段階で、低め');
   const f = withRandom(0.999, () => { e.hp = 1000; c.hs.weapon = 'fist'; c.heroAttack(e); return 1000 - e.hp; });
   assert.ok(Math.abs(f - B.weapons.fist.attack) <= 1, `拳は 55（${f}）`);
   const touched = withRandom(0, () => { e.hp = 1000; c.hs.weapon = 'fist'; c.heroAttack(e); return 1000 - e.hp; });

@@ -86,7 +86,8 @@ export function attackBreakdown(save, B) {
   const { rs, V } = parts(save, B);
   const W = B.weapons;
   const id = heroWeapon(save);
-  const bare = weaponGone(save) ? (B.wave10?.steal?.bareMul ?? 0.6) : 1;   // 奪われて素手
+  const catBare = save.currentRun?.hero?.stolenBy != null && save.persistent?.awakened?.fence_whimCat;   // 気まぐれの本性：素手がほとんど効かない
+  const bare = weaponGone(save) ? (catBare ? B.awaken.catBareMul : (B.wave10?.steal?.bareMul ?? 0.6)) : 1;   // 奪われて素手
   const base = ((W[id]?.attack ?? W.sword.attack) + (weaponItemOf(save)?.atk ?? 0)) * bare;
   const plus = W.plusAttack * weaponPlusOf(save);
   const skill = (1 + lv(rs, 'attackCap') * V.attackCap) * (1 + lv(rs, EDGE[id]) * (V[EDGE[id]] ?? 0));
@@ -124,10 +125,19 @@ export function touchChanceAdd(save, B) {
   return -(lv(rs, 'steadyHand') * V.steadyHand) + relicEff(save).touchAdd;   // 武器（絹の手袋・罪深いナックル など）
 }
 
-/** 拳で、その子のチャームポイントに触れてしまう確率（拳でなければ null）。頭上・左上の「さわり率」と同じ値 */
-export function fistTouchRate(save, B, extra = 0) {
+/** 拳で、チャームポイントに触れてしまう確率（拳でなければ null）。extra：その子の基本のさわり率など（battle/touchRate.js）
+ *   extra を省くと「ふつう」の部位の値（目安） */
+export function fistTouchRate(save, B, extra = null) {
   if (heroWeapon(save) !== 'fist') return null;
-  return Math.max(0, Math.min(1, B.weapons.fist.touchChance + touchChanceAdd(save, B) + extra));
+  return Math.max(0, Math.min(1, touchChanceAdd(save, B) + (extra ?? B.touch.tierRate.mid)));
+}
+
+/** 拳のさわり率の幅（いちばん低い部位〜高い部位）。拳でなければ null */
+export function fistTouchRange(save, B) {
+  if (heroWeapon(save) !== 'fist') return null;
+  const add = touchChanceAdd(save, B);
+  const R = B.touch.tierRate;
+  return { min: Math.max(0, R.low + add), max: Math.max(0, Math.min(1, R.high + add)) };
 }
 
 /** 弓・杖の射程 */

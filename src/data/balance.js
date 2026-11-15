@@ -5,6 +5,7 @@ import { ULTIMATE_SKILL_NUMS } from './ultimateSkills.js';
 import { applyPatch, REVAMP_NUM_PATCH, REVAMP_NEW_NUMS } from './skillRevamp.js';
 import { WAVE9_SKILL_NUMS } from './skillsWave9.js';
 import { WAVE10_SKILL_NUMS } from './skillsWave10.js';
+import { DECOY_SKILL_NUMS } from './skillsDecoy.js';
 function deepFreeze(obj) {
   for (const value of Object.values(obj)) {
     if (value && typeof value === 'object') deepFreeze(value);
@@ -210,12 +211,13 @@ export const B = deepFreeze({
     gazeLock: { mpRate: 0.02, range: 4, windup: true, evade: 0.25, allyCharm: 8 },
     queensPafu: { mpRate: 0.22, range: 1, windup: true, allyCharm: 22 },
     // 青髪ギャル
-    muchiTackle: { hpRate: 0.12, range: 1 },
-    muchiHold: { mpRate: 0.11, range: 1 },
-    galPamper: { mpRate: 0.02, range: 1, allyCharm: 6 },
-    muchiPress: { hpRate: 0.10, mpRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 8 },
-    thighCushion: { mpRate: 0.06, range: 1, windup: true, allyCharm: 10 },
-    muchiParadise: { mpRate: 0.22, range: 1, windup: true, allyCharm: 22 },
+    // 青髪ギャル（リワーク：攻めを強く。耐久はそのまま）
+    muchiTackle: { hpRate: 0.12, mpRate: 0.06, range: 1 },
+    muchiHold: { mpRate: 0.18, range: 1 },
+    galPamper: { mpRate: 0.06, range: 1, allyCharm: 10 },
+    muchiPress: { hpRate: 0.10, mpRate: 0.1, range: 1, windup: true, evade: 0.15, allyCharm: 14 },
+    thighCushion: { mpRate: 0.12, range: 1, windup: true, allyCharm: 14 },
+    muchiParadise: { mpRate: 0.32, expRate: 0.06, range: 1, windup: true, allyCharm: 28 },
     // シスターさん
     holyStep: { hpRate: 0.10, mpRate: 0.03, range: 1 },
     sinShackle: { mpRate: 0.11, range: 1 },
@@ -398,12 +400,13 @@ export const B = deepFreeze({
     manaPlunder: { mpRate: 0.16, range: 1, windup: true, evade: 0.2, allyCharm: 16, bonusWhen: { status: 'manaLeak', mul: 1.4 } },
     supremeManaHold: { mpRate: 0.3, expRate: 0.05, range: 1, windup: true, allyCharm: 26 },
     // むちむち小悪魔
-    curvyTouch: { hpRate: 0.11, mpRate: 0.04, range: 1 },
-    curvyHipHold: { mpRate: 0.15, range: 1 },
-    lookBackTempt: { mpRate: 0.03, range: 4, evade: 0.25, allyCharm: 10 },
-    stillWatching: { mpRate: 0.07, range: 4, windup: true, evade: 0.25, allyCharm: 12 },
-    gazeHipAttack: { hpRate: 0.14, mpRate: 0.06, range: 1, windup: true, evade: 0.25, allyCharm: 12, gazeBonus: 0.25 },
-    gazeHipTrap: { mpRate: 0.24, expRate: 0.06, range: 1, windup: true, allyCharm: 26 },
+    // むちむち小悪魔（リワーク：攻めを強く。耐久はそのまま）
+    curvyTouch: { hpRate: 0.11, mpRate: 0.08, range: 1 },
+    curvyHipHold: { mpRate: 0.22, range: 1 },
+    lookBackTempt: { mpRate: 0.08, range: 5, evade: 0.15, allyCharm: 14 },
+    stillWatching: { mpRate: 0.12, range: 5, windup: true, evade: 0.15, allyCharm: 16 },
+    gazeHipAttack: { hpRate: 0.14, mpRate: 0.12, expRate: 0.04, range: 1, windup: true, evade: 0.15, allyCharm: 16, gazeBonus: 0.5 },
+    gazeHipTrap: { mpRate: 0.34, expRate: 0.1, range: 2, windup: true, allyCharm: 30 },
     // 青髪プリンセス
     princessFingertip: { hpRate: 0.1, mpRate: 0.04, range: 1 },
     princessEmbrace: { mpRate: 0.13, range: 1 },
@@ -454,12 +457,13 @@ export const B = deepFreeze({
     ventRelief: { mpRate: 0.06, expRate: 0.07, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'fretful', mul: 2.4 } },
     wholeBodySnare: { mpRate: 0.14, expRate: 0.16, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'fretful', mul: 1.6 } },
     // ふわとろ女子大生（胸）：やわらかさと、上手なテクニック
-    fuwaTouch: { hpRate: 0.08, mpRate: 0.05, range: 1 },
-    techniqueHold: { mpRate: 0.15, range: 1 },
-    tryMeOffer: { mpRate: 0.07, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
-    cleavagePress: { hpRate: 0.1, mpRate: 0.06, range: 1, windup: true, evade: 0.2, allyCharm: 10 },
-    techPafu: { mpRate: 0.14, expRate: 0.03, range: 1, windup: true, evade: 0.2, allyCharm: 16 },
-    meltDownPafu: { mpRate: 0.27, expRate: 0.06, range: 1, windup: true, allyCharm: 26 },
+    // ふわとろ女子大生（リワーク：攻めを強く。耐久はそのまま）
+    fuwaTouch: { hpRate: 0.08, mpRate: 0.09, range: 1 },
+    techniqueHold: { mpRate: 0.22, range: 1 },
+    tryMeOffer: { mpRate: 0.12, range: 3, windup: true, evade: 0.15, allyCharm: 16 },
+    cleavagePress: { hpRate: 0.1, mpRate: 0.12, range: 1, windup: true, evade: 0.15, allyCharm: 14 },
+    techPafu: { mpRate: 0.2, expRate: 0.05, range: 1, windup: true, evade: 0.15, allyCharm: 20 },
+    meltDownPafu: { mpRate: 0.38, expRate: 0.09, range: 1, windup: true, allyCharm: 30 },
     // とろけ舌のエルフ魔女（口・胸）：魔力漏出しているほど、味見の吐息で大きく吸う
     witchLick: { hpRate: 0.08, mpRate: 0.05, range: 1 },
     tongueSpellHold: { mpRate: 0.14, range: 1 },
@@ -596,6 +600,7 @@ export const B = deepFreeze({
     ...WAVE9_SKILL_NUMS,
     // ---- 強敵22体（skillsWave10.js）----
     ...WAVE10_SKILL_NUMS,
+    ...DECOY_SKILL_NUMS,
     // ---- 最上位技（ultimateSkills.js）----
     ...ULTIMATE_SKILL_NUMS,
     // ---- 技の刷新で新しく作った技 ----
@@ -636,7 +641,7 @@ export const B = deepFreeze({
     },
     absorbPerStage: 300,        // 桃髪サキュバス：奪ったMPの累計がこの値ごとに1段（最大 memory.max）
     absorbMul: 0.1,
-    gazeMax: 4,                 // むちむち小悪魔：視線ロックがこの値で動けなくなる
+    gazeMax: 3,                 // むちむち小悪魔：視線ロックがこの値で動けなくなる（その隙にヒップアタック。rework.curvy）
     princessEverySec: 3,        // 青髪プリンセス：拘束がこの秒数続くごとに吸収 +12%（拘束ごとに戻る）
     princessMul: 0.12,
     princessMax: 5,
@@ -715,7 +720,7 @@ export const B = deepFreeze({
     //   attack：1 回の攻撃力（rollMin〜100% で入る）。敵の HP は enemy.hpBase（100）×階の増え幅
     //   comboRate：攻撃が当たったとき、もう一度自分のターンになる確率（チャームポイントに触れてしまったら止まる。拳は止まらない）
     sword: { name: '剣', attack: 35, comboRate: 0.10, chainMul: 0.15 },                  // 正面と斜め前の 3 マス。連撃が続くほど、一撃ごとに +chainMul
-    fist: { name: '拳', attack: 55, comboRate: 0.50, touchChance: 0.10 },                // 正面の 1 マス。触れてしまうとダメージは無いが、連撃は止まらない
+    fist: { name: '拳', attack: 55, comboRate: 0.50 },                // 正面の 1 マス。触れてしまうとダメージは無いが、連撃は止まらない（さわり率は touch・data/touchTiers.js）
     spear: { name: '槍', attack: 33, comboRate: 0.08, farMul: 1.2, pushChance: 0.5 },    // 前 3 マス ＋ 正面 2 マス先。2 マス先は ×farMul、pushChance で 1 マス押し返す
     bow: { name: '弓', attack: 30, comboRate: 0.12, range: 6, nearMul: 0.6, farFrom: 3, farMul: 1.2 },   // 向いている方向の直線、いちばん手前の 1 体。隣は ×nearMul、farFrom マス以上は ×farMul
     staff: { name: '杖', attack: 30, comboRate: 0.05, range: 4, splashMul: 0.5, mpCost: 0.015 },        // 向いている方向の直線、最初の 1 体で弾け、まわりにも ×splashMul。1 発ごとに最大MPの mpCost を使う。触れない
@@ -756,6 +761,8 @@ export const B = deepFreeze({
     clicksPerSec: 5
   },
   bound: {
+    // 抜け出した直後：脱出の連打（クリック・Enter）が、移動に化けないよう捨てる。連打が止まって idleSec たつまで（最初は少なくとも sec）
+    releaseGuard: { sec: 0.6, idleSec: 0.35 },
     // 壁際の拘束：上下左右のうち壁に面している方向ごとに、吸う量 +perSide（囲める子が少ないぶん。抜け出しのクリック数は変えない）
     wall: { perSide: 0.4, maxMul: 2.4 },
     tickSec: 2,               // 拘束中の1ターン（状態異常・バフの経過）
@@ -800,7 +807,12 @@ export const B = deepFreeze({
     afterglowTurns: 10,
     afterglowMinTurns: 3,
     afterglowReducePerClimax: 1,
-    afterglowDrainRate: 0.2,
+    afterglowDrainRate: 0.1,     // 余韻中に吸われる MP の倍率（技も、見とれ・匂い・漏れなども。combat.afterglowCut）
+    // 連続絶頂：解放されてから chainTurns ターン以内にまた絶頂すると、連続絶頂 ×N（豪華な演出）
+    //   ボーナス：その絶頂で吸われる量 ×(1 + chainDrainPer×(N−1))（上限 chainDrainCap）・拘束していた子のレベル +chainLevelPer×(N−1)
+    chainTurns: 12, chainDrainPer: 0.35, chainDrainCap: 3, chainLevelPer: 3,
+    afterglowPerFall: 1,          // 堕ち度 1 段ごとに、余韻のターン数 -1（最低 afterglowFallMin）
+    afterglowFallMin: 1,
     drainMultStart: 5.5,      // 絶頂中のドレイン倍率（強め。拘束中の毎秒ドレインが 0.8 倍になった分も込み）
     drainMultEnd: 11,
     tickSec: 1,
@@ -830,7 +842,9 @@ export const B = deepFreeze({
       lureDist: 6,            // この距離までの二人が寄っていく
       lureMaxActive: 3,       // 見とれている間は、こすり合わせがここまで同時に起きる
       densityPerSec: 8,       // 見とれている間、経験値が濃くなる（1秒ごと。MP に関係なく）
-      densityPerPulse: 12     // こすり合わせの「ぐっ」のたびに、見とれている深さぶん濃くなる
+      densityPerPulse: 12,    // こすり合わせの「ぐっ」のたびに、見とれている深さぶん濃くなる
+      // 見とれて延びた秒数（ふつうの長さを超えたぶん）は「見せつけの延長」：beatSec ごとに、二人がぐんぐん強くなる
+      overtime: { beatSec: 2, levelPerBeat: 6, hpMulPerBeat: 1.12, powerPerBeat: 0.12, maxBeats: 8 }
     },
     view: { scale: 1.9, artAlpha: 0.72, zoomStartSec: 0.5, zoomFullSec: 1.6, zoomMax: 2.8, gazeStartSec: 1.0 },   // 表示の大きさ・絵の透け具合・見とれるまで
     durationSec: 20,          // 絆が結ばれるまで（上限 20 秒）
@@ -1172,10 +1186,11 @@ export const B = deepFreeze({
     },
     // 味の好み（焦らし方と、濃さのおいしさ）
     tastes: {
-      rich: { edgeSecMul: 1.8, edgeAtAdd: 0.03, condenseMul: 1.5, edgeMpMul: 1.0, teaseBindMul: 0.4, showOffMul: 1.0, likePer: 0.004 },
-      fresh: { edgeSecMul: 0.35, edgeAtAdd: -0.04, condenseMul: 0.6, edgeMpMul: 1.6, teaseBindMul: 3.0, showOffMul: 0.6, lightBonus: 0.4, lightUntil: 60 },
-      aged: { edgeSecMul: 1.5, edgeAtAdd: 0.02, condenseMul: 1.2, edgeMpMul: 0.5, teaseBindMul: 0.7, showOffMul: 1.0, likePer: 0.002, perBinderMul: 2.0 },
-      sweet: { edgeSecMul: 1.1, edgeAtAdd: 0, condenseMul: 1.0, edgeMpMul: 1.0, teaseBindMul: 0.8, showOffMul: 1.8, sweetBonus: 0.5, sweetCenter: 100, sweetWidth: 90 }
+      // holdUntil：この濃さに届くまでは、MP が少なくても果てさせずに焦らす（holdChance で。0 なら焦らさない）
+      rich: { holdUntil: 160, holdChance: 0.55, edgeSecMul: 1.8, edgeAtAdd: 0.03, condenseMul: 1.5, edgeMpMul: 1.0, teaseBindMul: 0.4, showOffMul: 1.0, likePer: 0.004 },
+      fresh: { holdUntil: 0, holdChance: 0, edgeSecMul: 0.35, edgeAtAdd: -0.04, condenseMul: 0.6, edgeMpMul: 1.6, teaseBindMul: 3.0, showOffMul: 0.6, lightBonus: 0.4, lightUntil: 60 },
+      aged: { holdUntil: 120, holdChance: 0.5, edgeSecMul: 1.5, edgeAtAdd: 0.02, condenseMul: 1.2, edgeMpMul: 0.5, teaseBindMul: 0.7, showOffMul: 1.0, likePer: 0.002, perBinderMul: 2.0 },
+      sweet: { holdUntil: 90, holdChance: 0.4, edgeSecMul: 1.1, edgeAtAdd: 0, condenseMul: 1.0, edgeMpMul: 1.0, teaseBindMul: 0.8, showOffMul: 1.8, sweetBonus: 0.5, sweetCenter: 100, sweetWidth: 90 }
     }
   },
   scent: {
@@ -1411,6 +1426,8 @@ export const B = deepFreeze({
     drainPerGold: 0.0004,        // 貢いだ累計 × この値だけ、その種族の吸収が強くなる
     drainCap: 0.6
   },
+  // 拳のさわり率（battle/touchRate.js・data/touchTiers.js）：チャームポイントごとの段階の確率。その子の値は、チャームポイントの平均
+  touch: { tierRate: { low: 0.02, mid: 0.04, high: 0.07 } },
   // 盗品の闇取引（battle/combatFence.js）：シーフ系の子が盗んだ装備・アイテムを、行商ちゃんに売って強くなる
   fence: {
     thieves: ['thiefGirl', 'mercenary', 'amaamaOtete', 'whimCat'],   // シーフちゃん・盗賊お姉さん・海賊メイド・気まぐれ猫
@@ -1433,6 +1450,15 @@ export const B = deepFreeze({
       '取り返したい？ ふふ、じゃあ……奪い返しにおいで♡'
     ]
   },
+  // 技と能力をリワークした子（battle/combatRework.js）。攻めだけ強く、耐久（HP・回避）はそのまま
+  rework: {
+    whimCat: { pounceRange: 3, pounceEvery: 3, pounceMpRate: 0.1, flusterTurns: 2, chainMpRate: 0.07, carryMoveEvery: 2 },   // 飛びつき・じゃれつき・武器をくわえている間は 2 ターンに 1 回しか動かない
+    curvy: { pinTurns: 2, lungeMpRate: 0.16, lockedMul: 1.5 },                                        // 視線の隙のヒップアタック・見とれ狙い
+    // 青髪ギャル：むちむち（当たるたびに積もる・叩くと 1 つ剥がれる）・狭い所（まわりの空きが crampedFree 以下）・追いすがりタックル
+    gal: { stackMax: 5, stackPer: 0.15, crampedFree: 3, crampedMul: 1.5, dashEvery: 2, dashMpRate: 0.07, dashPin: 0.5 },
+    // ふわとろ女子大生：テク上達（技が当たるたびに、この階のあいだ上達）・とろけ狙い（力が抜けている・誘惑されている間）
+    jd: { techMax: 10, techPer: 0.08, meltMul: 1.4 }
+  },
   // イベント（data/events.js・battle/combatEvents.js）：ステージをまたいで進む、敵ごとの出来事
   events: {
     minFloor: 2,
@@ -1452,8 +1478,11 @@ export const B = deepFreeze({
   awaken: {
     rpKill: 15, rpResist: 4,
     thiefGold: 2, thiefGear: 2, thiefItem: 2,          // 盗賊たち：お金・装備・アイテムを盗む
-    mercLoot: 2,                                      // 根こそぎの盗賊：雪辱ポイントを盗む量・上限
-    catFleeSteps: 2, catPress: 0.85, catPressMp: 2.5, // 気まぐれ猫
+    fenceBuyBackMul: 3,                               // 目覚めた盗賊に売られた物：買い戻しの値段 ×
+    thiefLootMul: 1.5, thiefWarp: [5, 9],             // 大怪盗の手口：盗品を持つ間の技・盗んだら煙玉で消える距離
+    mercLoot: 3, mercReturnMul: 0.33,                 // 根こそぎの盗賊：盗む量・上限 ×3。倒しても、戻るのは（ふだんの ×1.5 の）1/3 ＝ 半分
+    oteteGoldRate: 0.06, oteteBindSnatchMul: 6,       // 七つの海の手癖：どの技でも所持金のこれだけ・拘束中にポーチを漁る確率 ×
+    catStealRange: 2, catPress: 1, catPressMp: 2.5, catFencePressMul: 1.5, catBareMul: 0.35, // 気まぐれ猫（なつき猫の甘え catPressMp・気まぐれの本性 catPress など）
     apprenticeMul: 1.4,                               // 一人前のサキュバス
     napAura: 2, napRange: 2,                          // 深い眠りへの誘い
     commandTurns: 3, commandMul: 1.5,                 // 完璧な采配
@@ -2145,7 +2174,8 @@ export const B = deepFreeze({
     chargeLine: { whiffStun: 1 },
     pincer: { chance: 0.5, styles: ['pack', 'cling'] },
     cover: { chance: 0.7, allyHp: 0.5, heroDist: 3, styles: ['pack'] },
-    chargeUp: { chance: 0.22, styles: ['tank', 'caster'], turns: 2, breakRate: 0.3, powerMul: 3.5, condMul: 2 },   // 溜めた大技は避けられない（離れるか、崩すしかない）
+    // 溜めた大技は避けられない（離れるか、崩すしかない）。届く範囲は rangeAdd だけ広がる。頭上に技の名前と届くマス数、床に届く範囲が出る
+    chargeUp: { chance: 0.22, styles: ['tank', 'caster'], turns: 2, breakRate: 0.4, powerMul: 5, condMul: 3, rangeAdd: 1, statusTurns: 2 },
     callAllies: { chance: 0.15, styles: ['pack'], range: 10, maxCall: 2, spawn: [1, 1], cooldownTurns: 8 },
     primp: { chance: 0.08, styles: ['tease', 'tempter'], mul: 1.25, cap: 2, max: 2 },
     snatch: { chanceMul: 1, styles: ['stalker'], styleMul: 3 },
@@ -2309,8 +2339,9 @@ export const B = deepFreeze({
     level: [100, 999],        // 冒険者のレベル（吸われるほど下がる）
     threatRange: 4,           // これ以内に女の子がいると、逃げる（勇気があれば向かっていく）
     followRange: 3,           // 主人公と出会ったあと、これより離れたら付いてくる
-    // 助けた：女の子に迫られた（捕まった）あと、主人公のそば（rescueRange）で、まわりに女の子がいないまま safeTurns ターン過ごすと、お礼をして帰っていく
-    rescue: { rescueRange: 2, safeTurns: 2, gold: [40, 90], mpRate: 0.3, items: 1 },
+    // 助けた：女の子に迫られた（捕まった）あと、主人公のそば（rescueRange マス以内）で、冒険者のまわり clearRange マスに女の子がいないまま safeTurns ターン過ごすと、お礼をして帰っていく
+    //   冒険者の足元に「助けて！」「そばに来て」「安心まで あと N ターン」が出る（ui/adventurerLabels.js）
+    rescue: { rescueRange: 3, clearRange: 3, safeTurns: 2, gold: [40, 90], mpRate: 0.3, items: 1 },
     huntRange: 6,             // 敵が冒険者を狙うのは、これ以内の見えている冒険者
     huntCloserChance: 0.85,   // 冒険者のほうが主人公より近いとき、冒険者を狙う確率
     huntAnyChance: 0.25,      // 主人公のほうが近くても、冒険者を狙う確率
@@ -2431,6 +2462,8 @@ export const B = deepFreeze({
   // 強敵の仕掛け（battle/combatGimmick.js）
   gimmick: {
     decoyPower: 0.35,     // 分身の技の強さ（本体の何倍）
+    decoyBindChance: 0.8, // 分身は、隣にいると、この確率で抱きついて拘束してくる（ほかの子の拘束にも加わる）
+    decoyBindDrain: 0.6,  // 分身に拘束されているときの、吸われる量（本体の何倍）
     stereoMul: 2.2,       // 双子が左右から挟んで囁くと
     heartCageAttackMul: 2,   // ラブハート結界の中では、主人公の攻撃が強い（押し切れる）
     reviveTurns: 5,       // 双子：片方が倒れてから、起こしにくるまで
@@ -2459,7 +2492,7 @@ export const B = deepFreeze({
     avengeMul: 1.6,      // 仇討ち：技の倍率（ずっと）
     avengeHeal: 0.3,
     tasteDensity: 4,     // 味比べ：経験値が濃くなる量
-    softTouch: 0.1,      // 柔らかさ自慢：拳で触れてしまう確率 +
+    softTouch: 0.04,      // 柔らかさ自慢：拳で触れてしまう確率 +
     reviveTurns: 2,      // 支えあい
     reviveHp: 0.35,
     pincerMul: 1.6       // 挟み撃ち
@@ -2478,7 +2511,7 @@ export const B = deepFreeze({
     kawarimi: { perFloor: 1 },
     smoke: { blind: 3 },
     wager: { turns: 5, goldBase: 60, goldPerFloor: 15, loseMpRate: 0.28, loseHip: 2 },
-    steal: { pressChance: 0.5, pressMpRate: 0.08, bareMul: 0.6, fleeRange: 4 },
+    steal: { pressChance: 0.75, pressMpRate: 0.12, bareMul: 0.6, fleeRange: 4 },   // 気まぐれ猫：取り返そうとすると、胸を押しつけてくる
     overtime: { range: 7, mul: 1.2 },
     beat: { range: 8, dropRange: 2, dropMpRate: 0.04, unmaskMul: 1.3, unmaskAt: 0.5 },
     seal: { order: ['attack', 'move', 'item'] },

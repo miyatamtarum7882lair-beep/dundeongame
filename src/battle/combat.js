@@ -3,6 +3,7 @@
 // 画面には依存しない。演出は 'fx' / 'anim' / 'se' / 'log' / 'learning' / 'persist' のイベントで外へ渡す。
 // メソッドの多くは combat*.js に分けてあり、末尾の mixin で Combat.prototype へ取り込む。
 import { Emitter } from '../core/util.js';
+import { fallLevelOf } from '../data/corruption.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { ClimaxController } from './climaxController.js';
@@ -53,6 +54,7 @@ import { gimmickMethods } from './combatGimmick.js';
 import { wave10Methods } from './combatWave10.js';
 import { fenceMethods } from './combatFence.js';
 import { eventMethods } from './combatEvents.js';
+import { reworkMethods } from './combatRework.js';
 import { enemySynergyMethods } from './combatSynergy.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 import { setRaceBonusConfig } from './enemyPerks.js';
@@ -99,6 +101,7 @@ export class Combat extends Emitter {
       },
       getHp: () => this.hs.hp,
       getMaxHp: () => this.hs.maxHp,
+      getFall: () => fallLevelOf(this.save.persistent),   // 堕ち度：深いほど、余韻が短い
       loseHp: (n) => {
         this.hs.hp = Math.max(0, this.hs.hp - n);   // 減る量は堕ち度で決まる（fallClimaxHpLoss。とろけ肌も、そこで）
       },
@@ -149,6 +152,11 @@ export class Combat extends Emitter {
   // いま減らせる MP
   mpRoom() {
     return Math.max(0, this.hs.mp - this.mpFloor());
+  }
+
+  /** 余韻中は、敵に減らされる MP がかなり少ない（balance.climax.afterglowDrainRate）。mpRoom と一緒に使う */
+  afterglowCut(n) {
+    return this.climax?.isAfterglow?.() ? Math.round(n * this.B.climax.afterglowDrainRate) : n;
   }
 
   // MP が尽きた（拘束されていなければ 1、拘束中は 0）
@@ -411,5 +419,6 @@ mixin(Combat,
   wave10Methods,
   enemySynergyMethods,
   fenceMethods,
-  eventMethods
+  eventMethods,
+  reworkMethods
 );

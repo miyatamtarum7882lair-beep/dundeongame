@@ -179,7 +179,7 @@ export const eliteMethods = {
     if (eliteHas(e, 'allure') && d <= E.traits.allure.range && !this.defeated && !this.climax.isClimax()) {
       // 魅惑の香：近くにいるだけで、MP が漏れ、その子の蓄積デバフが溜まる
       const A = E.traits.allure;
-      const lose = Math.min(this.mpRoom(), Math.max(1, Math.round(this.hs.maxMp * A.mpRate)));
+      const lose = Math.min(this.mpRoom(), this.afterglowCut(Math.max(1, Math.round(this.hs.maxMp * A.mpRate))));
       if (lose > 0) {
         this.hs.mp -= lose;
         this.gainDrainExperience(e, lose, { shown: 0 });
@@ -314,7 +314,7 @@ export const eliteMethods = {
       e.elite.kissT = (e.elite.kissT ?? 0) + 1;
       if (e.elite.kissT >= T.blowKiss.everyTurns) {
         e.elite.kissT = 0;
-        const lose = Math.min(this.mpRoom(), Math.max(1, Math.round(this.hs.maxMp * T.blowKiss.mpRate)));
+        const lose = Math.min(this.mpRoom(), this.afterglowCut(Math.max(1, Math.round(this.hs.maxMp * T.blowKiss.mpRate))));
         this.fx({ type: 'heartProjectile', from: this.head(e), to: this.head(hero), durSec: 0.6, arcPx: 60, size: 1.1 });
         this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 34, text: 'ちゅっ♡', color: th.main, size: 20, life: 1.0 });
         if (lose > 0) {
@@ -372,7 +372,7 @@ export const eliteMethods = {
     if (!eliteHas(e, 'thorns')) return;
     const T = this.B.elite.traits.thorns;
     const hero = this.exp.hero;
-    const back = Math.min(this.mpRoom(), Math.max(1, Math.round(this.hs.maxMp * T.mpRate)));
+    const back = Math.min(this.mpRoom(), this.afterglowCut(Math.max(1, Math.round(this.hs.maxMp * T.mpRate))));
     if (back > 0) {
       this.hs.mp -= back;
       this.gainDrainExperience(e, back, { shown: 0 });
@@ -408,7 +408,7 @@ export const eliteMethods = {
     if ((tile.untilTurn ?? Infinity) <= (this.exp.turnCount ?? 0)) return;
     const hero = this.exp.hero;
     const hb = this.body(hero);
-    const lose = Math.min(this.mpRoom(), Math.max(1, Math.round(this.hs.maxMp * S.mpRate)));
+    const lose = Math.min(this.mpRoom(), this.afterglowCut(Math.max(1, Math.round(this.hs.maxMp * S.mpRate))));
     if (lose > 0) {
       this.hs.mp -= lose;
       this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: this.head(hero).y - 14, text: `MP -${lose}`, style: 'mp' });
@@ -444,7 +444,7 @@ export const eliteMethods = {
     if (!eliteHas(e, 'lastWish')) return;
     const T = this.B.elite.traits.lastWish;
     const hero = this.exp.hero;
-    const lose = Math.min(this.mpRoom(), Math.max(1, Math.round(this.hs.maxMp * T.mpRate)));
+    const lose = Math.min(this.mpRoom(), this.afterglowCut(Math.max(1, Math.round(this.hs.maxMp * T.mpRate))));
     this.hs.mp -= lose;
     const gain = this.addDensity(T.density);
     const b = this.body(e);

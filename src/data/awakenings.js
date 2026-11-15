@@ -8,10 +8,10 @@
 //   数値は balance.js の awaken。処理は battle/combatEvents.js（と、それぞれの子の仕組みの中）
 export const AWAKENINGS = {
   // ---- 盗品の闇取引 ----
-  fence_thiefGirl: { enemy: 'thiefGirl', from: 'fence', name: '大怪盗の手口', desc: '盗む技で、アイテムを必ず盗む。お金を盗む量 ×2・装備を盗む確率 ×2' },
-  fence_mercenary: { enemy: 'mercenary', from: 'fence', name: '根こそぎの盗賊', desc: '雪辱ポイントを盗む量 ×2・1 人が持てる上限 ×2・装備を盗む確率 ×2' },
-  fence_amaamaOtete: { enemy: 'amaamaOtete', from: 'fence', name: '七つの海の手癖', desc: 'お金を盗む量 ×2・アイテムを盗む確率 ×2・装備を盗む確率 ×2' },
-  fence_whimCat: { enemy: 'whimCat', from: 'fence', name: '気まぐれの本性', desc: '武器を奪ったあと、2 歩ずつ逃げる。取り返そうとすると、85% で胸を押しつけてくる' },
+  fence_thiefGirl: { enemy: 'thiefGirl', from: 'fence', name: '大怪盗の手口', desc: '盗む技は必ず装備を狙い、アイテムも必ず盗む。盗んだら煙玉で遠くへ消える。盗品を持っている間、技 ×1.5。売られた物の買い戻しは 3 倍の値段' },
+  fence_mercenary: { enemy: 'mercenary', from: 'fence', name: '根こそぎの盗賊', desc: '雪辱ポイントを盗む量 ×3・持てる上限 ×3。倒しても、盗まれた雪辱ポイントは半分しか戻らない。装備を盗む確率 ×2。売られた物の買い戻しは 3 倍の値段' },
+  fence_amaamaOtete: { enemy: 'amaamaOtete', from: 'fence', name: '七つの海の手癖', desc: 'どの技が当たっても、所持金を盗む。拘束している間、何度もポーチを漁る。お金・アイテム・装備を盗む量や確率 ×2。売られた物の買い戻しは 3 倍の値段' },
+  fence_whimCat: { enemy: 'whimCat', from: 'fence', name: '気まぐれの本性', desc: '武器を 2 マス遠くからくわえ取る。取り返そうとすると、必ず胸を押しつけてくる（吸われる量 ×1.5）。奪われている間の素手は、ほとんど効かない。売られた物の買い戻しは 3 倍の値段' },
   // ---- イベント ----
   apprenticeDebut: { enemy: 'bedroomDevil', from: 'event', name: '一人前のサキュバス', desc: 'もう技を失敗しない。技の威力 ×1.4' },
   catAttach: { enemy: 'whimCat', from: 'event', name: 'なつき猫の甘え', desc: '胸の押しつけで吸われる MP ×2.5' },

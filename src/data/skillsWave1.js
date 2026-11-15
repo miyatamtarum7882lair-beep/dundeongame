@@ -90,9 +90,9 @@ export const WAVE1_SKILL_DEFS = {
   muchiPress: { category: 'special', attr: 'bust', fx: 'hit', se: 'muchiPress', motion: 'skill_sexyPose', windupSe: 'warning',
     cond: { id: 'clingy', gain: 1.5 }, status: { id: 'pinned', turns: 1, chance: 1 }, evolve: { type: 'debuff_max', need: 1 } },
   thighCushion: { category: 'special', attr: 'foot', fx: 'embrace', se: 'thighSquish', motion: 'skill_sexyPose', windupSe: 'warning',
-    cond: { id: 'clingy', gain: 1 }, status: { id: 'pinned', turns: 1, chance: 0.5 }, evolve: { type: 'debuff_max', need: 1 } },
+    cond: { id: 'clingy', gain: 1.5 }, status: { id: 'pinned', turns: 1, chance: 0.8 }, evolve: { type: 'debuff_max', need: 1 } },
   muchiParadise: { category: 'special', attr: 'bust', fx: 'embrace', se: 'thighSquish', motion: 'skill_sexyPose', windupSe: 'muchiPress',
-    cond: { id: 'clingy', gain: 2 }, advancedFrom: 'muchiHold' },
+    cond: { id: 'clingy', gain: 3 }, status: { id: 'pinned', turns: 2, chance: 1 }, advancedFrom: 'muchiHold' },
 
   // ---- シスターさん（足）：カウントダウンの儀式 ----
   holyStep: { category: 'attack', attr: 'foot', fx: 'stomp', se: 'footPress',

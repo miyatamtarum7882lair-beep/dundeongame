@@ -67,6 +67,23 @@ function drawGroundTelegraphs(g, view, B, time) {
         g.stroke();
         g.restore();
       });
+    } else if (tg?.kind === 'reach') {
+      // 溜め技の届く範囲：橙の点線の枠と、薄い塗り（外へ出れば届かない）
+      for (const t of tg.tiles) {
+        const p = at(o, u, t);
+        g.globalAlpha = 0.07 + 0.07 * beat;
+        g.fillStyle = '#ffb020';
+        g.fillRect(p.x - T / 2 + 2, p.y - T / 2 + 2, T - 4, T - 4);
+      }
+      const r = tg.range ?? 1;
+      const c0 = at(o, u, { x: u.tx - r, y: u.ty - r });
+      g.globalAlpha = 0.55 + 0.35 * beat;
+      g.strokeStyle = '#ffb020';
+      g.lineWidth = 3;
+      g.setLineDash([10, 6]);
+      g.lineDashOffset = -time * 20;
+      g.strokeRect(c0.x - T / 2 + 1, c0.y - T / 2 + 1, T * (2 * r + 1) - 2, T * (2 * r + 1) - 2);
+      g.setLineDash([]);
     } else if (tg?.kind === 'area') {
       // 範囲技：届くマスを塗る（縁取り）
       for (const t of tg.tiles) {
@@ -311,7 +328,7 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
     if (u.sensing) sub = u.sensing === 'pack' ? '♡ 目配せして集まっている' : (sub ? '♡ 焦らしながら ' + sub : '♡ 感じ取って、焦らしている');
     // 受けても果てない技：（焦らし）。果てる技は、そのまま（拘束の予告は変えない）
     if (it.feint) sub = '……？';   // 偽りの予告：様子見のはずが、何か企んでいる（見破る手がかり）
-    if (it.kind === 'chargeUp') sub = `${it.step ? `溜め ${it.step}/${it.of}` : '溜めはじめ'}　叩けば崩せる`;
+    if (it.kind === 'chargeUp') sub = `「${nameOf ? nameOf(u) : ''}」${it.step ? `溜め ${it.step}/${it.of}` : '溜めはじめ'}・届く ${it.range ?? '?'} マス（離れるか、叩いて崩す）`;
     if (it.kind === 'callAllies' || it.kind === 'primp') sub = 'この番に叩けば、止められる';
     if (it.kind === 'cover') sub = `${it.allyName ?? '仲間'}を、かばう`;
     if (it.kind === 'pincer') sub = '両側から挟まれる';
@@ -319,6 +336,7 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
     if (it.kind === 'flee') sub = '逃げきられると、回復される';
     if (u.telegraph?.kind === 'path') sub = sub ? `${sub}（矢印から外れれば空振り）` : '矢印から外れれば空振り';
     if (u.telegraph?.kind === 'area') sub = sub ? `${sub}（塗られたマスの外へ）` : '塗られたマスの外へ出れば外れる';
+    if (it.tasteEdge) sub = `♡ 好み：まだ薄い（濃くなるまで焦らす）${sub ? `　${sub}` : ''}`;
     const base = it.edge ? `${st.label}（焦らし）` : st.label;
     const text = it.pending ? `${base}（構え）` : base;
     if (it.mark) drawLureMark(g, o, u, it, B, time, scale);

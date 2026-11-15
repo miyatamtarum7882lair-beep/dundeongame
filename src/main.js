@@ -212,6 +212,7 @@ const charmBurn = new CharmBurnView({
 });
 const gazeHover = { unit: null, sec: 0 };
 let lastStruggleAt = -Infinity;
+let releaseGuardUntil = -Infinity;   // 拘束から抜けた直後：脱出の連打を、移動にしない（balance.bound.releaseGuard）
 function updateGazeAndTouch(dt) {
   charmBurn.update(clock.realDtSec);
   const p = input.pointer;
@@ -839,6 +840,10 @@ combat.on('boundChanged', ({ binders }) => {
   });
 });
 combat.on('boundEnd', ({ defeated } = {}) => {
+  // 脱出の連打の残りが、クリック移動・攻撃に化けないように
+  releaseGuardUntil = clock.time + B.bound.releaseGuard.sec;
+  exploration.travel = null;
+  exploration.buffer = null;
   if (!defeated) exploration.startHeroTurn(true);
   bgm.play('explore');
   boundCharm.clear();
@@ -1827,6 +1832,11 @@ function handleInput() {
       }
       continue;
     }
+    // 抜け出した直後の連打（クリック・Enter）：捨てる。連打が続くあいだは、捨て続ける
+    if (clock.time < releaseGuardUntil && (ev.action === 'click' || ev.action === 'struggle')) {
+      releaseGuardUntil = Math.max(releaseGuardUntil, clock.time + B.bound.releaseGuard.idleSec);
+      continue;
+    }
     // おかわりの誘いの答えをクリック
     if (ev.action === 'click' && combat.encore) {
       const hit = encoreHits.find((r) => ev.x >= r.x && ev.x <= r.x + r.w && ev.y >= r.y && ev.y <= r.y + r.h);
@@ -2467,10 +2477,12 @@ function drawAttackTiles(g) {
   const tiles = combat.attackTiles(hero.dir.dx, hero.dir.dy);
   const pulse = 0.5 + 0.5 * Math.sin(clock.time * 5);
   g.save();
+  const previews = [];
   for (const t of tiles) {
     if (!exploration.map.isWalkable(t.tx, t.ty) && !exploration.unitAt(t.tx, t.ty)) continue;
     const u = exploration.unitAt(t.tx, t.ty);
     const foe = u?.kind === 'enemy';
+    if (foe && u.hp > 0 && exploration.map.isVisible(t.tx, t.ty)) previews.push({ u, t });
     const s = battleFx.toScreen(t.tx * T, t.ty * T);
     g.globalAlpha = foe ? 0.32 + 0.18 * pulse : 0.16;
     g.fillStyle = foe ? '#4dff88' : '#7dffaa';
@@ -2482,6 +2494,43 @@ function drawAttackTiles(g) {
     g.strokeStyle = '#3dff7a';
     g.stroke();
   }
+  g.restore();
+  // 予想ダメージと、さわり率（拳）：攻撃できる子のマスの下に
+  for (const { u, t } of previews) drawAttackPreview(g, u, battleFx.toScreen(t.tx * T, t.ty * T), T);
+}
+
+// 攻撃できる子に添える札：「⚔ 予想 120〜150」「♡ さわり 5%」（倒せそうなら「撃破」）
+function drawAttackPreview(g, u, s, T) {
+  const pv = combat.damagePreview(u);
+  if (!pv) return;
+  const touch = combat.touchRateFor(u);
+  const lines = [{ text: `⚔ ${pv.min}〜${pv.max}${pv.kill ? ' 撃破' : ''}`, color: pv.kill ? '#ffe066' : '#ffffff' }];
+  if (touch != null) lines.push({ text: `♡ さわり ${Math.round(touch * 100)}%`, color: touch >= 0.08 ? '#ff4f9a' : '#ffb3d9' });
+  g.save();
+  g.font = `bold 12px ${B.ui.fontFamily}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineJoin = 'round';
+  const w = Math.max(...lines.map((l) => g.measureText(l.text).width)) + 12;
+  const h = lines.length * 15 + 6;
+  const x = s.x + T / 2;
+  const y = s.y + T + 2;
+  g.globalAlpha = 0.9;
+  g.fillStyle = 'rgba(10, 30, 18, 0.82)';
+  g.strokeStyle = '#3dff7a';
+  g.lineWidth = 1.2;
+  g.beginPath();
+  g.roundRect(x - w / 2, y, w, h, 6);
+  g.fill();
+  g.stroke();
+  g.globalAlpha = 1;
+  lines.forEach((l, i) => {
+    g.lineWidth = 3;
+    g.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+    g.strokeText(l.text, x, y + 10 + i * 15);
+    g.fillStyle = l.color;
+    g.fillText(l.text, x, y + 10 + i * 15);
+  });
   g.restore();
 }
 
@@ -3129,6 +3178,14 @@ function drawSkillSlots(g) {
     const n = save.persistent.consumables[id];
     drawSlot(g, x, iy, { icon: ITEMS[id].icon ?? '◇', color: '#ffb3d9', ready: combat.eco.canUseItem(id), glow: false, wait: 0, corner: `×${n}`, hover: hov?.kind === 'item' && hov.id === id });
   });
+  // 着けている装飾品（カーソルを合わせると、効き目と呪いの代償。クリックでステータス画面）
+  const ry = items.length ? iy + size + 6 : iy;
+  (save.currentRun.relics ?? []).filter((r) => RELICS[r.id]).forEach((r, i) => {
+    const def = RELICS[r.id];
+    const x = SLOT.x + i * (size + gap);
+    hudSlots.push({ kind: 'relic', id: r.id, x, y: ry, w: size, h: size });
+    drawSlot(g, x, ry, { icon: def.icon ?? '◇', color: def.cursed ? '#ff4fa3' : '#d9a6ff', ready: true, glow: Boolean(def.cursed), wait: 0, corner: def.cursed ? '☠' : '', hover: hov?.kind === 'relic' && hov.id === r.id });
+  });
 }
 
 // カーソルを合わせたスキル・アイテムの説明（いちばん前に描く）
@@ -3148,6 +3205,12 @@ function drawHudSlotTooltip(g) {
     color = s.color ?? '#ffe066';
     sub = wait ? `あと ${wait} ターンで使える（クールダウン ${cd} ターン）` : `クリックか ${r.key} キーで使う（クールダウン ${cd} ターン）`;
     desc = s.desc(B.runSkills.values, { ...B.runSkills.active, [r.id]: combat.skillA(r.id) });
+  } else if (r.kind === 'relic') {
+    const def = RELICS[r.id];
+    title = `${def.icon ?? '◇'} ${def.name}${def.cursed ? '（呪い）' : ''}`;
+    color = def.cursed ? '#ff4fa3' : '#d9a6ff';
+    sub = def.cursed ? '呪われていて外せない（クリックでステータス画面）' : '装飾品（クリックでステータス画面）';
+    desc = def.cursed ? `効き目：${def.desc}。【呪い】${def.cost}` : `効き目：${def.desc}`;
   } else {
     const it = ITEMS[r.id];
     title = `${it.icon ?? '◇'} ${it.name}　×${save.persistent.consumables?.[r.id] ?? 0}`;
@@ -3209,11 +3272,38 @@ function hudButtonAt(x, y) {
     pushExploreAction({ action: 'item', itemId: s.id, source: 'pointer' });
     return true;
   }
+  if (s?.kind === 'relic') {
+    openStatus();   // 装飾品：ステータス画面で、効き目と呪いを見る・付け替える
+    return true;
+  }
   return false;
 }
 
 // 行商ちゃんの名札（ぶつかると店が開く）
 function drawNpcLabels(g) {
+  // 行商ちゃん？（化け狐）：本物と同じ名札。近づくと、しっぽが見える
+  for (const f of exploration.units.filter((u) => u.fakeMerchant && exploration.map.isVisible(u.tx, u.ty))) {
+    const p = battleFx.toScreen(combat.body(f).x, combat.head(f).y - 18);
+    const near = Math.max(Math.abs(f.tx - exploration.hero.tx), Math.abs(f.ty - exploration.hero.ty)) <= 2;
+    g.save();
+    g.font = `bold 14px ${B.ui.fontFamily}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.lineWidth = 4;
+    g.strokeStyle = 'rgba(40, 10, 20, 0.9)';
+    g.fillStyle = '#ffd36b';
+    const bob = Math.sin(clock.time * 3 + 1) * 2;
+    g.strokeText('♡ 行商ちゃんの店', p.x, p.y + bob);
+    g.fillText('♡ 行商ちゃんの店', p.x, p.y + bob);
+    if (near) {
+      g.font = `bold 12px ${B.ui.fontFamily}`;
+      g.fillStyle = '#ff8fb0';
+      g.strokeText('……しっぽ？', p.x, p.y + bob - 18);
+      g.fillText('……しっぽ？', p.x, p.y + bob - 18);
+    }
+    g.restore();
+  }
   const m = exploration.merchant;
   if (!m || !exploration.units.includes(m) || !exploration.map.isVisible(m.tx, m.ty)) return;
   const p = battleFx.toScreen(combat.body(m).x, combat.head(m).y - 18);

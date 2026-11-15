@@ -114,7 +114,7 @@ export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null,
       const t = `さわり${Math.round(touch * 100)}%`;
       g.strokeStyle = 'rgba(0, 0, 0, 0.9)';
       g.strokeText(t, bx + bw + 4, by + 15);
-      g.fillStyle = touch >= 0.2 ? '#ff4f9a' : '#ffb3d9';
+      g.fillStyle = touch >= 0.08 ? '#ff4f9a' : '#ffb3d9';
       g.fillText(t, bx + bw + 4, by + 15);
       g.restore();
     }

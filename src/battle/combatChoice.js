@@ -483,7 +483,7 @@ export const choiceMethods = {
     this.emit('se', { id: def.se ?? 'temptPrelude', tx: e.tx, ty: e.ty, params: { variant: `${e.speciesId}:${skillId}` } });
     this.zeroRangeFx(e, skillId);
     const k = B.boundSpecial.zeroRangeMul * D.drainMul * lvMul(e.level, B);
-    const mp = Math.min(this.mpRoom(), Math.round(B.battle.mpDrainBase * (n.mpRate ?? 0.05) * 2 * k));
+    const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(B.battle.mpDrainBase * (n.mpRate ?? 0.05) * 2 * k)));
     hs.mp -= mp;
     const res = this.drainHeroExp((n.expRate || (n.mpRate ?? 0.05) * 0.5) * 2 * k);
     this.gainDrainExperience(e, mp * B.bound.expShareRate + res.units);

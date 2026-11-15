@@ -156,7 +156,7 @@ export const wave10Methods = {
     switch (s.kind) {
       case 'leash': return Boolean(this.leash && this.leash.until > turn);
       case 'wager': return Boolean(e.wager);
-      case 'steal': return run.hero?.stolenBy != null || d > 1;
+      case 'steal': return run.hero?.stolenBy != null || d > (s.range ?? 1) + (this.awakenOf?.(e, 'fence_whimCat') ? this.B.awaken.catStealRange : 0);   // くわえ取り（目覚めた猫は、さらに遠くから）
       case 'overtime': return !this.exp.units.some((u) => u !== e && u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && chebyshev(u.tx, u.ty, e.tx, e.ty) <= s.range);
       case 'pointSeal': return Boolean(this.pointSeal && this.pointSeal.until > turn) || d > 1;
       case 'foxTrick': return this.hazards().some((h) => h.kind === 'fakeStairs' && h.owner === e.id);
@@ -507,7 +507,7 @@ export const wave10Methods = {
       this.handleEvents(this.conditions.addStatus('flustered', 2), enemy, null);
       const cond = SKILL_DEFS[def.normalSkill]?.cond;
       if (cond) this.handleEvents(this.conditions.gain(cond.id, 1, { floorKey: this.floorKey() }), enemy, null);
-      this.gimmickDrain(enemy, this.B.wave10.steal.pressMpRate * (this.awakenOf?.(enemy, 'catAttach') ? this.B.awaken.catPressMp : 1), 'bust', 'やわらか押しつけ');   // 目覚めた力：なつき猫の甘え
+      this.gimmickDrain(enemy, this.B.wave10.steal.pressMpRate * (this.awakenOf?.(enemy, 'catAttach') ? this.B.awaken.catPressMp : 1) * (this.awakenOf?.(enemy, 'fence_whimCat') ? this.B.awaken.catFencePressMul : 1), 'bust', 'やわらか押しつけ');   // 目覚めた力：なつき猫の甘え
       this.w10Log(`${enemy.name}に、胸を押しつけられて取り返せなかった`);
     }
   },
@@ -739,10 +739,10 @@ export const wave10Methods = {
     if ((e.commanding ?? -1) > turn) { e.setDir?.(hero.tx - e.tx, hero.ty - e.ty); return true; }
     // 気まぐれ猫：武器を持っている間は逃げる（追い詰められると、押しつけてくる）
     if (def?.thief && this.save.currentRun.hero?.stolenBy === e.id) {
+      if (this.whimRests?.(e)) return true;   // 武器をくわえたまま、ひと休み（2 ターンに 1 回しか動かない）
       if (d <= 1 && Math.random() < 0.5) return false;
       if (d <= this.B.wave10.steal.fleeRange) {
-        const steps = this.awakenOf?.(e, 'fence_whimCat') ? this.B.awaken.catFleeSteps : 1;   // 目覚めた力：気まぐれの本性
-        for (let i = 0; i < steps; i++) if (!this.exp.fleeStep(e, [hero])) break;
+        this.exp.fleeStep(e, [hero]);
         return true;
       }
       return true;

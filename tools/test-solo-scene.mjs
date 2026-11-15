@@ -29,6 +29,7 @@ function setup(race = 'pinkSuccubus', { partner = null } = {}) {
   };
   const save = createDefaultSave();
   Object.assign(save.currentRun.hero, { level: 1000, hpLevel: 1000 });
+  save.currentRun.expDensity = 999;   // 濃さは十分（経験値の味の好みで焦らされない。好みの焦らしは test-afterglow-decoy.mjs）
   const combat = new Combat(B, save, exp);
   const logs = [];
   combat.on('log', (kind, p) => logs.push({ kind, p }));

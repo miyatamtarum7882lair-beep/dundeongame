@@ -54,14 +54,14 @@ export const WAVE5_SKILL_DEFS = {
   // ---- ふわとろ女子大生（胸）----
   fuwaTouch: { category: 'attack', attr: 'bust', fx: 'embrace', se: 'bustRub',
     cond: { id: 'techSwamp', gain: 0.6 }, evolve: { type: 'repeated_use', need: 15 } },
-  techniqueHold: { category: 'bind', attr: 'bust', fx: 'embrace', se: 'pafuDrain', bindExpMul: 1.4, evolve: { type: 'finish', need: 1 } },
+  techniqueHold: { category: 'bind', attr: 'bust', fx: 'embrace', se: 'pafuDrain', bindExpMul: 1.8, evolve: { type: 'finish', need: 1 } },
   tryMeOffer: { category: 'special', attr: 'bust', fx: 'pose', se: 'whisperPosho', motion: 'skill_sexyPose',
     resist: 'dodge', gentle: true, cond: { id: 'techSwamp', gain: 2 }, acceptStatus: { id: 'tempted', turns: 3 },
     evolve: { type: 'choice_count', need: 3 } },
   cleavagePress: { category: 'special', attr: 'bust', fx: 'embrace', se: 'muchiPress', motion: 'skill_sexyPose', windupSe: 'whisperPosho',
-    cond: { id: 'techSwamp', gain: 1.2 }, status: { id: 'pinned', turns: 1, chance: 0.6 }, evolve: { type: 'debuff_max', need: 1 } },
+    cond: { id: 'techSwamp', gain: 1.6 }, status: { id: 'pinned', turns: 1, chance: 0.8 }, evolve: { type: 'debuff_max', need: 1 } },
   techPafu: { category: 'special', attr: 'bust', fx: 'embrace', se: 'pafuBounce', motion: 'skill_sexyPose', windupSe: 'whisperPosho',
-    cond: { id: 'techSwamp', gain: 1.5 }, evolve: { type: 'exp_absorbed', need: 200 } },
+    cond: { id: 'techSwamp', gain: 2 }, status: { id: 'limp', turns: 2, chance: 0.6 }, evolve: { type: 'exp_absorbed', need: 200 } },
   meltDownPafu: { category: 'special', attr: 'bust', fx: 'embrace', se: 'pafuDrain', motion: 'skill_sexyPose', windupSe: 'whisperPosho',
     cond: { id: 'techSwamp', gain: 3 }, status: { id: 'limp', turns: 2, chance: 1 }, advancedFrom: 'techniqueHold' }
 };

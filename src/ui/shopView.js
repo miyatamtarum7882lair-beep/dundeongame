@@ -175,7 +175,7 @@ export function openShop({ save, B, eco, loadPortrait, playSe, onClose, fake = n
       });
       p.stolenItems.forEach((st, i) => {
         const it = ITEMS[st.id];
-        row(it.name, `${ENEMIES_BY_ID[st.raceId]?.name ?? ''}に盗まれた物。どこかで手に入れてきたみたい`, cost(eco.price(it.price * B.merchant.buyBackMul)),
+        row(it.name, `${ENEMIES_BY_ID[st.raceId]?.name ?? ''}に盗まれた物。どこかで手に入れてきたみたい`, cost(eco.price(it.price * B.merchant.buyBackMul * (st.priceMul ?? 1))),
           button('買い戻す', () => afterPay(eco.buyBack(i), 'あの子たちから取り返しておきました。どうぞ、お持ちください♪'), { primary: true }));
       });
     }

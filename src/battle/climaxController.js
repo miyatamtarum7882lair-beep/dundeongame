@@ -58,7 +58,9 @@ export class ClimaxController {
     onDefeat,
     getBinderCount = () => 1,
     hpLossFor = null,   // 絶頂で減る HP を決める（無ければ startHpLossRate）
+    getFall = null,     // 堕ち度（深いほど、余韻が短い）
   }) {
+    this.getFall = getFall;
     this.getCount = getCount;
     this.setCount = setCount;
     this.emit = emit;
@@ -214,7 +216,7 @@ export class ClimaxController {
         second: this.secondsDone,
         progress,
         binderCount,
-        drainMult: climaxDrainMult(progress, binderCount),
+        drainMult: climaxDrainMult(progress, binderCount) * (this.chainMul ?? 1),   // 連続絶頂ボーナス
         remainingSec: this.duration - this.secondsDone,
       });
       if (this.phase !== 'climax') return; // onSecond 内で abort された
@@ -227,7 +229,9 @@ export class ClimaxController {
     const before = this.getCount();
     const mul = this.afterglowMul ?? 1;
     this.afterglowMul = 1;
-    const turns = mul === 1 ? afterglowTurnsFor(before) : Math.max(1, Math.round(afterglowTurnsFor(before) * mul));   // 暴発：余韻は少なめ
+    const fall = this.getFall?.() ?? 0;   // 堕ち度：深いほど、余韻が短い
+    const base = Math.max(B.climax.afterglowFallMin, afterglowTurnsFor(before) - B.climax.afterglowPerFall * fall);
+    const turns = mul === 1 ? base : Math.max(1, Math.round(base * mul));   // 暴発：余韻は少なめ
     this.phase = 'none';
     this.setCount(before + 1);
     this.afterglowLeft = turns;

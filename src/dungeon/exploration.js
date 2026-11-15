@@ -2073,7 +2073,11 @@ export class Exploration extends Emitter {
         if (st.down <= 0) this.finishAdventurer(a);
         continue;
       }
-      if (st.binders.length) { st.danger = true; st.safe = 0; continue; }   // 捕まっている：もがくだけ
+      if (st.binders.length) {   // 捕まっている：もがくだけ（吸っている子を叩くと放す）
+        if (!st.danger) c.emit('log', 'advDanger', { name: a.name, range: R.rescue.rescueRange, turns: R.rescue.safeTurns });
+        st.danger = true; st.safe = 0; st.threatNear = true;
+        continue;
+      }
       if (st.stun > 0) {
         st.stun -= 1;
         continue;
@@ -2095,8 +2099,16 @@ export class Exploration extends Emitter {
       const threats = this.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && chebyshev(u.tx, u.ty, a.tx, a.ty) <= R.threatRange);
       const near = threats.filter((u) => chebyshev(u.tx, u.ty, a.tx, a.ty) === 1 && canStep(this.walk, a.tx, a.ty, u.tx - a.tx, u.ty - a.ty));
       const brave = st.def.brave ?? 0.2;
-      if (threats.length) { st.danger = true; st.safe = 0; }
-      else if (st.danger && chebyshev(a.tx, a.ty, hero.tx, hero.ty) <= R.rescue.rescueRange && !this.combat.bound && !this.combat.defeated) {
+      // 助ける条件：冒険者のまわり clearRange マスに女の子がいない・主人公のそば（rescueRange）。足元の表示（ui/adventurerLabels.js）にも使う
+      const close = threats.filter((u) => chebyshev(u.tx, u.ty, a.tx, a.ty) <= R.rescue.clearRange);
+      st.threatNear = close.length > 0;
+      st.heroNear = chebyshev(a.tx, a.ty, hero.tx, hero.ty) <= R.rescue.rescueRange;
+      if (threats.length && !st.danger) {
+        st.danger = true;
+        c.emit('log', 'advDanger', { name: a.name, range: R.rescue.rescueRange, turns: R.rescue.safeTurns });
+      }
+      if (close.length) { st.danger = true; st.safe = 0; }
+      else if (st.danger && st.heroNear && !this.combat.bound && !this.combat.defeated) {
         // 女の子に迫られたあと、主人公のそばで落ち着いた：助かった。お礼をして、地上へ帰っていく
         st.safe = (st.safe ?? 0) + 1;
         if (st.safe >= R.rescue.safeTurns) {
@@ -2332,6 +2344,7 @@ export class Exploration extends Emitter {
       return;
     }
     if (!boundPhase && this.combat.fenceAct?.(e)) return;   // 盗品の闇取引：盗品を持って、行商ちゃんのところへ
+    if (!boundPhase && this.combat.reworkAct?.(e)) return;   // リワーク：気まぐれ猫の飛びつき
     if (!boundPhase) this.combat.synergyAct?.(e);   // 相乗効果：追い込み
     if (!boundPhase && this.combat.w10Act?.(e)) return;   // 強敵・第6弾：交互に動く・指揮・武器を持って逃げる・しつこく詰める
     this.combat.fallenAbilityTurn(e);   // 堕ちた子の能力（堕天の祝福）

@@ -344,7 +344,8 @@ export const bindMethods = {
     bound.idleSec += 1;
     if (tickPressure(this, bound)) this.refreshBoundRequirement();
     // 拘束中、動けないうちにポーチを漁られる
-    if (Math.random() < this.B.itemSnatch.bindChancePerSec) {
+    const oteteK = bound.binders?.some((b) => this.awakenOf?.(b.unit, 'fence_amaamaOtete')) ? this.B.awaken.oteteBindSnatchMul : 1;   // 七つの海の手癖：何度も漁る
+    if (Math.random() < this.B.itemSnatch.bindChancePerSec * oteteK) {
       const binder = bound.binders?.[Math.floor(Math.random() * bound.binders.length)]?.unit;
       if (binder) this.eco.snatchAndUse(binder);
     }

@@ -117,7 +117,8 @@ export function onLand(c, pl) {
     c.fx({ type: 'callout', delay: 0.3, x: hb.x, y: hy - 50, text: `視線ロック ${'●'.repeat(run.gazeLock)}${'○'.repeat(Math.max(0, T.gazeMax - run.gazeLock))}`, color: th.main, size: 18 });
     if (run.gazeLock >= T.gazeMax) {
       run.gazeLock = 0;
-      c.handleEvents(c.conditions.addStatus('pinned', 1), e, pl.skillId);
+      c.handleEvents(c.conditions.addStatus('pinned', B.rework?.curvy?.pinTurns ?? 1), e, pl.skillId);
+      c.later(0.9, () => c.curvyLunge?.(e));   // 動けない隙に、隣へ寄ってヒップアタック
       c.fx({ type: 'wash', color: th.main, alpha: 0.35, mode: 'full', life: 1.2 });
       c.fx({ type: 'callout', delay: 0.5, x: hb.x, y: hy - 80, text: '目が離せない……動けない！', color: th.main, size: 28, wobble: 0.08 });
       c.emit('log', 'gazeLockMax', { name: e.name });
@@ -142,7 +143,7 @@ export function onLand(c, pl) {
   // 自分から差し出す
   if (flags.accepted && def.giveMp) {
     const hs = c.hs;
-    const give = Math.min(c.mpRoom(), Math.round(c.B.battle.mpDrainBase * def.giveMp));
+    const give = Math.min(c.mpRoom(), c.afterglowCut(Math.round(c.B.battle.mpDrainBase * def.giveMp)));
     if (give > 0) {
       hs.mp -= give;
       c.fx({ type: 'damage', delay: 0.3, x: hb.x, y: hy - 44, text: `MP -${give}`, style: 'mp', big: true });
@@ -246,7 +247,7 @@ export function thiefSteal(c, e, mul = 1) {
 /** 倒した：盗まれていた分を、多めに取り返す */
 export function thiefReturn(c, e) {
   if (!(e.loot > 0)) return 0;
-  const n = Math.round(e.loot * c.B.traits.thief.returnMul);
+  const n = Math.round(e.loot * c.B.traits.thief.returnMul * (c.awakenOf?.(e, 'fence_mercenary') ? c.B.awaken.mercReturnMul : 1));   // 根こそぎの盗賊：半分しか戻らない
   e.loot = 0;
   c.p.rp = (c.p.rp ?? 0) + n;
   const b = c.body(e);

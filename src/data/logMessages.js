@@ -396,6 +396,10 @@ export const LOG_KINDS = {
     text: '濃くなった経験値を、搾り出された……（濃さ {from} → {to}）'
   },
   // ---- 冒険者（味方の NPC）----
+  advDanger: {
+    mark: '!', color: 'cyan', importance: 'major', se: null,
+    text: '{name}が女の子に狙われている！ 助けるには：まわりの女の子を追い払い、{name}のそば（{range} マス以内）で {turns} ターン過ごす（捕まったら、吸っている子を叩くと放す）'
+  },
   advMet: {
     mark: '◇', color: 'white', importance: 'minor', se: null,
     text: '冒険者の{name}が居合わせている（女の子には無力。捕まると吸われてしまう）'

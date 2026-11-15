@@ -12,6 +12,7 @@ import { climaxDurationSec } from '../src/battle/climaxController.js';
 function setup() {
   const save = createDefaultSave();
   Object.assign(save.currentRun.hero, { level: 1000, hpLevel: 1000, mp: 800, maxMp: 800 });
+  save.currentRun.expDensity = 999;   // 濃さは十分（経験値の味の好みで焦らされない。好みの焦らしは test-afterglow-decoy.mjs）
   const exp = new Exploration(B, save);
   exp.arena = { enemies: [] };
   exp.startFloor(1);
