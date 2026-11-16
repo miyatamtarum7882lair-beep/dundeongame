@@ -604,6 +604,28 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.equal(p.debuffs.loseHabit.byRace.kitten, undefined);
   assert.deepEqual(p.codex.entries, {});
 }
+// デバッグ：チャームポイントの位置以外の敵情報を、すべて初期化
+{
+  const { resetEnemyData } = await import('../src/core/resetEnemyData.js');
+  const save = createDefaultSave();
+  const p = save.persistent;
+  Object.assign(p, { enemyLevels: { kitten: 5 }, awakened: { sig_kitten: true }, feats: { sig_kitten: 2 }, events: { catAttach: { n: 1 } }, spawnSeen: { kitten: 9 }, lured: { kitten: { finisher: 3 } }, stolenItems: [{ id: 'manaVial', raceId: 'thiefGirl' }], characterProfiles: { kitten: { cx: 0.4 } } });
+  p.debuffs.loseHabit.byRace.kitten = 3;
+  p.debuffs.duoMarks = { a: 2 };
+  p.codex.entries.kitten = { seen: true };
+  p.charmPoints.kitten = [{ attr: 'mouth', cx: 0.5, cy: 0.2, zoom: 2 }];
+  p.rp = 120;
+  const done = resetEnemyData(p, { everything: true });
+  for (const k of ['enemyLevels', 'awakened', 'feats', 'events', 'spawnSeen', 'lured']) assert.deepEqual(p[k], {}, k + ' を消した');
+  assert.deepEqual(p.stolenItems, []);
+  assert.deepEqual(p.debuffs.duoMarks, {});
+  assert.equal(p.debuffs.loseHabit.byRace.kitten, undefined);
+  assert.deepEqual(p.codex.entries, {});
+  assert.deepEqual(p.charmPoints.kitten, [{ attr: 'mouth', cx: 0.5, cy: 0.2, zoom: 2 }], 'チャームポイントの位置は残す');
+  assert.ok(p.characterProfiles.kitten, '一枚絵の見せ方は残す');
+  assert.equal(p.rp, 120, '主人公の進み具合は残す');
+  assert.ok(done.includes('目覚めた力'));
+}
 
 // ドレインは主人公のレベル・最大MPを見ない
 {

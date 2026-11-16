@@ -2,6 +2,8 @@
 // ステージ（拠点から選んで入る冒険の舞台）。名前・説明・解放条件・見た目。数値は balance.js の stages。
 //   ステージごとに、地形の作り（generate.js の layout）・視界・敵の強さ・特別な地面（草むら・花畑）が変わる
 //   planned: まだ作っていないステージ（拠点では「準備中」と出す）
+import { ENEMIES_BY_ID } from './enemies.js';
+
 export const STAGES = [
   {
     id: 'dungeon', no: 1, name: '桃色の地下迷宮', short: 'ダンジョン',
@@ -61,6 +63,28 @@ export function stageDungeon(B, id) {
  *   1. デバッグの「ステージごとの出現頻度」（debugSettings.stageSpawnWeights[stageId]）があれば、それ
  *   2. なければ、共通の出現頻度（debugSettings.enemySpawnWeights）× ステージのよく出る子（balance.stages[id].spawnBias）
  */
+/**
+ * 満遍なく出す倍率（balance.dungeon.spawnBalance）：これまでに出会った回数が、同じ格（ふつうの子／強敵）の平均より少ないほど大きい
+ *   seen：persistent.spawnSeen（種族 → 出会った回数）
+ */
+export function spawnBalanceMuls(persistent, B, ids) {
+  const S = B.dungeon.spawnBalance;
+  const out = {};
+  if (!S?.enabled) return out;
+  const seen = persistent?.spawnSeen ?? {};
+  const strongOf = (sp) => Boolean(ENEMIES_BY_ID[sp]?.strong);
+  for (const cls of [true, false]) {
+    const list = ids.filter((sp) => strongOf(sp) === cls);
+    if (!list.length) continue;
+    const mean = list.reduce((a, sp) => a + (seen[sp] ?? 0), 0) / list.length;
+    for (const sp of list) {
+      const m = Math.pow((mean + S.k) / ((seen[sp] ?? 0) + S.k), S.power);
+      out[sp] = Math.min(S.max, Math.max(S.min, m));
+    }
+  }
+  return out;
+}
+
 export function spawnWeightsFor(persistent, B, stageId) {
   const d = persistent?.debugSettings ?? {};
   const base = d.enemySpawnWeights ?? {};
@@ -68,6 +92,7 @@ export function spawnWeightsFor(persistent, B, stageId) {
   const bias = B.stages?.[stageId]?.spawnBias;
   const favored = new Set(bias ? [...(bias.species ?? []), ...(bias.groups ?? []).flatMap((g) => bias.groupMembers?.[g] ?? [])] : []);
   const out = {};
+  const balance = spawnBalanceMuls(persistent, B, B.dungeon.enemySpecies.filter((sp) => (st[sp] ?? base[sp] ?? 1) > 0));   // 満遍なく
   for (const sp of B.dungeon.enemySpecies) {
     if (st[sp] != null) {
       out[sp] = st[sp];
@@ -80,6 +105,7 @@ export function spawnWeightsFor(persistent, B, stageId) {
     if (mem) w *= 1 + mem * (persistent?.debuffs?.loseHabit?.byRace?.[sp] ?? 0);
     // イベントの途中の子は、よく出てくる（見習いサキュバス：見逃すほど、また会いに来る）
     w *= eventSpawnMul(persistent, B, sp);
+    w *= balance[sp] ?? 1;   // 出会いの少ない子ほど、出やすい
     out[sp] = w;
   }
   return out;

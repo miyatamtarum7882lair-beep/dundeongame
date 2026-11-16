@@ -48,7 +48,15 @@ const finish = (c) => { for (let i = 0; i < 400 && c.director.busy(); i++) c.dir
   t.c.startBound(e, 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
   hs.mp = 0;
   t.c.climax.tryStart({ bound: true, mp: 0 });
-  assert.equal(hs.hp, 0, '堕ち度 5 の絶頂で、ちょうど HP 0');
+  assert.ok(hs.hp >= 1 && !t.c.defeated, '堕ち度 5 で絶頂しても、負けにはならない（HP は 1 より下がらない）');
+  // あきらめて身を任せたときの絶頂だけは、ちょうど HP 0
+  t.c.climax.reset();
+  t.c.bound = null;
+  t.c.startBound(e, 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  t.c.bound.giveUp = true;
+  hs.mp = 0;
+  t.c.climax.tryStart({ bound: true, mp: 0 });
+  assert.equal(hs.hp, 0, 'あきらめたときの絶頂で、ちょうど HP 0');
 }
 {
   // 堕ち度が深いほど、吸われる経験値も上限も大きい
@@ -71,7 +79,9 @@ const finish = (c) => { for (let i = 0; i < 400 && c.director.busy(); i++) c.dir
   e.bondPower = 50;   // 見積もりより、はるかに強い
   withRandom(0.99, () => t.c.useSkill(e, 'pafupafu', { choiceResolved: true }));
   finish(t.c);
-  assert.ok(hs.mp > t.c.finishLine('pafupafu'), `MP がとどめの線より上に残る（${hs.mp}）`);
+  assert.ok(hs.mp > hs.maxMp * B.expDensity.edgeKeepRate, `MP が最大の 1 割より上に残る（${hs.mp}）`);   // 焦らしは、果てる寸前まで吸って止める（とどめの線では止めない）
+  assert.ok(hs.mp < t.c.finishLine('pafupafu') + 2, `とどめの線よりも下まで、ぎりぎりまで焦らされる（${hs.mp}）`);
+  assert.ok((t.save.currentRun.expDensity ?? 0) > 0, '焦らされて、経験値が濃くなった');
   assert.ok(!t.c.solo && !t.c.bound && !t.c.climax.isClimax(), '果てない');
   assert.ok(hs.mp < 400, `焦らされて、吸われてはいる（${hs.mp}）`);
   // 焦らしでない（果てる予告）なら、そのまま果てることがある

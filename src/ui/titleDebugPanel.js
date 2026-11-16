@@ -201,7 +201,7 @@ export function openTitleDebugPanel({ save, B, onClose }) {
   syncLose();
 
   const frequency = section(panel, '敵ごとの出現頻度');
-  const description = make('p', '出現率はここの設定だけで決まります（階・格・群れなどは関係しません）。未調整の敵はみな100%、0%で出なくなります。ステージを選ぶと、そのステージだけの頻度を調整できます（共通の設定より優先。繁華街は、ギャル・バニー・サキュバスが最初から多め）。');
+  const description = make('p', '出現率の基本はここの設定です。そこへ「満遍なく」の補正（これまで出会った回数が少ない子ほど出やすい）と、同じ階に同じ子が続きにくい補正がかかります。未調整の敵はみな100%、0%で出なくなります。ステージを選ぶと、そのステージだけの頻度を調整できます（共通の設定より優先。繁華街は、ギャル・バニー・サキュバスが最初から多め）。');
   Object.assign(description.style, { margin: '0 0 6px', color: '#cbbbd0', fontSize: '13px' });
   frequency.append(description);
   // 調整するステージ：'all' は全ステージ共通（enemySpawnWeights）、ほかはそのステージだけ（stageSpawnWeights[id]）
@@ -367,7 +367,48 @@ export function openTitleDebugPanel({ save, B, onClose }) {
     resetBtn.style.opacity = '0.45';
     result.textContent = `初期化しました：${done.join('・')}`;
   });
-  danger.append(resetBtn, result);
+  // チャームポイントの位置以外を、すべて初期化（目覚めた力・イベント・出会った回数なども）
+  const wipeEnemyBtn = make('button', 'チャームポイントの位置以外の敵情報を、すべて初期化する');
+  wipeEnemyBtn.type = 'button';
+  wipeEnemyBtn.disabled = true;
+  Object.assign(wipeEnemyBtn.style, {
+    marginTop: '10px', marginLeft: '0', padding: '9px 14px', cursor: 'pointer', color: '#fff', borderRadius: '7px', display: 'block',
+    border: '1px solid #ff7a8f', background: '#5a1424', font: `600 14px ${B.ui.fontFamily}`, opacity: '0.45'
+  });
+  const wipeEnemyNote = make('p', '上の初期化に加えて、主人公側の負け癖・蓄積デバフ、図鑑、目覚めた力と目覚めの進み具合、イベント、出会った回数、自分から食らいに行った回数、技で果てた記録、盗まれた物なども消します。チャームポイントの位置（と一枚絵の見せ方）は残ります。');
+  Object.assign(wipeEnemyNote.style, { margin: '6px 0 0', fontSize: '12px', color: '#e8c5cc', lineHeight: '1.6' });
+  let wipeEnemyArmedUntil = 0;
+  let wipeEnemyTimer = 0;
+  const wipeEnemyDisarm = () => {
+    wipeEnemyArmedUntil = 0;
+    wipeEnemyBtn.textContent = 'チャームポイントの位置以外の敵情報を、すべて初期化する';
+    wipeEnemyBtn.style.background = '#5a1424';
+  };
+  understand.addEventListener('change', () => {
+    wipeEnemyBtn.disabled = !understand.checked;
+    wipeEnemyBtn.style.opacity = understand.checked ? '1' : '0.45';
+    wipeEnemyDisarm();
+  });
+  wipeEnemyBtn.addEventListener('click', () => {
+    if (!understand.checked) return;
+    const now = performance.now();
+    if (now > wipeEnemyArmedUntil) {
+      wipeEnemyArmedUntil = now + 4000;
+      wipeEnemyBtn.textContent = 'もう一度押すと、すべて初期化します（4秒以内）';
+      wipeEnemyBtn.style.background = '#a01c3a';
+      window.clearTimeout(wipeEnemyTimer);
+      wipeEnemyTimer = window.setTimeout(wipeEnemyDisarm, 4000);
+      return;
+    }
+    window.clearTimeout(wipeEnemyTimer);
+    const done = resetEnemyData(save.persistent, { everything: true });
+    saveNow(save);   // すぐに保存（チャームポイントの位置は残っている）
+    wipeEnemyDisarm();
+    understand.checked = false;
+    for (const b of [resetBtn, wipeEnemyBtn]) { b.disabled = true; b.style.opacity = '0.45'; }
+    result.textContent = `初期化しました（チャームポイントの位置は残しています）：${done.join('・')}`;
+  });
+  danger.append(resetBtn, wipeEnemyBtn, wipeEnemyNote, result);
   panel.append(danger);
 
   // ---- 危険な操作：すべてのデータの初期化（敵も勇者も、はじめから）----

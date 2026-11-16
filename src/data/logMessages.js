@@ -536,6 +536,7 @@ export const LOG_KINDS = {
   sigFeat: { mark: '♥', color: 'pink', importance: 'major', se: null, text: '{name}が目覚めに近づいた（{n} / {need}）。目覚めると「{power}」' },
   sigCharm: { mark: '♥', color: 'pink', importance: 'minor', se: null, text: '{name}のチャームポイント：{label}' },
   sigPresent: { mark: '♥', color: 'pink', importance: 'major', se: null, text: '{name}が{part}を見せつけてくる（{turns}ターン。叩くと触れてしまう）' },
+  edgeSkillHeld: { mark: '♡', color: 'orange', importance: 'minor', se: null, text: '{name}の「{skill}」で焦らされた。いかせてもらえない……（濃さ +{density}）' },
   sigEdgeRelease: { mark: '♥', color: 'pink', importance: 'major', se: null, text: '{name}の焦らしが、一気に解放された' },
   // 強敵の仕掛け（battle/combatGimmick.js）
   gimmickSet: { mark: '!', color: 'pink', importance: 'major', se: null, text: '{name}の「{skill}」！' },

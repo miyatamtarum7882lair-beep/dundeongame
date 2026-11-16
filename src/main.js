@@ -486,7 +486,7 @@ bgm.setMood(crest.state.mood);
 function refreshCorruption() {
   if (crest.refresh()) {
     floatLog.pushKind('corruptionUp', { name: CORRUPTION.names[crest.state.level] });
-    if (crest.state.level >= CORRUPTION.max) floatLog.push({ text: '堕ちきった……次に絶頂したら、もう果ててしまう（HP 0）', color: 'pink', mark: '♥', importance: 'major' });
+    if (crest.state.level >= CORRUPTION.max) floatLog.push({ text: '堕ちきった……吸われる量も、絶頂で減る HP も、いちばん多い', color: 'pink', mark: '♥', importance: 'major' });
     audio.playSE('conditionPermanent');
   }
   bgm.setMood(crest.state.mood);

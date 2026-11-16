@@ -168,6 +168,8 @@ export class Exploration extends Emitter {
       // この冒険で出た種族を覚えておく（次の階で出にくくする）
       run.speciesUsed ??= {};
       for (const s of gen.enemySpawns) run.speciesUsed[s.species] = (run.speciesUsed[s.species] ?? 0) + 1;
+      // 出会った回数（永続）：満遍なく出すため（data/stages.js の spawnBalanceMuls）。双子の相方・分身は数えない
+      for (const u of this.units) if (u.kind === 'enemy' && u.decoyOf == null && !u.pairSpawned) this.countSpawnSeen(u.speciesId);
     }
     if (!arena) {
       this.spawnMerchant(gen, Boolean(variant?.merchant));   // 大娼館の売店の階・ロビーには、必ず
@@ -427,15 +429,26 @@ export class Exploration extends Emitter {
     return this.units.filter((u) => u.kind === 'enemy').length;
   }
 
+  /** 出会った回数を数える（永続。練習・お試しでは数えない） */
+  countSpawnSeen(sp) {
+    if (!sp || this.arena || this.save.sandboxBackup) return;
+    const p = this.save.persistent;
+    p.spawnSeen ??= {};
+    p.spawnSeen[sp] = (p.spawnSeen[sp] ?? 0) + 1;
+  }
+
   randomSpecies() {
     const run = this.save.currentRun;
     // 援軍も、設定の出現率（ステージのよく出る子・デバッグのステージごとの頻度を含む）だけで選ぶ
     const picker = speciesPicker(run.floor, this.B, spawnWeightsFor(this.save.persistent, this.B, run.stageId));
-    let sp = picker.pick(Math.random);
+    const here = {};
+    for (const u of this.units ?? []) if (u.kind === 'enemy' && u.hp > 0) here[u.speciesId] = (here[u.speciesId] ?? 0) + 1;
+    let sp = picker.pickVaried(Math.random, here);   // いま階にいる種族は、出にくい
     // 強敵は、浅い階・もう強敵がいる階には、援軍で来ない（選び直す。強敵しか出ない設定なら、そのまま）
     const S = this.strongCfg();
     const strongHere = (this.units ?? []).filter((u) => u.kind === 'enemy' && u.decoyOf == null && ENEMIES_BY_ID[u.speciesId]?.strong).length >= S.maxPerFloor;
     for (let i = 0; i < 12 && ENEMIES_BY_ID[sp]?.strong && ((run.floor ?? 1) < S.minFloor || strongHere); i++) sp = picker.pick(Math.random);
+    this.countSpawnSeen(sp);   // 援軍も、出会った回数に数える
     return sp;
   }
 
@@ -461,13 +474,16 @@ export class Exploration extends Emitter {
     }
     // 必ず出る強敵（鏡の迷宮の、結界を張る子）：まだいなければ、ひとりを入れ替える
     const want = (S.guarantee ?? []).filter((id) => ENEMIES_BY_ID[id] && (weights[id] ?? 1) > 0);
-    if (want.length && floor >= S.minFloor && !spawns.some((s) => want.includes(s.species))) {
+    if (want.length && floor >= S.minFloor && !spawns.some((s) => want.includes(s.species)) && (this.brothelVariant?.vip || Math.random() < (S.guaranteeChance ?? 1))) {   // 貴賓室は、指名ナンバーワンのために必ず
       // 強敵がまだ上限に届いていなければ、ふつうの子と入れ替える。届いていれば、強敵どうしで入れ替える
       const free = (s) => !s.comboId && !s.role;
       const slot = n < S.maxPerFloor
         ? [...spawns].reverse().find((s) => free(s) && !ENEMIES_BY_ID[s.species]?.strong)
         : [...spawns].reverse().find((s) => free(s) && ENEMIES_BY_ID[s.species]?.strong);
-      const pick = want[Math.floor(Math.random() * want.length)];
+      // その中でも、出会いの少ない子ほど選ばれやすい（満遍なく）
+      const tot = want.reduce((x, id) => x + (weights[id] ?? 1), 0);
+      let roll = Math.random() * tot;
+      const pick = want.find((id) => (roll -= (weights[id] ?? 1)) < 0) ?? want[want.length - 1];
       if (slot) slot.species = pick;
       else if (spawns.length && n < S.maxPerFloor) spawns.push({ x: spawns.at(-1).x, y: spawns.at(-1).y, species: pick, extra: true });   // 入れ替えられる子がいない階（道場など）は、ひとり増やす
     }

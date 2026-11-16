@@ -136,11 +136,11 @@ export const climaxMethods = {
     this.climax.tryStart({ bound: true, mp: this.hs.mp });
   },
 
-  /** 絶頂で減る HP：堕ち度の段で決まる。堕ち度 5 なら、ちょうど 0（敗北）。それより前は 1 より下がらない */
+  /** 絶頂で減る HP：堕ち度の段で決まる。どの段でも 1 より下がらない（あきらめて身を任せたときだけ、ちょうど 0 = 敗北） */
   fallClimaxHpLoss() {
     const { B, hs } = this;
     const L = fallLevelOf(this.p);
-    if (L >= CORRUPTION.max) return hs.hp;   // 堕ちきった：ちょうど HP 0
+    if (this.bound?.giveUp) return hs.hp;   // あきらめた：ちょうど HP 0
     let n = Math.round(hs.maxHp * (B.fall.climaxHp?.[L] ?? B.climax.startHpLossRate));
     if (hasBlessing(this.p, 'meltSkin')) n = Math.round(n * B.fall.meltHpMul);   // とろけ肌
     n = Math.round(n * relicEff(this.save).climaxHpMul);   // 呪い「甘い足枷」

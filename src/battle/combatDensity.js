@@ -53,18 +53,19 @@ export const densityMethods = {
    * 技を1段受けた。MP が少なければ、経験値が濃くなる
    * @returns {number} 濃くなった量
    */
-  densityOnHit(skillId, def, hitCount, mpBefore, unit = null, { finisher = false } = {}) {
+  densityOnHit(skillId, def, hitCount, mpBefore, unit = null, { finisher = false, edge = false } = {}) {
     const { hs } = this;
     const D = this.B.expDensity;
     const r = mpBefore / Math.max(1, hs.maxMp);
     const sp = this.densitySpecialist(unit);   // 濃くする専門の子は、MP がいくつでも濃くする
-    const mpAt = Math.max(sp?.mpAt ?? D.mpAt, finisher ? (D.finisherMpAt ?? D.mpAt) : 0);   // 必殺技は、MP が多くても濃くする
+    const mpAt = edge ? 1 : Math.max(sp?.mpAt ?? D.mpAt, finisher ? (D.finisherMpAt ?? D.mpAt) : 0);   // 必殺技・焦らしの技は、MP が多くても濃くする
     if (r > mpAt) return 0;
     const low = (1 + (D.lowMpBonus ?? 0) * (1 - r / Math.max(0.01, mpAt))) * (sp?.hitMul ?? 1);
     const skill = unit ? edgeMasteryMul(edgeLevelOf(this.p, unit.speciesId), this.B).hitDensity : 1;   // 焦らしの上手な子ほど、よく濃くする
     const fin = finisher ? (D.finisherMul ?? 1) : 1;
-    const gain = (D.hitGain * this.densifyMulOf(skillId, def) * low * skill * fin) / Math.max(1, hitCount);
-    return this.addDensity(gain);
+    const ed = edge ? (D.edgeHitMul ?? 1) : 1;   // 焦らしの技：しっかり濃くなる
+    const gain = (D.hitGain * this.densifyMulOf(skillId, def) * low * skill * fin * ed) / Math.max(1, hitCount);
+    return this.addDensity(gain, { full: edge });
   },
 
   /** 濃くする専門の子なら、その数値（balance.expDensity.specialists） */
@@ -84,11 +85,11 @@ export const densityMethods = {
     return this.addDensity(gain);
   },
 
-  addDensity(gain) {
+  addDensity(gain, { full = false } = {}) {
     if (!(gain > 0)) return 0;
     gain *= densityGainMul(this.save, this.B);   // 技能「冷静な頭」
     const D = this.B.expDensity;
-    if (this.hs.mp / Math.max(1, this.hs.maxMp) >= (D.highMpAt ?? 2)) gain *= D.highMpMul ?? 1;   // MP が半分以上なら、ほとんど濃くならない
+    if (!full && this.hs.mp / Math.max(1, this.hs.maxMp) >= (D.highMpAt ?? 2)) gain *= D.highMpMul ?? 1;   // MP が半分以上なら、ほとんど濃くならない（焦らしの技は別）
     const run = this.save.currentRun;
     const before = run.expDensity ?? 0;
     run.expDensity = before + gain;

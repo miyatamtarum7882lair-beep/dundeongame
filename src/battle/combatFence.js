@@ -163,6 +163,10 @@ export const fenceMethods = {
     this.emit('se', { id: 'missWhoosh', tx: e.tx, ty: e.ty });
     e.moveTo(cell.x, cell.y);
     e.fromX = cell.x; e.fromY = cell.y;
+    // 煙玉で消えた先では、向かう先（行商ちゃん。いなければ、主人公から離れる向き）を向く
+    const m = this.exp.merchant;
+    if (m && this.exp.units.includes(m)) e.setDir?.(m.tx - e.tx, m.ty - e.ty);
+    else e.setDir?.(e.tx - this.exp.hero.tx, e.ty - this.exp.hero.ty);
     this.exp.refresh?.();
     return true;
   },
@@ -191,7 +195,11 @@ export const fenceMethods = {
       if (chebyshev(e.tx, e.ty, m.tx, m.ty) <= 1) break;
     }
     if (moved) {
-      e.setDir?.(Math.sign(m.tx - e.tx), Math.sign(m.ty - e.ty));
+      // 向き：このターンに動いた向き（画面では、ターンの初めの位置から今の位置へ滑って見える）。
+      //   行商ちゃんの方向に決め打ちすると、回り道の途中で横歩き・後ろ歩きに見えてしまう
+      const dx = e.tx - (e.fromX ?? e.tx);
+      const dy = e.ty - (e.fromY ?? e.ty);
+      if (dx || dy) e.setDir?.(dx, dy);
       return true;
     }
     // 道がふさがっている（主人公や、ほかの子が通路に立っている）：主人公から離れて、すきをうかがう

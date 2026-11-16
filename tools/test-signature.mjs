@@ -546,4 +546,60 @@ for (const id of ['sigMark', 'sigStrike', 'sigSlide', 'sigDark', 'sigDeclare', '
   assert.ok(!t.exp.units.some((u) => u !== t.hero && u.tx === t.hero.tx && u.ty === t.hero.ty), '重ならない');
 }
 
+// ==== 焦らし：果てさせない（技のあとの吸い上げ・宣言も）・MP が多くても濃くなる ====
+{
+  const t = setup();
+  const e = put(t, 'kitten', 1, 0);
+  const hs = t.c.hs;
+  // 焦らしの技の最中：その子の仕掛けの吸い上げでは果てない（最大 MP の 1 割を残す）
+  t.c.edgeHold = { owner: e.id, turn: t.exp.turnCount };
+  hs.mp = Math.round(hs.maxMp * 0.12);
+  t.c.gimmickDrain(e, 50, 'mouth', 'テスト');
+  assert.ok(hs.mp >= hs.maxMp * B.expDensity.edgeKeepRate, '焦らしの間は、1 割を残す');
+  assert.ok(!t.c.solo, '果てない');
+  // ほかの子の吸い上げは、ふつうに果てることがある
+  const f2 = put(t, 'blackRibbon', -1, 0);
+  assert.equal(t.c.edgeHeldBy(f2), false);
+  // 宣言：焦らしの最中は、最後の 1 回を使わない
+  t.c.declare = null;
+  t.c.applySetup(e, { kind: 'declare', count: 1 });
+  t.c.declareTick(e);
+  assert.ok(t.c.declare && t.c.declare.left === 1, '焦らしの最中は、宣言どおりにいかせない');
+  t.c.edgeHold = null;
+  t.c.declareTick(e);
+  assert.equal(t.c.declare, null, '焦らしが終われば、宣言どおり');
+}
+{
+  // MP が満タンでも、焦らしの技なら濃くなる（ふつうの技は濃くならない）
+  const t = setup();
+  const e = put(t, 'kitten', 1, 0);
+  t.c.hs.mp = t.c.hs.maxMp;
+  t.save.currentRun.expDensity = 0;
+  const plain = t.c.densityOnHit('kittenDare', SKILL_DEFS.kittenDare, 1, t.c.hs.mp, e, {});
+  const edged = t.c.densityOnHit('kittenDare', SKILL_DEFS.kittenDare, 1, t.c.hs.mp, e, { edge: true });
+  assert.equal(plain, 0, 'ふつうの技は、MP が多いと濃くならない');
+  assert.ok(edged > 10, `焦らしの技は、しっかり濃くなる（${edged.toFixed(1)}）`);
+}
+{
+  // 寸止めの子（おねだりバニー）：溜めている間の技は焦らし。溜めきった解放の一撃だけが果てさせる
+  const t = setup();
+  const e = put(t, 'pleadingBunny', 1, 0);
+  assert.equal(t.c.sigEdgeHolding(e), true, '溜めている間は焦らし');
+  e.edge = B.signature.lure.edgeMax;
+  t.c.sigPowerMul(e, SKILL_DEFS.pleadPlease);   // 溜めきった：解放の一撃
+  assert.equal(t.c.sigEdgeHolding(e), false, '解放の一撃は、焦らしではない');
+}
+
+// 拘束の間、主人公の位置がぶれない（引き寄せられてから捕まっても、前の位置へ滑り直さない）
+{
+  const t = setup();
+  const e = put(t, 'kitten', 3, 0);
+  t.hero.beginTurn();
+  t.c.pullHeroToward(e, 2);
+  t.c.startBound(e, 'kittenKissHold');
+  t.c.boundUpdate(0.05);
+  assert.deepEqual(t.hero.renderTile(0), t.hero.renderTile(1), '拘束の間は、いまのマスに留まる');
+  assert.deepEqual(e.renderTile(0), e.renderTile(1), '拘束役も');
+}
+
 console.log('signature ok');

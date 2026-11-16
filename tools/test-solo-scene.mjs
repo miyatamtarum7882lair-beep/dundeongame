@@ -119,18 +119,21 @@ const finishStage = (combat) => {
   assert.equal(combat.hs.hp, 1);
 }
 
-// 堕ち度 5 で絶頂：ちょうど HP 0。その子に負けたことになり、シーンは閉じる
+// 堕ち度 5 で絶頂しても、負けにはならない（HP は 1 より下がらない。減るのは最大 HP の 35%）
 {
   const t = setup();
   const { combat } = t;
   t.save.persistent.runFall = 5;
-  let closed = null;
-  combat.on('soloSceneEnd', (p) => { closed = p; });
+  combat.hs.hp = combat.hs.maxHp;
+  const hp0 = combat.hs.hp;
   combat.startSoloScene([t.enemy], { skillId: 'manaPlunder' });
-  assert.ok(combat.defeated, '負ける');
-  assert.equal(combat.defeated.raceId, 'pinkSuccubus', '負けた相手はシーンの子');
-  assert.equal(combat.solo, null);
-  assert.ok(closed?.defeated);
+  assert.ok(!combat.defeated, '堕ち度 5 でも負けない');
+  assert.ok(combat.hs.hp >= 1 && combat.hs.hp < hp0, `HP は減るが、1 より下がらない（${hp0} → ${combat.hs.hp}）`);
+  const t2 = setup();
+  t2.save.persistent.runFall = 5;
+  t2.combat.hs.hp = 1;
+  t2.combat.startSoloScene([t2.enemy], { skillId: 'manaPlunder' });
+  assert.ok(!t2.combat.defeated && t2.combat.hs.hp === 1, 'HP 1 でも負けない');
 }
 
 // 連携技で MP が尽きた：二人のシーン

@@ -540,7 +540,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   const count = Math.min(ri(perFloor.min + deeper, perFloor.max + deeper), spawnPool.length);
   const enemySpawns = [];
   const species = speciesPicker(floor, B, enemySpawnWeights);
-  const pickSpecies = () => species.pick(rnd);
+  const pickSpecies = () => species.pickVaried(rnd, used);   // 同じ階・この冒険で出た種族ほど出にくい（満遍なく）
   const taken = new Set();
   // 前の階に出た種族も、少し出にくい（重みは repeatPenalty の回数ぶん。runRepeatPenalty で弱める）
   const used = {};
@@ -576,7 +576,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
       const key = c.y * w + c.x;
       if (taken.has(key)) continue;
       taken.add(key);
-      // 1体ずつ、設定の出現率だけで選ぶ（群れの仲間も、前に出た種族も関係なし）
+      // 1体ずつ、出現率（設定・満遍なく）で選ぶ。同じ階・この冒険でもう出た種族は出にくい
       const sp = duo ? duo.members[mi % 2] : pickSpecies();
       packLeader ??= sp;
       used[sp] = (used[sp] ?? 0) + 1;

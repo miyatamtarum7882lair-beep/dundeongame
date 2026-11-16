@@ -35,6 +35,26 @@ const put = (t, sp, dx, dy) => {
 };
 const giveWeapon = (t) => { t.c.eco.equipPicked({ ...WEAPON_ITEMS.roseRapier, id: 'roseRapier', kind: 'weapon' }); };
 
+// ---- 行商ちゃんへ向かうときの向き：壁を回りこんでも、歩いた向きを向く（行商ちゃんの方向に決め打ちしない） ----
+{
+  const t = setup();
+  const m = t.exp.merchant;
+  // 行商ちゃんの手前に、縦の壁（上だけ開いている）。シーフちゃんは上へ回りこむ
+  const wallX = t.hero.tx + 3;
+  t.exp.map.isWalkable = (x, y) => !(x === wallX && y >= m.ty - 1 && y <= m.ty + 3);
+  t.exp.walk = (x, y) => t.exp.map.isWalkable(x, y);
+  const e = put(t, 'thiefGirl', 1, 1);
+  t.c.fenceHold(e, { kind: 'item', id: 'manaVial' });
+  for (let i = 0; i < 6 && t.c.lootOf(e).length; i++) {
+    for (const u of t.exp.units) u.beginTurn();   // ターンの初め（見た目の動きの起点）
+    const from = { x: e.tx, y: e.ty };
+    t.c.fenceAct(e);
+    const dx = Math.sign(e.tx - from.x);
+    const dy = Math.sign(e.ty - from.y);
+    if (dx || dy) assert.deepEqual([e.dir.dx, e.dir.dy], [dx, dy], `${i + 1} ターン目：動いた向きを向く`);
+  }
+}
+
 // ---- 盗む → 持っている → 倒せば取り返せる ----
 {
   const t = setup({ merchant: false });

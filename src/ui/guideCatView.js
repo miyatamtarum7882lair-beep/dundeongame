@@ -20,7 +20,7 @@ export function guideTopics(B) {
     { id: 'fall', q: '堕ち度', a: [
       `ダンジョンに入るたびに 0 から。絶頂するたびに 1 段深くなるにゃ（${names}）。`,
       `1 段ごとに、吸われる経験値が +${pc(F.drainPerLevel)}、MP が +${pc(F.mpPerLevel)}。一度に吸われる上限も増えるにゃ。`,
-      `堕ち度 ${CORRUPTION.max} で絶頂すると、HP がちょうど 0 になって負けにゃ。それより前の絶頂では、HP は 1 より下がらないにゃ。`,
+      `絶頂で減る HP も、段が深いほど増えるにゃ（最大HPの ${pc(F.climaxHp[0])}〜${pc(F.climaxHp[CORRUPTION.max])}）。でも、絶頂で HP は 1 より下がらないにゃ。堕ち度 ${CORRUPTION.max} でも負けにはならないにゃ。`,
       '深く堕ちた冒険ほど、雪辱ポイントは多めにもらえるにゃ。……ほどほどにするにゃ？'
     ] },
     { id: 'hp', q: 'HP と MP', a: [

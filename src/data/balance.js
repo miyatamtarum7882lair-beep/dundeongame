@@ -1165,6 +1165,9 @@ export const B = deepFreeze({
     breathMul: 1.8,         // 甘い吐息
     specialMul: 1.3,        // そのほかの特殊技
     edgePerSec: 5,          // 焦らし（寸止め）の間も、1秒ごとに濃くなる（人数が多いほど速い）
+    // 焦らしの技（予告に「焦らし」と出た技・寸止めの子の溜めている間の技）：果てさせず、ぎりぎりまで吸って、しっかり濃くする
+    edgeKeepRate: 0.1,      // MP は最大の 1 割を残して止める（前は「とどめの線」= 3〜5 割で止まっていた）
+    edgeHitMul: 2.5,        // 焦らしの技で濃くなる量の倍率（MP がいくつでも濃くなる。MP が多いときの減り方も無し）
     expPer: 0.01,           // 絶頂で吸われる経験値 ×(1 + 濃さ × expPer)（濃さ 100 で ×2）
     decayAboveMul: 20,      // 倍率がこれを超えた分は、時間とともに減衰していく（濃さ 1900 = ×20）
     decayPerSec: 0.06,      // 超えた分の、毎秒これだけの割合が抜ける（約 11 秒で半分）
@@ -1250,12 +1253,12 @@ export const B = deepFreeze({
   fall: {
     // 堕ち度（data/corruption.js）：ダンジョンに入るたびに 0、絶頂するたびに +1（上限 5）。段ごとに：
     //   drainPerLevel：吸われる量（経験値・MP）+ / capPerLevel：一度に吸われる上限（段数）+
-    //   climaxHp：絶頂で減る HP（最大HP比。堕ち度 0〜4 のとき）。堕ち度 5 で絶頂すると、ちょうど HP 0（敗北）
-    //   それより前の絶頂では、HP は 1 より下がらない
+    //   climaxHp：絶頂で減る HP（最大HP比。堕ち度 0〜5）。どの段でも、絶頂で HP は 1 より下がらない（堕ち度で負けにはならない）
+    //   HP が 0 になって負けるのは、メニューの「あきらめる」で身を任せたときの絶頂だけ
     drainPerLevel: 0.3,
     mpPerLevel: 0.15,
     capPerLevel: 0.4,
-    climaxHp: [0.08, 0.11, 0.14, 0.17, 0.2],
+    climaxHp: [0.1, 0.15, 0.2, 0.25, 0.3, 0.35],   // 10% から 5% ずつ増える（堕ち度 5 は 35%）
     rpPerLevel: 0.15,       // 雪辱ポイント：段階ごとに +15%（堕落で +75%）
     breathMpRate: 0.05,     // 甘い呼吸：誘いに乗ると、最大MPのこれだけ戻る
     meltHpMul: 0.85,        // とろけ肌：絶頂で減る HP
@@ -1586,7 +1589,8 @@ export const B = deepFreeze({
   //   burstSecMul：暴発の絶頂の長さ（ふつうの絶頂に対する倍率。短く、一気に吸われる）／sceneSec.afterBurst：暴発の余韻の段
   //   growMul：絶頂の瞬間の吸い上げのうち、その子が育つ分の倍率（拘束の絶頂に対する）
   //   finish：とどめ。必殺技で MP が最大の below（奥義は ultimate）を切ったら、焦らさずに残りも吸い切って果てさせる
-  solo: { startMul: 1.5, expPerSec: 0.7, pulsesPerSec: 2, shareMul: 1.8, kindMul: { skill: 1, combo: 1, ultimate: 1.4, gaze: 1, burst: 2.0 }, burstTurns: 6,
+  // 技で果てた絶頂（その子のシーン）：拘束の絶頂より少なく感じたので、毎秒の量（expPerSec 0.7 → 3.0）と、1 回の上限（capPulseSec：上限を決めるときの間隔。長いほど上限が大きい）を大きく
+  solo: { startMul: 1.5, expPerSec: 3.0, capPulseSec: 3.0, pulsesPerSec: 2, shareMul: 1.8, kindMul: { skill: 1, combo: 1, ultimate: 1.6, gaze: 1, burst: 2.0 }, burstTurns: 6,
     burstKeep: { mp: 0.5 }, burstSecMul: 0.4,
     burstAfterglowMul: 0.35,   // 暴発の余韻（行動不能になりやすいターン数）：ふつうの絶頂のこれだけ（最低 1 ターン）   // 暴発：MP は半分までしか戻らない（濃さは最後のドレインが無いので、使い残しがそのまま残る）
     // 技で果てさせた子の育ち：レベルは上乗せしない。永続技能を perkGrants 個（果て方ごと）。上位技がまだなら開放（battle/combatSolo.soloGrowth）
@@ -1946,7 +1950,7 @@ export const B = deepFreeze({
       enemyLevelAdd: 20,
       // よく出る子：ギャル・バニー・サキュバス（重み ×mul）。デバッグで、ステージごとに変えられる
       spawnBias: {
-        mul: 4,
+        mul: 2,   // よく出る子（前は ×4。ほかの子がほとんど出なくなるので弱めた）
         species: ['blueHairGal', 'tia', 'latexGal'],
         groups: ['bunny', 'succubus'],
         groupMembers: {
@@ -1986,12 +1990,13 @@ export const B = deepFreeze({
       enemyLevelAdd: 15,
       // よく出る子：結界を張る強敵・メイド・バニー・サキュバス（重み ×mul）
       spawnBias: {
-        mul: 3,
+        mul: 2,   // よく出る子（前は ×3）
         species: ['lilacNeko', 'cautionHood', 'crimsonTwintail', 'heartHandBunny', 'smirkSuccubus', 'whisperTwins', 'crimsonDemonMaid', 'ribbonMaid', 'tongueBunny',
           'roseMaid', 'blondeBunny', 'velvetBunny', 'pinkSuccubus', 'heartEyeDevil', 'demonicLady']
       },
       // 強敵：1 階から、1 階に 2 体まで。結界を張る子が、どの階にも必ず 1 体はいる
-      strong: { minFloor: 1, maxPerFloor: 2, guarantee: ['lilacNeko', 'cautionHood', 'crimsonTwintail', 'heartHandBunny', 'smirkSuccubus', 'whisperTwins'] },
+      // guaranteeChance：結界を張る子が必ず出る階の割合（毎階だと、この 6 人ばかりになるので半分に。満遍なく）
+      strong: { minFloor: 1, maxPerFloor: 2, guarantee: ['lilacNeko', 'cautionHood', 'crimsonTwintail', 'heartHandBunny', 'smirkSuccubus', 'whisperTwins'], guaranteeChance: 0.5 },
       dungeon: {
         layout: 'brothel',
         width: 62,
@@ -2063,6 +2068,9 @@ export const B = deepFreeze({
     packSize: { min: 1, max: 2 },     // 敵は1〜2体ずつ（固まりすぎない）
     packSpread: 9,                    // 群れどうしは、このマス数以上離す
     repeatPenalty: 0.2,               // 同じ階で同じ種族が続かないよう、出た種族の重みにこの倍率（援軍にも効く）
+    // 満遍なく出す：これまでに出会った回数（persistent.spawnSeen）が、同じ格（ふつうの子／強敵）の平均より少ない子ほど出やすい
+    //   倍率 = ((平均 + k) / (回数 + k)) ^ power を min〜max に。特別な階・ステージのよく出る子で偏っても、遊ぶうちに均される
+    spawnBalance: { enabled: true, k: 4, power: 1, min: 0.25, max: 4 },
     runRepeatPenalty: 0.5,            // 同じ冒険の前の階に出た種族も、少し出にくい
     samePackChance: 0.35,             // 2体の群れが、同じ種族どうしになる確率（こすり合わせが起きやすい）
     relatedPackChance: 0.4,           // 群れの仲間が、頭と関連のある敵（enemyGroups.js）になる確率

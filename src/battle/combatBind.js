@@ -360,6 +360,11 @@ export const bindMethods = {
   boundUpdate(dtSec) {
     const bound = this.bound;
     if (!bound || !(dtSec > 0)) return;
+    // 拘束の間は、主人公と拘束役をいまのマスに留める（ターンの初めの位置が古いままだと、敵の番のたびに
+    // 「前の位置 → いまの位置」へ滑り直して、位置がぶれて見える。引き寄せ・押し出しのあとに捕まったときなど）
+    for (const u of [this.exp.hero, ...bound.binders.map((b) => b.unit)]) {
+      if (u && (u.fromX !== u.tx || u.fromY !== u.ty)) { u.fromX = u.tx; u.fromY = u.ty; }
+    }
     bound.blissSec = Math.max(0, (bound.blissSec ?? 0) - dtSec);
     bound.touchCdSec = Math.max(0, (bound.touchCdSec ?? 0) - dtSec);
     // 絶頂の搾り取り：感じ取って、ためているあいだは吸わない

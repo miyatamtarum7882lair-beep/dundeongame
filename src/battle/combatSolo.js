@@ -142,7 +142,7 @@ export const soloMethods = {
     for (let i = 0; i < n; i++) {
       this.later(i / n, () => {
         if (this.solo !== s || this.defeated) return;
-        const res = this.drainHeroExp(rate / n, { pulseSec: 1 / n });
+        const res = this.drainHeroExp(rate / n, { pulseSec: S.capPulseSec ?? 1 / n });   // 1 回の上限は、拘束のリズムより大きめに
         if (!(res.lost > 0)) return;
         // 経験値のポップアップは、吸った子の一枚絵の上に（連携技なら、二人で分けて）
         for (const u of units) this.emit('soloDrainPopup', { unit: u, amount: Math.round(res.lost / units.length) });

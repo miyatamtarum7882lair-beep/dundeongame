@@ -4,7 +4,7 @@
 //   ・ダンジョンに入るたびに 0 に戻る（resetFall）
 //   ・絶頂するたびに 1 段上がる（raiseFall。上限 5）
 //   ・段が深いほど、吸われる量・一度に吸われる上限・絶頂で減る HP が増える（battle/combatClimax.js・balance.fall）
-//   ・堕ち度 5 で絶頂すると、ちょうど HP が 0 になる（敗北）
+//   ・堕ち度 5 でも、絶頂で HP は 1 より下がらない（負けるのは、あきらめて身を任せたときだけ）
 // 保存先は persistent.runFall（いまの段）と persistent.maxFall（これまでの最高。拠点の交換所・堕落の祝福）。
 export const CORRUPTION = {
   max: 5,

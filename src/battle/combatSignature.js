@@ -747,6 +747,8 @@ export const signatureMethods = {
   declareTick(owner) {
     const d = this.declare;
     if (!d || !owner || d.owner !== owner.id || this.bound || this.defeated || this.solo) return;
+    // 焦らしの技の最中：宣言の最後の 1 回は、まだ使わない（焦らしでは果てさせない）
+    if (d.left <= 1 && this.edgeHeldBy?.(owner)) return;
     d.left -= 1;
     const hb = this.body(this.exp.hero);
     if (d.left > 0) {
@@ -821,6 +823,12 @@ export const signatureMethods = {
     if (tr.afterglowChase && this.climax?.isAfterglow?.()) mul *= L.afterglowMul;
     if (tr.sync && this.syncReady(e)) mul *= L.syncMul;
     return mul;
+  },
+
+  /** 寸止めの子が、まだ溜めている（この技は焦らすだけで、果てさせない）。溜めきって解放する技は false */
+  sigEdgeHolding(e) {
+    if (!e || !signatureTraitsOf(e.speciesId).edge) return false;
+    return (e.edge ?? 0) < this.B.signature.lure.edgeMax && !e.edgeRelease;
   },
 
   /** 合わせ技：同じ性質の子と二人で、主人公の隣にいる */

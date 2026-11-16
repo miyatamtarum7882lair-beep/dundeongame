@@ -32,7 +32,7 @@ export const giveUpMethods = {
     const G = B.giveUp;
     const hero = this.exp.hero;
     hs.hp = 1;
-    shiftCorruption(this.p, CORRUPTION.max);   // 身を任せた：堕ちきる（次の絶頂で、ちょうど HP 0）
+    shiftCorruption(this.p, CORRUPTION.max);   // 身を任せた：堕ちきる（この拘束の絶頂で、ちょうど HP 0。bound.giveUp）
     this.emit('persist');
     hs.mp = Math.min(hs.mp, Math.max(1, Math.round(hs.maxMp * G.mpKeep)));   // すぐに焦らしへ
     this.clearChoice?.();

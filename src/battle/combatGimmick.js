@@ -518,6 +518,8 @@ export const gimmickMethods = {
     const lv = owner ? lvMul(owner.level, B) : 1;
     let mp = Math.round(B.battle.mpDrainBase * rate * lv * drainTakenMul(this.save, B) * this.conditions.mult('drainTaken') * this.wetMul());
     mp = Math.min(this.mpRoom(), this.afterglowCut(mp));
+    const held = this.edgeHeldBy(owner);   // 焦らしの技のあいだ：その子の吸い上げでも果てさせない
+    if (held) mp = Math.min(mp, this.edgeMpRoom());
     const hero = this.exp.hero;
     const hb = this.body(hero);
     if (mp > 0) {
@@ -531,8 +533,14 @@ export const gimmickMethods = {
       this.emit('drainPulse', { strength: 0.4 });
       this.emit('log', 'gimmickDrained', { label, amount: mp });
     }
-    if (this.mpSpent()) this.gimmickFinish(owner, label);
+    if (this.mpSpent() && !held) this.gimmickFinish(owner, label);
     return mp;
+  },
+
+  /** その子が、このターン焦らしの技を使っている（果てさせない） */
+  edgeHeldBy(owner) {
+    const h = this.edgeHold;
+    return Boolean(owner && h && h.owner === owner.id && h.turn === this.exp.turnCount && !this.bound);
   },
 
   /** 仕掛けで MP が尽きた：仕掛けた子のシーン（見とれて果てる） */
