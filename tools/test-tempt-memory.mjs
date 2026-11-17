@@ -8,7 +8,7 @@ import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { Combat } from '../src/battle/combat.js';
 import { Unit } from '../src/dungeon/unit.js';
 
-const RACE = 'sakuraEnchantress';
+const RACE = 'thiefChan';
 const SKILL = ENEMIES_BY_ID[RACE].choiceSkill;
 const M = B.temptation.memory;
 

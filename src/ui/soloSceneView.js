@@ -9,6 +9,7 @@
 //   部位ごとの動き（絶頂でいちばん強く）：胸は押し付ける・口は吸い付く・手はしごいて握る・尻は擦り付けて押し潰す・足は踏みつける
 //   最後のドレイン（combat の finalDrainCharge → finalSqueeze）：台詞で溜めて、チャームポイントで最後の一滴まで絞る
 import { finisherStyleOf } from '../data/finisherStyles.js';
+import { charmFocus } from '../data/charmPoint.js';
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
@@ -268,8 +269,9 @@ export class SoloSceneView {
     const pt = c.points[0];
     if (pt && c.images[0]) {
       const b = boxes[0];
-      const px = b.x + pt.cx * b.w;
-      const py = b.y + pt.cy * b.h;
+      const f = charmFocus(pt);   // 口・手は、部位の位置へ寄る
+      const px = b.x + f.fx * b.w;
+      const py = b.y + f.fy * b.h;
       const ox = (W / 2 - px) * c.focus;
       const oy = (H * F.centerY - py) * c.focus;
       for (const bb of boxes) { bb.x += ox; bb.y += oy; }
@@ -308,12 +310,13 @@ export class SoloSceneView {
       const b = { x, w, y, h: ph, clipX: x, clipW: w };
       if (pt && img) {
         // 寄る前の部位の位置 → 枠の中心（少し上）へ
-        const px0 = x + pt.cx * w;
-        const py0 = y + pt.cy * ph;
+        const f = charmFocus(pt);   // 口・手は、部位の位置へ寄る
+        const px0 = x + f.fx * w;
+        const py0 = y + f.fy * ph;
         const tx = px0 + (x + w / 2 - px0) * c.focus;
         const ty = py0 + (H * F.centerY - py0) * c.focus;
-        b.x = tx - pt.cx * w * z;
-        b.y = ty - pt.cy * ph * z;
+        b.x = tx - f.fx * w * z;
+        b.y = ty - f.fy * ph * z;
         b.w = w * z;
         b.h = ph * z;
         const side = Math.min(img.width, img.height) / Math.max(1, pt.zoom ?? 2);

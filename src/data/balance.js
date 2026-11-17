@@ -1,11 +1,6 @@
 // File: src/data/balance.js
 // すべての暫定値はここに集約する。コードへ直書きしない。値は読み取り専用。
 import { ENEMIES } from './enemies.js';
-import { ULTIMATE_SKILL_NUMS } from './ultimateSkills.js';
-import { applyPatch, REVAMP_NUM_PATCH, REVAMP_NEW_NUMS } from './skillRevamp.js';
-import { WAVE9_SKILL_NUMS } from './skillsWave9.js';
-import { WAVE10_SKILL_NUMS } from './skillsWave10.js';
-import { SIG_SKILL_NUMS } from './skillsSignature.js';
 import { DECOY_SKILL_NUMS } from './skillsDecoy.js';
 function deepFreeze(obj) {
   for (const value of Object.values(obj)) {
@@ -95,7 +90,6 @@ export const B = deepFreeze({
     comboChance: 0.75,         // 連携技を次の行動で使う確率
     meleeSpecialMul: 2.5,      // 隣でしか使えない必殺技は、隣にいるとき、これだけ選ばれやすい
     idleTalkChance: 0.4,       // 敵が様子見したとき、台詞を言う確率
-    drainPerLevel: 0.10,
     // 夢の中の勇者：1 レベルは need + needPerLevel ×（レベル - 1）の経験値（Lv1000 で約 4 万・Lv5000 で約 20 万）。一度に 1 万、2 万と吸われる重さ。
     //   feel：釣り合いの単位。吸われる量・倒したときの経験値・敵の育ち方は、この小さな単位で調整してあり、
     //   「本物の必要経験値 ÷ feel の必要経験値」倍（damage.js の expScale）に換算して、主人公の経験値に効かせる。
@@ -136,8 +130,8 @@ export const B = deepFreeze({
     abilityPerLevel: 6,
     specialUnlockDrain: 50
   },
-  // 技の数値。技の刷新（data/skillRevamp.js）の差分を重ねる
-  skills: applyPatch({
+  // 技の数値
+  skills: {
     normalAttack: { hpRate: 0.11, range: 1 },
     kissAttack: { hpRate: 0.10, mpRate: 0.05, range: 1 },
     pafuAttack: { hpRate: 0.12, mpRate: 0.04, range: 1 },
@@ -154,461 +148,64 @@ export const B = deepFreeze({
     foxPounce: { hpRate: 0.16, mpRate: 0.08, range: 3, windup: true },
     sexyPose: { mpRate: 0.04, range: 3, allyCharm: 10, windup: true },
     drainBerochu: { expRate: 0.05, range: 1, windup: true, allyCharm: 18 },
-    // evade: 基本の回避率。主人公の状態（油断・体勢崩しなど）で下がる
-    // 小悪魔キトゥン
-    kittenTouch: { hpRate: 0.10, mpRate: 0.03, range: 1 },
-    kittenKissHold: { mpRate: 0.12, range: 1 },
-    kittenTease: { mpRate: 0.02, range: 3, evade: 0.2, allyCharm: 6 },
-    kittenBlowKiss: { mpRate: 0.06, range: 4, windup: true, evade: 0.3, allyCharm: 8, carelessBonus: 1.6 },
-    kittenDare: { mpRate: 0.04, range: 2, windup: true, allyCharm: 10 },
-    kittenFullTemptation: { mpRate: 0.2, expRate: 0.06, range: 1, windup: true, allyCharm: 20 },
-    // 黒髪リボンちゃん
-    ribbonTouch: { hpRate: 0.10, mpRate: 0.03, range: 1 },
-    peachBreathHold: { mpRate: 0.12, range: 1 },
-    peachBreath: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
-    sweetWhisper: { mpRate: 0.02, range: 3, evade: 0.15, allyCharm: 6 },
-    closeBreath: { mpRate: 0.09, range: 1, windup: true, allyCharm: 10 },
-    supremePeachBreath: { mpRate: 0.16, range: 3, windup: true, evade: 0.1, allyCharm: 18 },
-    // ピンク髪きつねちゃん
-    foxStep: { hpRate: 0.12, range: 1 },
-    foxBackRub: { mpRate: 0.12, range: 1 },
-    foxHipAttack: { hpRate: 0.14, mpRate: 0.04, range: 1, windup: true, evade: 0.25, allyCharm: 8 },
-    foxPushContest: { hpRate: 0.04, mpRate: 0.03, range: 1, allyCharm: 8 },
-    tailFeint: { hpRate: 0.03, range: 1, evade: 0.1 },
-    foxHipPress: { hpRate: 0.10, mpRate: 0.2, range: 1, windup: true, allyCharm: 20 },
-    // ---- 前半9体 ----
-    // backBonus: 主人公の背後からだと吸収が増える / bonusWhen: 主人公がその状態だと吸収が増える / healRate: 回復の割合
-    // シーフちゃん
-    thiefSlip: { hpRate: 0.08, expRate: 0.006, range: 1 },
-    thiefHold: { mpRate: 0.11, range: 1 },
-    thiefPeek: { mpRate: 0.02, range: 3, evade: 0.2, allyCharm: 6 },
-    heartThief: { mpRate: 0.03, expRate: 0.03, range: 3, windup: true, evade: 0.3, allyCharm: 10 },
-    backstabSteal: { hpRate: 0.04, expRate: 0.02, range: 1, backBonus: 2.0, bonusWhen: { status: 'feinted', mul: 1.4 } },
-    heartjackMaster: { mpRate: 0.1, expRate: 0.08, range: 2, windup: true, allyCharm: 20 },
-    // ミクちゃん
-    mikuPechi: { hpRate: 0.09, mpRate: 0.03, range: 1 },
-    mikuBegKiss: { mpRate: 0.12, range: 1 },
-    mikuPlease: { mpRate: 0.02, range: 3, evade: 0.15, allyCharm: 6 },
-    mikuBlowKiss: { mpRate: 0.07, range: 4, windup: true, evade: 0.3, allyCharm: 10 },
-    mikuSpecialKiss: { mpRate: 0.2, expRate: 0.04, range: 1, windup: true, allyCharm: 20 },
-    // おねだりバニー
-    bunnyPunch: { hpRate: 0.10, range: 1 },
-    pleadStealKiss: { mpRate: 0.10, range: 1 },
-    pleadPlease: { mpRate: 0.03, range: 2, evade: 0.2, allyCharm: 8 },
-    sneakyTaste: { mpRate: 0.02, expRate: 0.015, range: 1, bonusWhen: { status: 'hesitant', mul: 1.8 } },
-    secretRewardKiss: { mpRate: 0.12, expRate: 0.06, range: 1, windup: true, allyCharm: 18 },
-    // 天使ちゃん
-    angelTouch: { hpRate: 0.10, mpRate: 0.03, range: 1 },
-    angelHug: { mpRate: 0.12, range: 1 },
-    holyLullaby: { mpRate: 0.04, range: 5, windup: true, evade: 0.25, allyCharm: 6 },
-    sweetBlessing: { mpRate: 0.02, healRate: 0.08, range: 3, allyCharm: 8 },
-    mercyEye: { mpRate: 0.03, range: 3, windup: true, evade: 0.2, allyCharm: 10 },
-    fallenBlessing: { mpRate: 0.2, expRate: 0.04, range: 3, windup: true, allyCharm: 20 },
-    // グラマーバニーさん
-    bunnyPress: { hpRate: 0.12, mpRate: 0.03, range: 1 },
-    pafuHold: { mpRate: 0.13, range: 1 },
-    pafupafu: { mpRate: 0.08, range: 1, windup: true, allyCharm: 12 },
-    sweetSqueeze: { mpRate: 0.03, range: 1, allyCharm: 6 },
-    gazeLock: { mpRate: 0.02, range: 4, windup: true, evade: 0.25, allyCharm: 8 },
-    queensPafu: { mpRate: 0.22, range: 1, windup: true, allyCharm: 22 },
-    // 青髪ギャル
-    // 青髪ギャル（リワーク：攻めを強く。耐久はそのまま）
-    muchiTackle: { hpRate: 0.12, mpRate: 0.06, range: 1 },
-    muchiHold: { mpRate: 0.18, range: 1 },
-    galPamper: { mpRate: 0.06, range: 1, allyCharm: 10 },
-    muchiPress: { hpRate: 0.10, mpRate: 0.1, range: 1, windup: true, evade: 0.15, allyCharm: 14 },
-    thighCushion: { mpRate: 0.12, range: 1, windup: true, allyCharm: 14 },
-    muchiParadise: { mpRate: 0.32, expRate: 0.06, range: 1, windup: true, allyCharm: 28 },
-    // シスターさん
-    holyStep: { hpRate: 0.10, mpRate: 0.03, range: 1 },
-    sinShackle: { mpRate: 0.11, range: 1 },
-    countdown: { mpRate: 0.14, expRate: 0.05, range: 1, windup: true, allyCharm: 16 },
-    repent: { mpRate: 0.02, range: 3, windup: true, evade: 0.2, allyCharm: 6 },
-    featherConfess: { mpRate: 0.07, range: 5, windup: true, evade: 0.25, allyCharm: 8 },
-    judgmentCount: { mpRate: 0.24, expRate: 0.08, range: 1, windup: true, allyCharm: 24 },
-    // 夢見のお姉さん
-    sleepyTouch: { hpRate: 0.08, mpRate: 0.03, range: 1 },
-    lapPillow: { mpRate: 0.11, range: 1 },
-    lullaby: { mpRate: 0.03, range: 3, windup: true, allyCharm: 8 },
-    dreamPamper: { mpRate: 0.03, range: 1, allyCharm: 6 },
-    fluffyDream: { mpRate: 0.06, range: 5, windup: true, evade: 0.25, allyCharm: 8, bonusWhen: { status: 'asleep', mul: 1.8 } },
-    eternalLap: { mpRate: 0.22, range: 1, windup: true, allyCharm: 22 },
-    // キスハンター
-    hunterTouch: { hpRate: 0.10, mpRate: 0.03, range: 1 },
-    huntersKiss: { mpRate: 0.12, range: 1 },
-    heartMarking: { mpRate: 0.02, range: 6, windup: true, evade: 0.3, allyCharm: 6 },
-    hunterDrainKiss: { mpRate: 0.04, expRate: 0.03, range: 1, windup: true, allyCharm: 12, bonusWhen: { status: 'marked', mul: 1.6 } },
-    cantEscape: { mpRate: 0.05, range: 4, evade: 0.2, allyCharm: 8, bonusWhen: { status: 'marked', mul: 1.4 } },
-    perfectHuntKiss: { mpRate: 0.18, expRate: 0.06, range: 1, windup: true, allyCharm: 22 },
-    // ---- 後半9体 ----
-    // collectMul: 魔力漏出で漏れた分の、まとめて回収する倍率
-    // 小悪魔お嬢さん
-    ladyTouch: { hpRate: 0.10, mpRate: 0.03, range: 1 },
-    ladysHold: { mpRate: 0.12, range: 1 },
-    ladyWarning: { mpRate: 0.03, range: 3, allyCharm: 8 },
-    ladyStep: { hpRate: 0.06, mpRate: 0.04, range: 4, windup: true, evade: 0.25, allyCharm: 8 },
-    ladyGaze: { mpRate: 0.05, range: 3, windup: true, evade: 0.2, allyCharm: 10, bonusWhen: { status: 'careless', mul: 1.5 } },
-    royalTemptation: { mpRate: 0.22, range: 3, windup: true, allyCharm: 22 },
-    // 甘やかしレディ
-    pamperStep: { hpRate: 0.09, mpRate: 0.04, range: 1 },
-    pamperLegHold: { mpRate: 0.12, range: 1 },
-    tiredDarling: { mpRate: 0.03, range: 3, allyCharm: 8 },
-    gentlePat: { mpRate: 0.03, range: 1, windup: true, allyCharm: 8 },
-    sweetShackle: { mpRate: 0.06, range: 1, windup: true, evade: 0.2, allyCharm: 10 },
-    supremePamperLeg: { mpRate: 0.24, range: 1, windup: true, allyCharm: 22, bonusWhen: { status: 'dependent', mul: 1.4 } },
-    // 怪力バニーさん
-    powerPunch: { hpRate: 0.15, range: 1 },
-    powerHold: { mpRate: 0.14, range: 1 },
-    bunnyRocket: { hpRate: 0.12, mpRate: 0.03, range: 5, windup: true, evade: 0.35, allyCharm: 10, bonusWhen: { status: 'flinch', mul: 1.3 } },
-    dokkanHip: { hpRate: 0.14, mpRate: 0.03, range: 1, windup: true, evade: 0.25, allyCharm: 8 },
-    contestDare: { hpRate: 0.04, mpRate: 0.04, range: 2, allyCharm: 8 },
-    superBunnyRocket: { hpRate: 0.16, mpRate: 0.08, range: 6, windup: true, evade: 0.25, allyCharm: 18 },
-    // 銀狐メイドさん
-    maidStep: { hpRate: 0.09, mpRate: 0.04, range: 1 },
-    manaStomp: { mpRate: 0.13, range: 1 },
-    manaLeakProc: { mpRate: 0.02, range: 3, windup: true, evade: 0.2, allyCharm: 6 },
-    badManners: { mpRate: 0.03, range: 1, allyCharm: 6 },
-    periodicCollect: { mpRate: 0.03, range: 2, windup: true, allyCharm: 12, collectMul: 1.5 },
-    totalManaCollect: { mpRate: 0.15, range: 2, windup: true, allyCharm: 22, collectMul: 2.5 },
-    // ベルベットバニー
-    hipPush: { hpRate: 0.13, range: 1 },
-    velvetPress: { mpRate: 0.13, range: 1 },
-    heartStamp: { hpRate: 0.08, mpRate: 0.05, range: 1, windup: true, evade: 0.2, allyCharm: 10, bonusWhen: { status: 'cornered', mul: 1.5 } },
-    provokeGaze: { mpRate: 0.03, range: 3, evade: 0.2, allyCharm: 8 },
-    hipWall: { hpRate: 0.06, mpRate: 0.04, range: 3, windup: true, evade: 0.2, allyCharm: 10 },
-    queensPressure: { hpRate: 0.08, mpRate: 0.22, range: 1, windup: true, allyCharm: 22 },
-    // ぽしょぽしょ悪魔ちゃん
-    sneakyTouch: { hpRate: 0.08, mpRate: 0.04, range: 1 },
-    whisperHug: { mpRate: 0.12, range: 1 },
-    poshoWhisper: { mpRate: 0.03, range: 3, allyCharm: 8 },
-    secretInsult: { mpRate: 0.04, range: 1, windup: true, allyCharm: 8 },
-    secretLevelDrain: { mpRate: 0.03, expRate: 0.03, range: 1, windup: true, allyCharm: 12, bonusWhen: { status: 'unfocused', mul: 1.6 } },
-    absoluteWhisper: { mpRate: 0.2, expRate: 0.05, range: 1, windup: true, allyCharm: 22 },
-    // 魔性のチャイナ娘（elite）
-    devilHand: { hpRate: 0.10, mpRate: 0.03, expRate: 0.006, range: 1 },
-    demonicHug: { mpRate: 0.12, range: 1 },
-    weakSpotFound: { mpRate: 0.03, range: 3, evade: 0.25, allyCharm: 8 },
-    mysticHandDrain: { mpRate: 0.04, expRate: 0.06, range: 1, windup: true, allyCharm: 14, bonusWhen: { status: 'weakExposed', mul: 1.5 } },
-    zakoPunish: { hpRate: 0.10, mpRate: 0.05, range: 1, windup: true, evade: 0.2, allyCharm: 10 },
-    demonicExpHarvest: { mpRate: 0.15, expRate: 0.12, range: 1, windup: true, allyCharm: 24 },
-    // 見返りの妖女（elite）
-    sakuraPush: { hpRate: 0.12, mpRate: 0.03, range: 1 },
-    sakuraHipHold: { mpRate: 0.14, range: 1 },
-    sakuraStorm: { mpRate: 0.05, range: 4, windup: true, evade: 0.25, allyCharm: 12 },
-    corruptionMark: { mpRate: 0.03, range: 3, windup: true, evade: 0.25, allyCharm: 8 },
-    sakuraExpHunt: { mpRate: 0.04, expRate: 0.05, range: 1, windup: true, allyCharm: 14, bonusWhen: { status: 'flowerMark', mul: 1.6 } },
-    thousandSakura: { mpRate: 0.24, expRate: 0.06, range: 4, windup: true, allyCharm: 26 },
-    // ずるっこ悪魔ちゃん（elite）
-    sneakyKick: { hpRate: 0.11, mpRate: 0.03, range: 1 },
-    devilLegHold: { mpRate: 0.13, range: 1 },
-    footTrap: { range: 3, allyCharm: 4 },
-    legDrain: { mpRate: 0.04, expRate: 0.05, range: 1, windup: true, allyCharm: 14, bonusWhen: { status: 'offBalance', mul: 1.5 } },
-    fakeCry: { mpRate: 0.02, range: 2, allyCharm: 8 },
-    devilsLegTrap: { mpRate: 0.18, expRate: 0.05, range: 1, windup: true, allyCharm: 22 },
-
-    // ---- 追加18体・前半8体（unique）----
-    // 金髪メイドさん
-    maidChaseStep: { hpRate: 0.1, mpRate: 0.03, range: 1 },
-    blondeMaidHold: { mpRate: 0.12, range: 1 },
-    pathBlock: { mpRate: 0.03, range: 3, windup: true, evade: 0.3, allyCharm: 8 },
-    maidPursuit: { mpRate: 0.02, range: 6, evade: 0.2, allyCharm: 6 },
-    silentUrge: { mpRate: 0.06, range: 3, windup: true, evade: 0.2, allyCharm: 10 },
-    inescapableMaidHold: { mpRate: 0.2, expRate: 0.05, range: 1, windup: true, allyCharm: 20 },
-    // 甘やかしバニー
-    bunnyInvite: { hpRate: 0.08, mpRate: 0.04, range: 1 },
-    sweetBunnyHold: { mpRate: 0.12, range: 1 },
-    rewardWhisper: { mpRate: 0.04, range: 3, evade: 0.25, allyCharm: 8 },
-    pamperMagic: { mpRate: 0.02, healRate: 0.06, range: 3, allyCharm: 8 },
-    justALittleMore: { mpRate: 0.08, range: 3, windup: true, evade: 0.25, allyCharm: 12, loseHabitBonus: 0.12 },
-    supremeRewardHold: { mpRate: 0.2, expRate: 0.05, range: 1, windup: true, allyCharm: 20, loseHabitBonus: 0.12 },
-    // ヤンデレちゃん
-    loveTouch: { hpRate: 0.1, mpRate: 0.03, range: 1 },
-    yandereHipHold: { mpRate: 0.13, range: 1 },
-    foundYou: { mpRate: 0.03, range: 6, windup: true, evade: 0.2, allyCharm: 8 },
-    whyRunAway: { mpRate: 0.07, range: 4, windup: true, evade: 0.25, allyCharm: 10 },
-    obsessiveRecapture: { hpRate: 0.1, mpRate: 0.03, range: 5, windup: true, evade: 0.3, allyCharm: 10 },
-    eternalPossession: { mpRate: 0.22, expRate: 0.05, range: 1, windup: true, allyCharm: 22 },
-    // 小悪魔メイドさん
-    maidMischief: { hpRate: 0.08, mpRate: 0.04, range: 1 },
-    devilMaidHold: { mpRate: 0.12, range: 1 },
-    rewardOffer: { mpRate: 0.06, range: 4, windup: true, evade: 0.25, allyCharm: 10 },
-    serviceKiss: { mpRate: 0.08, expRate: 0.03, range: 1, windup: true, allyCharm: 12 },
-    quietMaster: { mpRate: 0.03, range: 3, evade: 0.25, allyCharm: 8 },
-    supremeService: { mpRate: 0.2, expRate: 0.06, range: 1, windup: true, allyCharm: 22 },
-    // キョンシーちゃん
-    hopTouch: { hpRate: 0.1, mpRate: 0.03, range: 1 },
-    jiangshiHold: { mpRate: 0.13, range: 1 },
-    jiangshiLeap: { hpRate: 0.1, mpRate: 0.03, range: 4, windup: true, evade: 0.3, allyCharm: 10 },
-    jiangshiHug: { mpRate: 0.08, range: 1, windup: true, allyCharm: 12 },
-    learnedEscape: { mpRate: 0.03, range: 3, evade: 0.2, allyCharm: 8 },
-    perfectJiangshiHug: { mpRate: 0.22, expRate: 0.05, range: 1, windup: true, allyCharm: 22 },
-    // 白銀の小悪魔
-    begTouch: { hpRate: 0.08, mpRate: 0.04, range: 1 },
-    silverDevilHold: { mpRate: 0.12, range: 1 },
-    pleaseListen: { mpRate: 0.06, range: 4, windup: true, evade: 0.25, allyCharm: 10 },
-    sulkyTempt: { mpRate: 0.03, range: 3, evade: 0.25, allyCharm: 8 },
-    secondHelping: { mpRate: 0.07, expRate: 0.03, range: 1, windup: true, allyCharm: 12 },
-    absoluteBegging: { mpRate: 0.2, expRate: 0.06, range: 1, windup: true, allyCharm: 22 },
-    // 無表情サキュバス
-    silentSweep: { hpRate: 0.1, mpRate: 0.03, range: 1 },
-    silentShackle: { mpRate: 0.13, range: 1 },
-    noUse: { mpRate: 0.03, range: 3, evade: 0.2, allyCharm: 8 },
-    giveUp: { mpRate: 0.07, range: 3, windup: true, evade: 0.2, allyCharm: 10 },
-    blindSpot: { hpRate: 0.1, mpRate: 0.03, range: 1, windup: true, evade: 0.3, allyCharm: 8 },
-    totalSurrenderHold: { mpRate: 0.22, expRate: 0.06, range: 1, windup: true, allyCharm: 22 },
-    // あまあま猫耳メイド
-    catHelp: { hpRate: 0.08, mpRate: 0.04, range: 1 },
-    catCareHold: { mpRate: 0.12, range: 1 },
-    careRecommend: { mpRate: 0.03, range: 3, evade: 0.25, allyCharm: 8 },
-    leaveItToMe: { mpRate: 0.07, range: 3, windup: true, evade: 0.25, allyCharm: 10 },
-    masterBreak: { mpRate: 0.04, range: 3, allyCharm: 8, bonusWhen: { status: 'dependent', mul: 1.5 } },
-    supremeCatService: { mpRate: 0.2, expRate: 0.05, range: 1, windup: true, allyCharm: 22 },
-
-    // ---- 追加18体・後半10体（elite）----
-    // 魔性のお嬢様
-    ladyHand: { hpRate: 0.11, mpRate: 0.04, range: 1 },
-    demonicKissHug: { mpRate: 0.15, range: 1 },
-    charmEye: { mpRate: 0.03, range: 4, windup: true, evade: 0.3, allyCharm: 10 },
-    sweetOrder: { mpRate: 0.08, range: 4, windup: true, evade: 0.25, allyCharm: 12 },
-    charmCascade: { mpRate: 0.08, expRate: 0.04, range: 1, windup: true, allyCharm: 14, bonusWhen: { status: 'charmed', mul: 1.6 } },
-    absoluteCharmEye: { mpRate: 0.24, expRate: 0.06, range: 4, windup: true, allyCharm: 26 },
-    // いじわる小悪魔ちゃん
-    weakSpotTouch: { hpRate: 0.1, mpRate: 0.03, expRate: 0.01, range: 1 },
-    weakAnalysisHold: { mpRate: 0.13, range: 1 },
-    weakDiagnosis: { mpRate: 0.03, range: 3, evade: 0.25, allyCharm: 8 },
-    weakPointDrain: { mpRate: 0.02, expRate: 0.1, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'weakExposed', mul: 1.5 } },
-    weakRevealed: { mpRate: 0.06, expRate: 0.04, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
-    completeLevelDrain: { mpRate: 0.12, expRate: 0.16, range: 1, windup: true, allyCharm: 26 },
-    // 控えめアイドル
-    shyStep: { hpRate: 0.09, mpRate: 0.04, range: 1 },
-    idolHold: { mpRate: 0.14, range: 1 },
-    sexyBeam: { mpRate: 0.05, range: 5, windup: true, evade: 0.3, allyCharm: 10 },
-    lookAtMe: { mpRate: 0.08, range: 5, windup: true, evade: 0.25, allyCharm: 12 },
-    heartfulEncore: { mpRate: 0.1, range: 5, windup: true, evade: 0.25, allyCharm: 14 },
-    centerStage: { mpRate: 0.24, expRate: 0.06, range: 5, windup: true, allyCharm: 26 },
-    // 堕落のお姉さん
-    sisterTease: { hpRate: 0.11, mpRate: 0.04, range: 1 },
-    ruinHipHold: { mpRate: 0.15, range: 1 },
-    sweetDealOffer: { mpRate: 0.02, range: 3, windup: true, evade: 0.2, allyCharm: 10 },
-    rewardHipAttack: { hpRate: 0.14, mpRate: 0.05, range: 1, windup: true, evade: 0.25, allyCharm: 10, bonusWhen: { status: 'corrupted', mul: 1.5 } },
-    justOnceMore: { mpRate: 0.04, range: 3, evade: 0.2, allyCharm: 10 },
-    ruinPamperPress: { mpRate: 0.24, expRate: 0.06, range: 1, windup: true, allyCharm: 26 },
-    // 桃髪サキュバス
-    manaSeekTouch: { hpRate: 0.09, mpRate: 0.05, range: 1 },
-    succubusHold: { mpRate: 0.16, range: 1 },
-    manaTaste: { mpRate: 0.06, range: 3, evade: 0.25, allyCharm: 10 },
-    giveMeMore: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
-    manaPlunder: { mpRate: 0.16, range: 1, windup: true, evade: 0.2, allyCharm: 16, bonusWhen: { status: 'manaLeak', mul: 1.4 } },
-    supremeManaHold: { mpRate: 0.3, expRate: 0.05, range: 1, windup: true, allyCharm: 26 },
-    // むちむち小悪魔
-    // むちむち小悪魔（リワーク：攻めを強く。耐久はそのまま）
-    curvyTouch: { hpRate: 0.11, mpRate: 0.08, range: 1 },
-    curvyHipHold: { mpRate: 0.22, range: 1 },
-    lookBackTempt: { mpRate: 0.08, range: 5, evade: 0.15, allyCharm: 14 },
-    stillWatching: { mpRate: 0.12, range: 5, windup: true, evade: 0.15, allyCharm: 16 },
-    gazeHipAttack: { hpRate: 0.14, mpRate: 0.12, expRate: 0.04, range: 1, windup: true, evade: 0.15, allyCharm: 16, gazeBonus: 0.5 },
-    gazeHipTrap: { mpRate: 0.34, expRate: 0.1, range: 2, windup: true, allyCharm: 30 },
-    // 青髪プリンセス
-    princessFingertip: { hpRate: 0.1, mpRate: 0.04, range: 1 },
-    princessEmbrace: { mpRate: 0.13, range: 1 },
-    quietOrder: { mpRate: 0.03, range: 4, evade: 0.25, allyCharm: 10 },
-    giveMeMana: { mpRate: 0.04, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
-    royalLevy: { mpRate: 0.12, expRate: 0.04, range: 1, windup: true, allyCharm: 16 },
-    princessPlunder: { mpRate: 0.26, expRate: 0.06, range: 1, windup: true, allyCharm: 26 },
-    // 黒衣のシスター
-    quietAdmonish: { hpRate: 0.11, mpRate: 0.04, range: 1 },
-    blackPressHold: { mpRate: 0.14, range: 1 },
-    pressureNotice: { mpRate: 0.03, range: 4, windup: true, evade: 0.3, allyCharm: 10 },
-    willYouResist: { mpRate: 0.08, range: 3, windup: true, evade: 0.2, allyCharm: 12 },
-    silentPressure: { hpRate: 0.12, mpRate: 0.06, range: 1, windup: true, evade: 0.25, allyCharm: 12 },
-    absolutePressure: { mpRate: 0.26, expRate: 0.06, range: 1, windup: true, allyCharm: 26 },
-    // 白銀バニー
-    bunnyManaTouch: { hpRate: 0.1, mpRate: 0.05, range: 1 },
-    silverCling: { mpRate: 0.14, range: 1 },
-    limpHug: { mpRate: 0.07, range: 1, windup: true, evade: 0.25, allyCharm: 12 },
-    backOpen: { mpRate: 0.02, range: 4, windup: true, evade: 0.3, allyCharm: 8 },
-    expPlease: { mpRate: 0.03, expRate: 0.09, range: 1, windup: true, evade: 0.2, allyCharm: 14, backBonus: 1.8 },
-    silverPlunder: { mpRate: 0.2, expRate: 0.12, range: 1, windup: true, allyCharm: 26, backBonus: 1.5 },
-    // 強引な桃髪メイド
-    maidGuide: { hpRate: 0.08, mpRate: 0.05, range: 2 },
-    pinkGazeBind: { mpRate: 0.14, range: 1 },
-    faceThisWay: { mpRate: 0.04, range: 4, windup: true, evade: 0.3, allyCharm: 10 },
-    lookAwayQ: { mpRate: 0.08, range: 4, windup: true, evade: 0.25, allyCharm: 12 },
-    noEscapeMaid: { hpRate: 0.1, mpRate: 0.04, range: 4, windup: true, evade: 0.3, allyCharm: 10 },
-    pinkEscort: { mpRate: 0.24, expRate: 0.06, range: 1, windup: true, allyCharm: 26 },
-    // いじわる海賊メイド（手）：経験値（お宝）を盗むのが得意
-    pirateFingerTwirl: { hpRate: 0.08, mpRate: 0.04, expRate: 0.02, range: 1 },
-    treasureGropeHold: { mpRate: 0.13, range: 1 },
-    quickPickpocket: { mpRate: 0.03, expRate: 0.1, range: 2, windup: true, evade: 0.3, allyCharm: 10 },
-    holdHandsOffer: { mpRate: 0.06, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
-    tenFingerTease: { mpRate: 0.12, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14 },
-    plunderHands: { mpRate: 0.2, expRate: 0.14, range: 1, windup: true, allyCharm: 26 },
-    // 甘やかし銀髪メイド（胸）：とことん甘やかして、依存させる
-    maidBustWelcome: { hpRate: 0.08, mpRate: 0.05, range: 1 },
-    muniServiceHold: { mpRate: 0.15, range: 1 },
-    restOffer: { mpRate: 0.06, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
-    goodBoyPat: { mpRate: 0.05, range: 1, allyCharm: 10 },
-    muniSandwich: { mpRate: 0.13, range: 1, windup: true, evade: 0.2, allyCharm: 14 },
-    blissfulService: { mpRate: 0.26, expRate: 0.05, range: 1, windup: true, allyCharm: 26 },
-    // わるい猫コスプレイヤー（手・口・胸・足）：挑発してイライラさせ、イライラを「解消」させるときに大きく吸う
-    catPawPoke: { hpRate: 0.08, mpRate: 0.04, range: 1 },
-    softSnareHold: { mpRate: 0.14, range: 1 },
-    provokeTaunt: { mpRate: 0.04, range: 4, windup: true, evade: 0.3, allyCharm: 10 },
-    toeTeasePoke: { mpRate: 0.06, range: 1, windup: true, evade: 0.25, allyCharm: 10 },
-    ventRelief: { mpRate: 0.06, expRate: 0.07, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'fretful', mul: 2.4 } },
-    wholeBodySnare: { mpRate: 0.14, expRate: 0.16, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'fretful', mul: 1.6 } },
-    // ふわとろ女子大生（胸）：やわらかさと、上手なテクニック
-    // ふわとろ女子大生（リワーク：攻めを強く。耐久はそのまま）
-    fuwaTouch: { hpRate: 0.08, mpRate: 0.09, range: 1 },
-    techniqueHold: { mpRate: 0.22, range: 1 },
-    tryMeOffer: { mpRate: 0.12, range: 3, windup: true, evade: 0.15, allyCharm: 16 },
-    cleavagePress: { hpRate: 0.1, mpRate: 0.12, range: 1, windup: true, evade: 0.15, allyCharm: 14 },
-    techPafu: { mpRate: 0.2, expRate: 0.05, range: 1, windup: true, evade: 0.15, allyCharm: 20 },
-    meltDownPafu: { mpRate: 0.38, expRate: 0.09, range: 1, windup: true, allyCharm: 30 },
-    // とろけ舌のエルフ魔女（口・胸）：魔力漏出しているほど、味見の吐息で大きく吸う
-    witchLick: { hpRate: 0.08, mpRate: 0.05, range: 1 },
-    tongueSpellHold: { mpRate: 0.14, range: 1 },
-    tasteTestOffer: { mpRate: 0.06, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
-    okSignCharm: { mpRate: 0.05, range: 4, windup: true, evade: 0.3, allyCharm: 10 },
-    lickSpellBreath: { mpRate: 0.08, expRate: 0.03, range: 2, windup: true, evade: 0.25, allyCharm: 14, bonusWhen: { status: 'manaLeak', mul: 2 } },
-    grandTasteRitual: { mpRate: 0.24, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'manaLeak', mul: 1.5 } },
-    // ベールの踊り子（尻・足）：見とれている間に、こね腰で大きく吸う
-    veilHipSway: { hpRate: 0.08, mpRate: 0.05, range: 1 },
-    danceHipHold: { mpRate: 0.14, range: 1 },
-    privateDanceOffer: { mpRate: 0.05, range: 4, windup: true, evade: 0.3, allyCharm: 12 },
-    barefootStep: { hpRate: 0.08, mpRate: 0.07, range: 1, windup: true, evade: 0.25, allyCharm: 10 },
-    bellyRollGrind: { mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'gazeLocked', mul: 2.2 } },
-    midnightRondo: { mpRate: 0.24, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'gazeLocked', mul: 1.5 } },
-    // 取り締まり婦警（胸・足）：服従している相手を、ボディチェックで大きく吸う
-    patdownPress: { hpRate: 0.08, mpRate: 0.05, range: 1 },
-    arrestHold: { mpRate: 0.15, range: 1 },
-    questioningOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
-    thighCuffLock: { hpRate: 0.06, mpRate: 0.07, range: 1, windup: true, evade: 0.25, allyCharm: 10 },
-    bodyCheckPress: { mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'obedient', mul: 2.2 } },
-    custodyPress: { mpRate: 0.25, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'obedient', mul: 1.5 } },
-    // ひとなつっこい金髪ギャル（胸）：油断している相手を、距離ゼロぱふぱふで大きく吸う
-    galHugTouch: { hpRate: 0.08, mpRate: 0.05, range: 1 },
-    clingyCuddleHold: { mpRate: 0.15, range: 1 },
-    selfieOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
-    friendlyLeanIn: { mpRate: 0.05, range: 3, windup: true, evade: 0.3, allyCharm: 10 },
-    zeroDistancePafu: { mpRate: 0.09, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'careless', mul: 2.2 } },
-    bestieMeltdown: { mpRate: 0.26, expRate: 0.06, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'careless', mul: 1.5 } },
-    // もちもちおしりのお姉さん（尻）：圧迫されている相手へ、おしりで大きく乗る
-    hipBumpDelivery: { hpRate: 0.1, mpRate: 0.04, range: 1 },
-    parcelHipHold: { mpRate: 0.14, range: 1 },
-    signHereOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
-    wallHipPin: { hpRate: 0.06, mpRate: 0.07, range: 1, windup: true, evade: 0.25, allyCharm: 10 },
-    expressHipDrop: { hpRate: 0.1, mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'cornered', mul: 2.2 } },
-    cashOnDeliveryHip: { mpRate: 0.25, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'cornered', mul: 1.5 } },
-    // ---- 追加キャラ・第3弾（skillsWave7.js）----
-    // 銀髪の吸血鬼（胸・手）：吸血の印がついている相手を、吸血ぱふぱふで大きく吸う
-    nightPalmStroke: { hpRate: 0.08, mpRate: 0.05, range: 1 },
-    vampireCradleHold: { mpRate: 0.15, range: 1 },
-    bloodSampleOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
-    crimsonBeckon: { mpRate: 0.05, range: 3, windup: true, evade: 0.3, allyCharm: 10 },
-    bloodPafuDrain: { mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'bitten', mul: 2.2 } },
-    eternalNightFeast: { mpRate: 0.25, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'bitten', mul: 1.5 } },
-    // 鞭と爪の魔族のお姉さん（胸・手・口）：焦らしの名人（expDensity.specialists）。鞭の跡がついている相手を、爪と胸で大きく吸う
-    clawTrace: { hpRate: 0.08, mpRate: 0.05, range: 1 },
-    whipBindHold: { mpRate: 0.14, range: 1 },
-    kneelOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
-    edgeWhipCrack: { hpRate: 0.06, mpRate: 0.06, range: 2, windup: true, evade: 0.25, allyCharm: 10 },
-    clawBustPress: { mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'whipped', mul: 2.2 } },
-    endlessEdgeLesson: { mpRate: 0.24, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'whipped', mul: 1.5 } },
-    // 八重歯ツインテ（手・胸・足）：ドキドキしている相手を、胸押しつけで大きく吸う
-    vSignPoke: { hpRate: 0.08, mpRate: 0.05, range: 1 },
-    twintailWrapHold: { mpRate: 0.15, range: 1 },
-    peaceSignOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
-    thighhighStomp: { hpRate: 0.08, mpRate: 0.07, range: 1, windup: true, evade: 0.25, allyCharm: 10 },
-    fangGrinPress: { mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'flustered', mul: 2.2 } },
-    punkRiotSqueeze: { mpRate: 0.25, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'flustered', mul: 1.5 } },
-    // ゴーグルの盗賊お姉さん（胸・足）：当たるたびに雪辱ポイントを盗む（traits.thief）。隙だらけの相手を、戦利品ぱふぱふで大きく吸う
-    brushPastSquish: { hpRate: 0.08, mpRate: 0.04, range: 1 },
-    thighLockFrisk: { mpRate: 0.14, range: 1 },
-    stickUpOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
-    sweepPickpocket: { hpRate: 0.08, mpRate: 0.06, range: 1, windup: true, evade: 0.25, allyCharm: 10 },
-    lootPafuPress: { mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'exposed', mul: 2.2 } },
-    grandHeistHug: { mpRate: 0.24, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'exposed', mul: 1.5 } },
-    // 背中見せの黒髪お姉さん（尻）：目移りしている相手を、背中ごしのヒッププレスで大きく吸う
-    glanceBackSway: { hpRate: 0.08, mpRate: 0.05, range: 1 },
-    hipSeatHold: { mpRate: 0.15, range: 1 },
-    overShoulderOffer: { mpRate: 0.05, range: 4, windup: true, evade: 0.3, allyCharm: 12 },
-    chainSwayTease: { mpRate: 0.05, range: 2, windup: true, evade: 0.3, allyCharm: 10 },
-    backlessHipPress: { hpRate: 0.06, mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'feinted', mul: 2.2 } },
-    goldenBackFinale: { mpRate: 0.25, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'feinted', mul: 1.5 } },
-    // 堕ちたシスター淫魔（胸・足・口）：堕落している相手を、胸の祈祷で大きく吸う
-    sinfulBlessKiss: { hpRate: 0.08, mpRate: 0.05, range: 1 },
-    habitPafuHold: { mpRate: 0.15, range: 1 },
-    confessionOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
-    stockingPrayerStep: { hpRate: 0.08, mpRate: 0.07, range: 1, windup: true, evade: 0.25, allyCharm: 10 },
-    fallenBustPrayer: { mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'corrupted', mul: 2.2 } },
-    blackMassEmbrace: { mpRate: 0.25, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'corrupted', mul: 1.5 } },
-    // ハート目のおっぱいサキュバス（胸・口）：胸がとても強い（胸の技は、ほかの子より強め）。骨抜きの相手を、爆乳プレスで大きく吸う
-    heavyBustBounce: { hpRate: 0.1, mpRate: 0.07, range: 1 },
-    cleavageCaptureHold: { mpRate: 0.19, range: 1 },
-    heartEyeOffer: { mpRate: 0.06, range: 3, windup: true, evade: 0.25, allyCharm: 14 },
-    tongueHeartKiss: { mpRate: 0.05, range: 3, windup: true, evade: 0.3, allyCharm: 10 },
-    megaBustCrush: { hpRate: 0.08, mpRate: 0.11, expRate: 0.05, range: 1, windup: true, evade: 0.2, allyCharm: 16, bonusWhen: { status: 'limp', mul: 2.3 } },
-    infiniteCleavage: { mpRate: 0.3, expRate: 0.08, range: 1, windup: true, allyCharm: 30, bonusWhen: { status: 'limp', mul: 1.6 } },
-    // 片目隠れの看護師（胸・手）：MP を回復させてから吸う（技の定義の mpHeal）。診察済みの相手を、胸の採取で大きく吸う
-    pulseCheckTouch: { hpRate: 0.06, mpRate: 0.05, range: 1 },
-    examBedHold: { mpRate: 0.15, range: 1 },
-    checkupOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
-    healingHands: { mpRate: 0.02, range: 2, windup: true, evade: 0.3, allyCharm: 8 },
-    bustSampleDrain: { mpRate: 0.09, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'treated', mul: 2.3 } },
-    intensiveCarePafu: { mpRate: 0.28, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'treated', mul: 1.5 } },
-    // エナメルの銀髪ギャル（尻）：体勢を崩している相手を、エナメルヒップ潰しで大きく吸う
-    enamelHipTap: { hpRate: 0.1, mpRate: 0.04, range: 1 },
-    garterHipHold: { mpRate: 0.15, range: 1 },
-    lookBackOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
-    shinyBendOver: { mpRate: 0.05, range: 2, windup: true, evade: 0.3, allyCharm: 10 },
-    enamelHipCrush: { hpRate: 0.1, mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'offBalance', mul: 2.2 } },
-    patentLeatherCage: { mpRate: 0.25, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'offBalance', mul: 1.5 } },
-    // 見習いサキュバス（胸・手）：自信の段階で、威力と失敗の確率が変わる（traits.apprentice）。ためらっている相手を、教わったぱふぱふで大きく吸う
-    shakyHandTouch: { hpRate: 0.08, mpRate: 0.05, range: 1 },
-    practiceHugHold: { mpRate: 0.15, range: 1 },
-    practiceOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
-    braveBlowKiss: { mpRate: 0.05, range: 3, windup: true, evade: 0.3, allyCharm: 10 },
-    learnedPafu: { mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'hesitant', mul: 2.2 } },
-    graduationDrain: { mpRate: 0.26, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'hesitant', mul: 1.5 } },
-    // 薔薇のゴスロリメイド（胸・口）：依存している相手を、胸のご奉仕で大きく吸う
-    roseLipTouch: { hpRate: 0.08, mpRate: 0.05, range: 1 },
-    pearlBustHold: { mpRate: 0.15, range: 1 },
-    teaTimeOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
-    thornWhisper: { hpRate: 0.04, mpRate: 0.06, range: 2, windup: true, evade: 0.3, allyCharm: 10 },
-    roseBustService: { mpRate: 0.08, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'dependent', mul: 2.2 } },
-    eternalRoseGarden: { mpRate: 0.25, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'dependent', mul: 1.5 } },
-    // ---- 堕ちた冒険者（第4弾。skillsWave8.js）----
-    prayerHandTouch: { hpRate: 0.06, mpRate: 0.05, range: 1 },
-    halfWingHold: { mpRate: 0.15, range: 1 },
-    prayTogetherOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
-    fallenHymn: { mpRate: 0.06, range: 3, windup: true, evade: 0.3, allyCharm: 10 },
-    halfWingPafu: { mpRate: 0.09, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'vowed', mul: 2.2 } },
-    fallenSaintEmbrace: { mpRate: 0.26, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'vowed', mul: 1.5 } },
-    stageStepKick: { hpRate: 0.06, mpRate: 0.05, range: 1 },
-    encoreThighHold: { mpRate: 0.15, range: 1 },
-    frontRowOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
-    skirtWink: { mpRate: 0.05, range: 4, windup: true, evade: 0.3, allyCharm: 10 },
-    thighSandwichLive: { mpRate: 0.09, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'oshi', mul: 2.2 } },
-    finaleThighPress: { mpRate: 0.26, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'oshi', mul: 1.5 } },
-    nekoPawPunch: { hpRate: 0.06, mpRate: 0.05, range: 1 },
-    fluffyBustHold: { mpRate: 0.15, range: 1 },
-    peaceNyanOffer: { mpRate: 0.05, range: 3, windup: true, evade: 0.25, allyCharm: 12 },
-    pounceLick: { mpRate: 0.07, range: 2, windup: true, evade: 0.25, allyCharm: 10 },
-    nekoBustSmother: { mpRate: 0.09, expRate: 0.04, range: 1, windup: true, evade: 0.2, allyCharm: 14, bonusWhen: { status: 'preyMarked', mul: 2.2 } },
-    hungryCatFeast: { mpRate: 0.26, expRate: 0.07, range: 1, windup: true, allyCharm: 26, bonusWhen: { status: 'preyMarked', mul: 1.5 } },
-    // ---- 強敵17体（skillsWave9.js）----
-    ...WAVE9_SKILL_NUMS,
-    // ---- 強敵22体（skillsWave10.js）----
-    ...WAVE10_SKILL_NUMS,
-    ...DECOY_SKILL_NUMS,
-    // ---- 最上位技（ultimateSkills.js）----
-    ...ULTIMATE_SKILL_NUMS,
-    // ---- 技の刷新で新しく作った技 ----
-    ...REVAMP_NEW_NUMS,
-    // ---- 看板の攻め（skillsSignature.js）----
-    ...SIG_SKILL_NUMS
-  }, REVAMP_NUM_PATCH),
+    // ---- シーフちゃん（docs/girls/thiefChan.md）----
+    thiefPick: { hpRate: 0.08, mpRate: 0.06, range: 1 },                     // スリ
+    thiefBackHold: { mpRate: 0.12, range: 1 },                               // 背面ホールド
+    thiefKiss: { mpRate: 0.09, range: 3, evade: 0.25, allyCharm: 10 },       // 心盗みの投げキッス
+    thiefPeek: { mpRate: 0.07, range: 3, evade: 0.2, allyCharm: 14 },        // 谷間のお宝ちらり見せ
+    thiefShadow: { mpRate: 0.08, range: 4, evade: 0.1, backBonus: 1.3 },     // 忍び足の背後取り（ツリー）
+    thiefSig: { range: 4 },                                                  // うしろから抱きつき（看板の攻め）
+    thiefUltHold: { mpRate: 0.3, range: 1 },                                 // 全搾りの背面ホールド（最上位技）
+    thiefUltHeart: { mpRate: 0.34, expRate: 0.04, range: 5, windup: true, evade: 0.1, allyCharm: 30 },   // 大怪盗のハート泥棒（最上位技）
+    thiefUltVault: { mpRate: 0.2, expRate: 0.03, range: 3, windup: true, evade: 0.05 },                   // 胸元の金庫、大開放（最上位技）
+    // ---- キス小悪魔（docs/girls/kissDevil.md）----
+    kissPeck: { hpRate: 0.06, mpRate: 0.06, range: 1 },                                  // ちゅっ
+    kissHug: { mpRate: 0.12, range: 1 },                                                  // 抱きしめキス
+    kissTriple: { mpRate: 0.1, range: 4, evade: 0.35, allyCharm: 8 },                     // 投げキッス三連射（横によければ避けられる）
+    kissHoming: { mpRate: 0.08, range: 6, evade: 0.1, allyCharm: 8 },                     // どこまでも追いかけキス（ツリー）
+    kissVacuum: { mpRate: 0.26, expRate: 0.03, range: 1 },                                // 深吸いバキュームキス（動けない主人公にだけ）
+    kissRain: { range: 5 },                                                               // 降りそそぐキスの雨（看板の攻め）
+    kissAsk: { mpRate: 0.1, range: 3, evade: 0.2, allyCharm: 16 },                        // 「キスしてほしい？」（ツリー・誘い）
+    kissPrison: { mpRate: 0.18, range: 4, windup: true, evade: 0.1, allyCharm: 24 },      // 閉じこめる、くちびるの檻（最上位技）
+    kissSoul: { mpRate: 0.5, expRate: 0.06, range: 1 },                                  // 魂まで吸うバキュームキス（最上位技）
+    kissStorm: { range: 5 },                                                              // キスの大嵐（最上位技）
+    // ---- ももちゃん（docs/girls/peachGal.md）----
+    peachRub: { hpRate: 0.05, mpRate: 0.07, range: 1 },                                   // すりすり
+    peachCushion: { mpRate: 0.12, range: 1 },                                             // ももクッション
+    peachSwing: { mpRate: 0.08, range: 3, evade: 0.25, allyCharm: 14 },                   // ももふりふりアピール
+    peachMist: { range: 3 },                                                              // 甘い残り香ばらまき（ツリー）
+    peachBeg: { mpRate: 0.1, range: 3, evade: 0.1, allyCharm: 18 },                       // 負けちゃお♡のおねだり（誘い）
+    peachHurricane: { range: 4 },                                                         // ももの香りの大旋風（看板の攻め）
+    peachDive: { mpRate: 0.36, expRate: 0.04, range: 3, windup: true, evade: 0.1, allyCharm: 24 },   // だいすき全力ダイブ（最上位技）
+    peachTempest: { range: 5 },                                                           // ももの香りの大嵐（最上位技）
+    peachTogether: { mpRate: 0.5, expRate: 0.06, range: 3, windup: true, evade: 0.05, allyCharm: 30 }, // ふたりで負けよ♡のおねだり（最上位技）
+    // ---- メイドさん（docs/girls/jitoMaid.md）----
+    maidStepOn: { hpRate: 0.07, mpRate: 0.06, range: 1 },                                  // お足元の確認
+    maidKnee: { mpRate: 0.12, range: 1 },                                                   // 膝ぐりぐり
+    maidReport: { mpRate: 0.06, range: 4, evade: 0.2 },                                     // 弱点の観察記録、読み上げ
+    maidZone: { mpRate: 0.08, range: 3, evade: 0.25, allyCharm: 14 },                       // ちらり絶対領域
+    maidTrip: { mpRate: 0.07, hpRate: 0.04, range: 3, evade: 0.15 },                        // 先回りの足払い（ツリー）
+    maidSig: { range: 5 },                                                                  // 本日の弱点（看板の攻め）
+    maidDeclare: { range: 4 },                                                              // 「あと 3 回で、果てます」（観察 4 から）
+    maidUltLeg: { mpRate: 0.34, expRate: 0.04, range: 4, windup: true, evade: 0.1, allyCharm: 30 },   // 脚組みかえの見せつけ（最上位技）
+    maidUltKnee: { mpRate: 0.3, range: 1 },                                                 // 全力の膝ぐりぐりご奉仕（最上位技・拘束）
+    maidUltReport: { range: 5 },                                                            // 二重予告の本日の弱点（最上位技）
+    // ---- 甘やかしお姉さん（docs/girls/sweetOnee.md）----
+    sweetPat: { hpRate: 0.03, mpRate: 0.03, range: 1 },                                     // なでなで（吸う量はとても少ない）
+    sweetHold: { mpRate: 0.1, range: 1 },                                                   // 恋人つなぎ
+    sweetBeckon: { mpRate: 0.04, range: 3, evade: 0.2, allyCharm: 10 },                     // おいでおいでの手招き
+    sweetHeart: { mpRate: 0.06, range: 4, evade: 0.25, allyCharm: 14 },                     // 指先ハートの贈りもの
+    sweetDrain: { mpRate: 0.4, expRate: 0.05, range: 1 },                                   // とろとろ甘やかしドレイン（安心 80 から）
+    sweetRest: { mpRate: 0.06, range: 3, evade: 0.1, allyCharm: 18 },                       // 「もう、休みましょう？」（誘い）
+    sweetSig: { range: 4 },                                                                 // よしよしの子守唄（看板の攻め）
+    sweetSpot: { range: 3 },                                                                // 偽の休憩所（ツリー）
+    sweetUltPat: { mpRate: 0.3, range: 3, windup: true, evade: 0.1, allyCharm: 30 },        // 極上の手のなでなで（最上位技）
+    sweetUltHug: { mpRate: 0.62, expRate: 0.07, range: 1 },                                 // ぜんぶ受けとめる抱擁（最上位技）
+    sweetUltLull: { range: 5 },                                                             // 二重のよしよし子守唄（最上位技）
+    // 子ごとの技の数値は、作り直し（docs/rework-plan.md）で外した。新しい子の技は、ここに足す
+    // evade: 基本の回避率 / backBonus: 背後からだと吸収が増える / bonusWhen: 主人公がその状態だと吸収が増える
+    ...DECOY_SKILL_NUMS
+  },
   // 最上位技：上位技が「改」になり、その子のレベルが minLevel 以上で使ってくる
   ultimate: {
     minLevel: 50,
@@ -928,7 +525,7 @@ export const B = deepFreeze({
         layout: 'corridor', backMul: 2, backPowerMul: 1.2, followChance: 0.25,   // followChance：後ろからついてくる子の割合
         dungeon: { rooms: { min: 9, max: 12, attempts: 160, minSize: 3, maxSize: 5 }, halls: { min: 0, max: 0, minW: 13, maxW: 17, minH: 9, maxH: 12 }, corridorWidth: { min: 1, max: 2 }, extraCorridorRate: 0.2 }
       },
-      dojo: { seniorLevel: 6, teachEveryTurns: 3, teachLevel: 1, teachRange: 2, teachRacePts: 2, dungeon: { packSize: { min: 2, max: 2 } } }
+      dojo: { seniorLevel: 6, teachEveryTurns: 3, teachLevel: 1, teachRange: 2, dungeon: { packSize: { min: 2, max: 2 } } }
     }
   },
   // 組み合わせ技（battle/combatCombo.js・data/comboSkills.js）：ユナイト攻撃の代わり。必殺技と同じくらいの演出と効果
@@ -1009,7 +606,10 @@ export const B = deepFreeze({
       quickPickpocket: { gold: 0.15, item: 0.3 },   // 海賊メイド
       plunderHands: { gold: 0.25, item: 0.4 },
       sweepPickpocket: { gold: 0.15, item: 0.3 },   // 盗賊お姉さん
-      secretLevelDrain: { gold: 0.1 }
+      secretLevelDrain: { gold: 0.1 },
+      thiefPick: { gold: 0.06, item: 0.25 },       // シーフちゃん：スリ
+      thiefShadow: { gold: 0.1, item: 0.35 },      // シーフちゃん：忍び足の背後取り
+      thiefTribute: { gold: 0.08, item: 0.5 }      // シーフちゃん：手ずから貢がせ（拘束中、自分の手で差し出させる）
     },
     gearWearPerPulse: 1,         // 拘束の吸収1回ごとに、その部位の装備が溶かされる量
     perfumeTurns: 20,
@@ -1088,10 +688,8 @@ export const B = deepFreeze({
   },
   // 敵どうしの教え合い（combatTeach.js）
   teach: {
-    loseWeight: 10,         // 先輩度：種族レベル ＋ 負け癖1段 × これ
+    loseWeight: 10,         // 先輩度：負け癖1段 × これ
     minGap: 5,              // 先輩度がこれだけ違うと、教える／追いつく
-    catchUpPer: 0.06,       // 追いつき：種族レベルが、この階のいちばん高い子より 1 低いごとに、伸び +6%
-    catchUpMax: 5,          // 最大 ×5
     loseCatchUpChance: 0,   // （使わない：負け癖は、手を出した子だけが上がる）
     gapKPer: 20,            // 教える効き目：差 20 ごとに +1 倍（最大 gapKMax）
     gapKMax: 3,
@@ -1099,13 +697,11 @@ export const B = deepFreeze({
     bindFirstSec: 2.5,      // 拘束されてから、最初に教えるまで
     bindEverySec: 5,
     bindMaxPer: 3,          // 1回の拘束で教える回数
-    bindPts: 10,            // 後輩の種族レベルの点数
     bindDrainUp: 0.2,       // 後輩の吸う量 +20%（1回ごと。差が大きいほど多い）
     bindDrainCap: 2.0,
     bindLoseChance: 0,      // （使わない：教え合いで負け癖は上がらない。先輩扱いはそのまま）
     // こすり合わせ中（4 秒ごとに深まるたび）
     rubChance: 0.6,
-    rubPts: 8,
     rubLoseChance: 0
   },
   // 絶頂のあとのこすり合わせ（combatTeach.js）：拘束していた子たちが、二人ずつ組になって、吸った経験値を分け合う
@@ -1116,8 +712,7 @@ export const B = deepFreeze({
     firstShareSec: 1.6,     // 始まってから、最初に分け合うまで
     shares: 4,              // 分け合う回数（始まり ＋ 深まるたび）
     shareRate: 0.3,         // 1回に、相方が吸った分のこれだけをもらう
-    minShare: 20,           // 吸った分が少なくても、これだけはあることにする
-    racePts: 4              // 分け合うたびの、種族レベルの点数
+    minShare: 20            // 吸った分が少なくても、これだけはあることにする
   },
   // 誘いの印（combatLure.js）：必殺技・後ろを向いて♡。敵の目の前のマスに印を出し、自分から乗ると強く食らう
   lure: {
@@ -1134,14 +729,12 @@ export const B = deepFreeze({
       extraChance: 0.35,    // もう1つ吸い取られる確率
       rpRate: 0.25,         // 雪辱ポイント：持っている分のこれだけ（最低 rpMin）
       rpMin: 1,
-      rpRacePts: 0.5,       //   吸った子の種族レベルの点数（1pt ごと）
       resist: 10,           // 耐性：その子の部位の耐性がこれだけ下がる（永続）。吸った子の永続能力が1段上がる
       levels: 50,           // レベル：これだけ下がる。吸った子は、その経験値を自分のものにする
       weights: { rp: 1, upgrade: 1, resist: 1.2, levels: 1.2 }
     },
     backMul: 2.5,           // お願いされて自分から背中を向けたときの、その技の威力（背後からの強さに上乗せ）
-    backCondGain: 1.5,      // その子の蓄積デバフ
-    racePts: 6
+    backCondGain: 1.5       // その子の蓄積デバフ
   },
   // 経験値の濃さ（上限なし）：MP が少ないときに敵の技を受けると、経験値が濃くなっていく。
   //   濃さは絶頂のときにだけ使われる（ふだんのドレインには掛からない）。絶頂した瞬間の濃さを「溜め」にして、
@@ -1185,11 +778,8 @@ export const B = deepFreeze({
     layer: 100,             // ゲージ1本ぶん（それを超えると、色が深くなって2本目に入る）
     popupMin: 3,            // これ以上濃くなったときだけ、主人公の上に出す
     // 濃くする専門の子：MP がいくつでも技で濃くする（mpAt）。技で濃くする量 ×hitMul・焦らしの間に濃くする速さ ×edgeMul
-    specialists: {
-      cosplayer: { mpAt: 1, hitMul: 2.5, edgeMul: 2.5 },
-      // 焦らしの名人（鞭と爪の魔族）：焦らしの間に濃くする速さ ×edgeMul・焦らす時間 ×edgeSecMul（いっしょに拘束していれば、ほかの子の焦らしも長くなる）
-      whipDemoness: { edgeMul: 2.2, edgeSecMul: 1.8 }
-    },
+    //   例: <子のID>: { mpAt: 1, hitMul: 2.5, edgeMul: 2.5 } / 焦らしの名人: { edgeMul: 2.2, edgeSecMul: 1.8 }（焦らす時間 ×edgeSecMul）
+    specialists: {},
     // 味の好み（焦らし方と、濃さのおいしさ）
     tastes: {
       // holdUntil：この濃さに届くまでは、MP が少なくても果てさせずに焦らす（holdChance で。0 なら焦らさない）
@@ -1337,32 +927,6 @@ export const B = deepFreeze({
     loseHabit: 1,           // 受け入れると、その子への負け癖
     refuseCond: 1.0         // 断っても、その子の蓄積デバフは少し進む
   },
-  // 敵の永続能力（enemyPerks.js）。ゲームをまたいで残る
-  // 種族レベル（enemyPerks.js の raceLevel・combatRace.js）。ゲームをまたいで残る。1〜1000
-  raceLevel: {
-    baseNeed: 8,            // 次の種族レベルまでの点数 = baseNeed + needPerTen × (いまのレベル ÷ 10 の切り捨て)
-    needPerTen: 2,
-    ptsPerHeroLevel: 25,    // 吸った経験値の累計：主人公の「次のレベルまでの経験値」1 本ぶんで、この点数
-    climaxPts: 30,          // 絶頂させた（拘束していた子それぞれ）
-    rubPts: 20,             // こすり合わせを完遂した（組のみんな）
-    temptPts: 10,           // 誘惑が成功した（選択肢で受け入れた・見せつけに触れた・おかわりに応じた）
-    gameOverPts: 80,        // ゲームオーバーにした子
-    gameOverOtherPts: 30,   // ゲームオーバーのとき、そばにいた子
-    ultimateAt: 100,        // この種族レベルで、最上位技がひらく
-    needMax: 40,            // 1 レベルに要る点数の上限（上がるほど重くなるが、ここで止まる）
-    // 種族レベルの恩恵（HP は変えない）
-    drainPerSqrt: 0.02,     // 吸う力（MP・経験値）×(1 + drainPerSqrt × √(種族レベル − 1))：100 で ×1.2、1000 で ×1.63、9999 で ×3.0
-    extraSlotsAt: [1000, 2500, 5000, 9999],   // この種族レベルで、永続能力の枠がさらに 1 つずつひらく（5 → 最大 9 枠）
-    perkCapFrom: 250,       // この種族レベルから、永続能力の段の上限が上がる
-    perkCapPer: 500         //   そこから、この数ごとに +1 段（10 段 → 9999 で 29 段）
-  },
-  enemyPerks: {
-    levelsPerSlot: 50,      // 種族レベル 50 ごとに、1 枠ひらく（すぐに1つ覚える）
-    maxSlots: 5,
-    bonusSlots: 5,          // 追加枠：レベルでは増えない。こすり合わせを完遂すると、相手から能力を1つもらう
-    maxLevel: 10,           // それぞれの能力は 10 段まで
-    biasWeight: 4           // その子のチャームポイントに合う能力は、この倍覚えやすい
-  },
   // 敗北後の夢（dream.js）
   dream: {
     sweetMpMul: 1.3,        // 甘える：次の冒険の最大MP
@@ -1436,13 +1000,9 @@ export const B = deepFreeze({
   touch: { tierRate: { low: 0.02, mid: 0.04, high: 0.07 } },
   // 盗品の闇取引（battle/combatFence.js）：シーフ系の子が盗んだ装備・アイテムを、行商ちゃんに売って強くなる
   fence: {
-    thieves: ['thiefGirl', 'mercenary', 'amaamaOtete', 'whimCat'],   // シーフちゃん・盗賊お姉さん・海賊メイド・気まぐれ猫
+    thieves: ['thiefChan'],   // 盗む子の ID（盗んだ物を持ったまま。倒せば取り返せる）
     // 盗む技が当たったとき、装備（武器・防具・装飾品）も盗まれる確率
-    gearChance: {
-      backstabSteal: 0.3, heartThief: 0.25, heartjackMaster: 0.5,            // シーフちゃん
-      sweepPickpocket: 0.3, lootPafuPress: 0.35, grandHeistHug: 0.6,         // 盗賊お姉さん
-      quickPickpocket: 0.3, plunderHands: 0.45                               // 海賊メイド
-    },
+    gearChance: {},         // 技の ID → 確率
     steps: 2,               // 行商ちゃんへ向かう歩数（1 ターン）。盗賊は逃げ足が速い
     price: { weapon: [60, 90, 150, 240], armor: 110, relic: 160 },   // 買い戻しの値段（武器は tier ごと）
     merchantLines: [
@@ -1516,7 +1076,9 @@ export const B = deepFreeze({
   events: {
     minFloor: 2,
     floorChance: 0.4,      // 階ごとに、イベントの場所が 1 つ現れる確率（寝室・隠し金庫・狐の社・行商ちゃん？・採用面接の階）
-    weights: { napRoom: 1, thiefVault: 1.4, foxOmikuji: 1, fakeMerchant: 0.8, maidInterview: 0.8, chinaScroll: 0.9, policeCheck: 0.9, confession: 0.9, witchPotion: 0.9 },
+    // 場所ごとの出やすさ。作り直し（docs/rework-plan.md）で、子ごとのイベントは外したので空（しくみは残す）
+    //   例: { napRoom: 1, thiefVault: 1.4, foxOmikuji: 1, fakeMerchant: 0.8, maidInterview: 0.8, chinaScroll: 0.9, policeCheck: 0.9, confession: 0.9, witchPotion: 0.9 }
+    weights: {},
     napRoom: { drowsy: 60, maids: [1, 2] },          // 寝室：眠気 +drowsy、添い寝メイドが 1〜2 人
     omikuji: { weights: { daikichi: 0.2, kichi: 0.35, kyou: 0.3, daikyou: 0.15 }, kichiMp: 0.3, focusTurns: 5, daikyouDensity: 40, charmTurns: 2 },
     fakeMerchant: { price: 35, offers: 3 },          // 行商ちゃん？：格安の装飾品（買うと、呪いの装飾品）
@@ -1525,32 +1087,12 @@ export const B = deepFreeze({
     witchPotion: { weights: { good: 0.35, odd: 0.35, bad: 0.3 }, goodTurns: 5, oddDensityMul: 0.5, badDensity: 40, badCharm: 2 },   // 調合台の薬
     whisperTurns: 3,                                  // 内緒話：左右から挟まれて、これだけ過ごす
     // イベントの途中の子は、出やすい（出やすさ ×(1 + perStep × 進んだ回数)。達成したら、ふつうに戻る）
-    spawnBoost: { bedroomDevil: { event: 'apprenticeDebut', perStep: 6 } }
+    spawnBoost: {}   // 例: <子のID>: { event: <イベントID>, perStep: 6 }
   },
   // 目覚めた力（data/awakenings.js）。目覚めた子を倒す・その子の誘惑をはねのけると、雪辱ポイント（力の数 ×）
+  //   子ごとの力の数値は、作り直し（docs/rework-plan.md）で外した。スキルツリーの完全体で作り直す
   awaken: {
-    rpKill: 15, rpResist: 4,
-    thiefGold: 2, thiefGear: 2, thiefItem: 2,          // 盗賊たち：お金・装備・アイテムを盗む
-    fenceBuyBackMul: 3,                               // 目覚めた盗賊に売られた物：買い戻しの値段 ×
-    thiefLootMul: 1.5, thiefWarp: [5, 9],             // 大怪盗の手口：盗品を持つ間の技・盗んだら煙玉で消える距離
-    mercLoot: 3, mercReturnMul: 0.33,                 // 根こそぎの盗賊：盗む量・上限 ×3。倒しても、戻るのは（ふだんの ×1.5 の）1/3 ＝ 半分
-    oteteGoldRate: 0.06, oteteBindSnatchMul: 6,       // 七つの海の手癖：どの技でも所持金のこれだけ・拘束中にポーチを漁る確率 ×
-    catStealRange: 2, catPress: 1, catPressMp: 2.5, catFencePressMul: 1.5, catBareMul: 0.35, // 気まぐれ猫（なつき猫の甘え catPressMp・気まぐれの本性 catPress など）
-    apprenticeMul: 1.4,                               // 一人前のサキュバス
-    napAura: 2, napRange: 2,                          // 深い眠りへの誘い
-    commandTurns: 3, commandMul: 1.5,                 // 完璧な采配
-    vaultHp: 1.6, vaultLootPer: 50, vaultMax: 0.8,    // 金庫番の執念
-    foxStairs: 2, foxMul: 1.3, foxDodge: 0.25,        // 狐の神託・化け狐の変化
-    casinoTurns: 2, casinoLoseMul: 2,                 // 仕組まれた賭け
-    chinaSealTurns: 2,                                // 秘伝の点穴
-    policeSeize: 0.3,                                 // 押収
-    tutorCage: 3, tutorWrongMul: 2,                   // 居残り補習
-    mirrorMul: 1.4, mirrorTurns: 2,                   // 写し身の極み
-    tasteMaxAdd: 3, tastePerMarkAdd: 0.2,             // おかわり自由
-    sisterBind: 1.5, sisterMul: 1.2,                  // 祈りの束縛
-    witchCharm: 0.35, witchCharmTurns: 2,             // 惚れ薬の調合
-    whisperMul: 1.6,                                  // 囁きの重奏
-    maidMul: 1.5                                      // ご奉仕の連携
+    rpKill: 15, rpResist: 4
   },
   // 行商ちゃん
   merchant: {
@@ -1573,6 +1115,151 @@ export const B = deepFreeze({
   // 永続デバフ「重なる堕落」（battle/stackedFall.js）：ほかの永続デバフが at の数だけ重なるごとに 1 段。
   //   段ごとに、吸われる経験値が expMul 倍（レベルによる換算の代わり。堕ちているほど、一度に何万も吸われる）
   stackedFall: { at: [3, 6, 10, 15, 20], expMul: [3, 10, 30, 100, 300] },
+  // 絶頂のしかた（battle/climaxKind.js・data/climaxKinds.js）。絶頂した瞬間に、どの種類かを決める
+  //   drainMul：絶頂の瞬間の吸い上げの倍率 / points：絶頂させた子のスキルツリーに入る点（charm 魅力・cruel 凶悪・tease 意地悪）
+  climaxKinds: {
+    bind:       { drainMul: 1.0, points: { cruel: 2 } },                     // 拘束で果てる
+    skill:      { drainMul: 1.0, points: { charm: 1, cruel: 1 } },           // 技で果てる
+    combo:      { drainMul: 1.0, points: { charm: 1, cruel: 1 } },           // 組み合わせ技
+    ultimate:   { drainMul: 1.0, points: { charm: 1, cruel: 1, tease: 1 } }, // 最上位技
+    gaze:       { drainMul: 1.0, points: { charm: 2 } },                     // 見とれ
+    burst:      { drainMul: 1.0, points: { tease: 2 } },                     // 暴発
+    declared:   { drainMul: 1.2, points: { tease: 2 }, withinTurns: 1 },     // 宣言どおり（宣言が決まってから withinTurns ターン以内）
+    edgeBreak:  { drainMul: 1.4, points: { tease: 3 }, condenseAt: 1.2 },    // 寸止めの決壊（焦らしの凝縮がこれ以上。上限は scent.condenseMax）
+    showTouch:  { drainMul: 1.2, points: { charm: 2 }, withinTurns: 3 },     // 見せつけに触れて（触れてから withinTurns ターン以内）
+    selfAccept: { drainMul: 1.6, points: { charm: 3 } },                     // 自分から（誘惑を受け入れて捕まった・あきらめた）
+    crowd:      { drainMul: 1.3, points: { charm: 1, cruel: 2 }, binders: 3 }, // 何人かに同時に（binders 人以上に拘束されて）
+    afterglow:  { drainMul: 1.6, points: { cruel: 2 } }                      // 追い絶頂（余韻のうちに・解放されて climax.chainTurns ターン以内に、また果てた）
+  },
+  // 深い絶頂：経験値の濃さが densityAt 以上なら、どの絶頂でも深くなる（吸い上げ ×drainMul・ツリーの点 ×pointMul）
+  deepClimax: { densityAt: 1200, drainMul: 1.5, pointMul: 1.5 },   // 自動プレイ（続けて遊ぶ）で、絶頂の瞬間の濃さの上位 1 割ほど
+  // 敵ごとのスキルツリー（battle/skillTree.js・data/skillTrees.js）。ゲームをまたいで残る
+  // 女の子ごとのしくみ（battle/girls/<子のID>.js）。キャラ設計書は docs/girls/<子のID>.md
+  girls: {
+    thiefChan: {
+      // カモ度（0〜100。その冒険のあいだ）。100 になったら、もう下がらない
+      kamo: {
+        max: 100,
+        gain: { gaze: 4, accept: 15, idle: 5, repeat: 3, hit: 1, pressPerSec: 1.5 },
+        lose: { face: 5, escape: 8, resist: 5, kill: 20 },
+        faceEvery: 2,          // 振り向いて下がるのは、このターンごとに 1 回まで
+        idleSec: 3,            // 拘束中、これだけ連打しないと「連打をやめた」
+        drainMax: 0.3,         // カモ度 100 で、彼女が吸う量 +30%
+        surrenderMax: 0.5,     // カモ度 100 で、背後からの拘束の「はじめから身を任せている分」+50%（backAttack.bindSurrender に対して）
+        callAt: 50             // これ以上で「カモくん」
+      },
+      // 胸元の金庫：盗んだ物（経験値・アイテム・心）を貯める。貯めた量が強さになる
+      vault: {
+        expShare: 0.1,         // 彼女が吸った経験値のうち、金庫に入る割合（強さの点には、1 回の吸い上げ = 1 点）
+        ptsPerStage: 12,       // 点がこれだけで、金庫の段が 1 つ上がる
+        maxStage: 5,
+        drainPerStage: 0.06,   // 段ごとに、吸う量 +6%（溜め込み癖で ×greedyMul）
+        greedyMul: 2.5,
+        greedyOpenTurns: 1,    // 溜め込み癖：盗んだ直後は欲張って、受けるダメージ ×greedyHitMul
+        greedyHitMul: 1.5,
+        interestEvery: 4,      // 利子：このターンごとに、点 +1
+        openPerStage: 0.35     // 胸元の金庫、大開放：段ごとに威力 +35%（使うと金庫は空になる）
+      },
+      // 背面ホールドの 3 段（脱力 = bound.surrenderRate で進む）
+      hold: {
+        phase2: 0.35, phase3: 0.7,
+        mul: [1, 1.3, 1.75],   // ぎゅっ・だせだせ♡・出させる
+        rhythmMul: 1.25,       // だせだせ♡：合いの手の拍（2 回に 1 回）は、さらに強い
+        dasedaseUp: 1.6,       // だせだせ♡強化（ツリー）：2 段目・3 段目に、さらに
+        pressSurrenderPerSec: 0.06,   // 身を任せる：脱力の溜まりが速くなる
+        tributeEverySec: 4,    // 手ずから貢がせ（ツリー）：拘束中、このくらいの間隔で、自分の手で差し出させる
+        ultMul: 2.2,           // 全搾りの背面ホールド：はじめから 3 段目、さらに吸う量 ×ultMul
+        sigStartSurrender: 0.3 // 看板の攻めが決まったとき：2 段目の近くから始まる
+      },
+      flee: { turns: 2, weight: 6 },          // 目覚め 0〜1：盗んだら離れる
+      lurk: { awaken: 2 },                    // 目覚め 2：物陰で待つ（見えていても、隣に来るまで近づかない）
+      behind: { awaken: 4, chance: 0.5 },     // 目覚め 4：いつも背後をねらう（向きを合わされたら回り込む）
+      cling: { turns: 2, bindMul: 4 },        // ずっとおんぶ（ツリー）：拘束のあと、張りついて離れない
+      watchMe: { dodge: 0.35 },               // 私だけ見て（ツリー）：ほかの子への攻撃が、空振りしやすい
+      peekStrong: 1.6,                        // ちらり上手（ツリー）：ちらり見せの威力
+      kissSteal: { turns: 3 },                // 意地泥棒（ツリー）：投げキッスが当たると、誘惑に弱くなる（注意散漫）
+      likeSteal: { charmChance: 0.4 },        // 好意泥棒（ツリー）：投げキッスで魅了される確率
+      splitBook: { goldMul: 2 },              // 山分けの帳簿（ツリー）：盗むお金
+      cloak: { recloakTurns: 3, ambushSurrender: 0.45 }   // 完全体：透明化（攻撃が当たると解ける）。背後から現れると、深く身を任せてしまう
+    },
+    kissDevil: {
+      // キスの印（0〜5。完全体は 6）：主人公につく。増えるほど魅了され、最後は動けない
+      mark: {
+        max: 5, maxComplete: 6,
+        decayTurns: 2, decayTurnsSlow: 3,   // キスされないまま、これだけたつと 1 つ減る（キスの道 2 段で slow）
+        hitDown: 1,                         // 彼女に攻撃を当てると、これだけ減る
+        afterPin: 1,                        // 動けない状態が終わると、ここまで戻る
+        acceptGain: 2,                      // キスを受け入れた（誘い）
+        drainPer: 0.08,                     // 印 1 つにつき、彼女が吸う量 +8%
+        gazeAt: 3, faceAt: 3, walkAt: 4, pinAt: 5,
+        pinTurns: 2, pinTurnsLong: 3        // 動けない（吸い上げの道 2 段で long）
+      },
+      vacuum: { pinnedWeight: 12, waveUp: 1.35, drainUp: 1.6 },   // 深吸いバキュームキス：動けないと、まず使う／吸い込みの波 4 回／+60%
+      hugMarkEvery: 3,                      // 抱きしめキスで印 +1 になる間隔（秒。吸い上げの道 4 段）
+      prisonMarks: 3                        // くちびるの檻：一度に付く印
+    },
+    peachGal: {
+      // いつもの匂い（まわりのもや）と、とろけ（0〜100。主人公につく）
+      aura: { r: 2, rWide: 3, gain: 5, gainWideMul: 1.5, outside: 8, completeGain: 2 },
+      melt: { max: 100, rub: 6, rubUp: 12, swing: 12, cushionPerSec: 3, temptAt: 30, swayAt: 60, giveUpAt: 90, temptMul: 1.5, drainMax: 0.25 },
+      // 仲良し度（0〜100。その冒険のあいだ）
+      friend: {
+        max: 100,
+        gain: { accept: 15, noStruggle: 5, auraPerTurn: 1, approach: 5 },
+        lose: { resist: 5, hit: 5, kill: 20 },
+        friendUp: 1.5,                      // 甘えんぼの道 3 段：仲良し度の上がり方
+        drainMax: 0.3, callAt: 50
+      },
+      sulk: { mpRate: 0.06 },               // おねだりを断ると、すねて少し吸う（おねだりの道 1 段）
+      cushionUp: 1.4,                       // ももクッション +40%（むんむんの道 3 段）
+      hugUp: 1.3                            // 甘えんぼの道 4 段：拘束で吸う量
+    },
+    jitoMaid: {
+      // 観察（0〜5。その冒険のあいだ）：彼女が主人公を見ているあいだに進む
+      watch: {
+        max: 5, everyTurns: 3, sight: 6, fastMul: 1.5,
+        habitGain: 1, climaxGain: 2, hitDown: 1, awayTurns: 3, perfectStart: 2,
+        weakAt: 1, aimAt: 2, readAt: 3, edgeAt: 4, doneAt: 5
+      },
+      weakMul: 1.15,          // 弱点の部位（足・胸）で突く（観察 2 から）
+      overwriteMul: 1.1,      // 弱点が口・手・お尻：足で「上書き」する
+      readMul: 1.2,           // 観察 3：避ける先を読む（遠距離の技）
+      doneMul: 1.2,           // 観察 5：記録、完了
+      weakUpMul: 1.3,         // 観察の道 3 段：弱点を突く技
+      knee: { softSec: 3, grindSec: 7, mul: [0.6, 1.0, 1.45], grindUp: 1.3, pressUp: 1.6 },   // 膝ぐりぐりの 3 段（そっと・ぐりぐり・ぐりぃっ）
+      edgeMul: 1.6,           // 膝の道 4 段・観察 4：焦らしが長い（寸止めの決壊を狙う）
+      cling: { turns: 1, bindMul: 4 },
+      reportTurns: 3          // 読み上げ：弱点看破（吸われる経験値が増える）のターン
+    },
+    sweetOnee: {
+      // 安心（0〜100。主人公につく）。溜まるほど損になる
+      relief: {
+        max: 100, pat: 10, patUp: 15, heart: 15, accept: 25, comfort: 10, comfortUp: 20, idlePerTurn: 3,
+        hitDown: 15, resistDown: 10, awayDown: 5, awayDist: 4, nearDist: 2,
+        noticeAt: 30, temptAt: 60, exploitAt: 80, exploitAtEarly: 70, meltAt: 100,
+        drainMax: 0.6,        // 安心 100 で、とろとろ甘やかしドレイン +60%（ほかの技は drainOther）
+        drainOther: 0.25,
+        surrender: 0.4,       // 安心 100：捕まると、はじめから身を任せている
+        completeStart: 30
+      },
+      holdUp: 1.3, drainUp: 1.4, cling: { turns: 1, bindMul: 4 },
+      holdReliefEvery: 3      // 恋人つなぎで、安心が上がる間隔（秒）
+    }
+  },
+  skillTree: {
+    stageNeed: [3, 6, 10, 15, 20],   // 各段に上がるのに要る点（1 段目から）。5 段で合計 54 点
+    completeAt: 5,                    // 3 本とも、この段に届くと完全体
+    favoriteMul: 2,                   // その子の得意な絶頂は、点がこの倍
+    defeat: { giveUp: { charm: 3 }, exhausted: { cruel: 5 } },   // 負け方：あきらめた・経験値を吸い尽くされた
+    // 育ちたがる：伸ばしたい枝（次の段にいちばん近い枝）のための攻めを選びやすい（battle/combatTree.js）
+    //   行動の重み（attack 通常・bind 拘束・special 必殺技・tactic 手口・idle 様子見）・見せつけの出やすさ（showOff）・焦らす長さ（edgeSec）
+    want: {
+      charm: { special: 1.3, tactic: 1.2, showOff: 1.6 },
+      cruel: { bind: 1.4, attack: 1.15 },
+      tease: { special: 1.2, idle: 1.4, edgeSec: 1.4 },
+      sayChance: 0.3            // 見えているとき、伸ばしたいことを口にする確率（1 つの階で 1 人 1 回）
+    }
+  },
   // 永続デバフの、女の子どうしの相乗効果（battle/debuffSynergy.js）
   //   系統の共鳴：同じ系統の子から resonanceAt 個以上 → その系統の子が吸う量 +resonancePer × 超えた数（上限 +resonanceCap）
   //   虜の名：同じ系統の別々の thrallAt 人以上 → その系統の子すべて ×thrallMul
@@ -1593,8 +1280,7 @@ export const B = deepFreeze({
   solo: { startMul: 1.5, expPerSec: 3.0, capPulseSec: 3.0, pulsesPerSec: 2, shareMul: 1.8, kindMul: { skill: 1, combo: 1, ultimate: 1.6, gaze: 1, burst: 2.0 }, burstTurns: 6,
     burstKeep: { mp: 0.5 }, burstSecMul: 0.4,
     burstAfterglowMul: 0.35,   // 暴発の余韻（行動不能になりやすいターン数）：ふつうの絶頂のこれだけ（最低 1 ターン）   // 暴発：MP は半分までしか戻らない（濃さは最後のドレインが無いので、使い残しがそのまま残る）
-    // 技で果てさせた子の育ち：レベルは上乗せしない。永続技能を perkGrants 個（果て方ごと）。上位技がまだなら開放（battle/combatSolo.soloGrowth）
-    growMul: 2, perkGrants: { skill: 2, combo: 2, ultimate: 3, gaze: 1, burst: 1 },
+    growMul: 2,
     finish: { below: 0.3, ultimate: 0.5 },
     sceneSec: { see: 2.6, tease: 2.2, after: 3.0, afterBurst: 1.2 },
     // チャームポイントで吸う（ui/soloSceneView.js）：責め 1 段ごとの寄り tease・余韻の寄り after・いちばん寄ったときの拡大 zoom・部位を置く高さ centerY（画面の割合）
@@ -1761,7 +1447,6 @@ export const B = deepFreeze({
   },
 
   // ---- 成長・癖 ----
-  abilities: { maxLevel: 10, totalCapPerRace: 60, ptPerLevel: 3 },
   // ---- 柔らかさ（v6.7）----
   softness: {
     default: 50,
@@ -1887,7 +1572,6 @@ export const B = deepFreeze({
     bystanderRate: 0.5,         // 同じ戦闘にいた他の種族への加算率
     clearDungeonLoss: 5,        // ダンジョンクリアで全種族から引く量
     weight: { attackCut: 0.6, bindGain: 1.0, tacticGain: 0.6, specialGain: 0.6 },
-    teasingPerLevel: 0.06,
     rememberBoost: 0.6,         // 最後に負けた技の重みの上乗せ
     rememberTierBonus: { stranger: 0, familiar: 0.2, knowing: 0.4 },
     rememberPositionBias: 0.3,  // 記憶した拘束技の位置取りを優先する度合い
@@ -1951,12 +1635,9 @@ export const B = deepFreeze({
       // よく出る子：ギャル・バニー・サキュバス（重み ×mul）。デバッグで、ステージごとに変えられる
       spawnBias: {
         mul: 2,   // よく出る子（前は ×4。ほかの子がほとんど出なくなるので弱めた）
-        species: ['blueHairGal', 'tia', 'latexGal'],
-        groups: ['bunny', 'succubus'],
-        groupMembers: {
-          bunny: ['pleadingBunny', 'blondeBunny', 'powerBunny', 'velvetBunny', 'sweetBunny', 'silverBunny'],
-          succubus: ['pinkSuccubus', 'expressionlessSuccubus', 'demonicLady', 'corruptionLady', 'majo', 'whipDemoness', 'succubusNun', 'heartEyeDevil', 'bedroomDevil']
-        }
+        species: [],
+        groups: [],
+        groupMembers: {}
       },
       dungeon: {
         layout: 'district',
@@ -1991,12 +1672,11 @@ export const B = deepFreeze({
       // よく出る子：結界を張る強敵・メイド・バニー・サキュバス（重み ×mul）
       spawnBias: {
         mul: 2,   // よく出る子（前は ×3）
-        species: ['lilacNeko', 'cautionHood', 'crimsonTwintail', 'heartHandBunny', 'smirkSuccubus', 'whisperTwins', 'crimsonDemonMaid', 'ribbonMaid', 'tongueBunny',
-          'roseMaid', 'blondeBunny', 'velvetBunny', 'pinkSuccubus', 'heartEyeDevil', 'demonicLady']
+        species: []
       },
       // 強敵：1 階から、1 階に 2 体まで。結界を張る子が、どの階にも必ず 1 体はいる
       // guaranteeChance：結界を張る子が必ず出る階の割合（毎階だと、この 6 人ばかりになるので半分に。満遍なく）
-      strong: { minFloor: 1, maxPerFloor: 2, guarantee: ['lilacNeko', 'cautionHood', 'crimsonTwintail', 'heartHandBunny', 'smirkSuccubus', 'whisperTwins'], guaranteeChance: 0.5 },
+      strong: { minFloor: 1, maxPerFloor: 2, guarantee: [], guaranteeChance: 0.5 },
       dungeon: {
         layout: 'brothel',
         width: 62,
@@ -2197,7 +1877,6 @@ export const B = deepFreeze({
     resistDrop: 1,           // その部位の耐性（永続）
     loseChance: 0.08,        // その子への負け癖
     critChance: 0.2,         // フラッシュバック（クリティカル）。柔らかさで上がる
-    perkGrowChance: 0.2,     // 触れさせた子の永続能力が上がる
     blissSec: 3,             // 触れたあと、甘い演出が強まる時間
     lowMpWhisperRatio: 0.25  // MPがこの割合を下回ると、拘束役が囁く
   },
@@ -2206,7 +1885,7 @@ export const B = deepFreeze({
   // 堕ち度の表示（ハートの刻印）。mood が最大のとき、画面の縁がこの濃さで桃色に染まる
   corruptionUi: { x: 16, y: 160, edgeAlpha: 0.14 },
   // 強くなった敵の頭上のハート（上位技 2、進化した技 1つにつき 1、敵の成長 levelsPerHeart ごとに 1）
-  enemyPower: { advanced: 2, evolvedSkill: 1, levelsPerHeart: 3, max: 5 },
+  enemyPower: { evolvedSkill: 1, levelsPerHeart: 3, max: 5 },
   // 敵の戦い方（data/enemyStyles.js）。weights：行動の重みの倍率（attack・bind・special・idle・move）／tough：受けるダメージの倍率
   //   強み（battle/skillTypes.js）：bindEscapeMul・bindDrainMul 拘束の脱出に必要な数・吸う量／condMul 技で溜まる蓄積デバフ／rangeAdd 離れて使う技の射程
   enemyStyle: {
@@ -2341,17 +2020,13 @@ export const B = deepFreeze({
   temptation: {
     // 選択肢（受け入れる／拒否する）を出す技。戦闘のテンポのため、わざと受けても不自然でない技だけ（見る・聴く・受け止める）。
     //   ほかの子の誘いの技は、選択肢を出さずに、ふつうの技として当たる（技の刷新で差し替える。docs/skill-revamp-plan.md）
+    //   子ごとの誘いの技は、作り直し（docs/rework-plan.md）で外した。新しい子の分をここに足す
     choiceSkills: [
-      'mikuBlowKiss',        // ミクちゃん：投げキッス（受け止める）
-      'lookAtMe',            // 控えめアイドル：わたしを見てください（見つめる）
-      'peachBreath',         // 黒髪リボンちゃん：桃色の吐息（吸い込む）
-      'lullaby',             // 夢見のお姉さん：ねんねの子守唄（聴く）
-      'sweetBlessing',       // 天使ちゃん：あまあま祝福（受け取る）
-      'privateDanceOffer',   // ベールの踊り子：踊りを見ていく
-      'sakuraStorm',         // 見返りの妖女：振り向いた後ろ姿を見る
-      'stillWatching',       // むちむち小悪魔：見とれ続ける
-      'lookAwayQ',           // 強引な桃髪メイド：目を逸らすか
-      'frontRowOffer'        // 堕ちた駆け出しアイドル：最前列で見る
+      'thiefPeek',           // シーフちゃん：谷間のお宝ちらり見せ（近づいて見る）
+      'kissAsk',             // キス小悪魔：「キスしてほしい？」（ツリー）
+      'peachBeg',            // ももちゃん：負けちゃお♡のおねだり
+      'maidZone',            // メイドさん：ちらり絶対領域（見る）
+      'sweetRest'            // 甘やかしお姉さん：「もう、休みましょう？」
     ],
     warningSec: 3,
     timeoutSec: 6,
@@ -2392,7 +2067,7 @@ export const B = deepFreeze({
     maxAlive: 4,              // 階にいる冒険者は、これまで（敵がまとめて湧くときに、いっしょに来る分も含めて）
     crowdChance: 0.6,         // 敵が 2 体以上まとめて湧いたとき（大広間の待ち伏せ・拘束の声など）、冒険者もいっしょに来る確率
     crowdCount: [1, 2],       // そのときに来る人数
-    girlChance: 0.35,         // 女の子の冒険者である確率
+    girlChance: 0,         // 女の子の冒険者である確率
     minHeroDist: 8,           // 階の始まりから、これだけ離れた所に居る（敵が複数いる所のそば）
     level: [100, 999],        // 冒険者のレベル（吸われるほど下がる）
     threatRange: 4,           // これ以内に女の子がいると、逃げる（勇気があれば向かっていく）

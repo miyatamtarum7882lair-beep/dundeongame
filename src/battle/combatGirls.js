@@ -1,0 +1,87 @@
+// File: src/battle/combatGirls.js
+// Combat のメソッド群：女の子ごとのしくみ（battle/girls/<子のID>.js）を、戦闘の要所から呼ぶ。
+//   呼ぶ所（その子の kit に、同じ名前の関数があれば呼ぶ。this は Combat）
+//     drainMul(e, skillId, flags)   技で吸う量の倍率（useSkill）
+//     bindMul(e, b, bound)          拘束で吸う量の倍率（binderPulse）
+//     skillHit(e, pl)               技が当たった（onStageEnd）
+//     choice(e, skillId, answer)    誘いの答え（resolveChoice）
+//     bindStart(e, skillId)         拘束が始まった（startBound）
+//     bindSecond(e, b, bound)       拘束の 1 秒ごと（boundSecond）
+//     bindEnd(e, b, reason)         拘束が解けた（escapeBound。reason：escape / climax）
+//     damaged(e, dmg)               主人公に叩かれた（onEnemyDamaged）
+//     defendSelf(e) / defendOther(target)   主人公の攻撃の空振り・ダメージ倍率（heroAttack）
+//     killed(e)                     倒れた（gimmickOnKill）
+//     act(e)                        敵の番のはじめ。true なら、その番はおしまい（exploration）
+//     weights(e, actions, dist)     行動の重み（enemyActions）
+//     strikeHit(e, k)               看板の攻めの予告に当たった（sigHit）
+//     voice(e, line)                台詞の言い換え（speak）
+//     turnEnd()                     主人公のターンの終わり（その子が階にいるとき、1 回）
+//     otherHit(e, pl)               ほかの子の技が当たった（その子が階にいるとき）
+//     climaxStart(units)            主人公が絶頂した（その子が階にいるとき）
+//     edgeSecMul(e)                 焦らしの長さ（treeEdgeSecMul）
+//   たまっていくもの（meter）：save.currentRun.girlMeters（画面の表示は data/girlMeters.js）
+import { GIRL_KITS } from './girls/index.js';
+
+export const girlMethods = {
+  girlKitOf(e) {
+    return e?.kind === 'enemy' ? GIRL_KITS[e.speciesId] ?? null : null;
+  },
+
+  /** その子の kit の name を呼ぶ（無ければ undefined） */
+  girlHook(name, e, ...args) {
+    const kit = this.girlKitOf(e);
+    return kit?.[name] ? kit[name].call(this, e, ...args) : undefined;
+  },
+
+  /** いまの階にいる子の kit（同じ子は 1 回） */
+  girlKitsHere() {
+    const seen = new Set();
+    const out = [];
+    for (const u of this.exp?.units ?? []) {
+      if (u.kind !== 'enemy' || seen.has(u.speciesId)) continue;
+      seen.add(u.speciesId);
+      if (GIRL_KITS[u.speciesId]) out.push(GIRL_KITS[u.speciesId]);
+    }
+    return out;
+  },
+
+  /** 階にいる子の kit の name を、それぞれ 1 回呼ぶ */
+  girlEach(name, ...args) {
+    for (const kit of this.girlKitsHere()) kit[name]?.call(this, ...args);
+  },
+
+  /** ほかの子の技が当たった：その場にいる子の otherHit（自分の技は除く） */
+  girlOtherHit(e, pl) {
+    for (const kit of this.girlKitsHere()) if (kit.id !== e?.speciesId) kit.otherHit?.call(this, e, pl);
+  },
+
+  girlDrainMul(e, skillId, flags) {
+    return this.girlHook('drainMul', e, skillId, flags) ?? 1;
+  },
+
+  girlAct(e) {
+    return Boolean(this.girlHook('act', e));
+  },
+
+  /** 主人公の攻撃の空振り・ダメージ倍率：{ dodge, mul } か null */
+  girlDefendMod(target) {
+    let out = this.girlHook('defendSelf', target) ?? null;
+    for (const kit of this.girlKitsHere()) {
+      const m = kit.defendOther?.call(this, target);
+      if (!m) continue;
+      out = { ...(out ?? {}), dodge: Boolean(out?.dodge || m.dodge), mul: (out?.mul ?? 1) * (m.mul ?? 1) };
+    }
+    return out;
+  },
+
+  // ---- たまっていくもの ----
+  meter(key) {
+    return this.save.currentRun.girlMeters?.[key] ?? 0;
+  },
+
+  setMeter(key, n) {
+    const run = this.save.currentRun;
+    run.girlMeters ??= {};
+    run.girlMeters[key] = Math.round(n * 100) / 100;
+  }
+};

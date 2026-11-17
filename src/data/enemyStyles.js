@@ -16,26 +16,8 @@ export const ENEMY_STYLES = {
   tempter: { name: '誘い上手', icon: '♪', desc: '誘いの技と見せつけを、しつこく使ってくる' }
 };
 
-export const STYLE_OF = {
-  kitten: 'tempter', blackRibbon: 'keep', pinkFox: 'rush', thiefGirl: 'stalker', mikuGirl: 'cling', pleadingBunny: 'ambush',
-  angelGirl: 'caster', blondeBunny: 'tank', blueHairGal: 'rush', darkSister: 'caster', dreamLady: 'keep', kissHunter: 'stalker',
-  littleDevilLady: 'tempter', pamperingLady: 'cling', powerBunny: 'tank', silverFoxMaid: 'ambush', velvetBunny: 'rush',
-  whisperDevil: 'stalker', demonicChinaGirl: 'ambush', sakuraEnchantress: 'tease', tricksterDevil: 'ambush', blondeMaid: 'pack',
-  sweetBunny: 'cling', yandereGirl: 'cling', littleDevilMaid: 'tempter', jiangshiGirl: 'rush', silverDevil: 'tempter',
-  expressionlessSuccubus: 'tank', sweetCatMaid: 'cling', demonicLady: 'caster', mischievousDevil: 'stalker', shyIdol: 'shy',
-  corruptionLady: 'tempter', pinkSuccubus: 'cling', curvyLittleDevil: 'tease', bluePrincess: 'tank', blackSister: 'caster',
-  silverBunny: 'stalker', assertiveMaid: 'pack', amaamaOtete: 'stalker', muniMuni: 'cling', cosplayer: 'caster',
-  chapatsuJD: 'tank', majo: 'keep', odoriko: 'tease', teisatu: 'rush', tia: 'pack', yellowHip: 'tank', silverBob: 'ambush',
-  whipDemoness: 'tease', fangTwintail: 'rush', mercenary: 'ambush', backlessBeauty: 'tease', succubusNun: 'caster',
-  heartEyeDevil: 'tank', nurse: 'tempter', latexGal: 'tease', bedroomDevil: 'shy', roseMaid: 'pack', angelSister: 'pack',
-  indigoIdol: 'keep', pinkCat: 'rush',
-  // 強敵・第5弾
-  lilacNeko: 'cling', cautionHood: 'stalker', wetSilverLady: 'tempter', jitoTwintail: 'tank', tongueBunny: 'ambush', hornedEmpress: 'keep',
-  fangPuppy: 'rush', heartHandBunny: 'tempter', crimsonDemonMaid: 'caster', ribbonMaid: 'pack', crimsonTwintail: 'caster', furWolf: 'ambush',
-  beretDevil: 'tease', momoImp: 'tank', smirkSuccubus: 'stalker', shushCat: 'stalker', whisperTwins: 'stalker',
-  // 強敵・第6弾
-  shackleAne: 'keep', leashImo: 'stalker', peachHorn: 'cling', violetHorn: 'cling', tasteAo: 'stalker', tasteKii: 'rush', streamerGal: 'keep', kunoichi: 'ambush', casinoBunny: 'tank', whimCat: 'tease', secretaryBunny: 'caster', maskDJ: 'caster', bunChina: 'tempter', foxMiko: 'caster', clingyDevil: 'cling', poleBunny: 'tease', sheerFairy: 'keep', fallenTutor: 'caster', maskedNun: 'caster', barBunny: 'tank', nappingMaid: 'tempter', headMaid: 'keep'
-};
+// 子ごとの割り当ては、作り直し（docs/rework-plan.md）で外した。新しい子を足す
+export const STYLE_OF = {};
 
 /** その子の戦い方の id（割り当ての無い子は null） */
 export const styleIdOf = (speciesId) => STYLE_OF[speciesId] ?? null;

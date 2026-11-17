@@ -4,7 +4,10 @@
 //   npm run sprite -- prompt kitten walk_side  ChatGPT に貼る依頼文を表示
 //   npm run sprite -- build kitten             work/kitten/ の画像から public/assets/sprites/kitten.png と kitten.json を作る
 //   npm run sprite -- watch kitten             work/kitten/ を監視し、画像を入れるたびに自動で作り直す
+//   髪型ごとの絵（作り直しの女の子）: work/<キャラID>/<髪型ID>/ に置くと、髪型ごとに
+//   public/assets/sprites/<キャラID>.<髪型ID>.png / .json を作る（例: thiefChan.straight.png）
 // 背景は単色マゼンタ（#ff00ff）。透過PNGならそのまま使う。
+// 1コマ 64×96 ちょうどで描かれた絵（idle.png が 64×96）は、縮小せずにそのまま並べる。
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -359,13 +362,110 @@ async function loadOverride(dir, motionId, index) {
 }
 
 // ---- 組み立て ----
+// 髪型のフォルダ（中に idle の画像があるフォルダ）。無ければ空
+function hairStyleDirs(id) {
+  const dir = workDir(id);
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && findImage(path.join(dir, e.name), 'idle'))
+    .map((e) => e.name);
+}
+
 async function build(id) {
   const dir = workDir(id);
   if (!fs.existsSync(dir)) {
     throw new Error(`${dir} がありません。npm run sprite -- list ${id} で作れます`);
   }
-  const scaleOverrides = readJson(path.join(dir, 'scale.json'));   // 例: { "skill_blowKiss": 0.9 }
+  const styles = hairStyleDirs(id);
+  if (styles.length === 0) return buildOne(id, dir, id);
+  for (const style of styles) {
+    console.log(`
+■ 髪型 ${style}`);
+    await buildOne(id, path.join(dir, style), `${id}.${style}`);
+  }
+}
+
+// 1コマ 64×96 ちょうどで描かれた絵か（idle で判定する）
+async function isPixelFinal(dir) {
+  const file = findImage(dir, 'idle');
+  if (!file) return false;
+  const meta = await sharp(file).metadata();
+  return meta.width === FRAME_W && meta.height === FRAME_H;
+}
+
+// 64×96 ちょうどの絵を、縮めずにコマへ切り分ける。コマの中の位置もそのまま使う
+async function readFinalStrip(file, count, label) {
+  const raw = await readKeyed(file);
+  cutAlpha(raw.data);
+  if (raw.height !== FRAME_H || raw.width !== FRAME_W * count) {
+    console.warn(`  注意: ${label} は ${raw.width}×${raw.height} です（期待は ${FRAME_W * count}×${FRAME_H}）。使いません`);
+    return null;
+  }
+  const frames = [];
+  for (let k = 0; k < count; k++) {
+    const data = Buffer.alloc(FRAME_W * FRAME_H * 4);
+    for (let y = 0; y < FRAME_H; y++) {
+      const src = (y * raw.width + k * FRAME_W) * 4;
+      raw.data.copy(data, y * FRAME_W * 4, src, src + FRAME_W * 4);
+    }
+    frames.push({ data, w: FRAME_W, h: FRAME_H, feetX: FEET_TARGET, measured: false });
+  }
+  return frames;
+}
+
+// 64×96 ちょうどの絵から、シートに並べるコマを作る
+async function collectFinalFrames(dir, motionIds) {
+  const frames = [];
+  const tags = {};
+  const missing = [];
+  for (const mid of motionIds) {
+    const m = getMotion(mid);
+    const file = findImage(dir, mid);
+    const drawnFrames = file ? await readFinalStrip(file, m.draw, `${mid}.png`) : null;
+    const local = [];
+    let ok = true;
+    for (let i = 0; i < m.layout.length && ok; i++) {
+      const label = `${mid} の${i + 1}コマ目`;
+      let frame = null;
+      const over = findImage(dir, `${mid}_${i + 1}`);
+      const token = m.layout[i];
+      let match = null;
+      if (over) {
+        frame = (await readFinalStrip(over, 1, path.basename(over)))?.[0] ?? null;
+      } else if (token === 'idle') {
+        frame = frames[tags.idle?.from] ?? null;
+      } else if ((match = token.match(/^d(\d+)$/))) {
+        frame = drawnFrames?.[Number(match[1]) - 1] ?? null;
+      } else if ((match = token.match(/^=(\d+)$/))) {
+        frame = local[Number(match[1]) - 1] ?? null;
+      } else if ((match = token.match(/^~(\d+)$/))) {
+        const src = local[Number(match[1]) - 1];
+        if (src) frame = flopFrame(src);
+      }
+      if (frame) local.push({ ...frame, label });
+      else ok = false;
+    }
+    if (!ok) {
+      if (mid === 'idle') throw new Error(`idle を作れませんでした（${dir}）`);
+      missing.push(mid);
+      continue;
+    }
+    tags[mid] = { from: frames.length, to: frames.length + local.length - 1, fps: m.fps, loop: m.loop };
+    frames.push(...local);
+  }
+  return { frames, tags, missing };
+}
+
+// dir の絵から、public/assets/sprites/<outId>.png / .json を作る。モーションの一覧は id（キャラID）で決まる
+async function buildOne(id, dir, outId) {
   const motionIds = ['idle', ...motionsFor(id).filter((m) => m !== 'idle')];
+  if (await isPixelFinal(dir)) {
+    console.log(`  ${dir}: 64×96 の絵をそのまま使います`);
+    const { frames, tags, missing } = await collectFinalFrames(dir, motionIds);
+    await writeSheet(dir, outId, frames, tags, missing);
+    return;
+  }
+  const scaleOverrides = readJson(path.join(dir, 'scale.json'));   // 例: { "skill_blowKiss": 0.9 }
 
   // 1. 各モーションの画像を読み、コマに切り分ける
   const drawn = new Map();
@@ -457,7 +557,12 @@ async function build(id) {
     frames.push(...local);
   }
 
-  // 4. 全コマを横一列に並べ、足元の中心をコマの下端中央に合わせる
+  await writeSheet(dir, outId, frames, tags, missing);
+  checkSizes(dir, measuredHeights, idleFrame, scaleOverrides);
+}
+
+// 4. 全コマを横一列に並べ、足元の中心をコマの下端中央に合わせる
+async function writeSheet(dir, id, frames, tags, missing) {
   const sheetW = FRAME_W * frames.length;
   const sheet = Buffer.alloc(sheetW * FRAME_H * 4);   // 0 埋め = 完全な透明
   const warned = new Set();
@@ -497,8 +602,6 @@ async function build(id) {
   console.log(`出力しました: ${outDir}/${id}.png / ${id}.json（${frames.length}コマ、${sheetW}×${FRAME_H}）`);
   console.table(Object.entries(tags).map(([tag, t]) => ({ モーション: tag, コマ: `${t.from}〜${t.to}` })));
   if (missing.length) console.log(`未作成（ゲームでは idle で代用されます）: ${missing.join(', ')}`);
-
-  checkSizes(dir, measuredHeights, idleFrame, scaleOverrides);
 }
 
 // 歩きのキャラの高さが idle と大きく違うときに、scale.json に書く倍率を案内する

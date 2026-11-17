@@ -52,7 +52,7 @@ export const BROTHEL_FLOORS = [
   {
     id: 'dressing', name: '衣装部屋', color: '#ff7ac8',
     desc: '衣装と小物がしまわれた部屋が並ぶ。装備がよく落ちているが、着替え中のメイドたちが多い',
-    mirrorRate: 0.4, doorRate: 0.9, nominate: 0.3, bells: [1, 2], equipMul: 2.5, favor: ['crimsonDemonMaid', 'ribbonMaid', 'roseMaid', 'sweetCatMaid', 'assertiveMaid', 'littleDevilMaid', 'muniMuni', 'blondeMaid']
+    mirrorRate: 0.4, doorRate: 0.9, nominate: 0.3, bells: [1, 2], equipMul: 2.5, favor: []
   },
   {
     id: 'banquet', name: '宴会場', color: '#ffb020',

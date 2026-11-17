@@ -8,7 +8,6 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { styleIdOf } from './enemyStyle.js';
-import { perkMul } from './enemyPerks.js';
 import { TILE, DECO } from '../dungeon/generate.js';
 
 const sign = Math.sign;
@@ -167,7 +166,7 @@ export const intentPlusMethods = {
       return { kind: 'flee' };
     }
     // ポーチを狙っている：近くにいて、ポーチに道具がある
-    if (dist <= 2 && this.eco.canSnatch(e) && Math.random() < B.itemSnatch.chance * I.snatch.chanceMul * (I.snatch.styles.includes(style) ? I.snatch.styleMul : 1) * perkMul(this.p, e.speciesId, 'thiefHands')) {
+    if (dist <= 2 && this.eco.canSnatch(e) && Math.random() < B.itemSnatch.chance * I.snatch.chanceMul * (I.snatch.styles.includes(style) ? I.snatch.styleMul : 1)) {
       return { kind: 'snatch' };
     }
     // 溜めの大技：届く必殺技があるとき
@@ -454,6 +453,7 @@ export const intentPlusMethods = {
     this.reworkDamaged?.(e);         // 青髪ギャル：むちむちが剥がれる
     this.sigDamaged?.(e);            // 看板の攻め：焦らしが抜ける・宣言に抗う
     this.w10Damaged?.(e, dmg);       // 体力を分け合う双子
+    this.girlHook?.('damaged', e, dmg);   // 女の子ごとのしくみ（透明化が解ける など）
     const it = e.intent;
     if (it && (it.kind === 'callAllies' || it.kind === 'primp')) e.intentBroken = true;
     const ch = e.charging;

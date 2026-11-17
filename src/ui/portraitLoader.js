@@ -13,13 +13,13 @@ export function initPortraitLoader(B) {
   cfg = { ...cfg, ...B.portrait };
 }
 
-// 画像を1枚読む。なければ null
-export function loadImage(url) {
+// 画像を1枚読む。なければ null（quiet：無くてもエラーを出さない。同梱の絵を探すとき）
+export function loadImage(url, { quiet = false } = {}) {
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = (event) => {
-      console.error(`[portrait] Image request failed: ${url}`, event);
+      if (!quiet) console.error(`[portrait] Image request failed: ${url}`, event);
       resolve(null);
     };
     img.src = url;
@@ -35,10 +35,11 @@ async function loadFirstImage(basePath) {
     // Route-relative fallbacks can hit an SPA index.html response instead of the image.
     const url = new URL(`${import.meta.env.BASE_URL}${relative}`, document.baseURI).href;
     tried.push(url);
-    const img = await loadImage(url);
+    const img = await loadImage(url, { quiet: true });
     if (img) return img;
   }
-  console.error(`[portrait] No asset loaded for ${basePath}; tried:`, tried, 'document.baseURI:', document.baseURI);
+  // 同梱の一枚絵が無いのは、ふつうのこと（一枚絵はプレイヤーが設定する。docs/rework-plan.md）。tried は調べるとき用
+  void tried;
   return null;
 }
 

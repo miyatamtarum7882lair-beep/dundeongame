@@ -173,15 +173,15 @@ function enter(stageId, theme = null) {
 {
   const d = enter('dungeon');
   const c = d.c;
-  const cid = Object.keys(CONDITIONS).find((id) => CONDITIONS[id].source === 'kitten');
+  const cid = Object.keys(CONDITIONS).find((id) => CONDITIONS[id].source === 'kissDevil');
   c.p.conditioning = { [cid]: { stage: 2 } };
   assert.ok(!c.activeDebuffIds().has(`cond:${cid}`), '発症していなければ、光らない');
   c.conditions.addStatus(CONDITIONS[cid].onsetStatus, 3);
   assert.ok(c.activeDebuffIds().has(`cond:${cid}`), '発症中は光る');
   const fired = [];
   c.on('debuffFire', ({ id }) => fired.push(id));
-  const kitten = d.exp.spawnEnemy('kitten', d.exp.hero.tx + 1, d.exp.hero.ty);
-  c.gainDrainExperience(kitten, 10);
+  const kissDevil = d.exp.spawnEnemy('kissDevil', d.exp.hero.tx + 1, d.exp.hero.ty);
+  c.gainDrainExperience(kissDevil, 10);
   assert.ok(fired.includes(`cond:${cid}`), 'その子に吸われた瞬間に光る');
   c.p.debuffs.levelLeakHabit = { count: 0, stage: 1 };
   c.drainHeroExp(0.1);

@@ -9,7 +9,6 @@
 import { chebyshev } from '../dungeon/gridMath.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { ATTRS } from '../data/enemies.js';
-import { perkMul } from './enemyPerks.js';
 import { styleIdOf } from './enemyStyle.js';
 
 // 手を止められたときの、その子の声（主人公の気持ちを、その子が代わりに言う）
@@ -56,7 +55,7 @@ export const counterMethods = {
       if (u.counterReady) continue;
       const burned = run.charmBurn?.speciesId === u.speciesId && this.conditions.has('charmBurn');
       const chance = C.chance * (C.styleMul[styleIdOf(u.speciesId)] ?? 1) * this.tuning().showFreq
-        * (1 + B.showOff.chainChancePer * chain) * perkMul(p, u.speciesId, 'showOffEyes')
+        * (1 + B.showOff.chainChancePer * chain)
         * (this.stage5Of(u.speciesId) ? B.conditioning.stage5.showOffMul : 1) * (burned ? C.burnedMul : 1);
       if (Math.random() < chance) {
         u.counterReady = true;

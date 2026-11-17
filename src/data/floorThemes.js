@@ -17,7 +17,7 @@ export const FLOOR_THEMES = {
   bunnyCasino: {
     name: 'バニーズのカジノ', color: '#ffd36b',
     desc: 'バニーだけのカジノ。ルーレットのマスを踏むと、何かが起きる（当たれば雪辱ポイント）',
-    species: () => ENEMY_GROUPS.bunny.members
+    species: () => ENEMY_GROUPS.bunny?.members ?? []
   },
   comboTrial: {
     name: '組み合わせ技の試練', color: '#ff4fa3',
@@ -71,6 +71,15 @@ export function floorThemeLabel(theme) {
   return { name: def.name.replace('{attr}', a), desc: def.desc.replaceAll('{attr}', a), color: def.color };
 }
 
+/** その特別な階を作れるか（出てよい子・二人組がいるか）。子がそろっていない階は選ばない */
+function themeAvailable(id, attr) {
+  const def = FLOOR_THEMES[id];
+  if (def.species && def.species(attr).length === 0) return false;
+  if (def.pairs === 'combo' && COMBOS.length === 0) return false;
+  if (def.pairs === 'dojo' && !ENEMIES.some((e) => !e.npcOnly)) return false;
+  return true;
+}
+
 /** その階に出てよい子（null なら、いつもどおり） */
 export function floorThemeSpecies(theme) {
   const def = FLOOR_THEMES[theme?.id];
@@ -82,11 +91,13 @@ export function floorThemeSpecies(theme) {
 export function floorThemePairs(theme, rnd) {
   const def = FLOOR_THEMES[theme?.id];
   if (def?.pairs === 'combo') {
+    if (!COMBOS.length) return null;
     const c = COMBOS[Math.floor(rnd() * COMBOS.length)];
     return { members: c.members, comboId: c.id };
   }
   if (def?.pairs === 'dojo') {
-    const ids = ENEMIES.map((e) => e.id);
+    const ids = ENEMIES.filter((e) => !e.npcOnly).map((e) => e.id);
+    if (!ids.length) return null;
     const a = ids[Math.floor(rnd() * ids.length)];
     let b = ids[Math.floor(rnd() * ids.length)];
     if (b === a) b = ids[(ids.indexOf(a) + 1) % ids.length];
@@ -106,12 +117,13 @@ export function pickFloorTheme(floor, B, rnd, force = null) {
   if (!F.enabled) return null;
   const chance = F.chanceByFloor[Math.min(F.chanceByFloor.length, Math.max(1, floor)) - 1] ?? 0;
   if (rnd() >= chance) return null;
-  const ids = FLOOR_THEME_IDS.filter((id) => (F.weights[id] ?? 1) > 0);
+  const attr = pickAttr();
+  const ids = FLOOR_THEME_IDS.filter((id) => (F.weights[id] ?? 1) > 0 && themeAvailable(id, attr));
   const total = ids.reduce((s, id) => s + (F.weights[id] ?? 1), 0);
   let r = rnd() * total;
   for (const id of ids) {
     r -= F.weights[id] ?? 1;
-    if (r < 0) return { id, ...(FLOOR_THEMES[id].attr ? { attr: pickAttr() } : {}) };
+    if (r < 0) return { id, ...(FLOOR_THEMES[id].attr ? { attr } : {}) };
   }
   return null;
 }

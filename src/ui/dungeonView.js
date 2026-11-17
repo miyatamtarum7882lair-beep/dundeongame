@@ -5,6 +5,7 @@ import { SpriteActor } from './spriteActor.js';
 import { loadSpriteSheet } from './spriteSheet.js';
 import { TILE, DECO } from '../dungeon/generate.js';
 import { tileFeet, depthRow, visibleRange } from '../dungeon/gridMath.js';
+import { treeComplete } from '../battle/skillTree.js';
 
 // 草原（ステージ2）の色
 const MEADOW = {
@@ -668,16 +669,26 @@ export class DungeonView {
         v.x = d.feet.x;
         v.y = d.feet.y;
         const elite = d.unit.kind === 'enemy' && d.unit.elite;
+        const complete = d.unit.kind === 'enemy' && treeComplete(exp.save?.persistent, d.unit.speciesId);   // スキルツリーの完全体
+        if (complete) drawCompleteAura(g, d.feet.x, d.feet.y, B.tile.spriteH, time, d.unit.id, false);
         if (elite) drawEliteAura(g, d.feet.x, d.feet.y, B.tile.spriteH, time, d.unit.id, false);
         // 強敵の分身：残像（ghost）は半透明
-        if (d.unit.decoyLook === 'ghost') {
+        if (d.unit.cloaked) {
+          // 透明化（シーフちゃんの完全体）：ほとんど見えない。空気のゆらぎだけ
+          g.save();
+          g.globalAlpha = 0.1 + 0.06 * Math.sin(time * 5 + d.unit.id);
+          v.draw(g);
+          g.restore();
+        } else if (d.unit.decoyLook === 'ghost') {
           g.save();
           g.globalAlpha = 0.55 + 0.1 * Math.sin(time * 6 + d.unit.id);
           v.draw(g);
           g.restore();
         } else v.draw(g);
+        if (d.unit.kind === 'enemy' && !d.unit.cloaked) drawGirlGlow(g, d.unit, d.feet.x, d.feet.y, exp.save?.currentRun, time, B);   // 胸元の金庫 など
         if (elite) drawEliteAura(g, d.feet.x, d.feet.y, B.tile.spriteH, time, d.unit.id, true);
-        if (d.unit.kind === 'enemy') {
+        if (complete) drawCompleteAura(g, d.feet.x, d.feet.y, B.tile.spriteH, time, d.unit.id, true);
+        if (d.unit.kind === 'enemy' && !d.unit.cloaked) {
           this.overlays.push({ unit: d.unit, x: d.feet.x - camX, y: d.feet.y - camY });
         } else if (d.unit.kind === 'adventurer') {
           this.advOverlays.push({ unit: d.unit, x: d.feet.x - camX, y: d.feet.y - camY });
@@ -691,8 +702,99 @@ export class DungeonView {
 }
 
 /**
+ * 女の子ごとの見た目の印。シーフちゃん：胸元の金庫が光る（段が上がるほど、ピンク → 金 → 紫）
+ */
+function drawGirlGlow(g, unit, x, y, run, time, B) {
+  if (unit.speciesId === 'peachGal') {
+    // ももちゃん：まわりに、いつも甘い匂いのもや（ピンク）
+    const T = B.tile.size;
+    const r = (B.girls.peachGal.aura.r + 0.5) * T;
+    g.save();
+    const grad = g.createRadialGradient(x, y - 10, T * 0.3, x, y - 10, r);
+    grad.addColorStop(0, 'rgba(255,159,200,0.28)');
+    grad.addColorStop(1, 'rgba(255,159,200,0)');
+    g.globalAlpha = 0.75 + 0.25 * Math.sin(time * 1.6 + unit.id);
+    g.fillStyle = grad;
+    g.beginPath();
+    g.ellipse(x, y - 10, r, r * 0.7, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+    return;
+  }
+  if (unit.speciesId !== 'thiefChan') return;
+  const n = run?.girlMeters?.['thiefChan.vault'] ?? 0;
+  const V = B.girls.thiefChan.vault;
+  const stage = Math.min(V.maxStage, Math.floor(n / V.ptsPerStage));
+  if (stage <= 0) return;
+  const color = stage >= 5 ? '#c08bff' : stage >= 3 ? '#ffd36b' : '#ff5fa2';
+  const cy = y - 44;
+  const r = 4 + stage * 1.6 + Math.sin(time * 4 + unit.id) * 1.2;
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  const grad = g.createRadialGradient(x, cy, 0, x, cy, r * 2.2);
+  grad.addColorStop(0, color);
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.globalAlpha = 0.55 + 0.1 * stage;
+  g.fillStyle = grad;
+  g.beginPath();
+  g.arc(x, cy, r * 2.2, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+}
+
+/**
  * エリート個体のオーラ。front=false：体の後ろに立ちのぼる炎（足元の輪と、縦長の光）。front=true：手前を舞い上がる火の粉
  */
+// 小さなドットのハート（5×4）
+function pixelHeart(g, x, y, s) {
+  const rows = ['.X.X.', 'XXXXX', '.XXX.', '..X..'];
+  rows.forEach((r, j) => { for (let i = 0; i < 5; i++) if (r[i] === 'X') g.fillRect(Math.round(x + (i - 2) * s), Math.round(y + (j - 2) * s), s, s); });
+}
+
+// スキルツリーの完全体：ピンクと金の二重の輪、立ちのぼる光、まわりを回るハート
+function drawCompleteAura(g, x, y, h, time, seed, front) {
+  g.save();
+  const beat = 0.5 + 0.5 * Math.sin(time * 2.6 + seed);
+  if (!front) {
+    for (const [r, color, w] of [[30 + 5 * beat, 'rgba(255, 79, 163, ', 3], [22 + 3 * beat, 'rgba(255, 211, 107, ', 2]]) {
+      g.save();
+      g.translate(x, y - 2);
+      g.scale(1, 0.36);
+      g.strokeStyle = color + (0.6 + 0.35 * beat).toFixed(3) + ')';
+      g.lineWidth = w;
+      g.beginPath();
+      g.arc(0, 0, r, 0, Math.PI * 2);
+      g.stroke();
+      g.restore();
+    }
+    const grad = g.createLinearGradient(0, y, 0, y - h * (1.25 + 0.1 * beat));
+    grad.addColorStop(0, 'rgba(255, 79, 163, 0.55)');
+    grad.addColorStop(0.5, 'rgba(184, 92, 255, 0.28)');
+    grad.addColorStop(1, 'rgba(255, 79, 163, 0)');
+    g.fillStyle = grad;
+    g.beginPath();
+    g.ellipse(x, y - h * 0.5, 38 + 4 * beat, h * 0.66, 0, 0, Math.PI * 2);
+    g.fill();
+  } else {
+    // まわりを回るハート（手前の半周だけ、キャラの前に）
+    for (let i = 0; i < 4; i++) {
+      const a = time * 1.4 + (i / 4) * Math.PI * 2 + seed;
+      if (Math.sin(a) < 0) continue;
+      g.globalAlpha = 0.85;
+      g.fillStyle = i % 2 ? '#ffd36b' : '#ff4fa3';
+      pixelHeart(g, x + Math.cos(a) * 30, y - h * 0.45 + Math.sin(a) * 9, 2);
+    }
+    // 立ちのぼるハートの粒
+    for (let i = 0; i < 6; i++) {
+      const ph = (time * 0.45 + i / 6 + seed * 0.17) % 1;
+      g.globalAlpha = (1 - ph) * 0.8;
+      g.fillStyle = i % 2 ? '#ffd6ec' : '#ff7ac0';
+      pixelHeart(g, x + Math.sin(i * 2.3 + time * 2) * (10 + 12 * (1 - ph)), y - 6 - ph * h * 1.15, 1);
+    }
+  }
+  g.restore();
+}
+
 function drawEliteAura(g, x, y, h, time, seed, front) {
   g.save();
   const beat = 0.5 + 0.5 * Math.sin(time * 3.2 + seed);

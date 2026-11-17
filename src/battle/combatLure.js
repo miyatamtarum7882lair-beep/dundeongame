@@ -203,7 +203,6 @@ export const lureMethods = {
     this.emit('log', 'lureFinisher', { name: e.name, skill: this.skillLabel(skillId, e) });
     const cid = conditionOfRace(e.speciesId);
     if (cid && L.finisherCondGain) this.handleEvents(this.conditions.gain(cid, L.finisherCondGain, { floorKey: this.floorKey() }), e, null);
-    this.raceGain(e, L.racePts ?? 0);
     this.useSkill(e, skillId, { choiceResolved: true, choiceAnswer: 'accept', lure: 'finisher', finisher: style });
   },
 
@@ -289,9 +288,8 @@ export const lureMethods = {
     if (id === 'rp') {
       const n = Math.min(p.rp, Math.max(S.rpMin, Math.round(p.rp * S.rpRate)));
       p.rp -= n;
-      this.raceGain(e, n * S.rpRacePts);
       lost = `雪辱ポイント -${n}`;
-      gained = `雪辱を喰らって、種族の糧に`;
+      gained = `雪辱を喰らった`;
       color = '#9fe3ff';
     } else if (id === 'upgrade') {
       const r = this.eco.drainBaseUpgrade(e);
@@ -305,9 +303,8 @@ export const lureMethods = {
       const cur = p.resistances[a];
       p.resistances[a] = Math.max(this.B.resist.floor, cur - S.resist);
       this.emit('log', 'resistDown', { attr: ATTRS[a]?.label ?? a, from: cur, to: p.resistances[a] });
-      this.growPerkOf(e);
       lost = `${ATTRS[a]?.label ?? a}の耐性 ${cur} → ${p.resistances[a]}`;
-      gained = '耐性を吸って、永続能力が深まる';
+      gained = '耐性を吸って、わたしの力に';
       color = '#ff6fd0';
     } else if (id === 'levels') {
       const hs = this.hs;
@@ -357,7 +354,6 @@ export const lureMethods = {
     this.emit('log', 'lureBack', { name: e.name, skill: this.skillLabel(skillId, e) });
     const cid = conditionOfRace(e.speciesId);
     if (cid && L.backCondGain) this.handleEvents(this.conditions.gain(cid, L.backCondGain, { floorKey: this.floorKey() }), e, null);
-    this.raceGain(e, L.racePts ?? 0);
     this.useSkill(e, skillId, { choiceResolved: true, choiceAnswer: 'accept', lure: 'back' });
   }
 };

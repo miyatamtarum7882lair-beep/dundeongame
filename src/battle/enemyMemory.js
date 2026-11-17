@@ -5,6 +5,7 @@
 //   kamo     白銀の小悪魔：一度でもお願いを聞いた（カモ認定）→ おねだりが増え、吸う量も増える
 //   giveUps  無表情サキュバス：抵抗をやめた回数 → 拘束の始まりから身を任せてしまう
 import { markTier, getMarkScore } from './learning.js';
+import { treeMul } from './skillTree.js';
 
 export const MEMORY_LABELS = {
   escapes: (n) => `逃げた回数 ${n}回（逃げるほど、抜け出しにくくなる）`,
@@ -20,12 +21,7 @@ export const MEMORY_LABELS = {
 };
 
 // どの種族が、どの記憶を持つか
-const KEYS = {
-  yandereGirl: ['escapes'],
-  jiangshiGirl: ['learn'],
-  silverDevil: ['kamo'],
-  expressionlessSuccubus: ['giveUps']
-};
+const KEYS = {};
 
 export function memoryOf(p, raceId) {
   p.enemyMemory ??= {};
@@ -63,8 +59,7 @@ export function escapeMulFor(p, raceId, B) {
 /** 教え合った弱点（部位）を責めるときの倍率 */
 export function weakShareMulFor(p, raceId, attr, B) {
   const n = p.enemyMemory?.[raceId]?.weakShared?.[attr] ?? 0;
-  const seer = 1 + 0.08 * (p.enemyPerks?.[raceId]?.slots?.find((s) => s.id === 'weakSeer')?.level ?? 0);   // 永続能力：見透かし
-  return 1 + B.pairBond.weakShareMul * n * seer;
+  return 1 + B.pairBond.weakShareMul * n;
 }
 
 /** この種族から受ける吸収の倍率 */
@@ -73,7 +68,7 @@ export function drainMulFor(p, raceId, B) {
   const kamo = m?.kamo ? B.memory.kamoDrainMul : 1;
   const twin = 1 + (B.pairBond?.twinResonancePerBond ?? 0) * Math.min(B.pairBond?.twinResonanceMax ?? 0, m?.twinBonds ?? 0);   // 双子の共鳴
   const iiKamo = markTier(getMarkScore(p, raceId), B) === 'knowing' ? (B.kamo?.drainMul ?? 1) : 1;   // カモ度「いいカモ」：搾り取る
-  return kamo * twin * iiKamo;
+  return kamo * twin * iiKamo * treeMul(p, raceId, 'drain', B);   // スキルツリー
 }
 
 /** 拘束の始まりの「身を任せ」の上乗せ */

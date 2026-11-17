@@ -1,13 +1,12 @@
 // File: src/battle/combatTeach.js
 // Combat のメソッド群：敵どうしの教え合いと、絶頂のあとのこすり合わせ。
-//   ・追いつき：種族レベルや負け癖が、まわり（この階）の子より低い子は、伸びが速い（すぐ追いつく）
-//   ・教える：種族レベル・負け癖が高い子（先輩）が、低い子（後輩）に、拘束中やこすり合わせの最中に教える。
-//     後輩は種族レベルが伸び、その拘束では吸う量が上がり、負け癖も先輩に近づいていく
+//   ・追いつき：負け癖が、まわり（この階）の子より低い子は、追いつくように上がることがある
+//   ・教える：負け癖が高い子（先輩）が、低い子（後輩）に、拘束中やこすり合わせの最中に教える。
+//     後輩は、その拘束では吸う量が上がり、負け癖も先輩に近づいていく
 //   ・絶頂のあとのこすり合わせ：拘束していた子たちが、そのまま二人ずつこすり合わせて、
 //     拘束で吸った経験値を分け合う（口移しのような演出つき）
 import { chebyshev } from '../dungeon/gridMath.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
-import { raceLevelOf } from './enemyPerks.js';
 import { apprenticeTaught } from './enemyTraits.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -30,31 +29,21 @@ const SHARE_LINES = [
 ];
 
 export const teachMethods = {
-  // 先輩度：種族レベル ＋ 負け癖（1段 = 種族レベル loseWeight ぶん）
+  // 先輩度：負け癖（1段 = loseWeight）
   seniority(raceId) {
     const T = this.B.teach;
-    return raceLevelOf(this.p, raceId) + T.loseWeight * (this.p.debuffs.loseHabit.byRace[raceId] ?? 0);
+    return T.loseWeight * (this.p.debuffs.loseHabit.byRace[raceId] ?? 0);
   },
 
-  // この階にいる、ほかの子の先輩度のいちばん高いもの
-  peerTop(raceId, key = 'seniority') {
+  // この階にいる、ほかの子の負け癖のいちばん高いもの
+  peerTop(raceId) {
     let top = -Infinity;
     for (const u of this.exp.units) {
       if (u.kind !== 'enemy' || u.hp <= 0 || u.speciesId === raceId) continue;
-      const v = key === 'lose' ? (this.p.debuffs.loseHabit.byRace[u.speciesId] ?? 0) : raceLevelOf(this.p, u.speciesId);
+      const v = this.p.debuffs.loseHabit.byRace[u.speciesId] ?? 0;
       if (v > top) top = v;
     }
     return top;
-  },
-
-  // 追いつき：種族レベルが、まわりの子より低いほど伸びが速い
-  teachCatchUpMul(raceId) {
-    const T = this.B.teach;
-    const top = this.peerTop(raceId, 'race');
-    if (!Number.isFinite(top)) return 1;
-    const gap = top - raceLevelOf(this.p, raceId);
-    if (gap < T.minGap) return 1;
-    return Math.min(T.catchUpMax, 1 + T.catchUpPer * gap);
   },
 
   // 負け癖が上がった（どこから上がっても）：まわりの子より低ければ、追いつくように、もう1段上がることがある
@@ -67,7 +56,7 @@ export const teachMethods = {
     if (!raceId) return;
     const byRace = this.p.debuffs.loseHabit.byRace;
     const mine = byRace[raceId] ?? 0;
-    const top = this.peerTop(raceId, 'lose');
+    const top = this.peerTop(raceId);
     if (!Number.isFinite(top) || mine >= top || mine >= this.B.habit.loseMax) return;
     if (Math.random() >= Math.min(1, T.loseCatchUpChance * (top - mine))) return;
     this.teachCatching = true;
@@ -93,11 +82,10 @@ export const teachMethods = {
     return best;
   },
 
-  // 教えた結果：後輩の種族レベルが伸び、負け癖も先輩に近づく
-  teachEffect(senior, junior, gap, pts, loseChance) {
+  // 教えた結果：負け癖が先輩に近づく。返す値は、その拘束で吸う量の倍率
+  teachEffect(senior, junior, gap, loseChance) {
     const T = this.B.teach;
     const k = Math.min(T.gapKMax, 1 + gap / T.gapKPer);
-    this.raceGain(junior, pts * k);
     apprenticeTaught(this, junior, k);   // 見習いサキュバスは、教わるほど自信がつく
     const byRace = this.p.debuffs.loseHabit.byRace;
     const sj = byRace[junior.speciesId] ?? 0;
@@ -127,7 +115,7 @@ export const teachMethods = {
     bound.teachN = (bound.teachN ?? 0) + 1;
     const { senior, junior, gap } = tp;
     const jb = bound.binders.find((b) => b.unit === junior);
-    const k = this.teachEffect(senior, junior, gap, T.bindPts, T.bindLoseChance);
+    const k = this.teachEffect(senior, junior, gap, T.bindLoseChance);
     if (jb) jb.taughtMul = Math.min(T.bindDrainCap, (jb.taughtMul ?? 1) + T.bindDrainUp * k);
     const ts = this.theme(senior);
     const tj = this.theme(junior);
@@ -150,7 +138,7 @@ export const teachMethods = {
     const tp = this.teachPairOf(units);
     if (!tp || Math.random() >= T.rubChance) return false;
     const { senior, junior, gap } = tp;
-    this.teachEffect(senior, junior, gap, T.rubPts, T.rubLoseChance);
+    this.teachEffect(senior, junior, gap, T.rubLoseChance);
     const ts = this.theme(senior);
     const tj = this.theme(junior);
     const hs = this.head(senior);
@@ -209,8 +197,6 @@ export const teachMethods = {
     this.gainDrainExperience(a, toA, { shared: true });
     this.gainDrainExperience(b, toB, { shared: true });
     S.given += toA + toB;
-    this.raceGain(a, A.racePts);
-    this.raceGain(b, A.racePts);
     const ha = this.head(a);
     const hbb = this.head(b);
     const ta = this.theme(a);

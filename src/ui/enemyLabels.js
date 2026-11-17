@@ -7,12 +7,11 @@ import { clamp01 } from '../core/util.js';
 import { themeOf } from '../data/enemyThemes.js';
 import { drawShape } from './fxShapes.js';
 
-// 勢いづいた度合い（0〜max）。上位技の習得・進化した技・種族の成長から数える
+// 勢いづいた度合い（0〜max）。進化した技と、この冒険で上がったレベルから数える
 export function enemyPower(persistent, speciesId, B) {
   const P = B.enemyPower;
   const def = ENEMIES_BY_ID[speciesId];
   let n = 0;
-  if (def?.advancedSkill && persistent.learnedSkills?.[speciesId]?.includes(def.advancedSkill)) n += P.advanced;
   for (const st of Object.values(persistent.skillEvolution?.[speciesId] ?? {})) if (st?.evolved) n += P.evolvedSkill;
   n += Math.floor((persistent.enemyLevels?.[speciesId] ?? 0) / P.levelsPerHeart);
   return Math.min(P.max, n);

@@ -6,7 +6,6 @@
 // あわせて、敵の HP の回復は「主人公が絶頂したとき、絶頂させた子が最大 HP の半分」だけ（enemyClimaxHeal）。
 import { chebyshev } from '../dungeon/gridMath.js';
 import { hasAbility } from './combatAdventurer.js';
-import { perkMul } from './enemyPerks.js';
 import { conditionOfRace } from './economy.js';
 import { styleToughMul } from './enemyStyle.js';
 
@@ -62,11 +61,6 @@ export function syncToughHp(c, u) {
 export function damageTakenMul(c, u) {
   syncToughHp(c, u);
   return 1;
-}
-
-/** しぶとさ（永続能力）：受けるダメージが減る。出たときに決める */
-export function spawnToughness(persistent, speciesId) {
-  return 1 / perkMul(persistent, speciesId, 'stubbornLife');
 }
 
 export const eliteMethods = {

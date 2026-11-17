@@ -112,17 +112,14 @@ for (let seed = 1; seed <= 10; seed++) {
   assert.ok(shopGold >= 5, '店の中にお金');
 }
 
-// 出現頻度：繁華街はギャル・バニー・サキュバスが多い。デバッグで、ステージごとに変えられる
+// 出現頻度：デバッグで、ステージごとに変えられる（よく出る子の指定は、作り直しで空になった）
 {
   const p = createDefaultSave().persistent;
-  const w = spawnWeightsFor(p, B, 'district');
-  assert.ok(w.latexGal > w.kitten && w.velvetBunny > w.kitten && w.pinkSuccubus > w.kitten);
-  assert.equal(spawnWeightsFor(p, B, 'dungeon').latexGal, spawnWeightsFor(p, B, 'dungeon').kitten, 'ほかのステージは同じ');
-  assert.ok(favoredSpecies(B, 'district').has('tia'));
-  p.debugSettings.stageSpawnWeights = { district: { kitten: 5, latexGal: 0 } };
+  assert.equal(spawnWeightsFor(p, B, 'dungeon').thiefChan, spawnWeightsFor(p, B, 'dungeon').kissDevil, 'ふだんは同じ');
+  p.debugSettings.stageSpawnWeights = { district: { kissDevil: 5, thiefChan: 0 } };
   const w2 = spawnWeightsFor(p, B, 'district');
-  assert.equal(w2.kitten, 5);
-  assert.equal(w2.latexGal, 0);
-  assert.equal(spawnWeightsFor(p, B, 'meadow').kitten, 1, 'ほかのステージには効かない');
+  assert.equal(w2.kissDevil, 5);
+  assert.equal(w2.thiefChan, 0);
+  assert.equal(spawnWeightsFor(p, B, 'meadow').kissDevil, 1, 'ほかのステージには効かない');
 }
 console.log('district: ok');

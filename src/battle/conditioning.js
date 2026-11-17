@@ -6,6 +6,7 @@
 //   { kind: 'statusAdd' | 'statusEnd', id, turns }
 import { CONDITIONS, STATUSES, STAGE5_NAMES } from '../data/conditioning.js';
 import { statusEffectLines, conditionEffectLines } from '../data/statusEffects.js';
+import { GIRL_METERS } from '../data/girlMeters.js';
 
 const emptyRun = () => ({ gauges: {}, statuses: [], grace: {}, quiet: {} });
 
@@ -230,6 +231,12 @@ export class HeroConditions {
     for (const [key, label, color, max, fmt, desc] of extra) {
       const n = run[key] ?? 0;
       if (n > 0) rows.push({ id: `w10:${key}`, kind: 'state', label, detail: fmt(n), ratio: max ? Math.min(1, n / max) : null, color, desc });
+    }
+    // 女の子ごとの、たまっていくもの（data/girlMeters.js）
+    const cr = this.getSave().currentRun;
+    for (const [key, def] of Object.entries(GIRL_METERS)) {
+      const n = cr.girlMeters?.[key] ?? 0;
+      if (n > 0) rows.push({ id: `girl:${key}`, kind: 'state', label: def.label, glyph: def.glyph, detail: def.detail(n, cr), ratio: Math.min(1, n / def.max), color: def.color, desc: def.desc });
     }
     const sins = this.getSave().currentRun.sins ?? 0;
     if (sins > 0) rows.push({ id: 'w10:sins', kind: 'state', label: '罪', detail: `${sins}`, ratio: null, color: '#e8c36a', desc: ['触れた・誘いに乗った・果てた回数', 'マスクの修道女の技が、罪の数だけ重くなる'] });

@@ -59,7 +59,7 @@ function hashOf(s) {
  * @param {{ attr?: string, fx?: string }} def 技の定義
  */
 // 子によっては、技の部位に関係なく決まった型
-const STYLE_BY_RACE = { cosplayer: 'densityBrew' };
+const STYLE_BY_RACE = {};
 
 export function finisherStyleOf(speciesId, def) {
   const attr = def?.attr;

@@ -18,11 +18,8 @@ export const ADVENTURERS = [
   { id: 'npcPerformer', name: '旅芸人', sex: 'man', brave: 0.2, hit: 0.03, vigor: 0.9, absorb: 'fanService' },
   { id: 'npcTank', name: '重騎士', sex: 'man', brave: 0.6, hit: 0.06, vigor: 1.4, absorb: 'ironWall' },
   { id: 'npcArcher', name: '弓使い', sex: 'man', brave: 0.3, hit: 0.05, vigor: 0.9, absorb: 'longReach' },
-  { id: 'npcScholar', name: '学者', sex: 'man', brave: 0.1, hit: 0.02, vigor: 0.8, absorb: 'scholar' },
-  // 女の子の冒険者：吸い尽くされると、堕ちて敵になる（enemies.js の同じ ID）。吸った子は、その子の能力を得る
-  { id: 'angelSister', name: '見習いシスター', sex: 'girl', brave: 0.25, hit: 0.04, vigor: 1.0, fallenId: 'angelSister', absorb: 'blessing' },
-  { id: 'indigoIdol', name: '駆け出しアイドル', sex: 'girl', brave: 0.3, hit: 0.04, vigor: 1.0, fallenId: 'indigoIdol', absorb: 'fanService' },
-  { id: 'pinkCat', name: '猫耳の冒険者', sex: 'girl', brave: 0.45, hit: 0.05, vigor: 1.0, fallenId: 'pinkCat', absorb: 'hunter' }
+  { id: 'npcScholar', name: '学者', sex: 'man', brave: 0.1, hit: 0.02, vigor: 0.8, absorb: 'scholar' }
+  // 女の子の冒険者（堕ちると敵になる）は、作り直し（docs/rework-plan.md）で外した
 ];
 
 export const ADVENTURERS_BY_ID = Object.fromEntries(ADVENTURERS.map((a) => [a.id, a]));
@@ -92,8 +89,4 @@ export const ADVENTURER_EMPTY_LINES = [
 ];
 
 // 女の子の冒険者が堕ちたとき
-export const ADVENTURER_FALL_LINES = {
-  angelSister: ['……あたたかい。祈りより、ずっと……♡', 'ねえ、勇者さま……♡ 一緒に、堕ちましょう？'],
-  indigoIdol: ['ステージより、こっちのほうが気持ちいい……♡', 'ねえ、見てて？ ……今度は、わたしが吸う番♡'],
-  pinkCat: ['にゃ……♡ なんだか、すっごくお腹すいた……', 'ねえ、勇者さま……♡ おいしそうな匂い、するね']
-};
+export const ADVENTURER_FALL_LINES = {};

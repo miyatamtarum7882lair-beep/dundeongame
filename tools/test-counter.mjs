@@ -30,7 +30,7 @@ const near = (t, sp, dx = 1, dy = 0) => {
 // 自分の番に勝手に見せつけてくることは、もう無い
 {
   const t = setup();
-  const e = near(t, 'kitten', 3, 0);
+  const e = near(t, 'kissDevil', 3, 0);
   withRandom(0.0, () => t.c.enemyDecide(e, { dist: 3, sees: true }));
   finishStage(t.c);
   assert.ok(!t.logs.some((l) => l.kind === 'showOff'), '見せつけは、攻撃したときだけ');
@@ -39,10 +39,10 @@ const near = (t, sp, dx = 1, dy = 0) => {
 // 構え：近くの子だけが構える（同時に maxReady 人まで）。戦い方で構えやすさが違う
 {
   const t = setup();
-  const a = near(t, 'odoriko', 1, 0);       // 気まぐれ
-  const b = near(t, 'kitten', -1, 0);       // 誘い上手
-  const c = near(t, 'mikuGirl', 0, 1);
-  const far = near(t, 'kitten', 6, 0);
+  const a = near(t, 'thiefChan', 1, 0);       // 気まぐれ
+  const b = near(t, 'kissDevil', -1, 0);       // 誘い上手
+  const c = near(t, 'thiefChan', 0, 1);
+  const far = near(t, 'kissDevil', 6, 0);
   withRandom(0.0, () => t.c.rollCounters());
   assert.equal([a, b, c].filter((u) => u.counterReady).length, B.counter.maxReady, '同時に構えるのは maxReady 人まで');
   assert.ok(!far.counterReady, '離れた子は構えない');
@@ -53,7 +53,7 @@ const near = (t, sp, dx = 1, dy = 0) => {
 {
   const dmgOf = (ready) => {
     const t = setup();
-    const e = near(t, 'kitten');
+    const e = near(t, 'kissDevil');
     e.counterReady = ready;
     const hp = e.hp;
     withRandom(0.5, () => t.c.heroAttack(e));
@@ -64,29 +64,29 @@ const near = (t, sp, dx = 1, dy = 0) => {
   assert.ok(hit.dmg < plain.dmg * 0.5, `手が止まって、威力が落ちる（${hit.dmg} < ${plain.dmg}）`);
   assert.ok(hit.t.logs.some((l) => l.kind === 'counterShowOff'), '見せつけ返し');
   assert.ok(hit.t.c.conditions.has('charmBurn'), '目に焼き付いた');
-  assert.equal(hit.t.save.currentRun.charmBurn.speciesId, 'kitten');
+  assert.equal(hit.t.save.currentRun.charmBurn.speciesId, 'kissDevil');
   assert.equal(hit.t.events.length, 1, '残像の演出');
   assert.ok(hit.t.c.conditions.has('gazeLocked'), 'そのまま見せつけられる');
   assert.ok(hit.t.c.hs.mp < 800, 'MP が抜ける');
   assert.ok(!hit.e.counterReady, '構えは使い切る');
   // 焼き付いている間は、その子の種族への攻撃に、ためらいが残る
   assert.equal(hit.t.c.charmBurnMul(hit.e), B.counter.burnDamageMul);
-  const other = near(hit.t, 'mikuGirl', -1, 0);
+  const other = near(hit.t, 'thiefChan', -1, 0);
   assert.equal(hit.t.c.charmBurnMul(other), 1, 'ほかの子には残らない');
 }
 
 // 背後から叩けば、見せつけ返しは来ない／1 回の行動で 1 人まで
 {
   const t = setup();
-  const e = near(t, 'kitten');
+  const e = near(t, 'kissDevil');
   e.setDir(1, 0);   // 主人公に背を向けている（主人公は左側）
   e.counterReady = true;
   withRandom(0.5, () => t.c.heroAttack(e));
   assert.ok(!t.logs.some((l) => l.kind === 'counterShowOff'), '背後からは来ない');
   assert.ok(e.counterReady, '構えは残る');
   const u = setup();
-  const a = near(u, 'kitten', 1, 0);
-  const b = near(u, 'mikuGirl', 1, 1);
+  const a = near(u, 'kissDevil', 1, 0);
+  const b = near(u, 'thiefChan', 1, 1);
   a.counterReady = b.counterReady = true;
   assert.equal(u.c.checkCounter(a), true);
   assert.equal(u.c.checkCounter(b), false, '同じ行動で二人目は来ない');
@@ -95,7 +95,7 @@ const near = (t, sp, dx = 1, dy = 0) => {
 // 構えた子は、その番は動かない（予告も出さない）。見せつけ返したあとも動かない
 {
   const t = setup();
-  const e = near(t, 'odoriko', 2, 0);
+  const e = near(t, 'thiefChan', 2, 0);
   const x = e.tx;
   t.c.planIntents();
   e.counterReady = true;
@@ -119,11 +119,10 @@ const near = (t, sp, dx = 1, dy = 0) => {
 // 選択肢を出す誘いは、わざと受けても不自然でない技だけ
 {
   const t = setup();
-  assert.ok(t.c.activeChoiceFor('mikuGirl', 'mikuBlowKiss'), '投げキッスは選択肢');
-  assert.ok(t.c.activeChoiceFor('shyIdol', 'lookAtMe'), '見つめてほしい、は選択肢');
-  assert.equal(t.c.activeChoiceFor('kitten', 'kittenDare'), null, 'ほかの誘いは、ふつうの技として当たる');
-  const e = near(t, 'kitten');
-  assert.notEqual(t.c.intentKind(e, { category: 'special', skillId: 'kittenDare' }), 'tempt', '予告も「誘惑」ではない');
+  assert.ok(t.c.activeChoiceFor('thiefChan', 'thiefPeek'), '吐息は選択肢');
+  assert.equal(t.c.activeChoiceFor('kissDevil', 'sexyPose'), null, 'ほかの誘いは、ふつうの技として当たる');
+  const e = near(t, 'kissDevil');
+  assert.notEqual(t.c.intentKind(e, { category: 'special', skillId: 'sexyPose' }), 'tempt', '予告も「誘惑」ではない');
   assert.ok(B.temptation.choiceSkills.length <= 12, '大幅に減らした');
 }
 

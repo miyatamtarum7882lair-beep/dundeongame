@@ -12,7 +12,7 @@ import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { ENEMY_DIALOGUE } from '../src/data/enemyDialogue.js';
 import { DEFEAT_SKILLS } from '../src/data/defeatSkills.js';
 
-function setup(specs = [['kitten', 6, 5]]) {
+function setup(specs = [['kissDevil', 6, 5]]) {
   const hero = new Unit({ id: 1, kind: 'hero', speciesId: 'hero', name: '主人公', tx: 5, ty: 5 });
   const enemies = specs.map(([raceId, tx, ty], i) => new Unit({ id: 2 + i, kind: 'enemy', speciesId: raceId, name: raceId, tx, ty, level: 1, maxHp: 100 }));
   const units = [hero, ...enemies];
@@ -31,7 +31,7 @@ function setup(specs = [['kitten', 6, 5]]) {
 
 // 10体倒すごとに、技能を選べる（選ばないこともできる）
 {
-  const s = setup(Array.from({ length: 21 }, (_, i) => ['kitten', 6 + (i % 5), 5 + Math.floor(i / 5)]));
+  const s = setup(Array.from({ length: 21 }, (_, i) => ['kissDevil', 6 + (i % 5), 5 + Math.floor(i / 5)]));
   const offers = [];
   s.combat.on('runSkillOffer', (o) => offers.push(o));
   for (let i = 0; i < 9; i++) s.combat.killEnemy(s.enemies[i], 0);
@@ -85,7 +85,7 @@ function setup(specs = [['kitten', 6, 5]]) {
 
 // 魔法の矢：覚えるまで使えない。覚えたら、離れた敵を撃てる（MP を使う）
 {
-  const s = setup([['kitten', 9, 5]]);
+  const s = setup([['kissDevil', 9, 5]]);
   assert.ok(s.combat.magicBlocked());
   s.save.currentRun.runSkills = { magic: 1 };
   assert.equal(s.combat.magicBlocked(), null);
@@ -97,7 +97,7 @@ function setup(specs = [['kitten', 6, 5]]) {
   assert.ok(/ターン/.test(s.combat.magicBlocked()), '撃ったあとは、クールダウン');
   for (let i = 0; i < B.runSkills.values.magicCooldown; i++) s.combat.magicTick();
   assert.equal(s.combat.magicBlocked(), null, '10 ターンで、また撃てる');
-  const far = setup([['kitten', 20, 5]]);
+  const far = setup([['kissDevil', 20, 5]]);
   far.save.currentRun.runSkills = { magic: 1 };
   assert.ok(far.combat.magicBlocked(), '遠すぎると撃てない');
 }
@@ -139,12 +139,6 @@ function setup(specs = [['kitten', 6, 5]]) {
   assert.ok(ITEMS.fallNectar && ITEMS.purityWater);
 }
 
-// もちもちおしりのお姉さん：宅配の要素がない
-{
-  const text = JSON.stringify([ENEMIES_BY_ID.yellowHip, ENEMY_DIALOGUE.yellowHip, ...['hipBumpDelivery', 'parcelHipHold', 'signHereOffer', 'expressHipDrop', 'cashOnDeliveryHip'].map((id) => DEFEAT_SKILLS[id])]);
-  for (const w of ['配達', '宅配', 'お届け', '受領', 'サイン']) assert.ok(!text.includes(w), `「${w}」が残っている`);
-  assert.equal(ENEMIES_BY_ID.yellowHip.name, 'もちもちおしりのお姉さん');
-}
 console.log('run skills / base upgrades / corruption items: ok');
 
 // 堕ち度は、次の階・クリアで醒めない（ダンジョンに入るときだけ 0 に戻る）
@@ -188,30 +182,30 @@ console.log('fall decay / density / edge / lose habit: ok');
 // 負け癖：自分から選んだときだけ（受け入れた・印に乗った・見とれ続けた・あきらめた）
 {
   const { voluntaryLose } = await import('../src/battle/enemyTraits.js');
-  const s = setup([['kitten', 6, 5]]);
+  const s = setup([['kissDevil', 6, 5]]);
   const lose = s.save.persistent.debuffs.loseHabit.byRace;
   const r = Math.random;
   Math.random = () => 0;
   try {
-    s.combat.useSkill(s.enemies[0], 'kittenTouch', {});
+    s.combat.useSkill(s.enemies[0], 'kissAttack', {});
     for (let i = 0; i < 40 && s.combat.director.busy(); i++) s.combat.director.update(0.1);
-    assert.ok(!(lose.kitten > 0), 'ふつうに技を受けただけでは上がらない');
+    assert.ok(!(lose.kissDevil > 0), 'ふつうに技を受けただけでは上がらない');
   } finally {
     Math.random = r;
   }
   assert.ok(voluntaryLose(s.combat, s.enemies[0]));
-  assert.equal(lose.kitten, 1);
-  lose.kitten = B.habit.loseMax;
+  assert.equal(lose.kissDevil, 1);
+  lose.kissDevil = B.habit.loseMax;
   assert.equal(voluntaryLose(s.combat, s.enemies[0]), false, '上限 10');
   // 擦り付け合いに見とれ続けると、その二人に 1 段（1 回だけ）
-  const g = setup([['kitten', 8, 5], ['mikuGirl', 9, 5]]);
+  const g = setup([['kissDevil', 8, 5], ['thiefChan', 9, 5]]);
   const pair = g.combat.bonds.start(g.enemies[0], g.enemies[1]);
   for (let i = 0; i < Math.ceil(B.habit.loseOn.gazeSec / 0.1) + 5; i++) g.combat.bonds.gazeTick(pair, 1, 0.1);
   const gl = g.save.persistent.debuffs.loseHabit.byRace;
-  assert.equal(gl.kitten, 1);
-  assert.equal(gl.mikuGirl, 1);
+  assert.equal(gl.kissDevil, 1);
+  assert.equal(gl.thiefChan, 1);
   for (let i = 0; i < 200; i++) g.combat.bonds.gazeTick(pair, 1, 0.1);
-  assert.equal(gl.kitten, 1, '組ごとに 1 回');
+  assert.equal(gl.kissDevil, 1, '組ごとに 1 回');
 }
 console.log('voluntary lose habit: ok');
 
@@ -251,7 +245,7 @@ console.log('voluntary lose habit: ok');
   };
   // 旋風斬り：まわりの敵すべて。使うとクールダウン、ターンごとに戻る
   {
-    const s = setup([['kitten', 6, 5], ['kitten', 4, 4], ['kitten', 9, 9]]);
+    const s = setup([['kissDevil', 6, 5], ['kissDevil', 4, 4], ['kissDevil', 9, 9]]);
     assert.ok(s.combat.skillBlocked('whirl'), '覚えるまで使えない');
     learn(s, 'whirl');
     const hp = s.enemies.map((e) => e.hp);
@@ -264,7 +258,7 @@ console.log('voluntary lose habit: ok');
   }
   // 衝撃波：押し返してひるませる
   {
-    const s = setup([['kitten', 6, 5]]);
+    const s = setup([['kissDevil', 6, 5]]);
     learn(s, 'shockwave');
     s.combat.heroSkill('shockwave');
     assert.equal(s.enemies[0].tx, 6 + B.runSkills.active.shockwave.push);
@@ -272,7 +266,7 @@ console.log('voluntary lose habit: ok');
   }
   // スキルレベル：もう一度選ぶと上がる（最大 levels.max）。強くなり、クールダウンが縮む。枠の場所はそのまま
   {
-    const s = setup([['kitten', 6, 5]]);
+    const s = setup([['kissDevil', 6, 5]]);
     const run = s.save.currentRun;
     for (const id of ['heal', 'flash', 'focus']) learn(s, id);
     const cd1 = s.combat.skillCooldown('heal');
@@ -296,7 +290,7 @@ console.log('voluntary lose habit: ok');
   }
   // 封印の印：技も拘束も使えず、ついてくるだけ。ターンが過ぎると解ける
   {
-    const s = setup([['kitten', 6, 5]]);
+    const s = setup([['kissDevil', 6, 5]]);
     learn(s, 'seal');
     assert.equal(s.combat.heroSkill('seal'), null);
     const e = s.enemies[0];
@@ -307,7 +301,7 @@ console.log('voluntary lose habit: ok');
   }
   // 見切り・見切りの目：避けやすい
   {
-    const s = setup([['kitten', 6, 5]]);
+    const s = setup([['kissDevil', 6, 5]]);
     const e0 = s.combat.evadeChance({ evade: 0.1 });
     learn(s, 'mikiri');
     s.combat.heroSkill('mikiri');
@@ -318,7 +312,7 @@ console.log('voluntary lose habit: ok');
   }
   // 不動の心：いまの状態異常を消し、しばらく新しくかからない
   {
-    const s = setup([['kitten', 6, 5]]);
+    const s = setup([['kissDevil', 6, 5]]);
     learn(s, 'steadfast');
     s.combat.conditions.addStatus('careless', 3);
     assert.ok(s.combat.conditions.has('careless'));
@@ -329,7 +323,7 @@ console.log('voluntary lose habit: ok');
   }
   // 聖なる棘：技を当ててきた子に、敵のターンのあとに返す
   {
-    const s = setup([['kitten', 6, 5]]);
+    const s = setup([['kissDevil', 6, 5]]);
     learn(s, 'thornAura');
     s.combat.heroSkill('thornAura');
     const e = s.enemies[0];
@@ -340,7 +334,7 @@ console.log('voluntary lose habit: ok');
   }
   // 静かな呼吸・早い立ち直り
   {
-    const s = setup([['kitten', 6, 5]]);
+    const s = setup([['kissDevil', 6, 5]]);
     learn(s, 'heal');
     const cd = s.combat.skillCooldown('heal');
     s.save.currentRun.runSkills.quickMind = 2;
@@ -352,7 +346,7 @@ console.log('voluntary lose habit: ok');
   }
   // 癒し・冷や水・集中・結界・気配消し
   {
-    const s = setup([['kitten', 6, 5]]);
+    const s = setup([['kissDevil', 6, 5]]);
     for (const id of ['heal', 'coolSplash', 'focus', 'barrier', 'stealth']) learn(s, id);
     s.combat.hs.mp = 10;
     s.save.currentRun.expDensity = 100;
@@ -374,7 +368,7 @@ console.log('voluntary lose habit: ok');
   }
   // 魔法の矢の古い呼び方も、そのまま使える
   {
-    const s = setup([['kitten', 9, 5]]);
+    const s = setup([['kissDevil', 9, 5]]);
     learn(s, 'magic');
     assert.equal(s.combat.heroMagic(), null);
     assert.ok(s.combat.skillWait('magic') > 0);

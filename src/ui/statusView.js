@@ -12,6 +12,9 @@ import { WEAPON_INFO } from '../data/weapons.js';
 import { PARTS, PART_NAMES, ACCESSORY_SLOTS } from '../data/equipment.js';
 import { ATTRS } from '../data/enemies.js';
 import { PINK, GOLD, el, button, fitPanel, uiScaleOf } from './uiKit.js';
+import { treeView } from '../battle/skillTree.js';
+import { buildTreeSummaryRow } from './treeCard.js';
+import { themeOf } from '../data/enemyThemes.js';
 
 const CARD_BG = 'rgba(255,255,255,.05)';
 const LINE = 'rgba(255,190,225,.22)';
@@ -216,6 +219,11 @@ export function openStatusView(o) {
         box.append(card);
       }
     }
+    // スキルツリー：出会った子の進み具合（くわしくは図鑑）
+    const trees = Object.keys(p.skillTrees ?? {}).map((id) => [id, treeView(p, id, B)]).filter(([, v]) => v);
+    box.append(el('div', '♡ スキルツリー', { fontSize: '15px', fontWeight: 'bold', color: '#ffb9dc' }));
+    if (!trees.length) box.append(el('div', 'まだ誰のツリーも伸びていない（果てさせた子のツリーが伸びる。くわしくは図鑑）', { fontSize: '12px', color: '#cbbbd0' }));
+    for (const [id, v] of trees) box.append(buildTreeSummaryRow(ENEMIES_BY_ID[id]?.name ?? id, themeOf(id).main, v));
     box.append(el('div', '♡ イベント', { fontSize: '15px', fontWeight: 'bold', color: '#ffb9dc' }));
     const live = EVENT_IDS.filter((id) => { const st = p.events?.[id]; return st && (st.seen || st.n > 0) && !st.done; });
     if (!live.length) box.append(el('div', '進行中のイベントは無い（見つけると、ここに進め方が出る）', { fontSize: '12px', color: '#cbbbd0' }));

@@ -13,7 +13,6 @@ import { sharedGroup, ENEMY_GROUPS } from '../data/enemyGroups.js';
 import { conditionOfRace } from './economy.js';
 import { getMarkScore, markTier, recordMarkEvent } from './learning.js';
 import { memoryOf } from './enemyMemory.js';
-import { perkMul, giftPerk } from './enemyPerks.js';
 import { unitsLevelDrainMul } from './drainLevel.js';
 import { enemyLevelUp } from './enemyStats.js';
 
@@ -223,8 +222,7 @@ export class PairBonds {
     const pair = {
       a, b, attrs, fx, elapsed: 0, stage: 0, pulse: 0, twin, mock: Boolean(opts.mock), mockStacks: 0, afterglow: Boolean(opts.afterglow),
       // 前に絆を結んだことのある二人は、慣れていて早い。同じ子どうしは、もっと早い
-      speed: (1 + Math.min(this.B.familiarSpeedCap, known * this.B.familiarSpeedPerBond)) * (twin ? this.B.twinSpeedMul : 1)
-        * Math.max(perkMul(c.p, a.speciesId, 'rubMaster'), perkMul(c.p, b.speciesId, 'rubMaster')) * fx.speed
+      speed: (1 + Math.min(this.B.familiarSpeedCap, known * this.B.familiarSpeedPerBond)) * (twin ? this.B.twinSpeedMul : 1) * fx.speed
     };
     pair.baseSpeed = pair.speed;
     pair.baseFxSpeed = fx.speed;
@@ -405,7 +403,7 @@ export class PairBonds {
     const mid = this.mid(pair);
     const ta = c.theme(pair.a);
     const tb = c.theme(pair.b);
-    const twin = (pair.twin ? W.twinMul : 1) * Math.max(perkMul(c.p, pair.a.speciesId, 'rubShow'), perkMul(c.p, pair.b.speciesId, 'rubShow'));
+    const twin = (pair.twin ? W.twinMul : 1);
     const ef = pair.fx ?? rubEffectOf(pair.attrs, c.B);
     const lvK = unitsLevelDrainMul(membersOf(pair), c.B) * (pair.groupMul ?? 1);   // 敵のレベル・人数
     // なめた擦り付け：目の前で見入るほど、吸われる量が増えていく
@@ -732,8 +730,7 @@ export class PairBonds {
     const ta = c.theme(a);
     if (stage === 1) {
       // 能力上昇：その場でレベルが上がり、技が強くなる
-      const gain = Math.round(B.levelGain * (pair.twin ? B.twinMul : 1) * (pair.fx?.levelGain ?? 1)
-        * Math.max(perkMul(c.p, a.speciesId, 'levelSurge'), perkMul(c.p, b.speciesId, 'levelSurge')));
+      const gain = Math.round(B.levelGain * (pair.twin ? B.twinMul : 1) * (pair.fx?.levelGain ?? 1));
       for (const u of membersOf(pair)) {
         enemyLevelUp(u, gain, c.B);
         u.bondPower = Math.max(u.bondPower ?? 1, B.powerMul * (pair.twin ? 1.1 : 1));
@@ -762,7 +759,6 @@ export class PairBonds {
     const { a, b } = pair;
     const members = membersOf(pair);
     this.stop(pair, 'complete');
-    for (const u of members) c.raceGain?.(u, c.B.raceLevel.rubPts);   // 種族レベル：こすり合わせを完遂した
     // 見とれていた時間ぶん、強化が大きくなる
     const gazeK = 1 + (this.B.gaze?.powerPerSec ?? 0) * (pair.gazeSec ?? 0) + (pair.overtimePower ?? 0);   // 見せつけの延長で、さらに
     const power = this.B.completePowerMul * (pair.fx?.unite ?? 1) * gazeK;
@@ -822,18 +818,8 @@ export class PairBonds {
     c.fx({ type: 'speedLines', x: mid.x, y: mid.y, color: ta.main, count: 60, alpha: 0.5 });
     c.fx({ type: 'flash', delay: 0.2, color: ta.main, alpha: 0.4 });
     c.emit('pairCompleteCutin', { a, b, attrs: pair.attrs });
-    // 絆を結んだ二人は、自分の永続能力を1つずつ、相手の追加枠へ渡し合う（追加枠がいっぱいなら、どれか1つが上がる）
-    const toB = giftPerk(c.p, a.speciesId, b.speciesId, charmAttrsOf(b.speciesId), c.B);
-    const toA = giftPerk(c.p, b.speciesId, a.speciesId, charmAttrsOf(a.speciesId), c.B);
-    c.later(2.2, () => c.perkEvents(toB, b));
-    c.later(2.8, () => c.perkEvents(toA, a));
-    // 加わった子たち：連携の強さと、組の誰かから永続能力を1つ
-    (pair.extra ?? []).forEach((u, i) => {
-      u.bondPower = Math.max(u.bondPower ?? 1, power);
-      const giver = [a, b][i % 2];
-      const ev = giftPerk(c.p, giver.speciesId, u.speciesId, charmAttrsOf(u.speciesId), c.B);
-      c.later(3.2 + 0.5 * i, () => c.perkEvents(ev, u));
-    });
+    // 加わった子たち：連携の強さ
+    for (const u of pair.extra ?? []) u.bondPower = Math.max(u.bondPower ?? 1, power);
     c.emit('persist');
   }
 

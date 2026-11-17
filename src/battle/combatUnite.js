@@ -9,7 +9,6 @@ import { ENEMY_GROUPS, sharedGroup } from '../data/enemyGroups.js';
 import { uniqueComboOf } from '../data/comboSkills.js';
 import { conditionOfRace } from './economy.js';
 import { unitsLevelDrainMul } from './drainLevel.js';
-import { perkMul, perkMulMax } from './enemyPerks.js';
 
 export const uniteMethods = {
   tryUnite(e) {
@@ -24,7 +23,7 @@ export const uniteMethods = {
     const skillId = sameSkill ?? binds[0];
     let attrOverride = null;
     if (main && !sameSkill && charmAttrsOf(e.speciesId).includes(main) && Math.random() < SJ.switchChance) attrOverride = main;
-    const chance = this.B.bound.uniteChance * (sameSkill || attrOverride ? SJ.chanceMul : 1) * perkMul(this.p, e.speciesId, 'callFriends');
+    const chance = this.B.bound.uniteChance * (sameSkill || attrOverride ? SJ.chanceMul : 1);
     // 絆を結んだ相方が拘束していれば、必ず息を合わせて加わる（ユナイト拘束）
     const partner = e.bondPartner && this.bound.binders.find((b) => b.unit === e.bondPartner);
     if (!skillId || (!partner && Math.random() >= chance)) return false;

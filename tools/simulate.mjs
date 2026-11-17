@@ -11,6 +11,7 @@
 //   npm run sim -- --json out.json    … 1回ごとの結果を JSON で保存
 //   npm run sim -- --theme darkness   … 毎階、その特別な階にする（data/floorThemes.js の ID）
 //   npm run sim -- --stage meadow     … そのステージで遊ぶ（data/stages.js の ID）
+//   npm run sim -- --only thiefChan   … その子だけを出す（女の子ごとのしくみの確かめ。技・たまっていくもの も集計する）
 //
 // ボットの動き：階段までの道を地図から計算して1歩ずつ進み、隣に敵がいれば攻撃する。おかわりの誘いは断る。
 // 演出の待ち（later）は、ゲームと同じくゲーム内の時間で待つ。
@@ -38,6 +39,7 @@ const MINUTES = Number(opt('minutes', 15));
 const JSON_OUT = opt('json', null);
 const THEME = opt('theme', null);
 const STAGE = opt('stage', null);
+const ONLY = opt('only', null);
 const DEBUG = Boolean(opt('debug', false));
 // 群れ：敵の数を CROWD 倍に（援軍の上限も）。監査：敵の行動予測（頭上の予告）と、実際の行動を突き合わせる
 const CROWD = Number(opt('crowd', 1));
@@ -60,6 +62,8 @@ if (CROWD > 1) {
   }
 }   // 時間切れのとき、止まっている理由を書き出す   // 特別な階を決め打ち（data/floorThemes.js の ID）
 const DT = 1 / 20;
+const CLIMAX_TALLY = { kinds: {}, deep: 0, densities: [], stages: 0, complete: 0 };
+const GIRL_TALLY = { skills: {}, notes: {}, meters: {} };   // --only のとき：技の回数・しくみの記録・冒険の終わりの、たまっていくもの   // 絶頂のしかた（battle/climaxKind.js）の集計
 
 // ---- 乱数（種を固定できる） ----
 function mulberry32(a) {
@@ -79,6 +83,7 @@ function runOnce(save, index) {
   save.persistent.enemyLevels = {};
   if (STAGE) save.currentRun.stageId = String(STAGE);   // ステージ（data/stages.js）
   if (THEME) save.persistent.debugSettings = { ...(save.persistent.debugSettings ?? {}), floorTheme: String(THEME) };
+  if (ONLY) save.persistent.debugSettings = { ...(save.persistent.debugSettings ?? {}), enemySpawnWeights: Object.fromEntries(B.dungeon.enemySpecies.map((id) => [id, id === ONLY ? 1 : 0])) };
   save.currentRun.seed = (Math.random() * 0xffffffff) >>> 0;
   save.currentRun.floor = 1;
   if (LEVEL > 1) save.currentRun.hero = newRunHero(save.persistent, B.battle.levelUp, LEVEL);   // ゲームと同じ作り方（最大MPもレベルの分）
@@ -100,7 +105,17 @@ function runOnce(save, index) {
   let choiceT = -1;
   let clickCarry = 0;
   combat.on('boundStart', () => { stat.binds += 1; });
+  combat.on('log', (kind) => { if (kind === 'treeStage') CLIMAX_TALLY.stages += 1; if (kind === 'treeComplete') CLIMAX_TALLY.complete += 1; });
+  combat.on('climaxKind', ({ kind, deep }) => {
+    CLIMAX_TALLY.kinds[kind] = (CLIMAX_TALLY.kinds[kind] ?? 0) + 1;
+    if (deep) CLIMAX_TALLY.deep += 1;
+    CLIMAX_TALLY.densities.push(combat.expDensity());
+  });
   combat.on('boundEnd', ({ escaped } = {}) => { if (escaped) stat.escapes += 1; });
+  if (ONLY) {
+    combat.on('skillName', ({ key } = {}) => { if (key) GIRL_TALLY.skills[key] = (GIRL_TALLY.skills[key] ?? 0) + 1; });
+    combat.on('log', (kind, p) => { if (kind === 'girlNote') GIRL_TALLY.notes[p.text] = (GIRL_TALLY.notes[p.text] ?? 0) + 1; });
+  }
   combat.on('enemyChoiceStart', () => { stat.choices += 1; choiceT = 0.8; });
   combat.on('heroExpDrained', ({ amount } = {}) => { stat.expLost += amount ?? 0; });
   combat.on('log', (kind, p) => {
@@ -166,6 +181,7 @@ function runOnce(save, index) {
     console.log(`  busy=${exp.busySec.toFixed(2)} lock=${(exp.turnLockSec ?? 0).toFixed(2)} buffer=${JSON.stringify(exp.buffer)} travel=${Boolean(exp.travel)} 行動不能=${combat.stunTurns} 演出中=${combat.director.busy()} 舞台=${JSON.stringify(combat.stage.current ?? combat.stage.active ?? null)} 隣=${near.join(",")}`);
   }
   stat.endLevel = save.currentRun.hero.level ?? 1;
+  for (const [k, n] of Object.entries(save.currentRun.girlMeters ?? {})) (GIRL_TALLY.meters[k] ??= []).push(n);
   if (stat.outcome === 'timeout' && combat.defeated) stat.outcome = 'defeat';
   return stat;
 }
@@ -348,6 +364,20 @@ if (Object.keys(causes).length) {
 const kinds = {};
 for (const s of stats) for (const [k, n] of Object.entries(s.comboKinds)) kinds[k] = (kinds[k] ?? 0) + n;
 if (Object.keys(kinds).length) console.log('組み合わせ技の種類：', Object.entries(kinds).map(([k, n]) => `${k} ${n}回`).join('・'));
+{
+  const total = Object.values(CLIMAX_TALLY.kinds).reduce((a, b) => a + b, 0);
+  if (total) {
+    const d = [...CLIMAX_TALLY.densities].sort((a, b) => a - b);
+    const q = (x) => d[Math.min(d.length - 1, Math.floor(d.length * x))].toFixed(0);
+    console.log('絶頂のしかた：', Object.entries(CLIMAX_TALLY.kinds).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join('・'), `／深い絶頂 ${CLIMAX_TALLY.deep} / ${total}／ツリーの段 +${CLIMAX_TALLY.stages}・完全体 ${CLIMAX_TALLY.complete}`);
+    console.log(`絶頂した瞬間の濃さ：中央 ${q(0.5)}・上位 25% ${q(0.75)}・上位 10% ${q(0.9)}・最大 ${q(0.999)}`);
+  }
+}
+if (ONLY) {
+  console.log('技（名前が出た回数）：', Object.entries(GIRL_TALLY.skills).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join('・'));
+  for (const [k, list] of Object.entries(GIRL_TALLY.meters)) console.log(`冒険の終わりの ${k}：平均 ${(list.reduce((a, b) => a + b, 0) / list.length).toFixed(1)}・最大 ${Math.max(...list)}（${list.length} 回）`);
+  for (const [t, n] of Object.entries(GIRL_TALLY.notes)) console.log(`${t}：${n} 回`);
+}
 if (JSON_OUT) {
   fs.writeFileSync(String(JSON_OUT), JSON.stringify(stats, null, 2));
   console.log(`1回ごとの結果：${JSON_OUT}`);

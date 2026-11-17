@@ -21,6 +21,7 @@ import { areaTiles } from './combatIntents.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { AWAKENINGS, awakeningsOf } from '../data/awakenings.js';
+import { treeComplete } from './skillTree.js';
 import { signatureTraitsOf, STRIKE_PATTERNS, TERRAIN_KINDS, CHARM_LOOK } from '../data/signatures.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 
@@ -51,7 +52,7 @@ export const signatureMethods = {
 
   /** その子の力が目覚めているか（演出が豪華になる） */
   sigAwake(e) {
-    return Boolean(e && e.kind === 'enemy' && awakeningsOf(this.p, e.speciesId).length);
+    return Boolean(e && e.kind === 'enemy' && (awakeningsOf(this.p, e.speciesId).length || treeComplete(this.p, e.speciesId)));   // スキルツリーの完全体も
   },
 
   /** 目覚めた子なら、setup.awake の数値に置き換える */
@@ -403,6 +404,7 @@ export const signatureMethods = {
     if (k.charm) this.sigCharmEffect(owner, k.charm, k.awake);
     this.declareTick(owner);
     this.sigFeat(owner, 'strike', k.pattern);
+    this.girlHook?.('strikeHit', owner, k);   // 女の子ごとのしくみ（うしろから抱きつき など）
   },
 
   // ---------- B 地形を変える ----------
@@ -764,6 +766,7 @@ export const signatureMethods = {
   declareFire(owner) {
     const d = this.declare;
     this.declare = null;
+    this.lastDeclareFire = this.exp.turnCount;   // 絶頂のしかた「宣言どおり」
     owner.declareCd = this.exp.turnCount + this.B.signature.declare.cooldown;
     const hero = this.exp.hero;
     const hb = this.body(hero);

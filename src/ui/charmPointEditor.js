@@ -1,6 +1,8 @@
-﻿// File: src/ui/charmPointEditor.js
-// チャームポイント設定。敵ごとに「チャームポイントの数だけ」枠が固定で並ぶ（追加・削除・「全」は無い）。
+// File: src/ui/charmPointEditor.js
+// キャラ設定（docs/rework-plan.md 8 章の 3）。その子の一枚絵・チャームポイント・見た目（髪型・髪の色）を決める。
+// チャームポイントは、敵ごとに「チャームポイントの数だけ」枠が固定で並ぶ（追加・削除・「全」は無い）。
 // 画像の隅にあるチャームポイントも中心に置ける（はみ出した部分は透明）。
+// 口・手は、切り出しの中心とは別に「部位の位置」を決められる（少し引いた構図で切り出すとき用。data/charmPoint.js）
 import { buildCharmCanvas } from './charmCanvas.js';
 import { charmCrop } from './boundCharmMath.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
@@ -8,7 +10,8 @@ import { ENEMY_PROFILES as YAML_PROFILES } from '../data/enemyProfiles.js';
 import { CUSTOM_PROFILES } from '../data/enemyProfilesCustom.js';
 
 const ENEMY_PROFILES = { ...YAML_PROFILES, ...CUSTOM_PROFILES };
-import { loadSpriteSheet, pickFrame, drawFrame } from './spriteSheet.js';
+import { loadSpriteSheet, getSpriteSheet, pickFrame, drawFrame } from './spriteSheet.js';
+import { FOCUS_ATTRS, charmFocus } from '../data/charmPoint.js';
 
 const SRC = 520;       // 1枚絵の表示領域（正方形）
 const PREVIEW = 256;
@@ -32,7 +35,7 @@ function el(tag, style = {}, props = {}) {
  */
 export function openCharmPointEditor({
   enemies, attrLabels, attrColors = {}, cfg, loadPortrait, importPortrait, getPoints, setPoints, resetPoint,
-  onTransparencyChange, onTransparencyCommit, onInnerChange, onSizeChange, onClose, initialId = null
+  onTransparencyChange, onTransparencyCommit, onInnerChange, onSizeChange, onClose, initialId = null, looks = null
 }) {
   let currentId = null;
   let img = null;
@@ -41,6 +44,7 @@ export function openCharmPointEditor({
   let activePointIndex = 0;
   let dragging = false;
   let loadToken = 0;
+  let mode = 'center';   // ドラッグで動かすもの：center（切り出しの中心）／focus（口・手の位置）
 
   const root = el('div', {
     position: 'fixed', inset: '0', zIndex: '1000', display: 'flex',
@@ -56,7 +60,7 @@ export function openCharmPointEditor({
   root.append(list, center, side);
   if (enemies.length <= 1) list.style.display = 'none';   // 立ち姿から開いた：その子だけ（一覧は出さない）
 
-  const title = el('div', { fontSize: '16px', fontWeight: 'bold' }, { textContent: 'チャームポイント設定' });
+  const title = el('div', { fontSize: '16px', fontWeight: 'bold' }, { textContent: 'キャラ設定（一枚絵・チャームポイント・見た目）' });
   const hint = el('div', { color: '#bbb', maxWidth: `${SRC}px`, textAlign: 'center', fontSize: '12px' });
   const fitPx = 'min(calc(100vh - 84px), 640px)';
   const src = el('canvas', { cursor: 'crosshair', background: '#222', touchAction: 'none', width: fitPx, height: fitPx }, { width: SRC, height: SRC });
@@ -65,6 +69,14 @@ export function openCharmPointEditor({
   // チャームポイントの数だけ並ぶ切り替えボタン
   const slotTitle = el('div', { color: '#ffb9dc', fontWeight: 'bold' }, { textContent: 'チャームポイント' });
   const slotBar = el('div', { display: 'flex', flexWrap: 'wrap', gap: '6px' });
+  // 口・手：ドラッグで動かすものの切り替え
+  const focusBar = el('div', { display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' });
+  // 見た目（髪型・髪の色）
+  const looksTitle = el('div', { color: '#ffb9dc', fontWeight: 'bold' }, { textContent: '見た目' });
+  const styleBar = el('div', { display: 'flex', flexWrap: 'wrap', gap: '6px' });
+  const colorBar = el('div', { display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' });
+  const looksBox = el('div', { display: 'flex', flexDirection: 'column', gap: '6px' });
+  looksBox.append(looksTitle, styleBar, colorBar);
   const previewTitle = el('div', {}, { textContent: '拘束時の見え方（透過込み）' });
   const preview = el('canvas', {
     width: `${PREVIEW}px`, height: `${PREVIEW}px`,
@@ -96,7 +108,7 @@ export function openCharmPointEditor({
   const sprite = el('canvas', { width: '120px', height: '150px', imageRendering: 'pixelated', background: 'radial-gradient(ellipse at 50% 85%, rgba(255,79,163,.25), rgba(0,0,0,0) 70%), #1c1724', borderRadius: '8px' }, { width: 120, height: 150 });
   const profile = el('div', { fontSize: '13px', lineHeight: '1.5', color: '#e9dcef' });
   who.append(sprite, profile);
-  colA.append(who, slotTitle, slotBar, previewTitle, preview);
+  colA.append(who, looksBox, slotTitle, slotBar, focusBar, previewTitle, preview);
   colB.append(zoomLabel, zoom, transparencyLabel, transparency,
     innerLabel, inner, sizeLabel, sizeIn, portraitBtn, portraitInput, resetBtn, closeBtn, message);
 
@@ -155,6 +167,21 @@ export function openCharmPointEditor({
     g.ellipse(px, py, (c.sw * scale / 2) * cfg.innerRatio, (c.sh * scale / 2) * cfg.innerRatio, 0, 0, Math.PI * 2);
     g.stroke();
     g.setLineDash([]);
+    // 口・手の位置（切り出しの中心と別に決めたとき）
+    if (FOCUS_ATTRS.includes(point.attr)) {
+      const f = charmFocus(point);
+      const fx = ox + f.fx * w * scale;
+      const fy = oy + f.fy * h * scale;
+      drawFocusMarker(g, fx, fy, color, attrLabels[point.attr] ?? point.attr, mode === 'focus');
+      if (Math.hypot(fx - px, fy - py) > 4) {
+        g.setLineDash([3, 3]);
+        g.beginPath();
+        g.moveTo(px, py);
+        g.lineTo(fx, fy);
+        g.stroke();
+        g.setLineDash([]);
+      }
+    }
     // ほかのチャームポイントの位置
     points.forEach((other, i) => {
       if (i === activePointIndex) return;
@@ -171,7 +198,36 @@ export function openCharmPointEditor({
     });
     g.restore();
 
-    p.drawImage(buildCharmCanvas(img, point, { ...cfg, centerTransparency: cfg.centerTransparency, innerRatio: cfg.innerRatio, outputPx: PREVIEW }), 0, 0, PREVIEW, PREVIEW);
+    const art = buildCharmCanvas(img, point, { ...cfg, centerTransparency: cfg.centerTransparency, innerRatio: cfg.innerRatio, outputPx: PREVIEW });
+    p.drawImage(art, 0, 0, PREVIEW, PREVIEW);
+    if (FOCUS_ATTRS.includes(point.attr) && art.focus) {
+      drawFocusMarker(p, art.focus.u * PREVIEW, art.focus.v * PREVIEW, color, attrLabels[point.attr] ?? point.attr, false);
+    }
+  }
+
+  // 部位の位置の印（二重の円と、部位の名前）
+  function drawFocusMarker(g, x, y, color, label, active) {
+    g.save();
+    g.lineWidth = active ? 3 : 2;
+    g.strokeStyle = '#ffffff';
+    g.beginPath();
+    g.arc(x, y, 11, 0, Math.PI * 2);
+    g.stroke();
+    g.strokeStyle = color;
+    g.beginPath();
+    g.arc(x, y, 7, 0, Math.PI * 2);
+    g.stroke();
+    g.fillStyle = color;
+    g.beginPath();
+    g.arc(x, y, 2.5, 0, Math.PI * 2);
+    g.fill();
+    g.font = 'bold 13px sans-serif';
+    g.lineWidth = 3;
+    g.strokeStyle = 'rgba(0,0,0,0.8)';
+    g.strokeText(label + 'の位置', x + 14, y - 10);
+    g.fillStyle = '#ffffff';
+    g.fillText(label + 'の位置', x + 14, y - 10);
+    g.restore();
   }
 
   function syncPointControls() {
@@ -186,13 +242,42 @@ export function openCharmPointEditor({
       b.addEventListener('click', () => selectSlot(index));
       slotBar.append(b);
     });
-    hint.textContent = points.length > 1
-      ? `チャームポイントが${points.length}つあります。右のボタンで切り替えて、それぞれの中心をクリック／ドラッグで決めます`
-      : '1枚絵をクリック／ドラッグで中心を決めます（画像の隅でも中心に置けます）';
+    focusBar.replaceChildren();
+    const label = attrLabels[point?.attr] ?? point?.attr;
+    const focusable = Boolean(point && FOCUS_ATTRS.includes(point.attr));
+    if (!focusable) mode = 'center';
+    if (focusable) {
+      const pick = (m, text) => {
+        const b = el('button', {
+          padding: '5px 12px', cursor: 'pointer', borderRadius: '6px', color: '#fff',
+          border: '1px solid #ff9ccf', background: mode === m ? '#6b2f55' : '#2a2536'
+        }, { textContent: text });
+        b.addEventListener('click', () => { mode = m; syncPointControls(); redraw(); });
+        return b;
+      };
+      const back = el('button', { padding: '5px 12px', cursor: 'pointer', borderRadius: '6px' }, { textContent: label + 'の位置を中心に戻す' });
+      back.addEventListener('click', () => {
+        delete point.fx;
+        delete point.fy;
+        mode = 'center';
+        commit();
+        syncPointControls();
+      });
+      focusBar.append(el('span', { color: '#cbbbd0', fontSize: '12px' }, { textContent: 'ドラッグで動かす：' }), pick('center', '切り出しの中心'), pick('focus', label + 'の位置'), back);
+    }
+    if (mode === 'focus') {
+      hint.textContent = '1枚絵をクリック／ドラッグで、' + label + 'がある場所を決めます（触れる的・果てるシーンの寄りが、ここをねらいます）';
+    } else {
+      hint.textContent = points.length > 1
+        ? 'チャームポイントが' + points.length + 'つあります。右のボタンで切り替えて、それぞれの中心をクリック／ドラッグで決めます'
+        : '1枚絵をクリック／ドラッグで中心を決めます（画像の隅でも中心に置けます）';
+      if (focusable) hint.textContent += '。引いた構図にしたときは「' + label + 'の位置」も決めてください';
+    }
   }
 
   function selectSlot(index) {
     commit();
+    mode = 'center';
     activePointIndex = index;
     point = { ...points[activePointIndex] };
     zoom.value = String(point.zoom);
@@ -218,13 +303,13 @@ export function openCharmPointEditor({
   }
 
   // 立ち姿を、待機モーションで動かす
-  let spriteSheet = null;
   let spriteRaf = 0;
   const spriteStart = performance.now();
   function drawSprite() {
     const g = sprite.getContext('2d');
     g.clearRect(0, 0, sprite.width, sprite.height);
     g.imageSmoothingEnabled = false;
+    const spriteSheet = currentId ? getSpriteSheet(currentId) : null;   // 選んだ髪型・髪の色で
     if (spriteSheet) {
       const { frameW, frameH } = spriteSheet.meta;
       const k = Math.max(1, Math.floor(Math.min((sprite.width - 8) / frameW, (sprite.height - 8) / frameH)));
@@ -244,17 +329,52 @@ export function openCharmPointEditor({
   }
   spriteRaf = requestAnimationFrame(drawSprite);
 
+  // 見た目：髪型と髪の色（選べない子は出さない）
+  function syncLooks(id) {
+    styleBar.replaceChildren();
+    colorBar.replaceChildren();
+    if (!looks?.has(id)) {
+      looksBox.style.display = 'none';
+      return;
+    }
+    looksBox.style.display = 'flex';
+    const cur = looks.get(id);
+    const chip = (text, on, onClick, swatch = null) => {
+      const b = el('button', {
+        padding: '5px 10px', cursor: 'pointer', borderRadius: '999px', color: '#fff',
+        border: '2px solid ' + (on ? '#ff9ccf' : '#555'), background: on ? '#6b2f55' : '#2a2536'
+      });
+      if (swatch) b.append(el('span', { display: 'inline-block', width: '12px', height: '12px', borderRadius: '3px', marginRight: '5px', verticalAlign: '-1px', background: swatch, border: '1px solid #0006' }));
+      b.append(text);
+      b.addEventListener('click', onClick);
+      return b;
+    };
+    styleBar.append(el('span', { color: '#cbbbd0', fontSize: '12px', alignSelf: 'center' }, { textContent: '髪型：' }));
+    for (const st of looks.styles(id)) {
+      styleBar.append(chip(st.label, st.id === cur.style, () => { looks.set(id, { style: st.id }); syncLooks(id); }));
+    }
+    colorBar.append(el('span', { color: '#cbbbd0', fontSize: '12px' }, { textContent: '髪の色：' }));
+    for (const c of looks.colors) {
+      colorBar.append(chip(c.label, (c.hex ?? null) === cur.hairColor, () => { looks.set(id, { hairColor: c.hex ?? null }); syncLooks(id); }, c.hex ?? '#66ff66'));
+    }
+    const picker = el('input', { width: '36px', height: '26px', padding: '0', border: 'none', background: 'none', cursor: 'pointer' }, { type: 'color', value: cur.hairColor ?? '#66ff66', title: '好きな色を選ぶ' });
+    picker.addEventListener('input', () => { looks.set(id, { hairColor: picker.value }); });
+    picker.addEventListener('change', () => syncLooks(id));
+    colorBar.append(picker);
+  }
+
   async function select(id) {
     currentId = id;
     showProfile(id);
-    spriteSheet = null;
-    void loadSpriteSheet(id).then((sh) => { if (currentId === id) spriteSheet = sh; });
+    void loadSpriteSheet(id);
+    syncLooks(id);
     const token = ++loadToken;
     for (const [bid, b] of buttons) b.style.background = bid === id ? '#6b2f55' : '#2a2536';
     message.textContent = '読み込み中…';
     img = null;
     points = getPoints(id).map((entry) => ({ ...entry }));
     activePointIndex = 0;
+    mode = 'center';
     point = { ...points[activePointIndex] };
     zoom.value = String(point.zoom);
     syncPointControls();
@@ -263,7 +383,7 @@ export function openCharmPointEditor({
       const loaded = await loadPortrait(id);
       if (token !== loadToken) return;
       img = loaded;
-      message.textContent = loaded ? '' : `${id} の1枚絵がありません。画像を選んで登録できます`;
+      message.textContent = loaded ? '' : `${enemies.find((e) => e.id === id)?.name ?? id}の一枚絵は、まだありません。「この敵の画像を選ぶ」で登録できます`;
     } catch (error) {
       if (token !== loadToken) return;
       console.error('1枚絵の読み込みに失敗しました', error);
@@ -285,8 +405,15 @@ export function openCharmPointEditor({
     const { w, h, scale, ox, oy } = layout();
     // 1枚絵は画面に合わせて拡大・縮小して見せている：表示の座標を、絵の座標へ
     const k = SRC / (src.clientWidth || SRC);
-    point.cx = Math.min(1, Math.max(0, (ev.offsetX * k - ox) / (w * scale)));
-    point.cy = Math.min(1, Math.max(0, (ev.offsetY * k - oy) / (h * scale)));
+    const x = Math.min(1, Math.max(0, (ev.offsetX * k - ox) / (w * scale)));
+    const y = Math.min(1, Math.max(0, (ev.offsetY * k - oy) / (h * scale)));
+    if (mode === 'focus') {
+      point.fx = x;
+      point.fy = y;
+    } else {
+      point.cx = x;
+      point.cy = y;
+    }
     redraw();
   }
 

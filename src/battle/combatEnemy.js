@@ -7,10 +7,8 @@ import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { DECOY_BIND_OF } from '../data/skillsDecoy.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_DEFS } from '../data/skills.js';
-import { RACE_ABILITIES_BY_ID, drainAbilityId } from '../data/raceAbilities.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { applyLearning, pickWeighted, getMarkScore, markTier, getRememberedSkill, recordSkillSeen } from './learning.js';
-import { addAbilityProgress, getAbilityLevel } from './raceGrowth.js';
 import { getSoftness, softnessEffects } from './softness.js';
 import { rollRate } from './damage.js';
 import { normalizeStage, cuesFor } from './skillStage.js';
@@ -23,7 +21,6 @@ import { isEvolved, recordEvoProgress } from './skillEvolution.js';
 import { RESIST_COLORS } from '../data/enemyThemes.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 import { ULTIMATE_BY_RACE } from '../data/ultimateSkills.js';
-import { perkMul } from './enemyPerks.js';
 import { softCrit } from './softness.js';
 import { kissKindOf } from '../data/kissSounds.js';
 import { drainMulFor, weakShareMulFor } from './enemyMemory.js';
@@ -34,6 +31,7 @@ import { finisherStage } from '../data/finisherStyles.js';
 import { hasAbility } from './combatAdventurer.js';
 import { applyStyleWeights, ambushWaiting, styleShowOffMul } from './enemyStyle.js';
 import { expFocusOf } from './combatClimax.js';
+import { treeSkillsOf } from './skillTree.js';
 
 export const enemyMethods = {
   // ---- 敵の行動 ----
@@ -141,7 +139,7 @@ export const enemyMethods = {
     if (SO.proactive && sees && dist <= SO.maxDist && !this.bound && !bindImmediately && this.stage.canStart('showOff') && (e.showOffCooldown ?? -Infinity) <= this.exp.turnCount
       && this.showOffTurn !== this.exp.turnCount   // 敵の1ターンに、見せつけは1回だけ
       && this.showOffRefusedTurn !== this.exp.turnCount   // 誘いを断ったターンは、もう誘わない
-      && (intent ? intent.kind === 'showOff' : (this.showOffPriority || Math.random() < SO.chance * this.tuning().showFreq * this.senseShowOffMul(e) * (1 + SO.chainChancePer * chain) * perkMul(p, e.speciesId, 'showOffEyes') * (this.stage5Of(e.speciesId) ? B.conditioning.stage5.showOffMul : 1)))) {
+      && (intent ? intent.kind === 'showOff' : (this.showOffPriority || Math.random() < SO.chance * this.tuning().showFreq * this.senseShowOffMul(e) * this.treeShowOffMul(e) * (1 + SO.chainChancePer * chain) * (this.stage5Of(e.speciesId) ? B.conditioning.stage5.showOffMul : 1)))) {
       this.showOffPriority = false;
       this.showOffTurn = this.exp.turnCount;
       this.showOff(e);
@@ -199,7 +197,7 @@ export const enemyMethods = {
       actions.push({ id: normalSkill, category: 'attack', skillId: normalSkill, weight: W.attack });
       const binds = e.bindImmune || this.escapeInvulnTurns > 0
         ? []
-        : def.bindSkills.filter((id) => SKILL_DEFS[id]);
+        : [...new Set([...def.bindSkills, ...treeSkillsOf(p, e.speciesId, B).filter((id) => SKILL_DEFS[id]?.category === 'bind')])].filter((id) => SKILL_DEFS[id]);
       for (const id of binds) {
         actions.push({ id, category: 'bind', skillId: id, weight: W.bind / binds.length });
       }
@@ -209,7 +207,7 @@ export const enemyMethods = {
     // 何もしない（様子見）。行動を1回むだにする代わりに、主人公をからかう
     if (dist <= 1 || sees) actions.push({ id: 'idle', category: 'idle', weight: W.idle ?? 0 });
 
-    const skillIds = [...def.skills];
+    const skillIds = [...new Set([...def.skills, ...treeSkillsOf(p, e.speciesId, B).filter((id) => SKILL_DEFS[id]?.category === 'special')])];   // スキルツリーで覚えた技も
     if (e.advancedSkillUnlocked && e.advancedSkill) skillIds.push(e.advancedSkill);
     const specials = skillIds.filter((id) => {
       const s = SKILL_DEFS[id];
@@ -232,13 +230,14 @@ export const enemyMethods = {
 
     const ctx = {
       markScore: getMarkScore(p, e.speciesId),
-      teasingPlayLv: getAbilityLevel(p, e.speciesId, 'teasingPlay'),
       rememberedSkillId: getRememberedSkill(p, e.speciesId)?.skillId ?? null
     };
     applyStyleWeights(this, e, actions, dist);   // 戦い方のくせ（enemyStyle.js）
     this.senseWeights(e, actions);   // 経験値の気配を感じ取っている（combatScent.js）
     this.kamoWeights(e, actions);    // いいカモ：搾り取り（拘束）を選びやすい（combatKamo.js）
     this.sigGoalWeights?.(e, actions);   // 看板の攻め：目覚めたくて、それを狙ってくる（combatSignature.js）
+    this.treeWantWeights?.(e, actions);  // スキルツリー：伸ばしたい枝のための攻めを選びやすい（combatTree.js）
+    this.girlHook('weights', e, actions, dist);   // 女の子ごとのしくみ
     return { actions, ctx };
   },
 
@@ -296,7 +295,7 @@ export const enemyMethods = {
     const { B } = this;
     const n = B.skills[skillId] ?? {};
     const base = (n.mpRate ?? 0) + (n.hpRate ?? 0) * B.battle.hpToMpRate;
-    return Math.round(B.battle.mpDrainBase * base * lvMul(e.level, B) * perkMul(this.p, e.speciesId, 'manaHunger') * drainTakenMul(this.save, B));
+    return Math.round(B.battle.mpDrainBase * base * lvMul(e.level, B) * drainTakenMul(this.save, B));
   },
 
   /** 予告の印：技で果てない（MP が尽きない・とどめの線より上に残る）なら、焦らし（intent.edge） */
@@ -401,7 +400,7 @@ export const enemyMethods = {
     if (lure) return lure;
     // 次の敵ターンに見せつけてくるか
     if (SO.proactive && showFree && sees && dist <= SO.maxDist && (e.showOffCooldown ?? -Infinity) <= this.exp.turnCount + 1
-      && (this.showOffPriority || Math.random() < SO.chance * this.tuning().showFreq * this.senseShowOffMul(e) * (1 + SO.chainChancePer * chain) * perkMul(p, e.speciesId, 'showOffEyes') * (this.stage5Of(e.speciesId) ? B.conditioning.stage5.showOffMul : 1) * (this.exp.brothelVariant?.showOffMul ?? 1) * (e.caged ? 2 : 1))) {
+      && (this.showOffPriority || Math.random() < SO.chance * this.tuning().showFreq * this.senseShowOffMul(e) * this.treeShowOffMul(e) * (1 + SO.chainChancePer * chain) * (this.stage5Of(e.speciesId) ? B.conditioning.stage5.showOffMul : 1) * (this.exp.brothelVariant?.showOffMul ?? 1) * (e.caged ? 2 : 1))) {
       return { kind: 'showOff' };
     }
     const { actions, ctx } = this.enemyActions(e, dist, sees);
@@ -730,7 +729,7 @@ export const enemyMethods = {
     }
     let mpLoss = 0;
     if (nums.mpRate && per.mp > 0) {
-      mpLoss = Math.round(B.battle.mpDrainBase * nums.mpRate * pl.mpMul * per.mp * guard * scale * perkMul(this.p, e.speciesId, 'manaHunger') * lvMul(e.level, B) * drainTakenMul(this.save, B));   // 技能「吸われにくい体」
+      mpLoss = Math.round(B.battle.mpDrainBase * nums.mpRate * pl.mpMul * per.mp * guard * scale * lvMul(e.level, B) * drainTakenMul(this.save, B));   // 技能「吸われにくい体」
     }
     // HP は絶頂のときにしか減らない。それ以外の打撃は、体の力（MP）が抜けていく分に変わる
     if (hpLoss > 0 && !this.climax.isClimax()) {
@@ -752,7 +751,7 @@ export const enemyMethods = {
     let expUnits = 0;
     if (nums.expRate && per.exp > 0) {
       this.drainAttr = pl.attr;   // 吸っている部位（音を変える）
-      const r = this.drainHeroExp(nums.expRate * pl.mpMul * per.exp * guard * scale * perkMul(this.p, e.speciesId, 'expHunger') * lvMul(e.level, B), { focus: expFocusOf(nums) });
+      const r = this.drainHeroExp(nums.expRate * pl.mpMul * per.exp * guard * scale * lvMul(e.level, B), { focus: expFocusOf(nums) });
       this.drainAttr = null;
       expLost = r.lost;
       expUnits = r.units;
@@ -797,11 +796,6 @@ export const enemyMethods = {
     if (mpLoss > 0 && this.mpSpent() && !pl.mpEmptyLogged) {
       pl.mpEmptyLogged = true;
       this.emit('log', 'mpEmpty', {});
-    }
-    if (index === count - 1 && pl.total.mp > 0) {
-      this.abilityEvents(addAbilityProgress(this.p, e.speciesId, drainAbilityId(attr), B, {
-        pts: 1, grownThisBattle: this.grown
-      }));
     }
     if (index === count - 1 && (pl.total.hp > 0 || pl.total.mp > 0)) {
       const advDef = !def.evolve && ENEMIES_BY_ID[e.speciesId]?.advancedSkill === skillId ? { ...def, evolve: { type: 'repeated_use', need: B.ultimate.advancedEvolveUses } } : def;
@@ -861,6 +855,8 @@ export const enemyMethods = {
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) this.eco.steal(e, pl.skillId);
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) this.fenceSteal?.(e, pl.skillId);   // 盗品の闇取引：装備も盗まれる
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) onLand(this, pl);
+      if (!pl.blocked && !this.defeated) this.girlHook('skillHit', e, pl);   // 女の子ごとのしくみ
+      if (!pl.blocked && !this.defeated) this.girlOtherHit(e, pl);   // ほかの子のしくみ（甘やかしお姉さんの慰め など）
     }
     // D：焦らされたまま逃げて凝縮しているところに、技が当たった → 暴発
     if (pl.def?.category !== 'bind' && !pl.blocked && !this.defeated && (total.mp > 0 || total.exp > 0 || total.hp > 0 || pl.def?.category === 'attack') && this.tryBurst(e, pl.skillId)) {
@@ -894,7 +890,6 @@ export const enemyMethods = {
       if (flags.evolved) gain *= B.skillEvolution.condMul;
       if (flags.backstab) gain *= B.backAttack.condMul;
       if (flags.critical) gain *= B.critical.condMul;
-      gain *= perkMul(this.p, e.speciesId, 'whisperPoison');
       if (flags.rangedAccept) gain *= B.temptation.rangedAccept.condMul;
       gain *= this.styleCondMul(e);   // 術師
       if (pl.ctx?.chargedUp) gain *= B.intentPlus.chargeUp.condMul ?? 1;   // 溜めた大技
@@ -1285,13 +1280,13 @@ export const enemyMethods = {
     let crit = false;
     // 柔らかいほど、永続能力「吸い付く肌」があるほど、クリティカル（フラッシュバック）が出やすい
     const sc = softCrit(e.speciesId, attr, B, p);
-    const cm = sc.chanceMul * perkMul(p, e.speciesId, 'suctionSkin');
+    const cm = sc.chanceMul;
     if (FLASHBACK_STRONG.has(skillId) || def.ultimate) crit = this.requestFlashback('strong', e, attr, def.ultimate ? `${skillId}:${fbN}` : skillId);
     else if (skillId === ctx?.rememberedSkillId) crit = this.requestFlashback('rematch', e, attr, skillId);
     else if (flags.accepted && !flags.timeout && Math.random() < FS.acceptChance * cm) crit = this.requestFlashback('strong', e, attr, `accept:${skillId}:${fbN}`);
     else if (flags.evolved && Math.random() < FS.evolvedChance * cm) crit = this.requestFlashback('strong', e, attr, `evo:${skillId}:${fbN}`);
     else if (def.category === 'special' && Math.random() < FS.specialChance * cm) crit = this.requestFlashback('strong', e, attr, `sp:${skillId}:${fbN}`);
-    else if (def.category !== 'bind' && Math.random() < sc.chance * perkMul(p, e.speciesId, 'suctionSkin')) crit = this.requestFlashback('strong', e, attr, `soft:${skillId}:${fbN}`);
+    else if (def.category !== 'bind' && Math.random() < sc.chance) crit = this.requestFlashback('strong', e, attr, `soft:${skillId}:${fbN}`);
 
     // 離れた所からの誘惑を受け入れた：自分から、あの子の胸の中へ歩いていく
     const RA = B.temptation.rangedAccept;
@@ -1314,10 +1309,9 @@ export const enemyMethods = {
 
     let mpMul = 1;
     if (nums.mpRate || nums.expRate) {
-      const drainLv = getAbilityLevel(p, e.speciesId, drainAbilityId(attr));
       const loseMp = (p.debuffs.loseHabit.byRace[e.speciesId] ?? 0) * B.habit.loseMpPerStage;
       const soft = softnessEffects(getSoftness(e.speciesId, attr, B, p), B).drainMul;
-      mpMul = Math.min(B.bound.absorbCap, (1 + B.battle.drainPerLevel * drainLv) * (1 + loseMp) * soft);
+      mpMul = Math.min(B.bound.absorbCap, (1 + loseMp) * soft);
       mpMul *= this.conditions.boost(e.speciesId, 'drain') * this.eco.drainMulFrom(e.speciesId) * drainMulFor(p, e.speciesId, B);
       mpMul *= this.synergyDrainMul(e);   // 永続デバフの相乗効果：系統の共鳴・虜の名・噂の共有
       // 一度負けた相手ほど溶かされる（甘やかしバニーの敗北依存）
@@ -1336,14 +1330,13 @@ export const enemyMethods = {
       * powerMulFor(this, e, skillId, nums);   // 自信成長・吸収進化・弱点学習・視線ロック
     mpMul *= powerMul;
     if (def.category !== 'bind') mpMul *= B.battle.nonBindPowerMul ?? 1;   // 拘束技以外は強め
-    mpMul *= perkMul(p, e.speciesId, 'sweetSuction');   // 永続能力：甘い吸引
-    if (flags.backstab) mpMul *= perkMul(p, e.speciesId, 'backTaker');
     if (flags.critical) {
       // フラッシュバックが出た：クリティカル（柔らかいほど・鼓動同調があるほど強い）
-      mpMul *= B.critical.powerMul * softCrit(e.speciesId, attr, B, p).power * perkMul(p, e.speciesId, 'heartbeatSync');
+      mpMul *= B.critical.powerMul * softCrit(e.speciesId, attr, B, p).power;
       this.criticalFx(e, skillId);
     }
     mpMul *= weakShareMulFor(p, e.speciesId, attr, B);   // 仲間と教え合った弱点
+    mpMul *= this.girlDrainMul(e, skillId, flags);   // 女の子ごとのしくみ（カモ度・金庫 など）
     mpMul *= this.skillTypeMul(e, def, flags);   // 背後技・戦い方（恥ずかしがりの遠くから・気まぐれの焼き付き中）
     mpMul *= this.gimmickPowerMul(e, def, flags);   // 強敵の仕掛け：分身は弱い・リボン・濡れた床・双子のステレオ
     if (ctx?.chargedUp) mpMul *= B.intentPlus.chargeUp.powerMul;   // 溜めの大技
@@ -1402,16 +1395,5 @@ export const enemyMethods = {
       const rate = B.ally.charmRate[u.speciesId] ?? 1;
       st.charmGauge = Math.min(100, Math.round((st.charmGauge + gain * rate) * 10) / 10);
     }
-  },
-
-  abilityEvents(events) {
-    for (const ev of events) {
-      if (ev.kind !== 'raceAbilityGrow') continue;
-      this.emit('log', 'raceAbilityGrow', {
-        name: ENEMIES_BY_ID[ev.raceId].name,
-        ability: RACE_ABILITIES_BY_ID[ev.abilityId].name,
-        level: ev.level
-      });
-    }
-  },
+  }
 };

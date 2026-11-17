@@ -1,19 +1,7 @@
 // File: src/data/defeatSkills.js
 // 「最後に負けた技」として記録できる技の一覧（暫定）
-import { WAVE1_SKILL_NAMES } from './skillsWave1.js';
-import { WAVE2_SKILL_NAMES } from './skillsWave2.js';
-import { WAVE3_SKILL_NAMES } from './skillsWave3.js';
-import { WAVE4_SKILL_NAMES } from './skillsWave4.js';
-import { WAVE5_SKILL_NAMES } from './skillsWave5.js';
-import { WAVE6_SKILL_NAMES } from './skillsWave6.js';
-import { WAVE7_SKILL_NAMES } from './skillsWave7.js';
-import { WAVE8_SKILL_NAMES } from './skillsWave8.js';
-import { WAVE9_SKILL_NAMES } from './skillsWave9.js';
-import { WAVE10_SKILL_NAMES } from './skillsWave10.js';
 import { DECOY_SKILL_NAMES } from './skillsDecoy.js';
 import { ULTIMATE_SKILL_NAMES } from './ultimateSkills.js';
-import { REVAMP_NEW_NAMES } from './skillRevamp.js';
-import { SIG_SKILL_NAMES } from './skillsSignature.js';
 
 export const DEFEAT_SKILLS = {
   normalAttack: { name: '通常攻撃', kind: 'basic' },
@@ -33,36 +21,61 @@ export const DEFEAT_SKILLS = {
   beggingTrap: { name: '命乞い', kind: 'tactic' },
   charmAlly: { name: '味方への魅了', kind: 'tactic' },
   drainBerochu: { name: 'どれいんべろちゅー♡', kind: 'special', attr: 'mouth' },
-  kittenTouch: { name: '小悪魔タッチ', kind: 'basic', attr: 'mouth' },
-  kittenKissHold: { name: 'ざぁこ♡キッスホールド', kind: 'bind', attr: 'mouth' },
-  kittenTease: { name: 'ざぁこ♡の誘惑', kind: 'special', attr: 'mouth' },
-  kittenBlowKiss: { name: '小悪魔の投げキッス', kind: 'special', attr: 'mouth' },
-  kittenDare: { name: 'ねえ、負けちゃう？♡', kind: 'special', attr: 'mouth' },
-  kittenFullTemptation: { name: '小悪魔の完全誘惑', kind: 'special', attr: 'mouth' },
-  ribbonTouch: { name: 'リボンタッチ', kind: 'basic', attr: 'mouth' },
-  peachBreathHold: { name: '桃色吐息ホールド', kind: 'bind', attr: 'mouth' },
-  peachBreath: { name: '桃色の吐息', kind: 'special', attr: 'mouth' },
-  sweetWhisper: { name: '甘い囁き', kind: 'special', attr: 'mouth' },
-  closeBreath: { name: 'あまあま吐息', kind: 'special', attr: 'mouth' },
-  supremePeachBreath: { name: '極上の桃色吐息', kind: 'special', attr: 'mouth' },
-  foxStep: { name: 'きつねステップ', kind: 'basic', attr: 'hip' },
-  foxBackRub: { name: '背面すりすり', kind: 'bind', attr: 'hip' },
-  foxHipAttack: { name: 'きつねヒップアタック', kind: 'special', attr: 'hip' },
-  foxPushContest: { name: 'ほら、押し返してみなよ♡', kind: 'special', attr: 'hip' },
-  tailFeint: { name: 'しっぽフェイント', kind: 'special', attr: 'hip' },
-  foxHipPress: { name: 'きつねの極上ヒッププレス', kind: 'special', attr: 'hip' },
-  ...WAVE1_SKILL_NAMES,
-  ...WAVE2_SKILL_NAMES,
-  ...WAVE3_SKILL_NAMES,
-  ...WAVE4_SKILL_NAMES,
-  ...WAVE5_SKILL_NAMES,
-  ...WAVE6_SKILL_NAMES,
-  ...WAVE7_SKILL_NAMES,
-  ...WAVE8_SKILL_NAMES,
-  ...WAVE9_SKILL_NAMES,
-  ...WAVE10_SKILL_NAMES,
+  // 子ごとの技の名前は、作り直し（docs/rework-plan.md）で外した。新しい子の技の名前は、ここに足す
+  // ---- シーフちゃん ----
+  thiefPick: { name: 'スリ', kind: 'basic', attr: 'bust' },
+  thiefBackHold: { name: '背面ホールド', kind: 'bind', attr: 'bust' },
+  thiefKiss: { name: '心盗みの投げキッス', kind: 'special', attr: 'mouth' },
+  thiefPeek: { name: '谷間のお宝ちらり見せ', kind: 'tactic', attr: 'bust' },
+  thiefShadow: { name: '忍び足の背後取り', kind: 'special', attr: 'bust' },
+  thiefSig: { name: 'うしろから抱きつき', kind: 'special', attr: 'bust' },
+  thiefUltHold: { name: '全搾りの背面ホールド', kind: 'bind', attr: 'bust' },
+  thiefUltHeart: { name: '大怪盗のハート泥棒', kind: 'special', attr: 'mouth' },
+  thiefUltVault: { name: '胸元の金庫、大開放', kind: 'special', attr: 'bust' },
+  // ---- キス小悪魔 ----
+  kissPeck: { name: 'ちゅっ', kind: 'basic', attr: 'mouth' },
+  kissHug: { name: '抱きしめキス', kind: 'bind', attr: 'mouth' },
+  kissTriple: { name: '投げキッス三連射', kind: 'special', attr: 'mouth' },
+  kissHoming: { name: 'どこまでも追いかけキス', kind: 'special', attr: 'mouth' },
+  kissVacuum: { name: '深吸いバキュームキス', kind: 'special', attr: 'mouth' },
+  kissRain: { name: '降りそそぐキスの雨', kind: 'special', attr: 'mouth' },
+  kissAsk: { name: 'キスしてほしい？', kind: 'tactic', attr: 'mouth' },
+  kissPrison: { name: '閉じこめる、くちびるの檻', kind: 'special', attr: 'mouth' },
+  kissSoul: { name: '魂まで吸うバキュームキス', kind: 'special', attr: 'mouth' },
+  kissStorm: { name: 'キスの大嵐', kind: 'special', attr: 'mouth' },
+  // ---- ももちゃん ----
+  peachRub: { name: 'すりすり', kind: 'basic', attr: 'hip' },
+  peachCushion: { name: 'ももクッション', kind: 'bind', attr: 'hip' },
+  peachSwing: { name: 'ももふりふりアピール', kind: 'special', attr: 'hip' },
+  peachMist: { name: '甘い残り香ばらまき', kind: 'special', attr: 'hip' },
+  peachBeg: { name: '負けちゃお♡のおねだり', kind: 'tactic', attr: 'hip' },
+  peachHurricane: { name: 'ももの香りの大旋風', kind: 'special', attr: 'hip' },
+  peachDive: { name: 'だいすき全力ダイブ', kind: 'special', attr: 'hip' },
+  peachTempest: { name: 'ももの香りの大嵐', kind: 'special', attr: 'hip' },
+  peachTogether: { name: 'ふたりで負けよ♡のおねだり', kind: 'special', attr: 'hip' },
+  // ---- メイドさん ----
+  maidStepOn: { name: 'お足元の確認', kind: 'basic', attr: 'foot' },
+  maidKnee: { name: '膝ぐりぐり', kind: 'bind', attr: 'foot' },
+  maidReport: { name: '弱点の観察記録、読み上げ', kind: 'special', attr: 'bust' },
+  maidZone: { name: 'ちらり絶対領域', kind: 'tactic', attr: 'foot' },
+  maidTrip: { name: '先回りの足払い', kind: 'special', attr: 'foot' },
+  maidSig: { name: '本日の弱点', kind: 'special', attr: 'foot' },
+  maidDeclare: { name: '果てる宣言', kind: 'special', attr: 'foot' },
+  maidUltLeg: { name: '脚組みかえの見せつけ', kind: 'special', attr: 'foot' },
+  maidUltKnee: { name: '全力の膝ぐりぐりご奉仕', kind: 'bind', attr: 'foot' },
+  maidUltReport: { name: '二重予告の本日の弱点', kind: 'special', attr: 'foot' },
+  // ---- 甘やかしお姉さん ----
+  sweetPat: { name: 'なでなで', kind: 'basic', attr: 'hand' },
+  sweetHold: { name: '恋人つなぎ', kind: 'bind', attr: 'hand' },
+  sweetBeckon: { name: 'おいでおいでの手招き', kind: 'special', attr: 'hand' },
+  sweetHeart: { name: '指先ハートの贈りもの', kind: 'special', attr: 'hand' },
+  sweetDrain: { name: 'とろとろ甘やかしドレイン', kind: 'special', attr: 'hand' },
+  sweetRest: { name: 'もう、休みましょう？', kind: 'tactic', attr: 'hand' },
+  sweetSig: { name: 'よしよしの子守唄', kind: 'special', attr: 'hand' },
+  sweetSpot: { name: '偽の休憩所', kind: 'special', attr: 'hand' },
+  sweetUltPat: { name: '極上の手のなでなで', kind: 'special', attr: 'hand' },
+  sweetUltHug: { name: 'ぜんぶ受けとめる抱擁', kind: 'special', attr: 'hand' },
+  sweetUltLull: { name: '二重のよしよし子守唄', kind: 'special', attr: 'hand' },
   ...DECOY_SKILL_NAMES,
-  ...ULTIMATE_SKILL_NAMES,
-  ...REVAMP_NEW_NAMES,
-  ...SIG_SKILL_NAMES
+  ...ULTIMATE_SKILL_NAMES
 };

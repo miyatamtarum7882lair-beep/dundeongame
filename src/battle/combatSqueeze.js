@@ -7,7 +7,6 @@ import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { getSoftness, softnessEffects } from './softness.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
-import { perkMul } from './enemyPerks.js';
 import { recordSkillSeen } from './learning.js';
 
 // 絶頂を感じ取ったとき（参考資料２の言い回しを、経験値・絶頂に置き換えて）
@@ -122,8 +121,7 @@ export const squeezeMethods = {
     const th = this.theme(u);
     const soft = softnessEffects(getSoftness(u.speciesId, b.attr, B, p), B);
     const base = first ? Q.firstRate : during ? Q.duringRate * (bound.climaxMult ?? B.climax.drainMultStart) / B.climax.drainMultStart : Q.strikeRate;
-    const rate = base * lvMul(u.level, B) * (soft.drainMul ?? 1) * this.buffs.mult('drainTaken') * (bound.choiceDrainMul ?? 1)
-      * perkMul(p, u.speciesId, 'sweetSuction') * perkMul(p, u.speciesId, 'expHunger') * this.bindEscalation(bound)
+    const rate = base * lvMul(u.level, B) * (soft.drainMul ?? 1) * this.buffs.mult('drainTaken') * (bound.choiceDrainMul ?? 1) * this.bindEscalation(bound)
       * this.condenseMul()   // 焦らして凝縮させた分
       * this.tasteExpMulOf(u)   // 好みの濃さなら、よく吸う
       * this.wallBindMul();   // 壁際

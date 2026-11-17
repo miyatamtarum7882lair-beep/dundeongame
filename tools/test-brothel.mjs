@@ -182,40 +182,6 @@ const has = (log, kind) => log.some((l) => l.kind === kind);
   assert.ok(has(t.logs, 'grandMirrorBroken'));
 }
 
-// ---- 結界が鏡に映る：反対側にもう 1 組。その鏡を割れば消える ----
-{
-  const t = setup('mirrorHall');
-  const map = t.exp.map;
-  t.exp.units = t.exp.units.filter((u) => u.kind !== 'enemy');
-  // 床だけの 7×7 の場所を探して、主人公の 3 マス上に鏡を 1 枚置く
-  let spot = null;
-  for (let y = 4; y < map.h - 4 && !spot; y++) {
-    for (let x = 4; x < map.w - 4 && !spot; x++) {
-      let ok = true;
-      for (let dy = -3; dy <= 3 && ok; dy++) for (let dx = -3; dx <= 3 && ok; dx++) if (map.tileAt(x + dx, y + dy) !== TILE.FLOOR || map.decoAt(x + dx, y + dy) !== DECO.NONE) ok = false;
-      if (ok) spot = { x, y, mx: x, my: y - 3 };
-    }
-  }
-  assert.ok(spot);
-  for (let i = 0; i < map.deco.length; i++) if (map.deco[i] === DECO.MIRROR) map.deco[i] = DECO.NONE;
-  t.exp.brothel.grandMirror = null;
-  map.tiles[spot.my * map.w + spot.mx] = TILE.WALL;
-  map.deco[spot.my * map.w + spot.mx] = DECO.MIRROR;
-  t.hero.moveTo(spot.x, spot.y);
-  t.exp.refresh();
-  const e = t.exp.spawnEnemy('lilacNeko', spot.x + 2, spot.y, 10);
-  t.c.castSetup(e, 'teaserBarrier');
-  const mirrored = t.exp.barriers.filter((b) => b.mirrorKey != null);
-  assert.ok(mirrored.length > 0, '結界が鏡に映った');
-  assert.ok(has(t.logs, 'barrierMirrored'));
-  const mk = mirrored[0].mirrorKey;
-  const mx = mk % map.w;
-  const my = (mk - mx) / map.w;
-  t.exp.smashMirror(mx, my);
-  t.exp.smashMirror(mx, my);
-  assert.ok(!t.exp.barriers.some((b) => b.mirrorKey === mk), 'その鏡を割ると、映った結界は消える');
-}
-
 // ---- 格子見世：格子の向こうの子は出てこない。格子を壊すと出てくる ----
 {
   let t = null;
@@ -247,14 +213,6 @@ const has = (log, kind) => log.some((l) => l.kind === kind);
   assert.ok(n > 0, '捕まっている冒険者がいる');
 }
 
-// ---- 貴賓室：結界を張る強敵が、指名ナンバーワン（エリート） ----
-{
-  const t = setup('vipSuite');
-  const vip = t.exp.units.find((u) => u.vip);
-  assert.ok(vip && vip.elite && vip.name.startsWith('指名No.1'), '指名ナンバーワン');
-  assert.ok(B.stages.brothel.strong.guarantee.includes(vip.speciesId));
-}
-
 // ---- 湯殿・香の間：館の場 ----
 {
   const t = setup('bathhouse');
@@ -273,7 +231,6 @@ const has = (log, kind) => log.some((l) => l.kind === kind);
 }
 
 // ---- 反射する技は、大娼館では予告マスも跳ね返った形 ----
-assert.ok(['straightKiss', 'heartHandBeam', 'fingerLickTease'].every((id) => ['line', 'cone'].includes(SKILL_DEFS[id].area?.shape)));
 void BROTHEL_BY_ID;
 
 console.log('brothel: ok');

@@ -1,0 +1,123 @@
+// File: src/battle/combatTree.js
+// Combat のメソッド群：敵ごとのスキルツリー（docs/rework-plan.md 5 章）の、戦闘の中の動き。
+//   点を入れる（絶頂のしかた：climaxKind.js から／負け方：combatDefeat.js から）・段が上がった演出・完全体の演出
+//   計算は battle/skillTree.js、ツリーの中身は data/skillTrees.js
+import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
+import { BRANCHES, branchLabel } from '../data/skillTrees.js';
+import { addTreePoints, defeatPoints, wantBranch, treeComplete } from './skillTree.js';
+
+// 伸ばしたい枝を、口にする（主人公は話さない。女の子が言う）
+const WANT_LINES = {
+  charm: ['ねえ、もっと見とれて……？♡', 'わたしのこと、もっと好きになって♡'],
+  cruel: ['もっと……吸いたいな♡', 'ぜんぶ、搾り取ってあげたい……♡'],
+  tease: ['もっと、焦らしてあげたいな♡', 'ふふ、我慢してるとこ、もっと見せて？']
+};
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+export const treeMethods = {
+  /**
+   * その子のツリーに点を入れる。段が上がったら、その子の上に出す（unit が画面にいれば）
+   * @param {object|string} who 敵ユニットか、種族ID
+   */
+  treeGain(who, points, unit = null) {
+    if (this.save.sandboxBackup || this.exp?.arena) return [];   // 回想・模擬戦では育たない
+    const speciesId = typeof who === 'string' ? who : who?.speciesId;
+    if (!speciesId) return [];
+    const events = addTreePoints(this.p, speciesId, points, this.B);
+    events.forEach((ev, i) => this.later(1.6 + 0.9 * i, () => this.showTreeEvent(ev, unit)));
+    if (events.length) this.emit('persist');
+    return events;
+  },
+
+  /** 負け方の点（how：giveUp あきらめた・exhausted 吸い尽くされた）。負かした子たち（同じ子は 1 回） */
+  treeDefeatGain(units, how) {
+    const seen = new Set();
+    for (const u of units) {
+      if (!u?.speciesId || seen.has(u.speciesId)) continue;
+      seen.add(u.speciesId);
+      this.treeGain(u, defeatPoints(u.speciesId, how, this.B), u);
+    }
+  },
+
+  /** 伸ばしたい枝（無ければ null） */
+  treeWant(e) {
+    return e?.kind === 'enemy' ? wantBranch(this.p, e.speciesId, this.B) : null;
+  },
+
+  /** 育ちたがる：伸ばしたい枝のための攻めを、選びやすくする（enemyActions から） */
+  treeWantWeights(e, actions) {
+    const want = this.treeWant(e);
+    if (!want) return;
+    const W = this.B.skillTree.want[want] ?? {};
+    for (const a of actions) a.weight *= W[a.category] ?? 1;
+    // 見えているとき、ときどき口にする（1 つの階で 1 人 1 回）
+    const key = this.floorKey?.() ?? '';
+    if (e.treeSaidKey !== key && this.exp.map?.isVisible?.(e.tx, e.ty) && !this.bound && Math.random() < this.B.skillTree.want.sayChance) {
+      e.treeSaidKey = key;
+      this.speak(e, pick(WANT_LINES[want]));
+    }
+  },
+
+  /** 見せつけの出やすさ（魅力を伸ばしたい子は、よく見せつける） */
+  treeShowOffMul(e) {
+    const want = this.treeWant(e);
+    return want ? this.B.skillTree.want[want]?.showOff ?? 1 : 1;
+  },
+
+  /** 焦らす長さ（意地悪を伸ばしたい子が拘束していれば、長く焦らす：寸止めの決壊を狙う） */
+  treeEdgeSecMul(units) {
+    let m = 1;
+    for (const u of units) m = Math.max(m, this.B.skillTree.want[this.treeWant(u)]?.edgeSec ?? 1, this.girlHook?.('edgeSecMul', u) ?? 1);   // 女の子ごとのしくみ（膝ぐりぐりの焦らし など）
+    return m;
+  },
+
+  /** 完全体の子を、はじめて見た（その階で）：登場の演出 */
+  treeEncounter(e) {
+    if (!e || e.kind !== 'enemy' || !treeComplete(this.p, e.speciesId)) return;
+    const hero = this.exp.hero;
+    const b = this.body(e);
+    const hy = this.head(hero).y;
+    const hb = this.body(hero);
+    const th = this.theme(e);
+    this.fx({ type: 'wash', color: '#ff2d86', alpha: 0.3, mode: 'edge', life: 1.8, inSec: 0.1 });
+    this.fx({ type: 'callout', x: hb.x, y: hy - 150, text: `完全体の${e.name}が、こちらを見ている……♡`, color: '#ffd36b', size: 26, life: 2.6, wobble: 0.05 });
+    this.fx({ type: 'ring', x: b.x, y: b.y + 26, r: 80, squash: 0.45, color: '#ffd36b', width: 6, alpha: 0.9, life: 0.9 });
+    this.fx({ type: 'ring', delay: 0.15, x: b.x, y: b.y + 26, r: 56, squash: 0.45, color: th.main, width: 5, alpha: 0.9, life: 0.9 });
+    this.fx({ type: 'burst', x: b.x, y: this.head(e).y, shapes: ['heart', 'star', 'heartLine'], colors: ['#ffd36b', th.main, '#ffffff'], count: 30, speed: [80, 240], size: [5, 11], life: 1.2, gravity: -40, glow: true });
+    this.emit('se', { id: 'sigAwake', tx: e.tx, ty: e.ty });
+    this.emit('log', 'treeCompleteSeen', { name: e.name });
+    this.later(0.8, () => { if (this.exp.units.includes(e)) this.speak(e, ENEMY_DIALOGUE[e.speciesId]?.lines?.complete ?? 'ふふ……今のわたしから、逃げられると思う？♡'); });
+  },
+
+  /** 段が上がった・完全体になった */
+  showTreeEvent(ev, unit) {
+    const name = ENEMIES_BY_ID[ev.speciesId]?.name ?? ev.speciesId;
+    const shown = unit && this.exp.units.includes(unit);
+    if (ev.kind === 'treeStage') {
+      const br = BRANCHES[ev.branch];
+      this.emit('log', 'treeStage', { name, branch: branchLabel(ev.speciesId, ev.branch), stage: ev.stage, node: ev.node?.name ?? '', desc: ev.node?.desc ?? '' });
+      if (shown) {
+        const b = this.body(unit);
+        const h = this.head(unit);
+        this.fx({ type: 'callout', x: b.x, y: h.y - 64, text: `${branchLabel(ev.speciesId, ev.branch)} ${ev.stage}段「${ev.node?.name ?? ''}」`, color: br.color, size: 20, life: 2.2, rise: 14 });
+        this.fx({ type: 'ring', x: b.x, y: b.y + 24, r: 60, squash: 0.45, color: br.color, width: 5, alpha: 0.85, life: 0.8 });
+        this.fx({ type: 'burst', x: b.x, y: h.y, shapes: ['heart', 'star'], colors: [br.color, '#ff4fa3', '#ffffff'], count: 18, speed: [60, 180], size: [5, 9], life: 1.0, gravity: -50, glow: true });
+      }
+      this.emit('se', { id: 'skillEvolve', gain: 0.8 });
+    } else if (ev.kind === 'treeComplete') {
+      this.emit('log', 'treeComplete', { name, node: ev.node?.name ?? '完全体' });
+      const hero = this.exp.hero;
+      if (hero) {
+        const hb = this.body(hero);
+        const hy = this.head(hero).y;
+        this.fx({ type: 'wash', color: '#5a0f3f', alpha: 0.45, mode: 'full', life: 2.4, inSec: 0.25 });
+        this.fx({ type: 'swirl', x: hb.x, y: hb.y - 30, shapes: ['heart', 'heartLine', 'star'], colors: ['#ff2d86', '#ff9fd0', '#ffd36b'], count: 44, r0: 240, r1: 10, turns: 1.6, life: 1.6, size: [5, 11], glow: true });
+        this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: hy - 160, text: `${name}が、完全体になった……「${ev.node?.name ?? '完全体'}」`, color: '#ff4fa3', size: 26, life: 3.2, wobble: 0.05 });
+        if (ev.node?.desc) this.fx({ type: 'callout', delay: 0.9, x: hb.x, y: hy - 126, text: ev.node.desc, color: '#ffd6ec', size: 15, life: 3.0 });
+      }
+      if (shown) this.later(1.2, () => { if (this.exp.units.includes(unit)) this.speak(unit, 'ねえ、見て……♡ これが、ほんとうのわたし'); });
+      this.emit('se', { id: 'awakenUnlock' });
+    }
+  }
+};

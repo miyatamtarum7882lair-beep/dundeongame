@@ -18,8 +18,6 @@ import { EnemyPhase } from '../battle/enemyPhase.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { generateFloor, generateArena, speciesPicker, TILE, DECO } from './generate.js';
 import { rollBrothelOrder, brothelFloorOf } from '../data/brothelFloors.js';
-import { perkAdd, perkMul } from '../battle/enemyPerks.js';
-import { hasLearned } from '../battle/skillEvolution.js';
 import { FloorMap } from './floorMap.js';
 import { Unit } from './unit.js';
 import { Camera } from './camera.js';
@@ -32,7 +30,7 @@ import { voluntaryLose } from '../battle/enemyTraits.js';
 import { decayCorruption, corruptionState, CORRUPTION } from '../data/corruption.js';
 import { ADVENTURERS } from '../data/adventurers.js';
 import { hasAbility } from '../battle/combatAdventurer.js';
-import { eliteHas, spawnToughness, syncToughHp } from '../battle/combatElite.js';
+import { eliteHas, syncToughHp } from '../battle/combatElite.js';
 import { styleCfg, ambushWaiting } from '../battle/enemyStyle.js';
 
 const ALLY_INFO = {
@@ -389,13 +387,8 @@ export class Exploration extends Emitter {
       },
       x, y
     );
-    enemy.toughMul = spawnToughness(save.persistent, def.id);   // 永続能力：しぶとさ（受けるダメージが減る）
     // 逃げたことを覚えているヤンデレちゃんは、最初から居場所を知っている
     if ((save.persistent.enemyMemory?.[def.id]?.escapes ?? 0) > 0) enemy.lured = true;
-    // 永続能力：しつこい追跡
-    if (Math.random() < perkAdd(save.persistent, def.id, 'tracker')) enemy.lured = true;
-    // 指定技のフィニッシュで覚えた上位技は、次に出会った個体も使える
-    enemy.advancedSkillUnlocked = hasLearned(save.persistent, def.id, def.advancedSkill);
     // 強敵（第5弾）：打たれ強い。双子は、片割れも隣に出る
     if (def.strong) {
       const S = B.strongEnemy;
@@ -406,7 +399,6 @@ export class Exploration extends Emitter {
     if (def.twin && !this.noTwin) this.combat.spawnTwin?.(enemy);
     if (def.wave10 && !this.noTwin) this.combat.w10Spawned?.(enemy);   // 強敵・第6弾：双子の相方・組み合わせ技の相方
     else if (def.kawarimi) enemy.kawarimiLeft = B.wave10.kawarimi.perFloor;
-    this.combat.awakenSpawned?.(enemy);   // 目覚めた力（金庫番の執念：HP）
     return enemy;
   }
 
@@ -2361,6 +2353,7 @@ export class Exploration extends Emitter {
       return;
     }
     if (!boundPhase && this.combat.sigAct?.(e)) return;   // 看板の攻め：跳び上がっている・余韻への追い打ち
+    if (!boundPhase && this.combat.girlAct?.(e)) return;   // 女の子ごとのしくみ（盗んで逃げる・透明化 など）
     if (!boundPhase && this.combat.fenceAct?.(e)) return;   // 盗品の闇取引：盗品を持って、行商ちゃんのところへ
     if (!boundPhase && this.combat.reworkAct?.(e)) return;   // リワーク：気まぐれ猫の飛びつき
     if (!boundPhase) this.combat.synergyAct?.(e);   // 相乗効果：追い込み

@@ -1,7 +1,6 @@
 // File: src/battle/skillEvolution.js
 // 技ごとの進化（v5）と、選択肢の受容回数による追加ルート（v6）。上位技の永続習得も扱う。
 // 保存先: persistent.skillEvolution[種族ID][技ID] = { manual, timeout, progress, evolved }
-//         persistent.learnedSkills[種族ID] = [上位技ID, ...]
 // 現在、敵は種族ごとに成長を保存しているので、「同じ敵個体」は種族単位で数える。
 //
 // 進化条件は skills.js の evolve: { type, need }
@@ -49,18 +48,4 @@ export function recordEvoProgress(p, raceId, skillId, def, type, amount = 1) {
   st.progress += amount;
   if (st.progress >= (rule.need ?? 1)) return evolve(st, raceId, skillId, type);
   return [];
-}
-
-export function hasLearned(p, raceId, skillId) {
-  return Boolean(skillId && p.learnedSkills?.[raceId]?.includes(skillId));
-}
-
-// 上位技を永続習得する。新しく覚えたら true
-export function learnAdvanced(p, raceId, skillId) {
-  if (!skillId) return false;
-  p.learnedSkills ??= {};
-  const list = (p.learnedSkills[raceId] ??= []);
-  if (list.includes(skillId)) return false;
-  list.push(skillId);
-  return true;
 }

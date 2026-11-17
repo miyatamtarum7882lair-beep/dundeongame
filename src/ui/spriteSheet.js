@@ -1,8 +1,18 @@
-import { ENEMIES_BY_ID } from '../data/enemies.js';
 // File: src/ui/spriteSheet.js
 // スプライトシート（assets/sprites/<ID>.png と <ID>.json）の読み込みと描画。
 // シートは npm run sprite が出力する PNG（透過・24色）。JPG は透過を持てないため使えない。
-const sheets = new Map();   // キャラID → { image, meta } または null（見つからなかった）
+// 作り直しの女の子（data/girlLooks.js）は、子のIDで呼ぶと、プレイヤーが選んだ髪型のシートを、選んだ髪の色で返す
+import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { hasLooks, hairStylesFor, sheetIdFor } from '../data/girlLooks.js';
+import { tintedSheet } from './hairTint.js';
+
+const sheets = new Map();   // シートID → { image, meta } または null（見つからなかった）
+
+// 子のID → 選んだ見た目 { style, hairColor }。main.js がセーブを見て決める（無ければ初期の見た目）
+let lookProvider = () => ({ style: null, hairColor: null });
+export function setLookProvider(fn) {
+  lookProvider = fn;
+}
 
 async function readSheet(id, bust = false) {
   const q = bust ? `?v=${Date.now()}` : '';
@@ -43,7 +53,16 @@ async function readSheet(id, bust = false) {
 }
 
 // 起動時に、使うキャラごとに1回呼ぶ。force: true で読み直す（失敗しても、前に読めた絵は残す）
+//   見た目を選べる子は、髪型のシートをぜんぶ読む（設定画面で切り替えてもすぐ出る）
 export async function loadSpriteSheet(id, { force = false } = {}) {
+  if (hasLooks(id)) {
+    await Promise.all(hairStylesFor(id).map((s) => loadSheetById(sheetIdFor(id, s.id), force)));
+    return getSpriteSheet(id);
+  }
+  return loadSheetById(id, force);
+}
+
+async function loadSheetById(id, force) {
   if (force || !sheets.has(id)) {
     let next = await readSheet(id, force);
     // ドット絵がまだ無い追加キャラは、似た子の絵で代用する（enemies.js の spriteFallback）
@@ -56,6 +75,10 @@ export async function loadSpriteSheet(id, { force = false } = {}) {
 
 // 描画側から同期的に使う。null のときはプレースホルダを描く
 export function getSpriteSheet(id) {
+  if (hasLooks(id)) {
+    const look = lookProvider(id) ?? {};
+    return tintedSheet(sheets.get(sheetIdFor(id, look.style)) ?? null, look.hairColor ?? null);
+  }
   return sheets.get(id) ?? null;
 }
 

@@ -80,7 +80,7 @@ assert.equal(relicEff({ currentRun: { hero: { weapon: 'sword', weaponItem: makeW
   exp.units = exp.units.filter((u) => u.kind === 'hero');
   exp.combat.on('later', ({ fn }) => fn());
   const c = exp.combat;
-  const e = exp.spawnEnemy('blondeBunny', exp.hero.tx + 1, exp.hero.ty, 10);
+  const e = exp.spawnEnemy('thiefChan', exp.hero.tx + 1, exp.hero.ty, 10);
   const r = c.touchRateFor(e);
   assert.ok(r > 0 && r <= 1, 'その子へのさわり率');
   save.currentRun.hero.weaponItem = makeWeaponItem('catPawMitt');

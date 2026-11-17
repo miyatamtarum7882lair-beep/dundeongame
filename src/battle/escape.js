@@ -5,9 +5,9 @@ export function calcRequiredClicks(ctx, B) {
     throw new TypeError('脱出クリック数の計算には係数を指定してください');
   }
 
-  const { unite, resCoef, yieldCoef, raceCoef, isBackBind = false } = ctx;
+  const { unite, resCoef, yieldCoef, isBackBind = false } = ctx;
   const softCoef = ctx.softEscapeMul ?? 1;
-  const factors = { unite, resCoef, yieldCoef, raceCoef, softEscapeMul: softCoef };
+  const factors = { unite, resCoef, yieldCoef, softEscapeMul: softCoef };
 
   for (const [name, value] of Object.entries(factors)) {
     if (!Number.isFinite(value) || value < 0) {
@@ -19,6 +19,6 @@ export function calcRequiredClicks(ctx, B) {
   }
 
   const backCoef = isBackBind ? B.escape.backCoef : 1;
-  const raw = B.escape.baseClicks * unite * resCoef * yieldCoef * raceCoef * backCoef * softCoef;
+  const raw = B.escape.baseClicks * unite * resCoef * yieldCoef * backCoef * softCoef;
   return clamp(Math.round(raw), B.escape.minClicks, B.escape.maxClicks);
 }

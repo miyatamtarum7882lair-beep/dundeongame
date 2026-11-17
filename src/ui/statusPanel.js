@@ -142,7 +142,7 @@ export function drawStatusPanel(g, entries, { width, height, fontFamily, margin 
       const heart = raw.startsWith('♥');
       const name = raw.replace(/^♥/, '');
       const m = / (I|II|III|IV)$/.exec(name);
-      const glyph = name.replace(/ (I|II|III|IV)$/, '').slice(0, 1);
+      const glyph = entry.glyph ?? name.replace(/ (I|II|III|IV)$/, '').slice(0, 1);   // glyph：見分けやすい印（女の子ごとの、たまっていくもの）
       g.font = `bold ${fs(18)}px ${fontFamily}`;
       g.fillStyle = '#ffffff';
       g.fillText(glyph, x + ICON / 2, y + ICON / 2 - fs(4));

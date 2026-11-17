@@ -14,7 +14,6 @@ import { loseHeroExp } from './expDrain.js';
 import { expNeeded } from './damage.js';
 import { corruptionState } from '../data/corruption.js';
 import { applyDreamToRun } from './dream.js';
-import { perkMul } from './enemyPerks.js';
 import { hasBlessing, fallRpMul } from '../data/fallBlessings.js';
 import { shiftCorruption } from '../data/corruption.js';
 import { expGainMul, resistBonus, relicEff } from './heroBonus.js';
@@ -105,7 +104,7 @@ export class Economy {
   // その種族から受ける吸収の倍率（貢いだ額。永続能力「貢がせ上手」で伸びる）
   drainMulFrom(raceId) {
     const T = this.B.tribute;
-    const tribute = Math.min(T.drainCap, (this.p.tributes[raceId] ?? 0) * T.drainPerGold * perkMul(this.combat.p, raceId, 'tributeLure'));
+    const tribute = Math.min(T.drainCap, (this.p.tributes[raceId] ?? 0) * T.drainPerGold);
     return 1 + tribute;
   }
 
@@ -138,11 +137,8 @@ export class Economy {
     const c = this.combat;
     const hb = c.body(c.exp.hero);
     const hy = c.head(c.exp.hero).y;
-    const A = this.B.awaken;
-    const deep = c.awakenOf?.(e, `fence_${e.speciesId}`) ?? false;   // 目覚めた力（大怪盗の手口・七つの海の手癖）
-    const goldMul = deep && e.speciesId !== 'mercenary' ? A.thiefGold : 1;
-    const itemChance = !deep ? S.item : e.speciesId === 'thiefGirl' ? 1 : Math.min(1, (S.item ?? 0) * A.thiefItem);
-    const gold = Math.min(this.run.gold, Math.round(this.run.gold * Math.min(1, (S.gold ?? 0) * goldMul)));
+    const itemChance = S.item;
+    const gold = Math.min(this.run.gold, Math.round(this.run.gold * Math.min(1, S.gold ?? 0)));
     if (gold > 0) {
       this.run.gold -= gold;
       this.p.tributes[e.speciesId] = (this.p.tributes[e.speciesId] ?? 0) + gold;

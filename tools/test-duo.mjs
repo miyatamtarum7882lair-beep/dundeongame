@@ -7,6 +7,8 @@ import { DUO_PLAYS, duoPlayOf, DUO_MARKS } from '../src/data/duoPlays.js';
 import { collectDebuffs } from '../src/ui/debuffPanel.js';
 import { charmAttrsOf } from '../src/data/charmAttrs.js';
 import { ENEMIES } from '../src/data/enemies.js';
+import { addFixtureGirls } from './testFixtures.mjs';
+addFixtureGirls();   // 手の子・口の子をもう一人（仮の子だけでは組み合わせが足りない）
 
 function setup() {
   const save = createDefaultSave();

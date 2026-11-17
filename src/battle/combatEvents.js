@@ -50,7 +50,7 @@ export const eventMethods = {
   eventSeen(id) {
     if (this.eventsOff()) return;
     const st = this.eventState(id);
-    if (st.seen || st.done) return;
+    if (st.seen || st.done || !EVENTS[id]) return;
     st.seen = true;
     this.w10Log(`新しいイベント「${EVENTS[id].name}」（進め方は、ステータス画面（M）の「イベント」で）`);
   },
@@ -106,49 +106,8 @@ export const eventMethods = {
     }
     this.emit('se', { id: 'awakenUnlock' });
     this.w10Log(`${name}の力が目覚めた：「${a.name}」${a.desc}（永続。倒すと雪辱ポイントが多めにもらえる）`);
-    for (const u of this.exp.units ?? []) if (u.kind === 'enemy' && this.awakenOf(u, id)) this.awakenSpawned(u, id);
     this.emit('persist');
     return true;
-  },
-
-  /** 湧いた（exploration.spawnEnemy から）。only：その力だけ（目覚めた瞬間） */
-  awakenSpawned(e, only = null) {
-    const A = this.B.awaken;
-    if ((!only || only === 'thiefVault') && this.awakenOf(e, 'thiefVault') && !e.vaultHp) {
-      e.vaultHp = true;
-      e.maxHp = Math.round(e.maxHp * A.vaultHp);
-      e.hp = Math.round(e.hp * A.vaultHp);
-    }
-  },
-
-  /** 技の威力（gimmickPowerMul から） */
-  awakenPowerMul(e) {
-    const A = this.B.awaken;
-    let m = 1;
-    if (this.awakenOf(e, 'apprenticeDebut')) m *= A.apprenticeMul;
-    if (this.awakenOf(e, 'fence_thiefGirl') && this.lootOf?.(e).length) m *= A.thiefLootMul;   // 大怪盗の手口：盗品を持っている間
-    if (this.awakenOf(e, 'thiefVault')) m *= 1 + Math.min(A.vaultMax, (e.loot ?? 0) / A.vaultLootPer);
-    if (this.awakenOf(e, 'foxOmikuji') && this.hazards().some((h) => h.kind === 'fakeStairs' && h.owner === e.id)) m *= A.foxMul;
-    if (this.awakenOf(e, 'mirrorTwins') && (e.mirrorBoost ?? -1) >= this.exp.turnCount) m *= A.mirrorMul;
-    if (this.awakenOf(e, 'confession')) m *= A.sisterMul;
-    if (this.awakenOf(e, 'whisperSecret') && this.stereoReady?.(e)) m *= A.whisperMul;
-    return m;
-  },
-
-  /** 主人公の攻撃をかわす（combatHero から）：化け狐の変化 */
-  awakenDodges(e) {
-    if (!this.awakenOf(e, 'fakeMerchant') || Math.random() >= this.B.awaken.foxDodge) return false;
-    this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 30, text: '化かされた♡', color: this.theme(e).main, size: 16 });
-    return true;
-  },
-
-  /** 強敵・第6弾の仕掛けの数値を、目覚めた力で強くする（w10Setup から） */
-  awakenSetup(e, s) {
-    const A = this.B.awaken;
-    if (s.kind === 'command' && this.awakenOf(e, 'maidInterview')) return { ...s, turns: (s.turns ?? 4) + A.commandTurns, mul: A.commandMul };
-    if (s.kind === 'foxTrick' && this.awakenOf(e, 'foxOmikuji')) return { ...s, n: (s.n ?? 2) + A.foxStairs };
-    if (s.kind === 'wager' && this.awakenOf(e, 'casinoBet')) return { ...s, turns: Math.max(2, (s.turns ?? this.B.wave10.wager.turns) - A.casinoTurns) };
-    return s;
   },
 
   /** 目覚めた子の雪辱ポイント（力の数 × per） */
@@ -525,46 +484,6 @@ export const eventMethods = {
     return kind;
   },
 
-  // ---- 技が当たったあと（gimmickAfterHit から）：秘伝の点穴・押収 ----
-  eventsAfterHit(pl) {
-    const e = pl?.e;
-    if (!e || pl.blocked) return;
-    const A = this.B.awaken;
-    const turn = this.exp.turnCount;
-    if (this.awakenOf(e, 'chinaScroll')) {
-      const kinds = ['attack', 'move', 'item'];
-      const kind = kinds[Math.floor(Math.random() * kinds.length)];
-      this.pointSeal = { kind, until: turn + A.chinaSealTurns, owner: e.id };
-      this.handleEvents(this.conditions.addStatus('pointSealed', A.chinaSealTurns), e, null);
-      this.w10Callout?.(`秘伝の点穴：${A.chinaSealTurns} ターン、「${{ attack: '攻撃', move: '移動', item: 'アイテム' }[kind]}」ができない`, this.theme(e).main, 100, 0.3);
-    }
-    if (this.awakenOf(e, 'fence_amaamaOtete')) {
-      const run = this.save.currentRun;
-      const gold = Math.min(run.gold ?? 0, Math.max(1, Math.round((run.gold ?? 0) * A.oteteGoldRate)));
-      if (gold > 0) {
-        run.gold -= gold;
-        this.p.tributes[e.speciesId] = (this.p.tributes[e.speciesId] ?? 0) + gold;
-        this.w10Callout?.(`七つの海の手癖：-${gold}G`, '#ffd36b', 96, 0.3);
-        this.emit('se', { id: 'coinTribute', tx: e.tx, ty: e.ty, gain: 0.6 });
-      }
-    }
-    if (this.awakenOf(e, 'witchPotion') && Math.random() < A.witchCharm) {
-      this.handleEvents(this.conditions.addStatus('charmed', A.witchCharmTurns), e, null);
-      this.w10Callout?.('惚れ薬の香り……魅了された', this.theme(e).main, 100, 0.3);
-    }
-    if (this.awakenOf(e, 'policeCheck') && Math.random() < A.policeSeize) {
-      const run = this.save.currentRun;
-      const idx = (run.relics ?? []).findIndex((r) => !RELICS[r.id]?.cursed);
-      if (idx >= 0) {
-        const r = run.relics.splice(idx, 1)[0];
-        run.fencedGear ??= [];
-        run.fencedGear.push({ kind: 'relic', id: r.id, item: null, raceId: e.speciesId });
-        this.w10Callout?.(`「${RELICS[r.id].name}」を押収された……（行商ちゃんの買い戻しへ）`, '#6fa8ff', 100, 0.3);
-        this.w10Log(`${e.name}に「${RELICS[r.id].name}」を押収された`);
-      }
-    }
-  },
-
   // ---- 敵が叩かれた（onEnemyDamaged から）：写し身を叩いてしまった ----
   eventsEnemyHit(u) {
     if (!u || u.hp <= 0) return;
@@ -732,14 +651,6 @@ export const eventMethods = {
     if (!f.serviceDone && MAID_PAIR.every((id) => binders.includes(id))) {
       f.serviceDone = true;
       this.eventAdvance('doubleService');
-    }
-    if (!this.awakened('doubleService') || !binders.some((id) => MAID_PAIR.includes(id))) return;
-    const turn = this.exp.turnCount;
-    for (const u of this.exp.units ?? []) {
-      if (u.kind !== 'enemy' || u.hp <= 0 || !MAID_PAIR.includes(u.speciesId) || this.bound.binders.some((b) => b.unit === u)) continue;
-      u.rushUntil = turn + 2;   // 1 歩よけいに詰める（combatWave10 の w10Act）・技 ×rushMul（w10PowerMul）
-      u.rushMul = this.B.awaken.maidMul;
-      u.lured = true;
     }
   },
 

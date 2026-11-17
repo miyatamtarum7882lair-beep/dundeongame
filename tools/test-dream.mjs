@@ -44,7 +44,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = typeof v ==
   const { exp, c, save } = enter();
   const hero = exp.hero;
   for (const u of exp.units.filter((x) => x.kind === 'enemy')) exp.removeUnit(u);
-  const e = exp.spawnEnemy('kitten', hero.tx + 1, hero.ty);
+  const e = exp.spawnEnemy('kissDevil', hero.tx + 1, hero.ty);
   assert.equal(e.maxHp, B.enemy.hpBase, '1 階の敵の HP は 100');
   const hit = (weapon, level, touchRoll) => {
     e.hp = e.maxHp = 1000;

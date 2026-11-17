@@ -10,11 +10,10 @@ import { relicEff } from './heroBonus.js';
 import { ClimaxController } from './climaxController.js';
 import { loseHeroExp } from './expDrain.js';
 import { sceneLineFor, climaxVoiceFor } from '../data/enemyDialogue.js';
-import { recordEvoProgress, learnAdvanced } from './skillEvolution.js';
+import { recordEvoProgress } from './skillEvolution.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { conditionOfRace } from './economy.js';
 import { enemyLevelDrainMul as lvMul, unitsLevelDrainMul } from './drainLevel.js';
-import { perkMul, perkStep, perkMulMax } from './enemyPerks.js';
 import { corruptionState, fallLevelOf, raiseFall, CORRUPTION } from '../data/corruption.js';
 import { SO_CRIT, ENCORE_AFTER, ENCORE_INVITE, SHOW_OFF_LINES } from './combatShared.js';
 import { hasBlessing } from '../data/fallBlessings.js';
@@ -241,7 +240,10 @@ export const climaxMethods = {
 
   // ClimaxController のイベントに対する、戦闘側の演出
   onClimaxEvent(name, payload = {}) {
-    if (name === 'climaxStart') this.openClimaxPool();   // 絶頂した瞬間の濃さを、溜めにする（いちばん先に）
+    if (name === 'climaxStart') {
+      this.openClimaxPool();   // 絶頂した瞬間の濃さを、溜めにする（いちばん先に）
+      this.climaxKindStart();  // 絶頂のしかた・深い絶頂（climaxKind.js）。ツリーの点もここで
+    }
     if (name === 'climaxEnd') {
       this.save.currentRun.afterglowTurns = payload.afterglowTurns ?? 0;
       this.save.currentRun.lastClimaxEndTurn = this.exp.turnCount;   // 連続絶頂：ここから数える
@@ -259,8 +261,6 @@ export const climaxMethods = {
       this.p.stats.climaxCount = (this.p.stats.climaxCount ?? 0) + 1;
       // 堕ち度：絶頂するたびに 1 段深くなる（HP の減りは、上がる前の段で決まっている）
       if (raiseFall(this.p) > 0) this.emit('fallUp', { level: fallLevelOf(this.p), name: CORRUPTION.names[fallLevelOf(this.p)] });
-      // 種族レベル：絶頂させた子たち
-      for (const { unit } of this.climaxBinders()) this.raceGain(unit, this.B.raceLevel.climaxPts);
       // 焦らしの腕前：焦らしてから絶頂させると、上手くなる
       if (this.bound?.edged) for (const { unit } of this.bound.binders) this.edgeGain(unit, this.B.edgeMastery.climaxXp);
       this.runStats().climaxes += 1;
@@ -348,9 +348,10 @@ export const climaxMethods = {
     const n = binders.length;
     const soloMul = bound ? 1 : B.solo.startMul * (B.solo.kindMul?.[this.solo?.kind] ?? 1);   // その子のシーン（果て方ごと）
     const rate = C.expRate * (1 + C.perBinder * (n - 1)) * (1 + Math.min(C.countCap, C.perCount * (count - 1)))
-      * this.buffs.mult('drainTaken') * (bound?.choiceDrainMul ?? 1) * perkMulMax(this.p, binders.map((b) => b.unit), 'climaxBurst')
+      * this.buffs.mult('drainTaken') * (bound?.choiceDrainMul ?? 1)
       * unitsLevelDrainMul(binders.map((b) => b.unit), B) * soloMul
-      * this.condenseMul();   // 焦らして凝縮させた分
+      * this.condenseMul()   // 焦らして凝縮させた分
+      * this.climaxKindDrainMul();   // 絶頂のしかた・深い絶頂・その子のツリー
     const res = this.drainHeroExp(rate);
     if (!(res.lost > 0)) return;
     const hero = this.exp.hero;
@@ -380,8 +381,6 @@ export const climaxMethods = {
 
   // MP0 フィニッシュ。拘束技の進化（finish）と、指定技による上位技の永続習得
   onFinish() {
-    // 絶頂させた子たちの永続能力が強くなる
-    for (const { unit } of this.climaxBinders()) this.growPerkOf(unit);
     if (this.B.conditioning.climaxOnset) {
       for (const { unit } of this.climaxBinders()) {
         const cid = conditionOfRace(unit.speciesId);
@@ -393,10 +392,10 @@ export const climaxMethods = {
       this.handleEvents(recordEvoProgress(this.p, raceId, skillId, SKILL_DEFS[skillId], 'finish'), unit, skillId);
       const advanced = ENEMIES_BY_ID[raceId]?.advancedSkill;
       if (!advanced || SKILL_DEFS[advanced]?.advancedFrom !== skillId) continue;
-      if (!learnAdvanced(this.p, raceId, advanced)) continue;
-      for (const u of this.exp.units) {
-        if (u.kind === 'enemy' && u.speciesId === raceId) u.advancedSkillUnlocked = true;
-      }
+      // この冒険のあいだだけ、同じ子の上位技がひらく（ゲームをまたいだ習得は撤廃。docs/rework-plan.md）
+      const locked = this.exp.units.filter((u) => u.kind === 'enemy' && u.speciesId === raceId && !u.advancedSkillUnlocked);
+      if (!locked.length) continue;
+      for (const u of locked) u.advancedSkillUnlocked = true;
       this.emit('log', 'advancedLearned', { name: unit.name, skill: this.skillLabel(advanced) });
       this.emit('se', { id: 'skillEvolve', tx: unit.tx, ty: unit.ty });
       this.celebrateEnemy(unit, '上位技 習得');
@@ -496,7 +495,7 @@ export const climaxMethods = {
     if (answer === 'refuse') {
       this.speak(u, 'ちぇ……。じゃあ、余韻が消えたら、また来るね♡');
       const cid = conditionOfRace(u.speciesId);
-      if (cid) this.handleEvents(this.conditions.gain(cid, E.refuseCond * perkMul(this.p, u.speciesId, 'encoreBrand'), { floorKey: this.floorKey() }), u, null);
+      if (cid) this.handleEvents(this.conditions.gain(cid, E.refuseCond, { floorKey: this.floorKey() }), u, null);
       this.emit('log', 'encoreRefused', { name: u.name });
       this.showOffPriority = true;   // おかわりを断ったら、次は見せつけ
       if (pendRub) this.later(0.8, () => { if (!this.bound && !this.defeated) this.startAfterRub(pendRub); });
@@ -506,7 +505,6 @@ export const climaxMethods = {
     const p = this.p;
     this.climax.afterglowLeft = 0;
     this.hs.mp = Math.round(this.hs.mp * E.mpKeep);
-    this.raceGain(u, this.B.raceLevel.temptPts);   // 種族レベル：誘惑が成功した
     if (answer === 'accept') {
       const byRace = p.debuffs.loseHabit.byRace;
       const before = byRace[u.speciesId] ?? 0;
@@ -515,7 +513,6 @@ export const climaxMethods = {
         this.emit('log', 'loseHabitUp', { name: u.name, stage: byRace[u.speciesId] });
       }
       p.stats.encoreCount = (p.stats.encoreCount ?? 0) + 1;
-      this.growPerkOf(u);
     }
     this.fallSting(answer === 'accept' ? 1 : 0.7);
     this.fx({ type: 'wash', color: th.main, alpha: 0.4, mode: 'full', life: 1.4, inSec: 0.1 });
@@ -529,7 +526,7 @@ export const climaxMethods = {
       if (chebyshev(u.tx, u.ty, hero.tx, hero.ty) > 1) this.pullToward(u, true);
       const bindId = ENEMIES_BY_ID[u.speciesId]?.bindSkills?.find((id) => SKILL_DEFS[id]);
       if (!bindId) return;
-      this.startBound(u, bindId, true, { answer: 'accept', drainMul: E.drainMul * perkMul(this.p, u.speciesId, 'encoreChain') });
+      this.startBound(u, bindId, true, { answer: 'accept', drainMul: E.drainMul });
       // さっきまで一緒だった子たちも、また加わる
       for (const o of enc.units) {
         if (o === u || !this.exp.units.includes(o) || !this.bound) continue;
@@ -555,7 +552,6 @@ export const climaxMethods = {
   continueInvite(unit) {
     const SO = this.B.showOff;
     this.sweetBreath();   // 触れて誘いに乗った
-    if (unit) this.raceGain(unit, this.B.raceLevel.temptPts);   // 種族レベル：誘惑が成功した
     if (this.temptCapturePending) return;   // 3回続けて乗った：次の見せつけではなく、そのまま捕まる
     this.inviteSequence = { last: unit };
     this.stage.begin('invite', { hold: true });
@@ -609,16 +605,16 @@ export const climaxMethods = {
       this.later(0.3, () => this.speak(e, SHOW_OFF_LINES[attr]?.[Math.floor(Math.random() * 3)] ?? 'ほら、見て♡'));
     }
     // 効果
-    const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(B.battle.mpDrainBase * SO.mpRate * cm * (counter ? B.counter.mpMul : 1) * perkMul(this.p, e.speciesId, 'showOffDrain') * lvMul(e.level, B))));
+    const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(B.battle.mpDrainBase * SO.mpRate * cm * (counter ? B.counter.mpMul : 1) * lvMul(e.level, B))));
     hs.mp -= mp;
     if (mp > 0) this.fx({ type: 'damage', delay: 0.5, x: hb.x, y: hy - 30, text: `MP -${mp}`, style: 'mp', big: crit });
     if (crit) this.criticalFx(e, 'sexyPose');
     const condId = conditionOfRace(e.speciesId);
     if (condId) this.handleEvents(this.conditions.gain(condId, SO.condGain * cm, { floorKey: this.floorKey() }), e, null);
-    this.handleEvents(this.conditions.addStatus('gazeLocked', SO.gazeTurns + perkStep(this.p, e.speciesId, 'gazeChain')), e, null);
+    this.handleEvents(this.conditions.addStatus('gazeLocked', SO.gazeTurns), e, null);
     if (!counter) this.emit('log', 'showOff', { name: e.name, attr: label });
     // 「触って？」の誘い：その子の一枚絵が浮かび、見せつけた部位が手招きする
-    this.emit('showOffInvite', { unit: e, attr, sec: (SO.inviteSec + SO.chainSecPer * chain) * perkMul(this.p, e.speciesId, 'beckonHands') });
+    this.emit('showOffInvite', { unit: e, attr, sec: (SO.inviteSec + SO.chainSecPer * chain) });
     // 見とれて、一歩近づいてしまう
     if (Math.random() < SO.pullChance && chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) {
       this.later(0.9, () => {

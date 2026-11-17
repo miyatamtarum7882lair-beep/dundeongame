@@ -245,7 +245,7 @@ export const scentMethods = {
     const masterLv = Math.max(0, ...bound.binders.map((b) => edgeLevelOf(this.p, b.unit.speciesId)));   // いちばん上手な子が仕切る
     const specialK = Math.max(1, ...bound.binders.map((b) => this.densitySpecialist(b.unit)?.edgeSecMul ?? 1));   // 焦らしの名人がいると、長い
     const skillK = edgeMasteryMul(masterLv, B).sec * (this.floorCfg().edgeSecMul ?? 1) * specialK;   // 寸止めの回廊
-    bound.edge = { phase: 'edge', t: 0, dur: (S.edgeSec + S.edgeSecPerBinder * (n - 1)) * (T.edgeSecMul ?? 1) * habitK * skillK, role: 0, roleT: 0, lineT: 0.6, taste, masterLv };
+    bound.edge = { phase: 'edge', t: 0, dur: (S.edgeSec + S.edgeSecPerBinder * (n - 1)) * (T.edgeSecMul ?? 1) * habitK * skillK * this.treeEdgeSecMul(bound.binders.map((b) => b.unit)), role: 0, roleT: 0, lineT: 0.6, taste, masterLv };
     const hb = this.body(this.exp.hero);
     this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 130, text: pick(['絶頂の気配を、感じ取られた……♡', '絶頂の匂いを、嗅ぎつけられた……♡', 'イきそうなのが、ぜんぶ伝わってる……♡']), color: '#ff2d86', size: 26, life: 1.8, wobble: 0.08 });
     this.fx({ type: 'wash', color: '#ffd36b', alpha: 0.12, mode: 'edge', life: 2.0, inSec: 0.3 });

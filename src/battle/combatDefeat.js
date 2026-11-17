@@ -13,7 +13,6 @@ import { ENEMY_HINTS, GENERAL_HINTS } from '../data/enemyHints.js';
 import { CONDITIONS, condStageLabel } from '../data/conditioning.js';
 import { themeOf } from '../data/enemyThemes.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
-import { perkMul, perkStep } from './enemyPerks.js';
 import { HARVEST_LINES, bindTag } from './combatShared.js';
 
 export const defeatMethods = {
@@ -52,6 +51,7 @@ export const defeatMethods = {
       raceId: enemy.speciesId, skillId, attr: binder?.attr ?? this.attrOf(enemy.speciesId), name: enemy.name, exhausted: true,
       binders: (this.bound?.binders ?? []).map((b) => ({ unit: b.unit, raceId: b.unit.speciesId, attr: b.attr, skillId: b.skillId, name: b.unit.name }))
     };
+    this.treeDefeatGain([enemy, ...this.defeated.binders.map((b) => b.unit)], 'exhausted');   // スキルツリー：吸い尽くした
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const hy = this.head(hero).y;
@@ -89,6 +89,7 @@ export const defeatMethods = {
       };
       const skillName = DEFEAT_SKILLS[this.defeated.skillId]?.name ?? this.defeated.skillId;
       this.emit('log', 'heroDefeated', { name: first.unit.name, skill: skillName });
+      if (this.bound?.giveUp) this.treeDefeatGain(binders.map((b) => b.unit), 'giveUp');   // スキルツリー：あきらめさせた
     }
     this.emit('anim', { unit: this.exp.hero, tag: 'down' });
     if (this.solo) {
@@ -145,8 +146,6 @@ export const defeatMethods = {
     // 拘束していたほかの子たちも、順に勝ち誇る
     culprits.filter((u) => u !== speaker).forEach((u, i) => this.later(1.3 + 0.8 * i, () => { if (this.exp.units.includes(u)) this.speak(u, sceneLineFor(u.speciesId, 'defeat')); }));
     if (culprits.length > 1) this.fx({ type: 'callout', delay: 0.9, x: hb.x, y: hy - 120, text: `拘束していた ${culprits.length} 人が、群がってくる……`, color: '#ff4fa3', size: 24, life: 2.0 });
-    // とどめを刺した子と、拘束していた子たちの永続能力が強くなる
-    for (const u of culprits) this.growPerkOf(u);
 
     if (showUnits.length) {
       this.later(H.bindShow.startDelaySec, () => this.startDefeatShow(showUnits, () => {
@@ -322,7 +321,7 @@ export const defeatMethods = {
         const cid = Object.keys(CONDITIONS).find((id) => CONDITIONS[id].source === u.speciesId);
         if (cid) {
           const ev = [];
-          const n = (B.conditioning.defeatOnsets ?? 1) + perkStep(p, u.speciesId, 'deepMark');
+          const n = (B.conditioning.defeatOnsets ?? 1);
           for (let k = 0; k < n; k++) ev.push(...this.conditions.markOnset(cid, `defeat:${p.runCount}:${u.speciesId}:${k}`));
           if (ev.length) {
             harvest.debuffs.push(`${condStageLabel(cid, this.conditions.stage(cid))}に悪化`);
@@ -361,7 +360,7 @@ export const defeatMethods = {
       if (condId) {
         // 負かした子の蓄積デバフは、負けただけで永続段階が進むくらい深く刻まれる
         const events = [];
-        const nMark = (B.conditioning.defeatOnsets ?? 1) + perkStep(p, d.raceId, 'deepMark');
+        const nMark = (B.conditioning.defeatOnsets ?? 1);
         for (let k = 0; k < nMark; k++) events.push(...this.conditions.markOnset(condId, `defeat:${p.runCount}:${k}`));
         const st = this.conditions.stage(condId);
         harvest.debuffs.push(events.length
@@ -407,17 +406,6 @@ export const defeatMethods = {
     if (!d) return;
     const { B, p } = this;
     const run = this.save.currentRun;
-    // 種族レベル：ゲームオーバーにした子と、そばにいた子
-    {
-      const killer = this.exp.units.find((u) => u.kind === 'enemy' && u.speciesId === d.raceId);
-      this.raceGain(killer ?? d.raceId, B.raceLevel.gameOverPts);
-      const others = new Set();
-      for (const u of this.exp.units) {
-        if (u.kind !== 'enemy' || u.speciesId === d.raceId || others.has(u.speciesId) || !this.exp.map.isVisible(u.tx, u.ty)) continue;
-        others.add(u.speciesId);
-        this.raceGain(u, B.raceLevel.gameOverOtherPts);
-      }
-    }
 
     const present = this.exp.units
       .filter((u) => u.kind === 'enemy' && this.exp.map.isVisible(u.tx, u.ty))
@@ -428,14 +416,15 @@ export const defeatMethods = {
       defeatType: 'beatenDown',
       presentRaceIds: present,
       run: p.runCount,
-      floor: run.floor
+      floor: run.floor,
+      stageId: run.stageId ?? null
     }, B));
 
     const byRace = p.debuffs.loseHabit.byRace;
     const beforeLose = byRace[d.raceId] ?? 0;
     const gaveUp = Boolean(this.save.currentRun.gaveUp);   // 負け癖は、自分からあきらめたときだけ
     if (gaveUp) {
-      byRace[d.raceId] = Math.min(B.habit.loseMax, (byRace[d.raceId] ?? 0) + 1 + perkStep(p, d.raceId, 'habitRoots'));
+      byRace[d.raceId] = Math.min(B.habit.loseMax, (byRace[d.raceId] ?? 0) + 1);
       this.emit('log', 'loseHabitUp', { name: d.name, stage: byRace[d.raceId] });
       this.deepenDebuff(`lose:${d.raceId}`, `負け癖・${d.name}`);
     }
@@ -444,19 +433,19 @@ export const defeatMethods = {
     for (const bd of d.binders ?? []) {
       if (bd.raceId === d.raceId) continue;
       if (gaveUp) {
-        byRace[bd.raceId] = Math.min(B.habit.loseMax, (byRace[bd.raceId] ?? 0) + 1 + perkStep(p, bd.raceId, 'habitRoots'));
+        byRace[bd.raceId] = Math.min(B.habit.loseMax, (byRace[bd.raceId] ?? 0) + 1);
         this.emit('log', 'loseHabitUp', { name: bd.name, stage: byRace[bd.raceId] });
       }
       const a2 = bd.attr === 'all' ? 'mouth' : bd.attr;
       if (a2 !== (d.attr === 'all' ? 'mouth' : d.attr) && p.resistances[a2] !== undefined) {
         const c2 = p.resistances[a2];
-        p.resistances[a2] = Math.max(B.resist.floor, c2 - Math.round(B.battle.defeatResistDrop * perkMul(p, bd.raceId, 'resistBreak')));
+        p.resistances[a2] = Math.max(B.resist.floor, c2 - Math.round(B.battle.defeatResistDrop));
         if (p.resistances[a2] !== c2) this.emit('log', 'resistDown', { attr: ATTRS[a2].label, from: c2, to: p.resistances[a2] });
       }
     }
     const attr = d.attr === 'all' ? 'mouth' : d.attr;
     const cur = p.resistances[attr] ?? 0;
-    const next = Math.max(B.resist.floor, cur - Math.round(B.battle.defeatResistDrop * perkMul(p, d.raceId, 'resistBreak')));
+    const next = Math.max(B.resist.floor, cur - Math.round(B.battle.defeatResistDrop));
     if (next !== cur) {
       p.resistances[attr] = next;
       this.emit('log', 'resistDown', { attr: ATTRS[attr].label, from: cur, to: next });

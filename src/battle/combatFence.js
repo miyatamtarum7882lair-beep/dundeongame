@@ -94,8 +94,7 @@ export const fenceMethods = {
   fenceSteal(e, skillId) {
     if (!this.isFenceThief(e) || this.defeated) return null;
     const F = this.B.fence;
-    const chance = this.awakenOf?.(e, 'fence_thiefGirl') && (F.gearChance[skillId] ?? 0) > 0 ? 1   // 大怪盗の手口：必ず装備を狙う
-      : (F.gearChance[skillId] ?? 0) * (this.awakenOf?.(e, `fence_${e.speciesId}`) ? this.B.awaken.thiefGear : 1);   // 目覚めた盗賊は、よく盗む
+    const chance = F.gearChance[skillId] ?? 0;
     if (!(chance > 0) || Math.random() >= chance) return null;
     const run = this.save.currentRun;
     const hero = run.hero;
@@ -138,37 +137,7 @@ export const fenceMethods = {
     this.fx({ type: 'callout', delay: 0.4, x: eb.x, y: this.head(e).y - 40, text: `${name}、いただき♡`, color: '#ffd36b', size: 20, life: 1.6 });
     this.emit('se', { id: 'heartSteal', tx: e.tx, ty: e.ty, delay: 0.2 });
     this.w10Log(`${e.name}に「${name}」を盗まれた！ 倒せば取り返せる${this.exp.merchant ? '……行商ちゃんのところへ持っていく気だ' : ''}`);
-    if (this.awakenOf?.(e, 'fence_thiefGirl')) this.thiefSmoke(e);   // 大怪盗の手口：煙玉で、遠くへ
     return loot;
-  },
-
-  /** 大怪盗の手口：盗んだら、煙玉で姿をくらます（見えない遠くへ） */
-  thiefSmoke(e) {
-    const [a, b] = this.B.awaken.thiefWarp;
-    let cell = this.exp.hiddenSpawnCell?.(a, b);
-    if (!cell) {
-      // 見えない所が無い（明るい部屋など）：主人公から a〜b マスの、空いた床
-      const hero = this.exp.hero;
-      const cands = [];
-      for (let y = hero.ty - b; y <= hero.ty + b; y++) for (let x = hero.tx - b; x <= hero.tx + b; x++) {
-        const d = chebyshev(x, y, hero.tx, hero.ty);
-        if (d >= a && d <= b && this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y)) cands.push({ x, y });
-      }
-      cell = cands[Math.floor(Math.random() * cands.length)] ?? null;
-    }
-    if (!cell) return false;
-    const p = this.body(e);
-    this.fx({ type: 'cloud', from: p, to: p, colors: ['#d8d0e0', '#a898b8', '#ffffff'], count: 18, r: [20, 60], life: 1.2, spread: 50, lift: 20 });
-    this.fx({ type: 'callout', x: p.x, y: this.head(e).y - 40, text: 'じゃあね♡ ……ドロン！', color: this.theme(e).main, size: 20 });
-    this.emit('se', { id: 'missWhoosh', tx: e.tx, ty: e.ty });
-    e.moveTo(cell.x, cell.y);
-    e.fromX = cell.x; e.fromY = cell.y;
-    // 煙玉で消えた先では、向かう先（行商ちゃん。いなければ、主人公から離れる向き）を向く
-    const m = this.exp.merchant;
-    if (m && this.exp.units.includes(m)) e.setDir?.(m.tx - e.tx, m.ty - e.ty);
-    else e.setDir?.(e.tx - this.exp.hero.tx, e.ty - this.exp.hero.ty);
-    this.exp.refresh?.();
-    return true;
   },
 
   /** 盗品（か、奪った武器）を持っていて、行商ちゃんへ向かう子か */
@@ -229,11 +198,9 @@ export const fenceMethods = {
       if (l.kind === 'item') this.p.stolenItems.push({ id: l.id, raceId: e.speciesId });
       else run.fencedGear.push({ kind: l.kind, item: l.item ?? null, id: l.id ?? null, raceId: e.speciesId });
     }
-    // 全回復。その種族の力が目覚める（永続）
+    // 全回復
     e.hp = e.maxHp;
     e.fenceSold = (e.fenceSold ?? 0) + sold.length;
-    const awakenId = `fence_${e.speciesId}`;
-    const fresh = !this.awakened(awakenId);
     // 演出：盗品が行商ちゃんへ、お金と甘い光が売った子へ
     const m = this.exp.merchant;
     const eb = this.body(e);
@@ -250,14 +217,6 @@ export const fenceMethods = {
     const names = sold.map(lootName).join('・');
     this.fenceQuestEnd(e.id, 'failed', `${e.name}に「${names}」を行商ちゃんへ売られた（買い戻しで取り戻せる）`);
     this.w10Log(`${e.name}が、行商ちゃんに「${names}」を売ってしまった……（買い戻しに並んだ）`);
-    if (fresh) this.awaken(awakenId);   // 特別な音と演出（combatEvents.js）
-    // 目覚めた盗賊に売られた物は、買い戻しが高い
-    const priceMul = this.awakened(awakenId) ? this.B.awaken.fenceBuyBackMul : 1;
-    if (priceMul > 1) {
-      for (const g of (run.fencedGear ?? []).slice(-sold.length)) g.priceMul = priceMul;
-      for (const it of this.p.stolenItems.slice(-sold.filter((l) => l.kind === 'item').length || this.p.stolenItems.length)) if (it.raceId === e.speciesId) it.priceMul = priceMul;
-      this.w10Log(`${e.name}の盗品は、買い戻しが ${priceMul} 倍の値段になった`, true);
-    }
     this.emit('persist');
   },
 

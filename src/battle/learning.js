@@ -97,7 +97,7 @@ export function getRememberedSkill(persistent, raceId) {
 //   defeatType: B.learning.gain のキー（beatenDown, climaxDefeat, charmDefeat, beggingDefeat, betrayalDefeat）
 //   presentRaceIds: 同じ戦闘にいた種族
 // 戻り値は、通知用のイベント配列（UI 側でログにする）
-export function recordDefeat(persistent, { causeRaceId, skillId, defeatType, presentRaceIds = [], run = 0, floor = 1 }, B) {
+export function recordDefeat(persistent, { causeRaceId, skillId, defeatType, presentRaceIds = [], run = 0, floor = 1, stageId = null }, B) {
   if (!DEFEAT_SKILLS[skillId]) throw new Error(`未定義の技IDです: ${skillId}`);
 
   const events = [];
@@ -107,6 +107,11 @@ export function recordDefeat(persistent, { causeRaceId, skillId, defeatType, pre
 
   const main = applyMarkEvent(persistent, causeRaceId, defeatType, B, 1);
   recordCount(persistent, causeRaceId, 'defeats');
+  // どのステージの何階で負けたか（図鑑で見せる。キーは「ステージID:階」）
+  const entry = ensureCodexEntry(persistent, causeRaceId);
+  entry.defeatFloors ??= {};
+  const fk = `${stageId ?? 'dungeon'}:${floor}`;
+  entry.defeatFloors[fk] = (entry.defeatFloors[fk] ?? 0) + 1;
   if (main.tierUp) events.push({ kind: 'markTierUp', raceId: causeRaceId, tier: main.tierAfter });
 
   for (const raceId of new Set(presentRaceIds)) {
@@ -119,7 +124,7 @@ export function recordDefeat(persistent, { causeRaceId, skillId, defeatType, pre
 
 // ---- 行動の重み ----
 // actions: [{ id, category: 'move'|'attack'|'bind'|'special'|'tactic', skillId?, weight }]
-// ctx: { markScore, teasingPlayLv, rememberedSkillId }
+// ctx: { markScore, rememberedSkillId }
 export function applyLearning(actions, ctx, B) {
   const L = B.learning;
   const m = clamp(ctx.markScore ?? 0, 0, L.markMax) / L.markMax;
@@ -131,12 +136,10 @@ export function applyLearning(actions, ctx, B) {
     special: 1 + L.weight.specialGain * m,
     tactic: 1 + L.weight.tacticGain * m
   };
-  const teasing = 1 + L.teasingPerLevel * (ctx.teasingPlayLv ?? 0);
   const rememberBoost = L.rememberBoost + L.rememberTierBonus[tier];
 
   return actions.map((a) => {
     let weight = a.weight * (categoryMul[a.category] ?? 1);
-    if (a.category === 'bind' || a.category === 'tactic') weight *= teasing;
     if (ctx.rememberedSkillId && a.skillId === ctx.rememberedSkillId) weight *= 1 + rememberBoost;
     return { ...a, weight };
   });

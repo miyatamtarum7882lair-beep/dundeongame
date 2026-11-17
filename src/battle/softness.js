@@ -3,14 +3,13 @@ import { clamp } from '../core/util.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { SOFTNESS } from '../data/softness.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
-import { perkAdd } from './enemyPerks.js';
 
 export const SOFT_TIER_NAMES = { firm: 'しっかり', normal: 'ふつう', soft: 'やわらか', melting: 'とろける' };
 
-// p（persistent）を渡すと、永続能力「蕩ける柔肌」のぶん柔らかくなる
+// p（persistent）は、呼び出し側との互換のために受け取るだけ（永続能力は撤廃）
 export function getSoftness(raceId, attr, B, p = null) {
   const base = SOFTNESS[raceId]?.[attr] ?? B.softness.default;
-  return Math.min(100, base + (p?.enemyPerks ? perkAdd(p, raceId, 'meltSkin') : 0));
+  return Math.min(100, base);
 }
 
 // クリティカル：柔らかいほど出やすく、威力も大きい

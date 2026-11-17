@@ -9,20 +9,10 @@
 //   evolve    { type, need }  技ごとの進化条件（skillEvolution.js）
 //   combo     命中後、次の行動でこの技を優先して使う
 //   advancedFrom  上位技の場合、習得の条件になる拘束技
-import { WAVE1_SKILL_DEFS } from './skillsWave1.js';
-import { WAVE2_SKILL_DEFS } from './skillsWave2.js';
-import { WAVE3_SKILL_DEFS } from './skillsWave3.js';
-import { WAVE4_SKILL_DEFS } from './skillsWave4.js';
-import { WAVE5_SKILL_DEFS } from './skillsWave5.js';
-import { WAVE6_SKILL_DEFS } from './skillsWave6.js';
-import { WAVE7_SKILL_DEFS } from './skillsWave7.js';
-import { WAVE8_SKILL_DEFS } from './skillsWave8.js';
-import { WAVE9_SKILL_DEFS } from './skillsWave9.js';
-import { WAVE10_SKILL_DEFS } from './skillsWave10.js';
+//
+// 作り直し（docs/rework-plan.md）で、子ごとの技はすべて外した。残っているのは共通技と、
+// 余韻の囮（skillsDecoy.js）だけ。新しい子の技は、その子のキャラ設計書を作ってから足す。
 import { DECOY_SKILL_DEFS } from './skillsDecoy.js';
-import { SIG_SKILL_DEFS, SIG_DEF_PATCH } from './skillsSignature.js';
-import { ULTIMATE_SKILL_DEFS } from './ultimateSkills.js';
-import { applyPatch, REVAMP_DEF_PATCH, REVAMP_NEW_DEFS } from './skillRevamp.js';
 
 const BASE_SKILL_DEFS = {
   normalAttack: { category: 'attack', fx: 'hit', se: 'thud' },
@@ -36,89 +26,83 @@ const BASE_SKILL_DEFS = {
   footRub: { category: 'bind', attr: 'foot', fx: 'embrace', se: 'footPress' },
   footStomp: { category: 'bind', attr: 'foot', fx: 'stomp', se: 'footPress' },
   blowKiss: { category: 'special', attr: 'mouth', fx: 'blowKiss', se: 'kissAir', motion: 'skill_blowKiss' },
-  pinkBreath: { category: 'special', attr: 'mouth', fx: 'breath', se: 'breath', motion: 'skill_pinkBreath' },
+  pinkBreath: { category: 'special', attr: 'mouth', fx: 'breath', se: 'breath', motion: 'skill_pinkBreath', resist: 'dodge', gentle: true },
   sexyPose: { category: 'special', attr: 'mouth', fx: 'pose', se: 'warning', motion: 'skill_sexyPose' },
   deepDrainKiss: { category: 'special', attr: 'mouth', fx: 'kiss', se: 'deepDrainKiss', motion: 'skill_sexyPose', windupSe: 'warning' },
   foxPounce: { category: 'special', attr: 'hip', fx: 'hit', se: 'thud', motion: 'skill_sexyPose', windupSe: 'warning' },
   drainBerochu: { category: 'special', attr: 'mouth', fx: 'kiss', se: 'vacuumKiss', motion: 'skill_sexyPose', windupSe: 'warning' },
 
-  // ---- 小悪魔キトゥン（口）----
-  kittenTouch: { category: 'attack', attr: 'mouth', fx: 'kiss', se: 'kittenTouch',
-    cond: { id: 'temptHabit', gain: 0.5 }, evolve: { type: 'repeated_use', need: 15 } },
-  kittenKissHold: { category: 'bind', attr: 'mouth', fx: 'kiss', se: 'kittenKissHold',
-    evolve: { type: 'finish', need: 1 } },
-  kittenTease: { category: 'special', attr: 'mouth', fx: 'pose', se: 'kittenTease', motion: 'skill_sexyPose',
-    cond: { id: 'temptHabit', gain: 1 }, status: { id: 'careless', turns: 2, chance: 0.35 },
-    evolve: { type: 'debuff_max', need: 1 } },
-  kittenBlowKiss: { category: 'special', attr: 'mouth', fx: 'blowKiss', se: 'kittenBlowKiss', motion: 'skill_blowKiss',
-    windupSe: 'warning', cond: { id: 'temptHabit', gain: 1 }, evolve: { type: 'debuff_max', need: 1 } },
-  kittenDare: { category: 'special', attr: 'mouth', fx: 'pose', se: 'kittenDare', motion: 'skill_sexyPose',
-    windupSe: 'warning', resist: 'guard', cond: { id: 'temptHabit', gain: 1 },
-    acceptStatus: { id: 'tempted', turns: 6 }, evolve: { type: 'choice_count', need: 3 } },
-  kittenFullTemptation: { category: 'special', attr: 'mouth', fx: 'kiss', se: 'temptSuck', motion: 'skill_blowKiss',
-    windupSe: 'kittenDare', cond: { id: 'temptHabit', gain: 2 }, advancedFrom: 'kittenKissHold' },
+  // ---- シーフちゃん（docs/girls/thiefChan.md。しくみは battle/girls/thiefChan.js）----
+  thiefPick: { category: 'attack', attr: 'bust', fx: 'embrace', se: 'bustRub', cond: { id: 'thiefCarefree', gain: 1 } },
+  thiefBackHold: { category: 'bind', attr: 'bust', fx: 'embrace', se: 'pafuDrain', alwaysBack: true },
+  thiefKiss: { category: 'special', attr: 'mouth', fx: 'blowKiss', se: 'kissAir', motion: 'charm' },
+  thiefPeek: { category: 'special', attr: 'bust', fx: 'pose', se: 'warning', motion: 'charm', resist: 'dodge' },
+  thiefShadow: { category: 'special', attr: 'bust', fx: 'embrace', se: 'bustRub', motion: 'attack_down', blink: true },
+  thiefSig: { category: 'special', attr: 'bust', fx: 'pose', se: 'warning', motion: 'skill_signature', windupSe: 'warning',
+    setup: { kind: 'strike', pattern: 'feint', mpRate: 0.16, attr: 'bust', label: 'うしろから抱きつき', awake: { mpRate: 0.26 } } },
+  thiefUltHold: { category: 'bind', attr: 'bust', fx: 'embrace', se: 'pafuDrain', alwaysBack: true, ultimate: true },
+  thiefUltHeart: { category: 'special', attr: 'mouth', fx: 'blowKiss', se: 'deepDrainKiss', motion: 'skill_signature', windupSe: 'warning', ultimate: true },
+  thiefUltVault: { category: 'special', attr: 'bust', fx: 'pose', se: 'heartBurst', motion: 'skill_signature', windupSe: 'warning', ultimate: true },
 
-  // ---- 黒髪リボンちゃん（口）----
-  ribbonTouch: { category: 'attack', attr: 'mouth', fx: 'kiss', se: 'ribbonTouch',
-    cond: { id: 'pinkDrunk', gain: 0.5 }, evolve: { type: 'repeated_use', need: 15 } },
-  peachBreathHold: { category: 'bind', attr: 'mouth', fx: 'breath', se: 'peachBreathHold',
-    evolve: { type: 'finish', need: 1 } },
-  peachBreath: { category: 'special', attr: 'mouth', fx: 'breath', se: 'peachBreath', motion: 'skill_pinkBreath',
-    windupSe: 'warning', resist: 'dodge', cond: { id: 'pinkDrunk', gain: 1.5 }, evolve: { type: 'debuff_max', need: 1 } },
-  sweetWhisper: { category: 'special', attr: 'mouth', fx: 'pose', se: 'sweetWhisper', motion: 'skill_sexyPose',
-    cond: { id: 'pinkDrunk', gain: 1 }, status: { id: 'inattentive', turns: 2, chance: 1 },
-    evolve: { type: 'debuff_max', need: 1 } },
-  closeBreath: { category: 'special', attr: 'mouth', fx: 'breath', se: 'closeBreath', motion: 'skill_pinkBreath',
-    windupSe: 'warning', cond: { id: 'pinkDrunk', gain: 1.5 }, evolve: { type: 'debuff_max', need: 1 } },
-  supremePeachBreath: { category: 'special', attr: 'mouth', fx: 'breath', se: 'supremePeachBreath', motion: 'skill_pinkBreath',
-    windupSe: 'peachBreath', cond: { id: 'pinkDrunk', gain: 3 }, advancedFrom: 'peachBreathHold' },
+  // ---- キス小悪魔（docs/girls/kissDevil.md。しくみは battle/girls/kissDevil.js）----
+  kissPeck: { category: 'attack', attr: 'mouth', fx: 'kiss', se: 'kissAir', cond: { id: 'kissLinger', gain: 1 } },
+  kissHug: { category: 'bind', attr: 'mouth', fx: 'kiss', se: 'vacuumKiss' },
+  kissTriple: { category: 'special', attr: 'mouth', fx: 'blowKiss', se: 'kissAir', motion: 'charm' },
+  kissHoming: { category: 'special', attr: 'mouth', fx: 'blowKiss', se: 'kissAir', motion: 'charm' },
+  kissVacuum: { category: 'special', attr: 'mouth', fx: 'kiss', se: 'deepDrainKiss', motion: 'attack_down' },
+  kissRain: { category: 'special', attr: 'mouth', fx: 'blowKiss', se: 'warning', motion: 'skill_signature', windupSe: 'warning',
+    setup: { kind: 'strike', pattern: 'ripple', charm: 'mouth', mpRate: 0.14, attr: 'mouth', label: '降りそそぐキスの雨', awake: { mpRate: 0.22 } } },
+  kissAsk: { category: 'special', attr: 'mouth', fx: 'kiss', se: 'kissAir', motion: 'charm', resist: 'dodge' },
+  kissPrison: { category: 'special', attr: 'mouth', fx: 'blowKiss', se: 'deepDrainKiss', motion: 'skill_signature', windupSe: 'warning', ultimate: true },
+  kissSoul: { category: 'special', attr: 'mouth', fx: 'kiss', se: 'deepDrainKiss', motion: 'attack_down', ultimate: true },
+  kissStorm: { category: 'special', attr: 'mouth', fx: 'blowKiss', se: 'warning', motion: 'skill_signature', windupSe: 'warning', ultimate: true,
+    setup: { kind: 'strike', pattern: 'rhythm', mpRate: 0.2, attr: 'mouth', label: 'キスの大嵐', awake: { mpRate: 0.3 } } },
+  // ---- ももちゃん（docs/girls/peachGal.md。しくみは battle/girls/peachGal.js）----
+  peachRub: { category: 'attack', attr: 'hip', fx: 'embrace', se: 'hipStroke', cond: { id: 'peachScent', gain: 1 } },
+  peachCushion: { category: 'bind', attr: 'hip', fx: 'embrace', se: 'hipStroke' },
+  peachSwing: { category: 'special', attr: 'hip', fx: 'pose', se: 'warning', motion: 'charm' },
+  peachMist: { category: 'special', attr: 'hip', fx: 'breath', se: 'breath', motion: 'charm',
+    setup: { kind: 'terrain', terrain: 'scent', label: '甘い残り香', mpRate: 0.06, temptChance: 0.4, attr: 'hip' } },
+  peachBeg: { category: 'special', attr: 'hip', fx: 'pose', se: 'warning', motion: 'beg', resist: 'dodge' },
+  peachHurricane: { category: 'special', attr: 'hip', fx: 'breath', se: 'warning', motion: 'skill_signature', windupSe: 'warning',
+    setup: { kind: 'strike', pattern: 'safe', mpRate: 0.15, attr: 'hip', label: 'ももの香りの大旋風', awake: { mpRate: 0.24 } } },
+  peachDive: { category: 'special', attr: 'hip', fx: 'embrace', se: 'hipStroke', motion: 'skill_signature', windupSe: 'warning', pull: true, ultimate: true },
+  peachTempest: { category: 'special', attr: 'hip', fx: 'breath', se: 'warning', motion: 'skill_signature', windupSe: 'warning', ultimate: true,
+    setup: { kind: 'strike', pattern: 'safe', r: 4, mpRate: 0.22, attr: 'hip', label: 'ももの香りの大嵐', awake: { mpRate: 0.32 } } },
+  peachTogether: { category: 'special', attr: 'hip', fx: 'pose', se: 'temptAccept', motion: 'beg', windupSe: 'warning', ultimate: true },
 
-  // ---- ピンク髪きつねちゃん（尻）----
-  foxStep: { category: 'attack', attr: 'hip', fx: 'hit', se: 'foxStep',
-    cond: { id: 'hipPressure', gain: 0.5 }, evolve: { type: 'repeated_use', need: 15 } },
-  foxBackRub: { category: 'bind', attr: 'hip', fx: 'embrace', se: 'foxBackRub',
-    evolve: { type: 'finish', need: 1 } },
-  foxHipAttack: { category: 'special', attr: 'hip', fx: 'hit', se: 'foxHipAttack', motion: 'skill_sexyPose',
-    windupSe: 'warning', cond: { id: 'hipPressure', gain: 1.5 }, status: { id: 'offBalance', turns: 2, chance: 0.5 },
-    evolve: { type: 'debuff_max', need: 1 } },
-  foxPushContest: { category: 'special', attr: 'hip', fx: 'hit', se: 'foxPushStrain', motion: 'skill_sexyPose',
-    resist: 'contest', cond: { id: 'hipPressure', gain: 1.5 }, acceptStatus: { id: 'offBalance', turns: 3 },
-    evolve: { type: 'choice_count', need: 3 } },
-  tailFeint: { category: 'special', attr: 'hip', fx: 'pose', se: 'tailFeint', motion: 'skill_blowKiss',
-    cond: { id: 'hipPressure', gain: 0.5 }, status: { id: 'feinted', turns: 2, chance: 1 }, combo: 'foxHipAttack',
-    evolve: { type: 'debuff_max', need: 1 } },
-  foxHipPress: { category: 'special', attr: 'hip', fx: 'hit', se: 'hipBounce', motion: 'skill_sexyPose',
-    windupSe: 'foxPushStrain', cond: { id: 'hipPressure', gain: 2 }, advancedFrom: 'foxBackRub' },
+  // ---- メイドさん（docs/girls/jitoMaid.md。しくみは battle/girls/jitoMaid.js）----
+  maidStepOn: { category: 'attack', attr: 'foot', fx: 'stomp', se: 'footPress', cond: { id: 'maidRecorded', gain: 1 } },
+  maidKnee: { category: 'bind', attr: 'foot', fx: 'stomp', se: 'footPress' },
+  maidReport: { category: 'special', attr: 'bust', fx: 'pose', se: 'warning', motion: 'skill_signature' },
+  maidZone: { category: 'special', attr: 'foot', fx: 'pose', se: 'warning', motion: 'charm', resist: 'dodge' },
+  maidTrip: { category: 'special', attr: 'foot', fx: 'stomp', se: 'footPress', motion: 'attack_down', pull: true },
+  maidSig: { category: 'special', attr: 'foot', fx: 'pose', se: 'warning', motion: 'skill_signature', windupSe: 'warning',
+    setup: { kind: 'strike', pattern: 'predict', charm: 'foot', mpRate: 0.16, attr: 'foot', label: '本日の弱点', awake: { mpRate: 0.26 } } },
+  maidDeclare: { category: 'special', attr: 'foot', fx: 'pose', se: 'warning', motion: 'skill_signature',
+    setup: { kind: 'declare', count: 3, label: 'あと 3 回で、ご主人様は果てます' } },
+  maidUltLeg: { category: 'special', attr: 'foot', fx: 'pose', se: 'heartBurst', motion: 'charm', windupSe: 'warning', ultimate: true },
+  maidUltKnee: { category: 'bind', attr: 'foot', fx: 'stomp', se: 'footPress', ultimate: true },
+  maidUltReport: { category: 'special', attr: 'foot', fx: 'pose', se: 'warning', motion: 'skill_signature', windupSe: 'warning', ultimate: true,
+    setup: { kind: 'strike', pattern: 'safe', mpRate: 0.24, attr: 'foot', label: '二重予告の本日の弱点', awake: { mpRate: 0.34 } } },
+  // ---- 甘やかしお姉さん（docs/girls/sweetOnee.md。しくみは battle/girls/sweetOnee.js）----
+  sweetPat: { category: 'attack', attr: 'hand', fx: 'embrace', se: 'bustRub', cond: { id: 'sweetDepend', gain: 1 } },
+  sweetHold: { category: 'bind', attr: 'hand', fx: 'embrace', se: 'pafuDrain' },
+  sweetBeckon: { category: 'special', attr: 'hand', fx: 'pose', se: 'warning', motion: 'charm' },
+  sweetHeart: { category: 'special', attr: 'hand', fx: 'blowKiss', se: 'kissAir', motion: 'charm' },
+  sweetDrain: { category: 'special', attr: 'hand', fx: 'embrace', se: 'deepDrainKiss', motion: 'attack_down' },
+  sweetRest: { category: 'special', attr: 'hand', fx: 'pose', se: 'temptAccept', motion: 'charm', resist: 'dodge' },
+  sweetSig: { category: 'special', attr: 'hand', fx: 'pose', se: 'warning', motion: 'skill_signature', windupSe: 'warning',
+    setup: { kind: 'strike', pattern: 'rhythm', mpRate: 0.12, attr: 'hand', label: 'よしよしの子守唄', awake: { mpRate: 0.2 } } },
+  sweetSpot: { category: 'special', attr: 'hand', fx: 'pose', se: 'warning', motion: 'charm',
+    setup: { kind: 'terrain', terrain: 'sofa', label: '偽の休憩所', mpRate: 0.1, attr: 'hand' } },
+  sweetUltPat: { category: 'special', attr: 'hand', fx: 'embrace', se: 'heartBurst', motion: 'skill_signature', windupSe: 'warning', ultimate: true },
+  sweetUltHug: { category: 'special', attr: 'hand', fx: 'embrace', se: 'deepDrainKiss', motion: 'skill_signature', ultimate: true },
+  sweetUltLull: { category: 'special', attr: 'hand', fx: 'pose', se: 'warning', motion: 'skill_signature', windupSe: 'warning', ultimate: true,
+    setup: { kind: 'strike', pattern: 'rhythm', r: 4, waves: 4, mpRate: 0.18, attr: 'hand', label: '二重のよしよし子守唄', awake: { mpRate: 0.28 } } },
 
-  // ---- 前半9体（skillsWave1.js）----
-  ...WAVE1_SKILL_DEFS,
-  // ---- 後半9体（skillsWave2.js）----
-  ...WAVE2_SKILL_DEFS,
-  ...WAVE3_SKILL_DEFS,
-  ...WAVE4_SKILL_DEFS,
-  ...WAVE5_SKILL_DEFS,
-  ...WAVE6_SKILL_DEFS,
-  ...WAVE7_SKILL_DEFS,
-  ...WAVE8_SKILL_DEFS,
-  // ---- 強敵17体（skillsWave9.js）----
-  ...WAVE9_SKILL_DEFS,
-  // ---- 強敵22体（skillsWave10.js）----
-  ...WAVE10_SKILL_DEFS,
-  ...DECOY_SKILL_DEFS,
-  // ---- 最上位技（ultimateSkills.js）----
-  ...ULTIMATE_SKILL_DEFS,
-  // ---- 技の刷新で新しく作った技（skillRevamp.js）----
-  ...REVAMP_NEW_DEFS,
-  // ---- 看板の攻め（skillsSignature.js）----
-  ...SIG_SKILL_DEFS
+  // ---- 余韻の囮（skillsDecoy.js）----
+  ...DECOY_SKILL_DEFS
 };
 
-// 技の刷新（skillRevamp.js）の差分を重ねたもの
-export const SKILL_DEFS = applyPatch(BASE_SKILL_DEFS, REVAMP_DEF_PATCH);
-// 看板の攻め：残した必殺技も、範囲で（skillsSignature.js）
-for (const [id, patch] of Object.entries(SIG_DEF_PATCH)) if (SKILL_DEFS[id]) SKILL_DEFS[id] = { ...SKILL_DEFS[id], ...patch };
-for (const [id, patch] of Object.entries(REVAMP_DEF_PATCH)) {
-  const d = SKILL_DEFS[id];
-  // 選択肢を外した誘いの技は、選択肢の回数では進化できないので、使った回数で
-  if (d && patch.remove?.includes('resist') && d.evolve?.type === 'choice_count') SKILL_DEFS[id] = { ...d, evolve: { type: 'repeated_use', need: 8 } };
-}
+export const SKILL_DEFS = { ...BASE_SKILL_DEFS };

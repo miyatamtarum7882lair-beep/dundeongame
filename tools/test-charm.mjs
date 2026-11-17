@@ -86,38 +86,38 @@ const RANGE = { zoomMin: 1, zoomMax: 5, defaultZoom: 2 };
   assert.deepEqual(clampPoint({ cx: -1, cy: 2, zoom: 0.2 }, RANGE), { cx: 0, cy: 1, zoom: 1 });
   assert.deepEqual(clampPoint({}, RANGE), { cx: 0.5, cy: 0.5, zoom: 2 });
 
-  const kitten = defaultPointFor('kitten', RANGE);
-  const nurse = defaultPointFor('angelGirl', RANGE);
-  assert.ok(kitten.cy < nurse.cy);
-  assert.equal(kitten.zoom, 2);
+  const kissDevil = defaultPointFor('kissDevil', RANGE);
+  const thiefChan = defaultPointFor('thiefChan', RANGE);
+  assert.ok(kissDevil.cy < thiefChan.cy);
+  assert.equal(kissDevil.zoom, 2);
 
   const persistent = {};
-  assert.deepEqual(getCharmPoint(persistent, 'kitten', RANGE), kitten);
+  assert.deepEqual(getCharmPoint(persistent, 'kissDevil', RANGE), kissDevil);
   assert.equal(persistent.charmPoints, undefined);
 
-  const stored = setCharmPoint(persistent, 'kitten', { cx: 0.123456, cy: 0.9, zoom: 3.14159 }, RANGE);
+  const stored = setCharmPoint(persistent, 'kissDevil', { cx: 0.123456, cy: 0.9, zoom: 3.14159 }, RANGE);
   assert.deepEqual(stored, { cx: 0.1235, cy: 0.9, zoom: 3.14 });
-  assert.deepEqual(getCharmPoint(persistent, 'kitten', RANGE), stored);
+  assert.deepEqual(getCharmPoint(persistent, 'kissDevil', RANGE), stored);
 
-  resetCharmPoint(persistent, 'kitten');
-  assert.deepEqual(getCharmPoint(persistent, 'kitten', RANGE), kitten);
+  resetCharmPoint(persistent, 'kissDevil');
+  assert.deepEqual(getCharmPoint(persistent, 'kissDevil', RANGE), kissDevil);
 }
 
 // ---- チャームポイントの数だけ枠がある ----
 {
-  assert.deepEqual(charmAttrsOf('kitten'), ['mouth']);
-  assert.deepEqual(charmAttrsOf('demonicChinaGirl'), ['bust', 'hand']);
-  assert.ok(charmAttrsOf('blueHairGal').length >= 2, '「全」の敵は使う技の属性ぶん');
-  assert.ok(!charmAttrsOf('blueHairGal').includes('all'));
-  const persistent = { charmPoints: { demonicChinaGirl: [{ attr: 'all', cx: 0.1, cy: 0.1, zoom: 2 }, { attr: 'bust', cx: 0.4, cy: 0.4, zoom: 2 }, { attr: 'bust', cx: 0.9, cy: 0.9, zoom: 2 }] } };
-  const pts = getCharmPoints(persistent, 'demonicChinaGirl', RANGE);
-  assert.deepEqual(pts.map((p) => p.attr), ['bust', 'hand'], '重複と「全」は整理される');
+  assert.deepEqual(charmAttrsOf('kissDevil'), ['mouth']);
+  assert.deepEqual(charmAttrsOf('thiefChan'), ['bust', 'mouth']);
+  assert.ok(charmAttrsOf('thiefChan').length >= 2, '「全」の敵は使う技の属性ぶん');
+  assert.ok(!charmAttrsOf('thiefChan').includes('all'));
+  const persistent = { charmPoints: { thiefChan: [{ attr: 'all', cx: 0.1, cy: 0.1, zoom: 2 }, { attr: 'bust', cx: 0.4, cy: 0.4, zoom: 2 }, { attr: 'bust', cx: 0.9, cy: 0.9, zoom: 2 }] } };
+  const pts = getCharmPoints(persistent, 'thiefChan', RANGE);
+  assert.deepEqual(pts.map((p) => p.attr), ['bust', 'mouth'], '重複と「全」は整理される');
   assert.equal(pts[0].cx, 0.4);
   assert.equal(pts[1].cx, 0.1, '古い「全」の点は、空いている枠へ');
-  const stored = setCharmPoints(persistent, 'demonicChinaGirl', [{ attr: 'hand', cx: 0.2, cy: 0.6, zoom: 3 }, { attr: 'foot', cx: 0, cy: 0, zoom: 1 }], RANGE);
-  assert.deepEqual(stored.map((p) => p.attr), ['bust', 'hand']);
-  assert.equal(getCharmPointsForAttr(persistent, 'demonicChinaGirl', 'hand', RANGE)[0].cx, 0.2);
-  assert.equal(getCharmPointsForAttr(persistent, 'demonicChinaGirl', 'mouth', RANGE)[0].attr, undefined);
+  const stored = setCharmPoints(persistent, 'thiefChan', [{ attr: 'mouth', cx: 0.2, cy: 0.6, zoom: 3 }, { attr: 'foot', cx: 0, cy: 0, zoom: 1 }], RANGE);
+  assert.deepEqual(stored.map((p) => p.attr), ['bust', 'mouth']);
+  assert.equal(getCharmPointsForAttr(persistent, 'thiefChan', 'mouth', RANGE)[0].cx, 0.2);
+  assert.equal(getCharmPointsForAttr(persistent, 'thiefChan', 'hand', RANGE)[0].attr, undefined);
 }
 
 console.log('charm: all checks passed');

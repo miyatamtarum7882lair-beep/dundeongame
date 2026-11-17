@@ -1,0 +1,41 @@
+<!-- File: sprite-check.html -->
+<!-- ドット絵の確認ページ（作り直しの試作）。npm run dev のあと http://localhost:5173/sprite-check.html -->
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ドット絵の確認</title>
+  <style>
+    :root { --bg: #1d1820; --panel: #2a2230; --text: #f3e6ef; --muted: #b9a3b4; --pink: #ff6fb5; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; }
+    main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+    h1 { font-size: 20px; margin: 0 0 12px; color: var(--pink); }
+    .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+    .row > span { color: var(--muted); min-width: 5em; }
+    button { background: var(--panel); color: var(--text); border: 1px solid #4a3b50; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+    button.on { border-color: var(--pink); background: #4a2440; }
+    .swatch { width: 14px; height: 14px; display: inline-block; border-radius: 3px; vertical-align: -2px; margin-right: 4px; border: 1px solid #0006; }
+    canvas { image-rendering: pixelated; background: repeating-conic-gradient(#3a2f3f 0 25%, #30283a 0 50%) 0 0 / 24px 24px; border-radius: 8px; }
+    #strip { max-width: 100%; }
+    #note { color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>ドット絵の確認（髪型・髪の色・モーション）</h1>
+    <div class="row" id="girls"><span>キャラ</span></div>
+    <div class="row" id="styles"><span>髪型</span></div>
+    <div class="row" id="colors"><span>髪の色</span></div>
+    <div class="row" id="motions"><span>モーション</span></div>
+    <div class="row"><span>向き</span><button id="flip">左右反転</button></div>
+    <div class="row">
+      <canvas id="big" width="256" height="384"></canvas>
+      <canvas id="pair" width="384" height="384"></canvas>
+    </div>
+    <p id="note"></p>
+    <canvas id="strip" width="64" height="96"></canvas>
+  </main>
+  <script type="module" src="/src/proto/spriteCheck.js"></script>
+</body>
+</html>

@@ -57,7 +57,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
 // ---- 分身：隣にいると、積極的に拘束してくる。消えると、その手もほどける ----
 {
   const t = setup();
-  const owner = put(t, 'lilacNeko', 4, 0);
+  const owner = put(t, 'thiefChan', 4, 0);
   const n = t.c.spawnDecoys(owner, { n: 1, turns: 6, tell: 'none', look: 'clone', place: 'fixed', cellsOverride: [{ x: t.hero.tx + 1, y: t.hero.ty }] });
   assert.equal(n, 1);
   const d = t.c.decoysOf(owner)[0];
@@ -78,8 +78,8 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
 // ---- 見とれて延びた秒数：二人がぐんぐん強くなる ----
 {
   const t = setup();
-  const a = put(t, 'kitten', 2, 0);
-  const b = put(t, 'mikuGirl', 3, 0);
+  const a = put(t, 'kissDevil', 2, 0);
+  const b = put(t, 'thiefChan', 3, 0);
   const pb = t.c.bonds;
   const pair = pb.start(a, b);
   assert.ok(pair);
@@ -103,7 +103,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.ok(a, '冒険者');
   {
     a.adv.met = true;
-    const g = put(t, 'kitten', 3, 0);
+    const g = put(t, 'kissDevil', 3, 0);
     t.exp.adventurersAct();
     assert.ok(a.adv.danger && a.adv.threatNear, '狙われている');
     t.exp.removeUnit(g);
@@ -114,8 +114,8 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
 // ---- 溜め技：何の技か・届く範囲（床）が出る。届く範囲は広く、性能も高い ----
 {
   const t = setup();
-  const e = put(t, 'kissHunter', 3, 0);   // 範囲の無い技（範囲のある技は、範囲のほうが出る）
-  const sk = (await import('../src/data/enemies.js')).ENEMIES_BY_ID.kissHunter.skills[0];
+  const e = put(t, 'thiefChan', 2, 0);   // 範囲の無い技（範囲のある技は、範囲のほうが出る）
+  const sk = (await import('../src/data/enemies.js')).ENEMIES_BY_ID.thiefChan.skills[0];
   e.intent = { kind: 'chargeUp', skillId: sk, step: 0, of: 2, range: t.c.chargeRangeOf(e, sk) };
   assert.equal(t.c.chargeRangeOf(e, sk), t.c.skillRangeOf(e, sk) + B.intentPlus.chargeUp.rangeAdd);
   e.charging = { skillId: sk, left: 2, dealt: 0, need: 999 };   // 溜めている
@@ -125,27 +125,6 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.ok(e.telegraph.tiles.some((x) => x.x === t.hero.tx && x.y === t.hero.ty), '主人公のいるマスも塗る');
   assert.equal(t.c.telegraphDodged(e, sk, {}), false, '届く範囲は、空振りの判定に使わない（距離で見る）');
   assert.ok(B.intentPlus.chargeUp.powerMul >= 5 && B.intentPlus.chargeUp.breakRate >= 0.4, '溜め技は強い・崩れにくい');
-}
-
-// ---- 味の好み：まだ濃くないうちは、MP が少なくても焦らす（あっさり好きは焦らさない） ----
-{
-  const { tasteOf } = await import('../src/data/expTaste.js');
-  const { ENEMIES } = await import('../src/data/enemies.js');
-  const rich = ENEMIES.find((x) => tasteOf(x.id).id === 'rich' && x.skills?.length);
-  const fresh = ENEMIES.find((x) => tasteOf(x.id).id === 'fresh' && x.skills?.length);
-  const t = setup();
-  t.c.hs.mp = 5;   // MP はほとんど無い
-  t.save.currentRun.expDensity = 0;
-  const r = put(t, rich.id, 1, 0);
-  const f = put(t, fresh.id, -1, 0);
-  assert.equal(withRandom(0, () => t.c.tasteHolds(r)), true, '濃いめ好き：まだ薄いので焦らす');
-  assert.equal(withRandom(0, () => t.c.tasteHolds(f)), false, 'あっさり好き：すぐ果てさせる');
-  r.intent = { kind: 'special', skillId: rich.skills[0] };
-  withRandom(0, () => t.c.markIntentEdge(r));
-  assert.ok(r.intent.edge && r.intent.tasteEdge, '予告も焦らし（好み）');
-  assert.equal(t.c.trySkillFinish(r, { edge: true, def: {}, skillId: rich.skills[0] }), false, 'とどめは刺さない');
-  t.save.currentRun.expDensity = 999;
-  assert.equal(withRandom(0, () => t.c.tasteHolds(r)), false, '濃くなったら、もう焦らさない');
 }
 
 // ---- 連続絶頂：解放されてから 12 ターン以内にまた絶頂すると ×N。吸われる量が増え、あの子たちが育つ ----

@@ -105,9 +105,9 @@ export class Gaze {
     let mul = inv ? SO.touchMul + SO.chainTouchMulPer * chain : 1;
     // 誘いに乗るほど、次も乗ってしまう（この冒険の間）
     if (inv) {
+      run.lastShowTouchTurn = c.exp.turnCount;   // 絶頂のしかた「見せつけに触れて」
       run.inviteChain = (run.inviteChain ?? 0) + 1;
       c.noteTempted(unit);   // 3回続けて乗ると、そのまま拘束される
-      c.growPerkOf(unit);   // 誘いに乗らせた子の永続能力が強くなる
     }
     const T = c.B.charmTouch;
     mul *= enemyLevelDrainMul(unit.level, c.B);   // 敵のレベル

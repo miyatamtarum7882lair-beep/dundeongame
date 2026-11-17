@@ -5,7 +5,6 @@ import { SKILL_DEFS } from '../data/skills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { isEvolved } from './skillEvolution.js';
 import { ULTIMATE_BY_RACE } from '../data/ultimateSkills.js';
-import { raceLevelOf } from './enemyPerks.js';
 import { conditionOfRace } from './economy.js';
 import { ATTRS } from '../data/enemies.js';
 
@@ -15,11 +14,9 @@ export const ultimateMethods = {
   ultimateReady(e) {
     const ult = ULTIMATE_BY_RACE[e?.speciesId];
     if (!ult) return false;
-    // 種族レベル 100：ほかの条件なしに、最上位技がひらいている
-    const byRace = raceLevelOf(this.p, e.speciesId) >= this.B.raceLevel.ultimateAt;
     const adv = ENEMIES_BY_ID[e?.speciesId]?.advancedSkill;
-    if (!byRace && (!adv || !e.advancedSkillUnlocked)) return false;
-    if (!byRace && (!isEvolved(this.p, e.speciesId, adv) || (e.level ?? 1) < this.B.ultimate.minLevel)) return false;
+    if (!adv || !e.advancedSkillUnlocked) return false;
+    if (!isEvolved(this.p, e.speciesId, adv) || (e.level ?? 1) < this.B.ultimate.minLevel) return false;
     // はじめて使えるようになった：お知らせ（種族ごとに1回）
     this.p.ultimateKnown ??= {};
     if (!this.p.ultimateKnown[e.speciesId]) {

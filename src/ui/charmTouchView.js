@@ -1,3 +1,4 @@
+import { charmFocus } from '../data/charmPoint.js';
 // File: src/ui/charmTouchView.js
 // チャームポイントに触れる：敵を見つめ続けると、その子の一枚絵が浮かび上がる。
 // 一枚絵のチャームポイントにカーソルを合わせると、カーソルが大きなハートに変わり、クリックで「触れてしまう」。
@@ -136,7 +137,8 @@ export class CharmTouchView {
     const oy = r.y + (r.h - r.ih * r.s) / 2;
     return this.getPoints(this.unit.speciesId).map((p) => {
       const side = Math.min(r.iw, r.ih) / Math.max(1, p.zoom);
-      return { attr: p.attr, x: ox + p.cx * r.iw * r.s, y: oy + p.cy * r.ih * r.s, r: Math.max(26, side * r.s * this.B.charmTouch.zoneRatio) };
+      const f = charmFocus(p);   // 口・手は、部位の位置をねらう
+      return { attr: p.attr, x: ox + f.fx * r.iw * r.s, y: oy + f.fy * r.ih * r.s, r: Math.max(26, side * r.s * this.B.charmTouch.zoneRatio) };
     });
   }
 

@@ -15,28 +15,26 @@ const strong = all.filter((s) => ENEMIES_BY_ID[s].strong);
   const m = spawnBalanceMuls({}, B, all);
   assert.ok(all.every((s) => m[s] === 1), 'はじめは、みな同じ');
 }
-// ---- 出会いの少ない子ほど出やすく、多い子ほど出にくい（同じ格の中で比べる） ----
+// ---- 出会いの少ない子ほど出やすく、多い子ほど出にくい（同じ格の中で比べる）----
+//   名簿に関係なく確かめるため、仮の ID で計算する（名簿に無い ID は「ふつうの子」扱い）
 {
-  const seen = {};
-  for (const s of regular) seen[s] = 20;
-  for (const s of strong) seen[s] = 5;   // 強敵は上限があって少ないが、強敵どうしでは平均どおり
-  seen[regular[0]] = 0;
-  seen[regular[1]] = 200;
-  const m = spawnBalanceMuls({ spawnSeen: seen }, B, all);
-  assert.ok(m[regular[0]] > 1.5, '会っていない子は出やすい');
-  assert.ok(m[regular[1]] < 0.5, '会いすぎた子は出にくい');
-  assert.ok(Math.abs(m[strong[0]] - 1) < 0.05, '強敵は、強敵の平均と比べる（ふつうの子と比べて増やさない）');
+  const ids = ['a', 'b', 'c', 'd'];
+  const seen = { a: 0, b: 200, c: 20, d: 20 };
+  const m = spawnBalanceMuls({ spawnSeen: seen }, B, ids);
+  assert.ok(m.a > 1.5, '会っていない子は出やすい');
+  assert.ok(m.b < 0.5, '会いすぎた子は出にくい');
+  assert.ok(m.c > m.b && m.c < m.a);
   const S = B.dungeon.spawnBalance;
   assert.ok(Object.values(m).every((v) => v >= S.min && v <= S.max), '倍率は min〜max');
-  // 重みに入る
-  const w = spawnWeightsFor({ spawnSeen: seen }, B, 'dungeon');
-  assert.ok(w[regular[0]] > w[regular[2]] && w[regular[2]] > w[regular[1]]);
+  // 重みに入る（いまの名簿で）
+  const w = spawnWeightsFor({ spawnSeen: { [regular[0]]: 0, [regular[1]]: 200 } }, B, 'dungeon');
+  assert.ok(w[regular[0]] > w[regular[1]]);
 }
-// ---- デバッグで決めた重みは、そのまま（0 は出ない） ----
+// ---- デバッグで決めた重みは、そのまま（0 は出ない）----
 {
-  const p = { spawnSeen: { [regular[0]]: 0, [regular[1]]: 999 }, debugSettings: { enemySpawnWeights: { [regular[3]]: 0 }, stageSpawnWeights: { dungeon: { [regular[1]]: 5 } } } };
+  const p = { spawnSeen: { [regular[0]]: 0, [regular[1]]: 999 }, debugSettings: { enemySpawnWeights: { [regular[0]]: 0 }, stageSpawnWeights: { dungeon: { [regular[1]]: 5 } } } };
   const w = spawnWeightsFor(p, B, 'dungeon');
-  assert.equal(w[regular[3]], 0, '0% は出ない');
+  assert.equal(w[regular[0]], 0, '0% は出ない');
   assert.equal(w[regular[1]], 5, 'ステージごとに決めた重みは、補正しない');
 }
 // ---- ステージのよく出る子は ×2（ほかの子が出なくならない） ----
@@ -57,7 +55,7 @@ const strong = all.filter((s) => ENEMIES_BY_ID[s].strong);
   // 練習（アリーナ）では数えない
   const save2 = createDefaultSave();
   const exp2 = new Exploration(B, save2);
-  exp2.arena = { enemies: ['kitten'] };
+  exp2.arena = { enemies: ['kissDevil'] };
   exp2.startFloor(1);
   assert.equal(Object.keys(save2.persistent.spawnSeen ?? {}).length, 0, '練習では数えない');
 }

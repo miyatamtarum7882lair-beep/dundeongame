@@ -104,9 +104,9 @@ for (let s = 1; s <= 30; s++) {
 // 甘い思い出：負け癖が深い子ほど出やすい
 {
   const p = createDefaultSave().persistent;
-  p.debuffs.loseHabit.byRace.kitten = 4;
+  p.debuffs.loseHabit.byRace.kissDevil = 4;
   const w = spawnWeightsFor(p, B, 'boudoir');
-  assert.equal(w.kitten, w.mikuGirl * (1 + SC.memoryBias * 4));
+  assert.equal(w.kissDevil, w.thiefChan * (1 + SC.memoryBias * 4));
 }
 
 // 寝室を抜けると、目を覚ます

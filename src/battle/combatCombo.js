@@ -14,7 +14,6 @@ import { sharedGroup } from '../data/enemyGroups.js';
 import { rubAttrsOf } from './pairBond.js';
 import { conditionOfRace } from './economy.js';
 import { unitsLevelDrainMul } from './drainLevel.js';
-import { perkMulMax } from './enemyPerks.js';
 import { thiefSteal, apprenticeGain } from './enemyTraits.js';
 import { playFinisherHit } from './finisherFx.js';
 
@@ -42,7 +41,6 @@ export const comboMethods = {
     const { a, b } = combo;
     return this.climax.drainScale() * this.buffs.mult('drainTaken') * this.conditions.mult('drainTaken')
       * (a.bondPower ?? 1) * (b.bondPower ?? 1)
-      * perkMulMax(this.p, [a, b], 'uniteBreath')
       * unitsLevelDrainMul([a, b], this.B);
   },
 

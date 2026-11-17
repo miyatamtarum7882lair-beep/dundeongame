@@ -10,7 +10,7 @@ import { collectDebuffs } from '../src/ui/debuffPanel.js';
 import { generateArena } from '../src/dungeon/generate.js';
 import { conditionOfRace } from '../src/battle/economy.js';
 
-function setup(specs = [['kitten', 6, 5]]) {
+function setup(specs = [['kissDevil', 6, 5]]) {
   const hero = new Unit({ id: 1, kind: 'hero', speciesId: 'hero', name: '主人公', tx: 5, ty: 5 });
   const enemies = specs.map(([raceId, tx, ty], i) => new Unit({ id: 2 + i, kind: 'enemy', speciesId: raceId, name: raceId, tx, ty, level: 1, maxHp: 60 }));
   const units = [hero, ...enemies];
@@ -38,7 +38,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   const hp = hs.hp;
   const mp = hs.mp;
   for (let i = 0; i < 5; i++) {
-    withRandom(0.99, () => combat.useSkill(enemies[0], 'kittenTouch', {}));
+    withRandom(0.99, () => combat.useSkill(enemies[0], 'kissAttack', {}));
     finish(combat);
   }
   assert.equal(hs.hp, hp, 'HP は減らない');
@@ -58,7 +58,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
 // 絶頂の瞬間に、まとめて大きく吸い上げる。拘束役は経験値を得る
 {
   const { combat, enemies, logs } = setup();
-  combat.startBound(enemies[0], 'kittenKissHold', true, { answer: 'accept', drainMul: 1 });
+  combat.startBound(enemies[0], 'levelDrainKiss', true, { answer: 'accept', drainMul: 1 });
   assert.ok(combat.bound);
   combat.hs.mp = 0;
   const level = combat.hs.level;
@@ -84,20 +84,21 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
 
 // 敵どうしの絆：durationSec 秒で、能力上昇 → 部位の技の強化（負け癖は共有しない） → 完遂（ユナイト攻撃が使える）
 {
-  const { combat, save, enemies, logs } = setup([['kitten', 9, 5], ['mikuGirl', 10, 5]]);
+  const { combat, save, enemies, logs } = setup([['kissDevil', 9, 5], ['thiefChan', 10, 5]]);
   const [a, b] = enemies;
-  save.persistent.debuffs.loseHabit.byRace.kitten = 3;
+  save.persistent.debuffs.loseHabit.byRace.kissDevil = 3;
   const pair = combat.bonds.start(a, b);
-  assert.deepEqual(pair.attrs, ['mouth', 'mouth'], '口どうしはキス');
+  assert.equal(pair.attrs.length, 2);
+  assert.ok(pair.attrs.includes('mouth'), 'こすり合わせる部位は、二人のチャームポイントから');
   for (let t = 0; t < B.pairBond.stages[0] + 0.5; t += 0.5) combat.bonds.update(0.5);
   assert.ok(a.level >= 1 + B.pairBond.levelGain, '能力上昇（見せつけの吸収で、さらに上がることもある）');
   for (let t = 0; t < 10; t += 0.5) combat.bonds.update(0.5);
-  assert.ok(!(save.persistent.debuffs.loseHabit.byRace.mikuGirl > 0), '負け癖は共有しない（手を出された子だけにつく）');
+  assert.ok(!(save.persistent.debuffs.loseHabit.byRace.thiefChan > 0), '負け癖は共有しない（手を出された子だけにつく）');
   assert.ok(logs.some((l) => l.kind === 'pairStage2'));
   for (let t = 0; t < 12; t += 0.5) combat.bonds.update(0.5);
   assert.equal(a.bondPartner, b);
   assert.equal(b.bondPartner, a);
-  assert.equal(save.persistent.pairBonds['kitten|mikuGirl'].completed, 1, '絆は永続で記録');
+  assert.equal(save.persistent.pairBonds['kissDevil|thiefChan'].completed, 1, '絆は永続で記録');
   assert.equal(combat.bonds.active.length, 0);
   // ユナイト攻撃：隣にいる二人が、同時に吸って、二人がかりで拘束する
   a.moveTo(6, 5);
@@ -114,21 +115,21 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
 
 // こすり合わせ中に攻撃すると止まる。強化はそのまま
 {
-  const { combat, enemies } = setup([['blondeBunny', 6, 5], ['powerBunny', 7, 5]]);
+  const { combat, enemies } = setup([['thiefChan', 6, 5], ['thiefChan', 7, 5]]);
   const pair = combat.bonds.start(enemies[0], enemies[1]);
   assert.deepEqual(pair.attrs, ['bust', 'bust']);
   for (let t = 0; t < 11; t += 0.5) combat.bonds.update(0.5);
   combat.heroAttack(enemies[0]);
   assert.equal(combat.bonds.active.length, 0, '中断');
-  assert.equal(enemies[1].bondPower, B.pairBond.powerMul, '強化は残る');
+  assert.equal(enemies[1].bondPower, B.pairBond.powerMul * (pair.twin ? 1.1 : 1), '強化は残る（同じ子どうしは少し強い）');
   assert.equal(enemies[1].bondPartner, undefined);
 }
-assert.equal(uniteNameOf(rubAttrsOf('demonicChinaGirl', 'kitten')).includes('サンドイッチ'), true);
+assert.equal(uniteNameOf(rubAttrsOf('jitoMaid', 'kissDevil')).includes('サンドイッチ'), true);
 
 // 敗北の搾取：まわりの敵が吸い尽くし、癖を刻む。回想に載る
 {
-  const { combat, save, enemies } = setup([['kitten', 6, 5], ['mikuGirl', 5, 6]]);
-  combat.defeated = { raceId: 'kitten', skillId: 'kittenKissHold', attr: 'mouth', name: 'kitten' };
+  const { combat, save, enemies } = setup([['kissDevil', 6, 5], ['thiefChan', 5, 6]]);
+  combat.defeated = { raceId: 'kissDevil', skillId: 'levelDrainKiss', attr: 'mouth', name: 'kissDevil' };
   const resist = save.persistent.resistances.mouth;
   let recap = null;
   combat.on('defeatRecap', (r) => { recap = r; });
@@ -142,13 +143,13 @@ assert.equal(uniteNameOf(rubAttrsOf('demonicChinaGirl', 'kitten')).includes('サ
   assert.ok(enemies[1].exp > 0 || enemies[1].level > 1);
   combat.finalizeDefeat();
   assert.ok(recap.harvest && recap.harvest.debuffs.length > 0);
-  assert.equal(save.persistent.codex.entries.kitten.defeatsBySkill.kittenKissHold, 1, '図鑑：その技で負けた回数');
+  assert.equal(save.persistent.codex.entries.kissDevil.defeatsBySkill.levelDrainKiss, 1, '図鑑：その技で負けた回数');
 }
 
 // 負け癖と耐性は、永続デバフの欄には出さない
 {
   const save = createDefaultSave();
-  save.persistent.debuffs.loseHabit.byRace.kitten = 4;
+  save.persistent.debuffs.loseHabit.byRace.kissDevil = 4;
   save.persistent.resistances.mouth = -20;
   save.persistent.debuffs.fallHabit.stage = 1;
   const ids = collectDebuffs(save.persistent, B).map((d) => d.id);
@@ -166,10 +167,10 @@ assert.equal(uniteNameOf(rubAttrsOf('demonicChinaGirl', 'kitten')).includes('サ
   assert.equal(hero.level, 20, 'デバッグの開始レベルではなく、渡したレベル');
   assert.equal(hero.maxHp, saveSchema.currentRun.hero.maxHp + 19 * B.battle.levelUp.hp);
   // 古い保存：ラン側にあったデバッグ設定を、永続側へ移す
-  const old = { version: 12, currentRun: { debugOptions: { priestCompanion: false, enemySpawnWeights: { kitten: 2 } }, hero: { level: 20 } }, persistent: {} };
+  const old = { version: 12, currentRun: { debugOptions: { priestCompanion: false, enemySpawnWeights: { kissDevil: 2 } }, hero: { level: 20 } }, persistent: {} };
   const merged = deepMerge(saveSchema, migrate(old));
   assert.equal(merged.persistent.debugSettings.priestCompanion, false);
-  assert.equal(merged.persistent.debugSettings.enemySpawnWeights.kitten, 2);
+  assert.equal(merged.persistent.debugSettings.enemySpawnWeights.kissDevil, 2);
   assert.equal(merged.currentRun.hero.level, 20, '途中のランのレベルはそのまま');
 }
 
@@ -184,23 +185,23 @@ assert.equal(uniteNameOf(rubAttrsOf('demonicChinaGirl', 'kitten')).includes('サ
 // ---- お金・装備・アイテム・商人・拠点 ----
 {
   // 敵からの贈り物（呪いの装備）は無くなった：古いセーブに残っていても外れる
-  const { combat, save } = setup([['blondeBunny', 6, 5]]);
+  const { combat, save } = setup([['thiefChan', 6, 5]]);
   const p = save.persistent;
-  p.equipment = { slots: { bust: { kind: 'gift', id: 'gift:blondeBunny:bust', slot: 'bust', raceId: 'blondeBunny', name: 'x', level: 2 } }, bag: [{ kind: 'gift', id: 'g' }] };
+  p.equipment = { slots: { bust: { kind: 'gift', id: 'gift:thiefChan:bust', slot: 'bust', raceId: 'thiefChan', name: 'x', level: 2 } }, bag: [{ kind: 'gift', id: 'g' }] };
   const eco = combat.eco;
   void eco.p;   // 読み込み直し（ensureEconomy）
   assert.equal(p.equipment.slots, undefined, '前の部位ごとの装備・贈り物は消える');
   assert.equal(p.equipment.bag, undefined);
   assert.equal(p.equipment.armor, null);
   assert.equal(eco.forceGift, undefined);
-  assert.equal(eco.drainMulFrom('blondeBunny'), 1);
+  assert.equal(eco.drainMulFrom('thiefChan'), 1);
   // 貢いだ額で、その子に吸われやすくなる
-  p.tributes.blondeBunny = 500;
-  assert.ok(Math.abs(eco.drainMulFrom('blondeBunny') - (1 + 500 * B.tribute.drainPerGold)) < 1e-9);
+  p.tributes.thiefChan = 500;
+  assert.ok(Math.abs(eco.drainMulFrom('thiefChan') - (1 + 500 * B.tribute.drainPerGold)) < 1e-9);
 }
 {
   // 防具：覆っている部位の耐性が上がり、そこを責められるたびに溶かされる
-  const { combat, save, enemies, logs } = setup([['blondeBunny', 6, 5]]);
+  const { combat, save, enemies, logs } = setup([['thiefChan', 6, 5]]);
   const eco = combat.eco;
   save.currentRun.gold = 1000;
   const { makeArmor } = await import('../src/data/equipment.js');
@@ -244,24 +245,6 @@ assert.equal(uniteNameOf(rubAttrsOf('demonicChinaGirl', 'kitten')).includes('サ
   assert.ok(combat.hs.mp > 0);
 }
 {
-  // 盗む技：お金とアイテムを盗まれ、商人ちゃんの店で買い戻せる
-  const { combat, save, enemies, logs } = setup([['thiefGirl', 6, 5]]);
-  save.currentRun.gold = 200;
-  save.persistent.consumables.manaVial = 1;
-  withRandom(0.01, () => combat.eco.steal(enemies[0], 'heartjackMaster'));
-  assert.ok(save.currentRun.gold < 200);
-  // シーフちゃんは盗品を持ったまま（倒せば取り返せる）。階を移ると、行商ちゃんの買い戻しに並ぶ
-  assert.equal(combat.lootOf(enemies[0]).length, 1);
-  combat.resetFence();
-  assert.equal(save.persistent.stolenItems.length, 1);
-  assert.ok(logs.some((l) => l.kind === 'goldStolen'));
-  // 貢ぐ：その子が強くなる
-  save.currentRun.gold = 300;
-  combat.eco.tribute(enemies[0]);
-  assert.ok(save.persistent.tributes.thiefGirl > 0);
-  assert.ok(combat.eco.drainMulFrom('thiefGirl') > 1);
-}
-{
   // 拠点：最大MP・所持金・お守り
   const save = createDefaultSave();
   save.persistent.baseUpgrades = { maxMp: 2, maxHp: 1 };
@@ -282,9 +265,9 @@ assert.equal(uniteNameOf(rubAttrsOf('demonicChinaGirl', 'kitten')).includes('サ
 
 // 拘束で吸われている間も、その子専用の蓄積デバフが進み、発症すれば永続段階へ近づく
 {
-  const { combat, save, enemies } = setup([['kitten', 6, 5]]);
-  const condId = conditionOfRace('kitten');
-  combat.startBound(enemies[0], 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  const { combat, save, enemies } = setup([['kissDevil', 6, 5]]);
+  const condId = conditionOfRace('kissDevil');
+  combat.startBound(enemies[0], 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
   const before = save.currentRun.heroStatus.gauges[condId] ?? 0;
   for (let i = 0; i < 25; i++) {
     combat.hs.mp = combat.hs.maxMp;
@@ -296,29 +279,29 @@ assert.equal(uniteNameOf(rubAttrsOf('demonicChinaGirl', 'kitten')).includes('サ
 
 // 余韻中でも、蓄積デバフは進む
 {
-  const { combat, save, enemies } = setup([['kitten', 6, 5]]);
+  const { combat, save, enemies } = setup([['kissDevil', 6, 5]]);
   combat.climax.afterglowLeft = 5;
-  const condId = conditionOfRace('kitten');
-  withRandom(0.99, () => combat.useSkill(enemies[0], 'kittenTease', {}));
+  const condId = conditionOfRace('kissDevil');
+  withRandom(0.99, () => combat.useSkill(enemies[0], 'sexyPose', {}));
   finish(combat);
-  combat.bindCondGain(enemies[0], 'kittenKissHold', 1);
+  combat.bindCondGain(enemies[0], 'levelDrainKiss', 1);
   assert.ok((save.currentRun.heroStatus.gauges[condId] ?? 0) > 0, '余韻中も進む');
 }
 
 // 拘束攻撃を受けると、その子専用の蓄積デバフが進む
 {
-  const { combat, save, enemies } = setup([['mikuGirl', 6, 5], ['kitten', 4, 5]]);
-  combat.startBound(enemies[0], 'mikuBegKiss', true, { answer: 'resist', drainMul: 1 });
-  assert.ok((save.currentRun.heroStatus.gauges[conditionOfRace('mikuGirl')] ?? 0) >= B.conditioning.bindHitGain);
-  combat.addBoundBinder(enemies[1], 'kittenKissHold');
-  assert.ok((save.currentRun.heroStatus.gauges[conditionOfRace('kitten')] ?? 0) >= B.conditioning.bindHitGain, '加わった子のぶんも進む');
+  const { combat, save, enemies } = setup([['thiefChan', 6, 5], ['kissDevil', 4, 5]]);
+  combat.startBound(enemies[0], 'onechanPafu', true, { answer: 'resist', drainMul: 1 });
+  assert.ok((save.currentRun.heroStatus.gauges[conditionOfRace('thiefChan')] ?? 0) >= B.conditioning.bindHitGain);
+  combat.addBoundBinder(enemies[1], 'levelDrainKiss');
+  assert.ok((save.currentRun.heroStatus.gauges[conditionOfRace('kissDevil')] ?? 0) >= B.conditioning.bindHitGain, '加わった子のぶんも進む');
 }
 
 // 離れた所からの誘惑を受け入れると、強く効き、自分から歩み寄って拘束される
 {
-  const near = setup([['mikuGirl', 9, 5]]);
+  const near = setup([['thiefChan', 9, 5]]);
   const mp0 = near.combat.hs.mp;
-  withRandom(0.99, () => near.combat.useSkill(near.enemies[0], 'mikuBlowKiss', { choiceResolved: true, choiceAnswer: 'accept', choiceDrainMul: 1 }));
+  withRandom(0.99, () => near.combat.useSkill(near.enemies[0], 'thiefPeek', { choiceResolved: true, choiceAnswer: 'accept', choiceDrainMul: 1 }));
   finish(near.combat);
   assert.ok(near.combat.hs.mp < mp0);
   assert.ok(near.logs.some((l) => l.kind === 'rangedAccept'));

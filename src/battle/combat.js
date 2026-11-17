@@ -31,7 +31,6 @@ import { defeatMethods } from './combatDefeat.js';
 import { squeezeMethods } from './combatSqueeze.js';
 import { scentMethods } from './combatScent.js';
 import { apprenticeClimax } from './enemyTraits.js';
-import { raceMethods } from './combatRace.js';
 import { densityMethods } from './combatDensity.js';
 import { lureMethods } from './combatLure.js';
 import { teachMethods } from './combatTeach.js';
@@ -54,11 +53,13 @@ import { gimmickMethods } from './combatGimmick.js';
 import { wave10Methods } from './combatWave10.js';
 import { fenceMethods } from './combatFence.js';
 import { eventMethods } from './combatEvents.js';
+import { climaxKindMethods } from './climaxKind.js';
+import { treeMethods } from './combatTree.js';
 import { reworkMethods } from './combatRework.js';
 import { signatureMethods } from './combatSignature.js';
+import { girlMethods } from './combatGirls.js';
 import { enemySynergyMethods } from './combatSynergy.js';
 import { hasBlessing } from '../data/fallBlessings.js';
-import { setRaceBonusConfig } from './enemyPerks.js';
 
 export class Combat extends Emitter {
   constructor(B, save, exp) {
@@ -77,7 +78,6 @@ export class Combat extends Emitter {
     this.escapeInvulnTurns = 0;
     this.on('log', (kind, params) => this.teachOnLog(kind, params));
     this.on('log', (kind) => { if (kind === 'climaxStart') apprenticeClimax(this); });   // 見習いサキュバス：絶頂させると、自信がつく
-    setRaceBonusConfig(B);   // 種族レベルの吸う力（enemyPerks.perkMul）   // 負け癖の追いつき（combatTeach.js）
 
     const run = () => this.save.currentRun;
     this.buffs = new BuffManager();
@@ -256,6 +256,7 @@ export class Combat extends Emitter {
   // 敵の台詞を、吹き出しとログに出す
   speak(e, line, { bubble = true } = {}) {
     if (!line) return;
+    line = this.girlHook?.('voice', e, line) ?? line;   // 女の子ごとの言い換え（カモくん など）
     const head = this.head(e);
     if (bubble) {
       // こすり合わせ中の子は、頭上にこすり合わせの表示があるので、組の外側（顔の横）に出す
@@ -360,6 +361,7 @@ export class Combat extends Emitter {
     }
     this.handleEvents(this.conditions.tickTurn(near), null, null);
     this.floorTurn();   // 特別な階（暗闇の匂い・道場の教え）
+    this.girlEach('turnEnd');   // 女の子ごとのしくみ（battle/girls/*.js）
 
     for (const u of this.exp.units) {
       if (u.cooldown > 0) u.cooldown -= 1;
@@ -397,7 +399,6 @@ mixin(Combat,
   defeatMethods,
   squeezeMethods,
   scentMethods,
-  raceMethods,
   densityMethods,
   lureMethods,
   teachMethods,
@@ -421,6 +422,9 @@ mixin(Combat,
   enemySynergyMethods,
   fenceMethods,
   eventMethods,
+  climaxKindMethods,
+  treeMethods,
   reworkMethods,
-  signatureMethods
+  signatureMethods,
+  girlMethods
 );

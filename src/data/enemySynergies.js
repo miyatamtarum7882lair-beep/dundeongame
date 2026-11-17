@@ -32,31 +32,4 @@ export const SYNERGY_KINDS = {
 };
 
 // 組み合わせ技の id → 相乗効果の種類
-export const SYNERGY_OF = {
-  // ---- 第1〜5弾の組み合わせ ----
-  zaakoWhisper: ['breath'], peachLullaby: ['breath', 'taste'], fluffVelvet: ['pincer'], grandHeist: ['hunt'], idolDuet: ['gaze'],
-  bunnyBegging: ['mend'], fallenBlessing: ['mend', 'guard'], megaBunnyPafu: ['pincer', 'soft'], galSandwich: ['pincer'], pamperHell: ['mend'],
-  maidChiefService: ['hunt', 'power'], chinaHarvest: ['soak'], sakuraDance: ['gaze'], doubleTrap: ['hunt'], maidPair: ['guard'],
-  monochromeKiss: ['pincer'], eternalCapture: ['hunt', 'avenge'], succubusSisters: ['taste'], ladyCommand: ['power'], fallenHips: ['pincer', 'soft'],
-  royalGuard: ['guard'], forbiddenRite: ['soak'], brewTaste: ['taste'], techFret: ['soak'], arrestDelivery: ['hunt'],
-  roseBloodDinner: ['taste'], fallenConfession: ['soak'], fangHeartSandwich: ['soft'], whipLesson: ['power'], thiefGang: ['hunt'],
-  backToBack: ['pincer'], whiteAngelCare: ['mend', 'revive'], jitoMikuSisters: ['avenge', 'guard'], poshoSisters: ['breath'], heartKissBunnies: ['gaze'],
-  ribbonDemonService: ['power'], secretCatNap: ['breath'], backAlleyTrap: ['pincer', 'hunt'], crimsonBath: ['taste'], throneAndWolf: ['power'],
-  prankPuppy: ['hunt'], peachOcean: ['soft'],
-  // ---- 第6弾 ----
-  chainTwins: ['avenge'], mirrorTwins: ['pincer'], tasteTwins: ['taste'], collabStream: ['gaze'], silentNinja: ['hunt'],
-  highRollerHips: ['soft'], catBustSteal: ['soft'], empressSecretary: ['power'], dropLive: ['breath'], chinaSisters: ['soak'],
-  foxWedding: ['revive'], clingCleavage: ['soft', 'pincer'], doubleStage: ['gaze'], angelFairyCradle: ['mend'], practicalLesson: ['power'],
-  twinConfession: ['soak'], lastCallBacks: ['soft'], dreamLullaby: ['breath'], headMaidCourse: ['guard', 'power'],
-  // ---- 組み合わせ・第2弾 ----
-  kittenStream: ['gaze'], ribbonFairyDream: ['breath'], beggingBet: ['soak'], glamourPole: ['gaze', 'soft'], galLive: ['power'],
-  kissNinja: ['hunt'], ladyAndHeadMaid: ['guard', 'power'], lazyPamper: ['mend'], powerPoints: ['soak'], foxShrineService: ['revive'],
-  velvetCounter: ['pincer'], petalDust: ['gaze'], prankWar: ['hunt'], ribbonTeaParty: ['guard'], sweetCling: ['soft'],
-  yandereWalk: ['hunt', 'avenge'], maidSnack: ['taste'], hopBite: ['pincer'], doubleZako: ['power'], silentStage: ['breath'],
-  crimsonTea: ['taste'], thiefCats: ['hunt'], heartIdols: ['gaze'], sinfulHips: ['soak'], pinkImpSea: ['soft'],
-  curvyDetention: ['pincer'], royalAudience: ['power', 'guard'], baptism: ['soak'], guardSchedule: ['guard'], forcedTongue: ['taste'],
-  pirateChains: ['hunt'], sunnyLap: ['mend'], fluffyPair: ['soft'], checkpoint: ['pincer'], tempGap: ['avenge'],
-  mochiPillow: ['breath'], bloodTasting: ['taste'], zakoTraining: ['power'], thiefRoadblock: ['hunt'], napCheckup: ['mend'],
-  roseHead: ['guard'], wolfPack: ['hunt', 'power'], fallenWings: ['revive'], liveAndDrop: ['gaze'], catBurglars: ['hunt'],
-  whisperCling: ['breath', 'pincer']
-};
+export const SYNERGY_OF = {};

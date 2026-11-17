@@ -1,18 +1,8 @@
 // File: src/data/saveSchema.js
 import { ENEMIES } from './enemies.js';
-import { RACE_ABILITIES, isAbilityAvailable } from './raceAbilities.js';
 import { selectedWeapon } from './weapons.js';
 
 export const SAVE_VERSION = 15;
-
-const defaultRaceAbilities = Object.fromEntries(ENEMIES.map((enemy) => [
-  enemy.id,
-  Object.fromEntries(
-    RACE_ABILITIES
-      .filter((ability) => isAbilityAvailable(ability, enemy))
-      .map((ability) => [ability.id, { level: 0, progress: 0 }])
-  )
-]));
 
 export const DEFAULT_KEY_BINDINGS = {
   up: ['ArrowUp', 'KeyW', 'Numpad8'],
@@ -71,9 +61,7 @@ export const saveSchema = {
       fullDefeatCount: 0, betrayalCount: 0, begCount: 0,
       acceptCount: 0, timeoutCount: 0, requestAcceptCount: 0   // v12 誘惑を受け入れた回数（堕ち度）
     },
-    raceAbilities: defaultRaceAbilities,
     enemyLevels: {},
-    learnedSkills: {},   // 敵種族ID → 習得した特殊攻撃IDの配列（種族単位で共有）。上位技の永続習得もここ
     skillEvolution: {},  // v12 敵種族ID → 技ID → { manual, timeout, progress, evolved }（技ごとの進化）
     conditioning: {},    // v12 蓄積デバフID → { stage, onsetKeys, recovery }（永続段階 I〜IV）
     learning: {          // v6.6
@@ -101,6 +89,8 @@ export const saveSchema = {
     stolenItems: [],   // v14 盗まれたアイテム { id, raceId }（行商ちゃんの店で買い戻せる）
     tributes: {},      // v14 種族ID → 貢いだお金の累計
     events: {},        // イベントの進み具合 ID → { n, seen, done }（data/events.js）
+    skillTrees: {},    // 敵ごとのスキルツリー（battle/skillTree.js）：{ pts: { charm, cruel, tease }, complete }。ゲームをまたいで残る
+    girlLooks: {},     // 子ごとの見た目（data/girlLooks.js）：{ style: 髪型ID, hairColor: '#rrggbb' | null }。キャラ設定画面で選ぶ
     awakened: {},      // 目覚めた敵の力 ID → true（data/awakenings.js。永続）
     baseUpgrades: {},  // v14 拠点の強化 id → 段階
     heroPowerDrained: 0,       // v15 敵に吸われた「勇者の力の解放」の段（拠点のレベルもどし薬で戻せる）
@@ -119,7 +109,6 @@ export const saveSchema = {
     stageClears: {},  // ステージごとのクリア回数（ステージID → 回数）。次のステージが解放される
     corruptionShift: 0,   // 堕ち度の点数の増減（堕落の蜜・清めの聖水）
     edgeMastery: {},  // 焦らしの腕前（種族ID → { level, xp }）。焦らすほど上手くなる
-    enemyPerks: {},   // 敵の永続能力（種族ID → { lifetimeLevels, slots: [{ id, level }] }）。ゲームをまたいで残る
     pairBonds: {}     // v13 敵どうしの絆（チャームポイントのこすり合わせ）。'a|b' → { count, completed, lastAt }
   },
   currentRun: {

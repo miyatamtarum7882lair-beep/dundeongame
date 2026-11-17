@@ -23,7 +23,7 @@ const runUntil = (c, cond, maxSec = 200) => { let s = 0; for (; s < maxSec && !c
 const R = B.adventurer;
 
 // ひと部屋のアリーナ（x 3〜18, y 2〜12。主人公は (6, 7)）に、冒険者と敵を置く
-function setup({ adv = 'npcWarrior', advAt = [12, 7], enemyAt = [13, 7], species = 'kitten', visible = true } = {}) {
+function setup({ adv = 'npcWarrior', advAt = [12, 7], enemyAt = [13, 7], species = 'kissDevil', visible = true } = {}) {
   const save = createDefaultSave();
   Object.assign(save.currentRun.hero, { level: 1000, mp: 800, maxMp: 800 });
   const exp = new Exploration(B, save);
@@ -44,18 +44,6 @@ const withRandom = (v, fn) => {
   Math.random = () => v;
   try { return fn(); } finally { Math.random = r; }
 };
-
-// データ：男 9 人・女の子 3 人。女の子は堕ちると、同じ ID の敵になる（ふだんは出てこない）
-{
-  assert.equal(ADVENTURERS.filter((a) => a.sex === 'man').length, 9);
-  const girls = ADVENTURERS.filter((a) => a.sex === 'girl');
-  assert.equal(girls.length, 3);
-  for (const g of girls) {
-    const def = ENEMIES_BY_ID[g.fallenId];
-    assert.ok(def?.npcOnly, `${g.id}: 堕ちた姿の敵がいる`);
-    assert.ok(!B.dungeon.enemySpecies.includes(g.fallenId), `${g.id}: ふだんは出てこない`);
-  }
-}
 
 // 隣の冒険者を捕まえる（主人公より近い）。捕まえたら、リアルタイムで吸う
 {
@@ -107,7 +95,7 @@ const withRandom = (v, fn) => {
   const t = setup({ enemyAt: [13, 7] });
   withRandom(0, () => t.exp.huntAdventurer(t.e, false));
   t.c.bound = { binders: [], escapeProgress: 0, requiredClicks: 10 };
-  assert.equal(t.c.addBoundBinder(t.e, ENEMIES_BY_ID.kitten.bindSkills[0]), false, '主人公の拘束に加わらない');
+  assert.equal(t.c.addBoundBinder(t.e, ENEMIES_BY_ID.kissDevil.bindSkills[0]), false, '主人公の拘束に加わらない');
   assert.ok(t.exp.huntAdventurer(t.e, true), '拘束中の敵の番でも、吸い続ける');
   const v = t.a.adv.vigor;
   t.c.adventurerUpdate(2);
@@ -176,22 +164,6 @@ const withRandom = (v, fn) => {
   for (let i = 0; i < R.downTurns; i++) t.exp.adventurersAct();
   assert.ok(!t.exp.units.includes(t.a), '去った');
   assert.ok(t.logs.some((l) => l.kind === 'advGone'));
-}
-
-// 女の子の冒険者：吸い尽くされると、堕ちて敵になる（吸った子のレベル＋fallLevelAdd）
-{
-  const t = setup({ adv: 'pinkCat' });
-  withRandom(0, () => t.exp.huntAdventurer(t.e, false));
-  runUntil(t.c, () => t.a.adv.down > 0);
-  const { tx, ty } = t.a;
-  const lv = t.e.level;
-  for (let i = 0; i < R.downTurns; i++) t.exp.adventurersAct();
-  const fallen = t.exp.units.find((u) => u.kind === 'enemy' && u.speciesId === 'pinkCat');
-  assert.ok(fallen, '敵として現れた');
-  assert.deepEqual([fallen.tx, fallen.ty], [tx, ty], '倒れていた場所に');
-  assert.equal(fallen.level, lv + R.fallLevelAdd);
-  assert.ok(t.logs.some((l) => l.kind === 'advFallen'));
-  assert.ok(t.logs.some((l) => l.kind === 'advAbility'), '特別な能力を得た');
 }
 
 // 冒険者は女の子に無力：殴ってもかすり傷で、倒せない（HP は 1 残る）
@@ -287,70 +259,6 @@ const withRandom = (v, fn) => {
   assert.ok(max <= 3 && max >= 2, `最大 3 人（${max}）`);
 }
 
-// 堕ちた女の子の固有の技：技・名前・演出・台詞・蓄積デバフ・状態・最上位技がそろっている
-{
-  for (const id of ['angelSister', 'indigoIdol', 'pinkCat']) {
-    const def = ENEMIES_BY_ID[id];
-    assert.ok(!def.kitFrom, `${id}: 借り物の技ではない`);
-    for (const sk of [def.normalSkill, ...def.bindSkills, ...def.skills, def.advancedSkill]) {
-      assert.ok(SKILL_DEFS[sk] && B.skills[sk] && SKILL_STAGES[sk] && DEFEAT_SKILLS[sk]?.name, `${id}: 技 ${sk}`);
-    }
-    const d = ENEMY_DIALOGUE[id];
-    assert.ok(d?.choice?.skillId === def.choiceSkill && d.speech && d.lines.bind && d.lines.defeat, `${id}: 台詞`);
-    const cond = Object.values(CONDITIONS).find((c) => c.source === id);
-    assert.ok(cond && STATUSES[cond.onsetStatus], `${id}: 蓄積デバフと状態`);
-    assert.equal(ULTIMATE_BY_RACE[id]?.raceId, id, `${id}: 自分の最上位技`);
-    assert.ok(def.fallenAbility, `${id}: 特別な能力`);
-  }
-}
-
-// 元・冒険者：冒険者をまっさきに狙い、速く吸う
-{
-  const t = setup({ species: 'angelSister', advAt: [12, 7], enemyAt: [13, 7] });
-  withRandom(0.99, () => assert.equal(t.c.adventurerTargetOf(t.e), t.a, '確率にかかわらず狙う'));
-  withRandom(0, () => t.exp.huntAdventurer(t.e, false));
-  t.a.adv.drainSec = 50;
-  const sec = runUntil(t.c, () => t.a.adv.down > 0);
-  assert.ok(sec <= Math.ceil(50 / R.fallenMul) + 1, `速く吸う（${sec} 秒）`);
-}
-
-// 堕天の祝福：数ターンごとに、まわりの女の子の傷を癒やす
-{
-  const t = setup({ species: 'angelSister', advAt: [16, 11], enemyAt: [10, 7] });
-  const other = t.exp.spawnEnemy('kitten', 11, 7, 10);
-  other.hp = Math.round(other.maxHp / 2);
-  const hp = other.hp;
-  for (let i = 1; i < B.fallenAbility.blessing.everyTurns; i++) t.c.fallenAbilityTurn(t.e);
-  assert.equal(other.hp, hp, 'まだ癒やさない（頻度は少なめ）');
-  t.c.fallenAbilityTurn(t.e);
-  assert.ok(other.hp > hp, '癒やした');
-}
-
-// ファンサービス：男の冒険者は見とれて寄っていく（逃げない）。見つめると、すぐ目が離せなくなる
-{
-  const t = setup({ adv: 'npcScholar', species: 'indigoIdol', advAt: [12, 7], enemyAt: [15, 7] });
-  const d0 = chebyshev(t.a.tx, t.a.ty, t.e.tx, t.e.ty);
-  withRandom(0.99, () => t.exp.adventurersAct());
-  assert.ok(chebyshev(t.a.tx, t.a.ty, t.e.tx, t.e.ty) < d0, '寄っていく');
-  assert.ok(t.logs.some((l) => l.kind === 'advFan'));
-  const G = B.gaze;
-  t.c.gaze.update(G.startSec * B.fallenAbility.fanService.gazeStartMul + 0.01, t.e);
-  assert.ok(t.c.gaze.locked, 'すぐ目が離せなくなる');
-  const u = setup({ adv: 'npcScholar', species: 'kitten', enemyAt: [15, 7] });
-  u.c.gaze.update(G.startSec * B.fallenAbility.fanService.gazeStartMul + 0.01, u.e);
-  assert.ok(!u.c.gaze.locked, 'ふつうの子では、まだ');
-}
-
-// 狩猟本能：獲物が離れていれば、1 ターンに 2 歩
-{
-  const t = setup({ species: 'pinkCat', advAt: [16, 7], enemyAt: [11, 7] });
-  withRandom(0, () => t.exp.huntAdventurer(t.e, false));
-  assert.equal(t.e.tx, 13, '2 歩近づいた');
-  const u = setup({ species: 'kitten', advAt: [16, 7], enemyAt: [11, 7] });
-  withRandom(0, () => u.exp.huntAdventurer(u.e, false));
-  assert.equal(u.e.tx, 12, 'ふつうの子は 1 歩');
-}
-
 // レベルは 100〜999
 {
   for (let i = 0; i < 30; i++) {
@@ -377,7 +285,7 @@ const withRandom = (v, fn) => {
 {
   const t = setup({ advAt: [12, 7], enemyAt: [13, 7] });
   withRandom(0, () => t.exp.huntAdventurer(t.e, false));
-  const other = t.exp.spawnEnemy('mikuGirl', 9, 7, 10);
+  const other = t.exp.spawnEnemy('thiefChan', 9, 7, 10);
   assert.equal(t.c.mockRubPartner(other, true), null, '吸っている子は呼ばれない');
   assert.deepEqual([t.e.tx, t.e.ty], [13, 7], '動かされない');
   // 何かの拍子にこすり合わせになっても、冒険者は放される（吸い続けたまま動かない、を起こさない）
@@ -392,7 +300,7 @@ const withRandom = (v, fn) => {
 {
   const t = setup({ enemyAt: null });
   t.exp.arena = null;   // 回想の模擬戦（アリーナ）では来ない
-  const crowd = [t.exp.spawnEnemy('kitten', 15, 4, 10), t.exp.spawnEnemy('mikuGirl', 15, 10, 10)];
+  const crowd = [t.exp.spawnEnemy('kissDevil', 15, 4, 10), t.exp.spawnEnemy('thiefChan', 15, 10, 10)];
   const out = withRandom(0, () => t.exp.adventurersWithCrowd(crowd));
   assert.ok(out.length >= 1, '冒険者も来た');
   for (const a of out) assert.ok(crowd.some((e) => chebyshev(e.tx, e.ty, a.tx, a.ty) <= 3), '敵のそば');
@@ -443,7 +351,7 @@ const withRandom = (v, fn) => {
 
 // 吸い尽くすと、その冒険者に応じた能力を得る
 {
-  const cases = { npcWarrior: 'vigorous', npcThief: 'evasive', npcTank: 'ironWall', npcArcher: 'longReach', npcScholar: 'scholar', npcNoble: 'noble', npcCleric: 'blessing', npcMartialArtist: 'hunter', npcPerformer: 'fanService', pinkCat: 'hunter' };
+  const cases = { npcWarrior: 'vigorous', npcThief: 'evasive', npcTank: 'ironWall', npcArcher: 'longReach', npcScholar: 'scholar', npcNoble: 'noble', npcCleric: 'blessing', npcMartialArtist: 'hunter', npcPerformer: 'fanService' };
   for (const [adv, ab] of Object.entries(cases)) {
     const t = setup({ adv });
     withRandom(0, () => t.exp.huntAdventurer(t.e, false));
@@ -452,7 +360,7 @@ const withRandom = (v, fn) => {
     assert.ok(t.e.absorbed?.includes(ab), `${adv}: ${ab}`);
     assert.ok(t.logs.some((l) => l.kind === 'advAbsorb'), `${adv}: ログ`);
     if (ab === 'vigorous') assert.ok(toughMulOf(t.c, t.e) <= B.fallenAbility.vigorous.damageMul + 1e-9, '戦士の体力：硬い（HP が増える）');
-    if (ab === 'scholar') assert.ok(t.e.advancedSkillUnlocked, '上位技を覚えた');
+    if (ab === 'scholar' && t.e.advancedSkill) assert.ok(t.e.advancedSkillUnlocked, '上位技を覚えた');   // 仮の子は上位技を持たない
     if (ab === 'noble') assert.ok(t.e.level >= Math.floor(lv0 * 1.2), '高貴な血');
   }
 }
@@ -510,16 +418,16 @@ const withRandom = (v, fn) => {
   const t = setup({ adv: 'npcTank', advAt: [12, 7], enemyAt: [13, 7] });
   withRandom(0, () => t.exp.huntAdventurer(t.e, false));
   t.a.adv.drainSec = 500;
-  const hunter = t.exp.spawnEnemy('mikuGirl', 16, 10, 10);
+  const hunter = t.exp.spawnEnemy('thiefChan', 16, 10, 10);
   hunter.npcTarget = t.a;
-  const other = t.exp.spawnEnemy('pinkFox', 8, 3, 10);
+  const other = t.exp.spawnEnemy('thiefChan', 8, 3, 10);
   for (let i = 0; i < 20 && !hunter.npcHold; i++) t.c.adventurerUpdate(R.swarmStepSec);
   assert.equal(hunter.npcHold, t.a, '狙っていた子は、ターンを待たずに群がった');
   assert.equal(t.a.adv.binders.length, 2);
   assert.deepEqual([other.tx, other.ty], [8, 3], '狙っていない子は来ない');
   assert.ok(!other.npcHold);
   // 群がれるのは maxBinders まで
-  const more = [t.exp.spawnEnemy('kitten', 10, 9, 10), t.exp.spawnEnemy('blackRibbon', 14, 4, 10)];
+  const more = [t.exp.spawnEnemy('kissDevil', 10, 9, 10), t.exp.spawnEnemy('thiefChan', 14, 4, 10)];
   for (const m of more) m.npcTarget = t.a;
   for (let i = 0; i < 30; i++) t.c.adventurerUpdate(R.swarmStepSec);
   assert.equal(t.a.adv.binders.length, R.maxBinders, `${R.maxBinders} 人まで`);

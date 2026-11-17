@@ -2,12 +2,9 @@
 // デバッグ用の操作。設定部屋のパネルは、DEBUG_ACTIONS から自動で作る。
 import { clamp } from './util.js';
 import { ENEMIES, ENEMIES_BY_ID } from '../data/enemies.js';
-import { RACE_ABILITIES, isAbilityAvailable } from '../data/raceAbilities.js';
 import { ensureCodexEntry } from '../battle/learning.js';
-import { totalAbilityLevel, maxLevelOf } from '../battle/raceGrowth.js';
 
 const sign = (n) => (n >= 0 ? `+${n}` : String(n));
-const LEARNABLE = ['blowKiss', 'pinkBreath', 'sexyPose'];
 
 function unlockEntry(persistent, def) {
   const entry = ensureCodexEntry(persistent, def.id);
@@ -129,34 +126,6 @@ export const DEBUG_ACTIONS = [
     }
   },
   {
-    id: 'abilityLevel', group: 'race', needsRace: true, label: 'この敵の永続能力を全て±Lv',
-    input: { label: 'Lv', def: () => 1, min: -10, max: 10 },
-    run(save, B, { value, raceId }) {
-      const def = ENEMIES_BY_ID[raceId];
-      const p = save.persistent;
-      const byRace = (p.raceAbilities[raceId] ??= {});
-      const cap = B.abilities.totalCapPerRace;
-      let total = totalAbilityLevel(p, raceId);
-      for (const ability of RACE_ABILITIES) {
-        if (!isAbilityAvailable(ability, def)) continue;
-        const state = (byRace[ability.id] ??= { level: 0, progress: 0 });
-        let next = clamp(state.level + value, 0, maxLevelOf(ability, B));
-        if (next > state.level) next = Math.min(next, state.level + Math.max(0, cap - total));   // 合計上限
-        total += next - state.level;
-        state.level = next;
-        state.progress = 0;
-      }
-      return `${def.name} の永続能力を全て ${sign(value)}（合計Lv ${totalAbilityLevel(p, raceId)} / ${cap}）`;
-    }
-  },
-  {
-    id: 'resetAbilities', group: 'race', needsRace: true, label: 'この敵の永続能力をリセット',
-    run(save, B, { raceId }) {
-      delete save.persistent.raceAbilities[raceId];
-      return `${ENEMIES_BY_ID[raceId].name} の永続能力をリセットした`;
-    }
-  },
-  {
     id: 'setLoseHabit', group: 'race', needsRace: true, label: 'この敵への負け癖の段数',
     input: { label: '段', def: () => 3, min: 0, max: 99 },
     run(save, B, { value, raceId }) {
@@ -179,14 +148,6 @@ export const DEBUG_ACTIONS = [
       d.allyTarget.priest = Math.min(value, H.allyTargetMax);
       d.levelLeakHabit = { stage: Math.min(value, H.levelLeakMax), count: Math.min(value, H.levelLeakMax) * H.levelLeakPerStage };
       return `癖を ${value} 段にした（上限の範囲内）`;
-    }
-  },
-  {
-    id: 'learnAllSkills', group: 'race', needsRace: true, label: 'この敵に習得技を全部覚えさせる',
-    run(save, B, { raceId }) {
-      const def = ENEMIES_BY_ID[raceId];
-      save.persistent.learnedSkills[raceId] = LEARNABLE.filter((id) => !def.skills.includes(id));
-      return `${def.name} に習得技を覚えさせた（${save.persistent.learnedSkills[raceId].length}個）`;
     }
   },
   {

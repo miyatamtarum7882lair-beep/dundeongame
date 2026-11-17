@@ -6,10 +6,9 @@
 //   sync           合わせ技：同じ性質の子と二人で、主人公の隣に並ぶと強い
 //   技で使う仕掛け（予告・地形・押し出し・暗闇・絶頂の宣言）は、技の setup に書く（data/skills*.js）
 //     例 setup: { kind: 'strike', pattern: 'timed', area: { shape: 'blast', r: 1 }, mpRate: 0.2, attr: 'mouth', label: '…', awake: { mpRate: 0.3 } }
-//   割り当ては data/skillsSignature.js の SIG_TRAITS
-import { SIG_TRAITS } from './skillsSignature.js';
+//   割り当て（子ごとの看板の攻め）は、作り直し（docs/rework-plan.md）で外した。新しい子の分をここに足す
 
-export const SIGNATURE_TRAITS = { ...SIG_TRAITS };
+export const SIGNATURE_TRAITS = {};
 
 /** その種族の常時の性質（無ければ空） */
 export function signatureTraitsOf(speciesId) {

@@ -16,14 +16,11 @@ export function resetEnemyData(persistent, { withHero = false, withCodex = false
   if (everything) { withHero = true; withCodex = true; }
   const p = persistent;
   const done = [];
-  p.raceAbilities = structuredClone(saveSchema.persistent.raceAbilities);
   p.enemyLevels = {};
-  p.learnedSkills = {};
   p.skillEvolution = {};
   p.learning = { markScore: {}, lastDefeatSkill: {} };
   p.enemyMemory = {};
   p.drainedBy = {};
-  p.enemyPerks = {};
   p.edgeMastery = {};
   p.pairBonds = {};
   p.tributes = {};
@@ -42,6 +39,7 @@ export function resetEnemyData(persistent, { withHero = false, withCodex = false
   }
   if (everything) {
     p.awakened = {};
+    p.skillTrees = {};   // スキルツリー（チャームポイント・見た目は残す）
     p.feats = {};
     p.events = {};
     p.spawnSeen = {};

@@ -4,9 +4,7 @@ import { drainTakenMul } from './heroBonus.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_DEFS } from '../data/skills.js';
-import { drainAbilityId } from '../data/raceAbilities.js';
 import { recordSkillSeen } from './learning.js';
-import { addAbilityProgress, getAbilityLevel } from './raceGrowth.js';
 import { getSoftness, bindersSoftness, softRhythm } from './softness.js';
 import { windupLineFor, sceneLineFor } from '../data/enemyDialogue.js';
 import { CONDITIONS, STAGE5_NAMES } from '../data/conditioning.js';
@@ -14,7 +12,6 @@ import { isEvolved } from './skillEvolution.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { conditionOfRace } from './economy.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
-import { perkMul, growPerk, PERKS } from './enemyPerks.js';
 import { softCrit } from './softness.js';
 import { bindPatternFor, BIND_PATTERNS } from '../data/bindPatterns.js';
 import { SAME_ATTR_TIERS, sameAttrTierName } from '../data/charmTiers.js';
@@ -99,13 +96,12 @@ export const bindPulseMethods = {
     const attr = def.attr ?? b.attr;
     const soft = bindersSoftness([{ raceId: u.speciesId, attr: b.attr }], B, p);
     const zero = (n.range ?? 1) > 1;   // 遠距離の技を、抱きついたままゼロ距離で
-    const k = (zero ? S.zeroRangeMul : 1) * lvMul(u.level, B) * soft.drainMul * this.bindEscalation(bound) * (bound.choiceDrainMul ?? 1)
-      * perkMul(p, u.speciesId, 'sweetSuction') * this.buffs.mult('drainTaken') * this.conditions.mult('drainTaken');
-    const mp = Math.min(hs.mp, Math.round(B.battle.mpDrainBase * (n.mpRate ?? 0) * S.mpMul * k * perkMul(p, u.speciesId, 'manaHunger')));
+    const k = (zero ? S.zeroRangeMul : 1) * lvMul(u.level, B) * soft.drainMul * this.bindEscalation(bound) * (bound.choiceDrainMul ?? 1) * this.buffs.mult('drainTaken') * this.conditions.mult('drainTaken');
+    const mp = Math.min(hs.mp, Math.round(B.battle.mpDrainBase * (n.mpRate ?? 0) * S.mpMul * k));
     hs.mp -= mp;
     this.drainSoft = getSoftness(u.speciesId, b.attr, B, p) / 100;
     this.drainAttr = b.attr;
-    const res = this.drainHeroExp((n.expRate || (n.mpRate ?? 0) * 0.5) * S.expMul * k * perkMul(p, u.speciesId, 'expHunger'), { focus: expFocusOf(n) });
+    const res = this.drainHeroExp((n.expRate || (n.mpRate ?? 0) * 0.5) * S.expMul * k, { focus: expFocusOf(n) });
     this.drainSoft = null;
     this.drainAttr = null;
     this.gainDrainExperience(u, mp * B.bound.expShareRate + res.units);
@@ -220,7 +216,6 @@ export const bindPulseMethods = {
       const rate = B.bound.expDrainPerSec * mult * this.buffs.mult('drainTaken') * (bound.choiceDrainMul ?? 1)
         * (P.amountMul ?? 1) * P.everySec / n * this.charmTierDrainMul(b, this.charmTierOf(bound)) * this.wallBindMul()
         * this.bindEscalation(bound)
-        * perkMul(this.p, u.speciesId, 'sweetSuction') * perkMul(this.p, u.speciesId, 'bindEmbrace') * perkMul(this.p, u.speciesId, 'climaxRule') * perkMul(this.p, u.speciesId, 'expHunger')
         * this.selfPress.drainMulFor(u) * weakShareMulFor(this.p, u.speciesId, b.attr, B)
         * lvMul(u.level, B);   // 敵のレベル
       this.drainSoft = P.soft;
@@ -282,35 +277,6 @@ export const bindPulseMethods = {
   },
 
   // 拘束しているチャームポイントの種類（拘束役みんなのチャームポイントを合わせる）と、その強化
-  // 永続能力を覚えた・強くなった：その子の上に大きく出す
-  perkEvents(events, unit) {
-    for (const ev of events) {
-      const d = PERKS[ev.id];
-      if (!d) continue;
-      const name = ENEMIES_BY_ID[ev.raceId]?.name ?? ev.raceId;
-      const isGift = ev.kind === 'perkGift';
-      const isNew = ev.kind === 'perkNew' || isGift;
-      const from = ENEMIES_BY_ID[ev.from]?.name ?? ev.from;
-      this.emit('log', isGift ? 'perkGift' : isNew ? 'perkNew' : 'perkUp', { name, perk: d.name, level: ev.level, from });
-      if (unit && this.exp.units.includes(unit)) {
-        const th = this.theme(unit);
-        const b = this.body(unit);
-        const h = this.head(unit);
-        this.fx({ type: 'callout', x: b.x, y: h.y - 60, text: isGift ? `${from}から「${d.name}」${ev.level}段をもらった` : isNew ? `永続能力「${d.name}」を覚えた` : `「${d.name}」${ev.level}段`, color: '#b85cff', size: isNew ? 22 : 18, life: 2.0, rise: 12 });
-        this.fx({ type: 'ring', x: b.x, y: b.y + 30, r: 56, squash: 0.45, color: '#b85cff', width: 5, alpha: 0.8, life: 0.8 });
-        this.fx({ type: 'burst', x: b.x, y: h.y, shapes: ['star', 'heart'], colors: ['#b85cff', th.main, '#ffffff'], count: isNew ? 22 : 10, speed: [60, 180], size: [5, 9], life: 1.0, gravity: -50, glow: true });
-      }
-      this.emit('se', { id: isNew ? 'skillEvolve' : 'enemyGrow', gain: isNew ? 1 : 0.7 });
-    }
-    if (events.length) this.emit('persist');
-  },
-
-  // きっかけ（絶頂・ゲームオーバー・絆・誘い・おかわり）で、その子の永続能力が1つ強くなる
-  growPerkOf(unit) {
-    if (!unit) return;
-    this.perkEvents(growPerk(this.p, unit.speciesId, charmAttrsOf(unit.speciesId), this.B), unit);
-  },
-
   // 拘束が長引くほど、吸われる量が増えていく（拘束の経過秒数から）
   bindEscalation(bound = this.bound) {
     if (!bound) return 1;
@@ -460,7 +426,6 @@ export const bindPulseMethods = {
     const softness = bindersSoftness([{ raceId: b.unit.speciesId, attr: b.attr }], B, this.p);
     const maids = bound.binders.filter((x) => ENEMIES_BY_ID[x.unit.speciesId]?.maid).length;
     const u = b.unit;
-    const ability = getAbilityLevel(this.p, u.speciesId, drainAbilityId(b.attr));
     const lose = this.p.debuffs.loseHabit.byRace[u.speciesId] ?? 0;
     const evolved = isEvolved(this.p, u.speciesId, b.skillId) ? B.skillEvolution.powerMul : 1;
     const cond = this.conditions.boost(u.speciesId, 'drain');
@@ -474,7 +439,7 @@ export const bindPulseMethods = {
       * bindDrainMulFor(this, b, bound)   // 丁寧な収奪・重圧
       * (maids >= 2 && ENEMIES_BY_ID[u.speciesId]?.maid ? B.memory.maidChorusMul : 1);   // メイドの合唱
     const press = this.selfPress.drainMulFor(u) * weakShareMulFor(this.p, u.speciesId, b.attr, B);   // 自分から押し付けている・教え合った弱点
-    const drainMul = (1 + B.battle.drainPerLevel * ability) * (1 + lose * B.habit.loseMpPerStage) * evolved * cond * formation * bond * press;
+    const drainMul = (1 + lose * B.habit.loseMpPerStage) * evolved * cond * formation * bond * press;
     const resistance = this.eco.resistanceOf(b.attr);
     const resMul = 1 + Math.max(0, -resistance) / 100;
     // 何人がかりかの倍率は、全体で吸う量にかかる（1人あたりは人数で割る）
@@ -487,21 +452,20 @@ export const bindPulseMethods = {
     const choiceMul = bound.choiceDrainMul ?? 1;
     const cti = this.charmTierOf(bound);
     const ct = cti.tier && cti.attr === b.attr ? cti.tier : null;   // 同じ部位を重ねて責めている子だけ
-    const perkK = perkMul(this.p, u.speciesId, 'sweetSuction') * perkMul(this.p, u.speciesId, 'bindEmbrace')
-      * perkMul(this.p, u.speciesId, n >= 2 ? 'crowdFever' : 'monopoly');
     const surgeK = b.surgeSec > 0 ? B.boundSpecial.bindSurgeDrainMul : 1;   // 拘束技を重ねられている
-    const k = mul * scale * choiceMul * (P.amountMul ?? 1) * this.charmTierDrainMul(b, cti) * this.bindEscalation(bound) * perkK * lvMul(u.level, B) * surgeK
+    const k = mul * scale * choiceMul * (P.amountMul ?? 1) * this.charmTierDrainMul(b, cti) * this.bindEscalation(bound) * lvMul(u.level, B) * surgeK
       * (b.taughtMul ?? 1)   // 先輩に教わった
       * this.wallBindMul()   // 壁際
       * (this.isKamo(u) ? B.kamo.drainMul : 1)   // いいカモから搾り取る
-      * (u.decoyOf != null ? B.gimmick.decoyBindDrain : 1);   // 分身の拘束
-    let amount = Math.min(hs.mp, Math.max(1, Math.round(B.bound.mpPerSec / this.tuning().bindLen * durationSec * k * edge.mp * perkMul(this.p, u.speciesId, 'manaHunger') * drainTakenMul(this.save, B))));   // 技能「吸われにくい体」
+      * (u.decoyOf != null ? B.gimmick.decoyBindDrain : 1)   // 分身の拘束
+      * (this.girlHook('bindMul', u, b, bound) ?? 1);   // 女の子ごとのしくみ（背面ホールドの段 など）
+    let amount = Math.min(hs.mp, Math.max(1, Math.round(B.bound.mpPerSec / this.tuning().bindLen * durationSec * k * edge.mp * drainTakenMul(this.save, B))));   // 技能「吸われにくい体」
     if (edge.floor) amount = Math.max(0, Math.min(amount, hs.mp - 1));   // 寸止め：絶頂させない
     hs.mp -= amount;
     this.eco.wearGear([b]);   // その部位の装備が溶かされていく
     const expMul = (SKILL_DEFS[b.skillId]?.bindExpMul ?? 1) * bindExpMulFor(this, b, bound);
     this.drainSoft = P.soft ?? null;
-    const res = this.drainHeroExp(B.bound.expDrainPerSec * durationSec * k * expMul * edge.exp * perkMul(this.p, u.speciesId, 'expHunger') * this.tasteExpMulOf(u));
+    const res = this.drainHeroExp(B.bound.expDrainPerSec * durationSec * k * expMul * edge.exp * this.tasteExpMulOf(u));
     this.drainSoft = null;
     this.gainDrainExperience(u, amount * B.bound.expShareRate);
     if (!this.bound) return;   // 経験値を吸い尽くされて倒れた（拘束は終わっている）
@@ -520,12 +484,10 @@ export const bindPulseMethods = {
         if (this.p.resistances[a] !== cur) this.emit('log', 'resistDown', { attr: ATTRS[a]?.label ?? a, from: cur, to: this.p.resistances[a] });
       }
     }
-    const abilityId = drainAbilityId(b.attr);
     if (!P.minor) b.pulseCount = (b.pulseCount ?? 0) + 1;
     // 遅いリズムの1回は大きく、速いリズムはときどき（演出と記録が多すぎないように）。追加の小さな吸収は控えめに
     const every = Math.max(1, Math.round(1.2 / P.everySec));
     const major = !P.minor && b.pulseCount % every === 0;
-    if (major && abilityId) this.abilityEvents(addAbilityProgress(this.p, u.speciesId, abilityId, B, { pts: 1, grownThisBattle: this.grown }));
     this.bindPatternFx(b, P, major);
     if (bound.pressing) this.selfPressPulseFx(b);
     if (major) {
@@ -578,7 +540,7 @@ export const bindPulseMethods = {
     this.emit('se', { id: 'backAttack', tx: e.tx, ty: e.ty });
     this.emit('log', 'backAttack', { name: e.name, skill: this.skillLabel(skillId, e) });
     this.handleEvents(this.conditions.addStatus('offBalance', BA.offBalanceTurns), e, null);
-    const crit = Math.random() < BA.flashbackChance * softCrit(e.speciesId, attr, B, this.p).chanceMul * perkMul(this.p, e.speciesId, 'suctionSkin') && this.requestFlashback('strong', e, attr, `back:${skillId}:${this.exp.turnCount}`);
+    const crit = Math.random() < BA.flashbackChance * softCrit(e.speciesId, attr, B, this.p).chanceMul && this.requestFlashback('strong', e, attr, `back:${skillId}:${this.exp.turnCount}`);
     // 体勢を崩したところへ、続けて拘束しにくる
     if (Math.random() < BA.comboBindChance) {
       const bindId = ENEMIES_BY_ID[e.speciesId]?.bindSkills?.find((id) => SKILL_DEFS[id]);

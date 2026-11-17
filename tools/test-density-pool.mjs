@@ -22,12 +22,12 @@ function setup() {
 // 絶頂の間は、絶頂した瞬間の倍率で吸われる（濃さが減っても、倍率は変わらない）。吸われるたびに濃さを使う
 {
   const t = setup();
-  const e = t.exp.spawnEnemy('kitten', t.hero.tx + 1, t.hero.ty, 10);
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 1, t.hero.ty, 10);
   t.c.hs.mp = 1;
   t.c.addDensity(200);
   const d0 = t.c.expDensity();
   const mul0 = t.c.densityExpMul();
-  t.c.startBound(e, 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  t.c.startBound(e, 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
   t.c.hs.mp = 0;
   assert.ok(t.c.climax.tryStart({ bound: true, mp: 0 }), '絶頂した');
   assert.ok(t.c.climaxPool, '溜めができた');
@@ -55,10 +55,10 @@ function setup() {
 // 絶頂を最後まで進めると、最後の 1 秒で、残りの濃さを特大で吸われる
 {
   const t = setup();
-  const e = t.exp.spawnEnemy('kitten', t.hero.tx + 1, t.hero.ty, 10);
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 1, t.hero.ty, 10);
   t.c.hs.mp = 1;
   t.c.addDensity(300);
-  t.c.startBound(e, 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  t.c.startBound(e, 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
   t.c.hs.mp = 0;
   t.c.climax.tryStart({ bound: true, mp: 0 });
   for (let i = 0; i < 400 && t.c.climax.isClimax(); i++) t.c.climax.update(0.1);
@@ -77,13 +77,13 @@ function setup() {
 // 最後のドレインの前に、溜めがある（残りが finalLeadSec になったら溜めて、finalChargeSec のあとに吸う）
 {
   const t = setup();
-  const e = t.exp.spawnEnemy('kitten', t.hero.tx + 1, t.hero.ty, 10);
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 1, t.hero.ty, 10);
   const later = [];
   t.c.handlers.get('later')?.clear?.();
   t.c.on('later', (x) => later.push(x));
   t.c.hs.mp = 1;
   t.c.addDensity(200);
-  t.c.startBound(e, 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  t.c.startBound(e, 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
   t.c.hs.mp = 0;
   t.c.climax.tryStart({ bound: true, mp: 0 });
   t.c.climax.update(B.climax.chargeSec + 0.01);
@@ -121,10 +121,10 @@ function setup() {
 // 最後のドレインは、いつも起きる：何度吸われても濃さの finalReserve は残り、濃さ 0 でも finalMinDensity 分で吸う
 {
   const t = setup();
-  const e = t.exp.spawnEnemy('kitten', t.hero.tx + 1, t.hero.ty, 10);
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 1, t.hero.ty, 10);
   t.c.hs.mp = 1;
   t.c.addDensity(200);
-  t.c.startBound(e, 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  t.c.startBound(e, 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
   t.c.hs.mp = 0;
   assert.ok(t.c.climax.tryStart({ bound: true, mp: 0 }));
   t.c.hs.exp = 10 ** 9;
@@ -134,9 +134,9 @@ function setup() {
 }
 {
   const t = setup();
-  const e = t.exp.spawnEnemy('kitten', t.hero.tx + 1, t.hero.ty, 10);
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 1, t.hero.ty, 10);
   t.c.hs.mp = 1;
-  t.c.startBound(e, 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  t.c.startBound(e, 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
   t.c.hs.mp = 0;
   assert.ok(t.c.climax.tryStart({ bound: true, mp: 0 }));
   assert.equal(t.c.expDensity(), 0, '濃さ 0 のまま絶頂');
@@ -147,12 +147,12 @@ function setup() {
 // 溜めの間、絶頂は止まって待つ（溜めの長さは、絶頂の残りに縛られない）。溜めの間に吸い上げは起きない
 {
   const t = setup();
-  const e = t.exp.spawnEnemy('kitten', t.hero.tx + 1, t.hero.ty, 10);
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 1, t.hero.ty, 10);
   const later = [];
   t.c.handlers.get('later')?.clear?.();
   t.c.on('later', (x) => later.push(x));
   t.c.hs.mp = 1;
-  t.c.startBound(e, 'kittenKissHold', true, { answer: 'resist', drainMul: 1 });
+  t.c.startBound(e, 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
   t.c.hs.mp = 0;
   t.c.climax.tryStart({ bound: true, mp: 0 });
   t.c.climax.update(B.climax.chargeSec + 0.01);

@@ -50,8 +50,12 @@ export const MOTIONS = [
 
   { id: 'charm', label: '誘惑（見とれ）', dir: '正面（下向き）', draw: 4, layout: ['d1', 'd2', 'd3', 'd4'], fps: 6, loop: true, optional: true,
     poses: ['こちらに目線を向ける', '片手で手招きする', '微笑む', '手招きを戻す'] },
-  { id: 'beg', label: '命乞い誘惑', dir: '正面（下向き）', draw: 4, layout: ['d1', 'd2', 'd3', 'd4'], fps: 6, loop: false, optional: true,
-    poses: ['その場にしゃがみ込む', '上目づかいで見上げる', '両手を前で合わせてお願いする', 'にやりと笑う'] },
+  // 作り直し（docs/rework-plan.md 3-4）で 1 コマにした
+  { id: 'beg', label: '命乞い誘惑', dir: '正面（下向き）', draw: 1, layout: ['d1'], fps: 6, loop: false, optional: true,
+    poses: ['その場にしゃがみ込み、両手を胸の前で合わせて上目づかいでお願いする'] },
+  // その子だけの必殺技のポーズ（構え・発動）。ポーズの中身は子ごとに依頼文で決める
+  { id: 'skill_signature', label: '必殺技', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2'], fps: 6, loop: false, optional: true,
+    poses: ['必殺技の構え', '必殺技の発動'] },
 
   { id: 'bound', label: '拘束された姿（主人公）', dir: '正面（下向き）', draw: 1, layout: ['d1'], fps: 6, loop: true, optional: true,
     poses: ['体を縮めて動けず、顔を赤らめてうつむく'] },
@@ -71,18 +75,10 @@ export const CHARACTER_MOTIONS = {
          'bound', 'down'],
   priest: ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit', 'panic', 'trance', 'flee',
            'cast', 'down'],
-  kitten: ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit',
-           'skill_blowKiss', 'skill_pinkBreath', 'skill_sexyPose',
-           'beg', 'bind_down', 'bind_side'],
-  dancer: ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit', 'skill_sexyPose',
-           'beg', 'bind_down', 'bind_side'],
 };
 
-// 冒険者（味方の NPC。data/adventurers.js）。男は捕まって吸われる姿（bound）と、吸い尽くされた姿（down）まで。
-// 女の子は、堕ちると敵になるので、敵の技・拘束の姿も描いてある
+// 冒険者（味方の NPC。data/adventurers.js）。男は捕まって吸われる姿（bound）と、吸い尽くされた姿（down）まで
 const NPC_MAN_MOTIONS = ['idle', 'walk_down', 'walk_up', 'walk_side', 'attack_down', 'attack_side', 'hit', 'trance', 'bound', 'down'];
-const NPC_GIRL_MOTIONS = ['idle', 'walk_down', 'walk_up', 'walk_side', 'attack_down', 'attack_side', 'hit',
-                          'skill_blowKiss', 'skill_pinkBreath', 'skill_sexyPose', 'beg', 'bind_down', 'bind_side'];
 
 // 絵の置き場所が work/<キャラID>/ でないキャラ（work/ からの相対パス）
 export const SPRITE_SOURCES = {
@@ -94,12 +90,14 @@ export const SPRITE_SOURCES = {
   npcPerformer: 'npcMan/06_traveling_performer',
   npcTank: 'npcMan/07_tank',
   npcArcher: 'npcMan/08_archer',
-  npcScholar: 'npcMan/09_scholar',
-  angelSister: 'npcGirl/angel_Sister',
-  indigoIdol: 'npcGirl/indigo_Idol',
-  pinkCat: 'npcGirl/pink_Cat'
+  npcScholar: 'npcMan/09_scholar'
 };
-for (const id of Object.keys(SPRITE_SOURCES)) CHARACTER_MOTIONS[id] = id.startsWith('npc') ? NPC_MAN_MOTIONS : NPC_GIRL_MOTIONS;
+for (const id of Object.keys(SPRITE_SOURCES)) CHARACTER_MOTIONS[id] = NPC_MAN_MOTIONS;
+
+// 作り直しの女の子（docs/rework-plan.md 3-4）。絵は髪型ごとに work/<キャラID>/<髪型ID>/ に置く
+export const GIRL_MOTIONS = ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit', 'attack_down', 'attack_side',
+                             'charm', 'beg', 'down', 'skill_signature'];
+for (const id of ['thiefChan', 'kissDevil', 'peachGal', 'jitoMaid', 'sweetOnee']) CHARACTER_MOTIONS[id] = GIRL_MOTIONS;
 
 export const DEFAULT_MOTIONS = ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit',
                                 'skill_blowKiss', 'skill_pinkBreath', 'skill_sexyPose',

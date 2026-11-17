@@ -12,8 +12,6 @@ import { conditionOfRace } from './economy.js';
 import { unitsLevelDrainMul } from './drainLevel.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
-import { learnAdvanced } from './skillEvolution.js';
-import { grantPerk } from './enemyPerks.js';
 
 export const soloMethods = {
   /** シーンを始められるか（拘束・絶頂・余韻・敗北・ほかのシーンの最中は不可） */
@@ -81,34 +79,10 @@ export const soloMethods = {
       const rec = (p.soloClimax[u.speciesId] ??= { skill: 0, combo: 0, ultimate: 0 });
       rec[s.kind] = (rec[s.kind] ?? 0) + 1;
     }
-    // 果てさせた子は、吸った分とは別に、レベルが上がる（技で果てさせた手応え）
-    this.soloGrowth(s);
     this.emit('soloClimaxEnd', { units: s.units });
     if (s.auto) this.soloEnd();
   },
 
-  /**
-   * 技で果てさせた子の育ち（レベルは上乗せしない）：
-   *   ・永続技能を、果て方ごとに perkGrants 個（まだ持っていない技能を覚える。いっぱいなら段が上がる）
-   *   ・上位技をまだ覚えていなければ、開放する
-   */
-  soloGrowth(s) {
-    const { B } = this;
-    const n = B.solo.perkGrants?.[s.kind] ?? 0;
-    for (const u of s.units) {
-      if (!u?.speciesId) continue;
-      const raceId = u.speciesId;
-      for (let i = 0; i < n; i++) this.perkEvents(grantPerk(this.p, raceId, charmAttrsOf(raceId), B), u);
-      const advanced = ENEMIES_BY_ID[raceId]?.advancedSkill;
-      if (advanced && learnAdvanced(this.p, raceId, advanced)) {
-        for (const x of this.exp.units) if (x.kind === 'enemy' && x.speciesId === raceId) x.advancedSkillUnlocked = true;
-        this.emit('log', 'advancedLearned', { name: u.name, skill: this.skillLabel(advanced) });
-        this.emit('se', { id: 'skillEvolve', tx: u.tx, ty: u.ty });
-        if (this.exp.units.includes(u)) this.celebrateEnemy(u, '上位技 開放');
-      }
-    }
-    this.emit('persist');
-  },
 
   /** シーンを閉じる（画面の「余韻」が終わったところで呼ぶ） */
   soloEnd() {

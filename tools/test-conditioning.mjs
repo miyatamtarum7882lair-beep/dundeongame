@@ -16,16 +16,16 @@ const kinds = (events) => events.map((e) => e.kind);
 {
   const save = createDefaultSave();
   const hc = new HeroConditions(B, () => save);
-  assert.deepEqual(kinds(hc.gain('pinkDrunk', 2)), ['condGain']);
-  assert.ok(kinds(hc.gain('pinkDrunk', 1)).includes('condWarn'));
-  const onset = hc.gain('pinkDrunk', 2, { floorKey: 'a' });
+  assert.deepEqual(kinds(hc.gain('kissLinger', 2)), ['condGain']);
+  assert.ok(kinds(hc.gain('kissLinger', 1)).includes('condWarn'));
+  const onset = hc.gain('kissLinger', 2, { floorKey: 'a' });
   assert.ok(kinds(onset).includes('condOnset'));
   assert.ok(onset.some((e) => e.kind === 'statusAdd' && e.id === 'charmed' && e.stun === 1));
-  assert.ok(kinds(hc.gain('pinkDrunk', 2)).includes('condDanger'));
-  assert.ok(kinds(hc.gain('pinkDrunk', 5)).includes('condMax'));
-  assert.equal(hc.value('pinkDrunk'), C.max);
+  assert.ok(kinds(hc.gain('kissLinger', 2)).includes('condDanger'));
+  assert.ok(kinds(hc.gain('kissLinger', 5)).includes('condMax'));
+  assert.equal(hc.value('kissLinger'), C.max);
   // 魅了が切れたら、少しの間は再発しない
-  for (let i = 0; i < 2; i++) hc.tickTurn(new Set(['blackRibbon']));
+  for (let i = 0; i < 2; i++) hc.tickTurn(new Set(['thiefChan']));
   assert.equal(hc.has('charmed'), false);
   assert.deepEqual(hc.addStatus('charmed', 1), []);
 }
@@ -36,32 +36,34 @@ const kinds = (events) => events.map((e) => e.kind);
   const hc = new HeroConditions(B, () => save);
   const keys = ['f1', 'f1', ...Array.from({ length: C.permanentOnsets - 2 }, (_, i) => 'f' + (i + 2))];
   for (const key of keys) {
-    hc.gain('temptHabit', C.onsetAt, { floorKey: key });
-    save.currentRun.heroStatus.gauges.temptHabit = 0;
+    hc.gain('thiefCarefree', C.onsetAt, { floorKey: key });
+    save.currentRun.heroStatus.gauges.thiefCarefree = 0;
   }
-  assert.equal(hc.stage('temptHabit'), 0, '同じ階の発症は1回として数える');
-  const ev = hc.gain('temptHabit', C.onsetAt, { floorKey: 'last' });
+  assert.equal(hc.stage('thiefCarefree'), 0, '同じ階の発症は1回として数える');
+  const ev = hc.gain('thiefCarefree', C.onsetAt, { floorKey: 'last' });
   assert.ok(ev.some((e) => e.kind === 'condPermanent' && e.stage === 1));
-  assert.equal(hc.stage('temptHabit'), 1);
-  for (let i = 0; i < C.recoveryNeed[0] - 1; i++) hc.recordResist('temptHabit');
-  assert.ok(kinds(hc.recordResist('temptHabit')).includes('condRecover'));
-  assert.equal(hc.stage('temptHabit'), 0);
+  assert.equal(hc.stage('thiefCarefree'), 1);
+  for (let i = 0; i < C.recoveryNeed[0] - 1; i++) hc.recordResist('thiefCarefree');
+  assert.ok(kinds(hc.recordResist('thiefCarefree')).includes('condRecover'));
+  assert.equal(hc.stage('thiefCarefree'), 0);
 }
 
 // 階をまたぐと一時状態は消え、ゲージも戻る（通常デバフのリセット）。近くに発生源がいないと減っていく
 {
   const save = createDefaultSave();
   const hc = new HeroConditions(B, () => save);
-  hc.gain('hipPressure', 6);
-  assert.ok(hc.has('offBalance'));
-  assert.ok(hc.backBind('hip'));
+  hc.gain('thiefCarefree', 6);
+  assert.ok(hc.has('careless'));
+  hc.addStatus('offBalance', 2);
+  assert.ok(hc.backBind('hip'), '体勢崩しの間は、尻の拘束が背面になる');
   assert.equal(hc.backBind('mouth'), false);
   hc.onFloorStart();
+  assert.equal(hc.has('careless'), false);
   assert.equal(hc.has('offBalance'), false);
-  assert.equal(hc.value('hipPressure'), 0, '次の階では、ゲージがリセットされる');
-  hc.gain('hipPressure', 3);
+  assert.equal(hc.value('thiefCarefree'), 0, '次の階では、ゲージがリセットされる');
+  hc.gain('thiefCarefree', 3);
   for (let i = 0; i < C.decayEveryTurns; i++) hc.tickTurn(new Set());
-  assert.equal(hc.value('hipPressure'), 2);
+  assert.equal(hc.value('thiefCarefree'), 2);
 }
 
 // 台本の検査：存在する演出・SE・状態だけを参照している

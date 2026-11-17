@@ -11,7 +11,7 @@ import { CONDITIONS, STATUSES, PERMANENT_STAGE_NAMES, STAGE5_NAMES, STAGE5_EFFEC
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { themeOf } from '../data/enemyThemes.js';
 import { collectDebuffs } from './debuffPanel.js';
-import { isEvolved, hasLearned, evoState } from '../battle/skillEvolution.js';
+import { isEvolved, evoState } from '../battle/skillEvolution.js';
 import { getMarkScore, markTier, MARK_TIER_NAMES } from '../battle/learning.js';
 import { DEBUG_ACTIONS } from '../core/debugTools.js';
 import { uniteNameOf, rubAttrsOf } from '../battle/pairBond.js';
@@ -19,13 +19,13 @@ import { BASE_UPGRADES, upgradeDesc } from '../data/shopCatalog.js';
 import { ensureEconomy } from '../battle/economy.js';
 import { memoryLines } from '../battle/enemyMemory.js';
 import { buildInventoryDebug } from './inventoryDebug.js';
-import { PERKS, perkText } from '../battle/enemyPerks.js';
 import { buildSoftnessList, softHearts } from '../battle/softness.js';
 import { softHeartsEl } from './softHearts.js';
+import { treeView } from '../battle/skillTree.js';
+import { buildTreeCard } from './treeCard.js';
 import { FALL_BLESSINGS, FALL_EXCHANGE, exchangeText, doExchange, fallLevel, fallRpMul, fallCosts } from '../data/fallBlessings.js';
 import { CORRUPTION, corruptionState, bestFallLevel } from '../data/corruption.js';
 import { PINK, el, button, card, rowGrid, fitPanel, uiScaleOf, UI_SCALES, UI_SCALE_NAMES } from './uiKit.js';
-import { raceLevelOf, RACE_LEVEL_MAX, raceDrainMul, perkMaxLevel, raceSlotCount } from '../battle/enemyPerks.js';
 
 
 
@@ -225,7 +225,7 @@ export function openGameMenu(o) {
     row('出会った回数', `${entry.encounters ?? 0} 回`);
     row('倒した回数', `${entry.kills ?? 0} 回`);
     row('負けた回数', `${entry.defeats ?? 0} 回`, PINK);
-    row('種族のレベル上昇', `+${p.enemyLevels?.[id] ?? 0}`, '#ffd27a');
+    row('この冒険で上がったレベル', `+${p.enemyLevels?.[id] ?? 0}`, '#ffd27a');
     {
       const drained = p.drainedBy ?? {};
       const n = Math.round(drained[id] ?? 0);
@@ -256,7 +256,6 @@ export function openGameMenu(o) {
       const seen = showAll || (entry.seenSkills ?? []).includes(sid) || kind === '通常';
       const evo = p.skillEvolution?.[id]?.[sid];
       const evolved = isEvolved(p, id, sid);
-      const learned = kind === '上位' && hasLearned(p, id, sid);
       const lost = entry.defeatsBySkill?.[sid] ?? 0;
       table.append(el('span', kind, { color: '#bba' }));
       // 技名は、まだ受けていない・進化していない技も表示する（進化すると「・改」）
@@ -265,13 +264,13 @@ export function openGameMenu(o) {
       const attr = SKILL_DEFS[sid]?.attr;
       table.append(el('span', attr ? ATTRS[attr]?.label ?? '' : '', { color: attr ? ATTRS[attr]?.color : '#fff' }));
       const status = [];
-      if (kind === '上位') status.push(learned ? '習得済み' : '未習得');
+      if (kind === '上位') status.push('拘束で果てさせると、この冒険のあいだひらく');
       if (!seen) status.push('まだ受けていない');
       if (evolved) status.push('進化済み');
       else if (kind !== '上位' && SKILL_DEFS[sid]?.evolve) status.push('未進化');
       if (lost) status.push(`この技で ${lost} 回負けた`);
       table.append(el('span', status.join('・'), { color: lost ? PINK : '#cbbbd0', fontSize: '12px' }));
-      const cond = el('div', '', { gridColumn: '2 / -1', fontSize: '12px', color: evolved || learned ? '#ffb9dc' : '#9fe3ff', marginBottom: '6px', lineHeight: '1.5' });
+      const cond = el('div', '', { gridColumn: '2 / -1', fontSize: '12px', color: evolved ? '#ffb9dc' : '#9fe3ff', marginBottom: '6px', lineHeight: '1.5' });
       for (const line of evolveConditionLines(p, B, id, sid, kind)) cond.append(el('div', `└ ${line}`));
       if (evolved) cond.append(el('div', `└ 進化後：「${skillName(sid)}・改」（吸う量 ×${B.skillEvolution.powerMul}）`, { color: PINK }));
       table.append(cond);
@@ -279,27 +278,18 @@ export function openGameMenu(o) {
     skills.append(table);
     detail.append(skills);
 
-    // 永続能力（ゲームをまたいで残る）と、チャームポイントの柔らかさ
-    const perkCard = card('永続能力と柔らかさ');
-    const pst = p.enemyPerks?.[id] ?? { lifetimeLevels: 0, slots: [] };
-    const EP = B.enemyPerks;
-    const rl = raceLevelOf(p, id);
-    perkCard.append(el('div', `種族レベル ${rl} / ${RACE_LEVEL_MAX}`, { fontSize: '16px', fontWeight: 'bold', color: '#ffd36b' }));
-    perkCard.append(el('div', `吸う力 ×${raceDrainMul(rl, B).toFixed(2)}（MP・経験値）　能力の段の上限 ${perkMaxLevel(rl, B)}段`, { fontSize: '12px', color: '#ffe7a8' }));
-    perkCard.append(el('div', `枠 ${pst.slots.length} / ${raceSlotCount(rl, B)}（種族レベル ${EP.levelsPerSlot} ごとに 1 枠・${(B.raceLevel.extraSlotsAt ?? []).join('・')} でさらに 1 枠）　最上位技：${rl >= B.raceLevel.ultimateAt ? 'ひらいている' : `種族Lv${B.raceLevel.ultimateAt} でひらく`}`, { fontSize: '12px', color: '#cbbbd0', marginBottom: '4px' }));
-    if (!pst.slots.length) perkCard.append(el('div', 'まだ何も覚えていない', { fontSize: '13px', color: '#887' }));
-    for (const sl of pst.slots) {
-      perkCard.append(el('div', `★ ${PERKS[sl.id]?.name ?? sl.id} ${sl.level}段：${perkText(sl.id, sl.level)}`, { fontSize: '13px', color: '#d7b5ff', margin: '2px 0' }));
-    }
-    for (const sl of pst.bonusSlots ?? []) {
-      perkCard.append(el('div', `☆ ${PERKS[sl.id]?.name ?? sl.id} ${sl.level}段：${perkText(sl.id, sl.level)}（追加枠・${ENEMIES_BY_ID[sl.from]?.name ?? sl.from}から）`, { fontSize: '13px', color: '#ffb5e6', margin: '2px 0' }));
-    }
+    // チャームポイントの柔らかさ
+    const perkCard = card('柔らかさ');
     for (const sv of buildSoftnessList(id, B, p)) {
       const sr = el('div', `${sv.label}の柔らかさ ${sv.value}（${sv.tierName}）`, { fontSize: '13px', color: ATTRS[sv.attr]?.color ?? '#fff', margin: '2px 0' });
       sr.prepend(softHeartsEl(softHearts(sv.value, B), sv.tier === 'melting'));
       perkCard.append(sr);
     }
     detail.append(perkCard);
+
+    // スキルツリー（ゲームをまたいで残る）
+    const tv = treeView(p, id, B);
+    if (tv) detail.append(buildTreeCard(tv));
 
     // 絆
     const bonds = Object.entries(p.pairBonds ?? {}).filter(([key]) => key.split('|').includes(id));
@@ -321,22 +311,13 @@ export function openGameMenu(o) {
     line.append(
       button('負け癖 −', () => { p.debuffs.loseHabit.byRace[id] = Math.max(0, lose - 1); after('負け癖を下げた'); }, { small: true }),
       button('負け癖 ＋', () => { p.debuffs.loseHabit.byRace[id] = Math.min(H.loseMax, lose + 1); after('負け癖を上げた'); }, { small: true }),
-      button('種族Lv −', () => { p.enemyLevels[id] = Math.max(0, (p.enemyLevels[id] ?? 0) - 1); after('種族のレベルを下げた'); }, { small: true }),
-      button('種族Lv ＋', () => { p.enemyLevels[id] = (p.enemyLevels[id] ?? 0) + 1; after('種族のレベルを上げた'); }, { small: true }),
+      button('レベル −', () => { p.enemyLevels[id] = Math.max(0, (p.enemyLevels[id] ?? 0) - 1); after('この冒険のレベルを下げた'); }, { small: true }),
+      button('レベル ＋', () => { p.enemyLevels[id] = (p.enemyLevels[id] ?? 0) + 1; after('この冒険のレベルを上げた'); }, { small: true }),
       button('全技を進化', () => { for (const [sid] of all) evoState(p, id, sid).evolved = true; after('すべての技を進化させた'); }, { small: true }),
       button('進化を戻す', () => { for (const [sid] of all) evoState(p, id, sid).evolved = false; after('進化を戻した'); }, { small: true }),
-      button('最上位技を解放', () => {
-        p.learnedSkills[id] ??= [];
-        if (def.advancedSkill && !p.learnedSkills[id].includes(def.advancedSkill)) p.learnedSkills[id].push(def.advancedSkill);
+      button('上位技を「改」に', () => {
         if (def.advancedSkill) evoState(p, id, def.advancedSkill).evolved = true;
-        p.enemyLevels ??= {};
-        p.enemyLevels[id] = Math.max(p.enemyLevels[id] ?? 0, B.ultimate.minLevel);
-        after('最上位技を使えるようにした（上位技・改＋レベル）');
-      }, { small: true }),
-      button('上位技を習得', () => {
-        p.learnedSkills[id] ??= [];
-        if (def.advancedSkill && !p.learnedSkills[id].includes(def.advancedSkill)) p.learnedSkills[id].push(def.advancedSkill);
-        after('上位技を習得させた');
+        after('上位技を「改」にした（使うのは、この冒険でひらいたとき）');
       }, { small: true })
     );
     if (condId) {
@@ -357,7 +338,7 @@ export function openGameMenu(o) {
   }
 
   // ---- 回想部屋 ----
-  const arenaSpec = { enemies: [{ speciesId: 'kitten', level: 5 }, { speciesId: 'mikuGirl', level: 5 }], priest: false, preBond: false, startBond: false };
+  const arenaSpec = { enemies: [{ speciesId: 'kissDevil', level: 5 }, { speciesId: 'thiefChan', level: 5 }], priest: false, preBond: false, startBond: false };
   function renderRecollection() {
     if (o.inSandbox()) {
       const now = card('回想中');

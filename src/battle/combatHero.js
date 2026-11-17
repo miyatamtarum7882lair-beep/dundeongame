@@ -2,11 +2,9 @@
 // Combat のメソッド群：主人公の行動（武器・攻撃・連撃・攻撃時のふれあい・撃破）。combat.js から Combat.prototype へ取り込む。
 import { ATTRS, ENEMIES_BY_ID } from '../data/enemies.js';
 import { recordMarkEvent } from './learning.js';
-import { addAbilityProgress } from './raceGrowth.js';
 import { baseTouchRate, pickTouchAttr } from './touchRate.js';
 import { expNeeded, expReward, expScale } from './damage.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
-import { perkMul, perkAdd } from './enemyPerks.js';
 import { damageTakenMul } from './combatElite.js';
 import { thiefReturn } from './enemyTraits.js';
 import { comboRateFor, comboMaxFor, touchChanceAdd, killHealRate, heroWeapon, attackPower, weaponRange, staffMpCost, staffSplashMul, spearFar, relicEff, fistTouchRate } from './heroBonus.js';
@@ -59,10 +57,12 @@ export const heroMethods = {
       || (weapon === 'fist' && this.rollTouch(enemy))
       || (rel.touchAny > 0 && Math.random() < rel.touchAny));   // 呪い「甘える手」
     // 強敵・第6弾：変わり身・ふわり・胸の押しつけ（武器を取り返そうとした）・密着で鈍る
-    const w10 = touched ? null : this.w10DefendMod?.(enemy, { weapon, splash }) ?? null;
+    let w10 = touched ? null : this.w10DefendMod?.(enemy, { weapon, splash }) ?? null;
+    const girlMod = touched || splash ? null : this.girlDefendMod?.(enemy);   // 女の子ごとのしくみ（私だけ見て・欲張りの隙）
+    if (girlMod) w10 = { ...(w10 ?? {}), dodge: Boolean(w10?.dodge || girlMod.dodge), mul: (w10?.mul ?? 1) * (girlMod.mul ?? 1) };
     const pressed = Boolean(w10?.press);
     // 冒険者から吸い取った能力：盗賊の身のこなし（ひらりとかわす）・鉄壁（ダメージ半分）
-    const dodged = !touched && (Boolean(w10?.dodge) || pressed || (hasAbility(enemy, 'evasive') && Math.random() < B.fallenAbility.evasive.dodge) || this.eliteDodges(enemy) || Boolean(this.awakenDodges?.(enemy)));   // 目覚めた力：化け狐の変化
+    const dodged = !touched && (Boolean(w10?.dodge) || pressed || (hasAbility(enemy, 'evasive') && Math.random() < B.fallenAbility.evasive.dodge) || this.eliteDodges(enemy));
     // 見せつけ返し：構えている子を正面から叩こうとすると、手が止まる（combatCounter.js）
     const countered = !touched && !dodged && !splash && this.checkCounter(enemy);
     const wall = damageTakenMul(this, enemy) * this.charmBurnMul(enemy) * (countered ? B.counter.damageMul : 1) * (w10?.mul ?? 1);   // エリート・鉄壁・守護・目に焼き付いた子など
@@ -102,14 +102,6 @@ export const heroMethods = {
 
     if (enemy.hp > 0 && !touched && !dodged) {
       this.emit('anim', { unit: enemy, tag: 'hit', delay: td });
-      // 永続能力：仕返しのキス
-      if (hs.mp > 0 && Math.random() < perkAdd(p, enemy.speciesId, 'counterKiss')) {
-        const back = Math.min(this.mpRoom(), this.afterglowCut(Math.round(B.battle.mpDrainBase * B.battle.touch.mpRate * lvMul(enemy.level, B))));
-        hs.mp -= back;
-        this.fx({ type: 'hearts', delay: d + 0.2, x: hb.x, y: hb.y - 24, count: 5, size: 0.8 });
-        this.fx({ type: 'damage', delay: d + 0.25, x: hb.x, y: this.head(hero).y - 30, text: `MP -${back}`, style: 'mp' });
-        this.later(0.2, () => this.speak(enemy, 'いたぁい……仕返し、ちゅっ♡'));
-      }
       // 槍：2 マス先の子は、ときどき 1 マス押し返す
       if (far && weapon === 'spear' && Math.random() < spearFar(this.save, B).push) this.pushEnemy(enemy, Math.sign(dx), Math.sign(dy), 1);
     }
@@ -242,7 +234,7 @@ export const heroMethods = {
   /** その子に触れてしまう確率（チャームポイントの段階の平均 ＋ 技能・武器・装飾品・永続能力・相乗効果） */
   touchChanceOf(enemy) {
     const { B, p } = this;
-    return Math.max(0, Math.min(1, baseTouchRate(enemy.speciesId, B) + perkAdd(p, enemy.speciesId, 'touchTrap') + touchChanceAdd(this.save, B) + (this.synergyTouchAdd?.(enemy) ?? 0)));   // 相乗効果：柔らかさ自慢
+    return Math.max(0, Math.min(1, baseTouchRate(enemy.speciesId, B) + touchChanceAdd(this.save, B) + (this.synergyTouchAdd?.(enemy) ?? 0)));   // 相乗効果：柔らかさ自慢
   },
 
   /** 拳で、その子に触れてしまう確率（頭上の「さわり率」）。拳でなければ null */
@@ -351,7 +343,6 @@ export const heroMethods = {
       this.deepenDebuff('touch', '接触の記憶');
     }
 
-    this.abilityEvents(addAbilityProgress(p, enemy.speciesId, 'weaknessLearn', B, { pts: 1, grownThisBattle: this.grown }));
     const hb = this.body(hero);
     this.fx({ type: 'hearts', delay: d + 0.1, x: hb.x, y: hb.y - 20, count: 7, size: 0.9 });
     this.emit('log', 'touchPenalty', { name: enemy.name, effect });
@@ -396,7 +387,7 @@ export const heroMethods = {
     const { B } = this;
     const hs = this.hs;
     const hero = this.exp.hero;
-    const exp = Math.round(expReward(enemy.level, B) * this.eco.expRewardMul() * Math.max(0.3, perkMul(this.p, enemy.speciesId, 'stingyExp')) * expScale(hs.level, B) * (enemy.elite ? B.elite.expMul : 1));
+    const exp = Math.round(expReward(enemy.level, B) * this.eco.expRewardMul() * expScale(hs.level, B) * (enemy.elite ? B.elite.expMul : 1));
     if (enemy.elite) this.eliteDeath(enemy, d);   // エリートの置き土産
     hs.exp += exp;
     const kd = relicEff(this.save).killDensity;   // 呪い「渇望の刃」：倒すたびに、経験値が濃くなる

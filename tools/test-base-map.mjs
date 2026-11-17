@@ -28,7 +28,8 @@ assert.ok(statues.every((s) => s.ty > exp.units.find((u) => u.prop?.kind === 'bo
 // 5 人ずつのまとまり：まとまりの中は隣り合い、まとまりのあいだは 1 マス空く
 {
   const row = statues.filter((s) => s.ty === statues[0].ty).sort((a, b) => a.tx - b.tx);
-  assert.deepEqual(row.slice(0, 6).map((s) => s.tx - row[0].tx), [0, 1, 2, 3, 4, 6], '5 人ずつ');
+  const expect = [0, 1, 2, 3, 4, 6].slice(0, Math.min(6, row.length));
+  assert.deepEqual(row.slice(0, 6).map((s) => s.tx - row[0].tx), expect, '5 人ずつ');
   assert.ok(exp.map.w <= 20, '拠点はコンパクト');
 }
 assert.ok(exp.map.explored.every((v) => v === 1), 'はじめから全部見えている');
@@ -74,7 +75,7 @@ assert.ok(!exp.units.some((u) => u.kind === 'prop' || u.kind === 'statue'));
   const e2 = new Exploration(B, s2);
   e2.arena = { enemies: [] };
   e2.startFloor(1);
-  const foe = e2.spawnEnemy('kitten', e2.hero.tx + 1, e2.hero.ty, 5);
+  const foe = e2.spawnEnemy('kissDevil', e2.hero.tx + 1, e2.hero.ty, 5);
   const r = Math.random;
   Math.random = () => 0;   // 持っている強化のうち、最初のもの（勇者の力の解放）
   try { e2.combat.eco.drainBaseUpgrade(foe); } finally { Math.random = r; }

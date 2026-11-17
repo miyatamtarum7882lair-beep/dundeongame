@@ -92,23 +92,23 @@ const passTurns = (t, n) => {
 // ---- いちばん吸った子が、次の階まで追ってくる ----
 {
   const t = enter();
-  const a = t.exp.spawnEnemy('kitten', t.hero.tx + 3, t.hero.ty, 5);
-  const b = t.exp.spawnEnemy('pinkFox', t.hero.tx - 3, t.hero.ty, 5);
+  const a = t.exp.spawnEnemy('kissDevil', t.hero.tx + 3, t.hero.ty, 5);
+  const b = t.exp.spawnEnemy('thiefChan', t.hero.tx - 3, t.hero.ty, 5);
   t.c.gainDrainExperience(a, 50);
   t.c.gainDrainExperience(b, 400);
   t.exp.rememberPursuer();
-  assert.equal(t.save.currentRun.pursuer?.speciesId, 'pinkFox', 'いちばん吸った子');
+  assert.equal(t.save.currentRun.pursuer?.speciesId, 'thiefChan', 'いちばん吸った子');
   withRandom(0.999, () => t.exp.startFloor(2));
   for (const u of t.exp.units.filter((x) => x.kind === 'enemy')) t.exp.removeUnit(u);
   assert.ok(t.exp.pendingPursuer, '待っている');
   passTurns(t, B.pursuer.delayTurns);
   const p = t.exp.units.find((u) => u.kind === 'enemy' && u.pursuer);
-  assert.ok(p && p.speciesId === 'pinkFox' && p.lured, '匂いを追って降りてきた');
+  assert.ok(p && p.speciesId === 'thiefChan' && p.lured, '匂いを追って降りてきた');
   assert.ok(p.level >= 5 + B.pursuer.levelAdd, '少し強くなって');
   assert.ok(has(t.logs, 'pursuerArrived'));
   // 誰も吸っていなければ、追ってこない
   const u = enter();
-  u.exp.spawnEnemy('kitten', u.hero.tx + 3, u.hero.ty, 5);
+  u.exp.spawnEnemy('kissDevil', u.hero.tx + 3, u.hero.ty, 5);
   u.exp.rememberPursuer();
   assert.equal(u.save.currentRun.pursuer, null);
 }
@@ -143,7 +143,7 @@ const passTurns = (t, n) => {
   assert.ok(d3.hpPerFloor > B.dungeon.hpPerFloor, '3 階のステージは、増え幅が大きい');
   const t = enter();
   t.save.currentRun.floor = 2;
-  const e = t.exp.spawnEnemy('kitten', t.hero.tx + 2, t.hero.ty, 1);
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 2, t.hero.ty, 1);
   assert.equal(e.maxHp, 120, '2 階は 120');
   // 拳 55 で HP 120 なら、3 回
   t.save.currentRun.hero.weapon = 'fist';
@@ -155,8 +155,8 @@ const passTurns = (t, n) => {
 {
   const t = arena('bow');
   t.hero.setDir(1, 0);
-  const near = spawn(t, 'kitten', 1, 0, 1000);
-  const far = spawn(t, 'pinkFox', 4, 0, 1000);
+  const near = spawn(t, 'kissDevil', 1, 0, 1000);
+  const far = spawn(t, 'thiefChan', 4, 0, 1000);
   assert.deepEqual(t.c.attackTiles(1, 0), [{ tx: near.tx, ty: near.ty }], 'いちばん手前の 1 体');
   withRandom(0.999, () => t.c.heroAttackDir(1, 0));
   const dNear = 1000 - near.hp;
@@ -167,15 +167,15 @@ const passTurns = (t, n) => {
   assert.ok(Math.abs(dNear - B.weapons.bow.attack * B.weapons.bow.nearMul) <= 1);
   // 射程の外は届かない
   const u = arena('bow');
-  spawn(u, 'kitten', B.weapons.bow.range + 1, 0);
+  spawn(u, 'kissDevil', B.weapons.bow.range + 1, 0);
   assert.equal(u.c.attackTiles(1, 0).length, 0, '射程の外');
 }
 
 // ---- 杖：1 発ごとに MP。まわりにも弾ける。触れてしまわない ----
 {
   const t = arena('staff');
-  const a = spawn(t, 'kitten', 3, 0, 1000);
-  const b = spawn(t, 'pinkFox', 3, 1, 1000);
+  const a = spawn(t, 'kissDevil', 3, 0, 1000);
+  const b = spawn(t, 'thiefChan', 3, 1, 1000);
   const mp0 = t.c.hs.mp;
   withRandom(0.999, () => t.c.heroAttackDir(1, 0));
   assert.ok(t.c.hs.mp < mp0, 'MP を使う');
@@ -185,7 +185,7 @@ const passTurns = (t, n) => {
   assert.ok(t.c.attackBlocked(), 'MP が無いと撃てない');
   // 触れたがりの手袋のような物を着けていても、杖は触れない
   const u = arena('staff');
-  const c = spawn(u, 'kitten', 2, 0, 1000);
+  const c = spawn(u, 'kissDevil', 2, 0, 1000);
   u.c.conditions.has = (id) => id === 'handLed';
   withRandom(0.0, () => u.c.heroAttackDir(1, 0));
   assert.ok(c.hp < 1000, '杖は触れてしまわない');
@@ -194,7 +194,7 @@ const passTurns = (t, n) => {
 // ---- 槍：2 マス先は強く、ときどき押し返す ----
 {
   const t = arena('spear');
-  const e = spawn(t, 'kitten', 2, 0, 1000);
+  const e = spawn(t, 'kissDevil', 2, 0, 1000);
   withRandom(0.0, () => t.c.heroAttackDir(1, 0));
   assert.ok(Math.abs((1000 - e.hp) - B.weapons.spear.attack * B.weapons.spear.farMul * B.weapons.rollMin) <= 1, '2 マス先は ×farMul');
   assert.equal(e.tx, t.hero.tx + 3, '押し返した');
@@ -203,14 +203,14 @@ const passTurns = (t, n) => {
 // ---- 拳：触れてしまっても連撃は止まらない／剣：連撃が続くほど強い ----
 {
   const t = arena('fist');
-  const e = spawn(t, 'kitten', 1, 0, 99999);
-  spawn(t, 'pinkFox', 6, 6);
+  const e = spawn(t, 'kissDevil', 1, 0, 99999);
+  spawn(t, 'thiefChan', 6, 6);
   let combo = null;
   withRandom(0.0, () => { combo = t.c.heroAttackDir(1, 0); });   // 触れてしまう・連撃の判定も 0
   assert.ok(t.c.touchedOnAttack, '触れてしまった');
   assert.equal(combo.combo, true, '拳は、触れても連撃が続く');
   const s = arena('sword');
-  const f = spawn(s, 'kitten', 1, 0, 99999);
+  const f = spawn(s, 'kissDevil', 1, 0, 99999);
   withRandom(0.999, () => s.c.heroAttackDir(1, 0));
   const d0 = 99999 - f.hp;
   s.c.comboChain = 2;
@@ -228,8 +228,8 @@ const passTurns = (t, n) => {
       const t = arena(w);
       t.hero.setDir(1, 0);
       t.save.currentRun.runSkills = {};
-      const a = spawn(t, 'kitten', 1, 0, 1000);
-      const b = spawn(t, 'pinkFox', 3, 0, 1000);
+      const a = spawn(t, 'kissDevil', 1, 0, 1000);
+      const b = spawn(t, 'thiefChan', 3, 0, 1000);
       t.c.hs.mp = 100;
       learn(t, id);
       assert.ok(RUN_SKILLS_BY_ID[id].weapon === w, id);
@@ -242,9 +242,9 @@ const passTurns = (t, n) => {
   }
   // 受け流し：捕まえに来た手をはじく
   const t = arena('sword');
-  const e = spawn(t, 'kitten', 1, 0);
+  const e = spawn(t, 'kissDevil', 1, 0);
   t.c.buffs.add('parry', 3);
-  t.c.startBound(e, 'kittenKissHold', false, { answer: 'charge', drainMul: 1 });
+  t.c.startBound(e, 'levelDrainKiss', false, { answer: 'charge', drainMul: 1 });
   assert.equal(t.c.bound, null, 'はじいた');
   assert.ok(has(t.logs, 'parried'));
   // 枠：武器のスキルは 2 つまで、ほかのスキルは 3 つまで。候補は、持っている武器のものだけ
@@ -276,7 +276,7 @@ const passTurns = (t, n) => {
   assert.ok(has(t.logs, 'relicCursed'));
   assert.ok(Math.abs(attackPower(t.save, B) - a0 * 1.5) < 1e-9, '攻撃力 ×1.5');
   // 倒すたびに濃くなる
-  const e = t.exp.spawnEnemy('kitten', t.hero.tx + 1, t.hero.ty, 1);
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 1, t.hero.ty, 1);
   const d0 = t.save.currentRun.expDensity ?? 0;
   t.c.hs.mp = 1;
   t.c.killEnemy(e, 0);

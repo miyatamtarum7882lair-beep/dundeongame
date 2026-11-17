@@ -1,44 +1,45 @@
 // File: src/data/enemyProfiles.js
-// 敵の性格（自動生成：node tools/build-enemy-profiles.mjs）。元は mdungeon_pack/enemies/*.yaml と追加18体の concept.yaml。
+// 敵の性格（キャラ設定画面に出す）。中身は子ごとのキャラ設計書（docs/girls/<子のID>.md）から書く。
 // { concept, archetype, traits[], firstPerson, heroCall, tone }
 export const ENEMY_PROFILES = {
-  angelGirl: {"concept":"甘い祝福で堕落させる腹黒天使","archetype":"優しいふりをする腹黒天使","traits":["敬語","偽りの救済","支配的"],"firstPerson":"提案：わたし（原シート参照）","heroCall":"勇者様","tone":"上品で柔らかい敬語"},
-  assertiveMaid: {"concept":"丁寧だが強引な接客で相手の視線と行動を制御し、拘束からMPを奪うメイド","archetype":"礼儀正しく強引、拒否されるほど余裕を見せるメイド","traits":["終始丁寧な敬語を使う","主人公の拒否を笑顔で受け流す","視線を逸らす反応を見て行動を予測する","一度成功した対処法を覚え、次回に活かす"],"firstPerson":"わたし","heroCall":"ご主人さま","tone":"柔らかい敬語を保ちながら、短く断定的に指示する。"},
-  blackRibbon: {"concept":"桃色の吐息で魅了を重ねるお姉さん","archetype":"余裕のある甘い声のお姉さん","traits":["落ち着いた話し方","吐息魔法に自信","抵抗する相手にも優しく笑う"],"firstPerson":"わたし","heroCall":"キミ","tone":"柔らかくゆっくりしたお姉さん口調。"},
-  blackSister: {"concept":"拘束中の重圧と脱出失敗を重ねる","archetype":"上品な敬語で淡々と追い詰める","traits":[],"firstPerson":"","heroCall":"","tone":"上品な敬語で淡々と追い詰める"},
-  blondeBunny: {"concept":"胸圧で包む悪女バニー","archetype":"余裕のある悪女","traits":["自信家","挑発的"],"firstPerson":"提案：わたし（原シート参照）","heroCall":"ぼうや","tone":"からかうお姉さん口調"},
-  blondeMaid: {"concept":"追跡と他のメイドとの連携拘束","archetype":"不愛想な敬語で執拗に追う","traits":[],"firstPerson":"","heroCall":"","tone":"不愛想な敬語で執拗に追う"},
-  blueHairGal: {"concept":"むちむち密着の意地悪お姉さん","archetype":"優しい口調で意地悪するお姉さん","traits":["余裕がある","相手の反応を楽しむ"],"firstPerson":"提案：わたし（原シート参照）","heroCall":"キミ","tone":"親しみやすい甘めのお姉さん口調"},
-  bluePrincess: {"concept":"長時間拘束で吸収効率が上がる静かな徴収","archetype":"無口・上品・短い言葉で静かに命令","traits":[],"firstPerson":"","heroCall":"","tone":"無口・上品・短い言葉で静かに命令"},
-  corruptionLady: {"concept":"一時的な利益と引き換えに長期的な弱体化","archetype":"優しく褒めて自滅へ誘導する腹黒","traits":[],"firstPerson":"","heroCall":"","tone":"優しく褒めて自滅へ誘導する腹黒"},
-  curvyLittleDevil: {"concept":"自発的な凝視を利用した視線固定","archetype":"生意気で意地悪・姑息","traits":[],"firstPerson":"","heroCall":"","tone":"生意気で意地悪・姑息"},
-  darkSister: {"concept":"懺悔と服従を迫る暗黒シスター","archetype":"慈悲深さを装う支配的シスター","traits":["厳格","失敗を罪として数える"],"firstPerson":"提案：わたし（原シート参照）","heroCall":"迷える子羊さん","tone":"静かで上品な敬語"},
-  demonicChinaGirl: {"concept":"経験値を貪る意地悪な悪女","archetype":"生意気で挑発的な悪女","traits":["相手の失敗を笑う","経験値に執着"],"firstPerson":"提案：わたし（原シート参照）","heroCall":"ザコくん","tone":"甘く生意気なお姉さん口調"},
-  demonicLady: {"concept":"魅了を連鎖させて複数デバフを進行","archetype":"上品な敬語で見下す傲慢な悪女","traits":[],"firstPerson":"","heroCall":"","tone":"上品な敬語で見下す傲慢な悪女"},
-  dreamLady: {"concept":"優しい膝枕で眠りへ誘うお姉さん","archetype":"母性的で少し独占欲が強い","traits":["寝顔が好き","優しく甘やかす"],"firstPerson":"提案：わたし（原シート参照）","heroCall":"キミ","tone":"柔らかいお姉さん口調"},
-  expressionlessSuccubus: {"concept":"失敗を積み重ねさせ諦めた履歴を記憶","archetype":"無表情・寡黙・非敬語","traits":[],"firstPerson":"","heroCall":"","tone":"無表情・寡黙・非敬語"},
-  jiangshiGirl: {"concept":"腕の拘束と脱出手段への学習","archetype":"意地悪でからかい上手","traits":[],"firstPerson":"","heroCall":"","tone":"意地悪でからかい上手"},
-  kissHunter: {"concept":"獲物を追い詰める経験値泥棒","archetype":"生意気な狩人系エージェント","traits":["追跡が好き","相手をからかう"],"firstPerson":"提案：わたし（原シート参照）","heroCall":"獲物くん","tone":"軽快で生意気"},
-  kitten: {"concept":"挑発に応じるほど弱点が定着する小悪魔","archetype":"生意気で意地悪な小悪魔","traits":["相手をからかう","自発的な屈服を見ると得意げ","不利になると動揺"],"firstPerson":"あたし","heroCall":"ザコくん","tone":"生意気で軽快、挑発が多い。"},
-  littleDevilLady: {"concept":"油断を誘う計算高い小悪魔","archetype":"丁寧であざとい小悪魔","traits":["礼儀正しい","計算高い"],"firstPerson":"提案：わたし（原シート参照）","heroCall":"あなたさま","tone":"上品で丁寧な敬語"},
-  littleDevilMaid: {"concept":"ご褒美を餌に指示への服従を習慣化","archetype":"敬語で甘く誘導する計算高い腹黒","traits":[],"firstPerson":"","heroCall":"","tone":"敬語で甘く誘導する計算高い腹黒"},
-  mikuGirl: {"concept":"甘え上手なキス泥棒","archetype":"成人女性の甘えん坊な妹系","traits":["人懐っこい","おねだり上手","少しいたずら好き"],"firstPerson":"提案：わたし（原シート参照）","heroCall":"お兄さん","tone":"明るい甘え口調（幼児語は使わない）"},
-  mischievousDevil: {"concept":"弱点を解析し経験値を直接奪う","archetype":"甘い声で弱点を囁く計算高い腹黒","traits":[],"firstPerson":"","heroCall":"","tone":"甘い声で弱点を囁く計算高い腹黒"},
-  pamperingLady: {"concept":"甘い誘惑で堕落させる淑女","archetype":"上品な敬語で誘惑する計算高い悪女","traits":["甘やかし上手","計算高い"],"firstPerson":"提案：わたし（原シート参照）","heroCall":"あなたさま","tone":"穏やかな上品敬語"},
-  pinkFox: {"concept":"押し返しを崩す勝ち気な狐娘","archetype":"勝ち気で意地悪な狐娘","traits":["負けず嫌い","ヒップアタックが得意","失敗するとムキになる"],"firstPerson":"あたし","heroCall":"キミ","tone":"勝ち気で挑発的。"},
-  pinkSuccubus: {"concept":"累積MP吸収量に応じ吸収技が成長","archetype":"余裕たっぷりで支配的な悪女","traits":[],"firstPerson":"","heroCall":"","tone":"余裕たっぷりで支配的な悪女"},
-  pleadingBunny: {"concept":"恥じらうふりの経験値泥棒","archetype":"恥ずかしがりを演じる計算高い女性","traits":["演技上手","経験値盗取に喜ぶ"],"firstPerson":"提案：わたし（原シート参照）","heroCall":"お兄さん","tone":"遠慮がちから意地悪に変わる"},
-  powerBunny: {"concept":"怪力突進で捕まえる豪快バニー","archetype":"明るく豪快なおてんばお姉さん","traits":["力比べ好き","勝ち気"],"firstPerson":"提案：わたし（原シート参照）","heroCall":"キミ","tone":"元気で親しみやすい"},
-  sakuraEnchantress: {"concept":"振り向きざまの後ろ姿で誘い、ついてきた男を破滅させる妖女","archetype":"意地悪で嗜虐的な妖女","traits":["失敗を楽しむ","長期弱体化を狙う"],"firstPerson":"提案：わたし（原シート参照）","heroCall":"坊や","tone":"甘い大人の口調"},
-  shyIdol: {"concept":"ビーム命中で自信と技の演出が成長","archetype":"控えめな敬語から優しい敬語の意地悪な性格に成長","traits":[],"firstPerson":"","heroCall":"","tone":"控えめな敬語から優しい敬語の意地悪な性格に成長"},
-  silverBunny: {"concept":"背面捕縛でMPと経験値を同時に盗む","archetype":"優しい口調で意地悪する余裕のある悪女","traits":[],"firstPerson":"","heroCall":"","tone":"優しい口調で意地悪する余裕のある悪女"},
-  silverDevil: {"concept":"おねだりを聞く客を記憶し要求を強める","archetype":"甘えん坊を演じる計算高い腹黒","traits":[],"firstPerson":"","heroCall":"","tone":"甘えん坊を演じる計算高い腹黒"},
-  silverFoxMaid: {"concept":"淡々と魔力を搾り取る銀狐メイド","archetype":"冷静で意地悪な毒舌メイド","traits":["淡々と仕事をする","失敗を指摘"],"firstPerson":"提案：わたし（原シート参照）","heroCall":"お客様","tone":"落ち着いた敬語"},
-  sweetBunny: {"concept":"甘やかしを受け入れた相手への再戦強化","archetype":"甘い敬語で優しく油断を誘う腹黒","traits":[],"firstPerson":"","heroCall":"","tone":"甘い敬語で優しく油断を誘う腹黒"},
-  sweetCatMaid: {"concept":"甘やかしの世話を通じて主人公の自力抵抗を弱める、優しい敬語の腹黒猫耳メイド","archetype":"優しい敬語で甘やかしながら意地悪する腹黒メイド","traits":["面倒見がよいように振る舞うが、主人公が頼るほど嬉しそうに弱点を突く","主人公を「ご主人さま」と呼び、依存が深まると接客態度に余裕が増す","拒否されても怒らず、別の世話の提案を持ちかける"],"firstPerson":"わたし","heroCall":"ご主人さま","tone":"柔らかな敬語を維持し、相手が自力で対処できなくなるほど意地悪な含みを増やす。"},
-  thiefGirl: {"concept":"心と経験値を盗む生意気怪盗","archetype":"生意気で意地悪な怪盗","traits":["挑発好き","盗みに成功すると調子に乗る"],"firstPerson":"提案：わたし（原シート参照）","heroCall":"あんた","tone":"軽快で生意気"},
-  tricksterDevil: {"concept":"搦め手で追い詰める卑怯な悪魔","archetype":"姑息な策略家の悪魔","traits":["罠好き","不利だとうそ泣き"],"firstPerson":"提案：わたし（原シート参照）","heroCall":"ザコくん","tone":"生意気で挑発的"},
-  velvetBunny: {"concept":"圧で追い詰める尻特化バニー","archetype":"余裕たっぷりの意地悪なお姉さん","traits":["圧迫","挑発"],"firstPerson":"提案：わたし（原シート参照）","heroCall":"ぼうや","tone":"ゆっくりからかう大人の口調"},
-  whisperDevil: {"concept":"甘い囁きで心を乱す腹黒悪魔","archetype":"甘い声で追い詰める腹黒小悪魔","traits":["囁きが得意","失敗を記憶"],"firstPerson":"提案：わたし（原シート参照）","heroCall":"お兄さん","tone":"静かな甘い声"},
-  yandereGirl: {"concept":"逃走記録を覚えた再捕獲","archetype":"普段は優しく逃走相手に執着","traits":[],"firstPerson":"","heroCall":"","tone":"普段は優しく逃走相手に執着"}
+  thiefChan: {
+    concept: '主人公は「カモ」。逃げずに居座って、絞りつくす盗賊',
+    archetype: '手癖の悪い、意地悪なギャル',
+    traits: ['盗んだ物を胸元にしまって見せびらかす', '背中から抱きついて「経験値だせだせ〜♡」', '獲物をからかうのが好き', 'カモだと思うと、もう逃がさない'],
+    firstPerson: 'あたし',
+    heroCall: 'おにーさん（カモ度が高いと「カモくん」）',
+    tone: 'ギャルっぽい。「〜じゃん」「〜だし」'
+  },
+  kissDevil: {
+    concept: 'キスを重ねて動けなくし、バキュームキスで吸う小悪魔',
+    archetype: '甘えたがりで意地悪な、キス好きのサキュバス',
+    traits: ['キスが当たるたびに、唇の印をつける', '動けなくなったところを、深吸いバキュームキス', '相手がとろけていくのを見るのが楽しい', 'くすくす笑う'],
+    firstPerson: 'わたし',
+    heroCall: 'あなた',
+    tone: '甘い小悪魔。「ちゅ♡」「〜しちゃお♡」'
+  },
+  peachGal: {
+    concept: 'いつも甘い匂いをまとい、自分から負けさせる',
+    archetype: '人懐っこいギャル',
+    traits: ['まわりに、いつも甘い匂いのもや', 'すり寄って、くっついて吸う', 'おねだりで、自分から受け入れさせる', '悪気がなさそうに見えて、負けさせるのが大好き'],
+    firstPerson: 'うち',
+    heroCall: 'おにーさん（仲良くなると「ダーリン」）',
+    tone: '甘えて頼みこむ。「ね、いいでしょ〜？」「えへへ」'
+  },
+  jitoMaid: {
+    concept: '観察して弱点を記録し、的確に突くメイド',
+    archetype: 'ジト目で敬語の、冷静なメイド',
+    traits: ['主人公の弱点と癖を、淡々と記録する', '膝でぐりぐり押しこみ、寸前で止める', '「あと 3 回で果てます」と宣言する', 'ほんの少しだけ、楽しそう'],
+    firstPerson: 'わたくし',
+    heroCall: 'ご主人様',
+    tone: 'ていねいな敬語。短く、冷たい。「……はぁ」「記録しておきます」'
+  },
+  sweetOnee: {
+    concept: '甘えさせて安心させ、付け込んで吸う',
+    archetype: '包容力のある、甘やかしのお姉さん',
+    traits: ['すぐには襲わず、なでて安心させる', '安心しきったところに付け込む', 'ほかの子に吸われると「よしよし」と慰める', '言葉はずっとやさしい'],
+    firstPerson: 'お姉さん',
+    heroCall: 'あなた（安心が深いと「いい子」）',
+    tone: 'ゆっくり、やさしい。「よしよし」「えらいえらい」'
+  }
 };

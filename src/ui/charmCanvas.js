@@ -1,4 +1,5 @@
 import { charmCrop, charmAlphaAt, drawCrop } from './boundCharmMath.js';
+import { charmFocus } from '../data/charmPoint.js';
 
 const MAX_CACHED_PER_IMAGE = 16;
 const cache = new WeakMap();
@@ -7,10 +8,13 @@ function imageSize(img) {
   return { w: img.naturalWidth || img.width, h: img.naturalHeight || img.height };
 }
 
-/** 切り出し画像と外縁の透過マスクを合成したキャンバスを返す。 */
+/**
+ * 切り出し画像と外縁の透過マスクを合成したキャンバスを返す。
+ * canvas.focus = { u, v }：部位の位置（口・手）が、このキャンバスのどこにあるか（0〜1。中心は 0.5）
+ */
 export function buildCharmCanvas(img, point, cfg, side = 'front') {
   const horizontal = side === 'front' || side === 'back';
-  const key = [point.cx, point.cy, point.zoom, cfg.outputPx, cfg.centerTransparency, cfg.innerRatio, cfg.edgeSharpness, horizontal].join('|');
+  const key = [point.cx, point.cy, point.zoom, point.fx, point.fy, cfg.outputPx, cfg.centerTransparency, cfg.innerRatio, cfg.edgeSharpness, horizontal].join('|');
   let perImage = cache.get(img);
   if (!perImage) {
     perImage = new Map();
@@ -26,6 +30,8 @@ export function buildCharmCanvas(img, point, cfg, side = 'front') {
   const g = canvas.getContext('2d');
   const { w, h } = imageSize(img);
   const crop = charmCrop(w, h, point, cfg);
+  const f = charmFocus(point);
+  canvas.focus = { u: (f.fx * w - crop.sx) / crop.sw, v: (f.fy * h - crop.sy) / crop.sh };
   g.imageSmoothingEnabled = true;
   g.imageSmoothingQuality = 'high';
   drawCrop(g, img, w, h, crop, 0, 0, size, size);

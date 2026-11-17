@@ -44,7 +44,7 @@ const ORDER = ['rich', 'fresh', 'aged', 'sweet'];
 
 /** その子の味の好み（種族ごとに決まる。charmPoint の感じ方とは別の決め方） */
 // 子によっては、決まった好み
-const TASTE_BY_RACE = { cosplayer: 'rich', whipDemoness: 'rich' };
+const TASTE_BY_RACE = {};
 
 export function tasteOf(speciesId) {
   if (TASTE_BY_RACE[speciesId]) return TASTES[TASTE_BY_RACE[speciesId]];

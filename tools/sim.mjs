@@ -1,10 +1,9 @@
 // File: tools/sim.mjs
-// 画面なしの数値確認。npm run sim
+// 画面なしの数値確認（カモ度・図鑑・柔らかさ）。node tools/sim.mjs
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { getSoftness, softnessEffects, softnessTier, SOFT_TIER_NAMES } from '../src/battle/softness.js';
-import { addAbilityProgress, getAbilityLevel } from '../src/battle/raceGrowth.js';
 import {
   applyLearning, markTier, recordDefeat, recordMarkEvent, getMarkScore, MARK_TIER_NAMES
 } from '../src/battle/learning.js';
@@ -24,7 +23,7 @@ console.log('■ カモ度ごとの行動の割合（%）');
 const rows = [];
 for (const score of [0, 30, 65, 100]) {
   for (const remembered of [null, 'levelDrainKiss']) {
-    const weighted = applyLearning(actions, { markScore: score, teasingPlayLv: 0, rememberedSkillId: remembered }, B);
+    const weighted = applyLearning(actions, { markScore: score, rememberedSkillId: remembered }, B);
     const total = weighted.reduce((s, a) => s + a.weight, 0);
     const row = {
       カモ度: score,
@@ -37,32 +36,32 @@ for (const score of [0, 30, 65, 100]) {
 }
 console.table(rows);
 
-// 2. 敗北を重ねたときの変化（kitten）
-console.log('■ 敗北を重ねたときの kitten のカモ度');
+// 2. 敗北を重ねたときの変化（仮の子（口））
+console.log('■ 敗北を重ねたときの 仮の子（口） のカモ度');
 const save = createDefaultSave();
 const p = save.persistent;
-recordEncounter(p, 'kitten', 1);
+recordEncounter(p, 'kissDevil', 1);
 const skills = ['levelDrainKiss', 'levelDrainKiss', 'sexyPose', 'beggingTrap', 'levelDrainKiss'];
 const history = [];
 for (let i = 0; i < 12; i++) {
   const skillId = skills[i % skills.length];
   const events = recordDefeat(p, {
-    causeRaceId: 'kitten', skillId, defeatType: i % 3 === 2 ? 'charmDefeat' : 'beatenDown',
-    presentRaceIds: ['kitten', 'dancer'], run: 1, floor: 1 + (i % 3)
+    causeRaceId: 'kissDevil', skillId, defeatType: i % 3 === 2 ? 'charmDefeat' : 'beatenDown',
+    presentRaceIds: ['kissDevil', 'thiefChan'], run: 1, floor: 1 + (i % 3)
   }, B);
   history.push({
     敗北: i + 1,
     記録した技: skillId,
-    kittenのカモ度: getMarkScore(p, 'kitten'),
+    カモ度: getMarkScore(p, 'kissDevil'),
     dancerのカモ度: getMarkScore(p, 'dancer'),
     通知: events.filter((e) => e.kind === 'markTierUp').map((e) => `${e.raceId}:${MARK_TIER_NAMES[e.tier]}`).join(' ')
   });
-  if (i % 4 === 3) recordMarkEvent(p, 'kitten', 'kill', B);   // たまに撃破
+  if (i % 4 === 3) recordMarkEvent(p, 'kissDevil', 'kill', B);   // たまに撃破
 }
 console.table(history);
 
-console.log('■ 図鑑（kitten）');
-console.log(JSON.stringify(buildCodexEntry('kitten', p, B), null, 2));
+console.log('■ 図鑑（仮の子（口））');
+console.log(JSON.stringify(buildCodexEntry('kissDevil', p, B), null, 2));
 
 console.log('■ 柔らかさ（敵ごと）');
 const softRows = [];
@@ -83,28 +82,3 @@ for (const enemy of ENEMIES) {
   }
 }
 console.table(softRows);
-
-console.log('■ kitten の drainMouth の成長（1戦闘につき3pt、10戦）');
-const growthRows = [];
-for (let battle = 1; battle <= 10; battle++) {
-  const grownThisBattle = new Set();
-  const events = addAbilityProgress(p, 'kitten', 'drainMouth', B, {
-    pts: 3,
-    grownThisBattle
-  });
-  growthRows.push({
-    戦闘: battle,
-    Lv: getAbilityLevel(p, 'kitten', 'drainMouth'),
-    進行: p.raceAbilities.kitten.drainMouth.progress,
-    成長: events.length ? 'Lv上昇' : ''
-  });
-}
-console.table(growthRows);
-
-console.log('■ nurse（胸）は drainMouth を持てない');
-console.log(
-  '結果:',
-  addAbilityProgress(p, 'nurse', 'drainMouth', B),
-  '／保存データ:',
-  p.raceAbilities.nurse ?? '作られていない'
-);

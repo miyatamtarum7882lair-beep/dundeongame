@@ -241,6 +241,7 @@ export const choiceMethods = {
     else if (answer === 'timeout') this.p.stats.timeoutCount = (this.p.stats.timeoutCount ?? 0) + 1;
     if (answer === 'resist') onResist(this, enemy);
     this.rememberTempt(enemy, answer);
+    this.girlHook('choice', enemy, skillId, answer);   // 女の子ごとのしくみ
     if (answer === 'resist' && def?.cond) {
       this.handleEvents(this.conditions.recordResist(def.cond.id), enemy, skillId);
     }
@@ -255,7 +256,6 @@ export const choiceMethods = {
     if (answer === 'timeout') this.emit('log', 'choiceTimeout', { name: enemy.name });
     else if (answer === 'accept') this.emit('log', 'choiceAccepted', { name: enemy.name });
     if (answer !== 'resist') this.emit('se', { id: 'temptAccept', tx: enemy.tx, ty: enemy.ty, gain: 0.7 });
-    if (answer !== 'resist') this.raceGain(enemy, this.B.raceLevel.temptPts);   // 種族レベル：誘惑が成功した
     if (answer === 'accept') this.fallSting(0.6);   // 自分から受け入れた：堕ちていく音
     if (answer === 'accept') this.sweetBreath();
     active.continueSkill({ answer, drainMul, deliberate });

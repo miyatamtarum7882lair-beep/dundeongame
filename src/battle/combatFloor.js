@@ -99,7 +99,6 @@ export const floorMethods = {
         const s = this.exp.units.find((u) => u.dojoRole === 'senior' && u.dojoPack === j.dojoPack && u.hp > 0 && chebyshev(u.tx, u.ty, j.tx, j.ty) <= cfg.teachRange);
         if (!s) continue;
         enemyLevelUp(j, cfg.teachLevel, this.B);
-        this.raceGain?.(j, cfg.teachRacePts ?? 0);
         if (this.exp.map.isVisible(j.tx, j.ty)) {
           const h = this.head(j);
           this.fx({ type: 'flow', from: this.head(s), to: h, shapes: ['heart', 'star'], colors: [this.theme(s).main, '#ffd36b'], count: 10, size: [4, 7], life: 0.7, glow: true });

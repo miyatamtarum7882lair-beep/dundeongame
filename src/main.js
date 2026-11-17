@@ -45,6 +45,7 @@ import { spatialFromOffset } from './core/spatialPan.js';
 import { FloatLog } from './ui/floatLog.js';
 import { DebugHud } from './ui/debugHud.js';
 import { openTitleDebugPanel } from './ui/titleDebugPanel.js';
+import { openGirlCodex, hasCharmSetup } from './ui/girlCodexView.js';
 import { Exploration } from './dungeon/exploration.js';
 import { DungeonView } from './ui/dungeonView.js';
 import { drawMinimap } from './ui/minimap.js';
@@ -52,6 +53,8 @@ import { WEAPON_BUTTON, drawExploreHud } from './ui/exploreHud.js';
 import { getPortrait, initPortraitLoader, preloadPortrait, importPortrait } from './ui/portraitLoader.js';
 import { BoundCharmView } from './ui/boundCharmView.js';
 import { openCharmPointEditor } from './ui/charmPointEditor.js';
+import { getGirlLook, setGirlLook, hasLooks, hairStylesFor } from './data/girlLooks.js';
+import { HAIR_COLOR_PRESETS } from './ui/hairTint.js';
 import { HeartFx, loadHeartOverrides } from './ui/heartFx.js';
 import { KissMarkLayer, loadKissmarkOverrides } from './ui/kissmark.js';
 import { BattleFx } from './ui/battleFx.js';
@@ -64,7 +67,7 @@ import { drawEnemyLabels } from './ui/enemyLabels.js';
 import { drawAdventurerLabels } from './ui/adventurerLabels.js';
 import { NpcBindView } from './ui/npcBindView.js';
 import { ADVENTURERS } from './data/adventurers.js';
-import { getSpriteSheet } from './ui/spriteSheet.js';
+import { getSpriteSheet, setLookProvider } from './ui/spriteSheet.js';
 import { drawPartyPanel } from './ui/partyPanel.js';
 import { DensityGauge } from './ui/densityGauge.js';
 import { STAGES, stageOf, STAGES_BY_ID, stageUnlocked } from './data/stages.js';
@@ -102,6 +105,8 @@ import {
 
 // ---- 初期化 ----
 const save = loadSave();
+// 子ごとの見た目（髪型・髪の色）：ドット絵は、セーブに選んである見た目で描く
+setLookProvider((id) => getGirlLook(save.persistent, id));
 const clock = new GameClock();
 const audio = new AudioEngine(B);
 audio.setVolume(save.settings.volume);
@@ -623,11 +628,6 @@ combat.on('showOffInvite', ({ unit, attr, sec }) => {
   charmTouch.inviteFrom(unit, attr, sec, battleFx.toScreen(combat.body(unit).x, combat.body(unit).y));
 });
 combat.on('selfPressPulse', () => boundCharm.kick());
-// 種族レベルが上がった（拘束中は、その子のチャームポイントの絵の上に、経験値のポップアップに添えて）
-combat.on('raceLevelUp', ({ unit, level, bound }) => {
-  if (bound) boundCharm.addRaceLevelPopup(unit, level, B.ui.fontFamily);
-  audio.playSE('enemyGrow', { gain: 0.6 });
-});
 // 経験値の濃さ（画面の左側。上限なし）
 const densityGauge = new DensityGauge(B);
 combat.on('expDensity', (ev) => densityGauge.onChange(ev));
@@ -873,6 +873,7 @@ exploration.on('stairs', ({ isExit }) => {
 exploration.on('encounter', (unit) => {
   floatLog.pushKind('enemySpotted', { name: unit.name, level: unit.level });
   combat.encounterTaunt(unit);
+  combat.treeEncounter(unit);   // 完全体の子：登場の演出
 });
 exploration.on('stunned', () => floatLog.pushKind('stunned'));
 // 長居の警告：画面の縁が桃色に脈打ち、甘い気配を知らせる（主人公は喋らない。地の文で）
@@ -1172,7 +1173,19 @@ function openCharmEditor(initialId = null, onClose = null) {
       save.settings.charmSizeMul = Math.min(1.8, Math.max(0.7, value));
       scheduleSave(save);
     },
-    onTransparencyCommit: () => flushSave(save)
+    onTransparencyCommit: () => flushSave(save),
+    // 見た目（髪型・髪の色）。選べない子は looks が null
+    looks: {
+      has: (id) => hasLooks(id),
+      styles: (id) => hairStylesFor(id),
+      colors: HAIR_COLOR_PRESETS,
+      get: (id) => getGirlLook(save.persistent, id),
+      set: (id, patch) => {
+        const v = setGirlLook(save.persistent, id, patch);
+        scheduleSave(save);
+        return v;
+      }
+    }
   });
 }
 
@@ -1249,7 +1262,7 @@ function showTitleScreen() {
 
 // ---- 拠点マップ（夢の入り口）。主人公を歩かせて、置き物を調べる（dungeon/baseMap.js）----
 //   上の扉 4 つ → ステージ。武器の棚・雪辱の祭壇・レベルもどし薬・姿見・本棚・回想の水晶・オルゴール・立て札・帰り道。
-//   下の立ち姿（5 人ずつ） → その子だけのチャームポイント設定
+//   下の立ち姿（5 人ずつ） → その子だけのキャラ設定
 function atBase() {
   return titleActive || Boolean(exploration.base);
 }
@@ -1381,6 +1394,16 @@ function enterStage(stageId = 'dungeon') {
 }
 
 // 拠点の画面（武器の棚・デバッグ）を開いている間は、時間を止める（主人公が歩かない）
+/** 立ち姿の図鑑ページ。「チャームポイントを設定し直す」でキャラ設定へ（閉じると、図鑑に戻る） */
+function openStatueCodex(id, done) {
+  openGirlCodex({
+    save, B, id,
+    loadPortrait: (x) => loadEnemyPortrait(x),
+    onRecharm: () => openCharmEditor(id, () => openStatueCodex(id, done)),
+    onClose: done
+  });
+}
+
 function openBaseOverlay(reason, open) {
   clock.pause(reason);
   open(() => {
@@ -1452,7 +1475,9 @@ exploration.on('baseInteract', (u) => {
   if (!exploration.base || clock.paused) return;
   if (u.kind === 'statue') {
     audio.playSE('heartPop');
-    openBaseOverlay('charm', (done) => openCharmEditor(u.speciesId, done));
+    // チャームポイントを設定した子は、図鑑ページ（そこから設定し直せる）。まだの子は、キャラ設定
+    if (hasCharmSetup(save.persistent, u.speciesId)) openBaseOverlay('codex', (done) => openStatueCodex(u.speciesId, done));
+    else openBaseOverlay('charm', (done) => openCharmEditor(u.speciesId, done));
     return;
   }
   const p = u.prop;
@@ -1520,7 +1545,7 @@ function drawBaseLabels(g) {
     g.strokeText(name, pt.x, pt.y);
     g.fillText(name, pt.x, pt.y);
     if (isFacing) {
-      const hint = u.kind === 'statue' ? 'E：チャームポイント設定' : `E：${BASE_PROPS[u.prop?.kind]?.hint ?? (u.prop?.kind === 'door' ? '扉を開ける' : '調べる')}`;
+      const hint = u.kind === 'statue' ? (hasCharmSetup(save.persistent, u.speciesId) ? 'E：敵図鑑（負けた階・スキルツリー）' : 'E：キャラ設定（一枚絵・チャームポイント・見た目）') : `E：${BASE_PROPS[u.prop?.kind]?.hint ?? (u.prop?.kind === 'door' ? '扉を開ける' : '調べる')}`;
       g.font = `12px ${B.ui.fontFamily}`;
       g.fillStyle = '#ffd36b';
       g.strokeText(hint, pt.x, pt.y + 17);
@@ -1907,7 +1932,6 @@ function debugAction(actionId, options = {}) {
 // ---- デバッグキー（F3 で表示中だけ有効）----
 const SAMPLE_LOGS = [
   ['enemyLevelUp', { name: '小悪魔ちゃん', level: 7, gain: 3 }],
-  ['raceAbilityGrow', { name: '小悪魔ちゃん', ability: '甘美なる吸引', level: 3 }],
   ['skillLearn', { name: '小悪魔ちゃん', source: '僧侶', skill: '桃色の吐息' }],
   ['loseHabitUp', { name: '小悪魔ちゃん', stage: 3 }],
   ['resistDown', { attr: '口', from: -6, to: -11 }],
@@ -1995,12 +2019,12 @@ function runDebugKey(code) {
       debugCastNextSkill();
       break;
     case 'Digit9': { // 敗北を1回記録（技の記憶とカモ度）
-      recordEncounter(save.persistent, 'kitten', save.persistent.runCount);
+      recordEncounter(save.persistent, 'kissDevil', save.persistent.runCount);
       const events = recordDefeat(save.persistent, {
-        causeRaceId: 'kitten',
-        skillId: 'levelDrainKiss',
+        causeRaceId: 'kissDevil',
+        skillId: 'kissHug',
         defeatType: 'beatenDown',
-        presentRaceIds: ['kitten', 'dancer'],
+        presentRaceIds: ['kissDevil', 'thiefChan'],
         run: save.persistent.runCount,
         floor: save.currentRun.floor
       }, B);
@@ -2034,7 +2058,7 @@ function logRect() {
 }
 
 function debugLines() {
-  const kittenScore = getMarkScore(save.persistent, 'kitten');
+  const kittenScore = getMarkScore(save.persistent, 'kissDevil');
   const decisionText = timeMode.mode === 'DECISION' ? ` 残り ${(timeMode.decisionRatio * 100).toFixed(0)}%` : '';
   const boundText = timeMode.mode === 'BOUND'
     ? ` ターン ${timeMode.bound.ticks}（次まで ${(timeMode.boundTickProgress * 100).toFixed(0)}%）`
@@ -2045,7 +2069,7 @@ function debugLines() {
     `イベント ${eventState.state}（所有者 ${eventState.ownerId ?? '-'}）  MP下限 ${eventState.mpFloor()}  終了待ち絶頂 ${eventState.pendingClimax}`,
     `音 ${audio.state}  同時発音 ${audio.voices.length}  SEファイル ${audio.buffers.size}件`,
     `ログ 表示 ${floatLog.lines.length}  待ち ${floatLog.queue.length}`,
-    `kitten カモ度 ${kittenScore}（${MARK_TIER_NAMES[markTier(kittenScore, B)]}）`,
+    `仮の子（口） カモ度 ${kittenScore}（${MARK_TIER_NAMES[markTier(kittenScore, B)]}）`,
     `探索 ${save.currentRun.floor}F 位置(${exploration.hero.tx},${exploration.hero.ty}) ターン ${exploration.turnCount} 敵 ${exploration.units.filter((u) => u.kind === 'enemy').length} シード ${save.currentRun.seed}`,
     `拡大 ${layers.scale.toFixed(2)}倍  hires ${layers.hires.width}x${layers.hires.height}`,
     '',
@@ -3583,7 +3607,7 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, clock, audio, bgm, eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { B, save, clock, audio, bgm, eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugCastNextSkill, openStatueCodex, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
   window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }

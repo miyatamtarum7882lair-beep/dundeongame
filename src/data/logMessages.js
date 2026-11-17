@@ -5,10 +5,6 @@ export const LOG_KINDS = {
     mark: '▲', color: 'gold', importance: 'major', se: 'enemyGrow',
     text: '{name}のレベルが{gain}上がった！（Lv{level}）'
   },
-  raceAbilityGrow: {
-    mark: '▲', color: 'gold', importance: 'major', se: 'enemyGrow',
-    text: '{name}の「{ability}」がLv{level}に成長した…'
-  },
   skillLearn: {
     mark: '★', color: 'pink', importance: 'major', se: 'learn',
     text: '{name}は{source}の能力を吸収して「{skill}」を覚えた！'
@@ -223,9 +219,25 @@ export const LOG_KINDS = {
     mark: '★', color: 'gold', importance: 'major', se: null,
     text: '{name}の「{skill}」が進化した！'
   },
+  climaxKind: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '〈{label}〉'
+  },
+  treeStage: {
+    mark: '★', color: 'purple', importance: 'major', se: null,
+    text: '{name}のスキルツリー：{branch} {stage}段「{node}」がひらいた（{desc}）'
+  },
+  treeCompleteSeen: {
+    mark: '★', color: 'gold', importance: 'major', se: null,
+    text: '完全体の{name}が現れた'
+  },
+  treeComplete: {
+    mark: '★', color: 'gold', importance: 'major', se: null,
+    text: '{name}が完全体になった……「{node}」'
+  },
   advancedLearned: {
     mark: '★', color: 'gold', importance: 'major', se: null,
-    text: '{name}はフィニッシュの味を覚え、上位技「{skill}」を習得した！'
+    text: '{name}はフィニッシュの味を覚え、上位技「{skill}」がひらいた！（この冒険のあいだ）'
   },
   enemySkillLearn: {
     mark: '★', color: 'gold', importance: 'major', se: 'learn',
@@ -258,10 +270,6 @@ export const LOG_KINDS = {
   itemSnatchUsed: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: '{name}：{text}'
-  },
-  perkNew: {
-    mark: '★', color: 'purple', importance: 'major', se: null,
-    text: '{name}が永続能力「{perk}」を覚えた（ゲームをまたいで残る）'
   },
   temptStreakCaptured: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
@@ -310,10 +318,6 @@ export const LOG_KINDS = {
   edgeCue: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: '「せーの♡」……凝縮した経験値（×{condense}）を、みんなでそろって吸いにくる'
-  },
-  raceUltimate: {
-    mark: '★', color: 'gold', importance: 'major', se: null,
-    text: '{name}の種族レベルが {level} に届いた……最上位技「{skill}」がひらいた'
   },
   squeezeSense: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
@@ -521,6 +525,7 @@ export const LOG_KINDS = {
   // 看板の攻め（battle/combatSignature.js）
   sigStrikeSet: { mark: '!', color: 'pink', importance: 'major', se: null, text: '{name}の「{label}」。床の予告の外へ！' },
   sigStrikeHit: { mark: '▼', color: 'pink', importance: 'minor', se: null, text: '「{label}」に、つかまった' },
+  girlNote: { mark: '♥', color: 'pink', importance: 'normal', se: null, text: '{text}' },   // 女の子ごとのしくみ（battle/girls/*.js）
   sigStrikeDodged: { mark: '✦', color: 'cyan', importance: 'minor', se: null, text: '「{label}」をよけた！' },
   sigTerrainSet: { mark: '◎', color: 'pink', importance: 'major', se: null, text: '{name}の「{label}」（{turns}ターン）' },
   sigSlide: { mark: '💧', color: 'cyan', importance: 'minor', se: null, text: 'ぬるぬる床で、{n}マス滑った' },
@@ -717,17 +722,9 @@ export const LOG_KINDS = {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: '拘束されたまま、{name}の{attr}に自分から触れてしまった（{n}回目）'
   },
-  perkGift: {
-    mark: '★', color: 'purple', importance: 'major', se: null,
-    text: '{name}が{from}から永続能力「{perk}」{level}段をもらった（追加枠）'
-  },
   pairAttrEffect: {
     mark: '♥', color: 'pink', importance: 'minor', se: null,
     text: '{a}と{b}の{act}：{effect}'
-  },
-  perkUp: {
-    mark: '▲', color: 'purple', importance: 'minor', se: null,
-    text: '{name}の永続能力「{perk}」が {level} 段になった'
   },
   encoreAccepted: {
     mark: '♥', color: 'pink', importance: 'major', se: null,

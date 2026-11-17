@@ -156,7 +156,7 @@ export const wave10Methods = {
     switch (s.kind) {
       case 'leash': return Boolean(this.leash && this.leash.until > turn);
       case 'wager': return Boolean(e.wager);
-      case 'steal': return run.hero?.stolenBy != null || d > (s.range ?? 1) + (this.awakenOf?.(e, 'fence_whimCat') ? this.B.awaken.catStealRange : 0);   // くわえ取り（目覚めた猫は、さらに遠くから）
+      case 'steal': return run.hero?.stolenBy != null || d > (s.range ?? 1);   // くわえ取り
       case 'overtime': return !this.exp.units.some((u) => u !== e && u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && chebyshev(u.tx, u.ty, e.tx, e.ty) <= s.range);
       case 'pointSeal': return Boolean(this.pointSeal && this.pointSeal.until > turn) || d > 1;
       case 'foxTrick': return this.hazards().some((h) => h.kind === 'fakeStairs' && h.owner === e.id);
@@ -172,7 +172,6 @@ export const wave10Methods = {
 
   // ---------- 仕掛けを置く ----------
   w10Setup(e, s) {
-    s = this.awakenSetup?.(e, s) ?? s;   // 目覚めた力：完璧な采配・狐の神託
     const W = this.B.wave10;
     const turn = this.exp.turnCount;
     const run = this.save.currentRun;
@@ -362,11 +361,10 @@ export const wave10Methods = {
       return;
     }
     if (!owner) return;
-    const strict = this.awakenOf?.(owner, 'tutorDetention');   // 目覚めた力：居残り補習
-    this.placeBarrier(owner, { kind: 'barrier', shape: 'cage', r: 1, turns: W.cageTurns + (strict ? this.B.awaken.tutorCage : 0), hp: 2, label: '補習', untilOwnerDies: true });
+    this.placeBarrier(owner, { kind: 'barrier', shape: 'cage', r: 1, turns: W.cageTurns, hp: 2, label: '補習', untilOwnerDies: true });
     this.speak(owner, 'はい、不正解。……補習ね♡');
     this.w10Log('抜き打ちテストに間違えて、補習に閉じこめられた');
-    this.gimmickDrain(owner, W.wrongMpRate * (strict ? this.B.awaken.tutorWrongMul : 1), 'hip', '補習');
+    this.gimmickDrain(owner, W.wrongMpRate, 'hip', '補習');
     this.eventAdvance?.('tutorDetention');   // イベント「補習」
   },
 
@@ -472,7 +470,7 @@ export const wave10Methods = {
       return out;
     }
     if (def.evasive && chebyshev(enemy.tx, enemy.ty, hero.tx, hero.ty) <= 1 && Math.random() < W.evasive.dodge) out.dodge = true;
-    if (def.thief && this.save.currentRun.hero?.stolenBy === enemy.id && Math.random() < (this.awakenOf?.(enemy, 'fence_whimCat') ? this.B.awaken.catPress : W.steal.pressChance)) out.press = true;
+    if (def.thief && this.save.currentRun.hero?.stolenBy === enemy.id && Math.random() < W.steal.pressChance) out.press = true;
     return out;
   },
 
@@ -507,7 +505,7 @@ export const wave10Methods = {
       this.handleEvents(this.conditions.addStatus('flustered', 2), enemy, null);
       const cond = SKILL_DEFS[def.normalSkill]?.cond;
       if (cond) this.handleEvents(this.conditions.gain(cond.id, 1, { floorKey: this.floorKey() }), enemy, null);
-      this.gimmickDrain(enemy, this.B.wave10.steal.pressMpRate * (this.awakenOf?.(enemy, 'catAttach') ? this.B.awaken.catPressMp : 1) * (this.awakenOf?.(enemy, 'fence_whimCat') ? this.B.awaken.catFencePressMul : 1), 'bust', 'やわらか押しつけ');   // 目覚めた力：なつき猫の甘え
+      this.gimmickDrain(enemy, this.B.wave10.steal.pressMpRate, 'bust', 'やわらか押しつけ');   // 目覚めた力：なつき猫の甘え
       this.w10Log(`${enemy.name}に、胸を押しつけられて取り返せなかった`);
     }
   },
@@ -592,7 +590,7 @@ export const wave10Methods = {
     if (def?.tasteFeast) {
       const n = hs.taste ?? 0;
       if (n > 0) {
-        const per = W.taste.perMark + (this.awakenOf?.(e, 'tasteTwins') ? this.B.awaken.tastePerMarkAdd : 0);   // 目覚めた力：おかわり自由
+        const per = W.taste.perMark;
         mul *= 1 + per * n;
         hs.taste = 0;
         flags.tasteFeast = n;
@@ -635,7 +633,7 @@ export const wave10Methods = {
   w10AddTaste(n, e) {
     const W = this.B.wave10.taste;
     const hs = this.w10Run();
-    const max = W.max + (this.awakenOf?.(e, 'tasteTwins') ? this.B.awaken.tasteMaxAdd : 0);   // 目覚めた力：おかわり自由
+    const max = W.max;
     hs.taste = Math.min(max, (hs.taste ?? 0) + n);
     if (hs.taste >= W.max) this.eventsTasteFull?.();   // イベント「食べ比べ」
     this.w10Callout(`味見の印 ×${hs.taste}`, this.theme(e).main, 110, 0.5);
@@ -830,8 +828,7 @@ export const wave10Methods = {
       if (def.tab && e.tabOpen && seen && near(e, W.tab.range)) hs.tab = (hs.tab ?? 0) + W.tab.perTurn;
       // 眠気：近くにいると
       if (def.drowsyAura) {
-        const deep = this.awakenOf?.(e, 'napRoom');   // 目覚めた力：深い眠りへの誘い
-        if (near(e, W.drowsy.auraRange + (deep ? this.B.awaken.napRange : 0))) this.w10AddDrowsy(W.drowsy.aura * (deep ? this.B.awaken.napAura : 1), e);
+        if (near(e, W.drowsy.auraRange)) this.w10AddDrowsy(W.drowsy.aura, e);
       }
       // 賭けの期限
       if (e.wager && e.wager.until <= turn) {
@@ -840,7 +837,7 @@ export const wave10Methods = {
         this.w10Callout('賭けに負けた……倍の MP と、お尻の重み', this.theme(e).main, 96);
         this.w10Log(`${e.name}との賭けに負けた`);
         this.w10AddHip(W.wager.loseHip, e);
-        this.gimmickDrain(e, W.wager.loseMpRate * (this.awakenOf?.(e, 'casinoBet') ? this.B.awaken.casinoLoseMul : 1), 'hip', '賭けの負け');   // 目覚めた力：仕組まれた賭け
+        this.gimmickDrain(e, W.wager.loseMpRate, 'hip', '賭けの負け');   // 目覚めた力：仕組まれた賭け
         this.eventAdvance?.('casinoBet');   // イベント「裏カジノ」
       }
     }

@@ -609,10 +609,8 @@ export const gimmickMethods = {
       const p = this.body(u);
       this.fx({ type: 'burst', x: p.x, y: p.y - 30, shapes: ['heart', 'star'], colors: [th.main, th.glow], count: 10, speed: [40, 130], size: [4, 8], life: 0.6 });
     }
-    // 入れ替わった足元に、ハートが残る（見分けるヒント）。目覚めた双子（写し身の極み）は、跡を残さず、しばらく技が強い
-    if (this.awakenOf?.(e, 'mirrorTwins')) {
-      e.mirrorBoost = sib.mirrorBoost = this.exp.turnCount + this.B.awaken.mirrorTurns;
-    } else this.hazards().push({ kind: 'mark', x: a.x, y: a.y, turns: 2, owner: e.id, color: th.main, label: '入れ替わりの跡' });
+    // 入れ替わった足元に、ハートが残る（見分けるヒント）
+    this.hazards().push({ kind: 'mark', x: a.x, y: a.y, turns: 2, owner: e.id, color: th.main, label: '入れ替わりの跡' });
     this.exp.refresh?.();
     return true;
   },
@@ -653,7 +651,6 @@ export const gimmickMethods = {
     }
     mul *= this.w10PowerMul?.(e, def, flags) ?? 1;
     mul *= this.synergyPowerMul?.(e, def, flags) ?? 1;
-    mul *= this.awakenPowerMul?.(e) ?? 1;   // 目覚めた力
     mul *= this.reworkPowerMul?.(e) ?? 1;   // リワーク：むちむち小悪魔の見とれ狙い
     mul *= this.sigPowerMul?.(e, def) ?? 1;   // 看板の攻め：舞台・寸止め・許し・余韻・合わせ技
     return mul;
@@ -688,7 +685,6 @@ export const gimmickMethods = {
     if (def?.landAfter && this.exp.units.includes(e)) this.pullToward(e, true);
     this.w10AfterHit?.(pl);   // 強敵・第6弾
     this.synergyAfterHit?.(pl);   // 相乗効果：癖の上塗り・味比べ
-    this.eventsAfterHit?.(pl);   // 目覚めた力：秘伝の点穴・押収
     this.reworkAfterHit?.(pl);   // リワーク：気まぐれ猫のじゃれつき
     this.sigAfterHit?.(pl);   // 看板の攻め：寸止めの積もり・絶頂の宣言
   },
@@ -708,6 +704,7 @@ export const gimmickMethods = {
     this.w10OnKill?.(enemy);   // 強敵・第6弾：奪われた武器・賭け・双子
     this.synergyOnKill?.(enemy);   // 相乗効果：仇討ち・支えあい
     this.sigOnKill?.(enemy);   // 看板の攻め：その子の予告・地形・宣言を片づける
+    this.girlHook?.('killed', enemy);   // 女の子ごとのしくみ
     const sib = this.twinOf(enemy);
     if (sib && ENEMIES_BY_ID[enemy.speciesId]?.twin) {
       const G = this.B.gimmick;

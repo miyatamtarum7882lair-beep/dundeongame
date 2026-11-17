@@ -13,28 +13,17 @@ import { getMarkScore, markTier, MARK_TIER_NAMES } from '../battle/learning.js';
 import { memoryLines } from '../battle/enemyMemory.js';
 import { edgeMasteryText, edgeLevelOf } from '../battle/edgeMastery.js';
 import { isEvolved } from '../battle/skillEvolution.js';
-import { PERKS, perkText } from '../battle/enemyPerks.js';
 import { enemyLevelDrainMul } from '../battle/drainLevel.js';
 import { ULTIMATE_BY_RACE } from '../data/ultimateSkills.js';
 import { bindPatternFor } from '../data/bindPatterns.js';
 import { conditionOfRace } from '../battle/economy.js';
 import { themeOf } from '../data/enemyThemes.js';
-import { raceLevelOf, raceSlotCount, RACE_LEVEL_MAX, raceDrainMul, perkMaxLevel } from '../battle/enemyPerks.js';
 import { tasteOf } from '../data/expTaste.js';
 import { styleOf } from '../data/enemyStyles.js';
 import { expScale } from '../battle/damage.js';
 
 // 経験値の目安は、いまの勇者のレベルでの本物の量（openEnemyInspect で決める）
 let expK = 1;
-
-// 次に永続能力の枠がひらく種族レベル（無ければ null）
-function nextSlotAt(rl, B) {
-  const E = B.enemyPerks;
-  const list = [];
-  for (let i = 1; i <= E.maxSlots; i++) list.push(i * E.levelsPerSlot);
-  list.push(...(B.raceLevel.extraSlotsAt ?? []));
-  return list.filter((at) => at > rl).sort((a, b) => a - b)[0] ?? null;
-}
 
 
 const PINK = '#ff4fa3';
@@ -157,33 +146,6 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
     r.firstChild.prepend(softHeartsEl(softHearts(s.value, B), s.tier === 'melting'));
   }
   panel.append(soft);
-
-  // 永続能力
-  const perks = card('永続能力（ゲームをまたいで残る）');
-  const pst = p.enemyPerks?.[race] ?? { lifetimeLevels: 0, slots: [] };
-  const E = B.enemyPerks;
-  const rl = raceLevelOf(p, race);
-  const opened = raceSlotCount(rl, B);
-  const nextAt = nextSlotAt(rl, B);
-  const ultAt = B.raceLevel.ultimateAt;
-  const cap = perkMaxLevel(rl, B);
-  const maxSlots = raceSlotCount(RACE_LEVEL_MAX, B);
-  perks.append(el('div', `種族レベル ${rl} / ${RACE_LEVEL_MAX}`, { fontSize: '15px', fontWeight: 'bold', color: '#ffd36b' }));
-  perks.append(el('div', `吸う力 ×${raceDrainMul(rl, B).toFixed(2)}（MP・経験値）　能力の段の上限 ${cap}段`, { fontSize: '12px', color: '#ffe7a8' }));
-  perks.append(el('div', `枠 ${pst.slots.length} / ${opened}（最大 ${maxSlots}）${nextAt ? `　次の枠は 種族Lv${nextAt}` : '　枠はすべてひらいた'}　${rl >= ultAt ? '最上位技：ひらいている' : `最上位技は 種族Lv${ultAt} でひらく`}`, { fontSize: '12px', color: '#cbbbd0', marginBottom: '4px' }));
-  if (!pst.slots.length) perks.append(el('div', 'まだ何も覚えていない', { fontSize: '13px', color: '#887' }));
-  for (const s of pst.slots) {
-    const bar = s.level <= 10 && cap <= 10 ? '■'.repeat(s.level) + '□'.repeat(cap - s.level) : `${s.level}/${cap}`;
-    row(perks, `${PERKS[s.id]?.name ?? s.id}　${s.level}段`, `${perkText(s.id, s.level)}　${bar}`, '#d7b5ff');
-  }
-  const bonus = pst.bonusSlots ?? [];
-  perks.append(el('div', `追加枠 ${bonus.length} / ${E.bonusSlots}（こすり合わせを完遂すると、相手から1つもらう）`, { fontSize: '12px', color: '#cbbbd0', margin: '6px 0 4px' }));
-  for (const s of bonus) {
-    const bar = s.level <= 10 && cap <= 10 ? '■'.repeat(s.level) + '□'.repeat(cap - s.level) : `${s.level}/${cap}`;
-    const from = ENEMIES_BY_ID[s.from]?.name ?? s.from ?? '';
-    row(perks, `${PERKS[s.id]?.name ?? s.id}　${s.level}段`, `${perkText(s.id, s.level)}　${bar}${from ? `（${from}から）` : ''}`, '#ffb5e6');
-  }
-  panel.append(perks);
 
   // 技
   const skills = card('技');

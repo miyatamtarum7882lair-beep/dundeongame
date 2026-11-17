@@ -8,6 +8,10 @@ import { ENEMY_DIALOGUE, choiceFor } from '../src/data/enemyDialogue.js';
 import { SKILL_DEFS } from '../src/data/skills.js';
 import { Combat } from '../src/battle/combat.js';
 import { Unit } from '../src/dungeon/unit.js';
+import { SKILL_TREES } from '../src/data/skillTrees.js';
+
+// スキルツリーで覚える技も、その子の技
+const treeSkills = (id) => { const t = SKILL_TREES[id]; return t ? ['charm', 'cruel', 'tease'].flatMap((b) => t[b] ?? []).flatMap((n) => n.effects ?? []).filter((x) => x.kind === 'skill').map((x) => x.id) : []; };
 
 // 選択肢は各敵ちょうど1技（v6）
 for (const [raceId, entry] of Object.entries(ENEMY_DIALOGUE)) {
@@ -16,7 +20,7 @@ for (const [raceId, entry] of Object.entries(ENEMY_DIALOGUE)) {
   if (!entry.choice) continue;
   // 選択肢を残した技（B.temptation.choiceSkills）だけ、その子が使える。ほかは技の刷新で外した
   if (B0.temptation.choiceSkills && !B0.temptation.choiceSkills.includes(entry.choice.skillId)) continue;
-  assert.ok([...enemy.skills, ...enemy.bindSkills].includes(entry.choice.skillId), `${raceId} cannot use ${entry.choice.skillId}`);
+  assert.ok([...enemy.skills, ...enemy.bindSkills, ...treeSkills(raceId)].includes(entry.choice.skillId), `${raceId} cannot use ${entry.choice.skillId}`);
   assert.equal(choiceFor(raceId, entry.choice.skillId), entry.choice);
   assert.equal(choiceFor(raceId, enemy.normalSkill), null);
   if (enemy.choiceSkill) assert.equal(enemy.choiceSkill, entry.choice.skillId);
@@ -66,53 +70,13 @@ const offer = (combat, enemy, skillId) => {
   assert.ok(shown, '前置きのあとに選択肢の画面が出る');
 };
 
-// 技の刷新で、キトゥンの誘いは選択肢を出さなくなった。選択肢の仕組みは、残した誘いで確かめる
-// dreamLady：拒否して身構えると、眠気は増えない
-{
-  const { combat, save, enemy } = setup('dreamLady');
-  offer(combat, enemy, 'lullaby');
-  assert.ok(combat.choice);
-  assert.equal(combat.director.busy(), false);
-  combat.resolveChoice('resist');
-  assert.equal(combat.choice, null);
-  assert.equal(combat.guarding, true);
-  finishStage(combat);
-  assert.equal(gauge(save, 'drowsy'), 0);
-}
+// 作り直し（docs/rework-plan.md）で子ごとの誘いは外した。選択肢のしくみは、仮の子（胸）の「桃色の吐息」で確かめる
+const SKILL = 'thiefPeek';
 
-// assertiveMaid：受け入れると、ドレイン強化・蓄積デバフが大きく進み、受け入れたときの状態になる
+// 避けるを選ぶと回避判定に上乗せ。成功すれば横へ避ける
 {
-  const { combat, save, enemy } = setup('assertiveMaid');
-  offer(combat, enemy, 'lookAwayQ');
-  combat.resolveChoice('accept');
-  assert.equal(combat.director.current.payload.choiceDrainMul, B.temptation.acceptDrainMul);
-  const crit = combat.director.current.payload.flags.critical ? B.critical.condMul : 1;   // フラッシュバックが出ればクリティカル
-  finishStage(combat);
-  assert.ok(Math.abs(gauge(save, 'faceLock') - SKILL_DEFS.lookAwayQ.cond.gain * B.temptation.acceptCondMul * crit) < 1e-9);
-  assert.ok(combat.conditions.has('charmed'));
-  assert.equal(save.persistent.skillEvolution.assertiveMaid.lookAwayQ.manual, 1);
-  // 続けて使っても、クールダウン中は選択肢が出ない
-  combat.useSkill(enemy, 'lookAwayQ', {});
-  assert.equal(combat.choice, null);
-  combat.director.clear();
-}
-
-// 時間切れは別カウント。ドレインは受け入れより強い
-{
-  const { combat, save, enemy } = setup('assertiveMaid');
-  offer(combat, enemy, 'lookAwayQ');
-  combat.resolveChoice('timeout');
-  assert.equal(combat.director.current.payload.choiceDrainMul, B.temptation.timeoutDrainMul);
-  finishStage(combat);
-  const st = save.persistent.skillEvolution.assertiveMaid.lookAwayQ;
-  assert.equal(st.timeout, 1);
-  assert.equal(st.manual, 0);
-}
-
-// blackRibbon：避けるを選ぶと回避判定に上乗せ。成功すれば横へ避ける
-{
-  const { combat, hero, enemy, refreshed } = setup('blackRibbon');
-  offer(combat, enemy, 'peachBreath');
+  const { combat, hero, enemy, refreshed } = setup('thiefChan');
+  offer(combat, enemy, SKILL);
   assert.ok(combat.choice);
   withRandom(0, () => combat.resolveChoice('resist'));
   assert.equal(combat.director.busy(), false);
@@ -122,63 +86,34 @@ const offer = (combat, enemy, skillId) => {
 
 // 回避に失敗すると当たるが、受け入れの強化は付かない
 {
-  const { combat, save, enemy } = setup('blackRibbon');
-  offer(combat, enemy, 'peachBreath');
+  const { combat, enemy } = setup('thiefChan');
+  offer(combat, enemy, SKILL);
   withRandom(0.99, () => combat.resolveChoice('resist'));
   assert.equal(combat.director.current.payload.choiceDrainMul, 1);
   finishStage(combat);
-  assert.equal(gauge(save, 'pinkDrunk'), SKILL_DEFS.peachBreath.cond.gain);
 }
 
-// pinkFox：押し返すと被害なし。相手は下がって1ターンひるむ
+// 受け入れると、ドレインが強くなり、受け入れた回数が残る。続けて使っても、クールダウン中は選択肢が出ない
 {
-  const { combat, save, hero, enemy } = setup('pinkFox');
-  offer(combat, enemy, 'foxPushContest');
-  assert.ok(combat.choice);
-  withRandom(0, () => combat.resolveChoice('resist'));
-  assert.equal(combat.director.current.payload.blocked, true);
-  finishStage(combat);
-  assert.equal(enemy.tx, 4);
-  assert.equal(enemy.stunTurns, 1);
-  assert.equal(gauge(save, 'hipPressure'), 0);
-  assert.equal(combat.hs.hp, combat.hs.maxHp);
-  void hero;
-}
-
-// pinkFox：押されるままになると、体勢崩しで背中を向ける → 次の背面すりすりは背面拘束
-{
-  const { combat, hero, enemy } = setup('pinkFox');
-  offer(combat, enemy, 'foxPushContest');
+  const { combat, save, enemy } = setup('thiefChan');
+  offer(combat, enemy, SKILL);
   combat.resolveChoice('accept');
+  assert.equal(combat.director.current.payload.choiceDrainMul, B.temptation.acceptDrainMul);
   finishStage(combat);
-  assert.ok(combat.conditions.has('offBalance'));
-  assert.deepEqual(hero.dir, { dx: -1, dy: 0 });
-  combat.startBound(enemy, 'foxBackRub');
-  assert.equal(combat.bound.isBackBind, true);
+  assert.equal(save.persistent.skillEvolution.thiefChan[SKILL].manual, 1);
+  combat.useSkill(enemy, SKILL, {});
+  assert.equal(combat.choice, null);
+  combat.director.clear();
 }
 
-// 自発的受容3回で、技が一度だけ進化する（技名に「・改」）
+// 時間切れは、受け入れより強く吸われる
 {
-  const { combat, save, enemy } = setup('assertiveMaid');
-  for (let i = 0; i < B.temptation.evolveManualAccept; i++) {
-    enemy.choiceCooldown = 0;
-    offer(combat, enemy, 'lookAwayQ');
-    combat.resolveChoice('accept');
-    finishStage(combat);
-  }
-  assert.equal(save.persistent.skillEvolution.assertiveMaid.lookAwayQ.evolved, true);
-  assert.equal(combat.skillLabel('lookAwayQ', enemy), '目を逸らしますか？・改');
+  const { combat, enemy } = setup('thiefChan');
+  offer(combat, enemy, SKILL);
+  combat.resolveChoice('timeout');
+  assert.equal(combat.director.current.payload.choiceDrainMul, B.temptation.timeoutDrainMul);
+  assert.ok(B.temptation.timeoutDrainMul > B.temptation.acceptDrainMul);
+  finishStage(combat);
 }
 
-// 指定の拘束技でフィニッシュすると、拘束技が進化し、上位技を永続習得する
-{
-  const { combat, save, enemy } = setup('kitten');
-  combat.bound = { binders: [{ unit: enemy, skillId: 'kittenKissHold', attr: 'mouth' }] };
-  combat.onFinish();
-  assert.deepEqual(save.persistent.learnedSkills.kitten, ['kittenFullTemptation']);
-  assert.equal(enemy.advancedSkillUnlocked, true);
-  assert.equal(save.persistent.skillEvolution.kitten.kittenKissHold.evolved, true);
-  combat.bound = null;
-}
-
-console.log('enemy choice: all checks passed');
+console.log('enemy choice: ok');

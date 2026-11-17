@@ -11,16 +11,30 @@ export const ATTR_DEFAULT_POINTS = {
   all: { cx: 0.5, cy: 0.5 }
 };
 
+// 口・手は、少し引いた構図で切り出すことがある。そのとき、切り出しの中心とは別に「部位の位置」（fx, fy）を持てる。
+//   演出（チャームポイントに触れる的・技で果てるシーンの寄り）は、部位の位置をねらう。無ければ中心と同じ
+export const FOCUS_ATTRS = ['mouth', 'hand'];
+
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const round = (v, digits) => Math.round(v * 10 ** digits) / 10 ** digits;
 
 /** @param {{zoomMin:number, zoomMax:number, defaultZoom:number}} range */
-export function clampPoint({ cx, cy, zoom } = {}, range) {
-  return {
+export function clampPoint({ cx, cy, zoom, fx, fy } = {}, range) {
+  const out = {
     cx: clamp(Number.isFinite(cx) ? cx : 0.5, 0, 1),
     cy: clamp(Number.isFinite(cy) ? cy : 0.5, 0, 1),
     zoom: clamp(Number.isFinite(zoom) ? zoom : range.defaultZoom, range.zoomMin, range.zoomMax)
   };
+  if (Number.isFinite(fx) && Number.isFinite(fy)) {
+    out.fx = clamp(fx, 0, 1);
+    out.fy = clamp(fy, 0, 1);
+  }
+  return out;
+}
+
+/** 部位の位置（画像の上の 0〜1）。決めていなければ、切り出しの中心 */
+export function charmFocus(point) {
+  return { fx: point?.fx ?? point?.cx ?? 0.5, fy: point?.fy ?? point?.cy ?? 0.5 };
 }
 
 export function defaultPointFor(speciesId, range, attrOverride) {
@@ -29,7 +43,7 @@ export function defaultPointFor(speciesId, range, attrOverride) {
   return clampPoint({ ...base, zoom: range.defaultZoom }, range);
 }
 
-// 保存形式は「配列 [{ attr, cx, cy, zoom }]」。古い「1点だけ」「全」の保存も読めるようにする
+// 保存形式は「配列 [{ attr, cx, cy, zoom, fx?, fy? }]」。古い「1点だけ」「全」の保存も読めるようにする
 function savedList(persistent, speciesId) {
   const saved = persistent?.charmPoints?.[speciesId];
   if (Array.isArray(saved)) return saved;
@@ -71,7 +85,12 @@ export function setCharmPoints(persistent, speciesId, points, range) {
   const stored = attrs.map((attr) => {
     const p = points.find((q) => q.attr === attr) ?? { attr, ...defaultPointFor(speciesId, range, attr) };
     const v = clampPoint(p, range);
-    return { attr, cx: round(v.cx, 4), cy: round(v.cy, 4), zoom: round(v.zoom, 2) };
+    const stored = { attr, cx: round(v.cx, 4), cy: round(v.cy, 4), zoom: round(v.zoom, 2) };
+    if (FOCUS_ATTRS.includes(attr) && v.fx != null) {
+      stored.fx = round(v.fx, 4);
+      stored.fy = round(v.fy, 4);
+    }
+    return stored;
   });
   persistent.charmPoints ??= {};
   persistent.charmPoints[speciesId] = stored;

@@ -2,9 +2,7 @@
 import { saveSchema, SAVE_VERSION, createDefaultSave, newRunHero } from '../data/saveSchema.js';
 import { B } from '../data/balance.js';
 import { heroStartLevel } from '../battle/heroBonus.js';
-import { migratePerkIds } from '../battle/enemyPerks.js';
 import { ENEMIES } from '../data/enemies.js';
-import { RACE_ABILITIES, isAbilityAvailable } from '../data/raceAbilities.js';
 
 const SAVE_KEY = 'dungeonGame.save';
 const BROKEN_KEY = 'dungeonGame.save.broken';
@@ -13,28 +11,9 @@ const DEBOUNCE_MS = 500;
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-function migrateRaceAbilities(data) {
-  const old = data.persistent?.raceAbilities;
-  if (!isPlainObject(old)) return;
-  const isOldShape = Object.values(old).some((value) =>
-    isPlainObject(value) && typeof value.level === 'number'
-  );
-  if (!isOldShape) return;
-
-  const next = {};
-  for (const enemy of ENEMIES) {
-    next[enemy.id] = {};
-    for (const ability of RACE_ABILITIES) {
-      const previous = old[ability.id];
-      if (previous && isAbilityAvailable(ability, enemy)) {
-        next[enemy.id][ability.id] = {
-          level: previous.level ?? 0,
-          progress: previous.progress ?? 0
-        };
-      }
-    }
-  }
-  data.persistent.raceAbilities = next;
+// 作り直し（docs/rework-plan.md）で撤廃した成長のデータを、古いセーブから消す
+function dropRemovedGrowth(data) {
+  for (const key of ['raceAbilities', 'enemyPerks', 'learnedSkills']) delete data.persistent?.[key];
 }
 
 // 保存データの上に、足りない初期値だけを補う。
@@ -66,7 +45,7 @@ export function migrate(data) {
     throw new Error('新しい版のセーブデータです。ゲームを更新してください');
   }
   const previousVersion = data.version ?? 0;
-  if (previousVersion < 8) migrateRaceAbilities(data);
+  dropRemovedGrowth(data);
   if (previousVersion < 9 && isPlainObject(data.currentRun?.hero)) {
     const hero = data.currentRun.hero;
     const bonus = 140;
@@ -96,7 +75,6 @@ export function migrate(data) {
     delete h.mainWeapon;
     delete h.glove;
   }
-  migratePerkIds(data.persistent);   // 消した永続能力を、新しいものへ置き換える
   data.version = SAVE_VERSION;
   return data;
 }
