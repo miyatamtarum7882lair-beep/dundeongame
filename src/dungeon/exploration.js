@@ -2518,7 +2518,10 @@ export class Exploration extends Emitter {
   handleDefeat() {
     if (this.defeatSeq) return;
     this.defeatSeq = true;
-    this.combat.defeatHarvest(() => {
+    this.emit('defeatStart');   // 画面が、だんだん暗くなっていく（main.js の暗転）
+    // 吸い尽くされたあと、真っ暗になってから回想へ（暗転が無いとき＝テストでは、すぐ）
+    const fadeThen = (fn) => (this.defeatFade ? this.defeatFade(fn) : fn());
+    this.combat.defeatHarvest(() => fadeThen(() => {
       this.combat.finalizeDefeat();
       this.defeatSeq = false;
       if (this.arena) {
@@ -2531,7 +2534,7 @@ export class Exploration extends Emitter {
       resetRun(this.save);
       this.combat.eco.applyNewRun();
       this.emit('runReset');   // 次の冒険は、拠点の「ダンジョンに入る」から
-    });
+    }));
   }
 
   // 堕ち度が醒める：次の階へ・クリア・拠点へ戻るたびに 1 段階下がる

@@ -724,8 +724,8 @@ export const enemyMethods = {
     if (nums.hpRate && per.hp > 0) {
       const [lo, hi] = def.category === 'attack' ? [B.damage.minRate, B.damage.maxRate] : [0, 1];
       const rate = rollRate(nums.hpRate, lo, hi, 0, B);   // 主人公のレベルとの差は見ない
-      const floor = this.bound?.giveUp ? 0 : 1;   // HP は 1 で止まる（倒れるのは、あきらめて身を任せたときだけ）
-      hpLoss = Math.max(0, Math.min(hs.hp - floor, Math.max(1, Math.round(hs.maxHp * rate * per.hp * guard * (pl.powerMul ?? 1) * (B.battle.climaxHpMul ?? 1)))));
+      // 絶頂中の打撃で HP が尽きたら、敗北
+      hpLoss = Math.max(0, Math.min(hs.hp, Math.max(1, Math.round(hs.maxHp * rate * per.hp * guard * (pl.powerMul ?? 1) * (B.battle.climaxHpMul ?? 1)))));
     }
     let mpLoss = 0;
     if (nums.mpRate && per.mp > 0) {

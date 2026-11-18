@@ -502,6 +502,7 @@ const recapView = new DefeatRecapView({
   loadPortrait: loadEnemyPortrait,
   onClose: () => {
     clock.resume('recap');
+    liftBlackout();   // 回想を閉じたら、暗転が明ける
     if (pendingAfterDefeat) showDefeatDream();
   }
 });
@@ -2078,6 +2079,35 @@ function debugLines() {
   ];
 }
 
+// ---- 敗北の暗転：倒れたらだんだん暗くなり、吸い尽くされたあと真っ暗になってから回想へ ----
+const blackout = { a: 0, target: 0, rate: 0, hold: 0, then: null };
+exploration.on('defeatStart', () => {
+  Object.assign(blackout, { target: 0.5, rate: 0.5 / 6, then: null });   // 吸われている間は、まだ見える暗さまで
+});
+exploration.defeatFade = (fn) => {
+  Object.assign(blackout, { target: 1, rate: Math.max(0.2, 1 - blackout.a) / 2.4, hold: 0.6, then: fn });
+};
+function liftBlackout(sec = 1.2) {
+  Object.assign(blackout, { target: 0, rate: Math.max(0.05, blackout.a) / sec, then: null });
+}
+function updateBlackout(dt) {
+  const b = blackout;
+  if (b.a < b.target) b.a = Math.min(b.target, b.a + b.rate * dt);
+  else if (b.a > b.target) b.a = Math.max(b.target, b.a - b.rate * dt);
+  if (b.then && b.a >= 1) {
+    b.hold -= dt;
+    if (b.hold <= 0) { const fn = b.then; b.then = null; fn(); }
+  }
+}
+function drawBlackout(g) {
+  if (blackout.a <= 0) return;
+  g.save();
+  g.globalAlpha = Math.min(1, blackout.a);
+  g.fillStyle = '#000000';
+  g.fillRect(0, 0, B.render.logicalWidth, B.render.logicalHeight);
+  g.restore();
+}
+
 function drawPauseText(g) {
   g.save();
   g.font = `bold 40px ${B.ui.fontFamily}`;
@@ -3501,6 +3531,7 @@ function render() {
   drawEncore(gHires);
   drawBoundGauge(gHires);
   if (levelOnTop) levelHud.draw(gHires, combat.hs, B.ui.fontFamily);   // 拘束中・技名の帯の間は、レベルがいちばん上（吸われていくのが見えるように）
+  drawBlackout(gHires);   // 敗北の暗転（HUD ごと覆う）
   if (clock.reasons.has('esc')) drawPauseText(gHires);   // Esc の一時停止だけ（タイトル・拠点・夢の裏には出さない）
   mouseHud.update({
     visible: !titleActive && !recapView.active() && !combat.bound,   // 拘束中は、メニューのボタンを出さない
@@ -3601,6 +3632,7 @@ function loop(nowMs) {
   heartFx.update(dt);
   kissMarks.update(dt);
   floatLog.update(dt);
+  updateBlackout(dt);
   render();
 }
 requestAnimationFrame(loop);

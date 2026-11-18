@@ -48,7 +48,17 @@ const finish = (c) => { for (let i = 0; i < 400 && c.director.busy(); i++) c.dir
   t.c.startBound(e, 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
   hs.mp = 0;
   t.c.climax.tryStart({ bound: true, mp: 0 });
-  assert.ok(hs.hp >= 1 && !t.c.defeated, '堕ち度 5 で絶頂しても、負けにはならない（HP は 1 より下がらない）');
+  // HP 1 で絶頂したら、0 になって負ける（HP 1 のまま残らない）
+  t.c.climax.reset();
+  t.c.defeated = null;
+  if (!t.c.bound) t.c.startBound(e, 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
+  hs.hp = 1;
+  hs.mp = 0;
+  t.c.climax.tryStart({ bound: true, mp: 0 });
+  assert.equal(hs.hp, 0, 'HP 1 で絶頂すると 0');
+  assert.ok(t.c.defeated, 'HP が尽きたら敗北');
+  t.c.defeated = null;
+  hs.hp = hs.maxHp;
   // あきらめて身を任せたときの絶頂だけは、ちょうど HP 0
   t.c.climax.reset();
   t.c.bound = null;

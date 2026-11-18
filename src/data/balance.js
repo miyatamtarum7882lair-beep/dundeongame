@@ -113,7 +113,7 @@ export const B = deepFreeze({
     expDrainBase: 100,      // 経験値の吸収の基礎値。吸われる量は「この値 × 各技の割合 × 重なる堕落の倍率」（レベルによる換算はしない）
     regenRate: 0.01,
     hpToMpRate: 0.6,
-    climaxHpMul: 0.4,       // 絶頂中の打撃で減る HP の倍率（緩やかに）        // 絶頂以外の打撃は HP を減らさず、最大HP比 × この率 の MP を奪う
+    climaxHpMul: 0.3,     // 絶頂中の打撃で減る HP の倍率（緩やかに）        // 絶頂以外の打撃は HP を減らさず、最大HP比 × この率 の MP を奪う
     defeatResistDrop: 5,
     touch: { mpRate: 0.08, resistDrop: 3 }
   },
@@ -843,12 +843,11 @@ export const B = deepFreeze({
   fall: {
     // 堕ち度（data/corruption.js）：ダンジョンに入るたびに 0、絶頂するたびに +1（上限 5）。段ごとに：
     //   drainPerLevel：吸われる量（経験値・MP）+ / capPerLevel：一度に吸われる上限（段数）+
-    //   climaxHp：絶頂で減る HP（最大HP比。堕ち度 0〜5）。どの段でも、絶頂で HP は 1 より下がらない（堕ち度で負けにはならない）
-    //   HP が 0 になって負けるのは、メニューの「あきらめる」で身を任せたときの絶頂だけ
+    //   climaxHp：絶頂で減る HP（最大HP比。堕ち度 0〜5）。HP が 0 になったら敗北
     drainPerLevel: 0.3,
     mpPerLevel: 0.15,
     capPerLevel: 0.4,
-    climaxHp: [0.1, 0.15, 0.2, 0.25, 0.3, 0.35],   // 10% から 5% ずつ増える（堕ち度 5 は 35%）
+    climaxHp: [0.08, 0.11, 0.14, 0.17, 0.2, 0.23],   // 8% から 3% ずつ増える（堕ち度 5 は 23%）
     rpPerLevel: 0.15,       // 雪辱ポイント：段階ごとに +15%（堕落で +75%）
     breathMpRate: 0.05,     // 甘い呼吸：誘いに乗ると、最大MPのこれだけ戻る
     meltHpMul: 0.85,        // とろけ肌：絶頂で減る HP

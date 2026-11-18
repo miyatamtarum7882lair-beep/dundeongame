@@ -135,7 +135,7 @@ export const climaxMethods = {
     this.climax.tryStart({ bound: true, mp: this.hs.mp });
   },
 
-  /** 絶頂で減る HP：堕ち度の段で決まる。どの段でも 1 より下がらない（あきらめて身を任せたときだけ、ちょうど 0 = 敗北） */
+  /** 絶頂で減る HP：堕ち度の段で決まる。HP が尽きたら敗北（あきらめて身を任せたときは、ちょうど 0） */
   fallClimaxHpLoss() {
     const { B, hs } = this;
     const L = fallLevelOf(this.p);
@@ -143,7 +143,7 @@ export const climaxMethods = {
     let n = Math.round(hs.maxHp * (B.fall.climaxHp?.[L] ?? B.climax.startHpLossRate));
     if (hasBlessing(this.p, 'meltSkin')) n = Math.round(n * B.fall.meltHpMul);   // とろけ肌
     n = Math.round(n * relicEff(this.save).climaxHpMul);   // 呪い「甘い足枷」
-    return Math.max(0, Math.min(n, hs.hp - 1));
+    return Math.max(0, Math.min(Math.max(1, n), hs.hp));   // 少なくとも 1 は減る（HP 1 のまま残らない）
   },
 
   /** 重なる堕落の、吸われる経験値の倍率（ターンごと・永続デバフが深まったときに数え直す）。深まったら知らせる */

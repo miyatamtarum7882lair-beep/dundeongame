@@ -148,7 +148,7 @@ export function openGameMenu(o) {
     brow('吸われる経験値', `×${(1 + F.drainPerLevel * cs.level).toFixed(2)}`);
     brow('吸われる MP', `×${(1 + F.mpPerLevel * cs.level).toFixed(2)}`);
     brow('一度に吸われる上限', `×${(1 + F.capPerLevel * cs.level).toFixed(2)}`);
-    brow('次の絶頂で減る HP', `最大HPの ${Math.round((F.climaxHp[cs.level] ?? 0) * 100)}%（1 より下がらない）`);
+    brow('次の絶頂で減る HP', `最大HPの ${Math.round((F.climaxHp[cs.level] ?? 0) * 100)}%（0 になったら負け）`);
     brow('これまでの最高', `${bestFallLevel(p)} 段`);
     box.append(el('div', '恩恵', { fontSize: '13px', fontWeight: 'bold', color: '#ffd6ec', marginTop: '8px' }));
     for (const b of FALL_BLESSINGS) {
