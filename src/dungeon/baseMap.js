@@ -9,7 +9,9 @@ import { TILE } from './generate.js';
 // 置き物（id → 名前・何をするか）。x, y はマップの中の位置
 export const BASE_PROPS = {
   weaponRack: { name: '武器の棚', hint: '持っていく武器を選ぶ' },
-  upgradeAltar: { name: '雪辱の祭壇', hint: '雪辱ポイントで強化・交換所' },
+  upgradeAltar: { name: '雪辱の祭壇', hint: '雪辱ポイントで、勇者のスキルウェブを開く' },
+  supplyBox: { name: '補充の箱', hint: '道具を補充する（決めた数まで。勇者のスキルウェブで増える）' },
+  webAltar: { name: '織り直しの祭壇', hint: '雪辱ポイントで、弱さ・敵のウェブを消す／敵のウェブを開いてポイントを得る' },
   levelPotion: { name: 'レベルもどし薬', hint: '吸われた開始レベルを戻す' },
   mirror: { name: '姿見', hint: 'ステータス' },
   bookshelf: { name: '本棚', hint: '図鑑' },
@@ -59,7 +61,9 @@ export function generateBaseMap(statueIds, stages) {
   place('debugSign', 12, 5);
   place('exitPath', 16, 5);
   place('guideCat', 11, 3);   // はじめの位置のすぐ横（ui/guideCatView.js）
-  place('debugArmory', 14, 3);   // デバッグ：装備を自由に（ui/debugLoadoutView.js）
+  place('debugArmory', 14, 3);
+  place('webAltar', 4, 3);
+  place('supplyBox', 4, 5);   // 補充の箱（battle/refill.js）   // 織り直しの祭壇（ui/webAltarView.js）   // デバッグ：装備を自由に（ui/debugLoadoutView.js）
   // 下：立ち姿。5 人ずつ並んで、まとまりのあいだは縦の通路。前に立って、上を向いて調べる
   const statues = statueIds.map((id, i) => {
     const g = Math.floor(i / GROUP);

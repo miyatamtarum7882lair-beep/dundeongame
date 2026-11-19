@@ -4,16 +4,18 @@
 //   persistent.dreamNext = { raceId, choice, mpMul?, gold? }  次の冒険の始まりに economy.applyNewRun が反映して消す
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
+import { WEAKNESSES } from '../data/weaknesses.js';
+import { addWeakness, easeWeakness, weakPct } from './weakness.js';
 
 export const DREAM_CHOICES = {
   sweet: {
     label: '甘える',
-    desc: '次の冒険は最大MP ×1.3 で始まる。そのかわり、この子への負け癖 +1',
+    desc: '次の冒険は最大MP ×1.3 で始まる。そのかわり、永続デバフ「誘いに弱い」+7%',
     reply: 'ふふ……いい子♡ 起きても、ちゃんとわたしのこと思い出してね？'
   },
   refuse: {
     label: '拒む',
-    desc: 'この子の部位への耐性 +4（永続）。そのかわり、この子の種族のレベル +2',
+    desc: 'この子の部位への弱さ −7%（永続デバフが浅くなる）。そのかわり、この子の種族のレベル +2',
     reply: '……そっか。じゃあ次は、もっと強くなって会いに行くね。逃げられないくらいに♡'
   },
   again: {
@@ -35,19 +37,17 @@ export function applyDream(p, B, raceId, choice) {
   const notes = [];
   p.dreamNext = { raceId, choice };
   if (choice === 'sweet') {
-    const byRace = p.debuffs.loseHabit.byRace;
-    const before = byRace[raceId] ?? 0;
-    byRace[raceId] = Math.min(B.habit.loseMax, before + 1);
+    const ev = addWeakness(p, B, 'tempt');
     p.dreamNext.mpMul = B.dream.sweetMpMul;
-    notes.push(`${name}への負け癖 ${before} → ${byRace[raceId]}`, `次の冒険は最大MP ×${B.dream.sweetMpMul}`);
+    notes.push(`誘いに弱い ${ev.before}% → ${ev.after}%`, `次の冒険は最大MP ×${B.dream.sweetMpMul}`);
   } else if (choice === 'refuse') {
-    const attr = charmAttrsOf(raceId).find((a) => p.resistances[a] !== undefined) ?? 'mouth';
-    const cur = p.resistances[attr] ?? 0;
-    p.resistances[attr] = Math.min(100, cur + B.dream.refuseResist);
+    const attr = charmAttrsOf(raceId).find((a) => WEAKNESSES[a]) ?? 'mouth';
+    const cur = weakPct(p, attr);
+    easeWeakness(p, attr, B.weakness.step);
     // 次にダンジョンに入ったとき、その子の種族だけ強い（その冒険の間）
     p.dreamEnemyLevels ??= {};
     p.dreamEnemyLevels[raceId] = (p.dreamEnemyLevels[raceId] ?? 0) + B.dream.refuseEnemyLevel;
-    notes.push(`耐性 ${cur} → ${p.resistances[attr]}`, `${name}の種族レベル +${B.dream.refuseEnemyLevel}`);
+    notes.push(`${WEAKNESSES[attr].label} ${cur}% → ${weakPct(p, attr)}%`, `${name}の種族レベル +${B.dream.refuseEnemyLevel}`);
   } else if (choice === 'again') {
     p.dreamNext.gold = B.dream.againGold;
     p.consumables ??= {};

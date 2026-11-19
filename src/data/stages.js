@@ -3,6 +3,7 @@
 //   ステージごとに、地形の作り（generate.js の layout）・視界・敵の強さ・特別な地面（草むら・花畑）が変わる
 //   planned: まだ作っていないステージ（拠点では「準備中」と出す）
 import { ENEMIES_BY_ID } from './enemies.js';
+import { weakStageTo } from '../battle/weakness.js';
 
 export const STAGES = [
   {
@@ -100,12 +101,13 @@ export function spawnWeightsFor(persistent, B, stageId) {
     }
     let w = base[sp] ?? B.dungeon.defaultSpawnWeight ?? 1;
     if (favored.has(sp)) w *= bias.mul;
-    // 夢魔の寝室：負け癖が深い子ほど「甘い思い出」として出てくる
+    // 夢魔の寝室：主人公が弱い子ほど「甘い思い出」として出てくる（前は負け癖）
     const mem = B.stages?.[stageId]?.memoryBias;
-    if (mem) w *= 1 + mem * (persistent?.debuffs?.loseHabit?.byRace?.[sp] ?? 0);
+    if (mem && persistent) w *= 1 + mem * weakStageTo(persistent, sp, B);
     // イベントの途中の子は、よく出てくる（見習いサキュバス：見逃すほど、また会いに来る）
     w *= eventSpawnMul(persistent, B, sp);
     w *= balance[sp] ?? 1;   // 出会いの少ない子ほど、出やすい
+    if (ENEMIES_BY_ID[sp]?.unique) w *= B.unique?.spawnMul ?? 1;   // ユニーク：ほかの子より少し出にくい
     out[sp] = w;
   }
   return out;

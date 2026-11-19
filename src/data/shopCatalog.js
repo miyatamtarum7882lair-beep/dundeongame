@@ -10,6 +10,7 @@ export const ITEMS = {
   charmAmulet: { name: '身代わりのお守り', price: 150, desc: '持っているだけで、絶頂の瞬間の吸い上げを 1 回だけ防ぐ（自動で消費）', passive: true },
   lurePerfume: { icon: '❦', name: '誘惑の香水', price: 80, desc: 'この階の敵をすべて呼び寄せる。20 ターンの間、倒した敵の経験値が 1.5 倍' },
   uncurseCharm: { icon: '✧', name: '解呪の札', price: 120, desc: '着けている呪いの装身具を、すべて外す（祝福の装身具は残る）' },
+  trapSight: { icon: '◈', name: '罠見の水晶', price: 70, desc: 'この階に隠れているトラップを、すべて見えるようにする（良い効果は水色、悪い効果はピンク）' },
   // 堕ち度を操作する（data/corruption.js の corruptionShift）
   fallNectar: { icon: '❣', name: '堕落の蜜', price: 60, desc: '堕ち度が 1 段上がる。甘さで MP が最大値の 30% 回復する' },
   purityWater: { icon: '✧', name: '清めの聖水', price: 140, desc: '堕ち度が 1 段下がる（0 より下にはならない）' }
@@ -54,6 +55,10 @@ export const BASE_UPGRADES = {
   pickupLuck: { name: '落とし物の勘', desc: '床に装備が落ちている確率 +12%', max: 3, cost: (lv) => 35 + lv * 30 },
   restoreUp: { name: '呼び戻しの心得', desc: '行商ちゃんの「力を呼び戻す」で戻るレベル +10%（吸われた分の 50% → 60%…）', max: 3, cost: (lv) => 40 + lv * 35 },
   detourPlus: { name: '道しるべ', desc: '階段を降りるときの寄り道の選択肢 +1（3 つ → 4 つ）', max: 1, cost: () => 120 },
+  // 探索（勇者のスキルウェブの、道具と探索のゾーン）
+  searchSense: { name: '索敵', desc: (lv, B) => `ミニマップに、まわり ${B.explore.searchRadius[Math.min(3, lv + 1)] === Infinity ? '階のすべて' : `${B.explore.searchRadius[Math.min(3, lv + 1)]} マス`}の敵が映る`, max: 3, cost: (lv) => 50 + lv * 45 },
+  stairSense: { name: '階段の気配', desc: (lv, B) => `階段の場所が分かるまでのターン -${B.explore.stairSensePer}（${B.explore.revealStairsTurns - B.explore.stairSensePer * (lv + 1)} ターン）`, max: 2, cost: (lv) => 45 + lv * 40 },
+  refill: { name: '補充の心得', desc: '拠点の「補充の箱」で、補充できる道具が増える', max: 3, cost: (lv) => 40 + lv * 40 },
   appraise: { name: '呪いの目利き', desc: '床の装身具が呪われているか、見抜けることがある（1 段ごとに +30%）', max: 3, cost: (lv) => 40 + lv * 35 },
   // ---- 武器（data/weapons.js）。開放は吸われない ----
   unlockFist: { name: '拳の開放', group: 'weapon', noDrain: true, desc: '拳を持っていけるようになる（正面の 1 マス。一撃が重い。触れてしまっても連撃は止まらない）', max: 1, cost: () => 80 },

@@ -76,8 +76,8 @@ export const synergyMethods = {
   /** 相乗効果を合わせた、その子の吸う量の倍率（系統の共鳴・虜の名・噂の共有） */
   synergyDrainMul(u) {
     if (!u?.speciesId) return 1;
-    return synergyRaceMul(this.p, u.speciesId, this.B) * this.rumorMul(u) * (this.eliteDrainMul?.(u) ?? 1)   // エリートの昂り・美食家・群れの長も
-      * (this.duoAttrMul?.(u) ?? 1);   // 連携行動の永続デバフ（両耳疼き など）：その部位の子に、吸われやすい
+    // 系統の共鳴・虜の名・噂の共有・連携の印は、永続デバフの作り直し（docs/debuffs.md）で外した。エリートの昂り・美食家・群れの長だけ
+    return this.eliteDrainMul?.(u) ?? 1;
   },
 
   /** 噂の共有：自分の永続デバフを刻んだ子が近くにいると、その子から弱点を聞いている */

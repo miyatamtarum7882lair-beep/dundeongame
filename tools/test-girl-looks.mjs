@@ -17,21 +17,21 @@ import { getCharmPoints, setCharmPoints, charmFocus, FOCUS_ATTRS } from '../src/
     assert.equal(artIdOf(id), id, `${id} は自分の絵`);
     assert.equal(hairStylesFor(id).length, 2, `${id} の髪型は 2 種類`);
   }
-  assert.equal(sheetIdFor('kissDevil'), 'kissDevil.devil_original', '初期の髪型');
-  assert.equal(sheetIdFor('kissDevil', 'devil_short'), 'kissDevil.devil_short');
-  assert.equal(sheetIdFor('kissDevil', 'nope'), 'kissDevil.devil_original', '知らない髪型は初期の髪型');
+  assert.equal(sheetIdFor('kissDevil'), 'kissDevil.long', '初期の髪型');
+  assert.equal(sheetIdFor('kissDevil', 'short'), 'kissDevil.short');
+  assert.equal(sheetIdFor('kissDevil', 'nope'), 'kissDevil.long', '知らない髪型は初期の髪型');
   assert.equal(hasLooks('npcWarrior'), false, '男の冒険者は選べない');
   assert.equal(sheetIdFor('npcWarrior'), 'npcWarrior');
 
-  assert.deepEqual(getGirlLook(p, 'kissDevil'), { style: 'devil_original', hairColor: null }, '初期は元の色');
-  const v = setGirlLook(p, 'kissDevil', { style: 'devil_short' });
-  assert.deepEqual(v, { style: 'devil_short', hairColor: null });
+  assert.deepEqual(getGirlLook(p, 'kissDevil'), { style: 'long', hairColor: null }, '初期は元の色');
+  const v = setGirlLook(p, 'kissDevil', { style: 'short' });
+  assert.deepEqual(v, { style: 'short', hairColor: null });
   setGirlLook(p, 'kissDevil', { hairColor: '#FF6FB5' });
-  assert.deepEqual(getGirlLook(p, 'kissDevil'), { style: 'devil_short', hairColor: '#ff6fb5' }, '髪型はそのまま、色は小文字');
+  assert.deepEqual(getGirlLook(p, 'kissDevil'), { style: 'short', hairColor: '#ff6fb5' }, '髪型はそのまま、色は小文字');
   setGirlLook(p, 'kissDevil', { hairColor: null });
   assert.equal(getGirlLook(p, 'kissDevil').hairColor, null, '元の色に戻せる');
   p.girlLooks.kissDevil = { style: 'bald', hairColor: 'red' };
-  assert.deepEqual(getGirlLook(p, 'kissDevil'), { style: 'devil_original', hairColor: null }, '壊れた値は初期値');
+  assert.deepEqual(getGirlLook(p, 'kissDevil'), { style: 'long', hairColor: null }, '壊れた値は初期値');
 }
 
 // ---- 口・手の位置（切り出しの中心とは別） ----

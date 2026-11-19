@@ -421,13 +421,23 @@ async function collectFinalFrames(dir, motionIds) {
   for (const mid of motionIds) {
     const m = getMotion(mid);
     const file = findImage(dir, mid);
-    const drawnFrames = file ? await readFinalStrip(file, m.draw, `${mid}.png`) : null;
+    let drawnFrames = file ? await readFinalStrip(file, m.draw, `${mid}.png`) : null;
+    // 横長の 1 枚が無く、描いたコマが 1 枚ずつ（<モーション>_1.png, _2.png …）置いてあるとき：番号は「描いたコマ」の番号
+    //   （横長の 1 枚があるときの <モーション>_<番号> は、これまでどおり「並べたコマ」の差し替え）
+    const perDrawn = !file && findImage(dir, `${mid}_1`);
+    if (perDrawn) {
+      drawnFrames = [];
+      for (let k = 1; k <= m.draw; k++) {
+        const f = findImage(dir, `${mid}_${k}`);
+        drawnFrames.push(f ? (await readFinalStrip(f, 1, path.basename(f)))?.[0] ?? null : null);
+      }
+    }
     const local = [];
     let ok = true;
     for (let i = 0; i < m.layout.length && ok; i++) {
       const label = `${mid} の${i + 1}コマ目`;
       let frame = null;
-      const over = findImage(dir, `${mid}_${i + 1}`);
+      const over = perDrawn ? null : findImage(dir, `${mid}_${i + 1}`);
       const token = m.layout[i];
       let match = null;
       if (over) {
@@ -469,15 +479,29 @@ async function buildOne(id, dir, outId) {
 
   // 1. 各モーションの画像を読み、コマに切り分ける
   const drawn = new Map();
+  const perDrawnSet = new Set();
   for (const mid of motionIds) {
     const m = getMotion(mid);
     const file = findImage(dir, mid);
-    if (!file) continue;
-    drawn.set(mid, splitStrip(await readKeyed(file), m.draw, `${mid}.png`));
+    if (file) {
+      drawn.set(mid, splitStrip(await readKeyed(file), m.draw, `${mid}.png`));
+    } else if (findImage(dir, `${mid}_1`)) {
+      // 描いたコマが 1 枚ずつ（<モーション>_1.png, _2.png …）のとき：番号は「描いたコマ」の番号
+      perDrawnSet.add(mid);
+      const list = [];
+      for (let k = 1; k <= m.draw; k++) {
+        const f1 = findImage(dir, `${mid}_${k}`);
+        if (!f1) { list.push(null); continue; }
+        const raw = await readKeyed(f1);
+        removeStrays(raw, 0, raw.width - 1);
+        list.push(cropBox(raw, 0, raw.width - 1));
+      }
+      drawn.set(mid, list);
+    }
   }
 
   // 2. 縮尺の基準は idle の1コマ目
-  const idleOverride = await loadOverride(dir, 'idle', 1);
+  const idleOverride = perDrawnSet.has('idle') ? null : await loadOverride(dir, 'idle', 1);
   const idleRaw = idleOverride?.kind === 'raw' ? idleOverride.frame : drawn.get('idle')?.[0];
   if (!idleRaw && idleOverride?.kind !== 'final') {
     throw new Error(`idle の画像がありません（縮尺の基準です）。${dir}/idle.png を置いてください`);
@@ -515,7 +539,7 @@ async function buildOne(id, dir, outId) {
     for (let i = 0; i < m.layout.length && ok; i++) {
       const label = `${mid} の${i + 1}コマ目`;
       let frame = null;
-      const override = await loadOverride(dir, mid, i + 1);
+      const override = perDrawnSet.has(mid) ? null : await loadOverride(dir, mid, i + 1);
 
       if (override) {
         frame = override.kind === 'final'

@@ -13,6 +13,7 @@
 // 作り直し（docs/rework-plan.md）で、子ごとの技はすべて外した。残っているのは共通技と、
 // 余韻の囮（skillsDecoy.js）だけ。新しい子の技は、その子のキャラ設計書を作ってから足す。
 import { DECOY_SKILL_DEFS } from './skillsDecoy.js';
+import { STAGE1B_SKILL_DEFS } from './stage1Girls.js';
 
 const BASE_SKILL_DEFS = {
   normalAttack: { category: 'attack', fx: 'hit', se: 'thud' },
@@ -33,19 +34,18 @@ const BASE_SKILL_DEFS = {
   drainBerochu: { category: 'special', attr: 'mouth', fx: 'kiss', se: 'vacuumKiss', motion: 'skill_sexyPose', windupSe: 'warning' },
 
   // ---- シーフちゃん（docs/girls/thiefChan.md。しくみは battle/girls/thiefChan.js）----
-  thiefPick: { category: 'attack', attr: 'bust', fx: 'embrace', se: 'bustRub', cond: { id: 'thiefCarefree', gain: 1 } },
+  thiefPick: { category: 'attack', attr: 'bust', fx: 'embrace', se: 'bustRub' },
   thiefBackHold: { category: 'bind', attr: 'bust', fx: 'embrace', se: 'pafuDrain', alwaysBack: true },
   thiefKiss: { category: 'special', attr: 'mouth', fx: 'blowKiss', se: 'kissAir', motion: 'charm' },
   thiefPeek: { category: 'special', attr: 'bust', fx: 'pose', se: 'warning', motion: 'charm', resist: 'dodge' },
   thiefShadow: { category: 'special', attr: 'bust', fx: 'embrace', se: 'bustRub', motion: 'attack_down', blink: true },
-  thiefSig: { category: 'special', attr: 'bust', fx: 'pose', se: 'warning', motion: 'skill_signature', windupSe: 'warning',
-    setup: { kind: 'strike', pattern: 'feint', mpRate: 0.16, attr: 'bust', label: 'うしろから抱きつき', awake: { mpRate: 0.26 } } },
+  // 胸の目隠しスリ：隣で、胸に顔をうずめさせて目隠し。見えないうちに、お金か持ち物を抜き取る（離れていればよけられる）
+  thiefSig: { category: 'special', attr: 'bust', fx: 'embrace', se: 'bustRub', motion: 'skill_signature', windupSe: 'warning' },
   thiefUltHold: { category: 'bind', attr: 'bust', fx: 'embrace', se: 'pafuDrain', alwaysBack: true, ultimate: true },
   thiefUltHeart: { category: 'special', attr: 'mouth', fx: 'blowKiss', se: 'deepDrainKiss', motion: 'skill_signature', windupSe: 'warning', ultimate: true },
-  thiefUltVault: { category: 'special', attr: 'bust', fx: 'pose', se: 'heartBurst', motion: 'skill_signature', windupSe: 'warning', ultimate: true },
 
   // ---- キス小悪魔（docs/girls/kissDevil.md。しくみは battle/girls/kissDevil.js）----
-  kissPeck: { category: 'attack', attr: 'mouth', fx: 'kiss', se: 'kissAir', cond: { id: 'kissLinger', gain: 1 } },
+  kissPeck: { category: 'attack', attr: 'mouth', fx: 'kiss', se: 'kissAir' },
   kissHug: { category: 'bind', attr: 'mouth', fx: 'kiss', se: 'vacuumKiss' },
   kissTriple: { category: 'special', attr: 'mouth', fx: 'blowKiss', se: 'kissAir', motion: 'charm' },
   kissHoming: { category: 'special', attr: 'mouth', fx: 'blowKiss', se: 'kissAir', motion: 'charm' },
@@ -58,7 +58,7 @@ const BASE_SKILL_DEFS = {
   kissStorm: { category: 'special', attr: 'mouth', fx: 'blowKiss', se: 'warning', motion: 'skill_signature', windupSe: 'warning', ultimate: true,
     setup: { kind: 'strike', pattern: 'rhythm', mpRate: 0.2, attr: 'mouth', label: 'キスの大嵐', awake: { mpRate: 0.3 } } },
   // ---- ももちゃん（docs/girls/peachGal.md。しくみは battle/girls/peachGal.js）----
-  peachRub: { category: 'attack', attr: 'hip', fx: 'embrace', se: 'hipStroke', cond: { id: 'peachScent', gain: 1 } },
+  peachRub: { category: 'attack', attr: 'hip', fx: 'embrace', se: 'hipStroke' },
   peachCushion: { category: 'bind', attr: 'hip', fx: 'embrace', se: 'hipStroke' },
   peachSwing: { category: 'special', attr: 'hip', fx: 'pose', se: 'warning', motion: 'charm' },
   peachMist: { category: 'special', attr: 'hip', fx: 'breath', se: 'breath', motion: 'charm',
@@ -72,7 +72,7 @@ const BASE_SKILL_DEFS = {
   peachTogether: { category: 'special', attr: 'hip', fx: 'pose', se: 'temptAccept', motion: 'beg', windupSe: 'warning', ultimate: true },
 
   // ---- メイドさん（docs/girls/jitoMaid.md。しくみは battle/girls/jitoMaid.js）----
-  maidStepOn: { category: 'attack', attr: 'foot', fx: 'stomp', se: 'footPress', cond: { id: 'maidRecorded', gain: 1 } },
+  maidStepOn: { category: 'attack', attr: 'foot', fx: 'stomp', se: 'footPress' },
   maidKnee: { category: 'bind', attr: 'foot', fx: 'stomp', se: 'footPress' },
   maidReport: { category: 'special', attr: 'bust', fx: 'pose', se: 'warning', motion: 'skill_signature' },
   maidZone: { category: 'special', attr: 'foot', fx: 'pose', se: 'warning', motion: 'charm', resist: 'dodge' },
@@ -86,7 +86,7 @@ const BASE_SKILL_DEFS = {
   maidUltReport: { category: 'special', attr: 'foot', fx: 'pose', se: 'warning', motion: 'skill_signature', windupSe: 'warning', ultimate: true,
     setup: { kind: 'strike', pattern: 'safe', mpRate: 0.24, attr: 'foot', label: '二重予告の本日の弱点', awake: { mpRate: 0.34 } } },
   // ---- 甘やかしお姉さん（docs/girls/sweetOnee.md。しくみは battle/girls/sweetOnee.js）----
-  sweetPat: { category: 'attack', attr: 'hand', fx: 'embrace', se: 'bustRub', cond: { id: 'sweetDepend', gain: 1 } },
+  sweetPat: { category: 'attack', attr: 'hand', fx: 'embrace', se: 'bustRub' },
   sweetHold: { category: 'bind', attr: 'hand', fx: 'embrace', se: 'pafuDrain' },
   sweetBeckon: { category: 'special', attr: 'hand', fx: 'pose', se: 'warning', motion: 'charm' },
   sweetHeart: { category: 'special', attr: 'hand', fx: 'blowKiss', se: 'kissAir', motion: 'charm' },
@@ -100,6 +100,9 @@ const BASE_SKILL_DEFS = {
   sweetUltHug: { category: 'special', attr: 'hand', fx: 'embrace', se: 'deepDrainKiss', motion: 'skill_signature', ultimate: true },
   sweetUltLull: { category: 'special', attr: 'hand', fx: 'pose', se: 'warning', motion: 'skill_signature', windupSe: 'warning', ultimate: true,
     setup: { kind: 'strike', pattern: 'rhythm', r: 4, waves: 4, mpRate: 0.18, attr: 'hand', label: '二重のよしよし子守唄', awake: { mpRate: 0.28 } } },
+
+  // ---- ステージ 1 の後半の 5 人（data/stage1Girls.js）----
+  ...STAGE1B_SKILL_DEFS,
 
   // ---- 余韻の囮（skillsDecoy.js）----
   ...DECOY_SKILL_DEFS

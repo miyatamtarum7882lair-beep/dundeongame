@@ -45,5 +45,6 @@ export const TERRAIN_KINDS = {
   sofa: { label: 'ふかふかソファ', icon: '♥', color: '#ff7ac8' },
   light: { label: 'スポットライト', icon: '✦', color: '#fff3c0' },
   stage: { label: '舞台', icon: '★', color: '#ff4f7a' },
-  fence: { label: 'ハートの柵', icon: '♥', color: '#ff4fa3' }
+  fence: { label: 'ハートの柵', icon: '♥', color: '#ff4fa3' },
+  mist: { label: '桃色のもや', icon: '♨', color: '#ff9ab8' }   // 桃色吐息小悪魔（battle/girls/pinkBreathImp.js）：上にいると、口から吸われやすい
 };

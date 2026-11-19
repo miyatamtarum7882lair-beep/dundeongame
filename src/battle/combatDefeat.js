@@ -14,10 +14,15 @@ import { CONDITIONS, condStageLabel } from '../data/conditioning.js';
 import { themeOf } from '../data/enemyThemes.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { HARVEST_LINES, bindTag } from './combatShared.js';
+import { WEAKNESSES } from '../data/weaknesses.js';
+import { weakTo } from './weakness.js';
+import { applyDefeatChoice, choiceRp, webGainTotal } from './defeatChoice.js';
+
+const round1 = (v) => Math.round(v * 10) / 10;
 
 export const defeatMethods = {
   // 敗北の回想に出す内容（finalizeDefeat の中で集める）
-  buildDefeatRecap(d, beforeLose) {
+  buildDefeatRecap(d) {
     const p = this.p;
     const rs = this.runStats();
     const name = ENEMIES_BY_ID[d.raceId]?.name ?? d.name;
@@ -33,9 +38,16 @@ export const defeatMethods = {
       peakLevel: rs.peakLevel,
       level: this.hs.level,
       defeats: p.codex?.entries?.[d.raceId]?.defeats ?? 0,
-      loseHabit: { from: beforeLose, to: p.debuffs.loseHabit.byRace[d.raceId] ?? 0 },
+      weakTo: weakTo(p, d.raceId),   // その子への弱さ（負け癖の代わり）
       harvest: this.harvest ? { ...this.harvest } : null,
       rpGain: this.lastRpGain ?? 0,
+      choice: this.pendingDefeatChoice ? {
+        rpBase: this.pendingDefeatChoice.rpBase,
+        vowRp: choiceRp('vow', this.pendingDefeatChoice.rpBase, this.B),
+        forgetRp: choiceRp('forget', this.pendingDefeatChoice.rpBase, this.B),
+        webTotal: Math.round(webGainTotal(this.pendingDefeatChoice.webGain)),
+        forgetKeep: this.B.defeatChoice.forget.webKeep
+      } : null,
       hints
     };
   },
@@ -290,114 +302,32 @@ export const defeatMethods = {
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const hy = this.head(hero).y;
-    // 負け癖：無理やり負かされたときは上がらない。自分からあきらめたときだけ
-    const voluntary = Boolean(this.save.currentRun.gaveUp);
     {
-      const byRace = p.debuffs.loseHabit.byRace;
-      const seenRace = new Set([d.raceId]);
-      // その場にいただけの子（手を出していない子）は、負け癖が上がらない
-      for (const u of present) {
-        if (seenRace.has(u.speciesId)) continue;
-        seenRace.add(u.speciesId);
-        if (!voluntary) continue;
-        if (!culprits.includes(u) && !u.hitHero) continue;   // 技を当てた子・拘束した子だけ
-        if (Math.random() >= H.bystanderLoseChance) continue;
-        const before = byRace[u.speciesId] ?? 0;
-        if (before >= B.habit.loseMax) continue;
-        byRace[u.speciesId] = before + 1;
-        harvest.debuffs.push(`負け癖・${u.name} ${before} → ${before + 1}`);
-        this.emit('log', 'loseHabitUp', { name: u.name, stage: before + 1 });
-      }
-      // 拘束していたほかの子たちも、負かした子と同じように刻む（負け癖・永続デバフ）
-      for (const u of culprits) {
-        if (u.speciesId === d.raceId) continue;
-        const before = byRace[u.speciesId] ?? 0;
-        const next = voluntary ? Math.min(B.habit.loseMax, before + 1 + (H.causeLoseExtra ?? 0)) : before;
-        if (next > before) {
-          byRace[u.speciesId] = next;
-          harvest.debuffs.push(`負け癖・${u.name} ${before} → ${next}`);
-          this.emit('log', 'loseHabitUp', { name: u.name, stage: next });
-        }
-        const cid = Object.keys(CONDITIONS).find((id) => CONDITIONS[id].source === u.speciesId);
-        if (cid) {
-          const ev = [];
-          const n = (B.conditioning.defeatOnsets ?? 1);
-          for (let k = 0; k < n; k++) ev.push(...this.conditions.markOnset(cid, `defeat:${p.runCount}:${u.speciesId}:${k}`));
-          if (ev.length) {
-            harvest.debuffs.push(`${condStageLabel(cid, this.conditions.stage(cid))}に悪化`);
-            this.handleEvents(ev, u, null);
-          }
-        }
-      }
-      // 負かした敵の負け癖は、さらに深く
-      if (H.causeLoseExtra && voluntary) {
-        const before = byRace[d.raceId] ?? 0;
-        const next = Math.min(B.habit.loseMax, before + H.causeLoseExtra);
-        if (next > before) {
-          byRace[d.raceId] = next;
-          harvest.debuffs.push(`負け癖・${ENEMIES_BY_ID[d.raceId]?.name ?? d.raceId} ${before} → ${next}`);
-          this.emit('log', 'loseHabitUp', { name: ENEMIES_BY_ID[d.raceId]?.name ?? d.raceId, stage: next });
-        }
-      }
-      // まわりの敵の蓄積デバフが、どっと溜まる
-      if (H.condFill) {
-        const done = new Set();
-        for (const u of present) {
-          const cid = Object.keys(CONDITIONS).find((id) => CONDITIONS[id].source === u.speciesId);
-          if (!cid || done.has(cid)) continue;
-          done.add(cid);
-          this.handleEvents(this.conditions.gain(cid, H.condFill, { floorKey: this.floorKey() }), u, null);
-        }
-      }
+      // 永続デバフ「◯◯に弱い」：とどめの部位（あきらめたなら、誘いにも）。回想にも並べる
+      for (const ev of this.weaknessOnDefeat(d)) harvest.debuffs.push(`${WEAKNESSES[ev.id].label} ${round1(ev.before)}% → ${round1(ev.after)}%`);
       // 雪辱ポイントで得た永続能力まで、吸われる
       for (let i = 0; i < (B.rpDrain.defeatCount ?? 0); i++) {
         const thief = (i === 0 ? cause : null) ?? present[i % Math.max(1, present.length)];
         const r = thief ? this.eco.drainBaseUpgrade(thief) : null;
         if (r) harvest.debuffs.push(`${r.name} ${r.before} → ${r.after}段（拠点の強化を吸われた）`);
       }
-      // 負かした敵の蓄積デバフ：発症を1回ぶん刻む（永続段階へ近づく）
-      const condId = Object.keys(CONDITIONS).find((id) => CONDITIONS[id].source === d.raceId);
-      if (condId) {
-        // 負かした子の蓄積デバフは、負けただけで永続段階が進むくらい深く刻まれる
-        const events = [];
-        const nMark = (B.conditioning.defeatOnsets ?? 1);
-        for (let k = 0; k < nMark; k++) events.push(...this.conditions.markOnset(condId, `defeat:${p.runCount}:${k}`));
-        const st = this.conditions.stage(condId);
-        harvest.debuffs.push(events.length
-          ? `${condStageLabel(condId, st)}に悪化`
-          : `${CONDITIONS[condId].name}が体に染みついた`);
-        if (events.length && cause) this.handleEvents(events, cause, null);
-      }
-      // その場にいたほかの子の蓄積デバフにも、発症が刻まれる
-      const marked = new Set([condId, ...culprits.map((u) => Object.keys(CONDITIONS).find((id) => CONDITIONS[id].source === u.speciesId))]);
-      for (const u of present) {
-        const cid = Object.keys(CONDITIONS).find((id) => CONDITIONS[id].source === u.speciesId);
-        if (!cid || marked.has(cid)) continue;
-        marked.add(cid);
-        const ev = [];
-        for (let k = 0; k < (B.conditioning.bystanderOnsets ?? 0); k++) ev.push(...this.conditions.markOnset(cid, `defeat:${p.runCount}:by:${k}`));
-        if (ev.length) {
-          harvest.debuffs.push(`${condStageLabel(cid, this.conditions.stage(cid))}に悪化`);
-          this.handleEvents(ev, u, null);
-        }
-      }
-      // まわりの敵のチャームポイントの耐性が、さらに下がる
-      const attrs = new Set();
-      for (const u of present) for (const a of charmAttrsOf(u.speciesId)) attrs.add(a);
-      for (const attr of [...attrs].slice(0, H.maxResistAttrs)) {
-        const cur = p.resistances[attr] ?? 0;
-        const next = Math.max(B.resist.floor, cur - H.resistDrop);
-        if (next === cur) continue;
-        p.resistances[attr] = next;
-        harvest.debuffs.push(`${ATTRS[attr].label}耐性 ${cur} → ${next}`);
-      }
       this.fx({ type: 'wash', color: '#c2006b', alpha: 0.35, mode: 'full', life: 1.4, inSec: 0.2 });
       this.fx({ type: 'glyph', x: hb.x, y: hb.y + 42, style: 'heart', color: '#ff2d86', sub: '#ffd6ec', r: 90, life: 2.0, spin: 1.5 });
-      this.fx({ type: 'callout', delay: 0.15, x: hb.x, y: hy - 70, text: '負け癖が刻まれていく……', color: '#ff4fa3', size: 26, life: 1.8, rise: 16 });
+      this.fx({ type: 'callout', delay: 0.15, x: hb.x, y: hy - 70, text: '弱いところが、刻まれていく……', color: '#ff4fa3', size: 26, life: 1.8, rise: 16 });
       this.emit('se', { id: 'debuffDeepen' });
       this.emit('se', { id: 'conditionPermanent', delay: 0.35 });
       this.emit('persist');
     }
+  },
+
+  /** ゲームオーバーの選択肢を当てはめる（回想の画面から。1 回だけ） */
+  chooseDefeat(kind) {
+    const pd = this.pendingDefeatChoice;
+    if (!pd) return null;
+    this.pendingDefeatChoice = null;
+    const r = applyDefeatChoice(this.p, pd, kind, this.B);
+    this.emit('persist');
+    return r;
   },
 
   // 学習（カモ度・最後に負けた技）と、癖・耐性の悪化を記録する。ランのリセットは呼び出し側
@@ -420,50 +350,21 @@ export const defeatMethods = {
       stageId: run.stageId ?? null
     }, B));
 
-    const byRace = p.debuffs.loseHabit.byRace;
-    const beforeLose = byRace[d.raceId] ?? 0;
-    const gaveUp = Boolean(this.save.currentRun.gaveUp);   // 負け癖は、自分からあきらめたときだけ
-    if (gaveUp) {
-      byRace[d.raceId] = Math.min(B.habit.loseMax, (byRace[d.raceId] ?? 0) + 1);
-      this.emit('log', 'loseHabitUp', { name: d.name, stage: byRace[d.raceId] });
-      this.deepenDebuff(`lose:${d.raceId}`, `負け癖・${d.name}`);
-    }
-
-    // 拘束していたほかの子たちへの負け癖・その部位の耐性も
-    for (const bd of d.binders ?? []) {
-      if (bd.raceId === d.raceId) continue;
-      if (gaveUp) {
-        byRace[bd.raceId] = Math.min(B.habit.loseMax, (byRace[bd.raceId] ?? 0) + 1);
-        this.emit('log', 'loseHabitUp', { name: bd.name, stage: byRace[bd.raceId] });
-      }
-      const a2 = bd.attr === 'all' ? 'mouth' : bd.attr;
-      if (a2 !== (d.attr === 'all' ? 'mouth' : d.attr) && p.resistances[a2] !== undefined) {
-        const c2 = p.resistances[a2];
-        p.resistances[a2] = Math.max(B.resist.floor, c2 - Math.round(B.battle.defeatResistDrop));
-        if (p.resistances[a2] !== c2) this.emit('log', 'resistDown', { attr: ATTRS[a2].label, from: c2, to: p.resistances[a2] });
-      }
-    }
-    const attr = d.attr === 'all' ? 'mouth' : d.attr;
-    const cur = p.resistances[attr] ?? 0;
-    const next = Math.max(B.resist.floor, cur - Math.round(B.battle.defeatResistDrop));
-    if (next !== cur) {
-      p.resistances[attr] = next;
-      this.emit('log', 'resistDown', { attr: ATTRS[attr].label, from: cur, to: next });
-      this.deepenDebuff(`res_${attr}`, `${ATTRS[attr].label}耐性`);
-    }
-
+    if (!this.harvest) this.weaknessOnDefeat(d);   // 吸い尽くしの演出が無かったとき（テストなど）は、ここで弱さを刻む
     p.stats.defeatCount += 1;
     // 拠点の強化に使う雪辱ポイント
     const rpGain = this.eco.rpForDefeat(run.floor, this.runStats().climaxes);
     p.rp = (p.rp ?? 0) + rpGain;
     this.lastRpGain = rpGain;
+    // ゲームオーバーの選択肢（回想で選ぶ）：ふつうの雪辱ポイントと、この冒険で女の子たちのウェブに入った点
+    this.pendingDefeatChoice = { rpBase: rpGain, webGain: structuredClone(run.webGain ?? {}) };
     // 図鑑・回想部屋：どの技で何回負けたか
     const entry = p.codex.entries[d.raceId];
     if (entry && d.skillId) {
       entry.defeatsBySkill ??= {};
       entry.defeatsBySkill[d.skillId] = (entry.defeatsBySkill[d.skillId] ?? 0) + 1;
     }
-    this.emit('defeatRecap', this.buildDefeatRecap(d, beforeLose));
+    this.emit('defeatRecap', this.buildDefeatRecap(d));
     p.runCount += 1;
     this.defeated = null;
     this.harvest = null;

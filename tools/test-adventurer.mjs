@@ -37,6 +37,10 @@ function setup({ adv = 'npcWarrior', advAt = [12, 7], enemyAt = [13, 7], species
   a.adv.met = true;
   const e = enemyAt ? exp.spawnEnemy(species, enemyAt[0], enemyAt[1], 10) : null;
   exp.refresh();
+  // かわし（格の dodge）は運なので、ここでは必ず捕まるようにする（かわしは、下の別の確認で）
+  const bindOrig = exp.combat.adventurerBind.bind(exp.combat);
+  exp.combat.adventurerBind = (en, ad, o = {}) => bindOrig(en, ad, { force: true, ...o });
+  exp.combat.adventurerBindRaw = bindOrig;
   return { save, exp, c: exp.combat, a, e, logs };
 }
 const withRandom = (v, fn) => {
@@ -174,7 +178,7 @@ const withRandom = (v, fn) => {
   assert.equal(t.e.hp, 1, '倒せない');
   t.e.hp = t.e.maxHp;
   t.c.adventurerAttack(t.a, t.e);
-  assert.equal(t.e.hp, t.e.maxHp - Math.round(t.e.maxHp * B.adventurer.hitShare), '当たれば 1 割削る');
+  assert.equal(t.e.hp, t.e.maxHp - Math.round(t.e.maxHp * B.adventurer.hitShare * R.ranks.rare.hitMul), '当たれば、格の hitMul の分だけ削る（重騎士はまれ）');
   assert.ok(t.logs.some((l) => l.kind === 'advHit'));
 }
 
@@ -431,6 +435,38 @@ const withRandom = (v, fn) => {
   for (const m of more) m.npcTarget = t.a;
   for (let i = 0; i < 30; i++) t.c.adventurerUpdate(R.swarmStepSec);
   assert.equal(t.a.adv.binders.length, R.maxBinders, `${R.maxBinders} 人まで`);
+}
+
+// 格：出やすさで強さが分かれる。まれなほど、捕まりにくく、長く持ち、吸い尽くされると女の子がぐんと育つ
+{
+  const { advRank, pickAdventurer } = await import('../src/data/adventurers.js');
+  for (const a of ADVENTURERS) assert.ok(R.ranks[a.rank], `${a.name} に格がある`);
+  const rk = R.ranks;
+  assert.ok(rk.common.weight > rk.skilled.weight && rk.skilled.weight > rk.rare.weight, 'よく出る順');
+  assert.ok(rk.common.dodge < rk.skilled.dodge && rk.skilled.dodge < rk.rare.dodge, 'まれなほど、捕まりにくい');
+  assert.ok(rk.common.growMul < rk.rare.growMul, 'まれなほど、吸った子が育つ');
+  assert.equal(advRank(ADVENTURERS_BY_ID.npcTank, B), rk.rare);
+  // 出やすさ：よく出る格が、いちばん多く選ばれる
+  const n = { common: 0, skilled: 0, rare: 0 };
+  for (let i = 0; i < 4000; i++) n[pickAdventurer(ADVENTURERS, B).rank] += 1;
+  assert.ok(n.common > n.skilled && n.skilled > n.rare, `出る回数 ${JSON.stringify(n)}`);
+  // レベルは格の範囲
+  const t0 = setup({ adv: 'npcTank' });
+  assert.ok(t0.a.adv.level0 >= rk.rare.level[0] && t0.a.adv.level0 <= rk.rare.level[1], 'まれな冒険者は、レベルが高い');
+}
+// かわす：捕まえに来た手を、ひらりと。かわされた子はふらつく
+{
+  const t = setup({ adv: 'npcTank' });
+  const r = Math.random;
+  Math.random = () => 0;
+  try { assert.equal(t.c.adventurerBindRaw(t.e, t.a), false, 'かわした'); } finally { Math.random = r; }
+  assert.equal(t.a.adv.binders.length, 0);
+  assert.ok(t.e.stunTurns >= R.dodgeStunTurns, 'かわされた子は、ふらつく');
+  assert.ok(t.logs.some((l) => l.kind === 'advDodge'));
+  Math.random = () => 0.99;
+  try { assert.equal(t.c.adventurerBindRaw(t.e, t.a), true, '運が悪ければ、捕まる'); } finally { Math.random = r; }
+  // 吸い尽くされるまでの長さ：まれな冒険者は長い
+  assert.ok(t.a.adv.drainSec >= R.drainSec[0] * (t.a.adv.def.vigor ?? 1) * R.ranks.rare.drainMul - 1e-9);
 }
 
 console.log('adventurer: ok');

@@ -86,14 +86,13 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
 {
   const { combat, save, enemies, logs } = setup([['kissDevil', 9, 5], ['thiefChan', 10, 5]]);
   const [a, b] = enemies;
-  save.persistent.debuffs.loseHabit.byRace.kissDevil = 3;
   const pair = combat.bonds.start(a, b);
   assert.equal(pair.attrs.length, 2);
   assert.ok(pair.attrs.includes('mouth'), 'こすり合わせる部位は、二人のチャームポイントから');
   for (let t = 0; t < B.pairBond.stages[0] + 0.5; t += 0.5) combat.bonds.update(0.5);
   assert.ok(a.level >= 1 + B.pairBond.levelGain, '能力上昇（見せつけの吸収で、さらに上がることもある）');
   for (let t = 0; t < 10; t += 0.5) combat.bonds.update(0.5);
-  assert.ok(!(save.persistent.debuffs.loseHabit.byRace.thiefChan > 0), '負け癖は共有しない（手を出された子だけにつく）');
+  assert.deepEqual(save.persistent.weak ?? {}, {}, '見ているだけでは、永続デバフは付かない');
   assert.ok(logs.some((l) => l.kind === 'pairStage2'));
   for (let t = 0; t < 12; t += 0.5) combat.bonds.update(0.5);
   assert.equal(a.bondPartner, b);
@@ -130,7 +129,6 @@ assert.equal(uniteNameOf(rubAttrsOf('jitoMaid', 'kissDevil')).includes('サン�
 {
   const { combat, save, enemies } = setup([['kissDevil', 6, 5], ['thiefChan', 5, 6]]);
   combat.defeated = { raceId: 'kissDevil', skillId: 'levelDrainKiss', attr: 'mouth', name: 'kissDevil' };
-  const resist = save.persistent.resistances.mouth;
   let recap = null;
   combat.on('defeatRecap', (r) => { recap = r; });
   // 拘束していた子がいなくても、まわりの子（拘束の技を持つ子）が群がって拘束してくる
@@ -139,22 +137,20 @@ assert.equal(uniteNameOf(rubAttrsOf('jitoMaid', 'kissDevil')).includes('サン�
   assert.equal(combat.bound.binders.length, 2, 'まわりの二人とも');
   for (let i = 0; i < 400 && combat.bound; i++) combat.climax.update?.(0.1);
   if (combat.bound) combat.endDefeatShow();
-  assert.ok(save.persistent.resistances.mouth < resist);
+  assert.ok((save.persistent.weak?.mouth ?? 0) >= B.weakness.step, '負けた：とどめの部位（唇）に弱くなる');
   assert.ok(enemies[1].exp > 0 || enemies[1].level > 1);
   combat.finalizeDefeat();
   assert.ok(recap.harvest && recap.harvest.debuffs.length > 0);
   assert.equal(save.persistent.codex.entries.kissDevil.defeatsBySkill.levelDrainKiss, 1, '図鑑：その技で負けた回数');
 }
 
-// 負け癖と耐性は、永続デバフの欄には出さない
+// 永続デバフの欄：「◯◯に弱い」と、すべてのドレインの倍率だけ
 {
   const save = createDefaultSave();
-  save.persistent.debuffs.loseHabit.byRace.kissDevil = 4;
   save.persistent.resistances.mouth = -20;
-  save.persistent.debuffs.fallHabit.stage = 1;
+  save.persistent.weak = { mouth: 14 };
   const ids = collectDebuffs(save.persistent, B).map((d) => d.id);
-  assert.ok(!ids.some((id) => id.startsWith('lose:') || id.startsWith('res_')));
-  assert.ok(ids.includes('fall'));
+  assert.deepEqual(ids.sort(), ['weak:mouth', 'weakAll'].sort());
 }
 
 // 新しいランの主人公：開始レベルは渡したもの（勇者の力の解放で決まる）。デバッグ設定の開始レベルは、もう効かない
@@ -263,38 +259,17 @@ assert.equal(uniteNameOf(rubAttrsOf('jitoMaid', 'kissDevil')).includes('サン�
 }
 
 
-// 拘束で吸われている間も、その子専用の蓄積デバフが進み、発症すれば永続段階へ近づく
+// 子ごとの蓄積デバフ（ゲージ）は外した：拘束で吸われても、ゲージは無い。永続デバフは果てたときだけ
 {
   const { combat, save, enemies } = setup([['kissDevil', 6, 5]]);
-  const condId = conditionOfRace('kissDevil');
   combat.startBound(enemies[0], 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
-  const before = save.currentRun.heroStatus.gauges[condId] ?? 0;
-  for (let i = 0; i < 25; i++) {
+  for (let i = 0; i < 5; i++) {
     combat.hs.mp = combat.hs.maxMp;
     combat.boundPulse(1.2);
   }
-  assert.ok((save.currentRun.heroStatus.gauges[condId] ?? 0) > before, '拘束の吸収で、その子の蓄積デバフが進む');
-  assert.ok(save.persistent.conditioning[condId]?.onsetKeys.length > 0 || save.persistent.conditioning[condId]?.stage > 0, '発症して、永続段階へ近づく');
-}
-
-// 余韻中でも、蓄積デバフは進む
-{
-  const { combat, save, enemies } = setup([['kissDevil', 6, 5]]);
-  combat.climax.afterglowLeft = 5;
-  const condId = conditionOfRace('kissDevil');
-  withRandom(0.99, () => combat.useSkill(enemies[0], 'sexyPose', {}));
-  finish(combat);
-  combat.bindCondGain(enemies[0], 'levelDrainKiss', 1);
-  assert.ok((save.currentRun.heroStatus.gauges[condId] ?? 0) > 0, '余韻中も進む');
-}
-
-// 拘束攻撃を受けると、その子専用の蓄積デバフが進む
-{
-  const { combat, save, enemies } = setup([['thiefChan', 6, 5], ['kissDevil', 4, 5]]);
-  combat.startBound(enemies[0], 'onechanPafu', true, { answer: 'resist', drainMul: 1 });
-  assert.ok((save.currentRun.heroStatus.gauges[conditionOfRace('thiefChan')] ?? 0) >= B.conditioning.bindHitGain);
-  combat.addBoundBinder(enemies[1], 'levelDrainKiss');
-  assert.ok((save.currentRun.heroStatus.gauges[conditionOfRace('kissDevil')] ?? 0) >= B.conditioning.bindHitGain, '加わった子のぶんも進む');
+  assert.deepEqual(save.currentRun.heroStatus.gauges ?? {}, {});
+  assert.deepEqual(save.persistent.weak ?? {}, {}, '果てていなければ、永続デバフは付かない');
+  assert.equal(conditionOfRace('kissDevil'), null);
 }
 
 // 離れた所からの誘惑を受け入れると、強く効き、自分から歩み寄って拘束される

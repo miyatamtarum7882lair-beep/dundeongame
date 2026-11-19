@@ -101,12 +101,16 @@ for (let s = 1; s <= 30; s++) {
   assert.ok(!exp.specialTiles.includes(f), '一度きり');
 }
 
-// 甘い思い出：負け癖が深い子ほど出やすい
+// 甘い思い出：主人公が弱い子ほど出やすい（弱さの段：唇に弱い 28% → キス小悪魔に 4 段）
 {
   const p = createDefaultSave().persistent;
-  p.debuffs.loseHabit.byRace.kissDevil = 4;
+  p.weak = { mouth: 28 };
   const w = spawnWeightsFor(p, B, 'boudoir');
-  assert.equal(w.kissDevil, w.thiefChan * (1 + SC.memoryBias * 4));
+  const { weakStageTo } = await import('../src/battle/weakness.js');
+  const k = weakStageTo(p, 'kissDevil', B);
+  assert.ok(k >= 4);
+  assert.equal(weakStageTo(p, 'peachGal', B), 0);
+  assert.ok(Math.abs(w.kissDevil / w.peachGal - (1 + SC.memoryBias * k)) < 1e-9);
 }
 
 // 寝室を抜けると、目を覚ます

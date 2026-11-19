@@ -1,0 +1,205 @@
+// File: src/battle/combatFloorTraps.js
+// Combat のメソッド群：床のトラップ（docs/traps.md・data/floorTraps.js）。数値は balance.js の floorTraps
+//   階の始めに、いくつか隠して置く（makeFloorTraps。exp.floorTraps：{ x, y, id, revealed }）
+//   踏むまで分からない。踏むと 1 回だけ効いて消える。「罠見の水晶」を使うと、その階のトラップがすべて見える
+//   悪い効果とイベントは、女の子に負けるきっかけになるもの（見えなくなる・動けなくなる・呼ばれる・そばへ飛ばされる など）
+//   一時状態は、脱出のクリック数を変えないもの（目が離せない・移動不能・魅了・魔力漏出・弱点看破・体勢崩し・夢の霧）だけ使う
+import { TILE } from '../dungeon/generate.js';
+import { FLOOR_TRAPS, GOOD_TRAP_IDS, BAD_TRAP_IDS } from '../data/floorTraps.js';
+import { ITEMS } from '../data/shopCatalog.js';
+import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
+import { chebyshev } from '../dungeon/gridMath.js';
+
+const pickOf = (a) => a[Math.floor(Math.random() * a.length)];
+
+/** その階に隠すトラップ（良い効果 goodRate、残りは悪い効果とイベント） */
+export function makeFloorTraps(exp, gen, floor, B) {
+  const T = B.floorTraps;
+  const map = exp.map;
+  const taken = new Set((exp.pickups ?? []).map((p) => `${p.x},${p.y}`));
+  const cells = [];
+  for (let y = 0; y < map.h; y++) {
+    for (let x = 0; x < map.w; x++) {
+      if (map.tileAt(x, y) !== TILE.FLOOR || exp.unitAt(x, y) || taken.has(`${x},${y}`)) continue;
+      if (Math.abs(x - gen.start.x) + Math.abs(y - gen.start.y) < T.minStartDist) continue;
+      if (gen.stairs && Math.abs(x - gen.stairs.x) + Math.abs(y - gen.stairs.y) < 2) continue;
+      cells.push({ x, y });
+    }
+  }
+  const n = Math.min(cells.length, T.perFloor.min + Math.floor(Math.random() * (T.perFloor.max - T.perFloor.min + 1)) + Math.floor((floor - 1) * T.perFloorAdd));
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const c = cells.splice(Math.floor(Math.random() * cells.length), 1)[0];
+    const id = Math.random() < T.goodRate ? pickOf(GOOD_TRAP_IDS) : pickOf(BAD_TRAP_IDS);
+    out.push({ x: c.x, y: c.y, id, revealed: false });
+  }
+  return out;
+}
+
+export const floorTrapMethods = {
+  /** 主人公がそのマスを踏んだ（exploration.doMove） */
+  stepFloorTrap(x, y) {
+    const list = this.exp.floorTraps;
+    const t = list?.find((k) => k.x === x && k.y === y);
+    if (!t || this.bound || this.defeated) return false;
+    this.exp.floorTraps = list.filter((k) => k !== t);
+    this.triggerFloorTrap(t);
+    return true;
+  },
+
+  /** 罠見の水晶：その階のトラップを、すべて見えるようにする。見えた数 */
+  revealFloorTraps() {
+    let n = 0;
+    for (const t of this.exp.floorTraps ?? []) if (!t.revealed) { t.revealed = true; n++; }
+    return n;
+  },
+
+  /** トラップが効く */
+  triggerFloorTrap(t) {
+    const def = FLOOR_TRAPS[t.id];
+    if (!def) return;
+    const T = this.B.floorTraps;
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const hy = this.head(hero).y;
+    const run = this.save.currentRun;
+    const hs = this.hs;
+    // 踏んだ：床が光る（良い効果は水色、悪い効果はピンク）
+    this.fx({ type: 'glyph', x: hb.x, y: hb.y + 42, style: def.good ? 'star' : 'heart', color: def.color, sub: '#ffffff', r: 56, life: 0.9, spin: 3 });
+    this.fx({ type: 'callout', x: hb.x, y: hy - 96, text: `${def.good ? '✦' : '♥'} ${def.label}`, color: def.color, size: 24, life: 2.0, rise: 14 });
+    if (!def.good) this.fx({ type: 'wash', color: def.color, alpha: 0.22, mode: 'edge', life: 0.9, inSec: 0.05 });
+    this.emit('se', { id: def.good ? 'holyChime' : 'trapSpring', tx: hero.tx, ty: hero.ty });
+    this.emit('log', def.good ? 'floorTrapGood' : 'floorTrapBad', { label: def.label, text: def.text });
+    if (this.exp.travel) this.exp.stopTravel?.('トラップ');
+    const status = (id, turns) => this.handleEvents(this.conditions.addStatus(id, turns), null, null);
+    switch (t.id) {
+      // ---- 良い効果 ----
+      case 'healSpring': {
+        const n = Math.min(hs.maxMp - hs.mp, Math.round(hs.maxMp * T.heal));
+        hs.mp += n;
+        this.fx({ type: 'damage', x: hb.x, y: hy - 20, text: `MP +${n}`, style: 'heal' });
+        break;
+      }
+      case 'guardBlessing': this.buffs.add('drainGuard', T.buffTurns); break;
+      case 'powerShrine': this.buffs.add('atkUp', T.buffTurns); break;
+      case 'stealthMoss': this.buffs.add('stealth', T.buffTurns); break;
+      case 'treasure': {
+        const ids = Object.keys(ITEMS).filter((id) => !ITEMS[id].passive);
+        const id = pickOf(ids);
+        this.p.consumables[id] = (this.p.consumables[id] ?? 0) + 1;
+        this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: hy - 64, text: `${ITEMS[id].name}を手に入れた`, color: '#ffd36b', size: 18, life: 1.8 });
+        this.emit('log', 'girlNote', { text: `隠し宝箱から、${ITEMS[id].name}を手に入れた` });
+        break;
+      }
+      case 'rpShard': {
+        if (this.save.sandboxBackup) break;
+        const n = T.rpBase + (run.floor ?? 1);
+        this.p.rp = (this.p.rp ?? 0) + n;
+        this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: hy - 64, text: `雪辱ポイント +${n}`, color: '#9fe3ff', size: 18, life: 1.8 });
+        break;
+      }
+      // ---- 悪い効果 ----
+      case 'pinkGas': status('dreamFog', T.fogTurns); this.lureNearest(2); break;
+      case 'sweetMist': status('gazeLocked', 2); status('manaLeak', T.leakTurns); break;
+      case 'alarmBell': {
+        let n = 0;
+        for (const u of this.exp.units) if (u.kind === 'enemy' && u.hp > 0 && !u.lured) { u.lured = true; n++; }
+        this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 160, color: def.color, width: 5, alpha: 0.7, life: 1.2 });
+        if (n) this.emit('log', 'girlNote', { text: `鈴の音で、${n} 人の女の子に居場所を知られた` });
+        break;
+      }
+      case 'pitfall': status('pinned', T.pitTurns); this.lureNearest(2); break;
+      case 'heartShackle': status('pinned', 1); this.callNearest(T.shackleSteps); break;
+      case 'mirrorHall': status('weakExposed', T.exposeTurns); break;
+      case 'memoryFloor': this.addDensity?.(T.memoryDensity, { full: true }); break;
+      case 'slickFloor': {
+        const list = this.terrain();
+        const cells = this.freeTilesAround(hero.tx, hero.ty, 1, 2, false).slice(0, T.slickN);
+        for (const c of cells) list.push({ kind: 'slick', owner: null, x: c.x, y: c.y, turns: T.slickTurns, born: this.exp.turnCount, label: 'ぬるぬるの床', color: '#9fe3ff', ready: 0 });
+        break;
+      }
+      case 'leakRune': status('manaLeak', T.leakTurns + 2); break;
+      case 'charmTrap': status('charmed', 1); this.callNearest(T.shackleSteps); break;
+      // ---- イベント ----
+      case 'summonCircle': {
+        const cell = this.exp.hiddenSpawnCell?.(3, 7);
+        const u = cell ? this.trapSpawn(cell.x, cell.y) : null;
+        if (u) this.emit('log', 'girlNote', { text: `召喚陣で、${u.name}が呼ばれた……（居場所を知られている）` });
+        break;
+      }
+      case 'warp': {
+        const girls = this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null);
+        const g = girls.length ? pickOf(girls) : null;
+        const cell = g ? pickOf(this.freeTilesAround(g.tx, g.ty, 1, 1, true)) : null;
+        if (!cell) { status('dreamFog', T.fogTurns); break; }
+        hero.moveTo(cell.x, cell.y);
+        hero.fromX = cell.x;
+        hero.fromY = cell.y;
+        g.lured = true;
+        this.exp.refresh?.();
+        this.exp.camera?.snap?.(this.exp.heroFeet(), this.exp.map);
+        this.fx({ type: 'ring', x: this.body(hero).x, y: this.body(hero).y, r: 70, color: def.color, width: 6, alpha: 0.9, life: 0.8 });
+        this.later(0.6, () => { if (this.exp.units.includes(g)) this.speak(g, 'あら……自分から来てくれたの？♡'); });
+        break;
+      }
+      case 'mimicChest': {
+        const cell = pickOf(this.freeTilesAround(hero.tx, hero.ty, 1, 1, true));
+        const u = cell ? this.trapSpawn(cell.x, cell.y) : null;
+        if (!u) break;
+        const bindId = ENEMIES_BY_ID[u.speciesId]?.bindSkills?.[0];
+        this.later(0.5, () => {
+          if (!this.exp.units.includes(u) || this.bound || this.defeated) return;
+          this.speak(u, 'じゃーん♡ 宝物は、あたしでした〜');
+          if (bindId) this.startBound(u, bindId);
+        });
+        break;
+      }
+      case 'lostGirl': {
+        const cell = pickOf(this.freeTilesAround(hero.tx, hero.ty, 1, 1, true));
+        const u = cell ? this.trapSpawn(cell.x, cell.y) : null;
+        if (!u) break;
+        status('offBalance', 2);
+        this.later(0.5, () => { if (this.exp.units.includes(u)) this.speak(u, 'ねえ、道に迷っちゃったの……♡ いっしょにいて？'); });
+        break;
+      }
+      default: break;
+    }
+    this.emit('persist');
+  },
+
+  /** トラップで女の子を出す（居場所を知っている） */
+  trapSpawn(x, y) {
+    const sp = this.exp.randomSpecies?.();
+    if (!sp) return null;
+    const u = this.exp.spawnEnemy(sp, x, y);
+    if (!u) return null;
+    u.lured = true;
+    this.exp.refresh?.();
+    const b = this.body(u);
+    this.fx({ type: 'burst', x: b.x, y: this.head(u).y, shapes: ['heart', 'star'], colors: [this.theme(u).main, '#ffffff'], count: 18, speed: [60, 180], size: [4, 9], life: 0.9, glow: true });
+    const line = ENEMY_DIALOGUE[sp]?.speech;
+    if (line && this.exp.map.isVisible?.(x, y)) this.later(0.3, () => { if (this.exp.units.includes(u)) this.speak(u, line); });
+    return u;
+  },
+
+  /** いちばん近い女の子 n 人に、居場所を知らせる */
+  lureNearest(n) {
+    const hero = this.exp.hero;
+    const list = this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0)
+      .sort((a, b) => chebyshev(a.tx, a.ty, hero.tx, hero.ty) - chebyshev(b.tx, b.ty, hero.tx, hero.ty));
+    for (const u of list.slice(0, n)) u.lured = true;
+  },
+
+  /** いちばん近い女の子が、steps 歩こちらへ寄ってくる（居場所も知られる） */
+  callNearest(steps) {
+    const hero = this.exp.hero;
+    const list = this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null)
+      .sort((a, b) => chebyshev(a.tx, a.ty, hero.tx, hero.ty) - chebyshev(b.tx, b.ty, hero.tx, hero.ty));
+    const u = list[0];
+    if (!u) return;
+    u.lured = true;
+    for (let i = 0; i < steps && chebyshev(u.tx, u.ty, hero.tx, hero.ty) > 1; i++) this.exp.stepTowardUnit?.(u, hero);
+    this.exp.refresh?.();
+  }
+};

@@ -41,7 +41,7 @@ const kamo = (c) => c.meter('thiefChan.kamo');
   const d = ENEMIES_BY_ID.thiefChan;
   assert.ok(d, '敵ロスターにいる');
   assert.deepEqual(d.sourceAttrs, ['bust', 'mouth'], 'チャームポイントは胸（メイン）と口');
-  for (const id of [d.normalSkill, ...d.bindSkills, ...d.skills, 'thiefShadow', 'thiefUltHold', 'thiefUltHeart', 'thiefUltVault']) {
+  for (const id of [d.normalSkill, ...d.bindSkills, ...d.skills, 'thiefShadow', 'thiefUltHold', 'thiefUltHeart']) {
     assert.ok(SKILL_DEFS[id], `${id} の技がある`);
     assert.ok(B.skills[id], `${id} の数値がある`);
     assert.ok(SKILL_STAGES[id]?.name, `${id} の名前がある`);
@@ -80,16 +80,31 @@ const kamo = (c) => c.meter('thiefChan.kamo');
   assert.equal(thiefKit.voice.call(t.c, e, 'おにーさん、ひとり？'), 'カモくん、ひとり？');
 }
 
-// ---- 胸元の金庫：貯めるほど強い。倒すと減る ----
+// ---- カモの道（ウェブの固有ゾーン）：上がりやすく・下がりにくく・早く確定・カモほど吸う ----
 {
   const t = setup();
   const e = near(t);
-  const base = thiefKit.drainMul.call(t.c, e, 'thiefPick');
-  for (let i = 0; i < T.vault.ptsPerStage; i++) thiefKit.skillHit.call(t.c, e, { skillId: 'thiefKiss', flags: {}, total: { mp: 1, exp: 0 } });
-  assert.ok(t.c.meter('thiefChan.vault') >= T.vault.ptsPerStage * 2 - 1, '吸った分と心が貯まる');
-  assert.ok(thiefKit.drainMul.call(t.c, e, 'thiefPick') > base, '金庫の段が上がると、吸う量が増える');
-  thiefKit.killed.call(t.c, e);
-  assert.equal(t.c.meter('thiefChan.vault'), 0, '倒すと、金庫の中身は消える（物は fence が返す）');
+  const p = t.save.persistent;
+  assert.equal(t.c.meter('thiefChan.vault'), 0, '胸元の金庫は無くなった');
+  thiefKit.skillHit.call(t.c, e, { skillId: 'thiefKiss', flags: {}, total: { mp: 1, exp: 0 } });
+  const k0 = kamo(t.c);
+  t.c.setMeter('thiefChan.kamo', 0);
+  t.save.currentRun.thiefLastHit = null;   // 同じ手に続けて、は数えない
+  addTreePoints(p, 'thiefChan', { tease: 3 }, B);   // カモの目利き
+  thiefKit.skillHit.call(t.c, e, { skillId: 'thiefKiss', flags: {}, total: { mp: 1, exp: 0 } });
+  assert.ok(Math.abs(kamo(t.c) - k0 * T.kamo.fastMul) < 1e-9, 'カモの目利き：上がり方 ×1.5');
+  // いいカモ発見：80 で確定
+  addTreePoints(p, 'thiefChan', { tease: 20 }, B);
+  t.c.setMeter('thiefChan.kamo', T.kamo.earlyLockAt - 1);
+  thiefKit.choice.call(t.c, e, 'thiefPeek', 'accept');
+  assert.ok(t.c.meter('thiefChan.kamoLock'), 'カモ度 80 で確定');
+  // カモの搾り方：カモ度が高いほど吸う量が増える
+  const q = setup();
+  const qe = near(q);
+  q.c.setMeter('thiefChan.kamo', 100);
+  const m0 = thiefKit.drainMul.call(q.c, qe, 'thiefPick');
+  addTreePoints(q.save.persistent, 'thiefChan', { tease: 40 }, B);
+  assert.ok(Math.abs(thiefKit.drainMul.call(q.c, qe, 'thiefPick') / m0 - (1 + T.kamo.squeezeMax)) < 1e-9, 'カモの搾り方：カモ度 100 で +30%');
 }
 
 // ---- 背面ホールド：いつも背後から。脱力で 3 段に進む ----
@@ -115,26 +130,38 @@ const kamo = (c) => c.meter('thiefChan.kamo');
   assert.ok(kamo(t.c) > 0, '身を任せると、カモ度が上がる');
 }
 
-// ---- スキルツリー：段で しくみ が開く。目覚め ----
+// ---- スキルウェブ：ゾーンでしくみが開く。透明化はブリッジ（離れると消え、1 マスまで近づくと現れる） ----
 {
   const t = setup();
   const p = t.save.persistent;
   assert.equal(awakenLevel(p, 'thiefChan', B), 0);
   addTreePoints(p, 'thiefChan', { cruel: 3 }, B);
-  assert.ok(treeSkillsOf(p, 'thiefChan', B).includes('thiefShadow'), '背中の道 1 段：忍び足の背後取りを覚える');
+  assert.ok(treeSkillsOf(p, 'thiefChan', B).includes('thiefShadow'), '背中の道 1 つ目：忍び足の背後取りを覚える');
   assert.equal(awakenLevel(p, 'thiefChan', B), 1);
-  addTreePoints(p, 'thiefChan', { tease: 9 }, B);
-  assert.ok(treeFlag(p, 'thiefChan', 'thief.greedy', B), '金庫の道 2 段：溜め込み癖');
-  addTreePoints(p, 'thiefChan', { charm: 60, cruel: 60, tease: 60 }, B);
-  assert.equal(awakenLevel(p, 'thiefChan', B), 6, '完全体は目覚め 6');
-  assert.ok(treeFlag(p, 'thiefChan', 'thief.cloak', B), '完全体：透明化');
-  // 透明化：ターンの終わりに消え、攻撃が当たると解ける
-  const e = near(t, 3, 0);
-  t.exp.turnCount = 10;
+  addTreePoints(p, 'thiefChan', { tease: 60 }, B);
+  assert.equal(treeFlag(p, 'thiefChan', 'thief.cloak', B), false, 'カモの道が伸びきっても、チャームポイントが伸びるまでは透明化しない');
+  addTreePoints(p, 'thiefChan', { charm: 60 }, B);
+  assert.ok(treeFlag(p, 'thiefChan', 'thief.cloak', B), 'ブリッジ「ないしょの透明化」');
+  assert.ok(!treeSkillsOf(p, 'thiefChan', B).includes('thiefUltHold'), 'チャームポイント × 系統 のブリッジは、系統が伸びるまで開かない');
+  assert.ok(!treeSkillsOf(p, 'thiefChan', B).includes('thiefUltHeart'), '中央の技は、まだ');
+  // 離れると消える（オーラも出さない）
+  const e = near(t, T.cloak.hideDist, 0);
   thiefKit.turnEnd.call(t.c);
-  assert.equal(e.cloaked, true, '完全体は、姿を消す');
+  assert.equal(e.cloaked, true, '離れていると、姿を消す');
+  // 1 マスまで近づくと現れる
+  e.moveTo(t.hero.tx + 1, t.hero.ty);
+  thiefKit.turnEnd.call(t.c);
+  assert.equal(e.cloaked, false, '1 マスまで近づくと、姿を現す');
+  e.moveTo(t.hero.tx + T.cloak.hideDist, t.hero.ty);
+  thiefKit.turnEnd.call(t.c);
+  assert.equal(e.cloaked, true, '離れると、また消える');
   thiefKit.damaged.call(t.c, e, 5);
   assert.equal(e.cloaked, false, '攻撃が当たると、姿を現す');
+  // 中央：大怪盗のハート泥棒
+  addTreePoints(p, 'thiefChan', { cruel: 60 }, B);
+  assert.ok(treeSkillsOf(p, 'thiefChan', B).includes('thiefUltHeart'), '中央：新しい技「大怪盗のハート泥棒」');
+  assert.ok(treeFlag(p, 'thiefChan', 'thief.ai', B), 'ブリッジ「隙うかがい」');
+  assert.ok(treeSkillsOf(p, 'thiefChan', B).includes('thiefUltHold'), 'ブリッジ「全搾りの背面ホールド」');
 }
 
 // ---- 盗んだら離れる（目覚め 0〜1） ----

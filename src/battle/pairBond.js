@@ -569,11 +569,6 @@ export class PairBonds {
     c.rubGazeHabitGain(dt * k);
     // 見とれた時間ぶん、完遂したときの強化が大きくなる
     pair.gazeSec = (pair.gazeSec ?? 0) + dt * k;
-    // 負け癖：自分から見とれ続けた（組ごとに 1 回）
-    if (!pair.gazeLoseDone && pair.gazeSec >= c.B.habit.loseOn.gazeSec) {
-      pair.gazeLoseDone = true;
-      for (const u of [pair.a, pair.b]) voluntaryLose(c, u, 'gaze');
-    }
     // 蓄積デバフ：二人の
     pair.gazeCondCarry = (pair.gazeCondCarry ?? 0) + G.condPerSec * k * dt;
     if (pair.gazeCondCarry >= 0.5) {

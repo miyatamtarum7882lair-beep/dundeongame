@@ -89,13 +89,23 @@ export const densityMethods = {
     if (!(gain > 0)) return 0;
     gain *= densityGainMul(this.save, this.B);   // 技能「冷静な頭」
     const D = this.B.expDensity;
-    if (!full && this.hs.mp / Math.max(1, this.hs.maxMp) >= (D.highMpAt ?? 2)) gain *= D.highMpMul ?? 1;   // MP が半分以上なら、ほとんど濃くならない（焦らしの技は別）
+    if (!full && this.hs.mp / Math.max(1, this.hs.maxMp) >= (D.highMpAt ?? 2)) gain *= D.highMpMul ?? 1;
+    if (full || this.bound?.edge) gain *= this.weakEdgeMul?.() ?? 1;   // 永続デバフ「焦らしに弱い」：焦らしの間に濃くなる量   // MP が半分以上なら、ほとんど濃くならない（焦らしの技は別）
     const run = this.save.currentRun;
     const before = run.expDensity ?? 0;
+    gain = this.softCapDensityGain(before, gain);   // ×40 を超えたところは、濃くなりにくい
     run.expDensity = before + gain;
     this.emit('expDensity', { gain, total: run.expDensity, before });
-    this.edgeHabitGain(gain);
     return gain;
+  },
+
+  /** 濃くなる量：倍率が ×softCapMul を超えた分は、softCapGainMul 倍しか濃くならない（またぐときは、超えた分だけ） */
+  softCapDensityGain(before, gain) {
+    const D = this.B.expDensity;
+    if (!D.softCapMul || !(gain > 0)) return gain;
+    const cap = (D.softCapMul - 1) / D.expPer;
+    const below = Math.max(0, Math.min(gain, cap - before));
+    return below + (gain - below) * (D.softCapGainMul ?? 1);
   },
 
   /** ×decayAboveMul を超えた濃さは、時間とともに減衰していく（main.js のループから毎フレーム） */
@@ -155,7 +165,9 @@ export const densityMethods = {
   },
 
   // 見とれ癖：擦り付け合いに見とれた秒数で溜まる（永続）
-  rubGazeHabitGain(sec) {
+  rubGazeHabitGain() {}, // 前の見とれ癖（何もしない）
+
+  rubGazeHabitGainOld(sec) {
     const H = this.B.habit;
     const d = this.p.debuffs;
     const st = (d.rubGazeHabit ??= { progress: 0, stage: 0 });
@@ -174,12 +186,13 @@ export const densityMethods = {
     this.emit('persist');
   },
 
+  // 前の「見とれ癖」「焦らさせ癖」（段）は、永続デバフ「見とれ癖」「焦らしに弱い」（%）に置き換えた。段はいつも 0
   rubGazeStage() {
-    return this.p.debuffs.rubGazeHabit?.stage ?? 0;
+    return 0;
   },
 
   edgeHabitStage() {
-    return this.p.debuffs.edgeHabit?.stage ?? 0;
+    return 0;
   },
 
   // 濃くなったことを、主人公の上に出す（技1回ぶんをまとめて）
@@ -198,15 +211,28 @@ export const densityMethods = {
     this.climaxPool = { start, mul: this.densityExpMul(), burst: this.solo?.kind === 'burst' };
   },
 
-  /** 吸われるたびに、溜めから濃さを使う（絶頂した瞬間の濃さの climaxPulseUse ずつ） */
+  /**
+   * 吸われるたびに、溜めから濃さを使う。
+   *   ふつうの絶頂：絶頂の時間に合わせて、最後のドレインの直前に「残す分（finalReserve）」へ届くよう、なめらかに減らす
+   *   （前は 1 回ごとに一定量を使っていたので、途中で残す分まで減りきって、そのあと止まったまま吸われていた）
+   *   暴発：1 回ごとに climaxPulseUse ずつ（最後のドレインが無い）
+   */
   useClimaxPool() {
     const pool = this.climaxPool;
     const run = this.save.currentRun;
     const before = run.expDensity ?? 0;
     if (!pool || !(pool.start > 0) || before <= 0) return;
-    // 最後のドレインの分は、残しておく（吸われる回数が多くても、最後のドレインが消えないように）
-    const floor = pool.burst ? 0 : pool.start * (this.B.expDensity.finalReserve ?? 0);
-    const use = Math.min(Math.max(0, before - floor), pool.start * (this.B.expDensity.climaxPulseUse ?? 0));
+    const D = this.B.expDensity;
+    let use;
+    if (pool.burst) use = Math.min(before, pool.start * (D.climaxPulseUse ?? 0));
+    else {
+      const floor = pool.start * (D.finalReserve ?? 0);
+      const c = this.climax;
+      const span = Math.max(1, (c.duration ?? 1) - (D.finalLeadSec ?? 0));
+      const k = Math.min(1, Math.max(0, ((c.elapsed ?? 0) + 1) / (span + 1)));   // 絶頂の瞬間の吸い上げで、もう少し減る
+      const target = floor + (pool.start - floor) * (1 - k);
+      use = Math.max(0, before - Math.max(floor, target));
+    }
     if (!(use > 0)) return;
     run.expDensity = before - use;
     this.emit('expDensity', { gain: -use, total: run.expDensity, before, spent: true });

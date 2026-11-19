@@ -69,11 +69,6 @@ export function onLand(c, pl) {
   const th = c.theme(e);
   const m = memoryOf(p, e.speciesId);
   e.hitHero = true;
-  // 負け癖：自分から選んで受けたときだけ（誘いを受け入れた・印に乗った・わざと当たった）
-  const LO = B.habit.loseOn;
-  const ctx = pl.ctx ?? {};
-  const chance = ctx.lure ? LO.lure : flags.deliberate ? LO.deliberate : (flags.accepted && !flags.timeout) ? LO.accept : 0;
-  if (chance > 0 && Math.random() < chance) voluntaryLose(c, e, ctx.lure ? 'lure' : flags.deliberate ? 'deliberate' : 'accept');
 
   // 盗賊：当たるたびに盗む
   if (def.steal) thiefSteal(c, e, def.steal);
@@ -159,12 +154,11 @@ export function onLand(c, pl) {
     const mp = Math.round(hs.maxMp * D.mp);
     hs.mp = Math.min(hs.maxMp, hs.mp + mp);
     hs.hp = Math.min(hs.maxHp, hs.hp + Math.round(hs.maxHp * D.hp));
-    const cur = p.resistances.hip ?? 0;
-    p.resistances.hip = Math.max(B.resist.floor, cur - D.resistDrop);
+    const ev = c.gainWeakness('hip', undefined, { quiet: true });   // 楽になった代わりに、お尻に弱くなる
     c.gainDrainExperience(e, D.grow);
     c.fx({ type: 'damage', delay: 0.3, x: hb.x, y: hy - 44, text: `MP +${mp}`, style: 'heal', big: true });
     c.fx({ type: 'callout', delay: 0.8, x: hb.x, y: hy - 80, text: '楽になった……代わりに、何かを失った', color: th.sub, size: 20, life: 2.0 });
-    c.emit('log', 'sweetDeal', { name: e.name, from: cur, to: p.resistances.hip });
+    c.emit('log', 'sweetDeal', { name: e.name, from: ev?.before ?? 0, to: ev?.after ?? 0 });
   }
 }
 
@@ -209,14 +203,9 @@ export function escapeMulForBound(c, bound) {
 //   見習いの自信（見習いサキュバス） はじめはよく失敗する。決まる・受け入れてもらう・絶頂させる・ほかの子の技を見る・
 //                                     先輩に教わる、で自信がつき（永続）、段階ごとに威力が上がって失敗しなくなる
 // ======================================================================
-/** 自分から選んだことで、その子の負け癖が 1 段上がる */
-export function voluntaryLose(c, unit, reason = '') {
-  const byRace = c.p.debuffs.loseHabit.byRace;
-  const before = byRace[unit.speciesId] ?? 0;
-  if (before >= c.B.habit.loseMax) return false;
-  byRace[unit.speciesId] = before + 1;
-  c.emit('log', 'loseHabitUp', { name: unit.name, stage: before + 1, reason });
-  return true;
+/** 前は「自分から選ぶと、その子の負け癖が上がる」だった。負け癖を外したので、何もしない（呼ぶ側の互換のため残す） */
+export function voluntaryLose() {
+  return false;
 }
 
 const APPRENTICE = 'bedroomDevil';

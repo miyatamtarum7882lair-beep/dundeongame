@@ -15,6 +15,8 @@ import { PINK, GOLD, el, button, fitPanel, uiScaleOf } from './uiKit.js';
 import { treeView } from '../battle/skillTree.js';
 import { buildTreeSummaryRow } from './treeCard.js';
 import { themeOf } from '../data/enemyThemes.js';
+import { rareEquipped } from '../battle/rareSkill.js';
+import { RARE_SKILLS } from '../data/rareSkills.js';
 
 const CARD_BG = 'rgba(255,255,255,.05)';
 const LINE = 'rgba(255,190,225,.22)';
@@ -146,6 +148,11 @@ export function openStatusView(o) {
         : slot(kind, '◇', '#d9a6ff', 'なし', s.bag.length ? '持ち物の装飾品を着けられる' : '床に落ちている装飾品を拾うと着けられる', { action: s.bag.length ? action : null, empty: true }));
       if (picking === i) side.append(chooser(s, i));
     }
+    // レアスキル（拠点の雪辱の祭壇で持ち替える。持っていけるのは 1 つだけ）
+    const rid = rareEquipped(save.persistent);
+    side.append(rid
+      ? slot('レアスキル', '◆', '#7ff0ff', RARE_SKILLS[rid].name, RARE_SKILLS[rid].desc, { locked: '拠点の雪辱の祭壇で持ち替え' })
+      : slot('レアスキル', '◆', '#7ff0ff', 'なし', '勇者のウェブのいちばん外で開ける（持っていけるのは 1 つだけ）', { empty: true }));
     return side;
   }
 
@@ -219,10 +226,10 @@ export function openStatusView(o) {
         box.append(card);
       }
     }
-    // スキルツリー：出会った子の進み具合（くわしくは図鑑）
+    // スキルウェブ：出会った子の進み具合（くわしくは図鑑・全体図）
     const trees = Object.keys(p.skillTrees ?? {}).map((id) => [id, treeView(p, id, B)]).filter(([, v]) => v);
-    box.append(el('div', '♡ スキルツリー', { fontSize: '15px', fontWeight: 'bold', color: '#ffb9dc' }));
-    if (!trees.length) box.append(el('div', 'まだ誰のツリーも伸びていない（果てさせた子のツリーが伸びる。くわしくは図鑑）', { fontSize: '12px', color: '#cbbbd0' }));
+    box.append(el('div', '♡ スキルウェブ', { fontSize: '15px', fontWeight: 'bold', color: '#ffb9dc' }));
+    if (!trees.length) box.append(el('div', 'まだ誰のウェブも伸びていない（果てさせた子のウェブが伸びる。くわしくは図鑑）', { fontSize: '12px', color: '#cbbbd0' }));
     for (const [id, v] of trees) box.append(buildTreeSummaryRow(ENEMIES_BY_ID[id]?.name ?? id, themeOf(id).main, v));
     box.append(el('div', '♡ イベント', { fontSize: '15px', fontWeight: 'bold', color: '#ffb9dc' }));
     const live = EVENT_IDS.filter((id) => { const st = p.events?.[id]; return st && (st.seen || st.n > 0) && !st.done; });

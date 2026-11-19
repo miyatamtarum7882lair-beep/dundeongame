@@ -13,14 +13,6 @@ export const LOG_KINDS = {
     mark: '▼', color: 'purple', importance: 'major', se: 'debuffDown',
     text: '負け癖が悪化した…（{name}：{stage}段）'
   },
-  fallHabitUp: {
-    mark: '▼', color: 'purple', importance: 'major', se: 'debuffDown',
-    text: '堕ち癖が深まった…（{stage}段）'
-  },
-  allyTargetUp: {
-    mark: '▼', color: 'purple', importance: 'major', se: 'debuffDown',
-    text: '{ally}は「カモ」として学習されていく…'
-  },
   resistDown: {
     mark: '▼', color: 'purple', importance: 'minor', se: 'debuffDown',
     text: '{attr}の耐性が下がった（{from} → {to}）'
@@ -225,7 +217,35 @@ export const LOG_KINDS = {
   },
   treeStage: {
     mark: '★', color: 'purple', importance: 'major', se: null,
-    text: '{name}のスキルツリー：{branch} {stage}段「{node}」がひらいた（{desc}）'
+    text: '{name}のスキルウェブ：{branch}のゾーン {stage}つ目「{node}」がひらいた（{desc}）'
+  },
+  uniqueHere: {
+    mark: '★', color: 'gold', importance: 'major', se: null,
+    text: 'ユニーク：{name}が、この階にいる（HP・吸う量が多い。倒すと雪辱ポイント）'
+  },
+  uniqueDown: {
+    mark: '★', color: 'gold', importance: 'major', se: null,
+    text: 'ユニークの{name}を倒した。雪辱ポイント +{rp}'
+  },
+  linkStart: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '{name}の連携：まわりに {n} 人。吸う量 +{pct}%'
+  },
+  linkForm: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '{name}の陣形：{n} 人がそろって、かこまれた。吸う量 +{pct}%'
+  },
+  linkPincer: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '「{name}」：{a}と{b}に、前後からはさまれた'
+  },
+  webBridge: {
+    mark: '★', color: 'gold', importance: 'major', se: null,
+    text: '{name}のスキルウェブ：ブリッジ「{node}」がひらいた（{desc}）'
+  },
+  webSpread: {
+    mark: '★', color: 'purple', importance: 'major', se: null,
+    text: '{name}の目覚めが、{to}にも伝わった（スキルウェブが進んだ）'
   },
   treeCompleteSeen: {
     mark: '★', color: 'gold', importance: 'major', se: null,
@@ -412,6 +432,14 @@ export const LOG_KINDS = {
     mark: '♡', color: 'pink', importance: 'major', se: null,
     text: '{enemy}が、{name}を捕まえた！（吸っている子に攻撃すると、放させられる）'
   },
+  weaknessUp: {
+    mark: '▼', color: 'purple', importance: 'major', se: 'debuffDown',
+    text: '永続デバフ「{label}」+{add}%（いま {pct}%）'
+  },
+  advDodge: {
+    mark: '◇', color: 'cyan', importance: 'minor', se: null,
+    text: '{name}は、{enemy}の手をひらりとかわした'
+  },
   advJoin: {
     mark: '♡', color: 'pink', importance: 'minor', se: null,
     text: '{enemy}も、{name}に群がった……'
@@ -459,6 +487,14 @@ export const LOG_KINDS = {
   stairsRevealed: {
     mark: '✦', color: 'gold', importance: 'major', se: null,
     text: 'この階に {turns} ターンいた。次の階段の気配がする（ミニマップに出た）'
+  },
+  stairsGuide: {
+    mark: '✦', color: 'gold', importance: 'major', se: null,
+    text: '道しるべ：次の階段の場所が分かる（ミニマップに出た）'
+  },
+  rareEndure: {
+    mark: '♥', color: 'gold', importance: 'major', se: null,
+    text: '不屈：倒れるはずの絶頂を、HP 1 でこらえた（この冒険では、もう効かない）'
   },
   stairsCollar: {
     mark: '◎', color: 'pink', importance: 'minor', se: null,
@@ -826,10 +862,6 @@ export const LOG_KINDS = {
     mark: '▼', color: 'purple', importance: 'major', se: 'debuffDown',
     text: 'レベル漏れ癖が深まった…（{stage}段）経験値が漏れやすくなる'
   },
-  touchHabitUp: {
-    mark: '▼', color: 'purple', importance: 'major', se: 'debuffDown',
-    text: '感触の記憶が深まった…（{stage}段）'
-  },
   stunned: {
     mark: '■', color: 'yellow', importance: 'minor', se: null,
     text: '体がしびれて動けない…'
@@ -880,7 +912,7 @@ export const LOG_KINDS = {
   },
   sweetDeal: {
     mark: '▼', color: 'purple', importance: 'major', se: 'debuffDown',
-    text: '{name}との甘い取引…その場で楽になった代わりに、尻の耐性が下がった（{from} → {to}）'
+    text: '{name}との甘い取引…その場で楽になった代わりに、お尻に弱くなった（{from}% → {to}%）'
   },
   pressureUp: {
     mark: '▼', color: 'purple', importance: 'minor', se: null,
@@ -933,6 +965,14 @@ export const LOG_KINDS = {
   gearMelted: {
     mark: '▼', color: 'purple', importance: 'major', se: null,
     text: '{name}に「{item}」を溶かされてしまった…'
+  },
+  floorTrapGood: {
+    mark: '✦', color: 'cyan', importance: 'major', se: null,
+    text: '{label}：{text}'
+  },
+  floorTrapBad: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: 'トラップ「{label}」：{text}'
   },
   itemUsed: {
     mark: '◇', color: 'cyan', importance: 'minor', se: null,
@@ -1044,11 +1084,11 @@ export const LOG_KINDS = {
   },
   floorResistRecover: {
     mark: '◆', color: 'gold', importance: 'major', se: null,
-    text: '{attr}の階を抜けた。{attr}の耐性が {n} 戻った'
+    text: '{attr}の階を抜けた。{attr}への弱さが {n}% 浅くなった'
   },
   floorEdgeRelief: {
     mark: '◆', color: 'gold', importance: 'major', se: null,
-    text: '寸止めの回廊を抜けた。焦らさせ癖が浅くなった（{stage}段）'
+    text: '寸止めの回廊を抜けた。焦らしへの弱さが浅くなった（いま {stage}%）'
   },
   floorMarkRp: {
     mark: '◆', color: 'gold', importance: 'major', se: null,

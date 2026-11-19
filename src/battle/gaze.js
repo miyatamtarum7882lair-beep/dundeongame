@@ -146,36 +146,10 @@ export class Gaze {
     result.exp = res.lost;
     if (res.lost > 0) c.fx({ type: 'damage', delay: 0.55, x: hb.x, y: hy - 66, text: `EXP -${res.lost}`, style: 'exp', big: false });
     c.later(0.8, () => c.gainDrainExperience(unit, mp + res.units * 2));
-    // その部位の耐性が、永続で下がる
-    if (attr && p.resistances[attr] !== undefined) {
-      const cur = p.resistances[attr];
-      const next = Math.max(c.B.resist.floor, cur - Math.round(T.resistDrop * mul));
-      p.resistances[attr] = next;
-      result.resist = [cur, next];
-      if (next !== cur) c.emit('log', 'resistDown', { attr: label, from: cur, to: next });
-    }
     // その子の蓄積デバフ
     const condId = conditionOfRace(unit.speciesId);
     if (condId) c.handleEvents(c.conditions.gain(condId, T.condGain * mul, { floorKey: c.floorKey() }), unit, null);
     c.handleEvents(c.conditions.addStatus('charmed', inv ? SO.touchCharmedTurns : T.charmedTurns), unit, null);
-    // 接触癖・負け癖
-    const th2 = p.debuffs.touchHabit;
-    th2.count += Math.round(T.touchHabitGain * mul);
-    const stage = Math.min(c.B.habit.touchMax, Math.floor(th2.count / c.B.habit.touchPerStage));
-    if (stage > th2.stage) {
-      th2.stage = stage;
-      c.emit('log', 'touchHabitUp', { stage });
-      c.deepenDebuff('touch', '接触の記憶');
-    }
-    if (Math.random() < (inv ? SO.touchLoseChance : T.loseChance)) {
-      const byRace = p.debuffs.loseHabit.byRace;
-      const before = byRace[unit.speciesId] ?? 0;
-      if (before < c.B.habit.loseMax) {
-        byRace[unit.speciesId] = before + 1;
-        result.lose = true;
-        c.emit('log', 'loseHabitUp', { name: unit.name, stage: before + 1 });
-      }
-    }
     c.emit('log', inv ? 'showOffTouched' : 'charmTouched', { name: unit.name, attr: label });
     if (inv) {
       c.fx({ type: 'callout', delay: 0.8, x: hb.x, y: hy - 150, text: run.inviteChain > 1 ? `誘いに、また乗ってしまった……（${run.inviteChain}回目）` : '誘いに、乗ってしまった……', color: '#ff2d86', size: 24, life: 1.8 });

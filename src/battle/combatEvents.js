@@ -16,7 +16,7 @@ import { ENEMIES, ENEMIES_BY_ID } from '../data/enemies.js';
 import { RELICS } from '../data/relics.js';
 import { apprenticeGain } from './enemyTraits.js';
 import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
-import { collectDebuffs } from '../ui/debuffPanel.js';
+import { listPermanentDebuffs } from './permanentDebuffs.js';
 import { shiftCorruption } from '../data/corruption.js';
 
 const SPOT = {
@@ -417,7 +417,7 @@ export const eventMethods = {
     }
     this.eventSpotUsed(ctx, 'confession');
     const p = this.p;
-    const deb = collectDebuffs({ ...p }, { ...this.B, debuffPanel: { ...this.B.debuffPanel, maxRows: Infinity } });
+    const deb = listPermanentDebuffs(p, this.B);   // 消せる永続デバフ（台帳）
     const d = deb.length ? deb[Math.floor(Math.random() * deb.length)] : null;
     if (d) this.eco.cureDebuff(d.id);
     shiftCorruption(p, 1);

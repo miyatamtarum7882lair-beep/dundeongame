@@ -9,7 +9,12 @@ export const ENEMY_THEMES = {
   kissDevil: { main: '#ff4f9a', sub: '#b04fff', glow: '#f3dcff', accent: '#8a1f8f' },   // ピンク＋紫（唇のつや）
   peachGal: { main: '#ff7ab8', sub: '#ffb3c8', glow: '#ffe6f0', accent: '#e0407f' },    // 濃いピンク＋桃色
   jitoMaid: { main: '#ff6fa8', sub: '#3a3550', glow: '#f2e6ff', accent: '#8fa3c8' },    // 黒＋ピンクの差し色
-  sweetOnee: { main: '#ff9fc8', sub: '#fff1d6', glow: '#fff4f8', accent: '#e07aa8' }    // 淡いピンク＋クリーム色
+  sweetOnee: { main: '#ff9fc8', sub: '#fff1d6', glow: '#fff4f8', accent: '#e07aa8' },   // 淡いピンク＋クリーム色
+  fallenSister: { main: '#ff6fa8', sub: '#9a7bff', glow: '#efe6ff', accent: '#e0314f' },   // 黒い修道服＋淡い紫＋赤いハート
+  fallenDancer: { main: '#ff5f7e', sub: '#ffd36b', glow: '#fff0d6', accent: '#e0a030' },   // 赤寄りのピンク＋金
+  pinkBreathImp: { main: '#ff9ab8', sub: '#ffd6e6', glow: '#fff4f8', accent: '#ff7a8a' },  // 白っぽいピンク＋ピーチ
+  bustSuccubus: { main: '#ff3d7a', sub: '#ff3355', glow: '#ffd36b', accent: '#b0103a' },   // 深い赤＋金（ユニーク）
+  plumpGal: { main: '#ff6f9f', sub: '#5ad1ff', glow: '#ffe9a8', accent: '#ffd36b' }        // ピンク＋水色＋金（ユニーク）
 };
 
 const DEFAULT_THEME = { main: '#ff7ac0', sub: '#d17aff', glow: '#ffe3f2', accent: '#ff3d8b' };

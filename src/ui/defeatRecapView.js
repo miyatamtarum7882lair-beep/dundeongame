@@ -1,6 +1,7 @@
 // File: src/ui/defeatRecapView.js
 // 敗北の回想。負けた直後に、勝った敵の一枚絵・勝ち誇った台詞・このランで奪われたもの・次へのヒントを見せる。
 // 表示中はゲームの時計を止める。クリックか Enter / Space で閉じる（出てから少しの間は閉じない）。
+// ゲームオーバーの選択肢（info.choice）があるときは、3 つのボタンのどれかで閉じる（Enter / Space は「そのまま」）。
 const el = (tag, text = '') => {
   const node = document.createElement(tag);
   if (text) node.textContent = text;
@@ -9,8 +10,9 @@ const el = (tag, text = '') => {
 const style = (node, values) => Object.assign(node.style, values);
 
 export class DefeatRecapView {
-  constructor({ fontFamily, loadPortrait, onClose, minShowSec = 1.2 }) {
+  constructor({ fontFamily, loadPortrait, onClose, onChoice = () => null, minShowSec = 1.2 }) {
     this.fontFamily = fontFamily;
+    this.onChoice = onChoice;
     this.loadPortrait = loadPortrait;
     this.onClose = onClose;
     this.minShowSec = minShowSec;
@@ -19,7 +21,7 @@ export class DefeatRecapView {
       if (!this.current) return;
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
-        this.tryClose();
+        this.tryClose(this.current.hasChoice ? 'stay' : null);
       }
     });
   }
@@ -79,9 +81,7 @@ export class DefeatRecapView {
     row('絶頂させられた回数', `${info.climaxes} 回`, '#ff9fd0');
     row('到達レベル', `Lv${info.peakLevel} → Lv${info.level}`);
     row(`${info.name}に負けた回数`, `${info.defeats} 回`, theme.main);
-    if (info.loseHabit.to > info.loseHabit.from) {
-      row('負け癖', `${info.loseHabit.from} → ${info.loseHabit.to} 段`, '#ff4fa3');
-    }
+    if (info.weakTo > 1.0001) row(`${info.name}への弱さ`, `吸われる量 ×${info.weakTo.toFixed(2)}`, '#ff4fa3');
     // 倒れたあとの搾取
     const hv = info.harvest;
     if (hv) {
@@ -89,7 +89,7 @@ export class DefeatRecapView {
       for (const text of hv.debuffs) row('刻まれた癖', text, '#ff4fa3');
       if (hv.gold > 0) row('貢がされたお金', `${hv.gold.toLocaleString()} G`, '#ffd36b');
     }
-    if (info.rpGain > 0) row('雪辱ポイント', `+${info.rpGain}（拠点で使える）`, '#9fe3ff');
+    if (info.rpGain > 0 && !info.choice) row('雪辱ポイント', `+${info.rpGain}（拠点で使える）`, '#9fe3ff');
     const hints = el('div');
     style(hints, {
       marginTop: '6px', padding: '12px 16px', borderRadius: '12px', background: 'rgba(255, 255, 255, .06)',
@@ -97,14 +97,40 @@ export class DefeatRecapView {
     });
     hints.append(el('div', '次は…'));
     for (const h of info.hints) hints.append(el('div', `♡ ${h}`));
-    const next = el('div', 'クリック / Enter で続ける');
+    // ゲームオーバーの選択肢：雪辱ポイントと、女の子たちのウェブの進みの引きかえ
+    const ch = info.choice;
+    const choices = el('div');
+    if (ch) {
+      style(choices, { display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px' });
+      const opt = (kind, label, desc, color) => {
+        const b = el('button');
+        style(b, {
+          textAlign: 'left', padding: '10px 14px', borderRadius: '12px', cursor: 'pointer', font: 'inherit', color: '#fff',
+          background: 'rgba(30, 6, 30, .8)', border: `2px solid ${color}`, boxShadow: `0 0 12px ${color}44`
+        });
+        const t = el('div', label);
+        style(t, { fontWeight: 'bold', fontSize: '16px', color });
+        const d = el('div', desc);
+        style(d, { fontSize: '13px', color: '#ffe3f2', marginTop: '2px' });
+        b.append(t, d);
+        b.addEventListener('click', (ev) => { ev.stopPropagation(); this.tryClose(kind); });
+        choices.append(b);
+      };
+      const keepPct = Math.round((1 - ch.forgetKeep) * 100);
+      opt('vow', '悔しさを刻む', `雪辱ポイント +${ch.vowRp}（ふつうは +${ch.rpBase}）。あの子たちのウェブは、育ったまま`, '#9fe3ff');
+      opt('stay', 'そのまま', `雪辱ポイント +${ch.rpBase}`, '#d9b3ce');
+      opt('forget', '記憶を薄める', ch.webTotal > 0
+        ? `この冒険であの子たちのウェブに入った ${ch.webTotal} 点のうち、${keepPct}% を戻す。雪辱ポイントは +${ch.forgetRp}`
+        : `この冒険では、あの子たちのウェブは育っていない（戻すものが無い）。雪辱ポイントは +${ch.forgetRp}`, '#ff9fd0');
+    }
+    const next = el('div', ch ? 'どれかを選んで続ける（Enter で「そのまま」）' : 'クリック / Enter で続ける');
     style(next, { marginTop: '8px', fontSize: '13px', color: '#d9b3ce', opacity: '0', transition: 'opacity .5s ease' });
-    panel.append(title, who, line, stats, hints, next);
+    panel.append(title, who, line, stats, hints, ...(ch ? [choices] : []), next);
     root.append(portrait, panel);
     document.body.append(root);
-    root.addEventListener('click', () => this.tryClose());
+    root.addEventListener('click', () => { if (!ch) this.tryClose(); });
 
-    const entry = { root, age: 0, next };
+    const entry = { root, age: 0, next, hasChoice: Boolean(ch) };
     this.current = entry;
     requestAnimationFrame(() => {
       root.style.opacity = '1';
@@ -128,9 +154,10 @@ export class DefeatRecapView {
     if (entry.age >= this.minShowSec) entry.next.style.opacity = '1';
   }
 
-  tryClose() {
+  tryClose(choice = null) {
     const entry = this.current;
     if (!entry || entry.age < this.minShowSec) return;
+    if (entry.hasChoice) this.onChoice(choice ?? 'stay');
     this.clear();
     this.onClose();
   }

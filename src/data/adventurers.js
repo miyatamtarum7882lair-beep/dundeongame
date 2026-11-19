@@ -9,18 +9,35 @@
 // hit    殴ったときのダメージ（敵の最大HPの割合）。倒すことはできない（HP は 1 残る）
 // vigor  吸い尽くされるまでの量の倍率（1 が標準）
 // absorb 吸い尽くした子が、その冒険者から得る能力（FALLEN_ABILITIES の ID）
+// rank   格（balance.adventurer.ranks）。よく出る common・ときどき skilled・まれな rare。
+//        まれなほど強い（殴る力・捕まりにくさ・吸い尽くされるまでの長さ）が、吸い尽くされると、その子もぐんと育つ
 export const ADVENTURERS = [
-  { id: 'npcMartialArtist', name: '武闘家', sex: 'man', brave: 0.55, hit: 0.07, vigor: 1.1, absorb: 'hunter' },
-  { id: 'npcCleric', name: '神官', sex: 'man', brave: 0.15, hit: 0.03, vigor: 0.9, absorb: 'blessing' },
-  { id: 'npcWarrior', name: '戦士', sex: 'man', brave: 0.5, hit: 0.08, vigor: 1.1, absorb: 'vigorous' },
-  { id: 'npcThief', name: '盗賊', sex: 'man', brave: 0.2, hit: 0.05, vigor: 0.9, absorb: 'evasive' },
-  { id: 'npcNoble', name: '貴族のお坊ちゃん', sex: 'man', brave: 0.1, hit: 0.02, vigor: 0.8, absorb: 'noble' },
-  { id: 'npcPerformer', name: '旅芸人', sex: 'man', brave: 0.2, hit: 0.03, vigor: 0.9, absorb: 'fanService' },
-  { id: 'npcTank', name: '重騎士', sex: 'man', brave: 0.6, hit: 0.06, vigor: 1.4, absorb: 'ironWall' },
-  { id: 'npcArcher', name: '弓使い', sex: 'man', brave: 0.3, hit: 0.05, vigor: 0.9, absorb: 'longReach' },
-  { id: 'npcScholar', name: '学者', sex: 'man', brave: 0.1, hit: 0.02, vigor: 0.8, absorb: 'scholar' }
+  { id: 'npcMartialArtist', rank: 'skilled', name: '武闘家', sex: 'man', brave: 0.55, hit: 0.07, vigor: 1.1, absorb: 'hunter' },
+  { id: 'npcCleric', rank: 'rare', name: '神官', sex: 'man', brave: 0.15, hit: 0.03, vigor: 0.9, absorb: 'blessing' },
+  { id: 'npcWarrior', rank: 'skilled', name: '戦士', sex: 'man', brave: 0.5, hit: 0.08, vigor: 1.1, absorb: 'vigorous' },
+  { id: 'npcThief', rank: 'common', name: '盗賊', sex: 'man', brave: 0.2, hit: 0.05, vigor: 0.9, absorb: 'evasive' },
+  { id: 'npcNoble', rank: 'common', name: '貴族のお坊ちゃん', sex: 'man', brave: 0.1, hit: 0.02, vigor: 0.8, absorb: 'noble' },
+  { id: 'npcPerformer', rank: 'common', name: '旅芸人', sex: 'man', brave: 0.2, hit: 0.03, vigor: 0.9, absorb: 'fanService' },
+  { id: 'npcTank', rank: 'rare', name: '重騎士', sex: 'man', brave: 0.6, hit: 0.06, vigor: 1.4, absorb: 'ironWall' },
+  { id: 'npcArcher', rank: 'skilled', name: '弓使い', sex: 'man', brave: 0.3, hit: 0.05, vigor: 0.9, absorb: 'longReach' },
+  { id: 'npcScholar', rank: 'common', name: '学者', sex: 'man', brave: 0.1, hit: 0.02, vigor: 0.8, absorb: 'scholar' }
   // 女の子の冒険者（堕ちると敵になる）は、作り直し（docs/rework-plan.md）で外した
 ];
+
+/** 格の数値（無ければ common） */
+export function advRank(def, B) {
+  const R = B.adventurer.ranks ?? {};
+  return R[def?.rank] ?? R.common ?? {};
+}
+
+/** 出てくる冒険者を選ぶ：格の重みで（よく出る子ほど、選ばれやすい） */
+export function pickAdventurer(pool, B) {
+  if (!pool.length) return null;
+  const w = pool.map((d) => Math.max(0, advRank(d, B).weight ?? 1));
+  let r = Math.random() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r < 0) return pool[i]; }
+  return pool[pool.length - 1];
+}
 
 export const ADVENTURERS_BY_ID = Object.fromEntries(ADVENTURERS.map((a) => [a.id, a]));
 

@@ -2,6 +2,15 @@
 // 「最後に負けた技」として記録できる技の一覧（暫定）
 import { DECOY_SKILL_NAMES } from './skillsDecoy.js';
 import { ULTIMATE_SKILL_NAMES } from './ultimateSkills.js';
+import { STAGE1B_SKILL_DEFS } from './stage1Girls.js';
+import { STAGE1B_STAGES } from './stages/stage1b.js';
+
+// ステージ 1 の後半の 5 人：名前は台本、種類は技の定義から（誘いの技は tactic）
+const STAGE1B_DEFEAT = Object.fromEntries(Object.entries(STAGE1B_SKILL_DEFS).map(([id, d]) => [id, {
+  name: STAGE1B_STAGES[id]?.name ?? id,
+  kind: d.category === 'attack' ? 'basic' : d.category === 'bind' ? 'bind' : d.resist ? 'tactic' : 'special',
+  attr: d.attr
+}]));
 
 export const DEFEAT_SKILLS = {
   normalAttack: { name: '通常攻撃', kind: 'basic' },
@@ -28,10 +37,9 @@ export const DEFEAT_SKILLS = {
   thiefKiss: { name: '心盗みの投げキッス', kind: 'special', attr: 'mouth' },
   thiefPeek: { name: '谷間のお宝ちらり見せ', kind: 'tactic', attr: 'bust' },
   thiefShadow: { name: '忍び足の背後取り', kind: 'special', attr: 'bust' },
-  thiefSig: { name: 'うしろから抱きつき', kind: 'special', attr: 'bust' },
+  thiefSig: { name: '胸の目隠しスリ', kind: 'special', attr: 'bust' },
   thiefUltHold: { name: '全搾りの背面ホールド', kind: 'bind', attr: 'bust' },
   thiefUltHeart: { name: '大怪盗のハート泥棒', kind: 'special', attr: 'mouth' },
-  thiefUltVault: { name: '胸元の金庫、大開放', kind: 'special', attr: 'bust' },
   // ---- キス小悪魔 ----
   kissPeck: { name: 'ちゅっ', kind: 'basic', attr: 'mouth' },
   kissHug: { name: '抱きしめキス', kind: 'bind', attr: 'mouth' },
@@ -76,6 +84,7 @@ export const DEFEAT_SKILLS = {
   sweetUltPat: { name: '極上の手のなでなで', kind: 'special', attr: 'hand' },
   sweetUltHug: { name: 'ぜんぶ受けとめる抱擁', kind: 'special', attr: 'hand' },
   sweetUltLull: { name: '二重のよしよし子守唄', kind: 'special', attr: 'hand' },
+  ...STAGE1B_DEFEAT,
   ...DECOY_SKILL_NAMES,
   ...ULTIMATE_SKILL_NAMES
 };

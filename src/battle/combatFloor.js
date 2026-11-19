@@ -16,6 +16,7 @@ import { COMBO_BY_ID } from '../data/comboSkills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { DECO } from '../dungeon/generate.js';
 import { enemyLevelUp } from './enemyStats.js';
+import { easeWeakness } from './weakness.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const ATTR_LABEL = { mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' };
@@ -310,15 +311,12 @@ export const floorMethods = {
     const cfg = this.floorCfg();
     const p = this.p;
     if (t.id === 'edgeCorridor') {
-      const st = p.debuffs.edgeHabit;
-      if (st?.stage > 0) {
-        st.stage = Math.max(0, st.stage - cfg.exitEdgeHabit);
-        st.progress = 0;
-        this.emit('log', 'floorEdgeRelief', { stage: st.stage });
+      // 焦らしの廊下を抜けた：焦らしへの弱さが浅くなる（step × exitEdgeHabit）
+      if (easeWeakness(p, 'edge', cfg.exitEdgeHabit * this.B.weakness.step)) {
+        this.emit('log', 'floorEdgeRelief', { stage: Math.round(p.weak?.edge ?? 0) });
       }
     }
-    if (t.id === 'attrFloor' && p.resistances[t.attr] !== undefined) {
-      p.resistances[t.attr] += cfg.exitRecover;
+    if (t.id === 'attrFloor' && easeWeakness(p, t.attr, cfg.exitRecover)) {   // その部位への弱さが、少し浅くなる（%）
       this.emit('log', 'floorResistRecover', { attr: ATTR_LABEL[t.attr] ?? t.attr, n: cfg.exitRecover });
     }
     if (t.id === 'lureFloor' && run.floorMarkRp > 0) {

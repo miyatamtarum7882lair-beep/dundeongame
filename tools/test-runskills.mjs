@@ -179,33 +179,12 @@ console.log('run skills / base upgrades / corruption items: ok');
 }
 console.log('fall decay / density / edge / lose habit: ok');
 
-// 負け癖：自分から選んだときだけ（受け入れた・印に乗った・見とれ続けた・あきらめた）
+// 負け癖は外した（docs/debuffs.md）。自分から選んでも、永続デバフは付かない（付くのは果てた・負けたときだけ）
 {
   const { voluntaryLose } = await import('../src/battle/enemyTraits.js');
   const s = setup([['kissDevil', 6, 5]]);
-  const lose = s.save.persistent.debuffs.loseHabit.byRace;
-  const r = Math.random;
-  Math.random = () => 0;
-  try {
-    s.combat.useSkill(s.enemies[0], 'kissAttack', {});
-    for (let i = 0; i < 40 && s.combat.director.busy(); i++) s.combat.director.update(0.1);
-    assert.ok(!(lose.kissDevil > 0), 'ふつうに技を受けただけでは上がらない');
-  } finally {
-    Math.random = r;
-  }
-  assert.ok(voluntaryLose(s.combat, s.enemies[0]));
-  assert.equal(lose.kissDevil, 1);
-  lose.kissDevil = B.habit.loseMax;
-  assert.equal(voluntaryLose(s.combat, s.enemies[0]), false, '上限 10');
-  // 擦り付け合いに見とれ続けると、その二人に 1 段（1 回だけ）
-  const g = setup([['kissDevil', 8, 5], ['thiefChan', 9, 5]]);
-  const pair = g.combat.bonds.start(g.enemies[0], g.enemies[1]);
-  for (let i = 0; i < Math.ceil(B.habit.loseOn.gazeSec / 0.1) + 5; i++) g.combat.bonds.gazeTick(pair, 1, 0.1);
-  const gl = g.save.persistent.debuffs.loseHabit.byRace;
-  assert.equal(gl.kissDevil, 1);
-  assert.equal(gl.thiefChan, 1);
-  for (let i = 0; i < 200; i++) g.combat.bonds.gazeTick(pair, 1, 0.1);
-  assert.equal(gl.kissDevil, 1, '組ごとに 1 回');
+  assert.equal(voluntaryLose(s.combat, s.enemies[0]), false);
+  assert.deepEqual(s.save.persistent.weak ?? {}, {});
 }
 console.log('voluntary lose habit: ok');
 

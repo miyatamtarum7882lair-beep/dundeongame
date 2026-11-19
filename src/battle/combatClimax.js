@@ -5,11 +5,11 @@ import { enemyLevelUp } from './enemyStats.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { expNeeded } from './damage.js';
-import { stackedFallInfo } from './stackedFall.js';
+import { globalWeakMul, weakStageTo } from './weakness.js';
 import { relicEff } from './heroBonus.js';
 import { ClimaxController } from './climaxController.js';
 import { loseHeroExp } from './expDrain.js';
-import { sceneLineFor, climaxVoiceFor } from '../data/enemyDialogue.js';
+import { sceneLineFor, climaxVoiceFor, drainLinesFor } from '../data/enemyDialogue.js';
 import { recordEvoProgress } from './skillEvolution.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { conditionOfRace } from './economy.js';
@@ -17,6 +17,7 @@ import { enemyLevelDrainMul as lvMul, unitsLevelDrainMul } from './drainLevel.js
 import { corruptionState, fallLevelOf, raiseFall, CORRUPTION } from '../data/corruption.js';
 import { SO_CRIT, ENCORE_AFTER, ENCORE_INVITE, SHOW_OFF_LINES } from './combatShared.js';
 import { hasBlessing } from '../data/fallBlessings.js';
+import { rareOn } from './rareSkill.js';
 
 /** 経験値ドレインが主体の技か（経験値を吸う割合が、MP を吸う割合より多い） */
 export function expFocusOf(nums) {
@@ -43,9 +44,9 @@ export const climaxMethods = {
     if (!climaxing) rate *= B.battle.expDrainOutsideMul ?? 1;   // 絶頂の外は、抑えめ
     const fall = fallLevelOf(this.p);
     rate *= 1 + (B.fall.drainPerLevel ?? 0) * fall;              // 堕ち度：深いほど、多く吸われる
-    rate *= 1 + B.habit.levelLeakExpPerStage * (this.p.debuffs.levelLeakHabit?.stage ?? 0);   // レベル漏れ癖
-    // 吸われる量は基礎値から。重なる堕落が深いほど、一度に大きく（レベルによる換算はしない）
-    const scale = this.stackedFallMul();
+    // 吸われる量は基礎値から。永続デバフ「◯◯に弱い」の分だけ大きく（レベルによる換算はしない）
+    const drainAttrNow = this.drainAttr ?? this.solo?.attr ?? this.bound?.binders?.[0]?.attr ?? null;
+    const scale = this.weakDrainMul(drainAttrNow, this.hitPl ?? null);
     let amount = Math.max(1, Math.round(B.battle.expDrainBase * rate * scale));
     // 1 回のパルスで失うのは、レベル drainPulseMaxLevels 段ぶんまで。間隔のあるパルスは、間隔に応じて（尻の重い責めは多く、バキュームキスは少なく）
     const [minLv, maxLvCap] = B.battle.drainPulseLevelsRange ?? [1, Infinity];
@@ -60,7 +61,6 @@ export const climaxMethods = {
       amount = Math.min(amount, Math.max(1, cap));
     }
     this.runStats();   // 吸われる前のレベルを、このランの最高レベルとして記録しておく
-    if ((this.p.debuffs.levelLeakHabit?.stage ?? 0) > 0) this.fireDebuff('levelLeak');   // レベル漏れ癖が効いた
     const res = loseHeroExp(hs, amount, {
       needFn: (lv) => expNeeded(lv, B),
       levelUp: B.battle.levelUp,
@@ -93,15 +93,6 @@ export const climaxMethods = {
       if ((this.climax.isClimax() || this.bound?.squeeze) && now - (this.lastLevelDownSeAt ?? -Infinity) >= B.squeeze.levelDownSeCdSec) {
         this.lastLevelDownSeAt = now;
         this.emit('se', { id: 'climaxLevelDown', exact: true });
-      }
-      // レベル漏れ癖：レベルが下がるたびに溜まる（永続）
-      const lk = (this.p.debuffs.levelLeakHabit ??= { count: 0, stage: 0 });
-      lk.count += res.levelsLost;
-      const lst = Math.min(B.habit.levelLeakMax, Math.floor(lk.count / B.habit.levelLeakPerStage));
-      if (lst > lk.stage) {
-        lk.stage = lst;
-        this.emit('log', 'levelLeakUp', { stage: lst });
-        this.deepenDebuff('levelLeak', 'レベル漏れ癖');
       }
       const hb = this.body(this.exp.hero);
       this.fx({
@@ -146,30 +137,46 @@ export const climaxMethods = {
     return Math.max(0, Math.min(Math.max(1, n), hs.hp));   // 少なくとも 1 は減る（HP 1 のまま残らない）
   },
 
-  /** 重なる堕落の、吸われる経験値の倍率（ターンごと・永続デバフが深まったときに数え直す）。深まったら知らせる */
-  stackedFallMul() {
-    const key = `${this.exp.turnCount ?? 0}:${this.debuffEpoch ?? 0}`;
-    if (this.sfKey === key) return this.sfMul ?? 1;
-    this.sfKey = key;
-    const info = stackedFallInfo(this.p, this.B);
-    this.sfMul = info.mul * relicEff(this.save).debuffMul;   // 呪い「堕落の烙印」
-    this.p.debuffs.stackedFall ??= { stage: 0 };
-    const prev = this.p.debuffs.stackedFall.stage ?? 0;
-    this.p.debuffs.stackedFall.stage = info.stage;
-    if (info.stage > prev) {
-      this.emit('log', 'stackedFallUp', { stage: info.stage, count: info.count, mul: info.mul });
-      this.deepenDebuff('stackedFall', info.stage >= info.max ? '底なしの堕落' : `重なる堕落 ${info.stage}段`);
+  /** レアスキル「不屈」：倒れるはずの絶頂を、1 回の冒険で 1 度だけ HP 1 でこらえる（あきらめて身を任せたときは効かない） */
+  rareEndureLoss(loss) {
+    const hs = this.hs;
+    const run = this.save.currentRun;
+    if (!(loss >= hs.hp) || hs.hp <= 1 || this.bound?.giveUp || run.rareEndureUsed || !rareOn(this.save, 'rareEndure')) return loss;
+    run.rareEndureUsed = true;
+    const hero = this.exp.hero;
+    if (hero) {
+      const hb = this.body(hero);
+      this.fx({ type: 'wash', color: '#ffd36b', alpha: 0.28, mode: 'edge', life: 1.2, inSec: 0.05 });
+      this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: '不屈――まだ、倒れない', color: '#ffd36b', size: 26, life: 2.2, rise: 14 });
+      this.fx({ type: 'ring', x: hb.x, y: hb.y + 24, r: 70, squash: 0.45, color: '#ffd36b', width: 6, alpha: 0.9, life: 0.9 });
     }
-    return this.sfMul;
+    this.emit('se', { id: 'holyChime' });
+    this.emit('log', 'rareEndure', {});
+    return hs.hp - 1;
+  },
+
+  /** すべてのドレインの倍率（永続デバフ「◯◯に弱い」の合計で決まる。前の「重なる堕落」の代わり。見積もり・表示用） */
+  stackedFallMul() {
+    return 1 + (globalWeakMul(this.p, this.B) - 1) * relicEff(this.save).debuffMul;   // 呪い「堕落の烙印」：弱さで増えた分が ×1.5
   },
 
   // 絶頂中の毎秒処理（ClimaxController.onSecond から）。MPは0なので、EXPが削られ続ける
-  climaxSecond({ drainMult, progress }) {
+  climaxSecond({ drainMult, progress, second = 0 }) {
     const { B } = this;
     const bound = this.bound;
     if (!bound) {
       this.soloClimaxSecond({ drainMult, progress });   // 技で果てた（その子のシーン）
       return;
+    }
+    // 吸い続けながらの言葉責め：数秒ごとに、拘束している子が順に（最後のドレインが始まったら止める）
+    const every = B.solo.drainLineSec ?? 2.6;
+    if (second > 0 && second % Math.max(1, Math.round(every)) === 0 && !this.climaxPool?.finalStarted) {
+      const spk = bound.binders[Math.floor(second / Math.max(1, Math.round(every))) % bound.binders.length]?.unit;
+      if (spk && this.exp.units.includes(spk)) {
+        bound.drainLines ??= {};
+        const q = (bound.drainLines[spk.id ?? spk.speciesId] ??= { list: drainLinesFor(spk.speciesId), i: 0 });
+        this.speak(spk, q.list[q.i++ % q.list.length]);
+      }
     }
     // 経験値は、拘束役ごとのリズム（climaxPulses）で吸う。ここでは毎秒の倍率を覚えておく
     bound.climaxMult = drainMult;
@@ -460,11 +467,10 @@ export const climaxMethods = {
     });
   },
 
-  // おかわりの誘いが来る確率：負け癖・その子の永続デバフ・誘いに乗った回数で上がる
+  // おかわりの誘いが来る確率：その子への弱さ・その子の永続デバフ・誘いに乗った回数で上がる
   encoreChance(units) {
     const C = this.B.encore.chance;
-    const byRace = this.p.debuffs.loseHabit.byRace;
-    const lose = Math.max(0, ...units.map((u) => byRace[u.speciesId] ?? 0));
+    const lose = Math.max(0, ...units.map((u) => weakStageTo(this.p, u.speciesId, this.B)));
     const cond = Math.max(0, ...units.map((u) => { const cid = conditionOfRace(u.speciesId); return cid ? this.conditions.stage(cid) : 0; }));
     const invite = this.save.currentRun.inviteChain ?? 0;
     return Math.min(C.max, C.base + C.perLose * lose + C.perCondStage * cond + C.perInvite * invite);
@@ -506,12 +512,6 @@ export const climaxMethods = {
     this.climax.afterglowLeft = 0;
     this.hs.mp = Math.round(this.hs.mp * E.mpKeep);
     if (answer === 'accept') {
-      const byRace = p.debuffs.loseHabit.byRace;
-      const before = byRace[u.speciesId] ?? 0;
-      if (before < this.B.habit.loseMax) {
-        byRace[u.speciesId] = Math.min(this.B.habit.loseMax, before + E.loseHabit);
-        this.emit('log', 'loseHabitUp', { name: u.name, stage: byRace[u.speciesId] });
-      }
       p.stats.encoreCount = (p.stats.encoreCount ?? 0) + 1;
     }
     this.fallSting(answer === 'accept' ? 1 : 0.7);

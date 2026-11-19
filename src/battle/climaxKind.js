@@ -50,6 +50,7 @@ export const climaxKindMethods = {
     p.stats.climaxByAttr ??= {};   // どの部位の子に果てたか（メイドさんが、弱点を読む）
     for (const b of this.climaxBinders()) if (b.attr) p.stats.climaxByAttr[b.attr] = (p.stats.climaxByAttr[b.attr] ?? 0) + 1;
     this.girlEach?.('climaxStart', units);   // 女の子ごとのしくみ
+    this.weaknessOnClimax(ck);               // 永続デバフ「◯◯に弱い」：果て方と部位
     p.stats.climaxKinds ??= {};
     p.stats.climaxKinds[ck.kind] = (p.stats.climaxKinds[ck.kind] ?? 0) + 1;
     if (ck.deep) p.stats.deepClimaxCount = (p.stats.deepClimaxCount ?? 0) + 1;

@@ -7,6 +7,7 @@ import { isEvolved } from './skillEvolution.js';
 import { ULTIMATE_BY_RACE } from '../data/ultimateSkills.js';
 import { conditionOfRace } from './economy.js';
 import { ATTRS } from '../data/enemies.js';
+import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
 
 export const ultimateMethods = {
   // ---- 最上位技 ----
@@ -44,11 +45,6 @@ export const ultimateMethods = {
     if (cid && U.condGain) this.handleEvents(this.conditions.gain(cid, U.condGain, { floorKey: this.floorKey() }), e, null);
     const attr = this.attrOf(e.speciesId);
     const a = attr === 'all' ? 'mouth' : attr;
-    if (U.resistDrop && this.p.resistances[a] !== undefined) {
-      const cur = this.p.resistances[a];
-      this.p.resistances[a] = Math.max(this.B.resist.floor, cur - U.resistDrop);
-      if (this.p.resistances[a] !== cur) this.emit('log', 'resistDown', { attr: ATTRS[a]?.label ?? a, from: cur, to: this.p.resistances[a] });
-    }
     const hb = this.body(this.exp.hero);
     this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(this.exp.hero).y - 150, text: '（最上位技の余韻で……体に、力が入らない）', color: '#ffd36b', size: 18, life: 2.0 });
     const bindId = ENEMIES_BY_ID[e.speciesId]?.bindSkills?.find((id) => SKILL_DEFS[id]);
@@ -57,7 +53,9 @@ export const ultimateMethods = {
         if (this.bound || this.defeated || !this.exp.units.includes(e)) return;
         if (chebyshev(e.tx, e.ty, this.exp.hero.tx, this.exp.hero.ty) > 1) this.pullToward(e, true);
         if (chebyshev(e.tx, e.ty, this.exp.hero.tx, this.exp.hero.ty) > 1) return;
-        this.speak(e, 'ふふ……このまま、抱きしめてあげる♡');
+        const L = ENEMY_DIALOGUE[e.speciesId]?.lines;
+        const pool = L?.ultBind ?? L?.bind;
+        this.speak(e, Array.isArray(pool) ? pool[Math.floor(Math.random() * pool.length)] : pool ?? 'ふふ……このまま、抱きしめてあげる♡');
         this.startBound(e, bindId, true, { answer: 'timeout', drainMul: U.bindDrainMul ?? 1.5 });
       });
     }

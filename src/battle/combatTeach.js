@@ -8,6 +8,7 @@
 import { chebyshev } from '../dungeon/gridMath.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { apprenticeTaught } from './enemyTraits.js';
+import { weakStageTo } from './weakness.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const TEACH_BIND = [
@@ -29,10 +30,10 @@ const SHARE_LINES = [
 ];
 
 export const teachMethods = {
-  // 先輩度：負け癖（1段 = loseWeight）
+  // 先輩度：主人公がその子に弱いほど（弱さの段 1 つ = loseWeight。前の負け癖の代わり）
   seniority(raceId) {
     const T = this.B.teach;
-    return T.loseWeight * (this.p.debuffs.loseHabit.byRace[raceId] ?? 0);
+    return T.loseWeight * weakStageTo(this.p, raceId, this.B);
   },
 
   // この階にいる、ほかの子の負け癖のいちばん高いもの
@@ -40,33 +41,14 @@ export const teachMethods = {
     let top = -Infinity;
     for (const u of this.exp.units) {
       if (u.kind !== 'enemy' || u.hp <= 0 || u.speciesId === raceId) continue;
-      const v = this.p.debuffs.loseHabit.byRace[u.speciesId] ?? 0;
+      const v = weakStageTo(this.p, u.speciesId, this.B);
       if (v > top) top = v;
     }
     return top;
   },
 
-  // 負け癖が上がった（どこから上がっても）：まわりの子より低ければ、追いつくように、もう1段上がることがある
-  teachOnLog(kind, params) {
-    if (!(this.B.teach.loseCatchUpChance > 0)) return;   // 負け癖は、手を出した子だけが上がる（追いつきはしない）
-    if (kind !== 'loseHabitUp' || this.teachCatching) return;
-    const T = this.B.teach;
-    const raceId = this.exp.units.find((u) => u.kind === 'enemy' && u.name === params?.name)?.speciesId
-      ?? Object.entries(ENEMIES_BY_ID).find(([, d]) => d.name === params?.name)?.[0];
-    if (!raceId) return;
-    const byRace = this.p.debuffs.loseHabit.byRace;
-    const mine = byRace[raceId] ?? 0;
-    const top = this.peerTop(raceId);
-    if (!Number.isFinite(top) || mine >= top || mine >= this.B.habit.loseMax) return;
-    if (Math.random() >= Math.min(1, T.loseCatchUpChance * (top - mine))) return;
-    this.teachCatching = true;
-    try {
-      byRace[raceId] = mine + 1;
-      this.emit('log', 'loseHabitCatchUp', { name: params.name, stage: mine + 1 });
-    } finally {
-      this.teachCatching = false;
-    }
-  },
+  // 前は「負け癖の追いつき」があった。負け癖を外したので、何もしない
+  teachOnLog() {},
 
   // 先輩と後輩の組（差がいちばん大きいもの）。差が minGap 未満なら null
   teachPairOf(units) {
@@ -87,17 +69,6 @@ export const teachMethods = {
     const T = this.B.teach;
     const k = Math.min(T.gapKMax, 1 + gap / T.gapKPer);
     apprenticeTaught(this, junior, k);   // 見習いサキュバスは、教わるほど自信がつく
-    const byRace = this.p.debuffs.loseHabit.byRace;
-    const sj = byRace[junior.speciesId] ?? 0;
-    if (loseChance > 0 && sj < (byRace[senior.speciesId] ?? 0) && sj < this.B.habit.loseMax && Math.random() < loseChance) {
-      this.teachCatching = true;
-      try {
-        byRace[junior.speciesId] = sj + 1;
-        this.emit('log', 'loseHabitTaught', { a: senior.name, b: junior.name, stage: sj + 1 });
-      } finally {
-        this.teachCatching = false;
-      }
-    }
     return k;
   },
 

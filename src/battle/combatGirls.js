@@ -18,6 +18,11 @@
 //     turnEnd()                     主人公のターンの終わり（その子が階にいるとき、1 回）
 //     otherHit(e, pl)               ほかの子の技が当たった（その子が階にいるとき）
 //     climaxStart(units)            主人公が絶頂した（その子が階にいるとき）
+//     strikePop(e, k)               その子の予告が弾けた（当たっても外れても）
+//     setupCast(e, skillId, ok)     その子が仕掛けの技（予告・地形・見せつけ）を使った（castSetup）
+//     forceTouch(e)                 叩いたときに触れてしまう部位（無ければ null）
+//     watching()                    主人公を見物している（見とれ癖が効く）
+//     allyWeights(e, actions, dist) ほかの子の行動の重み（メイドさんが弱点を教える など）
 //     edgeSecMul(e)                 焦らしの長さ（treeEdgeSecMul）
 //   たまっていくもの（meter）：save.currentRun.girlMeters（画面の表示は data/girlMeters.js）
 import { GIRL_KITS } from './girls/index.js';
@@ -45,6 +50,11 @@ export const girlMethods = {
     return out;
   },
 
+  /** 階にいる子の kit の name を呼んで、どれか 1 つでも true なら true */
+  girlAny(name, ...args) {
+    return this.girlKitsHere().some((kit) => Boolean(kit[name]?.call(this, ...args)));
+  },
+
   /** 階にいる子の kit の name を、それぞれ 1 回呼ぶ */
   girlEach(name, ...args) {
     for (const kit of this.girlKitsHere()) kit[name]?.call(this, ...args);
@@ -53,6 +63,17 @@ export const girlMethods = {
   /** ほかの子の技が当たった：その場にいる子の otherHit（自分の技は除く） */
   girlOtherHit(e, pl) {
     for (const kit of this.girlKitsHere()) if (kit.id !== e?.speciesId) kit.otherHit?.call(this, e, pl);
+  },
+
+  /** ほかの子の行動の重み（その場にいる子の allyWeights。自分は除く） */
+  girlAllyWeights(e, actions, dist) {
+    for (const kit of this.girlKitsHere()) if (kit.id !== e?.speciesId) kit.allyWeights?.call(this, e, actions, dist);
+  },
+
+  /** その子にかかっている強化（踊り子の声援の舞）の、吸う量の倍率 */
+  girlUnitMul(u) {
+    const T = this.B.tactics?.dancerCheer;
+    return u && (u.cheerUntil ?? -1) >= (this.exp?.turnCount ?? 0) ? (T?.mul ?? 1) : 1;
   },
 
   girlDrainMul(e, skillId, flags) {

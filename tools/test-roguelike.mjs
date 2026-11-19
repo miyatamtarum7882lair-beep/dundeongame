@@ -290,12 +290,12 @@ const passTurns = (t, n) => {
   assert.equal(t.c.eco.canUseItem('uncurseCharm'), false, '呪いが無ければ使わない');
 }
 {
-  // 堕落の烙印：永続デバフ（重なる堕落）の効果 ×1.5
+  // 堕落の烙印：永続デバフ（◯◯に弱い）の効果 ×1.5
   const t = enter();
-  const m0 = t.c.stackedFallMul();
+  t.save.persistent.weak = { bust: 70 };
+  const m0 = t.c.weakDrainMul('bust');
   t.save.currentRun.relics = [{ id: 'fallBrand' }];
-  t.c.sfKey = null;
-  assert.ok(Math.abs(t.c.stackedFallMul() - m0 * 1.5) < 1e-9, '重なる堕落 ×1.5');
+  assert.ok(Math.abs(t.c.weakDrainMul('bust') - (1 + (m0 - 1) * 1.5)) < 1e-9, '弱さで増えた分が ×1.5');
   // 鈍い鎧：連撃が起きない
   t.save.currentRun.relics = [{ id: 'dullArmor' }];
   assert.equal(comboRateFor(t.save, B), 0);

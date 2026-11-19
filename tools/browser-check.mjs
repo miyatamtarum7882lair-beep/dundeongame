@@ -16,7 +16,7 @@ import path from 'node:path';
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
 const OUT = opt('out', path.join(os.tmpdir(), 'm_dangeon_browser_check'));
-const GIRLS = String(opt('girls', 'thiefChan,kissDevil,peachGal,jitoMaid,sweetOnee')).split(',');
+const GIRLS = String(opt('girls', 'thiefChan,kissDevil,peachGal,jitoMaid,sweetOnee,fallenSister,fallenDancer,pinkBreathImp,bustSuccubus,plumpGal')).split(',');
 const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const VITE_PORT = 5199;
 const CDP_PORT = 9333;
@@ -102,6 +102,18 @@ await sleep(1200);
 await run(`for (const b of document.querySelectorAll('button')) if (b.textContent.startsWith('選ばない')) b.click(); return true;`);
 await sleep(800);
 await screenshot('dungeon');
+// 床のトラップ：主人公のまわりに置いて、罠見の水晶で見えるようにする
+await run(`${G}
+  const h = ex.hero;
+  const ids = ['healSpring', 'pinkGas', 'mimicChest', 'treasure', 'alarmBell', 'warp'];
+  const cells = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]].filter(([dx, dy]) => ex.map.isWalkable(h.tx + dx, h.ty + dy));
+  ex.floorTraps = cells.map(([dx, dy], i) => ({ x: h.tx + dx, y: h.ty + dy, id: ids[i], revealed: false }));
+  g.save.persistent.consumables.trapSight = 1;
+  c.eco.useItem('trapSight');
+  return true;`);
+await sleep(700);
+await screenshot('floor_traps');
+await run(`${G} ex.floorTraps = []; return true;`);
 
 /** 技・拘束・誘いの進行を、少しずつ進める（誘いは断る。拘束はしばらく見てから振りほどく） */
 async function settle(sec, { escapeAfter = 3 } = {}) {
@@ -167,7 +179,7 @@ for (const id of GIRLS) {
     await settle(5);
   }
   // たまっていくもの（状態一覧に出る）
-  await run(`${G} for (const k of ['thiefChan.kamo', 'kissDevil.mark', 'peachGal.melt', 'peachGal.friend', 'jitoMaid.watch', 'sweetOnee.relief', 'thiefChan.vault']) c.setMeter(k, k.endsWith('mark') || k.endsWith('watch') ? 3 : 60); c.girlEach('turnEnd'); return true;`);
+  await run(`${G} for (const k of ['thiefChan.kamo', 'kissDevil.mark', 'peachGal.melt', 'peachGal.friend', 'jitoMaid.watch', 'sweetOnee.relief']) c.setMeter(k, k.endsWith('mark') || k.endsWith('watch') ? 3 : 60); c.girlEach('turnEnd'); return true;`);
   await sleep(500);
   await screenshot(`${id}_meters`);
   // 倒す
@@ -222,6 +234,29 @@ for (const id of GIRLS) {
   await run(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape' })); return true;`);
   await sleep(300);
 }
+
+// ---- 勇者のウェブ（レアスキル）・敗北の回想（ゲームオーバーの選択肢） ----
+console.log('== レアスキル・選択肢');
+await run(`${G}
+  const p = g.save.persistent;
+  p.rp = 3000;
+  p.baseUpgrades = { ...(p.baseUpgrades ?? {}), entryPick: 2 };
+  p.rareSkills = { rareReason: true, rareSeal: true };
+  p.rareEquip = 'rareSeal';
+  g.openHeroWeb({ save: g.save, B: g.B, onClose: () => {} });
+  return true;`);
+await sleep(900);
+await screenshot('hero_web_rare');
+await run(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape' })); return true;`);
+await sleep(300);
+await run(`${G}
+  g.recapView.show({ raceId: 'kissDevil', name: 'キス小悪魔', skill: 'キス', line: 'ふふ……また来てね♡', expLost: 1234, climaxes: 5, peakLevel: 3000, level: 2800, defeats: 2, weakTo: 1.14, harvest: null, rpGain: 40,
+    choice: { rpBase: 40, vowRp: 60, forgetRp: 20, webTotal: 18, forgetKeep: 0.5 }, hints: ['テスト'] });
+  return true;`);
+await sleep(1500);
+await screenshot('defeat_choice');
+await run(`document.querySelectorAll('button').forEach((b) => { if (b.textContent.includes('そのまま')) b.click(); }); return true;`);
+await sleep(300);
 
 // ---- 後片づけ ----
 ws.close();

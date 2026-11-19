@@ -5,11 +5,21 @@ import { kissKit } from './kissDevil.js';
 import { peachKit } from './peachGal.js';
 import { maidKit } from './jitoMaid.js';
 import { sweetKit } from './sweetOnee.js';
+import { sisterKit } from './fallenSister.js';
+import { dancerKit } from './fallenDancer.js';
+import { impKit } from './pinkBreathImp.js';
+import { succKit } from './bustSuccubus.js';
+import { plumpKit } from './plumpGal.js';
 
 export const GIRL_KITS = {
   thiefChan: thiefKit,
   kissDevil: kissKit,
   peachGal: peachKit,
   jitoMaid: maidKit,
-  sweetOnee: sweetKit
+  sweetOnee: sweetKit,
+  fallenSister: sisterKit,
+  fallenDancer: dancerKit,
+  pinkBreathImp: impKit,
+  bustSuccubus: succKit,
+  plumpGal: plumpKit
 };

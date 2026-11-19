@@ -32,6 +32,7 @@ import { hasAbility } from './combatAdventurer.js';
 import { applyStyleWeights, ambushWaiting, styleShowOffMul } from './enemyStyle.js';
 import { expFocusOf } from './combatClimax.js';
 import { treeSkillsOf } from './skillTree.js';
+import { weakStageTo } from './weakness.js';
 
 export const enemyMethods = {
   // ---- 敵の行動 ----
@@ -237,7 +238,9 @@ export const enemyMethods = {
     this.kamoWeights(e, actions);    // いいカモ：搾り取り（拘束）を選びやすい（combatKamo.js）
     this.sigGoalWeights?.(e, actions);   // 看板の攻め：目覚めたくて、それを狙ってくる（combatSignature.js）
     this.treeWantWeights?.(e, actions);  // スキルツリー：伸ばしたい枝のための攻めを選びやすい（combatTree.js）
+    this.linkWeights(e, actions);   // 前後挟み撃ち：拘束を選びやすい（combatLink.js）
     this.girlHook('weights', e, actions, dist);   // 女の子ごとのしくみ
+    this.girlAllyWeights(e, actions, dist);       // ほかの子の立ち回り（メイドさんが弱点を教える など）
     return { actions, ctx };
   },
 
@@ -295,7 +298,7 @@ export const enemyMethods = {
     const { B } = this;
     const n = B.skills[skillId] ?? {};
     const base = (n.mpRate ?? 0) + (n.hpRate ?? 0) * B.battle.hpToMpRate;
-    return Math.round(B.battle.mpDrainBase * base * lvMul(e.level, B) * drainTakenMul(this.save, B));
+    return Math.round(B.battle.mpDrainBase * base * lvMul(e.level, B) * drainTakenMul(this.save, B) * this.weakDrainMul(SKILL_DEFS[skillId]?.attr ?? null));
   },
 
   /** 予告の印：技で果てない（MP が尽きない・とどめの線より上に残る）なら、焦らし（intent.edge） */
@@ -428,7 +431,7 @@ export const enemyMethods = {
     const MK = B.mockRub;
     if (!sees || dist > MK.maxDist || this.bound || e.bonding || e.npcHold || this.bonds.active.length >= B.pairBond.maxActive) return false;
     return markTier(getMarkScore(p, e.speciesId), B) !== 'stranger'
-      || (p.debuffs.loseHabit.byRace[e.speciesId] ?? 0) > 0
+      || weakStageTo(p, e.speciesId, B) > 0   // その子に弱い
       || (p.stats.defeatCount ?? 0) >= MK.defeatsToMock
       || Boolean(this.fieldSenseStage());
   },
@@ -729,7 +732,7 @@ export const enemyMethods = {
     }
     let mpLoss = 0;
     if (nums.mpRate && per.mp > 0) {
-      mpLoss = Math.round(B.battle.mpDrainBase * nums.mpRate * pl.mpMul * per.mp * guard * scale * lvMul(e.level, B) * drainTakenMul(this.save, B));   // 技能「吸われにくい体」
+      mpLoss = Math.round(B.battle.mpDrainBase * nums.mpRate * pl.mpMul * per.mp * guard * scale * lvMul(e.level, B) * drainTakenMul(this.save, B) * this.weakDrainMul(pl.attr, pl));   // 技能「吸われにくい体」・永続デバフ「◯◯に弱い」
     }
     // HP は絶頂のときにしか減らない。それ以外の打撃は、体の力（MP）が抜けていく分に変わる
     if (hpLoss > 0 && !this.climax.isClimax()) {
@@ -750,9 +753,11 @@ export const enemyMethods = {
     let expLost = 0;
     let expUnits = 0;
     if (nums.expRate && per.exp > 0) {
-      this.drainAttr = pl.attr;   // 吸っている部位（音を変える）
+      this.drainAttr = pl.attr;   // 吸っている部位（音を変える・部位の弱さ）
+      this.hitPl = pl;            // 誘いを受けた・必殺技か（場面の弱さ）
       const r = this.drainHeroExp(nums.expRate * pl.mpMul * per.exp * guard * scale * lvMul(e.level, B), { focus: expFocusOf(nums) });
       this.drainAttr = null;
+      this.hitPl = null;
       expLost = r.lost;
       expUnits = r.units;
     }
@@ -1309,13 +1314,14 @@ export const enemyMethods = {
 
     let mpMul = 1;
     if (nums.mpRate || nums.expRate) {
-      const loseMp = (p.debuffs.loseHabit.byRace[e.speciesId] ?? 0) * B.habit.loseMpPerStage;
       const soft = softnessEffects(getSoftness(e.speciesId, attr, B, p), B).drainMul;
-      mpMul = Math.min(B.bound.absorbCap, (1 + loseMp) * soft);
+      mpMul = Math.min(B.bound.absorbCap, soft);
       mpMul *= this.conditions.boost(e.speciesId, 'drain') * this.eco.drainMulFrom(e.speciesId) * drainMulFor(p, e.speciesId, B);
       mpMul *= this.synergyDrainMul(e);   // 永続デバフの相乗効果：系統の共鳴・虜の名・噂の共有
+      mpMul *= this.linkDrainMul(e);   // 連携：まわり 8 マスの同じ系統・前後挟み撃ち（combatLink.js）
+      mpMul *= this.girlUnitMul(e);    // 踊り子の声援の舞
       // 一度負けた相手ほど溶かされる（甘やかしバニーの敗北依存）
-      if (nums.loseHabitBonus) mpMul *= 1 + nums.loseHabitBonus * (p.debuffs.loseHabit.byRace[e.speciesId] ?? 0);
+      if (nums.loseHabitBonus) mpMul *= 1 + nums.loseHabitBonus * weakStageTo(p, e.speciesId, B);
       if (flags.careless && nums.carelessBonus) mpMul *= nums.carelessBonus;
       if (flags.backstab && nums.backBonus) mpMul *= nums.backBonus;
       if (flags.backstab) mpMul *= B.backAttack.powerMul;   // 背後からは、どの技も強い

@@ -46,7 +46,19 @@ export const THIEF_STAGES = {
     name: '忍び足の背後取り',
     ...single({ pre: 'どこ見てんの〜？', text: 'みーつけた♡', shapes: ['heart', 'heartLine'] })
   },
-  thiefSig: { name: 'うしろから抱きつき' },
+  thiefSig: {
+    name: '胸の目隠しスリ',
+    ...single({
+      pre: 'ねえ、ちょっと目つぶってて？',
+      text: 'むぎゅっ……♡ 見えないうちに、もーらい',
+      shapes: ['heart', 'star'],
+      extra: [
+        { at: 'hit', id: 'wash', color: '#3a0a2a', alpha: 0.45, mode: 'full', life: 0.9, inSec: 0.05 },
+        { at: 'hit', id: 'callout', text: '胸で目隠しされて、何も見えない……', color: '#ffd6ec', size: 18, oy: -70 },
+        { at: 'hit', id: 'flow', from: 'heroHead', to: 'enemyHead', shapes: ['star', 'dot'], colors: [GOLD, '#ffffff'], count: 8, life: 0.6, spanSec: 0.3, arc: 20, size: [4, 7], glow: true }
+      ]
+    })
+  },
   thiefUltHold: {
     name: '全搾りの背面ホールド',
     ...bind({
@@ -63,10 +75,5 @@ export const THIEF_STAGES = {
     name: '大怪盗のハート泥棒',
     ...finisher({ hits: 10, dur: 3.6, intro: 'ハート、ぜーんぶ盗んじゃお♡', outro: '……心まで、盗まれた', shapes: ['heart', 'lips', 'star'],
       extra: [{ at: 'hit', ...drainFlow({ shapes: ['heart'], colors: [GOLD, '$main'], count: 3 }) }] })
-  },
-  thiefUltVault: {
-    name: '胸元の金庫、大開放',
-    ...finisher({ hits: 12, dur: 3.8, intro: '金庫、開けちゃう♡', outro: 'ぜーんぶ、見せてあげた♡', shapes: ['star', 'heart'],
-      extra: [{ at: 'start', id: 'burst', anchor: 'enemyHead', oy: 30, shapes: ['star', 'dot', 'heart'], colors: [GOLD, '#ffffff', '$main'], count: 40, speed: [80, 260], size: [4, 10], life: 1.2, glow: true }] })
   }
 };

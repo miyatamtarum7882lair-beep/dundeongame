@@ -15,26 +15,57 @@ export const GIRL_LOOKS = {
   },
   kissDevil: {
     styles: [
-      { id: 'devil_original', label: 'ふわふわロング' },
-      { id: 'devil_short', label: 'ショート' }
+      { id: 'long', label: 'ロング' },
+      { id: 'short', label: 'ショート' }
     ]
   },
   peachGal: {
     styles: [
-      { id: 'momo_original', label: 'ゆる巻き' },
-      { id: 'momo_long', label: 'ロング' }
+      { id: 'long', label: 'ロング' },
+      { id: 'short', label: 'ショート' }
     ]
   },
   jitoMaid: {
     styles: [
-      { id: 'maid_short', label: 'ショート' },
-      { id: 'maid_braids', label: '三つ編み' }
+      { id: 'short', label: 'ショート' },
+      { id: 'long', label: 'ロング' }
     ]
   },
   sweetOnee: {
     styles: [
-      { id: 'lady_original', label: 'ふんわり' },
-      { id: 'lady_long', label: 'ロング' }
+      { id: 'long', label: 'ロング' },
+      { id: 'short', label: 'ショート' }
+    ]
+  },
+  // ステージ 1 の後半の 5 人（2026-11-19。依頼文：docs/girls/prompts/<ID>.md）
+  fallenSister: {
+    styles: [
+      { id: 'long', label: 'ロング' },
+      { id: 'short', label: 'ショート' }
+    ]
+  },
+  fallenDancer: {
+    styles: [
+      { id: 'bun', label: 'おだんご' },
+      { id: 'pony', label: 'ポニーテール' }
+    ]
+  },
+  pinkBreathImp: {
+    styles: [
+      { id: 'braids', label: '三つ編み' },
+      { id: 'twin', label: 'ツイン' }
+    ]
+  },
+  bustSuccubus: {
+    styles: [
+      { id: 'long', label: 'ロング' },
+      { id: 'short', label: 'ショート' }
+    ]
+  },
+  plumpGal: {
+    styles: [
+      { id: 'long', label: 'ロング' },
+      { id: 'twin', label: 'ツインテール' }
     ]
   }
 };
@@ -44,7 +75,12 @@ export const GIRL_NAMES = {
   kissDevil: 'キス小悪魔',
   peachGal: 'ももちゃん',
   jitoMaid: 'メイドさん',
-  sweetOnee: '甘やかしお姉さん'
+  sweetOnee: '甘やかしお姉さん',
+  fallenSister: '堕ちたシスター',
+  fallenDancer: '堕ちた踊り子',
+  pinkBreathImp: '桃色吐息小悪魔',
+  bustSuccubus: 'おっぱいサキュバス',
+  plumpGal: 'むちむちギャル'
 };
 
 /** 絵のID（ほかの子の絵を借りていれば、その子） */

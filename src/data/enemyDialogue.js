@@ -19,11 +19,21 @@ import { KISS_DIALOGUE } from './dialogue/kissDevil.js';
 import { PEACH_DIALOGUE } from './dialogue/peachGal.js';
 import { MAID_DIALOGUE } from './dialogue/jitoMaid.js';
 import { SWEET_DIALOGUE } from './dialogue/sweetOnee.js';
+import { SISTER_DIALOGUE } from './dialogue/fallenSister.js';
+import { DANCER_DIALOGUE } from './dialogue/fallenDancer.js';
+import { IMP_DIALOGUE } from './dialogue/pinkBreathImp.js';
+import { SUCC_DIALOGUE } from './dialogue/bustSuccubus.js';
+import { PLUMP_DIALOGUE } from './dialogue/plumpGal.js';
 ENEMY_DIALOGUE.thiefChan = THIEF_DIALOGUE;
 ENEMY_DIALOGUE.kissDevil = KISS_DIALOGUE;
 ENEMY_DIALOGUE.peachGal = PEACH_DIALOGUE;
 ENEMY_DIALOGUE.jitoMaid = MAID_DIALOGUE;
 ENEMY_DIALOGUE.sweetOnee = SWEET_DIALOGUE;
+ENEMY_DIALOGUE.fallenSister = SISTER_DIALOGUE;
+ENEMY_DIALOGUE.fallenDancer = DANCER_DIALOGUE;
+ENEMY_DIALOGUE.pinkBreathImp = IMP_DIALOGUE;
+ENEMY_DIALOGUE.bustSuccubus = SUCC_DIALOGUE;
+ENEMY_DIALOGUE.plumpGal = PLUMP_DIALOGUE;
 
 const GENERIC_SPEECH = {
   mouth: 'こちらを向いて。',
@@ -63,6 +73,8 @@ const GENERIC_SCENE = {
   requestAccept: 'すきすき♡ いい子……♡',
   requestRefuse: 'ふーん……じゃあ、もっと吸っちゃお♡',
   climaxStart: ['イけ♡', 'は〜い……♡ ど〜ぞ……♡', 'ぜ〜ろっ♡'],
+  // 絶頂の最中、吸い続けながらの言葉責め（数秒ごとに入れ替わる）
+  drain: ['まだ出てるよ？ ……ぜんぶ、ちょうだい♡', 'とまらないね？ とめてあげないけど♡', 'ほら、もっと。からっぽになるまで♡', 'こんなに出しちゃって……かわいい♡', 'まだ残ってるでしょ？ 知ってるよ♡'],
   defeat: ['経験値、ごちそうさま♡', 'また来てね……♡ 次も、いっぱい吸ってあげる'],
   danger: 'いいの……？♡ 今、受け入れたら……覚えて、好きになって……もう二度と倒せなくなっちゃうけど……それでも、いい？♡',
   lowMp: 'だめっ♡ 女の子に意識を集中しちゃだめ♡ 集中すると、ほんとにそうなっちゃうからっ……♡'
@@ -73,6 +85,17 @@ export const CLIMAX_VOICE = {};
 
 export function climaxVoiceFor(speciesId) {
   return CLIMAX_VOICE[speciesId] ?? 'びゅ〜……♡';
+}
+
+/** 絶頂の最中の言葉責め（順に入れ替える。並びは毎回まぜる） */
+export function drainLinesFor(speciesId) {
+  const v = ENEMY_DIALOGUE[speciesId]?.lines?.drain ?? GENERIC_SCENE.drain;
+  const out = [...v];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }
 
 export function sceneLineFor(speciesId, scene) {

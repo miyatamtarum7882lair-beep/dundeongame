@@ -75,9 +75,21 @@ assert.equal(ENEMIES_BY_ID.peachGal.attr, 'hip');
   t.hero.setDir(-1, 0);
   kissKit.turnEnd.call(t.c);
   assert.equal(t.hero.dir.dx, 1, '印 3 で、彼女のほうを向かされる');
-  // ツリーで、くちびるの檻
-  addTreePoints(t.save.persistent, 'kissDevil', { charm: 60 }, B);
+  // ウェブで、くちびるの檻（印の道の 4 つ目）
+  addTreePoints(t.save.persistent, 'kissDevil', { tease: 40 }, B);
   assert.ok(treeSkillsOf(t.save.persistent, 'kissDevil', B).includes('kissPrison'));
+  // 取り囲みキス（ブリッジ：小悪魔 × 印）：印が少ないうちは離れる
+  addTreePoints(t.save.persistent, 'kissDevil', { cruel: 60, tease: 60 }, B);
+  t.c.setMeter('kissDevil.mark', 0);
+  e.moveTo(t.hero.tx + 1, t.hero.ty);
+  const before = Math.max(Math.abs(e.tx - t.hero.tx), Math.abs(e.ty - t.hero.ty));
+  assert.equal(before, 1);
+  assert.ok(kissKit.act.call(t.c, e), '印が少ないうちは、離れる');
+  assert.ok(Math.max(Math.abs(e.tx - t.hero.tx), Math.abs(e.ty - t.hero.ty)) > before);
+  // くちびるの女王（ブリッジ：印 × くちびる）：印が 6 まで
+  addTreePoints(t.save.persistent, 'kissDevil', { charm: 60 }, B);
+  t.c.setMeter('kissDevil.mark', 9);
+  assert.ok(B.girls.kissDevil.mark.maxComplete === 6);
 }
 
 // ---- ももちゃん：もやの中で、とろけが溜まる。仲良し度で「ダーリン」 ----

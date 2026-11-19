@@ -12,6 +12,8 @@ import { TOUCH_GEAR_LINES, attackTag } from './combatShared.js';
 import { canStep, chebyshev } from '../dungeon/gridMath.js';
 import { hasAbility } from './combatAdventurer.js';
 
+import { rareOn } from './rareSkill.js';
+
 export const heroMethods = {
   // ---- 主人公の行動 ----
   heroGuard() {
@@ -36,24 +38,26 @@ export const heroMethods = {
   heroAttack(enemy, { mul = 1, splash = false, noTouch = false, far = false } = {}) {
     const { B, p } = this;
     enemy = this.coverFor(enemy);   // かばう：弱った仲間への攻撃を、隣の子が受ける
+    this.save.currentRun.lastHeroAttackTurn = this.exp.turnCount;   // シーフちゃんの「隙うかがい」が見る
     const hs = this.hs;
     const hero = this.exp.hero;
     const weapon = this.heroWeaponId();
     const rel = relicEff(this.save);
 
-    // 負け癖が深いほど、その種族への攻撃が弱くなる（呪い「堕落の烙印」で、さらに）
-    const stage = p.debuffs.loseHabit.byRace[enemy.speciesId] ?? 0;
-    const cut = Math.min(stage * B.habit.loseAttackPerStage * rel.debuffMul, Math.min(0.95, B.habit.loseAttackCap * rel.debuffMul));
+    const cut = 0;   // 前の「負け癖で攻撃が弱くなる」は外した（弱さは、吸われる量だけに効く）
     // 攻撃力（武器・砥石・技能・装身具）の rollMin〜100%。レベル差は見ない
     // 装飾品：先手の指輪（無傷の子）・狩人の徽章（エリート）・狂戦士の首飾り（MP が 3 割以下）
-    const relicMul = (enemy.hp >= enemy.maxHp ? rel.firstStrike : 1) * (enemy.elite ? rel.eliteMul : 1) * (hs.mp <= hs.maxMp * 0.3 ? rel.lowMpAttack : 1);
+    const relicMul = (enemy.hp >= enemy.maxHp ? rel.firstStrike : 1) * (enemy.elite ? rel.eliteMul : 1) * (hs.mp <= hs.maxMp * 0.3 ? rel.lowMpAttack : 1)
+      * (rareOn(this.save, 'rareBlade') ? B.rareSkills.bladeMul : 1);   // レアスキル「勇者の剣気」
     const power = attackPower(this.save, B) * mul * (1 - cut) * relicMul * (B.weapons.rollMin + (1 - B.weapons.rollMin) * Math.random());
     // 杖は、触れてしまうことが無い
     const staff = weapon === 'staff';
     const touchGear = staff ? null : this.eco.touchGear() ?? (this.conditions.has('handLed') ? { name: '絡められた指', touchAlways: true } : null);
     // チャームポイントに触れてしまったら、ダメージは無い
     this.touchAttr = null;
-    const touched = !noTouch && !staff && !splash && (Boolean(this.sigPresentForce?.(enemy)) || Boolean(touchGear)   // 看板の攻め：チャームポイントの見せつけ
+    const girlTouch = !noTouch && !staff && !splash ? (this.girlHook('forceTouch', enemy) ?? this.weakTouch(enemy)) : null;   // おっぱい中毒・「おっぱいに逆らえない」：触れてしまう部位
+    if (girlTouch) this.touchAttr = girlTouch;
+    const touched = !noTouch && !staff && !splash && (Boolean(girlTouch) || Boolean(this.sigPresentForce?.(enemy)) || Boolean(touchGear)   // 看板の攻め：チャームポイントの見せつけ
       || (weapon === 'fist' && this.rollTouch(enemy))
       || (rel.touchAny > 0 && Math.random() < rel.touchAny));   // 呪い「甘える手」
     // 強敵・第6弾：変わり身・ふわり・胸の押しつけ（武器を取り返そうとした）・密着で鈍る
@@ -119,8 +123,7 @@ export const heroMethods = {
     if (!u || u.hp <= 0) return 0;
     const { B, p } = this;
     const rel = relicEff(this.save);
-    const stage = p.debuffs.loseHabit.byRace[u.speciesId] ?? 0;
-    const cut = Math.min(stage * B.habit.loseAttackPerStage * rel.debuffMul, Math.min(0.95, B.habit.loseAttackCap * rel.debuffMul));
+    const cut = 0;
     const avg = attackPower(this.save, B) * (1 - cut) * ((1 + B.weapons.rollMin) / 2) * this.eco.attackMul() * this.buffs.mult('damage') * damageTakenMul(this, u) * this.charmBurnMul(u);
     return avg > 0 ? Math.ceil(u.hp / avg) : 0;
   },
@@ -135,8 +138,7 @@ export const heroMethods = {
     const hs = this.hs;
     const hero = this.exp.hero;
     const rel = relicEff(this.save);
-    const stage = p.debuffs.loseHabit.byRace[u.speciesId] ?? 0;
-    const cut = Math.min(stage * B.habit.loseAttackPerStage * rel.debuffMul, Math.min(0.95, B.habit.loseAttackCap * rel.debuffMul));
+    const cut = 0;
     const relicMul = (u.hp >= u.maxHp ? rel.firstStrike : 1) * (u.elite ? rel.eliteMul : 1) * (hs.mp <= hs.maxMp * 0.3 ? rel.lowMpAttack : 1);
     const weapon = this.heroWeaponId();
     const d = chebyshev(u.tx, u.ty, hero.tx, hero.ty);
@@ -328,19 +330,9 @@ export const heroMethods = {
       hs.mp -= lose;
       effect = `MP -${lose}`;
     } else {
-      const cur = p.resistances[attr] ?? 0;
-      const next = Math.max(B.resist.floor, cur - B.battle.touch.resistDrop);
-      p.resistances[attr] = next;
-      effect = `${ATTRS[attr].label}耐性 ${cur} → ${next}`;
-    }
-
-    const th = p.debuffs.touchHabit;
-    th.count += 1;
-    const stage = Math.min(B.habit.touchMax, Math.floor(th.count / B.habit.touchPerStage));
-    if (stage > th.stage) {
-      th.stage = stage;
-      this.emit('log', 'touchHabitUp', { stage });
-      this.deepenDebuff('touch', '接触の記憶');
+      // 前は「その部位の耐性が下がる」だった。永続デバフは果てたときだけ付くので、ここは経験値を吸われる
+      const res = this.drainHeroExp(B.battle.touch.expRate ?? 0.05);
+      effect = `EXP -${res.lost}`;
     }
 
     const hb = this.body(hero);
@@ -400,6 +392,7 @@ export const heroMethods = {
     const b = this.body(enemy);
     this.fx({ type: 'poof', delay: d, x: b.x, y: b.y });
     this.emit('log', 'enemyDown', { name: enemy.name, exp });
+    this.uniqueOnKill?.(enemy);   // ユニーク：雪辱ポイント（combatUnique.js）
     this.exp.removeUnit(enemy);
     // 技能「勝利の一息」：倒すたびに MP が戻る
     const heal = Math.min(hs.maxMp - hs.mp, Math.round(hs.maxMp * killHealRate(this.save, B)));

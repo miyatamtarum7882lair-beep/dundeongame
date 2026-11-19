@@ -6,6 +6,7 @@
 //   giveUps  無表情サキュバス：抵抗をやめた回数 → 拘束の始まりから身を任せてしまう
 import { markTier, getMarkScore } from './learning.js';
 import { treeMul } from './skillTree.js';
+import { ENEMIES_BY_ID } from '../data/enemies.js';
 
 export const MEMORY_LABELS = {
   escapes: (n) => `逃げた回数 ${n}回（逃げるほど、抜け出しにくくなる）`,
@@ -68,7 +69,8 @@ export function drainMulFor(p, raceId, B) {
   const kamo = m?.kamo ? B.memory.kamoDrainMul : 1;
   const twin = 1 + (B.pairBond?.twinResonancePerBond ?? 0) * Math.min(B.pairBond?.twinResonanceMax ?? 0, m?.twinBonds ?? 0);   // 双子の共鳴
   const iiKamo = markTier(getMarkScore(p, raceId), B) === 'knowing' ? (B.kamo?.drainMul ?? 1) : 1;   // カモ度「いいカモ」：搾り取る
-  return kamo * twin * iiKamo * treeMul(p, raceId, 'drain', B);   // スキルツリー
+  const unique = ENEMIES_BY_ID[raceId]?.unique ? (B.unique?.drainMul ?? 1) : 1;   // ユニーク：吸う量 ×1.3
+  return kamo * twin * iiKamo * unique * treeMul(p, raceId, 'drain', B);   // スキルツリー
 }
 
 /** 拘束の始まりの「身を任せ」の上乗せ */

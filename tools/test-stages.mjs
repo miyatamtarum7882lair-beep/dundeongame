@@ -169,23 +169,20 @@ function enter(stageId, theme = null) {
   assert.ok(stageUnlocked(d.save.persistent, 'meadow'));
 }
 
-// 永続デバフ：発動中は光る（欄のID）。吸われた瞬間にも光る
+// 永続デバフ：効いている間は光る（欄のID）。その子に吸われた瞬間にも光る
 {
   const d = enter('dungeon');
   const c = d.c;
-  const cid = Object.keys(CONDITIONS).find((id) => CONDITIONS[id].source === 'kissDevil');
-  c.p.conditioning = { [cid]: { stage: 2 } };
-  assert.ok(!c.activeDebuffIds().has(`cond:${cid}`), '発症していなければ、光らない');
-  c.conditions.addStatus(CONDITIONS[cid].onsetStatus, 3);
-  assert.ok(c.activeDebuffIds().has(`cond:${cid}`), '発症中は光る');
+  c.p.weak = { mouth: 14, crowd: 7 };
+  const kissDevil = d.exp.spawnEnemy('kissDevil', d.exp.hero.tx + 1, d.exp.hero.ty);
+  assert.ok(!c.activeDebuffIds().has('weak:mouth'), '拘束されていなければ、光らない');
+  c.startBound(kissDevil, 'kissHug', true, { answer: 'resist', drainMul: 1 });
+  assert.ok(c.activeDebuffIds().has('weak:mouth'), '唇の子に拘束されている間は光る');
+  assert.ok(!c.activeDebuffIds().has('weak:crowd'), '一人だけなら、囲まれていない');
   const fired = [];
   c.on('debuffFire', ({ id }) => fired.push(id));
-  const kissDevil = d.exp.spawnEnemy('kissDevil', d.exp.hero.tx + 1, d.exp.hero.ty);
   c.gainDrainExperience(kissDevil, 10);
-  assert.ok(fired.includes(`cond:${cid}`), 'その子に吸われた瞬間に光る');
-  c.p.debuffs.levelLeakHabit = { count: 0, stage: 1 };
-  c.drainHeroExp(0.1);
-  assert.ok(fired.includes('levelLeak'), '経験値を吸われた瞬間、レベル漏れ癖が光る');
+  assert.ok(fired.includes('weak:mouth'), 'その子に吸われた瞬間に光る');
 }
 console.log('stages / debuff glow: ok');
 

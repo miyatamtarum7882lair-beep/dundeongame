@@ -12,6 +12,7 @@ import { conditionOfRace } from './economy.js';
 import { unitsLevelDrainMul } from './drainLevel.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
+import { drainLinesFor } from '../data/enemyDialogue.js';
 
 export const soloMethods = {
   /** シーンを始められるか（拘束・絶頂・余韻・敗北・ほかのシーンの最中は不可） */
@@ -30,8 +31,15 @@ export const soloMethods = {
     const lead = units[0];
     const def = skillId ? SKILL_DEFS[skillId] : null;
     const attr = def?.attr ?? this.attrOf(lead.speciesId);
-    const sudden = kind === 'gaze' || kind === 'burst';
-    const lines = sudden ? cdLinesFor(lead.speciesId, kind) : soloSceneFor(lead.speciesId, attr);
+    // 遠くからの技で果てた：その子が、すぐそばまで寄ってくる（体で責める台詞と合うように）。
+    //   寄れる場所が無ければ、触れられないまま果てた（暴発と同じ描き方）
+    let farCaption = null;
+    let sudden = kind === 'gaze' || kind === 'burst';
+    if (!sudden && !this.soloApproach(lead)) {
+      sudden = true;
+      farCaption = '触れられてもいないのに、遠くから……';
+    }
+    const lines = sudden ? cdLinesFor(lead.speciesId, farCaption ? 'burst' : kind) : soloSceneFor(lead.speciesId, attr);
     const partner = sudden ? null : units[1] ?? null;
     if (sudden) units = [lead];
     this.solo = { units, skillId, kind, attr, phase: 'scene', auto: !this.handlers.get('soloScene')?.size };
@@ -43,11 +51,31 @@ export const soloMethods = {
       units, kind, attr,
       attrs: units.map((u, i) => (i === 0 ? attr : this.attrOf(u.speciesId))),   // 連携技の相方は、その子自身の部位
       skillName: skillName ?? (skillId ? this.skillLabel(skillId, lead) : ''),
-      lines: { ...lines, after: partner ? soloSceneFor(partner.speciesId, this.attrOf(partner.speciesId)).after : lines.after },
+      lines: { ...lines, drain: drainLinesFor(lead.speciesId), after: partner ? soloSceneFor(partner.speciesId, this.attrOf(partner.speciesId)).after : lines.after },
       partnerLines: partner ? soloSceneFor(partner.speciesId, this.attrOf(partner.speciesId)) : null,
+      caption: farCaption,
       theme: this.theme(lead)
     });
     if (this.solo.auto) this.soloPeak();
+    return true;
+  },
+
+  /**
+   * 離れたところから果てさせた子が、勇者のすぐそばへ寄ってくる。
+   * @returns {boolean} そばにいる（もともと隣・寄ってこられた）なら true。空いたマスが無ければ false
+   */
+  soloApproach(u) {
+    const hero = this.exp.hero;
+    if (Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty)) <= 1) return true;
+    const spot = this.defeatJoinSpot(u);
+    if (!spot) return false;
+    const from = this.body(u);
+    u.moveTo(spot.x, spot.y);
+    u.fromX = spot.x; u.fromY = spot.y;
+    u.setDir?.(hero.tx - u.tx, hero.ty - u.ty);
+    const to = this.body(u);
+    this.fx({ type: 'flow', from: { x: from.x, y: from.y - 20 }, to: { x: to.x, y: to.y - 20 }, shapes: ['heart', 'dot'], colors: [this.theme(u).main, '#ffd6ec'], count: 12, size: [4, 8], life: 0.4, glow: true });
+    this.exp.refresh?.();
     return true;
   },
 

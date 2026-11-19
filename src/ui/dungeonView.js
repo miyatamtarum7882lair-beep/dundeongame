@@ -668,13 +668,14 @@ export class DungeonView {
         const v = this.viewFor(d.unit);
         v.x = d.feet.x;
         v.y = d.feet.y;
-        const elite = d.unit.kind === 'enemy' && d.unit.elite;
-        const complete = d.unit.kind === 'enemy' && treeComplete(exp.save?.persistent, d.unit.speciesId);   // スキルツリーの完全体
+        // 透明化しているあいだは、オーラも出さない（場所がばれないように）
+        const elite = d.unit.kind === 'enemy' && d.unit.elite && !d.unit.cloaked;
+        const complete = d.unit.kind === 'enemy' && !d.unit.cloaked && treeComplete(exp.save?.persistent, d.unit.speciesId);   // スキルウェブの中央まで開いた子
         if (complete) drawCompleteAura(g, d.feet.x, d.feet.y, B.tile.spriteH, time, d.unit.id, false);
         if (elite) drawEliteAura(g, d.feet.x, d.feet.y, B.tile.spriteH, time, d.unit.id, false);
         // 強敵の分身：残像（ghost）は半透明
         if (d.unit.cloaked) {
-          // 透明化（シーフちゃんの完全体）：ほとんど見えない。空気のゆらぎだけ
+          // 透明化（シーフちゃんの「ないしょの透明化」）：ほとんど見えない。空気のゆらぎだけ
           g.save();
           g.globalAlpha = 0.1 + 0.06 * Math.sin(time * 5 + d.unit.id);
           v.draw(g);
@@ -702,9 +703,28 @@ export class DungeonView {
 }
 
 /**
- * 女の子ごとの見た目の印。シーフちゃん：胸元の金庫が光る（段が上がるほど、ピンク → 金 → 紫）
+ * 女の子ごとの見た目の印。ももちゃん：まわりの甘い匂いのもや
  */
 function drawGirlGlow(g, unit, x, y, run, time, B) {
+  if (unit.unique) {
+    // ユニーク：足元に金の輪（ゆっくり回る、二重の輪）
+    const T = B.tile.size;
+    g.save();
+    g.globalAlpha = 0.7 + 0.2 * Math.sin(time * 2.4 + unit.id);
+    g.strokeStyle = '#ffd36b';
+    g.lineWidth = 2.5;
+    g.setLineDash([6, 4]);
+    g.lineDashOffset = -time * 14;
+    g.beginPath();
+    g.ellipse(x, y - 4, T * 0.46, T * 0.2, 0, 0, Math.PI * 2);
+    g.stroke();
+    g.setLineDash([]);
+    g.globalAlpha *= 0.6;
+    g.beginPath();
+    g.ellipse(x, y - 4, T * 0.36, T * 0.15, 0, 0, Math.PI * 2);
+    g.stroke();
+    g.restore();
+  }
   if (unit.speciesId === 'peachGal') {
     // ももちゃん：まわりに、いつも甘い匂いのもや（ピンク）
     const T = B.tile.size;
@@ -721,25 +741,7 @@ function drawGirlGlow(g, unit, x, y, run, time, B) {
     g.restore();
     return;
   }
-  if (unit.speciesId !== 'thiefChan') return;
-  const n = run?.girlMeters?.['thiefChan.vault'] ?? 0;
-  const V = B.girls.thiefChan.vault;
-  const stage = Math.min(V.maxStage, Math.floor(n / V.ptsPerStage));
-  if (stage <= 0) return;
-  const color = stage >= 5 ? '#c08bff' : stage >= 3 ? '#ffd36b' : '#ff5fa2';
-  const cy = y - 44;
-  const r = 4 + stage * 1.6 + Math.sin(time * 4 + unit.id) * 1.2;
-  g.save();
-  g.globalCompositeOperation = 'lighter';
-  const grad = g.createRadialGradient(x, cy, 0, x, cy, r * 2.2);
-  grad.addColorStop(0, color);
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalAlpha = 0.55 + 0.1 * stage;
-  g.fillStyle = grad;
-  g.beginPath();
-  g.arc(x, cy, r * 2.2, 0, Math.PI * 2);
-  g.fill();
-  g.restore();
+  void run;
 }
 
 /**

@@ -162,7 +162,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = typeof v ==
 // 行商ちゃん：5 枠（道具 2・回復・永続デバフの解除・スキル）
 {
   const { c, save } = enter();
-  save.persistent.debuffs.touchHabit = { count: 9, stage: 3 };
+  save.persistent.weak = { edge: 21 };
   const stock = c.eco.merchantStock();
   assert.equal(stock.length, 5);
   assert.deepEqual(stock.map((s) => s.kind), ['item', 'item', 'heal', 'cure', 'skill']);
@@ -177,7 +177,8 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = typeof v ==
   assert.equal(c.eco.buyStock(2, 'gold').ok, false, '売り切れ');
   const cure = stock[3];
   assert.ok(c.eco.buyStock(3, 'gold').ok);
-  if (cure.id === 'touch') assert.equal(save.persistent.debuffs.touchHabit.stage, 2, '1 段浅くなる');
+  assert.equal(cure.id, 'weak:edge');
+  assert.equal(save.persistent.weak.edge, 14, '1 段（step%）浅くなる');
   const sk = stock[4].id;
   assert.ok(c.eco.buyStock(4, 'gold').ok);
   assert.equal(save.currentRun.runSkills[sk], 1, 'スキルを覚える');

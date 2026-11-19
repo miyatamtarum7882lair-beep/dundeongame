@@ -1,0 +1,115 @@
+// File: src/ui/webAltarView.js
+// 拠点の「織り直しの祭壇」の画面（battle/webTrade.js）。雪辱ポイントで：
+//   左：永続デバフ「◯◯に弱い」を消す（7% ずつ）
+//   右：敵を選んで、ゾーンごとに「最後のノードを消す（払う）」「次のノードを開く（少しもらう・消せなくなる）」。下に、その子のウェブ
+import { el, card } from './uiKit.js';
+import { ENEMIES } from '../data/enemies.js';
+import { themeOf } from '../data/enemyThemes.js';
+import { ZONES } from '../data/skillTrees.js';
+import { BRANCH_IDS, branchLabel } from '../data/skillTrees.js';
+import { listWeaknesses } from '../battle/weakness.js';
+import { zoneState, eraseWebNode, sellWebNode, eraseNodeCost, eraseWeakStep, eraseWeakCost } from '../battle/webTrade.js';
+import { webOpenCount, WEB_NODE_TOTAL } from '../battle/skillTree.js';
+import { createWebViewer } from './webWorld.js';
+
+export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = () => {} }) {
+  const p = save.persistent;
+  let selected = ENEMIES[0]?.id ?? null;
+  let message = '';
+  let viewer = null;
+  const root = el('div', '', { position: 'fixed', inset: '0', zIndex: '1000', display: 'flex', flexDirection: 'column', background: 'rgba(12,8,18,0.97)', color: '#fff', fontSize: '14px' });
+  const top = el('div', '', { display: 'flex', alignItems: 'center', gap: '14px', padding: '10px 16px', borderBottom: '2px solid #9fe3ff55', flexWrap: 'wrap' });
+  const rpLabel = el('div', '', { fontSize: '18px', fontWeight: 'bold', color: '#9fe3ff' });
+  const msg = el('div', '', { color: '#ffd6ec', fontSize: '13px' });
+  const closeBtn = el('button', '閉じる（Esc）', { padding: '6px 14px', borderRadius: '10px', border: '1px solid #6b5a75', background: '#2a2030', color: '#fff', cursor: 'pointer', font: 'inherit' });
+  closeBtn.addEventListener('click', () => { close(); onClose?.(); });
+  top.append(el('div', '織り直しの祭壇', { fontSize: '22px', fontWeight: 'bold', color: '#ffb9dc' }), rpLabel, msg, el('div', '', { flex: '1' }), closeBtn);
+  root.append(top);
+  const body = el('div', '', { flex: '1', overflowY: 'auto', display: 'grid', gridTemplateColumns: 'minmax(260px, 360px) 1fr', gap: '16px', padding: '14px 16px', alignItems: 'start' });
+  root.append(body);
+
+  const btn = (label, fn, { disabled = false, color = '#ff6fb5' } = {}) => {
+    const b = el('button', label, { padding: '5px 10px', borderRadius: '9px', border: `1px solid ${disabled ? '#4a3d52' : color}`, background: disabled ? '#1e1824' : `${color}26`, color: disabled ? '#6f6178' : '#fff', cursor: disabled ? 'not-allowed' : 'pointer', font: 'inherit', fontSize: '12px' });
+    if (!disabled) b.addEventListener('click', fn);
+    return b;
+  };
+  const after = (res, okText) => {
+    message = res.ok ? okText : res.message;
+    playSE(res.ok ? 'holyChime' : 'tick');
+    onChange();
+    render();
+  };
+
+  function render() {
+    rpLabel.textContent = `雪辱ポイント ${p.rp ?? 0}`;
+    msg.textContent = message;
+    viewer?.destroy();
+    viewer = null;
+    body.replaceChildren();
+    // ---- 左：永続デバフ ----
+    const left = card('永続デバフを消す');
+    left.append(el('div', `「◯◯に弱い」を ${B.weakness.step}% ずつ消す（${eraseWeakCost(B)} ポイント）`, { fontSize: '12px', color: '#cbbbd0', marginBottom: '8px' }));
+    const ws = listWeaknesses(p);
+    if (!ws.length) left.append(el('div', 'いまは、永続デバフは無い', { color: '#9c8aa3', fontSize: '13px' }));
+    for (const w of ws) {
+      const row = el('div', '', { display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 8px', borderRadius: '10px', background: 'rgba(255,255,255,.04)', marginBottom: '6px' });
+      row.append(el('div', `${w.label} +${Math.round(w.pct * 10) / 10}%`, { flex: '1', color: w.color, fontWeight: 'bold' }));
+      row.append(btn(`−${B.weakness.step}%（${eraseWeakCost(B)}）`, () => after(eraseWeakStep(p, w.id, B), `${w.label}を ${B.weakness.step}% 消した`), { disabled: (p.rp ?? 0) < eraseWeakCost(B), color: '#9fe3ff' }));
+      left.append(row);
+    }
+    body.append(left);
+    // ---- 右：敵のウェブ ----
+    const right = el('div', '', { display: 'flex', flexDirection: 'column', gap: '12px' });
+    const pick = el('div', '', { display: 'flex', gap: '6px', flexWrap: 'wrap' });
+    for (const e of ENEMIES) {
+      const th = themeOf(e.id);
+      const on = e.id === selected;
+      const b = el('button', `${e.name}（${webOpenCount(p, e.id, B)}/${WEB_NODE_TOTAL}）`, { padding: '5px 10px', borderRadius: '10px', border: `1px solid ${on ? th.main : '#4a3d52'}`, background: on ? `${th.main}33` : '#1e1824', color: '#fff', cursor: 'pointer', font: 'inherit', fontSize: '12px' });
+      b.addEventListener('click', () => { selected = e.id; message = ''; render(); });
+      pick.append(b);
+    }
+    right.append(pick);
+    const zc = card('敵のウェブを織り直す');
+    zc.append(el('div', `消す：いちばん後に開いたノードから 1 つずつ（払う。後ろほど高い）　開く：その子が強くなるかわりに、雪辱ポイント +${B.webTrade.sellGain}（自分で開いたノードも、あとで消せる）`, { fontSize: '12px', color: '#cbbbd0', marginBottom: '8px', lineHeight: '1.5' }));
+    if (selected) {
+      for (const zone of BRANCH_IDS) {
+        const z = zoneState(p, selected, zone, B);
+        const cost = eraseNodeCost(p, selected, zone, B);
+        const row = el('div', '', { display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', borderRadius: '10px', background: `${ZONES[zone].color}14`, border: `1px solid ${ZONES[zone].color}44`, marginBottom: '6px', flexWrap: 'wrap' });
+        const info = el('div', '', { flex: '1', minWidth: '220px' });
+        info.append(el('div', `${ZONES[zone].label}（${branchLabel(selected, zone)}）　${z.opened} / ${z.total}`, { fontWeight: 'bold', color: ZONES[zone].color }));
+        info.append(el('div', [z.last ? `最後に開いた：「${z.last}」` : 'まだ開いていない', z.next ? `次：「${z.next}」` : '伸びきっている'].filter(Boolean).join('　'), { fontSize: '12px', color: '#d9c4e0' }));
+        row.append(info);
+        const canErase = z.opened > 0;
+        row.append(btn(`消す（${cost}）`, () => after(eraseWebNode(p, selected, zone, B), `「${z.last}」を消した`), { disabled: !canErase || (p.rp ?? 0) < cost, color: '#9fe3ff' }));
+        row.append(btn(`開く（+${B.webTrade.sellGain}）`, () => {
+          const res = sellWebNode(p, selected, zone, B);
+          after(res, `「${z.next}」を開いて、雪辱ポイント +${res.gain ?? 0}${res.complete ? '（中央まで開いた）' : ''}`);
+        }, { disabled: z.opened >= z.total, color: '#ff4fa3' }));
+        zc.append(row);
+      }
+    }
+    right.append(zc);
+    // その子のウェブ（全体図の切り抜き）
+    const area = el('div', '', { position: 'relative', height: '440px', borderRadius: '12px', border: '1px solid #ffffff1a' });
+    right.append(area);
+    body.append(right);
+    if (selected) requestAnimationFrame(() => { viewer = createWebViewer({ save, B, container: area, focusId: selected, zoom: 0.5 }); });
+  }
+
+  const onKey = (ev) => {
+    if (ev.key !== 'Escape') return;
+    ev.preventDefault();
+    close();
+    onClose?.();
+  };
+  function close() {
+    window.removeEventListener('keydown', onKey, true);
+    viewer?.destroy();
+    root.remove();
+  }
+  window.addEventListener('keydown', onKey, true);
+  document.body.append(root);
+  render();
+  return { close };
+}

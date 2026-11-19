@@ -4,8 +4,12 @@
 //   計算は battle/skillTree.js、ツリーの中身は data/skillTrees.js
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
-import { BRANCHES, branchLabel } from '../data/skillTrees.js';
+import { BRANCHES, ZONES, branchLabel } from '../data/skillTrees.js';
 import { addTreePoints, defeatPoints, wantBranch, treeComplete } from './skillTree.js';
+import { lineageMates } from '../data/lineages.js';
+import { ENEMIES } from '../data/enemies.js';
+import { SKILL_TREES } from '../data/skillTrees.js';
+import { noteWebGain } from './defeatChoice.js';
 
 // 伸ばしたい枝を、口にする（主人公は話さない。女の子が言う）
 const WANT_LINES = {
@@ -24,10 +28,38 @@ export const treeMethods = {
     if (this.save.sandboxBackup || this.exp?.arena) return [];   // 回想・模擬戦では育たない
     const speciesId = typeof who === 'string' ? who : who?.speciesId;
     if (!speciesId) return [];
-    const events = addTreePoints(this.p, speciesId, points, this.B);
+    const events = this.webAdd(speciesId, points);
     events.forEach((ev, i) => this.later(1.6 + 0.9 * i, () => this.showTreeEvent(ev, unit)));
+    // 中央が開いた：同じ系統の子・同じステージの子のウェブも進む（ここから広がった分は、さらには広がらない）
+    if (events.some((ev) => ev.kind === 'treeComplete')) this.webSpread(speciesId);
     if (events.length) this.emit('persist');
     return events;
+  },
+
+  /** ウェブに点を足す。この冒険で入った点も覚えておく（ゲームオーバーの「記憶を薄める」で戻すため） */
+  webAdd(speciesId, points) {
+    const events = addTreePoints(this.p, speciesId, points, this.B);
+    if (SKILL_TREES[speciesId]) for (const [zone, n] of Object.entries(points ?? {})) noteWebGain(this.save.currentRun, speciesId, zone, n);
+    return events;
+  },
+
+  /** 中央が開いた子の育ちが、同じ系統（多め）・同じステージ（少なめ）の子のウェブに伝わる */
+  webSpread(speciesId) {
+    const W = this.B.web;
+    const stage = ENEMIES_BY_ID[speciesId]?.stage;
+    const mates = new Set(lineageMates(speciesId));
+    const targets = [
+      ...[...mates].map((id) => [id, W.spreadLineage]),
+      ...ENEMIES.filter((e) => e.id !== speciesId && e.stage === stage && !mates.has(e.id)).map((e) => [e.id, W.spreadStage])
+    ];
+    const name = ENEMIES_BY_ID[speciesId]?.name ?? speciesId;
+    const um = ENEMIES_BY_ID[speciesId]?.unique ? (this.B.unique?.spreadMul ?? 1) : 1;   // ユニーク：系統への伝わり ×2
+    for (const [id, base] of targets) {
+      const pts = base * um;
+      const ev = this.webAdd(id, { charm: pts, cruel: pts, tease: pts });
+      this.emit('log', 'webSpread', { name, to: ENEMIES_BY_ID[id]?.name ?? id });
+      ev.forEach((x, i) => this.later(2.6 + 0.6 * i, () => this.showTreeEvent(x, null)));
+    }
   },
 
   /** 負け方の点（how：giveUp あきらめた・exhausted 吸い尽くされた）。負かした子たち（同じ子は 1 回） */
@@ -105,6 +137,16 @@ export const treeMethods = {
         this.fx({ type: 'burst', x: b.x, y: h.y, shapes: ['heart', 'star'], colors: [br.color, '#ff4fa3', '#ffffff'], count: 18, speed: [60, 180], size: [5, 9], life: 1.0, gravity: -50, glow: true });
       }
       this.emit('se', { id: 'skillEvolve', gain: 0.8 });
+    } else if (ev.kind === 'webBridge') {
+      this.emit('log', 'webBridge', { name, node: ev.node?.name ?? '', desc: ev.node?.desc ?? '' });
+      if (shown) {
+        const b = this.body(unit);
+        const h = this.head(unit);
+        this.fx({ type: 'callout', x: b.x, y: h.y - 70, text: `ブリッジ「${ev.node?.name ?? ''}」`, color: '#ffd36b', size: 24, life: 2.6, rise: 14, wobble: 0.05 });
+        this.fx({ type: 'ring', x: b.x, y: b.y + 24, r: 80, squash: 0.45, color: '#ffd36b', width: 6, alpha: 0.9, life: 1.0 });
+        this.fx({ type: 'burst', x: b.x, y: h.y, shapes: ['star', 'heart'], colors: ['#ffd36b', '#ff4fa3', '#ffffff'], count: 28, speed: [80, 220], size: [5, 10], life: 1.2, gravity: -40, glow: true });
+      }
+      this.emit('se', { id: 'awakenUnlock', gain: 0.8 });
     } else if (ev.kind === 'treeComplete') {
       this.emit('log', 'treeComplete', { name, node: ev.node?.name ?? '完全体' });
       const hero = this.exp.hero;

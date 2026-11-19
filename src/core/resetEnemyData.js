@@ -29,9 +29,9 @@ export function resetEnemyData(persistent, { withHero = false, withCodex = false
   done.push('永続能力', '種族レベル・育った能力', '技の進化・上位技', 'カモ度・最後に負けた技', '敵ごとの記憶', '吸った経験値の累計', '焦らしの腕前', '絆', '貢いだ額', '雪辱の敵');
   if (withHero) {
     p.debuffs ??= {};
-    p.debuffs.loseHabit = { byRace: {} };
+    p.weak = {};
     p.conditioning = {};
-    done.push('敵ごとの負け癖', '蓄積デバフ');
+    done.push('永続デバフ（◯◯に弱い）', '蓄積デバフ');
   }
   if (withCodex) {
     p.codex = { entries: {} };

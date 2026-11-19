@@ -34,9 +34,13 @@ function setup() {
   assert.equal(t.c.climaxPool.mul, mul0, '倍率は、絶頂した瞬間のもの');
   assert.ok(t.c.expDensity() < d0, '吸われるたびに、濃さを使う（絶頂の瞬間の吸い上げ）');
   t.c.hs.exp = 10 ** 9;
+  // 濃さは、絶頂の時間に沿って減る（同じ時刻に何度吸われても、それ以上は減らない）
   const before = t.c.expDensity();
   t.c.drainHeroExp(0.1);
-  assert.ok(Math.abs(before - t.c.expDensity() - d0 * B.expDensity.climaxPulseUse) < 1e-6, '1 回で、溜めの climaxPulseUse ずつ');
+  assert.equal(t.c.expDensity(), before, '同じ時刻なら、それ以上は使わない');
+  t.c.climax.update(B.climax.chargeSec + 2.01);
+  t.c.drainHeroExp(0.1);
+  assert.ok(t.c.expDensity() < before, '時間が進むと、減っていく');
   assert.equal(t.c.climaxPool.mul, mul0, '濃さが減っても、倍率はそのまま');
   // 最後のドレイン：残りを 0 にして、特大で
   const left = t.c.expDensity();
@@ -130,7 +134,20 @@ function setup() {
   t.c.hs.exp = 10 ** 9;
   const start = t.c.climaxPool.start;
   for (let i = 0; i < 100; i++) t.c.drainHeroExp(0.01);
-  assert.ok(Math.abs(t.c.expDensity() - start * B.expDensity.finalReserve) < 1e-6, '最後のドレインの分は残る');
+  assert.ok(t.c.expDensity() > start * B.expDensity.finalReserve + 1, '何度吸われても、途中で残す分まで減りきらない');
+  // 最後のドレインの直前には、ちょうど残す分まで減っている（そこで止まったまま吸われ続けない）
+  const seen = [];
+  t.c.on('finalSqueeze', () => {});
+  for (let i = 0; i < 400 && t.c.climax.isClimax() && !t.c.climaxPool?.finalStarted; i++) {
+    t.c.climax.update(0.1);
+    t.c.drainHeroExp(0.001);
+    seen.push(t.c.expDensity());
+  }
+  const atFinal = seen.at(-2) ?? seen.at(-1);
+  assert.ok(Math.abs(atFinal - start * B.expDensity.finalReserve) < start * 0.08, `最後のドレインの直前に、残す分まで減る（${Math.round(atFinal)} / ${Math.round(start * B.expDensity.finalReserve)}）`);
+  for (let i = 1; i < seen.length - 1; i++) assert.ok(seen[i] <= seen[i - 1] + 1e-9, '減っていくだけ');
+  const flat = seen.slice(0, -3).filter((v) => Math.abs(v - start * B.expDensity.finalReserve) < 1e-6).length;
+  assert.ok(flat <= 3, `途中で、残す分のまま止まらない（${flat} 回）`);
 }
 {
   const t = setup();

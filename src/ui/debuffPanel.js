@@ -1,19 +1,6 @@
-// 永続デバフの欄。負け癖（敵ごと）と耐性は、図鑑・メニューで確認する
-import { CONDITIONS, STAGE5_NAMES, STATUSES } from '../data/conditioning.js';
-import { ENEMIES_BY_ID } from '../data/enemies.js';
+// 永続デバフの欄：「◯◯に弱い」（data/weaknesses.js・battle/weakness.js）。上限は無く、弱さ（%）で並ぶ
+import { listWeaknesses, globalWeakMul, weakTotal } from '../battle/weakness.js';
 
-const ALLY_NAMES = { mage: '魔法使い', priest: '僧侶' };
-// 汎用デバフの 5 段階目（最終段階）の特別な名前
-export const HABIT_STAGE5_NAMES = {
-  fall: '腰砕けの常習',
-  touch: '触れずにいられない手',
-  beg: '命乞いの常連',
-  ally_mage: '魔法使いを差し出す癖',
-  ally_priest: '僧侶を差し出す癖',
-  levelLeak: '零れ続ける経験',
-  edge: '寸止め中毒',
-  rubGaze: '見せつけの虜'
-};
 const DEEPEN_SEC = 2.4;
 const deepened = new Map();   // デバフID → 深まった時刻（clock.time）
 
@@ -42,125 +29,38 @@ function mixHex(a, b, t) {
   return `rgb(${from.map((value, i) => Math.round(value + (to[i] - value) * t)).join(', ')})`;
 }
 
-// 永続デバフの詳細（カーソルを合わせたときに出す）。どう溜まるか・いまの効き目
-const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
-const pct = (v) => `${Math.round(v * 100)}%`;
-import { stackedFallInfo } from '../battle/stackedFall.js';
-import { groupCarves } from '../battle/debuffSynergy.js';
-import { DUO_MARKS } from '../data/duoPlays.js';
-
-export function debuffDesc(persistent, B, id, stage, max) {
-  const H = B.habit;
-  if (id.startsWith('cond:')) {
-    const cid = id.slice(5);
-    const def = CONDITIONS[cid];
-    const C = B.conditioning;
-    if (!def) return [];
-    const src = ENEMIES_BY_ID[def.source]?.name ?? def.source;
-    const st = STATUSES[def.onsetStatus];
-    const lines = [
-      `${src}の技を受けると溜まる蓄積デバフが、刻まれたもの（永続 ${ROMAN[stage] ?? stage}）`,
-      `ゲージが ${pct((C.stageGainMul ?? 0) * stage)} 溜まりやすく、${(C.stageFloor ?? 0) * stage} より下がらない`,
-      `発症すると「${st?.name ?? def.onsetStatus}」（${def.onsetTurns}ターン）。発症中は ${src}に吸われやすく、抜け出しにくい`
-    ];
-    if (stage >= 5) lines.push(`最終段階：MP がじわじわ漏れ、見せつけが ${C.stage5?.showOffMul ?? 2} 倍起こる`);
-    return lines;
-  }
-  if (id === 'edge') {
-    const st = persistent.debuffs.edgeHabit ?? { progress: 0, stage };
-    const need = H.edgeNeedBase + H.edgeNeedPer * stage;
-    return [
-      '経験値が濃くなるほど溜まる',
-      `焦らしが ${pct(H.edgeSecPer * stage)} 長く、MP が ${pct(H.edgeAtPer * stage)} 多くても焦らされ始め、焦らしの間 ${pct(H.edgeDensityPer * stage)} 濃くなりやすい`,
-      stage < max ? `次の段まで：濃さ あと ${Math.max(0, Math.ceil(need - (st.progress ?? 0)))}` : '最終段階'
-    ];
-  }
-  if (id === 'rubGaze') {
-    const st = persistent.debuffs.rubGazeHabit ?? { progress: 0, stage };
-    const need = H.rubGazeNeedBase + H.rubGazeNeedPer * stage;
-    return [
-      '擦り付け合いに見とれるほど溜まる',
-      `見とれている間 経験値が ${pct(H.rubGazeDensityPer * stage)} 濃くなりやすく、MP が ${pct(H.rubGazeMpPer * stage)} 抜けやすく、ほかの子が ${pct(H.rubGazeLurePer * stage)} 速く寄ってくる`,
-      stage < max ? `次の段まで：見とれる あと ${Math.max(0, Math.ceil(need - (st.progress ?? 0)))} 秒` : '最終段階'
-    ];
-  }
-  if (id === 'levelLeak') return ['レベルが下がるたびに溜まる', `吸われる経験値 +${pct(H.levelLeakExpPerStage * stage)}`];
-  if (id === 'touch') return ['チャームポイントに触れるたびに溜まる', 'いまは記録のみ（能力への影響はない）'];
-  if (id === 'fall') return ['堕ちた記録', 'いまは記録のみ（能力への影響はない）'];
-  if (id === 'beg') return ['命乞いをした記録', 'いまは記録のみ（能力への影響はない）'];
-  if (id.startsWith('ally_')) return ['仲間が「カモ」として狙われていく記録', 'いまは記録のみ（能力への影響はない）'];
-  return [];
+// 永続デバフの詳細（カーソルを合わせたときに出す）。何が増えるか・どう付くか
+export function debuffDesc(persistent, B, w) {
+  const W = B.weakness;
+  return [
+    `${w.desc} +${round1(w.pct)}%`,
+    `${W.step}% ごとに、すべてのドレインも +${W.globalPer}%`,
+    '果てる・負けるたびに深まる。拠点で、雪辱ポイントを使って消せる'
+  ];
 }
 
-export function collectDebuffs(persistent, B) {
-  const d = persistent.debuffs;
-  const H = B.habit;
-  const list = [];
-  // stage / max：ハートを重ねて、何段階までいったか見せる。最終段階（5）は特別な表示
-  const push = (id, label, stage, max) => {
-    if (!(stage > 0)) return;
-    const final = stage >= 5 && stage >= max;
-    const name = final && HABIT_STAGE5_NAMES[id] ? HABIT_STAGE5_NAMES[id] : label;
-    list.push({ id, label: name, stage, max, final, strength: Math.min(1, stage / max), desc: debuffDesc(persistent, B, id, stage, max) });
-  };
+const round1 = (v) => Math.round(v * 10) / 10;
 
-  // 敵ごとの負け癖は図鑑・回想部屋で、属性の耐性はメニューの「ステータス」で確認する（この欄には出さない）
-  push('fall', '転倒癖', d.fallHabit.stage, H.fallMax);
-  push('touch', '接触の記憶', d.touchHabit.stage, H.touchMax);
-  push('beg', '命乞い癖', d.beggingHabit.stage, H.beggingMax);
-  push('levelLeak', 'レベル漏れ癖', d.levelLeakHabit?.stage ?? 0, H.levelLeakMax);
-  push('edge', '焦らさせ癖', d.edgeHabit?.stage ?? 0, H.edgeMax);
-  push('rubGaze', '見とれ癖', d.rubGazeHabit?.stage ?? 0, H.rubGazeMax);
-  for (const [id, stage] of Object.entries(d.allyTarget)) {
-    push(`ally_${id}`, `${ALLY_NAMES[id] ?? id}狙われ癖`, stage, H.allyTargetMax);
-  }
-  // 蓄積デバフの永続段階（I〜V。V はその子ならではの名前）
-  for (const [id, st] of Object.entries(persistent.conditioning ?? {})) {
-    if (!CONDITIONS[id] || !(st?.stage > 0)) continue;
-    push(`cond:${id}`, st.stage >= 5 ? (STAGE5_NAMES[id] ?? CONDITIONS[id].name) : CONDITIONS[id].name, st.stage, B.conditioning.maxStage);
-  }
-  // 連携行動の永続デバフ（battle/combatDuo.js）：両耳疼き など
-  const DU = B.duo;
-  for (const [id, stage] of Object.entries(d.duoMarks ?? {})) {
-    const m = DUO_MARKS[id];
-    if (!m || !(stage > 0) || !DU) continue;
-    const parts = [...new Set(m.attrs)].map((a) => ({ mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' }[a] ?? a)).join('・');
+/** 欄に並べるもの。stage：弱さを step ごとの段に直したもの（ハートの数）。上限は無い */
+export function collectDebuffs(persistent, B) {
+  const W = B.weakness;
+  const list = listWeaknesses(persistent).map((w) => {
+    const stage = Math.max(1, Math.round(w.pct / W.step));
+    return {
+      id: `weak:${w.id}`, weakId: w.id, label: `${w.label} +${round1(w.pct)}%`, glyph: w.icon, pct: w.pct, stage: Math.min(5, stage), max: 5, final: false,   // ハートは 5 つまで（数は % で見せる）
+      strength: Math.min(1, w.pct / (W.step * 10)), color: w.color, desc: debuffDesc(persistent, B, w)
+    };
+  });
+  // すべてのドレインの倍率（弱さの合計で決まる）
+  const total = weakTotal(persistent);
+  if (total > 0) {
+    const mul = globalWeakMul(persistent, B);
     list.push({
-      id: `duo:${id}`, label: m.label, stage, max: DU.maxStage, final: stage >= DU.maxStage, strength: Math.min(1, stage / DU.maxStage),
-      desc: [m.desc, `${parts}の子に吸われる量 +${Math.round(DU.attrPer * stage * 100)}%`, `同じ連携を受けると、さらに +${Math.round(DU.samePer * stage * 100)}%`]
+      id: 'weakAll', glyph: '全', label: `すべてのドレイン +${round1((mul - 1) * 100)}%`, stage: Math.min(5, Math.max(1, Math.round(total / W.step))), max: 5, final: false,
+      strength: Math.min(1, (mul - 1) * 2), desc: [`永続デバフの合計 ${round1(total)}%`, `${W.step}% ごとに +${W.globalPer}%`]
     });
   }
-  // 女の子どうしの相乗効果（battle/debuffSynergy.js）：虜の名・系統の共鳴
-  const S = B.debuffSynergy;
-  if (S) {
-    for (const g of Object.values(groupCarves(persistent))) {
-      if (g.girls.length >= S.thrallAt) {
-        list.push({
-          id: `thrall:${g.id}`, label: `${g.name}の虜`, stage: Math.min(5, g.girls.length), max: 5, final: false, strength: Math.min(1, g.girls.length / 5),
-          desc: [`${g.name}の ${g.girls.length} 人に刻まれた`, `${g.name}の子すべてが、吸う量 ×${S.thrallMul}`]
-        });
-      }
-      if (g.count >= S.resonanceAt) {
-        const add = Math.min(S.resonanceCap, S.resonancePer * (g.count - S.resonanceAt + 1));
-        list.push({
-          id: `resonance:${g.id}`, label: `共鳴：${g.name}`, stage: Math.min(5, g.count - S.resonanceAt + 1), max: 5, final: false, strength: Math.min(1, add / S.resonanceCap),
-          desc: [`${g.name}から刻まれた永続デバフが ${g.count} 個、響き合っている`, `${g.name}の子が吸う量 +${Math.round(add * 100)}%`, '（重なる堕落の数には入らない）']
-        });
-      }
-    }
-  }
-  // 重なる堕落：ここまでに並んだ永続デバフの数で深まる（吸われる経験値が大きくなる）
-  if (B.stackedFall) {
-    const sf = stackedFallInfo(persistent, B, list);
-    if (sf.stage > 0) {
-      list.push({
-        id: 'stackedFall', label: sf.stage >= sf.max ? '底なしの堕落' : '重なる堕落', stage: sf.stage, max: sf.max, final: sf.stage >= sf.max,
-        strength: sf.stage / sf.max,
-        desc: [`永続デバフが ${sf.count} 個重なっている`, `吸われる経験値 ×${sf.mul}`, sf.next ? `あと ${sf.next - sf.count} 個で、さらに深まる` : 'これ以上は深まらない']
-      });
-    }
-  }
-  const sorted = list.sort((a, b) => (b.final - a.final) || (b.strength - a.strength));
+  const sorted = list.sort((a, b) => (b.strength - a.strength));
   const max = B.debuffPanel.maxRows;
   return Number.isFinite(max) ? sorted.slice(0, max) : sorted;
 }
@@ -357,7 +257,7 @@ function drawDebuffIcon(g, item, x, y, size, index, font, time, animate, active 
   g.lineJoin = 'round';
   g.lineWidth = 2.5;
   g.strokeStyle = 'rgba(40, 6, 28, 0.85)';
-  const glyph = String(item.label ?? '').replace(/^♥/, '').slice(0, 1);
+  const glyph = item.glyph ?? String(item.label ?? '').replace(/^♥/, '').slice(0, 1);
   g.strokeText(glyph, x + w / 2, y + h * 0.42);
   g.fillStyle = item.final ? '#ffe6c4' : '#fff0fa';
   g.fillText(glyph, x + w / 2, y + h * 0.42);

@@ -22,10 +22,11 @@ import { buildInventoryDebug } from './inventoryDebug.js';
 import { buildSoftnessList, softHearts } from '../battle/softness.js';
 import { softHeartsEl } from './softHearts.js';
 import { treeView } from '../battle/skillTree.js';
-import { buildTreeCard } from './treeCard.js';
+import { buildWebCard } from './webCard.js';
 import { FALL_BLESSINGS, FALL_EXCHANGE, exchangeText, doExchange, fallLevel, fallRpMul, fallCosts } from '../data/fallBlessings.js';
 import { CORRUPTION, corruptionState, bestFallLevel } from '../data/corruption.js';
 import { PINK, el, button, card, rowGrid, fitPanel, uiScaleOf, UI_SCALES, UI_SCALE_NAMES } from './uiKit.js';
+import { weakTo, weakStageTo, addWeakness } from '../battle/weakness.js';
 
 
 
@@ -181,7 +182,7 @@ export function openGameMenu(o) {
     for (const e of ENEMIES) {
       const found = discovered(e.id);
       const th = themeOf(e.id);
-      const lose = p.debuffs.loseHabit.byRace[e.id] ?? 0;
+      const lose = weakStageTo(p, e.id, B);
       const b = el('button', '', {
         display: 'block', width: '100%', textAlign: 'left', padding: '7px 9px', marginBottom: '4px', cursor: 'pointer',
         color: '#fff', borderRadius: '8px', border: `1px solid ${e.id === selected ? th.main : '#4a3d52'}`,
@@ -234,9 +235,8 @@ export function openGameMenu(o) {
       row('あなたから吸った経験値', n ? `${n}（${rank} 位${tier ? `・${B.drainedBy.tierNames[tier - 1]}` : ''}）` : 'まだ吸われていない', n ? '#d7b5ff' : '#fff0f7');
     }
     row('カモ度', `${score}（${MARK_TIER_NAMES[markTier(score, B)]}）`, th.main);
-    const lose = p.debuffs.loseHabit.byRace[id] ?? 0;
-    const H = B.habit;
-    row('負け癖', lose ? `${lose} / ${H.loseMax} 段（吸われる量 +${Math.round(lose * H.loseMpPerStage * 100)}%・攻撃 -${Math.round(Math.min(lose * H.loseAttackPerStage, H.loseAttackCap) * 100)}%）` : 'なし', lose ? PINK : '#fff0f7');
+    const wk = weakTo(p, id);
+    row('この子への弱さ', wk > 1.0001 ? `吸われる量 ×${wk.toFixed(2)}（チャームポイントの部位と、得意な果て方の弱さ）` : 'なし', wk > 1.0001 ? PINK : '#fff0f7');
     const condId = Object.keys(CONDITIONS).find((c) => CONDITIONS[c].source === id);
     if (condId) {
       const stage = p.conditioning?.[condId]?.stage ?? 0;
@@ -289,7 +289,7 @@ export function openGameMenu(o) {
 
     // スキルツリー（ゲームをまたいで残る）
     const tv = treeView(p, id, B);
-    if (tv) detail.append(buildTreeCard(tv));
+    if (tv) detail.append(buildWebCard(tv, { save: o.save ?? { persistent: p }, B, id }));
 
     // 絆
     const bonds = Object.entries(p.pairBonds ?? {}).filter(([key]) => key.split('|').includes(id));
@@ -309,8 +309,7 @@ export function openGameMenu(o) {
     const after = (text) => { o.onSettings(); render(); setTimeout(() => { const m = body.querySelector('[data-msg]'); if (m) m.textContent = text; }, 0); };
     msg.dataset.msg = '1';
     line.append(
-      button('負け癖 −', () => { p.debuffs.loseHabit.byRace[id] = Math.max(0, lose - 1); after('負け癖を下げた'); }, { small: true }),
-      button('負け癖 ＋', () => { p.debuffs.loseHabit.byRace[id] = Math.min(H.loseMax, lose + 1); after('負け癖を上げた'); }, { small: true }),
+      button('部位の弱さ ＋', () => { for (const a of charmAttrsOf(id)) addWeakness(p, B, a); after('この子の部位の弱さを上げた'); }, { small: true }),
       button('レベル −', () => { p.enemyLevels[id] = Math.max(0, (p.enemyLevels[id] ?? 0) - 1); after('この冒険のレベルを下げた'); }, { small: true }),
       button('レベル ＋', () => { p.enemyLevels[id] = (p.enemyLevels[id] ?? 0) + 1; after('この冒険のレベルを上げた'); }, { small: true }),
       button('全技を進化', () => { for (const [sid] of all) evoState(p, id, sid).evolved = true; after('すべての技を進化させた'); }, { small: true }),

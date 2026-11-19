@@ -19,6 +19,7 @@ import { shiftCorruption } from '../data/corruption.js';
 import { expGainMul, resistBonus, relicEff } from './heroBonus.js';
 import { RELICS, hasCurse } from '../data/relics.js';
 import { collectDebuffs } from '../ui/debuffPanel.js';
+import { easePermanentDebuff, listPermanentDebuffs } from './permanentDebuffs.js';
 import { RUN_SKILLS_BY_ID, runSkillCandidates, slotOpenFor, runSkillDesc } from '../data/runSkills.js';
 import { gearBuyBackBase } from './combatFence.js';
 
@@ -53,7 +54,7 @@ export class Economy {
   // forEscape：脱出のクリック数に使うとき（特別な階の耐性ダウンは入れない）
   resistanceOf(attr, { forEscape = false } = {}) {
     const p = this.p;
-    let v = p.resistances[attr] ?? 0;
+    let v = Math.max(0, p.resistances[attr] ?? 0);   // 下がった耐性（前の永続デバフ）は使わない。永続デバフは「◯◯に弱い」
     if (!forEscape) v -= this.combat.floorResistDrop?.(attr) ?? 0;   // ○の階
     if (!forEscape) v -= this.combat.neonResistDrop?.(attr) ?? 0;    // 繁華街のネオン看板に見とれた
     if (!forEscape) v += resistBonus(this.combat.save, this.B);   // 技能「心の盾」（脱出のクリック数には入れない）
@@ -323,6 +324,7 @@ export class Economy {
   canUseItem(id) {
     if (!ITEMS[id] || ITEMS[id].passive) return false;
     if (id === 'uncurseCharm' && !hasCurse(this.run)) return false;   // 呪いが無ければ使わない
+    if (id === 'trapSight' && !(this.combat.exp?.floorTraps ?? []).some((t) => !t.revealed)) return false;   // 見えていないトラップが無ければ使わない
     return (this.p.consumables[id] ?? 0) > 0 && !this.combat.bound && !this.combat.defeated;
   }
 
@@ -366,6 +368,11 @@ export class Economy {
       const names = off.map((r) => RELICS[r.id].name).join('・');
       c.emit('log', 'relicCleansed', { names });
       message = `${names}の呪いが、ほどけて落ちた`;
+    } else if (id === 'trapSight') {
+      const n = c.revealFloorTraps();
+      c.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 140, color: '#c9f0ff', width: 6, alpha: 0.9, life: 1.1 });
+      c.fx({ type: 'wash', color: '#9fe3ff', alpha: 0.18, mode: 'full', life: 0.8, inSec: 0.05 });
+      message = `水晶が光って、この階のトラップが ${n} 個見えた`;
     } else if (id === 'lurePerfume') {
       this.run.perfumeTurns = E.perfumeTurns;
       for (const u of c.exp.units) if (u.kind === 'enemy') u.lured = true;
@@ -429,7 +436,7 @@ export class Economy {
     const b = pickItem([a]);
     slots.push({ kind: 'item', id: b, base: ITEMS[b].price });
     slots.push({ kind: 'heal', base: S.heal });
-    const deb = collectDebuffs({ ...this.p }, { ...this.B, debuffPanel: { ...this.B.debuffPanel, maxRows: Infinity } });
+    const deb = listPermanentDebuffs(this.p, this.B);   // 消せる永続デバフ（台帳）
     if (deb.length) {
       const d = deb[Math.floor(Math.random() * deb.length)];
       slots.push({ kind: 'cure', id: d.id, name: d.label, base: S.cure });
@@ -476,26 +483,7 @@ export class Economy {
 
   /** 永続デバフを 1 段浅くする（debuffPanel の ID） */
   cureDebuff(id) {
-    const p = this.p;
-    const d = p.debuffs;
-    if (id.startsWith('cond:')) {
-      const st = p.conditioning?.[id.slice(5)];
-      if (st?.stage > 0) st.stage -= 1;
-      return true;
-    }
-    if (id.startsWith('ally_')) {
-      const k = id.slice(5);
-      d.allyTarget[k] = Math.max(0, (d.allyTarget[k] ?? 0) - 1);
-      return true;
-    }
-    const key = { fall: 'fallHabit', touch: 'touchHabit', beg: 'beggingHabit', levelLeak: 'levelLeakHabit', edge: 'edgeHabit', rubGaze: 'rubGazeHabit' }[id];
-    const o = d[key];
-    if (!o || !(o.stage > 0)) return false;
-    const old = o.stage;
-    o.stage -= 1;
-    if (typeof o.count === 'number') o.count = Math.floor(o.count * o.stage / old);
-    if (typeof o.progress === 'number') o.progress = 0;
-    return true;
+    return easePermanentDebuff(this.p, this.B, id, 1);   // 台帳（battle/permanentDebuffs.js）
   }
 
   /** 品ぞろえの名前と説明 */

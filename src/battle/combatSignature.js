@@ -378,6 +378,7 @@ export const signatureMethods = {
       this.fx({ type: 'ring', x: this.body(owner).x, y: this.body(owner).y + 30, r: 120, squash: 0.45, color: th.main, width: 8, alpha: 0.9, life: 0.7 });
       this.emit('se', { id: 'dokkan', tx: owner.tx, ty: owner.ty });
     }
+    this.girlHook?.('strikePop', owner, k);   // 女の子ごとのしくみ（弾けたマスに、もやが残る など）
     if (hit) this.sigHit(owner, k);
     else if (!this.strikes().some((o) => o.group === k.group && o !== k && o.delay > 0)) {
       const hb = this.body(hero);

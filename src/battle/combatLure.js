@@ -268,9 +268,9 @@ export const lureMethods = {
     return out;
   },
 
-  stealResistAttr(e) {
-    const attrs = charmAttrsOf(e.speciesId);
-    return attrs.find((a) => this.p.resistances[a] !== undefined && this.p.resistances[a] > this.B.resist.floor) ?? null;
+  // 前は「耐性を盗む」があった。部位の耐性を外したので、盗めない
+  stealResistAttr() {
+    return null;
   },
 
   stealDo(e, id, i) {

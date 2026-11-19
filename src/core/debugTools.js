@@ -3,6 +3,7 @@
 import { clamp } from './util.js';
 import { ENEMIES, ENEMIES_BY_ID } from '../data/enemies.js';
 import { ensureCodexEntry } from '../battle/learning.js';
+import { charmAttrsOf } from '../data/charmAttrs.js';
 
 const sign = (n) => (n >= 0 ? `+${n}` : String(n));
 
@@ -93,12 +94,7 @@ export const DEBUG_ACTIONS = [
     id: 'clearHabits', group: 'player', label: '癖を全消去（負け癖・堕ち癖など）',
     run(save) {
       const d = save.persistent.debuffs;
-      d.loseHabit.byRace = {};
-      d.fallHabit.stage = 0;
-      d.touchHabit = { count: 0, stage: 0 };
-      d.beggingHabit.stage = 0;
-      d.allyTarget = { mage: 0, priest: 0 };
-      d.levelLeakHabit = { count: 0, stage: 0 };
+      save.persistent.weak = {};
       return '癖をすべて消した';
     }
   },
@@ -126,12 +122,13 @@ export const DEBUG_ACTIONS = [
     }
   },
   {
-    id: 'setLoseHabit', group: 'race', needsRace: true, label: 'この敵への負け癖の段数',
-    input: { label: '段', def: () => 3, min: 0, max: 99 },
+    id: 'setLoseHabit', group: 'race', needsRace: true, label: 'この敵の部位への弱さ（%）',
+    input: { label: '%', def: () => 21, min: 0, max: 999 },
     run(save, B, { value, raceId }) {
-      const stage = clamp(value, 0, B.habit.loseMax);
-      save.persistent.debuffs.loseHabit.byRace[raceId] = stage;
-      return `${ENEMIES_BY_ID[raceId].name} への負け癖を ${stage} 段にした`;
+      const pct = clamp(value, 0, 999);
+      save.persistent.weak ??= {};
+      for (const a of charmAttrsOf(raceId)) save.persistent.weak[a] = pct;
+      return `${ENEMIES_BY_ID[raceId].name} の部位への弱さを ${pct}% にした`;
     }
   },
   {
@@ -140,13 +137,7 @@ export const DEBUG_ACTIONS = [
     run(save, B, { value }) {
       const d = save.persistent.debuffs;
       const H = B.habit;
-      d.fallHabit.stage = Math.min(value, H.fallMax);
-      d.touchHabit.stage = Math.min(value, H.touchMax);
-      d.touchHabit.count = d.touchHabit.stage * H.touchPerStage;
-      d.beggingHabit.stage = Math.min(value, H.beggingMax);
-      d.allyTarget.mage = Math.min(value, H.allyTargetMax);
-      d.allyTarget.priest = Math.min(value, H.allyTargetMax);
-      d.levelLeakHabit = { stage: Math.min(value, H.levelLeakMax), count: Math.min(value, H.levelLeakMax) * H.levelLeakPerStage };
+      save.persistent.weak = Object.fromEntries(Object.keys(save.persistent.weak ?? {}).map((k) => [k, value * B.weakness.step]));
       return `癖を ${value} 段にした（上限の範囲内）`;
     }
   },

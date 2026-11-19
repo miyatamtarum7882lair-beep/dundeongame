@@ -4,7 +4,7 @@
 // 各メソッドはイベントの配列を返す。表示・音は呼び出し側（combat.js）が受け持つ。
 //   { kind: 'condGain' | 'condWarn' | 'condOnset' | 'condDanger' | 'condMax' | 'condPermanent' | 'condRecover', id, ... }
 //   { kind: 'statusAdd' | 'statusEnd', id, turns }
-import { CONDITIONS, STATUSES, STAGE5_NAMES } from '../data/conditioning.js';
+import { CONDITIONS, STATUSES, STAGE5_NAMES, statusIdOf } from '../data/conditioning.js';
 import { statusEffectLines, conditionEffectLines } from '../data/statusEffects.js';
 import { GIRL_METERS } from '../data/girlMeters.js';
 
@@ -103,6 +103,7 @@ export class HeroConditions {
   }
 
   addStatus(id, turns) {
+    id = statusIdOf(id);   // 外した状態は、いちばん近い予備に（data/conditioning.js の STATUS_ALIAS）
     const def = STATUSES[id];
     if (!def || !(turns > 0)) return [];
     if (this.blockStatus?.(id)) return [];   // スキル「不動の心」
@@ -118,10 +119,13 @@ export class HeroConditions {
   }
 
   has(id) {
+    id = statusIdOf(id);
+    if (!id) return false;
     return this.run.statuses.some((s) => s.id === id);
   }
 
   consume(id) {
+    id = statusIdOf(id);
     const run = this.run;
     const before = run.statuses.length;
     run.statuses = run.statuses.filter((s) => s.id !== id);
@@ -236,7 +240,7 @@ export class HeroConditions {
     const cr = this.getSave().currentRun;
     for (const [key, def] of Object.entries(GIRL_METERS)) {
       const n = cr.girlMeters?.[key] ?? 0;
-      if (n > 0) rows.push({ id: `girl:${key}`, kind: 'state', label: def.label, glyph: def.glyph, detail: def.detail(n, cr), ratio: Math.min(1, n / def.max), color: def.color, desc: def.desc });
+      if (def.show ? def.show(n, cr) : n > 0) rows.push({ id: `girl:${key}`, kind: 'state', label: def.label, glyph: def.glyph, detail: def.detail(n, cr), ratio: Math.min(1, (def.invert ? def.max - n : n) / def.max), color: def.color, desc: def.desc });   // show：0 でも出す（審判のカウント）。invert：減るほどゲージが満ちる
     }
     const sins = this.getSave().currentRun.sins ?? 0;
     if (sins > 0) rows.push({ id: 'w10:sins', kind: 'state', label: '罪', detail: `${sins}`, ratio: null, color: '#e8c36a', desc: ['触れた・誘いに乗った・果てた回数', 'マスクの修道女の技が、罪の数だけ重くなる'] });

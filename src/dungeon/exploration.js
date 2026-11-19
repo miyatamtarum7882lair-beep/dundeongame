@@ -6,6 +6,7 @@
 import { Emitter, clamp } from '../core/util.js';
 import { resetRun } from '../core/storage.js';
 import { makeFloorPickups } from '../battle/pickups.js';
+import { makeFloorTraps } from '../battle/combatFloorTraps.js';
 import { onDungeonClear, recordEncounter } from '../battle/learning.js';
 import { enemyLevel } from '../battle/enemyStats.js';
 import { relicEff, floorHpMul } from '../battle/heroBonus.js';
@@ -28,8 +29,9 @@ import { stageDungeon, stageCfg, spawnWeightsFor } from '../data/stages.js';
 import { pickDetours } from '../data/detours.js';
 import { voluntaryLose } from '../battle/enemyTraits.js';
 import { decayCorruption, corruptionState, CORRUPTION } from '../data/corruption.js';
-import { ADVENTURERS } from '../data/adventurers.js';
+import { ADVENTURERS, pickAdventurer, advRank } from '../data/adventurers.js';
 import { hasAbility } from '../battle/combatAdventurer.js';
+import { rareOn } from '../battle/rareSkill.js';
 import { eliteHas, syncToughHp } from '../battle/combatElite.js';
 import { styleCfg, ambushWaiting } from '../battle/enemyStyle.js';
 
@@ -177,6 +179,7 @@ export class Exploration extends Emitter {
     this.reinforceTurns = 0;
     this.specialTiles = gen.specialTiles ?? [];   // 特別な階のマス（ルーレット・必殺技の印）
     this.pickups = arena ? [] : makeFloorPickups(this, gen, floor, B);   // 床に落ちているお金・装備
+    this.floorTraps = arena ? [] : makeFloorTraps(this, gen, floor, B);   // 床のトラップ（踏むまで分からない）
     if (!arena) this.setupDistrict(gen);   // 繁華街：夜・客引き
     if (!arena) this.setupBoudoir(gen);    // 夢魔の寝室：移ろう通路・目覚めのしるし
     if (!arena) this.placeAltar(gen);      // 祭壇：調べると、その階の全域が見える
@@ -201,6 +204,7 @@ export class Exploration extends Emitter {
     this.applyFloorDetour();
     this.camera.snap(this.heroFeet(), this.map);
     this.emit('floorStart', { floor, total: this.dcfg.floorsPerDungeon, detour: this.floorDetour });
+    this.combat.uniqueFloorNotice?.();   // ユニークがいる階：知らせ
   }
 
   // ---- 拠点マップ（夢の入り口）。敵はいない。置き物・扉・立ち姿を調べる（ぶつかる・E）----
@@ -240,6 +244,7 @@ export class Exploration extends Emitter {
     }
     this.specialTiles = [];
     this.pickups = [];
+    this.floorTraps = [];
     this.traps = [];
     this.halls = [];
     this.stairsRevealed = true;
@@ -393,6 +398,11 @@ export class Exploration extends Emitter {
     if (def.strong) {
       const S = B.strongEnemy;
       enemy.maxHp = Math.round(enemy.maxHp * (def.twin ? S.twinHpMul : def.pair && !def.pair.share ? B.wave10.pairHpMul : S.hpMul));
+      enemy.hp = enemy.maxHp;
+    }
+    if (def.unique) {   // ユニーク：HP ×1.3（docs/girls/unique.md）
+      enemy.unique = true;
+      enemy.maxHp = Math.round(enemy.maxHp * (B.unique?.hpMul ?? 1));
       enemy.hp = enemy.maxHp;
     }
     syncToughHp(this.combat, enemy);   // 硬さ（しぶとさ・戦い方など）は、HP で
@@ -556,11 +566,11 @@ export class Exploration extends Emitter {
         const spot = this.freeNear(e.tx, e.ty);
         if (spot.x === e.tx && spot.y === e.ty) continue;
         const pool = ADVENTURERS.filter((a) => !used.has(a.id));
-        const def = pool[Math.floor(Math.random() * pool.length)];
+        const def = pickAdventurer(pool, this.B);
         if (!def) break;
         used.add(def.id);
         const a = this.spawnAdventurer(def, spot.x, spot.y);
-        c.adventurerBind(e, a);
+        c.adventurerBind(e, a, { force: true });   // はじめから捕まっている
         n -= 1;
       }
     }
@@ -1058,7 +1068,10 @@ export class Exploration extends Emitter {
 
   // 同じ階に長くいると、次の階段の場所が分かる（ミニマップに出す）
   checkRevealStairs() {
-    const n = this.B.explore.revealStairsTurns;
+    // レアスキル「道しるべ」：階に入ってすぐ分かる
+    if (rareOn(this.save, 'rareGuide') && !this.stairsRevealed && !this.arena) { this.revealStairs('guide'); return; }
+    // 勇者のスキルウェブ「階段の気配」：段ごとに早く分かる
+    const n = Math.max(20, this.B.explore.revealStairsTurns - (this.B.explore.stairSensePer ?? 0) * (this.save.persistent.baseUpgrades?.stairSense ?? 0));
     if (this.stairsRevealed || this.arena || !n || this.floorTurns() < n) return;
     this.revealStairs(n);
   }
@@ -1069,7 +1082,7 @@ export class Exploration extends Emitter {
     this.stairsRevealed = true;
     const m = this.map;
     for (let i = 0; i < m.tiles.length; i++) if (m.tiles[i] === TILE.STAIRS) m.explored[i] = 1;
-    this.combat.emit('log', turns === null ? 'stairsCollar' : 'stairsRevealed', { turns });
+    this.combat.emit('log', turns === null ? 'stairsCollar' : turns === 'guide' ? 'stairsGuide' : 'stairsRevealed', { turns });
     this.combat.emit('se', { id: 'holyChime', gain: 0.5 });
   }
 
@@ -1610,6 +1623,7 @@ export class Exploration extends Emitter {
       this.traps = this.traps.filter((t) => t !== trap);
       this.combat.triggerTrap(trap);
     }
+    this.combat.stepFloorTrap?.(nx, ny);   // 床のトラップ（踏むまで分からない）
     this.combat.heroSteppedOn?.(nx, ny);   // 誘いの印に、自分から乗った
     this.combat.heroSteppedGimmick?.(nx, ny);   // 強敵の仕掛け：投げキッスを踏みつぶす・罠を踏む
     this.combat.sigHeroStepped?.(nx, ny, dx, dy);   // 看板の攻め：ぬるぬる床で滑る・ソファに座りこむ
@@ -2018,7 +2032,7 @@ export class Exploration extends Emitter {
       const cell = cells[Math.floor(Math.random() * cells.length)];
       const girl = Math.random() < R.girlChance;
       const pool = ADVENTURERS.filter((a) => (a.sex === 'girl') === girl && !used.has(a.id));
-      const def = pool[Math.floor(Math.random() * pool.length)];
+      const def = pickAdventurer(pool, this.B);
       if (!def) continue;
       used.add(def.id);
       this.spawnAdventurer(def, cell.x, cell.y);
@@ -2051,7 +2065,7 @@ export class Exploration extends Emitter {
       const girl = Math.random() < R.girlChance;
       let pool = ADVENTURERS.filter((a) => (a.sex === 'girl') === girl && !used.has(a.id));
       if (!pool.length) pool = ADVENTURERS.filter((a) => !used.has(a.id));
-      const def = pool[Math.floor(Math.random() * pool.length)];
+      const def = pickAdventurer(pool, this.B);
       if (!def) break;
       used.add(def.id);
       out.push(this.spawnAdventurer(def, cell.x, cell.y));
@@ -2060,7 +2074,7 @@ export class Exploration extends Emitter {
   }
 
   spawnAdventurer(def, x, y) {
-    const [lo, hi] = this.B.adventurer.level;
+    const [lo, hi] = advRank(def, this.B).level ?? this.B.adventurer.level;
     const level0 = lo + Math.floor(Math.random() * (hi - lo + 1));
     const a = this.spawn({ kind: 'adventurer', speciesId: def.id, name: def.name, spriteId: def.id, color: '#9fe3ff', level: level0 }, x, y);
     a.adv = { def, vigor: 1, level0, binders: [], down: 0, stun: 0, met: false };

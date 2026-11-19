@@ -41,19 +41,6 @@ export class SelfPress {
     const hb = c.body(hero);
     const hy = c.head(hero).y;
     for (const { unit, attr } of bound.binders) {
-      const byRace = p.debuffs.loseHabit.byRace;
-      const before = byRace[unit.speciesId] ?? 0;
-      const next = Math.min(c.B.habit.loseMax, before + S.lockLose);
-      if (next > before) {
-        byRace[unit.speciesId] = next;
-        c.emit('log', 'loseHabitUp', { name: unit.name, stage: next });
-      }
-      const a = p.resistances[attr] !== undefined ? attr : null;
-      if (a) {
-        const cur = p.resistances[a];
-        p.resistances[a] = Math.max(c.B.resist.floor, cur - S.lockResistDrop);
-        if (p.resistances[a] !== cur) c.emit('log', 'resistDown', { attr: ATTRS[a]?.label ?? a, from: cur, to: p.resistances[a] });
-      }
       const th = c.theme(unit);
       c.fx({ type: 'swirl', x: hb.x, y: hb.y - 10, shapes: ['heart', 'ribbon', 'heartLine'], colors: [th.main, '#b85cff', '#ffd6ec'], count: 24, r0: 140, r1: 8, turns: 1.8, life: 1.1, size: [6, 11], glow: true });
     }

@@ -1,0 +1,44 @@
+// File: src/data/weaknesses.js
+// 永続デバフ「◯◯に弱い」（2026-11 の作り直し。docs/debuffs.md）。すべての女の子で共通。
+//   果てる・負けるたびに、その果て方・部位の「弱さ」が balance.weakness.step（%）ずつ増える。上限は無い。
+//   弱さの % は、その攻めで吸われる量の倍率になる（14% なら ×1.14）。
+//   そのほか、弱さが step 増えるたびに、すべてのドレインが globalPer（%）増える。
+//   雪辱ポイントで、拠点から消せる（battle/weakness.js の easeWeakness）。
+//   子によっては、特定の技が当たるたびに弱さを少しずつ足す（スキルウェブ。combat.gainWeakness(id, pct)）。
+//
+//   kind  attr：その部位の攻め（技・拘束）で吸われる量
+//         edge：焦らしの間に濃くなる量 / gaze：見とれ・見せつけの間に吸われる量 / tempt：誘いを受けた・あきらめたときに吸われる量
+//         crowd：二人以上に拘束されているときに吸われる量 / afterglow：余韻の間に吸われる量 / finisher：必殺技・最上位技・その子のシーンで吸われる量
+export const WEAKNESSES = {
+  bust: { kind: 'attr', attr: 'bust', label: '胸に弱い', icon: '胸', color: '#ff6fb5', desc: '胸の攻めで吸われる量' },
+  mouth: { kind: 'attr', attr: 'mouth', label: '唇に弱い', icon: '唇', color: '#ff4f9a', desc: '唇の攻め（キス・吐息）で吸われる量' },
+  hip: { kind: 'attr', attr: 'hip', label: 'お尻に弱い', icon: '尻', color: '#ff9fc8', desc: 'お尻の攻めで吸われる量' },
+  foot: { kind: 'attr', attr: 'foot', label: '足に弱い', icon: '足', color: '#c58bff', desc: '足の攻めで吸われる量' },
+  hand: { kind: 'attr', attr: 'hand', label: '手に弱い', icon: '手', color: '#ffb36b', desc: '手の攻めで吸われる量' },
+  edge: { kind: 'edge', label: '焦らしに弱い', icon: '焦', color: '#ffd36b', desc: '焦らしの間に、経験値が濃くなる量' },
+  gaze: { kind: 'gaze', label: '見とれ癖', icon: '見', color: '#ff9fd0', desc: '見とれている間・見せつけで吸われる量' },
+  tempt: { kind: 'tempt', label: '誘いに弱い', icon: '誘', color: '#ff2d86', desc: '誘いを受け入れた・あきらめたときに吸われる量' },
+  crowd: { kind: 'crowd', label: '囲まれると弱い', icon: '囲', color: '#c86bff', desc: '二人以上に拘束されているときに吸われる量' },
+  afterglow: { kind: 'afterglow', label: '余韻に弱い', icon: '余', color: '#ff5fa8', desc: '余韻の間に吸われる量' },
+  finisher: { kind: 'finisher', label: '必殺技に弱い', icon: '技', color: '#ffd36b', desc: '必殺技・その子のシーンで吸われる量' },
+  // おっぱいサキュバス専用（スキルウェブ「おっぱいの刻印」で付く）。「胸に弱い」と重なる
+  bustSlave: { kind: 'bustSlave', label: 'おっぱいに逆らえない', icon: '乳', color: '#ff3355', desc: 'だれの胸の攻めでも吸われる量。胸の子を叩くと、% の半分の確率で胸に触れてしまう' }
+};
+
+export const WEAKNESS_IDS = Object.keys(WEAKNESSES);
+export const ATTR_WEAKNESS = { bust: 'bust', mouth: 'mouth', hip: 'hip', foot: 'foot', hand: 'hand' };
+
+// 果て方（data/climaxKinds.js）→ 付く弱さ。拘束で果てた（bind）は、部位の弱さだけ
+export const CLIMAX_KIND_WEAKNESS = {
+  edgeBreak: 'edge',
+  burst: 'edge',
+  gaze: 'gaze',
+  showTouch: 'gaze',
+  selfAccept: 'tempt',
+  crowd: 'crowd',
+  combo: 'crowd',
+  afterglow: 'afterglow',
+  skill: 'finisher',
+  ultimate: 'finisher',
+  declared: 'finisher'
+};

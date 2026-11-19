@@ -8,6 +8,7 @@ import { saveNow, saveCharmPointsNow } from '../core/storage.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { FLOOR_THEMES } from '../data/floorThemes.js';
 import { STAGES, spawnWeightsFor } from '../data/stages.js';
+import { WEAKNESSES } from '../data/weaknesses.js';
 
 const make = (tag, text = '') => {
   const node = document.createElement(tag);
@@ -157,48 +158,14 @@ export function openTitleDebugPanel({ save, B, onClose }) {
 
   const habits = section(panel, '永続デバフ');
   const d = save.persistent.debuffs;
-  addRow(habits, '転倒癖', numberControl(d.fallHabit.stage, 0, B.habit.fallMax, (n) => { d.fallHabit.stage = n; }));
-  addRow(habits, '接触癖', numberControl(d.touchHabit.stage, 0, B.habit.touchMax, (n) => {
-    d.touchHabit.stage = n;
-    d.touchHabit.count = n * B.habit.touchPerStage;
-  }));
-  addRow(habits, '懇願癖', numberControl(d.beggingHabit.stage, 0, B.habit.beggingMax, (n) => { d.beggingHabit.stage = n; }));
-  addRow(habits, '僧侶狙いの癖', numberControl(d.allyTarget.priest, 0, B.habit.allyTargetMax, (n) => { d.allyTarget.priest = n; }));
-  addRow(habits, '魔法使い狙いの癖', numberControl(d.allyTarget.mage, 0, B.habit.allyTargetMax, (n) => { d.allyTarget.mage = n; }));
-  d.levelLeakHabit ??= { count: 0, stage: 0 };
-  addRow(habits, 'レベル漏れ癖', numberControl(d.levelLeakHabit.stage, 0, B.habit.levelLeakMax, (n) => { d.levelLeakHabit.stage = n; d.levelLeakHabit.count = n * B.habit.levelLeakPerStage; }));
-  d.edgeHabit ??= { progress: 0, stage: 0 };
-  addRow(habits, '焦らさせ癖', numberControl(d.edgeHabit.stage, 0, B.habit.edgeMax, (n) => { d.edgeHabit.stage = n; d.edgeHabit.progress = 0; }));
-  d.rubGazeHabit ??= { progress: 0, stage: 0 };
-  addRow(habits, '見とれ癖', numberControl(d.rubGazeHabit.stage, 0, B.habit.rubGazeMax, (n) => { d.rubGazeHabit.stage = n; d.rubGazeHabit.progress = 0; }));
-  for (const [attr, label] of [['mouth', '口'], ['bust', '胸'], ['hand', '手'], ['hip', '尻'], ['foot', '足']]) {
-    addRow(habits, `${label}の耐性`, numberControl(save.persistent.resistances[attr], B.resist.floor, 100, (n) => {
-      save.persistent.resistances[attr] = n;
+  // 永続デバフ「◯◯に弱い」（%。上限なし）
+  save.persistent.weak ??= {};
+  for (const [id, w] of Object.entries(WEAKNESSES)) {
+    addRow(habits, w.label, numberControl(save.persistent.weak[id] ?? 0, 0, 999, (n) => {
+      if (n > 0) save.persistent.weak[id] = n;
+      else delete save.persistent.weak[id];
     }));
   }
-
-  const defeat = section(panel, '負け癖（敵ごと）');
-  const selector = make('select');
-  Object.assign(selector.style, { width: '100%', padding: '7px' });
-  for (const enemy of ENEMIES) {
-    const option = make('option', enemy.name);
-    option.value = enemy.id;
-    selector.append(option);
-  }
-  const loseInput = numberControl(0, 0, B.habit.loseMax, () => {});
-  const syncLose = () => {
-    const stage = d.loseHabit.byRace[selector.value] ?? 0;
-    loseInput.value = String(stage);
-  };
-  selector.addEventListener('change', syncLose);
-  loseInput.addEventListener('change', () => {
-    const stage = Math.max(0, Math.min(B.habit.loseMax, Math.round(Number(loseInput.value) || 0)));
-    d.loseHabit.byRace[selector.value] = stage;
-    loseInput.value = String(stage);
-  });
-  addRow(defeat, '対象の敵', selector);
-  addRow(defeat, '負け癖の段階', loseInput);
-  syncLose();
 
   const frequency = section(panel, '敵ごとの出現頻度');
   const description = make('p', '出現率の基本はここの設定です。そこへ「満遍なく」の補正（これまで出会った回数が少ない子ほど出やすい）と、同じ階に同じ子が続きにくい補正がかかります。未調整の敵はみな100%、0%で出なくなります。ステージを選ぶと、そのステージだけの頻度を調整できます（共通の設定より優先。繁華街は、ギャル・バニー・サキュバスが最初から多め）。');

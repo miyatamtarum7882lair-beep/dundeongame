@@ -53,19 +53,10 @@ function setup() {
     const mp0 = t.c.hs.mp;
     t.c.comboAttack(a, b);
     assert.ok(t.c.hs.mp < mp0, '吸われた');
-    const st = t.save.persistent.debuffs.duoMarks.swayTrap;
-    assert.equal(st, 1, '永続デバフ「揺れに釘付け」');
-    assert.ok(t.logs.some((l) => l.kind === 'duoMarkUp'));
+    assert.equal(t.save.persistent.debuffs.duoMarks?.swayTrap, undefined, '連携の印（永続デバフ）は外した');
     const hand2 = [a, b].find((u) => u.speciesId === hand.id);
     assert.deepEqual([hand2.tx, hand2.ty], [hero.tx - 1, hero.ty], '手の子が背後へ回り込んだ');
-    // 手の子・胸の子に吸われやすくなる
-    assert.ok(t.c.duoAttrMul(hand2) > 1, 'その部位の子に吸われやすい');
-    assert.ok(collectDebuffs(t.save.persistent, B).some((d) => d.id === 'duo:swayTrap' && d.label === '揺れに釘付け'), '欄に出る');
-    // もう一度で 2 段
-    t.c.bound = null;
-    t.c.solo = null;
-    t.c.comboAttack(a, b);
-    assert.equal(t.save.persistent.debuffs.duoMarks.swayTrap, 2);
+    assert.equal(t.c.duoAttrMul(hand2), 1);
   }
 }
 
@@ -85,19 +76,11 @@ function setup() {
       t.c.comboAttack(a, b);
       const xs = [a.tx, b.tx].sort((p, q) => p - q);
       assert.deepEqual([xs[0], xs[1], a.ty, b.ty], [hero.tx - 1, hero.tx + 1, hero.ty, hero.ty], '両耳（左右）に分かれた');
-      assert.equal(t.save.persistent.debuffs.duoMarks.earAche, 1, '両耳疼き');
       done = true;
     }
   }
   assert.ok(done, '口の子の二人組が見つかる');
 }
 
-// 段は最大まで
-{
-  const t = setup();
-  t.save.persistent.debuffs.duoMarks = { earAche: B.duo.maxStage };
-  assert.equal(t.c.duoMarkUp(duoPlayOf('mouth', 'mouth')), B.duo.maxStage);
-  assert.ok(DUO_MARKS.earAche.attrs.includes('mouth'));
-}
 
 console.log('duo plays: ok');

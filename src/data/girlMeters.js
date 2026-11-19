@@ -4,8 +4,6 @@
 //   glyph 右下のアイコンの 1 文字 / label 名前 / color 色 / max 上限（ゲージの割合）/ detail(n, run) 表示 / desc カーソルを合わせたときの説明
 import { B } from './balance.js';
 
-const TV = B.girls.thiefChan.vault;
-
 export const GIRL_METERS = {
   'thiefChan.kamo': {
     glyph: '鴨',
@@ -82,16 +80,54 @@ export const GIRL_METERS = {
       '彼女に攻撃を当てる・断る・離れると、下がる'
     ]
   },
-  'thiefChan.vault': {
-    glyph: '金',
-    label: 'シーフちゃんの金庫',
-    color: '#ff5fa2',
-    max: TV.ptsPerStage * TV.maxStage,
-    detail: (n) => `${Math.min(TV.maxStage, Math.floor(n / TV.ptsPerStage))}段`,
+  'fallenSister.count': {
+    glyph: '審',
+    label: '審判のカウント',
+    color: '#9a7bff',
+    max: 5,
+    invert: true,
+    show: (n, run) => Boolean(run.sisterCounting),
+    detail: (n) => (n <= 0 ? '審判' : `あと ${Math.ceil(n)}`),
     desc: [
-      'シーフちゃんが、胸元に貯めこんだ物（経験値・アイテム・心）',
-      '段が上がるほど、彼女が吸う量が増える',
-      '彼女を倒すと、盗まれたアイテムとお金は戻る（経験値と心は戻らない）'
+      '堕ちたシスターが刻んだ数。彼女の技が当たる・そばで何もしないと減る',
+      '0 になると「審判の踏みしめ」（0 の 1 つ前に、鐘の音で知らせる）',
+      '彼女に攻撃を当てると 1 戻る。5 マス以上離れていると止まる'
+    ]
+  },
+  'fallenDancer.fever': {
+    glyph: '舞',
+    label: '熱狂',
+    color: '#ff5f7e',
+    max: 100,
+    detail: (n) => `${Math.floor(n)}/100`,
+    desc: [
+      '堕ちた踊り子の踊りを見ていると上がる（見える所で踊る・流し目・鈴音・舞台の上）',
+      '40：ときどき見とれてしまう　70：腰振り搾りの舞が来る　100：自分から歩み寄ってしまう',
+      '彼女に攻撃を当てる・彼女が見えない所にいると、下がる'
+    ]
+  },
+  'bustSuccubus.addict': {
+    glyph: '乳',
+    label: 'おっぱい中毒',
+    color: '#ff3355',
+    max: 100,
+    detail: (n) => `${Math.floor(n)}/100`,
+    desc: [
+      'おっぱいサキュバスの胸の技・見せつけで上がる（この冒険のあいだ残る）',
+      '30：叩くと、ときどき胸に触れてしまう　80：わからせぱふぱふが来る　100：叩くと、必ず胸に触れてしまう',
+      '彼女に攻撃を当てる・離れていると、下がる。彼女で果てると「胸に弱い」が深く刻まれる'
+    ]
+  },
+  'plumpGal.thrill': {
+    glyph: '見',
+    label: 'ギャルのときめき',
+    color: '#ff6f9f',
+    max: 100,
+    detail: (n) => `${Math.floor(n)}/100`,
+    desc: [
+      'むちむちギャルが、主人公の果てるところを見るとたまる（誰が果てさせても。全身ホールドの間も）',
+      '40：果てるところを見ると、彼女も吸う（おこぼれ）　70：特等席の観賞が来る　100：全身ホールドが強くなる',
+      '彼女に攻撃を当てる・果てるところを見ないまま時間がたつと、下がる'
     ]
   }
 };

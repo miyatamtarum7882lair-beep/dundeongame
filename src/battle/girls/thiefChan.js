@@ -1,18 +1,20 @@
 // File: src/battle/girls/thiefChan.js
 // シーフちゃん（docs/girls/thiefChan.md）のしくみ。battle/combatGirls.js から、Combat を this にして呼ばれる。
 //   カモ度（0〜100）：主人公が「カモ」なほど、吸う量が増え、背後から捕まると、はじめから身を任せてしまう。100 で下がらなくなる
-//   胸元の金庫：盗んだ物（経験値・アイテム・心）を貯める。段が上がるほど強い。倒すと物は戻る（fence。経験値と心は戻らない）
 //   背面ホールド：ぎゅっ → だせだせ♡ → 出させる（脱力 = bound.surrenderRate で進む）
-//   動き方：目覚め（いちばん伸びた枝の段）で変わる。0〜1 盗んだら離れる／2 物陰で待つ／4 背後へ回り込む／6 透明化
+//   動き方：目覚め（いちばん伸びたゾーン）で変わる。0〜1 盗んだら離れる／2 物陰で待つ／4 背後へ回り込む
+//   スキルウェブ（data/girlWebs.js）：
+//     カモの道（固有）kamoFast・kamoSticky・earlyLock・kamoSqueeze
+//     ブリッジ「隙うかがい」（ai）：攻撃した直後・背を向けた瞬間に背後へ回る。予告が出たら一歩引く
+//     ブリッジ「ないしょの透明化」（cloak）：離れているあいだは姿もオーラも消える。1 マスまで近づくと現れる（背後なら抱きつく）。離れると、また消える
 //   数値は balance.js の girls.thiefChan、台詞は data/dialogue/thiefChan.js の sys
 import { chebyshev } from '../../dungeon/gridMath.js';
 import { THIEF_DIALOGUE } from '../../data/dialogue/thiefChan.js';
-import { treeFlag, awakenLevel, treeComplete } from '../skillTree.js';
+import { treeFlag, awakenLevel } from '../skillTree.js';
 
 const ID = 'thiefChan';
 const K_KAMO = 'thiefChan.kamo';
 const K_LOCK = 'thiefChan.kamoLock';
-const K_VAULT = 'thiefChan.vault';
 const SYS = THIEF_DIALOGUE.sys;
 const GOLD = '#ffd36b';
 const pick = (a) => (Array.isArray(a) ? a[Math.floor(Math.random() * a.length)] : a);
@@ -30,11 +32,19 @@ function kamoK(c) {
   return Math.min(1, kamoOf(c) / cfg(c).kamo.max);
 }
 
-/** カモ度を動かす。100 になったら、もう下がらない */
+/** カモ確定になるカモ度（いいカモ発見で早まる） */
+function lockAt(c) {
+  const K = cfg(c).kamo;
+  return flag(c, 'earlyLock') ? K.earlyLockAt : K.max;
+}
+
+/** カモ度を動かす。確定したら、もう下がらない。カモの目利きで上がりやすく、カモは逃がさないで下がりにくい */
 function addKamo(c, n, e = null) {
   const K = cfg(c).kamo;
   if (!n) return;
   if (n < 0 && c.meter(K_LOCK)) return;
+  if (n > 0 && flag(c, 'kamoFast')) n *= K.fastMul;
+  if (n < 0 && flag(c, 'kamoSticky')) n *= K.stickyMul;
   const before = kamoOf(c);
   const after = Math.max(0, Math.min(K.max, before + n));
   if (after === before) return;
@@ -44,7 +54,7 @@ function addKamo(c, n, e = null) {
     const hb = c.body(hero);
     c.fx({ type: 'callout', x: hb.x + 46, y: c.head(hero).y - 18, text: n > 0 ? `カモ度 +${Math.round(n)}` : `カモ度 ${Math.round(n)}`, color: n > 0 ? GOLD : '#9fe3ff', size: 14, life: 1.0, rise: 12 });
   }
-  if (after >= K.max && !c.meter(K_LOCK)) {
+  if (after >= lockAt(c) && !c.meter(K_LOCK)) {
     c.setMeter(K_LOCK, 1);
     const hb = hero ? c.body(hero) : null;
     if (hb) {
@@ -59,32 +69,18 @@ function addKamo(c, n, e = null) {
   }
 }
 
-// ---- 胸元の金庫 ----
-function vaultStage(c) {
-  const V = cfg(c).vault;
-  return Math.min(V.maxStage, Math.floor(c.meter(K_VAULT) / V.ptsPerStage));
+/** 吸う量の倍率：カモ度（カモの搾り方で、さらに） */
+function kamoDrainMul(c) {
+  const K = cfg(c).kamo;
+  return (1 + kamoK(c) * K.drainMax) * (flag(c, 'kamoSqueeze') ? 1 + kamoK(c) * K.squeezeMax : 1);
 }
 
-function vaultMul(c) {
-  const V = cfg(c).vault;
-  return 1 + vaultStage(c) * V.drainPerStage * (flag(c, 'greedy') ? V.greedyMul : 1);
-}
-
-/** 金庫にしまう（点）。しまう仕草：胸元にハートがポンッ */
-function stash(c, e, pts, { line = false } = {}) {
-  if (!(pts > 0)) return;
-  const before = vaultStage(c);
-  c.setMeter(K_VAULT, c.meter(K_VAULT) + pts * (flag(c, 'vaultPlus') ? 2 : 1));
-  const after = vaultStage(c);
+/** 盗んだ：胸元にしまう仕草（光るだけ。しくみは無い） */
+function pocket(c, e, { line = false } = {}) {
   if (!c.exp.units.includes(e)) return;
   const b = c.body(e);
-  const y = c.head(e).y + 30;
-  c.fx({ type: 'burst', x: b.x, y, shapes: ['heart', 'star'], colors: [GOLD, '#ff5fa2', '#ffffff'], count: 6 + 2 * after, speed: [30, 90], size: [3, 7], life: 0.6, gravity: -40, glow: true });
-  if (after > before) {
-    c.fx({ type: 'callout', x: b.x, y: c.head(e).y - 40, text: `胸元の金庫 ${after}段`, color: GOLD, size: 16, life: 1.4, rise: 10 });
-    c.emit('se', { id: 'coinTribute', tx: e.tx, ty: e.ty, gain: 0.6 });
-  }
-  if (line) c.later(0.5, () => { if (c.exp.units.includes(e)) c.speak(e, pick(SYS.stash)); });
+  c.fx({ type: 'burst', x: b.x, y: c.head(e).y + 30, shapes: ['heart', 'star'], colors: [GOLD, '#ff5fa2', '#ffffff'], count: 8, speed: [30, 90], size: [3, 7], life: 0.6, gravity: -40, glow: true });
+  if (line) c.later(0.5, () => { if (c.exp.units.includes(e)) c.speak(e, pick(SYS.steal)); });
 }
 
 // ---- 背面ホールドの 3 段 ----
@@ -112,7 +108,7 @@ function behindHero(c, e) {
   return (e.tx - hero.tx) * d.dx + (e.ty - hero.ty) * d.dy < 0;
 }
 
-// ---- 透明化（完全体） ----
+// ---- 透明化（ブリッジ「ないしょの透明化」）。姿も、まわりのオーラも消える ----
 function cloak(c, e) {
   if (e.cloaked) return;
   e.cloaked = true;
@@ -121,22 +117,46 @@ function cloak(c, e) {
     const b = c.body(e);
     c.fx({ type: 'burst', x: b.x, y: b.y - 30, shapes: ['dot', 'heartLine'], colors: ['#ffffff', c.theme(e).glow], count: 14, speed: [30, 90], size: [3, 6], life: 0.7 });
     c.speak(e, SYS.cloakIn);
+    if (hero) {
+      const hb = c.body(hero);
+      c.fx({ type: 'callout', delay: 0.3, x: hb.x, y: c.head(hero).y - 96, text: '……足音が、消えた', color: '#d9c2ff', size: 18, life: 1.8 });
+    }
+    c.emit('log', 'girlNote', { text: 'シーフちゃんの姿が消えた……（1 マスまで近づくと、姿を現す）' });
+    c.emit('se', { id: 'warning', gain: 0.5 });
   }
-  if (hero) {
-    const hb = c.body(hero);
-    c.fx({ type: 'callout', delay: 0.3, x: hb.x, y: c.head(hero).y - 96, text: '……足音が、消えた', color: '#d9c2ff', size: 18, life: 1.8 });
-  }
-  c.emit('log', 'girlNote', { text: 'シーフちゃんの姿が消えた……（攻撃が当たれば、姿を現す）' });
-  c.emit('se', { id: 'warning', gain: 0.5 });
 }
 
 function uncloak(c, e, { broken = false } = {}) {
   if (!e.cloaked) return;
   e.cloaked = false;
-  e.recloakAt = c.exp.turnCount + cfg(c).cloak.recloakTurns;
   const b = c.body(e);
   c.fx({ type: 'burst', x: b.x, y: b.y - 30, shapes: ['heart', 'star', 'dot'], colors: [c.theme(e).main, GOLD, '#ffffff'], count: 18, speed: [60, 180], size: [4, 8], life: 0.7, glow: true });
   if (broken) c.speak(e, SYS.cloakBroken);
+}
+
+/** 主人公の攻撃の予告・攻撃の届くマスにいるか（隙うかがい：いたら一歩引く） */
+function inHeroThreat(c, e) {
+  const hero = c.exp.hero;
+  const d = chebyshev(e.tx, e.ty, hero.tx, hero.ty);
+  const dir = hero.dir ?? { dx: 0, dy: 1 };
+  return d <= 1 && (e.tx - hero.tx) === dir.dx && (e.ty - hero.ty) === dir.dy;   // 主人公の正面（次に殴られるマス）
+}
+
+/** 拘束中のスリ：ほかの子が主人公を拘束していると、隣へ寄って持ち物やお金を抜き取る（every ターンに 1 回） */
+function boundSteal(c, e) {
+  const T = c.B.tactics.thiefSteal;
+  const hero = c.exp.hero;
+  if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) {
+    c.exp.stepTowardUnit?.(e, hero);
+    return true;
+  }
+  const turn = c.exp.turnCount;
+  if ((e.boundStealTurn ?? -99) + T.every > turn) return true;   // 隙をうかがう
+  e.boundStealTurn = turn;
+  c.eco.steal(e, 'thiefPick');
+  pocket(c, e, { line: true });
+  c.emit('log', 'girlNote', { text: 'シーフちゃんが、動けないすきに懐を探っている……' });
+  return true;
 }
 
 export const thiefKit = {
@@ -145,9 +165,8 @@ export const thiefKit = {
   // ---- 吸う量 ----
   /** 技で吸う量の倍率（useSkill から） */
   drainMul(e, skillId) {
-    let m = (1 + kamoK(this) * cfg(this).kamo.drainMax) * vaultMul(this);
+    let m = kamoDrainMul(this);
     if (skillId === 'thiefPeek' && flag(this, 'peek')) m *= cfg(this).peekStrong;
-    if (skillId === 'thiefUltVault') m *= 1 + vaultStage(this) * cfg(this).vault.openPerStage;
     return m;
   },
 
@@ -155,7 +174,7 @@ export const thiefKit = {
   bindMul(e, b, bound) {
     const H = cfg(this).hold;
     const phase = phaseOf(this, bound);
-    let m = H.mul[phase - 1] * (1 + kamoK(this) * cfg(this).kamo.drainMax) * vaultMul(this);
+    let m = H.mul[phase - 1] * kamoDrainMul(this);
     if (phase >= 2) {
       b.thiefBeat = ((b.thiefBeat ?? 0) + 1) % 2;
       if (b.thiefBeat === 0) m *= H.rhythmMul;   // だせ・だせ・♡ の「♡」
@@ -168,30 +187,24 @@ export const thiefKit = {
   // ---- 技が当たった ----
   skillHit(e, pl) {
     const K = cfg(this).kamo;
-    const { skillId, flags } = pl;
+    const { skillId } = pl;
     const run = this.save.currentRun;
     addKamo(this, K.gain.hit, e);
-    if (skillId === 'thiefPeek' || skillId === 'thiefKiss' || skillId === 'thiefUltHeart') addKamo(this, K.gain.gaze, e);   // 見とれた
+    if (skillId === 'thiefPeek' || skillId === 'thiefKiss' || skillId === 'thiefUltHeart' || skillId === 'thiefSig') addKamo(this, K.gain.gaze, e);   // 見とれた
     // 同じ手に、続けて引っかかった
     const last = run.thiefLastHit;
     if (last && last.skillId === skillId && this.exp.turnCount - last.turn <= 4) addKamo(this, K.gain.repeat, e);
     run.thiefLastHit = { skillId, turn: this.exp.turnCount };
-    // 胸元の金庫：吸った分・盗んだ物・心
-    const stolen = skillId === 'thiefPick' || skillId === 'thiefShadow';
+    const stolen = skillId === 'thiefPick' || skillId === 'thiefShadow' || skillId === 'thiefSig';
     const heart = skillId === 'thiefKiss' || skillId === 'thiefUltHeart';
-    stash(this, e, (pl.total?.exp > 0 || pl.total?.mp > 0 ? 1 : 0) + (stolen ? 1 : 0) + (heart ? 1 : 0), { line: stolen && Math.random() < 0.5 });
-    if (skillId === 'thiefUltVault') this.setMeter(K_VAULT, 0);   // 大開放：金庫は空っぽ
+    if (stolen || heart) pocket(this, e, { line: stolen && Math.random() < 0.5 });
     // 心泥棒の道
     if (heart && flag(this, 'kissSteal')) this.handleEvents(this.conditions.addStatus('inattentive', cfg(this).kissSteal.turns), e, skillId);
     if (heart && flag(this, 'like') && Math.random() < cfg(this).likeSteal.charmChance) this.handleEvents(this.conditions.addStatus('charmed', 1), e, skillId);
     // 背中の道：回り込んだら、次は抱きつく
     if (skillId === 'thiefShadow') e.comboNext = 'thiefBackHold';
-    if (stolen) {
-      if (flag(this, 'split') && !flags?.gentle) this.eco.steal(e, skillId);   // 山分けの帳簿：もう一回
-      if (flag(this, 'greedy')) e.greedyUntil = this.exp.turnCount + cfg(this).vault.greedyOpenTurns;   // 欲張って、隙ができる
-      // 目覚め 0〜1：盗んだら、すぐ離れる
-      if (awaken(this) <= 1) e.thiefFleeUntil = this.exp.turnCount + cfg(this).flee.turns;
-    }
+    // 目覚め 0〜1：盗んだら、すぐ離れる
+    if (stolen && awaken(this) <= 1) e.thiefFleeUntil = this.exp.turnCount + cfg(this).flee.turns;
   },
 
   /** 誘い（ちらり見せ）の答え */
@@ -208,11 +221,9 @@ export const thiefKit = {
     if (!bound || bound.binders[0]?.unit !== e) return;
     const C = cfg(this);
     let add = kamoK(this) * C.kamo.surrenderMax * 0.5;   // カモほど、はじめから身を任せている
-    if (e.thiefSigPending) add += C.hold.sigStartSurrender;
     if (e.cloakAmbush) add += C.cloak.ambushSurrender;
     bound.surrenderRate = Math.min(1, bound.surrenderRate + add);
     if (skillId === 'thiefUltHold') bound.surrenderRate = Math.max(bound.surrenderRate, C.hold.phase3);
-    e.thiefSigPending = false;
     e.cloakAmbush = false;
     bound.thiefPhase = phaseOf(this, bound);
     this.refreshBoundRequirement();
@@ -250,7 +261,7 @@ export const thiefKit = {
       if (b.thiefTributeSec >= C.hold.tributeEverySec) {
         b.thiefTributeSec = 0;
         this.eco.steal(e, 'thiefTribute');
-        stash(this, e, 1);
+        pocket(this, e);
         if (!b.thiefTributeSaid) {
           b.thiefTributeSaid = true;
           this.speak(e, SYS.tribute);
@@ -271,21 +282,11 @@ export const thiefKit = {
       e.clingUntil = this.exp.turnCount + C.cling.turns;
       if (reason === 'escape') this.later(1.0, () => { if (this.exp.units.includes(e)) this.speak(e, SYS.cling); });
     }
-    if (treeComplete(this.p, ID)) e.recloakAt = this.exp.turnCount + C.cloak.recloakTurns;
   },
 
   // ---- 叩かれた・倒れた ----
   damaged(e) {
     if (e.cloaked) uncloak(this, e, { broken: true });
-  },
-
-  /** 自分が叩かれるとき（heroAttack から）：欲張っている直後は、受けるダメージが増える */
-  defendSelf(e) {
-    if ((e.greedyUntil ?? -1) >= this.exp.turnCount) {
-      this.speak(e, SYS.greedy);
-      return { mul: cfg(this).vault.greedyHitMul };
-    }
-    return null;
   },
 
   /** ほかの子が叩かれるとき：私だけ見て（彼女が見えていると、ほかの子への攻撃が空振りしやすい） */
@@ -298,17 +299,7 @@ export const thiefKit = {
   },
 
   killed(e) {
-    const C = cfg(this);
-    addKamo(this, -C.kamo.lose.kill, e);
-    const n = this.meter(K_VAULT);
-    const rest = this.exp.units.filter((u) => u !== e && u.speciesId === ID && u.hp > 0).length;
-    if (n > 0) {
-      this.setMeter(K_VAULT, rest ? n * rest / (rest + 1) : 0);   // 倒した子の分だけ、金庫が減る
-      // 経験値と心は、その場で弾けて消える（物は fence が返す）
-      const b = this.body(e);
-      this.fx({ type: 'burst', x: b.x, y: this.head(e).y + 30, shapes: ['heart', 'star', 'dot'], colors: [GOLD, '#c08bff', '#ff5fa2'], count: 30, speed: [80, 240], size: [4, 9], life: 1.1, glow: true });
-      this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 50, text: '金庫の中身が、弾けて消えた……', color: '#d9c2ff', size: 16, life: 1.8 });
-    }
+    addKamo(this, -cfg(this).kamo.lose.kill, e);
     this.speak(e, SYS.killed);
   },
 
@@ -328,14 +319,11 @@ export const thiefKit = {
         addKamo(this, -C.kamo.lose.face, e);
       }
       e.thiefWasBehind = behind && d <= 2;
-      // 利子
-      if (flag(this, 'interest') && turn % C.vault.interestEvery === 0 && this.meter(K_VAULT) > 0) stash(this, e, 1);
-      // 完全体：透明化
-      if (treeComplete(this.p, ID) && !e.cloaked && !this.bound && turn >= (e.recloakAt ?? 0)) cloak(this, e);
-      else if (e.cloaked && d <= 4) {
-        // 透明のあいだも、予兆は出す（空気のゆらぎ）
-        const b = this.body(e);
-        this.fx({ type: 'burst', x: b.x, y: b.y - 20, shapes: ['dot'], colors: ['#ffffff', '#d9c2ff'], count: 4, speed: [10, 30], size: [2, 4], life: 0.8, gravity: -20 });
+      // ないしょの透明化：離れると消える。1 マスまで近づくと現れる
+      if (flag(this, 'cloak')) {
+        const inBind = this.bound?.binders?.some((b) => b.unit === e);
+        if (!e.cloaked && !inBind && d >= C.cloak.hideDist) cloak(this, e);
+        else if (e.cloaked && d <= C.cloak.revealDist) uncloak(this, e);
       }
     }
   },
@@ -344,23 +332,38 @@ export const thiefKit = {
   act(e) {
     const C = cfg(this);
     const hero = this.exp.hero;
+    if (hero && this.bound && !this.bound.binders.some((b) => b.unit === e)) return boundSteal(this, e);   // ほかの子が拘束している：スリに回る
     if (!hero || this.bound) return false;
     const d = chebyshev(e.tx, e.ty, hero.tx, hero.ty);
     const turn = this.exp.turnCount;
-    // 完全体：透明のまま、背後へ回り込み、現れて抱きつく
+    // 透明のあいだ：背後へ回り込み、1 マスまで来たら現れる（背後なら、そのまま抱きつく）
     if (e.cloaked) {
-      if (d <= 1 && behindHero(this, e)) {
-        uncloak(this, e);
-        e.cloakAmbush = true;
-        this.speak(e, SYS.cloakAmbush);
-        this.startBound(e, 'thiefBackHold');
-        return true;
-      }
       const dir = hero.dir ?? { dx: 0, dy: 1 };
       const goal = { tx: hero.tx - dir.dx, ty: hero.ty - dir.dy };
-      if (d <= 2 && this.blinkBehind(e)) return true;
+      if (d <= 2 && this.blinkBehind(e)) {
+        if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= C.cloak.revealDist) {
+          uncloak(this, e);
+          e.cloakAmbush = true;
+          this.speak(e, SYS.cloakAmbush);
+          this.startBound(e, 'thiefBackHold');
+        }
+        return true;
+      }
       this.exp.stepTowardUnit?.(e, goal);
       return true;
+    }
+    // 隙うかがい：主人公の正面（次に殴られるマス）にいたら一歩引く。背を向けた・攻撃した直後なら、背後へ回る
+    if (flag(this, 'ai')) {
+      const lastAttack = this.save.currentRun.lastHeroAttackTurn ?? -99;
+      if (d <= 2 && !behindHero(this, e) && turn - lastAttack <= 1 && turn - (e.thiefAiBlinkTurn ?? -99) >= C.ai.blinkEvery && this.blinkBehind(e)) {
+        e.thiefAiBlinkTurn = turn;
+        this.speak(e, pick(['すきあり♡', 'うしろ、がら空きだよ？']));
+        return true;
+      }
+      if (inHeroThreat(this, e) && Math.random() < C.ai.stepBackChance) {
+        this.exp.fleeStep?.(e, [hero]);
+        return true;
+      }
     }
     // 目覚め 0〜1：盗んだら、すぐ離れる
     if ((e.thiefFleeUntil ?? -1) > turn && awaken(this) <= 1) {
@@ -386,21 +389,11 @@ export const thiefKit = {
       if (a.category === 'bind') {
         a.weight *= 1 + kamoK(this);                                   // カモからは、搾り取りたい
         if ((e.clingUntil ?? -1) >= turn) a.weight *= C.cling.bindMul;  // ずっとおんぶ
+        if (flag(this, 'ai') && behindHero(this, e)) a.weight *= C.ai.backBindMul;   // 隙うかがい：背後からなら、すかさず抱きつく
       }
       if (a.category === 'move' && lv === C.lurk.awaken && dist > 1) a.weight *= 0.3;   // 目覚め 2：物陰で待つ
-      if (['thiefUltHold', 'thiefUltHeart', 'thiefUltVault'].includes(a.skillId)) a.weight *= 1.6;
-      if (a.skillId === 'thiefUltVault' && vaultStage(this) < 2) a.weight *= 0.2;   // 貯まってから開ける
+      if (['thiefUltHold', 'thiefUltHeart'].includes(a.skillId)) a.weight *= 1.6;
     }
-  },
-
-  /** 看板の攻め「うしろから抱きつき」に当たった：背後へ回って、2 段目から */
-  strikeHit(e) {
-    if (this.bound || this.defeated) return;
-    if (chebyshev(e.tx, e.ty, this.exp.hero.tx, this.exp.hero.ty) > 1 || !behindHero(this, e)) this.blinkBehind(e);
-    if (chebyshev(e.tx, e.ty, this.exp.hero.tx, this.exp.hero.ty) > 1) return;
-    e.thiefSigPending = true;
-    this.speak(e, 'みーつけた。動いちゃだめだよ？');
-    this.startBound(e, 'thiefBackHold');
   },
 
   /** 台詞：カモ度が高いと「カモくん」 */

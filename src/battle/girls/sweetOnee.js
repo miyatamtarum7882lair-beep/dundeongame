@@ -16,6 +16,7 @@ const DRAINS = ['sweetDrain', 'sweetUltHug'];
 const cfg = (c) => c.B.girls.sweetOnee;
 const flag = (c, id) => treeFlag(c.p, ID, `sweet.${id}`, c.B);
 const reliefOf = (c) => c.meter(K_RELIEF);
+const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 const reliefK = (c) => Math.min(1, reliefOf(c) / cfg(c).relief.max);
 export const exploitAt = (c) => (flag(c, 'early') ? cfg(c).relief.exploitAtEarly : cfg(c).relief.exploitAt);
 
@@ -134,7 +135,32 @@ export const sweetKit = {
     }
     if (this.bound) return;
     if (near.dist <= R.nearDist && near.unit.sweetActedTurn !== turn) addRelief(this, R.idlePerTurn, near.unit);   // そばで、何もしなかった
+    // 安心 60 から：そばでじっとしていると、力が抜けていく（魔力漏出）
+    const N = this.B.tactics.sweetNap;
+    if (reliefOf(this) >= N.at && near.dist <= N.dist && !this.conditions.has('manaLeak')) {
+      this.handleEvents(this.conditions.addStatus('manaLeak', N.turns), near.unit, null);
+      sayLater(this, near.unit, 0.3, 'ほら、力を抜いて……ぜんぶ、お姉さんに預けて');
+    }
     else if (near.dist >= R.awayDist) addRelief(this, -R.awayDown);
+  },
+
+  /** 見守り（ウェブのブリッジ）：安心が低いうちは近づかずに見守る（間を取る）。付け込める安心になったら、一気に詰める */
+  act(e) {
+    if (!flag(this, 'ai') || this.bound) return false;
+    const hero = this.exp.hero;
+    const d = cheb(e, hero);
+    const A = cfg(this).ai;
+    if (reliefOf(this) < exploitAt(this)) {
+      if (d <= A.watchDist - 1) return Boolean(this.exp.fleeStep?.(e, [hero]));
+      if (d <= A.watchDist + 1) return true;   // 見守る（その場で待つ）
+      return false;
+    }
+    if (d >= 2) {
+      this.exp.stepTowardUnit?.(e, hero);
+      if (cheb(e, hero) >= 2) this.exp.stepTowardUnit?.(e, hero);
+      return true;
+    }
+    return false;
   },
 
   weights(e, actions, dist) {

@@ -124,6 +124,17 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
       g.globalAlpha = ready ? 0.9 : 0.4;
       heartPath(g, c.x, c.y + 2, 14 + (ready ? 2 * Math.sin(time * 3) : 0));
       g.fill();
+    } else if (t.kind === 'mist') {
+      // 桃色のもや：ふわふわ揺れる桃色の雲（消えかけは薄く）
+      const fade = Math.min(1, Math.max(0.35, t.turns / 3));
+      for (let k = 0; k < 3; k++) {
+        const wob = Math.sin(time * 1.6 + t.x * 1.3 + t.y * 0.7 + k * 2.1);
+        g.globalAlpha = (0.16 + 0.06 * wob) * fade;
+        g.fillStyle = k === 1 ? '#ffd6e6' : t.color;
+        g.beginPath();
+        g.arc(c.x + (k - 1) * T * 0.22 + wob * 4, c.y + Math.cos(time + k) * 4, T * (0.34 + 0.06 * k), 0, Math.PI * 2);
+        g.fill();
+      }
     } else if (t.kind === 'stage') {
       // 舞台：赤いじゅうたんと金の縁
       g.globalAlpha = 0.24 + 0.06 * Math.sin(time * 2 + t.x);

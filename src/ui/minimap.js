@@ -1,5 +1,6 @@
 // File: src/ui/minimap.js
 // ミニマップ（高解像度層）。見たことのある場所だけを描く。
+// 敵は、見えている敵と、勇者のスキルウェブ「索敵」の範囲の敵だけ（balance.explore.searchRadius）。
 import { TILE } from '../dungeon/generate.js';
 
 // 高解像度層（gHires）に描く
@@ -55,10 +56,13 @@ export function drawMinimap(g, exp, B) {
     }
   }
 
-  // 敵は、見えていなくても位置が分かる（甘い気配）。見えていない敵は、脈打つハートの光で
+  // 敵：見えている敵と、勇者のスキルウェブ「索敵」の範囲の敵だけ映る（範囲の外は、映らない）。見えていない敵は、脈打つハートの光で
   const t = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
+  const sense = B.explore.searchRadius?.[Math.min(3, exp.save?.persistent?.baseUpgrades?.searchSense ?? 0)] ?? Infinity;
+  const hero = exp.hero;
   for (const u of exp.units) {
-    if (u.kind !== 'enemy' || u.hiding) continue;   // 隠れんぼのエリートは映らない
+    if (u.kind !== 'enemy' || u.hiding || u.cloaked) continue;   // 隠れんぼのエリート・透明化しているシーフちゃんは映らない
+    if (!map.isVisible(u.tx, u.ty) && !(hero && Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty)) <= sense)) continue;
     const cx = x0 + u.tx * s + s / 2;
     const cy = y0 + u.ty * s + s / 2;
     const seen = map.isVisible(u.tx, u.ty);

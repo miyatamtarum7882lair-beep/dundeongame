@@ -1,8 +1,8 @@
 // File: src/ui/girlCodexView.js
 // 拠点の立ち姿から開く、その子の図鑑ページ（チャームポイントを設定したあと）。
 //   左：一枚絵と、設定したチャームポイントの印・性格
-//   右：戦いの記録（負けた回数・負けた階）・スキルツリー（目覚め・伸ばしたがっている枝・段）・技
-//   上の帯：「チャームポイントを設定し直す」「閉じる（Esc）」
+//   右：戦いの記録（負けた回数・負けた階）・スキルウェブ（大きく。ノードを選ぶと効果）・技
+//   上の帯：「全体図」「チャームポイントを設定し直す」「閉じる（Esc）」
 import { el, card, rowGrid } from './uiKit.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { themeOf } from '../data/enemyThemes.js';
@@ -11,12 +11,14 @@ import { getCharmPoints } from '../data/charmPoint.js';
 import { ENEMY_PROFILES } from '../data/enemyProfiles.js';
 import { STAGES_BY_ID } from '../data/stages.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
-import { SKILL_TREES, BRANCHES, branchLabel } from '../data/skillTrees.js';
+import { SKILL_TREES, ZONES, ZONE_SIZE, branchLabel } from '../data/skillTrees.js';
 import { CONDITIONS } from '../data/conditioning.js';
 import { CLIMAX_KINDS } from '../data/climaxKinds.js';
-import { treeView, awakenLevel, wantBranch } from '../battle/skillTree.js';
+import { treeView, wantBranch, webOpenCount, WEB_NODE_TOTAL } from '../battle/skillTree.js';
 import { getMarkScore, markTier, MARK_TIER_NAMES } from '../battle/learning.js';
-import { buildTreeCard } from './treeCard.js';
+import { buildWebCard } from './webCard.js';
+import { LINEAGES, lineageOf } from '../data/lineages.js';
+import { weakTo } from '../battle/weakness.js';
 
 const PINK = '#ff7ab8';
 
@@ -28,7 +30,7 @@ export function hasCharmSetup(persistent, id) {
 /**
  * @param {{ save, B, id, loadPortrait: (id) => Promise<HTMLImageElement|null>, onRecharm: () => void, onClose: () => void }} o
  */
-export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose }) {
+export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, onMap = null }) {
   const p = save.persistent;
   const def = ENEMIES_BY_ID[id];
   const th = themeOf(id);
@@ -44,6 +46,9 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose })
   top.append(el('div', def?.name ?? id, { fontSize: '24px', fontWeight: 'bold', color: th.main }));
   top.append(el('div', `チャームポイント：${charmAttrsOf(id).map((a) => ATTRS[a]?.label ?? a).join('・')}`, { color: th.glow }));
   top.append(el('div', '', { flex: '1' }));
+  const lin = lineageOf(id);
+  if (lin) top.append(el('div', `系統：${LINEAGES[lin].name}`, { color: LINEAGES[lin].color, fontSize: '13px' }));
+  if (onMap) top.append(pill('全体図', '#8a6bb0', () => { close(); onMap(); }));
   const recharm = pill('チャームポイントを設定し直す', th.main, () => { close(); onRecharm(); });
   const closeBtn = pill('閉じる（Esc）', '#6b5a75', () => { close(); onClose(); });
   top.append(recharm, closeBtn);
@@ -105,8 +110,8 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose })
   row('あなたから吸った経験値', drained ? drained.toLocaleString() : 'まだ吸われていない', drained ? '#d7b5ff' : '#fff0f7');
   const score = getMarkScore(p, id);
   row('カモだと思われている度合い', `${score}（${MARK_TIER_NAMES[markTier(score, B)] ?? ''}）`, th.main);
-  const lose = p.debuffs?.loseHabit?.byRace?.[id] ?? 0;
-  row('負け癖', lose ? `${lose} 段` : 'なし', lose ? PINK : '#fff0f7');
+  const wk = weakTo(p, id);
+  row('この子への弱さ', wk > 1.0001 ? `吸われる量 ×${wk.toFixed(2)}` : 'なし', wk > 1.0001 ? PINK : '#fff0f7');
   const condId = Object.keys(CONDITIONS).find((c) => CONDITIONS[c].source === id);
   if (condId) {
     const stage = p.conditioning?.[condId]?.stage ?? 0;
@@ -114,50 +119,35 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose })
   }
   right.append(rec);
 
-  // スキルツリー
+  // スキルウェブ
   const tv = treeView(p, id, B);
   if (tv) {
-    const lv = awakenLevel(p, id, B);
     const want = wantBranch(p, id, B);
-    const sum = card(tv.complete ? '目覚めと伸び具合（完全体）' : '目覚めと伸び具合');
-    const meter = el('div', '', { display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px', flexWrap: 'wrap' });
-    meter.append(el('div', `目覚め ${lv} / 6`, { fontSize: '18px', fontWeight: 'bold', color: lv >= 6 ? '#ffd36b' : th.main }));
-    const hearts = el('div', '', { display: 'flex', gap: '3px' });
-    for (let i = 1; i <= 6; i++) hearts.append(el('span', i <= lv ? '♥' : '♡', { color: i === 6 ? '#ffd36b' : th.main, fontSize: '18px' }));
-    meter.append(hearts);
-    if (want) meter.append(el('div', `いま伸ばしたがっている枝：${branchLabel(id, want)}`, { color: BRANCHES[want].color, fontSize: '13px' }));
-    sum.append(meter);
-    const branches = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px', marginBottom: '6px' });
-    for (const b of tv.branches) {
-      const br = BRANCHES[b.id];
-      const next = b.nodes[b.stage];
-      const box = el('div', '', { padding: '8px', borderRadius: '10px', background: `${br.color}18`, border: `1px solid ${br.color}66` });
-      box.append(el('div', `${b.label ?? br.label}`, { fontWeight: 'bold', color: br.color }));
-      box.append(el('div', `${b.stage} / ${b.nodes.length} 段`, { fontSize: '20px', fontWeight: 'bold' }));
-      box.append(el('div', next ? `次：「${next.name}」まで ${Math.max(0, Math.ceil((b.next - b.pts) * 10) / 10)} 点` : '最後の段まで伸びた', { fontSize: '12px', color: '#d9c4e0' }));
-      branches.append(box);
-    }
-    sum.append(branches);
-    // 何をされると、どの枝が伸びるか（この子の得意な絶頂）
-    const tree = SKILL_TREES[id];
-    if (tree?.favorite?.length) sum.append(el('div', `得意な絶頂：${tree.favorite.map((k) => CLIMAX_KINDS[k]?.label ?? k).join('・')}（その果て方をすると、よく伸びる）`, { fontSize: '12px', color: '#ffb9dc' }));
+    const open = webOpenCount(p, id, B);
+    const sum = el('div', '', { display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', margin: '0 0 -4px' });
+    sum.append(el('div', `開いたノード ${open} / ${WEB_NODE_TOTAL}`, { fontSize: '18px', fontWeight: 'bold', color: tv.complete ? '#ffd36b' : th.main }));
+    if (want) sum.append(el('div', `いま伸ばしたがっているゾーン：${ZONES[want].label}（${branchLabel(id, want)}）`, { color: ZONES[want].color, fontSize: '13px' }));
     right.append(sum);
-    right.append(buildTreeCard(tv));
+    right.append(buildWebCard(tv, { save, B, id }));
   }
 
   // 技
   const sk = card('技');
   const learned = new Set();
-  if (tv) for (const b of tv.branches) for (const n of b.nodes) if (n.got) for (const e of n.effects ?? []) if (e.kind === 'skill') learned.add(e.id);
+  if (tv) {
+    for (const b of tv.branches) for (const n of b.nodes) if (n.got) for (const e of n.effects ?? []) if (e.kind === 'skill') learned.add(e.id);
+    for (const br of tv.bridges) if (br.open) for (const e of br.node?.effects ?? []) if (e.kind === 'skill') learned.add(e.id);
+    if (tv.complete) for (const e of tv.completeNode?.effects ?? []) if (e.kind === 'skill') learned.add(e.id);
+  }
   const treeSkillIds = SKILL_TREES[id] ? ['charm', 'cruel', 'tease'].flatMap((b) => SKILL_TREES[id][b]).flatMap((n) => n.effects ?? []).filter((e) => e.kind === 'skill').map((e) => e.id) : [];
   const listS = el('div', '', { display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: '4px 12px', fontSize: '13px' });
-  const kinds = [[def?.normalSkill, '通常'], ...(def?.bindSkills ?? []).map((s) => [s, '拘束']), ...(def?.skills ?? []).map((s) => [s, '必殺技']), ...treeSkillIds.map((s) => [s, 'ツリー'])].filter(([s]) => s);
+  const kinds = [[def?.normalSkill, '通常'], ...(def?.bindSkills ?? []).map((s) => [s, '拘束']), ...(def?.skills ?? []).map((s) => [s, '必殺技']), ...treeSkillIds.map((s) => [s, 'ウェブ'])].filter(([s]) => s);
   for (const [sid, kind] of kinds) {
     const lost = entry.defeatsBySkill?.[sid] ?? 0;
-    const locked = kind === 'ツリー' && !learned.has(sid);
+    const locked = kind === 'ウェブ' && !learned.has(sid);
     listS.append(el('span', kind, { color: '#bba' }));
     listS.append(el('span', DEFEAT_SKILLS[sid]?.name ?? sid, { fontWeight: 'bold', color: locked ? '#8a7a92' : '#fff' }));
-    listS.append(el('span', [locked ? 'まだ覚えていない' : kind === 'ツリー' ? '覚えた' : '', lost ? `この技で ${lost} 回負けた` : ''].filter(Boolean).join('・'), { color: lost ? PINK : '#cbbbd0', fontSize: '12px' }));
+    listS.append(el('span', [locked ? 'まだ覚えていない' : kind === 'ウェブ' ? '覚えた' : '', lost ? `この技で ${lost} 回負けた` : ''].filter(Boolean).join('・'), { color: lost ? PINK : '#cbbbd0', fontSize: '12px' }));
   }
   sk.append(listS);
   right.append(sk);

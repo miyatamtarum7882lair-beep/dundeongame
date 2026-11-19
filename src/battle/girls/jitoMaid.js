@@ -20,15 +20,20 @@ const OWN = ['foot', 'bust'];
 const cfg = (c) => c.B.girls.jitoMaid;
 const flag = (c, id) => treeFlag(c.p, ID, `maid.${id}`, c.B);
 const watchOf = (c) => c.meter(K_WATCH);
+const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
+/** 主人公の正面（次に殴られるマス）にいるか */
+const inFront = (c, e) => {
+  const h = c.exp.hero;
+  const d = h.dir ?? { dx: 0, dy: 1 };
+  return e.tx - h.tx === d.dx && e.ty - h.ty === d.dy;
+};
 const fill = (line, attr) => line.replace('{attr}', ATTR_NAME[attr] ?? attr);
 
 /** 主人公のいちばん弱い部位（セーブの記録から。記録が無ければ足） */
 export function weakAttrOf(p) {
   const score = {};
   for (const [attr, n] of Object.entries(p?.stats?.climaxByAttr ?? {})) score[attr] = (score[attr] ?? 0) + n * 2;
-  for (const [race, n] of Object.entries(p?.debuffs?.loseHabit?.byRace ?? {})) {
-    for (const attr of charmAttrsOf(race)) score[attr] = (score[attr] ?? 0) + n;
-  }
+  for (const [attr, pct] of Object.entries(p?.weak ?? {})) if (ATTR_NAME[attr]) score[attr] = (score[attr] ?? 0) + pct / 7;   // 永続デバフ「◯◯に弱い」
   let best = 'foot';
   let bs = 0;
   for (const [attr, n] of Object.entries(score)) if (ATTR_NAME[attr] && n > bs) { bs = n; best = attr; }
@@ -69,6 +74,23 @@ function kneeStage(c, b, bound) {
 
 export const maidKit = {
   id: ID,
+
+  /** 弱点の共有：観察 2 から、ほかの子が主人公の弱点の部位の技を選びやすくなる */
+  allyWeights(e, actions) {
+    const T = this.B.tactics.maidCoach;
+    if (watchOf(this) < T.at) return;
+    const weak = weakAttrOf(this.p);
+    if (!weak) return;
+    let any = false;
+    for (const a of actions) if (a.skillId && SKILL_DEFS[a.skillId]?.attr === weak) { a.weight *= T.mul; any = true; }
+    const run = this.save.currentRun;
+    if (any && run.maidCoachFloor !== this.floorKey()) {
+      run.maidCoachFloor = this.floorKey();
+      const me = nearestOf(this, ID);
+      if (me) sayLater(this, me.unit, 0.3, '皆さま。……この方の弱点は、こちらです');
+      this.emit('log', 'girlNote', { text: 'メイドさんが、主人公の弱点をほかの子に教えている……（その部位の攻めが増える）' });
+    }
+  },
 
   drainMul(e, skillId) {
     const C = cfg(this);
@@ -152,6 +174,15 @@ export const maidKit = {
   },
 
   turnEnd() {
+    {
+      const h = this.exp.hero;
+      const run = this.save.currentRun;
+      if (h?.dir && flag(this, 'ai')) {
+        run.maidDirCounts ??= {};
+        const k = `${h.dir.dx},${h.dir.dy}`;
+        run.maidDirCounts[k] = (run.maidDirCounts[k] ?? 0) + 1;
+      }
+    }
     const W = cfg(this).watch;
     const run = this.save.currentRun;
     const hero = this.exp.hero;
@@ -190,6 +221,23 @@ export const maidKit = {
     }
     run.maidSeen = (run.maidSeen ?? 0) + 1;
     if (run.maidSeen % W.everyTurns === 0) addWatch(this, 1, near.unit);
+  },
+
+  /** 先読み（ウェブのブリッジ）：主人公のよく向く方向を覚えて、その先に立つ。正面（殴られるマス）からは外れる */
+  act(e) {
+    if (!flag(this, 'ai') || this.bound) return false;
+    const hero = this.exp.hero;
+    const run = this.save.currentRun;
+    const A = cfg(this).ai;
+    if (inFront(this, e) && Math.random() < A.sidestepChance) return Boolean(this.exp.fleeStep?.(e, [hero]));
+    const d = cheb(e, hero);
+    if (d < 2 || d > A.readRange) return false;
+    const counts = run.maidDirCounts ?? {};
+    const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+    if (!best) return false;
+    const [dx, dy] = best[0].split(',').map(Number);
+    this.exp.stepTowardUnit?.(e, { tx: hero.tx + dx * 2, ty: hero.ty + dy * 2 });
+    return true;
   },
 
   weights(e, actions, dist) {

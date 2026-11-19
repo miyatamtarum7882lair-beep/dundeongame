@@ -51,6 +51,22 @@ function addFriend(c, n) {
   addMeter(c, K_FRIEND, n * k, { max: F.max, label: '仲良し度', color: '#ffb3c8', popupAt: 10 });
 }
 
+/** お尻で、ほかの子のいるほうへ 1 マス押しやる（その向きの scan マス先に、ほかの子がいるとき） */
+function shove(c, e) {
+  const T = c.B.tactics.peachShove;
+  if (c.bound || Math.random() >= T.chance) return;
+  const hero = c.exp.hero;
+  const dx = Math.sign(hero.tx - e.tx);
+  const dy = Math.sign(hero.ty - e.ty);
+  if (!dx && !dy) return;
+  const target = c.exp.units.find((u) => u.kind === 'enemy' && u !== e && u.hp > 0
+    && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= T.scan && (u.tx - hero.tx) * dx + (u.ty - hero.ty) * dy > 0);
+  if (!target) return;
+  c.knockHero(e, 1);
+  c.fx({ type: 'callout', x: c.body(hero).x, y: c.head(hero).y - 60, text: `ぽよんっ……${target.name}のほうへ`, color: '#ff7ab8', size: 17 });
+  sayLater(c, e, 0.2, 'はい、パス〜♡');
+}
+
 export const peachKit = {
   id: ID,
 
@@ -70,6 +86,7 @@ export const peachKit = {
   skillHit(e, pl) {
     const M = cfg(this).melt;
     const { skillId } = pl;
+    if (skillId === 'peachRub') shove(this, e);   // お尻で、ほかの子のほうへ押しやる
     if (skillId === 'peachRub') addMelt(this, flag(this, 'rubUp') ? M.rubUp : M.rub, e);
     else if (skillId === 'peachSwing' || skillId === 'peachDive') {
       addMelt(this, M.swing, e);
@@ -132,6 +149,19 @@ export const peachKit = {
     } else if (!this.bound) {
       addMelt(this, -C.aura.outside);
     }
+  },
+
+  /** すり寄りの間合い（ウェブのブリッジ）：もやの中に主人公を入れ続ける。離れると、主人公の行く先へ先回りする */
+  act(e) {
+    if (!flag(this, 'ai') || this.bound) return false;
+    const hero = this.exp.hero;
+    const d = chebyshev(e.tx, e.ty, hero.tx, hero.ty);
+    if (d <= auraRadius(this) - 1) return false;
+    const dir = hero.dir ?? { dx: 0, dy: 1 };
+    const ahead = { tx: hero.tx + dir.dx * 2, ty: hero.ty + dir.dy * 2 };
+    this.exp.stepTowardUnit?.(e, ahead);
+    if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > auraRadius(this)) this.exp.stepTowardUnit?.(e, ahead);   // 離れすぎていたら、もう 1 歩
+    return true;
   },
 
   weights(e, actions) {

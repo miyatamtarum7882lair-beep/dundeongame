@@ -122,6 +122,7 @@ export const gimmickMethods = {
         console.warn('setup failed', skillId, err);
       }
     }
+    this.girlHook?.('setupCast', e, skillId, ok);   // 女の子ごとのしくみ（見せつけの延長・舞台 など）
     (e.gimmickCd ??= {})[skillId] = this.exp.turnCount + (this.B.skills[skillId]?.cooldown ?? 6);
     const line = ok ? this.gimmickLine(e, skillId) : null;
     if (line && this.exp.map.isVisible?.(e.tx, e.ty)) this.later(0.3, () => this.speak(e, line));
@@ -516,7 +517,7 @@ export const gimmickMethods = {
     if (!(rate > 0) || this.bound || this.solo || this.defeated) return 0;
     const { B, hs } = this;
     const lv = owner ? lvMul(owner.level, B) : 1;
-    let mp = Math.round(B.battle.mpDrainBase * rate * lv * drainTakenMul(this.save, B) * this.conditions.mult('drainTaken') * this.wetMul());
+    let mp = Math.round(B.battle.mpDrainBase * rate * lv * drainTakenMul(this.save, B) * this.weakDrainMul(attr) * this.conditions.mult('drainTaken') * this.wetMul());
     mp = Math.min(this.mpRoom(), this.afterglowCut(mp));
     const held = this.edgeHeldBy(owner);   // 焦らしの技のあいだ：その子の吸い上げでも果てさせない
     if (held) mp = Math.min(mp, this.edgeMpRoom());

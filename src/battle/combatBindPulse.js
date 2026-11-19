@@ -426,7 +426,6 @@ export const bindPulseMethods = {
     const softness = bindersSoftness([{ raceId: b.unit.speciesId, attr: b.attr }], B, this.p);
     const maids = bound.binders.filter((x) => ENEMIES_BY_ID[x.unit.speciesId]?.maid).length;
     const u = b.unit;
-    const lose = this.p.debuffs.loseHabit.byRace[u.speciesId] ?? 0;
     const evolved = isEvolved(this.p, u.speciesId, b.skillId) ? B.skillEvolution.powerMul : 1;
     const cond = this.conditions.boost(u.speciesId, 'drain');
     const formation = bound.formation?.drain(b.attr) ?? 1;
@@ -436,10 +435,12 @@ export const bindPulseMethods = {
       * this.eco.drainMulFrom(u.speciesId)   // 貢いだ額
       * drainMulFor(this.p, u.speciesId, B)   // カモ認定
       * this.synergyDrainMul(u)   // 永続デバフの相乗効果：系統の共鳴・虜の名・噂の共有
+      * this.linkDrainMul(u)   // 連携：まわり 8 マスの同じ系統・前後挟み撃ち（combatLink.js）
+      * this.girlUnitMul(u)    // 踊り子の声援の舞
       * bindDrainMulFor(this, b, bound)   // 丁寧な収奪・重圧
       * (maids >= 2 && ENEMIES_BY_ID[u.speciesId]?.maid ? B.memory.maidChorusMul : 1);   // メイドの合唱
     const press = this.selfPress.drainMulFor(u) * weakShareMulFor(this.p, u.speciesId, b.attr, B);   // 自分から押し付けている・教え合った弱点
-    const drainMul = (1 + lose * B.habit.loseMpPerStage) * evolved * cond * formation * bond * press;
+    const drainMul = evolved * cond * formation * bond * press;
     const resistance = this.eco.resistanceOf(b.attr);
     const resMul = 1 + Math.max(0, -resistance) / 100;
     // 何人がかりかの倍率は、全体で吸う量にかかる（1人あたりは人数で割る）
@@ -459,7 +460,7 @@ export const bindPulseMethods = {
       * (this.isKamo(u) ? B.kamo.drainMul : 1)   // いいカモから搾り取る
       * (u.decoyOf != null ? B.gimmick.decoyBindDrain : 1)   // 分身の拘束
       * (this.girlHook('bindMul', u, b, bound) ?? 1);   // 女の子ごとのしくみ（背面ホールドの段 など）
-    let amount = Math.min(hs.mp, Math.max(1, Math.round(B.bound.mpPerSec / this.tuning().bindLen * durationSec * k * edge.mp * drainTakenMul(this.save, B))));   // 技能「吸われにくい体」
+    let amount = Math.min(hs.mp, Math.max(1, Math.round(B.bound.mpPerSec / this.tuning().bindLen * durationSec * k * edge.mp * drainTakenMul(this.save, B) * this.weakDrainMul(b.attr))));   // 技能「吸われにくい体」・永続デバフ「◯◯に弱い」
     if (edge.floor) amount = Math.max(0, Math.min(amount, hs.mp - 1));   // 寸止め：絶頂させない
     hs.mp -= amount;
     this.eco.wearGear([b]);   // その部位の装備が溶かされていく
@@ -474,15 +475,6 @@ export const bindPulseMethods = {
     if (ct) {
       this.sameAttrPulseFx(b, cti);
       this.sameAttrEffect(b, cti, amount, durationSec);
-    }
-    if (ct?.resistErodeChance && Math.random() < ct.resistErodeChance * durationSec) {
-      // 重ね責め：その部位の耐性が、少しずつ削れていく（永続）
-      const a = b.attr;
-      if (this.p.resistances[a] !== undefined) {
-        const cur = this.p.resistances[a];
-        this.p.resistances[a] = Math.max(B.resist.floor, cur - 1);
-        if (this.p.resistances[a] !== cur) this.emit('log', 'resistDown', { attr: ATTRS[a]?.label ?? a, from: cur, to: this.p.resistances[a] });
-      }
     }
     if (!P.minor) b.pulseCount = (b.pulseCount ?? 0) + 1;
     // 遅いリズムの1回は大きく、速いリズムはときどき（演出と記録が多すぎないように）。追加の小さな吸収は控えめに

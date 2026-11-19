@@ -452,28 +452,6 @@ export const bindMethods = {
     this.refreshBoundRequirement();
     // その子の蓄積デバフ・その部位の耐性・接触癖
     this.bindCondGain(unit, b.skillId, T.condGain * mul);
-    if (p.resistances[attr] !== undefined) {
-      const cur = p.resistances[attr];
-      const next = Math.max(B.resist.floor, cur - T.resistDrop);
-      p.resistances[attr] = next;
-      if (next !== cur) this.emit('log', 'resistDown', { attr: label, from: cur, to: next });
-    }
-    const th2 = p.debuffs.touchHabit;
-    th2.count += 1;
-    const stage = Math.min(B.habit.touchMax, Math.floor(th2.count / B.habit.touchPerStage));
-    if (stage > th2.stage) {
-      th2.stage = stage;
-      this.emit('log', 'touchHabitUp', { stage });
-      this.deepenDebuff('touch', '接触の記憶');
-    }
-    if (Math.random() < T.loseChance) {
-      const byRace = p.debuffs.loseHabit.byRace;
-      const before = byRace[unit.speciesId] ?? 0;
-      if (before < B.habit.loseMax) {
-        byRace[unit.speciesId] = before + 1;
-        this.emit('log', 'loseHabitUp', { name: unit.name, stage: before + 1 });
-      }
-    }
     p.stats.requestAcceptCount = (p.stats.requestAcceptCount ?? 0) + 1;   // 堕ち度：自分から求めた
     this.rememberYield(unit);
     // 演出

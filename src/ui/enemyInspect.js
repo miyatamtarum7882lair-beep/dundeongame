@@ -21,6 +21,7 @@ import { themeOf } from '../data/enemyThemes.js';
 import { tasteOf } from '../data/expTaste.js';
 import { styleOf } from '../data/enemyStyles.js';
 import { expScale } from '../battle/damage.js';
+import { weakTo } from '../battle/weakness.js';
 
 // 経験値の目安は、いまの勇者のレベルでの本物の量（openEnemyInspect で決める）
 let expK = 1;
@@ -121,8 +122,8 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
   { const st = styleOf(race); if (st) row(info, '戦い方', `${st.icon} ${st.name}（${st.desc}）`, '#9fe3ff'); }
   const score = getMarkScore(p, race);
   row(info, 'カモ度', `${score}（${MARK_TIER_NAMES[markTier(score, B)]}）`, score >= B.learning.tiers.familiar ? PINK : '#fff0f7');
-  const lose = p.debuffs.loseHabit.byRace[race] ?? 0;
-  row(info, 'この子への負け癖', lose ? `${lose} / ${B.habit.loseMax} 段` : 'なし', lose ? PINK : '#fff0f7');
+  const wk = weakTo(p, race);
+  row(info, 'この子への弱さ', wk > 1.0001 ? `吸われる量 ×${wk.toFixed(2)}` : 'なし', wk > 1.0001 ? PINK : '#fff0f7');
   row(info, 'あなたから吸った経験値', String(Math.round(p.drainedBy?.[race] ?? 0)), '#d7b5ff');
   { const t = tasteOf(race); row(info, '経験値の味の好み', `${t.label}（${t.desc}）`, '#ffd36b'); }
   row(info, '焦らしの腕前', edgeMasteryText(p, race, B), edgeLevelOf(p, race) > 0 ? '#ffd36b' : '#fff0f7');

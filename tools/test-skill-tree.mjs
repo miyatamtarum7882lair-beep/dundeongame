@@ -5,9 +5,10 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { CLIMAX_KINDS } from '../src/data/climaxKinds.js';
 import {
-  stageOfPoints, addTreePoints, climaxPoints, defeatPoints, treeMul, treeSkillsOf, treeView, treeComplete, branchStage, wantBranch
+  stageOfPoints, addTreePoints, climaxPoints, defeatPoints, treeMul, treeSkillsOf, treeView, treeComplete, branchStage, wantBranch, openBridges, webOpenCount
 } from '../src/battle/skillTree.js';
 import { climaxKindMethods } from '../src/battle/climaxKind.js';
+import { SKILL_TREES } from '../src/data/skillTrees.js';
 
 // ---- 段は点の累計で決まる（3・6・10・15・20） ----
 {
@@ -41,19 +42,27 @@ import { climaxKindMethods } from '../src/battle/climaxKind.js';
   assert.deepEqual(treeSkillsOf(p, 'kissDevil', B), ['kissHoming'], 'キスの道 1 段：どこまでも追いかけキスを覚える');
   ev = addTreePoints(p, 'kissDevil', { charm: 7 }, B);
   assert.deepEqual(ev.map((e) => e.stage), [2], '1 回で 2 段目へ');
-  assert.ok(Math.abs(treeMul(p, 'kissDevil', 'drain', B) - 1.1) < 1e-9, 'キスの道 2 段：吸う量 +10%');
+  assert.ok(Math.abs(treeMul(p, 'kissDevil', 'climaxDrain', B) - 1.2) < 1e-9, 'くちびるの道 2 つ目：寸止めキス（絶頂の瞬間 +20%）');
+  assert.ok(Math.abs(treeMul(p, 'kissDevil', 'drain', B) - 1.02) < 1e-9, '間の小さなノード 1 つで、吸う量 +2%');
   ev = addTreePoints(p, 'kissDevil', { cruel: 60 }, B);
-  assert.equal(ev.length, 5, '一度に何段でも上がる');
+  assert.equal(ev.length, 4, '一度に何段でも上がる（ゾーンは 4 つまで）');
   assert.equal(branchStage(p, 'kissDevil', 'cruel', B), 5);
   assert.equal(treeComplete(p, 'kissDevil'), false);
-  addTreePoints(p, 'kissDevil', { charm: 60 }, B);
+  assert.deepEqual(openBridges(p, 'kissDevil', B), [], '隣のゾーンが伸びきっていなければ、ブリッジは開かない');
+  const ultCruel = SKILL_TREES.kissDevil.cruel[4].effects.find((e) => e.kind === 'skill')?.id;
+  if (ultCruel) assert.ok(!treeSkillsOf(p, 'kissDevil', B).includes(ultCruel), '5 段目（ブリッジ）の技は、まだ覚えない');
+  ev = addTreePoints(p, 'kissDevil', { charm: 60 }, B);
+  assert.deepEqual(ev.filter((e) => e.kind === 'webBridge').map((e) => e.bridge), ['charm'], 'チャームポイント × 系統 のブリッジが開く');
   ev = addTreePoints(p, 'kissDevil', { tease: 60 }, B);
-  assert.ok(ev.some((e) => e.kind === 'treeComplete'), '3 本とも 5 段で完全体');
+  assert.deepEqual(ev.filter((e) => e.kind === 'webBridge').map((e) => e.bridge).sort(), ['cruel', 'tease'], '残りのブリッジ 2 つ');
+  assert.ok(ev.some((e) => e.kind === 'treeComplete'), 'ブリッジが 3 つとも開くと、中央（完全体）');
+  assert.equal(webOpenCount(p, 'kissDevil', B), 28, 'ゾーン 24（大 12・小 12）・ブリッジ 3・中央 1');
   assert.equal(treeComplete(p, 'kissDevil'), true);
   assert.equal(addTreePoints(p, 'kissDevil', { tease: 10 }, B).length, 0, '完全体は一度だけ');
   const v = treeView(p, 'kissDevil', B);
   assert.equal(v.complete, true);
-  assert.ok(v.branches.every((b) => b.stage === 5 && b.nodes.every((n) => n.got)));
+  assert.ok(v.branches.every((b) => b.stage === 5 && b.zoneStage === 4 && b.nodes.length === 4 && b.nodes.every((n) => n.got)));
+  assert.ok(v.bridges.length === 3 && v.bridges.every((x) => x.open && x.node));
   assert.deepEqual(addTreePoints(p, 'npcWarrior', { charm: 10 }, B), [], 'ツリーの無い子は何もしない');
   assert.equal(treeView(p, 'npcWarrior', B), null);
 }
@@ -115,3 +124,57 @@ import { climaxKindMethods } from '../src/battle/climaxKind.js';
 }
 
 console.log('skill tree / climax kinds: ok');
+
+// ---- スキルウェブの全体図：41 人・9 系統。セルの座標は重ならない ----
+{
+  const { WEB_SLOTS, LINEAGES, lineageOf, lineageMates } = await import('../src/data/lineages.js');
+  const { ENEMIES } = await import('../src/data/enemies.js');
+  assert.equal(WEB_SLOTS.length, 41, '41 人');
+  assert.equal(Object.keys(LINEAGES).length, 9, '9 系統');
+  assert.equal(new Set(WEB_SLOTS.map((s) => `${s.q},${s.r}`)).size, 41, 'セルが重ならない');
+  for (const e of ENEMIES) assert.ok(lineageOf(e.id), `${e.id} に系統がある`);
+  assert.equal(WEB_SLOTS.filter((s) => s.role === 'final').length, 1, '最終ボスはサキュバスに 1 人');
+  assert.equal(WEB_SLOTS.find((s) => s.role === 'final').lineage, 'succubus');
+  assert.equal(WEB_SLOTS.filter((s) => s.role === 'boss').length, 1, 'メイド長');
+  assert.deepEqual(lineageMates('kissDevil'), ['pinkBreathImp'], '小悪魔：キス小悪魔と桃色吐息小悪魔');
+  assert.deepEqual(lineageMates('thiefChan'), [], 'シーフはまだ 1 人');
+}
+
+// ---- 中央が開くと、同じステージの子（同じ系統の子は多め）のウェブも進む ----
+{
+  const { Exploration } = await import('../src/dungeon/exploration.js');
+  const save = createDefaultSave();
+  const exp = new Exploration(B, save);
+  exp.arena = null;
+  exp.startFloor(1);
+  exp.combat.on('later', ({ fn }) => fn());
+  const logs = [];
+  exp.combat.on('log', (kind, p) => logs.push({ kind, p }));
+  exp.combat.treeGain('kissDevil', { charm: 60, cruel: 60, tease: 60 });
+  assert.equal(treeComplete(save.persistent, 'kissDevil'), true);
+  const st = save.persistent.skillTrees.thiefChan;
+  assert.ok(st && st.pts.charm === B.web.spreadStage && st.pts.tease === B.web.spreadStage, '同じステージのシーフちゃんにも伝わる');
+  assert.ok(logs.some((l) => l.kind === 'webSpread'));
+  assert.equal(save.persistent.skillTrees.kissDevil.complete, true);
+}
+// 小さなノード：大きなノードの間で開く。吸う量が少し増える
+{
+  const { minorNeed, minorOpenCount, lineageCoreLevel } = await import('../src/battle/skillTree.js');
+  const q = createDefaultSave().persistent;
+  addTreePoints(q, 'peachGal', { charm: minorNeed(0, B) - 0.5 }, B);
+  assert.equal(minorOpenCount(q.skillTrees.peachGal.pts.charm, B), 0);
+  const d0 = treeMul(q, 'peachGal', 'drain', B);
+  addTreePoints(q, 'peachGal', { charm: 1 }, B);
+  assert.equal(minorOpenCount(q.skillTrees.peachGal.pts.charm, B), 1, '大きなノード 1 と 2 の間で、小さなノード 1');
+  assert.ok(treeMul(q, 'peachGal', 'drain', B) > d0, '吸う量が少し増える');
+  assert.equal(treeView(q, 'peachGal', B).branches[0].minors.filter((m) => m.got).length, 1);
+  // 6 人の系統の中央：メイドの開いたノードの合計で段が開き、メイド全員の吸う量が増える
+  assert.equal(lineageCoreLevel(q, 'maid', B).level, 0);
+  assert.equal(lineageCoreLevel(q, 'gal', B).max, 4, '4 人の系統にも中央がある');
+  const m0 = treeMul(q, 'jitoMaid', 'drain', B);
+  addTreePoints(q, 'jitoMaid', { charm: 60, cruel: 60, tease: 30 }, B);
+  const lv = lineageCoreLevel(q, 'maid', B);
+  assert.ok(lv.level >= 1, `メイドの誓い ${lv.level} 段（${lv.total}）`);
+  assert.ok(treeMul(q, 'jitoMaid', 'drain', B) > m0);
+}
+console.log('skill web: ok');

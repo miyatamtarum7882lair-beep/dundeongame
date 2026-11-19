@@ -15,7 +15,7 @@ import { SKILL_DEFS } from '../data/skills.js';
 import { enemyLevelUp } from './enemyStats.js';
 import { ITEMS } from '../data/shopCatalog.js';
 import {
-  FALLEN_ABILITIES, ADVENTURER_FAN_LINES, ADVENTURER_GIFTS,
+  FALLEN_ABILITIES, ADVENTURER_FAN_LINES, ADVENTURER_GIFTS, advRank,
   ADVENTURER_CAUGHT, ADVENTURER_DRAIN_LINES, ADVENTURER_WATCH_LINES, ADVENTURER_EMPTY_LINES, ADVENTURER_FALL_LINES
 } from '../data/adventurers.js';
 
@@ -69,13 +69,22 @@ export const adventurerMethods = {
     return Math.random() < (bestD < heroD ? R.huntCloserChance : R.huntAnyChance) ? best : null;
   },
 
-  /** 冒険者を捕まえる（隣にいるとき）。ほかの子が吸っていれば、群がる */
-  adventurerBind(e, a) {
+  /**
+   * 冒険者を捕まえる（隣にいるとき）。ほかの子が吸っていれば、群がる。
+   * 格（rank）の dodge で、ひらりとかわされることがある（群がる手は半分）。force：必ず捕まる（はじめから捕まっている）
+   * @returns {boolean} 捕まえた
+   */
+  adventurerBind(e, a, { force = false } = {}) {
     const st = a.adv;
     const joined = st.binders.length > 0;
-    st.binders.push(e);
     const R = this.B.adventurer;
-    st.drainSec ??= between(R.drainSec) * (st.def.vigor ?? 1);
+    const rank = advRank(st.def, this.B);
+    if (!force && Math.random() < (rank.dodge ?? 0) * (joined ? 0.5 : 1)) {
+      this.adventurerDodged(e, a);
+      return false;
+    }
+    st.binders.push(e);
+    st.drainSec ??= between(R.drainSec) * (st.def.vigor ?? 1) * (rank.drainMul ?? 1);
     st.pulseT = R.pulseSec;
     st.lineT ??= between(R.lineEverySec);
     e.npcHold = a;
@@ -99,6 +108,20 @@ export const adventurerMethods = {
       this.speak(a, pick(ADVENTURER_CAUGHT[st.def.sex] ?? ADVENTURER_CAUGHT.man));
       this.emit('log', 'advCaught', { name: a.name, enemy: e.name });
     }
+    return true;
+  },
+
+  /** 冒険者が、捕まえに来た手をひらりとかわした。その子は少しふらつく */
+  adventurerDodged(e, a) {
+    const R = this.B.adventurer;
+    e.stunTurns = Math.max(e.stunTurns ?? 0, R.dodgeStunTurns ?? 0);
+    a.setDir(e.tx - a.tx, e.ty - a.ty);
+    if (!this.exp.map.isVisible(a.tx, a.ty)) return;
+    const ab = this.body(a);
+    this.fx({ type: 'callout', x: ab.x, y: this.head(a).y - 40, text: 'ひらり', color: '#9fe3ff', size: 18, life: 0.9, rise: 12 });
+    this.emit('se', { id: 'missWhoosh', tx: a.tx, ty: a.ty, gain: 0.6 });
+    this.emit('log', 'advDodge', { name: a.name, enemy: e.name });
+    if (Math.random() < 0.4) this.later(0.3, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['あれ、逃げられちゃった', 'もう、すばしっこい……♡', '次は、逃がさないから'])); });
   },
 
   /**
@@ -173,9 +196,10 @@ export const adventurerMethods = {
     for (const [i, e] of st.binders.entries()) {
       const share = i ? R.joinMul : 1;
       // ポップアップは、冒険者の頭上の表示の上に 1 つだけ（吸っている子の頭上には出さない。重なって見づらいので）
-      this.gainDrainExperience(e, Math.max(1, lost) * R.growPerLevel * share, { shared: true, npc: true, shown: 0 });
+      const rank = advRank(st.def, this.B);   // まれな冒険者ほど、吸った子がぐんと育つ
+      this.gainDrainExperience(e, Math.max(1, lost) * R.growPerLevel * share * (rank.growMul ?? 1), { shared: true, npc: true, shown: 0 });
       // 吸ったレベルの分だけ、その子のレベルが上がる（端数は持ち越す）
-      e.npcLevelCarry = (e.npcLevelCarry ?? 0) + Math.max(0, lost) * (R.levelPerNpcLevel ?? 0) * share;
+      e.npcLevelCarry = (e.npcLevelCarry ?? 0) + Math.max(0, lost) * (R.levelPerNpcLevel ?? 0) * share * (rank.levelMul ?? 1);
       const up = Math.floor(e.npcLevelCarry);
       if (up > 0) {
         e.npcLevelCarry -= up;
@@ -482,7 +506,7 @@ export const adventurerMethods = {
 
   /** 冒険者が殴る。当たれば最大 HP の hitShare（1 割）を削る。ただし倒すことはできない（HP は 1 残る） */
   adventurerAttack(a, e) {
-    const dmg = Math.max(0, Math.min(e.hp - 1, Math.max(1, Math.round(e.maxHp * (this.B.adventurer.hitShare ?? 0.1)))));
+    const dmg = Math.max(0, Math.min(e.hp - 1, Math.max(1, Math.round(e.maxHp * (this.B.adventurer.hitShare ?? 0.1) * (advRank(a.adv?.def, this.B).hitMul ?? 1)))));
     a.setDir(e.tx - a.tx, e.ty - a.ty);
     this.emit('anim', { unit: a, tag: a.tx !== e.tx ? 'attack_side' : 'attack_down' });
     const b = this.body(e);

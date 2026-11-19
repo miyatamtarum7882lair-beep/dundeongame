@@ -111,6 +111,40 @@ const DRAW = {
     g.fillText('✦', x, y - 68 + 4 * Math.sin(t * 2));
     g.restore();
   },
+  // 補充の箱：ふたの開いた宝箱から、小瓶がのぞく
+  supplyBox(g, x, y, t) {
+    glow(g, x, y - 30, 40, '#b8f28f', 0.22 + 0.08 * Math.sin(t * 2.2));
+    shadow(g, x, y, 26);
+    box(g, x - 24, y - 26, 48, 24, '#5a3a24', '#e8b86a', 4);
+    box(g, x - 24, y - 36, 48, 10, '#6a4a2a', '#e8b86a', 3);
+    g.fillStyle = 'rgba(190, 240, 160, 0.8)';
+    g.beginPath(); g.ellipse(x - 8, y - 40, 6, 7, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255, 180, 230, 0.85)';
+    g.beginPath(); g.ellipse(x + 8, y - 41 + Math.sin(t * 3) * 1.5, 6, 7, 0, 0, Math.PI * 2); g.fill();
+  },
+  // 織り直しの祭壇：糸の掛かった台と、くもの巣の光
+  webAltar(g, x, y, t) {
+    glow(g, x, y - 46, 52, '#ff6fb5', 0.28 + 0.1 * Math.sin(t * 1.7));
+    shadow(g, x, y, 28);
+    box(g, x - 26, y - 26, 52, 24, '#3a2440', '#ff9fd0', 4);
+    g.save();
+    g.translate(x, y - 58);
+    g.rotate(Math.sin(t * 0.8) * 0.15);
+    g.strokeStyle = '#ffd6ec';
+    g.shadowColor = '#ff4fa3';
+    g.shadowBlur = 12;
+    g.lineWidth = 1.6;
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI / 3) * i;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * 18, Math.sin(a) * 18); g.stroke();
+    }
+    for (const r of [7, 13, 18]) {
+      g.beginPath();
+      for (let i = 0; i <= 6; i++) { const a = (Math.PI / 3) * i; if (i) g.lineTo(Math.cos(a) * r, Math.sin(a) * r); else g.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+      g.stroke();
+    }
+    g.restore();
+  },
   levelPotion(g, x, y, t) {
     glow(g, x, y - 36, 44, '#ffd36b', 0.28 + 0.1 * Math.sin(t * 3));
     shadow(g, x, y, 20);

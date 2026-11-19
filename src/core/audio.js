@@ -327,9 +327,16 @@ export class AudioEngine {
   applyVolume() {
     if (!this.ctx) return;
     this.master.gain.value = this.volume.master;
-    this.seBus.gain.value = this.volume.se;
-    this.clearBus.gain.value = this.volume.se;
+    const se = this.seSilenced ? 0 : this.volume.se;
+    this.seBus.gain.value = se;
+    this.clearBus.gain.value = se;
     this.bgmBus.gain.value = this.volume.bgm;
+  }
+
+  /** 効果音を止める・戻す（敗北の「目を閉じる」：飛ばしている間の音を鳴らさない） */
+  setSeSilenced(on) {
+    this.seSilenced = Boolean(on);
+    this.applyVolume();
   }
 
   // 周りの音のこもり（0: なし 〜 1: 強くこもる）

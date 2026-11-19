@@ -19,6 +19,7 @@ import { openDetourView } from './ui/detourView.js';
 import { SoloSceneView } from './ui/soloSceneView.js';
 import { DETOURS_BY_ID } from './data/detours.js';
 import { pickupInfo } from './battle/pickups.js';
+import { FLOOR_TRAPS } from './data/floorTraps.js';
 import { RELICS } from './data/relics.js';
 import { createLayers, fitLayers, beginFrame, clientToLogical } from './core/renderScale.js';
 import { GameClock } from './core/timer.js';
@@ -89,6 +90,10 @@ import { drawSignature } from './ui/signatureView.js';
 import { SE_LAYERS, SE_LAYER_NEAR } from './data/seLayers.js';
 import { CorruptionCrest } from './ui/corruptionCrest.js';
 import { DefeatRecapView } from './ui/defeatRecapView.js';
+import { openWebMap } from './ui/webMapView.js';
+import { openWebAltar } from './ui/webAltarView.js';
+import { openHeroWeb } from './ui/heroWebView.js';
+import { refillItems, refillTargets } from './battle/refill.js';
 import { CORRUPTION, resetFall } from './data/corruption.js';
 import { wipePermanentDebuffs } from './data/saveSchema.js';
 import { openGameMenu } from './ui/gameMenu.js';
@@ -500,6 +505,11 @@ function refreshCorruption() {
 const recapView = new DefeatRecapView({
   fontFamily: B.ui.fontFamily,
   loadPortrait: loadEnemyPortrait,
+  // ゲームオーバーの選択肢（雪辱ポイントと、女の子たちのウェブの進みの引きかえ）
+  onChoice: (kind) => {
+    combat.chooseDefeat(kind);
+    scheduleSave(save);
+  },
   onClose: () => {
     clock.resume('recap');
     liftBlackout();   // 回想を閉じたら、暗転が明ける
@@ -800,6 +810,7 @@ combat.on('defeatRecap', (info) => {
   // 敗北のあとは、回想 → 夢 → 拠点（模擬戦の敗北は除く）
   if (!exploration.arena && combat.defeated) pendingAfterDefeat = { raceId: combat.defeated.raceId };
   clock.pause('recap');
+  endDefeatSkip();   // 回想が出たら、早回しと消音をやめる
   recapView.show(info);
   refreshCorruption();
 });
@@ -1401,6 +1412,7 @@ function openStatueCodex(id, done) {
     save, B, id,
     loadPortrait: (x) => loadEnemyPortrait(x),
     onRecharm: () => openCharmEditor(id, () => openStatueCodex(id, done)),
+    onMap: () => openWebMap({ save, B, onPick: (x) => openStatueCodex(x, done), onClose: done }),
     onClose: done
   });
 }
@@ -1430,7 +1442,7 @@ function openBaseDebug() {
 /** 浄化の泉（デバッグ）：永続デバフをすべて消す。2 回調べると確定 */
 let wipeArmedAt = -Infinity;
 function wipeDebuffsAtBase() {
-  const n = collectDebuffs(save.persistent, { ...B, debuffPanel: { ...B.debuffPanel, maxRows: Infinity } }).length;
+  const n = Object.keys(save.persistent.weak ?? {}).length;
   if (clock.time - wipeArmedAt > 3) {
     wipeArmedAt = clock.time;
     audio.playSE('tick');
@@ -1498,8 +1510,22 @@ exploration.on('baseInteract', (u) => {
       break;
     }
     case 'weaponRack': openWeaponRack(); break;
-    case 'upgradeAltar': openMenu('base'); break;
+    case 'upgradeAltar': openBaseOverlay('heroWeb', (done) => openHeroWeb({ save, B, onClose: done, onChange: () => scheduleSave(save), playSE: (id) => audio.playSE(id), onOldMenu: () => { done(); openMenu('base'); } })); break;
+    case 'webAltar': openBaseOverlay('webAltar', (done) => openWebAltar({ save, B, onClose: done, onChange: () => scheduleSave(save), playSE: (id) => audio.playSE(id) })); break;
     case 'levelPotion': drinkLevelPotion(); break;
+    case 'supplyBox': {
+      const got = refillItems(save.persistent, B);
+      if (got.length) {
+        audio.playSE('learn');
+        floatLog.push({ text: `補充の箱：${got.map((x) => `${x.name} ${x.before} → ${x.after}`).join('・')}`, color: 'gold', mark: '▲', importance: 'major' });
+        scheduleSave(save);
+      } else {
+        audio.playSE('tick');
+        const tg = refillTargets(save.persistent, B);
+        floatLog.push({ text: `補充の箱：もう足りている（${Object.entries(tg).map(([id, n]) => `${ITEMS[id]?.name ?? id} ${n}`).join('・')} まで。勇者のスキルウェブ「補充の心得」で増える）`, color: 'white', mark: '◇' });
+      }
+      break;
+    }
     case 'mirror': openStatus(); break;
     case 'guideCat': openGuideCat(); break;
     case 'debugArmory': openDebugArmory(); break;
@@ -2273,7 +2299,7 @@ function drawDrainAuras(g) {
   const tiers = B.drainedBy.tiers;
   const drained = save.persistent.drainedBy ?? {};
   for (const u of exploration.units) {
-    if (u.kind !== 'enemy' || !exploration.map.isVisible(u.tx, u.ty)) continue;
+    if (u.kind !== 'enemy' || u.cloaked || !exploration.map.isVisible(u.tx, u.ty)) continue;   // 透明化しているあいだは出さない
     const n = drained[u.speciesId] ?? 0;
     const tier = tiers.filter((t) => n >= t).length;
     if (!tier) continue;
@@ -2788,6 +2814,42 @@ function drawToutMarks(g) {
   g.restore();
 }
 
+// 見えている床のトラップ（罠見の水晶で見えたもの）：床に光る円と 1 文字（良い効果は水色の縁、悪い効果はピンクの縁）
+function drawFloorTraps(g) {
+  const list = (exploration.floorTraps ?? []).filter((t) => t.revealed);
+  if (!list.length) return;
+  const T = B.tile.size;
+  const t = clock.time;
+  g.save();
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  for (const k of list) {
+    if (!exploration.map.isVisible(k.x, k.y)) continue;
+    const def = FLOOR_TRAPS[k.id];
+    if (!def) continue;
+    const p = battleFx.toScreen(k.x * T + T / 2, k.y * T + T / 2);
+    const edge = def.good ? '#9fe3ff' : '#ff4fa3';
+    g.globalAlpha = 0.28 + 0.1 * Math.sin(t * 3 + k.x);
+    g.fillStyle = def.color;
+    g.beginPath();
+    g.ellipse(p.x, p.y + 8, T * 0.38, T * 0.2, 0, 0, Math.PI * 2);
+    g.fill();
+    g.globalAlpha = 0.9;
+    g.strokeStyle = edge;
+    g.lineWidth = 2;
+    g.setLineDash([4, 3]);
+    g.stroke();
+    g.setLineDash([]);
+    g.font = `bold 15px ${B.ui.fontFamily}`;
+    g.fillStyle = edge;
+    g.shadowColor = edge;
+    g.shadowBlur = 8;
+    g.fillText(def.icon, p.x, p.y + 6);
+    g.shadowBlur = 0;
+  }
+  g.restore();
+}
+
 // 床に落ちている物：お金（金色の粒）と装備（ふわふわ浮かぶ札）
 const RELIC_COLOR = '#d9a6ff';
 function drawPickups(g) {
@@ -3021,7 +3083,7 @@ function drawDarkness(g) {
 
 // 視界を奪う（夢の霧）：主人公のまわりだけが見え、外側は桃色の霧に沈む（ふわふわ揺れる）
 function drawDreamFog(g) {
-  const dazzled = combat.conditions.has('dazzled');
+  const dazzled = false;   // 目がくらむ（白い霧）は外した。夢の霧だけ
   if (titleActive || (!combat.conditions.has('dreamFog') && !dazzled)) return;
   const hero = exploration.hero;
   const T = B.tile.size;
@@ -3426,6 +3488,7 @@ function render() {
   drawNightTint(gHires);
   drawSpecialTiles(gHires);
   drawPickups(gHires);
+  drawFloorTraps(gHires);   // 見えている床のトラップ（罠見の水晶）
   drawToutMarks(gHires);
   flashbackFx.drawArt(gHires);
   drainFx.drawEdge(gHires);
@@ -3552,7 +3615,38 @@ Object.assign(ffBadge.style, {
   font: `bold 16px ${B.ui.fontFamily}`, color: '#2a1020', background: '#ffb9dc', boxShadow: '0 0 14px rgba(255,111,181,.7)', display: 'none'
 });
 document.body.append(ffBadge);
+// 敗北の「目を閉じる」：吸い尽くされる演出を、真っ暗なまま早回しで済ませる（音も止める）。
+//   中身はそのまま進むので、吸われる量は最後まで見ていたときと同じ（敗北中はもがけないので、損も得もない）
+let defeatSkip = false;
+const eyesBtn = document.createElement('button');
+eyesBtn.textContent = '目を閉じる（演出を飛ばす）';
+Object.assign(eyesBtn.style, {
+  position: 'fixed', left: '50%', bottom: '28px', transform: 'translateX(-50%)', zIndex: '960', padding: '10px 26px', borderRadius: '14px',
+  font: `bold 18px ${B.ui.fontFamily}`, color: '#ffd6ec', background: 'rgba(42, 8, 32, 0.85)', border: '2px solid #ff6fb5',
+  boxShadow: '0 0 16px rgba(255,111,181,.55)', cursor: 'pointer', display: 'none'
+});
+eyesBtn.title = '吸われる量は、最後まで見ていたときと同じです';
+eyesBtn.addEventListener('click', () => startDefeatSkip());
+document.body.append(eyesBtn);
+function startDefeatSkip() {
+  if (defeatSkip || !exploration.defeatSeq) return;
+  defeatSkip = true;
+  audio.setSeSilenced(true);
+  Object.assign(blackout, { target: 1, rate: Math.max(blackout.rate, 2.5) });   // すぐに真っ暗に（回想へ進む合図は defeatFade のまま）
+}
+function endDefeatSkip() {
+  if (!defeatSkip) return;
+  defeatSkip = false;
+  audio.setSeSilenced(false);
+}
+
 function updateFastForward() {
+  eyesBtn.style.display = exploration.defeatSeq && !defeatSkip && !recapView.active() && !titleActive ? 'block' : 'none';
+  if (defeatSkip) {
+    clock.speed = B.defeatSkipSpeed ?? 8;
+    ffBadge.style.display = 'none';
+    return;
+  }
   const on = Boolean(input.ctrlHeld) && !titleActive && timeMode.mode === 'TURN' && !recapView.active() && !clock.paused;
   clock.speed = on ? B.fastForward?.speed ?? 3 : 1;
   ffBadge.style.display = on ? 'block' : 'none';
@@ -3639,7 +3733,7 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, clock, audio, bgm, eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugCastNextSkill, openStatueCodex, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { B, save, clock, audio, bgm, eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugCastNextSkill, openStatueCodex, recapView, openHeroWeb, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
   window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }

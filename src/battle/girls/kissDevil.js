@@ -5,7 +5,7 @@
 //   印は、キスされないまま 2 ターンたつか、彼女に攻撃を当てると 1 つ減る
 //   数値は balance.js の girls.kissDevil、台詞は data/dialogue/kissDevil.js の sys
 import { KISS_DIALOGUE } from '../../data/dialogue/kissDevil.js';
-import { treeFlag, treeComplete } from '../skillTree.js';
+import { treeFlag } from '../skillTree.js';
 import { addMeter, crossed, nearestOf, sayLater } from './common.js';
 
 const ID = 'kissDevil';
@@ -16,7 +16,8 @@ const MARK_GAIN = { kissPeck: 1, kissTriple: 1, kissHoming: 1, kissAsk: 1, kissP
 
 const cfg = (c) => c.B.girls.kissDevil;
 const flag = (c, id) => treeFlag(c.p, ID, `kiss.${id}`, c.B);
-const markMax = (c) => (treeComplete(c.p, ID) ? cfg(c).mark.maxComplete : cfg(c).mark.max);
+const markMax = (c) => (flag(c, 'queen') ? cfg(c).mark.maxComplete : cfg(c).mark.max);   // くちびるの女王（ブリッジ）
+const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 export const marksOf = (c) => c.meter(K_MARK);
 
 /** 印をつける・減らす。しきい値を越えたら、ひとことと、動けない状態 */
@@ -123,6 +124,19 @@ export const kissKit = {
     const C = cfg(this);
     const M = C.mark;
     const run = this.save.currentRun;
+    // 合図：印が 3 になると、階の子みんなに主人公の居場所を知らせる（1 階に 1 回）
+    if (marksOf(this) >= this.B.tactics.kissSignal.at && run.kissSignalFloor !== this.floorKey()) {
+      const me = nearestOf(this, ID);
+      if (me) {
+        run.kissSignalFloor = this.floorKey();
+        let n = 0;
+        for (const u of this.exp.units) if (u.kind === 'enemy' && u.hp > 0 && !u.lured) { u.lured = true; n++; }
+        const b = this.body(me.unit);
+        this.fx({ type: 'burst', x: b.x, y: this.head(me.unit).y - 10, shapes: ['lips', 'heart'], colors: ['#ff4f9a', '#ffffff'], count: 16, speed: [80, 220], size: [5, 9], life: 1.0, gravity: -60, glow: true });
+        sayLater(this, me.unit, 0.2, 'みんな〜、ここにいるよ♡ ちゅっ♡');
+        if (n) this.emit('log', 'girlNote', { text: `キス小悪魔の合図……階の子たちに、居場所を知られた（${n} 人）` });
+      }
+    }
     const turn = this.exp.turnCount;
     const marks = marksOf(this);
     // 動けない状態が終わった：印は 2 に戻る
@@ -152,7 +166,29 @@ export const kissKit = {
     }
   },
 
+  /** 取り囲みキス（ウェブのブリッジ）：印が少ないうちは離れて、投げキッスで印を重ねる。印 3 から一気に詰める */
+  act(e) {
+    if (!flag(this, 'ai') || this.bound) return false;
+    const hero = this.exp.hero;
+    const d = cheb(e, hero);
+    const A = cfg(this).ai;
+    if (marksOf(this) < A.closeAt && d <= A.keepDist - 1) return Boolean(this.exp.fleeStep?.(e, [hero]));
+    if (marksOf(this) >= A.closeAt && d >= 2) {
+      this.exp.stepTowardUnit?.(e, hero);
+      if (cheb(e, hero) >= 2) this.exp.stepTowardUnit?.(e, hero);   // 一気に詰める（2 歩）
+      return true;
+    }
+    return false;
+  },
+
   weights(e, actions, dist) {
+    if (flag(this, 'ai')) {
+      const few = marksOf(this) < cfg(this).ai.closeAt;
+      for (const a of actions) {
+        if (few && a.skillId && (this.B.skills[a.skillId]?.range ?? 1) > 1) a.weight *= 2;   // 印を重ねる（遠くから）
+        if (!few && a.category === 'bind') a.weight *= 2;                                     // 詰めたら、抱きしめキス
+      }
+    }
     const C = cfg(this);
     const pinned = this.conditions.has('pinned');
     const m = marksOf(this);

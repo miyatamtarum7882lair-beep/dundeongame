@@ -51,7 +51,6 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   for (let i = 0; i < 3; i++) withRandom(0.99, () => s.combat.heroAttack(s.enemies[0]));
   assert.equal(s.logs.filter((l) => l.kind === 'gearTouch').length, 3, '毎回触れる');
   assert.equal(s.logs.filter((l) => l.kind === 'touchPenalty').length, 3);
-  assert.ok(s.save.persistent.debuffs.touchHabit.count >= 3);
   // 外すと、剣では触れない
   const t = setup([['kissDevil', 6, 5]]);
   t.save.currentRun.hero.weapon = 'sword';
@@ -67,7 +66,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.ok(C.sideOffsetPx > 310);
 }
 
-// 見つめてしまう：カーソルを乗せ続けると目が離せなくなり、その子の蓄積デバフが進む
+// 見つめてしまう：カーソルを乗せ続けると目が離せなくなる
 {
   const s = setup([['kissDevil', 7, 5]]);
   const e = s.enemies[0];
@@ -76,26 +75,18 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.equal(s.combat.conditions.has('gazeLocked'), false, 'まだ平気');
   s.combat.gaze.update(G.startSec * 0.6, e);
   assert.ok(s.combat.conditions.has('gazeLocked'), '目が離せない');
-  const before = Object.values(s.save.currentRun.heroStatus.gauges).reduce((a, b) => a + b, 0);
   for (let i = 0; i < 4; i++) s.combat.gaze.update(G.tickSec, e);
-  const after = Object.values(s.save.currentRun.heroStatus.gauges).reduce((a, b) => a + b, 0);
-  assert.ok(after > before, '見つめるほど蓄積デバフが進む');
   assert.ok(s.combat.gaze.intensity() > 0.5);
   // 目を離すと止まる
   s.combat.gaze.update(0.1, null);
   assert.equal(s.combat.gaze.target, null);
-  const g2 = Object.values(s.save.currentRun.heroStatus.gauges).reduce((a, b) => a + b, 0);
-  s.combat.gaze.update(5, null);
-  assert.equal(Object.values(s.save.currentRun.heroStatus.gauges).reduce((a, b) => a + b, 0), g2);
 }
 
-// チャームポイントに触れる：MP・経験値を吸われ、耐性が永続で下がり、癖が進む
+// チャームポイントに触れる：MP・経験値を吸われ、耐性が永続で下がる
 {
   const s = setup([['kissDevil', 6, 5]]);
   s.combat.hs.mp = 300;
   s.combat.hs.exp = 20;
-  const resist = s.save.persistent.resistances.mouth;
-  const touch = s.save.persistent.debuffs.touchHabit.count;
   const r = s.combat.gaze.touch(s.enemies[0], 'mouth');
   finish(s.combat);
   assert.ok(r.mp > 0 && s.combat.hs.mp < 300, 'MP を吸われる');
@@ -103,8 +94,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   // フラッシュバックが出ていれば（クリティカル）、代償が大きい
   const cm = s.logs.some((l) => l.kind === 'critical') ? B.critical.touchMul : 1;
   assert.equal(cm > 1, true, '触れた瞬間のフラッシュバックはクリティカル');
-  assert.equal(s.save.persistent.resistances.mouth, resist - Math.round(B.charmTouch.resistDrop * cm));
-  assert.equal(s.save.persistent.debuffs.touchHabit.count, touch + Math.round(B.charmTouch.touchHabitGain * cm));
+  assert.deepEqual(s.save.persistent.weak ?? {}, {}, '触れただけでは、永続デバフは付かない（果てたときだけ）');
   assert.ok(s.combat.conditions.has('charmed'));
   assert.ok(s.logs.some((l) => l.kind === 'charmTouched'));
 }
@@ -158,7 +148,6 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   // 押し付け続けると、離れられなくなる（絶頂するまで）
   assert.equal(s.combat.bound.selfLocked, true);
   assert.equal(s.combat.selfPress.drainMulFor(s.enemies[0]), B.selfPress.drainMul * B.selfPress.lockedDrainMul);
-  assert.ok((s.save.persistent.debuffs.loseHabit.byRace.kissDevil ?? 0) >= B.selfPress.lockLose, '負け癖が進む');
   s.combat.selfPress.update(1, false);
   assert.equal(s.combat.bound.pressing, true, '離しても押し付け続ける');
   s.combat.escapeBound('escape');
@@ -176,7 +165,6 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   // 押していなければ、何も起きない
   const t = setup([['kissDevil', 6, 5]]);
   t.combat.startBound(t.enemies[0], 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
-  t.save.persistent.debuffs.loseHabit.byRace.kissDevil = 5;
   t.combat.selfPress.update(5, false);
   assert.equal(t.combat.bound.pressing, false);
 }
@@ -187,7 +175,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   const save = createDefaultSave();
   const p = save.persistent;
   applyDream(p, B, 'kissDevil', 'sweet');
-  assert.equal(p.debuffs.loseHabit.byRace.kissDevil, 1);
+  assert.equal(p.weak.tempt, B.weakness.step, '甘えると、誘いに弱くなる');
   const run = save.currentRun;
   const mp = run.hero.maxMp;
   applyDreamToRun(p, run);
@@ -283,7 +271,6 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   finish(a.combat);
   finish(b.combat);
   assert.ok(rb.mp > ra.mp, 'MP を多く吸われる');
-  assert.ok(b.save.persistent.resistances.mouth < a.save.persistent.resistances.mouth, '耐性も大きく下がる');
   assert.ok(b.logs.some((l) => l.kind === 'showOffTouched'));
 }
 
@@ -364,7 +351,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
 // なめた擦り付け：目の前で始め、見入るほど重くなる。攻撃すればやめさせられる
 {
   const s = setup([['kissDevil', 6, 5], ['thiefChan', 7, 5]]);
-  s.save.persistent.debuffs.loseHabit.byRace.kissDevil = 1;
+  s.save.persistent.weak = { mouth: 7 };   // キス小悪魔に弱い（前は負け癖）
   s.combat.hs.mp = 300;
   s.enemies[0].showOffCooldown = Infinity;
   withRandom(0.0, () => s.combat.enemyDecide(s.enemies[0], { dist: 1, sees: true }));
@@ -386,18 +373,18 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   const p = save.persistent;
   Object.assign(p, { enemyLevels: { kissDevil: 5 }, drainedBy: { kissDevil: 300 }, enemyMemory: { kissDevil: { weakShared: { hip: 2 } } }, pairBonds: { 'a|b': { completed: 1 } } });
   p.learning.markScore.kissDevil = 70;
-  p.debuffs.loseHabit.byRace.kissDevil = 3;
+  p.weak = { mouth: 21 };
   p.codex.entries.kissDevil = { seen: true };
   p.charmPoints.kissDevil = [{ attr: 'mouth', cx: 0.5, cy: 0.2, zoom: 2 }];
   resetEnemyData(p);
   assert.deepEqual(p.enemyLevels, {});
   assert.deepEqual(p.drainedBy, {});
   assert.equal(p.learning.markScore.kissDevil, undefined);
-  assert.equal(p.debuffs.loseHabit.byRace.kissDevil, 3, '選ばなければ主人公側は残る');
+  assert.equal(p.weak.mouth, 21, '選ばなければ主人公側は残る');
   assert.ok(p.codex.entries.kissDevil, '選ばなければ図鑑は残る');
   assert.ok(p.charmPoints.kissDevil, 'チャームポイントの設定は消さない');
   resetEnemyData(p, { withHero: true, withCodex: true });
-  assert.equal(p.debuffs.loseHabit.byRace.kissDevil, undefined);
+  assert.deepEqual(p.weak, {});
   assert.deepEqual(p.codex.entries, {});
 }
 // ドレインは主人公のレベル・最大MPを見ない
@@ -459,7 +446,6 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.ok(s.combat.bound, 'もう一度拘束される');
   assert.equal(s.combat.climax.afterglowLeft, 0, '余韻の守りを捨てる');
   assert.ok(s.combat.hs.mp <= Math.round(200 * B.encore.mpKeep) + 1);
-  assert.ok((s.save.persistent.debuffs.loseHabit.byRace.kissDevil ?? 0) >= 1);
   // 断ると、拘束されない
   const t = setup([['kissDevil', 6, 5]]);
   t.combat.startBound(t.enemies[0], 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
@@ -579,7 +565,6 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.equal(t.combat.bound.tempted, true);
   assert.ok(t.combat.bound.choiceDrainMul >= B.temptStreak.drainMul, '深く吸われる');
   assert.ok(t.combat.bound.temptEscapeMul > 1 && t.combat.bound.noEscapeMp);
-  assert.ok((t.save.persistent.debuffs.loseHabit.byRace.kissDevil ?? 0) >= 1, '3回続けたら負け癖');
   assert.ok(t.logs.some((l) => l.kind === 'temptStreakCaptured'));
   // 抜け出しても MP は戻らない
   const mp0 = t.combat.hs.mp;
@@ -642,17 +627,13 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.ok(s.combat.bound?.defeatShow, '敗北のときも拘束される');
   assert.equal(s.combat.bound.choiceDrainMul, B.defeatHarvest.bindShow.drainMul);
   assert.equal(s.combat.climax.isClimax(), true, '絶頂が始まる');
-  const g0 = s.combat.conditions.value('thiefCarefree');
   for (let i = 0; i < 400 && s.combat.bound; i++) { s.combat.boundUpdate(0.1); s.combat.climax.update(0.1); }
   assert.equal(s.combat.bound, null, '絶頂が終わると離される');
   assert.ok(done, '終わってから敗北が確定する');
   assert.ok(s.combat.harvest.expLost > 0, '吸われた');
   assert.ok(s.logs.some((l) => l.kind === 'defeatBindShow'));
-  assert.ok(s.combat.conditions.value('thiefCarefree') > g0 || s.combat.conditions.stage('thiefCarefree') >= 1, '演出中も蓄積デバフが溜まる');
   finish(s.combat);
-  const lose = s.save.persistent.debuffs.loseHabit.byRace;
-  assert.ok(!((lose.thiefChan ?? 0) >= 1) && !((lose.kissDevil ?? 0) >= 1), '無理やり負かされたときは、負け癖は進まない（自分から選んだときだけ）');
-  assert.ok(s.combat.conditions.stage('heartCaptive') >= 1 || Object.values(s.save.persistent.conditioning).some((c) => c.stage >= 1));
+  assert.ok(Object.values(s.save.persistent.weak ?? {}).some((v) => v > 0), '負けた：とどめの部位に弱くなる');
 }
 
 // ゲームオーバー：拘束していなかったまわりの子も、寄ってきて拘束に加わる（上限まで）
@@ -672,28 +653,16 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
 
 console.log('debug items / gloves / snatch / gaze / touch / kiss / rp drain / mp0 capture / drainedBy / selfPress / dream / run carry / weak share: all checks passed');
 
-// 永続デバフ欄：段階の数だけハートを重ねる。5段階目は特別。汎用デバフも5段階・レベル漏れ癖
+// 永続デバフ欄：「◯◯に弱い」（%）。ハートは 5 つまで
 {
-  const { collectDebuffs, HABIT_STAGE5_NAMES } = await import('../src/ui/debuffPanel.js');
-  const t = setup([['kissDevil', 6, 5]]);
-  const p = t.save.persistent;
-  assert.equal(B.habit.beggingMax, 5);
-  assert.equal(B.habit.levelLeakMax, 5);
-  p.conditioning = { thiefCarefree: { stage: 2, onsetKeys: [], recovery: 0 }, kissLinger: { stage: 5, onsetKeys: [], recovery: 0 } };
-  p.debuffs.touchHabit.stage = 5;
+  const { collectDebuffs } = await import('../src/ui/debuffPanel.js');
+  const p = setup([['kissDevil', 6, 5]]).save.persistent;
+  p.weak = { mouth: 70, edge: 7 };
   const list = collectDebuffs(p, B);
-  const c2 = list.find((d) => d.id === 'cond:thiefCarefree');
-  assert.equal(c2.stage, 2); assert.equal(c2.max, 5); assert.equal(c2.final, false);
-  assert.ok(list.find((d) => d.id === 'cond:kissLinger').final);
-  const touch = list.find((d) => d.id === 'touch');
-  assert.ok(touch.final && touch.label.includes(HABIT_STAGE5_NAMES.touch));
-  assert.ok(list[0].final, '最終段階が先に並ぶ');
-  // レベル漏れ癖：レベルが下がるたびに溜まり、欄に出る
-  t.combat.hs.level = 200; t.combat.hs.exp = 0;
-  for (let i = 0; i < 30; i++) t.combat.drainHeroExp(500);   // 絶頂の外は 1 回 2 段（上限）× 30 回 ＝ 60 段
-  assert.ok(p.debuffs.levelLeakHabit.stage >= 1, 'レベル漏れ癖 ' + JSON.stringify(p.debuffs.levelLeakHabit));
-  assert.ok(collectDebuffs(p, B).some((d) => d.id === 'levelLeak'));
-  assert.ok(t.logs.some((l) => l.kind === 'levelLeakUp'));
+  const m = list.find((d) => d.id === 'weak:mouth');
+  assert.equal(m.stage, 5); assert.equal(m.max, 5);
+  assert.ok(m.label.includes('唇に弱い +70%'));
+  assert.equal(list.find((d) => d.id === 'weak:edge').stage, 1);
 }
 console.log('debuff panel stages: ok');
 
@@ -705,8 +674,8 @@ console.log('ultimate skills: ok');
 {
   const t = setup([['kissDevil', 6, 5]]);
   const p0 = t.combat.encoreChance([t.enemies[0]]);
-  t.save.persistent.debuffs.loseHabit.byRace.kissDevil = 5;
-  assert.ok(t.combat.encoreChance([t.enemies[0]]) > p0, '負け癖が多いほど、おかわりが来やすい');
+  t.save.persistent.weak = { mouth: 35 };
+  assert.ok(t.combat.encoreChance([t.enemies[0]]) > p0, 'その子に弱いほど、おかわりが来やすい');
   t.combat.startBound(t.enemies[0], 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
   withRandom(0.999, () => t.combat.escapeBound('climax'));
   assert.ok(!t.combat.encore, 'おかわりが来ないこともある');
@@ -1220,26 +1189,14 @@ console.log('encore refuse → after rub: ok');
   u.enemies[0].moveTo(7, 6);
   const m = u.combat.lureMarkTile(u.enemies[0]);
   assert.ok(m && Math.max(Math.abs(m.x - 5), Math.abs(m.y - 5)) === 1 && Math.max(Math.abs(m.x - 7), Math.abs(m.y - 6)) === 1, '主人公の1歩先で、その子の目の前');
-  // 焦らさせ癖
-  const v = setup([['kissDevil', 6, 5]]);
-  v.combat.later = (sec, fn) => fn();
-  assert.equal(v.combat.edgeHabitStage(), 0);
-  v.combat.hs.mp = 1;
-  v.combat.addDensity(B.habit.edgeNeedBase + 1);
-  assert.equal(v.combat.edgeHabitStage(), 1, '経験値が濃くなると、焦らさせ癖が溜まる');
-  assert.ok(v.logs.some((l) => l.kind === 'edgeHabitUp'));
-  const { collectDebuffs } = await import('../src/ui/debuffPanel.js');
-  assert.ok(collectDebuffs(v.save.persistent, B).some((d) => d.id === 'edge'), '永続デバフの欄に出る');
-  const durOf = (stage) => {
+  // 永続デバフ「焦らしに弱い」：焦らしの間に濃くなる量が増える（前の焦らさせ癖の代わり）
+  const edgeGain = (pct) => {
     const w = setup([['kissDevil', 6, 5]]);
-    w.save.persistent.debuffs.edgeHabit = { progress: 0, stage };
-    w.combat.stage.live = () => true;
-    w.combat.later = () => {};
-    w.combat.startBound(w.enemies[0], 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
-    w.combat.startEdge();
-    return w.combat.bound.edge.dur;
+    w.save.persistent.weak = pct ? { edge: pct } : {};
+    w.combat.hs.mp = 1;
+    return w.combat.addDensity(10, { full: true });
   };
-  assert.ok(durOf(3) > durOf(0) * 1.3, '焦らさせ癖が深いほど、長く焦らされる');
+  assert.ok(Math.abs(edgeGain(21) / edgeGain(0) - 1.21) < 1e-9, '焦らしに弱い 21% → 濃くなる量 ×1.21');
 }
 console.log('mp floor / forced edge / reachable mark / edge habit: ok');
 
@@ -1323,20 +1280,7 @@ console.log('finisher density / gentler mp: ok');
   for (let i = 0; i < 20; i++) low.combat.bonds.gazeTick(lp, 1, 0.1);
   assert.ok(low.combat.expDensity() > (s.combat.expDensity() - d0) * 4, 'MP が少ないと、ずっと濃くなる');
   for (let i = 0; i < 100; i++) s.combat.bonds.gazeTick(pair, 1, 0.1);
-  assert.ok(s.combat.rubGazeStage() >= 1, '見とれ癖が刻まれる');
-  assert.ok(s.logs.some((l) => l.kind === 'rubGazeHabitUp'));
-  const { collectDebuffs } = await import('../src/ui/debuffPanel.js');
-  assert.ok(collectDebuffs(s.save.persistent, B).some((x) => x.id === 'rubGaze'), '永続デバフの欄に出る');
-  // 見とれ癖が深いほど、よく濃くなる
-  const gain = (stage) => {
-    const t = setup([['kissDevil', 8, 5], ['thiefChan', 9, 5]]);
-    t.save.persistent.debuffs.rubGazeHabit = { progress: 0, stage };
-    const pr = t.combat.bonds.start(t.enemies[0], t.enemies[1]);
-    const before = t.combat.expDensity();
-    t.combat.bonds.gazeTick(pr, 1, 0.5);
-    return t.combat.expDensity() - before;
-  };
-  assert.ok(gain(4) > gain(0) * 1.8, '見とれ癖が深いほど、濃くなりやすい');
+  assert.deepEqual(s.save.persistent.weak ?? {}, {}, '見とれただけでは、永続デバフは付かない（果てたときだけ）');
 }
 console.log('rub gaze density / habit: ok');
 
@@ -1388,35 +1332,23 @@ console.log('give up: ok');
   assert.equal(a.lost, Math.round(B.battle.expDrainBase * 0.2 * B.battle.expDrainOutsideMul), '基礎値 × 割合（絶頂の外は抑えめ）');
   assert.equal(a.lost, b.lost, 'レベルが違っても、同じ量');
   assert.ok(Math.abs(a.units - a.lost) < 1e-9, '敵が育つ量も同じ');
-  // 重なる堕落：永続デバフを 6 個重ねると 2 段（×10）。癖 4 つ ＋ 仮の子 2 人の蓄積デバフ
-  const d = hi.save.persistent.debuffs;
-  d.fallHabit.stage = 1; d.touchHabit.stage = 1; d.beggingHabit.stage = 1;
-  d.edgeHabit = { ...(d.edgeHabit ?? {}), stage: 1 };
-  hi.save.persistent.conditioning = { kissLinger: { stage: 1, onsetKeys: [], recovery: 0 }, thiefCarefree: { stage: 1, onsetKeys: [], recovery: 0 } };
-  hi.combat.debuffEpoch += 1;
+  // すべてのドレイン：弱さの合計 7% ごとに +1%（前の「重なる堕落」の代わり）
+  hi.save.persistent.weak = { hand: 70 };
   hi.combat.hs.exp = 1e7;
   const c = hi.combat.drainHeroExp(0.2);
-  assert.equal(hi.combat.stackedFallMul(), B.stackedFall.expMul[1], '6 個で 2 段');
-  assert.equal(c.lost, Math.round(B.battle.expDrainBase * 0.2 * B.battle.expDrainOutsideMul * B.stackedFall.expMul[1]), '吸われる量も ×10');
+  assert.ok(Math.abs(hi.combat.stackedFallMul() - 1.1) < 1e-9, '70% → すべてのドレイン ×1.1');
+  assert.equal(c.lost, Math.round(B.battle.expDrainBase * 0.2 * B.battle.expDrainOutsideMul * 1.1), '吸われる量も ×1.1');
   assert.ok(Math.abs(c.units - B.battle.expDrainBase * 0.2 * B.battle.expDrainOutsideMul) < 1, '敵が育つ量は、倍率をかける前');
-  assert.equal(hi.save.persistent.debuffs.stackedFall.stage, 2);
-  assert.ok(hi.logs.some((l) => l.kind === 'stackedFallUp'), '深まったと知らせる');
 }
 
-// 負けると、負かした子の永続デバフが進む（付きやすく）
+// 負けると、とどめの部位に弱くなる
 {
   const s = setup([['kissDevil', 6, 5], ['thiefChan', 7, 5]]);
   s.combat.defeated = { raceId: 'kissDevil', skillId: 'levelDrainKiss', attr: 'mouth', name: 'kissDevil' };
   s.combat.defeatHarvest();
-  // まわりの子が群がって拘束してくる：絶頂が終わるまで進める
   for (let i = 0; i < 400 && s.combat.bound; i++) { s.combat.boundUpdate(0.1); s.combat.climax.update(0.1); }
   finish(s.combat);
-  assert.ok(s.combat.conditions.stage('kissLinger') >= 1, '負けただけで、負かした子の永続段階が進む');
-  // 絶頂させられると、拘束役の蓄積デバフに発症が刻まれる
-  const t = setup([['kissDevil', 6, 5]]);
-  t.combat.startBound(t.enemies[0], 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
-  t.combat.onFinish();
-  assert.equal(t.save.persistent.conditioning.kissLinger.onsetKeys.length, 1);
+  assert.ok((s.save.persistent.weak?.mouth ?? 0) >= B.weakness.step, '唇に弱くなる');
 }
 
 
@@ -1424,7 +1356,7 @@ console.log('give up: ok');
 {
   // 口どうし：お尻が一番弱くても、教え合うのは「口」
   const s = setup([['kissDevil', 9, 5], ['fixMouth', 10, 5]]);
-  s.save.persistent.resistances.hip = -30;
+  s.save.persistent.weak = { hip: 30 };
   const pair = s.combat.bonds.start(s.enemies[0], s.enemies[1]);
   s.combat.bonds.shareWeakness(pair);
   finish(s.combat);

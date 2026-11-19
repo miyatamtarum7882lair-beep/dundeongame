@@ -6,6 +6,7 @@ import {
   MARK_TIER_NAMES, markTier, getMarkScore, getRememberedSkill, applyLearning
 } from '../battle/learning.js';
 import { buildSoftnessList } from '../battle/softness.js';
+import { weakTo } from '../battle/weakness.js';
 
 const UNKNOWN = '？？？';
 
@@ -47,9 +48,6 @@ function buildTendency(markScore, B) {
 export function buildPlayerRecord(persistent) {
   return {
     resistances: { ...persistent.resistances },
-    fallHabit: persistent.debuffs.fallHabit.stage,
-    touchHabit: persistent.debuffs.touchHabit.stage,
-    beggingHabit: persistent.debuffs.beggingHabit.stage,
     climaxCount: persistent.stats.climaxCount,
     defeatCount: persistent.stats.defeatCount
   };
@@ -80,8 +78,7 @@ export function buildCodexEntry(raceId, persistent, B) {
   const score = getMarkScore(persistent, raceId);
   const tier = markTier(score, B);
   const remembered = getRememberedSkill(persistent, raceId);
-  const loseStage = persistent.debuffs.loseHabit.byRace[raceId] ?? 0;
-  const H = B.habit;
+  const weak = weakTo(persistent, raceId);   // その子への弱さ（負け癖の代わり）
 
   return {
     id: raceId,
@@ -118,13 +115,7 @@ export function buildCodexEntry(raceId, persistent, B) {
           : { id: null, name: UNKNOWN }
       )
     },
-    loseHabit: {
-      stage: loseStage,
-      max: H.loseMax,
-      absorbUp: loseStage * H.loseMpPerStage,   // 吸われる MP（技・拘束）
-      mpDrainUp: loseStage * H.loseMpPerStage,
-      attackDown: Math.min(loseStage * H.loseAttackPerStage, H.loseAttackCap)
-    },
+    weakTo: weak,
     revenge: persistent.revengeEnemies
       .filter((r) => r.species === raceId)
       .map((r) => ({ level: r.level }))

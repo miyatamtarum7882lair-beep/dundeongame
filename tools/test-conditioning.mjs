@@ -12,58 +12,47 @@ import { formationFor } from '../src/data/bindFormations.js';
 const C = B.conditioning;
 const kinds = (events) => events.map((e) => e.kind);
 
-// 0〜2 は予兆だけ、警告 → 発症 → 危険域 → 最大
+// 子ごとの蓄積デバフ（ゲージ）は外した（docs/debuffs.md）。ゲージを足しても何も起きない
 {
   const save = createDefaultSave();
   const hc = new HeroConditions(B, () => save);
-  assert.deepEqual(kinds(hc.gain('kissLinger', 2)), ['condGain']);
-  assert.ok(kinds(hc.gain('kissLinger', 1)).includes('condWarn'));
-  const onset = hc.gain('kissLinger', 2, { floorKey: 'a' });
-  assert.ok(kinds(onset).includes('condOnset'));
-  assert.ok(onset.some((e) => e.kind === 'statusAdd' && e.id === 'charmed' && e.stun === 1));
-  assert.ok(kinds(hc.gain('kissLinger', 2)).includes('condDanger'));
-  assert.ok(kinds(hc.gain('kissLinger', 5)).includes('condMax'));
-  assert.equal(hc.value('kissLinger'), C.max);
-  // 魅了が切れたら、少しの間は再発しない
-  for (let i = 0; i < 2; i++) hc.tickTurn(new Set(['thiefChan']));
+  assert.deepEqual(CONDITIONS, {}, '蓄積デバフは無い');
+  assert.deepEqual(hc.gain('kissLinger', 5), [], 'ゲージは増えない');
+  assert.equal(hc.boost('kissDevil', 'drain'), 1);
+}
+
+// 一時状態：付く・切れたら少しの間は再発しない・階をまたぐと消える
+{
+  const save = createDefaultSave();
+  const hc = new HeroConditions(B, () => save);
+  assert.ok(hc.addStatus('charmed', 1).some((e) => e.kind === 'statusAdd' && e.stun === 1));
+  hc.tickTurn(new Set());
   assert.equal(hc.has('charmed'), false);
-  assert.deepEqual(hc.addStatus('charmed', 1), []);
-}
-
-// 別の遭遇で permanentOnsets 回発症すると、永続段階 I。対抗行動で1段階戻る
-{
-  const save = createDefaultSave();
-  const hc = new HeroConditions(B, () => save);
-  const keys = ['f1', 'f1', ...Array.from({ length: C.permanentOnsets - 2 }, (_, i) => 'f' + (i + 2))];
-  for (const key of keys) {
-    hc.gain('thiefCarefree', C.onsetAt, { floorKey: key });
-    save.currentRun.heroStatus.gauges.thiefCarefree = 0;
-  }
-  assert.equal(hc.stage('thiefCarefree'), 0, '同じ階の発症は1回として数える');
-  const ev = hc.gain('thiefCarefree', C.onsetAt, { floorKey: 'last' });
-  assert.ok(ev.some((e) => e.kind === 'condPermanent' && e.stage === 1));
-  assert.equal(hc.stage('thiefCarefree'), 1);
-  for (let i = 0; i < C.recoveryNeed[0] - 1; i++) hc.recordResist('thiefCarefree');
-  assert.ok(kinds(hc.recordResist('thiefCarefree')).includes('condRecover'));
-  assert.equal(hc.stage('thiefCarefree'), 0);
-}
-
-// 階をまたぐと一時状態は消え、ゲージも戻る（通常デバフのリセット）。近くに発生源がいないと減っていく
-{
-  const save = createDefaultSave();
-  const hc = new HeroConditions(B, () => save);
-  hc.gain('thiefCarefree', 6);
-  assert.ok(hc.has('careless'));
+  assert.deepEqual(hc.addStatus('charmed', 1), [], '切れたあと、少しの間は再発しない');
+  hc.addStatus('careless', 3);
   hc.addStatus('offBalance', 2);
   assert.ok(hc.backBind('hip'), '体勢崩しの間は、尻の拘束が背面になる');
   assert.equal(hc.backBind('mouth'), false);
   hc.onFloorStart();
   assert.equal(hc.has('careless'), false);
   assert.equal(hc.has('offBalance'), false);
-  assert.equal(hc.value('thiefCarefree'), 0, '次の階では、ゲージがリセットされる');
-  hc.gain('thiefCarefree', 3);
-  for (let i = 0; i < C.decayEveryTurns; i++) hc.tickTurn(new Set());
-  assert.equal(hc.value('thiefCarefree'), 2);
+}
+
+// 一時状態は、型ごとの予備（18 種）に絞った。外した名前で付けても、いちばん近い予備になる
+{
+  const { STATUS_ALIAS, statusIdOf } = await import('../src/data/conditioning.js');
+  assert.equal(Object.keys(STATUSES).length, 18);
+  for (const [from, to] of Object.entries(STATUS_ALIAS)) {
+    assert.equal(STATUSES[from], undefined, `${from} は外した`);
+    if (to) assert.ok(STATUSES[to], `${from} → ${to}`);
+  }
+  const save = createDefaultSave();
+  const hc = new HeroConditions(B, () => save);
+  hc.addStatus('cornered', 2);
+  assert.ok(hc.has('limp') && hc.has('cornered'), '圧迫 → 骨抜き');
+  assert.deepEqual(hc.addStatus('leashed', 2), [], '予備の無いものは付かない');
+  assert.equal(hc.has('leashed'), false);
+  assert.equal(statusIdOf('nope'), null);
 }
 
 // 台本の検査：存在する演出・SE・状態だけを参照している

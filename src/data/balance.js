@@ -2,6 +2,7 @@
 // すべての暫定値はここに集約する。コードへ直書きしない。値は読み取り専用。
 import { ENEMIES } from './enemies.js';
 import { DECOY_SKILL_NUMS } from './skillsDecoy.js';
+import { STAGE1B_SKILL_NUMS, STAGE1B_GIRL_CFG } from './stage1Girls.js';
 function deepFreeze(obj) {
   for (const value of Object.values(obj)) {
     if (value && typeof value === 'object') deepFreeze(value);
@@ -115,7 +116,7 @@ export const B = deepFreeze({
     hpToMpRate: 0.6,
     climaxHpMul: 0.3,     // 絶頂中の打撃で減る HP の倍率（緩やかに）        // 絶頂以外の打撃は HP を減らさず、最大HP比 × この率 の MP を奪う
     defeatResistDrop: 5,
-    touch: { mpRate: 0.08, resistDrop: 3 }
+    touch: { mpRate: 0.08, expRate: 0.05 }
   },
   enemy: {
     // 敵の HP：hpBase ×（1 + 階ごとの増え幅 ×（階 − 1））。増え幅はステージごと（dungeon.hpPerFloor。階の少ないステージほど大きい）。
@@ -154,10 +155,9 @@ export const B = deepFreeze({
     thiefKiss: { mpRate: 0.09, range: 3, evade: 0.25, allyCharm: 10 },       // 心盗みの投げキッス
     thiefPeek: { mpRate: 0.07, range: 3, evade: 0.2, allyCharm: 14 },        // 谷間のお宝ちらり見せ
     thiefShadow: { mpRate: 0.08, range: 4, evade: 0.1, backBonus: 1.3 },     // 忍び足の背後取り（ツリー）
-    thiefSig: { range: 4 },                                                  // うしろから抱きつき（看板の攻め）
+    thiefSig: { mpRate: 0.16, range: 1, evade: 0.15, allyCharm: 12 },        // 胸の目隠しスリ（看板の技）
     thiefUltHold: { mpRate: 0.3, range: 1 },                                 // 全搾りの背面ホールド（最上位技）
     thiefUltHeart: { mpRate: 0.34, expRate: 0.04, range: 5, windup: true, evade: 0.1, allyCharm: 30 },   // 大怪盗のハート泥棒（最上位技）
-    thiefUltVault: { mpRate: 0.2, expRate: 0.03, range: 3, windup: true, evade: 0.05 },                   // 胸元の金庫、大開放（最上位技）
     // ---- キス小悪魔（docs/girls/kissDevil.md）----
     kissPeck: { hpRate: 0.06, mpRate: 0.06, range: 1 },                                  // ちゅっ
     kissHug: { mpRate: 0.12, range: 1 },                                                  // 抱きしめキス
@@ -204,6 +204,7 @@ export const B = deepFreeze({
     sweetUltLull: { range: 5 },                                                             // 二重のよしよし子守唄（最上位技）
     // 子ごとの技の数値は、作り直し（docs/rework-plan.md）で外した。新しい子の技は、ここに足す
     // evade: 基本の回避率 / backBonus: 背後からだと吸収が増える / bonusWhen: 主人公がその状態だと吸収が増える
+    ...STAGE1B_SKILL_NUMS,   // ステージ 1 の後半の 5 人（data/stage1Girls.js）
     ...DECOY_SKILL_NUMS
   },
   // 最上位技：上位技が「改」になり、その子のレベルが minLevel 以上で使ってくる
@@ -330,7 +331,7 @@ export const B = deepFreeze({
   // 階に長くいると：warnTurn で「これ以上いると危ない」と知らせ、階段の場所が分かる（explore.revealStairsTurns）。
   //   それまで援軍は calmMul 倍の間隔（かなり抑える）。surgeTurn からは surgeMul 倍の間隔で、maxEnemies も +surgeMaxAdd
   //   bigTurn で、階段からエリートの大物が追ってくる（主人公の居場所を知っている）
-  floorPressure: { warnTurn: 100, surgeTurn: 120, calmMul: 3, surgeMul: 0.3, surgeMaxAdd: 6, bigTurn: 160, bigLevelAdd: 10 },
+  floorPressure: { warnTurn: 160, surgeTurn: 180, calmMul: 3, surgeMul: 0.3, surgeMaxAdd: 6, bigTurn: 220, bigLevelAdd: 10 },
   // その階でいちばん経験値を吸った子は、階段を降りても匂いを追ってくる（delayTurns ターン後、来た階段から。レベル +levelAdd）。
   //   minDrain：これ以上吸っていないと追ってこない（呪い「見張られの首輪」なら必ず・早く）
   pursuer: { minDrain: 1, delayTurns: 14, collarDelay: 5, levelAdd: 4 },
@@ -401,7 +402,6 @@ export const B = deepFreeze({
     hpDamageRate: 0.03,
     afterglowSec: 3,
     noAttackSec: 2.5,
-    fallHabitGain: 1,
     maxSec: 15,
     extendPerClimaxSec: 2,
     afterglowTurns: 10,
@@ -609,6 +609,7 @@ export const B = deepFreeze({
       secretLevelDrain: { gold: 0.1 },
       thiefPick: { gold: 0.06, item: 0.25 },       // シーフちゃん：スリ
       thiefShadow: { gold: 0.1, item: 0.35 },      // シーフちゃん：忍び足の背後取り
+      thiefSig: { gold: 0.15, item: 0.6 },         // シーフちゃん：胸の目隠しスリ
       thiefTribute: { gold: 0.08, item: 0.5 }      // シーフちゃん：手ずから貢がせ（拘束中、自分の手で差し出させる）
     },
     gearWearPerPulse: 1,         // 拘束の吸収1回ごとに、その部位の装備が溶かされる量
@@ -764,6 +765,8 @@ export const B = deepFreeze({
     expPer: 0.01,           // 絶頂で吸われる経験値 ×(1 + 濃さ × expPer)（濃さ 100 で ×2）
     decayAboveMul: 20,      // 倍率がこれを超えた分は、時間とともに減衰していく（濃さ 1900 = ×20）
     decayPerSec: 0.06,      // 超えた分の、毎秒これだけの割合が抜ける（約 11 秒で半分）
+    softCapMul: 40,         // 倍率がこれを超えたところは、濃くなりにくい（濃さ 3900 = ×40）
+    softCapGainMul: 0.25,   // 超えたところで濃くなる量の倍率
     finalCumGapSec: 0.55,   // 最後のドレインの、2 回の射精音の間
     climaxPulseUse: 0.05,   // 絶頂中、吸われるたびに減る濃さ（絶頂した瞬間の濃さに対する割合）
     finalLeadSec: 1,        // 最後のドレイン：絶頂の残りがこの秒数になったら始める（絶頂の時間は止めて待つ）
@@ -971,7 +974,6 @@ export const B = deepFreeze({
     resistDrop: 3,         // その部位の耐性が永続で下がる
     condGain: 2.0,         // その子の蓄積デバフ
     charmedTurns: 1,       // 魅了（1ターン動けない）
-    touchHabitGain: 2,     // 接触癖の進み
     loseChance: 0.35       // その子への負け癖が進む確率
   },
   // 敵にアイテムを奪われ、その場で使われてしまう
@@ -1135,6 +1137,7 @@ export const B = deepFreeze({
   // 敵ごとのスキルツリー（battle/skillTree.js・data/skillTrees.js）。ゲームをまたいで残る
   // 女の子ごとのしくみ（battle/girls/<子のID>.js）。キャラ設計書は docs/girls/<子のID>.md
   girls: {
+    ...STAGE1B_GIRL_CFG,   // ステージ 1 の後半の 5 人（data/stage1Girls.js）
     thiefChan: {
       // カモ度（0〜100。その冒険のあいだ）。100 になったら、もう下がらない
       kamo: {
@@ -1145,19 +1148,11 @@ export const B = deepFreeze({
         idleSec: 3,            // 拘束中、これだけ連打しないと「連打をやめた」
         drainMax: 0.3,         // カモ度 100 で、彼女が吸う量 +30%
         surrenderMax: 0.5,     // カモ度 100 で、背後からの拘束の「はじめから身を任せている分」+50%（backAttack.bindSurrender に対して）
-        callAt: 50             // これ以上で「カモくん」
-      },
-      // 胸元の金庫：盗んだ物（経験値・アイテム・心）を貯める。貯めた量が強さになる
-      vault: {
-        expShare: 0.1,         // 彼女が吸った経験値のうち、金庫に入る割合（強さの点には、1 回の吸い上げ = 1 点）
-        ptsPerStage: 12,       // 点がこれだけで、金庫の段が 1 つ上がる
-        maxStage: 5,
-        drainPerStage: 0.06,   // 段ごとに、吸う量 +6%（溜め込み癖で ×greedyMul）
-        greedyMul: 2.5,
-        greedyOpenTurns: 1,    // 溜め込み癖：盗んだ直後は欲張って、受けるダメージ ×greedyHitMul
-        greedyHitMul: 1.5,
-        interestEvery: 4,      // 利子：このターンごとに、点 +1
-        openPerStage: 0.35     // 胸元の金庫、大開放：段ごとに威力 +35%（使うと金庫は空になる）
+        callAt: 50,            // これ以上で「カモくん」
+        fastMul: 1.5,          // カモの目利き（ウェブ）：上がり方
+        stickyMul: 0.5,        // カモは逃がさない（ウェブ）：下がり方
+        earlyLockAt: 80,       // いいカモ発見（ウェブ）：このカモ度で「カモ確定」
+        squeezeMax: 0.3        // カモの搾り方（ウェブ）：カモ度 100 で、技で吸う量 +30%
       },
       // 背面ホールドの 3 段（脱力 = bound.surrenderRate で進む）
       hold: {
@@ -1167,8 +1162,7 @@ export const B = deepFreeze({
         dasedaseUp: 1.6,       // だせだせ♡強化（ツリー）：2 段目・3 段目に、さらに
         pressSurrenderPerSec: 0.06,   // 身を任せる：脱力の溜まりが速くなる
         tributeEverySec: 4,    // 手ずから貢がせ（ツリー）：拘束中、このくらいの間隔で、自分の手で差し出させる
-        ultMul: 2.2,           // 全搾りの背面ホールド：はじめから 3 段目、さらに吸う量 ×ultMul
-        sigStartSurrender: 0.3 // 看板の攻めが決まったとき：2 段目の近くから始まる
+        ultMul: 2.2            // 全搾りの背面ホールド：はじめから 3 段目、さらに吸う量 ×ultMul
       },
       flee: { turns: 2, weight: 6 },          // 目覚め 0〜1：盗んだら離れる
       lurk: { awaken: 2 },                    // 目覚め 2：物陰で待つ（見えていても、隣に来るまで近づかない）
@@ -1178,10 +1172,14 @@ export const B = deepFreeze({
       peekStrong: 1.6,                        // ちらり上手（ツリー）：ちらり見せの威力
       kissSteal: { turns: 3 },                // 意地泥棒（ツリー）：投げキッスが当たると、誘惑に弱くなる（注意散漫）
       likeSteal: { charmChance: 0.4 },        // 好意泥棒（ツリー）：投げキッスで魅了される確率
-      splitBook: { goldMul: 2 },              // 山分けの帳簿（ツリー）：盗むお金
-      cloak: { recloakTurns: 3, ambushSurrender: 0.45 }   // 完全体：透明化（攻撃が当たると解ける）。背後から現れると、深く身を任せてしまう
+      // ないしょの透明化（ウェブのブリッジ）：主人公から hideDist マス以上離れると消える（姿もオーラも）。revealDist マスまで近づくと現れる。
+      //   背後から現れて抱きつくと、深く身を任せてしまう（ambushSurrender）
+      cloak: { hideDist: 4, revealDist: 1, ambushSurrender: 0.45 },
+      // 隙うかがい（ウェブのブリッジ）：主人公の正面にいたら一歩引く確率・背後からの拘束の選ばれやすさ
+      ai: { stepBackChance: 0.6, backBindMul: 2.5, blinkEvery: 4 }   // blinkEvery：背後へ回るのは、このターンごとに 1 回まで
     },
     kissDevil: {
+      ai: { closeAt: 3, keepDist: 3 },        // 取り囲みキス（ウェブのブリッジ）：印 closeAt から詰める。それまでは keepDist マス離れる
       // キスの印（0〜5。完全体は 6）：主人公につく。増えるほど魅了され、最後は動けない
       mark: {
         max: 5, maxComplete: 6,
@@ -1214,6 +1212,7 @@ export const B = deepFreeze({
       hugUp: 1.3                            // 甘えんぼの道 4 段：拘束で吸う量
     },
     jitoMaid: {
+      ai: { sidestepChance: 0.6, readRange: 6 },   // 先読み（ウェブのブリッジ）：正面から外れる確率・先回りする距離
       // 観察（0〜5。その冒険のあいだ）：彼女が主人公を見ているあいだに進む
       watch: {
         max: 5, everyTurns: 3, sight: 6, fastMul: 1.5,
@@ -1231,6 +1230,7 @@ export const B = deepFreeze({
       reportTurns: 3          // 読み上げ：弱点看破（吸われる経験値が増える）のターン
     },
     sweetOnee: {
+      ai: { watchDist: 3 },                   // 見守り（ウェブのブリッジ）：付け込めるまで、この距離を保つ
       // 安心（0〜100。主人公につく）。溜まるほど損になる
       relief: {
         max: 100, pat: 10, patUp: 15, heart: 15, accept: 25, comfort: 10, comfortUp: 20, idlePerTurn: 3,
@@ -1245,6 +1245,62 @@ export const B = deepFreeze({
       holdReliefEvery: 3      // 恋人つなぎで、安心が上がる間隔（秒）
     }
   },
+  // スキルウェブ（docs/skill-web.md）：中央が開いたとき、同じ系統の子・同じステージの子のゾーンに入る点（ゾーンごと）
+  web: { spreadLineage: 6, spreadStage: 2 },
+  // 拠点の「織り直しの祭壇」（battle/webTrade.js）：雪辱ポイントの出し入れ
+  //   weakStepCost：永続デバフを 7% 消す値段／eraseBase + erasePerStep × 段：敵のウェブのノードを 1 つ消す値段（後ろほど高い）
+  //   sellGain：敵のウェブのノードを 1 つ開いたときにもらえる雪辱ポイント（少なめ。消す値段より必ず安い）
+  // 拠点の「補充の箱」：持っている数が、この数より少なければ、この数にする（補充の心得の段 0〜3）
+  refill: [
+    { manaVial: 1 },
+    { manaVial: 2, purifyingDrop: 1 },
+    { manaVial: 2, purifyingDrop: 2, charmAmulet: 1 },
+    { manaVial: 3, purifyingDrop: 2, charmAmulet: 2, lurePerfume: 1 }
+  ],
+  webTrade: { weakStepCost: 30, eraseBase: 25, erasePerStep: 6, sellGain: 4 },
+  // レアスキル（data/rareSkills.js・battle/rareSkill.js）。勇者のウェブのブリッジの先。冒険に持っていけるのは 1 つだけ
+  //   cost：開く値段（雪辱ポイント）。bladeMul 剣気のダメージ・reasonMul 理性の吸われる量・sealMul 封印で残る弱さの割合・vowRpMul 誓いの雪辱ポイント
+  // 女の子ごとの立ち回り（2026-11-19。docs/girls/tactics.md）：似たり寄ったりにならないよう、ひとりずつ違う役割
+  //   thiefSteal：拘束されている主人公から、隣でスリを働く（every ターンに 1 回）
+  //   kissSignal：キスの印が at になると、階の子みんなに居場所を知らせる（1 階に 1 回）
+  //   peachShove：お尻で、ほかの子のいるほうへ押しやる（scan マス先に子がいるとき、chance）
+  //   maidCoach：観察 at から、ほかの子に主人公の弱点を教える（その部位の技を mul 倍選びやすい）
+  //   sweetNap：安心 at 以上で、彼女のそばで何もしないと「魔力漏出」（turns。力が抜けていく）
+  //   sisterChorus：dist マス以内で、ほかの子の技が当たっても、審判のカウントが減る（1 ターンに 1 回）
+  //   impSupport：ほかの子が拘束していると、離れたまま範囲の吐息で援護（範囲の技を mul 倍選びやすい）
+  //   dancerCheer：まわり range マスの子に声援の舞（turns ターン、吸う量 ×mul。every ターンに 1 回）
+  tactics: {
+    thiefSteal: { every: 3 },
+    kissSignal: { at: 3 },
+    peachShove: { chance: 0.4, scan: 3 },
+    maidCoach: { at: 2, mul: 1.6 },
+    sweetNap: { at: 60, turns: 3, dist: 1 },
+    sisterChorus: { dist: 3 },
+    impSupport: { mul: 3 },
+    dancerCheer: { range: 3, turns: 3, mul: 1.25, every: 5 }
+  },
+  // 床のトラップ（docs/traps.md・data/floorTraps.js・battle/combatFloorTraps.js）。踏むまで分からない（罠見の水晶で見える）
+  //   perFloor：1 階あたりの数（perFloorAdd × (階 - 1) を足す）／goodRate：良い効果の割合／minStartDist：来た階段からこのマス数より近くには置かない
+  //   heal：癒やしの泉の MP（最大の割合）／buffTurns：加護・力・苔のターン／rpBase：雪辱の欠片（+ 階）
+  //   fogTurns・leakTurns・pitTurns・exposeTurns：一時状態のターン／shackleSteps：近くの子が寄ってくる歩数
+  //   memoryDensity：甘い記憶の床で濃くなる量（技 5 回ぶん）／slickN・slickTurns：ぬるぬるの床
+  floorTraps: {
+    perFloor: { min: 3, max: 5 }, perFloorAdd: 0.25, goodRate: 0.3, minStartDist: 4,
+    heal: 0.35, buffTurns: 8, rpBase: 3,
+    fogTurns: 5, leakTurns: 3, pitTurns: 2, exposeTurns: 4, shackleSteps: 2,
+    memoryDensity: 90, slickN: 6, slickTurns: 8
+  },
+  // ユニーク（docs/girls/unique.md）：ほかの子より少し出にくい（spawnMul）。HP・吸う量 ×1.3。倒すと雪辱ポイント +rp。中央が開いたときの系統への伝わり ×spreadMul
+  unique: { spawnMul: 0.7, hpMul: 1.3, drainMul: 1.3, rp: 30, spreadMul: 2 },
+  rareSkills: { cost: 500, bladeMul: 1.4, reasonMul: 0.85, sealMul: 0.5, vowRpMul: 1.5 },
+  // 連携（battle/combatLink.js）：主人公のまわり 8 マスの同じ系統の子。ウェブで開いたノードが openNeed 以上の子だけ加われる
+  //   perMember：2 人目から 1 人ごとに吸う量 +・formMul：系統の人数がそろった陣形（三角・菱形・環）の吸う量
+  //   pincerMul・pincerBindMul：前後挟み撃ち（シーフちゃん × キス小悪魔）の吸う量と、拘束の選びやすさ
+  link: { openNeed: 8, perMember: 0.12, formMul: 1.5, pincerMul: 1.35, pincerBindMul: 2 },
+  // ゲームオーバーの選択肢（ui/defeatRecapView.js・battle/defeatChoice.js）
+  //   vow「悔しさを刻む」：雪辱ポイント ×rpMul。ウェブはそのまま
+  //   forget「記憶を薄める」：この冒険で女の子たちのウェブに入った点を webKeep の割合だけ残す。雪辱ポイント ×rpMul
+  defeatChoice: { vow: { rpMul: 1.5 }, forget: { rpMul: 0.5, webKeep: 0.5 } },
   skillTree: {
     stageNeed: [3, 6, 10, 15, 20],   // 各段に上がるのに要る点（1 段目から）。5 段で合計 54 点
     completeAt: 5,                    // 3 本とも、この段に届くと完全体
@@ -1280,12 +1336,14 @@ export const B = deepFreeze({
     burstKeep: { mp: 0.5 }, burstSecMul: 0.4,
     burstAfterglowMul: 0.35,   // 暴発の余韻（行動不能になりやすいターン数）：ふつうの絶頂のこれだけ（最低 1 ターン）   // 暴発：MP は半分までしか戻らない（濃さは最後のドレインが無いので、使い残しがそのまま残る）
     growMul: 2,
+    drainLineSec: 3,        // 絶頂の最中の言葉責めが入れ替わる間隔（秒。拘束の絶頂も同じ）
     finish: { below: 0.3, ultimate: 0.5 },
     sceneSec: { see: 2.6, tease: 2.2, after: 3.0, afterBurst: 1.2 },
     // チャームポイントで吸う（ui/soloSceneView.js）：責め 1 段ごとの寄り tease・余韻の寄り after・いちばん寄ったときの拡大 zoom・部位を置く高さ centerY（画面の割合）
     charmFocus: { tease: 0.18, after: 0.4, zoom: 1.7, centerY: 0.42 } },
   // 演出の早送り：Ctrl を押している間、ゲームの時間が speed 倍で進む（拘束・選択肢の最中は等速）
   fastForward: { speed: 3 },
+  defeatSkipSpeed: 8,     // 敗北の「目を閉じる」：真っ暗なまま、この倍の速さで演出を進める（吸われる量は同じ）
   // 拠点（雪辱ポイント）
   baseCamp: {
     rpOnDefeat: { base: 10, perFloor: 5, perClimax: 2 },
@@ -1515,6 +1573,11 @@ export const B = deepFreeze({
     announceFrom: 5,
     titles: [[0, '焦らし見習い'], [5, '焦らし上手'], [15, '寸止め名人'], [30, '焦らしの達人'], [60, '寸止めの女王']]
   },
+  // 永続デバフの台帳（battle/permanentDebuffs.js）。resistStep：部位の耐性が 0 より下がった分を、この量ごとに 1 段と数える（消すときも 1 段ずつ戻る）
+  permanentDebuffs: { resistStep: 10 },
+  // 永続デバフ「◯◯に弱い」（data/weaknesses.js・battle/weakness.js）。すべての女の子で共通
+  //   step：果てる・負けるたびに増える弱さ（%。上限なし）／globalPer：弱さが step 増えるごとに、すべてのドレイン +この %
+  weakness: { step: 7, globalPer: 1 },
   habit: {
     // 焦らさせ癖：経験値が濃くなるほど溜まる（濃さ edgeNeedBase + edgeNeedPer × 段 で1段）。
     //   段ごとに、焦らしが長く（edgeSecPer）、早く始まり（edgeAtPer）、焦らしの間に濃くなりやすい（edgeDensityPer）
@@ -1541,11 +1604,6 @@ export const B = deepFreeze({
     loseMpPerStage: 0.10,
     loseAttackPerStage: 0.04,
     loseAttackCap: 0.30,
-    fallMax: 5,
-    touchMax: 5,
-    touchPerStage: 3,
-    beggingMax: 5,
-    allyTargetMax: 5,
     // レベル漏れ癖：経験値を吸われてレベルが下がるたびに溜まる。levelLeakPerStage 回ごとに1段（最大5段）
     //   1段ごとに、吸われる経験値が levelLeakExpPerStage ずつ増える
     levelLeakMax: 5,
@@ -1782,7 +1840,9 @@ export const B = deepFreeze({
     cameraFollow: 14,
     bannerSec: 2.5,
     minimapScale: 3,
-    revealStairsTurns: 100,   // 同じ階でこのターン数を過ぎると、ミニマップに次の階段が出る（floorPressure.warnTurn の警告と同じとき）
+    revealStairsTurns: 160,
+    stairSensePer: 40,        // 勇者のスキルウェブ「階段の気配」1 段ごとに、階段が分かるまでのターン -これだけ
+    searchRadius: [0, 8, 16, Infinity],   // ミニマップに映る敵の範囲（索敵の段 0〜3。0 は見えている敵だけ）   // 同じ階でこのターン数を過ぎると、ミニマップに次の階段が出る（floorPressure.warnTurn の警告と同じとき）
     bumpIntervalSec: 0.5,
     combatSec: 0.22
   },
@@ -2025,7 +2085,12 @@ export const B = deepFreeze({
       'kissAsk',             // キス小悪魔：「キスしてほしい？」（ツリー）
       'peachBeg',            // ももちゃん：負けちゃお♡のおねだり
       'maidZone',            // メイドさん：ちらり絶対領域（見る）
-      'sweetRest'            // 甘やかしお姉さん：「もう、休みましょう？」
+      'sweetRest',           // 甘やかしお姉さん：「もう、休みましょう？」
+      'sisterPray',          // 堕ちたシスター：「お祈りの時間です」
+      'dancerAsk',           // 堕ちた踊り子：「いっしょに踊りましょ？」
+      'impAsk',              // 桃色吐息小悪魔：「いっしょに吸お？」
+      'succAsk',             // おっぱいサキュバス：「さわりたいんでしょ？」
+      'plumpAsk'             // むちむちギャル：「ぎゅーってされたいっしょ？」
     ],
     warningSec: 3,
     timeoutSec: 6,
@@ -2060,7 +2125,16 @@ export const B = deepFreeze({
   },
   // 冒険者（味方の NPC。data/adventurers.js / battle/combatAdventurer.js）
   adventurer: {
-    hitShare: 0.1,            // 冒険者の攻撃が当たると、女の子の最大 HP のこれだけを削る（倒せはしない。拘束されたら無力なのは変わらない）
+    hitShare: 0.13,           // 冒険者の攻撃が当たると、女の子の最大 HP のこれだけを削る（×格の hitMul。倒せはしない）
+    // 格（data/adventurers.js の rank）。出やすさ（weight）で強さを分ける：まれな冒険者ほど強いが、吸い尽くされると女の子もぐんと育つ
+    //   hitMul 殴る力 / dodge 捕まえに来た手を、ひらりとかわす確率（群がりに加わる手は半分） / level 冒険者のレベル
+    //   drainMul 吸い尽くされるまでの長さ / growMul 吸った子が育つ量 / levelMul 吸った子のレベルの上がり方
+    ranks: {
+      common: { weight: 5, hitMul: 1, dodge: 0.25, level: [100, 500], drainMul: 1, growMul: 0.7, levelMul: 0.7 },
+      skilled: { weight: 3, hitMul: 1.4, dodge: 0.4, level: [300, 800], drainMul: 1.3, growMul: 1, levelMul: 1 },
+      rare: { weight: 1, hitMul: 1.8, dodge: 0.55, level: [600, 999], drainMul: 1.7, growMul: 1.6, levelMul: 1.6 }
+    },
+    dodgeStunTurns: 1,        // かわされた子は、このターン数ふらつく
     spawnChance: 0.8,         // 階に、冒険者が居合わせる確率
     countWeights: [0.5, 0.35, 0.15],   // 1 人・2 人・3 人の重み（最大 3 人）
     maxAlive: 4,              // 階にいる冒険者は、これまで（敵がまとめて湧くときに、いっしょに来る分も含めて）

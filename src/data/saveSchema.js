@@ -63,6 +63,7 @@ export const saveSchema = {
     },
     enemyLevels: {},
     skillEvolution: {},  // v12 敵種族ID → 技ID → { manual, timeout, progress, evolved }（技ごとの進化）
+    weak: {},            // 永続デバフ「◯◯に弱い」の % （data/weaknesses.js。battle/weakness.js）
     conditioning: {},    // v12 蓄積デバフID → { stage, onsetKeys, recovery }（永続段階 I〜IV）
     learning: {          // v6.6
       markScore: {},          // 種族ID → 0〜100
@@ -72,18 +73,10 @@ export const saveSchema = {
       entries: {}   // 種族ID → { seen, encounters, kills, defeats, charms, begs, firstSeenRun, seenSkills }
     },
     debuffs: {
-      loseHabit: { byRace: {} },
-      fallHabit: { stage: 0 },
-      touchHabit: { count: 0, stage: 0 },
-      beggingHabit: { stage: 0 },
-      allyTarget: { mage: 0, priest: 0 },
-      levelLeakHabit: { count: 0, stage: 0 },   // レベル漏れ癖（レベルが下がった回数）
-      edgeHabit: { progress: 0, stage: 0 },     // 焦らさせ癖（経験値が濃くなった量で溜まる）
-      rubGazeHabit: { progress: 0, stage: 0 },  // 見とれ癖（擦り付け合いに見とれた秒数で溜まる）
-      duoMarks: {}                               // 連携行動の永続デバフ（段取りの id → 段。data/duoPlays.js）
+      // 前の癖（負け癖・レベル漏れ癖・焦らさせ癖・見とれ癖・連携の印）は外した。永続デバフは persistent.weak（◯◯に弱い）
     },
     resistances: { mouth: 0, bust: 0, hip: 0, foot: 0, hand: 0 },
-    consumables: { soothingIncense: 0, purifyingDrop: 0, manaVial: 0, charmAmulet: 0, lurePerfume: 0 },
+    consumables: { soothingIncense: 0, purifyingDrop: 0, manaVial: 0, charmAmulet: 0, lurePerfume: 0, trapSight: 0 },
     // 防具（data/equipment.js）。その冒険だけ。武器は currentRun.hero.weaponItem、装飾品は currentRun.relics / relicBag
     equipment: { armor: null },
     stolenItems: [],   // v14 盗まれたアイテム { id, raceId }（行商ちゃんの店で買い戻せる）
@@ -149,6 +142,7 @@ export const saveSchema = {
 export function wipePermanentDebuffs(persistent) {
   persistent.debuffs = structuredClone(saveSchema.persistent.debuffs);
   persistent.conditioning = {};
+  persistent.weak = {};
   for (const k of Object.keys(persistent.resistances ?? {})) persistent.resistances[k] = Math.max(0, persistent.resistances[k] ?? 0);
 }
 

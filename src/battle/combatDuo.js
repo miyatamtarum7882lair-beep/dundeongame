@@ -167,8 +167,12 @@ export const duoMethods = {
     return this.p.debuffs.duoMarks?.[id] ?? 0;
   },
 
-  /** 成功させられた：その段取りの永続デバフが 1 段深くなる */
-  duoMarkUp(play) {
+  /** 前は「成功させられた段取りの永続デバフが深くなる」だった。永続デバフは果てたときだけ付くので、何もしない */
+  duoMarkUp() {
+    return 0;
+  },
+
+  duoMarkUpOld(play) {
     const D = this.B.duo;
     const d = this.p.debuffs;
     d.duoMarks ??= {};
@@ -186,7 +190,11 @@ export const duoMethods = {
   },
 
   /** その子に吸われる量の倍率（刻まれた連携の永続デバフのうち、その子の部位に当たる、いちばん重いもの） */
-  duoAttrMul(u) {
+  duoAttrMul() {
+    return 1;
+  },
+
+  duoAttrMulOld(u) {
     const D = this.B.duo;
     const marks = this.p?.debuffs?.duoMarks;
     if (!D || !marks || !u?.speciesId) return 1;

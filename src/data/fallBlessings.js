@@ -6,6 +6,7 @@
 // 恩恵は「与えるダメージ」「脱出に必要なクリック数」には触れない。
 import { corruptionState, CORRUPTION, bestFallLevel } from './corruption.js';
 import { ITEMS } from './shopCatalog.js';
+import { rareRpMul } from '../battle/rareSkill.js';
 
 export function fallLevel(persistent) {
   return corruptionState(persistent).level;
@@ -35,7 +36,7 @@ export function hasBlessing(persistent, id) {
 
 // 雪辱ポイントの倍率
 export function fallRpMul(persistent, B) {
-  return 1 + B.fall.rpPerLevel * fallLevel(persistent);
+  return (1 + B.fall.rpPerLevel * fallLevel(persistent)) * rareRpMul(persistent, B);   // レアスキル「雪辱の誓い」も、ここで
 }
 
 // 堕ち度でひらく交換所（雪辱ポイントで交換）

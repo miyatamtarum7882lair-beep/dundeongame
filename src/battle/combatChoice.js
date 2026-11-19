@@ -534,14 +534,6 @@ export const choiceMethods = {
     bound.surrenderRate = Math.min(1, bound.surrenderRate + T.surrender * k);
     bound.elapsed = Math.max(bound.elapsed ?? 0, T.escalateStartSec * k);
     if (T.noEscapeMp) bound.noEscapeMp = true;
-    if (streak || Math.random() < T.loseHabitChance) {
-      const byRace = this.p.debuffs.loseHabit.byRace;
-      const before = byRace[e.speciesId] ?? 0;
-      if (before < this.B.habit.loseMax) {
-        byRace[e.speciesId] = before + 1;
-        this.emit('log', 'loseHabitUp', { name: e.name, stage: before + 1 });
-      }
-    }
     this.refreshBoundRequirement();
     const hb = this.body(this.exp.hero);
     this.fx({ type: 'callout', delay: 0.9, x: hb.x, y: this.head(this.exp.hero).y - 140, text: '（誘惑に乗った代償：抜け出しにくく、深く吸われていく）', color: '#ff9fd0', size: 15, life: 2.2 });

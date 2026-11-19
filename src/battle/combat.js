@@ -55,10 +55,14 @@ import { fenceMethods } from './combatFence.js';
 import { eventMethods } from './combatEvents.js';
 import { climaxKindMethods } from './climaxKind.js';
 import { treeMethods } from './combatTree.js';
+import { linkMethods } from './combatLink.js';
+import { uniqueMethods } from './combatUnique.js';
+import { floorTrapMethods } from './combatFloorTraps.js';
 import { reworkMethods } from './combatRework.js';
 import { signatureMethods } from './combatSignature.js';
 import { girlMethods } from './combatGirls.js';
 import { enemySynergyMethods } from './combatSynergy.js';
+import { weaknessMethods } from './combatWeakness.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 
 export class Combat extends Emitter {
@@ -106,7 +110,7 @@ export class Combat extends Emitter {
       loseHp: (n) => {
         this.hs.hp = Math.max(0, this.hs.hp - n);   // 減る量は堕ち度で決まる（fallClimaxHpLoss。とろけ肌も、そこで）
       },
-      hpLossFor: () => this.fallClimaxHpLoss(),
+      hpLossFor: () => this.rareEndureLoss(this.fallClimaxHpLoss()),   // レアスキル「不屈」：1 度だけ、HP 1 でこらえる
       onDefeat: () => this.defeatByClimax(),
       getBinderCount: () => this.bound?.binders.length ?? 1
     });
@@ -362,6 +366,7 @@ export class Combat extends Emitter {
     this.handleEvents(this.conditions.tickTurn(near), null, null);
     this.floorTurn();   // 特別な階（暗闇の匂い・道場の教え）
     this.girlEach('turnEnd');   // 女の子ごとのしくみ（battle/girls/*.js）
+    this.linkTurn();   // 連携：まわり 8 マスの同じ系統の子（combatLink.js）
 
     for (const u of this.exp.units) {
       if (u.cooldown > 0) u.cooldown -= 1;
@@ -388,6 +393,7 @@ export class Combat extends Emitter {
 
 mixin(Combat,
   heroMethods,
+  weaknessMethods,
   choiceMethods,
   enemyMethods,
   ultimateMethods,
@@ -424,6 +430,9 @@ mixin(Combat,
   eventMethods,
   climaxKindMethods,
   treeMethods,
+  linkMethods,
+  uniqueMethods,
+  floorTrapMethods,
   reworkMethods,
   signatureMethods,
   girlMethods

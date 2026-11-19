@@ -28,7 +28,7 @@ export const RELICS = {
   lovePotion: { cursed: true, name: '惚れ薬の指輪', icon: '♥', desc: '倒したときの経験値 ×1.5', cost: '敵が湧く間隔 ×0.6', eff: { expMul: 1.5, spawnMul: 0.6 } },
   dullArmor: { cursed: true, name: '鈍い鎧', icon: '⛨', desc: '吸われる MP -30%', cost: '連撃が起きない', eff: { drainMul: 0.7, noCombo: true } },
   watcherCollar: { cursed: true, name: '見張られの首輪', icon: '◎', desc: '階に入るとすぐ、階段の場所が分かる', cost: 'その階でいちばん吸った子が、必ず・早く追ってくる', eff: { stairsAtStart: true, pursuerAlways: true } },
-  fallBrand: { cursed: true, name: '堕落の烙印', icon: '❣', desc: '攻撃力 ×1.4', cost: '永続デバフ（重なる堕落・負け癖）の効果 ×1.5', eff: { attackMul: 1.4, debuffMul: 1.5 } },
+  fallBrand: { cursed: true, name: '堕落の烙印', icon: '❣', desc: '攻撃力 ×1.4', cost: '永続デバフ（◯◯に弱い）の効果 ×1.5', eff: { attackMul: 1.4, debuffMul: 1.5 } },
   berserkNeck: { cursed: true, name: '狂戦士の首飾り', icon: '☄', desc: 'MP が 3 割以下のとき、攻撃 ×2', cost: '吸われる MP +20%', eff: { lowMpAttack: 2, drainMul: 1.2 } },
   honeyPot: { cursed: true, name: '蜜壺のペンダント', icon: '❦', desc: '倒したときの経験値 ×1.8', cost: '経験値が濃くなる量 ×1.6', eff: { expMul: 1.8, densityMul: 1.6 } },
   ironMaiden: { cursed: true, name: '鉄の処女', icon: '⛊', desc: 'すべての部位の耐性 +18', cost: '攻撃力 ×0.8', eff: { resistAll: 18, attackMul: 0.8 } },

@@ -113,39 +113,22 @@ const finish = (c) => { for (let i = 0; i < 400 && c.director.busy(); i++) c.dir
 // 永続デバフをすべて消す（デバッグ）
 {
   const p = createDefaultSave().persistent;
-  p.debuffs.fallHabit.stage = 3;
-  p.debuffs.loseHabit.byRace.kissDevil = 2;
-  p.conditioning = { thiefCarefree: { stage: 2, onsetKeys: [], recovery: 0 } };
+  p.weak = { edge: 21, bust: 7 };
   p.resistances.bust = -30;
   assert.ok(collectDebuffs(p, B).length > 0);
   wipePermanentDebuffs(p);
   assert.equal(collectDebuffs(p, B).length, 0, 'すべて消えた');
   assert.equal(p.resistances.bust, 0);
-  assert.deepEqual(p.debuffs.loseHabit.byRace, {});
+  assert.deepEqual(p.weak, {});
 }
 
+// 噂の共有・連鎖発症（永続デバフの相乗効果）は、永続デバフの作り直しで外した（docs/debuffs.md）
 {
-  // 噂の共有：刻んだ子のそばにいる子は、弱点を聞いている
   const t = setup();
-  t.save.persistent.debuffs.loseHabit.byRace.kissDevil = 1;
-  const teller = t.exp.spawnEnemy('kissDevil', t.hero.tx + 3, t.hero.ty, 5);
+  t.save.persistent.weak = { mouth: 70 };
   const near = t.exp.spawnEnemy('thiefChan', t.hero.tx + 4, t.hero.ty, 5);
-  const far = t.exp.spawnEnemy('thiefChan', t.hero.tx - 5, t.hero.ty, 5);
-  assert.equal(t.c.rumorMul(near), B.debuffSynergy.rumorMul, '近くの子は聞いている');
-  assert.equal(t.c.rumorMul(far), 1, '離れた子は聞いていない');
-  assert.equal(t.c.rumorMul(teller), 1, '刻んだ子本人には効かない');
-  assert.ok(t.logs.some((l) => l.kind === 'rumorShared'));
-}
-{
-  // 連鎖発症：ある子の蓄積デバフが発症すると、同じ階のほかの子のゲージも溜まる
-  const t = setup();
-  const a = t.exp.spawnEnemy('kissDevil', t.hero.tx + 2, t.hero.ty, 5);
-  const b = t.exp.spawnEnemy('thiefChan', t.hero.tx - 2, t.hero.ty, 5);
-  const g0 = t.c.conditions.value('thiefCarefree');
-  t.c.handleEvents([{ kind: 'condOnset', id: 'kissLinger', value: 60 }], a, null);
-  assert.ok(t.c.conditions.value('thiefCarefree') > g0, 'ほかの子のゲージも溜まる');
-  assert.ok(t.logs.some((l) => l.kind === 'condChain'));
-  void b;
+  t.exp.spawnEnemy('kissDevil', t.hero.tx + 3, t.hero.ty, 5);
+  assert.equal(t.c.synergyDrainMul(near), 1, '近くにいても、弱点の噂は無い');
 }
 
 console.log('fall / edge / growth / final drain / debuff synergy: ok');

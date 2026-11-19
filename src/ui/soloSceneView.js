@@ -82,7 +82,7 @@ export class SoloSceneView {
       { kind: 'peak', text: info.lines.peak, sec: Infinity },
       { kind: 'after', text: info.lines.after, sec: info.kind === 'burst' ? S.afterBurst ?? S.after : S.after }
     ];
-    const caption = info.kind === 'gaze' ? '触れられてもいないのに……' : info.kind === 'burst' ? '暴発' : null;
+    const caption = info.caption ?? (info.kind === 'gaze' ? '触れられてもいないのに……' : info.kind === 'burst' ? '暴発' : null);
     const cur = {
       info, steps, index: -1, age: 0, fade: 0, closing: false, flash: 0, zoom: 1, pulse: 0,
       th: info.theme ?? { main: '#ff4fa3', glow: '#ffd6ec' },
@@ -205,6 +205,16 @@ export class SoloSceneView {
     c.kick = Math.max(0, c.kick - dt * 2.6);
     const st = c.steps[c.index];
     if (!st) return;
+    // 絶頂の最中：吸い続けながら、言葉責めが数秒ごとに入れ替わる（最後のドレインが始まったら、その台詞）
+    const drainLines = c.info.lines?.drain;
+    if (st.kind === 'peak' && !c.final && drainLines?.length) {
+      st.lineAge = (st.lineAge ?? 0) + dt;
+      if (st.lineAge >= (this.B.solo.drainLineSec ?? 2.6)) {
+        st.lineAge = 0;
+        st.lineIdx = ((st.lineIdx ?? -1) + 1) % drainLines.length;
+        st.text = drainLines[st.lineIdx];
+      }
+    }
     // 最後のドレインの溜め：光とハートが、だんだん多くチャームポイントへ集まり、部位が熱を帯びていく
     const fin = c.final;
     if (fin) {

@@ -1,0 +1,170 @@
+// File: src/ui/heroWebView.js
+// 拠点の「雪辱の祭壇」：プレイヤー（勇者）のスキルウェブ（battle/heroWeb.js）。
+//   中央の「勇者の力の解放」から、糸をたどって開いていく。開けるノードは金色の輪。押すと、雪辱ポイントを払って開く
+//   カーソルを合わせると、名前・効果・値段。ドラッグで動かし、ホイールで拡大縮小
+import { el } from './uiKit.js';
+import { drawWeb, hitWebNode, webNodeInfo, layoutFor, nodeRadius, drawIcon, ICON_LABEL } from './webDraw.js';
+import { HERO_SEED, heroWebView, heroNodeCost, heroNodeAvailable, heroNodeOwned, buyHeroNode, heroOpenCount, heroNodeDef, pressRareNode } from '../battle/heroWeb.js';
+import { rareEquipped } from '../battle/rareSkill.js';
+import { RARE_SKILLS } from '../data/rareSkills.js';
+import { HERO_ZONES } from '../data/heroWeb.js';
+
+export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = () => {}, onOldMenu = null }) {
+  const p = save.persistent;
+  const root = el('div', '', { position: 'fixed', inset: '0', zIndex: '1000', display: 'flex', flexDirection: 'column', background: '#0b0810', color: '#fff', fontSize: '14px' });
+  const top = el('div', '', { display: 'flex', alignItems: 'center', gap: '14px', padding: '10px 16px', borderBottom: '2px solid #9fe3ff55', flexWrap: 'wrap' });
+  const rpLabel = el('div', '', { fontSize: '18px', fontWeight: 'bold', color: '#9fe3ff' });
+  const countLabel = el('div', '', { fontSize: '13px', color: '#d9c4e0' });
+  const rareLabel = el('div', '', { fontSize: '13px', color: '#7ff0ff', fontWeight: 'bold' });
+  const msg = el('div', '', { color: '#ffd6ec', fontSize: '13px' });
+  top.append(el('div', '雪辱の祭壇　勇者のスキルウェブ', { fontSize: '22px', fontWeight: 'bold', color: '#ffb9dc' }), rpLabel, countLabel, rareLabel, msg);
+  const legend = el('div', '', { display: 'flex', gap: '10px', fontSize: '12px' });
+  for (const z of Object.values(HERO_ZONES)) legend.append(el('span', `● ${z.label}`, { color: z.color }));
+  top.append(legend, el('div', '', { flex: '1' }));
+  const mk = (label, fn) => {
+    const b = el('button', label, { padding: '6px 12px', borderRadius: '10px', border: '1px solid #6b5a75', background: '#2a2030', color: '#fff', cursor: 'pointer', font: 'inherit' });
+    b.addEventListener('click', fn);
+    top.append(b);
+  };
+  root.append(top);
+  const wrap = el('div', '', { flex: '1', position: 'relative', overflow: 'hidden' });
+  const canvas = el('canvas', '', { position: 'absolute', inset: '0', width: '100%', height: '100%', cursor: 'grab' });
+  const tip = el('div', '', { position: 'absolute', pointerEvents: 'none', display: 'none', maxWidth: '320px', padding: '8px 10px', borderRadius: '10px', background: 'rgba(18,12,24,.95)', border: '1px solid #9fe3ff88', color: '#fff0f7', fontSize: '12px', lineHeight: '1.5' });
+  wrap.append(canvas, tip);
+  root.append(wrap);
+  root.append(el('div', '中央の「勇者の力の解放」から、糸をたどって開いていく（開けるノードは金色の輪）。いちばん外の六角形はレアスキル（冒険に持っていけるのは 1 つ。開いたものを押すと持ち替え）。押すと開く・カーソルを合わせると説明・ドラッグで動かす・ホイールで拡大縮小', { padding: '6px 16px', color: '#9c8aa3', fontSize: '12px', borderTop: '1px solid #ffffff14' }));
+  document.body.append(root);
+
+  const cam = { x: 0, y: 0, z: 1 };
+  let hover = null;
+  let drag = null;
+  let view = heroWebView(p);
+  const fit = () => {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    cam.z = Math.min(w, h) / 1080;
+    cam.x = w / 2;
+    cam.y = h / 2 + 10;
+  };
+
+  function render() {
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (!w || !h) return;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+    const g = canvas.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    rpLabel.textContent = `雪辱ポイント ${p.rp ?? 0}`;
+    countLabel.textContent = `開いたノード ${heroOpenCount(p)} / ${layoutFor(HERO_SEED).nodes.length}`;
+    const eq = rareEquipped(p);
+    rareLabel.textContent = `持っていくレアスキル：${eq ? `「${RARE_SKILLS[eq].name}」` : 'なし'}`;
+    drawWeb(g, view, { x: cam.x, y: cam.y, scale: cam.z, seed: HERO_SEED, hover });
+    // 開けるノード：金色の輪（雪辱ポイントが足りなければ、うすく）
+    const L = layoutFor(HERO_SEED);
+    for (const n of L.nodes) {
+      if (!heroNodeAvailable(p, n.id).ok) continue;
+      const enough = (p.rp ?? 0) >= heroNodeCost(p, n.id);
+      g.save();
+      g.strokeStyle = enough ? '#ffd36b' : '#ffd36b55';
+      g.lineWidth = Math.max(1.5, 3 * cam.z);
+      g.setLineDash(enough ? [] : [5, 4]);
+      g.beginPath();
+      g.arc(cam.x + n.x * cam.z, cam.y + n.y * cam.z, (nodeRadius(n.kind) + 9) * cam.z, 0, Math.PI * 2);
+      g.stroke();
+      g.restore();
+    }
+  }
+
+  function tipFor(id) {
+    const it = webNodeInfo(view, id, HERO_SEED);
+    const def = heroNodeDef(id);
+    if (!it || !def) return null;
+    const owned = heroNodeOwned(p, id);
+    const av = heroNodeAvailable(p, id);
+    const cost = heroNodeCost(p, id);
+    const rare = id.startsWith('r:');
+    const state = rare && owned
+      ? (rareEquipped(p) === id.slice(2) ? '持っていく（押すと外す）' : '開いている（押すと、これを持っていく。持っていけるのは 1 つだけ）')
+      : id === 'c'
+      ? (av.ok ? `次の 1 段：${cost} ポイント${(p.rp ?? 0) < cost ? '（足りない）' : '（押すと開く）'}` : av.reason)
+      : owned ? '開いている' : av.ok ? `${cost} ポイントで開ける${(p.rp ?? 0) < cost ? '（足りない）' : '（押すと開く）'}` : av.reason;
+    return [`${ICON_LABEL[it.icon] ?? ''}「${it.node?.name ?? def.name}」`, it.head, def.desc, state];
+  }
+  function showTip(id, sx, sy) {
+    const lines = id ? tipFor(id) : null;
+    if (!lines) { tip.style.display = 'none'; return; }
+    tip.replaceChildren(...lines.map((t, i) => el('div', t, i === 0 ? { fontWeight: 'bold', color: '#ffb9dc' } : i === 3 ? { color: '#9fe3ff', marginTop: '2px' } : { color: '#d9c4e0' })));
+    tip.style.display = 'block';
+    tip.style.left = `${Math.min(wrap.clientWidth - 330, sx + 14)}px`;
+    tip.style.top = `${sy + 14}px`;
+  }
+
+  const local = (ev) => { const r = canvas.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; };
+  canvas.addEventListener('mousedown', (ev) => { const m = local(ev); drag = { x: m.x, y: m.y, cx: cam.x, cy: cam.y, moved: false }; canvas.style.cursor = 'grabbing'; });
+  function onUp(ev) {
+    if (!drag) return;
+    const moved = drag.moved;
+    drag = null;
+    canvas.style.cursor = 'grab';
+    if (moved || !root.isConnected) return;
+    const m = local(ev);
+    const id = hitWebNode(m.x, m.y, { x: cam.x, y: cam.y, scale: cam.z, seed: HERO_SEED });
+    if (!id) return;
+    const def = heroNodeDef(id);
+    const wasOwned = heroNodeOwned(p, id);
+    const res = id.startsWith('r:') ? pressRareNode(p, id) : buyHeroNode(p, id);
+    msg.textContent = !res.ok ? res.message
+      : id.startsWith('r:') && wasOwned ? (res.equipped ? `「${def.name}」を持っていく` : `「${def.name}」を外した`)
+        : `「${def.name}」を開いた（−${res.cost}）`;
+    playSE(res.ok ? 'holyChime' : 'tick');
+    if (res.ok) { view = heroWebView(p); onChange(); }
+    render();
+    showTip(id, m.x, m.y);
+  }
+  window.addEventListener('mouseup', onUp);
+  canvas.addEventListener('mousemove', (ev) => {
+    const m = local(ev);
+    if (drag) {
+      if (Math.hypot(m.x - drag.x, m.y - drag.y) > 4) drag.moved = true;
+      cam.x = drag.cx + (m.x - drag.x);
+      cam.y = drag.cy + (m.y - drag.y);
+      tip.style.display = 'none';
+      render();
+      return;
+    }
+    hover = hitWebNode(m.x, m.y, { x: cam.x, y: cam.y, scale: cam.z, seed: HERO_SEED });
+    showTip(hover, m.x, m.y);
+    render();
+  });
+  canvas.addEventListener('wheel', (ev) => {
+    ev.preventDefault();
+    const m = local(ev);
+    const nz = Math.max(0.3, Math.min(3, cam.z * (ev.deltaY < 0 ? 1.15 : 1 / 1.15)));
+    cam.x = m.x - ((m.x - cam.x) * nz) / cam.z;
+    cam.y = m.y - ((m.y - cam.y) * nz) / cam.z;
+    cam.z = nz;
+    render();
+  }, { passive: false });
+  if (onOldMenu) mk('強化の一覧（前の画面）', () => { close(); onOldMenu(); });
+  mk('閉じる（Esc）', () => { close(); onClose?.(); });
+  const onKey = (ev) => {
+    if (ev.key !== 'Escape') return;
+    ev.preventDefault();
+    close();
+    onClose?.();
+  };
+  const onResize = () => render();
+  function close() {
+    window.removeEventListener('keydown', onKey, true);
+    window.removeEventListener('mouseup', onUp);
+    window.removeEventListener('resize', onResize);
+    root.remove();
+  }
+  window.addEventListener('keydown', onKey, true);
+  window.addEventListener('resize', onResize);
+  requestAnimationFrame(() => { fit(); render(); });
+  void drawIcon;
+  return { close };
+}
