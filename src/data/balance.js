@@ -111,6 +111,9 @@ export const B = deepFreeze({
     drainPulseFocusMul: 3,            // 経験値ドレインが主体の技（経験値を吸う割合が MP より多い）は、絶頂の外でも上限 ×3
     drainPulseClimaxMul: 30,          // 絶頂の最中は、上限を 30 倍に（たくさん吸われる。絶頂の外の上限を下げた分）
     drainPulseClimaxMax: 150,         // 絶頂の最中の上限（1 回で 150 段まで）
+    // ドレインの上限は、冒険を始めたレベルに比例（2026-11-20）：上の段数は、始めたレベルが refLevel のときの値。
+    //   始めたレベル ÷ refLevel 倍（minMul〜maxMul）。Lv1000 なら 0.2 倍（絶頂の最中 30 段まで）、Lv9999 なら 約 2 倍（約 300 段まで）。どれだけ少なくても 1 段
+    drainCapByStartLevel: { refLevel: 5000, minMul: 0.01, maxMul: 2 },
     expDrainBase: 100,      // 経験値の吸収の基礎値。吸われる量は「この値 × 各技の割合 × 重なる堕落の倍率」（レベルによる換算はしない）
     regenRate: 0.01,
     hpToMpRate: 0.6,
@@ -397,7 +400,7 @@ export const B = deepFreeze({
     lowMpRateHighErosion: 0.3,
     highErosionThreshold: 50,
     drainSec: 5,
-    chargeSec: 1.2,
+    chargeSec: 3,           // 絶頂の溜め（2026-11-20）：「やばい、くる……」の 3 秒（鼓動・画面の縁・震え・吸い寄せられるハート → 白い光）
     drainMul: 1.5,
     hpDamageRate: 0.03,
     afterglowSec: 3,
@@ -1130,7 +1133,30 @@ export const B = deepFreeze({
     showTouch:  { drainMul: 1.2, points: { charm: 2 }, withinTurns: 3 },     // 見せつけに触れて（触れてから withinTurns ターン以内）
     selfAccept: { drainMul: 1.6, points: { charm: 3 } },                     // 自分から（誘惑を受け入れて捕まった・あきらめた）
     crowd:      { drainMul: 1.3, points: { charm: 1, cruel: 2 }, binders: 3 }, // 何人かに同時に（binders 人以上に拘束されて）
-    afterglow:  { drainMul: 1.6, points: { cruel: 2 } }                      // 追い絶頂（余韻のうちに・解放されて climax.chainTurns ターン以内に、また果てた）
+    afterglow:  { drainMul: 1.6, points: { cruel: 2 } },                     // 追い絶頂（余韻のうちに・解放されて climax.chainTurns ターン以内に、また果てた）
+    // 数えられて果てる（2026-11-20）：堕ちたシスターが dist マス以内で数えていて、カウント countAt 以下で彼女に拘束されている・審判と同じターン（judgeWithin）。
+    //   溜めの 3 秒に「さん・に・いち」が重なり、弾けた瞬間に「ゼロ」。カウントは数え直し。弱さ「数えられると弱い」（カウント weakAt 以下で吸われる量）
+    counted:    { drainMul: 1.2, points: { tease: 3 }, dist: 5, countAt: 0, judgeWithin: 0, weakAt: 2 },
+    // 罠にかかって果てる（2026-11-20）：悪い効果・イベントの罠を踏んでから withinTurns ターン以内。
+    //   果てたあと、女の子たちがまわりに罠を replant 個 仕掛け直す。弱さ「罠に弱い」（罠を踏んでから withinTurns ターンのあいだ吸われる量）
+    trapped:    { drainMul: 1.2, points: { cruel: 1, tease: 2 }, withinTurns: 12, replant: 2 }
+  },
+  // チャームポイントの一瞬（2026-11-20）：一枚絵のチャームポイントのアップ（フラッシュバックの絵だけ。クリティカルや勃起は付かない）
+  //   絶頂の瞬間（その子のシーン以外）・焦らしが始まったとき（edgeChance）・悪い罠を踏んだとき（trapDist マス以内に見える子がいれば）
+  //   gapTurns：絶頂の瞬間のほかは、これだけターンをあける
+  charmGlimpse: {
+    edgeChance: 0.5, trapDist: 8, gapTurns: 3,
+    // 子ごとのチャームポイントのイベント（2026-11-20。docs/girls/charm-events.md）。gap：その子のイベントどうしの間（ターン）
+    thief: { gap: 2, gazeAt: 3, gazeTurns: 1, maxLoot: 6 },   // 谷間の盗品：盗むたびに胸のアップ。盗品 gazeAt 個から、目が離せなくなる（gazeTurns）
+    kiss: { gap: 1 },                                          // 近づく唇：印が増えるたびに、唇が一段ずつ迫る
+    peach: { gap: 0 },                                         // 匂いの一枚絵：とろけ 30・60・90 でお尻が浮かぶ。断ると「ぷいっ」
+    maid: { gap: 0 },                                          // 記録の頁：弱点を知られた・記録完了で、脚のアップに判が押される
+    sweet: { gap: 3 },                                         // なでる手：付け込みの合図・骨抜き・魔力漏出で、手のアップ
+    sister: { gap: 0 },                                        // 振り上げた脚：カウント 1 の鐘で掲げ、審判の踏みしめで踏み下ろす
+    dancer: { gap: 3 },                                        // 舞台の幕：熱狂 40・100、踊りに目を奪われたとき
+    imp: { gap: 2, washSec: 2.6, washAlpha: 0.38 },            // 吹きかけ：もやの上で見とれたとき、唇のアップと、桃色の視界
+    succ: { gap: 0 },                                          // 育つ焼き付き：中毒 30・60・80・100 で胸が大きく。100 で画面の右下に焼き付く
+    plump: { gap: 0, seenDelay: 1.8 }                          // 特等席：見物を始めると画面の右上に小さく。見られて果てると「見ーちゃった♡」
   },
   // 深い絶頂：経験値の濃さが densityAt 以上なら、どの絶頂でも深くなる（吸い上げ ×drainMul・ツリーの点 ×pointMul）
   deepClimax: { densityAt: 1200, drainMul: 1.5, pointMul: 1.5 },   // 自動プレイ（続けて遊ぶ）で、絶頂の瞬間の濃さの上位 1 割ほど
@@ -1280,12 +1306,13 @@ export const B = deepFreeze({
     dancerCheer: { range: 3, turns: 3, mul: 1.25, every: 5 }
   },
   // 床のトラップ（docs/traps.md・data/floorTraps.js・battle/combatFloorTraps.js）。踏むまで分からない（罠見の水晶で見える）
-  //   perFloor：1 階あたりの数（perFloorAdd × (階 - 1) を足す）／goodRate：良い効果の割合／minStartDist：来た階段からこのマス数より近くには置かない
+  //   perFloor：1 階あたりの数（perFloorAdd × (階 - 1) を足す）／onPath・onChoke：踏まれやすい所に置く／goodRate：良い効果の割合／minStartDist：来た階段からこのマス数より近くには置かない
   //   heal：癒やしの泉の MP（最大の割合）／buffTurns：加護・力・苔のターン／rpBase：雪辱の欠片（+ 階）
   //   fogTurns・leakTurns・pitTurns・exposeTurns：一時状態のターン／shackleSteps：近くの子が寄ってくる歩数
   //   memoryDensity：甘い記憶の床で濃くなる量（技 5 回ぶん）／slickN・slickTurns：ぬるぬるの床
   floorTraps: {
-    perFloor: { min: 3, max: 5 }, perFloorAdd: 0.25, goodRate: 0.3, minStartDist: 4,
+    perFloor: { min: 5, max: 7 }, perFloorAdd: 0.5, goodRate: 0.3, minStartDist: 4,
+    onPath: 0.4, onChoke: 4,   // 踏まれやすく：onPath の割合は階段までの道の上、残りは通路・出入り口が onChoke 倍選ばれやすい
     heal: 0.35, buffTurns: 8, rpBase: 3,
     fogTurns: 5, leakTurns: 3, pitTurns: 2, exposeTurns: 4, shackleSteps: 2,
     memoryDensity: 90, slickN: 6, slickTurns: 8
@@ -1332,6 +1359,11 @@ export const B = deepFreeze({
   //   growMul：絶頂の瞬間の吸い上げのうち、その子が育つ分の倍率（拘束の絶頂に対する）
   //   finish：とどめ。必殺技で MP が最大の below（奥義は ultimate）を切ったら、焦らさずに残りも吸い切って果てさせる
   // 技で果てた絶頂（その子のシーン）：拘束の絶頂より少なく感じたので、毎秒の量（expPerSec 0.7 → 3.0）と、1 回の上限（capPulseSec：上限を決めるときの間隔。長いほど上限が大きい）を大きく
+  // 暴発（2026-11-20。docs/burst.md）：経験値の濃さが ×minMul 以上で、ふつうの攻撃を受けると chance で暴発する。
+  //   吸い上げは 1 回だけ（kindMul.burst 倍）。MP は burstKeep.mp まで戻り、余韻は afterglowTurns ターン
+  //   暴発のあと mockTurns ターン「なめられ」：まわりの子が見下して焦らしを増やす（焦らしの長さ ×mockEdgeMul、MP が mockEdgeMpAt 以下で焦らし始める）。
+  //   なめられているあいだ、拘束の焦らしの最中は、もがいても抜けられない
+  burst: { minMul: 10, chance: 0.25, afterglowTurns: 2, mockTurns: 15, mockEdgeMul: 1.6, mockEdgeMpAt: 0.35 },
   solo: { startMul: 1.5, expPerSec: 3.0, capPulseSec: 3.0, pulsesPerSec: 2, shareMul: 1.8, kindMul: { skill: 1, combo: 1, ultimate: 1.6, gaze: 1, burst: 2.0 }, burstTurns: 6,
     burstKeep: { mp: 0.5 }, burstSecMul: 0.4,
     burstAfterglowMul: 0.35,   // 暴発の余韻（行動不能になりやすいターン数）：ふつうの絶頂のこれだけ（最低 1 ターン）   // 暴発：MP は半分までしか戻らない（濃さは最後のドレインが無いので、使い残しがそのまま残る）
@@ -2021,8 +2053,8 @@ export const B = deepFreeze({
     inputLockSec: 0.35,
     riseSec: 0.3,
     holdSec: 0.5,
-    durationSec: { touch: 1.3, strong: 1.7, rematch: 1.5, bind: 1.5 },
-    kindScale: { touch: 0.85, strong: 1, rematch: 0.95, bind: 1 },
+    durationSec: { touch: 1.3, strong: 1.7, rematch: 1.5, bind: 1.5, glimpse: 1.1, climax: 1.6 },
+    kindScale: { touch: 0.85, strong: 1, rematch: 0.95, bind: 1, glimpse: 0.8, climax: 1.05 },
     reducedScale: 0.6,
     warp: { enabled: true },
     art: {

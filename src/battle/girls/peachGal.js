@@ -7,7 +7,7 @@
 import { chebyshev } from '../../dungeon/gridMath.js';
 import { PEACH_DIALOGUE } from '../../data/dialogue/peachGal.js';
 import { treeFlag } from '../skillTree.js';
-import { addMeter, crossed, nearestOf, sayLater } from './common.js';
+import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
 
 const ID = 'peachGal';
 const K_MELT = 'peachGal.melt';
@@ -35,6 +35,9 @@ function addMelt(c, n, e = null) {
   const who = e ?? nearestOf(c, ID, { visible: true })?.unit;
   const line = t === M.temptAt ? SYS.melt30 : t === M.swayAt ? SYS.melt60 : SYS.melt90;
   if (who) sayLater(c, who, 0.4, line);
+  // 匂いの一枚絵（チャームポイントのイベント）：甘い匂いで、お尻が頭に浮かぶ。とろけるほど大きく、長く
+  const step = t === M.temptAt ? 0 : t === M.swayAt ? 1 : 2;
+  if (who) c.charmGlimpse(who, 'hip', 'glimpse', { key: ID, gap: c.B.charmGlimpse.peach.gap, scale: 0.8 + 0.15 * step, sec: 1.2 + 0.4 * step });
   if (t === M.giveUpAt) {
     const hero = c.exp.hero;
     const hb = c.body(hero);
@@ -103,6 +106,13 @@ export const peachKit = {
     }
     if (answer !== 'resist') return;
     addFriend(this, -F.lose.resist);
+    // 断られた：「ぷいっ」と背を向けるけど、お尻はこっちに向いたまま（チャームポイントのイベント）
+    if (this.exp.units.includes(e)) {
+      const h = this.head(e);
+      this.fx({ type: 'callout', delay: 0.3, x: h.x, y: h.y - 30, text: 'ぷいっ', color: '#ff9fc8', size: 20, life: 1.2, rise: 10, wobble: 0.1 });
+      this.later(0.5, () => { if (this.exp.units.includes(e)) this.charmGlimpse(e, 'hip', 'glimpse', { key: ID, gap: 0, scale: 0.75, sec: 1.0 }); });
+      sayLater(this, e, 1.2, pick(SYS.sulkBack));
+    }
     // すねる：少し吸う（おねだりの道 1 段）
     if (flag(this, 'sulk')) {
       sayLater(this, e, 0.6, SYS.sulk);

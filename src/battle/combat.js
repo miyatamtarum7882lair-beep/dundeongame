@@ -65,7 +65,20 @@ import { enemySynergyMethods } from './combatSynergy.js';
 import { weaknessMethods } from './combatWeakness.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 
+// 絶頂の溜めのあいだ、取っておいて弾けた瞬間に出すもの（docs/burst.md 4 章）
+const HELD_ON_CHARGE = new Set(['fx', 'se', 'log', 'later', 'debuffDeepen']);
+
 export class Combat extends Emitter {
+  // 絶頂の溜めのあいだ（climaxHold.capturing）は、見せるものを取っておく（combatClimax.js の flushClimaxHold で出す）
+  emit(name, ...args) {
+    const h = this.climaxHold;
+    if (h?.capturing && HELD_ON_CHARGE.has(name)) {
+      h.queue.push([name, args]);
+      return;
+    }
+    super.emit(name, ...args);
+  }
+
   constructor(B, save, exp) {
     super();
     this.B = B;
@@ -243,6 +256,8 @@ export class Combat extends Emitter {
     this.climax.restore({ afterglowTurns: this.save.currentRun.afterglowTurns ?? 0 });
     this.flashback.cancel();
     this.flashback.syncFloor();
+    this.climaxHold = null;   // 前の階の、出しそびれた絶頂の表示は捨てる
+    this.save.currentRun.trapCaught = null;   // 罠にかかって果てる：前の階の罠は数えない
     this.conditions.onFloorStart();
     this.bonds.reset();
     this.save.currentRun.gazeLock = 0;
@@ -366,6 +381,10 @@ export class Combat extends Emitter {
     this.handleEvents(this.conditions.tickTurn(near), null, null);
     this.floorTurn();   // 特別な階（暗闇の匂い・道場の教え）
     this.girlEach('turnEnd');   // 女の子ごとのしくみ（battle/girls/*.js）
+    if ((this.save.currentRun.mockTurns ?? 0) > 0 && !this.bound) {   // なめられ（暴発のあと）
+      this.save.currentRun.mockTurns -= 1;
+      if (!this.save.currentRun.mockTurns) this.emit('log', 'burstMockEnd', {});
+    }
     this.linkTurn();   // 連携：まわり 8 マスの同じ系統の子（combatLink.js）
 
     for (const u of this.exp.units) {

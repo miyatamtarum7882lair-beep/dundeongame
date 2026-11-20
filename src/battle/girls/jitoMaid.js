@@ -54,13 +54,29 @@ function addWatch(c, n, e = null) {
   if (t === W.weakAt && !run.maidWeakSaid) {
     run.maidWeakSaid = true;
     const weak = weakAttrOf(c.p);
+    recordStamp(c, who, `記録：${ATTR_NAME[weak]}が弱い`, 0);
     sayLater(c, who, 0.4, fill(OWN.includes(weak) ? SYS.weak : SYS.overwrite, weak));
     c.emit('log', 'girlNote', { text: `メイドさんに、弱点（${ATTR_NAME[weak]}）を知られた` });
   } else if (t === W.doneAt && !run.maidDoneSaid) {
     run.maidDoneSaid = true;
+    recordStamp(c, who, '記録完了', 1);
     sayLater(c, who, 0.4, SYS.done);
     c.emit('log', 'girlNote', { text: 'メイドさん：記録、完了。弱点を突く技が、すべて重くなる' });
   } else if (Math.floor(after) > Math.floor(before) && Math.random() < 0.4) sayLater(c, who, 0.4, SYS.watch);
+}
+
+/**
+ * 記録の頁（チャームポイントのイベント）：黒タイツの脚のアップに、判が押される（弱点を知られた・記録完了）
+ */
+function recordStamp(c, who, text, step) {
+  if (!who) return;
+  c.charmGlimpse(who, 'foot', 'glimpse', { key: ID, gap: c.B.charmGlimpse.maid.gap, scale: 0.9 + 0.12 * step, sec: 1.6 + 0.4 * step });
+  const hero = c.exp.hero;
+  const hb = c.body(hero);
+  const y = c.head(hero).y - 150;
+  c.fx({ type: 'callout', delay: 0.45, x: hb.x, y, text: `【${text}】`, color: '#c2d0ea', size: 26 + 6 * step, wobble: 0.02, life: 1.8 + 0.4 * step, rise: 0 });
+  c.fx({ type: 'ring', delay: 0.45, x: hb.x, y, r: 90 + 20 * step, squash: 0.35, color: '#8fa3c8', width: 5, alpha: 0.9, life: 0.5 });
+  c.emit('se', { id: 'maidBell', delay: 0.45, gain: 0.9 });
 }
 
 /** 膝ぐりぐりの段（1〜3） */

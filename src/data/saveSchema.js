@@ -157,6 +157,7 @@ export function newRunHero(persistent, levelUp, startLevel = 1) {
   const level = Math.max(1, Math.round(startLevel));   // 開始レベルは、勇者の力の解放で決まる（デバッグで上書きしない）
   hero.level = level;
   hero.hpLevel = level;
+  hero.startLevel = level;   // 冒険を始めたレベル（ドレインの上限が、これに比例する）
   hero.maxHp = Math.max(1, hero.maxHp + (level - 1) * levelUp.hp + (d.maxHpBonus ?? 0));
   hero.maxMp = Math.max(0, hero.maxMp + (level - 1) * levelUp.mp + (d.maxMpBonus ?? 0));   // 拠点の強化（魔力の器・体力の器）は economy.applyBaseStats で足す
   hero.hp = hero.maxHp;

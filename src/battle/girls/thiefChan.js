@@ -11,6 +11,7 @@
 import { chebyshev } from '../../dungeon/gridMath.js';
 import { THIEF_DIALOGUE } from '../../data/dialogue/thiefChan.js';
 import { treeFlag, awakenLevel } from '../skillTree.js';
+import { sayLater } from './common.js';
 
 const ID = 'thiefChan';
 const K_KAMO = 'thiefChan.kamo';
@@ -76,11 +77,33 @@ function kamoDrainMul(c) {
 }
 
 /** 盗んだ：胸元にしまう仕草（光るだけ。しくみは無い） */
-function pocket(c, e, { line = false } = {}) {
+function pocket(c, e, { line = false, loot = true } = {}) {
   if (!c.exp.units.includes(e)) return;
+  if (loot) lootGlimpse(c, e);
   const b = c.body(e);
   c.fx({ type: 'burst', x: b.x, y: c.head(e).y + 30, shapes: ['heart', 'star'], colors: [GOLD, '#ff5fa2', '#ffffff'], count: 8, speed: [30, 90], size: [3, 7], life: 0.6, gravity: -40, glow: true });
   if (line) c.later(0.5, () => { if (c.exp.units.includes(e)) c.speak(e, pick(SYS.steal)); });
+}
+
+/**
+ * 谷間の盗品（チャームポイントのイベント）：盗むたびに、胸元のアップ。盗品が増えるほど大きく、長く映る。
+ *   盗品 gazeAt 個から、見せびらかされて目が離せなくなる（目が離せない gazeTurns ターン）
+ */
+function lootGlimpse(c, e) {
+  const G = c.B.charmGlimpse.thief;
+  const run = c.save.currentRun;
+  run.thiefLoot = (run.thiefLoot ?? 0) + 1;
+  const n = Math.min(G.maxLoot, run.thiefLoot);
+  if (!c.charmGlimpse(e, 'bust', 'glimpse', { key: ID, gap: G.gap, scale: 0.8 + 0.06 * n, sec: 1.0 + 0.12 * n })) return;
+  const hero = c.exp.hero;
+  const hb = c.body(hero);
+  c.fx({ type: 'callout', delay: 0.2, x: hb.x, y: c.head(hero).y - 150, text: `谷間の盗品 ×${run.thiefLoot}`, color: GOLD, size: 18 + 2 * n, life: 1.6, rise: 8 });
+  c.fx({ type: 'burst', delay: 0.25, x: hb.x, y: c.head(hero).y - 150, shapes: ['star', 'heart'], colors: [GOLD, '#ffffff', '#ff5fa2'], count: 6 + 2 * n, speed: [40, 120], size: [4, 8], life: 0.8, glow: true });
+  c.emit('se', { id: 'pouchRummage', delay: 0.15, gain: 0.7 });
+  if (run.thiefLoot >= G.gazeAt && !c.bound) {
+    c.handleEvents(c.conditions.addStatus('gazeLocked', G.gazeTurns), e, null);
+    sayLater(c, e, 0.9, pick(SYS.lootShow));
+  }
 }
 
 // ---- 背面ホールドの 3 段 ----
@@ -197,7 +220,7 @@ export const thiefKit = {
     run.thiefLastHit = { skillId, turn: this.exp.turnCount };
     const stolen = skillId === 'thiefPick' || skillId === 'thiefShadow' || skillId === 'thiefSig';
     const heart = skillId === 'thiefKiss' || skillId === 'thiefUltHeart';
-    if (stolen || heart) pocket(this, e, { line: stolen && Math.random() < 0.5 });
+    if (stolen || heart) pocket(this, e, { line: stolen && Math.random() < 0.5, loot: stolen });
     // 心泥棒の道
     if (heart && flag(this, 'kissSteal')) this.handleEvents(this.conditions.addStatus('inattentive', cfg(this).kissSteal.turns), e, skillId);
     if (heart && flag(this, 'like') && Math.random() < cfg(this).likeSteal.charmChance) this.handleEvents(this.conditions.addStatus('charmed', 1), e, skillId);

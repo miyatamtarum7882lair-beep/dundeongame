@@ -31,6 +31,10 @@ function addMarks(c, n, e) {
   const hb = c.body(hero);
   c.fx({ type: 'burst', x: hb.x, y: c.head(hero).y - 10, shapes: ['lips'], colors: ['#ff4f9a', '#b04fff', '#ffffff'], count: 3 + after, speed: [30, 90], size: [5, 9], life: 0.7, gravity: -30 });
   c.fx({ type: 'callout', x: hb.x - 46, y: c.head(hero).y - 18, text: `💋×${Math.floor(after)}`, color: '#ff4f9a', size: 15, life: 1.0, rise: 10 });
+  // 近づく唇（チャームポイントのイベント）：印が増えるたびに、唇のアップが一段ずつ大きく、長く迫ってくる。印 5 で画面いっぱい
+  const k = Math.min(M.pinAt, Math.floor(after));
+  const full = after >= M.pinAt && before < M.pinAt;
+  c.charmGlimpse(e, 'mouth', 'glimpse', { key: ID, gap: c.B.charmGlimpse.kiss.gap, force: full, scale: full ? 1.2 : 0.5 + 0.12 * k, sec: full ? 2.0 : 0.7 + 0.15 * k });
   const t = crossed(before, after, [M.faceAt, M.walkAt, M.pinAt]);
   if (t === M.faceAt) sayLater(c, e, 0.5, SYS.mark3);
   else if (t === M.walkAt) sayLater(c, e, 0.5, SYS.mark4);

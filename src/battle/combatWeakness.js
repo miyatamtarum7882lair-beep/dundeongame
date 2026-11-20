@@ -20,9 +20,10 @@ export const weaknessMethods = {
     const def = WEAKNESSES[id];
     this.debuffEpoch = (this.debuffEpoch ?? 0) + 1;
     this.deepenDebuff?.(`weak:${id}`, `${def.label} +${Math.round(ev.after)}%`);
+    const marked = !quiet && this.climaxMark?.(`${def.label} +${round1(ev.after - ev.before)}%（${round1(ev.after)}%）`, def.color);
     if (!quiet) {
       const hero = this.exp.hero;
-      if (hero) {
+      if (hero && !marked) {
         const hb = this.body(hero);
         this.fx({ type: 'callout', delay, x: hb.x + 60, y: this.head(hero).y - 140, text: `${def.label} +${round1(ev.after - ev.before)}%（${round1(ev.after)}%）`, color: def.color, size: 18, life: 2.0, rise: 14 });
       }
@@ -69,6 +70,10 @@ export const weaknessMethods = {
     if (attr === 'bust') m *= weakMul(p, 'bustSlave') * this.bustAddictMul();   // おっぱいサキュバス：専用の永続デバフ・おっぱい中毒
     if (this.bound?.binders?.length >= 2) m *= weakMul(p, 'crowd');
     if (this.climax?.isAfterglow?.()) m *= weakMul(p, 'afterglow');
+    const run = this.save.currentRun;
+    const CK = this.B.climaxKinds;
+    if (run.sisterCounting && (this.meter?.('fallenSister.count') ?? 99) <= CK.counted.weakAt) m *= weakMul(p, 'count');   // 数えられると弱い
+    if (run.trapCaught && (this.exp?.turnCount ?? 0) - run.trapCaught.turn <= CK.trapped.withinTurns) m *= weakMul(p, 'trap');   // 罠に弱い
     const finisher = Boolean(this.solo) || Boolean(pl?.lureStyle) || pl?.ctx?.lure === 'finisher';
     if (finisher) m *= weakMul(p, 'finisher');
     const tempt = Boolean(pl?.flags?.accepted) || Boolean(this.bound?.giveUp) || Boolean(this.bound?.pressing);

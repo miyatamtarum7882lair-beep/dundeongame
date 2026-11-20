@@ -14,6 +14,7 @@
 // 余韻の囮（skillsDecoy.js）だけ。新しい子の技は、その子のキャラ設計書を作ってから足す。
 import { DECOY_SKILL_DEFS } from './skillsDecoy.js';
 import { STAGE1B_SKILL_DEFS } from './stage1Girls.js';
+import { SKILL_SE } from './skillSe.js';
 
 const BASE_SKILL_DEFS = {
   normalAttack: { category: 'attack', fx: 'hit', se: 'thud' },
@@ -109,3 +110,5 @@ const BASE_SKILL_DEFS = {
 };
 
 export const SKILL_DEFS = { ...BASE_SKILL_DEFS };
+// 技ごとの効果音（data/skillSe.js）
+for (const [id, se] of Object.entries(SKILL_SE)) if (SKILL_DEFS[id]) SKILL_DEFS[id] = { ...SKILL_DEFS[id], se };

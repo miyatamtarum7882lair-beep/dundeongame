@@ -23,12 +23,52 @@ export const climaxKindMethods = {
     let kind = this.solo?.kind ?? 'bind';
     if (!CLIMAX_KINDS[kind]) kind = this.solo ? 'skill' : 'bind';
     if (bound && (bound.answer === 'accept' || bound.giveUp)) kind = 'selfAccept';
+    else if (kind !== 'burst' && this.countedBy()) kind = 'counted';
     else if (bound && (bound.condense ?? 0) >= K.edgeBreak.condenseAt) kind = 'edgeBreak';
     else if (this.lastDeclareFire != null && turn - this.lastDeclareFire <= K.declared.withinTurns) kind = 'declared';
+    else if (kind !== 'burst' && run.trapCaught && turn - run.trapCaught.turn <= K.trapped.withinTurns) kind = 'trapped';
     else if ((run.afterglowTurns ?? 0) > 0 || turn - (run.lastClimaxEndTurn ?? -Infinity) <= this.B.climax.chainTurns) kind = 'afterglow';   // 余韻のうちに・解放されてすぐ
     else if (bound && bound.binders.length >= K.crowd.binders) kind = 'crowd';
     else if (run.lastShowTouchTurn != null && turn - run.lastShowTouchTurn <= K.showTouch.withinTurns) kind = 'showTouch';
     return { kind, deep };
+  },
+
+  /**
+   * 数えられて果てる：数えている堕ちたシスター（dist マス以内）。カウント countAt 以下で彼女に拘束されているか、審判と同じターン。いなければ null
+   */
+  countedBy() {
+    const K = this.B.climaxKinds.counted;
+    const run = this.save.currentRun;
+    const hero = this.exp?.hero;
+    if (!run.sisterCounting || !hero) return null;
+    const turn = this.exp.turnCount ?? 0;
+    const n = this.meter?.('fallenSister.count') ?? 99;
+    const judged = turn - (run.sisterJudgeTurn ?? -Infinity) <= K.judgeWithin;
+    const held = n <= K.countAt && (this.bound?.binders ?? []).some((b) => b.unit?.speciesId === 'fallenSister');   // 0 のまま、彼女の脚の中で
+    if (!judged && !held) return null;
+    return this.exp.units.find((u) => u.kind === 'enemy' && u.speciesId === 'fallenSister' && u.hp > 0
+      && Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty)) <= K.dist) ?? null;
+  },
+
+  /** 種類ごとの、絶頂した瞬間のしくみ（数え直し・罠の仕掛け直し） */
+  climaxKindEffects(ck) {
+    const run = this.save.currentRun;
+    this.climaxBy = null;
+    if (ck.kind === 'counted') {
+      const sister = this.countedBy();
+      this.climaxBy = sister;
+      this.setMeter?.('fallenSister.count', this.B.girls.fallenSister.count.start);   // 数え直し
+      run.sisterJudgeTurn = null;
+      this.emit('log', 'girlNote', { text: '数えられたとおり、ゼロで果てた……審判のカウントは、数え直し' });
+    } else if (ck.kind === 'trapped') {
+      this.climaxTrap = run.trapCaught;
+      run.trapCaught = null;
+      const n = this.replantFloorTraps?.(this.B.climaxKinds.trapped.replant) ?? 0;
+      if (n > 0) {
+        this.climaxMark?.(`罠を仕掛け直された（+${n}）`, '#ff6f91');
+        this.emit('log', 'girlNote', { text: `罠にかかって果てた……女の子たちが、まわりに罠を ${n} 個 仕掛け直した（見えない）` });
+      }
+    }
   },
 
   /** 絶頂した瞬間：種類を決めて、演出と、ツリーの点（絶頂させた子だけ） */
@@ -37,6 +77,7 @@ export const climaxKindMethods = {
     this.climaxKind = ck;
     this.lastDeclareFire = null;
     this.save.currentRun.lastShowTouchTurn = null;
+    this.climaxKindEffects(ck);
     const units = this.climaxBinders().map((b) => b.unit).filter(Boolean);
     this.showClimaxKind(ck, units);
     // スキルツリー：絶頂させた子（同じ子が二人いても、その子の木に 1 回）
@@ -74,7 +115,7 @@ export const climaxKindMethods = {
     const hb = this.body(hero);
     const hy = this.head(hero).y;
     const label = deep ? `${DEEP_CLIMAX.label}・${def.label}` : def.label;
-    this.fx({ type: 'callout', delay: 0.15, x: hb.x, y: hy - 190, text: `〈${label}〉`, color: deep ? DEEP_CLIMAX.color : def.color, size: deep ? 34 : 26, wobble: 0.06, life: 2.4 });
+    this.fx({ type: 'callout', delay: 0.15, x: hb.x, y: hy - 200, text: `〈${label}〉`, color: deep ? DEEP_CLIMAX.color : def.color, size: deep ? 34 : 26, wobble: 0.06, life: 2.4 });
     for (let i = 0; i < def.ring; i++) {
       this.fx({ type: 'ring', delay: 0.15 + 0.12 * i, x: hb.x, y: hb.y - 20, r: 80 + 40 * i, color: i % 2 ? '#ffffff' : def.color, width: 5, alpha: 0.85, life: 0.8 });
     }
@@ -83,7 +124,7 @@ export const climaxKindMethods = {
     if (deep) {
       this.fx({ type: 'wash', color: DEEP_CLIMAX.color, alpha: 0.42, mode: 'full', life: 2.2, inSec: 0.15 });
       this.fx({ type: 'swirl', delay: 0.1, x: hb.x, y: hb.y - 30, shapes: DEEP_CLIMAX.shapes, colors: [DEEP_CLIMAX.color, '#ff2d86', DEEP_CLIMAX.glow], count: 44, r0: 260, r1: 8, turns: 1.8, life: 1.6, size: [6, 13], glow: true });
-      this.fx({ type: 'callout', delay: 0.7, x: hb.x, y: hy - 150, text: '経験値の、いちばん濃いところから……', color: DEEP_CLIMAX.glow, size: 18, life: 2.4 });
+      this.fx({ type: 'callout', delay: 0.7, x: hb.x, y: hy - 232, text: '経験値の、いちばん濃いところから……', color: DEEP_CLIMAX.glow, size: 18, life: 2.4 });
       this.emit('se', { id: 'megaDrain', delay: 0.25, gain: 1.1 });
       this.emit('se', { id: 'impactBoom', delay: 0.05, gain: 0.9 });
     }

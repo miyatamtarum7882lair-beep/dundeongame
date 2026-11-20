@@ -52,6 +52,8 @@ function setCount(c, n, e) {
   if (after > before) return;
   showCount(c, e, after);
   if (after === 1) {
+    // 振り上げた脚（チャームポイントのイベント）：鐘とともに、黒いストッキングの脚が掲げられる
+    if (e) c.charmGlimpse(e, 'foot', 'glimpse', { key: ID, gap: c.B.charmGlimpse.sister.gap, scale: 0.9, sec: 1.6 });
     c.fx({ type: 'wash', color: VIOLET, alpha: 0.22, mode: 'edge', life: 1.2, inSec: 0.05 });
     c.emit('se', { id: 'holyChime', gain: 0.9 });
     c.emit('log', 'girlNote', { text: '鐘が鳴った……審判のカウント、あと 1（次で審判の踏みしめ。叩くか、離れれば止まる）' });
@@ -90,6 +92,11 @@ export const sisterKit = {
     if (skillId === 'sisterJudge') {
       // 審判が済んだ：赦しなき鐘（足に弱い）・数え直し
       if (flag(this, 'bell')) this.gainWeakness('foot', cfg(this).bellWeak, { delay: 1.2 });
+      run(this).sisterJudgeTurn = this.exp.turnCount;   // 数えられて果てる（climaxKind.js）
+      // 踏み下ろし（チャームポイントのイベント）：掲げた脚が、大きく踏み下ろされる
+      this.charmGlimpse(e, 'foot', 'glimpse', { key: ID, gap: 0, force: true, scale: 1.25, sec: 1.4 });
+      this.fx({ type: 'shake', power: 1.4 });
+      this.emit('se', { id: 'collectStomp', gain: 1 });
       this.setMeter(K_COUNT, flag(this, 'double') ? C.afterJudgeDouble : C.afterJudge);
       run(this).sisterCounting = true;
       return;

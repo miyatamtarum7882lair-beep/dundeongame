@@ -41,6 +41,7 @@ export const PEACH_DIALOGUE = {
   },
   // しくみの台詞（battle/girls/peachGal.js）
   sys: {
+    sulkBack: ['……べつに、いいもん。ふんっ', 'ぷいっ。……でも、お尻はこっち向けとくね？', 'もう知らない……ちらっ'],
     melt30: 'えへへ、いい匂いでしょ？',
     melt60: 'ほらほら、もっと嗅いで？♡',
     melt90: 'もう、がんばらなくていいじゃん……ね？',

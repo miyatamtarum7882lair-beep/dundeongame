@@ -55,7 +55,7 @@ for (const [kind, id] of Object.entries(CLIMAX_KIND_WEAKNESS)) {
   assert.ok(CLIMAX_KINDS[kind], `果て方 ${kind}`);
   assert.ok(WEAKNESSES[id], `弱さ ${id}`);
 }
-assert.deepEqual([...new Set(Object.values(CLIMAX_KIND_WEAKNESS))].sort(), ['afterglow', 'crowd', 'edge', 'finisher', 'gaze', 'tempt'].sort(), '果て方の弱さは 6 つ');
+assert.deepEqual([...new Set(Object.values(CLIMAX_KIND_WEAKNESS))].sort(), ['afterglow', 'count', 'crowd', 'edge', 'finisher', 'gaze', 'tempt', 'trap'].sort(), '果て方の弱さは 8 つ');
 
 // ---- 台帳と欄 ----
 {
@@ -98,6 +98,8 @@ function setup() {
   assert.ok(t.c.climax.tryStart({ bound: true, mp: 0 }));
   assert.equal(t.c.climaxKind.kind, 'bind');
   assert.deepEqual(t.save.persistent.weak, { hip: 7 }, 'お尻の子に拘束されて果てた：お尻に弱い +7%');
+  assert.ok(!t.logs.some((l) => l.kind === 'weaknessUp'), '溜めのあいだは、まだ見せない');
+  t.c.climax.update(B.climax.chargeSec + 0.1);   // 弾けた瞬間に
   assert.ok(t.logs.some((l) => l.kind === 'weaknessUp'));
 }
 {

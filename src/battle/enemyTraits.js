@@ -143,7 +143,7 @@ export function onLand(c, pl) {
       hs.mp -= give;
       c.fx({ type: 'damage', delay: 0.3, x: hb.x, y: hy - 44, text: `MP -${give}`, style: 'mp', big: true });
       c.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 20 }, to: c.head(e), shapes: ['dot', 'heart'], colors: [th.sub, th.main], count: 20, size: [4, 8], life: 0.7, glow: true });
-      c.gainDrainExperience(e, give * T.giveMpGrow);
+      c.gainDrainExperience(e, give * T.giveMpGrow, { fromHero: false });
       c.emit('log', 'giveMp', { name: e.name, amount: give });
     }
   }
@@ -155,7 +155,7 @@ export function onLand(c, pl) {
     hs.mp = Math.min(hs.maxMp, hs.mp + mp);
     hs.hp = Math.min(hs.maxHp, hs.hp + Math.round(hs.maxHp * D.hp));
     const ev = c.gainWeakness('hip', undefined, { quiet: true });   // 楽になった代わりに、お尻に弱くなる
-    c.gainDrainExperience(e, D.grow);
+    c.gainDrainExperience(e, D.grow, { fromHero: false });
     c.fx({ type: 'damage', delay: 0.3, x: hb.x, y: hy - 44, text: `MP +${mp}`, style: 'heal', big: true });
     c.fx({ type: 'callout', delay: 0.8, x: hb.x, y: hy - 80, text: '楽になった……代わりに、何かを失った', color: th.sub, size: 20, life: 2.0 });
     c.emit('log', 'sweetDeal', { name: e.name, from: ev?.before ?? 0, to: ev?.after ?? 0 });

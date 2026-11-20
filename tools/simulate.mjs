@@ -98,13 +98,14 @@ function runOnce(save, index) {
   const timers = [];
   combat.on('later', ({ sec, fn }) => timers.push({ t: sec, fn }));   // 画面は無いが、演出が見えている扱いにする（焦らし・見せつけなどが起きる）
   const stat = {
-    run: index + 1, outcome: 'timeout', floor: 1, sec: 0, turns: 0, binds: 0, escapes: 0, climaxes: 0, combos: 0, comboKinds: {},
+    run: index + 1, outcome: 'timeout', floor: 1, sec: 0, turns: 0, binds: 0, traps: 0, escapes: 0, climaxes: 0, combos: 0, comboKinds: {},
     edges: 0, maxDensity: 0, expLost: 0, peakLevel: save.currentRun.hero.level, endLevel: 0, defeatBy: null, choices: 0, encores: 0
   };
   let ended = false;
   let choiceT = -1;
   let clickCarry = 0;
   combat.on('boundStart', () => { stat.binds += 1; });
+  combat.on('log', (kind) => { if (kind === 'floorTrapGood' || kind === 'floorTrapBad') stat.traps += 1; });   // 床のトラップを踏んだ
   combat.on('log', (kind) => { if (kind === 'treeStage') CLIMAX_TALLY.stages += 1; if (kind === 'treeComplete') CLIMAX_TALLY.complete += 1; });
   combat.on('climaxKind', ({ kind, deep }) => {
     CLIMAX_TALLY.kinds[kind] = (CLIMAX_TALLY.kinds[kind] ?? 0) + 1;
@@ -341,6 +342,7 @@ console.table([
   row('かかった時間（分）', stats.map((s) => s.sec / 60)),
   row('ターン数', stats.map((s) => s.turns), (v) => v.toFixed(0)),
   row('拘束された回数', stats.map((s) => s.binds)),
+  row('トラップを踏んだ回数', stats.map((s) => s.traps)),
   row('抜け出した回数', stats.map((s) => s.escapes)),
   row('絶頂した回数', stats.map((s) => s.climaxes)),
   row('焦らされた回数', stats.map((s) => s.edges)),

@@ -8,6 +8,9 @@ import { recordSkillSeen } from './learning.js';
 import { getSoftness, bindersSoftness } from './softness.js';
 import { calcRequiredClicks } from './escape.js';
 import { enemyExpNeeded, enemyLevelUp } from './enemyStats.js';
+import { expNeeded } from './damage.js';
+import { BURST_MOCK } from '../data/burstMock.js';
+import { loseHeroExp } from './expDrain.js';
 import { SKILL_STAGES } from '../data/skillStages.js';
 import { speechFor, sceneLineFor } from '../data/enemyDialogue.js';
 import { CONDITIONS, STATUSES } from '../data/conditioning.js';
@@ -105,6 +108,7 @@ export const bindMethods = {
       this.emit('se', { id: 'backAttack', tx: e.tx, ty: e.ty });
     }
     this.girlHook('bindStart', e, skillId);   // 女の子ごとのしくみ
+    if (this.mocked?.() && this.bound) this.later(0.6, () => { if (this.bound && this.exp.units.includes(e)) this.speak(e, BURST_MOCK.bind[Math.floor(Math.random() * BURST_MOCK.bind.length)]); });   // なめられ：わざと優しく
     this.bindEffect(e, skillId, false);
     this.fx({ type: 'tint', delay: 0.15 });
     this.emit('persist');
@@ -290,6 +294,16 @@ export const bindMethods = {
     if (!bound) return false;
     if (this.climax.escapeLocked()) return true;
     if (bound.selfLocked) return true;   // 自分から溺れている間は、もがけない
+    // なめられ（暴発のあと）：焦らされている最中は、もがいても力が入らない
+    if (this.mocked?.() && bound.edge?.phase === 'edge') {
+      const now = this.exp.turnCount * 1000 + Math.floor((bound.edge.t ?? 0) * 2);
+      if (bound.mockSaidAt !== now) {
+        bound.mockSaidAt = now;
+        const hb = this.body(this.exp.hero);
+        this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 80, text: BURST_MOCK.noEscape[Math.floor(Math.random() * BURST_MOCK.noEscape.length)], color: '#ff9fd0', size: 16, life: 0.9, rise: 8 });
+      }
+      return true;
+    }
     bound.idleSec = 0;
     bound.surrenderRate = Math.max(0, bound.surrenderRate - 0.01);
     this.refreshBoundRequirement();
@@ -323,6 +337,7 @@ export const bindMethods = {
     if (this.bound?.defeatShow) return;
     const bound = this.bound;
     if (!bound) return;
+    if (this.mocked?.() && !bound.edged && !this.climax.isClimax() && this.hs.mp <= this.hs.maxMp * this.B.burst.mockEdgeMpAt) this.startEdge?.();   // なめられ：早めに焦らす
     const wasClimax = this.climax.isClimax();
     this.checkClimaxStart();
     if (!this.bound) return;
@@ -471,9 +486,28 @@ export const bindMethods = {
     return true;
   },
 
+  /** 敵が得た量にそろえるため、主人公の経験値をさらに n 減らす（レベルも下がる） */
+  loseMatchedExp(n, enemy) {
+    const { B, hs } = this;
+    const res = loseHeroExp(hs, Math.round(n), { needFn: (lv) => expNeeded(lv, B), levelUp: B.battle.levelUp, minLevel: B.bound.expDrainMinLevel, keepHp: true });
+    if (!(res.lost > 0)) return;
+    const rs = this.runStats();
+    rs.expLost += res.lost;
+    if (this.harvest) { this.harvest.expLost += res.lost; this.harvest.levelsLost += res.levelsLost; }
+    this.emit('heroExpDrained', { amount: res.lost, levelsLost: res.levelsLost, level: hs.level, soft: this.drainSoft ?? null, quiet: true, attr: null });
+    if (hs.level <= 1 && hs.exp <= 0 && !this.defeated) {
+      this.exhausted = true;
+      if (enemy) this.exhaustDefeat(enemy);
+    }
+  },
+
   // npc：冒険者から吸った分（主人公の敗北にはつながらない）
   // shown：ポップアップに見せる量（主人公の経験値の単位。冒険者から吸った分など、育つ量と見せる量が違うとき）
-  gainDrainExperience(enemy, amount, { shared = false, npc = false, shown = null } = {}) {
+  // fromHero：主人公から吸った分か（false：誘いを受けた・お金や雪辱ポイントを貢いだなど、経験値は減らない育ち）
+  // 主人公から吸った分は、敵が得た経験値（見せる量）と、主人公が失った経験値をそろえる（2026-11-20）：
+  //   失った量（帳簿 expLedger）が足りなければ、足りない分を主人公から吸う。多ければ、敵が得る量をそこまで増やす
+  // 戻り値：見せる量（主人公が失った量と同じ）
+  gainDrainExperience(enemy, amount, { shared = false, npc = false, shown = null, fromHero = true } = {}) {
     if (this.exhausted && !this.defeated && enemy && !npc) this.exhaustDefeat(enemy);
     if (!(amount > 0)) return;
     if (!shared) this.fireDrainDebuffs(enemy);   // 吸われた瞬間：その子の永続デバフが光る
@@ -489,9 +523,20 @@ export const bindMethods = {
       this.p.drainedBy ??= {};
       this.p.drainedBy[enemy.speciesId] = (this.p.drainedBy[enemy.speciesId] ?? 0) + amount;
     }
-    const absorbedExp = amount * (this.B.enemy.absorbExpMultiplier ?? 1);
+    let absorbedExp = amount * (this.B.enemy.absorbExpMultiplier ?? 1);
+    let show = shown;
+    if (show == null && !shared && !npc && fromHero) {
+      const fallMul = this.stackedFallMul();
+      const target = Math.round(absorbedExp * fallMul);
+      const lost = this.expLedger ?? 0;
+      this.expLedger = 0;
+      const final = Math.max(target, lost);
+      if (final > lost) this.loseMatchedExp(final - lost, enemy);   // 足りない分を、主人公から
+      if (final > target && target > 0) absorbedExp *= final / target;   // 多く失っていれば、敵もそこまで得る
+      show = final;
+    }
     enemy.exp += absorbedExp;
-    this.emit('enemyExperience', { enemy, amount: absorbedExp, shown: shown ?? absorbedExp * this.stackedFallMul(), big: Boolean(this.drainBig) });
+    this.emit('enemyExperience', { enemy, amount: absorbedExp, shown: show ?? absorbedExp * this.stackedFallMul(), big: Boolean(this.drainBig) });
     // 一気に何レベルも上がっても、演出とログは1回にまとめる
     let gained = 0;
     const raceId = enemy.speciesId;
@@ -516,7 +561,7 @@ export const bindMethods = {
       }
       // レベルが上がっただけのログは流さない（ポップアップで見せる）。永続能力など、レベルに関わる出来事のログは別に流れる
     }
-    if (!enemy.advancedSkill || enemy.advancedSkillUnlocked) return;
+    if (!enemy.advancedSkill || enemy.advancedSkillUnlocked) return show ?? 0;
     enemy.drainExp += amount;
     if (enemy.drainExp < this.B.enemy.specialUnlockDrain) return;
     enemy.drainExp = this.B.enemy.specialUnlockDrain;
@@ -525,6 +570,7 @@ export const bindMethods = {
     this.emit('log', 'enemySkillLearn', { name: enemy.name, skill: skillName });
     this.emit('anim', { unit: enemy, tag: 'skill_sexyPose' });
     this.fx({ type: 'sparkle', x: this.body(enemy).x, y: this.head(enemy).y });
+    return show ?? 0;
   },
 
   escapeBound(reason = 'escape') {

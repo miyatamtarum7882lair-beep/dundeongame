@@ -28,6 +28,15 @@ export function addAddict(c, n, e = null) {
   if (n < 0 && flag(c, 'sticky')) n *= 0.5;
   const before = addictOf(c);
   const after = addMeter(c, K_ADDICT, n, { max: A.max, label: 'おっぱい中毒', color: '#ff3355', popupAt: 8 });
+  // 育つ焼き付き（チャームポイントのイベント）：中毒の段を越えるたびに、胸のアップが大きく。おっぱい負けで、画面の右下に焼き付く
+  const steps = [A.touchAt, A.askAt, A.wakaraseAt, loseAt(c)];
+  const st = crossed(before, after, steps);
+  const shower = e ?? nearestOf(c, ID, { visible: true })?.unit;
+  if (st != null && shower) {
+    const i = steps.indexOf(st);
+    c.charmGlimpse(shower, 'bust', 'glimpse', { key: ID, gap: c.B.charmGlimpse.succ.gap, scale: 0.8 + 0.15 * i, sec: 1.2 + 0.35 * i });
+    if (st === loseAt(c)) c.later(1.4 + 0.35 * i, () => c.emit('charmDock', { slot: 'succ', unit: shower, attr: 'bust' }));
+  }
   const t = crossed(before, after, [A.wakaraseAt, loseAt(c)]);
   if (t == null) return after;
   const who = e ?? nearestOf(c, ID, { visible: true })?.unit;

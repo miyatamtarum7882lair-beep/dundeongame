@@ -53,6 +53,14 @@ export const CLIMAX_KINDS = {
   afterglow: {
     label: '追い絶頂', color: '#ff5fa8', shapes: ['heart', 'heartLine', 'star'], ring: 3, wash: 0.3,
     lines: ['まだ余韻のなかなのに、また……♡', 'とろとろのまま、もう一回♡']
+  },
+  counted: {
+    label: '数えられて果てる', color: '#9a7bff', shapes: ['heart', 'star', 'heartLine'], ring: 3, wash: 0.25,
+    lines: ['ちゃんと、ゼロで出しちゃったね♡', '数えられたとおりに、いっちゃった♡', 'ゼロって言われたら、我慢できないんだ？♡']
+  },
+  trapped: {
+    label: '罠にかかって果てる', color: '#ff6f91', shapes: ['heart', 'dot', 'heartLine'], ring: 2, wash: 0.2,
+    lines: ['罠にかかって、そのまま……♡ ばかだね♡', 'ふふ、ここに罠があるって知ってたよ？♡', 'かかったら、もう逃げられないね♡ また仕掛けとこ♡']
   }
 };
 

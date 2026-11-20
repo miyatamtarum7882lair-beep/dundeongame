@@ -6,7 +6,7 @@ import { SKILL_DEFS } from '../data/skills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { expNeeded } from './damage.js';
 import { globalWeakMul, weakStageTo } from './weakness.js';
-import { relicEff } from './heroBonus.js';
+import { relicEff, heroStartLevel } from './heroBonus.js';
 import { ClimaxController } from './climaxController.js';
 import { loseHeroExp } from './expDrain.js';
 import { sceneLineFor, climaxVoiceFor, drainLinesFor } from '../data/enemyDialogue.js';
@@ -30,6 +30,14 @@ export const climaxMethods = {
   // quiet：音を鳴らさない（見とれている間の、じわじわとした吸い取り）
   //   pulseSec：パルスの間隔（拘束のリズム・技で果てるシーン）。間隔が長いほど、1 回で失える段数が多い
   // focus：経験値ドレインが主体の技（絶頂の外でも上限が高く、大きな文字のポップアップが出る）
+  /** ドレインの上限の倍率：冒険を始めたレベル ÷ refLevel（balance.battle.drainCapByStartLevel） */
+  drainCapStartMul() {
+    const D = this.B.battle.drainCapByStartLevel;
+    if (!D) return 1;
+    const start = this.hs.startLevel ?? heroStartLevel(this.p, this.B);
+    return Math.min(D.maxMul, Math.max(D.minMul, start / D.refLevel));
+  },
+
   drainHeroExp(rate, { quiet = false, pulseSec = null, focus = false } = {}) {
     const { B, hs } = this;
     const climaxing = this.climax.isClimax() || Boolean(this.bound?.squeeze);
@@ -55,6 +63,7 @@ export const climaxMethods = {
     if (climaxing) maxLv = Math.min(B.battle.drainPulseClimaxMax ?? 60, Math.round(maxLv * (B.battle.drainPulseClimaxMul ?? 1)));
     else if (focus) maxLv = Math.round(maxLv * (B.battle.drainPulseFocusMul ?? 1));
     maxLv = Math.round(maxLv * (1 + (B.fall.capPerLevel ?? 0) * fall));   // 堕ち度：深いほど、一度に吸われる上限も大きい
+    maxLv = Math.max(1, Math.round(maxLv * this.drainCapStartMul()));        // 冒険を始めたレベルに比例（低く始めたら、一度に吸われる段も少ない）
     if (maxLv > 0) {
       let cap = hs.exp;
       for (let k = 1; k <= maxLv && hs.level - k >= 1; k++) cap += expNeeded(hs.level - k, B) - 1;
@@ -69,6 +78,7 @@ export const climaxMethods = {
     });
     res.units = res.lost / scale;   // 敵が育つ量（釣り合いの単位）
     if (res.lost > 0) {
+      this.expLedger = (this.expLedger ?? 0) + res.lost;   // 敵が得た量と合わせるための帳簿（gainDrainExperience で精算）
       if (this.harvest) {
         this.harvest.expLost += res.lost;
         this.harvest.levelsLost += res.levelsLost;
@@ -230,7 +240,7 @@ export const climaxMethods = {
     const hy = this.head(hero).y;
     const k = Math.min(5, chain);
     this.fx({ type: 'wash', color: '#ff2d86', alpha: 0.25 + 0.06 * k, mode: 'full', life: 1.4 + 0.2 * k, inSec: 0.05 });
-    this.fx({ type: 'callout', delay: 0.15, x: hb.x, y: hy - 150, text: `連続絶頂 ×${chain}！`, color: '#ffd36b', size: 40 + 6 * k, wobble: 0.14, life: 2.4 });
+    this.fx({ type: 'callout', delay: 0.15, x: hb.x, y: hy - 150, text: `連続絶頂 ×${chain}！`, color: '#ffd36b', size: 40 + 6 * k, wobble: 0.14, life: 2.8 });
     this.fx({ type: 'callout', delay: 0.6, x: hb.x, y: hy - 108, text: `ボーナス：吸われる量 ×${this.climax.chainMul.toFixed(2)}・あの子たち Lv+${lv}`, color: '#ffd6ec', size: 17, life: 2.6 });
     for (let i = 0; i < k; i++) {
       this.fx({ type: 'ring', delay: 0.1 * i, x: hb.x, y: hb.y - 20, r: 90 + 50 * i, color: i % 2 ? '#ffd36b' : '#ff2d86', width: 6, alpha: 0.9, life: 0.9 });
@@ -248,10 +258,13 @@ export const climaxMethods = {
   // ClimaxController のイベントに対する、戦闘側の演出
   onClimaxEvent(name, payload = {}) {
     if (name === 'climaxStart') {
+      // 溜め（3 秒）のあいだに付いたデバフ・堕ち度・連続絶頂・絶頂のしかたは、弾けた瞬間にまとめて見せる
+      this.climaxHold = { capturing: true, queue: [], marks: [] };
       this.openClimaxPool();   // 絶頂した瞬間の濃さを、溜めにする（いちばん先に）
       this.climaxKindStart();  // 絶頂のしかた・深い絶頂（climaxKind.js）。ツリーの点もここで
     }
     if (name === 'climaxEnd') {
+      this.flushClimaxHold();   // 弾けずに終わったときも、取っておいた表示は出す
       this.save.currentRun.afterglowTurns = payload.afterglowTurns ?? 0;
       this.save.currentRun.lastClimaxEndTurn = this.exp.turnCount;   // 連続絶頂：ここから数える
       this.densityClimaxSpend();   // 濃くなった分は、ほとんど搾り出された
@@ -267,7 +280,11 @@ export const climaxMethods = {
       this.onFinish();
       this.p.stats.climaxCount = (this.p.stats.climaxCount ?? 0) + 1;
       // 堕ち度：絶頂するたびに 1 段深くなる（HP の減りは、上がる前の段で決まっている）
-      if (raiseFall(this.p) > 0) this.emit('fallUp', { level: fallLevelOf(this.p), name: CORRUPTION.names[fallLevelOf(this.p)] });
+      if (raiseFall(this.p) > 0) {
+        const lv = fallLevelOf(this.p);
+        this.emit('fallUp', { level: lv, name: CORRUPTION.names[lv] });
+        this.climaxMark(`堕ち度 ${lv}「${CORRUPTION.names[lv]}」`, '#c2006b');
+      }
       // 焦らしの腕前：焦らしてから絶頂させると、上手くなる
       if (this.bound?.edged) for (const { unit } of this.bound.binders) this.edgeGain(unit, this.B.edgeMastery.climaxXp);
       this.runStats().climaxes += 1;
@@ -275,27 +292,11 @@ export const climaxMethods = {
       this.brothelClimaxFee?.();   // 大娼館：お代
       this.w10OnClimax?.();        // 罪がひとつ（マスクの修道女）
       const lead = this.bound?.binders[0]?.unit;   // 技で果てたシーンでは、台詞は画面が見せる
+      const leadLine = lead ? sceneLineFor(lead.speciesId, 'climaxStart') : null;
       if (lead) {
-        const line = sceneLineFor(lead.speciesId, 'climaxStart');
-        this.speak(lead, line);
-        this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(hero).y - 70, text: line.length > 14 ? 'イけ♡' : line,
+        this.fx({ type: 'callout', delay: 0.1, x: hb.x, y: this.head(hero).y - 70, text: leadLine.length > 14 ? 'イけ♡' : leadLine,   // 溜めが明けた瞬間に
           color: this.theme(lead).main, size: 40, wobble: 0.12, life: 1.6 });
       }
-      const first = this.climaxBinders()[0]?.unit;
-      this.flashback?.cancel();
-      // 絶頂の音（wav）を、0.5秒ずらして2回重ねる
-      for (const delay of this.B.climaxSe.delays) this.emit('se', { id: 'climaxBurst', delay, exact: true });
-      this.emit('se', {
-        id: 'climaxStart',
-        tx: first?.tx ?? hero.tx,
-        ty: first?.ty ?? hero.ty,
-        behind: this.bound?.isBackBind ?? false
-      });
-      this.fx({ type: 'shake', power: 1.4 });
-      this.fx({ type: 'tint' });
-      this.fx({ type: 'ring', x: hb.x, y: hb.y, r: 112, color: '#ff4fa3' });
-      this.fx({ type: 'ring', delay: 0.2, x: hb.x, y: hb.y, r: 74, color: '#ff9dcc' });
-      this.emit('drainPulse', { strength: 1 });
       if (payload.hpLoss) {
         this.fx({
           type: 'damage',
@@ -309,8 +310,28 @@ export const climaxMethods = {
       }
       this.emit('log', 'climaxStart', { hpLoss: payload.hpLoss ?? 0 });
       this.enemyClimaxHeal();   // 敵の HP が戻るのは、このときだけ（battle/combatElite.js）
-      this.climaxStartDrain(payload.count ?? 1);
+      if (this.climaxHold) this.climaxHold.capturing = false;   // ここまでの表示は、弾けた瞬間に
+      if (lead) this.speak(lead, leadLine);   // 台詞は溜めのうちに（「イっちゃえ♡」）
+      this.flashback?.cancel();
+      this.climaxChargeFx();   // 溜め（3 秒）：鼓動が速くなり、画面の縁が脈打ち、体が震え、ハートが吸い寄せられる
+      const count = payload.count ?? 1;
+      this.later(this.B.climax.chargeSec, () => this.climaxStartDrain(count));   // 絶頂の瞬間の大きな吸い上げは、溜めが明けてから
     } else if (name === 'climaxRelease') {
+      // 溜めが明けた：白い光・絶頂の音・大きな揺れ
+      this.later(0.05, () => this.flushClimaxHold());   // 白い光のすぐあとに、絶頂のしかた・連続絶頂・刻まれたデバフ
+      this.later(0.05, () => this.climaxReleaseKindFx());   // 「ゼロ」・罠の印・その子のチャームポイントの一瞬
+      const lead = this.climaxBinders()[0]?.unit;
+      this.fx({ type: 'wash', color: '#ffffff', alpha: 0.75, mode: 'full', life: 0.7, inSec: 0.02 });
+      this.fx({ type: 'wash', delay: 0.15, color: '#ff4fa3', alpha: 0.4, mode: 'full', life: 1.4, inSec: 0.05 });
+      for (const delay of this.B.climaxSe.delays) this.emit('se', { id: 'climaxBurst', delay, exact: true });
+      this.emit('se', { id: 'climaxStart', tx: lead?.tx ?? hero.tx, ty: lead?.ty ?? hero.ty, behind: this.bound?.isBackBind ?? false });
+      this.fx({ type: 'shake', power: 1.6 });
+      this.fx({ type: 'tint' });
+      this.fx({ type: 'ring', x: hb.x, y: hb.y, r: 130, color: '#ffffff', width: 8 });
+      this.fx({ type: 'ring', x: hb.x, y: hb.y, r: 112, color: '#ff4fa3' });
+      this.fx({ type: 'ring', delay: 0.2, x: hb.x, y: hb.y, r: 74, color: '#ff9dcc' });
+      this.fx({ type: 'burst', x: hb.x, y: this.head(hero).y, shapes: ['heart', 'heartLine', 'star'], colors: ['#ffffff', '#ff4fa3', '#ffd6ec'], count: 40, speed: [120, 360], size: [5, 12], life: 1.2, gravity: 40, glow: true });
+      this.emit('drainPulse', { strength: 1 });
       const first = this.bound?.binders[0];
       this.emit('se', { id: 'climaxPulse', tx: first?.unit.tx ?? hero.tx, ty: first?.unit.ty ?? hero.ty, gain: 1.15 });
       this.fx({ type: 'ring', x: hb.x, y: hb.y, r: 86, color: '#ff4fa3' });
@@ -330,6 +351,154 @@ export const climaxMethods = {
     } else if (name === 'afterglowEnd') {
       this.emit('log', 'afterglowEnd', {});
     }
+  },
+
+  /** 溜めのあいだに刻まれたもの（デバフ・堕ち度）を、弾けた瞬間の一覧に足す。溜めの外では false */
+  climaxMark(text, color = '#ff4fa3') {
+    const h = this.climaxHold;
+    if (!h?.capturing) return false;
+    h.marks.push({ text, color });
+    return true;
+  },
+
+  /**
+   * 取っておいた表示を出す：演出・音・ログをそのまま流し、刻まれたものを一覧で（主人公の右に、ひとつずつ）
+   */
+  flushClimaxHold() {
+    const h = this.climaxHold;
+    if (!h) return;
+    this.climaxHold = null;
+    for (const [name, args] of h.queue) this.emit(name, ...args);
+    const hero = this.exp.hero;
+    if (!hero || !h.marks.length) return;
+    const hb = this.body(hero);
+    const hy = this.head(hero).y;
+    const x = hb.x + 175;
+    const y0 = hy - 40;
+    this.fx({ type: 'callout', delay: 0.8, x, y: y0 - 30, text: '── 刻まれた ──', color: '#ffd6ec', size: 14, life: 3.2 + 0.3 * h.marks.length });
+    h.marks.forEach((m, i) => {
+      const delay = 1.0 + 0.32 * i;
+      const y = y0 + 26 * i;
+      this.fx({ type: 'callout', delay, x, y, text: m.text, color: m.color, size: 18, life: 3.0 + 0.3 * (h.marks.length - i), rise: 4 });
+      this.fx({ type: 'burst', delay, x: x - 90, y, shapes: ['heart'], colors: [m.color, '#ffd6ec'], count: 6, speed: [30, 80], size: [4, 7], life: 0.6, glow: true });
+      this.emit('se', { id: i === 0 ? 'debuffDeepen' : 'tick', delay, gain: i === 0 ? 0.9 : 0.6 });
+    });
+    this.fx({ type: 'wash', delay: 1.0, color: '#c2006b', alpha: 0.22, mode: 'edge', life: 1.2 + 0.3 * h.marks.length, inSec: 0.2 });
+  },
+
+  /**
+   * 絶頂の溜め（chargeSec 秒）：文字を使わずに「やばい、絶頂がくる」を見せる。
+   *   鼓動が少しずつ速く・大きく（lowMpHeartbeat）、画面の縁がピンクに脈打ち、揺れが強くなり、
+   *   まわりからハートが主人公へ吸い寄せられ、最後の一瞬は息を止めたように静かになる（そのあと climaxRelease で白く弾ける）
+   */
+  climaxChargeFx() {
+    const sec = this.B.climax.chargeSec;
+    const hero = this.exp.hero;
+    if (!hero) return;
+    // 鼓動の間隔：はじめはゆっくり、最後は詰まって速く
+    const beats = [];
+    for (let t = 0, gap = 0.62; t < sec - 0.2; t += gap, gap = Math.max(0.13, gap * 0.8)) beats.push(t);
+    beats.forEach((t, i) => {
+      const k = (i + 1) / beats.length;   // 0 → 1：迫ってくる
+      this.later(t, () => {
+        if (!this.climax.isClimax()) return;
+        const hb = this.body(hero);
+        this.emit('se', { id: 'lowMpHeartbeat', gain: 0.6 + 0.6 * k, exact: true });
+        this.fx({ type: 'wash', color: '#ff2d86', alpha: 0.12 + 0.3 * k, mode: 'edge', life: 0.35, inSec: 0.04 });
+        this.fx({ type: 'shake', power: 0.15 + 0.6 * k });
+        this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 120 - 70 * k, squash: 0.6, color: '#ff4fa3', width: 3 + 4 * k, alpha: 0.5 + 0.4 * k, life: 0.3 });
+        this.emit('anim', { unit: hero, tag: 'hit' });
+      });
+    });
+    // ハートが、まわりから主人公へ吸い寄せられる（だんだん多く）
+    for (let i = 0; i < 3; i++) {
+      this.later(i * (sec / 3), () => {
+        if (!this.climax.isClimax()) return;
+        const hb = this.body(hero);
+        this.fx({ type: 'swirl', x: hb.x, y: hb.y - 20, shapes: ['heart', 'heartLine', 'dot'], colors: ['#ff4fa3', '#ffd6ec', '#ffffff'], count: 14 + i * 10, r0: 260 - i * 40, r1: 6, turns: 0.9, life: sec / 3 + 0.2, size: [4, 9], glow: true });
+      });
+    }
+    // 数えられて果てる：「さん・に・いち」／罠にかかって果てる：足もとの罠が締まっていく
+    const kind = this.climaxKind?.kind;
+    if (kind === 'counted') this.countedChargeFx(sec);
+    else if (kind === 'trapped') this.trappedChargeFx(sec);
+    // 最後の一瞬：画面がじわっと白み、息を止めたように静まる
+    this.later(Math.max(0, sec - 0.45), () => {
+      if (!this.climax.isClimax()) return;
+      this.fx({ type: 'wash', color: '#ffe3f2', alpha: 0.35, mode: 'full', life: 0.5, inSec: 0.4 });
+    });
+  },
+
+  /** 数えられて果てる：溜めの 3 秒に、紫の大きな数字「3・2・1」と鐘。シスターが読み上げる */
+  countedChargeFx(sec) {
+    const hero = this.exp.hero;
+    const sister = this.climaxBy;
+    const words = ['……さん。', '……に。', '……いち。'];
+    [3, 2, 1].forEach((n, i) => {
+      this.later(0.15 + i * (sec / 3), () => {
+        if (!this.climax.isClimax()) return;
+        const hb = this.body(hero);
+        const hy = this.head(hero).y;
+        this.fx({ type: 'callout', x: hb.x, y: hy - 128, text: String(n), color: '#9a7bff', size: 64 + 10 * i, wobble: 0.04, life: sec / 3, rise: 0 });
+        this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 150 - 35 * i, squash: 0.6, color: '#9a7bff', width: 4 + 2 * i, alpha: 0.85, life: 0.7 });
+        this.fx({ type: 'wash', color: '#3a1f55', alpha: 0.16 + 0.08 * i, mode: 'edge', life: 0.8, inSec: 0.05 });
+        this.emit('se', { id: 'countBell', gain: 0.7 + 0.15 * i, exact: true });
+        if (sister && this.exp.units.includes(sister)) this.speak(sister, words[i]);
+      });
+    });
+  },
+
+  /** 罠にかかって果てる：足もとの罠の印が、締まるように小さく濃くなっていく */
+  trappedChargeFx(sec) {
+    const hero = this.exp.hero;
+    const color = this.climaxTrap?.color ?? '#ff6f91';
+    for (let i = 0; i < 3; i++) {
+      this.later(i * (sec / 3), () => {
+        if (!this.climax.isClimax()) return;
+        const hb = this.body(hero);
+        this.fx({ type: 'glyph', x: hb.x, y: hb.y + 42, style: 'heart', color, sub: '#ffffff', r: 70 - 14 * i, life: sec / 3 + 0.1, spin: 2 + 2 * i });
+        this.fx({ type: 'ring', x: hb.x, y: hb.y + 30, r: 110 - 30 * i, squash: 0.45, color, width: 4 + 2 * i, alpha: 0.8, life: 0.6 });
+        if (i === 0) this.emit('se', { id: 'trapSpring', gain: 0.7 });
+      });
+    }
+  },
+
+  /** 弾けた瞬間：種類ごとの締め（「ゼロ」・罠の印が弾ける）と、その子のチャームポイントの一瞬 */
+  climaxReleaseKindFx() {
+    const hero = this.exp.hero;
+    if (!hero) return;
+    const hb = this.body(hero);
+    const hy = this.head(hero).y;
+    const kind = this.climaxKind?.kind;
+    if (kind === 'counted') {
+      this.fx({ type: 'callout', x: hb.x, y: hy - 128, text: 'ゼロ', color: '#c9b6ff', size: 84, wobble: 0.08, life: 1.6 });
+      this.emit('se', { id: 'countBell', gain: 1.1 });
+      const s = this.climaxBy;
+      if (s && this.exp.units.includes(s)) this.later(0.2, () => this.speak(s, '……ゼロ。'));
+    } else if (kind === 'trapped') {
+      const color = this.climaxTrap?.color ?? '#ff6f91';
+      this.fx({ type: 'burst', x: hb.x, y: hb.y + 36, shapes: ['heart', 'dot'], colors: [color, '#ffffff'], count: 30, speed: [120, 300], size: [5, 10], life: 1.0, glow: true });
+    }
+    if (this.solo) return;   // その子のシーンは、画面がもう一枚絵を見せている
+    const b = this.climaxBinders()[0];
+    const unit = kind === 'counted' && this.climaxBy ? this.climaxBy : b?.unit;
+    if (unit && this.exp.units.includes(unit)) this.charmGlimpse(unit, unit === b?.unit ? b.attr : null, 'climax');
+  },
+
+  /**
+   * チャームポイントの一瞬：その子の一枚絵の、チャームポイントのアップ（見た目だけ。クリティカルや勃起は付かない）。
+   *   climax のほかは、gapTurns ターンあける。出したら true
+   */
+  //   opts：key（間を数える組。子ごとのイベントは子の名前）・gap（ターン）・scale（絵の大きさ）・sec（長さ）・force（間を無視）
+  charmGlimpse(unit, attr = null, kind = 'glimpse', { key = 'common', gap = this.B.charmGlimpse.gapTurns, scale = null, sec = null, force = false } = {}) {
+    if (!unit) return false;
+    const turn = this.exp?.turnCount ?? 0;
+    this.glimpseTurns ??= {};
+    if (kind !== 'climax' && !force && turn - (this.glimpseTurns[key] ?? -Infinity) < gap) return false;
+    this.glimpseTurns[key] = turn;
+    const a = attr && attr !== 'all' ? attr : this.attrOf(unit.speciesId);
+    this.emit('charmGlimpse', { speciesId: unit.speciesId, attr: a, kind, tx: unit.tx, ty: unit.ty, scale, sec });
+    return true;
   },
 
   // 絶頂の瞬間に、まとめて大きく吸い上げる。拘束役が多いほど、絶頂を重ねているほど多い
@@ -412,6 +581,11 @@ export const climaxMethods = {
 
   // 永続デバフが深まった。画面と永続デバフの欄で知らせる（id は debuffPanel の collectDebuffs と同じ）
   deepenDebuff(id, label) {
+    if (this.climaxHold?.capturing) {
+      this.emit('debuffDeepen', { id, label });   // 永続デバフの欄も、弾けた瞬間に光る
+      if (!id.startsWith('weak:')) this.climaxMark(`「${label}」`, '#ff4fa3');   // 弱さは gainWeakness が一覧に足す
+      return;
+    }
     this.emit('debuffDeepen', { id, label });
     this.emit('se', { id: 'debuffDeepen', delay: 0.15 });
     const hero = this.exp.hero;

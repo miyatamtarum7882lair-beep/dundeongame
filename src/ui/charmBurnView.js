@@ -15,8 +15,12 @@ export class CharmBurnView {
    * @param {(id: string) => Promise<CanvasImageSource|null>} o.loadPortrait
    * @param {(id: string) => Array<{attr, cx, cy, zoom}>} o.getPoints
    * @param {() => number} o.turnsLeft 焼き付きの残りターン（0 で消える）
+   * @param {{x,y,r}} [o.dock] 落ち着く場所（無ければ右の真ん中）
+   * @param {(b) => string} [o.caption] 札の文字（あれば、残りターンは出さない）
    */
-  constructor({ loadPortrait, getPoints, turnsLeft, fontFamily }) {
+  constructor({ loadPortrait, getPoints, turnsLeft, fontFamily, dock = DOCK, caption = null }) {
+    this.dock = dock;
+    this.caption = caption;
     this.loadPortrait = loadPortrait;
     this.getPoints = getPoints;
     this.turnsLeft = turnsLeft;
@@ -89,12 +93,13 @@ export class CharmBurnView {
     // 閃光 → 右へ縮む
     const f = Math.min(1, b.age / FLARE_SEC);
     const ease = f * f * (3 - 2 * f);
-    const big = { x: DOCK.x - 20, y: DOCK.y, r: DOCK.r * 1.5 };
+    const D = this.dock;
+    const big = { x: D.x - 20, y: D.y, r: D.r * 1.5 };
     const k = Math.min(1, Math.max(0, (b.age - 0.15) / (FLARE_SEC - 0.15)));
     const ek = k * k * (3 - 2 * k);
-    const x = big.x + (DOCK.x - big.x) * ek;
-    const y = big.y + (DOCK.y - big.y) * ek;
-    const r = big.r + (DOCK.r - big.r) * ek;
+    const x = big.x + (D.x - big.x) * ek;
+    const y = big.y + (D.y - big.y) * ek;
+    const r = big.r + (D.r - big.r) * ek;
     const left = Math.max(0, this.turnsLeft());
     const linger = b.age < FLARE_SEC ? 1 : 0.28 + 0.42 * Math.min(1, left / b.total) + 0.35 * b.flicker;
     const alpha = (b.fadeOut ?? 1) * (b.age < 0.12 ? b.age / 0.12 : 1) * (b.age < FLARE_SEC ? 1 - 0.3 * ease : linger);
@@ -148,13 +153,13 @@ export class CharmBurnView {
       g.font = `bold 13px ${this.fontFamily}`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      const text = `目に焼き付いた ${b.name}の${b.label}`;
+      const text = this.caption ? this.caption(b) : `目に焼き付いた ${b.name}の${b.label}`;
       g.lineWidth = 3;
       g.strokeStyle = 'rgba(30, 0, 20, 0.9)';
       g.strokeText(text, x, y + r + 20);
       g.fillStyle = '#ffd6ec';
       g.fillText(text, x, y + r + 20);
-      if (left > 0) {
+      if (left > 0 && !this.caption) {
         g.font = `12px ${this.fontFamily}`;
         g.strokeText(`あと ${left} ターン`, x, y + r + 37);
         g.fillStyle = b.glow;

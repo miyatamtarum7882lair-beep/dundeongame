@@ -385,7 +385,7 @@ export const choiceMethods = {
   onTemptAccepted(e, def, flags) {
     // 自分から受け入れると、その子が成長する（ご褒美の罠・過保護の罠・甘えのおねだり）
     if (def.acceptGrow && !flags.timeout) {
-      this.gainDrainExperience(e, this.B.memory.acceptGrowExp);
+      this.gainDrainExperience(e, this.B.memory.acceptGrowExp, { fromHero: false });
       this.celebrateEnemy(e, '甘えてくれた♡ 成長');
       this.emit('log', 'acceptGrow', { name: e.name });
     }

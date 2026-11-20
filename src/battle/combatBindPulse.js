@@ -104,7 +104,7 @@ export const bindPulseMethods = {
     const res = this.drainHeroExp((n.expRate || (n.mpRate ?? 0) * 0.5) * S.expMul * k, { focus: expFocusOf(n) });
     this.drainSoft = null;
     this.drainAttr = null;
-    this.gainDrainExperience(u, mp * B.bound.expShareRate + res.units);
+    const shownExp = this.gainDrainExperience(u, mp * B.bound.expShareRate + res.units);
     if (def.cond?.id && CONDITIONS[def.cond.id]) this.handleEvents(this.conditions.gain(def.cond.id, (def.cond.gain ?? 1) * S.condMul, { floorKey: this.floorKey() }), u, sid);
     // 演出：技名・その子の色の渦・主人公からの流れ
     const th = this.theme(u);
@@ -118,7 +118,7 @@ export const bindPulseMethods = {
     if (zero) this.zeroRangeFx(u, sid);
     this.emit('se', { id: def.se ?? 'temptPrelude', tx: u.tx, ty: u.ty, params: { variant: `${u.speciesId}:${sid}` } });
     this.emit('drainPulse', { strength: 1, delay: 0.35 });
-    this.emit('bindDrainPopup', { unit: u, exp: res.lost, mp, pattern: 'special', pressing: bound.pressing, soft: getSoftness(u.speciesId, b.attr, B, p) / 100 });
+    this.emit('bindDrainPopup', { unit: u, exp: shownExp, mp, pattern: 'special', pressing: bound.pressing, soft: getSoftness(u.speciesId, b.attr, B, p) / 100 });
     const line = zero ? null : windupLineFor(u.speciesId, sid);
     if (line) this.speak(u, line);
     recordSkillSeen(p, u.speciesId, sid);
@@ -161,9 +161,9 @@ export const bindPulseMethods = {
       const res = this.drainHeroExp(fx.expRate * lv * (bound.choiceDrainMul ?? 1), { focus: expFocusOf(fx) });
       this.drainSoft = null;
       this.drainAttr = null;
-      this.gainDrainExperience(u, res.units);
+      const shownExp = this.gainDrainExperience(u, res.units);
       this.bindCondGain(u, sid, fx.cond ?? 0);
-      this.emit('bindDrainPopup', { unit: u, exp: res.lost, mp: 0, pattern: 'bindSkill', pressing: bound.pressing, soft: this.drainSoft ?? 0.5 });
+      this.emit('bindDrainPopup', { unit: u, exp: shownExp, mp: 0, pattern: 'bindSkill', pressing: bound.pressing, soft: this.drainSoft ?? 0.5 });
       effect = '深いキスで、経験値をひと息に';
     } else if (fx.surrender) {
       bound.surrenderRate = Math.min(1, bound.surrenderRate + fx.surrender);
@@ -175,8 +175,8 @@ export const bindPulseMethods = {
     } else if (fx.mpRate) {
       const mp = Math.min(hs.mp, Math.round(B.battle.mpDrainBase * fx.mpRate * lv * (bound.choiceDrainMul ?? 1)));
       hs.mp -= mp;
-      this.gainDrainExperience(u, mp * B.bound.expShareRate);
-      this.emit('bindDrainPopup', { unit: u, exp: 0, mp, pattern: 'bindSkill', pressing: bound.pressing, soft: 0.5 });
+      const shownExp = this.gainDrainExperience(u, mp * B.bound.expShareRate);
+      this.emit('bindDrainPopup', { unit: u, exp: shownExp, mp, pattern: 'bindSkill', pressing: bound.pressing, soft: 0.5 });
       effect = '重みで、MP をまとめて搾られる';
     } else if (fx.escalateSec) {
       bound.elapsed = (bound.elapsed ?? 0) + fx.escalateSec;
@@ -223,12 +223,12 @@ export const bindPulseMethods = {
       const res = this.drainHeroExp(rate, { pulseSec: P.everySec });   // リズムの間隔に応じた上限
       this.drainSoft = null;
       this.drainAttr = null;
-      this.gainDrainExperience(u, res.units * B.bound.expShareRate);
+      const shownExp = this.gainDrainExperience(u, res.units * B.bound.expShareRate);
       b.pulseCount = (b.pulseCount ?? 0) + 1;
       const every = Math.max(1, Math.round(1.2 / P.everySec));
       this.bindPatternFx(b, P, b.pulseCount % every === 0);
       if (bound.pressing) this.selfPressPulseFx(b);
-      this.emit('bindDrainPopup', { unit: u, exp: res.lost, mp: 0, pattern: P.id, climax: true, pressing: bound.pressing, soft: P.soft });
+      this.emit('bindDrainPopup', { unit: u, exp: shownExp, mp: 0, pattern: P.id, climax: true, pressing: bound.pressing, soft: P.soft });
       this.emit('drainPulse', { strength: Math.min(1, 0.4 + P.everySec / 3) });
       if (!this.bound) return;
     }

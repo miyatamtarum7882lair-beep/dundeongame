@@ -55,6 +55,7 @@ export const THIEF_DIALOGUE = {
   },
   // しくみの台詞（battle/girls/thiefChan.js）
   sys: {
+    lootShow: ['ほら、ここにしまったよ？ ……取り返しに来る？♡', 'おにーさんの物、ぜーんぶ谷間の中♡ 見たい？', 'じーっと見ちゃって～。返してほしいの？ それとも……♡'],
     kamoMax: 'はい、カモ確定〜♡ もう逃がさないし',
     kamoIdle: 'あれ、もう抵抗しないの？ カモくんじゃん♡',
     kamoPress: 'え、自分からもたれてくんの？ ちょろ〜♡',

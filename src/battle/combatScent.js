@@ -13,6 +13,7 @@ import { SKILL_DEFS } from '../data/skills.js';
 import { tasteOf, tasteCfg } from '../data/expTaste.js';
 import { edgeLevelOf, edgeMasteryMul, addEdgeXp, edgeTitleOf } from './edgeMastery.js';
 import { styleShowOffMul } from './enemyStyle.js';
+import { BURST_MOCK } from '../data/burstMock.js';
 
 // 感じ方（子によって違う）：頭上の短い言葉・台詞・ログの言い方
 const SENSE_KINDS = [
@@ -218,7 +219,7 @@ export const scentMethods = {
       if (ed.lineT <= 0) {
         ed.lineT = S.lineEverySec;
         const teaser = bound.binders[ed.role % Math.max(1, n)]?.unit;
-        if (teaser) this.speak(teaser, Math.random() < 0.55 ? pick(tasteOf(teaser.speciesId).edgeLines) : pick(EDGE_LINES));
+        if (teaser) this.speak(teaser, this.mocked?.() && Math.random() < 0.6 ? pick(BURST_MOCK.edge) : Math.random() < 0.55 ? pick(tasteOf(teaser.speciesId).edgeLines) : pick(EDGE_LINES));   // なめられ：見下した焦らし
         const sniffer = bound.binders.find((b, i) => i !== ed.role % Math.max(1, n))?.unit;
         if (sniffer) {
           const h = this.head(sniffer);
@@ -238,6 +239,8 @@ export const scentMethods = {
     const bound = this.bound;
     const n = bound.binders.length;
     bound.edged = true;
+    const glimpseBy = bound.binders[0];
+    if (glimpseBy && Math.random() < B.charmGlimpse.edgeChance) this.later(0.4, () => { if (this.bound) this.charmGlimpse(glimpseBy.unit, glimpseBy.attr); });   // 寸前で止められて、あの子のチャームポイントが目に焼き付く
     bound.condense = bound.condense ?? 0;
     const taste = tasteOf(bound.binders[0]?.unit?.speciesId);   // 焦らし方は、先頭の子の好みで
     const T = tasteCfg(B, taste);

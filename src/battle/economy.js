@@ -195,7 +195,7 @@ export class Economy {
     c.emit('se', { id: 'succubusSuck', delay: 0.2, tx: e.tx, ty: e.ty });
     c.later(0.8, () => {
       if (c.exp.units.includes(e)) c.speak(e, 'その強さ、あなたが頑張って手に入れたんでしょ？ ……ふふ、わたしがもらってあげる♡');
-      c.gainDrainExperience(e, this.B.rpDrain.expPerLevel);
+      c.gainDrainExperience(e, this.B.rpDrain.expPerLevel, { fromHero: false });
     });
     c.emit('log', 'baseUpgradeDrained', { name: e.name, upgrade: up.name, from: before, to: before - 1 });
     c.emit('persist');
@@ -259,7 +259,7 @@ export class Economy {
     c.fx({ type: 'callout', delay: 0.2, x: c.body(unit).x, y: c.head(unit).y - 34, text: `${amount}G、ごちそうさま♡`, color: th.main, size: 22 });
     c.emit('se', { id: 'coinTribute', tx: unit.tx, ty: unit.ty });
     c.emit('log', 'tribute', { name: unit.name, amount, total: this.p.tributes[unit.speciesId] });
-    c.later(0.6, () => c.gainDrainExperience(unit, amount * T.expPerGold));
+    c.later(0.6, () => c.gainDrainExperience(unit, amount * T.expPerGold, { fromHero: false }));
     c.emit('persist');
     return amount;
   }

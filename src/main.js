@@ -221,11 +221,32 @@ const charmBurn = new CharmBurnView({
   turnsLeft: () => save.currentRun.heroStatus?.statuses?.find((s) => s.id === 'charmBurn')?.turns ?? 0,
   fontFamily: B.ui.fontFamily
 });
+// 画面の端に残る絵（チャームポイントのイベント。docs/girls/charm-events.md）
+//   succ：おっぱい負けのあいだ、右下に胸が焼き付く／plump：むちむちギャルが見物しているあいだ、右上から見ている
+const charmDocks = {
+  succ: new CharmBurnView({
+    loadPortrait: (id) => loadEnemyPortrait(id),
+    getPoints: (id) => getCharmPoints(save.persistent, id, B.charm),
+    turnsLeft: () => ((exploration.combat.meter?.('bustSuccubus.addict') ?? 0) >= (B.girls.bustSuccubus?.addict?.loseAtEarly ?? 85) ? 1 : 0),
+    fontFamily: B.ui.fontFamily,
+    dock: { x: 1280 - 104, y: 540, r: 62 },
+    caption: (b) => `焼き付いた ${b.name}の胸`
+  }),
+  plump: new CharmBurnView({
+    loadPortrait: (id) => loadEnemyPortrait(id),
+    getPoints: (id) => getCharmPoints(save.persistent, id, B.charm),
+    turnsLeft: () => (exploration.combat.girlAny?.('watching') ? 1 : 0),
+    fontFamily: B.ui.fontFamily,
+    dock: { x: 1280 - 96, y: 150, r: 52 },
+    caption: (b) => `${b.name}が見ている`
+  })
+};
 const gazeHover = { unit: null, sec: 0 };
 let lastStruggleAt = -Infinity;
 let releaseGuardUntil = -Infinity;   // 拘束から抜けた直後：脱出の連打を、移動にしない（balance.bound.releaseGuard）
 function updateGazeAndTouch(dt) {
   charmBurn.update(clock.realDtSec);
+  for (const v of Object.values(charmDocks)) v.update(clock.realDtSec);
   const p = input.pointer;
   const enabled = !titleActive && !clock.paused && !recapView.active() && !enemyChoiceView.active()
     && eventState.state === 'NONE' && timeMode.mode === 'TURN' && !combat.defeated;
@@ -635,6 +656,12 @@ combat.on('charmBurn', ({ unit, attr, turns, delay }) => {
   const th = combat.theme(unit);
   charmBurn.start({ speciesId: unit.speciesId, attr, name: unit.name, label: ATTRS[attr]?.label ?? '', color: th.main, glow: th.glow, turns, delay });
 });
+combat.on('charmDock', ({ slot, unit, attr }) => {
+  const v = charmDocks[slot];
+  if (!v || (v.burn && !v.burn.fadeOut)) return;   // もう出ている
+  const th = combat.theme(unit);
+  v.start({ speciesId: unit.speciesId, attr, name: unit.name, label: ATTRS[attr]?.label ?? '', color: th.main, glow: th.glow, turns: 1 });
+});
 combat.on('showOffInvite', ({ unit, attr, sec }) => {
   charmTouch.inviteFrom(unit, attr, sec, battleFx.toScreen(combat.body(unit).x, combat.body(unit).y));
 });
@@ -827,6 +854,18 @@ combat.on('flashbackStart', ({ kind, attr, skillId, speciesId, mode, durationSec
   if (seId) audio.playSE(seId, position);
   const id = flashbackFx.start({ kind, attr, mode, durationSec });
   if (id && speciesId) void attachFlashbackArt(id, speciesId, attr, skillId, tx, ty);
+});
+// チャームポイントの一瞬（絶頂の瞬間・焦らし・罠）：フラッシュバックの絵だけ（入力は止めない）
+combat.on('charmGlimpse', ({ speciesId, attr, kind, tx, ty, scale = null, sec = null }) => {
+  const mode = save.settings.flashback ?? 'full';
+  if (mode === 'off') return;
+  const F = B.flashbackFx;
+  const durationSec = (sec ?? F.durationSec[kind] ?? 1.2) * (mode === 'reduced' ? F.reducedScale : 1);
+  const id = flashbackFx.start({ kind, attr, mode, durationSec });
+  if (!id) return;
+  if (scale != null && flashbackFx.active) flashbackFx.active.scale = scale;   // 子ごとのイベント：迫ってくる唇など
+  if (kind !== 'climax') audio.playSE('flashback');
+  void attachFlashbackArt(id, speciesId, attr, null, tx, ty);
 });
 combat.on('flashbackCancel', () => {
   flashbackFx.cancel();
@@ -3538,6 +3577,7 @@ function render() {
   drawPointerTile(gHires);
   charmTouch.draw(gHires, (u) => combat.theme(u), (attr) => ATTRS[attr]?.label ?? '', B.ui.fontFamily);
   charmBurn.draw(gHires);   // 目に焼き付いたチャームポイント（見せつけ返し）
+  for (const v of Object.values(charmDocks)) v.draw(gHires);   // 焼き付いた胸・見物しているむちむちギャル
   soloView.draw(gHires);   // 技で果てる「その子のシーン」：一枚絵と台詞（経験値のポップアップは、この上に）
   battleFx.drawWorld(gHires);
   skillHud.drawFlash(gHires);

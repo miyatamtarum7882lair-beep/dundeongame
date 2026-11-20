@@ -29,6 +29,14 @@ export function addFever(c, n, e = null) {
   const t = crossed(before, after, [showAt(c), captureAt(c)]);
   if (t == null) return after;
   const who = e ?? nearestOf(c, ID, { visible: true })?.unit;
+  // 舞台の幕（チャームポイントのイベント）：熱狂 40 で腰が揺れながら映り、100 で画面を埋める「虜の舞台」
+  if (who) c.charmGlimpse(who, 'hip', 'glimpse', { key: ID, gap: 0, force: true, scale: t === showAt(c) ? 0.95 : 1.3, sec: t === showAt(c) ? 1.6 : 2.6 });
+  if (t !== showAt(c)) {
+    const hb = c.body(c.exp.hero);
+    c.fx({ type: 'wash', color: '#ff5f7e', alpha: 0.3, mode: 'full', life: 2.6, inSec: 0.3 });
+    c.fx({ type: 'callout', delay: 0.4, x: hb.x, y: c.head(c.exp.hero).y - 150, text: '虜の舞台', color: '#ffd36b', size: 34, wobble: 0.06, life: 2.4 });
+    c.emit('se', { id: 'idolSparkle', gain: 0.9 });
+  }
   if (t === showAt(c)) {
     if (who) {
       const b = c.body(who);
@@ -136,6 +144,7 @@ export const dancerKit = {
       this.handleEvents(this.conditions.addStatus('gazeLocked', 1), near.unit, null);
       const hb = this.body(this.exp.hero);
       this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 60, text: '踊りに、目を奪われた……', color: '#ff5f7e', size: 18 });
+      this.charmGlimpse(near.unit, 'hip', 'glimpse', { key: ID, gap: this.B.charmGlimpse.dancer.gap, scale: 0.85, sec: 1.2 });   // 揺れる腰が、目に入る
       if (Math.random() < 0.5) sayLater(this, near.unit, 0.3, SYS.dazzle);
     }
     // 100：虜の舞台（自分から歩み寄る）

@@ -109,12 +109,29 @@ export const plumpKit = {
     if (thrillOf(this) >= C.thrill.leechAt) this.gimmickDrain(near.unit, flag(this, 'leech') ? C.leechUp : C.leech, 'bust', 'おこぼれ');
     if (flag(this, 'seen')) this.gainWeakness('gaze', C.seenWeak, { delay: 1.4 });
     sayLater(this, near.unit, 1.0, SYS.seen);
+    // 見ーちゃった♡（チャームポイントのイベント）：果てさせた子の絵のあとに、彼女の胸と脚が大きく映る
+    const G = this.B.charmGlimpse.plump;
+    const u = near.unit;
+    this.later(G.seenDelay, () => {
+      if (!this.exp.units.includes(u)) return;
+      this.charmGlimpse(u, 'bust', 'climax', { key: ID, scale: 1.1, sec: 1.6 });
+      const h = this.head(u);
+      this.fx({ type: 'callout', x: h.x, y: h.y - 40, text: '見ーちゃった♡', color: '#ff6f9f', size: 26, wobble: 0.1, life: 1.8, rise: 10 });
+      this.emit('se', { id: 'gazeLock', gain: 0.8 });
+    });
   },
 
   turnEnd() {
     const near = nearestOf(this, ID);
     if (!near) return;
     const r = this.save.currentRun;
+    // 特等席（チャームポイントのイベント）：見物を始めたら、画面の右上から小さく見ている（見物のあいだ）
+    const watch = plumpKit.watching.call(this);
+    if (watch && !r.plumpDockShown) {
+      const seer = nearestOf(this, ID, { visible: true })?.unit;
+      if (seer) this.emit('charmDock', { slot: 'plump', unit: seer, attr: 'bust' });
+    }
+    r.plumpDockShown = watch;
     const T = cfg(this).thrill;
     r.plumpLastSeen ??= this.exp.turnCount;
     if (this.exp.turnCount - r.plumpLastSeen >= T.boredTurns) {   // 果てるところを見ないまま：冷める

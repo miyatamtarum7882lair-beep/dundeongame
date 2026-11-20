@@ -101,6 +101,7 @@ export const treeMethods = {
   treeEdgeSecMul(units) {
     let m = 1;
     for (const u of units) m = Math.max(m, this.B.skillTree.want[this.treeWant(u)]?.edgeSec ?? 1, this.girlHook?.('edgeSecMul', u) ?? 1);   // 女の子ごとのしくみ（膝ぐりぐりの焦らし など）
+    if (this.mocked?.()) m *= this.B.burst.mockEdgeMul;   // なめられ（暴発のあと）：焦らしが長い
     return m;
   },
 

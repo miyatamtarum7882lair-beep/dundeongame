@@ -13,6 +13,10 @@ import { unitsLevelDrainMul } from './drainLevel.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { drainLinesFor } from '../data/enemyDialogue.js';
+import { BURST_MOCK, BURST_MOCK_BY_GIRL } from '../data/burstMock.js';
+import { chebyshev } from '../dungeon/gridMath.js';
+
+const pickOf = (a) => a[Math.floor(Math.random() * a.length)];
 
 export const soloMethods = {
   /** シーンを始められるか（拘束・絶頂・余韻・敗北・ほかのシーンの最中は不可） */
@@ -87,7 +91,7 @@ export const soloMethods = {
     this.hs.mp = 0;
     // 拘束の絶頂と同じ仕組み（HP を失う・毎秒吸われる・余韻）。bound は「始めてよい」の印
     const burst = s.kind === 'burst';
-    const started = this.climax.tryStart({ bound: true, mp: 0, durationMul: burst ? this.B.solo.burstSecMul ?? 1 : 1, afterglowMul: burst ? this.B.solo.burstAfterglowMul ?? 1 : 1 });   // 暴発は短く、一気に。余韻も少なめ
+    const started = this.climax.tryStart({ bound: true, mp: 0, durationMul: burst ? this.B.solo.burstSecMul ?? 1 : 1, afterglowTurns: burst ? this.B.burst.afterglowTurns : null });   // 暴発は短く、一気に。余韻は 2 ターン
     if (!started) {
       s.phase = 'after';
       if (s.auto) this.soloEnd();
@@ -139,6 +143,8 @@ export const soloMethods = {
     const units = s.units.filter((u) => this.exp.units.includes(u));
     if (!units.length) return;
     const rate = S.expPerSec * drainMult * unitsLevelDrainMul(units, B) * (S.kindMul?.[s.kind] ?? 1);
+    // 暴発：吸い上げは、絶頂の瞬間の 1 回だけ（climaxStartDrain）。そのあとの秒は、何も吸わない
+    if (s.kind === 'burst') return;
     // 1 秒を何回かに分けて吸う。そのたびに経験値のポップアップ。音は吸われるたびの音（main の heroExpDrained）と、レベルが下がれば射精音（drainHeroExp）
     const n = Math.max(1, S.pulsesPerSec ?? 1);
     for (let i = 0; i < n; i++) {
@@ -169,8 +175,10 @@ export const soloMethods = {
     return 'skill';
   },
 
-  /** D：焦らされたまま拘束から逃げた。しばらく「凝縮」が残り、何かが当たると暴発する */
+  /** （2026-11-20 に外した）前は、焦らされたまま逃げると「凝縮」が残り、何かが当たると暴発した。いまの暴発は tryBurst */
   condenseAfterEscape(bound) {
+    return;
+    // eslint-disable-next-line no-unreachable
     if (!bound?.edged) return;
     this.handleEvents(this.conditions.addStatus('condensed', this.B.solo.burstTurns), bound.binders[0]?.unit ?? null, null);
     this.save.currentRun.condenseBy = bound.binders.map((b) => b.unit.speciesId);
@@ -180,17 +188,46 @@ export const soloMethods = {
     this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: this.head(hero).y - 100, text: '焦らされたまま、溜まっている……', color: '#ff2d86', size: 22, life: 2.0, rise: 10 });
   },
 
-  /** D：凝縮しているところに、何かが当たった。焦らしていた子がいれば、その子のシーン */
+  /**
+   * D：暴発（2026-11-20）。経験値の濃さが ×burst.minMul 以上で、ふつうの攻撃を受けると、burst.chance で暴発する。
+   *   当てた子のシーン（いきなり果てる。吸い上げは 1 回）。まわりの子が嘲笑い、しばらく「なめられ」になる
+   */
   tryBurst(hitter, skillId = null) {
-    if (!this.conditions.has('condensed') || !this.canSoloScene()) return false;
-    const by = this.save.currentRun.condenseBy ?? [];
+    const P = this.B.burst;
+    if (SKILL_DEFS[skillId]?.category !== 'attack' || !this.canSoloScene()) return false;
+    if (this.densityExpMul() < P.minMul || Math.random() >= P.chance) return false;
+    if (!this.startSoloScene([hitter], { skillId, kind: 'burst' })) return false;
+    this.burstMock(hitter);
+    return true;
+  },
+
+  /** 暴発した：当てた子とまわりの子が嘲笑う。しばらく「なめられ」（焦らしが増え、焦らしの最中は抜けられない） */
+  burstMock(hitter) {
+    const P = this.B.burst;
     const hero = this.exp.hero;
-    const edger = this.exp.units
-      .filter((u) => u.kind === 'enemy' && by.includes(u.speciesId))
-      .sort((a, b) => Math.hypot(a.tx - hero.tx, a.ty - hero.ty) - Math.hypot(b.tx - hero.tx, b.ty - hero.ty))[0];
-    this.conditions.consume('condensed');
-    this.save.currentRun.condenseBy = null;
-    return this.startSoloScene([edger ?? hitter], { skillId, kind: 'burst' });
+    this.save.currentRun.mockTurns = P.mockTurns;
+    this.emit('log', 'burstMocked', { name: hitter.name, turns: P.mockTurns });
+    this.emit('se', { id: 'insultGiggle', tx: hitter.tx, ty: hitter.ty });
+    this.later(0.4, () => { if (this.exp.units.includes(hitter)) this.speak(hitter, BURST_MOCK_BY_GIRL[hitter.speciesId] ?? pickOf(BURST_MOCK.laugh)); });
+    const near = this.exp.units.filter((u) => u.kind === 'enemy' && u !== hitter && u.hp > 0 && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= 6);
+    near.forEach((u, i) => {
+      this.later(0.8 + 0.35 * i, () => {
+        if (!this.exp.units.includes(u)) return;
+        const h = this.head(u);
+        this.fx({ type: 'callout', x: h.x, y: h.y - 26, text: pickOf(BURST_MOCK.giggle), color: this.theme(u).main, size: 18, life: 1.4, rise: 12, wobble: 0.1 });
+        this.fx({ type: 'burst', x: h.x, y: h.y - 10, shapes: ['heart', 'dot'], colors: [this.theme(u).main, '#ffffff'], count: 6, speed: [30, 80], size: [3, 6], life: 0.7, gravity: -40 });
+        this.emit('se', { id: 'insultGiggle', tx: u.tx, ty: u.ty, gain: 0.6 });
+        u.lured = true;   // 居場所も、ばれている
+      });
+    });
+    const hb = this.body(hero);
+    this.fx({ type: 'wash', delay: 0.5, color: '#ff9fd0', alpha: 0.2, mode: 'edge', life: 1.6, inSec: 0.1 });
+    this.fx({ type: 'ring', delay: 0.5, x: hb.x, y: hb.y - 10, r: 150, color: '#ff9fd0', width: 3, alpha: 0.6, life: 1.2 });
+  },
+
+  /** なめられているか（暴発のあと） */
+  mocked() {
+    return (this.save.currentRun.mockTurns ?? 0) > 0;
   },
 
   /** 敵の通常の流れで、とどめが技だったか（拘束技・普通の攻撃以外） */

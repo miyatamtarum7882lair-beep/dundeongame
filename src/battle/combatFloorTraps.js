@@ -13,26 +13,75 @@ import { chebyshev } from '../dungeon/gridMath.js';
 
 const pickOf = (a) => a[Math.floor(Math.random() * a.length)];
 
-/** その階に隠すトラップ（良い効果 goodRate、残りは悪い効果とイベント） */
+/** 来た階段から下りの階段までの、いちばん短い道（マスの一覧。たどれなければ空） */
+function shortestPath(map, from, to) {
+  if (!to) return [];
+  const w = map.w;
+  const prev = new Int32Array(w * map.h).fill(-2);
+  const q = [from.y * w + from.x];
+  prev[q[0]] = -1;
+  for (let qi = 0; qi < q.length; qi++) {
+    const i = q[qi];
+    if (i === to.y * w + to.x) break;
+    const x = i % w;
+    const y = (i - x) / w;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (!map.isWalkable(nx, ny)) continue;
+      const j = ny * w + nx;
+      if (prev[j] !== -2) continue;
+      prev[j] = i;
+      q.push(j);
+    }
+  }
+  const out = [];
+  for (let i = to.y * w + to.x; i >= 0 && prev[i] !== -2; i = prev[i]) out.push({ x: i % w, y: Math.floor(i / w) });
+  return out.reverse();
+}
+
+/** 通路・部屋の出入り口のマス（縦か横に、ちょうど 2 方向だけ歩ける） */
+function isChoke(map, x, y) {
+  const n = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => map.isWalkable(x + dx, y + dy)).length;
+  return n <= 2;
+}
+
+/**
+ * その階に隠すトラップ（良い効果 goodRate、残りは悪い効果とイベント）。
+ * 踏まれやすいように置く：onPath の割合は、来た階段から下りの階段までの道の上。残りは、通路・出入り口を onChoke の重みで選びやすく
+ */
 export function makeFloorTraps(exp, gen, floor, B) {
   const T = B.floorTraps;
   const map = exp.map;
   const taken = new Set((exp.pickups ?? []).map((p) => `${p.x},${p.y}`));
+  const ok = (x, y) => map.tileAt(x, y) === TILE.FLOOR && !exp.unitAt(x, y) && !taken.has(`${x},${y}`)
+    && Math.abs(x - gen.start.x) + Math.abs(y - gen.start.y) >= T.minStartDist
+    && !(gen.stairs && Math.abs(x - gen.stairs.x) + Math.abs(y - gen.stairs.y) < 2);
   const cells = [];
-  for (let y = 0; y < map.h; y++) {
-    for (let x = 0; x < map.w; x++) {
-      if (map.tileAt(x, y) !== TILE.FLOOR || exp.unitAt(x, y) || taken.has(`${x},${y}`)) continue;
-      if (Math.abs(x - gen.start.x) + Math.abs(y - gen.start.y) < T.minStartDist) continue;
-      if (gen.stairs && Math.abs(x - gen.stairs.x) + Math.abs(y - gen.stairs.y) < 2) continue;
-      cells.push({ x, y });
-    }
-  }
+  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (ok(x, y)) cells.push({ x, y, w: isChoke(map, x, y) ? T.onChoke : 1 });
   const n = Math.min(cells.length, T.perFloor.min + Math.floor(Math.random() * (T.perFloor.max - T.perFloor.min + 1)) + Math.floor((floor - 1) * T.perFloorAdd));
   const out = [];
-  for (let i = 0; i < n; i++) {
-    const c = cells.splice(Math.floor(Math.random() * cells.length), 1)[0];
+  const used = new Set();
+  const put = (c) => {
+    used.add(`${c.x},${c.y}`);
     const id = Math.random() < T.goodRate ? pickOf(GOOD_TRAP_IDS) : pickOf(BAD_TRAP_IDS);
     out.push({ x: c.x, y: c.y, id, revealed: false });
+  };
+  // 道の上（間を空けて）
+  const path = shortestPath(map, gen.start, gen.stairs).filter((c) => ok(c.x, c.y));
+  const onPath = Math.min(path.length, Math.round(n * T.onPath));
+  for (let k = 0; k < onPath; k++) {
+    const c = path[Math.floor(((k + 0.5 + (Math.random() - 0.5) * 0.6) / onPath) * path.length)];
+    if (c && !used.has(`${c.x},${c.y}`)) put(c);
+  }
+  // 残り：通路・出入り口を選びやすく
+  while (out.length < n) {
+    const pool = cells.filter((c) => !used.has(`${c.x},${c.y}`));
+    if (!pool.length) break;
+    let r = Math.random() * pool.reduce((t, c) => t + c.w, 0);
+    let pick = pool[0];
+    for (const c of pool) { r -= c.w; if (r <= 0) { pick = c; break; } }
+    put(pick);
   }
   return out;
 }
@@ -72,6 +121,15 @@ export const floorTrapMethods = {
     this.emit('se', { id: def.good ? 'holyChime' : 'trapSpring', tx: hero.tx, ty: hero.ty });
     this.emit('log', def.good ? 'floorTrapGood' : 'floorTrapBad', { label: def.label, text: def.text });
     if (this.exp.travel) this.exp.stopTravel?.('トラップ');
+    if (!def.good) {
+      run.trapCaught = { id: t.id, turn: this.exp.turnCount, label: def.label, color: def.color };   // 罠にかかって果てる（climaxKind.js）
+      // 罠の中で、あの子のチャームポイントが頭に浮かぶ
+      const G = this.B.charmGlimpse;
+      const girl = this.exp.units
+        .filter((u) => u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= G.trapDist && (this.exp.map.isVisible?.(u.tx, u.ty) ?? true))
+        .sort((a, b) => chebyshev(a.tx, a.ty, hero.tx, hero.ty) - chebyshev(b.tx, b.ty, hero.tx, hero.ty))[0];
+      if (girl) this.later(0.7, () => { if (this.exp.units.includes(girl)) this.charmGlimpse(girl); });
+    }
     const status = (id, turns) => this.handleEvents(this.conditions.addStatus(id, turns), null, null);
     switch (t.id) {
       // ---- 良い効果 ----
@@ -166,6 +224,21 @@ export const floorTrapMethods = {
       default: break;
     }
     this.emit('persist');
+  },
+
+  /** 罠にかかって果てた：女の子たちが、まわり（2〜7 マス）に悪い罠を n 個 仕掛け直す（見えない）。仕掛けた数 */
+  replantFloorTraps(n) {
+    const hero = this.exp.hero;
+    if (!hero || !this.exp.map) return 0;
+    const list = (this.exp.floorTraps ??= []);
+    const cells = this.freeTilesAround(hero.tx, hero.ty, 2, 7, true)
+      .filter((c) => this.exp.map.tileAt(c.x, c.y) === TILE.FLOOR && !list.some((t) => t.x === c.x && t.y === c.y));
+    let k = 0;
+    for (; k < n && cells.length; k++) {
+      const c = cells.splice(Math.floor(Math.random() * cells.length), 1)[0];
+      list.push({ x: c.x, y: c.y, id: pickOf(BAD_TRAP_IDS), revealed: false });
+    }
+    return k;
   },
 
   /** トラップで女の子を出す（居場所を知っている） */

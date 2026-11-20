@@ -8,7 +8,7 @@ const flag = (id) => ({ kind: 'flag', id });
 // 堕ちたシスター（docs/girls/fallenSister.md）
 export const SISTER_TREE = {
   branchNames: { charm: '脚線の道', cruel: '堕落の道', tease: 'カウントの道' },
-  favorite: ['declared', 'bind'],
+  favorite: ['counted', 'declared'],
   charm: [
     { name: 'ストッキングの光沢', desc: '踏みしめが当たると、ときどき見とれてしまう', effects: [flag('sister.gloss')] },
     { name: '脚の数え歌', desc: '足の技で吸う量 +15%', effects: [mul('drain', 1.15)] },

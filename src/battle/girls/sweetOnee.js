@@ -28,6 +28,8 @@ function addRelief(c, n, e = null) {
   const t = crossed(before, after, [exploitAt(c), R.meltAt]);
   if (t == null) return;
   const who = e ?? nearestOf(c, ID, { visible: true })?.unit;
+  // なでる手（チャームポイントのイベント）：付け込みの合図・骨抜きで、手のアップがゆっくり下りてくる
+  if (who) c.charmGlimpse(who, 'hand', 'glimpse', { key: ID, gap: 0, scale: t === exploitAt(c) ? 0.9 : 1.1, sec: t === exploitAt(c) ? 1.6 : 2.0 });
   if (t === exploitAt(c)) {
     // 付け込みの合図：微笑みが一瞬だけ変わり、手のまわりにピンクの光が灯る
     if (who) {
@@ -140,6 +142,7 @@ export const sweetKit = {
     if (reliefOf(this) >= N.at && near.dist <= N.dist && !this.conditions.has('manaLeak')) {
       this.handleEvents(this.conditions.addStatus('manaLeak', N.turns), near.unit, null);
       sayLater(this, near.unit, 0.3, 'ほら、力を抜いて……ぜんぶ、お姉さんに預けて');
+      this.charmGlimpse(near.unit, 'hand', 'glimpse', { key: ID, gap: this.B.charmGlimpse.sweet.gap, scale: 0.85, sec: 1.4 });   // なでる手
     }
     else if (near.dist >= R.awayDist) addRelief(this, -R.awayDown);
   },

@@ -139,11 +139,12 @@ export class ClimaxController {
    * 拘束中かつMP0のときだけ開始する。MPが減った直後に毎回呼ぶ。
    * 開始時に最大HPの固定割合を失い、HPが足りなければ敗北する。
    */
-  tryStart({ bound, mp, durationMul = 1, afterglowMul = 1 }) {
+  tryStart({ bound, mp, durationMul = 1, afterglowMul = 1, afterglowTurns = null }) {
     if (this.phase !== 'none') return false;
     if (!bound || mp > 0) return false;
     const before = this.getCount();
-    this.afterglowMul = afterglowMul;   // 余韻の長さの倍率（暴発は短く）
+    this.afterglowMul = afterglowMul;   // 余韻の長さの倍率
+    this.afterglowFixed = afterglowTurns;   // 余韻のターンを決めた数に（暴発は 2 ターン）
     this.duration = Math.max(1, Math.round(climaxDurationSec(before) * durationMul));   // durationMul：暴発は短く
     this.elapsed = 0;
     this.chargeElapsed = 0;
@@ -231,7 +232,9 @@ export class ClimaxController {
     this.afterglowMul = 1;
     const fall = this.getFall?.() ?? 0;   // 堕ち度：深いほど、余韻が短い
     const base = Math.max(B.climax.afterglowFallMin, afterglowTurnsFor(before) - B.climax.afterglowPerFall * fall);
-    const turns = mul === 1 ? base : Math.max(1, Math.round(base * mul));   // 暴発：余韻は少なめ
+    const fixed = this.afterglowFixed;
+    this.afterglowFixed = null;
+    const turns = fixed != null ? fixed : mul === 1 ? base : Math.max(1, Math.round(base * mul));   // 暴発：余韻は 2 ターン
     this.phase = 'none';
     this.setCount(before + 1);
     this.afterglowLeft = turns;

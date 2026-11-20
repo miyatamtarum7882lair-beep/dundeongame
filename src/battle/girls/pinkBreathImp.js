@@ -117,6 +117,14 @@ export const impKit = {
       this.handleEvents(this.conditions.addStatus('gazeLocked', 1), near.unit, null);
       const hb = this.body(this.exp.hero);
       this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 60, text: '甘い匂いで、頭がとろける……', color: '#ff9ab8', size: 18 });
+      // 吹きかけ（チャームポイントのイベント）：唇のアップが桃色の息を吹きかけ、少しのあいだ視界が桃色になる
+      const G = this.B.charmGlimpse.imp;
+      if (this.charmGlimpse(near.unit, 'mouth', 'glimpse', { key: ID, gap: G.gap, scale: 1.0, sec: 1.5 })) {
+        this.fx({ type: 'wash', delay: 0.5, color: '#ff9ab8', alpha: G.washAlpha, mode: 'full', life: G.washSec, inSec: 0.4 });
+        this.fx({ type: 'burst', delay: 0.5, x: hb.x, y: this.head(this.exp.hero).y, shapes: ['bubble', 'heart', 'dot'], colors: ['#ff9ab8', '#ffd6ec', '#ffffff'], count: 26, speed: [40, 140], size: [5, 11], life: 1.6, gravity: -20, glow: true });
+        this.emit('se', { id: 'breath', delay: 0.4, gain: 0.9 });
+        sayLater(this, near.unit, 0.6, 'ふぅ～～……♡ ほら、ぜんぶ桃色～');
+      }
     }
     if (flag(this, 'breathe')) {   // もやの呼吸：いるだけで吸われる
       this.gimmickDrain(near.unit, M.breathRate, 'mouth', '桃色のもや');

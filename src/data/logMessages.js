@@ -966,6 +966,14 @@ export const LOG_KINDS = {
     mark: '▼', color: 'purple', importance: 'major', se: null,
     text: '{name}に「{item}」を溶かされてしまった…'
   },
+  burstMocked: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '{name}のふつうの攻撃で、暴発してしまった……女の子たちに、なめられている（{turns} ターン：焦らしが増え、焦らしの最中は抜けられない）'
+  },
+  burstMockEnd: {
+    mark: '◇', color: 'cyan', importance: 'normal', se: null,
+    text: 'なめられていた空気が、少し落ち着いた'
+  },
   floorTrapGood: {
     mark: '✦', color: 'cyan', importance: 'major', se: null,
     text: '{label}：{text}'

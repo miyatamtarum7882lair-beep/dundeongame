@@ -36,7 +36,8 @@ export const SISTER_DIALOGUE = {
     familiar: [['……また、いらしたのですね'], ['数え直しです'], ['迷える方……今日も、数えて差し上げます']],
     climax_declared: ['……ゼロです', '数えたとおりです', '赦しは、ありません。……お疲れさまでした'],
     climax_bind: ['脚の中で……静かに果てましたね', '動かないでと、言いましたのに'],
-    climax_skill: ['……失礼しました']
+    climax_skill: ['……失礼しました'],
+    climax_counted: ['……ゼロ。数えたとおりです', '……よくできました。ゼロで、果てましたね', 'ゼロ。……はい、そこまでです']
   },
   // しくみの台詞（battle/girls/fallenSister.js）
   sys: {
