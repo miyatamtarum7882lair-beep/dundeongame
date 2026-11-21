@@ -23,6 +23,7 @@ export const need = (c) => (flag(c, 'fast') ? 4 : cfg(c).carve.need);
 /** 刻みをためる。need 個で「足に弱い」+1%（1 階で perFloor 回まで） */
 export function addMark(c, n, e = null) {
   const C = cfg(c).carve;
+  if (n > 0 && flag(c, 'kind') && c.hs.hp <= c.hs.maxHp * 0.5) n += 1;   // やさしさ（ウェブ）
   const after = addMeter(c, K_MARK, n, { max: need(c), label: '刻み', color: '#cc6688', popupAt: 1 });
   if (after < need(c)) return after;
   const run = c.save.currentRun;
@@ -71,7 +72,10 @@ export const tbKit = {
       this.setMeter(K_MARK, 0);
       return;
     }
-    if (skillId === 'tbSqueeze') addMark(this, 2 + (flag(this, 'squeeze') ? 1 : 0), e);
+    if (skillId === 'tbSqueeze') {
+      addMark(this, 2 + (flag(this, 'squeeze') ? 1 : 0), e);
+      if (flag(this, 'soft')) this.handleEvents(this.conditions.addStatus('pinned', 1), e, skillId);   // やわらかい太もも（ウェブ）
+    }
     else if (skillId === 'tbTouch' || skillId === 'tbShow' || skillId === 'tbSig') addMark(this, 1, e);
     if (skillId === 'tbTouch' && flag(this, 'thick') && Math.random() < 0.25) this.handleEvents(this.conditions.addStatus('gazeLocked', 1), e, skillId);
   },
@@ -93,6 +97,11 @@ export const tbKit = {
   },
 
   damaged(e) {
+    if (flag(this, 'calm') && e.hp > 0) {   // おっとり（ウェブ）：叩いた足に、太ももがふれる
+      addMark(this, 1, e);
+      if (Math.random() < 0.5) sayLater(this, e, 0.2, '痛くないよ〜');
+      return;
+    }
     if (Math.random() < 0.3) this.speak(e, pick(SYS.hit));
   },
 

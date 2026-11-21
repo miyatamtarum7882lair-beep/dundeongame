@@ -52,11 +52,14 @@ export const boKit = {
     let m = 1;
     if (PAFU.includes(skillId) && flag(this, 'pafuUp')) m *= 1.3;
     if (drowsy(this)) m *= 1.15;
+    if (flag(this, 'mother') && this.hs.hp <= this.hs.maxHp * 0.5) m *= 1.3;   // 母性（ウェブ）
     return m;
   },
 
   bindMul(e, b) {
-    return b.skillId === 'boPillow' && flag(this, 'pillow') ? 1.3 : 1;
+    let m = b.skillId === 'boPillow' && flag(this, 'pillow') ? 1.3 : 1;
+    if (flag(this, 'mother') && this.hs.hp <= this.hs.maxHp * 0.5) m *= 1.3;   // 母性（ウェブ）
+    return m;
   },
 
   /** 時間稼ぎ：眠っている・うとうとしているあいだ、まわりの進みが速い */
@@ -84,7 +87,11 @@ export const boKit = {
       }
     } else if (skillId === 'boDeep') {
       lull(this, e);
-    } else addAmae(this, A.hit, e);
+    } else {
+      addAmae(this, A.hit, e);
+      // 包みこむ胸（ウェブ）：よしよしで、1 ターンうとうと
+      if (skillId === 'boPat' && flag(this, 'wrap')) this.save.currentRun.boDrowsyUntil = Math.max(this.save.currentRun.boDrowsyUntil ?? -1, turn(this) + 1);
+    }
     if (skillId === 'boPat' && flag(this, 'soft') && Math.random() < 0.25) this.handleEvents(this.conditions.addStatus('gazeLocked', 1), e, skillId);
   },
 
@@ -103,7 +110,8 @@ export const boKit = {
   },
 
   damaged(e) {
-    addAmae(this, -cfg(this).amae.hitDown, e);
+    if (flag(this, 'calm')) addAmae(this, 3, e);   // お姉さんの余裕（ウェブ）：叩いた手を、なでる
+    else addAmae(this, -cfg(this).amae.hitDown, e);
     if (Math.random() < 0.3) this.speak(e, pick(SYS.hit));
   },
 

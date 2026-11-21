@@ -94,7 +94,10 @@ export const nekoKit = {
 
   drainMul(e, skillId) {
     let m = 1;
+    // ざらざらの舌（ウェブ）：舐められたあとの手の技
+    if (e.nekoTongue && ['nekoPunch', 'nekoSnatch', 'nekoAll', 'nekoPounce', 'nekoUltCenter'].includes(skillId)) { m *= 1.3; e.nekoTongue = false; }
     if (ALL.includes(skillId) && flag(this, 'allUp')) m *= 1.3;
+    if (flag(this, 'greedy')) m *= 1 + Math.min(0.4, 0.05 * (e.nekoLootN ?? 0));   // ぜんぶ、みゃーの（ウェブ）：持っている盗品の分
     if (flag(this, 'league') && this.exp.units.some((u) => u.kind === 'enemy' && u.hp > 0 && THIEVES.includes(u.speciesId) && cheb(u, e) <= 4)) m *= 1.2;
     return m;
   },
@@ -114,17 +117,31 @@ export const nekoKit = {
       // 盗んだら、少し離れる（気まぐれ）
       for (let i = 0; i < cfg(this).steal.fleeSteps; i++) this.exp.fleeStep?.(e, [this.exp.hero]);
     } else if (skillId === 'nekoPunch' || skillId === 'nekoPounce') {
-      steal(this, e);
+      steal(this, e, flag(this, 'serve') && (e.nekoServe ?? -99) >= (this.exp.turnCount ?? 0));   // お給仕：抜け出した直後は、必ず
       if (flag(this, 'paw') && Math.random() < 0.25) this.handleEvents(this.conditions.addStatus('gazeLocked', 1), e, skillId);
-    } else if (skillId === 'nekoLick') addSnack(this, cfg(this).snack.lick, e);
+    } else if (skillId === 'nekoLick') {
+      addSnack(this, cfg(this).snack.lick, e);
+      if (flag(this, 'tongue')) e.nekoTongue = true;
+    }
   },
 
   choice(e, skillId, answer) {
     if (answer === 'accept') addSnack(this, 10, e);
   },
 
+  /** お給仕（ウェブ）：拘束を抜け出された。次のターンのねこパンチは、必ず盗む */
+  bindEnd(e, b, reason) {
+    if (reason === 'escape' && flag(this, 'serve')) e.nekoServe = (this.exp.turnCount ?? 0) + 1;
+  },
+
   damaged(e) {
     addSnack(this, -cfg(this).snack.hitDown, e);
+    // しっぽの誘惑（ウェブ）：しっぽでなでて、1 歩逃げる
+    if (flag(this, 'tail') && e.hp > 0 && Math.random() < 0.5) {
+      this.handleEvents(this.conditions.addStatus('gazeLocked', 1), e, null);
+      this.exp.fleeStep?.(e, [this.exp.hero]);
+      this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 30, text: 'しっぽで、するっ', color: '#ffcc33', size: 15, life: 1.0 });
+    }
     if (Math.random() < 0.3) this.speak(e, pick(SYS.hit));
   },
 

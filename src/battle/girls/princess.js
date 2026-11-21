@@ -47,6 +47,12 @@ export function makeBoss(B, u, run) {
   u.himeSplitDone = [];
 }
 
+/** 本体の強さ：寵愛と、王家の血（倒された分身） */
+export function bossBoost(c) {
+  const run = c.save.currentRun;
+  return (1 + cfg(c).favor.perFavor * favorOf(c)) * (flag(c, 'blood') ? 1 + 0.05 * (run.himeCloneKills ?? 0) : 1);
+}
+
 function tagClone(c) {
   c.save.currentRun.girlClimaxTag = { kind: 'cloned', turn: turn(c), by: ID };
 }
@@ -82,6 +88,29 @@ export const princessKit = {
   bindMul(e) {
     if (e.clone) tagClone(this);
     return 1;
+  },
+
+  /** 気品ある胸元（ウェブ）：姫の抱擁のあいだ、2 秒ごとに、まわりの分身が 1 歩ずつ近づく */
+  bindSecond(e, b) {
+    if (b.skillId !== 'himeEmbrace' || !flag(this, 'bosom')) return;
+    b.himeSec = (b.himeSec ?? 0) + 1;
+    if (b.himeSec % 2) return;
+    for (const u of clonesOf(this)) if (u !== e && cheb(u, this.exp.hero) > 1) this.exp.stepTowardUnit?.(u, this.exp.hero);
+  },
+
+  /** 影武者（ウェブ）：本体を叩くと、ときどき分身と入れ替わっていて、空振りする */
+  defendSelf(e) {
+    if (!e.boss || !flag(this, 'ai') || this.bound) return null;
+    const list = clonesOf(this);
+    if (!list.length || !(Math.random() < 0.35)) return null;
+    const o = list[Math.floor(Math.random() * list.length)];
+    const x = e.tx;
+    const y = e.ty;
+    e.moveTo(o.tx, o.ty);
+    o.moveTo(x, y);
+    this.exp.refresh?.();
+    this.fx({ type: 'callout', x: this.body(o).x, y: this.head(o).y - 34, text: '分身でしたの♡', color: '#ffd36b', size: 17, life: 1.3 });
+    return { dodge: true };
   },
 
   /** バキュームキス：分身の数だけ拍が増える（吸い尽くし：さらに +1 ずつ）。だんだん速く */
@@ -139,7 +168,10 @@ export const princessKit = {
       const run = this.save.currentRun;
       run.himeCloneKills = (run.himeCloneKills ?? 0) + 1;
       const boss = bossOf(this);
-      if (boss) sayLater(this, boss, 0.3, SYS.cloneKilled);
+      if (boss) {
+        sayLater(this, boss, 0.3, SYS.cloneKilled);
+        boss.girlBoost = bossBoost(this);   // 王家の血（ウェブ）
+      }
       this.emit('log', 'girlNote', { text: `おひめさまの分身を倒した（本体の HP が少し減って始まる。${run.himeCloneKills} 体）` });
       return;
     }
@@ -155,7 +187,9 @@ export const princessKit = {
     run.himeFavor = Math.min(favorMax(this), before + 1);
     if (flag(this, 'mark')) this.gainWeakness('mouth', 1, { delay: 1.6 });
     const boss = bossOf(this);
-    if (boss) boss.girlBoost = 1 + cfg(this).favor.perFavor * run.himeFavor;
+    if (boss) boss.girlBoost = bossBoost(this);
+    // 高貴な微笑み（ウェブ）：分身がもう 1 体
+    if (flag(this, 'smile')) this.later(2.2, () => { if (this.exp.units.includes(clone)) spawnClone(this, clone); });
     if (run.himeFavor > before) {
       sayLater(this, clone, 1.8, pick(SYS.favor));
       this.later(1.6, () => this.charmGlimpse(boss ?? clone, 'bust', 'glimpse', { key: ID, gap: 0, force: true, scale: 1.1, sec: 1.8 }));
@@ -168,11 +202,8 @@ export const princessKit = {
     if (this.bound || !e.boss) return false;
     if (!e.himeGreeted) {
       e.himeGreeted = true;
+      e.girlBoost = bossBoost(this);   // 寵愛と、王家の血（ウェブ）
       if (this.exp.map.isVisible?.(e.tx, e.ty)) sayLater(this, e, 0.2, SYS.boss);
-    }
-    if (flag(this, 'ai') && cheb(e, this.exp.hero) <= 1 && clonesOf(this).length && Math.random() < 0.3) {
-      this.useSkill(e, 'himeSwap', {});
-      return true;
     }
     return false;
   },

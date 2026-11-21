@@ -50,7 +50,20 @@ export function swapWithHero(c, e) {
   c.emit('se', { id: 'heartPop', tx: e.tx, ty: e.ty, gain: 0.7 });
   sayLater(c, e, 0.2, pick(SYS.swap));
   if (flag(c, 'swap')) c.handleEvents(c.conditions.addStatus('offBalance', 1), e, null);
+  if (flag(c, 'trick')) c.replantFloorTraps?.(1);   // 盗賊の手口（ウェブ）
   e.hthSwapReady = turn(c) + cfg(c).swapCooldown;
+  return true;
+}
+
+/** 弾むお尻：主人公を、彼女から 1 マス押し返す（通れて、空いていれば） */
+export function bounceHero(c, e) {
+  const h = c.exp.hero;
+  const nx = h.tx + Math.sign(h.tx - e.tx);
+  const ny = h.ty + Math.sign(h.ty - e.ty);
+  if (!c.exp.map.isWalkable(nx, ny) || c.exp.unitAt(nx, ny)) return false;
+  h.moveTo(nx, ny);
+  c.exp.refresh?.();
+  c.fx({ type: 'callout', x: c.body(h).x, y: c.head(h).y - 50, text: 'ぽよんっ', color: '#ff9933', size: 18, life: 1.0 });
   return true;
 }
 
@@ -83,6 +96,15 @@ export const hthKit = {
     } else if (skillId === 'hthSwap') swapWithHero(this, e);
     else if (skillId === 'hthTrap') this.replantFloorTraps?.(2);
     if (skillId === 'hthPush' && flag(this, 'pri') && Math.random() < 0.25) this.handleEvents(this.conditions.addStatus('gazeLocked', 1), e, skillId);
+    if (skillId === 'hthPush' && flag(this, 'bounce')) bounceHero(this, e);   // 弾むお尻（ウェブ）
+    // ぜんぶ盗っちゃう（ウェブ）：壁ぎわで当てると、MP を盗む（倒すと返る）
+    if (flag(this, 'loot') && atWall(this)) {
+      const mp = this.gimmickDrain(e, 0.06, 'hip', 'ぜんぶ盗っちゃう');
+      if (mp > 0) {
+        e.nekoLoot = (e.nekoLoot ?? 0) + mp;
+        this.fx({ type: 'callout', delay: 0.2, x: this.body(e).x, y: this.head(e).y - 34, text: `盗まれた（MP ${mp}）`, color: '#ff9933', size: 15, life: 1.3, rise: 10 });
+      }
+    }
     if (WALL.includes(skillId)) this.charmGlimpse(e, 'hip', 'glimpse', { key: ID, gap: 0, force: true, scale: 1.25, sec: 1.8 });
   },
 
@@ -99,6 +121,20 @@ export const hthKit = {
     if (this.bound) return false;
     if (!this.exp.map.isVisible?.(e.tx, e.ty)) e.hthFromGrass = true;   // 草むらの影（見えない所から来た）
     const hero = this.exp.hero;
+    // 追い込み漁（ウェブ）：離れていれば、狭いほうへ下がって追わせる
+    if (flag(this, 'ai') && cheb(e, hero) >= 2 && cheb(e, hero) <= 4) {
+      const here = openAround(this, e.tx, e.ty);
+      let best = null;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const x = e.tx + dx;
+        const y = e.ty + dy;
+        if ((!dx && !dy) || !this.exp.map.isWalkable(x, y) || this.exp.unitAt(x, y)) continue;
+        if (Math.max(Math.abs(x - hero.tx), Math.abs(y - hero.ty)) < cheb(e, hero)) continue;   // 近づかない（下がる）
+        const n = openAround(this, x, y);
+        if (n < here && (!best || n < best.n)) best = { x, y, n };
+      }
+      if (best) { e.moveTo(best.x, best.y); return true; }
+    }
     if (cheb(e, hero) !== 1 || (e.hthSwapReady ?? -99) > turn(this)) return false;
     const deeper = openAround(this, e.tx, e.ty) < heroOpen(this);
     if (!deeper || !(flag(this, 'ai') || Math.random() < 0.35)) return false;
@@ -106,10 +142,12 @@ export const hthKit = {
     return true;
   },
 
-  /** 連携：主人公が壁ぎわにいると、ほかの子も捕まえに来る（逃げ場がない） */
+  /** 連携：主人公が壁ぎわにいると、ほかの子も技を狙ってくる（逃げ場がない）。袋の口（ウェブ）：行き止まりで隣にいると、さらに */
   allyWeights(e, actions) {
     if (e.speciesId === ID || !atWall(this)) return;
-    for (const a of actions) if (a.category === 'special') a.weight *= STAGE2_ALLY_SKILL;
+    const hero = this.exp.hero;
+    const mouth = flag(this, 'mouth') && deadEnd(this) && this.exp.units.some((u) => u.kind === 'enemy' && u.speciesId === ID && u.hp > 0 && cheb(u, hero) <= 1);
+    for (const a of actions) if (a.category === 'special') a.weight *= STAGE2_ALLY_SKILL * (mouth ? 1.5 : 1);
   },
 
   weights(e, actions, dist) {

@@ -27,6 +27,8 @@ export const stageOf = (c) => (confOf(c) >= boldAt(c) ? 2 : confOf(c) >= cfg(c).
 export function addConf(c, n, e = null) {
   const C = cfg(c).conf;
   if (n > 0 && flag(c, 'fast')) n *= C.fastMul;
+  // 淫魔の血（ウェブ）：サキュバス系統の子が近いと、自信の上がり方 ×2
+  if (n > 0 && flag(c, 'blood') && e && c.exp.units.some((u) => u !== e && u.kind === 'enemy' && u.hp > 0 && u.speciesId !== ID && lineageOf(u.speciesId) === 'succubus' && cheb(u, e) <= 5)) n *= 2;
   if (n < 0 && flag(c, 'sticky')) return confOf(c);
   const before = confOf(c);
   const after = addMeter(c, K_CONF, n, { max: C.max, label: '見習いの自信', color: '#ff5577', popupAt: 8 });
@@ -79,6 +81,11 @@ export const trnKit = {
       addConf(this, 6, e);
       return;
     }
+    // 育ちざかり（ウェブ）：大胆になってからの見せつけで「胸に弱い」+1%（1 階に 1 回）
+    if (skillId === 'trnShow' && flag(this, 'grow') && stageOf(this) === 2 && this.save.currentRun.trnGrowFloor !== this.floorKey()) {
+      this.save.currentRun.trnGrowFloor = this.floorKey();
+      this.gainWeakness('bust', 1, { delay: 1.0 });
+    }
     if (skillId === 'trnStudy' && flag(this, 'note')) this.handleEvents(this.conditions.addStatus('weakExposed', 1), e, skillId);
     if (skillId === 'trnTouch' && flag(this, 'soft') && Math.random() < 0.25) this.handleEvents(this.conditions.addStatus('gazeLocked', 1), e, skillId);
     addConf(this, C.hit, e);
@@ -113,6 +120,11 @@ export const trnKit = {
   /** 彼女で果てた：自信がつく（あなたで覚えた：さらに +15） */
   climaxStart(units) {
     const her = (units ?? []).find((u) => u?.speciesId === ID);
+    // 覚醒（ウェブ）：近くで、ほかの子に果てるところを見た
+    if (!her && flag(this, 'wake')) {
+      const me = nearestOf(this, ID);
+      if (me && me.dist <= 6) addConf(this, 10, me.unit);
+    }
     if (!her) return;
     addConf(this, cfg(this).conf.climax + (flag(this, 'learn') ? 15 : 0), her);
   },
@@ -124,7 +136,11 @@ export const trnKit = {
     const seen = e.mimicSeen;
     if (!seen || (this.exp.turnCount ?? 0) - seen.turn > M.withinTurns) return false;
     const hero = this.exp.hero;
-    if (cheb(e, hero) > Math.max(1, this.B.skills[seen.skillId]?.range ?? 1)) return false;
+    if (cheb(e, hero) > Math.max(1, this.B.skills[seen.skillId]?.range ?? 1)) {
+      if (!flag(this, 'ai')) return false;
+      this.exp.stepTowardUnit?.(e, hero);   // よく見てる（ウェブ）：届かなければ、詰める
+      return true;
+    }
     if (!(Math.random() < (flag(this, 'ai') ? M.chance * 1.6 : M.chance))) return false;
     e.mimicSeen = null;
     e.mimicking = seen.skillId;

@@ -79,15 +79,21 @@ export const idolKit = {
       this.charmGlimpse(e, 'hand', 'glimpse', { key: ID, gap: 0, force: true, scale: 0.95, sec: 1.6 });
     } else if (skillId === 'idolWhisper') {
       e.idolWhispered = true;
+      if (flag(this, 'face') && watchOf(this) >= 50) this.handleEvents(this.conditions.addStatus('gazeLocked', 1), e, skillId);   // 推しの顔（ウェブ）
       addWatch(this, cfg(this).watch.whisper, e);
       sayLater(this, e, 0.2, pick(SYS.whisper));
       this.charmGlimpse(e, 'mouth', 'glimpse', { key: ID, gap: 2, scale: 0.8, sec: 1.0 });
     }
+    if (skillId === 'idolWink' && flag(this, 'face') && watchOf(this) >= 50) this.handleEvents(this.conditions.addStatus('gazeLocked', 1), e, skillId);
     if (skillId === 'idolShake' && flag(this, 'smooth') && Math.random() < 0.25) this.handleEvents(this.conditions.addStatus('gazeLocked', 1), e, skillId);
   },
 
   choice(e, skillId, answer) {
     if (answer === 'accept') e.idolHoldUntil = turn(this) + cfg(this).hold.turns * 2;
+    else if (answer === 'resist' && flag(this, 'smile') && !holding(this, e)) {   // 営業スマイル（ウェブ）
+      e.idolHoldUntil = turn(this) + cfg(this).hold.turns;
+      sayLater(this, e, 0.2, 'じゃあ、握手だけ♡');
+    }
   },
 
   damaged(e) {
@@ -111,6 +117,7 @@ export const idolKit = {
     if (!near || near.dist > W.seeDist || this.bound) return;
     const room = 1 - Math.max(0, Math.min(1, this.hs.mp / Math.max(1, this.hs.maxMp)));
     if (room > 0.3) addWatch(this, W.perTurn * room * 1.5, near.unit);
+    if (flag(this, 'finger') && holding(this, near.unit)) addWatch(this, 5, near.unit);   // 細い指（ウェブ）
   },
 
   /** 手つなぎ：離れたら、ついてくる。距離感ゼロ（ウェブのブリッジ）：つないだら、囁きつづける */

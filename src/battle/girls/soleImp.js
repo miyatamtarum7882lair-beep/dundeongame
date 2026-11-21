@@ -49,6 +49,24 @@ export function addLoose(c, n, e = null) {
   return after;
 }
 
+/** 転ばせた（足払い・つま先立ち）。くすくす笑い（ウェブ）：まわりの子に居場所が伝わる */
+export function trip(c, e, pin = true) {
+  c.save.currentRun.soleTripTurn = c.exp.turnCount;
+  if (pin) c.handleEvents(c.conditions.addStatus('pinned', 1), e, null);
+  sayLater(c, e, 0.3, pick(SYS.trip));
+  const hero = c.exp.hero;
+  const hb = c.body(hero);
+  c.fx({ type: 'callout', delay: 0.2, x: hb.x, y: c.head(hero).y - 60, text: '転ばされた……（にゅっこにゅっこが来る）', color: '#9966ff', size: 17, life: 1.6 });
+  if (!flag(c, 'giggle')) return;
+  let n = 0;
+  for (const u of c.exp.units) {
+    if (u.kind !== 'enemy' || u === e || u.hp <= 0 || Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty)) > 8) continue;
+    u.lured = true;
+    n += 1;
+  }
+  if (n) c.emit('log', 'girlNote', { text: `あしうら小悪魔のくすくす笑いで、まわりの ${n} 人に居場所を知られた` });
+}
+
 export const soleKit = {
   id: ID,
 
@@ -78,15 +96,14 @@ export const soleKit = {
     const L = cfg(this).loose;
     const { skillId } = pl;
     if (skillId === 'soleTrip') {
-      this.save.currentRun.soleTripTurn = this.exp.turnCount;
-      addLoose(this, L.trip, e);
-      sayLater(this, e, 0.3, pick(SYS.trip));
-      const hb = this.body(this.exp.hero);
-      this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: this.head(this.exp.hero).y - 60, text: '転ばされた……（にゅっこにゅっこが来る）', color: '#9966ff', size: 17, life: 1.6 });
+      trip(this, e, false);
+      addLoose(this, L.trip + (flag(this, 'trip') ? 10 : 0), e);   // ころばせ上手（ウェブ）
     } else if (skillId === 'soleShow') addLoose(this, L.show, e);
     else if (NYUKKO.includes(skillId)) addLoose(this, 4, e);
     else addLoose(this, L.hit, e);
     if (skillId === 'soleTap' && flag(this, 'soft') && Math.random() < 0.25) this.handleEvents(this.conditions.addStatus('gazeLocked', 1), e, skillId);
+    // つま先立ち（ウェブ）：つんつんでも、ときどき転ぶ
+    if (skillId === 'soleTap' && flag(this, 'toe') && !tripped(this) && Math.random() < 0.15) trip(this, e);
   },
 
   choice(e, skillId, answer) {
@@ -112,6 +129,12 @@ export const soleKit = {
     if (Math.max(Math.abs(e.tx - hero.tx), Math.abs(e.ty - hero.ty)) > 1) return false;
     if (tripped(this)) { this.useSkill(e, 'soleNyukko', {}); return true; }
     return false;
+  },
+
+  /** いたずら心（ウェブ）：転んでいるあいだ、まわりの子も技を狙ってくる */
+  allyWeights(e, actions) {
+    if (e.speciesId === ID || !flag(this, 'prank') || !tripped(this)) return;
+    for (const a of actions) if (a.category === 'special') a.weight *= 1.5;
   },
 
   weights(e, actions, dist) {

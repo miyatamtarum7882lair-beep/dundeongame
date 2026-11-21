@@ -17,12 +17,28 @@ const cfg = (c) => c.B.girls.hipOnee;
 const flag = (c, id) => treeFlag(c.p, ID, `ho.${id}`, c.B);
 const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 const turn = (c) => c.exp.turnCount ?? 0;
-export const counters = (c) => c.save.currentRun.hoCounters ?? 0;
+/** 返した回数（ふつうは階ごとに 0 に戻る。覚えておきなさい：半分残る） */
+export function counters(c) {
+  const run = c.save.currentRun;
+  const key = c.floorKey?.() ?? null;
+  if (run.hoFloor !== key) {
+    run.hoFloor = key;
+    run.hoCounters = flag(c, 'remember') ? Math.floor((run.hoCounters ?? 0) / 2) : 0;
+  }
+  return run.hoCounters ?? 0;
+}
 export const punishAt = (c) => (flag(c, 'early') ? 2 : cfg(c).stance.punishAt);
 export const inStance = (c, e) => (e.hoStance ?? -1) >= turn(c);
 
 function tag(c) {
   c.save.currentRun.girlClimaxTag = { kind: 'countered', turn: turn(c), by: ID };
+}
+
+/** 構えに入る */
+export function enterStance(c, e) {
+  e.hoStance = turn(c) + (flag(c, 'long') ? cfg(c).stance.turnsLong : cfg(c).stance.turns);
+  const hb = c.body(c.exp.hero);
+  c.fx({ type: 'callout', delay: 0.3, x: hb.x, y: c.head(c.exp.hero).y - 70, text: '構えている（叩くと、返される）', color: '#7755ff', size: 17, life: 1.8 });
 }
 
 export const hoKit = {
@@ -72,17 +88,42 @@ export const hoKit = {
   skillHit(e, pl) {
     const { skillId } = pl;
     if (skillId === 'hoStance') {
-      e.hoStance = turn(this) + (flag(this, 'long') ? cfg(this).stance.turnsLong : cfg(this).stance.turns);
-      const hb = this.body(this.exp.hero);
-      this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(this.exp.hero).y - 70, text: '構えている（叩くと、返される）', color: '#7755ff', size: 17, life: 1.8 });
+      enterStance(this, e);
       sayLater(this, e, 0.2, pick(SYS.stance));
     } else if (skillId === 'hoCounter') {
       this.charmGlimpse(e, 'hip', 'glimpse', { key: ID, gap: 0, force: true, scale: 1.25, sec: 1.4 });
+      if (flag(this, 'heavy')) this.handleEvents(this.conditions.addStatus('pinned', 1), e, skillId);   // 重いお尻（ウェブ）
     } else if (PUNISH.includes(skillId)) {
       this.save.currentRun.hoCounters = 0;
     }
     if ((skillId === 'hoShow' || skillId === 'hoTease') && flag(this, 'lure')) this.handleEvents(this.conditions.addStatus('gazeLocked', 1), e, skillId);
     if (skillId === 'hoBump' && flag(this, 'round') && Math.random() < 0.25) this.handleEvents(this.conditions.addStatus('gazeLocked', 1), e, skillId);
+  },
+
+  /** 冷たい笑み（ウェブ）：誘いを断ると、構えに入る */
+  choice(e, skillId, answer) {
+    if (answer !== 'resist' || !flag(this, 'cold') || inStance(this, e)) return;
+    enterStance(this, e);
+    sayLater(this, e, 0.2, 'そう。……じゃあ、どうぞ？');
+  },
+
+  /** 誘い受け・大人の余裕（ウェブ）：構えている彼女を見ていると */
+  turnEnd() {
+    if (this.bound || this.climax.isClimax()) return;
+    for (const e of this.exp.units) {
+      if (e.kind !== 'enemy' || e.speciesId !== ID || e.hp <= 0 || !inStance(this, e)) continue;
+      if (!this.exp.map.isVisible?.(e.tx, e.ty)) continue;
+      if (flag(this, 'poise') && !this.conditions.has('gazeLocked') && Math.random() < 0.4) {
+        this.handleEvents(this.conditions.addStatus('gazeLocked', 1), e, null);
+        this.charmGlimpse(e, 'hip', 'glimpse', { key: ID, gap: 2, scale: 0.8, sec: 1.0 });
+      }
+      if (flag(this, 'lure') && this.conditions.has('gazeLocked') && cheb(e, this.exp.hero) <= 1 && Math.random() < 0.5) {
+        const hb = this.body(this.exp.hero);
+        this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 60, text: 'つい、手が伸びた……', color: '#7755ff', size: 17, life: 1.4 });
+        hoKit.defendSelf.call(this, e);
+        return;
+      }
+    }
   },
 
   damaged(e) {
@@ -92,15 +133,22 @@ export const hoKit = {
   killed(e) {
     this.speak(e, SYS.killed);
     const run = this.save.currentRun;
-    run.hoCounters = flag(this, 'remember') ? Math.floor(counters(this) / 2) : 0;
+    run.hoCounters = flag(this, 'remember') ? Math.floor(counters(this) / 2) : 0;   // 覚えておきなさい（ウェブ）
   },
 
   /** 待ちの構え（ウェブのブリッジ）：近いと構えて待つ */
   act(e) {
     if (!flag(this, 'ai') || this.bound || inStance(this, e)) return false;
-    if (cheb(e, this.exp.hero) <= 2 && (e.hoReady ?? -99) <= turn(this)) {
+    const d = cheb(e, this.exp.hero);
+    if (d <= 2 && (e.hoReady ?? -99) <= turn(this)) {
       e.hoReady = turn(this) + cfg(this).stance.cooldown;
       this.useSkill(e, 'hoStance', {});
+      return true;
+    }
+    // 離れると、お尻を見せつけて誘う
+    if (d >= 3 && d <= 4 && (e.hoShowReady ?? -99) <= turn(this)) {
+      e.hoShowReady = turn(this) + cfg(this).stance.cooldown;
+      this.useSkill(e, 'hoShow', {});
       return true;
     }
     return false;

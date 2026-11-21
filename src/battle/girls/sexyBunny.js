@@ -46,6 +46,17 @@ export const bunnyKit = {
     return b.skillId === 'bunnyEscort' && flag(this, 'escort') ? 1.3 : 1;
   },
 
+  /** 接客の作法（ウェブ）：胸元へご案内のあいだ、3 秒ごとに小さなゼロ距離ビーム（吸う量は bindMul） */
+  bindSecond(e, b) {
+    if (b.skillId !== 'bunnyEscort' || !flag(this, 'escort')) return;
+    b.bunnySec = (b.bunnySec ?? 0) + 1;
+    if (b.bunnySec % 3) return;
+    tag(this);
+    this.charmGlimpse(e, 'bust', 'glimpse', { key: ID, gap: 0, scale: 0.85, sec: 0.9 });
+    const hb = this.body(this.exp.hero);
+    this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 70, text: 'ゼロ距離♡', color: '#ff3355', size: 18, wobble: 0.06, life: 0.9 });
+  },
+
   /** ゼロ距離：溜めて、むわっ */
   strikePlan(e, skillId, plan) {
     if (skillId === 'bunnyZero') return { ...plan, pattern: 'heavy2' };
@@ -69,6 +80,36 @@ export const bunnyKit = {
       }
     } else if (Math.random() < 0.4) sayLater(this, e, 0.2, SYS.far);
     if (flag(this, 'double')) this.handleEvents(this.conditions.addStatus('gazeLocked', 1), e, null);   // 命中率：撃ち抜かれて、見とれる
+  },
+
+  /** 照準の余波（ウェブ）：ビームの線の隣にいても、半分当たる */
+  strikePop(e, k) {
+    if (!flag(this, 'splash') || !k?.tiles?.length) return;
+    const h = this.exp.hero;
+    if (k.tiles.some((t) => t.x === h.tx && t.y === h.ty)) return;   // 当たった（ふつうの当たり）
+    if (!k.tiles.some((t) => Math.max(Math.abs(t.x - h.tx), Math.abs(t.y - h.ty)) === 1)) return;
+    const mp = this.gimmickDrain(e, (k.mpRate ?? 0) * 0.5, 'bust', '照準の余波');
+    if (mp > 0) this.fx({ type: 'callout', x: this.body(h).x, y: this.head(h).y - 60, text: 'かすった……♡', color: '#ff3355', size: 16, life: 1.2 });
+  },
+
+  /** お見送り（ウェブ）：拘束を抜け出した背中に、予告なしの小さなビーム */
+  bindEnd(e, b, reason) {
+    if (reason !== 'escape' || !flag(this, 'sendoff')) return;
+    this.later(0.6, () => {
+      if (!this.exp.units.includes(e) || e.hp <= 0 || this.bound || this.defeated) return;
+      const mp = this.gimmickDrain(e, 0.06 * beamMul(this, cheb(e, this.exp.hero)), 'bust', 'お見送り');
+      if (mp > 0) {
+        sayLater(this, e, 0.1, 'お気をつけて、お帰りくださいませ♡');
+        tag(this);
+      }
+    });
+  },
+
+  choice(e, skillId, answer) {
+    if (answer === 'resist' && flag(this, 'seat')) {   // お席へご案内（ウェブ）
+      this.pullHeroToward(e, 1);
+      sayLater(this, e, 0.2, 'では、お席へ♡');
+    }
   },
 
   setupCast(e, skillId, ok) {

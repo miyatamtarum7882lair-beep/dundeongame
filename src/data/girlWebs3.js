@@ -11,16 +11,16 @@ export const NEKO_TREE = {
   favorite: ['skill', 'selfAccept'],
   charm: [
     { name: '肉球のさわり心地', desc: 'ねこパンチが当たると、ときどき見とれてしまう', effects: [flag('neko.paw')] },
-    { name: 'ざらざらの舌', desc: '口で吸う量 +15%', effects: [mul('drain', 1.15)] },
+    { name: 'ざらざらの舌', desc: 'ざらざら舌で舐められたあと、次の手の技 ×1.3（舐められた所が、敏感になる）', effects: [flag('neko.tongue'), mul('drain', 1.1)] },
     { name: 'とびかかり', desc: '技「とびかかり」を覚える（3 マス先から跳びかかる）', effects: [skill('nekoPounce')] },
     { name: 'ねこの手の主', desc: 'ぜんぶもらうにゃ ×1.3', effects: [flag('neko.allUp'), mul('climaxDrain', 1.2)] },
     { name: 'まんぷくの毛づくろい', desc: '必殺技「まんぷくの毛づくろい」を覚える', effects: [skill('nekoUltFeast'), mul('climaxDrain', 1.3)] }
   ],
   cruel: [
     { name: '盗み上手', desc: 'ねこパンチで盗む確率が上がる', effects: [flag('neko.thief')] },
-    { name: 'メイドの手際', desc: '吸う量 +10%', effects: [mul('drain', 1.1)] },
+    { name: 'お給仕', desc: '拘束を抜け出した直後（1 ターン）のねこパンチは、必ず盗む（後片づけのふりをして、手を伸ばす）', effects: [flag('neko.serve'), mul('drain', 1.1)] },
     { name: '仲間に渡す', desc: 'シーフに渡した盗品で、その子の吸う量がもっと増える', effects: [flag('neko.share')] },
-    { name: 'しっぽの誘惑', desc: '絶頂の瞬間 +25%', effects: [mul('climaxDrain', 1.25)] },
+    { name: 'しっぽの誘惑', desc: '叩かれると、しっぽで頬をなでて 1 歩逃げる（目が離せない 1 ターン）', effects: [flag('neko.tail'), mul('climaxDrain', 1.25)] },
     { name: '気まぐれ', desc: '行動が賢くなる：盗んだら離れ、つまみ食い 80 で戻ってくる', effects: [flag('neko.ai'), mul('drain', 1.15)] }
   ],
   tease: [
@@ -28,7 +28,7 @@ export const NEKO_TREE = {
     { name: '返さないにゃ', desc: '彼女を倒しても、盗まれた MP が半分しか戻らない', effects: [flag('neko.keep'), mul('drain', 1.1)] },
     { name: 'おねだり', desc: '誘いの選択肢がよく出る', effects: [flag('neko.ask')] },
     { name: '盗み食い同盟', desc: 'シーフ系統の子が近くにいると、吸う量 +20%', effects: [flag('neko.league'), mul('climaxDrain', 1.2)] },
-    { name: 'ぜんぶ、みゃーの', desc: '盗むたびに、つまみ食いがもう 5 上がる', effects: [flag('neko.greedy'), mul('drain', 1.15)] }
+    { name: 'ぜんぶ、みゃーの', desc: '盗むたびに、つまみ食いがもう 5 上がる。持っている盗品 1 つにつき、彼女の吸う量 +5%（最大 +40%）', effects: [flag('neko.greedy'), mul('drain', 1.15)] }
   ],
   complete: { name: '盗み食い同盟の大宴会', desc: '新しい技「盗み食い同盟の大宴会」を覚える。吸う量 ×1.5・絶頂の瞬間 ×1.5',
     effects: [skill('nekoUltCenter'), mul('drain', 1.5), mul('climaxDrain', 1.5)] }
@@ -40,16 +40,16 @@ export const SOLE_TREE = {
   favorite: ['skill', 'gaze'],
   charm: [
     { name: 'やわらかい足の裏', desc: 'つんつんが当たると、ときどき見とれてしまう', effects: [flag('sole.soft')] },
-    { name: '足指の器用さ', desc: '足で吸う量 +15%', effects: [mul('drain', 1.15)] },
+    { name: 'つま先立ち', desc: 'つんつんでも、ときどき転ぶ（15%）', effects: [flag('sole.toe'), mul('drain', 1.1)] },
     { name: '足指くすぐり', desc: '技「足指くすぐり」を覚える', effects: [skill('soleTickle')] },
     { name: '足裏の主', desc: 'にゅっこにゅっこ按摩 ×1.3', effects: [flag('sole.nyukkoUp'), mul('climaxDrain', 1.2)] },
     { name: 'とろとろ足裏の極楽按摩', desc: '必殺技「とろとろ足裏の極楽按摩」を覚える', effects: [skill('soleUltMassage'), mul('climaxDrain', 1.3)] }
   ],
   cruel: [
-    { name: 'ころばせ上手', desc: '足払いがよけにくい', effects: [flag('sole.trip')] },
-    { name: 'いたずら心', desc: '吸う量 +10%', effects: [mul('drain', 1.1)] },
+    { name: 'ころばせ上手', desc: '足払いを、よく狙ってくる。転ばせるたびに、ほぐれ +10', effects: [flag('sole.trip')] },
+    { name: 'いたずら心', desc: '転んでいるあいだ、まわりの子も技を狙ってくる（ほかの子の技の重み ×1.5）', effects: [flag('sole.prank'), mul('drain', 1.1)] },
     { name: '寝かせたまま', desc: '転ばせたあと、もう 1 ターン、にゅっこにゅっこが使える', effects: [flag('sole.keep')] },
-    { name: 'くすくす笑い', desc: '絶頂の瞬間 +25%', effects: [mul('climaxDrain', 1.25)] },
+    { name: 'くすくす笑い', desc: '転ばせるたびに、笑い声で、まわり 8 マスの子に居場所が伝わる', effects: [flag('sole.giggle'), mul('climaxDrain', 1.25)] },
     { name: '足もとねらい', desc: '行動が賢くなる：まず足払い、転んだら必ずにゅっこにゅっこ', effects: [flag('sole.ai'), mul('drain', 1.15)] }
   ],
   tease: [
@@ -69,16 +69,16 @@ export const BUNNY_TREE = {
   favorite: ['beamed', 'gaze'],
   charm: [
     { name: '胸元の光沢', desc: 'おじぎが当たると、ときどき見とれてしまう', effects: [flag('bunny.gloss')] },
-    { name: '豊かな胸', desc: '胸で吸う量 +15%', effects: [mul('drain', 1.15)] },
+    { name: '照準の余波', desc: 'ビームの線の隣にいても、半分当たる', effects: [flag('bunny.splash'), mul('drain', 1.1)] },
     { name: '拡散セクシービーム', desc: '技「拡散セクシービーム」を覚える（扇形に広がる）', effects: [skill('bunnyWide')] },
     { name: '胸元の主', desc: 'ゼロ距離セクシービーム ×1.3', effects: [flag('bunny.zeroUp'), mul('climaxDrain', 1.2)] },
     { name: '全力のセクシービーム', desc: '必殺技「全力のセクシービーム」を覚える', effects: [skill('bunnyUltFull'), mul('climaxDrain', 1.3)] }
   ],
   cruel: [
-    { name: '接客の作法', desc: '胸元へご案内で、小さなゼロ距離ビーム（吸う量 +30%）', effects: [flag('bunny.escort')] },
-    { name: '丁寧な物腰', desc: '吸う量 +10%', effects: [mul('drain', 1.1)] },
+    { name: '接客の作法', desc: '胸元へご案内のあいだ、3 秒ごとに小さなゼロ距離ビーム（吸う量 +30%）', effects: [flag('bunny.escort')] },
+    { name: 'お席へご案内', desc: '誘いを断ると、1 マス引き寄せる（「では、お席へ」）', effects: [flag('bunny.seat'), mul('drain', 1.1)] },
     { name: '射程', desc: 'ビームが当たったときの吸う量 +20%', effects: [flag('bunny.range')] },
-    { name: 'ご奉仕', desc: '絶頂の瞬間 +25%', effects: [mul('climaxDrain', 1.25)] },
+    { name: 'お見送り', desc: '拘束を抜け出した背中に、予告なしの小さなビーム', effects: [flag('bunny.sendoff'), mul('climaxDrain', 1.25)] },
     { name: '狙い撃ち', desc: '行動が賢くなる：まっすぐ並ぶ位置へ回りこんで撃つ', effects: [flag('bunny.ai'), mul('drain', 1.15)] }
   ],
   tease: [
@@ -98,17 +98,17 @@ export const TRN_TREE = {
   favorite: ['skill', 'selfAccept'],
   charm: [
     { name: 'やわらかい手', desc: 'おそるおそるが当たると、ときどき見とれてしまう', effects: [flag('trn.soft')] },
-    { name: '育ちざかりの胸', desc: '手と胸で吸う量 +15%', effects: [mul('drain', 1.15)] },
+    { name: '育ちざかり', desc: '大胆になってからの見せつけで「胸に弱い」+1%（1 階に 1 回）', effects: [flag('trn.grow'), mul('drain', 1.1)] },
     { name: '大胆なおさわり', desc: '技「大胆なおさわり」を覚える（自信 40 から）', effects: [skill('trnBold')] },
     { name: '本気の主', desc: 'はじめての本気 ×1.3', effects: [flag('trn.firstUp'), mul('climaxDrain', 1.2)] },
     { name: '卒業試験', desc: '必殺技「卒業試験」を覚える', effects: [skill('trnUltGrad'), mul('climaxDrain', 1.3)] }
   ],
   cruel: [
     { name: '先輩のまね', desc: '見よう見まねの吸う量が、もとの技と同じ', effects: [flag('trn.copy')] },
-    { name: '淫魔の血', desc: '吸う量 +10%', effects: [mul('drain', 1.1)] },
+    { name: '淫魔の血', desc: 'サキュバス系統の子が 5 マス以内にいると、自信の上がり方 ×2', effects: [flag('trn.blood'), mul('drain', 1.1)] },
     { name: 'メモ魔', desc: 'お勉強で、弱点看破が 1 ターン長い', effects: [flag('trn.note')] },
-    { name: '覚醒', desc: '絶頂の瞬間 +25%', effects: [mul('climaxDrain', 1.25)] },
-    { name: 'よく見てる', desc: '行動が賢くなる：ほかの子のそばで、技を覚えてからまねる', effects: [flag('trn.ai'), mul('drain', 1.15)] }
+    { name: '覚醒', desc: '近くで主人公が果てるのを見ると（だれに果てても）、自信 +10', effects: [flag('trn.wake'), mul('climaxDrain', 1.25)] },
+    { name: 'よく見てる', desc: '行動が賢くなる：まねる確率 ×1.6。覚えた技が届かなければ、詰めてからまねる', effects: [flag('trn.ai'), mul('drain', 1.15)] }
   ],
   tease: [
     { name: '覚えが早い', desc: '自信の上がり方 ×1.5', effects: [flag('trn.fast')] },
@@ -127,16 +127,16 @@ export const BO_TREE = {
   favorite: ['selfAccept', 'bind'],
   charm: [
     { name: 'やわらかな胸', desc: 'よしよしが当たると、ときどき見とれてしまう', effects: [flag('bo.soft')] },
-    { name: '包みこむ胸', desc: '胸で吸う量 +15%', effects: [mul('drain', 1.15)] },
+    { name: '包みこむ胸', desc: 'よしよしが当たると、1 ターンうとうと（まわりの時間稼ぎも効く）', effects: [flag('bo.wrap'), mul('drain', 1.1)] },
     { name: '深いねんね', desc: '技「深いねんね」を覚える（眠らせる）', effects: [skill('boDeep')] },
     { name: '胸の主', desc: 'ぱふぱふ子守唄 ×1.3', effects: [flag('bo.pafuUp'), mul('climaxDrain', 1.2)] },
     { name: 'ゆりかごのおっぱい', desc: '必殺技「ゆりかごのおっぱい」を覚える', effects: [skill('boUltCradle'), mul('climaxDrain', 1.3)] }
   ],
   cruel: [
     { name: '包容', desc: 'おっぱい枕で吸う量 +30%', effects: [flag('bo.pillow')] },
-    { name: 'お姉さんの余裕', desc: '吸う量 +10%', effects: [mul('drain', 1.1)] },
-    { name: 'みんなのお姉さん', desc: '眠っているあいだ、まわりの子の進みがもっと速い', effects: [flag('bo.all')] },
-    { name: '母性', desc: '絶頂の瞬間 +25%', effects: [mul('climaxDrain', 1.25)] },
+    { name: 'お姉さんの余裕', desc: '叩かれても甘えが下がらない。叩いた手をなでて、甘え +3', effects: [flag('bo.calm'), mul('drain', 1.1)] },
+    { name: '寝顔を見守る', desc: '眠っているあいだ、まわりのこすり合わせ・冒険者の吸われ方がもっと速い', effects: [flag('bo.all')] },
+    { name: '母性', desc: '主人公の HP が半分以下だと、吸う量 ×1.3（弱っている子ほど、甘やかす）', effects: [flag('bo.mother'), mul('climaxDrain', 1.25)] },
     { name: '寝かしつけ', desc: '行動が賢くなる：まず子守唄、うとうとしたら抱きしめに来る', effects: [flag('bo.ai'), mul('drain', 1.15)] }
   ],
   tease: [
@@ -156,24 +156,24 @@ export const HO_TREE = {
   favorite: ['countered', 'showTouch'],
   charm: [
     { name: '丸いお尻', desc: 'ヒップアタックが当たると、ときどき見とれてしまう', effects: [flag('ho.round')] },
-    { name: '重いお尻', desc: 'お尻で吸う量 +15%', effects: [mul('drain', 1.15)] },
+    { name: '重いお尻', desc: 'お尻カウンターで押しつぶすと、1 ターン動けない', effects: [flag('ho.heavy'), mul('drain', 1.1)] },
     { name: '流し目のお尻', desc: '技「流し目のお尻」を覚える', effects: [skill('hoTease')] },
     { name: 'お尻の主', desc: 'お仕置き尻圧 ×1.3', effects: [flag('ho.punishUp'), mul('climaxDrain', 1.2)] },
     { name: '容赦なしの尻圧', desc: '必殺技「容赦なしの尻圧」を覚える', effects: [skill('hoUltCrush'), mul('climaxDrain', 1.3)] }
   ],
   cruel: [
     { name: '長い構え', desc: '構えが 3 ターン', effects: [flag('ho.long')] },
-    { name: '冷たい笑み', desc: '吸う量 +10%', effects: [mul('drain', 1.1)] },
+    { name: '冷たい笑み', desc: '誘いを断ると、構えに入る（「そう。……じゃあ、どうぞ？」）', effects: [flag('ho.cold'), mul('drain', 1.1)] },
     { name: 'お尻敷きの重み', desc: 'お尻敷きで吸う量 +30%', effects: [flag('ho.sit')] },
-    { name: '大人の余裕', desc: '絶頂の瞬間 +25%', effects: [mul('climaxDrain', 1.25)] },
-    { name: '待ちの構え', desc: '行動が賢くなる：主人公が近いと構えて待ち、離れると見せつける', effects: [flag('ho.ai'), mul('drain', 1.15)] }
+    { name: '大人の余裕', desc: '構えているあいだ、見える所にいると、毎ターンときどき見とれてしまう（40%）', effects: [flag('ho.poise'), mul('climaxDrain', 1.25)] },
+    { name: '待ちの構え', desc: '行動が賢くなる：主人公が近いと構えて待ち、3〜4 マス離れると、お尻を見せつけて誘う', effects: [flag('ho.ai'), mul('drain', 1.15)] }
   ],
   tease: [
     { name: '容赦なし', desc: '返すたびに強くなる倍率が ×1.45', effects: [flag('ho.grow')] },
-    { name: '誘い受け', desc: '見とれていると、構えに向かって手を出してしまう', effects: [flag('ho.lure'), mul('drain', 1.1)] },
+    { name: '誘い受け', desc: '見とれているとき、構えている彼女の隣にいると、つい手が伸びる（お尻カウンター。50%）', effects: [flag('ho.lure'), mul('drain', 1.1)] },
     { name: '早いお仕置き', desc: 'お仕置き尻圧が、カウンター 2 回から', effects: [flag('ho.early')] },
     { name: '手を出した罰', desc: 'カウンターで「お尻に弱い」+1%', effects: [flag('ho.mark'), mul('climaxDrain', 1.2)] },
-    { name: '覚えておきなさい', desc: '返した回数が、階を移っても半分残る', effects: [flag('ho.remember'), mul('drain', 1.15)] }
+    { name: '覚えておきなさい', desc: '返した回数（ふつうは階ごと・倒されると 0 に戻る）が、半分残る', effects: [flag('ho.remember'), mul('drain', 1.15)] }
   ],
   complete: { name: '女王さまの玉座', desc: '新しい技「女王さまの玉座」を覚える。吸う量 ×1.5・絶頂の瞬間 ×1.5',
     effects: [skill('hoUltCenter'), mul('drain', 1.5), mul('climaxDrain', 1.5)] }
@@ -185,24 +185,24 @@ export const HTH_TREE = {
   favorite: ['cornered', 'trapped'],
   charm: [
     { name: 'ぷりぷりのお尻', desc: 'ぷりっが当たると、ときどき見とれてしまう', effects: [flag('hth.pri')] },
-    { name: '弾むお尻', desc: 'お尻で吸う量 +15%', effects: [mul('drain', 1.15)] },
+    { name: '弾むお尻', desc: 'ぷりっが当たると、主人公を 1 マス押し返す（壁のほうへ）', effects: [flag('hth.bounce'), mul('drain', 1.1)] },
     { name: '行き止まりの罠', desc: '技「行き止まりの罠」を覚える（まわりに罠を仕掛ける）', effects: [skill('hthTrap')] },
     { name: 'お尻の主', desc: '壁ぎわお尻ばさみ ×1.3', effects: [flag('hth.wallUp'), mul('climaxDrain', 1.2)] },
     { name: '壁とお尻のサンドイッチ', desc: '必殺技「壁とお尻のサンドイッチ」を覚える', effects: [skill('hthUltPress'), mul('climaxDrain', 1.3)] }
   ],
   cruel: [
     { name: '誘いこみ', desc: 'おいでおいでで、3 マス下がる', effects: [flag('hth.lure')] },
-    { name: '盗賊の手口', desc: '吸う量 +10%', effects: [mul('drain', 1.1)] },
-    { name: 'すり替え', desc: '入れ替えのあと、1 ターン動けない（体勢崩し）', effects: [flag('hth.swap')] },
-    { name: '袋の口', desc: '絶頂の瞬間 +25%', effects: [mul('climaxDrain', 1.25)] },
-    { name: '追い込み漁', desc: '行動が賢くなる：主人公を行き止まりのほうへ誘い、入れ替えて閉じこめる', effects: [flag('hth.ai'), mul('drain', 1.15)] }
+    { name: '盗賊の手口', desc: '入れ替えたあと、まわりに罠を 1 つ仕掛ける（見えない）', effects: [flag('hth.trick'), mul('drain', 1.1)] },
+    { name: 'すり替え', desc: '入れ替えのあと、体勢を崩す（よけにくく、背後から捕まりやすい）', effects: [flag('hth.swap')] },
+    { name: '袋の口', desc: '行き止まりの主人公の隣にいるあいだ、まわりの子も技を狙ってくる（×1.5）', effects: [flag('hth.mouth'), mul('climaxDrain', 1.25)] },
+    { name: '追い込み漁', desc: '行動が賢くなる：狭いほう（行き止まり）へ下がって追わせ、隣に来たら入れ替えて閉じこめる', effects: [flag('hth.ai'), mul('drain', 1.15)] }
   ],
   tease: [
     { name: '袋のねずみ', desc: '壁ぎわで吸う量 ×1.8', effects: [flag('hth.wall')] },
     { name: '壁ぎわが好き', desc: '壁ぎわお尻ばさみが、壁ぎわでも使える（行き止まりでなくても）', effects: [flag('hth.anyWall'), mul('drain', 1.1)] },
     { name: '草むらの影', desc: '草むらから出てきた最初の攻撃 ×1.5', effects: [flag('hth.grass')] },
     { name: '逃げ場なし', desc: '行き止まりで拘束すると、吸う量 +20%', effects: [flag('hth.dead'), mul('climaxDrain', 1.2)] },
-    { name: 'ぜんぶ盗っちゃう', desc: 'ねこみみメイドの盗品を受け取ると、吸う量がもっと増える', effects: [flag('hth.loot'), mul('drain', 1.15)] }
+    { name: 'ぜんぶ盗っちゃう', desc: '壁ぎわの主人公に技が当たると、MP を盗む（倒すと返る）。ねこみみメイドの盗品を受け取ると、吸う量がもっと増える', effects: [flag('hth.loot'), mul('drain', 1.15)] }
   ],
   complete: { name: '盗賊団の袋小路', desc: '新しい技「盗賊団の袋小路」を覚える。吸う量 ×1.5・絶頂の瞬間 ×1.5',
     effects: [skill('hthUltCenter'), mul('drain', 1.5), mul('climaxDrain', 1.5)] }
@@ -214,16 +214,16 @@ export const IDOL_TREE = {
   favorite: ['skill', 'bind'],
   charm: [
     { name: 'すべすべの手', desc: '握手が当たると、ときどき見とれてしまう', effects: [flag('idol.smooth')] },
-    { name: '細い指', desc: '手で吸う量 +15%', effects: [mul('drain', 1.15)] },
+    { name: '細い指', desc: '手つなぎのあいだ、指先で反応を確かめて、毎ターン観察 +5', effects: [flag('idol.finger'), mul('drain', 1.1)] },
     { name: 'ウインク', desc: '技「ウインク」を覚える', effects: [skill('idolWink')] },
     { name: 'おてての主', desc: 'ファンサの握手会 ×1.3', effects: [flag('idol.fansaUp'), mul('climaxDrain', 1.2)] },
     { name: '最前列の特別握手会', desc: '必殺技「最前列の特別握手会」を覚える', effects: [skill('idolUltLive'), mul('climaxDrain', 1.3)] }
   ],
   cruel: [
     { name: '神対応', desc: '手つなぎが 5 ターン', effects: [flag('idol.long')] },
-    { name: '営業スマイル', desc: '吸う量 +10%', effects: [mul('drain', 1.1)] },
+    { name: '営業スマイル', desc: '誘いを断られても、手をつなぐ（「じゃあ、握手だけ♡」）', effects: [flag('idol.smile'), mul('drain', 1.1)] },
     { name: '耳打ち', desc: '囁きのあとの手の技 +2 拍（もっと長く）', effects: [flag('idol.ear')] },
-    { name: '推しの顔', desc: '絶頂の瞬間 +25%', effects: [mul('climaxDrain', 1.25)] },
+    { name: '推しの顔', desc: '観察 50 から、囁き・ウインクで見とれてしまう', effects: [flag('idol.face'), mul('climaxDrain', 1.25)] },
     { name: '距離感ゼロ', desc: '行動が賢くなる：まず手をつなぎ、つないだら囁きつづける', effects: [flag('idol.ai'), mul('drain', 1.15)] }
   ],
   tease: [
@@ -243,16 +243,16 @@ export const TB_TREE = {
   favorite: ['bind', 'selfAccept'],
   charm: [
     { name: 'むっちりした太もも', desc: 'ももタッチが当たると、ときどき見とれてしまう', effects: [flag('tb.thick')] },
-    { name: 'やわらかい太もも', desc: '足で吸う量 +15%', effects: [mul('drain', 1.15)] },
+    { name: 'やわらかい太もも', desc: 'むちもも挟みが当たると、1 ターン動けない（太ももから抜けられない）', effects: [flag('tb.soft'), mul('drain', 1.1)] },
     { name: 'なでなで', desc: '技「なでなで」を覚える', effects: [skill('tbSoothe')] },
     { name: '太ももの主', desc: '刻みの太ももしぼり ×1.3', effects: [flag('tb.carveUp'), mul('climaxDrain', 1.2)] },
     { name: '忘れさせない太もも', desc: '必殺技「忘れさせない太もも」を覚える', effects: [skill('tbUltForget'), mul('climaxDrain', 1.3)] }
   ],
   cruel: [
     { name: 'やさしい手当て', desc: '太もも枕で、刻みのたまり ×2', effects: [flag('tb.pillow')] },
-    { name: 'おっとり', desc: '吸う量 +10%', effects: [mul('drain', 1.1)] },
+    { name: 'おっとり', desc: '叩かれても怒らず、太ももがふれて、刻み +1', effects: [flag('tb.calm'), mul('drain', 1.1)] },
     { name: 'むちむち', desc: 'むちもも挟みの刻み +1', effects: [flag('tb.squeeze')] },
-    { name: 'やさしさ', desc: '絶頂の瞬間 +25%', effects: [mul('climaxDrain', 1.25)] },
+    { name: 'やさしさ', desc: '主人公の HP が半分以下だと、刻みが 1 つ多くたまる（弱っている子に、やさしく）', effects: [flag('tb.kind'), mul('climaxDrain', 1.25)] },
     { name: 'そばにいるね', desc: '行動が賢くなる：主人公のそばを離れず、刻みがたまったら挟みに来る', effects: [flag('tb.ai'), mul('drain', 1.15)] }
   ],
   tease: [
@@ -272,17 +272,17 @@ export const HIME_TREE = {
   favorite: ['cloned', 'crowd'],
   charm: [
     { name: 'つややかな唇', desc: '姫の口づけが当たると、ときどき見とれてしまう', effects: [flag('hime.gloss')] },
-    { name: '気品ある胸元', desc: '口と胸で吸う量 +15%', effects: [mul('drain', 1.15)] },
+    { name: '気品ある胸元', desc: '姫の抱擁のあいだ、2 秒ごとに、まわりの分身が 1 歩ずつ近づいてくる', effects: [flag('hime.bosom'), mul('drain', 1.1)] },
     { name: '姫のご寵愛', desc: '技「姫のご寵愛」を覚える（見とれ）', effects: [skill('himeGrace')] },
     { name: 'くちびるの主', desc: 'バキュームキス ×1.3', effects: [flag('hime.vacuumUp'), mul('climaxDrain', 1.2)] },
     { name: '姫の大饗宴', desc: '必殺技「姫の大饗宴」を、分身 1 体から使う', effects: [flag('hime.feast'), mul('climaxDrain', 1.3)] }
   ],
   cruel: [
     { name: '分身の術', desc: '分身の HP ×1.5', effects: [flag('hime.cloneHp')] },
-    { name: '王家の血', desc: '吸う量 +10%', effects: [mul('drain', 1.1)] },
+    { name: '王家の血', desc: '分身が倒されるたびに、本体の吸う量 +5%（その冒険のあいだ）', effects: [flag('hime.blood'), mul('drain', 1.1)] },
     { name: '入れ替わり上手', desc: '入れ替わりのあと、分身が 1 回キスをする', effects: [flag('hime.swap')] },
-    { name: '高貴な微笑み', desc: '絶頂の瞬間 +25%', effects: [mul('climaxDrain', 1.25)] },
-    { name: '影武者', desc: '行動が賢くなる：叩かれそうになると、分身と入れ替わる', effects: [flag('hime.ai'), mul('drain', 1.15)] }
+    { name: '高貴な微笑み', desc: '分身に果てると、分身がもう 1 体増える（上限まで）', effects: [flag('hime.smile'), mul('climaxDrain', 1.25)] },
+    { name: '影武者', desc: '行動が賢くなる：本体を叩くと、ときどき分身と入れ替わっていて、空振りする（35%）', effects: [flag('hime.ai'), mul('drain', 1.15)] }
   ],
   tease: [
     { name: '姫のわがまま', desc: '寵愛の上限 +3', effects: [flag('hime.favorMax')] },
