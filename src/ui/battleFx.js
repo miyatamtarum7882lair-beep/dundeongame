@@ -10,7 +10,7 @@
 //   flow      from から to へ流れる粒子
 //   cloud     色つきの霧・吐息
 //   glyph     足元の魔法陣（style: heart/ribbon/fox/star）
-//   telegraph 予告線 / tileMark 予告マス
+//   telegraph 予告線 / tileMark 予告マス / beam 光線（セクシービーム。伸びて、ゆらめいて、細くなって消える）
 //   callout   大きな文字 / bubble 吹き出し
 //   wash      画面全体の色（mode: edge/full） / speedLines 集中線 / flash 閃光
 import { clamp01 } from '../core/util.js';
@@ -288,6 +288,59 @@ function drawGlyph(g, it, t) {
   g.restore();
 }
 
+/** 光線：外のにじみ・色の帯・白い芯の三重。伸びる→ゆらめく→細くなって消える。流れるハートと、撃った所・当たった所の光 */
+function drawBeam(g, it, t) {
+  const dx = it.to.x - it.from.x;
+  const dy = it.to.y - it.from.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const grow = Math.min(1, t / 0.12);
+  const fade = t > 0.6 ? Math.max(0, 1 - (t - 0.6) / 0.4) : 1;
+  const wob = 1 + 0.12 * Math.sin(it.age * 60) + 0.06 * Math.sin(it.age * 23);
+  const w = it.width * wob * (0.35 + 0.65 * fade);
+  const L = len * grow;
+  g.save();
+  g.translate(it.from.x, it.from.y);
+  g.rotate(Math.atan2(dy, dx));
+  g.globalCompositeOperation = 'lighter';
+  // 外のにじみ
+  g.globalAlpha = 0.35 * fade;
+  g.fillStyle = it.color;
+  g.fillRect(0, -w * 1.3, L, w * 2.6);
+  // 色の帯
+  g.globalAlpha = 0.85 * fade;
+  const band = g.createLinearGradient(0, -w * 0.7, 0, w * 0.7);
+  band.addColorStop(0, `${it.color}00`);
+  band.addColorStop(0.5, it.color);
+  band.addColorStop(1, `${it.color}00`);
+  g.fillStyle = band;
+  g.fillRect(0, -w * 0.7, L, w * 1.4);
+  // 白い芯
+  g.globalAlpha = fade;
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, -w * 0.18, L, w * 0.36);
+  // 流れるハート
+  g.globalAlpha = 0.9 * fade;
+  g.fillStyle = '#ffe3f2';
+  const step = 46;
+  const shift = (it.age * 520) % step;
+  g.font = `bold ${Math.round(10 + w * 0.6)}px sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  for (let x = shift; x < L - 8; x += step) g.fillText('♥', x, Math.sin(x * 0.08 + it.age * 20) * w * 0.4);
+  // 撃った所（胸元）と、当たった所の光
+  for (const [px, r] of [[0, w * 1.6], [L, w * (1.8 + 0.6 * Math.sin(it.age * 40))]]) {
+    const gl = g.createRadialGradient(px, 0, 0, px, 0, r * 1.6);
+    gl.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+    gl.addColorStop(0.4, `${it.color}cc`);
+    gl.addColorStop(1, `${it.color}00`);
+    g.fillStyle = gl;
+    g.beginPath();
+    g.arc(px, 0, r * 1.6, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.restore();
+}
+
 function drawTelegraph(g, it, t) {
   const dx = it.to.x - it.from.x;
   const dy = it.to.y - it.from.y;
@@ -476,6 +529,7 @@ const DRAWERS = {
   cloud: drawCloud,
   glyph: drawGlyph,
   telegraph: drawTelegraph,
+  beam: drawBeam,
   tileMark: drawTileMark,
   callout: drawCallout,
   bubble: drawBubble,
@@ -635,6 +689,12 @@ export class BattleFx {
         this.push({
           kind: 'telegraph', from: e.from, to: e.to, color: e.color ?? '#ff7ac0', width: e.width ?? 10,
           alpha: e.alpha ?? 0.8, age: 0, life: e.life ?? 1.0
+        });
+        break;
+      case 'beam':
+        this.push({
+          kind: 'beam', from: e.from, to: e.to, color: e.color ?? '#ff3d7a', width: e.width ?? 14,
+          age: 0, life: e.life ?? 1.0
         });
         break;
       case 'tileMark':

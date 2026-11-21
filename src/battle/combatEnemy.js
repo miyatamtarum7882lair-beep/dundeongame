@@ -690,7 +690,7 @@ export const enemyMethods = {
     const strike = perf.payload.strike;
     if (strike) {
       this.charmStrike(e, attr, { beats: stage.hits.count, gapSec: strike.gapSec, size: strike.size, firstBeat: stage.flashSec + stage.hits.startSec + this.B.charmStrike.beatLag, sound: false,
-        times: strike.at.map((t) => t - strike.at[0]), bloom: strike.bloom, charge: strike.charge });
+        times: strike.at.map((t) => t - strike.at[0]), bloom: strike.bloom, charge: strike.charge, power: strike.power ?? 1 });
       this.girlHook?.('strikeStart', e, perf);   // その子のしくみ（時間稼ぎ・「このままでいいの？」）
     }
     if (def.category === 'special' && !ctx?.choiceResolved) {
@@ -1395,7 +1395,9 @@ export const enemyMethods = {
   strikePlan(skillId, crit = false, e = null) {
     const CS = this.B.charmStrike;
     const own = CS.bySkill[skillId] ?? {};
-    const plan = { beats: own.beats ?? CS.skillBeats, gapSec: own.gapSec ?? CS.gapSec, size: own.size ?? CS.skillSize, lead: CS.lead + (crit ? CS.critDelay : 0), pattern: own.pattern ?? this.strikePatternOf(skillId) };
+    const power = this.strikePower(skillId);
+    const sizeMul = CS.powerSize?.[power] ?? 1;
+    const plan = { beats: own.beats ?? CS.skillBeats, gapSec: own.gapSec ?? CS.gapSec, size: Math.round((own.size ?? CS.skillSize) * sizeMul), lead: CS.lead + (crit ? CS.critDelay : 0), pattern: own.pattern ?? this.strikePatternOf(skillId), power };
     const out = (e && this.girlHook?.('strikePlan', e, skillId, plan)) || plan;
     return this.strikeTimes(out);
   },
@@ -1414,6 +1416,18 @@ export const enemyMethods = {
   },
 
   /** 拍の時刻（1 拍目からの秒数）と、溜めて「むわっ」の拍。同じ間隔（steady）は beats・gapSec から */
+  /** 技の強さの段（0〜4）：強い技ほど、チャームポイントの絵が大きく、演出が派手（balance.charmStrike.powerSize） */
+  strikePower(skillId) {
+    const CS = this.B.charmStrike;
+    const d = SKILL_DEFS[skillId] ?? {};
+    const n = this.B.skills[skillId] ?? {};
+    if (d.ultimate && (n.mpRate ?? 0) >= (CS.centerMp ?? 0.55)) return 4;
+    if (d.ultimate || d.eventOnly) return 3;
+    if (n.expRate) return 2;
+    if (d.category === 'special' && (n.mpRate ?? 0) >= (CS.lightMp ?? 0.06)) return 1;
+    return 0;
+  },
+
   strikeTimes(plan) {
     const P = plan.pattern && plan.pattern !== 'steady' ? this.B.charmStrike.patterns[plan.pattern] : null;
     if (!P) return { ...plan, at: Array.from({ length: Math.max(1, plan.beats) }, (_, i) => i * plan.gapSec), bloom: [], charge: 0 };

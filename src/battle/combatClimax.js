@@ -506,25 +506,43 @@ export const climaxMethods = {
    *   opts：beats・gapSec・size・delay・side・firstBeat（1 拍目までの秒数）・sound（拍ごとの音。必殺技は台本の音が鳴らすので false）
    */
   //   times：1 拍目からの拍の時刻（間隔がそろっていないリズム）・bloom：溜めて「むわっ」の拍・charge：溜めの秒数
-  charmStrike(unit, attr, { beats = 1, gapSec = this.B.charmStrike.gapSec, size = this.B.charmStrike.skillSize, delay = 0, side = 'center', firstBeat = 0.18, sound = true, times = null, bloom = [], charge = 0 } = {}) {
+  charmStrike(unit, attr, { beats = 1, gapSec = this.B.charmStrike.gapSec, size = this.B.charmStrike.skillSize, delay = 0, side = 'center', firstBeat = 0.18, sound = true, times = null, bloom = [], charge = 0, power = 1 } = {}) {
     if (!unit) return false;
     const a = attr && attr !== 'all' ? attr : this.attrOf(unit.speciesId);
     const S = this.B.charmStrike;
     const fire = () => {
       if (!this.exp.units.includes(unit)) return;
       const rel = times ?? Array.from({ length: beats }, (_, i) => i * gapSec);
-      this.emit('charmStrike', { speciesId: unit.speciesId, attr: a, beats: rel.length, gapSec, size, side, color: this.theme(unit).main, firstBeat, times: rel, bloom, charge });
+      this.emit('charmStrike', { speciesId: unit.speciesId, attr: a, beats: rel.length, gapSec, size, side, color: this.theme(unit).main, firstBeat, times: rel, bloom, charge, power });
       const se = sound ? S.se[a] : null;
+      const P = Math.max(0, Math.min(4, power));
+      const shakeMul = 0.8 + 0.2 * P;   // 強い技ほど、揺れが大きい
+      const main = this.theme(unit).main;
+      const hb = this.body(this.exp.hero);
       for (let i = 0; i < rel.length; i++) {
         const t = firstBeat + rel[i];
         if (bloom.includes(i)) {
           this.later(t, () => {
-            this.fx({ type: 'wash', color: this.theme(unit).main, alpha: 0.32, mode: 'full', life: 1.0, inSec: 0.04 });
-            this.fx({ type: 'shake', power: 0.9 });
+            this.fx({ type: 'wash', color: main, alpha: 0.26 + 0.05 * P, mode: 'full', life: 0.9 + 0.15 * P, inSec: 0.04 });
+            this.fx({ type: 'shake', power: 0.8 + 0.12 * P });
           });
         }
         if (se) this.emit('se', { id: se, delay: t, gain: 0.8 + 0.1 * Math.min(3, i), tx: unit.tx, ty: unit.ty });
-        this.later(t, () => this.fx({ type: 'shake', power: 0.35 + 0.1 * Math.min(3, i) }));
+        this.later(t, () => this.fx({ type: 'shake', power: (0.35 + 0.1 * Math.min(3, i)) * shakeMul }));
+        // 大技から：1 拍目に閃光と集中線、拍ごとにハートの粒
+        if (P >= 2) {
+          if (i === 0) this.later(t, () => {
+            this.fx({ type: 'flash', color: '#ffe3f2', alpha: 0.18 + 0.06 * P, life: 0.22 });
+            this.fx({ type: 'speedLines', color: '#ffd6ec', x: hb.x, y: hb.y - 20, count: 30 + 10 * P, alpha: 0.4 + 0.06 * P, life: 0.4 + 0.08 * P });
+          });
+          this.later(t, () => this.fx({ type: 'hearts', x: hb.x, y: hb.y - 30, count: 3 + 2 * P, size: 0.7 + 0.12 * P, color: main }));
+        }
+        // 最上位技から：最後の拍に、大きな閃光と桃色の波
+        if (P >= 3 && i === rel.length - 1) this.later(t, () => {
+          this.fx({ type: 'flash', color: '#ffffff', alpha: 0.3 + 0.05 * P, life: 0.3 });
+          this.fx({ type: 'wash', color: main, alpha: 0.22 + 0.04 * P, mode: 'full', life: 1.1, inSec: 0.05 });
+          this.fx({ type: 'bindHeartWave', x: hb.x, y: hb.y - 20 });
+        });
       }
     };
     if (delay > 0) this.later(delay, fire);

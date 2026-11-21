@@ -10,7 +10,11 @@ export const SE_TABLE = {
   npcSuck: { synth: 'npcSuck', gain: 0.9, spatial: true },     // 冒険者が吸われている（リアルタイムに、ちゅう……）
   npcGulp: { synth: 'npcGulp', gain: 1.1, spatial: true },     // 冒険者から、まとめて吸い込まれた（ごくっ）
   strikeCharge: { synth: 'strikeCharge', gain: 0.9, spatial: false },   // チャームポイントで直接：溜め
-  muwa: { synth: 'muwa', gain: 1.0, spatial: false },                    // チャームポイントで直接：むわっ   // 女の子のレベルが 100 の区切りを越えた
+  muwa: { synth: 'muwa', gain: 1.0, spatial: false },
+  beamCharge: { synth: 'beamCharge', gain: 0.9 },                           // セクシービーム：胸元に光が集まる
+  sexyBeam: { synth: 'sexyBeam', gain: 1.0 },                               // セクシービーム：撃つ（params.near で太く）
+  zeroBeamCharge: { synth: 'zeroBeamCharge', gain: 1.0, spatial: false },   // ゼロ距離：ためる
+  zeroBeam: { synth: 'zeroBeam', gain: 1.1, spatial: false },               // ゼロ距離：弾ける                    // チャームポイントで直接：むわっ   // 女の子のレベルが 100 の区切りを越えた
   eventProgress: { synth: 'eventProgress', gain: 0.8, spatial: false },
   // 看板の攻め（battle/combatSignature.js）
   sigMark: { synth: 'sigMark', gain: 0.8, spatial: true },

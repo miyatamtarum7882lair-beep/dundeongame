@@ -1176,6 +1176,9 @@ export const B = deepFreeze({
     // 技ごとの型：最上位技 build／経験値を多く吸う大技 heavy2／遠くからの技 double／ほかは技ごとに決まった型（hashPatterns から）
     hashPatterns: ['steady', 'heavy', 'double', 'steady', 'heavy2'],
     skillSeGain: 0.75,   // 拍ごとの音に重ねる、その技の音（1 拍目と最後の拍）
+    // 技の強さの段（2026-11-21）：強い技ほど、チャームポイントの絵を大きく・演出を派手に（combatEnemy.strikePower・ui/charmStrikeView.js）
+    //   0 通常攻撃・軽い技 / 1 ふつうの技 / 2 大技（経験値を吸う） / 3 最上位技 / 4 中央の技（ウェブの中央で覚える。吸う量 centerMp 以上）
+    powerSize: [0.8, 1.0, 1.25, 1.45, 1.65], lightMp: 0.06, centerMp: 0.55,
     se: { bust: 'pafuBounce', hip: 'hipBounce', foot: 'heelStep', hand: 'pamperPat', mouth: 'kissAir' }
   },
   charmGlimpse: {

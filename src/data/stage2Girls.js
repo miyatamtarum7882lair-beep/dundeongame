@@ -238,7 +238,10 @@ export const STAGE2_GIRL_CFG = {
     //   追いつめて隣に立つと「許して～♡」。断らない・黙っていると「おしりでハメハメ」：専用の永続デバフ「お尻にハメられ癖」+weakPct%、
     //   ウェブに treePoints 点。どちらでも、イベントのあと彼女は消える。chance：その階のお尻シーフが、イベントを起こす確率（1 階に 1 回）
     //   boredTurns：追いかけてこない（boredDist マスより遠い）まま、このターン数がたつと、飽きてイベントをやめる（その階は、もう起きない。ふつうに戻る）
-    event: { chance: 0.7, seeDist: 8, fleeSteps: 2, weakPct: 6, treePoints: { charm: 8, cruel: 8, tease: 8 }, beats: 12, vanishSec: 1.4, boredTurns: 6, boredDist: 10 }
+    //   逃げる速さ：1 ターン fleeSteps 歩、fastEvery ターンごとに 1 歩多く（主人公より少し速いくらい。居場所は、ミニマップと画面のふちの矢印で分かる）
+    //   おしりでハメハメは rounds 回つづけて果てさせる（1 回ごとに weakPct%・treePoints 点。拍は roundBeats・間は roundGap。果てたあと chainDelay 秒で次）
+    event: { chance: 0.7, seeDist: 8, fleeSteps: 1, fastEvery: 2, weakPct: 2, treePoints: { charm: 3, cruel: 3, tease: 3 }, vanishSec: 1.4, boredTurns: 6, boredDist: 10,
+      rounds: 3, roundBeats: [8, 11, 15], roundGap: [0.34, 0.27, 0.2], chainDelay: 0.9 }
   },
   nigiIdol: {
     // 観察（主人公につく。0〜100）：主人公の MP が少ないほど上がる。80 で「ファンサの握手会」

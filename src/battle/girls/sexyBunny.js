@@ -30,6 +30,47 @@ export function beamMul(c, d) {
   return 1;
 }
 
+// ---------- 演出（2026-11-21）：胸元に光が集まる → 光線が伸びる。ゼロ距離は、溜めて震えて、至近距離で弾ける ----------
+
+/** 胸元（撃つ所） */
+const chest = (c, e) => { const b = c.body(e); return { x: b.x, y: b.y - 18 }; };
+/** マスの真ん中（光線の先） */
+const tileAt = (c, t) => { const T = c.B.tile.size; return { x: t.x * T + T / 2, y: t.y * T + T / 2 - 14 }; };
+
+/** 胸元に光が集まる（予告・溜め）。sec：溜めの秒数 */
+function gather(c, e, sec, big = false) {
+  const p = chest(c, e);
+  c.fx({ type: 'swirl', x: p.x, y: p.y, shapes: ['heart', 'star', 'dot'], colors: ['#ff3355', '#ffd36b', '#ffffff'], count: big ? 34 : 18, r0: big ? 150 : 90, r1: 6, turns: -1.2, life: sec, size: [3, big ? 8 : 6], glow: true });
+  c.fx({ type: 'ring', x: p.x, y: p.y, r: big ? 70 : 44, color: '#ff3355', width: big ? 6 : 4, alpha: 0.85, life: sec });
+  c.emit('se', { id: big ? 'zeroBeamCharge' : 'beamCharge', tx: e.tx, ty: e.ty, params: { sec } });
+}
+
+/** 光線を撃つ（from 胸元 → to）。near：近さ（0〜1。近いほど太く・低く） */
+function fireBeam(c, e, to, near = 0, big = false) {
+  const p = chest(c, e);
+  c.fx({ type: 'beam', from: p, to, color: '#ff3d7a', width: big ? 36 : 12 + 10 * near, life: big ? 1.3 : 0.8 });
+  c.fx({ type: 'flash', color: big ? '#ffffff' : '#ffe3f2', alpha: big ? 0.5 : 0.16 + 0.14 * near, life: big ? 0.35 : 0.18 });
+  c.fx({ type: 'shake', power: big ? 1.3 : 0.35 + 0.5 * near });
+  c.fx({ type: 'burst', x: to.x, y: to.y, shapes: ['heart', 'star'], colors: ['#ff3355', '#ffffff', '#ffd36b'], count: big ? 30 : 12, speed: [60, big ? 260 : 160], size: [4, big ? 11 : 7], life: 0.7, glow: true });
+  if (big) {
+    c.fx({ type: 'wash', color: '#ff3d7a', alpha: 0.38, mode: 'full', life: 1.2, inSec: 0.03 });
+    c.fx({ type: 'speedLines', color: '#ffd6ec', x: to.x, y: to.y, count: 60, alpha: 0.6, life: 0.6 });
+    c.fx({ type: 'bindHeartWave', x: to.x, y: to.y });
+    c.emit('se', { id: 'zeroBeam', tx: e.tx, ty: e.ty });
+  } else c.emit('se', { id: 'sexyBeam', tx: e.tx, ty: e.ty, params: { near } });
+}
+
+/** 予告の線の、いちばん遠いマス */
+function farTile(e, tiles) {
+  let best = null;
+  let bd = -1;
+  for (const t of tiles ?? []) {
+    const d = Math.max(Math.abs(t.x - e.tx), Math.abs(t.y - e.ty));
+    if (d > bd) { bd = d; best = t; }
+  }
+  return best;
+}
+
 export const bunnyKit = {
   id: ID,
 
@@ -63,6 +104,33 @@ export const bunnyKit = {
     return plan;
   },
 
+  /** ゼロ距離・全力のビーム：溜めのあいだ、胸元に光が集まって震える */
+  strikeStart(e, perf) {
+    const id = perf?.payload?.skillId;
+    if (!ZERO.includes(id)) return;
+    const strike = perf.payload.strike;
+    const sec = Math.max(0.6, (strike?.charge ?? 0.9) + (strike?.at?.at(-1) ?? 0) * 0.5);
+    gather(this, e, sec, true);
+    const hb = this.body(this.exp.hero);
+    this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 120, text: 'ゼロ距離……♡', color: '#ff3355', size: 26, wobble: 0.08, life: sec });
+  },
+
+  /** 拍ごとの光線。最後の拍（むわっ）で、至近距離の大きな光線 */
+  strikeBeat(e, index, count, perf) {
+    const id = perf?.payload?.skillId;
+    if (!ZERO.includes(id)) return;
+    const h = this.exp.hero;
+    const hb = this.body(h);
+    // 主人公を突き抜けて、向こうまで
+    const dx = Math.sign(h.tx - e.tx) || 1;
+    const dy = Math.sign(h.ty - e.ty);
+    const T = this.B.tile.size;
+    const to = { x: hb.x + dx * T * 4, y: hb.y - 14 + dy * T * 4 };
+    const last = index >= count - 1;
+    fireBeam(this, e, last ? to : { x: hb.x, y: hb.y - 14 }, 1, last);
+    if (last) this.fx({ type: 'callout', delay: 0.1, x: hb.x, y: this.head(h).y - 140, text: '命中♡', color: '#ffd36b', size: 34, wobble: 0.1, life: 1.6 });
+  },
+
   /** ビームに当たった：距離の分だけ、さらに吸う */
   strikeHit(e, k) {
     const d = cheb(e, this.exp.hero);
@@ -84,6 +152,14 @@ export const bunnyKit = {
 
   /** 照準の余波（ウェブ）：ビームの線の隣にいても、半分当たる */
   strikePop(e, k) {
+    const t = farTile(e, k?.tiles);
+    if (t) {
+      const h = this.exp.hero;
+      const onLine = k.tiles.some((x) => x.x === h.tx && x.y === h.ty);
+      const d = cheb(e, h);
+      const near = onLine ? Math.max(0, Math.min(1, (cfg(this).beam.near + 1 - d) / cfg(this).beam.near)) : 0;
+      fireBeam(this, e, tileAt(this, onLine ? { x: h.tx, y: h.ty } : t), near);
+    }
     if (!flag(this, 'splash') || !k?.tiles?.length) return;
     const h = this.exp.hero;
     if (k.tiles.some((t) => t.x === h.tx && t.y === h.ty)) return;   // 当たった（ふつうの当たり）
@@ -114,6 +190,13 @@ export const bunnyKit = {
 
   setupCast(e, skillId, ok) {
     if (!ok) return;
+    if (['bunnyBeam', 'bunnyWide', 'bunnySig'].includes(skillId)) {
+      gather(this, e, 0.8);
+      const mine = (this.strikes?.() ?? []).filter((k) => k.owner === e.id);
+      const last = mine.at(-1);
+      const t = farTile(e, last?.tiles);
+      if (t) this.fx({ type: 'telegraph', from: chest(this, e), to: tileAt(this, t), color: '#ff3355', width: 6, alpha: 0.7, life: 1.4 });
+    }
     if (skillId === 'bunnyPull' && flag(this, 'pull3')) this.pullHeroToward(e, 1);
   },
 

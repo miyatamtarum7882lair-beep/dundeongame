@@ -68,6 +68,44 @@ export const ENEMY_SYNTH = {
     heartbeat(rig, { start: 0, gain: 0.35 });
     heartbeat(rig, { start: d * 0.55, gain: 0.5 });
   },
+  // セクシービーム（2026-11-21）
+  //   beamCharge：胸元に光が集まる。上がっていく甘い唸りと、きらきら、とくん
+  beamCharge(rig) {
+    const d = Math.max(0.4, Math.min(1.4, rig.params?.sec ?? 0.8));
+    vib(rig, { type: 'sine', f0: 320, f1: 1180, dur: d, gain: 0.07, attack: d * 0.9, vibHz: 9, vibDepth: 10 });
+    vib(rig, { type: 'triangle', f0: 160, f1: 590, dur: d, gain: 0.045, attack: d * 0.9, vibHz: 6, vibDepth: 6 });
+    noise(rig, { filter: 'bandpass', f0: 1800, f1: 5200, q: 3, dur: d, gain: 0.05, attack: d * 0.8 });
+    for (let i = 0; i < 5; i++) tone(rig, { type: 'sine', f0: 1800 + i * 260, f1: 2400 + i * 300, start: d * (0.3 + 0.13 * i), dur: 0.06, gain: 0.03, attack: 0.004 });
+    heartbeat(rig, { start: d * 0.6, gain: 0.35 });
+  },
+  //   sexyBeam：撃つ。甘い「びゅいーん」と、きらめく尾。params.near（0〜1）で太く低く（近いほど痛い）
+  sexyBeam(rig) {
+    const k = Math.max(0, Math.min(1, rig.params?.near ?? 0));
+    tone(rig, { type: 'sawtooth', f0: 1500 - 500 * k, f1: 380 - 120 * k, dur: 0.42, gain: 0.07 + 0.04 * k, attack: 0.005 });
+    vib(rig, { type: 'sine', f0: 900 - 300 * k, f1: 520 - 180 * k, dur: 0.55, gain: 0.09, attack: 0.01, vibHz: 22, vibDepth: 40 });
+    noise(rig, { filter: 'bandpass', f0: 3200, f1: 900, q: 2.2, dur: 0.38, gain: 0.12 + 0.06 * k, attack: 0.004 });
+    tone(rig, { type: 'sine', f0: 140 - 30 * k, f1: 70, dur: 0.3, gain: 0.18 + 0.2 * k, attack: 0.004 });   // 当たった重み
+    for (let i = 0; i < 4; i++) tone(rig, { type: 'sine', f0: 2600 - i * 200, f1: 3100 - i * 220, start: 0.18 + i * 0.07, dur: 0.07, gain: 0.025, attack: 0.004 });   // 尾のきらめき
+  },
+  //   zeroBeamCharge：ゼロ距離。胸を押しつけたまま、低く唸って、ためる（震え）
+  zeroBeamCharge(rig) {
+    const d = Math.max(0.6, Math.min(2.0, rig.params?.sec ?? 1.0));
+    vib(rig, { type: 'sawtooth', f0: 70, f1: 150, dur: d, gain: 0.07, attack: d * 0.85, vibHz: 14, vibDepth: 8 });
+    vib(rig, { type: 'sine', f0: 400, f1: 1500, dur: d, gain: 0.06, attack: d * 0.9, vibHz: 11, vibDepth: 18 });
+    noise(rig, { filter: 'lowpass', f0: 200, f1: 900, q: 2.5, dur: d, gain: 0.12, attack: d * 0.8 });
+    heartbeat(rig, { start: d * 0.25, gain: 0.4 });
+    heartbeat(rig, { start: d * 0.62, gain: 0.55 });
+    heartbeat(rig, { start: d * 0.86, gain: 0.7 });
+  },
+  //   zeroBeam：ゼロ距離で弾ける。どん、と低い衝撃・ひび割れる光・長く尾を引く甘い唸り
+  zeroBeam(rig) {
+    tone(rig, { type: 'sine', f0: 110, f1: 38, dur: 0.6, gain: 0.6, attack: 0.003 });
+    noise(rig, { filter: 'lowpass', f0: 1400, f1: 160, q: 1, dur: 0.6, gain: 0.4, attack: 0.002 });
+    noise(rig, { filter: 'bandpass', f0: 5000, f1: 1500, q: 1.6, dur: 0.35, gain: 0.16, attack: 0.002 });
+    tone(rig, { type: 'sawtooth', f0: 1100, f1: 260, dur: 0.7, gain: 0.07, attack: 0.004 });
+    vib(rig, { type: 'sine', f0: 620, f1: 420, start: 0.1, dur: 1.0, gain: 0.08, attack: 0.05, vibHz: 18, vibDepth: 30 });
+    for (let i = 0; i < 6; i++) tone(rig, { type: 'sine', f0: 2200 + i * 180, f1: 2900 + i * 200, start: 0.12 + i * 0.08, dur: 0.08, gain: 0.03, attack: 0.004 });
+  },
   // チャームポイントで直接：むわっ。温かく湿った空気が一気に広がり、低くふくらんで、甘く溶ける
   muwa(rig) {
     noise(rig, { filter: 'lowpass', f0: 700, f1: 180, q: 0.9, dur: 0.7, gain: 0.34, attack: 0.03 });

@@ -61,13 +61,23 @@ assert.ok(choiceFor('hipThief', 'hthAsk'), 'ふつうの誘いも、そのまま
   kit('hipThief').choice.call(t.c, e, 'hthHame', 'timeout');
   assert.deepEqual({ x: hero.tx, y: hero.ty }, target, '入れ替えられて、行き止まりの奥へ');
   assert.equal(kit('hipThief').skillGate.call(t.c, e, 'hthHame', { accepted: false, timeout: true, resisted: false }), true, '黙っていたら、技は止まらない');
+  assert.ok(t.c.mpSpent() === false && t.c.hs.mp <= t.c.mpFloor() + 1, '果てるところまで搾る（MP を尽きる寸前に）');
   // おしりでハメハメ：専用の永続デバフ・ウェブ・消える
   const w0 = weakMul(t.c.p, 'hipHame');
   const pts0 = Object.values(treeState(t.c.p, 'hipThief')?.pts ?? {}).reduce((a, b) => a + b, 0);
   kit('hipThief').skillHit.call(t.c, e, { skillId: 'hthHame' });
+  assert.equal(e.hthEvent.phase, 'hame', '1 回目のあと、まだ続く');
+  assert.ok(t.exp.units.includes(e), 'まだ消えない');
+  // 2 回目・3 回目：果てる演出が終わったら、すぐ次（realtime）
+  const rounds = [];
+  t.c.useSkill = (u, id, ctx) => { rounds.push(id); kit('hipThief').skillGate.call(t.c, u, id, { timeout: true }); kit('hipThief').skillHit.call(t.c, u, { skillId: id }); };
+  for (let i = 0; i < 10 && e.hthEvent?.phase !== 'done'; i++) kit('hipThief').realtime.call(t.c, 1);
+  assert.deepEqual(rounds, ['hthHame', 'hthHame'], '3 回つづけて（あと 2 回）');
+  assert.equal(e.hthRound, 3);
+  assert.ok(t.c.strikePlan('hthHame', false, e).beats > B.girls.hipThief.event.roundBeats[0], '回を追うごとに、拍が多い');
   assert.ok(weakMul(t.c.p, 'hipHame') > w0, '「お尻にハメられ癖」がこびりつく');
   const pts1 = Object.values(treeState(t.c.p, 'hipThief')?.pts ?? {}).reduce((a, b) => a + b, 0);
-  assert.ok(pts1 - pts0 >= 20, `ウェブが大きく進む（+${pts1 - pts0}）`);
+  assert.ok(pts1 - pts0 >= 9 * 3 - 1, `ウェブが大きく進む（+${pts1 - pts0}）`);
   assert.ok(!t.exp.units.includes(e), 'イベントのあと、お尻シーフは消える');
   // 専用の永続デバフ：お尻の攻めで吸われる量。壁ぎわでは倍
   const open = t.c.weakDrainMul('hip');

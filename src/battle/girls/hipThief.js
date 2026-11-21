@@ -4,7 +4,7 @@
 //   壁ぎわ（まわり 8 マスの通れるマスが 5 以下）では吸う量 ×1.5。行き止まり（2 以下）で「壁ぎわお尻ばさみ」
 //   追いつめられて果てる：壁ぎわで彼女に果てさせられた（climaxKind.js の girlTag）
 //   イベント「お尻を追いかけて」（1 階に 1 回）：見つかると、お尻を見せて行き止まりへ逃げる。追いつめて隣に立つと「許して～♡」。
-//     断らない・黙っていると、イベント限定技「おしりでハメハメ」（入れ替えて、お尻で搾り取る）。専用の永続デバフ「お尻にハメられ癖」・ウェブが大きく進む。
+//     断らない・黙っていると、イベント限定技「おしりでハメハメ」（入れ替えて、お尻で搾り取る。3 回つづけて果てさせる）。専用の永続デバフ「お尻にハメられ癖」・ウェブが大きく進む。
 //     断ると、すねて消える。どちらでも、イベントのあと彼女は消える
 //   数値は balance.js の girls.hipThief（data/stage2Girls.js）、台詞は data/dialogue/stage2.js の HTH_DIALOGUE
 import { HTH_DIALOGUE } from '../../data/dialogue/stage2.js';
@@ -156,10 +156,43 @@ export const hthKit = {
     return m;
   },
 
-  /** おしりでハメハメ：だんだん速く */
+  /** おしりでハメハメ：回を追うごとに、拍が多く・速く・お尻が大きく */
   strikePlan(e, skillId, plan) {
     if (skillId !== 'hthHame') return plan;
-    return { ...plan, beats: cfg(this).event.beats, gapSec: 0.3, pattern: 'steady' };
+    const E = cfg(this).event;
+    const i = Math.max(0, Math.min(E.rounds - 1, (e.hthRound ?? 1) - 1));
+    return { ...plan, beats: E.roundBeats[i], gapSec: E.roundGap[i], pattern: 'steady', size: Math.round((plan.size ?? 440) * (1.1 + 0.15 * i)) };
+  },
+
+  /** おしりでハメハメの続き（果てて、絶頂の演出が終わったら、すぐ次へ）。ぜんぶ終わったら、消える */
+  realtime(dt) {
+    for (const e of this.exp.units) {
+      if (e.kind !== 'enemy' || e.speciesId !== ID || e.hp <= 0) continue;
+      const ev = e.hthEvent;
+      if (ev?.phase !== 'hame' && ev?.phase !== 'hameEnd') continue;
+      if (this.solo || this.bound || this.choice || this.defeated || this.climax.isClimax() || this.director.busy()) { ev.wait = 0; continue; }
+      ev.wait = (ev.wait ?? 0) + dt;
+      const E = cfg(this).event;
+      if (ev.wait < E.chainDelay) continue;
+      if (ev.phase === 'hameEnd') {
+        ev.phase = 'done';
+        sayLater(this, e, 0.1, SYS.hameDone);
+        vanish(this, e, E.vanishSec);
+        continue;
+      }
+      ev.wait = 0;
+      // 離れていたら、すぐ隣へ（逃がさない）
+      const hero = this.exp.hero;
+      if (cheb(e, hero) > 1) {
+        const p = this.exp.freeNear(hero.tx, hero.ty);
+        if (p) e.moveTo(p.x, p.y);
+      }
+      const n = (e.hthRound ?? 1);
+      const hb = this.body(hero);
+      this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: `${n + 1} 回目……♡`, color: '#ff9933', size: 30 + 4 * n, wobble: 0.08, life: 1.6 });
+      sayLater(this, e, 0.1, SYS.hameRound[Math.min(SYS.hameRound.length - 1, n - 1)]);
+      this.useSkill(e, 'hthHame', { choiceResolved: true, choiceAnswer: 'timeout' });
+    }
   },
 
   bindMul(e) {
@@ -174,14 +207,13 @@ export const hthKit = {
     const { skillId } = pl;
     if (skillId === 'hthHame') {
       const E = cfg(this).event;
+      const n = e.hthRound ?? 1;
       tag(this);
       this.gainWeakness('hipHame', E.weakPct, { delay: 1.0 });
       this.treeGain(e, E.treePoints, e);
-      this.charmGlimpse(e, 'hip', 'glimpse', { key: ID, gap: 0, force: true, scale: 1.35, sec: 2.2 });
-      sayLater(this, e, 1.6, SYS.hameDone);
-      this.emit('log', 'girlNote', { text: 'おしりでハメハメ……「お尻にハメられ癖」がこびりついた。お尻シーフのウェブが、大きく進んだ' });
-      e.hthEvent = { phase: 'done' };
-      vanish(this, e, E.vanishSec + 1.6);
+      this.charmGlimpse(e, 'hip', 'glimpse', { key: ID, gap: 0, force: true, scale: 1.3 + 0.15 * n, sec: 2.0 + 0.3 * n });
+      this.emit('log', 'girlNote', { text: `おしりでハメハメ（${n} 回目）……「お尻にハメられ癖」がこびりつく。お尻シーフのウェブが進む` });
+      e.hthEvent = { phase: n >= E.rounds ? 'hameEnd' : 'hame', wait: 0 };   // 果てて、演出が終わったら次（realtime）
       return;
     }
     if (skillId === 'hthLure') {
@@ -208,6 +240,8 @@ export const hthKit = {
     if (skillId !== 'hthHame') return true;
     if (!flags.resisted) {
       if (!e.hthSwapped) { swapWithHero(this, e); e.hthSwapped = true; }   // 選択肢が出せなかった（黙っていたのと同じ）
+      e.hthRound = (e.hthRound ?? 0) + 1;
+      this.hs.mp = Math.min(this.hs.mp, this.mpFloor() + 1);   // 毎回、果てるところまで搾る（3 回つづけて果てる）
       return true;
     }
     this.speak(e, SYS.spared);
@@ -240,7 +274,7 @@ export const hthKit = {
     // ---- イベント「お尻を追いかけて」 ----
     const E = cfg(this).event;
     const ev = e.hthEvent;
-    if (ev?.phase === 'done') return true;   // 消える前
+    if (ev?.phase === 'done' || ev?.phase === 'hame' || ev?.phase === 'hameEnd') return true;   // ハメハメの続き・消える前
     if (!ev && eventFree(this) && e.hthEventRoll == null && this.exp.map.isVisible?.(e.tx, e.ty) && cheb(e, hero) <= E.seeDist && !this.climax.isClimax()) {
       e.hthEventRoll = Math.random();
       if (e.hthEventRoll < E.chance && startEvent(this, e)) return true;
@@ -258,7 +292,8 @@ export const hthKit = {
     }
     if (ev?.phase === 'flee') {
       const t = ev.target;
-      for (let i = 0; i < E.fleeSteps && !(e.tx === t.x && e.ty === t.y); i++) stepTo(this, e, t);
+      const steps = E.fleeSteps + ((this.exp.turnCount ?? 0) % E.fastEvery === 0 ? 1 : 0);
+      for (let i = 0; i < steps && !(e.tx === t.x && e.ty === t.y); i++) stepTo(this, e, t);
       if (e.tx === t.x && e.ty === t.y) {
         ev.phase = 'wait';
         sayLater(this, e, 0.2, SYS.eventCornered);

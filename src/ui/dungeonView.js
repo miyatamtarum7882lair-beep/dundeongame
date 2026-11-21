@@ -736,7 +736,74 @@ export class DungeonView {
       grassFront();
     }
     g.restore();
+    drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time);   // 追いかけている子（お尻シーフのイベント）の居場所
     layoutOverlays(this.overlays, B);
+  }
+}
+
+/** 追いかけっこの子（お尻シーフ「お尻を追いかけて」）：見えていなくても居場所に印。画面の外なら、ふちに矢印 */
+export function chaseUnits(exp) {
+  return (exp.units ?? []).filter((u) => u.kind === 'enemy' && u.hp > 0 && (u.hthEvent?.phase === 'flee' || u.hthEvent?.phase === 'wait'));
+}
+
+function drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time) {
+  const list = chaseUnits(exp);
+  if (!list.length) return;
+  const color = '#ff9933';
+  for (const u of list) {
+    const sx = u.tx * T + T / 2 - camX;
+    const sy = u.ty * T + T / 2 - camY;
+    const beat = 0.5 + 0.5 * Math.sin(time * 5);
+    const m = 30;
+    const inside = sx >= m && sy >= m && sx <= lw - m && sy <= lh - m;
+    g.save();
+    g.shadowColor = color;
+    g.shadowBlur = 10 + 8 * beat;
+    if (inside) {
+      if (!exp.map.isVisible(u.tx, u.ty)) {
+        // 見えていない所：脈打つ輪とハート
+        g.globalAlpha = 0.6 + 0.35 * beat;
+        g.strokeStyle = color;
+        g.lineWidth = 3;
+        g.beginPath();
+        g.arc(sx, sy, 16 + 6 * beat, 0, Math.PI * 2);
+        g.stroke();
+        g.fillStyle = color;
+        g.font = 'bold 22px sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText('♥', sx, sy);
+      }
+      g.globalAlpha = 0.9;
+      g.fillStyle = color;
+      g.font = 'bold 14px sans-serif';
+      g.textAlign = 'center';
+      g.fillText(u.hthEvent.phase === 'wait' ? 'ここで待ってる♡' : 'お尻シーフ', sx, sy - 30);
+    } else {
+      // 画面の外：ふちに矢印
+      const cx = lw / 2;
+      const cy = lh / 2;
+      const ang = Math.atan2(sy - cy, sx - cx);
+      const k = Math.min((lw / 2 - m) / Math.max(1e-6, Math.abs(Math.cos(ang))), (lh / 2 - m) / Math.max(1e-6, Math.abs(Math.sin(ang))));
+      const ax = cx + Math.cos(ang) * k;
+      const ay = cy + Math.sin(ang) * k;
+      g.translate(ax, ay);
+      g.rotate(ang);
+      g.globalAlpha = 0.75 + 0.25 * beat;
+      g.fillStyle = color;
+      g.beginPath();
+      g.moveTo(16, 0);
+      g.lineTo(-8, -11);
+      g.lineTo(-3, 0);
+      g.lineTo(-8, 11);
+      g.closePath();
+      g.fill();
+      g.rotate(-ang);
+      g.font = 'bold 13px sans-serif';
+      g.textAlign = 'center';
+      g.fillText('お尻シーフ', -Math.cos(ang) * 30, -Math.sin(ang) * 22);
+    }
+    g.restore();
   }
 }
 
