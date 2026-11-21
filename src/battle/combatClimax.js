@@ -501,6 +501,29 @@ export const climaxMethods = {
     return true;
   },
 
+  /**
+   * チャームポイントで直接責められる（見た目だけ）：その子のチャームポイントが迫ってきて、beats 回 押し付けられる。拍ごとに部位の音
+   *   opts：beats・gapSec・size・delay・side・firstBeat（1 拍目までの秒数）・sound（拍ごとの音。必殺技は台本の音が鳴らすので false）
+   */
+  charmStrike(unit, attr, { beats = 1, gapSec = this.B.charmStrike.gapSec, size = this.B.charmStrike.skillSize, delay = 0, side = 'center', firstBeat = 0.18, sound = true } = {}) {
+    if (!unit) return false;
+    const a = attr && attr !== 'all' ? attr : this.attrOf(unit.speciesId);
+    const S = this.B.charmStrike;
+    const fire = () => {
+      if (!this.exp.units.includes(unit)) return;
+      this.emit('charmStrike', { speciesId: unit.speciesId, attr: a, beats, gapSec, size, side, color: this.theme(unit).main, firstBeat });
+      const se = sound ? S.se[a] : null;
+      for (let i = 0; i < beats; i++) {
+        const t = firstBeat + i * gapSec;
+        if (se) this.emit('se', { id: se, delay: t, gain: 0.8 + 0.1 * Math.min(3, i), tx: unit.tx, ty: unit.ty });
+        this.later(t, () => this.fx({ type: 'shake', power: 0.35 + 0.1 * Math.min(3, i) }));
+      }
+    };
+    if (delay > 0) this.later(delay, fire);
+    else fire();
+    return true;
+  },
+
   // 絶頂の瞬間に、まとめて大きく吸い上げる。拘束役が多いほど、絶頂を重ねているほど多い
   climaxStartDrain(count) {
     const { B } = this;

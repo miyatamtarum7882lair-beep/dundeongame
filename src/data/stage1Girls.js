@@ -148,6 +148,15 @@ export const STAGE1B_GIRL_CFG = {
     leech: 0.1, leechUp: 0.2,     // おこぼれ：果てるところを見たとき、彼女も吸う（MP の割合）
     bestBindMul: 1.3,
     seenWeak: 2,                  // 見られ癖：見られて果てるたびに「見とれ癖」+2%
-    ai: { lowMp: 0.3 }
+    ai: { lowMp: 0.3 },
+    // 時間稼ぎ（2026-11-21 のリワーク。docs/girls/plumpGal.md 10 章）：階のこすり合わせ・吸われている冒険者（相手）のために、わざと攻めを長くする
+    //   perTarget：チャームポイントで直接の拍が、相手 1 つにつき増える（maxExtra まで。吸う量は同じ。長くなるだけ）。長いハグ（ウェブ）で +1
+    //   speed：彼女に責められているあいだ（直接の演出・全身ホールド bindSpeed）、相手の進みが速い。盛り上げ上手（ウェブ）で hypeSpeed
+    //   paidThrill：相手が完遂した・吸い尽くした（時間稼ぎが実った）ときの、ときめき
+    //   event：専用イベント「このままでいいの？」（skills の技）。beats + 相手ごとに perTarget（maxBeats まで）・間隔 gapSec。そのあいだ、こすり合わせは時間の制限なし・相手の進み ×speed
+    stall: {
+      perTarget: 2, maxExtra: 6, speed: 1.5, hypeSpeed: 1.8, bindSpeed: 1.3, paidThrill: 10, huntMul: 2,
+      event: { skills: ['plumpWatch', 'plumpUltWrap', 'plumpUltSeat'], beats: 6, perTarget: 2, maxBeats: 14, gapSec: 0.55, speed: 2.0, hypeSpeed: 2.4, lineEvery: 2 }
+    }
   }
 };

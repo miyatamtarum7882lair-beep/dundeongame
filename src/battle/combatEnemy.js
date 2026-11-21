@@ -686,6 +686,12 @@ export const enemyMethods = {
       if (this.save.settings.flashback !== 'off') this.emit('se', { id: 'skillFlash', tx: e.tx, ty: e.ty });
     }
     if (windupOnly) return;
+    // チャームポイントで直接：押し付ける拍を、台本の当たり（＋beatLag）に合わせる。音は台本が拍ごとに鳴らす
+    const strike = perf.payload.strike;
+    if (strike) {
+      this.charmStrike(e, attr, { beats: stage.hits.count, gapSec: strike.gapSec, size: strike.size, firstBeat: stage.flashSec + stage.hits.startSec + this.B.charmStrike.beatLag, sound: false });
+      this.girlHook?.('strikeStart', e, perf);   // その子のしくみ（時間稼ぎ・「このままでいいの？」）
+    }
     if (def.category === 'special' && !ctx?.choiceResolved) {
       this.speak(e, speechFor(e.speciesId, attr, skillId));
     }
@@ -778,15 +784,17 @@ export const enemyMethods = {
       this.fx({ type: 'shake', delay: 0.12, power: clamp((hpLoss / hs.maxHp) * 6, 0.5, 1.4) });
     }
     if (stage.hitNumbers) {
-      if (mpLoss > 0) this.fx({ type: 'damage', delay: 0.26, x: hb.x, y: headY - 26, text: `MP -${mpLoss}`, style: 'mp' });
+      const popDelay = pl.strike ? B.charmStrike.beatLag : 0.26;   // チャームポイントで直接：押し付けた瞬間に
+      if (mpLoss > 0) this.fx({ type: 'damage', delay: popDelay, x: hb.x, y: headY - 26, text: `MP -${mpLoss}`, style: 'mp' });
       if (expLost > 0) {
         this.fx({
-          type: 'damage', delay: 0.26, x: hb.x, y: headY - (mpLoss > 0 ? 44 : 26),
+          type: 'damage', delay: popDelay, x: hb.x, y: headY - (mpLoss > 0 ? 44 : 26),
           text: `EXP -${expLost}`, style: 'exp'
         });
       }
     }
     this.runCues(perf, 'hit', index, { hpLoss, mpLoss, expLost });
+    if (pl.strike) this.girlHook?.('strikeBeat', e, index, count, perf);
     if (pl.lureStyle) this.finisherHitFx(pl, index, count);   // 必殺技：一撃ごとの演出
     if (index === count - 1 && pl.densityGain > 0) this.densityPopup(pl.densityGain, this.densifyMulOf(skillId, def));
     // 焦らし：最後の一撃で、果てさせずに止められたことを見せる
@@ -826,6 +834,7 @@ export const enemyMethods = {
       return;
     }
     if (pl.windupOnly) return;
+    if (pl.strike) this.girlHook?.('strikeEnd', pl.e, perf, cancelled);
     if (pl.def?.ultimate && !cancelled) this.later(0.3, () => this.ultimateAftermath(pl.e));
     this.emit('kissSound', { phase: 'end', perf });
     const { e, skillName, total } = pl;
@@ -1311,6 +1320,8 @@ export const enemyMethods = {
     if (flags.backstab && !blocked && this.backAttackFx(e, skillId, attr)) crit = true;
     if (ctx?.lure && !crit) crit = this.requestFlashback('strong', e, attr, `lure:${skillId}:${fbN}`);   // 自分から食らいに行った
     flags.critical = Boolean(crit && !blocked);
+    // 必殺技が当たった：その子のチャームポイントで、直接責められる（わからせぱふぱふ：胸で、ぽよんぽよん）。台本は下で作り直す
+    const strike = !blocked && def.category === 'special' && attr && attr !== 'all' && !this.bound ? this.strikePlan(skillId, Boolean(crit), e) : null;
 
     let mpMul = 1;
     if (nums.mpRate || nums.expRate) {
@@ -1358,6 +1369,7 @@ export const enemyMethods = {
     let stage = normalizeStage(SKILL_STAGES[skillId], def.category, B.stage);
     if (ctx?.preFlashed) stage = { ...stage, flashSec: 0 };
     if (ctx?.finisher) stage = finisherStage(stage, ctx.finisher);   // 必殺技：その子ならではの攻撃回数と間隔
+    if (strike) stage = this.strikeStage(stage, strike, attr);   // チャームポイントで直接：演出がそのまま攻撃（拍 = 攻撃回数）
     // 焦らし：予告で「焦らし」（受けても果てない）と出た技は、実際にも果てさせない（MP をとどめの線より上に残す）
     const edge = def.category !== 'bind' && !this.bound && (this.isEdgeSkill(e, skillId) || Boolean(this.sigEdgeHolding?.(e)));
     // 焦らしの技のあいだは、その子のほかの吸い上げ（仕掛け・宣言・じゃれつきなど）でも果てさせない（このターンだけ）
@@ -1365,7 +1377,7 @@ export const enemyMethods = {
     this.director.start({
       stage,
       payload: {
-        e, skillId, def, nums, attr, ctx, mpMul, powerMul, flags, blocked, edge,
+        e, skillId, def, nums, attr, ctx, mpMul, powerMul, flags, blocked, edge, strike,
         choiceDrainMul: ctx?.choiceDrainMul ?? 1,
         lureStyle: ctx?.finisher ?? null,
         skillName: this.skillLabel(skillId, e),
@@ -1374,6 +1386,38 @@ export const enemyMethods = {
       }
     });
     this.actedThisTurn = true;
+  },
+
+  /** チャームポイントで直接責められる必殺技の、拍の数・間隔・大きさ・1 拍目まで（フラッシュバックが出たら、それが引いてから） */
+  //   e があれば、その子のしくみで変える（むちむちギャルの時間稼ぎ：girls/plumpGal.js の strikePlan）
+  strikePlan(skillId, crit = false, e = null) {
+    const CS = this.B.charmStrike;
+    const own = CS.bySkill[skillId] ?? {};
+    const plan = { beats: own.beats ?? CS.skillBeats, gapSec: own.gapSec ?? CS.gapSec, size: own.size ?? CS.skillSize, lead: CS.lead + (crit ? CS.critDelay : 0) };
+    return (e && this.girlHook?.('strikePlan', e, skillId, plan)) || plan;
+  },
+
+  /**
+   * 演出がそのまま攻撃になる台本：拍の数 = 攻撃回数（吸う量は回数で割る）。もとの演出（発光・技ごとの fx）は使わない。
+   *   拍ごとに、部位の音（押し付けた瞬間）と、経験値・MP のポップアップ
+   */
+  strikeStage(stage, plan, attr) {
+    const CS = this.B.charmStrike;
+    const count = Math.max(1, plan.beats);
+    const startSec = plan.lead;
+    const endSec = startSec + (count - 1) * plan.gapSec;
+    const share = 1 / count;
+    const se = CS.se[attr];
+    return {
+      ...stage,
+      flashSec: 0,
+      durationSec: endSec + CS.tailSec,
+      hits: { count, startSec, endSec },
+      perHit: { hp: share, mp: share, exp: share },
+      hitNumbers: true,
+      fx: [],
+      se: se ? [{ at: 'hit', id: se, delay: CS.beatLag, gain: 0.85, gainEnd: 1.1 }] : []
+    };
   },
 
   /** 敵の治療：最大MPの rate だけ回復させる（看護師） */

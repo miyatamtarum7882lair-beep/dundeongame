@@ -15,7 +15,8 @@ export function enemyLevel(raceId, floor, persistent, B) {
 export function enemyLevelUp(u, n, B) {
   if (!(n > 0)) return;
   u.level += n;
-  u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * (B.enemy.levelUpHeal ?? 0) * n));
+  const rate = Math.min(B.enemy.levelUpHealCap ?? Infinity, (B.enemy.levelUpHeal ?? 0) * n);   // 一気に育っても、回復は levelUpHealCap まで
+  u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * rate));
 }
 
 /** EXP needed for the next absorbed-experience level. */

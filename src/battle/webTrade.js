@@ -71,6 +71,16 @@ export function eraseWebNode(p, speciesId, zone, B) {
  * 次のノードを開いて、雪辱ポイントを少しもらう（あとで消すこともできる）
  * @returns {{ ok: boolean, message?: string, gain?: number, name?: string, complete?: boolean }}
  */
+/**
+ * 自分から開いたときの音：戦闘でウェブが進んだときと同じ（ノード webNode・ブリッジ webBridge・中央 webCore）。
+ *   res：sellWebNode の結果／opened・total：開く前のそのゾーンの数
+ */
+export function webOpenSe(res, opened, total) {
+  if (!res?.ok) return 'tick';
+  if (res.complete) return 'webCore';
+  return opened + 1 >= total ? 'webBridge' : 'webNode';
+}
+
 export function sellWebNode(p, speciesId, zone, B) {
   if (!SKILL_TREES[speciesId] || !BRANCH_IDS.includes(zone)) return { ok: false, message: 'ウェブが無い' };
   const z = zoneState(p, speciesId, zone, B);

@@ -74,11 +74,24 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
 {
   const { combat, enemies, logs } = setup();
   const pops = [];
-  combat.on('fx', (e) => { if (e.type === 'callout' && String(e.text).startsWith('Lv UP')) pops.push(e); });
+  const ses = [];
+  combat.on('fx', (e) => { if (e.type === 'callout' && /^Lv \d+ UP/.test(String(e.text))) pops.push(e); });
+  combat.on('se', (e) => { if (e.id === 'enemyLvMilestone') ses.push(e); });
+  const lv0 = enemies[0].level;
   combat.gainDrainExperience(enemies[0], 5000);
   assert.equal(logs.filter((l) => l.kind === 'enemyLevelUp').length, 0);
   assert.ok(enemies[0].level > 2);
-  assert.equal(pops.length, 1);
+  // ポップアップと音は、100 の区切りを越えたときだけ
+  const crossed = Math.floor(enemies[0].level / 100) > Math.floor(lv0 / 100);
+  assert.equal(pops.length, crossed ? 1 : 0, '区切りを越えなければ、ポップアップしない');
+  assert.equal(ses.length, pops.length);
+  enemies[0].level = 99;
+  enemies[0].exp = 0;
+  pops.length = 0;
+  combat.gainDrainExperience(enemies[0], 5000000, { fromHero: false });
+  assert.ok(enemies[0].level >= 100);
+  assert.equal(pops.length, 1, '100 を越えた');
+  assert.ok(pops[0].text.startsWith(`Lv ${Math.floor(enemies[0].level / 100) * 100} UP`));
   assert.ok(pops[0].size >= 30, '大きめ');
 }
 

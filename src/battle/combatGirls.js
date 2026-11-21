@@ -55,6 +55,18 @@ export const girlMethods = {
     return this.girlKitsHere().some((kit) => Boolean(kit[name]?.call(this, ...args)));
   },
 
+  /** 時間稼ぎ：こすり合わせ・吸われている冒険者の進みの倍率（むちむちギャルに責められているあいだ。無ければ 1） */
+  stallMul() {
+    let m = 1;
+    for (const kit of this.girlKitsHere()) m = Math.max(m, kit.stallMul?.call(this) ?? 1);
+    return m;
+  },
+
+  /** こすり合わせに、時間の制限が無い（むちむちギャルの「このままでいいの？」のあいだ） */
+  rubUnlimited() {
+    return this.girlKitsHere().some((kit) => Boolean(kit.rubUnlimited?.call(this)));
+  },
+
   /** 階にいる子の kit の name を、それぞれ 1 回呼ぶ */
   girlEach(name, ...args) {
     for (const kit of this.girlKitsHere()) kit[name]?.call(this, ...args);

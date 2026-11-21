@@ -243,4 +243,75 @@ const climaxBy = (t, e, skillId) => {
   assert.equal(t.c.drainCapStartMul(), D.minMul);
 }
 
+// ---- 敵の育ちの回復は、1 回 levelUpHealCap まで ----
+{
+  const { enemyLevelUp } = await import('../src/battle/enemyStats.js');
+  const u = { level: 10, hp: 10, maxHp: 1000 };
+  enemyLevelUp(u, 100, B);
+  assert.equal(u.hp, 10 + Math.round(1000 * B.enemy.levelUpHealCap), '一気に 100 レベル育っても、全快しない');
+  const v = { level: 10, hp: 10, maxHp: 1000 };
+  enemyLevelUp(v, 1, B);
+  assert.equal(v.hp, 10 + Math.round(1000 * B.enemy.levelUpHeal));
+}
+
+// ---- チャームポイントで直接責められる：遅いリズムの拘束・必殺技 ----
+{
+  const t = setup();
+  const strikes = [];
+  t.c.on('charmStrike', (o) => strikes.push(o));
+  const succ = put(t, 'bustSuccubus');
+  const rnd = Math.random;
+  Math.random = () => 0.99;
+  const pops = [];
+  const ses = [];
+  t.c.on('fx', (f) => { if (f.type === 'damage' && /^(EXP|MP) -/.test(String(f.text))) pops.push(f); });
+  t.c.on('se', (x) => { if (x.id === 'pafuBounce') ses.push(x); });
+  t.c.useSkill(succ, 'succWakarase', {});
+  for (let i = 0; i < 80; i++) t.c.director.update(0.05);
+  Math.random = rnd;
+  const W = B.charmStrike.bySkill.succWakarase;
+  const w = strikes.find((o) => o.speciesId === 'bustSuccubus');
+  assert.ok(w && w.attr === 'bust' && w.beats === W.beats, 'わからせぱふぱふ：胸で 4 回');
+  assert.equal(w.gapSec, W.gapSec, '間隔は演出の間隔');
+  assert.equal(ses.length, W.beats, 'ぽよんぽよん：拍ごとに 1 回');
+  assert.ok(ses.every((x) => x.delay === B.charmStrike.beatLag), '音は押し付けた瞬間');
+  const expPops = pops.filter((x) => String(x.text).startsWith('EXP') || String(x.text).startsWith('MP'));
+  assert.ok(expPops.length >= W.beats && expPops.every((x) => x.delay === B.charmStrike.beatLag), 'ポップアップも拍ごとに、押し付けた瞬間');
+}
+{
+  const t = setup();
+  const strikes = [];
+  t.c.on('charmStrike', (o) => strikes.push(o));
+  const peach = put(t, 'peachGal');
+  t.c.startBound(peach, 'peachCushion', true, { answer: 'resist', drainMul: 1 });
+  const b = t.c.bound.binders[0];
+  const P = { id: 'heavy', everySec: 3.6, amountMul: 1 };
+  for (let i = 0; i < 3; i++) t.c.binderPulse(b, P, 3.6);
+  assert.ok(strikes.some((o) => o.speciesId === 'peachGal' && o.attr === 'hip'), 'お尻の重い拘束：お尻で、ずしっ');
+  strikes.length = 0;
+  for (let i = 0; i < 3; i++) t.c.binderPulse(b, { id: 'steady', everySec: 1.2, amountMul: 1 }, 1.2);
+  assert.equal(strikes.length, 0, '速いリズムでは出ない');
+}
+
+// ---- スキルウェブが進んだ音：戦闘でも、拠点の祭壇で自分から開いたときも同じ ----
+{
+  const { webOpenSe, sellWebNode, zoneState } = await import('../src/battle/webTrade.js');
+  const t = setup();
+  const e = put(t, 'kissDevil');
+  t.c.treeGain(e, { charm: 999, cruel: 999, tease: 999 }, e);
+  assert.ok(t.ev.se.includes('webNode'), '戦闘：ノード');
+  assert.ok(t.ev.se.includes('webBridge') && t.ev.se.includes('webCore'), '戦闘：ブリッジ・中央');
+  const p = createDefaultSave().persistent;
+  const z0 = zoneState(p, 'peachGal', 'charm', B);
+  const r0 = sellWebNode(p, 'peachGal', 'charm', B);
+  assert.equal(webOpenSe(r0, z0.opened, z0.total), 'webNode', '祭壇：ノード');
+  let z = zoneState(p, 'peachGal', 'charm', B);
+  let r;
+  while (z.opened < z.total - 1) { sellWebNode(p, 'peachGal', 'charm', B); z = zoneState(p, 'peachGal', 'charm', B); }
+  r = sellWebNode(p, 'peachGal', 'charm', B);
+  assert.equal(webOpenSe(r, z.opened, z.total), r.complete ? 'webCore' : 'webBridge', '祭壇：ブリッジ');
+  assert.equal(webOpenSe({ ok: true, complete: true }, 0, 5), 'webCore');
+  assert.equal(webOpenSe({ ok: false }, 0, 5), 'tick');
+}
+
 console.log('climax counted & trapped: ok');

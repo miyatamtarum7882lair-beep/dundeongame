@@ -137,7 +137,7 @@ export const treeMethods = {
         this.fx({ type: 'ring', x: b.x, y: b.y + 24, r: 60, squash: 0.45, color: br.color, width: 5, alpha: 0.85, life: 0.8 });
         this.fx({ type: 'burst', x: b.x, y: h.y, shapes: ['heart', 'star'], colors: [br.color, '#ff4fa3', '#ffffff'], count: 18, speed: [60, 180], size: [5, 9], life: 1.0, gravity: -50, glow: true });
       }
-      this.emit('se', { id: 'skillEvolve', gain: 0.8 });
+      this.emit('se', { id: 'webNode' });
     } else if (ev.kind === 'webBridge') {
       this.emit('log', 'webBridge', { name, node: ev.node?.name ?? '', desc: ev.node?.desc ?? '' });
       if (shown) {
@@ -147,7 +147,7 @@ export const treeMethods = {
         this.fx({ type: 'ring', x: b.x, y: b.y + 24, r: 80, squash: 0.45, color: '#ffd36b', width: 6, alpha: 0.9, life: 1.0 });
         this.fx({ type: 'burst', x: b.x, y: h.y, shapes: ['star', 'heart'], colors: ['#ffd36b', '#ff4fa3', '#ffffff'], count: 28, speed: [80, 220], size: [5, 10], life: 1.2, gravity: -40, glow: true });
       }
-      this.emit('se', { id: 'awakenUnlock', gain: 0.8 });
+      this.emit('se', { id: 'webBridge' });
     } else if (ev.kind === 'treeComplete') {
       this.emit('log', 'treeComplete', { name, node: ev.node?.name ?? '完全体' });
       const hero = this.exp.hero;
@@ -160,7 +160,7 @@ export const treeMethods = {
         if (ev.node?.desc) this.fx({ type: 'callout', delay: 0.9, x: hb.x, y: hy - 126, text: ev.node.desc, color: '#ffd6ec', size: 15, life: 3.0 });
       }
       if (shown) this.later(1.2, () => { if (this.exp.units.includes(unit)) this.speak(unit, 'ねえ、見て……♡ これが、ほんとうのわたし'); });
-      this.emit('se', { id: 'awakenUnlock' });
+      this.emit('se', { id: 'webCore' });
     }
   }
 };

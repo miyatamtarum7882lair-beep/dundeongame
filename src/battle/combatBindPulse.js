@@ -481,6 +481,7 @@ export const bindPulseMethods = {
     const every = Math.max(1, Math.round(1.2 / P.everySec));
     const major = !P.minor && b.pulseCount % every === 0;
     this.bindPatternFx(b, P, major);
+    if (major && P.everySec >= B.charmStrike.bindMinSec) this.charmStrike(u, b.attr, { beats: 1, size: B.charmStrike.bindSize, firstBeat: 0.06 });   // その子のチャームポイントで、直接
     if (bound.pressing) this.selfPressPulseFx(b);
     if (major) {
       // 耳をふさがれている間も、拘束役の音だけは耳元ではっきり聞こえる

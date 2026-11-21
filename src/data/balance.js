@@ -125,7 +125,9 @@ export const B = deepFreeze({
     // 敵の HP：hpBase ×（1 + 階ごとの増え幅 ×（階 − 1））。増え幅はステージごと（dungeon.hpPerFloor。階の少ないステージほど大きい）。
     //   レベルでは増えない（主人公の攻撃力は weapons.*.attack。攻撃力 55 なら、HP 120 の子は 3 回で倒れる）
     hpBase: 100,
-    levelUpHeal: 0.05,        // 吸って育ったとき、1 レベルごとに最大 HP のこれだけ回復（最大 HP は増えない）
+    levelUpHeal: 0.03,        // 吸って育ったとき、1 レベルごとに最大 HP のこれだけ回復（最大 HP は増えない）。2026-11-21：0.05 → 0.03
+    levelUpHealCap: 0.12,
+    levelPopupStep: 100,      // 女の子のレベルが上がったポップアップ・音は、この区切り（Lv100・200・……）を越えたときだけ     // 1 回の育ちで回復するのは、最大 HP のこれだけまで（一気に何十レベルも上がっても、全快しない）
     expBase: 30,
     expPerLevel: 12,
     absorbExpMultiplier: 2,
@@ -1144,6 +1146,18 @@ export const B = deepFreeze({
   // チャームポイントの一瞬（2026-11-20）：一枚絵のチャームポイントのアップ（フラッシュバックの絵だけ。クリティカルや勃起は付かない）
   //   絶頂の瞬間（その子のシーン以外）・焦らしが始まったとき（edgeChance）・悪い罠を踏んだとき（trapDist マス以内に見える子がいれば）
   //   gapTurns：絶頂の瞬間のほかは、これだけターンをあける
+  // チャームポイントで直接責められる演出（2026-11-21。ui/charmStrikeView.js）：見た目だけ
+  //   拘束のリズムの間隔が bindMinSec 秒以上（押しつぶし・お尻の重み・踏みしめ）なら、吸われる 1 回ごとに 1 拍
+  //   必殺技が当たったら skillBeats 拍（bySkill で技ごとに）。フラッシュバックが出たときは critDelay 秒あとに
+  //   必殺技は、この演出がそのまま攻撃になる（2026-11-21）：拍の数 = 攻撃回数、拍ごとに音と経験値のポップアップ。もとの演出の時間は使わない
+  //     lead：始まってから 1 拍目まで／beatLag：当たってから押し付けるまで（ポップアップと音が、押し付けた瞬間に出る）／tailSec：最後の拍のあと
+  //   se：拍ごとの音（部位ごと）
+  charmStrike: {
+    bindMinSec: 2.4, skillBeats: 3, gapSec: 0.36, critDelay: 1.0, bindSize: 360, skillSize: 440,
+    lead: 0.25, beatLag: 0.22, tailSec: 0.75,
+    bySkill: { succWakarase: { beats: 4, gapSec: 0.48, size: 480 } },
+    se: { bust: 'pafuBounce', hip: 'hipBounce', foot: 'heelStep', hand: 'pamperPat', mouth: 'kissAir' }
+  },
   charmGlimpse: {
     edgeChance: 0.5, trapDist: 8, gapTurns: 3,
     // 子ごとのチャームポイントのイベント（2026-11-20。docs/girls/charm-events.md）。gap：その子のイベントどうしの間（ターン）
@@ -2189,6 +2203,8 @@ export const B = deepFreeze({
     drainSec: [40, 60],       // 吸い尽くされるまでの秒数（冒険者の vigor を掛ける）
     pulseSec: 1.5,            // 吸い上げの演出・吸った子の成長の間隔（はじめ）
     pulseQuicken: 0.5,        // 吸い尽くす直前には、間隔がこれだけ短くなる（1.5 秒 → 0.75 秒）
+    // 吸われている音（2026-11-21）：見えているあいだ、fromSec → toSec 秒ごとに「ちゅう……」（終わりほど速く大きく。部位ごとに音が違う）。区切りごとに「ごくっ」
+    stream: { fromSec: 0.55, toSec: 0.2, gain: [0.22, 0.6] },
     escalatePow: 2.2,         // だんだん激しくなる：吸われた割合 = (経った時間 / drainSec)^これ。はじめは少しずつ、終わりほど一気に
     joinMul: 0.6,             // 二人目が加わると、これだけ速くなる
     fallenMul: 1.5,           // 堕ちた子（元・冒険者）は、冒険者の弱いところを知っていて速く吸う

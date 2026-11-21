@@ -154,6 +154,7 @@ export const adventurerMethods = {
       let mul = 1 + R.joinMul * (st.binders.length - 1);
       if (st.binders.some(isFallen)) mul *= R.fallenMul;
       if (st.watchK > 0) mul *= 1 + (R.watch.speedMul - 1) * st.watchK;
+      mul *= this.stallMul?.() ?? 1;   // 時間稼ぎ：むちむちギャルに責められているあいだ、速く吸われる
       // だんだん激しくなる：吸われた割合は（経った時間 / drainSec）^ escalatePow。はじめは少しずつ、終わりほど一気に
       st.elapsed = (st.elapsed ?? 0) + dt * mul;
       const prog = Math.min(1, st.elapsed / Math.max(1, st.drainSec ?? 50));
@@ -163,6 +164,14 @@ export const adventurerMethods = {
       while (every > 0 && st.vigor > 0 && st.elapsed >= every * ((st.stage ?? 0) + 1)) {
         st.stage = (st.stage ?? 0) + 1;
         this.adventurerStage(a, st.stage);
+      }
+      const S = R.stream;
+      if (S && this.exp.map.isVisible(a.tx, a.ty)) {
+        st.streamT = (st.streamT ?? 0) - dt * Math.min(2, mul);
+        if (st.streamT <= 0) {
+          st.streamT = S.fromSec + (S.toSec - S.fromSec) * prog;
+          this.emit('se', { id: 'npcSuck', tx: a.tx, ty: a.ty, gain: S.gain[0] + (S.gain[1] - S.gain[0]) * prog, params: { attr: e.npcAttr, k: prog } });
+        }
       }
       st.pulseT = (st.pulseT ?? R.pulseSec) - dt;
       if (st.pulseT <= 0 || st.vigor <= 0) {
@@ -216,7 +225,7 @@ export const adventurerMethods = {
     }
     this.fx({ type: 'damage', delay: 0.1, x: ab.x + (Math.random() - 0.5) * 30, y: this.head(a).y - 205, text: `-${shownExp.toLocaleString()} EXP`, style: 'mp', big: big > 0.5 });   // 頭上の表示の、さらに上
     if (big > 0.6) this.fx({ type: 'ring', x: ab.x, y: ab.y, r: 40 + 20 * big, squash: 0.5, color: th.main, width: 3 + 3 * big, alpha: 0.6, life: 0.4 });
-    this.emit('se', { id: 'kissDrain', tx: a.tx, ty: a.ty, gain: 0.35 + 0.15 * Math.min(2, mul) + 0.4 * big });
+    this.emit('se', { id: 'npcGulp', tx: a.tx, ty: a.ty, gain: 0.45 + 0.1 * Math.min(2, mul) + 0.4 * big, params: { attr: e.npcAttr, k: prog } });   // ごくっ：まとめて吸い込まれる
   },
 
   /**
@@ -236,11 +245,14 @@ export const adventurerMethods = {
 
   /** 冒険者を吸って、レベルが上がった（その子だけ。見えていれば、頭上に「Lv UP」） */
   adventurerLevelUp(e, n) {
+    const lvBefore = e.level;
     enemyLevelUp(e, n, this.B);
     if (!this.exp.map.isVisible(e.tx, e.ty)) return;
+    const step = this.B.enemy.levelPopupStep ?? 100;
+    if (Math.floor(e.level / step) <= Math.floor(lvBefore / step)) return;   // 100 の区切りを越えたときだけ
     const th = this.theme(e);
     const b = this.body(e);
-    this.fx({ type: 'callout', x: b.x + 34, y: b.y - 6, text: n > 1 ? `Lv UP×${n}♡` : 'Lv UP♡', color: th.main, size: 18, life: 1.0, rise: 10 });   // 体の横（頭上の表示と重ならないように）
+    this.fx({ type: 'callout', x: b.x + 34, y: b.y - 6, text: `Lv ${Math.floor(e.level / step) * step} UP♡`, color: th.main, size: 18, life: 1.0, rise: 10 });   // 体の横（頭上の表示と重ならないように）
     this.fx({ type: 'burst', x: b.x, y: this.head(e).y, shapes: ['heart', 'heartLine'], colors: [th.main, th.glow], count: 6, speed: [50, 110], size: [4, 7], life: 0.7, gravity: -50 });
   },
 
@@ -421,6 +433,7 @@ export const adventurerMethods = {
   /** 吸い尽くされた：倒れる。消える（女の子は堕ちる）のは downTurns ターン後 */
   adventurerEmptied(a, e) {
     const R = this.B.adventurer;
+    this.girlEach?.('npcEmptied', a);   // 時間稼ぎが実った（むちむちギャル）
     const st = a.adv;
     st.down = R.downTurns;
     st.fallLevel = Math.max(e.level, 1) + (R.fallLevelAdd ?? 0);

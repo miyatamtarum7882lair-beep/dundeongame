@@ -8,7 +8,7 @@ import { themeOf } from '../data/enemyThemes.js';
 import { ZONES } from '../data/skillTrees.js';
 import { BRANCH_IDS, branchLabel } from '../data/skillTrees.js';
 import { listWeaknesses } from '../battle/weakness.js';
-import { zoneState, eraseWebNode, sellWebNode, eraseNodeCost, eraseWeakStep, eraseWeakCost } from '../battle/webTrade.js';
+import { zoneState, eraseWebNode, sellWebNode, eraseNodeCost, eraseWeakStep, eraseWeakCost, webOpenSe } from '../battle/webTrade.js';
 import { webOpenCount, WEB_NODE_TOTAL } from '../battle/skillTree.js';
 import { createWebViewer } from './webWorld.js';
 
@@ -33,9 +33,9 @@ export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = (
     if (!disabled) b.addEventListener('click', fn);
     return b;
   };
-  const after = (res, okText) => {
+  const after = (res, okText, se = null) => {
     message = res.ok ? okText : res.message;
-    playSE(res.ok ? 'holyChime' : 'tick');
+    playSE(se ?? (res.ok ? 'holyChime' : 'tick'));
     onChange();
     render();
   };
@@ -84,7 +84,9 @@ export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = (
         row.append(btn(`消す（${cost}）`, () => after(eraseWebNode(p, selected, zone, B), `「${z.last}」を消した`), { disabled: !canErase || (p.rp ?? 0) < cost, color: '#9fe3ff' }));
         row.append(btn(`開く（+${B.webTrade.sellGain}）`, () => {
           const res = sellWebNode(p, selected, zone, B);
-          after(res, `「${z.next}」を開いて、雪辱ポイント +${res.gain ?? 0}${res.complete ? '（中央まで開いた）' : ''}`);
+          // 戦闘でウェブが進んだときと同じ音（ノード・ブリッジ・中央）
+          const se = webOpenSe(res, z.opened, z.total);
+          after(res, `「${z.next}」を開いて、雪辱ポイント +${res.gain ?? 0}${res.complete ? '（中央まで開いた）' : ''}`, se);
         }, { disabled: z.opened >= z.total, color: '#ff4fa3' }));
         zc.append(row);
       }

@@ -146,9 +146,9 @@ export const PLUMP_TREE = {
   ],
   cruel: [
     { name: 'ギャルのノリ', desc: '太ももサンドで、2 ターン動けない', effects: [flag('plump.sandwich2')] },
-    { name: '距離感バグ', desc: '吸う量 +10%', effects: [mul('drain', 1.1)] },
+    { name: '長いハグ', desc: '時間稼ぎ：チャームポイントで直接の拍が、相手（こすり合わせ・吸われている冒険者）1 つにつき、さらに +1', effects: [flag('plump.longer'), mul('drain', 1.1)] },
     { name: 'ずっといっしょ', desc: '全身ホールドのあいだ、ときめきが倍たまる', effects: [flag('plump.together')] },
-    { name: 'ギャルの本気', desc: '絶頂の瞬間 +25%', effects: [mul('climaxDrain', 1.25)] },
+    { name: '盛り上げ上手', desc: '彼女に責められているあいだ、まわりのこすり合わせ・冒険者の吸い上げが、さらに速く進む（×1.5 → ×1.8。「このままでいいの？」は ×2 → ×2.4）', effects: [flag('plump.hype'), mul('climaxDrain', 1.25)] },
     { name: '見物上手', desc: '行動が賢くなる：主人公が弱るまで（MP 3 割）は見物に回り、弱ったら自分で詰める', effects: [flag('plump.ai'), mul('drain', 1.15)] }
   ],
   tease: [

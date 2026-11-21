@@ -3,6 +3,12 @@
 export const SE_TABLE = {
   // イベント（battle/combatEvents.js）
   awakenUnlock: { synth: 'awakenUnlock', gain: 1.1, spatial: false },
+  webNode: { synth: 'webNode', gain: 1.0, spatial: false },               // スキルウェブ：ノードが開いた（戦闘・拠点の祭壇）
+  webBridge: { synth: 'webBridge', gain: 1.0, spatial: false },           // スキルウェブ：ブリッジが開いた
+  webCore: { synth: 'webCore', gain: 1.1, spatial: false },               // スキルウェブ：中央が開いた（完全体）
+  enemyLvMilestone: { synth: 'enemyLvMilestone', gain: 0.9, spatial: true },
+  npcSuck: { synth: 'npcSuck', gain: 0.9, spatial: true },     // 冒険者が吸われている（リアルタイムに、ちゅう……）
+  npcGulp: { synth: 'npcGulp', gain: 1.0, spatial: true },     // 冒険者から、まとめて吸い込まれた（ごくっ）   // 女の子のレベルが 100 の区切りを越えた
   eventProgress: { synth: 'eventProgress', gain: 0.8, spatial: false },
   // 看板の攻め（battle/combatSignature.js）
   sigMark: { synth: 'sigMark', gain: 0.8, spatial: true },

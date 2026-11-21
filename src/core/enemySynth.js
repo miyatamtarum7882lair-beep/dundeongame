@@ -30,6 +30,63 @@ const SQUISH_BY_ATTR = {
 };
 
 export const ENEMY_SYNTH = {
+  // ---- スキルウェブ（2026-11-21。battle/combatTree.js・ui/webAltarView.js）----
+  // ノードが開いた：糸が ぴんっ と弾かれ、甘く妖しい鈴が三つ降りて、とくん（約 1.1 秒）
+  webNode(rig) {
+    tone(rig, { type: 'triangle', f0: 2349, f1: 1175, dur: 0.09, gain: 0.12, attack: 0.002 });
+    noise(rig, { filter: 'bandpass', f0: 4200, f1: 2600, q: 5, dur: 0.06, gain: 0.08, attack: 0.002 });
+    vib(rig, { type: 'triangle', f0: 587, f1: 554, start: 0.02, dur: 0.6, gain: 0.05, attack: 0.01, vibHz: 9, vibDepth: 10 });
+    [1245, 988, 831].forEach((f, i) => chime(rig, { f, start: 0.08 + i * 0.09, dur: 0.9, gain: 0.07, bright: 1.2 }));
+    heartbeat(rig, { start: 0.42, gain: 0.45 });
+  },
+  // ブリッジが開いた：二本の糸がつながる。弾く音が二つ重なり、和音が開いて、きらめきが降る（約 1.6 秒）
+  webBridge(rig) {
+    tone(rig, { type: 'triangle', f0: 2349, f1: 1175, dur: 0.09, gain: 0.12, attack: 0.002 });
+    tone(rig, { type: 'triangle', f0: 1760, f1: 880, start: 0.12, dur: 0.1, gain: 0.12, attack: 0.002 });
+    whoosh(rig, { f0: 600, f1: 2400, start: 0.1, dur: 0.35, gain: 0.12, q: 1.2 });
+    [622, 784, 932, 1245].forEach((f, i) => chime(rig, { f, start: 0.22 + i * 0.06, dur: 1.3, gain: 0.065, bright: 1.1 }));
+    sparkle(rig, { start: 0.35, count: 8, spread: 0.7, base: 1976, gain: 0.045 });
+    heartbeat(rig, { start: 0.7, gain: 0.55 });
+  },
+  // 中央が開いた（完全体）：糸の網じゅうが鳴り、低い衝撃のあと、妖しい和音が長く尾を引く（約 2.4 秒）
+  webCore(rig) {
+    for (let i = 0; i < 5; i++) tone(rig, { type: 'triangle', f0: 2637 - i * 220, f1: 1319 - i * 110, start: i * 0.06, dur: 0.08, gain: 0.09, attack: 0.002 });
+    vib(rig, { type: 'sawtooth', f0: 55, f1: 98, start: 0.2, dur: 0.9, gain: 0.1, attack: 0.4, vibHz: 5, vibDepth: 4 });
+    tone(rig, { type: 'sine', f0: 92, f1: 32, start: 0.95, dur: 0.8, gain: 0.55, attack: 0.003 });
+    noise(rig, { filter: 'lowpass', f0: 1600, f1: 140, q: 0.9, start: 0.95, dur: 0.5, gain: 0.28, attack: 0.002 });
+    [311, 415, 466, 622, 831, 932].forEach((f, i) => chime(rig, { f, start: 1.0 + i * 0.05, dur: 1.6, gain: 0.065, bright: 1.15 }));
+    sparkle(rig, { start: 1.1, count: 14, spread: 1.0, base: 1760, gain: 0.05 });
+    heartbeat(rig, { start: 1.5, gain: 0.7 });
+    heartbeat(rig, { start: 1.9, gain: 0.5 });
+  },
+  // 冒険者が吸われている（リアルタイム）：湿った吸い付きが、ふくらんで吸い上げられる。部位ごとに質感が違う。params.k（0〜1）で激しく
+  npcSuck(rig) {
+    const A = SQUISH_BY_ATTR[rig.params?.attr] ?? SQUISH_BY_ATTR.all;
+    const k = Math.max(0, Math.min(1, rig.params?.k ?? 0));
+    const p = A.pitch;
+    const len = A.len * (1 - 0.25 * k);
+    noise(rig, { filter: 'bandpass', f0: 380 * p, f1: (900 + 600 * k) * p, q: 5, dur: 0.26 * len, gain: 0.2, attack: 0.12 * len });
+    noise(rig, { filter: 'lowpass', f0: 320 * p, f1: 150 * p, q: 1.3, dur: 0.24 * len, gain: 0.16 + 0.08 * k, attack: 0.05 });
+    tone(rig, { type: 'sine', f0: 180 * p, f1: (260 + 160 * k) * p, start: 0.04, dur: 0.2 * len, gain: 0.06, attack: 0.06 });
+    A.extra?.(rig, len * 0.7);
+  },
+  // 冒険者から、まとめて吸い込まれた：ごくっ、と飲み込む低い音、上がっていく吸い上げ、とくん
+  npcGulp(rig) {
+    const A = SQUISH_BY_ATTR[rig.params?.attr] ?? SQUISH_BY_ATTR.all;
+    const k = Math.max(0, Math.min(1, rig.params?.k ?? 0));
+    noise(rig, { filter: 'bandpass', f0: 500 * A.pitch, f1: 1600 * A.pitch, q: 4, dur: 0.22, gain: 0.22, attack: 0.08 });
+    tone(rig, { type: 'sine', f0: 140, f1: 70, start: 0.18, dur: 0.16, gain: 0.32, attack: 0.004 });
+    noise(rig, { filter: 'lowpass', f0: 600, f1: 160, q: 1.2, start: 0.18, dur: 0.14, gain: 0.2, attack: 0.004 });
+    vib(rig, { type: 'triangle', f0: 330, f1: 440 + 220 * k, start: 0.3, dur: 0.4, gain: 0.04 + 0.03 * k, attack: 0.1, vibHz: 6, vibDepth: 6 });
+    A.chimes.forEach((f, i) => chime(rig, { f: f * (0.9 + 0.1 * k), start: 0.32 + i * 0.06, dur: 0.45, gain: 0.035 }));
+    heartbeat(rig, { start: 0.45, gain: 0.25 + 0.2 * k });
+  },
+  // 女の子のレベルが 100 の区切りを越えた：ふわっと上がる鈴と、ハートのはじける音
+  enemyLvMilestone(rig) {
+    [988, 1245, 1480, 1976].forEach((f, i) => chime(rig, { f, start: i * 0.06, dur: 0.7, gain: 0.06, bright: 1.3 }));
+    tone(rig, { type: 'triangle', f0: 660, f1: 1320, start: 0.02, dur: 0.18, gain: 0.08, attack: 0.01 });
+    sparkle(rig, { start: 0.2, count: 6, spread: 0.4, base: 2093, gain: 0.04 });
+  },
   // ---- イベント（battle/combatEvents.js）----
   // 敵の力が目覚めた：低く沈むうなりから、妖しい和音が開いて、鼓動とハートのきらめきが降る（約 2.6 秒）
   awakenUnlock(rig) {

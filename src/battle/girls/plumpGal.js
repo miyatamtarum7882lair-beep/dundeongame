@@ -4,6 +4,9 @@
 //   見物：ほかの子が主人公を拘束していると、攻撃せずに 2 マスまで寄って眺める。見られているあいだは「見とれ癖」が効く
 //   ときめき（彼女につく。0〜100）：主人公が彼女の見える所で果てると +25（誰が果てさせても）。ホールド中もたまる
 //     40：果てるところを見ると、彼女も吸う（おこぼれ）　70：特等席の観賞　100：全身ホールドが強くなる
+//   時間稼ぎ（2026-11-21 のリワーク）：階でこすり合わせている子・吸われている冒険者（相手）がいると、わざと攻めを長くする
+//     チャームポイントで直接の拍が相手ごとに増え（吸う量は同じ）、彼女に責められているあいだは相手の進みが速い。相手がいれば見物をやめて詰めてくる
+//     専用イベント「このままでいいの？」（特等席の観賞・必殺技）：長い直接の責めのあいだ、相手がどんどん強くなっていくのを見せつける。こすり合わせは時間の制限なし
 //   数値は balance.js の girls.plumpGal（data/stage1Girls.js）、台詞は data/dialogue/plumpGal.js の sys
 import { PLUMP_DIALOGUE } from '../../data/dialogue/plumpGal.js';
 import { treeFlag } from '../skillTree.js';
@@ -22,6 +25,53 @@ export const thrillOf = (c) => c.meter(K_THRILL);
 const watchDist = (c) => (flag(c, 'far') ? cfg(c).watchDistFar : cfg(c).watchDist);
 /** ほかの子が主人公を拘束している（彼女は見物に回る） */
 const boundByOthers = (c, e) => Boolean(c.bound && !c.bound.binders.some((b) => b.unit === e));
+const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => String(o[k] ?? ''));
+
+/** 時間稼ぎの相手：こすり合わせている組・吸われている冒険者（その階の） */
+export function stallTargets(c) {
+  const pairs = (c.bonds?.active ?? []).filter((p) => c.exp.units.includes(p.a) && c.exp.units.includes(p.b));
+  const npcs = (c.adventurers?.() ?? []).filter((a) => a.adv?.binders?.length && !(a.adv.down > 0));
+  return { pairs, npcs, n: pairs.length + npcs.length };
+}
+
+/** いま、相手の進みを速めている時間稼ぎ（直接の責め・「このままでいいの？」） */
+const stallOf = (c) => (c.plumpStall && c.exp.units.includes(c.plumpStall.unit) ? c.plumpStall : null);
+
+/** 相手の進みぐあいを、頭上に出す（こすり合わせ：%・延長／冒険者：残りのレベル） */
+function showTargets(c, T) {
+  for (const p of T.pairs) {
+    if (!c.exp.map.isVisible?.(p.a.tx, p.a.ty)) continue;
+    const m = c.bonds.mid(p);
+    const pct = Math.round(100 * Math.min(1, p.elapsed / c.bonds.durOf(p)));
+    const text = p.overtimeBeats > 0 ? `延長 ${p.overtimeBeats}♡` : `${pct}%↑`;
+    c.fx({ type: 'callout', x: m.x, y: m.y - 96, text, color: '#ff2d86', size: 18, life: 0.9, rise: 14 });
+  }
+  for (const a of T.npcs) {
+    if (!c.exp.map.isVisible?.(a.tx, a.ty)) continue;
+    const b = c.body(a);
+    c.fx({ type: 'callout', x: b.x, y: c.head(a).y - 60, text: `Lv ${c.adventurerLevel(a)}↓`, color: '#9fe3ff', size: 16, life: 0.9, rise: 12 });
+  }
+}
+
+/** 「このままでいいの？」：相手を名指しで、どんどん不利になっていくのを見せつける */
+function eventLine(c, T) {
+  const r = Math.random();
+  if (T.pairs.length && r < 0.45) {
+    const p = pick(T.pairs);
+    const pct = Math.round(100 * Math.min(1, p.elapsed / c.bonds.durOf(p)));
+    return fill(pick(SYS.eventPair), { a: p.a.name, b: p.b.name, pct });
+  }
+  if (T.npcs.length && r < 0.75) return fill(pick(SYS.eventNpc), { lv: c.adventurerLevel(pick(T.npcs)) });
+  return pick(SYS.eventAny);
+}
+
+/** 時間稼ぎが実った：ときめきと、ひとこと（見えていれば） */
+function stallPaid(c) {
+  const near = nearestOf(c, ID);
+  if (!near) return;
+  addThrill(c, cfg(c).stall.paidThrill, near.unit);
+  if (c.exp.map.isVisible?.(near.unit.tx, near.unit.ty) && Math.random() < 0.6) sayLater(c, near.unit, 0.5, pick(SYS.paid));
+}
 
 export function addThrill(c, n, e = null) {
   const T = cfg(c).thrill;
@@ -40,6 +90,92 @@ export function addThrill(c, n, e = null) {
 
 export const plumpKit = {
   id: ID,
+
+  // ---- 時間稼ぎ ----
+  /** チャームポイントで直接の拍：相手ごとに増える。特等席の観賞・必殺技は「このままでいいの？」 */
+  strikePlan(e, skillId, plan) {
+    const S = cfg(this).stall;
+    const T = stallTargets(this);
+    const per = S.perTarget + (flag(this, 'longer') ? 1 : 0);
+    if (S.event.skills.includes(skillId)) {
+      const beats = Math.min(S.event.maxBeats, S.event.beats + (S.event.perTarget + (flag(this, 'longer') ? 1 : 0)) * T.n);
+      return { ...plan, beats, gapSec: S.event.gapSec, event: true, targets: T.n };
+    }
+    if (!T.n) return plan;
+    return { ...plan, beats: plan.beats + Math.min(S.maxExtra, per * T.n), targets: T.n };
+  },
+
+  strikeStart(e, perf) {
+    const plan = perf.payload.strike;
+    const T = stallTargets(this);
+    if (!plan.event && !T.n) return;
+    this.plumpStall = {
+      unit: e, event: Boolean(plan.event),
+      pairs0: new Map(T.pairs.map((p) => [p, { elapsed: p.elapsed, beats: p.overtimeBeats ?? 0 }])),
+      npcs0: new Map(T.npcs.map((a) => [a, this.adventurerLevel(a)]))
+    };
+    if (!plan.event) {
+      sayLater(this, e, 0.3, pick(SYS.stall));
+      return;
+    }
+    // 「このままでいいの？」：画面が桃色に沈み、彼女が問いかける
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    this.fx({ type: 'wash', color: '#5a0f3f', alpha: 0.35, mode: 'edge', life: plan.beats * plan.gapSec + 0.8, inSec: 0.4 });
+    this.fx({ type: 'callout', delay: 0.1, x: hb.x, y: this.head(hero).y - 170, text: '「このままでいいの？」', color: '#ff6f9f', size: 34, wobble: 0.05, life: 2.4 });
+    this.emit('se', { id: 'temptPrelude', gain: 0.9 });
+    sayLater(this, e, 0.4, SYS.eventStart);
+    this.emit('log', 'girlNote', { text: `むちむちギャルの「このままでいいの？」……ウチに責められているあいだ、こすり合わせ・冒険者の吸い上げがどんどん進む（こすり合わせは、時間の制限なし）` });
+  },
+
+  strikeBeat(e, index, count) {
+    const s = stallOf(this);
+    if (!s) return;
+    const T = stallTargets(this);
+    if (T.n) showTargets(this, T);
+    if (s.event && index > 0 && index % cfg(this).stall.event.lineEvery === 0 && index < count - 1) this.speak(e, eventLine(this, T));
+  },
+
+  strikeEnd(e) {
+    const s = stallOf(this) ?? this.plumpStall;
+    this.plumpStall = null;
+    if (!s?.event || !this.exp.units.includes(e)) return;
+    // 終わり：あいだに、どれだけ不利になったか
+    let pct = 0;
+    let beats = 0;
+    for (const [p, v] of s.pairs0) {
+      if (!this.bonds.active.includes(p)) continue;
+      pct += Math.round(100 * (p.elapsed - v.elapsed) / this.bonds.durOf(p));
+      beats += (p.overtimeBeats ?? 0) - v.beats;
+    }
+    let lv = 0;
+    for (const [a, l0] of s.npcs0) lv += Math.max(0, l0 - this.adventurerLevel(a));
+    const parts = [pct > 0 && `こすり合わせ +${pct}%`, beats > 0 && `延長 +${beats}`, lv > 0 && `冒険者 −${lv} Lv`].filter(Boolean);
+    sayLater(this, e, 0.2, SYS.eventEnd);
+    if (parts.length) {
+      const hb = this.body(this.exp.hero);
+      this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: this.head(this.exp.hero).y - 140, text: `そのあいだに：${parts.join('・')}`, color: '#ffd6ec', size: 18, life: 2.6 });
+    }
+  },
+
+  /** 彼女に責められているあいだ（直接の責め・全身ホールド）、相手の進みが速い */
+  stallMul() {
+    const S = cfg(this).stall;
+    const hype = flag(this, 'hype');
+    const s = stallOf(this);
+    if (s) return s.event ? (hype ? S.event.hypeSpeed : S.event.speed) : (hype ? S.hypeSpeed : S.speed);
+    if (this.bound?.binders.some((b) => b.unit.speciesId === ID)) return hype ? S.hypeSpeed : S.bindSpeed;
+    return 1;
+  },
+
+  /** 「このままでいいの？」のあいだ、こすり合わせは時間の制限なし */
+  rubUnlimited() {
+    return Boolean(stallOf(this)?.event);
+  },
+
+  /** 時間稼ぎが実った：こすり合わせが完遂した・冒険者を吸い尽くした */
+  rubComplete() { stallPaid(this); },
+  npcEmptied() { stallPaid(this); },
 
   /** 見物している（主人公が見える所で） */
   watching() {
@@ -140,10 +276,22 @@ export const plumpKit = {
     }
   },
 
-  /** 見物：ほかの子が拘束していると、2 マスまで寄って眺める。見物上手（ブリッジ）：主人公が弱るまでは、自分から詰めない */
+  /** 見物：ほかの子が拘束していると、2 マスまで寄って眺める。見物上手（ブリッジ）：主人公が弱るまでは、自分から詰めない
+   *   時間稼ぎ：相手（こすり合わせ・吸われている冒険者）がいれば、見物はやめて、主人公に詰めてくる */
   act(e) {
     const hero = this.exp.hero;
     const d = cheb(e, hero);
+    if (!this.bound && stallTargets(this).n) {
+      if (d > 1) {
+        this.exp.stepTowardUnit?.(e, hero);
+        if (e.plumpHuntSaid !== this.floorKey() && this.exp.map.isVisible?.(e.tx, e.ty)) {
+          e.plumpHuntSaid = this.floorKey();
+          sayLater(this, e, 0.3, pick(SYS.hunt));
+        }
+        return true;
+      }
+      return false;   // 隣：攻める（長い直接の責めで、時間を稼ぐ）
+    }
     if (boundByOthers(this, e)) {
       if (d > cfg(this).watchStand) this.exp.stepTowardUnit?.(e, hero);
       if (e.plumpWatchKey !== this.bound) {
@@ -163,6 +311,14 @@ export const plumpKit = {
       if (flag(this, 'ai') && !lowMp && a.category === 'bind') a.weight *= 0.3;   // 見物上手：弱るまで待つ
       if (flag(this, 'ai') && lowMp && a.category === 'bind') a.weight *= 2;
       if (['plumpUltWrap', 'plumpUltSeat'].includes(a.skillId)) a.weight *= 1.6;
+    }
+    // 時間稼ぎ：相手がいれば、長くなる技（チャームポイントで直接）と全身ホールドを選びやすい。「このままでいいの？」は、ときめきが足りなくても
+    const S = cfg(this).stall;
+    if (stallTargets(this).n) {
+      for (const a of actions) {
+        if (S.event.skills.includes(a.skillId) && dist <= 1) a.weight = Math.max(a.weight, 1) * S.huntMul * 2;
+        else if (a.category === 'special' || a.category === 'bind') a.weight *= S.huntMul;
+      }
     }
   }
 };

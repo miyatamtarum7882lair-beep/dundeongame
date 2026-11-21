@@ -28,6 +28,7 @@ import { MouseHud } from './ui/mouseHud.js';
 import { HeartCursor } from './ui/heartCursor.js';
 import { CharmTouchView } from './ui/charmTouchView.js';
 import { CharmBurnView } from './ui/charmBurnView.js';
+import { CharmStrikeView } from './ui/charmStrikeView.js';
 import { EncoreShowView } from './ui/encoreShowView.js';
 import { openEnemyInspect } from './ui/enemyInspect.js';
 import { getSoftness, softHearts, softnessTier } from './battle/softness.js';
@@ -247,6 +248,7 @@ let releaseGuardUntil = -Infinity;   // 拘束から抜けた直後：脱出の�
 function updateGazeAndTouch(dt) {
   charmBurn.update(clock.realDtSec);
   for (const v of Object.values(charmDocks)) v.update(clock.realDtSec);
+  charmStrike.update(clock.realDtSec);
   const p = input.pointer;
   const enabled = !titleActive && !clock.paused && !recapView.active() && !enemyChoiceView.active()
     && eventState.state === 'NONE' && timeMode.mode === 'TURN' && !combat.defeated;
@@ -655,6 +657,16 @@ exploration.onBeginTurn = () => {
 combat.on('charmBurn', ({ unit, attr, turns, delay }) => {
   const th = combat.theme(unit);
   charmBurn.start({ speciesId: unit.speciesId, attr, name: unit.name, label: ATTRS[attr]?.label ?? '', color: th.main, glow: th.glow, turns, delay });
+});
+// チャームポイントで直接責められる（拘束の遅いリズム・必殺技）。フラッシュバックを切っていれば出さない
+const charmStrike = new CharmStrikeView({
+  loadPortrait: (id) => loadEnemyPortrait(id),
+  getPoints: (id, attr) => getCharmPointsForAttr(save.persistent, id, attr, B.charm),
+  charmCfg
+});
+combat.on('charmStrike', (o) => {
+  if ((save.settings.flashback ?? 'full') === 'off') return;
+  void charmStrike.start(o);
 });
 combat.on('charmDock', ({ slot, unit, attr }) => {
   const v = charmDocks[slot];
@@ -3578,6 +3590,7 @@ function render() {
   charmTouch.draw(gHires, (u) => combat.theme(u), (attr) => ATTRS[attr]?.label ?? '', B.ui.fontFamily);
   charmBurn.draw(gHires);   // 目に焼き付いたチャームポイント（見せつけ返し）
   for (const v of Object.values(charmDocks)) v.draw(gHires);   // 焼き付いた胸・見物しているむちむちギャル
+  charmStrike.draw(gHires);   // チャームポイントで、直接責められる
   soloView.draw(gHires);   // 技で果てる「その子のシーン」：一枚絵と台詞（経験値のポップアップは、この上に）
   battleFx.drawWorld(gHires);
   skillHud.drawFlash(gHires);

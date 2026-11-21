@@ -549,15 +549,20 @@ export const bindMethods = {
       const raceUnits = this.exp.units.filter((unit) => unit.kind === 'enemy' && unit.speciesId === raceId);
       if (!raceUnits.includes(enemy)) raceUnits.push(enemy);
       for (const unit of raceUnits) {
+        const lvBefore = unit.level;
         enemyLevelUp(unit, gained, this.B);
         if (!this.exp.units.includes(unit)) continue;
+        // ポップアップと音は、100 の区切り（Lv100・200・……）を越えたときだけ（何度も鳴らないように）
+        const step = this.B.enemy.levelPopupStep ?? 100;
+        if (Math.floor(unit.level / step) <= Math.floor(lvBefore / step)) continue;
         this.emit('anim', { unit, tag: 'skill_sexyPose' });
+        this.emit('se', { id: 'enemyLvMilestone', tx: unit.tx, ty: unit.ty });
         const pos = this.body(unit);
         const th = this.theme(unit);
         const big = Math.min(3, gained);
         this.fx({ type: 'burst', x: pos.x, y: this.head(unit).y, shapes: ['heart', 'heartLine'], colors: [th.main, th.glow, th.accent], count: 10 + 6 * big, speed: [60, 140 + 30 * big], size: [5, 8 + big], life: 0.9, gravity: -50, glow: true });
         this.fx({ type: 'ring', x: pos.x, y: pos.y + 40, r: 50 + 8 * big, squash: 0.45, color: th.main, width: 5, alpha: 0.7, life: 0.5 });
-        this.fx({ type: 'callout', x: pos.x, y: this.head(unit).y - 34, text: gained > 1 ? `Lv UP×${gained}♡` : 'Lv UP♡', color: th.main, size: 30 + 4 * big, life: 1.6, rise: 16, wobble: 0.06 });
+        this.fx({ type: 'callout', x: pos.x, y: this.head(unit).y - 34, text: `Lv ${Math.floor(unit.level / step) * step} UP♡`, color: th.main, size: 30 + 4 * big, life: 1.6, rise: 16, wobble: 0.06 });
       }
       // レベルが上がっただけのログは流さない（ポップアップで見せる）。永続能力など、レベルに関わる出来事のログは別に流れる
     }

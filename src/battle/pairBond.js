@@ -342,7 +342,8 @@ export class PairBonds {
       // 見えていなくても、どんなときでも裏で進む（見せつけの吸収は、見えているときだけ）
       // 見とれていると、こすり合わせが早く進む（gazeTick）
       const gz = pair.gazeK ?? 0;
-      pair.elapsed += dt * pair.speed * (1 + (this.B.gaze?.speedBonus ?? 0) * gz);
+      const unlimited = Boolean(c.rubUnlimited?.());   // むちむちギャルの「このままでいいの？」：時間の制限なし
+      pair.elapsed += dt * pair.speed * (1 + (this.B.gaze?.speedBonus ?? 0) * gz) * (c.stallMul?.() ?? 1);   // 時間稼ぎ：むちむちギャルに責められているあいだ、速く進む
       pair.pulse += dt;
       if (pair.pulse >= this.B.pulseSec) {
         pair.pulse -= this.B.pulseSec;
@@ -353,8 +354,8 @@ export class PairBonds {
         pair.stage += 1;
         this.applyStage(pair, pair.stage);
       }
-      this.overtimeTick(pair, dt);   // 見とれて延びた秒数：二人がぐんぐん強くなる
-      if (pair.elapsed >= this.durOf(pair)) this.complete(pair);
+      this.overtimeTick(pair, dt, unlimited);   // 見とれて延びた秒数：二人がぐんぐん強くなる（制限なしのあいだは、上限も無い）
+      if (pair.elapsed >= this.durOf(pair) && !unlimited) this.complete(pair);
     }
   }
 
@@ -362,12 +363,13 @@ export class PairBonds {
    * 見せつけの延長（見とれて延びた秒数。ふつうの長さ durationSec を超えたところから）：
    *   beatSec ごとに、組のみんなのレベル +levelPerBeat・最大HP ×hpMulPerBeat（全回復）・完遂の強化 +powerPerBeat
    */
-  overtimeTick(pair, dt) {
+  //   unlimited：時間の制限なし（むちむちギャルの「このままでいいの？」）。見とれていなくても延び、回数の上限も無い
+  overtimeTick(pair, dt, unlimited = false) {
     const O = this.B.gaze?.overtime;
-    if (!O || !(pair.extraSec > 0) || pair.elapsed < this.B.durationSec) return;
+    if (!O || (!(pair.extraSec > 0) && !unlimited) || pair.elapsed < this.B.durationSec) return;
     const c = this.combat;
     pair.overtimeT = (pair.overtimeT ?? 0) + dt * pair.speed;
-    if (pair.overtimeT < O.beatSec || (pair.overtimeBeats ?? 0) >= O.maxBeats) return;
+    if (pair.overtimeT < O.beatSec || (!unlimited && (pair.overtimeBeats ?? 0) >= O.maxBeats)) return;
     pair.overtimeT -= O.beatSec;
     pair.overtimeBeats = (pair.overtimeBeats ?? 0) + 1;
     const members = membersOf(pair);
@@ -754,6 +756,7 @@ export class PairBonds {
     const { a, b } = pair;
     const members = membersOf(pair);
     this.stop(pair, 'complete');
+    c.girlEach?.('rubComplete', pair);   // 時間稼ぎが実った（むちむちギャル）
     // 見とれていた時間ぶん、強化が大きくなる
     const gazeK = 1 + (this.B.gaze?.powerPerSec ?? 0) * (pair.gazeSec ?? 0) + (pair.overtimePower ?? 0);   // 見せつけの延長で、さらに
     const power = this.B.completePowerMul * (pair.fx?.unite ?? 1) * gazeK;

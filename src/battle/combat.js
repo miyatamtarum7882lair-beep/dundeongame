@@ -257,6 +257,7 @@ export class Combat extends Emitter {
     this.flashback.cancel();
     this.flashback.syncFloor();
     this.climaxHold = null;   // 前の階の、出しそびれた絶頂の表示は捨てる
+    this.plumpStall = null;   // むちむちギャルの時間稼ぎ
     this.save.currentRun.trapCaught = null;   // 罠にかかって果てる：前の階の罠は数えない
     this.conditions.onFloorStart();
     this.bonds.reset();
