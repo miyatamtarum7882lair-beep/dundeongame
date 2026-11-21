@@ -24,6 +24,7 @@
 //     watching()                    主人公を見物している（見とれ癖が効く）
 //     allyWeights(e, actions, dist) ほかの子の行動の重み（メイドさんが弱点を教える など）
 //     edgeSecMul(e)                 焦らしの長さ（treeEdgeSecMul）
+//     skillGate(e, skillId, flags)  技の直前。false なら、その技はやめる（useSkill）
 //   たまっていくもの（meter）：save.currentRun.girlMeters（画面の表示は data/girlMeters.js）
 import { GIRL_KITS } from './girls/index.js';
 
@@ -59,6 +60,16 @@ export const girlMethods = {
   girlRealtime(dt) {
     if (!(dt > 0)) return;
     for (const kit of this.girlKitsHere()) kit.realtime?.call(this, dt);
+  },
+
+  /** 主人公が壁ぎわにいる（まわり 8 マスで通れるのが、お尻シーフの wallAt 以下） */
+  heroAtWall() {
+    const h = this.exp?.hero;
+    const map = this.exp?.map;
+    if (!h || !map) return false;
+    let n = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && map.isWalkable(h.tx + dx, h.ty + dy)) n += 1;
+    return n <= (this.B.girls.hipThief?.wall?.wallAt ?? 5);
   },
 
   /** こすり合わせに加わらない子・冒険者を吸わない子（むちむちギャル：時間を稼ぐ側） */

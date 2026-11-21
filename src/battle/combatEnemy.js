@@ -1262,6 +1262,7 @@ export const enemyMethods = {
     };
     // 見習いサキュバス：自信がないうちは、よく失敗する
     if (apprenticeFumble(this, e, skillId, def, flags)) return;
+    if (this.girlHook?.('skillGate', e, skillId, flags) === false) return;   // 女の子ごとのしくみ（お尻シーフのイベント：断られたら、やめる）
     let blocked = false;
     if (def.resist === 'contest') {
       // 断る＝押し返す。選択肢が出なかったときも、力比べになる

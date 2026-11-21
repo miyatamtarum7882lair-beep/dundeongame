@@ -25,7 +25,9 @@ export const WEAKNESSES = {
   count: { kind: 'count', label: '数えられると弱い', icon: '数', color: '#9a7bff', desc: '審判のカウントが 2 以下のあいだに吸われる量' },
   trap: { kind: 'trap', label: '罠に弱い', icon: '罠', color: '#ff6f91', desc: '悪い罠を踏んでから 12 ターンのあいだに吸われる量' },
   // おっぱいサキュバス専用（スキルウェブ「おっぱいの刻印」で付く）。「胸に弱い」と重なる
-  bustSlave: { kind: 'bustSlave', label: 'おっぱいに逆らえない', icon: '乳', color: '#ff3355', desc: 'だれの胸の攻めでも吸われる量。胸の子を叩くと、% の半分の確率で胸に触れてしまう' }
+  bustSlave: { kind: 'bustSlave', label: 'おっぱいに逆らえない', icon: '乳', color: '#ff3355', desc: 'だれの胸の攻めでも吸われる量。胸の子を叩くと、% の半分の確率で胸に触れてしまう' },
+  // お尻シーフのイベント「お尻を追いかけて」の「おしりでハメハメ」で付く（2026-11-21）
+  hipHame: { kind: 'hipHame', label: 'お尻にハメられ癖', icon: '嵌', color: '#ff9933', desc: 'だれのお尻の攻めでも吸われる量。壁ぎわ・行き止まりでは、その倍' }
 };
 
 export const WEAKNESS_IDS = Object.keys(WEAKNESSES);

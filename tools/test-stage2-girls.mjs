@@ -95,11 +95,11 @@ for (const id of STAGE2) {
   assert.equal(t3.save.currentRun.himeFavor, f0 + 1, '寵愛 +1');
   assert.ok(Math.abs(boss.girlBoost - (1 + B.girls.princess.favor.perFavor * (f0 + 1))) < 1e-9, '本体が強くなる');
   assert.ok(Math.abs(t3.c.girlUnitMul(boss) - boss.girlBoost) < 1e-9, '吸う量に効く');
-  // 本体の HP が減ると、分身が増える
+  // 本体の HP が減ると、仮面舞踏会（くわしくは test-stage2-events.mjs）
   const n0 = t3.exp.units.filter((u2) => u2.clone).length;
-  boss.hp = Math.floor(boss.maxHp * 0.6);
+  boss.hp = Math.floor(boss.maxHp * 0.45);
   kit('princess').damaged.call(t3.c, boss);
-  assert.equal(t3.exp.units.filter((u2) => u2.clone).length, n0 + 1, 'HP 70% を切ると、分身');
+  assert.ok(t3.exp.units.filter((u2) => u2.clone).length > n0, 'HP 50% を切ると、仮面舞踏会（分身がそろう）');
 }
 
 // ---- ねこみみメイド：盗む → 倒すと返る。シーフが近いと渡す ----

@@ -68,6 +68,10 @@ export const weaknessMethods = {
     let m = globalWeakMul(p, this.B);
     if (attr) m *= attrWeakMul(p, attr);
     if (attr === 'bust') m *= weakMul(p, 'bustSlave') * this.bustAddictMul();   // おっぱいサキュバス：専用の永続デバフ・おっぱい中毒
+    if (attr === 'hip') {   // お尻シーフ：専用の永続デバフ「お尻にハメられ癖」（壁ぎわ・行き止まりでは倍）
+      const hm = weakMul(p, 'hipHame');
+      m *= hm > 1 && this.heroAtWall?.() ? 1 + (hm - 1) * 2 : hm;
+    }
     if (this.bound?.binders?.length >= 2) m *= weakMul(p, 'crowd');
     if (this.climax?.isAfterglow?.()) m *= weakMul(p, 'afterglow');
     const run = this.save.currentRun;

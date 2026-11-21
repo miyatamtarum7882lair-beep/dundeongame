@@ -3,11 +3,15 @@
 //   おいでおいで：お尻を見せながら下がる（追わせる）。入れ替え：隣の主人公と場所を入れ替え、主人公を奥（壁ぎわ）へ
 //   壁ぎわ（まわり 8 マスの通れるマスが 5 以下）では吸う量 ×1.5。行き止まり（2 以下）で「壁ぎわお尻ばさみ」
 //   追いつめられて果てる：壁ぎわで彼女に果てさせられた（climaxKind.js の girlTag）
+//   イベント「お尻を追いかけて」（1 階に 1 回）：見つかると、お尻を見せて行き止まりへ逃げる。追いつめて隣に立つと「許して～♡」。
+//     断らない・黙っていると、イベント限定技「おしりでハメハメ」（入れ替えて、お尻で搾り取る）。専用の永続デバフ「お尻にハメられ癖」・ウェブが大きく進む。
+//     断ると、すねて消える。どちらでも、イベントのあと彼女は消える
 //   数値は balance.js の girls.hipThief（data/stage2Girls.js）、台詞は data/dialogue/stage2.js の HTH_DIALOGUE
 import { HTH_DIALOGUE } from '../../data/dialogue/stage2.js';
 import { treeFlag } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT, STAGE2_ALLY_SKILL } from '../../data/stage2Girls.js';
 import { sayLater, pick } from './common.js';
+import { bfsDistances } from '../../dungeon/gridMath.js';
 
 const ID = 'hipThief';
 const SYS = HTH_DIALOGUE.sys;
@@ -67,6 +71,79 @@ export function bounceHero(c, e) {
   return true;
 }
 
+// ---------- イベント「お尻を追いかけて」 ----------
+
+/** その階で、まだイベントを起こしていないか */
+const eventFree = (c) => c.save.currentRun.hthEventFloor !== c.floorKey();
+
+/** 逃げ先：主人公からいちばん遠くない、歩いて行ける行き止まり（主人公より自分が近い所） */
+function eventTarget(c, e) {
+  const ends = c.exp.map?.deadEnds ?? [];
+  if (!ends.length) return null;
+  const hero = c.exp.hero;
+  const w = c.exp.map.w;
+  const mine = bfsDistances(w, c.exp.map.h, c.exp.walk, e.tx, e.ty);
+  const his = bfsDistances(w, c.exp.map.h, c.exp.walk, hero.tx, hero.ty);
+  let best = null;
+  for (const d of ends) {
+    const a = mine[d.y * w + d.x];
+    const b = his[d.y * w + d.x];
+    if (a < 0 || b < 0 || a >= b + 4) continue;   // 先回りされない所
+    const score = a + Math.abs(b - a - 6);        // 近すぎず、遠すぎず（追いかけっこになる）
+    if (!best || score < best.score) best = { x: d.x, y: d.y, score };
+  }
+  return best;
+}
+
+/** 行き止まりへ 1 歩（ほかの子・主人公のマスは通らない） */
+function stepTo(c, e, t) {
+  if (e.tx === t.x && e.ty === t.y) return false;
+  const w = c.exp.map.w;
+  const walk = (x, y) => c.exp.walk(x, y) && (!c.exp.unitAt(x, y) || c.exp.unitAt(x, y) === e);
+  const dist = bfsDistances(w, c.exp.map.h, walk, t.x, t.y);
+  let best = null;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    if (!dx && !dy) continue;
+    const x = e.tx + dx;
+    const y = e.ty + dy;
+    const d = dist[y * w + x];
+    if (d < 0 || !walk(x, y)) continue;
+    if (dx && dy && (!c.exp.walk(e.tx + dx, e.ty) || !c.exp.walk(e.tx, e.ty + dy))) continue;   // 角を斜めに抜けない
+    if (!best || d < best.d) best = { x, y, d };
+  }
+  if (!best || best.d >= dist[e.ty * w + e.tx]) return false;
+  e.moveTo(best.x, best.y);
+  return true;
+}
+
+/** イベントを始める：お尻を見せて、逃げる */
+function startEvent(c, e) {
+  const t = eventTarget(c, e);
+  if (!t) return false;
+  c.save.currentRun.hthEventFloor = c.floorKey();
+  e.hthEvent = { phase: 'flee', target: { x: t.x, y: t.y } };
+  const hb = c.body(c.exp.hero);
+  c.charmGlimpse(e, 'hip', 'glimpse', { key: ID, gap: 0, force: true, scale: 1.1, sec: 1.6 });
+  c.fx({ type: 'callout', delay: 0.2, x: hb.x, y: c.head(c.exp.hero).y - 80, text: 'お尻を追いかけて', color: '#ff9933', size: 26, wobble: 0.06, life: 2.0 });
+  c.emit('se', { id: 'heartPop', tx: e.tx, ty: e.ty, gain: 0.8 });
+  sayLater(c, e, 0.3, pick(SYS.eventStart));
+  c.emit('log', 'girlNote', { text: 'お尻シーフが、お尻を見せて逃げていく……（行き止まりまで追いつめて）' });
+  return true;
+}
+
+/** イベントのあと：彼女は消える */
+function vanish(c, e, sec) {
+  c.later(sec, () => {
+    if (!c.exp.units.includes(e)) return;
+    const b = c.body(e);
+    c.fx({ type: 'burst', x: b.x, y: b.y - 10, shapes: ['heart', 'star'], colors: ['#ff9933', '#ffffff'], count: 14, speed: [40, 120], size: [3, 7], life: 0.8, glow: true });
+    c.fx({ type: 'poof', x: b.x, y: b.y });
+    c.exp.removeUnit(e);
+    c.exp.refresh?.();
+    c.emit('log', 'girlNote', { text: 'お尻シーフは、どこかへ消えた' });
+  });
+}
+
 export const hthKit = {
   id: ID,
 
@@ -79,6 +156,12 @@ export const hthKit = {
     return m;
   },
 
+  /** おしりでハメハメ：だんだん速く */
+  strikePlan(e, skillId, plan) {
+    if (skillId !== 'hthHame') return plan;
+    return { ...plan, beats: cfg(this).event.beats, gapSec: 0.3, pattern: 'steady' };
+  },
+
   bindMul(e) {
     const W = cfg(this).wall;
     if (!atWall(this)) return 1;
@@ -89,6 +172,18 @@ export const hthKit = {
   skillHit(e, pl) {
     const W = cfg(this).wall;
     const { skillId } = pl;
+    if (skillId === 'hthHame') {
+      const E = cfg(this).event;
+      tag(this);
+      this.gainWeakness('hipHame', E.weakPct, { delay: 1.0 });
+      this.treeGain(e, E.treePoints, e);
+      this.charmGlimpse(e, 'hip', 'glimpse', { key: ID, gap: 0, force: true, scale: 1.35, sec: 2.2 });
+      sayLater(this, e, 1.6, SYS.hameDone);
+      this.emit('log', 'girlNote', { text: 'おしりでハメハメ……「お尻にハメられ癖」がこびりついた。お尻シーフのウェブが、大きく進んだ' });
+      e.hthEvent = { phase: 'done' };
+      vanish(this, e, E.vanishSec + 1.6);
+      return;
+    }
     if (skillId === 'hthLure') {
       const n = flag(this, 'lure') ? W.lureStepsUp : W.lureSteps;
       for (let i = 0; i < n; i++) this.exp.fleeStep?.(e, [this.exp.hero]);
@@ -108,6 +203,28 @@ export const hthKit = {
     if (WALL.includes(skillId)) this.charmGlimpse(e, 'hip', 'glimpse', { key: ID, gap: 0, force: true, scale: 1.25, sec: 1.8 });
   },
 
+  /** イベント限定技：断られたら、すねて消える（技はやめる） */
+  skillGate(e, skillId, flags) {
+    if (skillId !== 'hthHame') return true;
+    if (!flags.resisted) {
+      if (!e.hthSwapped) { swapWithHero(this, e); e.hthSwapped = true; }   // 選択肢が出せなかった（黙っていたのと同じ）
+      return true;
+    }
+    this.speak(e, SYS.spared);
+    e.hthEvent = { phase: 'done' };
+    vanish(this, e, 0.9);
+    return false;
+  },
+
+
+  /** 「許して～♡」を断らなかった（受け入れた・黙っていた）：場所を入れ替えて、奥へ押しこむ */
+  choice(e, skillId, answer) {
+    if (skillId !== 'hthHame' || answer === 'resist') return;
+    swapWithHero(this, e);
+    e.hthSwapped = true;
+    sayLater(this, e, 0.6, pick(SYS.hame));
+  },
+
   damaged(e) {
     if (Math.random() < 0.3) this.speak(e, pick(SYS.hit));
   },
@@ -119,8 +236,44 @@ export const hthKit = {
   /** 追い込み漁（ウェブのブリッジ）：隣にいて、入れ替えると主人公が奥に入るなら、入れ替える */
   act(e) {
     if (this.bound) return false;
-    if (!this.exp.map.isVisible?.(e.tx, e.ty)) e.hthFromGrass = true;   // 草むらの影（見えない所から来た）
     const hero = this.exp.hero;
+    // ---- イベント「お尻を追いかけて」 ----
+    const E = cfg(this).event;
+    const ev = e.hthEvent;
+    if (ev?.phase === 'done') return true;   // 消える前
+    if (!ev && eventFree(this) && e.hthEventRoll == null && this.exp.map.isVisible?.(e.tx, e.ty) && cheb(e, hero) <= E.seeDist && !this.climax.isClimax()) {
+      e.hthEventRoll = Math.random();
+      if (e.hthEventRoll < E.chance && startEvent(this, e)) return true;
+    }
+    // 追いかけてこない：飽きて、イベントをやめる（ふつうの立ち回りに戻る）
+    if (ev && (ev.phase === 'flee' || ev.phase === 'wait')) {
+      ev.away = cheb(e, hero) > E.boredDist ? (ev.away ?? 0) + 1 : 0;
+      if (ev.away >= E.boredTurns) {
+        e.hthEvent = null;
+        e.hthEventRoll = 1;   // この子は、もう起こさない（その階も、もう起きない）
+        if (this.exp.map.isVisible?.(e.tx, e.ty)) sayLater(this, e, 0.1, SYS.bored);
+        this.emit('log', 'girlNote', { text: 'お尻シーフは、追いかけっこに飽きたらしい……' });
+        return false;
+      }
+    }
+    if (ev?.phase === 'flee') {
+      const t = ev.target;
+      for (let i = 0; i < E.fleeSteps && !(e.tx === t.x && e.ty === t.y); i++) stepTo(this, e, t);
+      if (e.tx === t.x && e.ty === t.y) {
+        ev.phase = 'wait';
+        sayLater(this, e, 0.2, SYS.eventCornered);
+      } else if (Math.random() < 0.35 && this.exp.map.isVisible?.(e.tx, e.ty)) sayLater(this, e, 0.1, pick(SYS.eventRun));
+      return true;
+    }
+    if (ev?.phase === 'wait') {
+      if (cheb(e, hero) > 1) return true;   // 行き止まりの奥で、お尻を向けて待つ
+      ev.phase = 'beg';
+      e.choiceCooldown = 0;
+      this.useSkill(e, 'hthHame', {});   // 「許して～♡」（誘いの選択肢）
+      return true;
+    }
+    if (ev?.phase === 'beg') return true;
+    if (!this.exp.map.isVisible?.(e.tx, e.ty)) e.hthFromGrass = true;   // 草むらの影（見えない所から来た）
     // 追い込み漁（ウェブ）：離れていれば、狭いほうへ下がって追わせる
     if (flag(this, 'ai') && cheb(e, hero) >= 2 && cheb(e, hero) <= 4) {
       const here = openAround(this, e.tx, e.ty);
@@ -153,6 +306,7 @@ export const hthKit = {
   weights(e, actions, dist) {
     const dead = deadEnd(this) || (flag(this, 'anyWall') && atWall(this));
     for (const a of actions) {
+      if (a.skillId === 'hthHame') a.weight = 0;   // イベント限定（act から）
       if (a.category === 'bind') a.weight *= STAGE2_BIND_WEIGHT;   // ステージ 2：拘束を選びやすい
       if (WALL.includes(a.skillId)) a.weight = dead && dist <= 1 ? a.weight * 10 : 0;   // 行き止まり・壁ぎわのときだけ
       if (a.skillId === 'hthLure') a.weight *= atWall(this) ? 0.3 : 1.6;

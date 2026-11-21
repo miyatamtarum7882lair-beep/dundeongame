@@ -109,6 +109,8 @@ export const STAGE2_SKILL_DEFS = {
   hthTrap: pose('hip'),
   hthUltPress: ult('hip', 'hipStroke'),
   hthUltCenter: ult('hip', 'hipStroke'),
+  // イベント限定技（お尻シーフのイベント「お尻を追いかけて」）：誘い「許して～♡」を断らない・黙っていると、入れ替えて、お尻で搾り取る
+  hthHame: { ...big('hip', 'hipStroke'), resist: 'dodge', eventOnly: true },
 
   // にぎにぎアイドル（手）：手をつないで離さない・顔を観察
   idolShake: { category: 'attack', attr: 'hand', fx: 'hit', se: 'pamperPat' },
@@ -177,7 +179,7 @@ const RAW_NUMS = {
   hoPunish: bigN(0.5), hoAsk: askN(), hoSig: { range: 4 }, hoTease: ranged(0.07, 3, 18), hoUltCrush: ultN(0.36), hoUltCenter: center(),
 
   hthPush: atk(), hthBlock: bind(), hthLure: ranged(0.05, 4, 14), hthSwap: { mpRate: 0.03, range: 1 },
-  hthWall: bigN(0.46), hthAsk: askN(), hthSig: { range: 4 }, hthTrap: { range: 3 }, hthUltPress: ultN(), hthUltCenter: center(),
+  hthWall: bigN(0.46), hthAsk: askN(), hthSig: { range: 4 }, hthTrap: { range: 3 }, hthUltPress: ultN(), hthUltCenter: center(), hthHame: { mpRate: 0.6, expRate: 0.08, range: 1 },
 
   idolShake: atk(), idolNigi: bind(), idolHold: { mpRate: 0.03, range: 1, evade: 0.2 }, idolWhisper: { mpRate: 0.05, range: 1 },
   idolFansa: bigN(0.46), idolAsk: askN(), idolSig: { range: 4 }, idolWink: ranged(0.05, 3, 14), idolUltLive: ultN(), idolUltCenter: center(),
@@ -231,7 +233,12 @@ export const STAGE2_GIRL_CFG = {
   hipThief: {
     // 壁ぎわ：主人公のまわり 8 マスの、通れるマスが wallAt 以下。deadAt 以下は行き止まり。壁ぎわで吸う量 ×wallMul
     wall: { wallAt: 5, deadAt: 2, wallMul: 1.5, wallMulUp: 1.8, lureSteps: 2, lureStepsUp: 3 },
-    swapCooldown: 3
+    swapCooldown: 3,
+    // イベント「お尻を追いかけて」（docs/stage2/design.md 11 章）：見つかると、お尻を見せて行き止まりへ逃げる（1 ターン fleeSteps 歩）。
+    //   追いつめて隣に立つと「許して～♡」。断らない・黙っていると「おしりでハメハメ」：専用の永続デバフ「お尻にハメられ癖」+weakPct%、
+    //   ウェブに treePoints 点。どちらでも、イベントのあと彼女は消える。chance：その階のお尻シーフが、イベントを起こす確率（1 階に 1 回）
+    //   boredTurns：追いかけてこない（boredDist マスより遠い）まま、このターン数がたつと、飽きてイベントをやめる（その階は、もう起きない。ふつうに戻る）
+    event: { chance: 0.7, seeDist: 8, fleeSteps: 2, weakPct: 6, treePoints: { charm: 8, cruel: 8, tease: 8 }, beats: 12, vanishSec: 1.4, boredTurns: 6, boredDist: 10 }
   },
   nigiIdol: {
     // 観察（主人公につく。0〜100）：主人公の MP が少ないほど上がる。80 で「ファンサの握手会」
@@ -249,6 +256,12 @@ export const STAGE2_GIRL_CFG = {
     favor: { max: 5, perFavor: 0.1 },
     // 分身：倒すと本体の HP −killCut（maxCut まで）。本体は分身を maxClones 体まで出す（HP の splitAt で 1 体ずつ）
     clone: { hpMul: 0.25, killCut: 0.03, maxCut: 0.15, maxClones: 2, splitAt: [0.7, 0.4], spawnWeight: 0.6, vacuumBeatsPer: 2 },
-    boss: { hpMul: 3 }   // 本体（最後の階）：ふつうの子の HP の何倍か
+    boss: { hpMul: 3 },   // 本体（最後の階）：ふつうの子の HP の何倍か
+    // ボス戦「姫の舞踏会」（docs/stage2/design.md 11 章）：3 段階
+    //   第一幕（玉座）：summonEvery ターンごとに分身を呼ぶ（max1 体まで）。主人公が descendDist マス以内に来るまで、玉座から動かない。来たら、降りて戦う
+    //   第二幕（仮面舞踏会）：HP maskAt 以下。分身を max2 体までそろえ、みな同じ姿にまぎれる。hintEvery ターンごとに、本物の王冠がきらめく。
+    //     swapEvery ターンごとに、分身と入れ替わる。分身を叩くと「はずれ♡」で、その分身にキスされる
+    //   終幕（最後の口づけ）：HP rushAt 以下。1 ターン rushSteps 歩で突進し、隣ならバキュームキス（拍 +rushBeats）
+    ball: { summonEvery: 3, max1: 2, descendDist: 6, maskAt: 0.5, max2: 3, hintEvery: 3, swapEvery: 4, rushAt: 0.2, rushSteps: 2, rushBeats: 6, vacuumEvery: 2 }
   }
 };

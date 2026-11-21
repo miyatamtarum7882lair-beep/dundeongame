@@ -4,11 +4,15 @@
 //     分身に果てさせられると、寵愛 +1（本体の HP・吸う量 +10%。5 まで）。分身を倒すと、本体の HP が少し減って始まる
 //   本体：分身を出す（HP 70%・40% でも 1 体ずつ）・分身と入れ替わる。バキュームキスは、分身の数だけ拍が増える
 //   分身に果てる：分身に果てさせられた（climaxKind.js の girlTag）
+//   ボス戦「姫の舞踏会」（最後の階の姫の庭園。3 段階。数値は girls.princess.ball）
+//     第一幕：分身を呼ぶ。主人公が玉座の広場に来るまで、玉座から動かない／第二幕（HP 50%）：分身と同じ姿にまぎれる。本物の王冠がときどききらめく。分身を叩くと、キスされる
+//     終幕（HP 20%）：バキュームキスで突進
 //   数値は balance.js の girls.princess（data/stage2Girls.js）、台詞は data/dialogue/stage2.js の HIME_DIALOGUE
 import { HIME_DIALOGUE } from '../../data/dialogue/stage2.js';
 import { treeFlag } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
 import { sayLater, pick } from './common.js';
+import { bfsDistances } from '../../dungeon/gridMath.js';
 
 const ID = 'princess';
 const SYS = HIME_DIALOGUE.sys;
@@ -58,8 +62,8 @@ function tagClone(c) {
 }
 
 /** 分身を 1 体出す（隣の空いたマス） */
-export function spawnClone(c, e) {
-  if (clonesOf(c).length >= maxClones(c)) return null;
+export function spawnClone(c, e, cap = maxClones(c)) {
+  if (clonesOf(c).length >= cap) return null;
   const spot = c.exp.freeNear(e.tx, e.ty);
   if (!spot || (spot.x === e.tx && spot.y === e.ty)) return null;
   const u = c.exp.spawnEnemy(ID, spot.x, spot.y, e.level);
@@ -72,6 +76,75 @@ export function spawnClone(c, e) {
   c.emit('se', { id: 'idolSparkle', tx: u.tx, ty: u.ty, gain: 0.8 });
   c.exp.refresh?.();
   return u;
+}
+
+// ---------- ボス戦「姫の舞踏会」 ----------
+
+const BALL_TITLE = { 1: '第一幕　玉座の舞踏会', 2: '第二幕　仮面舞踏会', 3: '終幕　最後の口づけ' };
+
+/** 幕を変える（演出・台詞・分身） */
+export function enterAct(c, e, act) {
+  const A = cfg(c).ball;
+  e.himeAct = act;
+  const hb = c.body(c.exp.hero);
+  c.fx({ type: 'wash', color: act === 3 ? '#ff4f9a' : '#ffd36b', alpha: 0.3, mode: 'full', life: 2.0, inSec: 0.3 });
+  c.fx({ type: 'callout', delay: 0.2, x: hb.x, y: c.head(c.exp.hero).y - 140, text: BALL_TITLE[act], color: '#ffd36b', size: 30, wobble: 0.05, life: 2.4 });
+  c.emit('se', { id: 'idolSparkle', gain: 1.0 });
+  sayLater(c, e, 0.4, SYS[`act${act}`]);
+  c.charmGlimpse(e, act === 3 ? 'mouth' : 'bust', 'glimpse', { key: ID, gap: 0, force: true, scale: 1.2, sec: 2.0 });
+  c.emit('log', 'girlNote', { text: `姫の舞踏会：${BALL_TITLE[act]}` });
+  if (act === 2) {
+    const cap = A.max2 + (flag(c, 'three') ? 1 : 0);
+    while (clonesOf(c).length < cap && spawnClone(c, e, cap)) { /* そろえる */ }
+    mask(c, e);
+  }
+}
+
+/** 仮面舞踏会：本物も分身も、同じ姿・同じ名前 */
+function mask(c, boss) {
+  for (const u of clonesOf(c)) { u.decoyLook = null; u.name = 'おひめさま'; u.masked = true; }
+  boss.masked = true;
+}
+
+/** 本物の王冠のきらめき（見分けるための手がかり） */
+function sparkle(c, e) {
+  const b = c.body(e);
+  const hy = c.head(e).y;
+  c.fx({ type: 'ring', x: b.x, y: hy - 6, r: 26, color: '#ffd36b', width: 4, alpha: 0.95, life: 0.6 });
+  c.fx({ type: 'burst', x: b.x, y: hy - 8, shapes: ['star'], colors: ['#ffd36b', '#ffffff'], count: 8, speed: [30, 80], size: [3, 6], life: 0.6, glow: true });
+  c.fx({ type: 'callout', x: b.x, y: hy - 30, text: 'きらっ', color: '#ffd36b', size: 14, life: 0.8 });
+}
+
+/** 終幕の突進：1 歩。自分の分身はすり抜ける（道を探すときは、いないものとして。進む先にいれば、入れ替わる） */
+function rushStep(c, e) {
+  const hero = c.exp.hero;
+  const w = c.exp.map.w;
+  const clones = new Set(clonesOf(c));
+  const walk = (x, y) => {
+    if (!c.exp.walk(x, y)) return false;
+    const u = c.exp.unitAt(x, y);
+    return !u || u === e || u === hero || clones.has(u);
+  };
+  const dist = bfsDistances(w, c.exp.map.h, walk, hero.tx, hero.ty);
+  const here = dist[e.ty * w + e.tx];
+  let best = null;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    if (!dx && !dy) continue;
+    const x = e.tx + dx;
+    const y = e.ty + dy;
+    if (x === hero.tx && y === hero.ty) continue;
+    const d = dist[y * w + x];
+    if (d < 0 || !walk(x, y)) continue;
+    if (dx && dy && (!c.exp.walk(e.tx + dx, e.ty) || !c.exp.walk(e.tx, e.ty + dy))) continue;
+    if (!best || d < best.d) best = { x, y, d };
+  }
+  if (!best || (here >= 0 && best.d >= here)) return false;
+  const o = c.exp.unitAt(best.x, best.y);
+  const x0 = e.tx;
+  const y0 = e.ty;
+  e.moveTo(best.x, best.y);
+  if (o && clones.has(o)) o.moveTo(x0, y0);
+  return true;
 }
 
 export const princessKit = {
@@ -117,7 +190,7 @@ export const princessKit = {
   strikePlan(e, skillId, plan) {
     if (!VACUUM.includes(skillId)) return plan;
     const n = clonesOf(this).length;
-    const add = n * (cfg(this).clone.vacuumBeatsPer + (flag(this, 'suck') ? 1 : 0));
+    const add = n * (cfg(this).clone.vacuumBeatsPer + (flag(this, 'suck') ? 1 : 0)) + (e.boss && e.himeAct === 3 ? cfg(this).ball.rushBeats : 0);
     return { ...plan, beats: plan.beats + add, pattern: add > 0 ? 'steady' : 'build' };
   },
 
@@ -153,14 +226,18 @@ export const princessKit = {
   /** 本体：HP が 70%・40% を切ると、分身を 1 体ずつ */
   damaged(e) {
     if (Math.random() < 0.3) this.speak(e, pick(SYS.hit));
-    if (!e.boss) return;
-    const at = cfg(this).clone.splitAt;
-    for (const t of at) {
-      if (e.hp <= e.maxHp * t && !(e.himeSplitDone ?? []).includes(t)) {
-        (e.himeSplitDone ??= []).push(t);
-        if (spawnClone(this, e)) sayLater(this, e, 0.3, pick(SYS.split));
-      }
+    // 仮面舞踏会：分身を叩いた（はずれ）。その分身にキスされる
+    if (e.clone && e.masked && e.hp > 0) {
+      sayLater(this, e, 0.1, pick(SYS.miss));
+      this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 34, text: 'はずれ♡', color: '#ffd36b', size: 18, life: 1.0 });
+      this.later(0.45, () => { if (this.exp.units.includes(e) && !this.bound && cheb(e, this.exp.hero) <= 1) this.useSkill(e, 'himeKiss', {}); });
+      return;
     }
+    if (!e.boss) return;
+    const A = cfg(this).ball;
+    const act = e.himeAct ?? 1;
+    if (act < 3 && e.hp <= e.maxHp * A.rushAt) enterAct(this, e, 3);
+    else if (act < 2 && e.hp <= e.maxHp * A.maskAt) enterAct(this, e, 2);
   },
 
   killed(e) {
@@ -175,7 +252,18 @@ export const princessKit = {
       this.emit('log', 'girlNote', { text: `おひめさまの分身を倒した（本体の HP が少し減って始まる。${run.himeCloneKills} 体）` });
       return;
     }
-    this.speak(e, SYS.killed);
+    this.speak(e, e.boss ? SYS.ballEnd : SYS.killed);
+    if (!e.boss) return;
+    for (const u of clonesOf(this)) {
+      const b = this.body(u);
+      this.fx({ type: 'poof', x: b.x, y: b.y });
+      this.exp.removeUnit(u);
+    }
+    const hb = this.body(this.exp.hero);
+    this.fx({ type: 'wash', color: '#ffd36b', alpha: 0.35, mode: 'full', life: 2.4, inSec: 0.2 });
+    this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(this.exp.hero).y - 140, text: '舞踏会は、おしまい', color: '#ffd36b', size: 30, life: 2.6 });
+    this.emit('log', 'girlNote', { text: 'おひめさまを倒した……分身たちも、花びらになって消えた' });
+    this.exp.refresh?.();
   },
 
   /** 分身に果てさせられた：寵愛 +1（本体が強くなる） */
@@ -200,10 +288,57 @@ export const princessKit = {
   /** 影武者（ウェブのブリッジ）：隣にいる本体は、ときどき分身と入れ替わる */
   act(e) {
     if (this.bound || !e.boss) return false;
+    const A = cfg(this).ball;
+    const hero = this.exp.hero;
+    const t = this.exp.turnCount ?? 0;
     if (!e.himeGreeted) {
+      if (!this.exp.map.isVisible?.(e.tx, e.ty)) return true;   // 見つかるまで、玉座で待つ
       e.himeGreeted = true;
       e.girlBoost = bossBoost(this);   // 寵愛と、王家の血（ウェブ）
-      if (this.exp.map.isVisible?.(e.tx, e.ty)) sayLater(this, e, 0.2, SYS.boss);
+      sayLater(this, e, 0.2, SYS.boss);
+      enterAct(this, e, 1);
+      e.himeNext = t + 1;
+      return true;
+    }
+    const act = e.himeAct ?? 1;
+    const d = cheb(e, hero);
+    if (act === 1) {
+      // 第一幕：分身を呼ぶ。主人公が玉座の広場（descendDist マス以内）に来るまでは、玉座から動かない。来たら、降りて戦う
+      const cap = A.max1 + (flag(this, 'three') ? 1 : 0);
+      if (t >= (e.himeNext ?? 0) && clonesOf(this).length < cap) {
+        e.himeNext = t + A.summonEvery;
+        if (spawnClone(this, e, cap)) { sayLater(this, e, 0.2, pick(SYS.split)); return true; }
+      }
+      return d > A.descendDist;
+    }
+    if (act === 2) {
+      // 第二幕：本物の王冠がときどききらめく。ときどき分身と入れ替わる
+      if (t % A.hintEvery === 0) sparkle(this, e);
+      for (const u of clonesOf(this)) if (!u.masked) { u.decoyLook = null; u.name = 'おひめさま'; u.masked = true; }   // あとから来た分身も、同じ姿に
+      if (t % A.swapEvery === 0 && clonesOf(this).length) {
+        const list = clonesOf(this);
+        const o = list[Math.floor(Math.random() * list.length)];
+        const x = e.tx;
+        const y = e.ty;
+        e.moveTo(o.tx, o.ty);
+        o.moveTo(x, y);
+        this.exp.refresh?.();
+        sayLater(this, e, 0.1, SYS.swap);
+        return true;
+      }
+      return false;
+    }
+    // 終幕：突進して、バキュームキス
+    if (d > 1) {
+      for (let i = 0; i < A.rushSteps && cheb(e, hero) > 1; i++) if (!rushStep(this, e)) break;
+      this.exp.refresh?.();
+      this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 30, text: 'ちゅ〜っ♡', color: '#ff4f9a', size: 16, life: 0.8 });
+      return true;
+    }
+    if (t >= (e.himeVacuumAt ?? 0)) {
+      e.himeVacuumAt = t + A.vacuumEvery;
+      this.useSkill(e, 'himeVacuum', {});
+      return true;
     }
     return false;
   },

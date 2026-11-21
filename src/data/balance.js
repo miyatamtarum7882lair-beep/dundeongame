@@ -2162,6 +2162,7 @@ export const B = deepFreeze({
     //   ほかの子の誘いの技は、選択肢を出さずに、ふつうの技として当たる（技の刷新で差し替える。docs/skill-revamp-plan.md）
     //   子ごとの誘いの技は、作り直し（docs/rework-plan.md）で外した。新しい子の分をここに足す
     choiceSkills: [
+      'hthHame',             // お尻シーフ：イベント「お尻を追いかけて」の「許して～♡」
       'thiefPeek',           // シーフちゃん：谷間のお宝ちらり見せ（近づいて見る）
       'kissAsk',             // キス小悪魔：「キスしてほしい？」（ツリー）
       'peachBeg',            // ももちゃん：負けちゃお♡のおねだり

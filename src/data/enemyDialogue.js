@@ -52,8 +52,10 @@ const GENERIC_SPEECH = {
 const pickLine = (v) => (Array.isArray(v) ? v[Math.floor(Math.random() * v.length)] : v);
 
 export function choiceFor(speciesId, skillId) {
-  const choice = ENEMY_DIALOGUE[speciesId]?.choice;
-  return choice?.skillId === skillId ? choice : null;
+  const entry = ENEMY_DIALOGUE[speciesId];
+  const choice = entry?.choice;
+  if (choice?.skillId === skillId) return choice;
+  return entry?.choices?.[skillId] ?? null;   // イベントの選択肢など（2 つ目から）
 }
 
 // 技を使ったときの台詞。skillId を渡すと、その技の台詞を優先する
