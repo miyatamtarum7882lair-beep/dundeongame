@@ -118,8 +118,10 @@ export function boing(rig, { start = 0, f0 = 300, f1 = 170, dur = 0.32, gain = 0
   vib(rig, { f0, f1, start, dur, gain, attack: 0.005, vibHz: 17, vibDepth: f0 * 0.12, release: 0.8 });
 }
 
-// 唇を離す音（ちゅっ）
+// 唇を離す音（ちゅっ）。2026-11-21：音程のある下降（「コテッ」と聞こえる）をやめ、湿ったノイズだけで
+//   吸い付き（こもった帯域が沈む）→ 離れる瞬間の、短い湿った破裂
 export function smack(rig, { start = 0, gain = 0.22, pitch = 1 }) {
-  tone(rig, { f0: 1100 * pitch, f1: 380 * pitch, start, dur: 0.07, gain });
-  noise(rig, { f0: 2600 * pitch, q: 2, start, dur: 0.045, gain: gain * 0.8 });
+  noise(rig, { filter: 'bandpass', f0: 1500 * pitch, f1: 700 * pitch, q: 3.5, start, dur: 0.06, gain: gain * 0.9, attack: 0.012 });
+  noise(rig, { filter: 'lowpass', f0: 900 * pitch, f1: 320 * pitch, q: 1.2, start, dur: 0.05, gain: gain * 0.7, attack: 0.008 });
+  noise(rig, { filter: 'highpass', f0: 3200 * pitch, f1: 2200 * pitch, q: 0.8, start: start + 0.045, dur: 0.018, gain: gain * 0.55, attack: 0.001 });
 }

@@ -32,11 +32,14 @@ export class CharmStrikeView {
    * 始める。beats：押し付ける回数・gapSec：拍の間・size：絵の大きさ（px）・side：'left' | 'right' | 'center'
    */
   //   firstBeat：始まってから 1 拍目（押し付ける瞬間）までの秒数（技の当たりと、ポップアップ・音に合わせる）
-  async start({ speciesId, attr, beats = 1, gapSec = 0.32, size = 420, side = 'center', color = '#ff4fa3', firstBeat = IN_SEC }) {
+  //   times：1 拍目からの拍の時刻（間隔がそろっていないリズム）・bloom：溜めて「むわっ」と広がる拍・charge：溜めの秒数
+  async start({ speciesId, attr, beats = 1, gapSec = 0.32, size = 420, side = 'center', color = '#ff4fa3', firstBeat = IN_SEC, times = null, bloom = [], charge = 0 }) {
     const id = ++this.seq;
-    const beatAt = Array.from({ length: Math.max(1, beats) }, (_, i) => firstBeat + i * gapSec);
-    const total = beatAt.at(-1) + 0.45 + OUT_SEC;
-    this.active = { id, attr, t: 0, total, beatAt, size, side, color, canvas: null };
+    const rel = times ?? Array.from({ length: Math.max(1, beats) }, (_, i) => i * gapSec);
+    const beatAt = rel.map((t) => firstBeat + t);
+    const blooms = (bloom ?? []).map((i) => beatAt[i]).filter((t) => t != null);
+    const total = beatAt.at(-1) + 0.45 + OUT_SEC + (blooms.length ? 0.35 : 0);
+    this.active = { id, attr, t: 0, total, beatAt, blooms, charge, size, side, color, canvas: null };
     try {
       const img = await this.loadPortrait(speciesId);
       if (!img || this.active?.id !== id) return;
@@ -59,14 +62,36 @@ export class CharmStrikeView {
     if (a.t >= a.total) this.active = null;
   }
 
-  /** いまの押し込み（拍のあと、すっと引く）0〜1.6 */
+  /** いまの押し込み（拍のあと、すっと引く）0〜1.6。むわっの拍は大きく（2.2） */
   kickAt(a) {
     let k = 0;
     for (const b of a.beatAt) {
       const d = a.t - b;
-      if (d >= 0 && d < 0.5) k = Math.max(k, 1.6 * Math.exp(-d * 7));
+      const big = a.blooms.includes(b);
+      if (d >= 0 && d < 0.6) k = Math.max(k, (big ? 2.2 : 1.6) * Math.exp(-d * (big ? 4.5 : 7)));
     }
     return k;
+  }
+
+  /** 溜め（0〜1）：むわっの拍の charge 秒前から、ゆっくり迫ってふくらむ */
+  chargeAt(a) {
+    if (!(a.charge > 0)) return 0;
+    let c = 0;
+    for (const b of a.blooms) {
+      const d = b - a.t;
+      if (d > 0 && d < a.charge) c = Math.max(c, 1 - d / a.charge);
+    }
+    return c;
+  }
+
+  /** むわっ（0〜1）：その拍のあと、熱気が広がってゆっくり引く */
+  bloomAt(a) {
+    let m = 0;
+    for (const b of a.blooms) {
+      const d = a.t - b;
+      if (d >= 0 && d < 0.9) m = Math.max(m, Math.pow(1 - d / 0.9, 1.4));
+    }
+    return m;
   }
 
   draw(g) {
@@ -77,11 +102,22 @@ export class CharmStrikeView {
     const alpha = Math.max(0, Math.min(fadeIn, fadeOut));
     if (alpha <= 0) return;
     const kick = this.kickAt(a);
-    const m = charmMotion(a.attr, a.t, 1, kick);
-    const approach = 0.82 + 0.18 * (fadeIn * fadeIn);   // 迫ってくる
-    const cx = (a.side === 'left' ? W * 0.32 : a.side === 'right' ? W * 0.68 : W / 2) + m.dx;
+    const charge = this.chargeAt(a);
+    const bloom = this.bloomAt(a);
+    // 溜めのあいだは動きを抑え、ゆっくり迫って小刻みに震える（ためて……むわっ）
+    const m = charmMotion(a.attr, a.t, 1 - 0.7 * charge, kick);
+    const tremble = charge > 0 ? Math.sin(a.t * 70) * 2.5 * charge : 0;
+    const approach = (0.82 + 0.18 * (fadeIn * fadeIn)) * (1 + 0.14 * charge * charge + 0.08 * bloom);   // 迫ってくる
+    const cx = (a.side === 'left' ? W * 0.32 : a.side === 'right' ? W * 0.68 : W / 2) + m.dx + tremble;
     const cy = H * 0.52 + m.dy;
     const s = a.size * approach;
+    // 溜め：まわりが暗く沈み、絵だけが浮かぶ
+    if (charge > 0) {
+      g.save();
+      g.fillStyle = `rgba(30, 0, 20, ${(0.28 * charge * alpha).toFixed(3)})`;
+      g.fillRect(0, 0, W, H);
+      g.restore();
+    }
     g.save();
     // 押し付けられた瞬間：画面のまわりが桃色に滲む
     if (kick > 0.2) {
@@ -107,6 +143,26 @@ export class CharmStrikeView {
       g.globalCompositeOperation = 'source-over';
     }
     g.restore();
+    // むわっ：熱気がにじんで広がる（ぼかした絵が外へふくらみ、桃色の靄が画面いっぱいに）
+    if (bloom > 0.01) {
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      g.filter = `blur(${Math.round(8 + 22 * (1 - bloom))}px)`;
+      g.globalAlpha = alpha * 0.55 * bloom;
+      const sc = s * (1.05 + 0.4 * (1 - bloom));
+      g.drawImage(a.canvas, cx - sc / 2, cy - sc / 2, sc, sc);
+      g.filter = 'none';
+      g.globalCompositeOperation = 'source-over';
+      const r = Math.max(W, H) * (0.35 + 0.5 * (1 - bloom));
+      const haze = g.createRadialGradient(cx, cy, s * 0.15, cx, cy, r);
+      haze.addColorStop(0, `rgba(255, 140, 200, ${(0.42 * bloom * alpha).toFixed(3)})`);
+      haze.addColorStop(0.55, `rgba(230, 90, 200, ${(0.2 * bloom * alpha).toFixed(3)})`);
+      haze.addColorStop(1, 'rgba(255, 120, 196, 0)');
+      g.globalAlpha = 1;
+      g.fillStyle = haze;
+      g.fillRect(0, 0, W, H);
+      g.restore();
+    }
     // 拍ごとの輪
     for (const b of a.beatAt) {
       const d = a.t - b;

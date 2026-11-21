@@ -48,7 +48,7 @@ export const adventurerMethods = {
    */
   adventurerTargetOf(e) {
     const R = this.B.adventurer;
-    if (!R || e.kind !== 'enemy') return null;
+    if (!R || e.kind !== 'enemy' || this.girlNoNpc?.(e)) return null;
     if (e.npcHold && this.exp.units.includes(e.npcHold)) return e.npcHold;
     if (this.bound?.binders.some((b) => b.unit === e) || e.bonding || e.pendingSkill || e.stunTurns > 0) return null;
     let best = null;
@@ -76,6 +76,7 @@ export const adventurerMethods = {
    */
   adventurerBind(e, a, { force = false } = {}) {
     const st = a.adv;
+    if (this.girlNoNpc?.(e)) return false;   // むちむちギャル：冒険者は吸わない（時間を稼ぐ側）
     const joined = st.binders.length > 0;
     const R = this.B.adventurer;
     const rank = advRank(st.def, this.B);

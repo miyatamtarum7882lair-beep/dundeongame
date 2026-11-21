@@ -157,6 +157,7 @@ export class PairBonds {
   eligible(u) {
     const c = this.combat;
     if (u.kind !== 'enemy' || u.hp <= 0 || u.bonding || u.stunTurns > 0 || u.pendingSkill || u.npcHold) return false;   // 冒険者を吸っている子は、こすり合わせない
+    if (c.girlNoRub?.(u)) return false;   // むちむちギャル：時間を稼ぐ側
     if (RUB_BUSY.has(u.intent?.kind)) return false;   // 必殺技などを予告している子は、裏のこすり合わせで取りやめさせない（予告どおりに動く）
     if (c.bound?.binders.some((b) => b.unit === u)) return false;
     const hero = c.exp.hero;

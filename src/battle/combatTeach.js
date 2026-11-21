@@ -127,7 +127,7 @@ export const teachMethods = {
   startAfterRub(bound) {
     const A = this.B.afterRub;
     if (!A?.enabled || !bound) return [];
-    const units = bound.binders.map((b) => b.unit).filter((u) => this.exp.units.includes(u) && u.hp > 0 && !u.bonding);
+    const units = bound.binders.map((b) => b.unit).filter((u) => this.exp.units.includes(u) && u.hp > 0 && !u.bonding && !this.girlNoRub?.(u));   // むちむちギャルは、時間を稼ぐ側
     if (units.length < 2) return [];
     const taken = bound.taken ?? new Map();
     const used = [];
@@ -152,6 +152,7 @@ export const teachMethods = {
       const hb = this.body(this.exp.hero);
       this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(this.exp.hero).y - 140, text: '絶頂の余韻で……吸った経験値を、分け合いはじめた♡', color: '#ffd36b', size: 22, life: 2.4, wobble: 0.06 });
       this.emit('log', 'afterRubStart', { names: used.map((u) => u.name).join('・') });
+      this.girlEach?.('afterRubStarted', used);   // むちむちギャル：必ず「このままでいいの？」
     }
     return used;
   },

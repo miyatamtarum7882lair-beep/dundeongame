@@ -34,7 +34,8 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   const plump = put(t, 'plumpGal', 1, 0);
   assert.equal(stallTargets(t.c).n, 0);
   const plan = t.c.strikePlan('plumpThigh', false, plump);
-  assert.equal(plan.beats, B.charmStrike.skillBeats);
+  assert.equal(plan.pattern, t.c.strikePatternOf('plumpThigh'), '相手がいなければ、その技のリズム');
+  assert.equal(plan.at.length, plan.beats);
   assert.equal(t.c.stallMul(), 1);
 }
 
@@ -122,6 +123,67 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   for (let i = 0; i < 30; i++) t.c.adventurerUpdate(0.1);
   assert.ok(t.ev.se.some((s) => s.id === 'npcGulp'), '区切りに、ごくっ');
   assert.ok(!t.ev.se.some((s) => s.id === 'kissDrain'), '前の音（コテッ）は使わない');
+}
+
+// ---- リアルタイム：相手が出てきたら、ターンを待たずに「このままでいいの？」 ----
+{
+  const t = setup();
+  const plump = put(t, 'plumpGal', 3, 0);
+  const a = put(t, 'kissDevil', -4, 0);
+  const b = put(t, 'kissDevil', -5, 0);
+  t.c.bonds.start(a, b);
+  t.c.girlRealtime(S.realtime.firstSec + 1);   // 最初の待ち時間がすぎた
+  t.c.girlRealtime(S.realtime.checkSec);
+  assert.ok(t.c.plumpStall?.event, 'ターンを待たずに始まった');
+  assert.ok(Math.max(Math.abs(plump.tx - t.hero.tx), Math.abs(plump.ty - t.hero.ty)) <= 1, '隣へ詰めてきた');
+  for (let i = 0; i < 400; i++) t.c.director.update(0.05);
+  t.c.girlRealtime(S.realtime.checkSec);
+  assert.equal(t.c.plumpStall, null, '続けては起きない（cooldownSec）');
+}
+
+// ---- 彼女は、こすり合わせにも、冒険者を吸うのにも加わらない ----
+{
+  const t = setup();
+  const plump = put(t, 'plumpGal', 3, 0);
+  assert.equal(t.c.bonds.eligible(plump), false, 'こすり合わせない');
+  const npc = t.exp.spawnAdventurer(ADVENTURERS_BY_ID.npcWarrior, t.hero.tx + 4, t.hero.ty);
+  assert.equal(t.c.adventurerBind(plump, npc, { force: true }), false, '冒険者を吸わない');
+  assert.equal(t.c.adventurerTargetOf(plump), null);
+}
+
+// ---- おかわりを断って、絶頂のあとのこすり合わせが始まった：必ず「このままでいいの？」 ----
+{
+  const t = setup();
+  const plump = put(t, 'plumpGal', 1, 0);
+  const a = put(t, 'kissDevil', 0, 1);
+  const b = put(t, 'kissDevil', -1, 0);
+  const c2 = put(t, 'kissDevil', 0, -1);
+  t.c.startBound(plump, 'plumpHold', true, { answer: 'resist', drainMul: 1 });
+  for (const u of [a, b, c2]) t.c.addBoundBinder(u, 'kissHug');
+  const bound = t.c.bound;
+  assert.equal(bound.binders.length, 4, '4 人で拘束');
+  t.c.bound = null;   // 絶頂して、解放された
+  const used = t.c.startAfterRub(bound);
+  assert.ok(used.length >= 2 && !used.includes(plump), 'こすり合わせは始まった（彼女は加わらない）');
+  assert.ok(t.c.plumpStall?.event, '必ず「このままでいいの？」');
+}
+
+// ---- 技のリズム：回数の少ない技は、溜めて「むわっ」 ----
+{
+  const t = setup();
+  assert.equal(t.c.strikePatternOf('plumpUltWrap'), 'build', '最上位技：だんだん速く');
+  assert.equal(t.c.strikePatternOf('succWakarase'), 'heavy2', '大技：溜めて、むわっ');
+  const plan = t.c.strikeTimes({ beats: 3, gapSec: 0.36, lead: 0.25, pattern: 'heavy' });
+  assert.equal(plan.at.length, 1);
+  assert.deepEqual(plan.bloom, [0]);
+  const st = t.c.strikeStage({ fx: [], se: [] }, plan, 'bust', 'demonAbsorb');
+  assert.equal(st.hitAt[0], 0.25 + B.charmStrike.patterns.heavy.at[0], 'たっぷり溜めてから');
+  assert.ok(st.se.some((c) => c.id === 'muwa'), 'むわっ');
+  assert.ok(st.se.some((c) => c.id === 'strikeCharge' && c.at === 'start'), '溜めの音');
+  assert.ok(st.se.some((c) => c.id === 'demonAbsorb'), 'その技の音も重ねる');
+  const dbl = t.c.strikeTimes({ beats: 3, gapSec: 0.36, lead: 0.25, pattern: 'double' });
+  const gaps = dbl.at.slice(1).map((x, i) => x - dbl.at[i]);
+  assert.ok(new Set(gaps.map((g) => g.toFixed(2))).size > 1, '間隔がそろっていない');
 }
 
 console.log('plump stall: ok');

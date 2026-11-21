@@ -55,6 +55,16 @@ export const girlMethods = {
     return this.girlKitsHere().some((kit) => Boolean(kit[name]?.call(this, ...args)));
   },
 
+  /** リアルタイム（毎フレーム、ゲーム内の秒）：その場にいる子の realtime（むちむちギャルの「このままでいいの？」など） */
+  girlRealtime(dt) {
+    if (!(dt > 0)) return;
+    for (const kit of this.girlKitsHere()) kit.realtime?.call(this, dt);
+  },
+
+  /** こすり合わせに加わらない子・冒険者を吸わない子（むちむちギャル：時間を稼ぐ側） */
+  girlNoRub(u) { return Boolean(this.girlKitOf(u)?.noRub); },
+  girlNoNpc(u) { return Boolean(this.girlKitOf(u)?.noNpc); },
+
   /** 時間稼ぎ：こすり合わせ・吸われている冒険者の進みの倍率（むちむちギャルに責められているあいだ。無ければ 1） */
   stallMul() {
     let m = 1;

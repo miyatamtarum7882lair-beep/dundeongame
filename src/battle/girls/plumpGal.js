@@ -12,6 +12,8 @@ import { PLUMP_DIALOGUE } from '../../data/dialogue/plumpGal.js';
 import { treeFlag } from '../skillTree.js';
 import { attrWeakMul } from '../weakness.js';
 import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
+import { ENEMIES_BY_ID } from '../../data/enemies.js';
+import { treeSkillsOf } from '../skillTree.js';
 
 const ID = 'plumpGal';
 const K_THRILL = 'plumpGal.thrill';
@@ -65,6 +67,34 @@ function eventLine(c, T) {
   return pick(SYS.eventAny);
 }
 
+/** 「このままでいいの？」を始めてよいか（拘束・絶頂・ほかの技の演出・選択肢の最中は待つ） */
+function plumpEventReady(c) {
+  return !c.bound && !c.defeated && !c.choice && !c.encore && !c.solo && !c.climax.isClimax() && !c.director.busy() && !c.plumpStall;
+}
+
+/**
+ * 「このままでいいの？」：主人公の隣へ詰めて（遠ければ飛んでくる）、特等席の観賞（覚えていれば必殺技）を、避けられない形で
+ */
+function plumpEvent(c, u, { force = false } = {}) {
+  if (!c.exp.units.includes(u) || u.hp <= 0) return false;
+  const hero = c.exp.hero;
+  if (cheb(u, hero) > 1) {
+    const from = c.body(u);
+    c.pullToward(u, true);
+    if (cheb(u, hero) > 1) return false;
+    const to = c.body(u);
+    c.fx({ type: 'flow', from, to, shapes: ['heart', 'dot'], colors: ['#ff6f9f', '#ffd36b', '#ffffff'], count: 18, size: [4, 8], life: 0.5, glow: true });
+    c.emit('se', { id: 'heartPop', tx: u.tx, ty: u.ty });
+  }
+  if (u.bonding) c.bonds.interrupt?.(u);
+  if (u.npcHold) c.adventurerRelease?.(u.npcHold);
+  const own = [...(ENEMIES_BY_ID[ID]?.skills ?? []), ...treeSkillsOf(c.p, ID, c.B)];   // 覚えた必殺技も
+  const skill = ['plumpUltSeat', 'plumpUltWrap'].find((id) => own.includes(id)) ?? 'plumpWatch';
+  sayLater(c, u, 0.1, force ? 'あ、終わっちゃった？ ……ううん、まだだよ♡ みんな、これからだもん' : pick(SYS.hunt));
+  c.useSkill(u, skill, { chargedUp: true, plumpEvent: true });
+  return true;
+}
+
 /** 時間稼ぎが実った：ときめきと、ひとこと（見えていれば） */
 function stallPaid(c) {
   const near = nearestOf(c, ID);
@@ -92,6 +122,42 @@ export const plumpKit = {
   id: ID,
 
   // ---- 時間稼ぎ ----
+  // 彼女は、こすり合わせにも、冒険者を吸うのにも加わらない（時間を稼ぐ側）
+  noRub: true,
+  noNpc: true,
+
+  /**
+   * リアルタイム（ターンを待たない）：相手が出てきたら、詰めて「このままでいいの？」（cooldownSec 秒に 1 回）。
+   *   force：必ず（おかわりを断って、絶頂のあとのこすり合わせが始まったとき）
+   */
+  realtime(dt) {
+    const R = cfg(this).stall.realtime;
+    this.plumpRt ??= { t: 0, cd: R.firstSec };
+    const rt = this.plumpRt;
+    rt.cd -= dt;
+    rt.t -= dt;
+    if (rt.t > 0) return;
+    rt.t = R.checkSec;
+    if (rt.cd > 0 || !plumpEventReady(this)) return;
+    if (!stallTargets(this).n) return;
+    const near = nearestOf(this, ID, { visible: true });
+    if (!near || near.dist > R.dist) return;
+    if (plumpEvent(this, near.unit)) rt.cd = R.cooldownSec;
+  },
+
+  /** 絶頂のあとのこすり合わせが始まった（おかわりを断った）：必ず「このままでいいの？」 */
+  afterRubStarted() {
+    const R = cfg(this).stall.realtime;
+    this.later(R.afterRubDelay, () => {
+      const near = nearestOf(this, ID);
+      if (!near || near.dist > R.forceDist || !plumpEventReady(this)) return;
+      if (plumpEvent(this, near.unit, { force: true })) {
+        this.plumpRt ??= { t: 0, cd: 0 };
+        this.plumpRt.cd = R.cooldownSec;
+      }
+    });
+  },
+
   /** チャームポイントで直接の拍：相手ごとに増える。特等席の観賞・必殺技は「このままでいいの？」 */
   strikePlan(e, skillId, plan) {
     const S = cfg(this).stall;
@@ -99,10 +165,10 @@ export const plumpKit = {
     const per = S.perTarget + (flag(this, 'longer') ? 1 : 0);
     if (S.event.skills.includes(skillId)) {
       const beats = Math.min(S.event.maxBeats, S.event.beats + (S.event.perTarget + (flag(this, 'longer') ? 1 : 0)) * T.n);
-      return { ...plan, beats, gapSec: S.event.gapSec, event: true, targets: T.n };
+      return { ...plan, beats, gapSec: S.event.gapSec, event: true, targets: T.n, pattern: 'steady', drainMul: S.event.drainMul };
     }
     if (!T.n) return plan;
-    return { ...plan, beats: plan.beats + Math.min(S.maxExtra, per * T.n), targets: T.n };
+    return { ...plan, beats: plan.beats + Math.min(S.maxExtra, per * T.n), targets: T.n, pattern: 'steady' };
   },
 
   strikeStart(e, perf) {
@@ -312,13 +378,15 @@ export const plumpKit = {
       if (flag(this, 'ai') && lowMp && a.category === 'bind') a.weight *= 2;
       if (['plumpUltWrap', 'plumpUltSeat'].includes(a.skillId)) a.weight *= 1.6;
     }
-    // 時間稼ぎ：相手がいれば、長くなる技（チャームポイントで直接）と全身ホールドを選びやすい。「このままでいいの？」は、ときめきが足りなくても
+    // 時間稼ぎ：相手がいれば、長くなる技（チャームポイントで直接）を選びやすい。果てさせると時間稼ぎが終わるので、拘束は控える（bindMul）
+    //   「このままでいいの？」は、ときめきが足りなくても。余韻のあいだ（果てたばかり）も、拘束は控える
     const S = cfg(this).stall;
-    if (stallTargets(this).n) {
-      for (const a of actions) {
-        if (S.event.skills.includes(a.skillId) && dist <= 1) a.weight = Math.max(a.weight, 1) * S.huntMul * 2;
-        else if (a.category === 'special' || a.category === 'bind') a.weight *= S.huntMul;
-      }
+    const stalling = stallTargets(this).n > 0;
+    const afterglow = this.climax?.isAfterglow?.();
+    for (const a of actions) {
+      if (stalling && S.event.skills.includes(a.skillId) && dist <= 1) a.weight = Math.max(a.weight, 1) * S.huntMul * 2;
+      else if (stalling && a.category === 'special') a.weight *= S.huntMul;
+      if (a.category === 'bind' && (stalling || afterglow)) a.weight *= S.bindMul;
     }
   }
 };

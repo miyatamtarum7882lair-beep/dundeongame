@@ -1155,7 +1155,19 @@ export const B = deepFreeze({
   charmStrike: {
     bindMinSec: 2.4, skillBeats: 3, gapSec: 0.36, critDelay: 1.0, bindSize: 360, skillSize: 440,
     lead: 0.25, beatLag: 0.22, tailSec: 0.75,
-    bySkill: { succWakarase: { beats: 4, gapSec: 0.48, size: 480 } },
+    bySkill: { succWakarase: { beats: 4, gapSec: 0.48, size: 480, pattern: 'steady' } },
+    // リズムの型（2026-11-21）：at（1 拍目からの秒数）・bloom（溜めて「むわっ」と広がる拍）。回数の少ない型ほど、溜めが長い
+    //   steady：同じ間隔（beats・gapSec）／heavy：1 回。たっぷり溜めて、むわっ／heavy2：1 回当てて、溜めて、むわっ
+    //   double：二連打を 2 回／build：だんだん速くなって、最後にむわっ
+    patterns: {
+      heavy: { at: [0.95], bloom: [0], charge: 0.95 },
+      heavy2: { at: [0, 1.15], bloom: [1], charge: 0.9 },
+      double: { at: [0, 0.17, 0.72, 0.89] },
+      build: { at: [0, 0.5, 0.9, 1.22, 1.46, 1.66, 2.36], bloom: [6], charge: 0.6 }
+    },
+    // 技ごとの型：最上位技 build／経験値を多く吸う大技 heavy2／遠くからの技 double／ほかは技ごとに決まった型（hashPatterns から）
+    hashPatterns: ['steady', 'heavy', 'double', 'steady', 'heavy2'],
+    skillSeGain: 0.75,   // 拍ごとの音に重ねる、その技の音（1 拍目と最後の拍）
     se: { bust: 'pafuBounce', hip: 'hipBounce', foot: 'heelStep', hand: 'pamperPat', mouth: 'kissAir' }
   },
   charmGlimpse: {

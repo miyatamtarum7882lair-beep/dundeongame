@@ -3752,6 +3752,7 @@ function loop(nowMs) {
   }
   // 捕まっている冒険者は、リアルタイムで吸われていく（離れていても・主人公が拘束されていても）
   if (!titleActive) combat.adventurerUpdate(dt);
+  if (!titleActive) combat.girlRealtime(dt);   // ターンを待たない、女の子ごとのしくみ（むちむちギャルの「このままでいいの？」）
   if (!titleActive) combat.densityDecay(dt);   // ×20 を超えた濃さは、減衰していく
   combat.flashback.update(dt);
   enemyChoiceView.update(dt);

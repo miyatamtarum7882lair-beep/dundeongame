@@ -8,7 +8,9 @@ export const SE_TABLE = {
   webCore: { synth: 'webCore', gain: 1.1, spatial: false },               // スキルウェブ：中央が開いた（完全体）
   enemyLvMilestone: { synth: 'enemyLvMilestone', gain: 0.9, spatial: true },
   npcSuck: { synth: 'npcSuck', gain: 0.9, spatial: true },     // 冒険者が吸われている（リアルタイムに、ちゅう……）
-  npcGulp: { synth: 'npcGulp', gain: 1.0, spatial: true },     // 冒険者から、まとめて吸い込まれた（ごくっ）   // 女の子のレベルが 100 の区切りを越えた
+  npcGulp: { synth: 'npcGulp', gain: 1.1, spatial: true },     // 冒険者から、まとめて吸い込まれた（ごくっ）
+  strikeCharge: { synth: 'strikeCharge', gain: 0.9, spatial: false },   // チャームポイントで直接：溜め
+  muwa: { synth: 'muwa', gain: 1.0, spatial: false },                    // チャームポイントで直接：むわっ   // 女の子のレベルが 100 の区切りを越えた
   eventProgress: { synth: 'eventProgress', gain: 0.8, spatial: false },
   // 看板の攻め（battle/combatSignature.js）
   sigMark: { synth: 'sigMark', gain: 0.8, spatial: true },
@@ -28,7 +30,7 @@ export const SE_TABLE = {
   heartBurst: { synth: 'heartBurst', gain: 0.7, spatial: true },
   descendSweep: { synth: 'descendSweep', gain: 0.8, spatial: false },
   kissDrain: { synth: 'kiss', gain: 0.9, spatial: true },
-  kissAir: { synth: 'kiss', gain: 0.7, spatial: true },
+  kissAir: { synth: 'kiss', gain: 0.85, spatial: true },
   bustRub: { synth: 'rub', gain: 0.9, spatial: true },
   hipStroke: { synth: 'stroke', gain: 0.9, spatial: true },
   footPress: { synth: 'press', gain: 0.9, spatial: true },

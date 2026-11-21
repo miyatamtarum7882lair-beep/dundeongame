@@ -654,7 +654,7 @@ export const enemyMethods = {
         gain: from + (to - from) * progress,
         delay: cue.delay ?? 0,
         // 技ごとの音の個性（同じ SE でも、敵と技で音色が変わる）
-        params: { progress, variant: `${e.speciesId}:${perf.payload.skillId ?? ''}` }
+        params: { progress, variant: `${e.speciesId}:${perf.payload.skillId ?? ''}`, ...(cue.params ?? {}) }
       });
     }
   },
@@ -689,7 +689,8 @@ export const enemyMethods = {
     // チャームポイントで直接：押し付ける拍を、台本の当たり（＋beatLag）に合わせる。音は台本が拍ごとに鳴らす
     const strike = perf.payload.strike;
     if (strike) {
-      this.charmStrike(e, attr, { beats: stage.hits.count, gapSec: strike.gapSec, size: strike.size, firstBeat: stage.flashSec + stage.hits.startSec + this.B.charmStrike.beatLag, sound: false });
+      this.charmStrike(e, attr, { beats: stage.hits.count, gapSec: strike.gapSec, size: strike.size, firstBeat: stage.flashSec + stage.hits.startSec + this.B.charmStrike.beatLag, sound: false,
+        times: strike.at.map((t) => t - strike.at[0]), bloom: strike.bloom, charge: strike.charge });
       this.girlHook?.('strikeStart', e, perf);   // その子のしくみ（時間稼ぎ・「このままでいいの？」）
     }
     if (def.category === 'special' && !ctx?.choiceResolved) {
@@ -1369,7 +1370,7 @@ export const enemyMethods = {
     let stage = normalizeStage(SKILL_STAGES[skillId], def.category, B.stage);
     if (ctx?.preFlashed) stage = { ...stage, flashSec: 0 };
     if (ctx?.finisher) stage = finisherStage(stage, ctx.finisher);   // 必殺技：その子ならではの攻撃回数と間隔
-    if (strike) stage = this.strikeStage(stage, strike, attr);   // チャームポイントで直接：演出がそのまま攻撃（拍 = 攻撃回数）
+    if (strike) stage = this.strikeStage(stage, strike, attr, def.se);   // チャームポイントで直接：演出がそのまま攻撃（拍 = 攻撃回数）
     // 焦らし：予告で「焦らし」（受けても果てない）と出た技は、実際にも果てさせない（MP をとどめの線より上に残す）
     const edge = def.category !== 'bind' && !this.bound && (this.isEdgeSkill(e, skillId) || Boolean(this.sigEdgeHolding?.(e)));
     // 焦らしの技のあいだは、その子のほかの吸い上げ（仕掛け・宣言・じゃれつきなど）でも果てさせない（このターンだけ）
@@ -1393,30 +1394,67 @@ export const enemyMethods = {
   strikePlan(skillId, crit = false, e = null) {
     const CS = this.B.charmStrike;
     const own = CS.bySkill[skillId] ?? {};
-    const plan = { beats: own.beats ?? CS.skillBeats, gapSec: own.gapSec ?? CS.gapSec, size: own.size ?? CS.skillSize, lead: CS.lead + (crit ? CS.critDelay : 0) };
-    return (e && this.girlHook?.('strikePlan', e, skillId, plan)) || plan;
+    const plan = { beats: own.beats ?? CS.skillBeats, gapSec: own.gapSec ?? CS.gapSec, size: own.size ?? CS.skillSize, lead: CS.lead + (crit ? CS.critDelay : 0), pattern: own.pattern ?? this.strikePatternOf(skillId) };
+    const out = (e && this.girlHook?.('strikePlan', e, skillId, plan)) || plan;
+    return this.strikeTimes(out);
+  },
+
+  /** 技ごとのリズムの型（最上位技 build・大技 heavy2・遠くからの技 double・ほかは技ごとに決まった型） */
+  strikePatternOf(skillId) {
+    const CS = this.B.charmStrike;
+    const def = SKILL_DEFS[skillId] ?? {};
+    const nums = this.B.skills[skillId] ?? {};
+    if (def.ultimate) return 'build';
+    if (nums.expRate) return 'heavy2';
+    if ((nums.range ?? 1) >= 3) return 'double';
+    let h = 0;
+    for (const ch of String(skillId)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return CS.hashPatterns[h % CS.hashPatterns.length];
+  },
+
+  /** 拍の時刻（1 拍目からの秒数）と、溜めて「むわっ」の拍。同じ間隔（steady）は beats・gapSec から */
+  strikeTimes(plan) {
+    const P = plan.pattern && plan.pattern !== 'steady' ? this.B.charmStrike.patterns[plan.pattern] : null;
+    if (!P) return { ...plan, at: Array.from({ length: Math.max(1, plan.beats) }, (_, i) => i * plan.gapSec), bloom: [], charge: 0 };
+    return { ...plan, beats: P.at.length, at: [...P.at], bloom: [...(P.bloom ?? [])], charge: P.charge ?? 0 };
   },
 
   /**
    * 演出がそのまま攻撃になる台本：拍の数 = 攻撃回数（吸う量は回数で割る）。もとの演出（発光・技ごとの fx）は使わない。
    *   拍ごとに、部位の音（押し付けた瞬間）と、経験値・MP のポップアップ
    */
-  strikeStage(stage, plan, attr) {
+  //   音：拍ごとに部位の音。1 拍目と最後の拍には、その技の音も重ねる（技ごとに違う）。溜めの拍は、溜めの音と「むわっ」
+  strikeStage(stage, plan, attr, skillSe = null) {
     const CS = this.B.charmStrike;
-    const count = Math.max(1, plan.beats);
-    const startSec = plan.lead;
-    const endSec = startSec + (count - 1) * plan.gapSec;
-    const share = 1 / count;
+    const at = plan.at ?? [0];
+    const count = at.length;
+    const startSec = plan.lead + at[0];
+    const endSec = plan.lead + at[count - 1];
+    const share = (plan.drainMul ?? 1) / count;   // 吸う量は回数で割る（drainMul：その技の吸う量の倍率。時間を稼ぐ技は控えめ）
     const se = CS.se[attr];
+    const L = CS.beatLag;
+    const cues = [];
+    if (se) cues.push({ at: 'hit', id: se, delay: L, gain: 0.85, gainEnd: 1.1 });
+    if (skillSe) {
+      cues.push({ at: 'hit', id: skillSe, first: 0, last: 0, delay: L, gain: CS.skillSeGain });
+      if (count > 1) cues.push({ at: 'hit', id: skillSe, first: count - 1, last: count - 1, delay: L, gain: CS.skillSeGain * 1.1 });
+    }
+    for (const i of plan.bloom ?? []) {
+      cues.push({ at: 'hit', id: 'muwa', first: i, last: i, delay: L });
+      // 溜め：その拍の前、charge 秒（「とくん、とくん」と、ふくらむ）
+      const t0 = Math.max(0, plan.lead + at[i] - (plan.charge ?? 0.8) + L);
+      cues.push({ at: 'start', id: 'strikeCharge', delay: t0, params: { sec: plan.charge ?? 0.8 } });
+    }
     return {
       ...stage,
       flashSec: 0,
-      durationSec: endSec + CS.tailSec,
+      durationSec: endSec + CS.tailSec + ((plan.bloom ?? []).includes(count - 1) ? 0.35 : 0),
       hits: { count, startSec, endSec },
+      hitAt: at.map((t) => plan.lead + t),
       perHit: { hp: share, mp: share, exp: share },
       hitNumbers: true,
       fx: [],
-      se: se ? [{ at: 'hit', id: se, delay: CS.beatLag, gain: 0.85, gainEnd: 1.1 }] : []
+      se: cues
     };
   },
 

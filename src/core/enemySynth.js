@@ -31,39 +31,56 @@ const SQUISH_BY_ATTR = {
 
 export const ENEMY_SYNTH = {
   // ---- スキルウェブ（2026-11-21。battle/combatTree.js・ui/webAltarView.js）----
-  // ノードが開いた：糸が ぴんっ と弾かれ、甘く妖しい鈴が三つ降りて、とくん（約 1.1 秒）
+  // 2026-11-21：低く、不穏に（「このままだと、やばい」）。高い鈴はやめ、低いうなり・増四度・沈む鼓動で
+  // ノードが開いた：低い糸がぶぅんと震え、増四度の暗い和音が沈み、重い鼓動（約 1.4 秒）
   webNode(rig) {
-    tone(rig, { type: 'triangle', f0: 2349, f1: 1175, dur: 0.09, gain: 0.12, attack: 0.002 });
-    noise(rig, { filter: 'bandpass', f0: 4200, f1: 2600, q: 5, dur: 0.06, gain: 0.08, attack: 0.002 });
-    vib(rig, { type: 'triangle', f0: 587, f1: 554, start: 0.02, dur: 0.6, gain: 0.05, attack: 0.01, vibHz: 9, vibDepth: 10 });
-    [1245, 988, 831].forEach((f, i) => chime(rig, { f, start: 0.08 + i * 0.09, dur: 0.9, gain: 0.07, bright: 1.2 }));
-    heartbeat(rig, { start: 0.42, gain: 0.45 });
+    vib(rig, { type: 'sawtooth', f0: 73, f1: 65, dur: 1.1, gain: 0.11, attack: 0.03, vibHz: 7, vibDepth: 3 });
+    noise(rig, { filter: 'lowpass', f0: 420, f1: 120, q: 1.6, dur: 0.6, gain: 0.18, attack: 0.02 });
+    tone(rig, { type: 'sine', f0: 82, f1: 41, start: 0.05, dur: 0.45, gain: 0.45, attack: 0.004 });
+    [147, 208, 294].forEach((f, i) => chime(rig, { f, start: 0.12 + i * 0.1, dur: 1.1, gain: 0.07, bright: 0.6 }));
+    heartbeat(rig, { start: 0.6, gain: 0.6 });
   },
-  // ブリッジが開いた：二本の糸がつながる。弾く音が二つ重なり、和音が開いて、きらめきが降る（約 1.6 秒）
+  // ブリッジが開いた：二本の低い糸がつながる。うなりがせり上がり、暗い和音が重なって、鼓動が二つ（約 2 秒）
   webBridge(rig) {
-    tone(rig, { type: 'triangle', f0: 2349, f1: 1175, dur: 0.09, gain: 0.12, attack: 0.002 });
-    tone(rig, { type: 'triangle', f0: 1760, f1: 880, start: 0.12, dur: 0.1, gain: 0.12, attack: 0.002 });
-    whoosh(rig, { f0: 600, f1: 2400, start: 0.1, dur: 0.35, gain: 0.12, q: 1.2 });
-    [622, 784, 932, 1245].forEach((f, i) => chime(rig, { f, start: 0.22 + i * 0.06, dur: 1.3, gain: 0.065, bright: 1.1 }));
-    sparkle(rig, { start: 0.35, count: 8, spread: 0.7, base: 1976, gain: 0.045 });
-    heartbeat(rig, { start: 0.7, gain: 0.55 });
+    vib(rig, { type: 'sawtooth', f0: 49, f1: 73, dur: 1.5, gain: 0.13, attack: 0.5, vibHz: 5, vibDepth: 3 });
+    noise(rig, { filter: 'bandpass', f0: 120, f1: 520, q: 2.5, dur: 1.0, gain: 0.2, attack: 0.6 });
+    tone(rig, { type: 'sine', f0: 88, f1: 34, start: 0.75, dur: 0.6, gain: 0.55, attack: 0.003 });
+    noise(rig, { filter: 'lowpass', f0: 900, f1: 110, q: 0.9, start: 0.75, dur: 0.4, gain: 0.26, attack: 0.002 });
+    [110, 156, 185, 220].forEach((f, i) => chime(rig, { f, start: 0.8 + i * 0.07, dur: 1.4, gain: 0.07, bright: 0.65 }));
+    heartbeat(rig, { start: 1.15, gain: 0.7 });
+    heartbeat(rig, { start: 1.55, gain: 0.55 });
   },
-  // 中央が開いた（完全体）：糸の網じゅうが鳴り、低い衝撃のあと、妖しい和音が長く尾を引く（約 2.4 秒）
+  // 中央が開いた（完全体）：地の底からのうなりが長くせり上がり、沈黙、どぉん。暗い和音が尾を引き、遅い鼓動（約 3 秒）
   webCore(rig) {
-    for (let i = 0; i < 5; i++) tone(rig, { type: 'triangle', f0: 2637 - i * 220, f1: 1319 - i * 110, start: i * 0.06, dur: 0.08, gain: 0.09, attack: 0.002 });
-    vib(rig, { type: 'sawtooth', f0: 55, f1: 98, start: 0.2, dur: 0.9, gain: 0.1, attack: 0.4, vibHz: 5, vibDepth: 4 });
-    tone(rig, { type: 'sine', f0: 92, f1: 32, start: 0.95, dur: 0.8, gain: 0.55, attack: 0.003 });
-    noise(rig, { filter: 'lowpass', f0: 1600, f1: 140, q: 0.9, start: 0.95, dur: 0.5, gain: 0.28, attack: 0.002 });
-    [311, 415, 466, 622, 831, 932].forEach((f, i) => chime(rig, { f, start: 1.0 + i * 0.05, dur: 1.6, gain: 0.065, bright: 1.15 }));
-    sparkle(rig, { start: 1.1, count: 14, spread: 1.0, base: 1760, gain: 0.05 });
-    heartbeat(rig, { start: 1.5, gain: 0.7 });
-    heartbeat(rig, { start: 1.9, gain: 0.5 });
+    vib(rig, { type: 'sawtooth', f0: 33, f1: 62, dur: 1.6, gain: 0.15, attack: 0.9, vibHz: 4, vibDepth: 3 });
+    noise(rig, { filter: 'bandpass', f0: 80, f1: 700, q: 2, dur: 1.5, gain: 0.24, attack: 1.0 });
+    tone(rig, { type: 'sine', f0: 70, f1: 26, start: 1.7, dur: 1.0, gain: 0.7, attack: 0.003 });
+    noise(rig, { filter: 'lowpass', f0: 1200, f1: 80, q: 0.9, start: 1.7, dur: 0.7, gain: 0.32, attack: 0.002 });
+    [73, 104, 147, 156, 208].forEach((f, i) => chime(rig, { f: f * 2, start: 1.75 + i * 0.06, dur: 1.8, gain: 0.07, bright: 0.6 }));
+    heartbeat(rig, { start: 2.2, gain: 0.8 });
+    heartbeat(rig, { start: 2.8, gain: 0.6 });
+  },
+  // チャームポイントで直接：溜め。息を吸い込むように、湿った空気がふくらんでいく（とくん、とくん）
+  strikeCharge(rig) {
+    const d = Math.max(0.4, Math.min(1.6, rig.params?.sec ?? 0.9));
+    noise(rig, { filter: 'bandpass', f0: 260, f1: 900, q: 1.6, dur: d, gain: 0.16, attack: d * 0.85 });
+    vib(rig, { type: 'triangle', f0: 110, f1: 165, dur: d, gain: 0.05, attack: d * 0.7, vibHz: 5, vibDepth: 4 });
+    heartbeat(rig, { start: 0, gain: 0.35 });
+    heartbeat(rig, { start: d * 0.55, gain: 0.5 });
+  },
+  // チャームポイントで直接：むわっ。温かく湿った空気が一気に広がり、低くふくらんで、甘く溶ける
+  muwa(rig) {
+    noise(rig, { filter: 'lowpass', f0: 700, f1: 180, q: 0.9, dur: 0.7, gain: 0.34, attack: 0.03 });
+    noise(rig, { filter: 'bandpass', f0: 1200, f1: 380, q: 1.4, dur: 0.55, gain: 0.18, attack: 0.02 });
+    tone(rig, { type: 'sine', f0: 120, f1: 62, dur: 0.5, gain: 0.32, attack: 0.01 });
+    noise(rig, { filter: 'highpass', f0: 4200, f1: 2400, q: 0.7, start: 0.02, dur: 0.4, gain: 0.05, attack: 0.15 });   // 熱気の、かすかなざわめき
+    vib(rig, { type: 'triangle', f0: 220, f1: 196, start: 0.15, dur: 0.7, gain: 0.04, attack: 0.2, vibHz: 4, vibDepth: 5 });
   },
   // 冒険者が吸われている（リアルタイム）：湿った吸い付きが、ふくらんで吸い上げられる。部位ごとに質感が違う。params.k（0〜1）で激しく
   npcSuck(rig) {
     const A = SQUISH_BY_ATTR[rig.params?.attr] ?? SQUISH_BY_ATTR.all;
     const k = Math.max(0, Math.min(1, rig.params?.k ?? 0));
-    const p = A.pitch;
+    const p = A.pitch * 0.72;   // 低めに（湿って、重い吸い上げ）
     const len = A.len * (1 - 0.25 * k);
     noise(rig, { filter: 'bandpass', f0: 380 * p, f1: (900 + 600 * k) * p, q: 5, dur: 0.26 * len, gain: 0.2, attack: 0.12 * len });
     noise(rig, { filter: 'lowpass', f0: 320 * p, f1: 150 * p, q: 1.3, dur: 0.24 * len, gain: 0.16 + 0.08 * k, attack: 0.05 });
@@ -71,15 +88,21 @@ export const ENEMY_SYNTH = {
     A.extra?.(rig, len * 0.7);
   },
   // 冒険者から、まとめて吸い込まれた：ごくっ、と飲み込む低い音、上がっていく吸い上げ、とくん
+  //   2026-11-21：低く、生々しく。①溜めた唾液を吸い寄せる湿った音 ②喉が上下する「ごく」（低い共鳴が沈む）③喉の奥の小さな湿り ④重い鼓動
   npcGulp(rig) {
     const A = SQUISH_BY_ATTR[rig.params?.attr] ?? SQUISH_BY_ATTR.all;
     const k = Math.max(0, Math.min(1, rig.params?.k ?? 0));
-    noise(rig, { filter: 'bandpass', f0: 500 * A.pitch, f1: 1600 * A.pitch, q: 4, dur: 0.22, gain: 0.22, attack: 0.08 });
-    tone(rig, { type: 'sine', f0: 140, f1: 70, start: 0.18, dur: 0.16, gain: 0.32, attack: 0.004 });
-    noise(rig, { filter: 'lowpass', f0: 600, f1: 160, q: 1.2, start: 0.18, dur: 0.14, gain: 0.2, attack: 0.004 });
-    vib(rig, { type: 'triangle', f0: 330, f1: 440 + 220 * k, start: 0.3, dur: 0.4, gain: 0.04 + 0.03 * k, attack: 0.1, vibHz: 6, vibDepth: 6 });
-    A.chimes.forEach((f, i) => chime(rig, { f: f * (0.9 + 0.1 * k), start: 0.32 + i * 0.06, dur: 0.45, gain: 0.035 }));
-    heartbeat(rig, { start: 0.45, gain: 0.25 + 0.2 * k });
+    const p = A.pitch * 0.8;
+    noise(rig, { filter: 'bandpass', f0: 420 * p, f1: 900 * p, q: 5, dur: 0.16, gain: 0.18, attack: 0.07 });   // ①
+    noise(rig, { filter: 'lowpass', f0: 380, f1: 180, q: 1.4, dur: 0.14, gain: 0.14, attack: 0.05 });
+    // ②ごく：喉の共鳴（低い帯域ノイズが沈む）と、低い押し下げ
+    noise(rig, { filter: 'bandpass', f0: 330, f1: 120, q: 6, start: 0.15, dur: 0.16, gain: 0.42, attack: 0.012 });
+    tone(rig, { type: 'sine', f0: 95, f1: 48, start: 0.15, dur: 0.2, gain: 0.5 + 0.1 * k, attack: 0.006 });
+    tone(rig, { type: 'triangle', f0: 190, f1: 96, start: 0.16, dur: 0.09, gain: 0.12, attack: 0.004 });
+    // ③喉の奥の湿り（ごくっ の「っ」）
+    noise(rig, { filter: 'bandpass', f0: 900, f1: 500, q: 4, start: 0.29, dur: 0.04, gain: 0.12, attack: 0.003 });
+    noise(rig, { filter: 'lowpass', f0: 260, f1: 90, q: 1, start: 0.3, dur: 0.22, gain: 0.12 + 0.06 * k, attack: 0.02 });
+    heartbeat(rig, { start: 0.48, gain: 0.32 + 0.2 * k });   // ④
   },
   // 女の子のレベルが 100 の区切りを越えた：ふわっと上がる鈴と、ハートのはじける音
   enemyLvMilestone(rig) {

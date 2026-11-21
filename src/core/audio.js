@@ -11,11 +11,12 @@ import { KISS_SE } from '../data/kissSounds.js';
 // ---- 仮の合成音（本番の音は assets/se/ に置いて差し替える）----
 export const SYNTH = {
   // キスの音
+  // キス（2026-11-21：音程のある「コテッ」をやめ、湿った吸い付きと、ちゅっ の離れる音だけに）
   kiss(rig) {
-    tone(rig, { f0: 1100, f1: 380, dur: 0.09, gain: 0.22 });
-    noise(rig, { f0: 2600, q: 2, dur: 0.05, gain: 0.18 });
-    tone(rig, { start: 0.12, f0: 700, f1: 260, dur: 0.08, gain: 0.16 });
-    noise(rig, { start: 0.12, f0: 2200, q: 2, dur: 0.04, gain: 0.12 });
+    noise(rig, { filter: 'bandpass', f0: 600, f1: 1300, q: 5, dur: 0.12, gain: 0.16, attack: 0.05 });   // ちゅう：吸い付く
+    noise(rig, { filter: 'bandpass', f0: 1600, f1: 750, q: 3.5, start: 0.1, dur: 0.06, gain: 0.2, attack: 0.01 });
+    noise(rig, { filter: 'lowpass', f0: 950, f1: 330, q: 1.2, start: 0.1, dur: 0.05, gain: 0.15, attack: 0.008 });
+    noise(rig, { filter: 'highpass', f0: 3200, f1: 2100, q: 0.8, start: 0.15, dur: 0.018, gain: 0.12, attack: 0.001 });   // っ：離れる
   },
   // ぐりぐりする音
   rub(rig) {

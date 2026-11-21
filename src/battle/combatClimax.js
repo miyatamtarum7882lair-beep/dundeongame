@@ -505,16 +505,24 @@ export const climaxMethods = {
    * チャームポイントで直接責められる（見た目だけ）：その子のチャームポイントが迫ってきて、beats 回 押し付けられる。拍ごとに部位の音
    *   opts：beats・gapSec・size・delay・side・firstBeat（1 拍目までの秒数）・sound（拍ごとの音。必殺技は台本の音が鳴らすので false）
    */
-  charmStrike(unit, attr, { beats = 1, gapSec = this.B.charmStrike.gapSec, size = this.B.charmStrike.skillSize, delay = 0, side = 'center', firstBeat = 0.18, sound = true } = {}) {
+  //   times：1 拍目からの拍の時刻（間隔がそろっていないリズム）・bloom：溜めて「むわっ」の拍・charge：溜めの秒数
+  charmStrike(unit, attr, { beats = 1, gapSec = this.B.charmStrike.gapSec, size = this.B.charmStrike.skillSize, delay = 0, side = 'center', firstBeat = 0.18, sound = true, times = null, bloom = [], charge = 0 } = {}) {
     if (!unit) return false;
     const a = attr && attr !== 'all' ? attr : this.attrOf(unit.speciesId);
     const S = this.B.charmStrike;
     const fire = () => {
       if (!this.exp.units.includes(unit)) return;
-      this.emit('charmStrike', { speciesId: unit.speciesId, attr: a, beats, gapSec, size, side, color: this.theme(unit).main, firstBeat });
+      const rel = times ?? Array.from({ length: beats }, (_, i) => i * gapSec);
+      this.emit('charmStrike', { speciesId: unit.speciesId, attr: a, beats: rel.length, gapSec, size, side, color: this.theme(unit).main, firstBeat, times: rel, bloom, charge });
       const se = sound ? S.se[a] : null;
-      for (let i = 0; i < beats; i++) {
-        const t = firstBeat + i * gapSec;
+      for (let i = 0; i < rel.length; i++) {
+        const t = firstBeat + rel[i];
+        if (bloom.includes(i)) {
+          this.later(t, () => {
+            this.fx({ type: 'wash', color: this.theme(unit).main, alpha: 0.32, mode: 'full', life: 1.0, inSec: 0.04 });
+            this.fx({ type: 'shake', power: 0.9 });
+          });
+        }
         if (se) this.emit('se', { id: se, delay: t, gain: 0.8 + 0.1 * Math.min(3, i), tx: unit.tx, ty: unit.ty });
         this.later(t, () => this.fx({ type: 'shake', power: 0.35 + 0.1 * Math.min(3, i) }));
       }

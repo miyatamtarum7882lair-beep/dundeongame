@@ -154,6 +154,7 @@ function runOnce(save, index) {
     if (combat.defeated && !exp.defeatSeq) exp.handleDefeat();
     combat.bonds.update(DT);
     combat.adventurerUpdate(DT);
+    combat.girlRealtime(DT);   // ターンを待たない、女の子ごとのしくみ（ゲームと同じ）
     combat.densityDecay(DT);   // 捕まっている冒険者は、リアルタイムで吸われる
     combat.flashback.update(DT);
     if (combat.choice && choiceT >= 0) {

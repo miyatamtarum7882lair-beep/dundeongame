@@ -48,6 +48,7 @@ export function normalizeStage(raw, category, cfg) {
 
 /** 各ヒットの時刻（演出開始からの秒数。発光の長さを含む） */
 export function hitTimes(stage) {
+  if (Array.isArray(stage.hitAt) && stage.hitAt.length) return stage.hitAt.map((t) => stage.flashSec + t);   // 間隔がそろっていない台本（チャームポイントで直接のリズム）
   const { count, startSec, endSec } = stage.hits;
   return Array.from({ length: count }, (_, i) =>
     stage.flashSec + startSec + (count > 1 ? (i * (endSec - startSec)) / (count - 1) : 0)

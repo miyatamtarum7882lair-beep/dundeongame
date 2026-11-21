@@ -155,8 +155,11 @@ export const STAGE1B_GIRL_CFG = {
     //   paidThrill：相手が完遂した・吸い尽くした（時間稼ぎが実った）ときの、ときめき
     //   event：専用イベント「このままでいいの？」（skills の技）。beats + 相手ごとに perTarget（maxBeats まで）・間隔 gapSec。そのあいだ、こすり合わせは時間の制限なし・相手の進み ×speed
     stall: {
-      perTarget: 2, maxExtra: 6, speed: 1.5, hypeSpeed: 1.8, bindSpeed: 1.3, paidThrill: 10, huntMul: 2,
-      event: { skills: ['plumpWatch', 'plumpUltWrap', 'plumpUltSeat'], beats: 6, perTarget: 2, maxBeats: 14, gapSec: 0.55, speed: 2.0, hypeSpeed: 2.4, lineEvery: 2 }
+      perTarget: 2, maxExtra: 6, speed: 1.5, hypeSpeed: 1.8, bindSpeed: 1.3, paidThrill: 10, huntMul: 1.3, bindMul: 0.25,
+      event: { skills: ['plumpWatch', 'plumpUltWrap', 'plumpUltSeat'], beats: 6, perTarget: 2, maxBeats: 14, gapSec: 0.55, speed: 2.0, hypeSpeed: 2.4, lineEvery: 2, drainMul: 0.35 },   // drainMul：吸う量（時間を稼ぐ技なので、吸うのは控えめ）
+      // リアルタイム（2026-11-21）：相手が出てきたら、ターンを待たずに詰めて「このままでいいの？」。dist マス以内・見えている・cooldownSec 秒に 1 回（checkSec ごとに見る）
+      //   おかわりを断って、絶頂のあとのこすり合わせが始まったら、必ず（afterRubDelay 秒あと。forceDist マス以内なら、飛んでくる）
+      realtime: { checkSec: 0.5, dist: 5, cooldownSec: 40, firstSec: 8, afterRubDelay: 1.2, forceDist: 8 }
     }
   }
 };
