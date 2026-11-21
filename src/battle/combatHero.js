@@ -1,6 +1,7 @@
 // File: src/battle/combatHero.js
 // Combat のメソッド群：主人公の行動（武器・攻撃・連撃・攻撃時のふれあい・撃破）。combat.js から Combat.prototype へ取り込む。
 import { ATTRS, ENEMIES_BY_ID } from '../data/enemies.js';
+import { returnLoot } from './girls/nekoMaid.js';
 import { recordMarkEvent } from './learning.js';
 import { baseTouchRate, pickTouchAttr } from './touchRate.js';
 import { expNeeded, expReward, expScale } from './damage.js';
@@ -387,6 +388,7 @@ export const heroMethods = {
     this.eco.killReward(enemy);
     this.floorOnKill(enemy);   // 組み合わせ技の試練：二人とも倒した
     thiefReturn(this, enemy);   // 盗賊：盗まれていた雪辱ポイントを取り返す
+    returnLoot(this, enemy);    // ねこみみメイドに盗まれた MP（シーフに渡した分も）を取り返す
 
     this.emit('learning', recordMarkEvent(this.p, enemy.speciesId, 'kill', B));
     const b = this.body(enemy);

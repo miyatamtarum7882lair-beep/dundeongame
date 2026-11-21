@@ -57,4 +57,5 @@ import { PEACH_STAGES } from './stages/peachGal.js';
 import { MAID_STAGES } from './stages/jitoMaid.js';
 import { SWEET_STAGES } from './stages/sweetOnee.js';
 import { STAGE1B_STAGES } from './stages/stage1b.js';
-Object.assign(SKILL_STAGES, THIEF_STAGES, KISS_STAGES, PEACH_STAGES, MAID_STAGES, SWEET_STAGES, STAGE1B_STAGES);
+import { STAGE2_STAGES } from './stages/stage2.js';
+Object.assign(SKILL_STAGES, THIEF_STAGES, KISS_STAGES, PEACH_STAGES, MAID_STAGES, SWEET_STAGES, STAGE1B_STAGES, STAGE2_STAGES);

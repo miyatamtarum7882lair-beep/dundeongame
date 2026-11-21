@@ -61,6 +61,23 @@ export const CLIMAX_KINDS = {
   trapped: {
     label: '罠にかかって果てる', color: '#ff6f91', shapes: ['heart', 'dot', 'heartLine'], ring: 2, wash: 0.2,
     lines: ['罠にかかって、そのまま……♡ ばかだね♡', 'ふふ、ここに罠があるって知ってたよ？♡', 'かかったら、もう逃げられないね♡ また仕掛けとこ♡']
+  },
+  // ステージ 2 の子の果て方（2026-11-21）：その子の技のすぐあとに果てた（目印は save.currentRun.girlClimaxTag）
+  beamed: {
+    label: '撃ち抜かれて果てる', color: '#ff3355', shapes: ['heart', 'star', 'heartLine'], ring: 3, wash: 0.25,
+    lines: ['撃ち抜かれて、そのまま……♡', 'ゼロ距離は、痛いって言ったのに♡', '命中♡']
+  },
+  countered: {
+    label: '返されて果てる', color: '#7755ff', shapes: ['heart', 'heartLine', 'dot'], ring: 3, wash: 0.25,
+    lines: ['手を出したのは、あなたよ♡', '返されて、そのまま出しちゃった♡', '……はい、残念♡']
+  },
+  cornered: {
+    label: '追いつめられて果てる', color: '#ff9933', shapes: ['heart', 'dot', 'heartLine'], ring: 2, wash: 0.2,
+    lines: ['もう逃げ場、なかったね♡', '行き止まりで、果てちゃった♡', '袋のねずみ～♡']
+  },
+  cloned: {
+    label: '分身に果てる', color: '#ffd36b', shapes: ['heart', 'star', 'lips'], ring: 3, wash: 0.25,
+    lines: ['分身に負けるなんて、なさけないですわね♡', '本物は、わたくしですのに♡', 'その分、本物が強くなりますのよ♡']
   }
 };
 

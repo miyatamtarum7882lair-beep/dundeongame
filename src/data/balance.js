@@ -3,6 +3,7 @@
 import { ENEMIES } from './enemies.js';
 import { DECOY_SKILL_NUMS } from './skillsDecoy.js';
 import { STAGE1B_SKILL_NUMS, STAGE1B_GIRL_CFG } from './stage1Girls.js';
+import { STAGE2_SKILL_NUMS, STAGE2_GIRL_CFG } from './stage2Girls.js';
 function deepFreeze(obj) {
   for (const value of Object.values(obj)) {
     if (value && typeof value === 'object') deepFreeze(value);
@@ -210,6 +211,7 @@ export const B = deepFreeze({
     // 子ごとの技の数値は、作り直し（docs/rework-plan.md）で外した。新しい子の技は、ここに足す
     // evade: 基本の回避率 / backBonus: 背後からだと吸収が増える / bonusWhen: 主人公がその状態だと吸収が増える
     ...STAGE1B_SKILL_NUMS,   // ステージ 1 の後半の 5 人（data/stage1Girls.js）
+    ...STAGE2_SKILL_NUMS,    // ステージ 2 の 10 人（data/stage2Girls.js）
     ...DECOY_SKILL_NUMS
   },
   // 最上位技：上位技が「改」になり、その子のレベルが minLevel 以上で使ってくる
@@ -1141,7 +1143,13 @@ export const B = deepFreeze({
     counted:    { drainMul: 1.2, points: { tease: 3 }, dist: 5, countAt: 0, judgeWithin: 0, weakAt: 2 },
     // 罠にかかって果てる（2026-11-20）：悪い効果・イベントの罠を踏んでから withinTurns ターン以内。
     //   果てたあと、女の子たちがまわりに罠を replant 個 仕掛け直す。弱さ「罠に弱い」（罠を踏んでから withinTurns ターンのあいだ吸われる量）
-    trapped:    { drainMul: 1.2, points: { cruel: 1, tease: 2 }, withinTurns: 12, replant: 2 }
+    trapped:    { drainMul: 1.2, points: { cruel: 1, tease: 2 }, withinTurns: 12, replant: 2 },
+    // ステージ 2 の子の果て方（2026-11-21。docs/stage2/design.md 4 章）：その子の技のすぐあと（withinTurns ターン以内）に果てた。
+    //   目印は save.currentRun.girlClimaxTag（battle/girls/<子のID>.js が付ける）
+    beamed:     { drainMul: 1.2, points: { charm: 2, tease: 1 }, withinTurns: 1 },   // 撃ち抜かれて果てる（セクシーバニーのビーム・ゼロ距離）
+    countered:  { drainMul: 1.25, points: { cruel: 2, tease: 1 }, withinTurns: 1 },  // 返されて果てる（お尻お姉さんのカウンター・お仕置き）
+    cornered:   { drainMul: 1.2, points: { cruel: 1, tease: 2 }, withinTurns: 1 },   // 追いつめられて果てる（お尻シーフ：壁ぎわ・行き止まり）
+    cloned:     { drainMul: 1.15, points: { tease: 3 }, withinTurns: 1 }             // 分身に果てる（おひめさまの分身。寵愛のもと）
   },
   // チャームポイントの一瞬（2026-11-20）：一枚絵のチャームポイントのアップ（フラッシュバックの絵だけ。クリティカルや勃起は付かない）
   //   絶頂の瞬間（その子のシーン以外）・焦らしが始まったとき（edgeChance）・悪い罠を踏んだとき（trapDist マス以内に見える子がいれば）
@@ -1190,6 +1198,7 @@ export const B = deepFreeze({
   // 女の子ごとのしくみ（battle/girls/<子のID>.js）。キャラ設計書は docs/girls/<子のID>.md
   girls: {
     ...STAGE1B_GIRL_CFG,   // ステージ 1 の後半の 5 人（data/stage1Girls.js）
+    ...STAGE2_GIRL_CFG,    // ステージ 2 の 10 人（data/stage2Girls.js）
     thiefChan: {
       // カモ度（0〜100。その冒険のあいだ）。100 になったら、もう下がらない
       kamo: {

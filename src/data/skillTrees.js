@@ -68,6 +68,7 @@ export function branchLabel(speciesId, branch) {
 // 5 人の中身は data/girlWebs.js（2026-11 の見直し）
 import { THIEF_TREE, KISS_TREE, PEACH_TREE, MAID_TREE, SWEET_TREE } from './girlWebs.js';
 import { SISTER_TREE, DANCER_TREE, IMP_TREE, SUCC_TREE, PLUMP_TREE } from './girlWebs2.js';
+import { NEKO_TREE, SOLE_TREE, BUNNY_TREE, TRN_TREE, BO_TREE, HO_TREE, HTH_TREE, IDOL_TREE, TB_TREE, HIME_TREE } from './girlWebs3.js';
 
 export const SKILL_TREES = {
   thiefChan: THIEF_TREE,
@@ -79,5 +80,16 @@ export const SKILL_TREES = {
   fallenDancer: DANCER_TREE,
   pinkBreathImp: IMP_TREE,
   bustSuccubus: SUCC_TREE,
-  plumpGal: PLUMP_TREE
+  plumpGal: PLUMP_TREE,
+  // ステージ 2（data/girlWebs3.js）
+  nekoMaid: NEKO_TREE,
+  soleImp: SOLE_TREE,
+  sexyBunny: BUNNY_TREE,
+  traineeSuccubus: TRN_TREE,
+  bustOnee: BO_TREE,
+  hipOnee: HO_TREE,
+  hipThief: HTH_TREE,
+  nigiIdol: IDOL_TREE,
+  thighBunny: TB_TREE,
+  princess: HIME_TREE
 };

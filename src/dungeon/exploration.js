@@ -13,6 +13,7 @@ import { relicEff, floorHpMul } from '../battle/heroBonus.js';
 import { RELICS } from '../data/relics.js';
 import { generateBaseMap, BASE_PROPS } from './baseMap.js';
 import { ENEMIES } from '../data/enemies.js';
+import { makeClone, makeBoss } from '../battle/girls/princess.js';
 import { STAGES } from '../data/stages.js';
 import { Combat } from '../battle/combat.js';
 import { EnemyPhase } from '../battle/enemyPhase.js';
@@ -25,7 +26,7 @@ import { Camera } from './camera.js';
 import { ACTION_DIRS, DIRS8, canStep, bfsDistances, chebyshev, tileFeet } from './gridMath.js';
 import { fallRpMul, hasBlessing } from '../data/fallBlessings.js';
 import { pickFloorTheme, FLOOR_THEMES } from '../data/floorThemes.js';
-import { stageDungeon, stageCfg, spawnWeightsFor } from '../data/stages.js';
+import { stageDungeon, stageCfg, spawnWeightsFor, stageRoster } from '../data/stages.js';
 import { pickDetours } from '../data/detours.js';
 import { voluntaryLose } from '../battle/enemyTraits.js';
 import { decayCorruption, corruptionState, CORRUPTION } from '../data/corruption.js';
@@ -175,6 +176,7 @@ export class Exploration extends Emitter {
       this.spawnMerchant(gen, Boolean(variant?.merchant));   // 大娼館の売店の階・ロビーには、必ず
       this.spawnAdventurers();   // 冒険者（味方の NPC）が居合わせる
       this.combat.eventsFloorStart?.();   // イベントの場所（寝室・隠し金庫・狐の社・行商ちゃん？・採用面接の階）
+      this.placeStageBoss(floor);   // ステージのボス（最後の階）
     }
     this.reinforceTurns = 0;
     this.specialTiles = gen.specialTiles ?? [];   // 特別な階のマス（ルーレット・必殺技の印）
@@ -405,11 +407,52 @@ export class Exploration extends Emitter {
       enemy.maxHp = Math.round(enemy.maxHp * (B.unique?.hpMul ?? 1));
       enemy.hp = enemy.maxHp;
     }
+    // ボス（おひめさま）：ふつうは分身として出る。本体は最後の階だけ（placeStageBoss）
+    if (def.cloneSpawn) {
+      if (this.spawningBoss) makeBoss(B, enemy, save.currentRun);
+      else makeClone(B, enemy);
+    }
     syncToughHp(this.combat, enemy);   // 硬さ（しぶとさ・戦い方など）は、HP で
     if (def.twin && !this.noTwin) this.combat.spawnTwin?.(enemy);
     if (def.wave10 && !this.noTwin) this.combat.w10Spawned?.(enemy);   // 強敵・第6弾：双子の相方・組み合わせ技の相方
     else if (def.kawarimi) enemy.kawarimiLeft = B.wave10.kawarimi.perFloor;
     return enemy;
+  }
+
+  /**
+   * ステージのボス：そのステージの子にボス（boss）がいれば、最後の階に本体を 1 体置く（主人公から離れた、見えない所）
+   *   いまはステージ 2 のおひめさま（battle/girls/princess.js）
+   */
+  placeStageBoss(floor) {
+    const run = this.save.currentRun;
+    if (floor < this.dcfg.floorsPerDungeon) return null;
+    const roster = stageRoster(run.stageId);
+    const def = ENEMIES.find((e) => e.boss && roster.has(e.id));
+    if (!def || this.units.some((u) => u.kind === 'enemy' && u.speciesId === def.id && u.boss)) return null;
+    const cell = this.hiddenSpawnCell(10) ?? this.hiddenSpawnCell(5) ?? this.farthestFreeCell();   // 見えない所が無ければ、いちばん遠い床
+    if (!cell) return null;
+    this.spawningBoss = true;
+    const u = this.spawnEnemy(def.id, cell.x, cell.y);
+    this.spawningBoss = false;
+    if (u) this.emit('log', 'girlNote', { text: `この階のどこかに、${u.name}（ボス）がいる……` });
+    return u;
+  }
+
+  /** 主人公から歩いていちばん遠い、空いた床（見えていてもよい）。無ければ null */
+  farthestFreeCell() {
+    const w = this.map.w;
+    let best = null;
+    let bd = -1;
+    for (let y = 0; y < this.map.h; y++) {
+      for (let x = 0; x < w; x++) {
+        const d = this.heroDist?.[y * w + x];
+        if (!(d >= 2) || !Number.isFinite(d) || d <= bd) continue;
+        if (this.map.tileAt(x, y) !== TILE.FLOOR || this.unitAt(x, y)) continue;
+        best = { x, y };
+        bd = d;
+      }
+    }
+    return best;
   }
 
   // 主人公から見えない、歩いて minDist〜maxDist マスの空いた床をひとつ選ぶ

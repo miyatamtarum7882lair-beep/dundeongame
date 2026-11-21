@@ -86,8 +86,20 @@ export function spawnBalanceMuls(persistent, B, ids) {
   return out;
 }
 
+/**
+ * そのステージに出る子（ENEMIES の stage）。ステージの番号と同じ子がいれば、その子たちだけ。
+ *   まだ子のいないステージ（3〜5）は、その番号までの子みんな（作るまでのつなぎ）
+ */
+export function stageRoster(stageId) {
+  const no = STAGES_BY_ID[stageId]?.no ?? 1;
+  const own = new Set(Object.values(ENEMIES_BY_ID).filter((e) => (e.stage ?? 1) === no).map((e) => e.id));
+  if (own.size) return own;
+  return new Set(Object.values(ENEMIES_BY_ID).filter((e) => (e.stage ?? 1) <= no).map((e) => e.id));
+}
+
 export function spawnWeightsFor(persistent, B, stageId) {
   const d = persistent?.debugSettings ?? {};
+  const roster = stageRoster(stageId);
   const base = d.enemySpawnWeights ?? {};
   const st = d.stageSpawnWeights?.[stageId] ?? {};
   const bias = B.stages?.[stageId]?.spawnBias;
@@ -95,6 +107,7 @@ export function spawnWeightsFor(persistent, B, stageId) {
   const out = {};
   const balance = spawnBalanceMuls(persistent, B, B.dungeon.enemySpecies.filter((sp) => (st[sp] ?? base[sp] ?? 1) > 0));   // 満遍なく
   for (const sp of B.dungeon.enemySpecies) {
+    if (!roster.has(sp)) { out[sp] = 0; continue; }   // ほかのステージの子は出ない
     if (st[sp] != null) {
       out[sp] = st[sp];
       continue;
@@ -108,6 +121,7 @@ export function spawnWeightsFor(persistent, B, stageId) {
     w *= eventSpawnMul(persistent, B, sp);
     w *= balance[sp] ?? 1;   // 出会いの少ない子ほど、出やすい
     if (ENEMIES_BY_ID[sp]?.unique) w *= B.unique?.spawnMul ?? 1;   // ユニーク：ほかの子より少し出にくい
+    if (ENEMIES_BY_ID[sp]?.cloneSpawn) w *= B.girls?.[sp]?.clone?.spawnWeight ?? 1;   // ボスの分身（おひめさま）
     out[sp] = w;
   }
   return out;

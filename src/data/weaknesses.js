@@ -45,5 +45,9 @@ export const CLIMAX_KIND_WEAKNESS = {
   ultimate: 'finisher',
   declared: 'finisher',
   counted: 'count',
-  trapped: 'trap'
+  trapped: 'trap',
+  beamed: 'finisher',
+  countered: 'tempt',
+  cornered: 'crowd',
+  cloned: 'finisher'
 };

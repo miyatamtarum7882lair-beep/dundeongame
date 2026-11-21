@@ -10,7 +10,7 @@ export const LINEAGES = {
   gal: { name: 'ギャル', count: 4, color: '#ff9fc8' },
   onee: { name: 'おねえさん', count: 4, color: '#ffc6dc' },
   fallen: { name: '堕ちた冒険者', count: 4, color: '#9fe3ff' },
-  idol: { name: 'アイドル・プリンセス', count: 4, color: '#ffb36b' },
+  idol: { name: 'アイドル・プリンセス', count: 4, color: '#ffb36b', boss: 'おひめさま' },
   bunny: { name: 'バニー', count: 6, color: '#e6c8ff' }
 };
 export const LINEAGE_IDS = Object.keys(LINEAGES);
@@ -35,6 +35,7 @@ export const LINEAGE_CORES = {
 //   系統の連携は、まわり 8 マスに同じ系統の子が 2 人から。系統の人数がそろうと陣形
 export const WEB_LINKS = [
   { kind: 'pair', a: 'thiefChan', b: 'kissDevil', name: '前後挟み撃ち' },
+  { kind: 'pair', a: 'nekoMaid', b: 'hipThief', name: '盗み食い同盟' },
   { kind: 'ring', lineage: 'maid', name: 'メイドの環（6 人）' },
   { kind: 'ring', lineage: 'succubus', name: 'サキュバスの環（6 人）' },
   { kind: 'ring', lineage: 'bunny', name: 'バニーの環（6 人）' },
@@ -44,13 +45,15 @@ export const WEB_LINKS = [
 
 // いまいる子の系統（全体図のセルに置く順）
 const PLACED = {
-  thief: ['thiefChan'],
-  imp: ['kissDevil', 'pinkBreathImp'],
-  maid: ['jitoMaid'],
-  succubus: ['bustSuccubus'],
+  thief: ['thiefChan', 'hipThief'],
+  imp: ['kissDevil', 'pinkBreathImp', 'soleImp'],
+  maid: ['jitoMaid', 'nekoMaid'],
+  succubus: ['bustSuccubus', 'traineeSuccubus'],
   gal: ['peachGal', 'plumpGal'],
-  onee: ['sweetOnee'],
-  fallen: ['fallenSister', 'fallenDancer']
+  onee: ['sweetOnee', 'bustOnee', 'hipOnee'],
+  fallen: ['fallenSister', 'fallenDancer'],
+  idol: ['nigiIdol', null, null, 'princess'],   // おひめさまは、系統のボス（最後のセル）
+  bunny: ['sexyBunny', 'thighBunny']
 };
 
 // 全体図のセル（六角形の格子。偶数の行はそのまま、奇数の行は半分右にずれる）。[列, 行]

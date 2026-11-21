@@ -27,6 +27,7 @@ export const climaxKindMethods = {
     else if (bound && (bound.condense ?? 0) >= K.edgeBreak.condenseAt) kind = 'edgeBreak';
     else if (this.lastDeclareFire != null && turn - this.lastDeclareFire <= K.declared.withinTurns) kind = 'declared';
     else if (kind !== 'burst' && run.trapCaught && turn - run.trapCaught.turn <= K.trapped.withinTurns) kind = 'trapped';
+    else if (kind !== 'burst' && this.girlTagKind()) kind = this.girlTagKind();   // ステージ 2 の子の果て方（撃ち抜かれて・返されて・追いつめられて・分身に）
     else if ((run.afterglowTurns ?? 0) > 0 || turn - (run.lastClimaxEndTurn ?? -Infinity) <= this.B.climax.chainTurns) kind = 'afterglow';   // 余韻のうちに・解放されてすぐ
     else if (bound && bound.binders.length >= K.crowd.binders) kind = 'crowd';
     else if (run.lastShowTouchTurn != null && turn - run.lastShowTouchTurn <= K.showTouch.withinTurns) kind = 'showTouch';
@@ -50,10 +51,25 @@ export const climaxKindMethods = {
       && Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty)) <= K.dist) ?? null;
   },
 
+  /**
+   * ステージ 2 の子の果て方：その子の技のすぐあと（withinTurns ターン以内）で、その子がいまも果てさせる側にいる。無ければ null
+   *   目印は save.currentRun.girlClimaxTag = { kind, turn, by }（battle/girls/<子のID>.js が付ける）
+   */
+  girlTagKind() {
+    const tag = this.save.currentRun.girlClimaxTag;
+    if (!tag || !CLIMAX_KINDS[tag.kind] || !this.B.climaxKinds[tag.kind]) return null;
+    const turn = this.exp?.turnCount ?? 0;
+    if (turn - tag.turn > (this.B.climaxKinds[tag.kind].withinTurns ?? 1)) return null;
+    const units = this.climaxBinders?.().map((b) => b.unit).filter(Boolean) ?? [];
+    if (units.length && !units.some((u) => u.speciesId === tag.by)) return null;
+    return tag.kind;
+  },
+
   /** 種類ごとの、絶頂した瞬間のしくみ（数え直し・罠の仕掛け直し） */
   climaxKindEffects(ck) {
     const run = this.save.currentRun;
     this.climaxBy = null;
+    if (['beamed', 'countered', 'cornered', 'cloned'].includes(ck.kind)) run.girlClimaxTag = null;
     if (ck.kind === 'counted') {
       const sister = this.countedBy();
       this.climaxBy = sister;

@@ -4,6 +4,7 @@
 //   経験値を思いっきり濃くされ（何度かに分けて、どろっと）、焦らされてから搾り取られ、絶頂で倒れる → 敗北・ゲームオーバー
 //   数値は balance.js の giveUp
 import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { stageRoster } from '../data/stages.js';
 import { shiftCorruption, CORRUPTION } from '../data/corruption.js';
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -95,7 +96,8 @@ export const giveUpMethods = {
     if (!out.length) {
       // 誰もいない：どこからか、ひとり現れる
       const spot = free.shift() ?? ex.freeNear(hero.tx, hero.ty);
-      const ids = B.dungeon.enemySpecies;
+      const roster = stageRoster(this.save.currentRun.stageId);   // そのステージの子だけ
+      const ids = B.dungeon.enemySpecies.filter((id) => roster.has(id));
       const u = spot ? ex.spawnEnemy(ids[Math.floor(Math.random() * ids.length)], spot.x, spot.y) : null;
       if (u) {
         ex.refresh?.();

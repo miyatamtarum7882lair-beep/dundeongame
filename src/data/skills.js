@@ -14,6 +14,7 @@
 // 余韻の囮（skillsDecoy.js）だけ。新しい子の技は、その子のキャラ設計書を作ってから足す。
 import { DECOY_SKILL_DEFS } from './skillsDecoy.js';
 import { STAGE1B_SKILL_DEFS } from './stage1Girls.js';
+import { STAGE2_SKILL_DEFS } from './stage2Girls.js';
 import { SKILL_SE } from './skillSe.js';
 
 const BASE_SKILL_DEFS = {
@@ -104,6 +105,9 @@ const BASE_SKILL_DEFS = {
 
   // ---- ステージ 1 の後半の 5 人（data/stage1Girls.js）----
   ...STAGE1B_SKILL_DEFS,
+
+  // ---- ステージ 2 の 10 人（data/stage2Girls.js）----
+  ...STAGE2_SKILL_DEFS,
 
   // ---- 余韻の囮（skillsDecoy.js）----
   ...DECOY_SKILL_DEFS

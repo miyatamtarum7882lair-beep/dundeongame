@@ -34,6 +34,12 @@ ENEMY_DIALOGUE.fallenDancer = DANCER_DIALOGUE;
 ENEMY_DIALOGUE.pinkBreathImp = IMP_DIALOGUE;
 ENEMY_DIALOGUE.bustSuccubus = SUCC_DIALOGUE;
 ENEMY_DIALOGUE.plumpGal = PLUMP_DIALOGUE;
+// ステージ 2（data/dialogue/stage2.js）
+import { NEKO_DIALOGUE, SOLE_DIALOGUE, BUNNY_DIALOGUE, TRN_DIALOGUE, BO_DIALOGUE, HO_DIALOGUE, HTH_DIALOGUE, IDOL_DIALOGUE, TB_DIALOGUE, HIME_DIALOGUE } from './dialogue/stage2.js';
+Object.assign(ENEMY_DIALOGUE, {
+  nekoMaid: NEKO_DIALOGUE, soleImp: SOLE_DIALOGUE, sexyBunny: BUNNY_DIALOGUE, traineeSuccubus: TRN_DIALOGUE, bustOnee: BO_DIALOGUE,
+  hipOnee: HO_DIALOGUE, hipThief: HTH_DIALOGUE, nigiIdol: IDOL_DIALOGUE, thighBunny: TB_DIALOGUE, princess: HIME_DIALOGUE
+});
 
 const GENERIC_SPEECH = {
   mouth: 'こちらを向いて。',

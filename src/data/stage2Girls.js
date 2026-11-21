@@ -1,0 +1,254 @@
+// File: src/data/stage2Girls.js
+// ステージ 2（甘い香りの草原）の 10 人（2026-11-21。docs/stage2/design.md）の、技の定義・技の数値・しくみの数値。
+//   skills.js（STAGE2_SKILL_DEFS）と balance.js（STAGE2_SKILL_NUMS → B.skills、STAGE2_GIRL_CFG → B.girls）に足す
+//   しくみは battle/girls/<子のID>.js。おひめさまの分身（princessClone）は、おひめさまの kit を使う
+
+const V = { category: 'special' };
+const big = (attr, se = 'deepDrainKiss') => ({ ...V, attr, fx: 'embrace', se, motion: 'skill_signature', windupSe: 'warning' });
+const ult = (attr, se = 'deepDrainKiss') => ({ ...big(attr, se), ultimate: true });
+const pose = (attr, motion = 'charm') => ({ ...V, attr, fx: 'pose', se: 'warning', motion });
+const ask = (attr) => ({ ...V, attr, fx: 'pose', se: 'temptAccept', motion: 'charm', resist: 'dodge' });
+const sig = (attr, label, extra = {}) => ({ ...pose(attr, 'skill_signature'), windupSe: 'warning',
+  setup: { kind: 'strike', pattern: 'charm', charm: attr, delay: 2, mpRate: P(0.12), attr, label, awake: { mpRate: P(0.2) }, ...extra } });
+
+// ステージ 2 の子の攻めの強さ（吸う量の倍率。技の mpRate・expRate と、看板の攻めの mpRate に掛ける）。
+//   ステージ 1 より先のステージなので、攻めだけを強くする（守り・HP は変えない）。自動プレイ（Lv5000）で合わせる
+export const STAGE2_POWER = 1.5;
+// 拘束を選ぶ重みの倍率（いまは 1。上げると、ボットは抜け出すあいだ技を受けないので、かえって果てにくくなった）
+export const STAGE2_BIND_WEIGHT = 1;
+// 連携：ほかの子を助けるしくみ（眠らせた・手をつないだ・壁ぎわに追いこんだ）のあいだ、ほかの子が技（special）を選ぶ重みの倍率
+export const STAGE2_ALLY_SKILL = 2;
+const P = (x) => Math.round(x * STAGE2_POWER * 1000) / 1000;
+
+// ---- 技の定義（構造。書式は data/skills.js の先頭） ----
+export const STAGE2_SKILL_DEFS = {
+  // ねこみみメイド（手・口・胸）：盗む
+  nekoPunch: { category: 'attack', attr: 'hand', fx: 'hit', se: 'pamperPat' },
+  nekoRub: { category: 'bind', attr: 'bust', fx: 'embrace', se: 'bustRub' },
+  nekoSnatch: { ...V, attr: 'hand', fx: 'hit', se: 'pamperPat', motion: 'skill_signature' },
+  nekoLick: { ...V, attr: 'mouth', fx: 'kiss', se: 'kissAir', motion: 'attack_down' },
+  nekoAll: big('hand'),
+  nekoAsk: ask('hand'),
+  nekoSig: sig('hand', 'ねこの手のいたずら'),
+  nekoPounce: { ...V, attr: 'hand', fx: 'hit', se: 'pamperPat', motion: 'attack_side' },
+  nekoUltFeast: ult('mouth'),
+  nekoUltCenter: ult('hand'),
+
+  // あしうら小悪魔（足）：転ばせて、にゅっこにゅっこ
+  soleTap: { category: 'attack', attr: 'foot', fx: 'stomp', se: 'heelStep' },
+  soleClamp: { category: 'bind', attr: 'foot', fx: 'embrace', se: 'footPress' },
+  soleTrip: { ...V, attr: 'foot', fx: 'stomp', se: 'footPress', motion: 'attack_side', status: { id: 'pinned', turns: 1, chance: 1 } },
+  soleShow: pose('foot'),
+  soleNyukko: big('foot', 'footPress'),
+  soleAsk: ask('foot'),
+  soleSig: sig('foot', 'あしうらスタンプ'),
+  soleTickle: { ...V, attr: 'foot', fx: 'stomp', se: 'heelStep', motion: 'attack_down' },
+  soleUltMassage: ult('foot', 'footPress'),
+  soleUltCenter: ult('foot', 'footPress'),
+
+  // セクシーバニー（胸。ユニーク）：直線のビーム。近いほど痛い
+  bunnyBow: { category: 'attack', attr: 'bust', fx: 'embrace', se: 'bustRub' },
+  bunnyEscort: { category: 'bind', attr: 'bust', fx: 'embrace', se: 'pafuDrain' },
+  bunnyBeam: { ...pose('bust', 'attack_down'), windupSe: 'warning',
+    setup: { kind: 'strike', pattern: 'area', area: { shape: 'line', len: 7 }, delay: 1, mpRate: P(0.07), attr: 'bust', label: 'セクシービーム' } },
+  bunnyPull: { ...pose('bust'), setup: { kind: 'push', pull: true, n: 2, label: 'もう少し、お近くへ', attr: 'bust' } },
+  bunnyZero: big('bust', 'pafuDrain'),
+  bunnyAsk: ask('bust'),
+  bunnySig: sig('bust', '胸元の照準'),
+  bunnyWide: { ...pose('bust', 'skill_signature'), windupSe: 'warning',
+    setup: { kind: 'strike', pattern: 'area', area: { shape: 'cone', len: 5 }, delay: 1, mpRate: P(0.08), attr: 'bust', label: '拡散セクシービーム' } },
+  bunnyUltFull: ult('bust', 'pafuDrain'),
+  bunnyUltCenter: ult('bust', 'pafuDrain'),
+
+  // 見習いサキュバス（手・胸）：自信で大胆に。近くの子の技をまねる
+  trnTouch: { category: 'attack', attr: 'hand', fx: 'hit', se: 'pamperPat' },
+  trnHold: { category: 'bind', attr: 'hand', fx: 'embrace', se: 'pafuDrain' },
+  trnStudy: { ...pose('hand'), status: { id: 'weakExposed', turns: 2, chance: 1 } },
+  trnShow: pose('bust'),
+  trnFirst: big('bust', 'pafuDrain'),
+  trnAsk: ask('hand'),
+  trnSig: sig('hand', 'お勉強の成果'),
+  trnBold: { ...V, attr: 'bust', fx: 'embrace', se: 'bustRub', motion: 'attack_down' },
+  trnUltGrad: ult('bust', 'pafuDrain'),
+  trnUltCenter: ult('hand'),
+
+  // おっぱいお姉さん（胸）：眠らせる・甘えさせる
+  boPat: { category: 'attack', attr: 'bust', fx: 'embrace', se: 'bustRub' },
+  boPillow: { category: 'bind', attr: 'bust', fx: 'embrace', se: 'pafuDrain' },
+  boLullaby: { ...pose('bust'), status: { id: 'inattentive', turns: 2, chance: 1 } },   // うとうと（拘束の抜けにくさは変えない）
+  boHug: { ...pose('bust'), setup: { kind: 'push', pull: true, n: 1, label: 'おいで？', attr: 'bust' } },
+  boPafu: big('bust', 'pafuDrain'),
+  boAsk: ask('bust'),
+  boSig: { ...pose('bust', 'skill_signature'), windupSe: 'warning',
+    setup: { kind: 'strike', pattern: 'rhythm', mpRate: P(0.12), attr: 'bust', label: 'ねんねの子守唄', awake: { mpRate: P(0.2) } } },
+  boDeep: { ...pose('bust'), status: { id: 'pinned', turns: 2, chance: 1 } },   // 眠り：動けない（拘束の抜けにくさは変えない）
+  boUltCradle: ult('bust', 'pafuDrain'),
+  boUltCenter: ult('bust', 'pafuDrain'),
+
+  // お尻お姉さん（尻。ユニーク）：構えて、返す
+  hoBump: { category: 'attack', attr: 'hip', fx: 'hit', se: 'hipStroke' },
+  hoSit: { category: 'bind', attr: 'hip', fx: 'embrace', se: 'hipStroke' },
+  hoStance: pose('hip', 'skill_signature'),
+  hoShow: pose('hip'),
+  hoCounter: { ...V, attr: 'hip', fx: 'hit', se: 'hipBounce', motion: 'attack_down' },
+  hoPunish: big('hip', 'hipStroke'),
+  hoAsk: ask('hip'),
+  hoSig: sig('hip', 'お尻のお仕置き'),
+  hoTease: pose('hip'),
+  hoUltCrush: ult('hip', 'hipStroke'),
+  hoUltCenter: ult('hip', 'hipStroke'),
+
+  // お尻シーフ（尻）：行き止まりと入れ替え
+  hthPush: { category: 'attack', attr: 'hip', fx: 'hit', se: 'hipStroke' },
+  hthBlock: { category: 'bind', attr: 'hip', fx: 'embrace', se: 'hipStroke' },
+  hthLure: pose('hip'),
+  hthSwap: pose('hip', 'attack_side'),
+  hthWall: big('hip', 'hipStroke'),
+  hthAsk: ask('hip'),
+  hthSig: sig('hip', 'お尻で通せんぼ'),
+  hthTrap: pose('hip'),
+  hthUltPress: ult('hip', 'hipStroke'),
+  hthUltCenter: ult('hip', 'hipStroke'),
+
+  // にぎにぎアイドル（手）：手をつないで離さない・顔を観察
+  idolShake: { category: 'attack', attr: 'hand', fx: 'hit', se: 'pamperPat' },
+  idolNigi: { category: 'bind', attr: 'hand', fx: 'embrace', se: 'pamperPat' },
+  idolHold: { ...pose('hand'), se: 'heartPop' },
+  idolWhisper: { ...V, attr: 'hand', fx: 'blowKiss', se: 'kissAir', motion: 'charm' },
+  idolFansa: big('hand', 'pamperPat'),
+  idolAsk: ask('hand'),
+  idolSig: sig('hand', 'ファンサの握手'),
+  idolWink: pose('hand'),
+  idolUltLive: ult('hand', 'pamperPat'),
+  idolUltCenter: ult('hand', 'pamperPat'),
+
+  // むちももバニー（足）：やさしく刻む（永続デバフ）
+  tbTouch: { category: 'attack', attr: 'foot', fx: 'embrace', se: 'footPress' },
+  tbPillow: { category: 'bind', attr: 'foot', fx: 'embrace', se: 'footPress' },
+  tbSqueeze: { ...V, attr: 'foot', fx: 'embrace', se: 'footPress', motion: 'attack_down' },
+  tbShow: pose('foot'),
+  tbCarve: big('foot', 'footPress'),
+  tbAsk: ask('foot'),
+  tbSig: sig('foot', 'むちもものおひざ'),
+  tbSoothe: pose('foot'),
+  tbUltForget: ult('foot', 'footPress'),
+  tbUltCenter: ult('foot', 'footPress'),
+
+  // おひめさま（口・胸。ボス）：分身・バキュームキス
+  himeKiss: { category: 'attack', attr: 'mouth', fx: 'kiss', se: 'kissAir' },
+  himeEmbrace: { category: 'bind', attr: 'bust', fx: 'embrace', se: 'pafuDrain' },
+  himeSplit: pose('mouth', 'skill_signature'),
+  himeSwap: pose('mouth'),
+  himeVacuum: big('mouth', 'vacuumKiss'),
+  himeAsk: ask('mouth'),
+  himeFeast: ult('mouth', 'vacuumKiss'),
+  himeSig: sig('mouth', '姫の口づけ'),
+  himeGrace: pose('bust'),
+  himeUltCenter: ult('mouth', 'vacuumKiss')
+};
+
+// ---- 技の数値（balance.js の skills に足す） ----
+const atk = (mp = 0.04) => ({ hpRate: 0.03, mpRate: mp, range: 1 });
+const bind = (mp = 0.1) => ({ mpRate: mp, range: 1 });
+const ranged = (mp, range, charm = 12, evade = 0.2) => ({ mpRate: mp, range, evade, allyCharm: charm });
+const bigN = (mp = 0.44, range = 1) => ({ mpRate: mp, expRate: 0.05, range });
+const askN = () => ({ mpRate: 0.06, range: 3, evade: 0.1, allyCharm: 18 });
+const ultN = (mp = 0.34, range = 1) => ({ mpRate: mp, expRate: 0.05, range, windup: true, evade: 0.1, allyCharm: 30 });
+const center = (mp = 0.62, range = 1) => ({ mpRate: mp, expRate: 0.07, range });
+
+const RAW_NUMS = {
+  nekoPunch: atk(), nekoRub: bind(), nekoSnatch: { mpRate: 0.05, range: 1 }, nekoLick: { mpRate: 0.07, range: 1 },
+  nekoAll: bigN(), nekoAsk: askN(), nekoSig: { range: 4 }, nekoPounce: ranged(0.06, 3, 10), nekoUltFeast: ultN(), nekoUltCenter: center(),
+
+  soleTap: atk(), soleClamp: bind(), soleTrip: { mpRate: 0.03, range: 1, evade: 0.25 }, soleShow: ranged(0.05, 3, 14),
+  soleNyukko: bigN(0.46), soleAsk: askN(), soleSig: { range: 4 }, soleTickle: { mpRate: 0.08, range: 1 },
+  soleUltMassage: ultN(0.36), soleUltCenter: center(),
+
+  bunnyBow: atk(0.045), bunnyEscort: bind(0.11), bunnyBeam: { range: 7 }, bunnyPull: { range: 3 },
+  bunnyZero: bigN(0.48), bunnyAsk: askN(), bunnySig: { range: 4 }, bunnyWide: { range: 5 }, bunnyUltFull: ultN(0.36), bunnyUltCenter: center(),
+
+  trnTouch: atk(), trnHold: bind(), trnStudy: ranged(0.03, 3, 6), trnShow: ranged(0.05, 3, 14),
+  trnFirst: bigN(0.46), trnAsk: askN(), trnSig: { range: 4 }, trnBold: { mpRate: 0.08, range: 1 }, trnUltGrad: ultN(), trnUltCenter: center(),
+
+  boPat: atk(), boPillow: bind(0.09), boLullaby: ranged(0.03, 3, 8), boHug: { range: 3 },
+  boPafu: bigN(0.46), boAsk: askN(), boSig: { range: 4 }, boDeep: ranged(0.03, 3, 8), boUltCradle: ultN(), boUltCenter: center(),
+
+  hoBump: atk(0.045), hoSit: bind(0.11), hoStance: { range: 3 }, hoShow: ranged(0.06, 3, 16), hoCounter: { mpRate: 0.09, range: 1 },
+  hoPunish: bigN(0.5), hoAsk: askN(), hoSig: { range: 4 }, hoTease: ranged(0.07, 3, 18), hoUltCrush: ultN(0.36), hoUltCenter: center(),
+
+  hthPush: atk(), hthBlock: bind(), hthLure: ranged(0.05, 4, 14), hthSwap: { mpRate: 0.03, range: 1 },
+  hthWall: bigN(0.46), hthAsk: askN(), hthSig: { range: 4 }, hthTrap: { range: 3 }, hthUltPress: ultN(), hthUltCenter: center(),
+
+  idolShake: atk(), idolNigi: bind(), idolHold: { mpRate: 0.03, range: 1, evade: 0.2 }, idolWhisper: { mpRate: 0.05, range: 1 },
+  idolFansa: bigN(0.46), idolAsk: askN(), idolSig: { range: 4 }, idolWink: ranged(0.05, 3, 14), idolUltLive: ultN(), idolUltCenter: center(),
+
+  tbTouch: atk(0.035), tbPillow: bind(0.08), tbSqueeze: { mpRate: 0.06, range: 1 }, tbShow: ranged(0.04, 3, 12),
+  tbCarve: bigN(0.4), tbAsk: askN(), tbSig: { range: 4 }, tbSoothe: ranged(0.03, 2, 8), tbUltForget: ultN(0.32), tbUltCenter: center(0.56),
+
+  himeKiss: atk(0.05), himeEmbrace: bind(0.12), himeSplit: { range: 6 }, himeSwap: { range: 6 },
+  himeVacuum: bigN(0.5), himeAsk: askN(), himeFeast: ultN(0.4), himeSig: { range: 4 }, himeGrace: ranged(0.06, 3, 16), himeUltCenter: center(0.66)
+};
+
+// 攻めの強さ（STAGE2_POWER）を掛けたもの
+export const STAGE2_SKILL_NUMS = Object.fromEntries(Object.entries(RAW_NUMS).map(([id, n]) => [id, {
+  ...n, ...(n.mpRate != null ? { mpRate: P(n.mpRate) } : {}), ...(n.expRate != null ? { expRate: P(n.expRate) } : {})
+}]));
+
+// ---- しくみの数値（balance.js の girls に足す） ----
+export const STAGE2_GIRL_CFG = {
+  nekoMaid: {
+    // つまみ食い（主人公につく。0〜100）：盗むたびに上がる。80 で「ぜんぶもらうにゃ」
+    snack: { max: 100, steal: 15, lick: 5, hitDown: 8, allAt: 80, fastMul: 1.5 },
+    // 盗む：MP を rate（看板の攻めと同じ物差し）だけ盗む（盗んだ分は彼女が持つ。倒すと返る）。punchChance：ねこパンチで盗む確率。shareDist：シーフ系統へ渡す距離・渡すと吸う量 +shareMul
+    steal: { rate: P(0.08), punchChance: 0.25, punchChanceUp: 0.4, shareDist: 3, shareMul: 0.12, maxShare: 5, fleeSteps: 2, allBeatsPer: 1, allBeatsMax: 6 }
+  },
+  soleImp: {
+    // ほぐれ（主人公につく。0〜100）：足の技で上がる。花畑の上で ×flowerMul。高いほど、にゅっこにゅっこの拍が増える
+    loose: { max: 100, hit: 6, show: 10, trip: 8, hitDown: 6, flowerMul: 1.5, beatsPer: 20, drainMax: 0.35 },
+    nyukko: { pinnedWithin: 1 }    // 転んでから、このターン数のうちだけ（転んでいる＝pinned でも）
+  },
+  sexyBunny: {
+    // ビームの距離の倍率：隣 zeroMul・near マス以内 nearMul・それより遠いと ×1（技の mpRate は遠いときの値）
+    beam: { zeroMul: 3, nearMul: 1.6, near: 3, zeroWeak: 1 },
+    zeroAdjacentOnly: true
+  },
+  traineeSuccubus: {
+    // 自信（彼女につく。この冒険のあいだ）：吸う・果てさせると上がる。shyAt 未満は控えめ、boldAt から大胆
+    conf: { max: 100, hit: 4, bind: 2, climax: 25, accept: 30, hitDown: 3, shyAt: 40, boldAt: 80, shyMul: 0.8, boldMul: 1.3, fastMul: 1.5 },
+    // 見よう見まね：dist マス以内でほかの子の技が当たると覚える。withinTurns ターンのうちに、chance でまねる（mul 倍。サキュバス系統の技は lineageMul）
+    mimic: { dist: 5, withinTurns: 6, chance: 0.35, mul: 0.6, lineageMul: 1 }
+  },
+  bustOnee: {
+    // 甘え（主人公につく。0〜100）：甘えが高いと、叩こうとしても抱きついてしまう（hugAt から hugChance）
+    amae: { max: 100, hit: 5, lullaby: 8, accept: 20, hitDown: 6, awayDown: 3, hugAt: 50, hugChance: 0.3, deepAt: 30, fastMul: 1.5 },
+    // 眠っている（深いねんね）・うとうと（子守唄）のあいだ、まわりのこすり合わせ・吸われている冒険者が速く進む
+    sleepStall: 1.4, sleepStallUp: 1.7, sleepTurns: 2, drowsyTurns: 2
+  },
+  hipOnee: {
+    // 構え（stanceTurns ターン）：叩くとお尻カウンター。返されるたびに ×grow（maxMul まで）。punishAt 回たまると「お仕置き尻圧」
+    stance: { turns: 2, turnsLong: 3, grow: 1.3, growUp: 1.45, maxMul: 3, punishAt: 3, counterDelay: 0.45, cooldown: 3 }
+  },
+  hipThief: {
+    // 壁ぎわ：主人公のまわり 8 マスの、通れるマスが wallAt 以下。deadAt 以下は行き止まり。壁ぎわで吸う量 ×wallMul
+    wall: { wallAt: 5, deadAt: 2, wallMul: 1.5, wallMulUp: 1.8, lureSteps: 2, lureStepsUp: 3 },
+    swapCooldown: 3
+  },
+  nigiIdol: {
+    // 観察（主人公につく。0〜100）：主人公の MP が少ないほど上がる。80 で「ファンサの握手会」
+    watch: { max: 100, perTurn: 6, whisper: 10, hitDown: 6, seeDist: 4, fansaAt: 80, drainMax: 0.4, fastMul: 1.5 },
+    // 手つなぎ：turns ターン、彼女は主人公について歩く。囁くと、次の手の技 +whisperBeats 拍
+    hold: { turns: 3, turnsLong: 5, whisperBeats: 2 }
+  },
+  thighBunny: {
+    // 刻み：太ももの技が当たるたびに +1（tbSqueeze は +2）。need 個で「足に弱い」+1%（1 階で perFloor 回まで）
+    carve: { need: 5, perFloor: 3, carveAt: 4, climaxWeak: 3, carveWeak: 2, pillowEvery: 3 },
+    drainMul: 0.85
+  },
+  princess: {
+    // 寵愛（ステージ 2 の冒険のあいだ）：分身に果てさせられるたびに +1（max まで）。本体の HP・吸う量 +perFavor
+    favor: { max: 5, perFavor: 0.1 },
+    // 分身：倒すと本体の HP −killCut（maxCut まで）。本体は分身を maxClones 体まで出す（HP の splitAt で 1 体ずつ）
+    clone: { hpMul: 0.25, killCut: 0.03, maxCut: 0.15, maxClones: 2, splitAt: [0.7, 0.4], spawnWeight: 0.6, vacuumBeatsPer: 2 },
+    boss: { hpMul: 3 }   // 本体（最後の階）：ふつうの子の HP の何倍か
+  }
+};

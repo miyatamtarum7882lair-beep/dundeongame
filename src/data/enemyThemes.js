@@ -14,7 +14,18 @@ export const ENEMY_THEMES = {
   fallenDancer: { main: '#ff5f7e', sub: '#ffd36b', glow: '#fff0d6', accent: '#e0a030' },   // 赤寄りのピンク＋金
   pinkBreathImp: { main: '#ff9ab8', sub: '#ffd6e6', glow: '#fff4f8', accent: '#ff7a8a' },  // 白っぽいピンク＋ピーチ
   bustSuccubus: { main: '#ff3d7a', sub: '#ff3355', glow: '#ffd36b', accent: '#b0103a' },   // 深い赤＋金（ユニーク）
-  plumpGal: { main: '#ff6f9f', sub: '#5ad1ff', glow: '#ffe9a8', accent: '#ffd36b' }        // ピンク＋水色＋金（ユニーク）
+  plumpGal: { main: '#ff6f9f', sub: '#5ad1ff', glow: '#ffe9a8', accent: '#ffd36b' },       // ピンク＋水色＋金（ユニーク）
+  // ステージ 2
+  nekoMaid: { main: '#ff6fa8', sub: '#ffcc33', glow: '#fff3d6', accent: '#3a3550' },        // ピンク＋金色の猫の目＋黒
+  soleImp: { main: '#ff5fa2', sub: '#9966ff', glow: '#f0e0ff', accent: '#7a3fd0' },         // ピンク＋紫
+  sexyBunny: { main: '#ff3d7a', sub: '#ff3355', glow: '#ffd36b', accent: '#20101a' },       // 深い赤＋金＋黒（ユニーク）
+  traineeSuccubus: { main: '#ff6f9f', sub: '#ff5577', glow: '#ffe3ee', accent: '#3a4070' },  // ピンク＋紺のブレザー
+  bustOnee: { main: '#ff9fc8', sub: '#ff88aa', glow: '#fff4e6', accent: '#e07aa8' },        // 淡いピンク＋クリーム
+  hipOnee: { main: '#ff5f8f', sub: '#7755ff', glow: '#ffd36b', accent: '#1a0a2a' },         // ピンク＋青紫＋金（ユニーク）
+  hipThief: { main: '#ff6f9f', sub: '#ff9933', glow: '#fff0d6', accent: '#7a4a20' },        // ピンク＋橙
+  nigiIdol: { main: '#ff7ab8', sub: '#33ccff', glow: '#f0faff', accent: '#ff4f9a' },        // ピンク＋水色
+  thighBunny: { main: '#ff9ab8', sub: '#cc6688', glow: '#fff4f8', accent: '#ffffff' },      // 白っぽいピンク＋白
+  princess: { main: '#ff7ab8', sub: '#ffd36b', glow: '#fff6d6', accent: '#e0314f' }         // ピンク＋金＋赤い宝石（ボス）
 };
 
 const DEFAULT_THEME = { main: '#ff7ac0', sub: '#d17aff', glow: '#ffe3f2', accent: '#ff3d8b' };

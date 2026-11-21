@@ -1,6 +1,7 @@
 // File: src/data/enemies.js
 // 敵ロスター。作り直し（docs/rework-plan.md）で、いままでの 98 人は外した。
-// 新しい子は、キャラ設計書（docs/girls/<子のID>.md）を作ってから一人ずつ足す。いまはステージ 1 の 10 人（うちユニーク 2 人）。
+// 新しい子は、キャラ設計書（docs/girls/<子のID>.md）を作ってから一人ずつ足す。いまはステージ 1 の 10 人（うちユニーク 2 人）と、
+// ステージ 2 の 10 人（うちユニーク 2 人・ボス 1 人。docs/stage2/design.md）。stage：その子が出るステージ（data/stages.js の spawnWeightsFor）
 // skills ははじめから使う特殊攻撃（スキルツリーで覚える技は data/skillTrees.js）、bindSkills は拘束技（中身は data/skills.js）。
 // その子だけのしくみは battle/girls/<子のID>.js。見た目（髪型・髪の色）は data/girlLooks.js
 
@@ -48,6 +49,41 @@ ENEMIES.push(
   { id: 'plumpGal', name: 'むちむちギャル', attr: 'bust', sourceAttrs: ['bust', 'foot'], stage: 1, unique: true,
     normalSkill: 'plumpHug', bindSkills: ['plumpHold'], skills: ['plumpThigh', 'plumpCome', 'plumpWatch', 'plumpAsk', 'plumpSig'],
     advancedSkill: null, choiceSkill: 'plumpAsk' }
+);
+
+// ---- ステージ 2（甘い香りの草原）の 10 人（2026-11-21。docs/stage2/design.md・data/stage2Girls.js）----
+//   boss：ボス（ふつうの階には分身 cloneSpawn として出る。本体は最後の階だけ。battle/girls/princess.js）
+ENEMIES.push(
+  { id: 'nekoMaid', name: 'ねこみみメイド', attr: 'hand', sourceAttrs: ['hand', 'mouth', 'bust'], stage: 2,
+    normalSkill: 'nekoPunch', bindSkills: ['nekoRub'], skills: ['nekoSnatch', 'nekoLick', 'nekoAll', 'nekoAsk', 'nekoSig'],
+    advancedSkill: null, choiceSkill: 'nekoAsk' },
+  { id: 'soleImp', name: 'あしうら小悪魔', attr: 'foot', stage: 2,
+    normalSkill: 'soleTap', bindSkills: ['soleClamp'], skills: ['soleTrip', 'soleShow', 'soleNyukko', 'soleAsk', 'soleSig'],
+    advancedSkill: null, choiceSkill: 'soleAsk' },
+  { id: 'sexyBunny', name: 'セクシーバニー', attr: 'bust', stage: 2, unique: true,
+    normalSkill: 'bunnyBow', bindSkills: ['bunnyEscort'], skills: ['bunnyBeam', 'bunnyPull', 'bunnyZero', 'bunnyAsk', 'bunnySig'],
+    advancedSkill: null, choiceSkill: 'bunnyAsk' },
+  { id: 'traineeSuccubus', name: '見習いサキュバス', attr: 'hand', sourceAttrs: ['hand', 'bust'], stage: 2,
+    normalSkill: 'trnTouch', bindSkills: ['trnHold'], skills: ['trnStudy', 'trnShow', 'trnFirst', 'trnAsk', 'trnSig'],
+    advancedSkill: null, choiceSkill: 'trnAsk' },
+  { id: 'bustOnee', name: 'おっぱいお姉さん', attr: 'bust', stage: 2,
+    normalSkill: 'boPat', bindSkills: ['boPillow'], skills: ['boLullaby', 'boHug', 'boPafu', 'boAsk', 'boSig'],
+    advancedSkill: null, choiceSkill: 'boAsk' },
+  { id: 'hipOnee', name: 'お尻お姉さん', attr: 'hip', stage: 2, unique: true,
+    normalSkill: 'hoBump', bindSkills: ['hoSit'], skills: ['hoStance', 'hoShow', 'hoCounter', 'hoPunish', 'hoAsk', 'hoSig'],
+    advancedSkill: null, choiceSkill: 'hoAsk' },
+  { id: 'hipThief', name: 'お尻シーフ', attr: 'hip', stage: 2,
+    normalSkill: 'hthPush', bindSkills: ['hthBlock'], skills: ['hthLure', 'hthSwap', 'hthWall', 'hthAsk', 'hthSig'],
+    advancedSkill: null, choiceSkill: 'hthAsk' },
+  { id: 'nigiIdol', name: 'にぎにぎアイドル', attr: 'hand', stage: 2,
+    normalSkill: 'idolShake', bindSkills: ['idolNigi'], skills: ['idolHold', 'idolWhisper', 'idolFansa', 'idolAsk', 'idolSig'],
+    advancedSkill: null, choiceSkill: 'idolAsk' },
+  { id: 'thighBunny', name: 'むちももバニー', attr: 'foot', stage: 2,
+    normalSkill: 'tbTouch', bindSkills: ['tbPillow'], skills: ['tbSqueeze', 'tbShow', 'tbCarve', 'tbAsk', 'tbSig'],
+    advancedSkill: null, choiceSkill: 'tbAsk' },
+  { id: 'princess', name: 'おひめさま', attr: 'mouth', sourceAttrs: ['mouth', 'bust'], stage: 2, boss: true, cloneSpawn: true,
+    normalSkill: 'himeKiss', bindSkills: ['himeEmbrace'], skills: ['himeSplit', 'himeSwap', 'himeVacuum', 'himeAsk', 'himeFeast', 'himeSig'],
+    advancedSkill: null, choiceSkill: 'himeAsk' }
 );
 
 export const ENEMIES_BY_ID = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));

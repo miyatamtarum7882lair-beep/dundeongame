@@ -10,6 +10,17 @@ import { dancerKit } from './fallenDancer.js';
 import { impKit } from './pinkBreathImp.js';
 import { succKit } from './bustSuccubus.js';
 import { plumpKit } from './plumpGal.js';
+// ステージ 2（docs/stage2/design.md）
+import { nekoKit } from './nekoMaid.js';
+import { soleKit } from './soleImp.js';
+import { bunnyKit } from './sexyBunny.js';
+import { trnKit } from './traineeSuccubus.js';
+import { boKit } from './bustOnee.js';
+import { hoKit } from './hipOnee.js';
+import { hthKit } from './hipThief.js';
+import { idolKit } from './nigiIdol.js';
+import { tbKit } from './thighBunny.js';
+import { princessKit } from './princess.js';
 
 export const GIRL_KITS = {
   thiefChan: thiefKit,
@@ -21,5 +32,15 @@ export const GIRL_KITS = {
   fallenDancer: dancerKit,
   pinkBreathImp: impKit,
   bustSuccubus: succKit,
-  plumpGal: plumpKit
+  plumpGal: plumpKit,
+  nekoMaid: nekoKit,
+  soleImp: soleKit,
+  sexyBunny: bunnyKit,
+  traineeSuccubus: trnKit,
+  bustOnee: boKit,
+  hipOnee: hoKit,
+  hipThief: hthKit,
+  nigiIdol: idolKit,
+  thighBunny: tbKit,
+  princess: princessKit
 };

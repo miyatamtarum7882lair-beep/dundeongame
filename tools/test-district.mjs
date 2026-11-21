@@ -120,6 +120,8 @@ for (let seed = 1; seed <= 10; seed++) {
   const w2 = spawnWeightsFor(p, B, 'district');
   assert.equal(w2.kissDevil, 5);
   assert.equal(w2.thiefChan, 0);
-  assert.equal(spawnWeightsFor(p, B, 'meadow').kissDevil, 1, 'ほかのステージには効かない');
+  assert.equal(spawnWeightsFor(p, B, 'dungeon').kissDevil, 1, 'ほかのステージには効かない');
+  assert.equal(spawnWeightsFor(p, B, 'meadow').kissDevil, 0, 'ステージ 2 には、ステージ 1 の子は出ない');
+  assert.ok(spawnWeightsFor(p, B, 'meadow').nekoMaid > 0, 'ステージ 2 の子');
 }
 console.log('district: ok');

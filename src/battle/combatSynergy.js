@@ -3,6 +3,7 @@
 //   固有の組み合わせ技を持つ二人が synergy.range マス以内にいると、そばにいるだけで効く（組み合わせ技とは別）
 //   階の始めに、ときどき組み合わせの相方が一緒に出てくる（synergyInvite）
 import { chebyshev } from '../dungeon/gridMath.js';
+import { stageRoster } from '../data/stages.js';
 import { uniqueComboOf, combosOfRace } from '../data/comboSkills.js';
 import { SYNERGY_OF, SYNERGY_KINDS } from '../data/enemySynergies.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
@@ -203,11 +204,12 @@ export const enemySynergyMethods = {
     if (this.exp.units.some((u) => u.kind === 'enemy' && u.companionOf != null)) return 0;   // 第6弾の相方が来ていれば、それで 1 組
     const strongCap = this.exp.strongCfg?.().maxPerFloor ?? 1;
     let n = 0;
+    const roster = stageRoster(this.save.currentRun.stageId);   // そのステージの子だけ
     for (const e of enemies) {
       if (n >= S.maxInvites) break;
       const here = new Set(this.exp.units.filter((u) => u.kind === 'enemy').map((u) => u.speciesId));
       const partners = combosOfRace(e.speciesId).map((c) => c.members.find((m) => m !== e.speciesId))
-        .filter((m) => m && !here.has(m) && ENEMIES_BY_ID[m] && !ENEMIES_BY_ID[m].npcOnly && !ENEMIES_BY_ID[m].pair && !ENEMIES_BY_ID[m].twin && SYNERGY_OF[uniqueComboOf(e.speciesId, m)?.id]);
+        .filter((m) => m && !here.has(m) && ENEMIES_BY_ID[m] && roster.has(m) && !ENEMIES_BY_ID[m].npcOnly && !ENEMIES_BY_ID[m].pair && !ENEMIES_BY_ID[m].twin && SYNERGY_OF[uniqueComboOf(e.speciesId, m)?.id]);
       const strongNow = this.exp.units.filter((u) => u.kind === 'enemy' && u.decoyOf == null && ENEMIES_BY_ID[u.speciesId]?.strong).length;
       const ok = partners.filter((m) => !ENEMIES_BY_ID[m].strong || strongNow < strongCap);
       if (!ok.length) continue;

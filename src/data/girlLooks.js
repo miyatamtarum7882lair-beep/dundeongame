@@ -67,7 +67,19 @@ export const GIRL_LOOKS = {
       { id: 'long', label: 'ロング' },
       { id: 'twin', label: 'ツインテール' }
     ]
-  }
+  },
+  // ステージ 2（docs/girls/prompts/<ID>.md）。2026-11-21 に絵が届いた
+  //   髪型の ID は依頼文の保存先（work/<ID>/<髪型ID>/）と同じ
+  nekoMaid: { styles: [{ id: 'bob', label: 'ショートボブ' }, { id: 'twin', label: 'ローツインテール' }] },
+  soleImp: { styles: [{ id: 'side', label: 'サイドテール' }, { id: 'long', label: 'ストレートロング' }] },
+  sexyBunny: { styles: [{ id: 'wave', label: 'ウェーブロング' }, { id: 'pony', label: 'ハイポニーテール' }] },
+  traineeSuccubus: { styles: [{ id: 'braid', label: '三つ編み' }, { id: 'semi', label: 'セミロング' }] },
+  bustOnee: { styles: [{ id: 'loose', label: 'ゆるふわロング' }, { id: 'side', label: 'サイドの三つ編み' }] },
+  hipOnee: { styles: [{ id: 'updo', label: 'まとめ髪' }, { id: 'long', label: 'ストレートロング' }] },
+  hipThief: { styles: [{ id: 'pony', label: 'ポニーテール' }, { id: 'short', label: 'ショート' }] },
+  nigiIdol: { styles: [{ id: 'twin', label: 'ツインテール' }, { id: 'bob', label: 'ボブ' }] },
+  thighBunny: { styles: [{ id: 'fluffy', label: 'ふわふわボブ' }, { id: 'low', label: 'ゆるいおさげ' }] },
+  princess: { styles: [{ id: 'drill', label: '縦ロール' }, { id: 'long', label: 'お姫さまロング' }] }
 };
 
 export const GIRL_NAMES = {
@@ -80,7 +92,17 @@ export const GIRL_NAMES = {
   fallenDancer: '堕ちた踊り子',
   pinkBreathImp: '桃色吐息小悪魔',
   bustSuccubus: 'おっぱいサキュバス',
-  plumpGal: 'むちむちギャル'
+  plumpGal: 'むちむちギャル',
+  nekoMaid: 'ねこみみメイド',
+  soleImp: 'あしうら小悪魔',
+  sexyBunny: 'セクシーバニー',
+  traineeSuccubus: '見習いサキュバス',
+  bustOnee: 'おっぱいお姉さん',
+  hipOnee: 'お尻お姉さん',
+  hipThief: 'お尻シーフ',
+  nigiIdol: 'にぎにぎアイドル',
+  thighBunny: 'むちももバニー',
+  princess: 'おひめさま'
 };
 
 /** 絵のID（ほかの子の絵を借りていれば、その子） */

@@ -381,8 +381,9 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
     enemiesPerFloor: { ...D0.enemiesPerFloor, min: D0.enemiesPerFloor.min + (variant.enemyAdd ?? 0), max: D0.enemiesPerFloor.max + (variant.enemyAdd ?? 0) }
   } : D0;
   // 出てよい子だけ（ほかは出現率 0）
-  const allowed = floorThemeSpecies(theme);
-  if (allowed?.length) {
+  //   出現率 0 の子（ほかのステージの子・デバッグで消した子）は、特別な階でも出さない。出せる子がいなければ、ふだんの出現率のまま
+  const allowed = (floorThemeSpecies(theme) ?? []).filter((id) => (enemySpawnWeights[id] ?? D.defaultSpawnWeight ?? 1) > 0);
+  if (allowed.length) {
     const only = new Set(allowed);
     enemySpawnWeights = Object.fromEntries(D.enemySpecies.map((id) => [id, only.has(id) ? (enemySpawnWeights[id] ?? D.defaultSpawnWeight ?? 1) || 1 : 0]));
   }
@@ -570,7 +571,8 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
     }
     // 群れの頭は、同じ階でまだ出ていない種族が出やすい。仲間は同じ種族か、関連のある敵が多い（こすり合わせ・連携が起きやすい）
     let packLeader = null;
-    const duo = floorThemePairs(theme, rnd);   // 特別な階：二人組（固有の組み合わせ技・先輩と後輩）
+    let duo = floorThemePairs(theme, rnd);   // 特別な階：二人組（固有の組み合わせ技・先輩と後輩）
+    if (duo && !duo.members.every((m) => (enemySpawnWeights[m] ?? D.defaultSpawnWeight ?? 1) > 0)) duo = null;   // ほかのステージの子の二人組は出さない
     let mi = 0;
     for (const c of pack) {
       const key = c.y * w + c.x;
