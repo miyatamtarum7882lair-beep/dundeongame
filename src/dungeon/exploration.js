@@ -172,16 +172,18 @@ export class Exploration extends Emitter {
       // 出会った回数（永続）：満遍なく出すため（data/stages.js の spawnBalanceMuls）。双子の相方・分身は数えない
       for (const u of this.units) if (u.kind === 'enemy' && u.decoyOf == null && !u.pairSpawned) this.countSpawnSeen(u.speciesId);
     }
-    if (!arena) {
+    if (!arena && !gen.boss) {
       this.spawnMerchant(gen, Boolean(variant?.merchant));   // 大娼館の売店の階・ロビーには、必ず
       this.spawnAdventurers();   // 冒険者（味方の NPC）が居合わせる
       this.combat.eventsFloorStart?.();   // イベントの場所（寝室・隠し金庫・狐の社・行商ちゃん？・採用面接の階）
-      this.placeStageBoss(floor);   // ステージのボス（最後の階）
+      this.lurkAtDeadEnds(gen);   // お尻シーフ：行き止まりで待ち伏せ
     }
+    if (!arena) this.placeStageBoss(floor);   // ステージのボス（最後の階。ボスの庭園なら玉座に）
+    if (!arena) this.announceTerrain(gen);   // ステージ 2 の地形（草原・森・川辺・姫の庭園）
     this.reinforceTurns = 0;
     this.specialTiles = gen.specialTiles ?? [];   // 特別な階のマス（ルーレット・必殺技の印）
     this.pickups = arena ? [] : makeFloorPickups(this, gen, floor, B);   // 床に落ちているお金・装備
-    this.floorTraps = arena ? [] : makeFloorTraps(this, gen, floor, B);   // 床のトラップ（踏むまで分からない）
+    this.floorTraps = arena || gen.boss ? [] : makeFloorTraps(this, gen, floor, B);   // 床のトラップ（踏むまで分からない。ボスの庭園には無い）
     if (!arena) this.setupDistrict(gen);   // 繁華街：夜・客引き
     if (!arena) this.setupBoudoir(gen);    // 夢魔の寝室：移ろう通路・目覚めのしるし
     if (!arena) this.placeAltar(gen);      // 祭壇：調べると、その階の全域が見える
@@ -429,13 +431,37 @@ export class Exploration extends Emitter {
     const roster = stageRoster(run.stageId);
     const def = ENEMIES.find((e) => e.boss && roster.has(e.id));
     if (!def || this.units.some((u) => u.kind === 'enemy' && u.speciesId === def.id && u.boss)) return null;
-    const cell = this.hiddenSpawnCell(10) ?? this.hiddenSpawnCell(5) ?? this.farthestFreeCell();   // 見えない所が無ければ、いちばん遠い床
+    const spot = this.map?.bossSpot;   // ボスの庭園：玉座
+    const cell = (spot && !this.unitAt(spot.x, spot.y) ? spot : null) ?? this.hiddenSpawnCell(10) ?? this.hiddenSpawnCell(5) ?? this.farthestFreeCell();   // 見えない所が無ければ、いちばん遠い床
     if (!cell) return null;
     this.spawningBoss = true;
     const u = this.spawnEnemy(def.id, cell.x, cell.y);
     this.spawningBoss = false;
     if (u) this.emit('log', 'girlNote', { text: `この階のどこかに、${u.name}（ボス）がいる……` });
     return u;
+  }
+
+  /** お尻シーフ（行き止まりの子）：階に行き止まりがあれば、奥で待ち伏せる（主人公から離れた、空いた行き止まり） */
+  lurkAtDeadEnds(gen) {
+    if (!gen.deadEnds?.length) return;
+    const dist = bfsDistances(this.map.w, this.map.h, this.walk, gen.start.x, gen.start.y);   // 階の入口から（階の始めは、まだ主人公の距離の地図が無い）
+    const ends = gen.deadEnds.filter((d) => !this.unitAt(d.x, d.y) && dist[d.y * this.map.w + d.x] >= (this.dcfg.enemyMinDistance ?? 6));
+    for (const u of this.units) {
+      if (u.kind !== 'enemy' || !ENEMIES_BY_ID[u.speciesId]?.lurksDeadEnd || !ends.length) continue;
+      const d = ends.splice(Math.floor(Math.random() * ends.length), 1)[0];
+      u.moveTo(d.x, d.y);
+      u.fromX = d.x;
+      u.fromY = d.y;
+      u.lurking = true;
+    }
+  }
+
+  /** ステージ 2 の地形を知らせる（階の始め） */
+  announceTerrain(gen) {
+    const SC = stageCfg(this.B, this.save.currentRun.stageId);
+    const T = gen.boss ? SC.bossMap : SC.terrains?.[gen.terrain];
+    if (!T) return;
+    this.emit('log', 'girlNote', { text: `この階は「${T.label}」……${T.desc}` });
   }
 
   /** 主人公から歩いていちばん遠い、空いた床（見えていてもよい）。無ければ null */

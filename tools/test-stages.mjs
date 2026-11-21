@@ -25,7 +25,7 @@ import { CONDITIONS } from '../src/data/conditioning.js';
   assert.equal(stageDungeon(B, 'dungeon'), B.dungeon);
 }
 
-// 草原の地形：野原と小道。全部つながっていて、草むらと花畑がある
+// 草原の地形（2026-11-21 から、草原・森・川辺のくじ。くわしくは test-stage2-terrain.mjs）：全部つながっていて、地形ごとの飾りがある
 for (let seed = 1; seed <= 12; seed++) {
   const g = generateFloor(seed * 7919, 1 + (seed % 3), B, {}, {}, null, 'meadow');
   const walk = (x, y) => x >= 0 && y >= 0 && x < g.w && y < g.h && g.tiles[y * g.w + x] !== TILE.WALL;
@@ -34,9 +34,11 @@ for (let seed = 1; seed <= 12; seed++) {
   for (let k = 0; k < g.tiles.length; k++) if (g.tiles[k] !== TILE.WALL) assert.ok(dist[k] >= 0, '床はぜんぶつながっている');
   assert.equal(g.tiles[g.stairs.y * g.w + g.stairs.x], TILE.STAIRS);
   const count = (d) => g.deco.reduce((s, v) => s + (v === d ? 1 : 0), 0);
-  assert.ok(count(DECO.GRASS) > 20 && count(DECO.FLOWER) > 0 && count(DECO.PATH) > 50, '草むら・花畑・小道');
+  assert.ok(count(DECO.PATH) > 50, '小道');
+  if (g.terrain === 'meadow') assert.ok(count(DECO.GRASS) > 0 && count(DECO.FLOWER) > 0, '草原：草むら（少し）・花畑');
+  if (g.terrain === 'riverside') assert.ok(count(DECO.WATER) > 0, '川辺：川');
   assert.ok(g.enemySpawns.length >= B.stages.meadow.dungeon.enemiesPerFloor.min - 1, '敵がいる');
-  assert.ok(g.rooms.every((r) => r.clearing), '部屋は野原');
+  assert.ok(g.rooms.every((r) => r.clearing || r.deadEnd), '部屋は野原（森は空き地）か、行き止まり');
 }
 // ダンジョンは今までどおり（飾りなし）
 {
@@ -67,7 +69,7 @@ function enter(stageId, theme = null) {
 {
   const m = enter('meadow');
   assert.equal(m.exp.map.stageId, 'meadow');
-  assert.equal(m.exp.dcfg.fovRadius, B.stages.meadow.dungeon.fovRadius);
+  assert.equal(m.exp.dcfg.fovRadius, B.stages.meadow.terrains[m.exp.map.terrain]?.dungeon?.fovRadius ?? B.stages.meadow.dungeon.fovRadius, '視界（森は狭い）');
   const plain = (u) => u.kind === 'enemy' && !u.chief && !u.dojoRole;   // 特別な階の、メイド長・先輩などは除く
   const e = m.exp.units.find(plain);
   assert.equal(e.level, enemyLevel(e.speciesId, 1, m.save.persistent, B) + B.stages.meadow.enemyLevelAdd, '草原の敵は少し強い');

@@ -25,6 +25,8 @@ const MEADOW = {
   trunk: '#5a3b24',
   trunkDark: '#43291a',
   flowers: ['#ff9dcc', '#ffffff', '#fff07a', '#ffb0e0', '#ff6fa8'],
+  water: '#3d7fb8', waterDeep: '#2f6aa0', waterShine: '#9fd6ff', bank: '#3a6b2e',
+  bridge: '#a87a4a', bridgeDark: '#7a5432', bridgeRail: '#5a3b24',
   dim: 'rgba(0, 8, 0, 0.5)'
 };
 // 繁華街（ステージ3）の色：夜の路面と、桃色・紫のネオン
@@ -444,7 +446,9 @@ export class DungeonView {
     const T = this.B.tile.size;
     const px = x * T;
     const py = y * T;
-    if (deco === DECO.PATH) {
+    if (deco === DECO.BRIDGE) {
+      this.drawMeadowBridge(g, x, y);
+    } else if (deco === DECO.PATH) {
       g.fillStyle = (x + y) % 2 === 0 ? MEADOW.path : MEADOW.pathDark;
       g.fillRect(px, py, T, T);
       g.fillStyle = MEADOW.pebble;
@@ -491,6 +495,39 @@ export class DungeonView {
       g.fillStyle = STAIR_SHADES[i];
       g.fillRect(px + 8 + i * 3, py + 8 + i * 13, T - 16 - i * 6, 9);
     }
+  }
+
+  // 川・堀：ゆらめく水面
+  drawMeadowWater(g, x, y, time) {
+    const T = this.B.tile.size;
+    const px = x * T;
+    const py = y * T;
+    g.fillStyle = (x + y) % 2 ? MEADOW.water : MEADOW.waterDeep;
+    g.fillRect(px, py, T, T);
+    for (let i = 0; i < 2; i++) {
+      const sx = px + Math.floor(hash(x, y, 60 + i) * (T - 14)) + Math.round(Math.sin(time * 1.6 + x * 0.7 + i) * 3);
+      const sy = py + 10 + i * 18 + Math.floor(hash(x, y, 62 + i) * 6);
+      g.globalAlpha = 0.55 + 0.25 * Math.sin(time * 2 + y + i);
+      g.fillStyle = MEADOW.waterShine;
+      g.fillRect(sx, sy, 10, 2);
+      g.globalAlpha = 1;
+    }
+  }
+
+  // 橋：木の板
+  drawMeadowBridge(g, x, y) {
+    const T = this.B.tile.size;
+    const px = x * T;
+    const py = y * T;
+    g.fillStyle = MEADOW.water;
+    g.fillRect(px, py, T, T);
+    for (let i = 0; i < 4; i++) {
+      g.fillStyle = i % 2 ? MEADOW.bridge : MEADOW.bridgeDark;
+      g.fillRect(px + 2, py + i * (T / 4), T - 4, T / 4 - 2);
+    }
+    g.fillStyle = MEADOW.bridgeRail;
+    g.fillRect(px, py, 3, T);
+    g.fillRect(px + T - 3, py, 3, T);
   }
 
   // 森：手前に地面があれば幹と丸い葉、なければ葉の茂み
@@ -639,6 +676,7 @@ export class DungeonView {
         if (brothel && map.deco[i] === DECO.MIRROR) this.drawMirrorWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time, Boolean(grand && grand.x === x && grand.y === y));
         else if (dream) this.drawDreamWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time);
         else if (city) this.drawCityWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time);
+        else if (meadow && map.deco[i] === DECO.WATER) this.drawMeadowWater(g, x, y, time);   // 川辺の川・庭園の堀
         else if (meadow) this.drawMeadowWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL);
         else this.drawWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL);
         if (!map.visible[i]) this.dim(g, x, y, dimKind);

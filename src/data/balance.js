@@ -1751,7 +1751,21 @@ export const B = deepFreeze({
       tallGrass: { patches: { min: 7, max: 10 }, rMin: 2, rMax: 4, seeRange: 1, hideAggro: 3,
         ambushChance: 0.3, ambush: { min: 1, max: 3 }, ambushRange: 4, ambushCooldown: 8, ambushMaxEnemies: 11 },
       // 花畑：踏むと MP が mpHeal 回復する代わりに、経験値が density 濃くなる。lureRange 以内の子が、lureChance で香りに気づく
-      flowers: { patches: { min: 3, max: 5 }, rMin: 1, rMax: 3, mpHeal: 0.03, density: 10, lureRange: 7, lureChance: 0.35 }
+      flowers: { patches: { min: 3, max: 5 }, rMin: 1, rMax: 3, mpHeal: 0.03, density: 10, lureRange: 7, lureChance: 0.35 },
+      // 地形（2026-11-21。dungeon/meadowTerrains.js・docs/stage2/design.md 10 章）：階ごとに、重み weight のくじで選ぶ
+      //   grass：草むらの数（null なら無し）／flowers：花畑の数／deadEnds：行き止まりの数と長さ／dungeon：その地形だけの地形・視界の上書き
+      terrains: {
+        meadow: { weight: 1, label: '草原', desc: '見通しのいい野原と小道。ところどころに行き止まり',
+          grass: { min: 1, max: 2, rMin: 1, rMax: 2 }, flowers: { min: 3, max: 5 }, deadEnds: { min: 4, max: 6, len: [3, 6] } },
+        forest: { weight: 1, label: '森', desc: '細い道が入り組んでいる。行き止まりが多く、見通しが悪い',
+          grass: null, flowers: { min: 1, max: 2 }, keepDeadEnds: 0.55, wideRate: 0.04, clearings: { min: 5, max: 7, rMin: 2, rMax: 3 },
+          dungeon: { fovRadius: 6, aggroRange: 8, width: 61, height: 43, enemiesPerFloor: { min: 4, max: 6, perFloor: 0.5 }, packSize: { min: 1, max: 2 } } },
+        riverside: { weight: 1, label: '川辺', desc: '野原を川が横切る。橋は数本だけ。川の向こうは見える',
+          grass: null, flowers: { min: 2, max: 3 }, river: { width: [3, 4], bridges: [2, 3], wander: 0.35 } }
+      },
+      // 最後の階：決まった形のボスの庭園（meadowTerrains.js の BOSS_GARDEN）。ふつうの子・援軍・冒険者・行商・罠は出ない
+      bossMap: { label: '姫の庭園', desc: 'おひめさまの玉座へ続く、花の庭園',
+        dungeon: { width: 46, height: 32, fovRadius: 9, reinforce: { everyTurns: 99999, maxEnemies: 0, minPathDist: 10 } } }
     },
     // ステージ3：淫魔の繁華街。碁盤の目の大通りと路地、建物（夜の店）。3 階
     district: {

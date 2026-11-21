@@ -15,6 +15,11 @@ export class FloorMap {
     this.stageId = gen.stageId ?? null;   // ステージ（data/stages.js）
     this.dcfg = gen.dcfg ?? null;         // そのステージの地形・視界の設定（なければ balance.dungeon）
     this.deco = gen.deco ?? new Uint8Array(this.w * this.h);   // 地面の飾り（草原の小道・草むら・花畑）
+    this.terrain = gen.terrain ?? null;      // ステージ 2 の地形（meadow・forest・riverside・boss）
+    this.deadEnds = gen.deadEnds ?? [];      // 行き止まりの奥のマス
+    this.bridges = gen.bridges ?? [];
+    this.bossSpot = gen.bossSpot ?? null;    // ボスの庭園：おひめさまの玉座
+    this.boss = Boolean(gen.boss);
     this.explored = new Uint8Array(this.w * this.h);
     this.visible = new Uint8Array(this.w * this.h);
 
@@ -29,6 +34,7 @@ export class FloorMap {
     for (let y = 0; y < this.h; y++) {
       for (let x = 0; x < this.w; x++) {
         if (this.tiles[y * this.w + x] !== TILE.WALL) continue;
+        if (this.deco[y * this.w + x] === DECO.WATER) { this.edge[y * this.w + x] = 1; continue; }   // 水は、いつも描く
         let near = false;
         for (let dy = -1; dy <= 1 && !near; dy++) {
           for (let dx = -1; dx <= 1; dx++) {
@@ -57,7 +63,8 @@ export class FloorMap {
 
   isOpaque(x, y) {
     // 大娼館の個室の扉：閉じていると、向こうが見えない
-    return this.tileAt(x, y) === TILE.WALL || this.decoAt(x, y) === DECO.ROOMDOOR;
+    // 川・堀（DECO.WATER）は通れないが、向こうは見える
+    return (this.tileAt(x, y) === TILE.WALL && this.decoAt(x, y) !== DECO.WATER) || this.decoAt(x, y) === DECO.ROOMDOOR;
   }
 
   decoAt(x, y) {
