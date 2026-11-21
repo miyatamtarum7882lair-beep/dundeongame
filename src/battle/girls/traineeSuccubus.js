@@ -3,6 +3,8 @@
 //   自信（この冒険のあいだ。0〜100）：吸う・果てさせると上がる。控えめ（〜39）→ 慣れてきた（40〜79）→ 大胆（80〜）
 //     控えめのうちは吸う量 ×0.8、大胆で ×1.3。「はじめての本気」は大胆のときだけ
 //   見よう見まね：5 マス以内でほかの子の技が当たると覚えて、6 ターンのうちに、弱めに（×0.6。サキュバス系統の技は ×1）まねる
+//   イベント「実習のお願い」（1 階に 1 回。docs/stage2/design.md 14 章）：見つかると、隣まで来て「練習させてください」。
+//     断らない・黙っていると、もともと持っている技で 3 回練習（最後で果てる）。終わると、その技が永続で強くなる（p.trnMastery）
 //   数値は balance.js の girls.traineeSuccubus（data/stage2Girls.js）、台詞は data/dialogue/stage2.js の TRN_DIALOGUE
 import { TRN_DIALOGUE } from '../../data/dialogue/stage2.js';
 import { SKILL_DEFS } from '../../data/skills.js';
@@ -10,6 +12,7 @@ import { lineageOf } from '../../data/lineages.js';
 import { treeFlag } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
 import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
+import { evCanStart, evMark, evRunning, evBored, evClose, evBeg, evAnswer, evRoundGate, evEdge, evRoundEnd, evStrikePlan, evRealtime, evStepTo, evZone, inZone, cheb as evCheb } from './girlEvent.js';
 
 const ID = 'traineeSuccubus';
 const K_CONF = 'traineeSuccubus.conf';
@@ -46,6 +49,44 @@ export function addConf(c, n, e = null) {
   return after;
 }
 
+// ---------- イベント「実習のお願い」 ----------
+const EV = 'trnLesson';
+const ecfg = (c) => cfg(c).event;
+const LESSON = { text: '実習のお願い♡', name: '見習いサキュバス', color: '#ff5577' };
+
+/** 練習を終えた回数（永続。ゲームをまたいで残る） */
+export const masteryOf = (c, skillId) => c.p?.trnMastery?.[skillId] ?? 0;
+/** 練習を終えた技の、吸う量の倍率 */
+export const masteryMul = (c, skillId) => 1 + ecfg(c).masteryMul * Math.min(ecfg(c).masteryMax, masteryOf(c, skillId));
+
+/** 練習する技：もともと持っている技のうち、いちばん練習していないもの（同じなら、くじ） */
+function pickPractice(c) {
+  const list = [...ecfg(c).practice].sort(() => Math.random() - 0.5);
+  return list.sort((a, b) => Math.min(ecfg(c).masteryMax, masteryOf(c, a)) - Math.min(ecfg(c).masteryMax, masteryOf(c, b)))[0];
+}
+
+/** 練習を終えた：その技が、永続で強くなる */
+function master(c, e, skillId) {
+  const E = ecfg(c);
+  const name = c.skillLabel(skillId);
+  if (!c.save.sandboxBackup && !c.exp?.arena) {
+    c.p.trnMastery ??= {};
+    c.p.trnMastery[skillId] = Math.min(E.masteryMax, masteryOf(c, skillId) + 1);
+  }
+  addConf(c, E.confGain, e);
+  c.treeGain(e, E.treePoints, e);
+  sayLater(c, e, 0.1, SYS.practiceDone);
+  const hero = c.exp.hero;
+  const hb = c.body(hero);
+  const mul = Math.round(masteryMul(c, skillId) * 10) / 10;
+  c.fx({ type: 'wash', delay: 0.4, color: '#ff5577', alpha: 0.3, mode: 'edge', life: 1.8, inSec: 0.1 });
+  c.fx({ type: 'callout', delay: 0.5, x: hb.x, y: c.head(hero).y - 150, text: `「${name}」を、ものにされた……（ずっと、吸う量 ×${mul}）`, color: '#ff5577', size: 22, wobble: 0.05, life: 3.0 });
+  const b = c.body(e);
+  c.fx({ type: 'burst', delay: 0.5, x: b.x, y: c.head(e).y, shapes: ['heart', 'star'], colors: ['#ff5577', '#ffd36b', '#ffffff'], count: 26, speed: [60, 200], size: [4, 9], life: 1.2, glow: true });
+  c.emit('se', { id: 'webBridge', delay: 0.5 });
+  c.emit('log', 'girlNote', { text: `見習いサキュバスが「${name}」をものにした……（この先ずっと、吸う量 ×${mul}）` });
+}
+
 /** まねてよい技（拘束・誘い・仕掛け・大技・最上位技は、まねない） */
 function copyable(c, skillId) {
   const d = SKILL_DEFS[skillId];
@@ -60,6 +101,7 @@ export const trnKit = {
     const C = cfg(this).conf;
     const st = stageOf(this);
     let m = st === 0 ? C.shyMul : st === 2 ? C.boldMul * (flag(this, 'full') ? 1.5 : 1) : 1;
+    m *= masteryMul(this, skillId);   // 実習で、ものにした技（永続）
     if (FIRST.includes(skillId) && flag(this, 'firstUp')) m *= 1.3;
     if (e.mimicking === skillId) {
       const M = cfg(this).mimic;
@@ -76,6 +118,14 @@ export const trnKit = {
   skillHit(e, pl) {
     const C = cfg(this).conf;
     const { skillId } = pl;
+    // 実習の練習：自信がつく。次の回へ
+    if (evRunning(e) && skillId === e.gev.skill) {
+      addConf(this, 8, e);
+      const i = Math.max(0, (e.gev.round ?? 1) - 1);
+      this.charmGlimpse(e, i >= 2 ? 'bust' : 'hand', 'glimpse', { key: ID, gap: 0, force: true, scale: 1.0 + 0.15 * i, sec: 1.4 + 0.3 * i });
+      evRoundEnd(this, e, ecfg(this));
+      return;
+    }
     if (e.mimicking === skillId) {
       e.mimicking = null;
       addConf(this, 6, e);
@@ -105,10 +155,60 @@ export const trnKit = {
   },
 
   choice(e, skillId, answer) {
+    if (skillId === EV) return;
     if (answer === 'accept') addConf(this, cfg(this).conf.accept, e);
   },
 
+  /** 実習のお願い：答え／練習の始まり */
+  skillGate(e, skillId, flags) {
+    const E = ecfg(this);
+    if (skillId === EV) {
+      const practice = e.gev?.skill ?? pickPractice(this);
+      return evAnswer(this, e, flags, {
+        E, skill: practice,
+        onResist: () => this.speak(e, SYS.lessonRefused),
+        onStart: () => {
+          const hb = this.body(this.exp.hero);
+          this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: this.head(this.exp.hero).y - 70, text: `「${this.skillLabel(practice, e)}」の練習台に……`, color: '#ff5577', size: 18, life: 1.8 });
+          this.emit('log', 'girlNote', { text: `見習いサキュバスの実習に、付き合ってしまった……（「${this.skillLabel(practice, e)}」を 3 回）` });
+        }
+      });
+    }
+    if (evRunning(e) && skillId === e.gev.skill) return evRoundGate(this, e, E);
+    return true;
+  },
+
+  /** 練習の 1・2 回目は焦らし（まだ果てちゃだめ）。3 回目の本番で果てさせる */
+  edgeMode(e, skillId) {
+    return evEdge(e, skillId);
+  },
+
+  /** 練習：回を追うごとに、多く・速く */
+  strikePlan(e, skillId, plan) {
+    return evStrikePlan(e, skillId, plan, ecfg(this)) ?? plan;
+  },
+
+  /** 次の練習へ。終わったら、その技をものにする */
+  realtime(dt) {
+    evRealtime(this, dt, { id: ID, E: ecfg(this), call: SYS.practiceCall, tease: SYS.practiceTease, onDone: (e) => master(this, e, e.gev.skill) });
+  },
+
+  /** 本番で果てたときの台詞 */
+  soloLines(e) {
+    return e.gev?.phase === 'runEnd' ? { ...SYS.practiceScene, drain: SYS.practiceDrain } : null;
+  },
+
+  /** 技の名前の後ろ（実習で、ものにした技） */
+  skillTag(e, skillId) {
+    const n = Math.min(ecfg(this).masteryMax, masteryOf(this, skillId));
+    return n > 0 ? `実習済み${n > 1 ? `×${n}` : ''}` : null;
+  },
+
   damaged(e) {
+    if (e.gev?.phase === 'come') {   // お願いする前に叩かれた
+      evClose(this, e);
+      this.speak(e, SYS.lessonRefused);
+    }
     addConf(this, -cfg(this).conf.hitDown, e);
     if (Math.random() < 0.3) this.speak(e, pick(SYS.hit));
   },
@@ -132,6 +232,24 @@ export const trnKit = {
   /** 見よう見まね：覚えた技を、隣でまねる */
   act(e) {
     if (this.bound) return false;
+    // ---- イベント「実習のお願い」 ----
+    const E = ecfg(this);
+    const ev = e.gev;
+    if (evRunning(e) || ev?.phase === 'beg') return true;
+    if (!ev && evCanStart(this, e, EV, E)) {
+      evMark(this, EV);
+      e.gev = { phase: 'come', skill: pickPractice(this) };
+      e.eventMark = { ...LESSON };
+      sayLater(this, e, 0.2, pick(SYS.lessonCome));
+      this.emit('log', 'girlNote', { text: '見習いサキュバスが、なにかお願いしたそうに寄ってくる……' });
+      return true;
+    }
+    if (ev?.phase === 'come') {
+      if (evCheb(e, this.exp.hero) <= 1) { evBeg(this, e, EV); return true; }
+      if (evBored(this, e, E, e, SYS.lessonBored)) return false;
+      this.exp.stepTowardUnit?.(e, this.exp.hero);
+      return true;
+    }
     const M = cfg(this).mimic;
     const seen = e.mimicSeen;
     if (!seen || (this.exp.turnCount ?? 0) - seen.turn > M.withinTurns) return false;

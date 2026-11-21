@@ -152,6 +152,7 @@ for (const id of FIRST) {
   e.mimicSeen = { skillId: 'nekoLick', from: 'nekoMaid', turn: t.exp.turnCount };
   e.moveTo(t.hero.tx + 4, t.hero.ty);
   const dx0 = Math.abs(e.tx - t.hero.tx);
+  e.gevRoll = 1;   // イベント「実習のお願い」は起こさない（ここでは、よく見てる）
   withRandom(0, () => kit('traineeSuccubus').act.call(t.c, e));
   assert.ok(Math.abs(e.tx - t.hero.tx) < dx0, 'よく見てる：詰めてくる');
 }

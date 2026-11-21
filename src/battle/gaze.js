@@ -104,6 +104,7 @@ export class Gaze {
     const chain = Math.min(SO.chainMax, run.inviteChain ?? 0);
     let mul = inv ? SO.touchMul + SO.chainTouchMulPer * chain : 1;
     // 誘いに乗るほど、次も乗ってしまう（この冒険の間）
+    c.webDeed?.(unit, inv ? 'showTouchInvited' : 'showTouch');   // 見せつけに触れた（自分から）：ウェブが進む
     if (inv) {
       run.lastShowTouchTurn = c.exp.turnCount;   // 絶頂のしかた「見せつけに触れて」
       run.inviteChain = (run.inviteChain ?? 0) + 1;

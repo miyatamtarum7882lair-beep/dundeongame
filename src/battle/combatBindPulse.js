@@ -546,6 +546,7 @@ export const bindPulseMethods = {
 
   // クリティカル（フラッシュバックが出た技）：その技がぐっと深く刺さる
   criticalFx(e, skillId) {
+    this.webDeed?.(e, 'crit');   // クリティカルに当たった：その子のウェブが進む
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const hy = this.head(hero).y;

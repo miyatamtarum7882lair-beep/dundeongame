@@ -36,6 +36,25 @@ export const treeMethods = {
     return events;
   },
 
+  /**
+   * 絶頂のほかに、ウェブが進むこと（balance.web.deeds）：自分から誘惑に乗った・クリティカルに当たった など
+   *   quiet：その子の上に「ウェブ +N」を出さない（拘束中、毎秒のもの）
+   */
+  webDeed(e, kind, { quiet = false, mul = 1 } = {}) {
+    if (!e || e.kind !== 'enemy' || !SKILL_TREES[e.speciesId]) return [];
+    const base = this.B.web?.deeds?.[kind];
+    if (!base) return [];
+    const pts = {};
+    let sum = 0;
+    for (const [b, n] of Object.entries(base)) { pts[b] = n * mul; sum += n * mul; }
+    const events = this.treeGain(e, pts, e);
+    if (!quiet && sum > 0 && this.exp?.units?.includes(e) && !this.save.sandboxBackup && !this.exp?.arena) {
+      const b = this.body(e);
+      this.fx({ type: 'callout', delay: 0.5, x: b.x + 36, y: this.head(e).y - 44, text: `ウェブ +${Math.round(sum * 10) / 10}♡`, color: '#ff7ab8', size: 15, life: 1.3, rise: 14 });
+    }
+    return events;
+  },
+
   /** ウェブに点を足す。この冒険で入った点も覚えておく（ゲームオーバーの「記憶を薄める」で戻すため） */
   webAdd(speciesId, points) {
     const events = addTreePoints(this.p, speciesId, points, this.B);

@@ -250,6 +250,7 @@ export const densityMethods = {
     if (!pool || pool.burst || pool.finalStarted || this.defeated) return;
     if (info.remainingSec > D.finalLeadSec + 1e-9) return;   // 濃さが無くても、最後のドレインは起きる（最低 finalMinDensity 分）
     pool.finalStarted = true;
+    if (this.holdFinalDrain?.()) return;   // つづけて果てさせる途中（お尻シーフのハメハメ）：最後のドレインは、最後の絶頂だけ
     this.climax.freeze(true);
     const charge = D.finalChargeSec;
     this.climaxFinalChargeFx(charge);

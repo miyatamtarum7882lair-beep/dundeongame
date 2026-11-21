@@ -3,11 +3,14 @@
 //   セクシービーム：胸から直線（1 ターン前に床に予告）。当たったときの距離で吸う量が変わる：隣 ×3・3 マス以内 ×1.6・遠い ×1
 //   ゼロ距離セクシービーム：隣にいるときだけ。溜めて、むわっ
 //   撃ち抜かれて果てる：ビーム・ゼロ距離のすぐあとに果てた（climaxKind.js の girlTag）
+//   イベント「ショータイム」（1 階に 1 回。docs/stage2/design.md 14 章）：見つかると、その場に舞台と客席（光る床）を出す。
+//     客席に入ると「お席へどうぞ」。断らない・黙っていると、席に着かされて第一幕 → 第二幕 → フィナーレ（ゼロ距離で果てる）
 //   数値は balance.js の girls.sexyBunny（data/stage2Girls.js）、台詞は data/dialogue/stage2.js の BUNNY_DIALOGUE
 import { BUNNY_DIALOGUE } from '../../data/dialogue/stage2.js';
 import { treeFlag } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
 import { sayLater, pick } from './common.js';
+import { evCanStart, evMark, evRunning, evBored, evClose, evBeg, evAnswer, evRoundGate, evEdge, evRoundEnd, evStrikePlan, evRealtime, evStepTo, evZone, inZone, cheb as evCheb } from './girlEvent.js';
 
 const ID = 'sexyBunny';
 const SYS = BUNNY_DIALOGUE.sys;
@@ -71,6 +74,30 @@ function farTile(e, tiles) {
   return best;
 }
 
+// ---------- イベント「ショータイム」 ----------
+const EV = 'bunnyShow';
+const ACTS = ['bunnyAct1', 'bunnyAct2', 'bunnyAct3'];
+const ecfg = (c) => cfg(c).event;
+const STAGE = { text: 'ショータイム♡（客席へどうぞ）', name: 'セクシーバニー', color: '#ff3355' };
+
+function openShow(c, e) {
+  evMark(c, EV);
+  e.gev = { phase: 'open' };
+  e.eventMark = { ...STAGE };
+  e.eventZone = { tiles: evZone(c, e.tx, e.ty, ecfg(c).zoneR, [{ x: e.tx, y: e.ty }]), color: '#ff3355' };
+  const b = c.body(e);
+  c.fx({ type: 'ring', x: b.x, y: b.y + 20, r: 90, squash: 0.45, color: '#ffd36b', width: 6, alpha: 0.9, life: 1.2 });
+  c.fx({ type: 'burst', x: b.x, y: c.head(e).y, shapes: ['star', 'heart'], colors: ['#ffd36b', '#ff3355', '#ffffff'], count: 24, speed: [60, 200], size: [4, 9], life: 1.1, glow: true });
+  c.fx({ type: 'callout', x: b.x, y: c.head(e).y - 56, text: '開演♡', color: '#ffd36b', size: 24, wobble: 0.06, life: 1.8 });
+  c.emit('se', { id: 'beamCharge', tx: e.tx, ty: e.ty, params: { sec: 0.8 } });
+  sayLater(c, e, 0.3, pick(SYS.showOpen));
+  c.emit('log', 'girlNote', { text: 'セクシーバニーの「ショータイム」が始まる……（光る客席に入ると、席に着かされる）' });
+  c.exp.refresh?.();
+}
+
+/** 主人公の胸のあたり（光線の先） */
+const heroPoint = (c) => { const hb = c.body(c.exp.hero); return { x: hb.x, y: hb.y - 14 }; };
+
 export const bunnyKit = {
   id: ID,
 
@@ -98,8 +125,10 @@ export const bunnyKit = {
     this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 70, text: 'ゼロ距離♡', color: '#ff3355', size: 18, wobble: 0.06, life: 0.9 });
   },
 
-  /** ゼロ距離：溜めて、むわっ */
+  /** ゼロ距離：溜めて、むわっ。ショータイムの幕：回を追うごとに、多く・速く */
   strikePlan(e, skillId, plan) {
+    const act = evStrikePlan(e, skillId, plan, ecfg(this));
+    if (act) return act;
     if (skillId === 'bunnyZero') return { ...plan, pattern: 'heavy2' };
     return plan;
   },
@@ -107,6 +136,14 @@ export const bunnyKit = {
   /** ゼロ距離・全力のビーム：溜めのあいだ、胸元に光が集まって震える */
   strikeStart(e, perf) {
     const id = perf?.payload?.skillId;
+    if (ACTS.includes(id)) {
+      // 幕が上がる：胸元に光が集まる（フィナーレは大きく）
+      const i = ACTS.indexOf(id);
+      gather(this, e, 0.9 + 0.3 * i, i === 2);
+      const hb = this.body(this.exp.hero);
+      this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 130, text: ['第一幕', '第二幕', 'フィナーレ'][i], color: '#ffd36b', size: 26 + 4 * i, wobble: 0.06, life: 1.6 });
+      return;
+    }
     if (!ZERO.includes(id)) return;
     const strike = perf.payload.strike;
     const sec = Math.max(0.6, (strike?.charge ?? 0.9) + (strike?.at?.at(-1) ?? 0) * 0.5);
@@ -118,7 +155,18 @@ export const bunnyKit = {
   /** 拍ごとの光線。最後の拍（むわっ）で、至近距離の大きな光線 */
   strikeBeat(e, index, count, perf) {
     const id = perf?.payload?.skillId;
-    if (!ZERO.includes(id)) return;
+    if (id === 'bunnyAct1' || id === 'bunnyAct2') {
+      // 第一幕：まっすぐ撃ち抜く／第二幕：きらめきのレビュー（左右に振れながら、何本も）
+      const p = heroPoint(this);
+      if (id === 'bunnyAct2') {
+        const T = this.B.tile.size;
+        const k = (index % 2 ? 1 : -1) * T * (0.5 + 0.3 * (index % 3));
+        fireBeam(this, e, { x: p.x + k, y: p.y - k * 0.4 }, 0.4);
+      }
+      fireBeam(this, e, p, id === 'bunnyAct2' ? 0.7 : 0.5);
+      return;
+    }
+    if (!ZERO.includes(id) && id !== 'bunnyAct3') return;
     const h = this.exp.hero;
     const hb = this.body(h);
     // 主人公を突き抜けて、向こうまで
@@ -182,6 +230,7 @@ export const bunnyKit = {
   },
 
   choice(e, skillId, answer) {
+    if (skillId === EV) return;
     if (answer === 'resist' && flag(this, 'seat')) {   // お席へご案内（ウェブ）
       this.pullHeroToward(e, 1);
       sayLater(this, e, 0.2, 'では、お席へ♡');
@@ -200,7 +249,73 @@ export const bunnyKit = {
     if (skillId === 'bunnyPull' && flag(this, 'pull3')) this.pullHeroToward(e, 1);
   },
 
+  /** ショータイム：「お席へどうぞ」の答え／幕の始まり */
+  skillGate(e, skillId, flags) {
+    const E = ecfg(this);
+    if (skillId === EV) {
+      return evAnswer(this, e, flags, {
+        E, skill: ACTS[0],
+        onResist: () => this.speak(e, SYS.showLeft),
+        onStart: () => {
+          const hero = this.exp.hero;
+          hero.setDir?.(Math.sign(e.tx - hero.tx), Math.sign(e.ty - hero.ty));
+          this.handleEvents(this.conditions.addStatus('pinned', 1), e, null);
+          const hb = this.body(hero);
+          this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: this.head(hero).y - 70, text: '客席に、座らされた……（最後まで、立てない）', color: '#ff3355', size: 18, life: 1.8 });
+          this.emit('log', 'girlNote', { text: 'ショータイムの客席に、着いてしまった……（3 つの幕）' });
+        }
+      });
+    }
+    if (evRunning(e) && skillId === e.gev.skill) return evRoundGate(this, e, E);
+    return true;
+  },
+
+  /** 第一幕・第二幕は焦らし。フィナーレで撃ち抜いて果てさせる */
+  edgeMode(e, skillId) {
+    return evEdge(e, skillId);
+  },
+
+  /** 次の幕へ。フィナーレは、ゼロ距離（隣まで寄る） */
+  realtime(dt) {
+    const E = ecfg(this);
+    evRealtime(this, dt, {
+      id: ID, E, near: false, skillOf: (e, n) => ACTS[Math.min(ACTS.length - 1, n - 1)], call: SYS.actCall, tease: SYS.actTease,
+      onRound: (e, n) => {
+        const hero = this.exp.hero;
+        if (n < E.rounds || cheb(e, hero) <= 1) return;
+        const p = this.exp.freeNear(hero.tx, hero.ty);
+        if (!p) return;
+        const from = this.body(e);
+        e.moveTo(p.x, p.y);
+        e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
+        this.exp.refresh?.();
+        this.fx({ type: 'flow', from: { x: from.x, y: from.y - 20 }, to: { x: this.body(e).x, y: this.body(e).y - 20 }, shapes: ['heart', 'star'], colors: ['#ff3355', '#ffd36b'], count: 14, size: [4, 8], life: 0.4, glow: true });
+      },
+      onDone: (e) => {
+        sayLater(this, e, 0.1, SYS.showDone);
+        this.gainWeakness('bust', E.weakPct, { delay: 0.8 });
+        this.treeGain(e, E.treePoints, e);
+        const b = this.body(e);
+        this.fx({ type: 'burst', delay: 0.4, x: b.x, y: this.head(e).y, shapes: ['star', 'heart'], colors: ['#ffd36b', '#ff3355', '#ffffff'], count: 26, speed: [60, 200], size: [4, 9], life: 1.2, glow: true });
+        this.fx({ type: 'callout', delay: 0.4, x: b.x, y: this.head(e).y - 56, text: '終演♡', color: '#ffd36b', size: 24, life: 1.8 });
+        this.emit('log', 'girlNote', { text: `ショータイムが終演した……「胸に弱い」+${E.weakPct}%。セクシーバニーのウェブが進む` });
+      }
+    });
+  },
+
+  /** フィナーレで果てたときの台詞 */
+  soloLines(e) {
+    return e.gev?.phase === 'runEnd' ? { ...SYS.showScene, drain: SYS.showDrain } : null;
+  },
+
   skillHit(e, pl) {
+    if (evRunning(e) && pl.skillId === e.gev.skill) {
+      tag(this);
+      const i = Math.max(0, (e.gev.round ?? 1) - 1);
+      this.charmGlimpse(e, 'bust', 'glimpse', { key: ID, gap: 0, force: true, scale: 1.1 + 0.15 * i, sec: 1.6 + 0.3 * i });
+      evRoundEnd(this, e, ecfg(this));
+      return;
+    }
     if (ZERO.includes(pl.skillId)) {
       tag(this);
       this.charmGlimpse(e, 'bust', 'glimpse', { key: ID, gap: 0, force: true, scale: 1.3, sec: 2.0 });
@@ -209,6 +324,11 @@ export const bunnyKit = {
   },
 
   damaged(e) {
+    if (e.gev?.phase === 'open') {   // 舞台の上で叩かれた：終演
+      evClose(this, e);
+      this.speak(e, SYS.showLeft);
+      return;
+    }
     if (Math.random() < 0.3) this.speak(e, pick(SYS.hit));
   },
 
@@ -218,6 +338,18 @@ export const bunnyKit = {
 
   /** 狙い撃ち（ウェブのブリッジ）：縦・横・斜めに並ぶ位置へ回りこむ */
   act(e) {
+    // ---- イベント「ショータイム」 ----
+    const E = ecfg(this);
+    const ev = e.gev;
+    if (evRunning(e) || ev?.phase === 'beg') return true;
+    if (!ev && evCanStart(this, e, EV, E)) { openShow(this, e); return true; }
+    if (ev?.phase === 'open') {
+      const h = this.exp.hero;
+      if (inZone(e, h.tx, h.ty)) { evBeg(this, e, EV); return true; }
+      if (evBored(this, e, E, e, SYS.showBored)) return false;
+      if (Math.random() < 0.3 && this.exp.map.isVisible?.(e.tx, e.ty)) sayLater(this, e, 0.1, pick(SYS.showCall));
+      return true;
+    }
     if (!flag(this, 'ai') || this.bound) return false;
     const hero = this.exp.hero;
     const dx = hero.tx - e.tx;

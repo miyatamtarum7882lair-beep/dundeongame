@@ -43,7 +43,8 @@ export const soloMethods = {
       sudden = true;
       farCaption = '触れられてもいないのに、遠くから……';
     }
-    const lines = sudden ? cdLinesFor(lead.speciesId, farCaption ? 'burst' : kind) : soloSceneFor(lead.speciesId, attr);
+    const own = this.girlHook?.('soloLines', lead, { skillId, kind }) ?? null;   // 女の子のしくみ（お尻シーフのハメハメ：回ごとの台詞）
+    const lines = own ?? (sudden ? cdLinesFor(lead.speciesId, farCaption ? 'burst' : kind) : soloSceneFor(lead.speciesId, attr));
     const partner = sudden ? null : units[1] ?? null;
     if (sudden) units = [lead];
     this.solo = { units, skillId, kind, attr, phase: 'scene', auto: !this.handlers.get('soloScene')?.size };
@@ -55,7 +56,7 @@ export const soloMethods = {
       units, kind, attr,
       attrs: units.map((u, i) => (i === 0 ? attr : this.attrOf(u.speciesId))),   // 連携技の相方は、その子自身の部位
       skillName: skillName ?? (skillId ? this.skillLabel(skillId, lead) : ''),
-      lines: { ...lines, drain: drainLinesFor(lead.speciesId), after: partner ? soloSceneFor(partner.speciesId, this.attrOf(partner.speciesId)).after : lines.after },
+      lines: { ...lines, drain: lines.drain ?? drainLinesFor(lead.speciesId), after: partner ? soloSceneFor(partner.speciesId, this.attrOf(partner.speciesId)).after : lines.after },
       partnerLines: partner ? soloSceneFor(partner.speciesId, this.attrOf(partner.speciesId)) : null,
       caption: farCaption,
       theme: this.theme(lead)

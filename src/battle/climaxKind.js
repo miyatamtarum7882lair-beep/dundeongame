@@ -101,7 +101,11 @@ export const climaxKindMethods = {
     for (const u of units) {
       if (seen.has(u.speciesId)) continue;
       seen.add(u.speciesId);
-      this.treeGain(u, climaxPoints(u.speciesId, ck.kind, ck.deep, this.B), u);
+      const W = this.B.web ?? {};
+      const pts = climaxPoints(u.speciesId, ck.kind, ck.deep, this.B);
+      for (const k of Object.keys(pts)) pts[k] *= W.climaxMul ?? 1;   // 絶頂：ウェブが大きく進む
+      for (const [k, n] of Object.entries(W.climaxBonus ?? {})) pts[k] = (pts[k] ?? 0) + n;
+      this.treeGain(u, pts, u);
     }
     const p = this.p;
     p.stats.climaxByAttr ??= {};   // どの部位の子に果てたか（メイドさんが、弱点を読む）

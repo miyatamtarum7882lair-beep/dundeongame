@@ -131,8 +131,12 @@ function startEvent(c, e) {
   return true;
 }
 
+/** ハメハメの最中の子（3 回の絶頂が終わるまで） */
+const hamer = (c) => c.exp.units.find((u) => u.kind === 'enemy' && u.speciesId === ID && u.hp > 0 && u.hthHaming);
+
 /** イベントのあと：彼女は消える */
 function vanish(c, e, sec) {
+  e.hthHaming = false;
   c.later(sec, () => {
     if (!c.exp.units.includes(e)) return;
     const b = c.body(e);
@@ -181,6 +185,8 @@ export const hthKit = {
         continue;
       }
       ev.wait = 0;
+      // 余韻は、はさまない（余韻の守りで、次の絶頂が止まらないように）。ハメハメは、まだ終わらない
+      this.climax.afterglowLeft = 0;
       // 離れていたら、すぐ隣へ（逃がさない）
       const hero = this.exp.hero;
       if (cheb(e, hero) > 1) {
@@ -191,6 +197,7 @@ export const hthKit = {
       const hb = this.body(hero);
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: `${n + 1} 回目……♡`, color: '#ff9933', size: 30 + 4 * n, wobble: 0.08, life: 1.6 });
       sayLater(this, e, 0.1, SYS.hameRound[Math.min(SYS.hameRound.length - 1, n - 1)]);
+      this.emit('log', 'girlNote', { text: `お尻シーフは、まだお尻を離さない……（${n + 1} 回目）` });
       this.useSkill(e, 'hthHame', { choiceResolved: true, choiceAnswer: 'timeout' });
     }
   },
@@ -213,6 +220,7 @@ export const hthKit = {
       this.treeGain(e, E.treePoints, e);
       this.charmGlimpse(e, 'hip', 'glimpse', { key: ID, gap: 0, force: true, scale: 1.3 + 0.15 * n, sec: 2.0 + 0.3 * n });
       this.emit('log', 'girlNote', { text: `おしりでハメハメ（${n} 回目）……「お尻にハメられ癖」がこびりつく。お尻シーフのウェブが進む` });
+      sayLater(this, e, 0.05, SYS.hameFinish[Math.min(SYS.hameFinish.length - 1, n - 1)]);
       e.hthEvent = { phase: n >= E.rounds ? 'hameEnd' : 'hame', wait: 0 };   // 果てて、演出が終わったら次（realtime）
       return;
     }
@@ -241,6 +249,7 @@ export const hthKit = {
     if (!flags.resisted) {
       if (!e.hthSwapped) { swapWithHero(this, e); e.hthSwapped = true; }   // 選択肢が出せなかった（黙っていたのと同じ）
       e.hthRound = (e.hthRound ?? 0) + 1;
+      e.hthHaming = true;   // 吸う量・上限が大きい・最後のドレインは 3 回目だけ（expBoost・holdFinalDrain）
       this.hs.mp = Math.min(this.hs.mp, this.mpFloor() + 1);   // 毎回、果てるところまで搾る（3 回つづけて果てる）
       return true;
     }
@@ -250,6 +259,26 @@ export const hthKit = {
     return false;
   },
 
+
+  /** ハメハメのあいだ：経験値を吸う量と、1 回の上限が大きい（拍も、絶頂の吸い上げも） */
+  expBoost() {
+    if (!hamer(this)) return null;
+    const E = cfg(this).event;
+    return { mul: E.drainMul, capMul: E.capMul, beatMul: E.beatMul };
+  },
+
+  /** 最後のドレインは、3 回目の絶頂だけ（1・2 回目は、そのまま次のハメハメへ） */
+  holdFinalDrain() {
+    const e = hamer(this);
+    return Boolean(e) && (e.hthRound ?? 1) < cfg(this).event.rounds;
+  },
+
+  /** その子のシーンの台詞：ハメハメの回ごと（「ごちそうさま」は、最後だけ） */
+  soloLines(e) {
+    if (!e.hthHaming) return null;
+    const n = Math.max(1, Math.min(SYS.hameScene.length, e.hthRound ?? 1));
+    return { ...SYS.hameScene[n - 1], drain: SYS.hameDrain };
+  },
 
   /** 「許して～♡」を断らなかった（受け入れた・黙っていた）：場所を入れ替えて、奥へ押しこむ */
   choice(e, skillId, answer) {
@@ -264,6 +293,7 @@ export const hthKit = {
   },
 
   killed(e) {
+    e.hthHaming = false;
     this.speak(e, SYS.killed);
   },
 

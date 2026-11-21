@@ -62,7 +62,8 @@ export function drawMinimap(g, exp, B) {
   const hero = exp.hero;
   for (const u of exp.units) {
     if (u.kind !== 'enemy' || u.hiding || u.cloaked) continue;   // 隠れんぼのエリート・透明化しているシーフちゃんは映らない
-    const chase = u.hthEvent?.phase === 'flee' || u.hthEvent?.phase === 'wait';   // お尻シーフ「お尻を追いかけて」：いつでも映る
+    const chase = u.hthEvent?.phase === 'flee' || u.hthEvent?.phase === 'wait' || Boolean(u.eventMark);   // お尻シーフ「お尻を追いかけて」・イベント中の子：いつでも映る
+    const mark = u.eventMark?.color ?? '#ff9933';
     if (!chase && !map.isVisible(u.tx, u.ty) && !(hero && Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty)) <= sense)) continue;
     const cx = x0 + u.tx * s + s / 2;
     const cy = y0 + u.ty * s + s / 2;
@@ -79,15 +80,15 @@ export function drawMinimap(g, exp, B) {
     g.fillText('♥', cx, cy);
     if (chase) {
       // 追いかけっこの子：橙の大きな輪（見えていなくても、はっきり）
-      g.shadowColor = '#ff9933';
+      g.shadowColor = mark;
       g.shadowBlur = 8 + 6 * beat;
       g.globalAlpha = 1;
-      g.strokeStyle = '#ff9933';
+      g.strokeStyle = mark;
       g.lineWidth = 2;
       g.beginPath();
       g.arc(cx, cy, s + 5 + 2.5 * beat, 0, Math.PI * 2);
       g.stroke();
-      g.fillStyle = '#ff9933';
+      g.fillStyle = mark;
       g.font = `bold ${s + 7}px sans-serif`;
       g.fillText('♥', cx, cy);
     }

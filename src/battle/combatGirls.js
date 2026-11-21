@@ -114,6 +114,21 @@ export const girlMethods = {
     return this.girlHook('drainMul', e, skillId, flags) ?? 1;
   },
 
+  /** 経験値を吸う量・上限の倍率（いまの階の子の expBoost。お尻シーフのハメハメ）：{ mul, capMul } か null */
+  expDrainBoost() {
+    let out = null;
+    for (const kit of this.girlKitsHere()) {
+      const b = kit.expBoost?.call(this);
+      if (b) out = { mul: (out?.mul ?? 1) * (b.mul ?? 1), capMul: (out?.capMul ?? 1) * (b.capMul ?? 1), beatMul: (out?.beatMul ?? 1) * (b.beatMul ?? 1) };
+    }
+    return out;
+  },
+
+  /** 最後のドレインを、まだしない（つづけて果てさせる途中。お尻シーフのハメハメの 1・2 回目） */
+  holdFinalDrain() {
+    return this.girlKitsHere().some((kit) => kit.holdFinalDrain?.call(this));
+  },
+
   girlAct(e) {
     return Boolean(this.girlHook('act', e));
   },

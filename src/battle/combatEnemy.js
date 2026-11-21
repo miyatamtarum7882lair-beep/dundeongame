@@ -587,7 +587,9 @@ export const enemyMethods = {
   // 技名。進化済みの技は「・改」が付く
   skillLabel(skillId, unit = null) {
     const name = DEFEAT_SKILLS[skillId]?.name ?? SKILL_STAGES[skillId]?.name ?? skillId;
-    return unit && isEvolved(this.p, unit.speciesId, skillId) ? `${name}・改` : name;
+    const tag = unit ? this.girlHook?.('skillTag', unit, skillId) : null;   // 女の子のしくみ（見習いサキュバスの実習済み）
+    const base = tag ? `${name}・${tag}` : name;
+    return unit && isEvolved(this.p, unit.speciesId, skillId) ? `${base}・改` : base;
   },
 
   shouldBanner(def, rawStage) {
@@ -788,9 +790,10 @@ export const enemyMethods = {
       const popDelay = pl.strike ? B.charmStrike.beatLag : 0.26;   // チャームポイントで直接：押し付けた瞬間に
       if (mpLoss > 0) this.fx({ type: 'damage', delay: popDelay, x: hb.x, y: headY - 26, text: `MP -${mpLoss}`, style: 'mp' });
       if (expLost > 0) {
+        const bigPop = Boolean(this.expDrainBoost?.());   // 吸う量が大きいしくみ（お尻シーフのハメハメ）：大きな文字
         this.fx({
           type: 'damage', delay: popDelay, x: hb.x, y: headY - (mpLoss > 0 ? 44 : 26),
-          text: `EXP -${expLost}`, style: 'exp'
+          text: `EXP -${expLost}`, style: 'exp', ...(bigPop ? { big: true } : {})
         });
       }
     }
@@ -1362,6 +1365,7 @@ export const enemyMethods = {
     if (ctx?.lure) {
       mpMul *= ctx.lure === 'finisher' ? B.lure.finisherMul : B.lure.backMul * (this.floorCfg().backPowerMul ?? 1);   // 自分から食らいに行った・背中を向けた（後ろを向いて♡の回廊は、さらに）
       flags.lured = true;
+      this.webDeed?.(e, 'lured');   // 自分から食らいに行った：ウェブが進む
     }
     // 治療と吸精（看護師）：吸う前に、MP を回復させる（選択肢の技は、受け入れたときだけ）
     if (def.mpHeal && !blocked && (!def.acceptStatus || flags.accepted)) {
@@ -1373,7 +1377,8 @@ export const enemyMethods = {
     if (ctx?.finisher) stage = finisherStage(stage, ctx.finisher);   // 必殺技：その子ならではの攻撃回数と間隔
     if (strike) stage = this.strikeStage(stage, strike, attr, def.se);   // チャームポイントで直接：演出がそのまま攻撃（拍 = 攻撃回数）
     // 焦らし：予告で「焦らし」（受けても果てない）と出た技は、実際にも果てさせない（MP をとどめの線より上に残す）
-    const edge = def.category !== 'bind' && !this.bound && (this.isEdgeSkill(e, skillId) || Boolean(this.sigEdgeHolding?.(e)));
+    const forcedEdge = this.girlHook?.('edgeMode', e, skillId);   // 女の子のしくみ（イベントの 1・2 回目は焦らし、最後で果てる）
+    const edge = def.category !== 'bind' && !this.bound && (forcedEdge ?? (!def.noEdge && (this.isEdgeSkill(e, skillId) || Boolean(this.sigEdgeHolding?.(e)))));   // noEdge：焦らさない技（お尻シーフのハメハメ）
     // 焦らしの技のあいだは、その子のほかの吸い上げ（仕掛け・宣言・じゃれつきなど）でも果てさせない（このターンだけ）
     this.edgeHold = edge ? { owner: e.id, turn: this.exp.turnCount } : (this.edgeHold?.owner === e.id ? null : this.edgeHold);
     this.director.start({

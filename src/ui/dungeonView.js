@@ -654,6 +654,7 @@ export class DungeonView {
         if (!map.visible[i]) this.dim(g, x, y, dimKind);
       }
     }
+    drawEventZones(g, exp, T, time);   // 女の子のイベントの床（セクシーバニーの舞台・あしうら小悪魔のお店）
 
     // 2. キャラを、足元の行ごとに分ける
     const rows = new Map();
@@ -741,16 +742,53 @@ export class DungeonView {
   }
 }
 
-/** 追いかけっこの子（お尻シーフ「お尻を追いかけて」）：見えていなくても居場所に印。画面の外なら、ふちに矢印 */
+/** 追いかけっこの子（お尻シーフ「お尻を追いかけて」）・イベント中の子（eventMark）：見えていなくても居場所に印。画面の外なら、ふちに矢印 */
 export function chaseUnits(exp) {
-  return (exp.units ?? []).filter((u) => u.kind === 'enemy' && u.hp > 0 && (u.hthEvent?.phase === 'flee' || u.hthEvent?.phase === 'wait'));
+  return (exp.units ?? []).filter((u) => u.kind === 'enemy' && u.hp > 0 && (u.hthEvent?.phase === 'flee' || u.hthEvent?.phase === 'wait' || u.eventMark));
+}
+
+/** イベントの床（u.eventZone = { tiles, color }）：脈打つ光のマスと、ふちのハート */
+function drawEventZones(g, exp, T, time) {
+  for (const u of exp.units ?? []) {
+    const z = u.eventZone;
+    if (!z?.tiles?.length || u.hp <= 0) continue;
+    const beat = 0.5 + 0.5 * Math.sin(time * 3 + u.id);
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    for (const t of z.tiles) {
+      if (!exp.map.explored?.[t.y * exp.map.w + t.x]) continue;
+      const x = t.x * T;
+      const y = t.y * T;
+      const gr = g.createRadialGradient(x + T / 2, y + T / 2, 2, x + T / 2, y + T / 2, T * 0.75);
+      gr.addColorStop(0, `${z.color}88`);
+      gr.addColorStop(1, `${z.color}00`);
+      g.globalAlpha = 0.45 + 0.35 * beat;
+      g.fillStyle = gr;
+      g.fillRect(x, y, T, T);
+      g.globalAlpha = 0.5 + 0.3 * beat;
+      g.strokeStyle = z.color;
+      g.lineWidth = 2;
+      g.strokeRect(x + 3, y + 3, T - 6, T - 6);
+    }
+    g.globalAlpha = 0.8;
+    g.fillStyle = z.color;
+    g.font = 'bold 16px sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const n = z.tiles.length;
+    for (let i = 0; i < n; i += 3) {
+      const t = z.tiles[(i + Math.floor(time * 2)) % n];
+      g.fillText('♥', t.x * T + T / 2, t.y * T + T / 2 - 4 * beat);
+    }
+    g.restore();
+  }
 }
 
 function drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time) {
   const list = chaseUnits(exp);
   if (!list.length) return;
-  const color = '#ff9933';
   for (const u of list) {
+    const color = u.eventMark?.color ?? '#ff9933';
     const sx = u.tx * T + T / 2 - camX;
     const sy = u.ty * T + T / 2 - camY;
     const beat = 0.5 + 0.5 * Math.sin(time * 5);
@@ -778,7 +816,7 @@ function drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time) {
       g.fillStyle = color;
       g.font = 'bold 14px sans-serif';
       g.textAlign = 'center';
-      g.fillText(u.hthEvent.phase === 'wait' ? 'ここで待ってる♡' : 'お尻シーフ', sx, sy - 30);
+      g.fillText(u.eventMark?.text ?? (u.hthEvent?.phase === 'wait' ? 'ここで待ってる♡' : 'お尻シーフ'), sx, sy - 30);
     } else {
       // 画面の外：ふちに矢印
       const cx = lw / 2;
@@ -801,7 +839,7 @@ function drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time) {
       g.rotate(-ang);
       g.font = 'bold 13px sans-serif';
       g.textAlign = 'center';
-      g.fillText('お尻シーフ', -Math.cos(ang) * 30, -Math.sin(ang) * 22);
+      g.fillText(u.eventMark?.name ?? 'お尻シーフ', -Math.cos(ang) * 30, -Math.sin(ang) * 22);
     }
     g.restore();
   }

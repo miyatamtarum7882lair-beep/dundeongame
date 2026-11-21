@@ -172,6 +172,7 @@ for (const id of STAGE2) {
   assert.equal(trn.mimicSeen?.skillId, 'nekoLick', '大技は、まねない');
   let used = null;
   t.c.useSkill = (e, id) => { used = id; };
+  trn.gevRoll = 1;   // イベント「実習のお願い」は起こさない（ここでは見よう見まね）
   withRandom(0, () => kit('traineeSuccubus').act.call(t.c, trn));
   assert.equal(used, 'nekoLick', '見よう見まね');
   assert.ok(Math.abs(kit('traineeSuccubus').drainMul.call(t.c, trn, 'nekoLick') - B.girls.traineeSuccubus.conf.boldMul * B.girls.traineeSuccubus.mimic.mul) < 1e-9, 'まねた技は、弱め');

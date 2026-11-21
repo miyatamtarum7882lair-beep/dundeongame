@@ -45,6 +45,11 @@ export const STAGE2_SKILL_DEFS = {
   soleTickle: { ...V, attr: 'foot', fx: 'stomp', se: 'heelStep', motion: 'attack_down' },
   soleUltMassage: ult('foot', 'footPress'),
   soleUltCenter: ult('foot', 'footPress'),
+  // イベント「お花畑のあしうら按摩屋さん」：誘い（選択肢だけ）と、3 つのコース
+  soleSalon: { ...ask('foot'), eventOnly: true },
+  soleCourse1: { ...big('foot', 'heelStep'), eventOnly: true },
+  soleCourse2: { ...big('foot', 'footPress'), eventOnly: true },
+  soleCourse3: { ...big('foot', 'footPress'), eventOnly: true, noEdge: true },
 
   // セクシーバニー（胸。ユニーク）：直線のビーム。近いほど痛い
   bunnyBow: { category: 'attack', attr: 'bust', fx: 'embrace', se: 'bustRub' },
@@ -58,6 +63,11 @@ export const STAGE2_SKILL_DEFS = {
   bunnyWide: { ...pose('bust', 'skill_signature'), windupSe: 'warning',
     setup: { kind: 'strike', pattern: 'area', area: { shape: 'cone', len: 5 }, delay: 1, mpRate: P(0.08), attr: 'bust', label: '拡散セクシービーム' } },
   bunnyUltFull: ult('bust', 'pafuDrain'),
+  // イベント「ショータイム」：ご案内（選択肢だけ）と、3 つの幕
+  bunnyShow: { ...ask('bust'), eventOnly: true },
+  bunnyAct1: { ...big('bust', 'pafuDrain'), eventOnly: true },
+  bunnyAct2: { ...big('bust', 'pafuDrain'), eventOnly: true },
+  bunnyAct3: { ...big('bust', 'pafuDrain'), eventOnly: true, noEdge: true },
   bunnyUltCenter: ult('bust', 'pafuDrain'),
 
   // 見習いサキュバス（手・胸）：自信で大胆に。近くの子の技をまねる
@@ -70,6 +80,8 @@ export const STAGE2_SKILL_DEFS = {
   trnSig: sig('hand', 'お勉強の成果'),
   trnBold: { ...V, attr: 'bust', fx: 'embrace', se: 'bustRub', motion: 'attack_down' },
   trnUltGrad: ult('bust', 'pafuDrain'),
+  // イベント「実習のお願い」：お願い（選択肢だけ）。練習は、彼女がもともと持っている技で
+  trnLesson: { ...ask('hand'), eventOnly: true },
   trnUltCenter: ult('hand'),
 
   // おっぱいお姉さん（胸）：眠らせる・甘えさせる
@@ -110,7 +122,7 @@ export const STAGE2_SKILL_DEFS = {
   hthUltPress: ult('hip', 'hipStroke'),
   hthUltCenter: ult('hip', 'hipStroke'),
   // イベント限定技（お尻シーフのイベント「お尻を追いかけて」）：誘い「許して～♡」を断らない・黙っていると、入れ替えて、お尻で搾り取る
-  hthHame: { ...big('hip', 'hipStroke'), resist: 'dodge', eventOnly: true },
+  hthHame: { ...big('hip', 'hipStroke'), resist: 'dodge', eventOnly: true, noEdge: true, densityBurst: { flat: 400, pct: 0.3 } },   // 濃さ：1 回ごとに +400 と、いまの濃さの 30%（MP に関係なく。拍に分けて）
 
   // にぎにぎアイドル（手）：手をつないで離さない・顔を観察
   idolShake: { category: 'attack', attr: 'hand', fx: 'hit', se: 'pamperPat' },
@@ -165,12 +177,14 @@ const RAW_NUMS = {
   soleTap: atk(), soleClamp: bind(), soleTrip: { mpRate: 0.03, range: 1, evade: 0.25 }, soleShow: ranged(0.05, 3, 14),
   soleNyukko: bigN(0.46), soleAsk: askN(), soleSig: { range: 4 }, soleTickle: { mpRate: 0.08, range: 1 },
   soleUltMassage: ultN(0.36), soleUltCenter: center(),
+  soleSalon: askN(), soleCourse1: { mpRate: 0.2, expRate: 0.06, range: 1 }, soleCourse2: { mpRate: 0.3, expRate: 0.08, range: 1 }, soleCourse3: { mpRate: 0.6, expRate: 0.14, range: 1 },
 
   bunnyBow: atk(0.045), bunnyEscort: bind(0.11), bunnyBeam: { range: 7 }, bunnyPull: { range: 3 },
   bunnyZero: bigN(0.48), bunnyAsk: askN(), bunnySig: { range: 4 }, bunnyWide: { range: 5 }, bunnyUltFull: ultN(0.36), bunnyUltCenter: center(),
+  bunnyShow: { ...askN(), range: 8 }, bunnyAct1: { mpRate: 0.22, expRate: 0.06, range: 8 }, bunnyAct2: { mpRate: 0.32, expRate: 0.08, range: 8 }, bunnyAct3: { mpRate: 0.6, expRate: 0.14, range: 8 },
 
   trnTouch: atk(), trnHold: bind(), trnStudy: ranged(0.03, 3, 6), trnShow: ranged(0.05, 3, 14),
-  trnFirst: bigN(0.46), trnAsk: askN(), trnSig: { range: 4 }, trnBold: { mpRate: 0.08, range: 1 }, trnUltGrad: ultN(), trnUltCenter: center(),
+  trnFirst: bigN(0.46), trnAsk: askN(), trnLesson: askN(), trnSig: { range: 4 }, trnBold: { mpRate: 0.08, range: 1 }, trnUltGrad: ultN(), trnUltCenter: center(),
 
   boPat: atk(), boPillow: bind(0.09), boLullaby: ranged(0.03, 3, 8), boHug: { range: 3 },
   boPafu: bigN(0.46), boAsk: askN(), boSig: { range: 4 }, boDeep: ranged(0.03, 3, 8), boUltCradle: ultN(), boUltCenter: center(),
@@ -179,7 +193,7 @@ const RAW_NUMS = {
   hoPunish: bigN(0.5), hoAsk: askN(), hoSig: { range: 4 }, hoTease: ranged(0.07, 3, 18), hoUltCrush: ultN(0.36), hoUltCenter: center(),
 
   hthPush: atk(), hthBlock: bind(), hthLure: ranged(0.05, 4, 14), hthSwap: { mpRate: 0.03, range: 1 },
-  hthWall: bigN(0.46), hthAsk: askN(), hthSig: { range: 4 }, hthTrap: { range: 3 }, hthUltPress: ultN(), hthUltCenter: center(), hthHame: { mpRate: 0.6, expRate: 0.08, range: 1 },
+  hthWall: bigN(0.46), hthAsk: askN(), hthSig: { range: 4 }, hthTrap: { range: 3 }, hthUltPress: ultN(), hthUltCenter: center(), hthHame: { mpRate: 0.6, expRate: 0.3, range: 1 },
 
   idolShake: atk(), idolNigi: bind(), idolHold: { mpRate: 0.03, range: 1, evade: 0.2 }, idolWhisper: { mpRate: 0.05, range: 1 },
   idolFansa: bigN(0.46), idolAsk: askN(), idolSig: { range: 4 }, idolWink: ranged(0.05, 3, 14), idolUltLive: ultN(), idolUltCenter: center(),
@@ -207,18 +221,34 @@ export const STAGE2_GIRL_CFG = {
   soleImp: {
     // ほぐれ（主人公につく。0〜100）：足の技で上がる。花畑の上で ×flowerMul。高いほど、にゅっこにゅっこの拍が増える
     loose: { max: 100, hit: 6, show: 10, trip: 8, hitDown: 6, flowerMul: 1.5, beatsPer: 20, drainMax: 0.35 },
-    nyukko: { pinnedWithin: 1 }    // 転んでから、このターン数のうちだけ（転んでいる＝pinned でも）
+    nyukko: { pinnedWithin: 1 },    // 転んでから、このターン数のうちだけ（転んでいる＝pinned でも）
+    // イベント「お花畑のあしうら按摩屋さん」（docs/stage2/design.md 14 章。1 階に 1 回）：見つかると、近くの花畑（shopDist 歩以内）にお店を開く。
+    //   お店のマス（光る床）に入るか、隣に来ると「寝ころんで？」。断らない・黙っていると、3 つのコース（1・2 は焦らし、3 で果てる）。
+    //   コースごとにほぐれ +looseGain（最後は最大）。終わると「足に弱い」+weakPct%・ウェブ treePoints。断ると、閉店（ふつうに戻る）
+    //   boredTurns：お店から boredDist マスより遠いまま、このターン数がたつと閉店
+    event: { chance: 0.6, seeDist: 8, shopDist: 14, zoneR: 1, rounds: 3, roundBeats: [10, 14, 20], roundGap: [0.24, 0.19, 0.14], chainDelay: 0.9,
+      looseGain: [30, 30, 100], weakPct: 4, treePoints: { charm: 4, cruel: 3, tease: 6 }, boredTurns: 12, boredDist: 12 }
   },
   sexyBunny: {
     // ビームの距離の倍率：隣 zeroMul・near マス以内 nearMul・それより遠いと ×1（技の mpRate は遠いときの値）
     beam: { zeroMul: 3, nearMul: 1.6, near: 3, zeroWeak: 1 },
-    zeroAdjacentOnly: true
+    zeroAdjacentOnly: true,
+    // イベント「ショータイム」（1 階に 1 回）：見つかると、その場に舞台と客席（zoneR マス四方の光る床）を出す。客席に入ると「お席へどうぞ」。
+    //   断らない・黙っていると、席に着かされて（動けない）3 つの幕（1・2 は焦らし、フィナーレのゼロ距離で果てる）。
+    //   終わると「胸に弱い」+weakPct%・ウェブ treePoints。断ると、ご退場（ふつうに戻る）。boredTurns：客席から遠いまま、このターン数で終演
+    event: { chance: 0.6, seeDist: 8, zoneR: 2, rounds: 3, roundBeats: [8, 12, 16], roundGap: [0.3, 0.24, 0.18], chainDelay: 1.0,
+      weakPct: 4, treePoints: { charm: 6, cruel: 4, tease: 3 }, boredTurns: 10, boredDist: 10 }
   },
   traineeSuccubus: {
     // 自信（彼女につく。この冒険のあいだ）：吸う・果てさせると上がる。shyAt 未満は控えめ、boldAt から大胆
     conf: { max: 100, hit: 4, bind: 2, climax: 25, accept: 30, hitDown: 3, shyAt: 40, boldAt: 80, shyMul: 0.8, boldMul: 1.3, fastMul: 1.5 },
     // 見よう見まね：dist マス以内でほかの子の技が当たると覚える。withinTurns ターンのうちに、chance でまねる（mul 倍。サキュバス系統の技は lineageMul）
-    mimic: { dist: 5, withinTurns: 6, chance: 0.35, mul: 0.6, lineageMul: 1 }
+    mimic: { dist: 5, withinTurns: 6, chance: 0.35, mul: 0.6, lineageMul: 1 },
+    // イベント「実習のお願い」（1 階に 1 回）：見つかると、隣まで来て「練習させてください」。断らない・黙っていると、
+    //   もともと持っている技（practice のうち、いちばん練習していないもの）で 3 回練習（1・2 は焦らし、3 回目で果てる）。
+    //   終わると、その技が永続で強くなる（吸う量 +masteryMul × 練習を終えた回数。上限 masteryMax 回）。自信 +confGain・ウェブ treePoints
+    event: { chance: 0.6, seeDist: 7, rounds: 3, roundBeats: [6, 10, 14], roundGap: [0.36, 0.28, 0.2], chainDelay: 0.9,
+      practice: ['trnFirst', 'trnShow', 'trnStudy'], masteryMul: 0.8, masteryMax: 3, confGain: 40, treePoints: { charm: 4, cruel: 4, tease: 4 }, boredTurns: 8, boredDist: 10 }
   },
   bustOnee: {
     // 甘え（主人公につく。0〜100）：甘えが高いと、叩こうとしても抱きついてしまう（hugAt から hugChance）
@@ -240,7 +270,11 @@ export const STAGE2_GIRL_CFG = {
     //   boredTurns：追いかけてこない（boredDist マスより遠い）まま、このターン数がたつと、飽きてイベントをやめる（その階は、もう起きない。ふつうに戻る）
     //   逃げる速さ：1 ターン fleeSteps 歩、fastEvery ターンごとに 1 歩多く（主人公より少し速いくらい。居場所は、ミニマップと画面のふちの矢印で分かる）
     //   おしりでハメハメは rounds 回つづけて果てさせる（1 回ごとに weakPct%・treePoints 点。拍は roundBeats・間は roundGap。果てたあと chainDelay 秒で次）
-    event: { chance: 0.7, seeDist: 8, fleeSteps: 1, fastEvery: 2, weakPct: 2, treePoints: { charm: 3, cruel: 3, tease: 3 }, vanishSec: 1.4, boredTurns: 6, boredDist: 10,
+    //     流れ：ハメハメ（吸う）→ 絶頂 → ハメハメ → 絶頂 → ハメハメ → 絶頂 → 最後のドレイン（最後のドレインと「ごちそうさま」は、3 回目だけ）
+    //     あいだの余韻は無し（余韻の守りで、次の絶頂が止まらないように）
+    //     drainMul・capMul：ハメハメのあいだ（拍も、絶頂の吸い上げも）、経験値を吸う量と、1 回で吸える上限の倍率（大きなポップアップ）
+    //     beatMul：ハメハメの拍 1 回の吸う量の、さらに倍率（絶頂の外の拍でも、絶頂の吸い上げに近い量）
+    event: { drainMul: 4, capMul: 6, beatMul: 120, chance: 0.7, seeDist: 8, fleeSteps: 1, fastEvery: 2, weakPct: 2, treePoints: { charm: 3, cruel: 3, tease: 3 }, vanishSec: 1.4, boredTurns: 6, boredDist: 10,
       rounds: 3, roundBeats: [8, 11, 15], roundGap: [0.34, 0.27, 0.2], chainDelay: 0.9 }
   },
   nigiIdol: {

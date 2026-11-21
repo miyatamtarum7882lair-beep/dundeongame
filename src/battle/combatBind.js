@@ -355,6 +355,12 @@ export const bindMethods = {
       bound.surrenderRate = Math.min(1, bound.surrenderRate + this.B.bound.surrenderPerIdleSec);
       this.refreshBoundRequirement();
     }
+    // もがかない（自分から溺れている）：拘束している子のウェブが、毎秒進む。数秒ごとに、その子の上に見せる
+    if (bound.idleSec >= (this.B.web?.bindIdleAfter ?? Infinity) || bound.selfLocked) {
+      const show = bound.idleSec % 3 === 0;   // 3 秒ぶんを、まとめて入れて見せる
+      const seen = new Set();
+      for (const b of bound.binders) if (show && !seen.has(b.unit.speciesId)) { seen.add(b.unit.speciesId); this.webDeed?.(b.unit, 'bindIdle', { mul: 3 }); }
+    }
     for (const b of [...bound.binders]) if (this.bound === bound) this.girlHook('bindSecond', b.unit, b, bound);   // 女の子ごとのしくみ
   },
 

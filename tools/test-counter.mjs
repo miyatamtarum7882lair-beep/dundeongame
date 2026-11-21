@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
+import { SKILL_DEFS } from '../src/data/skills.js';
 
 function setup() {
   const save = createDefaultSave();
@@ -123,7 +124,7 @@ const near = (t, sp, dx = 1, dy = 0) => {
   assert.equal(t.c.activeChoiceFor('kissDevil', 'sexyPose'), null, 'ほかの誘いは、ふつうの技として当たる');
   const e = near(t, 'kissDevil');
   assert.notEqual(t.c.intentKind(e, { category: 'special', skillId: 'sexyPose' }), 'tempt', '予告も「誘惑」ではない');
-  assert.ok(B.temptation.choiceSkills.length <= 12, '大幅に減らした');
+  assert.ok(B.temptation.choiceSkills.filter((id) => !SKILL_DEFS[id]?.eventOnly).length <= 12, '大幅に減らした（イベントの誘いは別）');
 }
 
 console.log('counter show-off: ok');

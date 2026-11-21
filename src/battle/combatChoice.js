@@ -16,7 +16,7 @@ export const choiceMethods = {
   // 見とれて、わざと当たってしまうような技（投げキッス・セクシーポーズ・視線など）
   canDeliberate(skillId) {
     const def = SKILL_DEFS[skillId];
-    return Boolean(def && def.category === 'special' && (def.resist === 'dodge' || ['skill_blowKiss', 'skill_sexyPose'].includes(def.motion)));
+    return Boolean(def && !def.eventOnly && def.category === 'special' && (def.resist === 'dodge' || ['skill_blowKiss', 'skill_sexyPose'].includes(def.motion)));
   },
 
   // 選択肢の説明：どんな技か、それぞれを選ぶと何が起こるか
@@ -259,6 +259,8 @@ export const choiceMethods = {
     if (answer === 'accept') this.fallSting(0.6);   // 自分から受け入れた：堕ちていく音
     if (answer === 'accept') this.sweetBreath();
     active.continueSkill({ answer, drainMul, deliberate });
+    // 自分から誘惑に乗った：その子のウェブが進む（黙っていたのも、断らなかったのと同じ）
+    if (answer !== 'resist') this.webDeed?.(enemy, deliberate ? 'deliberate' : answer === 'timeout' ? 'timeout' : 'accept');
     if (deliberate) this.afterDeliberate(enemy, skillId);
     else if (answer === 'accept') this.noteTempted(enemy);
     return true;

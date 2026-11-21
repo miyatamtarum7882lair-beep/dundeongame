@@ -1310,7 +1310,25 @@ export const B = deepFreeze({
     }
   },
   // スキルウェブ（docs/skill-web.md）：中央が開いたとき、同じ系統の子・同じステージの子のゾーンに入る点（ゾーンごと）
-  web: { spreadLineage: 6, spreadStage: 2 },
+  // deeds（2026-11-21）：絶頂のほかにも、ウェブが進む（battle/combatTree.js の webDeed）。自分から誘惑に乗ったときほど、多い
+  //   accept 誘いを受け入れた／deliberate わざと当たった／timeout 黙っていた（断らなかった）／lured 自分から食らいに行った
+  //   showTouch 見せつけに触れた（invited：誘いに乗って触れた）／bindIdle 拘束中、もがかない（bindIdleAfter 秒から、毎秒）
+  //   crit 女の子の攻めが、クリティカルに当たった
+  //   climaxMul：絶頂のしかたで入る点の倍率／climaxBonus：絶頂させた子に、さらに（3 本とも）
+  web: { spreadLineage: 6, spreadStage: 2,
+    deeds: {
+      accept: { charm: 4, tease: 2 },
+      deliberate: { charm: 5, cruel: 2 },
+      timeout: { charm: 2, tease: 2 },
+      lured: { charm: 3, cruel: 2 },
+      showTouch: { charm: 3 },
+      showTouchInvited: { charm: 5, tease: 2 },
+      bindIdle: { cruel: 0.6, tease: 0.6 },
+      crit: { cruel: 3, charm: 1 }
+    },
+    bindIdleAfter: 2,
+    climaxMul: 2.5,
+    climaxBonus: { charm: 2, cruel: 2, tease: 2 } },
   // 拠点の「織り直しの祭壇」（battle/webTrade.js）：雪辱ポイントの出し入れ
   //   weakStepCost：永続デバフを 7% 消す値段／eraseBase + erasePerStep × 段：敵のウェブのノードを 1 つ消す値段（後ろほど高い）
   //   sellGain：敵のウェブのノードを 1 つ開いたときにもらえる雪辱ポイント（少なめ。消す値段より必ず安い）
@@ -2166,6 +2184,9 @@ export const B = deepFreeze({
     //   子ごとの誘いの技は、作り直し（docs/rework-plan.md）で外した。新しい子の分をここに足す
     choiceSkills: [
       'hthHame',             // お尻シーフ：イベント「お尻を追いかけて」の「許して～♡」
+      'soleSalon',           // あしうら小悪魔：イベント「お花畑のあしうら按摩屋さん」の「寝ころんで？」
+      'bunnyShow',           // セクシーバニー：イベント「ショータイム」の「お席へどうぞ」
+      'trnLesson',           // 見習いサキュバス：イベント「実習のお願い」
       'thiefPeek',           // シーフちゃん：谷間のお宝ちらり見せ（近づいて見る）
       'kissAsk',             // キス小悪魔：「キスしてほしい？」（ツリー）
       'peachBeg',            // ももちゃん：負けちゃお♡のおねだり

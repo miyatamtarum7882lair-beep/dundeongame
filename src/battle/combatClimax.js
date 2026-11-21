@@ -41,15 +41,18 @@ export const climaxMethods = {
   drainHeroExp(rate, { quiet = false, pulseSec = null, focus = false } = {}) {
     const { B, hs } = this;
     const climaxing = this.climax.isClimax() || Boolean(this.bound?.squeeze);
+    const boost = this.expDrainBoost?.() ?? null;   // 女の子のしくみ（お尻シーフのハメハメ：吸う量・上限が大きい）
+    if (boost) { rate *= boost.mul ?? 1; focus = true; }
     rate *= this.conditions.mult('expTaken');   // 弱点看破などで、経験値が吸われやすくなる
     rate *= this.tuning().drainMul;              // 強さの設定：吸われる量
     // 経験値の濃さは、絶頂のときだけ。絶頂の間は、絶頂した瞬間の倍率（溜め）で吸われ、吸われるたびに濃さを使う
     if (climaxing) {
       rate *= this.climaxPool?.mul ?? this.densityExpMul();
       this.useClimaxPool();
-    }
-    this.drainBig = Boolean(focus || climaxing);   // ポップアップの、いちばん大きな文字を出してよいか
-    if (!climaxing) rate *= B.battle.expDrainOutsideMul ?? 1;   // 絶頂の外は、抑えめ
+    } else if (boost) rate *= this.densityExpMul() * (boost.beatMul ?? 1);   // ハメハメの拍：絶頂の外でも、絶頂と同じ濃さの倍率（濃さは使わない）。拍の 1 回は、絶頂の吸い上げに近い量
+    const asClimax = climaxing || Boolean(boost);      // 絶頂の外の抑え・上限も、絶頂と同じ扱い
+    this.drainBig = Boolean(focus || asClimax);   // ポップアップの、いちばん大きな文字を出してよいか
+    if (!asClimax) rate *= B.battle.expDrainOutsideMul ?? 1;   // 絶頂の外は、抑えめ
     const fall = fallLevelOf(this.p);
     rate *= 1 + (B.fall.drainPerLevel ?? 0) * fall;              // 堕ち度：深いほど、多く吸われる
     // 吸われる量は基礎値から。永続デバフ「◯◯に弱い」の分だけ大きく（レベルによる換算はしない）
@@ -60,10 +63,11 @@ export const climaxMethods = {
     const [minLv, maxLvCap] = B.battle.drainPulseLevelsRange ?? [1, Infinity];
     let maxLv = pulseSec ? Math.max(minLv, Math.min(maxLvCap, Math.round(B.battle.drainPulseMaxLevels * pulseSec / B.battle.drainPulseRefSec))) : B.battle.drainPulseMaxLevels;
     // 絶頂の最中は、たくさん吸われる（上限を大きく。拘束の絶頂も、技で果てるシーンも）。経験値ドレインが主体の技も、上限が高い
-    if (climaxing) maxLv = Math.min(B.battle.drainPulseClimaxMax ?? 60, Math.round(maxLv * (B.battle.drainPulseClimaxMul ?? 1)));
+    if (asClimax) maxLv = Math.min(B.battle.drainPulseClimaxMax ?? 60, Math.round(maxLv * (B.battle.drainPulseClimaxMul ?? 1)));
     else if (focus) maxLv = Math.round(maxLv * (B.battle.drainPulseFocusMul ?? 1));
     maxLv = Math.round(maxLv * (1 + (B.fall.capPerLevel ?? 0) * fall));   // 堕ち度：深いほど、一度に吸われる上限も大きい
     maxLv = Math.max(1, Math.round(maxLv * this.drainCapStartMul()));        // 冒険を始めたレベルに比例（低く始めたら、一度に吸われる段も少ない）
+    if (boost?.capMul) maxLv = Math.round(maxLv * boost.capMul);             // 上限も大きく（絶頂の上限を超えてよい）
     if (maxLv > 0) {
       let cap = hs.exp;
       for (let k = 1; k <= maxLv && hs.level - k >= 1; k++) cap += expNeeded(hs.level - k, B) - 1;
