@@ -770,6 +770,7 @@ export const B = deepFreeze({
     edgeKeepRate: 0.1,      // MP は最大の 1 割を残して止める（前は「とどめの線」= 3〜5 割で止まっていた）
     edgeHitMul: 2.5,        // 焦らしの技で濃くなる量の倍率（MP がいくつでも濃くなる。MP が多いときの減り方も無し）
     expPer: 0.01,           // 絶頂で吸われる経験値 ×(1 + 濃さ × expPer)（濃さ 100 で ×2）
+    finalLevelRate: 0.05,   // 最後のドレイン（2026-11-22）：冒険を始めたレベルのこの割合の段数を、まとめて搾り取る（Lv5000 で始めたら 250 段）
     decayAboveMul: 20,      // 倍率がこれを超えた分は、時間とともに減衰していく（濃さ 1900 = ×20）
     decayPerSec: 0.06,      // 超えた分の、毎秒これだけの割合が抜ける（約 11 秒で半分）
     softCapMul: 40,         // 倍率がこれを超えたところは、濃くなりにくい（濃さ 3900 = ×40）
@@ -1780,6 +1781,7 @@ export const B = deepFreeze({
           grass: { min: 1, max: 2, rMin: 1, rMax: 2 }, flowers: { min: 3, max: 5 }, deadEnds: { min: 4, max: 6, len: [3, 6] } },
         forest: { weight: 1, label: '森', desc: '細い道が入り組んでいる。行き止まりが多く、見通しが悪い',
           grass: null, flowers: { min: 1, max: 2 }, keepDeadEnds: 0.55, wideRate: 0.04, clearings: { min: 5, max: 7, rMin: 2, rMax: 3 },
+          pressureMul: 1.5,   // 長居のターン（警告・援軍・大物）と、階段が見えるまでのターンの倍率（道が入り組んで、時間がかかるので緩く）
           dungeon: { fovRadius: 6, aggroRange: 8, width: 61, height: 43, enemiesPerFloor: { min: 4, max: 6, perFloor: 0.5 }, packSize: { min: 1, max: 2 } } },
         riverside: { weight: 1, label: '川辺', desc: '野原を川が横切る。橋は数本だけ。川の向こうは見える',
           grass: null, flowers: { min: 2, max: 3 }, river: { width: [3, 4], bridges: [2, 3], wander: 0.35 } }
@@ -2087,7 +2089,7 @@ export const B = deepFreeze({
     fog: { radius: 2.2 }     // 夢の霧：見えている半径（マス）
   },
   climaxSe: { delays: [0, 0.5] },   // 絶頂の音（climaxBurst）を鳴らすタイミング（秒）。重ねて鳴らす
-  bgm: { fadeSec: 1.2, synthWhileLoading: false, layerGain: 0.9, layerBpm: 76 },   // BGM の切り替えのフェード（曲は public/assets/bgm/<explore|bound>.ogg など）。layer*：状況で重ねる音
+  bgm: { fadeSec: 1.2, synthWhileLoading: true, layerGain: 0.9, layerBpm: 76 },   // BGM の切り替えのフェード（曲は public/assets/bgm/<explore|bound>.ogg など）。layer*：状況で重ねる音
   footsteps: { enemyRange: 6, enemyIntervalSec: 0.08 },   // 敵の足音が聞こえる距離（マス）と、鳴らす最短間隔
   // レベル表示（画面座標）。吸われた分の残像と、吸い出されるハートの量
   levelHud: {

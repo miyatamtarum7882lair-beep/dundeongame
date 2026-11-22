@@ -195,7 +195,7 @@ export const HTH_TREE = {
     { name: '盗賊の手口', desc: '入れ替えたあと、まわりに罠を 1 つ仕掛ける（見えない）', effects: [flag('hth.trick'), mul('drain', 1.1)] },
     { name: 'すり替え', desc: '入れ替えのあと、体勢を崩す（よけにくく、背後から捕まりやすい）', effects: [flag('hth.swap')] },
     { name: '袋の口', desc: '行き止まりの主人公の隣にいるあいだ、まわりの子も技を狙ってくる（×1.5）', effects: [flag('hth.mouth'), mul('climaxDrain', 1.25)] },
-    { name: '追い込み漁', desc: '行動が賢くなる：狭いほう（行き止まり）へ下がって追わせ、隣に来たら入れ替えて閉じこめる', effects: [flag('hth.ai'), mul('drain', 1.15)] }
+    { name: '追い込み漁', desc: '行動が賢くなる：もっと遠くから（9 マス）・2 歩ずつ、行き止まりの奥へ下がって誘いこむ', effects: [flag('hth.ai'), mul('drain', 1.15)] }
   ],
   tease: [
     { name: '袋のねずみ', desc: '壁ぎわで吸う量 ×1.8', effects: [flag('hth.wall')] },

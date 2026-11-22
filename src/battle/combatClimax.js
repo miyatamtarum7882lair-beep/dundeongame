@@ -38,7 +38,22 @@ export const climaxMethods = {
     return Math.min(D.maxMul, Math.max(D.minMul, start / D.refLevel));
   },
 
-  drainHeroExp(rate, { quiet = false, pulseSec = null, focus = false } = {}) {
+  /** 冒険を始めたレベル */
+  heroStartLv() {
+    return this.hs.startLevel ?? heroStartLevel(this.p, this.B);
+  },
+
+  /** いまのレベルから n 段ぶん下がるのに要る経験値 */
+  expForLevels(n) {
+    const hs = this.hs;
+    // 経験値を使い切って 1 段下がる（+1）。そこから 1 段ごとに、その段の必要量
+    let amount = hs.exp + 1;
+    for (let k = 1; k < n && hs.level - k >= 1; k++) amount += expNeeded(hs.level - k, this.B);
+    return Math.max(1, Math.round(amount));
+  },
+
+  //   exact：決まった量（倍率・上限を掛けない。最後のドレインのレベル指定）
+  drainHeroExp(rate, { quiet = false, pulseSec = null, focus = false, exact = null } = {}) {
     const { B, hs } = this;
     const climaxing = this.climax.isClimax() || Boolean(this.bound?.squeeze);
     const boost = this.expDrainBoost?.() ?? null;   // 女の子のしくみ（お尻シーフのハメハメ：吸う量・上限が大きい）
@@ -68,7 +83,8 @@ export const climaxMethods = {
     maxLv = Math.round(maxLv * (1 + (B.fall.capPerLevel ?? 0) * fall));   // 堕ち度：深いほど、一度に吸われる上限も大きい
     maxLv = Math.max(1, Math.round(maxLv * this.drainCapStartMul()));        // 冒険を始めたレベルに比例（低く始めたら、一度に吸われる段も少ない）
     if (boost?.capMul) maxLv = Math.round(maxLv * boost.capMul);             // 上限も大きく（絶頂の上限を超えてよい）
-    if (maxLv > 0) {
+    if (exact != null) amount = Math.max(1, Math.round(exact));
+    else if (maxLv > 0) {
       let cap = hs.exp;
       for (let k = 1; k <= maxLv && hs.level - k >= 1; k++) cap += expNeeded(hs.level - k, B) - 1;
       amount = Math.min(amount, Math.max(1, cap));

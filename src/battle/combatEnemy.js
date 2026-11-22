@@ -10,7 +10,7 @@ import { SKILL_DEFS } from '../data/skills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { applyLearning, pickWeighted, getMarkScore, markTier, getRememberedSkill, recordSkillSeen } from './learning.js';
 import { getSoftness, softnessEffects } from './softness.js';
-import { rollRate } from './damage.js';
+import { rollRate, expNeeded as expNeededAt } from './damage.js';
 import { normalizeStage, cuesFor } from './skillStage.js';
 import { STAGE_FX } from './stageFx.js';
 import { SKILL_STAGES } from '../data/skillStages.js';
@@ -757,7 +757,7 @@ export const enemyMethods = {
     mpLoss = Math.min(this.mpRoom(), mpLoss);   // 余韻の倍率は drainScale で入っている   // 拘束されていなければ、MP は 1 で止まる
     // 経験値の濃さ：MP が少ないときに受けると、濃くなる（キス・ぱふぱふ・投げキッス・遠くからの技ほど）
     const finisher = pl.ctx?.lure === 'finisher' || !!def?.ultimate || !!def?.advancedFrom;   // 必殺技：多めに濃くする
-    const dg = this.densityOnHit(skillId, def, count, hs.mp, e, { finisher, edge: Boolean(pl.edge) }) + this.densityBurstOnHit(def, count);
+    const dg = this.densityOnHit(skillId, def, count, hs.mp, e, { finisher, edge: Boolean(pl.edge) }) + this.densityBurstOnHit(def?.densityBurst ? def : { densityBurst: this.girlHook?.('densityBurst', e, skillId) }, count);   // 女の子のイベントの責め：一気に濃くなる
     if (dg > 0) pl.densityGain = (pl.densityGain ?? 0) + dg;
     let expLost = 0;
     let expUnits = 0;
@@ -798,6 +798,12 @@ export const enemyMethods = {
       }
     }
     this.runCues(perf, 'hit', index, { hpLoss, mpLoss, expLost });
+    // 経験値が漏れ出る音（くちゅくちゅ、ぴゅっぴゅ）。拍が細かい技は 1 拍おき。多く漏れるほど、太く多く
+    if (expLost > 0 && (count <= 6 || index % 2 === 0 || index === count - 1)) {
+      const need = Math.max(1, expNeededAt(hs.level, B));
+      const k = Math.min(1, 0.25 + 0.75 * Math.sqrt(expLost / need));
+      this.emit('se', { id: 'expLeak', delay: (pl.strike ? B.charmStrike.beatLag : 0.2) + 0.05, gain: 0.6 + 0.4 * k, params: { k } });
+    }
     if (pl.strike) this.girlHook?.('strikeBeat', e, index, count, perf);
     if (pl.lureStyle) this.finisherHitFx(pl, index, count);   // 必殺技：一撃ごとの演出
     if (index === count - 1 && pl.densityGain > 0) this.densityPopup(pl.densityGain, this.densifyMulOf(skillId, def));

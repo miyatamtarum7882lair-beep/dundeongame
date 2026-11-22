@@ -222,11 +222,13 @@ export const STAGE2_GIRL_CFG = {
     // ほぐれ（主人公につく。0〜100）：足の技で上がる。花畑の上で ×flowerMul。高いほど、にゅっこにゅっこの拍が増える
     loose: { max: 100, hit: 6, show: 10, trip: 8, hitDown: 6, flowerMul: 1.5, beatsPer: 20, drainMax: 0.35 },
     nyukko: { pinnedWithin: 1 },    // 転んでから、このターン数のうちだけ（転んでいる＝pinned でも）
+    // イベントの責めのあいだ（3 人とも）：boost 経験値を吸う量・1 回の上限・拍の量の倍率／density 1 回ごとに濃くなる量（おしりでハメハメと同じ）
     // イベント「お花畑のあしうら按摩屋さん」（docs/stage2/design.md 14 章。1 階に 1 回）：見つかると、近くの花畑（shopDist 歩以内）にお店を開く。
     //   お店のマス（光る床）に入るか、隣に来ると「寝ころんで？」。断らない・黙っていると、3 つのコース（1・2 は焦らし、3 で果てる）。
     //   コースごとにほぐれ +looseGain（最後は最大）。終わると「足に弱い」+weakPct%・ウェブ treePoints。断ると、閉店（ふつうに戻る）
     //   boredTurns：お店から boredDist マスより遠いまま、このターン数がたつと閉店
     event: { chance: 0.6, seeDist: 8, shopDist: 14, zoneR: 1, rounds: 3, roundBeats: [10, 14, 20], roundGap: [0.24, 0.19, 0.14], chainDelay: 0.9,
+      boost: { drainMul: 4, capMul: 6, beatMul: 120 }, density: { flat: 400, pct: 0.3 },
       looseGain: [30, 30, 100], weakPct: 4, treePoints: { charm: 4, cruel: 3, tease: 6 }, boredTurns: 12, boredDist: 12 }
   },
   sexyBunny: {
@@ -237,6 +239,7 @@ export const STAGE2_GIRL_CFG = {
     //   断らない・黙っていると、席に着かされて（動けない）3 つの幕（1・2 は焦らし、フィナーレのゼロ距離で果てる）。
     //   終わると「胸に弱い」+weakPct%・ウェブ treePoints。断ると、ご退場（ふつうに戻る）。boredTurns：客席から遠いまま、このターン数で終演
     event: { chance: 0.6, seeDist: 8, zoneR: 2, rounds: 3, roundBeats: [8, 12, 16], roundGap: [0.3, 0.24, 0.18], chainDelay: 1.0,
+      boost: { drainMul: 4, capMul: 6, beatMul: 120 }, density: { flat: 400, pct: 0.3 },
       weakPct: 4, treePoints: { charm: 6, cruel: 4, tease: 3 }, boredTurns: 10, boredDist: 10 }
   },
   traineeSuccubus: {
@@ -248,7 +251,10 @@ export const STAGE2_GIRL_CFG = {
     //   もともと持っている技（practice のうち、いちばん練習していないもの）で 3 回練習（1・2 は焦らし、3 回目で果てる）。
     //   終わると、その技が永続で強くなる（吸う量 +masteryMul × 練習を終えた回数。上限 masteryMax 回）。自信 +confGain・ウェブ treePoints
     event: { chance: 0.6, seeDist: 7, rounds: 3, roundBeats: [6, 10, 14], roundGap: [0.36, 0.28, 0.2], chainDelay: 0.9,
-      practice: ['trnFirst', 'trnShow', 'trnStudy'], masteryMul: 0.8, masteryMax: 3, confGain: 40, treePoints: { charm: 4, cruel: 4, tease: 4 }, boredTurns: 8, boredDist: 10 }
+      boost: { drainMul: 4, capMul: 6, beatMul: 120 }, density: { flat: 400, pct: 0.3 },
+      practice: ['trnFirst', 'trnShow', 'trnStudy'], masteryMul: 1.2, masteryMax: 3,
+      // ものにした技（1 回ごと）：拍 +masterBeats・間 ×(1 - masterGap)・絵 ×(1 + masterSize)・強さの段 +1（演出が派手に）・濃さ +masterDensity
+      masterBeats: 2, masterGap: 0.07, masterSize: 0.15, masterDensity: { flat: 60, pct: 0.05 }, confGain: 40, treePoints: { charm: 4, cruel: 4, tease: 4 }, boredTurns: 8, boredDist: 10 }
   },
   bustOnee: {
     // 甘え（主人公につく。0〜100）：甘えが高いと、叩こうとしても抱きついてしまう（hugAt から hugChance）
@@ -264,6 +270,9 @@ export const STAGE2_GIRL_CFG = {
     // 壁ぎわ：主人公のまわり 8 マスの、通れるマスが wallAt 以下。deadAt 以下は行き止まり。壁ぎわで吸う量 ×wallMul
     wall: { wallAt: 5, deadAt: 2, wallMul: 1.5, wallMulUp: 1.8, lureSteps: 2, lureStepsUp: 3 },
     swapCooldown: 3,
+    // 誘いこみ（2026-11-22）：主人公が dist マス以内（追い込み漁のウェブで distUp）なら、歩いて maxSteps 歩以内の行き止まりの奥へ下がって追わせる。
+    //   隣に来て、自分のほうが奥なら入れ替える（主人公を奥に閉じこめる）。showChance：下がりながら、お尻を見せる確率
+    lure: { dist: 6, distUp: 9, maxSteps: 12, showChance: 0.35 },
     // イベント「お尻を追いかけて」（docs/stage2/design.md 11 章）：見つかると、お尻を見せて行き止まりへ逃げる（1 ターン fleeSteps 歩）。
     //   追いつめて隣に立つと「許して～♡」。断らない・黙っていると「おしりでハメハメ」：専用の永続デバフ「お尻にハメられ癖」+weakPct%、
     //   ウェブに treePoints 点。どちらでも、イベントのあと彼女は消える。chance：その階のお尻シーフが、イベントを起こす確率（1 階に 1 回）
@@ -274,7 +283,7 @@ export const STAGE2_GIRL_CFG = {
     //     あいだの余韻は無し（余韻の守りで、次の絶頂が止まらないように）
     //     drainMul・capMul：ハメハメのあいだ（拍も、絶頂の吸い上げも）、経験値を吸う量と、1 回で吸える上限の倍率（大きなポップアップ）
     //     beatMul：ハメハメの拍 1 回の吸う量の、さらに倍率（絶頂の外の拍でも、絶頂の吸い上げに近い量）
-    event: { drainMul: 4, capMul: 6, beatMul: 120, chance: 0.7, seeDist: 8, fleeSteps: 1, fastEvery: 2, weakPct: 2, treePoints: { charm: 3, cruel: 3, tease: 3 }, vanishSec: 1.4, boredTurns: 6, boredDist: 10,
+    event: { drainMul: 4, capMul: 6, beatMul: 120, chance: 0.35, seeDist: 8, fleeSteps: 1, fastEvery: 2, weakPct: 2, treePoints: { charm: 3, cruel: 3, tease: 3 }, vanishSec: 1.4, boredTurns: 6, boredDist: 10,
       rounds: 3, roundBeats: [8, 11, 15], roundGap: [0.34, 0.27, 0.2], chainDelay: 0.9 }
   },
   nigiIdol: {

@@ -1140,7 +1140,7 @@ export class Exploration extends Emitter {
     // レアスキル「道しるべ」：階に入ってすぐ分かる
     if (rareOn(this.save, 'rareGuide') && !this.stairsRevealed && !this.arena) { this.revealStairs('guide'); return; }
     // 勇者のスキルウェブ「階段の気配」：段ごとに早く分かる
-    const n = Math.max(20, this.B.explore.revealStairsTurns - (this.B.explore.stairSensePer ?? 0) * (this.save.persistent.baseUpgrades?.stairSense ?? 0));
+    const n = Math.max(20, Math.round(this.B.explore.revealStairsTurns * this.pressureMul()) - (this.B.explore.stairSensePer ?? 0) * (this.save.persistent.baseUpgrades?.stairSense ?? 0));
     if (this.stairsRevealed || this.arena || !n || this.floorTurns() < n) return;
     this.revealStairs(n);
   }
@@ -1155,6 +1155,12 @@ export class Exploration extends Emitter {
     this.combat.emit('se', { id: 'holyChime', gain: 0.5 });
   }
 
+  /** 長居のターンの倍率（地形ごと。森は道が入り組んで時間がかかるので、緩い） */
+  pressureMul() {
+    const t = this.map?.terrain;
+    return (t && stageCfg(this.B, this.save.currentRun.stageId)?.terrains?.[t]?.pressureMul) || 1;
+  }
+
   /** この階に来てから何ターンか */
   floorTurns() {
     return this.turnCount - (this.floorStartTurn ?? 0);
@@ -1164,11 +1170,11 @@ export class Exploration extends Emitter {
   checkFloorPressure() {
     if (this.arena) return;
     const F = this.B.floorPressure;
-    const t = this.floorTurns();
+    const t = this.floorTurns() / this.pressureMul();   // 森は緩い（地形の pressureMul）
     if (!this.floorWarned && t >= F.warnTurn) {
       this.floorWarned = true;
-      this.emit('floorWarn', { turns: t });
-      this.combat.emit('log', 'floorWarn', { turns: t });
+      this.emit('floorWarn', { turns: this.floorTurns() });
+      this.combat.emit('log', 'floorWarn', { turns: this.floorTurns() });
       this.combat.emit('se', { id: 'floorWarn' });
     }
     if (!this.floorSurged && t >= F.surgeTurn) {
@@ -1297,7 +1303,7 @@ export class Exploration extends Emitter {
     let every = this.night?.fallen ? stageCfg(this.B, this.save.currentRun.stageId).night?.reinforceEvery ?? R.everyTurns : R.everyTurns;
     if (this.floorDetour === 'quiet') every = Math.round(every * this.B.detour.quiet.reinforceMul);   // 静かな回廊
     const F = this.B.floorPressure;
-    const surge = this.floorTurns() >= F.surgeTurn;
+    const surge = this.floorTurns() >= F.surgeTurn * this.pressureMul();
     every = Math.max(1, Math.round(every * (surge ? F.surgeMul : F.calmMul) * relicEff(this.save).spawnMul));   // 長居するまでは抑える・長居すると早い
     const cap = R.maxEnemies + (surge ? F.surgeMaxAdd : 0);
     if (this.reinforceTurns < every || this.enemyCount() >= cap) return;

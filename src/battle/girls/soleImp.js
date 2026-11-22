@@ -11,7 +11,7 @@ import { treeFlag } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
 import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
 import { bfsDistances } from '../../dungeon/gridMath.js';
-import { evCanStart, evMark, evRunning, evBored, evClose, evBeg, evAnswer, evRoundGate, evEdge, evRoundEnd, evStrikePlan, evRealtime, evStepTo, evZone, inZone, cheb as evCheb } from './girlEvent.js';
+import { evCanStart, evMark, evRunning, evBored, evClose, evBeg, evAnswer, evRoundGate, evEdge, evRoundEnd, evStrikePlan, evRealtime, evStepTo, evZone, inZone, cheb as evCheb, evBoost, evDensity } from './girlEvent.js';
 
 const ID = 'soleImp';
 const K_LOOSE = 'soleImp.loose';
@@ -198,6 +198,16 @@ export const soleKit = {
   /** コースの 1・2 つ目は焦らし（イかせない）。特別コースで果てさせる */
   edgeMode(e, skillId) {
     return evEdge(e, skillId);
+  },
+
+  /** イベントの責めのあいだ：吸う量・上限が大きい（おしりでハメハメと同じ） */
+  expBoost() {
+    return evBoost(this, ID, ecfg(this));
+  },
+
+  /** イベントの責めの技：一気に濃くなる */
+  densityBurst(e, skillId) {
+    return evDensity(e, skillId, ecfg(this));
   },
 
   /** 次のコースへ（演出・絶頂が終わったら） */

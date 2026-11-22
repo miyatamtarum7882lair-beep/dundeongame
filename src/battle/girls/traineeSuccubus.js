@@ -12,7 +12,7 @@ import { lineageOf } from '../../data/lineages.js';
 import { treeFlag } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
 import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
-import { evCanStart, evMark, evRunning, evBored, evClose, evBeg, evAnswer, evRoundGate, evEdge, evRoundEnd, evStrikePlan, evRealtime, evStepTo, evZone, inZone, cheb as evCheb } from './girlEvent.js';
+import { evCanStart, evMark, evRunning, evBored, evClose, evBeg, evAnswer, evRoundGate, evEdge, evRoundEnd, evStrikePlan, evRealtime, evStepTo, evZone, inZone, cheb as evCheb, evBoost, evDensity } from './girlEvent.js';
 
 const ID = 'traineeSuccubus';
 const K_CONF = 'traineeSuccubus.conf';
@@ -56,6 +56,8 @@ const LESSON = { text: '実習のお願い♡', name: '見習いサキュバス'
 
 /** 練習を終えた回数（永続。ゲームをまたいで残る） */
 export const masteryOf = (c, skillId) => c.p?.trnMastery?.[skillId] ?? 0;
+/** ものにした回数（上限まで） */
+const masteredN = (c, skillId) => (skillId ? Math.min(ecfg(c).masteryMax, masteryOf(c, skillId)) : 0);
 /** 練習を終えた技の、吸う量の倍率 */
 export const masteryMul = (c, skillId) => 1 + ecfg(c).masteryMul * Math.min(ecfg(c).masteryMax, masteryOf(c, skillId));
 
@@ -183,9 +185,59 @@ export const trnKit = {
     return evEdge(e, skillId);
   },
 
-  /** 練習：回を追うごとに、多く・速く */
+  /** イベントの責めのあいだ：吸う量・上限が大きい（おしりでハメハメと同じ） */
+  expBoost() {
+    return evBoost(this, ID, ecfg(this));
+  },
+
+
+  /** 練習：回を追うごとに、多く・速く。ものにした技：拍が多く・速く・絵が大きく・強さの段が上がる（演出が派手） */
   strikePlan(e, skillId, plan) {
-    return evStrikePlan(e, skillId, plan, ecfg(this)) ?? plan;
+    const ev = evStrikePlan(e, skillId, plan, ecfg(this));
+    if (ev) return ev;
+    const n = masteredN(this, skillId);
+    if (!n) return plan;
+    const E = ecfg(this);
+    // 決まった型（溜めてむわっ など）は、拍を重ねる型に（拍の数が効くように）。最後の拍は strikeBeat で大きく
+    return { ...plan, pattern: 'steady', beats: Math.max(3, plan.beats ?? 3) + E.masterBeats * n, gapSec: (plan.gapSec ?? 0.3) * (1 - E.masterGap * n), size: Math.round((plan.size ?? 440) * (1 + E.masterSize * n)), power: Math.min(4, (plan.power ?? 1) + n) };
+  },
+
+  /** ものにした技の始まり：金色の光と、きらめく音・名前 */
+  strikeStart(e, perf) {
+    const id = perf?.payload?.skillId;
+    const n = masteredN(this, id);
+    if (!n || evRunning(e)) return;
+    const b = this.body(e);
+    const hb = this.body(this.exp.hero);
+    this.emit('se', { id: 'masteredSkill', params: { n }, gain: 0.8 + 0.15 * n });
+    this.fx({ type: 'ring', x: b.x, y: b.y + 20, r: 70 + 20 * n, squash: 0.45, color: '#ffd36b', width: 5 + n, alpha: 0.9, life: 1.0 });
+    this.fx({ type: 'swirl', x: b.x, y: b.y - 20, shapes: ['heart', 'star'], colors: ['#ffd36b', '#ff5577', '#ffffff'], count: 16 + 8 * n, r0: 120, r1: 10, turns: 1.2, life: 0.9, size: [4, 9], glow: true });
+    this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 150, text: `${this.skillLabel(id, e)}`, color: '#ffd36b', size: 24 + 3 * n, wobble: 0.06, life: 1.8 });
+    this.charmGlimpse(e, 'bust', 'glimpse', { key: ID, gap: 0, force: true, scale: 1.0 + 0.12 * n, sec: 1.4 });
+  },
+
+  /** ものにした技の拍：金のハートが弾けて、最後の拍で大きく */
+  strikeBeat(e, index, count, perf) {
+    const id = perf?.payload?.skillId;
+    const n = masteredN(this, id);
+    if (!n || evRunning(e)) return;
+    const hb = this.body(this.exp.hero);
+    this.fx({ type: 'burst', x: hb.x, y: hb.y - 20, shapes: ['heart', 'star'], colors: ['#ffd36b', '#ff5577'], count: 4 + 2 * n, speed: [60, 160], size: [4, 8], life: 0.6, glow: true });
+    if (index >= count - 1) {
+      this.fx({ type: 'flash', color: '#fff3c4', alpha: 0.3 + 0.1 * n, life: 0.3 });
+      this.fx({ type: 'shake', power: 0.8 + 0.4 * n });
+      this.emit('se', { id: 'muwa', gain: 0.8 + 0.1 * n });
+    }
+  },
+
+  /** 濃さ：イベントの責めのあいだ。ものにした技も、一気に濃くする */
+  densityBurst(e, skillId) {
+    const ev = evDensity(e, skillId, ecfg(this));
+    if (ev) return ev;
+    const n = masteredN(this, skillId);
+    if (!n) return undefined;
+    const D = ecfg(this).masterDensity;
+    return { flat: D.flat * n, pct: D.pct * n };
   },
 
   /** 次の練習へ。終わったら、その技をものにする */

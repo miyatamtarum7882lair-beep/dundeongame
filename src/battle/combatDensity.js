@@ -348,8 +348,10 @@ export const densityMethods = {
     run.expDensity = 0;   // 先に 0 に（このドレインでは、もう使わない）
     this.lastLevelDownSeAt = Date.now() / 1000;   // レベルが下がったときの射精音は、ここでは鳴らさない（下で 2 回鳴らす）
     if (left > 0) this.emit('expDensity', { gain: -left, total: 0, before: left, spent: true });
-    const power = Math.max(left, this.B.expDensity.finalMinDensity ?? 0);   // 濃さが薄くても、最後はこれだけ搾り出す
-    const res = this.drainHeroExp(power * this.B.expDensity.finalPerDensity, { focus: true });
+    // 最後のドレイン（2026-11-22）：冒険を始めたレベルの finalLevelRate（5%）の段数を、まとめて搾り取る（濃さ・倍率には寄らない）
+    const levels = Math.max(1, Math.round(this.heroStartLv() * (this.B.expDensity.finalLevelRate ?? 0.05)));
+    const res = this.drainHeroExp(0, { focus: true, exact: this.expForLevels(levels) });
+    this.expLedger = Math.max(0, (this.expLedger ?? 0) - (res.lost ?? 0));   // 帳簿からも外す（あとの吸い上げで、余分に合わせない）
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const hy = this.head(hero).y;
@@ -383,7 +385,8 @@ export const densityMethods = {
     if (res.lost > 0) {
       for (const { unit } of binders) {
         const share = res.units * this.B.bound.expShareRate / n;
-        this.later(0.3, () => this.gainDrainExperience(unit, share));
+        // 失う量は、ちょうど決まった段数（主人公から、帳尻合わせで余分に吸わない）
+        this.later(0.3, () => this.gainDrainExperience(unit, share, { shown: Math.round(res.lost / n) }));
         const eb = this.body(unit);
         this.fx({ type: 'flow', delay: 0.15, from: { x: hb.x, y: hb.y - 20 }, to: { x: eb.x, y: this.head(unit).y + 20 },
           shapes: ['heart', 'dot', 'heart'], colors: ['#ff2d86', this.theme(unit).main, '#ffd6ec'], count: 40, size: [6, 12], life: 1.0, spread: 30, glow: true });

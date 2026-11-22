@@ -95,6 +95,35 @@ function eventTarget(c, e) {
   return best;
 }
 
+/** 誘いこむ先：歩いて lure.maxSteps 歩以内の行き止まりの奥（主人公より先に着ける所）。無ければ、まわりでいちばん狭いマス */
+function lureTarget(c, e) {
+  const L = cfg(c).lure;
+  const m = c.exp.map;
+  const hero = c.exp.hero;
+  const walk = (x, y) => c.exp.walk(x, y) && (!c.exp.unitAt(x, y) || c.exp.unitAt(x, y) === e);
+  const mine = bfsDistances(m.w, m.h, walk, e.tx, e.ty);
+  const his = bfsDistances(m.w, m.h, c.exp.walk, hero.tx, hero.ty);
+  let best = null;
+  for (const d of m.deadEnds ?? []) {
+    const a = mine[d.y * m.w + d.x];
+    const b = his[d.y * m.w + d.x];
+    if (a < 0 || a > L.maxSteps || (b >= 0 && a > b + 1)) continue;   // 先回りされない所
+    if (!best || a < best.a) best = { x: d.x, y: d.y, a };
+  }
+  if (best) return best;
+  // 行き止まりが無い・遠い：まわり 2 マスで、いちばん狭いマス（主人公から遠ざかる側）
+  let alt = null;
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    const x = e.tx + dx;
+    const y = e.ty + dy;
+    if (!walk(x, y) || mine[y * m.w + x] < 0) continue;
+    if (Math.max(Math.abs(x - hero.tx), Math.abs(y - hero.ty)) < cheb(e, hero)) continue;
+    const n = openAround(c, x, y);
+    if (n <= cfg(c).wall.wallAt && (!alt || n < alt.n)) alt = { x, y, n };
+  }
+  return alt;
+}
+
 /** 行き止まりへ 1 歩（ほかの子・主人公のマスは通らない） */
 function stepTo(c, e, t) {
   if (e.tx === t.x && e.ty === t.y) return false;
@@ -339,25 +368,40 @@ export const hthKit = {
     }
     if (ev?.phase === 'beg') return true;
     if (!this.exp.map.isVisible?.(e.tx, e.ty)) e.hthFromGrass = true;   // 草むらの影（見えない所から来た）
-    // 追い込み漁（ウェブ）：離れていれば、狭いほうへ下がって追わせる
-    if (flag(this, 'ai') && cheb(e, hero) >= 2 && cheb(e, hero) <= 4) {
-      const here = openAround(this, e.tx, e.ty);
-      let best = null;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        const x = e.tx + dx;
-        const y = e.ty + dy;
-        if ((!dx && !dy) || !this.exp.map.isWalkable(x, y) || this.exp.unitAt(x, y)) continue;
-        if (Math.max(Math.abs(x - hero.tx), Math.abs(y - hero.ty)) < cheb(e, hero)) continue;   // 近づかない（下がる）
-        const n = openAround(this, x, y);
-        if (n < here && (!best || n < best.n)) best = { x, y, n };
+    // ---- 誘いこみ → 入れ替え（2026-11-22）：まず行き止まりの奥へ下がって追わせ、隣に来たら入れ替えて、主人公を奥に閉じこめる ----
+    const L = cfg(this).lure;
+    const d = cheb(e, hero);
+    // 1. 隣に来た：自分のほうが奥（行き止まり・壁ぎわ）なら、入れ替える
+    if (d === 1 && (e.hthSwapReady ?? -99) <= turn(this)) {
+      const mine = openAround(this, e.tx, e.ty);
+      if (mine < heroOpen(this) && mine <= cfg(this).wall.wallAt) {
+        this.useSkill(e, 'hthSwap', {});
+        return true;
       }
-      if (best) { e.moveTo(best.x, best.y); return true; }
     }
-    if (cheb(e, hero) !== 1 || (e.hthSwapReady ?? -99) > turn(this)) return false;
-    const deeper = openAround(this, e.tx, e.ty) < heroOpen(this);
-    if (!deeper || !(flag(this, 'ai') || Math.random() < 0.35)) return false;
-    this.useSkill(e, 'hthSwap', {});
-    return true;
+    // 2. 離れている：近くの行き止まりの奥へ下がって、お尻を見せて誘う（追い込み漁のウェブで、遠くから・速く）
+    const far = flag(this, 'ai') ? L.distUp : L.dist;
+    if (d >= 2 && d <= far && this.exp.map.isVisible?.(e.tx, e.ty)) {
+      const t = lureTarget(this, e);
+      if (t && !(e.tx === t.x && e.ty === t.y)) {
+        const steps = flag(this, 'ai') ? 2 : 1;
+        let moved = false;
+        for (let i = 0; i < steps && !(e.tx === t.x && e.ty === t.y); i++) moved = stepTo(this, e, t) || moved;
+        if (moved) {
+          if (Math.random() < L.showChance) {
+            this.charmGlimpse(e, 'hip', 'glimpse', { key: ID, gap: 3, scale: 0.85, sec: 0.9 });
+            sayLater(this, e, 0.1, pick(SYS.lure));
+          }
+          return true;
+        }
+      }
+      // 奥に着いた：お尻を向けて、隣に来るのを待つ
+      if (t && e.tx === t.x && e.ty === t.y) {
+        if (Math.random() < L.showChance) sayLater(this, e, 0.1, pick(SYS.eventRun));
+        return true;
+      }
+    }
+    return false;
   },
 
   /** 連携：主人公が壁ぎわにいると、ほかの子も技を狙ってくる（逃げ場がない）。袋の口（ウェブ）：行き止まりで隣にいると、さらに */

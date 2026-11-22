@@ -6,6 +6,7 @@
 //   e.gev = { phase: 'open' | 'beg' | 'run' | 'runEnd' | 'done', round, skill, away, wait, ... }
 //     open：場を開いて待っている／beg：誘いの最中／run：責めの途中（次の回を待つ）／runEnd：最後の回のあと（絶頂が終わるのを待つ）
 import { sayLater, pick } from './common.js';
+// 責めのあいだは、おしりでハメハメと同じく、吸う量・上限・濃さが大きい（evBoost・evDensity。数値は各イベントの boost・density）
 import { bfsDistances } from '../../dungeon/gridMath.js';
 
 export const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
@@ -132,6 +133,17 @@ export function evRoundEnd(c, e, E) {
 /** 回のあいだは、主人公は動けない（その場で、次を待たされる） */
 function holdHero(c, E) {
   if (c.exp) c.exp.busySec = Math.max(c.exp.busySec ?? 0, E.chainDelay + 0.4);
+}
+
+/** イベントの責めのあいだ（その子の expBoost から）：経験値を吸う量・1 回の上限・拍の量が大きい（おしりでハメハメと同じ） */
+export function evBoost(c, id, E) {
+  const on = c.exp.units.some((u) => u.kind === 'enemy' && u.speciesId === id && u.hp > 0 && evRunning(u));
+  return on && E.boost ? { mul: E.boost.drainMul ?? 1, capMul: E.boost.capMul ?? 1, beatMul: E.boost.beatMul ?? 1 } : null;
+}
+
+/** イベントの責めの技：一気に濃くなる（その子の densityBurst から。{ flat, pct }） */
+export function evDensity(e, skillId, E) {
+  return evRunning(e) && e.gev.skill === skillId ? E.density ?? undefined : undefined;
 }
 
 /** 回の拍・間・絵の大きさ（回を追うごとに、多く・速く・大きく） */

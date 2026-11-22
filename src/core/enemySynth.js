@@ -68,6 +68,36 @@ export const ENEMY_SYNTH = {
     heartbeat(rig, { start: 0, gain: 0.35 });
     heartbeat(rig, { start: d * 0.55, gain: 0.5 });
   },
+  // 経験値が漏れ出る（2026-11-22）：くちゅ、くちゅ……と湿った音のあと、ぴゅっ、ぴゅっ……と経験値がこぼれる
+  //   params.k（0〜1）：漏れる量（多いほど、くちゅくちゅが多く、ぴゅっが多く、低く太い）
+  expLeak(rig) {
+    const k = Math.max(0, Math.min(1, rig.params?.k ?? 0.5));
+    const squish = 2 + Math.round(2 * k);
+    for (let i = 0; i < squish; i++) {
+      const s = i * (0.07 + 0.02 * Math.random());
+      // くちゅ：湿った帯域ノイズが、すばやく上下する（Q を高く）
+      noise(rig, { filter: 'bandpass', f0: 520 + 180 * Math.random(), f1: 1500 + 500 * Math.random(), q: 7, start: s, dur: 0.05, gain: 0.11 + 0.05 * k, attack: 0.004 });
+      noise(rig, { filter: 'bandpass', f0: 1800, f1: 700, q: 5, start: s + 0.03, dur: 0.045, gain: 0.07 + 0.04 * k, attack: 0.003 });
+      tone(rig, { type: 'sine', f0: 230 + 60 * Math.random(), f1: 140, start: s, dur: 0.05, gain: 0.05 + 0.04 * k, attack: 0.003 });   // ぬちゅっとした重み
+    }
+    const base = squish * 0.08;
+    const pyu = 2 + Math.round(2 * k);
+    for (let i = 0; i < pyu; i++) {
+      const s = base + i * (0.11 - 0.02 * k);
+      // ぴゅっ：細い音が勢いよく上がって、すぐ消える。あとに、ぽたっ
+      tone(rig, { type: 'sine', f0: 620 - 120 * k, f1: 1900 - 300 * k, start: s, dur: 0.07, gain: 0.07 + 0.03 * k, attack: 0.003 });
+      noise(rig, { filter: 'bandpass', f0: 3200, f1: 1200, q: 3, start: s, dur: 0.06, gain: 0.05 + 0.03 * k, attack: 0.002 });
+      tone(rig, { type: 'sine', f0: 1300, f1: 700, start: s + 0.09, dur: 0.05, gain: 0.03, attack: 0.002 });
+    }
+  },
+  // 実習で、ものにした技（2026-11-22）：金色にきらめく上昇と、甘い唸り・鼓動。params.n（1〜3）：ものにした回数
+  masteredSkill(rig) {
+    const n = Math.max(1, Math.min(3, rig.params?.n ?? 1));
+    [0, 4, 7, 12, 16, 19].slice(0, 3 + n).forEach((d, i) => tone(rig, { type: 'triangle', f0: 523 * Math.pow(2, d / 12), start: i * 0.07, dur: 0.5, gain: 0.07, attack: 0.004 }));
+    vib(rig, { type: 'sawtooth', f0: 220, f1: 330, dur: 0.9, gain: 0.04 + 0.015 * n, attack: 0.4, vibHz: 6, vibDepth: 8 });
+    noise(rig, { filter: 'highpass', f0: 5000, f1: 9000, dur: 0.7, gain: 0.05, attack: 0.2 });
+    heartbeat(rig, { start: 0.45, gain: 0.3 + 0.1 * n });
+  },
   // セクシービーム（2026-11-21）
   //   beamCharge：胸元に光が集まる。上がっていく甘い唸りと、きらきら、とくん
   beamCharge(rig) {

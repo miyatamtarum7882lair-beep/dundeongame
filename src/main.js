@@ -924,6 +924,7 @@ timeMode.on('boundMove', () => exploration.boundMove());
 exploration.on('floorStart', ({ floor, total }) => {
   kissMarks.clearNow();
   floatLog.push({ text: `${floor}階（全${total}階）`, color: 'white', mark: '◇' });
+  bgm.setBoss(Boolean(exploration.map?.boss));   // ボスの階：ボスの曲（草原：姫の舞踏会のワルツ）
   if (exploration.merchant) floatLog.pushKind('merchantHere', {});
   scheduleSave(save);
 });
