@@ -34,11 +34,30 @@ function tag(c) {
   c.save.currentRun.girlClimaxTag = { kind: 'countered', turn: turn(c), by: ID };
 }
 
+/**
+ * 構えの印（2026-11-22：分かりやすく）。構えているあいだずっと、足元の紫の輪と、頭の上の札（残りのターン・返された回数）。
+ *   主人公が隣にいると、札が赤く脈打って「いま叩くと、返される！」
+ */
+export function updateStanceMark(c, e) {
+  if (!inStance(c, e)) { e.stanceMark = null; return; }
+  e.stanceMark = {
+    color: '#7755ff', title: '構え', sub: '叩くと、お尻で返される',
+    left: Math.max(1, e.hoStance - turn(c) + 1), count: Math.min(punishAt(c), counters(c)), max: punishAt(c),
+    warn: cheb(e, c.exp.hero) <= 1
+  };
+}
+
 /** 構えに入る */
 export function enterStance(c, e) {
   e.hoStance = turn(c) + (flag(c, 'long') ? cfg(c).stance.turnsLong : cfg(c).stance.turns);
+  e.hoWarned = false;
+  updateStanceMark(c, e);
   const hb = c.body(c.exp.hero);
-  c.fx({ type: 'callout', delay: 0.3, x: hb.x, y: c.head(c.exp.hero).y - 70, text: '構えている（叩くと、返される）', color: '#7755ff', size: 17, life: 1.8 });
+  const b = c.body(e);
+  c.fx({ type: 'callout', delay: 0.3, x: hb.x, y: c.head(c.exp.hero).y - 70, text: `構えた！ ${e.stanceMark.left} ターンのあいだ、叩くとお尻で返される`, color: '#7755ff', size: 18, life: 2.2 });
+  c.fx({ type: 'ring', delay: 0.2, x: b.x, y: b.y + 10, r: 70, squash: 0.45, color: '#7755ff', width: 6, alpha: 0.9, life: 0.8 });
+  c.emit('se', { id: 'tick', tx: e.tx, ty: e.ty, gain: 0.7 });
+  c.emit('log', 'girlNote', { text: `お尻お姉さんが構えた（${e.stanceMark.left} ターン）。構えているあいだに叩くと、ダメージは入らず、お尻で返される。構えが解けるのを待つか、離れて` });
 }
 
 export const hoKit = {
@@ -68,6 +87,7 @@ export const hoKit = {
     const run = this.save.currentRun;
     run.hoCounters = counters(this) + 1;
     e.hoStance = -1;   // 構えは解ける
+    e.stanceMark = null;
     const b = this.body(e);
     this.fx({ type: 'callout', delay: 0.15, x: b.x, y: this.head(e).y - 40, text: 'お尻で、受け止められた', color: '#7755ff', size: 18, life: 1.3 });
     this.fx({ type: 'ring', delay: 0.15, x: b.x, y: b.y + 10, r: 60, squash: 0.5, color: '#7755ff', width: 6, alpha: 0.85, life: 0.6 });
@@ -109,6 +129,22 @@ export const hoKit = {
 
   /** 誘い受け・大人の余裕（ウェブ）：構えている彼女を見ていると */
   turnEnd() {
+    // 構えの印：残りのターン・隣かどうか。解けたら「いまなら叩ける」
+    for (const e of this.exp.units) {
+      if (e.kind !== 'enemy' || e.speciesId !== ID || e.hp <= 0) continue;
+      const had = Boolean(e.stanceMark);
+      updateStanceMark(this, e);
+      if (had && !e.stanceMark && this.exp.map.isVisible?.(e.tx, e.ty)) {
+        const b = this.body(e);
+        this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 40, text: '構えが解けた（いまなら、叩ける）', color: '#ffd36b', size: 17, life: 1.6 });
+        this.emit('se', { id: 'heartPop', tx: e.tx, ty: e.ty, gain: 0.5 });
+      }
+      if (e.stanceMark?.warn && !e.hoWarned) {
+        e.hoWarned = true;
+        const hb = this.body(this.exp.hero);
+        this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 70, text: 'いま叩くと、お尻で返される！（待つか、離れて）', color: '#ff3d6e', size: 18, wobble: 0.05, life: 1.8 });
+      }
+    }
     if (this.bound || this.climax.isClimax()) return;
     for (const e of this.exp.units) {
       if (e.kind !== 'enemy' || e.speciesId !== ID || e.hp <= 0 || !inStance(this, e)) continue;

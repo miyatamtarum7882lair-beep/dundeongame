@@ -11,6 +11,7 @@ import { HTH_DIALOGUE } from '../../data/dialogue/stage2.js';
 import { treeFlag } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT, STAGE2_ALLY_SKILL } from '../../data/stage2Girls.js';
 import { sayLater, pick } from './common.js';
+import { escalation, escalationCap, escalateFx, evAssist, evAssistLast } from './girlEvent.js';
 import { bfsDistances } from '../../dungeon/gridMath.js';
 
 const ID = 'hipThief';
@@ -225,6 +226,7 @@ export const hthKit = {
       const n = (e.hthRound ?? 1);
       const hb = this.body(hero);
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: `${n + 1} 回目……♡`, color: '#ff9933', size: 30 + 4 * n, wobble: 0.08, life: 1.6 });
+      escalateFx(this, e, n + 1, escalation(cfg(this).event.escalate, n + 1, e.hthPulls ?? 0));
       sayLater(this, e, 0.1, SYS.hameRound[Math.min(SYS.hameRound.length - 1, n - 1)]);
       this.emit('log', 'girlNote', { text: `お尻シーフは、まだお尻を離さない……（${n + 1} 回目）` });
       this.useSkill(e, 'hthHame', { choiceResolved: true, choiceAnswer: 'timeout' });
@@ -278,6 +280,9 @@ export const hthKit = {
     if (!flags.resisted) {
       if (!e.hthSwapped) { swapWithHero(this, e); e.hthSwapped = true; }   // 選択肢が出せなかった（黙っていたのと同じ）
       e.hthRound = (e.hthRound ?? 0) + 1;
+      if (e.hthRound === 1) e.evAssist = null;
+      else if (e.hthRound === 2) evAssist(this, e);   // 加勢（お尻お姉さんが、そばにいれば）
+      else evAssistLast(this, e);
       e.hthHaming = true;   // 吸う量・上限が大きい・最後のドレインは 3 回目だけ（expBoost・holdFinalDrain）
       this.hs.mp = Math.min(this.hs.mp, this.mpFloor() + 1);   // 毎回、果てるところまで搾る（3 回つづけて果てる）
       return true;
@@ -290,10 +295,14 @@ export const hthKit = {
 
 
   /** ハメハメのあいだ：経験値を吸う量と、1 回の上限が大きい（拍も、絶頂の吸い上げも） */
-  expBoost() {
-    if (!hamer(this)) return null;
+  expBoost({ peek = false } = {}) {
+    const e = hamer(this);
+    if (!e) return null;
     const E = cfg(this).event;
-    return { mul: E.drainMul, capMul: E.capMul, beatMul: E.beatMul };
+    const f = escalation(E.escalate, e.hthRound ?? 1, e.hthPulls ?? 0, e.evAssist?.mul ?? 1);   // 回ごと・吸われるたびに、どんどん増える（加勢のぶん、さらに）
+    if (!peek) e.hthPulls = (e.hthPulls ?? 0) + 1;
+    const g = escalationCap(E.escalate, e.hthRound ?? 1);
+    return { mul: E.drainMul * f, capMul: E.capMul * g, beatMul: E.beatMul, climaxMul: E.drainMul * g, climaxCapMul: E.capMul, esc: f };
   },
 
   /** 最後のドレインは、3 回目の絶頂だけ（1・2 回目は、そのまま次のハメハメへ） */

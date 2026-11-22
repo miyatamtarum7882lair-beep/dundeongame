@@ -407,7 +407,7 @@ export const wave10Methods = {
         return { dx: a, dy: b };
       }
     }
-    return null;
+    return this.girlMoveCheck?.(dx, dy) ?? null;   // 女の子のしくみ（むちももバニー：離れようとすると、太ももでつかまえる）
   },
 
   /** 歩いたあと：密着している子がついてくる・テストの答え・にせの階段 */

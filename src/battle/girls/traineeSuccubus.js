@@ -58,8 +58,19 @@ const LESSON = { text: '実習のお願い♡', name: '見習いサキュバス'
 export const masteryOf = (c, skillId) => c.p?.trnMastery?.[skillId] ?? 0;
 /** ものにした回数（上限まで） */
 const masteredN = (c, skillId) => (skillId ? Math.min(ecfg(c).masteryMax, masteryOf(c, skillId)) : 0);
-/** 練習を終えた技の、吸う量の倍率 */
-export const masteryMul = (c, skillId) => 1 + ecfg(c).masteryMul * Math.min(ecfg(c).masteryMax, masteryOf(c, skillId));
+/** ものにした技を使った回数（永続）。使うたびに育つ */
+export const masterUsesOf = (c, skillId) => c.p?.trnMasterUses?.[skillId] ?? 0;
+/** 練習を終えた技の、吸う量の倍率（ものにした回数 × masteryMul。使うたびに +masterGrow、masterGrowMax 倍まで） */
+export const masteryMul = (c, skillId) => {
+  const E = ecfg(c);
+  const n = Math.min(E.masteryMax, masteryOf(c, skillId));
+  if (!n) return 1;
+  return (1 + E.masteryMul * n) * Math.min(E.masterGrowMax ?? 1, 1 + (E.masterGrow ?? 0) * masterUsesOf(c, skillId));
+};
+/** 実習を終えた数（すべての技の合計） */
+const lessonsDone = (c) => Object.values(c.p?.trnMastery ?? {}).reduce((a, b) => a + b, 0);
+/** 実習のエスカレートの上乗せ：終えた数ごとに +lesson（lessonMax 倍まで） */
+const lessonEsc = (c) => { const X = ecfg(c).escalate ?? {}; return Math.min(X.lessonMax ?? 1, 1 + (X.lesson ?? 0) * lessonsDone(c)); };
 
 /** 練習する技：もともと持っている技のうち、いちばん練習していないもの（同じなら、くじ） */
 function pickPractice(c) {
@@ -186,8 +197,8 @@ export const trnKit = {
   },
 
   /** イベントの責めのあいだ：吸う量・上限が大きい（おしりでハメハメと同じ） */
-  expBoost() {
-    return evBoost(this, ID, ecfg(this));
+  expBoost(o = {}) {
+    return evBoost(this, ID, ecfg(this), { ...o, extra: lessonEsc(this) });   // 実習を終えた数だけ、次の実習はもっと激しい
   },
 
 
@@ -207,6 +218,10 @@ export const trnKit = {
     const id = perf?.payload?.skillId;
     const n = masteredN(this, id);
     if (!n || evRunning(e)) return;
+    if (!this.save.sandboxBackup && !this.exp?.arena) {
+      this.p.trnMasterUses ??= {};
+      this.p.trnMasterUses[id] = masterUsesOf(this, id) + 1;
+    }
     const b = this.body(e);
     const hb = this.body(this.exp.hero);
     this.emit('se', { id: 'masteredSkill', params: { n }, gain: 0.8 + 0.15 * n });
@@ -242,7 +257,7 @@ export const trnKit = {
 
   /** 次の練習へ。終わったら、その技をものにする */
   realtime(dt) {
-    evRealtime(this, dt, { id: ID, E: ecfg(this), call: SYS.practiceCall, tease: SYS.practiceTease, onDone: (e) => master(this, e, e.gev.skill) });
+    evRealtime(this, dt, { id: ID, E: ecfg(this), extra: () => lessonEsc(this), call: SYS.practiceCall, tease: SYS.practiceTease, onDone: (e) => master(this, e, e.gev.skill) });
   },
 
   /** 本番で果てたときの台詞 */

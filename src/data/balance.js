@@ -770,6 +770,7 @@ export const B = deepFreeze({
     edgeKeepRate: 0.1,      // MP は最大の 1 割を残して止める（前は「とどめの線」= 3〜5 割で止まっていた）
     edgeHitMul: 2.5,        // 焦らしの技で濃くなる量の倍率（MP がいくつでも濃くなる。MP が多いときの減り方も無し）
     expPer: 0.01,           // 絶頂で吸われる経験値 ×(1 + 濃さ × expPer)（濃さ 100 で ×2）
+    eventKeepRate: 0.1,    // イベントの責め（どんどん増える）でも、冒険を始めたレベルのこの割合より下までは吸わない（2026-11-22）
     finalLevelRate: 0.05,   // 最後のドレイン（2026-11-22）：冒険を始めたレベルのこの割合の段数を、まとめて搾り取る（Lv5000 で始めたら 250 段）
     decayAboveMul: 20,      // 倍率がこれを超えた分は、時間とともに減衰していく（濃さ 1900 = ×20）
     decayPerSec: 0.06,      // 超えた分の、毎秒これだけの割合が抜ける（約 11 秒で半分）
@@ -1420,8 +1421,19 @@ export const B = deepFreeze({
   //   吸い上げは 1 回だけ（kindMul.burst 倍）。MP は burstKeep.mp まで戻り、余韻は afterglowTurns ターン
   //   暴発のあと mockTurns ターン「なめられ」：まわりの子が見下して焦らしを増やす（焦らしの長さ ×mockEdgeMul、MP が mockEdgeMpAt 以下で焦らし始める）。
   //   なめられているあいだ、拘束の焦らしの最中は、もがいても抜けられない
-  burst: { minMul: 10, chance: 0.25, afterglowTurns: 2, mockTurns: 15, mockEdgeMul: 1.6, mockEdgeMpAt: 0.35 },
-  solo: { startMul: 1.5, expPerSec: 3.0, capPulseSec: 3.0, pulsesPerSec: 2, shareMul: 1.8, kindMul: { skill: 1, combo: 1, ultimate: 1.6, gaze: 1, burst: 2.0 }, burstTurns: 6,
+  burst: { minMul: 10, chance: 0.25, afterglowTurns: 2, mockTurns: 15, mockEdgeMul: 1.6, mockEdgeMpAt: 0.35,
+    // 負けぐせ（2026-11-22。combatRelease.js）：その子に暴発させられるたびに +1（max まで・永続）。
+    //   その子の前では、暴発に要る濃さ ÷(1 + minPer × 数)（floorMul まで）・確率 +chancePer × 数（chanceMax まで）・その子の技で吸われる量 ×(1 + drainPer × 数)
+    habit: { max: 5, minPer: 0.2, floorMul: 2, chancePer: 0.08, chanceMax: 0.9, drainPer: 0.06 },
+    // 出しきりの誘い（専用イベント）：暴発のあと inviteTurns ターンのうちに、濃さが minDensity 以上残っていれば、hostDist マス以内の子が寄ってきて誘う。
+    //   断らなければ、3 回焦らし直す（技 dens 回分 ＋ いまの濃さの pct。回ごとに）。最後のドレインは finalMul 倍
+    release: { inviteTurns: 8, minDensity: 60, hostDist: 8, dens: [1, 2, 3], pct: [0.15, 0.25, 0.35], finalMul: 3 } },
+  // flow（流れの型。data/climaxFlows.js）：絶頂の長さ ×climaxMul（吸う量は同じ。1 秒あたりを濃く。短くても minSec 秒）・最後の溜め ×finalChargeMul・段で濃くなる量 ×densMul
+  //   assist（加勢。まれ）：仲のいい子が dist マス以内にいると chance で、最後の段の前に加わる（sec 秒・技 dens 回分 ＋ いまの濃さの pct）
+  // イベントの加勢（2026-11-22。girls/girlEvent.js の EVENT_FRIENDS）：イベントの 2 回目の始まりに、仲のいい子が dist マス以内にいれば chance で加勢。
+  //   加勢のあいだ、吸う量のエスカレート ×mul・濃くなる量 ×densMul（その子は押さえ役。技は使わない）
+  eventAssist: { chance: 0.35, dist: 8, mul: 1.3, densMul: 1.3 },
+  solo: { flow: { climaxMul: 0.55, minSec: 5, finalChargeMul: 0.6, densMul: 1, assist: { chance: 0.12, dist: 6, sec: 3.4, dens: 2.5, pct: 0.06 } }, startMul: 1.5, expPerSec: 3.0, capPulseSec: 3.0, pulsesPerSec: 2, shareMul: 1.8, kindMul: { skill: 1, combo: 1, ultimate: 1.6, gaze: 1, burst: 2.0, release: 1.4 }, burstTurns: 6,
     burstKeep: { mp: 0.5 }, burstSecMul: 0.4,
     burstAfterglowMul: 0.35,   // 暴発の余韻（行動不能になりやすいターン数）：ふつうの絶頂のこれだけ（最低 1 ターン）   // 暴発：MP は半分までしか戻らない（濃さは最後のドレインが無いので、使い残しがそのまま残る）
     growMul: 2,
@@ -2185,6 +2197,7 @@ export const B = deepFreeze({
     //   ほかの子の誘いの技は、選択肢を出さずに、ふつうの技として当たる（技の刷新で差し替える。docs/skill-revamp-plan.md）
     //   子ごとの誘いの技は、作り直し（docs/rework-plan.md）で外した。新しい子の分をここに足す
     choiceSkills: [
+      'releaseAsk',          // 暴発のあと：出しきりの誘い（combatRelease.js。どの子も）
       'hthHame',             // お尻シーフ：イベント「お尻を追いかけて」の「許して～♡」
       'soleSalon',           // あしうら小悪魔：イベント「お花畑のあしうら按摩屋さん」の「寝ころんで？」
       'bunnyShow',           // セクシーバニー：イベント「ショータイム」の「お席へどうぞ」

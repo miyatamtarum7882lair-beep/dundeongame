@@ -1,5 +1,6 @@
 // File: src/battle/combatChoice.js
 // Combat のメソッド群：選択肢・遠くからの誘惑・わざと当たる。combat.js から Combat.prototype へ取り込む。
+import { releaseChoiceOf } from '../data/burstRelease.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { canStep, chebyshev, ACTION_DIRS } from '../dungeon/gridMath.js';
@@ -72,6 +73,7 @@ export const choiceMethods = {
   /** 誘いの技の重み（enemyActions から）：受け入れた子ほど、しつこく誘ってくる */
   /** 選択肢を出す技か（B.temptation.choiceSkills に入っている誘いだけ。ほかは、ふつうの技として当たる） */
   activeChoiceFor(speciesId, skillId) {
+    if (skillId === 'releaseAsk') return releaseChoiceOf(speciesId);   // 出しきりの誘い（data/burstRelease.js）
     const list = this.B.temptation.choiceSkills;
     if (list && !list.includes(skillId)) return null;
     return choiceFor(speciesId, skillId);

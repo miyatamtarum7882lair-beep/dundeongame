@@ -2372,7 +2372,7 @@ export class Exploration extends Emitter {
   }
 
   phaseBusy() {
-    return Boolean(this.enemyPhase) || Boolean(this.defeatSeq) || Boolean(this.combat.rangedPull) || Boolean(this.combat.solo);
+    return Boolean(this.enemyPhase) || Boolean(this.defeatSeq) || Boolean(this.clearSeq) || Boolean(this.combat.rangedPull) || Boolean(this.combat.solo);
   }
 
   updatePhase() {
@@ -2704,11 +2704,21 @@ export class Exploration extends Emitter {
     return null;
   }
 
-  // ステップ2では、クリア後に最初からやり直す（リザルトや拠点は後のステップ）
+  // ステージをクリアした。記録・持ち帰りをして、クリアの演出（main.js）のあとに、冒険を片付ける（finish）。
+  //   2026-11-22：すぐに冒険を片付けると、拠点に戻るまでの間に、別のステージの見た目で描かれていた（一瞬ワープしたように見えた）。
+  //   演出のあいだは clearSeq（入力を受けない）。dungeonClear の受け手が無い（テスト）ときは、すぐ片付ける
   clearDungeon() {
+    if (this.clearSeq) return;
     const p = this.save.persistent;
     // ステージのクリア回数（次のステージが解放される）
     const sid = this.save.currentRun.stageId ?? 'dungeon';
+    const hs = this.save.currentRun.hero;
+    const rs = this.combat.runStats?.() ?? {};
+    const summary = {
+      stageId: sid, level: hs?.level ?? 1, startLevel: hs?.startLevel ?? null, peakLevel: rs.peakLevel ?? hs?.level ?? 1,
+      climaxes: rs.climaxes ?? 0, expLost: rs.expLost ?? 0, floors: this.dcfg.floorsPerDungeon, gold: Math.max(0, Math.floor(this.save.currentRun.gold ?? 0)),
+      rp: Math.round(this.B.baseCamp.rpOnClear * fallRpMul(p, this.B))
+    };
     p.stageClears ??= {};
     p.stageClears[sid] = (p.stageClears[sid] ?? 0) + 1;
     this.emit('stageClear', { stageId: sid, count: p.stageClears[sid] });
@@ -2722,8 +2732,16 @@ export class Exploration extends Emitter {
       p.awakenings = (p.awakenings ?? 0) + 1;
       this.emit('awaken', { count: p.awakenings });
     }
-    this.emit('dungeonClear');
-    resetRun(this.save);
-    this.combat.eco.applyNewRun();   // 次の冒険は、拠点の「ダンジョンに入る」から
+    summary.first = (p.stageClears[sid] ?? 0) === 1;
+    this.clearSeq = true;
+    const finish = () => {
+      if (!this.clearSeq) return;
+      this.clearSeq = false;
+      resetRun(this.save);
+      this.combat.eco.applyNewRun();   // 次の冒険は、拠点の「ダンジョンに入る」から
+    };
+    const waits = Boolean(this.handlers.get('dungeonClear')?.size);
+    this.emit('dungeonClear', { ...summary, finish });
+    if (!waits) finish();
   }
 }

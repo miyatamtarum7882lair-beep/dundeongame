@@ -3,6 +3,8 @@
 //   やさしく刻む：吸う量は少なめ（×0.85）。太ももの技が当たるたびに刻み +1（むちもも挟みは +2）。
 //     5 個で永続デバフ「足に弱い」+1%（1 階で 3 回まで）。彼女で果てると、さらに「足に弱い」+3%
 //   刻みが 4 個から「刻みの太ももしぼり」（刻みの数だけ大きな拍。「足に弱い」+2%）
+//   離さない（2026-11-22）：隣にいる主人公が離れようとすると、太ももでつかまえる（その場で 1 ターン・刻み +1・少し吸う）。
+//     刻みがたまるほど、つかまりやすい。続けてつかまえるほど、抜けやすくなる（ずっとは閉じこめない）
 //   数値は balance.js の girls.thighBunny（data/stage2Girls.js）、台詞は data/dialogue/stage2.js の TB_DIALOGUE
 import { TB_DIALOGUE } from '../../data/dialogue/stage2.js';
 import { treeFlag } from '../skillTree.js';
@@ -44,8 +46,54 @@ export function addMark(c, n, e = null) {
   return 0;
 }
 
+const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
+
+/** 離さない：つかまえる確率（刻みの分だけ上がる。続けてつかまえるほど下がる） */
+export function holdChance(c, e) {
+  const H = cfg(c).hold;
+  const turn = c.exp.turnCount ?? 0;
+  const streak = e.tbHoldTurn === turn - 1 ? (e.tbHoldStreak ?? 0) : 0;
+  return Math.min(H.max, H.chance + H.perMark * marksOf(c)) * Math.pow(H.streakMul, streak);
+}
+
 export const tbKit = {
   id: ID,
+
+  /** 離れようとした：太ももで、つかまえる */
+  heroMoveCheck(dx, dy) {
+    if (this.bound || this.solo || this.defeated || this.climax.isClimax()) return null;
+    const hero = this.exp.hero;
+    const nx = hero.tx + dx;
+    const ny = hero.ty + dy;
+    const turn = this.exp.turnCount ?? 0;
+    for (const e of this.exp.units) {
+      if (e.kind !== 'enemy' || e.speciesId !== ID || e.hp <= 0 || cheb(e, hero) > 1) continue;
+      if (Math.max(Math.abs(nx - e.tx), Math.abs(ny - e.ty)) <= 1) continue;   // 離れない向き
+      const p = holdChance(this, e);
+      if (e.tbHoldTurn !== turn - 1) e.tbHoldStreak = 0;
+      if (Math.random() >= p) {
+        if ((e.tbHoldStreak ?? 0) > 0 && Math.random() < 0.6) sayLater(this, e, 0.1, pick(SYS.slip));
+        e.tbHoldStreak = 0;
+        continue;
+      }
+      e.tbHoldTurn = turn;
+      e.tbHoldStreak = (e.tbHoldStreak ?? 0) + 1;
+      const hb = this.body(hero);
+      const b = this.body(e);
+      this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: 'むちっ……太ももで、つかまえられた（離れられない）', color: '#cc6688', size: 17, wobble: 0.05, life: 1.6 });
+      this.fx({ type: 'burst', x: (hb.x + b.x) / 2, y: (hb.y + b.y) / 2 - 10, shapes: ['heart'], colors: ['#cc6688', '#ffd6ec'], count: 10, speed: [40, 120], size: [4, 8], life: 0.7, glow: true });
+      this.emit('anim', { unit: hero, tag: 'hit' });
+      this.emit('anim', { unit: e, tag: 'attack' });
+      this.emit('se', { id: 'footPress', tx: e.tx, ty: e.ty, gain: 0.9 });
+      this.charmGlimpse(e, 'foot', 'glimpse', { key: ID, gap: 2, scale: 0.9, sec: 1.1 });
+      sayLater(this, e, 0.15, pick(SYS.hold));
+      addMark(this, 1, e);
+      this.gimmickDrain?.(e, cfg(this).hold.mpRate, 'foot', '太ももで、つかまえられた');
+      this.emit('log', 'girlNote', { text: `むちももバニーの太ももに、つかまえられた（離れようとすると、${Math.round(p * 100)}%）` });
+      return 'wait';
+    }
+    return null;
+  },
 
   drainMul(e, skillId) {
     let m = cfg(this).drainMul;

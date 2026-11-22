@@ -47,6 +47,7 @@ export const STAGE2_SKILL_DEFS = {
   soleUltCenter: ult('foot', 'footPress'),
   // イベント「お花畑のあしうら按摩屋さん」：誘い（選択肢だけ）と、3 つのコース
   soleSalon: { ...ask('foot'), eventOnly: true },
+  releaseAsk: { ...ask('all'), eventOnly: true },   // 暴発のあと：出しきりの誘い（選択肢だけ。どの子も。combatRelease.js）
   soleCourse1: { ...big('foot', 'heelStep'), eventOnly: true },
   soleCourse2: { ...big('foot', 'footPress'), eventOnly: true },
   soleCourse3: { ...big('foot', 'footPress'), eventOnly: true, noEdge: true },
@@ -174,10 +175,10 @@ const RAW_NUMS = {
   nekoPunch: atk(), nekoRub: bind(), nekoSnatch: { mpRate: 0.05, range: 1 }, nekoLick: { mpRate: 0.07, range: 1 },
   nekoAll: bigN(), nekoAsk: askN(), nekoSig: { range: 4 }, nekoPounce: ranged(0.06, 3, 10), nekoUltFeast: ultN(), nekoUltCenter: center(),
 
-  soleTap: atk(), soleClamp: bind(), soleTrip: { mpRate: 0.03, range: 1, evade: 0.25 }, soleShow: ranged(0.05, 3, 14),
+  soleTap: atk(), soleClamp: bind(), soleTrip: { mpRate: 0.03, range: 2, evade: 0.25 }, soleShow: ranged(0.05, 3, 14),
   soleNyukko: bigN(0.46), soleAsk: askN(), soleSig: { range: 4 }, soleTickle: { mpRate: 0.08, range: 1 },
   soleUltMassage: ultN(0.36), soleUltCenter: center(),
-  soleSalon: askN(), soleCourse1: { mpRate: 0.2, expRate: 0.06, range: 1 }, soleCourse2: { mpRate: 0.3, expRate: 0.08, range: 1 }, soleCourse3: { mpRate: 0.6, expRate: 0.14, range: 1 },
+  soleSalon: askN(), releaseAsk: askN(), soleCourse1: { mpRate: 0.2, expRate: 0.06, range: 1 }, soleCourse2: { mpRate: 0.3, expRate: 0.08, range: 1 }, soleCourse3: { mpRate: 0.6, expRate: 0.14, range: 1 },
 
   bunnyBow: atk(0.045), bunnyEscort: bind(0.11), bunnyBeam: { range: 7 }, bunnyPull: { range: 3 },
   bunnyZero: bigN(0.48), bunnyAsk: askN(), bunnySig: { range: 4 }, bunnyWide: { range: 5 }, bunnyUltFull: ultN(0.36), bunnyUltCenter: center(),
@@ -213,15 +214,23 @@ export const STAGE2_SKILL_NUMS = Object.fromEntries(Object.entries(RAW_NUMS).map
 // ---- しくみの数値（balance.js の girls に足す） ----
 export const STAGE2_GIRL_CFG = {
   nekoMaid: {
+    flow: 'whim',   // 技で果てる流れ：気まぐれ（data/climaxFlows.js）
+    burstAim: { skills: ['nekoLick'], minMul: 4, chance: 0.5, weightMul: 4 },   // 暴発させる子：ぺろっ
     // つまみ食い（主人公につく。0〜100）：盗むたびに上がる。80 で「ぜんぶもらうにゃ」
     snack: { max: 100, steal: 15, lick: 5, hitDown: 8, allAt: 80, fastMul: 1.5 },
     // 盗む：MP を rate（看板の攻めと同じ物差し）だけ盗む（盗んだ分は彼女が持つ。倒すと返る）。punchChance：ねこパンチで盗む確率。shareDist：シーフ系統へ渡す距離・渡すと吸う量 +shareMul
     steal: { rate: P(0.08), punchChance: 0.25, punchChanceUp: 0.4, shareDist: 3, shareMul: 0.12, maxShare: 5, fleeSteps: 2, allBeatsPer: 1, allBeatsMax: 6 }
   },
   soleImp: {
+    flow: 'stomp',   // 技で果てる流れ：踏みつけ拍子（data/climaxFlows.js）
     // ほぐれ（主人公につく。0〜100）：足の技で上がる。花畑の上で ×flowerMul。高いほど、にゅっこにゅっこの拍が増える
     loose: { max: 100, hit: 6, show: 10, trip: 8, hitDown: 6, flowerMul: 1.5, beatsPer: 20, drainMax: 0.35 },
     nyukko: { pinnedWithin: 1 },    // 転んでから、このターン数のうちだけ（転んでいる＝pinned でも）
+    // ちょこまか（2026-11-22。むちももバニーと差をつける）：足で当てるたびに、主人公のまわりの別のマスへぴょんと回りこむ（背中側を好む。delay 秒後）。
+    //   背中から足払いを当てると、転ぶのが +behindPin ターン。slideDist マスからスライディングの足払い（当たると、隣へすべりこむ。tripCooldown ターンに 1 回）。
+    //   転んでいる主人公には、pounce マス（足もとねらいのウェブで pounceUp）から飛びついて、にゅっこにゅっこ
+    dart: { delay: 0.45, behindPin: 1, behindLoose: 10 },
+    chase: { slideDist: 2, tripCooldown: 3, pounce: 3, pounceUp: 5 },
     // イベントの責めのあいだ（3 人とも）：boost 経験値を吸う量・1 回の上限・拍の量の倍率／density 1 回ごとに濃くなる量（おしりでハメハメと同じ）
     // イベント「お花畑のあしうら按摩屋さん」（docs/stage2/design.md 14 章。1 階に 1 回）：見つかると、近くの花畑（shopDist 歩以内）にお店を開く。
     //   お店のマス（光る床）に入るか、隣に来ると「寝ころんで？」。断らない・黙っていると、3 つのコース（1・2 は焦らし、3 で果てる）。
@@ -229,9 +238,12 @@ export const STAGE2_GIRL_CFG = {
     //   boredTurns：お店から boredDist マスより遠いまま、このターン数がたつと閉店
     event: { chance: 0.6, seeDist: 8, shopDist: 14, zoneR: 1, rounds: 3, roundBeats: [10, 14, 20], roundGap: [0.24, 0.19, 0.14], chainDelay: 0.9,
       boost: { drainMul: 4, capMul: 6, beatMul: 120 }, density: { flat: 400, pct: 0.3 },
+      // escalate：責めが進むほど吸う量が増える（回ごと round 倍 × 吸われるたび +beat（beatMax まで）。濃さは回ごと density 倍）
+      escalate: { round: [1, 2, 3.5], beat: 0.04, beatMax: 2, density: [1, 1.6, 2.5] },
       looseGain: [30, 30, 100], weakPct: 4, treePoints: { charm: 4, cruel: 3, tease: 6 }, boredTurns: 12, boredDist: 12 }
   },
   sexyBunny: {
+    flow: 'show',   // 技で果てる流れ：見せつけ（data/climaxFlows.js）
     // ビームの距離の倍率：隣 zeroMul・near マス以内 nearMul・それより遠いと ×1（技の mpRate は遠いときの値）
     beam: { zeroMul: 3, nearMul: 1.6, near: 3, zeroWeak: 1 },
     zeroAdjacentOnly: true,
@@ -240,9 +252,13 @@ export const STAGE2_GIRL_CFG = {
     //   終わると「胸に弱い」+weakPct%・ウェブ treePoints。断ると、ご退場（ふつうに戻る）。boredTurns：客席から遠いまま、このターン数で終演
     event: { chance: 0.6, seeDist: 8, zoneR: 2, rounds: 3, roundBeats: [8, 12, 16], roundGap: [0.3, 0.24, 0.18], chainDelay: 1.0,
       boost: { drainMul: 4, capMul: 6, beatMul: 120 }, density: { flat: 400, pct: 0.3 },
+      // escalate：責めが進むほど吸う量が増える（回ごと round 倍 × 吸われるたび +beat（beatMax まで）。濃さは回ごと density 倍）
+      escalate: { round: [1, 2, 3.5], beat: 0.04, beatMax: 2, density: [1, 1.6, 2.5] },
       weakPct: 4, treePoints: { charm: 6, cruel: 4, tease: 3 }, boredTurns: 10, boredDist: 10 }
   },
   traineeSuccubus: {
+    flow: 'edgeLoop',   // 技で果てる流れ：寸止め往復
+    burstAim: { skills: ['trnTouch'], minMul: 4.5, chance: 0.5, weightMul: 3 },   // 暴発させる子：指一本（ふつうの攻撃）
     // 自信（彼女につく。この冒険のあいだ）：吸う・果てさせると上がる。shyAt 未満は控えめ、boldAt から大胆
     conf: { max: 100, hit: 4, bind: 2, climax: 25, accept: 30, hitDown: 3, shyAt: 40, boldAt: 80, shyMul: 0.8, boldMul: 1.3, fastMul: 1.5 },
     // 見よう見まね：dist マス以内でほかの子の技が当たると覚える。withinTurns ターンのうちに、chance でまねる（mul 倍。サキュバス系統の技は lineageMul）
@@ -252,21 +268,28 @@ export const STAGE2_GIRL_CFG = {
     //   終わると、その技が永続で強くなる（吸う量 +masteryMul × 練習を終えた回数。上限 masteryMax 回）。自信 +confGain・ウェブ treePoints
     event: { chance: 0.6, seeDist: 7, rounds: 3, roundBeats: [6, 10, 14], roundGap: [0.36, 0.28, 0.2], chainDelay: 0.9,
       boost: { drainMul: 4, capMul: 6, beatMul: 120 }, density: { flat: 400, pct: 0.3 },
+      // escalate（見習いサキュバスは、いちばん急）：回ごと round 倍 × 吸われるたび +beat（beatMax まで）× 実習を終えた数ごと +lesson（lessonMax まで）
+      escalate: { round: [1, 3, 8], beat: 0.1, beatMax: 3, density: [1, 2.5, 5], lesson: 0.3, lessonMax: 2 },
+      // ものにした技は、使うたびに育つ（永続）：吸う量 +masterGrow（masterGrowMax 倍まで）
+      masterGrow: 0.1, masterGrowMax: 5,
       practice: ['trnFirst', 'trnShow', 'trnStudy'], masteryMul: 1.2, masteryMax: 3,
       // ものにした技（1 回ごと）：拍 +masterBeats・間 ×(1 - masterGap)・絵 ×(1 + masterSize)・強さの段 +1（演出が派手に）・濃さ +masterDensity
       masterBeats: 2, masterGap: 0.07, masterSize: 0.15, masterDensity: { flat: 60, pct: 0.05 }, confGain: 40, treePoints: { charm: 4, cruel: 4, tease: 4 }, boredTurns: 8, boredDist: 10 }
   },
   bustOnee: {
+    flow: 'lull',   // 技で果てる流れ：あやし（data/climaxFlows.js）
     // 甘え（主人公につく。0〜100）：甘えが高いと、叩こうとしても抱きついてしまう（hugAt から hugChance）
     amae: { max: 100, hit: 5, lullaby: 8, accept: 20, hitDown: 6, awayDown: 3, hugAt: 50, hugChance: 0.3, deepAt: 30, fastMul: 1.5 },
     // 眠っている（深いねんね）・うとうと（子守唄）のあいだ、まわりのこすり合わせ・吸われている冒険者が速く進む
     sleepStall: 1.4, sleepStallUp: 1.7, sleepTurns: 2, drowsyTurns: 2
   },
   hipOnee: {
+    flow: 'press',   // 技で果てる流れ：押しつぶし（data/climaxFlows.js）
     // 構え（stanceTurns ターン）：叩くとお尻カウンター。返されるたびに ×grow（maxMul まで）。punishAt 回たまると「お仕置き尻圧」
     stance: { turns: 2, turnsLong: 3, grow: 1.3, growUp: 1.45, maxMul: 3, punishAt: 3, counterDelay: 0.45, cooldown: 3 }
   },
   hipThief: {
+    flow: 'sudden',   // 技で果てる流れ：不意打ち（data/climaxFlows.js）
     // 壁ぎわ：主人公のまわり 8 マスの、通れるマスが wallAt 以下。deadAt 以下は行き止まり。壁ぎわで吸う量 ×wallMul
     wall: { wallAt: 5, deadAt: 2, wallMul: 1.5, wallMulUp: 1.8, lureSteps: 2, lureStepsUp: 3 },
     swapCooldown: 3,
@@ -283,21 +306,30 @@ export const STAGE2_GIRL_CFG = {
     //     あいだの余韻は無し（余韻の守りで、次の絶頂が止まらないように）
     //     drainMul・capMul：ハメハメのあいだ（拍も、絶頂の吸い上げも）、経験値を吸う量と、1 回で吸える上限の倍率（大きなポップアップ）
     //     beatMul：ハメハメの拍 1 回の吸う量の、さらに倍率（絶頂の外の拍でも、絶頂の吸い上げに近い量）
-    event: { drainMul: 4, capMul: 6, beatMul: 120, chance: 0.35, seeDist: 8, fleeSteps: 1, fastEvery: 2, weakPct: 2, treePoints: { charm: 3, cruel: 3, tease: 3 }, vanishSec: 1.4, boredTurns: 6, boredDist: 10,
+    event: { drainMul: 4, capMul: 6, beatMul: 120, escalate: { round: [1, 2, 3.5], beat: 0.04, beatMax: 2 }, chance: 0.35, seeDist: 8, fleeSteps: 1, fastEvery: 2, weakPct: 2, treePoints: { charm: 3, cruel: 3, tease: 3 }, vanishSec: 1.4, boredTurns: 6, boredDist: 10,
       rounds: 3, roundBeats: [8, 11, 15], roundGap: [0.34, 0.27, 0.2], chainDelay: 0.9 }
   },
   nigiIdol: {
+    flow: 'count',   // 技で果てる流れ：数える（握手会の 10 秒）
+    // 暴発させる子（combatRelease.js）：経験値が ×minMul 以上で、握手（idolHold）が当たると chance で暴発（ふつうは ×10・25%）。濃いと握手を weightMul 倍狙う
+    burstAim: { skills: ['idolHold'], minMul: 4, chance: 0.55, weightMul: 4 },
     // 観察（主人公につく。0〜100）：主人公の MP が少ないほど上がる。80 で「ファンサの握手会」
     watch: { max: 100, perTurn: 6, whisper: 10, hitDown: 6, seeDist: 4, fansaAt: 80, drainMax: 0.4, fastMul: 1.5 },
     // 手つなぎ：turns ターン、彼女は主人公について歩く。囁くと、次の手の技 +whisperBeats 拍
     hold: { turns: 3, turnsLong: 5, whisperBeats: 2 }
   },
   thighBunny: {
+    flow: 'squeeze',   // 技で果てる流れ：締めつけ（data/climaxFlows.js）
+    // 離さない（2026-11-22。あしうら小悪魔と差をつける）：隣にいる主人公が離れようとすると、太ももでつかまえる（その場で 1 ターン、刻み +1・少し吸う）。
+    //   確率 chance + 刻み 1 つごとに perMark（max まで）。続けてつかまえるたびに ×streakMul（ずっとは閉じこめない）
+    hold: { chance: 0.45, perMark: 0.08, max: 0.85, streakMul: 0.5, mpRate: 0.03 },
+    drainSound: 'thigh',   // 吸われる音：ぎゅうっと締めつける（足の子の ドチュッ の代わりに）
     // 刻み：太ももの技が当たるたびに +1（tbSqueeze は +2）。need 個で「足に弱い」+1%（1 階で perFloor 回まで）
     carve: { need: 5, perFloor: 3, carveAt: 4, climaxWeak: 3, carveWeak: 2, pillowEvery: 3 },
     drainMul: 0.85
   },
   princess: {
+    flow: 'permit',   // 技で果てる流れ：許可待ち（data/climaxFlows.js）
     // 寵愛（ステージ 2 の冒険のあいだ）：分身に果てさせられるたびに +1（max まで）。本体の HP・吸う量 +perFavor
     favor: { max: 5, perFavor: 0.1 },
     // 分身：倒すと本体の HP −killCut（maxCut まで）。本体は分身を maxClones 体まで出す（HP の splitAt で 1 体ずつ）

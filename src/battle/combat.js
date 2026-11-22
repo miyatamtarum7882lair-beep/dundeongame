@@ -61,6 +61,7 @@ import { floorTrapMethods } from './combatFloorTraps.js';
 import { reworkMethods } from './combatRework.js';
 import { signatureMethods } from './combatSignature.js';
 import { girlMethods } from './combatGirls.js';
+import { releaseMethods } from './combatRelease.js';
 import { enemySynergyMethods } from './combatSynergy.js';
 import { weaknessMethods } from './combatWeakness.js';
 import { hasBlessing } from '../data/fallBlessings.js';
@@ -382,6 +383,7 @@ export class Combat extends Emitter {
     this.handleEvents(this.conditions.tickTurn(near), null, null);
     this.floorTurn();   // 特別な階（暗闇の匂い・道場の教え）
     this.girlEach('turnEnd');   // 女の子ごとのしくみ（battle/girls/*.js）
+    this.releaseTurn();   // 暴発のあと：出しきりの誘い・負けぐせのある子の誘い（combatRelease.js）
     if ((this.save.currentRun.mockTurns ?? 0) > 0 && !this.bound) {   // なめられ（暴発のあと）
       this.save.currentRun.mockTurns -= 1;
       if (!this.save.currentRun.mockTurns) this.emit('log', 'burstMockEnd', {});
@@ -455,5 +457,6 @@ mixin(Combat,
   floorTrapMethods,
   reworkMethods,
   signatureMethods,
-  girlMethods
+  girlMethods,
+  releaseMethods
 );

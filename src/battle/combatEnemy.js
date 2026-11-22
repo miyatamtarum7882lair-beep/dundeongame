@@ -33,6 +33,7 @@ import { applyStyleWeights, ambushWaiting, styleShowOffMul } from './enemyStyle.
 import { expFocusOf } from './combatClimax.js';
 import { treeSkillsOf } from './skillTree.js';
 import { weakStageTo } from './weakness.js';
+import { evAssistHolding } from './girls/girlEvent.js';
 
 export const enemyMethods = {
   // ---- 敵の行動 ----
@@ -52,6 +53,12 @@ export const enemyMethods = {
         return null;
       }
       if (bindId && dist > 1 && !this.bound) return 'move';
+    }
+    // イベントの加勢（girlEvent.js）：主役のイベントのあいだは、押さえ役（何もしない。乗っ取らない）
+    if (e.assisting != null && evAssistHolding(this, e)) {
+      e.intent = null;
+      e.pendingSkill = null;
+      return null;
     }
     // スキル「封印の印」：技も拘束も使えず、ついてくるだけ
     if (e.sealTurns > 0) {
@@ -240,6 +247,7 @@ export const enemyMethods = {
     this.treeWantWeights?.(e, actions);  // スキルツリー：伸ばしたい枝のための攻めを選びやすい（combatTree.js）
     this.linkWeights(e, actions);   // 前後挟み撃ち：拘束を選びやすい（combatLink.js）
     this.girlHook('weights', e, actions, dist);   // 女の子ごとのしくみ
+    this.burstAimWeights?.(e, actions, dist);       // 暴発させる子：経験値が濃いと、軽く触れる技を狙う（combatRelease.js）
     this.girlAllyWeights(e, actions, dist);       // ほかの子の立ち回り（メイドさんが弱点を教える など）
     return { actions, ctx };
   },
@@ -505,6 +513,15 @@ export const enemyMethods = {
     const line = windupLineFor(e.speciesId, skillId);
     if (line) this.speak(e, line);
     this.emitSkillName(e, skillId, 0.9);
+    // 予告の札（2026-11-22）：強い技（必殺技・奥義）だけ。撃つまで、頭の上に「次の番：技の名前」と、避け方
+    if (def.category === 'special') {
+      const range = this.skillRangeOf(e, skillId);
+      e.windupMark = {
+        skillId, color: def.ultimate ? '#ffb000' : '#ff3d6e', warn: false,
+        title: `${def.ultimate ? '奥義' : '次の番'}：${this.skillLabel(skillId, e)}`,
+        sub: range <= 1 ? '離れれば、届かない' : `${range} マスまで届く`
+      };
+    }
     this.emit('log', 'enemyWindup', { name: e.name, skill: this.skillLabel(skillId, e) });
     const stage = normalizeStage(SKILL_STAGES[skillId], def.category, this.B.stage);
     this.director.start({
@@ -790,7 +807,7 @@ export const enemyMethods = {
       const popDelay = pl.strike ? B.charmStrike.beatLag : 0.26;   // チャームポイントで直接：押し付けた瞬間に
       if (mpLoss > 0) this.fx({ type: 'damage', delay: popDelay, x: hb.x, y: headY - 26, text: `MP -${mpLoss}`, style: 'mp' });
       if (expLost > 0) {
-        const bigPop = Boolean(this.expDrainBoost?.());   // 吸う量が大きいしくみ（お尻シーフのハメハメ）：大きな文字
+        const bigPop = Boolean(this.expDrainBoost?.({ peek: true }));   // 吸う量が大きいしくみ（お尻シーフのハメハメ）：大きな文字
         this.fx({
           type: 'damage', delay: popDelay, x: hb.x, y: headY - (mpLoss > 0 ? 44 : 26),
           text: `EXP -${expLost}`, style: 'exp', ...(bigPop ? { big: true } : {})

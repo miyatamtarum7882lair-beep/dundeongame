@@ -74,8 +74,10 @@ assert.ok(pops.some((p) => p.big), 'ハメハメの吸い上げは、大きな�
 console.log("hame chain: ok");
 // 濃さ：ハメハメは、1 回ごとに大きく濃くなる
 {
+  c.save.currentRun.expDensity = 0;   // 前の通しで残った濃さ（上限近く）を、いったん空に
   const before = c.expDensity();
   const e3 = exp.spawnEnemy('hipThief', exp.freeNear(hero.tx, hero.ty).x, exp.freeNear(hero.tx, hero.ty).y, 30);
+  c.hs.maxMp = 800;   // 前の通しで減った最大 MP を戻す
   c.hs.mp = c.mpFloor() + 1;   // ハメハメの最中は、MP が尽きる寸前
   const g = c.densityBurstOnHit((await import('../src/data/skills.js')).SKILL_DEFS.hthHame, 1);
   assert.ok(g >= 300 && c.expDensity() > before, `ハメハメ 1 回で、濃さが大きく上がる（+${Math.round(g)}）`);

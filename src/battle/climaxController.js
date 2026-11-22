@@ -139,13 +139,13 @@ export class ClimaxController {
    * 拘束中かつMP0のときだけ開始する。MPが減った直後に毎回呼ぶ。
    * 開始時に最大HPの固定割合を失い、HPが足りなければ敗北する。
    */
-  tryStart({ bound, mp, durationMul = 1, afterglowMul = 1, afterglowTurns = null }) {
+  tryStart({ bound, mp, durationMul = 1, afterglowMul = 1, afterglowTurns = null, minSec = 1 }) {
     if (this.phase !== 'none') return false;
     if (!bound || mp > 0) return false;
     const before = this.getCount();
     this.afterglowMul = afterglowMul;   // 余韻の長さの倍率
     this.afterglowFixed = afterglowTurns;   // 余韻のターンを決めた数に（暴発は 2 ターン）
-    this.duration = Math.max(1, Math.round(climaxDurationSec(before) * durationMul));   // durationMul：暴発は短く
+    this.duration = Math.max(1, minSec, Math.round(climaxDurationSec(before) * durationMul));   // durationMul：暴発は短く。minSec：短くしても、これだけは続く（流れの型）
     this.elapsed = 0;
     this.chargeElapsed = 0;
     this.secondsDone = 0;

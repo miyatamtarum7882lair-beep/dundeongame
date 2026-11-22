@@ -56,8 +56,8 @@ export const climaxMethods = {
   drainHeroExp(rate, { quiet = false, pulseSec = null, focus = false, exact = null } = {}) {
     const { B, hs } = this;
     const climaxing = this.climax.isClimax() || Boolean(this.bound?.squeeze);
-    const boost = this.expDrainBoost?.() ?? null;   // 女の子のしくみ（お尻シーフのハメハメ：吸う量・上限が大きい）
-    if (boost) { rate *= boost.mul ?? 1; focus = true; }
+    const boost = this.expDrainBoost?.({ peek: climaxing }) ?? null;   // 女の子のしくみ（お尻シーフのハメハメ：吸う量・上限が大きい）。エスカレートは拍で進む（絶頂の吸い上げでは数えない）
+    if (boost) { rate *= (climaxing ? boost.climaxMul : null) ?? boost.mul ?? 1; focus = true; }   // エスカレートは拍に。絶頂の吸い上げは、ゆるやかに
     rate *= this.conditions.mult('expTaken');   // 弱点看破などで、経験値が吸われやすくなる
     rate *= this.tuning().drainMul;              // 強さの設定：吸われる量
     // 経験値の濃さは、絶頂のときだけ。絶頂の間は、絶頂した瞬間の倍率（溜め）で吸われ、吸われるたびに濃さを使う
@@ -82,9 +82,12 @@ export const climaxMethods = {
     else if (focus) maxLv = Math.round(maxLv * (B.battle.drainPulseFocusMul ?? 1));
     maxLv = Math.round(maxLv * (1 + (B.fall.capPerLevel ?? 0) * fall));   // 堕ち度：深いほど、一度に吸われる上限も大きい
     maxLv = Math.max(1, Math.round(maxLv * this.drainCapStartMul()));        // 冒険を始めたレベルに比例（低く始めたら、一度に吸われる段も少ない）
-    if (boost?.capMul) maxLv = Math.round(maxLv * boost.capMul);             // 上限も大きく（絶頂の上限を超えてよい）
+    const capMul = boost ? ((climaxing ? boost.climaxCapMul : null) ?? boost.capMul) : null;
+    if (capMul) maxLv = Math.round(maxLv * capMul);             // 上限も大きく（絶頂の上限を超えてよい）
+    // イベントの責め（エスカレート）でも、冒険を始めたレベルの eventKeepRate より下までは吸わない（最後のドレインが、必ず残るように）
+    if (boost && exact == null) maxLv = Math.max(0, Math.min(maxLv, hs.level - Math.max(1, Math.round(this.heroStartLv() * (B.expDensity.eventKeepRate ?? 0)))));
     if (exact != null) amount = Math.max(1, Math.round(exact));
-    else if (maxLv > 0) {
+    else if (maxLv > 0 || boost) {
       let cap = hs.exp;
       for (let k = 1; k <= maxLv && hs.level - k >= 1; k++) cap += expNeeded(hs.level - k, B) - 1;
       amount = Math.min(amount, Math.max(1, cap));
@@ -113,7 +116,11 @@ export const climaxMethods = {
       }
       // 吸っている部位（音を変える）：技・拘束の部位。その子のシーンなら、その技の部位
       const attr = this.drainAttr ?? this.solo?.attr ?? this.bound?.binders?.[0]?.attr ?? null;
-      this.emit('heroExpDrained', { amount: res.lost, levelsLost: res.levelsLost, level: hs.level, soft: this.drainSoft ?? null, quiet, attr });
+      // その子だけの吸われる音（むちももバニーの太もも など。その子の部位で吸っているときだけ）
+      const src = this.solo?.units?.[0] ?? this.bound?.binders?.[0]?.unit ?? null;
+      const own = src ? B.girls?.[src.speciesId]?.drainSound : null;
+      const sound = own && attr === this.attrOf(src.speciesId) ? own : null;
+      this.emit('heroExpDrained', { amount: res.lost, levelsLost: res.levelsLost, level: hs.level, soft: this.drainSoft ?? null, quiet, attr, sound });
       // レベル1・経験値0まで吸い尽くされた：吸った子（gainDrainExperience）が分かったところで強制敗北
       if (hs.level <= 1 && hs.exp <= 0 && !this.defeated) this.exhausted = true;
     }

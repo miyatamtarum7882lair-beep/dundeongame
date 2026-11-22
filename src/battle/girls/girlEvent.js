@@ -101,7 +101,8 @@ export function evAnswer(c, e, flags, { E, skill, onResist, onStart }) {
     evClose(c, e);
     return false;
   }
-  e.gev = { ...e.gev, phase: 'run', round: 0, rounds: E.rounds, skill, wait: Math.max(0, E.chainDelay - 0.4) };
+  e.gev = { ...e.gev, phase: 'run', round: 0, rounds: E.rounds, skill, pulls: 0, wait: Math.max(0, E.chainDelay - 0.4) };
+  e.evAssist = null;   // 加勢は、このイベントで新しく
   e.eventMark = null;
   holdHero(c, E);
   onStart?.();
@@ -135,15 +136,51 @@ function holdHero(c, E) {
   if (c.exp) c.exp.busySec = Math.max(c.exp.busySec ?? 0, E.chainDelay + 0.4);
 }
 
-/** イベントの責めのあいだ（その子の expBoost から）：経験値を吸う量・1 回の上限・拍の量が大きい（おしりでハメハメと同じ） */
-export function evBoost(c, id, E) {
-  const on = c.exp.units.some((u) => u.kind === 'enemy' && u.speciesId === id && u.hp > 0 && evRunning(u));
-  return on && E.boost ? { mul: E.boost.drainMul ?? 1, capMul: E.boost.capMul ?? 1, beatMul: E.boost.beatMul ?? 1 } : null;
+/**
+ * エスカレート（2026-11-22）：責めが進むほど、吸う量が増えていく
+ *   回ごと E.escalate.round[i] 倍 × 吸われるたび (1 + beat × 吸われた回数)（max まで）× extra（その子の上乗せ）
+ *   n：いまの回（1〜）／pulls：このイベントで吸われた回数
+ */
+export function escalation(X, n, pulls, extra = 1) {
+  if (!X) return extra;
+  const r = X.round ?? [1];
+  const roundMul = r[Math.max(0, Math.min(r.length - 1, n - 1))];
+  const beatMul = Math.min(X.beatMax ?? Infinity, 1 + (X.beat ?? 0) * pulls);
+  return roundMul * beatMul * extra;
 }
 
-/** イベントの責めの技：一気に濃くなる（その子の densityBurst から。{ flat, pct }） */
+/** エスカレートの、1 回の上限の倍率：回ごとの倍率 × 上乗せの √（吸われるたびには伸ばさない。最後のドレインの前に吸い尽くさないように） */
+export function escalationCap(X, n, extra = 1) {
+  if (!X) return 1;
+  const r = X.round ?? [1];
+  return Math.sqrt(r[Math.max(0, Math.min(r.length - 1, n - 1))] * extra);
+}
+
+/** イベントの責めのあいだ（その子の expBoost から）：経験値を吸う量・1 回の上限・拍の量が大きい（おしりでハメハメと同じ）。
+ *   責めが進むほど、どんどん増える（escalation。extra：その子の上乗せ）。peek：数えない（見るだけ） */
+export function evBoost(c, id, E, { peek = false, extra = 1 } = {}) {
+  const u = c.exp.units.find((x) => x.kind === 'enemy' && x.speciesId === id && x.hp > 0 && evRunning(x));
+  if (!u || !E.boost) return null;
+  const ev = u.gev;
+  const f = escalation(E.escalate, ev.round ?? 1, ev.pulls ?? 0, extra * (u.evAssist?.mul ?? 1));   // 加勢のぶん、さらに
+  if (!peek) ev.pulls = (ev.pulls ?? 0) + 1;
+  const g = escalationCap(E.escalate, ev.round ?? 1, extra);
+  //   拍：f 倍（どんどん増える）・上限 g 倍／絶頂の吸い上げ：g 倍だけ（上限はそのまま。絶頂は長いので、最後のドレインの前に吸い尽くさないように）
+  return { mul: (E.boost.drainMul ?? 1) * f, capMul: (E.boost.capMul ?? 1) * g, beatMul: E.boost.beatMul ?? 1, climaxMul: (E.boost.drainMul ?? 1) * g, climaxCapMul: E.boost.capMul ?? 1, esc: f };
+}
+
+/** いまのエスカレートの倍率（見るだけ。演出の数字に） */
+export function evEscalation(e, E, extra = 1) {
+  if (!evRunning(e)) return 1;
+  return escalation(E.escalate, e.gev.round ?? 1, e.gev.pulls ?? 0, extra);
+}
+
+/** イベントの責めの技：一気に濃くなる（その子の densityBurst から。{ flat, pct }）。回を追うごとに E.escalate.density[i] 倍 */
 export function evDensity(e, skillId, E) {
-  return evRunning(e) && e.gev.skill === skillId ? E.density ?? undefined : undefined;
+  if (!(evRunning(e) && e.gev.skill === skillId) || !E.density) return undefined;
+  const d = E.escalate?.density;
+  const m = (d ? d[Math.max(0, Math.min(d.length - 1, (e.gev.round ?? 1) - 1))] : 1) * (e.evAssist?.dens ?? 1);
+  return { flat: E.density.flat * m, pct: E.density.pct * m };
 }
 
 /** 回の拍・間・絵の大きさ（回を追うごとに、多く・速く・大きく） */
@@ -181,7 +218,12 @@ export function evRealtime(c, dt, o) {
     }
     const n = (ev.round ?? 0) + 1;
     const hb = c.body(hero);
-    if (n > 1) c.fx({ type: 'callout', x: hb.x, y: c.head(hero).y - 120, text: `${n} 回目……♡`, color: c.theme(e).main, size: 28 + 4 * n, wobble: 0.08, life: 1.6 });
+    if (n === 2) evAssist(c, e);   // 加勢（仲のいい子が、そばにいれば）
+    else if (n > 2) evAssistLast(c, e);
+    if (n > 1) {
+      c.fx({ type: 'callout', x: hb.x, y: c.head(hero).y - 120, text: `${n} 回目……♡`, color: c.theme(e).main, size: 28 + 4 * n, wobble: 0.08, life: 1.6 });
+      escalateFx(c, e, n, escalation(o.E.escalate, n, ev.pulls ?? 0, (o.extra?.(e) ?? 1) * (e.evAssist?.mul ?? 1)));
+    }
     if (n > 1 && o.tease?.length) sayLater(c, e, 0.05, o.tease[Math.min(o.tease.length - 1, n - 2)]);
     if (o.call?.length) sayLater(c, e, n > 1 ? 0.9 : 0.1, o.call[Math.min(o.call.length - 1, n - 1)]);
     o.onRound?.(e, n);
@@ -189,6 +231,96 @@ export function evRealtime(c, dt, o) {
     ev.skill = skillId;
     c.useSkill(e, skillId, { choiceResolved: true, choiceAnswer: 'timeout', deliberate: true });   // deliberate：離れていても、主人公は歩いて寄らない（席に着いたまま）
   }
+}
+
+/**
+ * イベントの加勢（2026-11-22）：仲のいい子（EVENT_FRIENDS）が、2 回目の始まりに駆け寄ってくる（まれ。B.eventAssist）。
+ *   その子は主役を立てる台詞を言い、主人公を押さえる役（技は使わない。イベントを乗っ取らない）。
+ *   加勢のあいだ、吸う量のエスカレートは ×mul・濃くなる量は ×dens
+ */
+export const EVENT_FRIENDS = {
+  soleImp: { nigiIdol: {
+    join: 'あ、按摩屋さん、手伝うね♡ ……この子の足の裏、すごいでしょ？ わたし、手を握って、逃がさないであげる',
+    last: 'ほら、いちばん気持ちいいコースだよ♡ ぎゅって握ってるから、ぜんぶ踏んでもらお？' } },
+  sexyBunny: { thighBunny: {
+    join: 'せんぱいのショー、特等席で見せてあげるね♡ ……太ももで、お席に押さえておくから',
+    last: 'ほら、せんぱいのクライマックスだよ〜♡ 目、そらしちゃだめ' } },
+  traineeSuccubus: { bustOnee: {
+    join: 'あらあら、実習中？ お姉さんが、見本のお手伝いをしてあげる♡ ……ほら、この子、上手になったでしょう？',
+    last: 'さあ、最後の実習よ。お姉さんがうしろから抱っこしていてあげるから……この子に、ぜんぶ教えてあげて♡' } },
+  hipThief: { hipOnee: {
+    join: '……あの子のお尻、私が仕込んだのよ。逃げ道は、私のお尻でふさいでおくわ',
+    last: '最後まで、あの子のお尻で反省なさい。……私の弟子、悪くないでしょう？' } }
+};
+
+/** 加勢する子の候補：主役と仲がよく、そばにいて、自分のイベントの最中でない子 */
+function evFriendNear(c, e) {
+  const A = c.B.eventAssist;
+  const ids = Object.keys(EVENT_FRIENDS[e.speciesId] ?? {});
+  const hero = c.exp.hero;
+  return c.exp.units.find((u) => u.kind === 'enemy' && u !== e && u.hp > 0 && ids.includes(u.speciesId) && !u.decoyOf && !evRunning(u) && !u.hthHaming
+    && cheb(u, hero) <= A.dist) ?? null;
+}
+
+/** 2 回目の始まり：仲のいい子が、駆け寄って加勢する（一度だけ振る） */
+export function evAssist(c, e) {
+  if (e.evAssist !== undefined && e.evAssist !== null) return e.evAssist;
+  const A = c.B.eventAssist;
+  const f = evFriendNear(c, e);
+  if (!f || Math.random() >= A.chance) { e.evAssist = false; return false; }
+  const L = EVENT_FRIENDS[e.speciesId][f.speciesId];
+  const hero = c.exp.hero;
+  if (cheb(f, hero) > 1) {
+    const p = c.exp.freeNear(hero.tx, hero.ty);
+    if (p) {
+      const from = c.body(f);
+      f.moveTo(p.x, p.y);
+      const to = c.body(f);
+      c.fx({ type: 'flow', from: { x: from.x, y: from.y - 20 }, to: { x: to.x, y: to.y - 20 }, shapes: ['heart', 'dot'], colors: [c.theme(f).main, '#ffd6ec'], count: 14, size: [4, 8], life: 0.45, glow: true });
+    }
+  }
+  f.setDir?.(hero.tx - f.tx, hero.ty - f.ty);
+  f.assisting = e.id;
+  f.lured = true;
+  e.evAssist = { friend: f.id, mul: A.mul, dens: A.densMul };
+  const fh = c.head(f);
+  c.fx({ type: 'callout', delay: 0.2, x: fh.x, y: fh.y - 40, text: `${f.name}が加勢！`, color: c.theme(f).main, size: 22, wobble: 0.1, life: 1.8 });
+  c.fx({ type: 'burst', delay: 0.2, x: fh.x, y: fh.y, shapes: ['heart', 'star'], colors: [c.theme(f).main, c.theme(e).main, '#ffffff'], count: 18, speed: [60, 180], size: [4, 8], life: 0.9, glow: true });
+  c.emit('se', { id: 'bindJoin', tx: f.tx, ty: f.ty, gain: 0.9 });
+  sayLater(c, f, 0.35, L.join);
+  c.emit('log', 'girlNote', { text: `${f.name}が、${e.name}に加勢してきた……！（吸われる量のエスカレート ×${A.mul}）` });
+  return e.evAssist;
+}
+
+/** 最後の回：加勢した子の、もう一言 */
+export function evAssistLast(c, e) {
+  const a = e.evAssist;
+  const f = a ? c.exp.units.find((u) => u.id === a.friend && u.hp > 0) : null;
+  if (!f || a.lastSaid) return;
+  a.lastSaid = true;
+  const L = EVENT_FRIENDS[e.speciesId]?.[f.speciesId];
+  if (L?.last) sayLater(c, f, 0.4, L.last);
+}
+
+/** 加勢した子が、まだ押さえ役か（主役のイベントが続いているあいだ）。終わったら、ふつうに戻す */
+export function evAssistHolding(c, f) {
+  if (f.assisting == null) return false;
+  const host = c.exp.units.find((u) => u.id === f.assisting && u.hp > 0);
+  if (host && (evRunning(host) || host.hthHaming)) return true;
+  f.assisting = null;
+  return false;
+}
+
+/** エスカレートの演出：吸う量の倍率と、ピンクの波・ハート（回を追うほど大きく） */
+export function escalateFx(c, e, n, f) {
+  const hero = c.exp.hero;
+  const hb = c.body(hero);
+  const shown = f >= 10 ? Math.round(f) : Math.round(f * 10) / 10;
+  c.fx({ type: 'callout', delay: 0.35, x: hb.x, y: c.head(hero).y - 160, text: `吸われる量 ×${shown}♡`, color: '#ff3d8b', size: 22 + 3 * n, wobble: 0.1, life: 1.8 });
+  c.fx({ type: 'wash', delay: 0.3, color: '#ff5fa2', alpha: Math.min(0.5, 0.18 + 0.08 * n), mode: 'edge', life: 1.2, inSec: 0.1 });
+  c.fx({ type: 'swirl', delay: 0.3, x: hb.x, y: hb.y - 20, shapes: ['heart'], colors: ['#ff5fa2', '#ff3d8b', '#ffffff'], count: 10 + 6 * n, r0: 140, r1: 12, turns: 1, life: 0.9, size: [4, 8], glow: true });
+  c.emit('se', { id: 'heartBurst', delay: 0.3, gain: 0.6 + 0.15 * n });
+  c.emit('log', 'girlNote', { text: `責めが、どんどん激しくなる……（吸われる量 ×${shown}）` });
 }
 
 export { sayLater, pick };

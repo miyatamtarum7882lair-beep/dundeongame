@@ -33,6 +33,7 @@ import { EncoreShowView } from './ui/encoreShowView.js';
 import { openEnemyInspect } from './ui/enemyInspect.js';
 import { getSoftness, softHearts, softnessTier } from './battle/softness.js';
 import { openDreamView } from './ui/dreamView.js';
+import { openStageClearView } from './ui/stageClearView.js';
 import { themeOf } from './data/enemyThemes.js';
 import { applyDream } from './battle/dream.js';
 import { isKissBind } from './data/kissSounds.js';
@@ -608,6 +609,7 @@ const soloView = new SoloSceneView({
   loadPortrait: (id) => loadEnemyPortrait(id),
   onPeak: () => { if (!combat.soloPeak()) soloView.climaxEnded(); },
   onEnd: () => { combat.soloEnd(); scheduleSave(save); },
+  onBeat: (i) => combat.soloFlowBeat(i),   // 流れの型の段：経験値が濃くなる
   playSE: (id, opts) => audio.playSE(id, opts),
   getPoint: (speciesId, attr) => getCharmPointsForAttr(save.persistent, speciesId, attr, B.charm)?.[0] ?? null   // その技の部位のチャームポイント
 });
@@ -816,7 +818,7 @@ combat.on('heroExpDrained', (info) => {
   // 経験値を吸われるたびに「ぐにっ、ぐにっ」
   if (performance.now() / 1000 - lastSquishSe >= B.audio.squishIntervalSec) {
     lastSquishSe = performance.now() / 1000;
-    audio.playSE('expSquish', { gain: 0.8 + 0.2 * Math.min(1, info.amount / Math.max(1, B.battle.expDrainBase * 0.2 * combat.stackedFallMul())), params: { ...(info.soft != null ? { soft: info.soft } : {}), attr: info.attr } });   // 部位ごとに、吸われる音が違う
+    audio.playSE('expSquish', { gain: 0.8 + 0.2 * Math.min(1, info.amount / Math.max(1, B.battle.expDrainBase * 0.2 * combat.stackedFallMul())), params: { ...(info.soft != null ? { soft: info.soft } : {}), attr: info.sound ?? info.attr } });   // 部位ごとに（その子だけの音があれば、それで）、吸われる音が違う
   }
   if (info.levelsLost > 0) {
     audio.playSE('levelDown');
@@ -1188,9 +1190,33 @@ exploration.on('stageClear', ({ stageId, count }) => {
   const next = STAGES.find((st) => st.unlockAfter === stageId && !st.planned);
   if (count === 1 && next) floatLog.push({ text: `ステージ${next.no}「${next.name}」に入れるようになった！`, color: 'gold', mark: '★', importance: 'major' });
 });
-exploration.on('dungeonClear', () => {
-  floatLog.push({ text: `${stageOf(save.currentRun.stageId).name}をクリアした！ 拠点に戻ります`, color: 'gold', mark: '▲', importance: 'major' });
-  later(1.5, () => showBaseCamp());
+// ステージクリア（2026-11-22）：その場で止めて、クリアの演出。閉じたら、冒険を片付けて（finish）拠点へ
+exploration.on('dungeonClear', (info) => {
+  const st = stageOf(info.stageId);
+  const next = info.first ? STAGES.find((x) => x.unlockAfter === info.stageId && !x.planned) : null;
+  floatLog.push({ text: `${st.name}をクリアした！`, color: 'gold', mark: '★', importance: 'major' });
+  combat.clearChoice?.();
+  clock.pause('stageClear');
+  bgm.play(null);
+  const rows = [
+    { label: '抜けた階', value: `${info.floors} 階` },
+    { label: 'いまのレベル', value: `Lv ${info.level.toLocaleString()}` },
+    ...(info.startLevel ? [{ label: '吸われたレベル', value: `${Math.max(0, info.startLevel - info.level).toLocaleString()} 段` }] : []),
+    { label: '果てた回数', value: `${info.climaxes} 回` },
+    { label: '持ち帰った所持金', value: `${info.gold.toLocaleString()} G` },
+    { label: '雪辱ポイント', value: `+${info.rp}` }
+  ];
+  openStageClearView({
+    name: st.name, no: st.no, rows, unlock: next ? `ステージ${next.no}「${next.name}」` : null,
+    fontFamily: B.ui.fontFamily, autoSec: 14,
+    playSe: (id) => audio.playSE(id),
+    onDone: () => {
+      clock.resume('stageClear');
+      info.finish?.();
+      bgm.play('explore');
+      showBaseCamp();
+    }
+  });
 });
 exploration.startBase();   // タイトルの裏も、拠点マップ（ダンジョンの階のログを出さない）
 showTitleScreen();
@@ -1485,7 +1511,7 @@ function openWeaponRack() {
 
 function openBaseDebug() {
   openBaseOverlay('debug', (done) => {
-    const editor = openTitleDebugPanel({ save, B, onClose: () => { editor.remove(); done(); } });
+    const editor = openTitleDebugPanel({ save, B, playSe: (id, o) => audio.playSE(id, o), onClose: () => { editor.remove(); done(); } });
     Object.assign(editor.style, { position: 'fixed', zIndex: '960' });
     document.body.append(editor);
   });
@@ -1744,7 +1770,7 @@ function openMenu(tab = 'settings') {
       return res;
     },
     openDebugSettings: atBase() ? () => {
-      const editor = openTitleDebugPanel({ save, B, onClose: () => { scheduleSave(save); editor.remove(); } });
+      const editor = openTitleDebugPanel({ save, B, playSe: (id, o) => audio.playSE(id, o), onClose: () => { scheduleSave(save); editor.remove(); } });
       Object.assign(editor.style, { position: 'fixed', zIndex: '960' });
       document.body.append(editor);
     } : null,

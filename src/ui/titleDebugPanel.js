@@ -98,7 +98,7 @@ function section(parent, title) {
 }
 
 /** Build a title-screen debug editor. Changes are written into the active save immediately. */
-export function openTitleDebugPanel({ save, B, onClose }) {
+export function openTitleDebugPanel({ save, B, onClose, playSe = null }) {
   const run = save.currentRun;
   const options = ensureDebugOptions(save.persistent);
   repairHeroStats(run.hero, B.debug.heroLevelMax);
@@ -125,6 +125,28 @@ export function openTitleDebugPanel({ save, B, onClose }) {
   priest.checked = options.priestCompanion !== false;
   priest.addEventListener('change', () => { options.priestCompanion = priest.checked; });
   addRow(party, '僧侶を同行させる', priest);
+
+  // 吸われる音を試す（2026-11-22）：部位ごとの音と、柔らかさ
+  if (playSe) {
+    const snd = section(panel, '吸われる音を試す');
+    const soft = make('input');
+    soft.type = 'range';
+    soft.min = '0';
+    soft.max = '1';
+    soft.step = '0.1';
+    soft.value = '0.5';
+    addRow(snd, '柔らかさ（0 硬い 〜 1 柔らかい）', soft);
+    const row = make('div');
+    Object.assign(row.style, { display: 'flex', flexWrap: 'wrap', gap: '6px', margin: '6px 0' });
+    for (const [attr, label] of [['mouth', '口 ちゅぽっ'], ['bust', '胸 むにゅうっ'], ['hip', '尻 ドスン'], ['foot', '足 ドチュッ'], ['hand', '手 しこっ'], ['thigh', '太もも ぎゅうっ']]) {
+      const b = make('button', label);
+      b.type = 'button';
+      Object.assign(b.style, { padding: '6px 10px', cursor: 'pointer', color: '#fff', background: '#4a2a55', border: '1px solid #d88db8', borderRadius: '6px' });
+      b.addEventListener('click', () => playSe('expSquish', { params: { attr, soft: Number(soft.value) } }));
+      row.append(b);
+    }
+    snd.append(row);
+  }
 
   // ステージ：クリアしていなくても、作ってあるステージを全部選べる
   const stageSec = section(panel, 'ステージ');

@@ -111,17 +111,28 @@ export const girlMethods = {
   },
 
   girlDrainMul(e, skillId, flags) {
-    return this.girlHook('drainMul', e, skillId, flags) ?? 1;
+    return (this.girlHook('drainMul', e, skillId, flags) ?? 1) * (this.burstHabitDrainMul?.(e) ?? 1);   // 負けぐせ：その子の技で吸われやすい
   },
 
   /** 経験値を吸う量・上限の倍率（いまの階の子の expBoost。お尻シーフのハメハメ）：{ mul, capMul } か null */
-  expDrainBoost() {
+  //   peek：見るだけ（吸われた回数を数えない。エスカレートが進まない）
+  expDrainBoost({ peek = false } = {}) {
     let out = null;
     for (const kit of this.girlKitsHere()) {
-      const b = kit.expBoost?.call(this);
-      if (b) out = { mul: (out?.mul ?? 1) * (b.mul ?? 1), capMul: (out?.capMul ?? 1) * (b.capMul ?? 1), beatMul: (out?.beatMul ?? 1) * (b.beatMul ?? 1) };
+      const b = kit.expBoost?.call(this, { peek });
+      if (b) out = { mul: (out?.mul ?? 1) * (b.mul ?? 1), capMul: (out?.capMul ?? 1) * (b.capMul ?? 1), beatMul: (out?.beatMul ?? 1) * (b.beatMul ?? 1),
+        climaxMul: (out?.climaxMul ?? 1) * (b.climaxMul ?? b.mul ?? 1), climaxCapMul: (out?.climaxCapMul ?? 1) * (b.climaxCapMul ?? b.capMul ?? 1) };
     }
     return out;
+  },
+
+  /** 主人公が歩こうとした（その子の heroMoveCheck）：'wait'（その場で 1 ターン）・'block'・{ dx, dy } か null */
+  girlMoveCheck(dx, dy) {
+    for (const kit of this.girlKitsHere()) {
+      const r = kit.heroMoveCheck?.call(this, dx, dy);
+      if (r) return r;
+    }
+    return null;
   },
 
   /** 最後のドレインを、まだしない（つづけて果てさせる途中。お尻シーフのハメハメの 1・2 回目） */

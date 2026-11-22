@@ -276,8 +276,8 @@ export const bunnyKit = {
   },
 
   /** イベントの責めのあいだ：吸う量・上限が大きい（おしりでハメハメと同じ） */
-  expBoost() {
-    return evBoost(this, ID, ecfg(this));
+  expBoost(o = {}) {
+    return evBoost(this, ID, ecfg(this), o);   // 責めが進むほど、どんどん増える
   },
 
   /** イベントの責めの技：一気に濃くなる */

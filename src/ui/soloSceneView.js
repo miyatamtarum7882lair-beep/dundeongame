@@ -8,6 +8,8 @@
 //     吸った経験値のポップアップも、その部位のまわりに出る
 //   部位ごとの動き（絶頂でいちばん強く）：胸は押し付ける・口は吸い付く・手はしごいて握る・尻は擦り付けて押し潰す・足は踏みつける
 //   最後のドレイン（combat の finalDrainCharge → finalSqueeze）：台詞で溜めて、チャームポイントで最後の一滴まで絞る
+//   流れの型（2026-11-22。data/climaxFlows.js）：info.steps があれば、責めの代わりにその段（止める・拍に合わせて鳴る・数える）。
+//     段に入るたびに onBeat(i)（combat.soloFlowBeat）で経験値が濃くなり、「濃くなる」の札が出る
 import { finisherStyleOf } from '../data/finisherStyles.js';
 import { charmFocus } from '../data/charmPoint.js';
 
@@ -53,6 +55,11 @@ export function charmMotion(attr, t, k, kick = 0) {
   }
 }
 
+// 部位ごとの動きの、1 拍の速さ（回/秒。charmMotion と同じ）。拍に合わせて鳴らすとき、動きの速さをそろえる
+const CYCLE_HZ = { foot: 1.3, bust: 4.2 / (2 * Math.PI), mouth: 7 / (2 * Math.PI), hand: 5.5 / (2 * Math.PI), hip: 3.2 / (2 * Math.PI) };
+// 拍の山（踏みこんだところ）が来る、1 拍の中の位置（足は 0.25。ほかは山の頂上）
+const CYCLE_PEAK = { foot: 0.25, bust: 0.25, mouth: 0.25, hand: 0.25, hip: 0.25 };
+
 export class SoloSceneView {
   /**
    * @param {object} o
@@ -63,8 +70,8 @@ export class SoloSceneView {
    * @param {(id: string, opts?: object) => void} o.playSE
    * @param {(speciesId: string, attr: string) => {cx:number, cy:number, zoom:number}|null} [o.getPoint] その技の部位のチャームポイント（一枚絵の上の割合）
    */
-  constructor({ B, loadPortrait, onPeak, onEnd, playSE, getPoint = () => null }) {
-    Object.assign(this, { B, loadPortrait, onPeak, onEnd, playSE, getPoint });
+  constructor({ B, loadPortrait, onPeak, onEnd, playSE, getPoint = () => null, onBeat = null }) {
+    Object.assign(this, { B, loadPortrait, onPeak, onEnd, playSE, getPoint, onBeat });
     this.cur = null;
   }
 
@@ -75,10 +82,11 @@ export class SoloSceneView {
   show(info) {
     const S = this.B.solo.sceneSec;
     const lead = info.units[0];
-    const sudden = !info.lines.tease;   // C（見とれて果てる）・D（暴発）は、いきなり果てる
+    const sudden = !info.lines.tease && !info.steps;   // C（見とれて果てる）・D（暴発）は、いきなり果てる
+    const teases = info.steps ? info.steps.map((st) => ({ ...st })) : (info.lines.tease ?? []).map((t, i) => ({ kind: 'tease', text: t, sec: S.tease, i }));
     const steps = [
       ...(sudden ? [] : [{ kind: 'see', text: info.lines.see, sec: S.see }]),
-      ...(sudden ? [] : info.lines.tease.map((t, i) => ({ kind: 'tease', text: t, sec: S.tease, i }))),
+      ...(sudden ? [] : teases),
       { kind: 'peak', text: info.lines.peak, sec: Infinity },
       { kind: 'after', text: info.lines.after, sec: info.kind === 'burst' ? S.afterBurst ?? S.after : S.after }
     ];
@@ -95,6 +103,7 @@ export class SoloSceneView {
       sucks: [],         // チャームポイントへ縮んでいく輪
       final: null,       // 最後のドレイン { phase: 'charge'|'squeeze', age, sec, line }
       kick: 0,           // 絞った瞬間の押し込み
+      tag: null,         // 流れの型：「経験値が濃くなる」の札 { text, age }
       t: 0               // 動きの時計
     };
     this.cur = cur;
@@ -114,7 +123,24 @@ export class SoloSceneView {
       this.close();
       return;
     }
-    if (st.kind === 'tease') {
+    if (st.kind === 'tease' && st.flowIndex != null) {
+      // 流れの型の段：止める・拍に合わせて鳴る・数える。段に入ったら、経験値が濃くなる
+      c.sfx = st.sfx ? { text: st.sfx, age: 0 } : null;
+      c.pulse = 1;
+      st.tapIdx = 0;
+      st.countIdx = -1;
+      st.hbAcc = 0;
+      if (st.taps) c.t = 0;   // 拍の頭をそろえる
+      if (st.se) this.playSE?.(st.se, { gain: 0.8 });
+      if (st.assist) this.playSE?.('bindJoin', { gain: 0.9 });
+      if (st.hold) {
+        this.playSE?.('lowMpHeartbeat', { gain: 0.9 });
+        this.playSE?.('tick', { gain: 0.7 });
+      } else if (st.away) this.playSE?.('missWhoosh', { gain: 0.6 });
+      else if (!st.taps && !st.counts && !st.se) this.playSE?.('lowMpHeartbeat', { gain: 0.6 + 0.08 * st.i });
+      const res = this.onBeat?.(st.flowIndex);
+      if (res?.gain > 0) c.tag = { text: `経験値が濃くなる +${Math.round(res.gain)}（×${res.mul >= 10 ? Math.round(res.mul) : res.mul.toFixed(1)}）`, age: 0, big: Boolean(st.hold || st.back) };
+    } else if (st.kind === 'tease') {
       // 責め：その部位の型の言葉。段が進むほど、一枚絵に寄っていく
       const words = c.style.texts ?? ['♡'];
       c.sfx = { text: words[st.i % words.length], age: 0 };
@@ -202,6 +228,7 @@ export class SoloSceneView {
     for (const s of c.sucks) s.age += dt;
     c.sucks = c.sucks.filter((s) => s.age < s.life);
     if (c.sfx) c.sfx.age += dt;
+    if (c.tag) c.tag.age += dt;
     c.kick = Math.max(0, c.kick - dt * 2.6);
     const st = c.steps[c.index];
     if (!st) return;
@@ -230,16 +257,56 @@ export class SoloSceneView {
         if (c.streams.length > 220) c.streams.splice(0, c.streams.length - 220);
       }
     }
-    // 部位ごとの動きの時計（溜めの間は、じっと押し当てたまま、ゆっくりに）
-    c.t += dt * (fin?.phase === 'charge' ? 0.35 : 1);
+    if (st.flowIndex != null) this.flowUpdate(c, st, dt);
+    // 部位ごとの動きの時計（溜めの間は、じっと押し当てたまま、ゆっくりに。流れの型：止める段はほとんど止まり、拍の段は鳴る拍に合わせる）
+    const attr = c.info.attr;
+    const speed = st.hold || st.away ? 0.04 : st.sync && st.taps ? (st.taps / st.sec) / (CYCLE_HZ[attr] ?? 1) : st.speed ?? 1;
+    c.t += dt * (fin?.phase === 'charge' ? 0.35 : st.flowIndex != null ? speed : 1);
     // チャームポイントへの寄り：責めが進むほど寄り、絶頂でいちばん寄る
     const F = this.B.solo.charmFocus;
-    const focusTarget = !c.points.some(Boolean) ? 0 : st.kind === 'tease' ? F.tease * (st.i + 1) : st.kind === 'peak' ? 1 : st.kind === 'after' ? F.after : 0;
+    const focusTarget = !c.points.some(Boolean) ? 0 : st.kind === 'tease' ? st.focus ?? F.tease * (st.i + 1) : st.kind === 'peak' ? 1 : st.kind === 'after' ? F.after : 0;
     c.focus += (focusTarget - c.focus) * Math.min(1, dt * 2.2);
     const finQ = fin ? (fin.phase === 'charge' ? clamp01(fin.age / Math.max(0.1, fin.sec)) : 1) : 0;
-    const target = st.kind === 'see' ? 1 : st.kind === 'tease' ? 1.04 + 0.04 * (st.i + 1) : st.kind === 'peak' ? 1.18 + 0.14 * finQ : 1.06;
+    const target = st.kind === 'see' ? 1 : st.kind === 'tease' ? st.zoom ?? 1.04 + 0.04 * (st.i + 1) : st.kind === 'peak' ? 1.18 + 0.14 * finQ : 1.06;
     c.zoom += (target - c.zoom) * Math.min(1, dt * 3);
     if (c.age >= st.sec) this.goto(c.index + 1);
+  }
+
+  /** 流れの型の段：拍に合わせて吸われる音（と押し込み）・数える数字・止めているあいだの鼓動 */
+  flowUpdate(c, st, dt) {
+    const attr = c.info.attr;
+    if (st.taps) {
+      const rate = st.taps / st.sec;
+      const peak = st.sync ? CYCLE_PEAK[attr] ?? 0.25 : 0;
+      while (st.tapIdx < st.taps && c.age >= (st.tapIdx + peak) / rate) {
+        const k = st.tapIdx / Math.max(1, st.taps - 1);
+        this.playSE?.('expSquish', { gain: 0.7 + 0.3 * (st.k ?? 0.5), params: { attr: st.tapAttr ?? attr, soft: 0.5 + 0.3 * k } });
+        c.kick = Math.max(c.kick, 0.35 + 0.5 * (st.k ?? 0.5));
+        c.pulse = 1;
+        c.glow = Math.min(1.4, c.glow + 0.25);
+        st.tapIdx++;
+      }
+    }
+    if (st.counts?.length) {
+      const idx = Math.min(st.counts.length - 1, Math.floor(c.age / (st.sec / st.counts.length)));
+      if (idx !== st.countIdx) {
+        st.countIdx = idx;
+        const n = st.counts[idx];
+        const back = st.back && idx === st.counts.length - 1;
+        c.sfx = { text: back ? `${n}♡（もう一回）` : `${n}`, age: 0, count: true };
+        c.pulse = 1;
+        this.playSE?.('countHeart', { gain: 1, params: { n, back } });   // どくん、どくん（数が減るほど、速く強く）
+        if (back) this.playSE?.('insultGiggle', { gain: 0.6 });
+      }
+    }
+    if (st.hold || (st.tense && !st.counts)) {
+      st.hbAcc += dt;
+      if (st.hbAcc >= (st.hold ? 0.62 : 0.8)) {
+        st.hbAcc = 0;
+        c.pulse = 1;
+        this.playSE?.('lowMpHeartbeat', { gain: 0.8 });
+      }
+    }
   }
 
   close() {
@@ -374,7 +441,7 @@ export class SoloSceneView {
     // 一枚絵（中央）。脈打ち・寄り・部位ごとの動き（チャームポイントを中心に）
     const L = this.layout();
     const { total } = L;
-    const k = !st ? 0 : st.kind === 'peak' ? 1 : st.kind === 'tease' ? 0.35 : st.kind === 'after' ? 0.12 : 0;
+    const k = !st ? 0 : st.kind === 'peak' ? 1 : st.kind === 'tease' ? (st.hold || st.away ? 0.04 : st.k ?? 0.35) : st.kind === 'after' ? 0.12 : 0;
     const motions = c.info.units.map((u, i) => charmMotion(c.info.attrs?.[i] ?? c.info.attr, c.t + i * 0.37, k, c.kick));
     g.globalAlpha = a;
     c.images.forEach((img, i) => {
@@ -434,6 +501,15 @@ export class SoloSceneView {
       g.fillStyle = vg;
       g.fillRect(0, 0, W, H);
     }
+    // 流れの型：止める段は、まわりが暗くなり、縁がピンクに脈打つ（いまにも出そう）
+    if (st?.hold || st?.tense) {
+      const beat = (st.hold ? 0.5 : 0.3) + (st.hold ? 0.5 : 0.35) * c.pulse;
+      const vg = g.createRadialGradient(W / 2, H * 0.45, H * 0.25, W / 2, H * 0.45, W * 0.7);
+      vg.addColorStop(0, 'rgba(255, 45, 134, 0)');
+      vg.addColorStop(1, `rgba(255, 45, 134, ${(0.28 * beat * a).toFixed(3)})`);
+      g.fillStyle = vg;
+      g.fillRect(0, 0, W, H);
+    }
     // その子の色の縁の光
     g.fillStyle = `${c.th.main}${Math.round(40 * a * (0.5 + 0.5 * c.pulse)).toString(16).padStart(2, '0')}`;
     g.fillRect(0, 0, W, 6);
@@ -443,7 +519,7 @@ export class SoloSceneView {
       const t = c.sfx.age;
       const s = 1 + 0.25 * Math.max(0, 1 - t * 4);
       g.save();
-      g.font = `900 40px ${this.B.ui.fontFamily}`;
+      g.font = `900 ${c.sfx.count ? 64 : 40}px ${this.B.ui.fontFamily}`;
       // 一枚絵の右横。長い言葉（最後の一滴まで……）でも、画面からはみ出さないように
       const tw = g.measureText(c.sfx.text).width * s;
       const tx = Math.max(24, Math.min(W / 2 + total / 2 + 30, W - tw - 24));
@@ -456,6 +532,22 @@ export class SoloSceneView {
       g.strokeText(c.sfx.text, 0, 0);
       g.fillStyle = c.th.main;
       g.fillText(c.sfx.text, 0, 0);
+      g.restore();
+    }
+    // 流れの型：「経験値が濃くなる」の札（上の中央で、ふわっと出て消える）
+    if (c.tag && c.tag.age < 1.8) {
+      const t = c.tag.age;
+      g.save();
+      g.globalAlpha = a * clamp01(t * 5) * clamp01((1.8 - t) * 2.5);
+      g.font = `900 ${c.tag.big ? 28 : 22}px ${this.B.ui.fontFamily}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineWidth = 6;
+      g.strokeStyle = 'rgba(40, 0, 30, 0.9)';
+      const ty = H * 0.13 - 14 * clamp01(t);
+      g.strokeText(`とろっ……♡ ${c.tag.text}`, W / 2, ty);
+      g.fillStyle = c.tag.big ? '#ff2d86' : '#ffb347';
+      g.fillText(`とろっ……♡ ${c.tag.text}`, W / 2, ty);
       g.restore();
     }
     // 見出し（C・D）
@@ -555,7 +647,7 @@ export class SoloSceneView {
     g.fill();
     g.stroke();
     // 名前の札
-    const name = c.info.units.map((u) => u.name).join(' × ');
+    const name = st.speaker ? `${st.speaker}（加勢）` : c.info.units.map((u) => u.name).join(' × ');
     g.font = `bold 18px ${font}`;
     const nw = g.measureText(name).width + 28;
     g.fillStyle = c.th.main;

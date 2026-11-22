@@ -4,6 +4,8 @@
 //   ほぐれ（主人公につく。0〜100）：足の技で上がる。花畑の上では ×1.5。高いほど、にゅっこにゅっこの拍と吸う量が増える
 //   イベント「お花畑のあしうら按摩屋さん」（1 階に 1 回。docs/stage2/design.md 14 章）：見つかると、近くの花畑にお店を開く。
 //     お店の床に入るか隣に来ると「寝ころんで？」。断らない・黙っていると、つんつん → ふみふみ → にゅっこにゅっこ特別コース（最後で果てる）
+//   ちょこまか（2026-11-22）：足で当てるたびに、主人公のまわりの別のマスへぴょんと回りこむ（背中側を好む）。
+//     背中から足払い：転ぶのが長い。2 マス先からスライディングの足払い。転んだら、離れていても飛びついて、にゅっこにゅっこ
 //   数値は balance.js の girls.soleImp（data/stage2Girls.js）、台詞は data/dialogue/stage2.js の SOLE_DIALOGUE
 import { SOLE_DIALOGUE } from '../../data/dialogue/stage2.js';
 import { DECO } from '../../dungeon/generate.js';
@@ -118,6 +120,60 @@ export function trip(c, e, pin = true) {
   if (n) c.emit('log', 'girlNote', { text: `あしうら小悪魔のくすくす笑いで、まわりの ${n} 人に居場所を知られた` });
 }
 
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+const chebU = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
+
+/** 主人公の背中側にいるか（主人公の向きと、反対の側） */
+export function behindHero(c, e) {
+  const h = c.exp.hero;
+  const d = h.dir ?? { dx: 0, dy: 1 };
+  return chebU(e, h) <= 1 && (e.tx - h.tx) * d.dx + (e.ty - h.ty) * d.dy < 0;
+}
+
+/** 主人公の隣の空いたマス。背中側から順に（同じなら、くじ） */
+function spotsAroundHero(c, e) {
+  const h = c.exp.hero;
+  const d = h.dir ?? { dx: 0, dy: 1 };
+  const list = [];
+  for (const [dx, dy] of DIRS) {
+    const x = h.tx + dx;
+    const y = h.ty + dy;
+    if (!c.exp.map.isWalkable(x, y) || (x === e.tx && y === e.ty)) continue;
+    const u = c.exp.unitAt(x, y);
+    if (u && u !== e) continue;
+    list.push({ x, y, score: dx * d.dx + dy * d.dy + Math.random() * 0.5 });
+  }
+  return list.sort((a, b) => a.score - b.score);
+}
+
+/** ちょこまか：ぴょんと、主人公のまわりの別のマスへ（背中側を好む） */
+export function dart(c, e) {
+  const p = spotsAroundHero(c, e)[0];
+  if (!p) return false;
+  c.later(cfg(c).dart.delay, () => {
+    if (!c.exp.units.includes(e) || e.hp <= 0 || c.bound || c.solo || c.climax.isClimax() || c.exp.unitAt(p.x, p.y)) return;
+    if (chebU(e, c.exp.hero) > 1) return;   // そのあいだに離れた
+    const b0 = c.body(e);
+    e.moveTo(p.x, p.y);
+    c.exp.refresh?.();
+    const b = c.body(e);
+    c.fx({ type: 'burst', x: b0.x, y: b0.y - 10, shapes: ['heart', 'star'], colors: ['#9966ff', '#ffd6ec'], count: 6, speed: [30, 90], size: [3, 6], life: 0.5, glow: true });
+    c.fx({ type: 'callout', x: b.x, y: c.head(e).y - 30, text: 'ぴょんっ♡', color: '#9966ff', size: 16, life: 0.9 });
+    c.emit('se', { id: 'heelStep', tx: p.x, ty: p.y, gain: 0.7 });
+    if (Math.random() < 0.5) sayLater(c, e, 0.1, pick(SYS.dart));
+  });
+  return true;
+}
+
+/** すべりこむ：主人公の隣へ（スライディングの足払いが当たった） */
+function slideIn(c, e) {
+  if (chebU(e, c.exp.hero) <= 1) return;
+  const near = spotsAroundHero(c, e).sort((a, b) => Math.max(Math.abs(a.x - e.tx), Math.abs(a.y - e.ty)) - Math.max(Math.abs(b.x - e.tx), Math.abs(b.y - e.ty)))[0];
+  if (!near) return;
+  e.moveTo(near.x, near.y);
+  c.exp.refresh?.();
+}
+
 export const soleKit = {
   id: ID,
 
@@ -158,11 +214,22 @@ export const soleKit = {
       return;
     }
     if (skillId === 'soleTrip') {
+      const back = behindHero(this, e);
+      const far = chebU(e, this.exp.hero) > 1;
+      if (far) { slideIn(this, e); sayLater(this, e, 0.1, pick(SYS.slide)); }
       trip(this, e, false);
-      addLoose(this, L.trip + (flag(this, 'trip') ? 10 : 0), e);   // ころばせ上手（ウェブ）
+      addLoose(this, L.trip + (flag(this, 'trip') ? 10 : 0) + (back ? cfg(this).dart.behindLoose : 0), e);   // ころばせ上手（ウェブ）
+      if (back) {   // 背中から：長く転ぶ
+        this.handleEvents(this.conditions.addStatus('pinned', 1 + cfg(this).dart.behindPin), e, skillId);
+        const hb = this.body(this.exp.hero);
+        this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: this.head(this.exp.hero).y - 90, text: 'うしろから……ころーん（長く転ぶ）', color: '#9966ff', size: 18, life: 1.6 });
+        sayLater(this, e, 0.6, SYS.behind[0]);
+      }
     } else if (skillId === 'soleShow') addLoose(this, L.show, e);
     else if (NYUKKO.includes(skillId)) addLoose(this, 4, e);
     else addLoose(this, L.hit, e);
+    // ちょこまか：足で当てたら、ぴょんと回りこむ（転ばせたあとは、そのまま乗る）
+    if (!NYUKKO.includes(skillId) && skillId !== 'soleTrip' && !tripped(this) && chebU(e, this.exp.hero) <= 1) dart(this, e);
     if (skillId === 'soleTap' && flag(this, 'soft') && Math.random() < 0.25) this.handleEvents(this.conditions.addStatus('gazeLocked', 1), e, skillId);
     // つま先立ち（ウェブ）：つんつんでも、ときどき転ぶ
     if (skillId === 'soleTap' && flag(this, 'toe') && !tripped(this) && Math.random() < 0.15) trip(this, e);
@@ -201,8 +268,8 @@ export const soleKit = {
   },
 
   /** イベントの責めのあいだ：吸う量・上限が大きい（おしりでハメハメと同じ） */
-  expBoost() {
-    return evBoost(this, ID, ecfg(this));
+  expBoost(o = {}) {
+    return evBoost(this, ID, ecfg(this), o);   // 責めが進むほど、どんどん増える
   },
 
   /** イベントの責めの技：一気に濃くなる */
@@ -271,10 +338,36 @@ export const soleKit = {
       if (Math.random() < 0.3 && this.exp.map.isVisible?.(e.tx, e.ty)) sayLater(this, e, 0.1, pick(SYS.shopCall));
       return true;
     }
-    if (!flag(this, 'ai') || this.bound) return false;
+    if (this.bound) return false;
+    const C = cfg(this).chase;
     const hero = this.exp.hero;
-    if (Math.max(Math.abs(e.tx - hero.tx), Math.abs(e.ty - hero.ty)) > 1) return false;
-    if (tripped(this)) { this.useSkill(e, 'soleNyukko', {}); return true; }
+    const d = chebU(e, hero);
+    const turnNow = this.exp.turnCount ?? 0;
+    // 転んでいる：隣ならにゅっこにゅっこ。離れていても、pounce マスから飛びついて
+    if (tripped(this)) {
+      if (d <= 1) { this.useSkill(e, 'soleNyukko', {}); return true; }
+      if (d <= (flag(this, 'ai') ? C.pounceUp : C.pounce) && this.exp.map.isVisible?.(e.tx, e.ty)) {
+        const p = spotsAroundHero(this, e)[0];
+        if (p) {
+          const b0 = this.body(e);
+          e.moveTo(p.x, p.y);
+          this.exp.refresh?.();
+          const b = this.body(e);
+          this.fx({ type: 'swirl', x: b0.x, y: b0.y - 20, shapes: ['heart'], colors: ['#9966ff', '#ffd6ec'], count: 10, r0: 60, r1: 6, turns: 0.8, life: 0.5, size: [3, 6], glow: true });
+          this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 30, text: 'とぉっ♡（飛びつかれた）', color: '#9966ff', size: 18, life: 1.2 });
+          this.emit('se', { id: 'footPress', tx: p.x, ty: p.y, gain: 0.8 });
+          sayLater(this, e, 0.05, pick(SYS.pounce));
+          this.useSkill(e, 'soleNyukko', {});
+          return true;
+        }
+      }
+    }
+    // すべりこみの足払い：slideDist マスから（足もとねらい：隣でも、まず足払い）
+    if (!tripped(this) && (e.soleTripReady ?? -99) <= turnNow && (d === C.slideDist || (d <= 1 && flag(this, 'ai'))) && this.exp.map.isVisible?.(e.tx, e.ty)) {
+      e.soleTripReady = turnNow + C.tripCooldown;
+      this.useSkill(e, 'soleTrip', {});
+      return true;
+    }
     return false;
   },
 

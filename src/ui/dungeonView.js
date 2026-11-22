@@ -849,6 +849,8 @@ function drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time) {
  * 女の子ごとの見た目の印。ももちゃん：まわりの甘い匂いのもや
  */
 function drawGirlGlow(g, unit, x, y, run, time, B) {
+  if (unit.stanceMark) drawStanceMark(g, unit.stanceMark, x, y, time, B);
+  else if (unit.windupMark && unit.pendingSkill?.skillId === unit.windupMark.skillId) drawStanceMark(g, unit.windupMark, x, y, time, B);   // 強い技の予告
   if (unit.unique) {
     // ユニーク：足元に金の輪（ゆっくり回る、二重の輪）
     const T = B.tile.size;
@@ -885,6 +887,64 @@ function drawGirlGlow(g, unit, x, y, run, time, B) {
     return;
   }
   void run;
+}
+
+/**
+ * 構えの印（2026-11-22。お尻お姉さん）：足元に脈打つ紫の盾の輪、頭の上に「構え」の札と、残りのターン・返された回数。
+ *   mark = { color, title, sub, left, count, max, warn }。warn：主人公が隣にいる（いま叩くと、返される）
+ */
+function drawStanceMark(g, m, x, y, time, B) {
+  const T = B.tile.size;
+  const beat = 0.5 + 0.5 * Math.sin(time * (m.warn ? 9 : 4));
+  g.save();
+  // 足元：二重の輪と、内側の光
+  const grad = g.createRadialGradient(x, y - 6, 2, x, y - 6, T * 0.62);
+  grad.addColorStop(0, `${m.color}55`);
+  grad.addColorStop(1, `${m.color}00`);
+  g.fillStyle = grad;
+  g.beginPath();
+  g.ellipse(x, y - 6, T * 0.62, T * 0.28, 0, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = m.warn ? '#ff3d6e' : m.color;
+  g.lineWidth = 3 + 2 * beat;
+  g.globalAlpha = 0.65 + 0.35 * beat;
+  g.beginPath();
+  g.ellipse(x, y - 6, T * (0.5 + 0.06 * beat), T * (0.22 + 0.03 * beat), 0, 0, Math.PI * 2);
+  g.stroke();
+  // 頭の上の札
+  const top = y - B.tile.spriteH - 26 - 3 * beat;
+  g.globalAlpha = 1;
+  g.font = 'bold 15px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const line1 = m.left != null ? `${m.title}（残り ${m.left}）` : m.title;
+  const line2 = m.warn ? 'いま叩くと、返される！' : m.sub;
+  const w = Math.max(g.measureText(line1).width, g.measureText(line2).width) + 22;
+  g.fillStyle = 'rgba(30, 10, 50, 0.85)';
+  g.strokeStyle = m.warn ? '#ff3d6e' : m.color;
+  g.lineWidth = 2;
+  g.shadowColor = m.warn ? '#ff3d6e' : m.color;
+  g.shadowBlur = 8 + 8 * beat;
+  g.beginPath();
+  g.roundRect?.(x - w / 2, top - 22, w, 42, 9);
+  g.fill();
+  g.stroke();
+  g.shadowBlur = 0;
+  g.fillStyle = '#e8dcff';
+  g.fillText(line1, x, top - 10);
+  g.fillStyle = m.warn ? '#ff8fae' : '#ffd6ec';
+  g.font = 'bold 13px sans-serif';
+  g.fillText(line2, x, top + 8);
+  // 返された回数（max でお仕置き）：ハートの並び
+  if (m.max) {
+    const gap = 14;
+    for (let i = 0; i < m.max; i++) {
+      g.fillStyle = i < m.count ? '#ff4fa3' : 'rgba(255,255,255,0.3)';
+      g.font = '13px sans-serif';
+      g.fillText('♥', x + (i - (m.max - 1) / 2) * gap, top + 30);
+    }
+  }
+  g.restore();
 }
 
 /**

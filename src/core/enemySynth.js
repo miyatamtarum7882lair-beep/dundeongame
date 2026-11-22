@@ -12,22 +12,179 @@ function insultGiggleLite(rig, start) {
 //   pitch・len：高さと長さの倍率／extra：その部位だけの音／chimes：吸われたときの鈴の音
 const SQUISH_BY_ATTR = {
   // 口：ちゅうっと吸い上げる、湿った吸引音（上がっていく）
-  mouth: { pitch: 1.15, len: 0.9, chimes: [2093, 1760, 1319],
+  mouth: { pitch: 1.15, len: 0.9, chimes: [2093, 1760, 1319], custom: (rig, s) => chupo(rig, s),
     extra: (rig, len) => noise(rig, { filter: 'bandpass', f0: 700, f1: 1900, q: 6, start: 0.04 * len, dur: 0.18 * len, gain: 0.16, attack: 0.04 }) },
   // 胸：むにゅうっと沈む、柔らかく低いうねり
-  bust: { pitch: 0.82, len: 1.25, chimes: [1568, 1319, 1047],
+  bust: { pitch: 0.82, len: 1.25, chimes: [1568, 1319, 1047], custom: (rig, s) => munyu(rig, s),
     extra: (rig, len) => noise(rig, { filter: 'lowpass', f0: 260, f1: 120, q: 1.4, start: 0.05 * len, dur: 0.3 * len, gain: 0.24, attack: 0.08 }) },
   // 尻：ずしっと重く、押しつぶす
-  hip: { pitch: 0.7, len: 1.1, chimes: [1319, 1047, 784],
+  hip: { pitch: 0.7, len: 1.1, chimes: [1319, 1047, 784], custom: (rig, s) => dosun(rig, s),
     extra: (rig, len) => tone(rig, { f0: 90, f1: 48, start: 0.02, dur: 0.22 * len, gain: 0.26, attack: 0.004 }) },
-  // 足：ぎゅっとこすれる、乾いた摩擦
-  foot: { pitch: 1.05, len: 0.85, chimes: [1760, 1397, 1175],
-    extra: (rig, len) => noise(rig, { filter: 'bandpass', f0: 2400, f1: 1500, q: 3, start: 0.03 * len, dur: 0.12 * len, gain: 0.12, attack: 0.01 }) },
+  // 足（2026-11-22）：ドチュッ、ドチュッ……と、重く湿って踏みこまれる（custom：ふつうの「ぐにっ」の代わりに鳴らす）
+  foot: { pitch: 1.05, len: 0.85, chimes: [1760, 1397, 1175], custom: (rig, s) => dochu(rig, s) },
   // 手：きゅっと絡めて、指先から抜けていく（高く短い）
-  hand: { pitch: 1.3, len: 0.75, chimes: [2349, 1976, 1568],
+  hand: { pitch: 1.3, len: 0.75, chimes: [2349, 1976, 1568], custom: (rig, s) => shiko(rig, s),
     extra: (rig, len) => tone(rig, { type: 'triangle', f0: 1400, f1: 2200, start: 0.05 * len, dur: 0.1 * len, gain: 0.05, attack: 0.01 }) },
+  // 太もも（むちももバニー。その子の drainSound）：ぎゅうっと締めつけて、搾り出す
+  thigh: { pitch: 0.9, len: 1.1, chimes: [1568, 1319, 1047], custom: (rig, s) => gyuu(rig, s),
+    extra: (rig, len) => noise(rig, { filter: 'lowpass', f0: 160, f1: 300, q: 2, start: 0.02, dur: 0.3 * len, gain: 0.18, attack: 0.1 }) },
   all: { pitch: 1, len: 1, chimes: [2093, 1760, 1319] }
 };
+
+// ---- 吸われる音の部品（2026-11-22。できるだけ生々しく）----
+//   本物の湿った音は「とても短い、狭い帯域の粒」がばらばらに弾けてできている（wetBits）。
+//   肌が当たる音は、乾いた高い割れ＋こもった肉の重み（skinHit）。最後に部屋の響き（roomTail）。
+//   同じ音のくり返しに聞こえないように、高さと間を毎回少しずつずらす（jit）
+const jit = (v, r = 0.08) => v * (1 + (Math.random() * 2 - 1) * r);
+
+/** 湿った粒：数ミリ秒の、狭い帯域の粒が、ばらばらの高さで弾ける（ぬちゅ・くちゅの水っぽさ） */
+function wetBits(rig, { start = 0, dur = 0.2, count = 6, lo = 500, hi = 2400, q = 14, gain = 0.08 }) {
+  for (let i = 0; i < count; i++) {
+    const t = start + Math.random() * dur;
+    const f = lo * Math.pow(hi / lo, Math.random());
+    noise(rig, { filter: 'bandpass', f0: f, f1: f * (0.7 + 0.7 * Math.random()), q, start: t, dur: 0.008 + 0.016 * Math.random(), gain: gain * (0.45 + 0.55 * Math.random()), attack: 0.001 });
+  }
+}
+
+/** 肌が当たる：ぱちっと乾いた高い割れ（肌）と、こもった肉の重み。body：重さ／bright：肌の割れの高さ */
+function skinHit(rig, { start = 0, gain = 0.3, body = 1, bright = 1 }) {
+  noise(rig, { filter: 'highpass', f0: jit(1700 * bright), f1: jit(900 * bright), q: 0.7, start, dur: 0.026, gain: gain * 0.65, attack: 0.001 });
+  noise(rig, { filter: 'bandpass', f0: jit(950), f1: 380, q: 1.1, start, dur: 0.05, gain: gain * 0.45, attack: 0.001 });
+  noise(rig, { filter: 'lowpass', f0: 440, f1: 110, q: 1, start, dur: 0.09 * body, gain: gain * 0.75 * body, attack: 0.002 });
+  tone(rig, { type: 'sine', f0: jit(125), f1: 48, start, dur: 0.1 * body, gain: gain * 0.9 * body, attack: 0.002 });
+}
+
+/** 部屋の響き：音のあとに、かすかに残る（すぐそばで鳴っている感じ） */
+function roomTail(rig, start, gain = 0.04, dur = 0.16) {
+  noise(rig, { filter: 'bandpass', f0: 900, f1: 360, q: 0.6, start, dur, gain, attack: 0.012 });
+}
+
+/**
+ * 口：ちゅぽっ、ちゅううっ。唇が吸いついて（ちゅ）、離れて（ぽっ）、また吸いついて長く吸い上げる（ちゅううっ）
+ *   ちゅ：細い隙間を空気が吸われる、狭い帯域の上昇と湿った粒／ぽっ：空洞の、低い破裂／ちゅううっ：吸い上げが、脈打ちながら上がる
+ */
+function chupo(rig, s = 0.5) {
+  const a = 0.09 + 0.03 * s;
+  noise(rig, { filter: 'bandpass', f0: jit(700), f1: jit(1600), q: 9, dur: a, gain: 0.13, attack: a * 0.8 });
+  wetBits(rig, { dur: a, count: 4, lo: 800, hi: 2800, q: 16, gain: 0.08 });
+  // ぽっ
+  tone(rig, { type: 'sine', f0: jit(540), f1: 170, start: a, dur: 0.035, gain: 0.3, attack: 0.001 });
+  noise(rig, { filter: 'lowpass', f0: 1300, f1: 300, q: 2, start: a, dur: 0.04, gain: 0.2, attack: 0.001 });
+  noise(rig, { filter: 'bandpass', f0: 2500, f1: 1200, q: 4, start: a + 0.004, dur: 0.022, gain: 0.07, attack: 0.001 });
+  // ちゅううっ：短い吸い上げを重ねて、脈打つように（一つごとに少し高く）
+  const b = a + 0.08;
+  const n = 4 + Math.round(2 * s);
+  for (let i = 0; i < n; i++) {
+    const t = b + i * 0.055;
+    noise(rig, { filter: 'bandpass', f0: jit(620 + 120 * i), f1: jit(900 + 220 * i), q: 8, start: t, dur: 0.07, gain: (0.08 + 0.02 * i) * (0.8 + 0.4 * Math.random()), attack: 0.03 });
+  }
+  noise(rig, { filter: 'bandpass', f0: 1400, f1: 3000, q: 5, start: b, dur: n * 0.055, gain: 0.04, attack: n * 0.04 });   // 吸われる息の、細い高み
+  wetBits(rig, { start: b, dur: n * 0.055, count: 6 + Math.round(6 * s), lo: 700, hi: 3200, q: 16, gain: 0.08 });
+  // 離れる：小さな ちゅぱっ と、糸を引く名残
+  const e = b + n * 0.055;
+  tone(rig, { type: 'sine', f0: jit(700), f1: 260, start: e, dur: 0.028, gain: 0.16, attack: 0.001 });
+  noise(rig, { filter: 'bandpass', f0: 1800, f1: 900, q: 5, start: e, dur: 0.03, gain: 0.08, attack: 0.001 });
+  wetBits(rig, { start: e + 0.02, dur: 0.1, count: 3, lo: 1000, hi: 2600, q: 14, gain: 0.04 });
+  roomTail(rig, e, 0.03);
+}
+
+/**
+ * 胸：むにゅうっ。柔らかい重みが、ゆっくり押しつぶされ（む）、肌どうしがこすれて空気が逃げ（にゅ）、沈みきって戻る（うっ）
+ */
+function munyu(rig, s = 0.5) {
+  const L = 0.34 + 0.24 * s;
+  noise(rig, { filter: 'lowpass', f0: jit(400), f1: 110, q: 1.6, dur: L, gain: 0.3, attack: L * 0.4 });
+  tone(rig, { type: 'sine', f0: jit(100), f1: 60, dur: L * 0.9, gain: 0.16, attack: L * 0.35 });
+  // にゅ：中域が、ゆっくり形を変える（柔らかいものが、隙間を押し広げる）
+  noise(rig, { filter: 'bandpass', f0: jit(460), f1: jit(860), q: 4, start: L * 0.2, dur: L * 0.6, gain: 0.12, attack: L * 0.3 });
+  noise(rig, { filter: 'bandpass', f0: jit(860), f1: jit(520), q: 5, start: L * 0.45, dur: L * 0.4, gain: 0.07, attack: L * 0.2 });
+  // 肌のこすれ（ごく小さく、ざらっと）
+  noise(rig, { filter: 'bandpass', f0: jit(2300), f1: jit(1500), q: 1.1, start: L * 0.15, dur: L * 0.6, gain: 0.03, attack: L * 0.3 });
+  wetBits(rig, { start: L * 0.25, dur: L * 0.6, count: 3 + Math.round(4 * s), lo: 380, hi: 1300, q: 10, gain: 0.06 });
+  // うっ：沈みきって、ゆっくり揺り戻す
+  noise(rig, { filter: 'lowpass', f0: 280, f1: 140, q: 2, start: L * 0.85, dur: 0.18, gain: 0.14, attack: 0.03 });
+  tone(rig, { type: 'sine', f0: 72, f1: 58, start: L * 0.85, dur: 0.16, gain: 0.08, attack: 0.03 });
+  roomTail(rig, L * 0.9, 0.025, 0.2);
+}
+
+/**
+ * 尻：ドスン。重いお尻が落ちてくる（肌が当たる割れと、床まで響く深い沈み）。そのあと、ぷるん……と肉が揺れて収まる
+ */
+function dosun(rig, s = 0.5) {
+  skinHit(rig, { gain: 0.42, body: 1.5, bright: 0.85 });
+  tone(rig, { type: 'sine', f0: jit(88), f1: 30, dur: 0.34, gain: 0.55, attack: 0.002 });
+  noise(rig, { filter: 'lowpass', f0: 320, f1: 55, q: 1.2, dur: 0.32, gain: 0.32, attack: 0.002 });
+  wetBits(rig, { start: 0.008, dur: 0.1, count: 3 + Math.round(2 * s), lo: 450, hi: 1500, q: 10, gain: 0.05 });
+  // ぷるん：小さくなっていく揺れ（柔らかいほど、よく揺れる）
+  const n = 2 + Math.round(2 * s);
+  for (let i = 1; i <= n; i++) {
+    const t = 0.06 + 0.065 * i;
+    noise(rig, { filter: 'lowpass', f0: 260, f1: 120, q: 3, start: t, dur: 0.06, gain: (0.17 / i) * (0.6 + 0.8 * s), attack: 0.006 });
+    tone(rig, { type: 'sine', f0: 96, f1: 70, start: t, dur: 0.05, gain: 0.1 / i, attack: 0.006 });
+  }
+  roomTail(rig, 0.05, 0.05, 0.24);
+}
+
+/**
+ * 手：きゅっ、しこっ、しこっ。手のひらが滑り（こすれ）、湿ったまま握りしめ（きゅっ）、止まる（しこっ）。だんだん速く
+ */
+function shiko(rig, s = 0.5) {
+  const n = 3;
+  let t = 0;
+  for (let i = 0; i < n; i++) {
+    const g = i === n - 1 ? 1 : 0.78;
+    const up = i % 2 === 0;
+    noise(rig, { filter: 'bandpass', f0: jit(up ? 1300 : 2500), f1: jit(up ? 2500 : 1300), q: 2.2, start: t, dur: 0.075, gain: 0.085 * g, attack: 0.02 });
+    wetBits(rig, { start: t + 0.01, dur: 0.07, count: 3 + Math.round(3 * s), lo: 800, hi: 3400, q: 15, gain: 0.07 * g });
+    noise(rig, { filter: 'bandpass', f0: jit(1100), f1: jit(1500), q: 18, start: t + 0.05, dur: 0.035, gain: 0.065 * g, attack: 0.004 });   // きゅっ（肌が鳴く）
+    noise(rig, { filter: 'lowpass', f0: 620, f1: 220, q: 1.4, start: t + 0.068, dur: 0.035, gain: 0.15 * g, attack: 0.002 });   // しこっ
+    tone(rig, { type: 'sine', f0: jit(180), f1: 110, start: t + 0.068, dur: 0.03, gain: 0.06 * g, attack: 0.002 });
+    t += jit(0.13 - 0.02 * i, 0.06);
+  }
+  roomTail(rig, t, 0.025);
+}
+
+/**
+ * 太もも：ぎゅうっ。太ももが閉じて圧がかかり（低い圧が強まる）、肌どうしがきしみ、締めきって、湿ったまま押し出される
+ */
+function gyuu(rig, s = 0.5) {
+  const L = 0.4 + 0.16 * s;
+  noise(rig, { filter: 'lowpass', f0: 140, f1: 340, q: 2.4, dur: L, gain: 0.26, attack: L * 0.5 });
+  tone(rig, { type: 'sine', f0: 68, f1: 104, dur: L, gain: 0.12, attack: L * 0.5 });
+  // きしみ：とても狭い帯域が、かすかに上がる（肌と肌が締まって鳴く）
+  noise(rig, { filter: 'bandpass', f0: jit(780), f1: jit(1150), q: 22, start: L * 0.3, dur: L * 0.55, gain: 0.05, attack: L * 0.25 });
+  noise(rig, { filter: 'bandpass', f0: jit(1600), f1: jit(2150), q: 25, start: L * 0.5, dur: L * 0.35, gain: 0.03, attack: L * 0.15 });
+  wetBits(rig, { start: L * 0.2, dur: L * 0.6, count: 2 + Math.round(2 * s), lo: 400, hi: 1200, q: 10, gain: 0.04 });
+  // 締めきって、押し出される
+  const p = L * 0.9;
+  noise(rig, { filter: 'lowpass', f0: 520, f1: 150, q: 1.5, start: p, dur: 0.11, gain: 0.22, attack: 0.004 });
+  tone(rig, { type: 'sine', f0: jit(130), f1: 60, start: p, dur: 0.1, gain: 0.16, attack: 0.003 });
+  wetBits(rig, { start: p, dur: 0.12, count: 4 + Math.round(3 * s), lo: 500, hi: 1800, q: 12, gain: 0.07 });
+  roomTail(rig, p + 0.03, 0.03, 0.18);
+}
+
+/**
+ * ドチュッ、ドチュッ：足で踏みこまれて、経験値が押し出される。2 回（柔らかいほど、低く湿って長い）
+ *   ド：低く沈む重い打撃／チュ：湿った吸着がはじける／ッ：短い水っぽい抜け
+ */
+function dochu(rig, s = 0.5) {
+  const wet = 0.7 + 0.6 * s;
+  for (let i = 0; i < 2; i++) {
+    const t = i * jit(0.15 + 0.04 * s, 0.06);
+    const g = i ? 0.85 : 1;
+    // ド：低い打撃（すばやく沈む）と、こもった押しつぶし
+    skinHit(rig, { start: t, gain: 0.2 * g, body: 0.6, bright: 1.1 });   // 足の裏が、ぱちっと当たる
+    tone(rig, { type: 'sine', f0: jit(150 - 30 * s), f1: 46, start: t, dur: 0.12, gain: 0.5 * g, attack: 0.002 });
+    noise(rig, { filter: 'lowpass', f0: 520, f1: 140, q: 1.4, start: t, dur: 0.09, gain: 0.34 * g * wet, attack: 0.002 });
+    // チュ：湿った吸着が、はじける（狭い帯域が下から上へ）
+    noise(rig, { filter: 'bandpass', f0: jit(480), f1: 1500 + 300 * Math.random(), q: 7, start: t + 0.035, dur: 0.06 + 0.03 * s, gain: 0.24 * g * wet, attack: 0.004 });
+    wetBits(rig, { start: t + 0.03, dur: 0.08, count: 4 + Math.round(3 * s), lo: 500, hi: 2200, q: 13, gain: 0.08 * g });
+    noise(rig, { filter: 'bandpass', f0: 1900, f1: 900, q: 5, start: t + 0.07, dur: 0.045, gain: 0.12 * g, attack: 0.003 });
+    // ッ：短い水っぽい抜け
+    noise(rig, { filter: 'highpass', f0: 2600, f1: 1600, q: 0.8, start: t + 0.1, dur: 0.025, gain: 0.08 * g, attack: 0.002 });
+  }
+  roomTail(rig, 0.3, 0.035, 0.18);
+}
 
 export const ENEMY_SYNTH = {
   // ---- スキルウェブ（2026-11-21。battle/combatTree.js・ui/webAltarView.js）----
@@ -573,6 +730,7 @@ export const ENEMY_SYNTH = {
   expSquish(rig) {
     const s = Math.max(0, Math.min(1, rig.params?.soft ?? 0.5));
     const A = SQUISH_BY_ATTR[rig.params?.attr] ?? SQUISH_BY_ATTR.all;   // 部位ごとの吸われ方（音の高さ・長さと、その部位だけの音）
+    if (A.custom) { A.custom(rig, s); return; }   // 部位ごとの専用の音（口 ちゅぽっ・胸 むにゅうっ・尻 ドスン・足 ドチュッ・手 しこっ・太もも ぎゅうっ）
     const pitch = (1.45 - 0.9 * s) * A.pitch;   // 硬い 1.45 倍 〜 柔らかい 0.55 倍
     const len = (0.6 + 1.1 * s) * A.len;        // 硬い 0.6 倍 〜 柔らかい 1.7 倍
     A.extra?.(rig, len);
@@ -666,6 +824,17 @@ export const ENEMY_SYNTH = {
     const A = SQUISH_BY_ATTR[rig.params?.attr] ?? SQUISH_BY_ATTR.all;
     noise(rig, { f0: 3200 * A.pitch, f1: 900 * A.pitch, q: 3, dur: 0.3, gain: 0.12, attack: 0.05 });
     A.chimes.forEach((f, i) => chime(rig, { f, start: i * 0.05, dur: 0.3, gain: 0.04 }));
+  },
+  // ステージクリア（2026-11-22）：ハートがはじけるきらめきと、甘く明るい上昇の和音・鼓動（約 2.5 秒）
+  stageClear(rig) {
+    sparkle(rig, { count: 10, spread: 0.5, base: 1568, gain: 0.06 });
+    [523, 659, 784, 1047].forEach((f, i) => chime(rig, { f, start: 0.1 + i * 0.12, dur: 1.4, gain: 0.1 }));
+    [698, 880, 1047, 1397].forEach((f, i) => chime(rig, { f, start: 0.75 + i * 0.05, dur: 1.8, gain: 0.08, bright: 1.2 }));
+    [1047, 1319, 1568, 2093].forEach((f, i) => chime(rig, { f, start: 1.1 + i * 0.03, dur: 2.0, gain: 0.07 }));
+    vib(rig, { type: 'triangle', f0: 262, f1: 262, start: 0.7, dur: 1.8, gain: 0.06, attack: 0.3, vibHz: 5, vibDepth: 5 });
+    heartbeat(rig, { start: 0.7, gain: 0.5 });
+    heartbeat(rig, { start: 1.5, gain: 0.4 });
+    sparkle(rig, { start: 1.1, count: 14, spread: 1.0, base: 2093, gain: 0.05 });
   },
   // レベルが下がった（甘く沈む鐘と鼓動）
   levelDown(rig) {
@@ -794,6 +963,30 @@ export const ENEMY_SYNTH = {
     noise(rig, { filter: 'highpass', f0: 2000, f1: 3000, dur: 0.15, gain: 0.08, attack: 0.05 });
     noise(rig, { filter: 'highpass', f0: 2000, f1: 3000, start: 0.2, dur: 0.15, gain: 0.08, attack: 0.05 });
     chime(rig, { f: 1319, start: 0.3, dur: 0.6, gain: 0.06 });
+  },
+  // 数える（2026-11-22。にぎにぎアイドルの握手会）：どくん、どくん……と鼓動が二つ。数が減るほど速く・強く・低く、
+  //   うしろで張りつめた唸りが高くなっていく（ドキドキ）。params.n：残りの数（10〜0）／back：数を戻された（ふっと緩む）
+  countHeart(rig) {
+    const n = Math.max(0, Math.min(10, rig.params?.n ?? 5));
+    const q = 1 - n / 10;   // 0（はじめ）〜 1（0 の直前）
+    const back = Boolean(rig.params?.back);
+    const gap = 0.24 - 0.1 * q;   // どくん と どくん の間（速くなる）
+    for (let i = 0; i < 2; i++) {
+      const t = i * gap;
+      const g = (i ? 0.7 : 1) * (0.55 + 0.45 * q);
+      // どくん：胸の奥の、低く重い鼓動（すばやく沈む）と、体に響くこもった厚み
+      tone(rig, { type: 'sine', f0: 78 - 14 * q, f1: 38, start: t, dur: 0.16 + 0.04 * q, gain: 0.55 * g, attack: 0.004 });
+      noise(rig, { filter: 'lowpass', f0: 260, f1: 70, q: 1.2, start: t, dur: 0.12, gain: 0.3 * g, attack: 0.003 });
+      tone(rig, { type: 'sine', f0: 150, f1: 90, start: t + 0.005, dur: 0.05, gain: 0.12 * g, attack: 0.002 });
+    }
+    // 張りつめた唸り：数が減るほど高く、大きく（息をのむ）
+    vib(rig, { type: 'sine', f0: 220 + 220 * q, f1: 240 + 260 * q, start: 0.02, dur: 0.5, gain: 0.03 + 0.05 * q, attack: 0.12, vibHz: 5 + 6 * q, vibDepth: 4 + 6 * q });
+    noise(rig, { filter: 'bandpass', f0: 1800 + 1400 * q, f1: 2400 + 1600 * q, q: 6, start: 0.04, dur: 0.4, gain: 0.015 + 0.03 * q, attack: 0.15 });
+    if (back) {
+      // 数を戻された：張りつめたのが、ふっと緩んで下がる（でも鼓動は止まらない）
+      tone(rig, { type: 'triangle', f0: 880, f1: 440, start: 0.05, dur: 0.35, gain: 0.06, attack: 0.01 });
+      chime(rig, { f: 1319, start: 0.02, dur: 0.5, gain: 0.05 });
+    }
   },
   // シスターさん：カウントの鐘（params.progress で少しずつ低く、重く）
   countBell(rig) {

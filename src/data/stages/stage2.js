@@ -19,6 +19,8 @@ const TB = '#cc6688';
 const HIME = '#ffd36b';
 
 export const STAGE2_STAGES = {
+  // ---- どの子も：暴発のあとの、出しきりの誘い（combatRelease.js。選択肢だけ） ----
+  releaseAsk: { name: '出しきりの誘い' },
   // ---- ねこみみメイド ----
   nekoPunch: { name: 'ねこパンチ', ...t(['にゃっ♡', 'えいっ、にゃ♡', 'ねこぱーんち♡'], NEKO) },
   nekoRub: { name: 'すりすり', ...bind({ text: 'ごしゅじん、あったかいにゃ〜♡', shapes: ['heart'] }) },

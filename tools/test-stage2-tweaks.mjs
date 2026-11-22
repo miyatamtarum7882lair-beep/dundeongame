@@ -152,4 +152,41 @@ for (const id of ['soleImp', 'sexyBunny', 'traineeSuccubus']) {
   const leak = se.find((s) => s.id === 'expLeak');
   assert.ok(leak && leak.params.k > 0 && leak.params.k <= 1, '経験値を吸われると、漏れ出る音');
 }
+// ---- エスカレート：回を追うごと・吸われるたびに、吸う量が増える。見習いサキュバスがいちばん急 ----
+{
+  const ratio = {};
+  for (const id of ['soleImp', 'sexyBunny', 'traineeSuccubus']) {
+    const t = setup();
+    const p = t.exp.freeNear(t.hero.tx + 1, t.hero.ty);
+    const e = t.exp.spawnEnemy(id, p.x, p.y, 30);
+    e.gev = { phase: 'run', round: 1, rounds: 3, skill: 'x', pulls: 0 };
+    const b1 = t.c.expDrainBoost();
+    const b1b = t.c.expDrainBoost();
+    assert.ok(b1b.mul > b1.mul, `${id}：吸われるたびに増える`);
+    const peek = t.c.expDrainBoost({ peek: true }).mul;
+    assert.equal(t.c.expDrainBoost({ peek: true }).mul, peek, `${id}：見るだけなら進まない`);
+    e.gev.round = 3; e.gev.pulls = 0;
+    const b3 = t.c.expDrainBoost();
+    assert.ok(b3.mul >= b1.mul * 3, `${id}：3 回目は大幅に（${b1.mul} → ${b3.mul}）`);
+    assert.ok(kit(id).densityBurst.call(t.c, { ...e, gev: { ...e.gev, skill: 'x' } }, 'x').flat > B.girls[id].event.density.flat, `${id}：濃さも増える`);
+    ratio[id] = b3.mul / b1.mul;
+    if (id === 'traineeSuccubus') {
+      t.c.p.trnMastery = { trnFirst: 2, trnShow: 1 };
+      e.gev.pulls = 0;
+      assert.ok(t.c.expDrainBoost().mul > b3.mul * 1.5, '実習を終えた数だけ、次の実習はもっと激しい');
+      const m0 = kit(id).drainMul.call(t.c, e, 'trnFirst');
+      t.c.p.trnMasterUses = { trnFirst: 10 };
+      assert.ok(kit(id).drainMul.call(t.c, e, 'trnFirst') >= m0 * 1.9, 'ものにした技は、使うたびに育つ');
+    }
+  }
+  assert.ok(ratio.traineeSuccubus > ratio.soleImp * 2 && ratio.traineeSuccubus > ratio.sexyBunny * 2, '見習いサキュバスがいちばん急');
+  // お尻でハメハメも
+  const t = setup();
+  const p = t.exp.freeNear(t.hero.tx + 1, t.hero.ty);
+  const e = t.exp.spawnEnemy('hipThief', p.x, p.y, 30);
+  e.hthHaming = true; e.hthRound = 1;
+  const h1 = t.c.expDrainBoost().mul;
+  e.hthRound = 3; e.hthPulls = 0;
+  assert.ok(t.c.expDrainBoost().mul >= h1 * 3, 'ハメハメも回ごとに増える');
+}
 console.log('stage2 tweaks: ok');

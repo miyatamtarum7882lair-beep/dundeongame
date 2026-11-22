@@ -252,7 +252,7 @@ export const densityMethods = {
     pool.finalStarted = true;
     if (this.holdFinalDrain?.()) return;   // つづけて果てさせる途中（お尻シーフのハメハメ）：最後のドレインは、最後の絶頂だけ
     this.climax.freeze(true);
-    const charge = D.finalChargeSec;
+    const charge = D.finalChargeSec * (this.solo?.flow && this.solo.kind !== 'release' ? this.B.solo.flow.finalChargeMul ?? 1 : 1);   // 出しきりは、溜めもたっぷり   // 流れの型：濃くする段に時間を使ったので、最後の溜めは短く
     this.climaxFinalChargeFx(charge);
     this.later(charge, () => this.climaxFinalSqueeze(pool));
   },
@@ -349,7 +349,8 @@ export const densityMethods = {
     this.lastLevelDownSeAt = Date.now() / 1000;   // レベルが下がったときの射精音は、ここでは鳴らさない（下で 2 回鳴らす）
     if (left > 0) this.emit('expDensity', { gain: -left, total: 0, before: left, spent: true });
     // 最後のドレイン（2026-11-22）：冒険を始めたレベルの finalLevelRate（5%）の段数を、まとめて搾り取る（濃さ・倍率には寄らない）
-    const levels = Math.max(1, Math.round(this.heroStartLv() * (this.B.expDensity.finalLevelRate ?? 0.05)));
+    const releaseMul = this.solo?.kind === 'release' ? this.B.burst.release.finalMul : 1;   // 出しきりの誘い：暴発で使い残した分まで、ぜんぶ
+    const levels = Math.max(1, Math.round(this.heroStartLv() * (this.B.expDensity.finalLevelRate ?? 0.05) * releaseMul));
     const res = this.drainHeroExp(0, { focus: true, exact: this.expForLevels(levels) });
     this.expLedger = Math.max(0, (this.expLedger ?? 0) - (res.lost ?? 0));   // 帳簿からも外す（あとの吸い上げで、余分に合わせない）
     const hero = this.exp.hero;

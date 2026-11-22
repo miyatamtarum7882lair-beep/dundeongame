@@ -50,7 +50,7 @@ export const SOLE_TREE = {
     { name: 'いたずら心', desc: '転んでいるあいだ、まわりの子も技を狙ってくる（ほかの子の技の重み ×1.5）', effects: [flag('sole.prank'), mul('drain', 1.1)] },
     { name: '寝かせたまま', desc: '転ばせたあと、もう 1 ターン、にゅっこにゅっこが使える', effects: [flag('sole.keep')] },
     { name: 'くすくす笑い', desc: '転ばせるたびに、笑い声で、まわり 8 マスの子に居場所が伝わる', effects: [flag('sole.giggle'), mul('climaxDrain', 1.25)] },
-    { name: '足もとねらい', desc: '行動が賢くなる：まず足払い、転んだら必ずにゅっこにゅっこ', effects: [flag('sole.ai'), mul('drain', 1.15)] }
+    { name: '足もとねらい', desc: '行動が賢くなる：隣でも、まず足払い。転んだら 5 マス先からでも飛びついて、にゅっこにゅっこ', effects: [flag('sole.ai'), mul('drain', 1.15)] }
   ],
   tease: [
     { name: 'にゅっこ連打', desc: 'ほぐれの上がり方 ×1.5', effects: [flag('sole.fast')] },
