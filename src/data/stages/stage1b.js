@@ -33,8 +33,8 @@ export const STAGE1B_STAGES = {
   },
 
   // ---- 堕ちた踊り子 ----
-  dancerHip: { name: 'ヒップアタック', ...touch({ shapes: ['heart'], impact: 16, extra: [{ at: 'hit', id: 'callout', texts: ['えいっ♡', 'しゃらん♡', 'ほら、揺れてる？'], color: GOLD, size: 17, ox: 40, oy: -30 }] }) },
-  dancerSeat: { name: 'ヒップシート', ...bind({ text: '座らせてもらうね……ゆーら、ゆーら♡', shapes: ['heart'] }) },
+  dancerHip: { name: 'お尻ぶつけ', ...touch({ shapes: ['heart'], impact: 16, extra: [{ at: 'hit', id: 'callout', texts: ['えいっ♡', 'しゃらん♡', 'ほら、揺れてる？'], color: GOLD, size: 17, ox: 40, oy: -30 }] }) },
+  dancerSeat: { name: 'お尻の座布団', ...bind({ text: '座らせてもらうね……ゆーら、ゆーら♡', shapes: ['heart'] }) },
   dancerTurn: { name: '流し目のターン', ...single({ pre: '見て？', text: '踊りに、目を奪われる……', shapes: ['heart', 'star'] }) },
   dancerBell: { name: 'コインの鈴音' },
   dancerShow: {

@@ -1,6 +1,8 @@
 // File: src/battle/combatEnemy.js
 // Combat のメソッド群：敵の行動の抽選と技の進行（段階・合図・効果・罠）。combat.js から Combat.prototype へ取り込む。
 import { fallLevelOf, CORRUPTION } from '../data/corruption.js';
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+import { DECO } from '../dungeon/generate.js';
 import { tasteOf, tasteCfg } from '../data/expTaste.js';
 import { clamp } from '../core/util.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
@@ -264,7 +266,23 @@ export const enemyMethods = {
     this.burstAimWeights?.(e, actions, dist);       // 暴発させる子：経験値が濃いと、軽く触れる技を狙う（combatRelease.js）
     this.aftermathWeights?.(e, actions);             // 主人公の力を溜めた子：それを使う技を狙う（combatAftermath.js）
     this.girlAllyWeights(e, actions, dist);       // ほかの子の立ち回り（メイドさんが弱点を教える など）
+    this.perchWeights(e, actions);                // 吹き抜けの大広間：回廊の子は、上から撃つだけ
     return { actions, ctx };
+  },
+
+  /** 吹き抜けの大広間（2026-11-23）：2 階の回廊の子（perch）は、主人公が 1 階にいるあいだ、降りてこない（歩かない）。上がってきたら、ふつうに戦う */
+  perchWeights(e, actions) {
+    if (!e.perch) return;
+    const hero = this.exp.hero;
+    if (this.exp.map?.onBalcony?.(hero.tx, hero.ty) || this.exp.map?.decoAt?.(hero.tx, hero.ty) === DECO.STEPS) {
+      e.perch = false;
+      if (Math.random() < 0.5) this.speak(e, pick(['あら、上がってきちゃった♡', 'ここまで来たの？ ……じゃあ、近くで遊ぼ', 'ふふ、階段、がんばったね♡']));
+      return;
+    }
+    for (const a of actions) {
+      if (a.category === 'move') a.weight = 0;
+      if (a.category === 'special' && (this.B.skills[a.skillId]?.range ?? 1) >= 2) a.weight *= 2.5;
+    }
   },
 
   // ---- 行動予告 ----

@@ -544,6 +544,153 @@ export class DungeonView {
     }
   }
 
+  // ---- ステージ 1 の地形（2026-11-23。dungeon/dungeonTerrains.js）----
+  // 2 階の回廊：明るい大理石。1 階より一段高い（ふちに光、手前に影）
+  drawBalcony(g, x, y) {
+    const T = this.B.tile.size;
+    const px = x * T;
+    const py = y * T;
+    g.fillStyle = (x + y) % 2 ? '#e9c9da' : '#e2bfd1';
+    g.fillRect(px, py, T, T);
+    g.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    g.fillRect(px, py, T, 2);
+    g.fillStyle = 'rgba(120, 60, 90, 0.18)';
+    g.fillRect(px, py + T - 3, T, 3);
+    if (hash(x, y, 200) < 0.15) { g.fillStyle = '#ff9dcc'; g.fillRect(px + T / 2 - 3, py + T / 2 - 3, 6, 6); }   // ハートの象嵌のかわりの、小さな桃色の石
+  }
+
+  // 上がる階段：手前ほど暗い段
+  drawSteps(g, x, y) {
+    const T = this.B.tile.size;
+    const px = x * T;
+    const py = y * T;
+    for (let i = 0; i < 5; i++) {
+      g.fillStyle = `rgb(${230 - i * 18}, ${195 - i * 18}, ${210 - i * 18})`;
+      g.fillRect(px + 2, py + i * (T / 5), T - 4, T / 5 - 1);
+    }
+    g.fillStyle = '#ffd36b';
+    g.font = 'bold 14px sans-serif';
+    g.textAlign = 'center';
+    g.fillText('▲', px + T / 2, py + T / 2 + 5);
+  }
+
+  // 回廊の手すり：桃色の石の柱が並ぶ。下（1 階の側）に、回廊の影が落ちる
+  drawRail(g, x, y, balconySide) {
+    const T = this.B.tile.size;
+    const px = x * T;
+    const py = y * T;
+    this.drawFloor(g, x, y, false);
+    g.fillStyle = 'rgba(40, 10, 30, 0.35)';
+    g.fillRect(px, py + T * 0.6, T, T * 0.4);
+    g.fillStyle = '#c98aa8';
+    g.fillRect(px, py + 4, T, 5);
+    for (let i = 0; i < 3; i++) {
+      const bx = px + 6 + i * ((T - 12) / 2) - 3;
+      g.fillStyle = '#e8b6cc';
+      g.fillRect(bx, py + 9, 6, T * 0.45);
+      g.fillStyle = '#b06f8e';
+      g.fillRect(bx + 4, py + 9, 2, T * 0.45);
+    }
+    if (balconySide) { g.fillStyle = 'rgba(255, 255, 255, 0.3)'; g.fillRect(px, py + 4, T, 1); }
+  }
+
+  // 湯気：床の上を、白い湯気がゆっくり流れる
+  drawSteam(g, x, y, time) {
+    const T = this.B.tile.size;
+    const px = x * T;
+    const py = y * T;
+    g.save();
+    for (let i = 0; i < 2; i++) {
+      const sx = px + T * (0.3 + 0.4 * i) + Math.sin(time * 0.7 + x * 1.3 + i * 2) * T * 0.15;
+      const sy = py + T * 0.5 + Math.cos(time * 0.5 + y * 1.1 + i) * T * 0.15;
+      const gr = g.createRadialGradient(sx, sy, 2, sx, sy, T * 0.6);
+      gr.addColorStop(0, 'rgba(255, 240, 250, 0.32)');
+      gr.addColorStop(1, 'rgba(255, 240, 250, 0)');
+      g.fillStyle = gr;
+      g.fillRect(px - T * 0.2, py - T * 0.2, T * 1.4, T * 1.4);
+    }
+    g.restore();
+  }
+
+  // 散らばった本
+  drawBooks(g, x, y) {
+    const T = this.B.tile.size;
+    const px = x * T;
+    const py = y * T;
+    const cols = ['#8a3b5a', '#3b5a8a', '#6a8a3b', '#a8744a'];
+    for (let i = 0; i < 2; i++) {
+      const bx = px + 6 + Math.floor(hash(x, y, 110 + i) * (T - 20));
+      const by = py + 8 + Math.floor(hash(x, y, 120 + i) * (T - 18));
+      g.fillStyle = cols[Math.floor(hash(x, y, 130 + i) * cols.length)];
+      g.fillRect(bx, by, 12, 8);
+      g.fillStyle = '#f3e6cf';
+      g.fillRect(bx + 1, by + 1, 10, 2);
+    }
+  }
+
+  // 本棚：木の枠に、色とりどりの背表紙（手前の面は棚板）
+  drawShelf(g, x, y, face) {
+    const T = this.B.tile.size;
+    const px = x * T;
+    const py = y * T;
+    g.fillStyle = '#4a2c1c';
+    g.fillRect(px, py, T, T);
+    g.fillStyle = '#6b4128';
+    g.fillRect(px + 2, py + 2, T - 4, T - 4);
+    const rows = face ? 3 : 2;
+    const cols = ['#c2446f', '#4f6fc2', '#7fae4f', '#d4a24f', '#9c5fc2', '#e8e0d0'];
+    for (let r = 0; r < rows; r++) {
+      const ry = py + 4 + r * ((T - 8) / rows);
+      const rh = (T - 8) / rows - 3;
+      let bx = px + 4;
+      let i = 0;
+      while (bx < px + T - 6) {
+        const bw = 3 + Math.floor(hash(x, y, 140 + r * 10 + i) * 4);
+        g.fillStyle = cols[Math.floor(hash(x, y, 160 + r * 10 + i) * cols.length)];
+        g.fillRect(bx, ry + (hash(x, y, 180 + i) < 0.2 ? 2 : 0), bw, rh);
+        bx += bw + 1;
+        i += 1;
+      }
+      g.fillStyle = '#3a2214';
+      g.fillRect(px + 2, ry + rh, T - 4, 2);
+    }
+  }
+
+  // 鉄格子：床の上に、黒い鉄の棒（向こうが見える）
+  drawBars(g, x, y) {
+    const T = this.B.tile.size;
+    const px = x * T;
+    const py = y * T;
+    this.drawFloor(g, x, y, false);
+    g.fillStyle = '#2a2433';
+    g.fillRect(px, py + 4, T, 4);
+    g.fillRect(px, py + T - 8, T, 4);
+    for (let i = 0; i < 5; i++) {
+      const bx = px + 4 + i * ((T - 8) / 4) - 2;
+      g.fillStyle = '#3a3346';
+      g.fillRect(bx, py + 2, 4, T - 4);
+      g.fillStyle = '#7a7090';
+      g.fillRect(bx + 1, py + 2, 1, T - 4);
+    }
+  }
+
+  // 湯船：桃色がかったお湯がゆらめく
+  drawBathWater(g, x, y, time) {
+    const T = this.B.tile.size;
+    const px = x * T;
+    const py = y * T;
+    g.fillStyle = (x + y) % 2 ? '#c76b9a' : '#b85d8c';
+    g.fillRect(px, py, T, T);
+    for (let i = 0; i < 2; i++) {
+      const sx = px + Math.floor(hash(x, y, 60 + i) * (T - 14)) + Math.round(Math.sin(time * 1.6 + x * 0.7 + i) * 3);
+      const sy = py + 10 + i * 18 + Math.floor(hash(x, y, 62 + i) * 6);
+      g.globalAlpha = 0.5 + 0.25 * Math.sin(time * 2 + y + i);
+      g.fillStyle = '#ffd6ec';
+      g.fillRect(sx, sy, 10, 2);
+      g.globalAlpha = 1;
+    }
+  }
+
   // 姫のお茶会の席：白いレースのクロスの丸テーブルに、ティーポットとカップ
   drawTeaTable(g, x, y, time) {
     const T = this.B.tile.size;
@@ -718,10 +865,17 @@ export class DungeonView {
           this.drawBrothelFloor(g, x, y, t === TILE.STAIRS);
           if (map.deco[i] === DECO.ROOMDOOR) this.drawRoomDoor(g, x, y);
         }
-        else this.drawFloor(g, x, y, t === TILE.STAIRS);
+        else {
+          this.drawFloor(g, x, y, t === TILE.STAIRS);
+          if (map.deco[i] === DECO.STEAM) this.drawSteam(g, x, y, time);        // 霧の浴場の湯気（ステージ 1）
+          else if (map.deco[i] === DECO.BALCONY) this.drawBalcony(g, x, y);     // 吹き抜けの大広間の、2 階の回廊
+          else if (map.deco[i] === DECO.STEPS) this.drawSteps(g, x, y);         // 上がる階段
+          else if (map.deco[i] === DECO.BOOKS) this.drawBooks(g, x, y);        // 崩れた書庫の、散らばった本
+        }
         if (!map.visible[i]) this.dim(g, x, y, dimKind);
       }
     }
+    drawAuraZones(g, exp, T, time);    // ももちゃんの甘い匂いの床（その子についてまわる）
     drawEventZones(g, exp, T, time);   // 女の子のイベントの床（セクシーバニーの舞台・あしうら小悪魔のお店）
     drawSpills(g, exp, T, time);       // 踏みこぼし：床に落ちた、こぼれ経験値・こぼれた加護
 
@@ -750,6 +904,10 @@ export class DungeonView {
         else if (meadow && map.deco[i] === DECO.HEDGE) this.drawMeadowHedge(g, x, y, time);   // お花畑の生け垣
         else if (map.deco[i] === DECO.TABLE) this.drawTeaTable(g, x, y, time);   // 姫のお茶会の席
         else if (meadow) this.drawMeadowWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL);
+        else if (map.deco[i] === DECO.SHELF) this.drawShelf(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL);   // 崩れた書庫の本棚（ステージ 1）
+        else if (map.deco[i] === DECO.BARS) this.drawBars(g, x, y);                                       // 牢の鉄格子
+        else if (map.deco[i] === DECO.RAIL) this.drawRail(g, x, y, map.decoAt(x, y - 1) === DECO.BALCONY || map.decoAt(x - 1, y) === DECO.BALCONY || map.decoAt(x + 1, y) === DECO.BALCONY);   // 回廊の手すり
+        else if (map.deco[i] === DECO.WATER) this.drawBathWater(g, x, y, time);                           // 浴場の湯船
         else this.drawWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL);
         if (!map.visible[i]) this.dim(g, x, y, dimKind);
       }
@@ -909,6 +1067,24 @@ function drawGoo(g, s, T, time, i) {
 }
 
 /** イベントの床（u.eventZone = { tiles, color }）：脈打つ光のマスと、ふちのハート */
+/** その子についてまわる床（ももちゃんの甘い匂い。u.auraZone = { r, color }）：やわらかく光るマス */
+function drawAuraZones(g, exp, T, time) {
+  for (const u of exp.units ?? []) {
+    const z = u.auraZone;
+    if (!z || u.hp <= 0 || !exp.map.isVisible(u.tx, u.ty)) continue;
+    const beat = 0.5 + 0.5 * Math.sin(time * 1.8 + u.id);
+    g.save();
+    for (let y = u.ty - z.r; y <= u.ty + z.r; y++) for (let x = u.tx - z.r; x <= u.tx + z.r; x++) {
+      if (!exp.map.isWalkable(x, y) || !exp.map.explored?.[y * exp.map.w + x]) continue;
+      const edge = Math.max(Math.abs(x - u.tx), Math.abs(y - u.ty)) === z.r;
+      g.globalAlpha = (edge ? 0.16 : 0.24) * (0.7 + 0.3 * beat);
+      g.fillStyle = z.color;
+      g.fillRect(x * T + 1, y * T + 1, T - 2, T - 2);
+    }
+    g.restore();
+  }
+}
+
 function drawEventZones(g, exp, T, time) {
   for (const u of exp.units ?? []) {
     const z = u.eventZone;
@@ -1015,6 +1191,7 @@ function drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time) {
 function drawGirlGlow(g, unit, x, y, run, time, B) {
   if (unit.heroPower) drawHeroPower(g, unit.heroPower, x, y, time, B, unit.id);
   if (unit.harvestCrown) drawHarvestCrown(g, x, y, time, B, unit.id);   // 収穫祭の女王
+  if (unit.plumpWatching) drawWatchEye(g, x, y, time, B, unit.id);      // むちむちギャルの見物
   if (unit.stanceMark) drawStanceMark(g, unit.stanceMark, x, y, time, B);
   else if (unit.windupMark && unit.pendingSkill?.skillId === unit.windupMark.skillId) drawStanceMark(g, unit.windupMark, x, y, time, B);   // 強い技の予告
   if (unit.unique) {
@@ -1059,6 +1236,30 @@ function drawGirlGlow(g, unit, x, y, run, time, B) {
  * 勇者の力の印（2026-11-23。combatAftermath）：主人公から移った力が、その子に宿っている。足元の金の輪と、まわりを回る金の火の粉
  *   p = { left：残りのターン, k：強さ }
  */
+/** むちむちギャルの見物：頭の上の、ハートの瞳の目（見ているあいだ） */
+function drawWatchEye(g, x, y, time, B, seed = 0) {
+  const T = B.tile.size;
+  const cx = x;
+  const cy = y - T * 1.5 + Math.sin(time * 2 + seed) * 2;
+  const open = 0.75 + 0.25 * Math.sin(time * 1.3 + seed);
+  g.save();
+  g.fillStyle = '#ffffff';
+  g.strokeStyle = '#ff7ac8';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.ellipse(cx, cy, 11, 7 * open, 0, 0, Math.PI * 2);
+  g.fill();
+  g.stroke();
+  // ハートの瞳
+  g.fillStyle = '#ff4f9a';
+  g.beginPath();
+  g.moveTo(cx, cy + 3);
+  g.bezierCurveTo(cx - 6, cy - 1, cx - 3, cy - 6, cx, cy - 2.5);
+  g.bezierCurveTo(cx + 3, cy - 6, cx + 6, cy - 1, cx, cy + 3);
+  g.fill();
+  g.restore();
+}
+
 /** 収穫祭の女王：頭の上の金の王冠（ゆれる・きらめく） */
 function drawHarvestCrown(g, x, y, time, B, seed = 0) {
   const T = B.tile.size;

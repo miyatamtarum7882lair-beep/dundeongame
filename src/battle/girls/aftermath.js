@@ -7,6 +7,7 @@
 import { afterLine } from '../../data/aftermathLines.js';
 import { spawnClone } from './princess.js';
 import { chebyshev } from '../../dungeon/gridMath.js';
+import { AFTERMATHS1 } from './aftermath1.js';
 
 const GOLD = '#ffd36b';
 const say = (c, e, key, delay = 0) => {
@@ -24,6 +25,7 @@ const girlsNear = (c, e, r, self = false) => c.exp.units.filter((u) => u.kind ==
 const callout = (c, u, text, size = 22, color = GOLD, delay = 0.2) => c.fx({ type: 'callout', delay, x: c.body(u).x, y: c.head(u).y - 60, text, color, size, wobble: 0.08, life: 2.0 });
 
 export const AFTERMATHS = {
+  ...AFTERMATHS1,   // ステージ 1 の 10 人（girls/aftermath1.js）
   // 生み出す：あなたの力で、分身を生む（たくさん吸うほど 2 体・強く）。分身にも、勇者の力の印
   princess(c, e, info, cfg) {
     const n = info.k >= cfg.twoAt ? 2 : 1;

@@ -64,7 +64,15 @@ export const sweetKit = {
     const R = cfg(this).relief;
     const { skillId } = pl;
     e.sweetActedTurn = this.exp.turnCount;
-    if (skillId === 'sweetPat') addRelief(this, flag(this, 'pat') ? R.patUp : R.pat, e);
+    if (skillId === 'sweetPat') {
+      addRelief(this, flag(this, 'pat') ? R.patUp : R.pat, e);
+      // 付け込み：なでられると、甘えに近づいてしまう（2026-11-23）
+      if (reliefOf(this) >= exploitAt(this) && Math.max(Math.abs(e.tx - this.exp.hero.tx), Math.abs(e.ty - this.exp.hero.ty)) > 1) {
+        this.pullHeroToward(e, 1);
+        const h = this.exp.hero;
+        this.fx({ type: 'callout', delay: 0.3, x: this.body(h).x, y: this.head(h).y - 80, text: '……甘えに、近づいてしまう', color: '#ffb3d9', size: 16, life: 1.6 });
+      }
+    }
     else if (skillId === 'sweetHeart') {
       addRelief(this, R.heart, e);
       if (flag(this, 'gaze')) this.handleEvents(this.conditions.addStatus('gazeLocked', 2), e, skillId);

@@ -48,7 +48,7 @@ function setup() {
   t.c.on('soloScene', (info) => shown.push(info));
   assert.ok(t.c.startSoloScene([e], { skillId: 'kissTriple', kind: 'skill' }));
   assert.ok(Math.max(Math.abs(e.tx - h.tx), Math.abs(e.ty - h.ty)) <= 1, 'そばまで寄ってきた');
-  assert.ok(shown[0].lines.tease, '体で責める台詞のまま');
+  assert.ok(shown[0].lines.tease || shown[0].lines.see, '体で責める台詞のまま（2026-11-23：キス小悪魔にも、その子の流れ）');
   assert.ok(!shown[0].caption);
   assert.ok(shown[0].lines.drain?.length >= 3, '絶頂の最中の言葉責めがある');
 }

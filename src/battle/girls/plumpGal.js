@@ -329,6 +329,8 @@ export const plumpKit = {
     const r = this.save.currentRun;
     // 特等席（チャームポイントのイベント）：見物を始めたら、画面の右上から小さく見ている（見物のあいだ）
     const watch = plumpKit.watching.call(this);
+    const seer0 = watch ? nearestOf(this, ID, { visible: true })?.unit : null;
+    for (const u of this.exp.units) if (u.speciesId === ID) u.plumpWatching = u === seer0 && Boolean(this.bound || this.climax?.isClimax?.());   // 見物の目（ほかの子に搾られているのを、眺めている）
     if (watch && !r.plumpDockShown) {
       const seer = nearestOf(this, ID, { visible: true })?.unit;
       if (seer) this.emit('charmDock', { slot: 'plump', unit: seer, attr: 'bust' });

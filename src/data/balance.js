@@ -4,6 +4,12 @@ import { ENEMIES } from './enemies.js';
 import { DECOY_SKILL_NUMS } from './skillsDecoy.js';
 import { STAGE1B_SKILL_NUMS, STAGE1B_GIRL_CFG } from './stage1Girls.js';
 import { STAGE2_SKILL_NUMS, STAGE2_GIRL_CFG } from './stage2Girls.js';
+import { STAGE1_REWORK_CFG } from './stage1Rework.js';
+/** ステージ 1 の作り直し（data/stage1Rework.js）を、girls.<子> に重ねる（凍らせる前に） */
+function withStage1Rework(b) {
+  for (const [id, cfg] of Object.entries(STAGE1_REWORK_CFG)) b.girls[id] = { ...(b.girls[id] ?? {}), ...cfg };
+  return b;
+}
 function deepFreeze(obj) {
   for (const value of Object.values(obj)) {
     if (value && typeof value === 'object') deepFreeze(value);
@@ -11,7 +17,7 @@ function deepFreeze(obj) {
   return Object.freeze(obj);
 }
 
-export const B = deepFreeze({
+export const B = deepFreeze(withStage1Rework({
   // ---- 描画 ----
   render: { logicalWidth: 1280, logicalHeight: 720 },
   hires: { maxDpr: 2 },                    // 高解像度層の倍率の上限
@@ -1830,6 +1836,29 @@ export const B = deepFreeze({
       bossMap: { label: '姫の庭園', desc: 'おひめさまの玉座へ続く、花の庭園',
         dungeon: { width: 46, height: 32, fovRadius: 9, reinforce: { everyTurns: 99999, maxEnemies: 0, minPathDist: 10 } } }
     },
+    // ステージ 1：桃色の地下迷宮（2026-11-23。dungeon/dungeonTerrains.js・docs/stage1/design.md 1 章）。地形のくじ（階段で 4 つから 2 つ選ぶ）
+    dungeon: {
+      terrainChoices: 2,
+      terrains: {
+        stone: { weight: 1, label: '石の回廊', icon: '▦', color: '#ff9dcc', desc: 'いつもの部屋と通路。大広間には、甘い霧' },
+        // 牢獄：部屋の上に牢（roomChance・openChance：扉の開いた牢。中にお金）。閉じた牢に prisoners 人。
+        //   格子の手：閉じた牢の格子の隣を通ると、grabMpRate の MP を吸われ、grabStop の確率で足が止まる（1 ターン）
+        prison: { weight: 1, label: '牢獄の区画', icon: '▥', color: '#c9a2ff', desc: '牢屋の並ぶ区画。格子の中から、女の子が手を伸ばしてくる。開いた牢には、お金',
+          prison: { roomChance: 0.75, openChance: 0.35, minW: 7, minH: 6 }, prisoners: { min: 2, max: 4 }, grabMpRate: 0.04, grabStop: 0.25,
+          dungeon: { rooms: { min: 9, max: 12, attempts: 160, minSize: 7, maxSize: 10 } } },
+        // 浴場：広い部屋に湯船。湯気の中は steamR マスまでしか見えない。leak：通路に漏れる湯気
+        bath: { weight: 1, label: '霧の浴場', icon: '♨', color: '#9fe3ff', desc: '湯気のたちこめる浴場。湯気の中は 2 マス先までしか見えず、近づかれるまで気づけない',
+          bath: { minW: 9, minH: 7, steamR: 2, leak: 0.5 } },
+        // 書庫：部屋に本棚の列。fallenChance：倒れた本棚で、端の通路がふさがる
+        library: { weight: 1, label: '崩れた書庫', icon: '▤', color: '#e8c48a', desc: '本棚の列で見通しが悪い。棚の端を曲がると、目の前に女の子',
+          library: { minW: 6, minH: 6, fallenChance: 0.5, books: 0.12 }, dungeon: { rooms: { min: 8, max: 11, attempts: 160, minSize: 6, maxSize: 9 } } }
+      },
+      // 最後の階：吹き抜けの大広間（dungeonTerrains.js の buildAtrium。docs/stage1/design.md 2 章）。ボスはいない。援軍・冒険者・行商・罠も無し
+      //   perch：2 階の回廊に置く、遠くの技を持つ子の数（上から撃つだけで、降りてこない。主人公が上がってくると、ふつうに戦う）／ground：1 階の子の数
+      bossMap: { kind: 'atrium', label: '吹き抜けの大広間', desc: '2 階の回廊から、女の子たちが見下ろしている。上がる階段は 2 つだけ。出口は 2 階の奥',
+        perch: { min: 5, max: 7 }, ground: { min: 3, max: 4 },
+        dungeon: { width: 48, height: 34, fovRadius: 14, roomLit: true, reinforce: { everyTurns: 99999, maxEnemies: 0, minPathDist: 10 } } }
+    },
     // ステージ3：淫魔の繁華街。碁盤の目の大通りと路地、建物（夜の店）。3 階
     district: {
       enemyLevelAdd: 20,
@@ -2490,6 +2519,6 @@ export const B = deepFreeze({
     spatialLog: false,
     bindLog: false
   }
-});
+}));
 
 export default B;

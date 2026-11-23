@@ -155,14 +155,14 @@ function use(id, setupFn = () => {}, levels = 20) {
   assert.equal(rub2, 1, '使い道が起きなければ、いままでどおりこすり合わせ');
 }
 {
-  // 使い道の無い子（ステージ 1）は、いままでどおり
+  // ステージ 1 の子にも、使い道（2026-11-23。キス小悪魔：唇の印を残す）
   const t = setup();
   const e = put(t, 'kissDevil', 1);
   climaxBy(t, [[e, 100]]);
-  let rub = 0;
-  t.c.startAfterRub = () => { rub += 1; return [e]; };
-  t.c.afterClimaxAct({ binders: [] });
-  assert.equal(rub, 1);
+  withRandom(0, () => t.c.afterClimaxAct({ binders: [] }));
+  assert.ok(t.c.meter('kissDevil.mark') >= B.girls.kissDevil.after.marks, '唇の印が残る');
+  t.c.setMeter('kissDevil.mark', 0);
+  assert.equal(t.c.meter('kissDevil.mark'), B.girls.kissDevil.after.marks, 'その階のあいだ、印は減らない');
 }
 
 // ---- 技で果てた：シーンが閉じたところで、使い道（ほんものの流れ） ----

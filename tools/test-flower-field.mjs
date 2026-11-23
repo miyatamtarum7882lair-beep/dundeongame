@@ -100,9 +100,9 @@ function enter() {
   assert.equal(exp.terrainOptions(2).length, 2);
 }
 {
-  // ほかのステージ：地形は選ばない
+  // 地形の無いステージ（繁華街）：地形は選ばない（2026-11-23：ステージ 1 にも地形ができた）
   const save = createDefaultSave();
-  save.currentRun.stageId = 'dungeon';
+  save.currentRun.stageId = 'district';
   freshDreamHero(save);
   const exp = new Exploration(B, save);
   exp.startFloor(1);

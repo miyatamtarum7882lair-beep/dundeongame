@@ -140,6 +140,17 @@ export const sisterKit = {
     this.speak(e, SYS.killed);
   },
 
+  /** 審判で果てた（2026-11-23）：数え直しは、もっと少ない数から（afterJudgeClimax。ウェブ「二重の審判」でさらに 1 少なく） */
+  climaxStart() {
+    const C = cfg(this).count;
+    if (run(this).sisterJudgeTurn !== this.exp.turnCount) return;
+    const n = Math.max(1, (C.afterJudgeClimax ?? 3) - (flag(this, 'double') ? 1 : 0));
+    if (countOf(this) > n) this.setMeter(K_COUNT, n);
+    run(this).sisterCounting = true;
+    const me = nearestOf(this, ID);
+    if (me) sayLater(this, me.unit, 2.5, '……審判で果てるとは。次は、もっと早く参ります');
+  },
+
   turnEnd() {
     const C = cfg(this).count;
     const near = nearestOf(this, ID, { visible: true });

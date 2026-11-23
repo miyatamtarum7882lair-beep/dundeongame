@@ -183,7 +183,9 @@ export class Exploration extends Emitter {
       this.spawnAdventurers();   // 冒険者（味方の NPC）が居合わせる
       this.combat.eventsFloorStart?.();   // イベントの場所（寝室・隠し金庫・狐の社・行商ちゃん？・採用面接の階）
       this.lurkAtDeadEnds(gen);   // お尻シーフ：行き止まりで待ち伏せ
+      this.cagePrisoners(gen);    // 牢獄の区画（ステージ 1）：閉じた牢に、女の子
     }
+    if (!arena && gen.atrium) this.setupAtrium(gen);   // ステージ 1 の最後の階：回廊の上から撃つ子・1 階の子
     if (!arena) this.placeStageBoss(floor);   // ステージのボス（最後の階。ボスの庭園なら玉座に）
     if (!arena) this.announceTerrain(gen);   // ステージ 2 の地形（草原・森・川辺・姫の庭園）
     this.reinforceTurns = 0;
@@ -319,7 +321,7 @@ export class Exploration extends Emitter {
    */
   terrainOptions(nextFloor) {
     const SC = stageCfg(this.B, this.save.currentRun.stageId);
-    if (!SC?.terrains || this.dcfg.layout !== 'meadow') return [];
+    if (!SC?.terrains || (this.dcfg.layout && this.dcfg.layout !== 'meadow')) return [];   // 草原と、部屋と通路の迷宮（ステージ 1）
     if (SC.bossMap && nextFloor >= (this.dcfg.floorsPerDungeon ?? Infinity)) return [];
     return pickTerrainChoices(SC.terrains, SC.terrainChoices ?? 2);
   }
@@ -457,6 +459,55 @@ export class Exploration extends Emitter {
     this.spawningBoss = false;
     if (u) this.emit('log', 'girlNote', { text: `この階のどこかに、${u.name}（ボス）がいる……` });
     return u;
+  }
+
+  /**
+   * 吹き抜けの大広間（2026-11-23）：2 階の回廊に、遠くの技を持つ子（perch。上から撃つだけ）。1 階に、ふつうの子
+   */
+  setupAtrium(gen) {
+    const C = stageCfg(this.B, this.save.currentRun.stageId)?.bossMap;
+    if (!C) return;
+    const ri = (r) => r.min + Math.floor(Math.random() * (r.max - r.min + 1));
+    const ranged = (sp) => (ENEMIES_BY_ID[sp]?.skills ?? []).some((id) => (this.B.skills[id]?.range ?? 1) >= 2);
+    const pickSp = (want) => {
+      for (let i = 0; i < 40; i++) {
+        const sp = this.randomSpecies();
+        if (sp && (!want || ranged(sp))) return sp;
+      }
+      return null;
+    };
+    const take = (list) => list.splice(Math.floor(Math.random() * list.length), 1)[0];
+    const perch = gen.atrium.perch.filter((p) => !this.unitAt(p.x, p.y));
+    for (let i = 0, n = ri(C.perch); i < n && perch.length; i++) {
+      const p = take(perch);
+      const sp = pickSp(true);
+      const u = sp ? this.spawnEnemy(sp, p.x, p.y) : null;
+      if (u) { u.perch = true; u.setDir?.(this.hero.tx - u.tx, this.hero.ty - u.ty); }
+    }
+    const far = gen.atrium.ground.filter((p) => !this.unitAt(p.x, p.y) && Math.max(Math.abs(p.x - gen.start.x), Math.abs(p.y - gen.start.y)) >= 6);
+    for (let i = 0, n = ri(C.ground); i < n && far.length; i++) {
+      const p = take(far);
+      const sp = pickSp(false);
+      if (sp) this.spawnEnemy(sp, p.x, p.y);
+    }
+    this.emit('log', 'girlNote', { text: '吹き抜けの大広間……2 階の回廊から、女の子たちが見下ろしている（上がる階段は、西と東の 2 つだけ）' });
+  }
+
+  /** 牢獄の区画（2026-11-23）：閉じた牢のいくつかに、女の子を入れる（牢から出られない。格子の隣を通ると、手を伸ばしてくる） */
+  cagePrisoners(gen) {
+    this.prisonCells = gen.cells ?? [];
+    const T = stageCfg(this.B, this.save.currentRun.stageId)?.terrains?.prison;
+    if (gen.terrain !== 'prison' || !T || !this.prisonCells.length) return;
+    const closed = this.prisonCells.filter((c) => !c.open).sort(() => Math.random() - 0.5);
+    const n = Math.min(closed.length, T.prisoners.min + Math.floor(Math.random() * (T.prisoners.max - T.prisoners.min + 1)));
+    for (const c of closed.slice(0, n)) {
+      const p = c.inside.find((q) => !this.unitAt(q.x, q.y));
+      const sp = p ? this.randomSpecies() : null;
+      const u = sp ? this.spawnEnemy(sp, p.x, p.y) : null;
+      if (!u) continue;
+      u.caged = true;
+      u.setDir?.(0, c.bars[0].y > p.y ? 1 : -1);
+    }
   }
 
   /** お尻シーフ（行き止まりの子）：階に行き止まりがあれば、奥で待ち伏せる（主人公から離れた、空いた行き止まり） */
@@ -2488,6 +2539,14 @@ export class Exploration extends Emitter {
       return;
     }
     if (this.springAmbush(e)) dist = this.enemyDist(e);
+    // 吹き抜けの大広間：回廊の子は、主人公が 1 階にいるあいだ、その場から撃つだけ（歩かない）
+    if (e.perch && !this.map.onBalcony?.(this.hero.tx, this.hero.ty) && this.map.decoAt(this.hero.tx, this.hero.ty) !== DECO.STEPS) {
+      if (seen) {
+        e.setDir?.(this.hero.tx - e.tx, this.hero.ty - e.ty);
+        if (!boundPhase) this.combat.enemyDecide(e, { dist, sees: seen });   // 届く技があれば撃つ（歩く答えは、無視）
+      }
+      return;
+    }
     // 時限の印：発動する番なら、それで終わり
     if (!boundPhase && this.combat.fireTimed(e)) return;
     if (!boundPhase && this.combat.collectLoan(e)) return;   // 貸し付けの取り立て

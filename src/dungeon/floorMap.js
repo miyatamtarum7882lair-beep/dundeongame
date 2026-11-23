@@ -66,7 +66,12 @@ export class FloorMap {
     // 川・堀（DECO.WATER）は通れないが、向こうは見える
     //   お花畑の生け垣（DECO.HEDGE）も、低いので向こうが見える
     const d = this.decoAt(x, y);
-    return (this.tileAt(x, y) === TILE.WALL && d !== DECO.WATER && d !== DECO.HEDGE && d !== DECO.TABLE) || d === DECO.ROOMDOOR;
+    return (this.tileAt(x, y) === TILE.WALL && d !== DECO.WATER && d !== DECO.HEDGE && d !== DECO.TABLE && d !== DECO.BARS && d !== DECO.RAIL) || d === DECO.ROOMDOOR;
+  }
+
+  /** 2 階の回廊の上か（吹き抜けの大広間） */
+  onBalcony(x, y) {
+    return this.decoAt(x, y) === DECO.BALCONY;
   }
 
   decoAt(x, y) {
@@ -87,7 +92,10 @@ export class FloorMap {
     const dark = this.theme?.id === 'darkness';
     // 目隠し（エリートの目隠しの手）：まわりだけ
     // 夕暮れの野ばら（duskR）：日が傾くほど、狭い
-    computeFov(this, hx, hy, this.blindR ?? (dark ? B.floorThemes.themes.darkness.fovRadius : this.duskR ?? D.fovRadius), this.visible);
+    // 霧の浴場（ステージ 1）：湯気の中にいると steamR マスまで。湯気のマスは、steamR より遠いと見えない（奥の子に気づけない）
+    const steamR = this.terrain === 'bath' ? (B.stages?.dungeon?.terrains?.bath?.bath?.steamR ?? 2) : null;
+    const inSteam = steamR != null && this.decoAt(hx, hy) === DECO.STEAM;
+    computeFov(this, hx, hy, this.blindR ?? (dark ? B.floorThemes.themes.darkness.fovRadius : inSteam ? Math.min(steamR, this.duskR ?? D.fovRadius) : this.duskR ?? D.fovRadius), this.visible);
     if (D.roomLit && !dark && this.blindR == null) {
       const room = this.roomAt(hx, hy);
       if (room) {
@@ -100,6 +108,13 @@ export class FloorMap {
     }
     for (let i = 0; i < this.visible.length; i++) {
       if (this.visible[i]) this.explored[i] = 1;
+    }
+    // 湯気（霧の浴場）：地面は覚えるが、steamR マスより先の子は見えない（部屋の明かりでも）
+    if (steamR != null) {
+      for (let k = 0; k < this.visible.length; k++) {
+        if (!this.visible[k] || (!inSteam && this.deco[k] !== DECO.STEAM)) continue;   // 湯気の中にいれば、どのマスも
+        if (Math.max(Math.abs((k % this.w) - hx), Math.abs(Math.floor(k / this.w) - hy)) > steamR) this.visible[k] = 0;
+      }
     }
     // 草むらの奥は見えない（地面は覚えるが、中にいる子は、近くに来ないと見えない）
     const see = B.stages?.[this.stageId]?.tallGrass?.seeRange;

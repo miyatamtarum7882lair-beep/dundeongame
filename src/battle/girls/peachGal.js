@@ -22,7 +22,8 @@ const friendK = (c) => Math.min(1, c.meter(K_FRIEND) / cfg(c).friend.max);
 /** もやの広さ（マス） */
 export function auraRadius(c) {
   const A = cfg(c).aura;
-  return flag(c, 'wide') ? A.rWide : A.r;
+  const wide = (c.save?.currentRun?.peachWideUntil ?? -1) >= (c.exp?.turnCount ?? 0) ? (cfg(c).after?.rAdd ?? 1) : 0;   // 絶頂のあと、主人公の力で広がった
+  return (flag(c, 'wide') ? A.rWide : A.r) + wide;
 }
 
 /** とろけを動かす。しきい値を越えたら、ひとこと */
@@ -149,6 +150,8 @@ export const peachKit = {
     const C = cfg(this);
     const hero = this.exp.hero;
     if (!hero) return;
+    const ar = auraRadius(this);
+    for (const u of this.exp.units) if (u.speciesId === ID) u.auraZone = { r: ar, color: '#ff9fd0' };   // 床の見せ方（dungeonView の drawAuraZones）
     const r = auraRadius(this);
     const inside = this.exp.units.find((u) => u.kind === 'enemy' && u.speciesId === ID && u.hp > 0 && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= r);
     if (inside) {

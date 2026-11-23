@@ -15,6 +15,8 @@
 //   加勢（まれ）：仲のいい子がそばにいると、最後の段の前に、その子が加わる（FLOW_FRIENDS。主役の魅力を引き立てる役）
 //   仕組みは battle/combatSolo.js（soloFlowBeat）、画面は ui/soloSceneView.js
 
+import { STAGE1_FLOW_LINES, STAGE1_FLOW_FRIENDS } from './stage1Rework.js';
+
 export const FLOW_TYPES = {
   // 踏みつけ拍子：ドチュッの拍が、だんだん速くなる。いちばん速くなったところで足を上げて止め、踏み抜く
   stomp: {
@@ -255,7 +257,8 @@ export const FLOW_LINES = {
     ],
     peak: 'にゃっ♡ はい、いただきますにゃ〜♡',
     after: 'ごちそうさまにゃ♡ ……ごしゅじん、また遊んであげてもいいにゃ'
-  }
+  },
+  ...STAGE1_FLOW_LINES   // ステージ 1 の 10 人（data/stage1Rework.js）
 };
 
 // 加勢（まれ）：仲のいい子（[主役][加勢する子] の台詞）。主役の魅力を引き立てる役
@@ -270,7 +273,8 @@ export const FLOW_FRIENDS = {
   princess: { nekoMaid: 'おひめさまのお許し、待つにゃ♡ ごしゅじん、みゃーが押さえててあげるにゃ' },
   nekoMaid: { princess: 'まあ、わたくしのメイドに、そんなお顔をさせられて。……下僕にふさわしいですわ♡' },
   nigiIdol: { soleImp: 'アイドルの握手会、すごいでしょ〜？ くすくす、足でもふみふみしてあげる♡' },
-  soleImp: { nigiIdol: 'ふふ、いい顔してるね♡ わたしが手を握っててあげる。……ほら、もっと踏まれちゃえ♡' }
+  soleImp: { nigiIdol: 'ふふ、いい顔してるね♡ わたしが手を握っててあげる。……ほら、もっと踏まれちゃえ♡' },
+  ...STAGE1_FLOW_FRIENDS   // ステージ 1 の 10 人（data/stage1Rework.js）
 };
 
 /** 加勢してくれる子（主役と仲のいい子の ID の並び） */

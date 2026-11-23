@@ -165,6 +165,43 @@ function inHeroThreat(c, e) {
   return d <= 1 && (e.tx - hero.tx) === dir.dx && (e.ty - hero.ty) === dir.dy;   // 主人公の正面（次に殴られるマス）
 }
 
+/**
+ * 背後の予告（2026-11-23。docs/stage1/design.md 3-1）：背後へ回る前に、主人公の背中のマスが光る。
+ *   次のターン、主人公が同じ場所・同じ向きのままなら、背後へ回って抱きつく。振り向く・動くと、外れる
+ */
+function planBehind(c, e) {
+  const hero = c.exp.hero;
+  const d = hero.dir ?? { dx: 0, dy: 1 };
+  const x = hero.tx - d.dx;
+  const y = hero.ty - d.dy;
+  if (!c.exp.map.isWalkable(x, y) || (c.exp.unitAt(x, y) && c.exp.unitAt(x, y) !== e)) return false;
+  e.thiefBackPlan = { x, y, hx: hero.tx, hy: hero.ty, dx: d.dx, dy: d.dy, turn: c.exp.turnCount };
+  c.warnTile?.({ x, y, color: '#ff9933', label: 'うしろ', owner: e.id, turns: 1 });
+  const hb = c.body(hero);
+  c.fx({ type: 'callout', x: hb.x, y: c.head(hero).y - 96, text: '背中を、ねらわれている……（振り向けば防げる）', color: '#ffb366', size: 17, life: 1.8 });
+  c.speak(e, pick(['うしろ、がら空き〜♡', 'ねえ、背中……見せてくれてるの？', 'つぎ、うしろからいくね♡']));
+  c.emit('se', { id: 'warning', gain: 0.5 });
+  return true;
+}
+
+/** 予告の次のターン：まだ背中を向けていれば、背後へ回って抱きつく */
+function fireBehind(c, e) {
+  const P = e.thiefBackPlan;
+  e.thiefBackPlan = null;
+  c.clearWarnTiles?.(e.id);
+  const hero = c.exp.hero;
+  const d = hero.dir ?? { dx: 0, dy: 1 };
+  const still = hero.tx === P.hx && hero.ty === P.hy && d.dx === P.dx && d.dy === P.dy;
+  if (!still) {
+    c.speak(e, pick(['あっ、気づかれた〜', 'ちぇー、振り向いちゃった', 'むー、カンがいいなぁ']));
+    return false;
+  }
+  if (!c.blinkBehind(e)) return false;
+  c.speak(e, pick(['うしろ、いただき♡', 'つかまえた〜♡ 背中、あったかいね']));
+  if (!c.bound && chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= 1) c.startBound(e, 'thiefBackHold');
+  return true;
+}
+
 /** 拘束中のスリ：ほかの子が主人公を拘束していると、隣へ寄って持ち物やお金を抜き取る（every ターンに 1 回） */
 function boundSteal(c, e) {
   const T = c.B.tactics.thiefSteal;
@@ -375,12 +412,16 @@ export const thiefKit = {
       this.exp.stepTowardUnit?.(e, goal);
       return true;
     }
-    // 隙うかがい：主人公の正面（次に殴られるマス）にいたら一歩引く。背を向けた・攻撃した直後なら、背後へ回る
+    // 背後の予告の次のターン
+    if (e.thiefBackPlan) {
+      if (turn > e.thiefBackPlan.turn) return fireBehind(this, e) || true;
+      return true;   // 予告したターンは、待つ
+    }
+    // 隙うかがい：主人公の正面（次に殴られるマス）にいたら一歩引く。背を向けた・攻撃した直後なら、背後をねらう（予告）
     if (flag(this, 'ai')) {
       const lastAttack = this.save.currentRun.lastHeroAttackTurn ?? -99;
-      if (d <= 2 && !behindHero(this, e) && turn - lastAttack <= 1 && turn - (e.thiefAiBlinkTurn ?? -99) >= C.ai.blinkEvery && this.blinkBehind(e)) {
+      if (d <= 2 && !behindHero(this, e) && turn - lastAttack <= 1 && turn - (e.thiefAiBlinkTurn ?? -99) >= C.ai.blinkEvery && planBehind(this, e)) {
         e.thiefAiBlinkTurn = turn;
-        this.speak(e, pick(['すきあり♡', 'うしろ、がら空きだよ？']));
         return true;
       }
       if (inHeroThreat(this, e) && Math.random() < C.ai.stepBackChance) {
@@ -399,7 +440,7 @@ export const thiefKit = {
     }
     e.thiefFleeSaid = false;
     // 目覚め 4：いつも背後をねらう。向きを合わされたら、回り込む
-    if (awaken(this) >= C.behind.awaken && d <= 1 && !behindHero(this, e) && Math.random() < C.behind.chance && this.blinkBehind(e)) return true;
+    if (awaken(this) >= C.behind.awaken && d <= 1 && !behindHero(this, e) && Math.random() < C.behind.chance && planBehind(this, e)) return true;
     return false;
   },
 

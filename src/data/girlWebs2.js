@@ -51,7 +51,7 @@ export const DANCER_TREE = {
   cruel: [
     { name: '堕ちた舞', desc: '流し目のターンの熱狂 +10', effects: [flag('dancer.turnUp')] },
     { name: '戒律破り', desc: '吸う量 +10%', effects: [mul('drain', 1.1)] },
-    { name: '夜更けの舞台', desc: 'ヒップシートで吸う量 +30%', effects: [flag('dancer.seat')] },
+    { name: '夜更けの舞台', desc: 'お尻の座布団で吸う量 +30%', effects: [flag('dancer.seat')] },
     { name: '堕天', desc: '絶頂の瞬間 +25%', effects: [mul('climaxDrain', 1.25)] },
     { name: '舞台回し', desc: '行動が賢くなる：見える所を回りながら踊り、熱狂 70 で一気に詰める', effects: [flag('dancer.ai'), mul('drain', 1.15)] }
   ],

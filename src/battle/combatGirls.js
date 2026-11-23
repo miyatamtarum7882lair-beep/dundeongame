@@ -27,6 +27,7 @@
 //     skillGate(e, skillId, flags)  技の直前。false なら、その技はやめる（useSkill）
 //   たまっていくもの（meter）：save.currentRun.girlMeters（画面の表示は data/girlMeters.js）
 import { GIRL_KITS } from './girls/index.js';
+import { STAGE1_WEB_MILESTONES } from '../data/stage1Rework.js';
 
 export const girlMethods = {
   girlKitOf(e) {
@@ -156,6 +157,48 @@ export const girlMethods = {
   },
 
   // ---- たまっていくもの ----
+  /** 持ち味が満ちたとき（data/stage1Rework.js の STAGE1_WEB_MILESTONES）：いちばん近いその子のウェブが育つ。1 階に 1 回 */
+  meterMilestone(key, before, after) {
+    const M = STAGE1_WEB_MILESTONES[key];
+    if (!M || !this.exp?.units) return;
+    const at = M.at(this.B);
+    const crossed = M.countdown ? before > at && after <= at : before < at && after >= at;
+    if (!crossed) return;
+    const run = this.save.currentRun;
+    run.meterMilestones ??= {};
+    if (run.meterMilestones[key] === run.floor) return;
+    run.meterMilestones[key] = run.floor;
+    const species = key.split('.')[0];
+    const hero = this.exp.hero;
+    const u = this.exp.units.filter((x) => x.kind === 'enemy' && x.hp > 0 && x.speciesId === species)
+      .sort((a, b) => Math.max(Math.abs(a.tx - hero.tx), Math.abs(a.ty - hero.ty)) - Math.max(Math.abs(b.tx - hero.tx), Math.abs(b.ty - hero.ty)))[0];
+    if (u) this.treeGain(u, M.points, u);
+  },
+
+  /** 予告のマス（2026-11-23。シーフちゃんの背中など）：turns ターンのあいだ、床に光る印（main.js の drawWarnTiles） */
+  warnTile({ x, y, color = '#ff6fb5', label = '', owner = null, turns = 1 }) {
+    this.warnTiles = (this.warnTiles ?? []).filter((t) => !(t.x === x && t.y === y));
+    this.warnTiles.push({ x, y, color, label, owner, until: (this.exp?.turnCount ?? 0) + turns });
+  },
+
+  clearWarnTiles(owner = null) {
+    this.warnTiles = owner == null ? [] : (this.warnTiles ?? []).filter((t) => t.owner !== owner);
+  },
+
+  /** いま光っている予告のマス */
+  activeWarnTiles() {
+    const now = this.exp?.turnCount ?? 0;
+    this.warnTiles = (this.warnTiles ?? []).filter((t) => t.until >= now);
+    return this.warnTiles;
+  },
+
+  /** その階のあいだ、その子の値を止める（絶頂のあと。girls/aftermath1.js）：{ noDown, min } */
+  holdMeter(key, { noDown = false, min = null } = {}) {
+    const run = this.save.currentRun;
+    run.girlMeterHold ??= {};
+    run.girlMeterHold[key] = { floor: run.floor, noDown, min };
+  },
+
   meter(key) {
     return this.save.currentRun.girlMeters?.[key] ?? 0;
   },
@@ -163,6 +206,15 @@ export const girlMethods = {
   setMeter(key, n) {
     const run = this.save.currentRun;
     run.girlMeters ??= {};
+    // 止められた値（holdMeter。その階のあいだ）：下がらない（noDown）・min より下がらない
+    const hold = run.girlMeterHold?.[key];
+    if (hold && hold.floor === run.floor) {
+      const cur = run.girlMeters[key] ?? 0;
+      if (hold.noDown && n < cur) n = cur;
+      if (hold.min != null && n < hold.min) n = hold.min;
+    }
+    const before = run.girlMeters[key] ?? 0;
     run.girlMeters[key] = Math.round(n * 100) / 100;
+    this.meterMilestone?.(key, before, run.girlMeters[key]);   // 持ち味が満ちた：その子のウェブが育つ（ステージ 1）
   }
 };

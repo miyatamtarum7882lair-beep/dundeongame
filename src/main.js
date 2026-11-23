@@ -1,5 +1,6 @@
 // File: src/main.js
 import { B } from './data/balance.js';
+import { HERO_BADGES } from './data/stage1Rework.js';
 import { SE_TABLE } from './data/seTable.js';
 import { flashbackSeFor } from './data/flashbackData.js';
 import { ENEMIES, ENEMIES_BY_ID, ATTRS } from './data/enemies.js';
@@ -3162,6 +3163,85 @@ function drawSpecialTiles(g) {
   g.restore();
 }
 
+// 予告のマス（2026-11-23。combat.warnTile）：床に光る印と、ひとこと
+function drawWarnTiles(g) {
+  if (titleActive || !exploration.map || exploration.base) return;
+  const list = combat.activeWarnTiles?.() ?? [];
+  if (!list.length) return;
+  const T = B.tile.size;
+  const pulse = 0.5 + 0.5 * Math.sin(clock.time * 7);
+  g.save();
+  g.font = `bold 13px ${B.ui.fontFamily}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  for (const t of list) {
+    const s = battleFx.toScreen(t.x * T, t.y * T);
+    g.globalAlpha = 0.25 + 0.3 * pulse;
+    g.fillStyle = t.color;
+    g.beginPath();
+    g.roundRect?.(s.x + 3, s.y + 3, T - 6, T - 6, 8);
+    g.fill();
+    g.globalAlpha = 0.6 + 0.4 * pulse;
+    g.strokeStyle = t.color;
+    g.lineWidth = 3;
+    g.stroke();
+    if (t.label) {
+      g.globalAlpha = 1;
+      g.fillStyle = '#ffffff';
+      g.fillText(t.label, s.x + T / 2, s.y + T / 2);
+    }
+  }
+  g.restore();
+}
+
+// 主人公の頭の上の札（2026-11-23。data/stage1Rework.js の HERO_BADGES）：女の子の内部値（唇の印・カモ度・審判まで など）
+function drawHeroBadges(g) {
+  if (titleActive || !exploration.map || exploration.base) return;
+  const run = save.currentRun;
+  const meters = run.girlMeters ?? {};
+  const here = new Set(exploration.units.filter((u) => u.kind === 'enemy' && u.hp > 0).map((u) => u.speciesId));
+  const list = HERO_BADGES.filter((b) => here.has(b.species) && (b.show ? b.show(run) : (meters[b.key] ?? 0) > 0));
+  // 果てる宣言（メイドさん など）：あと何回か・抗った回数を、いちばん上に
+  const d = combat.declare;
+  if (d) list.unshift({ label: '宣言', color: d.color ?? '#9fe3ff', count: true, declare: d, max: () => d.max });
+  if (!list.length) return;
+  const hero = exploration.hero;
+  const T = B.tile.size;
+  const top = battleFx.toScreen(combat.body(hero).x, hero.ty * T - T * 0.55);
+  g.save();
+  g.font = `bold 13px ${B.ui.fontFamily}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  list.slice(0, 4).forEach((b, i) => {
+    const v = b.declare ? b.declare.left : meters[b.key] ?? 0;
+    const max = b.max(B);
+    const full = b.declare ? v <= 1 : b.countdown ? v <= 1 : v >= max;
+    const text = b.declare ? `宣言：あと ${v} 回（抗い ${b.declare.resist}/${b.declare.need}）` : b.count ? `${b.label} ${Math.floor(v)}${b.countdown ? '' : `/${max}`}` : full && b.full ? b.full : `${b.label} ${Math.round(v)}`;
+    const w = Math.max(70, g.measureText(text).width + 18);
+    const x = top.x - w / 2;
+    const y = top.y - 22 * (i + 1);
+    const pulse = full ? 0.6 + 0.4 * Math.sin(clock.time * 6) : 1;
+    g.globalAlpha = 0.9;
+    g.fillStyle = 'rgba(24, 8, 30, 0.82)';
+    g.beginPath();
+    g.roundRect?.(x, y - 9, w, 18, 9);
+    g.fill();
+    g.strokeStyle = b.color;
+    g.lineWidth = full ? 2.5 : 1.5;
+    g.globalAlpha = pulse;
+    g.stroke();
+    // 満ちぐあい（数えるものは、残りの少なさ）
+    const k = b.countdown || b.declare ? 1 - v / max : Math.min(1, v / max);
+    g.globalAlpha = 0.35;
+    g.fillStyle = b.color;
+    g.fillRect(x + 3, y + 5, (w - 6) * k, 2);
+    g.globalAlpha = 1;
+    g.fillStyle = full ? b.color : '#ffe9f4';
+    g.fillText(text, top.x, y);
+  });
+  g.restore();
+}
+
 // 夕暮れの野ばら：日が傾くほど、橙から紫に染まり、主人公のまわりだけが明るい
 function drawDusk(g) {
   const map = exploration.map;
@@ -3657,6 +3737,8 @@ function render() {
   drawHeroDensityAura(gHires);
   drawDarkness(gHires);
   drawDusk(gHires);   // 夕暮れの野ばら
+  drawWarnTiles(gHires);    // 予告のマス（シーフちゃんの背中 など）
+  drawHeroBadges(gHires);   // 主人公の頭の上の札（女の子の内部値）
   drawDreamFog(gHires);   // 夢の霧（視界を奪う技）
   drawAttackTiles(gHires);
   drawPointerTile(gHires);

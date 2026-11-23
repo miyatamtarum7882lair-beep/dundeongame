@@ -8,6 +8,8 @@
 //       断らない・黙っていると、3 回焦らし直して（残っていた濃さに、どんどん上乗せ）、ちゃんと最後まで搾り取る
 //   仕組みは battle/combatRelease.js、数値は balance.js の burst.habit・burst.release と、B.girls.<子>.burstAim
 
+import { STAGE1_RELEASE_LINES } from './stage1Rework.js';
+
 export const BURST_AIM = {
   nigiIdol: {
     hint: 'ねえ……きみ、もう限界でしょ？ ……握手、しよ？',
@@ -147,7 +149,8 @@ export const RELEASE_LINES = {
     ],
     peak: 'よろしくてよ。……すべて、お出しなさい♡',
     after: '今度は、きちんと果てられましたわね。……あなたの果て方は、わたくしが決めますの'
-  }
+  },
+  ...STAGE1_RELEASE_LINES   // ステージ 1 の 10 人（data/stage1Rework.js）
 };
 
 /** 出しきりの誘いの選択肢（選択肢の画面に出す形） */

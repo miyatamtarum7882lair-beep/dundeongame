@@ -22,6 +22,33 @@ export function heroOnMist(c) {
   return Boolean(hero && c.terrainAt?.(hero.tx, hero.ty, 'mist').length);
 }
 
+/**
+ * もやのつながり（2026-11-23）：主人公の立っているもやに、つながっているもやのマスの数。
+ *   link.at マス以上つながっていると、吸う量 ×(1 + link.per × (数 - at + 1))（最大 link.max）
+ */
+export function mistLink(c) {
+  const hero = c.exp?.hero;
+  if (!hero || !heroOnMist(c)) return 0;
+  const mist = new Set(c.terrain().filter((t) => t.kind === 'mist').map((t) => `${t.x},${t.y}`));
+  const seen = new Set([`${hero.tx},${hero.ty}`]);
+  const q = [[hero.tx, hero.ty]];
+  while (q.length && seen.size < 30) {
+    const [x, y] = q.shift();
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const k = `${x + dx},${y + dy}`;
+      if (!mist.has(k) || seen.has(k)) continue;
+      seen.add(k);
+      q.push([x + dx, y + dy]);
+    }
+  }
+  return seen.size;
+}
+function mistLinkMul(c) {
+  const L = cfg(c).mist.link ?? { at: 3, per: 0.05, max: 1.5 };
+  const n = mistLink(c);
+  return n >= L.at ? Math.min(L.max, 1 + L.per * (n - L.at + 1)) : 1;
+}
+
 /** もやを置く（その子の）。歩けるマスだけ。同じマスのもやは置き直す */
 export function placeMist(c, e, tiles) {
   const map = c.exp.map;
@@ -61,6 +88,7 @@ export const impKit = {
   drainMul(e, skillId) {
     const M = cfg(this).mist;
     let m = heroOnMist(this) ? (flag(this, 'thick') ? M.drainMulThick : M.drainMul) : 1;
+    m *= mistLinkMul(this);   // もやがつながっていると、濃い
     if (OCEANS.includes(skillId) && flag(this, 'oceanUp')) m *= 1.3;
     if (flag(this, 'flock') && this.exp.units.some((u) => u.kind === 'enemy' && u.speciesId === 'kissDevil' && u.hp > 0)) m *= 1.2;   // 小悪魔の群れ
     return m;
@@ -69,6 +97,7 @@ export const impKit = {
   bindMul(e, b) {
     const M = cfg(this).mist;
     let m = heroOnMist(this) ? (flag(this, 'thick') ? M.drainMulThick : M.drainMul) : 1;
+    m *= mistLinkMul(this);
     if (b.skillId === 'impKiss' && flag(this, 'kiss')) m *= 1.3;
     return m;
   },

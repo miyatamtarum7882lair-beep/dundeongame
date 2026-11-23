@@ -8,10 +8,11 @@ import { bfsDistances } from './gridMath.js';
 import { floorThemeSpecies, floorThemePairs } from '../data/floorThemes.js';
 import { stageDungeon, stageCfg } from '../data/stages.js';
 import { pickTerrain, addDeadEnds, buildForest, carveRiver, buildBossGarden, addHedges } from './meadowTerrains.js';
+import { buildPrison, buildBath, buildLibrary, buildAtrium } from './dungeonTerrains.js';
 
 export const TILE = { WALL: 0, FLOOR: 1, STAIRS: 2 };
 // 地面の飾り（歩けるかどうかは変えない）。草原の小道・草むら・花畑。繁華街の道路・店の床・店の入り口
-export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, DOOR: 6, VEIL: 7, MIRROR: 8, ROOMDOOR: 9, WATER: 10, BRIDGE: 11, HEDGE: 12, TABLE: 13 };   // TABLE：姫のお茶会の席（壁。見通しは通す）   // HEDGE：お花畑の花の生け垣（壁。見通しは通す）   // WATER：川辺の川・庭園の堀（壁。見通しは通す）／BRIDGE：橋   // VEIL：夢魔の寝室の、移り変わる通路（薄絹の道）／MIRROR：大娼館の鏡張りの壁（技が跳ね返る。2 回の体当たりで割れて曇る）／ROOMDOOR：大娼館の個室の扉（閉じていると向こうが見えない）
+export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, DOOR: 6, VEIL: 7, MIRROR: 8, ROOMDOOR: 9, WATER: 10, BRIDGE: 11, HEDGE: 12, TABLE: 13, BARS: 14, STEAM: 15, SHELF: 16, BOOKS: 17, BALCONY: 18, RAIL: 19, STEPS: 20 };   // 吹き抜けの大広間（ステージ 1 の最後の階）：BALCONY 2 階の回廊（床）／RAIL 手すり（壁・見える）／STEPS 上がる階段（床）   // ステージ 1 の地形（dungeonTerrains.js）：BARS 鉄格子（壁・見える）／STEAM 湯気（床）／SHELF 本棚（壁）／BOOKS 散らばった本（床）   // TABLE：姫のお茶会の席（壁。見通しは通す）   // HEDGE：お花畑の花の生け垣（壁。見通しは通す）   // WATER：川辺の川・庭園の堀（壁。見通しは通す）／BRIDGE：橋   // VEIL：夢魔の寝室の、移り変わる通路（薄絹の道）／MIRROR：大娼館の鏡張りの壁（技が跳ね返る。2 回の体当たりで割れて曇る）／ROOMDOOR：大娼館の個室の扉（閉じていると向こうが見えない）
 
 
 /**
@@ -394,7 +395,8 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   const ri = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1));
   // ステージ 2 の地形（meadowTerrains.js）：最後の階はボスの庭園。ほかは、草原・森・川辺のくじ
   let terrain = null;
-  if (D.layout === 'meadow' && SC.terrains && !variant) {
+  // ステージ 1（2026-11-23。dungeonTerrains.js）：部屋と通路の階に、地形のくじ。大広間・回廊の特別な階は、地形を変えない
+  if ((D.layout === 'meadow' || (!D.layout && !TC.layout)) && SC.terrains && !variant) {
     const chosen = opts.terrain && SC.terrains[opts.terrain] ? opts.terrain : null;
     terrain = SC.bossMap && floor >= (D.floorsPerDungeon ?? Infinity) ? 'boss' : chosen ?? pickTerrain(SC.terrains, rnd);
     const TD = terrain === 'boss' ? SC.bossMap.dungeon : SC.terrains[terrain]?.dungeon;
@@ -421,6 +423,9 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   if (district) {
     dist0 = buildDistrict({ w, h, D, SC, tiles, deco, rnd, ri });
     rooms.push(...dist0.rooms);
+  } else if (terrain === 'boss' && SC.bossMap?.kind === 'atrium') {
+    bossGarden = buildAtrium({ w, h, tiles, deco });   // ステージ 1 の最後の階：吹き抜けの大広間（高さのある階）
+    rooms.push(...bossGarden.rooms);
   } else if (terrain === 'boss') {
     bossGarden = buildBossGarden({ w, h, tiles, deco });
     rooms.push(...bossGarden.rooms);
@@ -450,7 +455,8 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
     }
   }
   const boudoir = D.layout === 'boudoir';   // 夢魔の寝室：部屋はそのまま、通路が 2 組あって入れ替わる
-  const halls = TC.layout === 'hall' || meadow || boudoir ? 0 : ri(D.halls.min, D.halls.max);
+  const fixedMap = Boolean(bossGarden) && !meadow;   // 決まった形の階（吹き抜けの大広間）：部屋も通路も足さない
+  const halls = TC.layout === 'hall' || meadow || boudoir || fixedMap ? 0 : ri(D.halls.min, D.halls.max);
   for (let i = 0; i < D.rooms.attempts && rooms.filter((r) => r.hall).length < halls; i++) {
     const rw = ri(D.halls.minW, D.halls.maxW);
     const rh = ri(D.halls.minH, D.halls.maxH);
@@ -461,7 +467,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
       for (let x = room.x; x < room.x + room.w; x++) carve(x, y);
     }
   }
-  for (let round = 0; round < 10 && TC.layout !== 'hall' && !meadow && rooms.length < D.rooms.min; round++) {
+  for (let round = 0; round < 10 && TC.layout !== 'hall' && !meadow && !fixedMap && rooms.length < D.rooms.min; round++) {
     for (let i = 0; i < D.rooms.attempts && rooms.length < D.rooms.max; i++) {
       const rw = ri(D.rooms.minSize, D.rooms.maxSize);
       const rh = ri(D.rooms.minSize, D.rooms.maxSize);
@@ -505,9 +511,9 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
       hLine(ca.x, cb.x, cb.y, cw);
     }
   };
-  const order = meadow ? [] : [...rooms].sort((a, b) => centerOf(a).x - centerOf(b).x);
+  const order = meadow || fixedMap ? [] : [...rooms].sort((a, b) => centerOf(a).x - centerOf(b).x);
   for (let i = 1; i < order.length; i++) connect(order[i - 1], order[i]);
-  const extra = meadow ? 0 : Math.floor(rooms.length * D.extraCorridorRate);
+  const extra = meadow || fixedMap ? 0 : Math.floor(rooms.length * D.extraCorridorRate);
   if (boudoir) {
     // 組 1：ばらばらの順でつなぐ（組 0 とは違う道になる）
     grp = 1;
@@ -528,6 +534,14 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
     const a = rooms[ri(0, rooms.length - 1)];
     const b = rooms[ri(0, rooms.length - 1)];
     if (a !== b) connect(a, b);
+  }
+
+  // ステージ 1 の地形（部屋と通路を掘ったあと）
+  let prisonCells = [];
+  if (!meadow && TT) {
+    if (terrain === 'prison') prisonCells = buildPrison({ w, h, tiles, deco, rooms, rnd, T: TT }).cells;
+    else if (terrain === 'bath') buildBath({ w, h, tiles, deco, rooms, rnd, T: TT });
+    else if (terrain === 'library') buildLibrary({ w, h, tiles, deco, rooms, rnd, T: TT });
   }
 
   // 3. 開始位置と階段
@@ -654,7 +668,8 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   // 大娼館：扉・鏡張りの壁・呼び鈴など
   const brothel = variant ? buildBrothel({ w, h, tiles, deco, rooms, start, stairs, enemySpawns, cells, rnd, ri, V: variant }) : null;
   return { w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, toutSpots, shift: boudoir ? { masks, roomMask } : null, brothel,
-    terrain, deadEnds: deadEnds.map((d) => ({ ...d.end, mouth: d.mouth ?? null })), bridges, bossSpot: bossGarden?.bossSpot ?? null, boss: Boolean(bossGarden) };
+    terrain, cells: prisonCells, goldSpots: prisonCells.filter((c) => c.open).map((c) => c.inside[0]), deadEnds: deadEnds.map((d) => ({ ...d.end, mouth: d.mouth ?? null })), bridges, bossSpot: bossGarden?.bossSpot ?? null, boss: Boolean(bossGarden),
+    atrium: bossGarden?.perch ? { perch: bossGarden.perch, ground: bossGarden.ground, steps: bossGarden.steps } : null };
 }
 
 // 回想部屋の模擬戦用：ひと部屋だけのアリーナ。主人公は中央寄りの左、敵は画面に収まる距離に二人ずつ並ぶ

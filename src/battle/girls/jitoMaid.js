@@ -122,6 +122,8 @@ export const maidKit = {
     if (w >= W.doneAt && (onWeak || overwrite)) m *= C.doneMul;
     if (skillId === 'maidZone' && flag(this, 'legs')) m *= 1.5;
     if (skillId === 'maidReport' && flag(this, 'notebook')) m *= 1.4;
+    const rec = this.save.currentRun.maidRecord;   // 絶頂のあとの記録：その部位を、正確に突く
+    if (rec && attr === rec.attr) m *= rec.mul;
     return m;
   },
 

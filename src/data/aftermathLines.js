@@ -2,7 +2,10 @@
 // 絶頂のあと「主人公の力が、女の子に移る」（2026-11-23。battle/combatAftermath.js）の台詞。
 //   主人公はしゃべらない。女の子が、主人公の心の中を代わりに言う
 //   take：力が移った瞬間（受けとって、自分の中に感じる）／use：その子ならではの使い道を見せるとき／その子だけの台詞は、ほかの名前で
+import { STAGE1_AFTER_LINES } from './stage1Rework.js';
+
 export const AFTER_LINES = {
+  ...STAGE1_AFTER_LINES,   // ステージ 1 の 10 人（data/stage1Rework.js）
   princess: {
     take: 'あなたの力……わたくしの中で、ちゃんと息づいていますわ♡',
     use: 'あなたの力で、わたくしがもうひとり。……いいえ、ふたりかしら♡',

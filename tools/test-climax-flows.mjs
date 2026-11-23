@@ -40,7 +40,7 @@ for (const [id, type] of Object.entries(GIRLS)) {
 assert.ok(FLOW_TYPES.edgeLoop.beats.filter((b) => b.hold).length === 3, '寸止め往復：3 回止める');
 assert.ok(FLOW_TYPES.count.beats.some((b) => b.back), '数える：途中で数を戻す');
 assert.ok(FLOW_TYPES.stomp.beats.every((b, i, a) => !i || b.hold || (b.taps / b.sec) > (a[i - 1].taps / a[i - 1].sec)), '踏みつけ拍子：拍が、だんだん速くなる');
-assert.equal(flowFor('kissDevil', B), null, '型の無い子は、いままでどおり');
+assert.equal(flowFor('noSuchGirl', B), null, '型の無い子は、いままでどおり');
 assert.equal(flowFor('thighBunny', B).steps[0].tapAttr, 'thigh', 'むちももバニーの拍は、太ももの音');
 // 加勢の相手は、どちらも仲がいい（片思いにしない）
 for (const [lead, fr] of Object.entries(FLOW_FRIENDS)) for (const f of Object.keys(fr)) assert.ok(FLOW_FRIENDS[f]?.[lead], `${lead} と ${f}`);
@@ -70,16 +70,7 @@ for (const id of Object.keys(GIRLS)) {
   assert.ok(t.c.climax.duration >= B.solo.flow.minSec, `絶頂は、短くても ${B.solo.flow.minSec} 秒（${t.c.climax.duration} 秒）`);
 }
 
-// ---- 型の無い子：いままでの長さ ----
-{
-  const t = setup();
-  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 1, t.hero.ty, 30);
-  t.c.on('soloScene', () => {});
-  assert.ok(t.c.startSoloScene([e], { skillId: null, kind: 'skill' }));
-  assert.equal(t.c.solo.flow, null);
-  t.c.soloPeak();
-  assert.ok(t.c.climax.duration >= B.climax.drainSec, 'いままでどおりの長さ');
-}
+// ---- 型の無い子：2026-11-23 からは、ステージ 1・2 の 20 人みんなに型がある（いままでの長さの流れは、型の無い子だけ）----
 
 // ---- 絶頂の長さ：何度も果てて長くなったら、短くする（下限 minSec）。吸う量は 1 秒あたりで補う ----
 {

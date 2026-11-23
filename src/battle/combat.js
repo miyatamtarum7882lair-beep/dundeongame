@@ -65,6 +65,7 @@ import { releaseMethods } from './combatRelease.js';
 import { aftermathMethods } from './combatAftermath.js';
 import { spillMethods } from './combatSpill.js';
 import { meadowFloorMethods } from './combatMeadowFloors.js';
+import { dungeonTerrainMethods } from './combatDungeonTerrain.js';
 import { enemySynergyMethods } from './combatSynergy.js';
 import { weaknessMethods } from './combatWeakness.js';
 import { hasBlessing } from '../data/fallBlessings.js';
@@ -385,6 +386,7 @@ export class Combat extends Emitter {
     }
     this.handleEvents(this.conditions.tickTurn(near), null, null);
     this.floorTurn();   // 特別な階（暗闇の匂い・道場の教え）
+    this.terrainTurn?.();   // ステージ 1 の地形（牢の格子の手）
     this.girlEach('turnEnd');   // 女の子ごとのしくみ（battle/girls/*.js）
     this.releaseTurn();   // 暴発のあと：出しきりの誘い・負けぐせのある子の誘い（combatRelease.js）
     this.aftermathTurn();   // 勇者の力の印が、薄れていく（combatAftermath.js）
@@ -466,5 +468,6 @@ mixin(Combat,
   releaseMethods,
   aftermathMethods,
   spillMethods,
-  meadowFloorMethods
+  meadowFloorMethods,
+  dungeonTerrainMethods
 );

@@ -80,6 +80,14 @@ export function makeFloorPickups(exp, gen, floor, B) {
       }
     }
   }
+  // 牢獄の区画（ステージ 1）：扉の開いた牢の中に、お金の山
+  for (const s of gen.goldSpots ?? []) {
+    const ci = cells.findIndex((c) => c.x === s.x && c.y === s.y);
+    if (ci < 0) continue;
+    cells.splice(ci, 1);
+    const amount = Math.max(1, Math.round((P.gold.base + P.gold.perFloor * floor) * (1.2 + Math.random() * P.gold.spread)));
+    out.push({ x: s.x, y: s.y, kind: 'gold', amount, cell: true });
+  }
   // 拠点の強化「落とし物の勘」で装備が出やすく。寄り道「宝物の間」なら必ず
   const boost = exp.floorBoost ?? {};
   const luck = B.baseUpgradeValues.pickupLuck * (exp.save?.persistent?.baseUpgrades?.pickupLuck ?? 0);
