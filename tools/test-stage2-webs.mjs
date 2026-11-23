@@ -89,10 +89,12 @@ for (const id of FIRST) {
   other.lured = false;
   withRandom(0, () => kit('soleImp').skillHit.call(t.c, e, { skillId: 'soleTap' }));
   assert.ok(t.c.conditions.has('pinned'), 'つま先立ち：つんつんでも転ぶ');
-  assert.equal(other.lured, true, 'くすくす笑い：まわりの子に居場所が伝わる');
-  const acts = [{ category: 'special', skillId: 'nekoLick', weight: 1 }];
-  t.c.girlAllyWeights(other, acts, 1);
-  assert.ok(acts[0].weight >= 1.5, 'いたずら心：転んでいるあいだ、ほかの子も技を狙う');
+  // 踏みこぼしのウェブ（2026-11-23）：こぼれやすい体・みんなで拾おっ（くわしくは test-sole-spill.mjs）
+  t.c.setMeter?.('soleImp.loose', 80);
+  if (t.c.meter('soleImp.loose') < 80) t.save.currentRun.girlMeters = { ...(t.save.currentRun.girlMeters ?? {}), 'soleImp.loose': 80 };
+  const { spillCount } = await import('../src/battle/girls/soleImp.js');
+  const sc = withRandom(0, () => spillCount(t.c, 'soleNyukko'));
+  assert.ok(sc.n >= B.girls.soleImp.spill.perHit.soleNyukko + 3, `こぼれやすい体・足裏の主：にゅっこにゅっこで ${sc.n} 粒`);
   const l0 = t.c.meter('soleImp.loose');
   kit('soleImp').skillHit.call(t.c, e, { skillId: 'soleTrip' });
   assert.ok(t.c.meter('soleImp.loose') - l0 >= B.girls.soleImp.loose.trip + 10, 'ころばせ上手：転ばせるたびに、ほぐれ +10');

@@ -67,6 +67,11 @@ export const enemyMethods = {
       e.pendingSkill = null;
       return null;
     }
+    // 踏みこぼし（combatSpill.js）：近くにこぼれ経験値があれば、拾いに行く
+    if (!this.bound && this.spillSeek?.(e, dist)) {
+      e.intent = null;
+      return null;
+    }
     // スキル「封印の印」：技も拘束も使えず、ついてくるだけ
     if (e.sealTurns > 0) {
       e.intent = null;
@@ -255,6 +260,7 @@ export const enemyMethods = {
     this.linkWeights(e, actions);   // 前後挟み撃ち：拘束を選びやすい（combatLink.js）
     this.girlHook('weights', e, actions, dist);   // 女の子ごとのしくみ
     this.burstAimWeights?.(e, actions, dist);       // 暴発させる子：経験値が濃いと、軽く触れる技を狙う（combatRelease.js）
+    this.aftermathWeights?.(e, actions);             // 主人公の力を溜めた子：それを使う技を狙う（combatAftermath.js）
     this.girlAllyWeights(e, actions, dist);       // ほかの子の立ち回り（メイドさんが弱点を教える など）
     return { actions, ctx };
   },
@@ -813,16 +819,17 @@ export const enemyMethods = {
     }
     if (stage.hitNumbers) {
       const popDelay = pl.strike ? B.charmStrike.beatLag : 0.26;   // チャームポイントで直接：押し付けた瞬間に
-      if (mpLoss > 0) this.fx({ type: 'damage', delay: popDelay, x: hb.x, y: headY - 26, text: `MP -${mpLoss}`, style: 'mp' });
+      if (mpLoss > 0) this.fx({ type: 'damage', delay: popDelay, x: hb.x, y: headY - 26, text: `MP -${mpLoss}`, style: 'mp', drain: e.id });   // drain：吸った子（チャームポイントの絵が出ていれば、その上に）
       if (expLost > 0) {
         const bigPop = Boolean(this.expDrainBoost?.({ peek: true }));   // 吸う量が大きいしくみ（お尻シーフのハメハメ）：大きな文字
         this.fx({
           type: 'damage', delay: popDelay, x: hb.x, y: headY - (mpLoss > 0 ? 44 : 26),
-          text: `EXP -${expLost}`, style: 'exp', ...(bigPop ? { big: true } : {})
+          text: `EXP -${expLost}`, style: 'exp', drain: e.id, ...(bigPop ? { big: true } : {})
         });
       }
     }
     this.runCues(perf, 'hit', index, { hpLoss, mpLoss, expLost });
+    this.girlHook?.('skillBeat', e, pl, index, count);   // 女の子ごとのしくみ：拍ごと（攻撃の音が鳴る瞬間。あしうら小悪魔の踏みこぼし）
     // 経験値が漏れ出る音（くちゅくちゅ、ぴゅっぴゅ）。拍が細かい技は 1 拍おき。多く漏れるほど、太く多く
     if (expLost > 0 && (count <= 6 || index % 2 === 0 || index === count - 1)) {
       const need = Math.max(1, expNeededAt(hs.level, B));
@@ -881,11 +888,11 @@ export const enemyMethods = {
     if (total.exp > 0) this.emit('log', 'heroExpDrained', { name: e.name, skill: skillName, amount: total.exp });
 
     if (perf.stage.hits.count > 1 && !perf.stage.hitNumbers) {
-      if (total.mp > 0) this.fx({ type: 'damage', x: hb.x, y: headY - 26, text: `MP -${total.mp}`, style: 'mp', big: true });
+      if (total.mp > 0) this.fx({ type: 'damage', x: hb.x, y: headY - 26, text: `MP -${total.mp}`, style: 'mp', big: true, drain: e.id });
       if (total.exp > 0) {
         this.fx({
           type: 'damage', x: hb.x, y: headY - (total.mp > 0 ? 62 : 26),
-          text: `EXP -${total.exp}`, style: 'exp', big: expFocusOf(pl.nums)
+          text: `EXP -${total.exp}`, style: 'exp', big: expFocusOf(pl.nums), drain: e.id
         });
       }
     }

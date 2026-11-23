@@ -1,6 +1,7 @@
 // File: src/ui/dungeonView.js
 // ダンジョンの描画（ドット層）。床 → 壁とキャラ（奥の行から手前の行へ）の順に描く。
 import { drawBaseProp, drawStatuePedestal } from './basePropsView.js';
+import { zoneTiles } from '../battle/girls/girlEvent.js';
 import { SpriteActor } from './spriteActor.js';
 import { loadSpriteSheet } from './spriteSheet.js';
 import { TILE, DECO } from '../dungeon/generate.js';
@@ -655,6 +656,7 @@ export class DungeonView {
       }
     }
     drawEventZones(g, exp, T, time);   // 女の子のイベントの床（セクシーバニーの舞台・あしうら小悪魔のお店）
+    drawSpills(g, exp, T, time);       // 踏みこぼし：床に落ちた、こぼれ経験値・こぼれた加護
 
     // 2. キャラを、足元の行ごとに分ける
     const rows = new Map();
@@ -747,15 +749,108 @@ export function chaseUnits(exp) {
   return (exp.units ?? []).filter((u) => u.kind === 'enemy' && u.hp > 0 && (u.hthEvent?.phase === 'flee' || u.hthEvent?.phase === 'wait' || u.eventMark));
 }
 
+/**
+ * 踏みこぼし（2026-11-23。combatSpill.js）：床に落ちた、こぼれ経験値（ピンクのしずく）・こぼれた加護（青いかけら）。
+ *   ふわふわ揺れて光る。見えたことのあるマスだけ
+ */
+const SPILL_RGB = { exp: '255,122,184', skill: '255,211,107', node: '127,216,255' };
+function drawSpills(g, exp, T, time) {
+  const list = exp.spills ?? [];
+  if (!list.length) return;
+  g.save();
+  for (const [i, s] of list.entries()) {
+    if (!exp.map.explored?.[s.y * exp.map.w + s.x]) continue;
+    drawGoo(g, s, T, time, i);
+  }
+  g.restore();
+}
+
+/**
+ * とろっとした粘り気のあるかたまり（スライムのよう）：床に広がった水たまり・ぷるぷる揺れる本体（ふちがうねる）・垂れる糸・つや。
+ *   スキル・ノードは大きく、中に印（★・◆）が透けて見える
+ */
+function drawGoo(g, s, T, time, i) {
+  const rgb = SPILL_RGB[s.kind] ?? SPILL_RGB.exp;
+  const big = s.kind !== 'exp';
+  const seed = s.seed ?? i;
+  const cx = s.x * T + T / 2;
+  const floorY = s.y * T + T * 0.72;
+  const wob = Math.sin(time * 2.6 + seed) * 0.08;
+  const R = T * (big ? 0.34 : 0.26);
+  // 床に広がった水たまり（平たく、ふちがゆっくりうねる）
+  g.fillStyle = `rgba(${rgb},0.35)`;
+  g.beginPath();
+  for (let k = 0; k <= 16; k++) {
+    const a = (k / 16) * Math.PI * 2;
+    const r = R * 1.25 * (1 + 0.12 * Math.sin(a * 3 + time * 1.3 + seed));
+    const px = cx + Math.cos(a) * r;
+    const py = floorY + Math.sin(a) * r * 0.32;
+    if (k) g.lineTo(px, py); else g.moveTo(px, py);
+  }
+  g.fill();
+  // 本体：ぷるぷる（上下に伸び縮み）。ふちが波打つ、しずくの山
+  const sy = 1 + wob;
+  const sx = 1 - wob * 0.6;
+  const top = floorY - R * 1.5 * sy;
+  g.shadowColor = `rgb(${rgb})`;
+  g.shadowBlur = 12;
+  const grad = g.createRadialGradient(cx - R * 0.3, top + R * 0.5, 2, cx, floorY - R * 0.5, R * 1.4);
+  grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+  grad.addColorStop(0.35, `rgba(${rgb},0.95)`);
+  grad.addColorStop(1, `rgba(${rgb},0.75)`);
+  g.fillStyle = grad;
+  g.beginPath();
+  g.moveTo(cx - R * sx, floorY);
+  for (let k = 0; k <= 12; k++) {
+    const u = k / 12;
+    const a = Math.PI + u * Math.PI;   // 左 → 上 → 右
+    const ripple = 1 + 0.07 * Math.sin(u * Math.PI * 5 + time * 4 + seed);
+    const px = cx + Math.cos(a) * R * sx * ripple;
+    const py = floorY - R * 0.2 + Math.sin(a) * R * 1.3 * sy * ripple;
+    g.lineTo(px, py);
+  }
+  g.lineTo(cx + R * sx, floorY);
+  g.quadraticCurveTo(cx, floorY + R * 0.25, cx - R * sx, floorY);
+  g.fill();
+  g.shadowBlur = 0;
+  // 垂れる糸：本体のわきから、ゆっくり伸びて切れる
+  const drip = (time * 0.6 + seed) % 1;
+  g.strokeStyle = `rgba(${rgb},${(0.8 * (1 - drip)).toFixed(3)})`;
+  g.lineWidth = 2.5;
+  g.beginPath();
+  g.moveTo(cx + R * 0.55, floorY - R * 0.5);
+  g.quadraticCurveTo(cx + R * 0.8, floorY - R * 0.2, cx + R * 0.7, floorY + drip * R * 0.6);
+  g.stroke();
+  // 中の印（スキル ★・ノード ◆）
+  if (big) {
+    g.fillStyle = 'rgba(255,255,255,0.85)';
+    g.font = `bold ${Math.round(R * 0.95)}px sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(s.kind === 'skill' ? '★' : '◆', cx, floorY - R * 0.75 * sy);
+  }
+  // つや（大きい光と、小さい点）
+  g.fillStyle = 'rgba(255,255,255,0.75)';
+  g.beginPath();
+  g.ellipse(cx - R * 0.35, top + R * 0.45, R * 0.2, R * 0.12, -0.5, 0, Math.PI * 2);
+  g.fill();
+  g.beginPath();
+  g.arc(cx + R * 0.25, top + R * 0.75, R * 0.06, 0, Math.PI * 2);
+  g.fill();
+}
+
 /** イベントの床（u.eventZone = { tiles, color }）：脈打つ光のマスと、ふちのハート */
 function drawEventZones(g, exp, T, time) {
   for (const u of exp.units ?? []) {
     const z = u.eventZone;
-    if (!z?.tiles?.length || u.hp <= 0) continue;
+    if (!z || u.hp <= 0) continue;
+    // いまの場所のまわり（その子が動けば、床もついてくる）。r の無い古い床は、そのマス
+    const tiles = z.r != null ? zoneTiles(u, (x, y) => exp.map.isWalkable(x, y)) : z.tiles ?? [];
+    if (!tiles.length) continue;
     const beat = 0.5 + 0.5 * Math.sin(time * 3 + u.id);
     g.save();
     g.globalCompositeOperation = 'lighter';
-    for (const t of z.tiles) {
+    for (const t of tiles) {
       if (!exp.map.explored?.[t.y * exp.map.w + t.x]) continue;
       const x = t.x * T;
       const y = t.y * T;
@@ -775,9 +870,9 @@ function drawEventZones(g, exp, T, time) {
     g.font = 'bold 16px sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    const n = z.tiles.length;
+    const n = tiles.length;
     for (let i = 0; i < n; i += 3) {
-      const t = z.tiles[(i + Math.floor(time * 2)) % n];
+      const t = tiles[(i + Math.floor(time * 2)) % n];
       g.fillText('♥', t.x * T + T / 2, t.y * T + T / 2 - 4 * beat);
     }
     g.restore();
@@ -849,6 +944,7 @@ function drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time) {
  * 女の子ごとの見た目の印。ももちゃん：まわりの甘い匂いのもや
  */
 function drawGirlGlow(g, unit, x, y, run, time, B) {
+  if (unit.heroPower) drawHeroPower(g, unit.heroPower, x, y, time, B, unit.id);
   if (unit.stanceMark) drawStanceMark(g, unit.stanceMark, x, y, time, B);
   else if (unit.windupMark && unit.pendingSkill?.skillId === unit.windupMark.skillId) drawStanceMark(g, unit.windupMark, x, y, time, B);   // 強い技の予告
   if (unit.unique) {
@@ -887,6 +983,36 @@ function drawGirlGlow(g, unit, x, y, run, time, B) {
     return;
   }
   void run;
+}
+
+/**
+ * 勇者の力の印（2026-11-23。combatAftermath）：主人公から移った力が、その子に宿っている。足元の金の輪と、まわりを回る金の火の粉
+ *   p = { left：残りのターン, k：強さ }
+ */
+function drawHeroPower(g, p, x, y, time, B, seed = 0) {
+  const T = B.tile.size;
+  const fade = Math.min(1, p.left / 2);
+  const k = 0.6 + 0.4 * (p.k ?? 0.5);
+  g.save();
+  g.globalAlpha = (0.55 + 0.25 * Math.sin(time * 3 + seed)) * fade;
+  g.strokeStyle = '#ffd36b';
+  g.lineWidth = 2.5;
+  g.shadowColor = '#ffd36b';
+  g.shadowBlur = 10;
+  g.beginPath();
+  g.ellipse(x, y - 4, T * 0.5 * k, T * 0.21 * k, 0, 0, Math.PI * 2);
+  g.stroke();
+  const n = 5 + Math.round(3 * (p.k ?? 0.5));
+  for (let i = 0; i < n; i++) {
+    const a = time * 1.8 + (i / n) * Math.PI * 2 + seed;
+    const r = T * 0.48 * k;
+    const px = x + Math.cos(a) * r;
+    const py = y - 10 - B.tile.spriteH * 0.35 + Math.sin(a) * r * 0.45 - ((time * 26 + i * 13) % 30);
+    g.globalAlpha = (0.5 + 0.5 * Math.sin(time * 6 + i)) * fade;
+    g.fillStyle = i % 2 ? '#fff3c4' : '#ffd36b';
+    g.fillRect(Math.round(px) - 1, Math.round(py) - 1, 3, 3);
+  }
+  g.restore();
 }
 
 /**

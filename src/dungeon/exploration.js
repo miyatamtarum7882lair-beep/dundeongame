@@ -2441,6 +2441,7 @@ export class Exploration extends Emitter {
       if (seen) this.combat.enemyDecide(e, { dist, sees: seen });
       return;
     }
+    if (!boundPhase && this.combat.spillFirst?.(e, this.enemyDist(e))) return;   // 踏みこぼし：シーフ系統は、何より先にこぼれを拾いに行く
     if (!boundPhase && this.combat.sigAct?.(e)) return;   // 看板の攻め：跳び上がっている・余韻への追い打ち
     if (!boundPhase && this.combat.girlAct?.(e)) return;   // 女の子ごとのしくみ（盗んで逃げる・透明化 など）
     if (!boundPhase && this.combat.fenceAct?.(e)) return;   // 盗品の闇取引：盗品を持って、行商ちゃんのところへ

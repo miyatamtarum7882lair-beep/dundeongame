@@ -36,27 +36,27 @@ export const NEKO_TREE = {
 
 // あしうら小悪魔
 export const SOLE_TREE = {
-  branchNames: { charm: '足の裏の道', cruel: '小悪魔の道', tease: 'ほぐれの道' },
+  branchNames: { charm: '足の裏の道', cruel: '小悪魔の道', tease: 'こぼれの道' },
   favorite: ['skill', 'gaze'],
   charm: [
     { name: 'やわらかい足の裏', desc: 'つんつんが当たると、ときどき見とれてしまう', effects: [flag('sole.soft')] },
     { name: 'つま先立ち', desc: 'つんつんでも、ときどき転ぶ（15%）', effects: [flag('sole.toe'), mul('drain', 1.1)] },
     { name: '足指くすぐり', desc: '技「足指くすぐり」を覚える', effects: [skill('soleTickle')] },
-    { name: '足裏の主', desc: 'にゅっこにゅっこ按摩 ×1.3', effects: [flag('sole.nyukkoUp'), mul('climaxDrain', 1.2)] },
+    { name: '足裏の主', desc: 'にゅっこにゅっこ按摩 ×1.3。踏みこぼしが +1 粒', effects: [flag('sole.nyukkoUp'), mul('climaxDrain', 1.2)] },
     { name: 'とろとろ足裏の極楽按摩', desc: '必殺技「とろとろ足裏の極楽按摩」を覚える', effects: [skill('soleUltMassage'), mul('climaxDrain', 1.3)] }
   ],
   cruel: [
     { name: 'ころばせ上手', desc: '足払いを、よく狙ってくる。転ばせるたびに、ほぐれ +10', effects: [flag('sole.trip')] },
-    { name: 'いたずら心', desc: '転んでいるあいだ、まわりの子も技を狙ってくる（ほかの子の技の重み ×1.5）', effects: [flag('sole.prank'), mul('drain', 1.1)] },
+    { name: 'みんなで拾おっ', desc: 'ほかの子も、こぼれ経験値をよく拾いに来る（6 マス先から・75%）', effects: [flag('sole.gather'), mul('drain', 1.1)] },
     { name: '寝かせたまま', desc: '転ばせたあと、もう 1 ターン、にゅっこにゅっこが使える', effects: [flag('sole.keep')] },
-    { name: 'くすくす笑い', desc: '転ばせるたびに、笑い声で、まわり 8 マスの子に居場所が伝わる', effects: [flag('sole.giggle'), mul('climaxDrain', 1.25)] },
+    { name: '拾い食い', desc: 'あしうら小悪魔がこぼれを拾うと、さらに ×1.5 育ち、HP も 20% もどる', effects: [flag('sole.snack'), mul('climaxDrain', 1.25)] },
     { name: '足もとねらい', desc: '行動が賢くなる：隣でも、まず足払い。転んだら 5 マス先からでも飛びついて、にゅっこにゅっこ', effects: [flag('sole.ai'), mul('drain', 1.15)] }
   ],
   tease: [
     { name: 'にゅっこ連打', desc: 'ほぐれの上がり方 ×1.5', effects: [flag('sole.fast')] },
     { name: 'ほぐれたまま', desc: 'ほぐれの下がり方が半分', effects: [flag('sole.sticky'), mul('drain', 1.1)] },
-    { name: '花の上で', desc: '花畑の上では、ほぐれが 2 倍', effects: [flag('sole.flower')] },
-    { name: '足でしか、だめな体', desc: 'ほぐれ 50 から、足の技で吸う量がさらに +20%', effects: [flag('sole.only'), mul('climaxDrain', 1.2)] },
+    { name: 'こぼれやすい体', desc: 'ほぐれ 50・80 で、踏みこぼしがさらに +1 粒ずつ', effects: [flag('sole.leaky')] },
+    { name: '加護までぽろり', desc: 'にゅっこにゅっこでも、ときどきスキルかスキルウェブのノードがこぼれる（15%）。こぼれるのは、1 階に 2 つまで', effects: [flag('sole.blessing'), mul('climaxDrain', 1.2)] },
     { name: '止めてあげない', desc: 'にゅっこにゅっこの拍が、さらに +3', effects: [flag('sole.endless'), mul('drain', 1.15)] }
   ],
   complete: { name: '小悪魔の足踏み大合唱', desc: '新しい技「小悪魔の足踏み大合唱」を覚える。吸う量 ×1.5・絶頂の瞬間 ×1.5',

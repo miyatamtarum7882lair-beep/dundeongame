@@ -297,6 +297,7 @@ export const signatureMethods = {
 
   /** 予告を刻む。刻んだ組の数 */
   placeStrike(e, s) {
+    s = this.aftermathStrikeBoost?.(e, s) ?? s;   // 主人公の力を溜めていれば、そのぶん強い（セクシーバニーの充填）
     const groups = this.strikeGroups(e, s);
     if (!groups.length) return 0;
     const th = this.theme(e);
@@ -509,6 +510,7 @@ export const signatureMethods = {
 
   /** 主人公が、そのマスへ歩いた（exploration.doMove から。dx, dy は動いた向き）：滑る・座りこむ */
   sigHeroStepped(x, y, dx = 0, dy = 0, depth = 0) {
+    if (!depth && !this.defeated) this.spillHeroStep?.(x, y);   // 踏みこぼし：こぼれたものを踏んだら、拾い戻す（combatSpill.js）
     if (this.bound || this.defeated || this.solo || depth > 1) return;
     const T = this.B.signature.terrain;
     const hero = this.exp.hero;

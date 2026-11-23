@@ -1430,6 +1430,10 @@ export const B = deepFreeze({
     release: { inviteTurns: 8, minDensity: 60, hostDist: 8, dens: [1, 2, 3], pct: [0.15, 0.25, 0.35], finalMul: 3 } },
   // flow（流れの型。data/climaxFlows.js）：絶頂の長さ ×climaxMul（吸う量は同じ。1 秒あたりを濃く。短くても minSec 秒）・最後の溜め ×finalChargeMul・段で濃くなる量 ×densMul
   //   assist（加勢。まれ）：仲のいい子が dist マス以内にいると chance で、最後の段の前に加わる（sec 秒・技 dens 回分 ＋ いまの濃さの pct）
+  // 絶頂のあと「主人公の力が、女の子に移る」（2026-11-23。battle/combatAftermath.js）
+  //   shiftDelay：絶頂が終わってから「移る」まで／useDelay：拘束が解けて（シーンが閉じて）から使い道まで／auraTurns：勇者の力の印が残るターン
+  //   強さ k = その子が上がったレベル ÷ refLevels（kMin〜1）。子ごとの使い道と確率は B.girls.<子>.after
+  aftermath: { shiftDelay: 0.3, useDelay: 0.8, auraTurns: 6, refLevels: 30, kMin: 0.3 },
   // イベントの加勢（2026-11-22。girls/girlEvent.js の EVENT_FRIENDS）：イベントの 2 回目の始まりに、仲のいい子が dist マス以内にいれば chance で加勢。
   //   加勢のあいだ、吸う量のエスカレート ×mul・濃くなる量 ×densMul（その子は押さえ役。技は使わない）
   eventAssist: { chance: 0.35, dist: 8, mul: 1.3, densMul: 1.3 },

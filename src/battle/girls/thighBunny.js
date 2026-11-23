@@ -50,6 +50,7 @@ const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 
 /** 離さない：つかまえる確率（刻みの分だけ上がる。続けてつかまえるほど下がる） */
 export function holdChance(c, e) {
+  if (e.tbSure?.uses > 0) return 1;   // 主人公の力を太ももに溜めた：必ずつかまえる（combatAftermath）
   const H = cfg(c).hold;
   const turn = c.exp.turnCount ?? 0;
   const streak = e.tbHoldTurn === turn - 1 ? (e.tbHoldStreak ?? 0) : 0;
@@ -88,7 +89,13 @@ export const tbKit = {
       this.charmGlimpse(e, 'foot', 'glimpse', { key: ID, gap: 2, scale: 0.9, sec: 1.1 });
       sayLater(this, e, 0.15, pick(SYS.hold));
       addMark(this, 1, e);
-      this.gimmickDrain?.(e, cfg(this).hold.mpRate, 'foot', '太ももで、つかまえられた');
+      const sure = e.tbSure?.uses > 0 ? e.tbSure : null;
+      if (sure) {
+        sure.uses -= 1;
+        if (sure.uses <= 0) e.tbSure = null;
+        sayLater(this, e, 0.9, 'ほらね、離さないって言ったでしょ？');
+      }
+      this.gimmickDrain?.(e, cfg(this).hold.mpRate * (sure?.mul ?? 1), 'foot', sure ? '太ももで、つかまえられた（きみの力で）' : '太ももで、つかまえられた');
       this.emit('log', 'girlNote', { text: `むちももバニーの太ももに、つかまえられた（離れようとすると、${Math.round(p * 100)}%）` });
       return 'wait';
     }

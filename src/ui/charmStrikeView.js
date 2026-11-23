@@ -40,7 +40,7 @@ export class CharmStrikeView {
     const beatAt = rel.map((t) => firstBeat + t);
     const blooms = (bloom ?? []).map((i) => beatAt[i]).filter((t) => t != null);
     const total = beatAt.at(-1) + 0.45 + OUT_SEC + (blooms.length ? 0.35 : 0);
-    this.active = { id, attr, t: 0, total, beatAt, blooms, charge, size, side, color, canvas: null, power: Math.max(0, Math.min(4, power ?? 1)) };
+    this.active = { id, speciesId, attr, t: 0, total, beatAt, blooms, charge, size, side, color, canvas: null, power: Math.max(0, Math.min(4, power ?? 1)) };
     try {
       const img = await this.loadPortrait(speciesId);
       if (!img || this.active?.id !== id) return;
@@ -54,6 +54,14 @@ export class CharmStrikeView {
 
   clear() {
     this.active = null;
+  }
+
+  /** その子のチャームポイントの絵が出ていれば、絵の真ん中より少し上（画面の座標。吸った数字を出す所）。出ていなければ null */
+  anchorFor(speciesId) {
+    const a = this.active;
+    if (!a?.canvas || a.speciesId !== speciesId || a.t >= a.total - OUT_SEC) return null;
+    const cx = a.side === 'left' ? W * 0.32 : a.side === 'right' ? W * 0.68 : W / 2;
+    return { x: cx, y: H * 0.52 - a.size * 0.22 };
   }
 
   update(dt) {

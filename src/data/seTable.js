@@ -12,7 +12,14 @@ export const SE_TABLE = {
   strikeCharge: { synth: 'strikeCharge', gain: 0.9, spatial: false },   // チャームポイントで直接：溜め
   muwa: { synth: 'muwa', gain: 1.0, spatial: false },
   stageClear: { synth: 'stageClear', gain: 1.0, spatial: false },
-  countHeart: { synth: 'countHeart', gain: 1.0, spatial: false },   // 数える（どくん、どくん）            // ステージクリア（ui/stageClearView.js）
+  countHeart: { synth: 'countHeart', gain: 1.0, spatial: false },   // 数える（どくん、どくん）
+  powerShift: { synth: 'powerShift', gain: 1.0, spatial: false },   // 主人公の力が、女の子に移る
+  powerUse: { synth: 'powerUse', gain: 0.9, spatial: true },        // 移った力を使った
+  spillDrop: { synth: 'spillDrop', gain: 1.0, spatial: false },     // 踏みこぼし：経験値が床に落ちる
+  spillPick: { synth: 'spillPick', gain: 0.9, spatial: true },      // こぼれを拾われた
+  spillSkill: { synth: 'spillSkill', gain: 1.1, spatial: false },   // こぼれたスキル（強調）
+  spillNode: { synth: 'spillNode', gain: 1.1, spatial: false },     // こぼれたノード（もっと重く）
+  spillRegain: { synth: 'spillRegain', gain: 1.0, spatial: false }, // 主人公が拾い戻した            // ステージクリア（ui/stageClearView.js）
   expLeak: { synth: 'expLeak', gain: 0.9, spatial: false },                // 経験値が漏れ出る：くちゅくちゅ、ぴゅっぴゅ（敵の技で経験値を吸われるたび）
   masteredSkill: { synth: 'masteredSkill', gain: 1.0, spatial: false },     // 実習で、ものにした技の始まり
   beamCharge: { synth: 'beamCharge', gain: 0.9 },                           // セクシービーム：胸元に光が集まる

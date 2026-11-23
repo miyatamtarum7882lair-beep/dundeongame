@@ -122,6 +122,26 @@ export const teachMethods = {
     return true;
   },
 
+  /**
+   * 二人で、こすり合わせて分け合う（絶頂のあと。お尻お姉さんの使い道からも）。share：それぞれが吸った量。組を返す
+   *   near：もう寄り添ってある（startAfterRub）。でなければ、隣り合うまで歩み寄る
+   */
+  afterRubPair(a, b, share = {}, { near = false } = {}) {
+    const A = this.B.afterRub;
+    if (!a || !b || a.bonding || b.bonding) return null;
+    if (!near) {
+      for (let i = 0; i < 6 && chebyshev(a.tx, a.ty, b.tx, b.ty) > 1; i++) {
+        if (!this.bonds.stepCloser(i % 2 ? a : b, i % 2 ? b : a, true)) this.bonds.stepCloser(i % 2 ? b : a, i % 2 ? a : b, true);
+      }
+      if (chebyshev(a.tx, a.ty, b.tx, b.ty) > 1) return null;
+    }
+    const pair = this.bonds.start(a, b, { afterglow: true, extraSec: A.sec - this.B.pairBond.durationSec });
+    if (!pair) return null;
+    pair.afterShare = { a: Math.max(A.minShare, share.a ?? 0), b: Math.max(A.minShare, share.b ?? 0), given: 0, n: 0 };
+    this.later(A.firstShareSec, () => { if (this.bonds.active.includes(pair)) this.afterRubShare(pair); });
+    return pair;
+  },
+
   // ---- 絶頂のあとの、こすり合わせ ----
   // 拘束していた子たちが、二人ずつ組になってこすり合わせ、吸った経験値を分け合う。組になった子を返す
   startAfterRub(bound) {
@@ -143,10 +163,8 @@ export const teachMethods = {
       for (let i = 0; i < 4 && chebyshev(a.tx, a.ty, b.tx, b.ty) > 1; i++) {
         if (!this.bonds.stepCloser(i % 2 ? a : b, i % 2 ? b : a, true)) this.bonds.stepCloser(i % 2 ? b : a, i % 2 ? a : b, true);
       }
-      const pair = this.bonds.start(a, b, { afterglow: true, extraSec: A.sec - this.B.pairBond.durationSec });
-      pair.afterShare = { a: Math.max(A.minShare, taken.get(a) ?? 0), b: Math.max(A.minShare, taken.get(b) ?? 0), given: 0, n: 0 };
+      this.afterRubPair(a, b, { a: taken.get(a) ?? 0, b: taken.get(b) ?? 0 }, { near: true });
       used.push(a, b);
-      this.later(A.firstShareSec, () => { if (this.bonds.active.includes(pair)) this.afterRubShare(pair); });
     }
     if (used.length) {
       const hb = this.body(this.exp.hero);

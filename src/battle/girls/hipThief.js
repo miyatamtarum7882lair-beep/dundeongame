@@ -13,6 +13,8 @@ import { STAGE2_BIND_WEIGHT, STAGE2_ALLY_SKILL } from '../../data/stage2Girls.js
 import { sayLater, pick } from './common.js';
 import { escalation, escalationCap, escalateFx, evAssist, evAssistLast } from './girlEvent.js';
 import { bfsDistances } from '../../dungeon/gridMath.js';
+import { enemyLevelUp } from '../enemyStats.js';
+import { afterLine } from '../../data/aftermathLines.js';
 
 const ID = 'hipThief';
 const SYS = HTH_DIALOGUE.sys;
@@ -339,6 +341,34 @@ export const hthKit = {
   act(e) {
     if (this.bound) return false;
     const hero = this.exp.hero;
+    // 前の階で持ち逃げした主人公の力：その力で、強くなって出てくる（combatAftermath）
+    const run = this.save.currentRun;
+    if (run.hthCarry > 0 && !e.hthCarried) {
+      e.hthCarried = true;
+      enemyLevelUp(e, run.hthCarry, this.B);
+      e.girlBoost = (e.girlBoost ?? 1) * (1 + cfg(this).after.carryBoost);
+      e.heroPower = { left: this.B.aftermath.auraTurns, k: 1 };
+      run.hthCarry = 0;
+      this.speak(e, afterLine(ID, 'back'));
+      this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 60, text: '持ち逃げした力で、強くなっている', color: '#ffd36b', size: 18, life: 2.0 });
+    }
+    // 持ち逃げの最中：主人公から離れていき、逃げきったら消える（次の階へ持ち越す）
+    if (e.hthLoot) {
+      const L = e.hthLoot;
+      L.steps -= 1;
+      const away = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]
+        .map(([ox, oy]) => ({ x: e.tx + ox, y: e.ty + oy }))
+        .filter((p) => this.exp.walk(p.x, p.y) && !this.exp.unitAt(p.x, p.y));
+      const far = away.map((p) => ({ ...p, d: Math.max(Math.abs(p.x - hero.tx), Math.abs(p.y - hero.ty)) })).sort((a, b) => b.d - a.d)[0];
+      if (far && far.d >= cheb(e, hero)) e.moveTo(far.x, far.y);
+      if (L.steps <= 0) {
+        run.hthCarry = (run.hthCarry ?? 0) + L.levels;
+        e.hthLoot = null;
+        this.emit('log', 'girlNote', { text: afterLine(ID, 'escaped') });
+        vanish(this, e, 0.2);
+      }
+      return true;
+    }
     // ---- イベント「お尻を追いかけて」 ----
     const E = cfg(this).event;
     const ev = e.hthEvent;

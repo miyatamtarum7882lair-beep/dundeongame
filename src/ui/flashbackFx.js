@@ -44,7 +44,7 @@ export class FlashbackFx {
   }
 
   /** @returns {number} この演出のID。0 は演出なし。絵を後から渡すときに使う */
-  start({ kind, attr, mode, durationSec }) {
+  start({ kind, attr, mode, durationSec, speciesId = null }) {
     const p = visualParams(mode ?? 'full', this.cfg);
     if (!p || !(durationSec > 0)) {
       this.cancel();
@@ -55,6 +55,7 @@ export class FlashbackFx {
       id: this.seq,
       mode,
       attr,
+      speciesId,   // その子（吸った数字を、絵の上に出すため）
       age: 0,
       total: durationSec,
       p,
@@ -87,6 +88,14 @@ export class FlashbackFx {
   /** 読み込みが終わった絵を渡す。別の演出に切り替わっていたら無視する */
   setArt(id, canvas) {
     if (this.active && this.active.id === id) this.active.art = canvas;
+  }
+
+  /** その子のチャームポイントの絵が出ていれば、絵の真ん中より少し上（画面の座標）。出ていなければ null */
+  anchorFor(speciesId) {
+    const a = this.active;
+    if (!a?.art || !speciesId || a.speciesId !== speciesId || this.level(a) < 0.15) return null;
+    const { logicalWidth: lw, logicalHeight: lh } = this.render;
+    return { x: lw / 2, y: lh / 2 - this.cfg.art.sizePx * (a.scale ?? 1) * 0.22 };
   }
 
   cancel() {

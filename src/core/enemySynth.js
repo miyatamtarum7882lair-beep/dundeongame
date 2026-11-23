@@ -964,6 +964,87 @@ export const ENEMY_SYNTH = {
     noise(rig, { filter: 'highpass', f0: 2000, f1: 3000, start: 0.2, dur: 0.15, gain: 0.08, attack: 0.05 });
     chime(rig, { f: 1319, start: 0.3, dur: 0.6, gain: 0.06 });
   },
+  // 主人公の力が、女の子に移る（2026-11-23）：①力が抜ける（低い音が沈み、湿った吸いこみが遠ざかる・主人公の遅く弱くなる鼓動）
+  //   ②受け渡し（二つの鼓動が重なって入れ替わる）③満ちる（甘い和音が上がり、きらめき・その子の速く明るい鼓動）。params.k（0〜1）：強さ（約 2.2 秒）
+  powerShift(rig) {
+    const k = Math.max(0, Math.min(1, rig.params?.k ?? 0.5));
+    // ① 抜ける
+    tone(rig, { type: 'sine', f0: 220, f1: 55, dur: 0.9, gain: 0.22, attack: 0.05 });
+    noise(rig, { filter: 'bandpass', f0: 1600, f1: 300, q: 3, dur: 0.8, gain: 0.12, attack: 0.1 });
+    noise(rig, { filter: 'lowpass', f0: 600, f1: 120, q: 1.2, dur: 0.9, gain: 0.14, attack: 0.2 });
+    heartbeat(rig, { start: 0.05, gain: 0.5 });
+    heartbeat(rig, { start: 0.62, gain: 0.32 });
+    // ② 受け渡し：遠ざかる鼓動と、近づく鼓動が重なる
+    heartbeat(rig, { start: 1.05, gain: 0.18 });
+    heartbeat(rig, { start: 1.2, gain: 0.4 + 0.2 * k });
+    // ③ 満ちる：甘い和音が上がっていく・きらめき・速く明るい鼓動
+    [392, 494, 587, 784].forEach((f, i) => chime(rig, { f, start: 1.1 + 0.09 * i, dur: 1.2, gain: 0.07 + 0.02 * k, bright: 1.1 }));
+    vib(rig, { type: 'triangle', f0: 330, f1: 660, start: 1.05, dur: 1.1, gain: 0.05 + 0.03 * k, attack: 0.5, vibHz: 6, vibDepth: 8 });
+    sparkle(rig, { start: 1.3, count: 6 + Math.round(4 * k), spread: 0.6, base: 1760, gain: 0.05 });
+    heartbeat(rig, { start: 1.55, gain: 0.5 + 0.2 * k });
+    heartbeat(rig, { start: 1.85, gain: 0.55 + 0.2 * k });
+  },
+  // 踏みこぼし（2026-11-23）：経験値が、ぽたっ、ぽたっ……と床に落ちる。湿った粒の落ちる音と、床ではねる小さな音。params.n：粒の数
+  //   2026-11-23：とろっとした粘り気。にゅるっと垂れて（下がる狭い帯域）、べちゃっと床に広がる（低い湿った破裂と、粘る粒）
+  spillDrop(rig) {
+    const n = Math.max(1, Math.min(6, rig.params?.n ?? 2));
+    for (let i = 0; i < n; i++) {
+      const t = i * (0.11 + 0.04 * Math.random());
+      noise(rig, { filter: 'bandpass', f0: jit(1500), f1: 420, q: 9, start: t, dur: 0.12, gain: 0.08, attack: 0.03 });   // にゅるっ（垂れる）
+      tone(rig, { type: 'sine', f0: jit(240), f1: 70, start: t + 0.1, dur: 0.12, gain: 0.26, attack: 0.003 });   // べ
+      noise(rig, { filter: 'lowpass', f0: 700, f1: 140, q: 1.6, start: t + 0.1, dur: 0.11, gain: 0.22, attack: 0.002 });   // ちゃっ（床に広がる）
+      wetBits(rig, { start: t + 0.11, dur: 0.16, count: 6, lo: 300, hi: 1500, q: 12, gain: 0.08 });   // 粘る粒
+      noise(rig, { filter: 'bandpass', f0: 380, f1: 260, q: 6, start: t + 0.18, dur: 0.18, gain: 0.05, attack: 0.04 });   // 糸を引く
+    }
+    roomTail(rig, n * 0.13 + 0.1, 0.03, 0.2);
+  },
+  // こぼれたスキル（金）：はっきり目立つように。きらめきが落ちてきて、ずしっ、べちゃっ。金の鈴が、ゆっくり下がる（大事なものが落ちた）
+  spillSkill(rig) {
+    sparkle(rig, { count: 8, spread: 0.3, base: 2093, gain: 0.07 });
+    tone(rig, { type: 'triangle', f0: 1760, f1: 440, dur: 0.45, gain: 0.08, attack: 0.01 });   // 落ちていく
+    tone(rig, { type: 'sine', f0: 140, f1: 45, start: 0.42, dur: 0.4, gain: 0.5, attack: 0.003 });   // ずしっ
+    noise(rig, { filter: 'lowpass', f0: 900, f1: 120, q: 1.2, start: 0.42, dur: 0.3, gain: 0.3, attack: 0.002 });
+    wetBits(rig, { start: 0.44, dur: 0.25, count: 9, lo: 300, hi: 1600, q: 12, gain: 0.09 });   // べちゃっ
+    [1568, 1319, 1047, 784].forEach((f, i) => chime(rig, { f, start: 0.55 + i * 0.12, dur: 1.0, gain: 0.08, bright: 1.2 }));   // 金の鈴が、下がる
+    heartbeat(rig, { start: 0.9, gain: 0.6 });
+  },
+  // こぼれたノード（青）：もっと重く。低いうなりが沈み、ガラスが割れるように砕けて、冷たい鈴。体の芯が抜けた感じ
+  spillNode(rig) {
+    vib(rig, { type: 'sawtooth', f0: 110, f1: 46, dur: 0.9, gain: 0.1, attack: 0.05, vibHz: 6, vibDepth: 3 });   // 沈むうなり
+    tone(rig, { type: 'sine', f0: 90, f1: 30, start: 0.3, dur: 0.6, gain: 0.55, attack: 0.003 });   // どすん
+    for (let i = 0; i < 10; i++) noise(rig, { filter: 'bandpass', f0: 3000 + 3000 * Math.random(), f1: 1500 + 2000 * Math.random(), q: 14, start: 0.32 + Math.random() * 0.2, dur: 0.05 + 0.05 * Math.random(), gain: 0.06, attack: 0.001 });   // 砕ける
+    noise(rig, { filter: 'highpass', f0: 5200, f1: 2600, q: 0.8, start: 0.3, dur: 0.25, gain: 0.07, attack: 0.002 });
+    wetBits(rig, { start: 0.34, dur: 0.22, count: 7, lo: 300, hi: 1400, q: 12, gain: 0.08 });   // べちゃっ
+    [988, 740, 554, 415].forEach((f, i) => chime(rig, { f, start: 0.6 + i * 0.16, dur: 1.2, gain: 0.07, bright: 0.8 }));   // 冷たい鈴
+    heartbeat(rig, { start: 1.1, gain: 0.5 });
+    heartbeat(rig, { start: 1.6, gain: 0.35 });
+  },
+  // こぼれを拾われた：ずるっ、ちゅるっと吸い上げられて、甘く鳴る（スキル・ノードなら、低く沈んでから冷たい鈴）
+  spillPick(rig) {
+    const web = rig.params?.kind ? rig.params.kind !== 'exp' : Boolean(rig.params?.web);
+    noise(rig, { filter: 'bandpass', f0: 300, f1: 900, q: 6, dur: 0.12, gain: 0.08, attack: 0.04 });   // ずるっ（粘りが、はがれる）
+    noise(rig, { filter: 'bandpass', f0: 600, f1: 2200, q: 7, dur: 0.18, gain: 0.1, attack: 0.08 });
+    tone(rig, { type: 'triangle', f0: 660, f1: 1320, start: 0.05, dur: 0.16, gain: 0.05, attack: 0.02 });
+    if (web) {
+      tone(rig, { type: 'sine', f0: 180, f1: 60, start: 0.15, dur: 0.4, gain: 0.25, attack: 0.01 });
+      [1319, 988, 784].forEach((f, i) => chime(rig, { f, start: 0.25 + 0.08 * i, dur: 0.8, gain: 0.06 }));
+    } else chime(rig, { f: 1568, start: 0.14, dur: 0.4, gain: 0.05 });
+  },
+  // 主人公が拾い戻した：ちゅぽん、と戻ってきて、明るく上がる（スキル・ノードなら、和音も）
+  spillRegain(rig) {
+    const kind = rig.params?.kind ?? 'exp';
+    noise(rig, { filter: 'bandpass', f0: 400, f1: 1400, q: 7, dur: 0.14, gain: 0.08, attack: 0.04 });
+    tone(rig, { type: 'sine', f0: 520, f1: 180, start: 0.12, dur: 0.05, gain: 0.2, attack: 0.002 });   // ちゅぽん
+    tone(rig, { type: 'triangle', f0: 440, f1: 880, start: 0.16, dur: 0.25, gain: 0.07, attack: 0.01 });
+    if (kind !== 'exp') [523, 659, 784, 1047].forEach((f, i) => chime(rig, { f, start: 0.2 + i * 0.06, dur: 0.9, gain: 0.07 }));
+    else chime(rig, { f: 1319, start: 0.2, dur: 0.5, gain: 0.06 });
+  },
+  // 移った力を使った：きらっと弾ける、短い決めの音（金の鈴と、甘い上昇）
+  powerUse(rig) {
+    [784, 988, 1319].forEach((f, i) => chime(rig, { f, start: 0.05 * i, dur: 0.7, gain: 0.09, bright: 1.3 }));
+    tone(rig, { type: 'triangle', f0: 440, f1: 1320, dur: 0.3, gain: 0.06, attack: 0.01 });
+    sparkle(rig, { start: 0.1, count: 5, spread: 0.3, base: 2093, gain: 0.05 });
+  },
   // 数える（2026-11-22。にぎにぎアイドルの握手会）：どくん、どくん……と鼓動が二つ。数が減るほど速く・強く・低く、
   //   うしろで張りつめた唸りが高くなっていく（ドキドキ）。params.n：残りの数（10〜0）／back：数を戻された（ふっと緩む）
   countHeart(rig) {

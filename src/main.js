@@ -553,7 +553,26 @@ function spatialAudioOptions(tx, ty) {
   const dy = ty - hero.ty;
   return spatialFromOffset(dx, dy, hero.dir, B.spatial);
 }
-combat.on('fx', (e) => battleFx.handle(e));
+// 吸った数字（drain：吸った子）：その子のチャームポイントの絵が出ていれば、ドット絵（主人公の頭の上）ではなく、絵の上に（2026-11-23）
+//   絵は数字より少し遅れて出ることがあるので、数字が出る瞬間に場所を決める
+combat.on('fx', (e) => {
+  if (e.type === 'damage' && e.drain != null) {
+    later(e.delay ?? 0, () => {
+      const p = charmAnchorWorld(e.drain, String(e.text ?? '').startsWith('EXP'));
+      battleFx.handle(p ? { ...e, delay: 0, x: p.x, y: p.y } : { ...e, delay: 0 });
+    });
+    return;
+  }
+  battleFx.handle(e);
+});
+/** その子のチャームポイントの絵（直接責められる・一瞬のアップ）の、マップの座標。lower：2 つ目の数字（少し下に） */
+function charmAnchorWorld(unitOrId, lower = false) {
+  const u = typeof unitOrId === 'object' ? unitOrId : exploration.units.find((x) => x.id === unitOrId);
+  if (!u) return null;
+  const a = charmStrike.anchorFor(u.speciesId) ?? flashbackFx.anchorFor(u.speciesId);
+  if (!a) return null;
+  return { x: a.x + exploration.camera.x + (Math.random() - 0.5) * 70, y: a.y + exploration.camera.y + (lower ? 34 : 0) };
+}
 combat.on('enemyChoiceStart', (info) => {
   audio.playSE('choiceAppear');
   enemyChoiceView.show(info);
@@ -804,7 +823,7 @@ combat.on('enemyExperience', ({ enemy, amount: units, shown, big }) => {
     if (combat.bound?.binders.some((binder) => binder.unit === enemy)) return;
     if (!exploration.units.includes(enemy)) return;
     // その子のシーンの最中は、その子の一枚絵の上に
-    const onPortrait = soloView.active() ? soloAnchorWorld(enemy) : null;
+    const onPortrait = soloView.active() ? soloAnchorWorld(enemy) : charmAnchorWorld(enemy, true);   // チャームポイントの絵が出ていれば、その上に
     const pos = onPortrait ?? { x: combat.body(enemy).x, y: combat.head(enemy).y - 24 };
     battleFx.handle({ type: 'expGain', x: pos.x, y: pos.y, amount: total, ref, low: B.expPopup.smallRatio / B.expPopup.bigRatio, tMax: bigOk ? 1 : B.expPopup.normalMaxT });
   });
@@ -866,7 +885,7 @@ combat.on('flashbackStart', ({ kind, attr, skillId, speciesId, mode, durationSec
   audio.playSE('flashback');
   const seId = flashbackSeFor(attr);
   if (seId) audio.playSE(seId, position);
-  const id = flashbackFx.start({ kind, attr, mode, durationSec });
+  const id = flashbackFx.start({ kind, attr, mode, durationSec, speciesId });
   if (id && speciesId) void attachFlashbackArt(id, speciesId, attr, skillId, tx, ty);
 });
 // チャームポイントの一瞬（絶頂の瞬間・焦らし・罠）：フラッシュバックの絵だけ（入力は止めない）
@@ -875,7 +894,7 @@ combat.on('charmGlimpse', ({ speciesId, attr, kind, tx, ty, scale = null, sec = 
   if (mode === 'off') return;
   const F = B.flashbackFx;
   const durationSec = (sec ?? F.durationSec[kind] ?? 1.2) * (mode === 'reduced' ? F.reducedScale : 1);
-  const id = flashbackFx.start({ kind, attr, mode, durationSec });
+  const id = flashbackFx.start({ kind, attr, mode, durationSec, speciesId });
   if (!id) return;
   if (scale != null && flashbackFx.active) flashbackFx.active.scale = scale;   // 子ごとのイベント：迫ってくる唇など
   if (kind !== 'climax') audio.playSE('flashback');

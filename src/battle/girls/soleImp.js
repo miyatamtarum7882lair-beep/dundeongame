@@ -6,6 +6,8 @@
 //     お店の床に入るか隣に来ると「寝ころんで？」。断らない・黙っていると、つんつん → ふみふみ → にゅっこにゅっこ特別コース（最後で果てる）
 //   ちょこまか（2026-11-22）：足で当てるたびに、主人公のまわりの別のマスへぴょんと回りこむ（背中側を好む）。
 //     背中から足払い：転ぶのが長い。2 マス先からスライディングの足払い。転んだら、離れていても飛びついて、にゅっこにゅっこ
+//   踏みこぼし（2026-11-23。battle/combatSpill.js）：足の技でほぐされると、主人公の経験値（ときどき加護）がこぼれて床に落ちる。
+//     スキル・スキルウェブのノードもこぼれる。踏めば拾う（主人公も拾い戻せる）。女の子が拾うと、その子が育つ（経験値・スキルウェブ）
 //   数値は balance.js の girls.soleImp（data/stage2Girls.js）、台詞は data/dialogue/stage2.js の SOLE_DIALOGUE
 import { SOLE_DIALOGUE } from '../../data/dialogue/stage2.js';
 import { DECO } from '../../dungeon/generate.js';
@@ -34,6 +36,17 @@ export function tripped(c) {
   const run = c.save.currentRun;
   const within = cfg(c).nyukko.pinnedWithin + (flag(c, 'keep') ? 1 : 0);
   return c.conditions.has('pinned') || (c.exp.turnCount ?? 0) - (run.soleTripTurn ?? -99) <= within;
+}
+
+/**
+ * にゅっこにゅっこを使えるか（2026-11-23）：自分の足払いで転ばせたあとに、一度だけ（寝かせたまま：二度）。
+ *   前は「転んでいる（移動不能）あいだ」ずっとだったので、ほかの子に動けなくされていると、隣で毎ターン使っていた
+ */
+export function nyukkoReady(c) {
+  const run = c.save.currentRun;
+  const within = cfg(c).nyukko.pinnedWithin + (flag(c, 'keep') ? 1 : 0);
+  if ((c.exp.turnCount ?? 0) - (run.soleTripTurn ?? -99) > within) return false;
+  return (run.soleNyukkoUses ?? 0) < 1 + (flag(c, 'keep') ? 1 : 0);
 }
 
 // ---------- イベント「お花畑のあしうら按摩屋さん」 ----------
@@ -75,7 +88,7 @@ function openShop(c, e) {
 function shopReady(c, e) {
   e.gev.phase = 'open';
   e.eventMark = { ...SHOP };
-  e.eventZone = { tiles: evZone(c, e.tx, e.ty, ecfg(c).zoneR, [{ x: e.tx, y: e.ty }]), color: '#9966ff' };
+  e.eventZone = { r: ecfg(c).zoneR, color: '#9966ff', tiles: evZone(c, e.tx, e.ty, ecfg(c).zoneR, [{ x: e.tx, y: e.ty }]) };   // お店はその子のまわり（動けば、ついてくる）
   const b = c.body(e);
   c.fx({ type: 'callout', x: b.x, y: c.head(e).y - 50, text: '開店〜♡', color: '#9966ff', size: 22, wobble: 0.06, life: 1.6 });
   c.fx({ type: 'burst', x: b.x, y: b.y, shapes: ['heart', 'star'], colors: ['#9966ff', '#ffd6ec', '#ffffff'], count: 16, speed: [40, 140], size: [4, 8], life: 0.9, glow: true });
@@ -105,6 +118,7 @@ export function addLoose(c, n, e = null) {
 /** 転ばせた（足払い・つま先立ち）。くすくす笑い（ウェブ）：まわりの子に居場所が伝わる */
 export function trip(c, e, pin = true) {
   c.save.currentRun.soleTripTurn = c.exp.turnCount;
+  c.save.currentRun.soleNyukkoUses = 0;   // この足払いのあと、にゅっこにゅっこを使える回数を数え直す
   if (pin) c.handleEvents(c.conditions.addStatus('pinned', 1), e, null);
   sayLater(c, e, 0.3, pick(SYS.trip));
   const hero = c.exp.hero;
@@ -118,6 +132,52 @@ export function trip(c, e, pin = true) {
     n += 1;
   }
   if (n) c.emit('log', 'girlNote', { text: `あしうら小悪魔のくすくす笑いで、まわりの ${n} 人に居場所を知られた` });
+}
+
+/**
+ * 踏みこぼし：その技で、何粒こぼれるか（ほぐれが高いほど多い）。加護もこぼれるか。少し遅れて（当たりに合わせて）こぼす
+ *   course：按摩屋さんのコース（0〜2）／last：最後のコース（加護がこぼれる）
+ */
+export function spillCount(c, skillId, { course = null, last = false } = {}) {
+  const SP = cfg(c).spill;
+  let n = course != null ? SP.course[course] ?? 0 : SP.perHit[skillId] ?? 0;
+  if (course == null && SP.chance[skillId] != null && Math.random() >= SP.chance[skillId]) n = 0;
+  if (n <= 0) return { n: 0, web: false };
+  const L = looseOf(c);
+  n += SP.looseBonus.filter((at) => L >= at).length;
+  if (flag(c, 'leaky')) n += SP.leakyAt.filter((at) => L >= at).length;   // こぼれやすい体（ウェブ）
+  if (NYUKKO.includes(skillId) && flag(c, 'nyukkoUp')) n += 1;   // 足裏の主（ウェブ）
+  const W = SP.web;
+  const webChance = last ? W.course : skillId === 'soleUltMassage' ? W.ult : skillId === 'soleNyukko' && flag(c, 'blessing') ? W.nyukko : 0;
+  return { n, web: Math.random() < webChance };   // web：スキルかノードも、ひとつこぼれる
+}
+
+/**
+ * 踏みこぼしの拍（2026-11-23）：攻撃の音が鳴る拍に合わせて、1 つずつこぼれる。n つなら、拍を等間隔に n か所選ぶ。
+ *   拍が n より少ない技（1 拍の技など）は、最初の拍から spill.gapSec ごとに、等間隔で。スキル・ノードは最後の 1 つと一緒に
+ */
+function spillBeat(c, e, pl, index, count) {
+  if (index === 0 || !pl.spillPlan) {
+    const ev = e.gev;
+    const course = evRunning(e) && pl.skillId === ev?.skill ? Math.max(0, Math.min(ecfg(c).rounds, ev.round ?? 1) - 1) : null;
+    const { n, web } = spillCount(c, pl.skillId, course != null ? { course, last: course >= ecfg(c).rounds - 1 } : {});
+    pl.spillPlan = { n, web, done: 0, beats: n > 0 && count >= n ? Array.from({ length: n }, (_, k) => Math.floor((k * count) / n)) : null };
+    if (n > 0 && Math.random() < 0.4) sayLater(c, e, 0.3, pick(SYS.spill));
+  }
+  const P = pl.spillPlan;
+  if (!(P.n > 0) || P.done >= P.n) return;
+  const one = (k) => {
+    if (!c.exp.units.includes(e) || c.defeated) return;
+    c.spillFrom?.(e, 1, { piece: P.web && k === P.n - 1, seq: [k + 1, P.n] });
+  };
+  if (P.beats) {
+    while (P.done < P.n && P.beats[P.done] === index) one(P.done++);
+    return;
+  }
+  // 拍が足りない：この拍から、等間隔に
+  const gap = cfg(c).spill.gapSec;
+  for (let k = P.done; k < P.n; k++) c.later((k - P.done) * gap, () => one(k));
+  P.done = P.n;
 }
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
@@ -201,6 +261,12 @@ export const soleKit = {
     return { ...plan, beats, gapSec: 0.16, pattern: 'steady' };
   },
 
+  /** 拍ごと（攻撃の音が鳴る瞬間）：踏みこぼし */
+  skillBeat(e, pl, index, count) {
+    if (pl.blocked || pl.flags?.gentle) return;
+    spillBeat(this, e, pl, index, count);
+  },
+
   skillHit(e, pl) {
     const L = cfg(this).loose;
     const { skillId } = pl;
@@ -226,7 +292,10 @@ export const soleKit = {
         sayLater(this, e, 0.6, SYS.behind[0]);
       }
     } else if (skillId === 'soleShow') addLoose(this, L.show, e);
-    else if (NYUKKO.includes(skillId)) addLoose(this, 4, e);
+    else if (NYUKKO.includes(skillId)) {
+      addLoose(this, 4, e);
+      this.save.currentRun.soleNyukkoUses = (this.save.currentRun.soleNyukkoUses ?? 0) + 1;   // 一度使った
+    }
     else addLoose(this, L.hit, e);
     // ちょこまか：足で当てたら、ぴょんと回りこむ（転ばせたあとは、そのまま乗る）
     if (!NYUKKO.includes(skillId) && skillId !== 'soleTrip' && !tripped(this) && chebU(e, this.exp.hero) <= 1) dart(this, e);
@@ -343,8 +412,8 @@ export const soleKit = {
     const hero = this.exp.hero;
     const d = chebU(e, hero);
     const turnNow = this.exp.turnCount ?? 0;
-    // 転んでいる：隣ならにゅっこにゅっこ。離れていても、pounce マスから飛びついて
-    if (tripped(this)) {
+    // 転ばせた：隣ならにゅっこにゅっこ。離れていても、pounce マスから飛びついて（足払いのあとに一度だけ）
+    if (nyukkoReady(this)) {
       if (d <= 1) { this.useSkill(e, 'soleNyukko', {}); return true; }
       if (d <= (flag(this, 'ai') ? C.pounceUp : C.pounce) && this.exp.map.isVisible?.(e.tx, e.ty)) {
         const p = spotsAroundHero(this, e)[0];
@@ -381,7 +450,7 @@ export const soleKit = {
     const down = tripped(this);
     for (const a of actions) {
       if (a.category === 'bind') a.weight *= STAGE2_BIND_WEIGHT;   // ステージ 2：拘束を選びやすい
-      if (NYUKKO.includes(a.skillId)) a.weight = down && dist <= 1 ? a.weight * 10 : 0;   // 転んでいるときだけ
+      if (NYUKKO.includes(a.skillId)) a.weight = nyukkoReady(this) && dist <= 1 ? a.weight * 10 : 0;   // 自分の足払いのあとに一度だけ
       if (a.skillId === 'soleTrip') a.weight *= down ? 0.2 : flag(this, 'trip') ? 2.2 : 1.6;
       if (a.skillId === 'soleUltCenter') a.weight *= 1.6;
     }

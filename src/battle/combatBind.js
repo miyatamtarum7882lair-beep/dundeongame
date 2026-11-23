@@ -524,7 +524,8 @@ export const bindMethods = {
     }
     // 吸われた経験値の行き先（種族ごとの累計。図鑑・オーラ）
     // 分けてもらった分（絶頂のあとのこすり合わせ）は、吸った累計には数えない
-    if (!shared && !npc) enemy.floorDrained = (enemy.floorDrained ?? 0) + amount;   // この階で吸った量（いちばん吸った子は、次の階まで追ってくる）
+    if (!shared && !npc) enemy.floorDrained = (enemy.floorDrained ?? 0) + amount;
+    if (!shared && !npc) this.aftermathTrack?.(enemy, amount);   // 絶頂のあと、いちばん吸った子に力が移る   // この階で吸った量（いちばん吸った子は、次の階まで追ってくる）
     if (!shared) {
       this.p.drainedBy ??= {};
       this.p.drainedBy[enemy.speciesId] = (this.p.drainedBy[enemy.speciesId] ?? 0) + amount;
@@ -638,7 +639,7 @@ export const bindMethods = {
       this.pendingAfterRub = bound;
       this.startEncore(bound.binders.map((b) => b.unit), bound);
     } else if (byClimax && !this.defeated) {
-      if (!this.startAfterRub(bound).length) this.showOffPriority = true;
+      if (!this.afterClimaxAct(bound)) this.showOffPriority = true;   // 主人公の力の使い道（その子ならでは。無ければ、こすり合わせて分け合う）
     }
     else if (!this.defeated) this.showOffPriority = true;
     // 行動予告は、拘束が解けたいまの状況で決め直す（拘束前の予告を残さない）

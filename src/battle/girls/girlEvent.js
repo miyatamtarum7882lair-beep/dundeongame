@@ -21,8 +21,30 @@ export function evZone(c, cx, cy, r, skip = []) {
   return out;
 }
 
-/** そのマスが、その子のイベントの床か */
-export const inZone = (e, x, y) => Boolean(e.eventZone?.tiles?.some((t) => t.x === x && t.y === y));
+/**
+ * イベントの床（2026-11-23）：その子のいまの場所のまわり r マス（その子のマスは除く）。動けば、床もついてくる
+ *   前は開いたときのマスのまま残っていて、その子が動くと、床だけがもとの場所に残っていた
+ */
+/** いまの床のマス（見た目・テスト用。walk：通れるマスか） */
+export function zoneTiles(e, walk) {
+  const z = e.eventZone;
+  if (!z) return [];
+  const r = z.r ?? 1;
+  const out = [];
+  for (let y = e.ty - r; y <= e.ty + r; y++) for (let x = e.tx - r; x <= e.tx + r; x++) {
+    if ((x === e.tx && y === e.ty) || (walk && !walk(x, y))) continue;
+    out.push({ x, y });
+  }
+  return out;
+}
+
+/** そのマスが、その子のイベントの床か（いまの場所のまわり） */
+export const inZone = (e, x, y) => {
+  const z = e.eventZone;
+  if (!z) return false;
+  if (z.r == null) return Boolean(z.tiles?.some((t) => t.x === x && t.y === y));
+  return !(x === e.tx && y === e.ty) && Math.max(Math.abs(x - e.tx), Math.abs(y - e.ty)) <= z.r;
+};
 
 /** t へ 1 歩（ほかの子・主人公のマスは通らない）。動けたら true */
 export function evStepTo(c, e, t) {

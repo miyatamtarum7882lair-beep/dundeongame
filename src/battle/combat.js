@@ -62,6 +62,8 @@ import { reworkMethods } from './combatRework.js';
 import { signatureMethods } from './combatSignature.js';
 import { girlMethods } from './combatGirls.js';
 import { releaseMethods } from './combatRelease.js';
+import { aftermathMethods } from './combatAftermath.js';
+import { spillMethods } from './combatSpill.js';
 import { enemySynergyMethods } from './combatSynergy.js';
 import { weaknessMethods } from './combatWeakness.js';
 import { hasBlessing } from '../data/fallBlessings.js';
@@ -384,6 +386,8 @@ export class Combat extends Emitter {
     this.floorTurn();   // 特別な階（暗闇の匂い・道場の教え）
     this.girlEach('turnEnd');   // 女の子ごとのしくみ（battle/girls/*.js）
     this.releaseTurn();   // 暴発のあと：出しきりの誘い・負けぐせのある子の誘い（combatRelease.js）
+    this.aftermathTurn();   // 勇者の力の印が、薄れていく（combatAftermath.js）
+    this.spillPickTurn();   // 踏みこぼし：女の子が、こぼれ経験値を拾う（combatSpill.js）
     if ((this.save.currentRun.mockTurns ?? 0) > 0 && !this.bound) {   // なめられ（暴発のあと）
       this.save.currentRun.mockTurns -= 1;
       if (!this.save.currentRun.mockTurns) this.emit('log', 'burstMockEnd', {});
@@ -458,5 +462,7 @@ mixin(Combat,
   reworkMethods,
   signatureMethods,
   girlMethods,
-  releaseMethods
+  releaseMethods,
+  aftermathMethods,
+  spillMethods
 );

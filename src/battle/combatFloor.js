@@ -39,6 +39,7 @@ export const floorMethods = {
 
   // 階に入った（exploration.startFloor から。敵を置いたあと）
   floorStart(theme) {
+    this.spillFloorStart?.();   // 踏みこぼし：拾われなかった加護は戻り、こぼれ経験値は消える
     const run = this.save.currentRun;
     run.floorTheme = theme ?? null;
     run.floorMarkRp = 0;

@@ -287,6 +287,8 @@ export const climaxMethods = {
     if (name === 'climaxStart') {
       // 溜め（3 秒）のあいだに付いたデバフ・堕ち度・連続絶頂・絶頂のしかたは、弾けた瞬間にまとめて見せる
       this.climaxHold = { capturing: true, queue: [], marks: [] };
+      if (this.solo?.kind !== 'burst') this.aftermathBegin();   // 主人公の力が移る：吸った子と、そのときのレベル（暴発は、あっけないので移らない）
+      else this.afterState = null;
       this.openClimaxPool();   // 絶頂した瞬間の濃さを、溜めにする（いちばん先に）
       this.climaxKindStart();  // 絶頂のしかた・深い絶頂（climaxKind.js）。ツリーの点もここで
     }
@@ -295,6 +297,7 @@ export const climaxMethods = {
       this.save.currentRun.afterglowTurns = payload.afterglowTurns ?? 0;
       this.save.currentRun.lastClimaxEndTurn = this.exp.turnCount;   // 連続絶頂：ここから数える
       this.densityClimaxSpend();   // 濃くなった分は、ほとんど搾り出された
+      this.aftermathShift();       // 主人公の力が、いちばん吸った子へ移る（演出と、勇者の力の印）
       this.soloClimaxEnded();      // 技で果てたシーンなら、余韻へ
     } else if (name === 'afterglowTurn') {
       this.save.currentRun.afterglowTurns = payload.left ?? 0;
@@ -754,7 +757,7 @@ export const climaxMethods = {
       if (cid) this.handleEvents(this.conditions.gain(cid, E.refuseCond, { floorKey: this.floorKey() }), u, null);
       this.emit('log', 'encoreRefused', { name: u.name });
       this.showOffPriority = true;   // おかわりを断ったら、次は見せつけ
-      if (pendRub) this.later(0.8, () => { if (!this.bound && !this.defeated) this.startAfterRub(pendRub); });
+      if (pendRub) this.later(0.8, () => { if (!this.bound && !this.defeated) this.afterClimaxAct(pendRub); });   // その子ならではの使い道（無ければ、こすり合わせ）
       return true;
     }
     // もう一回：余韻の守りを捨て、戻った MP も差し出して、自分から抱かれにいく

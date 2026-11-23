@@ -1,0 +1,230 @@
+// File: tools/test-sole-spill.mjs
+// 2026-11-23：踏みこぼし（combatSpill.js・あしうら小悪魔）。足の技でほぐされると、経験値・スキル・スキルウェブのノードが床にこぼれる。
+//   踏めば拾う（主人公は拾い戻す。女の子は育つ）。シーフ系統は何より先に拾いに来る。にゅっこにゅっこは足払いのあとに一度だけ
+import assert from 'node:assert/strict';
+import { B } from '../src/data/balance.js';
+import { createDefaultSave } from '../src/data/saveSchema.js';
+import { Exploration } from '../src/dungeon/exploration.js';
+import { GIRL_KITS } from '../src/battle/girls/index.js';
+import { spillCount, nyukkoReady, trip } from '../src/battle/girls/soleImp.js';
+import { ownedHeroNodes } from '../src/battle/combatSpill.js';
+import { heroNodeOwned } from '../src/battle/heroWeb.js';
+import { SE_TABLE } from '../src/data/seTable.js';
+import { ENEMY_SYNTH } from '../src/core/enemySynth.js';
+
+const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
+const SP = B.girls.soleImp.spill;
+const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
+
+function setup() {
+  const save = createDefaultSave();
+  save.currentRun.stageId = 'meadow';
+  Object.assign(save.currentRun.hero, { level: 3000, startLevel: 3000, hpLevel: 3000, mp: 800, maxMp: 800 });
+  const exp = new Exploration(B, save);
+  exp.startFloor(2);
+  exp.map.isVisible = () => true;
+  exp.units = exp.units.filter((u) => u.kind === 'hero');
+  exp.combat.on('later', ({ fn }) => fn());
+  const ses = [];
+  exp.combat.on('se', (x) => ses.push(x.id));
+  return { save, exp, c: exp.combat, hero: exp.hero, ses };
+}
+const put = (t, id, dx, dy = 0) => { const p = t.exp.freeNear(t.hero.tx + dx, t.hero.ty + dy); return t.exp.spawnEnemy(id, p.x, p.y, 30); };
+const far = (t, e) => { const q = t.exp.freeNear(t.hero.tx + 12, t.hero.ty + 8); e.moveTo(q.x, q.y); };
+const ptsOf = (t, id) => Object.values(t.save.persistent.skillTrees?.[id]?.pts ?? {}).reduce((a, b) => a + b, 0);
+
+// ---- にゅっこにゅっこ：自分の足払いのあとに一度だけ（ほかの子に動けなくされていても、使わない） ----
+{
+  const t = setup();
+  const e = put(t, 'soleImp', 1);
+  e.gevRoll = 1;   // 按摩屋さんは開かない
+  t.c.handleEvents(t.c.conditions.addStatus('pinned', 3), null, null);   // ほかの子の技で、動けない
+  assert.equal(nyukkoReady(t.c), false, '自分で転ばせていなければ、使わない');
+  trip(t.c, e);
+  assert.equal(nyukkoReady(t.c), true, '足払いのあと');
+  const used = [];
+  t.c.useSkill = (u, id) => { used.push(id); GIRL_KITS.soleImp.skillHit.call(t.c, u, { skillId: id }); };
+  for (let i = 0; i < 4; i++) GIRL_KITS.soleImp.act.call(t.c, e);
+  assert.equal(used.filter((x) => x === 'soleNyukko').length, 1, `一度だけ（${used.join(',')}）`);
+  const acts = [{ skillId: 'soleNyukko', weight: 1 }];
+  GIRL_KITS.soleImp.weights.call(t.c, e, acts, 1);
+  assert.equal(acts[0].weight, 0, '使ったら、次の足払いまで選ばない');
+}
+
+// ---- 何つこぼれるか ----
+{
+  const t = setup();
+  assert.equal(withRandom(0, () => spillCount(t.c, 'soleNyukko')).n, SP.perHit.soleNyukko);
+  assert.equal(withRandom(0.99, () => spillCount(t.c, 'soleTap')).n, 0, 'つんつんは、ときどき');
+  assert.equal(withRandom(0, () => spillCount(t.c, 'soleClamp')).n, 0, '拘束では、こぼれない');
+  const last = withRandom(0, () => spillCount(t.c, 'soleCourse3', { course: 2, last: true }));
+  assert.ok(last.n >= SP.course[2] && last.web, '按摩屋さんの最後のコース：たくさん、スキルかノードも');
+}
+
+// ---- こぼれる・主人公が拾い戻す ----
+{
+  const t = setup();
+  const e = put(t, 'soleImp', 1);
+  const lv0 = t.c.hs.level;
+  t.c.expLedger = 0;
+  assert.equal(t.c.spillFrom(e, 3), 3);
+  const per = Math.max(1, Math.round(lv0 * SP.unitRate));
+  assert.ok(lv0 - t.c.hs.level >= per * 3 - 1, `主人公のレベルが ${lv0} → ${t.c.hs.level}（1 つ ${per} 段）`);
+  assert.ok(t.exp.spills.every((s) => !t.exp.unitAt(s.x, s.y)), '人のいないマス');
+  assert.equal(t.c.expLedger, 0, '吸った子の帳簿には入らない');
+  assert.ok(t.ses.includes('spillDrop'));
+  far(t, e);
+  const lv1 = t.c.hs.level;
+  const s = t.exp.spills[0];
+  t.hero.moveTo(s.x, s.y);
+  t.c.sigHeroStepped(s.x, s.y);
+  assert.ok(!t.exp.spills.includes(s), '主人公も、踏めば拾い戻せる');
+  assert.ok(t.c.hs.level > lv1, `経験値が戻る（Lv ${lv1} → ${t.c.hs.level}）`);
+  assert.ok(t.ses.includes('spillRegain'), '拾い戻した音');
+}
+
+// ---- 女の子が拾う：その床に立ったときだけ（あしうら小悪魔も、となりからは拾わない） ----
+{
+  const t = setup();
+  const e = put(t, 'soleImp', 1);
+  t.c.spillFrom(e, 2);
+  const [s1, s2] = t.exp.spills;
+  far(t, e);
+  const neko = t.exp.spawnEnemy('nekoMaid', s1.x, s1.y, 30);
+  const lv0 = neko.level;
+  const exp0 = neko.exp;
+  const p0 = ptsOf(t, 'nekoMaid');
+  t.c.spillPickTurn();
+  assert.ok(!t.exp.spills.includes(s1), '拾った');
+  assert.ok(neko.level > lv0 || neko.exp > exp0, 'その子が育つ');
+  assert.ok(ptsOf(t, 'nekoMaid') > p0, 'その子のスキルウェブが進む');
+  const q = t.exp.freeNear(s2.x + 1, s2.y);
+  e.moveTo(q.x, q.y);
+  t.c.spillPickTurn();
+  assert.ok(t.exp.spills.includes(s2), 'あしうら小悪魔も、となりからは拾わない');
+  e.moveTo(s2.x, s2.y);
+  t.c.spillPickTurn();
+  assert.ok(!t.exp.spills.includes(s2), '踏めば拾う');
+}
+
+// ---- スキル・ノードがこぼれる。大きく知らせる音。拾われたら戻らない／拾い戻せる／階を移ると戻る ----
+{
+  const t = setup();
+  const run = t.save.currentRun;
+  const p = t.save.persistent;
+  run.runSkills = { mpUp: 2, coolHead: 1 };
+  run.skillSlots = ['mpUp', 'coolHead'];
+  p.baseUpgrades.maxHp = 3;   // 「体力の器 I」を持っている
+  const nodes = ownedHeroNodes(p);
+  assert.ok(nodes.includes('cruelM0'), `ノードを持っている（${nodes.join(',')}）`);
+  const e = put(t, 'soleImp', 1);
+  far(t, e);
+  // スキル
+  const sk = t.c.spillSkill('coolHead', t.c.spillTiles(1)[0]);
+  assert.ok(!run.runSkills.coolHead && !run.skillSlots.includes('coolHead'), 'スキルがこぼれて、なくなった');
+  assert.ok(t.ses.includes('spillSkill'), 'スキルがこぼれた音');
+  t.c.spillSkill('mpUp', t.c.spillTiles(1)[0]);
+  assert.equal(run.runSkills.mpUp, 1, '2 段なら、1 段こぼれる');
+  // ノード
+  const nd = t.c.spillNode('cruelM0', t.c.spillTiles(1)[0]);
+  assert.equal(heroNodeOwned(p, 'cruelM0'), false, 'ノードが閉じた');
+  assert.ok(t.ses.includes('spillNode'), 'ノードがこぼれた音');
+  // 主人公が拾い戻す：スキル
+  t.hero.moveTo(sk.x, sk.y);
+  t.c.spillHeroStep(sk.x, sk.y);
+  assert.equal(run.runSkills.coolHead, 1, 'スキルを拾い戻した');
+  assert.ok(run.skillSlots.includes('coolHead'));
+  // 女の子が拾う：ノード（もう戻らない）
+  t.exp.spawnEnemy('hipOnee', nd.x, nd.y, 30);
+  const g0 = ptsOf(t, 'hipOnee');
+  t.c.spillPickTurn();
+  assert.ok(ptsOf(t, 'hipOnee') - g0 >= 9 - 1e-9, 'ノードを拾った子は、ウェブが大きく進む');
+  t.c.spillFloorStart();
+  assert.equal(heroNodeOwned(p, 'cruelM0'), false, '拾われたノードは、戻らない');
+  assert.equal(run.runSkills.mpUp, 2, '拾われなかったスキルは、階を移ると戻る');
+  // 拾われなかったノードは、階を移ると戻る
+  p.baseUpgrades.maxHp = 3;
+  t.c.spillNode('cruelM0', t.c.spillTiles(1)[0]);
+  assert.equal(heroNodeOwned(p, 'cruelM0'), false);
+  t.c.spillFloorStart();
+  assert.equal(heroNodeOwned(p, 'cruelM0'), true, '拾われなかったノードは、戻る');
+  // spillFrom の piece：スキルかノードを、その階に perFloor まで
+  t.c.spillFrom(e, 1, { piece: true });
+  t.c.spillFrom(e, 1, { piece: true });
+  assert.ok(t.exp.spills.filter((s) => s.kind !== 'exp').length <= SP.web.perFloor, `1 階に ${SP.web.perFloor} つまで`);
+}
+
+// ---- シーフ系統：何より先に、遠くからでも（主人公の隣にいても） ----
+{
+  const t = setup();
+  const e = put(t, 'soleImp', 1);
+  t.c.spillFrom(e, 1);
+  const s = t.exp.spills[0];
+  far(t, e);
+  const thief = put(t, 'hipThief', -1);
+  const from = { x: thief.tx, y: thief.ty };
+  const d0 = cheb(thief, { tx: s.x, ty: s.y });
+  if (d0 > 0 && d0 <= SP.seek.thief) {
+    assert.ok(withRandom(0, () => t.c.spillFirst(thief, 1)), 'シーフは、主人公の隣にいても拾いに行く');
+    assert.notDeepEqual({ x: thief.tx, y: thief.ty }, from);
+  }
+  const neko = put(t, 'nekoMaid', 0, -1);
+  assert.equal(withRandom(0, () => t.c.spillFirst(neko, 1)), false, 'シーフでない子は、自分の番の決まりどおり');
+}
+
+// ---- 音：種類ごと ----
+for (const id of ['spillDrop', 'spillSkill', 'spillNode', 'spillPick', 'spillRegain']) assert.ok(SE_TABLE[id] && ENEMY_SYNTH[id], id);
+
+// ---- あしうら小悪魔の技が当たると、こぼれる。回想（模擬戦）でも ----
+{
+  const t = setup();
+  t.save.sandboxBackup = '{}';
+  t.exp.arena = { enemies: [] };
+  const e = put(t, 'soleImp', 1);
+  e.gevRoll = 1;
+  trip(t.c, e);
+  const pl = { skillId: 'soleNyukko' };
+  withRandom(0, () => { for (let i = 0; i < 8; i++) GIRL_KITS.soleImp.skillBeat.call(t.c, e, pl, i, 8); });
+  assert.ok(t.exp.spills.length >= SP.perHit.soleNyukko, `回想でも、にゅっこにゅっこでこぼれた（${t.exp.spills.length} つ）`);
+}
+
+// ---- こぼれるのは、攻撃の音が鳴る拍に合わせて、等間隔に ----
+{
+  const t = setup();
+  const e = put(t, 'soleImp', 1);
+  const at = [];
+  const sf = t.c.spillFrom.bind(t.c);
+  let beat = -1;
+  t.c.spillFrom = (u, n, o) => { at.push(beat); return sf(u, n, o); };
+  // 3 つこぼれる技（拍 9 つ）：拍 0・3・6 で 1 つずつ
+  const pl = { skillId: 'soleCourse3' };
+  e.gev = { phase: 'run', round: 2, rounds: 3, skill: 'soleCourse3', pulls: 0 };
+  t.save.currentRun.girlMeters = { 'soleImp.loose': 0 };
+  withRandom(0.99, () => { for (beat = 0; beat < 9; beat++) GIRL_KITS.soleImp.skillBeat.call(t.c, e, pl, beat, 9); });
+  const n = SP.course[1];
+  assert.equal(at.length, n, `${n} つ`);
+  const gaps = at.slice(1).map((x, i) => x - at[i]);
+  assert.ok(at[0] === 0 && gaps.every((g) => Math.abs(g - gaps[0]) <= 1), `拍 ${at.join('・')}（等間隔）`);
+  // 1 拍の技で 3 つ：最初の拍から、gapSec ごとに（later は即時のテストなので、呼ばれた順だけ見る）
+  at.length = 0;
+  const pl2 = { skillId: 'soleUltMassage' };
+  beat = 0;
+  withRandom(0.99, () => GIRL_KITS.soleImp.skillBeat.call(t.c, e, pl2, 0, 1));
+  assert.equal(at.length, SP.perHit.soleUltMassage, '1 拍の技でも、こぼれる数どおり');
+}
+
+// ---- イベントの床：その子が動けば、ついてくる ----
+{
+  const { inZone, zoneTiles } = await import('../src/battle/girls/girlEvent.js');
+  const t = setup();
+  const e = put(t, 'sexyBunny', 3);
+  e.eventZone = { r: 2, color: '#f00', tiles: [] };
+  const x0 = e.tx;
+  assert.ok(inZone(e, e.tx + 1, e.ty), 'まわりのマスは床');
+  const q = t.exp.freeNear(e.tx + 5, e.ty);
+  e.moveTo(q.x, q.y);
+  assert.ok(!inZone(e, x0 + 1, t.hero.ty) || Math.abs(x0 + 1 - e.tx) <= 2, '動いたら、もとの場所は床でなくなる');
+  assert.ok(inZone(e, e.tx, e.ty + 1) || inZone(e, e.tx + 1, e.ty), 'いまの場所のまわりが床');
+  assert.ok(zoneTiles(e, (x, y) => t.exp.map.isWalkable(x, y)).every((p) => Math.max(Math.abs(p.x - e.tx), Math.abs(p.y - e.ty)) <= 2), '描く床も、いまの場所のまわり');
+}
+console.log('sole spill: ok');

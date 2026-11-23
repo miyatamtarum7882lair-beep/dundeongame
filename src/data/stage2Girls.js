@@ -214,6 +214,8 @@ export const STAGE2_SKILL_NUMS = Object.fromEntries(Object.entries(RAW_NUMS).map
 // ---- しくみの数値（balance.js の girls に足す） ----
 export const STAGE2_GIRL_CFG = {
   nekoMaid: {
+    // 絶頂のあと、主人公から移った力の使い道（2026-11-23。battle/girls/aftermath.js）
+    after: { chance: 0.8, range: 7, max: 3, share: 0.3, keepBoost: 0.3 },   // 配る：range マス以内の max 人へ、吸った量の share ずつ。いなければ自分が強く
     flow: 'whim',   // 技で果てる流れ：気まぐれ（data/climaxFlows.js）
     burstAim: { skills: ['nekoLick'], minMul: 4, chance: 0.5, weightMul: 4 },   // 暴発させる子：ぺろっ
     // つまみ食い（主人公につく。0〜100）：盗むたびに上がる。80 で「ぜんぶもらうにゃ」
@@ -222,7 +224,24 @@ export const STAGE2_GIRL_CFG = {
     steal: { rate: P(0.08), punchChance: 0.25, punchChanceUp: 0.4, shareDist: 3, shareMul: 0.12, maxShare: 5, fleeSteps: 2, allBeatsPer: 1, allBeatsMax: 6 }
   },
   soleImp: {
+    // 絶頂のあと、主人公から移った力の使い道（2026-11-23。battle/girls/aftermath.js）
+    after: { chance: 0.75, marks: 2, delay: 2, mpRate: 0.2 },   // 刻む：光る足あとを marks 組（delay ターン後から）。吸う量 mpRate ×(1 + k)
     flow: 'stomp',   // 技で果てる流れ：踏みつけ拍子（data/climaxFlows.js）
+    // 踏みこぼし（2026-11-23。battle/combatSpill.js）：足の技でほぐされると、主人公の経験値がこぼれて床に落ちる（1 粒 = いまのレベルの unitRate の段数）。
+    //   perHit：技ごとの粒の数（chance：そのうち、こぼれる確率）／course：按摩屋さんのコースごと／looseBonus：ほぐれがこの値以上で +1 ずつ（ウェブ「こぼれやすい体」で leakyAt も）
+    //   spread：主人公から何マスに落ちるか／maxOnMap：床に置ける粒の数／web：加護（拠点の強化の段）もこぼれる確率（最後のコース・奥義・にゅっこにゅっこ（ウェブ））・その階で perFloor まで
+    //   pick：拾ったときに進むウェブの点（selfMul：あしうら小悪魔が拾うと、この倍）／seek：拾いに行くマス数と確率（あしうら小悪魔・ほかの子・ウェブ「みんなで拾おっ」）
+    //   lifeTurns：こぼれ経験値は、このターン数で床にしみこんで消える（スキル・ノードは消えない）
+    //   gapSec：拍が足りない技（1 拍の技など）で、2 つ目からこぼれる間隔（等間隔）
+    spill: { unitRate: 0.005, spread: [1, 3], maxOnMap: 40, lifeTurns: 30, gapSec: 0.32,
+      perHit: { soleTap: 1, soleTickle: 1, soleNyukko: 1, soleUltMassage: 3, soleUltCenter: 2 }, chance: { soleTap: 0.35, soleTickle: 0.6 },
+      course: [2, 3, 4], looseBonus: [80], leakyAt: [50, 80],
+      //   web：スキルかノード（主人公のスキルウェブ）も、ひとつこぼれる確率・その階で perFloor まで。skillShare：両方あるとき、スキルになる割合
+      web: { course: 1, ult: 0.5, nyukko: 0.15, perFloor: 1, skillShare: 0.5 },
+      //   pick：拾ったときに進むウェブの点（selfMul：あしうら小悪魔・thiefMul：シーフ系統が拾うと、この倍）
+      pick: { points: { charm: 0.3, cruel: 0.3, tease: 0.3 }, webPoints: { charm: 3, cruel: 3, tease: 3 }, selfMul: 1.5, thiefMul: 1.5 },
+      //   seek：拾いに行くマス数と確率。シーフ系統（thief）は、主人公の隣にいても、何より先に
+      seek: { self: 6, selfChance: 0.6, others: 3, othersUp: 6, chance: 0.4, chanceUp: 0.75, thief: 10, thiefChance: 0.95 } },
     // ほぐれ（主人公につく。0〜100）：足の技で上がる。花畑の上で ×flowerMul。高いほど、にゅっこにゅっこの拍が増える
     loose: { max: 100, hit: 6, show: 10, trip: 8, hitDown: 6, flowerMul: 1.5, beatsPer: 20, drainMax: 0.35 },
     nyukko: { pinnedWithin: 1 },    // 転んでから、このターン数のうちだけ（転んでいる＝pinned でも）
@@ -243,6 +262,8 @@ export const STAGE2_GIRL_CFG = {
       looseGain: [30, 30, 100], weakPct: 4, treePoints: { charm: 4, cruel: 3, tease: 6 }, boredTurns: 12, boredDist: 12 }
   },
   sexyBunny: {
+    // 絶頂のあと、主人公から移った力の使い道（2026-11-23。battle/girls/aftermath.js）
+    after: { chance: 0.8, mul: 1.5, uses: 2, prefer: 4, turns: 8 },   // 溜める：次の光線 uses 回が ×(1 + mul × k)。turns ターンのあいだ、光線を prefer 倍選びやすい
     flow: 'show',   // 技で果てる流れ：見せつけ（data/climaxFlows.js）
     // ビームの距離の倍率：隣 zeroMul・near マス以内 nearMul・それより遠いと ×1（技の mpRate は遠いときの値）
     beam: { zeroMul: 3, nearMul: 1.6, near: 3, zeroWeak: 1 },
@@ -257,6 +278,8 @@ export const STAGE2_GIRL_CFG = {
       weakPct: 4, treePoints: { charm: 6, cruel: 4, tease: 3 }, boredTurns: 10, boredDist: 10 }
   },
   traineeSuccubus: {
+    // 絶頂のあと、主人公から移った力の使い道（2026-11-23。battle/girls/aftermath.js）
+    after: { chance: 1, boost: 0.25 },   // 化ける：一人前に進級（その階のあいだ、吸う量 ×(1 + boost × (0.5 + k))）
     flow: 'edgeLoop',   // 技で果てる流れ：寸止め往復
     burstAim: { skills: ['trnTouch'], minMul: 4.5, chance: 0.5, weightMul: 3 },   // 暴発させる子：指一本（ふつうの攻撃）
     // 自信（彼女につく。この冒険のあいだ）：吸う・果てさせると上がる。shyAt 未満は控えめ、boldAt から大胆
@@ -277,6 +300,8 @@ export const STAGE2_GIRL_CFG = {
       masterBeats: 2, masterGap: 0.07, masterSize: 0.15, masterDensity: { flat: 60, pct: 0.05 }, confGain: 40, treePoints: { charm: 4, cruel: 4, tease: 4 }, boredTurns: 8, boredDist: 10 }
   },
   bustOnee: {
+    // 絶頂のあと、主人公から移った力の使い道（2026-11-23。battle/girls/aftermath.js）
+    after: { chance: 0.75, range: 5, share: 0.2 },   // 包む：range マス以内の子を抱き寄せて、HP がもどり、吸った量の share ずつ分ける
     flow: 'lull',   // 技で果てる流れ：あやし（data/climaxFlows.js）
     // 甘え（主人公につく。0〜100）：甘えが高いと、叩こうとしても抱きついてしまう（hugAt から hugChance）
     amae: { max: 100, hit: 5, lullaby: 8, accept: 20, hitDown: 6, awayDown: 3, hugAt: 50, hugChance: 0.3, deepAt: 30, fastMul: 1.5 },
@@ -284,11 +309,15 @@ export const STAGE2_GIRL_CFG = {
     sleepStall: 1.4, sleepStallUp: 1.7, sleepTurns: 2, drowsyTurns: 2
   },
   hipOnee: {
+    // 絶頂のあと、主人公から移った力の使い道（2026-11-23。battle/girls/aftermath.js）
+    after: { chance: 0.85, range: 6, aloneBoost: 0.2 },   // 分け合う：弟子（お尻シーフ）か近くの子とこすり合わせる。いなければ自分が強く
     flow: 'press',   // 技で果てる流れ：押しつぶし（data/climaxFlows.js）
     // 構え（stanceTurns ターン）：叩くとお尻カウンター。返されるたびに ×grow（maxMul まで）。punishAt 回たまると「お仕置き尻圧」
     stance: { turns: 2, turnsLong: 3, grow: 1.3, growUp: 1.45, maxMul: 3, punishAt: 3, counterDelay: 0.45, cooldown: 3 }
   },
   hipThief: {
+    // 絶頂のあと、主人公から移った力の使い道（2026-11-23。battle/girls/aftermath.js）
+    after: { chance: 0.6, steps: 4, minLevels: 3, carryBoost: 0.25 },   // 持ち逃げ：steps ターン逃げて消える。次の階で、持ち逃げしたレベル ＋ 吸う量 +carryBoost
     flow: 'sudden',   // 技で果てる流れ：不意打ち（data/climaxFlows.js）
     // 壁ぎわ：主人公のまわり 8 マスの、通れるマスが wallAt 以下。deadAt 以下は行き止まり。壁ぎわで吸う量 ×wallMul
     wall: { wallAt: 5, deadAt: 2, wallMul: 1.5, wallMulUp: 1.8, lureSteps: 2, lureStepsUp: 3 },
@@ -310,6 +339,8 @@ export const STAGE2_GIRL_CFG = {
       rounds: 3, roundBeats: [8, 11, 15], roundGap: [0.34, 0.27, 0.2], chainDelay: 0.9 }
   },
   nigiIdol: {
+    // 絶頂のあと、主人公から移った力の使い道（2026-11-23。battle/girls/aftermath.js）
+    after: { chance: 0.75, range: 6, turns: 3, turnsUp: 2 },   // 配る：ミニライブ。まわりの子が turns(+turnsUp × k) ターン、声援で強くなる
     flow: 'count',   // 技で果てる流れ：数える（握手会の 10 秒）
     // 暴発させる子（combatRelease.js）：経験値が ×minMul 以上で、握手（idolHold）が当たると chance で暴発（ふつうは ×10・25%）。濃いと握手を weightMul 倍狙う
     burstAim: { skills: ['idolHold'], minMul: 4, chance: 0.55, weightMul: 4 },
@@ -319,6 +350,8 @@ export const STAGE2_GIRL_CFG = {
     hold: { turns: 3, turnsLong: 5, whisperBeats: 2 }
   },
   thighBunny: {
+    // 絶頂のあと、主人公から移った力の使い道（2026-11-23。battle/girls/aftermath.js）
+    after: { chance: 0.8, uses: 2, mul: 1.0 },   // 溜める：次に離れようとしたら、必ずつかまえる（uses 回）。吸う量 ×(1 + mul × k)
     flow: 'squeeze',   // 技で果てる流れ：締めつけ（data/climaxFlows.js）
     // 離さない（2026-11-22。あしうら小悪魔と差をつける）：隣にいる主人公が離れようとすると、太ももでつかまえる（その場で 1 ターン、刻み +1・少し吸う）。
     //   確率 chance + 刻み 1 つごとに perMark（max まで）。続けてつかまえるたびに ×streakMul（ずっとは閉じこめない）
@@ -329,6 +362,8 @@ export const STAGE2_GIRL_CFG = {
     drainMul: 0.85
   },
   princess: {
+    // 絶頂のあと、主人公から移った力の使い道（2026-11-23。battle/girls/aftermath.js）
+    after: { chance: 1, twoAt: 0.6, boost: 0.4, cap: 5 },   // 生み出す：分身を生む（強さ k が twoAt 以上で 2 体・同時に cap 体まで）。分身の吸う量 +boost × k
     flow: 'permit',   // 技で果てる流れ：許可待ち（data/climaxFlows.js）
     // 寵愛（ステージ 2 の冒険のあいだ）：分身に果てさせられるたびに +1（max まで）。本体の HP・吸う量 +perFavor
     favor: { max: 5, perFavor: 0.1 },

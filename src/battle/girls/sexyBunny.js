@@ -84,7 +84,7 @@ function openShow(c, e) {
   evMark(c, EV);
   e.gev = { phase: 'open' };
   e.eventMark = { ...STAGE };
-  e.eventZone = { tiles: evZone(c, e.tx, e.ty, ecfg(c).zoneR, [{ x: e.tx, y: e.ty }]), color: '#ff3355' };
+  e.eventZone = { r: ecfg(c).zoneR, color: '#ff3355', tiles: evZone(c, e.tx, e.ty, ecfg(c).zoneR, [{ x: e.tx, y: e.ty }]) };   // 舞台はその子のまわり（動けば、ついてくる）
   const b = c.body(e);
   c.fx({ type: 'ring', x: b.x, y: b.y + 20, r: 90, squash: 0.45, color: '#ffd36b', width: 6, alpha: 0.9, life: 1.2 });
   c.fx({ type: 'burst', x: b.x, y: c.head(e).y, shapes: ['star', 'heart'], colors: ['#ffd36b', '#ff3355', '#ffffff'], count: 24, speed: [60, 200], size: [4, 9], life: 1.1, glow: true });

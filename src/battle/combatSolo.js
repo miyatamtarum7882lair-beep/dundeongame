@@ -182,6 +182,7 @@ export const soloMethods = {
     if (s.phase === 'climax') return;  // 絶頂の最中は閉じない
     this.solo = null;
     this.emit('soloSceneEnd', {});
+    if (this.afterState?.shifted && !this.defeated) this.afterClimaxAct(null);   // 主人公の力の、その子ならではの使い道
     this.emit('persist');
   },
 
