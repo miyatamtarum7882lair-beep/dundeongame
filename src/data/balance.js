@@ -1791,8 +1791,11 @@ export const B = deepFreeze({
       terrains: {
         meadow: { weight: 1, label: '草原', desc: '見通しのいい野原と小道。ところどころに行き止まり',
           grass: { min: 1, max: 2, rMin: 1, rMax: 2 }, flowers: { min: 3, max: 5 }, deadEnds: { min: 4, max: 6, len: [3, 6] } },
-        forest: { weight: 1, label: '森', desc: '細い道が入り組んでいる。行き止まりが多く、見通しが悪い',
-          grass: null, flowers: { min: 1, max: 2 }, keepDeadEnds: 0.55, wideRate: 0.04, clearings: { min: 5, max: 7, rMin: 2, rMax: 3 },
+        // 森（2026-11-23）：幅 2〜3（trailWidth）の曲がりくねった獣道（wobble：それやすさ）で空き地をつなぐ（loopRate：輪の多さ）。
+        //   木（trees：広い所に 1 本ずつ立つ割合。通れないが、まわりは歩ける）・わき道（spurs）・森の奥への小さなくぼみ（hollows：行き止まり）
+        forest: { weight: 1, label: '森', desc: '曲がりくねった獣道。木立で見通しが悪く、わき道や小さなくぼみが多い',
+          grass: null, flowers: { min: 1, max: 2 }, clearings: { min: 9, max: 12, rMin: 2, rMax: 3 },
+          trailWidth: [2, 3], wobble: 0.35, loopRate: 0.35, trees: 0.06, spurs: { min: 4, max: 7, len: [5, 10] }, hollows: { min: 8, max: 11, len: [2, 4] },
           pressureMul: 1.5,   // 長居のターン（警告・援軍・大物）と、階段が見えるまでのターンの倍率（道が入り組んで、時間がかかるので緩く）
           dungeon: { fovRadius: 6, aggroRange: 8, width: 61, height: 43, enemiesPerFloor: { min: 4, max: 6, perFloor: 0.5 }, packSize: { min: 1, max: 2 } } },
         riverside: { weight: 1, label: '川辺', desc: '野原を川が横切る。橋は数本だけ。川の向こうは見える',

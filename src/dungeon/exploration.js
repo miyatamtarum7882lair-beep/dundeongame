@@ -412,7 +412,7 @@ export class Exploration extends Emitter {
     // ボス（おひめさま）：ふつうは分身として出る。本体は最後の階だけ（placeStageBoss）
     if (def.cloneSpawn) {
       if (this.spawningBoss) makeBoss(B, enemy, save.currentRun);
-      else makeClone(B, enemy);
+      else makeClone(B, enemy, null, { field: !this.units.some((u) => u.kind === 'enemy' && u.boss && u.hp > 0) });   // 本体のいない階：ふつうの階の分身（強め）
     }
     syncToughHp(this.combat, enemy);   // 硬さ（しぶとさ・戦い方など）は、HP で
     if (def.twin && !this.noTwin) this.combat.spawnTwin?.(enemy);

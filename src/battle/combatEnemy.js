@@ -33,7 +33,7 @@ import { applyStyleWeights, ambushWaiting, styleShowOffMul } from './enemyStyle.
 import { expFocusOf } from './combatClimax.js';
 import { treeSkillsOf } from './skillTree.js';
 import { weakStageTo } from './weakness.js';
-import { evAssistHolding } from './girls/girlEvent.js';
+import { evAssistHolding, evOutsider } from './girls/girlEvent.js';
 
 export const enemyMethods = {
   // ---- 敵の行動 ----
@@ -42,6 +42,13 @@ export const enemyMethods = {
     const { B, p } = this;
     // おかわりの誘いの最中は、ほかの子は様子を見ている（誘いを邪魔しない）
     if (this.encore) return null;
+    // ほかの子のイベントの最中（2026-11-23）：割りこまない（技・拘束・こすり合わせをしない）。主人公のほうを向いて、見ている
+    if (evOutsider(this, e)) {
+      e.intent = null;
+      e.pendingSkill = null;
+      e.setDir?.(this.exp.hero.tx - e.tx, this.exp.hero.ty - e.ty);
+      return null;
+    }
     // 分身：隣にいれば、本体の拘束の技で抱きついてくる（ほかの子の拘束にも加わる）。離れていれば寄ってくる
     if (e.decoyOf != null && !e.sealTurns) {
       const bindId = ENEMIES_BY_ID[e.speciesId]?.bindSkills?.[0] ?? DECOY_BIND_OF[this.attrOf(e.speciesId)] ?? DECOY_BIND_OF.mouth;   // 強敵（拘束の技が無い）の分身は「分身の抱擁」
@@ -264,6 +271,7 @@ export const enemyMethods = {
     for (const e of this.exp.units) {
       if (e.kind !== 'enemy') continue;
       if (this.bound || this.defeated || e.hp <= 0 || e.bonding || !this.exp.map.isVisible(e.tx, e.ty)) continue;
+      if (evOutsider(this, e)) continue;   // ほかの子のイベントの最中：予告もしない
       if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > B.intent.maxDist) continue;
       if (plan.partners.has(e.id)) continue;   // ほかの子の連携に入っている（あとで「連携待ち」）
       // 冒険者を狙う（吸っている最中なら、吸い続ける）。構えている技があれば、そちらが先

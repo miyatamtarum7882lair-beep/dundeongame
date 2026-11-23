@@ -17,6 +17,7 @@
 //   目覚めた子（data/awakenings.js）：演出が豪華になり、setup.awake の数値に置き換わる
 //   目覚めの条件（feat）：看板の攻めを主人公に決めるたびに進む（persistent.feats[id]）。目覚めるまでは、看板の攻めを多めに使ってくる
 import { chebyshev, canStep } from '../dungeon/gridMath.js';
+import { eventHostOf } from './girls/girlEvent.js';
 import { areaTiles } from './combatIntents.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
@@ -926,9 +927,10 @@ export const signatureMethods = {
     const keep = [];
     // 敵の番に刻まれた予告・置かれた地形は、その番の終わりには進まない（主人公が 1 回動いてから数え始める）
     const turn = this.exp.turnCount;
+    const host = eventHostOf(this);   // ほかの子のイベントの最中は、その子以外の予告は止まって待つ（2026-11-23）
     for (const k of this.strikes()) {
       if (!this.ownerOf(k.owner)) continue;
-      if (k.born === turn) { keep.push(k); continue; }
+      if (k.born === turn || (host && k.owner !== host.id)) { keep.push(k); continue; }
       k.delay -= 1;
       if (k.delay <= 0) fire.push(k);
       else keep.push(k);

@@ -57,7 +57,7 @@ assert.ok(avg(deadByTerrain.forest) >= 8, `森は行き止まりが多い（平�
 assert.ok(bridgeN.reduce((a, b) => a + b, 0) / bridgeN.length >= 2, '橋は、たいてい 2〜3 本');
 assert.ok(grassMax <= 30, `草原の草むらは小さく、少しだけ（最大 ${grassMax} マス）`);
 
-// ---- 森：細い道（幅 1 のマスが多い） ----
+// ---- 森：幅 2〜3 の獣道（1 マス幅の迷路ではない）。木立で見通しが少し悪い ----
 {
   let narrow = 0;
   let floorN = 0;
@@ -69,7 +69,13 @@ assert.ok(grassMax <= 30, `草原の草むらは小さく、少しだけ（最�
       floorN += 1;
       if (openAround8(g.tiles, g.w, g.h, x, y) <= 3) narrow += 1;
     }
-    assert.ok(narrow / floorN > 0.4, `森の道は細い（${Math.round((narrow / floorN) * 100)}% が細い道）`);
+    assert.ok(narrow / floorN < 0.12, `森の道は 2〜3 マス幅（細いマスは ${Math.round((narrow / floorN) * 100)}%。くぼみだけ）`);
+    // 木立：まわりが床の中に、1 本だけの木（見通しをさえぎる）
+    let trees = 0;
+    for (let y = 2; y < g.h - 2; y++) for (let x = 2; x < g.w - 2; x++) if (g.tiles[y * g.w + x] === TILE.WALL && openAround8(g.tiles, g.w, g.h, x, y) >= 7) trees += 1;
+    assert.ok(trees >= 3, `木が立っている（${trees} 本）`);
+    const m = new FloorMap(g);
+    assert.ok(trees > 0 && m.isOpaque !== undefined);
     assert.ok(g.dcfg.fovRadius < D.fovRadius, '森は見通しが悪い');
   }
   assert.ok(floorN > 0, '森の階が出た');

@@ -10,7 +10,7 @@ import { BUNNY_DIALOGUE } from '../../data/dialogue/stage2.js';
 import { treeFlag } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
 import { sayLater, pick } from './common.js';
-import { evCanStart, evMark, evRunning, evBored, evClose, evBeg, evAnswer, evRoundGate, evEdge, evRoundEnd, evStrikePlan, evRealtime, evStepTo, evZone, inZone, cheb as evCheb, evBoost, evDensity } from './girlEvent.js';
+import { evCanStart, evMark, evRunning, evBored, evClose, evBeg, evAnswer, evRoundGate, evEdge, evRoundEnd, evStrikePlan, evRealtime, evStepTo, evZone, inZone, cheb as evCheb, evBoost, evDensity, evBesideHero } from './girlEvent.js';
 
 const ID = 'sexyBunny';
 const SYS = BUNNY_DIALOGUE.sys;
@@ -292,12 +292,17 @@ export const bunnyKit = {
       id: ID, E, near: false, skillOf: (e, n) => ACTS[Math.min(ACTS.length - 1, n - 1)], call: SYS.actCall, tease: SYS.actTease,
       onRound: (e, n) => {
         const hero = this.exp.hero;
+        hero.setDir?.(e.tx - hero.tx, e.ty - hero.ty);   // 客席から、舞台のほうを向いたまま
         if (n < E.rounds || cheb(e, hero) <= 1) return;
-        const p = this.exp.freeNear(hero.tx, hero.ty);
+        // フィナーレ：舞台から、主人公の目の前へ降りてくる（舞台の側の隣。背中側へは回らない）
+        const p = evBesideHero(this, e);
         if (!p) return;
         const from = this.body(e);
         e.moveTo(p.x, p.y);
         e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
+        hero.setDir?.(e.tx - hero.tx, e.ty - hero.ty);   // 向かい合う
+        e.fromX = e.tx;
+        e.fromY = e.ty;
         this.exp.refresh?.();
         this.fx({ type: 'flow', from: { x: from.x, y: from.y - 20 }, to: { x: this.body(e).x, y: this.body(e).y - 20 }, shapes: ['heart', 'star'], colors: ['#ff3355', '#ffd36b'], count: 14, size: [4, 8], life: 0.4, glow: true });
       },

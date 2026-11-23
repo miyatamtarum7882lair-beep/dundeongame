@@ -7,6 +7,7 @@
 //   見入る：吸われている冒険者にカーソルを合わせ続けると、吸われる速さが上がり、MP が抜けて経験値が濃くなる。
 //   堕ちた子（元・冒険者。enemies.js の npcOnly）は、冒険者をよく狙い、速く吸う。
 // 冒険者の状態は unit.adv：{ def, vigor（0〜1）, level0, binders[], down, stun, met, watchSec, ... }
+import { eventHostOf } from './girls/girlEvent.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { conditionOfRace } from './economy.js';
 import { expNeeded } from './damage.js';
@@ -261,6 +262,7 @@ export const adventurerMethods = {
    * 冒険者が捕まっている間、その冒険者を狙っている子（e.npcTarget）は、ターンを待たずに swarmStepSec ごとに 1 歩ずつ寄ってきて、群がる
    */
   adventurerSwarm(a, dt) {
+    if (eventHostOf(this)) return;   // ほかの子のイベントの最中は、冒険者をつかまえない（2026-11-23）
     const R = this.B.adventurer;
     const st = a.adv;
     st.swarmT = (st.swarmT ?? R.swarmStepSec) - dt;

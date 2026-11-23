@@ -28,14 +28,31 @@ export const clonesOf = (c) => c.exp.units.filter((u) => u.kind === 'enemy' && u
 export const bossOf = (c) => c.exp.units.find((u) => u.kind === 'enemy' && u.speciesId === ID && u.boss && u.hp > 0) ?? null;
 const maxClones = (c) => cfg(c).clone.maxClones + (flag(c, 'three') ? 1 : 0);
 
-/** 分身にする（exploration.spawnEnemy から：ふつうの階に出たとき・本体が出したとき） */
-export function makeClone(B, u, name = null) {
+/**
+ * 分身にする（exploration.spawnEnemy から：ふつうの階に出たとき・本体が出したとき）。二度は掛けない
+ *   field：ふつうの階の分身（本体のいない階）。HP ×field.hpMul・吸う量 ×field.power（舞踏会の分身より強い）
+ */
+export function makeClone(B, u, name = null, { field = false } = {}) {
+  if (u.clone) return;
   const C = B.girls.princess.clone;
   u.clone = true;
+  u.fieldClone = field;
   u.decoyLook = 'ghost';   // 半透明
   u.name = name ?? 'おひめさまの分身';
-  u.maxHp = Math.max(1, Math.round(u.maxHp * C.hpMul));
+  u.maxHp = Math.max(1, Math.round(u.maxHp * (field ? C.field.hpMul : C.hpMul)));
   u.hp = u.maxHp;
+  if (field) u.girlBoost = (u.girlBoost ?? 1) * C.field.power;
+}
+
+/** ふつうの階の分身が、分身を出せるか：まわりにほかの子がいない・間が空いた・数がまだ少ない */
+export function fieldSplitReady(c, e) {
+  if (!e.clone || !e.fieldClone || bossOf(c)) return false;
+  const F = cfg(c).clone.field;
+  if ((c.exp.turnCount ?? 0) < (e.himeSplitNext ?? 0)) return false;
+  if (clonesOf(c).length >= F.maxTotal + (flag(c, 'three') ? 1 : 0)) return false;
+  const rec = c.save.currentRun.himeFieldSplits;
+  if (rec?.floor === c.floorKey() && rec.n >= F.perFloor) return false;   // その階で出せる回数（倒しても、きりなく出てこない）
+  return !c.exp.units.some((u) => u.kind === 'enemy' && u !== e && u.hp > 0 && !(u.speciesId === ID && u.clone) && cheb(u, e) <= F.aloneDist);
 }
 
 /** 本体にする（最後の階）：寵愛の分だけ強く、倒した分身の分だけ HP が減って始まる */
@@ -66,9 +83,9 @@ export function spawnClone(c, e, cap = maxClones(c)) {
   if (clonesOf(c).length >= cap) return null;
   const spot = c.exp.freeNear(e.tx, e.ty);
   if (!spot || (spot.x === e.tx && spot.y === e.ty)) return null;
-  const u = c.exp.spawnEnemy(ID, spot.x, spot.y, e.level);
+  const u = c.exp.spawnEnemy(ID, spot.x, spot.y, e.level);   // spawnEnemy が分身にする（HP の割合は一度だけ）
   if (!u) return null;
-  makeClone(c.B, u);
+  makeClone(c.B, u, null, { field: !bossOf(c) });
   if (flag(c, 'cloneHp')) { u.maxHp = Math.round(u.maxHp * 1.5); u.hp = u.maxHp; }
   const from = c.body(e);
   c.fx({ type: 'flow', from, to: c.body(u), shapes: ['heart', 'star', 'lips'], colors: ['#ffd36b', '#ffb3c8', '#ffffff'], count: 14, size: [4, 8], life: 0.5, glow: true });
@@ -197,7 +214,14 @@ export const princessKit = {
   skillHit(e, pl) {
     const { skillId } = pl;
     if (skillId === 'himeSplit') {
-      const u = spawnClone(this, e);
+      const field = e.clone && e.fieldClone;
+      const u = spawnClone(this, e, field ? cfg(this).clone.field.maxTotal + (flag(this, 'three') ? 1 : 0) : maxClones(this));
+      if (field) {
+        e.himeSplitNext = (this.exp.turnCount ?? 0) + cfg(this).clone.field.splitEvery;
+        const run = this.save.currentRun;
+        if (run.himeFieldSplits?.floor !== this.floorKey()) run.himeFieldSplits = { floor: this.floorKey(), n: 0 };
+        if (u) run.himeFieldSplits.n += 1;
+      }
       if (u) sayLater(this, e, 0.2, pick(SYS.split));
     } else if (skillId === 'himeSwap') {
       const list = clonesOf(this).filter((u) => u !== e);
@@ -348,7 +372,8 @@ export const princessKit = {
     for (const a of actions) {
       if (a.category === 'bind') a.weight *= STAGE2_BIND_WEIGHT;   // ステージ 2：拘束を選びやすい
       if (a.skillId === 'himeFeast') a.weight = e.boss && n >= (flag(this, 'feast') ? 1 : 2) && dist <= 1 ? a.weight * 6 : 0;
-      if (a.skillId === 'himeSplit') a.weight = e.boss && n < maxClones(this) ? a.weight * 1.8 : 0;   // 分身を出すのは本体だけ
+      // 分身を出すのは本体と、ふつうの階でまわりにほかの子がいない分身（fieldSplitReady）
+      if (a.skillId === 'himeSplit') a.weight = e.boss && n < maxClones(this) ? a.weight * 1.8 : fieldSplitReady(this, e) ? a.weight * cfg(this).clone.field.splitWeight : 0;
       if (a.skillId === 'himeSwap') a.weight = e.boss && n ? a.weight : 0;
       if (a.skillId === 'himeVacuum') a.weight *= dist <= 1 ? 1.6 : 0;
       if (a.skillId === 'himeUltCenter') a.weight *= e.boss ? 1.6 : 0;

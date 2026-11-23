@@ -2,7 +2,8 @@
 // ステージ 2（甘い香りの草原）の地形（2026-11-21。docs/stage2/design.md 10 章）。generate.js から呼ぶ。
 //   階ごとに、草原・森・川辺のどれか（balance.stages.meadow.terrains の重み）。最後の階は、決まった形のボスの庭園
 //   草原：野原と小道（generate.js の buildMeadow）＋行き止まり。草むらは小さいのが少しだけ
-//   森：細い道が入り組んだ迷路（行き止まりがたくさん）と、小さな空き地
+//   森（2026-11-23）：幅 2〜3 の曲がりくねった獣道で、空き地をつなぐ。ところどころに木が 1 本立っていて（通れるが見えない）、
+//        道が曲がるので、見通しが少し悪い。わき道（すぐ途切れる）と、森の奥への小さなくぼみ（行き止まり）
 //   川辺：野原と小道を、蛇行する川が横切る。橋は 2〜3 本。川は通れないが、向こう岸は見える（DECO.WATER の壁）
 import { TILE, DECO } from './generate.js';
 import { bfsDistances } from './gridMath.js';
@@ -84,61 +85,103 @@ export function addDeadEnds({ w, h, tiles, deco, rnd, ri, n, len }) {
 }
 
 /**
- * 森：細い道が入り組んだ迷路（幅 1。ときどき幅 2）。穴掘り法で作り、行き止まりの一部だけ、つなぎ直す（輪ができる）
- *   空き地（小さな広場）をいくつか置く。返すのは部屋（空き地）の一覧
+ * 森（2026-11-23）：幅 2〜3 の曲がりくねった獣道で、空き地をつなぐ（1 マス幅の迷路ではない）。見通しが少し悪い：
+ *   ・道は、まっすぐ向かわずに揺れながら進む（曲がり角の先が見えない）
+ *   ・幅 3 の道や空き地のふちに、ときどき木が 1 本（壁。まわりは通れるが、向こうが見えない）
+ *   ・つなぐ道は、空き地の近い順の木（全部つながる）＋ 少しの輪。わき道は、すぐ途切れる（幅 2）
+ *   ・行き止まり：森の奥への、小さなくぼみ（幅 1・2〜4 マス。お尻シーフの待ち伏せ・イベント用）
+ *   返すのは、部屋（空き地）と行き止まりの一覧
  */
 export function buildForest({ w, h, tiles, deco, rnd, ri, T }) {
-  const cw = Math.floor((w - 3) / 2);
-  const ch = Math.floor((h - 3) / 2);
-  const at = (cx, cy) => ({ x: 2 + cx * 2, y: 2 + cy * 2 });
-  const seen = new Uint8Array(cw * ch);
-  const carve = (x, y, d = DECO.PATH) => { if (x > 1 && y > 1 && x < w - 2 && y < h - 2) { tiles[y * w + x] = TILE.FLOOR; deco[y * w + x] = d; } };
-  // 1. 迷路（穴掘り）
-  const stack = [[ri(0, cw - 1), ri(0, ch - 1)]];
-  seen[stack[0][1] * cw + stack[0][0]] = 1;
-  carve(at(...stack[0]).x, at(...stack[0]).y);
-  while (stack.length) {
-    const [cx, cy] = stack.at(-1);
-    const next = DIRS4.map(([dx, dy]) => [cx + dx, cy + dy, dx, dy]).filter(([nx, ny]) => nx >= 0 && ny >= 0 && nx < cw && ny < ch && !seen[ny * cw + nx]);
-    if (!next.length) { stack.pop(); continue; }
-    // まっすぐ進みやすく（長い一本道と、曲がりくねりを混ぜる）
-    const [nx, ny, dx, dy] = next[ri(0, next.length - 1)];
-    seen[ny * cw + nx] = 1;
-    const a = at(cx, cy);
-    carve(a.x + dx, a.y + dy);
-    carve(at(nx, ny).x, at(nx, ny).y);
-    stack.push([nx, ny]);
-  }
-  // 2. 行き止まりの一部を、つなぎ直す（輪）。残りは、そのまま行き止まり
-  for (let y = 2; y < h - 2; y += 2) for (let x = 2; x < w - 2; x += 2) {
-    if (tiles[y * w + x] === TILE.WALL) continue;
-    const open = DIRS4.filter(([dx, dy]) => tiles[(y + dy) * w + x + dx] !== TILE.WALL);
-    if (open.length !== 1 || rnd() < (T.keepDeadEnds ?? 0.5)) continue;
-    const walls = DIRS4.filter(([dx, dy]) => tiles[(y + dy) * w + x + dx] === TILE.WALL && x + dx * 2 > 1 && y + dy * 2 > 1 && x + dx * 2 < w - 2 && y + dy * 2 < h - 2 && tiles[(y + dy * 2) * w + x + dx * 2] !== TILE.WALL);
-    if (walls.length) { const [dx, dy] = walls[ri(0, walls.length - 1)]; carve(x + dx, y + dy); }
-  }
-  // 3. ところどころ、幅 2 の道（まったくの一本道ばかりにしない）
-  for (let y = 2; y < h - 3; y++) for (let x = 2; x < w - 3; x++) {
-    if (tiles[y * w + x] === TILE.WALL || rnd() >= (T.wideRate ?? 0.04)) continue;
-    carve(x + 1, y);
-    carve(x, y + 1);
-    carve(x + 1, y + 1);
-  }
-  // 4. 空き地（小さな広場）
+  const lo = 2;
+  const hiX = w - 3;
+  const hiY = h - 3;
+  const carve = (x, y, d = DECO.PATH) => {
+    if (x < lo || y < lo || x > hiX || y > hiY) return;
+    const k = y * w + x;
+    if (tiles[k] === TILE.WALL) deco[k] = d;
+    tiles[k] = TILE.FLOOR;
+  };
+  // 幅 bw の刷毛で塗る（2：右下へ 2×2、3：まわり 3×3）
+  const brush = (x, y, bw) => {
+    const o = bw === 3 ? -1 : 0;
+    for (let dy = 0; dy < bw; dy++) for (let dx = 0; dx < bw; dx++) carve(x + o + dx, y + o + dy);
+  };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  // 1. 空き地（広場）。重ならないように、森じゅうに散らす
   const rooms = [];
-  const C = T.clearings ?? { min: 5, max: 7, rMin: 2, rMax: 3 };
+  const C = T.clearings ?? { min: 6, max: 8, rMin: 2, rMax: 3 };
   const n = ri(C.min, C.max);
-  for (let tries = 0; rooms.length < n && tries < n * 40; tries++) {
+  for (let tries = 0; rooms.length < n && tries < n * 60; tries++) {
     const r = ri(C.rMin, C.rMax);
-    const cx = ri(r + 2, w - r - 3);
-    const cy = ri(r + 2, h - r - 3);
-    if (rooms.some((o) => Math.abs(o.cx - cx) < o.rx + r + 4 && Math.abs(o.cy - cy) < o.ry + r + 4)) continue;
+    const cx = ri(r + 3, w - r - 4);
+    const cy = ri(r + 3, h - r - 4);
+    if (rooms.some((o) => Math.abs(o.cx - cx) < o.rx + r + 5 && Math.abs(o.cy - cy) < o.ry + r + 4)) continue;
     for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) {
       const dx = x - cx;
       const dy = y - cy;
       if (dx * dx + dy * dy <= r * r + r * 0.6) carve(x, y, DECO.NONE);
     }
     rooms.push({ x: cx - r, y: cy - r, w: r * 2 + 1, h: r * 2 + 1, cx, cy, rx: r, ry: r, clearing: true });
+  }
+  // 2. 獣道：a から b へ、揺れながら（まっすぐ向かわない）。幅は道ごとに 2 か 3
+  const W = T.trailWidth ?? [2, 3];
+  const wobble = T.wobble ?? 0.35;
+  const trail = (ax, ay, bx, by, { bw = ri(W[0], W[1]), maxSteps = 400, stopAt = null } = {}) => {
+    let x = ax;
+    let y = ay;
+    let dir = null;
+    for (let i = 0; i < maxSteps; i++) {
+      brush(x, y, bw);
+      if (stopAt && i >= stopAt) return;
+      if (!stopAt && Math.abs(x - bx) <= 1 && Math.abs(y - by) <= 1) return;
+      const toward = Math.abs(bx - x) > Math.abs(by - y) ? [Math.sign(bx - x), 0] : [0, Math.sign(by - y)];
+      // 曲がり：ときどき横へそれる。それた向きは、しばらく続く（ゆるいカーブ）
+      if (!dir || rnd() < 0.3) dir = rnd() < wobble ? (toward[0] ? [0, rnd() < 0.5 ? -1 : 1] : [rnd() < 0.5 ? -1 : 1, 0]) : toward;
+      if (stopAt == null && rnd() < 0.5) dir = toward;   // 向かう先へは、ちゃんと近づく
+      x = clamp(x + dir[0], lo + 1, hiX - 1);
+      y = clamp(y + dir[1], lo + 1, hiY - 1);
+    }
+  };
+  // 空き地を、近い順の木でつなぐ（全部つながる）＋ 輪
+  const inTree = [0];
+  const edges = [];
+  while (inTree.length < rooms.length) {
+    let best = null;
+    for (const i of inTree) for (let j = 0; j < rooms.length; j++) {
+      if (inTree.includes(j)) continue;
+      const d = Math.abs(rooms[i].cx - rooms[j].cx) + Math.abs(rooms[i].cy - rooms[j].cy);
+      if (!best || d < best.d) best = { i, j, d };
+    }
+    inTree.push(best.j);
+    edges.push([best.i, best.j]);
+  }
+  const loops = Math.round(rooms.length * (T.loopRate ?? 0.35));
+  for (let k = 0; k < loops; k++) {
+    const i = ri(0, rooms.length - 1);
+    const near = rooms.map((r, j) => ({ j, d: Math.abs(r.cx - rooms[i].cx) + Math.abs(r.cy - rooms[i].cy) })).filter((o) => o.j !== i).sort((p, q) => p.d - q.d);
+    const pick = near[ri(1, Math.min(2, near.length - 1))] ?? near[0];
+    if (pick && !edges.some(([p, q]) => (p === i && q === pick.j) || (p === pick.j && q === i))) edges.push([i, pick.j]);
+  }
+  for (const [i, j] of edges) trail(rooms[i].cx, rooms[i].cy, rooms[j].cx, rooms[j].cy);
+  // 3. わき道：道のふちから、森へ少し入って途切れる（幅 2）
+  const S = T.spurs ?? { min: 4, max: 7, len: [5, 10] };
+  const floorCells = () => { const out = []; for (let y = lo + 1; y < hiY; y++) for (let x = lo + 1; x < hiX; x++) if (tiles[y * w + x] !== TILE.WALL) out.push({ x, y }); return out; };
+  const ns = ri(S.min, S.max);
+  for (let k = 0, cells = floorCells(); k < ns && cells.length; k++) {
+    const c = cells[ri(0, cells.length - 1)];
+    const [dx, dy] = DIRS4[ri(0, 3)];
+    trail(c.x, c.y, c.x + dx * 30, c.y + dy * 30, { bw: 2, stopAt: ri(S.len[0], S.len[1]) });
+  }
+  // 4. 木を 1 本：まわり 8 マスがみな床（広い道・空き地のふち）なら、ときどき。空き地の真ん中は空けておく
+  //    1 本ずつ、まわりが全部床のところにだけ置くので、道は切れない
+  const treeRate = T.trees ?? 0.06;
+  for (let y = lo + 1; y < hiY; y++) for (let x = lo + 1; x < hiX; x++) {
+    if (tiles[y * w + x] === TILE.WALL || rnd() >= treeRate) continue;
+    if (openAround8(tiles, w, h, x, y) < 8) continue;
+    if (rooms.some((r) => Math.abs(x - r.cx) <= 1 && Math.abs(y - r.cy) <= 1)) continue;
+    tiles[y * w + x] = TILE.WALL;
+    deco[y * w + x] = DECO.NONE;
   }
   // 花畑（空き地の中に、少し）
   const F = T.flowers ?? { min: 1, max: 2 };
@@ -148,13 +191,9 @@ export function buildForest({ w, h, tiles, deco, rnd, ri, T }) {
     for (let y = r.cy - 1; y <= r.cy + 1; y++) for (let x = r.cx - 1; x <= r.cx + 1; x++) if (tiles[y * w + x] !== TILE.WALL && (x !== r.cx || y !== r.cy)) deco[y * w + x] = DECO.FLOWER;
   }
   pruneUnreachable(w, h, tiles, deco, rooms[0].cx, rooms[0].cy);
-  // 5. 迷路の行き止まり（奥のマス）を、部屋（湧く場所）として足す
-  const deadEnds = [];
-  for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
-    if (tiles[y * w + x] === TILE.WALL || openAround8(tiles, w, h, x, y) !== 1) continue;
-    if (rooms.some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)) continue;
-    deadEnds.push({ x, y, w: 1, h: 1, cx: x, cy: y, rx: 0, ry: 0, deadEnd: true, end: { x, y } });
-  }
+  // 5. 行き止まり：森の奥への、小さなくぼみ（幅 1）。奥のマスは、まわり 8 マスで通れるのが 1 つ
+  const DE = T.hollows ?? { min: 8, max: 11, len: [2, 4] };
+  const deadEnds = addDeadEnds({ w, h, tiles, deco, rnd, ri, n: ri(DE.min, DE.max), len: DE.len });
   return { rooms, deadEnds };
 }
 

@@ -66,6 +66,39 @@ export function evCanStart(c, e, key, E) {
 /** 責めの途中か（次の回・絶頂の終わりを待っている） */
 export const evRunning = (e) => e?.gev?.phase === 'run' || e?.gev?.phase === 'runEnd';
 
+/**
+ * いま、イベントの最中の子（誘いの最中・責めの途中。お尻シーフのハメハメも）。いなければ null（2026-11-23）
+ *   その子のイベントのあいだ、ほかの子は割りこまない（技・拘束・こすり合わせ・冒険者をつかまえる・床の予告）。加勢の子だけは別
+ */
+export function eventHostOf(c) {
+  return c.exp?.units?.find((u) => u.kind === 'enemy' && u.hp > 0
+    && (u.gev?.phase === 'beg' || evRunning(u) || u.hthHaming || u.hthEvent?.phase === 'hame' || u.hthEvent?.phase === 'hameEnd')) ?? null;
+}
+
+/** その子は、いまのイベントの外の子か（割りこませない子） */
+export function evOutsider(c, e) {
+  const host = eventHostOf(c);
+  return Boolean(host && e !== host && e.assisting !== host.id);
+}
+
+/**
+ * 主人公の隣で、その子のいまの場所にいちばん近い空きマス（舞台から降りてくる・向かい合う）。無ければ null
+ */
+export function evBesideHero(c, e) {
+  const hero = c.exp.hero;
+  let best = null;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    if (!dx && !dy) continue;
+    const x = hero.tx + dx;
+    const y = hero.ty + dy;
+    const o = c.exp.unitAt(x, y);
+    if (!c.exp.walk(x, y) || (o && o !== e)) continue;
+    const d = Math.max(Math.abs(x - e.tx), Math.abs(y - e.ty)) * 10 + Math.abs(x - e.tx) + Math.abs(y - e.ty);
+    if (!best || d < best.d) best = { x, y, d };
+  }
+  return best;
+}
+
 /** 追いかけてこない（anchor から boredDist マスより遠いまま boredTurns ターン）：やめる。やめたら true */
 export function evBored(c, e, E, anchor, line) {
   const ev = e.gev;

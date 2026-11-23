@@ -333,7 +333,10 @@ export const STAGE2_GIRL_CFG = {
     // 寵愛（ステージ 2 の冒険のあいだ）：分身に果てさせられるたびに +1（max まで）。本体の HP・吸う量 +perFavor
     favor: { max: 5, perFavor: 0.1 },
     // 分身：倒すと本体の HP −killCut（maxCut まで）。本体は分身を maxClones 体まで出す（HP の splitAt で 1 体ずつ）
-    clone: { hpMul: 0.25, killCut: 0.03, maxCut: 0.15, maxClones: 2, splitAt: [0.7, 0.4], spawnWeight: 0.6, vacuumBeatsPer: 2 },
+    clone: { hpMul: 0.25, killCut: 0.03, maxCut: 0.15, maxClones: 2, splitAt: [0.7, 0.4], spawnWeight: 0.6, vacuumBeatsPer: 2,
+      // ふつうの階の分身（2026-11-22）：HP ×hpMul（本体の舞踏会の分身より強い）・吸う量 ×power。
+      //   まわり aloneDist マスにほかの子がいなければ、分身も分身を出す（splitEvery ターンに 1 度・同時に maxTotal 体まで（ウェブ「分身の数」で +1）・その階で perFloor 回まで）
+      field: { hpMul: 0.5, power: 1.4, aloneDist: 6, splitEvery: 4, maxTotal: 3, perFloor: 3, splitWeight: 2.5 } },
     boss: { hpMul: 3 },   // 本体（最後の階）：ふつうの子の HP の何倍か
     // ボス戦「姫の舞踏会」（docs/stage2/design.md 11 章）：3 段階
     //   第一幕（玉座）：summonEvery ターンごとに分身を呼ぶ（max1 体まで）。主人公が descendDist マス以内に来るまで、玉座から動かない。来たら、降りて戦う
