@@ -43,6 +43,7 @@ export const floorMethods = {
     const run = this.save.currentRun;
     run.floorTheme = theme ?? null;
     run.floorMarkRp = 0;
+    this.meadowFloorStart?.(theme);   // ステージ 2 だけの特別な階（お茶会・収穫祭・夕暮れ）
     if (!theme) return;
     const cfg = this.floorCfg();
     const label = floorThemeLabel(theme);
@@ -81,6 +82,7 @@ export const floorMethods = {
     if (!t || this.bound || this.defeated) return;
     const cfg = this.floorCfg();
     const hero = this.exp.hero;
+    this.meadowFloorTurn?.();
     if (t.id === 'darkness') {
       // 濃いほど、匂いが遠くまで届く
       const r = Math.min(cfg.smellMax, cfg.smellBase + this.expDensity() * cfg.smellPerDensity);
@@ -186,12 +188,13 @@ export const floorMethods = {
   flowerStep(x, y) {
     const map = this.exp.map;
     if (!map?.decoAt || map.decoAt(x, y) !== DECO.FLOWER) return;
-    const F = this.B.stages?.[map.stageId]?.flowers;
-    if (!F) return;
+    const F0 = this.B.stages?.[map.stageId]?.flowers;
+    if (!F0) return;
+    const F = { ...F0, ...(this.B.stages[map.stageId].terrains?.[map.terrain]?.flowerStep ?? {}) };   // お花畑：1 歩ずつは弱い
     const hs = this.hs;
     const mp = Math.min(hs.maxMp - hs.mp, Math.round(hs.maxMp * F.mpHeal));
     if (mp > 0) hs.mp += mp;
-    const dg = this.addDensity(F.density);
+    const dg = this.addDensity(F.density * (this.duskFlowerMul?.() ?? 1));   // 夕暮れの野ばら：日が傾くほど、香りが濃い
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const hy = this.head(hero).y;
@@ -309,6 +312,7 @@ export const floorMethods = {
     const t = this.floorTheme();
     const run = this.save.currentRun;
     if (!t) return;
+    this.meadowFloorExit?.();   // 収穫祭の結果
     const cfg = this.floorCfg();
     const p = this.p;
     if (t.id === 'edgeCorridor') {

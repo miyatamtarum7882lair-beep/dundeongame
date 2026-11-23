@@ -7,11 +7,11 @@ import { relatedSpecies } from '../data/enemyGroups.js';
 import { bfsDistances } from './gridMath.js';
 import { floorThemeSpecies, floorThemePairs } from '../data/floorThemes.js';
 import { stageDungeon, stageCfg } from '../data/stages.js';
-import { pickTerrain, addDeadEnds, buildForest, carveRiver, buildBossGarden } from './meadowTerrains.js';
+import { pickTerrain, addDeadEnds, buildForest, carveRiver, buildBossGarden, addHedges } from './meadowTerrains.js';
 
 export const TILE = { WALL: 0, FLOOR: 1, STAIRS: 2 };
 // 地面の飾り（歩けるかどうかは変えない）。草原の小道・草むら・花畑。繁華街の道路・店の床・店の入り口
-export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, DOOR: 6, VEIL: 7, MIRROR: 8, ROOMDOOR: 9, WATER: 10, BRIDGE: 11 };   // WATER：川辺の川・庭園の堀（壁。見通しは通す）／BRIDGE：橋   // VEIL：夢魔の寝室の、移り変わる通路（薄絹の道）／MIRROR：大娼館の鏡張りの壁（技が跳ね返る。2 回の体当たりで割れて曇る）／ROOMDOOR：大娼館の個室の扉（閉じていると向こうが見えない）
+export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, DOOR: 6, VEIL: 7, MIRROR: 8, ROOMDOOR: 9, WATER: 10, BRIDGE: 11, HEDGE: 12, TABLE: 13 };   // TABLE：姫のお茶会の席（壁。見通しは通す）   // HEDGE：お花畑の花の生け垣（壁。見通しは通す）   // WATER：川辺の川・庭園の堀（壁。見通しは通す）／BRIDGE：橋   // VEIL：夢魔の寝室の、移り変わる通路（薄絹の道）／MIRROR：大娼館の鏡張りの壁（技が跳ね返る。2 回の体当たりで割れて曇る）／ROOMDOOR：大娼館の個室の扉（閉じていると向こうが見えない）
 
 
 /**
@@ -307,7 +307,7 @@ function buildMeadow({ w, h, D, SC, tiles, deco, rnd, ri, T = null }) {
   };
   // 地形（T）ごとの数。T.grass が null なら草むらは無い（森・川辺）
   const G = T ? (T.grass ? { ...SC.tallGrass, patches: T.grass, rMin: T.grass.rMin ?? SC.tallGrass?.rMin, rMax: T.grass.rMax ?? SC.tallGrass?.rMax } : null) : SC.tallGrass;
-  const F = T?.flowers ? { ...SC.flowers, patches: T.flowers } : SC.flowers;
+  const F = T?.flowers ? { ...SC.flowers, patches: T.flowers, rMin: T.flowers.rMin ?? SC.flowers?.rMin, rMax: T.flowers.rMax ?? SC.flowers?.rMax } : SC.flowers;
   if (G) blob(DECO.GRASS, ri(G.patches.min, G.patches.max), G.rMin, G.rMax);
   if (F) blob(DECO.FLOWER, ri(F.patches.min, F.patches.max), F.rMin, F.rMax);
   // 野原の真ん中（始まりの場所になりうる）は、何もない地面に
@@ -371,7 +371,8 @@ export function speciesPicker(floor, B, enemySpawnWeights = {}) {
 // theme：特別な階（data/floorThemes.js）。地形・出る子・二人組・特別なマスが変わる
 // stageId：ステージ（data/stages.js）。地形の作り（草原など）・敵の数が変わる
 // variant：大娼館の階（data/brothelFloors.js）。地形の上書きと、扉・鏡・呼び鈴など
-export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = {}, theme = null, stageId = null, variant = null) {
+//   opts.terrain：ステージ 2 で、階段を降りるときに選んだ地形（無ければ、くじ）
+export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = {}, theme = null, stageId = null, variant = null, opts = {}) {
   const SD = stageDungeon(B, stageId);
   const SC = stageCfg(B, stageId);
   const TC0 = theme ? B.floorThemes.themes[theme.id] ?? {} : {};
@@ -394,7 +395,8 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   // ステージ 2 の地形（meadowTerrains.js）：最後の階はボスの庭園。ほかは、草原・森・川辺のくじ
   let terrain = null;
   if (D.layout === 'meadow' && SC.terrains && !variant) {
-    terrain = SC.bossMap && floor >= (D.floorsPerDungeon ?? Infinity) ? 'boss' : pickTerrain(SC.terrains, rnd);
+    const chosen = opts.terrain && SC.terrains[opts.terrain] ? opts.terrain : null;
+    terrain = SC.bossMap && floor >= (D.floorsPerDungeon ?? Infinity) ? 'boss' : chosen ?? pickTerrain(SC.terrains, rnd);
     const TD = terrain === 'boss' ? SC.bossMap.dungeon : SC.terrains[terrain]?.dungeon;
     if (TD) D = { ...D, ...TD };
   }
@@ -433,6 +435,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
       rooms.push(...rv.rooms);
       bridges.push(...rv.bridges);
     } else rooms.push(...base);
+    if (TT?.hedges) addHedges({ w, h, tiles, deco, rnd, ri, rooms: base, T: TT });   // お花畑：花の生け垣
     if (TT?.deadEnds) {
       const de = addDeadEnds({ w, h, tiles, deco, rnd, ri, n: ri(TT.deadEnds.min, TT.deadEnds.max), len: TT.deadEnds.len });
       rooms.push(...de);

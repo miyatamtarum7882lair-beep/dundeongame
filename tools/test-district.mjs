@@ -121,7 +121,10 @@ for (let seed = 1; seed <= 10; seed++) {
   assert.equal(w2.kissDevil, 5);
   assert.equal(w2.thiefChan, 0);
   assert.equal(spawnWeightsFor(p, B, 'dungeon').kissDevil, 1, 'ほかのステージには効かない');
-  assert.equal(spawnWeightsFor(p, B, 'meadow').kissDevil, 0, 'ステージ 2 には、ステージ 1 の子は出ない');
+  { const w = spawnWeightsFor(p, B, 'meadow'); const tot = Object.values(w).reduce((s, x) => s + x, 0);
+    assert.ok(w.kissDevil > 0 && w.kissDevil < w.nekoMaid, 'ステージ 2 にも、ステージ 1 の子が少しだけ');
+    const g = Object.entries(w).filter(([k]) => ['thiefChan', 'kissDevil', 'peachGal'].includes(k) || (B.dungeon.enemySpecies.includes(k) && !['nekoMaid','soleImp','sexyBunny','traineeSuccubus','bustOnee','hipOnee','hipThief','nigiIdol','thighBunny','princess'].includes(k))).reduce((s, [, x]) => s + x, 0);
+    assert.ok(Math.abs(g / tot - B.dungeon.guestShare) < 0.01, 'ほかのエリアの子は、全体の 1 割'); assert.equal(spawnWeightsFor(p, B, 'dungeon').princess, 0, 'ボスは迷いこまない'); }
   assert.ok(spawnWeightsFor(p, B, 'meadow').nekoMaid > 0, 'ステージ 2 の子');
 }
 console.log('district: ok');

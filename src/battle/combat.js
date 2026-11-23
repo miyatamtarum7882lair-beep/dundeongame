@@ -64,6 +64,7 @@ import { girlMethods } from './combatGirls.js';
 import { releaseMethods } from './combatRelease.js';
 import { aftermathMethods } from './combatAftermath.js';
 import { spillMethods } from './combatSpill.js';
+import { meadowFloorMethods } from './combatMeadowFloors.js';
 import { enemySynergyMethods } from './combatSynergy.js';
 import { weaknessMethods } from './combatWeakness.js';
 import { hasBlessing } from '../data/fallBlessings.js';
@@ -464,5 +465,6 @@ mixin(Combat,
   girlMethods,
   releaseMethods,
   aftermathMethods,
-  spillMethods
+  spillMethods,
+  meadowFloorMethods
 );

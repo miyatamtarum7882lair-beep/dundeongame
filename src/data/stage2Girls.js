@@ -149,16 +149,16 @@ export const STAGE2_SKILL_DEFS = {
   tbUltForget: ult('foot', 'footPress'),
   tbUltCenter: ult('foot', 'footPress'),
 
-  // おひめさま（口・胸。ボス）：分身・バキュームキス
+  // おひめさま（口。ボス）：分身・バキュームキス。拘束も口（2026-11-23。前は胸の抱擁）
   himeKiss: { category: 'attack', attr: 'mouth', fx: 'kiss', se: 'kissAir' },
-  himeEmbrace: { category: 'bind', attr: 'bust', fx: 'embrace', se: 'pafuDrain' },
+  himeEmbrace: { category: 'bind', attr: 'mouth', fx: 'kiss', se: 'vacuumKiss' },
   himeSplit: pose('mouth', 'skill_signature'),
   himeSwap: pose('mouth'),
   himeVacuum: big('mouth', 'vacuumKiss'),
   himeAsk: ask('mouth'),
   himeFeast: ult('mouth', 'vacuumKiss'),
   himeSig: sig('mouth', '姫の口づけ'),
-  himeGrace: pose('bust'),
+  himeGrace: pose('mouth'),
   himeUltCenter: ult('mouth', 'vacuumKiss')
 };
 

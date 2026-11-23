@@ -515,6 +515,73 @@ export class DungeonView {
     }
   }
 
+  // お花畑の生け垣：低い、丸く刈った茂みに、ピンクと白の花（向こうが見える高さ）
+  drawMeadowHedge(g, x, y, time) {
+    const T = this.B.tile.size;
+    const px = x * T;
+    const py = y * T;
+    g.fillStyle = (x + y) % 2 === 0 ? MEADOW.grassA : MEADOW.grassB;
+    g.fillRect(px, py, T, T);
+    g.fillStyle = 'rgba(0, 0, 0, 0.18)';
+    g.fillRect(px + 2, py + T * 0.72, T - 4, T * 0.2);
+    const blobs = [[0.28, 0.5, 0.3], [0.72, 0.5, 0.3], [0.5, 0.42, 0.34]];
+    blobs.forEach(([bx, by, r], i) => {
+      g.fillStyle = MEADOW.canopy[i];
+      g.beginPath();
+      g.arc(px + T * bx, py + T * by, T * r, 0, Math.PI * 2);
+      g.fill();
+    });
+    const sway = Math.sin(time * 1.4 + x * 0.9 + y * 0.6) * 1.2;
+    for (let i = 0; i < 6; i++) {
+      const fx = px + 6 + Math.floor(hash(x, y, 70 + i) * (T - 14)) + sway;
+      const fy = py + 6 + Math.floor(hash(x, y, 80 + i) * (T * 0.5));
+      g.fillStyle = MEADOW.flowers[Math.floor(hash(x, y, 90 + i) * MEADOW.flowers.length)];
+      g.beginPath();
+      g.arc(fx, fy, 3, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#ffe36b';
+      g.fillRect(fx - 0.5, fy - 0.5, 1.5, 1.5);
+    }
+  }
+
+  // 姫のお茶会の席：白いレースのクロスの丸テーブルに、ティーポットとカップ
+  drawTeaTable(g, x, y, time) {
+    const T = this.B.tile.size;
+    const px = x * T;
+    const py = y * T;
+    const cx = px + T / 2;
+    const cy = py + T * 0.55;
+    g.fillStyle = (x + y) % 2 === 0 ? MEADOW.grassA : MEADOW.grassB;
+    g.fillRect(px, py, T, T);
+    g.fillStyle = 'rgba(0, 0, 0, 0.2)';
+    g.beginPath(); g.ellipse(cx, py + T * 0.88, T * 0.42, T * 0.1, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#e8c9d8';
+    g.fillRect(cx - 3, cy, 6, T * 0.32);
+    g.fillStyle = '#fff4fa';
+    g.beginPath(); g.ellipse(cx, cy, T * 0.46, T * 0.24, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#ffb3d9';
+    g.lineWidth = 2;
+    g.beginPath(); g.ellipse(cx, cy + 2, T * 0.46, T * 0.24, 0, 0, Math.PI); g.stroke();
+    // ティーポット
+    g.fillStyle = '#ff9dcc';
+    g.beginPath(); g.arc(cx - 4, cy - 8, 7, 0, Math.PI * 2); g.fill();
+    g.fillRect(cx + 2, cy - 11, 7, 3);
+    g.fillStyle = '#ffd36b';
+    g.fillRect(cx - 5, cy - 17, 3, 3);
+    // カップ
+    for (const [ox, oy] of [[-T * 0.28, 2], [T * 0.28, 0], [T * 0.08, 6]]) {
+      g.fillStyle = '#ffffff';
+      g.fillRect(cx + ox - 4, cy + oy - 4, 8, 6);
+      g.fillStyle = '#ff6fa8';
+      g.fillRect(cx + ox - 4, cy + oy - 4, 8, 2);
+    }
+    // 湯気
+    g.globalAlpha = 0.35 + 0.2 * Math.sin(time * 2 + x);
+    g.fillStyle = '#ffffff';
+    g.fillRect(cx - 4 + Math.sin(time * 1.5) * 2, cy - 26, 2, 6);
+    g.globalAlpha = 1;
+  }
+
   // 橋：木の板
   drawMeadowBridge(g, x, y) {
     const T = this.B.tile.size;
@@ -680,6 +747,8 @@ export class DungeonView {
         else if (dream) this.drawDreamWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time);
         else if (city) this.drawCityWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time);
         else if (meadow && map.deco[i] === DECO.WATER) this.drawMeadowWater(g, x, y, time);   // 川辺の川・庭園の堀
+        else if (meadow && map.deco[i] === DECO.HEDGE) this.drawMeadowHedge(g, x, y, time);   // お花畑の生け垣
+        else if (map.deco[i] === DECO.TABLE) this.drawTeaTable(g, x, y, time);   // 姫のお茶会の席
         else if (meadow) this.drawMeadowWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL);
         else this.drawWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL);
         if (!map.visible[i]) this.dim(g, x, y, dimKind);
@@ -945,6 +1014,7 @@ function drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time) {
  */
 function drawGirlGlow(g, unit, x, y, run, time, B) {
   if (unit.heroPower) drawHeroPower(g, unit.heroPower, x, y, time, B, unit.id);
+  if (unit.harvestCrown) drawHarvestCrown(g, x, y, time, B, unit.id);   // 収穫祭の女王
   if (unit.stanceMark) drawStanceMark(g, unit.stanceMark, x, y, time, B);
   else if (unit.windupMark && unit.pendingSkill?.skillId === unit.windupMark.skillId) drawStanceMark(g, unit.windupMark, x, y, time, B);   // 強い技の予告
   if (unit.unique) {
@@ -989,6 +1059,34 @@ function drawGirlGlow(g, unit, x, y, run, time, B) {
  * 勇者の力の印（2026-11-23。combatAftermath）：主人公から移った力が、その子に宿っている。足元の金の輪と、まわりを回る金の火の粉
  *   p = { left：残りのターン, k：強さ }
  */
+/** 収穫祭の女王：頭の上の金の王冠（ゆれる・きらめく） */
+function drawHarvestCrown(g, x, y, time, B, seed = 0) {
+  const T = B.tile.size;
+  const cx = x;
+  const cy = y - T * 1.45 + Math.sin(time * 2.2 + seed) * 2;
+  g.save();
+  g.shadowColor = '#ffd36b';
+  g.shadowBlur = 8;
+  g.fillStyle = '#ffd36b';
+  g.beginPath();
+  g.moveTo(cx - 10, cy + 6);
+  g.lineTo(cx - 10, cy - 3);
+  g.lineTo(cx - 5, cy + 1);
+  g.lineTo(cx, cy - 7);
+  g.lineTo(cx + 5, cy + 1);
+  g.lineTo(cx + 10, cy - 3);
+  g.lineTo(cx + 10, cy + 6);
+  g.closePath();
+  g.fill();
+  g.shadowBlur = 0;
+  g.fillStyle = '#ff6fa8';
+  g.beginPath(); g.arc(cx, cy + 2, 2, 0, Math.PI * 2); g.fill();
+  g.globalAlpha = 0.5 + 0.5 * Math.sin(time * 5 + seed);
+  g.fillStyle = '#ffffff';
+  g.fillRect(cx + 6, cy - 6, 2, 2);
+  g.restore();
+}
+
 function drawHeroPower(g, p, x, y, time, B, seed = 0) {
   const T = B.tile.size;
   const fade = Math.min(1, p.left / 2);

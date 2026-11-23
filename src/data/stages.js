@@ -97,6 +97,17 @@ export function stageRoster(stageId) {
   return new Set(Object.values(ENEMIES_BY_ID).filter((e) => (e.stage ?? 1) <= no).map((e) => e.id));
 }
 
+/**
+ * ほかのエリアから迷いこむ子（2026-11-23）：自分のステージの子がいるステージ（1・2）にだけ。ボスは来ない。
+ *   ほかのステージの子で、ステージの番号が違う子
+ */
+export function stageGuests(stageId) {
+  const no = STAGES_BY_ID[stageId]?.no ?? 1;
+  const all = Object.values(ENEMIES_BY_ID);
+  if (!all.some((e) => (e.stage ?? 1) === no)) return new Set();
+  return new Set(all.filter((e) => (e.stage ?? 1) !== no && !e.boss && !e.npcOnly && !e.cloneSpawn && (e.stage ?? 1) <= 2).map((e) => e.id));
+}
+
 export function spawnWeightsFor(persistent, B, stageId) {
   const d = persistent?.debugSettings ?? {};
   const roster = stageRoster(stageId);
@@ -123,6 +134,14 @@ export function spawnWeightsFor(persistent, B, stageId) {
     if (ENEMIES_BY_ID[sp]?.unique) w *= B.unique?.spawnMul ?? 1;   // ユニーク：ほかの子より少し出にくい
     if (ENEMIES_BY_ID[sp]?.cloneSpawn) w *= B.girls?.[sp]?.clone?.spawnWeight ?? 1;   // ボスの分身（おひめさま）
     out[sp] = w;
+  }
+  // ほかのエリアの子：全体の guestShare（1 割）ぐらいが、迷いこんでくる（ステージの子の重みの合計から、割り戻す）
+  const share = B.dungeon.guestShare ?? 0;
+  const guests = [...stageGuests(stageId)].filter((sp) => B.dungeon.enemySpecies.includes(sp) && (st[sp] ?? base[sp] ?? 1) > 0);
+  if (share > 0 && share < 1 && guests.length) {
+    const own = Object.values(out).reduce((s, w) => s + w, 0);
+    const each = (own * share) / (1 - share) / guests.length;
+    for (const sp of guests) out[sp] = st[sp] != null ? st[sp] : each;
   }
   return out;
 }

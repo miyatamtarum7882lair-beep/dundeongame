@@ -28,6 +28,7 @@ import { fallRpMul, hasBlessing } from '../data/fallBlessings.js';
 import { pickFloorTheme, FLOOR_THEMES } from '../data/floorThemes.js';
 import { stageDungeon, stageCfg, spawnWeightsFor, stageRoster } from '../data/stages.js';
 import { pickDetours } from '../data/detours.js';
+import { pickTerrainChoices } from './meadowTerrains.js';
 import { voluntaryLose } from '../battle/enemyTraits.js';
 import { decayCorruption, corruptionState, CORRUPTION } from '../data/corruption.js';
 import { ADVENTURERS, pickAdventurer, advRank } from '../data/adventurers.js';
@@ -107,9 +108,11 @@ export class Exploration extends Emitter {
     const arena = this.arena;
     this.floorWasArena = Boolean(arena);   // 次に階を移るとき、見逃しを数えない
     // 特別な階（data/floorThemes.js）：ときどき。デバッグで決め打ちもできる
-    let theme = arena ? null : pickFloorTheme(floor, B, Math.random, save.persistent.debugSettings?.floorTheme ?? null);
+    let theme = arena ? null : pickFloorTheme(floor, B, Math.random, save.persistent.debugSettings?.floorTheme ?? null, run.stageId ?? null);
     // 草原・繁華街では、地形を変える特別な階（大広間・回廊）にはならない
     if (theme && FLOOR_THEMES[theme.id]?.layout && stageDungeon(B, run.stageId).layout) theme = null;
+    // ステージ 2 の最後の階（姫の庭園）は、決まった形のボスの階：特別な階にはしない（お茶会の席の子などが出てしまう）
+    if (theme && stageCfg(B, run.stageId)?.bossMap && floor >= (stageDungeon(B, run.stageId).floorsPerDungeon ?? Infinity)) theme = null;
     // 大娼館：7 階建て。1 階はロビー、2〜7 階は 10 種類から重ならないように（data/brothelFloors.js）
     const brothelOn = !arena && stageDungeon(B, run.stageId).layout === 'brothel';
     if (brothelOn && (floor <= 1 || !run.brothelOrder)) run.brothelOrder = rollBrothelOrder(Math.random, (stageDungeon(B, run.stageId).floorsPerDungeon ?? 7) - 1);
@@ -122,11 +125,14 @@ export class Exploration extends Emitter {
     if (variant?.equipMul) this.floorBoost = { ...this.floorBoost, equip: true };
     let weights = spawnWeightsFor(save.persistent, B, run.stageId);
     if (variant?.favor) weights = Object.fromEntries(Object.entries(weights).map(([k, v]) => [k, variant.favor.includes(k) ? v * 3 : v]));
+    const themeFavor = theme ? B.floorThemes.themes[theme.id]?.favor : null;   // 特別な階の、よく出る子（姫のお茶会：分身・メイド）
+    if (themeFavor) weights = Object.fromEntries(Object.entries(weights).map(([k, v]) => [k, v * (themeFavor[k] ?? 1)]));
     this.night = null;
     this.dream = null;
     const gen = arena
       ? generateArena(arena.enemies.length)
-      : generateFloor(run.seed, floor, B, weights, run.speciesUsed ?? {}, theme, run.stageId ?? null, variant);
+      : generateFloor(run.seed, floor, B, weights, run.speciesUsed ?? {}, theme, run.stageId ?? null, variant, { terrain: run.nextTerrain ?? null });
+    run.nextTerrain = null;   // 階段で選んだ地形（ステージ 2）は、この階だけ
     this.map = new FloorMap(gen);
     this.walk = (x, y) => this.map.isWalkable(x, y);
     this.units = [];
@@ -307,12 +313,24 @@ export class Exploration extends Emitter {
     return pickDetours(n);
   }
 
-  /** 寄り道を選んだ：その場で効くものを済ませて、次の階へ */
-  resolveDetour(id) {
+  /**
+   * 次の階の地形の候補（2026-11-23。ステージ 2）：4 つの地形から、くじで 2 つ。どちらかを選んで降りる。
+   *   最後の階（ボスの庭園）・地形の無いステージは、選ばない（空の配列）
+   */
+  terrainOptions(nextFloor) {
+    const SC = stageCfg(this.B, this.save.currentRun.stageId);
+    if (!SC?.terrains || this.dcfg.layout !== 'meadow') return [];
+    if (SC.bossMap && nextFloor >= (this.dcfg.floorsPerDungeon ?? Infinity)) return [];
+    return pickTerrainChoices(SC.terrains, SC.terrainChoices ?? 2);
+  }
+
+  /** 寄り道を選んだ：その場で効くものを済ませて、次の階へ（terrain：選んだ地形。候補の中のものだけ） */
+  resolveDetour(id, terrain = null) {
     const pend = this.pendingDetour;
     if (!pend) return;
     this.pendingDetour = null;
     const run = this.save.currentRun;
+    run.nextTerrain = pend.terrains?.length ? (pend.terrains.includes(terrain) ? terrain : pend.terrains[0]) : null;
     const D = this.B.detour;
     if (!pend.options.includes(id)) id = null;
     run.detour = id;
@@ -2676,8 +2694,8 @@ export class Exploration extends Emitter {
     if (run.floor >= this.dcfg.floorsPerDungeon) this.clearDungeon();
     else if (this.handlers.get('detour')?.size) {
       // 寄り道を選んでから、次の階へ（選ぶ画面が無いとき＝シミュレーターなどは、そのまま降りる）
-      this.pendingDetour = { floor: run.floor + 1, options: this.detourOptions() };
-      this.emit('detour', { options: this.pendingDetour.options, floor: run.floor + 1 });
+      this.pendingDetour = { floor: run.floor + 1, options: this.detourOptions(), terrains: this.terrainOptions(run.floor + 1) };
+      this.emit('detour', { options: this.pendingDetour.options, floor: run.floor + 1, terrains: this.pendingDetour.terrains });
     } else this.startFloor(run.floor + 1);
   }
 

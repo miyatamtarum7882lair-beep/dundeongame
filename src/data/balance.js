@@ -515,7 +515,7 @@ export const B = deepFreeze({
   floorThemes: {
     enabled: true,
     chanceByFloor: [0.25, 0.45, 0.5],
-    weights: { maidManor: 1, bunnyCasino: 1, comboTrial: 1, edgeCorridor: 1, darkness: 1, attrFloor: 1, bigHall: 1, lureFloor: 1, backCorridor: 1, dojo: 1 },
+    weights: { maidManor: 1, bunnyCasino: 1, comboTrial: 1, edgeCorridor: 1, darkness: 1, attrFloor: 1, bigHall: 1, lureFloor: 1, backCorridor: 1, dojo: 1, teaParty: 1.5, harvestFest: 1.5, duskRoses: 1.5 },
     themes: {
       maidManor: { comboMul: 2.5, chiefLevel: 6, chiefHpMul: 1.8, dungeon: { enemiesPerFloor: { min: 5, max: 7, perFloor: 1 }, packSize: { min: 2, max: 3 } } },
       bunnyCasino: {
@@ -532,7 +532,19 @@ export const B = deepFreeze({
         layout: 'corridor', backMul: 2, backPowerMul: 1.2, followChance: 0.25,   // followChance：後ろからついてくる子の割合
         dungeon: { rooms: { min: 9, max: 12, attempts: 160, minSize: 3, maxSize: 5 }, halls: { min: 0, max: 0, minW: 13, maxW: 17, minH: 9, maxH: 12 }, corridorWidth: { min: 1, max: 2 }, extraCorridorRate: 0.2 }
       },
-      dojo: { seniorLevel: 6, teachEveryTurns: 3, teachLevel: 1, teachRange: 2, dungeon: { packSize: { min: 2, max: 2 } } }
+      dojo: { seniorLevel: 6, teachEveryTurns: 3, teachLevel: 1, teachRange: 2, dungeon: { packSize: { min: 2, max: 2 } } },
+      // ---- ステージ 2 だけ（battle/combatMeadowFloors.js）----
+      // 姫のお茶会：favor：出やすさの倍率／階段から stairsDist マスに席。seats 人（1 人目は主：姫の分身。Lv +hostLevel・硬さ hostHpMul）。
+      //   席の子は、主人公が席から wakeR マス以内に来るまで座っている。席から teaR マス以内にいると、毎ターン、席のそば（3 マス）の子みんなに
+      //   レベル × teaLevelRate 段ぶんずつ吸われる（お茶うけ）。teaPoints：吸った子のウェブに入る点
+      teaParty: { favor: { princess: 4, nekoMaid: 2 }, stairsDist: [3, 7], seats: 3, hostLevel: 6, hostHpMul: 1.6, wakeR: 2, teaR: 2, teaLevelRate: 0.004,
+        teaPoints: { charm: 0.2, tease: 0.2 } },
+      // 収穫祭：いちばん搾った子が女王（吸う量 ×crownMul）。bellEvery ターンごとに鐘（bellR マス以内の子が集まる）。
+      //   階を出るとき、女王のウェブに winPoints。女王は次の階まで追ってくる
+      harvestFest: { crownMul: 1.25, bellEvery: 12, bellR: 14, taunt: 0.6, winPoints: { charm: 3, cruel: 3, tease: 3 } },
+      // 夕暮れの野ばら：turns ターンで日が沈む（視界がふだん → minFov）。匂い：smellBase + 濃さ × smellPerDensity マス（最大 smellMax。日が沈むほど遠く）。
+      //   花を踏んだときの濃さ ×(1 + roseMul × 日の傾き)
+      duskRoses: { turns: 60, minFov: 3, smellBase: 2, smellPerDensity: 0.01, smellMax: 12, roseMul: 2 }
     }
   },
   // 組み合わせ技（battle/combatCombo.js・data/comboSkills.js）：ユナイト攻撃の代わり。必殺技と同じくらいの演出と効果
@@ -1792,18 +1804,27 @@ export const B = deepFreeze({
       flowers: { patches: { min: 3, max: 5 }, rMin: 1, rMax: 3, mpHeal: 0.03, density: 10, lureRange: 7, lureChance: 0.35 },
       // 地形（2026-11-21。dungeon/meadowTerrains.js・docs/stage2/design.md 10 章）：階ごとに、重み weight のくじで選ぶ
       //   grass：草むらの数（null なら無し）／flowers：花畑の数／deadEnds：行き止まりの数と長さ／dungeon：その地形だけの地形・視界の上書き
+      terrainChoices: 2,   // 階段を降りるとき、地形の候補をいくつ見せるか（4 つから、くじで。どちらかを選ぶ）
       terrains: {
-        meadow: { weight: 1, label: '草原', desc: '見通しのいい野原と小道。ところどころに行き止まり',
+        //   icon / color：階段を降りるときの、地形を選ぶ札
+        meadow: { weight: 1, label: '草原', icon: '☘', color: '#8fd06a', desc: '見通しのいい野原と小道。ところどころに行き止まり',
           grass: { min: 1, max: 2, rMin: 1, rMax: 2 }, flowers: { min: 3, max: 5 }, deadEnds: { min: 4, max: 6, len: [3, 6] } },
         // 森（2026-11-23）：幅 2〜3（trailWidth）の曲がりくねった獣道（wobble：それやすさ）で空き地をつなぐ（loopRate：輪の多さ）。
         //   木（trees：広い所に 1 本ずつ立つ割合。通れないが、まわりは歩ける）・わき道（spurs）・森の奥への小さなくぼみ（hollows：行き止まり）
-        forest: { weight: 1, label: '森', desc: '曲がりくねった獣道。木立で見通しが悪く、わき道や小さなくぼみが多い',
+        forest: { weight: 1, label: '森', icon: '♣', color: '#5fa646', desc: '曲がりくねった獣道。木立で見通しが悪く、わき道や小さなくぼみが多い',
           grass: null, flowers: { min: 1, max: 2 }, clearings: { min: 9, max: 12, rMin: 2, rMax: 3 },
           trailWidth: [2, 3], wobble: 0.35, loopRate: 0.35, trees: 0.06, spurs: { min: 4, max: 7, len: [5, 10] }, hollows: { min: 8, max: 11, len: [2, 4] },
           pressureMul: 1.5,   // 長居のターン（警告・援軍・大物）と、階段が見えるまでのターンの倍率（道が入り組んで、時間がかかるので緩く）
           dungeon: { fovRadius: 6, aggroRange: 8, width: 61, height: 43, enemiesPerFloor: { min: 4, max: 6, perFloor: 0.5 }, packSize: { min: 1, max: 2 } } },
-        riverside: { weight: 1, label: '川辺', desc: '野原を川が横切る。橋は数本だけ。川の向こうは見える',
-          grass: null, flowers: { min: 2, max: 3 }, river: { width: [3, 4], bridges: [2, 3], wander: 0.35 } }
+        riverside: { weight: 1, label: '川辺', icon: '≈', color: '#9fd6ff', desc: '野原を川が横切る。橋は数本だけ。川の向こうは見える',
+          grass: null, flowers: { min: 2, max: 3 }, river: { width: [3, 4], bridges: [2, 3], wander: 0.35 } },
+        // お花畑（2026-11-23）：広い野原が一面の花（flowers）。花の生け垣（hedges：野原ごとに perRoom 本、長さ len。壁だが見通しは通す）。
+        //   flowerStep：この地形の花を踏んだとき（どこも花なので、1 歩ずつは弱く。そのかわり、歩くほど濃くなる）
+        flowerField: { weight: 1, label: 'お花畑', icon: '✿', color: '#ffb3d9',
+          desc: '一面の花畑。花の生け垣で道は曲がるが、見通しはいい。どこを歩いても甘い香りで、少しずつ濃くなる',
+          grass: null, flowers: { min: 32, max: 38, rMin: 2, rMax: 4 }, hedges: { perRoom: [1, 2], len: [3, 6] },
+          flowerStep: { mpHeal: 0.008, density: 3, lureChance: 0.08 },
+          dungeon: { clearings: { min: 6, max: 8, rMin: 6, rMax: 9, attempts: 260, margin: 3 }, treeScatter: 0, aggroRange: 13 } }
       },
       // 最後の階：決まった形のボスの庭園（meadowTerrains.js の BOSS_GARDEN）。ふつうの子・援軍・冒険者・行商・罠は出ない
       bossMap: { label: '姫の庭園', desc: 'おひめさまの玉座へ続く、花の庭園',
@@ -1922,6 +1943,7 @@ export const B = deepFreeze({
     fovRadius: 7,
     roomLit: true,
     enemySpecies: ENEMIES.filter((enemy) => !enemy.npcOnly).map((enemy) => enemy.id),   // 堕ちた冒険者（npcOnly）は、ふだんは出ない
+    guestShare: 0.1,                  // ほかのエリア（ステージ 1・2）の子が、まざって出る割合（data/stages.js の stageGuests。ボスは来ない）
     defaultSpawnWeight: 1,            // 出現率の標準（デバッグ設定の「敵ごとの出現頻度」で上書き）。階・格・群れ・前に出た種族などは見ない
     // 個体ごとの重み。デバッグ画面で指定した敵は、その値で上書きできる。
     enemiesPerFloor: { min: 3, max: 4, perFloor: 0.5 },   // 階が深いほど perFloor ずつ増える

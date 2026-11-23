@@ -64,7 +64,9 @@ export class FloorMap {
   isOpaque(x, y) {
     // 大娼館の個室の扉：閉じていると、向こうが見えない
     // 川・堀（DECO.WATER）は通れないが、向こうは見える
-    return (this.tileAt(x, y) === TILE.WALL && this.decoAt(x, y) !== DECO.WATER) || this.decoAt(x, y) === DECO.ROOMDOOR;
+    //   お花畑の生け垣（DECO.HEDGE）も、低いので向こうが見える
+    const d = this.decoAt(x, y);
+    return (this.tileAt(x, y) === TILE.WALL && d !== DECO.WATER && d !== DECO.HEDGE && d !== DECO.TABLE) || d === DECO.ROOMDOOR;
   }
 
   decoAt(x, y) {
@@ -84,7 +86,8 @@ export class FloorMap {
     const D = this.dcfg ?? B.dungeon;
     const dark = this.theme?.id === 'darkness';
     // 目隠し（エリートの目隠しの手）：まわりだけ
-    computeFov(this, hx, hy, this.blindR ?? (dark ? B.floorThemes.themes.darkness.fovRadius : D.fovRadius), this.visible);
+    // 夕暮れの野ばら（duskR）：日が傾くほど、狭い
+    computeFov(this, hx, hy, this.blindR ?? (dark ? B.floorThemes.themes.darkness.fovRadius : this.duskR ?? D.fovRadius), this.visible);
     if (D.roomLit && !dark && this.blindR == null) {
       const room = this.roomAt(hx, hy);
       if (room) {

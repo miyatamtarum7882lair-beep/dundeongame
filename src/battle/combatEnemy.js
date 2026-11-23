@@ -49,6 +49,8 @@ export const enemyMethods = {
       e.setDir?.(this.exp.hero.tx - e.tx, this.exp.hero.ty - e.ty);
       return null;
     }
+    // 姫のお茶会：席についている子は、主人公が来るまで座って待っている
+    if (this.teaSeated?.(e)) return null;
     // 分身：隣にいれば、本体の拘束の技で抱きついてくる（ほかの子の拘束にも加わる）。離れていれば寄ってくる
     if (e.decoyOf != null && !e.sealTurns) {
       const bindId = ENEMIES_BY_ID[e.speciesId]?.bindSkills?.[0] ?? DECOY_BIND_OF[this.attrOf(e.speciesId)] ?? DECOY_BIND_OF.mouth;   // 強敵（拘束の技が無い）の分身は「分身の抱擁」

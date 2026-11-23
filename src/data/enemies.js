@@ -81,7 +81,7 @@ ENEMIES.push(
   { id: 'thighBunny', name: 'むちももバニー', attr: 'foot', stage: 2,
     normalSkill: 'tbTouch', bindSkills: ['tbPillow'], skills: ['tbSqueeze', 'tbShow', 'tbCarve', 'tbAsk', 'tbSig'],
     advancedSkill: null, choiceSkill: 'tbAsk' },
-  { id: 'princess', name: 'おひめさま', attr: 'mouth', sourceAttrs: ['mouth', 'bust'], stage: 2, boss: true, cloneSpawn: true,
+  { id: 'princess', name: 'おひめさま', attr: 'mouth', sourceAttrs: ['mouth'], stage: 2, boss: true, cloneSpawn: true,   // 2026-11-23：口がチャームポイント（拘束も口）
     normalSkill: 'himeKiss', bindSkills: ['himeEmbrace'], skills: ['himeSplit', 'himeSwap', 'himeVacuum', 'himeAsk', 'himeFeast', 'himeSig'],
     advancedSkill: null, choiceSkill: 'himeAsk' }
 );

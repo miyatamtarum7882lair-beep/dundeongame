@@ -5,6 +5,8 @@
 //   森（2026-11-23）：幅 2〜3 の曲がりくねった獣道で、空き地をつなぐ。ところどころに木が 1 本立っていて（通れるが見えない）、
 //        道が曲がるので、見通しが少し悪い。わき道（すぐ途切れる）と、森の奥への小さなくぼみ（行き止まり）
 //   川辺：野原と小道を、蛇行する川が横切る。橋は 2〜3 本。川は通れないが、向こう岸は見える（DECO.WATER の壁）
+//   お花畑（2026-11-23）：広い野原が一面の花。花の生け垣（DECO.HEDGE の壁）が野原の中に何本も立っていて、
+//        歩く道は曲がるが、生け垣は低いので遠くまで見える（見られている）。どこを歩いても甘い香り（1 歩ずつは弱い）
 import { TILE, DECO } from './generate.js';
 import { bfsDistances } from './gridMath.js';
 
@@ -20,6 +22,68 @@ export function openAround8(tiles, w, h, x, y) {
     if (nx >= 0 && ny >= 0 && nx < w && ny < h && tiles[ny * w + nx] !== TILE.WALL) n += 1;
   }
   return n;
+}
+
+/**
+ * 階段を降りるときに見せる地形の候補（2026-11-23）：重みのくじで、重ならないように n 個
+ */
+export function pickTerrainChoices(terrains, n = 2, rnd = Math.random) {
+  const pool = { ...(terrains ?? {}) };
+  const out = [];
+  while (out.length < n) {
+    const id = pickTerrain(pool, rnd);
+    if (!id) break;
+    out.push(id);
+    delete pool[id];
+  }
+  return out;
+}
+
+/**
+ * お花畑の、花の生け垣（2026-11-23）：野原の中に、まっすぐな生け垣を何本か（T.hedges）。
+ *   道（DECO.PATH）・野原の真ん中のまわりには立てない。立てて床がつながらなくなるなら、立てない
+ */
+export function addHedges({ w, h, tiles, deco, rnd, ri, rooms, T }) {
+  const H = T.hedges;
+  const walk = (x, y) => x >= 0 && y >= 0 && x < w && y < h && tiles[y * w + x] !== TILE.WALL;
+  const start = rooms[0];
+  if (!start) return 0;
+  let total = 0;
+  for (let k = 0; k < tiles.length; k++) if (tiles[k] !== TILE.WALL) total += 1;
+  let made = 0;
+  for (const r of rooms) {
+    const want = ri(H.perRoom[0], H.perRoom[1]) + (r.rx >= 7 ? 1 : 0);
+    for (let tries = 0, n = 0; n < want && tries < want * 12; tries++) {
+      const horiz = rnd() < 0.5;
+      const len = ri(H.len[0], H.len[1]);
+      const x0 = r.cx + ri(-r.rx + 1, r.rx - 1) - (horiz ? Math.floor(len / 2) : 0);
+      const y0 = r.cy + ri(-r.ry + 1, r.ry - 1) - (horiz ? 0 : Math.floor(len / 2));
+      const cells = [];
+      let ok = true;
+      for (let i = 0; i < len && ok; i++) {
+        const x = horiz ? x0 + i : x0;
+        const y = horiz ? y0 : y0 + i;
+        const k = y * w + x;
+        if (x < 3 || y < 3 || x > w - 4 || y > h - 4 || tiles[k] === TILE.WALL || deco[k] === DECO.PATH) ok = false;
+        else if (rooms.some((o) => Math.abs(x - o.cx) <= 1 && Math.abs(y - o.cy) <= 1)) ok = false;
+        else cells.push(k);
+      }
+      if (!ok || cells.length < H.len[0]) continue;
+      const before = cells.map((k) => [tiles[k], deco[k]]);
+      for (const k of cells) { tiles[k] = TILE.WALL; deco[k] = DECO.HEDGE; }
+      const dist = bfsDistances(w, h, walk, start.cx, start.cy);
+      let reach = 0;
+      for (let k = 0; k < tiles.length; k++) if (tiles[k] !== TILE.WALL && dist[k] >= 0) reach += 1;
+      if (reach !== total - cells.length) {   // 分断した：やめる
+        cells.forEach((k, i) => { tiles[k] = before[i][0]; deco[k] = before[i][1]; });
+        continue;
+      }
+      total -= cells.length;
+      n += 1;
+      made += 1;
+    }
+  }
+  return made;
 }
 
 /** 階の地形を選ぶ（くじ。重みは terrains[id].weight） */

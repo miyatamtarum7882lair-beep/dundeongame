@@ -107,7 +107,7 @@ export const girlMethods = {
   girlUnitMul(u) {
     const T = this.B.tactics?.dancerCheer;
     const cheer = u && (u.cheerUntil ?? -1) >= (this.exp?.turnCount ?? 0) ? (T?.mul ?? 1) : 1;
-    return cheer * (u?.girlBoost ?? 1);   // girlBoost：その子だけの強さ（ねこみみメイドの盗品をもらった・おひめさまの寵愛 など）
+    return cheer * (u?.girlBoost ?? 1) * (this.harvestUnitMul?.(u) ?? 1);   // 収穫祭の女王   // girlBoost：その子だけの強さ（ねこみみメイドの盗品をもらった・おひめさまの寵愛 など）
   },
 
   girlDrainMul(e, skillId, flags) {

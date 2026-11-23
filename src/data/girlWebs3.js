@@ -272,7 +272,7 @@ export const HIME_TREE = {
   favorite: ['cloned', 'crowd'],
   charm: [
     { name: 'つややかな唇', desc: '姫の口づけが当たると、ときどき見とれてしまう', effects: [flag('hime.gloss')] },
-    { name: '気品ある胸元', desc: '姫の抱擁のあいだ、2 秒ごとに、まわりの分身が 1 歩ずつ近づいてくる', effects: [flag('hime.bosom'), mul('drain', 1.1)] },
+    { name: '気品ある唇', desc: '離さない口づけのあいだ、2 秒ごとに、まわりの分身が 1 歩ずつ近づいてくる', effects: [flag('hime.bosom'), mul('drain', 1.1)] },
     { name: '姫のご寵愛', desc: '技「姫のご寵愛」を覚える（見とれ）', effects: [skill('himeGrace')] },
     { name: 'くちびるの主', desc: 'バキュームキス ×1.3', effects: [flag('hime.vacuumUp'), mul('climaxDrain', 1.2)] },
     { name: '姫の大饗宴', desc: '必殺技「姫の大饗宴」を、分身 1 体から使う', effects: [flag('hime.feast'), mul('climaxDrain', 1.3)] }

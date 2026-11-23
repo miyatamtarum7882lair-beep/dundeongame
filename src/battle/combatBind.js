@@ -542,6 +542,7 @@ export const bindMethods = {
       if (final > target && target > 0) absorbedExp *= final / target;   // 多く失っていれば、敵もそこまで得る
       show = final;
     }
+    if (!shared && !npc) this.harvestTrack?.(enemy, show ?? absorbedExp * this.stackedFallMul());   // 収穫祭：搾った量くらべ
     enemy.exp += absorbedExp;
     this.emit('enemyExperience', { enemy, amount: absorbedExp, shown: show ?? absorbedExp * this.stackedFallMul(), big: Boolean(this.drainBig) });
     // 一気に何レベルも上がっても、演出とログは1回にまとめる

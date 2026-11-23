@@ -54,15 +54,15 @@ for (const id of STAGE2) {
   for (const z of ['charm', 'cruel', 'tease']) for (const n of SKILL_TREES[id][z]) for (const eff of n.effects) if (eff.kind === 'skill') assert.ok(SKILL_DEFS[eff.id] && SKILL_STAGES[eff.id], `${eff.id}：ウェブで覚える技`);
 }
 
-// ---- ステージごとの出現：ステージ 2 にはステージ 2 の子だけ。ステージ 1 には出ない ----
+// ---- ステージごとの出現：ほとんどはそのステージの子。ほかのエリアの子は少しだけ（2026-11-23。guestShare）。ボスは迷いこまない ----
 {
   const p = createDefaultSave().persistent;
   const w2 = spawnWeightsFor(p, B, 'meadow');
   const w1 = spawnWeightsFor(p, B, 'dungeon');
   for (const e of ENEMIES) {
     if (e.npcOnly) continue;
-    if (e.stage === 2) { assert.ok(w2[e.id] > 0, `${e.id} はステージ 2 に出る`); assert.equal(w1[e.id], 0, `${e.id} はステージ 1 に出ない`); }
-    else { assert.equal(w2[e.id], 0, `${e.id} はステージ 2 に出ない`); }
+    if (e.stage === 2) { assert.ok(w2[e.id] > 0, `${e.id} はステージ 2 に出る`); assert.ok(e.boss ? w1[e.id] === 0 : w1[e.id] < 0.5, `${e.id} はステージ 1 には少しだけ`); }
+    else { assert.ok(w2[e.id] < 0.5, `${e.id} はステージ 2 には少しだけ`); }
   }
   assert.ok(w2.princess < w2.nekoMaid, 'おひめさま（分身）は少し出にくい');
   assert.ok(stageRoster('district').has('thiefChan') && stageRoster('district').has('nekoMaid'), 'まだ子のいないステージは、そこまでの子みんな');

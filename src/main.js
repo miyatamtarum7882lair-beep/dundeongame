@@ -1063,17 +1063,17 @@ exploration.on('pickupEquip', (pk) => {
 });
 // 寄り道：階段を降りるとき、部屋を 1 つ選ぶ（選ぶまで時間は止まる）
 let detourOpen = false;
-exploration.on('detour', ({ options, floor }) => {
+exploration.on('detour', ({ options, floor, terrains }) => {
   if (detourOpen) return;
   detourOpen = true;
   clock.pause('detour');
   audio.playSE('heartPop');
   openDetourView({
-    B, options, floor,
-    onChoose: (id) => {
+    B, options, floor, terrains, stageId: save.currentRun.stageId,
+    onChoose: (id, terrain) => {
       detourOpen = false;
       clock.resume('detour');
-      exploration.resolveDetour(id);
+      exploration.resolveDetour(id, terrain);
       const d = DETOURS_BY_ID[id];
       if (d) floatLog.push({ text: `寄り道：${d.name}${id === 'spring' ? '（HP・MP が回復した）' : ''}`, importance: 'major', color: d.color, mark: d.icon });
       audio.playSE(id === 'temptation' ? 'debuffDeepen' : 'buffGain');
@@ -3162,6 +3162,32 @@ function drawSpecialTiles(g) {
   g.restore();
 }
 
+// 夕暮れの野ばら：日が傾くほど、橙から紫に染まり、主人公のまわりだけが明るい
+function drawDusk(g) {
+  const map = exploration.map;
+  if (titleActive || map?.duskR == null || map.theme?.id !== 'duskRoses') return;
+  const k = map.duskK ?? 0;
+  const hero = exploration.hero;
+  const T = B.tile.size;
+  const c = battleFx.toScreen(combat.body(hero).x, hero.ty * T + T / 2);
+  const W = B.render.logicalWidth;
+  const H = B.render.logicalHeight;
+  g.save();
+  // 空の色：橙 → 茜 → 紫
+  const tint = k < 0.5 ? `rgba(255, ${Math.round(150 - 80 * k * 2)}, 70, ${0.08 + 0.12 * k * 2})` : `rgba(${Math.round(255 - 140 * (k - 0.5) * 2)}, 70, ${Math.round(70 + 110 * (k - 0.5) * 2)}, ${0.2 + 0.1 * (k - 0.5) * 2})`;
+  g.fillStyle = tint;
+  g.fillRect(0, 0, W, H);
+  if (k > 0.2) {
+    const r = map.duskR * T;
+    const grad = g.createRadialGradient(c.x, c.y, r * 0.6, c.x, c.y, r * 1.6);
+    grad.addColorStop(0, 'rgba(20, 4, 30, 0)');
+    grad.addColorStop(1, `rgba(20, 4, 30, ${(0.85 * (k - 0.2)) / 0.8})`);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, W, H);
+  }
+  g.restore();
+}
+
 // 暗闇の階：主人公のまわりだけ見える
 function drawDarkness(g) {
   if (titleActive || exploration.map?.theme?.id !== 'darkness') return;
@@ -3630,6 +3656,7 @@ function render() {
   drawDrainAuras(gHires);
   drawHeroDensityAura(gHires);
   drawDarkness(gHires);
+  drawDusk(gHires);   // 夕暮れの野ばら
   drawDreamFog(gHires);   // 夢の霧（視界を奪う技）
   drawAttackTiles(gHires);
   drawPointerTile(gHires);

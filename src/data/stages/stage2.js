@@ -142,13 +142,13 @@ export const STAGE2_STAGES = {
 
   // ---- おひめさま ----
   himeKiss: { name: '姫の口づけ', ...t(['ちゅっ♡', '光栄に思いなさい', 'ありがたく受け取りなさいな'], HIME) },
-  himeEmbrace: { name: '姫の抱擁', ...bind({ text: '逃がしませんわ。……わたくしの胸の中から', shapes: ['heart'] }) },
+  himeEmbrace: { name: '離さない口づけ', ...bind({ text: 'んっ……♡ 逃がしませんわ。わたくしの唇から、離れられるとでも？', shapes: ['heart', 'lips'] }) },
   himeSplit: { name: '分身', ...single({ pre: 'わたくしは、ひとりではありませんのよ？', text: 'おひめさまが、ふたりに……', shapes: ['heart', 'star'] }) },
   himeSwap: { name: '入れ替わり', ...single({ pre: 'どれが本物か、おわかり？', text: '本物と分身が、入れ替わった……', shapes: ['heart', 'star'] }) },
   himeVacuum: { name: 'バキュームキス', ...fin(14, 4.0, 'ちゅ〜〜〜っ♡', '……ぷはっ。ごちそうさまでした', '#3a2a08', ['heart', 'lips', 'star']) },
   himeAsk: { name: 'わたくしの下僕に', ...choice({ intro: 'わたくしの下僕に、なりませんこと？', give: 'ひざまずいてしまいそう……', accepted: 'よろしくてよ♡ ……では、口づけを', resistText: '首を振った' }) },
   himeFeast: { name: '姫の大饗宴', ...fin(18, 4.6, 'みな、あなたを吸いに来ましたのよ', '……満たされましたわ♡', '#2a1a04', ['heart', 'lips', 'star']) },
   himeSig: { name: '姫の口づけ（予告）' },
-  himeGrace: { name: '姫のご寵愛', ...single({ pre: '特別に、見せてさしあげますわ', text: '気品のある胸元から、目が離せない……', shapes: ['heart', 'star'] }) },
+  himeGrace: { name: '姫のご寵愛', ...single({ pre: '特別に、許してさしあげますわ', text: 'つやめく唇から、目が離せない……', shapes: ['heart', 'lips'] }) },
   himeUltCenter: { name: '桃花の王宮', ...fin(18, 4.8, 'この草原は、すべてわたくしのもの', '……あなたも、ですわ♡', '#2a1a04', ['heart', 'lips', 'star']) }
 };

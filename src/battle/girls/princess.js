@@ -180,7 +180,7 @@ export const princessKit = {
     return 1;
   },
 
-  /** 気品ある胸元（ウェブ）：姫の抱擁のあいだ、2 秒ごとに、まわりの分身が 1 歩ずつ近づく */
+  /** 気品ある唇（ウェブ）：離さない口づけのあいだ、2 秒ごとに、まわりの分身が 1 歩ずつ近づく */
   bindSecond(e, b) {
     if (b.skillId !== 'himeEmbrace' || !flag(this, 'bosom')) return;
     b.himeSec = (b.himeSec ?? 0) + 1;
