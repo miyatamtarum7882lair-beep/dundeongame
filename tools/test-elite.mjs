@@ -395,15 +395,19 @@ assert.ok(E.traits.meromero, 'メロメロボディ');
   const t = setup();
   const D = B.expDensity;
   const cap = (D.decayAboveMul - 1) / D.expPer;
+  // 2026-11-23：時間では減らない。歩く・攻撃するときだけ、少し抜ける（×20 を超えた分は、よけいに）
   t.save.currentRun.expDensity = cap + 1000;
   t.c.densityDecay(10);
-  const after = t.save.currentRun.expDensity;
-  assert.ok(after < cap + 1000 && after > cap, `減衰した ${Math.round(after)}`);
-  for (let i = 0; i < 300; i++) t.c.densityDecay(1);
-  assert.ok(Math.abs(t.save.currentRun.expDensity - cap) < 1, '×20 までは残る');
-  t.save.currentRun.expDensity = cap - 100;
-  t.c.densityDecay(10);
-  assert.equal(t.save.currentRun.expDensity, cap - 100, '×20 以下は減らない');
+  assert.equal(t.save.currentRun.expDensity, cap + 1000, '時間では減らない');
+  t.c.densityAction('move');
+  const m1 = t.save.currentRun.expDensity;
+  assert.ok(m1 < cap + 1000, `歩くと抜ける ${Math.round(m1)}`);
+  t.save.currentRun.expDensity = cap + 1000;
+  t.c.densityAction('attack');
+  assert.ok(t.save.currentRun.expDensity < m1, '攻撃すると、もっと抜ける');
+  t.save.currentRun.expDensity = 100;
+  t.c.densityAction('move');
+  assert.ok(Math.abs(t.save.currentRun.expDensity - 100 * (1 - D.actionRate.move)) < 1e-9, '×20 より下も、少し抜ける');
 }
 
 // 100 ターンで、次の階段がミニマップに出る

@@ -108,15 +108,22 @@ export const densityMethods = {
     return below + (gain - below) * (D.softCapGainMul ?? 1);
   },
 
-  /** ×decayAboveMul を超えた濃さは、時間とともに減衰していく（main.js のループから毎フレーム） */
-  densityDecay(dt) {
+  /** 時間では、もう減らない（2026-11-23。densityAction を使う）。古い呼び出しのために残す */
+  densityDecay() {},
+
+  /**
+   * 歩いた・攻撃した（kind：'move' / 'attack'）：濃さが少し抜ける（2026-11-23。自然に減るのは、これだけ）。
+   *   濃さの actionRate の割合。×decayAboveMul を超えた分は、さらに aboveRate の割合
+   */
+  densityAction(kind) {
     const D = this.B.expDensity;
     const run = this.save.currentRun;
-    if (!run || !D.decayAboveMul || !(dt > 0)) return;
+    const now = run?.expDensity ?? 0;
+    if (!(now > 0) || this.bound || this.climax?.isClimax?.()) return;
     const cap = (D.decayAboveMul - 1) / D.expPer;
-    const now = run.expDensity ?? 0;
-    if (now <= cap) return;
-    const next = cap + (now - cap) * Math.exp(-D.decayPerSec * dt);
+    const above = Math.max(0, now - cap);
+    const next = Math.max(0, now - now * (D.actionRate?.[kind] ?? 0) - above * (D.aboveRate?.[kind] ?? 0));
+    if (next >= now) return;
     run.expDensity = next;
     this.densityDecayAcc = (this.densityDecayAcc ?? 0) + (now - next);
     if (this.densityDecayAcc >= 1) {

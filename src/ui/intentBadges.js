@@ -134,6 +134,73 @@ function drawGroundTelegraphs(g, view, B, time) {
   g.restore();
 }
 
+/**
+ * 構えの札（2026-11-23：前は頭のすぐ上の低い解像度の層で、名前・予告の札と重なって読みにくかった）。
+ *   名前と予告の札の上に置く。左に大きな残りのターンの数字、右に名前と説明、下に返された回数のハート
+ */
+function drawStanceCards(g, view, B, time, scale) {
+  for (const o of view.overlays) {
+    const u = o.unit;
+    const m = u.stanceMark ?? (u.windupMark && u.pendingSkill?.skillId === u.windupMark.skillId ? u.windupMark : null);
+    if (!m || u.hp <= 0) continue;
+    const beat = 0.5 + 0.5 * Math.sin(time * (m.warn ? 9 : 4) + u.id);
+    const cy = o.y - B.tile.spriteH - 50 + (o.ly ?? 0) - (u.elite ? 16 : 0) - (u.intent ? 44 : 0) - 30;
+    const warnCol = '#ff3d6e';
+    const col = m.warn ? warnCol : m.color;
+    const line1 = m.title;
+    const line2 = m.warn ? 'いま叩くと、返される！' : m.sub;
+    g.save();
+    g.translate(o.x, cy);
+    g.scale(scale, scale);
+    g.font = `bold 14px ${B.ui.fontFamily}`;
+    const tw = Math.max(g.measureText(line1).width, (g.font = `bold 12px ${B.ui.fontFamily}`, g.measureText(line2).width));
+    const hasLeft = m.left != null;
+    const w = tw + (hasLeft ? 52 : 24);
+    const h = m.max ? 50 : 40;
+    g.fillStyle = 'rgba(30, 10, 50, 0.9)';
+    g.strokeStyle = col;
+    g.lineWidth = 2;
+    g.shadowColor = col;
+    g.shadowBlur = 6 + 8 * beat;
+    g.beginPath();
+    g.roundRect(-w / 2, -h / 2, w, h, 10);
+    g.fill();
+    g.stroke();
+    g.shadowBlur = 0;
+    let tx = 0;
+    if (hasLeft) {
+      // 残りのターン：大きな数字の丸
+      const cx = -w / 2 + 22;
+      g.fillStyle = col;
+      g.beginPath();
+      g.arc(cx, 0, 15, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#ffffff';
+      g.font = `bold 18px ${B.ui.fontFamily}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(String(m.left), cx, 1);
+      tx = 14;
+    }
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = '#e8dcff';
+    g.font = `bold 14px ${B.ui.fontFamily}`;
+    g.fillText(hasLeft ? `${line1}（あと ${m.left} ターン）` : line1, tx, m.max ? -13 : -8);
+    g.fillStyle = m.warn ? '#ff8fae' : '#ffd6ec';
+    g.font = `bold 12px ${B.ui.fontFamily}`;
+    g.fillText(line2, tx, m.max ? 3 : 9);
+    if (m.max) {
+      for (let i = 0; i < m.max; i++) {
+        g.fillStyle = i < m.count ? '#ff4fa3' : 'rgba(255,255,255,0.3)';
+        g.font = `12px ${B.ui.fontFamily}`;
+        g.fillText('♥', tx + (i - (m.max - 1) / 2) * 14, 17);
+      }
+    }
+    g.restore();
+  }
+}
+
 // 見せつけ返しの構え（battle/combatCounter.js）：正面から叩こうとすると、手が止まる。背後から・離れてなら来ない
 function drawCounterMarks(g, view, B, time, scale) {
   g.save();
@@ -306,6 +373,7 @@ function heartPath(g, x, y, s) {
 export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
   drawGroundTelegraphs(g, view, B, time);
   drawCounterMarks(g, view, B, time, scale);
+  drawStanceCards(g, view, B, time, scale);   // 構えの札（お尻お姉さん・強い技の予告）
   g.save();
   g.textAlign = 'center';
   g.textBaseline = 'middle';

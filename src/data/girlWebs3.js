@@ -152,7 +152,7 @@ export const BO_TREE = {
 
 // お尻お姉さん
 export const HO_TREE = {
-  branchNames: { charm: 'お尻の道', cruel: 'おねえさんの道', tease: '構えの道' },
+  branchNames: { charm: 'お尻の道', cruel: '封印の道', tease: '構えの道' },
   favorite: ['countered', 'showTouch'],
   charm: [
     { name: '丸いお尻', desc: 'ヒップアタックが当たると、ときどき見とれてしまう', effects: [flag('ho.round')] },
@@ -162,10 +162,11 @@ export const HO_TREE = {
     { name: '容赦なしの尻圧', desc: '必殺技「容赦なしの尻圧」を覚える', effects: [skill('hoUltCrush'), mul('climaxDrain', 1.3)] }
   ],
   cruel: [
-    { name: '長い構え', desc: '構えが 3 ターン', effects: [flag('ho.long')] },
-    { name: '冷たい笑み', desc: '誘いを断ると、構えに入る（「そう。……じゃあ、どうぞ？」）', effects: [flag('ho.cold'), mul('drain', 1.1)] },
-    { name: 'お尻敷きの重み', desc: 'お尻敷きで吸う量 +30%', effects: [flag('ho.sit')] },
-    { name: '大人の余裕', desc: '構えているあいだ、見える所にいると、毎ターンときどき見とれてしまう（40%）', effects: [flag('ho.poise'), mul('climaxDrain', 1.25)] },
+    // 2026-11-23：「おしりでふういん♡」を強める道に（前は 長い構え・冷たい笑み・お尻敷きの重み・大人の余裕）
+    { name: '長い封印', desc: 'おしりでふういん♡ の封印が +2 ターン', effects: [flag('ho.sealLong')] },
+    { name: '道具も封印', desc: 'おしりでふういん♡ で、アイテムも封印する', effects: [flag('ho.sealItems'), mul('drain', 1.1)] },
+    { name: '冷たい笑み', desc: '誘いを断ると、おしりでふういん♡（「そう。……じゃあ、その手はしまっておきましょう」）', effects: [flag('ho.cold'), mul('drain', 1.1)] },
+    { name: '鍵をかけたお尻', desc: '封印のあいだ、彼女に吸われる量 +30%', effects: [flag('ho.sealKey'), mul('climaxDrain', 1.25)] },
     { name: '待ちの構え', desc: '行動が賢くなる：主人公が近いと構えて待ち、3〜4 マス離れると、お尻を見せつけて誘う', effects: [flag('ho.ai'), mul('drain', 1.15)] }
   ],
   tease: [

@@ -181,9 +181,9 @@ for (const id of FIRST) {
 {
   const t = setup();
   const e = put(t, 'hipOnee', 1, 0);
-  const { counters, inStance } = await import('../src/battle/girls/hipOnee.js');
+  const { counters, inStance, enterStance } = await import('../src/battle/girls/hipOnee.js');
   kit('hipOnee').choice.call(t.c, e, 'hoAsk', 'resist');
-  assert.ok(!inStance(t.c, e), '閉じていれば、断っても構えない');
+  assert.ok(!t.c.heroSealed(), '閉じていれば、断っても封印しない');
   t.save.currentRun.hoCounters = 2;
   t.save.currentRun.hoFloor = t.c.floorKey();
   assert.equal(counters(t.c), 2, '同じ階なら、そのまま');
@@ -194,11 +194,12 @@ for (const id of FIRST) {
   t.save.currentRun.hoFloor = 'よその階';
   assert.equal(counters(t.c), 2, '覚えておきなさい：半分残る');
   kit('hipOnee').choice.call(t.c, e, 'hoAsk', 'resist');
-  assert.ok(inStance(t.c, e), '冷たい笑み：断ると、構える');
+  assert.ok(t.c.heroSealed() > 0, '冷たい笑み：断ると、おしりでふういん♡（2026-11-23）');
+  enterStance(t.c, e);   // 構えは、ここから（誘い受けを確かめる）
   let used = null;
   t.c.useSkill = (u, id) => { used = id; };
+  t.c.conditions.addStatus('gazeLocked', 2);   // 見とれている（大人の余裕は、2026-11-23 に封印の道へ入れ替え）
   withRandom(0, () => kit('hipOnee').turnEnd.call(t.c));
-  assert.ok(t.c.conditions.has('gazeLocked'), '大人の余裕：構えを見て、見とれる');
   assert.equal(used, 'hoCounter', '誘い受け：つい手が伸びて、お尻カウンター');
   kit('hipOnee').skillHit.call(t.c, e, { skillId: 'hoCounter' });
   assert.ok(t.c.conditions.has('pinned'), '重いお尻：押しつぶされて、動けない');

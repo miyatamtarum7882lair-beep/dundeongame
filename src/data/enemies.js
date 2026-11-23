@@ -70,7 +70,7 @@ ENEMIES.push(
     normalSkill: 'boPat', bindSkills: ['boPillow'], skills: ['boLullaby', 'boHug', 'boPafu', 'boAsk', 'boSig'],
     advancedSkill: null, choiceSkill: 'boAsk' },
   { id: 'hipOnee', name: 'お尻お姉さん', attr: 'hip', stage: 2, unique: true,
-    normalSkill: 'hoBump', bindSkills: ['hoSit'], skills: ['hoStance', 'hoShow', 'hoCounter', 'hoPunish', 'hoAsk', 'hoSig'],
+    normalSkill: 'hoBump', bindSkills: ['hoSit'], skills: ['hoStance', 'hoShow', 'hoCounter', 'hoPunish', 'hoAsk', 'hoSig', 'hoSeal'],
     advancedSkill: null, choiceSkill: 'hoAsk' },
   { id: 'hipThief', name: 'お尻シーフ', attr: 'hip', stage: 2, lurksDeadEnd: true,   // 行き止まりで待ち伏せ（exploration.lurkAtDeadEnds）
     normalSkill: 'hthPush', bindSkills: ['hthBlock'], skills: ['hthLure', 'hthSwap', 'hthWall', 'hthAsk', 'hthSig'],

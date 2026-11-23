@@ -155,7 +155,7 @@ function runOnce(save, index) {
     combat.bonds.update(DT);
     combat.adventurerUpdate(DT);
     combat.girlRealtime(DT);   // ターンを待たない、女の子ごとのしくみ（ゲームと同じ）
-    combat.densityDecay(DT);   // 捕まっている冒険者は、リアルタイムで吸われる
+    // 濃さは、時間では減らない（2026-11-23。歩く・攻撃するときだけ）   // 捕まっている冒険者は、リアルタイムで吸われる
     combat.flashback.update(DT);
     if (combat.choice && choiceT >= 0) {
       choiceT -= DT;

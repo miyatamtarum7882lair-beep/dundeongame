@@ -325,13 +325,15 @@ export class Economy {
     if (!ITEMS[id] || ITEMS[id].passive) return false;
     if (id === 'uncurseCharm' && !hasCurse(this.run)) return false;   // 呪いが無ければ使わない
     if (id === 'trapSight' && !(this.combat.exp?.floorTraps ?? []).some((t) => !t.revealed)) return false;   // 見えていないトラップが無ければ使わない
+    if (this.combat.heroSealed?.({ items: true })) return false;   // お尻の封印（ウェブ「道具も封印」）
     return (this.p.consumables[id] ?? 0) > 0 && !this.combat.bound && !this.combat.defeated;
   }
 
   useItem(id) {
     const c = this.combat;
     const E = this.B.economy;
-    if (!this.canUseItem(id)) return { ok: false, message: c.bound ? '拘束されていて使えない' : '使えない' };
+    const sealed = c.heroSealed?.({ items: true });
+    if (!this.canUseItem(id)) return { ok: false, message: c.bound ? '拘束されていて使えない' : sealed ? `${this.run.heroSeal?.label ?? '封印'}で、アイテムが使えない（あと ${sealed} ターン）` : '使えない' };
     this.p.consumables[id] -= 1;
     const hs = c.hs;
     const hb = c.body(c.exp.hero);

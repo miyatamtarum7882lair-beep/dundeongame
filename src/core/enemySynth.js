@@ -37,6 +37,61 @@ const SQUISH_BY_ATTR = {
 //   同じ音のくり返しに聞こえないように、高さと間を毎回少しずつずらす（jit）
 const jit = (v, r = 0.08) => v * (1 + (Math.random() * 2 - 1) * r);
 
+/**
+ * 漏れ出す音（2026-11-23。踏みこぼし）：低い、湿ったぶるぶる。のこぎり波を低く絞って、音の大きさを不規則に震わせる（ぶりゅりゅっ）。
+ *   f0 → f1：高さ／flutter：震えの速さ／cutoff：こもり具合（低いほど、こもって生々しい）
+ */
+function sputter(rig, { start = 0, dur = 0.4, f0 = 95, f1 = 60, gain = 0.3, flutter = 26, cutoff = 520 }) {
+  const { ctx, out, t0, rate } = rig;
+  const t = t0 + start;
+  const osc = ctx.createOscillator();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(f0 * rate, t);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1) * rate, t + dur);
+  const filt = ctx.createBiquadFilter();
+  filt.type = 'lowpass';
+  filt.Q.value = 3;
+  filt.frequency.setValueAtTime(cutoff * 1.4, t);
+  filt.frequency.exponentialRampToValueAtTime(cutoff * 0.5, t + dur);
+  // 震え：方形の LFO で、音の大きさを ぶる・ぶる と切る（速さも少しずつ落ちる）
+  const amp = ctx.createGain();
+  amp.gain.value = 0;
+  const lfo = ctx.createOscillator();
+  lfo.type = 'square';
+  lfo.frequency.setValueAtTime(flutter * (0.9 + 0.2 * Math.random()), t);
+  lfo.frequency.linearRampToValueAtTime(flutter * 0.55, t + dur);
+  const depth = ctx.createGain();
+  depth.gain.value = 0.5;
+  const bias = ctx.createConstantSource ? ctx.createConstantSource() : null;
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.linearRampToValueAtTime(gain, t + 0.03);
+  env.gain.setValueAtTime(gain, t + dur * 0.6);
+  env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  lfo.connect(depth).connect(amp.gain);
+  if (bias) { bias.offset.value = 0.5; bias.connect(amp.gain); bias.start(t); bias.stop(t + dur + 0.05); }
+  osc.connect(filt).connect(amp).connect(env).connect(out);
+  osc.start(t);
+  lfo.start(t);
+  osc.stop(t + dur + 0.05);
+  lfo.stop(t + dur + 0.05);
+  rig.sources.push(osc, lfo, ...(bias ? [bias] : []));
+  rig.end = Math.max(rig.end, start + dur + 0.05);
+}
+
+/** 漏れ出す一回分：ぶりゅっ（震え）→ べちゃっ（床に重く落ちる）→ ぬちゃ・ぽたっ（粘って垂れる）。k：深刻さ（0〜1） */
+function leakOut(rig, start = 0, k = 0.5) {
+  const len = 0.22 + 0.25 * k + 0.1 * Math.random();
+  noise(rig, { filter: 'lowpass', f0: 380, f1: 160, q: 2, start, dur: len, gain: 0.1 + 0.08 * k, attack: 0.02 });   // こもった、空気が押し出される
+  sputter(rig, { start, dur: len, f0: jit(110 - 25 * k), f1: jit(55), gain: 0.22 + 0.14 * k, flutter: 22 + 10 * Math.random(), cutoff: 460 + 180 * Math.random() });
+  const hit = start + len * 0.85;
+  tone(rig, { type: 'sine', f0: jit(150), f1: 38, start: hit, dur: 0.22, gain: 0.34 + 0.16 * k, attack: 0.003 });   // べちゃっ（重い）
+  noise(rig, { filter: 'lowpass', f0: 900, f1: 110, q: 1.4, start: hit, dur: 0.2, gain: 0.26 + 0.1 * k, attack: 0.002 });
+  wetBits(rig, { start: hit, dur: 0.3, count: 8 + Math.round(6 * k), lo: 140, hi: 900, q: 10, gain: 0.09 });   // ぬちゃ（粘る）
+  for (let i = 0; i < 3; i++) noise(rig, { filter: 'bandpass', f0: jit(520 - 90 * i), f1: 180, q: 9, start: hit + 0.22 + 0.13 * i + 0.04 * Math.random(), dur: 0.07, gain: 0.07 - 0.015 * i, attack: 0.005 });   // ぽたっ、ぽた
+  return hit + 0.6;
+}
+
 /** 湿った粒：数ミリ秒の、狭い帯域の粒が、ばらばらの高さで弾ける（ぬちゅ・くちゅの水っぽさ） */
 function wetBits(rig, { start = 0, dur = 0.2, count = 6, lo = 500, hi = 2400, q = 14, gain = 0.08 }) {
   for (let i = 0; i < count; i++) {
@@ -986,20 +1041,19 @@ export const ENEMY_SYNTH = {
   },
   // 踏みこぼし（2026-11-23）：経験値が、ぽたっ、ぽたっ……と床に落ちる。湿った粒の落ちる音と、床ではねる小さな音。params.n：粒の数
   //   2026-11-23：とろっとした粘り気。にゅるっと垂れて（下がる狭い帯域）、べちゃっと床に広がる（低い湿った破裂と、粘る粒）
+  //   2026-11-23：もっと深刻に。こらえきれずに漏れ出す、湿った ぶりゅっ → べちゃっ → ぽたっ（こぼれる数だけ、重く）。最後に沈む低いうなり
   spillDrop(rig) {
     const n = Math.max(1, Math.min(6, rig.params?.n ?? 2));
-    for (let i = 0; i < n; i++) {
-      const t = i * (0.11 + 0.04 * Math.random());
-      noise(rig, { filter: 'bandpass', f0: jit(1500), f1: 420, q: 9, start: t, dur: 0.12, gain: 0.08, attack: 0.03 });   // にゅるっ（垂れる）
-      tone(rig, { type: 'sine', f0: jit(240), f1: 70, start: t + 0.1, dur: 0.12, gain: 0.26, attack: 0.003 });   // べ
-      noise(rig, { filter: 'lowpass', f0: 700, f1: 140, q: 1.6, start: t + 0.1, dur: 0.11, gain: 0.22, attack: 0.002 });   // ちゃっ（床に広がる）
-      wetBits(rig, { start: t + 0.11, dur: 0.16, count: 6, lo: 300, hi: 1500, q: 12, gain: 0.08 });   // 粘る粒
-      noise(rig, { filter: 'bandpass', f0: 380, f1: 260, q: 6, start: t + 0.18, dur: 0.18, gain: 0.05, attack: 0.04 });   // 糸を引く
-    }
-    roomTail(rig, n * 0.13 + 0.1, 0.03, 0.2);
+    vib(rig, { type: 'sine', f0: 62, f1: 44, dur: 0.5 + 0.2 * n, gain: 0.08, attack: 0.08, vibHz: 4, vibDepth: 2 });   // 腹の底の、いやな低さ
+    let end = 0;
+    for (let i = 0; i < n; i++) end = leakOut(rig, i * (0.32 + 0.06 * Math.random()), Math.min(1, 0.4 + 0.12 * i));
+    roomTail(rig, end, 0.04, 0.25);
   },
   // こぼれたスキル（金）：はっきり目立つように。きらめきが落ちてきて、ずしっ、べちゃっ。金の鈴が、ゆっくり下がる（大事なものが落ちた）
   spillSkill(rig) {
+    leakOut(rig, 0, 1);   // 2026-11-23：まず、深く漏れ出す
+    const base = rig;
+    rig = { ...rig, t0: rig.t0 + 0.55, end: 0 };   // 鈴などは、漏れ出したあとに（長さは base へ返す）
     sparkle(rig, { count: 8, spread: 0.3, base: 2093, gain: 0.07 });
     tone(rig, { type: 'triangle', f0: 1760, f1: 440, dur: 0.45, gain: 0.08, attack: 0.01 });   // 落ちていく
     tone(rig, { type: 'sine', f0: 140, f1: 45, start: 0.42, dur: 0.4, gain: 0.5, attack: 0.003 });   // ずしっ
@@ -1007,9 +1061,14 @@ export const ENEMY_SYNTH = {
     wetBits(rig, { start: 0.44, dur: 0.25, count: 9, lo: 300, hi: 1600, q: 12, gain: 0.09 });   // べちゃっ
     [1568, 1319, 1047, 784].forEach((f, i) => chime(rig, { f, start: 0.55 + i * 0.12, dur: 1.0, gain: 0.08, bright: 1.2 }));   // 金の鈴が、下がる
     heartbeat(rig, { start: 0.9, gain: 0.6 });
+    base.end = Math.max(base.end, rig.end + 0.55);
   },
   // こぼれたノード（青）：もっと重く。低いうなりが沈み、ガラスが割れるように砕けて、冷たい鈴。体の芯が抜けた感じ
   spillNode(rig) {
+    leakOut(rig, 0, 1);   // 2026-11-23：まず、深く漏れ出す（いちばん長く）
+    sputter(rig, { start: 0.45, dur: 0.5, f0: 70, f1: 38, gain: 0.25, flutter: 18, cutoff: 380 });
+    const base = rig;
+    rig = { ...rig, t0: rig.t0 + 0.8, end: 0 };
     vib(rig, { type: 'sawtooth', f0: 110, f1: 46, dur: 0.9, gain: 0.1, attack: 0.05, vibHz: 6, vibDepth: 3 });   // 沈むうなり
     tone(rig, { type: 'sine', f0: 90, f1: 30, start: 0.3, dur: 0.6, gain: 0.55, attack: 0.003 });   // どすん
     for (let i = 0; i < 10; i++) noise(rig, { filter: 'bandpass', f0: 3000 + 3000 * Math.random(), f1: 1500 + 2000 * Math.random(), q: 14, start: 0.32 + Math.random() * 0.2, dur: 0.05 + 0.05 * Math.random(), gain: 0.06, attack: 0.001 });   // 砕ける
@@ -1018,6 +1077,7 @@ export const ENEMY_SYNTH = {
     [988, 740, 554, 415].forEach((f, i) => chime(rig, { f, start: 0.6 + i * 0.16, dur: 1.2, gain: 0.07, bright: 0.8 }));   // 冷たい鈴
     heartbeat(rig, { start: 1.1, gain: 0.5 });
     heartbeat(rig, { start: 1.6, gain: 0.35 });
+    base.end = Math.max(base.end, rig.end + 0.8);
   },
   // こぼれを拾われた：ずるっ、ちゅるっと吸い上げられて、甘く鳴る（スキル・ノードなら、低く沈んでから冷たい鈴）
   spillPick(rig) {

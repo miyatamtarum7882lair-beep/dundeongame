@@ -134,10 +134,33 @@ export const skillMethods = {
   },
 
   /** スキルを使えないなら、その理由（使えるなら null） */
+  /**
+   * スキルの封印（2026-11-23。お尻お姉さんの「おしりでふういん♡」）：turns ターンのあいだ、スキルが使えない。items：アイテムも
+   *   save.currentRun.heroSeal = { until（このターンまで）, items, by, label, color }
+   */
+  sealHero({ turns, items = false, by = null, label = '封印', color = '#7755ff' }) {
+    const now = this.exp?.turnCount ?? 0;
+    const cur = this.save.currentRun.heroSeal;
+    const until = Math.max(cur && cur.until >= now ? cur.until : -1, now + turns - 1);   // このターンから turns ターン
+    this.save.currentRun.heroSeal = { until, items: Boolean(items || (cur && cur.until >= now && cur.items)), by: by?.name ?? null, label, color };
+    this.emit('persist');
+  },
+
+  /** 封印されているか（items：アイテムの封印か）。残りのターン数（0 なら、されていない） */
+  heroSealed({ items = false } = {}) {
+    const s = this.save.currentRun.heroSeal;
+    const now = this.exp?.turnCount ?? 0;
+    if (!s || s.until < now) return 0;
+    if (items && !s.items) return 0;
+    return s.until - now + 1;
+  },
+
   skillBlocked(id) {
     const s = RUN_SKILLS_BY_ID[id];
     if (!s?.active || !this.hasSkill(id)) return s ? `まだ「${s.name}」は使えない（敵を倒して、技能で選ぶと覚える）` : '使えない';
     if (this.bound || this.defeated) return '今は使えない';
+    const sealed = this.heroSealed();
+    if (sealed) return `${this.save.currentRun.heroSeal.label}で、スキルが使えない（あと ${sealed} ターン）`;
     const wait = this.skillWait(id);
     if (wait > 0) return `${s.name}は、あと ${wait} ターンで使える`;
     const ws = this.weaponSkillBlocked(id);   // 武器のスキル（combatWeaponSkills.js）

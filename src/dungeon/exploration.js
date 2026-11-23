@@ -1772,6 +1772,7 @@ export class Exploration extends Emitter {
     this.combat.heroSteppedGimmick?.(nx, ny);   // 強敵の仕掛け：投げキッスを踏みつぶす・罠を踏む
     this.combat.sigHeroStepped?.(nx, ny, dx, dy);   // 看板の攻め：ぬるぬる床で滑る・ソファに座りこむ
     this.combat.floorStep(nx, ny);   // 特別な階のマス
+    this.combat.densityAction?.('move');   // 歩くと、経験値の濃さが少し抜ける（2026-11-23。自然に減るのは、歩く・攻撃するときだけ）
     this.checkPickup(nx, ny);        // 床に落ちている物
     this.checkTouts();               // 繁華街：客引き
     this.checkGrassAmbush(nx, ny);   // 草原：草むらの待ち伏せ

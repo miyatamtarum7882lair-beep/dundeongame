@@ -99,6 +99,7 @@ export const STAGE2_STAGES = {
   hoPunish: { name: 'お仕置き尻圧', ...fin(12, 3.8, '手を出した罰よ', '……反省なさい', '#1a0a3a') },
   hoAsk: { name: 'さわれるなら', ...choice({ intro: 'さわってもいいわよ？ ……さわれるなら', give: '手が、勝手に伸びそう……', accepted: '手を出したのは、あなたよ', resistText: '手を引っこめた' }) },
   hoSig: { name: 'お尻のお仕置き' },
+  hoSeal: { name: 'おしりでふういん♡', ...single({ pre: '……おいたする手は、ここにしまっておきましょうね？', text: '大きなお尻が覆いかぶさって、逃げ場がない……', shapes: ['heart', 'star'], dur: 1.4 }) },
   hoTease: { name: '流し目のお尻', ...single({ pre: 'ほら……', text: '肩ごしの流し目と、揺れるお尻……', shapes: ['heart'] }) },
   hoUltCrush: { name: '容赦なしの尻圧', ...fin(14, 4.0, '手加減は、もうしないわ', '……これが、大人のお仕置き', '#1a0a3a') },
   hoUltCenter: { name: '女王さまの玉座', ...fin(16, 4.4, '私の下で、ぜんぶ差し出しなさい', '……いい子ね、坊や', '#10062a') },

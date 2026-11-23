@@ -1336,39 +1336,7 @@ function drawStanceMark(g, m, x, y, time, B) {
   g.beginPath();
   g.ellipse(x, y - 6, T * (0.5 + 0.06 * beat), T * (0.22 + 0.03 * beat), 0, 0, Math.PI * 2);
   g.stroke();
-  // 頭の上の札
-  const top = y - B.tile.spriteH - 26 - 3 * beat;
-  g.globalAlpha = 1;
-  g.font = 'bold 15px sans-serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  const line1 = m.left != null ? `${m.title}（残り ${m.left}）` : m.title;
-  const line2 = m.warn ? 'いま叩くと、返される！' : m.sub;
-  const w = Math.max(g.measureText(line1).width, g.measureText(line2).width) + 22;
-  g.fillStyle = 'rgba(30, 10, 50, 0.85)';
-  g.strokeStyle = m.warn ? '#ff3d6e' : m.color;
-  g.lineWidth = 2;
-  g.shadowColor = m.warn ? '#ff3d6e' : m.color;
-  g.shadowBlur = 8 + 8 * beat;
-  g.beginPath();
-  g.roundRect?.(x - w / 2, top - 22, w, 42, 9);
-  g.fill();
-  g.stroke();
-  g.shadowBlur = 0;
-  g.fillStyle = '#e8dcff';
-  g.fillText(line1, x, top - 10);
-  g.fillStyle = m.warn ? '#ff8fae' : '#ffd6ec';
-  g.font = 'bold 13px sans-serif';
-  g.fillText(line2, x, top + 8);
-  // 返された回数（max でお仕置き）：ハートの並び
-  if (m.max) {
-    const gap = 14;
-    for (let i = 0; i < m.max; i++) {
-      g.fillStyle = i < m.count ? '#ff4fa3' : 'rgba(255,255,255,0.3)';
-      g.font = '13px sans-serif';
-      g.fillText('♥', x + (i - (m.max - 1) / 2) * gap, top + 30);
-    }
-  }
+  // 頭の上の札は、ui/intentBadges.js の drawStanceCards（名前・予告の札の上に、重ならないように）
   g.restore();
 }
 
@@ -1480,7 +1448,8 @@ export function layoutOverlays(overlays, B) {
     const nameW = (u.name?.length ?? 4) * 14 + 64;
     const w = Math.max(nameW, intent ? 150 : 0);
     const bottom = o.y - B.tile.spriteH + 6;           // HP バーの下
-    const height = (intent ? 74 : 36) + (u.elite ? 16 : 0);   // 名前と HP（＋予告の札・エリートの印）
+    const stance = Boolean(u.stanceMark || (u.windupMark && u.pendingSkill?.skillId === u.windupMark.skillId));
+    const height = (intent ? 74 : 36) + (u.elite ? 16 : 0) + (stance ? 50 : 0);   // 名前と HP（＋予告の札・エリートの印・構えの札）
     const box = { x0: o.x - w / 2, x1: o.x + w / 2, y0: bottom - height, y1: bottom };
     let ly = 0;
     for (let guard = 0; guard < 12; guard++) {

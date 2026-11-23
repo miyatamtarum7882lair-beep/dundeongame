@@ -3,6 +3,8 @@
 //   構え（2 ターン。頭の上に印）：構えている彼女を叩くと、ダメージは入らず、お尻カウンター（お尻で押しつぶして吸う）
 //   容赦がない：同じ冒険で返されるたびに、カウンターが ×1.3 ずつ強くなる（3 倍まで）。3 回たまると「お仕置き尻圧」
 //   返されて果てる：カウンター・お仕置きのすぐあとに果てた（climaxKind.js の girlTag）
+//   おしりでふういん♡（2026-11-23）：大きなお尻で覆いかぶさって、主人公のスキルを封印する（combat.sealHero）。
+//     ウェブ「封印の道」：長い封印・道具も封印・冷たい笑み（断ると封印）・鍵をかけたお尻（封印のあいだ吸う量 ↑）
 //   数値は balance.js の girls.hipOnee（data/stage2Girls.js）、台詞は data/dialogue/stage2.js の HO_DIALOGUE
 import { HO_DIALOGUE } from '../../data/dialogue/stage2.js';
 import { treeFlag } from '../skillTree.js';
@@ -47,9 +49,9 @@ export function updateStanceMark(c, e) {
   };
 }
 
-/** 構えに入る */
+/** 構えに入る（turns ターンちょうど。2026-11-23：前は 1 ターン長かった） */
 export function enterStance(c, e) {
-  e.hoStance = turn(c) + (flag(c, 'long') ? cfg(c).stance.turnsLong : cfg(c).stance.turns);
+  e.hoStance = turn(c) + (flag(c, 'long') ? cfg(c).stance.turnsLong : cfg(c).stance.turns) - 1;
   e.hoWarned = false;
   updateStanceMark(c, e);
   const hb = c.body(c.exp.hero);
@@ -60,12 +62,44 @@ export function enterStance(c, e) {
   c.emit('log', 'girlNote', { text: `お尻お姉さんが構えた（${e.stanceMark.left} ターン）。構えているあいだに叩くと、ダメージは入らず、お尻で返される。構えが解けるのを待つか、離れて` });
 }
 
+/**
+ * おしりでふういん♡：主人公のスキル（ウェブで、アイテムも）を封印する。演出は、画面いっぱいのお尻が覆いかぶさって、
+ *   まわりがお尻の影に沈み、ハートの輪が主人公へ締まっていく（逃げ場がない）
+ */
+export function sealByHip(c, e) {
+  const S = cfg(c).seal;
+  const turns = S.turns + (flag(c, 'sealLong') ? S.turnsUp : 0);
+  const items = flag(c, 'sealItems');
+  c.sealHero?.({ turns, items, by: e, label: 'お尻の封印', color: '#7755ff' });
+  e.hoSealReady = turn(c) + S.cooldown;
+  e.hoSealFloor = c.floorKey?.() ?? null;
+  const hero = c.exp.hero;
+  const hb = c.body(hero);
+  const hy = c.head(hero).y;
+  // 画面いっぱいのお尻（チャームポイントの絵を、いちばん大きく、長く）
+  c.charmGlimpse(e, 'hip', 'glimpse', { key: ID, gap: 0, force: true, scale: 1.75, sec: 2.4 });
+  c.fx({ type: 'wash', color: '#2a0f4a', alpha: 0.55, mode: 'full', life: 1.6, inSec: 0.25 });          // お尻の影に沈む
+  c.fx({ type: 'wash', color: '#7755ff', alpha: 0.35, mode: 'edge', life: 2.2, inSec: 0.1 });
+  c.fx({ type: 'shake', power: 1.6, delay: 0.35 });
+  // 逃げ場がない：ハートの輪が、外から主人公へ締まっていく
+  c.fx({ type: 'swirl', delay: 0.2, x: hb.x, y: hb.y - 10, shapes: ['heart', 'heartLine'], colors: ['#7755ff', '#ff6fb5', '#ffffff'], count: 36, r0: 260, r1: 26, turns: 1.2, life: 1.2, size: [6, 11], glow: true });
+  c.fx({ type: 'ring', delay: 0.9, x: hb.x, y: hb.y + 16, r: 56, squash: 0.45, color: '#7755ff', width: 7, alpha: 0.95, life: 1.2 });
+  c.fx({ type: 'callout', delay: 0.4, x: hb.x, y: hy - 120, text: 'おしりでふういん♡', color: '#d9c2ff', size: 34, wobble: 0.1, life: 2.4 });
+  c.fx({ type: 'callout', delay: 1.0, x: hb.x, y: hy - 84, text: `${items ? 'スキルも、アイテムも' : 'スキルが'}封印された……（${turns} ターン）`, color: '#ffd6ec', size: 18, life: 2.4 });
+  c.emit('se', { id: 'hipStroke', delay: 0.3, gain: 1.1 });
+  c.emit('se', { id: 'hipBounce', delay: 0.55, gain: 1.0 });
+  c.emit('se', { id: 'debuffDeepen', delay: 0.9, gain: 0.9 });
+  sayLater(c, e, 1.2, pick(['ほら、もう何もできない。……お尻の下で、いい子にしていなさい', 'その手、しまっておきましょうね？ ……私が、いいと言うまで', 'ふふ、逃げ場はないわ。前も後ろも、お尻だもの']));
+  c.emit('log', 'girlNote', { text: `お尻お姉さんの、おしりでふういん♡……${items ? 'スキルとアイテム' : 'スキル'}が ${turns} ターン封印された` });
+}
+
 export const hoKit = {
   id: ID,
 
   drainMul(e, skillId) {
     const S = cfg(this).stance;
-    let m = 1;
+    const key = flag(this, 'sealKey') && this.heroSealed?.() ? cfg(this).seal.keyMul : 1;   // 鍵をかけたお尻（ウェブ）
+    let m = key;
     if (skillId === 'hoCounter') {
       m *= Math.min(S.maxMul, Math.pow(flag(this, 'grow') ? S.growUp : S.grow, Math.max(0, counters(this) - 1)));
       tag(this);
@@ -78,7 +112,8 @@ export const hoKit = {
   },
 
   bindMul(e, b) {
-    return b.skillId === 'hoSit' && flag(this, 'sit') ? 1.3 : 1;
+    const key = flag(this, 'sealKey') && this.heroSealed?.() ? cfg(this).seal.keyMul : 1;   // 鍵をかけたお尻（ウェブ）
+    return (b.skillId === 'hoSit' && flag(this, 'sit') ? 1.3 : 1) * key;
   },
 
   /** 構えている彼女を叩いた：受け止めて（ダメージなし）、お尻カウンター */
@@ -107,7 +142,9 @@ export const hoKit = {
 
   skillHit(e, pl) {
     const { skillId } = pl;
-    if (skillId === 'hoStance') {
+    if (skillId === 'hoSeal') {
+      sealByHip(this, e);
+    } else if (skillId === 'hoStance') {
       enterStance(this, e);
       sayLater(this, e, 0.2, pick(SYS.stance));
     } else if (skillId === 'hoCounter') {
@@ -122,9 +159,9 @@ export const hoKit = {
 
   /** 冷たい笑み（ウェブ）：誘いを断ると、構えに入る */
   choice(e, skillId, answer) {
-    if (answer !== 'resist' || !flag(this, 'cold') || inStance(this, e)) return;
-    enterStance(this, e);
-    sayLater(this, e, 0.2, 'そう。……じゃあ、どうぞ？');
+    if (answer !== 'resist' || !flag(this, 'cold') || this.heroSealed?.()) return;
+    sealByHip(this, e);   // 2026-11-23：断ると、おしりでふういん♡（前は構え）
+    sayLater(this, e, 0.2, 'そう。……じゃあ、その手はしまっておきましょう');
   },
 
   /** 誘い受け・大人の余裕（ウェブ）：構えている彼女を見ていると */
@@ -200,6 +237,14 @@ export const hoKit = {
       if (a.skillId === 'hoStance') a.weight = stance ? 0 : a.weight * (dist <= 2 ? 2 : 0.6);
       if (stance && a.skillId !== 'hoShow' && a.skillId !== 'hoTease') a.weight *= 0.2;   // 構えているあいだは、待つ
       if (['hoUltCrush', 'hoUltCenter'].includes(a.skillId)) a.weight *= 1.6;
+      // おしりでふういん♡：封印していないとき・使い直せるときだけ。スキル（道具）を持っているほど狙う
+      //   2026-11-23：スキルを持っていないときも使う（前は使わなかったので、ほとんど出なかった）。その階で、まだ使っていなければ、さらに狙う
+      if (a.skillId === 'hoSeal') {
+        const S = cfg(this).seal;
+        const has = (this.skillSlotIds?.().length ?? 0) > 0 || (flag(this, 'sealItems') && Object.values(this.p.consumables ?? {}).some((n) => n > 0));
+        const fresh = e.hoSealFloor !== (this.floorKey?.() ?? null);
+        a.weight = !this.heroSealed?.() && (e.hoSealReady ?? -99) <= turn(this) ? a.weight * S.weightMul * (has ? 1 : S.noSkillMul) * (fresh ? S.freshMul : 1) : 0;
+      }
     }
   }
 };

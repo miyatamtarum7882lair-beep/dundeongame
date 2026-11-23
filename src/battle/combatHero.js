@@ -249,6 +249,7 @@ export const heroMethods = {
   // 向いている方向へ攻撃（武器ごとの届き方）。当たった数と、連撃が起きたかを返す
   heroAttackDir(dx, dy) {
     const { B } = this;
+    this.densityAction?.('attack');   // 攻撃すると、経験値の濃さが少し抜ける（2026-11-23）
     const weapon = this.heroWeaponId();
     const hero = this.exp.hero;
     const chain = this.comboChain ?? 0;

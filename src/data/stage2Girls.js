@@ -108,6 +108,8 @@ export const STAGE2_SKILL_DEFS = {
   hoAsk: ask('hip'),
   hoSig: sig('hip', 'お尻のお仕置き'),
   hoTease: pose('hip'),
+  // おしりでふういん♡（2026-11-23）：大きなお尻で覆いかぶさって、主人公のスキルを封印する（強い技なので予告あり）
+  hoSeal: { ...V, attr: 'hip', fx: 'embrace', se: 'hipBounce', motion: 'skill_signature', windupSe: 'warning' },
   hoUltCrush: ult('hip', 'hipStroke'),
   hoUltCenter: ult('hip', 'hipStroke'),
 
@@ -191,7 +193,7 @@ const RAW_NUMS = {
   boPafu: bigN(0.46), boAsk: askN(), boSig: { range: 4 }, boDeep: ranged(0.03, 3, 8), boUltCradle: ultN(), boUltCenter: center(),
 
   hoBump: atk(0.045), hoSit: bind(0.11), hoStance: { range: 3 }, hoShow: ranged(0.06, 3, 16), hoCounter: { mpRate: 0.09, range: 1 },
-  hoPunish: bigN(0.5), hoAsk: askN(), hoSig: { range: 4 }, hoTease: ranged(0.07, 3, 18), hoUltCrush: ultN(0.36), hoUltCenter: center(),
+  hoPunish: bigN(0.5), hoAsk: askN(), hoSig: { range: 4 }, hoTease: ranged(0.07, 3, 18), hoSeal: { mpRate: 0.08, range: 2 }, hoUltCrush: ultN(0.36), hoUltCenter: center(),
 
   hthPush: atk(), hthBlock: bind(), hthLure: ranged(0.05, 4, 14), hthSwap: { mpRate: 0.03, range: 1 },
   hthWall: bigN(0.46), hthAsk: askN(), hthSig: { range: 4 }, hthTrap: { range: 3 }, hthUltPress: ultN(), hthUltCenter: center(), hthHame: { mpRate: 0.6, expRate: 0.3, range: 1 },
@@ -233,13 +235,14 @@ export const STAGE2_GIRL_CFG = {
     //   pick：拾ったときに進むウェブの点（selfMul：あしうら小悪魔が拾うと、この倍）／seek：拾いに行くマス数と確率（あしうら小悪魔・ほかの子・ウェブ「みんなで拾おっ」）
     //   lifeTurns：こぼれ経験値は、このターン数で床にしみこんで消える（スキル・ノードは消えない）
     //   gapSec：拍が足りない技（1 拍の技など）で、2 つ目からこぼれる間隔（等間隔）
-    spill: { unitRate: 0.005, spread: [1, 3], maxOnMap: 40, lifeTurns: 30, gapSec: 0.32,
+    spill: { unitRate: 0.005, spread: [2, 4], maxOnMap: 40, lifeTurns: 30, gapSec: 0.32,
       perHit: { soleTap: 1, soleTickle: 1, soleNyukko: 1, soleUltMassage: 3, soleUltCenter: 2 }, chance: { soleTap: 0.35, soleTickle: 0.6 },
       course: [2, 3, 4], looseBonus: [80], leakyAt: [50, 80],
       //   web：スキルかノード（主人公のスキルウェブ）も、ひとつこぼれる確率・その階で perFloor まで。skillShare：両方あるとき、スキルになる割合
       web: { course: 1, ult: 0.5, nyukko: 0.15, perFloor: 1, skillShare: 0.5 },
       //   pick：拾ったときに進むウェブの点（selfMul：あしうら小悪魔・thiefMul：シーフ系統が拾うと、この倍）
-      pick: { points: { charm: 0.3, cruel: 0.3, tease: 0.3 }, webPoints: { charm: 3, cruel: 3, tease: 3 }, selfMul: 1.5, thiefMul: 1.5 },
+      //   2026-11-23：拾った子のウェブの進みを、かなり大きく（経験値 0.3 → 1.5、スキル・ノード 3 → 12）
+      pick: { points: { charm: 1.5, cruel: 1.5, tease: 1.5 }, webPoints: { charm: 12, cruel: 12, tease: 12 }, selfMul: 1.5, thiefMul: 1.5 },
       //   seek：拾いに行くマス数と確率。シーフ系統（thief）は、主人公の隣にいても、何より先に
       seek: { self: 6, selfChance: 0.6, others: 3, othersUp: 6, chance: 0.4, chanceUp: 0.75, thief: 10, thiefChance: 0.95 } },
     // ほぐれ（主人公につく。0〜100）：足の技で上がる。花畑の上で ×flowerMul。高いほど、にゅっこにゅっこの拍が増える
@@ -313,7 +316,12 @@ export const STAGE2_GIRL_CFG = {
     after: { chance: 0.85, range: 6, aloneBoost: 0.2 },   // 分け合う：弟子（お尻シーフ）か近くの子とこすり合わせる。いなければ自分が強く
     flow: 'press',   // 技で果てる流れ：押しつぶし（data/climaxFlows.js）
     // 構え（stanceTurns ターン）：叩くとお尻カウンター。返されるたびに ×grow（maxMul まで）。punishAt 回たまると「お仕置き尻圧」
-    stance: { turns: 2, turnsLong: 3, grow: 1.3, growUp: 1.45, maxMul: 3, punishAt: 3, counterDelay: 0.45, cooldown: 3 }
+    //   2026-11-23：構えが長すぎた（2 と書いて 3 ターン続いていた）。turns ターンちょうどに。構え直しまで cooldown ターン
+    stance: { turns: 2, turnsLong: 3, grow: 1.3, growUp: 1.45, maxMul: 3, punishAt: 3, counterDelay: 0.45, cooldown: 5 },
+    // おしりでふういん♡（2026-11-23）：主人公のスキルを turns ターン封印（ウェブ「長い封印」で +turnsUp。「道具も封印」でアイテムも）。
+    //   使い直すまで cooldown ターン。「鍵をかけたお尻」：封印のあいだ、彼女に吸われる量 ×keyMul
+    //   weightMul：選びやすさ（noSkillMul：スキルを持っていないとき・freshMul：その階で、まだ使っていないとき）
+    seal: { turns: 3, turnsUp: 2, cooldown: 9, keyMul: 1.3, weightMul: 8, noSkillMul: 0.5, freshMul: 2 }
   },
   hipThief: {
     // 絶頂のあと、主人公から移った力の使い道（2026-11-23。battle/girls/aftermath.js）

@@ -3204,6 +3204,8 @@ function drawHeroBadges(g) {
   // 果てる宣言（メイドさん など）：あと何回か・抗った回数を、いちばん上に
   const d = combat.declare;
   if (d) list.unshift({ label: '宣言', color: d.color ?? '#9fe3ff', count: true, declare: d, max: () => d.max });
+  const sealLeft = combat.heroSealed?.() ?? 0;   // お尻の封印
+  if (sealLeft) list.unshift({ label: '封印', color: run.heroSeal.color ?? '#7755ff', seal: { left: sealLeft, items: run.heroSeal.items }, max: () => sealLeft });
   if (!list.length) return;
   const hero = exploration.hero;
   const T = B.tile.size;
@@ -3213,10 +3215,10 @@ function drawHeroBadges(g) {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   list.slice(0, 4).forEach((b, i) => {
-    const v = b.declare ? b.declare.left : meters[b.key] ?? 0;
+    const v = b.declare ? b.declare.left : b.seal ? b.seal.left : meters[b.key] ?? 0;
     const max = b.max(B);
-    const full = b.declare ? v <= 1 : b.countdown ? v <= 1 : v >= max;
-    const text = b.declare ? `宣言：あと ${v} 回（抗い ${b.declare.resist}/${b.declare.need}）` : b.count ? `${b.label} ${Math.floor(v)}${b.countdown ? '' : `/${max}`}` : full && b.full ? b.full : `${b.label} ${Math.round(v)}`;
+    const full = b.seal ? true : b.declare ? v <= 1 : b.countdown ? v <= 1 : v >= max;
+    const text = b.seal ? `🔒 封印：${b.seal.items ? 'スキル・アイテム' : 'スキル'}（あと ${v}）` : b.declare ? `宣言：あと ${v} 回（抗い ${b.declare.resist}/${b.declare.need}）` : b.count ? `${b.label} ${Math.floor(v)}${b.countdown ? '' : `/${max}`}` : full && b.full ? b.full : `${b.label} ${Math.round(v)}`;
     const w = Math.max(70, g.measureText(text).width + 18);
     const x = top.x - w / 2;
     const y = top.y - 22 * (i + 1);
@@ -3455,6 +3457,30 @@ function drawSlot(g, x, y, o) {
     g.fillStyle = '#ffffff';
     g.fillText(String(o.wait), x + size / 2, y + size / 2 + 1);
   }
+  // 封印（お尻お姉さんの、おしりでふういん♡）：紫のハートの錠と、残りのターン
+  if (o.sealed) {
+    g.save();
+    g.beginPath();
+    g.roundRect(x, y, size, size, 7);
+    g.clip();
+    g.fillStyle = 'rgba(42, 15, 74, 0.72)';
+    g.fillRect(x, y, size, size);
+    g.strokeStyle = 'rgba(119, 85, 255, 0.9)';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(x + 4, y + 4); g.lineTo(x + size - 4, y + size - 4);
+    g.moveTo(x + size - 4, y + 4); g.lineTo(x + 4, y + size - 4);
+    g.stroke();
+    g.restore();
+    g.font = `bold 15px ${B.ui.fontFamily}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = '#d9c2ff';
+    g.fillText('🔒', x + size / 2, y + size / 2 - 4);
+    g.font = `bold 10px ${B.ui.fontFamily}`;
+    g.fillStyle = '#ffffff';
+    g.fillText(String(o.sealed), x + size / 2, y + size - 8);
+  }
   // 右下：キー / 個数
   if (o.corner) {
     g.font = `bold 9px ${B.ui.fontFamily}`;
@@ -3487,7 +3513,8 @@ function drawSkillSlots(g) {
     const r = { kind: 'skill', id, x, y: SLOT.y, w: size, h: size, key: i + 1 };
     hudSlots.push(r);
     const wait = combat.skillWait(id);
-    drawSlot(g, x, SLOT.y, { icon: s.icon, color: s.color ?? '#ffe066', ready: !wait, glow: true, wait, cooldown: combat.skillCooldown(id), corner: String(i + 1), hover: hov?.kind === 'skill' && hov.id === id });
+    const sealed = combat.heroSealed?.() ?? 0;
+    drawSlot(g, x, SLOT.y, { icon: s.icon, color: s.color ?? '#ffe066', ready: !wait && !sealed, glow: true, wait, cooldown: combat.skillCooldown(id), corner: String(i + 1), hover: hov?.kind === 'skill' && hov.id === id, sealed });
   });
   // アイテム（持っている消耗品）
   const iy = ids.length ? SLOT.y + size + 6 : SLOT.y;
@@ -3496,7 +3523,7 @@ function drawSkillSlots(g) {
     const x = SLOT.x + i * (size + gap);
     hudSlots.push({ kind: 'item', id, x, y: iy, w: size, h: size });
     const n = save.persistent.consumables[id];
-    drawSlot(g, x, iy, { icon: ITEMS[id].icon ?? '◇', color: '#ffb3d9', ready: combat.eco.canUseItem(id), glow: false, wait: 0, corner: `×${n}`, hover: hov?.kind === 'item' && hov.id === id });
+    drawSlot(g, x, iy, { icon: ITEMS[id].icon ?? '◇', color: '#ffb3d9', ready: combat.eco.canUseItem(id), glow: false, wait: 0, corner: `×${n}`, hover: hov?.kind === 'item' && hov.id === id, sealed: combat.heroSealed?.({ items: true }) ?? 0 });
   });
   // 着けている装飾品（カーソルを合わせると、効き目と呪いの代償。クリックでステータス画面）
   const ry = items.length ? iy + size + 6 : iy;
@@ -3908,7 +3935,6 @@ function loop(nowMs) {
   // 捕まっている冒険者は、リアルタイムで吸われていく（離れていても・主人公が拘束されていても）
   if (!titleActive) combat.adventurerUpdate(dt);
   if (!titleActive) combat.girlRealtime(dt);   // ターンを待たない、女の子ごとのしくみ（むちむちギャルの「このままでいいの？」）
-  if (!titleActive) combat.densityDecay(dt);   // ×20 を超えた濃さは、減衰していく
   combat.flashback.update(dt);
   enemyChoiceView.update(dt);
   eventState.update(clock.time);
