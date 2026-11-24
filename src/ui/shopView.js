@@ -139,7 +139,7 @@ export function openShop({ save, B, eco, loadPortrait, playSe, onClose, fake = n
       // 行商ちゃん？（化け狐）：どれも格安。買うと……
       body.append(el('div', '本日かぎりの大安売り。どれも、ふだんでは考えられないお値段です♡', { fontSize: '12px', color: '#ffe3f2', marginBottom: '8px' }));
       fake.offers().forEach((o, i) => {
-        row(`${o.icon} ${o.name}（装飾品）`, o.desc, cost(o.price), button('買う', () => {
+        row(`${o.icon} ${o.name}（レリック）`, o.desc, cost(o.price), button('買う', () => {
           const res = fake.buy(i);
           if (!res.ok) { afterPay(res, ''); return; }
           playSe('coinTribute');
@@ -169,7 +169,7 @@ export function openShop({ save, B, eco, loadPortrait, playSe, onClose, fake = n
       if (!p.stolenItems.length && !gear.length) body.append(el('div', '盗まれた物は無い', { color: '#cbbbd0' }));
       // 盗品として持ち込まれた装備（この冒険だけ）
       gear.forEach((g, i) => {
-        const kind = { weapon: '武器', armor: '防具', relic: '装飾品' }[g.kind] ?? '';
+        const kind = { weapon: '武器', armor: '防具', relic: 'レリック' }[g.kind] ?? '';
         row(`【${kind}】${lootName(g)}`, `${ENEMIES_BY_ID[g.raceId]?.name ?? 'シーフ'}が売りに来た、勇者さまの装備`, cost(eco.price(gearBuyBackBase(B, g))),
           button('買い戻す', () => afterPay(eco.buyBackGear(i), 'ちゃんと、とっておきましたから……どうぞ、お持ちください'), { primary: true }));
       });

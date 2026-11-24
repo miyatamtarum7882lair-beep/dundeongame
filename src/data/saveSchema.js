@@ -76,8 +76,8 @@ export const saveSchema = {
       // 前の癖（負け癖・レベル漏れ癖・焦らさせ癖・見とれ癖・連携の印）は外した。永続デバフは persistent.weak（◯◯に弱い）
     },
     resistances: { mouth: 0, bust: 0, hip: 0, foot: 0, hand: 0 },
-    consumables: { soothingIncense: 0, purifyingDrop: 0, manaVial: 0, charmAmulet: 0, lurePerfume: 0, trapSight: 0 },
-    // 防具（data/equipment.js）。その冒険だけ。武器は currentRun.hero.weaponItem、装飾品は currentRun.relics / relicBag
+    consumables: { purifyingDrop: 0, manaVial: 0, trapSight: 0, purityWater: 0 },
+    // 防具（data/equipment.js）。その冒険だけ。武器は currentRun.hero.weaponItem、レリックは currentRun.relics / relicBag
     equipment: { armor: null },
     stolenItems: [],   // v14 盗まれたアイテム { id, raceId }（行商ちゃんの店で買い戻せる）
     tributes: {},      // v14 種族ID → 貢いだお金の累計
@@ -121,7 +121,7 @@ export const saveSchema = {
     // weapon：持っていった武器（sword / fist / spear / bow / staff。冒険の中では持ち替えない）。weaponPlus：砥石で上げた +
     hero: { hp: 100, maxHp: 100, mp: 800, maxMp: 800, level: 1, hpLevel: 1, exp: 0, regretStacks: 0, weapon: 'sword', weaponPlus: 0 },
     relics: [],             // v15 着けている装飾品（data/relics.js。呪いを含む。2 枠）{ id }
-    relicBag: [],           // 持っている装飾品（枠が埋まっていた。ステータス画面で付け替える）{ id, known }
+    relicBag: [],           // （使っていない。2026-11-24 にレリックへまとめた）{ id, known }
     pursuer: null,          // v15 前の階でいちばん吸った子（次の階で追ってくる）
     allies: {
       mage: { status: 'ACTIVE', hp: 120, mp: 150, charmGauge: 0 },

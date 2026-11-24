@@ -308,7 +308,7 @@ export const bunnyKit = {
       },
       onDone: (e) => {
         sayLater(this, e, 0.1, SYS.showDone);
-        this.gainWeakness('bust', E.weakPct, { delay: 0.8 });
+        this.gainWeakness('showBeam', 1, { delay: 0.8 });   // 2026-11-24：専用デバフ「セクシービームに弱い」（前は「胸に弱い」+4%）
         this.treeGain(e, E.treePoints, e);
         const b = this.body(e);
         this.fx({ type: 'burst', delay: 0.4, x: b.x, y: this.head(e).y, shapes: ['star', 'heart'], colors: ['#ffd36b', '#ff3355', '#ffffff'], count: 26, speed: [60, 200], size: [4, 9], life: 1.2, glow: true });

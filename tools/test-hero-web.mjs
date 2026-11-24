@@ -81,8 +81,7 @@ console.log('hero web: ok');
   assert.equal(q.consumables.manaVial, 9, '多く持っていれば、そのまま');
   q.baseUpgrades.refill = 3;
   refillItems(q, B);
-  assert.equal(q.consumables.lurePerfume, 1, '補充の心得 III：誘惑の香水も');
-  assert.equal(q.consumables.charmAmulet, 2);
+  assert.equal(q.consumables.trapSight, 2, '補充の心得 III：罠見の水晶も');
   // 勇者のウェブ：道具と探索のゾーンに、索敵・階段の気配・補充の心得
   const ups = ['teaseM0', 'teaseM2', 'teaseM3', 'teasem0', 'teasem2', 'teaseM1', 'teasem1', 'teasem3'].map((id) => heroNodeDef(id).ups);
   assert.ok(ups.some((u) => u.searchSense === 3) && ups.some((u) => u.stairSense === 2) && ups.some((u) => u.refill === 3));

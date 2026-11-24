@@ -9,8 +9,9 @@ const pct = (x) => `${Math.round(Math.abs(x) * 100)}%`;
 // 数値では表せない、その状態だけの効果
 const SPECIAL = {
   condensed: '焦らされたまま拘束から逃げた。何かが当たると、溜まったものが暴発する',
-  handLed: '攻撃するたびに、敵のチャームポイントへ手が触れてしまう（ダメージを与えられない）',
+  handLed: '力が入らない。攻撃すると、ときどき敵のチャームポイントへ手が触れてしまう（そのときはダメージを与えられない）',
   footTamed: '歩くたびに、足がもつれて転ぶことがある（ターンを使う）',
+  weakExposed: '弱いところを見抜かれている',
   dreamFog: '視界が、桃色の霧でせばまる'
 };
 
@@ -26,6 +27,8 @@ export function statusEffectLines(id) {
   if (m.drainTaken != null) lines.push(`吸われる MP・経験値 +${pct(m.drainTaken - 1)}`);
   if (m.expTaken != null) lines.push(`吸われる経験値 +${pct(m.expTaken - 1)}`);
   if (m.escapeNeed != null) lines.push(`拘束から抜け出しにくい（必要なもがき +${pct(m.escapeNeed - 1)}）`);
+  if (m.attack != null) lines.push(`攻撃力 -${pct(1 - m.attack)}（いくつ重なっても、半分より下がらない）`);
+  if (d.touchChance) lines.push(`攻撃すると、${pct(d.touchChance)} の確率でチャームポイントに触れてしまう`);
   if (m.struggle != null) lines.push(`もがいても効きにくい（1回で進む量 -${pct(1 - m.struggle)}）`);
   if (d.mpLeak) lines.push(`毎ターン、最大MPの ${pct(d.mpLeak)} が漏れていく`);
   if (d.backBind) lines.push(`背後から拘束されやすい${d.attrs?.length ? `（${d.attrs.map((a) => ATTRS[a]?.label ?? a).join('・')}）` : ''}`);

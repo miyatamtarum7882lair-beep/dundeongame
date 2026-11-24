@@ -235,7 +235,7 @@ export class CharmStrikeView {
         const n = 4 + 2 * P;
         for (let i = 0; i < n; i++) {
           const ang = (i / n) * Math.PI * 2 + b;
-          const r = s * (0.25 + 0.45 * u);
+          const r = s * (0.5 + 0.35 * u);   // 2026-11-24：絵の外側から飛び散る（前は 0.25 から。絵の上に重なっていた）
           g.fillText('♥', cx + Math.cos(ang) * r, cy + Math.sin(ang) * r * 0.8);
         }
         g.restore();

@@ -201,6 +201,7 @@ export function resetRun(save) {
   save.persistent.enemyLevels = {};
   // 防具（拾った物）は、その冒険だけ（武器・装飾品は currentRun ごと新しくなる）
   if (save.persistent.equipment) save.persistent.equipment.armor = null;
+  save.persistent.rareEquip = null;   // レアスキルも、その冒険だけ（2026-11-24）
 }
 
 /** ダンジョンに入る：夢の中の勇者を、最初の姿に戻す（レベル・HP・MP・武器） */

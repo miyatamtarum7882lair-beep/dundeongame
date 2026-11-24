@@ -48,12 +48,12 @@ export const ADVENTURER_GIFTS = {
   npcWarrior: { kind: 'skill', line: '借りができたな。戦い方を少し見せてやろう' },
   npcThief: { kind: 'gold', mul: 1.5, line: 'へへ、恩に着るぜ。こいつは山分けだ' },
   npcNoble: { kind: 'gold', mul: 3, line: 'ぼ、僕を助けたことを光栄に思うがいい！ ……ほら、礼だ' },
-  npcPerformer: { kind: 'item', item: 'soothingIncense', line: 'いやはや助かった！ 舞台の香を差し上げよう' },
-  npcTank: { kind: 'item', item: 'charmAmulet', line: '……面目ない。このお守りを持っていけ' },
+  npcPerformer: { kind: 'item', item: 'trapSight', line: 'いやはや助かった！ 舞台の小道具を差し上げよう' },
+  npcTank: { kind: 'item', item: 'purifyingDrop', line: '……面目ない。この雫を持っていけ' },
   npcArcher: { kind: 'item', item: 'manaVial', line: '恩に着る。こいつを持っていってくれ' },
   npcScholar: { kind: 'skill', line: 'た、助かりました……お礼に、研究の成果を' },
   angelSister: { kind: 'mp', item: 'purityWater', line: 'ありがとうございます……！ 主のお恵みを' },
-  indigoIdol: { kind: 'item', item: 'fallNectar', line: 'ありがと！ これ、ファンの子からもらったの♪' },
+  indigoIdol: { kind: 'item', item: 'manaVial', line: 'ありがと！ これ、ファンの子からもらったの♪' },
   pinkCat: { kind: 'gold', mul: 1.5, line: 'にゃっ、助かったにゃ！ お宝、半分あげる！' }
 };
 

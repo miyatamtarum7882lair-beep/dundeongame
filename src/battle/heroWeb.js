@@ -9,7 +9,7 @@ import { BRIDGES, ZONE_SIZE } from '../data/skillTrees.js';
 import { layoutFor, HERO_LAYOUT_SEED } from '../ui/webDraw.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
 import { B } from '../data/balance.js';
-import { rareOwned, rareEquipped, grantRare, equipRare } from './rareSkill.js';
+import { rareOwned, rareEquipped, grantRare } from './rareSkill.js';
 
 export const HERO_SEED = HERO_LAYOUT_SEED;
 // レアスキルのノード ID は r:<レアスキルの ID>（data/rareSkills.js）。開く値段は balance.rareSkills.cost
@@ -96,16 +96,14 @@ export function buyHeroNode(p, id) {
 }
 
 /**
- * レアスキルのノードを押した：まだなら開く。開いていれば、持っていくものにする（もう持っていくものなら外す）
- * @returns {{ ok: boolean, message?: string, cost?: number, equipped?: string|null }}
+ * レアスキルのノードを押した：まだなら開く（開くと、冒険の中の金の宝箱から出るようになる）
+ * @returns {{ ok: boolean, message?: string, cost?: number }}
  */
 export function pressRareNode(p, id) {
   const rid = rareIdOf(id);
   if (!rid) return { ok: false, message: 'レアスキルではない' };
   if (!rareOwned(p, rid)) return buyHeroNode(p, id);
-  const next = rareEquipped(p) === rid ? null : rid;
-  equipRare(p, next);
-  return { ok: true, cost: 0, equipped: next };
+  return { ok: false, message: 'もう開いている（冒険の中の、金の宝箱から出る）' };
 }
 
 /**

@@ -2,8 +2,9 @@
 // その冒険（ラン）だけの技能。敵を balance.runSkills.everyKills 体倒すごとに、offer 個から 1 つ選べる（選ばなくてもいい）。
 //   max：何回まで取れるか / once：一度きり（取ったら消える効果） / when：選択肢に出る条件
 //   weapon：その武器を持っているときだけ出る（data/weapons.js。拠点の「◯の熟練」で増える）
-//   active：押して使う「スキル」。左上の枠に並び、クリックか 1〜5 キーで使う。
-//           枠は武器のスキル balance.runSkills.weaponSlots 枠・ほかのスキル otherSlots 枠（武器のスキルが前）。
+//   active：押して使う「スキル」。左上の枠に並び、クリックか 1〜4 キーで使う。
+//           2026-11-24：枠は武器技 2 つ（固有技・範囲技。冒険のはじめから持っている）＋ 汎用スキル otherSlots 枠。
+//           武器技は、技能を選ぶときに「Lv+1」が出る（levels.weaponMax まで）。汎用スキルは、もう一度選ぶとレベルが上がる（levels.max まで）
 //           クールダウンは balance.runSkills.active[id].cooldown（強いものほど長い）。効き目は battle/combatSkills.js・combatWeaponSkills.js
 //   数値は balance.js の runSkills.values / runSkills.active。常時の効き目は battle/heroBonus.js
 //   スキルレベル：武器以外のスキルは、もう一度選ぶとレベルが上がる（balance.runSkills.levels。最大 max）。効き目が強くなり、クールダウンが縮む
@@ -12,8 +13,6 @@ import { B as BAL } from './balance.js';
 
 export const RUN_SKILLS = [
   { id: 'attackCap', name: '攻撃上限アップ', icon: '▲', max: 2, desc: (v) => `攻撃力 +${pct(v.attackCap)}（どの武器でも）` },
-  { id: 'magicPower', name: '魔法の研鑽', icon: '✧', max: 2, when: (s) => (s.magic ?? 0) > 0, desc: (v) => `スキル「魔法の矢」の威力 +${pct(v.magicPower)}・射程 +1` },
-  { id: 'levelRestore', name: '取り戻す', icon: '↺', max: 1, once: true, when: (s, run) => levelLost(run), desc: () => 'レベルと経験値を、このダンジョンに入ったときの状態に戻す' },
   { id: 'mpUp', name: '魔力の泉', icon: '◆', max: 3, desc: (v) => `最大MP +${v.mpUp}（この冒険のあいだ）。MP も ${v.mpUp} 回復する` },
   { id: 'drainGuard', name: '吸われにくい体', icon: '◇', max: 3, desc: (v) => `吸われる MP -${pct(v.drainGuard)}` },
   { id: 'coolHead', name: '冷静な頭', icon: '❄', max: 2, desc: (v) => `いまの経験値の濃さを半分にする。この冒険のあいだ、濃くなる量 -${pct(v.coolHead)}` },
@@ -40,54 +39,63 @@ export const RUN_SKILLS = [
   { id: 'staffThrift', weapon: 'staff', name: '魔力の節約', icon: '✶', max: 2, desc: (v) => `杖で撃つときの MP -${pct(v.staffThrift)}` },
   { id: 'staffSplash', weapon: 'staff', name: '爆ぜる魔力', icon: '✶', max: 2, desc: (v) => `当たった子のまわりへの威力 +${pct(v.staffSplash)}` },
 
-  // ---- 武器のスキル（押して使う。その武器のときだけ。枠は weaponSlots） ----
-  { id: 'lunge', weapon: 'sword', name: '踏み込み斬り', icon: '⚡', active: true, color: '#ffe066', desc: (v, a) => `向いている方向へ最大 ${a.lunge.steps} マス踏み込み、前 3 マスを斬る（攻撃力 ×${a.lunge.mul}）` },
-  { id: 'whirl', weapon: 'sword', name: '旋風斬り', icon: '✺', active: true, color: '#ffe066', desc: (v, a) => `まわり 8 マスの敵すべてを斬る（攻撃力 ×${a.whirl.mul}）` },
-  { id: 'comboStance', weapon: 'sword', name: '連撃の構え', icon: '⚔', active: true, color: '#ffd36b', desc: (v, a) => `${a.comboStance.turns} ターンのあいだ、連撃率 +${pct(a.comboStance.comboAdd)}` },
-  { id: 'parry', weapon: 'sword', name: '受け流し', icon: '⛉', active: true, color: '#fff6c8', desc: (v, a) => `${a.parry.turns} ターンのあいだ、次に捕まえに来た手を 1 回はじく` },
-  { id: 'seiken', weapon: 'fist', name: '正拳', icon: '✊', active: true, color: '#ffb36b', desc: (v, a) => `正面の 1 体に、攻撃力 ×${a.seiken.mul} の一撃（触れてしまわない）` },
-  { id: 'hakkei', weapon: 'fist', name: '発勁', icon: '◉', active: true, color: '#ffcf8a', desc: (v, a) => `正面の 1 体を ${a.hakkei.push} マス吹き飛ばし、${a.hakkei.stun} ターンひるませる（攻撃力 ×${a.hakkei.mul}）` },
-  { id: 'barrage', weapon: 'fist', name: '乱打', icon: '✹', active: true, color: '#ff9a4f', desc: (v, a) => `正面の 1 体に ${a.barrage.hits} 連打（1 発 攻撃力 ×${a.barrage.mul}。1 回だけ、触れてしまうかの判定）` },
-  { id: 'kiai', weapon: 'fist', name: '気合', icon: '❂', active: true, color: '#ffe066', desc: (v, a) => `状態異常をすべて消し、${a.kiai.turns} ターンのあいだ攻撃力 ×${a.kiai.damageMul}` },
-  { id: 'sweep', weapon: 'spear', name: '薙ぎ払い', icon: '☰', active: true, color: '#bfe6ff', desc: (v, a) => `前 3 マスと、その先の 3 マスをまとめて払う（攻撃力 ×${a.sweep.mul}）` },
-  { id: 'thrust', weapon: 'spear', name: '突進突き', icon: '➤', active: true, color: '#9fd8ff', desc: (v, a) => `向いている方向の直線 ${a.thrust.len} マスを貫く（攻撃力 ×${a.thrust.mul}）` },
-  { id: 'vault', weapon: 'spear', name: '跳躍', icon: '⤒', active: true, color: '#dff3ff', desc: (v, a) => `槍を突いて、向いている方向へ ${a.vault.dist} マス跳ぶ（間に敵がいても越えられる）` },
-  { id: 'hedge', weapon: 'spear', name: '槍衾', icon: '⋔', active: true, color: '#bfe6ff', desc: (v, a) => `${a.hedge.turns} ターンのあいだ、敵のターンのあとに、隣にいる子をすべて突く（攻撃力 ×${a.hedge.mul}）` },
-  { id: 'pierceShot', weapon: 'bow', name: '貫通矢', icon: '➶', active: true, color: '#c8f7a8', desc: (v, a) => `向いている方向の直線 ${a.pierceShot.range} マスの敵を、すべて射抜く（攻撃力 ×${a.pierceShot.mul}）` },
-  { id: 'backstep', weapon: 'bow', name: '飛び退き', icon: '⇤', active: true, color: '#e6ffd6', desc: (v, a) => `向いている方向の反対へ、最大 ${a.backstep.dist} マス飛び退く` },
-  { id: 'spreadShot', weapon: 'bow', name: '拡散矢', icon: '⋘', active: true, color: '#c8f7a8', desc: (v, a) => `向いている方向と、その両隣の 3 方向へ射る（攻撃力 ×${a.spreadShot.mul}）` },
-  { id: 'pinShot', weapon: 'bow', name: '影縫い', icon: '⊸', active: true, color: '#a8e0ff', desc: (v, a) => `直線のいちばん手前の 1 体を射て、${a.pinShot.stun} ターン動けなくする（攻撃力 ×${a.pinShot.mul}）` },
-  { id: 'flamePillar', weapon: 'staff', name: '炎の柱', icon: '♨', active: true, color: '#ff9a6b', desc: (v, a) => `${a.flamePillar.range} マス以内のいちばん近い子を中心に、十字に炎が立つ（攻撃力 ×${a.flamePillar.mul}）` },
-  { id: 'meditate', weapon: 'staff', name: '瞑想', icon: '☯', active: true, color: '#d9b8ff', desc: (v, a) => `MP を最大値の ${pct(a.meditate.mpRate)} 取り戻す` },
-  { id: 'holyChain', weapon: 'staff', name: '聖なる鎖', icon: '⛓', active: true, color: '#fff0a0', desc: (v, a) => `${a.holyChain.range} マス以内のいちばん近い子を、${a.holyChain.stun} ターン縛る` },
-  { id: 'purgeLight', weapon: 'staff', name: '浄化の光', icon: '✺', active: true, color: '#ffffff', desc: (v, a) => `見えている子すべてに光（攻撃力 ×${a.purgeLight.mul}）。自分の状態異常も消える` },
+  // ---- 武器技（押して使う。その武器のときだけ。冒険のはじめから持っている）。tech：sig 固有技・area 範囲技（拳は 2 つ目の技） ----
+  //   レベルで増えるもの（balance.runSkills.levels.grow）：威力・届く距離・ひるませる・押し返す（Lv3・Lv5 で増える）
+  { id: 'lunge', weapon: 'sword', tech: 'sig', name: '踏み込み斬り', icon: '⚡', active: true, color: '#ffe066', desc: (v, a) => `向いている方向へ最大 ${a.lunge.steps} マス踏み込み、前 3 マスを斬る（攻撃力 ×${a.lunge.mul}${stun(a.lunge)}）` },
+  { id: 'whirl', weapon: 'sword', tech: 'area', name: '旋風斬り', icon: '✺', active: true, color: '#ffe066', desc: (v, a) => `まわり 8 マスの敵すべてを斬る（攻撃力 ×${a.whirl.mul}${push(a.whirl)}）` },
+  { id: 'seiken', weapon: 'fist', tech: 'sig', name: '正拳', icon: '✊', active: true, color: '#ffb36b', desc: (v, a) => `正面の 1 体に、攻撃力 ×${a.seiken.mul} の一撃（触れてしまわない${stun(a.seiken, '・')}）` },
+  { id: 'hakkei', weapon: 'fist', tech: 'area', name: '発勁', icon: '◉', active: true, color: '#ffcf8a', desc: (v, a) => `正面の 1 体を ${Math.floor(a.hakkei.push)} マス吹き飛ばし、${Math.floor(a.hakkei.stun)} ターンひるませる（攻撃力 ×${a.hakkei.mul}）` },
+  { id: 'thrust', weapon: 'spear', tech: 'sig', name: '突進突き', icon: '➤', active: true, color: '#9fd8ff', desc: (v, a) => `向いている方向の直線 ${a.thrust.len} マスを貫く（攻撃力 ×${a.thrust.mul}${stun(a.thrust)}）` },
+  { id: 'sweep', weapon: 'spear', tech: 'area', name: '薙ぎ払い', icon: '☰', active: true, color: '#bfe6ff', desc: (v, a) => `前 3 マスと、その先の 3 マスをまとめて払う（攻撃力 ×${a.sweep.mul}${push(a.sweep)}）` },
+  { id: 'pierceShot', weapon: 'bow', tech: 'sig', name: '貫通矢', icon: '➶', active: true, color: '#c8f7a8', desc: (v, a) => `向いている方向の直線 ${a.pierceShot.range} マスの敵を、すべて射抜く（攻撃力 ×${a.pierceShot.mul}${stun(a.pierceShot)}）` },
+  { id: 'spreadShot', weapon: 'bow', tech: 'area', name: '拡散矢', icon: '⋘', active: true, color: '#c8f7a8', desc: (v, a) => `向いている方向と、その両側の ${1 + Math.floor(a.spreadShot.side) * 2} 方向へ射る（攻撃力 ×${a.spreadShot.mul}）` },
+  { id: 'flamePillar', weapon: 'staff', tech: 'sig', name: '炎の柱', icon: '♨', active: true, color: '#ff9a6b', desc: (v, a) => `${a.flamePillar.range} マス以内のいちばん近い子を中心に、${(a.flamePillar.wide ?? 0) >= 1 ? '大きな' : ''}十字に炎が立つ（攻撃力 ×${a.flamePillar.mul}）` },
+  { id: 'purgeLight', weapon: 'staff', tech: 'area', name: '浄化の光', icon: '✺', active: true, color: '#ffffff', desc: (v, a) => `見えている子すべてに光（攻撃力 ×${a.purgeLight.mul}${stun(a.purgeLight)}）。自分の状態異常も消える` },
 
-  // ---- ほかのスキル（押して使う。クールダウンの短い順。枠は otherSlots） ----
-  { id: 'shockwave', name: '衝撃波', icon: '◎', active: true, color: '#ffd36b', desc: (v, a) => `隣にいる敵を ${a.shockwave.push} マス押し返し、${a.shockwave.stun} ターンひるませる（小さなダメージ）` },
-  { id: 'magic', name: '魔法の矢', icon: '✦', active: true, color: '#9fe3ff', desc: (v, a) => `${v.magicRange}マス以内の、いちばん近い見えている敵を撃つ（攻撃力 ${Math.round(v.magicRate * (1 + (a.magic.pow ?? 0)) * 100)}。MP は使わない）` },
+  // ---- 汎用スキル（押して使う。枠は otherSlots。クールダウンの短い順） ----
+  // 動く・逃げる
+  { id: 'backstep', move: true, name: '飛び退き', icon: '⇤', active: true, color: '#e6ffd6', desc: (v, a) => `向いている方向の反対へ、最大 ${a.backstep.dist} マス飛び退く（向きはそのまま）` },
+  { id: 'sprint', move: true, name: '駆け抜け', icon: '≫', active: true, color: '#ffe9a8', desc: (v, a) => `向いている方向へ、まっすぐ最大 ${a.sprint.dist} マス走る（敵の手前で止まる）` },
+  { id: 'vault', move: true, name: '跳躍', icon: '⤒', active: true, color: '#dff3ff', desc: (v, a) => `向いている方向へ ${a.vault.dist} マス跳ぶ（間に敵がいても越えられる）` },
+  { id: 'swap', move: true, name: '入れ替わり', icon: '⇄', active: true, color: '#ff9bd0', desc: (v, a) => `${a.swap.range} マス以内のいちばん近い子と、場所を入れ替える（その子は ${Math.floor(a.swap.stun)} ターン戸惑う）` },
+  { id: 'stealth', move: true, name: '気配消し', icon: '☾', active: true, color: '#b9a6ff', desc: (v, a) => `${a.stealth.turns} ターンのあいだ、隣に来るまで敵に気づかれない（匂いでも見つからない）` },
+  { id: 'blink', move: true, name: '瞬間移動', icon: '➹', active: true, color: '#9ff0ff', desc: (v, a) => `${a.blink.minDist} マス以上離れた、近くに敵のいない場所へ跳ぶ` },
+  // 整える
   { id: 'heal', name: '癒しの祈り', icon: '✚', active: true, color: '#7dffb0', desc: (v, a) => `MP を最大値の ${pct(a.heal.mpRate)} 回復する` },
   { id: 'coolSplash', name: '冷や水', icon: '≈', active: true, color: '#7fd0ff', desc: (v, a) => `経験値の濃さを ${pct(1 - a.coolSplash.densityMul)} 下げる` },
-  { id: 'cleanse', name: '清めの息', icon: '❀', active: true, color: '#ffffff', desc: (v, a) => `魅了・油断などの状態異常をすべて消し、蓄積デバフのゲージを ${a.cleanse.gaugeDrop} 下げる` },
-  { id: 'drainBack', name: '吸い返し', icon: '⇆', active: true, color: '#ff9bd0', desc: (v, a) => `隣の敵 1 体に攻撃力 ${Math.round(a.drainBack.rate * 100)} のダメージ。MP を最大値の ${pct(a.drainBack.mpRate)} 取り戻す` },
+  // 守る
   { id: 'mikiri', name: '見切り', icon: '⟡', active: true, color: '#c8f0ff', desc: (v, a) => `${a.mikiri.turns} ターンのあいだ、敵の技を避ける確率 +${pct(a.mikiri.evade)}` },
-  { id: 'focus', name: '集中', icon: '◉', active: true, color: '#ff9a4f', desc: (v, a) => `${a.focus.turns} ターンのあいだ、武器で与えるダメージ ×${a.focus.damageMul}` },
+  { id: 'steadfast', name: '不動の心', icon: '⛰', active: true, color: '#ffd6a0', desc: (v, a) => `いまの状態異常を消し、蓄積デバフのゲージを ${a.steadfast.gaugeDrop} 下げる。${a.steadfast.turns} ターンのあいだ、新しい状態異常にかからない` },
+  { id: 'barrier', name: '聖なる結界', icon: '◈', active: true, color: '#fff0a0', desc: (v, a) => `${a.barrier.turns} ターンのあいだ、吸われる MP・経験値 -${pct(1 - a.barrier.drainMul)}` },
+  // 止める・攻める
   { id: 'flash', name: '閃光', icon: '☀', active: true, color: '#fff6a8', desc: (v, a) => `${a.flash.range} マス以内の見えている敵を、${a.flash.stun} ターンひるませる（動けない）` },
   { id: 'seal', name: '封印の印', icon: '⊘', active: true, color: '#e0c0ff', desc: (v, a) => `${a.seal.range} マス以内のいちばん近い見えている敵に印。${a.seal.turns} ターンのあいだ、技も拘束も使えず、ついてくるだけになる` },
-  { id: 'stealth', name: '気配消し', icon: '☾', active: true, color: '#b9a6ff', desc: (v, a) => `${a.stealth.turns} ターンのあいだ、隣に来るまで敵に気づかれない（匂いでも見つからない）` },
-  { id: 'thornAura', name: '聖なる棘', icon: '✠', active: true, color: '#fff0a0', desc: (v, a) => `${a.thornAura.turns} ターンのあいだ、技を当ててきた子に、攻撃力 ${Math.round(a.thornAura.rate * 100)} のダメージを返す（誘いに乗ったときは返らない）` },
-  { id: 'blink', name: '瞬間移動', icon: '➶', active: true, color: '#9ff0ff', desc: (v, a) => `${a.blink.minDist} マス以上離れた、近くに敵のいない場所へ跳ぶ` },
-  { id: 'barrier', name: '聖なる結界', icon: '◈', active: true, color: '#fff0a0', desc: (v, a) => `${a.barrier.turns} ターンのあいだ、吸われる MP・経験値 -${pct(1 - a.barrier.drainMul)}` },
-  { id: 'steadfast', name: '不動の心', icon: '⛰', active: true, color: '#ffd6a0', desc: (v, a) => `いまの状態異常を消し、${a.steadfast.turns} ターンのあいだ、新しい状態異常にかからない` },
   { id: 'thunder', name: '雷鳴', icon: 'ϟ', active: true, color: '#c9a6ff', desc: (v, a) => `見えている敵すべてに、攻撃力 ${Math.round(a.thunder.rate * 100)} のダメージ` }
 ];
-// 武器のスキルは 1 回きり。ほかのスキルは、レベルを上げられる
-for (const s of RUN_SKILLS) if (s.active) s.max = s.weapon ? 1 : BAL.runSkills.levels.max;
+// 武器のスキルは 1 回きり。];
+// 武器技は levels.weaponMax まで、汎用スキルは levels.max まで、レベルを上げられる
+for (const s of RUN_SKILLS) if (s.active) s.max = s.weapon ? BAL.runSkills.levels.weaponMax : BAL.runSkills.levels.max;
 
 export const RUN_SKILLS_BY_ID = Object.fromEntries(RUN_SKILLS.map((s) => [s.id, s]));
 export const ACTIVE_SKILLS = RUN_SKILLS.filter((s) => s.active);
 
 function pct(v) {
   return `${Math.round(v * 100)}%`;
+}
+/** 説明のおまけ：ひるませる・押し返す（レベルで付く） */
+function stun(A, sep = '。') {
+  return (A.stun ?? 0) >= 1 ? `${sep}当たった子を ${Math.floor(A.stun)} ターンひるませる` : '';
+}
+function push(A) {
+  return (A.push ?? 0) >= 1 ? `。当たった子を ${Math.floor(A.push)} マス押し返す` : '';
+}
+
+// ターン・マス・回数の項目（レベルで増えても、切り捨てて整数のまま）
+const INT_FIELDS = new Set(['steps', 'stun', 'push', 'len', 'range', 'side', 'wide', 'dist', 'turns', 'minDist', 'safeRange', 'gaugeDrop']);
+
+/** その武器の武器技（[固有技, 範囲技]） */
+export function weaponTechIds(weapon) {
+  return RUN_SKILLS.filter((s) => s.weapon === weapon && s.tech).sort((a, b) => (a.tech === 'sig' ? -1 : 1) - (b.tech === 'sig' ? -1 : 1)).map((s) => s.id);
 }
 
 /** ダンジョンに入ったときより、レベル（か経験値）が下がっているか */
@@ -98,12 +106,13 @@ export function levelLost(run) {
   return h.level < e.level || (h.level === e.level && h.exp < e.exp);
 }
 
-/** 覚えているスキル（左上の枠の順。武器のスキルが前、そのあとにほかのスキル。それぞれ覚えた順） */
-export function activeSkillIds(run, max = 5) {
+/** 覚えているスキル（左上の枠の順。武器技（固有技・範囲技）が前、そのあとに汎用スキル（覚えた順）） */
+export function activeSkillIds(run, max = 4) {
   const have = run?.runSkills ?? {};
   const list = (run?.skillSlots ?? []).filter((id) => RUN_SKILLS_BY_ID[id]?.active && have[id]);
   for (const s of ACTIVE_SKILLS) if (have[s.id] && !list.includes(s.id)) list.push(s.id);
-  const weapon = list.filter((id) => RUN_SKILLS_BY_ID[id].weapon);
+  const weapon = weaponTechIds(run?.hero?.weapon ?? 'sword').filter((id) => have[id]);
+  for (const id of list) if (RUN_SKILLS_BY_ID[id].weapon && !weapon.includes(id)) weapon.push(id);
   const other = list.filter((id) => !RUN_SKILLS_BY_ID[id].weapon);
   return [...weapon, ...other].slice(0, max);
 }
@@ -113,7 +122,7 @@ export function skillSlotRoom(run, B) {
   const ids = activeSkillIds(run, 99);
   const w = ids.filter((id) => RUN_SKILLS_BY_ID[id].weapon).length;
   const R = B?.runSkills ?? {};
-  return { weapon: Math.max(0, (R.weaponSlots ?? 2) - w), other: Math.max(0, (R.otherSlots ?? 3) - (ids.length - w)) };
+  return { weapon: Math.max(0, (R.weaponSlots ?? 2) - w), other: Math.max(0, (R.otherSlots ?? 2) - (ids.length - w)) };
 }
 
 /** そのスキルの枠が空いているか */
@@ -133,7 +142,8 @@ export function runSkillCandidates(run, B = null, persistent = null) {
   const have = run.runSkills ?? {};
   const weapon = run.hero?.weapon ?? 'sword';
   const pool = new Set(weaponPoolIds(persistent, weapon));
-  return RUN_SKILLS.filter((s) => (have[s.id] ?? 0) < s.max
+  return RUN_SKILLS.filter((s) => s.active   // 2026-11-24：常に効く技能は、レリック（宝箱）になった
+    && (have[s.id] ?? 0) < s.max
     && (!s.when || s.when(have, run))
     && (!s.weapon || (s.weapon === weapon && pool.has(s.id)))
     && slotOpenFor(run, B, s));
@@ -146,14 +156,15 @@ export function runSkillCandidates(run, B = null, persistent = null) {
 export function skillParams(B, id, level = 1) {
   const base = B.runSkills.active[id] ?? {};
   const L = B.runSkills.levels;
-  const k = Math.max(0, Math.min(L.max, level) - 1);
+  const tech = Boolean(RUN_SKILLS_BY_ID[id]?.weapon);   // 武器技：weaponMax まで・縮み方は weaponCdCut
+  const k = Math.max(0, Math.min(tech ? L.weaponMax : L.max, level) - 1);
   const out = { ...base };
   for (const [f, d] of Object.entries(L.grow[id] ?? {})) {
     const b0 = base[f] ?? 0;
     const v = b0 + d * k;
-    out[f] = Number.isInteger(base[f]) ? Math.floor(v + 1e-9) : Math.round(v * 1000) / 1000;
+    out[f] = INT_FIELDS.has(f) ? Math.floor(v + 1e-9) : Math.round(v * 1000) / 1000;
   }
-  if (base.cooldown) out.cooldown = Math.max(1, Math.round(base.cooldown * (1 - L.cdCut * k)));
+  if (base.cooldown) out.cooldown = Math.max(1, Math.round(base.cooldown * (1 - (tech ? L.weaponCdCut : L.cdCut) * k)));
   return out;
 }
 
@@ -162,7 +173,7 @@ export function runSkillDesc(skill, B, level = 1) {
   const R = B.runSkills;
   const a = skill.active ? { ...R.active, [skill.id]: skillParams(B, skill.id, level) } : R.active;
   const text = skill.desc(R.values, a);
-  const tag = skill.active ? (skill.weapon ? '【武器のスキル】' : '【スキル】') : (skill.weapon ? '【武器の能力】' : '');
+  const tag = skill.active ? (skill.tech === 'sig' ? '【固有技】' : skill.tech ? (skill.weapon === 'fist' ? '【武器技】' : '【範囲技】') : skill.move ? '【汎用・動き】' : '【汎用】') : (skill.weapon ? '【武器の能力】' : '');
   return skill.active ? `${tag}${text}。使うと ${a[skill.id].cooldown} ターン使えない` : `${tag}${text}`;
 }
 

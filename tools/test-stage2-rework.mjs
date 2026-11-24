@@ -73,6 +73,7 @@ function openSpot(t) {
   assert.ok(holdChance(t.c, e) < p0, '続けてつかまえるほど、抜けやすい');
   // 隣のまま動く（離れない向き）なら、つかまえない
   t.exp.turnCount += 5;
+  t.c.conditions.run.statuses = [];   // 5 ターンたった（動けないは切れている。テストではターンを進めないので、ここで外す）
   const before = { x: t.hero.tx, y: t.hero.ty };
   withRandom(0, () => t.exp.doMove(0, 1, false));
   assert.notDeepEqual({ x: t.hero.tx, y: t.hero.ty }, before, '隣のままなら、歩ける');

@@ -98,7 +98,8 @@ const ptsOf = (t, id) => Object.values(t.save.persistent.skillTrees?.[id]?.pts ?
   assert.ok(!t.exp.spills.includes(s1), '拾った');
   assert.ok(neko.level > lv0 || neko.exp > exp0, 'その子が育つ');
   assert.ok(ptsOf(t, 'nekoMaid') > p0, 'その子のスキルウェブが進む');
-  const q = t.exp.freeNear(s2.x + 1, s2.y);
+  // となり（こぼれのマスそのものではない、空いたマス）
+  const q = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([dx, dy]) => ({ x: s2.x + dx, y: s2.y + dy })).find((c) => t.exp.map.isWalkable(c.x, c.y) && !t.exp.unitAt(c.x, c.y) && !t.exp.spills.some((o) => o.x === c.x && o.y === c.y)) ?? t.exp.freeNear(s2.x + 1, s2.y);
   e.moveTo(q.x, q.y);
   t.c.spillPickTurn();
   assert.ok(t.exp.spills.includes(s2), 'あしうら小悪魔も、となりからは拾わない');

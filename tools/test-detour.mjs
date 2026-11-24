@@ -132,16 +132,16 @@ for (let i = 0; i < 10; i++) {
   const got = b.c.grantEntrySkill();
   assert.ok(typeof got === 'string' && b.save.currentRun.runSkills[got] === 1);
 
-  // 戦いの勘：8 体ごとに選べる
+  // 戦いの勘：15 − 2 = 13 体ごとに選べる
   const k = enter();
   k.save.persistent.baseUpgrades.battleSense = 2;
   let n = 0;
   k.c.on('runSkillOffer', () => { n += 1; });
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 26; i++) {
     k.c.runSkillOnKill();
     k.save.currentRun.runSkillOffer = null;
   }
-  assert.equal(n, 2, '16 体で 2 回');
+  assert.equal(n, 2, '26 体で 2 回');
 }
 
 // 早送りの時計：speed 倍で進む

@@ -960,15 +960,18 @@ export class BattleFx {
   }
 
   // ワールド座標の演出（ダメージ数字・斬撃・火花など）
-  drawWorld(g) {
+  //   part（2026-11-24）：'fx' はハート・火花など、'text' は数字と吹き出し（チャームポイントの絵を、そのあいだに描く）。'all' は両方
+  drawWorld(g, part = 'all') {
     const cam = this.getCam();
     g.save();
     g.translate(-Math.round(cam.x + this.offset.x), -Math.round(cam.y + this.offset.y));
-    for (const it of this.items) if (GROUND_KINDS.has(it.kind)) DRAWERS[it.kind](g, it, it.age / it.life);
-    for (const it of this.items) {
-      if (!GROUND_KINDS.has(it.kind) && !TOP_KINDS.has(it.kind)) DRAWERS[it.kind]?.(g, it, it.age / it.life);
+    if (part !== 'text') {
+      for (const it of this.items) if (GROUND_KINDS.has(it.kind)) DRAWERS[it.kind](g, it, it.age / it.life);
+      for (const it of this.items) {
+        if (!GROUND_KINDS.has(it.kind) && !TOP_KINDS.has(it.kind)) DRAWERS[it.kind]?.(g, it, it.age / it.life);
+      }
     }
-    for (const it of this.items) if (TOP_KINDS.has(it.kind)) DRAWERS[it.kind](g, it, it.age / it.life);
+    if (part !== 'fx') for (const it of this.items) if (TOP_KINDS.has(it.kind)) DRAWERS[it.kind](g, it, it.age / it.life);
     g.restore();
   }
 

@@ -26,8 +26,17 @@ export const WEAKNESSES = {
   trap: { kind: 'trap', label: '罠に弱い', icon: '罠', color: '#ff6f91', desc: '悪い罠を踏んでから 12 ターンのあいだに吸われる量' },
   // おっぱいサキュバス専用（スキルウェブ「おっぱいの刻印」で付く）。「胸に弱い」と重なる
   bustSlave: { kind: 'bustSlave', label: 'おっぱいに逆らえない', icon: '乳', color: '#ff3355', desc: 'だれの胸の攻めでも吸われる量。胸の子を叩くと、% の半分の確率で胸に触れてしまう' },
-  // お尻シーフのイベント「お尻を追いかけて」の「おしりでハメハメ」で付く（2026-11-21）
-  hipHame: { kind: 'hipHame', label: 'お尻にハメられ癖', icon: '嵌', color: '#ff9933', desc: 'だれのお尻の攻めでも吸われる量。壁ぎわ・行き止まりでは、その倍' }
+  // ---- イベントの専用デバフ（2026-11-24）：special。一度付いたら、もう溜まらない（fixedPct で固定）。効果は大きい。欄では、特別な枠に出す。
+  //   すべてのドレイン（weakTotal）には数えない
+  // お尻シーフのイベント「お尻を追いかけて」の「おしりでハメハメ」で付く
+  hipHame: { kind: 'hipHame', label: 'お尻にハメられ癖', icon: '嵌', color: '#ff9933', special: true, fixedPct: 40, from: 'お尻シーフ「お尻を追いかけて」',
+    desc: 'だれのお尻の攻めでも吸われる量。壁ぎわ・行き止まりでは、その倍' },
+  // セクシーバニーのイベント「ショータイム」で付く：セクシービームだけに、ひどく弱くなる
+  showBeam: { kind: 'showBeam', label: 'セクシービームに弱い', icon: '光', color: '#ff3355', special: true, fixedPct: 80, from: 'セクシーバニー「ショータイム」',
+    desc: 'セクシービーム（ゼロ距離・拡散・全力・最終公演も）で吸われる量' },
+  // あしうら小悪魔のイベント「あしうら按摩屋さん」で付く：経験値をまき散らしやすい体に
+  spillHabit: { kind: 'spillHabit', label: 'こぼれ癖', icon: '零', color: '#9966ff', special: true, fixedPct: 100, from: 'あしうら小悪魔「按摩屋さん」',
+    desc: '踏みこぼしで、こぼれる経験値が 1 つ多い。スキル・ノードもこぼれやすい（×2）。踏みこぼしの技を受けると、必ずこぼれる', noDrain: true }
 };
 
 export const WEAKNESS_IDS = Object.keys(WEAKNESSES);

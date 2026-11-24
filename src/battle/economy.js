@@ -9,7 +9,8 @@
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { CONDITIONS } from '../data/conditioning.js';
 import { ITEMS, BASE_UPGRADES } from '../data/shopCatalog.js';
-import { ARMORS, ACCESSORY_SLOTS, armorMpRate } from '../data/equipment.js';
+import { ARMORS, armorMpRate } from '../data/equipment.js';
+import { addRelic, relicDef } from './relicSystem.js';
 import { loseHeroExp } from './expDrain.js';
 import { expNeeded } from './damage.js';
 import { corruptionState } from '../data/corruption.js';
@@ -127,8 +128,7 @@ export class Economy {
   }
 
   expRewardMul() {
-    const perfume = (this.run.perfumeTurns ?? 0) > 0 ? this.B.economy.perfumeExpMul : 1;
-    return perfume * expGainMul(this.combat.save, this.B);   // 経験の心得・技能「経験の糧」
+    return expGainMul(this.combat.save, this.B);   // 経験の心得・技能「経験の糧」
   }
 
   // 盗む技が当たった：お金と、ときどきアイテムを盗まれる
@@ -208,7 +208,7 @@ export class Economy {
   canSnatch(e) {
     if (!e || e.kind !== 'enemy' || !this.combat.isFenceThief?.(e)) return false;
     if ((e.snatchCooldown ?? -Infinity) > this.combat.exp.turnCount) return false;
-    return Object.values(this.p.consumables).some((n) => n > 0) || (this.run.relicBag ?? []).length > 0;
+    return Object.values(this.p.consumables).some((n) => n > 0);
   }
 
   /** シーフがポーチを漁って、盗む（クエストの始まり）。盗んだ物を返す */
@@ -218,19 +218,16 @@ export class Economy {
     const S = this.B.itemSnatch;
     e.snatchCooldown = c.exp.turnCount + S.cooldownTurns;
     c.actedThisTurn = true;
-    const items = Object.entries(this.p.consumables).filter(([, n]) => n > 0).map(([id]) => ({ kind: 'item', id }));
-    const relics = (this.run.relicBag ?? []).map((r, i) => ({ kind: 'relic', id: r.id, bagIndex: i }));
-    const pool = [...items, ...relics];
+    const pool = Object.entries(this.p.consumables).filter(([, n]) => n > 0).map(([id]) => ({ kind: 'item', id }));
     const pick = pool[Math.floor(Math.random() * pool.length)];
-    if (pick.kind === 'item') this.p.consumables[pick.id] -= 1;
-    else this.run.relicBag.splice(pick.bagIndex, 1);
+    this.p.consumables[pick.id] -= 1;
     const loot = { kind: pick.kind, id: pick.id };
     const hero = c.exp.hero;
     const hb = c.body(hero);
     const eb = c.body(e);
     const eh = c.head(e);
     const th = c.theme(e);
-    const name = pick.kind === 'item' ? ITEMS[pick.id].name : RELICS[pick.id]?.name ?? '装飾品';
+    const name = pick.kind === 'item' ? ITEMS[pick.id].name : RELICS[pick.id]?.name ?? 'レリック';
     e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
     c.emit('anim', { unit: e, tag: 'skill_blowKiss' });
     c.fx({ type: 'ring', x: hb.x, y: hb.y + 6, r: 30, squash: 0.6, color: th.main, width: 3, alpha: 0.7, life: 0.4 });
@@ -282,48 +279,17 @@ export class Economy {
     }
   }
 
-  // ---- 装飾品（2 枠）：拾うと空いている枠に着ける。埋まっていたら持ち物へ（ステータス画面で付け替える）----
-  /** 拾った装飾品。戻り値 { equipped, cursed, message } */
+  // ---- レリック（2026-11-24。装飾品をまとめた）----
+  /** レリックを 1 つ得る（取り返した・化かされた など。数の上限を超えても足す）。戻り値 { ok, cursed, message } */
   gainRelic(r) {
-    const run = this.run;
-    run.relics ??= [];
-    run.relicBag ??= [];
-    const def = RELICS[r.id];
-    if (run.relics.length < ACCESSORY_SLOTS) {
-      run.relics.push({ id: r.id });
-      return { ok: true, equipped: true, cursed: Boolean(def.cursed), message: def.cursed ? `${def.name}は、呪われていた……！（${def.cost}）` : `${def.name}を身に着けた（${def.desc}）` };
-    }
-    run.relicBag.push({ id: r.id, known: Boolean(r.known) });
-    return { ok: true, equipped: false, message: `${def.name}を拾った（装飾品の枠が埋まっている。ステータス画面で付け替えられる）` };
-  }
-
-  /** 装飾品の付け替え：slot（0/1）を、持ち物の bagIndex と入れ替える（bagIndex が null なら外す）。呪いは外せない */
-  swapRelic(slot, bagIndex) {
-    const run = this.run;
-    run.relics ??= [];
-    run.relicBag ??= [];
-    const cur = run.relics[slot] ?? null;
-    if (cur && RELICS[cur.id]?.cursed) return { ok: false, message: `${RELICS[cur.id].name}は呪われていて、外せない` };
-    const next = bagIndex === null || bagIndex === undefined ? null : run.relicBag[bagIndex];
-    if (bagIndex !== null && bagIndex !== undefined && !next) return { ok: false, message: 'もう無い' };
-    if (next) run.relicBag.splice(bagIndex, 1);
-    if (cur) run.relicBag.push({ id: cur.id, known: true });
-    if (next) {
-      if (slot < run.relics.length) run.relics[slot] = { id: next.id };
-      else run.relics.push({ id: next.id });
-    } else if (cur) run.relics.splice(slot, 1);
-    const def = next ? RELICS[next.id] : null;
-    if (def?.cursed) {
-      this.combat.cursedFx?.(def);
-    }
-    this.combat.emit('persist');
-    return { ok: true, cursed: Boolean(def?.cursed), message: def ? (def.cursed ? `${def.name}は、呪われていた……！（${def.cost}）` : `${def.name}を身に着けた`) : `${RELICS[cur?.id]?.name ?? ''}を外した` };
+    const d = relicDef(r.id, this.B);
+    if (!d || !addRelic(this.run, r.id, this.B, { force: true })) return { ok: false, message: '' };
+    return { ok: true, cursed: d.cursed, message: d.cursed ? `${d.name}は、呪われていた……！（${d.cost}）` : `レリック「${d.name}」を手に入れた（${d.desc}）` };
   }
 
   // ---- アイテム ----
   canUseItem(id) {
     if (!ITEMS[id] || ITEMS[id].passive) return false;
-    if (id === 'uncurseCharm' && !hasCurse(this.run)) return false;   // 呪いが無ければ使わない
     if (id === 'trapSight' && !(this.combat.exp?.floorTraps ?? []).some((t) => !t.revealed)) return false;   // 見えていないトラップが無ければ使わない
     if (this.combat.heroSealed?.({ items: true })) return false;   // お尻の封印（ウェブ「道具も封印」）
     return (this.p.consumables[id] ?? 0) > 0 && !this.combat.bound && !this.combat.defeated;
@@ -339,11 +305,7 @@ export class Economy {
     const hb = c.body(c.exp.hero);
     const hy = c.head(c.exp.hero).y;
     let message = '';
-    if (id === 'soothingIncense') {
-      const gauges = this.run.heroStatus?.gauges ?? {};
-      for (const k of Object.keys(gauges)) gauges[k] = Math.max(0, gauges[k] - E.incenseDrop);
-      message = '甘い残り香が、少し薄れた';
-    } else if (id === 'purifyingDrop') {
+    if (id === 'purifyingDrop') {
       if (this.run.heroStatus) this.run.heroStatus.statuses = [];
       message = '体にまとわりつく誘惑が、すっと消えた';
     } else if (id === 'manaVial') {
@@ -351,35 +313,15 @@ export class Economy {
       hs.mp += n;
       c.fx({ type: 'damage', x: hb.x, y: hy - 20, text: `MP +${n}`, style: 'heal' });
       message = `MP が ${n} 回復した`;
-    } else if (id === 'fallNectar') {
-      const F = this.B.fallItems;
-      const d = shiftCorruption(this.p, F.nectarPts);
-      const n = Math.min(hs.maxMp - hs.mp, Math.round(hs.maxMp * F.nectarMp));
-      hs.mp += n;
-      c.fx({ type: 'damage', x: hb.x, y: hy - 20, text: `MP +${n}`, style: 'heal' });
-      c.fx({ type: 'wash', color: '#ff4fa3', alpha: 0.3, mode: 'full', life: 1.2 });
-      message = `甘い……体の奥まで、とろけていく（堕ち度 +${d}）`;
     } else if (id === 'purityWater') {
       const d = shiftCorruption(this.p, -this.B.fallItems.purityPts);
       c.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 90, color: '#9fe3ff', width: 6, alpha: 0.9, life: 0.9 });
       message = `冷たい水が、甘い熱を洗い流していく（堕ち度 ${d}）`;
-    } else if (id === 'uncurseCharm') {
-      const off = (this.run.relics ?? []).filter((r) => RELICS[r.id]?.cursed);
-      this.run.relics = (this.run.relics ?? []).filter((r) => !RELICS[r.id]?.cursed);
-      c.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 100, color: '#ffffff', width: 7, alpha: 0.95, life: 0.9 });
-      const names = off.map((r) => RELICS[r.id].name).join('・');
-      c.emit('log', 'relicCleansed', { names });
-      message = `${names}の呪いが、ほどけて落ちた`;
     } else if (id === 'trapSight') {
       const n = c.revealFloorTraps();
       c.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 140, color: '#c9f0ff', width: 6, alpha: 0.9, life: 1.1 });
       c.fx({ type: 'wash', color: '#9fe3ff', alpha: 0.18, mode: 'full', life: 0.8, inSec: 0.05 });
       message = `水晶が光って、この階のトラップが ${n} 個見えた`;
-    } else if (id === 'lurePerfume') {
-      this.run.perfumeTurns = E.perfumeTurns;
-      for (const u of c.exp.units) if (u.kind === 'enemy') u.lured = true;
-      c.fx({ type: 'cloud', from: hb, to: hb, colors: ['#ff9fd0', '#ffd6ec', '#ff4fa3'], count: 16, r: [20, 70], life: 1.6, spread: 80, lift: 20 });
-      message = '甘い香りが広がる……この階の敵が、みんな寄ってくる';
     }
     c.fx({ type: 'burst', x: hb.x, y: hy, shapes: ['star', 'heart'], colors: ['#ffffff', '#9fe3ff', '#ffd6ec'], count: 12, speed: [40, 120], size: [4, 7], life: 0.8 });
     c.emit('se', { id: 'itemUse' });
@@ -388,21 +330,7 @@ export class Economy {
     return { ok: true, message: `${ITEMS[id].name}：${message}` };
   }
 
-  // 絶頂の瞬間の吸い上げを、身代わりのお守りが1回だけ防ぐ
-  consumeAmulet() {
-    if ((this.p.consumables.charmAmulet ?? 0) <= 0) return false;
-    this.p.consumables.charmAmulet -= 1;
-    const c = this.combat;
-    const hb = c.body(c.exp.hero);
-    c.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 80, color: '#9fe3ff', width: 6, alpha: 0.9, life: 0.7 });
-    c.fx({ type: 'callout', x: hb.x, y: c.head(c.exp.hero).y - 90, text: '身代わりのお守りが砕けた！', color: '#9fe3ff', size: 24, life: 1.6 });
-    c.emit('se', { id: 'autoGuard' });
-    c.emit('log', 'amuletBlock', {});
-    return true;
-  }
-
   endTurn() {
-    if ((this.run.perfumeTurns ?? 0) > 0) this.run.perfumeTurns -= 1;
     if (this.run.neonGaze?.turns > 0) this.run.neonGaze.turns -= 1;
   }
 
@@ -576,8 +504,8 @@ export class Economy {
   applyNewRun() {
     const p = this.p;
     const u = p.baseUpgrades;
-    const amulets = u.amulet ?? 0;
-    if ((p.consumables.charmAmulet ?? 0) < amulets) p.consumables.charmAmulet = amulets;
+    const drops = u.startDrop ?? 0;   // 雫の持ち込み
+    if ((p.consumables.purifyingDrop ?? 0) < drops) p.consumables.purifyingDrop = drops;
     const vials = u.startVial ?? 0;   // 小瓶の持ち込み
     if ((p.consumables.manaVial ?? 0) < vials) p.consumables.manaVial = vials;
     this.applyBaseStats();

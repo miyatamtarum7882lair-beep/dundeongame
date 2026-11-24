@@ -24,10 +24,13 @@ export function attrWeakMul(p, attr) {
   return id ? weakMul(p, id) : 1;
 }
 
-/** 弱さの合計（%） */
+/** 弱さの合計（%）。イベントの専用デバフ（special）は数えない */
 export function weakTotal(p) {
-  return Object.keys(WEAKNESSES).reduce((s, id) => s + weakPct(p, id), 0);
+  return Object.keys(WEAKNESSES).filter((id) => !WEAKNESSES[id].special).reduce((s, id) => s + weakPct(p, id), 0);
 }
+
+/** その専用デバフを持っているか */
+export const hasSpecialWeakness = (p, id) => weakPct(p, id) > 0;
 
 /** すべてのドレインの倍率：弱さが step 増えるたびに +globalPer% */
 export function globalWeakMul(p, B) {
@@ -43,6 +46,12 @@ export function addWeakness(p, B, id, pct = B.weakness.step) {
   if (!WEAKNESSES[id] || !(pct > 0)) return null;
   const w = store(p);
   const before = weakPct(p, id);
+  // イベントの専用デバフ：一度付いたら溜まらない（fixedPct で固定）
+  if (WEAKNESSES[id].special) {
+    if (before > 0) return null;
+    w[id] = WEAKNESSES[id].fixedPct;
+    return { id, before, after: w[id], special: true };
+  }
   w[id] = Math.round((before + pct) * 100) / 100;
   return { id, before, after: w[id] };
 }

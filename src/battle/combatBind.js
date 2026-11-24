@@ -35,7 +35,6 @@ export const bindMethods = {
       this.autoGuardBind(e);
       return;
     }
-    if (!this.bound && (!choiceResult || ['charge', 'timeout', 'unite'].includes(choiceResult.answer)) && this.tryParry?.(e)) return;   // 剣のスキル「受け流し」
     if (this.bound) return this.addBoundBinder(e, skillId);
     if (!choiceResult && this.offerChoice(e, skillId, (result) => this.startBound(e, skillId, preFlashed, result))) return;
     // 拘束の台詞は、拘束の演出（大きな文字）と重なるので吹き出しは出さない
@@ -285,7 +284,7 @@ export const bindMethods = {
     // デバフ・記憶などで増える分は弱める（増えすぎて抜け出せないのを防ぐ）
     const raw = this.buffs.mult('escapeNeed') * condMul;
     const damp = this.B.escape.debuffDamp ?? 1;
-    const mul = raw > 1 ? 1 + (raw - 1) * damp : raw;
+    const mul = Math.min(this.B.escape.maxMul ?? 1.5, raw > 1 ? 1 + (raw - 1) * damp : raw);   // 2026-11-24：増えても +50% まで
     return Math.max(1, Math.round(base * mul));
   },
 

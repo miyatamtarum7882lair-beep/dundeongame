@@ -221,6 +221,9 @@ export class FlashbackFx {
 
     g.save();
 
+    // 2026-11-24：絵があるときは、絵の外側に（前は絵の上に大きなハートを塗り、チャームポイントが見えにくかった）
+    const artR = a.art ? this.cfg.art.sizePx * 0.55 : 0;
+    const inner = Math.max(h.sizePx * 0.45, artR);
     // 波紋: 拍ごとに、ハート形の輪が外へ広がって消える
     g.lineJoin = 'round';
     for (const t of times) {
@@ -228,7 +231,7 @@ export class FlashbackFx {
       const u = ringProgress(a.age, t, life);
       if (u == null) continue;
       const ease = 1 - (1 - u) * (1 - u);
-      const half = (h.sizePx * 0.45) + (h.ringMaxPx * 0.5 - h.sizePx * 0.45) * ease;
+      const half = inner + (Math.max(h.ringMaxPx * 0.5, inner * 1.6) - inner) * ease;
       const alpha = h.ringAlpha * (1 - u) * (1 - u) * a.scale;
       if (alpha <= 0.003) continue;
       g.strokeStyle = `rgba(${lightRgb}, ${alpha.toFixed(4)})`;
@@ -239,10 +242,12 @@ export class FlashbackFx {
 
     // 大きなハート: 淡い塗りと縁取り。拍の瞬間に大きさだけ膨らむ
     if (level > 0.003) {
-      const s = (h.sizePx / 2) * beatScale(a.age, times, h);
+      const s = Math.max(h.sizePx / 2, artR * 1.05) * beatScale(a.age, times, h);
       heartPath(g, cx, cy, s);
-      g.fillStyle = `rgba(${baseRgb}, ${(h.fillAlpha * level).toFixed(4)})`;
-      g.fill();
+      if (!a.art) {   // 絵があるときは、塗らない（縁どりだけ）
+        g.fillStyle = `rgba(${baseRgb}, ${(h.fillAlpha * level).toFixed(4)})`;
+        g.fill();
+      }
       g.strokeStyle = `rgba(${lightRgb}, ${(h.lineAlpha * level).toFixed(4)})`;
       g.lineWidth = h.lineWidthPx;
       g.stroke();
@@ -255,8 +260,9 @@ export class FlashbackFx {
       const alpha = h.smallAlpha * smallHeartAlpha(u);
       if (alpha <= 0.003) continue;
       const ease = 1 - (1 - u) * (1 - u);
-      const x = cx + Math.cos(q.angle) * q.reach * ease + Math.sin(q.sway + a.age * 3) * 8 * u;
-      const y = cy + Math.sin(q.angle) * q.reach * 0.8 * ease - 36 * u;
+      const r0 = artR * 0.95;   // 絵のふちから飛び出す
+      const x = cx + Math.cos(q.angle) * (r0 + q.reach * ease) + Math.sin(q.sway + a.age * 3) * 8 * u;
+      const y = cy + Math.sin(q.angle) * (r0 + q.reach * ease) * 0.8 - 36 * u;
       g.globalAlpha = Math.min(1, alpha);
       heartPath(g, x, y, (q.size / 2) * (0.6 + 0.5 * ease));
       g.fill();

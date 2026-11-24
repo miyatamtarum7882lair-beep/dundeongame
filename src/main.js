@@ -13,7 +13,9 @@ import { openPickupView } from './ui/pickupView.js';
 import { snapshot, withChange, compareBox, gearResist, statusTable } from './ui/heroStatus.js';
 import { openStatusView } from './ui/statusView.js';
 import { openGuideCatView } from './ui/guideCatView.js';
-import { ACCESSORY_SLOTS, WEAPON_ITEMS, ARMORS, makeWeaponItem, makeArmor } from './data/equipment.js';
+import { WEAPON_ITEMS, ARMORS, makeWeaponItem, makeArmor } from './data/equipment.js';
+import { openRelicOfferView } from './ui/relicOfferView.js';
+import { heldRelics, relicDef, addRelic } from './battle/relicSystem.js';
 import { openDebugLoadoutView } from './ui/debugLoadoutView.js';
 import { openToutView } from './ui/toutView.js';
 import { openDetourView } from './ui/detourView.js';
@@ -1050,7 +1052,7 @@ exploration.on('pickupEquip', (pk) => {
   clock.pause('pickup');
   audio.playSE('skillEvolve');
   pickupView = openPickupView({
-    B, info: pickupInfo(pk, save, B), rare: pk.kind === 'weapon' || pk.kind === 'weaponItem' || pk.kind === 'relic', compare: pickupCompare(pk),
+    B, info: pickupInfo(pk, save, B), rare: pk.kind === 'weapon' || pk.kind === 'weaponItem', compare: pickupCompare(pk),
     onChoose: (choice) => {
       pickupView = null;
       clock.resume('pickup');
@@ -1126,6 +1128,9 @@ exploration.on('nightFall', ({ levelAdd }) => {
 exploration.on('goldCashOut', ({ gold, rp }) => {
   floatLog.push({ text: `余ったお金 ${gold}G を、雪辱ポイント ${rp} に換えた`, color: 'cyan', mark: '▲', importance: 'major' });
 });
+exploration.on('relicCashOut', ({ count, rp, rare }) => {
+  floatLog.push({ text: rare ? `レアスキル「${rare}」を、雪辱ポイント ${rp} に換えた` : `持っていたレリック ${count} つを、雪辱ポイント ${rp} に換えた`, color: 'cyan', mark: '✦', importance: 'major' });
+});
 // 敗北：夢魔の夢に囚われる
 exploration.on('dreamCaptured', ({ stageId } = {}) => {
   const text = stageId === 'boudoir'
@@ -1158,6 +1163,41 @@ function showRunSkillOffer() {
   });
 }
 combat.on('runSkillOffer', () => later(0.9, () => showRunSkillOffer()));
+// 宝箱を開けた：レリックを 1 つ選ぶ（選ぶまで時間は止まる）
+let relicView = null;
+function showRelicOffer() {
+  const offer = save.currentRun.relicOffer;
+  if (relicView || runSkillView || !offer?.length) return;
+  clock.pause('relic');
+  audio.playSE('skillBuff');
+  relicView = openRelicOfferView({
+    B, options: offer, run: save.currentRun, title: save.currentRun.relicOfferTitle ?? null,
+    onChoose: (id) => {
+      relicView = null;
+      combat.chooseRelic(id);
+      clock.resume('relic');
+      scheduleSave(save);
+      showRunSkillOffer();
+    }
+  });
+}
+combat.on('relicOffer', () => later(0.5, () => showRelicOffer()));
+// 金の宝箱：レアスキルを 1 つ選ぶ
+combat.on('rareOffer', ({ current }) => later(0.6, () => {
+  const offer = save.currentRun.rareOffer;
+  if (relicView || !offer?.length) return;
+  clock.pause('relic');
+  audio.playSE('skillBuff');
+  relicView = openRelicOfferView({
+    B, options: offer, run: save.currentRun, kind: 'rare', current,
+    onChoose: (id) => {
+      relicView = null;
+      combat.chooseRare(id);
+      clock.resume('relic');
+      scheduleSave(save);
+    }
+  });
+}));
 // イベントの選択肢（見習いサキュバスを見逃す・とどめをさす など。battle/combatEvents.js）
 let eventChoiceView = null;
 combat.on('eventChoice', (spec) => later(0.5, () => {
@@ -1386,11 +1426,7 @@ function pickupCompare(pk) {
   let after = null;
   if (pk.kind === 'weapon') after = withChange(save, (s) => { s.currentRun.hero.weaponPlus = (s.currentRun.hero.weaponPlus ?? 0) + (pk.item.plus ?? 1); });
   else if (pk.kind === 'weaponItem') after = withChange(save, (s) => { s.currentRun.hero.weapon = pk.item.type; s.currentRun.hero.weaponItem = structuredClone(pk.item); });
-  else if (pk.kind === 'relic') {
-    // 呪われているかは着けるまで分からない：見抜けていて、枠が空いているときだけ
-    if (!pk.item.known || (save.currentRun.relics ?? []).length >= ACCESSORY_SLOTS) return null;
-    after = withChange(save, (s) => { s.currentRun.relics = [...(s.currentRun.relics ?? []), { id: pk.item.id }]; });
-  } else if (pk.kind === 'gear') after = withChange(save, (s) => { s.persistent.equipment.armor = structuredClone(pk.item); });
+  else if (pk.kind === 'gear') after = withChange(save, (s) => { s.persistent.equipment.armor = structuredClone(pk.item); });
   if (!after) return null;
   const env = statusEnv();
   return compareBox(snapshot(save, B, env), snapshot(after, B, env), { title: '装備すると' });
@@ -1413,8 +1449,11 @@ function applyDebugLoadout() {
   }
   save.persistent.equipment ??= {};
   if (lo?.armor && ARMORS[lo.armor]) save.persistent.equipment.armor = makeArmor(lo.armor);
-  const ids = (lo?.relics ?? []).filter((id) => RELICS[id]).slice(0, ACCESSORY_SLOTS);
-  if (ids.length) run.relics = ids.map((id) => ({ id }));
+  const ids = (lo?.relics ?? []).filter((id) => relicDef(id, B));
+  if (ids.length) {
+    run.relics = [];
+    for (const id of ids) addRelic(run, id, B, { force: true });
+  }
   combat.eco.syncArmorMp();   // 防具で増える最大MP
 }
 
@@ -1426,7 +1465,6 @@ function refreshBaseHero() {
   save.persistent.equipment ??= {};
   save.persistent.equipment.armor = null;
   save.currentRun.relics = [];
-  save.currentRun.relicBag = [];
   applyDebugLoadout();
   const hs = save.currentRun.hero;
   hs.hp = hs.maxHp;
@@ -1477,7 +1515,6 @@ function enterStage(stageId = 'dungeon') {
   save.currentRun.detour = null;
   save.currentRun.temptMemory = {};
   save.currentRun.relics = [];
-  save.currentRun.relicBag = [];
   save.currentRun.pursuer = null;
   // 装備は床で拾う（デバッグの装備棚で選んでいれば、それを着けて始まる）
   save.persistent.equipment ??= {};
@@ -1722,11 +1759,6 @@ function openStatus() {
   statusView = openStatusView({
     save, B,
     resistanceOf: (attr) => combat.eco.resistanceOf(attr),
-    swapRelic: (slot, bagIndex) => {
-      const res = combat.eco.swapRelic(slot, bagIndex);
-      if (res.ok) audio.playSE(res.cursed ? 'tick' : 'buffGain');
-      return res;
-    },
     retreat: atBase() ? null : () => retreatToBase(),
     inSandbox: () => Boolean(save.sandboxBackup),
     endRecollection,
@@ -2974,10 +3006,10 @@ function drawPickups(g) {
       continue;
     }
     const rare = pk.kind === 'weapon';
-    const relic = pk.kind === 'relic';
+    const chest = pk.kind === 'chest';
     const arm = pk.kind === 'weaponItem';
-    const color = relic ? (pk.item.known && RELICS[pk.item.id]?.cursed ? '#ff4fa3' : RELIC_COLOR) : rare || arm ? '#ffd36b' : '#9fe3ff';
-    const glyph = relic ? '？' : rare ? '砥' : arm ? '武' : '防';
+    const color = chest ? (pk.item?.tier === 'gold' ? '#7ff0ff' : RELIC_COLOR) : rare || arm ? '#ffd36b' : '#9fe3ff';
+    const glyph = chest ? '宝' : rare ? '砥' : arm ? '武' : '防';
     const y = p.y - 22 + bob;
     g.save();
     g.globalAlpha = 0.35;
@@ -3525,13 +3557,14 @@ function drawSkillSlots(g) {
     const n = save.persistent.consumables[id];
     drawSlot(g, x, iy, { icon: ITEMS[id].icon ?? '◇', color: '#ffb3d9', ready: combat.eco.canUseItem(id), glow: false, wait: 0, corner: `×${n}`, hover: hov?.kind === 'item' && hov.id === id, sealed: combat.heroSealed?.({ items: true }) ?? 0 });
   });
-  // 着けている装飾品（カーソルを合わせると、効き目と呪いの代償。クリックでステータス画面）
+  // レリック（カーソルを合わせると、効き目と呪いの代償。クリックでステータス画面）。同じ物はまとめて ×n、8 つで折り返す
   const ry = items.length ? iy + size + 6 : iy;
-  (save.currentRun.relics ?? []).filter((r) => RELICS[r.id]).forEach((r, i) => {
-    const def = RELICS[r.id];
-    const x = SLOT.x + i * (size + gap);
-    hudSlots.push({ kind: 'relic', id: r.id, x, y: ry, w: size, h: size });
-    drawSlot(g, x, ry, { icon: def.icon ?? '◇', color: def.cursed ? '#ff4fa3' : '#d9a6ff', ready: true, glow: Boolean(def.cursed), wait: 0, corner: def.cursed ? '☠' : '', hover: hov?.kind === 'relic' && hov.id === r.id });
+  heldRelics(save.currentRun, B).forEach((h, i) => {
+    const def = h.def;
+    const x = SLOT.x + (i % 8) * (size + gap);
+    const y = ry + Math.floor(i / 8) * (size + 6);
+    hudSlots.push({ kind: 'relic', id: h.id, x, y, w: size, h: size });
+    drawSlot(g, x, y, { icon: def.icon ?? '◇', color: def.cursed ? '#ff4fa3' : '#d9a6ff', ready: true, glow: Boolean(def.cursed), wait: 0, corner: def.cursed ? '☠' : h.n > 1 ? `×${h.n}` : '', hover: hov?.kind === 'relic' && hov.id === h.id });
   });
 }
 
@@ -3553,11 +3586,12 @@ function drawHudSlotTooltip(g) {
     sub = wait ? `あと ${wait} ターンで使える（クールダウン ${cd} ターン）` : `クリックか ${r.key} キーで使う（クールダウン ${cd} ターン）`;
     desc = s.desc(B.runSkills.values, { ...B.runSkills.active, [r.id]: combat.skillA(r.id) });
   } else if (r.kind === 'relic') {
-    const def = RELICS[r.id];
-    title = `${def.icon ?? '◇'} ${def.name}${def.cursed ? '（呪い）' : ''}`;
+    const def = relicDef(r.id, B);
+    const n = (save.currentRun.relics ?? []).filter((x) => x.id === r.id).length;
+    title = `${def.icon ?? '◇'} ${def.name}${n > 1 ? ` ×${n}` : ''}${def.cursed ? '（呪い）' : ''}`;
     color = def.cursed ? '#ff4fa3' : '#d9a6ff';
-    sub = def.cursed ? '呪われていて外せない（クリックでステータス画面）' : '装飾品（クリックでステータス画面）';
-    desc = def.cursed ? `効き目：${def.desc}。【呪い】${def.cost}` : `効き目：${def.desc}`;
+    sub = def.cursed ? 'レリック・呪い（外せない）' : `レリック（拠点に戻ると、雪辱ポイントに換わる）`;
+    desc = def.cursed ? `効き目：${def.desc}。【代償】${def.cost}` : `効き目：${def.desc}`;
   } else {
     const it = ITEMS[r.id];
     title = `${it.icon ?? '◇'} ${it.name}　×${save.persistent.consumables?.[r.id] ?? 0}`;
@@ -3720,7 +3754,6 @@ function render() {
   drawPickups(gHires);
   drawFloorTraps(gHires);   // 見えている床のトラップ（罠見の水晶）
   drawToutMarks(gHires);
-  flashbackFx.drawArt(gHires);
   drainFx.drawEdge(gHires);
   drawEnemyLabels(gHires, dungeonView, save.persistent, B, clock.time, (u) => combat.hitsToKill(u), (u) => combat.touchRateFor(u));
   drawAdventurerLabels(gHires, dungeonView, B, clock.time);
@@ -3772,12 +3805,15 @@ function render() {
   charmTouch.draw(gHires, (u) => combat.theme(u), (attr) => ATTRS[attr]?.label ?? '', B.ui.fontFamily);
   charmBurn.draw(gHires);   // 目に焼き付いたチャームポイント（見せつけ返し）
   for (const v of Object.values(charmDocks)) v.draw(gHires);   // 焼き付いた胸・見物しているむちむちギャル
+  // 2026-11-24：主人公にかかるハートの演出で、チャームポイントの絵が隠れていた。ハート・火花を先に描き、絵はその上（数字・吹き出しは、さらに上）
+  battleFx.drawWorld(gHires, 'fx');
+  heartFx.draw(gHires);
+  flashbackFx.drawArt(gHires);   // チャームポイントの一瞬（フラッシュバック）
   charmStrike.draw(gHires);   // チャームポイントで、直接責められる
   soloView.draw(gHires);   // 技で果てる「その子のシーン」：一枚絵と台詞（経験値のポップアップは、この上に）
-  battleFx.drawWorld(gHires);
+  battleFx.drawWorld(gHires, 'text');
   skillHud.drawFlash(gHires);
   battleFx.drawScreen(gHires);
-  heartFx.draw(gHires);
   kissMarks.draw(gHires);
   if (save.settings.showMinimap) drawMinimap(gHires, exploration, B);
   drawExploreHud(gHires, exploration, B);

@@ -11,7 +11,7 @@ freshDreamHero(save);
 save.persistent.resistances.bust = -20;
 const now = snapshot(save, B);
 assert.equal(now.armor, null);
-assert.deepEqual(now.accessories, [null, null], '装飾品は 2 枠');
+assert.deepEqual(now.accessories, [], 'レリックは、はじめは無い（装飾品の枠は無くなった）');
 assert.equal(now.resist.bust, -20);
 assert.ok(now.dmgMin > 0 && now.dmgMin <= now.dmgMax);
 assert.equal(now.maxHp, save.currentRun.hero.maxHp);

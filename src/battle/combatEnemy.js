@@ -1019,7 +1019,7 @@ export const enemyMethods = {
     if (flags.accepted || flags.contestLose) {
       this.handleEvents(recordEvoProgress(this.p, e.speciesId, skillId, def, 'choice_count'), e, skillId);
       this.onTemptAccepted(e, def, flags);
-    } else this.thornAuraMark?.(e);   // 聖なる棘：敵のターンのあとに返す（誘いに乗ったときは返らない）
+    }
   },
 
   // 回避率。技の基本値 + 選択肢・防御の上乗せ に、主人公の状態の倍率を掛ける

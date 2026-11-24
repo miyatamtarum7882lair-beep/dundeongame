@@ -321,7 +321,7 @@ export const eventMethods = {
     if (lot === 'daikichi') {
       hs.hp = hs.maxHp;
       hs.mp = hs.maxMp;
-      this.buffs.add('focus', O.focusTurns + 1, { damage: this.B.runSkills.active.focus.damageMul });
+      this.buffs.add('focus', O.focusTurns + 1, { damage: this.B.runSkills.focusBuffMul });
       text = `大吉！ HP・MP 全回復、${O.focusTurns} ターン攻撃が強くなる`;
     } else if (lot === 'kichi') {
       hs.mp = Math.min(hs.maxMp, hs.mp + Math.round(hs.maxMp * O.kichiMp));
@@ -361,14 +361,13 @@ export const eventMethods = {
     this.eventAdvance('chinaScroll');
   },
 
-  // 検問：呪いの装飾品が見つかると、押収されて外れる。代わりに、取り締まり婦警に捕まる
+  // 検問：呪いのレリックが見つかると、押収されて外れる。代わりに、取り締まり婦警に捕まる
   eventCheckpoint(spot) {
     const run = this.save.currentRun;
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const cursedOn = (run.relics ?? []).findIndex((r) => RELICS[r.id]?.cursed);
-    const cursedBag = (run.relicBag ?? []).findIndex((r) => RELICS[r.id]?.cursed);
-    if (cursedOn < 0 && cursedBag < 0) {
+    if (cursedOn < 0) {
       const gold = 10 + 5 * (run.floor ?? 1);
       run.gold = (run.gold ?? 0) + gold;
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 90, text: `検問：問題なし。「ご協力ありがとう♡」（+${gold} G）`, color: '#9fc8ff', size: 19, life: 2.0 });
@@ -376,7 +375,7 @@ export const eventMethods = {
       this.w10Log(`検問を通った。持ち物に問題はなかった（+${gold} G）`);
       return false;
     }
-    const taken = cursedOn >= 0 ? run.relics.splice(cursedOn, 1)[0] : run.relicBag.splice(cursedBag, 1)[0];
+    const taken = run.relics.splice(cursedOn, 1)[0];
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 100, text: `検問：「${RELICS[taken.id].name}」……はい、押収♡`, color: '#6fa8ff', size: 21, life: 2.2 });
     this.emit('se', { id: 'lockClick', tx: hero.tx, ty: hero.ty });
     const p = this.eventSpawnNear('teisatu', hero.tx, hero.ty);
@@ -460,7 +459,7 @@ export const eventMethods = {
     let text;
     if (kind === 'good') {
       hs.mp = hs.maxMp;
-      this.buffs.add('focus', W.goodTurns + 1, { damage: this.B.runSkills.active.focus.damageMul });
+      this.buffs.add('focus', W.goodTurns + 1, { damage: this.B.runSkills.focusBuffMul });
       text = `甘くて、体が軽い……MP 全回復、${W.goodTurns} ターン攻撃が強い`;
     } else if (kind === 'odd') {
       run.expDensity = Math.floor((run.expDensity ?? 0) * W.oddDensityMul);

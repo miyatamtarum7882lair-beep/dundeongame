@@ -7,8 +7,8 @@ import { Exploration } from '../src/dungeon/exploration.js';
 import { TILE } from '../src/dungeon/generate.js';
 import { attackPower, floorHpMul, relicEff, comboRateFor } from '../src/battle/heroBonus.js';
 import { runSkillCandidates, RUN_SKILLS_BY_ID, activeSkillIds } from '../src/data/runSkills.js';
-import { WEAPON_IDS, WEAPON_SKILLS, weaponPoolIds, weaponUnlocked, selectedWeapon } from '../src/data/weapons.js';
-import { RELICS, rollRelic } from '../src/data/relics.js';
+import { WEAPON_IDS, WEAPON_SKILLS, techStartLevel, weaponUnlocked, selectedWeapon } from '../src/data/weapons.js';
+import { RELICS } from '../src/data/relics.js';
 import { BASE_UPGRADES } from '../src/data/shopCatalog.js';
 import { stageDungeon } from '../src/data/stages.js';
 
@@ -220,7 +220,7 @@ const passTurns = (t, n) => {
   assert.ok(e.hp < 99999 || true);
 }
 
-// ---- 武器のスキル：どれも使える。枠は武器 2・ほか 3 ----
+// ---- 武器技：どれも使える。枠は武器技 2・汎用 2 ----
 {
   const learn = (t, id) => { t.save.currentRun.runSkillOffer = [id]; t.c.chooseRunSkill(id); };
   for (const w of WEAPON_IDS) {
@@ -240,39 +240,29 @@ const passTurns = (t, n) => {
       void a; void b;
     }
   }
-  // 受け流し：捕まえに来た手をはじく
-  const t = arena('sword');
-  const e = spawn(t, 'kissDevil', 1, 0);
-  t.c.buffs.add('parry', 3);
-  t.c.startBound(e, 'levelDrainKiss', false, { answer: 'charge', drainMul: 1 });
-  assert.equal(t.c.bound, null, 'はじいた');
-  assert.ok(has(t.logs, 'parried'));
-  // 枠：武器のスキルは 2 つまで、ほかのスキルは 3 つまで。候補は、持っている武器のものだけ
+  // 枠：武器技 2 つ（その武器のもの）・汎用スキル 2 つ
   const s = arena('bow');
-  for (const id of ['pierceShot', 'backstep']) learn(s, id);
+  for (const id of ['pierceShot', 'spreadShot']) learn(s, id);
   let cand = runSkillCandidates(s.save.currentRun, B, s.save.persistent);
-  assert.ok(!cand.some((x) => x.active && x.weapon), '武器のスキルの枠はいっぱい');
-  assert.ok(cand.some((x) => x.active && !x.weapon), 'ほかのスキルは出る');
+  assert.ok(cand.some((x) => x.active && !x.weapon), '汎用スキルは出る');
   assert.ok(cand.every((x) => !x.weapon || x.weapon === 'bow'), 'ほかの武器のものは出ない');
-  for (const id of ['heal', 'flash', 'focus']) learn(s, id);
+  for (const id of ['heal', 'flash']) learn(s, id);
   cand = runSkillCandidates(s.save.currentRun, B, s.save.persistent);
-  assert.ok(cand.filter((x) => x.active).every((x) => ['heal', 'flash', 'focus'].includes(x.id)), '5 枠いっぱい（出るのは、持っているスキルのレベル上げだけ）');
-  assert.deepEqual(activeSkillIds(s.save.currentRun), ['pierceShot', 'backstep', 'heal', 'flash', 'focus']);
-  // 熟練：0 段はスキル 2・能力 2。2 段ですべて
+  assert.ok(cand.filter((x) => x.active).every((x) => ['pierceShot', 'spreadShot', 'heal', 'flash'].includes(x.id)), '4 枠いっぱい（出るのは、持っているスキルのレベル上げだけ）');
+  assert.deepEqual(activeSkillIds(s.save.currentRun), ['pierceShot', 'spreadShot', 'heal', 'flash']);
+  // 熟練：武器技をはじめから高いレベルで
   const p = createDefaultSave().persistent;
-  assert.equal(weaponPoolIds(p, 'bow').length, 4);
+  assert.equal(techStartLevel(p, 'bow'), 1);
   p.baseUpgrades.mastery_bow = 2;
-  assert.equal(weaponPoolIds(p, 'bow').length, WEAPON_SKILLS.bow.actives.length + WEAPON_SKILLS.bow.passives.length);
+  assert.equal(techStartLevel(p, 'bow'), 3);
 }
 
-// ---- 装身具（呪い）：着けるまで分からない。呪いは外せず、解呪の札で外れる ----
+// ---- 呪いのレリック：大きな得と代償。宝箱で選ぶと付く（外せない） ----
 {
   const t = enter();
-  const pk = { x: t.hero.tx, y: t.hero.ty, kind: 'relic', item: { id: 'cravingBlade', cursed: true, known: false } };
-  t.exp.pickups.push(pk);
   const a0 = attackPower(t.save, B);
-  const res = t.exp.resolvePickup(pk, 'equip');
-  assert.ok(res.cursed, '呪われていた');
+  t.save.currentRun.relicOffer = ['cravingBlade'];
+  assert.ok(t.c.chooseRelic('cravingBlade'));
   assert.ok(has(t.logs, 'relicCursed'));
   assert.ok(Math.abs(attackPower(t.save, B) - a0 * 1.5) < 1e-9, '攻撃力 ×1.5');
   // 倒すたびに濃くなる
@@ -281,13 +271,6 @@ const passTurns = (t, n) => {
   t.c.hs.mp = 1;
   t.c.killEnemy(e, 0);
   assert.ok((t.save.currentRun.expDensity ?? 0) > d0, '倒すたびに、経験値が濃くなる');
-  // 解呪の札
-  t.save.persistent.consumables.uncurseCharm = 1;
-  const r = t.c.eco.useItem('uncurseCharm');
-  assert.ok(r.ok);
-  assert.equal((t.save.currentRun.relics ?? []).length, 0, '呪いが外れた');
-  assert.ok(Math.abs(attackPower(t.save, B) - a0) < 1e-9);
-  assert.equal(t.c.eco.canUseItem('uncurseCharm'), false, '呪いが無ければ使わない');
 }
 {
   // 堕落の烙印：永続デバフ（◯◯に弱い）の効果 ×1.5
@@ -304,12 +287,6 @@ const passTurns = (t, n) => {
   t.save.currentRun.relics = [{ id: 'watcherCollar' }];
   withRandom(0.999, () => t.exp.startFloor(2));
   assert.ok(t.exp.stairsRevealed, '階段がすぐ分かる');
-  // 呪いの目利き：見抜けることがある
-  const p = createDefaultSave().persistent;
-  p.baseUpgrades.appraise = 3;
-  const seen = Array.from({ length: 200 }, () => rollRelic(B, p));
-  assert.ok(seen.some((x) => x.known) && seen.some((x) => !x.known));
-  assert.ok(seen.every((x) => Boolean(RELICS[x.id].cursed) === x.cursed));
 }
 
 // ---- 雪辱ポイント：武器の開放と、持っていく武器 ----

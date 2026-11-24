@@ -1,15 +1,12 @@
 // File: src/data/equipment.js
-// 装備の枠：武器・防具・装飾品 ×2（ステータス画面の装備欄）。どれも、その冒険だけ。
+// 装備の枠：武器・防具（ステータス画面の装備欄）。どれも、その冒険だけ。装飾品はレリックにまとめた（data/relics.js。2026-11-24）
 //   武器   … 武器の種類（data/weapons.js）ごとの、床に落ちている武器。拾ったときだけ持ち替えられる
 //             攻撃力 = 種類の攻撃力 + atk（＋砥石）。hero.weaponItem に入る（無ければ、拠点で選んだ種類の素の武器）
 //   防具   … 部位ごとの耐性（resists）。拘束されるたびに、責められた部位を覆う防具が溶かされる（dur）
 //             mpRate があると、着ている間は最大MPが増える（hero.armorMp。economy.syncArmorMp）
 //             拾ったときだけ着け替えられる。persistent.equipment.armor
-//   装飾品 … data/relics.js（呪いを含む）。2 枠。currentRun.relics（着けている）と relicBag（持っている）。
-//             ステータス画面で付け替えられる（呪いは外せない）
 export const PART_NAMES = { mouth: '口', hand: '手', bust: '胸', hip: '尻', foot: '足' };
 export const PARTS = ['mouth', 'bust', 'hand', 'hip', 'foot'];
-export const ACCESSORY_SLOTS = 2;
 
 // ---- 武器（type：武器の種類。tier が高いほど深い階で落ちやすい）----
 //   ダンジョンに落ちているのは、いま持っている種類の武器だけ（battle/pickups.js の rollWeaponItem）

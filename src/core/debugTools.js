@@ -72,13 +72,12 @@ export const DEBUG_ACTIONS = [
     }
   },
   {
-    id: 'addCureItems', group: 'player', label: '安らぎの香・浄めの雫を増やす',
+    id: 'addCureItems', group: 'player', label: '浄めの雫を増やす',
     input: { label: '各個数', def: () => 3, min: -99, max: 99 },
     run(save, B, { value }) {
       const c = save.persistent.consumables;
-      c.soothingIncense = Math.max(0, c.soothingIncense + value);
-      c.purifyingDrop = Math.max(0, c.purifyingDrop + value);
-      return `安らぎの香 ${c.soothingIncense}個、浄めの雫 ${c.purifyingDrop}個`;
+      c.purifyingDrop = Math.max(0, (c.purifyingDrop ?? 0) + value);
+      return `浄めの雫 ${c.purifyingDrop}個`;
     }
   },
   {

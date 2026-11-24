@@ -154,7 +154,7 @@ export const gimmickMethods = {
       case 'sealRelic': {
         this.handleEvents(this.conditions.addStatus('relicSealed', s.turns), e, skillId);
         const hb = this.body(this.exp.hero);
-        this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(this.exp.hero).y - 96, text: '装飾品が、黙らされた', color: '#c9a6ff', size: 20, life: 1.6 });
+        this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(this.exp.hero).y - 96, text: 'レリックが、黙らされた', color: '#c9a6ff', size: 20, life: 1.6 });
         return true;
       }
       case 'status':

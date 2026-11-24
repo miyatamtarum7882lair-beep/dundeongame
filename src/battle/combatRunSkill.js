@@ -1,9 +1,12 @@
 // File: src/battle/combatRunSkill.js
-// Combat のメソッド群：その冒険だけの技能（data/runSkills.js）と、魔法の矢。
+// Combat のメソッド群：その冒険だけの技能（data/runSkills.js）。
 //   敵を balance.runSkills.everyKills 体倒すごとに 'runSkillOffer' を出す → 画面で選ぶ → chooseRunSkill(id か null)
-import { RUN_SKILLS_BY_ID, runSkillCandidates } from '../data/runSkills.js';
-import { magicOf } from './heroBonus.js';
-import { chebyshev } from '../dungeon/gridMath.js';
+import { RUN_SKILLS_BY_ID, runSkillCandidates, weaponTechIds } from '../data/runSkills.js';
+import { techStartLevel } from '../data/weapons.js';
+import { relicCandidates, relicDef, addRelic, relicCount } from './relicSystem.js';
+import { RELICS } from '../data/relics.js';
+import { RARE_SKILLS } from '../data/rareSkills.js';
+import { rareChestCandidates, rareEquipped, equipRare } from './rareSkill.js';
 
 export const runSkillMethods = {
   /** 敵を倒した（killEnemy から）。区切りの数に届いたら、技能を選ばせる */
@@ -39,22 +42,27 @@ export const runSkillMethods = {
     return picks;
   },
 
-  /** ダンジョンに入ったとき：ランダムなスキルを 1 つ（拠点の強化「夢の選び手」があれば、候補から選ぶ） */
+  /** 武器技（固有技・範囲技）を持たせる（ダンジョンに入ったとき。熟練の段で、はじめのレベルが上がる） */
+  grantWeaponTechs() {
+    const run = this.save.currentRun;
+    const weapon = run.hero?.weapon ?? 'sword';
+    run.runSkills ??= {};
+    const lv = Math.min(this.B.runSkills.levels.weaponMax, techStartLevel(this.p, weapon));
+    for (const id of weaponTechIds(weapon)) run.runSkills[id] = Math.max(run.runSkills[id] ?? 0, lv);
+    run.skillSlots = this.skillSlotIds();
+    return weaponTechIds(weapon);
+  },
+
+  /** ダンジョンに入ったとき：武器技と、汎用スキルを 1 つ（拠点の強化「夢の選び手」があれば、候補から選ぶ） */
   grantEntrySkill() {
     const run = this.save.currentRun;
-    // 入り口のスキルは、武器のスキルから（武器ごとの戦い方を、最初から）
-    //   選べるとき（夢の選び手）、武器のスキルが足りなければ、ほかのスキルで埋める
-    const all = runSkillCandidates(run, this.B, this.p).filter((s) => s.active);
-    const weaponSk = all.filter((s) => s.weapon);
-    const others = all.filter((s) => !s.weapon);
-    const pool = weaponSk.length ? weaponSk : others;
+    this.grantWeaponTechs();
+    const pool = runSkillCandidates(run, this.B, this.p).filter((s) => s.active && !s.weapon);
     if (!pool.length) return null;
     const pickN = 1 + this.B.baseUpgradeValues.entryPick * (this.save.persistent.baseUpgrades?.entryPick ?? 0);
-    if (pickN > 1 && all.length > 1) {
+    if (pickN > 1 && pool.length > 1) {
       const picks = [];
-      const take = (list) => list.splice(Math.floor(Math.random() * list.length), 1)[0].id;
-      while (picks.length < pickN && weaponSk.length) picks.push(take(weaponSk));
-      while (picks.length < pickN && others.length) picks.push(take(others));
+      while (picks.length < pickN && pool.length) picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0].id);
       run.runSkillOffer = picks;
       run.runSkillOfferTitle = '☾ 夢の入り口で、スキルを 1 つ選ぶ ☾';
       this.emit('runSkillOffer', { options: picks, kills: run.kills ?? 0 });
@@ -93,7 +101,6 @@ export const runSkillMethods = {
       hs.mp = Math.min(hs.maxMp, hs.mp + V.mpUp);
     }
     if (id === 'coolHead') run.expDensity = Math.round((run.expDensity ?? 0) / 2);
-    if (id === 'levelRestore') this.restoreEntryLevel();
     const hero = this.exp.hero;
     if (hero) {
       const hb = this.body(hero);
@@ -103,6 +110,93 @@ export const runSkillMethods = {
     }
     this.emit('se', { id: 'skillEvolve', gain: 0.8 });
     this.emit('log', 'runSkillGet', { name: s.name, stack: s.active && s.max > 1 ? `Lv${run.runSkills[id]}` : run.runSkills[id] });
+    this.emit('persist');
+    return true;
+  },
+
+  /** 宝箱を開ける：レリックの候補を出す（選び終わるまで run.relicOffer に残る）。title：画面の見出し */
+  openChest(title = null) {
+    const run = this.save.currentRun;
+    const picks = relicCandidates(run, this.B);
+    const hero = this.exp.hero;
+    if (hero) {
+      const hb = this.body(hero);
+      this.fx({ type: 'burst', x: hb.x, y: hb.y - 20, shapes: ['star', 'heart'], colors: ['#ffd36b', '#ffffff', '#ff9bd0'], count: 18, speed: [60, 170], size: [4, 8], life: 0.8 });
+    }
+    this.emit('se', { id: 'coinTribute', gain: 0.8 });
+    if (!picks.length) {
+      this.emit('log', 'girlNote', { text: '宝箱は、からっぽだった（もう持ちきれない）' });
+      return null;
+    }
+    run.relicOffer = picks;
+    run.relicOfferTitle = title;
+    this.emit('relicOffer', { options: picks, title });
+    return picks;
+  },
+
+  /** 金の宝箱を開ける：開いたレアスキルから offer 個（1 つも開いていなければ、ふつうの宝箱） */
+  openGoldChest() {
+    const run = this.save.currentRun;
+    const picks = rareChestCandidates(this.p, this.B.rareSkills.offer);
+    if (!picks.length) return this.openChest('✦ 金の宝箱：レリックを 1 つ選ぶ ✦');
+    const hero = this.exp.hero;
+    if (hero) {
+      const hb = this.body(hero);
+      this.fx({ type: 'wash', color: '#7ff0ff', alpha: 0.18, mode: 'full', life: 0.8, inSec: 0.05 });
+      this.fx({ type: 'burst', x: hb.x, y: hb.y - 20, shapes: ['star', 'heart'], colors: ['#ffd36b', '#7ff0ff', '#ffffff'], count: 26, speed: [80, 220], size: [4, 9], life: 1.0 });
+    }
+    this.emit('se', { id: 'ultimateCharge', gain: 0.6 });
+    run.rareOffer = picks;
+    this.emit('rareOffer', { options: picks, current: rareEquipped(this.p) });
+    return picks;
+  },
+
+  /** 金の宝箱のレアスキルを選んだ（null なら選ばない）。持っていたものとは持ち替え */
+  chooseRare(id) {
+    const run = this.save.currentRun;
+    const offered = run.rareOffer ?? [];
+    run.rareOffer = null;
+    if (!id || !offered.includes(id) || !equipRare(this.p, id)) return false;
+    const r = RARE_SKILLS[id];
+    const hero = this.exp.hero;
+    if (hero) {
+      const hb = this.body(hero);
+      this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 110, color: '#7ff0ff', width: 7, alpha: 0.95, life: 0.9 });
+      this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 70, text: `◆ レアスキル「${r.name}」`, color: '#7ff0ff', size: 28, life: 1.8, wobble: 0.06 });
+    }
+    this.emit('se', { id: 'skillEvolve', gain: 1 });
+    this.emit('log', 'girlNote', { text: `レアスキル「${r.name}」を手に入れた（${r.desc}）。この冒険のあいだだけ` });
+    if (id === 'rareGuide' && !this.exp.stairsRevealed && !this.exp.arena) this.exp.revealStairs?.('guide');
+    this.emit('persist');
+    return true;
+  },
+
+  /** 宝箱のレリックを選んだ（null なら選ばない） */
+  chooseRelic(id) {
+    const run = this.save.currentRun;
+    const offered = run.relicOffer ?? [];
+    run.relicOffer = null;
+    run.relicOfferTitle = null;
+    if (!id || !offered.includes(id) || !addRelic(run, id, this.B)) return false;
+    const d = relicDef(id, this.B);
+    if (id === 'mpUp') {   // 魔力の泉：取った瞬間に、最大MPも
+      const V = this.B.runSkills.values;
+      const hs = this.hs;
+      hs.tempMaxMp = (hs.tempMaxMp ?? 0) + V.mpUp;
+      hs.maxMp += V.mpUp;
+      hs.mp = Math.min(hs.maxMp, hs.mp + V.mpUp);
+    }
+    if (id === 'coolHead') run.expDensity = Math.round((run.expDensity ?? 0) / 2);
+    const hero = this.exp.hero;
+    if (d.cursed) this.cursedFx(RELICS[id]);
+    else if (hero) {
+      const hb = this.body(hero);
+      const n = relicCount(run, id);
+      this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 90, color: '#d9a6ff', width: 6, alpha: 0.9, life: 0.8 });
+      this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: `${d.icon} ${d.name}${n > 1 ? ` ×${n}` : ''}`, color: '#e8c6ff', size: 26, life: 1.6, wobble: 0.06 });
+      this.emit('se', { id: 'skillEvolve', gain: 0.8 });
+    }
+    this.emit('log', 'girlNote', { text: `レリック「${d.name}」を手に入れた（${d.desc}${d.cost ? `。代償：${d.cost}` : ''}）` });
     this.emit('persist');
     return true;
   },
@@ -124,7 +218,7 @@ export const runSkillMethods = {
     return true;
   },
 
-  /** 装身具が呪われていた：紫に沈む光と、甘い声 */
+  /** 呪いのレリックを手に取った：紫に沈む光と、甘い声 */
   cursedFx(def) {
     const hero = this.exp.hero;
     if (!hero) return;
@@ -143,26 +237,9 @@ export const runSkillMethods = {
     this.skillTurnEnd();
   },
 
-  /** 魔法の矢の的（射程内の、見えている、いちばん近い敵） */
-  magicTarget() {
-    const m = magicOf(this.save, this.B);
-    if (!m) return null;
-    const hero = this.exp.hero;
-    let best = null;
-    for (const u of this.exp.units) {
-      if (u.kind !== 'enemy' || u.hp <= 0 || !this.exp.map.isVisible(u.tx, u.ty)) continue;
-      const d = chebyshev(u.tx, u.ty, hero.tx, hero.ty);
-      if (d > m.range) continue;
-      if (!best || d < best.d) best = { u, d };
-    }
-    return best?.u ?? null;
-  },
-
-  magicBlocked() {
-    return this.skillBlocked('magic');
-  },
-
+  /** 昔の「魔法」キー：枠 1 のスキル */
   heroMagic() {
-    return this.heroSkill('magic');
+    const id = this.skillSlotIds()[0];
+    return id ? this.heroSkill(id) : '使えるスキルがない';
   }
 };

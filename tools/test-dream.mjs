@@ -7,6 +7,7 @@ import { Exploration } from '../src/dungeon/exploration.js';
 import { attackPower, heroStartLevel } from '../src/battle/heroBonus.js';
 import { RUN_SKILLS_BY_ID } from '../src/data/runSkills.js';
 import { makeFloorPickups, rollWeapon } from '../src/battle/pickups.js';
+import { RELICS } from '../src/data/relics.js';
 
 function enter() {
   const save = createDefaultSave();
@@ -123,25 +124,33 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = typeof v ==
   exp.resolvePickup(wpk, 'equip');
   assert.equal(save.currentRun.hero.weaponItem.id, 'holySword');
   assert.ok((await import('../src/battle/heroBonus.js')).attackPower(save, B) > atk0, '攻撃力が上がる');
-  // 装飾品：2 枠。埋まっていたら持ち物へ。持ち物と付け替えられる。呪いは外せない
+  // レリック（装飾品をまとめた）：宝箱を踏むと、3 つから 1 つ選べる。数に上限は無く、同じ物は max まで重なる
   save.currentRun.relics = [];
-  save.currentRun.relicBag = [];
-  for (const id of ['luckyBell', 'warmRing', 'sharpCharm']) {
-    const r = { x: hero.tx, y: hero.ty, kind: 'relic', item: { id, cursed: false, known: false } };
-    exp.pickups.push(r);
-    exp.resolvePickup(r, 'equip');
-  }
-  assert.deepEqual(save.currentRun.relics.map((r) => r.id), ['luckyBell', 'warmRing']);
-  assert.deepEqual(save.currentRun.relicBag.map((r) => r.id), ['sharpCharm'], '枠が埋まっていたら持ち物へ');
-  assert.ok(exp.combat.eco.swapRelic(0, 0).ok);
-  assert.deepEqual(save.currentRun.relics.map((r) => r.id), ['sharpCharm', 'warmRing']);
-  assert.deepEqual(save.currentRun.relicBag.map((r) => r.id), ['luckyBell'], '外した物は持ち物へ');
-  save.currentRun.relics[1] = { id: 'fallBrand' };
-  assert.equal(exp.combat.eco.swapRelic(1, 0).ok, false, '呪いは外せない');
-  assert.ok(exp.combat.eco.swapRelic(0, null).ok, '外す');
-  assert.deepEqual(save.currentRun.relics.map((r) => r.id), ['fallBrand']);
-  save.currentRun.relics = [];
-  save.currentRun.relicBag = [];
+  const offers = [];
+  exp.combat.on('relicOffer', (o) => offers.push(o));
+  const chest = { x: hero.tx, y: hero.ty, kind: 'chest', item: { tier: 'normal' } };
+  exp.pickups.push(chest);
+  exp.checkPickup(hero.tx, hero.ty);
+  assert.ok(!exp.pickups.includes(chest), '宝箱は開いて消える');
+  assert.equal(offers.length, 1);
+  assert.equal(offers[0].options.length, B.relics.offer);
+  assert.ok(offers[0].options.filter((id) => RELICS[id]?.cursed).length <= 1, '呪いは多くても 1 つ');
+  const pickId = offers[0].options.find((id) => !RELICS[id]?.cursed);
+  assert.ok(exp.combat.chooseRelic(pickId));
+  assert.deepEqual(save.currentRun.relics.map((r) => r.id), [pickId]);
+  for (const id of ['luckyBell', 'luckyBell', 'luckyBell']) { save.currentRun.relicOffer = [id]; exp.combat.chooseRelic(id); }
+  assert.equal(save.currentRun.relics.filter((r) => r.id === 'luckyBell').length, B.relics.trinketMax, '同じ物は max まで');
+  // 技能のレリック：runSkills も増える
+  save.currentRun.relicOffer = ['attackCap'];
+  exp.combat.chooseRelic('attackCap');
+  assert.equal(save.currentRun.runSkills.attackCap, 1);
+  // 拠点に戻ると、雪辱ポイントに換わって 0 に
+  const rp0 = save.persistent.rp ?? 0;
+  const n = save.currentRun.relics.length;
+  exp.cashOutGold('retreat');
+  assert.equal(save.persistent.rp - rp0, n * B.relics.rpEach, 'レリックが雪辱ポイントに');
+  assert.equal(save.currentRun.relics.length, 0);
+  save.currentRun.runSkills = {};
   // 落ちている武器：開放した種類だけ。1 階は ★1 だけ
   const { rollWeaponItem } = await import('../src/battle/pickups.js');
   const { WEAPON_ITEMS } = await import('../src/data/equipment.js');
@@ -184,13 +193,14 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = typeof v ==
   assert.equal(save.currentRun.runSkills[sk], 1, 'スキルを覚える');
 }
 
-// ダンジョンに入るとき、ランダムなスキルを 1 つ
+// ダンジョンに入るとき：武器技 2 つと、ランダムな汎用スキルを 1 つ
 {
   const { c, save } = enter();
   const id = c.grantEntrySkill();
-  assert.ok(RUN_SKILLS_BY_ID[id].active);
+  assert.ok(RUN_SKILLS_BY_ID[id].active && !RUN_SKILLS_BY_ID[id].weapon);
   assert.equal(save.currentRun.runSkills[id], 1);
-  assert.deepEqual(c.skillSlotIds(), [id]);
+  assert.equal(c.skillSlotIds().length, 3);
+  assert.equal(c.skillSlotIds()[2], id);
 }
 console.log('dream / weapons / pickups / merchant stock: ok');
 
@@ -200,11 +210,9 @@ console.log('dream / weapons / pickups / merchant stock: ok');
   const { makeArmor, ARMORS } = await import('../src/data/equipment.js');
   save.persistent.equipment = { armor: makeArmor('ironPlate') };
   save.currentRun.relics = [{ id: 'luckyBell' }];
-  save.currentRun.relicBag = [{ id: 'warmRing' }];
   resetRun(save);
   assert.equal(save.persistent.equipment.armor, null, '防具は無くなる');
   assert.equal(save.currentRun.relics.length, 0);
-  assert.equal(save.currentRun.relicBag.length, 0);
   const { rollGear } = await import('../src/battle/pickups.js');
   for (let i = 0; i < 200; i++) assert.ok(!ARMORS[rollGear().id].touchAlways, '触れたがりの手袋は出ない');
   const fs = await import('node:fs');

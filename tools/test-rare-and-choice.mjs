@@ -42,7 +42,7 @@ const giveBridge = (p, br) => {
   assert.equal(layoutFor('kissDevil').nodes.filter((n) => n.kind === 'rare').length, 0, '女の子のウェブには無い');
 }
 
-// ---- 開く・持ち替える ----
+// ---- 開く（2026-11-24：常に持つのはやめた。開くと、冒険の中の金の宝箱から出る） ----
 {
   const p = createDefaultSave().persistent;
   p.rp = 5000;
@@ -52,15 +52,11 @@ const giveBridge = (p, br) => {
   assert.equal(heroNodeCost(p, 'r:rareReason'), B.rareSkills.cost);
   assert.ok(buyHeroNode(p, 'r:rareReason').ok);
   assert.equal(p.rp, 5000 - B.rareSkills.cost);
-  assert.equal(rareEquipped(p), 'rareReason', '開いたものは、そのまま持っていく');
+  assert.equal(rareEquipped(p), null, '開いただけでは、持たない');
   assert.ok(pressRareNode(p, 'r:rareSeal').ok);
-  assert.equal(rareEquipped(p), 'rareSeal', '2 つ目を開いても、持っていくのは 1 つだけ（新しいほう）');
-  assert.ok(rareEquipped(p) === 'rareSeal');
-  pressRareNode(p, 'r:rareReason');
-  assert.equal(rareEquipped(p), 'rareReason', '開いたものを押すと、持ち替え');
-  assert.equal(p.rp, 5000 - 2 * B.rareSkills.cost, '持ち替えはただ');
-  pressRareNode(p, 'r:rareReason');
-  assert.equal(rareEquipped(p), null, 'もう一度押すと外す');
+  assert.equal(rareEquipped(p), null);
+  assert.equal(pressRareNode(p, 'r:rareReason').ok, false, '開いたものを押しても、何も起きない');
+  assert.equal(p.rp, 5000 - 2 * B.rareSkills.cost);
   const v = heroWebView(p);
   assert.equal(webNodeInfo(v, 'r:rareSeal', 'hero').got, true);
   assert.equal(webNodeInfo(v, 'r:rareBlade', 'hero').got, false);
@@ -103,7 +99,7 @@ const giveBridge = (p, br) => {
   assert.ok(!u.save.currentRun.rareEndureUsed);
 }
 {
-  // 道しるべ：階に入ってすぐ、階段が分かる
+  // 導きの星：階に入ってすぐ、階段が分かる
   const t = setup();
   t.exp.arena = null;
   t.exp.stairsRevealed = false;
@@ -113,7 +109,7 @@ const giveBridge = (p, br) => {
   t.save.persistent.rareEquip = 'rareGuide';
   assert.ok(rareOn(t.save, 'rareGuide'));
   t.exp.checkRevealStairs();
-  assert.equal(t.exp.stairsRevealed, true, '道しるべ：すぐ分かる');
+  assert.equal(t.exp.stairsRevealed, true, '導きの星：すぐ分かる');
   assert.ok(t.logs.some((l) => l.kind === 'stairsGuide'));
 }
 
@@ -164,3 +160,40 @@ const giveBridge = (p, br) => {
 }
 
 console.log('rare skills & defeat choice: ok');
+
+// ---- 金の宝箱：開いたレアスキルから 2 つ。1 回の冒険で 1 つ。拠点に戻るとポイントになって消える ----
+{
+  const { resetRun } = await import('../src/core/storage.js');
+  const t = setup();
+  const p = t.save.persistent;
+  const offers = [];
+  t.c.on('rareOffer', (o) => offers.push(o));
+  const relicOffers = [];
+  t.c.on('relicOffer', (o) => relicOffers.push(o));
+  t.c.openGoldChest();
+  assert.equal(offers.length, 0, '何も開いていなければ、ふつうの宝箱');
+  assert.equal(relicOffers.length, 1);
+  t.save.currentRun.relicOffer = null;
+  p.rareSkills = { rareBlade: true, rareReason: true, rareVow: true };
+  t.c.openGoldChest();
+  assert.equal(offers.length, 1);
+  assert.equal(offers[0].options.length, B.rareSkills.offer);
+  assert.ok(t.c.chooseRare(offers[0].options[0]));
+  assert.equal(rareEquipped(p), offers[0].options[0]);
+  t.c.openGoldChest();
+  assert.ok(!offers[1].options.includes(rareEquipped(p)), 'いま持っているものは出ない');
+  assert.ok(t.c.chooseRare(offers[1].options[0]));
+  assert.equal(rareEquipped(p), offers[1].options[0], '持ち替え');
+  const rp0 = p.rp ?? 0;
+  t.exp.cashOutGold('retreat');
+  assert.equal(p.rp - rp0, B.rareSkills.rpOnReturn, '拠点に戻ると、ポイントに');
+  resetRun(t.save);
+  assert.equal(rareEquipped(p), null, '冒険が終わると消える');
+  // 中ほどの階には、金の宝箱が置かれる
+  const { makeFloorPickups } = await import('../src/battle/pickups.js');
+  const mid = Math.ceil(t.exp.dcfg.floorsPerDungeon / 2);
+  t.exp.arena = null;
+  const pk = makeFloorPickups(t.exp, { start: { x: 0, y: 0 }, goldSpots: [] }, mid, B);
+  assert.ok(pk.some((x) => x.kind === 'chest' && x.item.tier === 'gold'), '中ほどの階に金の宝箱');
+}
+console.log('gold chest: ok');

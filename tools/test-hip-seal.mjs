@@ -33,35 +33,35 @@ assert.equal(HO_TREE.branchNames.cruel, '封印の道');
 {
   const t = setup();
   const e = put(t, 'hipOnee');
-  t.save.currentRun.runSkills = { shockwave: 1 };
-  t.save.currentRun.skillSlots = ['shockwave'];
-  assert.equal(t.c.skillBlocked('shockwave'), null, 'はじめは使える');
+  t.save.currentRun.runSkills = { stealth: 1 };
+  t.save.currentRun.skillSlots = ['stealth'];
+  assert.equal(t.c.skillBlocked('stealth'), null, 'はじめは使える');
   sealByHip(t.c, e);
   const turns = B.girls.hipOnee.seal.turns;
   assert.equal(t.c.heroSealed(), turns, `${turns} ターン封印`);
-  assert.match(t.c.skillBlocked('shockwave'), /封印/, 'スキルが使えない');
-  assert.equal(t.c.heroSkill('shockwave') != null, true, '使おうとしても、使えない');
+  assert.match(t.c.skillBlocked('stealth'), /封印/, 'スキルが使えない');
+  assert.equal(t.c.heroSkill('stealth') != null, true, '使おうとしても、使えない');
   assert.equal(t.c.heroSealed({ items: true }), 0, 'ふだんは、アイテムは封印しない');
-  t.save.persistent.consumables = { ...(t.save.persistent.consumables ?? {}), soothingIncense: 1 };
-  assert.equal(t.c.eco.canUseItem('soothingIncense'), true, 'アイテムは使える');
+  t.save.persistent.consumables = { ...(t.save.persistent.consumables ?? {}), manaVial: 1 };
+  assert.equal(t.c.eco.canUseItem('manaVial'), true, 'アイテムは使える');
   t.exp.turnCount += turns;
   assert.equal(t.c.heroSealed(), 0, '解ける');
-  assert.equal(t.c.skillBlocked('shockwave'), null, 'また使える');
+  assert.equal(t.c.skillBlocked('stealth'), null, 'また使える');
 }
 // ---- 技の重み：封印のあいだは使わない ----
 {
   const t = setup();
   const e = put(t, 'hipOnee');
-  t.save.currentRun.runSkills = { shockwave: 1 };
-  t.save.currentRun.skillSlots = ['shockwave'];
+  t.save.currentRun.runSkills = { stealth: 1 };
+  t.save.currentRun.skillSlots = ['stealth'];
   const acts = () => { const a = [{ skillId: 'hoSeal', category: 'special', weight: 1 }]; kit.weights.call(t.c, e, a, 2); return a[0].weight; };
   assert.ok(acts() > 1, 'スキルを持っていると、狙う');
   const withSkill = acts();
   t.save.currentRun.runSkills = {};
   t.save.currentRun.skillSlots = [];
   assert.ok(acts() > 1 && acts() < withSkill, 'スキルが無くても使う（少し控えめ）');
-  t.save.currentRun.runSkills = { shockwave: 1 };
-  t.save.currentRun.skillSlots = ['shockwave'];
+  t.save.currentRun.runSkills = { stealth: 1 };
+  t.save.currentRun.skillSlots = ['stealth'];
   sealByHip(t.c, e);
   assert.equal(acts(), 0, '封印のあいだは、使わない');
 }
@@ -86,9 +86,9 @@ assert.equal(HO_TREE.branchNames.cruel, '封印の道');
   const S = B.girls.hipOnee.seal;
   assert.equal(t.c.heroSealed(), S.turns + S.turnsUp, '長い封印');
   assert.ok(t.c.heroSealed({ items: true }) > 0, '道具も封印');
-  t.save.persistent.consumables = { ...(t.save.persistent.consumables ?? {}), soothingIncense: 1 };
-  assert.equal(t.c.eco.canUseItem('soothingIncense'), false, 'アイテムが使えない');
-  assert.match(t.c.eco.useItem('soothingIncense').message, /封印/);
+  t.save.persistent.consumables = { ...(t.save.persistent.consumables ?? {}), manaVial: 1 };
+  assert.equal(t.c.eco.canUseItem('manaVial'), false, 'アイテムが使えない');
+  assert.match(t.c.eco.useItem('manaVial').message, /封印/);
   assert.ok(kit.drainMul.call(t.c, e, 'hoBump') > d0, '鍵をかけたお尻：封印のあいだ、吸う量が多い');
   // 冷たい笑み：断ると、封印（封印のあいだは重ねない）
   t.exp.turnCount += 20;

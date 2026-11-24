@@ -223,28 +223,23 @@ export class HeroConditions {
       if (!def) continue;
       rows.push({ id: s.id, kind: 'state', label: def.name, detail: `${s.turns}ターン`, ratio: null, color: def.color, desc: statusEffectLines(s.id) });
     }
-    // 強敵・第6弾（battle/combatWave10.js）：たまっていくもの
-    const run = this.run;
-    const W = this.B.wave10 ?? {};
-    const extra = [
-      ['hipLoad', '尻の重み', '#a35cff', W.hip?.max ?? 5, (n) => `×${n}`, ['吸われる MP・経験値が増える', '歩こうとしても、足が動かないことがある', 'お尻の子が近くにいる間は、抜けない']],
-      ['taste', '味見の印', '#7fc8ff', W.taste?.max ?? 5, (n) => `×${n}`, ['きいの「おかわり」が、印 1 つにつき重くなる（使うと消える）']],
-      ['drowsy', '眠気', '#c9c9e8', W.drowsy?.max ?? 100, (n) => `${Math.round(n)}%`, ['いっぱいになると、眠ってしまう']],
-      ['tab', 'ツケ', '#c08b5a', 0, (n) => `${Math.round(n)}G`, ['お尻の技で、お金から取り立てられる。足りない分は、お尻の重み']],
-      ['mockTurns', 'なめられ', '#ff9fd0', 15, (n) => `${Math.round(n)}T`, ['暴発してしまって、女の子たちに見下されている', '焦らしが長く、早く始まる。拘束で焦らされている最中は、もがいても抜けられない']]
-    ];
-    for (const [key, label, color, max, fmt, desc] of extra) {
-      const n = run[key] ?? 0;
-      if (n > 0) rows.push({ id: `w10:${key}`, kind: 'state', label, detail: fmt(n), ratio: max ? Math.min(1, n / max) : null, color, desc });
+    // 封印（お尻お姉さんの「おしりでふういん♡」）：一時状態と同じ形で
+    const cr0 = this.getSave().currentRun;
+    const seal = cr0.heroSeal;
+    const now = this.getTurn?.() ?? null;
+    if (seal && now != null && seal.until >= now) {
+      rows.push({ id: 'seal', kind: 'state', label: '封印', detail: `${seal.until - now + 1}ターン`, ratio: null, color: seal.color ?? '#7755ff',
+        desc: [seal.items ? 'スキルとアイテムが使えない' : 'スキルが使えない', `${seal.label ?? '封印'}`] });
     }
+    // なめられ（暴発のあと）：一時状態と同じ形で
+    const run = this.run;
+    if ((run.mockTurns ?? 0) > 0) rows.push({ id: 'w10:mockTurns', kind: 'state', label: 'なめられ', detail: `${Math.round(run.mockTurns)}T`, ratio: Math.min(1, run.mockTurns / 15), color: '#ff9fd0', desc: ['暴発してしまって、女の子たちに見下されている', '焦らしが長く、早く始まる。拘束で焦らされている最中は、もがいても抜けられない'] });
     // 女の子ごとの、たまっていくもの（data/girlMeters.js）
     const cr = this.getSave().currentRun;
     for (const [key, def] of Object.entries(GIRL_METERS)) {
       const n = cr.girlMeters?.[key] ?? 0;
       if (def.show ? def.show(n, cr) : n > 0) rows.push({ id: `girl:${key}`, kind: 'state', label: def.label, glyph: def.glyph, detail: def.detail(n, cr), ratio: Math.min(1, (def.invert ? def.max - n : n) / def.max), color: def.color, desc: def.desc });   // show：0 でも出す（審判のカウント）。invert：減るほどゲージが満ちる
     }
-    const sins = this.getSave().currentRun.sins ?? 0;
-    if (sins > 0) rows.push({ id: 'w10:sins', kind: 'state', label: '罪', detail: `${sins}`, ratio: null, color: '#e8c36a', desc: ['触れた・誘いに乗った・果てた回数', 'マスクの修道女の技が、罪の数だけ重くなる'] });
     for (const [id, def] of Object.entries(CONDITIONS)) {
       const v = this.value(id);
       const stage = this.stage(id);

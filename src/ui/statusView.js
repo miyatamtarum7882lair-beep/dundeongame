@@ -9,7 +9,8 @@ import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { EVENTS, EVENT_IDS } from '../data/events.js';
 import { AWAKENINGS } from '../data/awakenings.js';
 import { WEAPON_INFO } from '../data/weapons.js';
-import { PARTS, PART_NAMES, ACCESSORY_SLOTS } from '../data/equipment.js';
+import { PARTS, PART_NAMES } from '../data/equipment.js';
+import { heldRelics } from '../battle/relicSystem.js';
 import { ATTRS } from '../data/enemies.js';
 import { PINK, GOLD, el, button, fitPanel, uiScaleOf } from './uiKit.js';
 import { treeView } from '../battle/skillTree.js';
@@ -26,7 +27,6 @@ const LINE = 'rgba(255,190,225,.22)';
  * @param {object} o.save
  * @param {object} o.B
  * @param {(attr: string) => number} [o.resistanceOf] いまの耐性（防具込み）
- * @param {(slot: number, bagIndex: number|null) => {ok:boolean, message:string}} [o.swapRelic] 装飾品の付け替え
  * @param {() => void} [o.retreat] 拠点へ戻る（ステージ中だけ）
  * @param {() => boolean} [o.inSandbox]
  * @param {() => void} [o.endRecollection]
@@ -35,7 +35,6 @@ const LINE = 'rgba(255,190,225,.22)';
  */
 export function openStatusView(o) {
   const { save, B } = o;
-  let picking = null;   // 付け替えている装飾品の枠（0 / 1）
   let msgText = '';
 
   const root = el('div', '', {
@@ -138,47 +137,19 @@ export function openStatusView(o) {
     side.append(s.armor
       ? slot('防具', '防', '#9fe3ff', s.armor.name, `${s.armor.text}・耐久 ${s.armor.dur}/${s.armor.maxDur}${s.armor.desc ? `　${s.armor.desc}` : ''}`, { locked: '拾ったときだけ着替え' })
       : slot('防具', '防', '#9fe3ff', 'なし', '床に落ちている防具を拾うと着られる', { empty: true }));
-    for (let i = 0; i < ACCESSORY_SLOTS; i++) {
-      const r = s.accessories[i];
-      const kind = `装飾品 ${i + 1}`;
-      const can = s.bag.length > 0 || (r && !r.cursed);
-      const action = r?.cursed ? null : button(picking === i ? 'やめる' : '付け替え', () => { picking = picking === i ? null : i; msgText = ''; render(); }, { small: true, disabled: !can, primary: picking === i });
-      side.append(r
-        ? slot(kind, r.icon, r.cursed ? PINK : '#d9a6ff', `${r.name}${r.cursed ? '（呪い）' : ''}`, r.cursed ? `効き目：${r.desc}\n【呪い】${r.cost}` : `効き目：${r.desc}`, { action, locked: r.cursed ? '呪いで外せない' : '' })
-        : slot(kind, '◇', '#d9a6ff', 'なし', s.bag.length ? '持ち物の装飾品を着けられる' : '床に落ちている装飾品を拾うと着けられる', { action: s.bag.length ? action : null, empty: true }));
-      if (picking === i) side.append(chooser(s, i));
+    // レリック（2026-11-24。装飾品をまとめた）：同じ物はまとめて ×n
+    const held = heldRelics(save.currentRun, B);
+    if (!held.length) side.append(slot('レリック', '✦', '#d9a6ff', 'なし', '宝箱を開けると、1 つ選べる（拠点に戻ると、雪辱ポイントに換わる）', { empty: true }));
+    for (const h of held) {
+      const d = h.def;
+      side.append(slot('レリック', d.icon, d.cursed ? PINK : '#d9a6ff', `${d.name}${h.n > 1 ? ` ×${h.n}` : ''}${d.cursed ? '（呪い）' : ''}`, d.cursed ? `効き目：${d.desc}\n【代償】${d.cost}` : `効き目：${d.desc}`, { locked: d.cursed ? '呪いで外せない' : '' }));
     }
-    // レアスキル（拠点の雪辱の祭壇で持ち替える。持っていけるのは 1 つだけ）
+    // レアスキル（金の宝箱で選ぶ。1 回の冒険で 1 つ。拠点に戻ると消える）
     const rid = rareEquipped(save.persistent);
     side.append(rid
-      ? slot('レアスキル', '◆', '#7ff0ff', RARE_SKILLS[rid].name, RARE_SKILLS[rid].desc, { locked: '拠点の雪辱の祭壇で持ち替え' })
-      : slot('レアスキル', '◆', '#7ff0ff', 'なし', '勇者のウェブのいちばん外で開ける（持っていけるのは 1 つだけ）', { empty: true }));
+      ? slot('レアスキル', '◆', '#7ff0ff', RARE_SKILLS[rid].name, RARE_SKILLS[rid].desc, { locked: 'この冒険だけ' })
+      : slot('レアスキル', '◆', '#7ff0ff', 'なし', '勇者のウェブで開くと、冒険の中の金の宝箱から出る（1 回の冒険で 1 つ）', { empty: true }));
     return side;
-  }
-
-  // 装飾品の付け替え：持ち物から選ぶ（呪われているかは、着けるまで分からない）
-  function chooser(s, i) {
-    const box = el('div', '', { display: 'flex', flexDirection: 'column', gap: '6px', padding: '10px', borderRadius: '12px', background: 'rgba(0,0,0,.3)', border: `1px dashed ${LINE}` });
-    if (!s.bag.length) box.append(el('div', '持ち物に装飾品が無い', { fontSize: '13px', color: '#cbbbd0' }));
-    s.bag.forEach((r, k) => {
-      const known = (save.currentRun.relicBag ?? [])[k]?.known;
-      const line = el('div', '', { display: 'grid', gridTemplateColumns: '1fr auto', gap: '8px', alignItems: 'center' });
-      const info = el('div');
-      info.append(el('div', `${r.icon} ${r.name}`, { fontWeight: 'bold', color: '#d9a6ff' }),
-        el('div', known && r.cursed ? `${r.desc}。【呪い】${r.cost}` : known ? `${r.desc}。呪いは無い` : `${r.desc}。呪われているかは、着けるまで分からない`, { fontSize: '12px', color: '#cbbbd0' }));
-      line.append(info, button('着ける', () => act(i, k), { small: true, primary: true }));
-      box.append(line);
-    });
-    if (s.accessories[i] && !s.accessories[i].cursed) box.append(button('外して持ち物へ', () => act(i, null), { small: true }));
-    return box;
-  }
-
-  function act(i, k) {
-    const res = o.swapRelic?.(i, k) ?? { ok: false, message: '' };
-    msgText = res.message ?? '';
-    picking = null;
-    o.onChange?.();
-    render();
   }
 
   // 身につけている技能（この冒険だけ）：押して使うスキル（レベル・待ち時間）と、常時の技能（回数）

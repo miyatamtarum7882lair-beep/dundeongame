@@ -4,6 +4,7 @@
 //   効く：吸われる量 ×（部位の弱さ）×（いまの場面の弱さ）×（すべてのドレインの倍率）（weakDrainMul）
 //   子ごとのしくみ・スキルウェブからは gainWeakness(id, pct) で足す（投げキッスが当たるたびに「唇に弱い」+3% など）
 import { WEAKNESSES, CLIMAX_KIND_WEAKNESS } from '../data/weaknesses.js';
+const BEAM_SKILLS = new Set(['bunnyBeam', 'bunnyWide', 'bunnyZero', 'bunnyUltFull', 'bunnyUltCenter']);   // セクシービーム（専用デバフ「セクシービームに弱い」）
 import { addWeakness, attrWeakMul, weakMul, weakPct, globalWeakMul } from './weakness.js';
 import { hasCharmAttr } from '../data/charmAttrs.js';
 import { relicEff } from './heroBonus.js';
@@ -19,6 +20,19 @@ export const weaknessMethods = {
     if (!ev) return null;
     const def = WEAKNESSES[id];
     this.debuffEpoch = (this.debuffEpoch ?? 0) + 1;
+    if (ev.special) {   // イベントの専用デバフ：刻まれる（大きく・金の縁）
+      const hero = this.exp.hero;
+      if (hero) {
+        const hb = this.body(hero);
+        this.fx({ type: 'callout', delay, x: hb.x, y: this.head(hero).y - 150, text: `【専用】${def.label}が刻まれた`, color: '#ffd36b', size: 26, life: 3.0, wobble: 0.06 });
+        this.fx({ type: 'wash', delay, color: def.color, alpha: 0.3, mode: 'edge', life: 1.6, inSec: 0.1 });
+      }
+      this.deepenDebuff?.(`weak:${id}`, `【専用】${def.label}`);
+      this.emit('se', { id: 'debuffDeepen', delay, gain: 1.1 });
+      this.emit('log', 'girlNote', { text: `専用の永続デバフ「${def.label}」が刻まれた（${def.desc} +${ev.after}%）` });
+      this.emit('persist');
+      return ev;
+    }
     this.deepenDebuff?.(`weak:${id}`, `${def.label} +${Math.round(ev.after)}%`);
     const marked = !quiet && this.climaxMark?.(`${def.label} +${round1(ev.after - ev.before)}%（${round1(ev.after)}%）`, def.color);
     if (!quiet) {
@@ -68,6 +82,7 @@ export const weaknessMethods = {
     let m = globalWeakMul(p, this.B);
     if (attr) m *= attrWeakMul(p, attr);
     if (attr === 'bust') m *= weakMul(p, 'bustSlave') * this.bustAddictMul();   // おっぱいサキュバス：専用の永続デバフ・おっぱい中毒
+    if (pl?.skillId && BEAM_SKILLS.has(pl.skillId)) m *= weakMul(p, 'showBeam');   // セクシーバニー：専用の永続デバフ「セクシービームに弱い」
     if (attr === 'hip') {   // お尻シーフ：専用の永続デバフ「お尻にハメられ癖」（壁ぎわ・行き止まりでは倍）
       const hm = weakMul(p, 'hipHame');
       m *= hm > 1 && this.heroAtWall?.() ? 1 + (hm - 1) * 2 : hm;

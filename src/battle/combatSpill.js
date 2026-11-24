@@ -133,7 +133,7 @@ export const spillMethods = {
     const key = this.floorKey();
     if (run.spillWebFloor?.key !== key) run.spillWebFloor = { key, n: 0 };
     if (run.spillWebFloor.n >= C.perFloor + (flag(this, 'blessing') ? 1 : 0)) return null;
-    const skills = Object.entries(run.runSkills ?? {}).filter(([, lv]) => lv > 0).map(([id]) => id).filter((id) => RUN_SKILLS_BY_ID[id]);
+    const skills = Object.entries(run.runSkills ?? {}).filter(([id, lv]) => lv > (RUN_SKILLS_BY_ID[id]?.weapon ? 1 : 0)).map(([id]) => id).filter((id) => RUN_SKILLS_BY_ID[id]?.active);   // レリックの技能はこぼれない   // 武器技は Lv1 より下がらない
     const nodes = ownedHeroNodes(this.p);
     const pickSkill = skills.length && (!nodes.length || Math.random() < C.skillShare);
     let s = null;

@@ -3,9 +3,8 @@
 //   ・クールダウンは currentRun.skillCd[id]（主人公のターンごとに 1 減る）。値は balance.runSkills.active
 //   ・heroSkill(id)：使えなかったら理由の文字列、使えたら null（ターンは exploration が進める）
 import { RUN_SKILLS_BY_ID, activeSkillIds, skillParams } from '../data/runSkills.js';
-import { magicOf, relicEff } from './heroBonus.js';
-import { hasAbility } from './combatAdventurer.js';
-import { chebyshev, canStep } from '../dungeon/gridMath.js';
+import { relicEff } from './heroBonus.js';
+import { chebyshev } from '../dungeon/gridMath.js';
 import { TILE } from '../dungeon/generate.js';
 import { damageTakenMul } from './combatElite.js';
 
@@ -75,31 +74,6 @@ export const skillMethods = {
     return best?.u ?? null;
   },
 
-  /** 聖なる棘：技を当ててきた子を覚えておく（applySkillEffects から）。敵のターンのあとに返す */
-  thornAuraMark(e) {
-    if (!this.buffs.has('thornAura') || !e || e.hp <= 0) return;
-    this.thornQueue ??= [];
-    if (!this.thornQueue.includes(e)) this.thornQueue.push(e);
-  },
-
-  /** 聖なる棘：敵のターンのあと（exploration.finishHeroTurn から） */
-  thornStrike() {
-    const q = this.thornQueue ?? [];
-    this.thornQueue = [];
-    if (!q.length || this.defeated) return 0;
-    const A = this.skillA('thornAura');
-    let n = 0;
-    for (const u of q) {
-      if (u.hp <= 0 || !this.exp.units.includes(u)) continue;
-      const b = this.body(u);
-      this.fx({ type: 'burst', x: b.x, y: b.y - 20, shapes: ['star', 'dot'], colors: ['#fff0a0', '#ffffff'], count: 10, speed: [60, 150], size: [3, 6], life: 0.5 });
-      this.skillHit(u, this.B.enemy.hpBase * A.rate, 0.1 + n * 0.08, '#fff0a0');
-      n += 1;
-    }
-    if (n) this.emit('se', { id: 'slash', gain: 0.6 });
-    return n;
-  },
-
   // ---- 的 ----
   enemiesAround(range = 1, { visible = false } = {}) {
     const hero = this.exp.hero;
@@ -166,9 +140,6 @@ export const skillMethods = {
     const ws = this.weaponSkillBlocked(id);   // 武器のスキル（combatWeaponSkills.js）
     if (ws !== undefined) return ws;
     switch (id) {
-      case 'magic': return this.magicTarget() ? null : '届くところに、見えている敵がいない';
-      case 'shockwave':
-      case 'drainBack': return this.enemiesAround(1).length ? null : '隣に敵がいない';
       case 'flash': return this.enemiesAround(this.skillA('flash').range, { visible: true }).length ? null : '近くに、見えている敵がいない';
       case 'seal': return this.sealTarget() ? null : '届くところに、見えている敵がいない';
       case 'thunder': return this.visibleEnemies().length ? null : '見えている敵がいない';
@@ -194,9 +165,8 @@ export const skillMethods = {
     const hb = this.body(hero);
     const hy = this.head(hero).y;
     this.fx({ type: 'callout', x: hb.x, y: hy - 56, text: `${s.icon} ${s.name}`, color: s.color ?? '#ffe066', size: 22, life: 1.1, wobble: 0.05 });
-    if (id === 'magic') this.skillMagic();
-    else this[`skill_${id}`]?.(s, hero, hb, hy);
-    if (id !== 'magic') this.emit('log', 'skillUse', { name: s.name, cd: run.skillCd[id] });
+    this[`skill_${id}`]?.(s, hero, hb, hy);
+    this.emit('log', 'skillUse', { name: s.name, cd: run.skillCd[id] });
     this.emit('persist');
     return null;
   },
@@ -234,43 +204,7 @@ export const skillMethods = {
     return n;
   },
 
-  // ---- それぞれのスキル ----
-  skillMagic() {
-    const m = magicOf(this.save, this.B);
-    const target = this.magicTarget();
-    const hero = this.exp.hero;
-    hero.setDir?.(Math.sign(target.tx - hero.tx), Math.sign(target.ty - hero.ty));
-    const dmg = Math.max(1, Math.round(this.B.enemy.hpBase * m.rate * (0.9 + Math.random() * 0.2)));   // 攻撃力（敵の HP は hpBase ×階の増え幅）
-    const hb = this.body(hero);
-    const tb = this.body(target);
-    this.emit('anim', { unit: hero, tag: 'attack_side' });
-    this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 30 }, to: { x: tb.x, y: tb.y - 20 }, shapes: ['star', 'dot', 'star'], colors: ['#9fe3ff', '#ffffff', '#c9a6ff'], count: 18, size: [4, 8], life: 0.45, glow: true });
-    this.emit('se', { id: 'skillEvolve', gain: 0.7 });
-    this.emit('log', 'heroMagic', { name: target.name, dmg, cd: m.cooldown });
-    this.skillHit(target, dmg, 0.4, '#9fe3ff');
-  },
-
-  skill_shockwave(s, hero, hb) {
-    const A = this.skillA('shockwave');
-    this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 80, color: s.color, width: 7, alpha: 0.9, life: 0.45 });
-    this.emit('anim', { unit: hero, tag: 'guard' });
-    this.emit('se', { id: 'thud', gain: 0.9 });
-    for (const u of this.enemiesAround(1)) {
-      const dx = Math.sign(u.tx - hero.tx);
-      const dy = Math.sign(u.ty - hero.ty);
-      for (let i = 0; i < A.push; i++) {
-        const nx = u.tx + dx;
-        const ny = u.ty + dy;
-        if (!canStep(this.exp.walk, u.tx, u.ty, dx, dy) || this.exp.unitAt(nx, ny)) break;
-        u.moveTo(nx, ny);
-        u.setDir(-dx, -dy);
-      }
-      this.bonds?.interrupt?.(u);
-      this.skillStun(u, A.stun, 0.15, 'ふらっ');
-      this.skillHit(u, this.B.enemy.hpBase * A.rate, 0.15, s.color);
-    }
-  },
-
+  // ---- それぞれのスキル（汎用。動きのスキルは combatWeaponSkills.js） ----
   skill_heal(s, hero, hb) {
     const A = this.skillA('heal');
     this.fx({ type: 'sparkle', x: hb.x, y: hb.y });
@@ -285,50 +219,6 @@ export const skillMethods = {
     run.expDensity = Math.floor((run.expDensity ?? 0) * A.densityMul);
     this.fx({ type: 'burst', x: hb.x, y: this.head(hero).y, shapes: ['dot'], colors: ['#7fd0ff', '#ffffff'], count: 20, speed: [60, 160], size: [3, 6], life: 0.7 });
     this.emit('se', { id: 'buffGain', gain: 0.7 });
-  },
-
-  skill_cleanse(s, hero, hb) {
-    const A = this.skillA('cleanse');
-    const st = this.save.currentRun.heroStatus;
-    if (st) {
-      st.statuses = [];
-      const floor = this.conditions?.cfg?.stageFloor ?? 0;
-      for (const k of Object.keys(st.gauges ?? {})) st.gauges[k] = Math.max((this.conditions?.stage?.(k) ?? 0) * floor, st.gauges[k] - A.gaugeDrop);
-    }
-    this.fx({ type: 'burst', x: hb.x, y: hb.y - 20, shapes: ['star', 'heart'], colors: ['#ffffff', '#dff6ff'], count: 18, speed: [50, 150], size: [3, 7], life: 0.8 });
-    this.emit('se', { id: 'buffGain' });
-  },
-
-  skill_drainBack(s, hero, hb) {
-    const A = this.skillA('drainBack');
-    const u = this.enemiesAround(1).sort((a, b) => b.hp - a.hp)[0];
-    const tb = this.body(u);
-    hero.setDir?.(Math.sign(u.tx - hero.tx), Math.sign(u.ty - hero.ty));
-    this.fx({ type: 'flow', from: { x: tb.x, y: tb.y - 20 }, to: { x: hb.x, y: hb.y - 20 }, shapes: ['heart', 'dot'], colors: ['#ff9bd0', '#ffffff'], count: 14, size: [4, 7], life: 0.5, glow: true });
-    this.emit('se', { id: 'heartPop', gain: 0.8 });
-    this.skillHit(u, this.B.enemy.hpBase * A.rate, 0.1, s.color);
-    this.heroMpGain(this.hs.maxMp * A.mpRate);
-  },
-
-  skill_whirl(s, hero, hb) {
-    const A = this.skillA('whirl');
-    this.emit('anim', { unit: hero, tag: 'attack_side' });
-    this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 70, color: s.color, width: 9, alpha: 0.85, life: 0.4 });
-    this.emit('se', { id: 'slash' });
-    for (const [dx, dy] of AROUND) {
-      const u = this.exp.unitAt(hero.tx + dx, hero.ty + dy);
-      if (u?.kind !== 'enemy' || u.hp <= 0) continue;
-      const b = this.body(u);
-      this.fx({ type: 'slash', x: b.x, y: b.y, dx, dy });
-      this.skillHit(u, this.weaponSkillDmg(A.mul), 0.1, s.color);   // 剣のスキル：攻撃力 × mul
-    }
-  },
-
-  skill_focus(s, hero, hb) {
-    const A = this.skillA('focus');
-    this.buffs.add('focus', A.turns + 1, { damage: A.damageMul });   // このターンの終わりに 1 減るぶん。倍率はレベルで変わる
-    this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 48, color: s.color, width: 5, alpha: 0.9, life: 0.6 });
-    this.emit('se', { id: 'buffGain' });
   },
 
   skill_flash(s, hero, hb) {
@@ -405,19 +295,15 @@ export const skillMethods = {
     this.emit('se', { id: 'skillEvolve', gain: 0.7 });
   },
 
-  skill_thornAura(s, hero, hb) {
-    const A = this.skillA('thornAura');
-    this.buffs.add('thornAura', A.turns + 1);
-    this.thornQueue = [];
-    this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 60, color: s.color, width: 5, alpha: 0.9, life: 0.7 });
-    this.fx({ type: 'burst', x: hb.x, y: hb.y - 20, shapes: ['star'], colors: ['#fff0a0', '#ffffff'], count: 16, speed: [90, 200], size: [3, 6], life: 0.5 });
-    this.emit('se', { id: 'buffGain' });
-  },
-
   skill_steadfast(s, hero, hb) {
     const A = this.skillA('steadfast');
     const st = this.save.currentRun.heroStatus;
-    if (st) st.statuses = [];
+    if (st) {
+      st.statuses = [];
+      // 蓄積デバフのゲージも下げる（清めの息をまとめた。2026-11-24）。いまの段より下には下がらない
+      const floor = this.conditions?.cfg?.stageFloor ?? 0;
+      for (const k of Object.keys(st.gauges ?? {})) st.gauges[k] = Math.max((this.conditions?.stage?.(k) ?? 0) * floor, st.gauges[k] - (A.gaugeDrop ?? 0));
+    }
     this.buffs.add('steadfast', A.turns + 1);
     this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 58, color: s.color, width: 7, alpha: 0.9, life: 0.8 });
     this.fx({ type: 'burst', x: hb.x, y: hb.y - 10, shapes: ['dot'], colors: ['#ffd6a0', '#ffffff'], count: 16, speed: [40, 110], size: [4, 7], life: 0.8 });

@@ -838,7 +838,7 @@ console.log('intent telegraph: ok');
   p.rp = 1000;
   const kit = FALL_EXCHANGE.find((e) => e.level === 5);
   assert.equal(doExchange(s.save, kit), null);
-  assert.ok(p.consumables.charmAmulet >= 1 && p.rp === 1000 - kit.cost);
+  assert.ok(p.consumables.purityWater >= 1 && p.rp === 1000 - kit.cost);
   p.runFall = 0;
   p.maxFall = 0;
   assert.ok(doExchange(s.save, kit), '堕ち度が足りないと交換できない');

@@ -4,7 +4,8 @@
 import { ENEMIES } from '../data/enemies.js';
 import { ITEMS, BASE_UPGRADES, upgradeDesc } from '../data/shopCatalog.js';
 import { ensureEconomy } from '../battle/economy.js';
-import { WEAPON_ITEMS, ARMORS, ACCESSORY_SLOTS, makeWeaponItem, makeArmor, armorText } from '../data/equipment.js';
+import { WEAPON_ITEMS, ARMORS, makeWeaponItem, makeArmor, armorText } from '../data/equipment.js';
+const ACCESSORY_SLOTS = 4;   // ここで選べるレリックの数
 import { RELICS } from '../data/relics.js';
 
 function el(tag, text = '', style = {}) {
@@ -127,16 +128,13 @@ export function buildInventoryDebug(save, B, onChange) {
       arm?.id ?? '', (v) => { p.equipment.armor = v ? makeArmor(v) : null; }), ...extra);
     run.relics ??= [];
     for (let k = 0; k < ACCESSORY_SLOTS; k++) {
-      row(root, `装飾品 ${k + 1}`, pick([['', 'なし'], ...relicOpts], run.relics[k]?.id ?? '', (v) => {
+      row(root, `レリック ${k + 1}`, pick([['', 'なし'], ...relicOpts], run.relics[k]?.id ?? '', (v) => {
         const list = run.relics.slice(0, ACCESSORY_SLOTS);
         if (v) list[k] = { id: v };
         else list.splice(k, 1);
         run.relics = list.filter(Boolean);
       }));
     }
-    run.relicBag ??= [];
-    row(root, `持ち物の装飾品（${run.relicBag.length}）`, pick([['', '足す…'], ...relicOpts], '', (v) => { if (v) run.relicBag.push({ id: v, known: true }); }),
-      btn('空にする', () => { run.relicBag.length = 0; changed(); }));
 
     // ---- 盗まれた物 ----
     root.append(heading('盗まれた物'));

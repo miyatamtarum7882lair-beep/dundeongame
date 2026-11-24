@@ -10,7 +10,7 @@ import { makeFloorTraps } from '../battle/combatFloorTraps.js';
 import { onDungeonClear, recordEncounter } from '../battle/learning.js';
 import { enemyLevel } from '../battle/enemyStats.js';
 import { relicEff, floorHpMul } from '../battle/heroBonus.js';
-import { RELICS } from '../data/relics.js';
+import { relicRpValue } from '../battle/relicSystem.js';
 import { generateBaseMap, BASE_PROPS } from './baseMap.js';
 import { ENEMIES } from '../data/enemies.js';
 import { makeClone, makeBoss } from '../battle/girls/princess.js';
@@ -33,7 +33,8 @@ import { voluntaryLose } from '../battle/enemyTraits.js';
 import { decayCorruption, corruptionState, CORRUPTION } from '../data/corruption.js';
 import { ADVENTURERS, pickAdventurer, advRank } from '../data/adventurers.js';
 import { hasAbility } from '../battle/combatAdventurer.js';
-import { rareOn } from '../battle/rareSkill.js';
+import { rareOn, rareEquipped } from '../battle/rareSkill.js';
+import { RARE_SKILLS } from '../data/rareSkills.js';
 import { eliteHas, syncToughHp } from '../battle/combatElite.js';
 import { styleCfg, ambushWaiting } from '../battle/enemyStyle.js';
 
@@ -1881,7 +1882,8 @@ export class Exploration extends Emitter {
   }
 
   doMagic() {
-    return this.doSkill('magic');
+    const id = this.combat.skillSlotIds()[0];   // 昔の「魔法」キー：枠 1
+    return id ? this.doSkill(id) : false;
   }
 
   // 左上のアイテムの枠：その場で使う（1ターン）
@@ -1961,8 +1963,6 @@ export class Exploration extends Emitter {
   }
 
   finishHeroTurn() {
-    this.combat.hedgeStrike?.();   // 槍衾：敵のターンのあと、隣の子を突く
-    this.combat.thornStrike?.();   // 聖なる棘：技を当ててきた子に返す
     this.combat.endTurn();
     this.checkFloorPressure();
     this.tickPursuer();
@@ -2639,6 +2639,13 @@ export class Exploration extends Emitter {
       this.emit('pickupGold', pk);
       return;
     }
+    if (pk.kind === 'chest') {
+      // 宝箱：開けると、レリックを 1 つ選べる（battle/combatRunSkill.js の openChest）
+      this.pickups = this.pickups.filter((p) => p !== pk);
+      if (pk.item?.tier === 'gold') this.combat.openGoldChest?.();
+      else this.combat.openChest?.();
+      return;
+    }
     this.emit('pickupEquip', pk);
   }
 
@@ -2653,12 +2660,6 @@ export class Exploration extends Emitter {
       hero.weaponPlus = (hero.weaponPlus ?? 0) + (pk.item.plus ?? 1);
       this.pickups = this.pickups.filter((p) => p !== pk);
       res.message = `砥石で、${this.B.weapons[hero.weapon]?.name ?? '武器'}が +${hero.weaponPlus} になった（攻撃力 +${this.B.weapons.plusAttack * (pk.item.plus ?? 1)}）`;
-    } else if (pk.kind === 'relic') {
-      // 装飾品：着けるまで、呪われているか分からない。呪いは外せない。枠が埋まっていたら持ち物へ
-      if (choice !== 'equip') return { ok: false };
-      res = this.combat.eco.gainRelic(pk.item);
-      this.pickups = this.pickups.filter((p) => p !== pk);
-      if (res.cursed) this.combat.cursedFx?.(RELICS[pk.item.id]);
     } else {
       // 武器・防具：拾ったときだけ持ち替えられる
       if (choice !== 'equip') return { ok: false };
@@ -2677,7 +2678,20 @@ export class Exploration extends Emitter {
     if (rp > 0) this.save.persistent.rp = (this.save.persistent.rp ?? 0) + rp;
     run.gold = 0;
     if (gold > 0) this.emit('goldCashOut', { gold, rp, reason });
-    return rp;
+    // レリック（2026-11-24）：持っていた分を、雪辱ポイントに換えて 0 に
+    const n = (run.relics ?? []).length;
+    const rrp = relicRpValue(run, this.B);
+    if (rrp > 0) this.save.persistent.rp = (this.save.persistent.rp ?? 0) + rrp;
+    run.relics = [];
+    if (n > 0) this.emit('relicCashOut', { count: n, rp: rrp, reason });
+    // レアスキル：持っていたら、ポイントに（消すのは resetRun）
+    const rid = rareEquipped(this.save.persistent);
+    const rarp = rid ? this.B.rareSkills.rpOnReturn : 0;
+    if (rarp > 0) {
+      this.save.persistent.rp = (this.save.persistent.rp ?? 0) + rarp;
+      this.emit('relicCashOut', { count: 1, rp: rarp, reason, rare: RARE_SKILLS[rid]?.name });
+    }
+    return rp + rrp + rarp;
   }
 
   // ---- 敗北 ----

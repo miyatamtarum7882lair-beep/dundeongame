@@ -147,6 +147,7 @@ export class Combat extends Emitter {
       isBlocked: () => this.climax.isClimax() || this.climax.isAfterglow()
     });
     this.conditions = new HeroConditions(this.B, () => this.save);
+    this.conditions.getTurn = () => this.exp?.turnCount ?? 0;   // 封印の残り（状態の欄）
     this.conditions.blockStatus = () => this.buffs?.has?.('steadfast') ?? false;   // スキル「不動の心」
     this.bonds = new PairBonds(this);
     this.eco = new Economy(this);

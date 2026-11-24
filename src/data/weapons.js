@@ -1,8 +1,8 @@
 // File: src/data/weapons.js
 // 武器（5 種）。ステージに入る前に 1 本選んで持っていく（冒険の中では持ち替えない）。
 //   剣のほかは、雪辱ポイント（拠点の強化 unlock*）で開放する。数値は balance.js の weapons。
-//   武器ごとに、その冒険で選べるスキル（押して使う。枠は runSkills.weaponSlots）と能力（常に効く）がある。
-//   拠点の強化「◯の熟練」（mastery_*）の段ごとに、候補に出るものが増える。
+//   武器ごとに、武器技 2 つ（固有技・範囲技。冒険のはじめから持っていて、冒険中にレベルが上がる）と、能力（常に効く）がある。
+//   拠点の強化「◯の熟練」（mastery_*）の段ごとに、武器技をはじめから高いレベルで持つ（2026-11-24）。
 export const WEAPON_IDS = ['sword', 'fist', 'spear', 'bow', 'staff'];
 
 export const WEAPON_INFO = {
@@ -38,13 +38,13 @@ export const WEAPON_INFO = {
   }
 };
 
-// 武器ごとの、その冒険で選べるもの（data/runSkills.js の id）。並びの前のものから、熟練の段で増える
+// 武器ごとの武器技（data/runSkills.js の id。actives：[固有技, 範囲技]）と能力
 export const WEAPON_SKILLS = {
-  sword: { actives: ['lunge', 'whirl', 'comboStance', 'parry'], passives: ['swordEdge', 'swordCombo', 'swordChain'] },
-  fist: { actives: ['seiken', 'hakkei', 'barrage', 'kiai'], passives: ['fistPower', 'fistCombo', 'steadyHand'] },
-  spear: { actives: ['sweep', 'thrust', 'vault', 'hedge'], passives: ['spearEdge', 'spearReach', 'spearPush'] },
-  bow: { actives: ['pierceShot', 'backstep', 'spreadShot', 'pinShot'], passives: ['bowPower', 'bowRange', 'bowRapid'] },
-  staff: { actives: ['flamePillar', 'meditate', 'holyChain', 'purgeLight'], passives: ['staffPower', 'staffThrift', 'staffSplash'] }
+  sword: { actives: ['lunge', 'whirl'], passives: ['swordEdge', 'swordCombo', 'swordChain'] },
+  fist: { actives: ['seiken', 'hakkei'], passives: ['fistPower', 'fistCombo', 'steadyHand'] },
+  spear: { actives: ['thrust', 'sweep'], passives: ['spearEdge', 'spearReach', 'spearPush'] },
+  bow: { actives: ['pierceShot', 'spreadShot'], passives: ['bowPower', 'bowRange', 'bowRapid'] },
+  staff: { actives: ['flamePillar', 'purgeLight'], passives: ['staffPower', 'staffThrift', 'staffSplash'] }
 };
 
 /** その武器を持っていけるか（剣はいつでも） */
@@ -59,11 +59,15 @@ export function masteryLevel(persistent, id) {
   return persistent?.baseUpgrades?.[`mastery_${id}`] ?? 0;
 }
 
-/** 熟練の段で、候補に出る武器のスキル・能力（0 段：スキル 2・能力 2。1 段ごとに、スキル +1・能力 +1） */
+/** 候補に出る武器技・能力（武器技 2 つと、能力すべて） */
 export function weaponPoolIds(persistent, id) {
   const W = WEAPON_SKILLS[id] ?? WEAPON_SKILLS.sword;
-  const lv = masteryLevel(persistent, id);
-  return [...W.actives.slice(0, 2 + lv), ...W.passives.slice(0, 2 + lv)];
+  return [...W.actives, ...W.passives];
+}
+
+/** 武器技を、はじめから何レベルで持つか（熟練の段 +1） */
+export function techStartLevel(persistent, id) {
+  return 1 + masteryLevel(persistent, id);
 }
 
 /** 選んである武器（開放されていなければ剣） */

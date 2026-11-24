@@ -5,7 +5,6 @@
 import { el } from './uiKit.js';
 import { drawWeb, hitWebNode, webNodeInfo, layoutFor, nodeRadius, drawIcon, ICON_LABEL } from './webDraw.js';
 import { HERO_SEED, heroWebView, heroNodeCost, heroNodeAvailable, heroNodeOwned, buyHeroNode, heroOpenCount, heroNodeDef, pressRareNode } from '../battle/heroWeb.js';
-import { rareEquipped } from '../battle/rareSkill.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
 import { HERO_ZONES } from '../data/heroWeb.js';
 
@@ -58,8 +57,8 @@ export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = ()
     g.clearRect(0, 0, w, h);
     rpLabel.textContent = `雪辱ポイント ${p.rp ?? 0}`;
     countLabel.textContent = `開いたノード ${heroOpenCount(p)} / ${layoutFor(HERO_SEED).nodes.length}`;
-    const eq = rareEquipped(p);
-    rareLabel.textContent = `持っていくレアスキル：${eq ? `「${RARE_SKILLS[eq].name}」` : 'なし'}`;
+    const opened = Object.keys(RARE_SKILLS).filter((rid) => p.rareSkills?.[rid]).length;
+    rareLabel.textContent = `開いたレアスキル ${opened} / ${Object.keys(RARE_SKILLS).length}（冒険の中の金の宝箱から出る。持てるのは 1 回の冒険で 1 つ）`;
     drawWeb(g, view, { x: cam.x, y: cam.y, scale: cam.z, seed: HERO_SEED, hover });
     // 開けるノード：金色の輪（雪辱ポイントが足りなければ、うすく）
     const L = layoutFor(HERO_SEED);
@@ -86,7 +85,7 @@ export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = ()
     const cost = heroNodeCost(p, id);
     const rare = id.startsWith('r:');
     const state = rare && owned
-      ? (rareEquipped(p) === id.slice(2) ? '持っていく（押すと外す）' : '開いている（押すと、これを持っていく。持っていけるのは 1 つだけ）')
+      ? '開いている（冒険の中の、金の宝箱から出る）'
       : id === 'c'
       ? (av.ok ? `次の 1 段：${cost} ポイント${(p.rp ?? 0) < cost ? '（足りない）' : '（押すと開く）'}` : av.reason)
       : owned ? '開いている' : av.ok ? `${cost} ポイントで開ける${(p.rp ?? 0) < cost ? '（足りない）' : '（押すと開く）'}` : av.reason;

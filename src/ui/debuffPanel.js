@@ -32,6 +32,7 @@ function mixHex(a, b, t) {
 // 永続デバフの詳細（カーソルを合わせたときに出す）。何が増えるか・どう付くか
 export function debuffDesc(persistent, B, w) {
   const W = B.weakness;
+  if (w.special) return [`【専用】${w.desc} +${round1(w.pct)}%`, `${w.from}で刻まれた`, '一度だけ刻まれる（もう溜まらない）。すべてのドレインには数えない'];
   return [
     `${w.desc} +${round1(w.pct)}%`,
     `${W.step}% ごとに、すべてのドレインも +${W.globalPer}%`,
@@ -44,10 +45,20 @@ const round1 = (v) => Math.round(v * 10) / 10;
 /** 欄に並べるもの。stage：弱さを step ごとの段に直したもの（ハートの数）。上限は無い */
 export function collectDebuffs(persistent, B) {
   const W = B.weakness;
-  const list = listWeaknesses(persistent).map((w) => {
-    const stage = Math.max(1, Math.round(w.pct / W.step));
+  // 2026-11-24：ハート 1 つ = step%。端数はハートが下から満ちる（+1% なら 7 分の 1）。5 つを超えたら、周回（×2・×3）
+  const hearts = (pct) => {
+    const units = pct / W.step;
+    const full = Math.floor(units + 1e-9);
+    const part = units - full;
+    const lap = Math.floor(full / 5);
+    const inLap = full - lap * 5;
+    if (inLap === 0 && part < 1e-6 && lap > 0) return { stage: 5, partial: 0, lap };
+    return { stage: inLap, partial: part, lap: lap > 0 ? lap + 1 : 0 };
+  };
+  const list = listWeaknesses(persistent).filter((w) => !w.special).map((w) => {
+    const h = hearts(w.pct);
     return {
-      id: `weak:${w.id}`, weakId: w.id, label: `${w.label} +${round1(w.pct)}%`, glyph: w.icon, pct: w.pct, stage: Math.min(5, stage), max: 5, final: false,   // ハートは 5 つまで（数は % で見せる）
+      id: `weak:${w.id}`, weakId: w.id, label: `${w.label} +${round1(w.pct)}%`, glyph: w.icon, pct: w.pct, stage: h.stage, partial: h.partial, lap: h.lap, max: 5, final: false,
       strength: Math.min(1, w.pct / (W.step * 10)), color: w.color, desc: debuffDesc(persistent, B, w)
     };
   });
@@ -62,7 +73,12 @@ export function collectDebuffs(persistent, B) {
   }
   const sorted = list.sort((a, b) => (b.strength - a.strength));
   const max = B.debuffPanel.maxRows;
-  return Number.isFinite(max) ? sorted.slice(0, max) : sorted;
+  const out = Number.isFinite(max) ? sorted.slice(0, max) : sorted;
+  // イベントの専用デバフ：いちばん前に、特別な枠で
+  const specials = listWeaknesses(persistent).filter((w) => w.special).map((w) => ({
+    id: `weak:${w.id}`, weakId: w.id, label: `【専用】${w.label} +${round1(w.pct)}%`, glyph: w.icon, pct: w.pct, special: true, color: w.color, strength: 1, desc: debuffDesc(persistent, B, w)
+  }));
+  return [...specials, ...out];
 }
 
 function roundedRect(g, x, y, w, h, r) {
@@ -271,11 +287,92 @@ function drawDebuffIcon(g, item, x, y, size, index, font, time, animate, active 
   for (let i = 0; i < max; i += 1) {
     if (i >= stage) {
       drawHeartOutline(g, hx0 + i * step, hy, hs * 0.9, 'rgba(255, 214, 236, 0.5)');
+      // 端数：次のハートが、下から少し満ちる
+      if (i === stage && item.partial > 0.01) {
+        g.save();
+        const hh = hs * 0.9;
+        g.beginPath();
+        g.rect(hx0 + i * step - hh, hy + hh * 0.45 - hh * 1.0 * item.partial, hh * 2, hh * 1.0 * item.partial + 1);
+        g.clip();
+        drawHeart(g, hx0 + i * step, hy, hs, mixHex('#ffd6ec', '#ff6fb5', (i + 1) / max));
+        g.restore();
+      }
       continue;
     }
     const col = item.final ? (i === max - 1 ? '#ffffff' : '#ff6fb5') : mixHex('#ffd6ec', '#ff6fb5', (i + 1) / max);
     drawHeart(g, hx0 + i * step, hy, hs, col);
   }
+  // 周回（ハート 5 つを超えた）：右上に ×2・×3
+  if (item.lap > 1) {
+    g.font = `bold ${Math.round(size * 0.26)}px ${font}`;
+    g.textAlign = 'right';
+    g.textBaseline = 'top';
+    g.lineWidth = 2.5;
+    g.strokeStyle = 'rgba(40, 6, 28, 0.9)';
+    g.strokeText(`×${item.lap}`, x + w - 2, y + 2);
+    g.fillStyle = '#ffd36b';
+    g.fillText(`×${item.lap}`, x + w - 2, y + 2);
+  }
+  g.restore();
+}
+
+/**
+ * イベントの専用デバフ（2026-11-24）：金の二重の縁・その子の色の宝石のような面・紋章（1 文字）と「専用」の帯。ゆっくり光が回る
+ */
+function drawSpecialIcon(g, item, x, y, size, index, font, time, animate) {
+  const w = size;
+  const h = size;
+  const t = animate ? time : 0;
+  const pulse = 0.5 + 0.5 * Math.sin(t * 2.2 + index);
+  g.save();
+  g.shadowColor = item.color;
+  g.shadowBlur = 10 + 8 * pulse;
+  const grad = g.createLinearGradient(x, y, x + w, y + h);
+  grad.addColorStop(0, mixHex(item.color, '#ffffff', 0.25));
+  grad.addColorStop(1, mixHex(item.color, '#1a0010', 0.55));
+  g.fillStyle = grad;
+  roundedRect(g, x, y, w, h, 7);
+  g.fill();
+  g.shadowBlur = 0;
+  // 金の二重の縁
+  g.lineWidth = 2.4;
+  g.strokeStyle = '#ffd36b';
+  roundedRect(g, x - 1, y - 1, w + 2, h + 2, 8);
+  g.stroke();
+  g.lineWidth = 1;
+  g.strokeStyle = 'rgba(255, 240, 200, 0.8)';
+  roundedRect(g, x + 2.5, y + 2.5, w - 5, h - 5, 5);
+  g.stroke();
+  // 回る光
+  g.save();
+  roundedRect(g, x, y, w, h, 7);
+  g.clip();
+  g.globalAlpha = 0.35;
+  g.translate(x + w / 2, y + h / 2);
+  g.rotate(t * 0.8 + index);
+  const shine = g.createLinearGradient(-w, 0, w, 0);
+  shine.addColorStop(0.4, 'rgba(255,255,255,0)');
+  shine.addColorStop(0.5, 'rgba(255,255,255,0.9)');
+  shine.addColorStop(0.6, 'rgba(255,255,255,0)');
+  g.fillStyle = shine;
+  g.fillRect(-w, -h, w * 2, h * 2);
+  g.restore();
+  // 紋章（1 文字）
+  g.font = `bold ${Math.round(size * 0.48)}px ${font}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineJoin = 'round';
+  g.lineWidth = 3;
+  g.strokeStyle = 'rgba(40, 6, 28, 0.9)';
+  g.strokeText(item.glyph, x + w / 2, y + h * 0.4);
+  g.fillStyle = '#fff6dc';
+  g.fillText(item.glyph, x + w / 2, y + h * 0.4);
+  // 「専用」の帯
+  g.fillStyle = 'rgba(40, 8, 20, 0.85)';
+  g.fillRect(x + 3, y + h - size * 0.3, w - 6, size * 0.24);
+  g.font = `bold ${Math.round(size * 0.2)}px ${font}`;
+  g.fillStyle = '#ffd36b';
+  g.fillText('専用', x + w / 2, y + h - size * 0.18);
   g.restore();
 }
 
@@ -298,7 +395,8 @@ export function drawDebuffPanel(g, persistent, B, { top = 24, time = 0, animate 
     const x = right - size - col * (size + gap);
     const y = top + row * (size + gap);
     hits.push({ x, y, w: size, h: size, item });
-    drawDebuffIcon(g, item, x, y, size, index, font, time, animate, Boolean(active?.has(item.id)));
+    if (item.special) drawSpecialIcon(g, item, x, y, size, index, font, time, animate);
+    else drawDebuffIcon(g, item, x, y, size, index, font, time, animate, Boolean(active?.has(item.id)));
   });
   return hits;
 }

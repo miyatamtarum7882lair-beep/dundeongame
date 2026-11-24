@@ -9,17 +9,11 @@ export const BUFFS = {
 // 僧侶がかけるのは、この 3 つ（下は、スキルでかかるもの）
 export const BUFF_IDS = Object.keys(BUFFS);
 Object.assign(BUFFS, {
-  focus: { label: '集中', desc: '与えるダメージが上がる', mult: { damage: B.runSkills.active.focus.damageMul } },
+  focus: { label: '集中', desc: '与えるダメージが上がる', mult: { damage: B.runSkills.focusBuffMul } },   // イベントでかかる
   barrier: { label: '聖なる結界', desc: '吸われる量が減る', mult: { drainTaken: B.runSkills.active.barrier.drainMul } },
   stealth: { label: '気配消し', desc: '敵に気づかれにくい（隣に来るまで）', mult: {} },
-  // 武器のスキル（battle/combatWeaponSkills.js）
-  comboStance: { label: '連撃の構え', desc: '連撃が起きやすい', mult: {} },
-  parry: { label: '受け流し', desc: '次に捕まえに来た手を、1 回はじく', mult: {} },
-  kiai: { label: '気合', desc: '与えるダメージが上がる', mult: { damage: B.runSkills.active.kiai.damageMul } },
-  hedge: { label: '槍衾', desc: '敵のターンのあと、隣の子を突く', mult: {} },
-  // ほかのスキル
+  // 汎用スキル
   mikiri: { label: '見切り', desc: '敵の技を避けやすい', mult: {} },
-  thornAura: { label: '聖なる棘', desc: '技を当ててきた子に、ダメージを返す', mult: {} },
   steadfast: { label: '不動の心', desc: '状態異常にかからない', mult: {} }
 });
 

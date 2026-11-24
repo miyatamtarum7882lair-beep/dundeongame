@@ -10,6 +10,7 @@
 //     スキル・スキルウェブのノードもこぼれる。踏めば拾う（主人公も拾い戻せる）。女の子が拾うと、その子が育つ（経験値・スキルウェブ）
 //   数値は balance.js の girls.soleImp（data/stage2Girls.js）、台詞は data/dialogue/stage2.js の SOLE_DIALOGUE
 import { SOLE_DIALOGUE } from '../../data/dialogue/stage2.js';
+import { weakPct } from '../weakness.js';
 import { DECO } from '../../dungeon/generate.js';
 import { treeFlag } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
@@ -141,15 +142,17 @@ export function trip(c, e, pin = true) {
 export function spillCount(c, skillId, { course = null, last = false } = {}) {
   const SP = cfg(c).spill;
   let n = course != null ? SP.course[course] ?? 0 : SP.perHit[skillId] ?? 0;
-  if (course == null && SP.chance[skillId] != null && Math.random() >= SP.chance[skillId]) n = 0;
+  const habit = weakPct(c.p, 'spillHabit') > 0;   // 専用デバフ「こぼれ癖」（按摩屋さん）
+  if (course == null && !habit && SP.chance[skillId] != null && Math.random() >= SP.chance[skillId]) n = 0;   // こぼれ癖：必ずこぼれる
   if (n <= 0) return { n: 0, web: false };
+  if (habit) n += 1;
   const L = looseOf(c);
   n += SP.looseBonus.filter((at) => L >= at).length;
   if (flag(c, 'leaky')) n += SP.leakyAt.filter((at) => L >= at).length;   // こぼれやすい体（ウェブ）
   if (NYUKKO.includes(skillId) && flag(c, 'nyukkoUp')) n += 1;   // 足裏の主（ウェブ）
   const W = SP.web;
   const webChance = last ? W.course : skillId === 'soleUltMassage' ? W.ult : skillId === 'soleNyukko' && flag(c, 'blessing') ? W.nyukko : 0;
-  return { n, web: Math.random() < webChance };   // web：スキルかノードも、ひとつこぼれる
+  return { n, web: Math.random() < webChance * (habit ? 2 : 1) };   // web：スキルかノードも、ひとつこぼれる（こぼれ癖：×2）
 }
 
 /**
@@ -353,9 +356,9 @@ export const soleKit = {
       id: ID, E, skillOf: (e, n) => COURSES[Math.min(COURSES.length - 1, n - 1)], call: SYS.courseCall, tease: SYS.courseTease,
       onDone: (e) => {
         sayLater(this, e, 0.1, SYS.courseDone);
-        this.gainWeakness('foot', E.weakPct, { delay: 0.8 });
+        this.gainWeakness('spillHabit', 1, { delay: 0.8 });   // 2026-11-24：専用デバフ「こぼれ癖」（前は「足に弱い」+4%）
         this.treeGain(e, E.treePoints, e);
-        this.emit('log', 'girlNote', { text: `あしうら按摩屋さんの特別コース……「足に弱い」+${E.weakPct}%。あしうら小悪魔のウェブが進む` });
+        this.emit('log', 'girlNote', { text: 'あしうら按摩屋さんの特別コース……あしうら小悪魔のウェブが進む' });
       }
     });
   },

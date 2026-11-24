@@ -54,16 +54,16 @@ export const HERO_WEB = {
     ],
     minor: [
       node('階段の気配 I', '階段の場所が分かるまで 120 ターン（-40）。床に装備が落ちている確率 +36%', { stairSense: 1, pickupLuck: 3 }),
-      node('補充の心得 II', '補充の箱で、身代わりのお守り 1 も補充できる。行商ちゃんの値段 -15%', { refill: 2, merchantDiscount: 3 }, 'item'),
-      node('階段の気配 II', '階段の場所が分かるまで 80 ターン（-80）。床の装身具の呪いを見抜けることがある（+90%）', { stairSense: 2, appraise: 3 }),
-      node('補充の心得 III', '補充の箱で、小瓶 3・雫 2・お守り 2・誘惑の香水 1 まで。行商ちゃんの値段 -30%', { refill: 3, merchantDiscount: 6 }, 'item')
+      node('補充の心得 II', '補充の箱で、罠見の水晶 1 も補充できる。行商ちゃんの値段 -15%', { refill: 2, merchantDiscount: 3 }, 'item'),
+      node('階段の気配 II', '階段の場所が分かるまで 80 ターン（-80）。宝箱が置かれている確率 +30%', { stairSense: 2, chestLuck: 3 }),
+      node('補充の心得 III', '補充の箱で、小瓶 3・雫 2・水晶 2 まで。行商ちゃんの値段 -30%', { refill: 3, merchantDiscount: 6 }, 'item')
     ]
   },
   // ブリッジ（隣り合う 2 つのゾーンの、いちばん外の大きなノードが両方あると開ける）
   bridges: {
     charm: node('剣の極意', '剣のスキル・能力がすべて候補に出る・技能を選べるまでの撃破数 -2', { mastery_sword: 2, battleSense: 2 }, 'ult'),
     cruel: node('夢の選び手', 'ダンジョンに入るときのスキルを、3 つの候補から選べる', { entryPick: 2 }, 'ult'),
-    tease: node('持ち込みの達人', 'お守りを 3 つ・小瓶を 3 つ持っていく', { amulet: 3, startVial: 3 }, 'ult')
+    tease: node('持ち込みの達人', '小瓶を 3 つ・浄めの雫を 2 つ持っていく', { startVial: 3, startDrop: 2 }, 'ult')
   },
   // 中央（何度でも）
   center: { name: '勇者の力の解放', desc: 'ダンジョンに入るときのレベル +100（何度でも開ける）', up: 'heroPower', icon: 'core' }

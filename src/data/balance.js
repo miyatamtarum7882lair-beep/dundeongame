@@ -350,8 +350,10 @@ export const B = deepFreeze(withStage1Rework({
   pursuer: { minDrain: 1, delayTurns: 14, collarDelay: 5, levelAdd: 4 },
   // 祭壇：ときどき部屋に置いてある。調べる（上に乗る）と、その階の全域が見える（代償は無し）
   altar: { chance: 0.4 },
-  // 床の装身具（data/relics.js）：relicChance で 1 階に 1 つ。cursedChance で呪われている（着けるまで分からない。拠点の「呪いの目利き」で見抜けることがある）
-  relics: { relicChance: 0.35, cursedChance: 0.55, appraisePerLevel: 0.3 },
+  // レリック（data/relics.js・battle/relicSystem.js。2026-11-24）：宝箱（chestChance で 1 階に 1 つ）を開けると、offer 個から 1 つ選ぶ
+  //   cursedChance：候補に呪い（代償つき）が 1 つ混ざる確率。trinketMax・cursedMax：同じ物を重ねられる数（技能のものは、その max）
+  //   rpEach・rpCursed：拠点に戻ったとき、1 つが何ポイントになるか。chestLuckPer：拠点の強化「宝探しの勘」1 段ごとの chestChance +
+  relics: { chestChance: 0.6, offer: 3, cursedChance: 0.3, trinketMax: 2, cursedMax: 1, rpEach: 20, rpCursed: 30, chestLuckPer: 0.1 },
   // 夢魔の夢：拠点に戻るたびに、勇者のレベルは startLevel に戻る。HP 0 か Lv1 で、夢の中で一生を過ごす（敗北）
   //   雪辱ポイントの「勇者の力の解放」1 段ごとに、levelPerUnlock 上がる
   heroDream: { startLevel: 1000, levelPerUnlock: 100 },
@@ -366,6 +368,7 @@ export const B = deepFreeze(withStage1Rework({
   damage: { minRate: 0.08, maxRate: 0.34 },
   resist: { floor: -999, floorMin: -60, escapeFloor: -80 },    // floor：耐性の下限。escapeFloor：脱出のクリック数に効くのはここまで。floorMin は記憶の祭壇での緩和後
   escape: {
+    maxMul: 1.5,   // 2026-11-24：状態異常・デバフで増える、抜け出すのに要る回数は、+50% まで
     baseClicks: 6,            // 拘束からの脱出に必要なクリック数（少なめ）
     debuffDamp: 0.35,         // デバフ・記憶などで増える分を、この割合に弱める（1 で元どおり）
     uniteCoef: [1.0, 1.6, 2.2, 2.8, 3.4],
@@ -638,8 +641,6 @@ export const B = deepFreeze(withStage1Rework({
       thiefTribute: { gold: 0.08, item: 0.5 }      // シーフちゃん：手ずから貢がせ（拘束中、自分の手で差し出させる）
     },
     gearWearPerPulse: 1,         // 拘束の吸収1回ごとに、その部位の装備が溶かされる量
-    perfumeTurns: 20,
-    perfumeExpMul: 1.5,
     manaVialRate: 0.4,
     incenseDrop: 3
   },
@@ -1359,8 +1360,8 @@ export const B = deepFreeze(withStage1Rework({
   refill: [
     { manaVial: 1 },
     { manaVial: 2, purifyingDrop: 1 },
-    { manaVial: 2, purifyingDrop: 2, charmAmulet: 1 },
-    { manaVial: 3, purifyingDrop: 2, charmAmulet: 2, lurePerfume: 1 }
+    { manaVial: 2, purifyingDrop: 2, trapSight: 1 },
+    { manaVial: 3, purifyingDrop: 2, trapSight: 2 }
   ],
   webTrade: { weakStepCost: 30, eraseBase: 25, erasePerStep: 6, sellGain: 4 },
   // レアスキル（data/rareSkills.js・battle/rareSkill.js）。勇者のウェブのブリッジの先。冒険に持っていけるのは 1 つだけ
@@ -1398,7 +1399,8 @@ export const B = deepFreeze(withStage1Rework({
   },
   // ユニーク（docs/girls/unique.md）：ほかの子より少し出にくい（spawnMul）。HP・吸う量 ×1.3。倒すと雪辱ポイント +rp。中央が開いたときの系統への伝わり ×spreadMul
   unique: { spawnMul: 0.7, hpMul: 1.3, drainMul: 1.3, rp: 30, spreadMul: 2 },
-  rareSkills: { cost: 500, bladeMul: 1.4, reasonMul: 0.85, sealMul: 0.5, vowRpMul: 1.5 },
+  //   2026-11-24：金の宝箱（各ステージの中ほどの階に 1 つ・ほかの階に goldChance）から。offer 個から選ぶ。rpOnReturn：拠点に戻ったときのポイント。guideChest：導きの星の宝箱 +
+  rareSkills: { cost: 500, bladeMul: 1.4, reasonMul: 0.85, sealMul: 0.5, vowRpMul: 1.5, goldChance: 0.08, offer: 2, rpOnReturn: 60, guideChest: 0.2 },
   // 連携（battle/combatLink.js）：主人公のまわり 8 マスの同じ系統の子。ウェブで開いたノードが openNeed 以上の子だけ加われる
   //   perMember：2 人目から 1 人ごとに吸う量 +・formMul：系統の人数がそろった陣形（三角・菱形・環）の吸う量
   //   pincerMul・pincerBindMul：前後挟み撃ち（シーフちゃん × キス小悪魔）の吸う量と、拘束の選びやすさ
@@ -1487,14 +1489,13 @@ export const B = deepFreeze(withStage1Rework({
   },
   // その冒険だけの技能（data/runSkills.js）。敵を everyKills 体倒すごとに、offer 個から 1 つ選べる
   runSkills: {
-    everyKills: 10,
+    everyKills: 15,   // 2026-11-24：武器技のレベル上げが入って、選ぶ機会が増えたので 10 → 15
     offer: 3,
     values: {
       swordCombo: 0.2, fistCombo: 0.15, attackCap: 0.15,
       // 武器の能力（data/weapons.js）
       swordChain: 1, swordEdge: 0.15, fistPower: 0.15, spearReach: 0.2, spearPush: 0.25, spearEdge: 0.15,
       bowRange: 2, bowRapid: 0.15, bowPower: 0.15, staffThrift: 0.3, staffPower: 0.15, staffSplash: 0.25,
-      magicRate: 0.22, magicRange: 6, magicCooldown: 10, magicPower: 0.3,
       mpUp: 60, drainGuard: 0.12, coolHead: 0.2, killHeal: 0.05, steadyHand: 0.15, heartGuard: 10,
       quickMind: 0.1,     // 早い立ち直り：スキルのクールダウン -10%/回
       keenEye: 0.05,      // 見切りの目：敵の技を避ける確率 +5%/回
@@ -1502,71 +1503,74 @@ export const B = deepFreeze(withStage1Rework({
     },
     // スキル（押して使う技能）。左上に maxActive 枠まで（武器のスキル weaponSlots 枠・ほかのスキル otherSlots 枠）。強いものほど cooldown（主人公のターン数）が長い
     //   power：攻撃のスキルの威力（攻撃力 power。敵の HP は enemy.hpBase ×階の増え幅）
-    maxActive: 5,
+    maxActive: 4,   // 武器技 2 ＋ 汎用スキル 2（2026-11-24）
+    focusBuffMul: 1.6,   // イベントでかかる「集中」の、与えるダメージの倍率
     // スキルレベル（武器以外のスキル）。もう一度選ぶと 1 上がる（max まで）。
     //   1 レベルごとに grow の値を足し（ターン・マスは切り捨て）、クールダウンを cdCut ずつ縮める
     levels: {
-      max: 3,
+      max: 3,            // 汎用スキル
       cdCut: 0.15,
+      weaponMax: 5,      // 武器技
+      weaponCdCut: 0.08,
+      // 整数の値（ターン・マス）は切り捨てるので、+0.5 は Lv3・Lv5 で 1 ずつ、+0.25 は Lv5 で 1 増える
       grow: {
-        magic: { pow: 0.3 },                     // 魔法の矢：威力 +30%
-        shockwave: { rate: 0.05, stun: 0.5 },
+        // 武器技
+        lunge: { mul: 0.2, steps: 0.5, stun: 0.25 },
+        whirl: { mul: 0.15, push: 0.5 },
+        seiken: { mul: 0.4, stun: 0.5 },
+        hakkei: { mul: 0.2, push: 0.5, stun: 0.25 },
+        thrust: { mul: 0.2, len: 1, stun: 0.25 },
+        sweep: { mul: 0.15, push: 0.5 },
+        pierceShot: { mul: 0.2, range: 1, stun: 0.25 },
+        spreadShot: { mul: 0.15, side: 0.5 },
+        flamePillar: { mul: 0.2, range: 0.5, wide: 0.25 },
+        purgeLight: { mul: 0.15, stun: 0.25 },
+        // 汎用スキル
+        backstep: { dist: 0.5 },
+        sprint: { dist: 1 },
+        vault: { dist: 0.5 },
+        swap: { range: 1, stun: 0.5 },
+        stealth: { turns: 2 },
+        blink: {},                               // クールダウンだけ縮む
         heal: { mpRate: 0.1 },
         coolSplash: { densityMul: -0.12 },
-        cleanse: { gaugeDrop: 1 },
-        drainBack: { rate: 0.1, mpRate: 0.05 },
         mikiri: { turns: 1, evade: 0.08 },
-        focus: { damageMul: 0.2, turns: 0.5 },
+        steadfast: { turns: 1, gaugeDrop: 1 },
+        barrier: { drainMul: -0.1, turns: 1 },
         flash: { range: 1, stun: 0.5 },
         seal: { turns: 1, range: 1 },
-        stealth: { turns: 2 },
-        thornAura: { rate: 0.12, turns: 1 },
-        blink: {},                               // クールダウンだけ縮む
-        steadfast: { turns: 1 },
-        barrier: { drainMul: -0.1, turns: 1 },
         thunder: { rate: 0.15 }
       }
     },
     weaponSlots: 2,
-    otherSlots: 3,
+    otherSlots: 2,
     active: {
-      magic: { cooldown: 10 },                                   // 値は values.magic*
-      shockwave: { cooldown: 8, push: 2, stun: 1, rate: 0.08 },  // 隣の敵を押し返す
+      // ---- 汎用スキル ----
+      backstep: { cooldown: 8, dist: 3 },                        // 飛び退き
+      sprint: { cooldown: 10, dist: 6 },                         // 駆け抜け
+      vault: { cooldown: 12, dist: 3 },                          // 跳躍（敵を越える）
+      swap: { cooldown: 14, range: 4, stun: 1 },                 // 入れ替わり
       heal: { cooldown: 12, mpRate: 0.25 },                      // MP 回復
       coolSplash: { cooldown: 12, densityMul: 0.6 },             // 濃さを下げる
-      cleanse: { cooldown: 14, gaugeDrop: 3 },                   // 状態異常を消す・蓄積を下げる
-      drainBack: { cooldown: 14, rate: 0.2, mpRate: 0.15 },      // 隣の敵から吸い返す
-      whirl: { cooldown: 15, mul: 0.9 },                         // 剣：まわり 8 マスを斬る（攻撃力 ×mul）
-      focus: { cooldown: 16, turns: 3, damageMul: 1.6 },         // 攻撃が強くなる
       mikiri: { cooldown: 16, turns: 4, evade: 0.25 },           // 敵の技を避けやすい
       seal: { cooldown: 18, range: 5, turns: 3 },                // 1 体の技・拘束を封じる
       flash: { cooldown: 18, range: 4, stun: 2 },                // 近くの敵をひるませる
       stealth: { cooldown: 20, turns: 6 },                       // 気づかれにくい
-      thornAura: { cooldown: 20, turns: 5, rate: 0.3 },          // 技を当ててきた子に返す
       blink: { cooldown: 22, minDist: 10, safeRange: 4 },        // 遠くへ跳ぶ
-      steadfast: { cooldown: 22, turns: 4 },                     // 状態異常にかからない
+      steadfast: { cooldown: 22, turns: 4, gaugeDrop: 3 },       // 状態異常を消す・かからない（清めの息をまとめた）
       barrier: { cooldown: 24, turns: 5, drainMul: 0.4 },        // 吸われにくい
       thunder: { cooldown: 30, rate: 0.35 },                     // 見えている敵すべて
-      // ---- 武器のスキル（data/weapons.js）----
-      lunge: { cooldown: 8, steps: 2, mul: 1.5 },                // 剣：踏み込み斬り
-      parry: { cooldown: 18, turns: 6 },                          // 剣：受け流し（次の拘束を 1 回はじく）
-      comboStance: { cooldown: 16, turns: 3, comboAdd: 0.4 },     // 剣：連撃の構え
-      seiken: { cooldown: 8, mul: 2.5 },                          // 拳：正拳（触れない）
+      // ---- 武器技（data/weapons.js）。[固有技, 範囲技] ----
+      lunge: { cooldown: 8, steps: 2, mul: 1.5, stun: 0 },        // 剣：踏み込み斬り
+      whirl: { cooldown: 14, mul: 0.9, push: 0 },                 // 剣：旋風斬り（まわり 8 マス）
+      seiken: { cooldown: 8, mul: 2.5, stun: 0 },                 // 拳：正拳（触れない）
       hakkei: { cooldown: 12, push: 3, stun: 2, mul: 0.8 },       // 拳：発勁
-      barrage: { cooldown: 14, hits: 4, mul: 0.5 },               // 拳：乱打
-      kiai: { cooldown: 16, turns: 3, damageMul: 1.3 },           // 拳：気合
-      sweep: { cooldown: 10, mul: 1.0 },                          // 槍：薙ぎ払い（前 3 マス ＋ 2 マス先の 3 マス）
-      thrust: { cooldown: 12, len: 4, mul: 1.4 },                 // 槍：突進突き（直線を貫く）
-      hedge: { cooldown: 18, turns: 3, mul: 0.6 },                // 槍：槍衾（敵のターンのあと、隣の子を突く）
-      vault: { cooldown: 10, dist: 2 },                           // 槍：跳躍
-      pierceShot: { cooldown: 10, range: 8, mul: 1.2 },           // 弓：貫通矢
-      spreadShot: { cooldown: 12, mul: 0.8 },                     // 弓：拡散矢（向きと、その両隣の 3 方向）
-      pinShot: { cooldown: 14, stun: 3, mul: 0.6 },               // 弓：影縫い
-      backstep: { cooldown: 8, dist: 2 },                         // 弓：飛び退き
-      flamePillar: { cooldown: 10, range: 5, mul: 1.3 },          // 杖：炎の柱（十字）
-      holyChain: { cooldown: 14, range: 5, stun: 3 },             // 杖：聖なる鎖
-      meditate: { cooldown: 14, mpRate: 0.3 },                    // 杖：瞑想
-      purgeLight: { cooldown: 20, mul: 0.5 }                      // 杖：浄化の光（見えている子すべて ＋ 状態異常を消す）
+      thrust: { cooldown: 10, len: 4, mul: 1.4, stun: 0 },        // 槍：突進突き（直線を貫く）
+      sweep: { cooldown: 12, mul: 1.0, push: 0 },                 // 槍：薙ぎ払い（前 3 マス ＋ 2 マス先の 3 マス）
+      pierceShot: { cooldown: 10, range: 8, mul: 1.2, stun: 0 },  // 弓：貫通矢
+      spreadShot: { cooldown: 12, mul: 0.8, side: 1 },            // 弓：拡散矢（向きと、左右 side 本ずつ）
+      flamePillar: { cooldown: 10, range: 5, mul: 1.3, wide: 0 }, // 杖：炎の柱（十字）
+      purgeLight: { cooldown: 18, mul: 0.5, stun: 0 }             // 杖：浄化の光（見えている子すべて ＋ 状態異常を消す）
     }
   },
   // 堕ち度を操作するアイテム（堕落の蜜・清めの聖水）

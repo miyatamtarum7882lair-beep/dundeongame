@@ -212,15 +212,6 @@ export function killHealRate(save, B) {
   return lv(rs, 'killHeal') * V.killHeal + relicEff(save).killHeal;   // 癒しの耳飾り・血の聖杯
 }
 
-/** 魔法の矢：使えるか・威力（攻撃力。rate × enemy.hpBase）・射程・クールダウン（ターン）・あと何ターンで撃てるか */
-export function magicOf(save, B) {
-  const { rs, V } = parts(save, B);
-  if (!lv(rs, 'magic')) return null;
-  const k = lv(rs, 'magicPower');
-  const L = skillParams(B, 'magic', lv(rs, 'magic'));   // スキルレベル
-  return { rate: V.magicRate * (1 + k * V.magicPower) * (1 + (L.pow ?? 0)), range: V.magicRange + k, cooldown: L.cooldown, wait: Math.max(0, save.currentRun.skillCd?.magic ?? 0) };
-}
-
 /** 敵の HP（その階）：hpBase ×（1 + 増え幅 ×（階 − 1）） */
 export function floorHpMul(dcfg, floor) {
   return 1 + (dcfg?.hpPerFloor ?? 0.2) * Math.max(0, (floor ?? 1) - 1);

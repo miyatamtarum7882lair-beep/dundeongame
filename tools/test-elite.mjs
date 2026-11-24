@@ -430,13 +430,12 @@ assert.ok(E.traits.meromero, 'メロメロボディ');
 {
   for (const [id, check] of [
     ['npcThief', (t, g0) => t.save.currentRun.gold > g0],
-    ['npcTank', (t) => t.save.persistent.consumables.charmAmulet > 0],
+    ['npcTank', (t) => t.save.persistent.consumables.purifyingDrop > 0],
     ['npcWarrior', (t) => (t.save.currentRun.runSkillOffer ?? []).length > 0],
     ['npcCleric', (t) => t.save.persistent.consumables.purifyingDrop > 0]
   ]) {
     const t = setup();
     for (const u of t.exp.units.filter((u) => u.kind === 'enemy' || u.kind === 'adventurer')) t.exp.removeUnit(u);
-    t.save.persistent.consumables.charmAmulet = 0;
     t.save.persistent.consumables.purifyingDrop = 0;
     t.c.hs.mp = 100;
     const a = t.exp.spawnAdventurer(ADVENTURERS_BY_ID[id], t.hero.tx + 1, t.hero.ty);

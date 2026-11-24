@@ -1,6 +1,7 @@
 // File: src/battle/combatHero.js
 // Combat のメソッド群：主人公の行動（武器・攻撃・連撃・攻撃時のふれあい・撃破）。combat.js から Combat.prototype へ取り込む。
 import { ATTRS, ENEMIES_BY_ID } from '../data/enemies.js';
+import { STATUSES, ATTACK_FLOOR } from '../data/conditioning.js';
 import { returnLoot } from './girls/nekoMaid.js';
 import { recordMarkEvent } from './learning.js';
 import { baseTouchRate, pickTouchAttr } from './touchRate.js';
@@ -50,10 +51,11 @@ export const heroMethods = {
     // 装飾品：先手の指輪（無傷の子）・狩人の徽章（エリート）・狂戦士の首飾り（MP が 3 割以下）
     const relicMul = (enemy.hp >= enemy.maxHp ? rel.firstStrike : 1) * (enemy.elite ? rel.eliteMul : 1) * (hs.mp <= hs.maxMp * 0.3 ? rel.lowMpAttack : 1)
       * (rareOn(this.save, 'rareBlade') ? B.rareSkills.bladeMul : 1);   // レアスキル「勇者の剣気」
-    const power = attackPower(this.save, B) * mul * (1 - cut) * relicMul * (B.weapons.rollMin + (1 - B.weapons.rollMin) * Math.random());
+    const weak = Math.max(ATTACK_FLOOR, this.conditions.mult('attack'));   // 脱力：攻撃力が下がる（半分より下がらない）
+    const power = attackPower(this.save, B) * mul * (1 - cut) * relicMul * weak * (B.weapons.rollMin + (1 - B.weapons.rollMin) * Math.random());
     // 杖は、触れてしまうことが無い
     const staff = weapon === 'staff';
-    const touchGear = staff ? null : this.eco.touchGear() ?? (this.conditions.has('handLed') ? { name: '絡められた指', touchAlways: true } : null);
+    const touchGear = staff ? null : this.eco.touchGear() ?? (this.conditions.has('handLed') && Math.random() < (STATUSES.handLed.touchChance ?? 0.3) ? { name: '力が入らない手', touchAlways: true } : null);   // 脱力（2026-11-24：前は毎回触れていた）
     // チャームポイントに触れてしまったら、ダメージは無い
     this.touchAttr = null;
     const girlTouch = !noTouch && !staff && !splash ? (this.girlHook('forceTouch', enemy) ?? this.weakTouch(enemy)) : null;   // おっぱい中毒・「おっぱいに逆らえない」：触れてしまう部位
@@ -292,7 +294,7 @@ export const heroMethods = {
     }
     // 連撃：攻撃が当たったとき、もう一度自分のターン。チャームポイントに触れてしまったら止まる（拳は止まらない）
     const stopped = this.touchedOnAttack && weapon !== 'fist';
-    const rate = comboRateFor(this.save, B) + (this.buffs.has?.('comboStance') ? B.runSkills.active.comboStance.comboAdd : 0);
+    const rate = comboRateFor(this.save, B);
     const combo = !stopped && !this.bound && !this.defeated && chain < comboMaxFor(this.save, B)
       && this.exp.units.some((u) => u.kind === 'enemy') && Math.random() < (relicEff(this.save).noCombo ? 0 : rate);
     this.comboChain = combo ? chain + 1 : 0;

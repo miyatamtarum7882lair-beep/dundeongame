@@ -11,43 +11,40 @@
 // 永続デバフは「◯◯に弱い」（data/weaknesses.js）が、果てる・負けるたびに直接付く。ここは空のまま（ゲージの仕組みは何もしない）
 export const CONDITIONS = {};
 
-// 一時状態は、型ごとに 1 つずつの「予備」に絞った（2026-11。昔の敵の名残は外した）。新しい子は、ここから使い回す。
-//   動けない     charmed 魅了（1T）・asleep 睡眠（2T）・pinned 移動不能（歩けない）
-//   避けにくい   inattentive 注意散漫・careless 油断（＋抜け出しにくい）
-//   抜け出しにくい limp 骨抜き・unfocused 集中力低下（もがきが弱い）・dependent 依存（＋吸われやすい）
-//   吸われやすい weakExposed 弱点看破（経験値）・tempted 誘惑受容（次の拘束で使い切る）
-//   拘束の向き   offBalance 体勢崩し（お尻の拘束が背面に）
-//   見る         gazeLocked 目が離せない（見つめ続けた）・charmBurn 焼き付き（見せつけ返し）・dreamFog 夢の霧（視界が狭まる）
-//   部位の癖     handLed 指絡めの契り（攻撃のたびに触れてしまう）・footTamed 踏みしだきの躾け（歩くと足がもつれる）
-//   漏れる       manaLeak 魔力漏出（毎ターン MP が漏れる）
-//   しくみ       condensed 凝縮（暴発寸前。combatSolo.js）
+// 一時状態（2026-11-24 の作り直し）：分かりやすく、10 種類に絞った。効き目の似ていたものは、ひとつにまとめた（STATUS_ALIAS）
+//   動き     charmed 動けない（行動できない）・footTamed 足どめ（歩くと足がもつれる・避けにくい・お尻の拘束が背中から）
+//   回避     gazeLocked 見とれ（避けにくい・少し吸われやすい）
+//   視界     dreamFog 夢の霧（見える範囲が狭い）
+//   拘束     limp 骨抜き（抜け出しにくい）
+//   ドレイン weakExposed 吸われやすい（MP・経験値）
+//   MP       manaLeak 魔力漏れ（毎ターン MP が漏れる）
+//   攻撃力   handLed 脱力（攻撃力が下がる・ときどき触れてしまう）
+//   技       （封印：combat.heroSealed。状態の欄には、ここと同じ形で出す）
+//   しくみ   condensed 暴発寸前（combatSolo.js）
+//   上限：攻撃力は 50% より下がらない（attackFloor）／抜け出すのに要る回数は +50% まで（combatBind の escape.maxMul）
 export const STATUSES = {
-  charmed: { name: '魅了', color: '#ff4fa3', stun: 1, mult: { evade: 0 }, graceTurns: 3 },
-  asleep: { name: '睡眠', color: '#ffa6cf', stun: 2, mult: { evade: 0, escapeNeed: 1.2 }, graceTurns: 4 },
-  pinned: { name: '移動不能', color: '#ff4fa3', stun: 1, mult: { evade: 0.3 }, graceTurns: 2 },
-  inattentive: { name: '注意散漫', color: '#ff9fd6', mult: { evade: 0.6 } },
-  careless: { name: '油断', color: '#ff8fc8', mult: { evade: 0.6, escapeNeed: 1.2 } },
-  limp: { name: '骨抜き', color: '#ff5c9d', mult: { evade: 0.6, escapeNeed: 1.3 } },
-  unfocused: { name: '集中力低下', color: '#ff8fbf', mult: { struggle: 0.65, escapeNeed: 1.1 } },
-  dependent: { name: '依存', color: '#ff9ccb', mult: { escapeNeed: 1.3, drainTaken: 1.1 } },
-  weakExposed: { name: '弱点看破', color: '#ff3fa0', mult: { expTaken: 1.6 } },
-  tempted: { name: '誘惑受容', color: '#ff4fa3', mult: { drainTaken: 1.3, escapeNeed: 1.25 }, consumeOnBind: true },
-  offBalance: { name: '体勢崩し', color: '#ff7fb0', mult: { evade: 0.5 }, backBind: true, attrs: ['hip'] },
-  gazeLocked: { name: '目が離せない', color: '#ff6fb8', mult: { evade: 0.7, drainTaken: 1.1 } },
-  charmBurn: { name: '焼き付き', color: '#ff6fb8', mult: { evade: 0.85 } },
+  charmed: { name: '動けない', color: '#ff4fa3', stun: 1, mult: { evade: 0 }, graceTurns: 3 },
+  footTamed: { name: '足どめ', color: '#c58bff', mult: { evade: 0.6 }, backBind: true, attrs: ['hip'] },
+  gazeLocked: { name: '見とれ', color: '#ff6fb8', mult: { evade: 0.6, drainTaken: 1.1 } },
   dreamFog: { name: '夢の霧', color: '#ffb3e0', mult: { evade: 0.85 } },
-  handLed: { name: '指絡めの契り', color: '#ffb36b', mult: {} },
-  footTamed: { name: '踏みしだきの躾け', color: '#c58bff', mult: {} },
-  manaLeak: { name: '魔力漏出', color: '#c9a6ff', mpLeak: 0.03 },
-  condensed: { name: '凝縮（暴発寸前）', color: '#ff2d86' }
+  limp: { name: '骨抜き', color: '#ff5c9d', mult: { escapeNeed: 1.3, struggle: 0.8 } },
+  weakExposed: { name: '吸われやすい', color: '#ff3fa0', mult: { drainTaken: 1.25, expTaken: 1.4 } },
+  manaLeak: { name: '魔力漏れ', color: '#c9a6ff', mpLeak: 0.03 },
+  handLed: { name: '脱力', color: '#ffb36b', mult: { attack: 0.7 }, touchChance: 0.3 },
+  condensed: { name: '暴発寸前', color: '#ff2d86' }
 };
+/** 攻撃力の下がり方の下限（状態異常をいくつ重ねても、これより下がらない） */
+export const ATTACK_FLOOR = 0.5;
 
-// 外した一時状態 → いちばん近い予備（まだその名前で付けているしくみ：こすり合わせ・連携・組み合わせ技など）。null は付かない
+// まとめた一時状態 → まとめ先（今もその名前で付けているしくみのために）。null は付かない
 export const STATUS_ALIAS = {
-  feinted: 'inattentive', flustered: 'inattentive', dazzled: 'dreamFog', fairyDust: 'dreamFog',
-  doubleSoaked: 'dependent', slowed: 'careless', cowed: 'careless',
-  weakened: 'limp', obedient: 'limp', cornered: 'limp',
-  exhausted: 'unfocused', tripped: 'pinned', shadowSewn: 'pinned',
+  asleep: 'charmed', pinned: 'charmed', tripped: 'charmed', shadowSewn: 'charmed',
+  offBalance: 'footTamed', slowed: 'footTamed', cowed: 'footTamed',
+  charmBurn: 'gazeLocked', inattentive: 'gazeLocked', careless: 'gazeLocked', feinted: 'gazeLocked', flustered: 'gazeLocked',
+  dazzled: 'dreamFog', fairyDust: 'dreamFog',
+  unfocused: 'limp', obedient: 'limp', cornered: 'limp', exhausted: 'limp',
+  dependent: 'weakExposed', tempted: 'weakExposed', doubleSoaked: 'weakExposed',
+  weakened: 'handLed',
   fretful: null, leashed: null, pointSealed: null, relicSealed: null
 };
 

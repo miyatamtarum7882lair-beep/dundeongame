@@ -143,11 +143,9 @@ export const floorTrapMethods = {
       case 'powerShrine': this.buffs.add('atkUp', T.buffTurns); break;
       case 'stealthMoss': this.buffs.add('stealth', T.buffTurns); break;
       case 'treasure': {
-        const ids = Object.keys(ITEMS).filter((id) => !ITEMS[id].passive);
-        const id = pickOf(ids);
-        this.p.consumables[id] = (this.p.consumables[id] ?? 0) + 1;
-        this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: hy - 64, text: `${ITEMS[id].name}を手に入れた`, color: '#ffd36b', size: 18, life: 1.8 });
-        this.emit('log', 'girlNote', { text: `隠し宝箱から、${ITEMS[id].name}を手に入れた` });
+        // 隠し宝箱：レリックを 1 つ選べる（2026-11-24）
+        this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: hy - 64, text: '隠し宝箱を見つけた！', color: '#ffd36b', size: 18, life: 1.6 });
+        this.later(0.4, () => this.openChest('✦ 隠し宝箱：レリックを 1 つ選ぶ ✦'));
         break;
       }
       case 'rpShard': {

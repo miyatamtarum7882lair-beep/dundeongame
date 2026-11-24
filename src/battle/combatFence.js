@@ -8,6 +8,7 @@
 //      売られた物は、行商ちゃんの「買い戻し」に並ぶ（装備は currentRun.fencedGear、アイテムは persistent.stolenItems）
 //   4. 階を移ると、持ち逃げされた物も、行商ちゃんの「買い戻し」に流れる
 import { RELICS } from '../data/relics.js';
+import { relicDef, removeRelicAt } from './relicSystem.js';
 import { ITEMS } from '../data/shopCatalog.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 
@@ -15,7 +16,7 @@ import { chebyshev } from '../dungeon/gridMath.js';
 export function lootName(l) {
   if (l.kind === 'weapon') return l.item?.name ?? '武器';
   if (l.kind === 'armor') return l.item?.name ?? '防具';
-  if (l.kind === 'relic') return RELICS[l.id]?.name ?? '装飾品';
+  if (l.kind === 'relic') return relicDef(l.id)?.name ?? 'レリック';
   return ITEMS[l.id]?.name ?? 'アイテム';
 }
 
@@ -102,7 +103,7 @@ export const fenceMethods = {
     const pool = [];
     if (hero && hero.stolenBy == null && !hero.weaponLost) pool.push('weapon');   // 拾った武器が無ければ、素の武器（素手になる）
     if (p.equipment?.armor) pool.push('armor');
-    if ((run.relicBag ?? []).length || (run.relics ?? []).some((r) => !RELICS[r.id]?.cursed)) pool.push('relic');
+    if ((run.relics ?? []).some((r) => !RELICS[r.id]?.cursed)) pool.push('relic');
     if (!pool.length) return null;
     const kind = pool[Math.floor(Math.random() * pool.length)];
     let loot;
@@ -119,15 +120,10 @@ export const fenceMethods = {
       p.equipment.armor = null;
       this.eco.syncArmorMp();
     } else {
-      // 持ち物の装飾品から。無ければ、着けている物（呪いは盗めない）
-      if ((run.relicBag ?? []).length) {
-        const i = Math.floor(Math.random() * run.relicBag.length);
-        loot = { kind, id: run.relicBag.splice(i, 1)[0].id };
-      } else {
-        const idx = run.relics.map((r, i) => (RELICS[r.id]?.cursed ? -1 : i)).filter((i) => i >= 0);
-        const i = idx[Math.floor(Math.random() * idx.length)];
-        loot = { kind, id: run.relics.splice(i, 1)[0].id };
-      }
+      // レリックから（呪いは盗めない）
+      const idx = run.relics.map((r, i) => (RELICS[r.id]?.cursed ? -1 : i)).filter((i) => i >= 0);
+      const i = idx[Math.floor(Math.random() * idx.length)];
+      loot = { kind, id: removeRelicAt(run, i) };
     }
     this.fenceHold(e, loot);
     const name = lootName(loot);

@@ -5,11 +5,11 @@
 //   weaponItem ：武器（data/equipment.js）。拾ったときだけ持ち替えられる。「持ち替える／置いていく」
 //   gear       ：防具（部位ごとの耐性）。拾ったときだけ着け替えられる。「着る／置いていく」
 //   relic      ：装飾品（data/relics.js）。着けるまで、呪われているか分からない。枠が埋まっていたら持ち物へ
-import { ARMORS, WEAPON_ITEMS, makeArmor, makeWeaponItem, armorText, ACCESSORY_SLOTS } from '../data/equipment.js';
+import { ARMORS, WEAPON_ITEMS, makeArmor, makeWeaponItem, armorText } from '../data/equipment.js';
+import { rareOn } from './rareSkill.js';
 import { weaponUnlocked } from '../data/weapons.js';
 import { weaponLabel, attackPower, heroWeapon } from './heroBonus.js';
 import { TILE } from '../dungeon/generate.js';
-import { RELICS, rollRelic } from '../data/relics.js';
 
 function rollPlus(B) {
   const c = B.pickups.plusChance;
@@ -112,10 +112,19 @@ export function makeFloorPickups(exp, gen, floor, B) {
       else out.push({ ...c, kind: 'gear', item: rollGear() });
     }
   }
-  // 装飾品（呪われているかもしれない）
-  if (B.relics && Math.random() < B.relics.relicChance) {
+  // 宝箱（開けると、レリックを 1 つ選べる。2026-11-24）
+  const guide = exp.save && rareOn(exp.save, 'rareGuide') ? B.rareSkills.guideChest : 0;   // レアスキル「導きの星」
+  const chestLuck = (B.relics?.chestLuckPer ?? 0) * (exp.save?.persistent?.baseUpgrades?.chestLuck ?? 0) + guide;
+  if (B.relics && Math.random() < B.relics.chestChance + chestLuck) {
     const c = take();
-    if (c) out.push({ ...c, kind: 'relic', item: rollRelic(B, exp.save?.persistent) });
+    if (c) out.push({ ...c, kind: 'chest', item: { tier: 'normal' } });
+  }
+  // 金の宝箱（レアスキル）：ステージの中ほどの階に 1 つ。ほかの階にも、ときどき
+  const total = exp.dcfg?.floorsPerDungeon ?? 0;
+  const mid = total > 1 ? Math.ceil(total / 2) : -1;
+  if (exp.save && !exp.arena && (floor === mid || Math.random() < B.rareSkills.goldChance)) {
+    const c = take();
+    if (c) out.push({ ...c, kind: 'chest', item: { tier: 'gold' } });
   }
   return out;
 }
@@ -129,21 +138,6 @@ export function pickupInfo(pk, save, B) {
       title: `砥石 +${n}`, head: '✦ 砥石が落ちている ✦', equipLabel: '使う',
       desc: `いまの武器を +${n} する（攻撃力 +${W.plusAttack * n}。この冒険だけ）`,
       now: `いま：${weaponLabel(save, B)}（攻撃力 ${Math.round(attackPower(save, B))}）`, canBag: false
-    };
-  }
-  if (pk.kind === 'relic') {
-    const r = pk.item;
-    const def = RELICS[r.id];
-    const have = (save.currentRun.relics ?? []).map((x) => RELICS[x.id]?.name).filter(Boolean);
-    const full = have.length >= ACCESSORY_SLOTS;
-    // 呪われているかは、着けるまで分からない（呪いの目利きで見抜けたら、代償も出す）
-    const hint = r.known
-      ? (def.cursed ? `【呪い】${def.cost}（着けたら外せない）` : '【祝福】呪いは無い')
-      : '呪われているかどうかは、着けるまで分からない（呪いは外せない）';
-    return {
-      title: `${def.icon} ${def.name}`, head: r.known && def.cursed ? '☠ 呪いの気配がする装飾品 ☠' : '✧ 装飾品が落ちている ✧', equipLabel: full ? '拾う' : '着ける',
-      desc: `${def.desc}。${hint}`, cursedKnown: Boolean(r.known && def.cursed),
-      now: full ? `装飾品の枠は埋まっている（${have.join('・')}）。拾うと持ち物へ。ステータス画面で付け替えられる` : `着けている物：${have.length ? have.join('・') : 'なし'}`, canBag: false
     };
   }
   if (pk.kind === 'weaponItem') {

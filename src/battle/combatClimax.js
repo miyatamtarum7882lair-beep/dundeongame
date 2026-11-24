@@ -594,7 +594,6 @@ export const climaxMethods = {
         if (cid) this.handleEvents(this.conditions.gain(cid, B.conditioning.climaxStartGain ?? 0, { floorKey: this.floorKey() }), unit, null);
       }
     }
-    if (this.eco.consumeAmulet()) return;   // 身代わりのお守り
     if (Math.random() < B.rpDrain.climaxChance) {
       const thief = binders[Math.floor(Math.random() * binders.length)].unit;
       this.later(1.2, () => this.eco.drainBaseUpgrade(thief));

@@ -42,10 +42,10 @@ export function fallRpMul(persistent, B) {
 // 堕ち度でひらく交換所（雪辱ポイントで交換）
 export const FALL_EXCHANGE = [
   { id: 'sweetVials', level: 1, cost: 30, name: '甘い小瓶の詰め合わせ', give: { items: { manaVial: 3 } } },
-  { id: 'calmSet', level: 2, cost: 45, name: '鎮めの香りセット', give: { items: { soothingIncense: 2, purifyingDrop: 1 } } },
-  { id: 'thrallCharm', level: 3, cost: 60, name: '虜のお守り', give: { items: { charmAmulet: 1 } } },
+  { id: 'calmSet', level: 2, cost: 45, name: '浄めの詰め合わせ', give: { items: { purifyingDrop: 2, trapSight: 1 } } },
+  { id: 'thrallCharm', level: 3, cost: 60, name: '清めの聖水', give: { items: { purityWater: 1 } } },
   { id: 'nectarPouch', level: 4, cost: 40, name: '甘露の財布', give: { gold: 300 } },
-  { id: 'fallenKit', level: 5, cost: 90, name: '堕ちた者の宝箱', give: { items: { manaVial: 2, soothingIncense: 2, purifyingDrop: 2, lurePerfume: 1, charmAmulet: 1 } } }
+  { id: 'fallenKit', level: 5, cost: 90, name: '堕ちた者の宝箱', give: { items: { manaVial: 3, purifyingDrop: 2, trapSight: 1, purityWater: 1 } } }
 ];
 
 export function exchangeText(entry) {

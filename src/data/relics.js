@@ -1,6 +1,9 @@
 // File: src/data/relics.js
-// 床に落ちている装身具（その冒険だけ）。拾って着けるまで、呪われているか分からない（拠点の「呪いの目利き」で見抜けることがある）。
-//   祝福：小さな得だけ。呪い：大きな得と、代償。呪いは外せない（解呪の札・行商ちゃんで解ける）。
+// レリック（2026-11-24。装身具をまとめ直した）：その冒険だけの、クールダウンの無い能力。宝箱で手に入る（3 つから 1 つ選ぶ）。
+//   拠点に戻るたびに、持っていたレリックは雪辱ポイントに換わって 0 になる（balance.relics.rpEach）。数に上限は無く、同じものは重なる（max まで）。
+//   種類：trinket（ここの RELICS。効き目は eff）／skill（data/runSkills.js の、押して使わない技能。効き目は currentRun.runSkills の回数）
+//   呪い（cursed）：大きな得と、代償。宝箱の中で、代償も見えている（選ばなければ付かない）。外せない。
+//   持っている物：currentRun.relics = [{ id }]（skill のものは、runSkills[id] も同じ数だけ増やす。battle/relicSystem.js）
 //   効き目（eff）は battle/heroBonus.js の relicEff で合わせる。数値は balance.js の relics
 //     attackMul 攻撃力 / comboAdd 連撃率 / noCombo 連撃が起きない / expMul 倒したときの経験値 / drainMul 吸われる MP
 //     touchAny 攻撃するたび、この確率でチャームポイントに触れてしまう（どの武器でも） / killDensity 倒すたびに濃さ +
@@ -43,22 +46,12 @@ export const RELIC_IDS = Object.keys(RELICS);
 export const BLESSED_IDS = RELIC_IDS.filter((id) => !RELICS[id].cursed);
 export const CURSED_IDS = RELIC_IDS.filter((id) => RELICS[id].cursed);
 
-/** 着けている装身具（その冒険だけ）。[{ id }] */
+/** 着けている、効き目（eff）のあるレリック（trinket）。[{ id }] */
 export function relicsOf(run) {
   return (run?.relics ?? []).filter((r) => RELICS[r.id]);
 }
 
-/** 呪いを着けているか */
+/** 呪いを持っているか */
 export function hasCurse(run) {
   return relicsOf(run).some((r) => RELICS[r.id].cursed);
-}
-
-/** 落ちている装身具を 1 つ作る。cursed：呪われているか。known：見抜けたか（拠点の「呪いの目利き」） */
-export function rollRelic(B, persistent, rnd = Math.random) {
-  const R = B.relics;
-  const cursed = rnd() < R.cursedChance;
-  const ids = cursed ? CURSED_IDS : BLESSED_IDS;
-  const id = ids[Math.floor(rnd() * ids.length)];
-  const known = rnd() < (R.appraisePerLevel ?? 0) * (persistent?.baseUpgrades?.appraise ?? 0);
-  return { id, cursed, known };
 }

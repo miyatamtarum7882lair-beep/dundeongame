@@ -4,7 +4,7 @@
 //   snapshot(save, B, env)：いまの値をまとめる。env.resistBaseOf(attr) は「防具を除いた耐性」（無ければ基本値）
 //   withChange(save, fn)：save を写して fn で変えたもの（比べる用。元の save は変えない）
 import { ATTRS } from '../data/enemies.js';
-import { ARMORS, PARTS, ACCESSORY_SLOTS, armorText, armorMpRate, WEAPON_ITEMS } from '../data/equipment.js';
+import { ARMORS, PARTS, armorText, armorMpRate, WEAPON_ITEMS } from '../data/equipment.js';
 import { RELICS, relicsOf } from '../data/relics.js';
 import { attackBreakdown, weaponLabel, heroWeapon, fistTouchRate, fistTouchRange } from '../battle/heroBonus.js';
 
@@ -52,12 +52,7 @@ export function snapshot(save, B, env = {}) {
   // 最大MP：防具で足している分を、いま着ている防具に合わせて数え直す（比べる表でも正しく）
   const bareMp = Math.max(1, hs.maxMp - (hs.armorMp ?? 0));
   const maxMp = bareMp + Math.round(bareMp * armorMpRate(armor));
-  const worn = relicsOf(save.currentRun);
-  const accessories = [];
-  for (let i = 0; i < ACCESSORY_SLOTS; i++) {
-    const r = worn[i];
-    accessories.push(r ? { id: r.id, ...RELICS[r.id] } : null);
-  }
+  const accessories = relicsOf(save.currentRun).map((r) => ({ id: r.id, ...RELICS[r.id] }));   // 効き目のあるレリック
   return {
     weaponType: heroWeapon(save),
     weapon: weaponLabel(save, B),
@@ -67,7 +62,6 @@ export function snapshot(save, B, env = {}) {
     attack: Math.round(total),
     armor: armor ? { name: armor.name, text: armorText(armor), resists: armor.resists, dur: armor.dur, maxDur: armor.maxDur, desc: ARMORS[armor.id]?.desc ?? '' } : null,
     accessories,
-    bag: (save.currentRun.relicBag ?? []).filter((r) => RELICS[r.id]).map((r) => ({ id: r.id, ...RELICS[r.id] })),
     dmgMin: Math.round(total * B.weapons.rollMin),
     dmgMax: Math.round(total),
     hp: hs.hp,
@@ -126,7 +120,7 @@ export function statusTable(now, before = null) {
   const dmg = (s) => `${s.dmgMin}〜${s.dmgMax}`;
   row('武器', now.weapon, { prev: before?.weapon ?? null });
   row('防具', armorLabel(now), { prev: before ? armorLabel(before) : null });
-  row('装飾品', accLabel(now), { prev: before ? accLabel(before) : null });
+  row('レリック', accLabel(now), { prev: before ? accLabel(before) : null });
   row('与えるダメージ', dmg(now), { prev: before ? dmg(before) : null, num: before ? { now: now.dmgMax, before: before.dmgMax } : null, color: '#ffe066' });
   row('最大HP', String(now.maxHp), { prev: before ? String(before.maxHp) : null, num: before ? { now: now.maxHp, before: before.maxHp } : null });
   row('最大MP', String(now.maxMp), { prev: before ? String(before.maxMp) : null, num: before ? { now: now.maxMp, before: before.maxMp } : null });

@@ -38,10 +38,10 @@ const kinds = (events) => events.map((e) => e.kind);
   assert.equal(hc.has('offBalance'), false);
 }
 
-// 一時状態は、型ごとの予備（18 種）に絞った。外した名前で付けても、いちばん近い予備になる
+// 一時状態は、10 種類以内に絞った（2026-11-24。封印は状態の欄だけ）。外した名前で付けても、まとめ先になる
 {
   const { STATUS_ALIAS, statusIdOf } = await import('../src/data/conditioning.js');
-  assert.equal(Object.keys(STATUSES).length, 18);
+  assert.ok(Object.keys(STATUSES).length <= 10, `${Object.keys(STATUSES).length} 種類`);
   for (const [from, to] of Object.entries(STATUS_ALIAS)) {
     assert.equal(STATUSES[from], undefined, `${from} は外した`);
     if (to) assert.ok(STATUSES[to], `${from} → ${to}`);
@@ -81,7 +81,8 @@ for (const [skillId, def] of Object.entries(SKILL_DEFS)) {
   assert.ok(SE_TABLE[def.se], `${skillId}: SE ${def.se} が無い`);
   if (def.windupSe) assert.ok(SE_TABLE[def.windupSe], `${skillId}: SE ${def.windupSe} が無い`);
   if (def.cond) assert.ok(CONDITIONS[def.cond.id], `${skillId}: 蓄積 ${def.cond.id} が無い`);
-  for (const s of [def.status, def.acceptStatus]) if (s) assert.ok(STATUSES[s.id], `${skillId}: 状態 ${s.id} が無い`);
+  const { statusIdOf: sid } = await import('../src/data/conditioning.js');
+  for (const s of [def.status, def.acceptStatus]) if (s) assert.ok(STATUSES[sid(s.id)], `${skillId}: 状態 ${s.id} が無い`);   // まとめた名前でも（まとめ先に付く）
 }
 
 // 複数方向の拘束の陣形

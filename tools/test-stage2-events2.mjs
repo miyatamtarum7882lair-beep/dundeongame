@@ -78,7 +78,7 @@ for (const [id, sk] of [['hipThief', 'hthHame'], ['soleImp', 'soleSalon'], ['sex
   assert.equal(e.gev.round, 3, '3 つのコース');
   assert.equal(t.climax, 1, `果てるのは、特別コースの 1 回だけ（${t.climax}）`);
   assert.equal(finals(t), 1, '最後のドレインも 1 回');
-  assert.ok(weakMul(c.p, 'foot') > w0, '「足に弱い」が深くなる');
+  assert.ok(weakMul(c.p, 'spillHabit') > 1, '専用デバフ「こぼれ癖」（2026-11-24）');
   assert.ok(!e.eventZone && !e.eventMark, 'お店をしまう');
   run(t, 1);
   assert.ok(t.says.some((s) => String(s).includes('ご来店')), '終わりのあいさつ');
@@ -113,8 +113,10 @@ for (const [id, sk] of [['hipThief', 'hthHame'], ['soleImp', 'soleSalon'], ['sex
   assert.equal(e.gev?.phase, 'open', '開演（舞台と客席）');
   assert.ok(e.eventZone.tiles.length >= 4, '客席が光る');
   // 客席の外では、誘ってこない
+  // 客席の外へ（湧いた場所によっては、はじめから客席の中にいることがある）
+  { const far = exp.freeNear(e.tx + 6, e.ty); if (far && Math.max(Math.abs(far.x - e.tx), Math.abs(far.y - e.ty)) > 3) hero.moveTo(far.x, far.y); }
   kit('sexyBunny').act.call(c, e);
-  assert.equal(e.gev.phase, 'open');
+  assert.equal(e.gev.phase, 'open', `客席の外（${e.gev.phase}・距離 ${Math.max(Math.abs(e.tx - hero.tx), Math.abs(e.ty - hero.ty))}）`);
   const seat = e.eventZone.tiles.filter((q) => !exp.unitAt(q.x, q.y)).sort((a, b) => Math.max(Math.abs(b.x - e.tx), Math.abs(b.y - e.ty)) - Math.max(Math.abs(a.x - e.tx), Math.abs(a.y - e.ty)))[0];
   hero.moveTo(seat.x, seat.y);
   const w0 = weakMul(c.p, 'bust');
@@ -128,7 +130,7 @@ for (const [id, sk] of [['hipThief', 'hthHame'], ['soleImp', 'soleSalon'], ['sex
   assert.equal(t.climax, 1, `果てるのは、フィナーレの 1 回だけ（${t.climax}）`);
   assert.ok(beams.length >= 20, `幕ごとに光線（${beams.length}）`);
   assert.ok(Math.max(Math.abs(e.tx - hero.tx), Math.abs(e.ty - hero.ty)) <= 1, 'フィナーレは、ゼロ距離');
-  assert.ok(weakMul(c.p, 'bust') > w0, '「胸に弱い」が深くなる');
+  assert.ok(weakMul(c.p, 'showBeam') > 1, '専用デバフ「セクシービームに弱い」（2026-11-24）');
 }
 
 // ---- 見習いサキュバス「実習のお願い」 ----
