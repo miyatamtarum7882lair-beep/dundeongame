@@ -14,7 +14,6 @@ import { sharedGroup } from '../data/enemyGroups.js';
 import { rubAttrsOf } from './pairBond.js';
 import { conditionOfRace } from './economy.js';
 import { unitsLevelDrainMul } from './drainLevel.js';
-import { thiefSteal, apprenticeGain } from './enemyTraits.js';
 import { playFinisherHit } from './finisherFx.js';
 
 const FX_OF_ATTR = { mouth: 'kiss', bust: 'embrace', hip: 'hit', foot: 'stomp', hand: 'kiss' };
@@ -191,8 +190,6 @@ export const comboMethods = {
     if (combo.play) this.duoMarkUp(combo.play);   // 連携行動を成功させられた：その段取りの永続デバフ
     // 固有技の追加の効果：治療（MP 回復）・盗み・見習いの授業
     if (def.heal) this.mpHealBy(b, def.heal);
-    if (def.steal) thiefSteal(this, [a, b].find((u) => u.speciesId === 'mercenary') ?? a, def.steal);
-    if (def.apprenticeLesson) apprenticeGain(this, [a, b].find((u) => u.speciesId === 'bedroomDevil'), B.traits.apprentice.gain.combo);
     this.emit('log', 'comboFinish', { skill: def.name, mp: Math.round(total.mp), exp: Math.round(total.exp), density: Math.round(total.density) });
     if (this.mpSpent()) this.emit('log', 'mpEmpty', {});
     if (this.bound) this.checkClimaxStart();

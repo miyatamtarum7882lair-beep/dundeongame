@@ -86,7 +86,7 @@ export function attackBreakdown(save, B) {
   const { rs, V } = parts(save, B);
   const W = B.weapons;
   const id = heroWeapon(save);
-  const bare = weaponGone(save) ? (B.wave10?.steal?.bareMul ?? 0.6) : 1;   // 奪われて素手
+  const bare = weaponGone(save) ? 0.6 : 1;   // 奪われて素手
   const base = ((W[id]?.attack ?? W.sword.attack) + (weaponItemOf(save)?.atk ?? 0)) * bare;
   const plus = W.plusAttack * weaponPlusOf(save);
   const skill = (1 + lv(rs, 'attackCap') * V.attackCap) * (1 + lv(rs, EDGE[id]) * (V[EDGE[id]] ?? 0));

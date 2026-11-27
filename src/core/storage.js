@@ -96,7 +96,8 @@ export function migrate(data) {
   }
   const previousVersion = data.version ?? 0;
   dropRemovedGrowth(data);
-  fitReworkedRun(data);
+  // v16：作り直しの前のセーブを、今のしくみに合わせる（何度呼んでも同じだが、版で分けておく）
+  if (previousVersion < 16) fitReworkedRun(data);
   if (previousVersion < 9 && isPlainObject(data.currentRun?.hero)) {
     const hero = data.currentRun.hero;
     const bonus = 140;

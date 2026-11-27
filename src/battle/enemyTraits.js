@@ -25,7 +25,6 @@ export function powerMulFor(c, e, skillId, nums) {
   if (e.speciesId === 'pinkSuccubus') mul *= 1 + T.absorbMul * absorbStage(m, B);
   if (e.speciesId === 'mischievousDevil' && nums.expRate) mul *= 1 + T.weakLearnMul * (m.weakLearn ?? 0);
   if (nums.gazeBonus) mul *= 1 + nums.gazeBonus * (c.save.currentRun.gazeLock ?? 0);
-  if (e.speciesId === APPRENTICE) mul *= T.apprentice.powerMul[apprenticeStage(p, B)] ?? 1;   // 見習いの自信
   return mul;
 }
 
@@ -47,7 +46,6 @@ export function onResist(c, e) {
     run.gazeLock = 0;
     c.emit('log', 'gazeReset', {});
   }
-  if (e.speciesId === APPRENTICE) apprenticeGain(c, e, -c.B.traits.apprentice.resist);   // 断られて、しょんぼり
   if (e.speciesId === 'assertiveMaid') {
     const m = memoryOf(c.p, e.speciesId);
     if ((m.faceAways ?? 0) < c.B.memory.max) {
@@ -70,10 +68,6 @@ export function onLand(c, pl) {
   const m = memoryOf(p, e.speciesId);
   e.hitHero = true;
 
-  // 盗賊：当たるたびに盗む
-  if (def.steal) thiefSteal(c, e, def.steal);
-  // 見習いの自信
-  apprenticeOnLand(c, pl);
   // 自信成長
   if (e.speciesId === 'shyIdol' && def.category === 'special' && (m.confidence ?? 0) < B.memory.max) {
     m.confidence = (m.confidence ?? 0) + 1;
@@ -197,137 +191,7 @@ export function escapeMulForBound(c, bound) {
   return 1 + c.B.traits.pressureEscapeMul * (bound.pressure ?? 0);
 }
 
-// ======================================================================
-// 追加キャラ・第3弾の専用の仕組み
-//   盗賊（ゴーグルの盗賊お姉さん）   技が当たるたびに雪辱ポイントを盗む。倒すと多めに取り返せる（その子が持っている分）
-//   見習いの自信（見習いサキュバス） はじめはよく失敗する。決まる・受け入れてもらう・絶頂させる・ほかの子の技を見る・
-//                                     先輩に教わる、で自信がつき（永続）、段階ごとに威力が上がって失敗しなくなる
-// ======================================================================
 /** 前は「自分から選ぶと、その子の負け癖が上がる」だった。負け癖を外したので、何もしない（呼ぶ側の互換のため残す） */
 export function voluntaryLose() {
   return false;
-}
-
-const APPRENTICE = 'bedroomDevil';
-const APPRENTICE_LABELS = ['おどおど', 'ちょっと慣れた', '自信がついてきた', 'ノリノリ', '一人前のサキュバス'];
-const pickOne = (a) => (a?.length ? a[Math.floor(Math.random() * a.length)] : null);
-
-/** 盗む：技の steal 倍。盗んだ量を返す */
-export function thiefSteal(c, e, mul = 1) {
-  const p = c.p;
-  const T = c.B.traits.thief;
-  if (!(mul > 0) || !((p.rp ?? 0) > 0)) return 0;
-  const room = Math.max(0, T.maxLoot - (e.loot ?? 0));
-  const n = Math.min(p.rp, room, Math.max(T.rpMin, Math.round(p.rp * T.rpPct * mul)));
-  if (!(n > 0)) return 0;
-  p.rp -= n;
-  e.loot = (e.loot ?? 0) + n;
-  const hb = c.body(c.exp.hero);
-  const th = c.theme(e);
-  c.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 20 }, to: c.head(e), shapes: ['star', 'dot'], colors: ['#ffd36b', th.main], count: 10, size: [4, 7], life: 0.6, glow: true });
-  c.fx({ type: 'callout', delay: 0.25, x: c.body(e).x, y: c.head(e).y - 40, text: `いただき♡ 雪辱ポイント -${n}`, color: '#ffd36b', size: 18 });
-  c.emit('se', { id: 'thiefSwipe', gain: 0.6 });
-  c.emit('log', 'thiefSteal', { name: e.name, amount: n, loot: e.loot });
-  return n;
-}
-
-/** 倒した：盗まれていた分を、多めに取り返す */
-export function thiefReturn(c, e) {
-  if (!(e.loot > 0)) return 0;
-  const n = Math.round(e.loot * c.B.traits.thief.returnMul);
-  e.loot = 0;
-  c.p.rp = (c.p.rp ?? 0) + n;
-  const b = c.body(e);
-  c.fx({ type: 'burst', x: b.x, y: b.y - 20, shapes: ['star', 'heart'], colors: ['#ffd36b', '#fff3c0'], count: 16, speed: [60, 180], size: [4, 8], life: 0.8 });
-  c.fx({ type: 'callout', delay: 0.3, x: b.x, y: c.head(e).y - 50, text: `取り返した！ 雪辱ポイント +${n}`, color: '#ffd36b', size: 20 });
-  c.emit('se', { id: 'coinTribute', gain: 0.8 });
-  c.emit('log', 'thiefReturn', { name: e.name, amount: n });
-  return n;
-}
-
-/** 見習いの自信：いまの段階（0〜） */
-export function apprenticeStage(p, B) {
-  const A = B.traits.apprentice;
-  const pts = p.enemyMemory?.[APPRENTICE]?.apprentice ?? 0;
-  let s = 0;
-  for (let i = 0; i < A.points.length; i++) if (pts >= A.points[i]) s = i;
-  return s;
-}
-
-export function apprenticeLabel(stage) {
-  return APPRENTICE_LABELS[Math.max(0, Math.min(APPRENTICE_LABELS.length - 1, stage))];
-}
-
-/** 見習いの自信を増やす（マイナスで減らす）。e はその子（いなくても、永続の値は増える） */
-export function apprenticeGain(c, e, pts) {
-  const { B, p } = c;
-  const A = B.traits.apprentice;
-  if (!pts) return 0;
-  const m = memoryOf(p, APPRENTICE);
-  const before = apprenticeStage(p, B);
-  m.apprentice = Math.max(0, Math.min(A.max, (m.apprentice ?? 0) + pts));
-  const after = apprenticeStage(p, B);
-  const unit = e && c.exp.units.includes(e) ? e : null;
-  if (after > before) {
-    const lines = ENEMY_DIALOGUE[APPRENTICE]?.apprentice?.up ?? [];
-    if (unit) {
-      c.celebrateEnemy?.(unit, `自信 ${'★'.repeat(after)}`);
-      const line = lines[after];
-      if (line) c.later(0.5, () => { if (c.exp.units.includes(unit)) c.speak(unit, line); });
-    }
-    c.emit('log', 'apprenticeUp', { name: unit?.name ?? '見習いサキュバス', label: `${apprenticeLabel(after)}・★${after}` });
-  } else if (after < before) {
-    c.emit('log', 'apprenticeDown', { name: unit?.name ?? '見習いサキュバス' });
-  }
-  return after - before;
-}
-
-/** 見習いサキュバスの失敗。失敗したら true（技は出ない） */
-export function apprenticeFumble(c, e, skillId, def, flags) {
-  if (e.speciesId !== APPRENTICE || def.category === 'bind' || flags.accepted || def.ultimate) return false;
-  const A = c.B.traits.apprentice;
-  const chance = A.fumble[apprenticeStage(c.p, c.B)] ?? 0;
-  if (!(Math.random() < chance)) return false;
-  const th = c.theme(e);
-  c.emit('anim', { unit: e, tag: def.motion ?? 'skill_sexyPose' });
-  c.emit('se', { id: 'missWhoosh', tx: e.tx, ty: e.ty, gain: 0.5 });
-  c.fx({ type: 'burst', x: c.body(e).x, y: c.head(e).y - 10, shapes: ['heartLine', 'dot'], colors: [th.main, '#ffffff'], count: 6, speed: [30, 90], size: [3, 6], life: 0.6, gravity: 80 });
-  c.fx({ type: 'callout', delay: 0.15, x: c.body(e).x, y: c.head(e).y - 36, text: 'しっぱい……', color: th.main, size: 20 });
-  const line = pickOne(ENEMY_DIALOGUE[APPRENTICE]?.apprentice?.fumble);
-  if (line) c.speak(e, line);
-  c.emit('log', 'apprenticeFumble', { name: e.name, skill: skillId });
-  c.actedThisTurn = true;
-  return true;
-}
-
-/** 技が決まった：見習いは自信がつく。近くで見ていた見習いも、少し自信がつく */
-function apprenticeOnLand(c, pl) {
-  const { B } = c;
-  const A = B.traits.apprentice;
-  const { e, def, flags = {} } = pl;
-  if (e.speciesId === APPRENTICE) {
-    apprenticeGain(c, e, (def.category === 'bind' ? A.gain.bind : A.gain.land) + (flags.accepted ? A.gain.accept : 0));
-    return;
-  }
-  for (const u of c.exp.units) {
-    if (u.kind !== 'enemy' || u.speciesId !== APPRENTICE || u.hp <= 0) continue;
-    if (Math.max(Math.abs(u.tx - e.tx), Math.abs(u.ty - e.ty)) > A.watchRange) continue;
-    if (Math.random() < 0.35) {
-      const line = pickOne(ENEMY_DIALOGUE[APPRENTICE]?.apprentice?.learn);
-      if (line) c.later(0.8, () => { if (c.exp.units.includes(u)) c.speak(u, line); });
-    }
-    apprenticeGain(c, u, A.gain.watch);
-  }
-}
-
-/** 先輩に教わった（combatTeach.teachEffect から） */
-export function apprenticeTaught(c, junior, k = 1) {
-  if (junior?.speciesId !== APPRENTICE) return;
-  apprenticeGain(c, junior, Math.round(c.B.traits.apprentice.gain.taught * k));
-}
-
-/** 絶頂させた（拘束していた見習いは、大きく自信がつく） */
-export function apprenticeClimax(c) {
-  const b = c.bound?.binders?.find((x) => x.unit.speciesId === APPRENTICE);
-  if (b) apprenticeGain(c, b.unit, c.B.traits.apprentice.gain.climax);
 }

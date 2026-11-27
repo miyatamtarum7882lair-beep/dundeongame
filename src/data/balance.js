@@ -237,22 +237,6 @@ export const B = deepFreeze(withStage1Rework({
     charmChainStatuses: ['unfocused', 'weakened', 'manaLeak'],   // 魅了中に当たると連鎖して付く
     weakLearnMul: 0.1,          // いじわる小悪魔ちゃん：盗めた回数ごとに、経験値ドレイン +10%
     confidenceMul: 0.08,        // 控えめアイドル：自信1段ごとに技の威力 +8%
-    // ゴーグルの盗賊：技が当たるたびに、雪辱ポイントを盗む（持っている分の rpPct・最低 rpMin。技の steal 倍）。
-    //   盗んだ分はその子が持っていて、倒すと returnMul 倍で取り返せる。1体が持てるのは maxLoot まで
-    thief: { rpPct: 0.03, rpMin: 1, returnMul: 1.5, maxLoot: 80 },
-    // 見習いサキュバス：自信（永続・点数）。points の段階ごとに、威力 powerMul・失敗の確率 fumble
-    //   自信がつく：技が当たる land／拘束 bind／選択肢を受け入れてもらう accept／絶頂させる climax／
-    //     近く（watchRange マス）で、ほかの子の技が決まるのを見る watch／先輩に教わる taught（×教えの強さ）／組み合わせ技 combo
-    //   自信をなくす：選択肢を断られる resist
-    apprentice: {
-      points: [0, 12, 35, 70, 120],
-      powerMul: [0.55, 0.8, 1.0, 1.3, 1.7],
-      fumble: [0.45, 0.3, 0.15, 0.05, 0],
-      gain: { land: 3, bind: 5, accept: 8, climax: 18, watch: 1, taught: 4, combo: 12 },
-      resist: 2,
-      watchRange: 4,
-      max: 200
-    },
     absorbPerStage: 300,        // 桃髪サキュバス：奪ったMPの累計がこの値ごとに1段（最大 memory.max）
     absorbMul: 0.1,
     gazeMax: 3,                 // むちむち小悪魔：視線ロックがこの値で動けなくなる（その隙にヒップアタック。rework.curvy）
@@ -1021,15 +1005,7 @@ export const B = deepFreeze(withStage1Rework({
   },
   // 拳のさわり率（battle/touchRate.js・data/touchTiers.js）：チャームポイントごとの段階の確率。その子の値は、チャームポイントの平均
   touch: { tierRate: { low: 0.02, mid: 0.04, high: 0.07 } },
-  // 技と能力をリワークした子（battle/combatRework.js）。攻めだけ強く、耐久（HP・回避）はそのまま
-  rework: {
-    whimCat: { pounceRange: 3, pounceEvery: 3, pounceMpRate: 0.1, flusterTurns: 2, chainMpRate: 0.07, carryMoveEvery: 2 },   // 飛びつき・じゃれつき・武器をくわえている間は 2 ターンに 1 回しか動かない
-    curvy: { pinTurns: 2, lungeMpRate: 0.16, lockedMul: 1.5 },                                        // 視線の隙のヒップアタック・見とれ狙い
-    // 青髪ギャル：むちむち（当たるたびに積もる・叩くと 1 つ剥がれる）・狭い所（まわりの空きが crampedFree 以下）・追いすがりタックル
-    gal: { stackMax: 5, stackPer: 0.15, crampedFree: 3, crampedMul: 1.5, dashEvery: 2, dashMpRate: 0.07, dashPin: 0.5 },
-    // ふわとろ女子大生：テク上達（技が当たるたびに、この階のあいだ上達）・とろけ狙い（力が抜けている・誘惑されている間）
-    jd: { techMax: 10, techPer: 0.08, meltMul: 1.4 }
-  },
+
   // 女の子それぞれの攻め方の、共通のしくみ（battle/combatSignature.js・ui/signatureView.js）
   //   技の setup に kind: 'strike' / 'terrain' / 'push' / 'dark' / 'declare' を書くと使える。種族ごとの常時の性質は data/signatures.js
   //   その子の力が目覚めていると（data/awakenings.js）、演出が豪華になり、setup.awake の数値に置き換わる
@@ -1076,23 +1052,6 @@ export const B = deepFreeze(withStage1Rework({
       hand: { label: '指を絡められた（攻撃すると触れてしまう）', statuses: [{ id: 'handLed', turns: 3 }] }
     },
     present: { turns: 2, mpRate: 0.18 },   // 見せつけ：そのあいだ叩くと、必ず触れてしまう（深く吸われる）   // 目覚めるまで、看板の攻めを pursueMul 倍選びやすい（目覚めたがって、それを狙ってくる）
-  },
-  // イベント（data/events.js・battle/combatEvents.js）：ステージをまたいで進む、敵ごとの出来事
-  events: {
-    minFloor: 2,
-    floorChance: 0.4,      // 階ごとに、イベントの場所が 1 つ現れる確率（寝室・隠し金庫・狐の社・行商ちゃん？・採用面接の階）
-    // 場所ごとの出やすさ。作り直し（docs/rework-plan.md）で、子ごとのイベントは外したので空（しくみは残す）
-    //   例: { napRoom: 1, thiefVault: 1.4, foxOmikuji: 1, fakeMerchant: 0.8, maidInterview: 0.8, chinaScroll: 0.9, policeCheck: 0.9, confession: 0.9, witchPotion: 0.9 }
-    weights: {},
-    napRoom: { drowsy: 60, maids: [1, 2] },          // 寝室：眠気 +drowsy、添い寝メイドが 1〜2 人
-    omikuji: { weights: { daikichi: 0.2, kichi: 0.35, kyou: 0.3, daikyou: 0.15 }, kichiMp: 0.3, focusTurns: 5, daikyouDensity: 40, charmTurns: 2 },
-    fakeMerchant: { price: 35, offers: 3 },          // 行商ちゃん？：格安の装飾品（買うと、呪いの装飾品）
-    interview: { maids: 2 },                          // 採用面接の階：メイド長と、メイドが maids 人
-    apprenticeGain: 4,                                // 見逃すと、見習いサキュバスの自信も増える
-    witchPotion: { weights: { good: 0.35, odd: 0.35, bad: 0.3 }, goodTurns: 5, oddDensityMul: 0.5, badDensity: 40, badCharm: 2 },   // 調合台の薬
-    whisperTurns: 3,                                  // 内緒話：左右から挟まれて、これだけ過ごす
-    // イベントの途中の子は、出やすい（出やすさ ×(1 + perStep × 進んだ回数)。達成したら、ふつうに戻る）
-    spawnBoost: {}   // 例: <子のID>: { event: <イベントID>, perStep: 6 }
   },
   // 目覚めた力（data/awakenings.js）。目覚めた子を倒す・その子の誘惑をはねのけると、雪辱ポイント（力の数 ×）
   //   子ごとの力の数値は、作り直し（docs/rework-plan.md）で外した。スキルツリーの完全体で作り直す
@@ -2465,36 +2424,7 @@ export const B = deepFreeze(withStage1Rework({
     reviveHp: 0.35,
     pincerMul: 1.6       // 挟み撃ち
   },
-  // 強敵・第6弾（battle/combatWave10.js）
-  wave10: {
-    pairHpMul: 1.15,          // 双子（二人一組）のひとりずつの HP 倍率（体力を分け合う双子は 1.7 のまま）
-    companionChance: 0.45,    // 組み合わせ技の相方（既存の子）が、一緒に出てくる確率
-    // お尻のずっしり（尻の重み）：お尻がチャームポイントの子（妖精姫は除く）の技でたまる
-    hip: { max: 5, drainPer: 0.07, stuckPer: 0.07, decayTurns: 4, nearRange: 3 },
-    chain: { mpRate: 0.05 },                       // 手錠の鎖にぶつかると、しめつけられる
-    leash: { mpRate: 0.07 },                       // リードの外へ行こうとすると、引き戻される
-    share: { regenRate: 0.03, apart: 3 },          // 写し身：離れていると回復
-    taste: { max: 5, perMark: 0.45, frenzyAdd: 2 },// 味見の印：1 つにつき、おかわりの威力 +
-    stream: { range: 7, perTurn: 6, perAttack: 6, perDrain: 15, buzzAt: 100, buzzMul: 1.3, buzzTurns: 8 },
-    kawarimi: { perFloor: 1 },
-    smoke: { blind: 3 },
-    wager: { turns: 5, goldBase: 60, goldPerFloor: 15, loseMpRate: 0.28, loseHip: 2 },
-    steal: { pressChance: 0.75, pressMpRate: 0.12, bareMul: 0.6, fleeRange: 4 },   // 気まぐれ猫：取り返そうとすると、胸を押しつけてくる
-    overtime: { range: 7, mul: 1.2 },
-    beat: { range: 8, dropRange: 2, dropMpRate: 0.04, unmaskMul: 1.3, unmaskAt: 0.5 },
-    seal: { order: ['attack', 'move', 'item'] },
-    fox: { charmTurns: 1 },
-    cling: { weaponMul: 0.5 },
-    gazeTrap: { range: 3, mpRate: 0.05, lockChance: 0.35 },
-    evasive: { dodge: 0.5 },
-    quiz: { cageTurns: 4, wrongMpRate: 0.12, rightStun: 2 },
-    sins: { per: 0.08, cap: 2.5 },
-    kneel: { mpRate: 0.18 },
-    tab: { perTurn: 8, range: 7, mpPerGold: 0.004 },
-    drowsy: { max: 100, aura: 8, auraRange: 3, bed: 35, sleepTurns: 2 },
-    command: { rushRange: 99 },
-    zone: { spot: { mpRate: 0.04 } }
-  },
+
   debug: {
     heroLevelMax: 9999,
     spatialLog: false,

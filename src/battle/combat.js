@@ -30,7 +30,6 @@ import { soloMethods } from './combatSolo.js';
 import { defeatMethods } from './combatDefeat.js';
 import { squeezeMethods } from './combatSqueeze.js';
 import { scentMethods } from './combatScent.js';
-import { apprenticeClimax } from './enemyTraits.js';
 import { densityMethods } from './combatDensity.js';
 import { lureMethods } from './combatLure.js';
 import { teachMethods } from './combatTeach.js';
@@ -50,14 +49,11 @@ import { counterMethods } from './combatCounter.js';
 import { skillTypeMethods } from './skillTypes.js';
 import { intentPlusMethods } from './combatIntents.js';
 import { gimmickMethods } from './combatGimmick.js';
-import { wave10Methods } from './combatWave10.js';
-import { eventMethods } from './combatEvents.js';
 import { climaxKindMethods } from './climaxKind.js';
 import { treeMethods } from './combatTree.js';
 import { linkMethods } from './combatLink.js';
 import { uniqueMethods } from './combatUnique.js';
 import { floorTrapMethods } from './combatFloorTraps.js';
-import { reworkMethods } from './combatRework.js';
 import { signatureMethods } from './combatSignature.js';
 import { girlMethods } from './combatGirls.js';
 import { releaseMethods } from './combatRelease.js';
@@ -98,7 +94,6 @@ export class Combat extends Emitter {
     this.choice = null;
     this.escapeInvulnTurns = 0;
     this.on('log', (kind, params) => this.teachOnLog(kind, params));
-    this.on('log', (kind) => { if (kind === 'climaxStart') apprenticeClimax(this); });   // 見習いサキュバス：絶頂させると、自信がつく
 
     const run = () => this.save.currentRun;
     this.buffs = new BuffManager();
@@ -268,7 +263,11 @@ export class Combat extends Emitter {
     this.bonds.reset();
     this.save.currentRun.gazeLock = 0;
     this.resetGimmicks();   // 強敵の仕掛け（結界・場・罠・投げキッス・しーっ）
-    this.resetWave10();     // 強敵・第6弾（奪われた武器は戻る・尻の重みなど）
+  }
+
+  /** 記録のログ（画面の流れる文字）。minor：小さく */
+  noteLog(text, minor = false) {
+    this.emit('log', minor ? 'w10minor' : 'w10', { text });
   }
 
   beginTurn() {
@@ -452,15 +451,12 @@ mixin(Combat,
   skillTypeMethods,
   intentPlusMethods,
   gimmickMethods,
-  wave10Methods,
   enemySynergyMethods,
-  eventMethods,
   climaxKindMethods,
   treeMethods,
   linkMethods,
   uniqueMethods,
   floorTrapMethods,
-  reworkMethods,
   signatureMethods,
   girlMethods,
   releaseMethods,

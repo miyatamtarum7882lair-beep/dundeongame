@@ -26,7 +26,7 @@ import { ULTIMATE_BY_RACE } from '../data/ultimateSkills.js';
 import { softCrit } from './softness.js';
 import { kissKindOf } from '../data/kissSounds.js';
 import { drainMulFor, weakShareMulFor } from './enemyMemory.js';
-import { powerMulFor, resistBonusMulFor, onLand, apprenticeFumble } from './enemyTraits.js';
+import { powerMulFor, resistBonusMulFor, onLand } from './enemyTraits.js';
 import { drainTakenMul } from './heroBonus.js';
 import { attackTag, bindTag } from './combatShared.js';
 import { finisherStage } from '../data/finisherStyles.js';
@@ -1321,8 +1321,6 @@ export const enemyMethods = {
       resisted: answer === 'resist',
       careless: this.conditions.has('careless')
     };
-    // 見習いサキュバス：自信がないうちは、よく失敗する
-    if (apprenticeFumble(this, e, skillId, def, flags)) return;
     if (this.girlHook?.('skillGate', e, skillId, flags) === false) return;   // 女の子ごとのしくみ（お尻シーフのイベント：断られたら、やめる）
     let blocked = false;
     if (def.resist === 'contest') {
@@ -1330,14 +1328,12 @@ export const enemyMethods = {
       if (!flags.accepted) {
         flags.contestWin = this.rollContest(e);
         blocked = flags.contestWin;
-        if (blocked) this.awakenResisted?.(e);   // 目覚めた子の誘惑をはねのけた
       }
       flags.contestLose = !flags.contestWin;
     } else if (def.resist === 'interrupt' && flags.resisted) {
       // 集中して中断する：成功すればカウントは止まる
       flags.interrupted = this.rollInterrupt(e);
       blocked = flags.interrupted;
-      if (blocked) this.awakenResisted?.(e);
     } else if (def.resist === 'guard' && flags.resisted) {
       this.guarding = true;   // 身構える：この技の被害を減らし、追加効果を防ぐ
     } else if (def.category === 'special' && !flags.accepted && !ctx?.chargedUp) {   // 溜めた大技は、避けられない
@@ -1346,7 +1342,6 @@ export const enemyMethods = {
       const behind = (e.tx - this.exp.hero.tx) * hb0.dx + (e.ty - this.exp.hero.ty) * hb0.dy < 0;
       if (Math.random() < this.evadeChance(nums, bonus) * (behind ? B.backAttack.evadeMul : 1)) {
         this.missSkill(e, skillId, flags.resisted);
-        if (flags.resisted) this.awakenResisted?.(e);
         return;
       }
       if (flags.resisted) this.emit('log', 'choiceBlocked', { name: e.name });

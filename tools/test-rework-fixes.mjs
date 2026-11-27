@@ -117,3 +117,20 @@ import { skillLevelDiff, RUN_SKILLS_BY_ID } from '../src/data/runSkills.js';
   }
 }
 console.log('rework fixes: ok');
+
+// ---- セーブの版：v16 より前のセーブだけ、作り直しに合わせて直す ----
+{
+  const { migrate } = await import('../src/core/storage.js');
+  const { SAVE_VERSION } = await import('../src/data/saveSchema.js');
+  assert.equal(SAVE_VERSION, 16);
+  const old = createDefaultSave();
+  old.version = 15;
+  old.persistent.consumables = { manaVial: 1, charmAmulet: 2 };
+  const m = migrate(structuredClone(old));
+  assert.equal(m.version, 16);
+  assert.equal(m.persistent.consumables.charmAmulet, undefined, 'v15 のセーブは直す');
+  const now = createDefaultSave();
+  now.persistent.consumables = { manaVial: 1 };
+  assert.equal(migrate(structuredClone(now)).version, 16, '今の版はそのまま');
+}
+console.log('save version 16: ok');

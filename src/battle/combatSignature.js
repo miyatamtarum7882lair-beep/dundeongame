@@ -100,7 +100,7 @@ export const signatureMethods = {
 
   /** 看板の攻めが決まった：目覚めに 1 歩近づく（kind：strike / wallSlam / sofa / scentTempt / declareFire / slide / charm / presentTouch） */
   sigFeat(owner, kind, pattern = null) {
-    if (!owner || owner.decoyOf != null || this.eventsOff?.()) return false;
+    if (!owner || owner.decoyOf != null || this.save.sandboxBackup || this.exp?.arena) return false;
     let moved = false;
     for (const { id, a, n } of this.sigPendingFeats(owner.speciesId)) {
       if (a.feat.kind !== kind || (a.feat.pattern && a.feat.pattern !== pattern)) continue;
@@ -810,7 +810,6 @@ export const signatureMethods = {
     this.fx({ type: 'burst', x: hb.x, y: this.head(this.exp.hero).y, shapes: ['star', 'dot'], colors: ['#9fe3ff', '#ffffff'], count: 18, speed: [80, 200], size: [4, 8], life: 0.8 });
     this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 70, text: '宣言を、はねのけた！', color: '#9fe3ff', size: 24 });
     this.emit('log', 'sigDeclareBroken', { name: d.name, why });
-    if (owner) this.awakenResisted?.(owner);
   },
 
   // ---------- 種族の性質 ----------

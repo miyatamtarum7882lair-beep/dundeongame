@@ -325,7 +325,6 @@ export const climaxMethods = {
       this.runStats().climaxes += 1;
       this.climaxChainStart();   // 連続絶頂ボーナス
       this.brothelClimaxFee?.();   // 大娼館：お代
-      this.w10OnClimax?.();        // 罪がひとつ（マスクの修道女）
       const lead = this.bound?.binders[0]?.unit;   // 技で果てたシーンでは、台詞は画面が見せる
       const leadLine = lead ? sceneLineFor(lead.speciesId, 'climaxStart') : null;
       if (lead) {

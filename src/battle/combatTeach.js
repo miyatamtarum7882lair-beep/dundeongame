@@ -7,7 +7,6 @@
 //     拘束で吸った経験値を分け合う（口移しのような演出つき）
 import { chebyshev } from '../dungeon/gridMath.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
-import { apprenticeTaught } from './enemyTraits.js';
 import { weakStageTo } from './weakness.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -68,7 +67,6 @@ export const teachMethods = {
   teachEffect(senior, junior, gap, loseChance) {
     const T = this.B.teach;
     const k = Math.min(T.gapKMax, 1 + gap / T.gapKPer);
-    apprenticeTaught(this, junior, k);   // 見習いサキュバスは、教わるほど自信がつく
     return k;
   },
 

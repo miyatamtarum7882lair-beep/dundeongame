@@ -83,8 +83,6 @@ export class Exploration extends Emitter {
 
   // ---- 階の開始 ----
   startFloor(floor) {
-    // 階を降りる：見逃した子（イベント）。拠点・模擬戦からは数えない
-    if (!this.base && !this.arena && !this.floorWasArena && this.map && this.units?.length) this.combat.eventsFloorLeave?.(this.units.slice());
     this.base = false;   // 拠点マップを出て、ダンジョンへ
     this.floorStartTurn = this.turnCount;   // この階に来たターン（階段の気配：revealStairsTurns）
     this.stairsRevealed = false;
@@ -166,7 +164,6 @@ export class Exploration extends Emitter {
         if (s.comboId) { u.comboId = s.comboId; u.comboPack = s.pack; }   // 組み合わせ技の試練の二人組
         if (s.role) { u.dojoRole = s.role; u.dojoPack = s.pack; }         // 道場の先輩と後輩
       }
-      this.combat.w10FloorReady?.();   // 双子の二人組（組み合わせ技の試練）：二組にならないよう、組み直す
       this.combat.synergyInvite?.();   // 組み合わせの相方が、一緒に出てくる（相乗効果）
       this.lastPlannedEnemies = gen.enemySpawns.length;
       this.trimFloorEnemies(gen.enemySpawns.length, gen.brothel ? new Set(gen.brothel.doors.map((d) => d.room)) : null);   // 大娼館：扉のある部屋の子（指名待ち・格子など）は帰さない
@@ -182,7 +179,6 @@ export class Exploration extends Emitter {
     if (!arena && !gen.boss) {
       this.spawnMerchant(gen, Boolean(variant?.merchant));   // 大娼館の売店の階・ロビーには、必ず
       this.spawnAdventurers();   // 冒険者（味方の NPC）が居合わせる
-      this.combat.eventsFloorStart?.();   // イベントの場所（寝室・隠し金庫・狐の社・行商ちゃん？・採用面接の階）
       this.lurkAtDeadEnds(gen);   // お尻シーフ：行き止まりで待ち伏せ
       this.cagePrisoners(gen);    // 牢獄の区画（ステージ 1）：閉じた牢に、女の子
     }
@@ -419,12 +415,6 @@ export class Exploration extends Emitter {
     );
     // 逃げたことを覚えているヤンデレちゃんは、最初から居場所を知っている
     if ((save.persistent.enemyMemory?.[def.id]?.escapes ?? 0) > 0) enemy.lured = true;
-    // 強敵（第5弾）：打たれ強い。双子は、片割れも隣に出る
-    if (def.strong) {
-      const S = B.strongEnemy;
-      enemy.maxHp = Math.round(enemy.maxHp * (def.twin ? S.twinHpMul : def.pair && !def.pair.share ? B.wave10.pairHpMul : S.hpMul));
-      enemy.hp = enemy.maxHp;
-    }
     if (def.unique) {   // ユニーク：HP ×1.3（docs/girls/unique.md）
       enemy.unique = true;
       enemy.maxHp = Math.round(enemy.maxHp * (B.unique?.hpMul ?? 1));
@@ -436,9 +426,6 @@ export class Exploration extends Emitter {
       else makeClone(B, enemy, null, { field: !this.units.some((u) => u.kind === 'enemy' && u.boss && u.hp > 0) });   // 本体のいない階：ふつうの階の分身（強め）
     }
     syncToughHp(this.combat, enemy);   // 硬さ（しぶとさ・戦い方など）は、HP で
-    if (def.twin && !this.noTwin) this.combat.spawnTwin?.(enemy);
-    if (def.wave10 && !this.noTwin) this.combat.w10Spawned?.(enemy);   // 強敵・第6弾：双子の相方・組み合わせ技の相方
-    else if (def.kawarimi) enemy.kawarimiLeft = B.wave10.kawarimi.perFloor;
     return enemy;
   }
 
@@ -1722,12 +1709,12 @@ export class Exploration extends Emitter {
     if (!canStep(this.walk, hero.tx, hero.ty, dx, dy)) return false;   // 壁。ターンは進まない
     // 踏みしだきの躾け：足がもつれて転ぶ（ターンを使う）
     if (!this.unitAt(hero.tx + dx, hero.ty + dy) && this.combat.stumbleCheck()) return this.doWait();
-    // 強敵・第6弾：点穴・影縫い（動けない）・リード（引き戻される）・尻の重み（足が動かない）・妖精の粉（流される）
+    // 女の子のしくみ（むちももバニー：離れようとすると、太ももでつかまえる）
     if (!this.unitAt(hero.tx + dx, hero.ty + dy)) {
-      const w10 = this.combat.w10MoveCheck?.(dx, dy) ?? null;
-      if (w10 === 'wait') return this.doWait();
-      if (w10 === 'block') return false;
-      if (w10?.dx != null) { dx = w10.dx; dy = w10.dy; }
+      const gm = this.combat.girlMoveCheck?.(dx, dy) ?? null;
+      if (gm === 'wait') return this.doWait();
+      if (gm === 'block') return false;
+      if (gm?.dx != null) { dx = gm.dx; dy = gm.dy; }
     }
     const nx = hero.tx + dx;
     const ny = hero.ty + dy;
@@ -1760,7 +1747,6 @@ export class Exploration extends Emitter {
     const fromY = hero.ty;
     hero.moveTo(nx, ny);
     this.emit('unitStep', hero);
-    this.combat.w10HeroMoved?.(fromX, fromY);   // 密着している子がついてくる・テストの答え・にせの階段
     this.openRoomDoor(nx, ny, true);   // 大娼館：個室の扉を開けた
     this.ringBell(nx, ny);            // 大娼館：呼び鈴を鳴らした
     const trap = this.traps?.find((t) => t.x === nx && t.y === ny);
@@ -1889,11 +1875,6 @@ export class Exploration extends Emitter {
   // 左上のアイテムの枠：その場で使う（1ターン）
   doItem(id) {
     if (this.base) return false;
-    const sealed = this.combat.w10ItemBlocked?.();   // 点穴：道具
-    if (sealed) {
-      this.emit('magicFail', sealed);
-      return false;
-    }
     const res = this.combat.eco.useItem(id);
     this.emit('itemUsed', res);
     if (!res.ok) return false;
@@ -2514,9 +2495,7 @@ export class Exploration extends Emitter {
     if (!boundPhase && this.combat.spillFirst?.(e, this.enemyDist(e))) return;   // 踏みこぼし：シーフ系統は、何より先にこぼれを拾いに行く
     if (!boundPhase && this.combat.sigAct?.(e)) return;   // 看板の攻め：跳び上がっている・余韻への追い打ち
     if (!boundPhase && this.combat.girlAct?.(e)) return;   // 女の子ごとのしくみ（盗んで逃げる・透明化 など）
-    if (!boundPhase && this.combat.reworkAct?.(e)) return;   // リワーク：気まぐれ猫の飛びつき
     if (!boundPhase) this.combat.synergyAct?.(e);   // 相乗効果：追い込み
-    if (!boundPhase && this.combat.w10Act?.(e)) return;   // 強敵・第6弾：交互に動く・指揮・武器を持って逃げる・しつこく詰める
     this.combat.fallenAbilityTurn(e);   // 堕ちた子の能力（堕天の祝福）
     this.combat.eliteTurn(e);           // エリートの能力（魅惑の香・呼び声）
     if (!boundPhase && eliteHas(e, 'stairGuard') && this.map.stairs && !this.arena) {

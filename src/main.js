@@ -79,7 +79,6 @@ import { drawPartyPanel } from './ui/partyPanel.js';
 import { DensityGauge } from './ui/densityGauge.js';
 import { STAGES, stageOf, STAGES_BY_ID, stageUnlocked } from './data/stages.js';
 import { openRunSkillView } from './ui/runSkillView.js';
-import { openEventChoiceView } from './ui/eventChoiceView.js';
 import { RUN_SKILLS_BY_ID } from './data/runSkills.js';
 import { drawDebuffPanel, markDebuffDeepen, markDebuffFire, debuffPanelWidth, collectDebuffs } from './ui/debuffPanel.js';
 import { buildStatusEntries, drawStatusPanel, drawStatusTooltip } from './ui/statusPanel.js';
@@ -1217,23 +1216,6 @@ function showRareOffer() {
   });
 }
 combat.on('rareOffer', () => later(0.6, () => showNextOffer()));
-// イベントの選択肢（見習いサキュバスを見逃す・とどめをさす など。battle/combatEvents.js）
-let eventChoiceView = null;
-combat.on('eventChoice', (spec) => later(0.5, () => {
-  if (eventChoiceView || combat.pendingEventChoice !== spec) return;
-  if (combat.defeated || atBase()) { combat.resolveEventChoice(spec.defaultId); return; }
-  clock.pause('eventChoice');
-  audio.playSE('eventProgress');
-  eventChoiceView = openEventChoiceView({
-    B, spec,
-    onChoose: (id) => {
-      eventChoiceView = null;
-      combat.resolveEventChoice(id);
-      clock.resume('eventChoice');
-      scheduleSave(save);
-    }
-  });
-}));
 exploration.on('floorStart', () => later(1.2, () => showNextOffer()));   // 選んでいる途中で閉じた：階の始めに、もう一度
 exploration.on('nothing', () => {
   floatLog.push({ text: 'ここには何もない', color: 'white', mark: '◇', key: 'nothing' });
@@ -1939,7 +1921,7 @@ exploration.on('merchant', (npc) => {
   shopView = openShop({
     save, B, eco: combat.eco,
     // 行商ちゃん？（化け狐）：格安の品。買うと、正体を現す
-    fake: npc?.fakeMerchant ? { offers: () => combat.fakeMerchantOffers(npc), buy: (i) => combat.fakeMerchantBuy(npc, i) } : null,
+    fake: null,
     loadPortrait: loadEnemyPortrait,
     playSe: (id) => audio.playSE(id),
     onClose: () => {

@@ -438,11 +438,8 @@ export const intentPlusMethods = {
   onEnemyDamaged(e, dmg) {
     if (!(dmg > 0) || !e) return;
     e.hitByHero = true;
-    this.eventsEnemyHit?.(e);   // イベント「写し身の双子の鏡」：写し身を叩いてしまった   // イベント「気まぐれ猫のなつき」：叩いた子は、なつかない
     this.gimmickDamaged?.(e, dmg);   // 分身は、どんな一撃でも消える
-    this.reworkDamaged?.(e);         // 青髪ギャル：むちむちが剥がれる
     this.sigDamaged?.(e);            // 看板の攻め：焦らしが抜ける・宣言に抗う
-    this.w10Damaged?.(e, dmg);       // 体力を分け合う双子
     this.girlHook?.('damaged', e, dmg);   // 女の子ごとのしくみ（透明化が解ける など）
     const it = e.intent;
     if (it && (it.kind === 'callAllies' || it.kind === 'primp')) e.intentBroken = true;

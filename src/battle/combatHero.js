@@ -8,7 +8,6 @@ import { baseTouchRate, pickTouchAttr } from './touchRate.js';
 import { expNeeded, expReward, expScale } from './damage.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 import { damageTakenMul } from './combatElite.js';
-import { thiefReturn } from './enemyTraits.js';
 import { comboRateFor, comboMaxFor, touchChanceAdd, killHealRate, heroWeapon, attackPower, weaponRange, staffMpCost, staffSplashMul, spearFar, relicEff, fistTouchRate } from './heroBonus.js';
 import { TOUCH_GEAR_LINES, attackTag } from './combatShared.js';
 import { canStep, chebyshev } from '../dungeon/gridMath.js';
@@ -64,7 +63,7 @@ export const heroMethods = {
       || (weapon === 'fist' && this.rollTouch(enemy))
       || (rel.touchAny > 0 && Math.random() < rel.touchAny));   // 呪い「甘える手」
     // 強敵・第6弾：変わり身・ふわり・胸の押しつけ（武器を取り返そうとした）・密着で鈍る
-    let w10 = touched ? null : this.w10DefendMod?.(enemy, { weapon, splash }) ?? null;
+    let w10 = null;   // 守りの変化（よける・押しつけ・倍率）。いまは女の子ごとのしくみ（girlMod）だけ
     const girlMod = touched || splash ? null : this.girlDefendMod?.(enemy);   // 女の子ごとのしくみ（私だけ見て・欲張りの隙）
     if (girlMod) w10 = { ...(w10 ?? {}), dodge: Boolean(w10?.dodge || girlMod.dodge), mul: (w10?.mul ?? 1) * (girlMod.mul ?? 1) };
     const pressed = Boolean(w10?.press);
@@ -115,7 +114,6 @@ export const heroMethods = {
     if (!touched && !dodged) this.eliteThorns(enemy, d);   // エリートの甘い棘
     if (touched) this.touchCheck(enemy, d, touchGear, true);
     if (touched) this.sigPresentTouched?.(enemy);   // 見せつけている子に触れてしまった
-    this.w10AfterHeroAttack?.(enemy, { touched, dmg, mod: w10 });   // 罪・拍ずれ・変わり身・押しつけ
     if (enemy.hp <= 0 && this.exp.units.includes(enemy)) this.killEnemy(enemy, d + 0.1);
     else if (countered) this.counterShowOff(enemy, d + 0.1);
     return { dmg, touched, dodged };
@@ -222,8 +220,6 @@ export const heroMethods = {
 
   /** 攻撃できないなら、その理由（杖の MP など）。できるなら null */
   attackBlocked() {
-    const sealed = this.w10AttackBlocked?.();   // 点穴：攻撃
-    if (sealed) return sealed;
     if (this.heroWeaponId() === 'staff' && this.hs.mp < staffMpCost(this.save, this.B)) return '杖で撃つ MP が足りない';
     return null;
   },
@@ -379,7 +375,6 @@ export const heroMethods = {
 
   killEnemy(enemy, d) {
     if (this.decoyKilled?.(enemy, d)) return;   // 分身：消えるだけ（経験値もお金も無い）
-    if (this.eventSpareCheck?.(enemy)) return;   // 見習いサキュバス：見逃すか、とどめをさすか（イベント）
     const { B } = this;
     const hs = this.hs;
     const hero = this.exp.hero;
@@ -390,7 +385,6 @@ export const heroMethods = {
     if (kd > 0) this.addDensity?.(kd);
     this.eco.killReward(enemy);
     this.floorOnKill(enemy);   // 組み合わせ技の試練：二人とも倒した
-    thiefReturn(this, enemy);   // 盗賊：盗まれていた雪辱ポイントを取り返す
     returnLoot(this, enemy);    // ねこみみメイドに盗まれた MP（シーフに渡した分も）を取り返す
 
     this.emit('learning', recordMarkEvent(this.p, enemy.speciesId, 'kill', B));

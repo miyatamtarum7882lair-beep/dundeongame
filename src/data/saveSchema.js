@@ -2,7 +2,7 @@
 import { ENEMIES } from './enemies.js';
 import { selectedWeapon } from './weapons.js';
 
-export const SAVE_VERSION = 15;
+export const SAVE_VERSION = 16;   // v16（2026-11-27）：アイテム・スキル・レリック・レアスキルの作り直し、盗品のクエストの削除（core/storage.js の fitReworkedRun）
 
 export const DEFAULT_KEY_BINDINGS = {
   up: ['ArrowUp', 'KeyW', 'Numpad8'],
