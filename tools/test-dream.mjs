@@ -138,6 +138,8 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = typeof v ==
   const pickId = offers[0].options.find((id) => !RELICS[id]?.cursed);
   assert.ok(exp.combat.chooseRelic(pickId));
   assert.deepEqual(save.currentRun.relics.map((r) => r.id), [pickId]);
+  save.currentRun.relics = [];   // 宝箱のくじで、あとで数えるもの（幸運の鈴・攻撃上限アップ）を引いていることもある
+  save.currentRun.runSkills = {};
   for (const id of ['luckyBell', 'luckyBell', 'luckyBell']) { save.currentRun.relicOffer = [id]; exp.combat.chooseRelic(id); }
   assert.equal(save.currentRun.relics.filter((r) => r.id === 'luckyBell').length, B.relics.trinketMax, '同じ物は max まで');
   // 技能のレリック：runSkills も増える

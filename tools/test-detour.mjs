@@ -99,9 +99,13 @@ for (let i = 0; i < 10; i++) {
   assert.ok((save.currentRun.expDensity ?? 0) > before, '濃さが上がる');
   assert.ok(save.currentRun.runSkillOfferTitle, '見出しが付く');
 
+  // 乱数を固定して比べる（2026-11-27：12 回のくじでは、たまに逆転して落ちていた）
+  let seed = 12345;
+  const rnd0 = Math.random;
+  Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   let normal = 0;
   let quiet = 0;
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 30; i++) {
     const a = enter();
     normal += enemies(a.exp);
     const b = enter();
@@ -109,6 +113,7 @@ for (let i = 0; i < 10; i++) {
     b.exp.resolveDetour('quiet');
     quiet += enemies(b.exp);
   }
+  Math.random = rnd0;
   assert.ok(quiet < normal * 0.85, `静かな回廊は敵が少ない（${normal} → ${quiet}）`);
 }
 

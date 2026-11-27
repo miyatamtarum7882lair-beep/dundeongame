@@ -39,6 +39,15 @@ function openSpot(t) {
   throw new Error('開けた所がない');
 }
 
+/** 開けた所のある階を作る（森などの地形では、開けた所が無いこともある：作り直す） */
+function setupOpen(o) {
+  for (let k = 0; k < 30; k++) {
+    const t = setup(o);
+    try { return { t, s: openSpot(t) }; } catch {}
+  }
+  throw new Error('開けた所のある階が作れない');
+}
+
 // ---- ステージクリア：演出のあいだは、冒険を片付けない（一瞬ワープしないように） ----
 {
   const t = setup();
@@ -61,8 +70,7 @@ function openSpot(t) {
 
 // ---- むちももバニー：離れようとすると、太ももでつかまえる ----
 {
-  const t = setup();
-  const s = openSpot(t);
+  const { t, s } = setupOpen();
   const e = t.exp.spawnEnemy('thighBunny', s.x + 1, s.y, 30);
   const m0 = marksOf(t.c);
   const p0 = holdChance(t.c, e);
@@ -87,8 +95,7 @@ function openSpot(t) {
 
 // ---- あしうら小悪魔：ちょこまか・すべりこみの足払い・飛びつき ----
 {
-  const t = setup();
-  const s = openSpot(t);
+  const { t, s } = setupOpen();
   t.hero.setDir(1, 0);   // 右を向いている
   const e = t.exp.spawnEnemy('soleImp', s.x + 2, s.y, 30);
   e.gevRoll = 1;   // イベントは起こさない
@@ -126,8 +133,7 @@ function openSpot(t) {
 
 // ---- お尻お姉さん：構えの印（残りのターン・隣なら警告・解けたら知らせる） ----
 {
-  const t = setup();
-  const s = openSpot(t);
+  const { t, s } = setupOpen();
   const e = t.exp.spawnEnemy('hipOnee', s.x + 2, s.y, 30);
   enterStance(t.c, e);
   assert.ok(e.stanceMark, '構えの印');
@@ -185,8 +191,7 @@ function fakeRig(params) {
 
 // ---- むちももバニーに吸われると、太ももの音（ぎゅうっ）。ほかの足の子は ドチュッ ----
 {
-  const t = setup();
-  const s = openSpot(t);
+  const { t, s } = setupOpen();
   const e = t.exp.spawnEnemy('thighBunny', s.x + 1, s.y, 30);
   const heard = [];
   t.c.on('heroExpDrained', (x) => heard.push(x));
@@ -202,8 +207,7 @@ function fakeRig(params) {
 
 // ---- 予告の札：強い技（必殺技・奥義）だけ ----
 {
-  const t = setup();
-  const s = openSpot(t);
+  const { t, s } = setupOpen();
   const e = t.exp.spawnEnemy('hipOnee', s.x + 1, s.y, 30);
   t.c.prepareSkill(e, 'hoUltCrush', {});
   assert.ok(e.windupMark && e.windupMark.skillId === 'hoUltCrush', '奥義には、予告の札');

@@ -1,0 +1,21 @@
+# 改行コードは LF にそろえる（2026-11-27）。Windows の core.autocrlf があっても、テキストは LF で取り出す
+* text=auto eol=lf
+
+# Windows でしか動かさないスクリプトは CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# 画像・音は、そのまま
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.wav binary
+*.mp3 binary
+*.ogg binary
+*.ico binary
+*.ttf binary
+*.woff binary
+*.woff2 binary
