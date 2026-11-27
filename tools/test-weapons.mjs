@@ -6,7 +6,7 @@ import { Exploration } from '../src/dungeon/exploration.js';
 import { WEAPON_ITEMS, makeWeaponItem } from '../src/data/equipment.js';
 import { WEAPON_IDS } from '../src/data/weapons.js';
 import { rollWeaponItem, makeFloorPickups } from '../src/battle/pickups.js';
-import { relicEff, comboMaxFor, fistTouchRate, staffMpCost, spearFar, attackPower } from '../src/battle/heroBonus.js';
+import { relicEff, comboMaxFor, fistTouchRate, spearFar, attackPower } from '../src/battle/heroBonus.js';
 
 // ---- 種類ごとに 7 本。名前・説明つき。効果の名前は、知っているものだけ ----
 const KNOWN = new Set(['attackMul', 'comboAdd', 'comboMaxAdd', 'chainAdd', 'firstStrike', 'eliteMul', 'lowMpAttack', 'killHeal', 'touchAdd', 'touchDamage',
@@ -52,12 +52,6 @@ assert.ok(fistTouchRate(withWeapon('fist', 'silkGlove'), B) < fistTouchRate(with
 assert.ok(fistTouchRate(withWeapon('fist', 'sinfulKnuckle'), B) > fistTouchRate(withWeapon('fist'), B), '罪深いナックル：さわり率が上がる');
 assert.equal(fistTouchRate(withWeapon('sword'), B), null, '拳でなければ、さわり率は無い');
 assert.equal(relicEff(withWeapon('fist', 'catPawMitt')).touchDamage, 0.5, '肉球ミトン');
-{
-  const s0 = withWeapon('staff');
-  const s1 = withWeapon('staff', 'thriftWand');
-  for (const s of [s0, s1]) Object.assign(s.currentRun.hero, { maxMp: 1000, mp: 1000 });
-  assert.ok(staffMpCost(s1, B) < staffMpCost(s0, B), '節約の小杖：MP が減る');
-}
 assert.ok(spearFar(withWeapon('spear', 'hookSpear'), B).push > spearFar(withWeapon('spear'), B).push, '鉤槍：押し返しやすい');
 assert.ok(relicEff(withWeapon('bow', 'eagleBow')).rangeAdd === 2, '鷹の目の弓：射程 +2');
 assert.ok(attackPower(withWeapon('fist', 'sinfulKnuckle'), B) > attackPower(withWeapon('fist', 'leatherKnuckle'), B));

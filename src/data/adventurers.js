@@ -44,7 +44,7 @@ export const ADVENTURERS_BY_ID = Object.fromEntries(ADVENTURERS.map((a) => [a.id
 // 助けたときのお礼（battle/combatAdventurer.js の adventurerRescued）。kind：skill（技能を 1 つ選ぶ）・item（アイテム）・gold（お金）・mp（MP 回復）
 export const ADVENTURER_GIFTS = {
   npcMartialArtist: { kind: 'skill', line: '助かった！ 礼に、俺の技をひとつ教えてやる' },
-  npcCleric: { kind: 'mp', item: 'purifyingDrop', line: 'おお……あなたに祝福を。魔力を分けましょう' },
+  npcCleric: { kind: 'mp', item: 'purifyingDrop', line: 'おお……あなたに祝福を。心を、落ち着けなさい' },
   npcWarrior: { kind: 'skill', line: '借りができたな。戦い方を少し見せてやろう' },
   npcThief: { kind: 'gold', mul: 1.5, line: 'へへ、恩に着るぜ。こいつは山分けだ' },
   npcNoble: { kind: 'gold', mul: 3, line: 'ぼ、僕を助けたことを光栄に思うがいい！ ……ほら、礼だ' },

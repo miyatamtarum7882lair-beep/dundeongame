@@ -209,7 +209,7 @@ export const soloMethods = {
     const n = Math.max(1, S.pulsesPerSec ?? 1);
     for (let i = 0; i < n; i++) {
       this.later(i / n, () => {
-        if (this.solo !== s || this.defeated) return;
+        if (this.solo !== s || this.defeated || this.climax.holding()) return;   // 最後のドレインの溜めに入ったら、吸わない
         const res = this.drainHeroExp(rate / n, { pulseSec: (S.capPulseSec ?? 1 / n) / fm });   // 1 回の上限は、拘束のリズムより大きめに
         if (!(res.lost > 0)) return;
         // 経験値のポップアップは、吸った子の一枚絵の上に（連携技なら、二人で分けて）

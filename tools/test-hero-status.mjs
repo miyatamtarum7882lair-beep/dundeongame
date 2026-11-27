@@ -27,7 +27,7 @@ assert.equal(after.armor.name, '鉄の胸当て');
 // 防具の最大MP：比べる表でも、着た分が出る
 const robe = snapshot(withChange(save, (s) => { s.persistent.equipment.armor = makeArmor('prayerRobe'); }), B);
 assert.equal(robe.maxMp, now.maxMp + Math.round(now.maxMp * 0.25));
-assert.ok(robe.armor.text.includes('最大MP +25%'));
+assert.ok(robe.armor.text.includes('我慢の最大値 +25%'));
 
 // 触れたがりの手袋：与えるダメージが上がり、手の耐性が下がる
 const glove = snapshot(withChange(save, (s) => { s.persistent.equipment.armor = makeArmor('clingyGloves'); }), B);

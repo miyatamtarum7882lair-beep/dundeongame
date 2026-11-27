@@ -101,7 +101,7 @@ export function drawExploreHud(g, exp, B) {
     g.font = `12px ${B.ui.fontFamily}`;
     g.fillStyle = '#ffffff';
     text(g, 'HP ' + hero.hp + '/' + hero.maxHp, 22, 42);
-    text(g, 'MP ' + hero.mp + '/' + hero.maxMp, 22, 58);
+    text(g, '我慢 ' + hero.mp + '/' + hero.maxMp, 22, 58);
     g.font = `bold 14px ${B.ui.fontFamily}`;
     g.fillStyle = '#9fe3ff';
     text(g, `雪辱ポイント ${p.rp ?? 0}　冒険 ${p.runCount ?? 0} 回`, 16, 80);
@@ -150,7 +150,7 @@ export function drawExploreHud(g, exp, B) {
   g.font = `12px ${B.ui.fontFamily}`;
   g.fillStyle = '#ffffff';
   text(g, 'HP ' + hero.hp + '/' + hero.maxHp, 22, 42);
-  text(g, 'MP ' + hero.mp + '/' + hero.maxMp, 22, 58);
+  text(g, '我慢 ' + hero.mp + '/' + hero.maxMp, 22, 58);
 
   g.fillStyle = '#ffd36b';
   drawWeaponIcon(g, hero, B.ui.fontFamily);

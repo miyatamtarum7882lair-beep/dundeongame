@@ -27,7 +27,7 @@ export const LOG_KINDS = {
   },
   drainPulse: {
     mark: '◇', color: 'cyan', importance: 'minor', se: null,   // SEは属性別に drainPulse.js が鳴らす
-    text: '{victim} MP -{amount} ← {dir}の{name}（{attr}）'
+    text: '{victim} 我慢 -{amount} ← {dir}の{name}（{attr}）'
   },
   uniteJoin: {
     mark: '■', color: 'orange', importance: 'minor', se: null,
@@ -89,11 +89,11 @@ export const LOG_KINDS = {
   },
   ambush: {
     mark: '▼', color: 'pink', importance: 'major', se: null,
-    text: '甘い香りに誘い込まれた…！ {count}人に囲まれている♡（MP +{mp}）'
+    text: '甘い香りに誘い込まれた…！ {count}人に囲まれている♡（我慢 +{mp}）'
   },
   manaCollected: {
     mark: '▼', color: 'cyan', importance: 'minor', se: null,
-    text: '{name}が、漏れた魔力をまとめて回収した！ MP -{amount}'
+    text: '{name}に、ゆるんだ我慢を一気に突かれた！我慢 -{amount}'
   },
   trapsSet: {
     mark: '!', color: 'pink', importance: 'minor', se: null,
@@ -269,7 +269,7 @@ export const LOG_KINDS = {
   },
   heroDrained: {
     mark: '◇', color: 'cyan', importance: 'minor', se: null,
-    text: '{name}の{skill}！ MP -{amount}'
+    text: '{name}の{skill}！我慢 -{amount}'
   },
   heroExpDrained: {
     mark: '◇', color: 'cyan', importance: 'minor', se: null,
@@ -289,7 +289,7 @@ export const LOG_KINDS = {
   },
   temptBind: {
     mark: '♥', color: 'pink', importance: 'minor', se: null,
-    text: '誘惑に乗った代償：{name}の拘束から抜け出しにくく、深く吸われる（抜け出しても MP は戻らない）'
+    text: '誘惑に乗った代償：{name}の拘束から抜け出しにくく、深く吸われる（抜け出しても我慢は戻らない）'
   },
   condStage5: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
@@ -297,7 +297,7 @@ export const LOG_KINDS = {
   },
   boundSpecial: {
     mark: '♥', color: 'pink', importance: 'minor', se: null,
-    text: '{name}に抱かれたまま、{skill}で吸われた（MP -{mp}・EXP -{exp}）'
+    text: '{name}に抱かれたまま、{skill}で吸われた（我慢 -{mp}・EXP -{exp}）'
   },
   defeatBindShow: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
@@ -349,7 +349,7 @@ export const LOG_KINDS = {
   },
   rubGazeHabitUp: {
     mark: '▼', color: 'pink', importance: 'major', se: null,
-    text: '擦り付け合いに見とれるほど……「{label}」が深まった（{stage}段）。見とれている間、濃くなりやすく、MP が抜けやすくなる'
+    text: '擦り付け合いに見とれるほど……「{label}」が深まった（{stage}段）。見とれている間、濃くなりやすく、我慢が削れやすくなる'
   },
   giveUp: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
@@ -474,7 +474,7 @@ export const LOG_KINDS = {
   },
   eliteLastWish: {
     mark: '♡', color: 'pink', importance: 'minor', se: null,
-    text: '{name}の置き土産：甘い香りで MP が {mp} 漏れ、経験値が {density} 濃くなった'
+    text: '{name}の置き土産：甘い香りで我慢が {mp} ゆるみ、経験値が {density} 濃くなった'
   },
   stairsRevealed: {
     mark: '✦', color: 'gold', importance: 'major', se: null,
@@ -541,7 +541,7 @@ export const LOG_KINDS = {
   doorVacant: { mark: '◇', color: 'cyan', importance: 'minor', se: null, text: '空室だった' },
   doorBusy: { mark: '!', color: 'pink', importance: 'major', se: null, text: '接客中の部屋を開けてしまった。{name}たちに気づかれた' },
   doorNominate: { mark: '♥', color: 'pink', importance: 'major', se: null, text: '「指名待ち」の扉を開けてしまった……{name}に見とれて、動けない' },
-  bellRung: { mark: '♪', color: 'gold', importance: 'major', se: null, text: '呼び鈴を鳴らした。ボーイさんのお世話：MP +{mp}・チップ {gold}G・階段の場所（{count} 人が気づいた）' },
+  bellRung: { mark: '♪', color: 'gold', importance: 'major', se: null, text: '呼び鈴を鳴らした。ボーイさんのお世話：我慢 +{mp}・チップ {gold}G・階段の場所（{count} 人が気づいた）' },
   mirrorCracked: { mark: '…', color: 'cyan', importance: 'minor', se: null, text: '鏡にひびが入った（もう一度で割れる。弁償 {fee}G）' },
   mirrorBroken: { mark: '✦', color: 'cyan', importance: 'major', se: null, text: '鏡を割った。もう技は跳ね返らない（弁償 {fee}G）' },
   grandMirrorBroken: { mark: '✦', color: 'cyan', importance: 'major', se: null, text: '大きな姿見を割った。この階の鏡がぜんぶ曇った（弁償 {fee}G）' },
@@ -583,7 +583,7 @@ export const LOG_KINDS = {
   missilesLaunched: { mark: '♥', color: 'pink', importance: 'major', se: null, text: '{name}の投げキッスが{count}つ、追いかけてくる（踏めば消せる）' },
   missilePopped: { mark: '✦', color: 'cyan', importance: 'minor', se: null, text: '投げキッスを払いのけた' },
   gimmickTrapSprung: { mark: '▼', color: 'pink', importance: 'minor', se: null, text: '「{label}」を踏んでしまった…' },
-  gimmickDrained: { mark: '▼', color: 'pink', importance: 'minor', se: null, text: '「{label}」に MP を吸われた（MP -{amount}）' },
+  gimmickDrained: { mark: '▼', color: 'pink', importance: 'minor', se: null, text: '「{label}」に 我慢を削られた（我慢 -{amount}）' },
   silenceStart: { mark: '…', color: 'purple', importance: 'major', se: null, text: '{name}の「しーっ……」。{turns}ターン、敵の予告が見えない' },
   silenceEnd: { mark: '✦', color: 'cyan', importance: 'minor', se: null, text: '静寂が解けた。敵の予告が、また見える' },
   heroSwapped: { mark: '⇄', color: 'pink', importance: 'major', se: null, text: '{name}のいたずらで、{other}と入れ替えられた！' },
@@ -636,11 +636,11 @@ export const LOG_KINDS = {
   },
   loanOpened: {
     mark: '¥', color: 'gold', importance: 'major', se: null,
-    text: '{name}に MP を回復してもらった……{turns}ターン後に、MP {amount} を取り立てられる'
+    text: '{name}に我慢を回復してもらった……{turns}ターン後に、我慢 {amount} を取り立てられる'
   },
   loanCollected: {
     mark: '¥', color: 'pink', importance: 'major', se: null,
-    text: '{name}に MP {amount} を取り立てられた'
+    text: '{name}に我慢 {amount} を取り立てられた'
   },
   timedArmed: {
     mark: '◷', color: 'pink', importance: 'major', se: null,
@@ -720,11 +720,11 @@ export const LOG_KINDS = {
   },
   advWatch: {
     mark: '♡', color: 'pink', importance: 'minor', se: null,
-    text: '{name}が吸われるのに、見入ってしまった……（MP が抜け、経験値が濃くなる。そのあいだも吸われていく）'
+    text: '{name}が吸われるのに、見入ってしまった……（我慢が削れ、経験値が濃くなる。そのあいだも吸われていく）'
   },
   pairGaze: {
     mark: '♡', color: 'pink', importance: 'minor', se: null,
-    text: '{a}と{b}のこすり合わせに、見とれてしまった……（こすり合わせが10秒長くなり、MP と経験値が抜けていく）'
+    text: '{a}と{b}のこすり合わせに、見とれてしまった……（こすり合わせが10秒長くなり、我慢が削れ、経験値が抜けていく）'
   },
   pairJoin: {
     mark: '♥', color: 'pink', importance: 'minor', se: null,
@@ -832,7 +832,7 @@ export const LOG_KINDS = {
   },
   mpZeroCaptured: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
-    text: 'MP が尽き、{name}に捕まった……'
+    text: '我慢が尽き、{name}に捕まった……'
   },
   charmTouched: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
@@ -864,7 +864,7 @@ export const LOG_KINDS = {
   },
   mpEmpty: {
     mark: '■', color: 'red', importance: 'minor', se: null,
-    text: 'MPが尽きかけている…'
+    text: '我慢が尽きかけている…'
   },
   heroDefeated: {
     mark: '■', color: 'red', importance: 'major', se: 'debuffDown',
@@ -884,7 +884,7 @@ export const LOG_KINDS = {
   },
   charmChain: {
     mark: '▼', color: 'pink', importance: 'major', se: null,
-    text: '{name}の魅了が連鎖した…（集中力低下・脱力・魔力漏出）'
+    text: '{name}の魅了が連鎖した…（集中力低下・脱力・我慢のゆるみ）'
   },
   gazeReset: {
     mark: '◇', color: 'white', importance: 'minor', se: null,
@@ -900,7 +900,7 @@ export const LOG_KINDS = {
   },
   giveMp: {
     mark: '♥', color: 'purple', importance: 'major', se: null,
-    text: '{name}に、自分から魔力を差し出した…（-{amount}）'
+    text: '{name}に、自分から我慢を明け渡した…（-{amount}）'
   },
   sweetDeal: {
     mark: '▼', color: 'purple', importance: 'major', se: 'debuffDown',
@@ -988,7 +988,7 @@ export const LOG_KINDS = {
   },
   densityHalfSpent: {
     mark: '♡', color: 'pink', importance: 'major', se: null,
-    text: '暴発して……出し切れなかった。濃さが半分残っている（{from} → {to}）。MP も半分しか戻らない'
+    text: '暴発して……出し切れなかった。濃さが半分残っている（{from} → {to}）。我慢も半分しか戻らない'
   },
   soloGazeStart: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
@@ -1004,7 +1004,7 @@ export const LOG_KINDS = {
   },
   soloSceneStart: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
-    text: '{name}の「{skill}」で、MP が尽きた……'
+    text: '{name}の「{skill}」で、我慢が尽きた……'
   },
   choiceShrugged: {
     mark: '◇', color: 'white', importance: 'minor', se: null,
@@ -1024,7 +1024,7 @@ export const LOG_KINDS = {
   },
   toutRefuse: {
     mark: '・', color: 'pink', importance: 'minor', se: null,
-    text: '{name}の誘いを断った。後ろ髪を引かれる……MP -{mp}'
+    text: '{name}の誘いを断った。後ろ髪を引かれる……我慢 -{mp}'
   },
   toutFollow: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
@@ -1120,7 +1120,7 @@ export const LOG_KINDS = {
   },
   comboFinish: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
-    text: '「{skill}」で、二人がかりで搾られた……（MP -{mp}・経験値 -{exp}・濃さ +{density}）'
+    text: '「{skill}」で、二人がかりで搾られた……（我慢 -{mp}・経験値 -{exp}・濃さ +{density}）'
   },
   uniteAttack: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
@@ -1140,7 +1140,7 @@ export const LOG_KINDS = {
   },
   climaxEnd: {
     mark: '◇', color: 'cyan', importance: 'major', se: null,
-    text: '絶頂が終わり、拘束が解けた。MPが戻った（余韻 {turns}ターン）'
+    text: '絶頂が終わり、拘束が解けた。我慢が戻った（余韻 {turns}ターン）'
   },
   afterglowEnd: {
     mark: '◇', color: 'white', importance: 'minor', se: null,
@@ -1165,7 +1165,7 @@ export const LOG_KINDS = {
   },
   nurseHeal: {
     mark: '＋', color: 'cyan', importance: 'minor', se: null,
-    text: '{name}の治療で、MP が {amount} 回復した…（このあと、吸われる）'
+    text: '{name}の治療で、我慢が {amount} 回復した…（このあと、吸われる）'
   },
   apprenticeUp: {
     mark: '▲', color: 'gold', importance: 'major', se: null,
@@ -1209,7 +1209,7 @@ export const LOG_KINDS = {
   },
   flowerScent: {
     mark: '✿', color: 'pink', importance: 'minor', se: null,
-    text: '花畑の甘い香り……MP +{mp}・濃さ +{density}（香りに気づいた子 {lured}）'
+    text: '花畑の甘い香り……我慢 +{mp}・濃さ +{density}（香りに気づいた子 {lured}）'
   },
   apprenticeFumble: {
     mark: '・', color: 'pink', importance: 'minor', se: null,

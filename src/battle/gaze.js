@@ -141,12 +141,12 @@ export class Gaze {
     const mp = Math.min(c.mpRoom(), c.afterglowCut(Math.round(c.B.battle.mpDrainBase * T.mpRate * mul)));
     hs.mp -= mp;
     result.mp = mp;
-    if (mp > 0) c.fx({ type: 'damage', delay: 0.4, x: hb.x, y: hy - 30, text: `MP -${mp}`, style: 'mp', big: true });
+    if (mp > 0) c.fx({ type: 'damage', delay: 0.4, x: hb.x, y: hy - 30, text: `我慢 -${mp}`, style: 'mp', big: true });
     c.fx({ type: 'flow', delay: 0.4, from: { x: hb.x, y: hb.y - 10 }, to: c.head(unit), shapes: ['heart', 'dot', 'heartLine'], colors: ['#b85cff', th.main, '#ffd6ec'], count: 24, size: [5, 9], life: 0.8, glow: true });
     const res = c.drainHeroExp(T.expRate * mul);
     result.exp = res.lost;
     if (res.lost > 0) c.fx({ type: 'damage', delay: 0.55, x: hb.x, y: hy - 66, text: `EXP -${res.lost}`, style: 'exp', big: false });
-    c.later(0.8, () => c.gainDrainExperience(unit, mp + res.units * 2));
+    c.later(0.8, () => c.gainDrainExperience(unit, res.units * 2));
     // その子の蓄積デバフ
     const condId = conditionOfRace(unit.speciesId);
     if (condId) c.handleEvents(c.conditions.gain(condId, T.condGain * mul, { floorKey: c.floorKey() }), unit, null);

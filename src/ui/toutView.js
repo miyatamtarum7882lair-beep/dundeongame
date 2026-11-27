@@ -31,7 +31,7 @@ export function openToutView({ B, name, color = '#ff5fd2', refuseMp, onChoose })
     el('div', '♥ 客引き ♥', { fontSize: '14px', color, fontWeight: 'bold', letterSpacing: '.1em' }),
     el('div', name, { fontSize: '22px', fontWeight: 'bold' }),
     el('div', `「${LINES[Math.floor(Math.random() * LINES.length)]}」`, { fontSize: '16px', color: '#ffe3f2', lineHeight: '1.6' }),
-    el('div', `ついていく：夜の店の中へ。中の子たちに囲まれる代わりに、店の奥のお金。負け癖がつくことも\n断る：後ろ髪を引かれて MP -${Math.round(refuseMp * 100)}%。その子は追ってくる`, { fontSize: '12px', color: '#cbbbd0', whiteSpace: 'pre-line', lineHeight: '1.6' })
+    el('div', `ついていく：夜の店の中へ。中の子たちに囲まれる代わりに、店の奥のお金。負け癖がつくことも\n断る：後ろ髪を引かれて我慢 -${Math.round(refuseMp * 100)}%。その子は追ってくる`, { fontSize: '12px', color: '#cbbbd0', whiteSpace: 'pre-line', lineHeight: '1.6' })
   );
   const row = el('div', '', { display: 'flex', gap: '10px', marginTop: '6px' });
   panel.append(row);

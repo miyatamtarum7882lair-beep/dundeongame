@@ -222,8 +222,9 @@ export const STAGE2_GIRL_CFG = {
     burstAim: { skills: ['nekoLick'], minMul: 4, chance: 0.5, weightMul: 4 },   // 暴発させる子：ぺろっ
     // つまみ食い（主人公につく。0〜100）：盗むたびに上がる。80 で「ぜんぶもらうにゃ」
     snack: { max: 100, steal: 15, lick: 5, hitDown: 8, allAt: 80, fastMul: 1.5 },
-    // 盗む：MP を rate（看板の攻めと同じ物差し）だけ盗む（盗んだ分は彼女が持つ。倒すと返る）。punchChance：ねこパンチで盗む確率。shareDist：シーフ系統へ渡す距離・渡すと吸う量 +shareMul
-    steal: { rate: P(0.08), punchChance: 0.25, punchChanceUp: 0.4, shareDist: 3, shareMul: 0.12, maxShare: 5, fleeSteps: 2, allBeatsPer: 1, allBeatsMax: 6 }
+    // つまみ食い（2026-11-27。前は MP を盗んで、倒すと返った）：経験値を expRate（技の expRate と同じ物差し）だけ、直接つまみ食いする。
+    //   punchChance：ねこパンチでつまみ食いする確率。shareDist：シーフ系統へ分け前を渡す距離・渡すと吸う量 +shareMul
+    steal: { expRate: 0.02, punchChance: 0.25, punchChanceUp: 0.4, shareDist: 3, shareMul: 0.12, maxShare: 5, fleeSteps: 2, allBeatsPer: 1, allBeatsMax: 6 }
   },
   soleImp: {
     // 絶頂のあと、主人公から移った力の使い道（2026-11-23。battle/girls/aftermath.js）
@@ -258,7 +259,7 @@ export const STAGE2_GIRL_CFG = {
     //   お店のマス（光る床）に入るか、隣に来ると「寝ころんで？」。断らない・黙っていると、3 つのコース（1・2 は焦らし、3 で果てる）。
     //   コースごとにほぐれ +looseGain（最後は最大）。終わると「足に弱い」+weakPct%・ウェブ treePoints。断ると、閉店（ふつうに戻る）
     //   boredTurns：お店から boredDist マスより遠いまま、このターン数がたつと閉店
-    event: { chance: 0.6, seeDist: 8, shopDist: 14, zoneR: 1, rounds: 3, roundBeats: [10, 14, 20], roundGap: [0.24, 0.19, 0.14], chainDelay: 0.9,
+    event: { chance: 0.6, seeDist: 8, shopDist: 14, zoneR: 1, rounds: 3, roundBeats: [10, 14, 20], roundGap: [0.34, 0.29, 0.24], chainDelay: 0.9,   // 2026-11-27：間をあけた（前は 0.24・0.19・0.14）
       boost: { drainMul: 4, capMul: 6, beatMul: 120 }, density: { flat: 400, pct: 0.3 },
       // escalate：責めが進むほど吸う量が増える（回ごと round 倍 × 吸われるたび +beat（beatMax まで）。濃さは回ごと density 倍）
       escalate: { round: [1, 2, 3.5], beat: 0.04, beatMax: 2, density: [1, 1.6, 2.5] },
@@ -274,7 +275,7 @@ export const STAGE2_GIRL_CFG = {
     // イベント「ショータイム」（1 階に 1 回）：見つかると、その場に舞台と客席（zoneR マス四方の光る床）を出す。客席に入ると「お席へどうぞ」。
     //   断らない・黙っていると、席に着かされて（動けない）3 つの幕（1・2 は焦らし、フィナーレのゼロ距離で果てる）。
     //   終わると「胸に弱い」+weakPct%・ウェブ treePoints。断ると、ご退場（ふつうに戻る）。boredTurns：客席から遠いまま、このターン数で終演
-    event: { chance: 0.6, seeDist: 8, zoneR: 2, rounds: 3, roundBeats: [8, 12, 16], roundGap: [0.3, 0.24, 0.18], chainDelay: 1.0,
+    event: { chance: 0.6, seeDist: 8, zoneR: 2, rounds: 3, roundBeats: [8, 12, 16], roundGap: [0.5, 0.42, 0.34], chainDelay: 1.0,   // 2026-11-27：光線が見えるように、間をたっぷり（前は 0.3・0.24・0.18）
       boost: { drainMul: 4, capMul: 6, beatMul: 120 }, density: { flat: 400, pct: 0.3 },
       // escalate：責めが進むほど吸う量が増える（回ごと round 倍 × 吸われるたび +beat（beatMax まで）。濃さは回ごと density 倍）
       escalate: { round: [1, 2, 3.5], beat: 0.04, beatMax: 2, density: [1, 1.6, 2.5] },
@@ -292,7 +293,7 @@ export const STAGE2_GIRL_CFG = {
     // イベント「実習のお願い」（1 階に 1 回）：見つかると、隣まで来て「練習させてください」。断らない・黙っていると、
     //   もともと持っている技（practice のうち、いちばん練習していないもの）で 3 回練習（1・2 は焦らし、3 回目で果てる）。
     //   終わると、その技が永続で強くなる（吸う量 +masteryMul × 練習を終えた回数。上限 masteryMax 回）。自信 +confGain・ウェブ treePoints
-    event: { chance: 0.6, seeDist: 7, rounds: 3, roundBeats: [6, 10, 14], roundGap: [0.36, 0.28, 0.2], chainDelay: 0.9,
+    event: { chance: 0.6, seeDist: 7, rounds: 3, roundBeats: [6, 10, 14], roundGap: [0.42, 0.35, 0.28], chainDelay: 0.9,   // 2026-11-27：間をあけた（前は 0.36・0.28・0.2）
       boost: { drainMul: 4, capMul: 6, beatMul: 120 }, density: { flat: 400, pct: 0.3 },
       // escalate（見習いサキュバスは、いちばん急）：回ごと round 倍 × 吸われるたび +beat（beatMax まで）× 実習を終えた数ごと +lesson（lessonMax まで）
       escalate: { round: [1, 3, 8], beat: 0.1, beatMax: 3, density: [1, 2.5, 5], lesson: 0.3, lessonMax: 2 },
@@ -344,7 +345,7 @@ export const STAGE2_GIRL_CFG = {
     //     drainMul・capMul：ハメハメのあいだ（拍も、絶頂の吸い上げも）、経験値を吸う量と、1 回で吸える上限の倍率（大きなポップアップ）
     //     beatMul：ハメハメの拍 1 回の吸う量の、さらに倍率（絶頂の外の拍でも、絶頂の吸い上げに近い量）
     event: { drainMul: 4, capMul: 6, beatMul: 120, escalate: { round: [1, 2, 3.5], beat: 0.04, beatMax: 2 }, chance: 0.35, seeDist: 8, fleeSteps: 1, fastEvery: 2, weakPct: 2, treePoints: { charm: 3, cruel: 3, tease: 3 }, vanishSec: 1.4, boredTurns: 6, boredDist: 10,
-      rounds: 3, roundBeats: [8, 11, 15], roundGap: [0.34, 0.27, 0.2], chainDelay: 0.9 }
+      rounds: 3, roundBeats: [8, 11, 15], roundGap: [0.4, 0.34, 0.28], chainDelay: 0.9 }   // 2026-11-27：間をあけた（前は 0.34・0.27・0.2）
   },
   nigiIdol: {
     // 絶頂のあと、主人公から移った力の使い道（2026-11-23。battle/girls/aftermath.js）

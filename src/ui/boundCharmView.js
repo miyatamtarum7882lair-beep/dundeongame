@@ -77,7 +77,7 @@ export class BoundCharmView {
     }
     const n = this.expPopups.filter((p) => p.unit === unit).length;
     this.expPopups.push({
-      unit, text: amount > 0 ? `-${Math.max(1, Math.round(amount))} EXP` : `MP -${Math.round(mp)}`, sub: amount > 0 && mp > 0 ? `MP -${Math.round(mp)}` : '吸われた♡', style, age: 0, life: style.life,
+      unit, text: amount > 0 ? `-${Math.max(1, Math.round(amount))} EXP` : `我慢 -${Math.round(mp)}`, sub: amount > 0 && mp > 0 ? `我慢 -${Math.round(mp)}` : '吸われた♡', style, age: 0, life: style.life,
       font: `900 ${style.size}px ${fontFamily}`, subFont: `900 ${Math.round(style.size * 0.38)}px ${fontFamily}`,
       jitter: (n % 3 - 1) * 46 + (Math.random() - 0.5) * 40, jy: (Math.random() - 0.5) * 50, soft
     });

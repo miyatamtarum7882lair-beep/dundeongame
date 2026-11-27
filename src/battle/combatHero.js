@@ -2,13 +2,12 @@
 // Combat のメソッド群：主人公の行動（武器・攻撃・連撃・攻撃時のふれあい・撃破）。combat.js から Combat.prototype へ取り込む。
 import { ATTRS, ENEMIES_BY_ID } from '../data/enemies.js';
 import { STATUSES, ATTACK_FLOOR } from '../data/conditioning.js';
-import { returnLoot } from './girls/nekoMaid.js';
 import { recordMarkEvent } from './learning.js';
 import { baseTouchRate, pickTouchAttr } from './touchRate.js';
 import { expNeeded, expReward, expScale } from './damage.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 import { damageTakenMul } from './combatElite.js';
-import { comboRateFor, comboMaxFor, touchChanceAdd, killHealRate, heroWeapon, attackPower, weaponRange, staffMpCost, staffSplashMul, spearFar, relicEff, fistTouchRate } from './heroBonus.js';
+import { comboRateFor, comboMaxFor, touchChanceAdd, killHealRate, heroWeapon, attackPower, weaponRange, staffSplashMul, spearFar, relicEff, fistTouchRate } from './heroBonus.js';
 import { TOUCH_GEAR_LINES, attackTag } from './combatShared.js';
 import { canStep, chebyshev } from '../dungeon/gridMath.js';
 import { hasAbility } from './combatAdventurer.js';
@@ -220,7 +219,6 @@ export const heroMethods = {
 
   /** 攻撃できないなら、その理由（杖の MP など）。できるなら null */
   attackBlocked() {
-    if (this.heroWeaponId() === 'staff' && this.hs.mp < staffMpCost(this.save, this.B)) return '杖で撃つ MP が足りない';
     return null;
   },
 
@@ -262,7 +260,6 @@ export const heroMethods = {
         const mul = hit.d <= 1 ? Math.min(1, W.nearMul + relicEff(this.save).nearMulAdd) : hit.d >= W.farFrom ? W.farMul : 1;   // 寄られると弱い・離れているほど強い（短弓は弱くなりにくい）
         this.heroAttack(hit.u, { mul });
       } else {
-        this.hs.mp = Math.max(0, this.hs.mp - staffMpCost(this.save, B));   // 1 発ごとに MP
         const cx = hit.u.tx;
         const cy = hit.u.ty;
         this.heroAttack(hit.u);
@@ -328,7 +325,7 @@ export const heroMethods = {
     } else if (kind === 1) {
       const lose = Math.min(this.mpRoom(), this.afterglowCut(Math.round(B.battle.mpDrainBase * B.battle.touch.mpRate * lvMul(enemy.level, B))));
       hs.mp -= lose;
-      effect = `MP -${lose}`;
+      effect = `我慢 -${lose}`;
     } else {
       // 前は「その部位の耐性が下がる」だった。永続デバフは果てたときだけ付くので、ここは経験値を吸われる
       const res = this.drainHeroExp(B.battle.touch.expRate ?? 0.05);
@@ -384,7 +381,6 @@ export const heroMethods = {
     if (kd > 0) this.addDensity?.(kd);
     this.eco.killReward(enemy);
     this.floorOnKill(enemy);   // 組み合わせ技の試練：二人とも倒した
-    returnLoot(this, enemy);    // ねこみみメイドに盗まれた MP（シーフに渡した分も）を取り返す
 
     this.emit('learning', recordMarkEvent(this.p, enemy.speciesId, 'kill', B));
     const b = this.body(enemy);
@@ -397,7 +393,7 @@ export const heroMethods = {
     if (heal > 0) {
       hs.mp += heal;
       const hb0 = this.body(hero);
-      this.fx({ type: 'damage', delay: d + 0.2, x: hb0.x, y: this.head(hero).y - 20, text: `MP +${heal}`, style: 'heal' });
+      this.fx({ type: 'damage', delay: d + 0.2, x: hb0.x, y: this.head(hero).y - 20, text: `我慢 +${heal}`, style: 'heal' });
     }
     this.runSkillOnKill();   // 何体か倒すごとに、その冒険だけの技能を選べる
     this.gimmickOnKill?.(enemy);   // 強敵：分身・結界を片づける。双子は起こしあう

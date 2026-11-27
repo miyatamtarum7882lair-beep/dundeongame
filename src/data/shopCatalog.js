@@ -6,7 +6,7 @@ import { ENEMIES_BY_ID } from './enemies.js';
 //   2026-11-24：安らぎの香・誘惑の香水・身代わりのお守り・解呪の札・堕落の蜜を削除（4 つに絞った）
 export const ITEMS = {
   purifyingDrop: { icon: '◍', name: '浄めの雫', price: 50, desc: '一時的な状態異常（魅了・油断など）をすべて消す' },
-  manaVial: { icon: '⚗', name: '魔力の小瓶', price: 40, desc: 'MP を最大値の 40% 回復する' },
+  manaVial: { icon: '⚗', name: '気付けの小瓶', price: 40, desc: '我慢を最大値の 40% 回復する' },
   trapSight: { icon: '◈', name: '罠見の水晶', price: 70, desc: 'この階に隠れているトラップを、すべて見えるようにする（良い効果は水色、悪い効果はピンク）' },
   // 堕ち度を操作する（data/corruption.js の corruptionShift）
   purityWater: { icon: '✧', name: '清めの聖水', price: 140, desc: '堕ち度が 1 段下がる（0 より下にはならない）' }
@@ -37,11 +37,11 @@ export const BASE_UPGRADES = {
         : `ダンジョンに入るときのレベル Lv${at(lv)} → Lv${at(lv + 1)}（最大まで上げると Lv${at(max)}）`;
     }
   },
-  maxMp: { name: '魔力の器', desc: '最大 MP +50', max: 10, cost: (lv) => 20 + lv * 15 },
+  maxMp: { name: '我慢の器', desc: '我慢の最大値 +50', max: 10, cost: (lv) => 20 + lv * 15 },
   maxHp: { name: '体力の器', desc: '最大 HP +10（絶頂で倒れにくくなる）', max: 10, cost: (lv) => 20 + lv * 15 },
   resistAll: { name: '心の鎧', desc: 'すべてのチャームポイントへの耐性 +3', max: 8, cost: (lv) => 25 + lv * 20 },
   expBonus: { name: '経験の心得', desc: '敵を倒したときの経験値 +8%', max: 5, cost: (lv) => 30 + lv * 25 },
-  startVial: { name: '小瓶の持ち込み', desc: '冒険を始めるとき、魔力の小瓶を 1 つ持っていく', max: 3, cost: (lv) => 30 + lv * 30 },
+  startVial: { name: '小瓶の持ち込み', desc: '冒険を始めるとき、気付けの小瓶を 1 つ持っていく', max: 3, cost: (lv) => 30 + lv * 30 },
   startDrop: { name: '雫の持ち込み', desc: '冒険を始めるとき、浄めの雫を 1 つ持っていく', max: 2, cost: (lv) => 40 + lv * 40 },
   merchantDiscount: { name: '常連さん', desc: '行商ちゃんの値段 -5%', max: 6, cost: (lv) => 30 + lv * 25 },
   entryPick: { name: '夢の選び手', desc: 'ダンジョンに入るときのスキルを、候補から選べる（1 段で 2 つから、2 段で 3 つから）', max: 2, cost: (lv) => 60 + lv * 60 },
@@ -59,7 +59,7 @@ export const BASE_UPGRADES = {
   unlockFist: { name: '拳の開放', group: 'weapon', noDrain: true, desc: '拳を持っていけるようになる（正面の 1 マス。一撃が重い。触れてしまっても連撃は止まらない）', max: 1, cost: () => 80 },
   unlockSpear: { name: '槍の開放', group: 'weapon', noDrain: true, desc: '槍を持っていけるようになる（前 3 マス ＋ 2 マス先。間合いを保つ）', max: 1, cost: () => 120 },
   unlockBow: { name: '弓の開放', group: 'weapon', noDrain: true, desc: '弓を持っていけるようになる（直線の遠くまで。寄られると弱い）', max: 1, cost: () => 150 },
-  unlockStaff: { name: '杖の開放', group: 'weapon', noDrain: true, desc: '杖を持っていけるようになる（直線の先で弾ける。1 発ごとに MP）', max: 1, cost: () => 180 },
+  unlockStaff: { name: '杖の開放', group: 'weapon', noDrain: true, desc: '杖を持っていけるようになる（直線の先で弾ける）', max: 1, cost: () => 180 },
   ...Object.fromEntries([['sword', '剣', null], ['fist', '拳', 'unlockFist'], ['spear', '槍', 'unlockSpear'], ['bow', '弓', 'unlockBow'], ['staff', '杖', 'unlockStaff']].map(([id, name, unlock]) => [`mastery_${id}`, {
     name: `${name}の熟練`, group: 'weapon', max: 2, cost: (lv) => 60 + lv * 60,
     when: unlock ? (p) => (p.baseUpgrades?.[unlock] ?? 0) > 0 : null,

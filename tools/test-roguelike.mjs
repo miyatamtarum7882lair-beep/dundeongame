@@ -171,18 +171,18 @@ const passTurns = (t, n) => {
   assert.equal(u.c.attackTiles(1, 0).length, 0, '射程の外');
 }
 
-// ---- 杖：1 発ごとに MP。まわりにも弾ける。触れてしまわない ----
+// ---- 杖：まわりにも弾ける。触れてしまわない（2026-11-27：撃っても、我慢＝MP は減らない） ----
 {
   const t = arena('staff');
   const a = spawn(t, 'kissDevil', 3, 0, 1000);
   const b = spawn(t, 'thiefChan', 3, 1, 1000);
   const mp0 = t.c.hs.mp;
   withRandom(0.999, () => t.c.heroAttackDir(1, 0));
-  assert.ok(t.c.hs.mp < mp0, 'MP を使う');
+  assert.equal(t.c.hs.mp, mp0, '我慢は使わない');
   assert.ok(a.hp < 1000 && b.hp < 1000, 'まわりにも弾ける');
   assert.ok(1000 - b.hp < 1000 - a.hp, 'まわりは弱め');
   t.c.hs.mp = 0;
-  assert.ok(t.c.attackBlocked(), 'MP が無いと撃てない');
+  assert.equal(t.c.attackBlocked(), null, '我慢が尽きかけていても、撃てる');
   // 触れたがりの手袋のような物を着けていても、杖は触れない
   const u = arena('staff');
   const c = spawn(u, 'kissDevil', 2, 0, 1000);

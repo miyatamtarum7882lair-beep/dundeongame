@@ -176,11 +176,10 @@ export const eliteMethods = {
       const lose = Math.min(this.mpRoom(), this.afterglowCut(Math.max(1, Math.round(this.hs.maxMp * A.mpRate))));
       if (lose > 0) {
         this.hs.mp -= lose;
-        this.gainDrainExperience(e, lose, { shown: 0 });
         const hb = this.body(hero);
         const th = this.theme(e);
         this.fx({ type: 'flow', from: { x: hb.x, y: this.head(hero).y + 6 }, to: this.head(e), shapes: ['heart', 'dot'], colors: [th.main, '#ffd36b'], count: 6, size: [3, 6], life: 0.7, glow: true });
-        this.fx({ type: 'damage', delay: 0.1, x: hb.x + 20, y: this.head(hero).y - 14, text: `MP -${lose}`, style: 'mp' });
+        this.fx({ type: 'damage', delay: 0.1, x: hb.x + 20, y: this.head(hero).y - 14, text: `我慢 -${lose}`, style: 'mp' });
       }
       const cid = conditionOfRace(e.speciesId);
       if (cid) this.handleEvents(this.conditions.gain(cid, A.cond, { floorKey: this.floorKey() }), e, null);
@@ -313,9 +312,8 @@ export const eliteMethods = {
         this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 34, text: 'ちゅっ♡', color: th.main, size: 20, life: 1.0 });
         if (lose > 0) {
           this.hs.mp -= lose;
-          this.gainDrainExperience(e, lose, { shown: 0 });
           const hb = this.body(hero);
-          this.fx({ type: 'damage', delay: 0.6, x: hb.x, y: this.head(hero).y - 14, text: `MP -${lose}`, style: 'mp' });
+          this.fx({ type: 'damage', delay: 0.6, x: hb.x, y: this.head(hero).y - 14, text: `我慢 -${lose}`, style: 'mp' });
         }
         this.emit('se', { id: 'kissAir', tx: e.tx, ty: e.ty, gain: 0.6 });
       }
@@ -369,10 +367,9 @@ export const eliteMethods = {
     const back = Math.min(this.mpRoom(), this.afterglowCut(Math.max(1, Math.round(this.hs.maxMp * T.mpRate))));
     if (back > 0) {
       this.hs.mp -= back;
-      this.gainDrainExperience(e, back, { shown: 0 });
       const hb = this.body(hero);
       this.fx({ type: 'flow', delay: delay + 0.15, from: { x: hb.x, y: this.head(hero).y + 6 }, to: this.head(e), shapes: ['heart', 'dot'], colors: [this.theme(e).main, '#ffd36b'], count: 6, size: [3, 6], life: 0.5, glow: true });
-      this.fx({ type: 'damage', delay: delay + 0.25, x: hb.x - 20, y: this.head(hero).y - 30, text: `MP -${back}`, style: 'mp' });
+      this.fx({ type: 'damage', delay: delay + 0.25, x: hb.x - 20, y: this.head(hero).y - 30, text: `我慢 -${back}`, style: 'mp' });
     }
     const cid = conditionOfRace(e.speciesId);
     if (cid) this.handleEvents(this.conditions.gain(cid, T.cond, { floorKey: this.floorKey() }), e, null);
@@ -405,7 +402,7 @@ export const eliteMethods = {
     const lose = Math.min(this.mpRoom(), this.afterglowCut(Math.max(1, Math.round(this.hs.maxMp * S.mpRate))));
     if (lose > 0) {
       this.hs.mp -= lose;
-      this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: this.head(hero).y - 14, text: `MP -${lose}`, style: 'mp' });
+      this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: this.head(hero).y - 14, text: `我慢 -${lose}`, style: 'mp' });
     }
     this.fx({ type: 'cloud', from: { x: hb.x, y: hb.y + 20 }, to: { x: hb.x, y: hb.y - 30 }, colors: [tile.color ?? '#ff7ac0', '#ffd6ec'], count: 10, r: [12, 36], life: 1.1, spread: 26, lift: 20 });
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 50, text: `（${tile.name}の香りが……まだ残ってる）`, color: tile.color ?? '#ff7ac0', size: 17, life: 1.6 });
@@ -446,7 +443,7 @@ export const eliteMethods = {
     const th = this.theme(e);
     this.fx({ type: 'cloud', delay, from: b, to: hb, colors: [th.main, '#ffd36b', '#ffd6ec'], count: 16, r: [20, 70], life: 1.4, spread: 70, lift: 16 });
     this.fx({ type: 'callout', delay, x: b.x, y: this.head(e).y - 30, text: 'おみやげ、あげる……♡', color: th.main, size: 20, life: 1.4 });
-    if (lose > 0) this.fx({ type: 'damage', delay: delay + 0.4, x: hb.x, y: this.head(hero).y - 20, text: `MP -${lose}`, style: 'mp' });
+    if (lose > 0) this.fx({ type: 'damage', delay: delay + 0.4, x: hb.x, y: this.head(hero).y - 20, text: `我慢 -${lose}`, style: 'mp' });
     if (gain > 0) this.densityPopup(gain, 2);
     this.emit('log', 'eliteLastWish', { name: e.name, mp: lose, density: Math.round(gain) });
   },

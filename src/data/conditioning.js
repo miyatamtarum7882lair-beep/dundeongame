@@ -29,7 +29,7 @@ export const STATUSES = {
   dreamFog: { name: '夢の霧', color: '#ffb3e0', mult: { evade: 0.85 } },
   limp: { name: '骨抜き', color: '#ff5c9d', mult: { escapeNeed: 1.3, struggle: 0.8 } },
   weakExposed: { name: '吸われやすい', color: '#ff3fa0', mult: { drainTaken: 1.25, expTaken: 1.4 } },
-  manaLeak: { name: '魔力漏れ', color: '#c9a6ff', mpLeak: 0.03 },
+  manaLeak: { name: '我慢のゆるみ', color: '#c9a6ff', mpLeak: 0.03 },
   handLed: { name: '脱力', color: '#ffb36b', mult: { attack: 0.7 }, touchChance: 0.3 },
   condensed: { name: '暴発寸前', color: '#ff2d86' }
 };
@@ -60,7 +60,7 @@ export const PERMANENT_STAGE_NAMES = ['', 'I', 'II', 'III', 'IV', 'V'];
 export const STAGE5_NAMES = {};
 
 // 永続段階 V の効果（虜の刻印）。数値は balance.js の conditioning.stage5
-export const STAGE5_EFFECT = 'その子が見えている間、毎ターン MP がその子へ流れ込む・その子の見せつけが来やすい';
+export const STAGE5_EFFECT = 'その子が見えている間、毎ターン我慢が削れていく・その子の見せつけが来やすい';
 
 /** 永続段階の表示：I〜IV は「名前 段階」、V は特別な名前 */
 export function condStageLabel(id, stage) {

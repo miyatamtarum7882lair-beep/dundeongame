@@ -32,7 +32,7 @@ export const choiceMethods = {
     if (def.category === 'bind') parts.push('抱きついて拘束してくる技');
     else parts.push(n.range > 1 ? `離れた所から届く技（射程 ${n.range}）` : 'すぐそばで使う技');
     const drains = [];
-    if (n.mpRate) drains.push(`MP 約${Math.round(n.mpRate * B.battle.mpDrainBase * lv)}`);
+    if (n.mpRate) drains.push(`我慢約${Math.round(n.mpRate * B.battle.mpDrainBase * lv)}`);
     if (n.expRate) drains.push(`経験値 約${Math.round(n.expRate * B.battle.expDrainBase * lv * this.stackedFallMul()).toLocaleString()}`);
     if (drains.length) parts.push(`当たると ${drains.join('・')} を吸われる`);
     const cond = def.cond?.id && CONDITIONS[def.cond.id] ? CONDITIONS[def.cond.id].name : null;
@@ -44,7 +44,7 @@ export const choiceMethods = {
       interrupt: '集中して止める（うまくいけばカウントが止まる）'
     }[def.resist] ?? (def.category === 'bind' ? '横へ逃げる（逃げ場がないと捕まる）' : '抵抗する');
     const acc = [];
-    if (def.category === 'bind') acc.push('そのまま抱かれて拘束される（抜け出しにくく、はじめから深く吸われる。抜けても MP が戻らない）');
+    if (def.category === 'bind') acc.push('そのまま抱かれて拘束される（抜け出しにくく、はじめから深く吸われる。抜けても我慢が戻らない）');
     else if (dist > 1 && !def.pull && !def.chargeBind) acc.push('敵の方へふらふらと寄っていき、そのまま抱きつかれてしまう');
     else if (def.pull || def.chargeBind) acc.push('ぐっと引き寄せられてしまう');
     acc.push(`吸われる量 ×${T.acceptDrainMul}`);
@@ -491,9 +491,9 @@ export const choiceMethods = {
     const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(B.battle.mpDrainBase * (n.mpRate ?? 0.05) * 2 * k)));
     hs.mp -= mp;
     const res = this.drainHeroExp((n.expRate || (n.mpRate ?? 0.05) * 0.5) * 2 * k);
-    this.gainDrainExperience(e, mp * B.bound.expShareRate + res.units);
+    this.gainDrainExperience(e, res.units);
     const hb = this.body(this.exp.hero);
-    if (mp > 0) this.fx({ type: 'damage', delay: 0.3, x: hb.x, y: this.head(this.exp.hero).y - 30, text: `MP -${mp}`, style: 'mp', big: true });
+    if (mp > 0) this.fx({ type: 'damage', delay: 0.3, x: hb.x, y: this.head(this.exp.hero).y - 30, text: `我慢 -${mp}`, style: 'mp', big: true });
     if (res.lost > 0) this.fx({ type: 'damage', delay: 0.45, x: hb.x, y: this.head(this.exp.hero).y - 60, text: `EXP -${res.lost}`, style: 'exp', big: false });
     if (def.cond?.id && CONDITIONS[def.cond.id]) this.handleEvents(this.conditions.gain(def.cond.id, (def.cond.gain ?? 1) * D.condMul, { floorKey: this.floorKey() }), e, skillId);
     this.later(1.3, () => this.temptCapture(e, { line: 'ほら……もう、つかまえた♡', text: '魅了されて動けないまま、抱きすくめられた……' }));

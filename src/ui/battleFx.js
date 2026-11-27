@@ -595,7 +595,7 @@ export class BattleFx {
         this.push({
           kind: 'damage', x: e.x, y: e.y, dx: rand(-8, 8), text: e.text,
           color: STYLE_COLORS[e.style] ?? e.color ?? '#ffffff',
-          font: `bold ${e.big ? 30 : 24}px ${this.fontFamily}`, age: 0, life: 0.95
+          font: `bold ${e.big ? 30 : 24}px ${this.fontFamily}`, age: 0, life: e.slow ? 1.7 : 0.95   // slow：ゆっくり押し当てる子の、じわっと残る数字
         });
         break;
       case 'slash': {

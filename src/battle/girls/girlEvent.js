@@ -236,7 +236,7 @@ export function evDensity(e, skillId, E) {
 export function evStrikePlan(e, skillId, plan, E) {
   if (!evRunning(e) || e.gev.skill !== skillId) return null;
   const i = Math.max(0, Math.min(E.rounds - 1, (e.gev.round ?? 1) - 1));
-  return { ...plan, beats: E.roundBeats[i], gapSec: E.roundGap[i], pattern: 'steady', size: Math.round((plan.size ?? 440) * (1.05 + 0.15 * i)) };
+  return { ...plan, beats: E.roundBeats[i], gapSec: E.roundGap[i], pattern: 'steady', event: true, size: Math.round((plan.size ?? 440) * (1.05 + 0.15 * i)) };
 }
 
 /**

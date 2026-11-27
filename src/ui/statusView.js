@@ -87,7 +87,7 @@ export function openStatusView(o) {
     const two = el('div', '', { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' });
     two.append(
       stat('最大HP', String(s.maxHp), { sub: `いま ${s.hp}`, bar: { rate: s.hp / Math.max(1, s.maxHp), color: 'linear-gradient(90deg, #ff4f7a, #ff9fb8)' } }),
-      stat('最大MP', String(s.maxMp), { sub: `いま ${s.mp}`, bar: { rate: s.mp / Math.max(1, s.maxMp), color: 'linear-gradient(90deg, #4f8bff, #9fd0ff)' } })
+      stat('我慢の最大値', String(s.maxMp), { sub: `いま ${s.mp}`, bar: { rate: s.mp / Math.max(1, s.maxMp), color: 'linear-gradient(90deg, #4f8bff, #9fd0ff)' } })
     );
     side.append(two);
     side.append(stat('次の技能まで', `あと ${s.nextSkill} 体`, { color: '#9fe3ff', bar: { rate: 1 - s.nextSkill / s.interval, color: 'linear-gradient(90deg, #6fd0ff, #c8f7ff)' } }));

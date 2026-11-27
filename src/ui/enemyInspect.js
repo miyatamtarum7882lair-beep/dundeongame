@@ -50,9 +50,9 @@ function skillLines(skillId, raceId, p, B, lvK = 1) {
   if (def.resist) parts.push(RESIST_NAMES[def.resist] ?? def.resist);
   if (parts.length) out.push(parts.join('・'));
   const drains = [];
-  if (n.mpRate) drains.push(`MP 約${Math.round(n.mpRate * B.battle.mpDrainBase * lvK)}`);
+  if (n.mpRate) drains.push(`我慢約${Math.round(n.mpRate * B.battle.mpDrainBase * lvK)}`);
   if (n.expRate) drains.push(`経験値 約${Math.round(n.expRate * B.battle.expDrainBase * lvK * expK).toLocaleString()}`);
-  if (n.hpRate) drains.push('打撃（MPに変わる）');
+  if (n.hpRate) drains.push('打撃（我慢に変わる）');
   if (drains.length) out.push(`吸う量：${drains.join('・')}（1回の目安）`);
   if (def.category === 'bind') {
     const P = bindPatternFor(skillId, def.attr);

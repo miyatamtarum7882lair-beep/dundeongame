@@ -133,7 +133,7 @@ export const GIRL_METERS = {
   // ---- ステージ 2（docs/stage2/design.md）----
   'nekoMaid.snack': {
     glyph: '猫', label: 'つまみ食い', color: '#ffcc33', max: 100, detail: (n) => `${Math.floor(n)}/100`,
-    desc: ['ねこみみメイドに盗まれるたびに上がる', '80：「ぜんぶもらうにゃ」が来る（盗まれた数だけ長い）', '盗まれた MP は、彼女（盗品を渡されたシーフ）を倒すと返ってくる']
+    desc: ['ねこみみメイドに経験値をつまみ食いされるたびに上がる', '80：「ぜんぶもらうにゃ」が来る（つまみ食いされた数だけ長い）', 'つまみ食いされた経験値は、戻ってこない']
   },
   'soleImp.loose': {
     glyph: '足', label: 'ほぐれ', color: '#9966ff', max: 100, detail: (n) => `${Math.floor(n)}/100`,
@@ -149,7 +149,7 @@ export const GIRL_METERS = {
   },
   'nigiIdol.watch': {
     glyph: '観', label: '観察', color: '#33ccff', max: 100, detail: (n) => `${Math.floor(n)}/100`,
-    desc: ['にぎにぎアイドルが、主人公の余裕のない顔（MP が減っているほど）を見ると上がる', '高いほど、吸われる量が増える。80：「ファンサの握手会」が来る', '手をつながれると、離れてもついてくる。彼女を叩くと下がる']
+    desc: ['にぎにぎアイドルが、主人公の余裕のない顔（我慢が減っているほど）を見ると上がる', '高いほど、吸われる量が増える。80：「ファンサの握手会」が来る', '手をつながれると、離れてもついてくる。彼女を叩くと下がる']
   },
   'thighBunny.mark': {
     glyph: '刻', label: '刻み', color: '#cc6688', max: 5, detail: (n) => `${Math.floor(n)}/5`,

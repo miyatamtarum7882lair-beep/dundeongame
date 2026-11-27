@@ -564,15 +564,25 @@ combat.on('fx', (e) => {
     });
     return;
   }
+  // 技で付いたデバフ（hold）：その子のチャームポイントの絵が出ていれば、絵の上に。読めるように、絵を少し長く残す（2026-11-27）
+  if (e.type === 'callout' && e.drain != null) {
+    const u = exploration.units.find((x) => x.id === e.drain);
+    if (u && e.hold) charmStrike.holdFor(u.speciesId, (e.delay ?? 0) + 1.3);
+    later(e.delay ?? 0, () => {
+      const p = charmAnchorWorld(e.drain, false, false);
+      battleFx.handle(p ? { ...e, delay: 0, x: p.x, y: p.y - 70 } : { ...e, delay: 0 });
+    });
+    return;
+  }
   battleFx.handle(e);
 });
 /** その子のチャームポイントの絵（直接責められる・一瞬のアップ）の、マップの座標。lower：2 つ目の数字（少し下に） */
-function charmAnchorWorld(unitOrId, lower = false) {
+function charmAnchorWorld(unitOrId, lower = false, jitter = true) {
   const u = typeof unitOrId === 'object' ? unitOrId : exploration.units.find((x) => x.id === unitOrId);
   if (!u) return null;
   const a = charmStrike.anchorFor(u.speciesId) ?? flashbackFx.anchorFor(u.speciesId);
   if (!a) return null;
-  return { x: a.x + exploration.camera.x + (Math.random() - 0.5) * 70, y: a.y + exploration.camera.y + (lower ? 34 : 0) };
+  return { x: a.x + exploration.camera.x + (jitter ? (Math.random() - 0.5) * 70 : 0), y: a.y + exploration.camera.y + (lower ? 34 : 0) };
 }
 combat.on('enemyChoiceStart', (info) => {
   audio.playSE('choiceAppear');
@@ -1003,7 +1013,7 @@ exploration.on('ambush', ({ enemies, mpGain }) => {
   const hb = combat.body(exploration.hero);
   battleFx.handle({ type: 'wash', color: '#ff4fa3', alpha: 0.3, mode: 'full', life: 1.4, inSec: 0.3 });
   battleFx.handle({ type: 'cloud', from: hb, to: hb, colors: ['#ff9fd0', '#ffd6ec', '#ff4fa3'], count: 18, r: [20, 70], life: 1.6, spread: 80, lift: 20 });
-  battleFx.handle({ type: 'damage', x: hb.x, y: combat.head(exploration.hero).y, text: `MP +${mpGain}`, style: 'heal' });
+  battleFx.handle({ type: 'damage', x: hb.x, y: combat.head(exploration.hero).y, text: `我慢 +${mpGain}`, style: 'heal' });
   enemies.forEach((e, i) => {
     const d = 0.3 + i * 0.18;
     const b = combat.body(e);
@@ -1078,7 +1088,7 @@ exploration.on('detour', ({ options, floor, terrains }) => {
       clock.resume('detour');
       exploration.resolveDetour(id, terrain);
       const d = DETOURS_BY_ID[id];
-      if (d) floatLog.push({ text: `寄り道：${d.name}${id === 'spring' ? '（HP・MP が回復した）' : ''}`, importance: 'major', color: d.color, mark: d.icon });
+      if (d) floatLog.push({ text: `寄り道：${d.name}${id === 'spring' ? '（HP・我慢が回復した）' : ''}`, importance: 'major', color: d.color, mark: d.icon });
       audio.playSE(id === 'temptation' ? 'debuffDeepen' : 'buffGain');
       scheduleSave(save);
     }
@@ -2059,7 +2069,7 @@ function debugLines() {
   return [
     `時間 ${clock.time.toFixed(1)}s  ポーズ ${clock.paused ? [...clock.reasons].join(',') : 'なし'}`,
     `モード ${timeMode.mode}${decisionText}${boundText}`,
-    `イベント ${eventState.state}（所有者 ${eventState.ownerId ?? '-'}）  MP下限 ${eventState.mpFloor()}  終了待ち絶頂 ${eventState.pendingClimax}`,
+    `イベント ${eventState.state}（所有者 ${eventState.ownerId ?? '-'}）  我慢下限 ${eventState.mpFloor()}  終了待ち絶頂 ${eventState.pendingClimax}`,
     `音 ${audio.state}  同時発音 ${audio.voices.length}  SEファイル ${audio.buffers.size}件`,
     `ログ 表示 ${floatLog.lines.length}  待ち ${floatLog.queue.length}`,
     `仮の子（口） カモ度 ${kittenScore}（${MARK_TIER_NAMES[markTier(kittenScore, B)]}）`,

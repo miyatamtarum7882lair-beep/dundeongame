@@ -266,8 +266,8 @@ export class Economy {
     } else if (id === 'manaVial') {
       const n = Math.min(hs.maxMp - hs.mp, Math.round(hs.maxMp * E.manaVialRate));
       hs.mp += n;
-      c.fx({ type: 'damage', x: hb.x, y: hy - 20, text: `MP +${n}`, style: 'heal' });
-      message = `MP が ${n} 回復した`;
+      c.fx({ type: 'damage', x: hb.x, y: hy - 20, text: `我慢 +${n}`, style: 'heal' });
+      message = `我慢が ${n} 回復した`;
     } else if (id === 'purityWater') {
       const d = shiftCorruption(this.p, -this.B.fallItems.purityPts);
       c.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 90, color: '#9fe3ff', width: 6, alpha: 0.9, life: 0.9 });
@@ -302,7 +302,7 @@ export class Economy {
     const cur = this.p.equipment.armor;
     this.p.equipment.armor = item;
     const d = this.syncArmorMp();
-    return { ok: true, message: `${item.name}を着た${d > 0 ? `（最大MP +${d}）` : ''}${cur ? `（${cur.name}は置いていった）` : ''}` };
+    return { ok: true, message: `${item.name}を着た${d > 0 ? `（我慢の最大値 +${d}）` : ''}${cur ? `（${cur.name}は置いていった）` : ''}` };
   }
 
   // ---- 行商ちゃんの品ぞろえ：階ごとに 5 枠（道具 2・回復・永続デバフの解除・スキル）----
@@ -374,7 +374,7 @@ export class Economy {
   /** 品ぞろえの名前と説明 */
   stockInfo(slot) {
     if (slot.kind === 'item') return { name: ITEMS[slot.id].name, desc: ITEMS[slot.id].desc, icon: ITEMS[slot.id].icon ?? '◇' };
-    if (slot.kind === 'heal') return { name: '甘い介抱', desc: 'HP・MP を全回復して、経験値の濃さを 0 に。一時的な状態異常も消える', icon: '✚' };
+    if (slot.kind === 'heal') return { name: '甘い介抱', desc: 'HP・我慢を全回復して、経験値の濃さを 0 に。一時的な状態異常も消える', icon: '✚' };
     if (slot.kind === 'cure') return { name: `癖ほどき「${slot.name}」`, desc: `永続デバフ「${slot.name}」を 1 段浅くする`, icon: '❀' };
     const s = RUN_SKILLS_BY_ID[slot.id];
     const n = this.run.runSkills?.[s.id] ?? 0;

@@ -540,14 +540,14 @@ export const climaxMethods = {
    *   opts：beats・gapSec・size・delay・side・firstBeat（1 拍目までの秒数）・sound（拍ごとの音。必殺技は台本の音が鳴らすので false）
    */
   //   times：1 拍目からの拍の時刻（間隔がそろっていないリズム）・bloom：溜めて「むわっ」の拍・charge：溜めの秒数
-  charmStrike(unit, attr, { beats = 1, gapSec = this.B.charmStrike.gapSec, size = this.B.charmStrike.skillSize, delay = 0, side = 'center', firstBeat = 0.18, sound = true, times = null, bloom = [], charge = 0, power = 1 } = {}) {
+  charmStrike(unit, attr, { beats = 1, gapSec = this.B.charmStrike.gapSec, size = this.B.charmStrike.skillSize, delay = 0, side = 'center', firstBeat = 0.18, sound = true, times = null, bloom = [], charge = 0, power = 1, press = 0, slam = 0 } = {}) {
     if (!unit) return false;
     const a = attr && attr !== 'all' ? attr : this.attrOf(unit.speciesId);
     const S = this.B.charmStrike;
     const fire = () => {
       if (!this.exp.units.includes(unit)) return;
       const rel = times ?? Array.from({ length: beats }, (_, i) => i * gapSec);
-      this.emit('charmStrike', { speciesId: unit.speciesId, attr: a, beats: rel.length, gapSec, size, side, color: this.theme(unit).main, firstBeat, times: rel, bloom, charge, power });
+      this.emit('charmStrike', { speciesId: unit.speciesId, attr: a, beats: rel.length, gapSec, size, side, color: this.theme(unit).main, firstBeat, times: rel, bloom, charge, power, press, slam });
       const se = sound ? S.se[a] : null;
       const P = Math.max(0, Math.min(4, power));
       const shakeMul = 0.8 + 0.2 * P;   // 強い技ほど、揺れが大きい
@@ -863,7 +863,7 @@ export const climaxMethods = {
     // 効果
     const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(B.battle.mpDrainBase * SO.mpRate * cm * (counter ? B.counter.mpMul : 1) * lvMul(e.level, B))));
     hs.mp -= mp;
-    if (mp > 0) this.fx({ type: 'damage', delay: 0.5, x: hb.x, y: hy - 30, text: `MP -${mp}`, style: 'mp', big: crit });
+    if (mp > 0) this.fx({ type: 'damage', delay: 0.5, x: hb.x, y: hy - 30, text: `我慢 -${mp}`, style: 'mp', big: crit });
     if (crit) this.criticalFx(e, 'sexyPose');
     const condId = conditionOfRace(e.speciesId);
     if (condId) this.handleEvents(this.conditions.gain(condId, SO.condGain * cm, { floorKey: this.floorKey() }), e, null);
@@ -905,7 +905,7 @@ export const climaxMethods = {
     const th = this.theme(e);
     const hb = this.body(hero);
     this.fx({ type: 'wash', color: th.main, alpha: 0.35, mode: 'full', life: 1.0, inSec: 0.1 });
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 90, text: 'MP が尽きて……もう、逃げられない♡', color: th.main, size: 26, life: 1.6, rise: 12 });
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 90, text: '我慢が尽きて……もう、逃げられない♡', color: th.main, size: 26, life: 1.6, rise: 12 });
     this.emit('se', { id: 'bind', tx: e.tx, ty: e.ty });
     this.emit('log', 'mpZeroCaptured', { name: e.name });
     this.speak(e, 'あ、からっぽになっちゃった？ ……じゃあ、このまま最後まで、ね♡');

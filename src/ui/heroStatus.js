@@ -123,7 +123,7 @@ export function statusTable(now, before = null) {
   row('レリック', accLabel(now), { prev: before ? accLabel(before) : null });
   row('与えるダメージ', dmg(now), { prev: before ? dmg(before) : null, num: before ? { now: now.dmgMax, before: before.dmgMax } : null, color: '#ffe066' });
   row('最大HP', String(now.maxHp), { prev: before ? String(before.maxHp) : null, num: before ? { now: now.maxHp, before: before.maxHp } : null });
-  row('最大MP', String(now.maxMp), { prev: before ? String(before.maxMp) : null, num: before ? { now: now.maxMp, before: before.maxMp } : null });
+  row('我慢の最大値', String(now.maxMp), { prev: before ? String(before.maxMp) : null, num: before ? { now: now.maxMp, before: before.maxMp } : null });
   grid.append(el('div', '耐性', { color: '#cbbbd0' }), resistChips(now.resist, before?.resist ?? null));
   return grid;
 }

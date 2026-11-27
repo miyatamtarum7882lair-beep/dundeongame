@@ -292,7 +292,7 @@ function drawLoanMark(g, o, u, B, scale) {
   g.translate(o.x, cy);
   g.scale(scale, scale);
   g.font = `bold 12px ${B.ui.fontFamily}`;
-  const text = `¥ 貸し MP ${u.loan.amount}　あと${u.loan.left ?? '?'}ターン`;
+  const text = `¥ 貸し我慢 ${u.loan.amount}　あと${u.loan.left ?? '?'}ターン`;
   const w = g.measureText(text).width + 18;
   g.fillStyle = 'rgba(40, 20, 0, 0.85)';
   g.strokeStyle = (u.loan.left ?? 1) <= 1 ? '#ffb020' : '#ffd36b';

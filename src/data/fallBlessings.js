@@ -14,7 +14,7 @@ export function fallLevel(persistent) {
 
 // 段階ごとの恩恵（その段階以上で、ずっと効く）
 export const FALL_BLESSINGS = [
-  { level: 1, id: 'sweetBreath', name: '甘い呼吸', desc: '誘い（選択肢）を自分から受け入れるたびに、MP が最大値の 5% 戻る' },
+  { level: 1, id: 'sweetBreath', name: '甘い呼吸', desc: '誘い（選択肢）を自分から受け入れるたびに、我慢が最大値の 5% 戻る' },
   { level: 2, id: 'meltSkin', name: 'とろけ肌', desc: '絶頂で減る HP が 15% 少なくなる（倒れにくくなる）' },
   { level: 3, id: 'drownJoy', name: '溺れる悦び', desc: '経験値を吸われるたびに、少しだけ所持金になって戻る（1 回 3 G・1 階 40 G まで）' },
   { level: 4, id: 'sweetCoins', name: '甘い小銭', desc: '床に落ちているお金を拾うとき、30% 多くもらえる' },

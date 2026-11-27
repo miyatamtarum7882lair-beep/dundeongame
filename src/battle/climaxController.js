@@ -83,6 +83,11 @@ export class ClimaxController {
     this.frozen = false;   // 最後のドレインの溜め・絞りの間は、絶頂の時間を止めて待つ
   }
 
+  /** 溜めの最中か（絶頂の瞬間の溜め・最後のドレインの溜めと絞り）。このあいだは、拘束役も吸わない */
+  holding() {
+    return this.phase === 'charge' || (this.phase === 'climax' && this.frozen);
+  }
+
   /** 絶頂の時間を止める／動かす（最後のドレインの溜めと絞り。combatDensity） */
   freeze(on) {
     this.frozen = Boolean(on) && this.isClimax();

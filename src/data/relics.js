@@ -15,9 +15,9 @@
 export const RELICS = {
   // ---- 祝福 ----
   luckyBell: { name: '幸運の鈴', icon: '♪', desc: '倒したときの経験値 +15%', eff: { expMul: 1.15 } },
-  warmRing: { name: 'ぬくもりの指輪', icon: '◌', desc: '吸われる MP -10%', eff: { drainMul: 0.9 } },
+  warmRing: { name: 'ぬくもりの指輪', icon: '◌', desc: '削られる我慢 -10%', eff: { drainMul: 0.9 } },
   sharpCharm: { name: '鋭い護符', icon: '◇', desc: '攻撃力 +10%', eff: { attackMul: 1.1 } },
-  healEarring: { name: '癒しの耳飾り', icon: '✚', desc: '敵を倒すたびに、最大MPの 5% が戻る', eff: { killHeal: 0.05 } },
+  healEarring: { name: '癒しの耳飾り', icon: '✚', desc: '敵を倒すたびに、我慢の最大値の 5% が戻る', eff: { killHeal: 0.05 } },
   guardBrooch: { name: '守りのブローチ', icon: '⛉', desc: 'すべての部位の耐性 +6', eff: { resistAll: 6 } },
   luckyCat: { name: '招き猫の根付', icon: '¥', desc: '拾うお金 +35%', eff: { goldMul: 1.35 } },
   hawkMonocle: { name: '鷹の目の片眼鏡', icon: '◉', desc: '弓・杖の射程 +1', eff: { rangeAdd: 1 } },
@@ -29,17 +29,17 @@ export const RELICS = {
   cravingBlade: { cursed: true, name: '渇望の刃', icon: '⚔', desc: '攻撃力 ×1.5', cost: '敵を倒すたびに、経験値の濃さ +15', eff: { attackMul: 1.5, killDensity: 15 } },
   clingyHands: { cursed: true, name: '甘える手', icon: '✋', desc: '連撃率 +30%', cost: '攻撃するたび 15% で、敵のチャームポイントに触れてしまう（ダメージ無し。どの武器でも）', eff: { comboAdd: 0.3, touchAny: 0.15 } },
   lovePotion: { cursed: true, name: '惚れ薬の指輪', icon: '♥', desc: '倒したときの経験値 ×1.5', cost: '敵が湧く間隔 ×0.6', eff: { expMul: 1.5, spawnMul: 0.6 } },
-  dullArmor: { cursed: true, name: '鈍い鎧', icon: '⛨', desc: '吸われる MP -30%', cost: '連撃が起きない', eff: { drainMul: 0.7, noCombo: true } },
+  dullArmor: { cursed: true, name: '鈍い鎧', icon: '⛨', desc: '削られる我慢 -30%', cost: '連撃が起きない', eff: { drainMul: 0.7, noCombo: true } },
   watcherCollar: { cursed: true, name: '見張られの首輪', icon: '◎', desc: '階に入るとすぐ、階段の場所が分かる', cost: 'その階でいちばん吸った子が、必ず・早く追ってくる', eff: { stairsAtStart: true, pursuerAlways: true } },
   fallBrand: { cursed: true, name: '堕落の烙印', icon: '❣', desc: '攻撃力 ×1.4', cost: '永続デバフ（◯◯に弱い）の効果 ×1.5', eff: { attackMul: 1.4, debuffMul: 1.5 } },
-  berserkNeck: { cursed: true, name: '狂戦士の首飾り', icon: '☄', desc: 'MP が 3 割以下のとき、攻撃 ×2', cost: '吸われる MP +20%', eff: { lowMpAttack: 2, drainMul: 1.2 } },
+  berserkNeck: { cursed: true, name: '狂戦士の首飾り', icon: '☄', desc: '我慢が 3 割以下のとき、攻撃 ×2', cost: '削られる我慢 +20%', eff: { lowMpAttack: 2, drainMul: 1.2 } },
   honeyPot: { cursed: true, name: '蜜壺のペンダント', icon: '❦', desc: '倒したときの経験値 ×1.8', cost: '経験値が濃くなる量 ×1.6', eff: { expMul: 1.8, densityMul: 1.6 } },
   ironMaiden: { cursed: true, name: '鉄の処女', icon: '⛊', desc: 'すべての部位の耐性 +18', cost: '攻撃力 ×0.8', eff: { resistAll: 18, attackMul: 0.8 } },
-  sweetShackle: { cursed: true, name: '甘い足枷', icon: '⛓', desc: '吸われる MP -40%', cost: '絶頂で減る HP ×1.6', eff: { drainMul: 0.6, climaxHpMul: 1.6 } },
+  sweetShackle: { cursed: true, name: '甘い足枷', icon: '⛓', desc: '削られる我慢 -40%', cost: '絶頂で減る HP ×1.6', eff: { drainMul: 0.6, climaxHpMul: 1.6 } },
   goldenCollar: { cursed: true, name: '黄金の首輪', icon: '♛', desc: '拾うお金 ×2.2', cost: '敵が湧く間隔 ×0.7', eff: { goldMul: 2.2, spawnMul: 0.7 } },
   twinRing: { cursed: true, name: '双子の指輪', icon: '∞', desc: '連撃率 +45%', cost: 'すべての部位の耐性 -10', eff: { comboAdd: 0.45, resistAll: -10 } },
-  bloodChalice: { cursed: true, name: '血の聖杯', icon: '♆', desc: '敵を倒すたびに、最大MPの 12% が戻る', cost: '攻撃するたび 8% で、敵のチャームポイントに触れてしまう', eff: { killHeal: 0.12, touchAny: 0.08 } },
-  glassCannon: { cursed: true, name: '硝子の剣帯', icon: '✧', desc: '攻撃力 ×1.7', cost: '吸われる MP +35%', eff: { attackMul: 1.7, drainMul: 1.35 } },
+  bloodChalice: { cursed: true, name: '血の聖杯', icon: '♆', desc: '敵を倒すたびに、我慢の最大値の 12% が戻る', cost: '攻撃するたび 8% で、敵のチャームポイントに触れてしまう', eff: { killHeal: 0.12, touchAny: 0.08 } },
+  glassCannon: { cursed: true, name: '硝子の剣帯', icon: '✧', desc: '攻撃力 ×1.7', cost: '削られる我慢 +35%', eff: { attackMul: 1.7, drainMul: 1.35 } },
   shadowVeil: { cursed: true, name: '闇の目隠し', icon: '◐', desc: '無傷の敵へのダメージ ×1.6・エリートへのダメージ ×1.4', cost: '敵が湧く間隔 ×0.75', eff: { firstStrike: 1.6, eliteMul: 1.4, spawnMul: 0.75 } }
 };
 

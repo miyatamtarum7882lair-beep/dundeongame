@@ -453,7 +453,7 @@ export const bindMethods = {
     hs.mp -= mp;
     this.drainSoft = getSoftness(unit.speciesId, attr, B, p) / 100;
     const res = this.drainHeroExp(T.expRate * mul);
-    this.later(0.4, () => this.gainDrainExperience(unit, mp + res.units * 2));
+    this.later(0.4, () => this.gainDrainExperience(unit, res.units * 2));   // 育つのは、吸った経験値の分だけ（我慢は渡らない）
     this.emit('bindDrainPopup', { unit, exp: res.lost, mp, pressing: true, soft: this.drainSoft });
     this.drainSoft = null;
     // 脱出が遠のき、身を任せていく

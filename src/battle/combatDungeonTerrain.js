@@ -40,6 +40,6 @@ export const dungeonTerrainMethods = {
       this.handleEvents(this.conditions.addStatus('pinned', 1), u, null);
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 90, text: '格子の手に、つかまれた……（1 ターン動けない）', color: '#c9a2ff', size: 17, life: 1.8 });
     }
-    this.emit('log', 'girlNote', { text: `${u.name}が、牢の格子から手を伸ばしてきた${mp > 0 ? `（MP -${mp}）` : ''}` });
+    this.emit('log', 'girlNote', { text: `${u.name}が、牢の格子から手を伸ばしてきた${mp > 0 ? `（我慢 -${mp}）` : ''}` });
   }
 };

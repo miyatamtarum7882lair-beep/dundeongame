@@ -93,7 +93,7 @@ export const skillTypeMethods = {
     const amount = Math.round(healed * L.mul);
     e.loan = { amount, dueTurn: this.exp.turnCount + L.turns, left: L.turns };
     const hb = this.body(this.exp.hero);
-    this.fx({ type: 'callout', delay: 0.9, x: hb.x, y: this.head(this.exp.hero).y - 90, text: `貸しね♡ ${L.turns} ターン後に、MP ${amount} で返してもらう`, color: this.theme(e).main, size: 18, life: 2.2 });
+    this.fx({ type: 'callout', delay: 0.9, x: hb.x, y: this.head(this.exp.hero).y - 90, text: `貸しね♡ ${L.turns} ターン後に、我慢 ${amount} で返してもらう`, color: this.theme(e).main, size: 18, life: 2.2 });
     this.emit('log', 'loanOpened', { name: e.name, amount, turns: L.turns });
   },
 
@@ -110,9 +110,8 @@ export const skillTypeMethods = {
     this.emit('anim', { unit: e, tag: 'skill_sexyPose' });
     const pay = Math.min(this.mpRoom(), this.afterglowCut(L.amount));
     this.hs.mp -= pay;
-    if (pay > 0) this.gainDrainExperience(e, pay * this.B.bound.expShareRate);
     this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 20 }, to: this.head(e), shapes: ['heart', 'dot'], colors: [th.main, '#ffd6ec'], count: 22, size: [5, 9], life: 0.8, glow: true });
-    this.fx({ type: 'damage', delay: 0.3, x: hb.x, y: hy - 40, text: `取り立て MP -${pay}`, style: 'mp', big: true });
+    this.fx({ type: 'damage', delay: 0.3, x: hb.x, y: hy - 40, text: `取り立て我慢 -${pay}`, style: 'mp', big: true });
     this.later(0.2, () => this.speak(e, pay >= L.amount ? 'ちゃんと返してくれて、えらいね♡' : '足りないの？ ……じゃあ、体で払ってもらおうかな♡'));
     this.emit('log', 'loanCollected', { name: e.name, amount: pay, short: pay < L.amount });
     // 払いきれない（または MP が尽きた）：その子に捕まる

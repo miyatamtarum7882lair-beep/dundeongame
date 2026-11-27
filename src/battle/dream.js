@@ -10,7 +10,7 @@ import { addWeakness, easeWeakness, weakPct } from './weakness.js';
 export const DREAM_CHOICES = {
   sweet: {
     label: '甘える',
-    desc: '次の冒険は最大MP ×1.3 で始まる。そのかわり、永続デバフ「誘いに弱い」+7%',
+    desc: '次の冒険は我慢の最大値 ×1.3 で始まる。そのかわり、永続デバフ「誘いに弱い」+7%',
     reply: 'ふふ……いい子♡ 起きても、ちゃんとわたしのこと思い出してね？'
   },
   refuse: {
@@ -20,7 +20,7 @@ export const DREAM_CHOICES = {
   },
   again: {
     label: 'また会いたい',
-    desc: '次の冒険は所持金 +150G・魔力の小瓶 ×2。そのかわり、この子に吸われる量 +20%（貢いだのと同じ）',
+    desc: '次の冒険は所持金 +150G・気付けの小瓶 ×2。そのかわり、この子に吸われる量 +20%（貢いだのと同じ）',
     reply: 'うれしい……♡ じゃあ、起きてもわたしのこと忘れないでね。次に会ったら、いっぱいもらうから'
   }
 };
@@ -39,7 +39,7 @@ export function applyDream(p, B, raceId, choice) {
   if (choice === 'sweet') {
     const ev = addWeakness(p, B, 'tempt');
     p.dreamNext.mpMul = B.dream.sweetMpMul;
-    notes.push(`誘いに弱い ${ev.before}% → ${ev.after}%`, `次の冒険は最大MP ×${B.dream.sweetMpMul}`);
+    notes.push(`誘いに弱い ${ev.before}% → ${ev.after}%`, `次の冒険は我慢の最大値 ×${B.dream.sweetMpMul}`);
   } else if (choice === 'refuse') {
     const attr = charmAttrsOf(raceId).find((a) => WEAKNESSES[a]) ?? 'mouth';
     const cur = weakPct(p, attr);
@@ -55,7 +55,7 @@ export function applyDream(p, B, raceId, choice) {
     // その子に貢いだのと同じだけ、吸われやすくなる
     p.tributes ??= {};
     p.tributes[raceId] = (p.tributes[raceId] ?? 0) + B.dream.againTribute;
-    notes.push(`所持金 +${B.dream.againGold}G・魔力の小瓶 ×${B.dream.againVials}`, `${name}に吸われる量 +${Math.round(B.dream.againTribute * B.tribute.drainPerGold * 100)}%`);
+    notes.push(`所持金 +${B.dream.againGold}G・気付けの小瓶 ×${B.dream.againVials}`, `${name}に吸われる量 +${Math.round(B.dream.againTribute * B.tribute.drainPerGold * 100)}%`);
   }
   return notes;
 }

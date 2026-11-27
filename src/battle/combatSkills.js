@@ -141,7 +141,7 @@ export const skillMethods = {
       case 'flash': return this.enemiesAround(this.skillA('flash').range, { visible: true }).length ? null : '近くに、見えている敵がいない';
       case 'seal': return this.sealTarget() ? null : '届くところに、見えている敵がいない';
       case 'thunder': return this.visibleEnemies().length ? null : '見えている敵がいない';
-      case 'heal': return this.hs.mp < this.hs.maxMp ? null : 'MP は満タン';
+      case 'heal': return this.hs.mp < this.hs.maxMp ? null : '我慢は満タン';
       case 'coolSplash': return (this.save.currentRun.expDensity ?? 0) > 0 ? null : '経験値は濃くなっていない';
       case 'blink': return this.blinkCell() ? null : '跳べる場所がない';
       default: return null;
@@ -233,7 +233,7 @@ export const skillMethods = {
     n = Math.min(hs.maxMp - hs.mp, Math.max(0, Math.round(n)));
     hs.mp += n;
     const hero = this.exp.hero;
-    this.fx({ type: 'damage', delay: 0.2, x: this.body(hero).x, y: this.head(hero).y - 18, text: `MP +${n}`, style: 'heal' });
+    this.fx({ type: 'damage', delay: 0.2, x: this.body(hero).x, y: this.head(hero).y - 18, text: `我慢 +${n}`, style: 'heal' });
     return n;
   },
 

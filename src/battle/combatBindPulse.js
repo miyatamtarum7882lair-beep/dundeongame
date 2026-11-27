@@ -52,8 +52,7 @@ export const bindPulseMethods = {
       hs.mp -= mp;
       const th = this.theme(u);
       this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 10 }, to: this.head(u), shapes: ['heart', 'heartLine'], colors: [th.main, '#ffd6ec'], count: 8, size: [3, 6], life: 0.9, glow: true });
-      this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: this.head(hero).y - 26, text: `MP -${mp}`, style: 'mp' });
-      this.later(0.6, () => this.gainDrainExperience(u, mp));
+      this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: this.head(hero).y - 26, text: `我慢 -${mp}`, style: 'mp' });
     }
   },
 
@@ -103,7 +102,7 @@ export const bindPulseMethods = {
     const res = this.drainHeroExp((n.expRate || (n.mpRate ?? 0) * 0.5) * S.expMul * k, { focus: expFocusOf(n) });
     this.drainSoft = null;
     this.drainAttr = null;
-    const shownExp = this.gainDrainExperience(u, mp * B.bound.expShareRate + res.units);
+    const shownExp = this.gainDrainExperience(u, res.units);   // 育つのは、吸った経験値の分だけ
     if (def.cond?.id && CONDITIONS[def.cond.id]) this.handleEvents(this.conditions.gain(def.cond.id, (def.cond.gain ?? 1) * S.condMul, { floorKey: this.floorKey() }), u, sid);
     // 演出：技名・その子の色の渦・主人公からの流れ
     const th = this.theme(u);
@@ -174,9 +173,8 @@ export const bindPulseMethods = {
     } else if (fx.mpRate) {
       const mp = Math.min(hs.mp, Math.round(B.battle.mpDrainBase * fx.mpRate * lv * (bound.choiceDrainMul ?? 1)));
       hs.mp -= mp;
-      const shownExp = this.gainDrainExperience(u, mp * B.bound.expShareRate);
-      this.emit('bindDrainPopup', { unit: u, exp: shownExp, mp, pattern: 'bindSkill', pressing: bound.pressing, soft: 0.5 });
-      effect = '重みで、MP をまとめて搾られる';
+      this.emit('bindDrainPopup', { unit: u, exp: 0, mp, pattern: 'bindSkill', pressing: bound.pressing, soft: 0.5 });
+      effect = '重みで、我慢をまとめて搾られる';
     } else if (fx.escalateSec) {
       bound.elapsed = (bound.elapsed ?? 0) + fx.escalateSec;
       effect = '踏みしだかれて、吸い方が一気に激しく';
@@ -201,6 +199,8 @@ export const bindPulseMethods = {
   climaxPulses(dtSec) {
     const bound = this.bound;
     const { B } = this;
+    // 溜めのあいだは吸わない（絶頂の瞬間の溜め・最後のドレインの溜めと絞り）。弾けてから、また吸い始める
+    if (this.climax.holding()) return;
     bound.elapsed = (bound.elapsed ?? 0) + dtSec;   // 絶頂中も、エスカレートは続く
     const mult = bound.climaxMult ?? B.climax.drainMultStart;
     const n = bound.binders.length;
@@ -466,7 +466,7 @@ export const bindPulseMethods = {
     this.drainSoft = P.soft ?? null;
     const res = this.drainHeroExp(B.bound.expDrainPerSec * durationSec * k * expMul * edge.exp * this.tasteExpMulOf(u));
     this.drainSoft = null;
-    this.gainDrainExperience(u, amount * B.bound.expShareRate);
+    if (res.units > 0) this.gainDrainExperience(u, res.units);   // 育つのは、吸った経験値の分だけ（我慢は渡らない）
     if (!this.bound) return;   // 経験値を吸い尽くされて倒れた（拘束は終わっている）
     this.bindCondGain(u, b.skillId, B.conditioning.bindGainPerSec * durationSec * (ct?.condMul ?? 1));
     if (ct?.surrenderPerSec) bound.surrenderRate = Math.min(1, bound.surrenderRate + ct.surrenderPerSec * durationSec);

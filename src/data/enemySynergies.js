@@ -23,7 +23,7 @@ export const SYNERGY_KINDS = {
   hunt: { label: '追い込み', desc: '離れても 1 歩よけいに詰めてくる', color: '#ffb36b' },
   soak: { label: '癖の上塗り', desc: '片方の技で、もう片方の蓄積デバフも溜まる', color: '#c070ff' },
   gaze: { label: '目移り', desc: '二人とも見えていると、避けにくい', color: '#ffb3d9' },
-  breath: { label: '二人の吐息', desc: '二人ともそばにいると、毎ターン MP を吸われる', color: '#ff9fd0' },
+  breath: { label: '二人の吐息', desc: '二人ともそばにいると、毎ターン我慢を削られる', color: '#ff9fd0' },
   avenge: { label: '仇討ち', desc: '片方が倒れると、もう片方が回復して強くなる', color: '#ff3f6e' },
   taste: { label: '味比べ', desc: '技が当たるたびに、経験値が濃くなる', color: '#ffd36b' },
   soft: { label: '柔らかさ自慢', desc: '拳で触れてしまいやすい', color: '#ff8fc8' },

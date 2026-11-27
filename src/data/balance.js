@@ -108,6 +108,8 @@ export const B = deepFreeze(withStage1Rework({
     heroLevelMax: 9999,     // 主人公のレベルの上限
     drainPerEnemyLevel: 0.012, // 敵のレベル 1 ごとに、ドレインの基礎値が +1.2%（Lv51 で ×1.6）
     drainLevelMulMax: 3.0,     // 上限（Lv168 あたりで ×3）
+    // 2026-11-27：MP は「我慢」になった（画面の言葉だけ。コードとセーブの名前は mp のまま）。我慢は削られるだけで、敵には渡らない
+    //   （敵が育つのは、吸った経験値の分だけ）。経験値を吸う技（expRate）は、経験値を直接吸う
     mpDrainBase: 140,       // MP の吸収の基礎値（300 → 180 → 140：拘束の外でも、技で MP が尽きると果てるので、さらに緩やかに）。吸われる MP は「この値 × 各技の割合」（主人公の最大MP・レベルには比例しない）
     drainPulseMaxLevels: 2,    // 1 回の吸い上げ（パルス）で失うのは、レベル 2 段ぶんの経験値まで（絶頂の外。combatClimax.drainHeroExp）
     expDrainOutsideMul: 0.4,   // 絶頂の外で吸われる経験値の倍率（絶頂の外は抑えめ。絶頂でまとめて吸われる）
@@ -319,7 +321,7 @@ export const B = deepFreeze(withStage1Rework({
     fist: { name: '拳', attack: 55, comboRate: 0.50 },                // 正面の 1 マス。触れてしまうとダメージは無いが、連撃は止まらない（さわり率は touch・data/touchTiers.js）
     spear: { name: '槍', attack: 33, comboRate: 0.08, farMul: 1.2, pushChance: 0.5 },    // 前 3 マス ＋ 正面 2 マス先。2 マス先は ×farMul、pushChance で 1 マス押し返す
     bow: { name: '弓', attack: 30, comboRate: 0.12, range: 6, nearMul: 0.6, farFrom: 3, farMul: 1.2 },   // 向いている方向の直線、いちばん手前の 1 体。隣は ×nearMul、farFrom マス以上は ×farMul
-    staff: { name: '杖', attack: 30, comboRate: 0.05, range: 4, splashMul: 0.5, mpCost: 0.015 },        // 向いている方向の直線、最初の 1 体で弾け、まわりにも ×splashMul。1 発ごとに最大MPの mpCost を使う。触れない
+    staff: { name: '杖', attack: 30, comboRate: 0.05, range: 4, splashMul: 0.5 },        // 向いている方向の直線、最初の 1 体で弾け、まわりにも ×splashMul。1 発ごとに最大MPの mpCost を使う。触れない
     plusAttack: 4,       // 武器の +1 ごとに、攻撃力 +plusAttack（砥石で上がる）
     rollMin: 0.85        // 1 回のダメージは、攻撃力のこの割合〜100%
   },
@@ -495,7 +497,7 @@ export const B = deepFreeze(withStage1Rework({
     //   levelGain 能力上昇のレベル  weakChance/weakSteps 弱点を教え合う確率・1回で覚える段  watch 目が離せなくなる確率  unite 完遂後の連携の強さ
     attrEffects: {
       mouth: { exp: 1.6, cond: 1.4, label: 'キス：見ているだけで経験値を吸われる・蓄積デバフが溜まる', short: 'キス：経験値吸収・デバフ↑' },
-      bust: { mp: 1.7, watch: 2.0, label: '胸：見ているだけで MP を吸われる・目が離せなくなる', short: '胸：MP吸収・目が離せない' },
+      bust: { mp: 1.7, watch: 2.0, label: '胸：見ているだけで我慢を削られる・目が離せなくなる', short: '胸：我慢を削る・目が離せない' },
       hip: { heat: 2, levelGain: 1.5, label: 'お尻：まわりの子まで火照る・能力上昇が大きい', short: 'お尻：火照り・能力↑' },
       foot: { speed: 1.35, unite: 1.2, label: '脚：絆が早く結ばれる・連携が強くなる', short: '脚：絆が早い・連携↑' },
       hand: { weakChance: 1.5, weakSteps: 2, cond: 1.2, label: '恋人つなぎ：弱点を深く教え合う', short: '恋人つなぎ：弱点を教え合う' }
@@ -1112,6 +1114,25 @@ export const B = deepFreeze(withStage1Rework({
     bindMinSec: 2.4, skillBeats: 3, gapSec: 0.36, critDelay: 1.0, bindSize: 360, skillSize: 440,
     lead: 0.25, beatLag: 0.22, tailSec: 0.75,
     bySkill: { succWakarase: { beats: 4, gapSec: 0.48, size: 480, pattern: 'steady' } },
+    // 子ごとの責め方（2026-11-27）：回数はそのままで、演出の型を変える（combatEnemy.styleStrike）。イベントの責めには使わない
+    //   press：ゆっくり押し当てる。1 拍ずつ sinkSec かけて沈み込み、じわっと吸う（拍の間は gapMin 秒以上）。押し当て終わりに一時状態 status
+    //   charge：溜めを長く。1 拍目の前に chargeSec 秒たっぷり溜めて、むわっ
+    //   slam：振り下ろす。拍ごとに絵が上へ持ち上がり、raiseSec 秒かけてゆっくり振り下ろして、落ちた瞬間に「むわっ」（拍の間は gapMin 秒以上）
+    styles: {
+      press: { gapMin: 0.95, sinkSec: 0.5 },
+      charge: { chargeSec: 1.1 },
+      slam: { gapMin: 1.2, raiseSec: 0.75 }
+    },
+    byGirl: {
+      bustSuccubus: { style: 'press', status: { id: 'limp', turns: 2 } },   // 胸に沈められて、骨抜き
+      bustOnee: { style: 'press', status: { id: 'limp', turns: 2 } },
+      plumpGal: { style: 'press', status: { id: 'limp', turns: 2 } },
+      sweetOnee: { style: 'press', status: { id: 'limp', turns: 1 } },      // 甘やかしの手で、とろかされる
+      princess: { style: 'press', status: { id: 'gazeLocked', turns: 2 } }, // 吸い付いて、離れない
+      pinkBreathImp: { style: 'press', status: { id: 'dreamFog', turns: 2 } },   // ゆっくり吹きかける吐息
+      peachGal: { style: 'slam' }, fallenDancer: { style: 'slam' }, hipOnee: { style: 'slam' }, hipThief: { style: 'slam' },   // お尻：上から、ゆっくり振り下ろして、ずしっ（むわっ）
+      fallenSister: { style: 'charge' }, jitoMaid: { style: 'charge' }   // 足：溜めて、踏みしめる
+    },
     // リズムの型（2026-11-21）：at（1 拍目からの秒数）・bloom（溜めて「むわっ」と広がる拍）。回数の少ない型ほど、溜めが長い
     //   steady：同じ間隔（beats・gapSec）／heavy：1 回。たっぷり溜めて、むわっ／heavy2：1 回当てて、溜めて、むわっ
     //   double：二連打を 2 回／build：だんだん速くなって、最後にむわっ
@@ -2315,22 +2336,22 @@ export const B = deepFreeze(withStage1Rework({
     traitCount: { second: 0.35, third: 0.15, perFloor: 0.05 },   // 能力の数：2 つ目・3 つ目がつく確率（深い階ほど +perFloor）
     traits: {
       swift: { name: '俊足', desc: '主人公が離れていると、1 ターンに 2 歩迫ってくる', extraStepFrom: 2 },
-      allure: { name: '魅惑の香', desc: '近く（2 マス）にいるだけで、毎ターン MP が漏れ、その子の蓄積デバフが溜まる', range: 2, mpRate: 0.03, cond: 4 },
+      allure: { name: '魅惑の香', desc: '近く（2 マス）にいるだけで、毎ターン我慢がゆるみ、その子の蓄積デバフが溜まる', range: 2, mpRate: 0.03, cond: 4 },
       caller: { name: '呼び声', desc: '主人公を見つけると、仲間を呼び寄せる（1 回だけ）', sightRange: 7, count: [1, 2] },
       guardian: { name: '守護', desc: 'まわり（2 マス）の女の子の HP が増える（×1.4）', range: 2, damageMul: 0.7 },
       leech: { name: '吸精', desc: '拘束・技で吸う量が 1.5 倍', mul: 1.5 },
       elusive: { name: '幻惑の身のこなし', desc: '主人公の通常攻撃を 30% でかわす', dodge: 0.3 },
       regen: { name: '再生', desc: '5 ターンごとに、最大 HP の 8% 回復する', everyTurns: 5, rate: 0.08 },
-      thorns: { name: '甘い棘', desc: '通常攻撃を当てると、MP を吸い返され、その子の蓄積デバフが溜まる', mpRate: 0.04, cond: 2 },
+      thorns: { name: '甘い棘', desc: '通常攻撃を当てると、我慢を削り返され、その子の蓄積デバフが溜まる', mpRate: 0.04, cond: 2 },
       gaze: { name: '魅了の眼', desc: '3 マス以内で目が合うと、ときどき魅了される（1 ターン動けない）', range: 3, chance: 0.18, cooldown: 5 },
-      lastWish: { name: '置き土産', desc: '倒すと甘い香りが弾け、MP が漏れて経験値が濃くなる', mpRate: 0.1, density: 60 },
+      lastWish: { name: '置き土産', desc: '倒すと甘い香りが弾け、我慢がゆるんで経験値が濃くなる', mpRate: 0.1, density: 60 },
       meromero: { name: 'メロメロボディ', desc: '通常攻撃を当てると、30% でメロメロになる（魅了：1 ターン動けない）', chance: 0.3, turns: 1 },
       veil: { name: '甘いヴェール', desc: '最初に受けた通常攻撃を 1 回だけ、ふわりと受け流す' },
       frenzy: { name: '昂り', desc: 'HP が半分を切ると、吸う量 ×1.6', below: 0.5, mul: 1.6 },
       gourmet: { name: '美食家', desc: '経験値が濃いほど、吸う量が増える（濃さ 100 ごとに +25%、最大 ×2）', per: 0.25, step: 100, max: 2 },
       packLeader: { name: '群れの長', desc: 'まわり（2 マス）の女の子が吸う量 ×1.3', range: 2, mul: 1.3 },
       beckon: { name: '手招き', desc: '3 マス以内にいると、ときどき 1 歩引き寄せられる', range: 3, chance: 0.25, cooldown: 3 },
-      blowKiss: { name: '投げキッスの雨', desc: '見えていれば、離れていても 4 ターンごとに MP を 5% 吸う', everyTurns: 4, range: 6, mpRate: 0.05 },
+      blowKiss: { name: '投げキッスの雨', desc: '見えていれば、離れていても 4 ターンごとに我慢を 5% 削る', everyTurns: 4, range: 6, mpRate: 0.05 },
       whisper: { name: '耳もとの囁き', desc: '3 マス以内にいると、毎ターン経験値の濃さ +3', range: 3, density: 3 },
       warp: { name: '神出鬼没', desc: '主人公が 4 マス以上離れていると、6 ターンごとにすぐそばへ現れる', minDist: 4, everyTurns: 6 },
       blindfold: { name: '目隠しの手', desc: '背後に回られると、ときどき目隠しされ、3 ターンの間、視界がまわり 1 マスだけになる', chance: 0.35, turns: 3, radius: 1, cooldown: 8 },
@@ -2338,7 +2359,7 @@ export const B = deepFreeze(withStage1Rework({
       stairGuard: { name: '階段番', desc: '階段の近くから離れない。降りようとすると、一度だけ引き止めて技を使ってくる', guardRange: 5, stayDist: 2 },
       hide: { name: '隠れんぼ', desc: '3 マスより離れていると見えない（マップにも映らない）', range: 3 },
       queenBee: { name: '女王蜂', desc: 'この子がいる間、階のほかの女の子が 2 ターンごとに最大 HP の 4% 回復する（先に倒すべき子）', everyTurns: 2, rate: 0.04 },
-      soulScent: { name: '魂の残り香', desc: '倒すと、まわりに甘い香りが 30 ターン残る。踏むとその子の蓄積デバフが溜まり、MP が漏れる', turns: 30, radius: 1, cond: 3, mpRate: 0.03 }
+      soulScent: { name: '魂の残り香', desc: '倒すと、まわりに甘い香りが 30 ターン残る。踏むとその子の蓄積デバフが溜まり、我慢がゆるむ', turns: 30, radius: 1, cond: 3, mpRate: 0.03 }
     },
     expMul: 2,                // 倒したときの経験値 ×expMul
     goldMul: 2                // 倒したときのお金 ×goldMul

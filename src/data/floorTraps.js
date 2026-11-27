@@ -5,7 +5,7 @@
 //   icon：見えたときの床の 1 文字 / color：その色 / text：踏んだときの一文
 export const FLOOR_TRAPS = {
   // ---- 良い効果（6） ----
-  healSpring: { good: true, label: '癒やしの泉', icon: '泉', color: '#9fe3ff', text: '澄んだ水が湧いた。MP が回復する' },
+  healSpring: { good: true, label: '癒やしの泉', icon: '泉', color: '#9fe3ff', text: '澄んだ水が湧いた。我慢が回復する' },
   guardBlessing: { good: true, label: '女神の加護', icon: '護', color: '#9fe3ff', text: 'やさしい光に包まれた。しばらく吸われにくい' },
   powerShrine: { good: true, label: '力のほこら', icon: '力', color: '#ffd36b', text: '体に力がみなぎる。しばらく攻撃が強い' },
   treasure: { good: true, label: '隠し宝箱', icon: '宝', color: '#ffd36b', text: '床下に、宝箱が埋まっていた' },
@@ -21,7 +21,7 @@ export const FLOOR_TRAPS = {
   mirrorHall: { label: '見せつけの鏡', icon: '鏡', color: '#ff6fb8', text: '鏡に、弱いところが映し出された……' },
   memoryFloor: { label: '甘い記憶の床', icon: '憶', color: '#ff4fa3', text: '前に負けたときの記憶が、よみがえる……経験値が濃くなる' },
   slickFloor: { label: 'ぬるぬるの床', icon: '滑', color: '#9fe3ff', text: '床が、ぬるぬるに……まわりも滑る' },
-  leakRune: { label: '魔力漏れの呪印', icon: '漏', color: '#c9a6ff', text: '呪印が光った……魔力が漏れていく' },
+  leakRune: { label: 'ゆるみの呪印', icon: '漏', color: '#c9a6ff', text: '呪印が光った……我慢が、ゆるんでいく' },
   charmTrap: { label: '魅了の罠', icon: '魅', color: '#ff4fa3', text: 'ハートの光を浴びた……くらっとする' },
 
   // ---- イベント（4） ----

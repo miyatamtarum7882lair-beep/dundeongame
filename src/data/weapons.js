@@ -33,7 +33,7 @@ export const WEAPON_INFO = {
   staff: {
     glyph: '杖', color: '#d9b8ff', unlock: 'unlockStaff',
     reach: '向いている方向の直線（最初の 1 体で弾ける）',
-    style: '遠くから撃つ。1 発ごとに MP を使う（MP は命綱）',
+    style: '遠くから撃つ。当たった子のまわりにも弾ける',
     trait: '当たった子のまわりにも弾ける。触れてしまうことが無い'
   }
 };

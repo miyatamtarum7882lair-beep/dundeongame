@@ -230,12 +230,9 @@ for (const id of FIRST) {
   // ぜんぶ盗っちゃう：壁ぎわで当てると、盗む
   const walk = t.exp.map.isWalkable.bind(t.exp.map);
   t.exp.map.isWalkable = (x, y) => (Math.abs(x - t.hero.tx) <= 1 && Math.abs(y - t.hero.ty) <= 1 && y !== t.hero.ty - 1 ? walk(x, y) : false);
-  const mp0 = t.c.hs.mp;
+  const [lv0, ex0] = [t.c.hs.level, t.c.hs.exp];
   kit('hipThief').skillHit.call(t.c, e, { skillId: 'hthLure' });
-  assert.ok(t.c.hs.mp < mp0 && e.nekoLoot > 0, 'ぜんぶ盗っちゃう：壁ぎわで、盗む');
-  const mp1 = t.c.hs.mp;
-  t.c.killEnemy(e, 0);
-  assert.ok(t.c.hs.mp > mp1, '倒すと、返ってくる');
+  assert.ok(t.c.hs.level < lv0 || (t.c.hs.level === lv0 && t.c.hs.exp < ex0), 'ぜんぶ盗っちゃう：壁ぎわで、経験値を盗む');
   // 袋の口：行き止まりで隣にいると、ほかの子も技を狙う
   const t2 = setup();
   openAll(t2, 'hipThief');

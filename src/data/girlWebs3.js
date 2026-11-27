@@ -25,7 +25,7 @@ export const NEKO_TREE = {
   ],
   tease: [
     { name: '食いしんぼう', desc: 'つまみ食いの上がり方 ×1.5', effects: [flag('neko.fast')] },
-    { name: '返さないにゃ', desc: '彼女を倒しても、盗まれた MP が半分しか戻らない', effects: [flag('neko.keep'), mul('drain', 1.1)] },
+    { name: 'やめられないにゃ', desc: 'つまみ食いが、やめられない：彼女に吸われる量 +10%', effects: [flag('neko.keep'), mul('drain', 1.1)] },
     { name: 'おねだり', desc: '誘いの選択肢がよく出る', effects: [flag('neko.ask')] },
     { name: '盗み食い同盟', desc: 'シーフ系統の子が近くにいると、吸う量 +20%', effects: [flag('neko.league'), mul('climaxDrain', 1.2)] },
     { name: 'ぜんぶ、みゃーの', desc: '盗むたびに、つまみ食いがもう 5 上がる。持っている盗品 1 つにつき、彼女の吸う量 +5%（最大 +40%）', effects: [flag('neko.greedy'), mul('drain', 1.15)] }
@@ -203,7 +203,7 @@ export const HTH_TREE = {
     { name: '壁ぎわが好き', desc: '壁ぎわお尻ばさみが、壁ぎわでも使える（行き止まりでなくても）', effects: [flag('hth.anyWall'), mul('drain', 1.1)] },
     { name: '草むらの影', desc: '草むらから出てきた最初の攻撃 ×1.5', effects: [flag('hth.grass')] },
     { name: '逃げ場なし', desc: '行き止まりで拘束すると、吸う量 +20%', effects: [flag('hth.dead'), mul('climaxDrain', 1.2)] },
-    { name: 'ぜんぶ盗っちゃう', desc: '壁ぎわの主人公に技が当たると、MP を盗む（倒すと返る）。ねこみみメイドの盗品を受け取ると、吸う量がもっと増える', effects: [flag('hth.loot'), mul('drain', 1.15)] }
+    { name: 'ぜんぶ盗っちゃう', desc: '壁ぎわの主人公に技が当たると、経験値を直接盗む。ねこみみメイドの分け前を受け取ると、吸う量がもっと増える', effects: [flag('hth.loot'), mul('drain', 1.15)] }
   ],
   complete: { name: '盗賊団の袋小路', desc: '新しい技「盗賊団の袋小路」を覚える。吸う量 ×1.5・絶頂の瞬間 ×1.5',
     effects: [skill('hthUltCenter'), mul('drain', 1.5), mul('climaxDrain', 1.5)] }
@@ -231,7 +231,7 @@ export const IDOL_TREE = {
     { name: 'じっと見る', desc: '観察の上がり方 ×1.5', effects: [flag('idol.fast')] },
     { name: '覚えてるよ', desc: '観察の下がり方が半分', effects: [flag('idol.sticky'), mul('drain', 1.1)] },
     { name: '先読み', desc: 'ファンサの握手会が、観察 60 から', effects: [flag('idol.early')] },
-    { name: '余裕のない顔', desc: '主人公の MP が 3 割以下なら、吸う量 ×1.3', effects: [flag('idol.low'), mul('climaxDrain', 1.2)] },
+    { name: '余裕のない顔', desc: '主人公の我慢が 3 割以下なら、吸う量 ×1.3', effects: [flag('idol.low'), mul('climaxDrain', 1.2)] },
     { name: 'その顔が見たかった', desc: '彼女で果てると、観察が 50 残る', effects: [flag('idol.keep'), mul('drain', 1.15)] }
   ],
   complete: { name: 'ステージの熱狂', desc: '新しい技「ステージの熱狂」を覚える。吸う量 ×1.5・絶頂の瞬間 ×1.5',

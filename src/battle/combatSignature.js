@@ -730,8 +730,7 @@ export const signatureMethods = {
     const mp = this.afterglowCut(this.mpRoom());
     if (mp > 0) {
       this.hs.mp -= mp;
-      this.gainDrainExperience(owner, mp);
-      this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: this.head(hero).y - 30, text: `MP -${mp}`, style: 'mp' });
+      this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: this.head(hero).y - 30, text: `我慢 -${mp}`, style: 'mp' });
       this.emit('drainPulse', { strength: 1 });
     }
     if (this.mpSpent()) this.gimmickFinish(owner, d.label);

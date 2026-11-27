@@ -311,11 +311,10 @@ export const gimmickMethods = {
     if (mp > 0) {
       hs.mp -= mp;
       if (owner && this.exp.units.includes(owner)) {
-        this.gainDrainExperience(owner, mp);
         const th = this.theme(owner);
         this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 30 }, to: this.head(owner), shapes: ['dot', 'heart'], colors: ['#c08bff', th.main], count: 8, life: 0.5, spanSec: 0.25, arc: 26, size: [3, 6], glow: true });
       }
-      this.fx({ type: 'damage', delay: 0.15, x: hb.x, y: this.head(hero).y - 30, text: `MP -${mp}`, style: 'mp' });
+      this.fx({ type: 'damage', delay: 0.15, x: hb.x, y: this.head(hero).y - 30, text: `我慢 -${mp}`, style: 'mp' });
       this.emit('drainPulse', { strength: 0.4 });
       this.emit('log', 'gimmickDrained', { label, amount: mp });
     }

@@ -385,7 +385,7 @@ export const enemyMethods = {
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const th = this.theme(e);
-    this.fx({ type: 'damage', x: hb.x, y: this.head(hero).y - 60, text: `MP -${Math.round(rest)}`, style: 'mp', big: true });
+    this.fx({ type: 'damage', x: hb.x, y: this.head(hero).y - 60, text: `我慢 -${Math.round(rest)}`, style: 'mp', big: true });
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 104, text: 'とどめ♡', color: th.main, size: 30, life: 1.3, rise: 12, wobble: 0.06 });
     this.fx({ type: 'burst', x: hb.x, y: hb.y - 10, shapes: ['heart', 'heart', 'heartLine'], colors: [th.main, th.glow, '#ff2d86'], count: 24, speed: [120, 280], size: [6, 12], life: 0.9, glow: true });
     this.emit('log', 'skillFinish', { name: e.name, skill: pl.skillName ?? this.skillLabel(pl.skillId, e) });
@@ -729,7 +729,7 @@ export const enemyMethods = {
     const strike = perf.payload.strike;
     if (strike) {
       this.charmStrike(e, attr, { beats: stage.hits.count, gapSec: strike.gapSec, size: strike.size, firstBeat: stage.flashSec + stage.hits.startSec + this.B.charmStrike.beatLag, sound: false,
-        times: strike.at.map((t) => t - strike.at[0]), bloom: strike.bloom, charge: strike.charge, power: strike.power ?? 1 });
+        times: strike.at.map((t) => t - strike.at[0]), bloom: strike.bloom, charge: strike.charge, power: strike.power ?? 1, press: strike.sink ?? 0, slam: strike.style === 'slam' ? strike.raise : 0 });
       this.girlHook?.('strikeStart', e, perf);   // その子のしくみ（時間稼ぎ・「このままでいいの？」）
     }
     if (def.category === 'special' && !ctx?.choiceResolved) {
@@ -813,9 +813,9 @@ export const enemyMethods = {
     pl.total.mp += mpLoss;
     pl.total.exp += expLost;
 
-    const absorbed = mpLoss + expUnits;   // 敵が育つのは、釣り合いの単位で
+    const absorbed = expUnits;   // 敵が育つのは、吸った経験値の分だけ（我慢は渡らない。2026-11-27）
     if (absorbed > 0) this.gainDrainExperience(e, absorbed);
-    if (absorbed > 0) this.emit('drainPulse', { strength: 0.5 });
+    if (absorbed + mpLoss > 0) this.emit('drainPulse', { strength: 0.5 });
 
     const hb = this.body(this.exp.hero);
     const headY = this.head(this.exp.hero).y;
@@ -825,12 +825,14 @@ export const enemyMethods = {
     }
     if (stage.hitNumbers) {
       const popDelay = pl.strike ? B.charmStrike.beatLag : 0.26;   // チャームポイントで直接：押し付けた瞬間に
-      if (mpLoss > 0) this.fx({ type: 'damage', delay: popDelay, x: hb.x, y: headY - 26, text: `MP -${mpLoss}`, style: 'mp', drain: e.id });   // drain：吸った子（チャームポイントの絵が出ていれば、その上に）
+      const slow = pl.strike?.style === 'press' || pl.strike?.style === 'slam';   // ゆっくり押し当てる・振り下ろす子：数字も、じわっと長く
+      const slam = pl.strike?.style === 'slam';   // 振り下ろす子：落ちた瞬間に、大きな数字
+      if (mpLoss > 0) this.fx({ type: 'damage', delay: popDelay, x: hb.x, y: headY - 26, text: `我慢 -${mpLoss}`, style: 'mp', drain: e.id, slow, ...(slam ? { big: true } : {}) });   // drain：吸った子（チャームポイントの絵が出ていれば、その上に）
       if (expLost > 0) {
         const bigPop = Boolean(this.expDrainBoost?.({ peek: true }));   // 吸う量が大きいしくみ（お尻シーフのハメハメ）：大きな文字
         this.fx({
           type: 'damage', delay: popDelay, x: hb.x, y: headY - (mpLoss > 0 ? 44 : 26),
-          text: `EXP -${expLost}`, style: 'exp', drain: e.id, ...(bigPop ? { big: true } : {})
+          text: `EXP -${expLost}`, style: 'exp', drain: e.id, slow, ...(bigPop || slam ? { big: true } : {})
         });
       }
     }
@@ -894,7 +896,7 @@ export const enemyMethods = {
     if (total.exp > 0) this.emit('log', 'heroExpDrained', { name: e.name, skill: skillName, amount: total.exp });
 
     if (perf.stage.hits.count > 1 && !perf.stage.hitNumbers) {
-      if (total.mp > 0) this.fx({ type: 'damage', x: hb.x, y: headY - 26, text: `MP -${total.mp}`, style: 'mp', big: true, drain: e.id });
+      if (total.mp > 0) this.fx({ type: 'damage', x: hb.x, y: headY - 26, text: `我慢 -${total.mp}`, style: 'mp', big: true, drain: e.id });
       if (total.exp > 0) {
         this.fx({
           type: 'damage', x: hb.x, y: headY - (total.mp > 0 ? 62 : 26),
@@ -912,13 +914,16 @@ export const enemyMethods = {
       this.runCues(perf, 'end', perf.stage.hits.count - 1, {
         hpLoss: total.hp, mpLoss: total.mp, expLost: total.exp
       });
+      this.debuffFrom = pl.e;   // このあいだに付いたデバフは、その子のチャームポイントの絵の上に出す
       if (!pl.blocked && !this.defeated) this.applySkillEffects(pl);
+      if (!pl.blocked && !this.defeated && pl.strike?.status) this.pressStatus(pl);   // ゆっくり押し当てられた：一時状態
       if (pl.flags?.rangedAccept && !this.defeated) this.rangedAcceptFollow(e, pl.flags.timeout);
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) this.eco.steal(e, pl.skillId);
       // （2026-11-27：盗品の闇取引は削除。装備は盗まれない）   // 盗品の闇取引：装備も盗まれる
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) onLand(this, pl);
       if (!pl.blocked && !this.defeated) this.girlHook('skillHit', e, pl);   // 女の子ごとのしくみ
       if (!pl.blocked && !this.defeated) this.girlOtherHit(e, pl);   // ほかの子のしくみ（甘やかしお姉さんの慰め など）
+      this.debuffFrom = null;
     }
     // D：焦らされたまま逃げて凝縮しているところに、技が当たった → 暴発
     if (pl.def?.category !== 'bind' && !pl.blocked && !this.defeated && (total.mp > 0 || total.exp > 0 || total.hp > 0 || pl.def?.category === 'attack') && this.tryBurst(e, pl.skillId)) {
@@ -1008,6 +1013,13 @@ export const enemyMethods = {
     }
   },
 
+  /** ゆっくり押し当てる子（balance.charmStrike.byGirl の status）：押し当て終わりに、一時状態が付く */
+  pressStatus(pl) {
+    const st = pl.strike.status;
+    if (!st?.id || this.bound || this.climax.isClimax()) return;
+    this.handleEvents(this.conditions.addStatus(st.id, st.turns ?? 1), pl.e, pl.skillId);
+  },
+
   // 回避率。技の基本値 + 選択肢・防御の上乗せ に、主人公の状態の倍率を掛ける
   evadeChance(nums, bonus = 0) {
     const base = nums.evade ?? 0;
@@ -1090,7 +1102,7 @@ export const enemyMethods = {
     // まわりに散った魔力が、すべてメイドの手元へ吸い寄せられる
     this.fx({ type: 'swirl', x: eb.x, y: eb.y - 20, shapes: ['dot', 'heart'], colors: ['#c9a6ff', theme.main, '#ffffff'], count: 24, r0: 220, r1: 6, turns: 0.8, life: 0.9, size: [3, 6], glow: true });
     this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 20 }, to: { x: eb.x, y: eb.y - 20 }, shapes: ['dot', 'heart'], colors: ['#c9a6ff', theme.main], count: 16, life: 0.5, spanSec: 0.3, arc: 30, size: [3, 6], glow: true });
-    this.fx({ type: 'damage', delay: 0.3, x: hb.x, y: this.head(this.exp.hero).y - 20, text: `MP -${amount}`, style: 'mp', big: true });
+    this.fx({ type: 'damage', delay: 0.3, x: hb.x, y: this.head(this.exp.hero).y - 20, text: `我慢 -${amount}`, style: 'mp', big: true });
     this.fx({ type: 'callout', delay: 0.5, x: eb.x, y: this.head(e).y - 34, text: '回収完了です', color: theme.main, size: 22 });
   },
 
@@ -1184,6 +1196,12 @@ export const enemyMethods = {
     return true;
   },
 
+  /** 技を当てた子のチャームポイントの絵の上に出す印（main.js が絵の位置へ動かし、絵を少し長く残す）。絵が無ければ、いつもの所 */
+  debuffAnchor() {
+    const e = this.debuffFrom;
+    return e ? { drain: e.id, hold: true } : {};
+  },
+
   // 蓄積デバフ・状態・進化のイベントを、ログ・音・演出にする
   handleEvents(events, e, skillId) {
     const hero = this.exp.hero;
@@ -1235,7 +1253,7 @@ export const enemyMethods = {
         case 'statusAdd': {
           const st = STATUSES[ev.id];
           this.emit('log', 'statusAdd', { status: st.name, turns: ev.turns });
-          this.fx({ type: 'callout', delay: 0.35, x: hb.x, y: hh.y - 70, text: st.name, color: st.color, size: 22 });
+          this.fx({ type: 'callout', delay: 0.35, x: hb.x, y: hh.y - 70, text: st.name, color: st.color, size: 22, ...this.debuffAnchor() });
           // 行動を失う状態：拘束中・絶頂中に付いた分は、解放後のターンへ持ち越さない
           if (ev.stun && !this.bound && !this.climax.isClimax()) this.stunTurns += ev.stun;
           break;
@@ -1246,7 +1264,7 @@ export const enemyMethods = {
           if (leak <= 0) break;
           hs.mp -= leak;
           this.conditions.run.leaked = (this.conditions.run.leaked ?? 0) + leak;
-          this.fx({ type: 'damage', x: hb.x, y: hh.y - 30, text: `MP -${leak}`, style: 'mp' });
+          this.fx({ type: 'damage', x: hb.x, y: hh.y - 30, text: `我慢 -${leak}`, style: 'mp' });
           this.fx({ type: 'burst', x: hb.x, y: hb.y - 10, shapes: ['heart', 'dot'], colors: ['#c08bff', '#ffc6e2'],
             count: 6, speed: [30, 80], size: [3, 6], life: 0.9, gravity: 140 });
           break;
@@ -1442,7 +1460,32 @@ export const enemyMethods = {
     const sizeMul = CS.powerSize?.[power] ?? 1;
     const plan = { beats: own.beats ?? CS.skillBeats, gapSec: own.gapSec ?? CS.gapSec, size: Math.round((own.size ?? CS.skillSize) * sizeMul), lead: CS.lead + (crit ? CS.critDelay : 0), pattern: own.pattern ?? this.strikePatternOf(skillId), power };
     const out = (e && this.girlHook?.('strikePlan', e, skillId, plan)) || plan;
-    return this.strikeTimes(out);
+    return this.strikeTimes(e && !out.event ? this.styleStrike(out, e) : out);
+  },
+
+  /**
+   * 子ごとの責め方（balance.charmStrike.byGirl・styles）。回数はそのまま
+   *   press：同じ間隔で、1 拍ずつゆっくり沈み込む（拍の間を gapMin 以上に）。押し当て終わりに一時状態
+   *   charge：もとのリズムのまま、1 拍目の前に長く溜める（strikeTimes で 1 拍目を「むわっ」に）
+   *   slam：同じ間隔で、拍ごとに上からゆっくり振り下ろす。落ちた瞬間が「むわっ」（strikeTimes で全部の拍を「むわっ」に）
+   */
+  styleStrike(plan, e) {
+    const CS = this.B.charmStrike;
+    const own = CS.byGirl?.[e.speciesId];
+    const S = own && CS.styles?.[own.style];
+    if (!S) return plan;
+    if (own.style === 'press') {
+      const P = plan.pattern && plan.pattern !== 'steady' ? CS.patterns[plan.pattern] : null;
+      const beats = P ? P.at.length : Math.max(1, plan.beats ?? 1);
+      return { ...plan, beats, gapSec: Math.max(plan.gapSec ?? CS.gapSec, S.gapMin), pattern: 'steady', style: 'press', sink: S.sinkSec, lead: plan.lead + S.sinkSec * 0.6, status: own.status ?? null };
+    }
+    if (own.style === 'charge') return { ...plan, style: 'charge', lead: plan.lead + S.chargeSec, preCharge: S.chargeSec };
+    if (own.style === 'slam') {
+      const P = plan.pattern && plan.pattern !== 'steady' ? CS.patterns[plan.pattern] : null;
+      const beats = P ? P.at.length : Math.max(1, plan.beats ?? 1);
+      return { ...plan, beats, gapSec: Math.max(plan.gapSec ?? CS.gapSec, S.gapMin), pattern: 'steady', style: 'slam', raise: S.raiseSec, lead: plan.lead + S.raiseSec };
+    }
+    return plan;
   },
 
   /** 技ごとのリズムの型（最上位技 build・大技 heavy2・遠くからの技 double・ほかは技ごとに決まった型） */
@@ -1473,8 +1516,20 @@ export const enemyMethods = {
 
   strikeTimes(plan) {
     const P = plan.pattern && plan.pattern !== 'steady' ? this.B.charmStrike.patterns[plan.pattern] : null;
-    if (!P) return { ...plan, at: Array.from({ length: Math.max(1, plan.beats) }, (_, i) => i * plan.gapSec), bloom: [], charge: 0 };
-    return { ...plan, beats: P.at.length, at: [...P.at], bloom: [...(P.bloom ?? [])], charge: P.charge ?? 0 };
+    const out = P
+      ? { ...plan, beats: P.at.length, at: [...P.at], bloom: [...(P.bloom ?? [])], charge: P.charge ?? 0 }
+      : { ...plan, at: Array.from({ length: Math.max(1, plan.beats) }, (_, i) => i * plan.gapSec), bloom: [], charge: 0 };
+    // 溜めの長い子：1 拍目も「むわっ」。溜めは preCharge 秒以上
+    if (plan.style === 'charge') {
+      out.bloom = [...new Set([0, ...out.bloom])];
+      out.charge = Math.max(out.charge, plan.preCharge ?? 0);
+    }
+    // 振り下ろす子：落ちた瞬間が、毎回「むわっ」。振り下ろしているあいだが溜め
+    if (plan.style === 'slam') {
+      out.bloom = out.at.map((_, i) => i);
+      out.charge = plan.raise ?? 0.75;
+    }
+    return out;
   },
 
   /**
@@ -1525,7 +1580,7 @@ export const enemyMethods = {
     const hb = this.body(this.exp.hero);
     const hy = this.head(this.exp.hero).y;
     this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 70, color: '#bff5e6', width: 5, alpha: 0.8, life: 0.8 });
-    this.fx({ type: 'damage', delay: 0.15, x: hb.x, y: hy - 44, text: `MP +${n}`, style: 'heal', big: true });
+    this.fx({ type: 'damage', delay: 0.15, x: hb.x, y: hy - 44, text: `我慢 +${n}`, style: 'heal', big: true });
     this.emit('log', 'nurseHeal', { name: e.name, amount: n });
     return n;
   },

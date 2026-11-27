@@ -34,13 +34,15 @@ export class CharmStrikeView {
   //   firstBeat：始まってから 1 拍目（押し付ける瞬間）までの秒数（技の当たりと、ポップアップ・音に合わせる）
   //   times：1 拍目からの拍の時刻（間隔がそろっていないリズム）・bloom：溜めて「むわっ」と広がる拍・charge：溜めの秒数
   //   power：技の強さの段（0〜4。combatEnemy.strikePower）。強いほど、輪が多く・光の筋・閃き・画面のふちの脈
-  async start({ speciesId, attr, beats = 1, gapSec = 0.32, size = 420, side = 'center', color = '#ff4fa3', firstBeat = IN_SEC, times = null, bloom = [], charge = 0, power = 1 }) {
+  //   press：ゆっくり押し当てる子（秒）。拍の press 秒前から、ゆっくり沈み込んで、拍で押し当てきる（0 ならいつもの、ぽんと当てる動き）
+  //   slam：振り下ろす子（秒）。拍ごとに絵が上へ持ち上がり、拍の slam 秒前から、ゆっくり振り下ろして、拍で落ちる（落ちた瞬間が「むわっ」）
+  async start({ speciesId, attr, beats = 1, gapSec = 0.32, size = 420, side = 'center', color = '#ff4fa3', firstBeat = IN_SEC, times = null, bloom = [], charge = 0, power = 1, press = 0, slam = 0 }) {
     const id = ++this.seq;
     const rel = times ?? Array.from({ length: Math.max(1, beats) }, (_, i) => i * gapSec);
     const beatAt = rel.map((t) => firstBeat + t);
     const blooms = (bloom ?? []).map((i) => beatAt[i]).filter((t) => t != null);
     const total = beatAt.at(-1) + 0.45 + OUT_SEC + (blooms.length ? 0.35 : 0);
-    this.active = { id, speciesId, attr, t: 0, total, beatAt, blooms, charge, size, side, color, canvas: null, power: Math.max(0, Math.min(4, power ?? 1)) };
+    this.active = { id, speciesId, attr, t: 0, total: total + (press > 0 ? 0.4 : 0), beatAt, blooms, charge, press, slam, size, side, color, canvas: null, power: Math.max(0, Math.min(4, power ?? 1)) };
     try {
       const img = await this.loadPortrait(speciesId);
       if (!img || this.active?.id !== id) return;
@@ -64,6 +66,13 @@ export class CharmStrikeView {
     return { x: cx, y: H * 0.52 - a.size * 0.22 };
   }
 
+  /** その子の絵が出ていれば、いまから sec 秒は消さない（技で付いたデバフを、絵の上で読めるように） */
+  holdFor(speciesId, sec) {
+    const a = this.active;
+    if (!a || a.speciesId !== speciesId) return;
+    a.total = Math.max(a.total, a.t + sec + OUT_SEC);
+  }
+
   update(dt) {
     const a = this.active;
     if (!a) return;
@@ -74,12 +83,45 @@ export class CharmStrikeView {
   /** いまの押し込み（拍のあと、すっと引く）0〜1.6。むわっの拍は大きく（2.2） */
   kickAt(a) {
     let k = 0;
+    // ゆっくり押し当てる：拍の press 秒前から沈み込み、拍で押し当てきって、ゆっくり離れる
+    if (a.press > 0) {
+      for (const b of a.beatAt) {
+        const d = a.t - b;
+        if (d > -a.press && d < 0) {
+          const u = (d + a.press) / a.press;
+          k = Math.max(k, 1.4 * u * u * (3 - 2 * u));
+        } else if (d >= 0 && d < 0.9) k = Math.max(k, 1.4 * Math.exp(-d * 3.2));
+      }
+      return k;
+    }
     for (const b of a.beatAt) {
       const d = a.t - b;
       const big = a.blooms.includes(b);
       if (d >= 0 && d < 0.6) k = Math.max(k, (big ? 2.2 : 1.6) * Math.exp(-d * (big ? 4.5 : 7)));
     }
     return k;
+  }
+
+  /**
+   * 振り下ろす子の、絵の持ち上がり（px。上がマイナス）：はじめは上で構え、拍の slam 秒前から、だんだん速く振り下ろして、拍で落ちる。
+   *   落ちたあとは、少し弾んでから、次の拍のためにまた持ち上がる
+   */
+  slamLift(a) {
+    if (!(a.slam > 0)) return 0;
+    const lift = a.size * 0.42;
+    const next = a.beatAt.find((b) => b > a.t);
+    const prev = [...a.beatAt].reverse().find((b) => b <= a.t);
+    if (prev != null && a.t - prev < 0.22) return Math.sin(((a.t - prev) / 0.22) * Math.PI) * -lift * 0.06;   // 落ちた瞬間：小さく弾む
+    if (next == null) return 0;   // 最後の拍のあとは、落ちたまま
+    const windStart = next - a.slam;
+    if (a.t >= windStart) {
+      const u = (a.t - windStart) / a.slam;
+      return -lift * (1 - u * u * u);   // ゆっくり → だんだん速く、振り下ろす
+    }
+    if (prev == null) return -lift;   // はじめは、上で構えている
+    const riseStart = prev + 0.22;
+    const k = Math.min(1, Math.max(0, (a.t - riseStart) / Math.max(0.05, windStart - riseStart)));
+    return -lift * (1 - (1 - k) * (1 - k));   // 次の拍のために、持ち上がる
   }
 
   /** 溜め（0〜1）：むわっの拍の charge 秒前から、ゆっくり迫ってふくらむ */
@@ -118,7 +160,7 @@ export class CharmStrikeView {
     const tremble = charge > 0 ? Math.sin(a.t * 70) * 2.5 * charge : 0;
     const approach = (0.82 + 0.18 * (fadeIn * fadeIn)) * (1 + 0.14 * charge * charge + 0.08 * bloom);   // 迫ってくる
     const cx = (a.side === 'left' ? W * 0.32 : a.side === 'right' ? W * 0.68 : W / 2) + m.dx + tremble;
-    const cy = H * 0.52 + m.dy;
+    const cy = H * 0.52 + m.dy + this.slamLift(a);   // 振り下ろす子：上から落ちてくる
     const s = a.size * approach;
     // 溜め：まわりが暗く沈み、絵だけが浮かぶ
     if (charge > 0) {

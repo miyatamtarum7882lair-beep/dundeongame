@@ -338,8 +338,8 @@ export const adventurerMethods = {
       this.hs.mp += add;
       const hb = this.body(this.exp.hero);
       this.fx({ type: 'flow', from: { x: b.x, y: y + 6 }, to: { x: hb.x, y: this.head(this.exp.hero).y + 6 }, shapes: ['star', 'dot'], colors: ['#9fe3ff', '#ffffff'], count: 12, size: [4, 7], life: 0.7, glow: true });
-      this.fx({ type: 'damage', delay: 0.5, x: hb.x, y: this.head(this.exp.hero).y - 20, text: `MP +${add}`, style: 'heal' });
-      names.push('魔力');
+      this.fx({ type: 'damage', delay: 0.5, x: hb.x, y: this.head(this.exp.hero).y - 20, text: `我慢 +${add}`, style: 'heal' });
+      names.push('我慢');
       giveItem(gift.item);
     } else if (gift.kind === 'item') {
       giveItem(gift.item);
@@ -568,8 +568,7 @@ export const adventurerMethods = {
     const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.floor(st.watchMpCarry)));
     if (mp > 0) {
       st.watchMpCarry -= mp;
-      hs.mp -= mp;
-      this.gainDrainExperience(e, mp * (this.B.bound.expShareRate ?? 0.5), { shared: true, npc: true, shown: 0 });   // ポップアップは、吸い上げのほう（主人公の単位）だけ
+      hs.mp -= mp;   // 我慢が削れるだけ（2026-11-27：前は、吸っている子が育った）
     }
     // 経験値が濃くなり、吸っている子の蓄積デバフが進む
     this.addDensity(W.densityPerSec * k * dt);

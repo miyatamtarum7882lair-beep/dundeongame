@@ -4,7 +4,7 @@
 export const DETOURS = [
   {
     id: 'spring', icon: '♨', name: '休憩の泉', color: '#9fe3ff',
-    desc: '澄んだ泉で、ひと休み。HP と MP がすべて回復する', risk: ''
+    desc: '澄んだ泉で、ひと休み。HP と我慢がすべて回復する', risk: ''
   },
   {
     id: 'merchant', icon: '⚖', name: '行商ちゃんの部屋', color: '#ffd36b',

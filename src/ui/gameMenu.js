@@ -55,7 +55,7 @@ function evolveConditionLines(p, B, raceId, sid, kind) {
     repeated_use: () => `この技を ${need} 回受ける${prog(need)}`,
     choice_count: () => `この技の誘惑を受け入れる・力比べに負ける${prog(need)}`,
     exp_absorbed: () => `この技で経験値を ${need} 吸われる${prog(need)}`,
-    mp_zero: () => `この技で MP を 0 にされる${prog(need)}`
+    mp_zero: () => `この技で我慢を 0 にされる${prog(need)}`
   }[rule?.type];
   lines.push(text ? `進化：${text()}` : '進化：この技は進化しない');
   if (ENEMIES_BY_ID[raceId]?.choiceSkill === sid || st.manual || st.timeout) {
@@ -147,7 +147,7 @@ export function openGameMenu(o) {
     const F = B.fall;
     const brow = rowGrid(box);
     brow('吸われる経験値', `×${(1 + F.drainPerLevel * cs.level).toFixed(2)}`);
-    brow('吸われる MP', `×${(1 + F.mpPerLevel * cs.level).toFixed(2)}`);
+    brow('削られる我慢', `×${(1 + F.mpPerLevel * cs.level).toFixed(2)}`);
     brow('一度に吸われる上限', `×${(1 + F.capPerLevel * cs.level).toFixed(2)}`);
     brow('次の絶頂で減る HP', `最大HPの ${Math.round((F.climaxHp[cs.level] ?? 0) * 100)}%（0 になったら負け）`);
     brow('これまでの最高', `${bestFallLevel(p)} 段`);
@@ -468,7 +468,7 @@ export function openGameMenu(o) {
   function renderBase() {
     const top = card('拠点');
     top.append(el('div', `雪辱ポイント：${p.rp ?? 0}`, { fontSize: '20px', fontWeight: 'bold', color: '#9fe3ff' }));
-    top.append(el('div', '敗北・ダンジョンクリアでもらえる。最大MP・所持金・お守りは次の冒険から、耐性と値引きはすぐに効く。',
+    top.append(el('div', '敗北・ダンジョンクリアでもらえる。我慢の最大値・所持金・お守りは次の冒険から、耐性と値引きはすぐに効く。',
       { fontSize: '12px', color: '#cbbbd0', marginTop: '4px' }));
     // デバッグ：雪辱ポイントと強化の段を直接変える
     const dbgRow = el('div', '', { display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px', alignItems: 'center' });
@@ -575,7 +575,7 @@ export function openGameMenu(o) {
     trow('吸われる経験値', pick(B.tuning.drainMuls.map((v) => [v, `×${v}${v === 1 ? '（標準）' : ''}`]), s.tuning.drainMul ?? 1, (v) => { s.tuning.drainMul = Number(v); }));
     trow('演出の頻度', pick([['low', '少なめ'], ['normal', '標準'], ['high', '多め']], s.tuning.showFreq ?? 'normal', (v) => { s.tuning.showFreq = v; }));
     trow('拘束の長さ', pick(B.tuning.bindLens.map((v) => [v, `×${v}${v === 1 ? '（標準）' : ''}`]), s.tuning.bindLen ?? 1, (v) => { s.tuning.bindLen = Number(v); }));
-    tune.append(el('div', '演出の頻度：見せつけ・なめた擦り付けの起こりやすさと、敵の1ターンに出る大きな演出の数。拘束の長さ：MP が吸われる速さ（長いほどゆっくり吸われる）。', { fontSize: '12px', color: '#cbbbd0', marginTop: '8px' }));
+    tune.append(el('div', '演出の頻度：見せつけ・なめた擦り付けの起こりやすさと、敵の1ターンに出る大きな演出の数。拘束の長さ：我慢が削られる速さ（長いほどゆっくり削られる）。', { fontSize: '12px', color: '#cbbbd0', marginTop: '8px' }));
     body.append(tune);
 
     const fx = card('演出');
@@ -589,7 +589,7 @@ export function openGameMenu(o) {
     sel.value = s.flashback;
     sel.addEventListener('change', () => { s.flashback = sel.value; o.onSettings(); });
     frow('フラッシュバック', sel);
-    for (const [key, label] of [['screenShake', '画面の揺れ'], ['kissMarks', 'キスマーク'], ['spatialAudio', '立体音響'], ['showMinimap', 'ミニマップ'], ['lowMpHeartbeat', 'MPが少ないときの鼓動']]) {
+    for (const [key, label] of [['screenShake', '画面の揺れ'], ['kissMarks', 'キスマーク'], ['spatialAudio', '立体音響'], ['showMinimap', 'ミニマップ'], ['lowMpHeartbeat', '我慢が少ないときの鼓動']]) {
       const c = el('input');
       c.type = 'checkbox';
       c.checked = s[key] !== false;

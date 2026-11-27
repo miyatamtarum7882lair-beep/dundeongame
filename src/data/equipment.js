@@ -15,7 +15,7 @@ export const PARTS = ['mouth', 'bust', 'hand', 'hip', 'foot'];
 //     firstStrike 無傷の子へ ×／eliteMul エリートへ ×／lowMpAttack MP が 3 割以下のとき ×／killHeal 倒すたび最大MPの + が戻る
 //     touchAdd 拳：さわり率 +（マイナスで減る）／touchDamage 拳：触れてしまっても、この割合のダメージ
 //     farMulAdd 槍：2 マス先の威力 +／pushAdd 槍：押し返す確率 +／nearMulAdd 弓：隣の子への威力 +／rangeAdd 弓・杖の射程 +
-//     splashAdd 杖：まわりへの威力 +／mpCostMul 杖：1 発の MP ×／resistAll 全部位の耐性 +／drainMul 吸われる MP ×
+//     splashAdd 杖：まわりへの威力 +／resistAll 全部位の耐性 +／drainMul 吸われる MP ×
 //     densityMul 経験値が濃くなる量 ×／expMul 倒したときの経験値 ×／goldMul 拾うお金 ×
 export const WEAPON_ITEMS = {
   // 剣：連撃で押し切る
@@ -23,7 +23,7 @@ export const WEAPON_ITEMS = {
   twinEdge: { type: 'sword', name: '双刃の剣', atk: 3, tier: 1, eff: { comboAdd: 0.05, comboMaxAdd: 1 }, desc: '連撃率 +5%・連撃の上限 +1' },
   roseRapier: { type: 'sword', name: '薔薇の細剣', atk: 9, tier: 2, eff: { comboAdd: 0.08 }, desc: '連撃率 +8%' },
   heartbreaker: { type: 'sword', name: '初恋破りの剣', atk: 7, tier: 2, eff: { firstStrike: 1.4 }, desc: '無傷の子へのダメージ +40%' },
-  bloodBlade: { type: 'sword', name: '吸い返しの刃', atk: 11, tier: 2, eff: { killHeal: 0.04, drainMul: 1.1 }, desc: '倒すたびに最大MPの 4% が戻る／吸われる MP +10%' },
+  bloodBlade: { type: 'sword', name: '吸い返しの刃', atk: 11, tier: 2, eff: { killHeal: 0.04, drainMul: 1.1 }, desc: '倒すたびに我慢の最大値の 4% が戻る／削られる我慢 +10%' },
   chainSaber: { type: 'sword', name: '連鎖のサーベル', atk: 10, tier: 3, eff: { chainAdd: 0.1 }, desc: '連撃が続くほど、さらに強くなる（1 回ごとに +10%）' },
   holySword: { type: 'sword', name: '聖騎士の剣', atk: 14, tier: 3, eff: { eliteMul: 1.2 }, desc: 'エリートへのダメージ +20%' },
   // 拳：一撃が重い。触れてしまう危うさ
@@ -50,14 +50,14 @@ export const WEAPON_ITEMS = {
   rapidBow: { type: 'bow', name: '連弩', atk: 6, tier: 2, eff: { comboAdd: 0.12 }, desc: '連撃率 +12%' },
   heartPiercer: { type: 'bow', name: 'ハート射抜きの弓', atk: 11, tier: 3, eff: { eliteMul: 1.3, expMul: 1.1 }, desc: 'エリートへ +30%・倒したときの経験値 +10%' },
   starBow: { type: 'bow', name: '星読みの弓', atk: 13, tier: 3, eff: { rangeAdd: 1 }, desc: '射程 +1' },
-  // 杖：MP で撃つ
+  // 杖：遠くを撃つ（2026-11-27：撃つたびに使っていた MP は、無くした）
   oakStaff: { type: 'staff', name: '樫の杖', atk: 5, tier: 1, desc: '素直な杖' },
-  thriftWand: { type: 'staff', name: '節約の小杖', atk: 2, tier: 1, eff: { mpCostMul: 0.6 }, desc: '1 発の MP -40%' },
-  moonStaff: { type: 'staff', name: '月光の杖', atk: 9, tier: 2, eff: { mpCostMul: 0.85 }, desc: '1 発の MP -15%' },
+  thriftWand: { type: 'staff', name: '節約の小杖', atk: 2, tier: 1, eff: { splashAdd: 0.15 }, desc: 'まわりに弾ける威力 +15%' },
+  moonStaff: { type: 'staff', name: '月光の杖', atk: 10, tier: 2, desc: '澄んだ光の杖' },
   burstRod: { type: 'staff', name: '炸裂の杖', atk: 7, tier: 2, eff: { splashAdd: 0.3 }, desc: 'まわりに弾ける威力 +30%' },
-  prayerStaff: { type: 'staff', name: '祈りの杖', atk: 6, tier: 2, eff: { killHeal: 0.03, mpCostMul: 0.85 }, desc: '倒すたびに最大MPの 3% が戻る・1 発の MP -15%' },
+  prayerStaff: { type: 'staff', name: '祈りの杖', atk: 6, tier: 2, eff: { killHeal: 0.03 }, desc: '倒すたびに、我慢が最大の 3% 戻る' },
   starStaff: { type: 'staff', name: '星屑の杖', atk: 13, tier: 3, eff: { splashAdd: 0.15 }, desc: 'まわりに弾ける威力 +15%' },
-  abyssStaff: { type: 'staff', name: '深淵の杖', atk: 18, tier: 3, eff: { mpCostMul: 1.6, lowMpAttack: 1.5 }, desc: 'とても強いが 1 発の MP +60%。MP が 3 割以下だと、さらに ×1.5' }
+  abyssStaff: { type: 'staff', name: '深淵の杖', atk: 15, tier: 3, eff: { lowMpAttack: 1.5 }, desc: 'とても強い。我慢が 3 割以下だと、さらに ×1.5' }
 };
 
 // ---- 防具（resists：部位ごとの耐性）----
@@ -108,7 +108,7 @@ export function armorMpRate(item) {
 /** 防具の説明（耐性＋最大MP）例：胸+10 尻+10・最大MP +12% */
 export function armorText(item) {
   const r = armorMpRate(item);
-  return `${resistText(item?.resists)}${r ? `・最大MP +${Math.round(r * 100)}%` : ''}`;
+  return `${resistText(item?.resists)}${r ? `・我慢の最大値 +${Math.round(r * 100)}%` : ''}`;
 }
 
 /** 防具の耐性の短い説明（例：胸+10 尻+10） */

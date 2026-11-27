@@ -14,6 +14,7 @@ import { sayLater, pick } from './common.js';
 import { escalation, escalationCap, escalateFx, evAssist, evAssistLast } from './girlEvent.js';
 import { bfsDistances } from '../../dungeon/gridMath.js';
 import { enemyLevelUp } from '../enemyStats.js';
+import { enemyLevelDrainMul as lvMul } from '../drainLevel.js';
 import { afterLine } from '../../data/aftermathLines.js';
 
 const ID = 'hipThief';
@@ -197,7 +198,7 @@ export const hthKit = {
     if (skillId !== 'hthHame') return plan;
     const E = cfg(this).event;
     const i = Math.max(0, Math.min(E.rounds - 1, (e.hthRound ?? 1) - 1));
-    return { ...plan, beats: E.roundBeats[i], gapSec: E.roundGap[i], pattern: 'steady', size: Math.round((plan.size ?? 440) * (1.1 + 0.15 * i)) };
+    return { ...plan, beats: E.roundBeats[i], gapSec: E.roundGap[i], pattern: 'steady', event: true, size: Math.round((plan.size ?? 440) * (1.1 + 0.15 * i)) };
   },
 
   /** おしりでハメハメの続き（果てて、絶頂の演出が終わったら、すぐ次へ）。ぜんぶ終わったら、消える */
@@ -265,12 +266,16 @@ export const hthKit = {
     else if (skillId === 'hthTrap') this.replantFloorTraps?.(2);
     if (skillId === 'hthPush' && flag(this, 'pri') && Math.random() < 0.25) this.handleEvents(this.conditions.addStatus('gazeLocked', 1), e, skillId);
     if (skillId === 'hthPush' && flag(this, 'bounce')) bounceHero(this, e);   // 弾むお尻（ウェブ）
-    // ぜんぶ盗っちゃう（ウェブ）：壁ぎわで当てると、MP を盗む（倒すと返る）
-    if (flag(this, 'loot') && atWall(this)) {
-      const mp = this.gimmickDrain(e, 0.06, 'hip', 'ぜんぶ盗っちゃう');
-      if (mp > 0) {
-        e.nekoLoot = (e.nekoLoot ?? 0) + mp;
-        this.fx({ type: 'callout', delay: 0.2, x: this.body(e).x, y: this.head(e).y - 34, text: `盗まれた（MP ${mp}）`, color: '#ff9933', size: 15, life: 1.3, rise: 10 });
+    // ぜんぶ盗っちゃう（ウェブ）：壁ぎわで当てると、経験値を直接盗む（2026-11-27。前は MP を盗んで、倒すと返った）
+    if (flag(this, 'loot') && atWall(this) && !this.bound && !this.solo) {
+      this.drainAttr = 'hip';
+      const res = this.drainHeroExp(0.015 * lvMul(e.level, this.B));
+      this.drainAttr = null;
+      if (res.lost > 0) {
+        if (res.units > 0) this.gainDrainExperience(e, res.units);
+        const hb = this.body(this.exp.hero);
+        this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: this.head(this.exp.hero).y - 26, text: `EXP -${res.lost}`, style: 'exp', drain: e.id });
+        this.fx({ type: 'callout', delay: 0.2, x: this.body(e).x, y: this.head(e).y - 34, text: 'ぜんぶ、盗っちゃった♡', color: '#ff9933', size: 15, life: 1.3, rise: 10 });
       }
     }
     if (WALL.includes(skillId)) this.charmGlimpse(e, 'hip', 'glimpse', { key: ID, gap: 0, force: true, scale: 1.25, sec: 1.8 });

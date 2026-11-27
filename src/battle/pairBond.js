@@ -427,9 +427,9 @@ export class PairBonds {
     if (mp + res.lost > 0) {
       c.fx({ type: 'flow', from: { x: hb.x, y: hy + 6 }, to: { x: mid.x, y: mid.y - 30 }, shapes: ['heart', 'heartLine', 'dot'], colors: [ta.main, tb.main, '#b85cff'], count: 10 + Math.round(10 * k), size: [4, 8], life: 0.8, glow: true });
       if (res.lost > 0) c.fx({ type: 'damage', delay: 0.3, x: hb.x, y: hy - 30, text: `EXP -${res.lost}`, style: 'exp' });
-      else if (mp > 0) c.fx({ type: 'damage', delay: 0.3, x: hb.x, y: hy - 30, text: `MP -${mp}`, style: 'mp' });
+      else if (mp > 0) c.fx({ type: 'damage', delay: 0.3, x: hb.x, y: hy - 30, text: `我慢 -${mp}`, style: 'mp' });
       const mem = membersOf(pair);
-      for (const u of mem) c.later(0.6, () => c.gainDrainExperience(u, (mp + res.units) / mem.length));
+      if (res.units > 0) for (const u of mem) c.later(0.6, () => c.gainDrainExperience(u, res.units / mem.length));
     }
     // 熱の伝染：まわりの敵も火照って、主人公のもとへ寄ってくる
     let heated = 0;
@@ -554,8 +554,6 @@ export class PairBonds {
     if (mp > 0) {
       pair.gazeMpCarry -= mp;
       hs.mp -= mp;
-      const mem = membersOf(pair);
-      for (const u of mem) c.gainDrainExperience(u, (mp * c.B.bound.expShareRate) / mem.length);
     }
     // 経験値も、少しずつ抜けていく
     if (G.expPerSec) {

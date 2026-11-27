@@ -21,7 +21,7 @@ export const HERO_WEB = {
       node('拳の開放', '拳を持っていけるようになる（正面の 1 マス。一撃が重い）', { unlockFist: 1 }, 'weapon'),
       node('槍の開放', '槍を持っていけるようになる（前 3 マス ＋ 2 マス先。間合いを保つ）', { unlockSpear: 1 }, 'weapon'),
       node('弓の開放', '弓を持っていけるようになる（直線の遠くまで。寄られると弱い）', { unlockBow: 1 }, 'weapon'),
-      node('杖の開放', '杖を持っていけるようになる（直線の先で弾ける。1 発ごとに MP）', { unlockStaff: 1 }, 'weapon')
+      node('杖の開放', '杖を持っていけるようになる（直線の先で弾ける）', { unlockStaff: 1 }, 'weapon')
     ],
     minor: [
       node('拳の熟練', '拳のスキル・能力が、すべて候補に出る', { mastery_fist: 2 }, 'passive'),
@@ -38,17 +38,17 @@ export const HERO_WEB = {
       node('折れない心', '最大 HP +100・耐性 +24 に', { maxHp: 10, resistAll: 8 }, 'passive')
     ],
     minor: [
-      node('魔力の器 I', '最大 MP +150', { maxMp: 3 }),
-      node('魔力の器 II', '最大 MP +300 に', { maxMp: 6 }),
+      node('我慢の器 I', '我慢の最大値 +150', { maxMp: 3 }),
+      node('我慢の器 II', '我慢の最大値 +300 に', { maxMp: 6 }),
       node('経験の心得', '敵を倒したときの経験値 +24%', { expBonus: 3 }),
-      node('満ちる器', '最大 MP +500・経験値 +40% に', { maxMp: 10, expBonus: 5 })
+      node('満ちる器', '我慢の最大値 +500・経験値 +40% に', { maxMp: 10, expBonus: 5 })
     ]
   },
   // 道具と探索：索敵（ミニマップに敵が映る範囲）・階段の気配・補充の心得（拠点の補充の箱）が柱。行商ちゃん・落とし物などを添える
   tease: {
     major: [
       node('索敵 I', 'ミニマップに、まわり 8 マスの敵が映る（はじめは、見えている敵だけ）', { searchSense: 1 }, 'passive'),
-      node('補充の心得 I', '補充の箱で、魔力の小瓶 2・浄めの雫 1 まで補充できる。冒険に小瓶を 1 つ持っていく', { refill: 1, startVial: 1 }, 'item'),
+      node('補充の心得 I', '補充の箱で、気付けの小瓶 2・浄めの雫 1 まで補充できる。冒険に小瓶を 1 つ持っていく', { refill: 1, startVial: 1 }, 'item'),
       node('索敵 II', 'ミニマップに、まわり 16 マスの敵が映る。行商ちゃんが店を開いている確率 +30%', { searchSense: 2, merchantLuck: 3 }, 'passive'),
       node('索敵 III', 'ミニマップに、階のすべての敵が映る。寄り道の選択肢 +1・力を呼び戻す量 +30%', { searchSense: 3, detourPlus: 1, restoreUp: 3 }, 'passive')
     ],

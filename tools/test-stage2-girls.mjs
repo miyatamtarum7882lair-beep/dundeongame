@@ -102,24 +102,24 @@ for (const id of STAGE2) {
   assert.ok(t3.exp.units.filter((u2) => u2.clone).length > n0, 'HP 50% を切ると、仮面舞踏会（分身がそろう）');
 }
 
-// ---- ねこみみメイド：盗む → 倒すと返る。シーフが近いと渡す ----
+// ---- ねこみみメイド：経験値を直接つまみ食いする（我慢＝MP は盗まない。倒しても返らない）。シーフが近いと分け前を渡す ----
 {
+  const xpBelow = (c, lv, ex) => c.hs.level < lv || (c.hs.level === lv && c.hs.exp < ex);   // 経験値が減った
   const t = setup();
   const neko = put(t, 'nekoMaid', 1, 0);
   const mp0 = t.c.hs.mp;
+  const [lv0, ex0] = [t.c.hs.level, t.c.hs.exp];
   const { steal } = await import('../src/battle/girls/nekoMaid.js');
   steal(t.c, neko, true);
-  assert.ok(neko.nekoLoot > 0 && t.c.hs.mp < mp0, '盗まれた');
+  assert.ok(xpBelow(t.c, lv0, ex0) && neko.nekoLootN === 1, 'つまみ食いされた（経験値）');
+  assert.equal(t.c.hs.mp, Math.min(mp0, t.c.hs.maxMp), '我慢は盗まない（レベルが下がった分、最大が下がるだけ）');
   assert.ok(t.c.meter('nekoMaid.snack') > 0, 'つまみ食い');
-  const mp1 = t.c.hs.mp;
-  t.c.killEnemy(neko, 0);
-  assert.ok(t.c.hs.mp > mp1, '倒すと、返ってくる');
   const t2 = setup();
   const n2 = put(t2, 'nekoMaid', 1, 0);
   const th = put(t2, 'hipThief', 2, 1);
   steal(t2.c, n2, true);
-  assert.equal(n2.nekoLoot, 0, 'シーフに渡した');
-  assert.ok(th.nekoLoot > 0 && th.girlBoost > 1, 'もらった子が強くなる');
+  assert.equal(n2.nekoLootN, 0, 'シーフに渡した');
+  assert.ok(th.nekoLootN > 0 && th.girlBoost > 1, 'もらった子が強くなる');
 }
 
 // ---- あしうら小悪魔：転ばせたら、にゅっこにゅっこ（細かい拍がたくさん） ----

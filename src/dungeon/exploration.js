@@ -757,7 +757,7 @@ export class Exploration extends Emitter {
       if (short > 0) {
         const mp = Math.min(c.mpRoom(), short * 2);
         c.hs.mp -= mp;
-        c.fx({ type: 'callout', delay: 0.4, x: hb.x, y: c.head(this.hero).y - 90, text: `お金が足りない……体で払う（MP -${mp}）`, color: '#ff7ac8', size: 20 });
+        c.fx({ type: 'callout', delay: 0.4, x: hb.x, y: c.head(this.hero).y - 90, text: `お金が足りない……体で払う（我慢 -${mp}）`, color: '#ff7ac8', size: 20 });
       }
       c.fx({ type: 'impact', x: p.x, y: p.y - 20, size: 60, color: '#e8e0ff' });
       c.fx({ type: 'burst', x: p.x, y: p.y - 30, shapes: ['star', 'dot', 'heartLine'], colors: ['#ffffff', '#c9b8ff', '#ffd6ec'], count: grand ? 40 : 24, speed: [100, 280], size: [3, 8], life: 0.8, gravity: 260 });
@@ -837,7 +837,7 @@ export class Exploration extends Emitter {
     this.stairsRevealed = true;
     c.emit('se', { id: 'holyChime', tx: x, ty: y });
     c.fx({ type: 'ring', x: hb.x, y: hb.y - 20, r: 120, color: '#ffd36b', width: 5, alpha: 0.8, life: 0.9 });
-    if (mp > 0) c.fx({ type: 'damage', delay: 0.2, x: hb.x, y: c.head(this.hero).y - 20, text: `MP +${mp}`, style: 'heal' });
+    if (mp > 0) c.fx({ type: 'damage', delay: 0.2, x: hb.x, y: c.head(this.hero).y - 20, text: `我慢 +${mp}`, style: 'heal' });
     c.fx({ type: 'callout', x: hb.x, y: c.head(this.hero).y - 80, text: `チリーン♪ ボーイさんのお世話（${heard} 人が気づいた）`, color: '#ffd36b', size: 20, life: 1.8 });
     c.emit('log', 'bellRung', { count: heard, mp, gold: tip });
     return true;

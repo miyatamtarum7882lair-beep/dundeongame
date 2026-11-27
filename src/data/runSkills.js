@@ -13,14 +13,14 @@ import { B as BAL } from './balance.js';
 
 export const RUN_SKILLS = [
   { id: 'attackCap', name: '攻撃上限アップ', icon: '▲', max: 2, desc: (v) => `攻撃力 +${pct(v.attackCap)}（どの武器でも）` },
-  { id: 'mpUp', name: '魔力の泉', icon: '◆', max: 3, desc: (v) => `最大MP +${v.mpUp}（この冒険のあいだ）。MP も ${v.mpUp} 回復する` },
-  { id: 'drainGuard', name: '吸われにくい体', icon: '◇', max: 3, desc: (v) => `吸われる MP -${pct(v.drainGuard)}` },
+  { id: 'mpUp', name: '忍耐の泉', icon: '◆', max: 3, desc: (v) => `我慢の最大値 +${v.mpUp}（この冒険のあいだ）。我慢も ${v.mpUp} 回復する` },
+  { id: 'drainGuard', name: '吸われにくい体', icon: '◇', max: 3, desc: (v) => `削られる我慢 -${pct(v.drainGuard)}` },
   { id: 'coolHead', name: '冷静な頭', icon: '❄', max: 2, desc: (v) => `いまの経験値の濃さを半分にする。この冒険のあいだ、濃くなる量 -${pct(v.coolHead)}` },
-  { id: 'killHeal', name: '勝利の一息', icon: '♪', max: 2, desc: (v) => `敵を倒すたび、MP が最大値の ${pct(v.killHeal)} 回復する` },
+  { id: 'killHeal', name: '勝利の一息', icon: '♪', max: 2, desc: (v) => `敵を倒すたび、我慢が最大値の ${pct(v.killHeal)} 回復する` },
   { id: 'heartGuard', name: '心の盾', icon: '♡', max: 2, desc: (v) => `すべてのチャームポイントへの耐性 +${v.heartGuard}（吸われる量にだけ効く。脱出のクリック数は変わらない）` },
   { id: 'quickMind', name: '早い立ち直り', icon: '⟲', max: 2, desc: (v) => `すべてのスキルのクールダウン -${pct(v.quickMind)}` },
   { id: 'keenEye', name: '見切りの目', icon: '◎', max: 2, desc: (v) => `敵の技を避ける確率 +${pct(v.keenEye)}` },
-  { id: 'calmBreath', name: '静かな呼吸', icon: '〜', max: 2, desc: (v) => `拘束されていないとき、毎ターン MP が最大値の ${pct(v.calmBreath)} 回復する` },
+  { id: 'calmBreath', name: '静かな呼吸', icon: '〜', max: 2, desc: (v) => `拘束されていないとき、毎ターン我慢が最大値の ${pct(v.calmBreath)} 回復する` },
 
   // ---- 武器の能力（その武器のときだけ） ----
   { id: 'swordEdge', weapon: 'sword', name: '剣の冴え', icon: '⚔', max: 2, desc: (v) => `剣の攻撃力 +${pct(v.swordEdge)}` },
@@ -36,7 +36,7 @@ export const RUN_SKILLS = [
   { id: 'bowRange', weapon: 'bow', name: '鷹の目', icon: '➹', max: 2, desc: (v) => `弓の射程 +${v.bowRange} マス` },
   { id: 'bowRapid', weapon: 'bow', name: '速射', icon: '➹', max: 2, desc: (v) => `弓の連撃率 +${pct(v.bowRapid)}` },
   { id: 'staffPower', weapon: 'staff', name: '魔導の極み', icon: '✶', max: 2, desc: (v) => `杖の攻撃力 +${pct(v.staffPower)}` },
-  { id: 'staffThrift', weapon: 'staff', name: '魔力の節約', icon: '✶', max: 2, desc: (v) => `杖で撃つときの MP -${pct(v.staffThrift)}` },
+  { id: 'staffThrift', weapon: 'staff', name: '弾ける光', icon: '✶', max: 2, desc: (v) => `杖のまわりへの威力 +${pct(v.staffThrift)}` },
   { id: 'staffSplash', weapon: 'staff', name: '爆ぜる魔力', icon: '✶', max: 2, desc: (v) => `当たった子のまわりへの威力 +${pct(v.staffSplash)}` },
 
   // ---- 武器技（押して使う。その武器のときだけ。冒険のはじめから持っている）。tech：sig 固有技・area 範囲技（拳は 2 つ目の技） ----
@@ -61,12 +61,12 @@ export const RUN_SKILLS = [
   { id: 'stealth', move: true, name: '気配消し', icon: '☾', active: true, color: '#b9a6ff', desc: (v, a) => `${a.stealth.turns} ターンのあいだ、隣に来るまで敵に気づかれない（匂いでも見つからない）` },
   { id: 'blink', move: true, name: '瞬間移動', icon: '➹', active: true, color: '#9ff0ff', desc: (v, a) => `${a.blink.minDist} マス以上離れた、近くに敵のいない場所へ跳ぶ` },
   // 整える
-  { id: 'heal', name: '癒しの祈り', icon: '✚', active: true, color: '#7dffb0', desc: (v, a) => `MP を最大値の ${pct(a.heal.mpRate)} 回復する` },
+  { id: 'heal', name: '癒しの祈り', icon: '✚', active: true, color: '#7dffb0', desc: (v, a) => `我慢を最大値の ${pct(a.heal.mpRate)} 回復する` },
   { id: 'coolSplash', name: '冷や水', icon: '≈', active: true, color: '#7fd0ff', desc: (v, a) => `経験値の濃さを ${pct(1 - a.coolSplash.densityMul)} 下げる` },
   // 守る
   { id: 'mikiri', name: '見切り', icon: '⟡', active: true, color: '#c8f0ff', desc: (v, a) => `${a.mikiri.turns} ターンのあいだ、敵の技を避ける確率 +${pct(a.mikiri.evade)}` },
   { id: 'steadfast', name: '不動の心', icon: '⛰', active: true, color: '#ffd6a0', desc: (v, a) => `いまの状態異常を消し、蓄積デバフのゲージを ${a.steadfast.gaugeDrop} 下げる。${a.steadfast.turns} ターンのあいだ、新しい状態異常にかからない` },
-  { id: 'barrier', name: '聖なる結界', icon: '◈', active: true, color: '#fff0a0', desc: (v, a) => `${a.barrier.turns} ターンのあいだ、吸われる MP・経験値 -${pct(1 - a.barrier.drainMul)}` },
+  { id: 'barrier', name: '聖なる結界', icon: '◈', active: true, color: '#fff0a0', desc: (v, a) => `${a.barrier.turns} ターンのあいだ、削られる我慢・吸われる経験値 -${pct(1 - a.barrier.drainMul)}` },
   // 止める・攻める
   { id: 'flash', name: '閃光', icon: '☀', active: true, color: '#fff6a8', desc: (v, a) => `${a.flash.range} マス以内の見えている敵を、${a.flash.stun} ターンひるませる（動けない）` },
   { id: 'seal', name: '封印の印', icon: '⊘', active: true, color: '#e0c0ff', desc: (v, a) => `${a.seal.range} マス以内のいちばん近い見えている敵に印。${a.seal.turns} ターンのあいだ、技も拘束も使えず、ついてくるだけになる` },

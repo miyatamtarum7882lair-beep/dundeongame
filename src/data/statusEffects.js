@@ -24,13 +24,13 @@ export function statusEffectLines(id) {
   if (d.stun) lines.push(`${d.stun} ターン、動けない`);
   const m = d.mult ?? {};
   if (m.evade != null) lines.push(m.evade === 0 ? '敵の技を、まったくかわせない' : `敵の技をかわしにくい（かわす力 -${pct(1 - m.evade)}）`);
-  if (m.drainTaken != null) lines.push(`吸われる MP・経験値 +${pct(m.drainTaken - 1)}`);
+  if (m.drainTaken != null) lines.push(`削られる我慢・吸われる経験値 +${pct(m.drainTaken - 1)}`);
   if (m.expTaken != null) lines.push(`吸われる経験値 +${pct(m.expTaken - 1)}`);
   if (m.escapeNeed != null) lines.push(`拘束から抜け出しにくい（必要なもがき +${pct(m.escapeNeed - 1)}）`);
   if (m.attack != null) lines.push(`攻撃力 -${pct(1 - m.attack)}（いくつ重なっても、半分より下がらない）`);
   if (d.touchChance) lines.push(`攻撃すると、${pct(d.touchChance)} の確率でチャームポイントに触れてしまう`);
   if (m.struggle != null) lines.push(`もがいても効きにくい（1回で進む量 -${pct(1 - m.struggle)}）`);
-  if (d.mpLeak) lines.push(`毎ターン、最大MPの ${pct(d.mpLeak)} が漏れていく`);
+  if (d.mpLeak) lines.push(`毎ターン、我慢が最大値の ${pct(d.mpLeak)} ずつゆるんでいく`);
   if (d.backBind) lines.push(`背後から拘束されやすい${d.attrs?.length ? `（${d.attrs.map((a) => ATTRS[a]?.label ?? a).join('・')}）` : ''}`);
   if (d.lure) lines.push('印を付けた子が、どこにいても追ってくる');
   if (d.condTick) lines.push(`付いている間、毎ターン「${CONDITIONS[d.condTick.id]?.name ?? d.condTick.id}」が溜まる`);

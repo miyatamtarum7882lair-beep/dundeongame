@@ -203,7 +203,7 @@ export class Combat extends Emitter {
     if (add <= 0 || this.hs.mp >= this.hs.maxMp) return;
     this.hs.mp = Math.min(this.hs.maxMp, this.hs.mp + add);
     const hb = this.body(this.exp.hero);
-    this.fx({ type: 'damage', delay: 0.6, x: hb.x + 26, y: this.head(this.exp.hero).y - 20, text: `MP +${add}`, style: 'mp' });
+    this.fx({ type: 'damage', delay: 0.6, x: hb.x + 26, y: this.head(this.exp.hero).y - 20, text: `我慢 +${add}`, style: 'mp' });
   }
 
   // ---- 位置（ワールド座標。ドット層と同じ座標）----

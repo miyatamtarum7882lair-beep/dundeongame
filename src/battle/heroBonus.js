@@ -58,7 +58,7 @@ export function relicEff(save) {
     attackMul: 1, comboAdd: 0, noCombo: false, expMul: 1, drainMul: 1, touchAny: 0, killDensity: 0, spawnMul: 1, stairsAtStart: false, pursuerAlways: false, debuffMul: 1,
     killHeal: 0, resistAll: 0, goldMul: 1, rangeAdd: 0, densityMul: 1, firstStrike: 1, eliteMul: 1, lowMpAttack: 1, skillCdMul: 1, climaxHpMul: 1,
     // 武器の効果（data/equipment.js の WEAPON_ITEMS の eff）
-    touchAdd: 0, touchDamage: 0, chainAdd: 0, comboMaxAdd: 0, farMulAdd: 0, pushAdd: 0, nearMulAdd: 0, splashAdd: 0, mpCostMul: 1
+    touchAdd: 0, touchDamage: 0, chainAdd: 0, comboMaxAdd: 0, farMulAdd: 0, pushAdd: 0, nearMulAdd: 0, splashAdd: 0
   };
   // ニヤけ顔の淫魔の「背後の結界」：封印されている間は、装飾品が効かない
   const sealed = (save.currentRun?.heroStatus?.statuses ?? []).some((s) => s.id === 'relicSealed');
@@ -70,7 +70,7 @@ export function relicEff(save) {
   }
   // 拾った武器の効果（封印されても、武器は効く）
   const w = weaponItemEff(weaponItemOf(save));
-  for (const k of ['attackMul', 'expMul', 'drainMul', 'goldMul', 'densityMul', 'firstStrike', 'eliteMul', 'lowMpAttack', 'mpCostMul']) if (w[k]) out[k] *= w[k];
+  for (const k of ['attackMul', 'expMul', 'drainMul', 'goldMul', 'densityMul', 'firstStrike', 'eliteMul', 'lowMpAttack']) if (w[k]) out[k] *= w[k];
   for (const k of ['comboAdd', 'killHeal', 'resistAll', 'rangeAdd', 'touchAdd', 'touchDamage', 'chainAdd', 'comboMaxAdd', 'farMulAdd', 'pushAdd', 'nearMulAdd', 'splashAdd']) if (w[k]) out[k] += w[k];
   return out;
 }
@@ -148,18 +148,10 @@ export function weaponRange(save, B) {
   return base + (id === 'bow' ? lv(rs, 'bowRange') * V.bowRange : 0) + add;
 }
 
-/** 杖で 1 発撃つときの MP（最大MPの割合 → 数） */
-export function staffMpCost(save, B) {
-  const { rs, V } = parts(save, B);
-  const hs = save.currentRun.hero;
-  const k = Math.max(0, 1 - lv(rs, 'staffThrift') * V.staffThrift);
-  return Math.max(1, Math.round((hs?.maxMp ?? 0) * B.weapons.staff.mpCost * k * relicEff(save).mpCostMul));
-}
-
 /** 杖：当たった子のまわりへの威力 */
 export function staffSplashMul(save, B) {
   const { rs, V } = parts(save, B);
-  return B.weapons.staff.splashMul + lv(rs, 'staffSplash') * V.staffSplash + relicEff(save).splashAdd;
+  return B.weapons.staff.splashMul + lv(rs, 'staffSplash') * V.staffSplash + lv(rs, 'staffThrift') * V.staffThrift + relicEff(save).splashAdd;   // 魔力の節約：2026-11-27 から、まわりへの威力
 }
 
 /** 槍：2 マス先の威力と、押し返す確率 */

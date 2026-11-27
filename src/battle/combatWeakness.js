@@ -24,7 +24,7 @@ export const weaknessMethods = {
       const hero = this.exp.hero;
       if (hero) {
         const hb = this.body(hero);
-        this.fx({ type: 'callout', delay, x: hb.x, y: this.head(hero).y - 150, text: `【専用】${def.label}が刻まれた`, color: '#ffd36b', size: 26, life: 3.0, wobble: 0.06 });
+        this.fx({ type: 'callout', delay, x: hb.x, y: this.head(hero).y - 150, text: `【専用】${def.label}が刻まれた`, color: '#ffd36b', size: 26, life: 3.0, wobble: 0.06, ...(this.debuffAnchor?.() ?? {}) });
         this.fx({ type: 'wash', delay, color: def.color, alpha: 0.3, mode: 'edge', life: 1.6, inSec: 0.1 });
       }
       this.deepenDebuff?.(`weak:${id}`, `【専用】${def.label}`);
@@ -39,7 +39,7 @@ export const weaknessMethods = {
       const hero = this.exp.hero;
       if (hero && !marked) {
         const hb = this.body(hero);
-        this.fx({ type: 'callout', delay, x: hb.x + 60, y: this.head(hero).y - 140, text: `${def.label} +${round1(ev.after - ev.before)}%（${round1(ev.after)}%）`, color: def.color, size: 18, life: 2.0, rise: 14 });
+        this.fx({ type: 'callout', delay, x: hb.x + 60, y: this.head(hero).y - 140, text: `${def.label} +${round1(ev.after - ev.before)}%（${round1(ev.after)}%）`, color: def.color, size: 18, life: 2.0, rise: 14, ...(this.debuffAnchor?.() ?? {}) });
       }
       this.emit('log', 'weaknessUp', { label: def.label, add: round1(ev.after - ev.before), pct: round1(ev.after) });
     }

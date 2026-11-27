@@ -136,7 +136,7 @@ export const floorTrapMethods = {
       case 'healSpring': {
         const n = Math.min(hs.maxMp - hs.mp, Math.round(hs.maxMp * T.heal));
         hs.mp += n;
-        this.fx({ type: 'damage', x: hb.x, y: hy - 20, text: `MP +${n}`, style: 'heal' });
+        this.fx({ type: 'damage', x: hb.x, y: hy - 20, text: `我慢 +${n}`, style: 'heal' });
         break;
       }
       case 'guardBlessing': this.buffs.add('drainGuard', T.buffTurns); break;
