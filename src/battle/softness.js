@@ -61,11 +61,6 @@ export function bindersSoftness(binders, B, p = null) {
   return { drainMul: avg('drainMul'), escapeMul: avg('escapeMul') };
 }
 
-// 拳で殴ったときの、柔らかさによる接触率の加算分
-export function touchChanceAddFor(raceId, attr, B, p = null) {
-  return softnessEffects(getSoftness(raceId, attr, B, p), B).touchChanceAdd;
-}
-
 // 図鑑用
 export function buildSoftnessList(raceId, B, p = null) {
   const attrs = charmAttrsOf(raceId).filter((a) => a !== 'all');

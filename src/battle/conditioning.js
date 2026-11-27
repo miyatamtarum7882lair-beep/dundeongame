@@ -233,7 +233,7 @@ export class HeroConditions {
     }
     // なめられ（暴発のあと）：一時状態と同じ形で
     const run = this.run;
-    if ((run.mockTurns ?? 0) > 0) rows.push({ id: 'w10:mockTurns', kind: 'state', label: 'なめられ', detail: `${Math.round(run.mockTurns)}T`, ratio: Math.min(1, run.mockTurns / 15), color: '#ff9fd0', desc: ['暴発してしまって、女の子たちに見下されている', '焦らしが長く、早く始まる。拘束で焦らされている最中は、もがいても抜けられない'] });
+    if ((run.mockTurns ?? 0) > 0) rows.push({ id: 'mockTurns', kind: 'state', label: 'なめられ', detail: `${Math.round(run.mockTurns)}T`, ratio: Math.min(1, run.mockTurns / 15), color: '#ff9fd0', desc: ['暴発してしまって、女の子たちに見下されている', '焦らしが長く、早く始まる。拘束で焦らされている最中は、もがいても抜けられない'] });
     // 女の子ごとの、たまっていくもの（data/girlMeters.js）
     const cr = this.getSave().currentRun;
     for (const [key, def] of Object.entries(GIRL_METERS)) {

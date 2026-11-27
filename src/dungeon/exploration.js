@@ -29,7 +29,6 @@ import { pickFloorTheme, FLOOR_THEMES } from '../data/floorThemes.js';
 import { stageDungeon, stageCfg, spawnWeightsFor, stageRoster } from '../data/stages.js';
 import { pickDetours } from '../data/detours.js';
 import { pickTerrainChoices } from './meadowTerrains.js';
-import { voluntaryLose } from '../battle/enemyTraits.js';
 import { decayCorruption, corruptionState, CORRUPTION } from '../data/corruption.js';
 import { ADVENTURERS, pickAdventurer, advRank } from '../data/adventurers.js';
 import { hasAbility } from '../battle/combatAdventurer.js';
@@ -1107,7 +1106,6 @@ export class Exploration extends Emitter {
     const g = this.freeNear(spot.x + 1, spot.y + 1);
     this.pickups.push({ x: g.x, y: g.y, kind: 'gold', amount: T.bonusGold * floor });
     c.addDensity?.(T.density);
-    if (Math.random() < T.loseChance) voluntaryLose(c, u, 'tout');   // 自分からついていった
     c.speak(u, 'いらっしゃ～い♡ ほら、みんな待ってたよ？');
     c.emit('log', 'toutFollow', { name: u.name });
     this.refresh();
@@ -1756,7 +1754,6 @@ export class Exploration extends Emitter {
     }
     this.combat.stepFloorTrap?.(nx, ny);   // 床のトラップ（踏むまで分からない）
     this.combat.heroSteppedOn?.(nx, ny);   // 誘いの印に、自分から乗った
-    this.combat.heroSteppedGimmick?.(nx, ny);   // 強敵の仕掛け：投げキッスを踏みつぶす・罠を踏む
     this.combat.sigHeroStepped?.(nx, ny, dx, dy);   // 看板の攻め：ぬるぬる床で滑る・ソファに座りこむ
     this.combat.floorStep(nx, ny);   // 特別な階のマス
     this.combat.densityAction?.('move');   // 歩くと、経験値の濃さが少し抜ける（2026-11-23。自然に減るのは、歩く・攻撃するときだけ）

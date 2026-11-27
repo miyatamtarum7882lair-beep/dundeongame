@@ -82,11 +82,6 @@ export function getSpriteSheet(id) {
   return sheets.get(id) ?? null;
 }
 
-// そのモーションがシートに入っているか（無ければ idle で代用される）
-export function hasMotion(sheet, tag) {
-  return Boolean(sheet.meta.tags[tag]);
-}
-
 // 繰り返し再生（待機・歩き）。fps を省略すると、JSON のモーションごとの値を使う
 export function pickFrame(sheet, tag, timeSec, fps = null) {
   const range = sheet.meta.tags[tag] ?? sheet.meta.tags.idle;

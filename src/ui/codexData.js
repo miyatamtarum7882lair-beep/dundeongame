@@ -10,26 +10,6 @@ import { weakTo } from '../battle/weakness.js';
 
 const UNKNOWN = '？？？';
 
-export function isDiscovered(persistent, raceId) {
-  return persistent.codex.entries[raceId]?.seen === true;
-}
-
-// 一覧用。未遭遇は名前も属性も隠す
-export function listCodex(persistent, B) {
-  return ENEMIES.map((e) => {
-    const found = isDiscovered(persistent, e.id);
-    const tier = found ? markTier(getMarkScore(persistent, e.id), B) : null;
-    return {
-      id: e.id,
-      discovered: found,
-      name: found ? e.name : UNKNOWN,
-      attr: found ? e.attr : null,
-      tier,
-      tierName: tier ? MARK_TIER_NAMES[tier] : null
-    };
-  });
-}
-
 // 「いまの傾向」。実際の確率ではなく、行動の重みの割合の目安（%）
 function buildTendency(markScore, B) {
   const base = B.learning.codexBase;
@@ -42,29 +22,6 @@ function buildTendency(markScore, B) {
   const weighted = applyLearning(actions, { markScore, rememberedSkillId: null }, B);
   const total = weighted.reduce((sum, a) => sum + a.weight, 0);
   return weighted.map((a) => ({ id: a.id, label: a.label, percent: Math.round((a.weight / total) * 100) }));
-}
-
-// あなた側の記録
-export function buildPlayerRecord(persistent) {
-  return {
-    resistances: { ...persistent.resistances },
-    climaxCount: persistent.stats.climaxCount,
-    defeatCount: persistent.stats.defeatCount
-  };
-}
-
-// 「全体」タブ。遭遇済みの敵の、カモ度の一覧と、あなた側の記録
-export function buildOverview(persistent, B) {
-  const races = ENEMIES.filter((e) => isDiscovered(persistent, e.id)).map((e) => {
-    const score = getMarkScore(persistent, e.id);
-    return {
-      id: e.id,
-      name: e.name,
-      markScore: score,
-      tierName: MARK_TIER_NAMES[markTier(score, B)]
-    };
-  });
-  return { races, player: buildPlayerRecord(persistent) };
 }
 
 // 個別ページ用。未遭遇は { discovered: false } だけを返す

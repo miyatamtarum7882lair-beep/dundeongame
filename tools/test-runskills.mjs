@@ -149,14 +149,6 @@ console.log('run skills / base upgrades / corruption items: ok');
 }
 console.log('fall decay / density / edge / lose habit: ok');
 
-// 負け癖は外した（docs/debuffs.md）。自分から選んでも、永続デバフは付かない（付くのは果てた・負けたときだけ）
-{
-  const { voluntaryLose } = await import('../src/battle/enemyTraits.js');
-  const s = setup([['kissDevil', 6, 5]]);
-  assert.equal(voluntaryLose(s.combat, s.enemies[0]), false);
-  assert.deepEqual(s.save.persistent.weak ?? {}, {});
-}
-console.log('voluntary lose habit: ok');
 
 // スキル（押して使う）：武器技 2 ＋ 汎用スキル 2 の 4 枠。強いものほどクールダウンが長い
 {

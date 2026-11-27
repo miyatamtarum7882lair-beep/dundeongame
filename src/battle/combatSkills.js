@@ -8,8 +8,6 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { TILE } from '../dungeon/generate.js';
 import { damageTakenMul } from './combatElite.js';
 
-const AROUND = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
-
 export const skillMethods = {
   /** 覚えているスキル（左上の枠の順） */
   skillSlotIds() {

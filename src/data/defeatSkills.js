@@ -1,6 +1,5 @@
 // File: src/data/defeatSkills.js
 // 「最後に負けた技」として記録できる技の一覧（暫定）
-import { DECOY_SKILL_NAMES } from './skillsDecoy.js';
 import { ULTIMATE_SKILL_NAMES } from './ultimateSkills.js';
 import { STAGE1B_SKILL_DEFS } from './stage1Girls.js';
 import { STAGE1B_STAGES } from './stages/stage1b.js';
@@ -95,6 +94,5 @@ export const DEFEAT_SKILLS = {
   sweetUltLull: { name: '二重のよしよし子守唄', kind: 'special', attr: 'hand' },
   ...STAGE1B_DEFEAT,
   ...STAGE2_DEFEAT,
-  ...DECOY_SKILL_NAMES,
   ...ULTIMATE_SKILL_NAMES
 };

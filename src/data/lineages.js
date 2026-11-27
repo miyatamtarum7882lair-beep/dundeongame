@@ -85,11 +85,6 @@ export const WEB_SLOTS = LINEAGE_IDS.flatMap((lin) => {
   });
 });
 
-/** セル [列, 行] → 全体図の上の位置（隣のセルとの間が gap） */
-export function cellXY(q, r, gap) {
-  return { x: gap * (q + (r % 2 ? 0.5 : 0)), y: gap * 0.866 * r };
-}
-
 /** その子の系統（無ければ null） */
 export function lineageOf(id) {
   return WEB_SLOTS.find((s) => s.id === id)?.lineage ?? null;

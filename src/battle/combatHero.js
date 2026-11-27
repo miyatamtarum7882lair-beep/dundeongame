@@ -374,7 +374,6 @@ export const heroMethods = {
   },
 
   killEnemy(enemy, d) {
-    if (this.decoyKilled?.(enemy, d)) return;   // 分身：消えるだけ（経験値もお金も無い）
     const { B } = this;
     const hs = this.hs;
     const hero = this.exp.hero;

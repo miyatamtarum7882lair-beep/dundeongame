@@ -51,9 +51,6 @@ export const GENERIC_COMBOS = {
 export const GROUP_COMBOS = {};
 
 // ---- 固有（特定の二人だけ。members の順で intro・texts の言い手が決まる） ----
-const C = (id, a, b, name, attr, shapes, intro, texts, finish, status, chant, extra = {}) =>
-  ({ id, members: [a, b], ...G(name, attr, shapes, intro, texts, finish, status, chant, extra) });
-
 export const COMBOS = [];
 
 const pairKey = (a, b) => [a, b].sort().join('|');

@@ -1,7 +1,6 @@
 // File: src/data/balance.js
 // すべての暫定値はここに集約する。コードへ直書きしない。値は読み取り専用。
 import { ENEMIES } from './enemies.js';
-import { DECOY_SKILL_NUMS } from './skillsDecoy.js';
 import { STAGE1B_SKILL_NUMS, STAGE1B_GIRL_CFG } from './stage1Girls.js';
 import { STAGE2_SKILL_NUMS, STAGE2_GIRL_CFG } from './stage2Girls.js';
 import { STAGE1_REWORK_CFG } from './stage1Rework.js';
@@ -218,7 +217,6 @@ export const B = deepFreeze(withStage1Rework({
     // evade: 基本の回避率 / backBonus: 背後からだと吸収が増える / bonusWhen: 主人公がその状態だと吸収が増える
     ...STAGE1B_SKILL_NUMS,   // ステージ 1 の後半の 5 人（data/stage1Girls.js）
     ...STAGE2_SKILL_NUMS,    // ステージ 2 の 10 人（data/stage2Girls.js）
-    ...DECOY_SKILL_NUMS
   },
   // 最上位技：上位技が「改」になり、その子のレベルが minLevel 以上で使ってくる
   ultimate: {
@@ -1008,7 +1006,7 @@ export const B = deepFreeze(withStage1Rework({
 
   // 女の子それぞれの攻め方の、共通のしくみ（battle/combatSignature.js・ui/signatureView.js）
   //   技の setup に kind: 'strike' / 'terrain' / 'push' / 'dark' / 'declare' を書くと使える。種族ごとの常時の性質は data/signatures.js
-  //   その子の力が目覚めていると（data/awakenings.js）、演出が豪華になり、setup.awake の数値に置き換わる
+  //   その子の力が目覚めていると（スキルツリーの完全体）、演出が豪華になり、setup.awake の数値に置き換わる
   signature: {
     // A 新しい予告：床に刻んで、delay ターン後（主人公の番の終わり）に弾ける。そのマスにいなければ外れ
     strike: {
@@ -1042,7 +1040,6 @@ export const B = deepFreeze(withStage1Rework({
       syncMul: 1.35                                        // 合わせ技：同じ性質の子が、ふたりとも主人公の隣にいる
     },
     awake: { fxMul: 1.7 },   // 目覚めた子の演出の濃さ
-    feat: { pursueMul: 2.5, sayChance: 0.5 },
     // チャームポイント技：当たったあとの、部位ごとの余韻（目覚めた子は、どれも 1 ターン長い）
     charm: {
       mouth: { label: 'キスの刻印（誘惑されやすい）', statuses: [{ id: 'tempted', turns: 2 }] },
@@ -1052,11 +1049,6 @@ export const B = deepFreeze(withStage1Rework({
       hand: { label: '指を絡められた（攻撃すると触れてしまう）', statuses: [{ id: 'handLed', turns: 3 }] }
     },
     present: { turns: 2, mpRate: 0.18 },   // 見せつけ：そのあいだ叩くと、必ず触れてしまう（深く吸われる）   // 目覚めるまで、看板の攻めを pursueMul 倍選びやすい（目覚めたがって、それを狙ってくる）
-  },
-  // 目覚めた力（data/awakenings.js）。目覚めた子を倒す・その子の誘惑をはねのけると、雪辱ポイント（力の数 ×）
-  //   子ごとの力の数値は、作り直し（docs/rework-plan.md）で外した。スキルツリーの完全体で作り直す
-  awaken: {
-    rpKill: 15, rpResist: 4
   },
   // 行商ちゃん
   merchant: {

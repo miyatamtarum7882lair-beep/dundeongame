@@ -3684,29 +3684,6 @@ function hudButtonAt(x, y) {
 
 // 行商ちゃんの名札（ぶつかると店が開く）
 function drawNpcLabels(g) {
-  // 行商ちゃん？（化け狐）：本物と同じ名札。近づくと、しっぽが見える
-  for (const f of exploration.units.filter((u) => u.fakeMerchant && exploration.map.isVisible(u.tx, u.ty))) {
-    const p = battleFx.toScreen(combat.body(f).x, combat.head(f).y - 18);
-    const near = Math.max(Math.abs(f.tx - exploration.hero.tx), Math.abs(f.ty - exploration.hero.ty)) <= 2;
-    g.save();
-    g.font = `bold 14px ${B.ui.fontFamily}`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.lineJoin = 'round';
-    g.lineWidth = 4;
-    g.strokeStyle = 'rgba(40, 10, 20, 0.9)';
-    g.fillStyle = '#ffd36b';
-    const bob = Math.sin(clock.time * 3 + 1) * 2;
-    g.strokeText('♡ 行商ちゃんの店', p.x, p.y + bob);
-    g.fillText('♡ 行商ちゃんの店', p.x, p.y + bob);
-    if (near) {
-      g.font = `bold 12px ${B.ui.fontFamily}`;
-      g.fillStyle = '#ff8fb0';
-      g.strokeText('……しっぽ？', p.x, p.y + bob - 18);
-      g.fillText('……しっぽ？', p.x, p.y + bob - 18);
-    }
-    g.restore();
-  }
   const m = exploration.merchant;
   if (!m || !exploration.units.includes(m) || !exploration.map.isVisible(m.tx, m.ty)) return;
   const p = battleFx.toScreen(combat.body(m).x, combat.head(m).y - 18);

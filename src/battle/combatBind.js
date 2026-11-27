@@ -23,7 +23,6 @@ import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 import { softCrit } from './softness.js';
 import { bindPatternFor } from '../data/bindPatterns.js';
 import { remember, escapeMulFor, startSurrenderFor } from './enemyMemory.js';
-import { tickPressure, escapeMulForBound } from './enemyTraits.js';
 import { bindTag, BOUND_TOUCH_LINES } from './combatShared.js';
 
 import { expScale } from './damage.js';
@@ -276,7 +275,6 @@ export const bindMethods = {
     const condMul = this.conditions.mult('escapeNeed') * this.conditions.boost(first.unit.speciesId, 'escape')
       * (bound.formation?.escape ?? 1)
       * Math.max(...binders.map((b) => escapeMulFor(this.p, b.unit.speciesId, this.B)))   // 逃げた回数・覚えた逃げ方
-      * escapeMulForBound(this, bound)   // 重圧
       * (bound.temptEscapeMul ?? 1)   // 誘惑に乗って拘束に入った
       * (bound.styleEscapeMul ?? 1);  // 戦い方（どっしり・飛びつき・追いすがり）
     // デバフ・記憶などで増える分は弱める（増えすぎて抜け出せないのを防ぐ）
@@ -342,7 +340,6 @@ export const bindMethods = {
     if (this.climax.isClimax()) return;
     bound.elapsed += 1;
     bound.idleSec += 1;
-    if (tickPressure(this, bound)) this.refreshBoundRequirement();
     if (bound.idleSec >= this.B.bound.idleSurrenderSec) {
       bound.surrenderRate = Math.min(1, bound.surrenderRate + this.B.bound.surrenderPerIdleSec);
       this.refreshBoundRequirement();

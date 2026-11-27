@@ -29,9 +29,6 @@ export function weakTotal(p) {
   return Object.keys(WEAKNESSES).filter((id) => !WEAKNESSES[id].special).reduce((s, id) => s + weakPct(p, id), 0);
 }
 
-/** その専用デバフを持っているか */
-export const hasSpecialWeakness = (p, id) => weakPct(p, id) > 0;
-
 /** すべてのドレインの倍率：弱さが step 増えるたびに +globalPer% */
 export function globalWeakMul(p, B) {
   const W = B.weakness;

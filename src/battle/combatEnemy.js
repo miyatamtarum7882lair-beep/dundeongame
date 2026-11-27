@@ -6,7 +6,6 @@ import { DECO } from '../dungeon/generate.js';
 import { tasteOf, tasteCfg } from '../data/expTaste.js';
 import { clamp } from '../core/util.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
-import { DECOY_BIND_OF } from '../data/skillsDecoy.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
@@ -26,7 +25,7 @@ import { ULTIMATE_BY_RACE } from '../data/ultimateSkills.js';
 import { softCrit } from './softness.js';
 import { kissKindOf } from '../data/kissSounds.js';
 import { drainMulFor, weakShareMulFor } from './enemyMemory.js';
-import { powerMulFor, resistBonusMulFor, onLand } from './enemyTraits.js';
+import { onLand } from './enemyTraits.js';
 import { drainTakenMul } from './heroBonus.js';
 import { attackTag, bindTag } from './combatShared.js';
 import { finisherStage } from '../data/finisherStyles.js';
@@ -53,18 +52,6 @@ export const enemyMethods = {
     }
     // 姫のお茶会：席についている子は、主人公が来るまで座って待っている
     if (this.teaSeated?.(e)) return null;
-    // 分身：隣にいれば、本体の拘束の技で抱きついてくる（ほかの子の拘束にも加わる）。離れていれば寄ってくる
-    if (e.decoyOf != null && !e.sealTurns) {
-      const bindId = ENEMIES_BY_ID[e.speciesId]?.bindSkills?.[0] ?? DECOY_BIND_OF[this.attrOf(e.speciesId)] ?? DECOY_BIND_OF.mouth;   // 強敵（拘束の技が無い）の分身は「分身の抱擁」
-      if (bindId && dist <= 1 && !this.climax.blocksBinding() && !this.defeated && Math.random() < B.gimmick.decoyBindChance) {
-        e.intent = null;
-        e.pendingSkill = null;
-        this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 30, text: 'つかまえた♡', color: this.theme(e).main, size: 17 });
-        this.startBound(e, bindId);
-        return null;
-      }
-      if (bindId && dist > 1 && !this.bound) return 'move';
-    }
     // イベントの加勢（girlEvent.js）：主役のイベントのあいだは、押さえ役（何もしない。乗っ取らない）
     if (e.assisting != null && evAssistHolding(this, e)) {
       e.intent = null;
@@ -259,7 +246,6 @@ export const enemyMethods = {
     applyStyleWeights(this, e, actions, dist);   // 戦い方のくせ（enemyStyle.js）
     this.senseWeights(e, actions);   // 経験値の気配を感じ取っている（combatScent.js）
     this.kamoWeights(e, actions);    // いいカモ：搾り取り（拘束）を選びやすい（combatKamo.js）
-    this.sigGoalWeights?.(e, actions);   // 看板の攻め：目覚めたくて、それを狙ってくる（combatSignature.js）
     this.treeWantWeights?.(e, actions);  // スキルツリー：伸ばしたい枝のための攻めを選びやすい（combatTree.js）
     this.linkWeights(e, actions);   // 前後挟み撃ち：拘束を選びやすい（combatLink.js）
     this.girlHook('weights', e, actions, dist);   // 女の子ごとのしくみ
@@ -1337,7 +1323,7 @@ export const enemyMethods = {
     } else if (def.resist === 'guard' && flags.resisted) {
       this.guarding = true;   // 身構える：この技の被害を減らし、追加効果を防ぐ
     } else if (def.category === 'special' && !flags.accepted && !ctx?.chargedUp) {   // 溜めた大技は、避けられない
-      const bonus = flags.resisted && def.resist === 'dodge' ? B.temptation.resistEvadeBonus * resistBonusMulFor(this, e) : 0;
+      const bonus = flags.resisted && def.resist === 'dodge' ? B.temptation.resistEvadeBonus : 0;
       const hb0 = this.exp.hero.dir;
       const behind = (e.tx - this.exp.hero.tx) * hb0.dx + (e.ty - this.exp.hero.ty) * hb0.dy < 0;
       if (Math.random() < this.evadeChance(nums, bonus) * (behind ? B.backAttack.evadeMul : 1)) {
@@ -1401,8 +1387,7 @@ export const enemyMethods = {
     }
     // 敵どうしの絆で強くなった技（能力上昇・こすり合わせた部位の技の強化）
     const bondMul = (e.bondPower ?? 1) * ((e.bondSkillAttrs ?? []).includes(attr) ? (e.bondSkillMul ?? 1) : 1);
-    const powerMul = (flags.evolved ? B.skillEvolution.powerMul : 1) * bondMul * (flags.rangedAccept ? RA.drainMul : 1)
-      * powerMulFor(this, e, skillId, nums);   // 自信成長・吸収進化・弱点学習・視線ロック
+    const powerMul = (flags.evolved ? B.skillEvolution.powerMul : 1) * bondMul * (flags.rangedAccept ? RA.drainMul : 1);
     mpMul *= powerMul;
     if (def.category !== 'bind') mpMul *= B.battle.nonBindPowerMul ?? 1;   // 拘束技以外は強め
     if (flags.critical) {

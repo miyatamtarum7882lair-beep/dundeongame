@@ -283,7 +283,7 @@ export const climaxMethods = {
     this.emit('se', { id: 'heartBurst', gain: 1 });
     this.emit('se', { id: 'impactBoom', delay: 0.1, gain: 0.8 + 0.05 * k });
     this.emit('se', { id: 'megaDrain', delay: 0.3, gain: 0.5 + 0.1 * k });
-    this.emit('log', 'w10', { text: `連続絶頂 ×${chain}！ 吸われる量 ×${this.climax.chainMul.toFixed(2)}、あの子たちのレベル +${lv}（解放されてから ${C.chainTurns} ターン以内に、また果てた）` });
+    this.emit('log', 'note', { text: `連続絶頂 ×${chain}！ 吸われる量 ×${this.climax.chainMul.toFixed(2)}、あの子たちのレベル +${lv}（解放されてから ${C.chainTurns} ターン以内に、また果てた）` });
     return chain;
   },
 

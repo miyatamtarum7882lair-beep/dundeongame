@@ -548,8 +548,8 @@ export const LOG_KINDS = {
   barrierMirrored: { mark: '▦', color: 'purple', importance: 'major', se: null, text: '結界が鏡に映って、{count} マス増えた（その鏡を割れば消える）' },
   climaxFee: { mark: '¥', color: 'pink', importance: 'major', se: null, text: 'お代として {amount}G を取られた' },
   // 強敵・第6弾（battle/combatWave10.js）
-  w10: { mark: '♥', color: 'pink', importance: 'major', se: null, text: '{text}' },
-  w10minor: { mark: '・', color: 'cyan', importance: 'minor', se: null, text: '{text}' },
+  note: { mark: '♥', color: 'pink', importance: 'major', se: null, text: '{text}' },
+  noteMinor: { mark: '・', color: 'cyan', importance: 'minor', se: null, text: '{text}' },
   // 看板の攻め（battle/combatSignature.js）
   sigStrikeSet: { mark: '!', color: 'pink', importance: 'major', se: null, text: '{name}の「{label}」。床の予告の外へ！' },
   sigStrikeHit: { mark: '▼', color: 'pink', importance: 'minor', se: null, text: '「{label}」に、つかまった' },
@@ -1215,13 +1215,6 @@ export const LOG_KINDS = {
     mark: '・', color: 'pink', importance: 'minor', se: null,
     text: '{name}は、技を失敗した'
   }
-};
-
-// 敵のセリフ（仮。8.4 に従い、作者と相談して差し替える）
-export const TAUNT_LINES = {
-  markFamiliar: ['また来たの？ 慣れてきちゃったわね♡', 'あなたの動き、だいたい分かってきたわ'],
-  markKnowing: ['もう全部お見通しよ♡', '次はどうやって負けたいの？'],
-  rememberUse: ['この前みたいに、してあげる♡', 'あれ、気に入ったでしょ？']
 };
 
 export function formatLog(kind, params = {}) {

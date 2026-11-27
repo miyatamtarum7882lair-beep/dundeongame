@@ -37,21 +37,6 @@ export function groupCarves(p) {
   return out;
 }
 
-/** 系統の共鳴の倍率（その子が入っている系統のうち、いちばん強いもの） */
-export function resonanceMul(p, raceId, B) {
-  const S = B.debuffSynergy;
-  if (!S) return 1;
-  const all = groupCarves(p);
-  let best = 1;
-  for (const [gid, g] of Object.entries(ENEMY_GROUPS)) {
-    if (!g.members.includes(raceId)) continue;
-    const c = all[gid].count;
-    if (c < S.resonanceAt) continue;
-    best = Math.max(best, 1 + Math.min(S.resonanceCap, S.resonancePer * (c - S.resonanceAt + 1)));
-  }
-  return best;
-}
-
 /** 虜になっている系統（別々の thrallAt 人以上に刻まれた） */
 export function thrallGroups(p, B) {
   const S = B.debuffSynergy;
@@ -64,11 +49,6 @@ export function thrallMul(p, raceId, B) {
   const S = B.debuffSynergy;
   if (!S) return 1;
   return thrallGroups(p, B).some((g) => ENEMY_GROUPS[g.id].members.includes(raceId)) ? S.thrallMul : 1;
-}
-
-/** 系統の共鳴・虜を合わせた、その子の吸う量の倍率（噂の共有は位置が要るので combat 側） */
-export function synergyRaceMul(p, raceId, B) {
-  return resonanceMul(p, raceId, B) * thrallMul(p, raceId, B);
 }
 
 // ---- Combat のメソッド群（combat.js で取り込む）----

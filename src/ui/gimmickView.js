@@ -3,7 +3,6 @@
 //   どれも「見て、避けられる」ように、はっきり描く（ピンクとハートを基調に）
 
 import { SYNERGY_KINDS } from '../data/enemySynergies.js';
-import { awakeningsOf } from '../data/awakenings.js';
 
 function heartPath(g, x, y, s) {
   g.beginPath();
@@ -68,49 +67,6 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
     }
   }
 
-  // 2. 罠：ご奉仕陣（魔法陣）・爪痕（三本線）・入れ替わりの跡
-  for (const h of exp.hazards ?? []) {
-    if ((h.kind !== 'trap' && h.kind !== 'mark') || !vis(h.x, h.y)) continue;
-    const p = fx.toScreen(h.x * T + T / 2, h.y * T + T - 14);
-    const pulse = 0.55 + 0.45 * Math.sin(time * 4 + h.x * 1.3);
-    g.save();
-    g.translate(p.x, p.y);
-    g.scale(1, 0.45);
-    g.globalAlpha = 0.45 + 0.4 * pulse;
-    g.strokeStyle = h.color;
-    g.shadowColor = h.color;
-    g.shadowBlur = 12;
-    g.lineWidth = 3;
-    if (h.kind === 'mark') {
-      heartPath(g, 0, 0, 16);
-      g.stroke();
-    } else if (h.trap === 'claw') {
-      for (let i = -1; i <= 1; i++) {
-        g.beginPath();
-        g.moveTo(-14 + i * 10, -18);
-        g.quadraticCurveTo(-4 + i * 10, 0, -10 + i * 10, 20);
-        g.stroke();
-      }
-    } else {
-      g.beginPath();
-      g.arc(0, 0, 26, 0, Math.PI * 2);
-      g.stroke();
-      g.rotate(time * 1.2);
-      g.beginPath();
-      for (let i = 0; i < 5; i++) {
-        const a = (i * 4 * Math.PI) / 5 - Math.PI / 2;
-        const x = Math.cos(a) * 22;
-        const y = Math.sin(a) * 22;
-        if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
-      }
-      g.closePath();
-      g.stroke();
-      heartPath(g, 0, 2, 9);
-      g.stroke();
-    }
-    g.restore();
-  }
-
   // 3. 結界：ハートの格子の壁（残りの固さの印）
   for (const b of exp.barriers ?? []) {
     if (!vis(b.x, b.y)) continue;
@@ -151,162 +107,6 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
     g.restore();
   }
 
-  // 4. 追いかけてくる投げキッス
-  for (const m of exp.hazards ?? []) {
-    if (m.kind !== 'missile' || !vis(m.x, m.y)) continue;
-    const p = fx.toScreen(m.x * T + T / 2, m.y * T + T / 2);
-    const bob = Math.sin(time * 5 + m.seed) * 5;
-    g.save();
-    g.globalAlpha = 0.95;
-    g.shadowColor = m.color;
-    g.shadowBlur = 18;
-    g.fillStyle = m.color;
-    heartPath(g, p.x, p.y - 24 + bob, 16 + 2 * Math.sin(time * 8 + m.seed));
-    g.fill();
-    g.shadowBlur = 0;
-    g.fillStyle = '#ffffff';
-    g.font = `bold 15px ${B.ui.fontFamily}`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText('ちゅ', p.x, p.y - 28 + bob);
-    // 尾を引く小さなハート
-    for (let i = 1; i <= 3; i++) {
-      g.globalAlpha = 0.4 - i * 0.1;
-      g.fillStyle = m.sub ?? '#ffd6ec';
-      heartPath(g, p.x - Math.cos(time * 2 + m.seed) * i * 9, p.y - 18 + bob + i * 6, 6 - i);
-      g.fill();
-    }
-    g.restore();
-  }
-
-  // 5. 分身の本体の目印（水たまり・紅く光る目）
-  for (const o of overlays) {
-    const u = o.unit;
-    if (!u || u.decoyOf != null || !u.decoyTell || u.decoyTell === 'none') continue;
-    if (!exp.units.some((d) => d.decoyOf === u.id && d.hp > 0)) continue;
-    g.save();
-    if (u.decoyTell === 'puddle') {
-      g.globalAlpha = 0.55 + 0.15 * Math.sin(time * 3);
-      g.fillStyle = '#9fe3ff';
-      g.beginPath();
-      g.ellipse(o.x + 4, o.y + 2, 30, 9, 0, 0, Math.PI * 2);
-      g.fill();
-      g.globalAlpha = 0.8;
-      g.strokeStyle = '#ffffff';
-      g.lineWidth = 1.5;
-      g.beginPath();
-      g.ellipse(o.x - 6, o.y, 10, 3, 0, 0, Math.PI * 2);
-      g.stroke();
-    } else if (u.decoyTell === 'eyes') {
-      const y = o.y - B.tile.spriteH * 0.78;
-      g.globalAlpha = 0.6 + 0.4 * Math.sin(time * 6);
-      g.fillStyle = '#ff2d5a';
-      g.shadowColor = '#ff2d5a';
-      g.shadowBlur = 14;
-      for (const dx of [-5, 5]) {
-        g.beginPath();
-        g.arc(o.x + dx, y, 2.5, 0, Math.PI * 2);
-        g.fill();
-      }
-    }
-    g.restore();
-  }
-
-  // 5b. 強敵・第6弾（battle/combatWave10.js）
-  //   抜き打ちテストの答えのマス・にせの階段（化かし）・おさんぽリード・頭上の数字（いいね・拍・賭けの残り・奪った武器・ツケ）
-  for (const h of exp.hazards ?? []) {
-    if ((h.kind !== 'quiz' && h.kind !== 'fakeStairs' && h.kind !== 'eventSpot') || !vis(h.x, h.y)) continue;
-    const p = tl(h.x, h.y);
-    g.save();
-    if (h.kind === 'quiz' || h.kind === 'eventSpot') {   // イベントの場所（寝室・金庫・社）も、同じ札
-      const beat = 0.5 + 0.5 * Math.sin(time * 4 + h.x);
-      g.globalAlpha = 0.35 + 0.2 * beat;
-      g.fillStyle = h.color;
-      g.fillRect(p.x + 3, p.y + 3, T - 6, T - 6);
-      g.globalAlpha = 1;
-      g.strokeStyle = '#ffffff';
-      g.lineWidth = 2;
-      g.strokeRect(p.x + 3, p.y + 3, T - 6, T - 6);
-      g.font = `bold 16px ${B.ui.fontFamily}`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.lineWidth = 4;
-      g.strokeStyle = 'rgba(30, 6, 20, 0.9)';
-      g.strokeText(h.label, p.x + T / 2, p.y + T / 2);
-      g.fillStyle = '#ffffff';
-      g.fillText(h.label, p.x + T / 2, p.y + T / 2);
-    } else {
-      // にせの階段：本物の階段と同じように見える（ほんの少しだけ、揺らぐ）
-      const wob = Math.sin(time * 1.3 + h.x) * 1.5;
-      g.globalAlpha = 0.95;
-      g.fillStyle = '#2a1a24';
-      g.fillRect(p.x + 6, p.y + 6, T - 12, T - 12);
-      g.strokeStyle = '#ffd6ec';
-      g.lineWidth = 2;
-      for (let i = 0; i < 4; i++) {
-        const y = p.y + 12 + i * ((T - 24) / 3) + wob;
-        g.beginPath();
-        g.moveTo(p.x + 10 + i * 4, y);
-        g.lineTo(p.x + T - 10 - i * 4, y);
-        g.stroke();
-      }
-    }
-    g.restore();
-  }
-  const leash = combat?.leash;
-  if (leash) {
-    const owner = exp.units.find((u) => u.id === leash.owner);
-    if (owner && vis(owner.tx, owner.ty)) {
-      const a = fx.toScreen(exp.hero.tx * T + T / 2, exp.hero.ty * T + T / 2);
-      const b = fx.toScreen(owner.tx * T + T / 2, owner.ty * T + T / 2);
-      g.save();
-      g.strokeStyle = '#ff8fc8';
-      g.lineWidth = 3;
-      g.setLineDash([8, 5]);
-      g.lineDashOffset = -time * 20;
-      g.beginPath();
-      g.moveTo(a.x, a.y - 30);
-      g.quadraticCurveTo((a.x + b.x) / 2, Math.max(a.y, b.y) - 10, b.x, b.y - 30);
-      g.stroke();
-      g.setLineDash([]);
-      // 行ける範囲（リードの長さ）
-      g.globalAlpha = 0.5;
-      const c0 = tl(owner.tx - leash.r, owner.ty - leash.r);
-      g.strokeRect(c0.x, c0.y, T * (leash.r * 2 + 1), T * (leash.r * 2 + 1));
-      g.restore();
-    }
-  }
-  for (const o of overlays) {
-    const u = o.unit;
-    if (!u || u.kind !== 'enemy' || u.decoyOf != null) continue;
-    const tags = [];
-    if (u.likes > 0) tags.push([`♥${Math.round(u.likes)}いいね`, '#ff7ac8']);
-    if (u.beat > 0) tags.push([`♪${u.beat}/4`, '#ffe14f']);
-    if (u.wager) tags.push([`賭け あと${Math.max(0, u.wager.until - exp.turnCount)}`, '#3fd6c9']);
-    if (exp.save?.currentRun?.hero?.stolenBy === u.id) tags.push(['武器を持ってる', '#ffcf6b']);
-    const loot = (exp.save?.currentRun?.loot ?? []).filter((l) => l.thiefId === u.id).length;
-    if (loot) tags.push([`盗品 ×${loot}`, '#ffd36b']);
-    if (u.kind === 'enemy' && awakeningsOf(exp.save?.persistent, u.speciesId).length) tags.push([`目覚め♡×${awakeningsOf(exp.save.persistent, u.speciesId).length}`, '#ff2d86']);
-    if (u.sealTurns > 0) tags.push([`封印 ${u.sealTurns}`, '#e0c0ff']);
-    if (u.muchi > 0) tags.push([`むちむち×${u.muchi}`, '#7fc8ff']);   // 青髪ギャル
-    if (u.techLv > 0) tags.push([`テク Lv${u.techLv}`, '#ffb36b']);   // ふわとろ女子大生
-    if (u.clinging) tags.push(['ぴったり♡', '#ff8fb8']);
-    if ((u.commanding ?? -1) > exp.turnCount) tags.push(['指揮ちゅう', '#e0304f']);
-    if (!tags.length) continue;
-    g.save();
-    g.font = `bold 13px ${B.ui.fontFamily}`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    tags.forEach(([t, c], i) => {
-      const y = o.y - B.tile.spriteH - 50 - i * 16;   // 名前と体力の棒より上
-      g.lineWidth = 3;
-      g.strokeStyle = 'rgba(30, 6, 20, 0.9)';
-      g.strokeText(t, o.x, y);
-      g.fillStyle = c;
-      g.fillText(t, o.x, y);
-    });
-    g.restore();
-  }
 
   // 5c. 敵どうしの相乗効果（battle/combatSynergy.js）：二人のあいだを、ハートの点線でつなぐ
   for (const l of combat?.synergyLinks?.() ?? []) {
@@ -393,20 +193,5 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
     }
   }
 
-  // 7. しーっ……（予告が見えない）
-  const quiet = combat?.silenceTurns ?? 0;
-  if (quiet > 0) {
-    const W = B.render.logicalWidth;
-    g.globalAlpha = 0.92;
-    g.font = `bold 20px ${B.ui.fontFamily}`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    const text = `しーっ……　敵の予告が見えない（あと ${quiet} ターン）`;
-    g.lineWidth = 5;
-    g.strokeStyle = 'rgba(20, 10, 30, 0.9)';
-    g.strokeText(text, W / 2, 96);
-    g.fillStyle = '#ffd36b';
-    g.fillText(text, W / 2, 96);
-  }
   g.restore();
 }

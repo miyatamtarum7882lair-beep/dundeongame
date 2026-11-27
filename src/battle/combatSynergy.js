@@ -119,7 +119,7 @@ export const enemySynergyMethods = {
         const color = SYNERGY_KINDS[l.kinds[0]]?.color ?? '#ff7ac0';
         this.fx({ type: 'flow', from: { x: pa.x, y: pa.y - 30 }, to: { x: pb.x, y: pb.y - 30 }, shapes: ['heart', 'heartLine'], colors: [color, '#ffffff'], count: 10, life: 0.5, spanSec: 0.3, arc: 40, size: [4, 8], glow: true });
         this.fx({ type: 'callout', x: (pa.x + pb.x) / 2, y: Math.min(this.head(l.a).y, this.head(l.b).y) - 40, text: `相乗効果「${l.kinds.map((k) => SYNERGY_KINDS[k].label).join('・')}」`, color, size: 18, life: 1.8 });
-        this.emit('log', 'w10', { text: `${l.a.name}と${l.b.name}の相乗効果「${l.kinds.map((k) => SYNERGY_KINDS[k].label).join('・')}」（${l.kinds.map((k) => SYNERGY_KINDS[k].desc).join('／')}）` });
+        this.emit('log', 'note', { text: `${l.a.name}と${l.b.name}の相乗効果「${l.kinds.map((k) => SYNERGY_KINDS[k].label).join('・')}」（${l.kinds.map((k) => SYNERGY_KINDS[k].desc).join('／')}）` });
       }
       if (busy) continue;
       if (l.kinds.includes('mend')) {
@@ -164,7 +164,7 @@ export const enemySynergyMethods = {
       const p = this.body(r);
       this.fx({ type: 'burst', x: p.x, y: p.y - 30, shapes: ['heart', 'star'], colors: [SYNERGY_KINDS.revive.color, '#ffffff'], count: 16, speed: [60, 180], size: [5, 9], life: 0.8, glow: true });
       this.speak(u, 'ほら、起きて。……まだ、いっしょに遊ぶんでしょ？');
-      this.emit('log', 'w10', { text: `${u.name}が、${r.name}を起こした（支えあい）` });
+      this.emit('log', 'note', { text: `${u.name}が、${r.name}を起こした（支えあい）` });
     }
   },
 
@@ -182,13 +182,13 @@ export const enemySynergyMethods = {
         p.lured = true;
         p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * S.avengeHeal));
         this.later(0.5, () => this.speak(p, `${enemy.name}を……！ ぜったい、許さない`));
-        this.emit('log', 'w10', { text: `${p.name}の仇討ち！（回復して、技がずっと強くなった）` });
+        this.emit('log', 'note', { text: `${p.name}の仇討ち！（回復して、技がずっと強くなった）` });
       }
       if (kinds.includes('revive') && !st.revived.has(combo.id) && !p.synRevive) {
         st.revived.add(combo.id);
         p.synRevive = { turn: this.exp.turnCount + S.reviveTurns, speciesId: enemy.speciesId, level: enemy.level };
         this.later(0.5, () => this.speak(p, `${enemy.name}……すぐ、起こしてあげるからね`));
-        this.emit('log', 'w10', { text: `${p.name}がそばにいる……${S.reviveTurns} ターンで、${enemy.name}が起こされる（支えあい）` });
+        this.emit('log', 'note', { text: `${p.name}がそばにいる……${S.reviveTurns} ターンで、${enemy.name}が起こされる（支えあい）` });
       }
     }
   },

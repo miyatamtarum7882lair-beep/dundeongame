@@ -68,10 +68,6 @@ export function getCharmPoint(persistent, speciesId, range) {
   return point;
 }
 
-export function getCharmPointForAttr(persistent, speciesId, attr, range, skillId = null) {
-  return getCharmPointsForAttr(persistent, speciesId, attr, range, skillId)[0];
-}
-
 /** 技の属性に合うチャームポイント。その属性を持たない敵は、いちばん目のチャームポイント */
 export function getCharmPointsForAttr(persistent, speciesId, attr, range) {
   const points = getCharmPoints(persistent, speciesId, range);

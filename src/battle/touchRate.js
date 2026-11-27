@@ -7,8 +7,6 @@ import { TOUCH_TIERS, TOUCH_TIER_DEFAULT } from '../data/touchTiers.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 
-export const TOUCH_TIER_NAMES = { low: '低い', mid: 'ふつう', high: '高い' };
-
 /** その子の、その部位の段階 */
 export function touchTierOf(raceId, attr) {
   return TOUCH_TIERS[raceId]?.[attr] ?? TOUCH_TIER_DEFAULT[attr] ?? 'mid';

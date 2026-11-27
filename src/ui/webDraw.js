@@ -76,7 +76,6 @@ export function layoutFor(seed = '') {
   cache.set(seed, out);
   return out;
 }
-export const WEB_LAYOUT = layoutFor('');
 
 /** ノードのアイコンの種類：skill 技・ult 必殺技・passive パッシブ・debuff デバフ関係・stat 数値・core 中央 */
 export function iconKindOf(n, node) {

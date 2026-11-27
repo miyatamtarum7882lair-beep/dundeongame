@@ -98,14 +98,6 @@ export function weaponTechIds(weapon) {
   return RUN_SKILLS.filter((s) => s.weapon === weapon && s.tech).sort((a, b) => (a.tech === 'sig' ? -1 : 1) - (b.tech === 'sig' ? -1 : 1)).map((s) => s.id);
 }
 
-/** ダンジョンに入ったときより、レベル（か経験値）が下がっているか */
-export function levelLost(run) {
-  const e = run?.entryHero;
-  if (!e) return false;
-  const h = run.hero;
-  return h.level < e.level || (h.level === e.level && h.exp < e.exp);
-}
-
 /** 覚えているスキル（左上の枠の順。武器技（固有技・範囲技）が前、そのあとに汎用スキル（覚えた順）） */
 export function activeSkillIds(run, max = 4) {
   const have = run?.runSkills ?? {};

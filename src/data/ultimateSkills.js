@@ -17,35 +17,15 @@ const LOOK = {
   hand: { fx: 'kiss', motion: 'skill_sexyPose', shapes: ['heart', 'star', 'heartLine'] }
 };
 
-// その子ならではの、最上位技の追加の性質
-const ULT_EXTRA = {};
-
-const condOf = (raceId) => Object.keys(CONDITIONS).find((id) => CONDITIONS[id].source === raceId) ?? null;
-
 export const ULTIMATES = LIST.map(([raceId, name, attr, range, windup, finish, cry]) => ({
   raceId, id: `ult_${raceId}`, name, attr, range, windup, finish, cry
 }));
 export const ULTIMATE_BY_RACE = Object.fromEntries(ULTIMATES.map((u) => [u.raceId, u]));
 // 技を借りている子（堕ちた冒険者。enemies.js の kitFrom）は、最上位技も借りる
 for (const e of ENEMIES) if (e.kitFrom && !ULTIMATE_BY_RACE[e.id] && ULTIMATE_BY_RACE[e.kitFrom]) ULTIMATE_BY_RACE[e.id] = ULTIMATE_BY_RACE[e.kitFrom];
-export const ULTIMATE_IDS = new Set(ULTIMATES.map((u) => u.id));
-
-// skills.js へ
-export const ULTIMATE_SKILL_DEFS = Object.fromEntries(ULTIMATES.map((u) => {
-  const cond = condOf(u.raceId);
-  return [u.id, {
-    category: 'special', attr: u.attr, fx: LOOK[u.attr].fx, se: 'ultimateBoom', motion: LOOK[u.attr].motion,
-    windupSe: 'ultimateCharge', ultimate: true, ...(cond ? { cond: { id: cond, gain: 4 } } : {}), ...(ULT_EXTRA[u.raceId] ?? {})
-  }];
-}));
 
 // defeatSkills.js へ（技の名前）
 export const ULTIMATE_SKILL_NAMES = Object.fromEntries(ULTIMATES.map((u) => [u.id, { name: u.name, kind: 'special', attr: u.attr }]));
-
-// balance.js の skills へ（数値）
-export const ULTIMATE_SKILL_NUMS = Object.fromEntries(ULTIMATES.map((u) => [u.id, {
-  mpRate: 1.1, expRate: 0.55, range: u.range, windup: true, evade: 0.01, allyCharm: 60
-}]));
 
 // 演出の台本（skillStages.js へ）：暗転 → 魔法陣 → 吸い上げ 16 連 → 決め
 function ultimateStage(u) {
@@ -99,4 +79,3 @@ function ultimateStage(u) {
     ]
   };
 }
-export const ULTIMATE_STAGES = Object.fromEntries(ULTIMATES.map((u) => [u.id, ultimateStage(u)]));

@@ -11,7 +11,6 @@ import { recordChoice } from './skillEvolution.js';
 import { expScale } from './damage.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 import { remember } from './enemyMemory.js';
-import { onResist } from './enemyTraits.js';
 
 export const choiceMethods = {
   // 見とれて、わざと当たってしまうような技（投げキッス・セクシーポーズ・視線など）
@@ -167,7 +166,6 @@ export const choiceMethods = {
     this.emit('enemyChoiceEnd');
     this.handleEvents(recordChoice(this.p, e.speciesId, skillId, 'resist', this.B), e, skillId);
     this.temptStreak = null;
-    onResist(this, e);
     if (def?.cond) this.handleEvents(this.conditions.recordResist(def.cond.id), e, skillId);
     this.rememberTempt(e, 'resist');
     // 前置きを打ち切る
@@ -241,7 +239,6 @@ export const choiceMethods = {
     if (answer === 'accept') this.p.stats.acceptCount = (this.p.stats.acceptCount ?? 0) + 1;
     if (answer === 'resist') this.temptStreak = null;
     else if (answer === 'timeout') this.p.stats.timeoutCount = (this.p.stats.timeoutCount ?? 0) + 1;
-    if (answer === 'resist') onResist(this, enemy);
     this.rememberTempt(enemy, answer);
     this.girlHook('choice', enemy, skillId, answer);   // 女の子ごとのしくみ
     if (answer === 'resist' && def?.cond) {

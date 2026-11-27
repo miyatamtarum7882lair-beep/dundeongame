@@ -16,7 +16,6 @@ import { softCrit } from './softness.js';
 import { bindPatternFor, BIND_PATTERNS } from '../data/bindPatterns.js';
 import { SAME_ATTR_TIERS, sameAttrTierName } from '../data/charmTiers.js';
 import { drainMulFor, weakShareMulFor } from './enemyMemory.js';
-import { bindDrainMulFor, bindExpMulFor } from './enemyTraits.js';
 import { expFocusOf } from './combatClimax.js';
 
 export const bindPulseMethods = {
@@ -437,7 +436,6 @@ export const bindPulseMethods = {
       * this.synergyDrainMul(u)   // 永続デバフの相乗効果：系統の共鳴・虜の名・噂の共有
       * this.linkDrainMul(u)   // 連携：まわり 8 マスの同じ系統・前後挟み撃ち（combatLink.js）
       * this.girlUnitMul(u)    // 踊り子の声援の舞
-      * bindDrainMulFor(this, b, bound)   // 丁寧な収奪・重圧
       * (maids >= 2 && ENEMIES_BY_ID[u.speciesId]?.maid ? B.memory.maidChorusMul : 1);   // メイドの合唱
     const press = this.selfPress.drainMulFor(u) * weakShareMulFor(this.p, u.speciesId, b.attr, B);   // 自分から押し付けている・教え合った弱点
     const drainMul = evolved * cond * formation * bond * press;
@@ -464,7 +462,7 @@ export const bindPulseMethods = {
     if (edge.floor) amount = Math.max(0, Math.min(amount, hs.mp - 1));   // 寸止め：絶頂させない
     hs.mp -= amount;
     this.eco.wearGear([b]);   // その部位の装備が溶かされていく
-    const expMul = (SKILL_DEFS[b.skillId]?.bindExpMul ?? 1) * bindExpMulFor(this, b, bound);
+    const expMul = SKILL_DEFS[b.skillId]?.bindExpMul ?? 1;
     this.drainSoft = P.soft ?? null;
     const res = this.drainHeroExp(B.bound.expDrainPerSec * durationSec * k * expMul * edge.exp * this.tasteExpMulOf(u));
     this.drainSoft = null;

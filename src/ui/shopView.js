@@ -134,19 +134,6 @@ export function openShop({ save, B, eco, loadPortrait, playSe, onClose, fake = n
     renderHead();
     bubble.textContent = `「${line}」`;
     body.replaceChildren();
-    if (fake) {
-      // 行商ちゃん？（化け狐）：どれも格安。買うと……
-      body.append(el('div', '本日かぎりの大安売り。どれも、ふだんでは考えられないお値段です♡', { fontSize: '12px', color: '#ffe3f2', marginBottom: '8px' }));
-      fake.offers().forEach((o, i) => {
-        row(`${o.icon} ${o.name}（レリック）`, o.desc, cost(o.price), button('買う', () => {
-          const res = fake.buy(i);
-          if (!res.ok) { afterPay(res, ''); return; }
-          playSe('coinTribute');
-          close();
-        }, { primary: true }));
-      });
-      return;
-    }
     if (tab === 'stock') {
       // 力を呼び戻す：この冒険で吸われたレベルの半分（階ごとに 1 回）
       const r = eco.restoreInfo();

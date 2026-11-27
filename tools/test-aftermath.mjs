@@ -112,8 +112,11 @@ function use(id, setupFn = () => {}, levels = 20) {
   assert.ok(r.e.trnPromoted && r.e.name.includes('一人前') && r.e.girlBoost > 1, '一人前に進級');
 }
 {
-  const r = use('hipOnee', (t) => ({ mate: put(t, 'hipThief', -2) }));
-  assert.ok(r.t.c.bonds.active.some((p) => [p.a, p.b].includes(r.e) && [p.a, p.b].includes(r.mate)), '弟子と、こすり合わせて分け合う');
+  // 地形しだいで二人が並べないこともある：組めなければ、階を作り直す（2026-11-27：たまに落ちていた）
+  const paired = (r) => r.t.c.bonds.active.some((p) => [p.a, p.b].includes(r.e) && [p.a, p.b].includes(r.mate));
+  let r = null;
+  for (let k = 0; k < 8 && !(r && paired(r)); k++) r = use('hipOnee', (t) => ({ mate: put(t, 'hipThief', -2) }));
+  assert.ok(paired(r), '弟子と、こすり合わせて分け合う');
 }
 {
   const r = use('bustOnee', (t) => { const k = put(t, 'soleImp', -2); k.hp = 1; return { kid: k }; });

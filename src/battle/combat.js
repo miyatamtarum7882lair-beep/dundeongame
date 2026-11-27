@@ -267,7 +267,7 @@ export class Combat extends Emitter {
 
   /** 記録のログ（画面の流れる文字）。minor：小さく */
   noteLog(text, minor = false) {
-    this.emit('log', minor ? 'w10minor' : 'w10', { text });
+    this.emit('log', minor ? 'noteMinor' : 'note', { text });
   }
 
   beginTurn() {

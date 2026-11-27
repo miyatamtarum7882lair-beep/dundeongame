@@ -438,7 +438,6 @@ export const intentPlusMethods = {
   onEnemyDamaged(e, dmg) {
     if (!(dmg > 0) || !e) return;
     e.hitByHero = true;
-    this.gimmickDamaged?.(e, dmg);   // 分身は、どんな一撃でも消える
     this.sigDamaged?.(e);            // 看板の攻め：焦らしが抜ける・宣言に抗う
     this.girlHook?.('damaged', e, dmg);   // 女の子ごとのしくみ（透明化が解ける など）
     const it = e.intent;

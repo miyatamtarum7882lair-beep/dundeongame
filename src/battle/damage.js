@@ -8,10 +8,6 @@ export function rollRate(base, minRate, maxRate, levelDiff, B, rng = Math.random
   return clamp(base * mul * rand, minRate, maxRate);
 }
 
-export function calcDamage(maxHp, rate) {
-  return Math.max(1, Math.round(maxHp * rate));
-}
-
 export function expNeeded(level, B) {
   const E = B.battle.exp;
   return Math.max(1, Math.round(E.need + E.needPerLevel * (level - 1)));

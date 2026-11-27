@@ -5,7 +5,6 @@
 //   段階2（stages[1] 秒）  負け癖の共有：主人公の負け癖が、二人のうち重いほうにそろう（永続）。こすり合わせた部位の技が強化
 //   完遂（durationSec 秒）  特別な能力：二人でユナイト攻撃ができるようになる。絆は永続で記録され、次からは早く結ばれる
 // こすり合わせている間、二人は動かない。主人公が攻撃すると中断する（それまでの強化は残る）。
-import { voluntaryLose } from './enemyTraits.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { chebyshev } from '../dungeon/gridMath.js';
@@ -390,7 +389,7 @@ export class PairBonds {
     c.fx({ type: 'burst', x: mid.x, y: mid.y - 30, shapes: ['heart', 'star'], colors: ['#ff2d86', th.main, '#ffd36b'], count: 14 + 2 * n, speed: [60, 180], size: [4, 9], life: 0.8 });
     c.fx({ type: 'callout', x: mid.x, y: mid.y - 120 - 6 * Math.min(4, n), text: `見せつけの延長 ${n}：Lv+${O.levelPerBeat}・HP ×${O.hpMulPerBeat}♡`, color: '#ff2d86', size: 18 + Math.min(6, n), life: 1.4, wobble: 0.06 });
     c.emit('se', { id: 'pairStage', tx: pair.a.tx, ty: pair.a.ty, gain: 0.6 + 0.05 * n });
-    if (n === 1) c.emit('log', 'w10', { text: `${pair.a.name}と${pair.b.name}の見せつけが延びた……見とれている間、二人がぐんぐん強くなっていく` });
+    if (n === 1) c.emit('log', 'note', { text: `${pair.a.name}と${pair.b.name}の見せつけが延びた……見とれている間、二人がぐんぐん強くなっていく` });
   }
 
   // 4 秒ごとの「ぐっ」：見えていれば、見ているだけで MP と経験値が二人へ流れ込む。まわりの敵にも熱が伝わる
@@ -849,6 +848,3 @@ export function partnerReady(u, units) {
   return p && units.includes(p) && p.hp > 0 ? p : null;
 }
 
-export function enemyName(raceId) {
-  return ENEMIES_BY_ID[raceId]?.name ?? raceId;
-}

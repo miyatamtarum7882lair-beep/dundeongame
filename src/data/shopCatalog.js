@@ -15,7 +15,6 @@ export const ITEM_IDS = Object.keys(ITEMS);
 
 // 部位（チャームポイント）。防具は data/equipment.js
 export const SLOTS = ['mouth', 'hand', 'bust', 'hip', 'foot'];
-export const SLOT_NAMES = { mouth: '口', hand: '手', bust: '胸', hip: '尻', foot: '足' };
 
 /** 拠点の強化の説明（段階によって変わるものは関数）。lv：いまの段階 */
 export function upgradeDesc(up, lv, B) {

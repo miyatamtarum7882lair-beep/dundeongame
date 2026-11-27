@@ -33,16 +33,6 @@ const ATTR_SE = {
   hand: 'handDrain',
 };
 
-const ATTR_COLOR = {
-  mouth: [255, 90, 150],
-  bust: [255, 150, 200],
-  hip: [255, 110, 170],
-  foot: [255, 160, 190],
-  hand: [255, 140, 150],
-};
-
-const DEFAULT_COLOR = [255, 100, 170];
-
 // 拘束者が追加されたときの演出（属性ごと）。fx は battleFx.js 側の type 名（要照合）。
 const JOIN_EFFECTS = {
   mouth: { se: 'vacuumKiss', gain: 1.0, color: [255, 100, 180], fx: ['kiss', 'bindHeartWave'] },
@@ -54,10 +44,6 @@ const JOIN_EFFECTS = {
 
 export function flashbackSeFor(attr) {
   return ATTR_SE[normalizeAttr(attr)] ?? null;
-}
-
-export function flashbackColorFor(attr) {
-  return ATTR_COLOR[normalizeAttr(attr)] ?? DEFAULT_COLOR;
 }
 
 export function joinEffectFor(attr) {

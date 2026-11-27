@@ -39,7 +39,6 @@ export const WEAKNESSES = {
     desc: '踏みこぼしで、こぼれる経験値が 1 つ多い。スキル・ノードもこぼれやすい（×2）。踏みこぼしの技を受けると、必ずこぼれる', noDrain: true }
 };
 
-export const WEAKNESS_IDS = Object.keys(WEAKNESSES);
 export const ATTR_WEAKNESS = { bust: 'bust', mouth: 'mouth', hip: 'hip', foot: 'foot', hand: 'hand' };
 
 // 果て方（data/climaxKinds.js）→ 付く弱さ。拘束で果てた（bind）は、部位の弱さだけ

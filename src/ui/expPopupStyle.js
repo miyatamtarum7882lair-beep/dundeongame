@@ -8,9 +8,6 @@ const STOPS = [
   { t: 1, rgb: [102, 0, 170] }        // 濃い紫
 ];
 
-// 吸われた経験値の文字の色（主人公側の「EXP -N」）
-export const EXP_DRAIN_COLOR = '#b77cff';
-
 function mixStops(t) {
   for (let i = 1; i < STOPS.length; i++) {
     const a = STOPS[i - 1];

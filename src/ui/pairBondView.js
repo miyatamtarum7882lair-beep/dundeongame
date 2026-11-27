@@ -7,7 +7,6 @@
 import { buildCharmCanvas } from './charmCanvas.js';
 import { ATTRS } from '../data/enemies.js';
 
-const SIZE = 132;          // 一枚絵の丸の大きさ
 const CX = 186;            // 中心（画面左）
 const CY = 360;
 

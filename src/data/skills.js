@@ -11,8 +11,7 @@
 //   advancedFrom  上位技の場合、習得の条件になる拘束技
 //
 // 作り直し（docs/rework-plan.md）で、子ごとの技はすべて外した。残っているのは共通技と、
-// 余韻の囮（skillsDecoy.js）だけ。新しい子の技は、その子のキャラ設計書を作ってから足す。
-import { DECOY_SKILL_DEFS } from './skillsDecoy.js';
+// （余韻の囮・分身の技は 2026-11-27 に消した）。新しい子の技は、その子のキャラ設計書を作ってから足す。
 import { STAGE1B_SKILL_DEFS } from './stage1Girls.js';
 import { STAGE2_SKILL_DEFS } from './stage2Girls.js';
 import { SKILL_SE } from './skillSe.js';
@@ -107,10 +106,7 @@ const BASE_SKILL_DEFS = {
   ...STAGE1B_SKILL_DEFS,
 
   // ---- ステージ 2 の 10 人（data/stage2Girls.js）----
-  ...STAGE2_SKILL_DEFS,
-
-  // ---- 余韻の囮（skillsDecoy.js）----
-  ...DECOY_SKILL_DEFS
+  ...STAGE2_SKILL_DEFS
 };
 
 export const SKILL_DEFS = { ...BASE_SKILL_DEFS };

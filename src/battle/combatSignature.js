@@ -14,14 +14,12 @@
 //   チャームポイント技：strike の pattern: 'charm' は、その子のチャームポイントの形（唇・胸・桃尻・足あと・手）に床が光る
 //                       strike / terrain に charm: 部位 を書くと、当たったときに部位ごとの余韻が残る（balance.js の signature.charm）
 //   種族の性質（data/signatures.js）：edge（寸止め）/ permit（許しのささやき）/ afterglowChase（余韻への追い打ち）/ sync（合わせ技）
-//   目覚めた子（data/awakenings.js）：演出が豪華になり、setup.awake の数値に置き換わる
-//   目覚めの条件（feat）：看板の攻めを主人公に決めるたびに進む（persistent.feats[id]）。目覚めるまでは、看板の攻めを多めに使ってくる
+//   スキルツリーが完全体の子：演出が豪華になり、setup.awake の数値に置き換わる
 import { chebyshev, canStep } from '../dungeon/gridMath.js';
 import { eventHostOf } from './girls/girlEvent.js';
 import { areaTiles } from './combatIntents.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
-import { AWAKENINGS, awakeningsOf } from '../data/awakenings.js';
 import { treeComplete } from './skillTree.js';
 import { signatureTraitsOf, STRIKE_PATTERNS, TERRAIN_KINDS, CHARM_LOOK } from '../data/signatures.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
@@ -53,7 +51,7 @@ export const signatureMethods = {
 
   /** その子の力が目覚めているか（演出が豪華になる） */
   sigAwake(e) {
-    return Boolean(e && e.kind === 'enemy' && (awakeningsOf(this.p, e.speciesId).length || treeComplete(this.p, e.speciesId)));   // スキルツリーの完全体も
+    return Boolean(e && e.kind === 'enemy' && treeComplete(this.p, e.speciesId));   // スキルツリーの完全体
   },
 
   /** 目覚めた子なら、setup.awake の数値に置き換える */
@@ -85,46 +83,6 @@ export const signatureMethods = {
   /** 主人公が立てる空きマスか（女の子・結界が無い） */
   sigFree(x, y) {
     return this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y) && !this.barrierAt?.(x, y);
-  },
-
-  // ---------- 目覚めの条件（feat） ----------
-  /** その種族の、まだ目覚めていない feat の目覚め（{ id, a, n }）*/
-  sigPendingFeats(speciesId) {
-    const out = [];
-    for (const [id, a] of Object.entries(AWAKENINGS)) {
-      if (a.from !== 'feat' || a.enemy !== speciesId || this.awakened?.(id)) continue;
-      out.push({ id, a, n: this.p.feats?.[id] ?? 0 });
-    }
-    return out;
-  },
-
-  /** 看板の攻めが決まった：目覚めに 1 歩近づく（kind：strike / wallSlam / sofa / scentTempt / declareFire / slide / charm / presentTouch） */
-  sigFeat(owner, kind, pattern = null) {
-    if (!owner || owner.decoyOf != null || this.save.sandboxBackup || this.exp?.arena) return false;
-    let moved = false;
-    for (const { id, a, n } of this.sigPendingFeats(owner.speciesId)) {
-      if (a.feat.kind !== kind || (a.feat.pattern && a.feat.pattern !== pattern)) continue;
-      this.p.feats ??= {};
-      this.p.feats[id] = Math.min(a.feat.need, n + 1);
-      moved = true;
-      const b = this.body(owner);
-      if (this.p.feats[id] >= a.feat.need) {
-        this.later(0.8, () => this.awaken?.(id));
-        continue;
-      }
-      this.fx({ type: 'callout', delay: 0.5, x: b.x, y: this.head(owner).y - 64, text: `目覚めまで ${this.p.feats[id]} / ${a.feat.need}……♡`, color: '#ff4fa3', size: 17, life: 1.8 });
-      this.emit('se', { id: 'eventProgress', delay: 0.5 });
-      this.emit('log', 'sigFeat', { name: owner.name, n: this.p.feats[id], need: a.feat.need, power: a.name });
-    }
-    if (moved) this.emit('persist');
-    return moved;
-  },
-
-  /** 行動の重み（enemyActions から）：目覚めるまでは、看板の攻めを多めに選ぶ（目覚めたがっている） */
-  sigGoalWeights(e, actions) {
-    if (!this.sigPendingFeats(e.speciesId).length) return;
-    const mul = this.B.signature.feat.pursueMul;
-    for (const a of actions) if (a.skillId && SKILL_DEFS[a.skillId]?.setup) a.weight *= mul;
   },
 
   // ---------- 技の setup ----------
@@ -168,12 +126,6 @@ export const signatureMethods = {
       default: break;
     }
     if (ok) this.sigAwakeFlourish(e, '目覚めた力で――♡');
-    // 目覚めたがっている子は、そう口にする
-    const want = ok && !this.sigAwake(e) ? this.sigPendingFeats(e.speciesId)[0] : null;
-    if (want && this.exp.map.isVisible?.(e.tx, e.ty) && Math.random() < this.B.signature.feat.sayChance) {
-      const b = this.body(e);
-      this.fx({ type: 'callout', delay: 0.6, x: b.x, y: this.head(e).y - 92, text: `（あと ${want.a.feat.need - want.n} 回で……目覚めちゃう♡）`, color: '#ff9fd0', size: 14, life: 1.6 });
-    }
     return ok;
   },
 
@@ -406,7 +358,6 @@ export const signatureMethods = {
     this.gimmickDrain(owner, k.mpRate, k.attr, k.label);
     if (k.charm) this.sigCharmEffect(owner, k.charm, k.awake);
     this.declareTick(owner);
-    this.sigFeat(owner, 'strike', k.pattern);
     this.girlHook?.('strikeHit', owner, k);   // 女の子ごとのしくみ（うしろから抱きつき など）
   },
 
@@ -529,14 +480,12 @@ export const signatureMethods = {
         hero.fromX = nx; hero.fromY = ny;
         this.fx({ type: 'flow', from, to: this.body(hero), shapes: ['bubble', 'dot'], colors: ['#9fe3ff', '#ffffff', slick.color], count: 8, life: 0.3, spanSec: 0.12, arc: 0, size: [3, 6] });
         n += 1;
-        this.heroSteppedGimmick?.(nx, ny);   // 壁・女の子の手前まで、maxSlide マスまで流される
       }
       if (n || bump) {
         const hb = this.body(hero);
         this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 50, text: bump ? `ぬるっ――${bump.name}の胸に、飛びこんだ♡` : `ぬるっ……（${n} マス滑った）`, color: '#9fe3ff', size: 19 });
         this.emit('se', { id: 'sigSlide', tx: hero.tx, ty: hero.ty });
         this.emit('log', 'sigSlide', { n });
-        this.sigFeat(this.ownerOf(slick.owner), 'slide');
         this.exp.refresh?.();
         this.exp.checkPickup?.(hero.tx, hero.ty);
         if (bump) {
@@ -557,7 +506,6 @@ export const signatureMethods = {
       this.handleEvents(this.conditions.addStatus('pinned', sofa.pinTurns ?? T.sofa.pinTurns), owner, null);
       this.gimmickDrain(owner, sofa.mpRate, sofa.attr, sofa.label);
       if (sofa.charm) this.sigCharmEffect(owner, sofa.charm, sofa.awake);
-      this.sigFeat(owner, 'sofa');
     }
   },
 
@@ -601,7 +549,6 @@ export const signatureMethods = {
     this.emit('se', { id: 'muchiPress', tx: hero.tx, ty: hero.ty });
     this.emit('log', 'sigPush', { name: e.name, n });
     if (n) {
-      this.heroSteppedGimmick?.(hero.tx, hero.ty);
       this.sigHeroStepped(hero.tx, hero.ty, dx, dy, 1);
     }
     if (wall) {
@@ -612,7 +559,6 @@ export const signatureMethods = {
       this.gimmickDrain(e, s.wallMpRate ?? P.wallMpRate, s.attr ?? ENEMIES_BY_ID[e.speciesId]?.attr ?? null, '壁ドン');
       if (s.charm) this.sigCharmEffect(e, s.charm, this.sigAwake(e));   // 胸で押しつける・お尻でのしかかる
       this.declareTick(e);
-      this.sigFeat(e, 'wallSlam');
     } else if (bump) {
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 50, text: `${bump.name}に、押しつけられた♡`, color: this.theme(bump).main, size: 20 });
       this.gimmickDrain(bump, P.bumpMpRate, 'bust', 'はさまれた');
@@ -688,7 +634,6 @@ export const signatureMethods = {
     this.fx({ type: 'callout', delay: 0.35, x: hb.x, y: this.head(hero).y - 74, text: `${look.icon ?? '♥'} ${C.label}`, color: awake ? AWAKE_GOLD : look.color ?? this.theme(owner).main, size: 18, life: 1.6 });
     this.fx({ type: 'burst', delay: 0.3, x: hb.x, y: this.head(hero).y + 10, shapes: [look.shape ?? 'heart', 'heart'], colors: [look.color ?? '#ff7ac8', '#ffffff'], count: awake ? 16 : 10, speed: [40, 140], size: [5, 10], life: 0.8, glow: true });
     this.emit('log', 'sigCharm', { name: owner.name, label: C.label });
-    this.sigFeat(owner, 'charm', attr);
   },
 
   /** チャームポイントの見せつけ：しばらく、叩くと必ずそこに触れてしまう */
@@ -729,7 +674,6 @@ export const signatureMethods = {
     this.gimmickDrain(enemy, pr.mpRate, pr.attr, `${pr.label}（触れてしまった）`);
     this.sigCharmEffect(enemy, pr.attr, pr.awake);
     this.declareTick(enemy);
-    this.sigFeat(enemy, 'presentTouch');
   },
 
   // ---------- C 絶頂を誘う ----------
@@ -790,7 +734,6 @@ export const signatureMethods = {
       this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: this.head(hero).y - 30, text: `MP -${mp}`, style: 'mp' });
       this.emit('drainPulse', { strength: 1 });
     }
-    this.sigFeat(owner, 'declareFire');
     if (this.mpSpent()) this.gimmickFinish(owner, d.label);
   },
 
@@ -965,7 +908,6 @@ export const signatureMethods = {
         this.fx({ type: 'cloud', from: { x: hb.x, y: hb.y - 30 }, colors: [t.color, '#ffd6ec'], count: 8, r: [14, 46], life: 1.0 });
         if (Math.random() < (t.temptChance ?? T.scent.temptChance)) {
           this.handleEvents(this.conditions.addStatus('tempted', T.scent.temptTurns), owner, null);
-          this.sigFeat(owner, 'scentTempt');
           this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 56, text: 'いい匂い……頭が、ぼうっと……', color: t.color, size: 17 });
         }
         this.gimmickDrain(owner, t.mpRate, t.attr, t.label);

@@ -1,4 +1,4 @@
-// 余韻（MP の減り・堕ち度で短く）・分身の拘束・見とれた延長・冒険者を助ける表示
+// 余韻（MP の減り・堕ち度で短く）・見とれた延長・冒険者を助ける表示
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
@@ -52,27 +52,6 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.equal(a.got, a.base, '堕ち度 0：ふつう');
   assert.ok(b.got < a.got && c.got <= b.got, `堕ち度で短く ${a.got} → ${b.got} → ${c.got}`);
   assert.ok(c.got >= B.climax.afterglowFallMin);
-}
-
-// ---- 分身：隣にいると、積極的に拘束してくる。消えると、その手もほどける ----
-{
-  const t = setup();
-  const owner = put(t, 'thiefChan', 4, 0);
-  const n = t.c.spawnDecoys(owner, { n: 1, turns: 6, tell: 'none', look: 'clone', place: 'fixed', cellsOverride: [{ x: t.hero.tx + 1, y: t.hero.ty }] });
-  assert.equal(n, 1);
-  const d = t.c.decoysOf(owner)[0];
-  // 選択肢は出さずに（拘束の技に選択肢があっても、画面が無いので抵抗として進む）
-  t.c.offerChoice = () => false;
-  withRandom(0, () => t.c.enemyDecide(d, { dist: 1, sees: true }));
-  assert.ok(t.c.bound && t.c.bound.binders.some((b) => b.unit === d), '分身が拘束してきた');
-  // 分身が消える：拘束もほどける
-  t.c.decoyKilled(d, 0);
-  assert.equal(t.c.bound, null, '抱きついていた分身が消えて、抜け出せた');
-  // 離れている分身は、まっすぐ寄ってくる
-  const n2 = t.c.spawnDecoys(owner, { n: 1, turns: 6, tell: 'none', look: 'clone', place: 'fixed', cellsOverride: [{ x: t.hero.tx + 3, y: t.hero.ty + 2 }] });
-  assert.equal(n2, 1);
-  const d2 = t.c.decoysOf(owner)[0];
-  assert.equal(withRandom(0, () => t.c.enemyDecide(d2, { dist: 3, sees: true })), 'move');
 }
 
 // ---- 見とれて延びた秒数：二人がぐんぐん強くなる ----
@@ -142,4 +121,4 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.equal(t.c.climax.chainMul, 1);
   assert.ok((t.p.stats.bestClimaxChain ?? 0) >= 3, 'いちばん長い連続を覚えておく');
 }
-console.log('afterglow / decoy bind / gaze overtime / rescue / charge / taste / chain: ok');
+console.log('afterglow / gaze overtime / rescue / charge / taste / chain: ok');

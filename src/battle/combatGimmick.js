@@ -13,7 +13,6 @@ import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 import { drainTakenMul } from './heroBonus.js';
 import { TILE, DECO } from '../dungeon/generate.js';
 
-const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 const pickLine = (list) => (Array.isArray(list) ? list[Math.floor(Math.random() * list.length)] : list) ?? null;
 
 export const gimmickMethods = {
@@ -42,10 +41,6 @@ export const gimmickMethods = {
     return this.exp.units.find((u) => u.id === e.twinId && u.kind === 'enemy' && u.hp > 0) ?? null;
   },
 
-  decoysOf(e) {
-    return this.exp.units.filter((u) => u.kind === 'enemy' && u.decoyOf === e.id && u.hp > 0);
-  },
-
   gimmickLine(e, skillId, key = 'use') {
     return pickLine(ENEMY_DIALOGUE[e.speciesId]?.skillLines?.[skillId]?.[key]);
   },
@@ -61,8 +56,12 @@ export const gimmickMethods = {
     const turn = this.exp.turnCount;
     for (const s of Array.isArray(def.setup) ? def.setup : [def.setup]) {
       switch (s.kind) {
-        case 'decoy':
-          if (this.decoysOf(e).length) return true;
+        case 'barrier':
+          if (this.barriers().some((b) => b.owner === e.id)) return true;
+          if (s.shape === 'line') {
+            const sib = this.twinOf(e);
+            if (!sib || chebyshev(sib.tx, sib.ty, e.tx, e.ty) < 2) return true;
+          }
           break;
         case 'shield':
           if ((e.shield?.until ?? -1) >= turn) return true;
@@ -108,7 +107,7 @@ export const gimmickMethods = {
 
   applySetup(e, s, skillId) {
     switch (s.kind) {
-      case 'decoy': return this.spawnDecoys(e, s) > 0;
+      case 'barrier': return this.placeBarrier(e, s);
       case 'shield': {
         e.shield = { mul: s.mul, until: this.exp.turnCount + s.turns };
         const b = this.body(e);
@@ -123,13 +122,104 @@ export const gimmickMethods = {
       case 'status':
         this.handleEvents(this.conditions.addStatus(s.id, s.turns), e, skillId);
         return true;
-      case 'hop': return this.hopWithImages(e, s) > 0;
       default:
         return this.sigSetup?.(e, s, skillId) ?? false;   // 看板の攻め（combatSignature.js）・強敵・第6弾（combatWave10.js）
     }
   },
 
-  // ---------- 結界 ----------
+  // ---------- 結界（次のステージの子が使う予定。2026-11-27）----------
+  barrierTiles(e, s) {
+    const hero = this.exp.hero;
+    const hx = hero.tx;
+    const hy = hero.ty;
+    const out = [];
+    const add = (x, y) => { if (!out.some((t) => t.x === x && t.y === y)) out.push({ x, y }); };
+    // 敵から主人公への向き。重なっているときは、主人公の向きの逆
+    let dx = Math.sign(hx - e.tx);
+    let dy = Math.sign(hy - e.ty);
+    if (!dx && !dy) { dx = -(hero.dir?.dx ?? 0); dy = -(hero.dir?.dy ?? 1); }
+    if (s.shape === 'behind' || s.shape === 'sides') {
+      const bx = hx + dx;
+      const by = hy + dy;
+      add(bx, by);
+      if (dx && dy) { add(hx + dx, hy); add(hx, hy + dy); } else { add(bx - dy, by + dx); add(bx + dy, by - dx); }
+      if (s.shape === 'sides') {
+        if (dx && dy) { add(hx - dx, hy + dy); add(hx + dx, hy - dy); } else { add(hx - dy, hy + dx); add(hx + dy, hy - dx); }
+      }
+    } else if (s.shape === 'cage') {
+      const r = s.r ?? 1;
+      for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (Math.max(Math.abs(x), Math.abs(y)) === r) add(hx + x, hy + y);
+    } else if (s.shape === 'line') {
+      const sib = this.twinOf(e);
+      if (!sib) return [];
+      const n = Math.max(Math.abs(sib.tx - e.tx), Math.abs(sib.ty - e.ty));
+      for (let i = 1; i < n; i++) add(Math.round(e.tx + (sib.tx - e.tx) * i / n), Math.round(e.ty + (sib.ty - e.ty) * i / n));
+    }
+    const map = this.exp.map;
+    return out.filter((t) => map.isWalkable(t.x, t.y) && !this.exp.unitAt(t.x, t.y) && !(t.x === hx && t.y === hy));
+  },
+
+  placeBarrier(e, s) {
+    const tiles = this.barrierTiles(e, s);
+    if (!tiles.length) return false;
+    const th = this.theme(e);
+    const list = this.barriers();
+    for (const [i, t] of tiles.entries()) {
+      const old = list.findIndex((b) => b.x === t.x && b.y === t.y);
+      if (old >= 0) list.splice(old, 1);
+      list.push({ x: t.x, y: t.y, turns: s.turns, hp: s.hp ?? 1, maxHp: s.hp ?? 1, owner: e.id, color: th.main, sub: th.glow, label: s.label ?? '', heartCage: Boolean(s.heartCage), untilOwnerDies: Boolean(s.untilOwnerDies || s.chain), chain: Boolean(s.chain) });
+      const p = this.body({ tx: t.x, ty: t.y });
+      this.fx({ type: 'glyph', delay: 0.04 * i, x: p.x, y: p.y + 42, style: 'heart', color: th.main, sub: th.glow, r: 28, life: 0.7 });
+    }
+    this.mirrorBarrier(e, s, tiles);   // 大娼館：鏡のそばなら、結界が鏡に映ってもう 1 組
+    const hb = this.body(this.exp.hero);
+    const what = s.shape === 'cage' ? '囲まれた' : s.shape === 'line' ? '道をふさがれた' : '退路をふさがれた';
+    this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(this.exp.hero).y - 80, text: `${s.label ? `「${s.label}」の結界に、` : '結界に、'}${what}`, color: th.main, size: 20, life: 1.8 });
+    this.emit('se', { id: 'lockClick', tx: this.exp.hero.tx, ty: this.exp.hero.ty, delay: 0.2 });
+    this.emit('log', 'barrierSet', { name: e.name, count: tiles.length, turns: s.turns });
+    return true;
+  },
+
+  /**
+   * 大娼館：主人公の近く（barrierMirrorRange マス以内）に鏡張りの壁があると、結界が鏡に映って、主人公をはさんだ反対側にもう 1 組できる
+   *   囲い（cage）は、ひとまわり大きな輪。その鏡を割れば、映った結界は消える（exploration.smashMirror）
+   */
+  mirrorBarrier(e, s, tiles) {
+    if (!this.exp.brothel) return 0;
+    const map = this.exp.map;
+    const hero = this.exp.hero;
+    const R = this.B.stages?.brothel?.barrierMirrorRange ?? 3;
+    let key = null;
+    let best = Infinity;
+    for (let y = hero.ty - R; y <= hero.ty + R; y++) {
+      for (let x = hero.tx - R; x <= hero.tx + R; x++) {
+        if (map.tileAt(x, y) !== TILE.WALL || map.decoAt(x, y) !== DECO.MIRROR) continue;
+        const d = chebyshev(x, y, hero.tx, hero.ty);
+        if (d < best) { best = d; key = { k: y * map.w + x, x, y }; }
+      }
+    }
+    if (!key) return 0;
+    let extra;
+    if (s.shape === 'cage') {
+      const r = (s.r ?? 1) + 1;
+      extra = [];
+      for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (Math.max(Math.abs(x), Math.abs(y)) === r) extra.push({ x: hero.tx + x, y: hero.ty + y });
+    } else extra = tiles.map((t) => ({ x: 2 * hero.tx - t.x, y: 2 * hero.ty - t.y }));
+    const list = this.barriers();
+    extra = extra.filter((t) => map.isWalkable(t.x, t.y) && !this.exp.unitAt(t.x, t.y) && !(t.x === hero.tx && t.y === hero.ty) && !list.some((b) => b.x === t.x && b.y === t.y));
+    if (!extra.length) return 0;
+    const from = this.body({ tx: key.x, ty: key.y });
+    for (const t of extra) {
+      list.push({ x: t.x, y: t.y, turns: s.turns, hp: s.hp ?? 1, maxHp: s.hp ?? 1, owner: e.id, color: '#c9b8ff', sub: '#ffffff', label: '鏡の結界', untilOwnerDies: Boolean(s.untilOwnerDies), mirrorKey: key.k });
+      this.fx({ type: 'flow', from: { x: from.x, y: from.y - 30 }, to: this.body({ tx: t.x, ty: t.y }), shapes: ['heartLine', 'star'], colors: ['#c9b8ff', '#ffffff'], count: 4, life: 0.35, spanSec: 0.15, arc: 20, size: [4, 7] });
+    }
+    const hb = this.body(hero);
+    this.fx({ type: 'callout', delay: 0.6, x: hb.x, y: this.head(hero).y - 110, text: '結界が鏡に映った……！（その鏡を割れば消える）', color: '#c9b8ff', size: 20, life: 2.0 });
+    this.emit('log', 'barrierMirrored', { count: extra.length });
+    return extra.length;
+  },
+
+  /** 大娼館のお代：果てるたびに、持っているお金のいくらか（combatClimax から） */
 
   /** 大娼館のお代：果てるたびに、持っているお金のいくらか（combatClimax から） */
   brothelClimaxFee() {
@@ -172,7 +262,7 @@ export const gimmickMethods = {
     return true;
   },
 
-  // ---------- 分身 ----------
+  // ---------- 空いているマス ----------
   freeTilesAround(cx, cy, rMin, rMax, avoidHero = true) {
     const out = [];
     const hero = this.exp.hero;
@@ -192,97 +282,6 @@ export const gimmickMethods = {
     return out;
   },
 
-  spawnDecoys(e, s) {
-    const hero = this.exp.hero;
-    let cells;
-    if (s.place === 'aroundHero') cells = this.freeTilesAround(hero.tx, hero.ty, 1, 2);
-    else if (s.place === 'behindHero') {
-      const d = hero.dir ?? { dx: 0, dy: 1 };
-      cells = [{ x: hero.tx - d.dx, y: hero.ty - d.dy }].filter((c) => this.exp.map.isWalkable(c.x, c.y) && !this.exp.unitAt(c.x, c.y));
-      if (!cells.length) cells = this.freeTilesAround(hero.tx, hero.ty, 1, 1);
-    } else if (s.cellsOverride) cells = s.cellsOverride;
-    else cells = this.freeTilesAround(e.tx, e.ty, 1, 2);
-    // 近いマスから（主人公のまわりは、ぐるりと散らす）
-    if (s.place !== 'aroundHero') cells.sort((a, b) => chebyshev(a.x, a.y, e.tx, e.ty) - chebyshev(b.x, b.y, e.tx, e.ty));
-    else cells.sort(() => Math.random() - 0.5);
-    const th = this.theme(e);
-    let n = 0;
-    this.exp.noTwin = true;
-    try {
-      for (const c of cells) {
-        if (n >= s.n) break;
-        const d = this.exp.spawnEnemy(e.speciesId, c.x, c.y, e.level);
-        if (!d) continue;
-        d.decoyOf = e.id;
-        d.decoyUntil = this.exp.turnCount + s.turns;
-        d.decoyLook = s.look ?? 'clone';
-        d.name = e.name;
-        d.maxHp = e.maxHp;
-        d.hp = e.hp;
-        d.lured = true;
-        d.advancedSkillUnlocked = false;
-        d.elite = null;
-        d.toughMul = 1;
-        d.twinId = null;
-        d.setDir?.(hero.tx - d.tx, hero.ty - d.ty);
-        const p = this.body(d);
-        this.fx({ type: 'burst', delay: 0.05 * n, x: p.x, y: p.y - 30, shapes: ['heart', 'star', 'dot'], colors: [th.main, th.glow, '#ffffff'], count: 12, speed: [40, 140], size: [4, 8], life: 0.7, glow: true });
-        n += 1;
-      }
-    } finally {
-      this.exp.noTwin = false;
-    }
-    if (n > 0 && s.silent) {
-      for (const d of this.decoysOf(e)) d.reflection = Boolean(s.reflection);
-      return n;
-    }
-    if (n > 0) {
-      e.decoyTell = s.tell ?? 'none';
-      e.decoyShuffle = Boolean(s.shuffle);
-      const hb = this.body(hero);
-      const tellText = { puddle: '本物の足元には、水たまり', eyes: '本物は、目が紅く光っている', none: '本物は、どれ……？' }[e.decoyTell] ?? '';
-      this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(hero).y - 80, text: `分身が ${n} 人！ ${tellText}`, color: th.main, size: 20, life: 2.0 });
-      this.emit('log', 'decoysSpawned', { name: e.name, count: n });
-      this.exp.refresh?.();
-    }
-    return n;
-  },
-
-  /** 跳んで背後へ。跳んだ跡に、残像を残す（舌出しバニー） */
-  hopWithImages(e, s) {
-    const from = { x: e.tx, y: e.ty };
-    if (!this.blinkBehind(e)) return 0;
-    // 跳ぶ前の場所とその隣に、残像
-    const cells = [from, ...this.freeTilesAround(from.x, from.y, 1, 1)].filter((c) => this.exp.map.isWalkable(c.x, c.y) && !this.exp.unitAt(c.x, c.y));
-    return this.spawnDecoys(e, { ...s, look: 'ghost', tell: 'none', place: 'fixed', cellsOverride: cells }) || 1;
-  },
-
-  /** 分身が叩かれた：消える（killEnemy から。消したら true） */
-  decoyKilled(enemy, d = 0) {
-    if (enemy.decoyOf == null) return false;
-    const b = this.body(enemy);
-    const owner = this.exp.units.find((u) => u.id === enemy.decoyOf);
-    const th = owner ? this.theme(owner) : { main: '#ff9fd0', glow: '#ffffff' };
-    this.fx({ type: 'burst', delay: d, x: b.x, y: b.y - 30, shapes: ['heartLine', 'dot', 'star'], colors: [th.main, '#ffffff', th.glow], count: 18, speed: [60, 200], size: [4, 8], life: 0.7 });
-    this.fx({ type: 'callout', delay: d, x: b.x, y: this.head(enemy).y - 20, text: 'ざんねん、にせもの♡', color: th.main, size: 20 });
-    this.emit('se', { id: 'bubblePop', tx: enemy.tx, ty: enemy.ty, delay: d });
-    this.emit('log', 'decoyPopped', { name: enemy.name });
-    const bound = this.bound;
-    const wasBinding = bound?.binders?.some((x) => x.unit === enemy);
-    this.exp.removeUnit(enemy);
-    if (wasBinding && !bound.defeatShow) {
-      bound.binders = bound.binders.filter((x) => x.unit !== enemy);
-      if (!bound.binders.length) {
-        this.fx({ type: 'callout', delay: d + 0.2, x: this.body(this.exp.hero).x, y: this.head(this.exp.hero).y - 80, text: '抱きついていた分身が、消えた……', color: th.main, size: 20, life: 1.6 });
-        this.escapeBound('decoyGone');
-      } else {
-        this.refreshBoundRequirement?.();
-        this.emit('boundChanged', { binders: bound.binders.map((x) => x.unit) });
-      }
-    }
-    return true;
-  },
-
   // ---------- 場 ----------
 
   zoneContains(z, x, y) {
@@ -296,10 +295,6 @@ export const gimmickMethods = {
   },
 
   /** 主人公が、そのマスへ歩いた（exploration.doMove）。投げキッスを踏みつぶす・罠を踏む */
-  heroSteppedGimmick() {
-    // 2026-11-27：投げキッス・罠（第5・6弾の強敵）は無くなった。踏んで起きる仕掛けは、今は無い（呼ぶ側の互換のため残す）
-  },
-
   /**
    * 仕掛けで吸う（場・罠・投げキッス）。MP が尽きたら、その子のシーンへ
    */
@@ -354,7 +349,6 @@ export const gimmickMethods = {
   gimmickPowerMul(e, def, flags = {}) {
     const G = this.B.gimmick;
     let mul = 1;
-    if (e.decoyOf != null) mul *= G.decoyPower;
     mul *= this.wetMul();
     mul *= this.synergyPowerMul?.(e, def, flags) ?? 1;
     mul *= this.sigPowerMul?.(e, def) ?? 1;   // 看板の攻め：舞台・寸止め・許し・余韻・合わせ技
@@ -380,14 +374,8 @@ export const gimmickMethods = {
     this.sigAfterHit?.(pl);   // 看板の攻め：寸止めの積もり・絶頂の宣言
   },
 
-  /** 分身にダメージ：どんな一撃でも消える（onEnemyDamaged から） */
-  gimmickDamaged(e, dmg) {
-    if (e?.decoyOf != null && dmg > 0) e.hp = 0;
-  },
-
   /** 敵が倒れた（killEnemy の最後）：分身・結界・場を片づけ、双子は起こしあう */
   gimmickOnKill(enemy) {
-    for (const d of this.decoysOf(enemy)) this.decoyKilled(d, 0.2);
     this.exp.barriers = this.barriers().filter((b) => !(b.owner === enemy.id && b.untilOwnerDies));
     this.exp.hazards = this.hazards().filter((h) => !(h.owner === enemy.id && (h.follow || h.kind === 'zone')));
     this.synergyOnKill?.(enemy);   // 相乗効果：仇討ち・支えあい
@@ -422,28 +410,6 @@ export const gimmickMethods = {
       if (h.turns > 0) keep.push(h);
     }
     this.exp.hazards = keep;
-    // 分身：時間で消える・本体がいなくなったら消える。気まぐれな子は、分身と入れ替わる
-    for (const u of [...this.exp.units]) {
-      if (u.kind !== 'enemy' || u.decoyOf == null) continue;
-      if (turn >= u.decoyUntil || !alive(u.decoyOf)) this.decoyKilled(u, 0);
-    }
-    for (const u of this.exp.units) {
-      if (u.kind !== 'enemy' || !u.decoyShuffle || u.decoyOf != null) continue;
-      const ds = this.decoysOf(u);
-      if (!ds.length || Math.random() < 0.4) continue;
-      const d = ds[Math.floor(Math.random() * ds.length)];
-      const a = { x: u.tx, y: u.ty };
-      u.moveTo(d.tx, d.ty);
-      d.moveTo(a.x, a.y);
-      u.fromX = u.tx; u.fromY = u.ty;
-      d.fromX = d.tx; d.fromY = d.ty;
-    }
-    // 分身の見た目の体力は、本体と同じ（体力の棒では見分けられない）
-    for (const u of this.exp.units) {
-      if (u.kind !== 'enemy' || u.decoyOf == null) continue;
-      const o = this.exp.units.find((x) => x.id === u.decoyOf);
-      if (o) { u.maxHp = o.maxHp; u.hp = Math.max(1, o.hp); u.name = o.name; }
-    }
     this.synergyTurn?.();   // 敵どうしの相乗効果
     this.sigTurn?.();   // 看板の攻め：予告が弾ける・地形が漂う・宣言
     this.exp.refresh?.();

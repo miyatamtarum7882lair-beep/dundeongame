@@ -77,18 +77,6 @@ export function addRelic(run, id, B, { force = false } = {}) {
   return true;
 }
 
-/** レリックを 1 つ失う（index 番目。skill のものは runSkills も）。失った ID */
-export function removeRelicAt(run, index) {
-  const r = run?.relics?.[index];
-  if (!r) return null;
-  run.relics.splice(index, 1);
-  if (RUN_SKILLS_BY_ID[r.id] && !RUN_SKILLS_BY_ID[r.id].active && (run.runSkills?.[r.id] ?? 0) > 0) {
-    run.runSkills[r.id] -= 1;
-    if (run.runSkills[r.id] <= 0) delete run.runSkills[r.id];
-  }
-  return r.id;
-}
-
 /** 拠点に戻るとき：持っていたレリックの雪辱ポイント（呪いは rpCursed） */
 export function relicRpValue(run, B) {
   let rp = 0;

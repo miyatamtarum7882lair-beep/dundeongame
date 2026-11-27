@@ -87,4 +87,3 @@ export const DEEP_CLIMAX = {
   lines: ['こんなに濃いのを、いっぺんに……♡', 'いちばん深いところまで、いっちゃったね♡', 'とろっとろ……ぜんぶ、わたしの中に♡']
 };
 
-export const CLIMAX_KIND_IDS = Object.keys(CLIMAX_KINDS);

@@ -1,46 +1,8 @@
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { BoundTicker } from '../src/battle/boundTicker.js';
-import { tickBindImmunity } from '../src/battle/bindImmunity.js';
 import { BuffManager } from '../src/battle/buffs.js';
-import { chooseTarget } from '../src/battle/targeting.js';
 import { InputGate } from '../src/core/inputGate.js';
 import { buildStatusEntries } from '../src/ui/statusPanel.js';
-
-// ---- BoundTicker ----
-{
-  const t = new BoundTicker();
-  let ticks = 0;
-  for (let i = 0; i < 60 * 10; i++) ticks += t.update(1 / 60, 2);
-  assert.equal(ticks, 5, '2s interval for 10s');
-  ticks = 0;
-  for (let i = 0; i < 60 * 5; i++) ticks += t.update(1 / 60, 1);
-  assert.equal(ticks, 5, '1s interval for 5s');
-  assert.ok(new BoundTicker().update(1000, 1) <= 8, 'bounded for huge dt');
-  assert.equal(new BoundTicker().update(1, 0), 0);
-}
-
-// ---- 拘束免疫（拘束攻撃が1度で止まる問題の回帰）----
-{
-  // 脱出以外の解除（escapeInvulnTurns = 0）でも、次のターン終了で免疫が解ける
-  const enemies = [{ bindImmune: true }, { bindImmune: true }, { bindImmune: false }];
-  assert.equal(tickBindImmunity(enemies, 0), 0);
-  assert.ok(enemies.every((e) => e.bindImmune === false));
-}
-{
-  // 通常の脱出（1）は従来どおり次のターン終了で解除
-  const enemies = [{ bindImmune: true }];
-  assert.equal(tickBindImmunity(enemies, 1), 0);
-  assert.equal(enemies[0].bindImmune, false);
-}
-{
-  // 2ターン指定なら1ターン目は解除されない
-  const enemies = [{ bindImmune: true }];
-  assert.equal(tickBindImmunity(enemies, 2), 1);
-  assert.equal(enemies[0].bindImmune, true);
-  assert.equal(tickBindImmunity(enemies, 1), 0);
-  assert.equal(enemies[0].bindImmune, false);
-}
 
 // ---- BuffManager ----
 {
@@ -67,20 +29,6 @@ import { buildStatusEntries } from '../src/ui/statusPanel.js';
     { id: 'atkUp', turnsLeft: 0 },
   ]);
   assert.equal(r.items.length, 1);
-}
-
-// ---- 狙い先 ----
-{
-  const base = { enemyId: 'kitten', priestTargetable: true };
-  assert.equal(chooseTarget({ ...base, heroReach: true, priestReach: false }), 'hero');
-  assert.equal(chooseTarget({ ...base, heroReach: false, priestReach: true }), 'priest');
-  assert.equal(chooseTarget({ ...base, heroReach: false, priestReach: false }), null);
-  assert.equal(chooseTarget({ ...base, heroReach: true, priestReach: true, rng: () => 0 }), 'priest');
-  assert.equal(chooseTarget({ ...base, heroReach: true, priestReach: true, rng: () => 0.99 }), 'hero');
-  assert.equal(
-    chooseTarget({ ...base, priestTargetable: false, heroReach: true, priestReach: true, rng: () => 0 }),
-    'hero'
-  );
 }
 
 // ---- InputGate ----

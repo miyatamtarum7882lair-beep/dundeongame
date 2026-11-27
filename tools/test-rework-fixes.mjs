@@ -134,3 +134,22 @@ console.log('rework fixes: ok');
   assert.equal(migrate(structuredClone(now)).version, 16, '今の版はそのまま');
 }
 console.log('save version 16: ok');
+
+// ---- 結界：今の子は使っていないが、次のステージの子が使う予定（2026-11-27）。置ける・ぶつかると削れる ----
+{
+  const save = createDefaultSave();
+  const exp = new Exploration(B, save);
+  exp.startFloor(1);
+  const c = exp.combat;
+  const h = exp.hero;
+  const spot = exp.freeNear(h.tx + 2, h.ty);
+  const e = exp.spawnEnemy('kissDevil', spot.x, spot.y, 10);
+  assert.ok(c.placeBarrier(e, { shape: 'cage', r: 1, turns: 3, hp: 2, label: '試しの結界' }), '主人公のまわりに置ける');
+  assert.ok(c.barriers().length > 0);
+  const b = c.barriers()[0];
+  assert.ok(c.barrierAt(b.x, b.y), 'そのマスに結界がある');
+  const hp0 = b.hp;
+  c.hitBarrier(b.x, b.y);
+  assert.ok(b.hp < hp0 || !c.barrierAt(b.x, b.y), 'ぶつかると削れる');
+}
+console.log('barrier (kept for the next stage): ok');

@@ -116,20 +116,9 @@ export async function preloadPortrait(id) {
   }
 }
 
-// 使い終わったキャラのメモリを解放する（階の移動、設定部屋を閉じるときなど）
-export function releasePortrait(id) {
-  generations.set(id, (generations.get(id) ?? 0) + 1);
-  cache.get(id)?.image?.close?.();
-  cache.delete(id);
-}
-
 // 描画側から同期的に使う。null のときはプレースホルダを表示する
 export function getPortrait(id) {
   return cache.get(id)?.image ?? null;
-}
-
-export function getPortraitSource(id) {
-  return cache.get(id)?.source ?? 'none';
 }
 
 // 戻り値: { ok: true } または { ok: false, message }
@@ -153,8 +142,3 @@ export async function importPortrait(id, file) {
   }
 }
 
-export async function resetPortrait(id) {
-  await deleteImage(id);
-  releasePortrait(id);
-  await preloadPortrait(id);
-}

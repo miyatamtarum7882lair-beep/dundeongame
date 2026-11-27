@@ -224,12 +224,6 @@ export function evBoost(c, id, E, { peek = false, extra = 1 } = {}) {
   return { mul: (E.boost.drainMul ?? 1) * f, capMul: (E.boost.capMul ?? 1) * g, beatMul: E.boost.beatMul ?? 1, climaxMul: (E.boost.drainMul ?? 1) * g, climaxCapMul: E.boost.capMul ?? 1, esc: f };
 }
 
-/** いまのエスカレートの倍率（見るだけ。演出の数字に） */
-export function evEscalation(e, E, extra = 1) {
-  if (!evRunning(e)) return 1;
-  return escalation(E.escalate, e.gev.round ?? 1, e.gev.pulls ?? 0, extra);
-}
-
 /** イベントの責めの技：一気に濃くなる（その子の densityBurst から。{ flat, pct }）。回を追うごとに E.escalate.density[i] 倍 */
 export function evDensity(e, skillId, E) {
   if (!(evRunning(e) && e.gev.skill === skillId) || !E.density) return undefined;

@@ -42,9 +42,6 @@ export const RELICS = {
   glassCannon: { cursed: true, name: '硝子の剣帯', icon: '✧', desc: '攻撃力 ×1.7', cost: '吸われる MP +35%', eff: { attackMul: 1.7, drainMul: 1.35 } },
   shadowVeil: { cursed: true, name: '闇の目隠し', icon: '◐', desc: '無傷の敵へのダメージ ×1.6・エリートへのダメージ ×1.4', cost: '敵が湧く間隔 ×0.75', eff: { firstStrike: 1.6, eliteMul: 1.4, spawnMul: 0.75 } }
 };
-export const RELIC_IDS = Object.keys(RELICS);
-export const BLESSED_IDS = RELIC_IDS.filter((id) => !RELICS[id].cursed);
-export const CURSED_IDS = RELIC_IDS.filter((id) => RELICS[id].cursed);
 
 /** 着けている、効き目（eff）のあるレリック（trinket）。[{ id }] */
 export function relicsOf(run) {
