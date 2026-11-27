@@ -6,6 +6,7 @@
 import { clamp } from '../core/util.js';
 import { drawDensityAura, densityTierOf } from './densityAura.js';
 import { ATTRS } from '../data/enemies.js';
+import { markStacks } from '../battle/defeatMarks.js';
 
 export function createScreenEffects({ B, save, combat, exploration, battleFx, clock, input, boundCharm, isTitle, canExplore, getEmblem, clearEmblem, getBindFormation }) {
   // ---- 敗北の暗転：倒れたらだんだん暗くなり、吸い尽くされたあと真っ暗になってから回想へ ----
@@ -303,6 +304,28 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     const m = /^#([0-9a-f]{6})$/i.exec(theme?.main ?? '');
     if (m) softEdge.color = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)).join(', ');
   }
+  /** 負けの証「唇の跡」（投げキッスのバニー）：画面のふちに、唇の跡が残る（重なりの数だけ） */
+  function drawMarkLips(g) {
+    const n = markStacks(save.persistent, 'kissBunny');
+    if (!n || isTitle()) return;
+    const { logicalWidth: lw, logicalHeight: lh } = B.render;
+    const spots = [[0.06, 0.2, -0.4], [0.94, 0.78, 0.5], [0.9, 0.12, 0.3], [0.08, 0.86, -0.2], [0.5, 0.95, 0.1]];
+    g.save();
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.globalAlpha = 0.5;
+    g.font = 'bold 54px sans-serif';
+    for (let i = 0; i < Math.min(n, spots.length); i++) {
+      const [x, y, r] = spots[i];
+      g.save();
+      g.translate(lw * x, lh * y);
+      g.rotate(r);
+      g.fillText('💋', 0, 0);
+      g.restore();
+    }
+    g.restore();
+  }
+
   function drawSoftEdge(g, dt) {
     const E = B.softness.edge;
     if (softEdge.level <= 0.001) { softEdge.level = 0; return; }
@@ -641,5 +664,5 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     return encoreHits;
   }
 
-  return { blackout, liftBlackout, updateBlackout, drawBlackout, drawPauseText, drawBoundGauge, drawBindFormation, drawHeroDensityAura, updateDensityMood, drawDrainAuras, drawSameAttrEmblem, softEdgeOnPulse, drawSoftEdge, drawSelfPressVignette, drawEncore, tileAtPointer, drawAttackTiles, drawTurnBanner, drawPointerTile, getEncoreHits };
+  return { drawMarkLips, blackout, liftBlackout, updateBlackout, drawBlackout, drawPauseText, drawBoundGauge, drawBindFormation, drawHeroDensityAura, updateDensityMood, drawDrainAuras, drawSameAttrEmblem, softEdgeOnPulse, drawSoftEdge, drawSelfPressVignette, drawEncore, tileAtPointer, drawAttackTiles, drawTurnBanner, drawPointerTile, getEncoreHits };
 }

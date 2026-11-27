@@ -64,7 +64,8 @@ export function drawMinimap(g, exp, B) {
     if (u.kind !== 'enemy' || u.hiding || u.cloaked) continue;   // 隠れんぼのエリート・透明化しているシーフちゃんは映らない
     const chase = u.hthEvent?.phase === 'flee' || u.hthEvent?.phase === 'wait' || Boolean(u.eventMark);   // お尻シーフ「お尻を追いかけて」・イベント中の子：いつでも映る
     const mark = u.eventMark?.color ?? '#ff9933';
-    if (!chase && !map.isVisible(u.tx, u.ty) && !(hero && Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty)) <= sense)) continue;
+    const remembered = u.speciesId === 'bigHipBunny' && Boolean(exp.save?.persistent?.defeatMarks?.bigHipBunny);   // 負けの証「お尻の記憶」：いつも映る
+    if (!chase && !remembered && !map.isVisible(u.tx, u.ty) && !(hero && Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty)) <= sense)) continue;
     const cx = x0 + u.tx * s + s / 2;
     const cy = y0 + u.ty * s + s / 2;
     const seen = map.isVisible(u.tx, u.ty);

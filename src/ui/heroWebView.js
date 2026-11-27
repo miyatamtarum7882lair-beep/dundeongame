@@ -89,7 +89,8 @@ export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = ()
       : id === 'c'
       ? (av.ok ? `次の 1 段：${cost} ポイント${(p.rp ?? 0) < cost ? '（足りない）' : '（押すと開く）'}` : av.reason)
       : owned ? '開いている' : av.ok ? `${cost} ポイントで開ける${(p.rp ?? 0) < cost ? '（足りない）' : '（押すと開く）'}` : av.reason;
-    return [`${ICON_LABEL[it.icon] ?? ''}「${it.node?.name ?? def.name}」`, it.head, def.desc, state];
+    const lost = (p.gooLost ?? []).includes(id) && !owned ? '【黒く染まった穴】黒い粘液の子に吸われた（負けの証）' : null;
+    return [`${ICON_LABEL[it.icon] ?? ''}「${it.node?.name ?? def.name}」`, it.head, def.desc, lost ?? state];
   }
   function showTip(id, sx, sy) {
     const lines = id ? tipFor(id) : null;

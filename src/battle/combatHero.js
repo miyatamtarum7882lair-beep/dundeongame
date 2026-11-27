@@ -13,6 +13,7 @@ import { canStep, chebyshev } from '../dungeon/gridMath.js';
 import { hasAbility } from './combatAdventurer.js';
 
 import { rareOn } from './rareSkill.js';
+import { pamperHealMul } from './girls/stage3/pamperOnee.js';
 
 export const heroMethods = {
   // ---- 主人公の行動 ----
@@ -389,7 +390,7 @@ export const heroMethods = {
     this.uniqueOnKill?.(enemy);   // ユニーク：雪辱ポイント（combatUnique.js）
     this.exp.removeUnit(enemy);
     // 技能「勝利の一息」：倒すたびに MP が戻る
-    const heal = Math.min(hs.maxMp - hs.mp, Math.round(hs.maxMp * killHealRate(this.save, B)));
+    const heal = Math.min(hs.maxMp - hs.mp, Math.round(hs.maxMp * killHealRate(this.save, B) * pamperHealMul(this)));   // ひとりじめのお姉さんの依存
     if (heal > 0) {
       hs.mp += heal;
       const hb0 = this.body(hero);

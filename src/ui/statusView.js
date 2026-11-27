@@ -16,6 +16,7 @@ import { buildTreeSummaryRow } from './treeCard.js';
 import { themeOf } from '../data/enemyThemes.js';
 import { rareEquipped } from '../battle/rareSkill.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
+import { listMarks, heroTitle, heroRelations } from '../battle/defeatMarks.js';
 
 const CARD_BG = 'rgba(255,255,255,.05)';
 const LINE = 'rgba(255,190,225,.22)';
@@ -104,6 +105,19 @@ export function openStatusView(o) {
     }
     res.append(row);
     side.append(res);
+    // 負けの証（2026-11-27）：肩書き・関係・証の一覧
+    const marks = listMarks(save.persistent);
+    if (marks.length) {
+      const box = el('div', '', { padding: '10px 12px', borderRadius: '12px', background: CARD_BG, border: '1px solid #ff6fb866' });
+      box.append(el('div', '負けの証', { fontSize: '12px', color: '#ff9fd0', marginBottom: '6px', fontWeight: 'bold' }));
+      const title = heroTitle(save.persistent);
+      if (title) box.append(el('div', `肩書き：${title}`, { fontSize: '14px', fontWeight: 'bold', color: '#9fd0ff' }));
+      for (const r of heroRelations(save.persistent)) box.append(el('div', `♡ ${r}`, { fontSize: '14px', fontWeight: 'bold', color: '#ff6fb8' }));
+      for (const m of marks) {
+        box.append(el('div', `${m.def.icon} ${m.def.text}${m.stacks > 1 ? ` ×${m.stacks}` : ''}　―　${m.def.debuff.name}：${m.def.debuff.desc}`, { fontSize: '12px', color: m.def.color, lineHeight: '1.5' }));
+      }
+      side.append(box);
+    }
     return side;
   }
 

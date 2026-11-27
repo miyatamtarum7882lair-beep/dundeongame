@@ -120,8 +120,9 @@ function room() {
   assert.equal(junctionOpen(p, pin, B), false, '2 人とも要る');
   ready(p, 'kissDevil');
   assert.equal(junctionOpen(p, pin, B), true);
-  const imp = WEB_WORLD.junctions.find((j) => j.kind === 'lineageLink' && [j.a.id, j.b.id].includes('kissDevil') && [j.a.id, j.b.id].includes(null));
-  assert.equal(junctionOpen(p, imp, B), true, 'まだいない子との接点は、いる子だけで決まる');
+  // 小悪魔の系統は、ステージ 3 で埋まった（2026-11-27）。まだ空きのあるシーフの系統で確かめる
+  const thief = WEB_WORLD.junctions.find((j) => j.kind === 'lineageLink' && [j.a.id, j.b.id].includes('thiefChan') && [j.a.id, j.b.id].includes(null));
+  assert.equal(junctionOpen(p, thief, B), true, 'まだいない子との接点は、いる子だけで決まる');
   const both = WEB_WORLD.junctions.find((j) => j.kind === 'lineageLink' && [j.a.id, j.b.id].includes('kissDevil') && [j.a.id, j.b.id].includes('pinkBreathImp'));
   assert.equal(junctionOpen(p, both, B), false, 'いる子どうしの接点は、2 人とも要る');
 }

@@ -119,6 +119,7 @@ export function spawnWeightsFor(persistent, B, stageId) {
   const balance = spawnBalanceMuls(persistent, B, B.dungeon.enemySpecies.filter((sp) => (st[sp] ?? base[sp] ?? 1) > 0));   // 満遍なく
   for (const sp of B.dungeon.enemySpecies) {
     if (!roster.has(sp)) { out[sp] = 0; continue; }   // ほかのステージの子は出ない
+    if (ENEMIES_BY_ID[sp]?.boss && !ENEMIES_BY_ID[sp]?.cloneSpawn) { out[sp] = 0; continue; }   // ボス（カジノのバニー）：最後の階だけ
     if (st[sp] != null) {
       out[sp] = st[sp];
       continue;

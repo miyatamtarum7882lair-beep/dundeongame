@@ -916,6 +916,8 @@ export class BattleFx {
     } else {
       this.offset = { x: 0, y: 0 };
     }
+    // 酔いの揺れ（とろけバニー。main.js が毎フレーム sway に入れる）
+    if (this.sway) this.offset = { x: this.offset.x + this.sway.x, y: this.offset.y + this.sway.y };
   }
 
   // 画面全体の色

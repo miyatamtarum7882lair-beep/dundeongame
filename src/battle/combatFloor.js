@@ -40,6 +40,9 @@ export const floorMethods = {
   // 階に入った（exploration.startFloor から。敵を置いたあと）
   floorStart(theme) {
     this.spillFloorStart?.();   // 踏みこぼし：拾われなかった加護は戻り、こぼれ経験値は消える
+    this.aphroClear?.();        // 媚薬が抜ける（ウィッチサキュバス）
+    this.stage3FloorStart?.();  // ステージ 3：吸い込まれたノードの行方・縮みぐせ（combatWeakness.js）
+    this.syncMarkMp?.();        // 負けの証「媚薬漬け」：我慢の最大値
     const run = this.save.currentRun;
     run.floorTheme = theme ?? null;
     run.floorMarkRp = 0;

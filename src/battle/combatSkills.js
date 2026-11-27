@@ -7,6 +7,8 @@ import { relicEff } from './heroBonus.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { TILE } from '../dungeon/generate.js';
 import { damageTakenMul } from './combatElite.js';
+import { treeFlag } from './skillTree.js';
+import { pamperHealMul } from './girls/stage3/pamperOnee.js';
 
 export const skillMethods = {
   /** 覚えているスキル（左上の枠の順） */
@@ -142,6 +144,7 @@ export const skillMethods = {
       case 'seal': return this.sealTarget() ? null : '届くところに、見えている敵がいない';
       case 'thunder': return this.visibleEnemies().length ? null : '見えている敵がいない';
       case 'heal': return this.hs.mp < this.hs.maxMp ? null : '我慢は満タン';
+      case 'pressSelf': return this.pressSelfTarget() ? null : '清楚なシスターが、隣にいない';
       case 'coolSplash': return (this.save.currentRun.expDensity ?? 0) > 0 ? null : '経験値は濃くなっていない';
       case 'blink': return this.blinkCell() ? null : '跳べる場所がない';
       default: return null;
@@ -230,6 +233,7 @@ export const skillMethods = {
 
   heroMpGain(n) {
     const hs = this.hs;
+    n *= pamperHealMul(this);   // ひとりじめのお姉さん：依存が高いほど、ほかの回復は効きにくい
     n = Math.min(hs.maxMp - hs.mp, Math.max(0, Math.round(n)));
     hs.mp += n;
     const hero = this.exp.hero;
@@ -238,6 +242,32 @@ export const skillMethods = {
   },
 
   // ---- それぞれのスキル（汎用。動きのスキルは combatWeaponSkills.js） ----
+  /** 押し付け自慰（負けの証）の相手：隣の清楚なシスター（ウェブ「押し付けの癖」なら 2 マス） */
+  pressSelfTarget() {
+    const hero = this.exp.hero;
+    const far = treeFlag(this.p, 'hypnoSister', 'hyp.t5', this.B) ? 2 : 1;
+    return this.exp.units.find((u) => u.kind === 'enemy' && u.speciesId === 'hypnoSister' && u.hp > 0
+      && Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty)) <= far) ?? null;
+  },
+
+  /** 押し付け自慰：自分から胸を押し付けて、経験値を出してしまう。彼女が汚れて（強くなって）、主人公には何も良いことがない */
+  skill_pressSelf(s, hero, hb, hy) {
+    const e = this.pressSelfTarget();
+    if (!e) return;
+    const A = this.skillA('pressSelf');
+    this.drainAttr = 'bust';
+    const res = this.drainHeroExp(A.expRate);
+    this.drainAttr = null;
+    if (res.units > 0) this.gainDrainExperience(e, res.units);
+    e.girlBoost = (e.girlBoost ?? 1) * (1 + A.boost);
+    const th = this.theme(e);
+    this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 20 }, to: this.head(e), shapes: ['heart', 'dot'], colors: [th.main, '#ffffff'], count: 18, size: [4, 8], life: 0.6, glow: true });
+    if (res.lost > 0) this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: hy - 26, text: `EXP -${res.lost}`, style: 'exp', drain: e.id });
+    this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: hy - 90, text: '自分から、押し付けて……出してしまった', color: th.main, size: 20, life: 1.6 });
+    this.speak(e, ['あら……また、自分から？', 'ふふ、わたしの胸が、汚れてしまいました♡', 'わたしは、何もしていませんよ？'][Math.floor(Math.random() * 3)]);
+    this.emit('log', 'girlNote', { text: `押し付け自慰：自分から${e.name}に押し付けて、経験値を出してしまった（${e.name}が少し強くなった）` });
+  },
+
   skill_heal(s, hero, hb) {
     const A = this.skillA('heal');
     this.fx({ type: 'sparkle', x: hb.x, y: hb.y });

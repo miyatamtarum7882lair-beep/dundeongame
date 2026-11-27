@@ -31,7 +31,8 @@ export const STATUSES = {
   weakExposed: { name: '吸われやすい', color: '#ff3fa0', mult: { drainTaken: 1.25, expTaken: 1.4 } },
   manaLeak: { name: '我慢のゆるみ', color: '#c9a6ff', mpLeak: 0.03 },
   handLed: { name: '脱力', color: '#ffb36b', mult: { attack: 0.7 }, touchChance: 0.3 },
-  condensed: { name: '暴発寸前', color: '#ff2d86' }
+  condensed: { name: '暴発寸前', color: '#ff2d86' },
+  aphro: { name: '媚薬', color: '#ff5fb0', mult: { drainTaken: 1.15, expTaken: 1.1 } }   // ウィッチサキュバスの媚薬（重なりは run.aphro。combatSpill.aphroGain）
 };
 /** 攻撃力の下がり方の下限（状態異常をいくつ重ねても、これより下がらない） */
 export const ATTACK_FLOOR = 0.5;

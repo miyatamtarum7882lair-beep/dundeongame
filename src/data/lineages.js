@@ -11,7 +11,7 @@ export const LINEAGES = {
   onee: { name: 'おねえさん', count: 4, color: '#ffc6dc' },
   fallen: { name: '堕ちた冒険者', count: 4, color: '#9fe3ff' },
   idol: { name: 'アイドル・プリンセス', count: 4, color: '#ffb36b', boss: 'おひめさま' },
-  bunny: { name: 'バニー', count: 6, color: '#e6c8ff' }
+  bunny: { name: 'バニー', count: 6, color: '#e6c8ff', boss: 'カジノのバニー' }
 };
 export const LINEAGE_IDS = Object.keys(LINEAGES);
 
@@ -46,14 +46,14 @@ export const WEB_LINKS = [
 // いまいる子の系統（全体図のセルに置く順）
 const PLACED = {
   thief: ['thiefChan', 'hipThief'],
-  imp: ['kissDevil', 'pinkBreathImp', 'soleImp'],
-  maid: ['jitoMaid', 'nekoMaid'],
-  succubus: ['bustSuccubus', 'traineeSuccubus'],
-  gal: ['peachGal', 'plumpGal'],
-  onee: ['sweetOnee', 'bustOnee', 'hipOnee'],
-  fallen: ['fallenSister', 'fallenDancer'],
-  idol: ['nigiIdol', null, null, 'princess'],   // おひめさまは、系統のボス（最後のセル）
-  bunny: ['sexyBunny', 'thighBunny']
+  imp: ['kissDevil', 'pinkBreathImp', 'soleImp', 'twinAngel'],
+  maid: ['jitoMaid', 'nekoMaid', 'twinDevil'],
+  succubus: ['bustSuccubus', 'traineeSuccubus', 'witchSuccubus', 'shrinkWitch', 'gooGirl'],
+  gal: ['peachGal', 'plumpGal', 'meltBunny', 'clingBunny'],
+  onee: ['sweetOnee', 'bustOnee', 'hipOnee', 'pamperOnee'],
+  fallen: ['fallenSister', 'fallenDancer', 'hypnoSister'],
+  idol: ['nigiIdol', 'loveBunny', 'pleadBunny', 'princess'],   // おひめさまは、系統のボス（最後のセル）
+  bunny: ['sexyBunny', 'thighBunny', 'kissBunny', 'bigHipBunny', 'backBunny', 'casinoBunny']   // カジノのバニーは、系統のボス（最後のセル）
 };
 
 // 全体図のセル（六角形の格子。偶数の行はそのまま、奇数の行は半分右にずれる）。[列, 行]

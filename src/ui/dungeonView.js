@@ -878,6 +878,7 @@ export class DungeonView {
     drawAuraZones(g, exp, T, time);    // ももちゃんの甘い匂いの床（その子についてまわる）
     drawEventZones(g, exp, T, time);   // 女の子のイベントの床（セクシーバニーの舞台・あしうら小悪魔のお店）
     drawSpills(g, exp, T, time);       // 踏みこぼし：床に落ちた、こぼれ経験値・こぼれた加護
+    drawKisses(g, exp, T, time);       // 投げキッスのバニー：飛んでいるキス・床に残ったキス
 
     // 2. キャラを、足元の行ごとに分ける
     const rows = new Map();
@@ -953,6 +954,14 @@ export class DungeonView {
           g.globalAlpha = 0.55 + 0.1 * Math.sin(time * 6 + d.unit.id);
           v.draw(g);
           g.restore();
+        } else if (d.unit.kind === 'hero' && (exp.save?.currentRun?.shrinkUntil ?? -1) >= (exp.turnCount ?? 0)) {
+          // 小さくする魔女：主人公が小さい（足元を中心に、0.6 倍）
+          g.save();
+          g.translate(d.feet.x, d.feet.y);
+          g.scale(0.6, 0.6);
+          g.translate(-d.feet.x, -d.feet.y);
+          v.draw(g);
+          g.restore();
         } else v.draw(g);
         if (d.unit.kind === 'enemy' && !d.unit.cloaked) drawGirlGlow(g, d.unit, d.feet.x, d.feet.y, exp.save?.currentRun, time, B);   // 胸元の金庫 など
         if (elite) drawEliteAura(g, d.feet.x, d.feet.y, B.tile.spriteH, time, d.unit.id, true);
@@ -982,6 +991,25 @@ export function chaseUnits(exp) {
  */
 const SPILL_RGB = { exp: '255,122,184', skill: '255,211,107', node: '127,216,255' };
 function drawSpills(g, exp, T, time) {
+  // 媚薬の湯気（ウィッチサキュバス）：桃色のもやが、ゆっくり立ちのぼる
+  for (const m of exp.witchSteam ?? []) {
+    if (!exp.map.explored?.[m.y * exp.map.w + m.x]) continue;
+    const cx = m.x * T + T / 2;
+    const cy = m.y * T + T / 2;
+    const a = Math.min(1, m.sec / 2);
+    const grad = g.createRadialGradient(cx, cy, 4, cx, cy, T * 1.6);
+    grad.addColorStop(0, `rgba(255,120,200,${(0.38 * a).toFixed(3)})`);
+    grad.addColorStop(1, 'rgba(255,120,200,0)');
+    g.fillStyle = grad;
+    g.fillRect(cx - T * 1.6, cy - T * 1.6, T * 3.2, T * 3.2);
+    for (let k = 0; k < 3; k++) {
+      const up = ((time * 0.5 + k / 3 + m.x * 0.1) % 1);
+      g.fillStyle = `rgba(255,200,235,${(0.35 * a * (1 - up)).toFixed(3)})`;
+      g.beginPath();
+      g.arc(cx + Math.sin(time + k * 2) * T * 0.3, cy - up * T * 1.2, T * (0.18 + 0.2 * up), 0, Math.PI * 2);
+      g.fill();
+    }
+  }
   const list = exp.spills ?? [];
   if (!list.length) return;
   g.save();
@@ -992,12 +1020,48 @@ function drawSpills(g, exp, T, time) {
   g.restore();
 }
 
+/** 投げキッス（2026-11-27。battle/girls/stage3/kissBunny.js）：ハートが弧を描いて飛ぶ。床に残ったキスは、唇の形にほんのり光る */
+function drawKisses(g, exp, T, time) {
+  const lips = exp.kbLips ?? [];
+  const flying = exp.kbKisses ?? [];
+  if (!lips.length && !flying.length) return;
+  g.save();
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  for (const l of lips) {
+    if (!exp.map.explored?.[l.y * exp.map.w + l.x]) continue;
+    const cx = l.x * T + T / 2;
+    const cy = l.y * T + T * 0.62;
+    g.fillStyle = `rgba(255,79,122,${(0.55 + 0.25 * Math.sin(time * 3 + l.x)).toFixed(3)})`;
+    g.font = `bold ${Math.round(T * 0.45)}px sans-serif`;
+    g.fillText('💋', cx, cy);
+  }
+  for (const k of flying) {
+    const u = Math.min(1, k.t / Math.max(0.01, k.dur));
+    const x = (k.fx + (k.tx - k.fx) * u) * T + T / 2;
+    const y = (k.fy + (k.ty - k.fy) * u) * T + T / 2 - Math.sin(u * Math.PI) * T * 0.8;
+    // 落ちる先の印（よけられるように）
+    g.strokeStyle = `rgba(255,79,122,${(0.35 + 0.4 * u).toFixed(3)})`;
+    g.lineWidth = 2;
+    g.beginPath();
+    g.ellipse(k.tx * T + T / 2, k.ty * T + T * 0.75, T * 0.32, T * 0.12, 0, 0, Math.PI * 2);
+    g.stroke();
+    g.shadowColor = '#ff4f7a';
+    g.shadowBlur = 10;
+    g.fillStyle = '#ff4f7a';
+    g.font = `bold ${Math.round(T * 0.5)}px sans-serif`;
+    g.fillText('♥', x, y);
+    g.shadowBlur = 0;
+  }
+  g.restore();
+}
+
 /**
  * とろっとした粘り気のあるかたまり（スライムのよう）：床に広がった水たまり・ぷるぷる揺れる本体（ふちがうねる）・垂れる糸・つや。
  *   スキル・ノードは大きく、中に印（★・◆）が透けて見える
  */
 function drawGoo(g, s, T, time, i) {
-  const rgb = SPILL_RGB[s.kind] ?? SPILL_RGB.exp;
+  const rgb = s.potion ? '255,60,170' : SPILL_RGB[s.kind] ?? SPILL_RGB.exp;   // 媚薬入り（ウィッチサキュバス）：濃い桃色
   const big = s.kind !== 'exp';
   const seed = s.seed ?? i;
   const cx = s.x * T + T / 2;
@@ -1048,6 +1112,14 @@ function drawGoo(g, s, T, time, i) {
   g.moveTo(cx + R * 0.55, floorY - R * 0.5);
   g.quadraticCurveTo(cx + R * 0.8, floorY - R * 0.2, cx + R * 0.7, floorY + drip * R * 0.6);
   g.stroke();
+  // 媚薬入り：中にハートが透けて見え、ゆっくり脈打つ
+  if (s.potion) {
+    g.fillStyle = `rgba(255,255,255,${(0.55 + 0.35 * Math.sin(time * 5 + seed)).toFixed(3)})`;
+    g.font = `bold ${Math.round(R * 0.9)}px sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('♥', cx, floorY - R * 0.7 * sy);
+  }
   // 中の印（スキル ★・ノード ◆）
   if (big) {
     g.fillStyle = 'rgba(255,255,255,0.85)';

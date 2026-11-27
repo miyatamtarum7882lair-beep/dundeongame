@@ -108,7 +108,8 @@ export const girlMethods = {
   girlUnitMul(u) {
     const T = this.B.tactics?.dancerCheer;
     const cheer = u && (u.cheerUntil ?? -1) >= (this.exp?.turnCount ?? 0) ? (T?.mul ?? 1) : 1;
-    return cheer * (u?.girlBoost ?? 1) * (this.harvestUnitMul?.(u) ?? 1);   // 収穫祭の女王   // girlBoost：その子だけの強さ（ねこみみメイドの盗品をもらった・おひめさまの寵愛 など）
+    const heat = u && (u.aphroHeatUntil ?? -1) >= (this.exp?.turnCount ?? 0) ? 1.2 : 1;   // 媚薬入りの雫を踏んで発情（ウィッチサキュバス）
+    return cheer * heat * (u?.girlBoost ?? 1) * (this.harvestUnitMul?.(u) ?? 1);   // 収穫祭の女王   // girlBoost：その子だけの強さ（ねこみみメイドの盗品をもらった・おひめさまの寵愛 など）
   },
 
   girlDrainMul(e, skillId, flags) {

@@ -3,6 +3,7 @@
 import { ENEMIES } from './enemies.js';
 import { STAGE1B_SKILL_NUMS, STAGE1B_GIRL_CFG } from './stage1Girls.js';
 import { STAGE2_SKILL_NUMS, STAGE2_GIRL_CFG } from './stage2Girls.js';
+import { STAGE3_SKILL_NUMS, STAGE3_GIRL_CFG } from './stage3Girls.js';
 import { STAGE1_REWORK_CFG } from './stage1Rework.js';
 /** ステージ 1 の作り直し（data/stage1Rework.js）を、girls.<子> に重ねる（凍らせる前に） */
 function withStage1Rework(b) {
@@ -219,6 +220,7 @@ export const B = deepFreeze(withStage1Rework({
     // evade: 基本の回避率 / backBonus: 背後からだと吸収が増える / bonusWhen: 主人公がその状態だと吸収が増える
     ...STAGE1B_SKILL_NUMS,   // ステージ 1 の後半の 5 人（data/stage1Girls.js）
     ...STAGE2_SKILL_NUMS,    // ステージ 2 の 10 人（data/stage2Girls.js）
+    ...STAGE3_SKILL_NUMS,    // ステージ 3 の 15 人（data/stage3Girls.js）
   },
   // 最上位技：上位技が「改」になり、その子のレベルが minLevel 以上で使ってくる
   ultimate: {
@@ -976,6 +978,8 @@ export const B = deepFreeze(withStage1Rework({
     tierNames: ['ほんのり', 'たっぷり', 'あなたで育った子']
   },
   // 雪辱ポイントで得た拠点の強化（永続能力）を、吸われてしまう
+  // 負けの証（2026-11-27。data/defeatMarks.js）：織り直しの祭壇で 1 つ消す値段（雪辱ポイント）
+  defeatMarks: { eraseCost: 150 },
   rpDrain: {
     climaxChance: 0.35,     // 絶頂の始まりに、拘束している子に吸われる確率
     defeatCount: 2,         // HP が 0 になって吸い尽くされるとき、吸われる段数
@@ -1131,7 +1135,12 @@ export const B = deepFreeze(withStage1Rework({
       princess: { style: 'press', status: { id: 'gazeLocked', turns: 2 } }, // 吸い付いて、離れない
       pinkBreathImp: { style: 'press', status: { id: 'dreamFog', turns: 2 } },   // ゆっくり吹きかける吐息
       peachGal: { style: 'slam' }, fallenDancer: { style: 'slam' }, hipOnee: { style: 'slam' }, hipThief: { style: 'slam' },   // お尻：上から、ゆっくり振り下ろして、ずしっ（むわっ）
-      fallenSister: { style: 'charge' }, jitoMaid: { style: 'charge' }   // 足：溜めて、踏みしめる
+      fallenSister: { style: 'charge' }, jitoMaid: { style: 'charge' },   // 足：溜めて、踏みしめる
+      // ステージ 3（docs/stage3/design.md 5 章）
+      witchSuccubus: { style: 'press' }, hypnoSister: { style: 'press' }, twinAngel: { style: 'press' }, pleadBunny: { style: 'press' },
+      backBunny: { style: 'press' }, loveBunny: { style: 'press' }, pamperOnee: { style: 'press' }, gooGirl: { style: 'press' }, clingBunny: { style: 'press' },
+      kissBunny: { style: 'charge' }, twinDevil: { style: 'charge' }, casinoBunny: { style: 'charge' },
+      meltBunny: { style: 'slam' }, bigHipBunny: { style: 'slam' }, shrinkWitch: { style: 'slam' }
     },
     // リズムの型（2026-11-21）：at（1 拍目からの秒数）・bloom（溜めて「むわっ」と広がる拍）。回数の少ない型ほど、溜めが長い
     //   steady：同じ間隔（beats・gapSec）／heavy：1 回。たっぷり溜めて、むわっ／heavy2：1 回当てて、溜めて、むわっ
@@ -1171,6 +1180,7 @@ export const B = deepFreeze(withStage1Rework({
   girls: {
     ...STAGE1B_GIRL_CFG,   // ステージ 1 の後半の 5 人（data/stage1Girls.js）
     ...STAGE2_GIRL_CFG,    // ステージ 2 の 10 人（data/stage2Girls.js）
+    ...STAGE3_GIRL_CFG,    // ステージ 3 の 15 人（data/stage3Girls.js）
     thiefChan: {
       // カモ度（0〜100。その冒険のあいだ）。100 になったら、もう下がらない
       kamo: {
@@ -1493,6 +1503,7 @@ export const B = deepFreeze(withStage1Rework({
     otherSlots: 2,
     active: {
       // ---- 汎用スキル ----
+      pressSelf: { cooldown: 1, expRate: 0.1, boost: 0.05 },      // 押し付け自慰（負けの証）：経験値を自分から出す・彼女の強さ +boost
       backstep: { cooldown: 8, dist: 3 },                        // 飛び退き
       sprint: { cooldown: 10, dist: 6 },                         // 駆け抜け
       vault: { cooldown: 12, dist: 3 },                          // 跳躍（敵を越える）
@@ -2222,7 +2233,11 @@ export const B = deepFreeze(withStage1Rework({
       'dancerAsk',           // 堕ちた踊り子：「いっしょに踊りましょ？」
       'impAsk',              // 桃色吐息小悪魔：「いっしょに吸お？」
       'succAsk',             // おっぱいサキュバス：「さわりたいんでしょ？」
-      'plumpAsk'             // むちむちギャル：「ぎゅーってされたいっしょ？」
+      'plumpAsk',            // むちむちギャル：「ぎゅーってされたいっしょ？」
+      // ステージ 3（2026-11-27。docs/stage3/design.md）：答えがしくみの中心になるものだけ（ほかの子の誘いは、ふつうの技として当たる）
+      'pldAsk',              // おねだりバニー：お願い（受けるたびに大きくなる）
+      'lvConfess',           // 両想いのバニー：告白（イベント）
+      'casWager'             // カジノのバニー：ひと勝負（20 ターンに 1 回）
     ],
     warningSec: 3,
     timeoutSec: 6,

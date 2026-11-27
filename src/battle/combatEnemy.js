@@ -1340,7 +1340,7 @@ export const enemyMethods = {
       blocked = flags.interrupted;
     } else if (def.resist === 'guard' && flags.resisted) {
       this.guarding = true;   // 身構える：この技の被害を減らし、追加効果を防ぐ
-    } else if (def.category === 'special' && !flags.accepted && !ctx?.chargedUp) {   // 溜めた大技は、避けられない
+    } else if (def.category === 'special' && !flags.accepted && !ctx?.chargedUp && !flags.noEvade) {   // 溜めた大技・noEvade（大きなお尻のバニーの夢中 100）は、避けられない
       const bonus = flags.resisted && def.resist === 'dodge' ? B.temptation.resistEvadeBonus : 0;
       const hb0 = this.exp.hero.dir;
       const behind = (e.tx - this.exp.hero.tx) * hb0.dx + (e.ty - this.exp.hero.ty) * hb0.dy < 0;

@@ -135,9 +135,9 @@ console.log('skill tree / climax kinds: ok');
   for (const e of ENEMIES) assert.ok(lineageOf(e.id), `${e.id} に系統がある`);
   assert.equal(WEB_SLOTS.filter((s) => s.role === 'final').length, 1, '最終ボスはサキュバスに 1 人');
   assert.equal(WEB_SLOTS.find((s) => s.role === 'final').lineage, 'succubus');
-  assert.equal(WEB_SLOTS.filter((s) => s.role === 'boss').length, 2, 'メイド長と、おひめさま（アイドル系統のボス）');
+  assert.equal(WEB_SLOTS.filter((s) => s.role === 'boss').length, 3, 'メイド長と、おひめさま（アイドル系統のボス）と、カジノのバニー（バニー系統のボス）');
   assert.equal(WEB_SLOTS.find((s) => s.role === 'boss' && s.lineage === 'idol').id, 'princess');
-  assert.deepEqual(lineageMates('kissDevil'), ['pinkBreathImp', 'soleImp'], '小悪魔：キス小悪魔・桃色吐息小悪魔・あしうら小悪魔');
+  assert.deepEqual(lineageMates('kissDevil'), ['pinkBreathImp', 'soleImp', 'twinAngel'], '小悪魔：キス小悪魔・桃色吐息小悪魔・あしうら小悪魔・ささやきの双子（2026-11-27）');
   assert.deepEqual(lineageMates('thiefChan'), ['hipThief'], 'シーフ：シーフちゃんとお尻シーフ');
 }
 

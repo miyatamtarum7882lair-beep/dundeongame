@@ -6,11 +6,79 @@
 import { WEAKNESSES, CLIMAX_KIND_WEAKNESS } from '../data/weaknesses.js';
 const BEAM_SKILLS = new Set(['bunnyBeam', 'bunnyWide', 'bunnyZero', 'bunnyUltFull', 'bunnyUltCenter']);   // セクシービーム（専用デバフ「セクシービームに弱い」）
 import { addWeakness, attrWeakMul, weakMul, weakPct, globalWeakMul } from './weakness.js';
+import { addMark, markMul, markAdd } from './defeatMarks.js';
+import { MARK_PLACES } from '../data/defeatMarks.js';
 import { hasCharmAttr } from '../data/charmAttrs.js';
 import { relicEff } from './heroBonus.js';
 import { rareOn } from './rareSkill.js';
 
 export const weaknessMethods = {
+  /**
+   * 負けの証を刻む（data/defeatMarks.js）。拠点に戻っても残る。大きな文字と、ログ
+   * @returns {{ id, before, after, def }|null}
+   */
+  gainMark(id, n = 1, { delay = 0.8 } = {}) {
+    const ev = addMark(this.p, id, n);
+    if (!ev) return null;
+    const { def } = ev;
+    this.debuffEpoch = (this.debuffEpoch ?? 0) + 1;
+    const hero = this.exp.hero;
+    if (hero) {
+      const hb = this.body(hero);
+      this.fx({ type: 'callout', delay, x: hb.x, y: this.head(hero).y - 160, text: `負けの証：${def.text}`, color: def.color, size: 26, life: 3.2, wobble: 0.06 });
+      this.fx({ type: 'callout', delay: delay + 0.5, x: hb.x, y: this.head(hero).y - 126, text: `${def.debuff.name}（${def.debuff.desc}）`, color: '#ffd6ec', size: 16, life: 3.0 });
+      this.fx({ type: 'wash', delay, color: def.color, alpha: 0.32, mode: 'edge', life: 1.8, inSec: 0.1 });
+    }
+    this.emit('se', { id: 'debuffDeepen', delay, gain: 1.15 });
+    this.emit('log', 'girlNote', { text: `負けの証が刻まれた：${def.text}（${MARK_PLACES[def.place] ?? ''}）。${def.debuff.name}：${def.debuff.desc}${ev.after > 1 ? `（${ev.after} つ目）` : ''}` });
+    this.emit('defeatMark', { id, stacks: ev.after });
+    this.syncMarkMp();   // 媚薬漬け：我慢の最大値
+    this.emit('persist');
+    return ev;
+  },
+
+  /** 負けの証の、我慢の最大値（媚薬漬け）。hero.markMpCut に下げた分を覚えて、何度呼んでも二重には下げない */
+  syncMarkMp() {
+    const hs = this.hs;
+    const had = hs.markMpCut ?? 0;
+    const base = hs.maxMp + had;
+    const want = Math.round(base * (1 - markMul(this.p, 'maxMp')));
+    if (want === had) return 0;
+    hs.maxMp = Math.max(1, base - want);
+    hs.mp = Math.min(hs.mp, hs.maxMp);
+    hs.markMpCut = want;
+    return want - had;
+  },
+
+  /**
+   * 階を移った（ステージ 3 の子のしくみ。2026-11-27）
+   *   ・黒い粘液の子の体の中にあったノード（run.gooHeld）：取り戻せなかったので、永久になくなる。負けの証「粘液の染み」（1 つごと）
+   *   ・負けの証「縮みぐせ」：冒険のはじめの 1 階のあいだ、小さいまま
+   */
+  stage3FloorStart() {
+    const run = this.save.currentRun;
+    const held = run.gooHeld ?? [];
+    if (held.length) {
+      run.gooHeld = [];
+      const p = this.p;
+      p.gooLost = [...(p.gooLost ?? []), ...held.map((n) => n.id)];
+      this.emit('log', 'girlNote', { text: `黒い粘液の子に吸い込まれたまま、階を移った……スキルウェブ「${held.map((n) => n.name).join('・')}」は、もう戻らない` });
+      this.gainMark('gooGirl', held.length, { delay: 0.8 });
+    }
+    if ((run.floor ?? 1) <= 1 && markAdd(this.p, 'shrinkTurns') > 0) run.shrinkUntil = (this.exp?.turnCount ?? 0) + 9999;   // 1 階のあいだ小さいまま
+    else if (run.shrinkFromMark) run.shrinkUntil = -1;
+    run.shrinkFromMark = (run.floor ?? 1) <= 1 && markAdd(this.p, 'shrinkTurns') > 0;
+  },
+
+
+  /** 証のデバフの倍率・足す数（battle/defeatMarks.js） */
+  markMul(key) {
+    return markMul(this.p, key);
+  },
+  markAdd(key) {
+    return markAdd(this.p, key);
+  },
+
   /**
    * 弱さを足す。pct（%）が無ければ step。見せる：quiet でなければ、頭上とログに出す
    * @returns {{ id, before, after }|null}
@@ -81,6 +149,8 @@ export const weaknessMethods = {
     const p = this.p;
     let m = globalWeakMul(p, this.B);
     if (attr) m *= attrWeakMul(p, attr);
+    if (attr === 'mouth') m *= markMul(p, 'mouthDrain');
+    if ((this.save.currentRun.shrinkUntil ?? -1) >= (this.exp?.turnCount ?? 0)) m *= 1 + (this.B.girls.shrinkWitch?.shrink?.drainUp ?? 0);   // 小さくする魔女：小さいあいだ   // 負けの証「唇の跡」（投げキッスのバニー）
     if (attr === 'bust') m *= weakMul(p, 'bustSlave') * this.bustAddictMul();   // おっぱいサキュバス：専用の永続デバフ・おっぱい中毒
     if (pl?.skillId && BEAM_SKILLS.has(pl.skillId)) m *= weakMul(p, 'showBeam');   // セクシーバニー：専用の永続デバフ「セクシービームに弱い」
     if (attr === 'hip') {   // お尻シーフ：専用の永続デバフ「お尻にハメられ癖」（壁ぎわ・行き止まりでは倍）

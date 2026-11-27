@@ -6,6 +6,7 @@ import { brothelFloorOf } from '../data/brothelFloors.js';
 import { fistTouchRange } from '../battle/heroBonus.js';
 import { clamp01 } from '../core/util.js';
 import { WEAPON_INFO } from '../data/weapons.js';
+import { heroTitle, hasMark } from '../battle/defeatMarks.js';
 
 
 function text(g, str, x, y) {
@@ -117,6 +118,16 @@ export function drawExploreHud(g, exp, B) {
   const title = brothel ? `${stage.short}・${brothel.name}　${run.floor}F / ${total}F`
     : theme ? `${theme.name}　${run.floor}F / ${total}F` : `ステージ${stage.no} ${stage.short}　${run.floor}F / ${total}F`;
   text(g, title, 16, 14);
+  // 負けの証の肩書き（2026-11-27）：階の名前のあとに
+  const heroTi = heroTitle(exp.save.persistent);
+  if (heroTi) {
+    const w = g.measureText(title).width;
+    g.save();
+    g.font = `bold 14px ${B.ui.fontFamily}`;
+    g.fillStyle = '#9fd0ff';
+    text(g, `〔${heroTi}〕`, 16 + w + 10, 17);
+    g.restore();
+  }
   // 夢魔の寝室：目覚めのしるし・夢の深さ
   if (exp.dream) {
     const d = exp.dream;
@@ -147,6 +158,14 @@ export function drawExploreHud(g, exp, B) {
 
   bar(g, 16, 44, 200, 10, hero.hp / hero.maxHp, '#ff6b8a');
   bar(g, 16, 60, 200, 10, hero.mp / hero.maxMp, '#6bb8ff');
+  // 負けの証「媚薬漬け」：我慢のバーが、桃色ににじむ（ゆっくり脈打つ）
+  if (hasMark(exp.save.persistent, 'witchSuccubus')) {
+    const pulse = 0.35 + 0.15 * Math.sin((performance?.now?.() ?? 0) / 600);
+    g.save();
+    g.fillStyle = `rgba(255, 90, 180, ${pulse.toFixed(3)})`;
+    g.fillRect(16, 60, 200 * Math.max(0, Math.min(1, hero.mp / hero.maxMp)), 10);
+    g.restore();
+  }
   g.font = `12px ${B.ui.fontFamily}`;
   g.fillStyle = '#ffffff';
   text(g, 'HP ' + hero.hp + '/' + hero.maxHp, 22, 42);

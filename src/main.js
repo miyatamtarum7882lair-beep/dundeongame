@@ -1,5 +1,6 @@
 // File: src/main.js
 import { B } from './data/balance.js';
+import { meltSway } from './battle/girls/stage3/meltBunny.js';
 import { flashbackSeFor } from './data/flashbackData.js';
 import { ENEMIES, ENEMIES_BY_ID, ATTRS } from './data/enemies.js';
 import { getCharmPointsForAttr, getCharmPoints, setCharmPoints, resetCharmPoint } from './data/charmPoint.js';
@@ -2180,6 +2181,7 @@ function drawHallMist(g) {
 const statusHud = { hits: [], debuffHits: [], k: 1, debuffTop: 24 };
 function render() {
   const { gPixel, gHires } = beginFrame(layers, B);
+  battleFx.sway = titleActive ? null : meltSway(combat, clock.time);   // 酔いの揺れ（とろけバニー・負けの証「ほろ酔い癖」）
   dungeonView.draw(gPixel, exploration, battleFx.offset);
   battleFx.drawTint(gHires);
   crest.drawVignette(gHires);
@@ -2299,6 +2301,7 @@ function render() {
   effects.drawBindFormation(gHires);
   drawEdgeGauge(gHires);
   effects.drawSoftEdge(gHires, clock.realDtSec);
+  effects.drawMarkLips(gHires);   // 負けの証「唇の跡」
   effects.drawSelfPressVignette(gHires);
   effects.drawSameAttrEmblem(gHires);
   encoreShow.update(clock.realDtSec);
@@ -2411,6 +2414,7 @@ function loop(nowMs) {
   }
   // 捕まっている冒険者は、リアルタイムで吸われていく（離れていても・主人公が拘束されていても）
   if (!titleActive) combat.adventurerUpdate(dt);
+  combat.pointerTile = !titleActive && input.pointer.overCanvas && !clock.paused ? effects.tileAtPointer(input.pointer.x, input.pointer.y) : null;   // カーソルの合っているマス（大きなお尻のバニーの「夢中」）
   if (!titleActive) combat.girlRealtime(dt);   // ターンを待たない、女の子ごとのしくみ（むちむちギャルの「このままでいいの？」）
   combat.flashback.update(dt);
   enemyChoiceView.update(dt);

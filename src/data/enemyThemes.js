@@ -25,7 +25,23 @@ export const ENEMY_THEMES = {
   hipThief: { main: '#ff6f9f', sub: '#ff9933', glow: '#fff0d6', accent: '#7a4a20' },        // ピンク＋橙
   nigiIdol: { main: '#ff7ab8', sub: '#33ccff', glow: '#f0faff', accent: '#ff4f9a' },        // ピンク＋水色
   thighBunny: { main: '#ff9ab8', sub: '#cc6688', glow: '#fff4f8', accent: '#ffffff' },      // 白っぽいピンク＋白
-  princess: { main: '#ff7ab8', sub: '#ffd36b', glow: '#fff6d6', accent: '#e0314f' }         // ピンク＋金＋赤い宝石（ボス）
+  princess: { main: '#ff7ab8', sub: '#ffd36b', glow: '#fff6d6', accent: '#e0314f' },        // ピンク＋金＋赤い宝石（ボス）
+  // ステージ 3（docs/stage3/design.md）
+  witchSuccubus: { main: '#ff5fb0', sub: '#c070ff', glow: '#f3dcff', accent: '#2a1030' },   // ピンク＋紫＋黒の帽子
+  kissBunny: { main: '#ff4f7a', sub: '#ff7aa0', glow: '#ffe3ee', accent: '#1a2a5a' },       // 唇の赤ピンク＋紺
+  hypnoSister: { main: '#ff8fc8', sub: '#d9b8ff', glow: '#fff6d6', accent: '#1a1a24' },     // ピンク＋淡い紫＋黒の修道服（ユニーク）
+  twinAngel: { main: '#ff9fd0', sub: '#9fd0ff', glow: '#f0faff', accent: '#ff6fb8' },       // ピンク＋水色
+  twinDevil: { main: '#ff5c9d', sub: '#ff9fc8', glow: '#ffe3f2', accent: '#2a1018' },       // ピンク＋黒い手袋
+  meltBunny: { main: '#ff7a9f', sub: '#ffb36b', glow: '#fff0d6', accent: '#3a2010' },       // ピンク＋琥珀
+  bigHipBunny: { main: '#ff6fae', sub: '#ff8fc0', glow: '#ffe3f2', accent: '#1a0a14' },     // 濃いピンク
+  pleadBunny: { main: '#ff9fc8', sub: '#c8a8ff', glow: '#fff4fa', accent: '#ffd36b' },      // 淡いピンク＋薄紫
+  backBunny: { main: '#ff8fc0', sub: '#e6e6ff', glow: '#ffffff', accent: '#3355aa' },       // ピンク＋銀＋青い蝶ネクタイ
+  loveBunny: { main: '#ff4fa3', sub: '#3a8ee0', glow: '#ffe3f2', accent: '#ff2d6b' },       // ピンク＋青
+  pamperOnee: { main: '#ff8fb8', sub: '#ffd6a0', glow: '#fff6e6', accent: '#1a1014' },      // ピンク＋金＋黒のドレス
+  shrinkWitch: { main: '#ff6fb8', sub: '#b48cff', glow: '#f3e6ff', accent: '#e0314f' },     // ピンク＋紫の帽子
+  gooGirl: { main: '#ff5fa2', sub: '#8a6a9e', glow: '#f0d6ff', accent: '#120a18' },         // ピンク＋黒い粘液（ユニーク）
+  clingBunny: { main: '#ff7ab8', sub: '#e0a030', glow: '#fff0d6', accent: '#2a1a0a' },      // ピンク＋金
+  casinoBunny: { main: '#ff5f9f', sub: '#ffd36b', glow: '#fff6d6', accent: '#101018' }      // ピンク＋金＋黒（ボス）
 };
 
 const DEFAULT_THEME = { main: '#ff7ac0', sub: '#d17aff', glow: '#ffe3f2', accent: '#ff3d8b' };

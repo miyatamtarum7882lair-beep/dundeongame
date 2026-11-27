@@ -54,8 +54,8 @@ export const spillMethods = {
   },
 
   /** こぼす先のマス：主人公から spread マスの、空いた床（こぼれも人もいない・階段でない） */
-  spillTiles(n) {
-    const [r0, r1] = S(this).spread;
+  spillTiles(n, near = false) {
+    const [r0, r1] = near ? [1, 1] : S(this).spread;
     const hero = this.exp.hero;
     const taken = new Set(this.spills().map((s) => `${s.x},${s.y}`));
     const st = this.exp.map.stairs;
@@ -80,12 +80,13 @@ export const spillMethods = {
    * @returns {number} こぼれた経験値の数
    */
   //   seq：[何つ目, 全部で]（拍ごとに 1 つずつこぼすとき。知らせは 1 つ目、ログは最後に）
-  spillFrom(e, n, { piece = false, web = false, seq = null } = {}) {
+  //   label・log：あしうら小悪魔以外の子がこぼさせたときの言葉（ウィッチサキュバス）。near：すぐ隣のマスだけ
+  spillFrom(e, n, { piece = false, web = false, seq = null, label = null, log = null, near = false } = {}) {
     const C = S(this);
     piece ||= web;
     if (n <= 0 || this.defeated) return 0;   // 回想・模擬戦でも、こぼれる（終わると保存データごと元に戻るので、結果は残らない）
     if (this.spills().length >= C.maxOnMap) n = Math.min(n, 1);
-    const tiles = this.spillTiles(n + (piece ? 1 : 0));
+    const tiles = this.spillTiles(n + (piece ? 1 : 0), near);
     if (!tiles.length) return 0;
     const hero = this.exp.hero;
     const hb = this.body(hero);
@@ -104,10 +105,10 @@ export const spillMethods = {
     if (!made) return 0;
     this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: this.head(hero).y - 26, text: `EXP -${lost}`, style: 'exp', big: made >= 3, drain: e?.id });
     const [k, total] = seq ?? [made, made];
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 110 - 6 * (k - 1), text: total > 1 ? `踏みこぼし……（${k}/${total}）` : '踏みこぼし……経験値がこぼれた', color: SPILL_LOOK.exp.color, size: 20 + Math.min(8, 2 * k), wobble: 0.08, life: 1.2 });
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 110 - 6 * (k - 1), text: label ?? (total > 1 ? `踏みこぼし……（${k}/${total}）` : '踏みこぼし……経験値がこぼれた'), color: SPILL_LOOK.exp.color, size: 20 + Math.min(8, 2 * k), wobble: 0.08, life: 1.2 });
     this.emit('se', { id: 'expLeak', gain: 0.8, params: { k: Math.min(1, 0.3 + 0.15 * k) } });
     this.emit('se', { id: 'spillDrop', gain: 0.9 + 0.05 * k, params: { n: made } });
-    if (k === total) this.emit('log', 'girlNote', { text: `踏みこぼし：あしうら小悪魔にほぐされて、経験値が ${total} つこぼれた（踏めば拾い戻せる。女の子に拾われると、その子が育つ）` });
+    if (k === total) this.emit('log', 'girlNote', { text: log ?? `踏みこぼし：あしうら小悪魔にほぐされて、経験値が ${total} つこぼれた（踏めば拾い戻せる。女の子に拾われると、その子が育つ）` });
     this.exp.refresh?.();
     return made;
   },
@@ -162,20 +163,29 @@ export const spillMethods = {
     return s;
   },
 
-  /** スキルウェブのノードがひとつこぼれる（そのノードは閉じる） */
-  spillNode(id, t) {
+  /** スキルウェブのノードを閉じる（拠点の強化の段を下げる）。戻すための prev を返す。閉じられなければ null */
+  closeHeroNode(id) {
     const p = this.p;
     const def = heroNodeDef(id);
+    if (!def?.ups) return null;
     const prev = {};
+    p.baseUpgrades ??= {};
     for (const [up, lv] of Object.entries(def.ups)) {
-      prev[up] = p.baseUpgrades?.[up] ?? 0;
+      prev[up] = p.baseUpgrades[up] ?? 0;
       const next = Math.min(prev[up], lv - 1);
       p.baseUpgrades[up] = next;
       if (up === 'maxMp') { this.hs.maxMp = Math.max(1, this.hs.maxMp - (prev[up] - next) * this.B.baseUpgradeValues.maxMp); this.hs.mp = Math.min(this.hs.mp, this.hs.maxMp); }
     }
+    return prev;
+  },
+
+  /** スキルウェブのノードがひとつこぼれる（そのノードは閉じる） */
+  spillNode(id, t) {
+    const def = heroNodeDef(id);
+    const prev = this.closeHeroNode(id);
     const s = { x: t.x, y: t.y, kind: 'node', id, name: def.name, prev, born: this.exp.turnCount, seed: Math.random() * 10 };
     this.spills().push(s);
-    (p.spillNodePending ??= []).push({ id, prev });
+    (this.p.spillNodePending ??= []).push({ id, prev });
     this.spillPieceFx('node', `スキルウェブ「${def.name}」がこぼれた！`);
     this.emit('log', 'girlNote', { text: `踏みこぼし：スキルウェブのノード「${def.name}」がこぼれて、閉じた（踏めば拾い戻せる。女の子に拾われると、なくなる。拾われなければ、階を移ると戻る）` });
     return s;
@@ -233,12 +243,17 @@ export const spillMethods = {
     const to = this.body(u);
     if (hero) {
       this.spillReturn(s);
+      if (s.potion) this.aphroGain(1);   // 媚薬入り：経験値は戻るが、媚薬が溜まる（ウィッチサキュバス）
       this.fx({ type: 'flow', from: at, to: { x: to.x, y: to.y - 20 }, shapes: ['dot', 'star'], colors: [L.color, '#ffffff'], count: 12, size: [3, 7], life: 0.4, glow: true });
       this.fx({ type: 'callout', x: to.x, y: this.head(u).y - 50, text: s.kind === 'exp' ? '拾い戻した' : `「${s.name}」を拾い戻した`, color: L.color, size: s.kind === 'exp' ? 16 : 20, life: 1.6 });
       this.emit('se', { id: 'spillRegain', params: { kind: s.kind } });
       this.emit('log', 'girlNote', { text: s.kind === 'exp' ? `こぼれ経験値を拾い戻した（EXP +${s.exp}）` : `こぼれた「${s.name}」を拾い戻した` });
       this.exp.refresh?.();
       return;
+    }
+    if (s.potion) {   // 媚薬入りを踏んだ子は、しばらく発情して強くなる（ウィッチサキュバス）
+      u.aphroHeatUntil = (this.exp.turnCount ?? 0) + 3;
+      this.fx({ type: 'callout', x: to.x, y: this.head(u).y - 62, text: '発情♡', color: '#ff5fb0', size: 16, life: 1.2 });
     }
     const self = u.speciesId === ID;
     const mul = (self ? C.pick.selfMul * (flag(this, 'snack') ? 1.5 : 1) : 1) * (isThief(u) ? C.pick.thiefMul : 1);
@@ -292,6 +307,45 @@ export const spillMethods = {
       p.baseUpgrades[up] = lv;
       if (up === 'maxMp') this.hs.maxMp += (lv - cur) * this.B.baseUpgradeValues.maxMp;
     }
+  },
+
+  /**
+   * 媚薬が溜まる（ウィッチサキュバスの媚薬入りの雫を踏んだ。2026-11-27）：1 つごとに我慢の最大値 -mpMaxCut、
+   *   一時状態「媚薬」（吸われやすい）。絶頂が終わる・階を移ると、抜ける（aphroClear）
+   */
+  aphroGain(n = 1) {
+    const P = this.B.girls.witchSuccubus?.potion;
+    if (!P) return 0;
+    const run = this.save.currentRun;
+    const a = (run.aphro ??= { stacks: 0, cut: 0 });
+    const max = P.stackMax + (this.exp.units.some((u) => u.speciesId === 'witchSuccubus' && treeFlag(this.p, 'witchSuccubus', 'wch.t4', this.B)) ? 2 : 0);
+    const add = Math.max(0, Math.min(n, max - a.stacks));
+    if (!add) return 0;
+    const hs = this.hs;
+    const cut = Math.max(1, Math.round((hs.maxMp + a.cut) * P.mpMaxCut * add));
+    hs.maxMp = Math.max(1, hs.maxMp - cut);
+    hs.mp = Math.min(hs.mp, hs.maxMp);
+    a.cut += cut;
+    a.stacks += add;
+    this.handleEvents(this.conditions.addStatus('aphro', 99), null, null);
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 74, text: `媚薬 ×${a.stacks}（我慢の最大値 -${cut}）`, color: '#ff5fb0', size: 18, life: 1.8, wobble: 0.06 });
+    this.fx({ type: 'wash', color: '#ff5fb0', alpha: 0.18, mode: 'edge', life: 1.0, inSec: 0.05 });
+    this.emit('log', 'girlNote', { text: `媚薬入りの雫を踏んで、媚薬が溜まった（${a.stacks} つ。我慢の最大値 -${a.cut}・吸われやすい。絶頂が終わるか、階を移ると抜ける）` });
+    this.emit('persist');
+    return add;
+  },
+
+  /** 媚薬が抜ける（絶頂が終わった・階を移った）：下がっていた我慢の最大値が戻る */
+  aphroClear() {
+    const run = this.save.currentRun;
+    const a = run.aphro;
+    if (!a?.stacks) return;
+    this.hs.maxMp += a.cut;
+    run.aphro = null;
+    this.conditions.consume?.('aphro');
+    this.emit('log', 'girlNote', { text: '媚薬が抜けた（我慢の最大値が戻った）' });
   },
 
   /** 経験値が戻る（レベルも上がる。上がっても HP は回復しない） */

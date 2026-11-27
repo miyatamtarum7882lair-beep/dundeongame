@@ -420,6 +420,12 @@ export class Exploration extends Emitter {
       enemy.hp = enemy.maxHp;
     }
     // ボス（おひめさま）：ふつうは分身として出る。本体は最後の階だけ（placeStageBoss）
+    // ボス（分身を出さない子。カジノのバニー）：最後の階の本体。HP ×3
+    if (this.spawningBoss && !def.cloneSpawn) {
+      enemy.boss = true;
+      enemy.maxHp = Math.round(enemy.maxHp * 3);
+      enemy.hp = enemy.maxHp;
+    }
     if (def.cloneSpawn) {
       if (this.spawningBoss) makeBoss(B, enemy, save.currentRun);
       else makeClone(B, enemy, null, { field: !this.units.some((u) => u.kind === 'enemy' && u.boss && u.hp > 0) });   // 本体のいない階：ふつうの階の分身（強め）
@@ -438,6 +444,7 @@ export class Exploration extends Emitter {
     const roster = stageRoster(run.stageId);
     const def = ENEMIES.find((e) => e.boss && roster.has(e.id));
     if (!def || this.units.some((u) => u.kind === 'enemy' && u.speciesId === def.id && u.boss)) return null;
+    if (this.hero) this.heroDist = bfsDistances(this.map.w, this.map.h, this.walk, this.hero.tx, this.hero.ty);   // 階のはじめは、距離の地図がまだ無い（前の階のまま）ので作り直す
     const spot = this.map?.bossSpot;   // ボスの庭園：玉座
     const cell = (spot && !this.unitAt(spot.x, spot.y) ? spot : null) ?? this.hiddenSpawnCell(10) ?? this.hiddenSpawnCell(5) ?? this.farthestFreeCell();   // 見えない所が無ければ、いちばん遠い床
     if (!cell) return null;
@@ -539,6 +546,7 @@ export class Exploration extends Emitter {
 
   // 主人公から見えない、歩いて minDist〜maxDist マスの空いた床をひとつ選ぶ
   hiddenSpawnCell(minDist, maxDist = Infinity) {
+    if (!this.heroDist) return null;   // まだ主人公の距離の地図が無い（階の作りはじめ）
     const w = this.map.w;
     const cells = [];
     for (let y = 0; y < this.map.h; y++) {

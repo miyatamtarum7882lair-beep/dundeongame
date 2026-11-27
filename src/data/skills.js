@@ -14,6 +14,7 @@
 // （余韻の囮・分身の技は 2026-11-27 に消した）。新しい子の技は、その子のキャラ設計書を作ってから足す。
 import { STAGE1B_SKILL_DEFS } from './stage1Girls.js';
 import { STAGE2_SKILL_DEFS } from './stage2Girls.js';
+import { STAGE3_SKILL_DEFS } from './stage3Girls.js';
 import { SKILL_SE } from './skillSe.js';
 
 const BASE_SKILL_DEFS = {
@@ -106,7 +107,8 @@ const BASE_SKILL_DEFS = {
   ...STAGE1B_SKILL_DEFS,
 
   // ---- ステージ 2 の 10 人（data/stage2Girls.js）----
-  ...STAGE2_SKILL_DEFS
+  ...STAGE2_SKILL_DEFS,
+  ...STAGE3_SKILL_DEFS   // ステージ 3 の 15 人（data/stage3Girls.js）
 };
 
 export const SKILL_DEFS = { ...BASE_SKILL_DEFS };

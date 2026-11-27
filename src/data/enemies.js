@@ -1,3 +1,4 @@
+import { stage3Skills } from './stage3Girls.js';
 // File: src/data/enemies.js
 // 敵ロスター。作り直し（docs/rework-plan.md）で、いままでの 98 人は外した。
 // 新しい子は、キャラ設計書（docs/girls/<子のID>.md）を作ってから一人ずつ足す。いまはステージ 1 の 10 人（うちユニーク 2 人）と、
@@ -84,6 +85,30 @@ ENEMIES.push(
   { id: 'princess', name: 'おひめさま', attr: 'mouth', sourceAttrs: ['mouth'], stage: 2, boss: true, cloneSpawn: true,   // 2026-11-23：口がチャームポイント（拘束も口）
     normalSkill: 'himeKiss', bindSkills: ['himeEmbrace'], skills: ['himeSplit', 'himeSwap', 'himeVacuum', 'himeAsk', 'himeFeast', 'himeSig'],
     advancedSkill: null, choiceSkill: 'himeAsk' }
+);
+
+// ---- ステージ 3（淫魔の繁華街）の 15 人（2026-11-27。docs/stage3/design.md・data/stage3Girls.js）----
+//   技の並びは data/stage3Girls.js の表から。boss：最後の階（カジノ）だけに出る（ふつうの階には出ない）
+const S3 = (id, name, attr, sourceAttrs, extra = {}) => {
+  const s = stage3Skills(id);
+  return { id, name, attr, sourceAttrs, stage: 3, normalSkill: s.normalSkill, bindSkills: s.bindSkills, skills: s.skills, advancedSkill: null, choiceSkill: s.choiceSkill, ...extra };
+};
+ENEMIES.push(
+  S3('witchSuccubus', 'ウィッチサキュバス', 'bust', ['bust', 'mouth']),
+  S3('kissBunny', '投げキッスのバニー', 'mouth', ['mouth']),
+  S3('hypnoSister', '清楚なシスター', 'bust', ['bust', 'mouth'], { unique: true }),
+  S3('twinAngel', 'ささやきの双子', 'mouth', ['mouth']),
+  S3('twinDevil', 'ささやきの双子（妹）', 'mouth', ['mouth', 'hand']),
+  S3('meltBunny', 'とろけバニー', 'hip', ['hip']),
+  S3('bigHipBunny', '大きなお尻のバニー', 'hip', ['hip']),
+  S3('pleadBunny', 'おねだりバニー', 'hand', ['hand', 'mouth']),
+  S3('backBunny', '背後のバニー', 'bust', ['bust', 'hand']),
+  S3('loveBunny', '両想いのバニー', 'bust', ['bust']),
+  S3('pamperOnee', 'ひとりじめのお姉さん', 'bust', ['bust', 'foot']),
+  S3('shrinkWitch', '小さくする魔女', 'hip', ['hip']),
+  S3('gooGirl', '黒い粘液の子', 'bust', ['bust', 'mouth'], { unique: true }),
+  S3('clingBunny', 'くっつきバニー', 'bust', ['bust', 'hand']),
+  S3('casinoBunny', 'カジノのバニー', 'bust', ['bust', 'hand'], { boss: true })
 );
 
 export const ENEMIES_BY_ID = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));

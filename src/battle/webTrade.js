@@ -9,6 +9,8 @@ import { BRANCH_IDS, ZONE_SIZE, MINOR_NODES, SKILL_TREES } from '../data/skillTr
 import { treeState, stageOfPoints, minorNeed } from './skillTree.js';
 import { easeWeakness, weakPct } from './weakness.js';
 import { WEAKNESSES } from '../data/weaknesses.js';
+import { DEFEAT_MARKS } from '../data/defeatMarks.js';
+import { markStacks, easeMark } from './defeatMarks.js';
 
 /** ゾーンのノードが開く点（順に）。大きなノードと小さなノードが交互。最後の「伸びきり」はブリッジのための点 */
 export function zoneSteps(B) {
@@ -94,6 +96,26 @@ export function sellWebNode(p, speciesId, zone, B) {
   const gain = B.webTrade.sellGain;
   p.rp = (p.rp ?? 0) + gain;
   return { ok: true, gain, name: z.next, complete: !was && st.complete };
+}
+
+/** 負けの証を 1 つ消す値段（balance.defeatMarks.eraseCost） */
+export function eraseMarkCost(B) {
+  return B.defeatMarks?.eraseCost ?? 150;
+}
+
+/**
+ * 負けの証を 1 つ消す（重なる証は 1 つずつ。雪辱ポイントを払う）。デバフもいっしょに消える
+ * @returns {{ ok: boolean, message?: string, cost?: number, before?: number, after?: number }}
+ */
+export function eraseMarkStep(p, id, B) {
+  if (!DEFEAT_MARKS[id]) return { ok: false, message: '証が無い' };
+  const before = markStacks(p, id);
+  if (!(before > 0)) return { ok: false, message: 'この証は、もう無い' };
+  const cost = eraseMarkCost(B);
+  if ((p.rp ?? 0) < cost) return { ok: false, message: `雪辱ポイントが足りない（${cost} 必要）` };
+  p.rp -= cost;
+  easeMark(p, id, 1);
+  return { ok: true, cost, before, after: markStacks(p, id) };
 }
 
 /** 弱さを 1 段（step%）消す値段 */

@@ -69,6 +69,7 @@ export function branchLabel(speciesId, branch) {
 import { THIEF_TREE, KISS_TREE, PEACH_TREE, MAID_TREE, SWEET_TREE } from './girlWebs.js';
 import { SISTER_TREE, DANCER_TREE, IMP_TREE, SUCC_TREE, PLUMP_TREE } from './girlWebs2.js';
 import { NEKO_TREE, SOLE_TREE, BUNNY_TREE, TRN_TREE, BO_TREE, HO_TREE, HTH_TREE, IDOL_TREE, TB_TREE, HIME_TREE } from './girlWebs3.js';
+import { WCH_TREE, KB_TREE, HYP_TREE, TWA_TREE, TWD_TREE, MLT_TREE, BH_TREE, PLD_TREE, BK_TREE, LV_TREE, PMP_TREE, SHR_TREE, GOO_TREE, CL_TREE, CAS_TREE } from './girlWebs4.js';
 
 export const SKILL_TREES = {
   thiefChan: THIEF_TREE,
@@ -91,5 +92,9 @@ export const SKILL_TREES = {
   hipThief: HTH_TREE,
   nigiIdol: IDOL_TREE,
   thighBunny: TB_TREE,
-  princess: HIME_TREE
+  princess: HIME_TREE,
+  // ステージ 3（data/girlWebs4.js）
+  witchSuccubus: WCH_TREE, kissBunny: KB_TREE, hypnoSister: HYP_TREE, twinAngel: TWA_TREE, twinDevil: TWD_TREE,
+  meltBunny: MLT_TREE, bigHipBunny: BH_TREE, pleadBunny: PLD_TREE, backBunny: BK_TREE, loveBunny: LV_TREE,
+  pamperOnee: PMP_TREE, shrinkWitch: SHR_TREE, gooGirl: GOO_TREE, clingBunny: CL_TREE, casinoBunny: CAS_TREE
 };

@@ -156,7 +156,7 @@ export const gimmickMethods = {
       for (let i = 1; i < n; i++) add(Math.round(e.tx + (sib.tx - e.tx) * i / n), Math.round(e.ty + (sib.ty - e.ty) * i / n));
     }
     const map = this.exp.map;
-    return out.filter((t) => map.isWalkable(t.x, t.y) && !this.exp.unitAt(t.x, t.y) && !(t.x === hx && t.y === hy));
+    return out.filter((t) => map.isWalkable(t.x, t.y) && !this.exp.unitAt(t.x, t.y) && !(t.x === hx && t.y === hy) && !s.exclude?.has(`${t.x},${t.y}`));   // exclude：空けておくマス（ウィッチの媚薬の雫）
   },
 
   placeBarrier(e, s) {

@@ -1,5 +1,6 @@
 // 永続デバフの欄：「◯◯に弱い」（data/weaknesses.js・battle/weakness.js）。上限は無く、弱さ（%）で並ぶ
 import { listWeaknesses, globalWeakMul, weakTotal } from '../battle/weakness.js';
+import { listMarks } from '../battle/defeatMarks.js';
 
 const DEEPEN_SEC = 2.4;
 const deepened = new Map();   // デバフID → 深まった時刻（clock.time）
@@ -78,7 +79,12 @@ export function collectDebuffs(persistent, B) {
   const specials = listWeaknesses(persistent).filter((w) => w.special).map((w) => ({
     id: `weak:${w.id}`, weakId: w.id, label: `【専用】${w.label} +${round1(w.pct)}%`, glyph: w.icon, pct: w.pct, special: true, color: w.color, strength: 1, desc: debuffDesc(persistent, B, w)
   }));
-  return [...specials, ...out];
+  // 負けの証（2026-11-27）：専用デバフと同じ、特別な枠で
+  const marks = listMarks(persistent).map((m) => ({
+    id: `mark:${m.id}`, markId: m.id, label: `証・${m.def.debuff.name}${m.stacks > 1 ? ` ×${m.stacks}` : ''}`, glyph: m.def.icon, special: true, color: m.def.color, strength: 1,
+    desc: [m.def.text, m.def.debuff.desc, '織り直しの祭壇で、雪辱ポイントを払えば消せる']
+  }));
+  return [...marks, ...specials, ...out];
 }
 
 function roundedRect(g, x, y, w, h, r) {

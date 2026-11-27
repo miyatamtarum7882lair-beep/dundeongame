@@ -8,7 +8,8 @@ import { themeOf } from '../data/enemyThemes.js';
 import { ZONES } from '../data/skillTrees.js';
 import { BRANCH_IDS, branchLabel } from '../data/skillTrees.js';
 import { listWeaknesses } from '../battle/weakness.js';
-import { zoneState, eraseWebNode, sellWebNode, eraseNodeCost, eraseWeakStep, eraseWeakCost, webOpenSe } from '../battle/webTrade.js';
+import { zoneState, eraseWebNode, sellWebNode, eraseNodeCost, eraseWeakStep, eraseWeakCost, webOpenSe, eraseMarkStep, eraseMarkCost } from '../battle/webTrade.js';
+import { listMarks } from '../battle/defeatMarks.js';
 import { webOpenCount, WEB_NODE_TOTAL } from '../battle/skillTree.js';
 import { createWebViewer } from './webWorld.js';
 
@@ -56,6 +57,20 @@ export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = (
       row.append(el('div', `${w.label} +${Math.round(w.pct * 10) / 10}%`, { flex: '1', color: w.color, fontWeight: 'bold' }));
       row.append(btn(`−${B.weakness.step}%（${eraseWeakCost(B)}）`, () => after(eraseWeakStep(p, w.id, B), `${w.label}を ${B.weakness.step}% 消した`), { disabled: (p.rp ?? 0) < eraseWeakCost(B), color: '#9fe3ff' }));
       left.append(row);
+    }
+    // 負けの証（2026-11-27）：1 つずつ消す。デバフもいっしょに消える
+    const marks = listMarks(p);
+    if (marks.length) {
+      left.append(el('div', `負けの証を 1 つずつ消す（${eraseMarkCost(B)} ポイント。対応するデバフも消える）`, { fontSize: '12px', color: '#cbbbd0', margin: '12px 0 8px' }));
+      for (const m of marks) {
+        const row = el('div', '', { display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 8px', borderRadius: '10px', background: 'rgba(255,255,255,.04)', marginBottom: '6px' });
+        const info = el('div', '', { flex: '1' });
+        info.append(el('div', `${m.def.icon} ${m.def.text}${m.stacks > 1 ? ` ×${m.stacks}` : ''}`, { color: m.def.color, fontWeight: 'bold' }),
+          el('div', `${m.def.debuff.name}：${m.def.debuff.desc}`, { fontSize: '11px', color: '#cbbbd0' }));
+        row.append(info);
+        row.append(btn(`消す（${eraseMarkCost(B)}）`, () => after(eraseMarkStep(p, m.id, B), `証「${m.def.debuff.name}」を 1 つ消した`), { disabled: (p.rp ?? 0) < eraseMarkCost(B), color: '#9fe3ff' }));
+        left.append(row);
+      }
     }
     body.append(left);
     // ---- 右：敵のウェブ ----

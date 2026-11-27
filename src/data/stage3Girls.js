@@ -1,0 +1,330 @@
+// File: src/data/stage3Girls.js
+// ステージ 3（淫魔の繁華街）の 15 人（2026-11-27。docs/stage3/design.md）の、技の表。
+//   この表から、技の定義（skills.js）・技の数値（balance.js の skills）・技の名前と演出（stages/stage3.js）・技の台詞（dialogue/stage3.js）を作る。
+//   しくみの数値は STAGE3_GIRL_CFG（balance.js の girls）。しくみは battle/girls/stage3/<子のID>.js
+//
+// 表の書き方：[技の ID, 名前, 部位, 型, 台詞（使うとき）, 中身の一文]
+//   型：atk 通常攻撃 / bind 拘束技 / single 一撃の技 / pose 見せる技（離れていても） / big 得意技（その子のシーン） /
+//       ask 誘い / sig 看板の攻め（床の予告） / alt ウェブで覚える技 / ult ウェブの必殺技 / center ウェブの中央の技
+
+// ステージ 3 の子の攻めの強さ（ステージ 2 の 1.5 より、少し強い）。自動プレイ（Lv5000）で合わせる
+export const STAGE3_POWER = 1.7;
+const P = (x) => Math.round(x * STAGE3_POWER * 1000) / 1000;
+
+// 子ごとの表。sig：看板の攻めの名前。color：技の演出の色
+export const STAGE3_TABLE = {
+  witchSuccubus: {
+    color: '#c070ff', sig: '媚薬の魔法陣',
+    skills: [
+      ['wchHug', '谷間でぎゅっ', 'bust', 'atk', ['ほぉら', 'こぼれちゃう？']],
+      ['wchBind', '胸の中の魔法陣', 'bust', 'bind', '逃がさない♡'],
+      ['wchLick', '舌の呪文', 'mouth', 'single', 'れろぉ……♡', '垂れた唾液で、雫が桃色に光る……'],
+      ['wchRoad', '媚薬の通り道', 'mouth', 'pose', 'こっちしか、通れないわよ'],
+      ['wchBig', '媚薬漬けの谷間', 'bust', 'big', '自分の経験値で、溶けちゃいなさい♡'],
+      ['wchAsk', '拾ってあげよっか？', 'mouth', 'ask', '拾ってあげよっか？ ……あたしの舌で'],
+      ['wchSig', '媚薬の魔法陣', 'bust', 'sig'],
+      ['wchSpill', 'こぼれ搾り', 'bust', 'alt', 'ほら、こぼして', '胸で搾られて、経験値がとろっとこぼれる……'],
+      ['wchUlt', '媚薬の大釜', 'bust', 'ult', 'ぜんぶ、煮詰めてあげる'],
+      ['wchCenter', '淫夢の玉座・媚薬の宴', 'bust', 'center', 'もう、媚薬なしじゃ生きられないわね']
+    ]
+  },
+  kissBunny: {
+    color: '#ff4f7a', sig: '唇の弾幕',
+    skills: [
+      ['kbPeck', 'ほっぺにちゅっ', 'mouth', 'atk', ['ちゅっ♡', 'あ、当たっちゃった？']],
+      ['kbBind', '唇でふさぐ', 'mouth', 'bind', 'しゃべっちゃだーめ'],
+      ['kbRain', '投げキッスの雨', 'mouth', 'pose', 'いっぱい、あげる♡'],
+      ['kbLick', '舌なめずり', 'mouth', 'single', '次、どこにしよっかな～', '唇の跡を、舌でなぞられる……'],
+      ['kbBig', '舌を絡める深いキス', 'mouth', 'big', 'もう、よけさせない♡'],
+      ['kbAsk', '目、閉じて？', 'mouth', 'ask', 'キスしてほしいなら、目、閉じて？'],
+      ['kbSig', '唇の弾幕', 'mouth', 'sig'],
+      ['kbWink', 'ウインクのキス', 'mouth', 'alt', 'ちゅっ、ちゅっ♡', 'ウインクといっしょに、唇が飛んでくる……'],
+      ['kbUlt', 'キスマークだらけ', 'mouth', 'ult', 'ぜんぶ、うちのしるし'],
+      ['kbCenter', 'バニーの舞台・口づけの嵐', 'mouth', 'center', 'みんなで、キスしてあげる']
+    ]
+  },
+  hypnoSister: {
+    color: '#d9b8ff', sig: '揺れるペンダント', unique: true,
+    skills: [
+      ['hypHug', '祈りの抱擁', 'bust', 'atk', ['こちらへ', '力を、抜いて']],
+      ['hypBind', '胸の中のお祈り', 'bust', 'bind', '静かに、して……'],
+      ['hypSway', '揺れるペンダント', 'bust', 'pose', '見て……ゆっくり、揺れていますね'],
+      ['hypWhisper', '耳元の暗示', 'mouth', 'single', '力を、抜いて', 'やわらかな声が、頭の中に染みこむ……'],
+      ['hypBig', '清らかな搾り', 'bust', 'big', 'さあ、ぜんぶ……出してしまいましょうね'],
+      ['hypAsk', 'お祈りの時間です', 'mouth', 'ask', 'お祈りの時間です。いっしょに、目を閉じましょう？'],
+      ['hypSig', '揺れるペンダント', 'bust', 'sig'],
+      ['hypSleep', 'まどろみの暗示', 'mouth', 'alt', 'ねむく、なってきましたね', 'まぶたが、重たくなっていく……'],
+      ['hypUlt', '堕ちる祈り', 'bust', 'ult', 'わたしは、何もしていませんよ？'],
+      ['hypCenter', '堕落の契り・清らかな堕落', 'bust', 'center', 'あなたは、もうわたしのもの']
+    ]
+  },
+  twinAngel: {
+    color: '#9fd0ff', sig: '甘い命令',
+    skills: [
+      ['twaBlow', '耳ふー', 'mouth', 'atk', ['ふーっ……♡', 'くすぐったい？']],
+      ['twaBind', '耳元で子守唄', 'mouth', 'bind', 'ねんね、しよ？'],
+      ['twaOrder', '甘い命令', 'mouth', 'single', '止まって……？ ね、いい子だから', '甘い声に、体が止まりそうになる……'],
+      ['twaPraise', 'ほめほめ', 'mouth', 'pose', 'えらいね、えらいね'],
+      ['twaBig', '両耳とろかし', 'mouth', 'big', 'おにいさん、もう、なにも考えなくていいよ'],
+      ['twaAsk', 'いうこと、聞いてくれる？', 'mouth', 'ask', 'いうこと、聞いてくれる？'],
+      ['twaSig', '甘い命令', 'mouth', 'sig'],
+      ['twaHum', 'ささやきの子守唄', 'mouth', 'alt', 'ららら……♡', 'やさしい歌声が、耳から溶けこむ……'],
+      ['twaUlt', 'おやすみのささやき', 'mouth', 'ult', 'おやすみ、おにいさん♡'],
+      ['twaCenter', '小悪魔の悪だくみ・天使のささやき', 'mouth', 'center', 'ずっと、わたしの声だけ聞いててね']
+    ]
+  },
+  twinDevil: {
+    color: '#ff5c9d', sig: 'ないしょ話',
+    skills: [
+      ['twdBite', '耳かみ', 'mouth', 'atk', ['かぷっ♡', 'ほら、びくってした']],
+      ['twdBind', '手で耳をふさいで', 'hand', 'bind', 'こっちの耳、ないしょね'],
+      ['twdSecret', 'ないしょ話', 'mouth', 'pose', 'ないしょ、ないしょ♡'],
+      ['twdTease', '意地悪な囁き', 'mouth', 'single', 'ほんとは、もっとされたいんでしょ？', '図星を突かれて、顔が熱くなる……'],
+      ['twdBig', '両耳いじめ', 'mouth', 'big', 'お兄ちゃん、両方から、とろとろにしてあげる'],
+      ['twdAsk', 'お姉ちゃんには、ないしょで', 'hand', 'ask', 'お姉ちゃんには、ないしょで……ね？'],
+      ['twdSig', 'ないしょ話', 'mouth', 'sig'],
+      ['twdLick', '耳舐め', 'mouth', 'alt', 'れろ……♡', '耳の奥まで、舌が入りこむ……'],
+      ['twdUlt', '悪魔のないしょ話', 'mouth', 'ult', 'もう、お姉ちゃんの命令、聞けないね'],
+      ['twdCenter', 'メイドの誓い・悪魔のご奉仕', 'hand', 'center', 'お兄ちゃんは、あたしたちのもの']
+    ]
+  },
+  meltBunny: {
+    color: '#ffb36b', sig: '熱いお尻',
+    skills: [
+      ['mltRub', 'すりっ', 'hip', 'atk', ['……', 'あつい？']],
+      ['mltBind', 'お尻の椅子', 'hip', 'bind', '座らせて'],
+      ['mltHeat', '熱いお尻', 'hip', 'single', '……あつい？', 'お尻の熱で、頭がぼうっとする……'],
+      ['mltLook', '振り返り', 'hip', 'pose', '……見てた？'],
+      ['mltBig', 'とろけ座り', 'hip', 'big', '動かないで。……ぜんぶ、ちょうだい'],
+      ['mltAsk', 'もたれて、いいよ', 'hip', 'ask', 'もたれて、いいよ'],
+      ['mltSig', '熱いお尻', 'hip', 'sig'],
+      ['mltSway', 'とろけ腰', 'hip', 'alt', 'ゆっくり、ね', '腰がゆれるたびに、酔いがまわる……'],
+      ['mltUlt', '酔わせ座り', 'hip', 'ult', 'もう、立てないね'],
+      ['mltCenter', 'ギャルのノリ・とろける夜', 'hip', 'center', '朝まで、このまま']
+    ]
+  },
+  bigHipBunny: {
+    color: '#ff8fc0', sig: '大きなお尻の影',
+    skills: [
+      ['bhPush', 'お尻で押す', 'hip', 'atk', ['えいっ♡', 'ほら、下がって']],
+      ['bhBind', '壁際のお尻座り', 'hip', 'bind', 'つかまえた♡'],
+      ['bhShake', 'お尻ふりふり', 'hip', 'pose', '見て見て～'],
+      ['bhDrop', '振り下ろし', 'hip', 'single', 'よいしょっ……♡', '大きなお尻が、ゆっくり落ちてくる……'],
+      ['bhBig', '大きなお尻の下で', 'hip', 'big', 'ぜーんぶ、わたしの下'],
+      ['bhAsk', 'さわって、いいよ？', 'hip', 'ask', 'さわって、いいよ？'],
+      ['bhSig', '大きなお尻の影', 'hip', 'sig'],
+      ['bhWiggle', 'お尻の波', 'hip', 'alt', 'ゆらゆら～♡', 'お尻の揺れから、目が離せない……'],
+      ['bhUlt', 'お尻の玉座', 'hip', 'ult', 'ずっと、ここに座ってるね'],
+      ['bhCenter', 'バニーの舞台・お尻の大団円', 'hip', 'center', 'みんなのお尻で、つぶしてあげる']
+    ]
+  },
+  pleadBunny: {
+    color: '#c8a8ff', sig: 'おねがい',
+    skills: [
+      ['pldHold', '指をからめる', 'hand', 'atk', ['……', 'あったかい……']],
+      ['pldBind', '指をくわえて離さない', 'mouth', 'bind', 'ん……'],
+      ['pldPlead', 'おねだり', 'hand', 'pose', 'ちょっとだけ……だめ、ですか？'],
+      ['pldStay', '「行かないで」', 'hand', 'single', '行かないで……', '泣きそうな声に、足が止まる……'],
+      ['pldBig', 'さいごのおねだり', 'mouth', 'big', 'ぜんぶ、ください……'],
+      ['pldAsk', 'おねがい、きいて？', 'hand', 'ask', 'あの……おねがい、きいてくれますか……？'],
+      ['pldSig', 'おねがい', 'hand', 'sig'],
+      ['pldSuck', '指ちゅぱ', 'mouth', 'alt', 'ちゅ……', '指先を、ちゅぱちゅぱと吸われる……'],
+      ['pldUlt', 'もっと、おねがい', 'mouth', 'ult', 'さっきは、いいって言ってくれたのに……'],
+      ['pldCenter', 'ステージの熱狂・おねだりの舞台', 'mouth', 'center', 'もう、断れないですよね……？']
+    ]
+  },
+  backBunny: {
+    color: '#e6e6ff', sig: 'うしろの気配',
+    skills: [
+      ['bkPress', '背中にぴとっ', 'bust', 'atk', ['♡', 'うしろ、がら空き♡']],
+      ['bkBind', 'うしろから抱きしめ', 'bust', 'bind', '動かないで'],
+      ['bkSlip', 'すり抜け', 'bust', 'pose', 'こっち♡'],
+      ['bkStroke', '手のしごき', 'hand', 'single', '力、抜けてるね……♡', '力の抜けたところを、手がなぞる……'],
+      ['bkBig', '背中ごしのとどめ', 'hand', 'big', '最後まで、うしろから'],
+      ['bkAsk', 'うしろ、向いててくれる？', 'bust', 'ask', 'うしろ、向いててくれる？'],
+      ['bkSig', 'うしろの気配', 'bust', 'sig'],
+      ['bkWave', '「またね」', 'hand', 'alt', 'またね～', '手を振って、するりと離れていく……'],
+      ['bkUlt', '背中の甘い檻', 'bust', 'ult', 'もう、前なんて見なくていいよ'],
+      ['bkCenter', 'バニーの舞台・うしろの舞', 'bust', 'center', 'みんな、うしろにいるよ']
+    ]
+  },
+  loveBunny: {
+    color: '#ff6fb8', sig: 'ハートのポーズ',
+    skills: [
+      ['lvHug', 'ぎゅー', 'bust', 'atk', ['すき♡', 'ぎゅーっ']],
+      ['lvBind', '谷間に引き寄せ', 'bust', 'bind', '離さない'],
+      ['lvHeart', 'ハートのポーズ', 'bust', 'pose', '見て、見て♡'],
+      ['lvGaze', '上目づかい', 'bust', 'single', '……叩くの？', '上目づかいに、手が止まる……'],
+      ['lvBig', '両想いの抱擁', 'bust', 'big', 'もう、わたしのものだね♡'],
+      ['lvAsk', '手、つないでもいい？', 'bust', 'ask', '手、つないでもいい？'],
+      ['lvSig', 'ハートのポーズ', 'bust', 'sig'],
+      ['lvBlush', '照れ笑い', 'bust', 'alt', 'えへへ……♡', '照れた笑顔に、胸が苦しくなる……'],
+      ['lvUlt', '恋人つなぎ', 'bust', 'ult', 'ずっと、いっしょだよ'],
+      ['lvCenter', 'ステージの熱狂・両想いの舞台', 'bust', 'center', 'みんなに、見せてあげよっか']
+    ]
+  },
+  pamperOnee: {
+    color: '#ffd6a0', sig: 'おいで',
+    skills: [
+      ['pmpPat', 'よしよし', 'bust', 'atk', ['いい子ね', 'よしよし']],
+      ['pmpBind', '胸の中でおやすみ', 'bust', 'bind', '目を閉じて'],
+      ['pmpHeal', '抱きしめて癒やす', 'bust', 'single', 'ほら、楽になった？', '抱きしめられて、我慢が戻っていく……'],
+      ['pmpThigh', '太ももで挟む', 'foot', 'single', 'ここも、温かいでしょう？', 'やわらかな太ももに、挟まれる……'],
+      ['pmpBig', '膝枕の子守唄', 'foot', 'big', 'おやすみなさい。……ぜんぶ、わたしにちょうだい'],
+      ['pmpAsk', '膝枕、してあげる', 'foot', 'ask', '膝枕、してあげる'],
+      ['pmpSig', 'おいで', 'bust', 'sig'],
+      ['pmpCoo', 'あやし声', 'bust', 'alt', 'いい子、いい子……', 'あやす声に、体の力が抜けていく……'],
+      ['pmpUlt', 'わたしだけの子', 'bust', 'ult', 'あなたを癒やせるのは、わたしだけ♡'],
+      ['pmpCenter', 'おねえさんの包容・ひとりじめ', 'bust', 'center', 'もう、どこにも行かせない']
+    ]
+  },
+  shrinkWitch: {
+    color: '#b48cff', sig: '見下ろす影',
+    skills: [
+      ['shrSquash', 'お尻でつぶす', 'hip', 'atk', ['えい', 'あら、小さいこと']],
+      ['shrBind', 'お尻の下', 'hip', 'bind', 'ほら、潰れちゃいなさい'],
+      ['shrShrink', '縮める魔法', 'hip', 'pose', '小さく、おなりなさい'],
+      ['shrLook', '見下ろし', 'hip', 'single', '見上げてごらんなさい', '見上げるほどのお尻に、言葉を失う……'],
+      ['shrBig', 'お尻の下の世界', 'hip', 'big', 'ずっと、ここにいなさい'],
+      ['shrAsk', 'わたくしの影に、入りなさい', 'hip', 'ask', 'わたくしの影に、入りなさい'],
+      ['shrSig', '見下ろす影', 'hip', 'sig'],
+      ['shrSit', 'ちょこんと座る', 'hip', 'alt', 'あら、ちょうどいい椅子', '小さな体の上に、お尻が乗る……'],
+      ['shrUlt', '巨大なお尻の檻', 'hip', 'ult', 'わたくしの下が、お似合いよ'],
+      ['shrCenter', '淫夢の玉座・見下ろす魔女', 'hip', 'center', 'もう、元の大きさには戻れないわ']
+    ]
+  },
+  gooGirl: {
+    color: '#8a6a9e', sig: '粘液の檻', unique: true,
+    skills: [
+      ['gooHug', 'ぬるっと抱きつく', 'bust', 'atk', ['ん……', 'ぬるぬる、するでしょ']],
+      ['gooBind', '粘液に沈める', 'bust', 'bind', 'とけちゃえ'],
+      ['gooCage', '粘液の檻', 'bust', 'pose', '出さないよ'],
+      ['gooLick', '舌で舐め取る', 'mouth', 'single', 'れろ……覚えたこと、ちょうだい', '舌で、覚えたことを舐め取られる……'],
+      ['gooBig', 'ぜんぶ飲みこむ', 'mouth', 'big', 'あなたの全部、わたしの中'],
+      ['gooAsk', '中、あったかいよ？', 'bust', 'ask', '中、あったかいよ？'],
+      ['gooSig', '粘液の檻', 'bust', 'sig'],
+      ['gooDrip', '粘液の滴り', 'bust', 'alt', 'とろ……', '黒い粘液が、体を伝って垂れてくる……'],
+      ['gooUlt', '黒い沼の底', 'bust', 'ult', 'もう、どこにも出られないよ'],
+      ['gooCenter', '淫夢の玉座・黒い揺りかご', 'mouth', 'center', 'あなたの覚えたこと、ぜんぶ、わたしのもの']
+    ]
+  },
+  clingBunny: {
+    color: '#e0a030', sig: 'つかまえた',
+    skills: [
+      ['clHug', 'ぎゅっ', 'bust', 'atk', ['えへへ', 'つかまえた♡']],
+      ['clBind', '全身でくっつく', 'bust', 'bind', '離さないもん'],
+      ['clArm', '腕を谷間に', 'bust', 'single', 'ここ、あったかいでしょ', '腕が、やわらかな谷間に挟まれる……'],
+      ['clFingers', '指を絡める', 'hand', 'single', 'にぎにぎ♡', '絡めた指から、少しずつ抜けていく……'],
+      ['clBig', 'ずっといっしょ', 'hand', 'big', 'ずーっと、くっついてる♡'],
+      ['clAsk', '腕、借りてもいい？', 'hand', 'ask', '腕、借りてもいい？'],
+      ['clSig', 'つかまえた', 'hand', 'sig'],
+      ['clRub', 'すりすり', 'bust', 'alt', 'すりすり～♡', '胸を腕にすりつけられる……'],
+      ['clUlt', '離れられない腕', 'hand', 'ult', 'もう、ほどけないね'],
+      ['clCenter', 'ギャルのノリ・くっつき大会', 'hand', 'center', 'みんなで、くっついちゃお']
+    ]
+  },
+  casinoBunny: {
+    color: '#ffd36b', sig: '勝負の札', boss: true,
+    skills: [
+      ['casDeal', 'お配りします', 'hand', 'atk', ['どうぞ', 'あら、悪い手']],
+      ['casBind', '胸でお支払い', 'bust', 'bind', 'お支払いは、こちらで♡'],
+      ['casBet', 'ひと勝負', 'hand', 'pose', 'ひと勝負、いかがです？'],
+      ['casRaise', '賭け金の上乗せ', 'bust', 'single', '勝ってるうちに、やめられます？', '胸元に、賭け金が吸いこまれていく……'],
+      ['casBig', '総取り', 'bust', 'big', 'ぜんぶ、いただきます♡'],
+      ['casAsk', 'もう一回だけ', 'hand', 'ask', 'もう一回だけ♡ ……ね？'],
+      ['casSig', '勝負の札', 'hand', 'sig'],
+      ['casShuffle', '手袋のシャッフル', 'hand', 'alt', 'よく、見ていてくださいね', '白い手袋の指先から、目が離せない……'],
+      ['casUlt', 'ハウスの勝ち', 'bust', 'ult', '最後に勝つのは、いつもわたし'],
+      ['casCenter', 'バニーの舞台・夜のカジノ', 'bust', 'center', 'あなたのすべてを、賭けていただきます']
+    ]
+  }
+};
+
+// ---- 技の定義（構造。書式は data/skills.js の先頭） ----
+const V = { category: 'special' };
+const SE = { bust: 'bustRub', hip: 'hipBounce', foot: 'footPress', hand: 'pamperPat', mouth: 'kissAir' };
+const BIG_SE = { bust: 'pafuDrain', hip: 'hipBounce', foot: 'footPress', hand: 'pamperPat', mouth: 'deepDrainKiss' };
+function defOf(kind, attr) {
+  switch (kind) {
+    case 'atk': return { category: 'attack', attr, fx: attr === 'mouth' ? 'kiss' : 'embrace', se: SE[attr] };
+    case 'bind': return { category: 'bind', attr, fx: 'embrace', se: SE[attr] };
+    case 'single': case 'alt': return { ...V, attr, fx: attr === 'mouth' ? 'kiss' : 'embrace', se: SE[attr], motion: 'attack_down' };
+    case 'pose': return { ...V, attr, fx: 'pose', se: 'warning', motion: 'charm' };
+    case 'big': return { ...V, attr, fx: 'embrace', se: BIG_SE[attr], motion: 'skill_signature', windupSe: 'warning' };
+    case 'ult': case 'center': return { ...V, attr, fx: 'embrace', se: BIG_SE[attr], motion: 'skill_signature', windupSe: 'warning', ultimate: true };
+    case 'ask': return { ...V, attr, fx: 'pose', se: 'temptAccept', motion: 'charm', resist: 'dodge' };
+    default: return null;
+  }
+}
+function sigDef(attr, label) {
+  return { ...V, attr, fx: 'pose', se: 'warning', motion: 'skill_signature', windupSe: 'warning',
+    setup: { kind: 'strike', pattern: 'charm', charm: attr, delay: 2, mpRate: P(0.12), attr, label, awake: { mpRate: P(0.2) } } };
+}
+
+// ---- 技の数値（balance.js の skills に足す） ----
+function numsOf(kind) {
+  switch (kind) {
+    case 'atk': return { hpRate: 0.03, mpRate: 0.045, range: 1 };
+    case 'bind': return { mpRate: 0.11, range: 1 };
+    case 'single': return { mpRate: 0.07, range: 1 };
+    case 'alt': return { mpRate: 0.06, range: 2, evade: 0.2 };
+    case 'pose': return { mpRate: 0.05, range: 3, evade: 0.2, allyCharm: 14 };
+    case 'big': return { mpRate: 0.46, expRate: 0.05, range: 1 };
+    case 'ask': return { mpRate: 0.06, range: 3, evade: 0.1, allyCharm: 18 };
+    case 'sig': return { range: 4 };
+    case 'ult': return { mpRate: 0.36, expRate: 0.05, range: 1, windup: true, evade: 0.1, allyCharm: 30 };
+    case 'center': return { mpRate: 0.62, expRate: 0.07, range: 1 };
+    default: return {};
+  }
+}
+
+export const STAGE3_SKILL_DEFS = {};
+export const STAGE3_SKILL_NUMS = {};
+// イベントの選択肢だけの技（表の外）：両想いのバニーの告白
+STAGE3_SKILL_DEFS.lvConfess = { ...defOf('ask', 'bust'), eventOnly: true };
+STAGE3_SKILL_NUMS.lvConfess = { mpRate: 0, range: 8 };
+// カジノのバニーの賭け（20 ターンに 1 回）
+STAGE3_SKILL_DEFS.casWager = { ...defOf('ask', 'hand'), eventOnly: true };
+STAGE3_SKILL_NUMS.casWager = { mpRate: 0, range: 10 };
+for (const g of Object.values(STAGE3_TABLE)) {
+  for (const [id, , attr, kind] of g.skills) {
+    STAGE3_SKILL_DEFS[id] = kind === 'sig' ? sigDef(attr, g.sig) : defOf(kind, attr);
+    const n = numsOf(kind);
+    STAGE3_SKILL_NUMS[id] = { ...n, ...(n.mpRate != null ? { mpRate: P(n.mpRate) } : {}), ...(n.expRate != null ? { expRate: P(n.expRate) } : {}) };
+  }
+}
+
+/** 子の技を、型で引く（enemies.js の normalSkill などを作る） */
+export function stage3Skills(girlId) {
+  const s = STAGE3_TABLE[girlId].skills;
+  const of = (kind) => s.filter((x) => x[3] === kind).map((x) => x[0]);
+  return {
+    normalSkill: of('atk')[0],
+    bindSkills: of('bind'),
+    skills: [...of('single'), ...of('pose'), ...of('big'), ...of('ask'), ...of('sig')],
+    choiceSkill: of('ask')[0],
+    alt: of('alt')[0], ult: of('ult')[0], center: of('center')[0]
+  };
+}
+
+// ---- しくみの数値（balance.js の girls に足す）。数値は仮。しくみの中身は battle/girls/stage3/<子のID>.js ----
+export const STAGE3_GIRL_CFG = {
+  witchSuccubus: {
+    spill: { chance: 0.6, units: 2 },        // 胸の技が当たると、chance で経験値の雫が units 個こぼれる
+    potion: { stackMax: 5, mpMaxCut: 0.04, drainUp: 0.06, steamSec: 6, steamRate: 0.01 }   // 媚薬：1 つごとに我慢の最大値 -mpMaxCut・吸われる量 +drainUp。雫は steamSec 秒で湯気に（湯気の中、毎秒 我慢の最大値の steamRate）
+  },
+  kissBunny: { throw: { everySec: 2.5, speedTiles: 5, range: 6, mpRate: 0.03 }, marksMax: 5 },
+  hypnoSister: { hypno: { hit: 5, bind: 3, sway: 15, ask: 30, seeingPerSec: 2, weakAt: 30, closeAt: 60, eventAt: 100, attackCut: 0.2, fovCut: 2 } },
+  twinAngel: { order: { sec: 5, obeyMp: 0.03, disobeyMp: 0.06, train: 10, trainMax: 100, bothPerSec: 0.01 } },
+  twinDevil: {},
+  meltBunny: { drunk: { hit: 1, heat: 3, max: 8, driftPer: 0.08 } },
+  bigHipBunny: { craze: { perSec: 12, hit: 10, max: 100 } },
+  pleadBunny: { plead: { max: 5, barrierTurns: 6 } },
+  backBunny: { back: { mul: 2.5, limpMul: 3, warnSec: 2.5 } },
+  loveBunny: { love: { seePerSec: 3, hit: 5, heart: 15, ask: 30, attackCut: 0.6, hurtMp: 0.04, confessAt: 100, rejectBack: 50 } },
+  pamperOnee: { depend: { heal: 15, hit: 3, healCutAtMax: 0.5, lonelyPerSec: 0.004, healRate: 0.15 } },
+  shrinkWitch: { shrink: { turns: 3, drainUp: 0.3, barrierHits: 2 } },
+  gooGirl: { absorb: { hitChance: 0.25, bindChance: 0.5, spitChance: 0.25, max: 5, cageFillSec: 4, cageEverySec: 3 } },
+  clingBunny: { cling: { attackCut: 0.4, perTurnMp: 0.02, shakeMp: 0.08, bigAfter: 5 } },
+  casinoBunny: { bet: { everyTurns: 20, winMp: 0.25, loseMul: 2 } }
+};

@@ -52,6 +52,10 @@ export const RUN_SKILLS = [
   { id: 'flamePillar', weapon: 'staff', tech: 'sig', name: '炎の柱', icon: '♨', active: true, color: '#ff9a6b', desc: (v, a) => `${a.flamePillar.range} マス以内のいちばん近い子を中心に、${(a.flamePillar.wide ?? 0) >= 1 ? '大きな' : ''}十字に炎が立つ（攻撃力 ×${a.flamePillar.mul}）` },
   { id: 'purgeLight', weapon: 'staff', tech: 'area', name: '浄化の光', icon: '✺', active: true, color: '#ffffff', desc: (v, a) => `見えている子すべてに光（攻撃力 ×${a.purgeLight.mul}${stun(a.purgeLight)}）。自分の状態異常も消える` },
 
+  // ---- 負けの証のスキル（2026-11-27。data/defeatMarks.js）：選択肢には出ない。枠をふさいで、外せない。押しても損しかない ----
+  { id: 'pressSelf', name: '押し付け自慰', icon: '祈', active: true, cursed: true, color: '#d9b8ff', max: 1, when: () => false,
+    desc: (v, a) => `清楚なシスターが隣にいるときだけ押せる。自分から胸を押し付けて、経験値を出してしまう（彼女が汚れて、強くなる。主人公には何も良いことがない）` },
+
   // ---- 汎用スキル（押して使う。枠は otherSlots。クールダウンの短い順） ----
   // 動く・逃げる
   { id: 'backstep', move: true, name: '飛び退き', icon: '⇤', active: true, color: '#e6ffd6', desc: (v, a) => `向いている方向の反対へ、最大 ${a.backstep.dist} マス飛び退く（向きはそのまま）` },

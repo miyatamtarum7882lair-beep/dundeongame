@@ -7,6 +7,7 @@ import { relicCandidates, relicDef, addRelic, relicCount } from './relicSystem.j
 import { RELICS } from '../data/relics.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
 import { rareChestCandidates, rareEquipped, equipRare } from './rareSkill.js';
+import { hasMark } from './defeatMarks.js';
 
 export const runSkillMethods = {
   /** 敵を倒した（killEnemy から）。区切りの数に届いたら、技能を選ばせる */
@@ -52,7 +53,20 @@ export const runSkillMethods = {
     const lv = Math.min(this.B.runSkills.levels.weaponMax, techStartLevel(this.p, weapon));
     for (const id of weaponTechIds(weapon)) run.runSkills[id] = Math.max(run.runSkills[id] ?? 0, lv);
     run.skillSlots = this.skillSlotIds();
+    this.grantPressSelf();   // 負けの証「押し付け自慰」：汎用スキルの枠を 1 つふさぐ
     return weaponTechIds(weapon);
+  },
+
+  /** 負けの証「押し付け自慰」（清楚なシスター）：持っていれば、汎用スキルの枠を 1 つふさぐ（外せない） */
+  grantPressSelf() {
+    if (!hasMark(this.p, 'hypnoSister')) return false;
+    const run = this.save.currentRun;
+    run.runSkills ??= {};
+    if ((run.runSkills.pressSelf ?? 0) > 0) return false;
+    run.runSkills.pressSelf = 1;
+    run.skillSlots = this.skillSlotIds();
+    if (!run.skillSlots.includes('pressSelf')) run.skillSlots.push('pressSelf');
+    return true;
   },
 
   /** ダンジョンに入ったとき：武器技と、汎用スキルを 1 つ（拠点の強化「夢の選び手」があれば、候補から選ぶ） */

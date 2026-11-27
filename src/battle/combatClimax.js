@@ -296,8 +296,10 @@ export const climaxMethods = {
       else this.afterState = null;
       this.openClimaxPool();   // 絶頂した瞬間の濃さを、溜めにする（いちばん先に）
       this.climaxKindStart();  // 絶頂のしかた・深い絶頂（climaxKind.js）。ツリーの点もここで
+      this.girlEach('climaxStart');   // 女の子ごとのしくみ（負けの証 など。battle/girls/stage3/）
     }
     if (name === 'climaxEnd') {
+      this.aphroClear?.();   // 媚薬が抜ける（ウィッチサキュバス）
       this.flushClimaxHold();   // 弾けずに終わったときも、取っておいた表示は出す
       this.save.currentRun.afterglowTurns = payload.afterglowTurns ?? 0;
       this.save.currentRun.lastClimaxEndTurn = this.exp.turnCount;   // 連続絶頂：ここから数える

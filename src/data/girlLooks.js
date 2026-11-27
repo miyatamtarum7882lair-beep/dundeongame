@@ -105,6 +105,19 @@ export const GIRL_NAMES = {
   princess: 'おひめさま'
 };
 
+// ステージ 3（docs/girls/prompts/<ID>.md）：絵が届くまで、近い子の絵を借りる（髪型も、その子のもの）
+Object.assign(GIRL_LOOKS, {
+  witchSuccubus: { art: 'bustSuccubus' }, kissBunny: { art: 'sexyBunny' }, hypnoSister: { art: 'fallenSister' },
+  twinAngel: { art: 'traineeSuccubus' }, twinDevil: { art: 'nekoMaid' }, meltBunny: { art: 'hipOnee' }, bigHipBunny: { art: 'peachGal' },
+  pleadBunny: { art: 'nigiIdol' }, backBunny: { art: 'thighBunny' }, loveBunny: { art: 'sexyBunny' }, pamperOnee: { art: 'bustOnee' },
+  shrinkWitch: { art: 'hipOnee' }, gooGirl: { art: 'kissDevil' }, clingBunny: { art: 'plumpGal' }, casinoBunny: { art: 'sexyBunny' }
+});
+Object.assign(GIRL_NAMES, {
+  witchSuccubus: 'ウィッチサキュバス', kissBunny: '投げキッスのバニー', hypnoSister: '清楚なシスター', twinAngel: 'ささやきの双子', twinDevil: 'ささやきの双子（妹）',
+  meltBunny: 'とろけバニー', bigHipBunny: '大きなお尻のバニー', pleadBunny: 'おねだりバニー', backBunny: '背後のバニー', loveBunny: '両想いのバニー',
+  pamperOnee: 'ひとりじめのお姉さん', shrinkWitch: '小さくする魔女', gooGirl: '黒い粘液の子', clingBunny: 'くっつきバニー', casinoBunny: 'カジノのバニー'
+});
+
 /** 絵のID（ほかの子の絵を借りていれば、その子） */
 export function artIdOf(girlId) {
   return GIRL_LOOKS[girlId]?.art ?? girlId;
