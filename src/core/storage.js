@@ -3,6 +3,10 @@ import { saveSchema, SAVE_VERSION, createDefaultSave, newRunHero } from '../data
 import { B } from '../data/balance.js';
 import { heroStartLevel } from '../battle/heroBonus.js';
 import { ENEMIES } from '../data/enemies.js';
+import { ITEMS } from '../data/shopCatalog.js';
+import { RUN_SKILLS_BY_ID, weaponTechIds } from '../data/runSkills.js';
+import { RELICS } from '../data/relics.js';
+import { techStartLevel } from '../data/weapons.js';
 
 const SAVE_KEY = 'dungeonGame.save';
 const BROKEN_KEY = 'dungeonGame.save.broken';
@@ -10,6 +14,49 @@ const CHARM_POINTS_KEY = 'dungeonGame.charmPoints.v1';
 const DEBOUNCE_MS = 500;
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * 2026-11-24 の作り直し（アイテム・スキル・レリック・レアスキル）の前のセーブを、今のしくみに合わせる。何度呼んでも同じ
+ *   ・消したアイテムの個数を消す（盗まれる候補に入って、止まっていた）
+ *   ・消したスキルを消す。冒険の途中なら、武器技を持たせる
+ *   ・常に効く技能・持ち物の装飾品を、レリックとして持たせる（runSkills の回数とそろえる）
+ *   ・冒険の外なら、レアスキルは持っていない
+ */
+export function fitReworkedRun(data) {
+  const p = data.persistent;
+  const run = data.currentRun;
+  if (isPlainObject(p?.consumables)) for (const id of Object.keys(p.consumables)) if (!ITEMS[id]) delete p.consumables[id];
+  if (!isPlainObject(run)) return;
+  const inRun = Boolean(run.entryHero);
+  if (isPlainObject(run.runSkills)) {
+    for (const id of Object.keys(run.runSkills)) if (!RUN_SKILLS_BY_ID[id] || id === 'levelRestore') delete run.runSkills[id];
+    if (Array.isArray(run.skillSlots)) run.skillSlots = run.skillSlots.filter((id) => RUN_SKILLS_BY_ID[id]?.active);
+    // 常に効く技能：レリックの一覧にも
+    run.relics = Array.isArray(run.relics) ? run.relics.filter((r) => RELICS[r?.id] || RUN_SKILLS_BY_ID[r?.id]) : [];
+    for (const [id, n] of Object.entries(run.runSkills)) {
+      if (RUN_SKILLS_BY_ID[id].active) continue;
+      const have = run.relics.filter((r) => r.id === id).length;
+      for (let k = have; k < n; k++) run.relics.push({ id });
+    }
+  }
+  // 持ち物の装飾品：レリックに
+  if (Array.isArray(run.relicBag)) {
+    run.relics ??= [];
+    for (const r of run.relicBag) if (RELICS[r?.id]) run.relics.push({ id: r.id });
+    run.relicBag = [];
+  }
+  // 冒険の途中：武器技が無ければ持たせる
+  if (inRun && isPlainObject(run.hero)) {
+    run.runSkills ??= {};
+    const w = run.hero.weapon ?? 'sword';
+    const techs = weaponTechIds(w);
+    if (!techs.some((id) => run.runSkills[id] > 0)) {
+      const lv = Math.min(B.runSkills.levels.weaponMax, techStartLevel(p, w));
+      for (const id of techs) run.runSkills[id] = lv;
+    }
+  }
+  if (!inRun && p) p.rareEquip = null;
+}
 
 // 作り直し（docs/rework-plan.md）で撤廃した成長のデータを、古いセーブから消す
 function dropRemovedGrowth(data) {
@@ -46,6 +93,7 @@ export function migrate(data) {
   }
   const previousVersion = data.version ?? 0;
   dropRemovedGrowth(data);
+  fitReworkedRun(data);
   if (previousVersion < 9 && isPlainObject(data.currentRun?.hero)) {
     const hero = data.currentRun.hero;
     const bonus = 140;

@@ -177,7 +177,33 @@ export function runSkillDesc(skill, B, level = 1) {
   return skill.active ? `${tag}${text}。使うと ${a[skill.id].cooldown} ターン使えない` : `${tag}${text}`;
 }
 
-/** レベルのあるスキルか（武器以外の、押して使うスキル） */
+// 次のレベルで変わるものの名前（skillLevelDiff）。fmt：値の見せ方
+const DIFF_LABELS = {
+  mul: ['威力', (v) => `×${v}`], rate: ['威力', (v) => `${Math.round(v * 100)}`], cooldown: ['クールダウン', (v) => `${v}ターン`],
+  steps: ['踏み込み', (v) => `${v}マス`], len: ['長さ', (v) => `${v}マス`], range: ['届く距離', (v) => `${v}マス`], dist: ['距離', (v) => `${v}マス`],
+  stun: ['ひるませる', (v) => `${v}ターン`], push: ['押し返す', (v) => `${v}マス`], side: ['方向', (v) => `${1 + v * 2}方向`], wide: ['炎の広がり', (v) => (v >= 1 ? '大きな十字' : '十字')],
+  turns: ['続く', (v) => `${v}ターン`], mpRate: ['回復', (v) => `${Math.round(v * 100)}%`], densityMul: ['濃さが残る', (v) => `${Math.round(v * 100)}%`],
+  evade: ['避ける', (v) => `+${Math.round(v * 100)}%`], drainMul: ['吸われる', (v) => `${Math.round(v * 100)}%`], gaugeDrop: ['ゲージを下げる', (v) => `${v}`]
+};
+
+/**
+ * スキルのレベル from → to で変わるもの：[{ label, before, after, unlock }]（unlock：0 から増えた＝新しく付く）
+ *   例：旋風斬り Lv2 → 3 は「押し返す なし → 1マス（新しく）」
+ */
+export function skillLevelDiff(B, id, from, to) {
+  const a = skillParams(B, id, from);
+  const b = skillParams(B, id, to);
+  const out = [];
+  for (const [k, [label, fmt]] of Object.entries(DIFF_LABELS)) {
+    if (a[k] === undefined && b[k] === undefined) continue;
+    if (a[k] === b[k]) continue;
+    const unlock = !(a[k] > 0) && b[k] > 0 && INT_FIELDS.has(k);
+    out.push({ label, before: unlock ? 'なし' : fmt(a[k] ?? 0), after: fmt(b[k] ?? 0), unlock });
+  }
+  return out;
+}
+
+/** レベルのあるスキルか（押して使うスキル。武器技は Lv5 まで・汎用は Lv3 まで） */
 export function skillHasLevels(skill) {
   return Boolean(skill?.active && skill.max > 1);
 }

@@ -21,7 +21,7 @@ import { expGainMul, resistBonus, relicEff } from './heroBonus.js';
 import { RELICS, hasCurse } from '../data/relics.js';
 import { collectDebuffs } from '../ui/debuffPanel.js';
 import { easePermanentDebuff, listPermanentDebuffs } from './permanentDebuffs.js';
-import { RUN_SKILLS_BY_ID, runSkillCandidates, slotOpenFor, runSkillDesc } from '../data/runSkills.js';
+import { RUN_SKILLS_BY_ID, runSkillCandidates, slotOpenFor, runSkillDesc, skillLevelDiff } from '../data/runSkills.js';
 import { gearBuyBackBase } from './combatFence.js';
 
 export function ensureEconomy(p) {
@@ -208,7 +208,7 @@ export class Economy {
   canSnatch(e) {
     if (!e || e.kind !== 'enemy' || !this.combat.isFenceThief?.(e)) return false;
     if ((e.snatchCooldown ?? -Infinity) > this.combat.exp.turnCount) return false;
-    return Object.values(this.p.consumables).some((n) => n > 0);
+    return Object.entries(this.p.consumables).some(([id, n]) => n > 0 && ITEMS[id]);
   }
 
   /** シーフがポーチを漁って、盗む（クエストの始まり）。盗んだ物を返す */
@@ -218,7 +218,7 @@ export class Economy {
     const S = this.B.itemSnatch;
     e.snatchCooldown = c.exp.turnCount + S.cooldownTurns;
     c.actedThisTurn = true;
-    const pool = Object.entries(this.p.consumables).filter(([, n]) => n > 0).map(([id]) => ({ kind: 'item', id }));
+    const pool = Object.entries(this.p.consumables).filter(([id, n]) => n > 0 && ITEMS[id]).map(([id]) => ({ kind: 'item', id }));
     const pick = pool[Math.floor(Math.random() * pool.length)];
     this.p.consumables[pick.id] -= 1;
     const loot = { kind: pick.kind, id: pick.id };
@@ -424,7 +424,8 @@ export class Economy {
     const s = RUN_SKILLS_BY_ID[slot.id];
     const n = this.run.runSkills?.[s.id] ?? 0;
     const lvTag = s.max > 1 && n > 0 ? ` Lv${n}→${n + 1}` : '';
-    return { name: `スキル「${s.name}」${lvTag}`, desc: `${runSkillDesc(s, this.B, n + 1)}（この冒険だけ）`, icon: s.icon };
+    const diff = n > 0 ? skillLevelDiff(this.B, s.id, n, n + 1).map((d) => `${d.label} ${d.before}→${d.after}`).join('・') : '';
+    return { name: `スキル「${s.name}」${lvTag}`, desc: `${runSkillDesc(s, this.B, n + 1)}（この冒険だけ）${diff ? `。次のレベル：${diff}` : ''}`, icon: s.icon };
   }
 
   // ---- 行商ちゃん（味方。お金だけで、値上がりも無い）----

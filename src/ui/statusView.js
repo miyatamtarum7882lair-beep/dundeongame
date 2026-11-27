@@ -155,9 +155,9 @@ export function openStatusView(o) {
   // 身につけている技能（この冒険だけ）：押して使うスキル（レベル・待ち時間）と、常時の技能（回数）
   function skillsSide() {
     const have = save.currentRun.runSkills ?? {};
-    const ids = RUN_SKILLS.filter((s) => (have[s.id] ?? 0) > 0);
+    const ids = RUN_SKILLS.filter((s) => s.active && (have[s.id] ?? 0) > 0);   // 常に効く技能は、レリックの欄に出る（2026-11-27）
     const box = el('div', '', { display: 'flex', flexDirection: 'column', gap: '6px' });
-    box.append(el('div', '✦ 身につけている技能（この冒険だけ）', { fontSize: '15px', fontWeight: 'bold', color: '#9fe3ff' }));
+    box.append(el('div', '✦ 身につけているスキル（この冒険だけ）', { fontSize: '15px', fontWeight: 'bold', color: '#9fe3ff' }));
     if (!ids.length) {
       box.append(el('div', 'まだ無い（敵を倒すと、技能を選べる）', { fontSize: '12px', color: '#cbbbd0' }));
       return box;

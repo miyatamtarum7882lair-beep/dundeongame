@@ -152,10 +152,8 @@ export const gimmickMethods = {
         return true;
       }
       case 'sealRelic': {
-        this.handleEvents(this.conditions.addStatus('relicSealed', s.turns), e, skillId);
-        const hb = this.body(this.exp.hero);
-        this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(this.exp.hero).y - 96, text: 'レリックが、黙らされた', color: '#c9a6ff', size: 20, life: 1.6 });
-        return true;
+        // 2026-11-24：レリック封印の一時状態は、作り直しでまとめた（付かない）。今の女の子は使っていない
+        return false;
       }
       case 'status':
         this.handleEvents(this.conditions.addStatus(s.id, s.turns), e, skillId);

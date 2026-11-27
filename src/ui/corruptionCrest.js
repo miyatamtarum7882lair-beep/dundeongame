@@ -66,8 +66,10 @@ export class CorruptionCrest {
     g.restore();
   }
 
-  draw(g, fontFamily) {
-    const { x, y } = this.cfg;
+  /** at.y：描く高さ（左上のスキル・アイテム・レリックの枠が多いときは、その下へずらす） */
+  draw(g, fontFamily, at = null) {
+    const x = this.cfg.x;
+    const y = at?.y ?? this.cfg.y;
     const st = this.state;
     const size = 11;
     const gap = 26;

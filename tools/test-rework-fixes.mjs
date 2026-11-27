@@ -1,0 +1,115 @@
+// 2026-11-27：作り直しのあとの直し（古いセーブ・選択画面の候補・次のレベルの見せ方）
+import assert from 'node:assert/strict';
+import { B } from '../src/data/balance.js';
+import { createDefaultSave } from '../src/data/saveSchema.js';
+import { fitReworkedRun } from '../src/core/storage.js';
+import { Exploration } from '../src/dungeon/exploration.js';
+import { skillLevelDiff, RUN_SKILLS_BY_ID } from '../src/data/runSkills.js';
+
+// ---- 古いセーブ：消したアイテム・スキル、常に効く技能・持ち物の装飾品、武器技 ----
+{
+  const save = createDefaultSave();
+  save.persistent.consumables = { manaVial: 2, charmAmulet: 3, soothingIncense: 1 };
+  save.persistent.rareEquip = 'rareBlade';
+  const run = save.currentRun;
+  run.entryHero = { level: 1, exp: 0 };
+  run.hero.weapon = 'spear';
+  run.runSkills = { magic: 1, focus: 2, attackCap: 2, levelRestore: 1 };
+  run.skillSlots = ['magic', 'focus'];
+  run.relics = [{ id: 'luckyBell' }];
+  run.relicBag = [{ id: 'warmRing', known: true }];
+  fitReworkedRun(save);
+  assert.deepEqual(Object.keys(save.persistent.consumables), ['manaVial'], '消したアイテムは消える');
+  assert.ok(!run.runSkills.magic && !run.runSkills.focus && !run.runSkills.levelRestore, '消したスキルは消える');
+  assert.deepEqual(run.skillSlots, []);
+  assert.equal(run.relics.filter((r) => r.id === 'attackCap').length, 2, '常に効く技能は、レリックの一覧にも');
+  assert.ok(run.relics.some((r) => r.id === 'warmRing') && run.relicBag.length === 0, '持ち物の装飾品は、レリックに');
+  assert.equal(run.runSkills.thrust, 1, '冒険の途中なら、武器技を持たせる');
+  assert.equal(run.runSkills.sweep, 1);
+  assert.equal(save.persistent.rareEquip, 'rareBlade', '冒険の途中なら、レアスキルはそのまま');
+  fitReworkedRun(save);
+  assert.equal(run.relics.filter((r) => r.id === 'attackCap').length, 2, '何度呼んでも同じ');
+  // 冒険の外：レアスキルは持っていない
+  const base = createDefaultSave();
+  base.persistent.rareEquip = 'rareBlade';
+  fitReworkedRun(base);
+  assert.equal(base.persistent.rareEquip, null);
+  assert.ok(!base.currentRun.runSkills?.lunge, '冒険の外では、武器技を足さない');
+}
+
+// ---- シーフ：消したアイテムを持っていても、止まらない ----
+{
+  const save = createDefaultSave();
+  save.currentRun.stageId = 'meadow';
+  const exp = new Exploration(B, save);
+  exp.startFloor(1);
+  save.persistent.consumables = { charmAmulet: 2 };
+  const e = exp.spawnEnemy('thiefChan', exp.hero.tx + 1, exp.hero.ty, 10);
+  assert.equal(exp.combat.eco.canSnatch(e), false, '盗める物が無い');
+  save.persistent.consumables = { charmAmulet: 2, manaVial: 1 };
+  if (exp.combat.eco.canSnatch(e)) assert.ok(exp.combat.eco.snatchAndUse(e));
+}
+
+// ---- 次のレベルで変わるもの ----
+{
+  const d = skillLevelDiff(B, 'whirl', 2, 3);
+  assert.ok(d.some((x) => x.label === '押し返す' && x.unlock && x.after === '1マス'), '旋風斬り Lv3：押し返すが付く');
+  assert.ok(d.some((x) => x.label === '威力'));
+  const h = skillLevelDiff(B, 'heal', 1, 2);
+  assert.ok(h.some((x) => x.label === '回復') && h.some((x) => x.label === 'クールダウン'));
+}
+
+// ---- 候補：汎用スキルを必ず 1 つ ----
+{
+  for (let k = 0; k < 30; k++) {
+    const save = createDefaultSave();
+    const exp = new Exploration(B, save);
+    exp.startFloor(1);
+    exp.combat.grantWeaponTechs();
+    const picks = exp.combat.offerRunSkill();
+    assert.ok(picks.some((id) => !RUN_SKILLS_BY_ID[id].weapon), '汎用スキルが 1 つは入る');
+    assert.ok(picks.some((id) => RUN_SKILLS_BY_ID[id].weapon), '武器技のレベル上げも入る');
+  }
+}
+// ---- 武器技は、使うほどレベルが上がる ----
+{
+  const save = createDefaultSave();
+  const exp = new Exploration(B, save);
+  exp.startFloor(1);
+  const c = exp.combat;
+  c.grantWeaponTechs();
+  const need = B.runSkills.levels.useNeed;
+  assert.equal(c.techUsesLeft('lunge'), need[0]);
+  for (let i = 0; i < need[0] - 1; i++) c.techUsed('lunge');
+  assert.equal(save.currentRun.runSkills.lunge, 1);
+  assert.equal(c.techUsesLeft('lunge'), 1, 'あと 1 回');
+  c.techUsed('lunge');
+  assert.equal(save.currentRun.runSkills.lunge, 2, `${need[0]} 回で Lv2`);
+  for (let i = need[0]; i < need[need.length - 1]; i++) c.techUsed('lunge');
+  assert.equal(save.currentRun.runSkills.lunge, B.runSkills.levels.weaponMax, '使い続けると Lv5');
+  assert.equal(c.techUsesLeft('lunge'), null, 'もう上がらない');
+  assert.equal(c.techUsesLeft('heal'), null, '汎用スキルは、使っても上がらない');
+  // 技能で上げていても、上限は超えない
+  save.currentRun.runSkills.whirl = 5;
+  for (let i = 0; i < 50; i++) c.techUsed('whirl');
+  assert.equal(save.currentRun.runSkills.whirl, 5);
+}
+// ---- 溺れる悦び：高いレベルでも、吸われて大金にならない（1 回・1 階の上限） ----
+{
+  const save = createDefaultSave();
+  const exp = new Exploration(B, save);
+  exp.startFloor(1);
+  const { shiftCorruption } = await import('../src/data/corruption.js');
+  shiftCorruption(save.persistent, 5);
+  const c = exp.combat;
+  const { hasBlessing } = await import('../src/data/fallBlessings.js');
+  assert.ok(hasBlessing(save.persistent, 'drownJoy'), '溺れる悦びが効いている');
+  {
+    save.currentRun.hero.level = 5000;
+    save.currentRun.hero.exp = 1e12;
+    const g0 = save.currentRun.gold ?? 0;
+    for (let i = 0; i < 200; i++) c.drainHeroExp(1e9);
+    assert.ok((save.currentRun.gold ?? 0) - g0 <= B.fall.joyMaxPerFloor, '1 階の上限まで');
+  }
+}
+console.log('rework fixes: ok');

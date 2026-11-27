@@ -15,6 +15,7 @@ import { openStatusView } from './ui/statusView.js';
 import { openGuideCatView } from './ui/guideCatView.js';
 import { WEAPON_ITEMS, ARMORS, makeWeaponItem, makeArmor } from './data/equipment.js';
 import { openRelicOfferView } from './ui/relicOfferView.js';
+import { rareEquipped } from './battle/rareSkill.js';
 import { heldRelics, relicDef, addRelic } from './battle/relicSystem.js';
 import { openDebugLoadoutView } from './ui/debugLoadoutView.js';
 import { openToutView } from './ui/toutView.js';
@@ -1069,12 +1070,15 @@ let detourOpen = false;
 exploration.on('detour', ({ options, floor, terrains }) => {
   if (detourOpen) return;
   detourOpen = true;
+  offerGate.detour = true;
   clock.pause('detour');
   audio.playSE('heartPop');
   openDetourView({
     B, options, floor, terrains, stageId: save.currentRun.stageId,
     onChoose: (id, terrain) => {
       detourOpen = false;
+      offerGate.detour = false;
+      later(0.6, () => showNextOffer());
       clock.resume('detour');
       exploration.resolveDetour(id, terrain);
       const d = DETOURS_BY_ID[id];
@@ -1145,9 +1149,22 @@ exploration.on('itemUsed', (res) => {
 });
 // 敵を何体か倒した：その冒険だけの技能を選ぶ（選ぶまで時間は止まる）
 let runSkillView = null;
+let relicView = null;   // 宝箱（レリック・レアスキル）の画面
+// 2026-11-27：選択画面は、ひとつずつ順番に（技能 → レリック → レアスキル）。閉じたら次へ。寄り道の画面の間は待つ
+const offerGate = { detour: false };
+function offerOpen() {
+  return Boolean(runSkillView || relicView || offerGate.detour);
+}
+function showNextOffer() {
+  if (offerOpen()) return;
+  const run = save.currentRun;
+  if (run.runSkillOffer?.length) showRunSkillOffer();
+  else if (run.relicOffer?.length) showRelicOffer();
+  else if (run.rareOffer?.length) showRareOffer();
+}
 function showRunSkillOffer() {
   const offer = save.currentRun.runSkillOffer;
-  if (runSkillView || !offer?.length) return;
+  if (offerOpen() || !offer?.length) return;
   clock.pause('runSkill');
   audio.playSE('skillBuff');   // バフがかかったような音
   runSkillView = openRunSkillView({
@@ -1159,15 +1176,15 @@ function showRunSkillOffer() {
       if (id) audio.playSE('buffGain');
       clock.resume('runSkill');
       scheduleSave(save);
+      later(0.3, () => showNextOffer());
     }
   });
 }
-combat.on('runSkillOffer', () => later(0.9, () => showRunSkillOffer()));
+combat.on('runSkillOffer', () => later(0.9, () => showNextOffer()));
 // 宝箱を開けた：レリックを 1 つ選ぶ（選ぶまで時間は止まる）
-let relicView = null;
 function showRelicOffer() {
   const offer = save.currentRun.relicOffer;
-  if (relicView || runSkillView || !offer?.length) return;
+  if (offerOpen() || !offer?.length) return;
   clock.pause('relic');
   audio.playSE('skillBuff');
   relicView = openRelicOfferView({
@@ -1177,27 +1194,29 @@ function showRelicOffer() {
       combat.chooseRelic(id);
       clock.resume('relic');
       scheduleSave(save);
-      showRunSkillOffer();
+      later(0.3, () => showNextOffer());
     }
   });
 }
-combat.on('relicOffer', () => later(0.5, () => showRelicOffer()));
+combat.on('relicOffer', () => later(0.5, () => showNextOffer()));
 // 金の宝箱：レアスキルを 1 つ選ぶ
-combat.on('rareOffer', ({ current }) => later(0.6, () => {
+function showRareOffer() {
   const offer = save.currentRun.rareOffer;
-  if (relicView || !offer?.length) return;
+  if (offerOpen() || !offer?.length) return;
   clock.pause('relic');
   audio.playSE('skillBuff');
   relicView = openRelicOfferView({
-    B, options: offer, run: save.currentRun, kind: 'rare', current,
+    B, options: offer, run: save.currentRun, kind: 'rare', current: rareEquipped(save.persistent),
     onChoose: (id) => {
       relicView = null;
       combat.chooseRare(id);
       clock.resume('relic');
       scheduleSave(save);
+      later(0.3, () => showNextOffer());
     }
   });
-}));
+}
+combat.on('rareOffer', () => later(0.6, () => showNextOffer()));
 // イベントの選択肢（見習いサキュバスを見逃す・とどめをさす など。battle/combatEvents.js）
 let eventChoiceView = null;
 combat.on('eventChoice', (spec) => later(0.5, () => {
@@ -1215,7 +1234,7 @@ combat.on('eventChoice', (spec) => later(0.5, () => {
     }
   });
 }));
-exploration.on('floorStart', () => later(1.2, () => showRunSkillOffer()));   // 選んでいる途中で閉じた：階の始めに、もう一度
+exploration.on('floorStart', () => later(1.2, () => showNextOffer()));   // 選んでいる途中で閉じた：階の始めに、もう一度
 exploration.on('nothing', () => {
   floatLog.push({ text: 'ここには何もない', color: 'white', mark: '◇', key: 'nothing' });
 });
@@ -1536,7 +1555,7 @@ function enterStage(stageId = 'dungeon') {
   scheduleSave(save);
   // 入った瞬間に、ランダムなスキルを 1 つ（選べるなら、すぐに選ぶ画面。選ぶまで時間は止まる）
   combat.grantEntrySkill();
-  showRunSkillOffer();
+  showNextOffer();
   scheduleSave(save);
 }
 
@@ -3447,6 +3466,7 @@ function drawPairBonds(g) {
 
 // 左上のスキル（最大 5 枠）と、その下のアイテム。押すとすぐ使う。カーソルを合わせると説明
 const hudSlots = [];
+let hudSlotsBottom = 0;   // 左上の枠（スキル・アイテム・レリック）のいちばん下。堕ち度・濃さのゲージは、これより下に描く
 const SLOT = { size: 28, gap: 6, x: 16, y: 74 };
 function drawSlot(g, x, y, o) {
   const size = SLOT.size;
@@ -3536,6 +3556,7 @@ function hudSlotHover() {
 function drawSkillSlots(g) {
   const hov = hudSlotHover();
   hudSlots.length = 0;
+  hudSlotsBottom = 0;
   if (atBase()) return;
   const { size, gap } = SLOT;
   const ids = combat.skillSlotIds();
@@ -3559,13 +3580,25 @@ function drawSkillSlots(g) {
   });
   // レリック（カーソルを合わせると、効き目と呪いの代償。クリックでステータス画面）。同じ物はまとめて ×n、8 つで折り返す
   const ry = items.length ? iy + size + 6 : iy;
-  heldRelics(save.currentRun, B).forEach((h, i) => {
+  const held = heldRelics(save.currentRun, B);
+  const RELIC_ROWS = 2;
+  const cap = 8 * RELIC_ROWS;
+  const shown = held.length > cap ? held.slice(0, cap - 1) : held;
+  if (held.length > cap) {
+    const i = cap - 1;
+    const x = SLOT.x + (i % 8) * (size + gap);
+    const y = ry + Math.floor(i / 8) * (size + 6);
+    hudSlots.push({ kind: 'relicMore', id: 'more', x, y, w: size, h: size, rest: held.slice(cap - 1) });
+    drawSlot(g, x, y, { icon: `+${held.length - (cap - 1)}`, color: '#d9a6ff', ready: true, glow: false, wait: 0, corner: '', hover: hov?.kind === 'relicMore' });
+  }
+  shown.forEach((h, i) => {
     const def = h.def;
     const x = SLOT.x + (i % 8) * (size + gap);
     const y = ry + Math.floor(i / 8) * (size + 6);
     hudSlots.push({ kind: 'relic', id: h.id, x, y, w: size, h: size });
     drawSlot(g, x, y, { icon: def.icon ?? '◇', color: def.cursed ? '#ff4fa3' : '#d9a6ff', ready: true, glow: Boolean(def.cursed), wait: 0, corner: def.cursed ? '☠' : h.n > 1 ? `×${h.n}` : '', hover: hov?.kind === 'relic' && hov.id === h.id });
   });
+  for (const r of hudSlots) hudSlotsBottom = Math.max(hudSlotsBottom, r.y + r.h);
 }
 
 // カーソルを合わせたスキル・アイテムの説明（いちばん前に描く）
@@ -3585,6 +3618,13 @@ function drawHudSlotTooltip(g) {
     color = s.color ?? '#ffe066';
     sub = wait ? `あと ${wait} ターンで使える（クールダウン ${cd} ターン）` : `クリックか ${r.key} キーで使う（クールダウン ${cd} ターン）`;
     desc = s.desc(B.runSkills.values, { ...B.runSkills.active, [r.id]: combat.skillA(r.id) });
+    const left = combat.techUsesLeft?.(r.id);
+    if (left != null) desc += `。あと ${left} 回使うと Lv${slv + 1}`;   // 武器技は、使うほどレベルが上がる
+  } else if (r.kind === 'relicMore') {
+    title = `✦ ほかのレリック（${r.rest.length} 種類）`;
+    color = '#d9a6ff';
+    sub = 'すべては、ステータス画面で見られる';
+    desc = r.rest.map((h) => `${h.def.icon} ${h.def.name}${h.n > 1 ? ` ×${h.n}` : ''}${h.def.cursed ? '（呪い）' : ''}`).join('・');
   } else if (r.kind === 'relic') {
     const def = relicDef(r.id, B);
     const n = (save.currentRun.relics ?? []).filter((x) => x.id === r.id).length;
@@ -3653,8 +3693,8 @@ function hudButtonAt(x, y) {
     pushExploreAction({ action: 'item', itemId: s.id, source: 'pointer' });
     return true;
   }
-  if (s?.kind === 'relic') {
-    openStatus();   // 装飾品：ステータス画面で、効き目と呪いを見る・付け替える
+  if (s?.kind === 'relic' || s?.kind === 'relicMore') {
+    openStatus();   // レリック：ステータス画面で、効き目と呪いを見る
     return true;
   }
   return false;
@@ -3826,9 +3866,12 @@ function render() {
   const hudK = hudScaleOf(save);
   withHudScale(gHires, hudK, 16, 104, () => drawPartyPanel(gHires, exploration, B));
   densityGauge.update(clock.realDtSec, combat.expDensity());
-  withHudScale(gHires, hudK, 16, 236, () => densityGauge.draw(gHires, { x: 16, y: 236, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily }));
-  if (!titleActive) withHudScale(gHires, hudK, 16, 236, () => drawDensityDanger(gHires, { width: B.render.logicalWidth, height: B.render.logicalHeight, density: combat.expDensity(), time: clock.time, B, gaugeX: 16, gaugeY: 236 + 160, font: B.ui.fontFamily, bound: Boolean(combat.bound) }));
-  crest.draw(gHires, B.ui.fontFamily);
+  // 2026-11-27：左上の枠（レリックなど）が多いときは、堕ち度と濃さのゲージを、その下へずらす（重ならないように）
+  const crestY = Math.max(B.corruptionUi.y, hudSlotsBottom + 14);
+  const gaugeY = 236 + (crestY - B.corruptionUi.y);
+  withHudScale(gHires, hudK, 16, gaugeY, () => densityGauge.draw(gHires, { x: 16, y: gaugeY, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily }));
+  if (!titleActive) withHudScale(gHires, hudK, 16, gaugeY, () => drawDensityDanger(gHires, { width: B.render.logicalWidth, height: B.render.logicalHeight, density: combat.expDensity(), time: clock.time, B, gaugeX: 16, gaugeY: gaugeY + 160, font: B.ui.fontFamily, bound: Boolean(combat.bound) }));
+  crest.draw(gHires, B.ui.fontFamily, { y: crestY });
   skillHud.drawBanner(gHires);
   drawTurnBanner(gHires);
   flashbackFx.drawOverlay(gHires);

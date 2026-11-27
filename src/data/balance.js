@@ -886,6 +886,8 @@ export const B = deepFreeze(withStage1Rework({
     breathMpRate: 0.05,     // 甘い呼吸：誘いに乗ると、最大MPのこれだけ戻る
     meltHpMul: 0.85,        // とろけ肌：絶頂で減る HP
     joyGoldPerExp: 0.08,    // 溺れる悦び：吸われた経験値 1 あたりの所持金
+    joyMaxPerHit: 3,        // 2026-11-27：1 回の吸われで戻る所持金の上限（高いレベルでは、1 回で数万 G になっていた）
+    joyMaxPerFloor: 40,     // 1 階で戻る所持金の上限
     nectarExpMul: 0.8       // 虜の甘露：経験値払いの必要量
   },
   // 行動予告（敵の頭上に、次の行動を出す）
@@ -1511,6 +1513,8 @@ export const B = deepFreeze(withStage1Rework({
       max: 3,            // 汎用スキル
       cdCut: 0.15,
       weaponMax: 5,      // 武器技
+      // 2026-11-27：武器技は、使うほどレベルが上がる。使った回数（その冒険の合計）が useNeed に届くたびに +1（技能の「Lv+1」とは別に）
+      useNeed: [6, 14, 26, 42],
       weaponCdCut: 0.08,
       // 整数の値（ターン・マス）は切り捨てるので、+0.5 は Lv3・Lv5 で 1 ずつ、+0.25 は Lv5 で 1 増える
       grow: {

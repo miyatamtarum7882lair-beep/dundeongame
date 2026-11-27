@@ -12,6 +12,8 @@
 //   npm run sim -- --theme darkness   … 毎階、その特別な階にする（data/floorThemes.js の ID）
 //   npm run sim -- --stage meadow     … そのステージで遊ぶ（data/stages.js の ID）
 //   npm run sim -- --only thiefChan   … その子だけを出す（女の子ごとのしくみの確かめ。技・たまっていくもの も集計する）
+//   npm run sim -- --skills           … 主人公もスキルを使い、技能・宝箱（レリック・レアスキル）を選ぶ（2026-11-27。数値を決めるため）
+//   npm run sim -- --rares            … レアスキルをすべて開いた状態で始める（金の宝箱から出る）
 //
 // ボットの動き：階段までの道を地図から計算して1歩ずつ進み、隣に敵がいれば攻撃する。おかわりの誘いは断る。
 // 演出の待ち（later）は、ゲームと同じくゲーム内の時間で待つ。
@@ -20,6 +22,9 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave, newRunHero } from '../src/data/saveSchema.js';
 import { resetRun } from '../src/core/storage.js';
 import { Exploration } from '../src/dungeon/exploration.js';
+import { RUN_SKILLS_BY_ID, weaponTechIds } from '../src/data/runSkills.js';
+import { RELICS } from '../src/data/relics.js';
+import { chebyshev } from '../src/dungeon/gridMath.js';
 
 // ---- 引数 ----
 const args = process.argv.slice(2);
@@ -41,6 +46,9 @@ const THEME = opt('theme', null);
 const STAGE = opt('stage', null);
 const ONLY = opt('only', null);
 const DEBUG = Boolean(opt('debug', false));
+const SKILLS = Boolean(opt('skills', false));
+const RARES = Boolean(opt('rares', false));
+const SKILL_TALLY = { uses: {}, picks: {}, relics: {}, rares: {} };
 // 群れ：敵の数を CROWD 倍に（援軍の上限も）。監査：敵の行動予測（頭上の予告）と、実際の行動を突き合わせる
 const CROWD = Number(opt('crowd', 1));
 const AUDIT = Boolean(opt('audit', false));
@@ -85,6 +93,8 @@ function runOnce(save, index) {
   if (THEME) save.persistent.debugSettings = { ...(save.persistent.debugSettings ?? {}), floorTheme: String(THEME) };
   if (ONLY) save.persistent.debugSettings = { ...(save.persistent.debugSettings ?? {}), enemySpawnWeights: Object.fromEntries(B.dungeon.enemySpecies.map((id) => [id, id === ONLY ? 1 : 0])) };
   save.currentRun.seed = (Math.random() * 0xffffffff) >>> 0;
+  if (RARES) save.persistent.rareSkills = Object.fromEntries(['rareBlade', 'rareEndure', 'rareReason', 'rareSeal', 'rareVow', 'rareGuide'].map((id) => [id, true]));
+  const rp0 = save.persistent.rp ?? 0;
   save.currentRun.floor = 1;
   if (LEVEL > 1) save.currentRun.hero = newRunHero(save.persistent, B.battle.levelUp, LEVEL);   // ゲームと同じ作り方（最大MPもレベルの分）
   save.currentRun.hero.hp = save.currentRun.hero.maxHp;
@@ -99,7 +109,8 @@ function runOnce(save, index) {
   combat.on('later', ({ sec, fn }) => timers.push({ t: sec, fn }));   // 画面は無いが、演出が見えている扱いにする（焦らし・見せつけなどが起きる）
   const stat = {
     run: index + 1, outcome: 'timeout', floor: 1, sec: 0, turns: 0, binds: 0, traps: 0, escapes: 0, climaxes: 0, combos: 0, comboKinds: {},
-    edges: 0, maxDensity: 0, expLost: 0, peakLevel: save.currentRun.hero.level, endLevel: 0, defeatBy: null, choices: 0, encores: 0
+    edges: 0, maxDensity: 0, expLost: 0, peakLevel: save.currentRun.hero.level, endLevel: 0, defeatBy: null, choices: 0, encores: 0,
+    chests: 0, goldChests: 0, relicsEnd: 0, relicRp: 0, rareRp: 0, skillUses: 0, techLv: 0
   };
   let ended = false;
   let choiceT = -1;
@@ -126,11 +137,44 @@ function runOnce(save, index) {
     if (kind === 'heroDefeated' || kind === 'expExhausted') stat.defeatBy = p.name;
   });
   exp.on('floorStart', () => { stat.floor = save.currentRun.floor; });
+  // 宝箱・レリック（--skills でなくても数える）
+  combat.on('relicOffer', () => { stat.chests += 1; });
+  combat.on('rareOffer', () => { stat.goldChests += 1; });
+  exp.on('relicCashOut', ({ count, rp, rare }) => { if (rare) stat.rareRp += rp; else { stat.relicRp += rp; stat.relicsEnd = count; } });
+  if (SKILLS) {
+    const run = () => save.currentRun;
+    const techLv = () => Math.max(0, ...weaponTechIds(run().hero?.weapon ?? 'sword').map((id) => run().runSkills?.[id] ?? 0));
+    // 技能：武器技のレベル上げより、汎用スキルを先に（枠が空いていれば）。あとは並びの先頭
+    combat.on('runSkillOffer', ({ options }) => timers.push({ t: 0.05, fn: () => {
+      const id = options.find((x) => !RUN_SKILLS_BY_ID[x]?.weapon && !(run().runSkills?.[x] > 0)) ?? options[0];
+      if (combat.chooseRunSkill(id)) SKILL_TALLY.picks[id] = (SKILL_TALLY.picks[id] ?? 0) + 1;
+      stat.techLv = Math.max(stat.techLv, techLv());
+    } }));
+    // 宝箱：呪いでないものの先頭（呪いしか無ければ、呪いも）
+    combat.on('relicOffer', ({ options }) => timers.push({ t: 0.05, fn: () => {
+      const id = options.find((x) => !RELICS[x]?.cursed) ?? options[0];
+      if (combat.chooseRelic(id)) SKILL_TALLY.relics[id] = (SKILL_TALLY.relics[id] ?? 0) + 1;
+    } }));
+    combat.on('rareOffer', ({ options }) => timers.push({ t: 0.05, fn: () => {
+      if (combat.chooseRare(options[0])) SKILL_TALLY.rares[options[0]] = (SKILL_TALLY.rares[options[0]] ?? 0) + 1;
+    } }));
+    combat.on('log', (kind, p) => {
+      if (kind === 'runSkillGet') stat.techLv = Math.max(stat.techLv, techLv());   // 使ってレベルが上がったときも
+      if (kind !== 'skillUse') return;
+      stat.skillUses += 1;
+      SKILL_TALLY.uses[p.name] = (SKILL_TALLY.uses[p.name] ?? 0) + 1;
+    });
+  }
   // 寄り道：ランダムに 1 つ（--no-detour で、選ばずに降りる）
   if (!process.argv.includes('--no-detour')) exp.on('detour', ({ options }) => exp.resolveDetour(options[Math.floor(Math.random() * options.length)]));
   exp.on('dungeonClear', () => { stat.outcome = 'clear'; ended = true; });
   exp.on('runReset', () => { stat.outcome = 'defeat'; ended = true; });
   exp.startFloor(1);
+  if (SKILLS) {
+    save.currentRun.entryHero = { level: save.currentRun.hero.level, exp: save.currentRun.hero.exp, hpLevel: save.currentRun.hero.hpLevel, maxHp: save.currentRun.hero.maxHp, maxMp: save.currentRun.hero.maxMp };
+    combat.grantEntrySkill();   // 武器技と、汎用スキルを 1 つ
+    stat.techLv = Math.max(stat.techLv, 1);
+  }
 
   const input = { heldCodes: new Set(), pointer: {}, isDown: () => false, drain: () => [], drainRaw: () => [] };
   const limit = MINUTES * 60;
@@ -183,6 +227,8 @@ function runOnce(save, index) {
     console.log(`  busy=${exp.busySec.toFixed(2)} lock=${(exp.turnLockSec ?? 0).toFixed(2)} buffer=${JSON.stringify(exp.buffer)} travel=${Boolean(exp.travel)} 行動不能=${combat.stunTurns} 演出中=${combat.director.busy()} 舞台=${JSON.stringify(combat.stage.current ?? combat.stage.active ?? null)} 隣=${near.join(",")}`);
   }
   stat.endLevel = save.currentRun.hero.level ?? 1;
+  stat.rpGain = (save.persistent.rp ?? 0) - rp0;   // この冒険でもらった雪辱ポイント（クリア・敗北・お金・レリック）
+  if (!stat.relicsEnd) stat.relicsEnd = (save.currentRun.relics ?? []).length;   // 時間切れ：まだポイントになっていない
   for (const [k, n] of Object.entries(save.currentRun.girlMeters ?? {})) (GIRL_TALLY.meters[k] ??= []).push(n);
   if (stat.outcome === 'timeout' && combat.defeated) stat.outcome = 'defeat';
   return stat;
@@ -197,6 +243,7 @@ function botAct(exp) {
   if (exp.onStairs) { exp.buffer = { kind: 'interact', age: 0 }; return; }
   const move = (dx, dy) => { exp.buffer = { kind: 'move', dx, dy, shift: false, age: B.explore.diagonalGraceSec }; };
   const stuck = bot.triedTurn === exp.turnCount;
+  if (SKILLS && botSkill(exp)) return;
   const near = exp.units.find((u) => u.kind === 'enemy' && u.hp > 0 && Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty)) === 1);
   if (near && !stuck) {
     bot.triedTurn = exp.turnCount;
@@ -212,6 +259,14 @@ function botAct(exp) {
     wakes.sort((a, b) => (Math.abs(a.x - h.tx) + Math.abs(a.y - h.ty)) - (Math.abs(b.x - h.tx) + Math.abs(b.y - h.ty)));
     if (wakes[0]) goal = wakes[0];
   }
+  // --skills：見えている宝箱があれば、寄っていく（遊ぶ人と同じく、宝箱は拾いに行く）
+  if (SKILLS) {
+    const h = exp.hero;
+    const chests = (exp.pickups ?? []).filter((p) => p.kind === 'chest' && exp.map.isVisible(p.x, p.y));
+    chests.sort((a, b) => (Math.abs(a.x - h.tx) + Math.abs(a.y - h.ty)) - (Math.abs(b.x - h.tx) + Math.abs(b.y - h.ty)));
+    const reach = chests.find((p) => nextStepToward(exp, p));   // 届かない宝箱は、あきらめる
+    if (reach) goal = reach;
+  }
   const step = nextStepToward(exp, goal) ?? (stuck ? null : nextStepToward(exp, goal, true));
   if (step && (step.dx || step.dy)) {   // 繁華街：出口の場所に着いても、夜までは足踏み
     if (exp.unitAt(hero.tx + step.dx, hero.ty + step.dy)?.kind === 'enemy') bot.triedTurn = exp.turnCount;
@@ -219,6 +274,29 @@ function botAct(exp) {
   } else {
     exp.buffer = { kind: 'wait', age: 0 };
   }
+}
+
+// --skills：使えるスキルがあれば使う（攻める技は近くに敵がいるとき。回復・濃さ・守りは、そのときに要るものだけ。動きのスキルは使わない）
+const ATTACK_SKILLS = new Set(['thunder', 'flash', 'seal']);
+const GUARD_SKILLS = new Set(['barrier', 'mikiri', 'steadfast']);
+function botSkill(exp) {
+  const c = exp.combat;
+  const hero = exp.hero;
+  const hs = c.hs;
+  const near = (r) => exp.units.some((u) => u.kind === 'enemy' && u.hp > 0 && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= r && exp.map.isVisible(u.tx, u.ty));
+  for (const id of c.skillSlotIds()) {
+    if (c.skillBlocked(id)) continue;
+    const s = RUN_SKILLS_BY_ID[id];
+    const want = s.weapon || ATTACK_SKILLS.has(id) ? near(3)
+      : GUARD_SKILLS.has(id) ? near(2)
+        : id === 'heal' ? hs.mp < hs.maxMp * 0.5
+          : id === 'coolSplash' ? (exp.save.currentRun.expDensity ?? 0) > 300
+            : false;
+    if (!want) continue;
+    exp.buffer = { kind: 'skill', id, age: 0 };
+    return true;
+  }
+  return false;
 }
 
 // 幅優先探索で、目的地への最初の1歩
@@ -351,8 +429,21 @@ console.table([
   row('経験値の濃さ（最大）', stats.map((s) => s.maxDensity), (v) => v.toFixed(0)),
   row('吸われた経験値', stats.map((s) => s.expLost), (v) => v.toFixed(0)),
   row('最高レベル', stats.map((s) => s.peakLevel), (v) => v.toFixed(0)),
-  row('選択肢の数', stats.map((s) => s.choices))
+  row('選択肢の数', stats.map((s) => s.choices)),
+  row('宝箱を開けた数', stats.map((s) => s.chests)),
+  row('金の宝箱（レアスキル）', stats.map((s) => s.goldChests)),
+  row('持ち帰ったレリック', stats.map((s) => s.relicsEnd)),
+  row('レリックの雪辱ポイント', stats.map((s) => s.relicRp + s.rareRp), (v) => v.toFixed(0)),
+  row('もらった雪辱ポイント（合計）', stats.map((s) => s.rpGain), (v) => v.toFixed(0)),
+  ...(SKILLS ? [row('スキルを使った回数', stats.map((s) => s.skillUses)), row('武器技のレベル（最高）', stats.map((s) => s.techLv))] : [])
 ]);
+if (SKILLS) {
+  const top = (o, n = 12) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k} ${v}`).join('・') || 'なし';
+  console.log('使ったスキル：', top(SKILL_TALLY.uses));
+  console.log('選んだ技能：', top(SKILL_TALLY.picks));
+  console.log('選んだレリック：', top(SKILL_TALLY.relics));
+  console.log('選んだレアスキル：', top(SKILL_TALLY.rares));
+}
 if (AUDIT) {
   console.log(`\n監査（敵の数 ×${CROWD}）：予告どおり ${audit.match} / ${audit.decided}（${(100 * audit.match / Math.max(1, audit.decided)).toFixed(1)}%）・届かず近づいた ${audit.fallbackMove}・予告なしの連携攻撃 ${audit.uniteUnplanned}・連携待ちが動いた ${audit.comboPartnerActed}・同じ敵の番に二度動いた ${audit.doubleAct}・エラー ${audit.errors}`);
   console.log('予告と違った行動：', JSON.stringify(audit.mismatch));

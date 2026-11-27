@@ -27,13 +27,15 @@ export const runSkillMethods = {
     const pool = runSkillCandidates(run, this.B, this.p);
     if (!pool.length) return null;
     const picks = [];
-    // スキル（押して使う）を必ず 1 つ入れる（枠が空いていれば）
-    const act = pool.filter((x) => x.active);
-    if (act.length) {
-      const a = act[Math.floor(Math.random() * act.length)];
+    // 2026-11-27：汎用スキル（新しく覚える・レベル上げ）を必ず 1 つ、武器技のレベル上げを 1 つまで先に入れる。残りは、くじで
+    const take = (list) => {
+      if (!list.length) return;
+      const a = list[Math.floor(Math.random() * list.length)];
       pool.splice(pool.indexOf(a), 1);
       picks.push(a.id);
-    }
+    };
+    take(pool.filter((x) => x.active && !x.weapon));
+    take(pool.filter((x) => x.active && x.weapon));
     while (picks.length < this.B.runSkills.offer && pool.length) picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0].id);
     picks.sort(() => Math.random() - 0.5);
     run.runSkillOffer = picks;

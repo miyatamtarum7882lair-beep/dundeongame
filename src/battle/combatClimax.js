@@ -110,9 +110,14 @@ export const climaxMethods = {
       rs.expLost += res.lost;
       // 堕ち度の恩恵「溺れる悦び」：吸われた分の一部が、所持金になって戻る
       if (hasBlessing(this.p, 'drownJoy')) {
-        this.joyCarry = (this.joyCarry ?? 0) + res.units * B.fall.joyGoldPerExp;   // 釣り合いの単位で
-        const g = Math.floor(this.joyCarry);
-        if (g > 0) { this.joyCarry -= g; this.save.currentRun.gold = (this.save.currentRun.gold ?? 0) + g; }
+        //   1 回 joyMaxPerHit・1 階 joyMaxPerFloor まで（2026-11-27。吸われて得をしすぎないように）
+        const run = this.save.currentRun;
+        const key = this.floorKey?.() ?? run.floor;
+        if (run.joyFloor?.key !== key) run.joyFloor = { key, g: 0 };
+        this.joyCarry = (this.joyCarry ?? 0) + Math.min(B.fall.joyMaxPerHit ?? Infinity, res.units * B.fall.joyGoldPerExp);   // 釣り合いの単位で
+        const g = Math.min(Math.floor(this.joyCarry), Math.max(0, (B.fall.joyMaxPerFloor ?? Infinity) - run.joyFloor.g));
+        this.joyCarry -= Math.floor(this.joyCarry);
+        if (g > 0) { run.joyFloor.g += g; run.gold = (run.gold ?? 0) + g; }
       }
       // 吸っている部位（音を変える）：技・拘束の部位。その子のシーンなら、その技の部位
       const attr = this.drainAttr ?? this.solo?.attr ?? this.bound?.binders?.[0]?.attr ?? null;

@@ -5,7 +5,7 @@
 //   withChange(save, fn)：save を写して fn で変えたもの（比べる用。元の save は変えない）
 import { ATTRS } from '../data/enemies.js';
 import { ARMORS, PARTS, armorText, armorMpRate, WEAPON_ITEMS } from '../data/equipment.js';
-import { RELICS, relicsOf } from '../data/relics.js';
+import { heldRelics } from '../battle/relicSystem.js';
 import { attackBreakdown, weaponLabel, heroWeapon, fistTouchRate, fistTouchRange } from '../battle/heroBonus.js';
 
 function el(tag, text = '', style = {}) {
@@ -52,7 +52,7 @@ export function snapshot(save, B, env = {}) {
   // 最大MP：防具で足している分を、いま着ている防具に合わせて数え直す（比べる表でも正しく）
   const bareMp = Math.max(1, hs.maxMp - (hs.armorMp ?? 0));
   const maxMp = bareMp + Math.round(bareMp * armorMpRate(armor));
-  const accessories = relicsOf(save.currentRun).map((r) => ({ id: r.id, ...RELICS[r.id] }));   // 効き目のあるレリック
+  const accessories = heldRelics(save.currentRun, B).map((h) => ({ id: h.id, name: h.n > 1 ? `${h.def.name}×${h.n}` : h.def.name, cursed: h.def.cursed }));   // レリック（同じ物はまとめて）
   return {
     weaponType: heroWeapon(save),
     weapon: weaponLabel(save, B),

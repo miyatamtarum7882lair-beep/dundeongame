@@ -167,8 +167,43 @@ export const skillMethods = {
     this.fx({ type: 'callout', x: hb.x, y: hy - 56, text: `${s.icon} ${s.name}`, color: s.color ?? '#ffe066', size: 22, life: 1.1, wobble: 0.05 });
     this[`skill_${id}`]?.(s, hero, hb, hy);
     this.emit('log', 'skillUse', { name: s.name, cd: run.skillCd[id] });
+    if (s.weapon) this.techUsed(id);
     this.emit('persist');
     return null;
+  },
+
+  /**
+   * 武器技を使った（2026-11-27）：使った回数が levels.useNeed に届くたびに、レベルが 1 上がる（weaponMax まで）
+   *   回数は currentRun.techUses[id]（その冒険の合計。技能で上げたレベルとは別に数える）
+   */
+  techUsed(id) {
+    const run = this.save.currentRun;
+    const L = this.B.runSkills.levels;
+    run.techUses ??= {};
+    const n = (run.techUses[id] = (run.techUses[id] ?? 0) + 1);
+    if (!L.useNeed?.includes(n) || (run.runSkills?.[id] ?? 0) >= L.weaponMax) return false;
+    run.runSkills[id] += 1;
+    const s = RUN_SKILLS_BY_ID[id];
+    const lv = run.runSkills[id];
+    const hero = this.exp.hero;
+    if (hero) {
+      const hb = this.body(hero);
+      this.fx({ type: 'ring', delay: 0.5, x: hb.x, y: hb.y - 10, r: 80, color: s.color ?? '#ffe066', width: 6, alpha: 0.9, life: 0.8 });
+      this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: this.head(hero).y - 84, text: `${s.icon} ${s.name} Lv${lv}！（使いこなしてきた）`, color: s.color ?? '#ffe066', size: 24, life: 1.8, wobble: 0.06 });
+    }
+    this.emit('se', { id: 'skillEvolve', gain: 0.7 });
+    this.emit('log', 'runSkillGet', { name: s.name, stack: `Lv${lv}` });
+    return true;
+  },
+
+  /** 武器技：次のレベルまで、あと何回使うか（もう上がらなければ null） */
+  techUsesLeft(id) {
+    const run = this.save.currentRun;
+    const L = this.B.runSkills.levels;
+    if (!RUN_SKILLS_BY_ID[id]?.weapon || (run.runSkills?.[id] ?? 0) >= L.weaponMax) return null;
+    const n = run.techUses?.[id] ?? 0;
+    const next = (L.useNeed ?? []).find((x) => x > n);
+    return next == null ? null : next - n;
   },
 
   // 敵にダメージ（スキル）。倒したら killEnemy

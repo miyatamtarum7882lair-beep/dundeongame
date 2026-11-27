@@ -67,7 +67,8 @@ function enter(stageId, theme = null) {
 
 // 草原に入る：視界・敵の強さ・特別な階の地形
 {
-  const m = enter('meadow');
+  let m = enter('meadow');
+  for (let k = 0; k < 20 && !m.exp.units.some((u) => u.kind === 'enemy' && !u.chief && !u.dojoRole); k++) m = enter('meadow');   // 1 階に、ふつうの敵がいないこともある
   assert.equal(m.exp.map.stageId, 'meadow');
   assert.equal(m.exp.dcfg.fovRadius, B.stages.meadow.terrains[m.exp.map.terrain]?.dungeon?.fovRadius ?? B.stages.meadow.dungeon.fovRadius, '視界（森は狭い）');
   const plain = (u) => u.kind === 'enemy' && !u.chief && !u.dojoRole;   // 特別な階の、メイド長・先輩などは除く

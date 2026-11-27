@@ -1,6 +1,6 @@
 // File: src/ui/runSkillView.js
 // その冒険だけの技能を選ぶ画面。カードを 1 つ選ぶか、「選ばない」。数字キー 1〜3 でも選べる（0 で選ばない）
-import { RUN_SKILLS_BY_ID, runSkillDesc, skillHasLevels } from '../data/runSkills.js';
+import { RUN_SKILLS_BY_ID, runSkillDesc, skillHasLevels, skillLevelDiff } from '../data/runSkills.js';
 
 function el(tag, text = '', style = {}) {
   const node = document.createElement(tag);
@@ -54,7 +54,9 @@ export function openRunSkillView({ B, options, kills, have, onChoose, title = nu
       el('div', `${i + 1}`, { fontSize: '12px', color: '#ffe066', fontWeight: 'bold' }),
       el('div', `${s.icon} ${s.name}${up ? `  Lv${n} → Lv${n + 1}` : ''}`, { fontSize: '22px', fontWeight: 'bold', color: up ? '#ffd6ec' : '#fff' }),
       el('div', runSkillDesc(s, B, n + 1), { fontSize: '14px', color: '#ffeedd', lineHeight: '1.5' }),
-      el('div', leveled ? (up ? `スキルレベル UP（最大 Lv${s.max}）` : `Lv1（もう一度選ぶと、最大 Lv${s.max} まで上がる）`) : s.max > 1 ? `${n} / ${s.max} 回` : (s.once ? 'すぐに効く' : ''), { fontSize: '12px', color: up ? '#ffb3d9' : '#cbbbd0', marginTop: 'auto' })
+      // 2026-11-27：レベル上げのとき、変わるものを並べる（新しく付くものは ★）
+      ...(up ? [el('div', skillLevelDiff(B, id, n, n + 1).map((d) => `${d.unlock ? '★' : '・'}${d.label} ${d.before} → ${d.after}`).join('\n'), { fontSize: '12px', color: '#ffd6ec', lineHeight: '1.5', whiteSpace: 'pre-line' })] : []),
+      el('div', leveled ? (up ? `スキルレベル UP（最大 Lv${s.max}${s.weapon ? '。使うほどでも上がる。Lv3・Lv5 で、ひるませる・押し返すなどが付く' : ''}）` : `Lv1（もう一度選ぶと、最大 Lv${s.max} まで上がる）`) : s.max > 1 ? `${n} / ${s.max} 回` : (s.once ? 'すぐに効く' : ''), { fontSize: '12px', color: up ? '#ffb3d9' : '#cbbbd0', marginTop: 'auto' })
     );
     card.addEventListener('mouseenter', () => { card.style.transform = 'translateY(-4px)'; });
     card.addEventListener('mouseleave', () => { card.style.transform = ''; });
