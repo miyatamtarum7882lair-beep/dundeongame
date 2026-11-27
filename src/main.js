@@ -1,7 +1,5 @@
 // File: src/main.js
 import { B } from './data/balance.js';
-import { HERO_BADGES } from './data/stage1Rework.js';
-import { SE_TABLE } from './data/seTable.js';
 import { flashbackSeFor } from './data/flashbackData.js';
 import { ENEMIES, ENEMIES_BY_ID, ATTRS } from './data/enemies.js';
 import { getCharmPointsForAttr, getCharmPoints, setCharmPoints, resetCharmPoint } from './data/charmPoint.js';
@@ -14,16 +12,17 @@ import { snapshot, withChange, compareBox, gearResist, statusTable } from './ui/
 import { openStatusView } from './ui/statusView.js';
 import { openGuideCatView } from './ui/guideCatView.js';
 import { WEAPON_ITEMS, ARMORS, makeWeaponItem, makeArmor } from './data/equipment.js';
-import { openRelicOfferView } from './ui/relicOfferView.js';
-import { rareEquipped } from './battle/rareSkill.js';
-import { heldRelics, relicDef, addRelic } from './battle/relicSystem.js';
+import { createHudSlots } from './ui/hudSlots.js';
+import { createOfferQueue } from './ui/offerQueue.js';
+import { createWorldOverlays } from './ui/worldOverlays.js';
+import { createDebugKeys } from './ui/debugKeys.js';
+import { relicDef, addRelic } from './battle/relicSystem.js';
 import { openDebugLoadoutView } from './ui/debugLoadoutView.js';
 import { openToutView } from './ui/toutView.js';
 import { openDetourView } from './ui/detourView.js';
 import { SoloSceneView } from './ui/soloSceneView.js';
 import { DETOURS_BY_ID } from './data/detours.js';
 import { pickupInfo } from './battle/pickups.js';
-import { FLOOR_TRAPS } from './data/floorTraps.js';
 import { RELICS } from './data/relics.js';
 import { createLayers, fitLayers, beginFrame, clientToLogical } from './core/renderScale.js';
 import { GameClock } from './core/timer.js';
@@ -78,8 +77,6 @@ import { getSpriteSheet, setLookProvider } from './ui/spriteSheet.js';
 import { drawPartyPanel } from './ui/partyPanel.js';
 import { DensityGauge } from './ui/densityGauge.js';
 import { STAGES, stageOf, STAGES_BY_ID, stageUnlocked } from './data/stages.js';
-import { openRunSkillView } from './ui/runSkillView.js';
-import { RUN_SKILLS_BY_ID } from './data/runSkills.js';
 import { drawDebuffPanel, markDebuffDeepen, markDebuffFire, debuffPanelWidth, collectDebuffs } from './ui/debuffPanel.js';
 import { buildStatusEntries, drawStatusPanel, drawStatusTooltip } from './ui/statusPanel.js';
 import { SkillHud } from './ui/skillHud.js';
@@ -110,7 +107,7 @@ import { hasBlessing } from './data/fallBlessings.js';
 import { ITEMS, ITEM_IDS, BASE_UPGRADES } from './data/shopCatalog.js';
 import { heroStartLevel } from './battle/heroBonus.js';
 import {
-  recordDefeat, getMarkScore, markTier, MARK_TIER_NAMES, recordEncounter
+  getMarkScore, markTier, MARK_TIER_NAMES
 } from './battle/learning.js';
 
 // ---- 初期化 ----
@@ -1069,15 +1066,14 @@ let detourOpen = false;
 exploration.on('detour', ({ options, floor, terrains }) => {
   if (detourOpen) return;
   detourOpen = true;
-  offerGate.detour = true;
+  offers.block('detour');
   clock.pause('detour');
   audio.playSE('heartPop');
   openDetourView({
     B, options, floor, terrains, stageId: save.currentRun.stageId,
     onChoose: (id, terrain) => {
       detourOpen = false;
-      offerGate.detour = false;
-      later(0.6, () => showNextOffer());
+      offers.unblock('detour');
       clock.resume('detour');
       exploration.resolveDetour(id, terrain);
       const d = DETOURS_BY_ID[id];
@@ -1146,77 +1142,9 @@ exploration.on('itemUsed', (res) => {
   if (res?.message) floatLog.push({ text: res.message, color: res.ok ? 'cyan' : 'white', mark: '◇', key: 'itemUsed' });
   scheduleSave(save);
 });
-// 敵を何体か倒した：その冒険だけの技能を選ぶ（選ぶまで時間は止まる）
-let runSkillView = null;
-let relicView = null;   // 宝箱（レリック・レアスキル）の画面
-// 2026-11-27：選択画面は、ひとつずつ順番に（技能 → レリック → レアスキル）。閉じたら次へ。寄り道の画面の間は待つ
-const offerGate = { detour: false };
-function offerOpen() {
-  return Boolean(runSkillView || relicView || offerGate.detour);
-}
-function showNextOffer() {
-  if (offerOpen()) return;
-  const run = save.currentRun;
-  if (run.runSkillOffer?.length) showRunSkillOffer();
-  else if (run.relicOffer?.length) showRelicOffer();
-  else if (run.rareOffer?.length) showRareOffer();
-}
-function showRunSkillOffer() {
-  const offer = save.currentRun.runSkillOffer;
-  if (offerOpen() || !offer?.length) return;
-  clock.pause('runSkill');
-  audio.playSE('skillBuff');   // バフがかかったような音
-  runSkillView = openRunSkillView({
-    B, options: offer, kills: save.currentRun.kills ?? 0, have: save.currentRun.runSkills ?? {}, title: save.currentRun.runSkillOfferTitle ?? null,
-    onChoose: (id) => {
-      runSkillView = null;
-      save.currentRun.runSkillOfferTitle = null;
-      combat.chooseRunSkill(id);
-      if (id) audio.playSE('buffGain');
-      clock.resume('runSkill');
-      scheduleSave(save);
-      later(0.3, () => showNextOffer());
-    }
-  });
-}
-combat.on('runSkillOffer', () => later(0.9, () => showNextOffer()));
-// 宝箱を開けた：レリックを 1 つ選ぶ（選ぶまで時間は止まる）
-function showRelicOffer() {
-  const offer = save.currentRun.relicOffer;
-  if (offerOpen() || !offer?.length) return;
-  clock.pause('relic');
-  audio.playSE('skillBuff');
-  relicView = openRelicOfferView({
-    B, options: offer, run: save.currentRun, title: save.currentRun.relicOfferTitle ?? null,
-    onChoose: (id) => {
-      relicView = null;
-      combat.chooseRelic(id);
-      clock.resume('relic');
-      scheduleSave(save);
-      later(0.3, () => showNextOffer());
-    }
-  });
-}
-combat.on('relicOffer', () => later(0.5, () => showNextOffer()));
-// 金の宝箱：レアスキルを 1 つ選ぶ
-function showRareOffer() {
-  const offer = save.currentRun.rareOffer;
-  if (offerOpen() || !offer?.length) return;
-  clock.pause('relic');
-  audio.playSE('skillBuff');
-  relicView = openRelicOfferView({
-    B, options: offer, run: save.currentRun, kind: 'rare', current: rareEquipped(save.persistent),
-    onChoose: (id) => {
-      relicView = null;
-      combat.chooseRare(id);
-      clock.resume('relic');
-      scheduleSave(save);
-      later(0.3, () => showNextOffer());
-    }
-  });
-}
-combat.on('rareOffer', () => later(0.6, () => showNextOffer()));
-exploration.on('floorStart', () => later(1.2, () => showNextOffer()));   // 選んでいる途中で閉じた：階の始めに、もう一度
+// 選択画面の順番待ち（技能 → レリック → レアスキル。ui/offerQueue.js）
+const offers = createOfferQueue({ B, save, combat, clock, audio, later, scheduleSave });
+exploration.on('floorStart', () => later(1.2, () => offers.showNext()));   // 選んでいる途中で閉じた：階の始めに、もう一度
 exploration.on('nothing', () => {
   floatLog.push({ text: 'ここには何もない', color: 'white', mark: '◇', key: 'nothing' });
 });
@@ -1537,7 +1465,7 @@ function enterStage(stageId = 'dungeon') {
   scheduleSave(save);
   // 入った瞬間に、ランダムなスキルを 1 つ（選べるなら、すぐに選ぶ画面。選ぶまで時間は止まる）
   combat.grantEntrySkill();
-  showNextOffer();
+  offers.showNext();
   scheduleSave(save);
 }
 
@@ -2077,7 +2005,7 @@ function handleInput() {
       continue;
     }
     if (code === 'F3') debugHud.toggle();
-    else if (debugHud.visible && code.startsWith('Digit')) runDebugKey(code);
+    else if (debugHud.visible && code.startsWith('Digit')) debugKeys.runDebugKey(code);
   }
 }
 
@@ -2085,46 +2013,6 @@ function debugAction(actionId, options = {}) {
   const result = runDebugAction(actionId, save, B, options);
   if (result.ok) scheduleSave(save);
   return result;
-}
-
-// ---- デバッグキー（F3 で表示中だけ有効）----
-const SAMPLE_LOGS = [
-  ['enemyLevelUp', { name: '小悪魔ちゃん', level: 7, gain: 3 }],
-  ['skillLearn', { name: '小悪魔ちゃん', source: '僧侶', skill: '桃色の吐息' }],
-  ['loseHabitUp', { name: '小悪魔ちゃん', stage: 3 }],
-  ['resistDown', { attr: '口', from: -6, to: -11 }],
-  ['erosionUp', { gain: 20, value: 55 }],
-  ['drainPulse', { victim: '主人公', amount: 6, dir: '右', name: '小悪魔ちゃん', attr: '口' }],
-  ['uniteJoin', { name: '小悪魔ちゃん' }],
-  ['allyRun', { ally: '僧侶' }],
-  ['allyCaptured', { ally: '僧侶' }]
-];
-const SE_IDS = Object.keys(SE_TABLE);
-let seIndex = 0;
-
-// 演出確認：いちばん近い敵が、通常技 → 拘束 → 特殊技 → 上位技を順に使う
-let debugSkillIndex = 0;
-function debugCastNextSkill() {
-  const hero = exploration.hero;
-  const enemies = exploration.units.filter((u) => u.kind === 'enemy');
-  if (!enemies.length || combat.bound || combat.choice || combat.director.busy() || combat.stage.busy()) return;
-  const dist = (u) => Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty));
-  const e = enemies.sort((a, b) => dist(a) - dist(b))[0];
-  const def = ENEMIES_BY_ID[e.speciesId];
-  const list = [def.normalSkill, ...def.bindSkills, ...def.skills, def.advancedSkill].filter(Boolean);
-  const skillId = list[debugSkillIndex % list.length];
-  debugSkillIndex += 1;
-  e.choiceCooldown = 0;
-  floatLog.push({ text: `演出確認: ${e.name}「${combat.skillLabel(skillId, e)}」`, color: 'cyan', mark: '◇' });
-  if (SKILL_DEFS_DEBUG[skillId]?.category === 'bind') {
-    if (dist(e) > 1) {
-      floatLog.push({ text: '拘束技は隣接している敵だけ確認できます', color: 'orange', mark: '!' });
-      return;
-    }
-    combat.startBound(e, skillId);
-  } else {
-    combat.useSkill(e, skillId, {});
-  }
 }
 
 function announceLearning(events) {
@@ -2138,62 +2026,8 @@ function announceLearning(events) {
   }
 }
 
-function runDebugKey(code) {
-  switch (code) {
-    case 'Digit1':   // ログの種類を一通り流す（1秒3行の制限を確認）
-      for (const [kind, params] of SAMPLE_LOGS) floatLog.pushKind(kind, params);
-      break;
-    case 'Digit2':   // SEを順番に鳴らす
-      audio.playSE(SE_IDS[seIndex]);
-      floatLog.push({ text: `SE: ${SE_IDS[seIndex]}（${audio.state}）`, color: 'cyan', mark: '◇' });
-      seIndex = (seIndex + 1) % SE_IDS.length;
-      break;
-    case 'Digit3':   // BOUND の入退場
-      if (timeMode.mode === 'BOUND') timeMode.leave();
-      else timeMode.enterBound();
-      break;
-    case 'Digit4':   // DECISION（8秒。時間切れで最悪の選択肢を自動実行する想定）
-      timeMode.enterDecision({
-        onTimeout: () => floatLog.push({
-          text: '時間切れ：最も不利な選択肢を自動実行', color: 'red', mark: '■', importance: 'major'
-        })
-      });
-      break;
-    case 'Digit5':   // 大イベントのロック
-      if (eventState.state === 'NONE') eventState.request('CHARM_EVENT', 'debug', clock.time);
-      else eventState.release('debug', clock.time);
-      break;
-    case 'Digit6':   // 絶頂（大イベント中なら、終了後に移る）
-      if (eventState.state === 'HERO_CLIMAX') eventState.release('climax', clock.time);
-      else eventState.request('HERO_CLIMAX', 'climax', clock.time);
-      break;
-    case 'Digit7':   // 同じ行を連続で流す（×N にまとまる）
-      for (let i = 0; i < 5; i++) floatLog.pushKind('uniteJoin', { name: '小悪魔ちゃん' });
-      break;
-    case 'Digit8':   // セーブ（リロードして残るか確認）
-      floatLog.push({ text: saveNow(save) ? 'セーブしました' : 'セーブに失敗しました', color: 'white', mark: '◇' });
-      break;
-    case 'Digit0':   // 近くの敵に、技を順番に使わせる（演出の確認用）
-      debugCastNextSkill();
-      break;
-    case 'Digit9': { // 敗北を1回記録（技の記憶とカモ度）
-      recordEncounter(save.persistent, 'kissDevil', save.persistent.runCount);
-      const events = recordDefeat(save.persistent, {
-        causeRaceId: 'kissDevil',
-        skillId: 'kissHug',
-        defeatType: 'beatenDown',
-        presentRaceIds: ['kissDevil', 'thiefChan'],
-        run: save.persistent.runCount,
-        floor: save.currentRun.floor
-      }, B);
-      announceLearning(events);
-      scheduleSave(save);
-      break;
-    }
-    default:
-      break;
-  }
-}
+// デバッグキー（ui/debugKeys.js）
+const debugKeys = createDebugKeys({ B, save, combat, exploration, floatLog, audio, timeMode, eventState, clock, announceLearning });
 
 // ---- 描画 ----
 let bgmLayerTimer = 0;
@@ -2863,800 +2697,11 @@ function drawGazeRing(g, unit) {
 // ずるっこ悪魔ちゃんの罠：足元に、脈打つハートの魔法陣（見えているマスだけ）
 // 特別な階のマス：カジノのルーレット（金の輪と、回る星）・必殺技の印（金のハート）
 // 繁華街：夕暮れから夜へ、画面が紫に沈んでいく（夜はネオンの桃色が縁ににじむ）
-function drawNightTint(g) {
-  drawDreamTint(g);
-  const n = exploration.night;
-  if (!n) return;
-  const k = n.fallen ? 1 : Math.min(1, n.turns / Math.max(1, n.at));
-  const w = B.render.logicalWidth;
-  const h = B.render.logicalHeight;
-  g.save();
-  g.globalAlpha = 0.08 + 0.17 * k;
-  g.fillStyle = '#1a0630';
-  g.fillRect(0, 0, w, h);
-  if (n.fallen) {
-    const grad = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
-    grad.addColorStop(0, 'rgba(255, 95, 210, 0)');
-    grad.addColorStop(1, 'rgba(255, 95, 210, 0.22)');
-    g.globalAlpha = 0.8 + 0.2 * Math.sin(clock.time * 1.5);
-    g.fillStyle = grad;
-    g.fillRect(0, 0, w, h);
-  }
-  g.restore();
-}
+// マップの上に描くもの（ui/worldOverlays.js）
+const world = createWorldOverlays({ B, save, combat, exploration, battleFx, clock, isTitle: () => titleActive });
 
-// 夢魔の寝室：夢が深い（経験値が濃い）ほど、画面がとろけて、縁から桃色がにじむ
-function drawDreamTint(g) {
-  if (!exploration.dream) return;
-  const k = exploration.dreamDepth();
-  const w = B.render.logicalWidth;
-  const h = B.render.logicalHeight;
-  const t = clock.time;
-  g.save();
-  g.globalAlpha = 0.1 + 0.25 * k;
-  g.fillStyle = '#2a0838';
-  g.fillRect(0, 0, w, h);
-  const grad = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * (0.45 - 0.2 * k), w / 2, h / 2, Math.max(w, h) * 0.7);
-  grad.addColorStop(0, 'rgba(255, 140, 230, 0)');
-  grad.addColorStop(1, `rgba(255, 140, 230, ${(0.15 + 0.35 * k).toFixed(3)})`);
-  g.globalAlpha = 0.85 + 0.15 * Math.sin(t * (1 + k * 2));
-  g.fillStyle = grad;
-  g.fillRect(0, 0, w, h);
-  // とろけるしずく（深いほど多い）
-  const n = Math.round(4 + 14 * k);
-  for (let i = 0; i < n; i++) {
-    const p = (t * (0.08 + 0.02 * (i % 4)) + i * 0.37) % 1;
-    const x = ((i * 157) % w);
-    g.globalAlpha = (0.15 + 0.25 * k) * (1 - p);
-    g.fillStyle = i % 2 ? '#ff9de0' : '#c99bff';
-    g.beginPath();
-    g.ellipse(x, p * h * 0.35, 3 + k * 3, 8 + p * 20, 0, 0, Math.PI * 2);
-    g.fill();
-  }
-  g.restore();
-}
-
-// 客引きの頭上の札
-function drawToutMarks(g) {
-  const T = B.tile.size;
-  g.save();
-  for (const u of exploration.units) {
-    if (!u.tout || u.tout.done || !exploration.map.isVisible(u.tx, u.ty)) continue;
-    const p = battleFx.toScreen(u.tx * T + T / 2, u.ty * T - 70);
-    const bob = Math.sin(clock.time * 3 + u.id) * 3;
-    g.font = `bold 13px ${B.ui.fontFamily}`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    const text = '♥ 寄っていかない？';
-    const tw = g.measureText(text).width + 16;
-    g.fillStyle = 'rgba(40, 6, 40, 0.88)';
-    g.strokeStyle = '#ff5fd2';
-    g.lineWidth = 1.5;
-    g.shadowColor = '#ff5fd2';
-    g.shadowBlur = 8;
-    g.beginPath();
-    g.roundRect(p.x - tw / 2, p.y - 11 + bob, tw, 22, 11);
-    g.fill();
-    g.stroke();
-    g.shadowBlur = 0;
-    g.fillStyle = '#ffd6f2';
-    g.fillText(text, p.x, p.y + bob);
-  }
-  g.restore();
-}
-
-// 見えている床のトラップ（罠見の水晶で見えたもの）：床に光る円と 1 文字（良い効果は水色の縁、悪い効果はピンクの縁）
-function drawFloorTraps(g) {
-  const list = (exploration.floorTraps ?? []).filter((t) => t.revealed);
-  if (!list.length) return;
-  const T = B.tile.size;
-  const t = clock.time;
-  g.save();
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  for (const k of list) {
-    if (!exploration.map.isVisible(k.x, k.y)) continue;
-    const def = FLOOR_TRAPS[k.id];
-    if (!def) continue;
-    const p = battleFx.toScreen(k.x * T + T / 2, k.y * T + T / 2);
-    const edge = def.good ? '#9fe3ff' : '#ff4fa3';
-    g.globalAlpha = 0.28 + 0.1 * Math.sin(t * 3 + k.x);
-    g.fillStyle = def.color;
-    g.beginPath();
-    g.ellipse(p.x, p.y + 8, T * 0.38, T * 0.2, 0, 0, Math.PI * 2);
-    g.fill();
-    g.globalAlpha = 0.9;
-    g.strokeStyle = edge;
-    g.lineWidth = 2;
-    g.setLineDash([4, 3]);
-    g.stroke();
-    g.setLineDash([]);
-    g.font = `bold 15px ${B.ui.fontFamily}`;
-    g.fillStyle = edge;
-    g.shadowColor = edge;
-    g.shadowBlur = 8;
-    g.fillText(def.icon, p.x, p.y + 6);
-    g.shadowBlur = 0;
-  }
-  g.restore();
-}
-
-// 床に落ちている物：お金（金色の粒）と装備（ふわふわ浮かぶ札）
-const RELIC_COLOR = '#d9a6ff';
-function drawPickups(g) {
-  const list = exploration.pickups ?? [];
-  if (!list.length) return;
-  const T = B.tile.size;
-  const t = clock.time;
-  g.save();
-  for (const pk of list) {
-    if (!exploration.map.isVisible(pk.x, pk.y)) continue;
-    const p = battleFx.toScreen(pk.x * T + T / 2, pk.y * T + T - 14);
-    const bob = Math.sin(t * 3 + pk.x * 1.7) * 3;
-    if (pk.kind === 'gold') {
-      g.save();
-      g.shadowColor = '#ffd36b';
-      g.shadowBlur = 10;
-      for (let i = 0; i < 3; i++) {
-        g.fillStyle = i === 1 ? '#fff0a8' : '#ffc94a';
-        g.beginPath();
-        g.ellipse(p.x - 8 + i * 8, p.y - 4 - (i === 1 ? 5 : 0) + bob * 0.3, 6, 4, 0, 0, Math.PI * 2);
-        g.fill();
-      }
-      g.restore();
-      continue;
-    }
-    const rare = pk.kind === 'weapon';
-    const chest = pk.kind === 'chest';
-    const arm = pk.kind === 'weaponItem';
-    const color = chest ? (pk.item?.tier === 'gold' ? '#7ff0ff' : RELIC_COLOR) : rare || arm ? '#ffd36b' : '#9fe3ff';
-    const glyph = chest ? '宝' : rare ? '砥' : arm ? '武' : '防';
-    const y = p.y - 22 + bob;
-    g.save();
-    g.globalAlpha = 0.35;
-    g.fillStyle = color;
-    g.beginPath();
-    g.ellipse(p.x, p.y, 16, 6, 0, 0, Math.PI * 2);
-    g.fill();
-    g.globalAlpha = 1;
-    g.shadowColor = color;
-    g.shadowBlur = 12 + 6 * Math.sin(t * 4);
-    g.fillStyle = 'rgba(30, 14, 36, 0.92)';
-    g.strokeStyle = color;
-    g.lineWidth = 2;
-    g.beginPath();
-    g.roundRect(p.x - 13, y - 13, 26, 26, 7);
-    g.fill();
-    g.stroke();
-    g.shadowBlur = 0;
-    g.font = `bold 15px ${B.ui.fontFamily}`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillStyle = color;
-    g.fillText(glyph, p.x, y + 1);
-    if (rare && pk.item.plus) {
-      g.font = `bold 10px ${B.ui.fontFamily}`;
-      g.fillStyle = '#ffffff';
-      g.fillText(`+${pk.item.plus}`, p.x + 13, y - 12);
-    }
-    g.restore();
-  }
-  g.restore();
-}
-
-function drawSpecialTiles(g) {
-  const tiles = exploration.specialTiles ?? [];
-  if (!tiles.length) return;
-  const T = B.tile.size;
-  const t = clock.time;
-  g.save();
-  for (const tile of tiles) {
-    if (!exploration.map.explored[tile.y * exploration.map.w + tile.x]) continue;
-    const p = battleFx.toScreen(tile.x * T + T / 2, tile.y * T + T - 10);
-    if (tile.kind === 'fakeExit') continue;   // 偽の出口は、本物と同じ見た目（dungeonView が描く）
-    if (tile.kind === 'wake') {
-      // 目覚めのしるし：鈴のような光
-      const vis = exploration.map.isVisible(tile.x, tile.y);
-      const bob = Math.sin(t * 3 + tile.x) * 4;
-      g.save();
-      g.globalAlpha = vis ? 1 : 0.4;
-      g.shadowColor = '#fff6c8';
-      g.shadowBlur = 16 + 6 * Math.sin(t * 4);
-      const glow = g.createRadialGradient(p.x, p.y - 26 + bob, 2, p.x, p.y - 26 + bob, 26);
-      glow.addColorStop(0, 'rgba(255, 246, 200, 0.85)');
-      glow.addColorStop(1, 'rgba(255, 246, 200, 0)');
-      g.fillStyle = glow;
-      g.beginPath();
-      g.arc(p.x, p.y - 26 + bob, 26, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = '#fff6c8';
-      g.font = `bold 34px ${B.ui.fontFamily}`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText('✧', p.x, p.y - 26 + bob);
-      g.restore();
-      continue;
-    }
-    if (tile.kind === 'soulScent') {
-      // 魂の残り香：その子の色の、ゆらめく甘い霧とハート（期限が近いほど薄く）
-      const vis = exploration.map.isVisible(tile.x, tile.y);
-      const left = Math.max(0, Math.min(1, ((tile.untilTurn ?? 0) - exploration.turnCount) / (B.elite.traits.soulScent.turns || 1)));
-      const bob = Math.sin(t * 2.5 + tile.x + tile.y) * 3;
-      g.save();
-      g.globalAlpha = (vis ? 0.75 : 0.3) * (0.35 + 0.65 * left);
-      const glow = g.createRadialGradient(p.x, p.y - 10, 2, p.x, p.y - 10, 26);
-      glow.addColorStop(0, tile.color ?? '#ff7ac0');
-      glow.addColorStop(1, 'rgba(255, 122, 192, 0)');
-      g.fillStyle = glow;
-      g.beginPath();
-      g.ellipse(p.x, p.y - 8, 26, 14, 0, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = tile.color ?? '#ff7ac0';
-      g.font = `bold 16px ${B.ui.fontFamily}`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText('♡', p.x, p.y - 22 + bob);
-      g.restore();
-      continue;
-    }
-    if (tile.kind === 'altar') {
-      // 祭壇：白い光の柱と、浮かぶ眼のしるし
-      const vis = exploration.map.isVisible(tile.x, tile.y);
-      const bob = Math.sin(t * 2 + tile.x) * 3;
-      g.save();
-      g.globalAlpha = vis ? 1 : 0.4;
-      g.fillStyle = 'rgba(60, 40, 70, 0.95)';
-      g.strokeStyle = '#fff6c8';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.roundRect(p.x - 16, p.y - 18, 32, 18, 4);
-      g.fill();
-      g.stroke();
-      const glow = g.createLinearGradient(p.x, p.y - 80, p.x, p.y - 18);
-      glow.addColorStop(0, 'rgba(255, 246, 200, 0)');
-      glow.addColorStop(1, `rgba(255, 246, 200, ${0.35 + 0.15 * Math.sin(t * 3)})`);
-      g.fillStyle = glow;
-      g.fillRect(p.x - 12, p.y - 80, 24, 62);
-      g.shadowColor = '#fff6c8';
-      g.shadowBlur = 14;
-      g.fillStyle = '#fff6c8';
-      g.font = `bold 22px ${B.ui.fontFamily}`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText('◉', p.x, p.y - 40 + bob);
-      g.restore();
-      continue;
-    }
-    if (tile.kind === 'neon') {
-      // ネオン看板：立て看板に、部位の名前とハート。ゆらめく
-      const vis = exploration.map.isVisible(tile.x, tile.y);
-      const label = { mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' }[tile.attr] ?? '♥';
-      const c = { mouth: '#ff5fd2', bust: '#ff8fe0', hip: '#b46bff', foot: '#7f9cff', hand: '#ffd36b' }[tile.attr] ?? '#ff5fd2';
-      const flick = 0.75 + 0.25 * Math.sin(t * 5 + tile.x * 2) * (Math.sin(t * 13 + tile.y) > 0.9 ? 0.2 : 1);
-      g.save();
-      g.globalAlpha = vis ? flick : 0.35;
-      g.fillStyle = 'rgba(20, 6, 26, 0.9)';
-      g.strokeStyle = c;
-      g.lineWidth = 3;
-      g.shadowColor = c;
-      g.shadowBlur = 14;
-      g.beginPath();
-      g.roundRect(p.x - 22, p.y - 46, 44, 34, 8);
-      g.fill();
-      g.stroke();
-      g.shadowBlur = 8;
-      g.fillStyle = c;
-      g.font = `bold 16px ${B.ui.fontFamily}`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText(`♥${label}`, p.x, p.y - 29);
-      g.fillRect(p.x - 2, p.y - 12, 4, 10);
-      g.restore();
-      continue;
-    }
-    const pulse = 0.55 + 0.45 * Math.sin(t * 4 + tile.x);
-    const color = tile.kind === 'roulette' ? '#ffd36b' : '#ffcf4f';
-    g.save();
-    g.translate(p.x, p.y);
-    g.scale(1, 0.42);
-    g.globalAlpha = exploration.map.isVisible(tile.x, tile.y) ? 0.5 + 0.35 * pulse : 0.3;
-    g.strokeStyle = color;
-    g.lineWidth = 3;
-    g.shadowColor = color;
-    g.shadowBlur = 12;
-    g.beginPath();
-    g.arc(0, 0, 24, 0, Math.PI * 2);
-    g.stroke();
-    if (tile.kind === 'roulette') {
-      g.rotate(t * 2);
-      for (let i = 0; i < 8; i++) {
-        g.fillStyle = i % 2 ? '#ff4fa3' : '#ffd36b';
-        g.beginPath();
-        g.moveTo(0, 0);
-        g.arc(0, 0, 18, (i / 8) * Math.PI * 2, ((i + 1) / 8) * Math.PI * 2);
-        g.closePath();
-        g.globalAlpha *= 0.9;
-        g.fill();
-      }
-    } else {
-      g.setLineDash([6, 4]);
-      g.lineDashOffset = -t * 20;
-      g.beginPath();
-      g.arc(0, 0, 30, 0, Math.PI * 2);
-      g.stroke();
-      g.setLineDash([]);
-      g.fillStyle = color;
-      g.font = 'bold 22px sans-serif';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText('♥', 0, 0);
-    }
-    g.restore();
-  }
-  g.restore();
-}
-
-// 予告のマス（2026-11-23。combat.warnTile）：床に光る印と、ひとこと
-function drawWarnTiles(g) {
-  if (titleActive || !exploration.map || exploration.base) return;
-  const list = combat.activeWarnTiles?.() ?? [];
-  if (!list.length) return;
-  const T = B.tile.size;
-  const pulse = 0.5 + 0.5 * Math.sin(clock.time * 7);
-  g.save();
-  g.font = `bold 13px ${B.ui.fontFamily}`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  for (const t of list) {
-    const s = battleFx.toScreen(t.x * T, t.y * T);
-    g.globalAlpha = 0.25 + 0.3 * pulse;
-    g.fillStyle = t.color;
-    g.beginPath();
-    g.roundRect?.(s.x + 3, s.y + 3, T - 6, T - 6, 8);
-    g.fill();
-    g.globalAlpha = 0.6 + 0.4 * pulse;
-    g.strokeStyle = t.color;
-    g.lineWidth = 3;
-    g.stroke();
-    if (t.label) {
-      g.globalAlpha = 1;
-      g.fillStyle = '#ffffff';
-      g.fillText(t.label, s.x + T / 2, s.y + T / 2);
-    }
-  }
-  g.restore();
-}
-
-// 主人公の頭の上の札（2026-11-23。data/stage1Rework.js の HERO_BADGES）：女の子の内部値（唇の印・カモ度・審判まで など）
-function drawHeroBadges(g) {
-  if (titleActive || !exploration.map || exploration.base) return;
-  const run = save.currentRun;
-  const meters = run.girlMeters ?? {};
-  const here = new Set(exploration.units.filter((u) => u.kind === 'enemy' && u.hp > 0).map((u) => u.speciesId));
-  const list = HERO_BADGES.filter((b) => here.has(b.species) && (b.show ? b.show(run) : (meters[b.key] ?? 0) > 0));
-  // 果てる宣言（メイドさん など）：あと何回か・抗った回数を、いちばん上に
-  const d = combat.declare;
-  if (d) list.unshift({ label: '宣言', color: d.color ?? '#9fe3ff', count: true, declare: d, max: () => d.max });
-  const sealLeft = combat.heroSealed?.() ?? 0;   // お尻の封印
-  if (sealLeft) list.unshift({ label: '封印', color: run.heroSeal.color ?? '#7755ff', seal: { left: sealLeft, items: run.heroSeal.items }, max: () => sealLeft });
-  if (!list.length) return;
-  const hero = exploration.hero;
-  const T = B.tile.size;
-  const top = battleFx.toScreen(combat.body(hero).x, hero.ty * T - T * 0.55);
-  g.save();
-  g.font = `bold 13px ${B.ui.fontFamily}`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  list.slice(0, 4).forEach((b, i) => {
-    const v = b.declare ? b.declare.left : b.seal ? b.seal.left : meters[b.key] ?? 0;
-    const max = b.max(B);
-    const full = b.seal ? true : b.declare ? v <= 1 : b.countdown ? v <= 1 : v >= max;
-    const text = b.seal ? `🔒 封印：${b.seal.items ? 'スキル・アイテム' : 'スキル'}（あと ${v}）` : b.declare ? `宣言：あと ${v} 回（抗い ${b.declare.resist}/${b.declare.need}）` : b.count ? `${b.label} ${Math.floor(v)}${b.countdown ? '' : `/${max}`}` : full && b.full ? b.full : `${b.label} ${Math.round(v)}`;
-    const w = Math.max(70, g.measureText(text).width + 18);
-    const x = top.x - w / 2;
-    const y = top.y - 22 * (i + 1);
-    const pulse = full ? 0.6 + 0.4 * Math.sin(clock.time * 6) : 1;
-    g.globalAlpha = 0.9;
-    g.fillStyle = 'rgba(24, 8, 30, 0.82)';
-    g.beginPath();
-    g.roundRect?.(x, y - 9, w, 18, 9);
-    g.fill();
-    g.strokeStyle = b.color;
-    g.lineWidth = full ? 2.5 : 1.5;
-    g.globalAlpha = pulse;
-    g.stroke();
-    // 満ちぐあい（数えるものは、残りの少なさ）
-    const k = b.countdown || b.declare ? 1 - v / max : Math.min(1, v / max);
-    g.globalAlpha = 0.35;
-    g.fillStyle = b.color;
-    g.fillRect(x + 3, y + 5, (w - 6) * k, 2);
-    g.globalAlpha = 1;
-    g.fillStyle = full ? b.color : '#ffe9f4';
-    g.fillText(text, top.x, y);
-  });
-  g.restore();
-}
-
-// 夕暮れの野ばら：日が傾くほど、橙から紫に染まり、主人公のまわりだけが明るい
-function drawDusk(g) {
-  const map = exploration.map;
-  if (titleActive || map?.duskR == null || map.theme?.id !== 'duskRoses') return;
-  const k = map.duskK ?? 0;
-  const hero = exploration.hero;
-  const T = B.tile.size;
-  const c = battleFx.toScreen(combat.body(hero).x, hero.ty * T + T / 2);
-  const W = B.render.logicalWidth;
-  const H = B.render.logicalHeight;
-  g.save();
-  // 空の色：橙 → 茜 → 紫
-  const tint = k < 0.5 ? `rgba(255, ${Math.round(150 - 80 * k * 2)}, 70, ${0.08 + 0.12 * k * 2})` : `rgba(${Math.round(255 - 140 * (k - 0.5) * 2)}, 70, ${Math.round(70 + 110 * (k - 0.5) * 2)}, ${0.2 + 0.1 * (k - 0.5) * 2})`;
-  g.fillStyle = tint;
-  g.fillRect(0, 0, W, H);
-  if (k > 0.2) {
-    const r = map.duskR * T;
-    const grad = g.createRadialGradient(c.x, c.y, r * 0.6, c.x, c.y, r * 1.6);
-    grad.addColorStop(0, 'rgba(20, 4, 30, 0)');
-    grad.addColorStop(1, `rgba(20, 4, 30, ${(0.85 * (k - 0.2)) / 0.8})`);
-    g.fillStyle = grad;
-    g.fillRect(0, 0, W, H);
-  }
-  g.restore();
-}
-
-// 暗闇の階：主人公のまわりだけ見える
-function drawDarkness(g) {
-  if (titleActive || exploration.map?.theme?.id !== 'darkness') return;
-  const hero = exploration.hero;
-  const T = B.tile.size;
-  const c = battleFx.toScreen(combat.body(hero).x, hero.ty * T + T / 2);
-  const r = B.floorThemes.themes.darkness.fovRadius * T;
-  const grad = g.createRadialGradient(c.x, c.y, r * 0.55, c.x, c.y, r * 1.5);
-  grad.addColorStop(0, 'rgba(8, 0, 14, 0)');
-  grad.addColorStop(1, 'rgba(8, 0, 14, 0.92)');
-  g.save();
-  g.fillStyle = grad;
-  g.fillRect(0, 0, B.render.logicalWidth, B.render.logicalHeight);
-  g.restore();
-}
-
-// 視界を奪う（夢の霧）：主人公のまわりだけが見え、外側は桃色の霧に沈む（ふわふわ揺れる）
-function drawDreamFog(g) {
-  const dazzled = false;   // 目がくらむ（白い霧）は外した。夢の霧だけ
-  if (titleActive || (!combat.conditions.has('dreamFog') && !dazzled)) return;
-  const hero = exploration.hero;
-  const T = B.tile.size;
-  const c = battleFx.toScreen(combat.body(hero).x, hero.ty * T + T / 2);
-  const t = clock.time;
-  const r = T * (B.skillTypes.fog.radius + 0.25 * Math.sin(t * 1.3));
-  const grad = g.createRadialGradient(c.x, c.y, r * 0.5, c.x, c.y, r * 1.6);
-  grad.addColorStop(0, dazzled ? 'rgba(255, 250, 235, 0)' : 'rgba(255, 170, 220, 0)');
-  grad.addColorStop(0.6, dazzled ? 'rgba(255, 245, 220, 0.6)' : 'rgba(255, 140, 205, 0.55)');
-  grad.addColorStop(1, dazzled ? 'rgba(255, 236, 200, 0.94)' : 'rgba(120, 40, 110, 0.93)');
-  g.save();
-  g.fillStyle = grad;
-  g.fillRect(0, 0, B.render.logicalWidth, B.render.logicalHeight);
-  // 漂うハートの泡
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2 + t * 0.15;
-    const rr = r * (1.25 + 0.25 * Math.sin(t * 0.7 + i));
-    g.globalAlpha = 0.35 + 0.25 * Math.sin(t * 2 + i);
-    g.fillStyle = i % 2 ? '#ffd6ec' : '#ff9fd0';
-    g.beginPath();
-    g.arc(c.x + Math.cos(a) * rr, c.y + Math.sin(a) * rr * 0.7, 3 + (i % 3), 0, Math.PI * 2);
-    g.fill();
-  }
-  g.restore();
-}
-
-function drawTraps(g) {
-  const traps = exploration.traps ?? [];
-  if (!traps.length) return;
-  const T = B.tile.size;
-  const t = clock.time;
-  g.save();
-  for (const trap of traps) {
-    if (!exploration.map.isVisible(trap.x, trap.y)) continue;
-    const p = battleFx.toScreen(trap.x * T + T / 2, trap.y * T + T - 10);
-    const pulse = 0.55 + 0.45 * Math.sin(t * 4 + trap.x);
-    g.save();
-    g.translate(p.x, p.y);
-    g.scale(1, 0.42);
-    g.globalAlpha = 0.35 + 0.35 * pulse;
-    g.strokeStyle = trap.color;
-    g.lineWidth = 3;
-    g.shadowColor = trap.color;
-    g.shadowBlur = 10;
-    g.beginPath();
-    g.arc(0, 0, 22, 0, Math.PI * 2);
-    g.stroke();
-    g.rotate(t * 1.5);
-    g.beginPath();
-    g.moveTo(0, 9);
-    g.bezierCurveTo(-14, 0, -10, -11, 0, -4);
-    g.bezierCurveTo(10, -11, 14, 0, 0, 9);
-    g.stroke();
-    g.restore();
-  }
-  g.restore();
-}
-
-// 敵どうしの絆：二人の間に、ハートのゲージと残り秒数。完遂した二人は、ハートの糸でつながって見える
-function drawPairBonds(g) {
-  const bonds = combat.bonds;
-  const t = clock.time;
-  g.save();
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  for (const pair of bonds.active) {
-    if (!exploration.map.isVisible(pair.a.tx, pair.a.ty) && !exploration.map.isVisible(pair.b.tx, pair.b.ty)) continue;
-    const mid = bonds.mid(pair);
-    const p = battleFx.toScreen(mid.x, mid.y - 112);
-    const k = bonds.progress(pair);
-    const ta = combat.theme(pair.a);
-    const tb = combat.theme(pair.b);
-    const beat = 1 + 0.08 * Math.pow(Math.max(0, Math.sin(t * (4 + 4 * k))), 4);
-    const r = 17 * beat;
-    // ハートの外枠と、下から満ちていく中身
-    const heart = () => {
-      g.beginPath();
-      g.moveTo(0, r * 0.9);
-      g.bezierCurveTo(-r * 0.2, r * 0.7, -r * 1.1, r * 0.1, -r * 1.05, -r * 0.35);
-      g.bezierCurveTo(-r * 1.0, -r * 1.0, -r * 0.2, -r * 1.05, 0, -r * 0.45);
-      g.bezierCurveTo(r * 0.2, -r * 1.05, r * 1.0, -r * 1.0, r * 1.05, -r * 0.35);
-      g.bezierCurveTo(r * 1.1, r * 0.1, r * 0.2, r * 0.7, 0, r * 0.9);
-      g.closePath();
-    };
-    g.save();
-    g.translate(p.x, p.y);
-    g.fillStyle = 'rgba(30, 6, 30, 0.75)';
-    heart();
-    g.fill();
-    g.save();
-    heart();
-    g.clip();
-    const grad = g.createLinearGradient(-r, 0, r, 0);
-    grad.addColorStop(0, ta.main);
-    grad.addColorStop(1, tb.main);
-    g.fillStyle = grad;
-    g.fillRect(-r * 1.2, r * 0.95 - r * 1.95 * k, r * 2.4, r * 1.95 * k);
-    g.restore();
-    g.lineWidth = 2;
-    g.strokeStyle = '#ffe3f2';
-    g.shadowColor = ta.main;
-    g.shadowBlur = 8 + 8 * k;
-    heart();
-    g.stroke();
-    g.shadowBlur = 0;
-    g.font = `bold 13px ${B.ui.fontFamily}`;
-    g.lineJoin = 'round';
-    g.lineWidth = 3;
-    g.strokeStyle = 'rgba(40, 0, 25, 0.9)';
-    const label = `${Math.ceil(bonds.remainingSec(pair))}s`;
-    g.fillStyle = '#ffffff';
-    g.strokeText(label, 0, r + 12);
-    g.fillText(label, 0, r + 12);
-    // 段階の印（♡ が満ちるごとに増える）
-    const marks = '♥'.repeat(pair.stage) + '♡'.repeat(B.pairBond.stages.length + 1 - pair.stage);
-    g.font = `bold 11px ${B.ui.fontFamily}`;
-    g.fillStyle = ta.glow;
-    g.strokeText(marks, 0, -r - 10);
-    g.fillText(marks, 0, -r - 10);
-    g.restore();
-  }
-  g.restore();
-}
-
-// 左上のスキル（最大 5 枠）と、その下のアイテム。押すとすぐ使う。カーソルを合わせると説明
-const hudSlots = [];
-let hudSlotsBottom = 0;   // 左上の枠（スキル・アイテム・レリック）のいちばん下。堕ち度・濃さのゲージは、これより下に描く
-const SLOT = { size: 28, gap: 6, x: 16, y: 74 };
-function drawSlot(g, x, y, o) {
-  const size = SLOT.size;
-  const ready = o.ready;
-  const pulse = ready && o.glow ? 0.5 + 0.5 * Math.sin(clock.time * 3) : 0;
-  g.save();
-  g.fillStyle = 'rgba(20, 14, 30, 0.9)';
-  g.strokeStyle = ready ? o.color : 'rgba(160, 160, 190, 0.6)';
-  g.lineWidth = o.hover ? 3 : 2;
-  g.shadowColor = o.color;
-  g.shadowBlur = ready && o.glow ? 6 + 6 * pulse : 0;
-  g.beginPath();
-  g.roundRect(x, y, size, size, 7);
-  g.fill();
-  g.stroke();
-  g.shadowBlur = 0;
-  g.font = `bold 17px ${B.ui.fontFamily}`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillStyle = ready ? o.color : 'rgba(200, 200, 220, 0.5)';
-  g.fillText(o.icon, x + size / 2, y + size / 2 + 1);
-  if (o.wait > 0) {
-    // クールタイム：残りの割合だけ、扇形に暗く
-    const f = o.wait / Math.max(1, o.cooldown);
-    g.save();
-    g.beginPath();
-    g.roundRect(x, y, size, size, 7);
-    g.clip();
-    g.fillStyle = 'rgba(0, 0, 0, 0.55)';
-    g.beginPath();
-    g.moveTo(x + size / 2, y + size / 2);
-    g.arc(x + size / 2, y + size / 2, size * 0.75, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f);
-    g.closePath();
-    g.fill();
-    g.restore();
-    g.font = `bold 14px ${B.ui.fontFamily}`;
-    g.lineWidth = 3;
-    g.strokeStyle = 'rgba(0, 0, 0, 0.9)';
-    g.strokeText(String(o.wait), x + size / 2, y + size / 2 + 1);
-    g.fillStyle = '#ffffff';
-    g.fillText(String(o.wait), x + size / 2, y + size / 2 + 1);
-  }
-  // 封印（お尻お姉さんの、おしりでふういん♡）：紫のハートの錠と、残りのターン
-  if (o.sealed) {
-    g.save();
-    g.beginPath();
-    g.roundRect(x, y, size, size, 7);
-    g.clip();
-    g.fillStyle = 'rgba(42, 15, 74, 0.72)';
-    g.fillRect(x, y, size, size);
-    g.strokeStyle = 'rgba(119, 85, 255, 0.9)';
-    g.lineWidth = 3;
-    g.beginPath();
-    g.moveTo(x + 4, y + 4); g.lineTo(x + size - 4, y + size - 4);
-    g.moveTo(x + size - 4, y + 4); g.lineTo(x + 4, y + size - 4);
-    g.stroke();
-    g.restore();
-    g.font = `bold 15px ${B.ui.fontFamily}`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillStyle = '#d9c2ff';
-    g.fillText('🔒', x + size / 2, y + size / 2 - 4);
-    g.font = `bold 10px ${B.ui.fontFamily}`;
-    g.fillStyle = '#ffffff';
-    g.fillText(String(o.sealed), x + size / 2, y + size - 8);
-  }
-  // 右下：キー / 個数
-  if (o.corner) {
-    g.font = `bold 9px ${B.ui.fontFamily}`;
-    g.textAlign = 'right';
-    g.textBaseline = 'bottom';
-    g.lineWidth = 2.5;
-    g.strokeStyle = 'rgba(0, 0, 0, 0.9)';
-    g.strokeText(o.corner, x + size - 2, y + size - 1);
-    g.fillStyle = '#ffe3f2';
-    g.fillText(o.corner, x + size - 2, y + size - 1);
-  }
-  g.restore();
-}
-
-function hudSlotHover() {
-  const p = input.pointer;
-  if (!p.overCanvas || titleActive) return null;
-  return hudSlots.find((r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h) ?? null;
-}
-
-function drawSkillSlots(g) {
-  const hov = hudSlotHover();
-  hudSlots.length = 0;
-  hudSlotsBottom = 0;
-  if (atBase()) return;
-  const { size, gap } = SLOT;
-  const ids = combat.skillSlotIds();
-  ids.forEach((id, i) => {
-    const s = RUN_SKILLS_BY_ID[id];
-    const x = SLOT.x + i * (size + gap);
-    const r = { kind: 'skill', id, x, y: SLOT.y, w: size, h: size, key: i + 1 };
-    hudSlots.push(r);
-    const wait = combat.skillWait(id);
-    const sealed = combat.heroSealed?.() ?? 0;
-    drawSlot(g, x, SLOT.y, { icon: s.icon, color: s.color ?? '#ffe066', ready: !wait && !sealed, glow: true, wait, cooldown: combat.skillCooldown(id), corner: String(i + 1), hover: hov?.kind === 'skill' && hov.id === id, sealed });
-  });
-  // アイテム（持っている消耗品）
-  const iy = ids.length ? SLOT.y + size + 6 : SLOT.y;
-  const items = ITEM_IDS.filter((id) => !ITEMS[id].passive && (save.persistent.consumables?.[id] ?? 0) > 0);
-  items.forEach((id, i) => {
-    const x = SLOT.x + i * (size + gap);
-    hudSlots.push({ kind: 'item', id, x, y: iy, w: size, h: size });
-    const n = save.persistent.consumables[id];
-    drawSlot(g, x, iy, { icon: ITEMS[id].icon ?? '◇', color: '#ffb3d9', ready: combat.eco.canUseItem(id), glow: false, wait: 0, corner: `×${n}`, hover: hov?.kind === 'item' && hov.id === id, sealed: combat.heroSealed?.({ items: true }) ?? 0 });
-  });
-  // レリック（カーソルを合わせると、効き目と呪いの代償。クリックでステータス画面）。同じ物はまとめて ×n、8 つで折り返す
-  const ry = items.length ? iy + size + 6 : iy;
-  const held = heldRelics(save.currentRun, B);
-  const RELIC_ROWS = 2;
-  const cap = 8 * RELIC_ROWS;
-  const shown = held.length > cap ? held.slice(0, cap - 1) : held;
-  if (held.length > cap) {
-    const i = cap - 1;
-    const x = SLOT.x + (i % 8) * (size + gap);
-    const y = ry + Math.floor(i / 8) * (size + 6);
-    hudSlots.push({ kind: 'relicMore', id: 'more', x, y, w: size, h: size, rest: held.slice(cap - 1) });
-    drawSlot(g, x, y, { icon: `+${held.length - (cap - 1)}`, color: '#d9a6ff', ready: true, glow: false, wait: 0, corner: '', hover: hov?.kind === 'relicMore' });
-  }
-  shown.forEach((h, i) => {
-    const def = h.def;
-    const x = SLOT.x + (i % 8) * (size + gap);
-    const y = ry + Math.floor(i / 8) * (size + 6);
-    hudSlots.push({ kind: 'relic', id: h.id, x, y, w: size, h: size });
-    drawSlot(g, x, y, { icon: def.icon ?? '◇', color: def.cursed ? '#ff4fa3' : '#d9a6ff', ready: true, glow: Boolean(def.cursed), wait: 0, corner: def.cursed ? '☠' : h.n > 1 ? `×${h.n}` : '', hover: hov?.kind === 'relic' && hov.id === h.id });
-  });
-  for (const r of hudSlots) hudSlotsBottom = Math.max(hudSlotsBottom, r.y + r.h);
-}
-
-// カーソルを合わせたスキル・アイテムの説明（いちばん前に描く）
-function drawHudSlotTooltip(g) {
-  const r = hudSlotHover();
-  if (!r) return;
-  let title;
-  let sub;
-  let desc;
-  let color;
-  if (r.kind === 'skill') {
-    const s = RUN_SKILLS_BY_ID[r.id];
-    const wait = combat.skillWait(r.id);
-    const cd = combat.skillCooldown(r.id);
-    const slv = combat.skillLevel(r.id);
-    title = `${s.icon} ${s.name}${s.max > 1 ? `  Lv${slv}` : ''}`;
-    color = s.color ?? '#ffe066';
-    sub = wait ? `あと ${wait} ターンで使える（クールダウン ${cd} ターン）` : `クリックか ${r.key} キーで使う（クールダウン ${cd} ターン）`;
-    desc = s.desc(B.runSkills.values, { ...B.runSkills.active, [r.id]: combat.skillA(r.id) });
-    const left = combat.techUsesLeft?.(r.id);
-    if (left != null) desc += `。あと ${left} 回使うと Lv${slv + 1}`;   // 武器技は、使うほどレベルが上がる
-  } else if (r.kind === 'relicMore') {
-    title = `✦ ほかのレリック（${r.rest.length} 種類）`;
-    color = '#d9a6ff';
-    sub = 'すべては、ステータス画面で見られる';
-    desc = r.rest.map((h) => `${h.def.icon} ${h.def.name}${h.n > 1 ? ` ×${h.n}` : ''}${h.def.cursed ? '（呪い）' : ''}`).join('・');
-  } else if (r.kind === 'relic') {
-    const def = relicDef(r.id, B);
-    const n = (save.currentRun.relics ?? []).filter((x) => x.id === r.id).length;
-    title = `${def.icon ?? '◇'} ${def.name}${n > 1 ? ` ×${n}` : ''}${def.cursed ? '（呪い）' : ''}`;
-    color = def.cursed ? '#ff4fa3' : '#d9a6ff';
-    sub = def.cursed ? 'レリック・呪い（外せない）' : `レリック（拠点に戻ると、雪辱ポイントに換わる）`;
-    desc = def.cursed ? `効き目：${def.desc}。【代償】${def.cost}` : `効き目：${def.desc}`;
-  } else {
-    const it = ITEMS[r.id];
-    title = `${it.icon ?? '◇'} ${it.name}　×${save.persistent.consumables?.[r.id] ?? 0}`;
-    color = '#ffb3d9';
-    sub = combat.eco.canUseItem(r.id) ? 'クリックで使う（1 ターン）' : '今は使えない';
-    desc = it.desc;
-  }
-  const MAXW = 300;
-  g.save();
-  g.font = `12px ${B.ui.fontFamily}`;
-  const lines = [];
-  let cur = '';
-  for (const ch of String(desc)) {
-    if (g.measureText(cur + ch).width > MAXW && cur) { lines.push(cur); cur = ''; }
-    cur += ch;
-  }
-  if (cur) lines.push(cur);
-  let w = 0;
-  for (const l of lines) w = Math.max(w, g.measureText(l).width);
-  w = Math.max(w, g.measureText(sub).width);
-  g.font = `bold 14px ${B.ui.fontFamily}`;
-  w = Math.max(w, g.measureText(title).width) + 20;
-  const h = 46 + lines.length * 17;
-  const x = Math.min(B.render.logicalWidth - 8 - w, r.x);
-  const y = r.y + r.h + 6;
-  g.fillStyle = 'rgba(24, 8, 26, 0.95)';
-  g.strokeStyle = color;
-  g.lineWidth = 1.5;
-  g.beginPath();
-  g.roundRect(x, y, w, h, 8);
-  g.fill();
-  g.stroke();
-  g.textAlign = 'left';
-  g.textBaseline = 'middle';
-  g.fillStyle = color;
-  g.fillText(title, x + 10, y + 14);
-  g.font = `12px ${B.ui.fontFamily}`;
-  g.fillStyle = '#ffd6ec';
-  g.fillText(sub, x + 10, y + 32);
-  g.fillStyle = '#ffffff';
-  lines.forEach((l, i) => g.fillText(l, x + 10, y + 50 + i * 17));
-  g.restore();
-}
+// 左上の HUD の枠（スキル・アイテム・レリック。ui/hudSlots.js）
+const hud = createHudSlots({ B, save, combat, clock, input, isTitle: () => titleActive, atBase });
 
 // 左上の HUD のボタン（武器・スキル・アイテム）を押した：持ち替え・発動・使う。押したら true
 function hudButtonAt(x, y) {
@@ -3666,7 +2711,7 @@ function hudButtonAt(x, y) {
     else pushExploreAction({ action: 'weaponSwitch', source: 'pointer' });
     return true;
   }
-  const s = hudSlots.find(inR);
+  const s = hud.slotAt(x, y);
   if (s?.kind === 'skill') {
     pushExploreAction({ action: 'skill', skillId: s.id, source: 'pointer' });
     return true;
@@ -3745,14 +2790,14 @@ function render() {
   battleFx.drawTint(gHires);
   crest.drawVignette(gHires);
   drawHallMist(gHires);
-  drawTraps(gHires);
+  world.drawTraps(gHires);
   drawGimmicks(gHires, exploration, combat, battleFx, B, clock.time, dungeonView.overlays);   // 強敵の仕掛け（結界・場・罠・投げキッス・分身の目印）
   drawSignature(gHires, exploration, combat, battleFx, B, clock.time, dungeonView.overlays);   // 看板の攻め（新しい予告・地形・絶頂の宣言・暗闇）
-  drawNightTint(gHires);
-  drawSpecialTiles(gHires);
-  drawPickups(gHires);
-  drawFloorTraps(gHires);   // 見えている床のトラップ（罠見の水晶）
-  drawToutMarks(gHires);
+  world.drawNightTint(gHires);
+  world.drawSpecialTiles(gHires);
+  world.drawPickups(gHires);
+  world.drawFloorTraps(gHires);   // 見えている床のトラップ（罠見の水晶）
+  world.drawToutMarks(gHires);
   drainFx.drawEdge(gHires);
   drawEnemyLabels(gHires, dungeonView, save.persistent, B, clock.time, (u) => combat.hitsToKill(u), (u) => combat.touchRateFor(u));
   drawAdventurerLabels(gHires, dungeonView, B, clock.time);
@@ -3786,7 +2831,7 @@ function render() {
     ));
   }
   if (!combat.bound && !combat.defeated && !combat.intentsHidden?.()) drawIntentBadges(gHires, combat.darkTurns > 0 ? { ...dungeonView, overlays: dungeonView.overlays.filter((o) => !combat.intentHiddenFor?.(o.unit)) } : dungeonView, B, clock.time, (u) => (u.intent?.skillId ? combat.skillLabel(u.intent.skillId, u) : ''), hudScaleOf(save));
-  drawPairBonds(gHires);
+  world.drawPairBonds(gHires);
   const pairMarks = (pr) => B.pairBond.stages.map((sec) => sec / combat.bonds.durOf(pr));   // 見とれて長くなった分、印の位置もずれる
   pairView.draw(gHires, pairAnchor, (u) => combat.theme(u), (pr) => combat.bonds.progress(pr), (pr) => combat.bonds.remainingSec(pr), pairMarks, 'back');
   if (rubGaze) drawRubGazeVeil(gHires, rubGaze.k);
@@ -3794,11 +2839,11 @@ function render() {
   drawBaseLabels(gHires);   // 拠点の置き物・立ち姿の名札
   drawDrainAuras(gHires);
   drawHeroDensityAura(gHires);
-  drawDarkness(gHires);
-  drawDusk(gHires);   // 夕暮れの野ばら
-  drawWarnTiles(gHires);    // 予告のマス（シーフちゃんの背中 など）
-  drawHeroBadges(gHires);   // 主人公の頭の上の札（女の子の内部値）
-  drawDreamFog(gHires);   // 夢の霧（視界を奪う技）
+  world.drawDarkness(gHires);
+  world.drawDusk(gHires);   // 夕暮れの野ばら
+  world.drawWarnTiles(gHires);    // 予告のマス（シーフちゃんの背中 など）
+  world.drawHeroBadges(gHires);   // 主人公の頭の上の札（女の子の内部値）
+  world.drawDreamFog(gHires);   // 夢の霧（視界を奪う技）
   drawAttackTiles(gHires);
   drawPointerTile(gHires);
   charmTouch.draw(gHires, (u) => combat.theme(u), (attr) => ATTRS[attr]?.label ?? '', B.ui.fontFamily);
@@ -3819,14 +2864,14 @@ function render() {
   // 拘束中と、技名の帯（必殺技など）が出ている間は、レベルをいちばん上に描く（下）。帯や暗幕に隠れないように
   const levelOnTop = Boolean(combat.bound) || Boolean(skillHud.banner);
   if (!levelOnTop) levelHud.draw(gHires, combat.hs, B.ui.fontFamily);
-  drawSkillSlots(gHires);
+  hud.draw(gHires);
   boundCharm.draw(gHires);
   drainFx.drawParticles(gHires);
   const hudK = hudScaleOf(save);
   withHudScale(gHires, hudK, 16, 104, () => drawPartyPanel(gHires, exploration, B));
   densityGauge.update(clock.realDtSec, combat.expDensity());
   // 2026-11-27：左上の枠（レリックなど）が多いときは、堕ち度と濃さのゲージを、その下へずらす（重ならないように）
-  const crestY = Math.max(B.corruptionUi.y, hudSlotsBottom + 14);
+  const crestY = Math.max(B.corruptionUi.y, hud.bottom + 14);
   const gaugeY = 236 + (crestY - B.corruptionUi.y);
   withHudScale(gHires, hudK, 16, gaugeY, () => densityGauge.draw(gHires, { x: 16, y: gaugeY, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily }));
   if (!titleActive) withHudScale(gHires, hudK, 16, gaugeY, () => drawDensityDanger(gHires, { width: B.render.logicalWidth, height: B.render.logicalHeight, density: combat.expDensity(), time: clock.time, B, gaugeX: 16, gaugeY: gaugeY + 160, font: B.ui.fontFamily, bound: Boolean(combat.bound) }));
@@ -3855,7 +2900,7 @@ function render() {
   // 見とれて拡大しているこすり合わせ（チャームポイントとゲージ）は、いちばん前に
   pairView.draw(gHires, pairAnchor, (u) => combat.theme(u), (pr) => combat.bonds.progress(pr), (pr) => combat.bonds.remainingSec(pr), pairMarks, 'front');
   if (!skillHud.banner) npcView.draw(gHires, npcAnchor, (u) => combat.theme(u), (a) => combat.adventurerLevel(a));   // 技名の帯の間は出さない
-  drawHudSlotTooltip(gHires);
+  hud.drawTooltip(gHires);
   debugHud.draw(gHires, debugLines());
   drawBindFormation(gHires);
   drawEdgeGauge(gHires);
@@ -4006,7 +3051,7 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, clock, audio, bgm, eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugCastNextSkill, openStatueCodex, recapView, openHeroWeb, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { B, save, clock, audio, bgm, eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, recapView, openHeroWeb, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
   window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }

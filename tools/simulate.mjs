@@ -14,6 +14,7 @@
 //   npm run sim -- --only thiefChan   … その子だけを出す（女の子ごとのしくみの確かめ。技・たまっていくもの も集計する）
 //   npm run sim -- --skills           … 主人公もスキルを使い、技能・宝箱（レリック・レアスキル）を選ぶ（2026-11-27。数値を決めるため）
 //   npm run sim -- --rares            … レアスキルをすべて開いた状態で始める（金の宝箱から出る）
+//   npm run sim -- --no-bound-move    … 拘束中に、まわりの子が動かない（2026-11-27 より前のシミュレーターと同じ。比べるとき用）
 //
 // ボットの動き：階段までの道を地図から計算して1歩ずつ進み、隣に敵がいれば攻撃する。おかわりの誘いは断る。
 // 演出の待ち（later）は、ゲームと同じくゲーム内の時間で待つ。
@@ -48,6 +49,7 @@ const ONLY = opt('only', null);
 const DEBUG = Boolean(opt('debug', false));
 const SKILLS = Boolean(opt('skills', false));
 const RARES = Boolean(opt('rares', false));
+const BOUND_MOVE = !args.includes('--no-bound-move');   // 拘束中の、まわりの子の動き（ゲームでは main.js の timeMode が動かす）
 const SKILL_TALLY = { uses: {}, picks: {}, relics: {}, rares: {} };
 // 群れ：敵の数を CROWD 倍に（援軍の上限も）。監査：敵の行動予測（頭上の予告）と、実際の行動を突き合わせる
 const CROWD = Number(opt('crowd', 1));
@@ -115,6 +117,7 @@ function runOnce(save, index) {
   let ended = false;
   let choiceT = -1;
   let clickCarry = 0;
+  const boundClock = { move: 0, tick: 0 };   // 拘束中の時計（ゲームの timeMode と同じ間隔）
   combat.on('boundStart', () => { stat.binds += 1; });
   combat.on('log', (kind) => { if (kind === 'floorTrapGood' || kind === 'floorTrapBad') stat.traps += 1; });   // 床のトラップを踏んだ
   combat.on('log', (kind) => { if (kind === 'treeStage') CLIMAX_TALLY.stages += 1; if (kind === 'treeComplete') CLIMAX_TALLY.complete += 1; });
@@ -182,6 +185,15 @@ function runOnce(save, index) {
     stat.sec += DT;
     for (const tm of timers.splice(0)) { tm.t -= DT; if (tm.t <= 0) tm.fn(); else timers.push(tm); }
     const bound = combat.bound;
+    if (!bound) { boundClock.move = 0; boundClock.tick = 0; }
+    if (bound && BOUND_MOVE) {
+      // 2026-11-27：拘束中も、まわりの子は moveSec ごとに動いて拘束に加わりに来る・tickSec ごとに 1 ターン進む（ゲームと同じ）
+      boundClock.move += DT;
+      while (combat.bound && boundClock.move >= BX.bound.moveSec) { boundClock.move -= BX.bound.moveSec; exp.boundMove(); }
+      boundClock.tick += DT;
+      const ts = combat.climax.boundTickSec?.() ?? BX.bound.tickSec;
+      while (combat.bound && boundClock.tick >= ts) { boundClock.tick -= ts; exp.boundTick(); }
+    }
     if (bound) {
       combat.selfPress.update(DT, false);
       combat.boundUpdate(DT);

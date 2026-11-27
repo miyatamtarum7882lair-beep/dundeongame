@@ -1,0 +1,243 @@
+// File: src/ui/hudSlots.js
+// 左上の HUD の枠：スキル（武器技 2・汎用 2）・アイテム・レリック。押すとすぐ使う。カーソルを合わせると説明（2026-11-27 に main.js から切り出した）
+//   レリックは同じ物をまとめて ×n、8 つで折り返し、16 種類を超えたら最後の枠を「+N」に
+//   bottom：枠のいちばん下（堕ち度・濃さのゲージは、これより下に描く）
+import { RUN_SKILLS_BY_ID } from '../data/runSkills.js';
+import { ITEMS, ITEM_IDS } from '../data/shopCatalog.js';
+import { heldRelics, relicDef } from '../battle/relicSystem.js';
+
+/**
+ * @param {object} o
+ * @param {object} o.B
+ * @param {object} o.save
+ * @param {object} o.combat
+ * @param {object} o.clock  clock.time（光の明滅）
+ * @param {object} o.input  input.pointer（カーソル）
+ * @param {() => boolean} o.isTitle  タイトル画面が出ているか
+ * @param {() => boolean} o.atBase  拠点にいるか
+ */
+export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase }) {
+  const slots = [];
+  let bottom = 0;
+
+  const SLOT = { size: 28, gap: 6, x: 16, y: 74 };
+  function drawSlot(g, x, y, o) {
+    const size = SLOT.size;
+    const ready = o.ready;
+    const pulse = ready && o.glow ? 0.5 + 0.5 * Math.sin(clock.time * 3) : 0;
+    g.save();
+    g.fillStyle = 'rgba(20, 14, 30, 0.9)';
+    g.strokeStyle = ready ? o.color : 'rgba(160, 160, 190, 0.6)';
+    g.lineWidth = o.hover ? 3 : 2;
+    g.shadowColor = o.color;
+    g.shadowBlur = ready && o.glow ? 6 + 6 * pulse : 0;
+    g.beginPath();
+    g.roundRect(x, y, size, size, 7);
+    g.fill();
+    g.stroke();
+    g.shadowBlur = 0;
+    g.font = `bold 17px ${B.ui.fontFamily}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = ready ? o.color : 'rgba(200, 200, 220, 0.5)';
+    g.fillText(o.icon, x + size / 2, y + size / 2 + 1);
+    if (o.wait > 0) {
+      // クールタイム：残りの割合だけ、扇形に暗く
+      const f = o.wait / Math.max(1, o.cooldown);
+      g.save();
+      g.beginPath();
+      g.roundRect(x, y, size, size, 7);
+      g.clip();
+      g.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      g.beginPath();
+      g.moveTo(x + size / 2, y + size / 2);
+      g.arc(x + size / 2, y + size / 2, size * 0.75, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f);
+      g.closePath();
+      g.fill();
+      g.restore();
+      g.font = `bold 14px ${B.ui.fontFamily}`;
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+      g.strokeText(String(o.wait), x + size / 2, y + size / 2 + 1);
+      g.fillStyle = '#ffffff';
+      g.fillText(String(o.wait), x + size / 2, y + size / 2 + 1);
+    }
+    // 封印（お尻お姉さんの、おしりでふういん♡）：紫のハートの錠と、残りのターン
+    if (o.sealed) {
+      g.save();
+      g.beginPath();
+      g.roundRect(x, y, size, size, 7);
+      g.clip();
+      g.fillStyle = 'rgba(42, 15, 74, 0.72)';
+      g.fillRect(x, y, size, size);
+      g.strokeStyle = 'rgba(119, 85, 255, 0.9)';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(x + 4, y + 4); g.lineTo(x + size - 4, y + size - 4);
+      g.moveTo(x + size - 4, y + 4); g.lineTo(x + 4, y + size - 4);
+      g.stroke();
+      g.restore();
+      g.font = `bold 15px ${B.ui.fontFamily}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = '#d9c2ff';
+      g.fillText('🔒', x + size / 2, y + size / 2 - 4);
+      g.font = `bold 10px ${B.ui.fontFamily}`;
+      g.fillStyle = '#ffffff';
+      g.fillText(String(o.sealed), x + size / 2, y + size - 8);
+    }
+    // 右下：キー / 個数
+    if (o.corner) {
+      g.font = `bold 9px ${B.ui.fontFamily}`;
+      g.textAlign = 'right';
+      g.textBaseline = 'bottom';
+      g.lineWidth = 2.5;
+      g.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+      g.strokeText(o.corner, x + size - 2, y + size - 1);
+      g.fillStyle = '#ffe3f2';
+      g.fillText(o.corner, x + size - 2, y + size - 1);
+    }
+    g.restore();
+  }
+
+  function hover() {
+    const p = input.pointer;
+    if (!p.overCanvas || isTitle()) return null;
+    return slots.find((r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h) ?? null;
+  }
+
+  function draw(g) {
+    const hov = hover();
+    slots.length = 0;
+    bottom = 0;
+    if (atBase()) return;
+    const { size, gap } = SLOT;
+    const ids = combat.skillSlotIds();
+    ids.forEach((id, i) => {
+      const s = RUN_SKILLS_BY_ID[id];
+      const x = SLOT.x + i * (size + gap);
+      const r = { kind: 'skill', id, x, y: SLOT.y, w: size, h: size, key: i + 1 };
+      slots.push(r);
+      const wait = combat.skillWait(id);
+      const sealed = combat.heroSealed?.() ?? 0;
+      drawSlot(g, x, SLOT.y, { icon: s.icon, color: s.color ?? '#ffe066', ready: !wait && !sealed, glow: true, wait, cooldown: combat.skillCooldown(id), corner: String(i + 1), hover: hov?.kind === 'skill' && hov.id === id, sealed });
+    });
+    // アイテム（持っている消耗品）
+    const iy = ids.length ? SLOT.y + size + 6 : SLOT.y;
+    const items = ITEM_IDS.filter((id) => !ITEMS[id].passive && (save.persistent.consumables?.[id] ?? 0) > 0);
+    items.forEach((id, i) => {
+      const x = SLOT.x + i * (size + gap);
+      slots.push({ kind: 'item', id, x, y: iy, w: size, h: size });
+      const n = save.persistent.consumables[id];
+      drawSlot(g, x, iy, { icon: ITEMS[id].icon ?? '◇', color: '#ffb3d9', ready: combat.eco.canUseItem(id), glow: false, wait: 0, corner: `×${n}`, hover: hov?.kind === 'item' && hov.id === id, sealed: combat.heroSealed?.({ items: true }) ?? 0 });
+    });
+    // レリック（カーソルを合わせると、効き目と呪いの代償。クリックでステータス画面）。同じ物はまとめて ×n、8 つで折り返す
+    const ry = items.length ? iy + size + 6 : iy;
+    const held = heldRelics(save.currentRun, B);
+    const RELIC_ROWS = 2;
+    const cap = 8 * RELIC_ROWS;
+    const shown = held.length > cap ? held.slice(0, cap - 1) : held;
+    if (held.length > cap) {
+      const i = cap - 1;
+      const x = SLOT.x + (i % 8) * (size + gap);
+      const y = ry + Math.floor(i / 8) * (size + 6);
+      slots.push({ kind: 'relicMore', id: 'more', x, y, w: size, h: size, rest: held.slice(cap - 1) });
+      drawSlot(g, x, y, { icon: `+${held.length - (cap - 1)}`, color: '#d9a6ff', ready: true, glow: false, wait: 0, corner: '', hover: hov?.kind === 'relicMore' });
+    }
+    shown.forEach((h, i) => {
+      const def = h.def;
+      const x = SLOT.x + (i % 8) * (size + gap);
+      const y = ry + Math.floor(i / 8) * (size + 6);
+      slots.push({ kind: 'relic', id: h.id, x, y, w: size, h: size });
+      drawSlot(g, x, y, { icon: def.icon ?? '◇', color: def.cursed ? '#ff4fa3' : '#d9a6ff', ready: true, glow: Boolean(def.cursed), wait: 0, corner: def.cursed ? '☠' : h.n > 1 ? `×${h.n}` : '', hover: hov?.kind === 'relic' && hov.id === h.id });
+    });
+    for (const r of slots) bottom = Math.max(bottom, r.y + r.h);
+  }
+
+  // カーソルを合わせたスキル・アイテムの説明（いちばん前に描く）
+  function drawTooltip(g) {
+    const r = hover();
+    if (!r) return;
+    let title;
+    let sub;
+    let desc;
+    let color;
+    if (r.kind === 'skill') {
+      const s = RUN_SKILLS_BY_ID[r.id];
+      const wait = combat.skillWait(r.id);
+      const cd = combat.skillCooldown(r.id);
+      const slv = combat.skillLevel(r.id);
+      title = `${s.icon} ${s.name}${s.max > 1 ? `  Lv${slv}` : ''}`;
+      color = s.color ?? '#ffe066';
+      sub = wait ? `あと ${wait} ターンで使える（クールダウン ${cd} ターン）` : `クリックか ${r.key} キーで使う（クールダウン ${cd} ターン）`;
+      desc = s.desc(B.runSkills.values, { ...B.runSkills.active, [r.id]: combat.skillA(r.id) });
+      const left = combat.techUsesLeft?.(r.id);
+      if (left != null) desc += `。あと ${left} 回使うと Lv${slv + 1}`;   // 武器技は、使うほどレベルが上がる
+    } else if (r.kind === 'relicMore') {
+      title = `✦ ほかのレリック（${r.rest.length} 種類）`;
+      color = '#d9a6ff';
+      sub = 'すべては、ステータス画面で見られる';
+      desc = r.rest.map((h) => `${h.def.icon} ${h.def.name}${h.n > 1 ? ` ×${h.n}` : ''}${h.def.cursed ? '（呪い）' : ''}`).join('・');
+    } else if (r.kind === 'relic') {
+      const def = relicDef(r.id, B);
+      const n = (save.currentRun.relics ?? []).filter((x) => x.id === r.id).length;
+      title = `${def.icon ?? '◇'} ${def.name}${n > 1 ? ` ×${n}` : ''}${def.cursed ? '（呪い）' : ''}`;
+      color = def.cursed ? '#ff4fa3' : '#d9a6ff';
+      sub = def.cursed ? 'レリック・呪い（外せない）' : `レリック（拠点に戻ると、雪辱ポイントに換わる）`;
+      desc = def.cursed ? `効き目：${def.desc}。【代償】${def.cost}` : `効き目：${def.desc}`;
+    } else {
+      const it = ITEMS[r.id];
+      title = `${it.icon ?? '◇'} ${it.name}　×${save.persistent.consumables?.[r.id] ?? 0}`;
+      color = '#ffb3d9';
+      sub = combat.eco.canUseItem(r.id) ? 'クリックで使う（1 ターン）' : '今は使えない';
+      desc = it.desc;
+    }
+    const MAXW = 300;
+    g.save();
+    g.font = `12px ${B.ui.fontFamily}`;
+    const lines = [];
+    let cur = '';
+    for (const ch of String(desc)) {
+      if (g.measureText(cur + ch).width > MAXW && cur) { lines.push(cur); cur = ''; }
+      cur += ch;
+    }
+    if (cur) lines.push(cur);
+    let w = 0;
+    for (const l of lines) w = Math.max(w, g.measureText(l).width);
+    w = Math.max(w, g.measureText(sub).width);
+    g.font = `bold 14px ${B.ui.fontFamily}`;
+    w = Math.max(w, g.measureText(title).width) + 20;
+    const h = 46 + lines.length * 17;
+    const x = Math.min(B.render.logicalWidth - 8 - w, r.x);
+    const y = r.y + r.h + 6;
+    g.fillStyle = 'rgba(24, 8, 26, 0.95)';
+    g.strokeStyle = color;
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.roundRect(x, y, w, h, 8);
+    g.fill();
+    g.stroke();
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    g.fillStyle = color;
+    g.fillText(title, x + 10, y + 14);
+    g.font = `12px ${B.ui.fontFamily}`;
+    g.fillStyle = '#ffd6ec';
+    g.fillText(sub, x + 10, y + 32);
+    g.fillStyle = '#ffffff';
+    lines.forEach((l, i) => g.fillText(l, x + 10, y + 50 + i * 17));
+    g.restore();
+  }
+
+  /** その位置の枠（無ければ null） */
+  function slotAt(x, y) {
+    return slots.find((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) ?? null;
+  }
+
+  return {
+    draw,
+    drawTooltip,
+    slotAt,
+    get bottom() { return bottom; }
+  };
+}
