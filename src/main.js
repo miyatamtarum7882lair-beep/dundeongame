@@ -16,6 +16,7 @@ import { createHudSlots } from './ui/hudSlots.js';
 import { createOfferQueue } from './ui/offerQueue.js';
 import { createWorldOverlays } from './ui/worldOverlays.js';
 import { createDebugKeys } from './ui/debugKeys.js';
+import { createScreenEffects } from './ui/screenEffects.js';
 import { relicDef, addRelic } from './battle/relicSystem.js';
 import { openDebugLoadoutView } from './ui/debugLoadoutView.js';
 import { openToutView } from './ui/toutView.js';
@@ -82,7 +83,7 @@ import { buildStatusEntries, drawStatusPanel, drawStatusTooltip } from './ui/sta
 import { SkillHud } from './ui/skillHud.js';
 import { EnemyChoiceView } from './ui/enemyChoiceView.js';
 import { LevelHud } from './ui/levelHud.js';
-import { drawDensityAura, drawDensityDanger, densityTierOf } from './ui/densityAura.js';
+import { drawDensityDanger, densityTierOf } from './ui/densityAura.js';
 import { hudScaleOf, withHudScale, fitPanel, uiScaleOf } from './ui/uiKit.js';
 import { openWeaponRackView } from './ui/weaponRackView.js';
 import { BASE_PROPS } from './dungeon/baseMap.js';
@@ -203,7 +204,7 @@ function gazedEnemy() {
   const p = input.pointer;
   if (!p.overCanvas || titleActive || clock.paused || recapView.active() || enemyChoiceView.active()) return null;
   if (eventState.state !== 'NONE' || (timeMode.mode !== 'TURN' && timeMode.mode !== 'BOUND')) return null;
-  const tile = tileAtPointer(p.x, p.y);
+  const tile = effects.tileAtPointer(p.x, p.y);
   const u = exploration.unitAt(tile.tx, tile.ty);
   return u?.kind === 'enemy' && exploration.map.isVisible(u.tx, u.ty) ? u : null;
 }
@@ -536,7 +537,7 @@ const recapView = new DefeatRecapView({
   },
   onClose: () => {
     clock.resume('recap');
-    liftBlackout();   // 回想を閉じたら、暗転が明ける
+    effects.liftBlackout();   // 回想を閉じたら、暗転が明ける
     if (pendingAfterDefeat) showDefeatDream();
   }
 });
@@ -764,7 +765,7 @@ combat.on('bindDrainPopup', ({ unit }) => {
 combat.on('bindDrainPopup', ({ unit, exp, mp, pressing, soft }) => {
   boundCharm.addExpPopup(unit, exp, expPopupRef(), B.ui.fontFamily, mp, pressing, B.expPopup.smallRatio / B.expPopup.bigRatio, soft ?? 0.5, combat.drainBig ? 1 : B.expPopup.normalMaxT);   // いちばん大きな文字は、経験値ドレインが主体の技と絶頂だけ
   boundCharm.suck(unit, soft ?? 0.5);   // 柔らかさで変わる、吸い上げの波形
-  softEdgeOnPulse(soft ?? 0, combat.theme(unit));
+  effects.softEdgeOnPulse(soft ?? 0, combat.theme(unit));
 });
 // ---- キス攻撃の録音（キス・バキューム）。技が終わったらフェードで止める ----
 const kissHandles = new Map();
@@ -1951,7 +1952,7 @@ function handleInput() {
     }
     // おかわりの誘いの答えをクリック
     if (ev.action === 'click' && combat.encore) {
-      const hit = encoreHits.find((r) => ev.x >= r.x && ev.x <= r.x + r.w && ev.y >= r.y && ev.y <= r.y + r.h);
+      const hit = effects.getEncoreHits().find((r) => ev.x >= r.x && ev.x <= r.x + r.w && ev.y >= r.y && ev.y <= r.y + r.h);
       if (hit) {
         combat.answerEncore(hit.answer);
         continue;
@@ -1973,13 +1974,13 @@ function handleInput() {
     }
     // 敵を調べる：Shift＋右クリック・中クリック・V キー（向きは変えない）
     if ((ev.action === 'look' && ev.shift) || ev.action === 'inspect') {
-      const t = tileAtPointer(ev.x, ev.y);
+      const t = effects.tileAtPointer(ev.x, ev.y);
       const u = exploration.unitAt(t.tx, t.ty);
       if (u?.kind === 'enemy' && exploration.map.isVisible(u.tx, u.ty)) inspectEnemy(u);
       continue;
     }
     if (ev.action === 'click' || ev.action === 'look') {
-      const tile = tileAtPointer(ev.x, ev.y);
+      const tile = effects.tileAtPointer(ev.x, ev.y);
       if (tile) exploreActions.push({ action: ev.action === 'click' ? 'clickTile' : 'faceTile', tx: tile.tx, ty: tile.ty, source: 'pointer' });
       continue;
     }
@@ -1999,7 +2000,7 @@ function handleInput() {
       continue;
     }
     if (code === 'KeyV' && !combat.bound && !titleActive) {
-      const t = tileAtPointer(input.pointer.x, input.pointer.y);
+      const t = effects.tileAtPointer(input.pointer.x, input.pointer.y);
       const u = exploration.unitAt(t.tx, t.ty);
       if (u?.kind === 'enemy' && exploration.map.isVisible(u.tx, u.ty)) inspectEnemy(u);
       continue;
@@ -2070,633 +2071,16 @@ function debugLines() {
   ];
 }
 
-// ---- 敗北の暗転：倒れたらだんだん暗くなり、吸い尽くされたあと真っ暗になってから回想へ ----
-const blackout = { a: 0, target: 0, rate: 0, hold: 0, then: null };
-exploration.on('defeatStart', () => {
-  Object.assign(blackout, { target: 0.5, rate: 0.5 / 6, then: null });   // 吸われている間は、まだ見える暗さまで
+// 画面の演出（ui/screenEffects.js）
+const effects = createScreenEffects({
+  B, save, combat, exploration, battleFx, clock, input, boundCharm,
+  isTitle: () => titleActive,
+  canExplore: () => canExplore(),
+  getEmblem: () => sameAttrEmblem,
+  clearEmblem: () => { sameAttrEmblem = null; },
+  getBindFormation: () => bindFormation
 });
-exploration.defeatFade = (fn) => {
-  Object.assign(blackout, { target: 1, rate: Math.max(0.2, 1 - blackout.a) / 2.4, hold: 0.6, then: fn });
-};
-function liftBlackout(sec = 1.2) {
-  Object.assign(blackout, { target: 0, rate: Math.max(0.05, blackout.a) / sec, then: null });
-}
-function updateBlackout(dt) {
-  const b = blackout;
-  if (b.a < b.target) b.a = Math.min(b.target, b.a + b.rate * dt);
-  else if (b.a > b.target) b.a = Math.max(b.target, b.a - b.rate * dt);
-  if (b.then && b.a >= 1) {
-    b.hold -= dt;
-    if (b.hold <= 0) { const fn = b.then; b.then = null; fn(); }
-  }
-}
-function drawBlackout(g) {
-  if (blackout.a <= 0) return;
-  g.save();
-  g.globalAlpha = Math.min(1, blackout.a);
-  g.fillStyle = '#000000';
-  g.fillRect(0, 0, B.render.logicalWidth, B.render.logicalHeight);
-  g.restore();
-}
 
-function drawPauseText(g) {
-  g.save();
-  g.font = `bold 40px ${B.ui.fontFamily}`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.lineJoin = 'round';
-  g.lineWidth = 6;
-  g.strokeStyle = 'rgba(0, 0, 0, 0.9)';
-  g.fillStyle = '#ffffff';
-  const x = B.render.logicalWidth / 2;
-  const y = B.render.logicalHeight / 2;
-  g.strokeText('ポーズ（ESC か ▶再開 で戻る）', x, y);   // 暗転は使わない（3.4）
-  g.fillText('ポーズ（ESC か ▶再開 で戻る）', x, y);
-  g.font = `bold 18px ${B.ui.fontFamily}`;
-  g.strokeText('M：メニュー（ステータス・図鑑・回想部屋・設定）', x, y + 44);
-  g.fillText('M：メニュー（ステータス・図鑑・回想部屋・設定）', x, y + 44);
-  g.restore();
-}
-
-// 脱出ゲージ：細い棒と「脱出 ◯%」だけ。もがいていない間は、だんだん透けていく（もがくと、また濃くなる）
-const boundGaugeFade = { bound: null, last: 0, at: 0 };
-function drawBoundGauge(g) {
-  const bound = combat.bound;
-  if (!bound) return;
-  const now = clock.time;
-  const F = boundGaugeFade;
-  if (F.bound !== bound) { F.bound = bound; F.last = bound.escapeProgress; F.at = now; }
-  if (bound.escapeProgress > F.last + 1e-6) F.at = now;   // もがいた
-  F.last = bound.escapeProgress;
-  const idle = now - F.at;
-  const alpha = Math.max(0.12, 1 - Math.max(0, idle - 0.8) / 1.6);   // 0.8 秒もがかないと、1.6 秒かけて透けていく
-  const width = 360;
-  const height = 10;
-  const x = (B.render.logicalWidth - width) / 2;
-  const y = B.render.logicalHeight - 40;
-  const ratio = bound.requiredClicks > 0 ? clamp(bound.escapeProgress / bound.requiredClicks, 0, 1) : 0;
-  const locked = combat.climax.escapeLocked() || Boolean(bound.selfLocked);
-  const esc = combat.bindEscalation(bound);
-  g.save();
-  g.globalAlpha = alpha;
-  g.fillStyle = 'rgba(10, 4, 14, 0.7)';
-  g.beginPath();
-  g.roundRect(x - 2, y - 2, width + 4, height + 4, 7);
-  g.fill();
-  if (ratio > 0) {
-    const grad = g.createLinearGradient(x, 0, x + width, 0);
-    grad.addColorStop(0, locked ? '#6b4a5c' : '#ff9fd0');
-    grad.addColorStop(1, locked ? '#8d6379' : '#ff4fa3');
-    g.fillStyle = grad;
-    g.beginPath();
-    g.roundRect(x, y, Math.max(height, width * ratio), height, 5);
-    g.fill();
-  }
-  g.font = `bold 13px ${B.ui.fontFamily}`;
-  g.textAlign = 'center';
-  g.textBaseline = 'bottom';
-  g.lineWidth = 3;
-  g.strokeStyle = 'rgba(20, 0, 16, 0.85)';
-  const label = (locked ? '脱出できない' : `脱出 ${Math.round(ratio * 100)}%`) + (esc > 1.05 ? `　吸われる量 ×${esc.toFixed(1)}` : '');
-  g.strokeText(label, B.render.logicalWidth / 2, y - 4);
-  g.fillStyle = esc >= 2 ? '#ff9fd0' : '#fff2f8';
-  g.fillText(label, B.render.logicalWidth / 2, y - 4);
-  // 自分から押し付けている（右クリック長押し）：これだけは、はっきり見せる
-  if (bound.pressing) {
-    g.globalAlpha = 1;
-    const mul = Math.max(...bound.binders.map((u) => combat.selfPress.drainMulFor(u.unit)));
-    const beat = 0.5 + 0.5 * Math.sin(clock.time * 14);
-    g.shadowColor = '#ff4fa3';
-    g.shadowBlur = 8 + 10 * beat;
-    g.font = `bold 15px ${B.ui.fontFamily}`;
-    g.fillStyle = '#ff9fd0';
-    const left = Math.max(0, B.selfPress.lockSec - (bound.holdSec ?? 0));
-    g.fillText(bound.selfLocked
-      ? `♥ もう離れられない……絶頂するまで（吸われる量 ×${mul.toFixed(1)}）`
-      : `♥ 自分から押し付けている……（×${mul.toFixed(1)}・あと ${left.toFixed(1)} 秒で離れられなくなる）`, B.render.logicalWidth / 2, y - 24);
-    g.shadowBlur = 0;
-  }
-  g.restore();
-}
-
-// 拘束の陣形：ふさがれた側の画面の縁が、鼓動のようにピンクに脈打つ。脱出ゲージの上に陣形の名前を出す
-function drawBindFormation(g) {
-  const f = bindFormation;
-  if (!f || !combat.bound) return;
-  const { logicalWidth: lw, logicalHeight: lh } = B.render;
-  const beat = 0.5 + 0.5 * Math.pow(Math.max(0, Math.sin(clock.time * 5.2)), 3);
-  const color = f.active[f.active.length - 1].color;
-  const depth = 150;
-  const edges = {
-    left: [0, 0, depth, 0, 0, 0, depth, lh],
-    right: [lw, 0, lw - depth, 0, lw - depth, 0, depth, lh],
-    top: [0, 0, 0, depth, 0, 0, lw, depth],
-    bottom: [0, lh, 0, lh - depth, 0, lh - depth, lw, depth]
-  };
-  g.save();
-  for (const side of f.edges) {
-    const [x0, y0, x1, y1, rx, ry, rw, rh] = edges[side];
-    const grad = g.createLinearGradient(x0, y0, x1, y1);
-    grad.addColorStop(0, `${color}${Math.round((0.35 + 0.25 * beat) * 255).toString(16).padStart(2, '0')}`);
-    grad.addColorStop(1, `${color}00`);
-    g.fillStyle = grad;
-    g.fillRect(rx, ry, rw, rh);
-  }
-  g.font = `bold 15px ${B.ui.fontFamily}`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.lineJoin = 'round';
-  const labels = f.active.map((a) => `【${a.name}】`).join(' ');
-  const y = lh - 100;
-  g.lineWidth = 4;
-  g.strokeStyle = 'rgba(40, 0, 25, 0.9)';
-  g.shadowColor = color;
-  g.shadowBlur = 10 + 8 * beat;
-  g.fillStyle = '#ffe3f2';
-  g.strokeText(labels, lw / 2, y);
-  g.fillText(labels, lw / 2, y);
-  g.restore();
-}
-
-// 吸われた経験値の行き先：あなたからたくさん吸った子ほど、足元のオーラが濃い
-// 経験値の濃さが、主人公の見た目に出る（ui/densityAura.js）
-function drawHeroDensityAura(g) {
-  if (titleActive) return;
-  const hero = exploration.hero;
-  if (!hero) return;
-  const bx = combat.body(hero).x;
-  const feet = battleFx.toScreen(bx, hero.ty * B.tile.size + B.tile.size - 4);
-  const head = battleFx.toScreen(bx, combat.head(hero).y);
-  drawDensityAura(g, { x: feet.x, feetY: feet.y, headY: head.y, density: combat.expDensity(), time: clock.time, B });
-}
-
-// 濃いとき（熟れごろから）：主人公がつぶやき、近くの子が匂いに気づいて寄ってくる
-const densityMood = { murmurT: 4, sniffT: 3 };
-const DENSITY_MURMURS = ['（濃くなりすぎてる……次に捕まったら……）', '（体の奥が、どろっとして……熱い……）', '（だめ……今、捕まったら、ぜんぶ……）', '（匂い、きっと漏れてる……）'];
-const DENSITY_SNIFFS = ['くんくん……♡ すっごく濃い匂い', 'あっちから、どろっどろの匂いがする♡', 'ねえ、そんなに濃くして……誘ってるの？♡', 'いま捕まえたら、すっごいことになりそ♡'];
-function updateDensityMood(dt) {
-  if (titleActive || clock.paused || combat.defeated) return;
-  const A = B.densityAura;
-  const tier = densityTierOf(combat.expDensity(), B);
-  if (tier < A.dangerTier || combat.bound) return;
-  const hero = exploration.hero;
-  densityMood.murmurT -= dt;
-  if (densityMood.murmurT <= 0) {
-    densityMood.murmurT = A.murmurEverySec;
-    const hb = combat.body(hero);
-    combat.fx({ type: 'callout', x: hb.x, y: combat.head(hero).y - 70, text: DENSITY_MURMURS[Math.floor(Math.random() * DENSITY_MURMURS.length)], color: '#ff8fc4', size: 17, life: 2.2, rise: 6 });
-  }
-  densityMood.sniffT -= dt;
-  if (densityMood.sniffT <= 0) {
-    densityMood.sniffT = A.sniffEverySec;
-    const near = exploration.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && exploration.map.isVisible(u.tx, u.ty)
-      && Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty)) <= A.sniffRange);
-    const u = near[Math.floor(Math.random() * near.length)];
-    if (u) {
-      u.lured = true;   // 匂いをたどって、寄ってくる
-      combat.speak(u, DENSITY_SNIFFS[Math.floor(Math.random() * DENSITY_SNIFFS.length)]);
-      combat.emit('log', 'densityMurmur', { name: u.name });
-    }
-  }
-}
-
-function drawDrainAuras(g) {
-  const tiers = B.drainedBy.tiers;
-  const drained = save.persistent.drainedBy ?? {};
-  for (const u of exploration.units) {
-    if (u.kind !== 'enemy' || u.cloaked || !exploration.map.isVisible(u.tx, u.ty)) continue;   // 透明化しているあいだは出さない
-    const n = drained[u.speciesId] ?? 0;
-    const tier = tiers.filter((t) => n >= t).length;
-    if (!tier) continue;
-    const th = combat.theme(u);
-    const f = battleFx.toScreen(combat.body(u).x, u.ty * B.tile.size + B.tile.size - 4);
-    const beat = 0.5 + 0.5 * Math.sin(clock.time * (2 + tier) + u.id);
-    g.save();
-    const r = 22 + 8 * tier + 4 * beat;
-    const grad = g.createRadialGradient(f.x, f.y, 2, f.x, f.y, r);
-    grad.addColorStop(0, th.main);
-    grad.addColorStop(1, 'rgba(184, 92, 255, 0)');
-    g.globalAlpha = 0.25 + 0.15 * tier + 0.1 * beat;
-    g.fillStyle = grad;
-    g.beginPath();
-    g.ellipse(f.x, f.y, r, r * 0.4, 0, 0, Math.PI * 2);
-    g.fill();
-    if (tier >= 3) {
-      // あなたで育った子：小さな紫のハートが立ちのぼる
-      for (let i = 0; i < 3; i++) {
-        const ph = (clock.time * 0.6 + i / 3 + u.id * 0.13) % 1;
-        g.globalAlpha = (1 - ph) * 0.8;
-        g.fillStyle = i % 2 ? '#b85cff' : th.main;
-        g.font = `bold ${10 + i * 2}px ${B.ui.fontFamily}`;
-        g.textAlign = 'center';
-        g.fillText('♥', f.x + Math.sin(ph * 6 + i) * 14, f.y - 20 - ph * 60);
-      }
-    }
-    g.restore();
-  }
-}
-
-// 重ね責めの紋章：同じ部位を責める子の数だけ、その部位の色のハートが回る。名前と効果を出し、パルスで光る
-function drawSameAttrEmblem(g) {
-  const em = sameAttrEmblem;
-  const ct = combat.bound ? combat.charmTierOf() : null;
-  if (!em || !ct?.tier || ct.attr !== em.attr) {
-    sameAttrEmblem = null;
-    return;
-  }
-  em.age += clock.realDtSec;
-  em.flash = Math.max(0, em.flash - clock.realDtSec * 2.5);
-  const color = ATTRS[em.attr]?.color ?? '#ff2d86';
-  const x = B.render.logicalWidth / 2;
-  const y = 122;
-  const appear = Math.min(1, em.age / 0.4);
-  const t = clock.time;
-  const n = ct.count;
-  const r = 34 + 4 * n;
-  g.save();
-  g.globalAlpha = appear;
-  // 背の光
-  const glow = g.createRadialGradient(x, y, 4, x, y, r * 2.2);
-  glow.addColorStop(0, `rgba(255, 45, 134, ${0.35 + 0.4 * em.flash})`);
-  glow.addColorStop(1, 'rgba(255, 45, 134, 0)');
-  g.fillStyle = glow;
-  g.fillRect(x - r * 2.4, y - r * 2.4, r * 4.8, r * 4.8);
-  // 回るハート（人数ぶん）
-  g.font = `bold ${20 + 6 * em.flash}px ${B.ui.fontFamily}`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  for (let i = 0; i < n; i++) {
-    const a = t * 1.6 + (i / n) * Math.PI * 2;
-    g.fillStyle = i % 2 ? color : '#ff2d86';
-    g.shadowColor = color;
-    g.shadowBlur = 10 + 14 * em.flash;
-    g.fillText('♥', x + Math.cos(a) * r, y + Math.sin(a) * r * 0.55);
-  }
-  g.shadowBlur = 0;
-  // 輪
-  g.strokeStyle = color;
-  g.lineWidth = 2 + 3 * em.flash;
-  g.beginPath();
-  g.ellipse(x, y, r, r * 0.55, 0, 0, Math.PI * 2);
-  g.stroke();
-  // 名前と効果
-  g.lineJoin = 'round';
-  g.font = `900 ${26 + 4 * em.flash}px ${B.ui.fontFamily}`;
-  g.lineWidth = 6;
-  g.strokeStyle = 'rgba(40, 0, 25, 0.9)';
-  g.strokeText(`${em.name}♡`, x, y);
-  g.fillStyle = '#ffe3f2';
-  g.fillText(`${em.name}♡`, x, y);
-  g.font = `bold 13px ${B.ui.fontFamily}`;
-  g.lineWidth = 4;
-  g.strokeText(`${ATTRS[em.attr]?.label}×${n}　${em.effect}`, x, y + r * 0.55 + 18);
-  g.fillStyle = color;
-  g.fillText(`${ATTRS[em.attr]?.label}×${n}　${em.effect}`, x, y + r * 0.55 + 18);
-  g.restore();
-}
-
-// ③ 柔らかい子に吸われるたびに、画面の縁がとろけるように染まる。波打ちながら、上の縁から蜜が垂れるように広がり、離れてもしばらく残る
-const softEdge = { level: 0, color: '255, 79, 163' };
-function softEdgeOnPulse(soft, theme) {
-  const E = B.softness.edge;
-  if (soft * 100 < E.minSoft) return;
-  const k = (soft * 100 - E.minSoft) / (100 - E.minSoft);   // 0〜1
-  softEdge.level = Math.min(1, softEdge.level + E.gainPerPulse * (0.4 + 0.6 * k));
-  const m = /^#([0-9a-f]{6})$/i.exec(theme?.main ?? '');
-  if (m) softEdge.color = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)).join(', ');
-}
-function drawSoftEdge(g, dt) {
-  const E = B.softness.edge;
-  if (softEdge.level <= 0.001) { softEdge.level = 0; return; }
-  softEdge.level = Math.max(0, softEdge.level - dt / (combat.bound ? E.decayBoundSec : E.decayFreeSec));
-  const { logicalWidth: lw, logicalHeight: lh } = B.render;
-  const t = clock.time;
-  const lv = softEdge.level;
-  const a = E.maxAlpha * lv;
-  const c = softEdge.color;
-  g.save();
-  // 縁：ゆっくり波打つ
-  const wave = 0.04 * Math.sin(t * 1.3) + 0.025 * Math.sin(t * 2.9 + 1);
-  const grad = g.createRadialGradient(lw / 2, lh / 2, lh * (0.5 - 0.12 * lv + wave), lw / 2, lh / 2, lh * 0.92);
-  grad.addColorStop(0, `rgba(${c}, 0)`);
-  grad.addColorStop(1, `rgba(${c}, ${a})`);
-  g.fillStyle = grad;
-  g.fillRect(0, 0, lw, lh);
-  // 上の縁から、蜜が垂れるように（長さは濃さしだい。ゆっくり揺れる）
-  const n = 9;
-  for (let i = 0; i < n; i++) {
-    const x = (i + 0.5) * lw / n + Math.sin(t * 0.7 + i * 2.1) * 18;
-    const len = lh * (0.06 + 0.16 * lv) * (0.6 + 0.4 * Math.sin(t * 0.9 + i * 1.7) ** 2);
-    const w = 26 + 14 * Math.sin(i * 3.3) ** 2;
-    const dg = g.createLinearGradient(0, 0, 0, len);
-    dg.addColorStop(0, `rgba(${c}, ${a * 0.9})`);
-    dg.addColorStop(1, `rgba(${c}, 0)`);
-    g.fillStyle = dg;
-    g.beginPath();
-    g.moveTo(x - w / 2, 0);
-    g.quadraticCurveTo(x - w * 0.35, len * 0.7, x, len);
-    g.quadraticCurveTo(x + w * 0.35, len * 0.7, x + w / 2, 0);
-    g.closePath();
-    g.fill();
-  }
-  g.restore();
-}
-
-// 自分から押し付けている間：画面のふちが、鼓動に合わせてピンクに脈打つ（離れられなくなると濃く）
-function drawSelfPressVignette(g) {
-  if (!combat.bound) {
-    boundCharm.press = 0;
-    return;
-  }
-  const k = boundCharm.press ?? 0;
-  if (k <= 0.01) return;
-  const { logicalWidth: lw, logicalHeight: lh } = B.render;
-  const locked = Boolean(combat.bound?.selfLocked);
-  const beat = Math.pow(Math.max(0, Math.sin(clock.time * (locked ? 9 : 6.5))), 3);
-  const kick = boundCharm.pressKick ?? 0;
-  g.save();
-  const grad = g.createRadialGradient(lw / 2, lh / 2, lh * (0.42 - 0.08 * kick), lw / 2, lh / 2, lh * 0.95);
-  grad.addColorStop(0, 'rgba(255, 45, 134, 0)');
-  grad.addColorStop(1, `rgba(255, 45, 134, ${(0.28 + 0.2 * beat + 0.18 * kick + (locked ? 0.15 : 0)) * k})`);
-  g.fillStyle = grad;
-  g.fillRect(0, 0, lw, lh);
-  // 画面中央に、うっすら「自分から……」
-  g.globalAlpha = (0.25 + 0.35 * beat) * k;
-  g.font = `900 ${46 + 10 * kick}px ${B.ui.fontFamily}`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillStyle = '#ffd6ec';
-  g.fillText(locked ? '……もう、離れられない' : '自分から……♡', lw / 2, lh * 0.22);
-  g.restore();
-}
-
-// おかわりの誘い：画面の下に、誘いの言葉と答え方。中央に大きなハートが脈打つ
-let encoreHits = [];
-function drawEncore(g) {
-  const enc = combat.encore;
-  encoreHits = [];
-  if (!enc) return;
-  const theme = combat.theme(enc.unit);
-  const { logicalWidth: lw, logicalHeight: lh } = B.render;
-  const left = Math.max(0, 1 - enc.age / enc.timeoutSec);
-  const appear = Math.min(1, enc.age / 0.3);
-  const beat = Math.pow(Math.max(0, Math.sin(clock.time * 6)), 3);
-  g.save();
-  g.globalAlpha = appear;
-  // 画面のふちが甘く染まり、中央に大きなハート
-  const vig = g.createRadialGradient(lw / 2, lh / 2, lh * 0.35, lw / 2, lh / 2, lh * 0.95);
-  vig.addColorStop(0, 'rgba(255, 79, 163, 0)');
-  vig.addColorStop(1, `rgba(255, 79, 163, ${0.25 + 0.15 * beat})`);
-  g.fillStyle = vig;
-  g.fillRect(0, 0, lw, lh);
-  g.textBaseline = 'middle';
-  // 枠
-  const w = 640;
-  const h = 96;
-  const x = (lw - w) / 2;
-  const y = lh - 230;
-  g.fillStyle = 'rgba(30, 6, 30, 0.9)';
-  g.beginPath();
-  g.roundRect(x, y, w, h, 14);
-  g.fill();
-  g.lineWidth = 2;
-  g.strokeStyle = theme.main;
-  g.shadowColor = theme.main;
-  g.shadowBlur = 14 + 10 * beat;
-  g.stroke();
-  g.shadowBlur = 0;
-  g.textAlign = 'left';
-  g.font = `bold 13px ${B.ui.fontFamily}`;
-  g.fillStyle = theme.glow;
-  g.fillText(`♡ ${enc.unit.name}の、おかわりの誘い`, x + 16, y + 16);
-  g.font = `bold 18px ${B.ui.fontFamily}`;
-  g.fillStyle = '#fff0f7';
-  g.fillText(`「${enc.line}」`, x + 16, y + 44, w - 32);
-  g.font = `bold 15px ${B.ui.fontFamily}`;
-  const mp = input.pointer;
-  const answers = [['accept', '1 もう一回……♡', '#ff4fa3', x + 16], ['refuse', '2 離れる', '#d9c6e6', x + 190]];
-  for (const [answer, label, color, ax] of answers) {
-    const tw = g.measureText(label).width;
-    const r = { answer, x: ax - 6, y: y + 62, w: tw + 12, h: 24 };
-    encoreHits.push(r);
-    const hover = mp.x >= r.x && mp.x <= r.x + r.w && mp.y >= r.y && mp.y <= r.y + r.h;
-    g.fillStyle = hover ? 'rgba(255, 79, 163, 0.35)' : 'rgba(255, 255, 255, 0.08)';
-    g.beginPath();
-    g.roundRect(r.x, r.y, r.w, r.h, 7);
-    g.fill();
-    g.fillStyle = color;
-    g.fillText(label, ax, y + 74);
-  }
-  g.fillStyle = 'rgba(0, 0, 0, 0.6)';
-  g.fillRect(x + w - 166, y + 68, 150, 10);
-  g.fillStyle = theme.main;
-  g.fillRect(x + w - 166, y + 68, 150 * left, 10);
-  g.font = `11px ${B.ui.fontFamily}`;
-  g.fillStyle = '#cbbbd0';
-  g.fillText('答えないと……', x + w - 166, y + 88);
-  g.restore();
-}
-
-
-// マウスの位置（論理座標）→ マス。キャラの絵（足元より上）を押しても、そのキャラのマスにする
-function tileAtPointer(x, y) {
-  const T = B.tile.size;
-  let best = null;
-  for (const u of exploration.units) {
-    if (u === exploration.hero || !exploration.map.isVisible(u.tx, u.ty)) continue;
-    const f = battleFx.toScreen(u.tx * T + T / 2, u.ty * T + T);
-    if (x >= f.x - T * 0.4 && x <= f.x + T * 0.4 && y >= f.y - B.tile.spriteH * 0.9 && y <= f.y) {
-      if (!best || f.y > best.fy) best = { tx: u.tx, ty: u.ty, fy: f.y };
-    }
-  }
-  if (best) return best;
-  const o = battleFx.toScreen(0, 0);
-  return { tx: Math.floor((x - o.x) / T), ty: Math.floor((y - o.y) / T) };
-}
-
-// 自分のターン（接敵中）：いま攻撃できるマスを緑で示す（剣は正面と斜め前の 3 マス、拳は正面）
-function drawAttackTiles(g) {
-  if (titleActive || !canExplore() || exploration.phaseBusy() || combat.bound || combat.defeated) return;
-  if (!exploration.engaged()) return;
-  const hero = exploration.hero;
-  const T = B.tile.size;
-  const tiles = combat.attackTiles(hero.dir.dx, hero.dir.dy);
-  const pulse = 0.5 + 0.5 * Math.sin(clock.time * 5);
-  g.save();
-  const previews = [];
-  for (const t of tiles) {
-    if (!exploration.map.isWalkable(t.tx, t.ty) && !exploration.unitAt(t.tx, t.ty)) continue;
-    const u = exploration.unitAt(t.tx, t.ty);
-    const foe = u?.kind === 'enemy';
-    if (foe && u.hp > 0 && exploration.map.isVisible(t.tx, t.ty)) previews.push({ u, t });
-    const s = battleFx.toScreen(t.tx * T, t.ty * T);
-    g.globalAlpha = foe ? 0.32 + 0.18 * pulse : 0.16;
-    g.fillStyle = foe ? '#4dff88' : '#7dffaa';
-    g.beginPath();
-    g.roundRect(s.x + 4, s.y + 4, T - 8, T - 8, 8);
-    g.fill();
-    g.globalAlpha = foe ? 0.9 : 0.45;
-    g.lineWidth = foe ? 2.5 : 1.5;
-    g.strokeStyle = '#3dff7a';
-    g.stroke();
-  }
-  g.restore();
-  // 予想ダメージと、さわり率（拳）：攻撃できる子のマスの下に
-  for (const { u, t } of previews) drawAttackPreview(g, u, battleFx.toScreen(t.tx * T, t.ty * T), T);
-}
-
-// 攻撃できる子に添える札：「⚔ 予想 120〜150」「♡ さわり 5%」（倒せそうなら「撃破」）
-function drawAttackPreview(g, u, s, T) {
-  const pv = combat.damagePreview(u);
-  if (!pv) return;
-  const touch = combat.touchRateFor(u);
-  const lines = [{ text: `⚔ ${pv.min}〜${pv.max}${pv.kill ? ' 撃破' : ''}`, color: pv.kill ? '#ffe066' : '#ffffff' }];
-  if (touch != null) lines.push({ text: `♡ さわり ${Math.round(touch * 100)}%`, color: touch >= 0.08 ? '#ff4f9a' : '#ffb3d9' });
-  g.save();
-  g.font = `bold 12px ${B.ui.fontFamily}`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.lineJoin = 'round';
-  const w = Math.max(...lines.map((l) => g.measureText(l.text).width)) + 12;
-  const h = lines.length * 15 + 6;
-  const x = s.x + T / 2;
-  const y = s.y + T + 2;
-  g.globalAlpha = 0.9;
-  g.fillStyle = 'rgba(10, 30, 18, 0.82)';
-  g.strokeStyle = '#3dff7a';
-  g.lineWidth = 1.2;
-  g.beginPath();
-  g.roundRect(x - w / 2, y, w, h, 6);
-  g.fill();
-  g.stroke();
-  g.globalAlpha = 1;
-  lines.forEach((l, i) => {
-    g.lineWidth = 3;
-    g.strokeStyle = 'rgba(0, 0, 0, 0.85)';
-    g.strokeText(l.text, x, y + 10 + i * 15);
-    g.fillStyle = l.color;
-    g.fillText(l.text, x, y + 10 + i * 15);
-  });
-  g.restore();
-}
-
-// 「自分のターン」「連撃！」の表示
-function drawTurnBanner(g) {
-  const sec = exploration.turnBannerSec ?? 0;
-  if (sec <= 0 || titleActive) return;
-  const total = B.turn.bannerSec;
-  const t = 1 - sec / total;
-  const a = Math.min(1, t / 0.15, sec / 0.25);
-  const { logicalWidth: lw } = B.render;
-  const y = 150;
-  const combo = (exploration.turnLabel ?? '').startsWith('連撃');
-  g.save();
-  g.globalAlpha = a;
-  const grad = g.createLinearGradient(0, y - 26, 0, y + 26);
-  grad.addColorStop(0, combo ? 'rgba(90, 60, 0, 0)' : 'rgba(0, 60, 30, 0)');
-  grad.addColorStop(0.5, combo ? 'rgba(90, 60, 0, 0.75)' : 'rgba(0, 60, 30, 0.75)');
-  grad.addColorStop(1, combo ? 'rgba(90, 60, 0, 0)' : 'rgba(0, 60, 30, 0)');
-  g.fillStyle = grad;
-  g.fillRect(0, y - 26, lw, 52);
-  g.font = `900 ${30 + 6 * Math.max(0, 1 - t * 4)}px ${B.ui.fontFamily}`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.lineJoin = 'round';
-  g.lineWidth = 6;
-  g.strokeStyle = 'rgba(0, 20, 10, 0.9)';
-  const text = exploration.turnLabel ?? '自分のターン';
-  g.strokeText(text, lw / 2, y);
-  g.fillStyle = combo ? '#ffe066' : '#7dffaa';
-  g.fillText(text, lw / 2, y);
-  g.restore();
-}
-
-// マウスの下のマスを、ハートの枠で示す（敵なら攻撃、行商ちゃんなら話す、遠くなら歩く）
-function drawPointerTile(g) {
-  if (titleActive || !canExplore() || exploration.phaseBusy()) return;
-  const p = input.pointer;
-  const { logicalWidth: lw, logicalHeight: lh } = B.render;
-  if (p.x <= 0 || p.y <= 0 || p.x >= lw || p.y >= lh) return;
-  const tile = tileAtPointer(p.x, p.y);
-  const map = exploration.map;
-  if (tile.tx < 0 || tile.ty < 0 || tile.tx >= map.w || tile.ty >= map.h) return;
-  if (!map.explored[tile.ty * map.w + tile.tx]) return;
-  const hero = exploration.hero;
-  const unit = exploration.unitAt(tile.tx, tile.ty);
-  const self = tile.tx === hero.tx && tile.ty === hero.ty;
-  if (!self && !map.isWalkable(tile.tx, tile.ty)) return;
-  const d = Math.max(Math.abs(tile.tx - hero.tx), Math.abs(tile.ty - hero.ty));
-  let label = '';
-  let color = '#ffd6ec';
-  if (self) label = exploration.onStairs ? '階段を降りる' : '足踏み';
-  else if (unit?.kind === 'enemy') {
-    label = combat.gaze.locked && combat.gaze.target === unit ? '目が離せない……' : `${d === 1 ? '攻撃' : '近づく'}（Shift＋右クリックで調べる）`;
-    color = PINK_HOVER;
-    drawGazeRing(g, unit);
-  }
-  else if (unit?.kind === 'npc') { label = d === 1 ? '話す' : '近づく'; color = '#ffd36b'; }
-  else if (exploration.travel && exploration.travel.tx === tile.tx && exploration.travel.ty === tile.ty) label = '移動中';
-  const T = B.tile.size;
-  const s = battleFx.toScreen(tile.tx * T, tile.ty * T);
-  const pulse = 0.55 + 0.25 * Math.sin(clock.time * 6);
-  g.save();
-  g.lineWidth = 2.5;
-  g.strokeStyle = color;
-  g.globalAlpha = pulse;
-  g.shadowColor = color;
-  g.shadowBlur = 10;
-  g.beginPath();
-  g.roundRect(s.x + 3, s.y + 3, T - 6, T - 6, 10);
-  g.stroke();
-  g.globalAlpha = 1;
-  g.shadowBlur = 0;
-  if (label) {
-    g.font = `bold 12px ${B.ui.fontFamily}`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.lineJoin = 'round';
-    g.lineWidth = 4;
-    g.strokeStyle = 'rgba(40, 0, 25, 0.9)';
-    g.strokeText(`♡ ${label}`, s.x + T / 2, s.y + T - 10);
-    g.fillStyle = color;
-    g.fillText(`♡ ${label}`, s.x + T / 2, s.y + T - 10);
-  }
-  g.restore();
-}
-const PINK_HOVER = '#ff4fa3';
-
-// 見つめている敵の頭上に、溜まっていく輪（満ちると「目が離せない」）
-function drawGazeRing(g, unit) {
-  const gz = combat.gaze;
-  if (gz.target !== unit || gz.sec <= 0) return;
-  const th = combat.theme(unit);
-  const h = battleFx.toScreen(combat.body(unit).x, combat.head(unit).y - 30);
-  const k = Math.min(1, gz.sec / B.gaze.startSec);
-  const beat = 0.5 + 0.5 * Math.sin(clock.time * (6 + 6 * gz.intensity()));
-  g.save();
-  g.lineWidth = 3;
-  g.strokeStyle = 'rgba(0, 0, 0, 0.5)';
-  g.beginPath();
-  g.arc(h.x, h.y, 11, 0, Math.PI * 2);
-  g.stroke();
-  g.strokeStyle = th.main;
-  g.shadowColor = th.main;
-  g.shadowBlur = 8 + 8 * beat;
-  g.beginPath();
-  g.arc(h.x, h.y, 11, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k);
-  g.stroke();
-  g.font = `bold ${gz.locked ? 14 + 3 * beat : 12}px ${B.ui.fontFamily}`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillStyle = gz.locked ? th.main : '#ffd6ec';
-  g.fillText('♥', h.x, h.y + 1);
-  g.restore();
-}
-
-
-// ずるっこ悪魔ちゃんの罠：足元に、脈打つハートの魔法陣（見えているマスだけ）
-// 特別な階のマス：カジノのルーレット（金の輪と、回る星）・必殺技の印（金のハート）
-// 繁華街：夕暮れから夜へ、画面が紫に沈んでいく（夜はネオンの桃色が縁ににじむ）
 // マップの上に描くもの（ui/worldOverlays.js）
 const world = createWorldOverlays({ B, save, combat, exploration, battleFx, clock, isTitle: () => titleActive });
 
@@ -2837,15 +2221,15 @@ function render() {
   if (rubGaze) drawRubGazeVeil(gHires, rubGaze.k);
   drawNpcLabels(gHires);
   drawBaseLabels(gHires);   // 拠点の置き物・立ち姿の名札
-  drawDrainAuras(gHires);
-  drawHeroDensityAura(gHires);
+  effects.drawDrainAuras(gHires);
+  effects.drawHeroDensityAura(gHires);
   world.drawDarkness(gHires);
   world.drawDusk(gHires);   // 夕暮れの野ばら
   world.drawWarnTiles(gHires);    // 予告のマス（シーフちゃんの背中 など）
   world.drawHeroBadges(gHires);   // 主人公の頭の上の札（女の子の内部値）
   world.drawDreamFog(gHires);   // 夢の霧（視界を奪う技）
-  drawAttackTiles(gHires);
-  drawPointerTile(gHires);
+  effects.drawAttackTiles(gHires);
+  effects.drawPointerTile(gHires);
   charmTouch.draw(gHires, (u) => combat.theme(u), (attr) => ATTRS[attr]?.label ?? '', B.ui.fontFamily);
   charmBurn.draw(gHires);   // 目に焼き付いたチャームポイント（見せつけ返し）
   for (const v of Object.values(charmDocks)) v.draw(gHires);   // 焼き付いた胸・見物しているむちむちギャル
@@ -2877,7 +2261,7 @@ function render() {
   if (!titleActive) withHudScale(gHires, hudK, 16, gaugeY, () => drawDensityDanger(gHires, { width: B.render.logicalWidth, height: B.render.logicalHeight, density: combat.expDensity(), time: clock.time, B, gaugeX: 16, gaugeY: gaugeY + 160, font: B.ui.fontFamily, bound: Boolean(combat.bound) }));
   crest.draw(gHires, B.ui.fontFamily, { y: crestY });
   skillHud.drawBanner(gHires);
-  drawTurnBanner(gHires);
+  effects.drawTurnBanner(gHires);
   flashbackFx.drawOverlay(gHires);
   if (!soloView.active()) floatLog.draw(gHires, logRect());   // その子のシーンの間は、台詞と重ならないように隠す
   // 状態アイコンにカーソルを合わせたら、名前と状態
@@ -2902,18 +2286,18 @@ function render() {
   if (!skillHud.banner) npcView.draw(gHires, npcAnchor, (u) => combat.theme(u), (a) => combat.adventurerLevel(a));   // 技名の帯の間は出さない
   hud.drawTooltip(gHires);
   debugHud.draw(gHires, debugLines());
-  drawBindFormation(gHires);
+  effects.drawBindFormation(gHires);
   drawEdgeGauge(gHires);
-  drawSoftEdge(gHires, clock.realDtSec);
-  drawSelfPressVignette(gHires);
-  drawSameAttrEmblem(gHires);
+  effects.drawSoftEdge(gHires, clock.realDtSec);
+  effects.drawSelfPressVignette(gHires);
+  effects.drawSameAttrEmblem(gHires);
   encoreShow.update(clock.realDtSec);
   encoreShow.draw(gHires);
-  drawEncore(gHires);
-  drawBoundGauge(gHires);
+  effects.drawEncore(gHires);
+  effects.drawBoundGauge(gHires);
   if (levelOnTop) levelHud.draw(gHires, combat.hs, B.ui.fontFamily);   // 拘束中・技名の帯の間は、レベルがいちばん上（吸われていくのが見えるように）
-  drawBlackout(gHires);   // 敗北の暗転（HUD ごと覆う）
-  if (clock.reasons.has('esc')) drawPauseText(gHires);   // Esc の一時停止だけ（タイトル・拠点・夢の裏には出さない）
+  effects.drawBlackout(gHires);   // 敗北の暗転（HUD ごと覆う）
+  if (clock.reasons.has('esc')) effects.drawPauseText(gHires);   // Esc の一時停止だけ（タイトル・拠点・夢の裏には出さない）
   mouseHud.update({
     visible: !titleActive && !recapView.active() && !combat.bound,   // 拘束中は、メニューのボタンを出さない
     base: Boolean(exploration.base),
@@ -2950,7 +2334,7 @@ function startDefeatSkip() {
   if (defeatSkip || !exploration.defeatSeq) return;
   defeatSkip = true;
   audio.setSeSilenced(true);
-  Object.assign(blackout, { target: 1, rate: Math.max(blackout.rate, 2.5) });   // すぐに真っ暗に（回想へ進む合図は defeatFade のまま）
+  Object.assign(effects.blackout, { target: 1, rate: Math.max(effects.blackout.rate, 2.5) });   // すぐに真っ暗に（回想へ進む合図は defeatFade のまま）
 }
 function endDefeatSkip() {
   if (!defeatSkip) return;
@@ -3037,14 +2421,14 @@ function loop(nowMs) {
   });
   boundCharm.update(dt);
   levelHud.update(dt, combat.hs);
-  updateDensityMood(dt);
+  effects.updateDensityMood(dt);
   crest.update(dt);
   recapView.update(clock.realDtSec);
   soloView.update(dt);
   heartFx.update(dt);
   kissMarks.update(dt);
   floatLog.update(dt);
-  updateBlackout(dt);
+  effects.updateBlackout(dt);
   render();
 }
 requestAnimationFrame(loop);
