@@ -21,7 +21,6 @@ import { shiftCorruption } from '../data/corruption.js';
 
 const SPOT = {
   napRoom: { label: '寝室', color: '#c9b8ff' },
-  thiefVault: { label: '金庫', color: '#ffd36b' },
   foxOmikuji: { label: '社', color: '#ff8fb0' },
   chinaScroll: { label: '秘伝書', color: '#ff6f6f' },
   policeCheck: { label: '検問', color: '#6fa8ff' },
@@ -146,9 +145,8 @@ export const eventMethods = {
     if (floor < E.minFloor || Math.random() >= E.floorChance) return null;
     const run = this.save.currentRun;
     const pool = Object.entries(E.weights).filter(([id]) => {
-      if (this.eventState(id).done && id !== 'thiefVault') return false;
-      if (id === 'thiefVault') return (run.fencedGear ?? []).length > 0 || (this.p.stolenItems ?? []).length > 0;
-      return true;
+      if (id === 'thiefVault') return false;   // 2026-11-27：盗品のクエストは削除
+      return !this.eventState(id).done;
     });
     if (!pool.length) return null;
     let r = Math.random() * pool.reduce((s, [, w]) => s + w, 0);
@@ -240,7 +238,6 @@ export const eventMethods = {
     }
     this.exp.hazards = this.hazards().filter((h) => h !== spot);
     if (spot.ev === 'napRoom') this.eventNap(spot);
-    else if (spot.ev === 'thiefVault') this.eventVault(spot);
     else if (spot.ev === 'foxOmikuji') this.eventOmikuji(spot);
     else if (spot.ev === 'chinaScroll') this.eventScroll(spot);
     else if (spot.ev === 'policeCheck') this.eventCheckpoint(spot);
@@ -284,28 +281,6 @@ export const eventMethods = {
       this.w10AddDrowsy?.(E.drowsy, maid);
     }
     this.eventAdvance('napRoom');
-  },
-
-  // 隠し金庫：盗品がぜんぶ戻る。盗賊お姉さんが帰ってくる
-  eventVault(spot) {
-    const run = this.save.currentRun;
-    const p = this.p;
-    const gear = run.fencedGear ?? [];
-    const items = p.stolenItems ?? [];
-    const names = [];
-    for (const g of gear) { this.fenceReturn(g); names.push(g.item?.name ?? RELICS[g.id]?.name ?? '装備'); }
-    for (const it of items) { p.consumables[it.id] = (p.consumables[it.id] ?? 0) + 1; names.push('アイテム'); }
-    run.fencedGear = [];
-    p.stolenItems = [];
-    const hero = this.exp.hero;
-    const hb = this.body(hero);
-    this.fx({ type: 'burst', x: hb.x, y: hb.y - 20, shapes: ['star', 'dot'], colors: ['#ffd36b', '#fff2b0', '#ffffff'], count: 30, speed: [80, 220], size: [4, 9], life: 0.9 });
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 90, text: names.length ? `隠し金庫を開けた！ 盗品が戻ってきた（${names.length} 個）` : '隠し金庫を開けた……空っぽだ', color: '#ffd36b', size: 20, life: 2.0 });
-    this.emit('se', { id: 'coinTribute', tx: hero.tx, ty: hero.ty });
-    const m = this.eventSpawnNear('mercenary', spot.x, spot.y);
-    if (m) this.speak(m, 'ちょっと。……それ、あたしの金庫なんだけど？');
-    this.w10Log(`隠し金庫から、盗品を取り返した${names.length ? `（${names.length} 個）` : ''}。……盗賊お姉さんが帰ってきた`);
-    this.eventAdvance('thiefVault');
   },
 
   // 狐の社：おみくじ。凶・大凶で、イベントが進む

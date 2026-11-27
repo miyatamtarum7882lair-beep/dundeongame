@@ -3,7 +3,6 @@
 //   所持金        save.currentRun.gold（ランごと。敗北するとすべて貢がされる）
 //   装備          武器 hero.weaponItem・防具 persistent.equipment.armor・装飾品 currentRun.relics / relicBag（data/equipment.js。どれもその冒険だけ）
 //   アイテム      save.persistent.consumables[id] = 個数
-//   盗まれた物    save.persistent.stolenItems = [{ id, raceId }]（行商ちゃんの店で買い戻せる）
 //   貢いだ額      save.persistent.tributes[raceId]
 //   拠点          save.persistent.baseUpgrades[id] = 段階、雪辱ポイントは persistent.rp
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
@@ -22,7 +21,6 @@ import { RELICS, hasCurse } from '../data/relics.js';
 import { collectDebuffs } from '../ui/debuffPanel.js';
 import { easePermanentDebuff, listPermanentDebuffs } from './permanentDebuffs.js';
 import { RUN_SKILLS_BY_ID, runSkillCandidates, slotOpenFor, runSkillDesc, skillLevelDiff } from '../data/runSkills.js';
-import { gearBuyBackBase } from './combatFence.js';
 
 export function ensureEconomy(p) {
   p.equipment ??= {};
@@ -34,7 +32,6 @@ export function ensureEconomy(p) {
   if (p.equipment.armor === undefined) p.equipment.armor = null;
   p.consumables ??= {};
   for (const id of Object.keys(ITEMS)) p.consumables[id] ??= 0;
-  p.stolenItems ??= [];
   p.tributes ??= {};
   p.baseUpgrades ??= {};
   return p;
@@ -153,12 +150,8 @@ export class Economy {
       if (owned.length) {
         const id = owned[Math.floor(Math.random() * owned.length)];
         this.p.consumables[id] -= 1;
-        // シーフ系の子は、盗品を持ったまま（倒せば取り返せる。行商ちゃんに売られると、買い戻しに並ぶ）
-        if (c.fenceHold?.(e, { kind: 'item', id })) c.w10Log(`${e.name}に「${ITEMS[id].name}」を盗まれた！ 倒せば取り返せる`);
-        else {
-          this.p.stolenItems.push({ id, raceId: e.speciesId });
-          c.emit('log', 'itemStolen', { name: e.name, item: ITEMS[id].name });
-        }
+        // 2026-11-27：盗まれた物は、それきり（取り返す・買い戻すクエストは削除）
+        c.emit('log', 'itemStolen', { name: e.name, item: ITEMS[id].name });
         c.fx({ type: 'callout', delay: 0.35, x: c.body(e).x, y: c.head(e).y - 30, text: `${ITEMS[id].name}、もーらい♡`, color: c.theme(e).main, size: 18 });
       }
     }
@@ -200,44 +193,6 @@ export class Economy {
     c.emit('log', 'baseUpgradeDrained', { name: e.name, upgrade: up.name, from: before, to: before - 1 });
     c.emit('persist');
     return { id, name: up.name, before, after: before - 1 };
-  }
-
-  // ---- ポーチを漁られる（シーフ系の子だけ）----
-  // 隣にいるシーフ（または拘束しているシーフ）がポーチを漁り、アイテム・持ち物の装飾品を盗む。
-  //   盗まれると、取り返すクエストが始まる（battle/combatFence.js の fenceQuest。倒せば取り返せる・行商ちゃんに売られると失敗）
-  canSnatch(e) {
-    if (!e || e.kind !== 'enemy' || !this.combat.isFenceThief?.(e)) return false;
-    if ((e.snatchCooldown ?? -Infinity) > this.combat.exp.turnCount) return false;
-    return Object.entries(this.p.consumables).some(([id, n]) => n > 0 && ITEMS[id]);
-  }
-
-  /** シーフがポーチを漁って、盗む（クエストの始まり）。盗んだ物を返す */
-  snatchAndUse(e) {
-    if (!this.canSnatch(e)) return null;
-    const c = this.combat;
-    const S = this.B.itemSnatch;
-    e.snatchCooldown = c.exp.turnCount + S.cooldownTurns;
-    c.actedThisTurn = true;
-    const pool = Object.entries(this.p.consumables).filter(([id, n]) => n > 0 && ITEMS[id]).map(([id]) => ({ kind: 'item', id }));
-    const pick = pool[Math.floor(Math.random() * pool.length)];
-    this.p.consumables[pick.id] -= 1;
-    const loot = { kind: pick.kind, id: pick.id };
-    const hero = c.exp.hero;
-    const hb = c.body(hero);
-    const eb = c.body(e);
-    const eh = c.head(e);
-    const th = c.theme(e);
-    const name = pick.kind === 'item' ? ITEMS[pick.id].name : RELICS[pick.id]?.name ?? 'レリック';
-    e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
-    c.emit('anim', { unit: e, tag: 'skill_blowKiss' });
-    c.fx({ type: 'ring', x: hb.x, y: hb.y + 6, r: 30, squash: 0.6, color: th.main, width: 3, alpha: 0.7, life: 0.4 });
-    c.fx({ type: 'flow', delay: 0.25, from: { x: hb.x, y: hb.y + 4 }, to: { x: eb.x, y: eh.y }, shapes: ['star', 'heart', 'dot'], colors: ['#ffffff', '#9fe3ff', th.main], count: 14, size: [4, 8], life: 0.6, glow: true });
-    c.fx({ type: 'callout', delay: 0.3, x: eb.x, y: eh.y - 34, text: `${name}、もーらい♡`, color: th.main, size: 20, life: 1.3 });
-    c.emit('se', { id: 'pouchRummage', tx: e.tx, ty: e.ty });
-    c.emit('log', 'itemSnatched', { name: e.name, item: name });
-    c.fenceHold(e, loot);   // 盗品として持つ（取り返すクエストが始まる）
-    c.emit('persist');
-    return loot;
   }
 
   // 拘束中のおねだりに、お金を差し出す（貢ぎ）。脱出が進む代わりに、その敵が強くなる
@@ -476,28 +431,6 @@ export class Economy {
   buyItem(id, method) {
     const res = this.pay(this.price(ITEMS[id].price), method);
     if (res.ok) this.p.consumables[id] = (this.p.consumables[id] ?? 0) + 1;
-    return res;
-  }
-
-  buyBack(index, method) {
-    const st = this.p.stolenItems[index];
-    if (!st) return { ok: false, message: 'もう無い' };
-    const res = this.pay(this.price(ITEMS[st.id].price * this.B.merchant.buyBackMul * (st.priceMul ?? 1)), method);
-    if (!res.ok) return res;
-    this.p.stolenItems.splice(index, 1);
-    this.p.consumables[st.id] = (this.p.consumables[st.id] ?? 0) + 1;
-    return res;
-  }
-
-  /** 売られた装備を買い戻す（currentRun.fencedGear） */
-  buyBackGear(index) {
-    const g = this.run.fencedGear?.[index];
-    if (!g) return { ok: false, message: 'もう無い' };
-    const res = this.pay(this.price(gearBuyBackBase(this.B, g)));
-    if (!res.ok) return res;
-    this.run.fencedGear.splice(index, 1);
-    this.combat.fenceReturn(g);
-    this.combat.emit('persist');
     return res;
   }
 

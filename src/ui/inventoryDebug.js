@@ -136,16 +136,6 @@ export function buildInventoryDebug(save, B, onChange) {
       }));
     }
 
-    // ---- 盗まれた物 ----
-    root.append(heading('盗まれた物'));
-    const stolen = p.stolenItems.map((s) => ITEMS[s.id]?.name ?? s.id).join('・') || 'なし';
-    row(root, `${p.stolenItems.length} 個`, el('span', stolen, { color: '#cbbbd0' }),
-      btn('取り返す（持ち物に戻す）', () => {
-        for (const s of p.stolenItems) p.consumables[s.id] = (p.consumables[s.id] ?? 0) + 1;
-        p.stolenItems.length = 0;
-        changed();
-      }),
-      btn('消す', () => { p.stolenItems.length = 0; changed(); }));
   }
 
   render();

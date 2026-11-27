@@ -698,7 +698,6 @@ export const gimmickMethods = {
     for (const d of this.decoysOf(enemy)) this.decoyKilled(d, 0.2);
     this.exp.barriers = this.barriers().filter((b) => !(b.owner === enemy.id && b.untilOwnerDies));
     this.exp.hazards = this.hazards().filter((h) => !(h.owner === enemy.id && (h.follow || h.kind === 'zone')));
-    this.fenceOnKill?.(enemy);   // 盗品の闇取引：盗品を取り返す
     this.eventsOnKill?.(enemy);   // 目覚めた子：雪辱ポイントが多め
     this.w10OnKill?.(enemy);   // 強敵・第6弾：奪われた武器・賭け・双子
     this.synergyOnKill?.(enemy);   // 相乗効果：仇討ち・支えあい

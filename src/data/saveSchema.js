@@ -79,7 +79,6 @@ export const saveSchema = {
     consumables: { purifyingDrop: 0, manaVial: 0, trapSight: 0, purityWater: 0 },
     // 防具（data/equipment.js）。その冒険だけ。武器は currentRun.hero.weaponItem、レリックは currentRun.relics / relicBag
     equipment: { armor: null },
-    stolenItems: [],   // v14 盗まれたアイテム { id, raceId }（行商ちゃんの店で買い戻せる）
     tributes: {},      // v14 種族ID → 貢いだお金の累計
     events: {},        // イベントの進み具合 ID → { n, seen, done }（data/events.js）
     skillTrees: {},    // 敵ごとのスキルツリー（battle/skillTree.js）：{ pts: { charm, cruel, tease }, complete }。ゲームをまたいで残る

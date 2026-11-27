@@ -286,7 +286,6 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
     if (exp.save?.currentRun?.hero?.stolenBy === u.id) tags.push(['武器を持ってる', '#ffcf6b']);
     const loot = (exp.save?.currentRun?.loot ?? []).filter((l) => l.thiefId === u.id).length;
     if (loot) tags.push([`盗品 ×${loot}`, '#ffd36b']);
-    if (u.fenceSold) tags.push(['闇取引♡', '#ff4fa3']);
     if (u.kind === 'enemy' && awakeningsOf(exp.save?.persistent, u.speciesId).length) tags.push([`目覚め♡×${awakeningsOf(exp.save.persistent, u.speciesId).length}`, '#ff2d86']);
     if (u.sealTurns > 0) tags.push([`封印 ${u.sealTurns}`, '#e0c0ff']);
     if (u.muchi > 0) tags.push([`むちむち×${u.muchi}`, '#7fc8ff']);   // 青髪ギャル

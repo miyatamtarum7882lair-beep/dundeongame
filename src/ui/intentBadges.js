@@ -27,7 +27,6 @@ export const INTENT_STYLE = {
   chargeUp: { label: '溜め', color: '#ffb020', heart: true },
   callAllies: { label: '仲間を呼ぶ', color: '#ffd36b', heart: false },
   primp: { label: 'おめかし', color: '#ff9fd0', heart: false },
-  snatch: { label: 'ポーチを狙っている', color: '#9fe3ff', heart: false },
   flee: { label: '逃げようとしている', color: '#c9b8ff', heart: false }
 };
 
@@ -400,7 +399,6 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
     if (it.kind === 'callAllies' || it.kind === 'primp') sub = 'この番に叩けば、止められる';
     if (it.kind === 'cover') sub = `${it.allyName ?? '仲間'}を、かばう`;
     if (it.kind === 'pincer') sub = '両側から挟まれる';
-    if (it.kind === 'snatch') sub = '隣に来ると、道具を盗まれる';
     if (it.kind === 'flee') sub = '逃げきられると、回復される';
     if (u.telegraph?.kind === 'path') sub = sub ? `${sub}（矢印から外れれば空振り）` : '矢印から外れれば空振り';
     if (u.telegraph?.kind === 'area') sub = sub ? `${sub}（塗られたマスの外へ）` : '塗られたマスの外へ出れば外れる';

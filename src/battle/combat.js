@@ -51,7 +51,6 @@ import { skillTypeMethods } from './skillTypes.js';
 import { intentPlusMethods } from './combatIntents.js';
 import { gimmickMethods } from './combatGimmick.js';
 import { wave10Methods } from './combatWave10.js';
-import { fenceMethods } from './combatFence.js';
 import { eventMethods } from './combatEvents.js';
 import { climaxKindMethods } from './climaxKind.js';
 import { treeMethods } from './combatTree.js';
@@ -269,7 +268,6 @@ export class Combat extends Emitter {
     this.bonds.reset();
     this.save.currentRun.gazeLock = 0;
     this.resetGimmicks();   // 強敵の仕掛け（結界・場・罠・投げキッス・しーっ）
-    this.resetFence();      // 盗品の闇取引：持ち逃げされた物は、行商ちゃんの買い戻しへ
     this.resetWave10();     // 強敵・第6弾（奪われた武器は戻る・尻の重みなど）
   }
 
@@ -456,7 +454,6 @@ mixin(Combat,
   gimmickMethods,
   wave10Methods,
   enemySynergyMethods,
-  fenceMethods,
   eventMethods,
   climaxKindMethods,
   treeMethods,

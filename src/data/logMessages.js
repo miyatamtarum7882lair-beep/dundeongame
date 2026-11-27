@@ -283,14 +283,6 @@ export const LOG_KINDS = {
     mark: '▲', color: 'gold', importance: 'major', se: 'learn',
     text: '勇者の力が少し戻った！（+{ups} → Lv{level}）'
   },
-  itemSnatched: {
-    mark: '▼', color: 'pink', importance: 'major', se: null,
-    text: '{name}に{item}を奪われた！'
-  },
-  itemSnatchUsed: {
-    mark: '♥', color: 'pink', importance: 'major', se: null,
-    text: '{name}：{text}'
-  },
   temptStreakCaptured: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: '誘惑に{n}回続けて乗ってしまい、{name}にそのまま抱かれてしまった'

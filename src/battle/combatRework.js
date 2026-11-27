@@ -77,7 +77,6 @@ export const reworkMethods = {
 
   /**
    * 気まぐれ猫：武器をくわえている間は、2 ターンに 1 回しか動かない（取り返しやすい）。休む番なら true
-   *   行商ちゃんへ売りに行くとき（combatFence.fenceAct）も同じ
    */
   whimRests(e) {
     if (e?.speciesId !== 'whimCat' || this.save.currentRun.hero?.stolenBy !== e.id) return false;

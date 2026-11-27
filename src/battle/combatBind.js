@@ -345,11 +345,6 @@ export const bindMethods = {
     bound.elapsed += 1;
     bound.idleSec += 1;
     if (tickPressure(this, bound)) this.refreshBoundRequirement();
-    // 拘束中、動けないうちにポーチを漁られる
-    if (Math.random() < this.B.itemSnatch.bindChancePerSec) {
-      const binder = bound.binders?.[Math.floor(Math.random() * bound.binders.length)]?.unit;
-      if (binder) this.eco.snatchAndUse(binder);
-    }
     if (bound.idleSec >= this.B.bound.idleSurrenderSec) {
       bound.surrenderRate = Math.min(1, bound.surrenderRate + this.B.bound.surrenderPerIdleSec);
       this.refreshBoundRequirement();

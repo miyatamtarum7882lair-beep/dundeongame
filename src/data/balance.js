@@ -1010,17 +1010,6 @@ export const B = deepFreeze(withStage1Rework({
     loseChance: 0.35       // その子への負け癖が進む確率
   },
   // 敵にアイテムを奪われ、その場で使われてしまう
-  itemSnatch: {
-    chance: 0.12,             // 隣にいる敵が、行動の代わりにポーチを漁る確率
-    bindChancePerSec: 0.04,   // 拘束中、1秒ごとに漁られる確率
-    cooldownTurns: 8,         // 同じ敵が次に漁るまで
-    healRate: 0.2,            // 魔力の小瓶：敵の HP 回復
-    mpStealRate: 0.15,        // 魔力の小瓶：口移しで主人公の MP を奪う（最大MP比）
-    incenseGain: 2,           // 安らぎの香：その子の匂いに変えて焚かれ、その子の蓄積デバフが増える
-    perfumeGain: 1,           // 誘惑の香水：見えている敵みんなの蓄積デバフが増える
-    temptTurns: 4,            // 浄めの雫：誘惑受容
-    amuletExp: 60             // 身代わりのお守り：キスで穢されて砕かれ、その子が経験値を得る
-  },
   // 拘束中のおねだりに「お金を差し出す」（貢ぎ）
   tribute: {
     rate: 0.3,                   // 所持金のこの割合を差し出す
@@ -1032,24 +1021,6 @@ export const B = deepFreeze(withStage1Rework({
   },
   // 拳のさわり率（battle/touchRate.js・data/touchTiers.js）：チャームポイントごとの段階の確率。その子の値は、チャームポイントの平均
   touch: { tierRate: { low: 0.02, mid: 0.04, high: 0.07 } },
-  // 盗品の闇取引（battle/combatFence.js）：シーフ系の子が盗んだ装備・アイテムを、行商ちゃんに売って強くなる
-  fence: {
-    thieves: ['thiefChan'],   // 盗む子の ID（盗んだ物を持ったまま。倒せば取り返せる）
-    // 盗む技が当たったとき、装備（武器・防具・装飾品）も盗まれる確率
-    gearChance: {},         // 技の ID → 確率
-    steps: 2,               // 行商ちゃんへ向かう歩数（1 ターン）。盗賊は逃げ足が速い
-    price: { weapon: [60, 90, 150, 240], armor: 110, relic: 160 },   // 買い戻しの値段（武器は tier ごと）
-    merchantLines: [
-      'ご、ごめんなさい勇者さま……商売は、商売なんです……',
-      'お代はきっちり……あとで買い戻せるように、とっておきますね……',
-      'こ、これ勇者さまの……！ でも、持ち込まれたら断れなくて……'
-    ],
-    thiefLines: [
-      'まいどあり～♡ これで、もっと勝てなくなっちゃうね♡',
-      'あんたの装備、いい値で売れたよ♡ お礼に、たっぷり使ってあげる♡',
-      '取り返したい？ ふふ、じゃあ……奪い返しにおいで♡'
-    ]
-  },
   // 技と能力をリワークした子（battle/combatRework.js）。攻めだけ強く、耐久（HP・回避）はそのまま
   rework: {
     whimCat: { pounceRange: 3, pounceEvery: 3, pounceMpRate: 0.1, flusterTurns: 2, chainMpRate: 0.07, carryMoveEvery: 2 },   // 飛びつき・じゃれつき・武器をくわえている間は 2 ターンに 1 回しか動かない
@@ -2150,7 +2121,7 @@ export const B = deepFreeze(withStage1Rework({
   //   pincer：挟み撃ち（styles の子が、近くの仲間と）／cover：かばう（仲間の HP が allyHp を切ったら）
   //   chargeUp：溜めの大技（turns ターン溜めて、威力 ×powerMul・蓄積デバフ ×condMul。回避できない。溜めの間に最大 HP の breakRate を削ると崩れる）
   //   callAllies：仲間を呼ぶ（range マス以内の子を maxCall 人まで呼び寄せ、足りなければ spawn 人の援軍）／primp：おめかし（技 ×mul、上限 cap、max 回まで）
-  //   snatch：ポーチを狙う（itemSnatch.chance × chanceMul、styles の子は ×styleMul）／flee：逃げる（恥ずかしがりは shyHp、ほかは anyHp を切ると anyChance で。escapeDist 離れたら逃げきって HP を healRate まで回復）
+  //   flee：逃げる（恥ずかしがりは shyHp、ほかは anyHp を切ると anyChance で。escapeDist 離れたら逃げきって HP を healRate まで回復）
   intentPlus: {
     chargeLine: { whiffStun: 1 },
     pincer: { chance: 0.5, styles: ['pack', 'cling'] },
@@ -2159,7 +2130,6 @@ export const B = deepFreeze(withStage1Rework({
     chargeUp: { chance: 0.22, styles: ['tank', 'caster'], turns: 2, breakRate: 0.4, powerMul: 5, condMul: 3, rangeAdd: 1, statusTurns: 2 },
     callAllies: { chance: 0.15, styles: ['pack'], range: 10, maxCall: 2, spawn: [1, 1], cooldownTurns: 8 },
     primp: { chance: 0.08, styles: ['tease', 'tempter'], mul: 1.25, cap: 2, max: 2 },
-    snatch: { chanceMul: 1, styles: ['stalker'], styleMul: 3 },
     flee: { shyHp: 0.45, anyHp: 0.25, anyChance: 0.25, steps: 2, escapeDist: 5, healRate: 1 }
   },
   // 技の型（data/skillRevamp.js・battle/skillTypes.js）

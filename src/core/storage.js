@@ -26,7 +26,10 @@ export function fitReworkedRun(data) {
   const p = data.persistent;
   const run = data.currentRun;
   if (isPlainObject(p?.consumables)) for (const id of Object.keys(p.consumables)) if (!ITEMS[id]) delete p.consumables[id];
+  if (p) delete p.stolenItems;   // 2026-11-27：盗品のクエスト（買い戻し）は削除
   if (!isPlainObject(run)) return;
+  delete run.fencedGear;
+  delete run.loot;
   const inRun = Boolean(run.entryHero);
   if (isPlainObject(run.runSkills)) {
     for (const id of Object.keys(run.runSkills)) if (!RUN_SKILLS_BY_ID[id] || id === 'levelRestore') delete run.runSkills[id];

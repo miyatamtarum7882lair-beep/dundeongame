@@ -165,10 +165,6 @@ export const intentPlusMethods = {
     if (!e.fled && style !== 'tank' && ((style === 'shy' && hpRate < I.flee.shyHp) || (hpRate < I.flee.anyHp && Math.random() < I.flee.anyChance))) {
       return { kind: 'flee' };
     }
-    // ポーチを狙っている：近くにいて、ポーチに道具がある
-    if (dist <= 2 && this.eco.canSnatch(e) && Math.random() < B.itemSnatch.chance * I.snatch.chanceMul * (I.snatch.styles.includes(style) ? I.snatch.styleMul : 1)) {
-      return { kind: 'snatch' };
-    }
     // 溜めの大技：届く必殺技があるとき
     if (I.chargeUp.styles.includes(style) && Math.random() < I.chargeUp.chance) {
       const sk = (ENEMIES_BY_ID[e.speciesId]?.skills ?? []).filter((id) => SKILL_DEFS[id]?.category === 'special' && !SKILL_DEFS[id]?.timed && !SKILL_DEFS[id]?.setup && dist <= this.skillRangeOf(e, id));
@@ -353,12 +349,6 @@ export const intentPlusMethods = {
         this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 34, text: 'おめかし完了♡', color: th.main, size: 22 });
         say('じゃーん♡ ……ねえ、さっきより可愛いでしょ？');
         this.emit('log', 'primped', { name: e.name });
-        return null;
-      }
-      case 'snatch': {
-        if (dist > 1) return 'move';
-        if (this.eco.snatchAndUse(e)) return null;
-        this.enemyIdle(e);
         return null;
       }
       case 'flee': {

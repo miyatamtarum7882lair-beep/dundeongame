@@ -46,7 +46,6 @@ export function resetEnemyData(persistent, { withHero = false, withCodex = false
     p.lured = {};
     p.soloClimax = {};
     p.ultimateKnown = {};
-    p.stolenItems = [];
     p.comboCodex = {};
     p.debuffs.duoMarks = {};
     p.tacticWeights = structuredClone(saveSchema.persistent.tacticWeights);

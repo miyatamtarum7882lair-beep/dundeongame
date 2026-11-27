@@ -37,17 +37,21 @@ import { skillLevelDiff, RUN_SKILLS_BY_ID } from '../src/data/runSkills.js';
   assert.ok(!base.currentRun.runSkills?.lunge, '冒険の外では、武器技を足さない');
 }
 
-// ---- シーフ：消したアイテムを持っていても、止まらない ----
+// ---- シーフ：盗品のクエストは削除（盗まれた物は、それきり。買い戻しは無い） ----
 {
   const save = createDefaultSave();
   save.currentRun.stageId = 'meadow';
   const exp = new Exploration(B, save);
   exp.startFloor(1);
-  save.persistent.consumables = { charmAmulet: 2 };
+  const c = exp.combat;
+  assert.ok(!c.fenceHold && !c.fenceAct && !c.eco.snatchAndUse && !c.eco.buyBack, '闇取引・ポーチ漁り・買い戻しは無い');
+  save.persistent.consumables = { manaVial: 3 };
   const e = exp.spawnEnemy('thiefChan', exp.hero.tx + 1, exp.hero.ty, 10);
-  assert.equal(exp.combat.eco.canSnatch(e), false, '盗める物が無い');
-  save.persistent.consumables = { charmAmulet: 2, manaVial: 1 };
-  if (exp.combat.eco.canSnatch(e)) assert.ok(exp.combat.eco.snatchAndUse(e));
+  const r = Math.random;
+  Math.random = () => 0;
+  try { c.eco.steal(e, 'thiefPick'); } finally { Math.random = r; }
+  assert.ok(save.persistent.consumables.manaVial <= 3);
+  assert.equal(save.persistent.stolenItems, undefined, '盗まれた物の記録は残らない');
 }
 
 // ---- 次のレベルで変わるもの ----

@@ -49,7 +49,7 @@ const kamo = (c) => c.meter('thiefChan.kamo');
   }
   assert.ok(B.temptation.choiceSkills.includes(d.choiceSkill), '誘いの技');
   assert.equal(ENEMY_DIALOGUE.thiefChan.choice.skillId, d.choiceSkill);
-  assert.ok(B.fence.thieves.includes('thiefChan'), '盗んだ物を持ったまま（倒せば取り返せる）');
+  assert.ok(!B.fence, '盗品のクエスト（闇取引）は削除');
   const tree = SKILL_TREES.thiefChan;
   assert.deepEqual(tree.favorite, ['selfAccept', 'showTouch']);
   for (const b of ['charm', 'cruel', 'tease']) assert.equal(tree[b].length, 5, `${b} は 5 段`);

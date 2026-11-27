@@ -1,12 +1,11 @@
 // File: src/ui/shopView.js
 // 行商ちゃんの店。夢の中で勇者の味方をしてくれる、ただひとりの子（お金だけ。値上がりも、誘惑も無い）。
-//   品ぞろえ（階ごとに 5 枠：道具 2・回復・永続デバフの解除・スキル）／力を呼び戻す（吸われたレベルの半分）／買い戻し（盗まれた物）
+//   品ぞろえ（階ごとに 5 枠：道具 2・回復・永続デバフの解除・スキル）／力を呼び戻す（吸われたレベルの半分）
 // 一枚絵は public/assets/portraits/merchant.(png|jpg|webp)。無ければ仮の絵を描く。
 import { ENEMIES, ENEMIES_BY_ID } from '../data/enemies.js';
 import { el, button, fitPanel, uiScaleOf } from './uiKit.js';
 import { ITEMS } from '../data/shopCatalog.js';
 import { corruptionState } from '../data/corruption.js';
-import { lootName, gearBuyBackBase } from '../battle/combatFence.js';
 
 const PINK = '#ff4fa3';
 const GOLD = '#ffd36b';
@@ -113,7 +112,7 @@ export function openShop({ save, B, eco, loadPortrait, playSe, onClose, fake = n
     head.append(el('div', '', { flex: '1' }));
     head.append(button('店を出る（Esc）', close));
     const tabs = el('div', '', { display: 'flex', gap: '6px', width: '100%', marginTop: '6px', flexWrap: 'wrap' });
-    for (const [id, label] of fake ? [['stock', '大安売り']] : [['stock', '品ぞろえ'], ['back', '買い戻し']]) {
+    for (const [id, label] of fake ? [['stock', '大安売り']] : [['stock', '品ぞろえ']]) {
       tabs.append(button(label, () => { tab = id; render(); }, { primary: tab === id }));
     }
     head.append(tabs);
@@ -164,20 +163,7 @@ export function openShop({ save, B, eco, loadPortrait, playSe, onClose, fake = n
           : button('買う', () => afterPay(eco.buyStock(i), slot.kind === 'skill' ? '勇者さまなら、きっとすぐ使いこなせますよ♪' : slot.kind === 'heal' ? 'はい、ゆっくり息をして……少し、楽になりましたか？' : `はい、『ちゃり～ん……♡』 お買い上げありがとうございます♪`), { primary: true });
         row(`${info.icon} ${info.name}${own}`, info.desc, slot.sold ? '—' : cost(eco.price(slot.base)), act);
       });
-    } else if (tab === 'back') {
-      const gear = save.currentRun.fencedGear ?? [];
-      if (!p.stolenItems.length && !gear.length) body.append(el('div', '盗まれた物は無い', { color: '#cbbbd0' }));
-      // 盗品として持ち込まれた装備（この冒険だけ）
-      gear.forEach((g, i) => {
-        const kind = { weapon: '武器', armor: '防具', relic: 'レリック' }[g.kind] ?? '';
-        row(`【${kind}】${lootName(g)}`, `${ENEMIES_BY_ID[g.raceId]?.name ?? 'シーフ'}が売りに来た、勇者さまの装備`, cost(eco.price(gearBuyBackBase(B, g))),
-          button('買い戻す', () => afterPay(eco.buyBackGear(i), 'ちゃんと、とっておきましたから……どうぞ、お持ちください'), { primary: true }));
-      });
-      p.stolenItems.forEach((st, i) => {
-        const it = ITEMS[st.id];
-        row(it.name, `${ENEMIES_BY_ID[st.raceId]?.name ?? ''}に盗まれた物。どこかで手に入れてきたみたい`, cost(eco.price(it.price * B.merchant.buyBackMul * (st.priceMul ?? 1))),
-          button('買い戻す', () => afterPay(eco.buyBack(i), 'あの子たちから取り返しておきました。どうぞ、お持ちください♪'), { primary: true }));
-      });
+
     }
   }
 

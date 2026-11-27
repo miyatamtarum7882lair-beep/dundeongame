@@ -1,7 +1,6 @@
 // File: src/data/awakenings.js
 // 目覚めた力：その敵だけの能力が、より厄介になる（永続。persistent.awakened[id] = true）。
 //   目覚めるきっかけ
-//     fence … 盗品の闇取引：その子に盗まれた物を、行商ちゃんに売られる（battle/combatFence.js）
 //     event … イベントを達成する（data/events.js。イベントの id と同じ id）
 //     feat  … 看板の攻めを、主人公に決める（battle/combatSignature.js の sigFeat）
 //   目覚めた子を倒す・その子の誘惑をはねのけると、雪辱ポイントを多めにもらえる（balance.js の awaken）

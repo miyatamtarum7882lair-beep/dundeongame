@@ -2514,7 +2514,6 @@ export class Exploration extends Emitter {
     if (!boundPhase && this.combat.spillFirst?.(e, this.enemyDist(e))) return;   // 踏みこぼし：シーフ系統は、何より先にこぼれを拾いに行く
     if (!boundPhase && this.combat.sigAct?.(e)) return;   // 看板の攻め：跳び上がっている・余韻への追い打ち
     if (!boundPhase && this.combat.girlAct?.(e)) return;   // 女の子ごとのしくみ（盗んで逃げる・透明化 など）
-    if (!boundPhase && this.combat.fenceAct?.(e)) return;   // 盗品の闇取引：盗品を持って、行商ちゃんのところへ
     if (!boundPhase && this.combat.reworkAct?.(e)) return;   // リワーク：気まぐれ猫の飛びつき
     if (!boundPhase) this.combat.synergyAct?.(e);   // 相乗効果：追い込み
     if (!boundPhase && this.combat.w10Act?.(e)) return;   // 強敵・第6弾：交互に動く・指揮・武器を持って逃げる・しつこく詰める

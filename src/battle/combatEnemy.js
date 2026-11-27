@@ -929,7 +929,7 @@ export const enemyMethods = {
       if (!pl.blocked && !this.defeated) this.applySkillEffects(pl);
       if (pl.flags?.rangedAccept && !this.defeated) this.rangedAcceptFollow(e, pl.flags.timeout);
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) this.eco.steal(e, pl.skillId);
-      if (!pl.blocked && !pl.flags?.gentle && !this.defeated) this.fenceSteal?.(e, pl.skillId);   // 盗品の闇取引：装備も盗まれる
+      // （2026-11-27：盗品の闇取引は削除。装備は盗まれない）   // 盗品の闇取引：装備も盗まれる
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) onLand(this, pl);
       if (!pl.blocked && !this.defeated) this.girlHook('skillHit', e, pl);   // 女の子ごとのしくみ
       if (!pl.blocked && !this.defeated) this.girlOtherHit(e, pl);   // ほかの子のしくみ（甘やかしお姉さんの慰め など）
