@@ -10,6 +10,7 @@ import { spillCount, nyukkoReady, trip } from '../src/battle/girls/soleImp.js';
 import { ownedHeroNodes } from '../src/battle/combatSpill.js';
 import { heroNodeOwned } from '../src/battle/heroWeb.js';
 import { SE_TABLE } from '../src/data/seTable.js';
+import { SKILL_DEFS } from '../src/data/skills.js';
 import { ENEMY_SYNTH } from '../src/core/enemySynth.js';
 
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
@@ -228,4 +229,47 @@ for (const id of ['spillDrop', 'spillSkill', 'spillNode', 'spillPick', 'spillReg
   assert.ok(inZone(e, e.tx, e.ty + 1) || inZone(e, e.tx + 1, e.ty), 'いまの場所のまわりが床');
   assert.ok(zoneTiles(e, (x, y) => t.exp.map.isWalkable(x, y)).every((p) => Math.max(Math.abs(p.x - e.tx), Math.abs(p.y - e.ty)) <= 2), '描く床も、いまの場所のまわり');
 }
+// ---- 2026-11-28：1 つぶんを split 粒に分けて、広くまき散らす（総量は同じ）。同じマスに重なると、小→中→大 ----
+{
+  const t = setup();
+  const e = put(t, 'soleImp', 1);
+  const lv0 = t.c.hs.level;
+  const exp0 = t.c.hs.exp;
+  withRandom(0.99, () => t.c.spillFrom(e, 3));   // 重ならない（mergeChance を外す）
+  const drops = t.exp.spills.filter((s) => s.kind === 'exp');
+  assert.equal(drops.length, 3 * SP.split, `粒の数（${drops.length}）`);
+  assert.ok(drops.every((s) => { const d = Math.max(Math.abs(s.x - t.hero.tx), Math.abs(s.y - t.hero.ty)); return d >= SP.spread[0] && d <= SP.spread[1]; }), '広くまき散らす');
+  // 総量：1 つぶんずつ吸ったのと同じ
+  const one = t.c.expForLevels(Math.max(1, Math.round(lv0 * SP.unitRate)));
+  const total = drops.reduce((a, s) => a + s.exp, 0);
+  assert.ok(Math.abs(total - one * 3) <= one * 0.05 + 3, `総量は変わらない（${total} / ${one * 3}）`);
+  assert.ok(t.c.hs.level < lv0 || t.c.hs.exp < exp0);
+  // 重なる：同じマスの雫が大きくなる
+  const s = drops[0];
+  const n0 = drops.length;
+  t.c.spillDrop(s, 10, 0.1, 0);
+  t.c.spillDrop(s, 10, 0.1, 0);
+  assert.equal(t.exp.spills.filter((q) => q.kind === 'exp').length, n0, '同じマスなら、まとまる');
+  assert.deepEqual([s.size, s.count], [3, 3], '小→中→大');
+  // 拾うと、まとまった分が全部戻る
+  far(t, e);
+  const before = t.c.hs.exp + t.c.hs.level * 1e9;
+  t.hero.moveTo(s.x, s.y);
+  t.c.sigHeroStepped(s.x, s.y);
+  assert.ok(t.c.hs.exp + t.c.hs.level * 1e9 > before, '拾い戻した');
+}
+
+// ---- ほかの子の技でも、まき散らす（spill.by）。拘束のあいだは無し ----
+{
+  const t = setup();
+  const e = put(t, 'thighBunny', 1);
+  assert.ok(withRandom(0, () => t.c.spillByStrike(e, 'tbSig')) > 0, 'むちももバニーの看板技');
+  assert.ok(t.exp.spills.length > 0);
+  assert.equal(t.c.spillByStrike(e, 'tbShow'), 0, 'まき散らさない技');
+  for (const id of Object.keys(SP.by)) assert.ok(SKILL_DEFS[id], `技がある：${id}`);
+  t.c.bound = { binders: [] };
+  assert.equal(withRandom(0, () => t.c.spillByStrike(e, 'tbSig')), 0, '拘束のあいだは無し');
+  t.c.bound = null;
+}
+
 console.log('sole spill: ok');

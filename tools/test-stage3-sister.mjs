@@ -37,6 +37,18 @@ const xp = (c) => [c.hs.level, c.hs.exp];
   assert.ok(t.c.conditions.has('handLed') && t.c.conditions.has('dreamFog'), '暗示：力を抜いて・目を閉じて');
 }
 
+// ---- おっぱい催眠（2026-11-28）：催眠が大きく溜まる。かかりはじめていれば、力が抜ける ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('hypnoSister', t.hero.tx + 1, t.hero.ty, 30);
+  kit.skillHit.call(t.c, e, { skillId: 'hypBustHypno' });
+  assert.equal(hypnoOf(t.c), H.bustHypno, 'おっぱい催眠で、催眠が溜まる');
+  assert.ok(H.bustHypno > H.hit, '抱擁より、ずっと溜まる');
+  assert.ok(!t.c.conditions.has('handLed'), 'まだ、かかりはじめていない');
+  kit.skillHit.call(t.c, e, { skillId: 'hypBustHypno' });
+  assert.ok(t.c.conditions.has('handLed'), `催眠 ${hypnoOf(t.c)}：力が抜ける`);
+}
+
 // ---- リアルタイム：揺れている瞬間に見えていると、溜まる ----
 {
   const t = setup();

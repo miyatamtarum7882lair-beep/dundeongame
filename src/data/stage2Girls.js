@@ -236,7 +236,18 @@ export const STAGE2_GIRL_CFG = {
     //   pick：拾ったときに進むウェブの点（selfMul：あしうら小悪魔が拾うと、この倍）／seek：拾いに行くマス数と確率（あしうら小悪魔・ほかの子・ウェブ「みんなで拾おっ」）
     //   lifeTurns：こぼれ経験値は、このターン数で床にしみこんで消える（スキル・ノードは消えない）
     //   gapSec：拍が足りない技（1 拍の技など）で、2 つ目からこぼれる間隔（等間隔）
-    spill: { unitRate: 0.005, spread: [2, 4], maxOnMap: 40, lifeTurns: 30, gapSec: 0.32,
+    //   2026-11-28：1 つぶん（unitRate）を split 粒に分けて、広く（spread）まき散らす（総量は同じ）。
+    //     同じマスに落ちた粒は、ひとつにまとまって大きくなる（小→中→大。mergeChance：もうある雫のマスへ落ちる確率）
+    //   by（2026-11-28）：あしうら小悪魔のほかに、まき散らさせる子（脚・お尻で押しつぶす子）。技 → [何つぶん, 確率, 言葉]。最後の拍で
+    spill: { unitRate: 0.005, spread: [2, 6], split: 4, mergeChance: 0.35, maxOnMap: 40, lifeTurns: 30, gapSec: 0.32,
+      by: {
+        tbSqueeze: [1, 0.6, 'むちももに搾られて、経験値が飛び散った'], tbSig: [2, 1, 'むちもものおひざで、経験値がまき散らされた'],
+        sisterKneel: [1, 0.6, '踏みしだかれて、経験値が飛び散った'], sisterJudge: [2, 1, '踏みしめの審判で、経験値がまき散らされた'],
+        plumpThigh: [1, 0.6, 'むちむちの太ももに搾られて、経験値が飛び散った'],
+        bhDrop: [1, 0.7, 'お尻が落ちてきて、経験値が押し出された'], bhBig: [2, 1, '大きなお尻の下で、経験値がまき散らされた'],
+        hoPunish: [2, 1, 'お尻のおしおきで、経験値がまき散らされた'],
+        pmpThigh: [1, 0.5, '太ももに挟まれて、経験値がとろとろこぼれた'], pmpBig: [2, 1, '膝枕のまま、経験値がまき散らされた']
+      },
       perHit: { soleTap: 1, soleTickle: 1, soleNyukko: 1, soleUltMassage: 3, soleUltCenter: 2 }, chance: { soleTap: 0.35, soleTickle: 0.6 },
       course: [2, 3, 4], looseBonus: [80], leakyAt: [50, 80],
       //   web：スキルかノード（主人公のスキルウェブ）も、ひとつこぼれる確率・その階で perFloor まで。skillShare：両方あるとき、スキルになる割合

@@ -35,7 +35,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.equal(stallTargets(t.c).n, 0);
   const plan = t.c.strikePlan('plumpThigh', false, plump);
   assert.equal(plan.style, 'press', '相手がいなければ、その子の責め方（ゆっくり押し当てる）');
-  assert.equal(plan.pattern, 'steady');
+  assert.equal(plan.pattern, 'sink', '技ごとのパルス（data/strikeFx.js）');
   assert.equal(plan.at.length, plan.beats);
   assert.equal(t.c.stallMul(), 1);
 }

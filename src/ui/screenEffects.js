@@ -304,12 +304,48 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     const m = /^#([0-9a-f]{6})$/i.exec(theme?.main ?? '');
     if (m) softEdge.color = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)).join(', ');
   }
+  /** ささやきの双子の命令（2026-11-27）：画面の左右の端に、二人のささやき（逆の命令のときは、意地悪なほうがくすくす笑う） */
+  function drawTwinOrder(g) {
+    const o = save.currentRun?.twinOrder;
+    if (!o || isTitle()) return;
+    const { logicalWidth: lw, logicalHeight: lh } = B.render;
+    const k = Math.max(0, Math.min(1, o.sec / Math.max(0.1, o.total ?? o.sec)));
+    const text = o.kind === 'still' ? 'じっとして……' : 'こっちを向いて……';
+    const sides = [
+      { x: 280, color: '#9fd0ff', line: text, name: '甘いほう' },   // 左のゲージ・右の欄を避けて、少し内側
+      { x: lw - 280, color: '#ff5c9d', line: o.reversed ? 'くすくす……♡' : 'ないしょ……', name: '意地悪なほう' }
+    ];
+    g.save();
+    for (const s of sides) {
+      const grad = g.createRadialGradient(s.x, lh / 2, 10, s.x, lh / 2, 220);
+      grad.addColorStop(0, `${s.color}55`);
+      grad.addColorStop(1, `${s.color}00`);
+      g.fillStyle = grad;
+      g.fillRect(s.x - 220, lh / 2 - 220, 440, 440);
+      g.font = 'bold 22px sans-serif';
+      g.textAlign = 'center';
+      g.fillStyle = s.color;
+      g.globalAlpha = 0.6 + 0.4 * Math.sin(clock.time * 6);
+      g.fillText(s.line, s.x, lh / 2);
+      g.globalAlpha = 1;
+      g.font = '13px sans-serif';
+      g.fillStyle = '#ffffff';
+      g.fillText(`（${s.name}）`, s.x, lh / 2 + 24);
+    }
+    // 残りの時間（下の帯）
+    g.fillStyle = 'rgba(0,0,0,0.5)';
+    g.fillRect(lw / 2 - 160, lh - 70, 320, 10);
+    g.fillStyle = '#9fd0ff';
+    g.fillRect(lw / 2 - 160, lh - 70, 320 * k, 10);
+    g.restore();
+  }
+
   /** 負けの証「唇の跡」（投げキッスのバニー）：画面のふちに、唇の跡が残る（重なりの数だけ） */
   function drawMarkLips(g) {
     const n = markStacks(save.persistent, 'kissBunny');
     if (!n || isTitle()) return;
     const { logicalWidth: lw, logicalHeight: lh } = B.render;
-    const spots = [[0.06, 0.2, -0.4], [0.94, 0.78, 0.5], [0.9, 0.12, 0.3], [0.08, 0.86, -0.2], [0.5, 0.95, 0.1]];
+    const spots = [[0.93, 0.42, 0.4], [0.95, 0.72, 0.5], [0.72, 0.07, -0.3], [0.86, 0.93, -0.2], [0.18, 0.62, 0.2]];   // HUD（左上・右上・ログ）を避ける
     g.save();
     g.textAlign = 'center';
     g.textBaseline = 'middle';
@@ -664,5 +700,5 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     return encoreHits;
   }
 
-  return { drawMarkLips, blackout, liftBlackout, updateBlackout, drawBlackout, drawPauseText, drawBoundGauge, drawBindFormation, drawHeroDensityAura, updateDensityMood, drawDrainAuras, drawSameAttrEmblem, softEdgeOnPulse, drawSoftEdge, drawSelfPressVignette, drawEncore, tileAtPointer, drawAttackTiles, drawTurnBanner, drawPointerTile, getEncoreHits };
+  return { drawMarkLips, drawTwinOrder, blackout, liftBlackout, updateBlackout, drawBlackout, drawPauseText, drawBoundGauge, drawBindFormation, drawHeroDensityAura, updateDensityMood, drawDrainAuras, drawSameAttrEmblem, softEdgeOnPulse, drawSoftEdge, drawSelfPressVignette, drawEncore, tileAtPointer, drawAttackTiles, drawTurnBanner, drawPointerTile, getEncoreHits };
 }

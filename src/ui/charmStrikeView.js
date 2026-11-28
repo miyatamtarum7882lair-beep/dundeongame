@@ -36,13 +36,15 @@ export class CharmStrikeView {
   //   power：技の強さの段（0〜4。combatEnemy.strikePower）。強いほど、輪が多く・光の筋・閃き・画面のふちの脈
   //   press：ゆっくり押し当てる子（秒）。拍の press 秒前から、ゆっくり沈み込んで、拍で押し当てきる（0 ならいつもの、ぽんと当てる動き）
   //   slam：振り下ろす子（秒）。拍ごとに絵が上へ持ち上がり、拍の slam 秒前から、ゆっくり振り下ろして、拍で落ちる（落ちた瞬間が「むわっ」）
-  async start({ speciesId, attr, beats = 1, gapSec = 0.32, size = 420, side = 'center', color = '#ff4fa3', firstBeat = IN_SEC, times = null, bloom = [], charge = 0, power = 1, press = 0, slam = 0 }) {
+  //   motion：演出の型（data/strikeFx.js）。sway 揺れる・grind ぐりぐり・smother 圧迫・hypno 催眠・kiss 口づけ・whisper ささやき・caress なでる
+  async start({ speciesId, attr, beats = 1, gapSec = 0.32, size = 420, side = 'center', color = '#ff4fa3', firstBeat = IN_SEC, times = null, bloom = [], charge = 0, power = 1, press = 0, slam = 0, motion = 'pop' }) {
     const id = ++this.seq;
     const rel = times ?? Array.from({ length: Math.max(1, beats) }, (_, i) => i * gapSec);
     const beatAt = rel.map((t) => firstBeat + t);
     const blooms = (bloom ?? []).map((i) => beatAt[i]).filter((t) => t != null);
-    const total = beatAt.at(-1) + 0.45 + OUT_SEC + (blooms.length ? 0.35 : 0);
-    this.active = { id, speciesId, attr, t: 0, total: total + (press > 0 ? 0.4 : 0), beatAt, blooms, charge, press, slam, size, side, color, canvas: null, power: Math.max(0, Math.min(4, power ?? 1)) };
+    const linger = ['sway', 'hypno', 'smother', 'whisper'].includes(motion) ? 0.35 : 0;   // ゆっくりの型は、少し長く残す
+    const total = beatAt.at(-1) + 0.45 + OUT_SEC + (blooms.length ? 0.35 : 0) + linger;
+    this.active = { id, speciesId, attr, t: 0, total: total + (press > 0 ? 0.4 : 0), beatAt, blooms, charge, press, slam, motion, size, side, color, canvas: null, power: Math.max(0, Math.min(4, power ?? 1)) };
     try {
       const img = await this.loadPortrait(speciesId);
       if (!img || this.active?.id !== id) return;
@@ -97,7 +99,7 @@ export class CharmStrikeView {
     for (const b of a.beatAt) {
       const d = a.t - b;
       const big = a.blooms.includes(b);
-      if (d >= 0 && d < 0.6) k = Math.max(k, (big ? 2.2 : 1.6) * Math.exp(-d * (big ? 4.5 : 7)));
+      if (d >= 0 && d < 0.6) k = Math.max(k, (big ? 1.5 : 1.2) * Math.exp(-d * (big ? 3.5 : 6)));   // 2026-11-28：やわらかく（前は 2.2・1.6）
     }
     return k;
   }
@@ -145,6 +147,134 @@ export class CharmStrikeView {
     return m;
   }
 
+  /**
+   * 型ごとの動き（2026-11-28）：絵の位置・傾き・大きさに足す。どれも、ぶつけるのではなく、やわらかく迫る
+   *   sway：左右にゆさゆさ／hypno：振り子／grind：押し当てたまま小さく円を描く／smother：だんだん大きく迫る
+   *   kiss：ふわっと寄って、拍でちゅっ／whisper：耳元へ、ゆっくり寄る／caress：上下に撫で下ろす
+   */
+  motionPose(a, kick) {
+    const t = a.t;
+    const w = a.size;
+    const prog = this.progressOf(a);
+    switch (a.motion) {
+      case 'sway': {
+        const ph = Math.sin(t * 3.4);
+        return { dx: w * 0.09 * ph, dy: -Math.abs(Math.cos(t * 3.4)) * w * 0.025, rot: 0.07 * ph, scale: 1 + 0.03 * kick };
+      }
+      case 'hypno': {
+        const ph = Math.sin(t * 2.1);
+        return { dx: w * 0.16 * ph, dy: w * 0.02 * (1 - Math.cos(t * 4.2)), rot: 0.14 * ph, scale: 1 + 0.05 * prog };
+      }
+      case 'grind': {
+        const on = Math.min(1, kick);
+        return { dx: Math.cos(t * 9) * 10 * on, dy: Math.sin(t * 9) * 6 * on, rot: Math.sin(t * 9) * 0.035 * on, scale: 1 + 0.04 * on };
+      }
+      case 'smother':
+        return { dx: 0, dy: w * 0.05 * prog, rot: 0, scale: 1 + 0.3 * prog * prog + 0.05 * kick };
+      case 'kiss':
+        return { dx: 0, dy: -8 * Math.sin(t * 2.4), rot: 0, scale: 1 + 0.08 * kick };
+      case 'whisper':
+        return { dx: w * 0.12 * prog, dy: -w * 0.03 * prog + 4 * Math.sin(t * 2), rot: -0.05 * prog, scale: 1 + 0.1 * prog };
+      case 'caress': {
+        const next = a.beatAt.find((b) => b > t);
+        const prev = [...a.beatAt].reverse().find((b) => b <= t);
+        const u = prev == null || next == null ? 0 : (t - prev) / Math.max(0.05, next - prev);
+        return { dx: 0, dy: w * 0.07 * Math.sin(u * Math.PI), rot: 0, scale: 1 };
+      }
+      default:
+        return { dx: 0, dy: 0, rot: 0, scale: 1 };
+    }
+  }
+
+  /** 責めの進み（0〜1）：1 拍目の少し前から、最後の拍まで */
+  progressOf(a) {
+    const first = a.beatAt[0] ?? 0;
+    const span = Math.max(0.6, (a.beatAt.at(-1) ?? first) - first);
+    return Math.max(0, Math.min(1, (a.t - first + 0.4) / (span + 0.4)));
+  }
+
+  /** 型ごとの、絵の後ろ・まわりの光（催眠の輪・圧迫して閉じていく桃色） */
+  drawMotionBack(g, a, cx, cy, s, alpha) {
+    const t = a.t;
+    if (a.motion === 'hypno') {
+      g.save();
+      for (let k = 0; k < 6; k++) {
+        const u = (t * 0.45 + k / 6) % 1;
+        g.globalAlpha = alpha * 0.45 * (1 - u);
+        g.strokeStyle = k % 2 ? '#d9b8ff' : a.color;
+        g.lineWidth = 3;
+        g.beginPath();
+        g.ellipse(cx, cy, s * (0.2 + 0.9 * u), s * (0.14 + 0.62 * u), 0, 0, Math.PI * 2);
+        g.stroke();
+      }
+      const v = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.7);
+      v.addColorStop(0, 'rgba(150, 90, 220, 0)');
+      v.addColorStop(1, `rgba(150, 90, 220, ${(0.28 * alpha).toFixed(3)})`);
+      g.globalAlpha = 1;
+      g.fillStyle = v;
+      g.fillRect(0, 0, W, H);
+      g.restore();
+    }
+    if (a.motion === 'smother') {
+      const prog = this.progressOf(a);
+      const beat = a.beatAt.reduce((m, b) => { const d = t - b; return d >= 0 && d < 0.5 ? Math.max(m, 1 - d / 0.5) : m; }, 0);
+      const inner = Math.min(W, H) * (0.55 - 0.3 * prog - 0.04 * beat);
+      const v = g.createRadialGradient(cx, cy, Math.max(40, inner), cx, cy, Math.max(W, H) * 0.75);
+      v.addColorStop(0, 'rgba(120, 10, 70, 0)');
+      v.addColorStop(1, `rgba(120, 10, 70, ${((0.3 + 0.3 * prog) * alpha).toFixed(3)})`);
+      g.save();
+      g.fillStyle = v;
+      g.fillRect(0, 0, W, H);
+      g.restore();
+    }
+  }
+
+  /** 型ごとの、絵の手前の粒（拍に合わせて：唇のハート・吐息の波紋・撫でた跡の光・揺れからこぼれるハート） */
+  drawMotionFront(g, a, cx, cy, s, alpha) {
+    const t = a.t;
+    g.save();
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    for (const b of a.beatAt) {
+      const d = t - b;
+      if (d < 0 || d > 1.1) continue;
+      const u = d / 1.1;
+      if (a.motion === 'kiss') {
+        g.globalAlpha = alpha * (1 - u) * 0.9;
+        g.fillStyle = a.color;
+        g.font = `bold ${Math.round(30 + 90 * u)}px sans-serif`;
+        g.fillText('♥', cx + Math.sin(b * 7) * s * 0.15, cy - s * 0.05 + s * 0.2 * u);
+      } else if (a.motion === 'whisper') {
+        g.globalAlpha = alpha * (1 - u) * 0.6;
+        g.strokeStyle = '#ffd6ec';
+        g.lineWidth = 3;
+        for (let k = 0; k < 3; k++) {
+          g.beginPath();
+          g.arc(cx - s * 0.35, cy, s * (0.12 + 0.3 * u + 0.08 * k), -0.6, 0.6);
+          g.stroke();
+        }
+      } else if (a.motion === 'caress' || a.motion === 'grind') {
+        g.globalAlpha = alpha * (1 - u);
+        g.fillStyle = '#fff3fa';
+        for (let k = 0; k < 6; k++) {
+          const ang = b * 13 + k;
+          g.beginPath();
+          g.arc(cx + Math.cos(ang) * s * (0.15 + 0.3 * u), cy + Math.sin(ang * 1.7) * s * 0.25 - 30 * u, 3 + 2 * (1 - u), 0, Math.PI * 2);
+          g.fill();
+        }
+      } else if (a.motion === 'sway' || a.motion === 'hypno') {
+        g.globalAlpha = alpha * (1 - u);
+        g.fillStyle = a.color;
+        g.font = `bold ${Math.round(20 + 10 * (1 - u))}px sans-serif`;
+        for (let k = 0; k < 4; k++) {
+          const side = k % 2 ? 1 : -1;
+          g.fillText('♥', cx + side * s * (0.42 + 0.12 * u), cy - s * 0.1 + k * 18 - 50 * u);
+        }
+      }
+    }
+    g.restore();
+  }
+
   draw(g) {
     const a = this.active;
     if (!a?.canvas) return;
@@ -159,9 +289,10 @@ export class CharmStrikeView {
     const m = charmMotion(a.attr, a.t, 1 - 0.7 * charge, kick);
     const tremble = charge > 0 ? Math.sin(a.t * 70) * 2.5 * charge : 0;
     const approach = (0.82 + 0.18 * (fadeIn * fadeIn)) * (1 + 0.14 * charge * charge + 0.08 * bloom);   // 迫ってくる
-    const cx = (a.side === 'left' ? W * 0.32 : a.side === 'right' ? W * 0.68 : W / 2) + m.dx + tremble;
-    const cy = H * 0.52 + m.dy + this.slamLift(a);   // 振り下ろす子：上から落ちてくる
-    const s = a.size * approach;
+    const mp = this.motionPose(a, kick);   // 型ごとの動き（揺れる・振り子・ぐりぐり・迫る など）
+    const cx = (a.side === 'left' ? W * 0.32 : a.side === 'right' ? W * 0.68 : W / 2) + m.dx + tremble + mp.dx;
+    const cy = H * 0.52 + m.dy + this.slamLift(a) + mp.dy;   // 振り下ろす子：上から落ちてくる
+    const s = a.size * approach * mp.scale;
     // 溜め：まわりが暗く沈み、絵だけが浮かぶ
     if (charge > 0) {
       g.save();
@@ -192,7 +323,7 @@ export class CharmStrikeView {
         g.rotate((Math.PI * 2) / rays);
         const len = s * (0.75 + 0.15 * Math.sin(a.t * 3 + i));
         const grd = g.createLinearGradient(0, 0, len, 0);
-        grd.addColorStop(0, `rgba(255, 211, 107, ${(0.22 * alpha).toFixed(3)})`);
+        grd.addColorStop(0, `rgba(255, 190, 225, ${(0.14 * alpha).toFixed(3)})`);   // 2026-11-28：やわらかい桃色に（前は金で強め）
         grd.addColorStop(1, 'rgba(255, 79, 163, 0)');
         g.fillStyle = grd;
         g.beginPath();
@@ -204,6 +335,7 @@ export class CharmStrikeView {
       }
       g.restore();
     }
+    this.drawMotionBack(g, a, cx, cy, s, alpha);
     g.save();
     // 押し付けられた瞬間：画面のまわりが桃色に滲む
     if (kick > 0.2) {
@@ -215,7 +347,7 @@ export class CharmStrikeView {
     }
     g.globalAlpha = alpha;
     g.translate(cx, cy);
-    g.rotate(m.rot ?? 0);
+    g.rotate((m.rot ?? 0) + mp.rot);
     g.scale(m.sx, m.sy);
     g.shadowColor = a.color;
     g.shadowBlur = (24 + 30 * Math.min(1, kick)) * (0.8 + 0.2 * P);
@@ -224,7 +356,7 @@ export class CharmStrikeView {
     // 押し付けた瞬間：白く光る
     if (kick > 0.05) {
       g.globalCompositeOperation = 'lighter';
-      g.globalAlpha = alpha * Math.min(0.45 + 0.08 * P, (0.3 + 0.06 * P) * kick);   // 強い技ほど、白く光る
+      g.globalAlpha = alpha * Math.min(0.22, (0.16 + 0.02 * P) * kick);   // 2026-11-28：白い光は控えめに（強い技でも、衝撃にしない）
       g.drawImage(a.canvas, -s / 2, -s / 2, s, s);
       g.globalCompositeOperation = 'source-over';
     }
@@ -250,7 +382,9 @@ export class CharmStrikeView {
       g.restore();
     }
     // 拍ごとの輪（強い技ほど、重なる輪が多い）。大技から、拍ごとにハートが飛び散る
-    const rings = 1 + Math.min(3, P);
+    this.drawMotionFront(g, a, cx, cy, s, alpha);
+    // 2026-11-28：輪は細く、少なく（強い技でも、衝撃の波にしない）
+    const rings = 1 + Math.min(2, Math.floor(P / 2));
     for (const b of a.beatAt) {
       const d = a.t - b;
       if (d < 0 || d > 0.6) continue;
@@ -260,7 +394,7 @@ export class CharmStrikeView {
         g.save();
         g.globalAlpha = alpha * (1 - u) * (0.9 - 0.15 * k);
         g.strokeStyle = k % 2 ? '#ffd36b' : a.color;
-        g.lineWidth = (6 + P) * (1 - u) + 1;
+        g.lineWidth = 3 * (1 - u) + 1;
         g.beginPath();
         g.ellipse(cx, cy + s * 0.18, s * (0.3 + (0.35 + 0.08 * k) * u), s * (0.12 + (0.14 + 0.03 * k) * u), 0, 0, Math.PI * 2);
         g.stroke();

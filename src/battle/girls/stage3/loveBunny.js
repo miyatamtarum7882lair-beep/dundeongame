@@ -111,6 +111,13 @@ export const loveBunnyKit = {
   /** ターンの終わり：告白（できるときに）。恋人は、そばへ来る */
   turnEnd() {
     const run = this.save.currentRun;
+    const hero = this.exp.hero;
+    for (const e of this.exp.units) {
+      if (e.kind !== 'enemy' || e.speciesId !== ID || e.hp <= 0 || !e.loveSteady || !hero || this.bound) continue;
+      if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= 1) continue;
+      const spot = this.defeatJoinSpot?.(e);
+      if (spot) { e.moveTo(spot.x, spot.y); e.fromX = spot.x; e.fromY = spot.y; this.exp.refresh?.(); }
+    }
     if (run.loveConfess != null && !this.bound && !this.solo && !this.choice && !this.climax.isClimax()) {
       const e = this.exp.units.find((u) => u.id === run.loveConfess && u.hp > 0);
       if (e) confess(this, e); else run.loveConfess = null;

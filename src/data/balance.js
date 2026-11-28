@@ -978,6 +978,19 @@ export const B = deepFreeze(withStage1Rework({
     tierNames: ['ほんのり', 'たっぷり', 'あなたで育った子']
   },
   // 雪辱ポイントで得た拠点の強化（永続能力）を、吸われてしまう
+  // カジノのゲーム（2026-11-28。battle/casino.js・ui/casinoView.js）。繁華街の最後の階「カジノの館」の台
+  //   chipGold：チップ 1 枚のお金／expChips：1 レベルで、もらえるチップ（経験値で買うほうが割が良い）／cashRate：帰るとき、チップをお金に替える割合
+  //   debtMax：ツケで遊べる枚数／debtMpPerChip：ツケを残して離れたときの取り立て（我慢の最大値 × 枚数）
+  //   loseMpPerChip：負けたとき、責められて削れる我慢（我慢の最大値 × 賭けた枚数）／comeChance：負けたとき、その子がすぐそばへ来る確率
+  //   slot.strip：リールの帯（ハートは 1 つだけ）／jackpotMul・tripleMul・pairMul：払い戻しの倍率／spinPerSec：リールの速さ（絵柄/秒）
+  //   roulette.maxSectors：色の数（その階にいる子から）／payRate：当たったときの倍率（× 色の数）
+  casino: {
+    chipGold: 5, expChips: 6, cashRate: 0.8, debtMax: 30, debtMpPerChip: 0.01, loseMpPerChip: 0.02, comeChance: 0.5,
+    bets: [1, 3, 5],
+    slot: { strip: ['bust', 'hip', 'foot', 'hand', 'mouth', 'bust', 'hip', 'heart', 'foot', 'hand', 'mouth', 'bust'], jackpotMul: 30, tripleMul: 8, pairMul: 1.5, spinPerSec: 9 },
+    roulette: { maxSectors: 6, payRate: 0.9, spinSec: 4 },
+    highLow: { maxRounds: 8 }
+  },
   // 負けの証（2026-11-27。data/defeatMarks.js）：織り直しの祭壇で 1 つ消す値段（雪辱ポイント）
   defeatMarks: { eraseCost: 150 },
   rpDrain: {
@@ -1122,8 +1135,10 @@ export const B = deepFreeze(withStage1Rework({
     //   press：ゆっくり押し当てる。1 拍ずつ sinkSec かけて沈み込み、じわっと吸う（拍の間は gapMin 秒以上）。押し当て終わりに一時状態 status
     //   charge：溜めを長く。1 拍目の前に chargeSec 秒たっぷり溜めて、むわっ
     //   slam：振り下ろす。拍ごとに絵が上へ持ち上がり、raiseSec 秒かけてゆっくり振り下ろして、落ちた瞬間に「むわっ」（拍の間は gapMin 秒以上）
+    //   2026-11-28：型は技ごと（data/strikeFx.js の motion）。byGirl は、押し当て終わりの一時状態（status）だけに使う。smother：圧迫感のある押し付け（沈み込みが長い）
     styles: {
       press: { gapMin: 0.95, sinkSec: 0.5 },
+      smother: { sinkSec: 0.8 },
       charge: { chargeSec: 1.1 },
       slam: { gapMin: 1.2, raiseSec: 0.75 }
     },
@@ -1149,7 +1164,14 @@ export const B = deepFreeze(withStage1Rework({
       heavy: { at: [0.95], bloom: [0], charge: 0.95 },
       heavy2: { at: [0, 1.15], bloom: [1], charge: 0.9 },
       double: { at: [0, 0.17, 0.72, 0.89] },
-      build: { at: [0, 0.5, 0.9, 1.22, 1.46, 1.66, 2.36], bloom: [6], charge: 0.6 }
+      build: { at: [0, 0.5, 0.9, 1.22, 1.46, 1.66, 2.36], bloom: [6], charge: 0.6 },
+      // 2026-11-28：ドレインパルスの型を増やした（data/strikeFx.js）
+      trickle: { at: [0, 0.26, 0.52, 0.78, 1.04, 1.3, 1.56, 1.82, 2.08] },              // 継続して、少しずつ
+      longCharge: { at: [1.7], bloom: [0], charge: 1.7 },                                 // 長く溜めて、1 回
+      heartbeat: { at: [0, 0.24, 1.0, 1.24, 2.0, 2.24] },                                 // とくん、とくん
+      wave: { at: [0, 0.6, 1.0, 1.25, 1.45, 1.75, 2.25, 2.95] },                          // ゆっくり → 速く → ゆっくり
+      linger: { at: [0, 0.3, 0.7, 1.25, 2.0, 2.95] },                                     // だんだん間があく
+      sink: { at: [0, 1.0, 2.1], bloom: [2], charge: 0.7 }                                // ゆっくり 3 回、最後は溜めて
     },
     // 技ごとの型：最上位技 build／経験値を多く吸う大技 heavy2／遠くからの技 double／ほかは技ごとに決まった型（hashPatterns から）
     hashPatterns: ['steady', 'heavy', 'double', 'steady', 'heavy2'],

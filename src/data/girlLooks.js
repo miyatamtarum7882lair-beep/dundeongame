@@ -105,12 +105,23 @@ export const GIRL_NAMES = {
   princess: 'おひめさま'
 };
 
-// ステージ 3（docs/girls/prompts/<ID>.md）：絵が届くまで、近い子の絵を借りる（髪型も、その子のもの）
+// ステージ 3（docs/girls/prompts/<ID>.md）。2026-11-28 に絵が届いた。髪型の ID は work/<ID>/<髪型ID>/ のフォルダ名
 Object.assign(GIRL_LOOKS, {
-  witchSuccubus: { art: 'bustSuccubus' }, kissBunny: { art: 'sexyBunny' }, hypnoSister: { art: 'fallenSister' },
-  twinAngel: { art: 'traineeSuccubus' }, twinDevil: { art: 'nekoMaid' }, meltBunny: { art: 'hipOnee' }, bigHipBunny: { art: 'peachGal' },
-  pleadBunny: { art: 'nigiIdol' }, backBunny: { art: 'thighBunny' }, loveBunny: { art: 'sexyBunny' }, pamperOnee: { art: 'bustOnee' },
-  shrinkWitch: { art: 'hipOnee' }, gooGirl: { art: 'kissDevil' }, clingBunny: { art: 'plumpGal' }, casinoBunny: { art: 'sexyBunny' }
+  witchSuccubus: { styles: [{ id: 'bob', label: 'ボブ' }, { id: 'wave', label: 'ウェーブ' }] },
+  kissBunny: { styles: [{ id: 'high', label: 'ハイポニーテール' }, { id: 'short', label: 'ショート' }] },
+  hypnoSister: { styles: [{ id: 'bob', label: 'ボブ' }, { id: 'long', label: 'ロング' }] },
+  twinAngel: { styles: [{ id: 'low', label: '低めの結び' }, { id: 'wave', label: 'ウェーブ' }] },
+  twinDevil: { styles: [{ id: 'low', label: '低めの結び' }, { id: 'wave', label: 'ウェーブ' }] },
+  meltBunny: { styles: [{ id: 'bob', label: 'ボブ' }, { id: 'wave', label: 'ウェーブ' }] },
+  bigHipBunny: { styles: [{ id: 'long', label: 'ロング' }, { id: 'updo', label: 'まとめ髪' }] },
+  pleadBunny: { styles: [{ id: 'bob', label: 'ボブ' }, { id: 'twin', label: 'ツインテール' }] },
+  backBunny: { styles: [{ id: 'pony', label: 'ポニーテール' }, { id: 'short', label: 'ショート' }] },
+  loveBunny: { styles: [{ id: 'curl', label: 'ゆるふわカール' }, { id: 'long', label: 'ロング' }] },
+  pamperOnee: { styles: [{ id: 'braid', label: '三つ編み' }, { id: 'wave', label: 'ウェーブ' }] },
+  shrinkWitch: { styles: [{ id: 'bun', label: 'おだんご' }, { id: 'long', label: 'ロング' }] },
+  gooGirl: { styles: [{ id: 'bob', label: 'ボブ' }, { id: 'long', label: 'ロング' }] },
+  clingBunny: { styles: [{ id: 'bob', label: 'ボブ' }, { id: 'pony', label: 'ポニーテール' }] },
+  casinoBunny: { styles: [{ id: 'roll', label: '縦ロール' }, { id: 'updo', label: 'まとめ髪' }] }
 });
 Object.assign(GIRL_NAMES, {
   witchSuccubus: 'ウィッチサキュバス', kissBunny: '投げキッスのバニー', hypnoSister: '清楚なシスター', twinAngel: 'ささやきの双子', twinDevil: 'ささやきの双子（妹）',

@@ -38,20 +38,52 @@ const CS = B.charmStrike;
   assert.ok(size('nekoPunch') < size('nekoLick') && size('nekoLick') < size('succWakarase') && size('succWakarase') < size('plumpUltWrap') && size('plumpUltWrap') < size('plumpUltSeat'), '強い技ほど、絵が大きい');
   assert.equal(c.strikePlan('plumpUltSeat').power, 4);
 }
-// ---- 強い技ほど、演出が派手（揺れ・閃光・ハート） ----
+// ---- 技ごとの演出（2026-11-28。data/strikeFx.js）：全部の技に、ある型とパルス。同じ子でも技で違う ----
+{
+  const { STRIKE_MOTIONS } = await import('../src/data/strikeFx.js');
+  const { ENEMIES } = await import('../src/data/enemies.js');
+  const { SKILL_DEFS } = await import('../src/data/skills.js');
+  const { c } = setup();
+  const motions = new Set();
+  const pulses = new Set();
+  for (const g of ENEMIES) {
+    const own = new Set();
+    for (const id of g.skills ?? []) {
+      const d = SKILL_DEFS[id];
+      if (d?.category !== 'special') continue;
+      const p = c.strikePlan(id, false, null);
+      assert.ok(STRIKE_MOTIONS.includes(p.motion), `${id}：型 ${p.motion}`);
+      assert.ok(p.pattern === 'steady' || B.charmStrike.patterns[p.pattern], `${id}：パルス ${p.pattern}`);
+      assert.ok(p.at.length >= 1);
+      motions.add(p.motion);
+      pulses.add(p.pattern);
+      own.add(`${p.motion}/${p.pattern}`);
+    }
+    if ((g.skills ?? []).length >= 4) assert.ok(own.size >= 2, `${g.id}：技ごとに違う（${[...own].join(' ')}）`);
+  }
+  for (const m of ['sway', 'grind', 'smother', 'hypno', 'kiss', 'whisper', 'caress']) assert.ok(motions.has(m), `新しい型「${m}」を使う技がある`);
+  for (const p of ['trickle', 'longCharge', 'heartbeat', 'wave', 'linger', 'sink']) assert.ok(pulses.has(p), `新しいパルス「${p}」を使う技がある`);
+  // おっぱい催眠（清楚なシスター）
+  assert.ok(ENEMIES.find((g) => g.id === 'hypnoSister').skills.includes('hypBustHypno'), 'シスターの技に、おっぱい催眠');
+  assert.equal(c.strikePlan('hypBustHypno').motion, 'hypno');
+}
+
+// ---- 強い技ほど、演出が派手。ただし衝撃ではなく、ハートと桃色で（2026-11-28：閃光・揺れは使わない） ----
 {
   const { exp, c, ev } = setup();
   const e = exp.spawnEnemy('plumpGal', exp.hero.tx + 1, exp.hero.ty, 30);
-  const count = (power) => {
+  const count = (power, motion = 'pop') => {
     ev.fx.length = 0;
-    c.charmStrike(e, 'bust', { beats: 3, power, sound: false });
-    return { flash: ev.fx.filter((f) => f.type === 'flash').length, hearts: ev.fx.filter((f) => f.type === 'hearts').length, shake: Math.max(...ev.fx.filter((f) => f.type === 'shake').map((f) => f.power)) };
+    c.charmStrike(e, 'bust', { beats: 3, power, sound: false, motion });
+    const of = (t) => ev.fx.filter((f) => f.type === t);
+    return { flash: of('flash').length, hearts: of('hearts').length + of('swirl').length, shake: of('shake').length, wash: of('wash').length };
   };
   const weak = count(0);
   const strong = count(4);
-  assert.equal(weak.flash, 0, '弱い技に、閃光は無い');
-  assert.ok(strong.flash >= 2 && strong.hearts >= 3, '強い技は、閃光とハート');
-  assert.ok(strong.shake > weak.shake, '強い技ほど、揺れが大きい');
+  assert.equal(weak.flash + strong.flash, 0, '白い閃光は、使わない');
+  assert.equal(weak.shake + strong.shake, 0, '揺れも、使わない');
+  assert.ok(strong.hearts > weak.hearts && strong.wash > weak.wash, '強い技ほど、ハートと桃色が多い');
+  assert.ok(count(2, 'slam').shake === 0, '下ろす技も、むわっの拍でなければ揺れない');
   ev.strikes.length = 0;
   c.charmStrike(e, 'bust', { beats: 2, power: 3 });
   assert.equal(ev.strikes[0].power, 3, '画面に、強さの段を渡す');

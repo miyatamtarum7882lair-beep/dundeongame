@@ -269,12 +269,12 @@ const climaxBy = (t, e, skillId) => {
   t.c.useSkill(succ, 'succWakarase', {});
   for (let i = 0; i < 80; i++) t.c.director.update(0.05);
   Math.random = rnd;
-  const W = B.charmStrike.bySkill.succWakarase;
+  const W = t.c.strikePlan('succWakarase', false, succ);   // 2026-11-28：技ごとの型（data/strikeFx.js）：圧迫感のある押し付け・ゆっくり 3 回
   const w = strikes.find((o) => o.speciesId === 'bustSuccubus');
-  assert.ok(w && w.attr === 'bust' && w.beats === W.beats, 'わからせぱふぱふ：胸で 4 回');
-  assert.equal(w.gapSec, Math.max(W.gapSec, B.charmStrike.styles.press.gapMin), '間隔：ゆっくり押し当てる子は、styles.press.gapMin 以上');
-  assert.equal(w.press, B.charmStrike.styles.press.sinkSec, 'ゆっくり沈み込む');
-  assert.equal(ses.length, W.beats, 'ぽよんぽよん：拍ごとに 1 回');
+  assert.ok(w && w.attr === 'bust' && w.beats === W.at.length && w.motion === 'smother', 'わからせぱふぱふ：胸で、圧迫するように');
+  assert.equal(w.press, W.sink, 'ゆっくり沈み込む');
+  assert.ok(W.sink > B.charmStrike.styles.press.sinkSec, '押し当てより、長く沈む');
+  assert.equal(ses.length, W.at.length, 'ぽよんぽよん：拍ごとに 1 回');
   assert.ok(ses.every((x) => x.delay === B.charmStrike.beatLag), '音は押し付けた瞬間');
   const expPops = pops.filter((x) => String(x.text).startsWith('EXP') || String(x.text).startsWith('我慢'));
   assert.ok(expPops.length >= W.beats && expPops.every((x) => x.delay === B.charmStrike.beatLag), 'ポップアップも拍ごとに、押し付けた瞬間');

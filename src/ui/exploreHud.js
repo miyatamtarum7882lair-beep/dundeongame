@@ -6,7 +6,7 @@ import { brothelFloorOf } from '../data/brothelFloors.js';
 import { fistTouchRange } from '../battle/heroBonus.js';
 import { clamp01 } from '../core/util.js';
 import { WEAPON_INFO } from '../data/weapons.js';
-import { heroTitle, hasMark } from '../battle/defeatMarks.js';
+import { heroTitle, hasMark, heroRelations } from '../battle/defeatMarks.js';
 
 
 function text(g, str, x, y) {
@@ -118,14 +118,24 @@ export function drawExploreHud(g, exp, B) {
   const title = brothel ? `${stage.short}・${brothel.name}　${run.floor}F / ${total}F`
     : theme ? `${theme.name}　${run.floor}F / ${total}F` : `ステージ${stage.no} ${stage.short}　${run.floor}F / ${total}F`;
   text(g, title, 16, 14);
-  // 負けの証の肩書き（2026-11-27）：階の名前のあとに
+  // 負けの証の肩書き・関係（2026-11-27）：上のメニューボタンの右隣（階の名前の横・バーの下は、ほかの表示と重なる）
   const heroTi = heroTitle(exp.save.persistent);
-  if (heroTi) {
-    const w = g.measureText(title).width;
+  const rel = heroRelations(exp.save.persistent);
+  if (heroTi || rel.length) {
     g.save();
-    g.font = `bold 14px ${B.ui.fontFamily}`;
-    g.fillStyle = '#9fd0ff';
-    text(g, `〔${heroTi}〕`, 16 + w + 10, 17);
+    g.font = `bold 13px ${B.ui.fontFamily}`;
+    let x = 480;
+    if (heroTi) {
+      g.fillStyle = '#9fd0ff';
+      text(g, `〔${heroTi}〕`, x, 20);
+      x += g.measureText(`〔${heroTi}〕`).width + 4;
+    }
+    // 関係（「彼女：両想いのバニー」）：ハートと、相手の名前
+    for (const r of rel) {
+      g.fillStyle = '#ff6fb8';
+      text(g, `♥ ${r}`, x, 20);
+      x += g.measureText(`♥ ${r}`).width + 4;
+    }
     g.restore();
   }
   // 夢魔の寝室：目覚めのしるし・夢の深さ

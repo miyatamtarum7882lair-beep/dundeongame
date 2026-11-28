@@ -18,6 +18,7 @@ import { lineageOf } from '../data/lineages.js';
 import { expNeeded } from './damage.js';
 import { treeFlag } from './skillTree.js';
 import { chebyshev } from '../dungeon/gridMath.js';
+import { weakPct } from './weakness.js';
 
 const ID = 'soleImp';
 const S = (c) => c.B.girls.soleImp.spill;
@@ -85,43 +86,114 @@ export const spillMethods = {
     const C = S(this);
     piece ||= web;
     if (n <= 0 || this.defeated) return 0;   // 回想・模擬戦でも、こぼれる（終わると保存データごと元に戻るので、結果は残らない）
-    if (this.spills().length >= C.maxOnMap) n = Math.min(n, 1);
-    const tiles = this.spillTiles(n + (piece ? 1 : 0), near);
-    if (!tiles.length) return 0;
     const hero = this.exp.hero;
     const hb = this.body(hero);
+    const split = Math.max(1, C.split ?? 1);
     let made = 0;
     let lost = 0;
-    for (const t of tiles.slice(0, n)) {
+    let drops = 0;
+    let grown = 0;
+    for (let i = 0; i < n; i++) {
       const res = this.drainHeroExp(0, { exact: this.expForLevels(this.spillLevels()), quiet: true });
       if (!(res?.lost > 0)) break;
       this.expLedger = Math.max(0, (this.expLedger ?? 0) - res.lost);   // 吸った子のものではない（拾った子が、あとで得る）
-      this.spills().push({ x: t.x, y: t.y, kind: 'exp', exp: res.lost, units: res.units, levels: res.levelsLost, born: this.exp.turnCount, seed: Math.random() * 10 });
+      // 1 つぶんを split 粒に分けて、まき散らす（総量は同じ）。同じマスに落ちた粒は、まとまって大きくなる
+      const k = Math.min(split, res.lost);
+      for (let j = 0; j < k; j++) {
+        const t = this.spillDropTile(near);
+        if (!t) break;
+        const exp = Math.floor(res.lost / k) + (j < res.lost % k ? 1 : 0);
+        const s = this.spillDrop(t, exp, res.units / k, (res.levelsLost ?? 0) / k);
+        if (s.count > 1) grown += 1;
+        drops += 1;
+        this.spillFlowFx(hb, t, 'exp', drops * 0.035, s.size);
+      }
       lost += res.lost;
       made += 1;
-      this.spillFlowFx(hb, t, 'exp', made * 0.06);
     }
-    if (piece && tiles.length > made) this.spillPiece(e, tiles[made]);
+    if (piece) { const t = this.spillTiles(1, near)[0]; if (t) this.spillPiece(e, t); }
     if (!made) return 0;
     this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: this.head(hero).y - 26, text: `EXP -${lost}`, style: 'exp', big: made >= 3, drain: e?.id });
     const [k, total] = seq ?? [made, made];
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 110 - 6 * (k - 1), text: label ?? (total > 1 ? `踏みこぼし……（${k}/${total}）` : '踏みこぼし……経験値がこぼれた'), color: SPILL_LOOK.exp.color, size: 20 + Math.min(8, 2 * k), wobble: 0.08, life: 1.2 });
+    // まき散らした：ドレインパルスと同じく、その子のチャームポイントの絵が出ていれば、絵の上にも（drain・hold）
+    const text = label ?? (total > 1 ? `踏みこぼし……（${k}/${total}）` : '踏みこぼし……経験値がこぼれた');
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 110 - 6 * (k - 1), text: `${text}　×${drops}${grown ? '♡' : ''}`, color: SPILL_LOOK.exp.color, size: 20 + Math.min(8, 2 * k), wobble: 0.08, life: 1.4, ...(e?.id != null ? { drain: e.id, hold: true } : {}) });
     this.emit('se', { id: 'expLeak', gain: 0.8, params: { k: Math.min(1, 0.3 + 0.15 * k) } });
-    this.emit('se', { id: 'spillDrop', gain: 0.9 + 0.05 * k, params: { n: made } });
-    if (k === total) this.emit('log', 'girlNote', { text: log ?? `踏みこぼし：あしうら小悪魔にほぐされて、経験値が ${total} つこぼれた（踏めば拾い戻せる。女の子に拾われると、その子が育つ）` });
+    this.emit('se', { id: 'spillDrop', gain: 0.9 + 0.05 * k, params: { n: drops } });
+    if (k === total) this.emit('log', 'girlNote', { text: log ?? `踏みこぼし：${e?.name ?? 'あしうら小悪魔'}にほぐされて、経験値が ${total} つぶん、まわりにまき散らされた（踏めば拾い戻せる。女の子に拾われると、その子が育つ）` });
     this.exp.refresh?.();
     return made;
   },
 
+  /**
+   * 粒の落ちる先（2026-11-28）：spread マスの床。mergeChance で、もうある経験値の雫のマス（同じマスに重なって大きくなる）。
+   *   床の雫が maxOnMap に達したら、もうある雫へ。near：すぐ隣のマスだけ
+   */
+  spillDropTile(near = false) {
+    const C = S(this);
+    const hero = this.exp.hero;
+    const [r0, r1] = near ? [1, 1] : C.spread;
+    const st = this.exp.map.stairs;
+    const list = this.spills();
+    const inRing = (x, y) => { const d = Math.max(Math.abs(x - hero.tx), Math.abs(y - hero.ty)); return d >= r0 && d <= r1; };
+    const drops = list.filter((s) => s.kind === 'exp' && (s.size ?? 1) < 3 && inRing(s.x, s.y) && !this.exp.unitAt(s.x, s.y));
+    const full = list.length >= C.maxOnMap;
+    if (drops.length && (full || Math.random() < (C.mergeChance ?? 0))) return drops[Math.floor(Math.random() * drops.length)];
+    if (!full) {
+      const taken = new Set(list.map((s) => `${s.x},${s.y}`));
+      const free = [];
+      for (let dy = -r1; dy <= r1; dy++) for (let dx = -r1; dx <= r1; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < r0) continue;
+        const x = hero.tx + dx;
+        const y = hero.ty + dy;
+        if (!this.exp.walk(x, y) || this.exp.unitAt(x, y) || taken.has(`${x},${y}`) || (st && st.x === x && st.y === y)) continue;
+        free.push({ x, y });
+      }
+      if (free.length) return free[Math.floor(Math.random() * free.length)];
+    }
+    const any = list.filter((s) => s.kind === 'exp' && inRing(s.x, s.y));
+    return any.length ? any[Math.floor(Math.random() * any.length)] : null;
+  },
+
+  /** 粒を床に落とす。そのマスに経験値の雫があれば、まとまって大きくなる（count 1：小・2：中・3 から：大） */
+  spillDrop(t, exp, units, levels) {
+    const list = this.spills();
+    let s = list.find((q) => q.kind === 'exp' && q.x === t.x && q.y === t.y);
+    if (s) {
+      s.exp += exp;
+      s.units = (s.units ?? 0) + units;
+      s.levels = (s.levels ?? 0) + levels;
+      s.count = (s.count ?? 1) + 1;
+      s.born = this.exp.turnCount;
+    } else {
+      s = { x: t.x, y: t.y, kind: 'exp', exp, units, levels, count: 1, born: this.exp.turnCount, seed: Math.random() * 10 };
+      list.push(s);
+    }
+    s.size = Math.min(3, s.count);
+    return s;
+  },
+
+  /** ほかの子の技で、まき散らす（balance の girls.soleImp.spill.by。拘束のあいだは無し）。こぼれ癖があると、必ず・1 つ多く */
+  spillByStrike(e, skillId) {
+    const row = S(this).by?.[skillId];
+    if (!row || this.bound || !e) return 0;
+    const [n, chance, label] = row;
+    const habit = weakPct(this.p, 'spillHabit') > 0;
+    if (!habit && Math.random() >= chance) return 0;
+    return this.spillFrom(e, n + (habit ? 1 : 0), { label, log: `${e.name}に押しつぶされて、経験値がまわりにまき散らされた（踏めば拾い戻せる。女の子に拾われると、その子が育つ）` });
+  },
+
   /** こぼれる演出：とろっとしたかたまりが、弧を描いて飛び、床でべちゃっと広がる */
-  spillFlowFx(from, t, kind, delay = 0) {
+  //   size：経験値の雫の大きさ（1〜3。重なって大きくなったほど、べちゃっと大きく）
+  spillFlowFx(from, t, kind, delay = 0, size = 1) {
     const L = SPILL_LOOK[kind];
     const T = this.B.tile.size;
     const to = { x: t.x * T + T / 2, y: t.y * T + T / 2 };
     const big = kind !== 'exp';
-    this.fx({ type: 'flow', delay, from: { x: from.x, y: from.y - 20 }, to, shapes: ['dot', 'dot', 'heart'], colors: [L.color, '#ffffff'], count: big ? 16 : 8, size: [5, big ? 13 : 10], life: 0.5, arc: 70, glow: true });
-    this.fx({ type: 'burst', delay: delay + 0.5, x: to.x, y: to.y + 6, shapes: ['dot'], colors: [L.color, '#ffffff'], count: big ? 16 : 8, speed: [30, 90], size: [3, 7], life: 0.55, gravity: 160 });
-    this.fx({ type: 'ring', delay: delay + 0.5, x: to.x, y: to.y + 10, r: big ? 34 : 20, squash: 0.45, color: L.color, width: 4, alpha: 0.85, life: 0.45 });
+    const n = big ? 16 : 3 + 2 * size;
+    this.fx({ type: 'flow', delay, from: { x: from.x, y: from.y - 20 }, to, shapes: ['dot', 'dot', 'heart'], colors: [L.color, '#ffffff'], count: n, size: [4, big ? 13 : 7 + size], life: 0.5, arc: 80, glow: true });
+    this.fx({ type: 'burst', delay: delay + 0.5, x: to.x, y: to.y + 6, shapes: ['dot'], colors: [L.color, '#ffffff'], count: n, speed: [30, 90], size: [3, 7], life: 0.55, gravity: 160 });
+    this.fx({ type: 'ring', delay: delay + 0.5, x: to.x, y: to.y + 10, r: big ? 34 : 12 + 7 * size, squash: 0.45, color: L.color, width: size >= 2 ? 4 : 3, alpha: 0.85, life: 0.45 });
   },
 
   /**

@@ -8,6 +8,7 @@ import { clamp } from '../core/util.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_DEFS } from '../data/skills.js';
+import { strikeFxOf } from '../data/strikeFx.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { applyLearning, pickWeighted, getMarkScore, markTier, getRememberedSkill, recordSkillSeen } from './learning.js';
 import { getSoftness, softnessEffects } from './softness.js';
@@ -729,7 +730,7 @@ export const enemyMethods = {
     const strike = perf.payload.strike;
     if (strike) {
       this.charmStrike(e, attr, { beats: stage.hits.count, gapSec: strike.gapSec, size: strike.size, firstBeat: stage.flashSec + stage.hits.startSec + this.B.charmStrike.beatLag, sound: false,
-        times: strike.at.map((t) => t - strike.at[0]), bloom: strike.bloom, charge: strike.charge, power: strike.power ?? 1, press: strike.sink ?? 0, slam: strike.style === 'slam' ? strike.raise : 0 });
+        times: strike.at.map((t) => t - strike.at[0]), bloom: strike.bloom, charge: strike.charge, power: strike.power ?? 1, press: strike.sink ?? 0, slam: strike.style === 'slam' ? strike.raise : 0, motion: strike.motion ?? 'pop' });
       this.girlHook?.('strikeStart', e, perf);   // その子のしくみ（時間稼ぎ・「このままでいいの？」）
     }
     if (def.category === 'special' && !ctx?.choiceResolved) {
@@ -752,7 +753,14 @@ export const enemyMethods = {
     this.runCues(perf, 'start', 0);
   },
 
+  /** 拍ごと：このあいだに付いたデバフも、ドレインパルスの数字と同じく、その子のチャームポイントの絵の上に出す（2026-11-28） */
   onStageHit(perf, index) {
+    const prev = this.debuffFrom;
+    this.debuffFrom = perf.payload?.e ?? prev;
+    try { this.stageHitBody(perf, index); } finally { this.debuffFrom = prev; }
+  },
+
+  stageHitBody(perf, index) {
     const pl = perf.payload;
     if (pl.windupOnly || pl.prelude) return;
     const { B, hs } = this;
@@ -825,7 +833,7 @@ export const enemyMethods = {
     }
     if (stage.hitNumbers) {
       const popDelay = pl.strike ? B.charmStrike.beatLag : 0.26;   // チャームポイントで直接：押し付けた瞬間に
-      const slow = pl.strike?.style === 'press' || pl.strike?.style === 'slam';   // ゆっくり押し当てる・振り下ろす子：数字も、じわっと長く
+      const slow = pl.strike?.style === 'press' || pl.strike?.style === 'slam' || ['sway', 'hypno', 'whisper'].includes(pl.strike?.motion);   // ゆっくり押し当てる・振り下ろす子：数字も、じわっと長く
       const slam = pl.strike?.style === 'slam';   // 振り下ろす子：落ちた瞬間に、大きな数字
       if (mpLoss > 0) this.fx({ type: 'damage', delay: popDelay, x: hb.x, y: headY - 26, text: `我慢 -${mpLoss}`, style: 'mp', drain: e.id, slow, ...(slam ? { big: true } : {}) });   // drain：吸った子（チャームポイントの絵が出ていれば、その上に）
       if (expLost > 0) {
@@ -838,6 +846,7 @@ export const enemyMethods = {
     }
     this.runCues(perf, 'hit', index, { hpLoss, mpLoss, expLost });
     this.girlHook?.('skillBeat', e, pl, index, count);   // 女の子ごとのしくみ：拍ごと（攻撃の音が鳴る瞬間。あしうら小悪魔の踏みこぼし）
+    if (index === count - 1) this.spillByStrike?.(e, skillId);   // 脚・お尻で押しつぶす子：最後の拍で、経験値をまき散らす（combatSpill.js）
     // 経験値が漏れ出る音（くちゅくちゅ、ぴゅっぴゅ）。拍が細かい技は 1 拍おき。多く漏れるほど、太く多く
     if (expLost > 0 && (count <= 6 || index % 2 === 0 || index === count - 1)) {
       const need = Math.max(1, expNeededAt(hs.level, B));
@@ -1213,7 +1222,7 @@ export const enemyMethods = {
         case 'condWarn':
           this.emit('log', 'condWarn', { cond: cond.name, hint: cond.hint });
           this.emit('se', { id: 'conditionWarn', delay: 0.1 });
-          this.fx({ type: 'callout', delay: 0.15, x: hb.x, y: hh.y - 46, text: `${cond.name} 前兆`, color: cond.color, size: 22 });
+          this.fx({ type: 'callout', delay: 0.15, x: hb.x, y: hh.y - 46, text: `${cond.name} 前兆`, color: cond.color, size: 22, ...this.debuffAnchor() });
           this.fx({ type: 'ring', delay: 0.1, x: hb.x, y: hb.y, r: 60, color: cond.color, width: 3, alpha: 0.6 });
           break;
         case 'condOnset':
@@ -1222,7 +1231,7 @@ export const enemyMethods = {
           this.emit('se', { id: 'conditionOnset', delay: 0.1 });
           this.fx({ type: 'swirl', delay: 0.1, x: hb.x, y: hb.y - 10, shape: 'heartLine', colors: [cond.color, '#ffffff'], count: 10, r0: 30, r1: 90, turns: 0.6, life: 0.9, size: [7, 11] });
           this.fx({ type: 'wash', delay: 0.1, color: cond.color, alpha: 0.22, life: 1.0 });
-          this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hh.y - 46, text: `${cond.name} 発症`, color: cond.color, size: 28 });
+          this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hh.y - 46, text: `${cond.name} 発症`, color: cond.color, size: 28, ...this.debuffAnchor() });
           break;
         case 'condDanger':
           this.emit('log', 'condDanger', { cond: cond.name });
@@ -1453,37 +1462,58 @@ export const enemyMethods = {
 
   /** チャームポイントで直接責められる必殺技の、拍の数・間隔・大きさ・1 拍目まで（フラッシュバックが出たら、それが引いてから） */
   //   e があれば、その子のしくみで変える（むちむちギャルの時間稼ぎ：girls/plumpGal.js の strikePlan）
+  //   2026-11-28：演出の型（motion）とパルスの型（pattern）は、技ごと（data/strikeFx.js）。その子のしくみが拍を決めた技は、そのリズムのまま
   strikePlan(skillId, crit = false, e = null) {
     const CS = this.B.charmStrike;
     const own = CS.bySkill[skillId] ?? {};
     const power = this.strikePower(skillId);
     const sizeMul = CS.powerSize?.[power] ?? 1;
-    const plan = { beats: own.beats ?? CS.skillBeats, gapSec: own.gapSec ?? CS.gapSec, size: Math.round((own.size ?? CS.skillSize) * sizeMul), lead: CS.lead + (crit ? CS.critDelay : 0), pattern: own.pattern ?? this.strikePatternOf(skillId), power };
+    const fx = this.strikeFx(skillId, e);
+    const pattern = fx.pulse ?? own.pattern ?? this.strikePatternOf(skillId);
+    const P = pattern !== 'steady' ? CS.patterns[pattern] : null;
+    // 拍の数・間隔は、パルスの型のもの（その子のしくみが拍を足すときは、ここから足す）
+    const beats = P ? P.at.length : own.beats ?? CS.skillBeats;
+    const gapSec = P && P.at.length > 1 ? Math.round((P.at.at(-1) - P.at[0]) / (P.at.length - 1) * 100) / 100 : own.gapSec ?? CS.gapSec;
+    const plan = { beats, gapSec, size: Math.round((own.size ?? CS.skillSize) * sizeMul), lead: CS.lead + (crit ? CS.critDelay : 0),
+      pattern, power, motion: fx.motion, status: fx.status ?? null };
     const out = (e && this.girlHook?.('strikePlan', e, skillId, plan)) || plan;
-    return this.strikeTimes(e && !out.event ? this.styleStrike(out, e) : out);
+    const timed = this.strikeTimes(out);
+    return out.event ? { ...timed, motion: out.motion === 'slam' || out.motion === 'charge' ? 'pop' : out.motion } : this.styleStrike(timed);
+  },
+
+  /** その技の演出の型（data/strikeFx.js）。一時状態は、技の指定が無ければ、その子のもの（balance.charmStrike.byGirl） */
+  strikeFx(skillId, e = null) {
+    const name = DEFEAT_SKILLS[skillId]?.name ?? SKILL_STAGES[skillId]?.name ?? '';
+    const fx = strikeFxOf(skillId, { name, def: SKILL_DEFS[skillId] ?? {}, nums: this.B.skills[skillId] ?? {} });
+    const girl = e ? this.B.charmStrike.byGirl?.[e.speciesId]?.status : null;
+    const soft = fx.motion === 'press' || fx.motion === 'smother' || fx.motion === 'grind';
+    return { ...fx, status: fx.status ?? (soft ? girl ?? null : null) };
   },
 
   /**
-   * 子ごとの責め方（balance.charmStrike.byGirl・styles）。回数はそのまま
-   *   press：同じ間隔で、1 拍ずつゆっくり沈み込む（拍の間を gapMin 以上に）。押し当て終わりに一時状態
-   *   charge：もとのリズムのまま、1 拍目の前に長く溜める（strikeTimes で 1 拍目を「むわっ」に）
-   *   slam：同じ間隔で、拍ごとに上からゆっくり振り下ろす。落ちた瞬間が「むわっ」（strikeTimes で全部の拍を「むわっ」に）
+   * 演出の型に合わせて、拍の時刻はそのまま、溜め・沈み込みを足す（balance.charmStrike.styles）
+   *   press・smother・grind：拍ごとに沈み込む（sink 秒。拍の間に収まるように）。押し当て終わりに一時状態
+   *   charge：1 拍目の前に長く溜めて、1 拍目も「むわっ」
+   *   slam：拍ごとに上からゆっくり下ろす。下りた瞬間が「むわっ」（衝撃は小さく）
    */
-  styleStrike(plan, e) {
+  styleStrike(plan) {
     const CS = this.B.charmStrike;
-    const own = CS.byGirl?.[e.speciesId];
-    const S = own && CS.styles?.[own.style];
-    if (!S) return plan;
-    if (own.style === 'press') {
-      const P = plan.pattern && plan.pattern !== 'steady' ? CS.patterns[plan.pattern] : null;
-      const beats = P ? P.at.length : Math.max(1, plan.beats ?? 1);
-      return { ...plan, beats, gapSec: Math.max(plan.gapSec ?? CS.gapSec, S.gapMin), pattern: 'steady', style: 'press', sink: S.sinkSec, lead: plan.lead + S.sinkSec * 0.6, status: own.status ?? null };
+    const S = CS.styles ?? {};
+    const at = plan.at ?? [0];
+    const minGap = at.length > 1 ? Math.min(...at.slice(1).map((t, i) => t - at[i])) : 1.2;
+    const m = plan.motion ?? 'pop';
+    if (m === 'press' || m === 'smother' || m === 'grind') {
+      const max = m === 'smother' ? S.smother?.sinkSec ?? 0.8 : S.press?.sinkSec ?? 0.5;
+      const sink = Math.max(0.12, Math.min(max, minGap * 0.8));
+      return { ...plan, style: 'press', sink, lead: plan.lead + sink * 0.6 };
     }
-    if (own.style === 'charge') return { ...plan, style: 'charge', lead: plan.lead + S.chargeSec, preCharge: S.chargeSec };
-    if (own.style === 'slam') {
-      const P = plan.pattern && plan.pattern !== 'steady' ? CS.patterns[plan.pattern] : null;
-      const beats = P ? P.at.length : Math.max(1, plan.beats ?? 1);
-      return { ...plan, beats, gapSec: Math.max(plan.gapSec ?? CS.gapSec, S.gapMin), pattern: 'steady', style: 'slam', raise: S.raiseSec, lead: plan.lead + S.raiseSec };
+    if (m === 'charge') {
+      const c = S.charge?.chargeSec ?? 1.1;
+      return { ...plan, style: 'charge', bloom: [...new Set([0, ...(plan.bloom ?? [])])], charge: Math.max(plan.charge ?? 0, c), lead: plan.lead + c, preCharge: c };
+    }
+    if (m === 'slam') {
+      const raise = Math.max(0.3, Math.min(S.slam?.raiseSec ?? 0.75, minGap * 0.8));
+      return { ...plan, style: 'slam', raise, bloom: at.map((_, i) => i), charge: raise, lead: plan.lead + raise };
     }
     return plan;
   },
@@ -1519,16 +1549,6 @@ export const enemyMethods = {
     const out = P
       ? { ...plan, beats: P.at.length, at: [...P.at], bloom: [...(P.bloom ?? [])], charge: P.charge ?? 0 }
       : { ...plan, at: Array.from({ length: Math.max(1, plan.beats) }, (_, i) => i * plan.gapSec), bloom: [], charge: 0 };
-    // 溜めの長い子：1 拍目も「むわっ」。溜めは preCharge 秒以上
-    if (plan.style === 'charge') {
-      out.bloom = [...new Set([0, ...out.bloom])];
-      out.charge = Math.max(out.charge, plan.preCharge ?? 0);
-    }
-    // 振り下ろす子：落ちた瞬間が、毎回「むわっ」。振り下ろしているあいだが溜め
-    if (plan.style === 'slam') {
-      out.bloom = out.at.map((_, i) => i);
-      out.charge = plan.raise ?? 0.75;
-    }
     return out;
   },
 

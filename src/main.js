@@ -1,5 +1,7 @@
 // File: src/main.js
 import { B } from './data/balance.js';
+import { stageRoster } from './data/stages.js';
+import { openCasino } from './ui/casinoView.js';
 import { meltSway } from './battle/girls/stage3/meltBunny.js';
 import { flashbackSeFor } from './data/flashbackData.js';
 import { ENEMIES, ENEMIES_BY_ID, ATTRS } from './data/enemies.js';
@@ -571,13 +573,24 @@ combat.on('fx', (e) => {
     if (u && e.hold) charmStrike.holdFor(u.speciesId, (e.delay ?? 0) + 1.3);
     later(e.delay ?? 0, () => {
       const p = charmAnchorWorld(e.drain, false, false);
-      battleFx.handle(p ? { ...e, delay: 0, x: p.x, y: p.y - 70 } : { ...e, delay: 0 });
+      // 続けて出た知らせ（デバフ・まき散らし）は、重ならないように上へ積む（1.2 秒のあいだ）
+      const now = performance.now();
+      while (anchoredCallouts.length && now - anchoredCallouts[0] > 1200) anchoredCallouts.shift();
+      const up = p ? anchoredCallouts.length * 30 : 0;
+      if (p) anchoredCallouts.push(now);
+      battleFx.handle(p ? { ...e, delay: 0, x: p.x, y: p.y - 70 - up } : { ...e, delay: 0 });
     });
+    return;
+  }
+  // チャームポイントで直接責められているあいだの揺れ・閃光は、小さく（2026-11-28）
+  if (charmStrike.active && (e.type === 'shake' || e.type === 'flash')) {
+    battleFx.handle(e.type === 'shake' ? { ...e, power: (e.power ?? 1) * 0.3 } : { ...e, alpha: (e.alpha ?? 0.3) * 0.4 });
     return;
   }
   battleFx.handle(e);
 });
 /** その子のチャームポイントの絵（直接責められる・一瞬のアップ）の、マップの座標。lower：2 つ目の数字（少し下に） */
+const anchoredCallouts = [];   // 絵の上に出した知らせの時刻（積む高さ）
 function charmAnchorWorld(unitOrId, lower = false, jitter = true) {
   const u = typeof unitOrId === 'object' ? unitOrId : exploration.units.find((x) => x.id === unitOrId);
   if (!u) return null;
@@ -805,8 +818,10 @@ function playSeLayers(id, tx, ty, gain, params) {
   const hero = exploration.hero;
   const near = tx == null || !hero || Math.max(Math.abs(tx - hero.tx), Math.abs(ty - hero.ty)) <= SE_LAYER_NEAR;
   if (!near) return;
-  if (L.shake) battleFx.handle({ type: 'shake', power: L.shake * Math.min(1.5, gain) });
-  if (L.flash) battleFx.handle({ type: 'flash', color: L.flash[0], alpha: L.flash[1], life: 0.3 });
+  // チャームポイントで直接責められているあいだは、衝撃を小さく（2026-11-28。ハートとやわらかさで見せる）
+  const softK = charmStrike.active ? 0.3 : 1;
+  if (L.shake) battleFx.handle({ type: 'shake', power: L.shake * Math.min(1.5, gain) * softK });
+  if (L.flash) battleFx.handle({ type: 'flash', color: L.flash[0], alpha: L.flash[1] * softK, life: 0.3 });
 }
 // 敵が吸い取った経験値のポップアップ。続けざまのヒットは短い間まとめて1つにする。
 // 量が多いほど大きく、濃いピンクになる（基準は主人公の今のレベルの必要EXP）
@@ -1854,6 +1869,23 @@ function endRecollection() {
   flushSave(save);
   floatLog.push({ text: '回想を終えた。元の冒険に戻った', color: 'white', mark: '◇' });
 }
+// カジノの台にぶつかると、台の画面が開く（2026-11-28。ui/casinoView.js）
+let casinoView = null;
+exploration.on('casinoTable', (u) => {
+  if (casinoView?.isOpen()) return;
+  clock.pause('casino');
+  const table = { casinoSlot: 'slot', casinoRoulette: 'roulette', casinoHighLow: 'highLow' }[u.prop?.kind] ?? 'slot';
+  casinoView = openCasino({
+    save, B, combat, table,
+    roster: [...stageRoster(save.currentRun.stageId)],
+    playSe: (id) => audio.playSE(id),
+    onClose: () => {
+      casinoView = null;
+      clock.resume('casino');
+      scheduleSave(save);
+    }
+  });
+});
 // 行商ちゃんにぶつかると、店が開く
 exploration.on('merchant', (npc) => {
   if (shopView?.isOpen()) return;
@@ -2302,6 +2334,7 @@ function render() {
   drawEdgeGauge(gHires);
   effects.drawSoftEdge(gHires, clock.realDtSec);
   effects.drawMarkLips(gHires);   // 負けの証「唇の跡」
+  effects.drawTwinOrder(gHires);  // ささやきの双子の命令
   effects.drawSelfPressVignette(gHires);
   effects.drawSameAttrEmblem(gHires);
   encoreShow.update(clock.realDtSec);

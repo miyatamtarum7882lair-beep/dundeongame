@@ -4,6 +4,7 @@
 //     ・胸の技で溜まる（祈りの抱擁 +hit・胸の中のお祈り 拘束の 1 秒ごと +bind・揺れるペンダント +sway・誘いを受けた +ask）
 //     ・リアルタイム：3 秒ごとにペンダントが揺れる。その瞬間、彼女が見えていて 5 マス以内なら +seeingPerSec × 3
 //     ・祈りの結界（揺れるペンダントのあと、主人公を 2 マスの輪で囲む）の中では、溜まる量 ×2。負けの証「催眠の残り香」で ×1.5
+//   おっぱい催眠（hypBustHypno。2026-11-28）：胸をゆっくり揺らして、催眠 +bustHypno。weakAt 以上なら「力を抜いて」
 //   口のささやき（耳元の暗示）：段に応じた暗示。weakAt 以上「力を抜いて」（一時状態「脱力」：攻撃が弱い）・closeAt 以上「目を閉じて」（夢の霧）
 //   eventAt で、イベント「自分から出す」：我慢が尽き、自分から胸を押し付けて出してしまう（その子のシーン）。
 //     終わると、負けの証「押し付け自慰」（スキル欄の 1 枠をふさぐ、外せないスキル。彼女が隣にいれば押せる。押すと彼女が汚れて強くなる）
@@ -29,7 +30,9 @@ function inPrayer(c, e) {
 export function addHypno(c, e, n) {
   const mul = c.markMul?.('hypnoGain') ?? 1;
   const before = hypnoOf(c);
-  const after = addMeter(c, K, n * mul * (e && inPrayer(c, e) ? 2 : 1), { max: 100, label: '催眠', color: '#d9b8ff', popupAt: 5 });
+  // イベント「自分から出す」は、1 つの階で 1 回まで（そのあとは 99 で止まる。何度も果てさせられないように）
+  const done = c.save.currentRun.hypnoEventFloor === c.floorKey?.();
+  const after = addMeter(c, K, n * mul * (e && inPrayer(c, e) ? 2 : 1), { max: done ? 99 : 100, label: '催眠', color: '#d9b8ff', popupAt: 5 });
   const C = cfg(c);
   const hit = crossed(before, after, [C.weakAt, C.closeAt, C.eventAt]);
   if (hit === C.eventAt && e) c.save.currentRun.hypnoEventPending = e.id;
@@ -41,6 +44,7 @@ export function addHypno(c, e, n) {
 function selfOffer(c, e) {
   if (!c.canSoloScene?.()) return false;
   c.save.currentRun.hypnoEventPending = null;
+  c.save.currentRun.hypnoEventFloor = c.floorKey?.();   // この階では、もう起きない
   c.hs.mp = c.mpFloor();
   e.hypnoEvent = true;
   const hb = c.body(c.exp.hero);
@@ -59,6 +63,12 @@ export const hypnoSisterKit = {
     const C = cfg(this);
     const { skillId } = pl;
     if (skillId === 'hypHug') addHypno(this, e, C.hit);
+    // おっぱい催眠：揺れる胸を見つめさせて、催眠を大きく溜める。かかりはじめていれば、力が抜ける
+    if (skillId === 'hypBustHypno') {
+      addHypno(this, e, C.bustHypno ?? 20);
+      if (hypnoOf(this) >= C.weakAt) this.handleEvents(this.conditions.addStatus('handLed', 2), e, skillId);
+      sayLater(this, e, 0.4, pick(['ゆーら、ゆーら……', 'ほら、もう目が離せない', 'いい子……そのまま、見ていて']));
+    }
     if (skillId === 'hypAsk') addHypno(this, e, C.ask / 2);   // 「お祈りの時間です」が当たった
     if (skillId === 'hypSway') {
       addHypno(this, e, C.sway);
@@ -136,6 +146,7 @@ export const hypnoSisterKit = {
       if (a.skillId === 'hypBig') a.weight = n >= cfg(this).closeAt && dist <= 1 ? a.weight * 4 : 0;
       if (a.skillId === 'hypSway') a.weight *= this.barriers().some((b) => b.owner === e.id) ? 1 : 1.8;
       if (a.skillId === 'hypWhisper') a.weight *= n >= cfg(this).weakAt ? 1.6 : 0.6;
+      if (a.skillId === 'hypBustHypno') a.weight *= n < cfg(this).closeAt ? 1.4 : 0.8;   // かかる前ほど、よく使う
     }
   },
 

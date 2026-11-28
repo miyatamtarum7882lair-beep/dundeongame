@@ -73,6 +73,13 @@ function settle(c, e) {
 export const casinoBunnyKit = {
   id: ID,
 
+  /** ひと勝負（casBet）・勝負の札：カジノの区画を、結界で仕切る（主人公の両わきと後ろ） */
+  skillHit(e, pl) {
+    if ((pl.skillId === 'casBet' || pl.skillId === 'casSig') && !this.bound) {
+      this.placeBarrier(e, { shape: 'sides', turns: 8, hp: 2, label: 'ハウスの仕切り' });
+    }
+  },
+
   /** 賭けは、選択肢だけ（技そのものは何もしない） */
   skillGate(e, skillId) {
     return skillId === 'casWager' ? false : undefined;

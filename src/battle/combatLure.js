@@ -227,7 +227,7 @@ export const lureMethods = {
       this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 220, color: fc, width: 8, alpha: 0.9, life: 0.9 });
       this.fx({ type: 'hearts', x: hb.x, y: hy, count: 24, size: 1.4 });
       this.fx({ type: 'callout', delay: 0.15, x: hb.x, y: hy - 140, text: st.finish, color: th.main, size: 30, life: 1.8, wobble: 0.1 });
-      this.fx({ type: 'shake', power: 1.2 });
+      this.fx({ type: 'shake', power: 0.4 });   // 2026-11-28：衝撃は小さく
       this.later(0.3, () => { if (this.exp.units.includes(e)) this.speak(e, st.finish); });
       if (pl.ctx?.lure === 'finisher') this.later(0.9, () => this.finisherSteal(e));   // 何かを吸い取って、自分の力にする
     }

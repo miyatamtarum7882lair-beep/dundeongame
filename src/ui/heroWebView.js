@@ -60,8 +60,37 @@ export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = ()
     const opened = Object.keys(RARE_SKILLS).filter((rid) => p.rareSkills?.[rid]).length;
     rareLabel.textContent = `開いたレアスキル ${opened} / ${Object.keys(RARE_SKILLS).length}（冒険の中の金の宝箱から出る。持てるのは 1 回の冒険で 1 つ）`;
     drawWeb(g, view, { x: cam.x, y: cam.y, scale: cam.z, seed: HERO_SEED, hover });
-    // 開けるノード：金色の輪（雪辱ポイントが足りなければ、うすく）
     const L = layoutFor(HERO_SEED);
+    // 黒い粘液の子に吸われた穴（負けの証。2026-11-27）：黒く染まり、紫のふちから粘液が垂れる
+    for (const id of new Set(p.gooLost ?? [])) {
+      const n = L.byId[id];
+      if (!n || heroNodeOwned(p, id)) continue;
+      const cx = cam.x + n.x * cam.z;
+      const cy = cam.y + n.y * cam.z;
+      const r = (nodeRadius(n.kind) + 4) * cam.z;
+      g.save();
+      const grad = g.createRadialGradient(cx, cy, r * 0.2, cx, cy, r * 1.3);
+      grad.addColorStop(0, 'rgba(8,0,12,0.95)');
+      grad.addColorStop(0.7, 'rgba(30,8,40,0.85)');
+      grad.addColorStop(1, 'rgba(138,106,158,0)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(cx, cy, r * 1.3, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = '#8a6a9e';
+      g.lineWidth = Math.max(1.5, 2.5 * cam.z);
+      g.beginPath();
+      g.arc(cx, cy, r, 0, Math.PI * 2);
+      g.stroke();
+      g.fillStyle = 'rgba(20,6,28,0.9)';
+      for (const k of [-0.5, 0.1, 0.6]) {
+        g.beginPath();
+        g.ellipse(cx + k * r, cy + r * (0.9 + 0.3 * Math.abs(k)), r * 0.12, r * 0.28, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.restore();
+    }
+    // 開けるノード：金色の輪（雪辱ポイントが足りなければ、うすく）
     for (const n of L.nodes) {
       if (!heroNodeAvailable(p, n.id).ok) continue;
       const enough = (p.rp ?? 0) >= heroNodeCost(p, n.id);

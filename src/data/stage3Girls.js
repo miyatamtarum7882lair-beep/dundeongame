@@ -50,6 +50,8 @@ export const STAGE3_TABLE = {
       ['hypBind', '胸の中のお祈り', 'bust', 'bind', '静かに、して……'],
       ['hypSway', '揺れるペンダント', 'bust', 'pose', '見て……ゆっくり、揺れていますね'],
       ['hypWhisper', '耳元の暗示', 'mouth', 'single', '力を、抜いて', 'やわらかな声が、頭の中に染みこむ……'],
+      // 2026-11-28：おっぱい催眠（胸をゆっくり揺らして、催眠を大きく溜める。演出は催眠：data/strikeFx.js）
+      ['hypBustHypno', 'おっぱい催眠', 'bust', 'single', '見て……わたしの胸だけを、見ていてくださいね', 'ゆっくり揺れる胸から、目が離せない……'],
       ['hypBig', '清らかな搾り', 'bust', 'big', 'さあ、ぜんぶ……出してしまいましょうね'],
       ['hypAsk', 'お祈りの時間です', 'mouth', 'ask', 'お祈りの時間です。いっしょに、目を閉じましょう？'],
       ['hypSig', '揺れるペンダント', 'bust', 'sig'],
@@ -314,7 +316,7 @@ export const STAGE3_GIRL_CFG = {
     potion: { stackMax: 5, mpMaxCut: 0.04, drainUp: 0.06, steamSec: 6, steamRate: 0.01 }   // 媚薬：1 つごとに我慢の最大値 -mpMaxCut・吸われる量 +drainUp。雫は steamSec 秒で湯気に（湯気の中、毎秒 我慢の最大値の steamRate）
   },
   kissBunny: { throw: { everySec: 2.5, speedTiles: 5, range: 6, mpRate: 0.03 }, marksMax: 5 },
-  hypnoSister: { hypno: { hit: 5, bind: 3, sway: 15, ask: 30, seeingPerSec: 2, weakAt: 30, closeAt: 60, eventAt: 100, attackCut: 0.2, fovCut: 2 } },
+  hypnoSister: { hypno: { hit: 5, bind: 1, sway: 15, bustHypno: 20, ask: 30, seeingPerSec: 2, weakAt: 30, closeAt: 60, eventAt: 100, attackCut: 0.2, fovCut: 2 } },
   twinAngel: { order: { sec: 5, obeyMp: 0.03, disobeyMp: 0.06, train: 10, trainMax: 100, bothPerSec: 0.01 } },
   twinDevil: {},
   meltBunny: { drunk: { hit: 1, heat: 3, max: 8, driftPer: 0.08 } },

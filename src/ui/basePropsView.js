@@ -79,6 +79,55 @@ function drawDoor(g, x, y, prop, persistent, t) {
 }
 
 const DRAW = {
+  // カジノの台（2026-11-28。繁華街の最後の階）
+  casinoSlot(g, x, y, t) {
+    shadow(g, x, y, 24);
+    box(g, x - 22, y - 64, 44, 60, '#3a0c28', '#ffd36b', 6);
+    const syms = ['♥', '胸', '尻'];
+    g.font = 'bold 12px sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    syms.forEach((s, i) => {
+      g.fillStyle = '#14060f';
+      g.fillRect(x - 18 + i * 12.5, y - 50, 11, 18);
+      g.fillStyle = ['#ff2d86', '#ff7ab8', '#ff9f6b'][(i + Math.floor(t * 6)) % 3];
+      g.fillText(s, x - 12.5 + i * 12.5, y - 41);
+    });
+    g.fillStyle = `rgba(255,211,107,${(0.5 + 0.5 * Math.sin(t * 5)).toFixed(3)})`;
+    g.fillRect(x - 18, y - 60, 36, 5);
+    g.fillStyle = '#ffd36b';
+    g.fillRect(x + 20, y - 46, 4, 18);
+  },
+  casinoRoulette(g, x, y, t) {
+    shadow(g, x, y, 28);
+    box(g, x - 26, y - 22, 52, 18, '#2a0c20', '#ffd36b', 5);
+    g.save();
+    g.translate(x, y - 30);
+    g.scale(1, 0.5);
+    g.rotate(t * 1.5);
+    const cols = ['#ff7ab8', '#ffd36b', '#c58bff', '#ff4f7a', '#9fd0ff', '#ff9f6b'];
+    cols.forEach((col, i) => {
+      g.fillStyle = col;
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.arc(0, 0, 24, (i / 6) * Math.PI * 2, ((i + 1) / 6) * Math.PI * 2);
+      g.closePath();
+      g.fill();
+    });
+    g.restore();
+  },
+  casinoHighLow(g, x, y, t) {
+    shadow(g, x, y, 26);
+    box(g, x - 26, y - 24, 52, 20, '#0c3020', '#ffd36b', 5);
+    g.fillStyle = '#fff6f9';
+    g.fillRect(x - 14, y - 46, 12, 18);
+    g.fillRect(x + 2, y - 46 - 2 * Math.sin(t * 3), 12, 18);
+    g.fillStyle = '#c2186b';
+    g.font = 'bold 10px sans-serif';
+    g.textAlign = 'center';
+    g.fillText('A', x - 8, y - 36);
+    g.fillText('?', x + 8, y - 36 - 2 * Math.sin(t * 3));
+  },
   weaponRack(g, x, y) {
     shadow(g, x, y, 26);
     box(g, x - 26, y - 70, 52, 66, '#4a3020', '#c99a5a', 5);

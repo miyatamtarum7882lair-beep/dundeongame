@@ -1067,7 +1067,7 @@ function drawGoo(g, s, T, time, i) {
   const cx = s.x * T + T / 2;
   const floorY = s.y * T + T * 0.72;
   const wob = Math.sin(time * 2.6 + seed) * 0.08;
-  const R = T * (big ? 0.34 : 0.26);
+  const R = T * (big ? 0.34 : [0.17, 0.26, 0.36][Math.min(3, s.size ?? 2) - 1]);   // 経験値の雫：重なるほど大きく（小・中・大）
   // 床に広がった水たまり（平たく、ふちがゆっくりうねる）
   g.fillStyle = `rgba(${rgb},0.35)`;
   g.beginPath();

@@ -542,48 +542,78 @@ export const climaxMethods = {
    *   opts：beats・gapSec・size・delay・side・firstBeat（1 拍目までの秒数）・sound（拍ごとの音。必殺技は台本の音が鳴らすので false）
    */
   //   times：1 拍目からの拍の時刻（間隔がそろっていないリズム）・bloom：溜めて「むわっ」の拍・charge：溜めの秒数
-  charmStrike(unit, attr, { beats = 1, gapSec = this.B.charmStrike.gapSec, size = this.B.charmStrike.skillSize, delay = 0, side = 'center', firstBeat = 0.18, sound = true, times = null, bloom = [], charge = 0, power = 1, press = 0, slam = 0 } = {}) {
+  charmStrike(unit, attr, { beats = 1, gapSec = this.B.charmStrike.gapSec, size = this.B.charmStrike.skillSize, delay = 0, side = 'center', firstBeat = 0.18, sound = true, times = null, bloom = [], charge = 0, power = 1, press = 0, slam = 0, motion = 'pop' } = {}) {
     if (!unit) return false;
     const a = attr && attr !== 'all' ? attr : this.attrOf(unit.speciesId);
     const S = this.B.charmStrike;
     const fire = () => {
       if (!this.exp.units.includes(unit)) return;
       const rel = times ?? Array.from({ length: beats }, (_, i) => i * gapSec);
-      this.emit('charmStrike', { speciesId: unit.speciesId, attr: a, beats: rel.length, gapSec, size, side, color: this.theme(unit).main, firstBeat, times: rel, bloom, charge, power, press, slam });
+      this.emit('charmStrike', { speciesId: unit.speciesId, attr: a, beats: rel.length, gapSec, size, side, color: this.theme(unit).main, firstBeat, times: rel, bloom, charge, power, press, slam, motion });
       const se = sound ? S.se[a] : null;
       const P = Math.max(0, Math.min(4, power));
-      const shakeMul = 0.8 + 0.2 * P;   // 強い技ほど、揺れが大きい
+      // 2026-11-28：ぶつける衝撃ではなく、ハート・魅了・やわらかさで見せる（揺れ・白い閃光・集中線は、ほとんど使わない）
       const main = this.theme(unit).main;
       const hb = this.body(this.exp.hero);
+      const soft = ['sway', 'hypno', 'whisper', 'kiss', 'caress'].includes(motion);
       for (let i = 0; i < rel.length; i++) {
         const t = firstBeat + rel[i];
         if (bloom.includes(i)) {
           this.later(t, () => {
-            this.fx({ type: 'wash', color: main, alpha: 0.26 + 0.05 * P, mode: 'full', life: 0.9 + 0.15 * P, inSec: 0.04 });
-            this.fx({ type: 'shake', power: 0.8 + 0.12 * P });
+            this.fx({ type: 'wash', color: main, alpha: 0.2 + 0.03 * P, mode: 'full', life: 1.0 + 0.15 * P, inSec: 0.12 });
+            this.fx({ type: 'hearts', x: hb.x, y: hb.y - 30, count: 4 + 2 * P, size: 0.8 + 0.1 * P, color: main });
+            if (motion === 'slam') this.fx({ type: 'shake', power: 0.25 });   // 下ろした子だけ、ほんの少し
           });
         }
         if (se) this.emit('se', { id: se, delay: t, gain: 0.8 + 0.1 * Math.min(3, i), tx: unit.tx, ty: unit.ty });
-        this.later(t, () => this.fx({ type: 'shake', power: (0.35 + 0.1 * Math.min(3, i)) * shakeMul }));
-        // 大技から：1 拍目に閃光と集中線、拍ごとにハートの粒
-        if (P >= 2) {
-          if (i === 0) this.later(t, () => {
-            this.fx({ type: 'flash', color: '#ffe3f2', alpha: 0.18 + 0.06 * P, life: 0.22 });
-            this.fx({ type: 'speedLines', color: '#ffd6ec', x: hb.x, y: hb.y - 20, count: 30 + 10 * P, alpha: 0.4 + 0.06 * P, life: 0.4 + 0.08 * P });
-          });
-          this.later(t, () => this.fx({ type: 'hearts', x: hb.x, y: hb.y - 30, count: 3 + 2 * P, size: 0.7 + 0.12 * P, color: main }));
-        }
-        // 最上位技から：最後の拍に、大きな閃光と桃色の波
+        // 拍ごと：揺れの代わりに、型ごとのやわらかい粒（ハート・吐息・光）
+        this.later(t, () => this.strikeBeatSoftFx(motion, hb, main, P, i));
+        // 大技から：1 拍目に、桃色のハートの渦（前は白い閃光と集中線）
+        if (P >= 2 && i === 0) this.later(t, () => {
+          this.fx({ type: 'wash', color: '#ffb3d9', alpha: 0.08 + 0.02 * P, mode: 'edge', life: 0.8, inSec: 0.15 });
+          this.fx({ type: 'swirl', x: hb.x, y: hb.y - 24, shapes: ['heart', 'heartLine'], colors: [main, '#ffd6ec'], count: 8 + 3 * P, r0: 120, r1: 20, turns: 0.8, life: 0.9, size: [5, 9], glow: true });
+        });
+        // 最上位技から：最後の拍に、桃色の波（前は白い閃光）
         if (P >= 3 && i === rel.length - 1) this.later(t, () => {
-          this.fx({ type: 'flash', color: '#ffffff', alpha: 0.3 + 0.05 * P, life: 0.3 });
-          this.fx({ type: 'wash', color: main, alpha: 0.22 + 0.04 * P, mode: 'full', life: 1.1, inSec: 0.05 });
+          this.fx({ type: 'wash', color: main, alpha: 0.18 + 0.03 * P, mode: 'full', life: 1.3, inSec: 0.2 });
           this.fx({ type: 'bindHeartWave', x: hb.x, y: hb.y - 20 });
         });
+        if (!soft && P >= 2 && i > 0) this.later(t, () => this.fx({ type: 'hearts', x: hb.x, y: hb.y - 30, count: 2 + P, size: 0.6 + 0.1 * P, color: main }));
       }
     };
     if (delay > 0) this.later(delay, fire);
     else fire();
     return true;
+  },
+
+  /** 拍ごとの、型ごとのやわらかい粒（主人公のまわり。チャームポイントの絵の動きは ui/charmStrikeView.js） */
+  strikeBeatSoftFx(motion, hb, main, P, i) {
+    const y = hb.y - 26;
+    switch (motion) {
+      case 'hypno':
+        this.fx({ type: 'ring', x: hb.x, y, r: 60 + 10 * (i % 3), color: '#d9b8ff', width: 2, alpha: 0.6, life: 0.9 });
+        this.fx({ type: 'ring', delay: 0.15, x: hb.x, y, r: 36, color: main, width: 2, alpha: 0.5, life: 0.9 });
+        break;
+      case 'whisper':
+        this.fx({ type: 'cloud', from: { x: hb.x + 30, y: y - 10 }, to: { x: hb.x, y: y - 20 }, colors: ['#ffd6ec', main], count: 5, r: [8, 20], life: 0.9, spread: 16, lift: 10, alpha: 0.5 });
+        break;
+      case 'kiss':
+        this.fx({ type: 'burst', x: hb.x, y, shapes: ['heart'], colors: [main, '#ffd6ec'], count: 3 + P, speed: [20, 60], size: [5, 9], life: 0.8, gravity: -50, glow: true });
+        break;
+      case 'caress':
+      case 'grind':
+        this.fx({ type: 'burst', x: hb.x, y: y + 10, shapes: ['dot', 'star'], colors: ['#ffffff', main], count: 4 + P, speed: [15, 45], size: [2, 5], life: 0.6, gravity: -20, glow: true });
+        break;
+      case 'sway':
+        this.fx({ type: 'burst', x: hb.x + (i % 2 ? 24 : -24), y, shapes: ['heart', 'heartLine'], colors: [main, '#ffd6ec'], count: 3 + P, speed: [25, 70], size: [4, 8], life: 0.8, gravity: -40, glow: true });
+        break;
+      case 'smother':
+        this.fx({ type: 'wash', color: main, alpha: 0.1 + 0.02 * P, mode: 'edge', life: 0.7, inSec: 0.2 });
+        this.fx({ type: 'hearts', x: hb.x, y, count: 2 + P, size: 0.7, color: main });
+        break;
+      default:
+        this.fx({ type: 'ring', x: hb.x, y: y + 20, r: 30 + 4 * P, squash: 0.45, color: main, width: 2, alpha: 0.6, life: 0.5 });
+    }
   },
 
   // 絶頂の瞬間に、まとめて大きく吸い上げる。拘束役が多いほど、絶頂を重ねているほど多い
@@ -675,7 +705,7 @@ export const climaxMethods = {
     const hero = this.exp.hero;
     const hb = this.body(hero);
     this.fx({ type: 'wash', color: '#c2006b', alpha: 0.32, mode: 'full', life: 1.4, inSec: 0.25 });
-    this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: this.head(hero).y - 60, text: `「${label}」が刻まれた…`, color: '#ff4fa3', size: 24, life: 1.8, rise: 20 });
+    this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: this.head(hero).y - 60, text: `「${label}」が刻まれた…`, color: '#ff4fa3', size: 24, life: 1.8, rise: 20, ...(this.debuffAnchor?.() ?? {}) });
     this.fx({ type: 'burst', delay: 0.15, x: hb.x, y: this.head(hero).y - 30, shapes: ['heart', 'heartLine'], colors: ['#c2006b', '#ff4fa3', '#ffd6ec'],
       count: 18, speed: [60, 160], size: [6, 11], life: 1.4, gravity: 160, glow: true });
   },

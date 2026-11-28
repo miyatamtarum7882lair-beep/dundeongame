@@ -57,6 +57,9 @@ export const weaknessMethods = {
    */
   stage3FloorStart() {
     const run = this.save.currentRun;
+    // 前の階の子を指す状態は、ここで片付ける（新しい階で、同じ番号の別の子に引き継がれないように）
+    run.cling = null; run.loveConfess = null; run.hypnoEventPending = null; run.twinSleepPending = false; run.twinOrder = null; run.twinTrick = false;
+    if (this.exp) { this.exp.kbKisses = []; this.exp.kbLips = []; this.exp.witchSteam = []; }
     const held = run.gooHeld ?? [];
     if (held.length) {
       run.gooHeld = [];

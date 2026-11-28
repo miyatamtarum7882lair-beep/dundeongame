@@ -247,7 +247,7 @@ for (const id of STAGE2) {
   const p0 = t.c.strikePlan('idolShake', false, idol).beats;
   kit('nigiIdol').skillHit.call(t.c, idol, { skillId: 'idolWhisper' });
   const p1 = t.c.strikePlan('idolShake', false, idol).beats;
-  assert.equal(p1, B.charmStrike.skillBeats + B.girls.nigiIdol.hold.whisperBeats, '囁きのあとは、拍が増える');
+  assert.equal(p1, p0 + B.girls.nigiIdol.hold.whisperBeats, '囁きのあとは、拍が増える（その技のパルスの拍から）');
   assert.ok(p1 > p0);
   assert.equal(t.c.strikePlan('idolShake', false, idol).beats, p0, '1 回だけ');
 }

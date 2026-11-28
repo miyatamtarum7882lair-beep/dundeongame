@@ -77,35 +77,40 @@ const quiet = (t) => { t.c.offerChoice = () => false; t.c.evadeChance = () => 0;
   assert.ok(after[0] < before[0] || after[1] < before[1], '弾けたあとは、また吸う');
 }
 
-// ---- 子ごとの責め方：大きい胸の子はゆっくり押し当てる（回数はそのまま）・お尻の子は溜めが長い ----
+// ---- 技ごとの責め方（2026-11-28。data/strikeFx.js）：演出の型とパルスの型は、技ごと。拍の時刻はパルスの型のまま ----
 {
   const t = setup();
   const CS = B.charmStrike;
   const succ = put(t, 'bustSuccubus');
-  const p = t.c.strikePlan('succPafu', false, succ);
-  assert.equal(p.style, 'press');
-  assert.ok(p.gapSec >= CS.styles.press.gapMin, 'ゆっくり（拍の間が長い）');
-  assert.equal(p.at.length, p.beats, '回数はそのまま');
+  const a = t.c.strikePlan('succWakarase', false, succ);
+  assert.equal(a.motion, 'smother', 'わからせぱふぱふ：圧迫感のある押し付け');
+  assert.equal(a.style, 'press');
+  assert.deepEqual(a.at, CS.patterns.sink.at, 'パルスは「ゆっくり 3 回」');
+  assert.ok(a.sink > 0 && a.sink <= CS.styles.smother.sinkSec);
+  const b = t.c.strikePlan('succShow', false, succ);
+  assert.equal(b.motion, 'sway', '同じ子でも、技で違う（おっぱい自慢：揺れる）');
+  assert.deepEqual(b.at, CS.patterns.wave.at);
+  // 溜めの長い技：1 拍目の前に、長く溜める
   const sis = put(t, 'fallenSister', 0, 1);
-  const base = t.c.strikePlan('sisterKneel', false, null);
-  const h = t.c.strikePlan('sisterKneel', false, sis);
+  const h = t.c.strikePlan('sisterSig', false, sis);
   assert.equal(h.style, 'charge');
-  assert.equal(h.at.length, base.at.length, '溜めの長い子も、回数はそのまま');
   assert.ok(h.bloom.includes(0) && h.charge >= CS.styles.charge.chargeSec, '1 拍目の前に、長く溜める');
-  assert.ok(h.lead > base.lead, '溜めのぶん、1 拍目が遅い');
-  // お尻の子：上からゆっくり振り下ろし、落ちた瞬間が毎回「むわっ」
-  const hip = put(t, 'hipOnee', 0, -1);
-  const hb = t.c.strikePlan('hoShow', false, null);
-  const s = t.c.strikePlan('hoShow', false, hip);
+  // ゆっくり下ろす技：下りた瞬間が毎回「むわっ」
+  const bh = put(t, 'bigHipBunny', 0, -1);
+  const s = t.c.strikePlan('bhDrop', false, bh);
   assert.equal(s.style, 'slam');
-  assert.equal(s.at.length, hb.pattern === 'steady' ? hb.beats : hb.at.length, '振り下ろす子も、回数はそのまま');
-  assert.ok(s.gapSec >= CS.styles.slam.gapMin, '拍の間は、振り下ろせるだけ長い');
-  assert.deepEqual(s.bloom, s.at.map((_, i) => i), '落ちた瞬間は、毎回むわっ');
-  assert.equal(s.charge, CS.styles.slam.raiseSec, '振り下ろしているあいだが溜め');
+  assert.deepEqual(s.bloom, s.at.map((_, i) => i), '下りた瞬間は、毎回むわっ');
   const st = t.c.strikeStage({ hits: {}, perHit: {} }, s, 'hip');
   assert.equal(st.se.filter((c) => c.id === 'muwa').length, s.at.length, 'むわっの音も、拍ごと');
+  // 継続して少しずつ（ぐりぐり）：細かい拍がずっと続く
+  const g = t.c.strikePlan('soleNyukko', false, null);
+  assert.equal(g.motion, 'grind');
+  assert.ok(g.at.length >= 8, `細かい拍（${g.at.length}）`);
+  // 名前から決まる技（指定の無い技）
   const kiss = put(t, 'kissDevil', -1, 0);
-  assert.equal(t.c.strikePlan('kissTriple', false, kiss).style, undefined, '決めていない子は、いつもどおり');
+  assert.equal(t.c.strikePlan('kissTriple', false, kiss).motion, 'kiss', '投げキッス三連射：口づけ');
+  assert.equal(t.c.strikePlan('twaOrder', false, null).motion, 'whisper', '甘い命令：ささやき');
+  assert.equal(t.c.strikePlan('hypBustHypno', false, null).motion, 'hypno', 'おっぱい催眠');
 }
 
 // ---- ゆっくり押し当てられた：一時状態が付き、その名前はチャームポイントの絵の上に出る ----

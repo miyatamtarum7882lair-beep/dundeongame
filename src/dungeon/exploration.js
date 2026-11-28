@@ -111,6 +111,8 @@ export class Exploration extends Emitter {
     if (theme && FLOOR_THEMES[theme.id]?.layout && stageDungeon(B, run.stageId).layout) theme = null;
     // ステージ 2 の最後の階（姫の庭園）は、決まった形のボスの階：特別な階にはしない（お茶会の席の子などが出てしまう）
     if (theme && stageCfg(B, run.stageId)?.bossMap && floor >= (stageDungeon(B, run.stageId).floorsPerDungeon ?? Infinity)) theme = null;
+    // 繁華街の最後の階（カジノの館）も、特別な階にはしない（2026-11-28）
+    if (theme && run.stageId === 'district' && floor >= (stageDungeon(B, run.stageId).floorsPerDungeon ?? Infinity)) theme = null;
     // 大娼館：7 階建て。1 階はロビー、2〜7 階は 10 種類から重ならないように（data/brothelFloors.js）
     const brothelOn = !arena && stageDungeon(B, run.stageId).layout === 'brothel';
     if (brothelOn && (floor <= 1 || !run.brothelOrder)) run.brothelOrder = rollBrothelOrder(Math.random, (stageDungeon(B, run.stageId).floorsPerDungeon ?? 7) - 1);
@@ -183,6 +185,7 @@ export class Exploration extends Emitter {
     }
     if (!arena && gen.atrium) this.setupAtrium(gen);   // ステージ 1 の最後の階：回廊の上から撃つ子・1 階の子
     if (!arena) this.placeStageBoss(floor);   // ステージのボス（最後の階。ボスの庭園なら玉座に）
+    if (!arena) this.placeCasinoTables(floor);   // 繁華街の最後の階：カジノの台（スロット・ルーレット・ハイ＆ロー）
     if (!arena) this.announceTerrain(gen);   // ステージ 2 の地形（草原・森・川辺・姫の庭園）
     this.reinforceTurns = 0;
     this.specialTiles = gen.specialTiles ?? [];   // 特別な階のマス（ルーレット・必殺技の印）
@@ -432,6 +435,36 @@ export class Exploration extends Emitter {
     }
     syncToughHp(this.combat, enemy);   // 硬さ（しぶとさ・戦い方など）は、HP で
     return enemy;
+  }
+
+  /**
+   * カジノの台（2026-11-28。battle/casino.js・ui/casinoView.js）：繁華街の最後の階「カジノの館」に、3 台。ぶつかると、台の画面が開く
+   *   主人公から 4〜16 歩の、空いた床（たがいに 4 マス以上はなす）
+   */
+  placeCasinoTables(floor) {
+    const run = this.save.currentRun;
+    if (run.stageId !== 'district' || floor < (this.dcfg.floorsPerDungeon ?? Infinity)) return [];
+    if (this.hero) this.heroDist = bfsDistances(this.map.w, this.map.h, this.walk, this.hero.tx, this.hero.ty);
+    const kinds = [['casinoSlot', 'スロットの台'], ['casinoRoulette', 'ルーレットの台'], ['casinoHighLow', 'ハイ＆ローの台']];
+    const cells = [];
+    for (let y = 1; y < this.map.h - 1; y++) for (let x = 1; x < this.map.w - 1; x++) {
+      const d = this.heroDist?.[y * this.map.w + x];
+      if (!(d >= 4 && d <= 16) || this.map.tileAt(x, y) !== TILE.FLOOR || this.unitAt(x, y)) continue;
+      const st = this.map.stairs;
+      if (st && st.x === x && st.y === y) continue;
+      cells.push({ x, y });
+    }
+    const out = [];
+    for (const [kind, name] of kinds) {
+      const ok = cells.filter((p) => out.every((u) => Math.max(Math.abs(u.tx - p.x), Math.abs(u.ty - p.y)) >= 4));
+      const p = ok[Math.floor(Math.random() * ok.length)];
+      if (!p) break;
+      const u = this.spawn({ kind: 'prop', speciesId: kind, name, spriteId: null, color: '#ffd36b' }, p.x, p.y);
+      u.prop = { kind, casino: true };
+      out.push(u);
+    }
+    if (out.length) this.emit('log', 'girlNote', { text: 'カジノの館……スロット・ルーレット・ハイ＆ローの台がある（ぶつかると遊べる。チップは、お金か経験値で買う）' });
+    return out;
   }
 
   /**
@@ -1726,6 +1759,11 @@ export class Exploration extends Emitter {
     const ny = hero.ty + dy;
     const other = this.unitAt(nx, ny);
 
+    // カジノの台（ターンは進まない）
+    if (other && other.kind === 'prop' && other.prop?.casino) {
+      this.emit('casinoTable', other);
+      return false;
+    }
     // 行商ちゃんに話しかける（ターンは進まない）
     if (other && other.kind === 'npc') {
       this.emit('merchant', other);
