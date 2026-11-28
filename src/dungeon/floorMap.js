@@ -3,6 +3,8 @@
 import { TILE, DECO } from './generate.js';
 import { computeFov } from './fov.js';
 
+const SEE_THROUGH = new Set([DECO.WATER, DECO.HEDGE, DECO.TABLE, DECO.BARS, DECO.RAIL, DECO.FOUNTAIN, DECO.STALL, DECO.COUNTER, DECO.SOFA, DECO.TTABLE, DECO.CTABLE]);
+
 export class FloorMap {
   constructor(gen) {
     this.w = gen.w;
@@ -20,6 +22,7 @@ export class FloorMap {
     this.bridges = gen.bridges ?? [];
     this.bossSpot = gen.bossSpot ?? null;    // ボスの庭園：おひめさまの玉座
     this.boss = Boolean(gen.boss);
+    this.district = gen.district ?? null;   // 繁華街の街区のしくみの場所（噴水・スポットライト・席・賭けのイベント）
     this.explored = new Uint8Array(this.w * this.h);
     this.visible = new Uint8Array(this.w * this.h);
 
@@ -34,7 +37,7 @@ export class FloorMap {
     for (let y = 0; y < this.h; y++) {
       for (let x = 0; x < this.w; x++) {
         if (this.tiles[y * this.w + x] !== TILE.WALL) continue;
-        if (this.deco[y * this.w + x] === DECO.WATER) { this.edge[y * this.w + x] = 1; continue; }   // 水は、いつも描く
+        if (this.deco[y * this.w + x] === DECO.WATER || this.deco[y * this.w + x] === DECO.FOUNTAIN) { this.edge[y * this.w + x] = 1; continue; }   // 水・噴水は、いつも描く
         let near = false;
         for (let dy = -1; dy <= 1 && !near; dy++) {
           for (let dx = -1; dx <= 1; dx++) {
@@ -66,7 +69,8 @@ export class FloorMap {
     // 川・堀（DECO.WATER）は通れないが、向こうは見える
     //   お花畑の生け垣（DECO.HEDGE）も、低いので向こうが見える
     const d = this.decoAt(x, y);
-    return (this.tileAt(x, y) === TILE.WALL && d !== DECO.WATER && d !== DECO.HEDGE && d !== DECO.TABLE && d !== DECO.BARS && d !== DECO.RAIL) || d === DECO.ROOMDOOR;
+    //   繁華街の噴水・屋台・カウンター・ソファ・テーブルも、低いので向こうが見える
+    return (this.tileAt(x, y) === TILE.WALL && !SEE_THROUGH.has(d)) || d === DECO.ROOMDOOR;
   }
 
   /** 2 階の回廊の上か（吹き抜けの大広間） */
@@ -95,7 +99,9 @@ export class FloorMap {
     // 霧の浴場（ステージ 1）：湯気の中にいると steamR マスまで。湯気のマスは、steamR より遠いと見えない（奥の子に気づけない）
     const steamR = this.terrain === 'bath' ? (B.stages?.dungeon?.terrains?.bath?.bath?.steamR ?? 2) : null;
     const inSteam = steamR != null && this.decoAt(hx, hy) === DECO.STEAM;
-    computeFov(this, hx, hy, this.blindR ?? (dark ? B.floorThemes.themes.darkness.fovRadius : inSteam ? Math.min(steamR, this.duskR ?? D.fovRadius) : this.duskR ?? D.fovRadius), this.visible);
+    // 雨の裏通り（ステージ 3）：雨で rainR マスまで。軒下に立っていると、ふつうに遠くまで見える
+    const rainR = this.terrain === 'rain' && this.decoAt(hx, hy) !== DECO.EAVES ? (B.stages?.district?.terrains?.rain?.rain?.rainR ?? 3) : null;
+    computeFov(this, hx, hy, this.blindR ?? (dark ? B.floorThemes.themes.darkness.fovRadius : inSteam ? Math.min(steamR, this.duskR ?? D.fovRadius) : rainR != null ? Math.min(rainR, D.fovRadius) : this.duskR ?? D.fovRadius), this.visible);
     if (D.roomLit && !dark && this.blindR == null) {
       const room = this.roomAt(hx, hy);
       if (room) {

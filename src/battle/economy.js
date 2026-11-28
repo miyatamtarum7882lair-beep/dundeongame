@@ -55,7 +55,6 @@ export class Economy {
     const p = this.p;
     let v = Math.max(0, p.resistances[attr] ?? 0);   // 下がった耐性（前の永続デバフ）は使わない。永続デバフは「◯◯に弱い」
     if (!forEscape) v -= this.combat.floorResistDrop?.(attr) ?? 0;   // ○の階
-    if (!forEscape) v -= this.combat.neonResistDrop?.(attr) ?? 0;    // 繁華街のネオン看板に見とれた
     if (!forEscape) v += resistBonus(this.combat.save, this.B);   // 技能「心の盾」（脱出のクリック数には入れない）
     v += this.armorResist(attr);
     v += 3 * (p.baseUpgrades.resistAll ?? 0);
@@ -287,7 +286,6 @@ export class Economy {
   }
 
   endTurn() {
-    if (this.run.neonGaze?.turns > 0) this.run.neonGaze.turns -= 1;
   }
 
   // ---- 床で拾った武器・防具：拾ったときだけ持ち替えられる。いままでの物は、その場に置いていく ----

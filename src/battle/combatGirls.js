@@ -64,6 +64,7 @@ export const girlMethods = {
     if (!(dt > 0)) return;
     for (const kit of this.girlKitsHere()) kit.realtime?.call(this, dt);
     this.earLockRealtime?.(dt);   // 耳拘束（combatEarLock.js）
+    this.districtRealtime?.(dt);  // 地下のクラブのスポットライト（combatDistrict.js）
   },
 
   /** 主人公が壁ぎわにいる（まわり 8 マスで通れるのが、お尻シーフの wallAt 以下） */

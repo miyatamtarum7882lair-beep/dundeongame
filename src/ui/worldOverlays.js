@@ -59,35 +59,6 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     g.restore();
   }
 
-  // 客引きの頭上の札
-  function drawToutMarks(g) {
-    const T = B.tile.size;
-    g.save();
-    for (const u of exploration.units) {
-      if (!u.tout || u.tout.done || !exploration.map.isVisible(u.tx, u.ty)) continue;
-      const p = battleFx.toScreen(u.tx * T + T / 2, u.ty * T - 70);
-      const bob = Math.sin(clock.time * 3 + u.id) * 3;
-      g.font = `bold 13px ${B.ui.fontFamily}`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      const text = '♥ 寄っていかない？';
-      const tw = g.measureText(text).width + 16;
-      g.fillStyle = 'rgba(40, 6, 40, 0.88)';
-      g.strokeStyle = '#ff5fd2';
-      g.lineWidth = 1.5;
-      g.shadowColor = '#ff5fd2';
-      g.shadowBlur = 8;
-      g.beginPath();
-      g.roundRect(p.x - tw / 2, p.y - 11 + bob, tw, 22, 11);
-      g.fill();
-      g.stroke();
-      g.shadowBlur = 0;
-      g.fillStyle = '#ffd6f2';
-      g.fillText(text, p.x, p.y + bob);
-    }
-    g.restore();
-  }
-
   // 見えている床のトラップ（罠見の水晶で見えたもの）：床に光る円と 1 文字（良い効果は水色の縁、悪い効果はピンクの縁）
   function drawFloorTraps(g) {
     const list = (exploration.floorTraps ?? []).filter((t) => t.revealed);
@@ -267,33 +238,6 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
         g.textAlign = 'center';
         g.textBaseline = 'middle';
         g.fillText('◉', p.x, p.y - 40 + bob);
-        g.restore();
-        continue;
-      }
-      if (tile.kind === 'neon') {
-        // ネオン看板：立て看板に、部位の名前とハート。ゆらめく
-        const vis = exploration.map.isVisible(tile.x, tile.y);
-        const label = { mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' }[tile.attr] ?? '♥';
-        const c = { mouth: '#ff5fd2', bust: '#ff8fe0', hip: '#b46bff', foot: '#7f9cff', hand: '#ffd36b' }[tile.attr] ?? '#ff5fd2';
-        const flick = 0.75 + 0.25 * Math.sin(t * 5 + tile.x * 2) * (Math.sin(t * 13 + tile.y) > 0.9 ? 0.2 : 1);
-        g.save();
-        g.globalAlpha = vis ? flick : 0.35;
-        g.fillStyle = 'rgba(20, 6, 26, 0.9)';
-        g.strokeStyle = c;
-        g.lineWidth = 3;
-        g.shadowColor = c;
-        g.shadowBlur = 14;
-        g.beginPath();
-        g.roundRect(p.x - 22, p.y - 46, 44, 34, 8);
-        g.fill();
-        g.stroke();
-        g.shadowBlur = 8;
-        g.fillStyle = c;
-        g.font = `bold 16px ${B.ui.fontFamily}`;
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillText(`♥${label}`, p.x, p.y - 29);
-        g.fillRect(p.x - 2, p.y - 12, 4, 10);
         g.restore();
         continue;
       }
@@ -686,5 +630,5 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     g.restore();
   }
 
-  return { drawEarLocks, drawNightTint, drawToutMarks, drawFloorTraps, drawPickups, drawSpecialTiles, drawWarnTiles, drawHeroBadges, drawDusk, drawDarkness, drawDreamFog, drawTraps, drawPairBonds };
+  return { drawEarLocks, drawNightTint, drawFloorTraps, drawPickups, drawSpecialTiles, drawWarnTiles, drawHeroBadges, drawDusk, drawDarkness, drawDreamFog, drawTraps, drawPairBonds };
 }

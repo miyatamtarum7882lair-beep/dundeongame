@@ -12,9 +12,10 @@ function el(tag, text = '', style = {}) {
 }
 
 /**
- * @param {{ B: object, options: string[], floor: number, terrains?: string[], stageId?: string, onChoose: (id: string, terrain: string|null) => void }} o
+ * @param {{ B: object, options: string[], floor: number, terrains?: string[], exits?: object|null, stageId?: string, onChoose: (id: string, terrain: string|null) => void }} o
+ *   exits：繁華街（ステージ 3）の、街区ごとの出口の条件（{ 街区: 'night' | 'key' | 'lamp' }）。札に書く
  */
-export function openDetourView({ B, options, floor, terrains = [], stageId = null, onChoose }) {
+export function openDetourView({ B, options, floor, terrains = [], exits = null, stageId = null, onChoose }) {
   const root = el('div', '', {
     position: 'fixed', inset: '0', zIndex: '940', display: 'grid', placeItems: 'center', fontFamily: B.ui.fontFamily, color: '#fff',
     background: 'radial-gradient(ellipse at center, rgba(60, 24, 70, 0.84), rgba(8, 4, 14, 0.94))'
@@ -24,6 +25,7 @@ export function openDetourView({ B, options, floor, terrains = [], stageId = nul
   let terrain = null;
   let step = terrains.length ? 'terrain' : 'detour';
   const TS = stageCfg(B, stageId)?.terrains ?? {};
+  const XS = stageCfg(B, stageId)?.exits ?? {};
   const card = (color, onClick) => {
     const c = el('button', '', {
       display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'center', textAlign: 'center', padding: '18px 14px',
@@ -61,6 +63,8 @@ export function openDetourView({ B, options, floor, terrains = [], stageId = nul
         el('div', t.label, { fontSize: '22px', fontWeight: 'bold', color: t.color }),
         el('div', t.desc, { fontSize: '14px', color: '#ffe3f2', lineHeight: '1.5' })
       );
+      const X = exits?.[id] ? XS[exits[id]] : null;
+      if (X) c.append(el('div', `出口：${X.icon} ${X.label}`, { fontSize: '15px', fontWeight: 'bold', color: '#ffd36b', marginTop: '4px' }), el('div', X.desc, { fontSize: '13px', color: '#ffe9b0', lineHeight: '1.5' }));
       row.append(c);
     });
   };

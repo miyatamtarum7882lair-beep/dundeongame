@@ -9,10 +9,15 @@ import { floorThemeSpecies, floorThemePairs } from '../data/floorThemes.js';
 import { stageDungeon, stageCfg } from '../data/stages.js';
 import { pickTerrain, addDeadEnds, buildForest, carveRiver, buildBossGarden, addHedges } from './meadowTerrains.js';
 import { buildPrison, buildBath, buildLibrary, buildAtrium } from './dungeonTerrains.js';
+import { buildDistrictTerrain, pickGambleSpots } from './districtTerrains.js';
 
 export const TILE = { WALL: 0, FLOOR: 1, STAIRS: 2 };
 // 地面の飾り（歩けるかどうかは変えない）。草原の小道・草むら・花畑。繁華街の道路・店の床・店の入り口
-export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, DOOR: 6, VEIL: 7, MIRROR: 8, ROOMDOOR: 9, WATER: 10, BRIDGE: 11, HEDGE: 12, TABLE: 13, BARS: 14, STEAM: 15, SHELF: 16, BOOKS: 17, BALCONY: 18, RAIL: 19, STEPS: 20 };   // 吹き抜けの大広間（ステージ 1 の最後の階）：BALCONY 2 階の回廊（床）／RAIL 手すり（壁・見える）／STEPS 上がる階段（床）   // ステージ 1 の地形（dungeonTerrains.js）：BARS 鉄格子（壁・見える）／STEAM 湯気（床）／SHELF 本棚（壁）／BOOKS 散らばった本（床）   // TABLE：姫のお茶会の席（壁。見通しは通す）   // HEDGE：お花畑の花の生け垣（壁。見通しは通す）   // WATER：川辺の川・庭園の堀（壁。見通しは通す）／BRIDGE：橋   // VEIL：夢魔の寝室の、移り変わる通路（薄絹の道）／MIRROR：大娼館の鏡張りの壁（技が跳ね返る。2 回の体当たりで割れて曇る）／ROOMDOOR：大娼館の個室の扉（閉じていると向こうが見えない）
+export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, DOOR: 6, VEIL: 7, MIRROR: 8, ROOMDOOR: 9, WATER: 10, BRIDGE: 11, HEDGE: 12, TABLE: 13, BARS: 14, STEAM: 15, SHELF: 16, BOOKS: 17, BALCONY: 18, RAIL: 19, STEPS: 20,
+  // ステージ 3 の街区（districtTerrains.js）：床＝PAVE 広場の石畳・DANCE ダンスフロア・CLUB クラブの通路・BOOTH ソファの席・EAVES 軒下・PUDDLE 水たまり・TAVERN 酒場の床・PLANK 板の廊下・LANE 路地・SHACK 小屋の中・DEBRIS 壊れたがれき・CARPET カジノの絨毯
+  //   壁で見える＝FOUNTAIN 噴水・STALL 屋台・COUNTER カウンター・SOFA ソファ・TTABLE 酒場のテーブル・CTABLE カジノのテーブル／壁で見えない＝BARREL 樽・SHACK_WALL 小屋の壁・JUNK がらくた・RUBBLE がれき（2 回叩くと壊れる）
+  PAVE: 21, FOUNTAIN: 22, STALL: 23, DANCE: 24, CLUB: 25, COUNTER: 26, BOOTH: 27, SOFA: 28, EAVES: 29, PUDDLE: 30, TAVERN: 31, PLANK: 32, TTABLE: 33, BARREL: 34,
+  LANE: 35, SHACK: 36, SHACK_WALL: 37, JUNK: 38, RUBBLE: 39, CARPET: 40, CTABLE: 41, DEBRIS: 42 };   // 吹き抜けの大広間（ステージ 1 の最後の階）：BALCONY 2 階の回廊（床）／RAIL 手すり（壁・見える）／STEPS 上がる階段（床）   // ステージ 1 の地形（dungeonTerrains.js）：BARS 鉄格子（壁・見える）／STEAM 湯気（床）／SHELF 本棚（壁）／BOOKS 散らばった本（床）   // TABLE：姫のお茶会の席（壁。見通しは通す）   // HEDGE：お花畑の花の生け垣（壁。見通しは通す）   // WATER：川辺の川・庭園の堀（壁。見通しは通す）／BRIDGE：橋   // VEIL：夢魔の寝室の、移り変わる通路（薄絹の道）／MIRROR：大娼館の鏡張りの壁（技が跳ね返る。2 回の体当たりで割れて曇る）／ROOMDOOR：大娼館の個室の扉（閉じていると向こうが見えない）
 
 
 /**
@@ -120,91 +125,6 @@ function buildBrothel({ w, h, tiles, deco, rooms, start, stairs, enemySpawns, ce
     }
   }
   return { variant: V.id, doors, kinds, bells, zones, greeters, grandMirror };
-}
-
-const ATTR_KEYS = ['mouth', 'bust', 'hand', 'hip', 'foot'];
-
-/**
- * 繁華街：碁盤の目の大通り（幅 roadWidth）と、ところどころの路地。区画の中に建物（夜の店）があり、入り口で道とつながる
- * 部屋は、店（shop）と道の区切り（street・交差点は cross）。客引きの立つ場所（店の入り口の前）・ネオン看板のマスも決める
- */
-function buildDistrict({ w, h, D, SC, tiles, deco, rnd, ri }) {
-  const rooms = [];
-  const RW = D.roadWidth;
-  const inside = (x, y) => x > 0 && y > 0 && x < w - 1 && y < h - 1;
-  const carve = (x, y, d) => {
-    if (!inside(x, y)) return;
-    tiles[y * w + x] = TILE.FLOOR;
-    deco[y * w + x] = d;
-  };
-  // 1. 大通り
-  const xs = [];
-  for (let x = 2; x + RW < w - 1; x += D.blockW) xs.push(x);
-  const ys = [];
-  for (let y = 2; y + RW < h - 1; y += D.blockH) ys.push(y);
-  const lastX = xs.at(-1);
-  const lastY = ys.at(-1);
-  for (const y0 of ys) for (let y = y0; y < y0 + RW; y++) for (let x = xs[0]; x < lastX + RW; x++) carve(x, y, DECO.ROAD);
-  for (const x0 of xs) for (let x = x0; x < x0 + RW; x++) for (let y = ys[0]; y < lastY + RW; y++) carve(x, y, DECO.ROAD);
-  // 交差点と、道の区切り（敵を置く場所・始まりの場所）
-  for (const x0 of xs) for (const y0 of ys) rooms.push({ x: x0, y: y0, w: RW, h: RW, cx: x0 + 1, cy: y0 + 1, street: true, cross: true });
-  for (let i = 0; i + 1 < xs.length; i++) for (const y0 of ys) rooms.push({ x: xs[i] + RW, y: y0, w: xs[i + 1] - xs[i] - RW, h: RW, street: true });
-  for (let j = 0; j + 1 < ys.length; j++) for (const x0 of xs) rooms.push({ x: x0, y: ys[j] + RW, w: RW, h: ys[j + 1] - ys[j] - RW, street: true });
-  // 2. 区画ごとに、夜の店（建物の中）と路地
-  const touts = [];
-  for (let i = 0; i + 1 < xs.length; i++) {
-    for (let j = 0; j + 1 < ys.length; j++) {
-      const bx0 = xs[i] + RW;
-      const bx1 = xs[i + 1] - 1;
-      const by0 = ys[j] + RW;
-      const by1 = ys[j + 1] - 1;
-      // 路地：区画をまっすぐ横切る（幅 2）
-      if (rnd() < D.alleyChance) {
-        if (rnd() < 0.5) {
-          const ax = ri(bx0 + 2, Math.max(bx0 + 2, bx1 - 3));
-          for (let y = by0; y <= by1; y++) { carve(ax, y, DECO.ROAD); carve(ax + 1, y, DECO.ROAD); }
-          rooms.push({ x: ax, y: by0, w: 2, h: by1 - by0 + 1, street: true, alley: true });
-        } else {
-          const ay = ri(by0 + 2, Math.max(by0 + 2, by1 - 3));
-          for (let x = bx0; x <= bx1; x++) { carve(x, ay, DECO.ROAD); carve(x, ay + 1, DECO.ROAD); }
-          rooms.push({ x: bx0, y: ay, w: bx1 - bx0 + 1, h: 2, street: true, alley: true });
-        }
-        continue;
-      }
-      if (rnd() >= D.shopChance) continue;
-      // 店：区画の内側に 1 マスの外壁を残して、床を張る
-      const sw = Math.max(5, bx1 - bx0 + 1 - 2 - ri(0, 3));
-      const sh = Math.max(4, by1 - by0 + 1 - 2 - ri(0, 2));
-      const sx = bx0 + 1 + ri(0, Math.max(0, bx1 - bx0 + 1 - 2 - sw));
-      const sy = by0 + 1 + ri(0, Math.max(0, by1 - by0 + 1 - 2 - sh));
-      for (let y = sy; y < sy + sh; y++) for (let x = sx; x < sx + sw; x++) carve(x, y, DECO.SHOP);
-      // 入り口：上下左右の道のどれかへ、壁を抜く（幅 2）
-      const side = ri(0, 3);
-      let door;
-      let front;
-      if (side === 0) { const x = ri(sx, sx + sw - 2); for (let y = by0 - 0; y < sy; y++) { carve(x, y, DECO.DOOR); carve(x + 1, y, DECO.DOOR); } door = { x, y: by0 }; front = { x, y: by0 - 1 }; }
-      else if (side === 1) { const x = ri(sx, sx + sw - 2); for (let y = sy + sh; y <= by1; y++) { carve(x, y, DECO.DOOR); carve(x + 1, y, DECO.DOOR); } door = { x, y: by1 }; front = { x, y: by1 + 1 }; }
-      else if (side === 2) { const y = ri(sy, sy + sh - 2); for (let x = bx0; x < sx; x++) { carve(x, y, DECO.DOOR); carve(x, y + 1, DECO.DOOR); } door = { x: bx0, y }; front = { x: bx0 - 1, y }; }
-      else { const y = ri(sy, sy + sh - 2); for (let x = sx + sw; x <= bx1; x++) { carve(x, y, DECO.DOOR); carve(x, y + 1, DECO.DOOR); } door = { x: bx1, y }; front = { x: bx1 + 1, y }; }
-      const room = { x: sx, y: sy, w: sw, h: sh, cx: sx + Math.floor(sw / 2), cy: sy + Math.floor(sh / 2), shop: true, door, front, id: rooms.length };
-      rooms.push(room);
-      touts.push(room);
-    }
-  }
-  // 3. ネオン看板：建物の壁に面した道のマス
-  const N = SC.neon;
-  const neon = [];
-  if (N) {
-    const wallNear = (x, y) => [[0, -1], [0, 1], [-1, 0], [1, 0]].some(([dx, dy]) => tiles[(y + dy) * w + x + dx] === TILE.WALL);
-    const cand = [];
-    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) if (deco[y * w + x] === DECO.ROAD && wallNear(x, y)) cand.push({ x, y });
-    const n = ri(N.min, N.max);
-    for (let k = 0; k < n && cand.length; k++) {
-      const c = cand.splice(ri(0, cand.length - 1), 1)[0];
-      neon.push({ x: c.x, y: c.y, kind: 'neon', attr: ATTR_KEYS[ri(0, ATTR_KEYS.length - 1)] });
-    }
-  }
-  return { rooms, shops: touts, neon };
 }
 
 /**
@@ -396,13 +316,19 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   // ステージ 2 の地形（meadowTerrains.js）：最後の階はボスの庭園。ほかは、草原・森・川辺のくじ
   let terrain = null;
   // ステージ 1（2026-11-23。dungeonTerrains.js）：部屋と通路の階に、地形のくじ。大広間・回廊の特別な階は、地形を変えない
-  if ((D.layout === 'meadow' || (!D.layout && !TC.layout)) && SC.terrains && !variant) {
+  // ステージ 3（2026-11-28。districtTerrains.js）：5 つの街区のくじ。最後の階はカジノの館
+  if (D.layout === 'district') {
+    const chosen = opts.terrain && SC.terrains?.[opts.terrain] ? opts.terrain : null;
+    terrain = floor >= (D.floorsPerDungeon ?? Infinity) ? 'casino' : chosen ?? pickTerrain(SC.terrains, rnd) ?? 'plaza';
+    const TD = terrain === 'casino' ? SC.casino?.dungeon : SC.terrains?.[terrain]?.dungeon;
+    if (TD) D = { ...D, ...TD };
+  } else if ((D.layout === 'meadow' || (!D.layout && !TC.layout)) && SC.terrains && !variant) {
     const chosen = opts.terrain && SC.terrains[opts.terrain] ? opts.terrain : null;
     terrain = SC.bossMap && floor >= (D.floorsPerDungeon ?? Infinity) ? 'boss' : chosen ?? pickTerrain(SC.terrains, rnd);
     const TD = terrain === 'boss' ? SC.bossMap.dungeon : SC.terrains[terrain]?.dungeon;
     if (TD) D = { ...D, ...TD };
   }
-  const TT = terrain && terrain !== 'boss' ? SC.terrains[terrain] : null;
+  const TT = terrain && terrain !== 'boss' && D.layout !== 'district' ? SC.terrains[terrain] : null;
   const w = D.width;
   const h = D.height;
   const tiles = new Uint8Array(w * h);   // 0 = 壁
@@ -421,7 +347,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   const meadow = D.layout === 'meadow' || district;   // 繁華街も、部屋と通路の作りは使わない
   let dist0 = null;
   if (district) {
-    dist0 = buildDistrict({ w, h, D, SC, tiles, deco, rnd, ri });
+    dist0 = buildDistrictTerrain(terrain, { w, h, tiles, deco, rnd, ri, T: (terrain === 'casino' ? SC.casino : SC.terrains?.[terrain]) ?? {}, layout: opts.casinoLayout ?? null });
     rooms.push(...dist0.rooms);
   } else if (terrain === 'boss' && SC.bossMap?.kind === 'atrium') {
     bossGarden = buildAtrium({ w, h, tiles, deco });   // ステージ 1 の最後の階：吹き抜けの大広間（高さのある階）
@@ -547,16 +473,26 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   // 3. 開始位置と階段
   const walkable = (x, y) => x >= 0 && y >= 0 && x < w && y < h && tiles[y * w + x] !== TILE.WALL;
   // 草原は、つながっている野原の真ん中から始める。繁華街は、交差点から
-  const startRooms = bossGarden ? rooms.filter((r) => r.entrance) : district ? rooms.filter((r) => r.cross) : meadow ? rooms.filter((r) => !r.deadEnd && tiles[r.cy * w + r.cx] !== TILE.WALL) : rooms;
-  const startRoom = startRooms[ri(0, startRooms.length - 1)];
-  const start = bossGarden ? { ...bossGarden.start } : meadow ? { x: startRoom.cx, y: startRoom.cy } : centerOf(startRoom);
+  const startRooms = bossGarden ? rooms.filter((r) => r.entrance) : district ? [] : meadow ? rooms.filter((r) => !r.deadEnd && tiles[r.cy * w + r.cx] !== TILE.WALL) : rooms;
+  // 繁華街：街区が決めた始まりの場所。そのまわり（7×7）を、始まりの部屋とみなす
+  const startRoom = district ? { x: dist0.start.x - 3, y: dist0.start.y - 3, w: 7, h: 7 } : startRooms[ri(0, startRooms.length - 1)];
+  const start = bossGarden ? { ...bossGarden.start } : district ? { ...dist0.start } : meadow ? { x: startRoom.cx, y: startRoom.cy } : centerOf(startRoom);
   const dist = bfsDistances(w, h, walkable, start.x, start.y);
 
   // 大広間だけの階は、始まりの部屋＝大広間（敵は enemyMinDistance だけ離して置く）
   const inStartRoom = TC.layout === 'hall' ? () => false : (x, y) =>
     x >= startRoom.x && x < startRoom.x + startRoom.w && y >= startRoom.y && y < startRoom.y + startRoom.h;
   const cells = [];
-  for (const room of rooms) {
+  // 繁華街：部屋は明かりの付く所だけなので、歩ける床ぜんぶから
+  if (district) {
+    for (let k = 0; k < tiles.length; k++) {
+      if (tiles[k] === TILE.WALL || dist[k] < 0) continue;
+      const x = k % w;
+      const y = Math.floor(k / w);
+      cells.push({ x, y, d: dist[k], start: inStartRoom(x, y) });
+    }
+  }
+  for (const room of district ? [] : rooms) {
     for (let y = room.y; y < room.y + room.h; y++) {
       for (let x = room.x; x < room.x + room.w; x++) {
         if (dist[y * w + x] >= 0) cells.push({ x, y, d: dist[y * w + x], start: inStartRoom(x, y) });
@@ -572,22 +508,14 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   deco[stairs.y * w + stairs.x] = DECO.NONE;
 
   // 4. 敵の初期位置（開始位置から離れた、部屋の中）。数体ずつの群れで置く
-  // 繁華街：客引きの立つ場所（店の入り口の前）は空けておく
-  const toutSpots = [];
-  if (district && SC.touts) {
-    const shops = dist0.shops.filter((r) => dist[r.front.y * w + r.front.x] >= D.enemyMinDistance && tiles[r.front.y * w + r.front.x] !== TILE.WALL);
-    const n = Math.min(shops.length, ri(SC.touts.min, SC.touts.max));
-    for (let k = 0; k < n; k++) {
-      const r = shops.splice(ri(0, shops.length - 1), 1)[0];
-      toutSpots.push({ x: r.front.x, y: r.front.y, shop: r.id });
-    }
-  }
   const spawnPool = cells.filter(
-    (c) => !c.start && c.d >= D.enemyMinDistance && !(c.x === stairs.x && c.y === stairs.y) && !toutSpots.some((t) => t.x === c.x && t.y === c.y)
+    (c) => !c.start && c.d >= D.enemyMinDistance && !(c.x === stairs.x && c.y === stairs.y)
   );
   const perFloor = D.enemiesPerFloor;
   const deeper = Math.floor((Math.min(Math.max(1, floor), D.floorsPerDungeon) - 1) * (perFloor.perFloor ?? 0));   // perFloor は小数でもよい（0.5 なら 2 階ごとに +1）
-  const count = bossGarden ? 0 : Math.min(ri(perFloor.min + deeper, perFloor.max + deeper), spawnPool.length);   // ボスの庭園：ふつうの子はいない
+  // 繁華街：街区ごとに広さが違うので、敵の数を床の広さに合わせる（refArea マスで、ふつうの数。狭いほど少なく）
+  const areaMul = district && SC.refArea ? Math.min(1, Math.max(0.55, cells.length / SC.refArea)) : 1;
+  const count = bossGarden ? 0 : Math.min(Math.round(ri(perFloor.min + deeper, perFloor.max + deeper) * areaMul), spawnPool.length);   // ボスの庭園：ふつうの子はいない
   const enemySpawns = [];
   const species = speciesPicker(floor, B, enemySpawnWeights);
   const pickSpecies = () => species.pickVaried(rnd, used);   // 同じ階・この冒険で出た種族ほど出にくい（満遍なく）
@@ -660,14 +588,17 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
     put('wake', ri(SC.wake.tiles.min, SC.wake.tiles.max));
     put('fakeExit', ri(SC.fakeExit.min, SC.fakeExit.max));
   }
-  // 繁華街のネオン看板（敵のいない所だけ）
+  // 繁華街：街区のしくみの場所と、賭けのイベント（最後の階＝カジノには無い）
+  let district1 = null;
   if (dist0) {
     const taken2 = new Set(enemySpawns.map((s) => s.y * w + s.x));
-    for (const t of dist0.neon) if (!taken2.has(t.y * w + t.x) && !(t.x === stairs.x && t.y === stairs.y) && dist[t.y * w + t.x] > 2) specialTiles.push(t);
+    const G = SC.gambles;
+    const gambles = G && terrain !== 'casino' ? pickGambleSpots({ w, tiles, cells, start, stairs, taken: taken2, rnd, ri, G }) : [];
+    district1 = { terrain, ...dist0.info, gambles };
   }
   // 大娼館：扉・鏡張りの壁・呼び鈴など
   const brothel = variant ? buildBrothel({ w, h, tiles, deco, rooms, start, stairs, enemySpawns, cells, rnd, ri, V: variant }) : null;
-  return { w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, toutSpots, shift: boudoir ? { masks, roomMask } : null, brothel,
+  return { w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, district: district1, shift: boudoir ? { masks, roomMask } : null, brothel,
     terrain, cells: prisonCells, goldSpots: prisonCells.filter((c) => c.open).map((c) => c.inside[0]), deadEnds: deadEnds.map((d) => ({ ...d.end, mouth: d.mouth ?? null })), bridges, bossSpot: bossGarden?.bossSpot ?? null, boss: Boolean(bossGarden),
     atrium: bossGarden?.perch ? { perch: bossGarden.perch, ground: bossGarden.ground, steps: bossGarden.steps } : null };
 }

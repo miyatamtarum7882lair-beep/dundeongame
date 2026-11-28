@@ -29,7 +29,7 @@ export const FLOOR_THEMES = {
     desc: '焦らしが2倍の長さ。抜けると、焦らさせ癖が1段浅くなる'
   },
   darkness: {
-    name: '暗闇の階', color: '#8a6fb0', notStages: ['meadow'],   // ステージ 2 は、夕暮れの野ばら
+    name: '暗闇の階', color: '#8a6fb0', notStages: ['meadow', 'district'],   // ステージ 2 は、夕暮れの野ばら。ステージ 3 は、街区（地下のクラブ・雨の裏通り）が暗い
     desc: '視界が狭い。経験値が濃いほど、匂いで見つかりやすい',
     dark: true
   },

@@ -121,7 +121,7 @@ const C = B.casino;
   assert.equal(exp.units.filter((u) => u.prop?.casino).length, 0, 'ふつうの階には無い');
   exp.startFloor(B.stages.district.dungeon.floorsPerDungeon);
   const tables = exp.units.filter((u) => u.prop?.casino);
-  assert.equal(tables.length, 3, '最後の階に 3 台');
+  assert.equal(tables.length, B.stages.district.casino.tables, '最後の階に、3 種類から 2 台');
   // ぶつかると開く（ターンは進まない）
   let opened = null;
   exp.on('casinoTable', (u) => { opened = u; });

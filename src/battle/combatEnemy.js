@@ -283,7 +283,7 @@ export const enemyMethods = {
     this.clearPlusIntentState();
     for (const e of this.exp.units) {
       if (e.kind !== 'enemy') continue;
-      if (this.bound || this.defeated || e.hp <= 0 || e.bonding || !this.exp.map.isVisible(e.tx, e.ty)) continue;
+      if (this.bound || this.defeated || e.hp <= 0 || e.bonding || e.dormant || e.seated || !this.exp.map.isVisible(e.tx, e.ty)) continue;   // 繁華街：眠っている・踊っている・座っている子は、予告しない
       if (evOutsider(this, e)) continue;   // ほかの子のイベントの最中：予告もしない
       if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > B.intent.maxDist) continue;
       if (plan.partners.has(e.id)) continue;   // ほかの子の連携に入っている（あとで「連携待ち」）

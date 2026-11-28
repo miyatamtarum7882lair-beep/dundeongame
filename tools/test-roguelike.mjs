@@ -139,8 +139,8 @@ const passTurns = (t, n) => {
   assert.equal(floorHpMul(B.dungeon, 1), 1);
   assert.ok(Math.abs(floorHpMul(B.dungeon, 2) - 1.2) < 1e-9);
   const d3 = stageDungeon(B, 'district');
-  assert.equal(d3.floorsPerDungeon, 3);
-  assert.ok(d3.hpPerFloor > B.dungeon.hpPerFloor, '3 階のステージは、増え幅が大きい');
+  assert.equal(d3.floorsPerDungeon, 5);
+  assert.ok(d3.hpPerFloor > B.dungeon.hpPerFloor, '繁華街は、1 階ごとの増え幅が少し大きい');
   const t = enter();
   t.save.currentRun.floor = 2;
   const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 2, t.hero.ty, 1);

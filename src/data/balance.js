@@ -1866,7 +1866,7 @@ export const B = deepFreeze(withStage1Rework({
         perch: { min: 5, max: 7 }, ground: { min: 3, max: 4 },
         dungeon: { width: 48, height: 34, fovRadius: 14, roomLit: true, reinforce: { everyTurns: 99999, maxEnemies: 0, minPathDist: 10 } } }
     },
-    // ステージ3：淫魔の繁華街。碁盤の目の大通りと路地、建物（夜の店）。3 階
+    // ステージ3：淫魔の繁華街（2026-11-28 作り直し。docs/stage3/district.md）。5 階：ランダムな街区の 4 階 ＋ 最後の階はカジノの館
     district: {
       enemyLevelAdd: 20,
       // よく出る子：ギャル・バニー・サキュバス（重み ×mul）。デバッグで、ステージごとに変えられる
@@ -1878,30 +1878,86 @@ export const B = deepFreeze(withStage1Rework({
       },
       dungeon: {
         layout: 'district',
-        width: 68,
-        height: 44,
-        floorsPerDungeon: 3,
-        hpPerFloor: 0.4,         // 3 階しかないので、1 階ごとの増え幅を大きく
+        width: 64,
+        height: 42,
+        floorsPerDungeon: 5,
+        hpPerFloor: 0.22,        // 5 階：最後の階で ×1.88（前の 3 階建ての 3 階 ×1.8 と同じくらい）
         fovRadius: 8,
         roomLit: true,
-        // 碁盤の目：大通り（幅 roadWidth）を blockW × blockH ごとに。区画ごとに shopChance で夜の店（建物）。alleyChance で路地
-        blockW: 15, blockH: 12, roadWidth: 3, shopChance: 0.8, alleyChance: 0.35,
-        enemiesPerFloor: { min: 9, max: 11, perFloor: 0.5 },
+        enemiesPerFloor: { min: 6, max: 8, perFloor: 0.25 },
         packSize: { min: 2, max: 3 },
-        reinforce: { everyTurns: 12, maxEnemies: 14, minPathDist: 9 },
+        reinforce: { everyTurns: 12, maxEnemies: 12, minPathDist: 9 },
         aggroRange: 12
       },
-      // 夜：階に入って turns ターンで夜になり、出口（階段）が現れる。夜は敵のレベル +levelAdd・援軍が早い
-      night: { turns: 75, levelAdd: 6, reinforceEvery: 6 },
-      // 客引き：店の前に立っている子。近づくと誘ってくる（1 階に min〜max 人・1 人 1 回だけ）
-      //   断る：MP が最大値の refuseMp 減る（後ろ髪を引かれる）。その子は追ってくる
-      //   ついていく：店の中へ。中の子に囲まれる代わりに、店の奥のお金（bonusGold × 階）。濃さ +density。loseChance で負け癖
-      touts: { min: 1, max: 2, refuseMp: 0.06, bonusGold: 30, density: 40, loseChance: 0.35 },
-      // ネオン看板：踏むと、看板の子の部位に見とれる（その部位の耐性 -resistDrop が turns ターン）。代わりに、看板の下のお金（gold × 階）
-      neon: { min: 4, max: 6, resistDrop: 10, turns: 10, gold: 10 },
-      // 夜の店（建物の中）：お金の山が 1 店に shopGold 個。装備が落ちている確率も上がる
-      shopGold: { min: 1, max: 2 },
-      equipChance: 0.5
+      // 街区（districtTerrains.js）：階段で 2 枚の札から選ぶ（1 階はくじ）。dungeon：その街区だけの地形・視界の上書き
+      //   refArea：敵の数は、歩ける床がこのマス数のときに enemiesPerFloor のまま。狭い街区ほど少なく（×0.55 まで）
+      terrainChoices: 2,
+      refArea: 1500,
+      terrains: {
+        // 噴水の広場：噴水のふち（rim）に立っていると、我慢が毎ターン restMp 戻る。代わりに、callRange マス以内の子が気づいて集まってくる
+        plaza: { weight: 1, label: '噴水の広場', icon: '⛲', color: '#8fdcff',
+          desc: '大きな丸い広場と屋台。見通しがよく、囲まれやすい。噴水のふちで休むと我慢が戻るが、広場じゅうの子に見つかる',
+          plaza: { rx: [13, 16], ry: [9, 11], subs: [6, 8], subRx: [4, 7], subRy: [3, 5], loop: 0.7, fountainR: 2, stalls: [8, 12] },
+          fountain: { restMp: 0.03, callRange: 14 },
+          dungeon: { aggroRange: 13 } },
+        // 地下のクラブ：暗い（fovRadius）。ダンスフロアをスポットライトが回る。光の輪（r マス）に入ると、callRange マス以内の子に見つかる（cooldownSec 秒に 1 回）
+        club: { weight: 1, label: '地下のクラブ', icon: '♪', color: '#c88bff',
+          desc: '暗いダンスフロアを、スポットライトがゆっくり回る。光の中に入ると、フロアじゅうの子に見つかる。歩けばよけられる',
+          club: { hallW: [28, 34], hallH: [13, 16], lights: [2, 3], lightSpeed: 0.22, lightR: 2.2 },
+          spot: { callRange: 18, cooldownSec: 5, density: 6 },
+          dungeon: { fovRadius: 5, roomLit: false, width: 70, height: 44 } },
+        // 雨の裏通り：雨で見通しは rainR マス。軒下（EAVES）に立つと、ふつうの見通し。水たまりを踏むと、noise マス以内の子が気づく
+        rain: { weight: 1, label: '雨の裏通り', icon: '☂', color: '#7fa8ff',
+          desc: '細い道が入り組んだ、雨の街。見通しは 3 マス。軒下からは遠くまで見える。水たまりを踏むと、音で気づかれる',
+          rain: { blockW: [6, 9], blockH: [5, 8], narrow: 0.3, dropRate: 0.22, yardChance: 0.3, eaves: 0.55, puddles: 0.08, rainR: 3 },
+          puddle: { noise: 8 },
+          dungeon: { roomLit: false, width: 68, height: 44 } },
+        // 酒場：席（テーブルのそば）に、seated 人が座っている。隣を通るまで動かない。隣を通ると立ち上がって、誘ってくる（見せつけ）
+        tavern: { weight: 1, label: '酒場', icon: '🍷', color: '#ffb36b',
+          desc: 'テーブルの並ぶ広間。席に座っている子は、隣を通るまで動かない。隣を通ると、立ち上がって誘ってくる',
+          tavern: { halls: [4, 6], hallW: [14, 20], hallH: [10, 13] },
+          seated: { share: 0.5 },
+          dungeon: { width: 70, height: 44 } },
+        // スラム街：がれきの壁は hits 回叩くと壊れて、近道になる。壊す音で、noise マス以内の子が気づく
+        slum: { weight: 1, label: 'スラム街', icon: '⌂', color: '#c8a27a',
+          desc: '崩れかけた小屋と、がれきの入り組んだ路地。がれきの壁は 2 回叩くと壊れて近道になるが、音で気づかれる',
+          slum: { plotW: 7, plotH: 6, emptyPlot: 0.08, junk: [18, 26], rubble: [12, 18] },
+          rubble: { hits: 2, noise: 9 },
+          dungeon: { fovRadius: 7 } }
+      },
+      // 出口の条件（階ごとのくじ。札に書く）。どれでも nightTurns ターン（無ければ night.turns）で夜になる（敵のレベル +levelAdd・援軍が早い）
+      //   night：夜になるまで出口が無い／key：鍵を持つ子を倒すと出口が開く（夜になると、その子が自分から来る）／lamp：出口は、はじめから見えている（遠い）
+      exits: {
+        night: { weight: 1, label: '夜を待つ', icon: '☾', desc: '出口は、夜になるまで開かない' },
+        key: { weight: 1, nightTurns: 100, label: '鍵を持つ子', icon: '🔑', desc: 'どこかの子が、出口の鍵を持っている。その子を倒すと、出口が開く' },
+        lamp: { weight: 1, nightTurns: 80, label: '遠くの灯り', icon: '✦', desc: '出口は、はじめから見えている。ただし、いちばん遠く' }
+      },
+      night: { turns: 50, levelAdd: 6, reinforceEvery: 8 },
+      // 賭けのイベント（マップ上。1 つの階に perFloor 個、種類は重ならない）。近づくと、得るものと危険が出る
+      gambles: {
+        perFloor: [1, 2], minDist: 10, apart: 10, noticeRange: 3,
+        kinds: {
+          // うたた寝の子：隣に立っているターンの終わりごとに、起きる確率 wake[0], wake[1], …。2 ターン目まで起きなければ、レリック。
+          //   起きると、すぐ拘束技。その階のあいだ、レベル +levelAdd・エリート
+          doze: { weight: 1, label: 'うたた寝の子', wake: [0.15, 0.3, 0.5], levelAdd: 8,
+            reward: 'レリックを抱いて眠っている。隣で 1 ターン待つと、そっと取れる', risk: '隣にいるほど起きやすい。起きると、すぐに拘束される。その子は強くなる' },
+          // 囮の金貨：ふつうのお金の goldMul 倍。拾うと、見えない所（range マス以内）から ambush 人
+          bait: { weight: 1, label: '囮の金貨', goldMul: 5, ambush: [2, 3], range: 6,
+            reward: 'お金の山（ふつうの 5 倍）', risk: '拾うと、まわりの物陰から女の子が飛び出してくる' },
+          // 見せつけの舞台：見物のマスに turns ターン立っていると、レアスキル。そのあいだ毎ターン 我慢 mpRate・濃さ +density。離れると、何ももらえない
+          show: { weight: 1, label: '見せつけの舞台', turns: 4, mpRate: 0.05, density: 12,
+            reward: '最後まで見届けると、レアスキルを 1 つ選べる', risk: '見ているあいだ（その場から動かない）、我慢が削れて、経験値が濃くなる。途中で離れると、何ももらえない' },
+          // 封じられた宝箱：結界（hp）に囲まれている。宝箱のマスに turns ターン立つと開く（レリックか、雪辱ポイント rp）。立ったとたん、callRange マス以内の子が集まる
+          seal: { weight: 1, label: '封じられた宝箱', turns: 5, barrierHp: 2, callRange: 16, rp: 40, rpChance: 0.4,
+            reward: '開けると、レリックか雪辱ポイント', risk: '開けるまで 5 ターン、その場を動けない。そのあいだに、封印の音で女の子が集まってくる' }
+        }
+      },
+      // カジノの館（最後の階）：テーブルの並び（districtTerrains.js の CASINO_LAYOUTS）はくじ。台は tables 台（3 種類から）。出口は、はじめから見えている
+      casino: {
+        tables: 2,
+        dungeon: { width: 60, height: 40, fovRadius: 9, enemiesPerFloor: { min: 5, max: 7, perFloor: 0 } }
+      },
+      equipChance: 0.4
     },
     // ステージ4：大娼館 桃源楼。7 階建て。1 階はロビー、2〜7 階は 10 種類の階から（data/brothelFloors.js）
     brothel: {

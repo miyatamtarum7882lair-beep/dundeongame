@@ -62,6 +62,7 @@ import { spillMethods } from './combatSpill.js';
 import { earLockMethods } from './combatEarLock.js';
 import { meadowFloorMethods } from './combatMeadowFloors.js';
 import { dungeonTerrainMethods } from './combatDungeonTerrain.js';
+import { districtMethods } from './combatDistrict.js';
 import { enemySynergyMethods } from './combatSynergy.js';
 import { weaknessMethods } from './combatWeakness.js';
 import { hasBlessing } from '../data/fallBlessings.js';
@@ -465,5 +466,6 @@ mixin(Combat,
   spillMethods,
   earLockMethods,
   meadowFloorMethods,
-  dungeonTerrainMethods
+  dungeonTerrainMethods,
+  districtMethods
 );

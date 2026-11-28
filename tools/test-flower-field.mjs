@@ -100,13 +100,14 @@ function enter() {
   assert.equal(exp.terrainOptions(2).length, 2);
 }
 {
-  // 地形の無いステージ（繁華街）：地形は選ばない（2026-11-23：ステージ 1 にも地形ができた）
+  // 繁華街（2026-11-28）：5 つの街区から 2 つ。最後の階（カジノの館）は選ばない
   const save = createDefaultSave();
   save.currentRun.stageId = 'district';
   freshDreamHero(save);
   const exp = new Exploration(B, save);
   exp.startFloor(1);
-  assert.equal(exp.terrainOptions(2).length, 0);
+  assert.equal(exp.terrainOptions(2).length, 2);
+  assert.equal(exp.terrainOptions(B.stages.district.dungeon.floorsPerDungeon).length, 0);
 }
 
 // ---- お花畑の花：1 歩ずつは弱い（草原の花より） ----

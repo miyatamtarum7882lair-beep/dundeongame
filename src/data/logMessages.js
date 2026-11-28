@@ -1022,18 +1022,6 @@ export const LOG_KINDS = {
     mark: '☾', color: 'pink', importance: 'minor', se: null,
     text: '夢がゆらいだ……通路の形が変わった'
   },
-  neonGaze: {
-    mark: '♡', color: 'pink', importance: 'minor', se: null,
-    text: 'ネオン看板の{attr}に見とれた……{attr}の耐性 -{n}（{turns} ターン）。看板の下に、お金が落ちていた'
-  },
-  toutRefuse: {
-    mark: '・', color: 'pink', importance: 'minor', se: null,
-    text: '{name}の誘いを断った。後ろ髪を引かれる……我慢 -{mp}'
-  },
-  toutFollow: {
-    mark: '♥', color: 'pink', importance: 'major', se: null,
-    text: '{name}について、夜の店に入ってしまった……'
-  },
   merchantRestore: {
     mark: '▲', color: 'gold', importance: 'major', se: null,
     text: '行商ちゃんが、吸われた力を呼び戻してくれた（+{levels} → Lv{level}）'

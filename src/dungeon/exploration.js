@@ -28,7 +28,7 @@ import { fallRpMul, hasBlessing } from '../data/fallBlessings.js';
 import { pickFloorTheme, FLOOR_THEMES } from '../data/floorThemes.js';
 import { stageDungeon, stageCfg, spawnWeightsFor, stageRoster } from '../data/stages.js';
 import { pickDetours } from '../data/detours.js';
-import { pickTerrainChoices } from './meadowTerrains.js';
+import { pickTerrainChoices, pickTerrain } from './meadowTerrains.js';
 import { decayCorruption, corruptionState, CORRUPTION } from '../data/corruption.js';
 import { ADVENTURERS, pickAdventurer, advRank } from '../data/adventurers.js';
 import { hasAbility } from '../battle/combatAdventurer.js';
@@ -129,6 +129,7 @@ export class Exploration extends Emitter {
     if (themeFavor) weights = Object.fromEntries(Object.entries(weights).map(([k, v]) => [k, v * (themeFavor[k] ?? 1)]));
     this.night = null;
     this.dream = null;
+    this.district = null;
     const gen = arena
       ? generateArena(arena.enemies.length)
       : generateFloor(run.seed, floor, B, weights, run.speciesUsed ?? {}, theme, run.stageId ?? null, variant, { terrain: run.nextTerrain ?? null });
@@ -320,8 +321,8 @@ export class Exploration extends Emitter {
    */
   terrainOptions(nextFloor) {
     const SC = stageCfg(this.B, this.save.currentRun.stageId);
-    if (!SC?.terrains || (this.dcfg.layout && this.dcfg.layout !== 'meadow')) return [];   // 草原と、部屋と通路の迷宮（ステージ 1）
-    if (SC.bossMap && nextFloor >= (this.dcfg.floorsPerDungeon ?? Infinity)) return [];
+    if (!SC?.terrains || (this.dcfg.layout && this.dcfg.layout !== 'meadow' && this.dcfg.layout !== 'district')) return [];   // 草原・繁華街と、部屋と通路の迷宮（ステージ 1）
+    if ((SC.bossMap || this.dcfg.layout === 'district') && nextFloor >= (this.dcfg.floorsPerDungeon ?? Infinity)) return [];   // 最後の階（ボスの庭園・カジノの館）
     return pickTerrainChoices(SC.terrains, SC.terrainChoices ?? 2);
   }
 
@@ -332,6 +333,7 @@ export class Exploration extends Emitter {
     this.pendingDetour = null;
     const run = this.save.currentRun;
     run.nextTerrain = pend.terrains?.length ? (pend.terrains.includes(terrain) ? terrain : pend.terrains[0]) : null;
+    run.nextExit = pend.exits?.[run.nextTerrain] ?? null;   // 繁華街：札に書いてあった出口の条件
     const D = this.B.detour;
     if (!pend.options.includes(id)) id = null;
     run.detour = id;
@@ -365,7 +367,7 @@ export class Exploration extends Emitter {
       this.adventurersWithCrowd(extra);
     }
     if (DT.enemyCut) {
-      const foes = this.units.filter((u) => u.kind === 'enemy' && !u.tout && !u.comboId && !u.dojoRole);
+      const foes = this.units.filter((u) => u.kind === 'enemy' && !u.comboId && !u.dojoRole);
       const cut = Math.round(foes.length * DT.enemyCut);
       for (const u of foes.sort(() => Math.random() - 0.5).slice(0, cut)) this.removeUnit(u);
     }
@@ -445,7 +447,9 @@ export class Exploration extends Emitter {
     const run = this.save.currentRun;
     if (run.stageId !== 'district' || floor < (this.dcfg.floorsPerDungeon ?? Infinity)) return [];
     if (this.hero) this.heroDist = bfsDistances(this.map.w, this.map.h, this.walk, this.hero.tx, this.hero.ty);
-    const kinds = [['casinoSlot', 'スロットの台'], ['casinoRoulette', 'ルーレットの台'], ['casinoHighLow', 'ハイ＆ローの台']];
+    // 3 種類から、tables 台（くじ）
+    const all = [['casinoSlot', 'スロットの台'], ['casinoRoulette', 'ルーレットの台'], ['casinoHighLow', 'ハイ＆ローの台']].sort(() => Math.random() - 0.5);
+    const kinds = all.slice(0, stageCfg(this.B, run.stageId).casino?.tables ?? 3);
     const cells = [];
     for (let y = 1; y < this.map.h - 1; y++) for (let x = 1; x < this.map.w - 1; x++) {
       const d = this.heroDist?.[y * this.map.w + x];
@@ -463,7 +467,7 @@ export class Exploration extends Emitter {
       u.prop = { kind, casino: true };
       out.push(u);
     }
-    if (out.length) this.emit('log', 'girlNote', { text: 'カジノの館……スロット・ルーレット・ハイ＆ローの台がある（ぶつかると遊べる。チップは、お金か経験値で買う）' });
+    if (out.length) this.emit('log', 'girlNote', { text: `カジノの館……${out.map((u) => u.name.replace('の台', '')).join('・')}の台がある（ぶつかると遊べる。チップは、お金か経験値で買う）` });
     return out;
   }
 
@@ -900,26 +904,94 @@ export class Exploration extends Emitter {
     for (const u of this.units) if (u.kind === 'enemy') this.openRoomDoor(u.tx, u.ty, false);
   }
 
-  // ---- 繁華街（ステージ3）----
-  // 夜になるまで出口（階段）は隠れている。客引きは店の入り口の前に立って、近づくと誘ってくる
+  // ---- 繁華街（ステージ3。2026-11-28 作り直し：docs/stage3/district.md）----
+  // 街区（噴水の広場・地下のクラブ・雨の裏通り・酒場・スラム街）と、出口の条件（夜を待つ・鍵を持つ子・遠くの灯り）。
+  //   どの階も night.turns ターンで夜になる（敵が強くなる）。街区のしくみ・賭けのイベントは battle/combatDistrict.js
+
+  /** 札の街区ごとに、出口の条件をくじで（繁華街でなければ null） */
+  exitOptions(terrains) {
+    const SC = stageCfg(this.B, this.save.currentRun.stageId);
+    if (!SC?.exits || !terrains?.length) return null;
+    return Object.fromEntries(terrains.map((t) => [t, pickTerrain(SC.exits, Math.random)]));
+  }
+
   setupDistrict(gen) {
     const SC = stageCfg(this.B, this.save.currentRun.stageId);
+    this.district = null;
     if (!SC.night || this.map.dcfg?.layout !== 'district') return;
+    const run = this.save.currentRun;
+    const casino = gen.terrain === 'casino';
+    const exit = casino ? 'lamp' : SC.exits?.[run.nextExit] ? run.nextExit : pickTerrain(SC.exits ?? { night: {} }, Math.random) ?? 'night';
+    run.nextExit = null;
     const s = gen.stairs;
-    this.night = { turns: 0, at: SC.night.turns, fallen: false, stairs: { x: s.x, y: s.y } };
-    this.map.tiles[s.y * this.map.w + s.x] = TILE.FLOOR;   // 夜までは、ただの道
-    this.shops = (gen.rooms ?? []).filter((r) => r.shop);
-    for (const t of gen.toutSpots ?? []) {
-      const species = this.randomSpecies();
-      const spot = this.unitAt(t.x, t.y) ? this.freeNear(t.x, t.y) : t;
-      const u = species ? this.spawnEnemy(species, spot.x, spot.y) : null;
-      if (!u) continue;
-      u.lured = false;
-      u.tout = { shop: t.shop, done: false };
-      // 店の入り口のほうを向いて立つ
-      const shop = this.shops.find((r) => r.id === t.shop);
-      if (shop) u.setDir(Math.sign(shop.cx - u.tx), Math.sign(shop.cy - u.ty));
+    this.night = { turns: 0, at: SC.exits?.[exit]?.nightTurns ?? SC.night.turns, fallen: false, stairs: { x: s.x, y: s.y }, exit };
+    this.district = { terrain: gen.terrain, exit, info: gen.district ?? {}, gambles: [], open: exit === 'lamp' };
+    if (exit === 'lamp') this.map.explored[s.y * this.map.w + s.x] = 1;   // 遠くの灯り：出口は、はじめから見えている
+    else this.map.tiles[s.y * this.map.w + s.x] = TILE.FLOOR;   // 夜（または鍵）までは、ただの道
+    if (exit === 'key') {
+      // 鍵を持つ子：出口に近いほうの半分から、くじで 1 人（ボス・ユニーク・エリートは持たない）
+      const toExit = bfsDistances(this.map.w, this.map.h, (x, y) => this.map.isWalkable(x, y) || (x === s.x && y === s.y), s.x, s.y);
+      const dist = toExit.map((v) => (v < 0 ? 9999 : -v));
+      const all = this.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.boss);
+      const plain = all.filter((u) => !u.unique && !u.elite);
+      const cand = (plain.length ? plain : all).sort((p, q) => (dist[q.ty * this.map.w + q.tx] ?? 0) - (dist[p.ty * this.map.w + p.tx] ?? 0));
+      const u = cand[Math.floor(Math.random() * Math.max(1, Math.ceil(cand.length / 2)))];
+      if (u) {
+        u.keyHolder = true;
+        u.eventMark = { text: '🔑 出口の鍵を持っている', color: '#ffd36b' };
+      } else this.revealDistrictExit(null);
     }
+    this.combat.districtSetup?.(gen);   // 街区のしくみ・賭けのイベント（combatDistrict.js）
+    const X = SC.exits?.[exit];
+    if (X) this.emit('log', 'girlNote', { text: `出口：${X.icon} ${X.label}……${X.desc}` });
+  }
+
+  /** 繁華街の出口を開ける（鍵を手に入れた・鍵の子がいなくなった）。by：鍵を持っていた子 */
+  revealDistrictExit(by) {
+    const d = this.district;
+    if (!d || d.open || !this.night) return;
+    d.open = true;
+    const { x, y } = this.night.stairs;
+    this.map.tiles[y * this.map.w + x] = TILE.STAIRS;
+    this.map.explored[y * this.map.w + x] = 1;
+    this.emit('districtExit', { x, y, by: by?.name ?? null });
+    if (this.hero) this.refresh();
+  }
+
+  /** スラム街のがれきの壁か */
+  isRubble(x, y) {
+    return Boolean(this.district && this.map && this.map.tileAt(x, y) === TILE.WALL && this.map.decoAt(x, y) === DECO.RUBBLE);
+  }
+
+  /** がれきの壁を叩く：hits 回で崩れて通れる。音で、まわりの子が気づく（ターンを使う） */
+  smashRubble(x, y) {
+    const R = stageCfg(this.B, this.save.currentRun.stageId).terrains?.slum?.rubble ?? { hits: 2, noise: 9 };
+    const c = this.combat;
+    const map = this.map;
+    const k = y * map.w + x;
+    if (this.travel) this.stopTravel('がれき');
+    this.beginTurn();
+    this.district.rubbleHits ??= {};
+    const hits = (this.district.rubbleHits[k] = (this.district.rubbleHits[k] ?? 0) + 1);
+    const p = c.body({ tx: x, ty: y });
+    c.emit('anim', { unit: this.hero, tag: 'attack_side' });
+    c.emit('se', { id: 'thud', tx: x, ty: y });
+    if (hits < R.hits) {
+      c.fx({ type: 'impact', x: p.x, y: p.y - 20, size: 40, color: '#c8a27a' });
+      c.fx({ type: 'callout', x: p.x, y: p.y - 80, text: 'ガラッ……（もう一度で崩れる）', color: '#e8d2b0', size: 20 });
+    } else {
+      map.tiles[k] = TILE.FLOOR;
+      map.deco[k] = DECO.DEBRIS;
+      map.computeEdges();
+      c.fx({ type: 'impact', x: p.x, y: p.y - 20, size: 60, color: '#c8a27a' });
+      c.fx({ type: 'burst', x: p.x, y: p.y - 24, shapes: ['dot', 'star'], colors: ['#c8a27a', '#8a6a4a', '#ffd6ec'], count: 22, speed: [80, 240], size: [3, 7], life: 0.8, gravity: 300 });
+      const n = c.districtNoise?.(x, y, R.noise) ?? 0;
+      c.fx({ type: 'callout', x: p.x, y: p.y - 80, text: n ? `ガラガラッ……近道ができた（音で ${n} 人が気づいた）` : 'ガラガラッ……近道ができた', color: '#e8d2b0', size: 20 });
+      this.emit('log', 'girlNote', { text: `がれきの壁を崩して、近道を作った${n ? `……崩れる音で、${n} 人が気づいた` : ''}` });
+    }
+    c.actedThisTurn = true;
+    this.endHeroAction(null);
+    return true;
   }
 
   // ---- 夢魔の寝室（ステージ4）----
@@ -1089,69 +1161,18 @@ export class Exploration extends Emitter {
     if (!SC.night) { this.night = null; return; }   // 冒険が終わって、別のステージに戻った
     n.fallen = true;
     const { x, y } = n.stairs;
-    this.map.tiles[y * this.map.w + x] = TILE.STAIRS;
-    this.map.explored[y * this.map.w + x] = 1;
+    const exit = n.exit ?? 'night';
+    if (exit === 'night') {
+      this.map.tiles[y * this.map.w + x] = TILE.STAIRS;
+      this.map.explored[y * this.map.w + x] = 1;
+      if (this.district) this.district.open = true;
+    }
+    // 鍵を持つ子：夜になると、自分から来る
+    if (exit === 'key') for (const u of this.units) if (u.keyHolder) u.lured = true;
     // 夜は、街の子たちが元気になる
     for (const u of this.units) if (u.kind === 'enemy') u.level += SC.night.levelAdd;
-    this.emit('nightFall', { x, y, levelAdd: SC.night.levelAdd });
+    this.emit('nightFall', { x, y, levelAdd: SC.night.levelAdd, exit });
     this.refresh();
-  }
-
-  /** 客引き：隣まで来たら、誘ってくる（1 人 1 回） */
-  checkTouts() {
-    if (!this.night) return null;
-    const h = this.hero;
-    const u = this.units.find((e) => e.kind === 'enemy' && e.tout && !e.tout.done && e.hp >= e.maxHp
-      && chebyshev(e.tx, e.ty, h.tx, h.ty) <= 1 && this.map.isVisible(e.tx, e.ty));
-    if (!u) return null;
-    u.tout.done = true;
-    u.setDir(Math.sign(h.tx - u.tx), Math.sign(h.ty - u.ty));
-    this.emit('toutInvite', u);
-    return u;
-  }
-
-  /** 客引きへの答え：'follow'（ついていく）／'refuse'（断る） */
-  resolveTout(u, choice) {
-    const c = this.combat;
-    const T = stageCfg(this.B, this.save.currentRun.stageId).touts;
-    if (!T || !this.units.includes(u)) return { ok: false };
-    const hs = c.hs;
-    if (choice !== 'follow') {
-      const lose = Math.min(hs.mp, Math.round(hs.maxMp * T.refuseMp));
-      hs.mp -= lose;
-      u.lured = true;   // 拗ねて、追いかけてくる
-      c.speak(u, 'え～、つれないなぁ……♡ 待ってよぉ');
-      c.emit('log', 'toutRefuse', { name: u.name, mp: lose });
-      return { ok: true, mp: lose };
-    }
-    // ついていく：店の中へ。中の子たちが気づいて寄ってくる。店の奥のお金
-    const shop = this.shops?.find((r) => r.id === u.tout.shop);
-    if (!shop) return { ok: false };
-    const h = this.hero;
-    const spot = this.unitAt(shop.cx, shop.cy) ? this.freeNear(shop.cx, shop.cy) : { x: shop.cx, y: shop.cy };
-    h.tx = spot.x;
-    h.ty = spot.y;
-    h.fromX = spot.x;
-    h.fromY = spot.y;
-    this.travel = null;
-    const near = this.freeNear(spot.x, spot.y);
-    u.tx = near.x;
-    u.ty = near.y;
-    u.fromX = near.x;
-    u.fromY = near.y;
-    u.lured = true;
-    for (const e of this.units) {
-      if (e.kind === 'enemy' && e.tx >= shop.x && e.tx < shop.x + shop.w && e.ty >= shop.y && e.ty < shop.y + shop.h) e.lured = true;
-    }
-    const floor = this.save.currentRun.floor;
-    const g = this.freeNear(spot.x + 1, spot.y + 1);
-    this.pickups.push({ x: g.x, y: g.y, kind: 'gold', amount: T.bonusGold * floor });
-    c.addDensity?.(T.density);
-    c.speak(u, 'いらっしゃ～い♡ ほら、みんな待ってたよ？');
-    c.emit('log', 'toutFollow', { name: u.name });
-    this.refresh();
-    this.camera.snap(this.heroFeet(), this.map);
-    return { ok: true };
   }
 
   // 大広間の霧に気づく・中に入ると待ち伏せ
@@ -1463,6 +1484,7 @@ export class Exploration extends Emitter {
 
   removeUnit(unit) {
     this.units = this.units.filter((u) => u !== unit);
+    if (unit.keyHolder) this.revealDistrictExit(unit);   // 繁華街：鍵を持っていた子がいなくなった（倒れた・去った）
     // 模擬戦で敵を全員倒したら、回想を終える
     if (this.arena && unit.kind === 'enemy' && this.enemyCount() === 0) this.emit('arenaExit', { reason: 'clear' });
   }
@@ -1745,6 +1767,8 @@ export class Exploration extends Emitter {
 
     // 鏡の迷宮：鏡の衝立に体当たりすると、割れて通れるようになる（音で、まわりの子が気づく）
     if (this.isMirrorPane(hero.tx + dx, hero.ty + dy)) return this.smashMirror(hero.tx + dx, hero.ty + dy);
+    // スラム街：がれきの壁を叩く（2 回で崩れる。縦・横だけ）
+    if ((!dx || !dy) && this.isRubble(hero.tx + dx, hero.ty + dy)) return this.smashRubble(hero.tx + dx, hero.ty + dy);
     if (!canStep(this.walk, hero.tx, hero.ty, dx, dy)) return false;   // 壁。ターンは進まない
     // 踏みしだきの躾け：足がもつれて転ぶ（ターンを使う）
     if (!this.unitAt(hero.tx + dx, hero.ty + dy) && this.combat.stumbleCheck()) return this.doWait();
@@ -1804,7 +1828,7 @@ export class Exploration extends Emitter {
     this.combat.floorStep(nx, ny);   // 特別な階のマス
     this.combat.densityAction?.('move');   // 歩くと、経験値の濃さが少し抜ける（2026-11-23。自然に減るのは、歩く・攻撃するときだけ）
     this.checkPickup(nx, ny);        // 床に落ちている物
-    this.checkTouts();               // 繁華街：客引き
+    this.combat.districtStep?.(nx, ny);   // 繁華街：水たまり
     this.checkGrassAmbush(nx, ny);   // 草原：草むらの待ち伏せ
     this.endHeroAction(swapped);
     return true;
@@ -2504,8 +2528,8 @@ export class Exploration extends Emitter {
     if (this.combat.bound?.binders.some((b) => b.unit === e) || this.combat.defeated) return;
     // 相方とチャームポイントをこすり合わせている間は、動かない
     if (e.bonding) return;
-    // 客引き：誘うまでは、店の前から動かない（叩かれたら、ふつうの子に）
-    if (e.tout && !e.tout.done && e.hp >= e.maxHp && !boundPhase) return;
+    // 繁華街：座っている子・うたた寝の子・踊っている子（combatDistrict.js）
+    if (this.combat.districtAct?.(e, boundPhase)) return;
     if (e.stunTurns > 0) {
       e.stunTurns -= 1;   // ひるみ中は動かない
       return;
@@ -2660,6 +2684,7 @@ export class Exploration extends Emitter {
       const mul = hasBlessing(this.save.persistent, 'sweetCoins') ? 1.3 : 1;   // 堕ち度の恩恵「甘い小銭」
       this.combat.eco.gainGold(pk.amount * mul, b.x, this.combat.head(this.hero).y - 10);
       this.emit('pickupGold', pk);
+      if (pk.bait) this.combat.districtBait?.(pk);   // 繁華街：囮の金貨
       return;
     }
     if (pk.kind === 'chest') {
@@ -2791,8 +2816,10 @@ export class Exploration extends Emitter {
     if (run.floor >= this.dcfg.floorsPerDungeon) this.clearDungeon();
     else if (this.handlers.get('detour')?.size) {
       // 寄り道を選んでから、次の階へ（選ぶ画面が無いとき＝シミュレーターなどは、そのまま降りる）
-      this.pendingDetour = { floor: run.floor + 1, options: this.detourOptions(), terrains: this.terrainOptions(run.floor + 1) };
-      this.emit('detour', { options: this.pendingDetour.options, floor: run.floor + 1, terrains: this.pendingDetour.terrains });
+      const terrains = this.terrainOptions(run.floor + 1);
+      const exits = this.exitOptions(terrains);
+      this.pendingDetour = { floor: run.floor + 1, options: this.detourOptions(), terrains, exits };
+      this.emit('detour', { options: this.pendingDetour.options, floor: run.floor + 1, terrains, exits });
     } else this.startFloor(run.floor + 1);
   }
 

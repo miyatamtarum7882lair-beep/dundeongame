@@ -13,6 +13,7 @@ export const dungeonTerrainMethods = {
     if (this.bound || this.defeated || this.solo || this.climax?.isClimax?.()) return;
     const map = this.exp?.map;
     if (map?.terrain === 'prison') this.prisonGrab();
+    this.districtTurn?.();   // ステージ 3 の街区・賭けのイベント（combatDistrict.js）
   },
 
   /** 牢の格子の手：閉じた牢のうち、格子が主人公の隣にある牢の子（1 ターンに 1 人） */

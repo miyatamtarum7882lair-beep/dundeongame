@@ -51,6 +51,8 @@ const JSON_OUT = opt('json', null);
 const THEME = opt('theme', null);
 const STAGE = opt('stage', null);
 const ONLY = opt('only', null);
+const TERRAIN = opt('terrain', null);   // 繁華街：ランダムな階の街区を決め打ち（plaza・club・rain・tavern・slum）
+const TERRAIN_TALLY = {};   // 街区・出口の条件ごとの、着いた回数と負けた回数
 const DEBUG = Boolean(opt('debug', false));
 const SKILLS = Boolean(opt('skills', false));
 const RARES = Boolean(opt('rares', false));
@@ -148,7 +150,14 @@ function runOnce(save, index) {
     if (kind === 'uniteAttack') { stat.combos += 1; stat.comboKinds[p.label] = (stat.comboKinds[p.label] ?? 0) + 1; }
     if (kind === 'heroDefeated' || kind === 'expExhausted') stat.defeatBy = p.name;
   });
-  exp.on('floorStart', () => { stat.floor = save.currentRun.floor; });
+  exp.on('floorStart', () => {
+    stat.floor = save.currentRun.floor;
+    stat.terrain = exp.map?.terrain ? `${exp.map.terrain}${exp.night?.exit ? `/${exp.night.exit}` : ''}` : null;
+    if (stat.terrainAt != null && stat.terrainPrev) TERRAIN_TALLY[stat.terrainPrev].turns += exp.turnCount - stat.terrainAt;
+    stat.terrainAt = exp.turnCount;
+    stat.terrainPrev = stat.terrain;
+    if (stat.terrain) (TERRAIN_TALLY[stat.terrain] ??= { reach: 0, lose: 0, turns: 0 }).reach += 1;
+  });
   // 宝箱・レリック（--skills でなくても数える）
   combat.on('relicOffer', () => { stat.chests += 1; });
   combat.on('rareOffer', () => { stat.goldChests += 1; });
@@ -178,7 +187,12 @@ function runOnce(save, index) {
     });
   }
   // 寄り道：ランダムに 1 つ（--no-detour で、選ばずに降りる）
-  if (!process.argv.includes('--no-detour')) exp.on('detour', ({ options }) => exp.resolveDetour(options[Math.floor(Math.random() * options.length)]));
+  if (!process.argv.includes('--no-detour')) exp.on('detour', ({ options, terrains }) => {
+    const pend = exp.pendingDetour;
+    if (TERRAIN && pend && terrains?.length) { pend.terrains = [TERRAIN]; pend.exits = exp.exitOptions([TERRAIN]); }
+    exp.resolveDetour(options[Math.floor(Math.random() * options.length)], TERRAIN ?? terrains?.[Math.floor(Math.random() * (terrains?.length || 1))] ?? null);
+  });
+  if (TERRAIN) save.currentRun.nextTerrain = TERRAIN;
   exp.on('dungeonClear', () => { stat.outcome = 'clear'; ended = true; });
   exp.on('runReset', () => { stat.outcome = 'defeat'; ended = true; });
   exp.startFloor(1);
@@ -291,6 +305,11 @@ function botAct(exp) {
     const wakes = (exp.specialTiles ?? []).filter((t) => t.kind === 'wake');
     wakes.sort((a, b) => (Math.abs(a.x - h.tx) + Math.abs(a.y - h.ty)) - (Math.abs(b.x - h.tx) + Math.abs(b.y - h.ty)));
     if (wakes[0]) goal = wakes[0];
+  }
+  // 繁華街の「鍵を持つ子」：出口が開くまでは、その子を探して倒しに行く（居場所は、いつも地図に印がある）
+  if (exp.night?.exit === 'key' && !exp.district?.open) {
+    const k = exp.units.find((u) => u.keyHolder && u.hp > 0);
+    if (k) goal = { x: k.tx, y: k.ty };
   }
   // --skills：見えている宝箱があれば、寄っていく（遊ぶ人と同じく、宝箱は拾いに行く）
   if (SKILLS) {
@@ -438,6 +457,7 @@ for (let i = 0; i < RUNS; i++) {
   process.stdout.write(`\r${i + 1}/${RUNS} 回目 … ${s.outcome === 'clear' ? 'クリア' : s.outcome === 'defeat' ? `敗北（${s.floor}階）` : `時間切れ（${s.floor}階）`}        `);
 }
 process.stdout.write('\n');
+for (const s of stats) if (s.outcome !== 'clear' && s.terrain && TERRAIN_TALLY[s.terrain]) TERRAIN_TALLY[s.terrain].lose += 1;
 
 const num = (xs) => xs.filter((x) => Number.isFinite(x));
 const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
@@ -482,6 +502,7 @@ if (AUDIT) {
   console.log('予告と違った行動：', JSON.stringify(audit.mismatch));
   for (const x of audit.samples) console.log('  例：', JSON.stringify(x));
 }
+if (Object.keys(TERRAIN_TALLY).length) console.log('街区／出口（着いた回数・そこで負けた回数）：' + Object.entries(TERRAIN_TALLY).sort().map(([k, v]) => k + ' ' + v.reach + '・負け ' + v.lose + '（' + Math.round((100 * v.lose) / Math.max(1, v.reach)) + '%・抜けるまで ' + Math.round(v.turns / Math.max(1, v.reach - v.lose)) + ' ターン）').join('　'));
 const causes = {};
 for (const s of stats) if (s.defeatBy) causes[s.defeatBy] = (causes[s.defeatBy] ?? 0) + 1;
 if (Object.keys(causes).length) {

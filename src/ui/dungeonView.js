@@ -7,6 +7,7 @@ import { loadSpriteSheet } from './spriteSheet.js';
 import { TILE, DECO } from '../dungeon/generate.js';
 import { tileFeet, depthRow, visibleRange } from '../dungeon/gridMath.js';
 import { treeComplete } from '../battle/skillTree.js';
+import { drawDistrictFloor, drawDistrictWall, drawDistrictCeiling, drawDistrictUnder, drawDistrictOver, districtIndoor } from './districtView.js';
 
 // 草原（ステージ2）の色
 const MEADOW = {
@@ -35,12 +36,6 @@ const CITY = {
   roadA: '#2b2238',
   roadB: '#271f33',
   roadLine: '#4a3a5e',
-  puddle: 'rgba(255, 95, 210, 0.16)',
-  puddle2: 'rgba(160, 110, 255, 0.14)',
-  shopA: '#4a1f45',
-  shopB: '#42193e',
-  shopDot: '#6b2c62',
-  door: '#ff5fd2',
   roofA: '#17111f',
   roofB: '#1b1424',
   roofEdge: '#2a2036',
@@ -342,49 +337,6 @@ export class DungeonView {
   }
 
   // ---- 繁華街 ----
-  // 路面：濡れたアスファルトにネオンの映り込み。店の床：絨毯。入り口：光る敷居
-  drawCityFloor(g, x, y, deco, stairs, time) {
-    const T = this.B.tile.size;
-    const px = x * T;
-    const py = y * T;
-    if (deco === DECO.SHOP || deco === DECO.DOOR) {
-      g.fillStyle = (x + y) % 2 === 0 ? CITY.shopA : CITY.shopB;
-      g.fillRect(px, py, T, T);
-      g.fillStyle = CITY.shopDot;
-      g.fillRect(px + T / 2 - 3, py + T / 2 - 3, 6, 6);
-      if (deco === DECO.DOOR) {
-        g.globalAlpha = 0.55 + 0.25 * Math.sin(time * 3 + x);
-        g.fillStyle = CITY.door;
-        g.fillRect(px, py, T, 4);
-        g.fillRect(px, py + T - 4, T, 4);
-        g.globalAlpha = 1;
-      }
-    } else {
-      g.fillStyle = (x + y) % 2 === 0 ? CITY.roadA : CITY.roadB;
-      g.fillRect(px, py, T, T);
-      if (hash(x, y, 5) < 0.18) {
-        g.fillStyle = hash(x, y, 6) < 0.5 ? CITY.puddle : CITY.puddle2;
-        g.beginPath();
-        g.ellipse(px + T * (0.3 + 0.4 * hash(x, y, 7)), py + T * (0.4 + 0.3 * hash(x, y, 8)), T * 0.28, T * 0.1, 0, 0, Math.PI * 2);
-        g.fill();
-      }
-      if (hash(x, y, 9) < 0.08) {
-        g.fillStyle = CITY.roadLine;
-        g.fillRect(px + 8, py + T / 2 - 2, T - 16, 4);
-      }
-    }
-    if (!stairs) return;
-    // 出口：夜の街の、光るゲート
-    g.fillStyle = '#ffd36b';
-    g.globalAlpha = 0.5 + 0.3 * Math.sin(time * 4);
-    g.fillRect(px + 6, py + 6, T - 12, T - 12);
-    g.globalAlpha = 1;
-    for (let i = 0; i < STAIR_SHADES.length; i++) {
-      g.fillStyle = STAIR_SHADES[i];
-      g.fillRect(px + 8 + i * 3, py + 8 + i * 13, T - 16 - i * 6, 9);
-    }
-  }
-
   // 建物：道に面した壁は、窓の灯りとネオン管。奥は屋上
   drawCityWall(g, x, y, face, time) {
     const T = this.B.tile.size;
@@ -835,6 +787,8 @@ export class DungeonView {
     const meadow = map.stageId === 'meadow';
     const time = performance.now() / 1000;
     const dimKind = dream ? 'dream' : city ? 'city' : meadow;
+    const cityT = city ? map.terrain : null;   // 繁華街の街区（districtTerrains.js）
+    const indoor = city && districtIndoor(cityT);
     // 草原：歩けない所・まだ見ていない所・地図の外は、深い森の梢（黒くしない）。繁華街は、街の屋根
     if (meadow || city || dream) {
       const fx0 = Math.floor(camX / T) - 1;
@@ -847,6 +801,7 @@ export class DungeonView {
           const i = y * map.w + x;
           if (inside && map.explored[i] && (map.tiles[i] !== TILE.WALL || map.edge[i])) continue;
           if (dream) this.drawDreamCanopy(g, x, y, !inside || !map.explored[i], time);
+          else if (indoor) drawDistrictCeiling(g, T, x, y, cityT, !inside || !map.explored[i]);
           else if (city) this.drawRooftop(g, x, y, !inside || !map.explored[i], time);
           else this.drawDeepForest(g, x, y, !inside || !map.explored[i]);
         }
@@ -859,7 +814,7 @@ export class DungeonView {
         const t = map.tiles[i];
         if (t === TILE.WALL) continue;
         if (dream) this.drawDreamFloor(g, x, y, map.deco[i], t === TILE.STAIRS || fakes.has(i), time);
-        else if (city) this.drawCityFloor(g, x, y, map.deco[i], t === TILE.STAIRS, time);
+        else if (city) drawDistrictFloor(g, T, x, y, map.deco[i], cityT, t === TILE.STAIRS, time);
         else if (meadow) this.drawMeadowFloor(g, x, y, map.deco[i], t === TILE.STAIRS);
         else if (brothel) {
           this.drawBrothelFloor(g, x, y, t === TILE.STAIRS);
@@ -879,6 +834,7 @@ export class DungeonView {
     drawEventZones(g, exp, T, time);   // 女の子のイベントの床（セクシーバニーの舞台・あしうら小悪魔のお店）
     drawSpills(g, exp, T, time);       // 踏みこぼし：床に落ちた、こぼれ経験値・こぼれた加護
     drawKisses(g, exp, T, time);       // 投げキッスのバニー：飛んでいるキス・床に残ったキス
+    if (city) drawDistrictUnder(g, exp, T, time);   // 繁華街：スポットライト・賭けのイベントの印
 
     // 2. キャラを、足元の行ごとに分ける
     const rows = new Map();
@@ -900,7 +856,7 @@ export class DungeonView {
         if (!map.explored[i] || map.tiles[i] !== TILE.WALL || !map.edge[i]) continue;
         if (brothel && map.deco[i] === DECO.MIRROR) this.drawMirrorWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time, Boolean(grand && grand.x === x && grand.y === y));
         else if (dream) this.drawDreamWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time);
-        else if (city) this.drawCityWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time);
+        else if (city) { if (!drawDistrictWall(g, T, x, y, map.deco[i], map.tileAt(x, y + 1) !== TILE.WALL, cityT, time)) this.drawCityWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time); }
         else if (meadow && map.deco[i] === DECO.WATER) this.drawMeadowWater(g, x, y, time);   // 川辺の川・庭園の堀
         else if (meadow && map.deco[i] === DECO.HEDGE) this.drawMeadowHedge(g, x, y, time);   // お花畑の生け垣
         else if (map.deco[i] === DECO.TABLE) this.drawTeaTable(g, x, y, time);   // 姫のお茶会の席
@@ -974,6 +930,7 @@ export class DungeonView {
       }
       grassFront();
     }
+    if (city) drawDistrictOver(g, exp, T, camX, camY, lw, lh, time);   // 雨の裏通り：雨
     g.restore();
     drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time);   // 追いかけている子（お尻シーフのイベント）の居場所
     layoutOverlays(this.overlays, B);

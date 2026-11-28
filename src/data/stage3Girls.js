@@ -335,5 +335,12 @@ export const STAGE3_GIRL_CFG = {
   shrinkWitch: { shrink: { turns: 3, drainUp: 0.3, barrierHits: 2 } },
   gooGirl: { absorb: { hitChance: 0.25, bindChance: 0.5, spitChance: 0.25, max: 5, cageFillSec: 4, cageEverySec: 3 } },
   clingBunny: { cling: { attackCut: 0.4, perTurnMp: 0.02, shakeMp: 0.08, bigAfter: 5 } },
-  casinoBunny: { bet: { everyTurns: 20, winMp: 0.25, loseMul: 2 } }
+  // 賭けの種類（2026-11-28）：カジノの館に入るたび、くじで 1 つ（combatDistrict.districtSetup → run.casinoBet）
+  //   win：勝つ確率（勝ち越し 1 回ごとに -streakDrop。下限 0.15）／winMul：勝ったときに戻る我慢の倍率／loseMul：負けたときに払う量の倍率
+  casinoBunny: { bet: { everyTurns: 20, winMp: 0.25, loseMul: 2,
+    kinds: {
+      coin: { label: 'コイン', desc: '表か裏の半々。勝ち続けるほど勝ちにくく、負けたときが大きい', win: 0.5, streakDrop: 0.05, winMul: 1, loseMul: 1 },
+      dice: { label: 'サイコロ', desc: '3 回に 1 回しか勝てない。そのかわり、勝つと我慢が大きく戻り、負けても軽い', win: 0.34, streakDrop: 0, winMul: 2.2, loseMul: 0.6 },
+      card: { label: 'カード', desc: '勝ちやすいが、戻る我慢は少し。負けると、胸で大きく払わされる', win: 0.62, streakDrop: 0.06, winMul: 0.6, loseMul: 1.5 }
+    } } }
 };

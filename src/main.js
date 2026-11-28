@@ -22,7 +22,6 @@ import { createDebugKeys } from './ui/debugKeys.js';
 import { createScreenEffects } from './ui/screenEffects.js';
 import { relicDef, addRelic } from './battle/relicSystem.js';
 import { openDebugLoadoutView } from './ui/debugLoadoutView.js';
-import { openToutView } from './ui/toutView.js';
 import { openDetourView } from './ui/detourView.js';
 import { SoloSceneView } from './ui/soloSceneView.js';
 import { DETOURS_BY_ID } from './data/detours.js';
@@ -1128,14 +1127,14 @@ exploration.on('pickupEquip', (pk) => {
 });
 // 寄り道：階段を降りるとき、部屋を 1 つ選ぶ（選ぶまで時間は止まる）
 let detourOpen = false;
-exploration.on('detour', ({ options, floor, terrains }) => {
+exploration.on('detour', ({ options, floor, terrains, exits }) => {
   if (detourOpen) return;
   detourOpen = true;
   offers.block('detour');
   clock.pause('detour');
   audio.playSE('heartPop');
   openDetourView({
-    B, options, floor, terrains, stageId: save.currentRun.stageId,
+    B, options, floor, terrains, exits, stageId: save.currentRun.stageId,
     onChoose: (id, terrain) => {
       detourOpen = false;
       offers.unblock('detour');
@@ -1149,23 +1148,6 @@ exploration.on('detour', ({ options, floor, terrains }) => {
   });
 });
 
-// 繁華街：客引き・夜
-let toutView = null;
-exploration.on('toutInvite', (u) => {
-  if (toutView) return;
-  clock.pause('tout');
-  audio.playSE('heartPop');
-  toutView = openToutView({
-    B, name: u.name, color: combat.theme(u).main, refuseMp: B.stages.district.touts.refuseMp,
-    onChoose: (choice) => {
-      toutView = null;
-      clock.resume('tout');
-      exploration.resolveTout(u, choice);
-      audio.playSE(choice === 'follow' ? 'debuffDeepen' : 'tick');
-      scheduleSave(save);
-    }
-  });
-});
 // 夢魔の寝室：通路が移ろう・目覚めのしるし・偽の出口・目を覚ます
 exploration.on('dreamShift', () => {
   floatLog.push({ text: '夢がゆらいだ……通路の形が変わった', color: 'pink', mark: '☾', key: 'dreamShift' });
@@ -1183,10 +1165,18 @@ exploration.on('awaken', ({ count }) => {
   skillHud.show({ key: 'awaken', title: '勇者は、目を覚ました', sub: `夢魔の夢から抜け出した（${count} 回目）。……けれど、夜が来れば、また夢の入り口へ`, color: '#fff6c8', holdSec: 6 });
   floatLog.push({ text: '朝の光……勇者は、夢魔の夢から目を覚ました！', color: 'gold', mark: '☀', importance: 'major' });
 });
-exploration.on('nightFall', ({ levelAdd }) => {
-  skillHud.show({ key: 'nightFall', title: '夜になった', sub: `ネオンが灯り、街の出口が開いた。街の子たちが元気になる（Lv +${levelAdd}）`, color: '#b46bff', holdSec: 3.6 });
-  floatLog.push({ text: '夜になった……出口が開いた（地図に印）。街の子たちは、夜のほうが元気', color: 'pink', mark: '☾', importance: 'major' });
+// 繁華街：夜（出口の条件で、知らせが違う）・鍵で出口が開いた
+exploration.on('nightFall', ({ levelAdd, exit }) => {
+  const sub = exit === 'night' ? `ネオンが灯り、街の出口が開いた。街の子たちが元気になる（Lv +${levelAdd}）`
+    : exit === 'key' ? `街の子たちが元気になる（Lv +${levelAdd}）。鍵を持つ子が、自分から来る` : `街の子たちが元気になる（Lv +${levelAdd}）。援軍も早く来る`;
+  skillHud.show({ key: 'nightFall', title: '夜になった', sub, color: '#b46bff', holdSec: 3.6 });
+  floatLog.push({ text: exit === 'night' ? '夜になった……出口が開いた（地図に印）。街の子たちは、夜のほうが元気' : '夜になった……街の子たちは、夜のほうが元気', color: 'pink', mark: '☾', importance: 'major' });
   audio.playSE('ultimateCharge');
+});
+exploration.on('districtExit', ({ by }) => {
+  skillHud.show({ key: 'districtExit', title: '出口の鍵', sub: by ? `${by}の持っていた鍵で、街の出口が開いた（地図に印）` : '街の出口が開いた（地図に印）', color: '#ffd36b', holdSec: 3.2 });
+  floatLog.push({ text: by ? `${by}から、出口の鍵を手に入れた……出口が開いた` : '出口が開いた', color: 'gold', mark: '🔑', importance: 'major' });
+  audio.playSE('buffGain');
 });
 // 冒険が終わった：余ったお金を雪辱ポイントに
 exploration.on('goldCashOut', ({ gold, rp }) => {
@@ -2264,7 +2254,6 @@ function render() {
   world.drawSpecialTiles(gHires);
   world.drawPickups(gHires);
   world.drawFloorTraps(gHires);   // 見えている床のトラップ（罠見の水晶）
-  world.drawToutMarks(gHires);
   drainFx.drawEdge(gHires);
   drawEnemyLabels(gHires, dungeonView, save.persistent, B, clock.time, (u) => combat.hitsToKill(u), (u) => combat.touchRateFor(u));
   drawAdventurerLabels(gHires, dungeonView, B, clock.time);

@@ -64,22 +64,6 @@ export function makeFloorPickups(exp, gen, floor, B) {
     const amount = Math.max(1, Math.round((P.gold.base + P.gold.perFloor * floor) * (1 - P.gold.spread + Math.random() * 2 * P.gold.spread)));
     out.push({ ...c, kind: 'gold', amount });
   }
-  // 繁華街：夜の店（建物の中）には、お金の山が多い
-  const SC = B.stages?.[gen.stageId ?? map.stageId];
-  if (SC?.shopGold) {
-    for (const r of (gen.rooms ?? []).filter((x) => x.shop)) {
-      const k = SC.shopGold.min + Math.floor(Math.random() * (SC.shopGold.max - SC.shopGold.min + 1));
-      for (let i = 0; i < k; i++) {
-        const x = r.x + Math.floor(Math.random() * r.w);
-        const y = r.y + Math.floor(Math.random() * r.h);
-        const ci = cells.findIndex((c) => c.x === x && c.y === y);
-        if (ci < 0) continue;
-        cells.splice(ci, 1);
-        const amount = Math.max(1, Math.round((P.gold.base + P.gold.perFloor * floor) * (1 + Math.random() * P.gold.spread)));
-        out.push({ x, y, kind: 'gold', amount, shop: true });
-      }
-    }
-  }
   // 牢獄の区画（ステージ 1）：扉の開いた牢の中に、お金の山
   for (const s of gen.goldSpots ?? []) {
     const ci = cells.findIndex((c) => c.x === s.x && c.y === s.y);
@@ -92,7 +76,7 @@ export function makeFloorPickups(exp, gen, floor, B) {
   const boost = exp.floorBoost ?? {};
   const luck = B.baseUpgradeValues.pickupLuck * (exp.save?.persistent?.baseUpgrades?.pickupLuck ?? 0);
   if (boost.goldMul > 1) {
-    const extra = out.filter((o) => o.kind === 'gold' && !o.shop).length * (boost.goldMul - 1);
+    const extra = out.filter((o) => o.kind === 'gold').length * (boost.goldMul - 1);
     for (let i = 0; i < extra; i++) {
       const c = take();
       if (!c) break;
@@ -100,6 +84,7 @@ export function makeFloorPickups(exp, gen, floor, B) {
       out.push({ ...c, kind: 'gold', amount });
     }
   }
+  const SC = B.stages?.[gen.stageId ?? map.stageId];
   if (boost.equip || Math.random() < (SC?.equipChance ?? P.equipChance) + luck) {
     const c = take();
     if (c) {

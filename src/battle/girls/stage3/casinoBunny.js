@@ -28,14 +28,17 @@ function settle(c, e) {
   const C = cfg(c);
   const run = c.save.currentRun;
   const streak = run.casinoStreak ?? 0;
-  const win = Math.random() < Math.max(0.2, 0.5 - 0.05 * streak);
+  // 賭けの種類（コイン・サイコロ・カード。カジノの館に入るたび、くじ）
+  const K = C.kinds?.[run.casinoBet] ?? { win: 0.5, streakDrop: 0.05, winMul: 1, loseMul: 1 };
+  const win = Math.random() < Math.max(0.15, K.win - K.streakDrop * streak);
   const hero = c.exp.hero;
   const hb = c.body(hero);
   const hy = c.head(hero).y;
-  c.fx({ type: 'callout', x: c.body(e).x, y: c.head(e).y - 40, text: '……コインが、回る', color: '#ffd36b', size: 18, life: 1.2 });
+  const spin = { dice: '……サイコロが、転がる', card: '……カードが、めくられる' }[run.casinoBet] ?? '……コインが、回る';
+  c.fx({ type: 'callout', x: c.body(e).x, y: c.head(e).y - 40, text: spin, color: '#ffd36b', size: 18, life: 1.2 });
   if (win) {
     run.casinoStreak = streak + 1;
-    const add = Math.min(c.hs.maxMp - c.hs.mp, Math.round(c.hs.maxMp * C.winMp));
+    const add = Math.min(c.hs.maxMp - c.hs.mp, Math.round(c.hs.maxMp * C.winMp * K.winMul));
     c.hs.mp += add;
     c.fx({ type: 'callout', delay: 0.8, x: hb.x, y: hy - 90, text: `勝った（我慢 +${add}）……もう一回？`, color: '#ffd36b', size: 22, life: 1.8 });
     c.speak(e, pick(SYS.win));
@@ -44,7 +47,7 @@ function settle(c, e) {
     return;
   }
   run.casinoStreak = 0;
-  const mul = C.loseMul * (1 + streak);
+  const mul = C.loseMul * K.loseMul * (1 + streak);
   const lose = Math.min(c.mpRoom(), Math.round(c.hs.maxMp * 0.12 * mul));
   c.hs.mp -= lose;
   c.drainAttr = 'bust';

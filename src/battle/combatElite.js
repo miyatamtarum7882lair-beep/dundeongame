@@ -126,7 +126,7 @@ export const eliteMethods = {
   rollFloorElites(enemies) {
     const E = this.B.elite;
     const floor = this.save.currentRun?.floor ?? 1;
-    const pool = enemies.filter((e) => e && !e.elite && !e.tout && !e.dojoRole && !e.comboId);
+    const pool = enemies.filter((e) => e && !e.elite && !e.dojoRole && !e.comboId);
     let n = 0;
     for (let i = 0; i < E.maxPerFloor && pool.length; i++) {
       const chance = (E.floorChance + E.perFloor * (floor - 1)) * (i ? E.secondMul : 1);

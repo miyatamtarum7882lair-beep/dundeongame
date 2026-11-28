@@ -159,10 +159,18 @@ export function drawExploreHud(g, exp, B) {
     g.font = `bold 15px ${B.ui.fontFamily}`;
     g.textAlign = 'right';
     g.fillStyle = left ? '#c9a6ff' : '#ff8fe0';
-    text(g, left ? `☾ 夜まで あと ${left} ターン` : '☾ 夜：出口が開いた', lw - 16, 160);
+    // 出口の条件（夜を待つ・鍵を持つ子・遠くの灯り）
+    const ex = exp.night?.exit ?? 'night';
+    const open = Boolean(exp.district?.open);
+    const head = ex === 'night' ? (left ? `☾ 夜まで あと ${left} ターン` : '☾ 夜：出口が開いた')
+      : ex === 'key' ? (open ? '🔑 鍵で、出口が開いた' : '🔑 出口の鍵：鍵を持つ子を倒す')
+        : '✦ 出口は灯っている（遠く）';
+    text(g, head, lw - 16, 160);
     g.font = `12px ${B.ui.fontFamily}`;
     g.fillStyle = '#e8d8f5';
-    text(g, left ? '出口は、夜になると現れる' : '街の子たちは、夜のほうが元気', lw - 16, 180);
+    const sub = ex === 'night' ? (left ? '出口は、夜になると現れる' : '街の子たちは、夜のほうが元気')
+      : left ? `夜まで あと ${left} ターン（夜は、街の子が元気）` : '夜：街の子たちは、夜のほうが元気';
+    text(g, sub, lw - 16, 180);
     g.restore();
   }
 

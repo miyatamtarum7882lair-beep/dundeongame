@@ -59,20 +59,21 @@ const strong = all.filter((s) => ENEMIES_BY_ID[s].strong);
   exp2.startFloor(1);
   assert.equal(Object.keys(save2.persistent.spawnSeen ?? {}).length, 0, '練習では数えない');
 }
-// ---- 遊ぶうちに、ふつうの子は満遍なく出る（ばらつき 0.2 未満） ----
+// ---- 遊ぶうちに、ふつうの子は満遍なく出る（ばらつき 0.2 未満）。繁華街の賭けのイベントの子（眠る・踊る）は数えない ----
 {
   const save = createDefaultSave();
   const seenTotal = {};
-  for (let r = 0; r < 24; r++) {
+  for (let r = 0; r < 36; r++) {   // 2026-11-28：繁華街は 1 階の敵が少ないので、数を多めに見る
     for (const st of ['dungeon', 'meadow', 'district', 'brothel']) {
       save.currentRun.stageId = st;
       save.currentRun.speciesUsed = {};
       save.currentRun.seed = (r * 977 + st.length * 31) >>> 0;
       const exp = new Exploration(B, save);
-      for (let f = 1; f <= 3; f++) {
+      // 繁華街（2026-11-28）：1 階の敵は少ないかわりに、5 階ある（5 階目のカジノの館にも、ふつうの子がいる）
+      for (let f = 1; f <= (st === 'district' ? 5 : 3); f++) {
         save.currentRun.floor = f;
         exp.startFloor(f);
-        for (const u of exp.units) if (u.kind === 'enemy' && u.decoyOf == null && !u.pairSpawned) seenTotal[u.speciesId] = (seenTotal[u.speciesId] ?? 0) + 1;
+        for (const u of exp.units) if (u.kind === 'enemy' && u.decoyOf == null && !u.pairSpawned && !u.dormant) seenTotal[u.speciesId] = (seenTotal[u.speciesId] ?? 0) + 1;
       }
     }
   }
