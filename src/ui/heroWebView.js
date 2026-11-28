@@ -41,7 +41,7 @@ export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = ()
   const fit = () => {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
-    cam.z = Math.min(w, h) / 1080;
+    cam.z = Math.min(w, h) / 1600;   // 2026-11-29：外周の分、大きく
     cam.x = w / 2;
     cam.y = h / 2 + 10;
   };

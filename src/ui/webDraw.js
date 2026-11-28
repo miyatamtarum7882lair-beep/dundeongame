@@ -44,10 +44,27 @@ const BASE = (() => {
 })();
 
 // 勇者のウェブだけ：ブリッジの先に、レアスキルのノードが 2 つずつ（data/rareSkills.js）
+//   2026-11-29：外周。各ゾーンの線の先に、大きなノード X0〜X3（OUTER_R）と、少し横に小さなノード Y0〜Y3。X3 の先に、外周のレアスキル 2 つ（OUTER_RARE_R）
 const RARE_R = 470;
+const OUTER_R = [400, 480, 560, 640];
+const OUTER_RARE_R = 730;
 const HERO_BASE = (() => {
   const nodes = [...BASE.nodes];
   const edges = [...BASE.edges];
+  for (const z of Object.keys(DIR)) {
+    for (let i = 0; i < OUTER_R.length; i++) {
+      nodes.push({ id: `${z}X${i}`, kind: 'outer', zone: z, i, deg: DIR[z], r: OUTER_R[i] });
+      nodes.push({ id: `${z}Y${i}`, kind: 'outerMinor', zone: z, i, deg: DIR[z] + 16, r: OUTER_R[i] + 20 });
+      edges.push([i ? `${z}X${i - 1}` : `${z}M${ZONE_SIZE - 1}`, `${z}X${i}`], [`${z}X${i}`, `${z}Y${i}`]);
+      if (i) edges.push([`${z}Y${i - 1}`, `${z}Y${i}`]);
+    }
+    const ids = Object.keys(RARE_SKILLS).filter((id) => RARE_SKILLS[id].outer === z);
+    ids.forEach((id, k) => {
+      const off = ids.length > 1 ? (k / (ids.length - 1) - 0.5) * 14 : 0;
+      nodes.push({ id: `r:${id}`, kind: 'rare', rare: id, outer: z, deg: DIR[z] + off, r: OUTER_RARE_R });
+      edges.push([`${z}X${OUTER_R.length - 1}`, `r:${id}`]);
+    });
+  }
   for (const br of BRIDGES) {
     const ids = Object.keys(RARE_SKILLS).filter((id) => RARE_SKILLS[id].bridge === br.id);
     ids.forEach((id, k) => {
@@ -68,11 +85,11 @@ export function layoutFor(seed = '') {
   const base = seed === HERO_LAYOUT_SEED ? HERO_BASE : BASE;
   const nodes = base.nodes.map((n, k) => {
     if (n.kind === 'center') return { ...n, x: 0, y: 0 };
-    const dd = (seeded(seed, `d${k}`) - 0.5) * (n.kind === 'minor' ? 16 : 10);
+    const dd = (seeded(seed, `d${k}`) - 0.5) * (n.kind === 'minor' || n.kind === 'outerMinor' ? 16 : n.kind === 'outer' ? 6 : 10);
     const dr = (seeded(seed, `r${k}`) - 0.5) * (n.kind === 'bridge' || n.kind === 'rare' ? 40 : 26);
     return { ...n, ...at(n.deg + rot + dd, n.r + dr) };
   });
-  const out = { nodes, edges: base.edges, byId: Object.fromEntries(nodes.map((n) => [n.id, n])), radius: base === HERO_BASE ? 510 : 410 };
+  const out = { nodes, edges: base.edges, byId: Object.fromEntries(nodes.map((n) => [n.id, n])), radius: base === HERO_BASE ? 770 : 410 };
   cache.set(seed, out);
   return out;
 }
@@ -81,7 +98,7 @@ export function layoutFor(seed = '') {
 export function iconKindOf(n, node) {
   if (node?.icon) return node.icon;   // ノードの中身で決めてある（プレイヤーのウェブなど）
   if (n.kind === 'center') return 'core';
-  if (n.kind === 'minor') return 'stat';
+  if (n.kind === 'minor' || n.kind === 'outerMinor') return 'stat';
   const eff = node?.effects ?? [];
   const sk = eff.find((e) => e.kind === 'skill');
   if (sk) return SKILL_DEFS[sk.id]?.ultimate ? 'ult' : 'skill';
@@ -108,11 +125,12 @@ export function webNodeInfo(view, id, seed = '') {
     out = { ...n, got: Boolean(br?.open), node: br?.node ?? null, color: '#ffd36b', head: `ブリッジ（${la} × ${lb}）` };
   } else {
     const b = view?.branches?.find((x) => x.id === n.zone);
-    const list = n.kind === 'major' ? b?.nodes : b?.minors;
+    const list = n.kind === 'major' ? b?.nodes : n.kind === 'outer' ? b?.outers : n.kind === 'outerMinor' ? b?.outerMinors : b?.minors;
     const item = list?.[n.i] ?? null;
     const zl = view?.zoneLabels?.[n.zone] ?? ZONES[n.zone].label;   // プレイヤーのウェブは、ゾーンの名前と色が違う
     const zoneName = b?.label ? `${zl}・${b.label}` : zl;
-    out = { ...n, got: Boolean(item?.got), node: item, color: view?.zoneColors?.[n.zone] ?? ZONES[n.zone].color, head: `${zoneName}${n.kind === 'major' ? ` ${n.i + 1}` : '（小）'}` };
+    const head = n.kind === 'major' ? ` ${n.i + 1}` : n.kind === 'outer' ? `・外周 ${n.i + 1}` : n.kind === 'outerMinor' ? '・外周（小）' : '（小）';
+    out = { ...n, got: Boolean(item?.got), node: item, color: view?.zoneColors?.[n.zone] ?? ZONES[n.zone].color, head: `${zoneName}${head}` };
   }
   out.icon = iconKindOf(n, out.node);
   return out;
@@ -161,7 +179,7 @@ export function drawIcon(g, kind, x, y, r, col) {
 
 /** ノードの大きさ（ウェブの座標） */
 export function nodeRadius(kind) {
-  return kind === 'center' ? 32 : kind === 'bridge' || kind === 'rare' ? 27 : kind === 'major' ? 23 : 14;
+  return kind === 'center' ? 32 : kind === 'bridge' || kind === 'rare' ? 27 : kind === 'major' || kind === 'outer' ? 23 : 14;
 }
 
 /**

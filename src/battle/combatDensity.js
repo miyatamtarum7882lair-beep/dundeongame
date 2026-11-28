@@ -7,6 +7,7 @@
 import { densityGainMul } from './heroBonus.js';
 import { tasteOf, tasteCfg, tasteExpMul } from '../data/expTaste.js';
 import { edgeLevelOf, edgeMasteryMul } from './edgeMastery.js';
+import { heroDensityMul } from './heroUps.js';
 
 // 最後のドレイン：溜めの台詞と、絞るときの言葉（部位ごと）
 const FINAL_LINES = {
@@ -88,6 +89,7 @@ export const densityMethods = {
   addDensity(gain, { full = false } = {}) {
     if (!(gain > 0)) return 0;
     gain *= densityGainMul(this.save, this.B);   // 技能「冷静な頭」
+    gain *= heroDensityMul(this.p, this.B);   // 勇者のウェブの外周「濃さの手綱」
     const D = this.B.expDensity;
     if (!full && this.hs.mp / Math.max(1, this.hs.maxMp) >= (D.highMpAt ?? 2)) gain *= D.highMpMul ?? 1;
     if (full || this.bound?.edge) gain *= this.weakEdgeMul?.() ?? 1;   // 永続デバフ「焦らしに弱い」：焦らしの間に濃くなる量   // MP が半分以上なら、ほとんど濃くならない（焦らしの技は別）

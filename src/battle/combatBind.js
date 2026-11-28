@@ -24,6 +24,7 @@ import { softCrit } from './softness.js';
 import { bindPatternFor } from '../data/bindPatterns.js';
 import { remember, escapeMulFor, startSurrenderFor } from './enemyMemory.js';
 import { bindTag, BOUND_TOUCH_LINES } from './combatShared.js';
+import { heroEscapeInvulnTurns } from './heroUps.js';
 
 import { expScale } from './damage.js';
 export const bindMethods = {
@@ -611,7 +612,7 @@ export const bindMethods = {
       }
     }
     for (const b of bound.binders) this.girlHook('bindEnd', b.unit, b, byClimax ? 'climax' : 'escape');   // 女の子ごとのしくみ
-    this.escapeInvulnTurns = 1;
+    this.escapeInvulnTurns = heroEscapeInvulnTurns(this.save, this.B);   // レアスキル「解き放ち」：3 ターン
     const aftermath = bound.sameAttr;
     if (aftermath?.attr === 'foot') this.lastFootTameLevel = aftermath.level;
     this.bound = null;

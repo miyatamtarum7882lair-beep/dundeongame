@@ -37,10 +37,21 @@ export const BASE_UPGRADES = {
         : `ダンジョンに入るときのレベル Lv${at(lv)} → Lv${at(lv + 1)}（最大まで上げると Lv${at(max)}）`;
     }
   },
-  maxMp: { name: '我慢の器', desc: '我慢の最大値 +50', max: 10, cost: (lv) => 20 + lv * 15 },
-  maxHp: { name: '体力の器', desc: '最大 HP +10（絶頂で倒れにくくなる）', max: 10, cost: (lv) => 20 + lv * 15 },
-  resistAll: { name: '心の鎧', desc: 'すべてのチャームポイントへの耐性 +3', max: 8, cost: (lv) => 25 + lv * 20 },
-  expBonus: { name: '経験の心得', desc: '敵を倒したときの経験値 +8%', max: 5, cost: (lv) => 30 + lv * 25 },
+  // 2026-11-29：勇者のウェブの外周で、上限を広げた（我慢・体力 10 → 20 段・心の鎧 8 → 14 段・経験 5 → 8 段）
+  maxMp: { name: '我慢の器', desc: '我慢の最大値 +50', max: 20, cost: (lv) => 20 + lv * 15 },
+  maxHp: { name: '体力の器', desc: '最大 HP +10（絶頂で倒れにくくなる）', max: 20, cost: (lv) => 20 + lv * 15 },
+  resistAll: { name: '心の鎧', desc: 'すべてのチャームポイントへの耐性 +3', max: 14, cost: (lv) => 25 + lv * 20 },
+  expBonus: { name: '経験の心得', desc: '敵を倒したときの経験値 +8%', max: 8, cost: (lv) => 30 + lv * 25 },
+  // ---- 勇者のウェブの外周（2026-11-29。data/heroWeb.js の outer。効き目は battle/heroUps.js） ----
+  attackUp: { name: '攻めの心得', desc: '攻撃のダメージ +6%', max: 6, cost: (lv) => 40 + lv * 30 },
+  bindGuard: { name: '拘束の耐え', desc: '拘束されているあいだに吸われる経験値 -5%（抜け出すのに要る回数は変えない）', max: 6, cost: (lv) => 45 + lv * 35 },
+  climaxGuard: { name: '果ての耐え', desc: '絶頂で失う HP -8%', max: 5, cost: (lv) => 50 + lv * 40 },
+  heartWard: { name: '弱さの壁', desc: '永続デバフ「◯◯に弱い」の溜まり方 -8%', max: 5, cost: (lv) => 50 + lv * 40 },
+  densityCool: { name: '濃さの手綱', desc: '経験値の濃くなり方 -6%', max: 5, cost: (lv) => 40 + lv * 35 },
+  spillGuard: { name: 'こぼれ止め', desc: 'まき散らされる経験値が、1 つぶんごとに 12% の確率でこぼれない', max: 4, cost: (lv) => 45 + lv * 40 },
+  reclaim: { name: '拾い戻しの手', desc: 'こぼれを拾い戻すとき、まわり 1 マスのこぼれも、まとめて拾い戻す', max: 1, cost: () => 160 },
+  goldSense: { name: '金運', desc: '拾うお金 +12%', max: 4, cost: (lv) => 35 + lv * 30 },
+  rpBonus: { name: '雪辱の心得', desc: '持ち帰ったお金・レリックから換わる雪辱ポイント +8%', max: 4, cost: (lv) => 60 + lv * 45 },
   startVial: { name: '小瓶の持ち込み', desc: '冒険を始めるとき、気付けの小瓶を 1 つ持っていく', max: 3, cost: (lv) => 30 + lv * 30 },
   startDrop: { name: '雫の持ち込み', desc: '冒険を始めるとき、浄めの雫を 1 つ持っていく', max: 2, cost: (lv) => 40 + lv * 40 },
   merchantDiscount: { name: '常連さん', desc: '行商ちゃんの値段 -5%', max: 6, cost: (lv) => 30 + lv * 25 },

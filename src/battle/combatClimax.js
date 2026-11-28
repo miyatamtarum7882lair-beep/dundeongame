@@ -18,6 +18,7 @@ import { corruptionState, fallLevelOf, raiseFall, CORRUPTION } from '../data/cor
 import { SO_CRIT, ENCORE_AFTER, ENCORE_INVITE, SHOW_OFF_LINES } from './combatShared.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 import { rareOn } from './rareSkill.js';
+import { heroBindDrainMul, heroClimaxHpMul } from './heroUps.js';
 
 /** 経験値ドレインが主体の技か（経験値を吸う割合が、MP を吸う割合より多い） */
 export function expFocusOf(nums) {
@@ -60,6 +61,7 @@ export const climaxMethods = {
     if (boost) { rate *= (climaxing ? boost.climaxMul : null) ?? boost.mul ?? 1; focus = true; }   // エスカレートは拍に。絶頂の吸い上げは、ゆるやかに
     rate *= this.conditions.mult('expTaken');   // 弱点看破などで、経験値が吸われやすくなる
     rate *= this.tuning().drainMul;              // 強さの設定：吸われる量
+    if (this.bound) rate *= heroBindDrainMul(this.p, B);   // 勇者のウェブの外周「拘束の耐え」：拘束中に吸われる経験値
     // 経験値の濃さは、絶頂のときだけ。絶頂の間は、絶頂した瞬間の倍率（溜め）で吸われ、吸われるたびに濃さを使う
     if (climaxing) {
       rate *= this.climaxPool?.mul ?? this.densityExpMul();
@@ -176,6 +178,7 @@ export const climaxMethods = {
     let n = Math.round(hs.maxHp * (B.fall.climaxHp?.[L] ?? B.climax.startHpLossRate));
     if (hasBlessing(this.p, 'meltSkin')) n = Math.round(n * B.fall.meltHpMul);   // とろけ肌
     n = Math.round(n * relicEff(this.save).climaxHpMul);   // 呪い「甘い足枷」
+    n = Math.round(n * heroClimaxHpMul(this.p, B));   // 勇者のウェブの外周「果ての耐え」
     return Math.max(0, Math.min(Math.max(1, n), hs.hp));   // 少なくとも 1 は減る（HP 1 のまま残らない）
   },
 
@@ -299,6 +302,20 @@ export const climaxMethods = {
       this.girlEach('climaxStart');   // 女の子ごとのしくみ（負けの証 など。battle/girls/stage3/）
     }
     if (name === 'climaxEnd') {
+      // レアスキル「二度目の目覚め」：1 回の冒険で 1 度だけ、果て終わったとき HP と我慢がすべて戻る（倒れたときは効かない）
+      if (!this.defeated && rareOn(this.save, 'rareSecond') && !this.save.currentRun.rareSecondUsed) {
+        this.save.currentRun.rareSecondUsed = true;
+        this.later(0.4, () => {
+          if (this.defeated) return;
+          this.hs.hp = this.hs.maxHp;
+          this.hs.mp = this.hs.maxMp;
+          const hb = this.body(this.exp.hero);
+          this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 140, color: '#7ff0ff', width: 8, alpha: 0.95, life: 1.0 });
+          this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 90, text: '◆ 二度目の目覚め……HP・我慢がすべて戻った', color: '#7ff0ff', size: 22, life: 2.0 });
+          this.emit('se', { id: 'buffGain', gain: 1 });
+        });
+      }
+      this.save.currentRun.spillPrime = null;   // まき散らしの印は、果て終わると消える
       this.aphroClear?.();   // 媚薬が抜ける（ウィッチサキュバス）
       this.flushClimaxHold();   // 弾けずに終わったときも、取っておいた表示は出す
       this.save.currentRun.afterglowTurns = payload.afterglowTurns ?? 0;

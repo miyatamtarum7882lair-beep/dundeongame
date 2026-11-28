@@ -239,7 +239,10 @@ export const STAGE2_GIRL_CFG = {
     //   2026-11-28：1 つぶん（unitRate）を split 粒に分けて、広く（spread）まき散らす（総量は同じ）。
     //     同じマスに落ちた粒は、ひとつにまとまって大きくなる（小→中→大。mergeChance：もうある雫のマスへ落ちる確率）
     //   by（2026-11-28）：あしうら小悪魔のほかに、まき散らさせる子（脚・お尻で押しつぶす子）。技 → [何つぶん, 確率, 言葉]。最後の拍で
-    spill: { unitRate: 0.005, spread: [2, 6], split: 4, mergeChance: 0.35, maxOnMap: 40, lifeTurns: 30, gapSec: 0.32,
+    spill: { unitRate: 0.005, spread: [2, 6], spreadMore: 3, split: 4, mergeChance: 0.25, maxOnMap: 90,
+      // 2026-11-29：まき散らしの技を受けて climaxPrimeTurns ターンのうちに果てると、絶頂のドレインのたびに climaxSpill.n つぶん（chance・能力は pieceChance）
+      //   倒れたら、まわり range マスの子が、床の雫を回収していく（tickSec ごとに perTick 粒。ゴクッは gulpEvery 粒に 1 回）
+      climaxPrimeTurns: 8, climaxSpill: { n: 1, chance: 0.85, pieceChance: 0.05 }, harvest: { range: 12, tickSec: 0.18, perTick: 2, gulpEvery: 3 }, lifeTurns: 30, gapSec: 0.32,
       by: {
         tbSqueeze: [1, 0.6, 'むちももに搾られて、経験値が飛び散った'], tbSig: [2, 1, 'むちもものおひざで、経験値がまき散らされた'],
         sisterKneel: [1, 0.6, '踏みしだかれて、経験値が飛び散った'], sisterJudge: [2, 1, '踏みしめの審判で、経験値がまき散らされた'],
@@ -251,7 +254,7 @@ export const STAGE2_GIRL_CFG = {
       perHit: { soleTap: 1, soleTickle: 1, soleNyukko: 1, soleUltMassage: 3, soleUltCenter: 2 }, chance: { soleTap: 0.35, soleTickle: 0.6 },
       course: [2, 3, 4], looseBonus: [80], leakyAt: [50, 80],
       //   web：スキルかノード（主人公のスキルウェブ）も、ひとつこぼれる確率・その階で perFloor まで。skillShare：両方あるとき、スキルになる割合
-      web: { course: 1, ult: 0.5, nyukko: 0.15, perFloor: 1, skillShare: 0.5 },
+      web: { course: 1, ult: 0.5, nyukko: 0.15, perFloor: 1, skillShare: 0.5, rareShare: 0.2 },   // rareShare：開いたレアスキルがあれば、こぼれるもののうち、この割合でレアスキル（2026-11-29）
       //   pick：拾ったときに進むウェブの点（selfMul：あしうら小悪魔・thiefMul：シーフ系統が拾うと、この倍）
       //   2026-11-23：拾った子のウェブの進みを、かなり大きく（経験値 0.3 → 1.5、スキル・ノード 3 → 12）
       pick: { points: { charm: 1.5, cruel: 1.5, tease: 1.5 }, webPoints: { charm: 12, cruel: 12, tease: 12 }, selfMul: 1.5, thiefMul: 1.5 },

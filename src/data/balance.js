@@ -1400,7 +1400,9 @@ export const B = deepFreeze(withStage1Rework({
   // ユニーク（docs/girls/unique.md）：ほかの子より少し出にくい（spawnMul）。HP・吸う量 ×1.3。倒すと雪辱ポイント +rp。中央が開いたときの系統への伝わり ×spreadMul
   unique: { spawnMul: 0.7, hpMul: 1.3, drainMul: 1.3, rp: 30, spreadMul: 2 },
   //   2026-11-24：金の宝箱（各ステージの中ほどの階に 1 つ・ほかの階に goldChance）から。offer 個から選ぶ。rpOnReturn：拠点に戻ったときのポイント。guideChest：導きの星の宝箱 +
-  rareSkills: { cost: 500, bladeMul: 1.4, reasonMul: 0.85, sealMul: 0.5, vowRpMul: 1.5, goldChance: 0.08, offer: 2, rpOnReturn: 60, guideChest: 0.2 },
+  // 2026-11-29：外周のレアスキル（firstMul 先手の極意・breakTurns 解き放ち（抜け出したあと捕まらないターン）・comboMul 組み破り・spillMul こぼれぬ器・goldMul 黄金の夢）
+  rareSkills: { cost: 500, bladeMul: 1.4, reasonMul: 0.85, sealMul: 0.5, vowRpMul: 1.5, goldChance: 0.08, offer: 2, rpOnReturn: 60, guideChest: 0.2,
+    firstMul: 1.8, breakTurns: 3, comboMul: 0.6, spillMul: 0.5, goldMul: 2 },
   // 連携（battle/combatLink.js）：主人公のまわり 8 マスの同じ系統の子。ウェブで開いたノードが openNeed 以上の子だけ加われる
   //   perMember：2 人目から 1 人ごとに吸う量 +・formMul：系統の人数がそろった陣形（三角・菱形・環）の吸う量
   //   pincerMul・pincerBindMul：前後挟み撃ち（シーフちゃん × キス小悪魔）の吸う量と、拘束の選びやすさ
@@ -1504,7 +1506,9 @@ export const B = deepFreeze(withStage1Rework({
     merchantLuck: 0.1,     // 行商ちゃんとの縁：行商ちゃんがいる確率 +10%/段
     pickupLuck: 0.12,      // 落とし物の勘：装備が落ちている確率 +12%/段
     restoreUp: 0.1,        // 呼び戻しの心得：「力を呼び戻す」で戻るレベルの割合 +10%/段
-    detourPlus: 1          // 道しるべ：寄り道の選択肢 +1/段
+    detourPlus: 1,         // 道しるべ：寄り道の選択肢 +1/段
+    // 勇者のウェブの外周（2026-11-29。battle/heroUps.js）：1 段ごと
+    attackUp: 0.06, bindGuard: 0.05, climaxGuard: 0.08, heartWard: 0.08, densityCool: 0.06, spillGuard: 0.12, goldSense: 0.12, rpBonus: 0.08
   },
   // その冒険だけの技能（data/runSkills.js）。敵を everyKills 体倒すごとに、offer 個から 1 つ選べる
   runSkills: {

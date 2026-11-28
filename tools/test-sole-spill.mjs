@@ -272,4 +272,83 @@ for (const id of ['spillDrop', 'spillSkill', 'spillNode', 'spillPick', 'spillReg
   t.c.bound = null;
 }
 
+// ---- 2026-11-28：大量にまき散らしても、もう落ちている雫ばかりに落ちない（空いた床が先。近くが埋まれば外側へ） ----
+{
+  const t = setup();
+  const e = put(t, 'soleImp', 1);
+  t.c.hs.level = 3000;
+  t.save.currentRun.hero.exp = 1e12;
+  const tiles = new Set();
+  for (let k = 0; k < 6; k++) {
+    t.c.spillFrom(e, 4);
+    for (const s of t.c.spills()) tiles.add(`${s.x},${s.y}`);
+  }
+  const drops = t.c.spills().reduce((n, s) => n + (s.count ?? 1), 0);
+  assert.ok(tiles.size >= Math.min(drops * 0.6, 40), `いろいろなマスに落ちる（${tiles.size} マス / ${drops} 粒）`);
+  assert.ok(t.c.spills().length <= SP.maxOnMap, '床の上限は守る');
+  // 床の上限に届いても、空いた床があれば、そちらへ（いちばん古い小さな雫が消える）
+  const list = t.c.spills();
+  list.length = 0;   // 近くの床は空けておく（床の上限だけを、遠くの雫で埋める）
+  while (list.length < SP.maxOnMap) list.push({ x: -100 - list.length, y: -100, kind: 'exp', exp: 1, units: 0, count: 1, size: 1, born: -1 });
+  const before = new Set(list.map((s) => `${s.x},${s.y}`));
+  const tile = withRandom(0.99, () => t.c.spillDropTile());   // 重ねるくじは外れ
+  assert.ok(tile && !before.has(`${tile.x},${tile.y}`), `上限でも、空いた床に落ちる（${JSON.stringify(tile)}・${t.c.spills().filter((s) => s.x >= 0).length}）`);
+  assert.equal(list.length, SP.maxOnMap - 1, 'いちばん古い雫が消えた');
+}
+
+// ---- 2026-11-28：女の子が拾うと、ゴクッ（大きいほど大きく。主人公に聞かせる） ----
+{
+  const t = setup();
+  const e = put(t, 'soleImp', 1);
+  const got = [];
+  t.c.on('se', (x) => { if (x.id === 'spillGulp') got.push(x); });
+  const s1 = { x: e.tx, y: e.ty, kind: 'exp', exp: 10, units: 1, count: 1, size: 1 };
+  const s3 = { x: e.tx, y: e.ty, kind: 'exp', exp: 30, units: 3, count: 3, size: 3 };
+  t.c.spills().push(s1, s3);
+  t.c.spillPick(e, s1);
+  t.c.spillPick(e, s3);
+  assert.equal(got.length, 2, 'ゴクッ');
+  assert.ok(got[1].gain > got[0].gain, '大きい雫ほど、大きな音');
+  assert.equal(SE_TABLE.spillGulp.spatial, false, '場所で小さくしない（主人公に聞かせる）');
+  assert.ok(ENEMY_SYNTH.spillGulp, '音がある');
+}
+
+// ---- 2026-11-29：まき散らしの技を受けたあと、果てると、絶頂のドレインのたびにまき散らす ----
+{
+  const t = setup();
+  const e = put(t, 'soleImp', 1);
+  t.save.currentRun.hero.exp = 1e12;
+  assert.equal(t.c.spillPrimed(), false, 'まだ受けていない');
+  assert.equal(withRandom(0, () => t.c.spillClimaxPulse(e)), 0, '受けていなければ、まき散らさない');
+  t.c.spillFrom(e, 1);
+  assert.ok(t.c.spillPrimed(), 'まき散らしの技を受けた印');
+  const n0 = t.c.spills().reduce((n, s) => n + (s.count ?? 1), 0);
+  assert.ok(withRandom(0, () => t.c.spillClimaxPulse(e)) > 0, '絶頂のドレインに合わせて、まき散らした');
+  assert.ok(t.c.spills().reduce((n, s) => n + (s.count ?? 1), 0) > n0);
+  assert.ok(t.c.spillPrimed(), '絶頂のまき散らしでは、印は延びない（けれど消えない）');
+  t.c.onClimaxEvent('climaxEnd', { afterglowTurns: 0 });
+  assert.equal(t.c.spillPrimed(), false, '果て終わると、印は消える');
+  // 時間がたつと消える
+  t.c.spillFrom(e, 1);
+  t.exp.turnCount += SP.climaxPrimeTurns + 1;
+  assert.equal(t.c.spillPrimed(), false, `${SP.climaxPrimeTurns} ターンで消える`);
+}
+
+// ---- 2026-11-29：倒れたら、まわりの子が床の雫を回収していく ----
+{
+  const t = setup();
+  const e = put(t, 'soleImp', 1);
+  const f = put(t, 'hipThief', -2);
+  t.save.currentRun.hero.exp = 1e12;
+  for (let k = 0; k < 4; k++) t.c.spillFrom(e, 4);
+  const n = t.c.spills().length;
+  assert.ok(n > 4, `床に雫（${n}）`);
+  const gulps = [];
+  t.c.on('se', (x) => { if (x.id === 'spillGulp') gulps.push(x); });
+  const sec = t.c.spillHarvest([e, f]);
+  assert.ok(sec > 0, '回収の時間');
+  assert.equal(t.c.spills().filter((s) => Math.min(...[e, f].map((u) => Math.max(Math.abs(u.tx - s.x), Math.abs(u.ty - s.y)))) <= SP.harvest.range).length, 0, 'まわりの雫は、ぜんぶ回収された');
+  assert.ok(gulps.length >= 1 && gulps.length < n, `ゴクッは、何粒かに 1 回（${gulps.length} / ${n}）`);
+}
+
 console.log('sole spill: ok');

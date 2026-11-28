@@ -19,6 +19,10 @@ import { expNeeded } from './damage.js';
 import { treeFlag, webCfg } from './skillTree.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { weakPct } from './weakness.js';
+import { RARE_SKILLS } from '../data/rareSkills.js';
+import { rareOwned } from './rareSkill.js';
+import { treeLap, lapsDone } from './skillTree.js';
+import { heroSpillLocked, heroSpillSkipChance, heroReclaimRange } from './heroUps.js';
 
 const ID = 'soleImp';
 const S = (c) => c.B.girls.soleImp.spill;
@@ -26,15 +30,16 @@ const flag = (c, id) => treeFlag(c.p, ID, `sole.${id}`, c.B);
 export const SPILL_LOOK = {
   exp: { color: '#ff7ab8', rgb: '255,122,184', label: 'こぼれ経験値' },
   skill: { color: '#ffd36b', rgb: '255,211,107', label: 'こぼれたスキル' },
-  node: { color: '#7fd8ff', rgb: '127,216,255', label: 'こぼれたノード' }
+  node: { color: '#7fd8ff', rgb: '127,216,255', label: 'こぼれたノード' },
+  rare: { color: '#7ff0ff', rgb: '127,240,255', label: 'こぼれたレアスキル' }   // 2026-11-29：勇者のウェブのレアスキル（虹色に光る）
 };
 export const isThief = (u) => lineageOf(u?.speciesId) === 'thief';
 
 /** 主人公のスキルウェブの、持っているノード（中央・まれなスキルは除く） */
 export function ownedHeroNodes(p) {
   const out = [];
-  for (const zone of ['charm', 'cruel', 'tease']) for (const kind of ['M', 'm']) {
-    const list = HERO_WEB[zone]?.[kind === 'M' ? 'major' : 'minor'] ?? [];
+  for (const zone of ['charm', 'cruel', 'tease']) for (const kind of ['M', 'm', 'X', 'Y']) {
+    const list = kind === 'X' || kind === 'Y' ? HERO_WEB.outer?.[zone]?.[kind === 'X' ? 'major' : 'minor'] ?? [] : HERO_WEB[zone]?.[kind === 'M' ? 'major' : 'minor'] ?? [];
     for (let i = 0; i < list.length; i++) {
       const id = `${zone}${kind}${i}`;
       if (heroNodeOwned(p, id) && heroNodeDef(id)?.ups) out.push(id);
@@ -82,10 +87,19 @@ export const spillMethods = {
    */
   //   seq：[何つ目, 全部で]（拍ごとに 1 つずつこぼすとき。知らせは 1 つ目、ログは最後に）
   //   label・log：あしうら小悪魔以外の子がこぼさせたときの言葉（ウィッチサキュバス）。near：すぐ隣のマスだけ
-  spillFrom(e, n, { piece = false, web = false, seq = null, label = null, log = null, near = false } = {}) {
+  spillFrom(e, n, { piece = false, web = false, seq = null, label = null, log = null, near = false, quiet = false } = {}) {
     const C = S(this);
     piece ||= web;
-    if (n <= 0 || this.defeated) return 0;   // 回想・模擬戦でも、こぼれる（終わると保存データごと元に戻るので、結果は残らない）
+    if (n <= 0 || this.defeated) return 0;
+    // まき散らしの技を受けた（2026-11-29）：このあと果てると、絶頂のドレインのたびに、まき散らす（quiet＝絶頂のドレインのまき散らし自身は数えない）
+    if (!quiet && e?.kind === 'enemy') this.save.currentRun.spillPrime = { turn: this.exp.turnCount ?? 0, by: e.id };   // 回想・模擬戦でも、こぼれる（終わると保存データごと元に戻るので、結果は残らない）
+    // 勇者のウェブの外周（2026-11-29）：こぼれぬ器（量が半分・能力はこぼれない）・こぼれ止め（1 つぶんごとに、こぼれない確率）
+    {
+      if (heroSpillLocked(this.save)) { n = Math.max(0, Math.round(n * (this.B.rareSkills.spillMul ?? 0.5))); piece = false; web = false; }
+      const skip = heroSpillSkipChance(this.p, this.B);
+      if (skip > 0) { let k = 0; for (let i = 0; i < n; i++) if (Math.random() >= skip) k += 1; n = k; }
+      if (n <= 0 && !piece) return 0;
+    }
     // 小さくされているあいだ（2026-11-28）：たくさんこぼれる（×shrinkSpillMul）。能力もこぼれやすい
     if (this.shrunk?.()) {
       n = Math.round(n * (this.B.girlCombo?.shrinkSpillMul ?? 1));
@@ -118,6 +132,13 @@ export const spillMethods = {
     }
     if (piece) { const t = this.spillTiles(1, near)[0]; if (t) this.spillPiece(e, t); }
     if (!made) return 0;
+    if (quiet) {
+      // 絶頂のドレインに合わせて：大きな知らせとログは出さない（音と、小さなポップアップだけ）
+      this.fx({ type: 'damage', delay: 0.15, x: hb.x + (Math.random() - 0.5) * 80, y: this.head(hero).y - 10 - Math.random() * 30, text: `こぼれ EXP -${lost}`, style: 'exp' });
+      this.emit('se', { id: 'spillDrop', gain: 0.7, params: { n: drops } });
+      this.exp.refresh?.();
+      return made;
+    }
     this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: this.head(hero).y - 26, text: `EXP -${lost}`, style: 'exp', big: made >= 3, drain: e?.id });
     const [k, total] = seq ?? [made, made];
     // まき散らした：ドレインパルスと同じく、その子のチャームポイントの絵が出ていれば、絵の上にも（drain・hold）
@@ -134,28 +155,43 @@ export const spillMethods = {
    * 粒の落ちる先（2026-11-28）：spread マスの床。mergeChance で、もうある経験値の雫のマス（同じマスに重なって大きくなる）。
    *   床の雫が maxOnMap に達したら、もうある雫へ。near：すぐ隣のマスだけ
    */
+  //   2026-11-28 直し：大量にまき散らすと、床の上限（maxOnMap）にすぐ届いて、もう落ちている雫にしか落ちなかった。
+  //     まず空いた床へ（近くに無ければ、外側へ広げて探す）。重ねる（小→中→大）のは mergeChance のときと、空いた床が無いときだけ。
+  //     上限に届いたら、いちばん古い小さな雫を消して、空いた床に落とす（床が雫で埋まって見えないように）
   spillDropTile(near = false) {
     const C = S(this);
     const hero = this.exp.hero;
     const [r0, r1] = near ? [1, 1] : C.spread;
     const st = this.exp.map.stairs;
     const list = this.spills();
-    const inRing = (x, y) => { const d = Math.max(Math.abs(x - hero.tx), Math.abs(y - hero.ty)); return d >= r0 && d <= r1; };
+    const inRing = (x, y, a = r0, b = r1) => { const d = Math.max(Math.abs(x - hero.tx), Math.abs(y - hero.ty)); return d >= a && d <= b; };
     const drops = list.filter((s) => s.kind === 'exp' && (s.size ?? 1) < 3 && inRing(s.x, s.y) && !this.exp.unitAt(s.x, s.y));
-    const full = list.length >= C.maxOnMap;
-    if (drops.length && (full || Math.random() < (C.mergeChance ?? 0))) return drops[Math.floor(Math.random() * drops.length)];
-    if (!full) {
-      const taken = new Set(list.map((s) => `${s.x},${s.y}`));
+    if (drops.length && Math.random() < (C.mergeChance ?? 0)) return drops[Math.floor(Math.random() * drops.length)];
+    const taken = new Set(list.map((s) => `${s.x},${s.y}`));
+    const freeIn = (a, b) => {
       const free = [];
-      for (let dy = -r1; dy <= r1; dy++) for (let dx = -r1; dx <= r1; dx++) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) < r0) continue;
+      for (let dy = -b; dy <= b; dy++) for (let dx = -b; dx <= b; dx++) {
+        const d = Math.max(Math.abs(dx), Math.abs(dy));
+        if (d < a || d > b) continue;
         const x = hero.tx + dx;
         const y = hero.ty + dy;
         if (!this.exp.walk(x, y) || this.exp.unitAt(x, y) || taken.has(`${x},${y}`) || (st && st.x === x && st.y === y)) continue;
         free.push({ x, y });
       }
-      if (free.length) return free[Math.floor(Math.random() * free.length)];
+      return free;
+    };
+    let free = freeIn(r0, r1);
+    if (!free.length && !near) free = freeIn(r1 + 1, r1 + (C.spreadMore ?? 3));   // 近くが雫でいっぱい：外側へ
+    if (free.length) {
+      if (list.length >= C.maxOnMap) {
+        // 床の上限：いちばん古い、小さな経験値の雫を消す（その分の経験値は、床に吸われて消える）
+        const old = list.filter((s) => s.kind === 'exp' && (s.size ?? 1) <= 1).sort((p, q) => (p.born ?? 0) - (q.born ?? 0))[0];
+        if (old) list.splice(list.indexOf(old), 1);
+        else return drops.length ? drops[Math.floor(Math.random() * drops.length)] : null;
+      }
+      return free[Math.floor(Math.random() * free.length)];
     }
+    if (drops.length) return drops[Math.floor(Math.random() * drops.length)];
     const any = list.filter((s) => s.kind === 'exp' && inRing(s.x, s.y));
     return any.length ? any[Math.floor(Math.random() * any.length)] : null;
   },
@@ -178,6 +214,63 @@ export const spillMethods = {
     return s;
   },
 
+  /** まき散らしの技を受けたあとか（climaxPrimeTurns ターンのあいだ。果て終わると消える） */
+  spillPrimed() {
+    const pr = this.save.currentRun.spillPrime;
+    return Boolean(pr && (this.exp?.turnCount ?? 0) - pr.turn <= (S(this).climaxPrimeTurns ?? 8));
+  },
+
+  /**
+   * 絶頂のドレインのたびに（2026-11-29。combatBindPulse.climaxPulses・combatSolo.soloClimaxSecond）：
+   *   まき散らしの技を受けたあとなら、吸われるのに合わせて、経験値が climaxSpill.n つぶんまき散らされる（chance の確率で）
+   */
+  spillClimaxPulse(u) {
+    const C = S(this).climaxSpill;
+    if (!C || !this.spillPrimed() || this.defeated || !u) return 0;
+    if (Math.random() >= (C.chance ?? 1)) return 0;
+    const piece = Math.random() < (C.pieceChance ?? 0);
+    return this.spillFrom(u, C.n ?? 1, { quiet: true, piece });
+  },
+
+  /**
+   * 倒れた（2026-11-29。combatDefeat.defeatHarvest から）：床にまき散らした経験値を、まわりの子が回収していく。
+   *   近い子から、いちばん近い雫へ。tickSec ごとに perTick 粒。ゴクッの音は gulpEvery 粒に 1 回（うるさくならないように）
+   * @returns {number} 回収にかかる秒数
+   */
+  spillHarvest(units) {
+    const H = S(this).harvest ?? { range: 12, tickSec: 0.18, perTick: 2, gulpEvery: 3 };
+    const girls = (units ?? []).filter((u) => u && u.kind === 'enemy' && u.hp > 0 && this.exp.units.includes(u));
+    const pool = this.spills().filter((s) => girls.some((u) => Math.max(Math.abs(u.tx - s.x), Math.abs(u.ty - s.y)) <= H.range));
+    if (!girls.length || !pool.length) return 0;
+    const ticks = Math.ceil(pool.length / H.perTick);
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(hero).y - 160, text: `まき散らした経験値を、${girls.length} 人が回収していく……`, color: '#ff7ab8', size: 22, life: 2.4, wobble: 0.05 });
+    this.emit('log', 'girlNote', { text: `倒れたまわりで、まき散らした経験値（${pool.length} つ）を、${girls.map((u) => u.name).join('・')}が回収していく……` });
+    let k = 0;
+    for (let t = 0; t < ticks; t++) {
+      this.later(0.6 + t * H.tickSec, () => {
+        for (let j = 0; j < H.perTick; j++) {
+          const list = this.spills();
+          const live = girls.filter((u) => this.exp.units.includes(u));
+          if (!list.length || !live.length) return;
+          // いちばん近い子と雫の組
+          let best = null;
+          for (const s of list) for (const u of live) {
+            const d = Math.max(Math.abs(u.tx - s.x), Math.abs(u.ty - s.y));
+            if (d <= H.range && (!best || d < best.d)) best = { s, u, d };
+          }
+          if (!best) return;
+          k += 1;
+          this.spillGulpQuiet = k % (H.gulpEvery ?? 3) !== 1;   // ゴクッは、何粒かに 1 回
+          this.spillPick(best.u, best.s);
+          this.spillGulpQuiet = false;
+        }
+      });
+    }
+    return 0.6 + ticks * H.tickSec;
+  },
+
   /** ほかの子の技で、まき散らす（balance の girls.soleImp.spill.by。拘束のあいだは無し）。こぼれ癖があると、必ず・1 つ多く */
   spillByStrike(e, skillId) {
     const row = S(this).by?.[skillId];
@@ -197,9 +290,12 @@ export const spillMethods = {
     const to = { x: t.x * T + T / 2, y: t.y * T + T / 2 };
     const big = kind !== 'exp';
     const n = big ? 16 : 3 + 2 * size;
+    // 2026-11-28：どこに落ちたか分かるように。主人公から落ちる先へ細い線（すぐ消える）→ 弧を描いて飛ぶ → 落ちたマスが光って残る
+    this.fx({ type: 'telegraph', delay, from: { x: from.x, y: from.y - 20 }, to, color: L.color, width: big ? 6 : 3, alpha: 0.55, life: 0.55 });
     this.fx({ type: 'flow', delay, from: { x: from.x, y: from.y - 20 }, to, shapes: ['dot', 'dot', 'heart'], colors: [L.color, '#ffffff'], count: n, size: [4, big ? 13 : 7 + size], life: 0.5, arc: 80, glow: true });
     this.fx({ type: 'burst', delay: delay + 0.5, x: to.x, y: to.y + 6, shapes: ['dot'], colors: [L.color, '#ffffff'], count: n, speed: [30, 90], size: [3, 7], life: 0.55, gravity: 160 });
     this.fx({ type: 'ring', delay: delay + 0.5, x: to.x, y: to.y + 10, r: big ? 34 : 12 + 7 * size, squash: 0.45, color: L.color, width: size >= 2 ? 4 : 3, alpha: 0.85, life: 0.45 });
+    this.fx({ type: 'tileMark', delay: delay + 0.45, x: to.x, y: to.y + 4, size: T * (big ? 1 : 0.6 + 0.15 * size), color: L.color, alpha: 0.9, life: 1.6 });
   },
 
   /**
@@ -214,9 +310,11 @@ export const spillMethods = {
     if (run.spillWebFloor.n >= C.perFloor + (flag(this, 'blessing') ? 1 : 0)) return null;
     const skills = Object.entries(run.runSkills ?? {}).filter(([id, lv]) => lv > (RUN_SKILLS_BY_ID[id]?.weapon ? 1 : 0)).map(([id]) => id).filter((id) => RUN_SKILLS_BY_ID[id]?.active);   // レリックの技能はこぼれない   // 武器技は Lv1 より下がらない
     const nodes = ownedHeroNodes(this.p);
+    const rares = Object.keys(RARE_SKILLS).filter((id) => rareOwned(this.p, id));   // 2026-11-29：開いたレアスキルも、まれにこぼれる
     const pickSkill = skills.length && (!nodes.length || Math.random() < C.skillShare);
     let s = null;
-    if (pickSkill) s = this.spillSkill(skills[Math.floor(Math.random() * skills.length)], t);
+    if (rares.length && Math.random() < (C.rareShare ?? 0)) s = this.spillRare(rares[Math.floor(Math.random() * rares.length)], t);
+    else if (pickSkill) s = this.spillSkill(skills[Math.floor(Math.random() * skills.length)], t);
     else if (nodes.length) s = this.spillNode(nodes[Math.floor(Math.random() * nodes.length)], t);
     if (!s) return null;
     run.spillWebFloor.n += 1;
@@ -269,6 +367,66 @@ export const spillMethods = {
     return s;
   },
 
+  /**
+   * レアスキルがこぼれる（2026-11-29）：勇者のウェブのレアスキルが閉じて、床に落ちる。
+   *   踏めば拾い戻せる。女の子に拾われると、もう戻らない（ウェブで開き直す）。その子のスキルウェブが 1 周分進む。拾われなければ、階を移ると戻る
+   */
+  spillRare(id, t) {
+    const p = this.p;
+    const def = RARE_SKILLS[id];
+    const wasEquipped = p.rareEquip === id;
+    p.rareSkills[id] = false;
+    if (wasEquipped) p.rareEquip = null;
+    const s = { x: t.x, y: t.y, kind: 'rare', id, name: def.name, equipped: wasEquipped, born: this.exp.turnCount, seed: Math.random() * 10 };
+    this.spills().push(s);
+    (p.spillRarePending ??= []).push({ id, equipped: wasEquipped });
+    this.spillRareFx(t, def.name);
+    this.emit('log', 'girlNote', { text: `レアスキル「${def.name}」がこぼれた！（踏めば拾い戻せる。女の子に拾われると、もう戻らない。拾った子のスキルウェブが 1 周分進む。拾われなければ、階を移ると戻る）` });
+    return s;
+  },
+
+  /** レアスキルがこぼれた：虹色の光の柱・画面のふち・大きな文字・重い鈴 */
+  spillRareFx(t, name) {
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const T = this.B.tile.size;
+    const to = { x: t.x * T + T / 2, y: t.y * T + T / 2 };
+    const RAINBOW = ['#7ff0ff', '#ffd36b', '#ff8fe0', '#b8a8ff', '#9fffb8'];
+    this.fx({ type: 'wash', delay: 0.2, color: '#7ff0ff', alpha: 0.35, mode: 'full', life: 1.6, inSec: 0.05 });
+    this.fx({ type: 'flash', delay: 0.2, color: '#ffffff', alpha: 0.4, life: 0.3 });
+    this.fx({ type: 'beam', delay: 0.3, from: { x: hb.x, y: hb.y - 30 }, to, color: '#7ff0ff', width: 18, life: 0.9 });
+    for (let k = 0; k < 3; k++) this.fx({ type: 'ring', delay: 0.6 + k * 0.18, x: to.x, y: to.y + 6, r: 50 + k * 30, squash: 0.45, color: RAINBOW[k], width: 6, alpha: 0.95, life: 0.8 });
+    this.fx({ type: 'burst', delay: 0.6, x: to.x, y: to.y - 10, shapes: ['star', 'heart', 'dot'], colors: RAINBOW, count: 46, speed: [80, 300], size: [4, 11], life: 1.3, gravity: -40, glow: true });
+    this.fx({ type: 'tileMark', delay: 0.6, x: to.x, y: to.y + 4, size: T * 1.4, color: '#7ff0ff', alpha: 1, life: 3.5 });
+    this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(hero).y - 170, text: `◆ レアスキル「${name}」がこぼれた！ ◆`, color: '#7ff0ff', size: 32, wobble: 0.12, life: 3.0 });
+    this.fx({ type: 'callout', delay: 1.1, x: hb.x, y: this.head(hero).y - 132, text: '女の子に拾われたら、もう戻らない……', color: '#ffd6ec', size: 18, life: 2.6 });
+    this.fx({ type: 'shake', delay: 0.4, power: 1.6 });
+    this.emit('se', { id: 'spillNode', delay: 0.3, gain: 1.3 });
+    this.emit('se', { id: 'ultimateCharge', delay: 0.5, gain: 0.8 });
+  },
+
+  /** レアスキルを女の子に拾われた：その子のスキルウェブが 1 周分進む（3 つのゾーンすべてに、いまの周 1 周分の点） */
+  spillRareTaken(u, s) {
+    const B = this.B;
+    const lap = treeLap(this.p, u.speciesId, B);
+    const total = B.skillTree.stageNeed.reduce((a, b) => a + b, 0) * (B.skillTree.laps?.needMul?.[lap - 1] ?? 1);
+    this.treeGain(u, { charm: total, cruel: total, tease: total }, u);
+    const to = this.body(u);
+    const th = this.theme(u);
+    const RAINBOW = ['#7ff0ff', '#ffd36b', '#ff8fe0', '#b8a8ff', '#9fffb8'];
+    this.fx({ type: 'wash', color: th.main, alpha: 0.4, mode: 'full', life: 1.8, inSec: 0.1 });
+    this.fx({ type: 'beam', from: { x: to.x, y: to.y + 20 }, to: { x: to.x, y: to.y - 260 }, color: '#ffd36b', width: 26, life: 1.4 });
+    for (let k = 0; k < 4; k++) this.fx({ type: 'ring', delay: k * 0.15, x: to.x, y: to.y - 20, r: 60 + k * 40, color: RAINBOW[k], width: 7, alpha: 0.95, life: 0.9 });
+    this.fx({ type: 'burst', x: to.x, y: this.head(u).y, shapes: ['star', 'heart'], colors: RAINBOW, count: 50, speed: [100, 320], size: [5, 12], life: 1.4, gravity: -60, glow: true });
+    this.fx({ type: 'callout', delay: 0.2, x: to.x, y: this.head(u).y - 70, text: `レアスキル「${s.name}」を、飲み込まれた……`, color: '#7ff0ff', size: 26, life: 2.8, wobble: 0.1 });
+    const done = lapsDone(this.p, u.speciesId, B);
+    this.fx({ type: 'callout', delay: 0.9, x: to.x, y: this.head(u).y - 38, text: `${u.name}のスキルウェブが、1 周分進んだ（${done} 周 回り終えた）`, color: '#ffd36b', size: 20, life: 2.8 });
+    this.fx({ type: 'shake', power: 1.4 });
+    this.emit('se', { id: 'ultimateBoom', gain: 0.9 });
+    this.speak(u, 'これ、すっごく大事なものだったんでしょ？ ……もう、わたしのだよ♡');
+    this.emit('log', 'girlNote', { text: `${u.name}が、こぼれたレアスキル「${s.name}」を拾った（もう戻らない。ウェブで開き直す）。${u.name}のスキルウェブが 1 周分進んだ` });
+  },
+
   /** スキル・ノードがこぼれた：大きく知らせる（画面のふち・文字・その種類の音） */
   spillPieceFx(kind, text) {
     const L = SPILL_LOOK[kind];
@@ -283,9 +441,11 @@ export const spillMethods = {
 
   /** 主人公が、こぼれたものの床を踏んだ（sigHeroStepped から）：拾い戻す */
   spillHeroStep(x, y) {
-    const s = this.spills().find((q) => q.x === x && q.y === y);
-    if (!s || this.defeated) return false;
-    this.spillPick(this.exp.hero, s, { hero: true });
+    if (this.defeated) return false;
+    const r = heroReclaimRange(this.p);   // 勇者のウェブの外周「拾い戻しの手」：まわり 1 マスも
+    const list = this.spills().filter((q) => Math.max(Math.abs(q.x - x), Math.abs(q.y - y)) <= r);
+    if (!list.length) return false;
+    for (const s of list) this.spillPick(this.exp.hero, s, { hero: true });
     return true;
   },
 
@@ -339,8 +499,11 @@ export const spillMethods = {
     if (s.kind === 'exp') {
       this.gainDrainExperience(u, s.units * mul, { fromHero: false, shown: Math.round(s.exp * mul) });
       this.treeGain(u, scalePts(C.pick.points, mul), u);
-      this.fx({ type: 'callout', x: to.x, y: this.head(u).y - 40, text: isThief(u) ? 'いただき〜♡' : self ? 'こぼれた分、いただき♡' : 'ひろった♡', color: th.main, size: 16, life: 1.2 });
+      if (!this.spillGulpQuiet) this.fx({ type: 'callout', x: to.x, y: this.head(u).y - 40, text: isThief(u) ? 'いただき〜♡' : self ? 'こぼれた分、いただき♡' : 'ひろった♡', color: th.main, size: 16, life: 1.2 });   // 倒れたあとの回収では、何粒かに 1 回
       if (self && flag(this, 'snack')) u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * 0.2));   // 拾い食い（ウェブ）
+    } else if (s.kind === 'rare') {
+      this.spillForget(s);   // 拾われた：もう戻らない（ウェブで開き直す）
+      this.spillRareTaken(u, s);
     } else {
       this.spillForget(s);   // 拾われた：もう戻らない
       this.gainDrainExperience(u, this.B.rpDrain.expPerLevel * mul, { fromHero: false });
@@ -351,6 +514,10 @@ export const spillMethods = {
     }
     this.fx({ type: 'flow', from: at, to: { x: to.x, y: to.y - 20 }, shapes: ['dot', 'heart', 'star'], colors: [L.color, '#ffffff', th.main], count: 12, size: [3, 8], life: 0.45, glow: true });
     this.emit('se', { id: 'spillPick', tx: u.tx, ty: u.ty, params: { kind: s.kind } });
+    // 2026-11-28：女の子が飲み込んだ：ゴクッ。雫が大きいほど大きく、深く（主人公の耳もとで聞かせる。場所で小さくしない）
+    const big = s.kind !== 'exp' ? 3 : Math.min(3, s.size ?? 1);
+    if (!this.spillGulpQuiet) this.emit('se', { id: 'spillGulp', delay: 0.18, gain: 0.7 + 0.35 * big, params: { size: big, web: s.kind !== 'exp' } });
+    if (!this.spillGulpQuiet) this.fx({ type: 'callout', delay: 0.2, x: to.x + 56, y: this.head(u).y + 14, text: big >= 3 ? 'ゴクッ……ゴクン♡' : big >= 2 ? 'ゴクッ♡' : 'こくっ', color: th.main, size: 14 + 4 * big, life: 1.0, rise: 12, wobble: 0.06 });
     this.exp.refresh?.();
   },
 
@@ -359,14 +526,23 @@ export const spillMethods = {
     if (s.kind === 'exp') { this.heroRegainExp(s.exp); return; }
     this.spillForget(s);
     if (s.kind === 'skill') this.restoreSpilledSkill(s.id);
+    else if (s.kind === 'rare') this.restoreSpilledRare(s.id, s.equipped);
     else this.restoreSpilledNode(s.prev);
   },
 
   /** 戻す予定の一覧から外す */
   spillForget(s) {
-    const L = s.kind === 'skill' ? this.save.currentRun.spillPending ?? [] : s.kind === 'node' ? this.p.spillNodePending ?? [] : [];
+    const L = s.kind === 'skill' ? this.save.currentRun.spillPending ?? [] : s.kind === 'node' ? this.p.spillNodePending ?? [] : s.kind === 'rare' ? this.p.spillRarePending ?? [] : [];
     const k = L.findIndex((x) => x.id === s.id);
     if (k >= 0) L.splice(k, 1);
+  },
+
+  /** こぼれたレアスキルが戻る（拾い戻した・階を移った）。持っていたものなら、持ち直す */
+  restoreSpilledRare(id, equipped = false) {
+    const p = this.p;
+    p.rareSkills ??= {};
+    p.rareSkills[id] = true;
+    if (equipped && !p.rareEquip) p.rareEquip = id;
   },
 
   restoreSpilledSkill(id) {
@@ -478,6 +654,8 @@ export const spillMethods = {
     run.spillPending = [];
     for (const x of p.spillNodePending ?? []) { this.restoreSpilledNode(x.prev); names.push(heroNodeDef(x.id)?.name ?? x.id); }
     p.spillNodePending = [];
+    for (const x of p.spillRarePending ?? []) { this.restoreSpilledRare(x.id, x.equipped); names.push(RARE_SKILLS[x.id]?.name ?? x.id); }
+    p.spillRarePending = [];
     // 前の作りの残り（拠点の強化の段がひとつ）
     for (const id of p.spillWebPending ?? []) p.baseUpgrades[id] = (p.baseUpgrades[id] ?? 0) + 1;
     p.spillWebPending = [];

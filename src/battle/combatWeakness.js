@@ -4,6 +4,7 @@
 //   効く：吸われる量 ×（部位の弱さ）×（いまの場面の弱さ）×（すべてのドレインの倍率）（weakDrainMul）
 //   子ごとのしくみ・スキルウェブからは gainWeakness(id, pct) で足す（投げキッスが当たるたびに「唇に弱い」+3% など）
 import { WEAKNESSES, CLIMAX_KIND_WEAKNESS } from '../data/weaknesses.js';
+import { heroWeakGainMul } from './heroUps.js';
 const BEAM_SKILLS = new Set(['bunnyBeam', 'bunnyWide', 'bunnyZero', 'bunnyUltFull', 'bunnyUltCenter']);   // セクシービーム（専用デバフ「セクシービームに弱い」）
 import { addWeakness, attrWeakMul, weakMul, weakPct, globalWeakMul } from './weakness.js';
 import { addMark, markMul, markAdd } from './defeatMarks.js';
@@ -89,6 +90,7 @@ export const weaknessMethods = {
    * @returns {{ id, before, after }|null}
    */
   gainWeakness(id, pct = this.B.weakness.step, { quiet = false, delay = 0.6 } = {}) {
+    if (!WEAKNESSES[id]?.special) pct *= heroWeakGainMul(this.p, this.B);   // 勇者のウェブの外周「弱さの壁」（専用デバフは決まった値）
     const ev = addWeakness(this.p, this.B, id, pct);
     if (!ev) return null;
     const def = WEAKNESSES[id];

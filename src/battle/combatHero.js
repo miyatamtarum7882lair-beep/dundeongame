@@ -11,6 +11,7 @@ import { comboRateFor, comboMaxFor, touchChanceAdd, killHealRate, heroWeapon, at
 import { TOUCH_GEAR_LINES, attackTag } from './combatShared.js';
 import { canStep, chebyshev } from '../dungeon/gridMath.js';
 import { hasAbility } from './combatAdventurer.js';
+import { heroAttackUpMul } from './heroUps.js';
 
 import { rareOn } from './rareSkill.js';
 import { pamperHealMul } from './girls/stage3/pamperOnee.js';
@@ -49,7 +50,8 @@ export const heroMethods = {
     // 攻撃力（武器・砥石・技能・装身具）の rollMin〜100%。レベル差は見ない
     // 装飾品：先手の指輪（無傷の子）・狩人の徽章（エリート）・狂戦士の首飾り（MP が 3 割以下）
     const relicMul = (enemy.hp >= enemy.maxHp ? rel.firstStrike : 1) * (enemy.elite ? rel.eliteMul : 1) * (hs.mp <= hs.maxMp * 0.3 ? rel.lowMpAttack : 1)
-      * (rareOn(this.save, 'rareBlade') ? B.rareSkills.bladeMul : 1);   // レアスキル「勇者の剣気」
+      * (rareOn(this.save, 'rareBlade') ? B.rareSkills.bladeMul : 1)   // レアスキル「勇者の剣気」
+      * heroAttackUpMul(this.save, B, enemy);   // 勇者のウェブの外周：攻めの心得・レアスキル「先手の極意」
     const weak = Math.max(ATTACK_FLOOR, this.conditions.mult('attack'));   // 脱力：攻撃力が下がる（半分より下がらない）
     const power = attackPower(this.save, B) * mul * (1 - cut) * relicMul * weak * (B.weapons.rollMin + (1 - B.weapons.rollMin) * Math.random());
     // 杖は、触れてしまうことが無い

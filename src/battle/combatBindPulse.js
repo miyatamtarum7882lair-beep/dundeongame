@@ -228,6 +228,7 @@ export const bindPulseMethods = {
       this.bindPatternFx(b, P, b.pulseCount % every === 0);
       if (bound.pressing) this.selfPressPulseFx(b);
       this.emit('bindDrainPopup', { unit: u, exp: shownExp, mp: 0, pattern: P.id, climax: true, pressing: bound.pressing, soft: P.soft });
+      this.spillClimaxPulse?.(u);   // まき散らしの技を受けたあと：吸われるのに合わせて、まき散らす
       this.emit('drainPulse', { strength: Math.min(1, 0.4 + P.everySec / 3) });
       if (!this.bound) return;
     }

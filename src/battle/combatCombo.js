@@ -15,6 +15,7 @@ import { rubAttrsOf } from './pairBond.js';
 import { conditionOfRace } from './economy.js';
 import { unitsLevelDrainMul } from './drainLevel.js';
 import { playFinisherHit } from './finisherFx.js';
+import { heroComboMul } from './heroUps.js';
 
 const FX_OF_ATTR = { mouth: 'kiss', bust: 'embrace', hip: 'hit', foot: 'stomp', hand: 'kiss' };
 const KIND_LABEL = { unique: '固有組み合わせ技', group: '組み合わせ技', generic: '組み合わせ技' };
@@ -43,7 +44,8 @@ export const comboMethods = {
     return this.climax.drainScale() * this.buffs.mult('drainTaken') * this.conditions.mult('drainTaken')
       * (a.bondPower ?? 1) * (b.bondPower ?? 1)
       * unitsLevelDrainMul([a, b], this.B)
-      * (this.comboExtraMul?.(combo) ?? 1) * (this.girlUnitMul?.(a) ?? 1);   // 組の癖・「組み合わせ技に弱い」・その子の強さ（浴びた・嫉妬）
+      * (this.comboExtraMul?.(combo) ?? 1) * (this.girlUnitMul?.(a) ?? 1)
+      * heroComboMul(this.save, this.B);   // レアスキル「組み破り」   // 組の癖・「組み合わせ技に弱い」・その子の強さ（浴びた・嫉妬）
   },
 
   /**

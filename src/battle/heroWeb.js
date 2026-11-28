@@ -20,8 +20,10 @@ export function heroNodeDef(id) {
   if (id === 'c') return HERO_WEB.center;
   if (id.startsWith('r:')) return RARE_SKILLS[id.slice(2)] ?? null;
   if (id.startsWith('b:')) return HERO_WEB.bridges[id.slice(2)] ?? null;
-  const m = /^(charm|cruel|tease)(M|m)(\d)$/.exec(id);
+  const m = /^(charm|cruel|tease)(M|m|X|Y)(\d)$/.exec(id);
   if (!m) return null;
+  // 外周（2026-11-29）：X 大きなノード・Y 小さなノード
+  if (m[2] === 'X' || m[2] === 'Y') return HERO_WEB.outer?.[m[1]]?.[m[2] === 'X' ? 'major' : 'minor']?.[Number(m[3])] ?? null;
   return HERO_WEB[m[1]]?.[m[2] === 'M' ? 'major' : 'minor']?.[Number(m[3])] ?? null;
 }
 
@@ -64,8 +66,9 @@ export function heroNodeAvailable(p, id) {
   }
   if (heroNodeOwned(p, id)) return { ok: false, reason: 'もう開いている' };
   if (rareIdOf(id)) {
-    const br = `b:${def.bridge}`;
-    return heroNodeOwned(p, br) ? { ok: true } : { ok: false, reason: `ブリッジ「${heroNodeDef(br).name}」が要る` };
+    // 外周のレアスキル：そのゾーンの外周のいちばん外（X3）が要る
+    const br = def.outer ? `${def.outer}X3` : `b:${def.bridge}`;
+    return heroNodeOwned(p, br) ? { ok: true } : { ok: false, reason: `「${heroNodeDef(br).name}」が要る` };
   }
   if (id.startsWith('b:')) {
     const br = BRIDGES.find((b) => b.id === id.slice(2));
@@ -114,7 +117,9 @@ export function heroWebView(p) {
   const branches = ['charm', 'cruel', 'tease'].map((z) => {
     const nodes = HERO_WEB[z].major.map((n, i) => ({ ...n, effects: [], got: heroNodeOwned(p, `${z}M${i}`) }));
     const minors = HERO_WEB[z].minor.map((n, i) => ({ ...n, effects: [], got: heroNodeOwned(p, `${z}m${i}`) }));
-    return { id: z, label: null, nodes, minors, zoneStage: nodes.filter((n) => n.got).length };
+    const outers = (HERO_WEB.outer?.[z]?.major ?? []).map((n, i) => ({ ...n, effects: [], got: heroNodeOwned(p, `${z}X${i}`) }));
+    const outerMinors = (HERO_WEB.outer?.[z]?.minor ?? []).map((n, i) => ({ ...n, effects: [], got: heroNodeOwned(p, `${z}Y${i}`) }));
+    return { id: z, label: null, nodes, minors, outers, outerMinors, zoneStage: nodes.filter((n) => n.got).length };
   });
   const bridges = BRIDGES.map((br) => ({ ...br, node: { ...HERO_WEB.bridges[br.id], effects: [] }, open: heroNodeOwned(p, `b:${br.id}`) }));
   const lv = lvOf(p, HERO_WEB.center.up);

@@ -38,7 +38,11 @@ const giveBridge = (p, br) => {
   const L = layoutFor('hero');
   const rares = L.nodes.filter((n) => n.kind === 'rare');
   assert.equal(rares.length, RARE_IDS.length);
-  for (const n of rares) assert.ok(L.edges.some(([a, b]) => a === `b:${RARE_SKILLS[n.rare].bridge}` && b === n.id), `${n.id} はブリッジとつながる`);
+  // 2026-11-29：外周のレアスキル（outer）は、そのゾーンの外周のいちばん外（X3）とつながる
+  for (const n of rares) {
+    const from = RARE_SKILLS[n.rare].outer ? `${RARE_SKILLS[n.rare].outer}X3` : `b:${RARE_SKILLS[n.rare].bridge}`;
+    assert.ok(L.edges.some(([a, b]) => a === from && b === n.id), `${n.id} は ${from} とつながる`);
+  }
   assert.equal(layoutFor('kissDevil').nodes.filter((n) => n.kind === 'rare').length, 0, '女の子のウェブには無い');
 }
 

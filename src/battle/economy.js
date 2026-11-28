@@ -22,6 +22,7 @@ import { collectDebuffs } from '../ui/debuffPanel.js';
 import { easePermanentDebuff, listPermanentDebuffs } from './permanentDebuffs.js';
 import { RUN_SKILLS_BY_ID, runSkillCandidates, slotOpenFor, runSkillDesc, skillLevelDiff } from '../data/runSkills.js';
 import { pamperHealMul } from './girls/stage3/pamperOnee.js';
+import { heroGoldMul } from './heroUps.js';
 
 export function ensureEconomy(p) {
   p.equipment ??= {};
@@ -110,7 +111,7 @@ export class Economy {
   // ---- お金 ----
   gainGold(amount, x, y) {
     const c = this.combat;
-    const n = Math.max(0, Math.round(amount * relicEff(this.combat.save).goldMul));   // 招き猫の根付・黄金の首輪
+    const n = Math.max(0, Math.round(amount * relicEff(this.combat.save).goldMul * heroGoldMul(this.combat.save, this.B)));   // 招き猫の根付・黄金の首輪・金運・黄金の夢
     if (!n) return 0;
     this.run.gold += n;
     if (x !== undefined) c.fx({ type: 'damage', delay: 0.3, x, y, text: `+${n}G`, style: 'heal' });

@@ -17,6 +17,7 @@ export const SE_TABLE = {
   powerUse: { synth: 'powerUse', gain: 0.9, spatial: true },        // 移った力を使った
   spillDrop: { synth: 'spillDrop', gain: 1.0, spatial: false },     // 踏みこぼし：経験値が床に落ちる
   spillPick: { synth: 'spillPick', gain: 0.9, spatial: true },      // こぼれを拾われた
+  spillGulp: { synth: 'spillGulp', gain: 1.0, spatial: false },     // 拾ったこぼれを、女の子が飲み込む：ゴクッ（大きさで大きく。主人公に聞かせる）
   spillSkill: { synth: 'spillSkill', gain: 1.1, spatial: false },   // こぼれたスキル（強調）
   spillNode: { synth: 'spillNode', gain: 1.1, spatial: false },     // こぼれたノード（もっと重く）
   spillRegain: { synth: 'spillRegain', gain: 1.0, spatial: false }, // 主人公が拾い戻した            // ステージクリア（ui/stageClearView.js）

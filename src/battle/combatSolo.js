@@ -217,6 +217,7 @@ export const soloMethods = {
         for (const u of units) this.emit('soloDrainPopup', { unit: u, amount: Math.round(res.lost / units.length) });
         for (const u of units) if (res.units > 0) this.gainDrainExperience(u, (res.units * S.shareMul) / units.length);
         this.emit('soloPulse', { progress, lost: res.lost, levelsLost: res.levelsLost });
+        this.spillClimaxPulse?.(units[i % units.length]);   // まき散らしの技を受けたあと：吸われるのに合わせて、まき散らす
       });
     }
     for (const u of units) {

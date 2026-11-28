@@ -36,6 +36,7 @@ import { rareOn, rareEquipped } from '../battle/rareSkill.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
 import { eliteHas, syncToughHp } from '../battle/combatElite.js';
 import { styleCfg, ambushWaiting } from '../battle/enemyStyle.js';
+import { heroRpMul } from '../battle/heroUps.js';
 
 const ALLY_INFO = {
   priest: { name: '僧侶', color: '#f4f0ff' },
@@ -2723,13 +2724,13 @@ export class Exploration extends Emitter {
   cashOutGold(reason) {
     const run = this.save.currentRun;
     const gold = Math.max(0, Math.floor(run.gold ?? 0));
-    const rp = Math.floor(gold / this.B.pickups.goldPerRp);
+    const rp = Math.floor((gold / this.B.pickups.goldPerRp) * heroRpMul(this.save.persistent, this.B));   // 雪辱の心得
     if (rp > 0) this.save.persistent.rp = (this.save.persistent.rp ?? 0) + rp;
     run.gold = 0;
     if (gold > 0) this.emit('goldCashOut', { gold, rp, reason });
     // レリック（2026-11-24）：持っていた分を、雪辱ポイントに換えて 0 に
     const n = (run.relics ?? []).length;
-    const rrp = relicRpValue(run, this.B);
+    const rrp = Math.floor(relicRpValue(run, this.B) * heroRpMul(this.save.persistent, this.B));
     if (rrp > 0) this.save.persistent.rp = (this.save.persistent.rp ?? 0) + rrp;
     run.relics = [];
     if (n > 0) this.emit('relicCashOut', { count: n, rp: rrp, reason });

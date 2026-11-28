@@ -1090,6 +1090,24 @@ export const ENEMY_SYNTH = {
       [1319, 988, 784].forEach((f, i) => chime(rig, { f, start: 0.25 + 0.08 * i, dur: 0.8, gain: 0.06 }));
     } else chime(rig, { f: 1568, start: 0.14, dur: 0.4, gain: 0.05 });
   },
+  // 拾ったこぼれを、女の子が飲み込む（2026-11-28）：ちゅるっと口に含んで、喉が鳴る「ゴクッ」。
+  //   params.size（1〜3）：雫が大きいほど、喉の音が低く・深く・長く。大なら「ゴクッ、ゴクン」と二度。web：能力なら、最後に冷たい鈴
+  spillGulp(rig) {
+    const size = Math.max(1, Math.min(3, rig.params?.size ?? 1));
+    const k = (size - 1) / 2;   // 0〜1
+    noise(rig, { filter: 'bandpass', f0: 700, f1: 1600, q: 6, dur: 0.1 + 0.04 * size, gain: 0.08 + 0.03 * size, attack: 0.03 });   // ちゅるっ（口に含む）
+    const gulp = (t, g) => {
+      noise(rig, { filter: 'bandpass', f0: 360 - 60 * k, f1: 110, q: 6, start: t, dur: 0.15 + 0.05 * k, gain: 0.4 * g, attack: 0.01 });   // 喉の共鳴
+      tone(rig, { type: 'sine', f0: 105 - 25 * k, f1: 42 - 8 * k, start: t, dur: 0.2 + 0.08 * k, gain: 0.55 * g, attack: 0.005 });   // ゴク（押し下げ）
+      tone(rig, { type: 'triangle', f0: 210 - 40 * k, f1: 90, start: t + 0.01, dur: 0.09, gain: 0.12 * g, attack: 0.004 });
+      noise(rig, { filter: 'bandpass', f0: 950, f1: 520, q: 4, start: t + 0.14 + 0.03 * k, dur: 0.04, gain: 0.12 * g, attack: 0.003 });   // 「ッ」
+      noise(rig, { filter: 'lowpass', f0: 280, f1: 80, q: 1, start: t + 0.15, dur: 0.2 + 0.1 * k, gain: 0.12 * g, attack: 0.02 });   // 喉の奥へ落ちていく
+    };
+    gulp(0.1 + 0.03 * size, 0.8 + 0.2 * k);
+    if (size >= 3) gulp(0.5, 0.85);   // 大：ゴクッ、ゴクン
+    if (rig.params?.web) [1175, 880, 659].forEach((f, i) => chime(rig, { f, start: 0.45 + 0.1 * i, dur: 0.7, gain: 0.05 }));
+    else chime(rig, { f: 1568 - 300 * k, start: 0.4 + 0.15 * k, dur: 0.35, gain: 0.03 + 0.02 * k });   // 甘い余韻
+  },
   // 主人公が拾い戻した：ちゅぽん、と戻ってきて、明るく上がる（スキル・ノードなら、和音も）
   spillRegain(rig) {
     const kind = rig.params?.kind ?? 'exp';

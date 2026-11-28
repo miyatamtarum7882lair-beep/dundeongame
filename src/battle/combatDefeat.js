@@ -138,6 +138,9 @@ export const defeatMethods = {
     const binderUnits = (d.binders ?? []).map((b) => b.unit).filter((u) => this.exp.units.includes(u));
     for (const u of binderUnits) if (!present.includes(u)) present.push(u);
     const culprits = [...new Set([...(cause ? [cause] : []), ...binderUnits])];
+    // まき散らした経験値：まわりの子が回収していく（2026-11-29。combatSpill.spillHarvest）
+    const nearAll = this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && near(u) <= (B.girls.soleImp?.spill?.harvest?.range ?? 12));
+    this.spillHarvest?.([...new Set([...present, ...nearAll])]);
     const harvest = { expLost: 0, levelsLost: 0, debuffs: [], enemies: present.map((u) => u.name), gold: 0 };
     // 所持金は貢がされない（拠点に戻るときに、雪辱ポイントに換わる）
     this.harvest = harvest;

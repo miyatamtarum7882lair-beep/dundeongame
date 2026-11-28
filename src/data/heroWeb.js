@@ -59,6 +59,52 @@ export const HERO_WEB = {
       node('補充の心得 III', '補充の箱で、小瓶 3・雫 2・水晶 2 まで。行商ちゃんの値段 -30%', { refill: 3, merchantDiscount: 6 }, 'item')
     ]
   },
+  // ---- 外周（2026-11-29）：各ゾーンの先に、大きなノード 4 つ（outer：X0〜X3）と小さなノード 4 つ（outerMinor：Y0〜Y3）。
+  //   ゾーンのいちばん外の大きなノード（M3）から X0 へ。X3 の先に、外周のレアスキルが 2 つ（data/rareSkills.js の outer）
+  outer: {
+    charm: {
+      major: [
+        node('攻めの心得 I', '攻撃のダメージ +12%', { attackUp: 2 }, 'weapon'),
+        node('拘束の耐え I', '拘束されているあいだに吸われる経験値 -10%', { bindGuard: 2 }, 'passive'),
+        node('攻めの心得 II', '攻撃のダメージ +24% に', { attackUp: 4 }, 'weapon'),
+        node('勇者の一撃', '攻撃のダメージ +36%・拘束中に吸われる経験値 -20% に', { attackUp: 6, bindGuard: 4 }, 'ult')
+      ],
+      minor: [
+        node('経験の心得 II', '敵を倒したときの経験値 +48% に', { expBonus: 6 }),
+        node('拘束の耐え II', '拘束中に吸われる経験値 -15% に', { bindGuard: 3 }, 'passive'),
+        node('経験の心得 III', '敵を倒したときの経験値 +56% に', { expBonus: 7 }),
+        node('剣と心', '攻撃のダメージ +30%・すべての耐性 +30 に', { attackUp: 5, resistAll: 10 }, 'passive')
+      ]
+    },
+    cruel: {
+      major: [
+        node('体力の器 III', '最大 HP +130 に', { maxHp: 13 }),
+        node('果ての耐え I', '絶頂で失う HP -16%', { climaxGuard: 2 }, 'passive'),
+        node('体力の器 IV', '最大 HP +160・絶頂で失う HP -24% に', { maxHp: 16, climaxGuard: 3 }),
+        node('揺るがぬ心', '最大 HP +200・すべての耐性 +42・絶頂で失う HP -40% に', { maxHp: 20, resistAll: 14, climaxGuard: 5 }, 'ult')
+      ],
+      minor: [
+        node('我慢の器 III', '我慢の最大値 +650 に', { maxMp: 13 }),
+        node('弱さの壁 I', '永続デバフの溜まり方 -16%', { heartWard: 2 }, 'passive'),
+        node('我慢の器 IV', '我慢の最大値 +800・永続デバフの溜まり方 -24% に', { maxMp: 16, heartWard: 3 }),
+        node('澄んだ器', '我慢の最大値 +1000・永続デバフの溜まり方 -40%・濃くなり方 -18% に', { maxMp: 20, heartWard: 5, densityCool: 3 }, 'passive')
+      ]
+    },
+    tease: {
+      major: [
+        node('こぼれ止め I', 'まき散らされる経験値が、1 つぶんごとに 12% の確率でこぼれない', { spillGuard: 1 }, 'passive'),
+        node('拾い戻しの手', 'こぼれを拾い戻すとき、まわり 1 マスのこぼれも、まとめて拾い戻す', { reclaim: 1 }, 'item'),
+        node('こぼれ止め II', 'こぼれない確率 36% に', { spillGuard: 3 }, 'passive'),
+        node('濃さの手綱', '経験値の濃くなり方 -30%・こぼれない確率 48% に', { densityCool: 5, spillGuard: 4 }, 'ult')
+      ],
+      minor: [
+        node('金運 I', '拾うお金 +24%', { goldSense: 2 }),
+        node('雪辱の心得 I', '持ち帰りから換わる雪辱ポイント +16%', { rpBonus: 2 }),
+        node('金運 II', '拾うお金 +48% に', { goldSense: 4 }),
+        node('経験の極意', '敵を倒したときの経験値 +64%・雪辱ポイント +32% に', { expBonus: 8, rpBonus: 4 })
+      ]
+    }
+  },
   // ブリッジ（隣り合う 2 つのゾーンの、いちばん外の大きなノードが両方あると開ける）
   bridges: {
     charm: node('剣の極意', '剣のスキル・能力がすべて候補に出る・技能を選べるまでの撃破数 -2', { mastery_sword: 2, battleSense: 2 }, 'ult'),
