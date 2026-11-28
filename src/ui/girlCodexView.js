@@ -14,7 +14,7 @@ import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_TREES, ZONES, ZONE_SIZE, branchLabel } from '../data/skillTrees.js';
 import { CONDITIONS } from '../data/conditioning.js';
 import { CLIMAX_KINDS } from '../data/climaxKinds.js';
-import { treeView, wantBranch, webOpenCount, WEB_NODE_TOTAL } from '../battle/skillTree.js';
+import { treeView, wantBranch, webOpenCount, WEB_NODE_TOTAL, treeSkillsOf } from '../battle/skillTree.js';
 import { getMarkScore, markTier, MARK_TIER_NAMES } from '../battle/learning.js';
 import { buildWebCard } from './webCard.js';
 import { LINEAGES, lineageOf } from '../data/lineages.js';
@@ -126,6 +126,8 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
     const open = webOpenCount(p, id, B);
     const sum = el('div', '', { display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', margin: '0 0 -4px' });
     sum.append(el('div', `開いたノード ${open} / ${WEB_NODE_TOTAL}`, { fontSize: '18px', fontWeight: 'bold', color: tv.complete ? '#ffd36b' : th.main }));
+    // 周回：1 周目を回り終えたら、いまの周（回り終えたら「◯周 回り終えた」）
+    if (tv.lapsDone >= 1) sum.append(el('div', tv.lapsDone >= tv.lapMax ? `${tv.lapMax} 周 回り終えた（極み）` : `${tv.lap} 周目`, { fontSize: '16px', fontWeight: 'bold', color: tv.lapColor, padding: '2px 10px', borderRadius: '999px', border: `1px solid ${tv.lapColor}` }));
     if (want) sum.append(el('div', `いま伸ばしたがっているゾーン：${ZONES[want].label}（${branchLabel(id, want)}）`, { color: ZONES[want].color, fontSize: '13px' }));
     right.append(sum);
     right.append(buildWebCard(tv, { save, B, id }));
@@ -133,12 +135,7 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
 
   // 技
   const sk = card('技');
-  const learned = new Set();
-  if (tv) {
-    for (const b of tv.branches) for (const n of b.nodes) if (n.got) for (const e of n.effects ?? []) if (e.kind === 'skill') learned.add(e.id);
-    for (const br of tv.bridges) if (br.open) for (const e of br.node?.effects ?? []) if (e.kind === 'skill') learned.add(e.id);
-    if (tv.complete) for (const e of tv.completeNode?.effects ?? []) if (e.kind === 'skill') learned.add(e.id);
-  }
+  const learned = new Set(tv ? treeSkillsOf(p, id, B) : []);   // ウェブで覚えた技（周回中の見た目に左右されない）
   const treeSkillIds = SKILL_TREES[id] ? ['charm', 'cruel', 'tease'].flatMap((b) => SKILL_TREES[id][b]).flatMap((n) => n.effects ?? []).filter((e) => e.kind === 'skill').map((e) => e.id) : [];
   const listS = el('div', '', { display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: '4px 12px', fontSize: '13px' });
   const kinds = [[def?.normalSkill, '通常'], ...(def?.bindSkills ?? []).map((s) => [s, '拘束']), ...(def?.skills ?? []).map((s) => [s, '必殺技']), ...treeSkillIds.map((s) => [s, 'ウェブ'])].filter(([s]) => s);

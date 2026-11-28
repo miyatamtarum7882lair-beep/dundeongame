@@ -92,7 +92,7 @@ export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = (
         const cost = eraseNodeCost(p, selected, zone, B);
         const row = el('div', '', { display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', borderRadius: '10px', background: `${ZONES[zone].color}14`, border: `1px solid ${ZONES[zone].color}44`, marginBottom: '6px', flexWrap: 'wrap' });
         const info = el('div', '', { flex: '1', minWidth: '220px' });
-        info.append(el('div', `${ZONES[zone].label}（${branchLabel(selected, zone)}）　${z.opened} / ${z.total}`, { fontWeight: 'bold', color: ZONES[zone].color }));
+        info.append(el('div', `${ZONES[zone].label}（${branchLabel(selected, zone)}）　${z.lap > 1 ? `${z.lap} 周目 ` : ''}${Math.min(z.inLap, z.perLap)} / ${z.perLap}`, { fontWeight: 'bold', color: ZONES[zone].color }));
         info.append(el('div', [z.last ? `最後に開いた：「${z.last}」` : 'まだ開いていない', z.next ? `次：「${z.next}」` : '伸びきっている'].filter(Boolean).join('　'), { fontSize: '12px', color: '#d9c4e0' }));
         row.append(info);
         const canErase = z.opened > 0;

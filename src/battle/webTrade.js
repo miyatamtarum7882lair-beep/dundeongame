@@ -6,14 +6,14 @@
 //     自分で開いたノードも、あとで雪辱ポイントを払えば消せる（消す値段 ≥ eraseBase なので、開いて消すをくり返しても得はしない）
 //   数値は balance.js の webTrade。ウェブの点は persistent.skillTrees[子].pts（battle/skillTree.js）
 import { BRANCH_IDS, ZONE_SIZE, MINOR_NODES, SKILL_TREES } from '../data/skillTrees.js';
-import { treeState, stageOfPoints, minorNeed } from './skillTree.js';
+import { treeState, stageOfPoints, minorNeed, lapStart } from './skillTree.js';
 import { easeWeakness, weakPct } from './weakness.js';
 import { WEAKNESSES } from '../data/weaknesses.js';
 import { DEFEAT_MARKS } from '../data/defeatMarks.js';
 import { markStacks, easeMark } from './defeatMarks.js';
 
-/** ゾーンのノードが開く点（順に）。大きなノードと小さなノードが交互。最後の「伸びきり」はブリッジのための点 */
-export function zoneSteps(B) {
+/** 1 周ぶんの、ゾーンのノードが開く点（順に）。大きなノードと小さなノードが交互。最後の「伸びきり」はブリッジのための点 */
+function lapSteps(B) {
   const need = B.skillTree.stageNeed;
   const out = [];
   let acc = 0;
@@ -27,6 +27,22 @@ export function zoneSteps(B) {
   return out.sort((a, b) => a.need - b.need);
 }
 
+/**
+ * ゾーンのノードが開く点（通し。順に）。2026-11-28：周回のぶんも続けて並ぶ（2 周目・3 周目は点が needMul 倍）。
+ *   lap：何周目のノードか・k：その周の中の番号
+ */
+export function zoneSteps(B) {
+  const L = B.skillTree.laps ?? { max: 1, needMul: [1] };
+  const one = lapSteps(B);
+  const out = [];
+  for (let lap = 1; lap <= L.max; lap++) {
+    const start = lapStart(lap, B);
+    const m = L.needMul[lap - 1] ?? 1;
+    one.forEach((s, k) => out.push({ ...s, lap, k, need: start + s.need * m }));
+  }
+  return out;
+}
+
 /** ゾーンの様子：開いた段の数・最後に開いたノード */
 export function zoneState(p, speciesId, zone, B) {
   const st = treeState(p, speciesId);
@@ -34,8 +50,12 @@ export function zoneState(p, speciesId, zone, B) {
   const steps = zoneSteps(B);
   const opened = steps.filter((s) => pts >= s.need - 1e-9).length;
   const def = SKILL_TREES[speciesId];
-  const nameOf = (s) => (!s ? null : s.kind === 'major' ? def?.[zone]?.[s.i]?.name : s.kind === 'minor' ? MINOR_NODES[zone]?.[s.i]?.name : '伸びきり（ブリッジへ）');
-  return { pts, opened, total: steps.length, last: nameOf(steps[opened - 1]), next: nameOf(steps[opened]) };
+  const base = (s) => (s.kind === 'major' ? def?.[zone]?.[s.i]?.name : s.kind === 'minor' ? MINOR_NODES[zone]?.[s.i]?.name : '伸びきり（ブリッジへ）');
+  const nameOf = (s) => (!s ? null : s.lap > 1 ? `${s.lap} 周目・${base(s)}` : base(s));
+  // 周回：いまの周（最後に開いたノードの周）と、その周の中の数
+  const perLap = steps.filter((s) => s.lap === 1).length;
+  const lap = steps[opened - 1]?.lap ?? 1;   // 最後に開いたノードの周（周を伸びきっても、その周のまま見せる）
+  return { pts, opened, total: steps.length, last: nameOf(steps[opened - 1]), next: nameOf(steps[opened]), lap, inLap: opened - (lap - 1) * perLap, perLap, lastStep: steps[opened - 1] ?? null };
 }
 
 /** 中央（完全体）を、いまの点で決め直す（消したときに閉じる） */
@@ -48,7 +68,9 @@ function recomputeComplete(p, speciesId, B) {
 export function eraseNodeCost(p, speciesId, zone, B) {
   const T = B.webTrade;
   const z = zoneState(p, speciesId, zone, B);
-  return T.eraseBase + T.erasePerStep * Math.max(0, z.opened - 1);
+  // 後ろのノードほど高い。2 周目・3 周目のノードは、その周の数だけ高い
+  const s = z.lastStep;
+  return s ? T.eraseBase * s.lap + T.erasePerStep * s.k : T.eraseBase;
 }
 
 /**

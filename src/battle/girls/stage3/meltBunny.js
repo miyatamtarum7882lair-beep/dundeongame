@@ -6,12 +6,13 @@
 //   酔いが 5 から、得意技「とろけ座り」。壁際なら、お尻で座る（拘束）を選びやすい
 //   負けの証：酔ったまま（酔い 3 以上）彼女で果てると「ほろ酔い癖」（画面が、いつもほんのり揺れる）
 import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
+import { webCfg } from '../../skillTree.js';
 import { addMeter, pick } from '../common.js';
 
 const ID = 'meltBunny';
 const K = 'meltBunny.drunk';
 const SYS = STAGE3_DIALOGUE[ID].sys;
-const cfg = (c) => c.B.girls[ID].drunk;
+const cfg = (c) => webCfg(c.p, ID, c.B).drunk;   // スキルウェブの cfg の効果を重ねた数値（battle/skillTree.js）
 
 export const drunkOf = (c) => c.meter(K);
 

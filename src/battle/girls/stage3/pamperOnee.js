@@ -5,13 +5,14 @@
 //   リアルタイム：この階で会ったあと、彼女の姿が見えないあいだ、寂しさで我慢が削れる（依存が高いほど速い）
 //   膝枕（誘い・得意技の前）：眠ってしまい（2 ターン動けない）、眠っているあいだ、隣で吸われる
 import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
+import { webCfg } from '../../skillTree.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { addMeter, pick } from '../common.js';
 
 const ID = 'pamperOnee';
 const K = 'pamperOnee.depend';
 const SYS = STAGE3_DIALOGUE[ID].sys;
-const cfg = (c) => c.B.girls[ID].depend;
+const cfg = (c) => webCfg(c.p, ID, c.B).depend;   // スキルウェブの cfg の効果を重ねた数値（battle/skillTree.js）
 
 export const dependOf = (c) => c.meter(K);
 

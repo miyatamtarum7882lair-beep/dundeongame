@@ -7,13 +7,14 @@
 //     断る：何も起きない（次は 20 ターン後）
 //   置き場所：combatWeakness.stage3FloorStart（繁華街の最後の階）
 import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
+import { webCfg } from '../../skillTree.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { enemyLevelDrainMul as lvMul } from '../../drainLevel.js';
 import { pick } from '../common.js';
 
 const ID = 'casinoBunny';
 const SYS = STAGE3_DIALOGUE[ID].sys;
-const cfg = (c) => c.B.girls[ID].bet;
+const cfg = (c) => webCfg(c.p, ID, c.B).bet;   // スキルウェブの cfg の効果を重ねた数値（battle/skillTree.js）
 
 function offerBet(c, e) {
   const run = c.save.currentRun;

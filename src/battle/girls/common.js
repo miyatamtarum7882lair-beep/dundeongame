@@ -1,6 +1,7 @@
 // File: src/battle/girls/common.js
 // 女の子ごとのしくみ（battle/girls/*.js）で共通に使う部品。c は Combat
 import { chebyshev } from '../../dungeon/gridMath.js';
+import { webMeterGain } from '../skillTree.js';
 
 export const pick = (a) => (Array.isArray(a) ? a[Math.floor(Math.random() * a.length)] : a);
 
@@ -9,6 +10,7 @@ export const pick = (a) => (Array.isArray(a) ? a[Math.floor(Math.random() * a.le
  * @param {{ max: number, label?: string, color?: string, popupAt?: number }} o  popupAt 以上動いたら、主人公の横に小さく出す
  */
 export function addMeter(c, key, n, { max, label = null, color = '#ff9fd0', popupAt = 5 } = {}) {
+  if (n > 0 && c.p) n *= webMeterGain(c.p, key, c.B);   // スキルウェブ：溜まりやすい（meterGain）
   const before = c.meter(key);
   const after = Math.max(0, Math.min(max, before + n));
   if (after === before) return after;

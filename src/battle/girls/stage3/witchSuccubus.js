@@ -9,12 +9,13 @@
 //   負けの証：媚薬が溜まったまま果てると、「媚薬漬け」（data/defeatMarks.js）
 //   数値は balance.js の girls.witchSuccubus（data/stage3Girls.js）、台詞は data/dialogue/stage3.js
 import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
+import { webCfg } from '../../skillTree.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { sayLater, pick } from '../common.js';
 
 const ID = 'witchSuccubus';
 const SYS = STAGE3_DIALOGUE[ID].sys;
-const cfg = (c) => c.B.girls[ID];
+const cfg = (c) => webCfg(c.p, ID, c.B);   // スキルウェブの cfg の効果を重ねた数値（battle/skillTree.js）
 const BUST = ['wchHug', 'wchBig', 'wchSpill', 'wchUlt', 'wchCenter'];
 
 /** 見えている、媚薬になっていない経験値の雫 */

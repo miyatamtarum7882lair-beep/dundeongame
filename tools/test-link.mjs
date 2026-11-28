@@ -120,9 +120,12 @@ function room() {
   assert.equal(junctionOpen(p, pin, B), false, '2 人とも要る');
   ready(p, 'kissDevil');
   assert.equal(junctionOpen(p, pin, B), true);
-  // 小悪魔の系統は、ステージ 3 で埋まった（2026-11-27）。まだ空きのあるシーフの系統で確かめる
-  const thief = WEB_WORLD.junctions.find((j) => j.kind === 'lineageLink' && [j.a.id, j.b.id].includes('thiefChan') && [j.a.id, j.b.id].includes(null));
-  assert.equal(junctionOpen(p, thief, B), true, 'まだいない子との接点は、いる子だけで決まる');
+  // まだいない席（メイド長）のあるメイドの系統で確かめる（2026-11-28：系統の人数は自由。空き席は planned だけ）
+  const empty = WEB_WORLD.junctions.find((j) => j.kind === 'lineageLink' && j.lineage === 'maid' && [j.a.id, j.b.id].includes(null));
+  const mate = [empty.a.id, empty.b.id].find(Boolean);
+  assert.equal(junctionOpen(p, empty, B), false);
+  ready(p, mate);
+  assert.equal(junctionOpen(p, empty, B), true, 'まだいない子との接点は、いる子だけで決まる');
   const both = WEB_WORLD.junctions.find((j) => j.kind === 'lineageLink' && [j.a.id, j.b.id].includes('kissDevil') && [j.a.id, j.b.id].includes('pinkBreathImp'));
   assert.equal(junctionOpen(p, both, B), false, 'いる子どうしの接点は、2 人とも要る');
 }

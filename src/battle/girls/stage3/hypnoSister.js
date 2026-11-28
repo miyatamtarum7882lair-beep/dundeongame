@@ -9,13 +9,14 @@
 //   eventAt で、イベント「自分から出す」：我慢が尽き、自分から胸を押し付けて出してしまう（その子のシーン）。
 //     終わると、負けの証「押し付け自慰」（スキル欄の 1 枠をふさぐ、外せないスキル。彼女が隣にいれば押せる。押すと彼女が汚れて強くなる）
 import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
+import { webCfg, treeFlag } from '../../skillTree.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { addMeter, crossed, sayLater, pick } from '../common.js';
 
 const ID = 'hypnoSister';
 const K = 'hypnoSister.hypno';
 const SYS = STAGE3_DIALOGUE[ID].sys;
-const cfg = (c) => c.B.girls[ID].hypno;
+const cfg = (c) => webCfg(c.p, ID, c.B).hypno;   // スキルウェブの cfg の効果を重ねた数値（battle/skillTree.js）
 const SWAY_SEC = 3;
 
 export const hypnoOf = (c) => c.meter(K);
@@ -30,8 +31,9 @@ function inPrayer(c, e) {
 export function addHypno(c, e, n) {
   const mul = c.markMul?.('hypnoGain') ?? 1;
   const before = hypnoOf(c);
-  // イベント「自分から出す」は、1 つの階で 1 回まで（そのあとは 99 で止まる。何度も果てさせられないように）
-  const done = c.save.currentRun.hypnoEventFloor === c.floorKey?.();
+  // イベント「自分から出す」は、1 つの階で 1 回まで（そのあとは 99 で止まる。何度も果てさせられないように）。
+  //   ウェブの 3 周目「催眠の極み」（hyp.kiwami）で、2 回まで
+  const done = eventsThisFloor(c) >= (treeFlag(c.p, ID, 'hyp.kiwami', c.B) ? 2 : 1);
   const after = addMeter(c, K, n * mul * (e && inPrayer(c, e) ? 2 : 1), { max: done ? 99 : 100, label: '催眠', color: '#d9b8ff', popupAt: 5 });
   const C = cfg(c);
   const hit = crossed(before, after, [C.weakAt, C.closeAt, C.eventAt]);
@@ -40,11 +42,21 @@ export function addHypno(c, e, n) {
   return after;
 }
 
+/** この階で「自分から出す」が起きた回数 */
+function eventsThisFloor(c) {
+  const run = c.save.currentRun;
+  const key = c.floorKey?.();
+  if (run.hypnoEventCount?.key === key) return run.hypnoEventCount.n;
+  return run.hypnoEventFloor === key ? 1 : 0;   // 前の版の記録（1 回）
+}
+
 /** イベント「自分から出す」：我慢が尽きて、自分から胸を押し付ける（その子のシーン） */
 function selfOffer(c, e) {
   if (!c.canSoloScene?.()) return false;
   c.save.currentRun.hypnoEventPending = null;
-  c.save.currentRun.hypnoEventFloor = c.floorKey?.();   // この階では、もう起きない
+  const key = c.floorKey?.();
+  c.save.currentRun.hypnoEventCount = { key, n: eventsThisFloor(c) + 1 };   // この階で起きた回数（上限まで来たら、もう起きない）
+  c.save.currentRun.hypnoEventFloor = key;
   c.hs.mp = c.mpFloor();
   e.hypnoEvent = true;
   const hb = c.body(c.exp.hero);

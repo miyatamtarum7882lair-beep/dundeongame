@@ -7,13 +7,14 @@
 //     受け入れる：負けの証「彼女：両想いのバニー」（ステータス欄・名前の横のハート）。その冒険のあいだ、彼女は隣について来る
 //     断る：失恋で、我慢が大きく削れる。恋心は rejectBack に戻る
 import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
+import { webCfg } from '../../skillTree.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { addMeter, crossed, pick } from '../common.js';
 
 const ID = 'loveBunny';
 const K = 'loveBunny.love';
 const SYS = STAGE3_DIALOGUE[ID].sys;
-const cfg = (c) => c.B.girls[ID].love;
+const cfg = (c) => webCfg(c.p, ID, c.B).love;   // スキルウェブの cfg の効果を重ねた数値（battle/skillTree.js）
 const POSE_SEC = 3;
 
 export const loveOf = (c) => c.meter(K);

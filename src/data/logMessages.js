@@ -251,6 +251,10 @@ export const LOG_KINDS = {
     mark: '★', color: 'gold', importance: 'major', se: null,
     text: '完全体の{name}が現れた'
   },
+  lapComplete: {
+    mark: '★', color: 'gold', importance: 'major', se: null,
+    text: '{name}のスキルウェブ、{lap} 周目を回り終えた……「{node}」（{desc}）'
+  },
   treeComplete: {
     mark: '★', color: 'gold', importance: 'major', se: null,
     text: '{name}が完全体になった……「{node}」'

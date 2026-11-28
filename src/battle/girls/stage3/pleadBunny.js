@@ -5,6 +5,7 @@
 //       4 キス（経験値を直接）→ 5 ぜんぶ（得意技「さいごのおねだり」が使える）
 //   断る：泣いて「行かないで」。主人公の後ろに結界を張って、戻り道をふさぐ。まわり 6 マスの子が怒って、5 ターン強くなる
 import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
+import { webCfg } from '../../skillTree.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { addMeter, sayLater, pick } from '../common.js';
 import { enemyLevelDrainMul as lvMul } from '../../drainLevel.js';
@@ -12,7 +13,7 @@ import { enemyLevelDrainMul as lvMul } from '../../drainLevel.js';
 const ID = 'pleadBunny';
 const K = 'pleadBunny.plead';
 const SYS = STAGE3_DIALOGUE[ID].sys;
-const cfg = (c) => c.B.girls[ID].plead;
+const cfg = (c) => webCfg(c.p, ID, c.B).plead;   // スキルウェブの cfg の効果を重ねた数値（battle/skillTree.js）
 
 export const pleadOf = (c) => c.meter(K);
 

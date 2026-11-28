@@ -1389,6 +1389,9 @@ export const B = deepFreeze(withStage1Rework({
   skillTree: {
     stageNeed: [3, 6, 10, 15, 20],   // 各段に上がるのに要る点（1 段目から）。5 段で合計 54 点
     completeAt: 5,                    // 3 本とも、この段に届くと完全体
+    // 周回（2026-11-28）：完全体のあとも、同じウェブを 2 周目・3 周目と育てる。周の点は 1 周目の needMul 倍。
+    //   周で開いたノードは、1 周目の効果をもう一段（boost 倍ぶん）強くする。周の中央は、その周のごほうび（data/skillTrees.js の lapReward）
+    laps: { max: 3, needMul: [1, 1.5, 2], boost: 0.5 },
     favoriteMul: 2,                   // その子の得意な絶頂は、点がこの倍
     defeat: { giveUp: { charm: 3 }, exhausted: { cruel: 5 } },   // 負け方：あきらめた・経験値を吸い尽くされた
     // 育ちたがる：伸ばしたい枝（次の段にいちばん近い枝）のための攻めを選びやすい（battle/combatTree.js）

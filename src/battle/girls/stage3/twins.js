@@ -9,6 +9,7 @@
 //   両耳：二人が主人公をはさんで反対側にいると、毎秒 我慢の最大値の bothPerSec が削れる（リアルタイム）
 //   しつけ 100：二人同時に「おやすみ♡」。主人公が自分から横になり、甘いほうに拘束される。そのまま果てると、負けの証「双子のしつけ済み」
 import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
+import { webCfg } from '../../skillTree.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { addMeter, sayLater, pick } from '../common.js';
 
@@ -17,7 +18,7 @@ const D = 'twinDevil';
 const K = 'twinAngel.train';
 const SA = STAGE3_DIALOGUE[A].sys;
 const SD = STAGE3_DIALOGUE[D].sys;
-const cfg = (c) => c.B.girls[A].order;
+const cfg = (c) => webCfg(c.p, A, c.B, [D]).order;   // 双子は二人で一つのしくみ：二人のウェブの cfg を重ねる
 
 export const trainOf = (c) => c.meter(K);
 const alive = (c, id) => c.exp.units.filter((u) => u.kind === 'enemy' && u.speciesId === id && u.hp > 0);

@@ -7,6 +7,7 @@ import { WEAKNESSES, CLIMAX_KIND_WEAKNESS } from '../data/weaknesses.js';
 const BEAM_SKILLS = new Set(['bunnyBeam', 'bunnyWide', 'bunnyZero', 'bunnyUltFull', 'bunnyUltCenter']);   // セクシービーム（専用デバフ「セクシービームに弱い」）
 import { addWeakness, attrWeakMul, weakMul, weakPct, globalWeakMul } from './weakness.js';
 import { addMark, markMul, markAdd } from './defeatMarks.js';
+import { webCfg } from './skillTree.js';
 import { MARK_PLACES } from '../data/defeatMarks.js';
 import { hasCharmAttr } from '../data/charmAttrs.js';
 import { relicEff } from './heroBonus.js';
@@ -153,7 +154,7 @@ export const weaknessMethods = {
     let m = globalWeakMul(p, this.B);
     if (attr) m *= attrWeakMul(p, attr);
     if (attr === 'mouth') m *= markMul(p, 'mouthDrain');
-    if ((this.save.currentRun.shrinkUntil ?? -1) >= (this.exp?.turnCount ?? 0)) m *= 1 + (this.B.girls.shrinkWitch?.shrink?.drainUp ?? 0);   // 小さくする魔女：小さいあいだ   // 負けの証「唇の跡」（投げキッスのバニー）
+    if ((this.save.currentRun.shrinkUntil ?? -1) >= (this.exp?.turnCount ?? 0)) m *= 1 + (webCfg(this.p, 'shrinkWitch', this.B)?.shrink?.drainUp ?? 0);   // 小さくする魔女：小さいあいだ   // 負けの証「唇の跡」（投げキッスのバニー）
     if (attr === 'bust') m *= weakMul(p, 'bustSlave') * this.bustAddictMul();   // おっぱいサキュバス：専用の永続デバフ・おっぱい中毒
     if (pl?.skillId && BEAM_SKILLS.has(pl.skillId)) m *= weakMul(p, 'showBeam');   // セクシーバニー：専用の永続デバフ「セクシービームに弱い」
     if (attr === 'hip') {   // お尻シーフ：専用の永続デバフ「お尻にハメられ癖」（壁ぎわ・行き止まりでは倍）

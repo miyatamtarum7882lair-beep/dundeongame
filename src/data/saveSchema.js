@@ -2,7 +2,8 @@
 import { ENEMIES } from './enemies.js';
 import { selectedWeapon } from './weapons.js';
 
-export const SAVE_VERSION = 16;   // v16（2026-11-27）：アイテム・スキル・レリック・レアスキルの作り直し、盗品のクエストの削除（core/storage.js の fitReworkedRun）
+export const SAVE_VERSION = 17;   // v17（2026-11-28）：敵のスキルウェブの周回。1 周目の上限を超えて貯まっていた点は、上限までにそろえる（core/storage.js）
+// v16 まで：   // v16（2026-11-27）：アイテム・スキル・レリック・レアスキルの作り直し、盗品のクエストの削除（core/storage.js の fitReworkedRun）
 
 export const DEFAULT_KEY_BINDINGS = {
   up: ['ArrowUp', 'KeyW', 'Numpad8'],

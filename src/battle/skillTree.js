@@ -2,7 +2,7 @@
 // 敵ごとのスキルツリーの計算（画面に依存しない）。ツリーの中身は data/skillTrees.js、数値は balance.js の skillTree。
 //   保存：persistent.skillTrees[子のID] = { pts: { charm, cruel, tease }, complete }（ゲームをまたいで残る）
 //   段は点の累計で決まる（stageNeed を順に足した値に届いたら、その段）
-import { SKILL_TREES, BRANCH_IDS, BRIDGES, ZONE_SIZE, MINOR_NODES } from '../data/skillTrees.js';
+import { SKILL_TREES, BRANCH_IDS, BRIDGES, ZONE_SIZE, MINOR_NODES, lapReward } from '../data/skillTrees.js';
 import { LINEAGE_CORES, WEB_SLOTS, lineageOf } from '../data/lineages.js';
 
 export function treeDefOf(speciesId) {
@@ -81,6 +81,7 @@ export function addTreePoints(p, speciesId, points, B) {
   const st = treeState(p, speciesId);
   const events = [];
   const openBefore = new Set(openBridges(p, speciesId, B).map((x) => x.id));
+  const lapBefore = lapSnapshot(st, B);
   for (const [branch, n] of Object.entries(points ?? {})) {
     if (!BRANCH_IDS.includes(branch) || !(n > 0)) continue;
     const before = Math.min(ZONE_SIZE, stageOfPoints(st.pts[branch], B).stage);
@@ -97,6 +98,7 @@ export function addTreePoints(p, speciesId, points, B) {
     st.complete = true;
     events.push({ kind: 'treeComplete', speciesId, node: def.complete ?? null });
   }
+  events.push(...lapEvents(st, speciesId, def, lapBefore, B));
   return events;
 }
 
@@ -114,7 +116,81 @@ export function treeEffects(p, speciesId, B) {
   }
   for (const br of openBridges(p, speciesId, B)) out.push(...(def[br.a]?.[ZONE_SIZE]?.effects ?? []));   // ブリッジ
   if (st.complete) out.push(...(def.complete?.effects ?? []));   // 中央
+  // 2 周目・3 周目：その周で開いたノードは、1 周目の効果をもう一段強くする。周の中央は、その周のごほうび
+  const L = lapsCfg(B);
+  for (let k = 2; k <= L.max; k++) {
+    const f = L.boost;
+    let any = false;
+    for (const b of BRANCH_IDS) {
+      const pts = st.pts?.[b] ?? 0;
+      const n = Math.min(ZONE_SIZE, lapStageOf(pts, k, B).stage);
+      for (let i = 0; i < n; i++) out.push(...boostEffects(def[b]?.[i]?.effects, f));
+      const m = lapMinorOpen(pts, k, B);
+      for (let i = 0; i < m; i++) out.push(...boostEffects(MINOR_NODES[b]?.[i]?.effects, f));
+      if (n || m) any = true;
+    }
+    if (!any) break;
+    for (const br of lapBridges(st, k, B)) out.push(...boostEffects(def[br.a]?.[ZONE_SIZE]?.effects, f));
+    if (lapDone(st, k, B)) out.push(...(lapReward(speciesId, k)?.effects ?? []));
+  }
   return out;
+}
+
+// ---- 周回（2026-11-28。balance.skillTree.laps）：点は 1 周目からの通し。1 周目の 54 点の先が 2 周目、その先が 3 周目 ----
+const lapsCfg = (B) => B.skillTree.laps ?? { max: 1, needMul: [1], boost: 0.5 };
+const lapTotal = (B) => B.skillTree.stageNeed.reduce((a, b) => a + b, 0);
+/** k 周目が始まる点（通し） */
+export function lapStart(k, B) {
+  let s = 0;
+  for (let i = 1; i < k; i++) s += lapTotal(B) * (lapsCfg(B).needMul[i - 1] ?? 1);
+  return s;
+}
+/** k 周目の中の点（1 周目の点にならした値。周の点は needMul 倍いるので、割って 1 周目と同じ段の目安で見る） */
+function lapLocal(pts, k, B) {
+  return Math.max(0, pts - lapStart(k, B)) / (lapsCfg(B).needMul[k - 1] ?? 1);
+}
+/** k 周目の段（0〜5） */
+export function lapStageOf(pts, k, B) {
+  return pts > lapStart(k, B) ? stageOfPoints(lapLocal(pts, k, B), B) : { stage: 0, next: null, from: 0 };
+}
+function lapMinorOpen(pts, k, B) {
+  return pts > lapStart(k, B) ? minorOpenCount(lapLocal(pts, k, B), B) : 0;
+}
+function lapBridges(st, k, B) {
+  const full = (b) => lapStageOf(st.pts?.[b] ?? 0, k, B).stage >= ZONE_SIZE + 1;
+  return BRIDGES.filter((br) => full(br.a) && full(br.b));
+}
+function lapDone(st, k, B) {
+  return BRANCH_IDS.every((b) => lapStageOf(st.pts?.[b] ?? 0, k, B).stage >= B.skillTree.completeAt);
+}
+/** 1 周目の効果を、もう一段（f 倍ぶん）強くした効果。技・flag・set は、くり返さない */
+function boostEffects(effects, f) {
+  const out = [];
+  for (const e of effects ?? []) {
+    if (e.kind === 'mul' || e.kind === 'skillMul' || e.kind === 'meterGain' || e.kind === 'ultMul') out.push({ ...e, value: 1 + (e.value - 1) * f });
+    else if (e.kind === 'meterDrain') out.push({ ...e, per: e.per * f });
+    else if (e.kind === 'onHit') out.push({ ...e, chance: (e.chance ?? 1) * f });
+    else if (e.kind === 'cfg' && e.add != null) out.push({ ...e, add: e.add * f });
+    else if (e.kind === 'cfg' && e.mul != null) out.push({ ...e, mul: 1 + (e.mul - 1) * f });
+  }
+  return out;
+}
+
+/** 回り終えた周の数（0〜max）。1 周目の中央（完全体）で 1 */
+export function lapsDone(p, speciesId, B) {
+  const st = p?.skillTrees?.[speciesId];
+  if (!st || !treeDefOf(speciesId)) return 0;
+  let n = 0;
+  for (let k = 1; k <= lapsCfg(B).max; k++) {
+    if (k === 1 ? !st.complete : !lapDone(st, k, B)) break;
+    n = k;
+  }
+  return n;
+}
+
+/** いまの周（1〜max）。回り終えた周の次（最後の周を回り終えたら max） */
+export function treeLap(p, speciesId, B) {
+  return Math.min(lapsCfg(B).max, lapsDone(p, speciesId, B) + 1);
 }
 
 /** 開いているブリッジ（隣り合う 2 つのゾーンが、両方とも伸びきったもの） */
@@ -181,15 +257,20 @@ export function treeSkillsOf(p, speciesId, B) {
 
 /**
  * 伸ばしたい枝：まだ最後の段に届いていない枝のうち、次の段まで（割合で）いちばん近いもの。
- * ツリーの無い子・完全体の子は null
+ * ツリーの無い子・最後の周を回り終えた子は null
  */
 export function wantBranch(p, speciesId, B) {
-  if (!treeDefOf(speciesId) || treeComplete(p, speciesId)) return null;
+  if (!treeDefOf(speciesId)) return null;
+  // 周回：完全体のあとは、いまの周で伸ばしたい枝（最後の周を回り終えたら null）
+  const done = lapsDone(p, speciesId, B);
+  if (done >= lapsCfg(B).max) return null;
+  const k = done + 1;
   let best = null;
   let bestLeft = Infinity;
   for (const b of BRANCH_IDS) {
-    const pts = p?.skillTrees?.[speciesId]?.pts?.[b] ?? 0;
-    const s = stageOfPoints(pts, B);
+    const raw = p?.skillTrees?.[speciesId]?.pts?.[b] ?? 0;
+    const pts = k === 1 ? raw : lapLocal(raw, k, B);
+    const s = k === 1 ? stageOfPoints(pts, B) : lapStageOf(raw, k, B);
     if (s.next == null) continue;
     const left = (s.next - pts) / Math.max(1e-9, s.next - s.from);
     if (left < bestLeft) { bestLeft = left; best = b; }
@@ -213,5 +294,105 @@ export function treeView(p, speciesId, B) {
   });
   const open = new Set(openBridges(p, speciesId, B).map((x) => x.id));
   const bridges = BRIDGES.map((br) => ({ ...br, node: def[br.a]?.[ZONE_SIZE] ?? null, open: open.has(br.id) }));
-  return { branches, bridges, complete: Boolean(st.complete), completeNode: def.complete ?? null, favorite: def.favorite ?? [] };
+  const base = { branches, bridges, complete: Boolean(st.complete), completeNode: def.complete ?? null, favorite: def.favorite ?? [] };
+  // 周回：1 周目を回り終えたら、いまの周の進みを見せる（ノードの名前はそのまま。効果がもう一段強くなる）
+  const done = lapsDone(p, speciesId, B);
+  const lap = treeLap(p, speciesId, B);
+  const L = lapsCfg(B);
+  const lapInfo = { lap, lapsDone: done, lapMax: L.max, lapColor: LAP_COLORS[Math.min(done, LAP_COLORS.length - 1)], lapPrevColor: done ? LAP_COLORS[Math.min(done - 1, LAP_COLORS.length - 1)] : null };
+  if (done < 1) return { ...base, ...lapInfo };
+  const k = done >= L.max ? L.max : lap;   // 最後の周を回り終えたら、最後の周を見せる
+  const tag = (n) => (n ? { ...n, desc: `${n.desc}（${k} 周目：効果がもう一段強い）` } : n);
+  const lapBranches = BRANCH_IDS.map((b) => {
+    const pts = st.pts?.[b] ?? 0;
+    const ls = lapStageOf(pts, k, B);
+    const local = lapLocal(pts, k, B);
+    return {
+      id: b, label: def.branchNames?.[b] ?? null, pts: local, stage: ls.stage, zoneStage: Math.min(ZONE_SIZE, ls.stage), next: ls.next, from: ls.from,
+      nodes: (def[b] ?? []).slice(0, ZONE_SIZE).map((node, i) => ({ ...tag(node), got: i < ls.stage })),
+      minors: (MINOR_NODES[b] ?? []).map((node, i) => ({ ...tag(node), got: local >= minorNeed(i, B), need: minorNeed(i, B) }))
+    };
+  });
+  const lapOpen = new Set(lapBridges(st, k, B).map((x) => x.id));
+  return { ...base, ...lapInfo, branches: lapBranches, bridges: BRIDGES.map((br) => ({ ...br, node: tag(def[br.a]?.[ZONE_SIZE] ?? null), open: lapOpen.has(br.id) })),
+    centerGot: lapDone(st, k, B), centerNode: lapReward(speciesId, k) };   // complete は 1 周目の完全体のまま（図鑑の覚えた技など）
 }
+
+// ---- ウェブの汎用の効果（2026-11-28）：子ごとのコードを書かずに、データだけで、その子のしくみを伸ばす ----
+//   { kind: 'cfg', path, add | mul | set }        その子のしくみの数値（balance.js の girls[子のID]）を変える（webCfg）
+//   { kind: 'skillMul', skills: [...], value }    その技の吸う量（combatGirls.girlDrainMul）
+//   { kind: 'meterGain', meter, value }           たまっていくもの（girlMeters）の溜まる量（girls/common.js の addMeter）
+//   { kind: 'meterDrain', meter, per, max }       たまっていくものが多いほど、吸う量が増える（max で ×(1 + per)）
+//   { kind: 'onHit', skills: [...] | 'any', status, turns, chance }   その子の技が当たると、主人公に一時状態（combatEnemy）
+
+const cfgCache = new WeakMap();
+const setPath = (o, path, fn) => {
+  const keys = path.split('.');
+  let cur = o;
+  for (const k of keys.slice(0, -1)) cur = cur[k] ??= {};
+  const last = keys.at(-1);
+  cur[last] = fn(cur[last]);
+};
+
+/**
+ * その子のしくみの数値に、ウェブの cfg の効果を重ねたもの（開いていなければ、balance.js のまま）。
+ *   more：ほかの子のウェブの cfg も重ねる（双子は、二人で一つのしくみ）
+ */
+export function webCfg(p, speciesId, B, more = []) {
+  const base = B.girls?.[speciesId];
+  if (!base || !p) return base;
+  const effs = [speciesId, ...more].flatMap((id) => treeEffects(p, id, B)).filter((e) => e.kind === 'cfg');
+  if (!effs.length) return base;
+  const key = `${speciesId}|${effs.map((e) => `${e.path}:${e.add ?? ''}:${e.mul ?? ''}:${e.set ?? ''}`).join(';')}`;
+  let m = cfgCache.get(p);
+  if (!m) cfgCache.set(p, (m = new Map()));
+  const hit = m.get(key);
+  if (hit && hit.base === base) return hit.val;
+  const val = structuredClone(base);
+  // min・max：重なっても、この範囲から出ない（周回で何度も強くなるので）
+  const lim = (e, v) => Math.min(e.max ?? Infinity, Math.max(e.min ?? -Infinity, v));
+  for (const e of effs) setPath(val, e.path, (v) => lim(e, e.set != null ? e.set : ((v ?? 0) + (e.add ?? 0)) * (e.mul ?? 1)));
+  m.set(key, { base, val });
+  return val;
+}
+
+/** その技の吸う量の倍率（skillMul） */
+export function webSkillMul(p, speciesId, skillId, B) {
+  let m = 1;
+  for (const e of treeEffects(p, speciesId, B)) if (e.kind === 'skillMul' && e.skills.includes(skillId)) m *= e.value;
+  return m;
+}
+
+/** たまっていくものの、溜まる量の倍率（meterGain。メーターの名前の頭が、その子の ID） */
+export function webMeterGain(p, meterKey, B) {
+  const id = String(meterKey).split('.')[0];
+  let m = 1;
+  for (const e of treeEffects(p, id, B)) if (e.kind === 'meterGain' && e.meter === meterKey) m *= e.value;
+  return m;
+}
+
+/** 周ごとの様子（段・ブリッジ・中央）を写しておく（点を足す前と後で比べる） */
+function lapSnapshot(st, B) {
+  const out = {};
+  for (let k = 2; k <= lapsCfg(B).max; k++) {
+    out[k] = { stages: Object.fromEntries(BRANCH_IDS.map((b) => [b, Math.min(ZONE_SIZE, lapStageOf(st.pts?.[b] ?? 0, k, B).stage)])), bridges: new Set(lapBridges(st, k, B).map((x) => x.id)), done: lapDone(st, k, B) };
+  }
+  return out;
+}
+
+/** 2 周目・3 周目で開いたノード・ブリッジ・中央の知らせ（treeStage・webBridge に lap が付く。周の中央は lapComplete） */
+function lapEvents(st, speciesId, def, before, B) {
+  const after = lapSnapshot(st, B);
+  const events = [];
+  for (const [k, a] of Object.entries(after)) {
+    const lap = Number(k);
+    const b0 = before[lap];
+    for (const b of BRANCH_IDS) for (let s = b0.stages[b] + 1; s <= a.stages[b]; s++) events.push({ kind: 'treeStage', speciesId, lap, branch: b, stage: s, node: def[b]?.[s - 1] ?? null });
+    for (const br of BRIDGES) if (a.bridges.has(br.id) && !b0.bridges.has(br.id)) events.push({ kind: 'webBridge', speciesId, lap, bridge: br.id, branch: br.a, stage: ZONE_SIZE + 1, node: def[br.a]?.[ZONE_SIZE] ?? null });
+    if (a.done && !b0.done) events.push({ kind: 'lapComplete', speciesId, lap, node: lapReward(speciesId, lap) });
+  }
+  return events;
+}
+
+/** 周ごとの、開いたノードの色（1 周目 赤・2 周目 桃色・3 周目 金。回り終えた周の数で） */
+export const LAP_COLORS = ['#ff2a3d', '#ff5fd2', '#ffd36b', '#ffd36b'];

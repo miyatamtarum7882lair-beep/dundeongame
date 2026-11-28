@@ -6,13 +6,14 @@
 //     負けの証「お尻の記憶」で ×1.5。100 で、次のお尻の技が避けられない大きな一撃（フラッシュバック・吸う量 ×2）。撃ったら 0 に
 //   負けの証：座られて（拘束で）果てると「お尻の記憶」（ミニマップに、彼女の印が見えたまま）
 import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
+import { webCfg } from '../../skillTree.js';
 import { treeFlag } from '../../skillTree.js';
 import { addMeter, pick } from '../common.js';
 
 const ID = 'bigHipBunny';
 const K = 'bigHipBunny.craze';
 const SYS = STAGE3_DIALOGUE[ID].sys;
-const cfg = (c) => c.B.girls[ID].craze;
+const cfg = (c) => webCfg(c.p, ID, c.B).craze;   // スキルウェブの cfg の効果を重ねた数値（battle/skillTree.js）
 const HIP = ['bhPush', 'bhDrop', 'bhBig', 'bhWiggle', 'bhUlt', 'bhCenter'];
 
 export const crazeOf = (c) => c.meter(K);

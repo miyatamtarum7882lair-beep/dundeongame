@@ -122,16 +122,16 @@ console.log('rework fixes: ok');
 {
   const { migrate } = await import('../src/core/storage.js');
   const { SAVE_VERSION } = await import('../src/data/saveSchema.js');
-  assert.equal(SAVE_VERSION, 16);
+  assert.equal(SAVE_VERSION, 17);
   const old = createDefaultSave();
   old.version = 15;
   old.persistent.consumables = { manaVial: 1, charmAmulet: 2 };
   const m = migrate(structuredClone(old));
-  assert.equal(m.version, 16);
+  assert.equal(m.version, SAVE_VERSION);
   assert.equal(m.persistent.consumables.charmAmulet, undefined, 'v15 のセーブは直す');
   const now = createDefaultSave();
   now.persistent.consumables = { manaVial: 1 };
-  assert.equal(migrate(structuredClone(now)).version, 16, '今の版はそのまま');
+  assert.equal(migrate(structuredClone(now)).version, SAVE_VERSION, '今の版はそのまま');
 }
 console.log('save version 16: ok');
 

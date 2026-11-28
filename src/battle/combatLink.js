@@ -8,7 +8,7 @@
 //     （主人公のとなりの、ちょうど反対どうしのマス）。2 人の吸う量が増え、拘束を選びやすくなる
 //   敵を強くするのは攻めだけ（守りは変えない）。ターンの終わりに数え直す（linkTurn）
 import { chebyshev } from '../dungeon/gridMath.js';
-import { LINEAGES, WEB_LINKS, lineageOf } from '../data/lineages.js';
+import { LINEAGES, WEB_LINKS, lineageOf, formationSize } from '../data/lineages.js';
 import { linkReadyOf } from './skillTree.js';
 
 const keyOf = (s) => `${s.groups.map((g) => `${g.lineage}:${g.units.length}`).join(',')}|${s.pincers.map((x) => `${x.a.id}-${x.b.id}`).join(',')}`;
@@ -21,7 +21,7 @@ export const linkMethods = {
 
   /** 陣形になる人数（系統の人数。まわり 8 マスに入る数まで） */
   linkFormSize(lineage) {
-    return Math.min(8, LINEAGES[lineage]?.count ?? 99);
+    return LINEAGES[lineage] ? formationSize(lineage) : 99;
   },
 
   /** いまの連携を数える：{ groups:[{ lineage, units, form, mul }], pincers:[{ link, a, b }] } */

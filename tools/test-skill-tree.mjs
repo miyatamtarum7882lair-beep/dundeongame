@@ -45,7 +45,8 @@ import { SKILL_TREES } from '../src/data/skillTrees.js';
   assert.ok(Math.abs(treeMul(p, 'kissDevil', 'climaxDrain', B) - 1.2) < 1e-9, 'くちびるの道 2 つ目：寸止めキス（絶頂の瞬間 +20%）');
   assert.ok(Math.abs(treeMul(p, 'kissDevil', 'drain', B) - 1.02) < 1e-9, '間の小さなノード 1 つで、吸う量 +2%');
   ev = addTreePoints(p, 'kissDevil', { cruel: 60 }, B);
-  assert.equal(ev.length, 4, '一度に何段でも上がる（ゾーンは 4 つまで）');
+  assert.equal(ev.filter((e) => !e.lap).length, 4, '一度に何段でも上がる（ゾーンは 4 つまで）');
+  assert.equal(ev.filter((e) => e.lap === 2).length, 1, '1 周目の上限を超えた点は、2 周目へ（2026-11-28）');
   assert.equal(branchStage(p, 'kissDevil', 'cruel', B), 5);
   assert.equal(treeComplete(p, 'kissDevil'), false);
   assert.deepEqual(openBridges(p, 'kissDevil', B), [], '隣のゾーンが伸びきっていなければ、ブリッジは開かない');
@@ -58,11 +59,12 @@ import { SKILL_TREES } from '../src/data/skillTrees.js';
   assert.ok(ev.some((e) => e.kind === 'treeComplete'), 'ブリッジが 3 つとも開くと、中央（完全体）');
   assert.equal(webOpenCount(p, 'kissDevil', B), 28, 'ゾーン 24（大 12・小 12）・ブリッジ 3・中央 1');
   assert.equal(treeComplete(p, 'kissDevil'), true);
-  assert.equal(addTreePoints(p, 'kissDevil', { tease: 10 }, B).length, 0, '完全体は一度だけ');
+  assert.equal(addTreePoints(p, 'kissDevil', { tease: 10 }, B).filter((e) => e.kind === 'treeComplete').length, 0, '完全体は一度だけ（そのあとの点は、2 周目へ）');
   const v = treeView(p, 'kissDevil', B);
   assert.equal(v.complete, true);
-  assert.ok(v.branches.every((b) => b.stage === 5 && b.zoneStage === 4 && b.nodes.length === 4 && b.nodes.every((n) => n.got)));
-  assert.ok(v.bridges.length === 3 && v.bridges.every((x) => x.open && x.node));
+  // 完全体のあとは、2 周目の進みを見せる（2026-11-28。周回は test-web-laps.mjs）
+  assert.equal(v.lap, 2);
+  assert.ok(v.branches.every((b) => b.nodes.length === 4) && v.bridges.length === 3 && v.bridges.every((x) => x.node && !x.open), '2 周目は、はじめから');
   assert.deepEqual(addTreePoints(p, 'npcWarrior', { charm: 10 }, B), [], 'ツリーの無い子は何もしない');
   assert.equal(treeView(p, 'npcWarrior', B), null);
 }
@@ -118,27 +120,68 @@ import { SKILL_TREES } from '../src/data/skillTrees.js';
   addTreePoints(p, 'kissDevil', { tease: 1.5, cruel: 8 }, B);
   assert.equal(wantBranch(p, 'kissDevil', B), 'cruel', '凶悪は 2 段目まであと 1 点（割合でいちばん近い）');
   addTreePoints(p, 'kissDevil', { charm: 60, cruel: 60, tease: 60 }, B);
-  assert.equal(wantBranch(p, 'kissDevil', B), null, '完全体は、もう伸ばさない');
+  assert.ok(wantBranch(p, 'kissDevil', B), '完全体のあとも、2 周目を伸ばしたがる（2026-11-28）');
+  addTreePoints(p, 'kissDevil', { charm: 999, cruel: 999, tease: 999 }, B);
+  assert.equal(wantBranch(p, 'kissDevil', B), null, '最後の周を回り終えたら、もう伸ばさない');
   for (const b of ['charm', 'cruel', 'tease']) assert.ok(B.skillTree.want[b], b);
   assert.ok(B.skillTree.want.cruel.bind > 1 && B.skillTree.want.charm.showOff > 1 && B.skillTree.want.tease.edgeSec > 1);
 }
 
 console.log('skill tree / climax kinds: ok');
 
-// ---- スキルウェブの全体図：41 人・9 系統。セルの座標は重ならない ----
+// ---- スキルウェブの全体図（2026-11-28）：系統の人数は自由。席・段の目安・陣形は、members から。ウェブは重ならない ----
 {
-  const { WEB_SLOTS, LINEAGES, lineageOf, lineageMates } = await import('../src/data/lineages.js');
+  const L = await import('../src/data/lineages.js');
+  const { WEB_SLOTS, LINEAGES, lineageOf, lineageMates, lineageSize, formationSize, LINEAGE_CORES } = L;
   const { ENEMIES } = await import('../src/data/enemies.js');
-  assert.equal(WEB_SLOTS.length, 41, '41 人');
-  assert.equal(Object.keys(LINEAGES).length, 9, '9 系統');
-  assert.equal(new Set(WEB_SLOTS.map((s) => `${s.q},${s.r}`)).size, 41, 'セルが重ならない');
   for (const e of ENEMIES) assert.ok(lineageOf(e.id), `${e.id} に系統がある`);
-  assert.equal(WEB_SLOTS.filter((s) => s.role === 'final').length, 1, '最終ボスはサキュバスに 1 人');
+  assert.equal(WEB_SLOTS.filter((s) => s.id).length, ENEMIES.filter((e) => lineageOf(e.id)).length, 'いる子は、みんな席がある');
+  assert.equal(new Set(WEB_SLOTS.filter((s) => s.id).map((s) => s.id)).size, WEB_SLOTS.filter((s) => s.id).length, '同じ子が 2 つの系統にいない');
+  assert.equal(WEB_SLOTS.filter((s) => s.role === 'final').length, 1, '最終ボスの空き席は、サキュバスに 1 つ');
   assert.equal(WEB_SLOTS.find((s) => s.role === 'final').lineage, 'succubus');
-  assert.equal(WEB_SLOTS.filter((s) => s.role === 'boss').length, 3, 'メイド長と、おひめさま（アイドル系統のボス）と、カジノのバニー（バニー系統のボス）');
   assert.equal(WEB_SLOTS.find((s) => s.role === 'boss' && s.lineage === 'idol').id, 'princess');
-  assert.deepEqual(lineageMates('kissDevil'), ['pinkBreathImp', 'soleImp', 'twinAngel'], '小悪魔：キス小悪魔・桃色吐息小悪魔・あしうら小悪魔・ささやきの双子（2026-11-27）');
+  assert.equal(WEB_SLOTS.find((s) => s.role === 'boss' && s.lineage === 'maid' && !s.id).label, 'メイド長', 'メイド長は、まだいない席');
+  const bunny = WEB_SLOTS.filter((s) => s.lineage === 'bunny');
+  assert.equal(bunny.at(-1).id, 'casinoBunny', 'ボスは、系統の最後の席');
   assert.deepEqual(lineageMates('thiefChan'), ['hipThief'], 'シーフ：シーフちゃんとお尻シーフ');
+  // 人数から：段の目安・陣形
+  for (const lin of Object.keys(LINEAGES)) {
+    const n = lineageSize(lin);
+    assert.equal(LINEAGE_CORES[lin].at.length, 4);
+    assert.ok(LINEAGE_CORES[lin].at.every((a, k, arr) => !k || a > arr[k - 1]), `${lin}：段の目安が増えていく`);
+    assert.equal(formationSize(lin), Math.max(2, Math.min(8, n)));
+  }
+  assert.ok(LINEAGE_CORES.bunny.at[0] > LINEAGE_CORES.thief.at[0], '人数の多い系統ほど、段の目安が大きい');
+  // 系統に子を足す・消すと、それだけで席・段・陣形が変わる（ほかは書き直さない）
+  const { WEB_WORLD, buildWebWorld } = await import('../src/ui/webWorld.js');
+  const gap = (P) => { let m = Infinity; for (let a = 0; a < P.length; a++) for (let b = a + 1; b < P.length; b++) m = Math.min(m, Math.hypot(P[a].x - P[b].x, P[a].y - P[b].y)); return m; };
+  // 全体図：ウェブどうしが重ならない（ウェブの半径はおよそ 410）
+  assert.ok(gap(WEB_WORLD.places) > 850, `ウェブの間 ${Math.round(gap(WEB_WORLD.places))}`);
+  assert.equal(WEB_WORLD.places.length, WEB_SLOTS.length);
+  // 子を足す・消す：members を変えるだけで、席・段の目安・陣形・全体図が作り直される（ほかは書き直さない）
+  const keepThief = [...LINEAGES.thief.members];
+  const keepBunny = [...LINEAGES.bunny.members];
+  const at0 = LINEAGE_CORES.bunny.at[0];
+  LINEAGES.bunny.members.push('meltBunny', 'clingBunny', 'loveBunny', 'pleadBunny', 'nobodyYet');   // 1 つの系統に 11 人（いない ID は飛ばす）
+  LINEAGES.gal.members = LINEAGES.gal.members.filter((id) => id !== 'meltBunny' && id !== 'clingBunny');
+  LINEAGES.idol.members = LINEAGES.idol.members.filter((id) => id !== 'loveBunny' && id !== 'pleadBunny');
+  LINEAGES.thief.members = ['hipThief'];   // 1 人だけの系統
+  L.rebuildLineages();
+  assert.equal(lineageSize('bunny'), 10);
+  assert.equal(WEB_SLOTS.filter((s) => s.lineage === 'bunny').at(-1).id, 'casinoBunny', 'ボスは、足しても最後の席');
+  assert.ok(LINEAGE_CORES.bunny.at[0] > at0, '人数が増えると、段の目安も大きく');
+  assert.equal(formationSize('bunny'), 8, '陣形は 8 人まで');
+  assert.equal(lineageOf('meltBunny'), 'bunny');
+  const W2 = buildWebWorld();
+  assert.ok(gap(W2.places) > 850, `11 人の系統でも、重ならない（${Math.round(gap(W2.places))}）`);
+  assert.equal(W2.places.filter((x) => x.lineage === 'thief').length, 1);
+  // もとに戻す
+  LINEAGES.thief.members = keepThief;
+  LINEAGES.bunny.members = keepBunny;
+  LINEAGES.gal.members = ['peachGal', 'plumpGal', 'meltBunny', 'clingBunny'];
+  LINEAGES.idol.members = ['nigiIdol', 'loveBunny', 'pleadBunny', 'princess'];
+  L.rebuildLineages();
+  assert.equal(lineageOf('meltBunny'), 'gal');
 }
 
 // ---- 中央が開くと、同じステージの子（同じ系統の子は多め）のウェブも進む ----

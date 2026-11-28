@@ -28,6 +28,8 @@
 //   たまっていくもの（meter）：save.currentRun.girlMeters（画面の表示は data/girlMeters.js）
 import { GIRL_KITS } from './girls/index.js';
 import { STAGE1_WEB_MILESTONES } from '../data/stage1Rework.js';
+import { treeEffects, webSkillMul } from './skillTree.js';
+import { SKILL_DEFS } from '../data/skills.js';
 
 export const girlMethods = {
   girlKitOf(e) {
@@ -113,7 +115,30 @@ export const girlMethods = {
   },
 
   girlDrainMul(e, skillId, flags) {
-    return (this.girlHook('drainMul', e, skillId, flags) ?? 1) * (this.burstHabitDrainMul?.(e) ?? 1);   // 負けぐせ：その子の技で吸われやすい
+    return (this.girlHook('drainMul', e, skillId, flags) ?? 1) * (this.burstHabitDrainMul?.(e) ?? 1) * this.webDrainMul(e, skillId);   // 負けぐせ：その子の技で吸われやすい
+  },
+
+  /** スキルウェブの汎用の効果：その技の吸う量（skillMul）・たまっていくものが多いほど（meterDrain） */
+  webDrainMul(e, skillId) {
+    if (!e?.speciesId) return 1;
+    let m = webSkillMul(this.p, e.speciesId, skillId, this.B);
+    const ult = Boolean(SKILL_DEFS[skillId]?.ultimate);
+    for (const x of treeEffects(this.p, e.speciesId, this.B)) {
+      if (x.kind === 'ultMul' && ult) m *= x.value;   // 周回の「必殺技・改」
+      if (x.kind !== 'meterDrain') continue;
+      m *= 1 + x.per * Math.max(0, Math.min(1, this.meter(x.meter) / (x.max ?? 100)));
+    }
+    return m;
+  },
+
+  /** スキルウェブの汎用の効果：その子の技が当たると、主人公に一時状態（onHit） */
+  webOnHit(e, pl) {
+    if (!e?.speciesId || this.bound || this.climax?.isClimax?.()) return;
+    for (const x of treeEffects(this.p, e.speciesId, this.B)) {
+      if (x.kind !== 'onHit' || (x.skills !== 'any' && !x.skills.includes(pl.skillId))) continue;
+      if (Math.random() >= (x.chance ?? 1)) continue;
+      this.handleEvents(this.conditions.addStatus(x.status, x.turns ?? 1), e, pl.skillId);
+    }
   },
 
   /** 経験値を吸う量・上限の倍率（いまの階の子の expBoost。お尻シーフのハメハメ）：{ mul, capMul } か null */

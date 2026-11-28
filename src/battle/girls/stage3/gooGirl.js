@@ -6,6 +6,7 @@
 //   その階のうちに取り戻せないまま階を移ると、体の中のノードは永久になくなる（負けの証「粘液の染み」。1 つごと）。run.gooHeld
 //   粘液の檻（gooCage）：主人公を結界で囲む。中にいると、cageFillSec 秒で粘液が満ち、cageEverySec 秒ごとにノードを吸い込む（リアルタイム）
 import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
+import { webCfg } from '../../skillTree.js';
 import { treeFlag } from '../../skillTree.js';
 import { ownedHeroNodes } from '../../combatSpill.js';
 import { heroNodeDef } from '../../heroWeb.js';
@@ -14,7 +15,7 @@ import { pick } from '../common.js';
 
 const ID = 'gooGirl';
 const SYS = STAGE3_DIALOGUE[ID].sys;
-const cfg = (c) => c.B.girls[ID].absorb;
+const cfg = (c) => webCfg(c.p, ID, c.B).absorb;   // スキルウェブの cfg の効果を重ねた数値（battle/skillTree.js）
 
 /** ノードを 1 つ吸い込む（閉じて、体の中へ）。吸えたら true */
 export function absorbNode(c, e) {

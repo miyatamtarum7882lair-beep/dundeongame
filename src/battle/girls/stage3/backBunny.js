@@ -5,12 +5,13 @@
 //   リアルタイム：彼女が背後のすぐ後ろにいると、頭の上に「うしろ！」と warnSec 秒の時間制限。振り向かないと、胸を押し当てられる（脱力）
 //   またね（bkWave）：手を振って、するりと離れる
 import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
+import { webCfg } from '../../skillTree.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { behindHero, sayLater, pick } from '../common.js';
 
 const ID = 'backBunny';
 const SYS = STAGE3_DIALOGUE[ID].sys;
-const cfg = (c) => c.B.girls[ID].back;
+const cfg = (c) => webCfg(c.p, ID, c.B).back;   // スキルウェブの cfg の効果を重ねた数値（battle/skillTree.js）
 const BUST = ['bkPress', 'bkBind', 'bkUlt', 'bkCenter'];
 const HAND = ['bkStroke', 'bkBig'];
 

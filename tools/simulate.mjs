@@ -14,6 +14,7 @@
 //   npm run sim -- --only thiefChan   … その子だけを出す（女の子ごとのしくみの確かめ。技・たまっていくもの も集計する）
 //   npm run sim -- --skills           … 主人公もスキルを使い、技能・宝箱（レリック・レアスキル）を選ぶ（2026-11-27。数値を決めるため）
 //   npm run sim -- --rares            … レアスキルをすべて開いた状態で始める（金の宝箱から出る）
+//   npm run sim -- --web-lap 3        … すべての子のスキルウェブを、その周まで回り終えた状態で始める（0〜3。2026-11-28 の周回を確かめる）
 //   npm run sim -- --no-bound-move    … 拘束中に、まわりの子が動かない（2026-11-27 より前のシミュレーターと同じ。比べるとき用）
 //
 // ボットの動き：階段までの道を地図から計算して1歩ずつ進み、隣に敵がいれば攻撃する。おかわりの誘いは断る。
@@ -26,6 +27,8 @@ import { Exploration } from '../src/dungeon/exploration.js';
 import { RUN_SKILLS_BY_ID, weaponTechIds } from '../src/data/runSkills.js';
 import { RELICS } from '../src/data/relics.js';
 import { chebyshev } from '../src/dungeon/gridMath.js';
+import { SKILL_TREES } from '../src/data/skillTrees.js';
+import { lapStart } from '../src/battle/skillTree.js';
 
 // ---- 引数 ----
 const args = process.argv.slice(2);
@@ -38,7 +41,8 @@ const opt = (name, def) => {
 const RUNS = Number(opt('runs', 20));
 const SEED = Number(opt('seed', 1));
 const CARRY = Boolean(opt('carry', false));
-const LEVEL = Number(opt('level', 5000));   // 基本はレベル 5000（--level で変えられる）
+const LEVEL = Number(opt('level', 5000));
+const WEB_LAP = opt('web-lap', null) == null ? null : Number(opt('web-lap', 0));   // 基本はレベル 5000（--level で変えられる）
 const CPS = Number(opt('cps', 5));
 const CHOICE = String(opt('choice', 'resist'));
 const MINUTES = Number(opt('minutes', 15));
@@ -95,6 +99,10 @@ function runOnce(save, index) {
   if (THEME) save.persistent.debugSettings = { ...(save.persistent.debugSettings ?? {}), floorTheme: String(THEME) };
   if (ONLY) save.persistent.debugSettings = { ...(save.persistent.debugSettings ?? {}), enemySpawnWeights: Object.fromEntries(B.dungeon.enemySpecies.map((id) => [id, id === ONLY ? 1 : 0])) };
   save.currentRun.seed = (Math.random() * 0xffffffff) >>> 0;
+  if (WEB_LAP != null) {   // すべての子のウェブを、その周まで回り終えた状態に（毎回そろえる）
+    const pts = WEB_LAP > 0 ? lapStart(WEB_LAP + 1, B) : 0;
+    save.persistent.skillTrees = Object.fromEntries(Object.keys(SKILL_TREES).map((id) => [id, { pts: { charm: pts, cruel: pts, tease: pts }, complete: WEB_LAP > 0 }]));
+  }
   if (RARES) save.persistent.rareSkills = Object.fromEntries(['rareBlade', 'rareEndure', 'rareReason', 'rareSeal', 'rareVow', 'rareGuide'].map((id) => [id, true]));
   const rp0 = save.persistent.rp ?? 0;
   save.currentRun.floor = 1;

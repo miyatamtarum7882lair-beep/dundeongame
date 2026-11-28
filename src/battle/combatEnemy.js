@@ -33,7 +33,7 @@ import { finisherStage } from '../data/finisherStyles.js';
 import { hasAbility } from './combatAdventurer.js';
 import { applyStyleWeights, ambushWaiting, styleShowOffMul } from './enemyStyle.js';
 import { expFocusOf } from './combatClimax.js';
-import { treeSkillsOf } from './skillTree.js';
+import { treeSkillsOf, treeFlag } from './skillTree.js';
 import { weakStageTo } from './weakness.js';
 import { evAssistHolding, evOutsider } from './girls/girlEvent.js';
 
@@ -627,7 +627,12 @@ export const enemyMethods = {
     const name = DEFEAT_SKILLS[skillId]?.name ?? SKILL_STAGES[skillId]?.name ?? skillId;
     const tag = unit ? this.girlHook?.('skillTag', unit, skillId) : null;   // 女の子のしくみ（見習いサキュバスの実習済み）
     const base = tag ? `${name}・${tag}` : name;
-    return unit && isEvolved(this.p, unit.speciesId, skillId) ? `${base}・改` : base;
+    return unit && (isEvolved(this.p, unit.speciesId, skillId) || this.ultKai(unit, skillId)) ? `${base}・改` : base;
+  },
+
+  /** ウェブの 2 周目のごほうび「必殺技・改」が開いていて、その技が必殺技か */
+  ultKai(unit, skillId) {
+    return Boolean(unit?.speciesId && SKILL_DEFS[skillId]?.ultimate && treeFlag(this.p, unit.speciesId, 'lap.kai', this.B));
   },
 
   shouldBanner(def, rawStage) {
@@ -930,6 +935,7 @@ export const enemyMethods = {
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) this.eco.steal(e, pl.skillId);
       // （2026-11-27：盗品の闇取引は削除。装備は盗まれない）   // 盗品の闇取引：装備も盗まれる
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) onLand(this, pl);
+      if (!pl.blocked && !this.defeated) this.webOnHit(e, pl);   // スキルウェブ：当たると一時状態（onHit）
       if (!pl.blocked && !this.defeated) this.girlHook('skillHit', e, pl);   // 女の子ごとのしくみ
       if (!pl.blocked && !this.defeated) this.girlOtherHit(e, pl);   // ほかの子のしくみ（甘やかしお姉さんの慰め など）
       this.debuffFrom = null;
@@ -1466,7 +1472,7 @@ export const enemyMethods = {
   strikePlan(skillId, crit = false, e = null) {
     const CS = this.B.charmStrike;
     const own = CS.bySkill[skillId] ?? {};
-    const power = this.strikePower(skillId);
+    const power = Math.min(4, this.strikePower(skillId) + (e && this.ultKai(e, skillId) ? 1 : 0));   // 必殺技・改：演出が一段派手
     const sizeMul = CS.powerSize?.[power] ?? 1;
     const fx = this.strikeFx(skillId, e);
     const pattern = fx.pulse ?? own.pattern ?? this.strikePatternOf(skillId);

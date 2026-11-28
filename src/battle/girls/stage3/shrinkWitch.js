@@ -5,11 +5,12 @@
 //   得意技「お尻の下の世界」は、小さいときだけ
 //   負けの証：小さいまま彼女で果てると「縮みぐせ」（冒険を始めるとき、1 階のあいだ小さいまま）
 import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
+import { webCfg } from '../../skillTree.js';
 import { pick } from '../common.js';
 
 const ID = 'shrinkWitch';
 const SYS = STAGE3_DIALOGUE[ID].sys;
-const cfg = (c) => c.B.girls[ID].shrink;
+const cfg = (c) => webCfg(c.p, ID, c.B).shrink;   // スキルウェブの cfg の効果を重ねた数値（battle/skillTree.js）
 
 /** 主人公が、いま小さいか */
 export function heroSmall(c) {

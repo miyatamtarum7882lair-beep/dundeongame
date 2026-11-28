@@ -96,7 +96,7 @@ export function webNodeInfo(view, id, seed = '') {
   const n = layoutFor(seed).byId[id];
   if (!n) return null;
   let out;
-  if (n.kind === 'center') out = { ...n, got: Boolean(view?.complete), node: view?.completeNode ?? null, color: '#ffd36b', head: '中央' };
+  if (n.kind === 'center') out = { ...n, got: Boolean(view?.centerGot ?? view?.complete), node: view?.centerNode ?? view?.completeNode ?? null, color: '#ffd36b', head: view?.centerNode ? `中央（${view.lap} 周目のごほうび）` : '中央' };
   else if (n.kind === 'rare') {
     const r = view?.rares?.find((x) => x.id === n.rare);
     out = { ...n, got: Boolean(r?.got), equipped: Boolean(r?.equipped), node: r ?? null, color: '#7ff0ff', head: 'レアスキル（冒険に持っていけるのは 1 つだけ）' };
@@ -173,15 +173,17 @@ export function drawWeb(g, view, { x, y, scale = 1, ghost = false, seed = '', ho
   const info = Object.fromEntries(L.nodes.map((n) => [n.id, webNodeInfo(view, n.id, seed)]));
   const P = (n) => ({ x: x + n.x * scale, y: y + n.y * scale });
   const open = (id) => (id === 'c' ? true : info[id]?.got);
+  const RED = view?.lapColor ?? '#ff2a3d';   // 開いたノードの色（周回：1 周目 赤・2 周目 桃色・3 周目 金）
+  const PREV = view?.lapPrevColor ?? null;    // 回り終えた周の色（まだ開いていないノードの縁に、うっすら）
   g.save();
   g.lineCap = 'round';
   for (const [a, b] of L.edges) {
     const pa = P(L.byId[a]);
     const pb = P(L.byId[b]);
     const lit = !ghost && open(a) && open(b);
-    g.strokeStyle = lit ? '#ff2a3d' : ghost ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.16)';
+    g.strokeStyle = lit ? RED : ghost ? 'rgba(255,255,255,0.06)' : PREV ? `${PREV}55` : 'rgba(255,255,255,0.16)';
     g.lineWidth = Math.max(1, (lit ? 5 : 2.2) * scale);
-    if (lit) { g.shadowColor = '#ff2a3d'; g.shadowBlur = 10 * scale; } else g.shadowBlur = 0;
+    if (lit) { g.shadowColor = RED; g.shadowBlur = 10 * scale; } else g.shadowBlur = 0;
     g.beginPath();
     g.moveTo(pa.x, pa.y);
     g.lineTo(pb.x, pb.y);
@@ -194,14 +196,14 @@ export function drawWeb(g, view, { x, y, scale = 1, ghost = false, seed = '', ho
     const got = !ghost && it.got;
     const r = nodeRadius(n.kind) * scale;
     g.save();
-    if (got) { g.shadowColor = '#ff2a3d'; g.shadowBlur = 14 * scale; }
+    if (got) { g.shadowColor = RED; g.shadowBlur = 14 * scale; }
     g.beginPath();
     if (n.kind === 'bridge') { g.moveTo(p.x, p.y - r); g.lineTo(p.x + r, p.y); g.lineTo(p.x, p.y + r); g.lineTo(p.x - r, p.y); g.closePath(); } else if (n.kind === 'rare') { for (let k = 0; k < 6; k++) { const a = (k * Math.PI) / 3 - Math.PI / 2; if (k) g.lineTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); else g.moveTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); } g.closePath(); } else g.arc(p.x, p.y, r, 0, Math.PI * 2);
     g.fillStyle = ghost ? 'rgba(40,32,48,0.45)' : got ? '#3a0d1c' : '#1b1521';
     g.fill();
     g.shadowBlur = 0;
     g.lineWidth = Math.max(1, (got ? 3.5 : 2) * scale);
-    g.strokeStyle = ghost ? 'rgba(255,255,255,0.07)' : got ? '#ff2a3d' : `${it.color}66`;
+    g.strokeStyle = ghost ? 'rgba(255,255,255,0.07)' : got ? RED : PREV ? `${PREV}aa` : `${it.color}66`;
     g.stroke();
     if (it.equipped) {   // 持っていくレアスキル：金の二重の輪
       g.lineWidth = Math.max(1.5, 3 * scale);

@@ -127,6 +127,14 @@ export function migrate(data) {
     delete h.mainWeapon;
     delete h.glove;
   }
+  // v17：敵のスキルウェブに周回ができた。前の版で、1 周目の上限を超えて貯まっていた点は、上限までにそろえる（いきなり 2 周目・3 周目にならない）
+  if (previousVersion < 17 && isPlainObject(data.persistent?.skillTrees)) {
+    const cap = B.skillTree.stageNeed.reduce((a, b) => a + b, 0);
+    for (const st of Object.values(data.persistent.skillTrees)) {
+      if (!isPlainObject(st?.pts)) continue;
+      for (const k of Object.keys(st.pts)) if (typeof st.pts[k] === 'number') st.pts[k] = Math.min(st.pts[k], cap);
+    }
+  }
   data.version = SAVE_VERSION;
   return data;
 }

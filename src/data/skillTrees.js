@@ -98,3 +98,21 @@ export const SKILL_TREES = {
   meltBunny: MLT_TREE, bigHipBunny: BH_TREE, pleadBunny: PLD_TREE, backBunny: BK_TREE, loveBunny: LV_TREE,
   pamperOnee: PMP_TREE, shrinkWitch: SHR_TREE, gooGirl: GOO_TREE, clingBunny: CL_TREE, casinoBunny: CAS_TREE
 };
+
+// ---- 周回のごほうび（2026-11-28。balance.skillTree.laps）：その周の中央が開くと ----
+//   2 周目「必殺技・改」：その子の必殺技（ultimate の技）の吸う量 ×1.4。技の名前に「・改」、チャームポイントの演出が一段派手に
+//   3 周目「極み」：その子のいちばんの特徴がきわまる。子ごとの中身は、ウェブの laps[3]（無ければ、吸う量・絶頂の瞬間 ×1.3）
+//   どの周も、子のウェブに laps[k] を書けば、その子だけのごほうびにできる
+const LAP_DEFAULT = {
+  2: { name: '必殺技・改', desc: '必殺技の吸う量 ×1.4。名前に「・改」が付き、演出が一段派手になる', effects: [{ kind: 'ultMul', value: 1.4 }, { kind: 'flag', id: 'lap.kai' }] },
+  3: { name: '極み', desc: '吸う量 ×1.3・絶頂の瞬間 ×1.3', effects: [{ kind: 'mul', key: 'drain', value: 1.3 }, { kind: 'mul', key: 'climaxDrain', value: 1.3 }] }
+};
+
+/** k 周目の中央のごほうび（{ name, desc, effects }） */
+export function lapReward(speciesId, k) {
+  const own = SKILL_TREES[speciesId]?.laps?.[k];
+  const base = LAP_DEFAULT[k];
+  if (!own) return base ?? null;
+  // 2 周目の「改」は、子ごとのごほうびにも付ける
+  return k === 2 && base ? { ...own, effects: [...base.effects, ...own.effects] } : own;
+}

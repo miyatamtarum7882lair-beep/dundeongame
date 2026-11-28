@@ -5,13 +5,14 @@
 //   振りほどく：くっついている彼女を叩くと、我慢を shakeMp 払って、振りほどける（腕が抜ける）
 //   得意技「ずっといっしょ」は、くっついて bigAfter ターンから
 import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
+import { webCfg } from '../../skillTree.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { pick } from '../common.js';
 import { treeFlag } from '../../skillTree.js';
 
 const ID = 'clingBunny';
 const SYS = STAGE3_DIALOGUE[ID].sys;
-const cfg = (c) => c.B.girls[ID].cling;
+const cfg = (c) => webCfg(c.p, ID, c.B).cling;   // スキルウェブの cfg の効果を重ねた数値（battle/skillTree.js）
 
 export function clingOwner(c) {
   const cl = c.save.currentRun.cling;

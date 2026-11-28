@@ -6,13 +6,14 @@
 //   唇の跡（kissBunny.lips。0〜5）：多いほど、彼女の口の技が深い。5 で得意技「舌を絡める深いキス」
 //   負けの証：唇の跡が満ちたまま、彼女で果てると「唇の跡」（画面のふちの唇。data/defeatMarks.js）
 import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
+import { webCfg } from '../../skillTree.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { addMeter, pick } from '../common.js';
 
 const ID = 'kissBunny';
 const K_LIPS = 'kissBunny.lips';
 const SYS = STAGE3_DIALOGUE[ID].sys;
-const cfg = (c) => c.B.girls[ID];
+const cfg = (c) => webCfg(c.p, ID, c.B);   // スキルウェブの cfg の効果を重ねた数値（battle/skillTree.js）
 const AIM_SEC = 0.4;
 
 export const lipsOf = (c) => c.meter(K_LIPS);

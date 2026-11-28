@@ -16,7 +16,7 @@ import { HERO_WEB } from '../data/heroWeb.js';
 import { heroNodeDef, heroNodeOwned } from './heroWeb.js';
 import { lineageOf } from '../data/lineages.js';
 import { expNeeded } from './damage.js';
-import { treeFlag } from './skillTree.js';
+import { treeFlag, webCfg } from './skillTree.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { weakPct } from './weakness.js';
 
@@ -386,11 +386,11 @@ export const spillMethods = {
    *   一時状態「媚薬」（吸われやすい）。絶頂が終わる・階を移ると、抜ける（aphroClear）
    */
   aphroGain(n = 1) {
-    const P = this.B.girls.witchSuccubus?.potion;
+    const P = webCfg(this.p, 'witchSuccubus', this.B)?.potion;   // スキルウェブで変わる（媚薬の重なりの上限 など）
     if (!P) return 0;
     const run = this.save.currentRun;
     const a = (run.aphro ??= { stacks: 0, cut: 0 });
-    const max = P.stackMax + (this.exp.units.some((u) => u.speciesId === 'witchSuccubus' && treeFlag(this.p, 'witchSuccubus', 'wch.t4', this.B)) ? 2 : 0);
+    const max = P.stackMax;
     const add = Math.max(0, Math.min(n, max - a.stacks));
     if (!add) return 0;
     const hs = this.hs;
