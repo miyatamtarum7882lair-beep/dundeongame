@@ -59,6 +59,7 @@ import { girlMethods } from './combatGirls.js';
 import { releaseMethods } from './combatRelease.js';
 import { aftermathMethods } from './combatAftermath.js';
 import { spillMethods } from './combatSpill.js';
+import { earLockMethods } from './combatEarLock.js';
 import { meadowFloorMethods } from './combatMeadowFloors.js';
 import { dungeonTerrainMethods } from './combatDungeonTerrain.js';
 import { enemySynergyMethods } from './combatSynergy.js';
@@ -462,6 +463,7 @@ mixin(Combat,
   releaseMethods,
   aftermathMethods,
   spillMethods,
+  earLockMethods,
   meadowFloorMethods,
   dungeonTerrainMethods
 );

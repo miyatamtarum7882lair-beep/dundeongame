@@ -6,7 +6,7 @@
 //   唇の跡（kissBunny.lips。0〜5）：多いほど、彼女の口の技が深い。5 で得意技「舌を絡める深いキス」
 //   負けの証：唇の跡が満ちたまま、彼女で果てると「唇の跡」（画面のふちの唇。data/defeatMarks.js）
 import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
-import { webCfg } from '../../skillTree.js';
+import { webCfg, treeFlag } from '../../skillTree.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { addMeter, pick } from '../common.js';
 
@@ -22,16 +22,28 @@ function addLips(c, n) {
   return addMeter(c, K_LIPS, n, { max: cfg(c).marksMax, label: '唇の跡', color: '#ff4f7a', popupAt: 1 });
 }
 
-/** 唇が主人公に当たった（飛んできたキス・床に残ったキスを踏んだ） */
+/**
+ * リアルタイムの投げキッスの強さの段（0〜3。スキルウェブ：ぷるぷる唇 kb.markFx・キスマークのしるし kb.markFx2・唇の極み kb.markFx3）。
+ *   段が上がるほど、当たったときのハートが大きく多く、画面にキスマークが残る（1 段 1 つ・2 段 2 つ・3 段 3 つ）
+ */
+export function throwFxTier(c) {
+  return ['kb.markFx', 'kb.markFx2', 'kb.markFx3'].filter((id) => treeFlag(c.p, ID, id, c.B)).length;
+}
+
+/** 唇が主人公に当たった（飛んできたキス・床に残ったキスを踏んだ）。2026-11-28：投げキッスでは果てない（我慢が尽きても、それ以上は削れない） */
 function kissLanded(c, e, { floor = false } = {}) {
   const C = cfg(c).throw;
   const n = addLips(c, 1);
-  if (e && c.exp.units.includes(e) && !floor) c.gimmickDrain(e, C.mpRate * (1 + 0.1 * n), 'mouth', '投げキッス');
+  if (e && c.exp.units.includes(e) && !floor) c.gimmickDrain(e, C.mpRate * (1 + 0.1 * n), 'mouth', '投げキッス', { noFinish: true });
   const hero = c.exp.hero;
   const hb = c.body(hero);
-  c.fx({ type: 'burst', x: hb.x, y: hb.y - 30, shapes: ['heart', 'heartLine'], colors: ['#ff4f7a', '#ffd6ec'], count: 10, speed: [40, 120], size: [5, 9], life: 0.6, glow: true });
-  c.fx({ type: 'callout', x: hb.x + 30, y: c.head(hero).y - 30, text: floor ? 'ちゅっ……（床のキスを踏んだ）' : 'ちゅっ♡', color: '#ff4f7a', size: 18, life: 1.0, rise: 12 });
-  c.emit('se', { id: 'kissAir', gain: 0.8 });
+  const tier = throwFxTier(c);
+  c.fx({ type: 'burst', x: hb.x, y: hb.y - 30, shapes: ['heart', 'heartLine'], colors: ['#ff4f7a', '#ffd6ec', ...(tier >= 2 ? ['#ffffff'] : [])], count: 10 + 8 * tier, speed: [40, 120 + 30 * tier], size: [5, 9 + 3 * tier], life: 0.6 + 0.15 * tier, glow: true });
+  if (tier >= 1) c.fx({ type: 'ring', x: hb.x, y: c.head(hero).y + 4, r: 26 + 10 * tier, color: '#ff4f7a', width: 3, alpha: 0.8, life: 0.6 });
+  if (tier >= 2) c.fx({ type: 'wash', color: '#ff4f7a', alpha: 0.1 + 0.05 * tier, mode: 'edge', life: 0.7, inSec: 0.05 });
+  c.fx({ type: 'callout', x: hb.x + 30, y: c.head(hero).y - 30, text: floor ? 'ちゅっ……（床のキスを踏んだ）' : 'ちゅっ♡', color: '#ff4f7a', size: 18 + 3 * tier, life: 1.0, rise: 12 });
+  if (tier >= 1) c.emit('screenKissMark', { n: tier });   // 画面にキスマーク（段の数だけ）
+  c.emit('se', tier >= 1 ? { id: 'kissLayer', params: { double: tier >= 2 } } : { id: 'kissAir', gain: 0.8 });
 }
 
 export const kissBunnyKit = {

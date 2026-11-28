@@ -64,14 +64,18 @@ const wait = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) A.real
   assert.ok(t.c.hs.mp < mp0 && trainOf(t.c) > 0, 'ひっかかった：我慢が削れて、しつけも溜まる');
 }
 
-// ---- 両耳：はさまれると、我慢が削れる ----
+// ---- 両耳（2026-11-28：耳拘束に作り替え）：二人が左右の耳に吸い付くと、両耳。キスで我慢が削れる ----
 {
   const t = setup();
-  t.exp.spawnEnemy('twinAngel', t.hero.tx + 1, t.hero.ty, 30);
-  t.exp.spawnEnemy('twinDevil', t.hero.tx - 1, t.hero.ty, 30);
+  t.hero.setDir(0, 1);   // 下向き：左耳は右のマス、右耳は左のマス
+  const a = t.exp.spawnEnemy('twinAngel', t.hero.tx + 1, t.hero.ty, 30);
+  const d = t.exp.spawnEnemy('twinDevil', t.hero.tx - 1, t.hero.ty, 30);
+  assert.equal(bothEars(t.c), false, '並んでいるだけでは、両耳ではない');
+  t.c.earLockTry(a, { skillId: 'twaBlow' });
+  t.c.earLockTry(d, { skillId: 'twdBite' });
   assert.ok(bothEars(t.c), '両耳');
   const mp0 = t.c.hs.mp;
-  wait(t, 3);
+  for (let i = 0; i < 30; i++) t.c.earLockRealtime(0.1);   // 耳拘束のキスし直し（リアルタイム）
   assert.ok(t.c.hs.mp < mp0, '両耳で、我慢が削れる');
 }
 

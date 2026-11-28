@@ -24,7 +24,7 @@ import { RESIST_COLORS } from '../data/enemyThemes.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 import { ULTIMATE_BY_RACE } from '../data/ultimateSkills.js';
 import { softCrit } from './softness.js';
-import { kissKindOf } from '../data/kissSounds.js';
+import { kissKindOf, LAYERED_KISS, KISS_SE } from '../data/kissSounds.js';
 import { drainMulFor, weakShareMulFor } from './enemyMemory.js';
 import { onLand } from './enemyTraits.js';
 import { drainTakenMul } from './heroBonus.js';
@@ -713,7 +713,7 @@ export const enemyMethods = {
     const { stage } = perf;
     if (!windupOnly && perf.payload.flags?.rangedAccept) this.rangedAcceptIntro(e, perf.payload.flags.timeout);
     // キス攻撃：録音したキス・バキュームの音（終わりでフェード）
-    const kissKind = windupOnly || perf.payload.blocked ? null : kissKindOf(skillId);
+    const kissKind = windupOnly || perf.payload.blocked || LAYERED_KISS[skillId] ? null : kissKindOf(skillId);   // 重ねたキスの音を使う技は、録音のキスを鳴らさない（当たるたびに kissLayer）
     if (kissKind) this.emit('kissSound', { phase: 'start', perf, kind: kissKind, unit: e });
     if (!windupOnly) {
       const hero = this.exp.hero;
@@ -850,6 +850,7 @@ export const enemyMethods = {
       }
     }
     this.runCues(perf, 'hit', index, { hpLoss, mpLoss, expLost });
+    if (LAYERED_KISS[skillId]) this.emit('se', { id: 'kissLayer', tx: e.tx, ty: e.ty, delay: pl.strike ? B.charmStrike.beatLag : 0.08, params: { double: LAYERED_KISS[skillId] === 'double' } });   // 重ねたキスの音
     this.girlHook?.('skillBeat', e, pl, index, count);   // 女の子ごとのしくみ：拍ごと（攻撃の音が鳴る瞬間。あしうら小悪魔の踏みこぼし）
     if (index === count - 1) this.spillByStrike?.(e, skillId);   // 脚・お尻で押しつぶす子：最後の拍で、経験値をまき散らす（combatSpill.js）
     // 経験値が漏れ出る音（くちゅくちゅ、ぴゅっぴゅ）。拍が細かい技は 1 拍おき。多く漏れるほど、太く多く
@@ -937,6 +938,7 @@ export const enemyMethods = {
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) onLand(this, pl);
       if (!pl.blocked && !this.defeated) this.webOnHit(e, pl);   // スキルウェブ：当たると一時状態（onHit）
       if (!pl.blocked && !this.defeated) this.girlHook('skillHit', e, pl);   // 女の子ごとのしくみ
+      if (!pl.blocked && !this.defeated) this.earLockTry(e, pl, { force: pl.skillId === 'kbLatch' });   // 耳拘束：真横から口の技（吸いつく投げキッスは、遠くからでも）
       if (!pl.blocked && !this.defeated) this.girlOtherHit(e, pl);   // ほかの子のしくみ（甘やかしお姉さんの慰め など）
       this.debuffFrom = null;
     }
@@ -1447,6 +1449,7 @@ export const enemyMethods = {
     if (ctx?.preFlashed) stage = { ...stage, flashSec: 0 };
     if (ctx?.finisher) stage = finisherStage(stage, ctx.finisher);   // 必殺技：その子ならではの攻撃回数と間隔
     if (strike) stage = this.strikeStage(stage, strike, attr, def.se);   // チャームポイントで直接：演出がそのまま攻撃（拍 = 攻撃回数）
+    if (LAYERED_KISS[skillId]) stage = { ...stage, se: (stage.se ?? []).filter((c) => !KISS_SE.has(c.id)) };   // 重ねたキスの音（2026-11-28）：台本のキスの音のかわりに、当たるたびに鳴らす
     // 焦らし：予告で「焦らし」（受けても果てない）と出た技は、実際にも果てさせない（MP をとどめの線より上に残す）
     const forcedEdge = this.girlHook?.('edgeMode', e, skillId);   // 女の子のしくみ（イベントの 1・2 回目は焦らし、最後で果てる）
     const edge = def.category !== 'bind' && !this.bound && (forcedEdge ?? (!def.noEdge && (this.isEdgeSkill(e, skillId) || Boolean(this.sigEdgeHolding?.(e)))));   // noEdge：焦らさない技（お尻シーフのハメハメ）

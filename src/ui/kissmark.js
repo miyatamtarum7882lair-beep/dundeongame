@@ -128,7 +128,8 @@ export class KissMarkLayer {
       g.scale(mark.scaleX, mark.scaleY);
       g.globalAlpha = alpha;
       if (mark.image) {
-        g.drawImage(mark.image, -size / 2, -size / 2, size, size);
+        const h = size * (mark.image.naturalHeight || mark.image.height || 1) / (mark.image.naturalWidth || mark.image.width || 1);   // 画像の縦横の比はそのまま（2026-11-28）
+        g.drawImage(mark.image, -size / 2, -h / 2, size, h);
       } else {
         g.scale(size / 2.2, size / 2.2);
         drawLips(g);

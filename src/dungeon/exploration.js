@@ -1973,6 +1973,7 @@ export class Exploration extends Emitter {
   // 主人公の行動のあと、仲間 → 敵の順に動く
   endHeroAction(swappedAlly) {
     if (this.enemyPhase) return;
+    this.combat.earIdleReset?.();   // 耳拘束：動いた・攻撃した（耳キスで果てるまでの時間を、数え直す）
     this.turnCount += 1;
     if ((this.blindLeft ?? 0) > 0) this.blindLeft -= 1;   // 目隠しの手
     if (this.specialTiles?.some((t) => t.untilTurn != null)) this.specialTiles = this.specialTiles.filter((t) => t.untilTurn == null || t.untilTurn > this.turnCount);   // 魂の残り香が消える
@@ -2535,6 +2536,7 @@ export class Exploration extends Emitter {
       if (seen) this.combat.enemyDecide(e, { dist, sees: seen });
       return;
     }
+    if (this.combat.earLockActs?.(e)) return;   // 耳拘束：吸い付いている子は、キスし続けている（自分の番に何もしない）
     if (!boundPhase && this.combat.spillFirst?.(e, this.enemyDist(e))) return;   // 踏みこぼし：シーフ系統は、何より先にこぼれを拾いに行く
     if (!boundPhase && this.combat.sigAct?.(e)) return;   // 看板の攻め：跳び上がっている・余韻への追い打ち
     if (!boundPhase && this.combat.girlAct?.(e)) return;   // 女の子ごとのしくみ（盗んで逃げる・透明化 など）

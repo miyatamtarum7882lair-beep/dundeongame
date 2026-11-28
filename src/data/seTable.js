@@ -174,6 +174,23 @@ export const SE_TABLE = {
   // 録音したキスの音（assets/se/kissSample.mp3・vacuumSample.mp3）。無いときは合成音
   kissSample: { synth: 'kiss', gain: 2.2, spatial: true, clear: true },
   vacuumSample: { synth: 'vacuumKiss', gain: 2.0, spatial: true, clear: true },
+  // 重ねて鳴らすキスの素材（2026-11-28。assets/se/kissLayer01〜13.wav・lipSmack.wav。出典は assets/CREDITS.md）。
+  //   kissLayer：これらを少しずつずらして重ねる（main.js の playKissLayer。耳拘束のキス・一部の口の技）
+  kissLayer01: { synth: 'kiss', gain: 1.0, spatial: true, clear: true },
+  kissLayer02: { synth: 'kiss', gain: 1.0, spatial: true, clear: true },
+  kissLayer03: { synth: 'kiss', gain: 1.0, spatial: true, clear: true },
+  kissLayer04: { synth: 'kiss', gain: 1.0, spatial: true, clear: true },
+  kissLayer05: { synth: 'kiss', gain: 1.0, spatial: true, clear: true },
+  kissLayer06: { synth: 'kiss', gain: 1.0, spatial: true, clear: true },
+  kissLayer07: { synth: 'kiss', gain: 1.0, spatial: true, clear: true },
+  kissLayer08: { synth: 'kiss', gain: 1.0, spatial: true, clear: true },
+  kissLayer09: { synth: 'kiss', gain: 1.0, spatial: true, clear: true },
+  kissLayer10: { synth: 'kiss', gain: 1.0, spatial: true, clear: true },
+  kissLayer11: { synth: 'kiss', gain: 1.0, spatial: true, clear: true },
+  kissLayer12: { synth: 'kiss', gain: 1.0, spatial: true, clear: true },
+  kissLayer13: { synth: 'kiss', gain: 1.0, spatial: true, clear: true },
+  lipSmack: { synth: 'kiss', gain: 0.9, spatial: true, clear: true },
+  kissLayer: { synth: 'kiss', gain: 1.0, spatial: true, clear: true },
   bindSuck: { synth: 'bindSuck', gain: 0.9, spatial: true, clear: true },
   bindBuzz: { synth: 'bindBuzz', gain: 0.9, spatial: true },
   bindHeavy: { synth: 'bindHeavy', gain: 1.0, spatial: true },

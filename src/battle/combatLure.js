@@ -133,6 +133,7 @@ export const lureMethods = {
       }
       it.volunteered = behind;
     }
+    this.earLockFaced?.();   // 耳拘束：吸い付いている子の側へ振り向くと、振りほどきが進む
   },
 
   // 主人公が1歩動いた（探索から）。印に乗ったら、自分から食らいに行ったことになる

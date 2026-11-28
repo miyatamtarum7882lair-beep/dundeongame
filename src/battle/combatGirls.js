@@ -63,6 +63,7 @@ export const girlMethods = {
   girlRealtime(dt) {
     if (!(dt > 0)) return;
     for (const kit of this.girlKitsHere()) kit.realtime?.call(this, dt);
+    this.earLockRealtime?.(dt);   // 耳拘束（combatEarLock.js）
   },
 
   /** 主人公が壁ぎわにいる（まわり 8 マスで通れるのが、お尻シーフの wallAt 以下） */

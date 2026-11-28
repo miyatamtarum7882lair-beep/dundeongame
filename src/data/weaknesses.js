@@ -15,6 +15,8 @@ export const WEAKNESSES = {
   hip: { kind: 'attr', attr: 'hip', label: 'お尻に弱い', icon: '尻', color: '#ff9fc8', desc: 'お尻の攻めで吸われる量' },
   foot: { kind: 'attr', attr: 'foot', label: '足に弱い', icon: '足', color: '#c58bff', desc: '足の攻めで吸われる量' },
   hand: { kind: 'attr', attr: 'hand', label: '手に弱い', icon: '手', color: '#ffb36b', desc: '手の攻めで吸われる量' },
+  // 耳拘束（2026-11-28）：吸い付かれたまま長くいると、キスのたびに少しずつ溜まる
+  ear: { kind: 'ear', label: '耳が弱い', icon: '耳', color: '#d9a0ff', desc: '耳への攻め（耳拘束のキス・耳元の技）で削られる我慢' },
   edge: { kind: 'edge', label: '焦らしに弱い', icon: '焦', color: '#ffd36b', desc: '焦らしの間に、経験値が濃くなる量' },
   gaze: { kind: 'gaze', label: '見とれ癖', icon: '見', color: '#ff9fd0', desc: '見とれている間・見せつけで吸われる量' },
   tempt: { kind: 'tempt', label: '誘いに弱い', icon: '誘', color: '#ff2d86', desc: '誘いを受け入れた・あきらめたときに吸われる量' },

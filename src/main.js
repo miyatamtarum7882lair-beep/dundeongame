@@ -555,7 +555,20 @@ function spatialAudioOptions(tx, ty) {
   const hero = exploration.hero;
   const dx = tx - hero.tx;
   const dy = ty - hero.ty;
+  // 両耳をふさがれている（耳拘束）：方向つきの音から、左右と前後の向きが消える（どちらから来るか分からない。こもらせはしない）
+  if (combat.bothEarsLocked?.()) return { pan: 0, vertical: 0, behind: false };
   return spatialFromOffset(dx, dy, hero.dir, B.spatial);
+}
+
+// ---- 重ねたキスの音（2026-11-28。素材は assets/se/kissLayer01〜13・lipSmack。出典は assets/CREDITS.md）----
+//   ランダムに選んだキスの音 3 つを 0・145・310 ミリ秒で鳴らし、190 ミリ秒にリップスマックを重ねる。
+//   連続キス（double）は、さらに 2 つ（420・610 ミリ秒）。再生速度は、毎回ゆらぐ（audio.playSE のピッチのゆらぎ）
+const KISS_LAYER_IDS = Array.from({ length: 13 }, (_, i) => `kissLayer${String(i + 1).padStart(2, '0')}`);
+function playKissLayer({ pan = 0, vertical = 0, behind = false, gain = 1, double = false }) {
+  const ids = [...KISS_LAYER_IDS].sort(() => Math.random() - 0.5);
+  const at = [0, 0.145, 0.31, ...(double ? [0.42, 0.61] : [])];
+  at.forEach((t, i) => later(t, () => audio.playSE(ids[i], { pan, vertical, behind, gain: gain * (0.8 + Math.random() * 0.35) })));
+  later(0.19, () => audio.playSE('lipSmack', { pan, vertical, behind, gain: gain * 0.85 }));
 }
 // 吸った数字（drain：吸った子）：その子のチャームポイントの絵が出ていれば、ドット絵（主人公の頭の上）ではなく、絵の上に（2026-11-23）
 //   絵は数字より少し遅れて出ることがあるので、数字が出る瞬間に場所を決める
@@ -621,8 +634,13 @@ combat.on('anim', ({ unit, tag, delay = 0 }) =>
     if (loop && view.action) view.action.loop = true;
   })
 );
-combat.on('se', ({ id, tx, ty, delay = 0, behind = false, gain = 1, ally = false, params = {}, exact = false, clear = false, layered = false }) =>
+combat.on('se', ({ id, tx, ty, pan = null, delay = 0, behind = false, gain = 1, ally = false, params = {}, exact = false, clear = false, layered = false }) =>
   later(delay, () => {
+    if (id === 'kissLayer') {   // 重ねたキスの音。pan があれば、その耳の側から（耳拘束）
+      const at = pan != null ? { pan, vertical: 0, behind: false } : spatialAudioOptions(tx, ty);
+      playKissLayer({ ...at, gain, double: Boolean(params?.double) });
+      return;
+    }
     if (!layered) playSeLayers(id, tx, ty, gain, params);   // 演出の強化：大事な音に、音と揺れ・光を重ねる（data/seLayers.js）
     const position = spatialAudioOptions(tx, ty);
     audio.playSE(id, {
@@ -806,6 +824,26 @@ combat.on('kissSound', ({ phase, perf, kind, unit }) => {
   if (!cur) return;
   kissHandles.delete(perf);
   cur.handle.fade(cur.kind === 'vacuum' ? B.audio.vacuumFadeSec : 0.8);
+});
+// 耳拘束（combatEarLock.js）：キスのたびに、画面のその耳の側へキスマーク。キス小悪魔のバキュームは、吸い付いている間ずっと録音が鳴る
+combat.on('earKissMark', ({ side }) => {
+  const W = B.render.logicalWidth;
+  const H = B.render.logicalHeight;
+  // その耳の側の、画面の外寄り 3 割くらいに散らす（2026-11-28：広くした）
+  const fx = 0.05 + Math.random() * 0.27;
+  kissMarks.stamp({ x: W * (side === 'R' ? 1 - fx : fx), y: H * (0.18 + Math.random() * 0.62) });
+});
+// 画面のどこかにキスマーク（投げキッスのバニーの投げキッス：ウェブで強くなると。n こ）
+combat.on('screenKissMark', ({ n = 1 }) => { for (let i = 0; i < n; i++) kissMarks.stamp({}); });
+const earVacuumHandles = new Map();
+combat.on('earLockSound', ({ phase, id, side }) => {
+  if (phase === 'start') {
+    const h = audio.playHandle('vacuumSample', { pan: side === 'R' ? 0.9 : -0.9, gain: 1, offset: 'random', loop: true, fadeIn: 0.25 });
+    if (h) earVacuumHandles.set(id, h);
+    return;
+  }
+  const h = earVacuumHandles.get(id);
+  if (h) { earVacuumHandles.delete(id); h.fade(B.audio.vacuumFadeSec); }
 });
 combat.on('drainPulse', ({ strength = 1, delay = 0 }) =>
   later(delay, () => drainFx.pulse(strength))
@@ -1433,6 +1471,7 @@ function showBaseCamp() {
   bgm.setStage(null);   // 拠点は、いつもの曲
   if (timeMode.mode !== 'TURN') timeMode.leave();
   combat.climax.reset();
+  kissMarks.clearNow();   // 画面に残ったキスマークは、拠点に戻ったら消す（2026-11-28）
   boundCharm.clear();
   audio.setMuffle(0);
   refreshBaseHero();
@@ -2260,6 +2299,7 @@ function render() {
   }
   if (!combat.bound && !combat.defeated && !combat.intentsHidden?.()) drawIntentBadges(gHires, combat.darkTurns > 0 ? { ...dungeonView, overlays: dungeonView.overlays.filter((o) => !combat.intentHiddenFor?.(o.unit)) } : dungeonView, B, clock.time, (u) => (u.intent?.skillId ? combat.skillLabel(u.intent.skillId, u) : ''), hudScaleOf(save));
   world.drawPairBonds(gHires);
+  world.drawEarLocks(gHires);   // 耳拘束：吸い付いている子の演出
   const pairMarks = (pr) => B.pairBond.stages.map((sec) => sec / combat.bonds.durOf(pr));   // 見とれて長くなった分、印の位置もずれる
   pairView.draw(gHires, pairAnchor, (u) => combat.theme(u), (pr) => combat.bonds.progress(pr), (pr) => combat.bonds.remainingSec(pr), pairMarks, 'back');
   if (rubGaze) drawRubGazeVeil(gHires, rubGaze.k);

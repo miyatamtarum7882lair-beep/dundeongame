@@ -6,6 +6,9 @@
 const mul = (key, value) => ({ kind: 'mul', key, value });
 const skill = (id) => ({ kind: 'skill', id });
 const flag = (id) => ({ kind: 'flag', id });
+// しくみの数値を変える（battle/skillTree.js の webCfg。2026-11-28：キス小悪魔の耳拘束）
+const cfgAdd = (path, add, lim = {}) => ({ kind: 'cfg', path, add, ...lim });
+const cfgMul = (path, value, lim = {}) => ({ kind: 'cfg', path, mul: value, ...lim });
 
 // シーフちゃん（docs/girls/thiefChan.md 6 章）
 export const THIEF_TREE = {
@@ -45,16 +48,16 @@ export const KISS_TREE = {
   favorite: ['skill', 'gaze'],
   charm: [
     { name: 'どこまでも追いかけキス', desc: '「どこまでも追いかけキス」を覚える（6 マス先まで届く）', effects: [skill('kissHoming')] },
-    { name: '寸止めキス', desc: '唇が触れる寸前で止める。絶頂の瞬間の吸い上げ +20%', effects: [mul('climaxDrain', 1.2)] },
+    { name: '寸止めキス', desc: '唇が触れる寸前で止める。絶頂の瞬間の吸い上げ +20%。耳のバキュームが速く吸う（間隔 ×0.8）', effects: [mul('climaxDrain', 1.2), cfgMul('ear.vacuum.every', 0.8, { min: 0.5 })] },
     { name: 'うそのキス', desc: '投げキッス三連射 ×1.3（予告とちがう向きに曲がる）', effects: [flag('kiss.feint'), mul('drain', 1.1)] },
     { name: 'キスしてほしい？', desc: '誘い「キスしてほしい？」を覚える。受けると印 +2', effects: [skill('kissAsk')] },
     { name: 'キスの大嵐', desc: '必殺技「キスの大嵐」を覚える（市松が交互に光る予告）', effects: [skill('kissStorm'), mul('climaxDrain', 1.3)] }
   ],
   cruel: [
-    { name: '吸い込みの波', desc: '深吸いバキュームキス ×1.35', effects: [flag('kiss.wave')] },
+    { name: '吸い込みの波', desc: '深吸いバキュームキス ×1.35。耳のバキュームが強くなる速さ +50%', effects: [flag('kiss.wave'), cfgMul('ear.vacuum.ramp', 1.5, { max: 0.4 })] },
     { name: '長いすくみ', desc: '動けない時間が 3 ターンになる', effects: [flag('kiss.longPin')] },
-    { name: '深吸い', desc: '深吸いバキュームキス +60%', effects: [flag('kiss.deep'), mul('climaxDrain', 1.2)] },
-    { name: '離れないくちびる', desc: '抱きしめキスのあいだ、3 秒ごとに印 +1', effects: [flag('kiss.hugMark'), mul('drain', 1.15)] },
+    { name: '深吸い', desc: '深吸いバキュームキス +60%。耳のバキュームの上限 ×2 → ×2.5', effects: [flag('kiss.deep'), mul('climaxDrain', 1.2), cfgAdd('ear.vacuum.max', 0.5, { max: 4 })] },
+    { name: '離れないくちびる', desc: '抱きしめキスのあいだ、3 秒ごとに印 +1。耳から振りほどくのに要る振り向き +1', effects: [flag('kiss.hugMark'), mul('drain', 1.15), cfgAdd('ear.shake', 1, { max: 8 })] },
     { name: '取り囲みキス', desc: '行動が賢くなる：印が少ないうちは離れて投げキッスで印を重ね、印 3 から一気に詰める', effects: [flag('kiss.ai'), mul('drain', 1.15)] }
   ],
   tease: [
@@ -62,7 +65,7 @@ export const KISS_TREE = {
     { name: 'とろける視線', desc: '印 3 から、彼女のほうへ歩いてしまう', effects: [flag('kiss.walk3')] },
     { name: '二重のくちびる', desc: '彼女の技が当たると、印が 2 つつく。印 4 で、わざと止めて焦らす（焦らしが 1.6 倍長い）', effects: [flag('kiss.doubleMark'), flag('kiss.tease'), mul('drain', 1.15)] },
     { name: '閉じこめる、くちびるの檻', desc: '最上位技「閉じこめる、くちびるの檻」を覚える（印が一気に 3 つ）', effects: [skill('kissPrison'), mul('climaxDrain', 1.2)] },
-    { name: 'くちびるの女王', desc: '印が 6 まで重なる（印 6 のバキュームキスが、いちばん重い）', effects: [flag('kiss.queen'), mul('drain', 1.15)] }
+    { name: 'くちびるの女王', desc: '印が 6 まで重なる（印 6 のバキュームキスが、いちばん重い）。耳のバキュームで削れる我慢 ×1.3', effects: [flag('kiss.queen'), mul('drain', 1.15), cfgMul('ear.mpRate', 1.3, { max: 0.08 })] }
   ],
   complete: {
     name: '魂まで吸うバキュームキス',

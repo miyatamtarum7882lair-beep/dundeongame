@@ -1258,7 +1258,8 @@ export const B = deepFreeze(withStage1Rework({
       },
       vacuum: { pinnedWeight: 12, waveUp: 1.35, drainUp: 1.6 },   // 深吸いバキュームキス：動けないと、まず使う／吸い込みの波 4 回／+60%
       hugMarkEvery: 3,                      // 抱きしめキスで印 +1 になる間隔（秒。吸い上げの道 4 段）
-      prisonMarks: 3                        // くちびるの檻：一度に付く印
+      prisonMarks: 3,                       // くちびるの檻：一度に付く印
+      ear: { style: 'vacuum', mpRate: 0.02, shake: 3, everyMul: 1, vacuum: { every: 1.0, ramp: 0.12, max: 2, shakeAdd: 1 } }   // 耳拘束（balance.earLock）：吸い付いたまま、吸い続ける（2026-11-28）
     },
     peachGal: {
       // いつもの匂い（まわりのもや）と、とろけ（0〜100。主人公につく）
@@ -1381,6 +1382,22 @@ export const B = deepFreeze(withStage1Rework({
   // 連携（battle/combatLink.js）：主人公のまわり 8 マスの同じ系統の子。ウェブで開いたノードが openNeed 以上の子だけ加われる
   //   perMember：2 人目から 1 人ごとに吸う量 +・formMul：系統の人数がそろった陣形（三角・菱形・環）の吸う量
   //   pincerMul・pincerBindMul：前後挟み撃ち（シーフちゃん × キス小悪魔）の吸う量と、拘束の選びやすさ
+  // 耳拘束（2026-11-28。battle/combatEarLock.js）：口の技が真横から当たると、その耳に吸い付いて離れない（拘束ではない。主人公は動ける）
+  //   every：キスし直しの間隔（秒。リアルタイム。この範囲でくじ）／mpRate：1 回のキスで削れる我慢（最大値の割合。我慢だけ）
+  //   shake：振りほどくのに要る、彼女の方へ振り向く回数／decaySec：振り向かないと、この秒ごとに 1 回ぶん戻る
+  //   cooldownSec：振りほどかれてから、また吸い付けるまで／knock：はじき飛ばすマス数
+  //   weakAfterSec：吸い付かれたまま、この秒数をこえると、キスのたびに「耳が弱い」+weakPct%
+  //   vacuum（吸い付いたまま吸い続ける子。キス小悪魔）：every 秒ごと、1 回ごとに +ramp（max 倍まで）。振りほどきは +shakeAdd 回
+  //   girls[子の ID].ear に書いた値で、子ごとに上書きする（スキルウェブの cfg でも変わる）
+  earLock: {
+    every: [1.3, 2.6], everyMul: 1, mpRate: 0.025, shake: 3, decaySec: 1.5, cooldownSec: 3.5, knock: 2,
+    weakAfterSec: 6, weakPct: 0.5,
+    //   我慢が尽きても、すぐには果てない。吸い付かれたまま、主人公の番に何もせず climaxIdleSec 秒たつと、耳キスで果てる
+    //   （主人公の番のときだけ数える。女の子の技の最中・敵の番は数えない。動く・向きを変えると 0 に戻る）。果てると「耳が弱い」+climaxWeakPct%
+    climaxIdleSec: 20, climaxWeakPct: 2,
+    vacuum: { every: 1.0, ramp: 0.12, max: 2, shakeAdd: 1 },
+    bothEdgeSec: 1.6
+  },
   link: { openNeed: 8, perMember: 0.12, formMul: 1.5, pincerMul: 1.35, pincerBindMul: 2 },
   // ゲームオーバーの選択肢（ui/defeatRecapView.js・battle/defeatChoice.js）
   //   vow「悔しさを刻む」：雪辱ポイント ×rpMul。ウェブはそのまま

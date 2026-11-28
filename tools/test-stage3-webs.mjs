@@ -67,7 +67,7 @@ const openAll = (p, id) => { const st = treeState(p, id); st.pts = { charm: 54, 
   assert.equal(B.girls.kissBunny.marksMax, 5, 'もとの数値は変えない');
   // 双子：妹のウェブの数値も、姉のしくみに重なる
   openAll(t.p, 'twinDevil');
-  assert.ok(webCfg(t.p, 'twinAngel', B, ['twinDevil']).order.bothPerSec > B.girls.twinAngel.order.bothPerSec, '両耳いじめ');
+  assert.ok(webCfg(t.p, 'twinDevil', B).ear.mpRate > B.girls.twinDevil.ear.mpRate, '両耳いじめ（耳拘束）');
   // skillMul：その技の吸う量
   const kb = t.exp.spawnEnemy('kissBunny', t.hero.tx + 1, t.hero.ty, 30);
   assert.ok(t.c.webDrainMul(kb, 'kbBig') > t.c.webDrainMul(kb, 'kbPeck'), '唇の主：深いキスだけ強く');

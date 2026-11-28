@@ -298,7 +298,8 @@ export const gimmickMethods = {
   /**
    * 仕掛けで吸う（場・罠・投げキッス）。MP が尽きたら、その子のシーンへ
    */
-  gimmickDrain(owner, rate, attr = null, label = '') {
+  //   noFinish：我慢が尽きても、果てさせない（投げキッスのバニーのリアルタイムの投げキッス。2026-11-28）
+  gimmickDrain(owner, rate, attr = null, label = '', { noFinish = false } = {}) {
     if (!(rate > 0) || this.bound || this.solo || this.defeated) return 0;
     const { B, hs } = this;
     const lv = owner ? lvMul(owner.level, B) : 1;
@@ -318,7 +319,7 @@ export const gimmickMethods = {
       this.emit('drainPulse', { strength: 0.4 });
       this.emit('log', 'gimmickDrained', { label, amount: mp });
     }
-    if (this.mpSpent() && !held) this.gimmickFinish(owner, label);
+    if (this.mpSpent() && !held && !noFinish) this.gimmickFinish(owner, label);
     return mp;
   },
 

@@ -35,6 +35,8 @@ export const STAGE3_TABLE = {
       ['kbBind', '唇でふさぐ', 'mouth', 'bind', 'しゃべっちゃだーめ'],
       ['kbRain', '投げキッスの雨', 'mouth', 'pose', 'いっぱい、あげる♡'],
       ['kbLick', '舌なめずり', 'mouth', 'single', '次、どこにしよっかな～', '唇の跡を、舌でなぞられる……'],
+      // 2026-11-28：吸いつく投げキッス。遠くから当たると、唇が耳に吸い付き、彼女がその耳の側へ飛んでくる（耳拘束。battle/combatEarLock.js）
+      ['kbLatch', '吸いつく投げキッス', 'mouth', 'single', '逃がさない……ちゅっ♡', '飛んできた唇が、耳に吸い付いて離れない……'],
       ['kbBig', '舌を絡める深いキス', 'mouth', 'big', 'もう、よけさせない♡'],
       ['kbAsk', '目、閉じて？', 'mouth', 'ask', 'キスしてほしいなら、目、閉じて？'],
       ['kbSig', '唇の弾幕', 'mouth', 'sig'],
@@ -280,6 +282,11 @@ function numsOf(kind) {
   }
 }
 
+// 表の型のままでは合わない技の数値（2026-11-28）
+const NUMS_OVERRIDE = {
+  kbLatch: { range: 4, evade: 0.15 }   // 吸いつく投げキッス：遠くから
+};
+
 export const STAGE3_SKILL_DEFS = {};
 export const STAGE3_SKILL_NUMS = {};
 // イベントの選択肢だけの技（表の外）：両想いのバニーの告白
@@ -291,7 +298,7 @@ STAGE3_SKILL_NUMS.casWager = { mpRate: 0, range: 10 };
 for (const g of Object.values(STAGE3_TABLE)) {
   for (const [id, , attr, kind] of g.skills) {
     STAGE3_SKILL_DEFS[id] = kind === 'sig' ? sigDef(attr, g.sig) : defOf(kind, attr);
-    const n = numsOf(kind);
+    const n = { ...numsOf(kind), ...(NUMS_OVERRIDE[id] ?? {}) };
     STAGE3_SKILL_NUMS[id] = { ...n, ...(n.mpRate != null ? { mpRate: P(n.mpRate) } : {}), ...(n.expRate != null ? { expRate: P(n.expRate) } : {}) };
   }
 }
@@ -315,10 +322,10 @@ export const STAGE3_GIRL_CFG = {
     spill: { chance: 0.6, units: 2 },        // 胸の技が当たると、chance で経験値の雫が units 個こぼれる
     potion: { stackMax: 5, mpMaxCut: 0.04, drainUp: 0.06, steamSec: 6, steamRate: 0.01 }   // 媚薬：1 つごとに我慢の最大値 -mpMaxCut・吸われる量 +drainUp。雫は steamSec 秒で湯気に（湯気の中、毎秒 我慢の最大値の steamRate）
   },
-  kissBunny: { throw: { everySec: 2.5, speedTiles: 5, range: 6, mpRate: 0.03 }, marksMax: 5 },
+  kissBunny: { throw: { everySec: 2.5, speedTiles: 5, range: 6, mpRate: 0.03 }, marksMax: 5, ear: { style: 'kiss', mpRate: 0.025, shake: 3, everyMul: 1 } },   // ear：耳拘束（balance.earLock を上書き）
   hypnoSister: { hypno: { hit: 5, bind: 1, sway: 15, bustHypno: 20, ask: 30, seeingPerSec: 2, weakAt: 30, closeAt: 60, eventAt: 100, attackCut: 0.2, fovCut: 2 } },
-  twinAngel: { order: { sec: 5, obeyMp: 0.03, disobeyMp: 0.06, train: 10, trainMax: 100, bothPerSec: 0.01 } },
-  twinDevil: {},
+  twinAngel: { ear: { style: 'kiss', mpRate: 0.02, shake: 3, everyMul: 1, prefer: 'L' }, order: { sec: 5, obeyMp: 0.03, disobeyMp: 0.06, train: 10, trainMax: 100 } },   // 両耳（bothPerSec）は、耳拘束に作り替えた（2026-11-28）
+  twinDevil: { ear: { style: 'lick', mpRate: 0.025, shake: 3, everyMul: 1, prefer: 'R' } },   // 耳舐め
   meltBunny: { drunk: { hit: 1, heat: 3, max: 8, driftPer: 0.08 } },
   bigHipBunny: { craze: { perSec: 12, hit: 10, max: 100 } },
   pleadBunny: { plead: { max: 5, barrierTurns: 6 } },

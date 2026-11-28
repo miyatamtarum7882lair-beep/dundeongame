@@ -8,6 +8,7 @@ const BEAM_SKILLS = new Set(['bunnyBeam', 'bunnyWide', 'bunnyZero', 'bunnyUltFul
 import { addWeakness, attrWeakMul, weakMul, weakPct, globalWeakMul } from './weakness.js';
 import { addMark, markMul, markAdd } from './defeatMarks.js';
 import { webCfg } from './skillTree.js';
+import { EAR_SKILLS } from '../data/kissSounds.js';
 import { MARK_PLACES } from '../data/defeatMarks.js';
 import { hasCharmAttr } from '../data/charmAttrs.js';
 import { relicEff } from './heroBonus.js';
@@ -156,7 +157,8 @@ export const weaknessMethods = {
     if (attr === 'mouth') m *= markMul(p, 'mouthDrain');
     if ((this.save.currentRun.shrinkUntil ?? -1) >= (this.exp?.turnCount ?? 0)) m *= 1 + (webCfg(this.p, 'shrinkWitch', this.B)?.shrink?.drainUp ?? 0);   // 小さくする魔女：小さいあいだ   // 負けの証「唇の跡」（投げキッスのバニー）
     if (attr === 'bust') m *= weakMul(p, 'bustSlave') * this.bustAddictMul();   // おっぱいサキュバス：専用の永続デバフ・おっぱい中毒
-    if (pl?.skillId && BEAM_SKILLS.has(pl.skillId)) m *= weakMul(p, 'showBeam');   // セクシーバニー：専用の永続デバフ「セクシービームに弱い」
+    if (pl?.skillId && BEAM_SKILLS.has(pl.skillId)) m *= weakMul(p, 'showBeam');
+    if (pl?.skillId && EAR_SKILLS.has(pl.skillId)) m *= weakMul(p, 'ear');   // 耳への攻め：永続デバフ「耳が弱い」（耳拘束）   // セクシーバニー：専用の永続デバフ「セクシービームに弱い」
     if (attr === 'hip') {   // お尻シーフ：専用の永続デバフ「お尻にハメられ癖」（壁ぎわ・行き止まりでは倍）
       const hm = weakMul(p, 'hipHame');
       m *= hm > 1 && this.heroAtWall?.() ? 1 + (hm - 1) * 2 : hm;

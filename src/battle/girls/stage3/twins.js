@@ -6,7 +6,8 @@
 //     従う：我慢が少し戻る（obeyMp）・しつけ +train。従わない：我慢が削れる（disobeyMp）
 //   ないしょ話（意地悪なほう。ないしょ話 twdSecret のとき、姉が 2 マス以内）：次の命令が逆になる（従うと損・従わないのが正解）。
 //     見分ける手がかり：命令の台詞の語尾が、意地悪なほうの口調になる
-//   両耳：二人が主人公をはさんで反対側にいると、毎秒 我慢の最大値の bothPerSec が削れる（リアルタイム）
+//   両耳（2026-11-28 に作り替え）：二人とも耳拘束（battle/combatEarLock.js）。甘いほうは左耳、意地悪なほうは右耳を好む。
+//     二人で両耳に吸い付くと、左右交互に振り向かないとほどけず、方向つきの予告の音が聞こえなくなる。両耳のあいだ、二人の吸う量 +20%
 //   しつけ 100：二人同時に「おやすみ♡」。主人公が自分から横になり、甘いほうに拘束される。そのまま果てると、負けの証「双子のしつけ済み」
 import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
 import { webCfg } from '../../skillTree.js';
@@ -87,19 +88,11 @@ function judgeOrder(c) {
   if (trainOf(c) >= C.trainMax) run.twinSleepPending = true;
 }
 
-/** 両耳：二人が主人公をはさんで、反対側にいる */
+/** 両耳：二人が、左右の耳に吸い付いている（耳拘束。battle/combatEarLock.js） */
 export function bothEars(c) {
-  const hero = c.exp.hero;
-  const a = alive(c, A).filter((u) => chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= 2);
-  const d = alive(c, D).filter((u) => chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= 2);
-  for (const x of a) for (const y of d) {
-    const ax = Math.sign(x.tx - hero.tx);
-    const ay = Math.sign(x.ty - hero.ty);
-    const bx = Math.sign(y.tx - hero.tx);
-    const by = Math.sign(y.ty - hero.ty);
-    if ((ax || ay) && ax === -bx && ay === -by) return true;
-  }
-  return false;
+  const L = c.earLocks?.() ?? [];
+  const twin = (l) => c.exp.units.some((u) => u.id === l.id && (u.speciesId === A || u.speciesId === D));
+  return L.some((l) => l.side === 'L' && twin(l)) && L.some((l) => l.side === 'R' && twin(l));
 }
 
 /** しつけ 100：二人同時に「おやすみ♡」。自分から横になって、甘いほうに拘束される */
@@ -138,17 +131,11 @@ export const twinAngelKit = {
       if (run.twinOrder.sec <= 0) judgeOrder(this);
     }
     if (this.bound || this.solo || this.defeated || this.climax.isClimax()) return;
-    if (!bothEars(this)) { this.twinEarsCarry = 0; this.twinEarsSaid = false; return; }
-    if (!this.twinEarsSaid) {
+    if (!bothEars(this)) { this.twinEarsSaid = false; return; }
+    if (!this.twinEarsSaid) {   // 両耳：二人の声が、両方の耳から同時に
       this.twinEarsSaid = true;
       const hb = this.body(this.exp.hero);
-      this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 110, text: '両耳から、ささやかれる……', color: '#ff9fd0', size: 20, life: 1.8 });
-    }
-    this.twinEarsCarry = (this.twinEarsCarry ?? 0) + this.hs.maxMp * cfg(this).bothPerSec * dt;
-    const lose = Math.min(this.mpRoom(), this.afterglowCut(Math.floor(this.twinEarsCarry)));
-    if (lose > 0) {
-      this.twinEarsCarry -= lose;
-      this.hs.mp -= lose;
+      this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 150, text: '「「両耳、もーらった♡」」', color: '#ff9fd0', size: 22, life: 2.0, wobble: 0.06 });
     }
   },
 

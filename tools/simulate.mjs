@@ -42,6 +42,7 @@ const RUNS = Number(opt('runs', 20));
 const SEED = Number(opt('seed', 1));
 const CARRY = Boolean(opt('carry', false));
 const LEVEL = Number(opt('level', 5000));
+const EAR_FACE_SEC = 0.5;   // 耳拘束を振りほどくとき、振り向く間（秒）
 const WEB_LAP = opt('web-lap', null) == null ? null : Number(opt('web-lap', 0));   // 基本はレベル 5000（--level で変えられる）
 const CPS = Number(opt('cps', 5));
 const CHOICE = String(opt('choice', 'resist'));
@@ -263,6 +264,18 @@ function botAct(exp) {
   if (exp.onStairs) { exp.buffer = { kind: 'interact', age: 0 }; return; }
   const move = (dx, dy) => { exp.buffer = { kind: 'move', dx, dy, shift: false, age: B.explore.diagonalGraceSec }; };
   const stuck = bot.triedTurn === exp.turnCount;
+  // 耳拘束（2026-11-28）：吸い付いている子の側へ振り向いて、振りほどく（人の手の速さ：EAR_FACE_SEC に 1 回。両耳なら左右交互）
+  const locks = exp.combat.earLocks?.() ?? [];
+  if (locks.length && (bot.earClock ?? 0) <= (exp.combat.earClock ?? 0)) {
+    bot.earClock = (exp.combat.earClock ?? 0) + EAR_FACE_SEC;
+    const lock = locks.find((l) => l.side !== exp.combat.earLastShake) ?? locks[0];
+    const e = exp.units.find((u) => u.id === lock.id);
+    if (e) {
+      hero.setDir(Math.sign(e.tx - hero.tx), Math.sign(e.ty - hero.ty));
+      exp.combat.heroFaced();
+      return;
+    }
+  }
   if (SKILLS && botSkill(exp)) return;
   const near = exp.units.find((u) => u.kind === 'enemy' && u.hp > 0 && Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty)) === 1);
   if (near && !stuck) {

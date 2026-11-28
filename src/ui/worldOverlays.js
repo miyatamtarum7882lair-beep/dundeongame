@@ -524,6 +524,103 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
   }
 
   // 敵どうしの絆：二人の間に、ハートのゲージと残り秒数。完遂した二人は、ハートの糸でつながって見える
+  /**
+   * 耳拘束（2026-11-28。battle/combatEarLock.js）：吸い付いている子に、ひと目で分かる演出。
+   *   足もとの脈打つ輪・体を包む光・唇から主人公の耳へ流れるハートの鎖・頭の上の札（どちらの耳か・振りほどきの進み）。
+   *   主人公の耳の側には、脈打つハート。我慢が尽きていれば、主人公の頭の上に「耳キスで果てるまで あと N 秒」
+   */
+  function drawEarLocks(g) {
+    const locks = combat.earLocks?.() ?? [];
+    if (!locks.length || isTitle()) return;
+    const t = clock.time;
+    const hero = exploration.hero;
+    const hh = combat.head(hero);
+    g.save();
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    for (const lock of locks) {
+      const e = exploration.units.find((u) => u.id === lock.id);
+      if (!e) continue;
+      const C = combat.earCfgOf(e) ?? B.earLock;
+      const col = combat.theme(e).main;
+      const b = battleFx.toScreen(combat.body(e).x, combat.body(e).y);
+      const h = battleFx.toScreen(combat.head(e).x, combat.head(e).y);
+      const sx = lock.side === 'R' ? 1 : -1;
+      const ear = battleFx.toScreen(hh.x + (Math.sign(e.tx - hero.tx) || sx) * 14, hh.y + 18);
+      const pulse = 0.5 + 0.5 * Math.sin(t * 6 + lock.id);
+      // 足もとの輪と、体を包む光
+      g.globalAlpha = 0.55 + 0.35 * pulse;
+      g.strokeStyle = col;
+      g.lineWidth = 3;
+      g.beginPath();
+      g.ellipse(b.x, b.y + 40, 26 + 6 * pulse, 9 + 2 * pulse, 0, 0, Math.PI * 2);
+      g.stroke();
+      const glow = g.createRadialGradient(b.x, b.y, 6, b.x, b.y, 46);
+      glow.addColorStop(0, `${col}55`);
+      glow.addColorStop(1, `${col}00`);
+      g.globalAlpha = 0.6 + 0.4 * pulse;
+      g.fillStyle = glow;
+      g.fillRect(b.x - 50, b.y - 50, 100, 100);
+      // 唇から耳へ流れるハートの鎖
+      const from = { x: h.x, y: h.y + 26 };
+      const n = 6;
+      for (let i = 0; i < n; i++) {
+        const u = ((t * 1.2 + i / n) % 1);
+        const x = from.x + (ear.x - from.x) * u;
+        const y = from.y + (ear.y - from.y) * u - Math.sin(u * Math.PI) * 8;
+        g.globalAlpha = 0.85 * Math.sin(u * Math.PI);
+        g.fillStyle = i % 2 ? '#ffd6ec' : col;
+        g.font = `bold ${10 + Math.round(4 * Math.sin(u * Math.PI))}px sans-serif`;
+        g.fillText('♥', x, y);
+      }
+      // 主人公の耳の側の、脈打つハート
+      g.globalAlpha = 0.6 + 0.4 * pulse;
+      g.fillStyle = col;
+      g.font = `bold ${14 + Math.round(4 * pulse)}px sans-serif`;
+      g.fillText('♥', ear.x, ear.y);
+      // 札：どちらの耳か・振りほどきの進み（彼女の方を向く）。頭の上は名前と台詞で混むので、主人公と反対の横に
+      const label = `♡${lock.side === 'R' ? '右耳' : '左耳'}に吸い付き中`;
+      const pips = '●'.repeat(lock.shake) + '○'.repeat(Math.max(0, C.shake - lock.shake));
+      g.globalAlpha = 0.95;
+      g.font = `bold 12px ${B.ui.fontFamily}`;
+      const w = Math.max(g.measureText(label).width, 150) + 16;
+      const away = Math.sign(e.tx - hero.tx) || sx;
+      const SW = B.render.logicalWidth;
+      let lx = b.x + away * (w / 2 + 30);
+      if (lx - w / 2 < 8 || lx + w / 2 > SW - 8) lx = b.x - away * (w / 2 + 30);   // 画面からはみ出す側なら、反対の横へ
+      lx = Math.max(w / 2 + 8, Math.min(SW - w / 2 - 8, lx));
+      const ly = b.y - 6;
+      g.fillStyle = 'rgba(30, 6, 30, 0.85)';
+      g.beginPath();
+      g.roundRect(lx - w / 2, ly - 17, w, 34, 8);
+      g.fill();
+      g.strokeStyle = col;
+      g.lineWidth = 1.5;
+      g.stroke();
+      g.fillStyle = '#ffd6ec';
+      g.fillText(label, lx, ly - 8);
+      g.fillStyle = '#9fe3ff';
+      g.font = `bold 11px ${B.ui.fontFamily}`;
+      g.fillText(`振りほどく ${pips}（こちらを向く）`, lx, ly + 8);
+    }
+    // 我慢が尽きている：耳キスで果てるまでの残り（主人公の番に何もしないと減る）
+    const left = combat.earClimaxLeft?.();
+    if (left != null) {
+      const hb = combat.body(hero);
+      const p = battleFx.toScreen(hb.x, hb.y + 66);   // 足もとの下（頭の上は、札や台詞で混むので）
+      const urgent = left <= 5;
+      g.globalAlpha = urgent ? 0.7 + 0.3 * Math.sin(t * 10) : 0.95;
+      g.font = `bold ${urgent ? 16 : 14}px ${B.ui.fontFamily}`;
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+      const text = `耳キスで果てるまで あと ${Math.ceil(left)} 秒（動けば数え直し）`;
+      g.strokeText(text, p.x, p.y);
+      g.fillStyle = urgent ? '#ff4fd2' : '#ffb3e6';
+      g.fillText(text, p.x, p.y);
+    }
+    g.restore();
+  }
+
   function drawPairBonds(g) {
     const bonds = combat.bonds;
     const t = clock.time;
@@ -589,5 +686,5 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     g.restore();
   }
 
-  return { drawNightTint, drawToutMarks, drawFloorTraps, drawPickups, drawSpecialTiles, drawWarnTiles, drawHeroBadges, drawDusk, drawDarkness, drawDreamFog, drawTraps, drawPairBonds };
+  return { drawEarLocks, drawNightTint, drawToutMarks, drawFloorTraps, drawPickups, drawSpecialTiles, drawWarnTiles, drawHeroBadges, drawDusk, drawDarkness, drawDreamFog, drawTraps, drawPairBonds };
 }

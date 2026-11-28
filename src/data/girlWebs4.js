@@ -25,6 +25,7 @@ const LIMITS = {
   'drunk.driftPer': { max: 0.6 }, 'craze.max': { min: 40 },
   'back.warnSec': { min: 0.8 }, 'love.attackCut': { max: 0.9 }, 'depend.healCutAtMax': { max: 0.95 }, 'depend.healRate': { min: 0.03 },
   'absorb.hitChance': { max: 0.9 }, 'absorb.bindChance': { max: 1 }, 'absorb.cageEverySec': { min: 1 },
+  'ear.shake': { max: 8 }, 'ear.mpRate': { max: 0.08 }, 'ear.everyMul': { min: 0.5 },
   'cling.attackCut': { max: 0.85 }, 'cling.bigAfter': { min: 1 }, 'bet.everyTurns': { min: 6 }, 'bet.winMp': { min: 0.05 }
 };
 const cfgSet = (path, set) => ({ kind: 'cfg', path, set });
@@ -79,21 +80,21 @@ export const WCH_TREE = web('witchSuccubus', { charm: '谷間の道', cruel: '�
 // ---- 投げキッスのバニー：キスの弾幕と、唇の跡 ----
 export const KB_TREE = web('kissBunny', { charm: '唇の道', cruel: 'バニーの道', tease: 'キスマークの道' }, ['skill', 'gaze'], {
   charm: [
-    N('ぷるぷる唇', 'キスの技が当たると、4 回に 1 回 見とれる（1 ターン）', onHit(['kbPeck', 'kbRain', 'kbWink'], 'gazeLocked', 1, 0.25)),
+    N('ぷるぷる唇', 'キスの技が当たると、4 回に 1 回 見とれる（1 ターン）。投げキッスが当たると、画面にキスマークが残り、ハートが大きく弾ける', onHit(['kbPeck', 'kbRain', 'kbWink'], 'gazeLocked', 1, 0.25), flag('kb.markFx')),
     N('ねっとり舌', '舌なめずりの吸う量 ×1.3', skillMul(['kbLick'], 1.3)),
-    N('唇の主', '舌を絡める深いキスの吸う量 ×1.3', skillMul(['kbBig'], 1.3))
+    N('唇の主', '舌を絡める深いキスの吸う量 ×1.3。耳から振りほどくのに要る振り向き +1', skillMul(['kbBig'], 1.3), cfgAdd('ear.shake', 1))
   ],
   cruel: [
-    N('連投', '投げキッスの間隔 ×0.75（よく投げる）', cfgMul('throw.everySec', 0.75)),
+    N('連投', '投げキッスの間隔 ×0.75（よく投げる）。耳拘束のキスし直しも速い（×0.8）', cfgMul('throw.everySec', 0.75), cfgMul('ear.everyMul', 0.8)),
     N('速いキス', '投げキッスの飛ぶ速さ +2 マス/秒（よけにくい）', cfgAdd('throw.speedTiles', 2)),
-    N('遠投', '投げキッスの届く距離 +2 マス', cfgAdd('throw.range', 2)),
+    N('遠投', '投げキッスの届く距離 +2 マス。吸いつく投げキッスの吸う量 ×1.3', cfgAdd('throw.range', 2), skillMul(['kbLatch'], 1.3)),
     N('キスの嵐', '唇の跡が多いほど、吸う量が増える（跡がいっぱいで ×1.3）', meterDrain('kissBunny.lips', 0.3, 5)),
     N('重いキス', '投げキッスが当たったときに削れる我慢 ×1.6', cfgMul('throw.mpRate', 1.6))
   ],
   tease: [
-    N('キスマークのしるし', '唇の跡の上限 +1', cfgAdd('marksMax', 1)),
+    N('キスマークのしるし', '唇の跡の上限 +1。投げキッスのキスマークが 2 つ・画面のふちが桃色に光る', cfgAdd('marksMax', 1), flag('kb.markFx2')),
     N('吸いつく跡', '唇の跡の付く量 ×1.5', meterGain('kissBunny.lips', 1.5)),
-    N('跡なぞり', '舌なめずり・深いキスの吸う量 ×1.2', skillMul(['kbLick', 'kbBig'], 1.2)),
+    N('跡なぞり', '舌なめずり・深いキスの吸う量 ×1.2。耳拘束のキスで削れる我慢 ×1.3', skillMul(['kbLick', 'kbBig'], 1.2), cfgMul('ear.mpRate', 1.3)),
     N('キスの雨', '投げキッスの雨・唇の弾幕の吸う量 ×1.3', skillMul(['kbRain', 'kbSig'], 1.3)),
     N('忘れられない唇', '吸う量 ×1.15', mul('drain', 1.15))
   ]
@@ -134,7 +135,7 @@ export const TWA_TREE = web('twinAngel', { charm: 'ささやきの道', cruel: '
     N('ほめ上手', '従ったときのしつけ +5', cfgAdd('order.train', 5)),
     N('きびしいお姉ちゃん', '従わなかったときに削れる我慢 ×1.5', cfgMul('order.disobeyMp', 1.5)),
     N('しつけの成果', 'しつけが高いほど、吸う量が増える（しつけ 100 で ×1.3）', meterDrain('twinAngel.train', 0.3)),
-    N('寄りそい', '二人にはさまれたとき（両耳）に削れる我慢 ×1.5', cfgMul('order.bothPerSec', 1.5))
+    N('寄りそい', '耳拘束のキスで削れる我慢 ×1.3', cfgMul('ear.mpRate', 1.3))
   ],
   tease: [
     N('しつけの声', 'しつけの溜まる量 ×1.3', meterGain('twinAngel.train', 1.3)),
@@ -157,13 +158,13 @@ export const TWD_TREE = web('twinDevil', { charm: '耳舐めの道', cruel: 'メ
     N('図星', '意地悪な囁きが当たると、4 割の確率で吸われやすい（2 ターン）', onHit(['twdTease'], 'weakExposed', 2, 0.4)),
     N('ないしょ上手', 'ないしょ話の吸う量 ×1.3', skillMul(['twdSecret', 'twdSig'], 1.3)),
     N('いじわるメイド', '悪魔のないしょ話・悪魔のご奉仕の吸う量 ×1.2。絶頂の瞬間 ×1.25', skillMul(['twdUlt', 'twdCenter'], 1.2), mul('climaxDrain', 1.25)),
-    N('回りこみ', '二人にはさまれたとき（両耳）に削れる我慢 ×1.5', cfgMul('order.bothPerSec', 1.5))
+    N('回りこみ', '耳から振りほどくのに要る振り向き +1', cfgAdd('ear.shake', 1))
   ],
   tease: [
     N('くすくす', '意地悪な囁きの吸う量 ×1.3', skillMul(['twdTease'], 1.3)),
     N('ひっかけ', '命令の時間 -0.5 秒（逆さの命令を見分ける暇がない）', cfgAdd('order.sec', -0.5)),
     N('意地悪な罰', '従わなかったときに削れる我慢 ×1.3', cfgMul('order.disobeyMp', 1.3)),
-    N('両耳いじめ', '両耳で削れる我慢 ×1.3', cfgMul('order.bothPerSec', 1.3)),
+    N('両耳いじめ', '耳舐め（耳拘束）で削れる我慢 ×1.3', cfgMul('ear.mpRate', 1.3)),
     N('とりこの耳', '吸う量 ×1.15', mul('drain', 1.15))
   ]
 });
@@ -402,10 +403,10 @@ export const CAS_TREE = web('casinoBunny', { charm: '勝負の胸の道', cruel:
 //   2 周目は、どの子も「必殺技・改」（必殺技の吸う量 ×1.4・名前に「・改」）
 const KIWAMI = {
   witchSuccubus: N('媚薬の極み', '媚薬の重なりの上限 +3・胸の技でこぼれる雫 +1 つぶん。吸う量 ×1.2', cfgAdd('potion.stackMax', 3), cfgAdd('spill.units', 1), mul('drain', 1.2)),
-  kissBunny: N('唇の極み', '投げキッスの間隔 ×0.7・唇の跡の上限 +2。跡が多いほど、さらに吸う（いっぱいで ×1.3）', cfgMul('throw.everySec', 0.7), cfgAdd('marksMax', 2), meterDrain('kissBunny.lips', 0.3, 5)),
+  kissBunny: N('唇の極み', '投げキッスの間隔 ×0.7・唇の跡の上限 +2。跡が多いほど、さらに吸う（いっぱいで ×1.3）。投げキッスのキスマークが 3 つ', cfgMul('throw.everySec', 0.7), cfgAdd('marksMax', 2), meterDrain('kissBunny.lips', 0.3, 5), flag('kb.markFx3')),
   hypnoSister: N('催眠の極み', '「自分から出す」が、1 つの階で 2 回まで起きる。催眠の溜まる量 ×1.3', flag('hyp.kiwami'), meterGain('hypnoSister.hypno', 1.3)),
   twinAngel: N('しつけの極み', '命令の時間 -1 秒・従ったときのしつけ +10。しつけが高いほど、さらに吸う（100 で ×1.3）', cfgAdd('order.sec', -1), cfgAdd('order.train', 10), meterDrain('twinAngel.train', 0.3)),
-  twinDevil: N('両耳の極み', '二人にはさまれたとき（両耳）に削れる我慢 ×2。吸う量 ×1.2', cfgMul('order.bothPerSec', 2), mul('drain', 1.2)),
+  twinDevil: N('両耳の極み', '耳舐め（耳拘束）で削れる我慢 ×1.5・振りほどくのに要る振り向き +1。吸う量 ×1.2', cfgMul('ear.mpRate', 1.5), cfgAdd('ear.shake', 1), mul('drain', 1.2)),
   meltBunny: N('酔いの極み', '酔いの上限 +3・歩く向きがずれる確率 +6%。酔いが深いほど、さらに吸う', cfgAdd('drunk.max', 3), cfgAdd('drunk.driftPer', 0.06), meterDrain('meltBunny.drunk', 0.3, 11)),
   bigHipBunny: N('お尻の極み', '夢中の大きな一撃が 20 早く来る。振り下ろし・大きなお尻の下での吸う量 ×1.3', cfgAdd('craze.max', -20), skillMul(['bhDrop', 'bhBig'], 1.3)),
   pleadBunny: N('おねだりの極み', 'お願いの段が高いほど、さらに吸う（5 段で ×1.5）。「行かないで」の結界 +4 ターン', meterDrain('pleadBunny.plead', 0.5, 5), cfgAdd('plead.barrierTurns', 4)),
