@@ -3,8 +3,8 @@
 //   固有の組み合わせ技を持つ二人が synergy.range マス以内にいると、そばにいるだけで効く（組み合わせ技とは別）
 //   階の始めに、ときどき組み合わせの相方が一緒に出てくる（synergyInvite）
 import { chebyshev } from '../dungeon/gridMath.js';
-import { stageRoster } from '../data/stages.js';
-import { uniqueComboOf, combosOfRace } from '../data/comboSkills.js';
+import { uniqueComboOf } from '../data/comboSkills.js';
+import { combosWith } from '../data/girlCombos.js';
 import { SYNERGY_OF, SYNERGY_KINDS } from '../data/enemySynergies.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
@@ -195,38 +195,54 @@ export const enemySynergyMethods = {
 
   // ---------- 階の始め ----------
   /** 組み合わせの相方が、一緒に出てくる（階の敵が出そろったあと） */
+  /**
+   * 階の始め（2026-11-28 作り直し）：女の子の組（data/girlCombos.js）の子が湧いていれば、相方を連れてくる。ステージは問わない。
+   *   2 人組は組の invite（0.35）、3 人組は残りの二人をまとめて invite（0.2）の確率。1 つの階で girlCombo.invite.maxPerFloor 組まで
+   */
   synergyInvite() {
-    const S = this.B.synergy;
     if (this.exp.arena) return 0;
     this.exp.synergy = { active: new Set(), revived: new Set() };
+    const G = this.B.girlCombo?.invite ?? { maxPerFloor: 1 };
     const enemies = this.exp.units.filter((u) => this.synergyOk(u)).sort(() => Math.random() - 0.5);
-    if (Math.random() >= S.inviteChance) return 0;   // 1 つの階で 1 回だけ振る
-    if (this.exp.units.some((u) => u.kind === 'enemy' && u.companionOf != null)) return 0;   // 第6弾の相方が来ていれば、それで 1 組
     const strongCap = this.exp.strongCfg?.().maxPerFloor ?? 1;
+    const ok = (m) => ENEMIES_BY_ID[m] && !ENEMIES_BY_ID[m].npcOnly && !ENEMIES_BY_ID[m].pair && !ENEMIES_BY_ID[m].twin && !ENEMIES_BY_ID[m].boss;
+    let groups = 0;
     let n = 0;
-    const roster = stageRoster(this.save.currentRun.stageId);   // そのステージの子だけ
+    const tried = new Set();
     for (const e of enemies) {
-      if (n >= S.maxInvites) break;
-      const here = new Set(this.exp.units.filter((u) => u.kind === 'enemy').map((u) => u.speciesId));
-      const partners = combosOfRace(e.speciesId).map((c) => c.members.find((m) => m !== e.speciesId))
-        .filter((m) => m && !here.has(m) && ENEMIES_BY_ID[m] && roster.has(m) && !ENEMIES_BY_ID[m].npcOnly && !ENEMIES_BY_ID[m].pair && !ENEMIES_BY_ID[m].twin && SYNERGY_OF[uniqueComboOf(e.speciesId, m)?.id]);
-      const strongNow = this.exp.units.filter((u) => u.kind === 'enemy' && u.decoyOf == null && ENEMIES_BY_ID[u.speciesId]?.strong).length;
-      const ok = partners.filter((m) => !ENEMIES_BY_ID[m].strong || strongNow < strongCap);
-      if (!ok.length) continue;
-      const sp = ok[Math.floor(Math.random() * ok.length)];
-      const spot = this.exp.freeNear(e.tx, e.ty);
-      if (spot.x === e.tx && spot.y === e.ty) continue;
-      this.exp.noTwin = true;
-      let c = null;
-      try {
-        c = this.exp.spawnEnemy(sp, spot.x, spot.y);
-      } finally {
-        this.exp.noTwin = false;
+      if (groups >= G.maxPerFloor) break;
+      for (const E of combosWith(e.speciesId)) {
+        if (groups >= G.maxPerFloor || tried.has(E.id)) continue;
+        tried.add(E.id);
+        const here = new Set(this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0).map((u) => u.speciesId));
+        const need = E.members.filter((m) => m !== e.speciesId && !here.has(m));
+        const add = (this.comboBond?.(E.id) ?? 0) >= 2 ? this.B.girlCombo?.bond?.inviteAdd ?? 0 : 0;   // 組の絆 2 段：連れてきやすい
+        if (!need.length || !need.every(ok) || Math.random() >= (E.invite ?? 0.35) + add) continue;
+        const strongNow = this.exp.units.filter((u) => u.kind === 'enemy' && u.decoyOf == null && ENEMIES_BY_ID[u.speciesId]?.strong).length;
+        if (need.filter((m) => ENEMIES_BY_ID[m].strong).length + strongNow > strongCap) continue;
+        let made = 0;
+        for (const sp of need) {
+          const spot = this.exp.freeNear(e.tx, e.ty);
+          if (spot.x === e.tx && spot.y === e.ty) break;
+          this.exp.noTwin = true;
+          let c = null;
+          try {
+            c = this.exp.spawnEnemy(sp, spot.x, spot.y);
+          } finally {
+            this.exp.noTwin = false;
+          }
+          if (!c) continue;
+          c.lured = e.lured;
+          c.companionOf = e.id;
+          c.comboInvited = E.id;
+          made += 1;
+          n += 1;
+        }
+        if (made) {
+          groups += 1;
+          this.emit('log', 'girlNote', { text: `${e.name}が、組の相方を連れてきた……「${E.name}」に気をつけて` });
+        }
       }
-      if (!c) continue;
-      c.lured = e.lured;
-      c.companionOf = e.id;
-      n += 1;
     }
     return n;
   }

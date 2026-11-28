@@ -578,6 +578,28 @@ export const B = deepFreeze(withStage1Rework({
     lureMul: 1.8,
     uniqueChance: 0.35       // 絆もまとまりも無い、固有の二人が連携する確率
   },
+  // 女の子の組み合わせ（2026-11-28。data/girlCombos.js・battle/combatGirlCombo.js）
+  //   power：女の子の組の技の強さ（汎用の組み合わせ技より強い）／trioMul：3 人組はさらに／trioChance：3 人とも近いとき、3 人組を選ぶ確率
+  //   weakMul：組の技でつく「◯◯に弱い」の倍率／comboWeakPct：専用イベントで果てるたびの「組み合わせ技に弱い」
+  //   markPer・markMax：その組の癖（段ごとに、その組の技 +markPer）／shrinkSpillMul：小さいあいだ、まき散らしが ×
+  //   jealous：嫉妬（叩かれるたびに相方が ×jealousMul。jealousMax 回まで）
+  //   ai：組の動き方。range マス以内で、相方が mateRange マス以内にいるとき chance で。keepAway：下がって待つ距離／ambushRange：待ち伏せが飛び出す距離
+  //   invite：組の相方を連れてくる（片方が湧いたとき。ステージは問わない）。maxPerFloor：1 つの階で連れてくる数
+  girlCombo: {
+    power: 1.25, trioMul: 1.2, trioChance: 0.6,
+    weakMul: 1, comboWeakPct: 10, markPer: 0.2, markMax: 5,
+    shrinkSpillMul: 2, shrinkStrikeChanceMul: 2, shrinkPieceChance: 0.3,
+    jealousMul: 1.15, jealousMax: 3,
+    ai: { chance: 0.75, range: 9, mateRange: 10, keepAway: 3, ambushRange: 3 },
+    invite: { maxPerFloor: 2 },
+    // 組の絆（2026-11-28）：その組の組み合わせ技を受けるほど深まる（拠点に戻っても残る。敵のデータを消すと消える）。
+    //   need：段 1〜5 に要る点／gain：決まった（finish）・専用イベントで果てた（event）ときの点
+    //   段の効果：1 技 ×power1／2 相方を連れてくる +inviteAdd／3 構えやすい ×intentMul／4 効果が強い ×fxMul（ターン・結界の硬さ +fxAdd）／5 絆の極み：果てない組も果てる・交代搾りは 2 回・技 ×power5
+    bond: { need: [6, 16, 32, 60, 100], gain: { finish: 2, event: 8 }, power1: 1.1, inviteAdd: 0.15, intentMul: 1.5, fxMul: 1.5, fxAdd: 2, power5: 1.25 },
+    // 子のスキルウェブとのつながり：組み合わせ技が決まると、組の子のウェブが webPts.finish、専用イベントで果てると webPts.event 進む。
+    //   組の子のウェブが育っているほど（中央が開いている・周回を回り終えた数ごとに）、組の技 +webPer
+    webPts: { finish: 3, event: 10 }, webPer: 0.05
+  },
   unite: {
     chance: 0.45,
     partnerRange: 2,          // 相方が主人公からこの距離にいれば

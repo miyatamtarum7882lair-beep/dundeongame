@@ -1,0 +1,683 @@
+// File: src/data/girlCombos.js
+// 女の子の組み合わせ（2026-11-28。docs/girls/combos.md）。2 人組・3 人組。ステージは問わない。
+//   battle/combatGirlCombo.js が使う。組み合わせ技そのもの（カットイン・連撃・決め・連携拘束）は battle/combatCombo.js
+//
+// 項目
+//   id・members（並び＝役。0 番が先導・前／1 番が本命・後ろ。3 人組は 3 人）
+//   name・attr（演出の部位）・shapes（散る形）
+//   ai：二人の動き方（pincer 挟み撃ち・bait 囮・guard 護衛・herd 追い込み・wave 波状・ambush 待ち伏せ）
+//   invite：片方が湧いたとき、相方を連れてくる確率（ステージを問わない。省略：2 人組 0.35・3 人組 0.2）
+//   climax：その技で我慢が尽きたら果てるか（false なら我慢 1 で止まる＝焦らし。そのぶんデバフが重い）
+//   syn：そばにいるだけで効く相乗効果（data/enemySynergies.js の種類）
+//   intro・texts・finish・chant：掛け合いの台詞（主人公はしゃべらない。女の子が気持ちを代わりに言う）
+//   fx：技の効果（下の「効果」の並び）。at：'start'（連撃の前）・'hit'（一撃ごと）・'finish'（決め。省略時）
+//   event：果てたときの専用イベント（climax のときだけ）。{ title, see, tease[], peak, after, fx }
+//   mark：果てたときに刻まれる、その組の癖（永続デバフ。段ごとに、その組の技が強くなる）
+//
+// 効果（do）
+//   status { id, turns }           一時状態（data/conditioning.js）
+//   weak { id, pct }               永続デバフ「◯◯に弱い」を pct 進める（data/weaknesses.js）
+//   meter { key, n, max }          その子のしくみの値（中毒・恋心・依存など）を n 進める
+//   cage { hp, turns, drain }      二人でハートの檻（主人公のまわり 8 マスの結界）。中にいるあいだ、毎ターン我慢を drain ずつ
+//   blind { turns }                目隠し：見通しが 1 マス
+//   shrink { turns }               小さくされる（小さいあいだ、経験値・能力をまき散らしやすい）
+//   spill { n, chance, piece, web } まき散らし：経験値を n つぶん（piece：技能も・web：ウェブのノードも）
+//   pick { range }                 組の子が、まわりのこぼれを拾う（拾った子が育つ）
+//   swallow { who, range }         その子が、まわりのこぼれた能力を飲み込む（ずっと戻らない）
+//   expTo { who }                  この技で吸った経験値を、ぜんぶその子が浴びる（その子がよく育つ）
+//   web { who, points }            その子のスキルウェブが大きく進む
+//   power { who, mul }             その子が、その階のあいだ強くなる（吸う量 ×mul）
+//   steal { goldPct }              お金を盗まれる（盗んだ子は、目の前で数えて見せる）
+//   lure { who }                   その子が、すぐに誘ってくる（見せつけ）
+//   earLock { who }                その子が、耳に吸い付く（耳拘束）
+//   relay {}                       交代搾り：連携拘束を抜けた瞬間、相方がすぐに拘束し直す（1 回）
+//   copy { from, to }              to の子が、from の子の得意技を、まねして撃つ
+//   gold { pct }                   お金を払わされる
+//   density { n }                  経験値が n 濃くなる
+//   jealous（組の項目）             片方を叩くと、もう片方が嫉妬して強くなる（その階のあいだ）
+
+// 専用イベントの文：「」で始まらない文は地の文なので、（）で囲む（画面は、括弧のついた文をそのまま出す）
+const narr = (t) => (t && !/^[「（]/.test(t) ? `（${t}）` : t);
+const P = (o) => ({
+  invite: o.members.length >= 3 ? 0.2 : 0.35, syn: [], fx: [], climax: false, ...o,
+  ...(o.event ? { event: { ...o.event, see: narr(o.event.see), tease: o.event.tease.map(narr), peak: narr(o.event.peak), after: narr(o.event.after) } } : {})
+});
+const W = (id, pct = 14) => ({ do: 'weak', id, pct });
+const M = (key, n, max = 100) => ({ do: 'meter', key, n, max });
+const ST = (id, turns) => ({ do: 'status', id, turns });
+
+export const GIRL_COMBOS = [
+  // ================= 2 人組 =================
+  P({
+    id: 'heartDuet', members: ['pleadBunny', 'loveBunny'], name: 'ハートの檻の二重奏', attr: 'bust', shapes: ['heart', 'heartLine'],
+    ai: 'pincer', climax: true, syn: ['pincer', 'breath'],
+    intro: ['ねえ、お願い……逃げないで？', 'わたしたちの檻の中に、いて♡'],
+    texts: ['お願い♡', 'すき♡', 'もっと♡', '離れないで♡', 'ぎゅー♡', 'ずっと、ここ♡', 'わたしたちだけ見て♡'],
+    finish: '檻の中なら、ずっといっしょ♡',
+    chant: ['せーの、すき♡', 'お願い、ちょうだい♡', 'ふたりの檻で、ね♡'],
+    fx: [{ at: 'start', do: 'cage', hp: 4, turns: 8, drain: 0.03 }, W('tempt'), M('pleadBunny.plead', 2, 5), M('loveBunny.love', 30), ST('dependent', 4)],
+    mark: '檻の中の恋人癖',
+    event: {
+      title: '檻の中の告白',
+      see: '「ねえ……もう、檻から出たくないでしょ？」',
+      tease: ['「お願い、ずっとここにいて？」……おねだりバニーが、指をからめてくる', '「わたしのこと、好きって言って？」……両想いのバニーが、胸に抱きよせる', '「「……言えないなら、体で答えて♡」」'],
+      peak: '「「好き、って……出しちゃった♡」」',
+      after: '「これでもう、わたしたちの恋人だね♡」',
+      fx: [M('loveBunny.love', 100), M('pleadBunny.plead', 5, 5), W('tempt', 21)]
+    }
+  }),
+  P({
+    id: 'backStain', members: ['witchSuccubus', 'backBunny'], name: '後ろで搾って、前を汚す', attr: 'hand', shapes: ['heart', 'dot'],
+    ai: 'bait', climax: true, syn: ['taste', 'pincer'],
+    intro: ['ほら、前を見て。……あたしの胸、見てなさい', '後ろは、わたしの手が、ぜんぶ♡'],
+    texts: ['しこ……♡', 'ほら、前に出して♡', 'しゅっ、しゅっ♡', 'あたしにかけたいんでしょ？', 'がまん、できる？♡', 'もうすぐ、ね♡'],
+    finish: '前の子に、ぜんぶ浴びせちゃった……♡',
+    chant: ['後ろから、しこしこ♡', '前で、受けとめてあげる', 'せーの、どぴゅ♡'],
+    fx: [{ at: 'hit', do: 'expTo', who: 0 }, W('hand'), ST('limp', 3), { do: 'power', who: 0, mul: 1.2 }],
+    mark: '後ろから搾られ癖',
+    event: {
+      title: '媚薬の浴びせ',
+      see: '「後ろから押さえてて。……ぜんぶ、あたしが浴びるから」',
+      tease: ['背後のバニーが、両手でゆっくりとしごき上げる', '「我慢してる顔、かわいい♡ 前の子に、見られてるよ」', '「ほら、あたしの胸に……出しなさい」'],
+      peak: '「あはっ……自分の経験値で、あたしがどろどろ♡」',
+      after: '「これ、ぜんぶ媚薬にして、あとで飲ませてあげる」',
+      fx: [{ do: 'web', who: 0, points: 60 }, { do: 'power', who: 0, mul: 1.35 }, W('hand', 21)]
+    }
+  }),
+  P({
+    id: 'bustPrison', members: ['bustOnee', 'bustSuccubus'], name: '前後のおっぱい牢獄', attr: 'bust', shapes: ['heart', 'bubble'],
+    ai: 'pincer', climax: true, syn: ['soft', 'pincer'],
+    intro: ['前から、ぱふっ♡', '後ろからも、むにゅぅ♡'],
+    texts: ['むにゅ♡', 'ぱふっ♡', '前から♡', '後ろから♡', '溺れちゃえ♡', '息、できる？♡', 'おっぱいだけ見てて♡'],
+    finish: '前も後ろも、おっぱい……もう、なしじゃだめね♡',
+    chant: ['せーの、ぱふっ♡', 'ぎゅ～っ♡', '挟んで、しぼって♡'],
+    fx: [M('bustSuccubus.addict', 35), W('bust'), ST('limp', 3)],
+    mark: 'おっぱい牢獄の癖',
+    event: {
+      title: 'おっぱい負けの宣告',
+      see: '「顔、真っ赤……もう、おっぱいのことしか考えられないのね」',
+      tease: ['前からも後ろからも、柔らかさに押しつぶされる', '「ほら、言っていいのよ。おっぱいに負けました、って」', '「言えないの？ じゃあ、体に言わせてあげる♡」'],
+      peak: '「「はい、おっぱい負け……♡」」',
+      after: '「これからは、胸を見るたびに思い出すわね♡」',
+      fx: [M('bustSuccubus.addict', 100), W('bust', 21), W('bustSlave', 10)]
+    }
+  }),
+  P({
+    id: 'blindBreath', members: ['nigiIdol', 'pinkBreathImp'], name: '目隠しの吐息', attr: 'mouth', shapes: ['heartLine', 'bubble'],
+    ai: 'guard', climax: false, syn: ['breath', 'gaze'],
+    intro: ['だーれだ♡ ……手、離してあげない', '見えないあいだに、ふぅ～っ♡'],
+    texts: ['ふぅ～♡', 'どこ吸われてるか、わかる？', 'ぎゅっ（手を握る）', 'はぁ……♡', '見えないと、敏感だね', 'ふーっ♡'],
+    finish: '見えないまま、とろけちゃったね♡',
+    chant: ['だーれだ♡', 'ふぅ～っ♡', '手、離さないよ♡'],
+    fx: [{ at: 'start', do: 'blind', turns: 4 }, W('mouth', 21), ST('dreamFog', 5)]
+  }),
+  P({
+    id: 'tripSit', members: ['soleImp', 'bigHipBunny'], name: '足払いと尻敷き', attr: 'hip', shapes: ['heart', 'star'],
+    ai: 'herd', climax: true, syn: ['hunt', 'pincer'],
+    intro: ['えいっ、足払い♡', '転んだところに……どすんっ♡'],
+    texts: ['どすん♡', 'ぐりぐり♡', 'にゅっこにゅっこ♡', '重い？♡', '動けないね♡', '足の裏も、ほら♡'],
+    finish: '座布団のできあがり♡',
+    chant: ['せーの、どすん♡', 'ぐりぐり～♡', '足でもほぐしてあげる♡'],
+    fx: [{ at: 'start', do: 'status', id: 'charmed', turns: 2 }, W('hip'), W('foot', 7), M('soleImp.loose', 30), M('bigHipBunny.craze', 30)],
+    mark: '尻敷かれ癖',
+    event: {
+      title: '座布団にされる',
+      see: '「動けないね♡ ……じゃあ、このまま」',
+      tease: ['大きなお尻に座られたまま、足の裏で胸をほぐされる', '「顔、お尻の下でとろけてる♡」', '「ほら、座布団は、おとなしく出すの」'],
+      peak: '「「お尻の下で、ぴゅっ♡」」',
+      after: '「次も、座布団になりにきてね♡」',
+      fx: [W('hip', 21), { do: 'spill', n: 2 }]
+    }
+  }),
+  P({
+    id: 'danceBait', members: ['fallenDancer', 'thiefChan'], name: '踊りの囮', attr: 'hip', shapes: ['star', 'heart'],
+    ai: 'bait', climax: false, syn: ['gaze', 'hunt'],
+    intro: ['ほら、こっち見て♡ 腰、揺らしてあげる', '……見とれてるあいだに、後ろ、もーらい♡'],
+    texts: ['ふりふり♡', 'つかまえた♡', '見とれてた？', 'ちょろいなぁ♡', 'まだ、こっち見てる♡', 'カモ、決定♡'],
+    finish: '前で見とれて、後ろで盗まれて……かわいいカモ♡',
+    chant: ['ふりふり♡', '後ろから、ぎゅっ♡', 'よそ見、だーめ♡'],
+    fx: [M('thiefChan.kamo', 25), M('fallenDancer.fever', 25), W('gaze', 21), ST('gazeLocked', 4)]
+  }),
+  P({
+    id: 'stealUse', members: ['nekoMaid', 'hipThief'], name: '盗んで、使う', attr: 'hand', shapes: ['star', 'heart'],
+    ai: 'wave', climax: false, syn: ['hunt', 'taste'],
+    intro: ['にゃ～♡ そのお財布、いただきにゃ', 'お尻で気を引いてるうちにね♡'],
+    texts: ['すりっ♡', 'にゃっ♡', 'ほら、こっち♡', 'もーらい♡', '数えてみる？♡', 'これで、何しよっか♡'],
+    finish: 'きみのお金で、きみを買っちゃった♡',
+    chant: ['にゃ～♡', 'お尻で、ぎゅっ♡', 'もっと出して♡'],
+    fx: [{ do: 'steal', goldPct: 0.25 }, ST('handLed', 4), W('hand', 21)]
+  }),
+  P({
+    id: 'drunkPamper', members: ['meltBunny', 'sweetOnee'], name: '酔わせて、甘やかす', attr: 'hand', shapes: ['bubble', 'heart'],
+    ai: 'guard', climax: true, syn: ['mend', 'breath'],
+    intro: ['とろ～ん……お尻、熱いでしょ？', 'よしよし、酔っちゃったね♡ 甘えていいのよ'],
+    texts: ['とろ～♡', 'よしよし♡', 'ふわふわ？', 'いい子いい子♡', 'もう一杯♡', 'お顔、ゆるゆる♡'],
+    finish: '酔って甘えて、もう立てないね♡',
+    chant: ['よしよし♡', 'とろ～ん♡', '甘えて、出しちゃお♡'],
+    fx: [M('meltBunny.drunk', 40), M('sweetOnee.relief', 30), ST('limp', 4), W('hand')],
+    mark: '酔い甘え癖',
+    event: {
+      title: '酔いつぶれて膝枕',
+      see: '「あらあら、もう起きられないのね。……膝、貸してあげる」',
+      tease: ['甘やかしお姉さんの膝枕で、頭をなでられる', 'とろけバニーのお尻の熱で、体の芯までとろける', '「出したいって、顔に書いてあるわよ……いい子ね」'],
+      peak: '「「はい、よしよし……ぴゅってしちゃった♡」」',
+      after: '「酔いがさめても、甘えにきていいのよ」',
+      fx: [M('meltBunny.drunk', 100), W('afterglow', 14)]
+    }
+  }),
+  P({
+    id: 'tinyPillow', members: ['shrinkWitch', 'clingBunny'], name: 'ちいさな抱き枕', attr: 'bust', shapes: ['heart', 'star'],
+    ai: 'pincer', climax: true, syn: ['pincer', 'soft'],
+    intro: ['ちっちゃくなぁれ♡', 'わぁ、ちっちゃい！ 抱き枕にしちゃお♡'],
+    texts: ['ぎゅ～♡', 'ちっちゃ～い♡', 'こぼれてるよ？', 'むにゅ♡', '離してあげない♡', 'ぽろぽろ♡'],
+    finish: '小さい体から、いっぱいこぼれちゃったね♡',
+    chant: ['ぎゅ～っ♡', 'ちっちゃくなぁれ♡', 'もっとこぼして♡'],
+    fx: [{ at: 'start', do: 'shrink', turns: 6 }, { at: 'hit', do: 'spill', n: 1, chance: 0.5 }, ST('limp', 4), W('bust')],
+    mark: '抱き枕にされ癖',
+    event: {
+      title: '抱き枕のまま',
+      see: '「ちっちゃいから、胸の谷間にすっぽり♡」',
+      tease: ['くっつきバニーの胸に、小さな体ごと抱きしめられる', '「ほら、こぼれてる。経験値も、技も、ぜんぶ」', '「小さいままで、出しちゃえ♡」'],
+      peak: '「「ちっちゃいのに、こんなに……♡」」',
+      after: '「床、きみのでいっぱい。拾うの、手伝わないよ？」',
+      fx: [{ do: 'spill', n: 4, piece: true }]
+    }
+  }),
+  P({
+    id: 'thighHipRelay', members: ['thighBunny', 'hipOnee'], name: '太ももとお尻の交代', attr: 'hip', shapes: ['heart', 'ribbon'],
+    ai: 'wave', climax: true, syn: ['revive', 'power'],
+    intro: ['太ももで、はさんであげる♡', 'ほどけたら、次はわたしのお尻ね'],
+    texts: ['むちっ♡', '交代♡', 'ぎゅっ♡', 'まだまだ♡', '休ませないわよ', 'はい、もう一回♡'],
+    finish: '交代しながら、しぼりきり♡',
+    chant: ['むちっ♡', 'はい、交代♡', '休ませない♡'],
+    fx: [{ do: 'relay' }, W('hip'), W('foot', 7)],
+    mark: '交代で搾られ癖',
+    event: {
+      title: '交代でしぼりきり',
+      see: '「逃げようとしたの？ ……じゃあ、次はわたし」',
+      tease: ['太ももがほどけた瞬間、お尻が落ちてくる', '「ほら、休む間なんて、あげない」', '「交代、交代……もう、出すしかないわね」'],
+      peak: '「「交代のあいだに、ぴゅっ♡」」',
+      after: '「次は、どっちで出したい？」',
+      fx: [W('hip', 14), W('foot', 14)]
+    }
+  }),
+  P({
+    id: 'loveJealous', members: ['loveBunny', 'pamperOnee'], name: '恋とひとりじめ', attr: 'bust', shapes: ['heart', 'heartLine'],
+    ai: 'pincer', climax: true, syn: ['avenge', 'guard'], jealous: true,
+    intro: ['この人は、わたしの彼氏なの！', 'あら、わたしにしか甘えられない子よ？'],
+    texts: ['わたしの♡', 'わたしのよ♡', 'こっち向いて♡', 'こっちでしょ？', 'すき♡', 'ひとりじめ♡'],
+    finish: 'どっちも選べないなら……ふたりで、ね♡',
+    chant: ['わたしの♡', 'いいえ、わたしの♡', '取り合いっこ♡'],
+    fx: [M('loveBunny.love', 30), M('pamperOnee.depend', 30), W('bust'), ST('dependent', 4)],
+    mark: '取り合われ癖',
+    event: {
+      title: '取り合いの果て',
+      see: '「「どっちが好きか、体に聞いてあげる」」',
+      tease: ['左右から腕を引かれ、胸に押しつけられる', '「わたしのほうで、出すよね？」「いいえ、わたしの膝の上よ」', '「「……ずるい。じゃあ、いっしょに♡」」'],
+      peak: '「「ふたりのもの、だね♡」」',
+      after: '「次は、ちゃんと選んでね？ ……選べないくせに♡」',
+      fx: [M('loveBunny.love', 100), M('pamperOnee.depend', 100), W('bust', 14)]
+    }
+  }),
+  P({
+    id: 'pleadDuet', members: ['pleadBunny', 'nekoMaid'], name: 'おねだりの二重奏', attr: 'hand', shapes: ['heart', 'star'],
+    ai: 'wave', climax: false, syn: ['taste', 'hunt'],
+    intro: ['ねえ、ちょうだい？', 'にゃ～、わたしにもちょうだい♡'],
+    texts: ['ちょうだい♡', 'にゃ♡', 'もうひとつ♡', 'いいでしょ？', 'お願い♡', 'ありがとにゃ♡'],
+    finish: '断れないの、知ってるよ♡',
+    chant: ['ちょうだい♡', 'にゃ～♡', 'もっと♡'],
+    fx: [{ do: 'steal', goldPct: 0.2 }, { do: 'lure', who: 0 }, W('tempt', 21)]
+  }),
+  P({
+    id: 'sweetMist', members: ['pinkBreathImp', 'peachGal'], name: '甘い匂いのもや', attr: 'mouth', shapes: ['bubble', 'heart'],
+    ai: 'ambush', climax: false, syn: ['breath', 'taste'],
+    intro: ['はぁ～……もや、広げちゃお♡', 'あたしの匂いも、まぜちゃお～♡'],
+    texts: ['はぁ～♡', 'くんくん♡', '甘いでしょ？', 'もや、濃いね♡', 'とろとろ♡', '吸って、吸って♡'],
+    finish: '甘いもやの中で、とけちゃえ♡',
+    chant: ['はぁ～♡', 'いい匂い♡', '吸って♡'],
+    fx: [M('peachGal.melt', 30), ST('dreamFog', 5), W('mouth', 21), { do: 'density', n: 60 }]
+  }),
+  P({
+    id: 'judgeRecord', members: ['fallenSister', 'jitoMaid'], name: '審判と記録', attr: 'foot', shapes: ['star', 'heart'],
+    ai: 'guard', climax: true, syn: ['power', 'gaze'],
+    intro: ['審判の時間です。……数えましょう', '記録いたします。お見苦しい顔も、すべて'],
+    texts: ['さん♡', '記録♡', 'に♡', '見ておりますよ', 'いち……♡', '踏んで差し上げます'],
+    finish: '審判、確定。……記録にも、残りました',
+    chant: ['数えます', '記録します', '踏みます♡'],
+    fx: [M('fallenSister.count', -1, 10), M('jitoMaid.watch', 1, 5), W('count'), W('foot', 7)],
+    mark: '審判の記録癖',
+    event: {
+      title: '記録された審判',
+      see: '「最後の数え。……メイドさん、記録を」',
+      tease: ['「さん……に……」シスターの声に合わせて、足で踏まれる', '「表情、しっかり記録しております」', '「いち。……はい、どうぞ」'],
+      peak: '「「ぜろ。……記録、完了です」」',
+      after: '「この記録、次に会ったときに読み上げますね」',
+      fx: [W('count', 14), W('foot', 14)]
+    }
+  }),
+  P({
+    id: 'lipRain', members: ['kissBunny', 'kissDevil'], name: '唇の雨', attr: 'mouth', shapes: ['lips', 'heart'],
+    ai: 'guard', climax: false, syn: ['gaze', 'breath'],
+    intro: ['ちゅっ♡ 投げちゃお～', 'あたしの印も、つけてあげる♡'],
+    texts: ['ちゅっ♡', 'ちゅぅ♡', '跡、増えたね♡', 'ほっぺ♡', '首すじ♡', '耳も、もーらい♡'],
+    finish: '唇の跡で、いっぱい♡ ……耳、いただきます',
+    chant: ['ちゅっ♡', 'ちゅぅ♡', 'もっと、跡つけよ♡'],
+    fx: [M('kissBunny.lips', 2, 5), M('kissDevil.mark', 2, 5), { do: 'earLock', who: 0 }, W('mouth', 21)]
+  }),
+  P({
+    id: 'backFront', members: ['kissBunny', 'backBunny'], name: '背中に胸、前に唇', attr: 'mouth', shapes: ['lips', 'heart'],
+    ai: 'bait', climax: false, syn: ['pincer', 'gaze'],
+    intro: ['こっち見て、おにーさん♡ ちゅっ♡', '……背中、がら空き♡ むにゅ'],
+    texts: ['ちゅっ♡', 'むにゅ♡', '前と後ろ、どっち？', 'ちゅぅ♡', 'ぎゅー♡', '力、抜けてきた♡'],
+    finish: '前を見てたら、後ろから。……ずるいでしょ♡',
+    chant: ['ちゅっ♡', '後ろから、むにゅ♡', 'どっち向いてもだめ♡'],
+    fx: [ST('limp', 3), W('hand', 21), { do: 'earLock', who: 0 }]
+  }),
+  P({
+    id: 'deadEndHips', members: ['hipThief', 'bigHipBunny'], name: '行き止まりのお尻', attr: 'hip', shapes: ['heart', 'star'],
+    ai: 'herd', climax: true, syn: ['hunt', 'pincer'],
+    intro: ['こっちこっち～♡ 行き止まりだよ', 'じゃあ、壁とお尻で、はさんじゃお♡'],
+    texts: ['むぎゅ♡', 'どすん♡', '逃げ道ないね♡', 'ぐりぐり♡', '壁、冷たい？', 'お尻はあったかいよ♡'],
+    finish: '壁とお尻で、ぺちゃんこ♡',
+    chant: ['むぎゅ♡', '壁に、ぐいっ♡', 'はさんで、ぐりぐり♡'],
+    fx: [ST('charmed', 2), W('hip'), M('bigHipBunny.craze', 40)],
+    mark: '行き止まり癖',
+    event: {
+      title: '行き止まりで、ぺちゃんこ',
+      see: '「もう、どこにも逃げられないね♡」',
+      tease: ['行き止まりの壁に、二つのお尻で押しつけられる', '「お尻、すき？ ……顔に書いてある♡」', '「ほら、壁ドンならぬ、お尻ドン♡」'],
+      peak: '「「お尻のあいだで、ぴゅっ♡」」',
+      after: '「行き止まりを見るたびに、思い出してね♡」',
+      fx: [W('hip', 21)]
+    }
+  }),
+  P({
+    id: 'pamperRelay', members: ['pamperOnee', 'sweetOnee'], name: '依存の二人', attr: 'hand', shapes: ['heart', 'bubble'],
+    ai: 'wave', climax: true, syn: ['mend', 'revive'],
+    intro: ['いい子ね、こっちにいらっしゃい', '疲れたら、次はわたしの番よ♡'],
+    texts: ['よしよし♡', 'えらいね♡', '交代♡', 'もう大丈夫', '甘えて♡', 'わたしたちだけで、いいの'],
+    finish: 'もう、わたしたちがいないとだめね♡',
+    chant: ['よしよし♡', 'はい、交代♡', '甘えて、出して♡'],
+    fx: [{ do: 'relay' }, M('pamperOnee.depend', 30), M('sweetOnee.relief', 30), ST('dependent', 5), W('hand'), W('afterglow', 7)],
+    mark: '甘やかし漬けの癖',
+    event: {
+      title: '甘やかし漬け',
+      see: '「もう、がんばらなくていいのよ」',
+      tease: ['ひとりじめのお姉さんの胸と、甘やかしお姉さんの手に、交互に包まれる', '「ほかの子のところなんて、行かないわよね？」', '「いい子……ぜんぶ、ここで出していいのよ」'],
+      peak: '「「はい、よくできました♡」」',
+      after: '「つらくなったら、いつでも帰ってらっしゃい」',
+      fx: [M('pamperOnee.depend', 100), M('sweetOnee.relief', 100), W('afterglow', 14)]
+    }
+  }),
+  P({
+    id: 'sleepEar', members: ['bustOnee', 'twinAngel'], name: '眠らせて、耳', attr: 'bust', shapes: ['bubble', 'lips'],
+    ai: 'pincer', climax: true, syn: ['breath', 'soft'],
+    intro: ['ねんねしましょうね……おっぱいの中で', '眠ったら、耳はわたしのもの♡'],
+    texts: ['ねんね♡', 'ふぅ～♡', 'むにゅ♡', 'ちゅぷ♡', 'すやすや♡', 'いい子♡'],
+    finish: '夢の中で、耳までとろとろ♡',
+    chant: ['ねんね♡', 'ふぅ～♡', '夢の中で、出そうね♡'],
+    fx: [ST('charmed', 2), M('bustOnee.amae', 30), { do: 'earLock', who: 1 }, W('ear')],
+    mark: '眠り耳癖',
+    event: {
+      title: '夢の中の耳キス',
+      see: '「寝ちゃった……♡ じゃあ、耳、いただきます」',
+      tease: ['おっぱいの中で、まぶたが重くなる', '眠ったまま、耳の中までちゅぷちゅぷと舐められる', '「起きなくていいよ。夢の中で出して♡」'],
+      peak: '「「おやすみ……ぴゅっ♡」」',
+      after: '「起きたら、耳だけおぼえてるよ♡」',
+      fx: [W('ear', 21)]
+    }
+  }),
+  P({
+    id: 'copyBeam', members: ['traineeSuccubus', 'sexyBunny'], name: 'まねっこビーム', attr: 'bust', shapes: ['star', 'heart'],
+    ai: 'guard', climax: false, syn: ['power', 'gaze'],
+    intro: ['先輩、見ててください……！', 'いいわ。わたくしの技、まねしてごらんなさい'],
+    texts: ['えいっ♡', 'こうですか？', 'お上手ですわ', 'もっと胸を張って', 'できた……♡', 'ビーム♡'],
+    finish: '先輩の技、覚えちゃいました♡',
+    chant: ['えいっ♡', 'まねっこ♡', 'ビーム♡'],
+    fx: [{ do: 'copy', from: 1, to: 0 }, M('traineeSuccubus.conf', 30), W('bust', 21)]
+  }),
+  P({
+    id: 'gooPotion', members: ['gooGirl', 'witchSuccubus'], name: '粘液の媚薬', attr: 'mouth', shapes: ['bubble', 'heart'],
+    ai: 'ambush', climax: true, syn: ['taste', 'soak'],
+    intro: ['……とろ、とろ', 'その粘液、媚薬にしてあげる♡'],
+    texts: ['とろ……', 'ぬるっ♡', '溶けてく♡', 'れろぉ……', '中まで♡', 'しみこむ♡'],
+    finish: '粘液ごと、媚薬漬け♡',
+    chant: ['とろ……', 'れろぉ♡', 'しみこんで♡'],
+    fx: [ST('weakExposed', 4), W('mouth')],
+    mark: '媚薬の粘液癖',
+    event: {
+      title: '媚薬の粘液漬け',
+      see: '「……つかまえた。もう、ぬけない」',
+      tease: ['黒い粘液が、体を足元から包んでいく', 'ウィッチの唾液が垂れて、粘液が桃色に光る', '「自分の力が溶けてくの、気持ちいいでしょ？」'],
+      peak: '「「とろけて、ぜんぶ……♡」」',
+      after: '「……おいしかった。また、こぼして」',
+      fx: [{ do: 'spill', n: 2, piece: true, web: true }, { do: 'swallow', who: 0, range: 4 }, { do: 'web', who: 1, points: 40 }]
+    }
+  }),
+  P({
+    id: 'hypnoBell', members: ['hypnoSister', 'fallenSister'], name: '催眠の鐘', attr: 'bust', shapes: ['star', 'heartLine'],
+    ai: 'guard', climax: true, syn: ['gaze', 'power'],
+    intro: ['ペンダントを見て……ゆらゆら', '鐘の音に合わせて。……さん'],
+    texts: ['ゆらゆら♡', 'カーン……', '見て……', 'に……', '何も考えないで', 'いち……'],
+    finish: '鐘の音で、自分から……ね♡',
+    chant: ['ゆらゆら', 'カーン……', '自分から、どうぞ♡'],
+    fx: [M('hypnoSister.hypno', 40), W('count', 7), ST('gazeLocked', 4)],
+    mark: '鐘の催眠癖',
+    event: {
+      title: '鐘の音で自分から',
+      see: '「もう、目が離せませんね。……鐘が鳴ったら、どうするか分かりますね？」',
+      tease: ['胸のペンダントが揺れるたび、頭が白くなる', '「カーン……」鐘の音に、体が勝手に応える', '「さあ、自分から……差し出しなさい」'],
+      peak: '「「カーン……♡」」',
+      after: '「鐘の音を聞くたびに、思い出しますよ」',
+      fx: [M('hypnoSister.hypno', 100), W('tempt', 21)]
+    }
+  }),
+  P({
+    id: 'watchedCling', members: ['plumpGal', 'clingBunny'], name: '特等席の行き止まり', attr: 'bust', shapes: ['heart', 'star'],
+    ai: 'herd', climax: true, syn: ['gaze', 'guard'],
+    intro: ['ほら、捕まえてて～。あたし、特等席で見てるから♡', 'うん！ ぎゅ～って、離さない♡'],
+    texts: ['ぎゅ～♡', '見てるよ～♡', '顔、ゆるい♡', 'むにゅ♡', 'もっと見せて♡', 'かわいい顔～♡'],
+    finish: '見られながら、とろとろ～♡',
+    chant: ['ぎゅ～♡', '見てるよ♡', 'もっと♡'],
+    fx: [M('plumpGal.thrill', 30), W('gaze'), ST('limp', 3)],
+    mark: '見物され癖',
+    event: {
+      title: '見られながら',
+      see: '「ねえねえ、出すとこ、ちゃんと見せて？」',
+      tease: ['くっつきバニーに腕ごと胸に挟まれて、動けない', 'むちむちギャルが、目の前で頬杖をついて見ている', '「あ、いまの顔いい～♡ もうすぐでしょ？」'],
+      peak: '「「見ちゃった♡」」',
+      after: '「次も、特等席で見せてね～♡」',
+      fx: [W('gaze', 21)]
+    }
+  }),
+  P({
+    id: 'secretHands', members: ['twinDevil', 'nigiIdol'], name: '意地悪なないしょ話', attr: 'hand', shapes: ['heartLine', 'heart'],
+    ai: 'pincer', climax: false, syn: ['pincer', 'breath'],
+    intro: ['ないしょ話、しよっか。……命令は、逆だよ？', 'じゃあ、手はつないだままね♡'],
+    texts: ['こっち……じゃなくて♡', 'にぎにぎ♡', 'ないしょ♡', '逆だってば♡', '手、離さない♡', 'ばーか♡'],
+    finish: '命令もできないし、手も離せない♡',
+    chant: ['ないしょ♡', 'にぎにぎ♡', '逆だよ♡'],
+    fx: [ST('handLed', 4), M('twinAngel.train', 20), W('hand', 21)]
+  }),
+  P({
+    id: 'vipService', members: ['casinoBunny', 'sexyBunny'], name: 'VIP のおもてなし', attr: 'bust', shapes: ['star', 'heart'],
+    ai: 'guard', climax: true, syn: ['power', 'guard'],
+    intro: ['VIP のお客さまには、特別なおもてなしを', 'わたくしの胸で、お相手いたしますわ'],
+    texts: ['いかが？', 'むにゅ♡', 'お代は……', 'こちらで♡', 'ベットなさいます？', 'お支払いを♡'],
+    finish: 'お代は、胸で頂戴いたしました♡',
+    chant: ['ベット♡', 'むにゅ♡', 'お支払いを♡'],
+    fx: [{ do: 'gold', pct: 0.3 }, W('bust')],
+    mark: 'VIP 癖',
+    event: {
+      title: 'お支払いは胸で',
+      see: '「お手持ちが足りないようですね。……では、体でお支払いを」',
+      tease: ['二人の胸に、左右から挟まれる', '「チップは、こちらに出していただけます？」', '「ほら、もう少しで精算ですわ」'],
+      peak: '「「お支払い、確かに♡」」',
+      after: '「またのお越しを、お待ちしております」',
+      fx: [{ do: 'gold', pct: 0.3 }, W('bust', 14)]
+    }
+  }),
+  P({
+    id: 'tinyGuest', members: ['shrinkWitch', 'bigHipBunny'], name: 'ちいさなお客さま', attr: 'hip', shapes: ['heart', 'star'],
+    ai: 'herd', climax: true, syn: ['pincer', 'hunt'],
+    intro: ['ちっちゃくなぁれ♡', 'ちっちゃいお客さま、いらっしゃ～い♡ どすん♡'],
+    texts: ['どすん♡', 'ちっちゃ♡', 'こぼれた♡', 'つぶれちゃう？', 'ぐりぐり♡', 'ぽろぽろ♡'],
+    finish: 'お尻の下で、ぜんぶこぼれちゃった♡',
+    chant: ['どすん♡', 'ちっちゃくなぁれ♡', 'もっとこぼして♡'],
+    fx: [{ at: 'start', do: 'shrink', turns: 6 }, { at: 'hit', do: 'spill', n: 1, chance: 0.6 }, W('hip')],
+    mark: 'お尻の下の小人癖',
+    event: {
+      title: 'お尻の下でこぼす',
+      see: '「ちっちゃいから、すっぽり入っちゃう♡」',
+      tease: ['小さな体が、大きなお尻の下に埋もれる', '「動くたびに、ぽろぽろこぼれてる♡」', '「ほら、出しちゃえ。床にぜんぶ♡」'],
+      peak: '「「お尻の下で、ぴゅっ♡」」',
+      after: '「こぼれたの、ぜんぶもらっちゃおっと」',
+      fx: [{ do: 'spill', n: 5, piece: true }]
+    }
+  }),
+  P({
+    id: 'stompPotion', members: ['soleImp', 'witchSuccubus'], name: '踏みこぼしの媚薬', attr: 'foot', shapes: ['heart', 'dot'],
+    ai: 'herd', climax: true, syn: ['taste', 'soak'],
+    intro: ['にゅっこにゅっこ♡ ほら、こぼれた', 'こぼれた雫、媚薬にしてあげる♡'],
+    texts: ['にゅっこ♡', 'ぽたっ♡', 'れろぉ……', 'こぼれた♡', 'ほらまた♡', '拾わないの？'],
+    finish: '自分の雫で、とろとろ♡',
+    chant: ['にゅっこ♡', 'ぽたっ♡', 'もっとこぼして♡'],
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.7 }, M('soleImp.loose', 30), W('foot')],
+    mark: '踏みこぼし癖',
+    event: {
+      title: 'こぼれた自分の上で',
+      see: '「見て、床。ぜんぶ、きみの経験値だよ」',
+      tease: ['こぼれた雫の上に押し倒され、足の裏でほぐされる', '「媚薬になった自分の経験値、しみてくるでしょ？」', '「ほら、もっとこぼして……ここで出しちゃえ♡」'],
+      peak: '「「自分の雫の上で、ぴゅっ♡」」',
+      after: '「こぼれ癖、ついちゃったね♡」',
+      fx: [{ do: 'spill', n: 4 }, W('spillHabit', 100)]
+    }
+  }),
+  P({
+    id: 'spillPick', members: ['thiefChan', 'nekoMaid'], name: 'こぼれ拾い', attr: 'hand', shapes: ['star', 'heart'],
+    ai: 'wave', climax: false, syn: ['hunt', 'taste'],
+    intro: ['ちょっと揺すったら、ほら、こぼれた♡', 'にゃ！ 拾うの、得意にゃ♡'],
+    texts: ['すりっ♡', 'ぽろっ♡', 'もーらい♡', 'にゃっ♡', 'これも♡', 'ごちそうさまにゃ♡'],
+    finish: 'こぼれた技も、ぜんぶ拾っちゃった♡',
+    chant: ['すりっ♡', 'ぽろっ♡', '拾うにゃ♡'],
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.5, piece: true }, { do: 'pick', range: 4 }, W('hand', 21)]
+  }),
+  P({
+    id: 'drunkDance', members: ['meltBunny', 'fallenDancer'], name: '酔いの舞でばらまく', attr: 'hip', shapes: ['star', 'bubble'],
+    ai: 'bait', climax: false, syn: ['gaze', 'breath'],
+    intro: ['とろ～ん……いっしょに踊ろ？', '酔ったまま、腰を振って♡'],
+    texts: ['くるっ♡', 'とろ～♡', 'こぼれてる♡', 'ふりふり♡', 'ゆらゆら♡', 'ばらまいちゃえ♡'],
+    finish: '踊るたびに、ぽろぽろ♡',
+    chant: ['くるっ♡', 'ふりふり♡', 'こぼして♡'],
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.5 }, M('meltBunny.drunk', 30), M('fallenDancer.fever', 30), W('hip', 21)]
+  }),
+  P({
+    id: 'tinyAll', members: ['shrinkWitch', 'soleImp'], name: '小さな体から、ぜんぶ', attr: 'foot', shapes: ['heart', 'dot'],
+    ai: 'herd', climax: true, syn: ['taste', 'pincer'],
+    intro: ['ちっちゃくなぁれ♡', 'ちっちゃいと、足で全部ふめちゃう♡'],
+    texts: ['ふみっ♡', 'ぽろっ♡', 'ちっちゃ♡', 'にゅっこ♡', '技もこぼれた♡', 'ぜーんぶ♡'],
+    finish: '小さな体から、ぜんぶこぼれちゃう♡',
+    chant: ['ふみっ♡', 'ちっちゃくなぁれ♡', 'ぜんぶ出して♡'],
+    fx: [{ at: 'start', do: 'shrink', turns: 6 }, { at: 'hit', do: 'spill', n: 1, chance: 0.6, piece: true }, W('foot')],
+    mark: '小さくこぼす癖',
+    event: {
+      title: 'ぜんぶ、こぼれる',
+      see: '「足の裏で、ころころ転がしてあげる♡」',
+      tease: ['小さな体を、足の裏でころころ転がされる', '「ほら、技も、ウェブも、こぼれてるよ」', '「もう、からっぽになっちゃえ♡」'],
+      peak: '「「ぜーんぶ、ぴゅっ♡」」',
+      after: '「床がきらきら。……ぜんぶ、きみのだったんだよ？」',
+      fx: [{ do: 'spill', n: 5, piece: true, web: true }, W('spillHabit', 100)]
+    }
+  }),
+  P({
+    id: 'gooSwallow', members: ['gooGirl', 'hipThief'], name: 'こぼれを飲み込む', attr: 'mouth', shapes: ['bubble', 'star'],
+    ai: 'ambush', climax: false, syn: ['hunt', 'soak'],
+    intro: ['お尻でゆすって、こぼしちゃお♡', '……こぼれたの、ぜんぶ、飲む'],
+    texts: ['ゆさゆさ♡', 'こくん……', 'ぽろっ♡', 'ごくん', 'もっと♡', '……おいしい'],
+    finish: 'こぼれた技は、もう粘液の中……♡',
+    chant: ['ゆさゆさ♡', 'こくん', 'もっと♡'],
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.6, piece: true }, { do: 'swallow', who: 0, range: 5 }, W('mouth', 21)]
+  }),
+
+  // ================= 3 人組 =================
+  P({
+    id: 'heartNet', members: ['pleadBunny', 'loveBunny', 'pamperOnee'], name: 'ハートの包囲網', attr: 'bust', shapes: ['heart', 'heartLine'],
+    ai: 'pincer', climax: true, syn: ['pincer', 'breath'],
+    intro: ['お願い、ここにいて？', 'すき♡', 'わたしたちだけで、いいでしょう？'],
+    texts: ['お願い♡', 'すき♡', 'よしよし♡', 'ずっと♡', 'いい子♡', 'わたしたちの♡', '離さない♡'],
+    finish: '三人の檻の中で、ずっと♡',
+    chant: ['お願い♡', 'すき♡', 'よしよし♡'],
+    fx: [{ at: 'start', do: 'cage', hp: 5, turns: 8, drain: 0.04 }, M('loveBunny.love', 30), M('pleadBunny.plead', 2, 5), M('pamperOnee.depend', 30), ST('dependent', 5), W('tempt')],
+    mark: '三人の恋人癖',
+    event: {
+      title: '三人の恋人',
+      see: '「「「三人とも、恋人にしてくれるよね？」」」',
+      tease: ['おねだりに、告白に、甘やかし……三方から囲まれる', '「わたしたちのこと、ぜんぶ好きって言って」', '「言えないなら……ここで出して、答えにしてね」'],
+      peak: '「「「好き、の印……♡」」」',
+      after: '「これで三人とも、きみの恋人。……逃げたら、泣いちゃうよ？」',
+      fx: [M('loveBunny.love', 100), M('pleadBunny.plead', 5, 5), M('pamperOnee.depend', 100), W('tempt', 21)]
+    }
+  }),
+  P({
+    id: 'bustSea', members: ['bustOnee', 'bustSuccubus', 'sexyBunny'], name: 'おっぱいの海', attr: 'bust', shapes: ['heart', 'bubble'],
+    ai: 'pincer', climax: true, syn: ['soft', 'power'],
+    intro: ['前から♡', '後ろから♡', '正面からは、ビームですわ'],
+    texts: ['むにゅ♡', 'ぱふっ♡', 'ビーム♡', '溺れる？', 'まだまだ♡', 'おっぱいの海♡', '沈んで♡'],
+    finish: 'おっぱいの海に、沈んじゃった♡',
+    chant: ['ぱふっ♡', 'むにゅ♡', 'ビーム♡'],
+    fx: [M('bustSuccubus.addict', 50), W('bust', 21), ST('limp', 4)],
+    mark: 'おっぱいの海の癖',
+    event: {
+      title: 'おっぱいに溺れる',
+      see: '「もう息継ぎもできないのね。……いい子」',
+      tease: ['前も後ろも上も、胸、胸、胸', '「ビームを浴びながら、谷間で溺れなさい」', '「ほら、おっぱいの海の底で……出して♡」'],
+      peak: '「「「おっぱいで、ぴゅっ♡」」」',
+      after: '「もう、陸には戻れませんわね」',
+      fx: [M('bustSuccubus.addict', 100), W('bustSlave', 14)]
+    }
+  }),
+  P({
+    id: 'thieves', members: ['thiefChan', 'nekoMaid', 'hipThief'], name: '盗賊団', attr: 'hand', shapes: ['star', 'heart'],
+    ai: 'wave', climax: false, syn: ['hunt', 'taste'],
+    intro: ['盗賊団、参上♡', 'にゃ！', 'ぜーんぶ、いただき♡'],
+    texts: ['すりっ♡', 'にゃっ♡', 'お尻で、どん♡', 'もーらい♡', 'ぽろっ♡', '分け前♡', 'ごちそうさま♡'],
+    finish: 'お金も技も、盗賊団のもの♡',
+    chant: ['すりっ♡', 'にゃっ♡', 'どん♡'],
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.5, piece: true }, { do: 'steal', goldPct: 0.35 }, { do: 'pick', range: 5 }, W('hand', 21)]
+  }),
+  P({
+    id: 'footTrio', members: ['soleImp', 'thighBunny', 'jitoMaid'], name: '足の三重奏', attr: 'foot', shapes: ['heart', 'ribbon'],
+    ai: 'herd', climax: true, syn: ['hunt', 'power'],
+    intro: ['転んじゃえ♡', '太ももで、はさんで♡', '踏んで差し上げます。記録しながら'],
+    texts: ['ふみっ♡', 'むちっ♡', '記録♡', 'にゅっこ♡', 'ぐりぐり♡', '見ておりますよ', 'ぎゅっ♡'],
+    finish: '三人の足で、ぜんぶほぐれました',
+    chant: ['ふみっ♡', 'むちっ♡', '記録♡'],
+    fx: [{ at: 'start', do: 'status', id: 'footTamed', turns: 4 }, W('foot', 21), M('jitoMaid.watch', 2, 5)],
+    mark: '踏まれ記録癖',
+    event: {
+      title: '踏まれた記録',
+      see: '「仰向けに。……記録を始めます」',
+      tease: ['足の裏、太もも、黒いストッキング……三つの足に囲まれる', '「踏まれて喜ぶ顔、記録しました」', '「さあ、最後のページです」'],
+      peak: '「「「ふみっ……♡」」」',
+      after: '「この記録、製本しておきますね」',
+      fx: [W('foot', 21)]
+    }
+  }),
+  P({
+    id: 'hipWall', members: ['peachGal', 'bigHipBunny', 'hipOnee'], name: 'お尻の壁', attr: 'hip', shapes: ['heart', 'star'],
+    ai: 'herd', climax: true, syn: ['pincer', 'guard'],
+    intro: ['いい匂いでしょ～♡', 'どすん♡', '逃げ道は、お尻でふさいだわ'],
+    texts: ['むぎゅ♡', 'どすん♡', 'くんくん♡', 'ぐりぐり♡', 'お尻の部屋♡', '出口なし♡', 'ぺちゃんこ♡'],
+    finish: 'お尻の部屋に、閉じこめちゃった♡',
+    chant: ['むぎゅ♡', 'どすん♡', 'ぐりぐり♡'],
+    fx: [{ at: 'start', do: 'status', id: 'charmed', turns: 2 }, W('hip', 21), M('peachGal.melt', 30), M('bigHipBunny.craze', 30)],
+    mark: 'お尻の部屋の癖',
+    event: {
+      title: 'お尻の部屋',
+      see: '「三方ぜんぶ、お尻。……どこ向いても、お尻だよ♡」',
+      tease: ['三つのお尻に、四方をふさがれる', '「甘い匂い、熱さ、重さ……ぜんぶ感じて」', '「ほら、お尻の部屋の中で出しちゃえ♡」'],
+      peak: '「「「お尻で、ぴゅっ♡」」」',
+      after: '「また、お尻の部屋に遊びにきてね♡」',
+      fx: [W('hip', 21)]
+    }
+  }),
+  P({
+    id: 'whisperChoir', members: ['twinAngel', 'twinDevil', 'pinkBreathImp'], name: 'ささやきの合唱', attr: 'mouth', shapes: ['lips', 'bubble'],
+    ai: 'pincer', climax: true, syn: ['breath', 'pincer'],
+    intro: ['右は、わたし♡', '左は、わたし♡', 'まんなかは、吐息♡'],
+    texts: ['ふぅ～♡', 'ないしょ♡', 'はぁ～♡', 'いい子♡', 'ばーか♡', '聞こえる？', 'ちゅぷ♡'],
+    finish: '三人の声しか、聞こえないね♡',
+    chant: ['ふぅ～♡', 'ないしょ♡', 'はぁ～♡'],
+    fx: [{ at: 'start', do: 'blind', turns: 3 }, { do: 'earLock', who: 0 }, W('ear', 21), ST('dreamFog', 5)],
+    mark: '合唱の耳癖',
+    event: {
+      title: '合唱の中で',
+      see: '「「「……せーの」」」',
+      tease: ['右の耳、左の耳、そして正面から、甘い吐息', '「命令。……出しちゃだめ」「うそ、出して♡」', '「どっちの声に従う？ ……どっちでも、いいよ♡」'],
+      peak: '「「「ぴゅっ……♡」」」',
+      after: '「静かになったら、きっと、わたしたちの声を思い出すね」',
+      fx: [W('ear', 21), M('twinAngel.train', 40)]
+    }
+  }),
+  P({
+    id: 'tinyToy', members: ['shrinkWitch', 'clingBunny', 'plumpGal'], name: '小さな玩具', attr: 'bust', shapes: ['heart', 'star'],
+    ai: 'pincer', climax: true, syn: ['gaze', 'soft'],
+    intro: ['ちっちゃくなぁれ♡', 'つかまえた！', 'あたしは見てる～♡'],
+    texts: ['ちっちゃ♡', 'ぎゅ～♡', '見てるよ～♡', 'ぽろっ♡', 'こぼれた♡', 'おもちゃ♡', 'かわいい♡'],
+    finish: '小さな玩具から、ぽろぽろ♡',
+    chant: ['ぎゅ～♡', '見てる♡', 'こぼして♡'],
+    fx: [{ at: 'start', do: 'shrink', turns: 8 }, { at: 'hit', do: 'spill', n: 1, chance: 0.6, piece: true }, W('gaze'), W('bust', 7)],
+    mark: '玩具にされ癖',
+    event: {
+      title: '玩具のまま',
+      see: '「ちっちゃい玩具、三人で遊ぼ♡」',
+      tease: ['小さな体を、胸の谷間でもみくちゃにされる', '「あ、こぼれた！ ……ほらまた」', '「見ててあげるから、ぜんぶ出しちゃえ～♡」'],
+      peak: '「「「ちっちゃいのに、いっぱい♡」」」',
+      after: '「床、玩具の中身でいっぱいだね」',
+      fx: [{ do: 'spill', n: 6, piece: true, web: true }]
+    }
+  }),
+  P({
+    id: 'pamperHell', members: ['sweetOnee', 'pamperOnee', 'meltBunny'], name: '甘やかし地獄', attr: 'hand', shapes: ['bubble', 'heart'],
+    ai: 'guard', climax: true, syn: ['mend', 'revive'],
+    intro: ['よしよし♡', 'わたしだけに、甘えて', 'とろ～ん……いっしょに酔お♡'],
+    texts: ['よしよし♡', 'いい子♡', 'とろ～♡', 'えらいね♡', '甘えて♡', 'もう、大丈夫', 'とろけて♡'],
+    finish: '甘やかされすぎて、もう戻れないね♡',
+    chant: ['よしよし♡', 'いい子♡', 'とろ～♡'],
+    fx: [M('sweetOnee.relief', 30), M('pamperOnee.depend', 30), M('meltBunny.drunk', 30), ST('limp', 5), W('afterglow')],
+    mark: '甘やかし地獄の癖',
+    event: {
+      title: '三人の膝の上',
+      see: '「三人ぶんの膝枕。……ぜいたくね」',
+      tease: ['頭、背中、足……三人の膝と手に包まれる', '「戦わなくていいのよ。ここにいれば」', '「とろとろのまま、出しちゃいなさい」'],
+      peak: '「「「よくできました♡」」」',
+      after: '「いつでも、ここに帰ってきていいのよ」',
+      fx: [M('sweetOnee.relief', 100), M('pamperOnee.depend', 100), M('meltBunny.drunk', 100)]
+    }
+  }),
+  P({
+    id: 'fallenClergy', members: ['hypnoSister', 'fallenSister', 'fallenDancer'], name: '堕ちた聖職', attr: 'bust', shapes: ['star', 'heartLine'],
+    ai: 'guard', climax: true, syn: ['gaze', 'power'],
+    intro: ['ペンダントを見て……', '審判を始めます', '祭壇の上で、踊ってあげる♡'],
+    texts: ['ゆらゆら♡', 'さん……', 'ふりふり♡', 'に……', '見て……', 'いち……', '祈りなさい'],
+    finish: '祭壇の上で、自分から差し出しましたね',
+    chant: ['ゆらゆら', 'カーン……', 'ふりふり♡'],
+    fx: [M('hypnoSister.hypno', 40), M('fallenDancer.fever', 30), M('fallenSister.count', -1, 10), W('count'), ST('gazeLocked', 5)],
+    mark: '祭壇の捧げ物癖',
+    event: {
+      title: '祭壇の上で',
+      see: '「捧げ物は、祭壇の上へ。……さあ」',
+      tease: ['催眠のペンダント、審判の数え、舞台の腰つき', '「祈りなさい。そして、自分から捧げなさい」', '「さん、に、いち……」'],
+      peak: '「「「捧げ物を、受け取りました♡」」」',
+      after: '「次の礼拝も、お待ちしています」',
+      fx: [M('hypnoSister.hypno', 100), W('tempt', 21)]
+    }
+  }),
+  P({
+    id: 'expFeast', members: ['witchSuccubus', 'soleImp', 'gooGirl'], name: '経験値の宴', attr: 'foot', shapes: ['heart', 'bubble'],
+    ai: 'ambush', climax: true, syn: ['taste', 'soak'],
+    intro: ['宴の始まりよ♡', 'にゅっこにゅっこ♡ こぼしちゃえ', '……こぼれたのは、わたしが飲む'],
+    texts: ['にゅっこ♡', 'ぽたっ♡', 'れろぉ……', 'こくん', 'こぼれた♡', '媚薬♡', 'ごくん'],
+    finish: 'こぼれた経験値で、宴の始まり♡',
+    chant: ['にゅっこ♡', 'れろぉ♡', 'こくん'],
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.6, piece: true }, W('foot')],
+    mark: '宴の盃癖',
+    event: {
+      title: 'こぼれた全部を、三人で',
+      see: '「床いっぱいのごちそう。……さあ、三人でいただきましょう」',
+      tease: ['足の裏でほぐされ、経験値がとめどなくこぼれる', 'こぼれた雫は媚薬に変わり、粘液がそれを飲み込んでいく', '「最後の一滴まで、こぼしなさい♡」'],
+      peak: '「「「かんぱい♡」」」',
+      after: '「ごちそうさま。……また、宴を開きましょう」',
+      fx: [{ do: 'spill', n: 6, piece: true, web: true }, { do: 'swallow', who: 2, range: 5 }, { do: 'web', who: 0, points: 60 }, W('spillHabit', 100)]
+    }
+  })
+];
+
+export const COMBO_BY_ID2 = Object.fromEntries(GIRL_COMBOS.map((c) => [c.id, c]));
+export const GIRL_PAIRS = GIRL_COMBOS.filter((c) => c.members.length === 2);
+export const GIRL_TRIOS = GIRL_COMBOS.filter((c) => c.members.length >= 3);
+
+/** その子が入っている組（2 人組・3 人組） */
+export function combosWith(speciesId) {
+  return GIRL_COMBOS.filter((c) => c.members.includes(speciesId));
+}

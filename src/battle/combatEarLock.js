@@ -16,6 +16,7 @@ import { webCfg } from './skillTree.js';
 import { weakMul } from './weakness.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
+import { earClimaxLines } from '../data/earClimaxLines.js';
 
 const SIDE_NAME = { L: '左耳', R: '右耳' };
 const sgn = (v) => Math.sign(v || 0);
@@ -321,7 +322,8 @@ export const earLockMethods = {
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 150, text: both ? '両耳へのキスだけで……果ててしまう' : '耳へのキスだけで……果ててしまう', color: '#ff5fd2', size: 26, life: 3.0, wobble: 0.06 });
     this.emit('log', 'girlNote', { text: `耳に吸い付かれたまま、何もできずに……${girls.map((u) => u.name).join('と')}の耳キスだけで果ててしまう` });
     this.gainWeakness('ear', this.B.earLock.climaxWeakPct, { delay: 1.2 });
-    const ok = this.startSoloScene(girls, { skillName: both ? '両耳キス' : '耳キス', kind: 'skill' });
+    // 2026-11-28：台詞は、吸い付いていた子ごと（data/earClimaxLines.js）
+    const ok = this.startSoloScene(girls, { skillName: both ? '両耳キス' : '耳キス', kind: 'skill', lines: earClimaxLines(girls), caption: both ? '両耳へのキスだけで' : '耳へのキスだけで' });
     return ok;
   },
 

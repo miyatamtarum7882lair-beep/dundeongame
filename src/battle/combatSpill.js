@@ -86,6 +86,11 @@ export const spillMethods = {
     const C = S(this);
     piece ||= web;
     if (n <= 0 || this.defeated) return 0;   // 回想・模擬戦でも、こぼれる（終わると保存データごと元に戻るので、結果は残らない）
+    // 小さくされているあいだ（2026-11-28）：たくさんこぼれる（×shrinkSpillMul）。能力もこぼれやすい
+    if (this.shrunk?.()) {
+      n = Math.round(n * (this.B.girlCombo?.shrinkSpillMul ?? 1));
+      if (!piece && Math.random() < (this.B.girlCombo?.shrinkPieceChance ?? 0)) piece = true;
+    }
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const split = Math.max(1, C.split ?? 1);
@@ -179,7 +184,8 @@ export const spillMethods = {
     if (!row || this.bound || !e) return 0;
     const [n, chance, label] = row;
     const habit = weakPct(this.p, 'spillHabit') > 0;
-    if (!habit && Math.random() >= chance) return 0;
+    const tiny = this.shrunk?.() ?? false;   // 小さくされているあいだ：こぼれやすい（たくさんこぼれるのは spillFrom）
+    if (!habit && Math.random() >= chance * (tiny ? this.B.girlCombo?.shrinkStrikeChanceMul ?? 1 : 1)) return 0;
     return this.spillFrom(e, n + (habit ? 1 : 0), { label, log: `${e.name}に押しつぶされて、経験値がまわりにまき散らされた（踏めば拾い戻せる。女の子に拾われると、その子が育つ）` });
   },
 

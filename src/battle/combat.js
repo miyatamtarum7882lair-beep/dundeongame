@@ -63,6 +63,7 @@ import { earLockMethods } from './combatEarLock.js';
 import { meadowFloorMethods } from './combatMeadowFloors.js';
 import { dungeonTerrainMethods } from './combatDungeonTerrain.js';
 import { districtMethods } from './combatDistrict.js';
+import { girlComboMethods } from './combatGirlCombo.js';
 import { enemySynergyMethods } from './combatSynergy.js';
 import { weaknessMethods } from './combatWeakness.js';
 import { hasBlessing } from '../data/fallBlessings.js';
@@ -387,6 +388,7 @@ export class Combat extends Emitter {
     this.handleEvents(this.conditions.tickTurn(near), null, null);
     this.floorTurn();   // 特別な階（暗闇の匂い・道場の教え）
     this.terrainTurn?.();   // ステージ 1 の地形（牢の格子の手）
+    this.comboTurn?.();     // 女の子の組：ハートの檻・嫉妬・「♥組」の札（combatGirlCombo.js）
     this.girlEach('turnEnd');   // 女の子ごとのしくみ（battle/girls/*.js）
     this.releaseTurn();   // 暴発のあと：出しきりの誘い・負けぐせのある子の誘い（combatRelease.js）
     this.aftermathTurn();   // 勇者の力の印が、薄れていく（combatAftermath.js）
@@ -467,5 +469,6 @@ mixin(Combat,
   earLockMethods,
   meadowFloorMethods,
   dungeonTerrainMethods,
-  districtMethods
+  districtMethods,
+  girlComboMethods
 );

@@ -69,6 +69,7 @@ export function branchLabel(speciesId, branch) {
 import { THIEF_TREE, KISS_TREE, PEACH_TREE, MAID_TREE, SWEET_TREE } from './girlWebs.js';
 import { SISTER_TREE, DANCER_TREE, IMP_TREE, SUCC_TREE, PLUMP_TREE } from './girlWebs2.js';
 import { NEKO_TREE, SOLE_TREE, BUNNY_TREE, TRN_TREE, BO_TREE, HO_TREE, HTH_TREE, IDOL_TREE, TB_TREE, HIME_TREE } from './girlWebs3.js';
+import { KIWAMI12 } from './kiwami12.js';
 import { WCH_TREE, KB_TREE, HYP_TREE, TWA_TREE, TWD_TREE, MLT_TREE, BH_TREE, PLD_TREE, BK_TREE, LV_TREE, PMP_TREE, SHR_TREE, GOO_TREE, CL_TREE, CAS_TREE } from './girlWebs4.js';
 
 export const SKILL_TREES = {
@@ -98,6 +99,8 @@ export const SKILL_TREES = {
   meltBunny: MLT_TREE, bigHipBunny: BH_TREE, pleadBunny: PLD_TREE, backBunny: BK_TREE, loveBunny: LV_TREE,
   pamperOnee: PMP_TREE, shrinkWitch: SHR_TREE, gooGirl: GOO_TREE, clingBunny: CL_TREE, casinoBunny: CAS_TREE
 };
+// ステージ 1・2 の子の 3 周目「極み」（2026-11-28。data/kiwami12.js）
+for (const [id, node] of Object.entries(KIWAMI12)) if (SKILL_TREES[id]) SKILL_TREES[id].laps = { ...(SKILL_TREES[id].laps ?? {}), 3: node };
 
 // ---- 周回のごほうび（2026-11-28。balance.skillTree.laps）：その周の中央が開くと ----
 //   2 周目「必殺技・改」：その子の必殺技（ultimate の技）の吸う量 ×1.4。技の名前に「・改」、チャームポイントの演出が一段派手に

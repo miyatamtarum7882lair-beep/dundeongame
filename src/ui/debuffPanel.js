@@ -1,6 +1,8 @@
 // 永続デバフの欄：「◯◯に弱い」（data/weaknesses.js・battle/weakness.js）。上限は無く、弱さ（%）で並ぶ
 import { listWeaknesses, globalWeakMul, weakTotal } from '../battle/weakness.js';
 import { listMarks } from '../battle/defeatMarks.js';
+import { COMBO_BY_ID2 } from '../data/girlCombos.js';
+import { ENEMIES_BY_ID } from '../data/enemies.js';
 
 const DEEPEN_SEC = 2.4;
 const deepened = new Map();   // デバフID → 深まった時刻（clock.time）
@@ -84,7 +86,18 @@ export function collectDebuffs(persistent, B) {
     id: `mark:${m.id}`, markId: m.id, label: `証・${m.def.debuff.name}${m.stacks > 1 ? ` ×${m.stacks}` : ''}`, glyph: m.def.icon, special: true, color: m.def.color, strength: 1,
     desc: [m.def.text, m.def.debuff.desc, '織り直しの祭壇で、雪辱ポイントを払えば消せる']
   }));
-  return [...marks, ...specials, ...out];
+  // その組の癖（2026-11-28。battle/combatGirlCombo.js）：組の専用イベントで果てるたびに 1 段（5 段まで）。段ごとに、その組の技が強くなる
+  const G = B.girlCombo ?? {};
+  const combos = Object.entries(persistent.debuffs?.comboMarks ?? {}).filter(([id, n]) => n > 0 && COMBO_BY_ID2[id]).map(([id, n]) => {
+    const E = COMBO_BY_ID2[id];
+    const names = E.members.map((m) => ENEMIES_BY_ID[m]?.name ?? m).join('・');
+    return {
+      id: `combo:${id}`, comboId: id, label: `組の癖・${E.mark}`, glyph: E.members.length >= 3 ? '③' : '組', stage: Math.min(5, n), partial: 0, lap: 0, max: G.markMax ?? 5, final: n >= (G.markMax ?? 5),
+      color: '#ff4fa3', strength: Math.min(1, n / 5),
+      desc: [`「${E.name}」（${names}）の組み合わせ技 +${Math.round((G.markPer ?? 0.2) * n * 100)}%`, `専用イベント「${E.event?.title ?? E.name}」で果てるたびに深まる（${n} / ${G.markMax ?? 5} 段）`, '敵のデータを消すと、いっしょに消える']
+    };
+  });
+  return [...marks, ...specials, ...combos, ...out];
 }
 
 function roundedRect(g, x, y, w, h, r) {

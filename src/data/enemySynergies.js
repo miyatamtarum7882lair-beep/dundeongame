@@ -16,6 +16,8 @@
 //   soft    柔らかさ自慢 拳でチャームポイントに触れてしまいやすい
 //   revive  支えあい    片方が倒れても、もう片方がそばにいれば、2 ターン後に起こす（1 つの階で 1 度）
 //   pincer  挟み撃ち    二人で主人公を左右（前後）から挟むと、技がとても強い
+import { GIRL_PAIRS } from './girlCombos.js';
+
 export const SYNERGY_KINDS = {
   power: { label: '昂ぶり', desc: '二人とも技が強くなる', color: '#ff4f9a' },
   guard: { label: 'かばいあい', desc: '二人とも HP が増える', color: '#9fe3ff' },
@@ -31,5 +33,5 @@ export const SYNERGY_KINDS = {
   pincer: { label: '挟み撃ち', desc: '左右から挟むと、技がとても強い', color: '#ff6f8f' }
 };
 
-// 組み合わせ技の id → 相乗効果の種類
-export const SYNERGY_OF = {};
+// 組み合わせ技の id → 相乗効果の種類（2026-11-28：女の子の組 data/girlCombos.js の syn）
+export const SYNERGY_OF = Object.fromEntries(GIRL_PAIRS.map((c) => [c.id, c.syn ?? []]));

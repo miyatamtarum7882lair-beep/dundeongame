@@ -19,6 +19,7 @@ import { getMarkScore, markTier, MARK_TIER_NAMES } from '../battle/learning.js';
 import { buildWebCard } from './webCard.js';
 import { LINEAGES, lineageOf } from '../data/lineages.js';
 import { weakTo } from '../battle/weakness.js';
+import { combosWith } from '../data/girlCombos.js';
 
 const PINK = '#ff7ab8';
 
@@ -131,6 +132,31 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
     if (want) sum.append(el('div', `いま伸ばしたがっているゾーン：${ZONES[want].label}（${branchLabel(id, want)}）`, { color: ZONES[want].color, fontSize: '13px' }));
     right.append(sum);
     right.append(buildWebCard(tv, { save, B, id }));
+  }
+
+  // 組み合わせ（2026-11-28。data/girlCombos.js）：その子の入った組・組の絆・組の癖
+  const mine = combosWith(id);
+  if (mine.length) {
+    const cb = card(`組み合わせ（${mine.length} 組）`);
+    const G = B.girlCombo ?? {};
+    const need = G.bond?.need ?? [];
+    const grid = el('div', '', { display: 'grid', gridTemplateColumns: 'auto 1fr auto auto', gap: '4px 12px', fontSize: '13px', alignItems: 'center' });
+    for (const E of mine) {
+      const pts = p.comboBonds?.[E.id] ?? 0;
+      const bond = need.filter((n) => pts >= n).length;
+      const nextNeed = need[bond];
+      const mark = p.debuffs?.comboMarks?.[E.id] ?? 0;
+      const partners = E.members.filter((m) => m !== id).map((m) => ENEMIES_BY_ID[m]?.name ?? m).join('・');
+      grid.append(el('span', E.members.length >= 3 ? '3 人組' : '2 人組', { color: E.members.length >= 3 ? '#ffd36b' : '#bba' }));
+      const name = el('span', '', { minWidth: '0' });
+      name.append(el('span', E.name, { fontWeight: 'bold', color: th.main }), el('span', `　× ${partners}`, { color: '#d9c4e0' }), el('span', E.climax ? '　果てる' : bond >= 5 ? '　果てる（絆の極み）' : '　果てない（我慢 1 で止まる）', { color: E.climax || bond >= 5 ? PINK : '#9fe3ff', fontSize: '12px' }));
+      grid.append(name);
+      grid.append(el('span', `絆 ${'♥'.repeat(bond)}${'♡'.repeat(Math.max(0, 5 - bond))}${nextNeed ? `（あと ${nextNeed - pts}）` : '（極み）'}`, { color: bond ? '#ffd36b' : '#8a7a92', fontSize: '12px' }));
+      grid.append(el('span', mark ? `癖 ${mark} 段` : '', { color: PINK, fontSize: '12px' }));
+    }
+    cb.append(grid);
+    cb.append(el('div', '絆：その組の組み合わせ技を受けるほど深まる。1 段 技 ×1.1／2 段 相方を連れてきやすい／3 段 構えやすい／4 段 効果が強い／5 段 極み（果てない組も果てる・交代搾り 2 回・技 ×1.25）', { color: '#cbbbd0', fontSize: '12px', marginTop: '8px', lineHeight: '1.5' }));
+    right.append(cb);
   }
 
   // 技

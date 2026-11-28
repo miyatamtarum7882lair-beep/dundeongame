@@ -48,6 +48,8 @@ export function resetEnemyData(persistent, { withHero = false, withCodex = false
     p.ultimateKnown = {};
     p.comboCodex = {};
     p.debuffs.duoMarks = {};
+    p.debuffs.comboMarks = {};   // 女の子の組の癖（battle/combatGirlCombo.js）
+    p.comboBonds = {};           // 組の絆
     p.tacticWeights = structuredClone(saveSchema.persistent.tacticWeights);
     done.push('目覚めた力', '目覚めの進み具合', 'イベント', '出会った回数', '自分から食らいに行った回数', '技で果てた記録', '知っている最上位技', '盗まれた物', '組み合わせ技の図鑑', '連携行動の永続デバフ', '敵の作戦');
   }

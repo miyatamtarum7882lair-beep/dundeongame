@@ -169,6 +169,17 @@ export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null,
       g.fillText(tag, o.x, baseY - 17);
       g.textAlign = 'left';
     }
+    // 女の子の組（2026-11-28。combatGirlCombo.comboTags）：その階に組の相方がいる子は、名前の上に「♥組」
+    if (u.comboTag) {
+      g.font = `bold 11px ${B.ui.fontFamily}`;
+      g.textAlign = 'center';
+      g.strokeStyle = 'rgba(40, 0, 24, 0.95)';
+      const ty = baseY - 17 - (u.elite ? 15 : 0);
+      g.strokeText(u.comboTag.text, o.x, ty);
+      g.fillStyle = u.comboTag.trio ? '#ffd36b' : u.comboTag.color ?? '#ff8fc8';
+      g.fillText(u.comboTag.text, o.x, ty);
+      g.textAlign = 'left';
+    }
     // 勢いづいた敵：名前の上に、強くなった分だけハートが並ぶ
     for (let i = 0; i < power; i++) {
       const beat = 1 + 0.15 * Math.max(0, Math.sin(time * 5 + i * 0.7));

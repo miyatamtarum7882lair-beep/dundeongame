@@ -21,8 +21,10 @@ const KIND_LABEL = { unique: '固有組み合わせ技', group: '組み合わせ
 
 export const comboMethods = {
   /** 二人の組み合わせ技（固有 ＞ まとまり ＞ 汎用）。a・b は技の言い手の順に並べ直す */
-  comboOf(a, b) {
+  comboOf(a, b, third = null) {
     const C = this.B.combo;
+    // 3 人組（data/girlCombos.js）：third が来ていれば
+    if (third?.entry) return { kind: 'unique', def: third.entry, entry: third.entry, a, b, c: third.unit, mul: C.uniqueMul * (this.B.girlCombo?.trioMul ?? 1), tag: '♥ 3 人組の組み合わせ技 ♥' };
     const uq = uniqueComboOf(a.speciesId, b.speciesId);
     if (uq) {
       const [x, y] = uq.members[0] === a.speciesId ? [a, b] : [b, a];
@@ -40,17 +42,18 @@ export const comboMethods = {
     const { a, b } = combo;
     return this.climax.drainScale() * this.buffs.mult('drainTaken') * this.conditions.mult('drainTaken')
       * (a.bondPower ?? 1) * (b.bondPower ?? 1)
-      * unitsLevelDrainMul([a, b], this.B);
+      * unitsLevelDrainMul([a, b], this.B)
+      * (this.comboExtraMul?.(combo) ?? 1) * (this.girlUnitMul?.(a) ?? 1);   // 組の癖・「組み合わせ技に弱い」・その子の強さ（浴びた・嫉妬）
   },
 
   /**
    * 組み合わせ技。joined：拘束中に相方が加わったとき（連撃は短く、そのまま連携拘束になる）
    * @returns {number} 演出の長さ（秒）
    */
-  comboAttack(a0, b0, { joined = false, lure = false } = {}) {
+  comboAttack(a0, b0, { joined = false, lure = false, third = null } = {}) {
     const { B } = this;
     const C = B.combo;
-    const combo = this.comboOf(a0, b0);
+    const combo = this.comboOf(a0, b0, third);
     if (lure) {
       combo.mul *= C.lureMul;   // 自分から食らいに行った
       combo.tag = '♥ 自分から組み合わせ技 ♥';
@@ -66,11 +69,12 @@ export const comboMethods = {
       }
     }
     const { def, a, b } = combo;
-    // 二人とも、この敵の番では、もう自分の行動をしない
-    a.actedPhase = this.phaseSerial;
-    b.actedPhase = this.phaseSerial;
-    a.uniteReadyTurn = this.exp.turnCount + B.unite.cooldownTurns;
-    b.uniteReadyTurn = a.uniteReadyTurn;
+    // 二人（3 人組なら三人）とも、この敵の番では、もう自分の行動をしない
+    for (const u of [a, b, combo.c].filter(Boolean)) {
+      u.actedPhase = this.phaseSerial;
+      u.uniteReadyTurn = this.exp.turnCount + B.unite.cooldownTurns;
+    }
+    this.comboFx?.(combo, 'start');   // 女の子の組：連撃の前の効果（ハートの檻・目隠し・小さくする など）
     if (!joined) this.actedThisTurn = true;
     const ta = this.theme(a);
     const tb = this.theme(b);
@@ -79,13 +83,13 @@ export const comboMethods = {
     const hy = this.head(hero).y;
     // 二人の一枚絵のカットイン
     this.emit('skillName', {
-      key: `combo:${a.id}:${b.id}`, title: def.name, sub: `${a.name} × ${b.name}`, attr: def.attr, color: ta.main,
+      key: `combo:${a.id}:${b.id}`, title: def.name, sub: [a, b, combo.c].filter(Boolean).map((u) => u.name).join(' × '), attr: def.attr, color: ta.main,
       holdSec: joined ? 2.4 : 3.2, ultimate: true, raceId: a.speciesId, raceId2: b.speciesId, tag: combo.tag
     });
     this.emit('se', { id: 'ultimateCharge', tx: a.tx, ty: a.ty });
     this.emit('log', 'uniteAttack', { a: a.name, b: b.name, skill: def.name, label: KIND_LABEL[combo.kind] });
     // 二人が光って、主人公へ向かう
-    for (const [u, th] of [[a, ta], [b, tb]]) {
+    for (const [u, th] of [[a, ta], [b, tb], ...(combo.c ? [[combo.c, this.theme(combo.c)]] : [])]) {
       const ub = this.body(u);
       this.fx({ type: 'glyph', x: ub.x, y: ub.y + 42, style: 'heart', color: th.main, sub: th.glow, r: 54, life: 1.6, spin: 2 });
       this.fx({ type: 'flow', delay: 0.2, from: this.head(u), to: { x: hb.x, y: hb.y - 20 }, shapes: def.shapes, colors: [th.main, th.glow, '#ffd6ec'], count: 18, life: 0.6, spanSec: 0.4, arc: 40, size: [6, 11], glow: true });
@@ -97,6 +101,7 @@ export const comboMethods = {
     if (!combo.play) {
       this.later(0.25, () => { if (this.exp.units.includes(a)) this.speak(a, def.intro[0]); });
       this.later(0.85, () => { if (this.exp.units.includes(b)) this.speak(b, def.intro[1]); });
+      if (combo.c && def.intro[2]) this.later(1.45, () => { if (this.exp.units.includes(combo.c)) this.speak(combo.c, def.intro[2]); });
     }
     // 連撃
     const n = joined ? C.joinHits : Math.max(C.minHits, def.texts.length);
@@ -119,7 +124,7 @@ export const comboMethods = {
     const { def, a, b, mul } = combo;
     // 段取りのある連携は、順番どおり（L：気を引く役／S：本命）。無ければ交互に
     const role = combo.play ? combo.play.order[i % combo.play.order.length] : null;
-    const u = role ? (role === 'L' ? combo.lead : combo.strike) : i % 2 === 0 ? a : b;
+    const u = role ? (role === 'L' ? combo.lead : combo.strike) : combo.c ? [a, b, combo.c][i % 3] : i % 2 === 0 ? a : b;
     if (!this.exp.units.includes(u)) return;
     const th = this.theme(u);
     const hero = this.exp.hero;
@@ -129,7 +134,8 @@ export const comboMethods = {
     const last = i === n - 1;
     const scale = this.comboScale(combo);
     const mpBefore = hs.mp;
-    const mpLoss = Math.min(this.bound ? hs.mp : this.mpRoom(), Math.round(B.battle.mpDrainBase * C.mpRate * (def.mp ?? 1) * mul * scale / n));
+    const keep = this.comboKeepsMp?.(combo) ? Math.max(0, hs.mp - 1) : Infinity;   // 果てない組み合わせ技：我慢 1 で止まる
+    const mpLoss = Math.min(this.bound ? hs.mp : this.mpRoom(), keep, Math.round(B.battle.mpDrainBase * C.mpRate * (def.mp ?? 1) * mul * scale / n));
     hs.mp -= mpLoss;
     const res = this.drainHeroExp(C.expRate * (def.exp ?? 1) * mul * scale / n);
     // 経験値の濃さ：必殺技と同じく、MP が多くても濃くなる
@@ -139,7 +145,8 @@ export const comboMethods = {
     total.mp += mpLoss;
     total.exp += res.lost;
     total.density += dg;
-    this.gainDrainExperience(u, res.units);
+    this.gainDrainExperience(combo.expTo && this.exp.units.includes(combo.expTo) ? combo.expTo : u, res.units);   // 後ろで搾って、前を汚す：前の子が浴びる
+    this.comboFx?.(combo, 'hit', i);
     // 演出
     const ox = side * (40 + Math.random() * 40);
     const oy = (Math.random() - 0.5) * 50;
@@ -182,7 +189,9 @@ export const comboMethods = {
     this.later(0.3, () => { if (this.exp.units.includes(a)) this.speak(a, def.finish); });
     const add = (id, turns) => this.handleEvents(this.conditions.addStatus(id, turns), a, null);
     if (def.status) add(def.status.id, def.status.turns);
-    for (const u of [a, b]) {
+    this.comboFx?.(combo, 'finish');   // 女の子の組：決めの効果（デバフ・まき散らし・盗む など）
+    if (this.comboEntry?.(combo)) this.comboBondGain(this.comboEntry(combo), 'finish', this.comboUnits(combo));   // 組の絆・組の子のウェブ
+    for (const u of [a, b, combo.c].filter(Boolean)) {
       const condId = conditionOfRace(u.speciesId);
       if (condId) this.handleEvents(this.conditions.gain(condId, B.unite.condGain * C.condMul * (kind === 'unique' ? C.uniqueMul : 1), { floorKey: this.floorKey() }), u, null);
     }
@@ -193,6 +202,7 @@ export const comboMethods = {
     this.emit('log', 'comboFinish', { skill: def.name, mp: Math.round(total.mp), exp: Math.round(total.exp), density: Math.round(total.density) });
     if (this.mpSpent()) this.emit('log', 'mpEmpty', {});
     if (this.bound) this.checkClimaxStart();
+    else if (this.comboAfterFinish) this.comboAfterFinish(combo);   // 女の子の組：果てるなら専用のイベント／果てないなら、我慢 1 で止まる
     else this.soloAfterCombo(combo);   // 連携技で MP が尽きた：二人のシーン（技で果てる）
     this.emit('persist');
   },
@@ -203,7 +213,8 @@ export const comboMethods = {
     const { a, b, mul } = combo;
     if (this.defeated || this.bound || this.solo || this.climax.isClimax() || this.climax.blocksBinding()) return;
     if (!this.exp.units.includes(a) || !this.exp.units.includes(b)) return;
-    if (a.npcHold || b.npcHold) return;   // 連撃の間に、どちらかが冒険者に群がった：二人がかりの拘束はしない
+    if (a.npcHold || b.npcHold) return;
+    if (this.comboKeepsMp?.(combo)) return;   // 果てない組み合わせ技（女の子の組）：連携拘束はしない。我慢 1 のまま、焦らして離れる   // 連撃の間に、どちらかが冒険者に群がった：二人がかりの拘束はしない
     const bindA = ENEMIES_BY_ID[a.speciesId]?.bindSkills.find((id) => SKILL_DEFS[id]);
     const bindB = ENEMIES_BY_ID[b.speciesId]?.bindSkills.find((id) => SKILL_DEFS[id]);
     if (!bindA || !bindB) return;
@@ -217,6 +228,16 @@ export const comboMethods = {
     if (chebyshev(second.tx, second.ty, hero.tx, hero.ty) <= 1 && this.addBoundBinder(second, second === a ? bindA : bindB)) {
       const me = this.bound.binders.find((x) => x.unit === second);
       if (me) me.unite = true;
+    }
+    // 3 人組：三人目も加わる
+    const c = combo.c;
+    const bindC = c ? ENEMIES_BY_ID[c.speciesId]?.bindSkills.find((id) => SKILL_DEFS[id]) : null;
+    if (c && bindC && this.exp.units.includes(c)) {
+      if (chebyshev(c.tx, c.ty, hero.tx, hero.ty) > 1) this.exp.stepToward?.(c);
+      if (chebyshev(c.tx, c.ty, hero.tx, hero.ty) <= 1 && this.addBoundBinder(c, bindC)) {
+        const me = this.bound.binders.find((x) => x.unit === c);
+        if (me) me.unite = true;
+      }
     }
     this.bound.combo = this.comboBindState(combo);
     this.refreshBoundRequirement();
@@ -240,9 +261,16 @@ export const comboMethods = {
     const C = this.B.combo;
     if (!sees || dist > C.intentMaxDist || this.bound || e.bonding || this.climax.blocksBinding()) return null;
     if ((e.uniteReadyTurn ?? 0) > this.exp.turnCount) return null;
+    // 3 人組（data/girlCombos.js）：三人とも近くにいれば、こちらが先
+    const trio = this.trioReady?.(e, C.intentPartnerRange);
+    if (trio && Math.random() < (this.B.girlCombo?.trioChance ?? 0.5)) {
+      return { kind: 'combo', partnerId: trio.p.id, thirdId: trio.q.id, trioId: trio.entry.id, mark: this.lureMarkTile(e), comboName: trio.entry.name, unique: true };
+    }
     const p = this.comboPartnerOf(e, C.intentPartnerRange);
     if (!p) return null;
-    const chance = C.intentChance * this.tuning().showFreq * this.lureFreqMul(e.speciesId, 'combo') * (this.floorCfg().comboMul ?? 1);
+    const ent = uniqueComboOf(e.speciesId, p.speciesId);
+    const bondMul = ent && this.comboBond?.(ent.id) >= 3 ? this.B.girlCombo.bond.intentMul : 1;   // 組の絆 3 段：構えやすい
+    const chance = C.intentChance * bondMul * this.tuning().showFreq * this.lureFreqMul(e.speciesId, 'combo') * (this.floorCfg().comboMul ?? 1);
     if (Math.random() >= chance) return null;
     const combo = this.comboOf(e, p);
     return { kind: 'combo', partnerId: p.id, mark: this.lureMarkTile(e), comboName: combo.def.name, unique: combo.kind === 'unique' };
@@ -256,17 +284,19 @@ export const comboMethods = {
     const hero = this.exp.hero;
     const p = this.exp.units.find((u) => u.id === intent.partnerId && u.hp > 0 && !u.bonding);
     if (!p || !this.stage.canStart('unite') || this.climax.blocksBinding()) return undefined;
+    const q = intent.thirdId != null ? this.exp.units.find((u) => u.id === intent.thirdId && u.hp > 0 && !u.bonding) : null;
+    const trio = q && intent.trioId ? { entry: this.comboEntry({ def: { id: intent.trioId } }), unit: q } : null;
     const on = intent.volunteered && intent.mark && hero.tx === intent.mark.x && hero.ty === intent.mark.y && dist <= 1;
     const reach = dist <= 1 && chebyshev(p.tx, p.ty, hero.tx, hero.ty) <= this.B.unite.partnerRange;
     if (!on && !reach) return undefined;
     this.stage.begin('unite', { sec: this.B.combo.stageSec });
-    if (on) this.lureCombo(e, p);
-    else this.comboAttack(e, p);
+    if (on) this.lureCombo(e, p, trio);
+    else this.comboAttack(e, p, { third: trio?.entry ? trio : null });
     return null;
   },
 
   // 自分から、二人の間に飛び込んだ
-  lureCombo(e, p) {
+  lureCombo(e, p, trio = null) {
     const C = this.B.combo;
     const hero = this.exp.hero;
     const hb = this.body(hero);
@@ -278,7 +308,7 @@ export const comboMethods = {
     this.fx({ type: 'callout', delay: 0.1, x: hb.x, y: hy - 165, text: `自分から、二人の間に……♡　威力 ×${C.lureMul}`, color: '#ffd36b', size: 26, life: 2.2, wobble: 0.1 });
     this.later(0.2, () => { if (this.exp.units.includes(e)) this.speak(e, 'あはっ、自分から挟まりに来た♡ ……じゃあ、二人で本気ね'); });
     this.emit('log', 'lureCombo', { a: e.name, b: p.name });
-    this.comboAttack(e, p, { lure: true });
+    this.comboAttack(e, p, { lure: true, third: trio?.entry ? trio : null });
   },
 
   comboBindState(combo) {
@@ -338,7 +368,8 @@ export const comboMethods = {
     this.densityPopup(dg, 2.5);
     if (edging) return;
     const scale = this.comboScale(cb);
-    const mpLoss = Math.min(hs.mp, Math.round(B.battle.mpDrainBase * C.chantMpRate * mul * scale));
+    const keep = this.comboKeepsMp?.(cb) ? Math.max(0, hs.mp - 1) : hs.mp;   // 果てない組み合わせ技：連携拘束でも、我慢 1 で止まる
+    const mpLoss = Math.min(hs.mp, keep, Math.round(B.battle.mpDrainBase * C.chantMpRate * mul * scale));
     hs.mp -= mpLoss;
     const res = this.drainHeroExp(C.chantExpRate * mul * scale);
     if (mpLoss > 0) this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: hy - 20, text: `我慢 -${mpLoss}`, style: 'mp', big: true });

@@ -621,6 +621,7 @@ export const bindMethods = {
     this.emit('bindFormation', { formation: null });
     this.emit('anim', { unit: hero, tag: 'idle' });
     this.emit('boundEnd', { escaped: true, reason: byClimax ? 'climax' : 'escape' });
+    this.comboRelay?.(bound, byClimax);   // 交代搾り：抜けた瞬間、相方がすぐに拘束し直す（combatGirlCombo.js）
     // 拘束が解けたあとの順番：おかわりの誘い → 見せつけ → ほかの行動
     // 絶頂のあと：おかわりの誘いが来なければ、拘束していた子たちが二人ずつこすり合わせて、吸った経験値を分け合う。
     // おかわりを断ったときも、そのあとで始める（受け入れたら、次の絶頂のあとに）

@@ -71,13 +71,18 @@ assert.equal(lapStart(3, B), ONE + ONE * L.needMul[1]);
   assert.equal(c.strikePlan('kbUlt', false, e).power, Math.min(4, p0 + 1), '演出が一段派手');
 }
 
-// ---- 3 周目の極み：ステージ 3 の 15 人は、その子だけ。ほかの子は、ふつうの極み ----
+// ---- 3 周目の極み：どの子も、その子だけ ----
 for (const id of ['witchSuccubus', 'kissBunny', 'hypnoSister', 'twinAngel', 'twinDevil', 'meltBunny', 'bigHipBunny', 'pleadBunny', 'backBunny', 'loveBunny', 'pamperOnee', 'shrinkWitch', 'gooGirl', 'clingBunny', 'casinoBunny']) {
   const r = lapReward(id, 3);
   assert.ok(r && /の極み$/.test(r.name) && r.effects.length >= 2, `${id}：${r?.name}`);
 }
-assert.equal(lapReward('thiefChan', 3).name, '極み');
-assert.ok(SKILL_TREES.thiefChan && !SKILL_TREES.thiefChan.laps);
+// 2026-11-28：ステージ 1・2 の子も、その子だけの極み（data/kiwami12.js）。どの極みにも「組み合わせ技 ×1.25」
+assert.equal(lapReward('thiefChan', 3).name, 'カモの極み');
+for (const id of Object.keys(SKILL_TREES)) {
+  const r = lapReward(id, 3);
+  assert.ok(/の極み$/.test(r.name), `${id}：${r.name}`);
+  assert.ok(r.effects.some((e) => e.kind === 'mul' && e.key === 'combo'), `${id}：極みに組み合わせ技`);
+}
 
 // ---- 催眠の極み：「自分から出す」が、1 つの階で 2 回まで ----
 {

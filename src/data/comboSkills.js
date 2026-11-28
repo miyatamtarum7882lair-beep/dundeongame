@@ -11,6 +11,8 @@
 //   effect：まとまりの技の追加効果（combatUnite.uniteEffect）
 //   density：濃くする量の倍率（省略 1）
 
+import { GIRL_PAIRS } from './girlCombos.js';
+
 const G = (name, attr, shapes, intro, texts, finish, status, chant, extra = {}) => ({ name, attr, shapes, intro, texts, finish, status, chant, ...extra });
 
 // ---- 汎用（こすり合わせた部位で決まる。部位が違えば mixed） ----
@@ -51,7 +53,8 @@ export const GENERIC_COMBOS = {
 export const GROUP_COMBOS = {};
 
 // ---- 固有（特定の二人だけ。members の順で intro・texts の言い手が決まる） ----
-export const COMBOS = [];
+//   2026-11-28：女の子の組（data/girlCombos.js）の 2 人組。3 人組は battle/combatGirlCombo.js が別に扱う
+export const COMBOS = GIRL_PAIRS;
 
 const pairKey = (a, b) => [a, b].sort().join('|');
 export const COMBO_BY_PAIR = Object.fromEntries(COMBOS.map((c) => [pairKey(...c.members), c]));

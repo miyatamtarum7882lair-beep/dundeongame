@@ -419,5 +419,7 @@ const KIWAMI = {
   casinoBunny: N('ハウスの極み', '賭けに負けたときの倍率 +1・賭けが 5 ターン早く来る', cfgAdd('bet.loseMul', 1), cfgAdd('bet.everyTurns', -5))
 };
 for (const [id, tree] of Object.entries({ witchSuccubus: WCH_TREE, kissBunny: KB_TREE, hypnoSister: HYP_TREE, twinAngel: TWA_TREE, twinDevil: TWD_TREE, meltBunny: MLT_TREE, bigHipBunny: BH_TREE, pleadBunny: PLD_TREE, backBunny: BK_TREE, loveBunny: LV_TREE, pamperOnee: PMP_TREE, shrinkWitch: SHR_TREE, gooGirl: GOO_TREE, clingBunny: CL_TREE, casinoBunny: CAS_TREE })) {
-  tree.laps = { 3: KIWAMI[id] };
+  // 2026-11-28：どの極みにも「組み合わせ技 ×1.25」（その子の入った組の技。battle/combatGirlCombo.js）
+  const k = KIWAMI[id];
+  tree.laps = { 3: { ...k, desc: `${k.desc}。組み合わせ技 ×1.25`, effects: [...k.effects, mul('combo', 1.25)] } };
 }

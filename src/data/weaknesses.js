@@ -23,6 +23,8 @@ export const WEAKNESSES = {
   crowd: { kind: 'crowd', label: '囲まれると弱い', icon: '囲', color: '#c86bff', desc: '二人以上に拘束されているときに吸われる量' },
   afterglow: { kind: 'afterglow', label: '余韻に弱い', icon: '余', color: '#ff5fa8', desc: '余韻の間に吸われる量' },
   finisher: { kind: 'finisher', label: '必殺技に弱い', icon: '技', color: '#ffd36b', desc: '必殺技・その子のシーンで吸われる量' },
+  // 組み合わせ技に弱い（2026-11-28。battle/combatGirlCombo.js）：組み合わせの専用イベントで果てるたびに溜まる
+  combo: { kind: 'combo', label: '組み合わせ技に弱い', icon: '組', color: '#ff4fa3', desc: '二人・三人の組み合わせ技（連撃・連携拘束）で吸われる量' },
   // 果て方の弱さ（2026-11-20）：数えられて果てる・罠にかかって果てる
   count: { kind: 'count', label: '数えられると弱い', icon: '数', color: '#9a7bff', desc: '審判のカウントが 2 以下のあいだに吸われる量' },
   trap: { kind: 'trap', label: '罠に弱い', icon: '罠', color: '#ff6f91', desc: '悪い罠を踏んでから 12 ターンのあいだに吸われる量' },

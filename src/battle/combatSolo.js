@@ -32,7 +32,7 @@ export const soloMethods = {
    * @param {{ skillId?: string, skillName?: string, kind?: 'skill'|'combo'|'ultimate'|'gaze'|'burst' }} o
    *   gaze：見とれて果てる（C）／burst：暴発（D）。どちらも「責め」は無く、いきなり果てる
    */
-  startSoloScene(units, { skillId = null, skillName = null, kind = 'skill' } = {}) {
+  startSoloScene(units, { skillId = null, skillName = null, kind = 'skill', lines: fixedLines = null, caption: fixedCaption = null } = {}) {
     units = units.filter((u) => u && this.exp.units.includes(u));
     if (!units.length || !this.canSoloScene()) return false;
     const lead = units[0];
@@ -46,7 +46,7 @@ export const soloMethods = {
       sudden = true;
       farCaption = '触れられてもいないのに、遠くから……';
     }
-    const own = this.girlHook?.('soloLines', lead, { skillId, kind }) ?? null;   // 女の子のしくみ（お尻シーフのハメハメ：回ごとの台詞）
+    const own = fixedLines ?? this.girlHook?.('soloLines', lead, { skillId, kind }) ?? null;   // fixedLines：組み合わせの専用イベント（combatGirlCombo.js）   // 女の子のしくみ（お尻シーフのハメハメ：回ごとの台詞）
     // 流れの型（2026-11-22。data/climaxFlows.js）：その子ならではの「濃くしていく段」。型と台詞のある子だけ
     const release = kind === 'release' ? releaseFlowFor(lead.speciesId, this.B) : null;   // 出しきりの誘い（combatRelease.js）
     const friend = !own && !sudden && !release && units.length === 1 ? this.flowFriend(lead) : null;   // 加勢（まれ）：仲のいい子が、そばにいれば
@@ -67,7 +67,7 @@ export const soloMethods = {
       skillName: skillName ?? (skillId ? this.skillLabel(skillId, lead) : ''),
       lines: { ...lines, drain: lines.drain ?? drainLinesFor(lead.speciesId), after: partner ? soloSceneFor(partner.speciesId, this.attrOf(partner.speciesId)).after : lines.after },
       partnerLines: partner ? soloSceneFor(partner.speciesId, this.attrOf(partner.speciesId)) : null,
-      caption: release ? '出しきりの誘い' : farCaption,
+      caption: fixedCaption ?? (release ? '出しきりの誘い' : farCaption),
       steps: flow?.steps ?? null, flow: flow?.type ?? null,
       theme: this.theme(lead)
     });
@@ -170,6 +170,7 @@ export const soloMethods = {
       rec[s.kind] = (rec[s.kind] ?? 0) + 1;
     }
     this.emit('soloClimaxEnd', { units: s.units });
+    this.comboEventDone?.(s);   // 組み合わせの専用イベントで果てた：イベントの効果・その組の癖
     if (s.auto) this.soloEnd();
   },
 

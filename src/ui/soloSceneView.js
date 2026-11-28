@@ -662,7 +662,8 @@ export class SoloSceneView {
     g.font = `bold 26px ${font}`;
     g.fillStyle = '#fff';
     const text = st.kind === 'peak' && c.final?.line ? c.final.line : st.text;
-    const lines = wrap(g, `「${text}」`, boxW - 64);
+    // もう括弧のついた文（組み合わせの専用イベント：台詞「」・地の文（））は、そのまま
+    const lines = wrap(g, /^[「（]/.test(text ?? '') ? text : `「${text}」`, boxW - 64);
     const lh = 36;
     const top = by + boxH / 2 - ((lines.length - 1) * lh) / 2 + 4;
     lines.slice(0, 3).forEach((ln, i) => g.fillText(ln, bx + 32, top + i * lh));

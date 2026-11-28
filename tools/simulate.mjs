@@ -52,7 +52,8 @@ const THEME = opt('theme', null);
 const STAGE = opt('stage', null);
 const ONLY = opt('only', null);
 const TERRAIN = opt('terrain', null);   // 繁華街：ランダムな階の街区を決め打ち（plaza・club・rain・tavern・slum）
-const TERRAIN_TALLY = {};   // 街区・出口の条件ごとの、着いた回数と負けた回数
+const TERRAIN_TALLY = {};
+const COMBO_NAMES = {};   // 組み合わせ技の名前ごとの回数   // 街区・出口の条件ごとの、着いた回数と負けた回数
 const DEBUG = Boolean(opt('debug', false));
 const SKILLS = Boolean(opt('skills', false));
 const RARES = Boolean(opt('rares', false));
@@ -147,7 +148,7 @@ function runOnce(save, index) {
   combat.on('log', (kind, p) => {
     if (kind === 'climaxStart') stat.climaxes += 1;
     if (kind === 'edgeStart') stat.edges += 1;
-    if (kind === 'uniteAttack') { stat.combos += 1; stat.comboKinds[p.label] = (stat.comboKinds[p.label] ?? 0) + 1; }
+    if (kind === 'uniteAttack') { stat.combos += 1; stat.comboKinds[p.label] = (stat.comboKinds[p.label] ?? 0) + 1; COMBO_NAMES[p.skill] = (COMBO_NAMES[p.skill] ?? 0) + 1; }
     if (kind === 'heroDefeated' || kind === 'expExhausted') stat.defeatBy = p.name;
   });
   exp.on('floorStart', () => {
@@ -511,6 +512,7 @@ if (Object.keys(causes).length) {
 }
 const kinds = {};
 for (const s of stats) for (const [k, n] of Object.entries(s.comboKinds)) kinds[k] = (kinds[k] ?? 0) + n;
+if (Object.keys(COMBO_NAMES).length) console.log('組み合わせ技（名前ごと）：', Object.entries(COMBO_NAMES).sort((a, b) => b[1] - a[1]).map(([k, n]) => k + ' ' + n).join('・'));
 if (Object.keys(kinds).length) console.log('組み合わせ技の種類：', Object.entries(kinds).map(([k, n]) => `${k} ${n}回`).join('・'));
 {
   const total = Object.values(CLIMAX_TALLY.kinds).reduce((a, b) => a + b, 0);
