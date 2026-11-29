@@ -65,6 +65,8 @@ export const WEB_LINKS = [
 ];
 // 全体図で、向かい合わせに置く 2 人（連携ではない。並びだけ）：系統の違う双子
 export const WEB_NEIGHBORS = [['twinAngel', 'twinDevil']];
+// 姉妹（2026-11-29）：片方が湧くと、もう片方も一緒に湧きやすい（battle/combatSynergy.js の synergyInvite）
+export const SISTERS = [['twinAngel', 'twinDevil']];
 
 /**
  * 全体図の席：{ lineage, n（系統の中の番号）, id（いる子。まだいない席は null）, role（'boss'・'final'）, label（まだいない席の名前） }

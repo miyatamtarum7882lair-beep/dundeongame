@@ -59,7 +59,7 @@ ENEMIES.push(
     normalSkill: 'nekoPunch', bindSkills: ['nekoRub'], skills: ['nekoSnatch', 'nekoLick', 'nekoAll', 'nekoAsk', 'nekoSig'],
     advancedSkill: null, choiceSkill: 'nekoAsk' },
   { id: 'soleImp', name: 'あしうら小悪魔', attr: 'foot', stage: 2,
-    normalSkill: 'soleTap', bindSkills: ['soleClamp'], skills: ['soleTrip', 'soleShow', 'soleNyukko', 'soleAsk', 'soleSig'],
+    normalSkill: 'soleTap', bindSkills: ['soleClamp', 'soleSpillBind'], skills: ['soleTrip', 'soleShow', 'soleNyukko', 'soleAsk', 'soleSig'],
     advancedSkill: null, choiceSkill: 'soleAsk' },
   { id: 'sexyBunny', name: 'セクシーバニー', attr: 'bust', stage: 2, unique: true,
     normalSkill: 'bunnyBow', bindSkills: ['bunnyEscort'], skills: ['bunnyBeam', 'bunnyPull', 'bunnyZero', 'bunnyAsk', 'bunnySig'],

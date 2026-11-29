@@ -461,11 +461,14 @@ export const bindPulseMethods = {
       * (this.girlHook('bindMul', u, b, bound) ?? 1);   // 女の子ごとのしくみ（背面ホールドの段 など）
     let amount = Math.min(hs.mp, Math.max(1, Math.round(B.bound.mpPerSec / this.tuning().bindLen * durationSec * k * edge.mp * drainTakenMul(this.save, B) * this.weakDrainMul(b.attr))));   // 技能「吸われにくい体」・永続デバフ「◯◯に弱い」
     if (edge.floor) amount = Math.max(0, Math.min(amount, hs.mp - 1));   // 寸止め：絶頂させない
+    // こぼれ拘束（2026-11-29）：果てない。我慢は少ししか削れず、最大値の mpKeep より下がらない
+    const SB = bound.spill ? B.girls.soleImp.spill.spillBind : null;
+    if (SB) amount = Math.max(0, Math.min(Math.round(amount * SB.mpMul), hs.mp - Math.max(this.mpFloor() + 1, Math.ceil(hs.maxMp * SB.mpKeep))));
     hs.mp -= amount;
     this.eco.wearGear([b]);   // その部位の装備が溶かされていく
     const expMul = SKILL_DEFS[b.skillId]?.bindExpMul ?? 1;
     this.drainSoft = P.soft ?? null;
-    const res = this.drainHeroExp(B.bound.expDrainPerSec * durationSec * k * expMul * edge.exp * this.tasteExpMulOf(u));
+    const res = SB ? { units: 0, lost: 0 } : this.drainHeroExp(B.bound.expDrainPerSec * durationSec * k * expMul * edge.exp * this.tasteExpMulOf(u));   // こぼれ拘束は、経験値を吸わない（床にこぼれる）
     this.drainSoft = null;
     if (res.units > 0) this.gainDrainExperience(u, res.units);   // 育つのは、吸った経験値の分だけ（我慢は渡らない）
     if (!this.bound) return;   // 経験値を吸い尽くされて倒れた（拘束は終わっている）

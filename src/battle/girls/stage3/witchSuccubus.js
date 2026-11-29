@@ -4,7 +4,7 @@
 //     ・胸の技が当たると、経験値が雫になって、まわりのマスに落ちる（踏みこぼしの雫。combatSpill.js）
 //     ・舌の呪文（wchLick）：見えている雫を、すべて媚薬入りに変える
 //     ・媚薬入りの雫を主人公が踏むと、経験値は戻るが「媚薬」が溜まる（combatSpill.js の aphroGain）
-//     ・媚薬入りの雫は、steamSec 秒（リアルタイム）で桃色の湯気になって消える。湯気のまわり 1 マスでは、我慢がじわじわ削れる
+//     ・媚薬入りの雫は、steamSec 秒（リアルタイム）ごとに桃色の湯気を立てる（雫は消えない。2026-11-29）。湯気のまわり 1 マスでは、我慢がじわじわ削れる
 //     ・媚薬の通り道（wchRoad）：媚薬の雫のマスだけを空けて、主人公を結界で囲む（雫を踏まないと出られない）
 //   負けの証：媚薬が溜まったまま果てると、「媚薬漬け」（data/defeatMarks.js）
 //   数値は balance.js の girls.witchSuccubus（data/stage3Girls.js）、台詞は data/dialogue/stage3.js
@@ -79,7 +79,9 @@ export const witchKit = {
       if (!s.potion) continue;
       s.potionAge = (s.potionAge ?? 0) + dt;
       if (s.potionAge < C.steamSec) continue;
-      this.exp.spills = this.spills().filter((x) => x !== s);
+      // 2026-11-29：雫は消さない（床に残る）。steamSec ごとに、桃色の湯気が立ちのぼる
+      s.potionAge = 0;
+      if (steam.some((m) => m.x === s.x && m.y === s.y)) continue;
       steam.push({ x: s.x, y: s.y, sec: C.steamSec, key });
       this.fx({ type: 'burst', x: s.x * T + T / 2, y: s.y * T + T / 2, shapes: ['dot', 'heart'], colors: ['#ff9fd0', '#ffffff'], count: 14, speed: [10, 50], size: [6, 12], life: 1.6, gravity: -50, glow: true });
       this.exp.refresh?.();

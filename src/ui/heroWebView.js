@@ -4,7 +4,7 @@
 //   カーソルを合わせると、名前・効果・値段。ドラッグで動かし、ホイールで拡大縮小
 import { el } from './uiKit.js';
 import { drawWeb, hitWebNode, webNodeInfo, layoutFor, nodeRadius, drawIcon, ICON_LABEL } from './webDraw.js';
-import { HERO_SEED, heroWebView, heroNodeCost, heroNodeAvailable, heroNodeOwned, buyHeroNode, heroOpenCount, heroNodeDef, pressRareNode } from '../battle/heroWeb.js';
+import { HERO_SEED, heroWebView, heroNodeCost, heroNodeAvailable, heroNodeOwned, buyHeroNode, heroOpenCount, heroNodeDef, pressRareNode, heroLapNow, heroLapsDone, heroNodeLap, heroLapDesc, heroLapReward, autoBuyHeroWeb } from '../battle/heroWeb.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
 import { HERO_ZONES } from '../data/heroWeb.js';
 
@@ -56,7 +56,11 @@ export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = ()
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
     rpLabel.textContent = `雪辱ポイント ${p.rp ?? 0}`;
-    countLabel.textContent = `開いたノード ${heroOpenCount(p)} / ${layoutFor(HERO_SEED).nodes.length}`;
+    const done = heroLapsDone(p);
+    const lapMax = B.heroWebLaps?.max ?? 1;
+    const rw = heroLapReward(p);
+    countLabel.textContent = `${done >= lapMax ? `${lapMax} 周 回り終えた` : `${heroLapNow(p)} 周目`}　開いたノード ${heroOpenCount(p)} / ${layoutFor(HERO_SEED).nodes.length}${rw ? `　ごほうび「${rw.name}」` : ''}`;
+    countLabel.style.color = view.lapColor ?? '#d9c4e0';
     const opened = Object.keys(RARE_SKILLS).filter((rid) => p.rareSkills?.[rid]).length;
     rareLabel.textContent = `開いたレアスキル ${opened} / ${Object.keys(RARE_SKILLS).length}（冒険の中の金の宝箱から出る。持てるのは 1 回の冒険で 1 つ）`;
     drawWeb(g, view, { x: cam.x, y: cam.y, scale: cam.z, seed: HERO_SEED, hover });
@@ -117,9 +121,12 @@ export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = ()
       ? '開いている（冒険の中の、金の宝箱から出る）'
       : id === 'c'
       ? (av.ok ? `次の 1 段：${cost} ポイント${(p.rp ?? 0) < cost ? '（足りない）' : '（押すと開く）'}` : av.reason)
-      : owned ? '開いている' : av.ok ? `${cost} ポイントで開ける${(p.rp ?? 0) < cost ? '（足りない）' : '（押すと開く）'}` : av.reason;
+      : av.ok ? `${av.lap ? `${av.lap} 周目：` : ''}${cost} ポイントで開ける${(p.rp ?? 0) < cost ? '（足りない）' : '（押すと開く）'}` : owned && !av.lap && heroLapNow(p) < 2 ? '開いている' : av.reason;
     const lost = (p.gooLost ?? []).includes(id) && !owned ? '【黒く染まった穴】黒い粘液の子に吸われた（負けの証）' : null;
-    return [`${ICON_LABEL[it.icon] ?? ''}「${it.node?.name ?? def.name}」`, it.head, def.desc, lost ?? state];
+    // 周回：2 周目・3 周目で開くと、何が上乗せされるか
+    const lapLine = !rare && id !== 'c' && heroLapNow(p) >= 2 ? `　【${Math.max(2, Math.min(heroLapNow(p), heroNodeLap(p, id) + 1))} 周目】${heroLapDesc(id)}` : '';
+    const centerLine = id === 'c' ? Object.entries(B.heroWebLaps?.rewards ?? {}).map(([k, r]) => `　【${k} 周 回り終えると】「${r.name}」${r.desc}`).join('') : '';
+    return [`${ICON_LABEL[it.icon] ?? ''}「${it.node?.name ?? def.name}」${heroNodeLap(p, id) >= 2 ? `（${heroNodeLap(p, id)} 周目）` : ''}`, it.head, `${def.desc}${lapLine}${centerLine}`, lost ?? state];
   }
   function showTip(id, sx, sy) {
     const lines = id ? tipFor(id) : null;
@@ -146,7 +153,7 @@ export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = ()
     const res = id.startsWith('r:') ? pressRareNode(p, id) : buyHeroNode(p, id);
     msg.textContent = !res.ok ? res.message
       : id.startsWith('r:') && wasOwned ? (res.equipped ? `「${def.name}」を持っていく` : `「${def.name}」を外した`)
-        : `「${def.name}」を開いた（−${res.cost}）`;
+        : `「${def.name}」を${res.lap ? `${res.lap} 周目まで` : ''}開いた（−${res.cost}）${res.lapDone ? `　${res.lapDone} 周目を回り終えた！${res.reward ? `ごほうび「${res.reward.name}」：${res.reward.desc}` : ''}` : ''}`;
     playSE(res.ok ? 'holyChime' : 'tick');
     if (res.ok) { view = heroWebView(p); onChange(); }
     render();
@@ -176,6 +183,27 @@ export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = ()
     cam.z = nz;
     render();
   }, { passive: false });
+  // 自動振り分け（2026-11-29）：1 回目の押しで予定を見せ、もう一度押すと開く（ノード → レアスキル → 中央の順。安いものから）
+  let autoPlan = null;
+  mk('自動で振り分け', () => {
+    const plan = autoBuyHeroWeb(p, { dryRun: true });
+    if (!plan.ids.length) { autoPlan = null; msg.textContent = '開けるものが無い（雪辱ポイントが足りない）'; playSE('tick'); render(); return; }
+    if (!autoPlan || autoPlan.ids.join() !== plan.ids.join()) {
+      autoPlan = plan;
+      const names = plan.ids.slice(0, 4).map((id) => heroNodeDef(id)?.name ?? id).join('・');
+      msg.textContent = `${plan.ids.length} 個を開く（−${plan.cost}）：${names}${plan.ids.length > 4 ? ' ほか' : ''}。もう一度押すと振り分ける`;
+      playSE('tick');
+      render();
+      return;
+    }
+    const res = autoBuyHeroWeb(p);
+    autoPlan = null;
+    msg.textContent = `自動で ${res.ids.length} 個を開いた（−${res.cost}）${heroLapsDone(p) >= 1 ? `　いまは ${heroLapNow(p)} 周目` : ''}`;
+    playSE('holyChime');
+    view = heroWebView(p);
+    onChange();
+    render();
+  });
   if (onOldMenu) mk('強化の一覧（前の画面）', () => { close(); onOldMenu(); });
   mk('閉じる（Esc）', () => { close(); onClose?.(); });
   const onKey = (ev) => {

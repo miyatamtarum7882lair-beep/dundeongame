@@ -264,15 +264,17 @@ export const comboMethods = {
     if (!sees || dist > C.intentMaxDist || this.bound || e.bonding || this.climax.blocksBinding()) return null;
     if ((e.uniteReadyTurn ?? 0) > this.exp.turnCount) return null;
     // 3 人組（data/girlCombos.js）：三人とも近くにいれば、こちらが先
-    const trio = this.trioReady?.(e, C.intentPartnerRange);
+    const nar = this.comboNarrow?.();   // 狭い場所（2026-11-29）：列の後ろの相方とも組める・予告しやすい
+    const range = nar ? Math.max(C.intentPartnerRange, nar.partnerRange) : C.intentPartnerRange;
+    const trio = this.trioReady?.(e, range);
     if (trio && Math.random() < (this.B.girlCombo?.trioChance ?? 0.5)) {
       return { kind: 'combo', partnerId: trio.p.id, thirdId: trio.q.id, trioId: trio.entry.id, mark: this.lureMarkTile(e), comboName: trio.entry.name, unique: true };
     }
-    const p = this.comboPartnerOf(e, C.intentPartnerRange);
+    const p = this.comboPartnerOf(e, range);
     if (!p) return null;
     const ent = uniqueComboOf(e.speciesId, p.speciesId);
     const bondMul = ent && this.comboBond?.(ent.id) >= 3 ? this.B.girlCombo.bond.intentMul : 1;   // 組の絆 3 段：構えやすい
-    const chance = C.intentChance * bondMul * this.tuning().showFreq * this.lureFreqMul(e.speciesId, 'combo') * (this.floorCfg().comboMul ?? 1);
+    const chance = C.intentChance * bondMul * (nar?.intentMul ?? 1) * this.tuning().showFreq * this.lureFreqMul(e.speciesId, 'combo') * (this.floorCfg().comboMul ?? 1);
     if (Math.random() >= chance) return null;
     const combo = this.comboOf(e, p);
     return { kind: 'combo', partnerId: p.id, mark: this.lureMarkTile(e), comboName: combo.def.name, unique: combo.kind === 'unique' };
@@ -289,8 +291,11 @@ export const comboMethods = {
     const q = intent.thirdId != null ? this.exp.units.find((u) => u.id === intent.thirdId && u.hp > 0 && !u.bonding) : null;
     const trio = q && intent.trioId ? { entry: this.comboEntry({ def: { id: intent.trioId } }), unit: q } : null;
     const on = intent.volunteered && intent.mark && hero.tx === intent.mark.x && hero.ty === intent.mark.y && dist <= 1;
-    const reach = dist <= 1 && chebyshev(p.tx, p.ty, hero.tx, hero.ty) <= this.B.unite.partnerRange;
+    const nar = this.comboNarrow?.();
+    const pr = nar ? Math.max(this.B.unite.partnerRange, nar.partnerRange) : this.B.unite.partnerRange;
+    const reach = dist <= 1 && chebyshev(p.tx, p.ty, hero.tx, hero.ty) <= pr;
     if (!on && !reach) return undefined;
+    if (nar) for (const u of [p, q].filter(Boolean)) this.comboSqueezeIn?.(u, e);   // 狭い場所：列の後ろの子が、主人公のそばへすべりこむ
     this.stage.begin('unite', { sec: this.B.combo.stageSec });
     if (on) this.lureCombo(e, p, trio);
     else this.comboAttack(e, p, { third: trio?.entry ? trio : null });

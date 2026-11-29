@@ -440,6 +440,7 @@ export const intentPlusMethods = {
     e.hitByHero = true;
     this.sigDamaged?.(e);            // 看板の攻め：焦らしが抜ける・宣言に抗う
     this.girlHook?.('damaged', e, dmg);   // 女の子ごとのしくみ（透明化が解ける など）
+    this.spillFinaleBreak?.(e);   // こぼれ連鎖の大技：叩けば止まる（combatSpill.js）
     const it = e.intent;
     if (it && (it.kind === 'callAllies' || it.kind === 'primp')) e.intentBroken = true;
     const ch = e.charging;

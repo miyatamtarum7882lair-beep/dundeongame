@@ -12,6 +12,7 @@ import { heroNodeOwned } from '../src/battle/heroWeb.js';
 import { SE_TABLE } from '../src/data/seTable.js';
 import { SKILL_DEFS } from '../src/data/skills.js';
 import { ENEMY_SYNTH } from '../src/core/enemySynth.js';
+import { isSpillSkill, isSpillBind } from '../src/data/spillSkills.js';
 
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
 const SP = B.girls.soleImp.spill;
@@ -349,6 +350,127 @@ for (const id of ['spillDrop', 'spillSkill', 'spillNode', 'spillPick', 'spillReg
   assert.ok(sec > 0, '回収の時間');
   assert.equal(t.c.spills().filter((s) => Math.min(...[e, f].map((u) => Math.max(Math.abs(u.tx - s.x), Math.abs(u.ty - s.y)))) <= SP.harvest.range).length, 0, 'まわりの雫は、ぜんぶ回収された');
   assert.ok(gulps.length >= 1 && gulps.length < n, `ゴクッは、何粒かに 1 回（${gulps.length} / ${n}）`);
+}
+
+// ---- 2026-11-29：こぼれ技。我慢は最大値の 3% まで・経験値は直接吸わない・必ずこぼれる。連鎖・絶頂で大きくこぼれる ----
+{
+  const K = SP.spillSkill;
+  assert.ok(isSpillSkill('bhDrop') && isSpillSkill('soleNyukko') && isSpillSkill('wchHug'), 'こぼれ技');
+  assert.ok(!isSpillSkill('kissPeck'), 'ふつうの技はこぼれ技でない');
+  const t = setup();
+  t.c.later = (_s, fn) => fn();
+  const e = put(t, 'bigHipBunny', 1);
+  t.c.hs.mp = t.c.hs.maxMp;
+  const mp0 = t.c.hs.mp;
+  const n0 = t.c.spills().length;
+  t.c.useSkill(e, 'bhDrop', { choiceResolved: true });
+  for (let i = 0; i < 400 && (t.c.director.busy() || t.c.stage.busy?.()); i++) { t.c.director.update(0.1); t.c.stage.update?.(0.1); }   // 技の演出を最後まで
+  // 技の打撃は 3% まで（その子のしくみ・背後からの一撃のおまけで、少し増えることはある）
+  assert.ok(mp0 - t.c.hs.mp <= Math.round(t.c.hs.maxMp * K.mpCap) * 1.5 + 2, `我慢は 3% まで（-${mp0 - t.c.hs.mp}）`);
+  assert.ok(t.c.spills().length > n0, '必ずこぼれる');
+  assert.equal(t.save.currentRun.spillChain?.n, 1, '連鎖 1');
+  // 連鎖：続けて決まると、こぼれが増え、こぼれ技を選びやすく、デバフ
+  const before = t.c.spills().reduce((n, s) => n + (s.count ?? 1), 0);
+  t.c.spillSkillDone(e, { skillId: 'bhDrop', attr: 'hip', spillSerial0: t.c.spillSerial });
+  t.c.spillSkillDone(e, { skillId: 'bhDrop', attr: 'hip', spillSerial0: t.c.spillSerial });
+  assert.equal(t.c.spillChainNow(), 3, '連鎖 3');
+  assert.ok(t.c.spills().reduce((n, s) => n + (s.count ?? 1), 0) > before, '連鎖でこぼれが増える');
+  assert.ok(e.girlBoost > 1, 'その子が強くなる');
+  assert.ok(t.c.conditions.has('weakExposed'), `連鎖 ${K.exposeAt}：吸われやすい`);
+  const acts = [{ skillId: 'bhDrop', weight: 1 }, { skillId: 'bhHug', weight: 1 }];
+  t.c.spillChainWeights(e, acts);
+  assert.ok(acts[0].weight > acts[1].weight, '連鎖のあいだ、こぼれ技を選びやすい');
+  // こぼれ技で果てた：絶頂のドレインのたびに、大きくこぼれる
+  const m0 = t.c.spills().reduce((n, s) => n + (s.count ?? 1), 0);
+  t.c.spillClimaxPulse(e);
+  const m1 = t.c.spills().reduce((n, s) => n + (s.count ?? 1), 0);
+  assert.ok(m1 - m0 >= K.climaxN, `絶頂で大きくこぼれる（+${m1 - m0}）`);
+  // 時間がたつと、連鎖は切れる
+  t.exp.turnCount += K.chainTurns + 1;
+  assert.equal(t.c.spillChainNow(), 0, '連鎖が切れる');
+}
+
+// ---- 2026-11-29：こぼれ拘束。果てない・こぼれ続ける・まわりの子が拾いに来る・maxSec で離す ----
+{
+  const K = SP.spillBind;
+  assert.ok(isSpillBind('soleSpillBind') && isSpillBind('gooCenter') && isSpillSkill('wchSpillBind'), 'こぼれ拘束');
+  assert.ok(SKILL_DEFS.soleSpillBind && SKILL_DEFS.bhSpillBind && SKILL_DEFS.pmpSpillBind && SKILL_DEFS.wchSpillBind, '技の定義');
+  const t = setup();
+  t.c.later = (_s, fn) => fn();
+  const e = put(t, 'soleImp', 1);
+  const g = put(t, 'nekoMaid', -4);
+  t.c.hs.mp = t.c.hs.maxMp;
+  t.c.startBound(e, 'soleSpillBind', true, { answer: 'charge', drainMul: 1 });
+  assert.ok(t.c.bound?.spill, 'こぼれ拘束になった');
+  const count = () => t.c.spills().reduce((n, x) => n + (x.count ?? 1), 0);
+  const lv0 = t.c.hs.level;
+  let n0 = 0;
+  for (let i = 0; i < K.maxSec - 2 && t.c.bound; i++) {
+    t.c.boundUpdate(1);
+    t.c.boundSecond();
+    if (i === 3) n0 = count();
+  }
+  assert.ok(t.c.bound, 'まだ拘束されている');
+  assert.ok(!t.c.climax.isClimax(), '果てない');
+  assert.ok(t.c.hs.mp >= Math.ceil(t.c.hs.maxMp * K.mpKeep), `我慢は ${K.mpKeep * 100}% より下がらない（${t.c.hs.mp}）`);
+  assert.ok(count() > n0 && n0 > 0, `こぼれ続ける（${n0} → ${count()}）`);
+  assert.ok(t.c.hs.level < lv0, '経験値がこぼれた');
+  // 拘束に加わっていない子は、雫を拾いに来る
+  const d0 = Math.min(...t.c.spills().map((x) => Math.max(Math.abs(x.x - g.tx), Math.abs(x.y - g.ty))));
+  const sp0 = t.c.spills().length;
+  let moved = false;
+  for (let i = 0; i < 6; i++) moved = t.c.spillBindAct(g) || moved;
+  const d1 = t.c.spills().length ? Math.min(...t.c.spills().map((x) => Math.max(Math.abs(x.x - g.tx), Math.abs(x.y - g.ty)))) : 0;
+  assert.ok(moved && (d1 < d0 || t.c.spills().length < sp0), 'ほかの子が拾いに来る');
+  assert.equal(t.c.spillBindAct(e), false, '拘束している子は、拾いに行かない');
+  for (let i = 0; i < 4 && t.c.bound; i++) { t.c.boundUpdate(1); t.c.boundSecond(); }
+  assert.ok(!t.c.bound, `${K.maxSec} 秒で、満足して離す`);
+}
+// 黒い粘液の子：ウェブの中央の技（黒い揺りかご）で、ノードもこぼれるこぼれ拘束
+{
+  const t = setup();
+  t.c.later = (_s, fn) => fn();
+  const e = put(t, 'gooGirl', 1);
+  GIRL_KITS.gooGirl.skillHit.call(t.c, e, { skillId: 'gooCenter', attr: 'mouth' });
+  assert.ok(t.c.bound?.spill?.web, '粘液に沈められて、こぼれ拘束（ノードも）');
+}
+// ---- こぼれ連鎖の大技「ぜんぶ搾り出す」：構える → 次の番に隣なら、まとめてこぼれる。離れれば空振り・叩けば止まる ----
+{
+  const t = setup();
+  t.c.later = (_s, fn) => fn();
+  const e = put(t, 'bigHipBunny', 1);
+  t.c.spillFinaleStart(e);
+  assert.equal(e.intent?.label, 'ぜんぶ搾り出す（こぼれ）', '予告');
+  assert.equal(t.c.spillFinaleAct(e, 1), null, 'まだ構えている');
+  assert.ok(e.spillFinale, '構えたまま');
+  t.exp.turnCount += 1;
+  const n0 = t.c.spills().length;
+  t.c.spillFinaleAct(e, 1);
+  assert.ok(!e.spillFinale && t.c.spills().length > n0 + SP.finale.n, `まとめてこぼれた（+${t.c.spills().length - n0}）`);
+  t.c.spillFinaleStart(e);
+  t.exp.turnCount += 1;
+  const n1 = t.c.spills().length;
+  t.c.spillFinaleAct(e, 3);
+  assert.equal(t.c.spills().length, n1, '離れていれば空振り');
+  t.c.spillFinaleStart(e);
+  t.c.onEnemyDamaged(e, 10);
+  assert.ok(!e.spillFinale, '叩けば止まる');
+}
+// ---- 口移し：拾った子が、隣の子へ渡す（渡された子が ×mul で育つ） ----
+{
+  const t = setup();
+  t.c.later = (_s, fn) => fn();
+  const e = put(t, 'soleImp', 1);
+  t.c.spillFrom(e, 1);
+  const s1 = t.exp.spills[0];
+  far(t, e);
+  const a = t.exp.spawnEnemy('nekoMaid', s1.x, s1.y, 30);
+  const q = t.exp.freeNear(s1.x, s1.y);
+  const b = t.exp.spawnEnemy('bustOnee', q.x, q.y, 30);
+  const pa = ptsOf(t, 'nekoMaid');
+  const pb = ptsOf(t, 'bustOnee');
+  withRandom(0, () => t.c.spillPick(a, s1));
+  assert.ok(ptsOf(t, 'bustOnee') > pb && ptsOf(t, 'nekoMaid') === pa, '隣の子に口移しで渡った');
 }
 
 console.log('sole spill: ok');

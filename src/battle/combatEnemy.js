@@ -1,6 +1,7 @@
 // File: src/battle/combatEnemy.js
 // Combat のメソッド群：敵の行動の抽選と技の進行（段階・合図・効果・罠）。combat.js から Combat.prototype へ取り込む。
 import { fallLevelOf, CORRUPTION } from '../data/corruption.js';
+import { isSpillSkill } from '../data/spillSkills.js';
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 import { DECO } from '../dungeon/generate.js';
 import { tasteOf, tasteCfg } from '../data/expTaste.js';
@@ -58,6 +59,11 @@ export const enemyMethods = {
       e.intent = null;
       e.pendingSkill = null;
       return null;
+    }
+    // こぼれ連鎖の大技「ぜんぶ搾り出す」（combatSpill.js）：構えている子は、それを撃つ
+    {
+      const r = this.spillFinaleAct?.(e, dist);
+      if (r !== undefined) return r;
     }
     // 踏みこぼし（combatSpill.js）：近くにこぼれ経験値があれば、拾いに行く
     if (!this.bound && this.spillSeek?.(e, dist)) {
@@ -254,6 +260,7 @@ export const enemyMethods = {
     this.aftermathWeights?.(e, actions);             // 主人公の力を溜めた子：それを使う技を狙う（combatAftermath.js）
     this.girlAllyWeights(e, actions, dist);       // ほかの子の立ち回り（メイドさんが弱点を教える など）
     this.perchWeights(e, actions);                // 吹き抜けの大広間：回廊の子は、上から撃つだけ
+    this.spillChainWeights?.(e, actions);         // こぼれ技が連鎖しているあいだは、こぼれ技を選びやすい（combatSpill.js）
     return { actions, ctx };
   },
 
@@ -292,6 +299,11 @@ export const enemyMethods = {
       e.npcTarget = prey;   // 冒険者を狙っている（捕まったら、ターンを待たずに群がる）
       if (prey) {
         e.intent = { kind: e.npcHold === prey ? 'npcDrain' : 'npcHunt', advId: prey.id };
+        continue;
+      }
+      // こぼれ連鎖の大技を構えている（combatSpill.js）
+      if (e.spillFinale) {
+        e.intent = { kind: 'finisher', label: 'ぜんぶ搾り出す（こぼれ）', sub: '能力がまとめてこぼれる：離れるか、叩いて止める', spillFinale: true };
         continue;
       }
       // 構えている技があれば、それが次の行動
@@ -804,6 +816,13 @@ export const enemyMethods = {
       mpLoss = Math.min(mpLoss, room);   // 焦らし：果てさせない（最大 MP の 1 割を残す）
     }
     else if (mpLoss > 0) pl.mpTried = true;   // 吸おうとした（MP が 1 で止まっていても、尽きたところへの一撃）
+    // こぼれ技（2026-11-29）：我慢は、1 回の技で最大値の mpCap まで（拘束のあいだは、ふつう）
+    const spillSk = isSpillSkill(skillId) && !this.bound;
+    if (spillSk) {
+      const cap = Math.round(hs.maxMp * (B.girls.soleImp.spill.spillSkill?.mpCap ?? 0.03)) - (pl.spillMp ?? 0);
+      mpLoss = Math.max(0, Math.min(mpLoss, cap));
+      pl.spillMp = (pl.spillMp ?? 0) + mpLoss;
+    }
     mpLoss = Math.min(this.mpRoom(), mpLoss);   // 余韻の倍率は drainScale で入っている   // 拘束されていなければ、MP は 1 で止まる
     // 経験値の濃さ：MP が少ないときに受けると、濃くなる（キス・ぱふぱふ・投げキッス・遠くからの技ほど）
     const finisher = pl.ctx?.lure === 'finisher' || !!def?.ultimate || !!def?.advancedFrom;   // 必殺技：多めに濃くする
@@ -811,7 +830,7 @@ export const enemyMethods = {
     if (dg > 0) pl.densityGain = (pl.densityGain ?? 0) + dg;
     let expLost = 0;
     let expUnits = 0;
-    if (nums.expRate && per.exp > 0) {
+    if (nums.expRate && per.exp > 0 && !spillSk) {   // こぼれ技は、経験値を直接吸わない（床にこぼれる）
       this.drainAttr = pl.attr;   // 吸っている部位（音を変える・部位の弱さ）
       this.hitPl = pl;            // 誘いを受けた・必殺技か（場面の弱さ）
       const r = this.drainHeroExp(nums.expRate * pl.mpMul * per.exp * guard * scale * lvMul(e.level, B), { focus: expFocusOf(nums) });
@@ -852,6 +871,7 @@ export const enemyMethods = {
     this.runCues(perf, 'hit', index, { hpLoss, mpLoss, expLost });
     if (LAYERED_KISS[skillId]) this.emit('se', { id: 'kissLayer', tx: e.tx, ty: e.ty, delay: pl.strike ? B.charmStrike.beatLag : 0.08, params: { double: LAYERED_KISS[skillId] === 'double' } });   // 重ねたキスの音
     this.girlHook?.('skillBeat', e, pl, index, count);   // 女の子ごとのしくみ：拍ごと（攻撃の音が鳴る瞬間。あしうら小悪魔の踏みこぼし）
+    if (index === 0) pl.spillSerial0 = this.spillSerial ?? 0;   // こぼれ技：この技でこぼれたかを、あとで見る
     if (index === count - 1) this.spillByStrike?.(e, skillId);   // 脚・お尻で押しつぶす子：最後の拍で、経験値をまき散らす（combatSpill.js）
     // 経験値が漏れ出る音（くちゅくちゅ、ぴゅっぴゅ）。拍が細かい技は 1 拍おき。多く漏れるほど、太く多く
     if (expLost > 0 && (count <= 6 || index % 2 === 0 || index === count - 1)) {
@@ -938,6 +958,7 @@ export const enemyMethods = {
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) onLand(this, pl);
       if (!pl.blocked && !this.defeated) this.webOnHit(e, pl);   // スキルウェブ：当たると一時状態（onHit）
       if (!pl.blocked && !this.defeated) this.girlHook('skillHit', e, pl);   // 女の子ごとのしくみ
+      if (!pl.blocked && !this.defeated) this.spillSkillDone?.(e, pl);   // こぼれ技：必ずこぼれる・連鎖（combatSpill.js）
       if (!pl.blocked && !this.defeated) this.earLockTry(e, pl, { force: pl.skillId === 'kbLatch' });   // 耳拘束：真横から口の技（吸いつく投げキッスは、遠くからでも）
       if (!pl.blocked && !this.defeated) this.girlOtherHit(e, pl);   // ほかの子のしくみ（甘やかしお姉さんの慰め など）
       this.debuffFrom = null;

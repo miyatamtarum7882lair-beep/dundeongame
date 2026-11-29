@@ -37,6 +37,7 @@ export const STAGE2_SKILL_DEFS = {
   // あしうら小悪魔（足）：転ばせて、にゅっこにゅっこ
   soleTap: { category: 'attack', attr: 'foot', fx: 'stomp', se: 'heelStep' },
   soleClamp: { category: 'bind', attr: 'foot', fx: 'embrace', se: 'footPress' },
+  soleSpillBind: { category: 'bind', attr: 'foot', fx: 'embrace', se: 'footPress' },   // こぼれ拘束（2026-11-29）
   soleTrip: { ...V, attr: 'foot', fx: 'stomp', se: 'footPress', motion: 'attack_side', status: { id: 'pinned', turns: 1, chance: 1 } },
   soleShow: pose('foot'),
   soleNyukko: big('foot', 'footPress'),
@@ -177,7 +178,7 @@ const RAW_NUMS = {
   nekoPunch: atk(), nekoRub: bind(), nekoSnatch: { mpRate: 0.05, range: 1 }, nekoLick: { mpRate: 0.07, range: 1 },
   nekoAll: bigN(), nekoAsk: askN(), nekoSig: { range: 4 }, nekoPounce: ranged(0.06, 3, 10), nekoUltFeast: ultN(), nekoUltCenter: center(),
 
-  soleTap: atk(), soleClamp: bind(), soleTrip: { mpRate: 0.03, range: 2, evade: 0.25 }, soleShow: ranged(0.05, 3, 14),
+  soleTap: atk(), soleClamp: bind(), soleSpillBind: bind(), soleTrip: { mpRate: 0.03, range: 2, evade: 0.25 }, soleShow: ranged(0.05, 3, 14),
   soleNyukko: bigN(0.46), soleAsk: askN(), soleSig: { range: 4 }, soleTickle: { mpRate: 0.08, range: 1 },
   soleUltMassage: ultN(0.36), soleUltCenter: center(),
   soleSalon: askN(), releaseAsk: askN(), soleCourse1: { mpRate: 0.2, expRate: 0.06, range: 1 }, soleCourse2: { mpRate: 0.3, expRate: 0.08, range: 1 }, soleCourse3: { mpRate: 0.6, expRate: 0.14, range: 1 },
@@ -242,14 +243,38 @@ export const STAGE2_GIRL_CFG = {
     spill: { unitRate: 0.005, spread: [2, 6], spreadMore: 3, split: 4, mergeChance: 0.25, maxOnMap: 90,
       // 2026-11-29：まき散らしの技を受けて climaxPrimeTurns ターンのうちに果てると、絶頂のドレインのたびに climaxSpill.n つぶん（chance・能力は pieceChance）
       //   倒れたら、まわり range マスの子が、床の雫を回収していく（tickSec ごとに perTick 粒。ゴクッは gulpEvery 粒に 1 回）
-      climaxPrimeTurns: 8, climaxSpill: { n: 1, chance: 0.85, pieceChance: 0.05 }, harvest: { range: 12, tickSec: 0.18, perTick: 2, gulpEvery: 3 }, lifeTurns: 30, gapSec: 0.32,
+      climaxPrimeTurns: 8, climaxSpill: { n: 1, chance: 0.85, pieceChance: 0.05 },
+      // こぼれ技（2026-11-29。data/spillSkills.js）：我慢は最大値の mpCap まで。経験値は直接吸わず、必ずこぼれる（base つぶん。能力は pieceChance）
+      //   こぼれ技で果てると、絶頂のドレインのたびに climaxN つぶん（必ず・能力は climaxPiece）。連鎖のぶん +climaxPerChain
+      //   連鎖：chainTurns ターン以内に、またこぼれ技が決まると +1（maxChain まで）。連鎖ごとに：こぼれ +1・能力 +piecePer・その子の吸う量 ×boostPer・
+      //     こぼれ技を選びやすい（×1 + weightPer × 連鎖）・その技の部位に「◯◯に弱い」+weakPer%。exposeAt 連鎖で「吸われやすい」、habitAt 連鎖で専用デバフ「こぼれ癖」
+      spillSkill: { mpCap: 0.03, base: 1, pieceChance: 0.15, climaxN: 3, climaxPiece: 0.15, climaxPerChain: 1,
+        chainTurns: 4, maxChain: 6, piecePer: 0.1, boostPer: 1.05, weightPer: 0.8, weakPer: 4, exposeAt: 3, exposeTurns: 3, habitAt: 5 },
+      // こぼれ拘束（2026-11-29。data/spillSkills.js の SPILL_BINDS）：果てない拘束（我慢は ×mpMul しか削れず、最大値の mpKeep より下がらない。経験値は吸わない）。
+      //   everySec 秒ごとに、こぼれる（1 + 経過 growSec 秒ごとに +1。nMax まで）。能力は pieceChance（1 回ごと +piecePerTick）
+      //   web（黒い粘液の子）：webChance でノードも（1 回の拘束で webMax まで）。maxSec 秒で、満足して離す。拘束に加わっていない子は、seekRange マスの雫を拾いに来る
+      spillBind: { mpMul: 0.2, mpKeep: 0.15, everySec: 2, growSec: 4, nMax: 3, pieceChance: 0.06, piecePerTick: 0.02, webChance: 0.45, webMax: 4, maxSec: 16, seekRange: 10 },
+      // こぼれ連鎖の大技（2026-11-29）：連鎖 habitAt で「ぜんぶ搾り出す」を構える（次のターン）。隣にいれば n つぶん＋能力 pieces こ。離れるか、叩けば止まる
+      finale: { n: 4, pieces: 3 },
+      // 口移し（2026-11-29）：雫を拾った子が、chance で隣の子へ口移しで渡す。渡された子は ×mul で育つ
+      mouthPass: { chance: 0.3, mul: 2 }, harvest: { range: 12, tickSec: 0.18, perTick: 2, gulpEvery: 3 }, lifeTurns: 30, gapSec: 0.32,
       by: {
         tbSqueeze: [1, 0.6, 'むちももに搾られて、経験値が飛び散った'], tbSig: [2, 1, 'むちもものおひざで、経験値がまき散らされた'],
         sisterKneel: [1, 0.6, '踏みしだかれて、経験値が飛び散った'], sisterJudge: [2, 1, '踏みしめの審判で、経験値がまき散らされた'],
         plumpThigh: [1, 0.6, 'むちむちの太ももに搾られて、経験値が飛び散った'],
         bhDrop: [1, 0.7, 'お尻が落ちてきて、経験値が押し出された'], bhBig: [2, 1, '大きなお尻の下で、経験値がまき散らされた'],
         hoPunish: [2, 1, 'お尻のおしおきで、経験値がまき散らされた'],
-        pmpThigh: [1, 0.5, '太ももに挟まれて、経験値がとろとろこぼれた'], pmpBig: [2, 1, '膝枕のまま、経験値がまき散らされた']
+        pmpThigh: [1, 0.5, '太ももに挟まれて、経験値がとろとろこぼれた'], pmpBig: [2, 1, '膝枕のまま、経験値がまき散らされた'],
+        // 2026-11-29：こぼれ技の子を増やした
+        peachSwing: [1, 0.6, 'お尻を振り回されて、経験値が飛び散った'], peachHurricane: [2, 1, 'お尻の嵐で、経験値がまき散らされた'],
+        dancerTurn: [1, 0.6, '腰の回転で、経験値が振りまかれた'],
+        boPafu: [1, 0.6, 'ぱふぱふで、経験値が搾り出された'],
+        hthWall: [1, 0.6, '壁とお尻にはさまれて、経験値が押し出された'],
+        mltBig: [2, 1, 'とろけ座りで、経験値がとろとろ押し出された'], mltSway: [1, 0.6, '腰の揺れに合わせて、経験値がこぼれた'],
+        shrSquash: [1, 0.4, '小さな体がつぶされて、経験値が飛び散った'], shrBig: [2, 1, 'お尻の下の世界で、経験値がまき散らされた'],
+        gooDrip: [1, 0.7, '粘液といっしょに、経験値が垂れ落ちた'],
+        casRaise: [1, 0.6, '賭け金の上乗せで、経験値がこぼれた'], casBig: [2, 1, '総取り……経験値がテーブルにばらまかれた'],
+        bkStroke: [1, 0.6, 'うしろからしごかれて、経験値がこぼれた'], bkBig: [2, 1, '背中ごしに、経験値がまき散らされた']
       },
       perHit: { soleTap: 1, soleTickle: 1, soleNyukko: 1, soleUltMassage: 3, soleUltCenter: 2 }, chance: { soleTap: 0.35, soleTickle: 0.6 },
       course: [2, 3, 4], looseBonus: [80], leakyAt: [50, 80],

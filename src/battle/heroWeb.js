@@ -10,6 +10,7 @@ import { layoutFor, HERO_LAYOUT_SEED } from '../ui/webDraw.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
 import { B } from '../data/balance.js';
 import { rareOwned, rareEquipped, grantRare } from './rareSkill.js';
+import { LAP_COLORS } from './skillTree.js';
 
 export const HERO_SEED = HERO_LAYOUT_SEED;
 // レアスキルのノード ID は r:<レアスキルの ID>（data/rareSkills.js）。開く値段は balance.rareSkills.cost
@@ -38,10 +39,104 @@ export function heroNodeOwned(p, id) {
   return Object.entries(def.ups).every(([up, lv]) => lvOf(p, up) >= lv);
 }
 
-/** 開ける値段（もう持っていれば 0。中央は次の 1 段） */
+// ---------------- 周回（2026-11-29。balance.heroWebLaps） ----------------
+//   persistent.heroWebLapsDone：回り終えた周の数（0〜max）。persistent.heroWebLap[id]：そのノードを何周目まで開いたか（1 周目は、ふつうに持っているか）
+//   いまの周 = 回り終えた数 + 1（max まで）。周のノードを開けるのは、その周で開いたノード（または中央）と糸でつながったとき
+const LW = () => B.heroWebLaps;
+// 周で伸ばす強化（段の数がそのまま効き目になるもの）。心の鎧は脱出のクリック数にも効くので、伸ばさない（「脱出のクリック数は変えない」）
+const LAP_SCALE = new Set(['maxMp', 'maxHp', 'expBonus', 'attackUp', 'bindGuard', 'climaxGuard', 'heartWard', 'densityCool', 'spillGuard', 'goldSense', 'rpBonus', 'merchantDiscount', 'merchantLuck', 'pickupLuck', 'chestLuck', 'restoreUp']);
+const lapNodeIds = () => layoutFor(HERO_SEED).nodes.map((n) => n.id).filter((id) => id !== 'c' && !id.startsWith('r:'));
+const zoneOf = (id) => (id.startsWith('b:') ? id.slice(2) : /^(charm|cruel|tease)/.exec(id)?.[1] ?? null);
+
+/** 回り終えた周の数（0〜max）。ぜんぶ開いていれば、ここで進める */
+export function heroLapsDone(p) {
+  if (!p) return 0;
+  const max = LW()?.max ?? 1;
+  let done = Math.max(0, Math.min(max, p.heroWebLapsDone ?? 0));
+  const ids = lapNodeIds();
+  while (done < max && ids.every((id) => heroNodeLap(p, id) >= done + 1)) done += 1;
+  if (done !== (p.heroWebLapsDone ?? 0)) p.heroWebLapsDone = done;
+  return done;
+}
+/** いまの周（1〜max） */
+export function heroLapNow(p) {
+  return Math.min(LW()?.max ?? 1, heroLapsDone(p) + 1);
+}
+/** そのノードを何周目まで開いたか（持っていなければ 0） */
+export function heroNodeLap(p, id) {
+  if (!heroNodeOwned(p, id)) return 0;
+  return Math.max(1, p.heroWebLap?.[id] ?? 1);
+}
+/** 周のごほうび（回り終えた周のうち、いちばん上） */
+export function heroLapReward(p) {
+  const done = Math.max(0, Math.min(LW()?.max ?? 1, p?.heroWebLapsDone ?? 0));
+  for (let k = done; k >= 2; k--) if (LW()?.rewards?.[k]) return LW().rewards[k];
+  return null;
+}
+
+/** 周のノードで上乗せされる段（{ 強化: 段 }） */
+export function heroLapGain(id) {
+  const def = heroNodeDef(id);
+  const out = {};
+  if (!def?.ups) return out;
+  const boost = LW()?.boost ?? 0.5;
+  for (const [up, t] of Object.entries(def.ups)) {
+    if (!LAP_SCALE.has(up)) continue;
+    // このノードの上げ幅：同じ強化を、もっと低い段まで上げるノードとの差
+    let prev = 0;
+    for (const o of lapNodeIds()) { const v = heroNodeDef(o)?.ups?.[up]; if (o !== id && v != null && v < t) prev = Math.max(prev, v); }
+    out[up] = (out[up] ?? 0) + Math.max(1, Math.round((t - prev) * boost));
+  }
+  if (!Object.keys(out).length) {
+    const k = id.startsWith('b:') ? 2 : 1;
+    for (const [up, n] of Object.entries(LW()?.alt?.[zoneOf(id)] ?? {})) out[up] = n * k;
+  }
+  return out;
+}
+/** 周のノードの説明（「最大 HP +40」のような一文） */
+export function heroLapDesc(id) {
+  const V = B.baseUpgradeValues ?? {};
+  const pct = (x) => `${Math.round(x * 100)}%`;
+  const words = { maxMp: (n) => `我慢の最大値 +${V.maxMp * n}`, maxHp: (n) => `最大 HP +${V.maxHp * n}`, expBonus: (n) => `倒したときの経験値 +${pct(V.expBonus * n)}`,
+    attackUp: (n) => `攻撃のダメージ +${pct(V.attackUp * n)}`, bindGuard: (n) => `拘束中に吸われる経験値 -${pct(V.bindGuard * n)}`, climaxGuard: (n) => `絶頂で失う HP -${pct(V.climaxGuard * n)}`,
+    heartWard: (n) => `永続デバフの溜まり方 -${pct(V.heartWard * n)}`, densityCool: (n) => `濃くなり方 -${pct(V.densityCool * n)}`, spillGuard: (n) => `こぼれない確率 +${pct(V.spillGuard * n)}`,
+    goldSense: (n) => `拾うお金 +${pct(V.goldSense * n)}`, rpBonus: (n) => `雪辱ポイント +${pct(V.rpBonus * n)}` };
+  return Object.entries(heroLapGain(id)).map(([up, n]) => words[up]?.(n) ?? `${BASE_UPGRADES[up]?.name ?? up} +${n} 段`).join('・');
+}
+function heroLapBase(id) {
+  const def = heroNodeDef(id);
+  let sum = 0;
+  for (const [upId, t] of Object.entries(def?.ups ?? {})) {
+    const up = BASE_UPGRADES[upId];
+    if (!up) continue;
+    let prev = 0;
+    for (const o of lapNodeIds()) { const v = heroNodeDef(o)?.ups?.[upId]; if (o !== id && v != null && v < t) prev = Math.max(prev, v); }
+    for (let l = prev; l < Math.min(t, up.max); l++) sum += up.cost(l);
+  }
+  return Math.max(LW()?.minCost ?? 60, sum);
+}
+/** 周のノードとして開けるか（持っていて、いまの周がまだ） */
+function lapState(p, id) {
+  const lap = heroLapNow(p);
+  if (lap < 2 || id === 'c' || id.startsWith('r:') || !heroNodeOwned(p, id)) return null;
+  if (heroNodeLap(p, id) >= lap) return { lap, ok: false, reason: heroLapsDone(p) >= (LW()?.max ?? 1) ? `${LW().max} 周 回り終えた` : `${lap} 周目まで開いている` };
+  if (id.startsWith('b:')) {
+    const br = BRIDGES.find((b) => b.id === id.slice(2));
+    const need = [`${br.a}M${ZONE_SIZE - 1}`, `${br.b}M${ZONE_SIZE - 1}`];
+    return need.every((n) => heroNodeLap(p, n) >= lap) ? { lap, ok: true } : { lap, ok: false, reason: `${lap} 周目の「${heroNodeDef(need[0]).name}」と「${heroNodeDef(need[1]).name}」が要る` };
+  }
+  const L = layoutFor(HERO_SEED);
+  const on = (x) => x === 'c' || heroNodeLap(p, x) >= lap;
+  const linked = L.edges.some(([a, b]) => (a === id && on(b)) || (b === id && on(a)));
+  return linked ? { lap, ok: true } : { lap, ok: false, reason: `${lap} 周目で開いたノードと、糸でつながっていない` };
+}
+
+/** 開ける値段（もう持っていれば 0。中央は次の 1 段。周のノードは、1 周目の値段 × costMul） */
 export function heroNodeCost(p, id) {
   const def = heroNodeDef(id);
   if (!def) return Infinity;
+  const ls = lapState(p, id);
+  if (ls) return ls.ok ? Math.round(heroLapBase(id) * (LW().costMul[ls.lap - 1] ?? 2)) : 0;
   if (id === 'c') {
     const up = BASE_UPGRADES[def.up];
     const lv = lvOf(p, def.up);
@@ -64,6 +159,8 @@ export function heroNodeAvailable(p, id) {
     const up = BASE_UPGRADES[def.up];
     return lvOf(p, def.up) >= up.max ? { ok: false, reason: 'もう上限まで開いた' } : { ok: true };
   }
+  const ls = lapState(p, id);
+  if (ls) return ls.ok ? { ok: true, lap: ls.lap } : { ok: false, reason: ls.reason };
   if (heroNodeOwned(p, id)) return { ok: false, reason: 'もう開いている' };
   if (rareIdOf(id)) {
     // 外周のレアスキル：そのゾーンの外周のいちばん外（X3）が要る
@@ -92,10 +189,21 @@ export function buyHeroNode(p, id) {
   const def = heroNodeDef(id);
   p.rp -= cost;
   if (rareIdOf(id)) { grantRare(p, rareIdOf(id)); return { ok: true, cost }; }
+  if (av.lap >= 2) {
+    // 周のノード：段を上乗せ（上限を越える）
+    p.baseUpgrades ??= {};
+    for (const [up, n] of Object.entries(heroLapGain(id))) p.baseUpgrades[up] = lvOf(p, up) + n;
+    (p.heroWebLap ??= {})[id] = av.lap;
+    const before = p.heroWebLapsDone ?? 0;
+    const done = heroLapsDone(p);
+    return { ok: true, cost, lap: av.lap, lapDone: done > before ? done : null, reward: done > before ? LW().rewards?.[done] ?? null : null };
+  }
   p.baseUpgrades ??= {};
   if (id === 'c') p.baseUpgrades[def.up] = lvOf(p, def.up) + 1;
   else for (const [up, lv] of Object.entries(def.ups)) p.baseUpgrades[up] = Math.max(lvOf(p, up), lv);
-  return { ok: true, cost };
+  const before = p.heroWebLapsDone ?? 0;
+  const done = heroLapsDone(p);
+  return { ok: true, cost, lapDone: done > before ? done : null };
 }
 
 /**
@@ -114,17 +222,25 @@ export function pressRareNode(p, id) {
  * branches の nodes・minors に got（持っている）。zoneLabels・zoneColors で、ゾーンの名前と色を変える
  */
 export function heroWebView(p) {
+  // 周回：いまの周で開いたノードが got（周の色で光る）。回り終えた周は lapPrevColor でうっすら
+  const done = heroLapsDone(p);
+  const lap = heroLapNow(p);
+  const need = done >= (LW()?.max ?? 1) ? done : lap;
+  const got = (id) => (done >= 1 ? heroNodeLap(p, id) >= need : heroNodeOwned(p, id));
   const branches = ['charm', 'cruel', 'tease'].map((z) => {
-    const nodes = HERO_WEB[z].major.map((n, i) => ({ ...n, effects: [], got: heroNodeOwned(p, `${z}M${i}`) }));
-    const minors = HERO_WEB[z].minor.map((n, i) => ({ ...n, effects: [], got: heroNodeOwned(p, `${z}m${i}`) }));
-    const outers = (HERO_WEB.outer?.[z]?.major ?? []).map((n, i) => ({ ...n, effects: [], got: heroNodeOwned(p, `${z}X${i}`) }));
-    const outerMinors = (HERO_WEB.outer?.[z]?.minor ?? []).map((n, i) => ({ ...n, effects: [], got: heroNodeOwned(p, `${z}Y${i}`) }));
+    const nodes = HERO_WEB[z].major.map((n, i) => ({ ...n, effects: [], got: got(`${z}M${i}`) }));
+    const minors = HERO_WEB[z].minor.map((n, i) => ({ ...n, effects: [], got: got(`${z}m${i}`) }));
+    const outers = (HERO_WEB.outer?.[z]?.major ?? []).map((n, i) => ({ ...n, effects: [], got: got(`${z}X${i}`) }));
+    const outerMinors = (HERO_WEB.outer?.[z]?.minor ?? []).map((n, i) => ({ ...n, effects: [], got: got(`${z}Y${i}`) }));
     return { id: z, label: null, nodes, minors, outers, outerMinors, zoneStage: nodes.filter((n) => n.got).length };
   });
-  const bridges = BRIDGES.map((br) => ({ ...br, node: { ...HERO_WEB.bridges[br.id], effects: [] }, open: heroNodeOwned(p, `b:${br.id}`) }));
+  const bridges = BRIDGES.map((br) => ({ ...br, node: { ...HERO_WEB.bridges[br.id], effects: [] }, open: got(`b:${br.id}`) }));
   const lv = lvOf(p, HERO_WEB.center.up);
+  const max = LW()?.max ?? 1;
   return {
     branches, bridges,
+    lap, lapsDone: done, lapMax: max,
+    ...(done >= 1 ? { lapColor: LAP_COLORS[Math.min(done, LAP_COLORS.length - 1)], lapPrevColor: LAP_COLORS[Math.min(done - 1, LAP_COLORS.length - 1)] } : {}),
     complete: lv > 0,
     completeNode: { ...HERO_WEB.center, name: `${HERO_WEB.center.name}（${lv} / ${BASE_UPGRADES[HERO_WEB.center.up].max}）`, effects: [] },
     zoneLabels: Object.fromEntries(Object.entries(HERO_ZONES).map(([k, v]) => [k, v.label])),
@@ -134,8 +250,38 @@ export function heroWebView(p) {
   };
 }
 
-/** 開いたノードの数（中央は 1 つと数える） */
+/**
+ * 自動振り分け（2026-11-29）：雪辱ポイントで開けるものを、順に開いていく。
+ *   順番：ふつうのノード（周のノードも。安いものから）→ レアスキル → 中央（勇者の力の解放）。reserve ポイントは残す
+ *   dryRun：開かずに、開く予定だけ返す（画面の「確認」用）
+ * @returns {{ ids: string[], cost: number }}
+ */
+export function autoBuyHeroWeb(p, { reserve = 0, dryRun = false, center = true } = {}) {
+  const work = dryRun ? JSON.parse(JSON.stringify(p)) : p;
+  const ids = layoutFor(HERO_SEED).nodes.map((n) => n.id);
+  const rank = (id) => (id === 'c' ? 2 : id.startsWith('r:') ? 1 : 0);
+  const out = [];
+  let cost = 0;
+  for (let guard = 0; guard < 2000; guard++) {
+    const room = (work.rp ?? 0) - reserve;
+    const cands = ids.filter((id) => (center || id !== 'c') && heroNodeAvailable(work, id).ok)
+      .map((id) => ({ id, c: heroNodeCost(work, id) }))
+      .filter((x) => x.c <= room)
+      .sort((a, b) => rank(a.id) - rank(b.id) || a.c - b.c);
+    if (!cands.length) break;
+    const r = buyHeroNode(work, cands[0].id);
+    if (!r.ok) break;
+    out.push(cands[0].id);
+    cost += r.cost ?? 0;
+  }
+  return { ids: out, cost };
+}
+
+/** 開いたノードの数（中央は 1 つと数える）。2 周目からは、いまの周で開いた数 */
 export function heroOpenCount(p) {
   const L = layoutFor(HERO_SEED);
-  return L.nodes.filter((n) => heroNodeOwned(p, n.id)).length;
+  const done = heroLapsDone(p);
+  if (done < 1) return L.nodes.filter((n) => heroNodeOwned(p, n.id)).length;
+  const lap = done >= (LW()?.max ?? 1) ? done : heroLapNow(p);
+  return L.nodes.filter((n) => (n.id === 'c' || n.id.startsWith('r:') ? heroNodeOwned(p, n.id) : heroNodeLap(p, n.id) >= lap)).length;
 }

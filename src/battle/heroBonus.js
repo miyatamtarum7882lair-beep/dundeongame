@@ -75,6 +75,13 @@ export function relicEff(save) {
   return out;
 }
 
+/** 勇者のウェブの周のごほうび（回り終えた周のうち、いちばん上。balance.heroWebLaps.rewards） */
+export function lapRewardOf(p, B) {
+  const done = Math.max(0, Math.min(B.heroWebLaps?.max ?? 1, p?.heroWebLapsDone ?? 0));
+  for (let k = done; k >= 2; k--) if (B.heroWebLaps?.rewards?.[k]) return B.heroWebLaps.rewards[k];
+  return null;
+}
+
 /** 武器の能力「◯の攻撃力 +」の段 */
 const EDGE = { sword: 'swordEdge', fist: 'fistPower', spear: 'spearEdge', bow: 'bowPower', staff: 'staffPower' };
 
@@ -170,7 +177,8 @@ export function heroStartLevel(persistent, B) {
 /** 勇者の力の解放の段階 lv での開始レベル（上限 battle.heroLevelMax） */
 export function heroDreamLevel(persistent, B, lvl = persistent?.baseUpgrades?.heroPower ?? 0) {
   const D = B.heroDream;
-  return Math.min(B.battle.heroLevelMax ?? 9999, D.startLevel + D.levelPerUnlock * lvl);
+  const lapAdd = lapRewardOf(persistent, B)?.startLevel ?? 0;   // 勇者のウェブの周のごほうび（2026-11-29）
+  return Math.min(B.battle.heroLevelMax ?? 9999, D.startLevel + D.levelPerUnlock * lvl + lapAdd);
 }
 
 /** 倒したときの経験値の倍率 */
@@ -183,7 +191,7 @@ export function expGainMul(save, B) {
 export function drainTakenMul(save, B) {
   const { rs, V } = parts(save, B);
   const fall = Math.max(0, Math.min(5, save.persistent?.runFall ?? 0));   // 堕ち度：深いほど、多く吸われる
-  return Math.max(0.2, (1 - lv(rs, 'drainGuard') * V.drainGuard) * relicEff(save).drainMul) * (1 + (B.fall?.mpPerLevel ?? 0) * fall);
+  return Math.max(0.2, (1 - lv(rs, 'drainGuard') * V.drainGuard) * relicEff(save).drainMul * (lapRewardOf(save.persistent, B)?.drainMul ?? 1)) * (1 + (B.fall?.mpPerLevel ?? 0) * fall);
 }
 
 /** 経験値が濃くなる量の倍率 */

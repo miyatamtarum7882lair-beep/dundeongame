@@ -384,6 +384,44 @@ export const girlComboMethods = {
     return null;
   },
 
+  // ---------------- 狭い場所（2026-11-29） ----------------
+  /** 主人公のまわりが狭い（通路・行き止まり）なら girlCombo.narrow を返す */
+  comboNarrow() {
+    const N = this.B.girlCombo?.narrow;
+    const hero = this.exp?.hero;
+    const map = this.exp?.map;
+    if (!N || !hero || !map) return null;
+    let open = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && map.isWalkable(hero.tx + dx, hero.ty + dy)) open += 1;
+    return open <= N.openMax ? N : null;
+  },
+
+  /** 狭い場所で組み合わせ技が始まる：離れている相方が、主人公のそば（できれば背中側）へすべりこむ */
+  comboSqueezeIn(u, lead) {
+    const ex = this.exp;
+    const hero = ex.hero;
+    if (!u || chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= 1) return false;
+    const dir = hero.dir ?? { dx: 0, dy: 1 };
+    const cells = [];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const x = hero.tx + dx;
+      const y = hero.ty + dy;
+      if (!ex.map.isWalkable(x, y) || ex.unitAt(x, y)) continue;
+      const back = -(dx * dir.dx + dy * dir.dy);   // 背中側ほど大きい
+      cells.push({ x, y, back });
+    }
+    cells.sort((a, b) => b.back - a.back);
+    const c = cells[0];
+    if (!c) return false;   // 空きが無い：列のまま、後ろから押してくる
+    u.tx = c.x; u.ty = c.y; u.fromX = c.x; u.fromY = c.y;
+    u.setDir?.(hero.tx - u.tx, hero.ty - u.ty);
+    const hb = this.body(hero);
+    this.fx?.({ type: 'callout', delay: 0.05, x: hb.x, y: this.head(hero).y - 140, text: c.back > 0 ? '後ろから、すべりこんで……♡' : 'すきまから、もう一人……♡', color: '#ff9fd0', size: 20, life: 1.4 });
+    if (lead && Math.random() < 0.5) this.later?.(0.3, () => { if (ex.units.includes(u)) this.speak(u, 'せまいから、逃げられないね♡'); });
+    return true;
+  },
+
   // ---------------- 組み合わせの AI ----------------
   /**
    * 敵の番（exploration.actEnemy から）：組の相方がそばにいれば、組ごとの動き方で 1 手。動いたら true
@@ -404,6 +442,8 @@ export const girlComboMethods = {
     }
     if (!pick) return false;
     const { E, mate, role } = pick;
+    // 狭い場所：待つ・下がる型はやめて、列になってでも詰める（組み合わせ技は、列の後ろからでも出せる）
+    if (this.comboNarrow() && ['guard', 'wave', 'ambush', 'bait', 'pincer'].includes(E.ai)) return false;
     const dir = hero.dir ?? { dx: 0, dy: 1 };
     const go = (x, y) => {
       const t = this.nearestFloor(x, y);

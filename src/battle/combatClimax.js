@@ -316,6 +316,7 @@ export const climaxMethods = {
         });
       }
       this.save.currentRun.spillPrime = null;   // まき散らしの印は、果て終わると消える
+      this.save.currentRun.spillChain = null;   // こぼれ連鎖も
       this.aphroClear?.();   // 媚薬が抜ける（ウィッチサキュバス）
       this.flushClimaxHold();   // 弾けずに終わったときも、取っておいた表示は出す
       this.save.currentRun.afterglowTurns = payload.afterglowTurns ?? 0;

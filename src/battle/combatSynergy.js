@@ -9,6 +9,7 @@ import { SYNERGY_OF, SYNERGY_KINDS } from '../data/enemySynergies.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { syncToughHp } from './combatElite.js';
+import { SISTERS } from '../data/lineages.js';
 
 const pairId = (a, b) => (a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`);
 
@@ -208,6 +209,28 @@ export const enemySynergyMethods = {
     const ok = (m) => ENEMIES_BY_ID[m] && !ENEMIES_BY_ID[m].npcOnly && !ENEMIES_BY_ID[m].pair && !ENEMIES_BY_ID[m].twin && !ENEMIES_BY_ID[m].boss;
     let groups = 0;
     let n = 0;
+    // 姉妹（ささやきの双子など）：片方が湧いていれば、もう片方も、ほとんど必ず一緒に（組の数には入らない）
+    for (const [a, b] of SISTERS) {
+      const units = () => this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0);
+      for (const [have, want] of [[a, b], [b, a]]) {
+        const e = units().find((u) => u.speciesId === have && u.decoyOf == null);
+        if (!e || units().some((u) => u.speciesId === want) || !ENEMIES_BY_ID[want] || Math.random() >= (G.sisterChance ?? 0.9)) continue;
+        const spot = this.exp.freeNear(e.tx, e.ty);
+        if (spot.x === e.tx && spot.y === e.ty) continue;
+        this.exp.noTwin = true;
+        let c = null;
+        try {
+          c = this.exp.spawnEnemy(want, spot.x, spot.y);
+        } finally {
+          this.exp.noTwin = false;
+        }
+        if (!c) continue;
+        c.lured = e.lured;
+        c.companionOf = e.id;
+        c.sisterOf = e.id;
+        n += 1;
+      }
+    }
     const tried = new Set();
     for (const e of enemies) {
       if (groups >= G.maxPerFloor) break;

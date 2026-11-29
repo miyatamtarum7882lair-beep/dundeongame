@@ -2,6 +2,7 @@
 // 勇者のウェブの外周（2026-11-29。data/heroWeb.js の outer・data/shopCatalog.js）の効き目。
 //   拠点の強化の段（persistent.baseUpgrades）× balance.baseUpgradeValues。外周のレアスキルは rareOn（冒険で持っているもの）
 import { rareOn } from './rareSkill.js';
+import { lapRewardOf } from './heroBonus.js';
 
 const lv = (p, id) => p?.baseUpgrades?.[id] ?? 0;
 const per = (B, id) => B.baseUpgradeValues?.[id] ?? 0;
@@ -9,7 +10,7 @@ const per = (B, id) => B.baseUpgradeValues?.[id] ?? 0;
 /** 攻撃のダメージ（攻めの心得・先手の極意） */
 export function heroAttackUpMul(save, B, enemy) {
   const p = save.persistent;
-  let m = 1 + per(B, 'attackUp') * lv(p, 'attackUp');
+  let m = (1 + per(B, 'attackUp') * lv(p, 'attackUp')) * (lapRewardOf(p, B)?.attackMul ?? 1);   // 周のごほうび（2026-11-29）
   if (enemy && enemy.hp >= enemy.maxHp && rareOn(save, 'rareFirst')) m *= B.rareSkills.firstMul ?? 1;
   return m;
 }

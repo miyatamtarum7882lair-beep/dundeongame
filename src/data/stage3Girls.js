@@ -18,6 +18,7 @@ export const STAGE3_TABLE = {
     skills: [
       ['wchHug', '谷間でぎゅっ', 'bust', 'atk', ['ほぉら', 'こぼれちゃう？']],
       ['wchBind', '胸の中の魔法陣', 'bust', 'bind', '逃がさない♡'],
+      ['wchSpillBind', '谷間の搾り瓶', 'bust', 'bind', '一滴残らず、こぼしなさい♡'],   // こぼれ拘束（2026-11-29）
       ['wchLick', '舌の呪文', 'mouth', 'single', 'れろぉ……♡', '垂れた唾液で、雫が桃色に光る……'],
       ['wchRoad', '媚薬の通り道', 'mouth', 'pose', 'こっちしか、通れないわよ'],
       ['wchBig', '媚薬漬けの谷間', 'bust', 'big', '自分の経験値で、溶けちゃいなさい♡'],
@@ -112,6 +113,7 @@ export const STAGE3_TABLE = {
     skills: [
       ['bhPush', 'お尻で押す', 'hip', 'atk', ['えいっ♡', 'ほら、下がって']],
       ['bhBind', '壁際のお尻座り', 'hip', 'bind', 'つかまえた♡'],
+      ['bhSpillBind', 'お尻で押し出し', 'hip', 'bind', 'ぜんぶ、押し出してあげる♡'],   // こぼれ拘束
       ['bhShake', 'お尻ふりふり', 'hip', 'pose', '見て見て～'],
       ['bhDrop', '振り下ろし', 'hip', 'single', 'よいしょっ……♡', '大きなお尻が、ゆっくり落ちてくる……'],
       ['bhBig', '大きなお尻の下で', 'hip', 'big', 'ぜーんぶ、わたしの下'],
@@ -172,6 +174,7 @@ export const STAGE3_TABLE = {
     skills: [
       ['pmpPat', 'よしよし', 'bust', 'atk', ['いい子ね', 'よしよし']],
       ['pmpBind', '胸の中でおやすみ', 'bust', 'bind', '目を閉じて'],
+      ['pmpSpillBind', '膝枕でとろとろ', 'foot', 'bind', 'とろとろ、こぼしちゃいましょうね'],   // こぼれ拘束
       ['pmpHeal', '抱きしめて癒やす', 'bust', 'single', 'ほら、楽になった？', '抱きしめられて、我慢が戻っていく……'],
       ['pmpThigh', '太ももで挟む', 'foot', 'single', 'ここも、温かいでしょう？', 'やわらかな太ももに、挟まれる……'],
       ['pmpBig', '膝枕の子守唄', 'foot', 'big', 'おやすみなさい。……ぜんぶ、わたしにちょうだい'],

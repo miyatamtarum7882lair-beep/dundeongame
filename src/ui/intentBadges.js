@@ -1,6 +1,7 @@
 // File: src/ui/intentBadges.js
 // 行動予告：敵の頭上に、次の行動をハートの札で出す（combat.planIntents が決めた e.intent）。
 // 「わかっていて、わざと乗る」「離れて避ける」を選べるようにするための表示。
+import { isSpillSkill } from '../data/spillSkills.js';
 
 export const INTENT_STYLE = {
   showOff: { label: '見せつけ', color: '#ff7ac8', heart: true },
@@ -395,6 +396,7 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
     if (u.sensing) sub = u.sensing === 'pack' ? '♡ 目配せして集まっている' : (sub ? '♡ 焦らしながら ' + sub : '♡ 感じ取って、焦らしている');
     // 受けても果てない技：（焦らし）。果てる技は、そのまま（拘束の予告は変えない）
     if (it.feint) sub = '……？';   // 偽りの予告：様子見のはずが、何か企んでいる（見破る手がかり）
+    if (it.sub) sub = it.sub;   // 予告ごとの説明（こぼれ連鎖の大技 など）
     if (it.kind === 'chargeUp') sub = `「${nameOf ? nameOf(u) : ''}」${it.step ? `溜め ${it.step}/${it.of}` : '溜めはじめ'}・届く ${it.range ?? '?'} マス（離れるか、叩いて崩す）`;
     if (it.kind === 'callAllies' || it.kind === 'primp') sub = 'この番に叩けば、止められる';
     if (it.kind === 'cover') sub = `${it.allyName ?? '仲間'}を、かばう`;
@@ -403,7 +405,8 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
     if (u.telegraph?.kind === 'path') sub = sub ? `${sub}（矢印から外れれば空振り）` : '矢印から外れれば空振り';
     if (u.telegraph?.kind === 'area') sub = sub ? `${sub}（塗られたマスの外へ）` : '塗られたマスの外へ出れば外れる';
     if (it.tasteEdge) sub = `♡ 好み：まだ薄い（濃くなるまで焦らす）${sub ? `　${sub}` : ''}`;
-    const base = it.edge ? `${st.label}（焦らし）` : st.label;
+    let base = it.label ?? (it.edge ? `${st.label}（焦らし）` : st.label);
+    if (!it.label && it.skillId && isSpillSkill(it.skillId)) base = `${base}（こぼれ）`;   // こぼれ技（2026-11-29）：経験値・能力がこぼれる
     const text = it.pending ? `${base}（構え）` : base;
     if (it.mark) drawLureMark(g, o, u, it, B, time, scale);
     const cx = o.x;

@@ -34,8 +34,8 @@ const spawnAt = (t, id, dx, dy) => t.exp.spawnEnemy(id, t.hero.tx + dx, t.hero.t
 
 // ---- データ ----
 {
-  assert.equal(GIRL_PAIRS.length, 31, '2 人組 31');
-  assert.equal(GIRL_TRIOS.length, 10, '3 人組 10');
+  assert.equal(GIRL_PAIRS.length, 37, '2 人組 37');
+  assert.equal(GIRL_TRIOS.length, 12, '3 人組 12');
   assert.equal(COMBOS, GIRL_PAIRS, '2 人組は、固有の組み合わせ技');
   assert.equal(new Set(GIRL_COMBOS.map((c) => c.id)).size, GIRL_COMBOS.length, 'id は重ならない');
   for (const id of stageRoster('district')) assert.ok(GIRL_COMBOS.some((c) => c.members.includes(id)), `ステージ 3 の ${id} は、組がある`);
@@ -60,7 +60,7 @@ const spawnAt = (t, id, dx, dy) => t.exp.spawnEnemy(id, t.hero.tx + dx, t.hero.t
       assert.ok(c.event?.title && c.event.see && c.event.tease.length >= 3 && c.event.peak && c.event.after && c.mark, `${c.id}：専用イベント`);
     } else assert.equal(c.event, undefined, `${c.id}：果てない組に、イベントは無い`);
   }
-  assert.equal(events, 28, '専用イベント 28（2 人組 19・3 人組 9）');
+  assert.equal(events, 32, '専用イベント 32（2 人組 22・3 人組 10）');
   assert.ok(GIRL_COMBOS.filter((c) => c.fx.some((f) => f.do === 'spill')).length >= 5, 'まき散らしの組');
   assert.ok(GIRL_PAIRS.some((c) => c.members.some((m) => ENEMIES_BY_ID[m].stage !== ENEMIES_BY_ID[c.members[0]].stage)), 'ステージをまたぐ組');
   assert.deepEqual(SYNERGY_OF.heartDuet, ['pincer', 'breath']);
@@ -218,6 +218,51 @@ const spawnAt = (t, id, dx, dy) => t.exp.spawnEnemy(id, t.hero.tx + dx, t.hero.t
     assert.ok(chebyshev(a.tx, a.ty, t.hero.tx + 1, t.hero.ty) < d0, '相方の反対側へ');
   } finally { Math.random = r; }
   void b;
+}
+// ---- 姉妹（2026-11-29）：ささやきの双子は、片方が湧くと、もう片方も一緒に。階の敵をそろえても残る ----
+{
+  for (const [have, want] of [['twinAngel', 'twinDevil'], ['twinDevil', 'twinAngel']]) {
+    const t = setup('district');
+    spawnAt(t, have, 4, 0);
+    t.exp.arena = null;
+    const r = Math.random;
+    Math.random = () => 0.5;   // 組の相方（invite 0.35）は来ない値でも、姉妹（0.9）は来る
+    try { t.c.synergyInvite(); } finally { Math.random = r; }
+    const sis = t.exp.units.find((u) => u.speciesId === want);
+    assert.ok(sis && sis.sisterOf != null, `${have} の姉妹 ${want} が一緒に湧いた`);
+    for (let i = 0; i < 4; i++) spawnAt(t, 'meltBunny', -3 - i, 0);
+    t.exp.trimFloorEnemies(2);
+    assert.ok(t.exp.units.includes(sis), '階の敵をそろえても、姉妹は残る');
+  }
+}
+
+// ---- 狭い場所（2026-11-29）：列の後ろの相方とも組める・すべりこむ・待つ型をやめて詰める ----
+{
+  const t = setup();
+  const hy = t.hero.ty;
+  t.exp.map.isWalkable = (x, y) => y === hy;   // 横一本の通路
+  t.hero.dir = { dx: 1, dy: 0 };
+  const a = spawnAt(t, 'pleadBunny', 1, 0);
+  const b = spawnAt(t, 'loveBunny', 4, 0);   // a の後ろに並んでいる（主人公から 4 マス）
+  assert.ok(t.c.comboNarrow(), '通路は狭い');
+  const r = Math.random;
+  Math.random = () => 0;
+  try {
+    const it = t.c.rollComboIntent(a, 1, true);
+    assert.ok(it?.kind === 'combo' && it.partnerId === b.id, '列の後ろの相方とも、組み合わせ技を予告する');
+    assert.ok(t.c.comboSqueezeIn(b, a), 'すべりこむ');
+    assert.equal(chebyshev(b.tx, b.ty, t.hero.tx, t.hero.ty), 1, '主人公のそば');
+    assert.equal(b.tx, t.hero.tx - 1, '背中側');
+  } finally { Math.random = r; }
+  // 待つ型（guard・wave など）は、狭い場所では待たない
+  const t2 = setup();
+  const hy2 = t2.hero.ty;
+  t2.exp.map.isWalkable = (x, y) => y === hy2;
+  const g = GIRL_COMBOS.find((c) => c.members.length === 2 && ['guard', 'wave', 'ambush'].includes(c.ai));
+  const u0 = spawnAt(t2, g.members[0], 3, 0);
+  spawnAt(t2, g.members[1], 5, 0);
+  Math.random = () => 0;
+  try { assert.equal(t2.c.comboTactic(u0), false, `狭い場所では、${g.ai} で待たずに詰める`); } finally { Math.random = r; }
 }
 // ---- 組の絆：技が決まるほど深まり、組の子のウェブも進む。段ごとに強くなる ----
 {

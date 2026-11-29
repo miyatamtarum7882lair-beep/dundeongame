@@ -52,14 +52,15 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.ok(t.c.hs.maxMp > maxBefore && !t.save.currentRun.aphro && !t.c.conditions.has('aphro'), '絶頂が終わると、媚薬が抜けて我慢の最大値が戻る');
 }
 
-// ---- リアルタイム：媚薬の雫は湯気になり、湯気のそばで我慢が削れる ----
+// ---- リアルタイム：媚薬の雫から湯気が立ち（雫は残る）、湯気のそばで我慢が削れる ----
 {
   const t = setup();
   const w = put(t, 'witchSuccubus', 3, 0);
   t.c.spills().push({ x: t.hero.tx + 1, y: t.hero.ty, kind: 'exp', exp: 10, units: 1, potion: true, potionAge: 0, born: 0 });
   const C = B.girls.witchSuccubus.potion;
   kit.realtime.call(t.c, C.steamSec + 0.1);
-  assert.equal(t.c.spills().length, 0, '湯気になって消えた');
+  assert.equal(t.c.spills().length, 1, '2026-11-29：雫は消えない（床に残る）');
+  assert.ok(t.exp.witchSteam.length >= 1, '湯気が立つ');
   assert.equal(t.exp.witchSteam.length, 1);
   const mp0 = t.c.hs.mp;
   for (let i = 0; i < 20; i++) kit.realtime.call(t.c, 0.25);

@@ -4,6 +4,8 @@
 //     主人公のスキルウェブのノードを 1 つ閉じて、体の中に持つ（e.gooNodes。最大 absorb.max）。吸い込むほど、彼女が強くなる
 //   叩くと absorb.spitChance で、1 つ吐き出す（床にこぼれる。踏めば戻る）。倒すと、体の中のノードがすべてこぼれる
 //   その階のうちに取り戻せないまま階を移ると、体の中のノードは永久になくなる（負けの証「粘液の染み」。1 つごと）。run.gooHeld
+//   黒い揺りかご（gooCenter。ウェブの中央の技。2026-11-29）：こぼれ技（我慢は 3% まで）。当たると粘液に沈められ、こぼれ拘束（battle/combatSpill.js）になる。
+//     果てないかわりに、抜け出すまで経験値とスキルウェブのノードがこぼれ続け、まわりの子が拾いに来る（そのあいだは、体の中へは吸わない）
 //   粘液の檻（gooCage）：主人公を結界で囲む。中にいると、cageFillSec 秒で粘液が満ち、cageEverySec 秒ごとにノードを吸い込む（リアルタイム）
 import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
 import { webCfg } from '../../skillTree.js';
@@ -70,6 +72,14 @@ export const gooGirlKit = {
   skillHit(e, pl) {
     const C = cfg(this);
     const { skillId } = pl;
+    if (skillId === 'gooCenter' && !this.bound) {
+      this.later(0.4, () => {
+        if (this.bound || this.solo || this.defeated || !this.exp.units.includes(e)) return;
+        this.startBound(e, 'gooBind', true, { answer: 'charge', drainMul: 1 });
+        if (this.bound?.binders.some((b) => b.unit === e)) this.spillBindStart(e, 'gooCenter');
+      });
+      return;
+    }
     if (skillId === 'gooCage' && !this.bound) {
       this.placeBarrier(e, { shape: 'cage', r: 1, turns: 8, hp: 1 + (treeFlag(this.p, ID, 'goo.r2', this.B) ? 1 : 0), label: '粘液の檻' });
       e.gooCageSec = 0;
@@ -80,6 +90,7 @@ export const gooGirlKit = {
   },
 
   bindSecond(e) {
+    if (this.bound?.spill) return;   // こぼれ拘束のあいだは、体の中へ吸わず、床にこぼす
     if (Math.random() < cfg(this).bindChance / 3) absorbNode(this, e);
   },
 

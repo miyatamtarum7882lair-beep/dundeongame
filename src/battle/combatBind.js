@@ -69,6 +69,7 @@ export const bindMethods = {
     this.applyBindStyle(e, choiceResult);   // 戦い方の強み（どっしり・待ち伏せ・べったり・間合い取り。skillTypes.js）
     this.bound.wall = this.wallBindInfo();   // 壁際：囲める子は少ないぶん、ひとりひとりが強く吸う
     this.addBoundBinder(e, skillId, false);
+    this.spillBindStart?.(e, skillId);   // こぼれ拘束（2026-11-29。combatSpill.js）：果てない・こぼれ続ける
     this.announceWallBind(e);
     this.densityBindWarn(e);   // 濃いまま捕まった：宣言される
     recordSkillSeen(this.p, e.speciesId, skillId);
@@ -352,6 +353,7 @@ export const bindMethods = {
       for (const b of bound.binders) if (show && !seen.has(b.unit.speciesId)) { seen.add(b.unit.speciesId); this.webDeed?.(b.unit, 'bindIdle', { mul: 3 }); }
     }
     for (const b of [...bound.binders]) if (this.bound === bound) this.girlHook('bindSecond', b.unit, b, bound);   // 女の子ごとのしくみ
+    if (this.bound === bound) this.spillBindSecond?.(bound);   // こぼれ拘束：こぼれ続ける（combatSpill.js）
   },
 
   // 拘束中の吸収パルス。毎フレーム呼ぶ（dtSec はポーズ中 0）。
@@ -379,7 +381,7 @@ export const bindMethods = {
     }
     // 拘束役ごとに、それぞれのリズムで吸う（自分から押し付けていると、間隔が詰まる）
     const speed = bound.pressing ? this.B.selfPress.pulseRateMul : 1;
-    if (bound.edge?.phase !== 'edge') this.updateBoundSpecial(dtSec);   // 焦らしている間は、技を出さない
+    if (bound.edge?.phase !== 'edge' && !bound.spill) this.updateBoundSpecial(dtSec);   // こぼれ拘束のあいだは、技を重ねない（果てない）   // 焦らしている間は、技を出さない
     if (!this.bound) return;
     const R = this.B.softness.rhythm;
     for (const b of [...bound.binders]) {

@@ -676,7 +676,7 @@ export class Exploration extends Emitter {
       .sort((a, b) => chebyshev(b.tx, b.ty, this.hero.tx, this.hero.ty) - chebyshev(a.tx, a.ty, this.hero.tx, this.hero.ty));
     // 特別な階（道場・組み合わせの試練）で、帰せるふつうの子がいなければ：一緒に来た相方 → 自動で出た双子の相方 の順に帰す
     const far = (a, b) => chebyshev(b.tx, b.ty, this.hero.tx, this.hero.ty) - chebyshev(a.tx, a.ty, this.hero.tx, this.hero.ty);
-    const companions = enemies.filter((u) => u.companionOf != null).sort(far);
+    const companions = enemies.filter((u) => u.companionOf != null).sort((a, b) => (a.sisterOf != null) - (b.sisterOf != null) || far(a, b));   // 姉妹（双子）は最後まで残す
     const partners = enemies.filter((u) => u.pairSpawned && u.companionOf == null).sort(far);
     let n = 0;
     for (const u of [...free, ...companions, ...partners]) {
@@ -2562,6 +2562,7 @@ export class Exploration extends Emitter {
       return;
     }
     if (this.combat.earLockActs?.(e)) return;   // 耳拘束：吸い付いている子は、キスし続けている（自分の番に何もしない）
+    if (boundPhase && this.combat.spillBindAct?.(e)) return;   // こぼれ拘束：拘束に加わっていない子は、こぼれた雫を拾いに来る（combatSpill.js）
     if (!boundPhase && this.combat.spillFirst?.(e, this.enemyDist(e))) return;   // 踏みこぼし：シーフ系統は、何より先にこぼれを拾いに行く
     if (!boundPhase && this.combat.sigAct?.(e)) return;   // 看板の攻め：跳び上がっている・余韻への追い打ち
     if (!boundPhase && this.combat.girlAct?.(e)) return;   // 女の子ごとのしくみ（盗んで逃げる・透明化 など）

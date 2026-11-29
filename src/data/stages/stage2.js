@@ -36,6 +36,7 @@ export const STAGE2_STAGES = {
   // ---- あしうら小悪魔 ----
   soleTap: { name: 'つんつん', ...t(['えいっ♡', 'つんつーん♡', 'びくってした？'], SOLE) },
   soleClamp: { name: '足でぎゅっ', ...bind({ text: '逃げちゃだーめ♡ 足で、ぎゅーっ', shapes: ['heart'] }) },
+  soleSpillBind: { name: 'ふみふみ搾り出し', ...bind({ text: 'このまま、ぜーんぶこぼしちゃお♡', shapes: ['heart', 'dot'] }) },
   soleTrip: { name: '足払い', ...single({ pre: 'えいっ、ころん♡', text: '足を払われて、転んだ……', shapes: ['heart', 'star'] }) },
   soleShow: { name: '足裏見せ', ...single({ pre: 'ほら、見て見て♡', text: '足の裏から、目が離せない……', shapes: ['heart'] }) },
   soleNyukko: { name: 'にゅっこにゅっこ按摩', ...fin(14, 4.0, 'にゅっこ、にゅっこ……止めてほしい？ やーだ♡', 'はい、ほぐれました〜♡', '#24123a') },

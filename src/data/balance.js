@@ -591,7 +591,10 @@ export const B = deepFreeze(withStage1Rework({
     shrinkSpillMul: 2, shrinkStrikeChanceMul: 2, shrinkPieceChance: 0.3,
     jealousMul: 1.15, jealousMax: 3,
     ai: { chance: 0.75, range: 9, mateRange: 10, keepAway: 3, ambushRange: 3 },
-    invite: { maxPerFloor: 2 },
+    invite: { maxPerFloor: 2, sisterChance: 0.9 },   // sisterChance：姉妹（data/lineages.js の SISTERS）は、片方が湧くと、もう片方もこの確率で一緒に（組の数には入らない）
+    // 狭い場所（2026-11-29）：主人公のまわり 8 マスのうち、歩ける床が openMax 以下なら「狭い」。
+    //   相方は partnerRange マス以内なら組める（列の後ろからでも）・予告 ×intentMul・始まると相方が主人公のそばへすべりこむ・待つ型の動き方をやめて詰める
+    narrow: { openMax: 3, partnerRange: 5, intentMul: 2.5 },
     // 組の絆（2026-11-28）：その組の組み合わせ技を受けるほど深まる（拠点に戻っても残る。敵のデータを消すと消える）。
     //   need：段 1〜5 に要る点／gain：決まった（finish）・専用イベントで果てた（event）ときの点
     //   段の効果：1 技 ×power1／2 相方を連れてくる +inviteAdd／3 構えやすい ×intentMul／4 効果が強い ×fxMul（ターン・結界の硬さ +fxAdd）／5 絆の極み：果てない組も果てる・交代搾りは 2 回・技 ×power5
@@ -1509,6 +1512,17 @@ export const B = deepFreeze(withStage1Rework({
     detourPlus: 1,         // 道しるべ：寄り道の選択肢 +1/段
     // 勇者のウェブの外周（2026-11-29。battle/heroUps.js）：1 段ごと
     attackUp: 0.06, bindGuard: 0.05, climaxGuard: 0.08, heartWard: 0.08, densityCool: 0.06, spillGuard: 0.12, goldSense: 0.12, rpBonus: 0.08
+  },
+  // 勇者のウェブの周回（2026-11-29。battle/heroWeb.js）：ぜんぶ開くと 2 周目、その次が 3 周目（max で打ち止め）。
+  //   周のノード：そのノードが上げる段を、1 周目の上げ幅の boost 倍ずつ上乗せ（段の上限は越える）。段で伸びない強化（武器の開放・索敵 など）は、ゾーンの alt。ブリッジは alt ×2
+  //   値段：1 周目の値段 × costMul[周 - 1]。rewards[k]：k 周目を回り終えたごほうび（入るときのレベル・攻撃・吸われる我慢）
+  heroWebLaps: {
+    max: 3, costMul: [1, 1.5, 2], boost: 0.5, minCost: 60,
+    alt: { charm: { attackUp: 1 }, cruel: { maxHp: 1, maxMp: 1 }, tease: { expBonus: 1, goldSense: 1 } },
+    rewards: {
+      2: { name: '勇者の力・改', desc: 'ダンジョンに入るときのレベル +300・攻撃のダメージ ×1.1', startLevel: 300, attackMul: 1.1, drainMul: 1 },
+      3: { name: '勇者の極み', desc: 'ダンジョンに入るときのレベル +600・攻撃のダメージ ×1.25・吸われる我慢 ×0.9（2 周目のぶんと重ならない）', startLevel: 600, attackMul: 1.25, drainMul: 0.9 }
+    }
   },
   // その冒険だけの技能（data/runSkills.js）。敵を everyKills 体倒すごとに、offer 個から 1 つ選べる
   runSkills: {

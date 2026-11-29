@@ -499,6 +499,87 @@ export const GIRL_COMBOS = [
     fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.6, piece: true }, { do: 'swallow', who: 0, range: 5 }, W('mouth', 21)]
   }),
 
+  P({
+    id: 'jackpotSpill', members: ['casinoBunny', 'hipThief'], name: '総取りのばらまき', attr: 'bust', shapes: ['star', 'heart'],
+    ai: 'bait', climax: false, syn: ['hunt', 'taste'],
+    intro: ['賭け金は、あなたの経験値で♡', 'こぼれたチップは、あたしが拾うね♡'],
+    texts: ['ベット♡', 'じゃらっ♡', 'ばらまき♡', 'もーらい♡', '総取り♡', 'まだ賭ける？'],
+    finish: 'テーブルの上は、ぜんぶハウスのもの♡',
+    chant: ['ベット♡', 'じゃらっ♡', 'もーらい♡'],
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.6, piece: true }, { do: 'pick', range: 5 }, { do: 'gold', pct: 0.1 }, W('bust', 21)]
+  }),
+  P({
+    id: 'peachRain', members: ['peachGal', 'bigHipBunny'], name: 'お尻の雨', attr: 'hip', shapes: ['heart', 'dot'],
+    ai: 'pincer', climax: true, syn: ['pincer', 'soak'],
+    intro: ['ももの嵐、いっくよ～♡', '大きなお尻も、降ってくるよ♡'],
+    texts: ['ぶるんっ♡', 'どすっ♡', 'ぽろっ♡', 'ふりふり♡', 'こぼれた♡', 'もう一回♡'],
+    finish: 'お尻の雨で、ぜんぶ飛び散っちゃった♡',
+    chant: ['ぶるんっ♡', 'どすっ♡', 'こぼして♡'],
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.7 }, M('bigHipBunny.craze', 30), W('hip')],
+    mark: 'お尻の雨に打たれる癖',
+    event: {
+      title: 'お尻の雨の下で',
+      see: '「前からももが、後ろから大きなお尻が……降ってくるよ♡」',
+      tease: ['前後から、お尻がかわるがわる落ちてくる', '「落ちるたびに、ぽろぽろこぼれてる♡」', '「床、きみの経験値で水たまりだね」'],
+      peak: '「「お尻の雨で、ぴゅっ♡」」',
+      after: '「こぼれた分は、二人で山分け♡」',
+      fx: [{ do: 'spill', n: 5, piece: true }, { do: 'pick', range: 6 }, W('hip', 21)]
+    }
+  }),
+  P({
+    id: 'backGoo', members: ['backBunny', 'gooGirl'], name: '背中で搾って、粘液で受ける', attr: 'hand', shapes: ['bubble', 'heartLine'],
+    ai: 'pincer', climax: false, syn: ['pincer', 'soak'],
+    intro: ['うしろから、しごいてあげる♡', '……こぼれたの、ぜんぶ受け止める'],
+    texts: ['しこっ♡', 'とろ……', 'ぽろっ♡', 'こくん', 'まだ出る♡', '……ごくん'],
+    finish: 'こぼれた技は、もう粘液の中……♡',
+    chant: ['しこっ♡', 'とろ……', 'こくん'],
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.6, piece: true }, { do: 'swallow', who: 1, range: 4 }, ST('charmed', 2), W('hand', 21)]
+  }),
+  P({
+    id: 'pafuBottle', members: ['bustOnee', 'witchSuccubus'], name: 'ぱふぱふの搾り瓶', attr: 'bust', shapes: ['heart', 'bubble'],
+    ai: 'guard', climax: true, syn: ['breath', 'taste'],
+    intro: ['よしよし、胸の中においで♡', 'その胸の中で、搾り瓶にしてあげる♡'],
+    texts: ['ぱふっ♡', 'ぎゅっ♡', 'とろっ♡', 'こぼれた♡', '媚薬♡', 'もっと♡'],
+    finish: '胸の谷間から、とろとろこぼれちゃう♡',
+    chant: ['ぱふっ♡', 'ぎゅっ♡', 'こぼして♡'],
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.6 }, W('bust'), ST('dependent', 3)],
+    mark: '胸の搾り瓶癖',
+    event: {
+      title: '四つの胸の搾り瓶',
+      see: '「前も後ろも、胸。……どこにも逃げられないわね♡」',
+      tease: ['やわらかな胸に挟まれ、ゆっくり搾られる', '「こぼれた雫は、ぜんぶ媚薬にしてあげる」', '「よしよし……ぜんぶ出していいのよ」'],
+      peak: '「「胸の中で、ぴゅっ♡」」',
+      after: '「こぼれた分は、媚薬の瓶にしまっておくわね♡」',
+      fx: [{ do: 'spill', n: 4 }, W('bust', 21), W('spillHabit', 100)]
+    }
+  }),
+  P({
+    id: 'meltShrink', members: ['meltBunny', 'shrinkWitch'], name: 'とろけて、小さくこぼす', attr: 'hip', shapes: ['bubble', 'dot'],
+    ai: 'herd', climax: true, syn: ['breath', 'taste'],
+    intro: ['とろ～ん……座らせて？', '小さくおなりなさい。座りやすいように'],
+    texts: ['とろ～♡', 'ぺたん♡', 'ちっちゃ♡', 'ぽろっ♡', 'あつい？', 'こぼれてる♡'],
+    finish: '小さな椅子から、ぜんぶとろけて出ちゃう♡',
+    chant: ['とろ～♡', 'ちっちゃ♡', 'こぼして♡'],
+    fx: [{ at: 'start', do: 'shrink', turns: 5 }, { at: 'hit', do: 'spill', n: 1, chance: 0.6 }, M('meltBunny.drunk', 30), W('hip')],
+    mark: '小さな椅子癖',
+    event: {
+      title: '小さな椅子',
+      see: '「ちょうどいい大きさ。……座るわよ」',
+      tease: ['小さくされた体の上に、熱いお尻が二つ', '「あつい？ とろけちゃう？」', '「ほら、座られるたびに、こぼれてる」'],
+      peak: '「「お尻の下で、とろっ♡」」',
+      after: '「いい椅子ね。また座ってあげる」',
+      fx: [{ do: 'spill', n: 4, piece: true }, M('meltBunny.drunk', 60), W('spillHabit', 100)]
+    }
+  }),
+  P({
+    id: 'wakaraseStage', members: ['bustSuccubus', 'fallenDancer'], name: 'わからせの舞台', attr: 'bust', shapes: ['star', 'heart'],
+    ai: 'bait', climax: false, syn: ['gaze', 'power'],
+    intro: ['舞台の上で、わからせてあげる♡', 'みんな見てるよ。踊りながら、ほら♡'],
+    texts: ['わからせ♡', 'くるっ♡', 'ぱふっ♡', 'ぽろっ♡', '見られてる♡', 'まき散らしちゃえ♡'],
+    finish: '舞台いっぱいに、ばらまいちゃったね♡',
+    chant: ['わからせ♡', 'くるっ♡', 'ばらまいて♡'],
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.5 }, M('bustSuccubus.addict', 20), M('fallenDancer.fever', 30), W('bust', 21)]
+  }),
   // ================= 3 人組 =================
   P({
     id: 'heartNet', members: ['pleadBunny', 'loveBunny', 'pamperOnee'], name: 'ハートの包囲網', attr: 'bust', shapes: ['heart', 'heartLine'],
@@ -652,6 +733,33 @@ export const GIRL_COMBOS = [
       after: '「次の礼拝も、お待ちしています」',
       fx: [M('hypnoSister.hypno', 100), W('tempt', 21)]
     }
+  }),
+  P({
+    id: 'spillParade', members: ['soleImp', 'bigHipBunny', 'hipThief'], name: 'こぼれ祭り', attr: 'hip', shapes: ['heart', 'star'],
+    ai: 'herd', climax: true, syn: ['taste', 'hunt'],
+    intro: ['にゅっこにゅっこ♡ お祭り始めよ', '大きなお尻で、どすん♡', 'こぼれたのは、ぜんぶ拾ってあげる♡'],
+    texts: ['にゅっこ♡', 'どすん♡', 'いただき♡', 'ぽろっ♡', 'わっしょい♡', 'まだまだ♡', 'もーらい♡'],
+    finish: 'こぼれ祭り、大盛況♡',
+    chant: ['にゅっこ♡', 'どすん♡', 'わっしょい♡'],
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.7, piece: true }, { do: 'pick', range: 6 }, M('soleImp.loose', 30), W('hip'), W('foot')],
+    mark: 'こぼれ祭りの神輿癖',
+    event: {
+      title: 'こぼれ祭り',
+      see: '「お祭りだよ♡ 主役は、こぼれるきみ」',
+      tease: ['足の裏でほぐされ、大きなお尻で押し出され', 'こぼれたそばから、拾われていく', '「わっしょい♡ まだまだ出るよね？」'],
+      peak: '「「「わっしょい、ぴゅっ♡」」」',
+      after: '「お祭り、また来年も……ううん、次の階でもね♡」',
+      fx: [{ do: 'spill', n: 6, piece: true, web: true }, { do: 'pick', range: 8 }, W('spillHabit', 100)]
+    }
+  }),
+  P({
+    id: 'spillBank', members: ['casinoBunny', 'gooGirl', 'backBunny'], name: 'こぼれの胴元', attr: 'bust', shapes: ['bubble', 'star'],
+    ai: 'ambush', climax: false, syn: ['soak', 'pincer'],
+    intro: ['賭け金は、こぼれた分でけっこうです♡', '……こぼれたのは、ぜんぶ預かる', 'うしろから、もっと搾ってあげる♡'],
+    texts: ['ベット♡', 'しこっ♡', 'こくん', 'ぽろっ♡', '預かります♡', 'ごくん', 'ハウスの勝ち♡'],
+    finish: '預かったものは、お返ししません♡',
+    chant: ['ベット♡', 'しこっ♡', 'こくん'],
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.6, piece: true }, { do: 'swallow', who: 1, range: 5 }, { do: 'gold', pct: 0.15 }, W('bust', 21), W('hand', 14)]
   }),
   P({
     id: 'expFeast', members: ['witchSuccubus', 'soleImp', 'gooGirl'], name: '経験値の宴', attr: 'foot', shapes: ['heart', 'bubble'],
