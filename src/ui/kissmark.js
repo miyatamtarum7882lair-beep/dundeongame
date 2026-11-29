@@ -72,6 +72,7 @@ export class KissMarkLayer {
 
   stamp({ target = 'screen', x, y, scale = 1 } = {}) {
     if (this.getSettings().flashback === 'reduced' || this.getSettings().kissMarks === false) return;
+    scale = Math.min(this.cfg.maxScale ?? Infinity, scale);   // 大きくなりすぎない（2026-11-29）
     const area = this.areas.get(target);
     if (!area) return;
     const randomPoint = () => {
@@ -119,7 +120,7 @@ export class KissMarkLayer {
     for (const mark of this.marks) {
       const fadeStart = Math.min(this.cfg.fadeHoldSec, mark.life * 0.8);
       const fadeT = Math.max(0, (mark.age - fadeStart) / (mark.life - fadeStart));
-      const alpha = Math.pow(Math.max(0, 1 - fadeT), 1.65);
+      const alpha = Math.pow(Math.max(0, 1 - fadeT), 1.65) * (this.cfg.alpha ?? 1);   // 少し透ける（2026-11-29）
       const pop = mark.age < this.cfg.popSec ? 0.72 + 0.28 * mark.age / this.cfg.popSec : 1;
       const size = this.cfg.sizePx * pop;
       g.save();

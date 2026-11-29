@@ -23,6 +23,27 @@ export class BoundCharmView {
     this.hover = null;     // カーソルの下の { unit, touchable }
     this.canTouch = () => true;
     this.getSoft = () => null;   // (unit, attr) → { hearts, melting }
+    // こぼれ拘束（2026-11-29）：拘束しているのは 1 人だけ。絵を真ん中に大きく置き、雫が垂れ続け、こぼれるたびに噴き出す
+    this.spillMode = false;
+    this.spillK = 0;        // 0〜1（なめらかに真ん中へ寄る）
+    this.spillDrops = [];   // { x, y, vx, vy, r, age, life, hue }（真ん中からの相対位置）
+    this.spillPulse = 0;    // 噴き出した瞬間の光
+    this.spillDripAcc = 0;
+    this.spillCount = 0;    // こぼれた回数（文字）
+  }
+
+  /** こぼれ拘束で、こぼれた（combat の spillBindBurst）：絵から、雫が四方へ噴き出す */
+  spillBurst(n = 1) {
+    if (!this.spillMode) return;
+    this.spillPulse = 1;
+    this.spillCount += 1;
+    const S = this.cfg.sizePx;
+    const count = Math.min(70, 22 + 12 * n);
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 260 + Math.random() * 420;
+      this.spillDrops.push({ x: Math.cos(a) * S * 0.12, y: Math.sin(a) * S * 0.12 + S * 0.05, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 260, r: 4 + Math.random() * 9, age: 0, life: 0.9 + Math.random() * 0.6, hue: Math.random() });
+    }
   }
 
   /** カーソルの下の拘束役（触れられるかどうかも） */
@@ -161,6 +182,84 @@ export class BoundCharmView {
     g.restore();
   }
 
+  /** こぼれ拘束の後ろ：桃色の脈打つ光と、床に広がる水たまり */
+  drawSpillBack(g, c, k) {
+    const S = this.cfg.sizePx * 1.05;
+    const t = performance.now() / 1000;
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    const r = S * (0.62 + 0.04 * Math.sin(t * 3.2) + 0.1 * this.spillPulse);
+    const glow = g.createRadialGradient(c.x, c.y, r * 0.15, c.x, c.y, r);
+    glow.addColorStop(0, `rgba(255, 110, 190, ${(0.28 + 0.25 * this.spillPulse) * k})`);
+    glow.addColorStop(0.6, `rgba(220, 80, 255, ${0.12 * k})`);
+    glow.addColorStop(1, 'rgba(255, 110, 190, 0)');
+    g.fillStyle = glow;
+    g.beginPath();
+    g.arc(c.x, c.y, r, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+    // 絵の下にたまる、とろっとした水たまり
+    g.save();
+    g.globalAlpha = 0.75 * k;
+    const py = c.y + S * 0.4;
+    const pw = S * (0.42 + 0.03 * Math.sin(t * 2) + 0.04 * this.spillPulse);
+    const pool = g.createRadialGradient(c.x, py, 4, c.x, py, pw);
+    pool.addColorStop(0, 'rgba(255, 150, 210, 0.85)');
+    pool.addColorStop(0.7, 'rgba(255, 90, 170, 0.45)');
+    pool.addColorStop(1, 'rgba(255, 90, 170, 0)');
+    g.fillStyle = pool;
+    g.beginPath();
+    g.ellipse(c.x, py, pw, pw * 0.2, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+
+  /** こぼれ拘束の前：雫（垂れる・噴き出す）・「こぼれ続ける」の文字 */
+  drawSpillFront(g, c, size, k) {
+    g.save();
+    for (const d of this.spillDrops) {
+      const u = d.age / d.life;
+      g.globalAlpha = k * Math.min(1, (1 - u) / 0.35);
+      const x = c.x + d.x;
+      const y = c.y + d.y;
+      const sp = Math.hypot(d.vx, d.vy);
+      const stretch = 1 + Math.min(1.6, sp / 500);
+      const ang = Math.atan2(d.vy, d.vx) - Math.PI / 2;
+      g.save();
+      g.translate(x, y);
+      g.rotate(ang);
+      g.scale(1, stretch);
+      const col = d.hue < 0.6 ? '255, 122, 184' : d.hue < 0.85 ? '255, 214, 236' : '255, 79, 163';
+      const grad = g.createRadialGradient(-d.r * 0.3, -d.r * 0.3, 0.5, 0, 0, d.r);
+      grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+      grad.addColorStop(0.35, `rgba(${col}, 0.95)`);
+      grad.addColorStop(1, `rgba(${col}, 0.55)`);
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(0, 0, d.r, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+    g.restore();
+    // 文字：こぼれ拘束 ×N
+    g.save();
+    g.globalAlpha = k;
+    g.font = `900 ${Math.round(22 + 6 * this.spillPulse)}px ${this.cfg.fontFamily ?? 'sans-serif'}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.lineWidth = 6;
+    g.strokeStyle = 'rgba(60, 0, 34, 0.92)';
+    const text = this.spillCount > 0 ? `こぼれ続ける…… ×${this.spillCount}` : 'こぼれ拘束……';
+    const ty = Math.min(c.y + size * 0.38, 690);
+    g.strokeText(text, c.x, ty);
+    g.shadowColor = '#ff4fa3';
+    g.shadowBlur = 14 + 16 * this.spillPulse;
+    g.fillStyle = '#ffd6ec';
+    g.fillText(text, c.x, ty);
+    g.restore();
+  }
+
   /** Match overlays to current binders; their side stays fixed until released. */
   async sync(binders) {
     const units = binders.map((binder) => binder.unit);
@@ -188,6 +287,9 @@ export class BoundCharmView {
   }
 
   clear() {
+    this.spillDrops = [];
+    this.spillK = 0;
+    this.spillCount = 0;
     this.press = 0;          // 押し付けの演出も消す（画面中央の文字が残らないように）
     this.pressKick = 0;
     this.wanted = new Set();
@@ -199,6 +301,28 @@ export class BoundCharmView {
   }
 
   update(dt) {
+    // こぼれ拘束：真ん中へ寄る・垂れ続ける雫・噴き出した雫
+    const single = this.spillMode && this.entries.size === 1;
+    this.spillK = Math.max(0, Math.min(1, this.spillK + (single ? dt * 2.5 : -dt * 4)));
+    if (!single) this.spillCount = 0;
+    this.spillPulse = Math.max(0, this.spillPulse - dt * 1.6);
+    if (single) {
+      const S = this.cfg.sizePx * 1.05;
+      this.spillDripAcc += dt * 14;
+      while (this.spillDripAcc >= 1) {
+        this.spillDripAcc -= 1;
+        const x = (Math.random() - 0.5) * S * 0.55;
+        this.spillDrops.push({ x, y: S * (0.18 + Math.random() * 0.12), vx: (Math.random() - 0.5) * 30, vy: 40 + Math.random() * 80, r: 3 + Math.random() * 6, age: 0, life: 1.1 + Math.random() * 0.7, hue: Math.random(), drip: true });
+      }
+    }
+    for (const d of this.spillDrops) {
+      d.age += dt;
+      d.vy += (d.drip ? 520 : 900) * dt;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+    }
+    this.spillDrops = this.spillDrops.filter((d) => d.age < d.life);
+    if (this.spillDrops.length > 260) this.spillDrops.splice(0, this.spillDrops.length - 260);
     for (const x of this.skillShows) x.age += dt;
     this.skillShows = this.skillShows.filter((x) => x.age < x.life);
     for (const e of this.entries.values()) {
@@ -222,10 +346,16 @@ export class BoundCharmView {
       sideOffsetPx: this.cfg.sideOffsetPx,
       sizePx: this.cfg.sizePx
     };
+    const sk = smooth(this.spillK);   // こぼれ拘束：真ん中に大きく
+    if (sk > 0) this.drawSpillBack(g, anchor, sk);
     for (const e of this.entries.values()) {
       const a = smooth(Math.min(1, e.age / this.cfg.fadeInSec));
       if (a <= 0) continue;
-      const base0 = placementFor(e.side, place);
+      const side0 = placementFor(e.side, place);
+      const big = this.cfg.sizePx * (1.05 + 0.05 * this.spillPulse);
+      const base0 = sk > 0
+        ? { x: side0.x + (anchor.x - big / 2 - side0.x) * sk, y: side0.y + (anchor.y - big / 2 - side0.y) * sk, size: side0.size + (big - side0.size) * sk }
+        : side0;
       // 押し付けている間は、その場でチャームポイントの絵が大きくなる（位置は動かさない。パルスではほんの少しだけ膨らむ）
       const grow = 1 + 0.22 * smooth(this.press) + 0.025 * smooth(this.pressKick) * this.press;
       const cx = base0.x + base0.size / 2;
@@ -313,6 +443,7 @@ export class BoundCharmView {
         }
         g.restore();
       });
+      if (sk > 0) this.drawSpillFront(g, { x: base.x + base.size / 2, y: base.y + base.size / 2 }, base.size, sk);
       const show = this.skillShows.find((x) => x.unit === e.unit);
       if (show) this.drawSkillShow(g, show, base);
       for (const popup of this.expPopups) {

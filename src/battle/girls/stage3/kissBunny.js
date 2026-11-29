@@ -95,9 +95,7 @@ function kissHitFx(c, e, s, C) {
   // 当たった向き（正面・背後・左右）と、1 ターンの数（2026-11-29。combatShots.js）
   c.shotDirFx?.(from, 'kiss', { seId: 'kissLayer', color: '#ff4f7a', scale: 1 + 0.5 * webShot(c.p, ID, c.B).grow });   // 育ち方：唇が大きくなる
   c.shotCount?.();
-  // 横から当たった投げキッス：そのまま耳に吸い付く（2026-11-29）
-  const dir = c.shotDir?.(from);
-  if (from && (dir === 'left' || dir === 'right') && c.earCfgOf?.(from) && Math.random() < (c.B.shots?.sideEarLockChance ?? 0)) c.earLockTry?.(from, { def: { attr: 'mouth', category: 'special' } }, { force: true });
+  // 2026-11-29：横から当たっても、耳拘束には移らない（遠距離攻撃は、遠距離のまま）
 }
 
 export const kissBunnyKit = {

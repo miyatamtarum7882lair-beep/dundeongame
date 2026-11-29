@@ -36,7 +36,7 @@ export function noise(rig, { filter = 'bandpass', f0 = 1000, f1 = f0, q = 1, sta
   g.gain.linearRampToValueAtTime(gain, t + Math.min(attack, dur * 0.5));
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   src.connect(filt).connect(g).connect(out);
-  src.start(t, Math.random() * 0.4);
+  src.start(t, Math.random() * Math.max(0.4, (rig.noiseBuffer?.duration ?? 1) - 0.6));   // 長いノイズのどこからでも（同じ粒が繰り返して聞こえない）
   src.stop(t + dur + 0.05);
   rig.sources.push(src);
   rig.end = Math.max(rig.end, start + dur + 0.05);
@@ -81,6 +81,9 @@ export function chime(rig, { f, start = 0, dur = 0.8, gain = 0.12, bright = 1 })
   tone(rig, { type: 'triangle', f0: base, f1: base * 0.985, start, dur: dur * 1.15, gain: gain * 0.85, attack: att });
   tone(rig, { type: 'sine', f0: base * 1.189, f1: base * 1.17, start: start + 0.02, dur, gain: gain * 0.3 * bright, attack: att * 1.4 });
   tone(rig, { type: 'sine', f0: base / 2, start, dur: dur * 0.9, gain: gain * 0.35, attack: att });
+  // 2026-11-29：鐘らしい、ずれた倍音（すぐ消える）と、ゆっくりうなる二つめの基音（生きた揺れ）
+  tone(rig, { type: 'sine', f0: base * 2.76, f1: base * 2.74, start, dur: dur * 0.35, gain: gain * 0.07 * bright, attack: att * 0.5 });
+  tone(rig, { type: 'sine', f0: base * 1.004, f1: base * 0.99, start: start + 0.01, dur: dur * 1.05, gain: gain * 0.22, attack: att * 1.2 });
 }
 
 // きらめき。高い鈴をばらばらに鳴らす
@@ -103,9 +106,13 @@ export function syllables(rig, { start = 0, count = 5, gap = 0.11, f0 = 2800, sp
 }
 
 // 鼓動（ドッ・クン）
+//   2026-11-29：胸の中で鳴るように。ドッ（こもった肉の当たり）と、低い胴鳴り（sine）を足した
 export function heartbeat(rig, { start = 0, gain = 0.5 }) {
   tone(rig, { type: 'triangle', f0: 80, f1: 50, start, dur: 0.16, gain, attack: 0.01 });
+  tone(rig, { type: 'sine', f0: 58, f1: 40, start, dur: 0.2, gain: gain * 0.5, attack: 0.008 });
+  noise(rig, { filter: 'lowpass', f0: 260, f1: 90, q: 0.9, start, dur: 0.07, gain: gain * 0.35, attack: 0.003 });
   tone(rig, { type: 'triangle', f0: 70, f1: 46, start: start + 0.17, dur: 0.18, gain: gain * 0.7, attack: 0.01 });
+  noise(rig, { filter: 'lowpass', f0: 220, f1: 80, q: 0.9, start: start + 0.17, dur: 0.06, gain: gain * 0.25, attack: 0.003 });
 }
 
 // 風を切る音。f0 → f1 に動く帯域ノイズ

@@ -25,15 +25,53 @@ import { treeLap, lapsDone, webSpillSkills, webSpillAdd, webPickMul, webPickReac
 import { heroSpillLocked, heroSpillSkipChance, heroReclaimRange } from './heroUps.js';
 import { isSpillSkill, SPILL_BINDS } from '../data/spillSkills.js';
 import { socketTake } from './girlSockets.js';
+import { trainLv, setTrainLv, TRAIN_PARTS } from './heroTrain.js';
+import { ATTRS } from '../data/enemies.js';
 
 const ID = 'soleImp';
+// こぼれ拘束のあいだのセリフ（2026-11-29）：拾いに来る子（近づく・拾った）と、拘束している子（主人公の気持ちを代弁）が、かわるがわる
+const SPILL_TALK = {
+  come: [
+    'こぼれてる、こぼれてる♡ ……拾ってあげるね',
+    '動けないんだ？ ……じゃあ、ゆっくり拾いに行くね♡',
+    'そんなに出しちゃって……もったいないなあ♡',
+    'ねえ、それ、わたしがもらってもいいよね？',
+    'あ、まだあったかそう……♡ 待ってて',
+    '急がなくていいよね。あなた、どこにも行けないもん♡'
+  ],
+  pick: [
+    'ん……♡ 経験値、とろっとしてる',
+    'いただきます♡ ……あなたの、目の前で',
+    'ほら見て。あなたのだったのに……もう、わたしの♡',
+    'おいしい♡ ……もっと、こぼしていいよ',
+    '拾っちゃった♡ 返してほしい？ ……だーめ'
+  ],
+  binder: [
+    'みんなに拾われてくの、見てるしかないね♡',
+    '取り返したいのに、こぼれるのが止まらないんだ……？',
+    '悔しいのに、ちょっと気持ちいい……って顔してる♡',
+    'ほら、また一粒。……数えてあげよっか？',
+    '目の前で拾われるの、くやしいね♡ ……でも、離してあげない'
+  ]
+};
+const pickNew = (list, last) => { const c = list.filter((x) => x !== last); return c[Math.floor(Math.random() * c.length)] ?? list[0]; };
 const S = (c) => c.B.girls.soleImp.spill;
+const nowSec = () => (globalThis.performance?.now?.() ?? Date.now()) / 1000;
 const flag = (c, id) => treeFlag(c.p, ID, `sole.${id}`, c.B);
 export const SPILL_LOOK = {
   exp: { color: '#ff7ab8', rgb: '255,122,184', label: 'こぼれ経験値' },
   skill: { color: '#ffd36b', rgb: '255,211,107', label: 'こぼれたスキル' },
   node: { color: '#7fd8ff', rgb: '127,216,255', label: 'こぼれたノード' },
-  rare: { color: '#7ff0ff', rgb: '127,240,255', label: 'こぼれたレアスキル' }   // 2026-11-29：勇者のウェブのレアスキル（虹色に光る）
+  rare: { color: '#7ff0ff', rgb: '127,240,255', label: 'こぼれたレアスキル' },   // 2026-11-29：勇者のウェブのレアスキル（虹色に光る）
+  rp: { color: '#b8f5d8', rgb: '184,245,216', label: 'こぼれた雪辱ポイント' },   // 2026-11-29：雪辱ポイント（白く冷たい、ミントの光）
+  mpMax: { color: '#c9a0ff', rgb: '201,160,255', label: 'こぼれた我慢の最大値' },   // 2026-11-29：鍛えた我慢の最大値（紫）
+  guard: { color: '#ffb38a', rgb: '255,179,138', label: 'こぼれた部位への抵抗' }   // 2026-11-29：鍛えた部位への抵抗（あんず色）
+};
+const STAT_KINDS = ['rp', 'mpMax', 'guard'];
+const STAT_LINES = {
+  rp: '悔しい？ ……その悔しさも、わたしがもらっちゃった♡',
+  mpMax: 'あなたの我慢、ひとくちもらっちゃった♡ ……もう、こらえきれないね',
+  guard: 'ここ、もう守れないね♡ ……弱いところ、ぜんぶ覚えちゃった'
 };
 export const isThief = (u) => lineageOf(u?.speciesId) === 'thief';
 
@@ -80,6 +118,37 @@ export const spillMethods = {
       ring.sort(() => Math.random() - 0.5);
       for (const p of ring) { if (out.length >= n) break; out.push(p); taken.add(`${p.x},${p.y}`); }
     }
+    // 2026-11-29 直し：まわりが埋まっている（拘束中・狭い通路）と、何もこぼれなかった → もっと外へ広げて、それでも無ければ、雫の上に重ねる
+    if (out.length < n) {
+      const more = this.spillFreeTiles(r1 + 1, r1 + 8, taken);
+      for (const p of more) { if (out.length >= n) break; out.push(p); taken.add(`${p.x},${p.y}`); }
+    }
+    if (out.length < n) {
+      const stack = this.spills().filter((s) => !this.exp.unitAt(s.x, s.y))
+        .sort((a, b) => Math.max(Math.abs(a.x - hero.tx), Math.abs(a.y - hero.ty)) - Math.max(Math.abs(b.x - hero.tx), Math.abs(b.y - hero.ty)));
+      for (const s of stack) { if (out.length >= n) break; out.push({ x: s.x, y: s.y }); }
+    }
+    return out;
+  },
+
+  /** 主人公から r0〜r1 マスの、空いた床（近い順。人・雫・階段・taken を除く） */
+  spillFreeTiles(r0, r1, taken = null) {
+    const hero = this.exp.hero;
+    const st = this.exp.map.stairs;
+    const used = taken ?? new Set(this.spills().map((s) => `${s.x},${s.y}`));
+    const out = [];
+    for (let r = Math.max(1, r0); r <= r1; r++) {
+      const ring = [];
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const x = hero.tx + dx;
+        const y = hero.ty + dy;
+        if (!this.exp.walk(x, y) || this.exp.unitAt(x, y) || used.has(`${x},${y}`) || (st && st.x === x && st.y === y)) continue;
+        ring.push({ x, y });
+      }
+      ring.sort(() => Math.random() - 0.5);
+      out.push(...ring);
+    }
     return out;
   },
 
@@ -89,8 +158,10 @@ export const spillMethods = {
    */
   //   seq：[何つ目, 全部で]（拍ごとに 1 つずつこぼすとき。知らせは 1 つ目、ログは最後に）
   //   label・log：あしうら小悪魔以外の子がこぼさせたときの言葉（ウィッチサキュバス）。near：すぐ隣のマスだけ
-  spillFrom(e, n, { piece = false, web = false, seq = null, label = null, log = null, near = false, quiet = false } = {}) {
+  //   noCallout：大きな知らせ（callout）を出さない（遠距離攻撃は、当たった札にまとめる。2026-11-29）。spillLastLost：この回でこぼれた経験値
+  spillFrom(e, n, { piece = false, web = false, seq = null, label = null, log = null, near = false, quiet = false, noCallout = false } = {}) {
     const C = S(this);
+    this.spillLastLost = 0;
     piece ||= web;
     if (n <= 0 || this.defeated) return 0;
     // まき散らしの技を受けた（2026-11-29）：このあと果てると、絶頂のドレインのたびに、まき散らす（quiet＝絶頂のドレインのまき散らし自身は数えない）
@@ -116,6 +187,7 @@ export const spillMethods = {
     let grown = 0;
     let huge = 0;   // この回で、特大になった雫
     for (let i = 0; i < n; i++) {
+      if (!this.spillDropTile(near)) break;   // 2026-11-29：落ちる先が無ければ、経験値も減らさない（前は、減ったのに何も落ちなかった）
       const res = this.drainHeroExp(0, { exact: this.expForLevels(this.spillLevels()), quiet: true });
       if (!(res?.lost > 0)) break;
       this.expLedger = Math.max(0, (this.expLedger ?? 0) - res.lost);   // 吸った子のものではない（拾った子が、あとで得る）
@@ -135,7 +207,9 @@ export const spillMethods = {
       made += 1;
     }
     if (piece) { const t = this.spillTiles(1, near)[0]; if (t) this.spillPiece(e, t); }
+    if (made) for (const k of STAT_KINDS) this.spillStatTry(k, quiet, near);   // 雪辱ポイント・鍛えた我慢の最大値・部位への抵抗も、こぼれる（2026-11-29）
     if (!made) return 0;
+    this.spillLastLost = lost;
     // こぼれ連鎖（2026-11-29 直し）：連鎖しているあいだは、何かでこぼれるたびに、猶予（chainTurns）が戻る
     { const ch = this.save.currentRun.spillChain; if (ch && this.spillChainNow() > 0) ch.turn = this.exp.turnCount ?? 0; }
     const se = this.spillSeParams(e, drops, made, lost, huge);
@@ -163,7 +237,7 @@ export const spillMethods = {
     const [k, total] = seq ?? [made, made];
     // まき散らした：ドレインパルスと同じく、その子のチャームポイントの絵が出ていれば、絵の上にも（drain・hold）
     const text = label ?? (total > 1 ? `踏みこぼし……（${k}/${total}）` : '踏みこぼし……経験値がこぼれた');
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 110 - 6 * (k - 1), text: `${text}　×${drops}${grown ? '♡' : ''}`, color: SPILL_LOOK.exp.color, size: 20 + Math.min(8, 2 * k), wobble: 0.08, life: 1.4, ...(e?.id != null ? { drain: e.id, hold: true } : {}) });
+    if (!noCallout) this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 110 - 6 * (k - 1), text: `${text}　×${drops}${grown ? '♡' : ''}`, color: SPILL_LOOK.exp.color, size: 20 + Math.min(8, 2 * k), wobble: 0.08, life: 1.4, ...(e?.id != null ? { drain: e.id, hold: true } : {}) });
     this.emit('se', { id: 'expLeak', gain: 0.8 + 0.2 * se.amt, params: { k: Math.min(1, 0.3 + 0.15 * k + 0.4 * se.amt) } });
     this.emit('se', { id: 'spillDrop', gain: 0.9 + 0.05 * k + 0.2 * se.amt, params: se });
     if (k === total) this.emit('log', 'girlNote', { text: log ?? `踏みこぼし：${e?.name ?? 'あしうら小悪魔'}にほぐされて、経験値が ${total} つぶん、まわりにまき散らされた（踏めば拾い戻せる。女の子に拾われると、その子が育つ）` });
@@ -201,7 +275,8 @@ export const spillMethods = {
       return free;
     };
     let free = freeIn(r0, r1);
-    if (!free.length && !near) free = freeIn(r1 + 1, r1 + (C.spreadMore ?? 3));   // 近くが雫でいっぱい：外側へ
+    if (!free.length) free = freeIn(r1 + 1, r1 + (C.spreadMore ?? 3));   // 近くが雫でいっぱい：外側へ（2026-11-29：すぐ隣だけ（拘束中）でも）
+    if (!free.length) free = freeIn(r1 + (C.spreadMore ?? 3) + 1, r1 + 10);   // それでも無い：もっと外へ
     if (free.length) {
       if (list.length >= C.maxOnMap) {
         // 床の上限：いちばん古い、小さな経験値の雫を消す（その分の経験値は、床に吸われて消える）
@@ -213,7 +288,12 @@ export const spillMethods = {
     }
     if (drops.length) return drops[Math.floor(Math.random() * drops.length)];
     const any = list.filter((s) => s.kind === 'exp' && inRing(s.x, s.y));
-    return any.length ? any[Math.floor(Math.random() * any.length)] : null;
+    if (any.length) return any[Math.floor(Math.random() * any.length)];
+    // 2026-11-29：まわりに床も雫も無い：どこかの経験値の雫（人が立っていない）に重ねる。それも無ければ、ほかの雫のマスに
+    const far = list.filter((s) => s.kind === 'exp' && !this.exp.unitAt(s.x, s.y));
+    if (far.length) return far[Math.floor(Math.random() * far.length)];
+    const other = list.filter((s) => !this.exp.unitAt(s.x, s.y));
+    return other.length ? { x: other[0].x, y: other[0].y } : null;
   },
 
   /** 粒を床に落とす。そのマスに経験値の雫があれば、まとまって大きくなる（count 1：小・2：中・3：大・hugeAt から：特大。2026-11-29） */
@@ -331,10 +411,49 @@ export const spillMethods = {
     bound.spill = { by: e.id, skillId, web: Boolean(D.web), sec: 0, ticks: 0, nodes: 0 };
     const hero = this.exp.hero;
     const hb = this.body(hero);
+    // 2026-11-29：その子のスキルウェブと、壁ぎわかどうかで強くなる（spillBindBoost）。始まりに決める
+    const boost = (bound.spill.boost = this.spillBindBoost(e));
+    if (boost.k >= 0.3) this.fx({ type: 'callout', delay: 0.9, x: hb.x, y: this.head(hero).y - 120, text: `ウェブで強くなったこぼれ拘束（${boost.laps ? `${boost.laps} 周・` : ''}こぼれる量 +${boost.webN}）`, color: this.theme(e).main, size: 17, life: 2.2 });
+    if (boost.wall) {
+      this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: this.head(hero).y - 185, text: '壁に押しつけられて……逃げ場もなく、こぼれていく', color: '#ff4fa3', size: 24, life: 2.4, wobble: 0.1 });
+      this.fx({ type: 'shake', delay: 0.5, power: 1.2 });
+      this.fx({ type: 'wash', delay: 0.5, color: '#ff4fa3', alpha: 0.25, mode: 'edge', life: 1.4, inSec: 0.05 });
+      this.later(1.6, () => { if (this.bound === bound && this.exp.units.includes(e)) this.speak(e, '壁ぎわだと、逃げられないね♡ ……ほら、ぎゅーって押しつけたら、もっと出ちゃう'); });
+      this.emit('log', 'girlNote', { text: `壁ぎわで、こぼれ拘束……こぼれる量・続く長さ・能力のこぼれやすさが大きい（壁から離れて捕まれば、弱まる）` });
+    }
     this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(hero).y - 150, text: D.web ? 'こぼれ拘束……覚えたことまで、こぼれていく' : 'こぼれ拘束……抜け出さないと、こぼれ続ける', color: '#ff7ab8', size: 24, life: 2.2, wobble: 0.08 });
     this.fx({ type: 'wash', color: '#ff7ab8', alpha: 0.18, mode: 'edge', life: 1.2, inSec: 0.1 });
     this.later(0.7, () => { if (this.bound === bound && this.exp.units.includes(e)) this.speak(e, D.line); });
     this.emit('log', 'girlNote', { text: `${e.name}の「こぼれ拘束」：果てないかわりに、抜け出すまで経験値${D.web ? 'とスキルウェブ' : ''}がこぼれ続ける。まわりの子が拾いに来る` });
+  },
+
+  /**
+   * こぼれ拘束の強さ（2026-11-29。spillBind.webBoost・wall）：
+   *   ウェブ：k = 開いたノードの割合 × openK ＋ 回り終えた周 × lapK（max まで）。こぼれる量 +floor(k × nPer)・長く +k × secPer 秒・能力 +k × piecePer・
+   *     遠くの子まで呼ぶ +round(k × callPer)・k が fastAt 以上で間隔 -1 秒・nodeAt 以上でノードまで（webChance・webMax）
+   *   壁ぎわ（combatGirls.heroAtWall）：こぼれる量 +nAdd・長く +secAdd・能力 +pieceAdd・間隔 -everyCut・呼ぶ +callAdd
+   * @returns {{ k, laps, webN, wall, nAdd, secAdd, pieceAdd, everyCut, callAdd, webChance, webMax }}
+   */
+  spillBindBoost(e) {
+    const K = S(this).spillBind;
+    const W = K.webBoost ?? {};
+    const sp = e?.speciesId;
+    const open = sp ? webOpenCount(this.p, sp, this.B) / WEB_NODE_TOTAL : 0;
+    const laps = sp ? lapsDone(this.p, sp, this.B) : 0;
+    const k = Math.min(W.max ?? 0, open * (W.openK ?? 0) + laps * (W.lapK ?? 0));
+    const webN = Math.floor(k * (W.nPer ?? 0));
+    const wall = Boolean(K.wall) && Boolean(this.heroAtWall?.());
+    const Wl = wall ? K.wall : {};
+    return {
+      k, laps, webN, wall,
+      nAdd: webN + (Wl.nAdd ?? 0),
+      secAdd: Math.round(k * (W.secPer ?? 0)) + (Wl.secAdd ?? 0),
+      pieceAdd: k * (W.piecePer ?? 0) + (Wl.pieceAdd ?? 0),
+      everyCut: (k >= (W.fastAt ?? Infinity) ? 1 : 0) + (Wl.everyCut ?? 0),
+      callAdd: Math.round(k * (W.callPer ?? 0)) + (Wl.callAdd ?? 0),
+      webChance: k >= (W.nodeAt ?? Infinity) ? W.webChance ?? 0 : 0,
+      webMax: W.webMax ?? 0
+    };
   },
 
   /** こぼれ拘束の 1 秒（boundSecond から）：everySec 秒ごとに、こぼれる。長いほど多く。maxSec 秒で、満足して離す */
@@ -356,16 +475,19 @@ export const spillMethods = {
       this.fx({ type: 'shake', power: 1 });
       this.emit('log', 'girlNote', { text: '小さくされたまま、こぼれ拘束……こぼれる量も、続く長さも、能力のこぼれやすさも、ずっと大きい' });
     }
-    if (sp.sec >= K.maxSec + (mod.secAdd ?? 0) + (small?.secAdd ?? 0)) {
+    const bo = sp.boost ?? {};   // スキルウェブ・壁ぎわ（spillBindBoost）
+    if (sp.sec >= K.maxSec + (mod.secAdd ?? 0) + (small?.secAdd ?? 0) + (bo.secAdd ?? 0)) {
       this.speak(e, '……ぜんぶ出たね♡ みんなに拾われる前に、取り返せるかな？');
       this.escapeBound('release');
       return;
     }
-    if (sp.sec % (mod.everySec ?? K.everySec) !== 0) return;
+    this.spillBindTalk(bound, e);
+    if (sp.sec % Math.max(1, (mod.everySec ?? K.everySec) - (bo.everyCut ?? 0)) !== 0) return;
     sp.ticks += 1;
-    const n = Math.min(K.nMax, 1 + Math.floor(sp.sec / K.growSec)) + (SPILL_BINDS[sp.skillId]?.back && bound.isBackBind ? 1 : 0) + (mod.nAdd ?? 0) + (small?.nAdd ?? 0);   // 背後から：+1・その子ごと・小さいと +
-    const piece = !sp.web && Math.random() < K.pieceChance + K.piecePerTick * sp.ticks + (small?.pieceAdd ?? 0);
+    const n = Math.min(K.nMax, 1 + Math.floor(sp.sec / K.growSec)) + (SPILL_BINDS[sp.skillId]?.back && bound.isBackBind ? 1 : 0) + (mod.nAdd ?? 0) + (small?.nAdd ?? 0) + (bo.nAdd ?? 0);   // 背後から：+1・その子ごと・小さいと +・ウェブ・壁ぎわ
+    const piece = !sp.web && Math.random() < K.pieceChance + K.piecePerTick * sp.ticks + (small?.pieceAdd ?? 0) + (bo.pieceAdd ?? 0);
     const first = sp.ticks === 1;
+    this.emit('spillBindBurst', { n, unit: e });   // 真ん中のチャームポイントの絵から、噴き出す（2026-11-29）
     this.spillFrom(e, n, { piece, quiet: !first, label: small ? '小さな体から、こぼれていく……' : 'こぼれ拘束……こぼれていく', log: `${e.name}のこぼれ拘束で、経験値がこぼれ続けている（抜け出すまで止まらない。まわりの子が拾いに来る）` });
     if (!first) {
       const hb = this.body(this.exp.hero);
@@ -376,6 +498,11 @@ export const spillMethods = {
       const s = this.spillPiece(e, this.spillTiles(1)[0], { force: true, nodeOnly: true });
       if (s) sp.smallNodes = (sp.smallNodes ?? 0) + 1;
     }
+    // ウェブが進んだ子：ノードまで（webBoost.webMax まで）
+    if (!sp.web && !small && (bo.webChance ?? 0) > 0 && (sp.boostNodes ?? 0) < bo.webMax && Math.random() < bo.webChance) {
+      const s = this.spillPiece(e, this.spillTiles(1)[0], { force: true, nodeOnly: true });
+      if (s) { sp.boostNodes = (sp.boostNodes ?? 0) + 1; if (Math.random() < 0.5) this.speak(e, '覚えたことまで、とろっと……♡ わたし、上手になったでしょ？'); }
+    }
     if (sp.web && sp.nodes < K.webMax && Math.random() < K.webChance) {
       const s = this.spillPiece(e, this.spillTiles(1)[0], { force: true, nodeOnly: true });
       if (s) {
@@ -385,21 +512,54 @@ export const spillMethods = {
     }
   },
 
+  /**
+   * こぼれ拘束のセリフ（2026-11-29。spillBindSecond から 1 秒ごと）：talkEverySec 秒ごとに 1 人。
+   *   拾ったばかりの子 → 拾ったセリフ／近づいている子 → 近づくセリフ／binderEvery 回に 1 回は、拘束している子（主人公の気持ちを代弁）
+   */
+  spillBindTalk(bound, binder) {
+    const sp = bound.spill;
+    const K = S(this).spillBind;
+    if (sp.sec % (K.talkEverySec ?? 2) !== 0) return null;
+    sp.talks = (sp.talks ?? 0) + 1;
+    const alive = (u) => u && this.exp.units.includes(u) && u.hp > 0;
+    const recent = (u, key) => alive(u) && u[key] != null && sp.sec - u[key] <= (K.talkEverySec ?? 2);
+    const others = this.exp.units.filter((u) => u.kind === 'enemy' && !bound.binders.some((b) => b.unit === u));
+    const picked = others.filter((u) => recent(u, 'spillPickedSec'));
+    const coming = others.filter((u) => recent(u, 'spillCollectSec'));
+    let who = null;
+    let kind = null;
+    if (sp.talks % (K.binderEvery ?? 3) === 0 || (!picked.length && !coming.length)) { who = binder; kind = 'binder'; }
+    else if (picked.length) { who = picked[Math.floor(Math.random() * picked.length)]; kind = 'pick'; }
+    else { who = coming[Math.floor(Math.random() * coming.length)]; kind = 'come'; }
+    if (!alive(who)) return null;
+    const line = pickNew(SPILL_TALK[kind], sp.lastLine);
+    sp.lastLine = line;
+    this.speak(who, line);
+    return { who, kind, line };
+  },
+
   /** こぼれ拘束のあいだ（拘束中の敵の番）：拘束に加わっていない子は、こぼれた雫を拾いに来る */
+  //   2026-11-29：ゆっくり（stepEvery 回の番に 1 歩・glideSec 秒かけて歩く）。待つ番も、雫のほうを向いて、ほかのことはしない
   spillBindAct(e) {
     const bound = this.bound;
     if (!bound?.spill || e.kind !== 'enemy' || e.hp <= 0 || e.decoyOf != null || bound.binders.some((b) => b.unit === e)) return false;
     const K = S(this).spillBind;
     const binder = bound.binders.find((b) => b.unit.id === bound.spill.by)?.unit;
-    const call = binder ? this.girlHook('spillBindMod', binder)?.callRange ?? 0 : 0;   // とろけバニー：遠くの子まで呼ぶ
+    const call = (binder ? this.girlHook('spillBindMod', binder)?.callRange ?? 0 : 0) + (bound.spill.boost?.callAdd ?? 0);   // とろけバニー：遠くの子まで呼ぶ・ウェブ・壁ぎわ
     const t = this.spills().filter((s) => chebyshev(s.x, s.y, e.tx, e.ty) <= K.seekRange + call + webPickReach(this.p, e.speciesId, this.B))
       .sort((a, b) => (b.kind !== 'exp') - (a.kind !== 'exp') || chebyshev(a.x, a.y, e.tx, e.ty) - chebyshev(b.x, b.y, e.tx, e.ty))[0];
     if (!t) return false;
+    e.spillStepWait = (e.spillStepWait ?? 0) + 1;
+    if (e.spillStepWait < (K.stepEvery ?? 1)) { e.setDir?.(t.x - e.tx, t.y - e.ty); return true; }
+    e.spillStepWait = 0;
+    const fx = e.tx;
+    const fy = e.ty;
     if (!evStepTo(this, e, t)) return false;
+    if (K.glideSec && (e.tx !== fx || e.ty !== fy)) e.glide = { fx, fy, at: nowSec(), dur: K.glideSec };   // ゆっくり歩く（見た目。dungeon/unit.js の renderTile）
+    e.spillCollectSec = bound.spill.sec;
     if (!e.spillBindSeen) {
       e.spillBindSeen = true;
       this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 36, text: '拾いに来た♡', color: this.theme(e).main, size: 16, life: 1.2 });
-      if (Math.random() < 0.4) this.speak(e, 'こぼれてる♡ ……もったいないから、もらっちゃうね');
     }
     this.spillPickTurn();
     return true;
@@ -627,6 +787,79 @@ export const spillMethods = {
     return s;
   },
 
+  /**
+   * 能力がこぼれる（2026-11-29。spillFrom から。balance.girls.soleImp.spill.stat[kind]）：
+   *   rp：雪辱ポイント／mpMax：鍛えた我慢の最大値（段）／guard：鍛えた部位への抵抗（段。持っている部位から 1 つ）
+   *   経験値がこぼれた回の chance（とどめのドレインのまき散らしは quietChance）で、いまの量の rate（最低 min）が、ひとかたまりで床に落ちる。
+   *   1 つの階で perFloor 回まで（種類ごと）。踏めば拾い戻せる。女の子に拾われると、なくなる（その子が育つ）。拾われなければ、階を移ると戻る。
+   *   勇者のウェブ「こぼれぬ器」があれば、こぼれない
+   */
+  spillStatTry(kind, quiet = false, near = false) {
+    const R = S(this).stat?.[kind];
+    const p = this.p;
+    if (!R || heroSpillLocked(this.save)) return null;
+    // いまの量（無ければ、こぼれない）
+    let attr = null;
+    let have = 0;
+    if (kind === 'rp') have = p.rp ?? 0;
+    else if (kind === 'mpMax') have = trainLv(p, 'maxMp');
+    else {
+      const parts = TRAIN_PARTS.filter((a) => trainLv(p, `guard.${a}`) > 0);
+      if (!parts.length) return null;
+      attr = parts[Math.floor(Math.random() * parts.length)];
+      have = trainLv(p, `guard.${attr}`);
+    }
+    if (have <= 0) return null;
+    const run = this.save.currentRun;
+    const key = this.floorKey();
+    if (run.spillStatFloor?.key !== key) run.spillStatFloor = { key, n: {} };
+    if ((run.spillStatFloor.n[kind] ?? 0) >= R.perFloor) return null;
+    if (Math.random() >= (quiet ? R.quietChance ?? R.chance : R.chance)) return null;
+    const t = this.spillTiles(1, near)[0];
+    if (!t) return null;
+    const amt = Math.min(have, Math.max(R.min, Math.round(have * R.rate)));
+    this.spillStatTake(kind, attr, amt);
+    run.spillStatFloor.n[kind] = (run.spillStatFloor.n[kind] ?? 0) + 1;
+    const id = `${kind}${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+    const name = this.spillStatName(kind, attr, amt);
+    const s = { x: t.x, y: t.y, kind, id, attr, name, amt, born: this.exp.turnCount, seed: Math.random() * 10 };
+    this.spills().push(s);
+    (p.spillStatPending ??= []).push({ id, kind, attr, amt });
+    this.spillFlowFx(this.body(this.exp.hero), t, kind, 0.3);
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const tail = kind === 'rp' ? '悔しさまで、こぼれた' : kind === 'mpMax' ? 'こらえる力まで、こぼれた' : '守りまで、こぼれた';
+    this.fx({ type: 'callout', delay: 0.45 + 0.25 * STAT_KINDS.indexOf(kind), x: hb.x - 40, y: this.head(hero).y - 135 - 26 * STAT_KINDS.indexOf(kind), text: `${name}……${tail}`, color: SPILL_LOOK[kind].color, size: quiet ? 18 : 22, wobble: 0.08, life: 2.0 });
+    this.emit('se', { id: 'spillNode', delay: 0.3, gain: 0.8 });
+    this.emit('log', 'girlNote', { text: `${name}がこぼれた（踏めば拾い戻せる。女の子に拾われると、なくなる。拾われなければ、階を移ると戻る）` });
+    this.emit('persist');
+    return s;
+  },
+
+  /** こぼれた能力の名前（「雪辱ポイント -60」「我慢の最大値 -120」「口への抵抗 -6%」） */
+  spillStatName(kind, attr, amt) {
+    const T = this.B.heroTrain ?? {};
+    if (kind === 'rp') return `雪辱ポイント -${amt}`;
+    if (kind === 'mpMax') return `我慢の最大値 -${amt * (T.maxMp?.per ?? 1)}`;
+    return `${ATTRS[attr]?.label ?? attr}への抵抗 -${amt * (T.guard?.per ?? 1)}%`;
+  },
+
+  /** 能力を、こぼした分だけ減らす（mpMax は、いまの我慢の最大値にもすぐ効く） */
+  spillStatTake(kind, attr, amt) {
+    const p = this.p;
+    if (kind === 'rp') p.rp = Math.max(0, (p.rp ?? 0) - amt);
+    else if (kind === 'mpMax') { setTrainLv(p, 'maxMp', trainLv(p, 'maxMp') - amt); this.eco?.applyBaseStats?.(); }
+    else setTrainLv(p, `guard.${attr}`, trainLv(p, `guard.${attr}`) - amt);
+  },
+
+  /** こぼれた能力が、主人公に戻る（拾い戻した・階を移った） */
+  spillStatGive(kind, attr, amt) {
+    const p = this.p;
+    if (kind === 'rp') p.rp = (p.rp ?? 0) + amt;
+    else if (kind === 'mpMax') { setTrainLv(p, 'maxMp', trainLv(p, 'maxMp') + amt); this.eco?.applyBaseStats?.(); }
+    else setTrainLv(p, `guard.${attr}`, trainLv(p, `guard.${attr}`) + amt);
+  },
+
   /** スキルが 1 段こぼれる（1 段なら、なくなる） */
   spillSkill(id, t) {
     const run = this.save.currentRun;
@@ -794,7 +1027,7 @@ export const spillMethods = {
       this.spillReturn(s);
       if (s.potion) this.aphroGain(1);   // 媚薬入り：経験値は戻るが、媚薬が溜まる（ウィッチサキュバス）
       this.fx({ type: 'flow', from: at, to: { x: to.x, y: to.y - 20 }, shapes: ['dot', 'star'], colors: [L.color, '#ffffff'], count: 12, size: [3, 7], life: 0.4, glow: true });
-      this.fx({ type: 'callout', x: to.x, y: this.head(u).y - 50, text: s.kind === 'exp' ? '拾い戻した' : `「${s.name}」を拾い戻した`, color: L.color, size: s.kind === 'exp' ? 16 : 20, life: 1.6 });
+      this.fx({ type: 'callout', x: to.x, y: this.head(u).y - 50, text: s.kind === 'exp' ? '拾い戻した' : STAT_KINDS.includes(s.kind) ? `${s.name.replace(' -', ' +')}（拾い戻した）` : `「${s.name}」を拾い戻した`, color: L.color, size: s.kind === 'exp' ? 16 : 20, life: 1.6 });
       this.emit('se', { id: 'spillRegain', params: { kind: s.kind } });
       this.emit('log', 'girlNote', { text: s.kind === 'exp' ? `こぼれ経験値を拾い戻した（EXP +${s.exp}）` : `こぼれた「${s.name}」を拾い戻した` });
       this.exp.refresh?.();
@@ -808,6 +1041,7 @@ export const spillMethods = {
     const hugeMul = s.kind === 'exp' && (s.size ?? 1) >= 4 ? C.hugeMul ?? 1 : 1;   // 特大の雫（2026-11-29）：よく育つ
     const mul = (self ? C.pick.selfMul * (flag(this, 'snack') ? 1.5 : 1) : 1) * (isThief(u) ? C.pick.thiefMul : 1) * passMul * hugeMul * webPickMul(this.p, u.speciesId, this.B);   // ウェブの外周「拾い」
     const th = this.theme(u);
+    if (this.bound?.spill) u.spillPickedSec = this.bound.spill.sec;   // こぼれ拘束のセリフ（拾ったばかり）
     // こぼれ拘束のあいだに拾った：拘束している子のしくみ（とろけバニー：とろけの宴で強くなる）
     if (this.bound?.spill) { const by = this.bound.binders.find((b) => b.unit.id === this.bound.spill.by)?.unit; if (by) this.girlHook('spillFeast', by, u, s); }
     if (s.kind === 'exp') {
@@ -815,6 +1049,17 @@ export const spillMethods = {
       this.treeGain(u, scalePts(C.pick.points, mul), u);
       if (!this.spillGulpQuiet) this.fx({ type: 'callout', x: to.x, y: this.head(u).y - 40, text: isThief(u) ? 'いただき〜♡' : self ? 'こぼれた分、いただき♡' : 'ひろった♡', color: th.main, size: 16, life: 1.2 });   // 倒れたあとの回収では、何粒かに 1 回
       if (self && flag(this, 'snack')) u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * 0.2));   // 拾い食い（ウェブ）
+    } else if (STAT_KINDS.includes(s.kind)) {
+      // 能力を拾われた：なくなる。飲み込んだ子が育つ（量に応じて）
+      this.spillForget(s);
+      const R = C.stat?.[s.kind] ?? {};
+      const shown = s.name.replace(/ -/, ' ');
+      this.gainDrainExperience(u, this.B.rpDrain.expPerLevel * Math.min(R.expMax ?? 4, s.amt / (R.expPer ?? 20)) * mul, { fromHero: false });
+      this.treeGain(u, scalePts(C.pick.points, (R.webMul ?? 3) * mul), u);
+      this.fx({ type: 'callout', x: to.x, y: this.head(u).y - 50, text: `${shown}を、拾われた……`, color: L.color, size: 20, life: 2.2, wobble: 0.08 });
+      this.later(0.4, () => { if (this.exp.units.includes(u)) this.speak(u, STAT_LINES[s.kind]); });
+      this.emit('log', 'girlNote', { text: `${u.name}が、こぼれた${shown}を拾った（もう戻らない。${u.name}が育つ）` });
+      this.emit('persist');
     } else if (s.kind === 'rare') {
       this.spillForget(s);   // 拾われた：もう戻らない（ウェブで開き直す）
       this.spillRareTaken(u, s);
@@ -841,6 +1086,7 @@ export const spillMethods = {
   spillReturn(s) {
     if (s.kind === 'exp') { this.heroRegainExp(s.exp); return; }
     this.spillForget(s);
+    if (STAT_KINDS.includes(s.kind)) { this.spillStatGive(s.kind, s.attr, s.amt); this.emit('persist'); return; }
     if (s.kind === 'skill') this.restoreSpilledSkill(s.id);
     else if (s.kind === 'rare') this.restoreSpilledRare(s.id, s.equipped);
     else this.restoreSpilledNode(s.prev);
@@ -848,7 +1094,7 @@ export const spillMethods = {
 
   /** 戻す予定の一覧から外す */
   spillForget(s) {
-    const L = s.kind === 'skill' ? this.save.currentRun.spillPending ?? [] : s.kind === 'node' ? this.p.spillNodePending ?? [] : s.kind === 'rare' ? this.p.spillRarePending ?? [] : [];
+    const L = s.kind === 'skill' ? this.save.currentRun.spillPending ?? [] : s.kind === 'node' ? this.p.spillNodePending ?? [] : s.kind === 'rare' ? this.p.spillRarePending ?? [] : STAT_KINDS.includes(s.kind) ? this.p.spillStatPending ?? [] : [];
     const k = L.findIndex((x) => x.id === s.id);
     if (k >= 0) L.splice(k, 1);
   },
@@ -973,6 +1219,8 @@ export const spillMethods = {
     p.spillNodePending = [];
     for (const x of p.spillRarePending ?? []) { this.restoreSpilledRare(x.id, x.equipped); names.push(RARE_SKILLS[x.id]?.name ?? x.id); }
     p.spillRarePending = [];
+    for (const x of p.spillStatPending ?? []) { this.spillStatGive(x.kind, x.attr, x.amt); names.push(this.spillStatName(x.kind, x.attr, x.amt).replace(' -', ' ')); }
+    p.spillStatPending = [];
     // 前の作りの残り（拠点の強化の段がひとつ）
     for (const id of p.spillWebPending ?? []) p.baseUpgrades[id] = (p.baseUpgrades[id] ?? 0) + 1;
     p.spillWebPending = [];

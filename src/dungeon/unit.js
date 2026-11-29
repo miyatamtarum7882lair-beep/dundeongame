@@ -49,7 +49,14 @@ export class Unit {
   }
 
   // p: 0〜1。移動の途中の位置（マス座標、小数）
+  //   glide（2026-11-29。こぼれ拘束で拾いに来る子）：{ fx, fy, at, dur }。全体の補間とは別に、dur 秒かけて、ゆっくり歩く
   renderTile(p) {
+    const g = this.glide;
+    if (g) {
+      const k = ((globalThis.performance?.now?.() ?? Date.now()) / 1000 - g.at) / g.dur;
+      if (k < 1 && k >= 0) { const e = k * k * (3 - 2 * k); return { x: lerp(g.fx, this.tx, e), y: lerp(g.fy, this.ty, e) }; }
+      this.glide = null;
+    }
     return { x: lerp(this.fromX, this.tx, p), y: lerp(this.fromY, this.ty, p) };
   }
 }

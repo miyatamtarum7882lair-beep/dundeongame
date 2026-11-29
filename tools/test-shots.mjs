@@ -80,8 +80,8 @@ const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) t.c.sho
 {
   const t = setup();
   const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 4, t.hero.ty, 30);
-  t.c.spillFrom(e, 3);
   const g = t.exp.spawnEnemy('nekoMaid', t.hero.tx - 4, t.hero.ty - 3, 30);
+  t.c.spillFrom(e, 3);   // 子を置いてから、こぼす（子の足もとに雫が落ちると、もう 1 歩も動かない）
   const before = { x: g.tx, y: g.ty };
   for (let i = 0; i < 4; i++) t.c.shotCount();
   assert.deepEqual({ x: g.tx, y: g.ty }, before, '4 回では、まだ');
@@ -225,5 +225,104 @@ const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) t.c.sho
   assert.ok(n >= 2 && after.length === before + n && after.slice(-n).every((u) => SHOOTERS.has(u.speciesId)), `ステージに、遠距離攻撃の子が ${n} 人`);
   for (let i = 0; i < 5; i++) t.c.clubStageCall();
   assert.equal(t.exp.district.stageCalls, B.stages.district.terrains.club.stageCall.max, '1 つの階で 3 回まで');
+}
+// ---- 2026-11-29 直し：正面・横でもこぼれる／当たった札／耳拘束に移らない／複数の子は間を空ける ----
+{
+  const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
+  const t = setup();
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 3, t.hero.ty, 30);
+  t.hero.setDir(0, 1);   // 横から
+  const fx = [];
+  t.c.on('fx', (x) => fx.push(x));
+  const n0 = t.c.spills().length;
+  withRandom(0, () => t.c.shotHit(e, 'kissDevil', { power: 1, size: 1 }));
+  assert.ok(t.c.spills().length > n0, '横から当たっても、こぼれる（hitSpillChance）');
+  assert.equal(t.c.earLocks().length, 0, '遠距離攻撃から、耳拘束には移らない');
+  const card = fx.find((x) => x.type === 'hitCard');
+  assert.ok(card && card.rows.length >= 3 && card.tag, '当たった効果を、札にまとめる');
+  assert.ok(card.rows.some((r) => /我慢 -/.test(r.text)) && card.rows.some((r) => /耳が弱い/.test(r.text)) && card.rows.some((r) => /こぼれた/.test(r.text)) && /あと \d 回/.test(card.foot?.text ?? ''), card.rows.map((r) => r.text).join(' / '));
+  assert.ok(!fx.some((x) => x.type === 'damage' && /^我慢/.test(x.text)), '我慢の数字は、札だけに');
+  assert.equal(B.shots.sideEarLockChance, undefined);
+  assert.equal(B.shots.cross.earLockChance, undefined);
+  // 外れの確率なら、こぼれない
+  const n1 = t.c.spills().length;
+  t.hero.setDir(1, 0);
+  withRandom(0.99, () => t.c.shotHit(e, 'kissDevil', { power: 1, size: 1 }));
+  assert.equal(t.c.spills().length, n1, '正面：確率で外れると、こぼれない');
+}
+{
+  // 2 人いると、構えの間が空く
+  const t = setup();
+  const a = t.exp.spawnEnemy('loveBunny', t.hero.tx + 3, t.hero.ty, 30);
+  const b = t.exp.spawnEnemy('loveBunny', t.hero.tx - 3, t.hero.ty, 30);
+  const r0 = Math.random; Math.random = () => 0.99;   // 挟み撃ちの合わせ構えをしない
+  a.shotTimer = 999; b.shotTimer = 999;
+  t.c.shotsUpdate(0.01);
+  assert.equal([a, b].filter((u) => u.shotAim != null).length, 1, 'ふたり同時には構えない');
+  const waiting = a.shotAim != null ? b : a;
+  for (let i = 0; i < Math.floor(B.shots.multi.gapSec / 0.1) - 1; i++) { t.c.shotsUpdate(0.1); if (waiting.shotAim != null) break; }
+  assert.ok(waiting.shotAim == null, `gapSec（${B.shots.multi.gapSec} 秒）のあいだは待つ`);
+  run(t, 0.4);
+  assert.ok(waiting.shotAim != null || waiting.shotTimer === 0, '間が空いたら、構える');
+  Math.random = r0;
+}
+// ---- 札は、子ごと（2026-11-29）：同じ子なら足していく・別の子は別の札 ----
+{
+  const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
+  const t = setup();
+  t.hero.setDir(0, 1);
+  const a = t.exp.spawnEnemy('kissDevil', t.hero.tx + 3, t.hero.ty, 30);
+  const b = t.exp.spawnEnemy('loveBunny', t.hero.tx - 3, t.hero.ty, 30);
+  const cards = [];
+  t.c.on('fx', (x) => { if (x.type === 'hitCard') cards.push(x); });
+  withRandom(0.99, () => t.c.shotHit(a, 'kissDevil', { power: 1, size: 1 }));
+  t.c.shotClock = (t.c.shotClock ?? 0) + 0.5;
+  withRandom(0.99, () => t.c.shotHit(a, 'kissDevil', { power: 1, size: 1 }));
+  t.c.shotClock += 0.5;
+  withRandom(0.99, () => t.c.shotHit(b, 'loveBunny', { power: 1, size: 1 }));
+  const [c1, c2, c3] = cards;
+  assert.equal(c1.key, a.id);
+  assert.equal(c2.key, a.id, '同じ子は、同じ札');
+  assert.equal(c3.key, b.id, '別の子は、別の札');
+  assert.equal(c1.title, a.name, '見出しは、その子の名前');
+  assert.ok(/×2/.test(c2.sub), `当たった回数（${c2.sub}）`);
+  const mp = (c) => Number(c.rows.find((r) => /我慢 -/.test(r.text))?.text.match(/\d+/)?.[0] ?? 0);
+  const weak = (c) => Number(c.rows.find((r) => /耳が弱い/.test(r.text))?.text.match(/[\d.]+/)?.[0] ?? 0);
+  assert.ok(mp(c2) > mp(c1) && weak(c2) === 2 * weak(c1), '同じ子に続けて当てられると、効果を足していく');
+  assert.ok(mp(c3) > 0 && !/×/.test(c3.sub), '別の子の札は、その子のぶんだけ（1 回目から）');
+  // cardSec をすぎると、数え直し
+  t.c.shotClock += B.shots.cardSec + 0.1;
+  withRandom(0.99, () => t.c.shotHit(a, 'kissDevil', { power: 1, size: 1 }));
+  assert.ok(!/×/.test(cards.at(-1).sub), '時間がたつと、数え直し');
+}
+// ---- こぼれ拘束：拾いに来る子は、ゆっくり・セリフが流れる ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('nekoMaid', t.hero.tx + 6, t.hero.ty, 30);
+  t.c.spillFrom(null, 3);
+  t.c.bound = { binders: [], spill: { by: -1, sec: 0 } };
+  const K = B.girls.soleImp.spill.spillBind;
+  const start = { x: e.tx, y: e.ty };
+  let moved = 0;
+  for (let i = 0; i < K.stepEvery * 3; i++) { const x0 = e.tx, y0 = e.ty; t.c.spillBindAct(e); if (e.tx !== x0 || e.ty !== y0) moved += 1; }
+  assert.equal(moved, 3, `stepEvery（${K.stepEvery}）回の番に 1 歩`);
+  assert.notDeepEqual({ x: e.tx, y: e.ty }, start);
+  assert.ok(e.glide && e.glide.dur === K.glideSec, 'ゆっくり歩く（見た目）');
+  // セリフ：talkEverySec ごとに 1 人。拘束している子と、拾いに来る子が、かわるがわる
+  const binder = t.exp.spawnEnemy('kissDevil', t.hero.tx - 1, t.hero.ty, 30);
+  t.c.bound = { binders: [{ unit: binder }], spill: { by: binder.id, sec: 0 } };
+  const said = [];
+  t.c.on('log', (kind, p) => { if (kind === 'enemySpeak') said.push(p); });
+  const kinds = [];
+  for (let s = 1; s <= K.talkEverySec * 6; s++) {
+    t.c.bound.spill.sec = s;
+    if (s % 2 === 0) { e.spillCollectSec = s; }
+    const r = t.c.spillBindTalk(t.c.bound, binder);
+    if (r) kinds.push(r.kind);
+  }
+  assert.equal(kinds.length, 6, 'talkEverySec 秒ごとに 1 人');
+  assert.ok(kinds.includes('binder') && kinds.includes('come'), kinds.join(','));
+  for (let i = 1; i < said.length; i++) assert.notEqual(said[i].line, said[i - 1].line, '同じセリフが続かない');
+  t.c.bound = null;
 }
 console.log('shots: ok');

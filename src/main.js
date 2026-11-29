@@ -88,6 +88,7 @@ import { LevelHud } from './ui/levelHud.js';
 import { drawDensityDanger, densityTierOf } from './ui/densityAura.js';
 import { hudScaleOf, withHudScale, fitPanel, uiScaleOf } from './ui/uiKit.js';
 import { openWeaponRackView } from './ui/weaponRackView.js';
+import { openHeroTrainView } from './ui/heroTrainView.js';
 import { BASE_PROPS } from './dungeon/baseMap.js';
 import { drawIntentBadges } from './ui/intentBadges.js';
 import { drawGimmicks } from './ui/gimmickView.js';
@@ -554,6 +555,9 @@ function spatialAudioOptions(tx, ty) {
   const hero = exploration.hero;
   const dx = tx - hero.tx;
   const dy = ty - hero.ty;
+  // 耳に吸い付いている子の音は、その耳から（キスの音と同じ側。2026-11-29：双子が両耳にいると、技の音だけ真ん中や反対から聞こえた）
+  const ear = combat.earPanAt?.(tx, ty);
+  if (ear != null) return { pan: ear, vertical: 0, behind: false };
   // 両耳をふさがれている（耳拘束）：方向つきの音から、左右と前後の向きが消える（どちらから来るか分からない。こもらせはしない）
   if (combat.bothEarsLocked?.()) return { pan: 0, vertical: 0, behind: false };
   return spatialFromOffset(dx, dy, hero.dir, B.spatial);
@@ -741,6 +745,7 @@ combat.on('showOffInvite', ({ unit, attr, sec }) => {
   charmTouch.inviteFrom(unit, attr, sec, battleFx.toScreen(combat.body(unit).x, combat.body(unit).y));
 });
 combat.on('selfPressPulse', () => boundCharm.kick());
+combat.on('spillBindBurst', ({ n = 1 }) => boundCharm.spillBurst(n));   // こぼれ拘束：真ん中の絵から、噴き出す（2026-11-29）
 // 経験値の濃さ（画面の左側。上限なし）
 const densityGauge = new DensityGauge(B);
 combat.on('expDensity', (ev) => densityGauge.onChange(ev));
@@ -842,6 +847,7 @@ combat.on('earLockSound', ({ phase, id, side, pan = null }) => {
     return;
   }
   const h = earVacuumHandles.get(id);
+  if (phase === 'pan') { h?.setPan?.(pan ?? 0); return; }   // 向きを変えた：録音の左右も動く
   if (h) { earVacuumHandles.delete(id); h.fade(B.audio.vacuumFadeSec); }
 });
 combat.on('drainPulse', ({ strength = 1, delay = 0 }) =>
@@ -1631,6 +1637,7 @@ exploration.on('baseInteract', (u) => {
       break;
     }
     case 'weaponRack': openWeaponRack(); break;
+    case 'trainPillar': audio.playSE('heartPop'); openBaseOverlay('train', (done) => openHeroTrainView({ B, save, onChange: () => { refreshBaseHero(); scheduleSave(save); }, onClose: done, playSE: (id) => audio.playSE(id) })); break;
     case 'upgradeAltar': openBaseOverlay('heroWeb', (done) => openHeroWeb({ save, B, onClose: done, onChange: () => scheduleSave(save), playSE: (id) => audio.playSE(id), onOldMenu: () => { done(); openMenu('base'); } })); break;
     case 'webAltar': openBaseOverlay('webAltar', (done) => openWebAltar({ save, B, onClose: done, onChange: () => scheduleSave(save), playSE: (id) => audio.playSE(id) })); break;
     case 'levelPotion': drinkLevelPotion(); break;
@@ -2504,6 +2511,7 @@ function loop(nowMs) {
   soloView.update(dt);
   heartFx.update(dt);
   kissMarks.update(dt);
+  boundCharm.spillMode = Boolean(combat.bound?.spill) && !combat.climax.isClimax();   // こぼれ拘束：絵を真ん中に大きく（2026-11-29）
   floatLog.update(dt);
   effects.updateBlackout(dt);
   render();

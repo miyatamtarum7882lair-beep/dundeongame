@@ -14,6 +14,7 @@ import { MARK_PLACES } from '../data/defeatMarks.js';
 import { hasCharmAttr } from '../data/charmAttrs.js';
 import { relicEff } from './heroBonus.js';
 import { rareOn } from './rareSkill.js';
+import { guardDrainMul } from './heroTrain.js';
 
 export const weaknessMethods = {
   /**
@@ -156,6 +157,7 @@ export const weaknessMethods = {
     const p = this.p;
     let m = globalWeakMul(p, this.B);
     if (attr) m *= attrWeakMul(p, attr);
+    if (attr) m *= guardDrainMul(p, attr, this.B);   // 鍛えた部位への抵抗（2026-11-29。battle/heroTrain.js）
     if (attr === 'mouth') m *= markMul(p, 'mouthDrain');
     if ((this.save.currentRun.shrinkUntil ?? -1) >= (this.exp?.turnCount ?? 0)) m *= 1 + (webCfg(this.p, 'shrinkWitch', this.B)?.shrink?.drainUp ?? 0);   // 小さくする魔女：小さいあいだ   // 負けの証「唇の跡」（投げキッスのバニー）
     if (attr === 'bust') m *= weakMul(p, 'bustSlave') * this.bustAddictMul();   // おっぱいサキュバス：専用の永続デバフ・おっぱい中毒

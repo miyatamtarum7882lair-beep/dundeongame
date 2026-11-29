@@ -428,6 +428,106 @@ function drawCallout(g, it, t) {
   g.restore();
 }
 
+/**
+ * 当たった効果の札（2026-11-29。遠距離攻撃：battle/combatShots.shotCard）：名前と向きの見出し、その下に効果を 1 行ずつ。
+ *   左上が (x, y)（下へのびる）。画面の外・上の HUD にかからないように、画面の中へ寄せる（view）。行は、少しずつ順に出る。
+ *   2026-11-29：撃った子ごと（key）に 1 枚。同じ子の札は、その場で書き換わる。子ごとに縦に並ぶ（stackY。update でなめらかに動く）。
+ *   foot：いちばん下の札の下に、子にかかわらない知らせ
+ */
+const HIT_PAD = 10;
+const HIT_TITLE_H = 22;
+const HIT_SUB_H = 18;
+const hitRowH = (r) => (r.small ? 17 : 20);
+function hitCardH(it) {
+  return hitBoxH(it) + (it.foot ? 20 : 0);   // foot：札の下の 1 行ぶん
+}
+function hitBoxH(it) {
+  return Math.ceil(HIT_PAD + HIT_TITLE_H + (it.sub ? HIT_SUB_H : 0) + it.rows.reduce((s, r) => s + hitRowH(r), 0) + HIT_PAD * 0.6);
+}
+function drawHitCard(g, it, t) {
+  const pad = HIT_PAD;
+  const titleH = HIT_TITLE_H;
+  const rowH = hitRowH;
+  const fontOf = (r) => `bold ${r.small ? 12 : r.strong ? 15 : 14}px ${it.family}`;
+  g.save();
+  g.font = `bold 16px ${it.family}`;
+  const tagFont = `bold 12px ${it.family}`;
+  let w = g.measureText(it.title).width;
+  if (it.tag) { g.font = tagFont; w += g.measureText(it.tag).width + 22; }
+  for (const r of it.rows) { g.font = fontOf(r); w = Math.max(w, g.measureText(r.text).width + 14); }
+  if (it.sub) { g.font = `bold 13px ${it.family}`; w = Math.max(w, g.measureText(it.sub).width); }
+  if (it.foot) { g.font = `bold 12px ${it.family}`; w = Math.max(w, g.measureText(it.foot.text).width - pad); }
+  w = Math.ceil(w + pad * 2);
+  const h = hitBoxH(it);
+  const slide = 1 - easeOut(Math.min(1, it.age / 0.16));
+  let x = it.x;
+  let y0 = it.y;
+  const v = it.view?.();
+  if (v) {
+    x = Math.max(v.ox + 12, Math.min(v.ox + v.w - w - 12, x));
+    y0 = Math.max(v.oy + v.top, Math.min(v.oy + v.h - 240, y0));   // 並びの土台を画面に寄せてから、子ごとにずらす
+  }
+  y0 += it.stackY ?? 0;
+  g.translate(x - 18 * slide, y0);
+  g.globalAlpha = Math.max(0, Math.min(1, it.age / 0.08, (1 - t) / 0.22));
+  roundRect(g, 0, 0, w, h, 10);
+  g.fillStyle = 'rgba(34, 8, 30, 0.84)';
+  g.fill();
+  g.lineWidth = 2;
+  g.strokeStyle = it.color;
+  g.stroke();
+  // 見出し：名前（その子の色）と、向きの札
+  g.textBaseline = 'middle';
+  g.textAlign = 'left';
+  g.font = `bold 16px ${it.family}`;
+  g.shadowColor = it.color;
+  g.shadowBlur = 8;
+  g.fillStyle = it.color;
+  g.fillText(it.title, pad, pad + titleH / 2);
+  g.shadowBlur = 0;
+  if (it.tag) {
+    const tx = pad + g.measureText(it.title).width + 8;
+    g.font = tagFont;
+    const tw = g.measureText(it.tag).width + 10;
+    roundRect(g, tx, pad + 3, tw, titleH - 6, 6);
+    g.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    g.fill();
+    g.fillStyle = '#ffffff';
+    g.fillText(it.tag, tx + 5, pad + titleH / 2);
+  }
+  // 技の名前と、当たった回数
+  let y = pad + titleH;
+  if (it.sub) {
+    g.font = `bold 13px ${it.family}`;
+    g.fillStyle = '#ffd6ec';
+    g.fillText(it.sub, pad, y + HIT_SUB_H / 2);
+    y += HIT_SUB_H;
+  }
+  // 効果：1 行ずつ
+  it.rows.forEach((r, i) => {
+    const show = Math.max(0, Math.min(1, (it.age - 0.1 - 0.08 * i) / 0.12));
+    const rh = rowH(r);
+    if (show > 0) {
+      g.globalAlpha = Math.max(0, Math.min(1, (1 - t) / 0.22)) * show;
+      g.font = fontOf(r);
+      g.fillStyle = r.color ?? '#ffffff';
+      g.fillText(r.strong ? `♥ ${r.text}` : `・${r.text}`, pad + 4 * (1 - show), y + rh / 2);
+    }
+    y += rh;
+  });
+  // 子にかかわらない知らせ（いちばん下の札だけ）
+  if (it.foot) {
+    g.globalAlpha = Math.max(0, Math.min(1, (1 - t) / 0.22));
+    g.font = `${it.foot.strong ? 'bold 13px' : 'bold 12px'} ${it.family}`;
+    g.lineWidth = 4;
+    g.strokeStyle = 'rgba(30, 6, 26, 0.9)';
+    g.strokeText(it.foot.text, 4, h + 12);
+    g.fillStyle = it.foot.color ?? '#ffd6ec';
+    g.fillText(it.foot.text, 4, h + 12);
+  }
+  g.restore();
+}
+
 function roundRect(g, x, y, w, h, r) {
   g.beginPath();
   g.moveTo(x + r, y);
@@ -532,13 +632,14 @@ const DRAWERS = {
   beam: drawBeam,
   tileMark: drawTileMark,
   callout: drawCallout,
+  hitCard: drawHitCard,
   bubble: drawBubble,
   expGain: drawExpGain
 };
 
 // 足元に描く種類（先に描く）と、文字の種類（最後に描く）
 const GROUND_KINDS = new Set(['glyph', 'tileMark', 'telegraph']);
-const TOP_KINDS = new Set(['damage', 'callout', 'bubble', 'expGain']);
+const TOP_KINDS = new Set(['damage', 'callout', 'hitCard', 'bubble', 'expGain']);
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const range = (v, lo, hi) => (Array.isArray(v) ? rand(v[0], v[1]) : (v ?? rand(lo, hi)));
@@ -710,6 +811,22 @@ export class BattleFx {
           age: 0, life: e.life ?? 1.1
         });
         break;
+      case 'hitCard': {
+        // 当たった効果の札（子ごと）：同じ子の札があれば、その場で書き換える。なければ、下に足す（4 枚まで）
+        const cards = this.items.filter((it) => it.kind === 'hitCard' && it.age < it.life - 0.2);
+        const old = e.key != null ? cards.find((it) => it.key === e.key) : null;
+        for (const it of cards) it.foot = null;   // 知らせは、いま当たった札だけに
+        if (old) {
+          Object.assign(old, { x: e.x, y: e.y, title: e.title ?? '', sub: e.sub ?? '', tag: e.tag ?? '', color: e.color ?? old.color, rows: e.rows ?? [], foot: e.foot ?? null, life: old.age + (e.life ?? 3) });
+          old.bump = 0;   // 書き換わった：少し光る
+          break;
+        }
+        if (cards.length >= 4) cards[0].life = Math.min(cards[0].life, cards[0].age + 0.15);
+        this.push({ kind: 'hitCard', key: e.key ?? null, x: e.x, y: e.y, title: e.title ?? '', sub: e.sub ?? '', tag: e.tag ?? '', color: e.color ?? '#ff7ac0', rows: e.rows ?? [], foot: e.foot ?? null, family: this.fontFamily, age: 0, life: e.life ?? 3, stackY: null,
+          view: () => { const c = this.getCam(); return { ox: Math.round(c.x + this.offset.x), oy: Math.round(c.y + this.offset.y), w: this.B.render.logicalWidth, h: this.B.render.logicalHeight, top: 160 }; } });
+        this.layoutHitCards(1);
+        break;
+      }
       case 'bubble': {
         // ほかの吹き出しと重なるなら、重ならなくなるまで上へ（幅は文字数からの目安）
         const size = e.size ?? 17;
@@ -886,6 +1003,16 @@ export class BattleFx {
   }
 
   // dtSec は共通タイマーの値（ポーズ中は 0）
+  /** 当たった札（子ごと）を、縦に並べる（k：目標へ寄せる割合。1 ですぐ） */
+  layoutHitCards(k) {
+    let y = 0;
+    for (const it of this.items) {
+      if (it.kind !== 'hitCard') continue;
+      it.stackY = it.stackY == null ? y : it.stackY + (y - it.stackY) * k;
+      if (it.age < it.life - 0.25) y += hitCardH(it) + 8;
+    }
+  }
+
   update(dtSec) {
     const c = this.cfg;
     for (const p of this.pending) p.t -= dtSec;
@@ -895,6 +1022,7 @@ export class BattleFx {
 
     for (const it of this.items) it.age += dtSec;
     this.items = this.items.filter((it) => it.age < it.life);
+    this.layoutHitCards(Math.min(1, dtSec * 12));
     for (const w of this.washes) w.age += dtSec;
     this.washes = this.washes.filter((w) => w.age < w.life);
     for (const it of this.screen) it.age += dtSec;

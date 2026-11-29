@@ -1382,11 +1382,16 @@ export const B = deepFreeze(withStage1Rework({
   // 攻撃の向き（2026-11-29。battle/combatDirection.js・data/girlDirs.js）：技が当たると chance で、部位 × 向きの効果（mpRate・weakPct・spill・bindMul）。
   //   得意な向きなら必ず・×favPow。その子の吸う量 ×(favMul ＋ 周 × favLapK ＋ 開いたノードの割合 × favOpenK。ウェブのぶんは favWebMax まで)
   dirSkill: { chance: 0.4, favPow: 1.5, favMul: 1.2, favLapK: 0.05, favOpenK: 0.2, favWebMax: 0.5, mpRate: 0.015, weakPct: 2, spill: 1, bindMul: 1.6 },
-  shots: { collectEvery: 5, collectRange: 12, frontMarkScale: 1.8, backSpill: 2, sideEarPct: 2, sideEarLockChance: 0.3,
+  //   2026-11-29 直し：hitSpillChance・hitSpill：正面・横から当たっても、この確率で hitSpill つぶん、こぼれる（背後だけでは、ほとんど起きなかった）。
+  //     multi：撃つ子が 2 人以上いると、ひとりの間隔 ×(1 + everyPer × (人数 - 1))（everyMax まで）・だれかが構えてから gapSec 秒は、ほかの子は構えない。
+  //     遠距離攻撃から、耳拘束には移らない（sideEarLockChance・cross.earLockChance は、なくした）。キスマークは、frontMarkScale 1.8 → 1.2
+  shots: { collectEvery: 5, collectRange: 12, frontMarkScale: 1.2, backSpill: 2, sideEarPct: 2, hitSpillChance: 0.45, hitSpill: 1,
+    multi: { gapSec: 0.9, everyPer: 0.25, everyMax: 1.75 },
+    cardSec: 3,   // 当たった札（子ごと）：この秒数のうちに同じ子に当てられると、その子の札に足していく。札も、この秒数で消える
     // 挟み撃ち（2026-11-29。combatShots.shotCross）：反対側どうし（左と右・前と後ろ）の 2 人の弾が windowSec 秒のうちにそろって当たると、挟み撃ち。
-    //   左右：「両耳キス」（耳に弱い +sideEarPct × earMul・両耳に音が残る・earLockChance で耳拘束）／前後：大きなキスマーク（markScale）と、まき散らし spill つぶん
+    //   左右：「両耳キス」（耳に弱い +sideEarPct × earMul・両耳に音が残る）／前後：大きなキスマーク（markScale）と、まき散らし spill つぶん
     //   どちらも、我慢を drainMul 倍吸う。syncChance：撃つ子がいると、反対側の子が合わせて構える（予告「挟み撃ち」が出る）
-    cross: { windowSec: 1.2, syncChance: 0.45, earMul: 4, drainMul: 2, earLockChance: 0.5, markScale: 2.6, spill: 3 } },
+    cross: { windowSec: 1.2, syncChance: 0.45, earMul: 4, drainMul: 2, markScale: 1.4, spill: 3 } },
   // 結界を張る子のウェブ（2026-11-29。combatGimmick.placeBarrier）：k = 開いたノードの割合 × openK ＋ 回り終えた周 × lapK（max まで）
   //   結界の硬さ ×(1 + k)・続くターン +3k・radiusAtLaps 周から囲いの輪 +1・squeezeFrom から、囲いの中にいると毎ターン我慢 -squeezePer × k（果てない）
   barrierWeb: { openK: 1, lapK: 0.4, max: 4, radiusAtLaps: 3, squeezeFrom: 0.6, squeezePer: 0.008 },
@@ -1532,6 +1537,13 @@ export const B = deepFreeze(withStage1Rework({
     rpOnClear: 60
   },
   // 拠点の強化（data/shopCatalog.js の BASE_UPGRADES）の 1 段あたり
+  // 鍛錬の柱（2026-11-29。battle/heroTrain.js・ui/heroTrainView.js）：雪辱ポイントで、我慢の最大値と部位への抵抗を上げる。
+  //   per：1 段の上げ幅（我慢の最大値は量・抵抗は %）／max：段の上限（かなり高め）／費用：cost × (1 + costGrow × いまの段)
+  //   部位への抵抗：その部位で吸われる量 ×100 / (100 + %)（250 段で 500% → 約 1/6）。抜け出すのに要るクリック数は変えない
+  heroTrain: {
+    maxMp: { per: 30, max: 300, cost: 12, costGrow: 0.06 },
+    guard: { per: 2, max: 250, cost: 10, costGrow: 0.06 }
+  },
   baseUpgradeValues: {
     maxMp: 50, maxHp: 10, expBonus: 0.08,
     entryPick: 1,          // 夢の選び手：入るときのスキルの候補 +1/段（0 段はランダムに 1 つ）
@@ -1837,7 +1849,20 @@ export const B = deepFreeze(withStage1Rework({
 
   // ---- 音 ----
   audio: {
-    maxVoices: 16,
+    maxVoices: 28,   // 2026-11-29：16 → 28（重なる SE が多く、古い音が途中で切れていた）
+    // 2026-11-29（まき散らしなどで、音がぶつぶつになる）：
+    //   sameMax：同じ音が同時に鳴る数の上限（SE_TABLE の maxSame で個別に）／sameSkipSec：同じ音が 2 つ以上鳴っていて、この秒数のうちにまた来たら、鳴らさない
+    //   duckFrom：鳴っている数がこれをこえると、新しい音を √(duckFrom / 数) 倍に／maxSources：鳴っている音の部品（発振器・ノイズ）の合計の上限
+    //   上限をこえたときに止めるのは、いちばん早く鳴り終わる音（古い順ではない）
+    sameMax: 3, sameSkipSec: 0.06, duckFrom: 10, maxSources: 400,
+    // 効果音の仕上げ（2026-11-29。core/seMaster.js）：すべての SE を、ひとつの段でまとめる。enabled: false で、前の鳴り方に戻る
+    //   reverbSend：ふつうの音の響きへの送り／reverbClear：耳元の音（乾いて近く）／behindReverbMul：背後の音（遠く）
+    //   exciter：低音の倍音（小さなスピーカー向け）／drive：ゆるい飽和／shelfHighDb・mudCutDb：つや・濁り／comp・limiter：まとめる・割れない
+    //   gainJitter：毎回の大きさの揺らぎ／dupWindowSec・dupGainMul：同じ音が同時に重なったら、あとの音を小さく／noiseCorr：ノイズの左右の似かた
+    fx: { enabled: true, reverbSend: 0.14, reverbClear: 0.05, behindReverbMul: 1.8, reverbSec: 1.6, reverbDamp: 0.55, reverbReturn: 0.9,
+      exciter: 0.3, drive: 1.4, shelfHighDb: 1.5, mudCutDb: -1.5, lowCutHz: 35, makeup: 1.1,
+      comp: { threshold: -18, knee: 12, ratio: 3, attack: 0.004, release: 0.24 }, limiter: { threshold: -3, ratio: 20, attack: 0.001, release: 0.15 },   // 2026-11-29：release を長く（重なったとき、ざらつかない）
+      gainJitter: 0.06, dupWindowSec: 0.035, dupGainMul: 0.55, noiseCorr: 0.7 },
     muffleMinHz: 650,         // 両耳をふさがれたときに、周りの音がここまでこもる
     pitchJitter: 0.06,
     allyGain: 0.7,
@@ -2177,14 +2202,17 @@ export const B = deepFreeze(withStage1Rework({
     bottomMarginPx: 24,
     outlinePx: 3
   },
+  // 2026-11-29：少し透ける（alpha）・早く消える（fadeOutSec 16 → 10・fadeHoldSec 4 → 2.5）・大きくなりすぎない（scale は maxScale まで）
   kissMark: {
     max: 10,
     popSec: 0.12,
-    fadeOutSec: 16,
+    fadeOutSec: 10,
     minDistance: 90,
     sideBias: 0.3,
     sizePx: 240,
-    fadeHoldSec: 4
+    fadeHoldSec: 2.5,
+    alpha: 0.72,
+    maxScale: 1.2
   },
   cursor: { heartColor: '#ff4fa3', size: 32 },
   // 吸われた経験値のポップアップの大きさ：主人公が次のレベルに上がるのに必要な経験値に対する割合で決める

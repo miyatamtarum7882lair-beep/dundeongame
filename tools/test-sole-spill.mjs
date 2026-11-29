@@ -362,11 +362,14 @@ for (const id of ['spillDrop', 'spillSkill', 'spillNode', 'spillPick', 'spillReg
   const e = put(t, 'bigHipBunny', 1);
   t.c.hs.mp = t.c.hs.maxMp;
   const mp0 = t.c.hs.mp;
+  const max0 = t.c.hs.maxMp;
   const n0 = t.c.spills().length;
   t.c.useSkill(e, 'bhDrop', { choiceResolved: true });
   for (let i = 0; i < 400 && (t.c.director.busy() || t.c.stage.busy?.()); i++) { t.c.director.update(0.1); t.c.stage.update?.(0.1); }   // 技の演出を最後まで
   // 技の打撃は 3% まで（その子のしくみ・背後からの一撃のおまけで、少し増えることはある）
-  assert.ok(mp0 - t.c.hs.mp <= Math.round(t.c.hs.maxMp * K.mpCap) * 1.5 + 2, `我慢は 3% まで（-${mp0 - t.c.hs.mp}）`);
+  //   こぼれてレベルが下がると、我慢の最大値も下がる（満タンなら、いまの我慢もいっしょに下がる）。その分は、技の打撃ではないので除く
+  const hit = (mp0 - t.c.hs.mp) - (max0 - t.c.hs.maxMp);
+  assert.ok(hit <= Math.round(max0 * K.mpCap) * 1.5 + 2, `我慢は 3% まで（-${hit}）`);
   assert.ok(t.c.spills().length > n0, '必ずこぼれる');
   assert.equal(t.save.currentRun.spillChain?.n, 1, '連鎖 1');
   // 連鎖：続けて決まると、こぼれが増え、こぼれ技を選びやすく、デバフ
@@ -532,4 +535,144 @@ for (const id of ['spillDrop', 'spillSkill', 'spillNode', 'spillPick', 'spillReg
   assert.equal(t.c.spillChainNow(), 2, '連鎖 2');
 }
 
+// ---- 雪辱ポイントも、こぼれる（2026-11-29） ----
+{
+  const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
+  const R = B.girls.soleImp.spill.stat.rp;
+  const t = setup();
+  t.save.persistent.rp = 1000;
+  const e = t.exp.spawnEnemy('nekoMaid', t.hero.tx + 5, t.hero.ty + 5, 30);
+  withRandom(0, () => t.c.spillFrom(e, 1));
+  const s = t.c.spills().find((x) => x.kind === 'rp');
+  assert.ok(s, '雪辱ポイントがこぼれる');
+  assert.equal(s.amt, Math.round(1000 * R.rate));
+  assert.equal(t.save.persistent.rp, 1000 - s.amt, 'こぼれた分、減る');
+  // 踏めば戻る
+  t.c.spillPick(t.hero, s, { hero: true });
+  assert.equal(t.save.persistent.rp, 1000, '拾い戻せる');
+  assert.equal((t.save.persistent.spillStatPending ?? []).length, 0);
+  // 女の子に拾われると、なくなる（その子が育つ）
+  withRandom(0, () => t.c.spillFrom(e, 1));
+  const s2 = t.c.spills().find((x) => x.kind === 'rp');
+  const lv0 = e.level;
+  const exp0 = e.exp ?? 0;
+  withRandom(0.99, () => t.c.spillPick(e, s2));
+  assert.equal(t.save.persistent.rp, 1000 - s2.amt, '拾われると、戻らない');
+  assert.ok(e.level > lv0 || (e.exp ?? 0) > exp0, '拾った子が育つ');
+  // 拾われなければ、階を移ると戻る
+  withRandom(0, () => t.c.spillFrom(e, 1));
+  const before = t.save.persistent.rp;
+  const s3 = t.c.spills().find((x) => x.kind === 'rp');
+  t.c.spillFloorStart();
+  assert.equal(t.save.persistent.rp, before + s3.amt, '階を移ると戻る');
+  // 1 つの階で perFloor 回まで
+  const t2 = setup();
+  t2.save.persistent.rp = 1000;
+  for (let i = 0; i < R.perFloor + 3; i++) withRandom(0, () => t2.c.spillFrom(null, 1));
+  assert.equal(t2.c.spills().filter((x) => x.kind === 'rp').length, R.perFloor, `1 つの階で ${R.perFloor} 回まで`);
+  // 雪辱ポイントが無ければ、こぼれない
+  const t3 = setup();
+  t3.save.persistent.rp = 0;
+  withRandom(0, () => t3.c.spillFrom(null, 2));
+  assert.ok(!t3.c.spills().some((x) => x.kind === 'rp'));
+}
+// ---- 鍛錬（我慢の最大値・部位への抵抗）：雪辱ポイントで上げる・こぼれる（2026-11-29） ----
+{
+  const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
+  const T = await import('../src/battle/heroTrain.js');
+  const p = createDefaultSave().persistent;
+  p.rp = 100000;
+  const r1 = T.buyTrain(p, B, 'maxMp', 10);
+  assert.equal(r1.n, 10);
+  assert.equal(T.trainMaxMp(p, B), 10 * B.heroTrain.maxMp.per);
+  assert.ok(T.trainCost(B, 'maxMp', 10) > T.trainCost(B, 'maxMp', 0), '段が進むほど高い');
+  T.buyTrain(p, B, 'guard.mouth', 50);
+  assert.equal(T.guardPct(p, 'mouth', B), 50 * B.heroTrain.guard.per);
+  assert.ok(Math.abs(T.guardDrainMul(p, 'mouth', B) - 100 / (100 + 50 * B.heroTrain.guard.per)) < 1e-9);
+  assert.equal(T.guardDrainMul(p, 'bust', B), 1, 'ほかの部位は変わらない');
+  assert.ok(B.heroTrain.maxMp.max >= 200 && B.heroTrain.guard.max >= 200, '上限はかなり高め');
+  const p2 = createDefaultSave().persistent;
+  p2.rp = 5;
+  assert.equal(T.buyTrain(p2, B, 'maxMp', 1).n, 0, '足りなければ上がらない');
+  // 効き目：吸われる量・我慢の最大値（抜け出すクリック数は変えない）
+  const t = setup();
+  const w0 = t.c.weakDrainMul('mouth');
+  const esc0 = t.c.eco.resistanceOf('mouth', { forEscape: true });
+  T.setTrainLv(t.save.persistent, 'guard.mouth', 100);
+  assert.ok(t.c.weakDrainMul('mouth') < w0 * 0.5, '口への抵抗：吸われる量が減る');
+  assert.equal(t.c.eco.resistanceOf('mouth', { forEscape: true }), esc0, '抜け出すクリック数は変わらない');
+  const mp0 = t.c.hs.maxMp;
+  T.setTrainLv(t.save.persistent, 'maxMp', 20);
+  t.c.eco.applyBaseStats();
+  assert.equal(t.c.hs.maxMp, mp0 + 20 * B.heroTrain.maxMp.per, '我慢の最大値が増える');
+  // こぼれる：我慢の最大値・部位への抵抗
+  t.save.persistent.rp = 0;
+  withRandom(0, () => t.c.spillFrom(null, 1));
+  const sm = t.c.spills().find((x) => x.kind === 'mpMax');
+  const sg = t.c.spills().find((x) => x.kind === 'guard');
+  assert.ok(sm && sg && sg.attr === 'mouth', '我慢の最大値と、部位への抵抗がこぼれる');
+  assert.equal(T.trainLv(t.save.persistent, 'maxMp'), 20 - sm.amt);
+  assert.equal(t.c.hs.upMp - (B.baseUpgradeValues.maxMp * (t.save.persistent.baseUpgrades?.maxMp ?? 0)), (20 - sm.amt) * B.heroTrain.maxMp.per, 'こぼれた分、いまの我慢の最大値も減る（レベルが下がった分は別）');
+  t.c.spillPick(t.hero, sm, { hero: true });
+  assert.equal(T.trainLv(t.save.persistent, 'maxMp'), 20, '拾い戻せる');
+  const g = t.exp.spawnEnemy('nekoMaid', t.hero.tx + 6, t.hero.ty + 6, 30);
+  withRandom(0.99, () => t.c.spillPick(g, sg));
+  assert.equal(T.trainLv(t.save.persistent, 'guard.mouth'), 100 - sg.amt, '拾われると、失う');
+}
+// ---- まわりが埋まっていても、こぼれる（2026-11-29） ----
+{
+  const t = setup();
+  // まわり 1〜6 マスを、すべて人で埋める（拘束中・狭い通路のかわり）
+  const H = t.hero;
+  const walk = t.exp.walk.bind(t.exp);
+  t.exp.walk = (x, y) => walk(x, y) && Math.max(Math.abs(x - H.tx), Math.abs(y - H.ty)) !== 1;   // すぐ隣は歩けない
+  const lv0 = t.c.hs.level;
+  const n = t.c.spillFrom(null, 2, { near: true });
+  assert.ok(n > 0 && t.c.spills().length > 0, 'すぐ隣が埋まっていても、外へこぼれる');
+  // どこにも床が無い：経験値は減らない（前は、減ったのに何も落ちなかった）
+  t.exp.walk = () => false;
+  t.exp.spills = [];
+  const lv1 = t.c.hs.level;
+  const exp1 = t.c.hs.exp;
+  assert.equal(t.c.spillFrom(null, 2), 0);
+  assert.ok(t.c.hs.level === lv1 && t.c.hs.exp === exp1, '落ちる先が無ければ、減らない');
+  void lv0;
+}
+// ---- こぼれ拘束：スキルウェブ・壁ぎわで強くなる（2026-11-29） ----
+{
+  const K = B.girls.soleImp.spill.spillBind;
+  const t = setup();
+  const e = t.exp.spawnEnemy('soleImp', t.hero.tx + 1, t.hero.ty, 30);
+  t.c.heroAtWall = () => false;
+  const b0 = t.c.spillBindBoost(e);
+  assert.equal(b0.k, 0);
+  assert.equal(b0.nAdd, 0);
+  // ウェブを進める
+  (t.save.persistent.skillTrees ??= {}).soleImp = { pts: { charm: 99999, cruel: 99999, tease: 99999 }, complete: true };
+  const b1 = t.c.spillBindBoost(e);
+  assert.ok(b1.k > b0.k && b1.nAdd >= 1 && b1.secAdd > 0 && b1.pieceAdd > 0 && b1.callAdd > 0, `ウェブで強くなる（k ${b1.k.toFixed(2)}）`);
+  assert.ok(b1.k <= K.webBoost.max + 1e-9, '上限');
+  // 壁ぎわ
+  t.c.heroAtWall = () => true;
+  const b2 = t.c.spillBindBoost(e);
+  assert.ok(b2.wall && b2.nAdd === b1.nAdd + K.wall.nAdd && b2.secAdd === b1.secAdd + K.wall.secAdd && b2.everyCut >= K.wall.everyCut, '壁ぎわで強くなる');
+  // 実際に：壁ぎわ・ウェブありだと、同じ時間でこぼれる量が多い
+  const run = (wall, web) => {
+    const u = setup();
+    const g = u.exp.spawnEnemy('soleImp', u.hero.tx + 1, u.hero.ty, 30);
+    if (web) (u.save.persistent.skillTrees ??= {}).soleImp = { pts: { charm: 99999, cruel: 99999, tease: 99999 }, complete: true };
+    u.c.heroAtWall = () => wall;
+    u.c.escapeBound = () => {};
+    u.c.bound = { binders: [{ unit: g }], spill: null };
+    u.c.spillBindStart(g, 'soleSpillBind');
+    let n = 0;
+    u.c.on('spillBindBurst', (x) => { n += x.n; });
+    for (let i = 0; i < 8; i++) u.c.spillBindSecond(u.c.bound);
+    u.c.bound = null;
+    return n;
+  };
+  const plain = run(false, false);
+  const strong = run(true, true);
+  assert.ok(strong > plain * 1.5, `こぼれる量：ふつう ${plain} → ウェブ・壁ぎわ ${strong}`);
+}
 console.log('sole spill: ok');

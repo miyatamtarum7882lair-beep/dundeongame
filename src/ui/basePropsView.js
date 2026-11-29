@@ -79,6 +79,26 @@ function drawDoor(g, x, y, prop, persistent, t) {
 }
 
 const DRAW = {
+  // 鍛錬の柱（2026-11-29）：紫に光る石の柱。まわりを、小さなハートの輪がめぐる
+  trainPillar(g, x, y, t) {
+    shadow(g, x, y, 20);
+    box(g, x - 14, y - 70, 28, 66, '#2a1840', '#c9a0ff', 5);
+    const glow = 0.55 + 0.45 * Math.sin(t * 2.4);
+    g.fillStyle = `rgba(201,160,255,${(0.35 + 0.4 * glow).toFixed(3)})`;
+    g.fillRect(x - 8, y - 62, 16, 50);
+    g.font = 'bold 13px sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = '#ffffff';
+    g.fillText('我', x, y - 50);
+    g.fillText('守', x, y - 26);
+    for (let i = 0; i < 4; i++) {
+      const a = t * 1.4 + (i * Math.PI) / 2;
+      g.fillStyle = i % 2 ? '#ff9fd0' : '#c9a0ff';
+      g.font = 'bold 11px sans-serif';
+      g.fillText('♥', x + Math.cos(a) * 22, y - 40 + Math.sin(a) * 7);
+    }
+  },
   // カジノの台（2026-11-28。繁華街の最後の階）
   casinoSlot(g, x, y, t) {
     shadow(g, x, y, 24);

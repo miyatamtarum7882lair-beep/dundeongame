@@ -975,7 +975,7 @@ export function chaseUnits(exp) {
  * 踏みこぼし（2026-11-23。combatSpill.js）：床に落ちた、こぼれ経験値（ピンクのしずく）・こぼれた加護（青いかけら）。
  *   ふわふわ揺れて光る。見えたことのあるマスだけ
  */
-const SPILL_RGB = { exp: '255,122,184', skill: '255,211,107', node: '127,216,255', rare: '127,240,255' };
+const SPILL_RGB = { exp: '255,122,184', skill: '255,211,107', node: '127,216,255', rare: '127,240,255', rp: '184,245,216', mpMax: '201,160,255', guard: '255,179,138' };
 function drawSpills(g, exp, T, time) {
   // 黒い粘液の子の沼（2026-11-29）：黒紫の、ぬらっとした水面。泡がぷくっと上がる
   for (const m of exp.gooSwamp ?? []) {
@@ -1317,13 +1317,13 @@ function drawGoo(g, s, T, time, i) {
     g.fillRect(cx - T * 0.22, floorY - T * 2.6, T * 0.44, T * 2.6);
     g.restore();
   }
-  // 中の印（スキル ★・ノード ◆・レアスキル ✦）
+  // 中の印（スキル ★・ノード ◆・レアスキル ✦・雪辱ポイント 雪・我慢の最大値 我・部位への抵抗 守）
   if (big) {
     g.fillStyle = 'rgba(255,255,255,0.85)';
     g.font = `bold ${Math.round(R * 0.95)}px sans-serif`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(s.kind === 'skill' ? '★' : s.kind === 'rare' ? '✦' : '◆', cx, floorY - R * 0.75 * sy);
+    g.fillText(s.kind === 'skill' ? '★' : s.kind === 'rare' ? '✦' : s.kind === 'rp' ? '雪' : s.kind === 'mpMax' ? '我' : s.kind === 'guard' ? '守' : '◆', cx, floorY - R * 0.75 * sy);
   }
 }
 

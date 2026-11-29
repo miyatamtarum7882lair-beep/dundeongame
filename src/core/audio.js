@@ -7,6 +7,7 @@ import { clamp } from './util.js';
 import { tone, noise, vib, chime, heartbeat } from './synthParts.js';
 import { ENEMY_SYNTH } from './enemySynth.js';
 import { KISS_SE } from '../data/kissSounds.js';
+import { buildSeMaster, makeStereoNoise } from './seMaster.js';
 
 // ---- 仮の合成音（本番の音は assets/se/ に置いて差し替える）----
 export const SYNTH = {
@@ -306,13 +307,20 @@ export class AudioEngine {
       this.muffleFilter = this.ctx.createBiquadFilter();
       this.muffleFilter.type = 'lowpass';
       this.muffleFilter.frequency.value = 20000;
+      // BGM のこもり（SE と分けた。2026-11-29：SE だけ、仕上げの段を通す）
+      this.muffleBgm = this.ctx.createBiquadFilter();
+      this.muffleBgm.type = 'lowpass';
+      this.muffleBgm.frequency.value = 20000;
       this.seBus.connect(this.muffleFilter);
-      this.bgmBus.connect(this.muffleFilter);
-      this.muffleFilter.connect(this.master);
-      this.clearBus.connect(this.master);
+      this.bgmBus.connect(this.muffleBgm);
+      this.muffleBgm.connect(this.master);
+      const F = this.B.audio.fx;
+      this.fx = F?.enabled ? buildSeMaster(this.ctx, F, this.master) : null;   // 効果音の仕上げ（core/seMaster.js）：コンプ・リミッター・低音の倍音・つや・共通の残響
+      this.muffleFilter.connect(this.fx ? this.fx.input : this.master);
+      this.clearBus.connect(this.fx ? this.fx.input : this.master);
       this.master.connect(this.ctx.destination);
       this.applyMuffle();
-      this.noiseBuffer = createNoiseBuffer(this.ctx);
+      this.noiseBuffer = F?.enabled ? makeStereoNoise(this.ctx, { sec: 3, corr: F.noiseCorr ?? 0.7 }) : createNoiseBuffer(this.ctx);   // 左右で少し違うノイズ（湿った音が広がる）
       this.applyVolume();
       this.preload();
     }
@@ -352,6 +360,7 @@ export class AudioEngine {
     const a = this.muffle ?? 0;
     const hz = 20000 * Math.pow(this.B.audio.muffleMinHz / 20000, a);
     this.muffleFilter.frequency.setTargetAtTime(hz, this.ctx.currentTime, 0.15);
+    this.muffleBgm?.frequency.setTargetAtTime(hz, this.ctx.currentTime, 0.15);
   }
 
   // false でモノラル（左右の定位と背後のこもりをなくす）
@@ -401,12 +410,26 @@ export class AudioEngine {
     const vh = params?.variant ? hashString(params.variant) : 0;
     const variantRate = vh ? 0.84 + 0.3 * ((vh % 1000) / 1000) : 1;   // 技ごとに音の高さが違う
     const rate = exact ? 1 : jitter * variantRate * (1 + clamp(vertical, -1, 1) * (B.spatial.verticalPitch ?? 0.04));
-    const level = (def.gain ?? 1) * gain * (ally ? B.audio.allyGain : 1);
+    const F = B.audio.fx ?? {};
+    let level = (def.gain ?? 1) * gain * (ally ? B.audio.allyGain : 1);
+    if (!exact && F.gainJitter) level *= 1 + (Math.random() * 2 - 1) * F.gainJitter;   // 毎回すこし違う大きさ（機械的に聞こえない）
+    // 同じ音が、ほぼ同時に重なった：大きくなりすぎ・位相で「ビーン」と鳴るのを防ぐ（2026-11-29）
+    this.lastPlay ??= new Map();
+    const lastAt = this.lastPlay.get(id) ?? -1;
+    const A = B.audio;
+    const same = this.voices.filter((v) => v.id === id);
+    // 2026-11-29 直し（まき散らしなどで音がぶつぶつになる）：同じ音が、ごく短いあいだに何度も → あとの音は鳴らさない
+    if (same.length >= 2 && now - lastAt < (A.sameSkipSec ?? 0)) return false;
+    if (now - lastAt < (F.dupWindowSec ?? 0)) level *= F.dupGainMul ?? 1;
+    this.lastPlay.set(id, now);
+    // 同じ音は sameMax まで（超えたら、同じ音のいちばん古いものを、すっと止める。ほかの音は止めない）
+    const sameMax = def.maxSame ?? A.sameMax ?? Infinity;
+    while (same.length >= sameMax) this.stealVoice(same.shift());
+    // 混みあっている：鳴っている数が duckFrom をこえるほど、新しい音を少し小さく（仕上げの段で、つぶれて濁らない）
+    if (this.voices.length > (A.duckFrom ?? Infinity)) level *= Math.sqrt(A.duckFrom / this.voices.length);
 
-    // 同時発音の上限。超えたら、いちばん古い音を止める
-    while (this.voices.length >= B.audio.maxVoices) {
-      this.stopVoice(this.voices.shift());
-    }
+    // 同時発音の上限。超えたら、いちばん早く鳴り終わる音を止める（古くても、まだ長く鳴る大事な音は残す）
+    while (this.voices.length >= A.maxVoices) this.stealVoice(this.voiceToSteal());
 
     const voiceGain = ctx.createGain();
     voiceGain.gain.value = level;
@@ -428,8 +451,15 @@ export class AudioEngine {
       extra.push(panner);
     }
     node.connect(clear ? this.clearBus : this.seBus);
+    // 部屋の響きへ送る（耳元の音は乾いて近く、背後の音は響いて遠く。SE_TABLE の reverb で個別に）
+    if (this.fx) {
+      const send = ctx.createGain();
+      send.gain.value = (def.reverb ?? (clear ? F.reverbClear ?? 0.05 : F.reverbSend ?? 0.14)) * (behind ? F.behindReverbMul ?? 1.8 : 1) * (this.seSilenced ? 0 : this.volume.se);
+      node.connect(send).connect(this.fx.reverbIn);
+      extra.push(send);
+    }
 
-    const voice = { voiceGain, extra, sources: [] };
+    const voice = { voiceGain, extra, sources: [], id, at: now, endAt: now };
     let durationSec = 0;
     const buffer = this.buffers.get(id);
     if (buffer) {
@@ -466,9 +496,35 @@ export class AudioEngine {
       signatureLayer(layer, vh);
       durationSec = Math.max(durationSec, layer.end);
     }
+    voice.endAt = now + durationSec;
     this.voices.push(voice);
     voice.timer = window.setTimeout(() => this.releaseVoice(voice), (durationSec + 0.2) * 1000);
+    // 音の部品（発振器・ノイズ）の数の上限（合成音は 1 つで何十もの部品を使う。多すぎると処理が追いつかず、音が途切れる）
+    const cap = A.maxSources ?? Infinity;
+    let total = this.voices.reduce((s, v) => s + v.sources.length, 0);
+    while (total > cap && this.voices.length > 1) {
+      const v = this.voiceToSteal(voice);
+      if (!v) break;
+      total -= v.sources.length;
+      this.stealVoice(v);
+    }
     return true;
+  }
+
+  /** 止める音を選ぶ：いちばん早く鳴り終わる音（keep は除く） */
+  voiceToSteal(keep = null) {
+    let best = null;
+    for (const v of this.voices) if (v !== keep && (!best || v.endAt < best.endAt)) best = v;
+    return best;
+  }
+
+  /** 鳴っている音を、一覧から外して、すっと止める */
+  stealVoice(voice) {
+    if (!voice) return;
+    const i = this.voices.indexOf(voice);
+    if (i >= 0) this.voices.splice(i, 1);
+    window.clearTimeout(voice.timer);
+    this.stopVoice(voice);
   }
 
   /**
@@ -507,6 +563,11 @@ export class AudioEngine {
     src.start(now, start);
     const handle = {
       stopped: false,
+      /** 左右を、なめらかに動かす（耳に吸い付いた子が、主人公の向きで動いた。2026-11-29） */
+      setPan: (p) => {
+        if (handle.stopped || !panner) return;
+        panner.pan.setTargetAtTime(clamp(p, -1, 1), ctx.currentTime, 0.06);
+      },
       fade: (sec = 0.6) => {
         if (handle.stopped) return;
         handle.stopped = true;
@@ -585,12 +646,12 @@ export class AudioEngine {
     const now = this.ctx.currentTime;
     try {
       voice.voiceGain.gain.cancelScheduledValues(now);
-      voice.voiceGain.gain.setTargetAtTime(0, now, 0.01);
-      for (const src of voice.sources) src.stop(now + 0.05);
+      voice.voiceGain.gain.setTargetAtTime(0, now, 0.025);   // 古い音を止めるときも、すっと消す（プツッと切れない）
+      for (const src of voice.sources) src.stop(now + 0.12);
     } catch (error) {
       // すでに止まっている音は無視する
     }
-    window.setTimeout(() => this.disconnectVoice(voice), 150);
+    window.setTimeout(() => this.disconnectVoice(voice), 200);
   }
 
   releaseVoice(voice) {

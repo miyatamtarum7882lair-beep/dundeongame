@@ -15,6 +15,7 @@ import { expNeeded } from './damage.js';
 import { corruptionState } from '../data/corruption.js';
 import { applyDreamToRun } from './dream.js';
 import { hasBlessing, fallRpMul } from '../data/fallBlessings.js';
+import { trainMaxMp } from './heroTrain.js';
 import { shiftCorruption } from '../data/corruption.js';
 import { expGainMul, resistBonus, relicEff } from './heroBonus.js';
 import { RELICS, hasCurse } from '../data/relics.js';
@@ -455,7 +456,7 @@ export class Economy {
     if (!hero) return;
     const u = this.p.baseUpgrades ?? {};
     const V = this.B.baseUpgradeValues;
-    const mp = V.maxMp * (u.maxMp ?? 0);
+    const mp = V.maxMp * (u.maxMp ?? 0) + trainMaxMp(this.p, this.B);   // 鍛錬の柱（2026-11-29）
     const hp = V.maxHp * (u.maxHp ?? 0);
     const dMp = mp - (hero.upMp ?? 0);
     const dHp = hp - (hero.upHp ?? 0);

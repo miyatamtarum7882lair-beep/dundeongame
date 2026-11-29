@@ -255,7 +255,15 @@ export const STAGE2_GIRL_CFG = {
       // こぼれ拘束（2026-11-29。data/spillSkills.js の SPILL_BINDS）：果てない拘束（我慢は ×mpMul しか削れず、最大値の mpKeep より下がらない。経験値は吸わない）。
       //   everySec 秒ごとに、こぼれる（1 + 経過 growSec 秒ごとに +1。nMax まで）。能力は pieceChance（1 回ごと +piecePerTick）
       //   web（黒い粘液の子）：webChance でノードも（1 回の拘束で webMax まで）。maxSec 秒で、満足して離す。拘束に加わっていない子は、seekRange マスの雫を拾いに来る
+      // 2026-11-29：拾いに来る子は、ゆっくり（stepEvery 回の番に 1 歩。拘束中の番は 0.5 秒ごと・glideSec 秒かけて歩く）。
+      //   talkEverySec 秒ごとに、だれかがしゃべる（binderEvery 回に 1 回は、拘束している子）
       spillBind: { mpMul: 0.2, mpKeep: 0.15, everySec: 2, growSec: 4, nMax: 3, pieceChance: 0.06, piecePerTick: 0.02, webChance: 0.45, webMax: 4, maxSec: 16, seekRange: 10,
+        stepEvery: 2, glideSec: 0.9, talkEverySec: 2, binderEvery: 3,
+        // こぼれ拘束を持つ子のスキルウェブ（2026-11-29。combatSpill.spillBindBoost）：k = 開いたノードの割合 × openK ＋ 回り終えた周 × lapK（max まで）
+        //   こぼれる量 +floor(k × nPer)・長く +k × secPer 秒・能力 +k × piecePer・呼ぶ +k × callPer マス・k ≥ fastAt で間隔 -1 秒・k ≥ nodeAt でノードまで（webChance・webMax）
+        webBoost: { openK: 1, lapK: 0.35, max: 3, nPer: 1, secPer: 3, piecePer: 0.05, callPer: 2, fastAt: 1.5, nodeAt: 1, webChance: 0.25, webMax: 2 },
+        // 壁ぎわで捕まった（2026-11-29。combatGirls.heroAtWall）：こぼれる量 +nAdd・長く +secAdd 秒・能力 +pieceAdd・間隔 -everyCut 秒・呼ぶ +callAdd マス
+        wall: { nAdd: 1, secAdd: 4, pieceAdd: 0.08, everyCut: 1, callAdd: 3 },
         // 小さくされているあいだのこぼれ拘束（2026-11-29。だれの拘束でも）：こぼれる量 +nAdd（さらに、まき散らし ×shrinkSpillMul）・長く +secAdd・能力 +pieceAdd・
         //   ノードも webChance（webMax まで）。小さくする魔女自身の拘束なら、さらに witch のぶん（間隔 everySec 秒・まわりを呼ぶ +callRange）
         small: { nAdd: 1, secAdd: 4, pieceAdd: 0.12, webChance: 0.3, webMax: 2, witch: { nAdd: 1, everySec: 1, secAdd: 2, callRange: 4 } } },
@@ -286,7 +294,16 @@ export const STAGE2_GIRL_CFG = {
       perHit: { soleTap: 1, soleTickle: 1, soleNyukko: 1, soleUltMassage: 3, soleUltCenter: 2 }, chance: { soleTap: 0.35, soleTickle: 0.6 },
       course: [2, 3, 4], looseBonus: [80], leakyAt: [50, 80],
       //   web：スキルかノード（主人公のスキルウェブ）も、ひとつこぼれる確率・その階で perFloor まで。skillShare：両方あるとき、スキルになる割合
-      web: { course: 1, ult: 0.5, nyukko: 0.15, perFloor: 1, skillShare: 0.5, rareShare: 0.2 },   // rareShare：開いたレアスキルがあれば、こぼれるもののうち、この割合でレアスキル（2026-11-29）
+      web: { course: 1, ult: 0.5, nyukko: 0.15, perFloor: 1, skillShare: 0.5, rareShare: 0.2 },
+      // 能力のこぼれ（2026-11-29。combatSpill.spillStatTry）：経験値がこぼれた回の chance（とどめのドレインのまき散らしは quietChance）で、
+      //   いまの量の rate（最低 min）が床に落ちる。1 つの階で perFloor 回まで（種類ごと）。
+      //   rp：雪辱ポイント／mpMax：鍛えた我慢の最大値（段）／guard：鍛えた部位への抵抗（段。持っている部位から 1 つ）
+      //   女の子が拾うと、経験値 rpDrain.expPerLevel × (量 / expPer。expMax まで)・ウェブの点 pick.points × webMul で育つ
+      stat: {
+        rp: { chance: 0.25, quietChance: 0.1, rate: 0.03, min: 5, perFloor: 4, expPer: 20, expMax: 4, webMul: 3 },
+        mpMax: { chance: 0.2, quietChance: 0.08, rate: 0.04, min: 1, perFloor: 3, expPer: 3, expMax: 4, webMul: 3 },
+        guard: { chance: 0.2, quietChance: 0.08, rate: 0.05, min: 1, perFloor: 3, expPer: 3, expMax: 4, webMul: 3 }
+      },   // rareShare：開いたレアスキルがあれば、こぼれるもののうち、この割合でレアスキル（2026-11-29）
       //   pick：拾ったときに進むウェブの点（selfMul：あしうら小悪魔・thiefMul：シーフ系統が拾うと、この倍）
       //   2026-11-23：拾った子のウェブの進みを、かなり大きく（経験値 0.3 → 1.5、スキル・ノード 3 → 12）
       pick: { points: { charm: 1.5, cruel: 1.5, tease: 1.5 }, webPoints: { charm: 12, cruel: 12, tease: 12 }, selfMul: 1.5, thiefMul: 1.5 },

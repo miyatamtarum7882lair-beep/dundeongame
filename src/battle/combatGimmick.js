@@ -325,7 +325,8 @@ export const gimmickMethods = {
    * 仕掛けで吸う（場・罠・投げキッス）。MP が尽きたら、その子のシーンへ
    */
   //   noFinish：我慢が尽きても、果てさせない（投げキッスのバニーのリアルタイムの投げキッス。2026-11-28）
-  gimmickDrain(owner, rate, attr = null, label = '', { noFinish = false } = {}) {
+  //   quiet：「我慢 -N」の数字を出さない（遠距離攻撃は、札にまとめて出す。2026-11-29）
+  gimmickDrain(owner, rate, attr = null, label = '', { noFinish = false, quiet = false } = {}) {
     if (!(rate > 0) || this.bound || this.solo || this.defeated) return 0;
     const { B, hs } = this;
     const lv = owner ? lvMul(owner.level, B) : 1;
@@ -341,7 +342,7 @@ export const gimmickMethods = {
         const th = this.theme(owner);
         this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 30 }, to: this.head(owner), shapes: ['dot', 'heart'], colors: ['#c08bff', th.main], count: 8, life: 0.5, spanSec: 0.25, arc: 26, size: [3, 6], glow: true });
       }
-      this.fx({ type: 'damage', delay: 0.15, x: hb.x, y: this.head(hero).y - 30, text: `我慢 -${mp}`, style: 'mp' });
+      if (!quiet) this.fx({ type: 'damage', delay: 0.15, x: hb.x, y: this.head(hero).y - 30, text: `我慢 -${mp}`, style: 'mp' });
       this.emit('drainPulse', { strength: 0.4 });
       this.emit('log', 'gimmickDrained', { label, amount: mp });
     }

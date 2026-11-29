@@ -60,11 +60,25 @@ export const earLockMethods = {
   },
 
   /** その耳の側が、画面の左右のどちらに見えるか（音・文字の向き。-1 左・1 右。真上・真下なら、主人公の向きの左右で弱め） */
+  //   2026-11-29 直し：真上・真下のときは ±0.5 だった → 双子が両耳にいると、二人とも真ん中寄りで、どちらがどちらか分からなかった。±1（その耳の側）に
   earScreenSide(side, unit = null) {
     const hero = this.exp.hero;
     const x = unit ? unit.tx - hero.tx : this.earSideVec(side).x;
     if (x) return Math.sign(x);
-    return (side === 'R' ? 1 : -1) * 0.5;
+    return side === 'R' ? 1 : -1;
+  },
+
+  /**
+   * そのマスに、耳に吸い付いている子がいれば、その耳の左右（-0.9〜0.9）。いなければ null（main.js の spatialAudioOptions から）。
+   *   2026-11-29：吸い付いている子の技・声の音は、マスの位置ではなく、キスの音と同じ耳から（両耳をふさがれていても）
+   */
+  earPanAt(tx, ty) {
+    const L = this.earLocks?.() ?? [];
+    for (const l of L) {
+      const u = this.exp.units.find((x) => x.id === l.id);
+      if (u && u.tx === tx && u.ty === ty) return 0.9 * this.earScreenSide(l.side, u);
+    }
+    return null;
   },
 
   bothEarsLocked() {
@@ -161,8 +175,32 @@ export const earLockMethods = {
   },
 
   /** 主人公が動いた・向きを変えた：ついて来る */
+  //   2026-11-29 直し：両耳（双子など）で振り向くと、二人の行き先が、たがいの今のマスで、ふさがって入れかわれなかった
+  //     （吸い付いた耳と、立っている側が食い違い、音が反対の耳から聞こえた）→ 二人の行き先があいていれば、そろって入れかわる
   earLockFollow() {
+    const L = this.earLocks();
+    if (L.length === 2) {
+      const hero = this.exp.hero;
+      const us = L.map((l) => this.exp.units.find((u) => u.id === l.id));
+      const to = L.map((l) => { const v = this.earSideVec(l.side); return { x: hero.tx + v.x, y: hero.ty + v.y }; });
+      const ok = us.every(Boolean) && to.every((p) => { const u = this.exp.unitAt(p.x, p.y); return this.exp.walk(p.x, p.y) && (!u || us.includes(u)); });
+      if (ok && us.some((u, i) => u.tx !== to[i].x || u.ty !== to[i].y)) {
+        us.forEach((u, i) => {
+          if (u.tx === to[i].x && u.ty === to[i].y) return;
+          u.fromX = u.tx;
+          u.fromY = u.ty;
+          u.moveTo(to[i].x, to[i].y);
+        });
+        us.forEach((u) => u.setDir?.(hero.tx - u.tx, hero.ty - u.ty));
+      }
+    }
     for (const lock of [...this.earLocks()]) this.earLockPlace(lock);
+    // バキュームの録音：吸い付いた子の、いまの側から（向きを変えると、動く）
+    for (const lock of this.earLocks()) {
+      if (lock.style !== 'vacuum') continue;
+      const u = this.exp.units.find((x) => x.id === lock.id);
+      if (u) this.emit('earLockSound', { phase: 'pan', id: lock.id, pan: 0.9 * this.earScreenSide(lock.side, u) });
+    }
   },
 
   /** 主人公が向きを変えた（heroFaced）：吸い付いている子の側へ振り向いたら、振りほどきが 1 回進む */
