@@ -2482,7 +2482,7 @@ export class Exploration extends Emitter {
         this.applyHiding();   // 動いたあとも、隠れんぼの子は見えないまま
       },
       shouldStop: () => Boolean(this.combat.defeated) || (!boundPhase && Boolean(this.combat.bound)),
-      isBusy: () => this.combat.director.busy() || Boolean(this.combat.choice) || Boolean(this.combat.solo) || this.combat.stage.blocksPhase(),
+      isBusy: () => this.combat.director.busy() || Boolean(this.combat.choice) || Boolean(this.combat.solo) || Boolean(this.combat.sandwich) || this.combat.stage.blocksPhase(),
       onDone: () => {
         this.enemyPhase = null;
         onDone?.();
@@ -2492,7 +2492,7 @@ export class Exploration extends Emitter {
   }
 
   phaseBusy() {
-    return Boolean(this.enemyPhase) || Boolean(this.defeatSeq) || Boolean(this.clearSeq) || Boolean(this.combat.rangedPull) || Boolean(this.combat.solo);
+    return Boolean(this.enemyPhase) || Boolean(this.defeatSeq) || Boolean(this.clearSeq) || Boolean(this.combat.rangedPull) || Boolean(this.combat.solo) || Boolean(this.combat.sandwich);   // 挟まれているあいだは、動けない
   }
 
   updatePhase() {

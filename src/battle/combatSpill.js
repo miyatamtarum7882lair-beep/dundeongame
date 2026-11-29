@@ -133,6 +133,14 @@ export const spillMethods = {
     }
     if (piece) { const t = this.spillTiles(1, near)[0]; if (t) this.spillPiece(e, t); }
     if (!made) return 0;
+    // 2026-11-29：主人公の体から、噴き出すしぶき（多いほど高く・たくさん。3 つぶんから、画面のふちが桃色に）
+    {
+      const col = SPILL_LOOK.exp.color;
+      this.fx({ type: 'burst', x: hb.x, y: hb.y - 30, shapes: ['dot', 'bubble', 'heart'], colors: [col, '#ffffff', '#ffd6ec'], count: Math.min(60, 12 + 8 * made), speed: [90, 160 + 30 * Math.min(6, made)], size: [3, 9], life: 0.7, gravity: 420, glow: true });
+      this.fx({ type: 'ring', x: hb.x, y: hb.y - 20, r: 40 + 10 * Math.min(6, made), squash: 0.6, color: col, width: 4, alpha: 0.7, life: 0.4 });
+      if (!quiet && made >= 3) this.fx({ type: 'wash', color: col, alpha: Math.min(0.3, 0.1 + 0.04 * made), mode: 'edge', life: 0.9, inSec: 0.05 });
+      if (!quiet && made >= 4) this.fx({ type: 'shake', power: Math.min(2, 0.6 + 0.2 * made) });
+    }
     this.spillSerial = (this.spillSerial ?? 0) + 1;   // こぼれた回数（こぼれ技が、この技でこぼしたかを見る）
     if (quiet) {
       // 絶頂のドレインに合わせて：大きな知らせとログは出さない（音と、小さなポップアップだけ）
@@ -497,10 +505,16 @@ export const spillMethods = {
     const n = big ? 16 : 3 + 2 * size;
     // 2026-11-28：どこに落ちたか分かるように。主人公から落ちる先へ細い線（すぐ消える）→ 弧を描いて飛ぶ → 落ちたマスが光って残る
     this.fx({ type: 'telegraph', delay, from: { x: from.x, y: from.y - 20 }, to, color: L.color, width: big ? 6 : 3, alpha: 0.55, life: 0.55 });
-    this.fx({ type: 'flow', delay, from: { x: from.x, y: from.y - 20 }, to, shapes: ['dot', 'dot', 'heart'], colors: [L.color, '#ffffff'], count: n, size: [4, big ? 13 : 7 + size], life: 0.5, arc: 80, glow: true });
-    this.fx({ type: 'burst', delay: delay + 0.5, x: to.x, y: to.y + 6, shapes: ['dot'], colors: [L.color, '#ffffff'], count: n, speed: [30, 90], size: [3, 7], life: 0.55, gravity: 160 });
+    // 2026-11-29：生々しく。とろっとした太い流れ（大小の粒・泡）が高く弧を描き、べちゃっと落ちて、しぶきの冠が立つ
+    const arc = 70 + Math.random() * 70;
+    this.fx({ type: 'flow', delay, from: { x: from.x, y: from.y - 20 }, to, shapes: ['dot', 'dot', 'bubble', 'heart'], colors: [L.color, '#ffffff', '#ffd6ec'], count: n + 4, size: [3, big ? 14 : 8 + size * 1.5], life: 0.5, arc, glow: true });
+    this.fx({ type: 'flow', delay: delay + 0.06, from: { x: from.x, y: from.y - 20 }, to, shapes: ['dot'], colors: [L.color], count: 3, size: [2, 4], life: 0.62, arc: arc * 0.8 });   // 糸を引いて、遅れて落ちる粒
+    this.fx({ type: 'burst', delay: delay + 0.5, x: to.x, y: to.y + 6, shapes: ['dot', 'dot', 'bubble'], colors: [L.color, '#ffffff', '#ffd6ec'], count: n + 6, speed: [60, 170], size: [2, 7], life: 0.6, gravity: 380 });   // しぶきの冠
+    this.fx({ type: 'burst', delay: delay + 0.52, x: to.x, y: to.y + 10, shapes: ['dot'], colors: [L.color], count: 6, speed: [20, 60], size: [3, 6], life: 0.8, gravity: 60 });   // 床に飛び散る、重い粒
     this.fx({ type: 'ring', delay: delay + 0.5, x: to.x, y: to.y + 10, r: big ? 34 : 12 + 7 * size, squash: 0.45, color: L.color, width: size >= 2 ? 4 : 3, alpha: 0.85, life: 0.45 });
+    this.fx({ type: 'ring', delay: delay + 0.62, x: to.x, y: to.y + 10, r: big ? 48 : 18 + 9 * size, squash: 0.4, color: '#ffffff', width: 2, alpha: 0.5, life: 0.5 });
     this.fx({ type: 'tileMark', delay: delay + 0.45, x: to.x, y: to.y + 4, size: T * (big ? 1 : 0.6 + 0.15 * size), color: L.color, alpha: 0.9, life: 1.6 });
+    if (!big && size >= 2 && Math.random() < 0.35) this.fx({ type: 'callout', delay: delay + 0.5, x: to.x + 10, y: to.y - 18, text: size >= 3 ? 'べちゃっ……' : 'ぴちゃっ', color: L.color, size: 13 + 2 * size, life: 0.8, rise: 10 });
   },
 
   /**

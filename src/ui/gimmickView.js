@@ -67,46 +67,176 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
     }
   }
 
-  // 3. 結界：ハートの格子の壁（残りの固さの印）
+  // 3. 結界（2026-11-29：リアルに）：足元から立ちのぼる光の膜。上ほど透ける・六角の網目・のぼる光の帯・ゆらぐ屈折・足元の光の輪・ハートの紋。
+  //   女の子は通り抜けられる（膜の上にいると、波紋が立って薄くなる）。叩かれた分だけ、ガラスのように割れる
   for (const b of exp.barriers ?? []) {
     if (!vis(b.x, b.y)) continue;
     const p = tl(b.x, b.y);
-    const beat = 0.5 + 0.5 * Math.sin(time * 3 + b.x + b.y);
+    const seedB = b.x * 7 + b.y * 13;
+    const beat = 0.5 + 0.5 * Math.sin(time * 3 + seedB);
+    const girl = (exp.units ?? []).some((u) => u.kind === 'enemy' && u.hp > 0 && u.tx === b.x && u.ty === b.y);
+    const k = girl ? 0.45 : 1;   // 女の子がすり抜けているあいだは、うすく
+    const top = p.y - T * 0.55;
+    const bot = p.y + T * 0.92;
+    const x0 = p.x + 4;
+    const w = T - 8;
     g.save();
-    g.globalAlpha = 0.32 + 0.12 * beat;
-    g.fillStyle = b.color;
-    g.fillRect(p.x + 3, p.y - T * 0.35, T - 6, T * 1.25);
-    g.globalAlpha = 0.85;
-    g.strokeStyle = b.sub ?? '#ffffff';
-    g.lineWidth = 2;
-    for (let i = 1; i < 4; i++) {
-      const x = p.x + 3 + ((T - 6) * i) / 4;
-      g.beginPath();
-      g.moveTo(x, p.y - T * 0.35);
-      g.lineTo(x, p.y + T * 0.9);
-      g.stroke();
+    // 膜：下ほど濃く、上で消える（色の付いたガラスのよう）
+    const mem = g.createLinearGradient(0, bot, 0, top);
+    mem.addColorStop(0, `${b.color}${Math.round(150 * k).toString(16).padStart(2, '0')}`);
+    mem.addColorStop(0.55, `${b.color}${Math.round(70 * k).toString(16).padStart(2, '0')}`);
+    mem.addColorStop(1, `${b.color}00`);
+    g.fillStyle = mem;
+    g.fillRect(x0, top, w, bot - top);
+    // 屈折のゆらぎ（縦にゆれる、うすい光の筋）
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 3; i++) {
+      const sx = x0 + ((i + 0.5) / 3) * w + Math.sin(time * 1.7 + seedB + i * 2.1) * 5;
+      const grd = g.createLinearGradient(sx - 4, 0, sx + 4, 0);
+      grd.addColorStop(0, 'rgba(255,255,255,0)');
+      grd.addColorStop(0.5, `rgba(255,255,255,${(0.1 * k).toFixed(3)})`);
+      grd.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grd;
+      g.fillRect(sx - 4, top + 6, 8, bot - top - 6);
     }
-    g.shadowColor = b.color;
-    g.shadowBlur = 14;
-    g.lineWidth = 3;
-    g.strokeStyle = b.heartCage ? '#ffffff' : b.color;
-    heartPath(g, p.x + T / 2, p.y + T * 0.28 + Math.sin(time * 3 + b.x) * 2, 13);
+    // のぼる光の帯
+    const band = top + (bot - top) * (1 - ((time * 0.5 + seedB * 0.13) % 1));
+    const bg = g.createLinearGradient(0, band - 8, 0, band + 8);
+    bg.addColorStop(0, `${b.sub ?? '#ffffff'}00`);
+    bg.addColorStop(0.5, `${b.sub ?? '#ffffff'}${Math.round(110 * k).toString(16).padStart(2, '0')}`);
+    bg.addColorStop(1, `${b.sub ?? '#ffffff'}00`);
+    g.fillStyle = bg;
+    g.fillRect(x0, band - 8, w, 16);
+    g.globalCompositeOperation = 'source-over';
+    // 六角の網目（うすく）
+    g.strokeStyle = `rgba(255,255,255,${(0.16 * k * (0.7 + 0.3 * beat)).toFixed(3)})`;
+    g.lineWidth = 1;
+    const hs = 8;
+    g.beginPath();
+    for (let row = 0; row * hs * 1.5 < bot - top; row++) {
+      const yy = top + 10 + row * hs * 1.5;
+      for (let col = 0; col * hs * 1.73 < w; col++) {
+        const xx = x0 + col * hs * 1.73 + (row % 2 ? hs * 0.87 : 0);
+        if (xx > x0 + w - 2) continue;
+        for (let s = 0; s < 6; s++) {
+          const a0 = (Math.PI / 3) * s + Math.PI / 6;
+          const a1 = a0 + Math.PI / 3;
+          g.moveTo(xx + Math.cos(a0) * hs * 0.5, yy + Math.sin(a0) * hs * 0.5);
+          g.lineTo(xx + Math.cos(a1) * hs * 0.5, yy + Math.sin(a1) * hs * 0.5);
+        }
+      }
+    }
     g.stroke();
+    // ふち（左右の光の線）と、足元の光の輪
+    g.shadowColor = b.color;
+    g.shadowBlur = 10;
+    g.strokeStyle = `rgba(255,255,255,${(0.55 * k).toFixed(3)})`;
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(x0 + 0.5, bot);
+    g.lineTo(x0 + 0.5, top + 14);
+    g.moveTo(x0 + w - 0.5, bot);
+    g.lineTo(x0 + w - 0.5, top + 14);
+    g.stroke();
+    g.strokeStyle = b.color;
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.ellipse(p.x + T / 2, bot - 2, w * 0.55, 7, 0, 0, Math.PI * 2);
+    g.stroke();
+    // ハートの紋（ゆっくり脈打つ）
+    g.lineWidth = 2;
+    g.strokeStyle = b.heartCage ? '#ffffff' : (b.sub ?? '#ffffff');
+    g.globalAlpha = (0.55 + 0.35 * beat) * k;
+    heartPath(g, p.x + T / 2, p.y + T * 0.22 + Math.sin(time * 2 + seedB) * 2, 9 + beat * 2);
+    g.stroke();
+    g.globalAlpha = 1;
     g.shadowBlur = 0;
-    // ひび：叩かれた分
+    // のぼる光の粒
+    for (let i = 0; i < 3; i++) {
+      const u = (time * (0.35 + 0.1 * i) + seedB * 0.37 + i * 0.33) % 1;
+      g.fillStyle = `rgba(255,255,255,${(0.7 * (1 - u) * k).toFixed(3)})`;
+      g.fillRect(x0 + 6 + ((i * 17 + seedB * 5) % (w - 12)), bot - u * (bot - top), 2, 2);
+    }
+    // 女の子が、すり抜けている：波紋
+    if (girl) {
+      for (let i = 0; i < 2; i++) {
+        const u = (time * 1.2 + i * 0.5) % 1;
+        g.strokeStyle = `rgba(255,255,255,${(0.6 * (1 - u)).toFixed(3)})`;
+        g.lineWidth = 2;
+        g.beginPath();
+        g.ellipse(p.x + T / 2, p.y + T * 0.3, 8 + u * w * 0.5, 4 + u * 20, 0, 0, Math.PI * 2);
+        g.stroke();
+      }
+    }
+    // ひび：叩かれた分だけ、ガラスのように割れる（枝分かれ）
     if (b.hp < b.maxHp) {
-      g.strokeStyle = '#ffffff';
-      g.lineWidth = 2;
+      const n = Math.min(4, 1 + (b.maxHp - b.hp));
+      g.strokeStyle = 'rgba(255,255,255,0.9)';
+      g.lineWidth = 1.5;
+      g.shadowColor = '#ffffff';
+      g.shadowBlur = 6;
+      const ox = p.x + T * 0.5;
+      const oy = p.y + T * 0.25;
       g.beginPath();
-      g.moveTo(p.x + T * 0.3, p.y - T * 0.2);
-      g.lineTo(p.x + T * 0.55, p.y + T * 0.2);
-      g.lineTo(p.x + T * 0.4, p.y + T * 0.5);
-      g.lineTo(p.x + T * 0.7, p.y + T * 0.8);
+      for (let s = 0; s < n * 2; s++) {
+        const a = (s / (n * 2)) * Math.PI * 2 + seedB;
+        let cx = ox;
+        let cy = oy;
+        g.moveTo(cx, cy);
+        for (let j = 0; j < 3; j++) {
+          cx += Math.cos(a + (j % 2 ? 0.4 : -0.3)) * 9;
+          cy += Math.sin(a + (j % 2 ? 0.4 : -0.3)) * 11;
+          g.lineTo(cx, cy);
+        }
+      }
       g.stroke();
+      g.shadowBlur = 0;
     }
     g.restore();
   }
 
+  // 3b. こすり合わせの、二人の間（2026-11-29。battle/combatSandwich.js）：「間に入る♡」の印。踏むと、二人に挟まれる（果てない。損だけ）
+  for (const pair of combat?.bonds?.active ?? []) {
+    const t = combat.sandwichTile?.(pair);
+    if (!t || !vis(t.x, t.y)) continue;
+    const p = tl(t.x, t.y);
+    const cx = p.x + T / 2;
+    const cy = p.y + T * 0.66;
+    const beat = 0.5 + 0.5 * Math.sin(time * 4 + t.x);
+    const col = combat.theme?.(pair.a)?.main ?? '#ff4fa3';
+    const col2 = combat.theme?.(pair.b)?.main ?? '#ff9fd0';
+    g.save();
+    g.globalAlpha = 0.25 + 0.2 * beat;
+    g.fillStyle = col;
+    g.beginPath();
+    g.ellipse(cx, cy, T * 0.42, T * 0.17, 0, 0, Math.PI * 2);
+    g.fill();
+    g.globalAlpha = 0.9;
+    g.shadowColor = col;
+    g.shadowBlur = 12;
+    g.strokeStyle = col2;
+    g.lineWidth = 2.5;
+    g.setLineDash([6, 5]);
+    g.lineDashOffset = -time * 20;
+    g.beginPath();
+    g.ellipse(cx, cy, T * (0.4 + 0.05 * beat), T * (0.16 + 0.02 * beat), 0, 0, Math.PI * 2);
+    g.stroke();
+    g.setLineDash([]);
+    g.fillStyle = '#ffffff';
+    heartPath(g, cx, cy - T * 0.42 - 4 * beat, 10 + 2 * beat);
+    g.fill();
+    g.shadowBlur = 0;
+    g.font = `bold 13px ${B.ui.fontFamily}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const label = pair.combo ? `間に入る♡（${pair.combo.name}）` : '間に入る♡';
+    g.lineWidth = 3;
+    g.strokeStyle = 'rgba(30,6,20,0.9)';
+    g.strokeText(label, cx, cy - T * 0.78);
+    g.fillStyle = '#ffd6ec';
+    g.fillText(label, cx, cy - T * 0.78);
+    g.restore();
+  }
 
   // 5c. 敵どうしの相乗効果（battle/combatSynergy.js）：二人のあいだを、ハートの点線でつなぐ
   for (const l of combat?.synergyLinks?.() ?? []) {

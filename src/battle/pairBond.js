@@ -14,6 +14,21 @@ import { getMarkScore, markTier, recordMarkEvent } from './learning.js';
 import { memoryOf } from './enemyMemory.js';
 import { unitsLevelDrainMul } from './drainLevel.js';
 import { enemyLevelUp } from './enemyStats.js';
+import { GIRL_COMBOS } from '../data/girlCombos.js';
+
+/** 二人の組み合わせ（data/girlCombos.js。2 人組を先に。無ければ、二人とも入っている 3 人組）。同じ子どうしは無し */
+export function rubComboOf(a, b) {
+  if (!a || !b || a === b) return null;
+  return GIRL_COMBOS.find((c) => c.members.length === 2 && c.members.includes(a) && c.members.includes(b))
+    ?? GIRL_COMBOS.find((c) => c.members.includes(a) && c.members.includes(b)) ?? null;
+}
+/** 組み合わせの二人のこすり合わせ（2026-11-29）：部位の効果を、ぐんと強く（balance.pairBond.comboRub） */
+function comboBoostFx(pair, B) {
+  const R = B.pairBond.comboRub;
+  if (!pair.combo || !R) return;
+  const f = pair.fx;
+  f.mp *= R.mpMul; f.exp *= R.expMul; f.cond *= R.condMul; f.levelGain *= R.levelMul; f.unite *= R.uniteMul; f.weakChance *= R.weakChanceMul; f.watch *= R.watchMul;
+}
 
 // 部位の組み合わせごとの見せ方
 const RUB = {
@@ -205,7 +220,7 @@ export class PairBonds {
         const mul = a.speciesId === b.speciesId ? this.B.sameSpeciesMul
           : sharedGroup(a.speciesId, b.speciesId) ? this.B.relatedMul
             : x === y ? this.B.sameAttrMul : this.B.otherMul;
-        const chance = (c.bound ? this.B.bindStartChance : this.B.startChance) * chanceScale * mul * (hallK.rubMul ?? 1) * crowd;
+        const chance = (c.bound ? this.B.bindStartChance : this.B.startChance) * chanceScale * mul * (hallK.rubMul ?? 1) * crowd * (rubComboOf(a.speciesId, b.speciesId) ? this.B.comboRub?.startMul ?? 1 : 1);   // 組み合わせの二人は、始めやすい
         if (Math.random() >= chance) return null;
         return this.start(a, b);
       }
@@ -224,6 +239,12 @@ export class PairBonds {
       // 前に絆を結んだことのある二人は、慣れていて早い。同じ子どうしは、もっと早い
       speed: (1 + Math.min(this.B.familiarSpeedCap, known * this.B.familiarSpeedPerBond)) * (twin ? this.B.twinSpeedMul : 1) * fx.speed
     };
+    // 組み合わせの二人（2026-11-29）：速く・強く・派手に
+    pair.combo = rubComboOf(a.speciesId, b.speciesId);
+    if (pair.combo) {
+      comboBoostFx(pair, c.B);
+      pair.speed *= this.B.comboRub?.speedMul ?? 1;
+    }
     pair.baseSpeed = pair.speed;
     pair.baseFxSpeed = fx.speed;
     a.bonding = pair;
@@ -255,6 +276,14 @@ export class PairBonds {
       if (!this.active.includes(pair)) return;
       c.fx({ type: 'callout', x: mid.x, y: mid.y + 50, text: 'いいよ……♡', color: tb.main, size: 22, life: 1.4 });
     });
+    if (pair.combo) {
+      const E = pair.combo;
+      c.fx({ type: 'callout', delay: 0.3, x: mid.x, y: mid.y - 130, text: `組み合わせのこすり合わせ「${E.name}」`, color: '#ff4fa3', size: 24, life: 2.4, wobble: 0.08 });
+      c.fx({ type: 'swirl', x: mid.x, y: mid.y - 30, shapes: E.shapes ?? ['heart'], colors: [ta.main, tb.main, '#ffd6ec'], count: 26, r0: 130, r1: 10, turns: 1.2, life: 1.1, size: [6, 11], glow: true });
+      c.fx({ type: 'wash', color: ta.main, alpha: 0.16, mode: 'edge', life: 1.0, inSec: 0.1 });
+      c.later(1.0, () => { if (this.active.includes(pair)) c.speak(a, E.intro?.[0] ?? 'ねえ、いつものあれ……♡'); });
+      c.emit('log', 'girlNote', { text: `${a.name}と${b.name}は、組み合わせ「${E.name}」の二人……こすり合わせが速く、強い。間に入る印（♡）を踏むと、挟まれる` });
+    }
     // 部位ごとの効果を見せる
     if (fx.labels.length) {
       c.later(1.4, () => {
@@ -274,6 +303,7 @@ export class PairBonds {
     const sameN = same ? members.filter((u, i) => i < 2 || (u.rubAttr ?? null) === main).length : 1;
     pair.sameN = sameN;
     pair.fx = rubEffectOf(pair.attrs, this.combat.B, sameN);
+    comboBoostFx(pair, this.combat.B);
     pair.groupMul = 1 + (this.B.memberDrainPer ?? 0) * (members.length - 2);
     pair.speed = (pair.baseSpeed ?? pair.speed) * (pair.fx.speed / (pair.baseFxSpeed ?? 1)) * (1 + (this.B.memberSpeedPer ?? 0) * (members.length - 2));
   }
@@ -355,7 +385,7 @@ export class PairBonds {
         this.applyStage(pair, pair.stage);
       }
       this.overtimeTick(pair, dt, unlimited);   // 見とれて延びた秒数：二人がぐんぐん強くなる（制限なしのあいだは、上限も無い）
-      if (pair.elapsed >= this.durOf(pair) && !unlimited) this.complete(pair);
+      if (pair.elapsed >= this.durOf(pair) && !unlimited && !pair.sandwiching) this.complete(pair);   // 挟まれているあいだは、イベントの終わりで完遂（combatSandwich.js）
     }
   }
 
@@ -697,6 +727,14 @@ export class PairBonds {
       const who = mem[Math.floor(Math.random() * mem.length)];
       c.speak(who, lines[Math.min(lines.length - 1, Math.floor(k * lines.length))]);
     }
+    // 組み合わせの二人：その組の形が渦を巻き、掛け声
+    if (pair.combo) {
+      const E = pair.combo;
+      c.fx({ type: 'swirl', x: mid.x, y: mid.y + attrY, shapes: E.shapes ?? ['heart'], colors: [ta.main, tb.main, '#ffffff'], count: 14 + Math.round(16 * k), r0: 70 + 50 * k, r1: 8, turns: 1, life: 0.9, size: [5, 10], glow: true });
+      c.fx({ type: 'ring', delay: 0.15, x: mid.x, y: mid.y + attrY, r: 100 + 80 * k, color: '#ff4fa3', width: 4, alpha: 0.5 + 0.4 * k, life: 0.8 });
+      if (Math.random() < 0.5) c.fx({ type: 'callout', delay: 0.3, x: mid.x, y: mid.y - 110, text: E.chant?.[Math.floor(Math.random() * (E.chant?.length ?? 1))] ?? '♡', color: '#ff4fa3', size: 18 + 8 * k, life: 1.2, wobble: 0.08 });
+      if (k > 0.5) c.fx({ type: 'shake', power: 0.3 + 0.4 * k });
+    }
     // 見せつけの吸収・熱の伝染・強い演出
     this.watchDrain(pair, k);
     // こすり合わせながら、主人公の弱点を教え合う
@@ -743,6 +781,12 @@ export class PairBonds {
       c.emit('log', changed.length ? 'pairShareHabit' : 'pairStage2', { a: a.name, b: b.name, stage: shared, names: changed.join('と') });
       if (changed.length) c.deepenDebuff(`lose:${(membersOf(pair).find((u) => u.name === changed[0]) ?? a).speciesId}`, `負け癖の共有・${changed.join('と')}`);
       c.fx({ type: 'callout', x: mid.x, y: mid.y + 60, text: changed.length ? '負け癖、半分こ♡' : `${ATTRS[pair.attrs[0]]?.label ?? ''}の技が強化♡`, color: ta.main, size: 22, life: 1.5 });
+      // 組み合わせの二人（2026-11-29）：その組の効果（デバフ・しくみ）が、見ているだけでかかる
+      if (pair.combo && !c.bound && c.comboAtom) {
+        const combo = { entry: pair.combo, def: { name: pair.combo.name }, a, b, c: null };
+        for (const f of pair.combo.fx ?? []) if (['weak', 'meter', 'status', 'density'].includes(f.do)) c.comboAtom(combo, f);
+        c.fx({ type: 'callout', delay: 0.4, x: mid.x, y: mid.y + 90, text: `「${pair.combo.name}」の効果が、こちらにまで……`, color: '#ff4fa3', size: 17, life: 1.8 });
+      }
     }
     c.emit('se', { id: 'pairStage', tx: a.tx, ty: a.ty });
     c.fx({ type: 'ring', x: mid.x, y: mid.y + 40, r: 70, squash: 0.45, color: ta.main, width: 5, alpha: 0.8, life: 0.6 });
@@ -758,11 +802,9 @@ export class PairBonds {
     // 見とれていた時間ぶん、強化が大きくなる
     const gazeK = 1 + (this.B.gaze?.powerPerSec ?? 0) * (pair.gazeSec ?? 0) + (pair.overtimePower ?? 0);   // 見せつけの延長で、さらに
     const power = this.B.completePowerMul * (pair.fx?.unite ?? 1) * gazeK;
-    for (const [u, partner] of [[a, b], [b, a]]) {
-      u.bondPartner = partner;
-      u.bondAttrs = pair.attrs;
-      u.bondPower = Math.max(u.bondPower ?? 1, power);
-    }
+    // 2026-11-29：こすり合わせで、組み合わせ技（ユナイト攻撃）は覚えない。強くなるだけ
+    for (const u of [a, b]) u.bondPower = Math.max(u.bondPower ?? 1, power * (pair.combo ? this.B.comboRub?.powerMul ?? 1 : 1));
+    if (pair.combo) c.comboBondGain?.(pair.combo, 'finish', members);   // 組の絆も深まる
     // 完遂の高揚：組のみんなのレベルが上がり、HP が回復し、しばらく吸う量がさらに上がる
     const lvGain = Math.round((this.B.completeLevelGain ?? 0) * (pair.twin ? this.B.twinMul : 1) * gazeK);
     for (const u of members) {
@@ -794,7 +836,8 @@ export class PairBonds {
     c.fx({ type: 'glyph', x: mid.x, y: mid.y + 46, style: 'heart', color: ta.main, sub: tb.main, r: 80, life: 2.2, spin: 2 });
     c.fx({ type: 'burst', x: mid.x, y: mid.y - 30, shapes: ['heart', 'heart', 'heartLine', 'star'], colors: [ta.main, tb.main, ta.glow, '#ffffff'],
       count: 34, speed: [80, 260], size: [6, 12], life: 1.3, gravity: -40, glow: true });
-    c.fx({ type: 'callout', x: mid.x, y: mid.y + 76, text: `絆の契り：${name}`, color: ta.main, size: 30, life: 2.6, wobble: 0.06 });
+    c.fx({ type: 'callout', x: mid.x, y: mid.y + 76, text: pair.combo ? `組み合わせの完遂「${pair.combo.name}」` : 'こすり合わせの完遂♡', color: ta.main, size: 30, life: 2.6, wobble: 0.06 });
+    void name;
     // 演出の強化：二重の輪・画面いっぱいのハートの雨・高揚の知らせ
     c.fx({ type: 'ring', x: mid.x, y: mid.y - 20, r: 140, color: ta.main, width: 6, alpha: 0.9, life: 1.0 });
     c.fx({ type: 'ring', delay: 0.25, x: mid.x, y: mid.y - 20, r: 220, color: tb.main, width: 4, alpha: 0.7, life: 1.2 });
@@ -809,8 +852,7 @@ export class PairBonds {
     c.later(1.2, () => {
       if (c.exp.units.includes(b)) c.speak(b, 'これで、二人いっしょに……♡ ねえ、次はあなたの番だよ？');
     });
-    const group = sharedGroup(a.speciesId, b.speciesId);
-    c.fx({ type: 'callout', delay: 1.6, x: mid.x, y: mid.y + 108, text: group ? `${ENEMY_GROUPS[group].name}の連携を覚えた` : '二人の連携を覚えた', color: tb.main, size: 18, life: 1.8 });
+    c.fx({ type: 'callout', delay: 1.6, x: mid.x, y: mid.y + 108, text: `二人とも、強くなった（吸う量 ×${(power * (pair.combo ? this.B.comboRub?.powerMul ?? 1 : 1)).toFixed(2)}）`, color: tb.main, size: 18, life: 1.8 });
     c.fx({ type: 'speedLines', x: mid.x, y: mid.y, color: ta.main, count: 60, alpha: 0.5 });
     c.fx({ type: 'flash', delay: 0.2, color: ta.main, alpha: 0.4 });
     c.emit('pairCompleteCutin', { a, b, attrs: pair.attrs });

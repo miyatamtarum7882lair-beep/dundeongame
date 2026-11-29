@@ -147,7 +147,7 @@ export const gimmickMethods = {
         if (dx && dy) { add(hx - dx, hy + dy); add(hx + dx, hy - dy); } else { add(hx - dy, hy + dx); add(hx + dy, hy - dx); }
       }
     } else if (s.shape === 'cage') {
-      const r = s.r ?? 1;
+      const r = (s.r ?? 1) + (this.B.gimmick?.cageRadiusAdd ?? 0);   // 2026-11-29：ひとまわり大きく
       for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (Math.max(Math.abs(x), Math.abs(y)) === r) add(hx + x, hy + y);
     } else if (s.shape === 'line') {
       const sib = this.twinOf(e);
@@ -159,6 +159,12 @@ export const gimmickMethods = {
     return out.filter((t) => map.isWalkable(t.x, t.y) && !this.exp.unitAt(t.x, t.y) && !(t.x === hx && t.y === hy) && !s.exclude?.has(`${t.x},${t.y}`));   // exclude：空けておくマス（ウィッチの媚薬の雫）
   },
 
+  /** 主人公が、その持ち主の囲い（label）の内側にいるか（2026-11-29：結界が大きくなったので、中心と半径で見る） */
+  insideCage(ownerId, label) {
+    const hero = this.exp.hero;
+    return this.barriers().some((b) => b.owner === ownerId && b.label === label && b.cr != null && Math.max(Math.abs(hero.tx - b.cx), Math.abs(hero.ty - b.cy)) < b.cr);
+  },
+
   placeBarrier(e, s) {
     const tiles = this.barrierTiles(e, s);
     if (!tiles.length) return false;
@@ -167,7 +173,8 @@ export const gimmickMethods = {
     for (const [i, t] of tiles.entries()) {
       const old = list.findIndex((b) => b.x === t.x && b.y === t.y);
       if (old >= 0) list.splice(old, 1);
-      list.push({ x: t.x, y: t.y, turns: s.turns, hp: s.hp ?? 1, maxHp: s.hp ?? 1, owner: e.id, color: th.main, sub: th.glow, label: s.label ?? '', heartCage: Boolean(s.heartCage), untilOwnerDies: Boolean(s.untilOwnerDies || s.chain), chain: Boolean(s.chain) });
+      list.push({ x: t.x, y: t.y, turns: s.turns, hp: s.hp ?? 1, maxHp: s.hp ?? 1, owner: e.id, color: th.main, sub: th.glow, label: s.label ?? '', heartCage: Boolean(s.heartCage), untilOwnerDies: Boolean(s.untilOwnerDies || s.chain), chain: Boolean(s.chain),
+        ...(s.shape === 'cage' ? { cx: this.exp.hero.tx, cy: this.exp.hero.ty, cr: (s.r ?? 1) + (this.B.gimmick?.cageRadiusAdd ?? 0) } : {}) });   // 囲いの中心と半径（中にいるかを見る）
       const p = this.body({ tx: t.x, ty: t.y });
       this.fx({ type: 'glyph', delay: 0.04 * i, x: p.x, y: p.y + 42, style: 'heart', color: th.main, sub: th.glow, r: 28, life: 0.7 });
     }

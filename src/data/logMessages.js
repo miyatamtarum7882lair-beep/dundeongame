@@ -1052,7 +1052,7 @@ export const LOG_KINDS = {
   },
   pairComplete: {
     mark: '★', color: 'pink', importance: 'major', se: null,
-    text: '{a}と{b}が絆を結んだ！ ユナイト攻撃「{skill}」を使ってくる'
+    text: '{a}と{b}のこすり合わせが完遂した……二人とも強くなった（組み合わせ技は覚えない）'
   },
   pairInterrupted: {
     mark: '◇', color: 'white', importance: 'minor', se: null,

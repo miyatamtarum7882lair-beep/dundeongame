@@ -63,6 +63,7 @@ export function spitNode(c, e) {
 /** 主人公が、彼女の粘液の檻の中にいるか */
 function inCage(c, e) {
   const hero = c.exp.hero;
+  if (c.insideCage) return c.insideCage(e.id, '粘液の檻');
   return c.barriers().some((b) => b.owner === e.id && b.label === '粘液の檻' && chebyshev(b.x, b.y, hero.tx, hero.ty) <= 1);
 }
 

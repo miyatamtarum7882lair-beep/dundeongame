@@ -66,6 +66,7 @@ import { districtMethods } from './combatDistrict.js';
 import { girlComboMethods } from './combatGirlCombo.js';
 import { enemySynergyMethods } from './combatSynergy.js';
 import { weaknessMethods } from './combatWeakness.js';
+import { sandwichMethods } from './combatSandwich.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 
 // 絶頂の溜めのあいだ、取っておいて弾けた瞬間に出すもの（docs/burst.md 4 章）
@@ -424,6 +425,7 @@ export class Combat extends Emitter {
 
 mixin(Combat,
   heroMethods,
+  sandwichMethods,
   weaknessMethods,
   choiceMethods,
   enemyMethods,

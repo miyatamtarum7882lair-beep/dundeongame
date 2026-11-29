@@ -239,17 +239,18 @@ export const girlComboMethods = {
     const units = this.comboUnits(combo);
     const list = this.barriers();
     let n = 0;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      if (!dx && !dy) continue;
+    const R = 1 + (this.B.gimmick?.cageRadiusAdd ?? 0);   // 2026-11-29：ひとまわり大きく（輪の半径）
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== R) continue;
       const x = hero.tx + dx;
       const y = hero.ty + dy;
       if (!this.exp.map.isWalkable(x, y) || this.exp.unitAt(x, y) || list.some((b) => b.x === x && b.y === y)) continue;
       list.push({ x, y, turns: f.turns, hp: f.hp, maxHp: f.hp, owner: units[0].id, untilOwnerDies: true, heartCage: true, comboCage: true, color: this.theme(units[0]).main, sub: '#ffffff', label: 'ハートの檻' });
       n += 1;
     }
-    this.exp.comboCage = { owners: units.map((u) => u.id), drain: f.drain, x: hero.tx, y: hero.ty, name: combo.def?.name };
+    this.exp.comboCage = { owners: units.map((u) => u.id), drain: f.drain, x: hero.tx, y: hero.ty, r: R, name: combo.def?.name };
     const hb = this.body(hero);
-    this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 90, color: this.theme(units[0]).main, width: 8, alpha: 0.95, life: 1.0 });
+    this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 90 * R, color: this.theme(units[0]).main, width: 8, alpha: 0.95, life: 1.0 });
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 140, text: `ハートの檻（${n} マス・硬さ ${f.hp}）……中にいるあいだ、毎ターン吸われる`, color: this.theme(units[0]).main, size: 20, life: 2.0 });
   },
 
@@ -332,7 +333,7 @@ export const girlComboMethods = {
     const cg = ex.comboCage;
     if (cg) {
       const owners = cg.owners.map((id) => ex.units.find((u) => u.id === id)).filter((u) => alive(this, u));
-      const inside = this.barriers().some((b) => b.comboCage) && hero.tx === cg.x && hero.ty === cg.y;
+      const inside = this.barriers().some((b) => b.comboCage) && Math.max(Math.abs(hero.tx - cg.x), Math.abs(hero.ty - cg.y)) < (cg.r ?? 1);   // 輪の内側
       if (!owners.length || !this.barriers().some((b) => b.comboCage)) ex.comboCage = null;
       else if (inside && !this.bound && !this.solo && !this.defeated) {
         for (const u of owners) this.gimmickDrain(u, cg.drain, this.attrOf?.(u.speciesId) ?? 'bust', 'ハートの檻');

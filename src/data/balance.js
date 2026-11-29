@@ -449,6 +449,12 @@ export const B = deepFreeze(withStage1Rework({
       overtime: { beatSec: 2, levelPerBeat: 6, hpMulPerBeat: 1.12, powerPerBeat: 0.12, maxBeats: 8 }
     },
     view: { scale: 1.9, artAlpha: 0.72, zoomStartSec: 0.5, zoomFullSec: 1.6, zoomMax: 2.8, gazeStartSec: 1.0 },   // 表示の大きさ・絵の透け具合・見とれるまで
+    // 組み合わせの二人（data/girlCombos.js）のこすり合わせ（2026-11-29）：始めやすさ・速さ・部位の効果・完遂の強さの倍率
+    comboRub: { startMul: 3, speedMul: 1.5, mpMul: 1.6, expMul: 1.6, condMul: 1.5, levelMul: 2, uniteMul: 1.4, weakChanceMul: 1.5, watchMul: 1.5, powerMul: 1.3 },
+    // 二人の間（2026-11-29。battle/combatSandwich.js）：主人公から markRange マス以内で、二人の両方の隣に「間に入る♡」の印。踏むとイベント（果てない）
+    //   beats 拍（beatSec 秒ごと）挟まれる：我慢 -mpPerBeat（最大値の mpKeep より下がらない）・濃さ +densityPerBeat・こすり合わせ +rubSecPerBeat 秒
+    //   終わり：完遂。二人は Lv+levelGain・強さ ×powerMul（組み合わせの二人は ×comboMul）・部位の一時状態 statusTurns ターン・「◯◯に弱い」+weakPct・「誘惑に弱い」+temptPct
+    sandwich: { markRange: 6, beats: 6, beatSec: 0.75, mpPerBeat: 0.03, mpKeep: 0.15, densityPerBeat: 10, rubSecPerBeat: 3, levelGain: 12, powerMul: 1.4, comboMul: 1.6, statusTurns: 2, weakPct: 8, temptPct: 6 },
     durationSec: 20,          // 絆が結ばれるまで（上限 20 秒）
     stages: [7, 14],         // 能力上昇 → 負け癖の共有・部位の技の強化
     startChance: 0.3,         // 主人公の1ターンごと、隣り合った二人が始める確率（見えている二人だけ）
@@ -2554,6 +2560,7 @@ export const B = deepFreeze(withStage1Rework({
   },
   // 強敵の仕掛け（battle/combatGimmick.js）
   gimmick: {
+    cageRadiusAdd: 1,   // 2026-11-29：囲む結界（cage）・ハートの檻を、ひとまわり大きく（輪の半径 +1）
     decoyPower: 0.35,     // 分身の技の強さ（本体の何倍）
     decoyBindChance: 0.8, // 分身は、隣にいると、この確率で抱きついて拘束してくる（ほかの子の拘束にも加わる）
     decoyBindDrain: 0.6,  // 分身に拘束されているときの、吸われる量（本体の何倍）

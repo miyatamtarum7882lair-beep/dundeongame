@@ -7,6 +7,7 @@ import { loadSpriteSheet } from './spriteSheet.js';
 import { TILE, DECO } from '../dungeon/generate.js';
 import { tileFeet, depthRow, visibleRange } from '../dungeon/gridMath.js';
 import { treeComplete } from '../battle/skillTree.js';
+import { drawFloorTexture, drawWallShadow, drawLighting, tileHash } from './mapRealism.js';
 import { drawDistrictFloor, drawDistrictWall, drawDistrictCeiling, drawDistrictUnder, drawDistrictOver, districtIndoor } from './districtView.js';
 
 // 草原（ステージ2）の色
@@ -143,6 +144,23 @@ export class DungeonView {
       g.fillRect(px, py + 41, T, 2);
       g.fillRect(px + (y % 2 ? 20 : 42), py + 20, 2, 21);
       g.fillRect(px + (y % 2 ? 42 : 20), py + 43, 2, 21);
+      // 2026-11-29：レンガ 1 つずつの濃淡・ところどころの苔・上のふちの光・足元の影
+      const rows = [[20, 21, y % 2 ? 20 : 42], [43, 21, y % 2 ? 42 : 20]];
+      rows.forEach(([ry, rh, cut], ri) => {
+        for (const [bx, bw] of [[0, cut], [cut + 2, T - cut - 2]]) {
+          const h = tileHash(x * 2 + (bx ? 1 : 0), y * 2 + ri, 5);
+          g.fillStyle = h < 0.5 ? `rgba(0,0,0,${(0.05 + 0.12 * h).toFixed(3)})` : `rgba(255,235,255,${(0.02 + 0.05 * (h - 0.5)).toFixed(3)})`;
+          g.fillRect(px + bx, py + ry, bw, rh);
+          if (tileHash(x, y, 30 + ri) < 0.12) {   // 苔
+            g.fillStyle = 'rgba(80,140,90,0.22)';
+            g.fillRect(px + bx + 2, py + ry + rh - 5, Math.max(4, bw * 0.6), 4);
+          }
+        }
+      });
+      g.fillStyle = 'rgba(255,240,255,0.12)';
+      g.fillRect(px, py, T, 2);
+      g.fillStyle = 'rgba(0,0,0,0.25)';
+      g.fillRect(px, py + T - 4, T, 4);
     } else {
       g.fillStyle = COLORS.wallFlat;
       g.fillRect(px, py, T, T);
@@ -789,6 +807,7 @@ export class DungeonView {
     const dimKind = dream ? 'dream' : city ? 'city' : meadow;
     const cityT = city ? map.terrain : null;   // 繁華街の街区（districtTerrains.js）
     const indoor = city && districtIndoor(cityT);
+    const texKind = dream ? 'dream' : city ? 'city' : meadow ? 'grass' : brothel ? 'carpet' : 'stone';   // 床の質感の種類
     // 草原：歩けない所・まだ見ていない所・地図の外は、深い森の梢（黒くしない）。繁華街は、街の屋根
     if (meadow || city || dream) {
       const fx0 = Math.floor(camX / T) - 1;
@@ -827,6 +846,9 @@ export class DungeonView {
           else if (map.deco[i] === DECO.STEPS) this.drawSteps(g, x, y);         // 上がる階段
           else if (map.deco[i] === DECO.BOOKS) this.drawBooks(g, x, y);        // 崩れた書庫の、散らばった本
         }
+        // 2026-11-29：リアルに（床の質感・壁ぎわの影。ui/mapRealism.js）
+        if (t !== TILE.STAIRS) drawFloorTexture(g, texKind, x, y, T);
+        drawWallShadow(g, map, x, y, T, meadow ? 0.28 : 0.5);
         if (!map.visible[i]) this.dim(g, x, y, dimKind);
       }
     }
@@ -932,6 +954,11 @@ export class DungeonView {
     }
     if (city) drawDistrictOver(g, exp, T, camX, camY, lw, lh, time);   // 雨の裏通り：雨
     g.restore();
+    // 明かり（2026-11-29）：主人公のまわりは暖かく明るく、遠くほど暗い
+    if (exp.hero) {
+      const hr = exp.hero.renderTile(p);
+      drawLighting(g, dream ? 'dream' : city ? 'city' : meadow ? 'meadow' : brothel ? 'brothel' : 'dungeon', hr.x * T + T / 2 - camX, hr.y * T + T * 0.2 - camY, lw, lh, T, time);
+    }
     drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time);   // 追いかけている子（お尻シーフのイベント）の居場所
     layoutOverlays(this.overlays, B);
   }
@@ -1018,42 +1045,79 @@ function drawKisses(g, exp, T, time) {
  *   スキル・ノードは大きく、中に印（★・◆）が透けて見える
  */
 function drawGoo(g, s, T, time, i) {
-  const rgb = s.potion ? '255,60,170' : SPILL_RGB[s.kind] ?? SPILL_RGB.exp;   // 媚薬入り（ウィッチサキュバス）：濃い桃色
   const big = s.kind !== 'exp';
   const seed = s.seed ?? i;
-  const cx = s.x * T + T / 2;
-  const floorY = s.y * T + T * 0.72;
-  const wob = Math.sin(time * 2.6 + seed) * 0.08;
-  const R = T * (big ? 0.34 : [0.17, 0.26, 0.36][Math.min(3, s.size ?? 2) - 1]);   // 経験値の雫：重なるほど大きく（小・中・大）
-  // 床に広がった水たまり（平たく、ふちがゆっくりうねる）
-  g.fillStyle = `rgba(${rgb},0.35)`;
+  // 2026-11-29：生々しく・1 粒ずつ違う。形（ふくらみの数・かたより・背の高さ）・色（乳白・桃・濃い桃・肌色）・粘り（垂れる糸の数）・まわりのしぶき
+  const rnd = (k) => tileHash(Math.floor(seed * 1000), k, 91);
+  const TINTS = [[255, 122, 184], [255, 190, 218], [236, 72, 150], [255, 150, 165], [250, 105, 170]];
+  const base = s.potion ? [255, 60, 170] : s.kind === 'exp' ? TINTS[Math.floor(rnd(4) * TINTS.length)] : (SPILL_RGB[s.kind] ?? SPILL_RGB.exp).split(',').map(Number);
+  const rgb = base.join(',');
+  const deep = base.map((v) => Math.round(v * 0.55)).join(',');
+  const cx = s.x * T + T / 2 + (rnd(7) - 0.5) * T * 0.18;
+  const floorY = s.y * T + T * 0.72 + (rnd(8) - 0.5) * T * 0.1;
+  const lobes = 3 + Math.floor(rnd(1) * 4);
+  const skew = (rnd(2) - 0.5) * 0.5;
+  const tall = 0.75 + rnd(3) * 0.6;
+  const visc = Math.floor(rnd(5) * 4);
+  const sizeJ = 0.85 + rnd(6) * 0.35;
+  // 落ちた直後は、べちゃっと広がっていく（はじめて描いたときから 1.2 秒）
+  s.drawT0 ??= time;
+  const settle = Math.min(1, (time - s.drawT0) / 1.2);
+  const ease = 1 - (1 - settle) ** 3;
+  const wob = Math.sin(time * (2 + rnd(9)) + seed) * 0.07 + (1 - ease) * 0.25 * Math.sin(time * 18);
+  const R = T * (big ? 0.34 : [0.17, 0.26, 0.36][Math.min(3, s.size ?? 2) - 1]) * sizeJ;   // 経験値の雫：重なるほど大きく（小・中・大）
+  // 床に広がった水たまり：ふくらみのある、ぬれた形。ふちにつや
+  const pr = R * (1.05 + 0.35 * ease);
+  g.fillStyle = `rgba(${deep},0.32)`;
   g.beginPath();
-  for (let k = 0; k <= 16; k++) {
-    const a = (k / 16) * Math.PI * 2;
-    const r = R * 1.25 * (1 + 0.12 * Math.sin(a * 3 + time * 1.3 + seed));
-    const px = cx + Math.cos(a) * r;
+  for (let k = 0; k <= 20; k++) {
+    const a = (k / 20) * Math.PI * 2;
+    const r = pr * (1 + 0.16 * Math.sin(a * lobes + seed) + 0.08 * Math.sin(a * 2 + time * 0.8 + seed));
+    const px = cx + Math.cos(a) * r * (1 + skew * Math.cos(a) * 0.4);
     const py = floorY + Math.sin(a) * r * 0.32;
     if (k) g.lineTo(px, py); else g.moveTo(px, py);
   }
   g.fill();
-  // 本体：ぷるぷる（上下に伸び縮み）。ふちが波打つ、しずくの山
-  const sy = 1 + wob;
-  const sx = 1 - wob * 0.6;
+  g.strokeStyle = 'rgba(255,255,255,0.22)';
+  g.lineWidth = 1.2;
+  g.beginPath();
+  g.ellipse(cx - pr * 0.15, floorY - pr * 0.05, pr * 0.7, pr * 0.18, 0, Math.PI * 1.1, Math.PI * 1.75);
+  g.stroke();
+  // まわりに飛んだしぶき（小さな粒）
+  const sat = 2 + Math.floor(rnd(10) * 4);
+  for (let k = 0; k < sat; k++) {
+    const a = rnd(20 + k) * Math.PI * 2;
+    const d = pr * (1.3 + rnd(30 + k) * 0.9) * (0.5 + 0.5 * ease);
+    const sr = Math.max(1.2, R * (0.08 + rnd(40 + k) * 0.12));
+    const sx0 = cx + Math.cos(a) * d;
+    const sy0 = floorY + Math.sin(a) * d * 0.35;
+    g.fillStyle = `rgba(${rgb},0.75)`;
+    g.beginPath();
+    g.ellipse(sx0, sy0, sr, sr * 0.6, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.6)';
+    g.fillRect(sx0 - sr * 0.4, sy0 - sr * 0.4, 1, 1);
+  }
+  // 本体：ぷるぷる（上下に伸び縮み）。ふくらみが不ぞろいな、ねばった山。広がるほど、低く平たく
+  const sy = (1 + wob) * tall * (1.35 - 0.35 * ease);
+  const sx = (1 - wob * 0.6) * (0.8 + 0.2 * ease);
   const top = floorY - R * 1.5 * sy;
-  g.shadowColor = `rgb(${rgb})`;
-  g.shadowBlur = 12;
-  const grad = g.createRadialGradient(cx - R * 0.3, top + R * 0.5, 2, cx, floorY - R * 0.5, R * 1.4);
-  grad.addColorStop(0, 'rgba(255,255,255,0.9)');
-  grad.addColorStop(0.35, `rgba(${rgb},0.95)`);
-  grad.addColorStop(1, `rgba(${rgb},0.75)`);
+  g.shadowColor = `rgba(${rgb},0.8)`;
+  g.shadowBlur = 6;
+  const grad = g.createRadialGradient(cx - R * 0.3 + skew * R, top + R * 0.5, 2, cx, floorY - R * 0.3, R * 1.5);
+  grad.addColorStop(0, 'rgba(255,255,255,0.85)');
+  grad.addColorStop(0.3, `rgba(${rgb},0.92)`);
+  grad.addColorStop(0.8, `rgba(${rgb},0.82)`);
+  grad.addColorStop(1, `rgba(${deep},0.85)`);
   g.fillStyle = grad;
   g.beginPath();
   g.moveTo(cx - R * sx, floorY);
-  for (let k = 0; k <= 12; k++) {
-    const u = k / 12;
+  for (let k = 0; k <= 16; k++) {
+    const u = k / 16;
     const a = Math.PI + u * Math.PI;   // 左 → 上 → 右
-    const ripple = 1 + 0.07 * Math.sin(u * Math.PI * 5 + time * 4 + seed);
-    const px = cx + Math.cos(a) * R * sx * ripple;
+    const ripple = 1 + 0.06 * Math.sin(u * Math.PI * 5 + time * 4 + seed) + 0.1 * Math.sin(u * Math.PI * lobes + seed);
+    const lean = skew * Math.sin(u * Math.PI) * R * 0.5;
+    const px = cx + Math.cos(a) * R * sx * ripple + lean;
     const py = floorY - R * 0.2 + Math.sin(a) * R * 1.3 * sy * ripple;
     g.lineTo(px, py);
   }
@@ -1061,14 +1125,48 @@ function drawGoo(g, s, T, time, i) {
   g.quadraticCurveTo(cx, floorY + R * 0.25, cx - R * sx, floorY);
   g.fill();
   g.shadowBlur = 0;
-  // 垂れる糸：本体のわきから、ゆっくり伸びて切れる
-  const drip = (time * 0.6 + seed) % 1;
-  g.strokeStyle = `rgba(${rgb},${(0.8 * (1 - drip)).toFixed(3)})`;
-  g.lineWidth = 2.5;
+  // 中の濃いところ（透けて見える奥行き）と、泡
+  const core = g.createRadialGradient(cx + skew * R * 0.3, floorY - R * 0.35 * sy, 1, cx, floorY - R * 0.4 * sy, R * 0.8);
+  core.addColorStop(0, `rgba(${deep},0.35)`);
+  core.addColorStop(1, `rgba(${deep},0)`);
+  g.fillStyle = core;
   g.beginPath();
-  g.moveTo(cx + R * 0.55, floorY - R * 0.5);
-  g.quadraticCurveTo(cx + R * 0.8, floorY - R * 0.2, cx + R * 0.7, floorY + drip * R * 0.6);
-  g.stroke();
+  g.ellipse(cx, floorY - R * 0.45 * sy, R * 0.75 * sx, R * 0.7 * sy, 0, 0, Math.PI * 2);
+  g.fill();
+  const bubbles = Math.floor(rnd(11) * 3);
+  for (let k = 0; k < bubbles; k++) {
+    const up = (time * (0.15 + rnd(50 + k) * 0.2) + rnd(60 + k)) % 1;
+    const bx = cx + (rnd(70 + k) - 0.5) * R * sx;
+    const by = floorY - R * 0.2 - up * R * 1.1 * sy;
+    g.strokeStyle = `rgba(255,255,255,${(0.45 * (1 - up)).toFixed(3)})`;
+    g.lineWidth = 1;
+    g.beginPath();
+    g.arc(bx, by, Math.max(1, R * (0.06 + rnd(80 + k) * 0.06)), 0, Math.PI * 2);
+    g.stroke();
+  }
+  // つや：大きな光と、小さな点
+  g.fillStyle = 'rgba(255,255,255,0.7)';
+  g.beginPath();
+  g.ellipse(cx - R * 0.32 * sx + skew * R * 0.3, top + R * 0.55 * sy, R * 0.22, R * 0.12, -0.5, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.85)';
+  g.fillRect(cx + R * 0.25 * sx, top + R * 0.9 * sy, 2, 2);
+  // 垂れる糸：粘り気のぶん（0〜3 本）。本体のわきから、ゆっくり伸びて切れる
+  for (let k = 0; k < Math.max(1, visc); k++) {
+    const drip = (time * (0.4 + rnd(90 + k) * 0.4) + seed + k * 0.37) % 1;
+    const side = (k % 2 ? -1 : 1) * (0.45 + rnd(100 + k) * 0.3);
+    g.strokeStyle = `rgba(${rgb},${(0.85 * (1 - drip)).toFixed(3)})`;
+    g.lineWidth = 1.5 + rnd(110 + k) * 1.5;
+    g.beginPath();
+    g.moveTo(cx + R * side * sx, floorY - R * 0.5 * sy);
+    g.quadraticCurveTo(cx + R * (side + 0.2 * Math.sign(side)) * sx, floorY - R * 0.15, cx + R * (side + 0.12 * Math.sign(side)) * sx, floorY + drip * R * 0.6);
+    g.stroke();
+    // 糸の先の、ふくらんだ雫
+    g.fillStyle = `rgba(${rgb},${(0.85 * (1 - drip)).toFixed(3)})`;
+    g.beginPath();
+    g.arc(cx + R * (side + 0.12 * Math.sign(side)) * sx, floorY + drip * R * 0.6, 1.5 + drip * 1.5, 0, Math.PI * 2);
+    g.fill();
+  }
   // 媚薬入り：中にハートが透けて見え、ゆっくり脈打つ
   if (s.potion) {
     g.fillStyle = `rgba(255,255,255,${(0.55 + 0.35 * Math.sin(time * 5 + seed)).toFixed(3)})`;
@@ -1097,14 +1195,6 @@ function drawGoo(g, s, T, time, i) {
     g.textBaseline = 'middle';
     g.fillText(s.kind === 'skill' ? '★' : s.kind === 'rare' ? '✦' : '◆', cx, floorY - R * 0.75 * sy);
   }
-  // つや（大きい光と、小さい点）
-  g.fillStyle = 'rgba(255,255,255,0.75)';
-  g.beginPath();
-  g.ellipse(cx - R * 0.35, top + R * 0.45, R * 0.2, R * 0.12, -0.5, 0, Math.PI * 2);
-  g.fill();
-  g.beginPath();
-  g.arc(cx + R * 0.25, top + R * 0.75, R * 0.06, 0, Math.PI * 2);
-  g.fill();
 }
 
 /** イベントの床（u.eventZone = { tiles, color }）：脈打つ光のマスと、ふちのハート */

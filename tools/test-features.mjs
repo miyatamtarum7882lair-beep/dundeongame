@@ -108,21 +108,17 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.deepEqual(save.persistent.weak ?? {}, {}, '見ているだけでは、永続デバフは付かない');
   assert.ok(logs.some((l) => l.kind === 'pairStage2'));
   for (let t = 0; t < 12; t += 0.5) combat.bonds.update(0.5);
-  assert.equal(a.bondPartner, b);
-  assert.equal(b.bondPartner, a);
+  // 2026-11-29：こすり合わせで、組み合わせ技（ユナイト攻撃）は覚えない。強くなるだけ
+  assert.equal(a.bondPartner, undefined, '連携技は覚えない');
+  assert.equal(b.bondPartner, undefined);
+  assert.ok((a.bondPower ?? 1) > 1, '完遂で、強くなる');
   assert.equal(save.persistent.pairBonds['kissDevil|thiefChan'].completed, 1, '絆は永続で記録');
   assert.equal(combat.bonds.active.length, 0);
-  // ユナイト攻撃：隣にいる二人が、同時に吸って、二人がかりで拘束する
   a.moveTo(6, 5);
   b.moveTo(6, 6);
-  combat.hs.maxMp = 99999; combat.hs.mp = 99999;   // MP が残っていれば、二人がかりの拘束へ（尽きたら、二人のシーン：test-solo-scene.mjs）
-  const mp = combat.hs.mp;
+  combat.hs.maxMp = 99999; combat.hs.mp = 99999;
   withRandom(0.01, () => combat.enemyDecide(a, { dist: 1, sees: true }));
-  assert.ok(logs.some((l) => l.kind === 'uniteAttack'));
-  assert.ok(combat.hs.mp < mp);
-  assert.ok(combat.bound, '二人がかりで拘束');
-  assert.equal(combat.bound.binders.length, 2);
-  assert.ok(combat.bound.binders.every((x) => x.unite));
+  assert.ok(!logs.some((l) => l.kind === 'uniteAttack'), 'ユナイト攻撃は出ない');
 }
 
 // こすり合わせ中に攻撃すると止まる。強化はそのまま

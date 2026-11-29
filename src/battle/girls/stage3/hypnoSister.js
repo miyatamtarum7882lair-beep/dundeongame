@@ -24,6 +24,7 @@ export const hypnoOf = (c) => c.meter(K);
 /** 主人公が、彼女の祈りの結界の中にいるか（結界の輪の内側） */
 function inPrayer(c, e) {
   const hero = c.exp.hero;
+  if (c.insideCage) return c.insideCage(e.id, '祈りの結界');
   return c.barriers().some((b) => b.owner === e.id && b.label === '祈りの結界' && chebyshev(b.x, b.y, hero.tx, hero.ty) <= 2);
 }
 

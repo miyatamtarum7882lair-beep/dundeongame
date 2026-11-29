@@ -461,6 +461,7 @@ export const signatureMethods = {
 
   /** 主人公が、そのマスへ歩いた（exploration.doMove から。dx, dy は動いた向き）：滑る・座りこむ */
   sigHeroStepped(x, y, dx = 0, dy = 0, depth = 0) {
+    if (!depth && !this.defeated && this.sandwichStep?.(x, y)) return;   // こすり合わせの二人の間に入った：イベント（combatSandwich.js）
     if (!depth && !this.defeated) this.spillHeroStep?.(x, y);   // 踏みこぼし：こぼれたものを踏んだら、拾い戻す（combatSpill.js）
     if (!depth && !this.defeated) this.earLockFollow?.();   // 耳拘束：吸い付いている子が、耳の側について来る
     if (!depth && !this.defeated) this.girlEach('heroStep', x, y);   // 女の子ごとのしくみ（床に残った投げキッス など）

@@ -14,7 +14,7 @@ import { collectDebuffs } from './debuffPanel.js';
 import { isEvolved, evoState } from '../battle/skillEvolution.js';
 import { getMarkScore, markTier, MARK_TIER_NAMES } from '../battle/learning.js';
 import { DEBUG_ACTIONS } from '../core/debugTools.js';
-import { uniteNameOf, rubAttrsOf } from '../battle/pairBond.js';
+import { uniteNameOf, rubAttrsOf, rubLabelOf } from '../battle/pairBond.js';
 import { BASE_UPGRADES, upgradeDesc } from '../data/shopCatalog.js';
 import { ensureEconomy } from '../battle/economy.js';
 import { memoryLines } from '../battle/enemyMemory.js';
@@ -298,7 +298,7 @@ export function openGameMenu(o) {
     for (const [key, rec] of bonds) {
       const other = key.split('|').find((x) => x !== id) ?? id;
       const name = ENEMIES_BY_ID[other]?.name ?? other;
-      bondCard.append(el('div', `♥ ${name}と ${rec.completed} 回　ユナイト「${uniteNameOf(rubAttrsOf(id, other))}」`, { color: themeOf(other).main, fontWeight: 'bold', fontSize: '13px' }));
+      bondCard.append(el('div', `♥ ${name}と ${rec.completed} 回こすり合わせた（${rubLabelOf(rubAttrsOf(id, other))}）`, { color: themeOf(other).main, fontWeight: 'bold', fontSize: '13px' }));
     }
     detail.append(bondCard);
 

@@ -4,6 +4,7 @@
 //   壁：噴水・屋台・カウンター・ソファ・酒場のテーブル・カジノのテーブル・樽・小屋の壁・がらくた・がれき（壊せる）・建物
 //   上に重ねる：スポットライト（クラブ）・賭けのイベントの印・雨（雨の裏通り）
 import { DECO } from '../dungeon/generate.js';
+import { drawRichDistrictWall } from './districtWalls.js';
 
 const hash = (x, y, k = 0) => {
   let n = (x * 374761393 + y * 668265263 + k * 2147483647) | 0;
@@ -244,6 +245,7 @@ export function drawDistrictWall(g, T, x, y, deco, face, terrain, time) {
     default:
       break;
   }
+  if (face && drawRichDistrictWall(g, T, x, y, terrain, time)) return true;   // 2026-11-29：街区ごとに作り込んだ壁（ui/districtWalls.js）
   if (!INDOOR.has(terrain)) return false;
   // 屋内の壁：クラブは黒い壁にネオン管、酒場は板張り、カジノは金の壁紙
   if (face) {
