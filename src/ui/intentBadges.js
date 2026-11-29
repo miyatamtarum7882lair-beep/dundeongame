@@ -406,7 +406,7 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
     if (u.telegraph?.kind === 'area') sub = sub ? `${sub}（塗られたマスの外へ）` : '塗られたマスの外へ出れば外れる';
     if (it.tasteEdge) sub = `♡ 好み：まだ薄い（濃くなるまで焦らす）${sub ? `　${sub}` : ''}`;
     let base = it.label ?? (it.edge ? `${st.label}（焦らし）` : st.label);
-    if (!it.label && it.skillId && isSpillSkill(it.skillId)) base = `${base}（こぼれ）`;   // こぼれ技（2026-11-29）：経験値・能力がこぼれる
+    if (!it.label && it.skillId && (it.spill || isSpillSkill(it.skillId))) base = `${base}（こぼれ）`;   // こぼれ技（2026-11-29）：経験値・能力がこぼれる
     const text = it.pending ? `${base}（構え）` : base;
     if (it.mark) drawLureMark(g, o, u, it, B, time, scale);
     const cx = o.x;

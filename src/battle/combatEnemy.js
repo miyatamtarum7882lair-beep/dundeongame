@@ -309,6 +309,7 @@ export const enemyMethods = {
       // 構えている技があれば、それが次の行動
       const pend = e.pendingSkill;
       e.intent = pend ? { kind: this.intentKind(e, { category: pend.category, skillId: pend.skillId }), skillId: pend.skillId, pending: true } : this.rollIntent(e, plan);
+      if (e.intent?.skillId && this.spillSkillOf?.(e, e.intent.skillId)) e.intent.spill = true;   // 予告の札に「（こぼれ）」
       if (e.intent?.kind === 'showOff' || e.intent?.kind === 'mockRub') plan.shows += 1;
       if (e.intent?.kind === 'combo' || e.intent?.kind === 'unite' || (e.intent?.kind === 'mockRub' && e.intent.partnerId != null)) {
         plan.leaders.add(e.id);
@@ -817,7 +818,7 @@ export const enemyMethods = {
     }
     else if (mpLoss > 0) pl.mpTried = true;   // 吸おうとした（MP が 1 で止まっていても、尽きたところへの一撃）
     // こぼれ技（2026-11-29）：我慢は、1 回の技で最大値の mpCap まで（拘束のあいだは、ふつう）
-    const spillSk = isSpillSkill(skillId) && !this.bound;
+    const spillSk = (this.spillSkillOf?.(e, skillId) ?? isSpillSkill(skillId)) && !this.bound;   // ウェブの外周でこぼれ技になった技も（combatSpill.js）
     if (spillSk) {
       const cap = Math.round(hs.maxMp * (B.girls.soleImp.spill.spillSkill?.mpCap ?? 0.03)) - (pl.spillMp ?? 0);
       mpLoss = Math.max(0, Math.min(mpLoss, cap));

@@ -4,6 +4,18 @@
 //   段は点の累計で決まる（stageNeed を順に足した値に届いたら、その段）
 import { SKILL_TREES, BRANCH_IDS, BRIDGES, ZONE_SIZE, MINOR_NODES, lapReward } from '../data/skillTrees.js';
 import { LINEAGE_CORES, WEB_SLOTS, lineageOf } from '../data/lineages.js';
+import { outerNodes } from '../data/girlOuter.js';
+
+// 外周（2026-11-29。data/girlOuter.js）：各ゾーンの段 6・7。ゾーンの段は 1〜4、段 5 は伸びきり（ブリッジ）
+export const OUTER_SIZE = 2;
+const FULL = (B) => B.skillTree.stageNeed.length;   // 1 周を回り終える段（外周の最後）
+/** その枝の i 段目（0 始まり）のノード。0〜3 ゾーン・4 ブリッジ・5〜6 外周 */
+export function webNodeOf(speciesId, branch, i) {
+  if (i <= ZONE_SIZE) return SKILL_TREES[speciesId]?.[branch]?.[i] ?? null;
+  return outerNodes(speciesId)?.[branch]?.[i - ZONE_SIZE - 1] ?? null;
+}
+/** 開いた外周の数（段 → 0〜OUTER_SIZE） */
+const outerOpen = (stage) => Math.max(0, Math.min(OUTER_SIZE, stage - ZONE_SIZE - 1));
 
 export function treeDefOf(speciesId) {
   return SKILL_TREES[speciesId] ?? null;
@@ -84,10 +96,13 @@ export function addTreePoints(p, speciesId, points, B) {
   const lapBefore = lapSnapshot(st, B);
   for (const [branch, n] of Object.entries(points ?? {})) {
     if (!BRANCH_IDS.includes(branch) || !(n > 0)) continue;
-    const before = Math.min(ZONE_SIZE, stageOfPoints(st.pts[branch], B).stage);
+    const raw0 = stageOfPoints(st.pts[branch], B).stage;
+    const before = Math.min(ZONE_SIZE, raw0);
     st.pts[branch] = Math.round((st.pts[branch] + n) * 100) / 100;
-    const after = Math.min(ZONE_SIZE, stageOfPoints(st.pts[branch], B).stage);
+    const raw1 = stageOfPoints(st.pts[branch], B).stage;
+    const after = Math.min(ZONE_SIZE, raw1);
     for (let s = before + 1; s <= after; s++) events.push({ kind: 'treeStage', speciesId, branch, stage: s, node: def[branch]?.[s - 1] ?? null });
+    for (let s = Math.max(raw0, ZONE_SIZE + 1) + 1; s <= raw1; s++) events.push({ kind: 'treeStage', speciesId, branch, stage: s, outer: true, node: webNodeOf(speciesId, branch, s - 1) });   // 外周
   }
   // ブリッジ：隣り合う 2 つのゾーンが、両方とも伸びきった
   for (const br of openBridges(p, speciesId, B)) {
@@ -113,6 +128,8 @@ export function treeEffects(p, speciesId, B) {
     for (let i = 0; i < n; i++) out.push(...(def[b]?.[i]?.effects ?? []));   // ゾーン
     const m = minorOpenCount(st.pts?.[b] ?? 0, B);   // 小さなノード
     for (let i = 0; i < m; i++) out.push(...(MINOR_NODES[b]?.[i]?.effects ?? []));
+    const o = outerOpen(stageOfPoints(st.pts?.[b] ?? 0, B).stage);   // 外周
+    for (let i = 0; i < o; i++) out.push(...(webNodeOf(speciesId, b, ZONE_SIZE + 1 + i)?.effects ?? []));
   }
   for (const br of openBridges(p, speciesId, B)) out.push(...(def[br.a]?.[ZONE_SIZE]?.effects ?? []));   // ブリッジ
   if (st.complete) out.push(...(def.complete?.effects ?? []));   // 中央
@@ -123,8 +140,10 @@ export function treeEffects(p, speciesId, B) {
     let any = false;
     for (const b of BRANCH_IDS) {
       const pts = st.pts?.[b] ?? 0;
-      const n = Math.min(ZONE_SIZE, lapStageOf(pts, k, B).stage);
+      const raw = lapStageOf(pts, k, B).stage;
+      const n = Math.min(ZONE_SIZE, raw);
       for (let i = 0; i < n; i++) out.push(...boostEffects(def[b]?.[i]?.effects, f));
+      for (let i = 0; i < outerOpen(raw); i++) out.push(...boostEffects(webNodeOf(speciesId, b, ZONE_SIZE + 1 + i)?.effects, f));   // 外周
       const m = lapMinorOpen(pts, k, B);
       for (let i = 0; i < m; i++) out.push(...boostEffects(MINOR_NODES[b]?.[i]?.effects, f));
       if (n || m) any = true;
@@ -161,7 +180,7 @@ function lapBridges(st, k, B) {
   return BRIDGES.filter((br) => full(br.a) && full(br.b));
 }
 function lapDone(st, k, B) {
-  return BRANCH_IDS.every((b) => lapStageOf(st.pts?.[b] ?? 0, k, B).stage >= B.skillTree.completeAt);
+  return BRANCH_IDS.every((b) => lapStageOf(st.pts?.[b] ?? 0, k, B).stage >= FULL(B));   // 2026-11-29：外周まで開いて、回り終える
 }
 /** 1 周目の効果を、もう一段（f 倍ぶん）強くした効果。技・flag・set は、くり返さない */
 function boostEffects(effects, f) {
@@ -169,6 +188,8 @@ function boostEffects(effects, f) {
   for (const e of effects ?? []) {
     if (e.kind === 'mul' || e.kind === 'skillMul' || e.kind === 'meterGain' || e.kind === 'ultMul') out.push({ ...e, value: 1 + (e.value - 1) * f });
     else if (e.kind === 'meterDrain') out.push({ ...e, per: e.per * f });
+    else if (e.kind === 'pickMul') out.push({ ...e, value: 1 + (e.value - 1) * f });
+    else if (e.kind === 'spillAdd' || e.kind === 'pickReach') out.push({ ...e, add: e.add * f });
     else if (e.kind === 'onHit') out.push({ ...e, chance: (e.chance ?? 1) * f });
     else if (e.kind === 'cfg' && e.add != null) out.push({ ...e, add: e.add * f });
     else if (e.kind === 'cfg' && e.mul != null) out.push({ ...e, mul: 1 + (e.mul - 1) * f });
@@ -182,7 +203,7 @@ export function lapsDone(p, speciesId, B) {
   if (!st || !treeDefOf(speciesId)) return 0;
   let n = 0;
   for (let k = 1; k <= lapsCfg(B).max; k++) {
-    if (k === 1 ? !st.complete : !lapDone(st, k, B)) break;
+    if (k === 1 ? !(st.complete && BRANCH_IDS.every((b) => stageOfPoints(st.pts?.[b] ?? 0, B).stage >= FULL(B))) : !lapDone(st, k, B)) break;   // 1 周目：中央と外周
     n = k;
   }
   return n;
@@ -202,13 +223,13 @@ export function openBridges(p, speciesId, B) {
 }
 
 /** ノードの総数（ゾーン 3 × 大 4・小 4、ブリッジ 3、中央 1） */
-export const WEB_NODE_TOTAL = BRANCH_IDS.length * ZONE_SIZE * 2 + BRIDGES.length + 1;
+export const WEB_NODE_TOTAL = BRANCH_IDS.length * (ZONE_SIZE * 2 + OUTER_SIZE) + BRIDGES.length + 1;   // 外周（2026-11-29）を足して 34
 
 /** 開いたノードの数（全体図の進み具合） */
 export function webOpenCount(p, speciesId, B) {
   const st = p?.skillTrees?.[speciesId];
   if (!st) return 0;
-  const zones = BRANCH_IDS.reduce((n, b) => n + Math.min(ZONE_SIZE, stageOfPoints(st.pts?.[b] ?? 0, B).stage) + minorOpenCount(st.pts?.[b] ?? 0, B), 0);
+  const zones = BRANCH_IDS.reduce((n, b) => { const s = stageOfPoints(st.pts?.[b] ?? 0, B).stage; return n + Math.min(ZONE_SIZE, s) + minorOpenCount(st.pts?.[b] ?? 0, B) + outerOpen(s); }, 0);
   return zones + openBridges(p, speciesId, B).length + (st.complete ? 1 : 0);
 }
 
@@ -289,7 +310,8 @@ export function treeView(p, speciesId, B) {
     return {
       id: b, label: def.branchNames?.[b] ?? null, pts, stage: s.stage, zoneStage: Math.min(ZONE_SIZE, s.stage), next: s.next, from: s.from,
       nodes: (def[b] ?? []).slice(0, ZONE_SIZE).map((node, i) => ({ ...node, got: i < s.stage })),   // ゾーンの大きなノード
-      minors: (MINOR_NODES[b] ?? []).map((node, i) => ({ ...node, got: pts >= minorNeed(i, B), need: minorNeed(i, B) }))   // 小さなノード
+      minors: (MINOR_NODES[b] ?? []).map((node, i) => ({ ...node, got: pts >= minorNeed(i, B), need: minorNeed(i, B) })),   // 小さなノード
+      outers: Array.from({ length: OUTER_SIZE }, (_, i) => webNodeOf(speciesId, b, ZONE_SIZE + 1 + i)).map((node, i) => (node ? { ...node, got: s.stage > ZONE_SIZE + 1 + i } : null))   // 外周
     };
   });
   const open = new Set(openBridges(p, speciesId, B).map((x) => x.id));
@@ -310,7 +332,8 @@ export function treeView(p, speciesId, B) {
     return {
       id: b, label: def.branchNames?.[b] ?? null, pts: local, stage: ls.stage, zoneStage: Math.min(ZONE_SIZE, ls.stage), next: ls.next, from: ls.from,
       nodes: (def[b] ?? []).slice(0, ZONE_SIZE).map((node, i) => ({ ...tag(node), got: i < ls.stage })),
-      minors: (MINOR_NODES[b] ?? []).map((node, i) => ({ ...tag(node), got: local >= minorNeed(i, B), need: minorNeed(i, B) }))
+      minors: (MINOR_NODES[b] ?? []).map((node, i) => ({ ...tag(node), got: local >= minorNeed(i, B), need: minorNeed(i, B) })),
+      outers: Array.from({ length: OUTER_SIZE }, (_, i) => webNodeOf(speciesId, b, ZONE_SIZE + 1 + i)).map((node, i) => (node ? { ...tag(node), got: ls.stage > ZONE_SIZE + 1 + i } : null))
     };
   });
   const lapOpen = new Set(lapBridges(st, k, B).map((x) => x.id));
@@ -356,6 +379,25 @@ export function webCfg(p, speciesId, B, more = []) {
   return val;
 }
 
+// ---- まき散らしの効果（2026-11-29。外周。battle/combatSpill.js） ----
+/** ウェブでこぼれ技になった技 */
+export function webSpillSkills(p, speciesId, B) {
+  const out = new Set();
+  for (const e of treeEffects(p, speciesId, B)) if (e.kind === 'spillSkill') for (const s of e.skills) out.add(s);
+  return out;
+}
+const sumAdd = (p, speciesId, kind, B) => treeEffects(p, speciesId, B).filter((e) => e.kind === kind).reduce((n, e) => n + (e.add ?? 0), 0);
+/** こぼれ技でこぼれる量の上乗せ（つぶん。端数は確率） */
+export function webSpillAdd(p, speciesId, B) { return sumAdd(p, speciesId, 'spillAdd', B); }
+/** 拾ったときの育ち方の倍率 */
+export function webPickMul(p, speciesId, B) {
+  let m = 1;
+  for (const e of treeEffects(p, speciesId, B)) if (e.kind === 'pickMul') m *= e.value;
+  return m;
+}
+/** こぼれに気づくマス数の上乗せ */
+export function webPickReach(p, speciesId, B) { return Math.round(sumAdd(p, speciesId, 'pickReach', B)); }
+
 /** その技の吸う量の倍率（skillMul） */
 export function webSkillMul(p, speciesId, skillId, B) {
   let m = 1;
@@ -375,7 +417,7 @@ export function webMeterGain(p, meterKey, B) {
 function lapSnapshot(st, B) {
   const out = {};
   for (let k = 2; k <= lapsCfg(B).max; k++) {
-    out[k] = { stages: Object.fromEntries(BRANCH_IDS.map((b) => [b, Math.min(ZONE_SIZE, lapStageOf(st.pts?.[b] ?? 0, k, B).stage)])), bridges: new Set(lapBridges(st, k, B).map((x) => x.id)), done: lapDone(st, k, B) };
+    out[k] = { stages: Object.fromEntries(BRANCH_IDS.map((b) => [b, Math.min(ZONE_SIZE, lapStageOf(st.pts?.[b] ?? 0, k, B).stage)])), raw: Object.fromEntries(BRANCH_IDS.map((b) => [b, lapStageOf(st.pts?.[b] ?? 0, k, B).stage])), bridges: new Set(lapBridges(st, k, B).map((x) => x.id)), done: lapDone(st, k, B) };
   }
   return out;
 }
@@ -388,6 +430,7 @@ function lapEvents(st, speciesId, def, before, B) {
     const lap = Number(k);
     const b0 = before[lap];
     for (const b of BRANCH_IDS) for (let s = b0.stages[b] + 1; s <= a.stages[b]; s++) events.push({ kind: 'treeStage', speciesId, lap, branch: b, stage: s, node: def[b]?.[s - 1] ?? null });
+    for (const b of BRANCH_IDS) for (let s = Math.max(b0.raw[b], ZONE_SIZE + 1) + 1; s <= a.raw[b]; s++) events.push({ kind: 'treeStage', speciesId, lap, branch: b, stage: s, outer: true, node: webNodeOf(speciesId, b, s - 1) });
     for (const br of BRIDGES) if (a.bridges.has(br.id) && !b0.bridges.has(br.id)) events.push({ kind: 'webBridge', speciesId, lap, bridge: br.id, branch: br.a, stage: ZONE_SIZE + 1, node: def[br.a]?.[ZONE_SIZE] ?? null });
     if (a.done && !b0.done) events.push({ kind: 'lapComplete', speciesId, lap, node: lapReward(speciesId, lap) });
   }

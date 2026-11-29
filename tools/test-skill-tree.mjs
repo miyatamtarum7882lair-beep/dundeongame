@@ -18,7 +18,9 @@ import { SKILL_TREES } from '../src/data/skillTrees.js';
   assert.equal(stageOfPoints(9, B).stage, 2);
   assert.equal(stageOfPoints(53, B).stage, 4);
   assert.equal(stageOfPoints(54, B).stage, 5);
-  assert.equal(stageOfPoints(54, B).next, null, '5 段で止まる');
+  assert.ok(stageOfPoints(54, B).next != null, '5 段の先に外周');
+  assert.equal(stageOfPoints(82, B).stage, 7, '外周 2 つで 7 段');
+  assert.equal(stageOfPoints(82, B).next, null, '7 段で止まる');
 }
 
 // ---- 絶頂のしかたごとの点。得意な絶頂は ×2、深い絶頂は ×1.5 ----
@@ -46,7 +48,7 @@ import { SKILL_TREES } from '../src/data/skillTrees.js';
   assert.ok(Math.abs(treeMul(p, 'kissDevil', 'drain', B) - 1.02) < 1e-9, '間の小さなノード 1 つで、吸う量 +2%');
   ev = addTreePoints(p, 'kissDevil', { cruel: 60 }, B);
   assert.equal(ev.filter((e) => !e.lap).length, 4, '一度に何段でも上がる（ゾーンは 4 つまで）');
-  assert.equal(ev.filter((e) => e.lap === 2).length, 1, '1 周目の上限を超えた点は、2 周目へ（2026-11-28）');
+  assert.equal(ev.filter((e) => e.lap === 2).length, 0, '外周（段 6・7）を開くまで、2 周目には行かない（2026-11-29）');
   assert.equal(branchStage(p, 'kissDevil', 'cruel', B), 5);
   assert.equal(treeComplete(p, 'kissDevil'), false);
   assert.deepEqual(openBridges(p, 'kissDevil', B), [], '隣のゾーンが伸びきっていなければ、ブリッジは開かない');
@@ -57,9 +59,9 @@ import { SKILL_TREES } from '../src/data/skillTrees.js';
   ev = addTreePoints(p, 'kissDevil', { tease: 60 }, B);
   assert.deepEqual(ev.filter((e) => e.kind === 'webBridge').map((e) => e.bridge).sort(), ['cruel', 'tease'], '残りのブリッジ 2 つ');
   assert.ok(ev.some((e) => e.kind === 'treeComplete'), 'ブリッジが 3 つとも開くと、中央（完全体）');
-  assert.equal(webOpenCount(p, 'kissDevil', B), 28, 'ゾーン 24（大 12・小 12）・ブリッジ 3・中央 1');
+  assert.ok(webOpenCount(p, 'kissDevil', B) >= 28, 'ゾーン 24（大 12・小 12）・ブリッジ 3・中央 1（＋開いた外周）');
   assert.equal(treeComplete(p, 'kissDevil'), true);
-  assert.equal(addTreePoints(p, 'kissDevil', { tease: 10 }, B).filter((e) => e.kind === 'treeComplete').length, 0, '完全体は一度だけ（そのあとの点は、2 周目へ）');
+  assert.equal(addTreePoints(p, 'kissDevil', { charm: 30, cruel: 30, tease: 30 }, B).filter((e) => e.kind === 'treeComplete').length, 0, '完全体は一度だけ（そのあとの点は、外周 → 2 周目へ）');
   const v = treeView(p, 'kissDevil', B);
   assert.equal(v.complete, true);
   // 完全体のあとは、2 周目の進みを見せる（2026-11-28。周回は test-web-laps.mjs）

@@ -21,7 +21,7 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { weakPct } from './weakness.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
 import { rareOwned } from './rareSkill.js';
-import { treeLap, lapsDone } from './skillTree.js';
+import { treeLap, lapsDone, webSpillSkills, webSpillAdd, webPickMul, webPickReach } from './skillTree.js';
 import { heroSpillLocked, heroSpillSkipChance, heroReclaimRange } from './heroUps.js';
 import { isSpillSkill, SPILL_BINDS } from '../data/spillSkills.js';
 
@@ -256,14 +256,14 @@ export const spillMethods = {
    */
   spillSkillDone(e, pl) {
     const K = S(this).spillSkill;
-    if (!K || !isSpillSkill(pl.skillId) || this.bound || this.defeated) return;
+    if (!K || !this.spillSkillOf(e, pl.skillId) || this.bound || this.defeated) return;
     const run = this.save.currentRun;
     const before = this.spillChainNow();
     const chain = Math.min(K.maxChain, before + 1);
     run.spillChain = { n: chain, turn: this.exp.turnCount ?? 0, by: e.id };
     const extra = chain - 1;
     const already = (this.spillSerial ?? 0) > (pl.spillSerial0 ?? 0);
-    const n = (already ? 0 : K.base) + extra;
+    const n = (already ? 0 : K.base) + extra + this.spillWebAdd(e);   // ウェブの外周「こぼし上手」：+1 つぶん
     const piece = Math.random() < (K.pieceChance ?? 0) + (K.piecePer ?? 0) * extra;
     this.spillSkillNow = pl.skillId;
     if (n > 0 || piece) this.spillFrom(e, Math.max(1, n), { piece, label: chain >= 2 ? `こぼれ連鎖 ×${chain}……止まらない` : 'こぼれた……', log: `${e.name}の「${this.skillLabel?.(pl.skillId, e) ?? pl.skillId}」で、経験値がこぼれた${chain >= 2 ? `（こぼれ連鎖 ×${chain}）` : ''}` });
@@ -335,7 +335,7 @@ export const spillMethods = {
     const bound = this.bound;
     if (!bound?.spill || e.kind !== 'enemy' || e.hp <= 0 || e.decoyOf != null || bound.binders.some((b) => b.unit === e)) return false;
     const K = S(this).spillBind;
-    const t = this.spills().filter((s) => chebyshev(s.x, s.y, e.tx, e.ty) <= K.seekRange)
+    const t = this.spills().filter((s) => chebyshev(s.x, s.y, e.tx, e.ty) <= K.seekRange + webPickReach(this.p, e.speciesId, this.B))
       .sort((a, b) => (b.kind !== 'exp') - (a.kind !== 'exp') || chebyshev(a.x, a.y, e.tx, e.ty) - chebyshev(b.x, b.y, e.tx, e.ty))[0];
     if (!t) return false;
     if (!evStepTo(this, e, t)) return false;
@@ -417,12 +417,24 @@ export const spillMethods = {
     return v;
   },
 
+  /** こぼれ技か（数値で決まっているもの・こぼれ拘束・ウェブの外周でこぼれ技になったもの） */
+  spillSkillOf(e, skillId) {
+    if (!skillId) return false;
+    if (isSpillSkill(skillId)) return true;
+    return Boolean(e?.speciesId && webSpillSkills(this.p, e.speciesId, this.B).has(skillId));
+  },
+  /** ウェブの外周「こぼし上手」：こぼれる量の上乗せ（端数は確率） */
+  spillWebAdd(e) {
+    const a = e?.speciesId ? webSpillAdd(this.p, e.speciesId, this.B) : 0;
+    return Math.floor(a) + (Math.random() < a - Math.floor(a) ? 1 : 0);
+  },
+
   /** こぼれ技が連鎖しているあいだ：こぼれ技を選びやすい（×1 + weightPer × 連鎖） */
   spillChainWeights(e, actions) {
     const K = S(this).spillSkill;
     const chain = this.spillChainNow();
     if (!K || chain <= 0) return;
-    for (const a of actions) if (a.skillId && isSpillSkill(a.skillId)) a.weight *= 1 + (K.weightPer ?? 0) * chain;
+    for (const a of actions) if (a.skillId && this.spillSkillOf(e, a.skillId)) a.weight *= 1 + (K.weightPer ?? 0) * chain;
   },
 
   /**
@@ -472,7 +484,7 @@ export const spillMethods = {
     const habit = weakPct(this.p, 'spillHabit') > 0;
     const tiny = this.shrunk?.() ?? false;   // 小さくされているあいだ：こぼれやすい（たくさんこぼれるのは spillFrom）
     if (!habit && Math.random() >= chance * (tiny ? this.B.girlCombo?.shrinkStrikeChanceMul ?? 1 : 1)) return 0;
-    return this.spillFrom(e, n + (habit ? 1 : 0), { label, log: `${e.name}に押しつぶされて、経験値がまわりにまき散らされた（踏めば拾い戻せる。女の子に拾われると、その子が育つ）` });
+    return this.spillFrom(e, n + (habit ? 1 : 0) + this.spillWebAdd(e), { label, log: `${e.name}に押しつぶされて、経験値がまわりにまき散らされた（踏めば拾い戻せる。女の子に拾われると、その子が育つ）` });
   },
 
   /** こぼれる演出：とろっとしたかたまりが、弧を描いて飛び、床でべちゃっと広がる */
@@ -703,7 +715,7 @@ export const spillMethods = {
       this.fx({ type: 'callout', x: to.x, y: this.head(u).y - 62, text: '発情♡', color: '#ff5fb0', size: 16, life: 1.2 });
     }
     const self = u.speciesId === ID;
-    const mul = (self ? C.pick.selfMul * (flag(this, 'snack') ? 1.5 : 1) : 1) * (isThief(u) ? C.pick.thiefMul : 1) * passMul;
+    const mul = (self ? C.pick.selfMul * (flag(this, 'snack') ? 1.5 : 1) : 1) * (isThief(u) ? C.pick.thiefMul : 1) * passMul * webPickMul(this.p, u.speciesId, this.B);   // ウェブの外周「拾い」
     const th = this.theme(u);
     if (s.kind === 'exp') {
       this.gainDrainExperience(u, s.units * mul, { fromHero: false, shown: Math.round(s.exp * mul) });
@@ -835,7 +847,8 @@ export const spillMethods = {
     const C = S(this).seek;
     const thief = isThief(e);
     const self = e.speciesId === ID;
-    const range = thief ? C.thief : self ? C.self : flag(this, 'gather') ? C.othersUp : C.others;
+    const reach = webPickReach(this.p, e.speciesId, this.B);   // ウェブの外周「拾い」：遠くのこぼれにも気づく（拾いに来やすい）
+    const range = (thief ? C.thief : self ? C.self : flag(this, 'gather') ? C.othersUp : C.others) + reach;
     const chance = thief ? C.thiefChance : self ? C.selfChance : flag(this, 'gather') ? C.chanceUp : C.chance;
     if (dist <= 1 && !thief) return false;   // 主人公の隣にいる子は、まず主人公（あしうら小悪魔も。シーフだけは、こぼれが先）
     const t = list.filter((s) => chebyshev(s.x, s.y, e.tx, e.ty) <= range)

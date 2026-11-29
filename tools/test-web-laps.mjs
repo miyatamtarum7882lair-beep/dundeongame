@@ -25,7 +25,7 @@ assert.equal(lapStart(3, B), ONE + ONE * L.needMul[1]);
   const open1 = webOpenCount(p, 'kissBunny', B);
   const drain1 = treeMul(p, 'kissBunny', 'drain', B);
   const ev = addTreePoints(p, 'kissBunny', all(ONE * L.needMul[1]), B);
-  assert.equal(ev.filter((e) => e.kind === 'treeStage' && e.lap === 2).length, 12, '2 周目のノード（ゾーン 4 × 3）');
+  assert.equal(ev.filter((e) => e.kind === 'treeStage' && e.lap === 2).length, 18, '2 周目のノード（ゾーン 4 × 3 ＋ 外周 2 × 3）');
   assert.equal(ev.filter((e) => e.kind === 'webBridge' && e.lap === 2).length, 3, '2 周目のブリッジ');
   const lap2 = ev.find((e) => e.kind === 'lapComplete');
   assert.ok(lap2 && lap2.lap === 2 && lap2.node.name === '必殺技・改', '2 周目の中央：必殺技・改');

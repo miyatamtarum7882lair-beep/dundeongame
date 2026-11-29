@@ -43,6 +43,20 @@ const BASE = (() => {
   return { nodes, edges };
 })();
 
+// 女の子のウェブの外周（2026-11-29）：各ゾーンの線の先（大きなノード 4 の外）に、X0・X1
+const GIRL_OUTER_R = [368, 432];
+const GIRL_BASE = (() => {
+  const nodes = [...BASE.nodes];
+  const edges = [...BASE.edges];
+  for (const z of Object.keys(DIR)) {
+    GIRL_OUTER_R.forEach((r, i) => {
+      nodes.push({ id: `${z}X${i}`, kind: 'outer', zone: z, i, deg: DIR[z], r });
+      edges.push([i ? `${z}X${i - 1}` : `${z}M${ZONE_SIZE - 1}`, `${z}X${i}`]);
+    });
+  }
+  return { nodes, edges };
+})();
+
 // 勇者のウェブだけ：ブリッジの先に、レアスキルのノードが 2 つずつ（data/rareSkills.js）
 //   2026-11-29：外周。各ゾーンの線の先に、大きなノード X0〜X3（OUTER_R）と、少し横に小さなノード Y0〜Y3。X3 の先に、外周のレアスキル 2 つ（OUTER_RARE_R）
 const RARE_R = 470;
@@ -82,14 +96,14 @@ const cache = new Map();
 export function layoutFor(seed = '') {
   if (cache.has(seed)) return cache.get(seed);
   const rot = (seeded(seed, 'rot') - 0.5) * 30;
-  const base = seed === HERO_LAYOUT_SEED ? HERO_BASE : BASE;
+  const base = seed === HERO_LAYOUT_SEED ? HERO_BASE : GIRL_BASE;
   const nodes = base.nodes.map((n, k) => {
     if (n.kind === 'center') return { ...n, x: 0, y: 0 };
     const dd = (seeded(seed, `d${k}`) - 0.5) * (n.kind === 'minor' || n.kind === 'outerMinor' ? 16 : n.kind === 'outer' ? 6 : 10);
     const dr = (seeded(seed, `r${k}`) - 0.5) * (n.kind === 'bridge' || n.kind === 'rare' ? 40 : 26);
     return { ...n, ...at(n.deg + rot + dd, n.r + dr) };
   });
-  const out = { nodes, edges: base.edges, byId: Object.fromEntries(nodes.map((n) => [n.id, n])), radius: base === HERO_BASE ? 770 : 410 };
+  const out = { nodes, edges: base.edges, byId: Object.fromEntries(nodes.map((n) => [n.id, n])), radius: base === HERO_BASE ? 770 : 455 };
   cache.set(seed, out);
   return out;
 }

@@ -1,0 +1,104 @@
+// File: src/data/girlOuter.js
+// 女の子のスキルウェブの外周（2026-11-29。docs/skill-web.md 1 章「外周」）。
+//   各ゾーンの先（大きなノード 4 の、さらに外）に 2 つずつ、1 人 6 つ。段は 6・7（balance.skillTree.stageNeed の 6・7 番目）
+//   中身は、その子の技・しくみから組み立てる（名前だけ子ごとに書く）。最初に使うときに作る（読み込みの順で困らないように）
+//
+//   チャームポイント：外周 1「◯◯の極み」その子の部位の技 ×1.25 ／ 外周 2「こぼれ」
+//     こぼれ技を持つ子：こぼれ技でこぼれる量 +1 つぶん（spillAdd）
+//     持たない子：技を 1 つ、こぼれ技にする（spillSkill。我慢は 3% まで・経験値は直接吸わず、必ずこぼれる）
+//   系統：外周 1 絶頂の瞬間 ×1.1・吸う量 ×1.05 ／ 外周 2 拘束で吸う量 ×1.3
+//   固有：外周 1 その子のしくみの溜まり方 ×1.3（無ければ吸う量 ×1.06）／ 外周 2「拾い」こぼれを拾うと ×1.5 で育つ・3 マス遠くのこぼれにも気づく
+import { ENEMIES_BY_ID, ATTRS } from './enemies.js';
+import { SKILL_DEFS } from './skills.js';
+import { SKILL_STAGES } from './skillStages.js';
+import { isSpillSkill, SPILL_BINDS } from './spillSkills.js';
+import { GIRL_METERS } from './girlMeters.js';
+
+// 名前：[チャーム 1, チャーム 2（こぼれ）, 系統 1, 系統 2, 固有 1, 固有 2（拾い）]
+export const OUTER_NAMES = {
+  thiefChan: ['ちらりの胸元', 'すれ違いのこぼし', '手慣れた抜き取り', '背中の羽交い締め', 'カモの目利き', '落とし物ひろい'],
+  kissDevil: ['唇の極み', 'こぼれるキス', '吸い尽くす唇', '離さない口づけ', 'キスマークの印', '口移しの名人'],
+  peachGal: ['ももの極み', 'ふりふりこぼし上手', 'もものぬくもり搾り', 'おしりクッション', 'とろけ友だち', 'もも色の拾い食い'],
+  jitoMaid: ['じと目の極み', '踏みこぼしの作法', 'お仕置きの踏みつけ', '膝の上のお説教', '観察日誌', 'お掃除の拾い上げ'],
+  sweetOnee: ['よしよしの極み', '甘やかしこぼし', 'とろかす抱擁', '離さない腕の中', '安らぎの手ほどき', '落とし物はお姉さんに'],
+  fallenSister: ['踏みしめの極み', '審判のこぼれ', '罪の搾り取り', '脚の十字架', '数えの儀', 'お布施の拾い集め'],
+  fallenDancer: ['腰つきの極み', 'ばらまきの舞', '舞台の搾り', '鈴の拘束', '熱狂の舞台', 'おひねり拾い'],
+  pinkBreathImp: ['吐息の極み', 'もやの中のこぼし', '肺まで甘く', '唇の封', '桃色の霧', 'もやの中の拾い食い'],
+  bustSuccubus: ['谷間の極み', 'わからせこぼし', '深い谷間の搾り', '谷間の牢', '中毒の刻印', '谷間の受け皿'],
+  plumpGal: ['むちむちの極み', 'むちむちこぼし上手', '太ももの搾り', 'ぎゅうぎゅう抱っこ', '見られたがり', 'こぼれたの、ちょうだい'],
+  nekoMaid: ['肉球の極み', 'ねこの手こぼし', 'ざらざら舌の搾り', 'すりすり拘束', 'つまみ食いの腕', '拾い食いのねこ'],
+  soleImp: ['足裏の極み', 'こぼし上手', 'にゅっこの搾り', '足かせ', 'ほぐしの腕', 'こぼれたの、いただき'],
+  sexyBunny: ['バニーの極み', 'ビームでこぼす', 'お見送りの搾り', 'お見送りの抱擁', 'ゼロ距離の誘い', 'ご祝儀ひろい'],
+  traineeSuccubus: ['見習いの極み', 'はじめてのこぼし', '覚えたての搾り', '練習台の拘束', '自信の芽', 'お手本ひろい'],
+  bustOnee: ['ぱふぱふの極み', 'ぱふぱふこぼし上手', '胸の中の搾り', '胸枕', '甘えさせ上手', 'こぼれたの、胸で受ける'],
+  hipOnee: ['お尻の極み', 'おしおきこぼし上手', 'お尻の下の搾り', 'お尻の座布団', '構えの読み', 'おしおきの取り立て'],
+  hipThief: ['ゆさゆさの極み', '壁際こぼし上手', '行き止まりの搾り', '壁とお尻の挟み', '行き止まりの勘', 'ひろい屋の手'],
+  nigiIdol: ['にぎにぎの極み', '握手会のこぼし', 'ファンの搾り', '離さない握手', '推しの視線', '差し入れひろい'],
+  thighBunny: ['むちももの極み', 'むちももこぼし上手', 'ひざの搾り', 'ひざ枕', '刻まれた印', 'ひざ下の拾い集め'],
+  princess: ['姫の口づけの極み', '姫の吸い出し', '姫の宴の搾り', '姫の抱擁', '姫のわがまま', '献上の受け取り'],
+  witchSuccubus: ['魔女の谷間の極み', '媚薬のこぼし上手', '大釜の搾り', '魔法陣の檻', '媚薬の調合', '雫の採集'],
+  kissBunny: ['投げキッスの極み', 'こぼれる投げキッス', '深いキスの搾り', '唇の封印', 'キスマーク集め', '唇で拾う'],
+  hypnoSister: ['祈りの胸の極み', '暗示のこぼし', '清らかな搾り', 'お祈りの抱擁', '深い催眠', 'お布施の受け取り'],
+  twinAngel: ['ささやきの極み', '子守唄のこぼし', 'とろかしの搾り', '子守唄の拘束', 'しつけの手ほどき', '半分こ'],
+  twinDevil: ['耳かみの極み', '意地悪なこぼし', '両耳の搾り', '耳ふさぎ', 'ないしょの手口', '姉のぶんも拾う'],
+  meltBunny: ['熱いお尻の極み', 'とろけこぼし上手', 'とろけ座りの搾り', 'お尻の椅子', '酔わせ上手', 'とろけた雫すすり'],
+  bigHipBunny: ['大きなお尻の極み', '押し出し上手', 'お尻の下の搾り', '壁際の座り込み', '熱狂の舞台', 'お尻の下の拾い物'],
+  pleadBunny: ['おねだりの極み', 'おねだりこぼし', 'さいごのおねだりの搾り', '指くわえ', 'おねだりの重ね', 'ちょうだいの手'],
+  backBunny: ['背中の極み', 'しごきこぼし上手', '背中ごしの搾り', 'うしろからの抱擁', 'すり抜けの手口', '背中で受ける'],
+  loveBunny: ['両想いの極み', '好きがこぼれる', '両想いの搾り', '谷間に引き寄せ', '恋心の深まり', '好きな人のもの拾い'],
+  pamperOnee: ['ひとりじめの極み', '膝枕こぼし上手', '膝枕の搾り', '胸の中のおやすみ', '依存の深まり', 'わたしだけが拾う'],
+  shrinkWitch: ['見下ろしの極み', '小さくつぶし上手', 'お尻の下の世界の搾り', 'お尻の檻', '縮める魔法の冴え', '小さなこぼれの採集'],
+  gooGirl: ['粘液の極み', '滴りこぼし上手', '飲みこみの搾り', '粘液の沼', '吸いこみの腕', '粘液でからめ取る'],
+  clingBunny: ['くっつきの極み', 'くっつきこぼし', 'ずっといっしょの搾り', '全身でくっつく', 'くっつき癖', 'くっついて拾う'],
+  casinoBunny: ['ハウスの極み', '総取りこぼし上手', '総取りの搾り', '胸でお支払い', '賭けの読み', 'チップの回収']
+};
+
+const nameOfSkill = (id) => SKILL_STAGES[id]?.name ?? id;
+/** その子の、こぼれ技（数値で決まっているもの・こぼれ拘束） */
+export function spillSkillsOfGirl(id) {
+  const e = ENEMIES_BY_ID[id];
+  if (!e) return [];
+  return [e.normalSkill, ...(e.skills ?? []), ...(e.bindSkills ?? [])].filter((s) => s && (isSpillSkill(s) || SPILL_BINDS[s]));
+}
+/** 外周の「こぼれ」で、こぼれ技にする技（こぼれ技を持たない子）：見せる技・誘い・看板の攻めを除いた、はじめの技。無ければ通常攻撃 */
+function learnTarget(e) {
+  const ok = (s) => SKILL_DEFS[s] && !/Ask$|Sig$/.test(s) && SKILL_DEFS[s].fx !== 'pose' && SKILL_DEFS[s].category !== 'bind';
+  return (e.skills ?? []).find(ok) ?? e.normalSkill;
+}
+
+const cache = new Map();
+/** その子の外周（{ charm: [n0, n1], cruel: [...], tease: [...] }。名前が無い子は null） */
+export function outerNodes(id) {
+  if (cache.has(id)) return cache.get(id);
+  const names = OUTER_NAMES[id];
+  const e = ENEMIES_BY_ID[id];
+  if (!names || !e) { cache.set(id, null); return null; }
+  const attr = e.attr;
+  const all = [e.normalSkill, ...(e.skills ?? []), ...(e.bindSkills ?? [])].filter((s) => SKILL_DEFS[s]);
+  const mine = all.filter((s) => SKILL_DEFS[s].attr === attr && SKILL_DEFS[s].category !== 'bind');
+  const binds = (e.bindSkills ?? []).filter((s) => SKILL_DEFS[s]);
+  const spills = spillSkillsOfGirl(id);
+  const meter = Object.keys(GIRL_METERS).find((k) => k.startsWith(`${id}.`));
+  const N = (i, desc, effects, icon = null) => ({ name: names[i], desc, effects, outer: true, ...(icon ? { icon } : {}) });
+  const learn = learnTarget(e);
+  const out = {
+    charm: [
+      N(0, `${ATTRS[attr]?.label ?? ''}の技の吸う量 ×1.25`, [{ kind: 'skillMul', skills: mine.length ? mine : all, value: 1.25 }]),
+      spills.length
+        ? N(1, 'こぼれ技でこぼれる量 +1 つぶん（主人公の経験値・能力が、床にまき散らされる）', [{ kind: 'spillAdd', add: 1 }], 'debuff')
+        : N(1, `「${nameOfSkill(learn)}」がこぼれ技になる（我慢は 3% までしか削らないかわりに、主人公の経験値・能力が必ずこぼれる）`, [{ kind: 'spillSkill', skills: [learn] }], 'skill')
+    ],
+    cruel: [
+      N(2, '絶頂の瞬間の吸い上げ ×1.1・吸う量 ×1.05', [{ kind: 'mul', key: 'climaxDrain', value: 1.1 }, { kind: 'mul', key: 'drain', value: 1.05 }]),
+      N(3, '拘束で吸う量 ×1.3', [{ kind: 'skillMul', skills: binds, value: 1.3 }])
+    ],
+    tease: [
+      meter
+        ? N(4, `「${GIRL_METERS[meter].label}」の溜まり方 ×1.3`, [{ kind: 'meterGain', meter, value: 1.3 }])
+        : N(4, '吸う量 ×1.06', [{ kind: 'mul', key: 'drain', value: 1.06 }]),
+      N(5, 'こぼれを拾うと ×1.5 で育つ・3 マス遠くのこぼれにも気づいて、拾いに来る', [{ kind: 'pickMul', value: 1.5 }, { kind: 'pickReach', add: 3 }], 'passive')
+    ]
+  };
+  cache.set(id, out);
+  return out;
+}

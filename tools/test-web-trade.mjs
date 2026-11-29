@@ -8,7 +8,7 @@ import { generateBaseMap } from '../src/dungeon/baseMap.js';
 
 const T = B.webTrade;
 assert.ok(T.sellGain < T.eraseBase, 'もらえるポイントは、消す値段よりずっと少ない');
-assert.equal(zoneSteps(B).length, 9 * B.skillTree.laps.max, '1 周ぶん：ゾーンのノード 8 つ ＋ 伸びきり。周回のぶんも続けて並ぶ');
+assert.equal(zoneSteps(B).length, 11 * B.skillTree.laps.max, '1 周ぶん：ゾーンのノード 8 つ ＋ 伸びきり ＋ 外周 2。周回のぶんも続けて並ぶ');
 
 // ---- 永続デバフを消す ----
 {
@@ -90,17 +90,17 @@ assert.equal(zoneSteps(B).length, 9 * B.skillTree.laps.max, '1 周ぶん：ゾ�
 // ---- 周回（2026-11-28）：消すときは、いまの周のノードから 1 つずつ。周のノードは高い ----
 {
   const p = createDefaultSave().persistent;
-  addTreePoints(p, 'kissDevil', { charm: 54 + 81, cruel: 54, tease: 54 }, B);   // 魅力のゾーンだけ 2 周目を伸びきり
+  addTreePoints(p, 'kissDevil', { charm: 82 + 123, cruel: 82, tease: 82 }, B);   // 魅力のゾーンだけ 2 周目を伸びきり
   p.rp = 5000;
   const z = zoneState(p, 'kissDevil', 'charm', B);
-  assert.deepEqual([z.opened, z.lap, z.inLap], [18, 2, 9], '2 周目を伸びきった');
+  assert.deepEqual([z.opened, z.lap, z.inLap], [22, 2, 11], '2 周目を伸びきった');
   assert.ok(/^2 周目・/.test(z.last));
-  assert.equal(eraseNodeCost(p, 'kissDevil', 'charm', B), T.eraseBase * 2 + T.erasePerStep * 8, '2 周目のノードは高い');
+  assert.equal(eraseNodeCost(p, 'kissDevil', 'charm', B), T.eraseBase * 2 + T.erasePerStep * 10, '2 周目のノードは高い');
   assert.ok(eraseWebNode(p, 'kissDevil', 'charm', B).ok);
-  assert.equal(zoneState(p, 'kissDevil', 'charm', B).opened, 17, '2 周目のノードから消える');
+  assert.equal(zoneState(p, 'kissDevil', 'charm', B).opened, 21, '2 周目のノードから消える');
   assert.equal(treeComplete(p, 'kissDevil'), true, '1 周目の完全体は、そのまま');
-  for (let i = 0; i < 8; i++) eraseWebNode(p, 'kissDevil', 'charm', B);
-  assert.equal(zoneState(p, 'kissDevil', 'charm', B).opened, 9, '2 周目を消しきると、1 周目に戻る');
+  for (let i = 0; i < 10; i++) eraseWebNode(p, 'kissDevil', 'charm', B);
+  assert.equal(zoneState(p, 'kissDevil', 'charm', B).opened, 11, '2 周目を消しきると、1 周目に戻る');
 }
 
 console.log('web trade: ok');

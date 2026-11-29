@@ -1431,7 +1431,7 @@ export const B = deepFreeze(withStage1Rework({
   //   forget「記憶を薄める」：この冒険で女の子たちのウェブに入った点を webKeep の割合だけ残す。雪辱ポイント ×rpMul
   defeatChoice: { vow: { rpMul: 1.5 }, forget: { rpMul: 0.5, webKeep: 0.5 } },
   skillTree: {
-    stageNeed: [3, 6, 10, 15, 20],   // 各段に上がるのに要る点（1 段目から）。5 段で合計 54 点
+    stageNeed: [3, 6, 10, 15, 20, 12, 16],   // 各段に上がるのに要る点（1 段目から）。1〜4 段：ゾーン・5 段：ブリッジ・6〜7 段：外周（2026-11-29）。合計 82 点で 1 周
     completeAt: 5,                    // 3 本とも、この段に届くと完全体
     // 周回（2026-11-28）：完全体のあとも、同じウェブを 2 周目・3 周目と育てる。周の点は 1 周目の needMul 倍。
     //   周で開いたノードは、1 周目の効果をもう一段（boost 倍ぶん）強くする。周の中央は、その周のごほうび（data/skillTrees.js の lapReward）

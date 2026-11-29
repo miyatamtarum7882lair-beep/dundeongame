@@ -6,7 +6,7 @@
 //     自分で開いたノードも、あとで雪辱ポイントを払えば消せる（消す値段 ≥ eraseBase なので、開いて消すをくり返しても得はしない）
 //   数値は balance.js の webTrade。ウェブの点は persistent.skillTrees[子].pts（battle/skillTree.js）
 import { BRANCH_IDS, ZONE_SIZE, MINOR_NODES, SKILL_TREES } from '../data/skillTrees.js';
-import { treeState, stageOfPoints, minorNeed, lapStart } from './skillTree.js';
+import { treeState, stageOfPoints, minorNeed, lapStart, webNodeOf } from './skillTree.js';
 import { easeWeakness, weakPct } from './weakness.js';
 import { WEAKNESSES } from '../data/weaknesses.js';
 import { DEFEAT_MARKS } from '../data/defeatMarks.js';
@@ -24,6 +24,7 @@ function lapSteps(B) {
   }
   acc += need[ZONE_SIZE];
   out.push({ need: acc, kind: 'full', i: ZONE_SIZE });   // 伸びきり（隣のゾーンも伸びきると、ブリッジが開く）
+  for (let i = ZONE_SIZE + 1; i < need.length; i++) { acc += need[i]; out.push({ need: acc, kind: 'outer', i }); }   // 外周（2026-11-29）
   return out.sort((a, b) => a.need - b.need);
 }
 
@@ -50,7 +51,7 @@ export function zoneState(p, speciesId, zone, B) {
   const steps = zoneSteps(B);
   const opened = steps.filter((s) => pts >= s.need - 1e-9).length;
   const def = SKILL_TREES[speciesId];
-  const base = (s) => (s.kind === 'major' ? def?.[zone]?.[s.i]?.name : s.kind === 'minor' ? MINOR_NODES[zone]?.[s.i]?.name : '伸びきり（ブリッジへ）');
+  const base = (s) => (s.kind === 'major' ? def?.[zone]?.[s.i]?.name : s.kind === 'minor' ? MINOR_NODES[zone]?.[s.i]?.name : s.kind === 'outer' ? `外周・${webNodeOf(speciesId, zone, s.i)?.name ?? ''}` : '伸びきり（ブリッジへ）');
   const nameOf = (s) => (!s ? null : s.lap > 1 ? `${s.lap} 周目・${base(s)}` : base(s));
   // 周回：いまの周（最後に開いたノードの周）と、その周の中の数
   const perLap = steps.filter((s) => s.lap === 1).length;
