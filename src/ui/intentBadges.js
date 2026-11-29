@@ -1,7 +1,7 @@
 // File: src/ui/intentBadges.js
 // 行動予告：敵の頭上に、次の行動をハートの札で出す（combat.planIntents が決めた e.intent）。
 // 「わかっていて、わざと乗る」「離れて避ける」を選べるようにするための表示。
-import { isSpillSkill } from '../data/spillSkills.js';
+import { isSpillSkill, isSpillBind } from '../data/spillSkills.js';
 
 export const INTENT_STYLE = {
   showOff: { label: '見せつけ', color: '#ff7ac8', heart: true },
@@ -406,7 +406,8 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
     if (u.telegraph?.kind === 'area') sub = sub ? `${sub}（塗られたマスの外へ）` : '塗られたマスの外へ出れば外れる';
     if (it.tasteEdge) sub = `♡ 好み：まだ薄い（濃くなるまで焦らす）${sub ? `　${sub}` : ''}`;
     let base = it.label ?? (it.edge ? `${st.label}（焦らし）` : st.label);
-    if (!it.label && it.skillId && (it.spill || isSpillSkill(it.skillId))) base = `${base}（こぼれ）`;   // こぼれ技（2026-11-29）：経験値・能力がこぼれる
+    if (!it.label && it.kind === 'bind' && it.skillId && isSpillBind(it.skillId)) base = 'こぼれ拘束';   // 2026-11-29：こぼれ拘束は、名前で
+    else if (!it.label && it.skillId && (it.spill || isSpillSkill(it.skillId))) base = `${base}（こぼれ）`;   // こぼれ技（2026-11-29）：経験値・能力がこぼれる
     const text = it.pending ? `${base}（構え）` : base;
     if (it.mark) drawLureMark(g, o, u, it, B, time, scale);
     const cx = o.x;

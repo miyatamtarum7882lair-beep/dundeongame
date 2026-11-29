@@ -13,6 +13,10 @@ import { SKILL_DEFS } from './skills.js';
 import { SKILL_STAGES } from './skillStages.js';
 import { isSpillSkill, SPILL_BINDS } from './spillSkills.js';
 import { GIRL_METERS } from './girlMeters.js';
+import { isShooter, growOf } from './girlShots.js';
+
+// 遠距離攻撃をする子の、系統の外周 2（2026-11-29）：拘束のかわりに「遠くからの◯◯」
+const SHOT_NAMES = { thiefChan: '特大の投げキッス・改', pinkBreathImp: '届く吐息', sexyBunny: 'ビームの集束', loveBunny: 'ハートの連射', kissDevil: '投げキッスの名手', twinAngel: '天使のキスの雨', twinDevil: '悪魔のキスの雨', kissBunny: '唇の連射' };
 
 // 名前：[チャーム 1, チャーム 2（こぼれ）, 系統 1, 系統 2, 固有 1, 固有 2（拾い）]
 export const OUTER_NAMES = {
@@ -41,7 +45,7 @@ export const OUTER_NAMES = {
   hypnoSister: ['祈りの胸の極み', '暗示のこぼし', '清らかな搾り', 'お祈りの抱擁', '深い催眠', 'お布施の受け取り'],
   twinAngel: ['ささやきの極み', '子守唄のこぼし', 'とろかしの搾り', '子守唄の拘束', 'しつけの手ほどき', '半分こ'],
   twinDevil: ['耳かみの極み', '意地悪なこぼし', '両耳の搾り', '耳ふさぎ', 'ないしょの手口', '姉のぶんも拾う'],
-  meltBunny: ['熱いお尻の極み', 'とろけこぼし上手', 'とろけ座りの搾り', 'お尻の椅子', '酔わせ上手', 'とろけた雫すすり'],
+  meltBunny: ['熱いお尻の極み', 'とろけこぼし上手', 'とろけ座りの搾り', 'お尻でとろとろ', 'とろけさせ上手', 'とろけた雫すすり'],
   bigHipBunny: ['大きなお尻の極み', '押し出し上手', 'お尻の下の搾り', '壁際の座り込み', '熱狂の舞台', 'お尻の下の拾い物'],
   pleadBunny: ['おねだりの極み', 'おねだりこぼし', 'さいごのおねだりの搾り', '指くわえ', 'おねだりの重ね', 'ちょうだいの手'],
   backBunny: ['背中の極み', 'しごきこぼし上手', '背中ごしの搾り', 'うしろからの抱擁', 'すり抜けの手口', '背中で受ける'],
@@ -90,7 +94,9 @@ export function outerNodes(id) {
     ],
     cruel: [
       N(2, '絶頂の瞬間の吸い上げ ×1.1・吸う量 ×1.05', [{ kind: 'mul', key: 'climaxDrain', value: 1.1 }, { kind: 'mul', key: 'drain', value: 1.05 }]),
-      N(3, '拘束で吸う量 ×1.3', [{ kind: 'skillMul', skills: binds, value: 1.3 }])
+      isShooter(id)
+        ? { ...N(3, `リアルタイムの遠距離攻撃：威力 ×1.3・間隔 ×0.85・育ち方 +0.5（${growOf(id)?.growText ?? ''}）`, [{ kind: 'shot', power: 1.3, every: 0.85, grow: 0.5 }], 'skill'), name: SHOT_NAMES[id] ?? names[3] }
+        : N(3, '拘束で吸う量 ×1.3', [{ kind: 'skillMul', skills: binds, value: 1.3 }])
     ],
     tease: [
       meter

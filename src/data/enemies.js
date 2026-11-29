@@ -20,7 +20,7 @@ export const ENEMIES = [];
 // ---- 新しい子（キャラ設計書は docs/girls/<子のID>.md、しくみは battle/girls/<子のID>.js）----
 ENEMIES.push(
   { id: 'thiefChan', name: 'シーフちゃん', attr: 'bust', sourceAttrs: ['bust', 'mouth'], stage: 1,
-    normalSkill: 'thiefPick', bindSkills: ['thiefBackHold'], skills: ['thiefKiss', 'thiefPeek', 'thiefSig'],
+    normalSkill: 'thiefPick', bindSkills: ['thiefBackHold', 'thiefSpillHold'], skills: ['thiefKiss', 'thiefPeek', 'thiefSig'],
     advancedSkill: null, choiceSkill: 'thiefPeek' },
   { id: 'kissDevil', name: 'キス小悪魔', attr: 'mouth', stage: 1,
     normalSkill: 'kissPeck', bindSkills: ['kissHug'], skills: ['kissTriple', 'kissVacuum', 'kissRain'],

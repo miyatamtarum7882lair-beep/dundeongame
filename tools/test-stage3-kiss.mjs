@@ -6,7 +6,7 @@ import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { GIRL_KITS } from '../src/battle/girls/index.js';
 import { hasMark } from '../src/battle/defeatMarks.js';
-import { lipsOf } from '../src/battle/girls/stage3/kissBunny.js';
+import { lipsOf, kissStreakOf } from '../src/battle/girls/stage3/kissBunny.js';
 
 function setup() {
   const save = createDefaultSave();
@@ -63,6 +63,27 @@ const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) kit.rea
   const acts = [{ skillId: 'kbBig', weight: 1 }];
   kit.weights.call(t.c, e, acts, 1);
   assert.ok(acts[0].weight > 1, '跡が満ちていれば、得意技を選びやすい');
+}
+
+// ---- 2026-11-29：着くまで 2 倍の時間。当たると、経験値がこぼれる。連続で当たるほど、エスカレート（3 連で魅了）。外れると切れる ----
+{
+  assert.equal(C.speedTiles, 2.5, 'キスの速さは半分（着くまで 2 倍）');
+  const t = setup();
+  const kb = t.exp.spawnEnemy('kissBunny', t.hero.tx + 3, t.hero.ty, 30);
+  const ses = [];
+  t.c.on('se', (x) => ses.push(x));
+  const spills = () => (t.exp.spills ?? []).length;
+  for (let i = 0; i < 3; i++) run(t, C.everySec + 0.5 + 3 / C.speedTiles + 0.2);
+  assert.ok(kissStreakOf(t.c) >= 3, `連続で当たった（${kissStreakOf(t.c)}）`);
+  assert.ok(spills() > 0, '当たると、経験値がこぼれる');
+  assert.ok(t.c.conditions.has('charmed'), '3 連で魅了');
+  assert.ok(ses.some((x) => x.id === 'kittenBlowKiss' && x.tx != null), '投げた音は、彼女の方向から');
+  assert.ok(new Set(ses.filter((x) => x.tx != null && /[Kk]iss|lipSmack/.test(x.id)).map((x) => x.id)).size >= 3, '当たった音が、連続で変わる（方向つき）');
+  // 外れると、連続が切れる
+  const miss = t.exp.freeNear(t.hero.tx, t.hero.ty + 1);
+  t.exp.kbKisses = [{ owner: kb.id, fx: kb.tx, fy: kb.ty, tx: miss.x, ty: miss.y, t: 0, dur: 0.01 }];
+  kit.realtime.call(t.c, 0.05);
+  assert.equal(kissStreakOf(t.c), 0, '外れると、連続が切れる');
 }
 
 console.log('test-stage3-kiss: ok');

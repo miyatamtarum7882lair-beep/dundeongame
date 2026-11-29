@@ -93,6 +93,38 @@ export function eraseWebNode(p, speciesId, zone, B) {
 }
 
 /**
+ * 一周分消す（2026-11-29）：いまの周（3 つのゾーンのうち、いちばん進んだ周）のノードを、3 つのゾーンともまとめて消す。
+ *   値段：1 つずつ消す合計 × webTrade.lapEraseMul。1 周目なら、ウェブがまっさらになる
+ * @returns {{ ok: boolean, message?: string, cost?: number, lap?: number, n?: number }}
+ */
+export function eraseLapPlan(p, speciesId, B) {
+  if (!SKILL_TREES[speciesId]) return null;
+  const T = B.webTrade;
+  const steps = zoneSteps(B);
+  const zs = BRANCH_IDS.map((zone) => ({ zone, z: zoneState(p, speciesId, zone, B) }));
+  const lap = Math.max(1, ...zs.filter((x) => x.z.opened > 0).map((x) => x.z.lap));
+  if (zs.every((x) => x.z.opened <= 0)) return { lap, n: 0, cost: 0, to: 0 };
+  const to = lapStart(lap, B);   // この点まで戻す（その周の始まり）
+  let cost = 0;
+  let n = 0;
+  for (const { z } of zs) {
+    for (let i = z.opened - 1; i >= 0 && steps[i].need > to + 1e-9; i--) { cost += T.eraseBase * steps[i].lap + T.erasePerStep * steps[i].k; n += 1; }
+  }
+  return { lap, n, cost: Math.round(cost * (T.lapEraseMul ?? 1)), to };
+}
+export function eraseWebLap(p, speciesId, B) {
+  const plan = eraseLapPlan(p, speciesId, B);
+  if (!plan) return { ok: false, message: 'ウェブが無い' };
+  if (plan.n <= 0) return { ok: false, message: '消せるノードが無い' };
+  if ((p.rp ?? 0) < plan.cost) return { ok: false, message: `雪辱ポイントが足りない（${plan.cost} 必要）` };
+  const st = treeState(p, speciesId);
+  p.rp -= plan.cost;
+  for (const zone of BRANCH_IDS) st.pts[zone] = Math.min(st.pts[zone] ?? 0, plan.to);
+  recomputeComplete(p, speciesId, B);
+  return { ok: true, cost: plan.cost, lap: plan.lap, n: plan.n };
+}
+
+/**
  * 次のノードを開いて、雪辱ポイントを少しもらう（あとで消すこともできる）
  * @returns {{ ok: boolean, message?: string, gain?: number, name?: string, complete?: boolean }}
  */

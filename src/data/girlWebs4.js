@@ -22,7 +22,7 @@ const LIMITS = {
   'spill.chance': { max: 1 }, 'throw.everySec': { min: 0.9 }, 'throw.speedTiles': { max: 12 },
   'hypno.weakAt': { min: 10 }, 'hypno.closeAt': { min: 30 },
   'order.sec': { min: 2 }, 'order.obeyMp': { min: 0 },
-  'drunk.driftPer': { max: 0.6 }, 'craze.max': { min: 40 },
+  'melt.bindAt': { min: 20 }, 'melt.feastMax': { max: 3 }, 'craze.max': { min: 40 },
   'back.warnSec': { min: 0.8 }, 'love.attackCut': { max: 0.9 }, 'depend.healCutAtMax': { max: 0.95 }, 'depend.healRate': { min: 0.03 },
   'absorb.hitChance': { max: 0.9 }, 'absorb.bindChance': { max: 1 }, 'absorb.cageEverySec': { min: 1 },
   'ear.shake': { max: 8 }, 'ear.mpRate': { max: 0.08 }, 'ear.everyMul': { min: 0.5 },
@@ -169,26 +169,26 @@ export const TWD_TREE = web('twinDevil', { charm: '耳舐めの道', cruel: 'メ
   ]
 });
 
-// ---- とろけバニー：お尻の熱で、とろんと酔わせる ----
-export const MLT_TREE = web('meltBunny', { charm: '熱いお尻の道', cruel: 'ギャルの道', tease: '酔いの道' }, ['bind', 'gaze'], {
+// ---- とろけバニー（2026-11-29 に作り直し）：お尻の熱でとろけさせて、こぼれ拘束。そのあいだ、まわりの子が拾って強くなる ----
+export const MLT_TREE = web('meltBunny', { charm: '熱いお尻の道', cruel: 'こぼれ拘束の道', tease: 'とろけの宴の道' }, ['bind', 'gaze'], {
   charm: [
-    N('ほてったお尻', 'お尻の技の酔い +1', cfgAdd('drunk.hit', 1)),
-    N('熱い体温', '熱いお尻の酔い +1', cfgAdd('drunk.heat', 1)),
-    N('お尻の主', '熱いお尻・とろけ座りの吸う量 ×1.3', skillMul(['mltHeat', 'mltSig', 'mltBig'], 1.3))
+    N('ほてったお尻', 'すりっのとろけ +5', cfgAdd('melt.hit', 5)),
+    N('熱い体温', 'お尻の熱のとろけ +10', cfgAdd('melt.heat', 10)),
+    N('お尻の主', 'お尻の熱・とろけ座りの吸う量 ×1.3', skillMul(['mltHeat', 'mltSig', 'mltBig'], 1.3))
   ],
   cruel: [
     N('流し目', '振り返りが当たると、半分の確率で見とれる（1 ターン）', onHit(['mltLook'], 'gazeLocked', 1, 0.5)),
-    N('からみ酒', '酔っているときに歩く向きがずれる確率 ×1.5', cfgMul('drunk.driftPer', 1.5)),
-    N('酔わせ上手', '酔いの溜まる量 ×1.3', meterGain('meltBunny.drunk', 1.3)),
-    N('とろけさせ', '酔いが深いほど、吸う量が増える（酔いきって ×1.35）', meterDrain('meltBunny.drunk', 0.35, 8)),
-    N('夜の連れ', '酔いの上限 +2', cfgAdd('drunk.max', 2))
+    N('座りこみ', 'こぼれ拘束「お尻でとろとろ」が 4 秒長く続く', cfgAdd('melt.bindSecAdd', 4)),
+    N('とろとろの床', 'こぼれ拘束でこぼれる量 +1 つぶん', cfgAdd('melt.spillAdd', 1)),
+    N('早くとろける', 'こぼれ拘束を選びやすくなる・とろけが 40 から（-10）', cfgAdd('melt.bindAt', -10)),
+    N('とろけさせ', 'とろけが深いほど、吸う量が増える（100 で ×1.35）', meterDrain('meltBunny.melt', 0.35, 100))
   ],
   tease: [
-    N('ふらふら', '酔い 1 つで歩く向きがずれる確率 +4%', cfgAdd('drunk.driftPer', 0.04)),
-    N('とろん', 'すりっ・とろけ腰が当たると、3 割の確率で夢の霧（1 ターン）', onHit(['mltRub', 'mltSway'], 'dreamFog', 1, 0.3)),
-    N('ほろ酔い', 'とろけ腰・すりっの吸う量 ×1.3', skillMul(['mltSway', 'mltRub'], 1.3)),
-    N('酔いつぶし', 'とろけ座りが当たると、骨抜き（2 ターン）', onHit(['mltBig'], 'limp', 2, 1)),
-    N('酔いのとりこ', '吸う量 ×1.15', mul('drain', 1.15))
+    N('呼び声', 'こぼれ拘束のあいだ、6 マス遠くの子まで、雫を拾いに呼ぶ', cfgAdd('melt.callRange', 6)),
+    N('とろけの宴', '雫を拾った子が強くなる量 +3%（1 回ごと）', cfgAdd('melt.feastPer', 0.03)),
+    N('とろけさせ上手', 'とろけの溜まる量 ×1.3', meterGain('meltBunny.melt', 1.3)),
+    N('宴の主', '宴で強くなる上限 +0.4', cfgAdd('melt.feastMax', 0.4)),
+    N('とろけのとりこ', '吸う量 ×1.15', mul('drain', 1.15))
   ]
 });
 
@@ -407,7 +407,7 @@ const KIWAMI = {
   hypnoSister: N('催眠の極み', '「自分から出す」が、1 つの階で 2 回まで起きる。催眠の溜まる量 ×1.3', flag('hyp.kiwami'), meterGain('hypnoSister.hypno', 1.3)),
   twinAngel: N('しつけの極み', '命令の時間 -1 秒・従ったときのしつけ +10。しつけが高いほど、さらに吸う（100 で ×1.3）', cfgAdd('order.sec', -1), cfgAdd('order.train', 10), meterDrain('twinAngel.train', 0.3)),
   twinDevil: N('両耳の極み', '耳舐め（耳拘束）で削れる我慢 ×1.5・振りほどくのに要る振り向き +1。吸う量 ×1.2', cfgMul('ear.mpRate', 1.5), cfgAdd('ear.shake', 1), mul('drain', 1.2)),
-  meltBunny: N('酔いの極み', '酔いの上限 +3・歩く向きがずれる確率 +6%。酔いが深いほど、さらに吸う', cfgAdd('drunk.max', 3), cfgAdd('drunk.driftPer', 0.06), meterDrain('meltBunny.drunk', 0.3, 11)),
+  meltBunny: N('とろけの極み', 'こぼれ拘束でこぼれる量 +1・拾った子が強くなる量 +3%。とろけが深いほど、さらに吸う（100 で ×1.3）', cfgAdd('melt.spillAdd', 1), cfgAdd('melt.feastPer', 0.03), meterDrain('meltBunny.melt', 0.3, 100)),
   bigHipBunny: N('お尻の極み', '夢中の大きな一撃が 20 早く来る。振り下ろし・大きなお尻の下での吸う量 ×1.3', cfgAdd('craze.max', -20), skillMul(['bhDrop', 'bhBig'], 1.3)),
   pleadBunny: N('おねだりの極み', 'お願いの段が高いほど、さらに吸う（5 段で ×1.5）。「行かないで」の結界 +4 ターン', meterDrain('pleadBunny.plead', 0.5, 5), cfgAdd('plead.barrierTurns', 4)),
   backBunny: N('背後の極み', '背後からの技の倍率 +1・「うしろ！」の振り向く時間 -0.5 秒', cfgAdd('back.mul', 1), cfgAdd('back.warnSec', -0.5)),

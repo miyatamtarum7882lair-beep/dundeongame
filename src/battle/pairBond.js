@@ -379,6 +379,7 @@ export class PairBonds {
         pair.pulse -= this.B.pulseSec;
         this.rubPulse(pair);
       }
+      if (!pair.sandwichHinted && c.sandwichTile?.(pair)) { pair.sandwichHinted = true; c.sandwichHint?.(pair); }   // 間に入る印が、はじめて見えた：説明（combatSandwich.js）
       const stages = this.B.stages;
       while (pair.stage < stages.length && pair.elapsed >= stages[pair.stage]) {
         pair.stage += 1;

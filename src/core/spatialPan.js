@@ -13,7 +13,8 @@ export function spatialFromOffset(dx, dy, dir, { panStrength = 0.9, behindDot = 
   if (dist === 0) return { pan: 0, vertical: 0, behind: false };
 
   const length = Math.hypot(dir.dx, dir.dy) || 1;
-  const right = (dx * -dir.dy + dy * dir.dx) / length;
+  // 2026-11-29：左右は、画面に見えている位置で（主人公の向きで左右が入れかわると、見た目と音が合わない）
+  const right = dx;
   const forward = (dx * dir.dx + dy * dir.dy) / length;
   const unit = (value) => Math.max(-1, Math.min(1, value));
   const vertical = unit(forward / dist);

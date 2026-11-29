@@ -166,6 +166,7 @@ export const B = deepFreeze(withStage1Rework({
     // ---- シーフちゃん（docs/girls/thiefChan.md）----
     thiefPick: { hpRate: 0.08, mpRate: 0.06, range: 1 },                     // スリ
     thiefBackHold: { mpRate: 0.12, range: 1 },                               // 背面ホールド
+    thiefSpillHold: { mpRate: 0.1, range: 1 },                               // 背後から抜き取る（こぼれ拘束）
     thiefKiss: { mpRate: 0.09, range: 3, evade: 0.25, allyCharm: 10 },       // 心盗みの投げキッス
     thiefPeek: { mpRate: 0.07, range: 3, evade: 0.2, allyCharm: 14 },        // 谷間のお宝ちらり見せ
     thiefShadow: { mpRate: 0.08, range: 4, evade: 0.1, backBonus: 1.3 },     // 忍び足の背後取り（ツリー）
@@ -448,7 +449,7 @@ export const B = deepFreeze(withStage1Rework({
       // 見とれて延びた秒数（ふつうの長さを超えたぶん）は「見せつけの延長」：beatSec ごとに、二人がぐんぐん強くなる
       overtime: { beatSec: 2, levelPerBeat: 6, hpMulPerBeat: 1.12, powerPerBeat: 0.12, maxBeats: 8 }
     },
-    view: { scale: 1.9, artAlpha: 0.72, zoomStartSec: 0.5, zoomFullSec: 1.6, zoomMax: 2.8, gazeStartSec: 1.0 },   // 表示の大きさ・絵の透け具合・見とれるまで
+    view: { scale: 1.9, artAlpha: 0.72, zoomStartSec: 4.0, zoomFullSec: 5.2, zoomMax: 2.8, gazeStartSec: 5.0 },   // 2026-11-29：通りがかりにカーソルが乗っても、移動・攻撃のじゃまにならないよう、拡大は 4 秒・見とれは 5 秒から   // 表示の大きさ・絵の透け具合・見とれるまで
     // 組み合わせの二人（data/girlCombos.js）のこすり合わせ（2026-11-29）：始めやすさ・速さ・部位の効果・完遂の強さの倍率
     comboRub: { startMul: 3, speedMul: 1.5, mpMul: 1.6, expMul: 1.6, condMul: 1.5, levelMul: 2, uniteMul: 1.4, weakChanceMul: 1.5, watchMul: 1.5, powerMul: 1.3 },
     // 二人の間（2026-11-29。battle/combatSandwich.js）：主人公から markRange マス以内で、二人の両方の隣に「間に入る♡」の印。踏むとイベント（果てない）
@@ -516,9 +517,10 @@ export const B = deepFreeze(withStage1Rework({
   floorThemes: {
     enabled: true,
     chanceByFloor: [0.25, 0.45, 0.5],
-    weights: { maidManor: 1, bunnyCasino: 1, comboTrial: 1, edgeCorridor: 1, darkness: 1, attrFloor: 1, bigHall: 1, lureFloor: 1, backCorridor: 1, dojo: 1, teaParty: 1.5, harvestFest: 1.5, duskRoses: 1.5 },
+    weights: { kissRain: 1.2, maidManor: 1, bunnyCasino: 1, comboTrial: 1, edgeCorridor: 1, darkness: 1, attrFloor: 1, bigHall: 1, lureFloor: 1, backCorridor: 1, dojo: 1, teaParty: 1.5, harvestFest: 1.5, duskRoses: 1.5 },
     themes: {
       maidManor: { comboMul: 2.5, chiefLevel: 6, chiefHpMul: 1.8, dungeon: { enemiesPerFloor: { min: 5, max: 7, perFloor: 1 }, packSize: { min: 2, max: 3 } } },
+      kissRain: { shotEveryMul: 0.85 },   // 投げキッスの雨（2026-11-29）：遠距離攻撃の間隔 ×shotEveryMul
       bunnyCasino: {
         specialTiles: { kind: 'roulette', count: 9 }, rpJackpot: 25, rpSmall: 8, densityMin: 40, densityPct: 0.5, healMp: 0.3,
         outcomes: [{ id: 'jackpot', w: 0.12 }, { id: 'small', w: 0.25 }, { id: 'density', w: 0.2 }, { id: 'heal', w: 0.15 }, { id: 'rush', w: 0.16 }, { id: 'charm', w: 0.12 }]
@@ -1372,7 +1374,28 @@ export const B = deepFreeze(withStage1Rework({
     { manaVial: 2, purifyingDrop: 2, trapSight: 1 },
     { manaVial: 3, purifyingDrop: 2, trapSight: 2 }
   ],
-  webTrade: { weakStepCost: 30, eraseBase: 25, erasePerStep: 6, sellGain: 4 },
+  spillBindWeightMul: 1.8,   // こぼれ拘束を持つ子は、拘束を選ぶとき、こぼれ拘束をこの倍選びやすい（2026-11-29）
+  // リアルタイムの遠距離攻撃（2026-11-29。battle/combatShots.js・data/girlShots.js）
+  //   collectEvery：1 ターンにこの回数受けるたびに、すべての子がこぼれた雫へ 1 歩（collectRange マス以内の雫）
+  //   向き：正面 キスマーク ×frontMarkScale の大きさ／背後 まき散らし backSpill つぶん／左右「耳に弱い」+sideEarPct%・音がその耳に残る
+  //   sideEarLockChance：左右から当たった投げキッス（耳拘束を持つ子）が、そのまま耳に吸い付く確率
+  // 攻撃の向き（2026-11-29。battle/combatDirection.js・data/girlDirs.js）：技が当たると chance で、部位 × 向きの効果（mpRate・weakPct・spill・bindMul）。
+  //   得意な向きなら必ず・×favPow。その子の吸う量 ×(favMul ＋ 周 × favLapK ＋ 開いたノードの割合 × favOpenK。ウェブのぶんは favWebMax まで)
+  dirSkill: { chance: 0.4, favPow: 1.5, favMul: 1.2, favLapK: 0.05, favOpenK: 0.2, favWebMax: 0.5, mpRate: 0.015, weakPct: 2, spill: 1, bindMul: 1.6 },
+  shots: { collectEvery: 5, collectRange: 12, frontMarkScale: 1.8, backSpill: 2, sideEarPct: 2, sideEarLockChance: 0.3,
+    // 挟み撃ち（2026-11-29。combatShots.shotCross）：反対側どうし（左と右・前と後ろ）の 2 人の弾が windowSec 秒のうちにそろって当たると、挟み撃ち。
+    //   左右：「両耳キス」（耳に弱い +sideEarPct × earMul・両耳に音が残る・earLockChance で耳拘束）／前後：大きなキスマーク（markScale）と、まき散らし spill つぶん
+    //   どちらも、我慢を drainMul 倍吸う。syncChance：撃つ子がいると、反対側の子が合わせて構える（予告「挟み撃ち」が出る）
+    cross: { windowSec: 1.2, syncChance: 0.45, earMul: 4, drainMul: 2, earLockChance: 0.5, markScale: 2.6, spill: 3 } },
+  // 結界を張る子のウェブ（2026-11-29。combatGimmick.placeBarrier）：k = 開いたノードの割合 × openK ＋ 回り終えた周 × lapK（max まで）
+  //   結界の硬さ ×(1 + k)・続くターン +3k・radiusAtLaps 周から囲いの輪 +1・squeezeFrom から、囲いの中にいると毎ターン我慢 -squeezePer × k（果てない）
+  barrierWeb: { openK: 1, lapK: 0.4, max: 4, radiusAtLaps: 3, squeezeFrom: 0.6, squeezePer: 0.008 },
+  // 敵の意地悪な作戦（2026-11-29。battle/combatScheme.js）
+  //   finishAt：我慢がこの割合以下で、こぼれのとどめ（こぼれ技 ×finishMul・ほかの技と拘束 ×finishOtherMul）
+  //   keepBelow：この割合以下（finishAt より上）で、こぼし続ける（こぼれ技 ×keepMul・果てさせる技 ×keepOtherMul）
+  //   growUntil：濃さがこれに届くまで、果てさせる技 ×growFinishMul・焦らしの技 ×growEdgeMul。届いたら、果てさせる技 ×ripeFinishMul
+  scheme: { finishAt: 0.012, finishMul: 10, finishOtherMul: 0.3, keepBelow: 0.3, keepMul: 3, keepOtherMul: 0.3, growUntil: 400, growFinishMul: 0.15, growEdgeMul: 1.6, ripeFinishMul: 2.2 },
+  webTrade: { weakStepCost: 30, eraseBase: 25, erasePerStep: 6, sellGain: 4, lapEraseMul: 0.8, socketCost: 80 },   // socketCost：奪われた力を取り返す値段（段ごと。battle/girlSockets.js）   // lapEraseMul：一周分まとめて消すと、1 つずつ消す合計の、この倍（2026-11-29）
   // レアスキル（data/rareSkills.js・battle/rareSkill.js）。勇者のウェブのブリッジの先。冒険に持っていけるのは 1 つだけ
   //   cost：開く値段（雪辱ポイント）。bladeMul 剣気のダメージ・reasonMul 理性の吸われる量・sealMul 封印で残る弱さの割合・vowRpMul 誓いの雪辱ポイント
   // 女の子ごとの立ち回り（2026-11-19。docs/girls/tactics.md）：似たり寄ったりにならないよう、ひとりずつ違う役割
@@ -1441,7 +1464,8 @@ export const B = deepFreeze(withStage1Rework({
     completeAt: 5,                    // 3 本とも、この段に届くと完全体
     // 周回（2026-11-28）：完全体のあとも、同じウェブを 2 周目・3 周目と育てる。周の点は 1 周目の needMul 倍。
     //   周で開いたノードは、1 周目の効果をもう一段（boost 倍ぶん）強くする。周の中央は、その周のごほうび（data/skillTrees.js の lapReward）
-    laps: { max: 3, needMul: [1, 1.5, 2], boost: 0.5 },
+    //   2026-11-29：10 周まで。周で開いたノードの上乗せは、2〜3 周目 boost・4 周目から boostLate（少し低め）
+    laps: { max: 10, needMul: [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5], boost: 0.5, boostLate: 0.3, lateFrom: 4 },
     favoriteMul: 2,                   // その子の得意な絶頂は、点がこの倍
     defeat: { giveUp: { charm: 3 }, exhausted: { cruel: 5 } },   // 負け方：あきらめた・経験値を吸い尽くされた
     // 育ちたがる：伸ばしたい枝（次の段にいちばん近い枝）のための攻めを選びやすい（battle/combatTree.js）
@@ -1947,10 +1971,13 @@ export const B = deepFreeze(withStage1Rework({
           fountain: { restMp: 0.03, callRange: 14 },
           dungeon: { aggroRange: 13 } },
         // 地下のクラブ：暗い（fovRadius）。ダンスフロアをスポットライトが回る。光の輪（r マス）に入ると、callRange マス以内の子に見つかる（cooldownSec 秒に 1 回）
-        club: { weight: 1, label: '地下のクラブ', icon: '♪', color: '#c88bff',
+        //   shooterMul（2026-11-29）：リアルタイムの遠距離攻撃をする子（data/girlShots.js）が、この倍出やすい
+        club: { weight: 1, label: '地下のクラブ', icon: '♪', color: '#c88bff', shooterMul: 3,
           desc: '暗いダンスフロアを、スポットライトがゆっくり回る。光の中に入ると、フロアじゅうの子に見つかる。歩けばよけられる',
           club: { hallW: [28, 34], hallH: [13, 16], lights: [2, 3], lightSpeed: 0.22, lightR: 2.2 },
           spot: { callRange: 18, cooldownSec: 5, density: 6 },
+          // ステージ（2026-11-29）：スポットライトに照らされると、遠距離攻撃の子が n 人、ステージに現れる（1 つの階で max 回まで）
+          stageCall: { max: 3, n: [2, 3] },
           dungeon: { fovRadius: 5, roomLit: false, width: 70, height: 44 } },
         // 雨の裏通り：雨で見通しは rainR マス。軒下（EAVES）に立つと、ふつうの見通し。水たまりを踏むと、noise マス以内の子が気づく
         rain: { weight: 1, label: '雨の裏通り', icon: '☂', color: '#7fa8ff',

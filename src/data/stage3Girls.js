@@ -97,14 +97,14 @@ export const STAGE3_TABLE = {
     color: '#ffb36b', sig: '熱いお尻',
     skills: [
       ['mltRub', 'すりっ', 'hip', 'atk', ['……', 'あつい？']],
-      ['mltBind', 'お尻の椅子', 'hip', 'bind', '座らせて'],
-      ['mltHeat', '熱いお尻', 'hip', 'single', '……あつい？', 'お尻の熱で、頭がぼうっとする……'],
+      ['mltBind', 'お尻でとろとろ', 'hip', 'bind', '座らせて。……こぼれても、いいよ'],   // こぼれ拘束（2026-11-29）
+      ['mltHeat', 'お尻の熱', 'hip', 'single', '……あつい？', 'お尻の熱で、体の芯がとろけていく……'],
       ['mltLook', '振り返り', 'hip', 'pose', '……見てた？'],
       ['mltBig', 'とろけ座り', 'hip', 'big', '動かないで。……ぜんぶ、ちょうだい'],
       ['mltAsk', 'もたれて、いいよ', 'hip', 'ask', 'もたれて、いいよ'],
       ['mltSig', '熱いお尻', 'hip', 'sig'],
-      ['mltSway', 'とろけ腰', 'hip', 'alt', 'ゆっくり、ね', '腰がゆれるたびに、酔いがまわる……'],
-      ['mltUlt', '酔わせ座り', 'hip', 'ult', 'もう、立てないね'],
+      ['mltSway', 'とろけ腰', 'hip', 'alt', 'ゆっくり、ね', '腰がゆれるたびに、とろけていく……'],
+      ['mltUlt', 'とろとろ座り', 'hip', 'ult', 'もう、ぜんぶ、とろけちゃったね'],
       ['mltCenter', 'ギャルのノリ・とろける夜', 'hip', 'center', '朝まで、このまま']
     ]
   },
@@ -144,6 +144,7 @@ export const STAGE3_TABLE = {
     skills: [
       ['bkPress', '背中にぴとっ', 'bust', 'atk', ['♡', 'うしろ、がら空き♡']],
       ['bkBind', 'うしろから抱きしめ', 'bust', 'bind', '動かないで'],
+      ['bkSpillBind', 'うしろから搾りこぼし', 'hand', 'bind', 'うしろからだと、見えないでしょ？'],   // こぼれ拘束（背後から。2026-11-29）
       ['bkSlip', 'すり抜け', 'bust', 'pose', 'こっち♡'],
       ['bkStroke', '手のしごき', 'hand', 'single', '力、抜けてるね……♡', '力の抜けたところを、手がなぞる……'],
       ['bkBig', '背中ごしのとどめ', 'hand', 'big', '最後まで、うしろから'],
@@ -190,6 +191,7 @@ export const STAGE3_TABLE = {
     skills: [
       ['shrSquash', 'お尻でつぶす', 'hip', 'atk', ['えい', 'あら、小さいこと']],
       ['shrBind', 'お尻の下', 'hip', 'bind', 'ほら、潰れちゃいなさい'],
+      ['shrSpillBind', 'お尻の下で、ぜんぶこぼす', 'hip', 'bind', '小さな体から、ぜんぶ出しなさい♡'],   // こぼれ拘束（2026-11-29）：主人公が小さいときだけ。とても強い
       ['shrShrink', '縮める魔法', 'hip', 'pose', '小さく、おなりなさい'],
       ['shrLook', '見下ろし', 'hip', 'single', '見上げてごらんなさい', '見上げるほどのお尻に、言葉を失う……'],
       ['shrBig', 'お尻の下の世界', 'hip', 'big', 'ずっと、ここにいなさい'],
@@ -306,6 +308,9 @@ for (const g of Object.values(STAGE3_TABLE)) {
   }
 }
 
+// 背後から捕まえる拘束（2026-11-29）
+STAGE3_SKILL_DEFS.bkSpillBind.alwaysBack = true;
+
 /** 子の技を、型で引く（enemies.js の normalSkill などを作る） */
 export function stage3Skills(girlId) {
   const s = STAGE3_TABLE[girlId].skills;
@@ -325,18 +330,24 @@ export const STAGE3_GIRL_CFG = {
     spill: { chance: 0.6, units: 2 },        // 胸の技が当たると、chance で経験値の雫が units 個こぼれる
     potion: { stackMax: 5, mpMaxCut: 0.04, drainUp: 0.06, steamSec: 6, steamRate: 0.01 }   // 媚薬：1 つごとに我慢の最大値 -mpMaxCut・吸われる量 +drainUp。雫は steamSec 秒で湯気に（湯気の中、毎秒 我慢の最大値の steamRate）
   },
-  kissBunny: { throw: { everySec: 2.5, speedTiles: 5, range: 6, mpRate: 0.03 }, marksMax: 5, ear: { style: 'kiss', mpRate: 0.025, shake: 3, everyMul: 1 } },   // ear：耳拘束（balance.earLock を上書き）
+  // throw（2026-11-29）：speedTiles を半分に（着くまで 2 倍）。当たると hitMul 倍・まき散らし spill つぶん。
+  //   連続で当たる（streakSec 秒のうち・外れると切れる）ほど：吸う量 +streakPer・まき散らし（2 回ごと +1）・3 連で魅了・4 連で目が離せない・5 連から吸われやすい
+  kissBunny: { throw: { everySec: 2.5, speedTiles: 2.5, range: 6, mpRate: 0.03, hitMul: 1.5, spill: 1, streakPer: 0.35, streakSec: 8, streakMax: 8 }, marksMax: 5, ear: { style: 'kiss', mpRate: 0.025, shake: 3, everyMul: 1 } },   // ear：耳拘束（balance.earLock を上書き）
   hypnoSister: { hypno: { hit: 5, bind: 1, sway: 15, bustHypno: 20, ask: 30, seeingPerSec: 2, weakAt: 30, closeAt: 60, eventAt: 100, attackCut: 0.2, fovCut: 2 } },
   twinAngel: { ear: { style: 'kiss', mpRate: 0.02, shake: 3, everyMul: 1, prefer: 'L' }, order: { sec: 5, obeyMp: 0.03, disobeyMp: 0.06, train: 10, trainMax: 100 } },   // 両耳（bothPerSec）は、耳拘束に作り替えた（2026-11-28）
   twinDevil: { ear: { style: 'lick', mpRate: 0.025, shake: 3, everyMul: 1, prefer: 'R' } },   // 耳舐め
-  meltBunny: { drunk: { hit: 1, heat: 3, max: 8, driftPer: 0.08 } },
+  // melt（2026-11-29 に作り直し）：とろけ。hit すりっ・heat お尻の熱・sway とろけ腰／とろけ座り・ask 誘い／decay ターンごとに抜ける
+  //   bindAt 以上でこぼれ拘束を選びやすく・こぼれ +1／fastAt 以上でこぼれる間隔 1 秒／feastPer：雫を拾った子が強くなる量（feastMax まで）
+  //   spillAdd・bindSecAdd・callRange：ウェブで伸びる（こぼれる量・拘束の長さ・呼ぶ距離）
+  meltBunny: { melt: { hit: 8, heat: 25, sway: 15, ask: 40, max: 100, decay: 10, bindAt: 50, fastAt: 80, feastPer: 0.06, feastMax: 1.6, spillAdd: 0, bindSecAdd: 0, callRange: 0 } },
   bigHipBunny: { craze: { perSec: 12, hit: 10, max: 100 } },
   pleadBunny: { plead: { max: 5, barrierTurns: 6 } },
   backBunny: { back: { mul: 2.5, limpMul: 3, warnSec: 2.5 } },
   loveBunny: { love: { seePerSec: 3, hit: 5, heart: 15, ask: 30, attackCut: 0.6, hurtMp: 0.04, confessAt: 100, rejectBack: 50 } },
   pamperOnee: { depend: { heal: 15, hit: 3, healCutAtMax: 0.5, lonelyPerSec: 0.004, healRate: 0.15 } },
   shrinkWitch: { shrink: { turns: 3, drainUp: 0.3, barrierHits: 2 } },
-  gooGirl: { absorb: { hitChance: 0.25, bindChance: 0.5, spitChance: 0.25, max: 5, cageFillSec: 4, cageEverySec: 3 } },
+  // swamp（2026-11-29）：通った道が沼になる（turns ターン・maxTiles マスまで）。踏むと stuckChance で足を取られ（動けない 1 ターン）、我慢 -mpRate。沼の上にいると、ターンごとに -mpRate
+  gooGirl: { absorb: { hitChance: 0.25, bindChance: 0.5, spitChance: 0.25, max: 5, cageFillSec: 4, cageEverySec: 3 }, swamp: { turns: 6, maxTiles: 30, stuckChance: 0.5, mpRate: 0.02 } },
   clingBunny: { cling: { attackCut: 0.4, perTurnMp: 0.02, shakeMp: 0.08, bigAfter: 5 } },
   // 賭けの種類（2026-11-28）：カジノの館に入るたび、くじで 1 つ（combatDistrict.districtSetup → run.casinoBet）
   //   win：勝つ確率（勝ち越し 1 回ごとに -streakDrop。下限 0.15）／winMul：勝ったときに戻る我慢の倍率／loseMul：負けたときに払う量の倍率

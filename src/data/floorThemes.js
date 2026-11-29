@@ -5,10 +5,16 @@ import { ENEMIES } from './enemies.js';
 import { ENEMY_GROUPS } from './enemyGroups.js';
 import { COMBOS } from './comboSkills.js';
 import { charmAttrsOf } from './charmAttrs.js';
+import { SHOOTERS } from './girlShots.js';
 
 const ATTR_FLOOR = { mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' };
 
 export const FLOOR_THEMES = {
+  kissRain: {
+    name: '投げキッスの雨', color: '#ff4f7a',
+    desc: 'リアルタイムの遠距離攻撃をする子だけが出る。あちこちから飛んでくる。向き（正面・背後・左右）に気をつけて',
+    species: () => [...SHOOTERS]
+  },
   maidManor: {
     name: 'メイド屋敷', color: '#ff8fc4', notStages: ['meadow'],   // ステージ 2 にはメイドがいない（姫のお茶会が代わり）
     desc: 'メイドだけの屋敷。呼び鈴で集まり、組み合わせ技が起きやすい。最奥にメイド長が待っている',

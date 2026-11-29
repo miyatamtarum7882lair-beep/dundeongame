@@ -6,6 +6,7 @@
 //   しーっ（silence）しばらく、敵の予告が見えない（main.js が予告を描かない）
 //   入れ替え・リボン・守り・封印・双子（ステレオ・入れ替わり・起こしあい）
 import { chebyshev } from '../dungeon/gridMath.js';
+import { webOpenCount, WEB_NODE_TOTAL, lapsDone } from './skillTree.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
@@ -165,7 +166,21 @@ export const gimmickMethods = {
     return this.barriers().some((b) => b.owner === ownerId && b.label === label && b.cr != null && Math.max(Math.abs(hero.tx - b.cx), Math.abs(hero.ty - b.cy)) < b.cr);
   },
 
-  placeBarrier(e, s) {
+  /** 結界を張る子のウェブの強さ（2026-11-29。balance.barrierWeb）：{ k, laps } */
+  barrierWebK(e) {
+    const W = this.B.barrierWeb;
+    if (!W || !e?.speciesId) return { k: 0, laps: 0 };
+    const open = webOpenCount(this.p, e.speciesId, this.B) / WEB_NODE_TOTAL;
+    const laps = lapsDone(this.p, e.speciesId, this.B);
+    return { k: Math.min(W.max, open * W.openK + laps * W.lapK), laps };
+  },
+
+  placeBarrier(e, s0) {
+    // ウェブが進んだ子ほど、硬く・長く・（周を重ねると）大きく。締めつけも
+    const W = this.B.barrierWeb ?? {};
+    const { k, laps } = this.barrierWebK(e);
+    const s = k > 0 ? { ...s0, hp: Math.ceil((s0.hp ?? 1) * (1 + k)), turns: s0.turns + Math.round(3 * k), r: s0.shape === 'cage' ? (s0.r ?? 1) + (laps >= (W.radiusAtLaps ?? Infinity) ? 1 : 0) : s0.r } : s0;
+    const squeeze = k >= (W.squeezeFrom ?? Infinity) ? (W.squeezePer ?? 0) * k : 0;
     const tiles = this.barrierTiles(e, s);
     if (!tiles.length) return false;
     const th = this.theme(e);
@@ -174,11 +189,15 @@ export const gimmickMethods = {
       const old = list.findIndex((b) => b.x === t.x && b.y === t.y);
       if (old >= 0) list.splice(old, 1);
       list.push({ x: t.x, y: t.y, turns: s.turns, hp: s.hp ?? 1, maxHp: s.hp ?? 1, owner: e.id, color: th.main, sub: th.glow, label: s.label ?? '', heartCage: Boolean(s.heartCage), untilOwnerDies: Boolean(s.untilOwnerDies || s.chain), chain: Boolean(s.chain),
-        ...(s.shape === 'cage' ? { cx: this.exp.hero.tx, cy: this.exp.hero.ty, cr: (s.r ?? 1) + (this.B.gimmick?.cageRadiusAdd ?? 0) } : {}) });   // 囲いの中心と半径（中にいるかを見る）
+        ...(s.shape === 'cage' ? { cx: this.exp.hero.tx, cy: this.exp.hero.ty, cr: (s.r ?? 1) + (this.B.gimmick?.cageRadiusAdd ?? 0), squeeze } : {}) });   // 囲いの中心と半径（中にいるかを見る）・締めつけ
       const p = this.body({ tx: t.x, ty: t.y });
       this.fx({ type: 'glyph', delay: 0.04 * i, x: p.x, y: p.y + 42, style: 'heart', color: th.main, sub: th.glow, r: 28, life: 0.7 });
     }
     this.mirrorBarrier(e, s, tiles);   // 大娼館：鏡のそばなら、結界が鏡に映ってもう 1 組
+    if (k >= 0.3) {
+      const hb0 = this.body(this.exp.hero);
+      this.fx({ type: 'callout', delay: 0.7, x: hb0.x, y: this.head(this.exp.hero).y - 110, text: `ウェブで強くなった結界（硬さ ${s.hp}・${s.turns} ターン${squeeze ? '・締めつける' : ''}）`, color: th.main, size: 16, life: 2.0 });
+    }
     const hb = this.body(this.exp.hero);
     const what = s.shape === 'cage' ? '囲まれた' : s.shape === 'line' ? '道をふさがれた' : '退路をふさがれた';
     this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(this.exp.hero).y - 80, text: `${s.label ? `「${s.label}」の結界に、` : '結界に、'}${what}`, color: th.main, size: 20, life: 1.8 });
@@ -399,6 +418,21 @@ export const gimmickMethods = {
     const alive = (id) => this.exp.units.some((u) => u.id === id && u.kind === 'enemy' && u.hp > 0);
     // 結界：時間で消える
     const bs = this.barriers();
+    // ウェブが進んだ子の囲い：中にいると、毎ターン締めつけられる（果てない。2026-11-29）
+    if (!busy) {
+      const sq = bs.filter((b) => b.squeeze > 0 && b.cr != null && Math.max(Math.abs(hero.tx - b.cx), Math.abs(hero.ty - b.cy)) < b.cr);
+      const per = sq.length ? Math.max(...sq.map((b) => b.squeeze)) : 0;
+      if (per > 0) {
+        const keep = Math.max(this.mpFloor() + 1, Math.ceil(this.hs.maxMp * 0.05));
+        const loss = Math.max(0, Math.min(Math.round(this.hs.maxMp * per), this.hs.mp - keep));
+        if (loss > 0) {
+          this.hs.mp -= loss;
+          const hb = this.body(hero);
+          this.fx({ type: 'damage', delay: 0.1, x: hb.x, y: this.head(hero).y - 30, text: `我慢 -${loss}`, style: 'mp' });
+          this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 70, text: '結界が、締めつける……', color: sq[0].color ?? '#ff4fa3', size: 16, life: 1.2 });
+        }
+      }
+    }
     for (const b of bs) b.turns -= 1;
     this.exp.barriers = bs.filter((b) => b.turns > 0 && (!b.untilOwnerDies || alive(b.owner)));
     // 場・罠・投げキッス

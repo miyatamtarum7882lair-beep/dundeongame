@@ -64,6 +64,7 @@ export const girlMethods = {
     if (!(dt > 0)) return;
     for (const kit of this.girlKitsHere()) kit.realtime?.call(this, dt);
     this.earLockRealtime?.(dt);   // 耳拘束（combatEarLock.js）
+    this.shotsUpdate?.(dt);       // リアルタイムの遠距離攻撃（combatShots.js）
     this.districtRealtime?.(dt);  // 地下のクラブのスポットライト（combatDistrict.js）
   },
 
@@ -117,7 +118,7 @@ export const girlMethods = {
   },
 
   girlDrainMul(e, skillId, flags) {
-    return (this.girlHook('drainMul', e, skillId, flags) ?? 1) * (this.burstHabitDrainMul?.(e) ?? 1) * this.webDrainMul(e, skillId);   // 負けぐせ：その子の技で吸われやすい
+    return (this.girlHook('drainMul', e, skillId, flags) ?? 1) * (this.burstHabitDrainMul?.(e) ?? 1) * this.webDrainMul(e, skillId) * (this.dirDrainMul?.(e) ?? 1);   // 得意な向きから（combatDirection.js）   // 負けぐせ：その子の技で吸われやすい
   },
 
   /** スキルウェブの汎用の効果：その技の吸う量（skillMul）・たまっていくものが多いほど（meterDrain） */
@@ -229,6 +230,35 @@ export const girlMethods = {
 
   meter(key) {
     return this.save.currentRun.girlMeters?.[key] ?? 0;
+  },
+
+  /** 拠点に入った（2026-11-29。main.showBaseCamp から）：冒険の中の状態を、すべて消す */
+  baseReset() {
+    const run = this.save.currentRun;
+    run.girlMeters = {};          // 女の子のしくみの値（唇の跡・恋心・しつけ・催眠 など）
+    run.girlMeterHold = {};
+    run.spillPrime = null;
+    run.spillChain = null;
+    run.shrinkUntil = -1;
+    run.twinOrder = null;
+    run.twinTrick = false;
+    this.aphroClear?.();          // 媚薬（ウィッチサキュバス）
+    for (const l of this.earLocks?.() ?? []) if (l.style === 'vacuum') this.emit('earLockSound', { phase: 'end', id: l.id });
+    this.earLockList = [];
+    this.sandwich = null;
+    this.shotTurnHits = 0;
+    const ex = this.exp;
+    if (ex) {
+      ex.kbStreak = null;
+      ex.kbKisses = [];
+      ex.kbLips = [];
+      ex.shots = [];
+      ex.gooSwamp = [];
+      ex.spills = [];
+      ex.barriers = [];
+      ex.hazards = [];
+      ex.witchSteam = [];
+    }
   },
 
   setMeter(key, n) {

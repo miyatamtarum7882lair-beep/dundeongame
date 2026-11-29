@@ -114,7 +114,8 @@ const LAP_DEFAULT = {
 /** k 周目の中央のごほうび（{ name, desc, effects }） */
 export function lapReward(speciesId, k) {
   const own = SKILL_TREES[speciesId]?.laps?.[k];
-  const base = LAP_DEFAULT[k];
+  // 4 周目から（2026-11-29）：「極み・◯段」。控えめに、吸う量・絶頂の瞬間 ×1.05
+  const base = LAP_DEFAULT[k] ?? (k >= 4 ? { name: `極み・${k - 2}段`, desc: '吸う量 ×1.05・絶頂の瞬間 ×1.05', effects: [{ kind: 'mul', key: 'drain', value: 1.05 }, { kind: 'mul', key: 'climaxDrain', value: 1.05 }] } : null);
   if (!own) return base ?? null;
   // 2 周目の「改」は、子ごとのごほうびにも付ける
   return k === 2 && base ? { ...own, effects: [...base.effects, ...own.effects] } : own;

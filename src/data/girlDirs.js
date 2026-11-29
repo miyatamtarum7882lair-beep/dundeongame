@@ -1,0 +1,55 @@
+// File: src/data/girlDirs.js
+// 攻撃の向き（2026-11-29。battle/combatDirection.js）。主人公の向きに対して、技を当てた子がどこにいるか（正面・横・背後）で、技の効き方が変わる。
+//   DIR_TABLE：部位 × 向き → 追加の効果。文言は、どの子の技でも合うように、ふるまいを言いすぎない（「目の前で、胸が揺れる」など）
+//     kind  mp：我慢をさらに削る（果てない）／weak：弱さを足す（id）／status：状態異常（id・turns）／spill：経験値がこぼれる／bind：次のターン、拘束されやすい
+//   得意な向き（favDir）：その子が得意な向き。名前の横に出る。その向きで当てると、効果が必ず・強く出て、吸う量も大きい（スキルウェブが進むほど）
+import { ENEMIES_BY_ID } from './enemies.js';
+
+export const DIR_LABEL = { front: '正面', side: '横', back: '背後' };
+export const DIR_ICON = { front: '前', side: '横', back: '後' };
+
+export const DIR_TABLE = {
+  mouth: {
+    front: { kind: 'mp', label: '正面から、唇が近い……' },
+    side: { kind: 'weak', id: 'ear', label: '耳もとで……' },
+    back: { kind: 'spill', label: 'うしろから、首すじに……' }
+  },
+  bust: {
+    front: { kind: 'status', id: 'gazeLocked', turns: 1, label: '目の前で、胸が揺れる……' },
+    side: { kind: 'status', id: 'handLed', turns: 1, label: '腕に、胸が当たる……' },
+    back: { kind: 'bind', label: '背中に、胸が当たる……' }
+  },
+  hip: {
+    front: { kind: 'weak', id: 'hip', label: '目の前で、お尻が揺れる……' },
+    side: { kind: 'status', id: 'footTamed', turns: 1, label: '腰と腰が、ぶつかる……' },
+    back: { kind: 'spill', label: 'うしろから、お尻が当たる……' }
+  },
+  hand: {
+    front: { kind: 'status', id: 'manaLeak', turns: 2, label: '見つめられながら、触れられる……' },
+    side: { kind: 'status', id: 'handLed', turns: 1, label: '横から、指がなぞる……' },
+    back: { kind: 'status', id: 'weakExposed', turns: 1, label: 'うしろから、そっと触れられる……' }
+  },
+  foot: {
+    front: { kind: 'mp', label: '正面から、足が……' },
+    side: { kind: 'status', id: 'footTamed', turns: 1, label: '足を、からめられる……' },
+    back: { kind: 'spill', label: 'うしろから、足が……' }
+  }
+};
+
+// 得意な向き：部位から決めて、その子らしい向きで上書き
+const BY_ATTR = { mouth: 'side', bust: 'front', hip: 'back', foot: 'front', hand: 'side' };
+const FAV = {
+  // 背後：シーフ系統・うしろから抱きつく子
+  thiefChan: 'back', hipThief: 'back', nekoMaid: 'back', backBunny: 'back', clingBunny: 'back', fallenDancer: 'back',
+  // 横：耳もとでささやく・寄りそう子
+  kissDevil: 'side', twinAngel: 'side', twinDevil: 'side', sweetOnee: 'side', traineeSuccubus: 'side', thighBunny: 'side', pamperOnee: 'side',
+  // 正面：見せつける・見つめる子
+  pinkBreathImp: 'front', kissBunny: 'front', sexyBunny: 'front', loveBunny: 'front', hypnoSister: 'front', pleadBunny: 'front', nigiIdol: 'front',
+  bustSuccubus: 'front', plumpGal: 'front', bustOnee: 'front', witchSuccubus: 'front', gooGirl: 'front', jitoMaid: 'front', fallenSister: 'front', soleImp: 'front',
+  shrinkWitch: 'front', meltBunny: 'back', bigHipBunny: 'back', peachGal: 'back', hipOnee: 'back', casinoBunny: 'front'
+};
+
+/** その子の得意な向き（front・side・back） */
+export function favDir(speciesId) {
+  return FAV[speciesId] ?? BY_ATTR[ENEMIES_BY_ID[speciesId]?.attr] ?? 'front';
+}

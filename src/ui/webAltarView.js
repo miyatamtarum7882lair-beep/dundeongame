@@ -8,7 +8,8 @@ import { themeOf } from '../data/enemyThemes.js';
 import { ZONES } from '../data/skillTrees.js';
 import { BRANCH_IDS, branchLabel } from '../data/skillTrees.js';
 import { listWeaknesses } from '../battle/weakness.js';
-import { zoneState, eraseWebNode, sellWebNode, eraseNodeCost, eraseWeakStep, eraseWeakCost, webOpenSe, eraseMarkStep, eraseMarkCost } from '../battle/webTrade.js';
+import { zoneState, eraseWebNode, sellWebNode, eraseNodeCost, eraseWeakStep, eraseWeakCost, webOpenSe, eraseMarkStep, eraseMarkCost, eraseLapPlan, eraseWebLap } from '../battle/webTrade.js';
+import { socketsOf, socketReclaim, socketReclaimCost, socketDesc } from '../battle/girlSockets.js';
 import { listMarks } from '../battle/defeatMarks.js';
 import { webOpenCount, WEB_NODE_TOTAL } from '../battle/skillTree.js';
 import { createWebViewer } from './webWorld.js';
@@ -105,6 +106,23 @@ export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = (
         }, { disabled: z.opened >= z.total, color: '#ff4fa3' }));
         zc.append(row);
       }
+      // 一周分消す（2026-11-29）：いまの周のノードを、3 つのゾーンともまとめて
+      const plan = eraseLapPlan(p, selected, B);
+      if (plan) {
+        const row = el('div', '', { display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', borderRadius: '10px', background: '#9fe3ff14', border: '1px solid #9fe3ff44', flexWrap: 'wrap' });
+        row.append(el('div', plan.n ? `一周分消す：${plan.lap} 周目のノード ${plan.n} 個を、3 つのゾーンともまとめて（1 つずつ消すより ${Math.round((1 - (B.webTrade.lapEraseMul ?? 1)) * 100)}% 安い）` : '一周分消す：消せるノードが無い', { flex: '1', minWidth: '220px', fontSize: '12px', color: '#d9c4e0' }));
+        row.append(btn(`一周分消す（${plan.cost}）`, () => after(eraseWebLap(p, selected, B), `${plan.lap} 周目のノード ${plan.n} 個を消した`), { disabled: !plan.n || (p.rp ?? 0) < plan.cost, color: '#9fe3ff' }));
+        zc.append(row);
+      }
+      // 奪った力の枠（2026-11-29）：宿っている力を、取り返す
+      socketsOf(p, selected).forEach((s, i) => {
+        if (!s) return;
+        const cost = socketReclaimCost(s, B);
+        const row = el('div', '', { display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', borderRadius: '10px', background: '#7ff0ff14', border: '1px solid #7ff0ff44', marginTop: '6px', flexWrap: 'wrap' });
+        row.append(el('div', socketDesc(s, i), { flex: '1', minWidth: '220px', fontSize: '12px', color: '#d9f6ff' }));
+        row.append(btn(`取り返す（${cost}）`, () => after(socketReclaim(p, selected, i, B), `奪われた「${s.name}」を取り返した`), { disabled: (p.rp ?? 0) < cost, color: '#7ff0ff' }));
+        zc.append(row);
+      });
     }
     right.append(zc);
     // その子のウェブ（全体図の切り抜き）

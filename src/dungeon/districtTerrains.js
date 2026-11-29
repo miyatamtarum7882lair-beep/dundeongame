@@ -161,11 +161,17 @@ function buildClub({ w, h, tiles, deco, rnd, ri, T }) {
   const hy = Math.floor((h - hh) / 2) + ri(-1, 1);
   rect(hx, hy, hw, hh, DECO.DANCE);
   const hall = { x: hx, y: hy, w: hw, h: hh, cx: hx + Math.floor(hw / 2), cy: hy + Math.floor(hh / 2), dance: true };
-  // 2. まわりの通路（フロアから gap マス離れた輪。幅 2）
+  // ステージ（2026-11-29）：フロアの下の辺の真ん中。スポットライトに照らされると、遠距離攻撃の子がここに現れる（combatDistrict.clubStageCall）
+  const sw = Math.min(10, hw - 6);
+  const sh = 3;
+  const stage = { x: hall.cx - Math.floor(sw / 2), y: hy + hh - sh, w: sw, h: sh };
+  rect(stage.x, stage.y, stage.w, stage.h, DECO.CSTAGE);
+  // 2. まわりの通路（フロアから gap マス離れた輪。幅 BW。2026-11-29：2 → 3 に広く）
   const gap = 3;
-  const R = { x: hx - gap - 2, y: hy - gap - 2, w: hw + (gap + 2) * 2, h: hh + (gap + 2) * 2 };
+  const BW = 3;
+  const R = { x: hx - gap - BW, y: hy - gap - BW, w: hw + (gap + BW) * 2, h: hh + (gap + BW) * 2 };
   for (let y = R.y; y < R.y + R.h; y++) for (let x = R.x; x < R.x + R.w; x++) {
-    const band = x < R.x + 2 || x >= R.x + R.w - 2 || y < R.y + 2 || y >= R.y + R.h - 2;
+    const band = x < R.x + BW || x >= R.x + R.w - BW || y < R.y + BW || y >= R.y + R.h - BW;
     if (band) carve(x, y, DECO.CLUB);
   }
   // フロアと輪をつなぐ出入り口（各辺に 1〜2 か所、幅 2）
@@ -173,16 +179,16 @@ function buildClub({ w, h, tiles, deco, rnd, ri, T }) {
   for (let side = 0; side < 4; side++) {
     const n = ri(1, 2);
     for (let i = 0; i < n; i++) {
-      if (side < 2) {
-        const x = ri(hx + 1, hx + hw - 3);
-        const y0 = side === 0 ? R.y + 2 : hy + hh;
-        const y1 = side === 0 ? hy - 1 : R.y + R.h - 3;
-        link(x, y0, x + 1, y1);
+      if (side < 2) {   // 出入り口も幅 3
+        const x = ri(hx + 1, hx + hw - 4);
+        const y0 = side === 0 ? R.y + BW : hy + hh;
+        const y1 = side === 0 ? hy - 1 : R.y + R.h - BW - 1;
+        link(x, y0, x + 2, y1);
       } else {
-        const y = ri(hy + 1, hy + hh - 3);
-        const x0 = side === 2 ? R.x + 2 : hx + hw;
-        const x1 = side === 2 ? hx - 1 : R.x + R.w - 3;
-        link(x0, y, x1, y + 1);
+        const y = ri(hy + 1, hy + hh - 4);
+        const x0 = side === 2 ? R.x + BW : hx + hw;
+        const x1 = side === 2 ? hx - 1 : R.x + R.w - BW - 1;
+        link(x0, y, x1, y + 2);
       }
     }
   }
@@ -238,7 +244,7 @@ function buildClub({ w, h, tiles, deco, rnd, ri, T }) {
     const c = centerOf(r);
     const tx = Math.min(Math.max(c.x, R.x), R.x + R.w - 2);
     const ty = Math.min(Math.max(c.y, R.y), R.y + R.h - 2);
-    road(c, { x: tx, y: ty }, 2, DECO.CLUB, rnd);
+    road(c, { x: tx, y: ty }, 3, DECO.CLUB, rnd);   // 奥の部屋への通路も幅 3（2026-11-29）
     backs.push({ ...r, cx: c.x, cy: c.y, back: true });
   }
   rooms.push(...booths, ...backs);
@@ -256,7 +262,7 @@ function buildClub({ w, h, tiles, deco, rnd, ri, T }) {
   const startRoom = backs[0] ?? booths[0];
   const start = startRoom ? { x: startRoom.cx, y: startRoom.cy } : { x: R.x + 1, y: R.y + 1 };
   if (!isFloor(start.x, start.y)) { start.x = R.x + 1; start.y = R.y + 1; }
-  return { rooms, start, info: { club: { hall, lights } } };
+  return { rooms, start, info: { club: { hall, lights, stage } } };
 }
 
 // ---------------------------------------------------------------- 雨の裏通り

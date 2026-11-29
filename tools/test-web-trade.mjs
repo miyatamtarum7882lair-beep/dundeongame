@@ -3,13 +3,31 @@ import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { addTreePoints, treeComplete, webOpenCount, treeSkillsOf } from '../src/battle/skillTree.js';
-import { zoneSteps, zoneState, eraseWebNode, sellWebNode, eraseNodeCost, eraseWeakStep } from '../src/battle/webTrade.js';
+import { zoneSteps, zoneState, eraseWebNode, sellWebNode, eraseNodeCost, eraseWeakStep, eraseLapPlan, eraseWebLap } from '../src/battle/webTrade.js';
 import { generateBaseMap } from '../src/dungeon/baseMap.js';
 
 const T = B.webTrade;
 assert.ok(T.sellGain < T.eraseBase, 'もらえるポイントは、消す値段よりずっと少ない');
 assert.equal(zoneSteps(B).length, 11 * B.skillTree.laps.max, '1 周ぶん：ゾーンのノード 8 つ ＋ 伸びきり ＋ 外周 2。周回のぶんも続けて並ぶ');
 
+// ---- 一周分消す（2026-11-29）：いまの周のノードを、3 つのゾーンともまとめて。1 つずつより安い ----
+{
+  const p = createDefaultSave().persistent;
+  addTreePoints(p, 'kissDevil', { charm: 82 + 60, cruel: 82 + 20, tease: 82 }, B);
+  const plan = eraseLapPlan(p, 'kissDevil', B);
+  assert.equal(plan.lap, 2, 'いまの周は 2 周目');
+  assert.ok(plan.n > 0 && plan.cost > 0);
+  p.rp = plan.cost;
+  const r = eraseWebLap(p, 'kissDevil', B);
+  assert.ok(r.ok && p.rp === 0, '払った');
+  for (const z of ['charm', 'cruel', 'tease']) assert.equal(zoneState(p, 'kissDevil', z, B).opened, 11, `${z}：1 周目の終わりまで戻る`);
+  const plan1 = eraseLapPlan(p, 'kissDevil', B);
+  assert.equal(plan1.lap, 1);
+  p.rp = plan1.cost;
+  assert.ok(eraseWebLap(p, 'kissDevil', B).ok);
+  assert.ok(['charm', 'cruel', 'tease'].every((z) => zoneState(p, 'kissDevil', z, B).opened === 0), '1 周目も消すと、まっさら');
+  assert.equal(eraseWebLap(p, 'kissDevil', B).ok, false, 'もう消せない');
+}
 // ---- 永続デバフを消す ----
 {
   const p = createDefaultSave().persistent;
@@ -75,7 +93,7 @@ assert.equal(zoneSteps(B).length, 11 * B.skillTree.laps.max, '1 周ぶん：ゾ�
   assert.ok(complete && treeComplete(q, 'jitoMaid'), '売って伸ばしても、中央まで開く');
   assert.equal(q.rp, T.sellGain * 27);
   assert.equal(sellWebNode(q, 'jitoMaid', 'charm', B).ok, true, '1 周目のあとは、2 周目へ開ける（2026-11-28）');
-  for (let i = 0; i < 40; i++) sellWebNode(q, 'jitoMaid', 'charm', B);
+  for (let i = 0; i < 120; i++) sellWebNode(q, 'jitoMaid', 'charm', B);   // 10 周ぶん（2026-11-29）
   assert.equal(sellWebNode(q, 'jitoMaid', 'charm', B).ok, false, '最後の周まで伸びきったら、もう開けない');
 }
 

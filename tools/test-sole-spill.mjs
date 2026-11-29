@@ -473,4 +473,63 @@ for (const id of ['spillDrop', 'spillSkill', 'spillNode', 'spillPick', 'spillReg
   assert.ok(ptsOf(t, 'bustOnee') > pb && ptsOf(t, 'nekoMaid') === pa, '隣の子に口移しで渡った');
 }
 
+// ---- 2026-11-29（続き）：特大の雫・まき散らしの音・こぼれ連鎖の猶予 ----
+{
+  const t = setup();
+  t.c.later = (_s, fn) => fn();
+  const e = put(t, 'bigHipBunny', 1);
+  // 同じマスに hugeAt 粒で、特大（4）。特大を飲み込んだ子は、よく育つ
+  const tile = t.c.spillTiles(1)[0];
+  let s = null;
+  for (let i = 0; i < SP.hugeAt; i++) s = t.c.spillDrop(tile, 10, 1, 0);
+  assert.equal(s.size, 4, '特大');
+  const got = [];
+  t.c.on('se', (x) => { if (x.id === 'spillGulp') got.push(x); });
+  t.c.spillPick(e, s);
+  assert.equal(got[0]?.params.size, 4, '特大：ゴクッ、ゴクッ……ゴクン');
+  // 音：経験値の量・その子のウェブで変わる
+  const lo = t.c.spillSeParams(e, 1, 1, 1);
+  const hi = t.c.spillSeParams(e, 6, 6, t.c.expForLevels(200), 1);
+  assert.ok(hi.amt > lo.amt && hi.huge, `量が多いほど重く（${lo.amt} → ${hi.amt}）`);
+  const st = (t.save.persistent.skillTrees ??= {});
+  const w0 = t.c.spillSeParams(e, 1, 1, 1).web;
+  st.bigHipBunny = { pts: { charm: 999, cruel: 999, tease: 999 }, complete: true };
+  assert.ok(t.c.spillSeParams(e, 1, 1, 1).web > w0, 'ウェブが進むほど、甘い鈴が増える');
+  const ses = [];
+  t.c.on('se', (x) => { if (x.id === 'spillDrop') ses.push(x); });
+  t.c.spillFrom(e, 2);
+  assert.ok(ses[0]?.params && 'amt' in ses[0].params && 'web' in ses[0].params && 'lap' in ses[0].params, 'まき散らしの音に、量とウェブが渡る');
+  // にせの AudioContext で鳴らす：数値が正しく（0・NaN が無い）、量・ウェブで音が厚くなる
+  const fake = (params) => {
+    const bad = [];
+    const param = () => ({ value: 0, setValueAtTime(v) { if (!(v > 0) || !Number.isFinite(v)) bad.push(v); }, linearRampToValueAtTime(v) { if (!(v >= 0) || !Number.isFinite(v)) bad.push(v); }, exponentialRampToValueAtTime(v) { if (!(v > 0) || !Number.isFinite(v)) bad.push(v); } });
+    const node = () => ({ connect: (x) => x, start() {}, stop() {}, frequency: param(), gain: param(), Q: param(), type: '' });
+    const rig = { ctx: { createOscillator: node, createGain: node, createBiquadFilter: node, createBufferSource: node }, out: node(), t0: 0, rate: 1, sources: [], end: 0, noiseBuffer: {}, params };
+    return { rig, bad };
+  };
+  const a = fake({ n: 2, amt: 0.1, web: 0, lap: 0 });
+  ENEMY_SYNTH.spillDrop(a.rig);
+  const b = fake({ n: 2, amt: 1, web: 1, lap: 10, skilled: true, huge: true });
+  ENEMY_SYNTH.spillDrop(b.rig);
+  assert.deepEqual([...a.bad, ...b.bad], [], 'まき散らしの音：数値が正しい');
+  assert.ok(b.rig.sources.length > a.rig.sources.length + 20 && b.rig.end > a.rig.end, `量・ウェブで、厚く長く（${a.rig.sources.length} → ${b.rig.sources.length}）`);
+  const g4 = fake({ size: 4 });
+  ENEMY_SYNTH.spillGulp(g4.rig);
+  assert.deepEqual(g4.bad, [], '特大のゴクッ：数値が正しい');
+}
+{
+  // 連鎖の猶予：こぼれるたびに戻る
+  const K = SP.spillSkill;
+  const t = setup();
+  t.c.later = (_s, fn) => fn();
+  const e = put(t, 'bigHipBunny', 1);
+  t.c.spillSkillDone(e, { skillId: 'bhDrop', attr: 'hip', spillSerial0: t.c.spillSerial });
+  t.exp.turnCount += K.chainTurns - 1;
+  t.c.spillFrom(e, 1);   // ほかのことで、こぼれた
+  t.exp.turnCount += K.chainTurns - 1;
+  assert.equal(t.c.spillChainNow(), 1, 'こぼれるたびに、猶予が戻る');
+  t.c.spillSkillDone(e, { skillId: 'bhDrop', attr: 'hip', spillSerial0: t.c.spillSerial });
+  assert.equal(t.c.spillChainNow(), 2, '連鎖 2');
+}
+
 console.log('sole spill: ok');

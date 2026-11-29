@@ -38,6 +38,7 @@ const BASE_SKILL_DEFS = {
   // ---- シーフちゃん（docs/girls/thiefChan.md。しくみは battle/girls/thiefChan.js）----
   thiefPick: { category: 'attack', attr: 'bust', fx: 'embrace', se: 'bustRub' },
   thiefBackHold: { category: 'bind', attr: 'bust', fx: 'embrace', se: 'pafuDrain', alwaysBack: true },
+  thiefSpillHold: { category: 'bind', attr: 'bust', fx: 'embrace', se: 'pafuDrain', alwaysBack: true },   // こぼれ拘束（背後から。2026-11-29）
   thiefKiss: { category: 'special', attr: 'mouth', fx: 'blowKiss', se: 'kissAir', motion: 'charm' },
   thiefPeek: { category: 'special', attr: 'bust', fx: 'pose', se: 'warning', motion: 'charm', resist: 'dodge' },
   thiefShadow: { category: 'special', attr: 'bust', fx: 'embrace', se: 'bustRub', motion: 'attack_down', blink: true },

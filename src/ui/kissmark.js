@@ -70,7 +70,7 @@ export class KissMarkLayer {
     this.marks = [];
   }
 
-  stamp({ target = 'screen', x, y } = {}) {
+  stamp({ target = 'screen', x, y, scale = 1 } = {}) {
     if (this.getSettings().flashback === 'reduced' || this.getSettings().kissMarks === false) return;
     const area = this.areas.get(target);
     if (!area) return;
@@ -103,8 +103,8 @@ export class KissMarkLayer {
       age: 0,
       life: this.cfg.fadeOutSec,
       angle: (Math.random() - 0.5) * 0.5,
-      scaleX: 0.9 + Math.random() * 0.22,
-      scaleY: 0.82 + Math.random() * 0.3,
+      scaleX: (0.9 + Math.random() * 0.22) * scale,
+      scaleY: (0.82 + Math.random() * 0.3) * scale,
       image: overrides.length ? overrides[this.index++ % overrides.length] : null
     });
   }

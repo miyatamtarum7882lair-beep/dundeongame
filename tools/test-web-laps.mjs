@@ -13,7 +13,7 @@ const ONE = B.skillTree.stageNeed.reduce((a, b) => a + b, 0);
 const all = (n) => ({ charm: n, cruel: n, tease: n });
 
 // ---- 周の点：2 周目は 1.5 倍、3 周目は 2 倍 ----
-assert.equal(L.max, 3);
+assert.equal(L.max, 10, '10 周まで（2026-11-29）');
 assert.equal(lapStart(2, B), ONE);
 assert.equal(lapStart(3, B), ONE + ONE * L.needMul[1]);
 
@@ -34,10 +34,17 @@ assert.equal(lapStart(3, B), ONE + ONE * L.needMul[1]);
   assert.ok(treeFlag(p, 'kissBunny', 'lap.kai', B));
   addTreePoints(p, 'kissBunny', all(ONE * L.needMul[2]), B);
   assert.equal(lapsDone(p, 'kissBunny', B), 3);
-  assert.equal(treeLap(p, 'kissBunny', B), 3, '最後の周で打ち止め');
+  assert.equal(treeLap(p, 'kissBunny', B), 4, '3 周目のあとは 4 周目へ（2026-11-29：10 周まで）');
   assert.ok(treeEffects(p, 'kissBunny', B).some((e) => e.kind === 'meterDrain' && e.per === 0.3 && e.max === 5), '3 周目の中央：唇の極み');
-  // それ以上の点では、何も起きない
-  assert.equal(addTreePoints(p, 'kissBunny', all(500), B).length, 0, '3 周目のあとは、もう進まない');
+  // 4 周目から：上乗せは少し低め（boostLate）・中央は「極み・◯段」
+  const d3 = treeMul(p, 'kissBunny', 'drain', B);
+  const ev4 = addTreePoints(p, 'kissBunny', all(ONE * L.needMul[3]), B);
+  assert.ok(ev4.some((e) => e.kind === 'lapComplete' && e.lap === 4 && e.node.name === '極み・2段'), '4 周目の中央：極み・2段');
+  assert.ok(treeMul(p, 'kissBunny', 'drain', B) > d3, '4 周目も強くなる');
+  assert.ok(L.boostLate < L.boost, '4 周目からの上乗せは、少し低め');
+  addTreePoints(p, 'kissBunny', all(99999), B);
+  assert.equal(lapsDone(p, 'kissBunny', B), 10, '10 周で打ち止め');
+  assert.equal(addTreePoints(p, 'kissBunny', all(500), B).length, 0, '10 周のあとは、もう進まない');
 }
 
 // ---- 1 周目の効果が、周ごとにもう一段（boost 倍ぶん） ----

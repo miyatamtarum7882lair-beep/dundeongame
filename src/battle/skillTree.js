@@ -5,6 +5,7 @@
 import { SKILL_TREES, BRANCH_IDS, BRIDGES, ZONE_SIZE, MINOR_NODES, lapReward } from '../data/skillTrees.js';
 import { LINEAGE_CORES, WEB_SLOTS, lineageOf } from '../data/lineages.js';
 import { outerNodes } from '../data/girlOuter.js';
+import { socketEffects, socketsView } from './girlSockets.js';
 
 // 外周（2026-11-29。data/girlOuter.js）：各ゾーンの段 6・7。ゾーンの段は 1〜4、段 5 は伸びきり（ブリッジ）
 export const OUTER_SIZE = 2;
@@ -136,7 +137,7 @@ export function treeEffects(p, speciesId, B) {
   // 2 周目・3 周目：その周で開いたノードは、1 周目の効果をもう一段強くする。周の中央は、その周のごほうび
   const L = lapsCfg(B);
   for (let k = 2; k <= L.max; k++) {
-    const f = L.boost;
+    const f = k >= (L.lateFrom ?? Infinity) ? L.boostLate ?? L.boost : L.boost;   // 4 周目からは、上乗せが少し低め
     let any = false;
     for (const b of BRANCH_IDS) {
       const pts = st.pts?.[b] ?? 0;
@@ -152,6 +153,7 @@ export function treeEffects(p, speciesId, B) {
     for (const br of lapBridges(st, k, B)) out.push(...boostEffects(def[br.a]?.[ZONE_SIZE]?.effects, f));
     if (lapDone(st, k, B)) out.push(...(lapReward(speciesId, k)?.effects ?? []));
   }
+  out.push(...socketEffects(p, speciesId));   // 奪った力の枠（2026-11-29。周回では強くならない）
   return out;
 }
 
@@ -189,6 +191,7 @@ function boostEffects(effects, f) {
     if (e.kind === 'mul' || e.kind === 'skillMul' || e.kind === 'meterGain' || e.kind === 'ultMul') out.push({ ...e, value: 1 + (e.value - 1) * f });
     else if (e.kind === 'meterDrain') out.push({ ...e, per: e.per * f });
     else if (e.kind === 'pickMul') out.push({ ...e, value: 1 + (e.value - 1) * f });
+    else if (e.kind === 'shot') out.push({ ...e, power: 1 + ((e.power ?? 1) - 1) * f, every: 1 - (1 - (e.every ?? 1)) * f, grow: (e.grow ?? 0) * f });
     else if (e.kind === 'spillAdd' || e.kind === 'pickReach') out.push({ ...e, add: e.add * f });
     else if (e.kind === 'onHit') out.push({ ...e, chance: (e.chance ?? 1) * f });
     else if (e.kind === 'cfg' && e.add != null) out.push({ ...e, add: e.add * f });
@@ -231,6 +234,26 @@ export function webOpenCount(p, speciesId, B) {
   if (!st) return 0;
   const zones = BRANCH_IDS.reduce((n, b) => { const s = stageOfPoints(st.pts?.[b] ?? 0, B).stage; return n + Math.min(ZONE_SIZE, s) + minorOpenCount(st.pts?.[b] ?? 0, B) + outerOpen(s); }, 0);
   return zones + openBridges(p, speciesId, B).length + (st.complete ? 1 : 0);
+}
+
+/**
+ * リアルタイムの遠距離攻撃の強さ（2026-11-29。battle/combatShots.js・投げキッスのバニー）：ウェブが進むほど、強く・短い間隔で。
+ *   速さは変わらない。かわりに、育ち具合 grow（子ごとの育ち方：data/girlShots.js の grow。大きく・広く・2 連射・数・追いかける・耳に残る）
+ *   開いたノードの割合・回り終えた周・外周の「遠くからの◯◯」（kind: 'shot'）
+ * @returns {{ power: number, every: number, speed: number, grow: number }}
+ */
+export function webShot(p, speciesId, B) {
+  const open = webOpenCount(p, speciesId, B) / WEB_NODE_TOTAL;
+  const laps = lapsDone(p, speciesId, B);
+  let power = 1 + 0.5 * open + 0.12 * laps;
+  let every = 1 - 0.25 * open - 0.04 * laps;
+  let grow = 0.8 * open + 0.15 * laps;
+  for (const e of treeEffects(p, speciesId, B)) if (e.kind === 'shot') { power *= e.power ?? 1; every *= e.every ?? 1; grow += e.grow ?? 0; }
+  // ノードの効果（2026-11-29）：吸う量の強化は、遠距離攻撃の威力にも乗る。そのぶん、育ち具合も
+  const dm = treeMul(p, speciesId, 'drain', B);
+  power *= dm;
+  grow += Math.max(0, dm - 1);
+  return { power, every: Math.max(0.4, every), speed: 1, grow };
 }
 
 /** 連携に加われるか（ウェブで連携の接点が開いている：開いたノードが link.openNeed 以上。battle/combatLink.js） */
@@ -316,7 +339,7 @@ export function treeView(p, speciesId, B) {
   });
   const open = new Set(openBridges(p, speciesId, B).map((x) => x.id));
   const bridges = BRIDGES.map((br) => ({ ...br, node: def[br.a]?.[ZONE_SIZE] ?? null, open: open.has(br.id) }));
-  const base = { branches, bridges, complete: Boolean(st.complete), completeNode: def.complete ?? null, favorite: def.favorite ?? [] };
+  const base = { branches, bridges, complete: Boolean(st.complete), completeNode: def.complete ?? null, favorite: def.favorite ?? [], sockets: socketsView(p, speciesId) };   // sockets：奪った力の枠
   // 周回：1 周目を回り終えたら、いまの周の進みを見せる（ノードの名前はそのまま。効果がもう一段強くなる）
   const done = lapsDone(p, speciesId, B);
   const lap = treeLap(p, speciesId, B);
@@ -438,4 +461,5 @@ function lapEvents(st, speciesId, def, before, B) {
 }
 
 /** 周ごとの、開いたノードの色（1 周目 赤・2 周目 桃色・3 周目 金。回り終えた周の数で） */
-export const LAP_COLORS = ['#ff2a3d', '#ff5fd2', '#ffd36b', '#ffd36b'];
+// 2026-11-29：10 周まで（4 周目から 水色・若草・紫・橙・白・濃い桃・淡い金）
+export const LAP_COLORS = ['#ff2a3d', '#ff5fd2', '#ffd36b', '#7fd8ff', '#9fffb8', '#b46bff', '#ff9a4a', '#ffffff', '#ff4f9a', '#ffe9a0', '#ffe9a0'];

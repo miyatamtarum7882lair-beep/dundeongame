@@ -21,6 +21,14 @@ export const THIEF_STAGES = {
       extraPulse: [{ id: 'burst', anchor: 'heroHead', shapes: ['star'], colors: [GOLD], count: 2, speed: [20, 50], size: [3, 5], life: 0.6, gravity: -50 }]
     })
   },
+  thiefSpillHold: {
+    name: '背後から抜き取る',
+    ...bind({
+      text: 'うしろから、ぜーんぶ抜き取ってあげる♡',
+      shapes: ['heart', 'star'],
+      extraStart: [{ id: 'wash', color: '#7a0050', alpha: 0.28, mode: 'edge', life: 1.4, inSec: 0.05 }]
+    })
+  },
   thiefKiss: {
     name: '心盗みの投げキッス',
     ...single({

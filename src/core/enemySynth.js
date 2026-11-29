@@ -1042,12 +1042,39 @@ export const ENEMY_SYNTH = {
   // 踏みこぼし（2026-11-23）：経験値が、ぽたっ、ぽたっ……と床に落ちる。湿った粒の落ちる音と、床ではねる小さな音。params.n：粒の数
   //   2026-11-23：とろっとした粘り気。にゅるっと垂れて（下がる狭い帯域）、べちゃっと床に広がる（低い湿った破裂と、粘る粒）
   //   2026-11-23：もっと深刻に。こらえきれずに漏れ出す、湿った ぶりゅっ → べちゃっ → ぽたっ（こぼれる数だけ、重く）。最後に沈む低いうなり
+  //   2026-11-29：経験値の量と、まき散らさせた子のスキルウェブで変わる（combatSpill.spillSeParams）
+  //     amt（0〜1）：多いほど、低く・重く・長く。半分を越えると、はじめに「どぷっ」と重いかたまり／huge：特大の雫ができた（どぷっ、を深く）
+  //     skilled：ウェブにまき散らしのノード（ぬちゅっ、と粘る）／web（0〜1）：甘い鈴（ウェブが進むほど、多く）
+  //     lap：回り終えた周。2 から鼓動（その子の、満ちていく鼓動）・4 からきらめき・7 から低い和音（取りこまれていく）
   spillDrop(rig) {
-    const n = Math.max(1, Math.min(6, rig.params?.n ?? 2));
-    vib(rig, { type: 'sine', f0: 62, f1: 44, dur: 0.5 + 0.2 * n, gain: 0.08, attack: 0.08, vibHz: 4, vibDepth: 2 });   // 腹の底の、いやな低さ
+    const P = rig.params ?? {};
+    const c01 = (v) => Math.max(0, Math.min(1, v));
+    const n = Math.max(1, Math.min(6, P.n ?? 2));
+    const amt = c01(P.amt ?? 0.3);
+    const web = c01(P.web ?? 0);
+    const lap = Math.max(0, Math.min(10, P.lap ?? 0));
+    vib(rig, { type: 'sine', f0: 62 - 16 * amt, f1: 44 - 12 * amt, dur: 0.5 + 0.2 * n + 0.5 * amt, gain: 0.08 + 0.08 * amt, attack: 0.08, vibHz: 4 - amt, vibDepth: 2 + 2 * amt });   // 腹の底の、いやな低さ
+    let lead = 0;
+    if (amt >= 0.5 || P.huge) {   // どぷっ：重いかたまりが、押し出される
+      const h = P.huge ? 1 : amt;
+      tone(rig, { type: 'sine', f0: 130 - 30 * h, f1: 30, dur: 0.35 + 0.25 * h, gain: 0.38 + 0.22 * h, attack: 0.004 });
+      noise(rig, { filter: 'lowpass', f0: 520, f1: 90, q: 1.6, dur: 0.4 + 0.2 * h, gain: 0.2 + 0.12 * h, attack: 0.01 });
+      sputter(rig, { start: 0.05, dur: 0.3 + 0.2 * h, f0: 80, f1: 40, gain: 0.2 + 0.1 * h, flutter: 16, cutoff: 360 });
+      lead = 0.2;
+    }
     let end = 0;
-    for (let i = 0; i < n; i++) end = leakOut(rig, i * (0.32 + 0.06 * Math.random()), Math.min(1, 0.4 + 0.12 * i));
-    roomTail(rig, end, 0.04, 0.25);
+    const gap = 0.32 - 0.08 * amt;
+    for (let i = 0; i < n; i++) end = leakOut(rig, lead + i * (gap + 0.06 * Math.random()), Math.min(1, 0.4 + 0.12 * i + 0.3 * amt));
+    if (P.skilled) wetBits(rig, { start: lead + 0.1, dur: Math.max(0.3, end - lead), count: 10 + 4 * n, lo: 200, hi: 1400, q: 12, gain: 0.06 });   // ぬちゅ、ぬちゅっ
+    if (web > 0.05) {   // その子のウェブ：甘い鈴が、こぼれるのに合わせて下がっていく
+      const notes = [1568, 1319, 1175, 988, 880, 784];
+      const m = 1 + Math.round(4 * web);
+      for (let i = 0; i < m; i++) chime(rig, { f: notes[i % notes.length], start: lead + 0.3 + 0.13 * i, dur: 0.7, gain: 0.03 + 0.03 * web, bright: 1.1 });
+    }
+    if (lap >= 2) { heartbeat(rig, { start: lead + 0.4, gain: 0.2 + 0.03 * lap }); heartbeat(rig, { start: lead + 0.75, gain: 0.25 + 0.03 * lap }); }
+    if (lap >= 4) sparkle(rig, { start: lead + 0.35, count: 2 + lap, spread: 0.7, base: 1760, gain: 0.035 });
+    if (lap >= 7) [196, 247, 294].forEach((f) => vib(rig, { type: 'triangle', f0: f, f1: f * 0.94, start: lead + 0.2, dur: 1.3, gain: 0.03, attack: 0.3, vibHz: 5, vibDepth: 4 }));
+    roomTail(rig, end, 0.04 + 0.03 * amt, 0.25 + 0.25 * amt);
   },
   // こぼれたスキル（金）：はっきり目立つように。きらめきが落ちてきて、ずしっ、べちゃっ。金の鈴が、ゆっくり下がる（大事なものが落ちた）
   spillSkill(rig) {
@@ -1091,10 +1118,10 @@ export const ENEMY_SYNTH = {
     } else chime(rig, { f: 1568, start: 0.14, dur: 0.4, gain: 0.05 });
   },
   // 拾ったこぼれを、女の子が飲み込む（2026-11-28）：ちゅるっと口に含んで、喉が鳴る「ゴクッ」。
-  //   params.size（1〜3）：雫が大きいほど、喉の音が低く・深く・長く。大なら「ゴクッ、ゴクン」と二度。web：能力なら、最後に冷たい鈴
+  //   params.size（1〜4）：雫が大きいほど、喉の音が低く・深く・長く。大なら「ゴクッ、ゴクン」と二度。特大（4。2026-11-29）は三度。web：能力なら、最後に冷たい鈴
   spillGulp(rig) {
-    const size = Math.max(1, Math.min(3, rig.params?.size ?? 1));
-    const k = (size - 1) / 2;   // 0〜1
+    const size = Math.max(1, Math.min(4, rig.params?.size ?? 1));
+    const k = Math.min(1, (size - 1) / 2);   // 0〜1
     noise(rig, { filter: 'bandpass', f0: 700, f1: 1600, q: 6, dur: 0.1 + 0.04 * size, gain: 0.08 + 0.03 * size, attack: 0.03 });   // ちゅるっ（口に含む）
     const gulp = (t, g) => {
       noise(rig, { filter: 'bandpass', f0: 360 - 60 * k, f1: 110, q: 6, start: t, dur: 0.15 + 0.05 * k, gain: 0.4 * g, attack: 0.01 });   // 喉の共鳴
@@ -1105,8 +1132,9 @@ export const ENEMY_SYNTH = {
     };
     gulp(0.1 + 0.03 * size, 0.8 + 0.2 * k);
     if (size >= 3) gulp(0.5, 0.85);   // 大：ゴクッ、ゴクン
+    if (size >= 4) gulp(0.88, 1);   // 特大：ゴクッ、ゴクッ……ゴクン
     if (rig.params?.web) [1175, 880, 659].forEach((f, i) => chime(rig, { f, start: 0.45 + 0.1 * i, dur: 0.7, gain: 0.05 }));
-    else chime(rig, { f: 1568 - 300 * k, start: 0.4 + 0.15 * k, dur: 0.35, gain: 0.03 + 0.02 * k });   // 甘い余韻
+    else chime(rig, { f: 1568 - 300 * k, start: 0.4 + 0.15 * k + (size >= 4 ? 0.45 : 0), dur: 0.35, gain: 0.03 + 0.02 * k });   // 甘い余韻
   },
   // 主人公が拾い戻した：ちゅぽん、と戻ってきて、明るく上がる（スキル・ノードなら、和音も）
   spillRegain(rig) {

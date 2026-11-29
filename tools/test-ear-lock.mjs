@@ -70,8 +70,8 @@ const C = B.earLock;
   assert.ok(t.c.hs.mp < mp0, 'キスで我慢が削れる');
   assert.deepEqual([t.c.hs.level, t.c.hs.exp], lv0, '経験値は吸わない（我慢だけ）');
   assert.ok(t.ses.some((x) => x.id === 'kissLayer'), 'キスの音（重ねたキス）');
-  assert.ok(t.ses.filter((x) => x.id === 'kissLayer').every((x) => x.pan > 0), '右耳：音は右から');
-  assert.ok(t.marks.length > 0 && t.marks.every((m) => m.side === 'R'), 'キスマークは右の側');
+  assert.ok(t.ses.filter((x) => x.id === 'kissLayer').every((x) => x.pan < 0), '右耳（下を向いているので、画面の左に見える）：音は見えている左から（2026-11-29）');
+  assert.ok(t.marks.length > 0 && t.marks.every((m) => m.side === 'L' && m.ear === 'R'), 'キスマークは、見えている左の側（右耳）');
 }
 
 // ---- 振りほどく：彼女の側へ振り向く。振り向かないと戻る ----

@@ -15,7 +15,14 @@ export const SPILL_BINDS = {
   wchSpillBind: { line: '一滴残らず、こぼしなさい♡ 拾うのは、あの子たちだけど' },
   bhSpillBind: { line: 'お尻の下で、ぎゅーっ♡ ぜんぶ押し出されちゃうね' },
   pmpSpillBind: { line: '太ももの間で、とろとろ……みんなに、分けてあげましょうね' },
-  gooCenter: { web: true, line: '覚えたこと、ぜんぶ、こぼして。……みんなで、分けてあげる' }
+  gooCenter: { web: true, line: '覚えたこと、ぜんぶ、こぼして。……みんなで、分けてあげる' },
+  // 背後から（2026-11-29）：背後から捕まると、こぼれる量 +1（combatSpill.spillBindSecond）
+  thiefSpillHold: { back: true, line: 'うしろから、ぜーんぶ抜き取ってあげる♡ ……あ、こぼれちゃった' },
+  bkSpillBind: { back: true, line: 'うしろからだと、見えないでしょ？ ……どれだけこぼれてるか♡' },
+  // とろけバニー（2026-11-29 に作り直し）：お尻でとろけさせて、こぼれ拘束。そのあいだ、まわりの子が拾って強くなる
+  mltBind: { line: '……とろとろ。こぼれてるの、みんなに分けてあげよ' },
+  // 小さくする魔女（2026-11-29）：主人公が小さいときだけ。小さいあいだのこぼれ拘束は、とても強い（spillBind.small）
+  shrSpillBind: { line: '小さな体では、こらえられないでしょう？ ……ぜんぶ、こぼしなさい♡' }
 };
 export const isSpillBind = (id) => Boolean(SPILL_BINDS[id]);
 

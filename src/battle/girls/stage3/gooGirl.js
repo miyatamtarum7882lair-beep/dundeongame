@@ -6,6 +6,7 @@
 //   その階のうちに取り戻せないまま階を移ると、体の中のノードは永久になくなる（負けの証「粘液の染み」。1 つごと）。run.gooHeld
 //   黒い揺りかご（gooCenter。ウェブの中央の技。2026-11-29）：こぼれ技（我慢は 3% まで）。当たると粘液に沈められ、こぼれ拘束（battle/combatSpill.js）になる。
 //     果てないかわりに、抜け出すまで経験値とスキルウェブのノードがこぼれ続け、まわりの子が拾いに来る（そのあいだは、体の中へは吸わない）
+//   沼（2026-11-29。swamp）：彼女が通ったマスが、turns ターン沼になる。主人公が踏むと stuckChance で足を取られ（動けない）、我慢 -mpRate。沼の上にいるあいだ、ターンごとにも
 //   粘液の檻（gooCage）：主人公を結界で囲む。中にいると、cageFillSec 秒で粘液が満ち、cageEverySec 秒ごとにノードを吸い込む（リアルタイム）
 import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
 import { webCfg } from '../../skillTree.js';
@@ -107,8 +108,62 @@ export const gooGirlKit = {
     this.speak(e, SYS.killed);
   },
 
+  /** 主人公が、沼を踏んだ（2026-11-29） */
+  heroStep(x, y) {
+    const S = webCfg(this.p, ID, this.B).swamp;
+    if (!S || this.defeated) return;
+    if (!(this.exp.gooSwamp ?? []).some((m) => m.x === x && m.y === y)) return;
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const keep = Math.max(this.mpFloor() + 1, Math.ceil(this.hs.maxMp * 0.05));
+    const loss = Math.max(0, Math.min(Math.round(this.hs.maxMp * S.mpRate), this.hs.mp - keep));
+    if (loss > 0) { this.hs.mp -= loss; this.fx({ type: 'damage', delay: 0.1, x: hb.x, y: this.head(hero).y - 30, text: `我慢 -${loss}`, style: 'mp' }); }
+    this.fx({ type: 'burst', x: hb.x, y: hb.y + 20, shapes: ['bubble', 'dot'], colors: ['#3a2040', '#8a6a9e', '#1a0a20'], count: 14, speed: [30, 90], size: [3, 8], life: 0.8, gravity: 80 });
+    this.emit('se', { id: 'expSquish', tx: hero.tx, ty: hero.ty, gain: 0.8 });
+    if (Math.random() < S.stuckChance) {
+      this.handleEvents(this.conditions.addStatus('pinned', 1), null, null);
+      this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: '黒い沼に、足を取られた……', color: '#b89ad0', size: 18, life: 1.6 });
+    }
+  },
+
+  /** ターンの終わり：沼が乾く・沼の上にいると、我慢がしみ出す */
+  turnEnd() {
+    const turn = this.exp.turnCount ?? 0;
+    if (this.exp.gooSwamp) this.exp.gooSwamp = this.exp.gooSwamp.filter((m) => m.until > turn);
+    const S = webCfg(this.p, ID, this.B).swamp;
+    const hero = this.exp.hero;
+    if (!S || this.bound || this.defeated || !hero) return;
+    if (!(this.exp.gooSwamp ?? []).some((m) => m.x === hero.tx && m.y === hero.ty)) return;
+    const keep = Math.max(this.mpFloor() + 1, Math.ceil(this.hs.maxMp * 0.05));
+    const loss = Math.max(0, Math.min(Math.round(this.hs.maxMp * S.mpRate * 0.5), this.hs.mp - keep));
+    if (loss > 0) this.hs.mp -= loss;
+  },
+
   /** リアルタイム：檻の中は、粘液が満ちて、ノードを吸われる */
   realtime(dt) {
+    // 通った道が沼になる（2026-11-29）
+    {
+      const S = webCfg(this.p, ID, this.B).swamp;
+      if (S) {
+        const list = (this.exp.gooSwamp ??= []);
+        const turn = this.exp.turnCount ?? 0;
+        for (const e of this.exp.units) {
+          if (e.kind !== 'enemy' || e.speciesId !== ID || e.hp <= 0) continue;
+          const key = `${e.tx},${e.ty}`;
+          if (e.gooLast && e.gooLast !== key) {
+            const [x, y] = e.gooLast.split(',').map(Number);
+            const st = this.exp.map.stairs;
+            if (this.exp.map.isWalkable(x, y) && !(st && st.x === x && st.y === y)) {
+              const i = list.findIndex((m) => m.x === x && m.y === y);
+              if (i >= 0) list.splice(i, 1);
+              list.push({ x, y, until: turn + S.turns, born: turn });
+              while (list.length > S.maxTiles) list.shift();
+            }
+          }
+          e.gooLast = key;
+        }
+      }
+    }
     if (this.bound || this.solo || this.defeated || this.climax.isClimax()) return;
     const C = cfg(this);
     for (const e of this.exp.units) {

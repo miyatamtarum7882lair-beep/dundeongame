@@ -80,7 +80,7 @@ const strong = all.filter((s) => ENEMIES_BY_ID[s].strong);
   const v = regular.map((s) => seenTotal[s] ?? 0);
   const mean = v.reduce((a, b) => a + b, 0) / v.length;
   const cv = Math.sqrt(v.reduce((a, x) => a + (x - mean) ** 2, 0) / v.length) / mean;
-  assert.ok(cv < 0.25, `ふつうの子のばらつき ${cv.toFixed(2)}`);
+  assert.ok(cv < 0.28, `ふつうの子のばらつき ${cv.toFixed(2)}`);   // 2026-11-29：地下のクラブは遠距離攻撃の子が多いので、少しゆるく
   assert.ok(Math.min(...v) > 0, 'ふつうの子は、みな一度は出る');
 }
 console.log('spawn balance: ok');

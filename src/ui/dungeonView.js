@@ -8,6 +8,7 @@ import { TILE, DECO } from '../dungeon/generate.js';
 import { tileFeet, depthRow, visibleRange } from '../dungeon/gridMath.js';
 import { treeComplete } from '../battle/skillTree.js';
 import { drawFloorTexture, drawWallShadow, drawLighting, tileHash } from './mapRealism.js';
+import { SHOTS } from '../data/girlShots.js';
 import { drawDistrictFloor, drawDistrictWall, drawDistrictCeiling, drawDistrictUnder, drawDistrictOver, districtIndoor } from './districtView.js';
 
 // 草原（ステージ2）の色
@@ -856,6 +857,7 @@ export class DungeonView {
     drawEventZones(g, exp, T, time);   // 女の子のイベントの床（セクシーバニーの舞台・あしうら小悪魔のお店）
     drawSpills(g, exp, T, time);       // 踏みこぼし：床に落ちた、こぼれ経験値・こぼれた加護
     drawKisses(g, exp, T, time);       // 投げキッスのバニー：飛んでいるキス・床に残ったキス
+    drawShots(g, exp, T, time);        // リアルタイムの遠距離攻撃（2026-11-29。combatShots.js）
     if (city) drawDistrictUnder(g, exp, T, time);   // 繁華街：スポットライト・賭けのイベントの印
 
     // 2. キャラを、足元の行ごとに分ける
@@ -975,6 +977,36 @@ export function chaseUnits(exp) {
  */
 const SPILL_RGB = { exp: '255,122,184', skill: '255,211,107', node: '127,216,255', rare: '127,240,255' };
 function drawSpills(g, exp, T, time) {
+  // 黒い粘液の子の沼（2026-11-29）：黒紫の、ぬらっとした水面。泡がぷくっと上がる
+  for (const m of exp.gooSwamp ?? []) {
+    if (!exp.map.explored?.[m.y * exp.map.w + m.x]) continue;
+    const cx = m.x * T + T / 2;
+    const cy = m.y * T + T * 0.6;
+    const left = Math.max(0, Math.min(1, ((m.until ?? 0) - (exp.turnCount ?? 0)) / 3));
+    g.save();
+    g.globalAlpha = 0.55 + 0.35 * left;
+    const grad = g.createRadialGradient(cx, cy, 2, cx, cy, T * 0.55);
+    grad.addColorStop(0, 'rgba(20,6,28,0.95)');
+    grad.addColorStop(0.7, 'rgba(58,32,72,0.85)');
+    grad.addColorStop(1, 'rgba(58,32,72,0)');
+    g.fillStyle = grad;
+    g.beginPath();
+    g.ellipse(cx, cy, T * 0.55, T * 0.32, 0, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = 'rgba(184,154,208,0.35)';
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.ellipse(cx - T * 0.08, cy - T * 0.05, T * 0.3, T * 0.1, 0, Math.PI * 1.1, Math.PI * 1.8);
+    g.stroke();
+    for (let k = 0; k < 2; k++) {
+      const u = (time * (0.5 + 0.2 * k) + m.x * 0.3 + m.y * 0.7 + k * 0.5) % 1;
+      g.strokeStyle = `rgba(184,154,208,${(0.6 * (1 - u)).toFixed(3)})`;
+      g.beginPath();
+      g.arc(cx + (k ? 8 : -6), cy - u * 6, 2 + u * 3, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.restore();
+  }
   // 媚薬の湯気（ウィッチサキュバス）：桃色のもやが、ゆっくり立ちのぼる
   for (const m of exp.witchSteam ?? []) {
     if (!exp.map.explored?.[m.y * exp.map.w + m.x]) continue;
@@ -1000,6 +1032,69 @@ function drawSpills(g, exp, T, time) {
   for (const [i, s] of list.entries()) {
     if (!exp.map.explored?.[s.y * exp.map.w + s.x]) continue;
     drawGoo(g, s, T, time, i);
+  }
+  g.restore();
+}
+
+/** リアルタイムの遠距離攻撃（2026-11-29。data/girlShots.js）：弧を描いて飛ぶ（ビームはまっすぐ）。うしろに軌跡。落ちる先に印 */
+function drawShots(g, exp, T, time) {
+  const list = exp.shots ?? [];
+  if (!list.length) return;
+  g.save();
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  for (const s of list) {
+    const D = SHOTS[s.sp];
+    if (!D) continue;
+    const L = { ...D.look, size: (D.look.size ?? 1) * (s.size ?? 1) };   // 育って大きくなった弾
+    const u = Math.min(1, s.t / Math.max(0.01, s.dur));
+    const arc = D.kind === 'beam' ? 0 : D.kind === 'breath' ? 0.25 : 0.8;
+    const pos = (v) => ({ x: (s.fx + (s.tx - s.fx) * v) * T + T / 2, y: (s.fy + (s.ty - s.fy) * v) * T + T / 2 - Math.sin(v * Math.PI) * T * arc });
+    // 落ちる先の印
+    g.strokeStyle = `${L.color}${Math.round((0.35 + 0.45 * u) * 255).toString(16).padStart(2, '0')}`;
+    g.lineWidth = 2;
+    g.beginPath();
+    g.ellipse(s.tx * T + T / 2, s.ty * T + T * 0.75, T * (0.3 + 0.8 * (s.area ?? D.area ?? 0)) * (L.size ?? 1) ** 0.5, T * (0.12 + 0.25 * (s.area ?? D.area ?? 0)), 0, 0, Math.PI * 2);
+    g.stroke();
+    if (D.kind === 'beam') {
+      const a = pos(Math.max(0, u - 0.5));
+      const b = pos(u);
+      g.shadowColor = L.color;
+      g.shadowBlur = 16;
+      g.strokeStyle = L.color;
+      g.lineWidth = 7;
+      g.beginPath();
+      g.moveTo(a.x, a.y);
+      g.lineTo(b.x, b.y);
+      g.stroke();
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 2;
+      g.stroke();
+      g.shadowBlur = 0;
+      continue;
+    }
+    for (let j = 1; j <= 5; j++) {
+      const p = pos(Math.max(0, u - j * 0.05));
+      g.fillStyle = `${L.trail}${Math.round((0.5 - j * 0.09) * 255).toString(16).padStart(2, '0')}`;
+      if (D.kind === 'breath') { g.beginPath(); g.arc(p.x, p.y, T * 0.12 * (L.size ?? 1) * (1 + j * 0.15), 0, Math.PI * 2); g.fill(); continue; }
+      g.font = `bold ${Math.round(T * (0.36 - j * 0.04) * (L.size ?? 1))}px sans-serif`;
+      g.fillText('♥', p.x, p.y);
+    }
+    const p = pos(u);
+    g.shadowColor = L.color;
+    g.shadowBlur = 10 + 8 * u;
+    g.fillStyle = L.color;
+    if (D.kind === 'breath') {
+      g.globalAlpha = 0.75;
+      g.beginPath();
+      g.arc(p.x, p.y, T * 0.2 * (L.size ?? 1) * (1 + 0.3 * u), 0, Math.PI * 2);
+      g.fill();
+      g.globalAlpha = 1;
+    } else {
+      g.font = `bold ${Math.round(T * 0.45 * (L.size ?? 1) * (1 + 0.25 * u))}px sans-serif`;
+      g.fillText(L.glyph, p.x, p.y);
+    }
+    g.shadowBlur = 0;
   }
   g.restore();
 }
@@ -1030,11 +1125,20 @@ function drawKisses(g, exp, T, time) {
     g.beginPath();
     g.ellipse(k.tx * T + T / 2, k.ty * T + T * 0.75, T * 0.32, T * 0.12, 0, 0, Math.PI * 2);
     g.stroke();
+    // 2026-11-29：飛んでくる軌跡（うしろに、薄れていく桃色のハート）。近づくほど大きく
+    for (let j = 1; j <= 5; j++) {
+      const v = Math.max(0, u - j * 0.05);
+      const tx2 = (k.fx + (k.tx - k.fx) * v) * T + T / 2;
+      const ty2 = (k.fy + (k.ty - k.fy) * v) * T + T / 2 - Math.sin(v * Math.PI) * T * 0.8;
+      g.fillStyle = `rgba(255,143,192,${(0.45 - j * 0.08).toFixed(3)})`;
+      g.font = `bold ${Math.round(T * (0.42 - j * 0.04))}px sans-serif`;
+      g.fillText('♥', tx2, ty2);
+    }
     g.shadowColor = '#ff4f7a';
-    g.shadowBlur = 10;
+    g.shadowBlur = 10 + 8 * u;
     g.fillStyle = '#ff4f7a';
-    g.font = `bold ${Math.round(T * 0.5)}px sans-serif`;
-    g.fillText('♥', x, y);
+    g.font = `bold ${Math.round(T * (0.45 + 0.2 * u))}px sans-serif`;
+    g.fillText('💋', x, y);
     g.shadowBlur = 0;
   }
   g.restore();
@@ -1065,7 +1169,19 @@ function drawGoo(g, s, T, time, i) {
   const settle = Math.min(1, (time - s.drawT0) / 1.2);
   const ease = 1 - (1 - settle) ** 3;
   const wob = Math.sin(time * (2 + rnd(9)) + seed) * 0.07 + (1 - ease) * 0.25 * Math.sin(time * 18);
-  const R = T * (big ? 0.34 : [0.17, 0.26, 0.36][Math.min(3, s.size ?? 2) - 1]) * sizeJ;   // 経験値の雫：重なるほど大きく（小・中・大）
+  const huge = !big && (s.size ?? 1) >= 4;   // 特大（2026-11-29）
+  const R = T * (big ? 0.34 : [0.17, 0.26, 0.36, 0.5][Math.min(4, s.size ?? 2) - 1]) * sizeJ;   // 経験値の雫：重なるほど大きく（小・中・大・特大）
+  if (huge) {   // 特大：まわりが桃色に脈打って光る（どこにあるか、遠くから分かる）
+    const beat = 0.5 + 0.5 * Math.sin(time * 3 + seed);
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    const halo = g.createRadialGradient(cx, floorY - R * 0.4, 2, cx, floorY - R * 0.4, R * 2.2);
+    halo.addColorStop(0, `rgba(255,79,163,${(0.25 + 0.2 * beat).toFixed(3)})`);
+    halo.addColorStop(1, 'rgba(255,79,163,0)');
+    g.fillStyle = halo;
+    g.fillRect(cx - R * 2.2, floorY - R * 2.6, R * 4.4, R * 4.4);
+    g.restore();
+  }
   // 床に広がった水たまり：ふくらみのある、ぬれた形。ふちにつや
   const pr = R * (1.05 + 0.35 * ease);
   g.fillStyle = `rgba(${deep},0.32)`;
@@ -1152,7 +1268,7 @@ function drawGoo(g, s, T, time, i) {
   g.fillStyle = 'rgba(255,255,255,0.85)';
   g.fillRect(cx + R * 0.25 * sx, top + R * 0.9 * sy, 2, 2);
   // 垂れる糸：粘り気のぶん（0〜3 本）。本体のわきから、ゆっくり伸びて切れる
-  for (let k = 0; k < Math.max(1, visc); k++) {
+  for (let k = 0; k < Math.max(1, visc) + (huge ? 2 : 0); k++) {   // 特大：糸が多い
     const drip = (time * (0.4 + rnd(90 + k) * 0.4) + seed + k * 0.37) % 1;
     const side = (k % 2 ? -1 : 1) * (0.45 + rnd(100 + k) * 0.3);
     g.strokeStyle = `rgba(${rgb},${(0.85 * (1 - drip)).toFixed(3)})`;
@@ -1166,6 +1282,20 @@ function drawGoo(g, s, T, time, i) {
     g.beginPath();
     g.arc(cx + R * (side + 0.12 * Math.sign(side)) * sx, floorY + drip * R * 0.6, 1.5 + drip * 1.5, 0, Math.PI * 2);
     g.fill();
+  }
+  // 特大：中にハートが透けて、ゆっくり脈打つ（ふちにも、桃色の照り）
+  if (huge && !s.potion) {
+    const beat = 0.5 + 0.5 * Math.sin(time * 3 + seed);
+    g.fillStyle = `rgba(255,255,255,${(0.35 + 0.3 * beat).toFixed(3)})`;
+    g.font = `bold ${Math.round(R * 0.7)}px sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('♥', cx, floorY - R * 0.65 * sy);
+    g.strokeStyle = `rgba(255,79,163,${(0.4 + 0.4 * beat).toFixed(3)})`;
+    g.lineWidth = 2;
+    g.beginPath();
+    g.ellipse(cx, floorY, pr * (1.1 + 0.08 * beat), pr * 0.38, 0, 0, Math.PI * 2);
+    g.stroke();
   }
   // 媚薬入り：中にハートが透けて見え、ゆっくり脈打つ
   if (s.potion) {

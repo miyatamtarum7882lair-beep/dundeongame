@@ -148,21 +148,21 @@ export const GIRL_COMBOS = [
     fx: [{ do: 'steal', goldPct: 0.25 }, ST('handLed', 4), W('hand', 21)]
   }),
   P({
-    id: 'drunkPamper', members: ['meltBunny', 'sweetOnee'], name: '酔わせて、甘やかす', attr: 'hand', shapes: ['bubble', 'heart'],
+    id: 'drunkPamper', members: ['meltBunny', 'sweetOnee'], name: 'とろけさせて、甘やかす', attr: 'hand', shapes: ['bubble', 'heart'],
     ai: 'guard', climax: true, syn: ['mend', 'breath'],
-    intro: ['とろ～ん……お尻、熱いでしょ？', 'よしよし、酔っちゃったね♡ 甘えていいのよ'],
+    intro: ['とろ～ん……お尻、熱いでしょ？', 'よしよし、とろけちゃったね♡ 甘えていいのよ'],
     texts: ['とろ～♡', 'よしよし♡', 'ふわふわ？', 'いい子いい子♡', 'もう一杯♡', 'お顔、ゆるゆる♡'],
-    finish: '酔って甘えて、もう立てないね♡',
+    finish: 'とろけて甘えて、もう立てないね♡',
     chant: ['よしよし♡', 'とろ～ん♡', '甘えて、出しちゃお♡'],
-    fx: [M('meltBunny.drunk', 40), M('sweetOnee.relief', 30), ST('limp', 4), W('hand')],
-    mark: '酔い甘え癖',
+    fx: [M('meltBunny.melt', 40), M('sweetOnee.relief', 30), ST('limp', 4), W('hand')],
+    mark: 'とろけ甘え癖',
     event: {
-      title: '酔いつぶれて膝枕',
+      title: 'とろけきって膝枕',
       see: '「あらあら、もう起きられないのね。……膝、貸してあげる」',
       tease: ['甘やかしお姉さんの膝枕で、頭をなでられる', 'とろけバニーのお尻の熱で、体の芯までとろける', '「出したいって、顔に書いてあるわよ……いい子ね」'],
       peak: '「「はい、よしよし……ぴゅってしちゃった♡」」',
-      after: '「酔いがさめても、甘えにきていいのよ」',
-      fx: [M('meltBunny.drunk', 100), W('afterglow', 14)]
+      after: '「とろけがさめても、甘えにきていいのよ」',
+      fx: [M('meltBunny.melt', 100), W('afterglow', 14)]
     }
   }),
   P({
@@ -463,13 +463,13 @@ export const GIRL_COMBOS = [
     fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.5, piece: true }, { do: 'pick', range: 4 }, W('hand', 21)]
   }),
   P({
-    id: 'drunkDance', members: ['meltBunny', 'fallenDancer'], name: '酔いの舞でばらまく', attr: 'hip', shapes: ['star', 'bubble'],
+    id: 'drunkDance', members: ['meltBunny', 'fallenDancer'], name: 'とろけの舞でばらまく', attr: 'hip', shapes: ['star', 'bubble'],
     ai: 'bait', climax: false, syn: ['gaze', 'breath'],
-    intro: ['とろ～ん……いっしょに踊ろ？', '酔ったまま、腰を振って♡'],
+    intro: ['とろ～ん……いっしょに踊ろ？', 'とろけたまま、腰を振って♡'],
     texts: ['くるっ♡', 'とろ～♡', 'こぼれてる♡', 'ふりふり♡', 'ゆらゆら♡', 'ばらまいちゃえ♡'],
     finish: '踊るたびに、ぽろぽろ♡',
     chant: ['くるっ♡', 'ふりふり♡', 'こぼして♡'],
-    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.5 }, M('meltBunny.drunk', 30), M('fallenDancer.fever', 30), W('hip', 21)]
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.5 }, M('meltBunny.melt', 30), M('fallenDancer.fever', 30), W('hip', 21)]
   }),
   P({
     id: 'tinyAll', members: ['shrinkWitch', 'soleImp'], name: '小さな体から、ぜんぶ', attr: 'foot', shapes: ['heart', 'dot'],
@@ -560,7 +560,7 @@ export const GIRL_COMBOS = [
     texts: ['とろ～♡', 'ぺたん♡', 'ちっちゃ♡', 'ぽろっ♡', 'あつい？', 'こぼれてる♡'],
     finish: '小さな椅子から、ぜんぶとろけて出ちゃう♡',
     chant: ['とろ～♡', 'ちっちゃ♡', 'こぼして♡'],
-    fx: [{ at: 'start', do: 'shrink', turns: 5 }, { at: 'hit', do: 'spill', n: 1, chance: 0.6 }, M('meltBunny.drunk', 30), W('hip')],
+    fx: [{ at: 'start', do: 'shrink', turns: 5 }, { at: 'hit', do: 'spill', n: 1, chance: 0.6 }, M('meltBunny.melt', 30), W('hip')],
     mark: '小さな椅子癖',
     event: {
       title: '小さな椅子',
@@ -568,7 +568,7 @@ export const GIRL_COMBOS = [
       tease: ['小さくされた体の上に、熱いお尻が二つ', '「あつい？ とろけちゃう？」', '「ほら、座られるたびに、こぼれてる」'],
       peak: '「「お尻の下で、とろっ♡」」',
       after: '「いい椅子ね。また座ってあげる」',
-      fx: [{ do: 'spill', n: 4, piece: true }, M('meltBunny.drunk', 60), W('spillHabit', 100)]
+      fx: [{ do: 'spill', n: 4, piece: true }, M('meltBunny.melt', 60), W('spillHabit', 100)]
     }
   }),
   P({
@@ -701,11 +701,11 @@ export const GIRL_COMBOS = [
   P({
     id: 'pamperHell', members: ['sweetOnee', 'pamperOnee', 'meltBunny'], name: '甘やかし地獄', attr: 'hand', shapes: ['bubble', 'heart'],
     ai: 'guard', climax: true, syn: ['mend', 'revive'],
-    intro: ['よしよし♡', 'わたしだけに、甘えて', 'とろ～ん……いっしょに酔お♡'],
+    intro: ['よしよし♡', 'わたしだけに、甘えて', 'とろ～ん……いっしょに、とろけよ♡'],
     texts: ['よしよし♡', 'いい子♡', 'とろ～♡', 'えらいね♡', '甘えて♡', 'もう、大丈夫', 'とろけて♡'],
     finish: '甘やかされすぎて、もう戻れないね♡',
     chant: ['よしよし♡', 'いい子♡', 'とろ～♡'],
-    fx: [M('sweetOnee.relief', 30), M('pamperOnee.depend', 30), M('meltBunny.drunk', 30), ST('limp', 5), W('afterglow')],
+    fx: [M('sweetOnee.relief', 30), M('pamperOnee.depend', 30), M('meltBunny.melt', 30), ST('limp', 5), W('afterglow')],
     mark: '甘やかし地獄の癖',
     event: {
       title: '三人の膝の上',
@@ -713,7 +713,7 @@ export const GIRL_COMBOS = [
       tease: ['頭、背中、足……三人の膝と手に包まれる', '「戦わなくていいのよ。ここにいれば」', '「とろとろのまま、出しちゃいなさい」'],
       peak: '「「「よくできました♡」」」',
       after: '「いつでも、ここに帰ってきていいのよ」',
-      fx: [M('sweetOnee.relief', 100), M('pamperOnee.depend', 100), M('meltBunny.drunk', 100)]
+      fx: [M('sweetOnee.relief', 100), M('pamperOnee.depend', 100), M('meltBunny.melt', 100)]
     }
   }),
   P({

@@ -97,7 +97,7 @@ export const bigHipBunnyKit = {
     const wall = this.heroAtWall?.();
     const full = crazeOf(this) >= cfg(this).max;
     for (const a of actions) {
-      if (a.category === 'bind') a.weight = wall || treeFlag(this.p, ID, 'bh.r2', this.B) ? a.weight * 2 : 0;   // 壁際でだけ座る
+      if (a.category === 'bind') a.weight = wall || treeFlag(this.p, ID, 'bh.r2', this.B) ? a.weight * 2 : a.skillId === 'bhSpillBind' ? a.weight : 0;   // 壁際でだけ座る（お尻で押し出す、こぼれ拘束は、どこでも）
       if (a.skillId === 'bhPush') a.weight *= dist <= 1 ? 2 : 0.5;
       if (a.skillId === 'bhBig') a.weight = full && dist <= 1 ? a.weight * 6 : 0.2 * a.weight;
       if (a.skillId === 'bhShake') a.weight *= dist >= 2 ? 1.8 : 0.6;

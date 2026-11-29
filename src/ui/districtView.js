@@ -48,6 +48,19 @@ export function drawDistrictFloor(g, T, x, y, deco, terrain, stairs, time) {
       break;
     }
     case DECO.CLUB: fill(g, px, py, T, '#1e1427', '#1b1223', x, y); break;
+    case DECO.CSTAGE: {   // 地下のクラブのステージ（2026-11-29）：黒いつやの板と、ふちの桃色の灯り
+      fill(g, px, py, T, '#2a1030', '#26102c', x, y);
+      g.fillStyle = 'rgba(255,255,255,0.06)';
+      g.fillRect(px, py + 2, T, 2);
+      g.fillStyle = 'rgba(0,0,0,0.35)';
+      g.fillRect(px, py + T / 2, T, 1);
+      const beat = 0.6 + 0.4 * Math.sin(time * 4 + x * 0.9);
+      g.fillStyle = `rgba(255,95,210,${(0.35 * beat).toFixed(3)})`;
+      g.fillRect(px + 4, py + T - 6, T - 8, 3);
+      g.fillStyle = `rgba(255,242,168,${(0.6 * beat).toFixed(3)})`;
+      for (let k = 0; k < 3; k++) g.fillRect(px + 8 + k * 20, py + T - 6, 3, 3);
+      break;
+    }
     case DECO.BOOTH: {
       fill(g, px, py, T, '#3a1532', '#34122d', x, y);
       g.fillStyle = 'rgba(255,120,200,0.08)';

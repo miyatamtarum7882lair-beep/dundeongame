@@ -9,6 +9,7 @@ import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
 import { webCfg, treeFlag } from '../../skillTree.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { addMeter, pick } from '../common.js';
+import { webShot } from '../../skillTree.js';
 
 const ID = 'kissBunny';
 const K_LIPS = 'kissBunny.lips';
@@ -30,11 +31,29 @@ export function throwFxTier(c) {
   return ['kb.markFx', 'kb.markFx2', 'kb.markFx3'].filter((id) => treeFlag(c.p, ID, id, c.B)).length;
 }
 
+// 当たったときの音（2026-11-29）：連続の数で変わる。投げた子の方向から聞こえる（tx・ty）
+const HIT_SE = [
+  [{ id: 'kissLayer' }],
+  [{ id: 'kissSample' }, { id: 'lipSmack', delay: 0.12 }],
+  [{ id: 'hunterKiss' }, { id: 'kissLayer', delay: 0.1 }],
+  [{ id: 'vacuumKiss' }, { id: 'lipSmack', delay: 0.2 }],
+  [{ id: 'deepDrainKiss' }, { id: 'kissLayer', delay: 0.08, double: true }]
+];
+const STREAK_LINES = ['', 'もういっこ♡', 'ほら、また当たった♡', 'よけないの？ ……キス、好きなんだ', 'もう、唇だらけ♡', 'ぜんぶ、うちのキスでいっぱい♡'];
+
+/** 連続で当たった数（streakSec 秒のうち。外れると切れる） */
+export const kissStreakOf = (c) => c.exp?.kbStreak?.n ?? 0;
+
 /** 唇が主人公に当たった（飛んできたキス・床に残ったキスを踏んだ）。2026-11-28：投げキッスでは果てない（我慢が尽きても、それ以上は削れない） */
 function kissLanded(c, e, { floor = false } = {}) {
   const C = cfg(c).throw;
   const n = addLips(c, 1);
-  if (e && c.exp.units.includes(e) && !floor) c.gimmickDrain(e, C.mpRate * (1 + 0.1 * n), 'mouth', '投げキッス', { noFinish: true });
+  // 連続（2026-11-29）：飛んできたキスが続けて当たるほど、エスカレートする
+  const st = (c.exp.kbStreak ??= { n: 0, sec: 0 });
+  if (!floor) { st.n = Math.min(C.streakMax ?? 8, st.n + 1); st.sec = 0; }
+  const s = floor ? 0 : st.n;
+  if (e && c.exp.units.includes(e) && !floor) c.gimmickDrain(e, C.mpRate * (1 + 0.1 * n) * (C.hitMul ?? 1) * (1 + (C.streakPer ?? 0) * Math.max(0, s - 1)) * webShot(c.p, ID, c.B).power, 'mouth', '投げキッス', { noFinish: true });
+  if (!floor) { kissHitFx(c, e, s, C); return; }
   const hero = c.exp.hero;
   const hb = c.body(hero);
   const tier = throwFxTier(c);
@@ -43,7 +62,42 @@ function kissLanded(c, e, { floor = false } = {}) {
   if (tier >= 2) c.fx({ type: 'wash', color: '#ff4f7a', alpha: 0.1 + 0.05 * tier, mode: 'edge', life: 0.7, inSec: 0.05 });
   c.fx({ type: 'callout', x: hb.x + 30, y: c.head(hero).y - 30, text: floor ? 'ちゅっ……（床のキスを踏んだ）' : 'ちゅっ♡', color: '#ff4f7a', size: 18 + 3 * tier, life: 1.0, rise: 12 });
   if (tier >= 1) c.emit('screenKissMark', { n: tier });   // 画面にキスマーク（段の数だけ）
-  c.emit('se', tier >= 1 ? { id: 'kissLayer', params: { double: tier >= 2 } } : { id: 'kissAir', gain: 0.8 });
+  if (floor) c.emit('se', tier >= 1 ? { id: 'kissLayer', params: { double: tier >= 2 } } : { id: 'kissAir', gain: 0.8 });
+}
+
+/** 飛んできたキスが当たった：演出・音（投げた子の方向から）・まき散らし・連続の効果 */
+function kissHitFx(c, e, s, C) {
+  const hero = c.exp.hero;
+  const hb = c.body(hero);
+  const hy = c.head(hero).y;
+  const from = e && c.exp.units.includes(e) ? e : null;
+  const k = Math.min(1, (s - 1) / 4);
+  // 唇の光線と、顔に咲くキスマーク
+  if (from) c.fx({ type: 'beam', from: { x: c.body(from).x, y: c.head(from).y + 8 }, to: { x: hb.x, y: hy + 6 }, color: '#ff4f7a', width: 6 + 4 * k, life: 0.35 });
+  c.fx({ type: 'burst', x: hb.x, y: hy + 4, shapes: ['lips', 'heart', 'heartLine'], colors: ['#ff4f7a', '#ffd6ec', '#ffffff'], count: 16 + 10 * s, speed: [60, 160 + 40 * s], size: [6, 11 + 2 * s], life: 0.8, gravity: -40, glow: true });
+  c.fx({ type: 'ring', x: hb.x, y: hy + 4, r: 36 + 14 * s, color: '#ff4f7a', width: 4, alpha: 0.9, life: 0.6 });
+  c.fx({ type: 'wash', color: '#ff4f7a', alpha: Math.min(0.35, 0.1 + 0.05 * s), mode: 'edge', life: 0.8, inSec: 0.04 });
+  { const m = Math.min(5, throwFxTier(c) + s - 1); if (m >= 1) c.emit('screenKissMark', { n: m, scale: 1 + 0.4 * webShot(c.p, ID, c.B).grow }); }   // 画面のキスマーク：ウェブの段 ＋ 連続の 2 回目から
+  if (s >= 3) c.fx({ type: 'shake', power: Math.min(2, 0.5 + 0.25 * s) });
+  if (s >= 4) c.fx({ type: 'flash', color: '#ff4f7a', alpha: Math.min(0.4, 0.15 + 0.05 * s) });
+  c.fx({ type: 'callout', x: hb.x + 34, y: hy - 34 - 4 * Math.min(5, s), text: s >= 2 ? `ちゅっ♡ ×${s}` : 'ちゅっ♡', color: '#ff4f7a', size: 20 + 4 * Math.min(5, s), life: 1.2, rise: 14, wobble: 0.08 });
+  // 音：連続の数で変わる・投げた子の方向から
+  const at = from ? { tx: from.tx, ty: from.ty } : {};
+  for (const x of HIT_SE[Math.min(HIT_SE.length - 1, s - 1)] ?? HIT_SE[0]) c.emit('se', { ...at, id: x.id, delay: x.delay ?? 0, gain: 0.9 + 0.08 * s, params: { double: Boolean(x.double) } });
+  // まき散らし（2026-11-29）：当たると、経験値がこぼれる。連続 2 回ごとに +1・4 連から能力も
+  c.spillFrom?.(from ?? e, (C.spill ?? 1) + Math.floor((s - 1) / 2), { piece: s >= 4 && Math.random() < 0.3, label: s >= 2 ? `投げキッスで、こぼれた（連続 ×${s}）` : '投げキッスで、こぼれた', log: `投げキッスが当たって、経験値がこぼれた${s >= 2 ? `（連続 ×${s}）` : ''}` });
+  // 連続の効果
+  if (s === 3) c.handleEvents(c.conditions.addStatus('charmed', 2), from, null);
+  if (s === 4) c.handleEvents(c.conditions.addStatus('gazeLocked', 2), from, null);
+  if (s >= 5) { c.handleEvents(c.conditions.addStatus('weakExposed', 2), from, null); addLips(c, 1); }
+  if (s >= 2 && from && STREAK_LINES[Math.min(STREAK_LINES.length - 1, s)]) c.later(0.3, () => { if (c.exp.units.includes(from)) c.speak(from, STREAK_LINES[Math.min(STREAK_LINES.length - 1, s)]); });
+  if (s >= 3) c.emit('log', 'girlNote', { text: `投げキッスが ${s} 回続けて当たった……${s === 3 ? '魅了された' : s === 4 ? '目が離せない' : '吸われやすい'}` });
+  // 当たった向き（正面・背後・左右）と、1 ターンの数（2026-11-29。combatShots.js）
+  c.shotDirFx?.(from, 'kiss', { seId: 'kissLayer', color: '#ff4f7a', scale: 1 + 0.5 * webShot(c.p, ID, c.B).grow });   // 育ち方：唇が大きくなる
+  c.shotCount?.();
+  // 横から当たった投げキッス：そのまま耳に吸い付く（2026-11-29）
+  const dir = c.shotDir?.(from);
+  if (from && (dir === 'left' || dir === 'right') && c.earCfgOf?.(from) && Math.random() < (c.B.shots?.sideEarLockChance ?? 0)) c.earLockTry?.(from, { def: { attr: 'mouth', category: 'special' } }, { force: true });
 }
 
 export const kissBunnyKit = {
@@ -55,13 +109,21 @@ export const kissBunnyKit = {
     const hero = this.exp.hero;
     const kisses = (this.exp.kbKisses ??= []);
     // 飛んでいるキス
+    const st = this.exp.kbStreak;
+    if (st?.n) { st.sec += dt; if (st.sec > (C.streakSec ?? 8)) st.n = 0; }   // しばらく当たらないと、連続は切れる
     for (const k of [...kisses]) {
       k.t += dt;
+      // 飛んでいるあいだ：近づいてくる音（そのキスのいる方向から。2026-11-29）
+      const u = Math.min(1, k.t / k.dur);
+      if (!k.sfx1 && u >= 0.45) { k.sfx1 = true; this.emit('se', { id: 'kissAir', tx: k.fx + (k.tx - k.fx) * u, ty: k.fy + (k.ty - k.fy) * u, gain: 0.45 }); }
+      if (!k.sfx2 && u >= 0.8) { k.sfx2 = true; this.emit('se', { id: 'kissAir', tx: k.fx + (k.tx - k.fx) * u, ty: k.fy + (k.ty - k.fy) * u, gain: 0.6 }); }
       if (k.t < k.dur) continue;
       kisses.splice(kisses.indexOf(k), 1);
       const owner = this.exp.units.find((u) => u.id === k.owner);
       if (hero && hero.tx === k.tx && hero.ty === k.ty && !this.bound && !this.defeated) kissLanded(this, owner);
       else if (this.exp.map.isWalkable(k.tx, k.ty)) {
+        if (this.exp.kbStreak?.n >= 2 && owner) this.speak(owner, 'あ、よけた……連続、切れちゃった');
+        if (this.exp.kbStreak) this.exp.kbStreak.n = 0;   // 外れた：連続が切れる
         (this.exp.kbLips ??= []).push({ x: k.tx, y: k.ty, until: (this.exp.turnCount ?? 0) + 3 });
         if (owner && Math.random() < 0.3) this.speak(owner, pick(SYS.miss));
       }
@@ -75,13 +137,14 @@ export const kissBunnyKit = {
         if (e.kbAim > 0) continue;
         e.kbAim = null;
         const dist = Math.max(1, Math.hypot(hero.tx - e.tx, hero.ty - e.ty));
-        kisses.push({ owner: e.id, fx: e.tx, fy: e.ty, tx: hero.tx, ty: hero.ty, t: 0, dur: dist / C.speedTiles });
+        kisses.push({ owner: e.id, fx: e.tx, fy: e.ty, tx: hero.tx, ty: hero.ty, t: 0, dur: dist / (C.speedTiles * webShot(this.p, ID, this.B).speed) });
+        this.emit('se', { id: 'kittenBlowKiss', tx: e.tx, ty: e.ty, gain: 0.8 });   // 投げた音（彼女の方向から）
         this.emit('anim', { unit: e, tag: 'attack_down' });
         if (Math.random() < 0.4) this.speak(e, pick(SYS.throw));
         continue;
       }
       e.kbTimer = (e.kbTimer ?? 0) + dt;
-      if (e.kbTimer < C.everySec) continue;
+      if (e.kbTimer < C.everySec * webShot(this.p, ID, this.B).every) continue;   // ウェブが進むほど、短い間隔
       e.kbTimer = 0;
       e.kbAim = AIM_SEC;   // 予告：唇がきらっと光る
       const b = this.body(e);

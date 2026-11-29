@@ -44,6 +44,7 @@ export const DEFEAT_SKILLS = {
   // ---- シーフちゃん ----
   thiefPick: { name: 'スリ', kind: 'basic', attr: 'bust' },
   thiefBackHold: { name: '背面ホールド', kind: 'bind', attr: 'bust' },
+  thiefSpillHold: { name: '背後から抜き取る', kind: 'bind', attr: 'bust' },   // こぼれ拘束（2026-11-29）
   thiefKiss: { name: '心盗みの投げキッス', kind: 'special', attr: 'mouth' },
   thiefPeek: { name: '谷間のお宝ちらり見せ', kind: 'tactic', attr: 'bust' },
   thiefShadow: { name: '忍び足の背後取り', kind: 'special', attr: 'bust' },

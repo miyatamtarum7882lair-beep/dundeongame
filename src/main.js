@@ -641,7 +641,7 @@ combat.on('se', ({ id, tx, ty, pan = null, delay = 0, behind = false, gain = 1, 
       return;
     }
     if (!layered) playSeLayers(id, tx, ty, gain, params);   // 演出の強化：大事な音に、音と揺れ・光を重ねる（data/seLayers.js）
-    const position = spatialAudioOptions(tx, ty);
+    const position = pan != null ? { pan, vertical: 0, behind: false } : spatialAudioOptions(tx, ty);   // pan：その耳の側から（遠距離攻撃の残響 など）
     audio.playSE(id, {
       ...position,
       gain,
@@ -833,11 +833,11 @@ combat.on('earKissMark', ({ side }) => {
   kissMarks.stamp({ x: W * (side === 'R' ? 1 - fx : fx), y: H * (0.18 + Math.random() * 0.62) });
 });
 // 画面のどこかにキスマーク（投げキッスのバニーの投げキッス：ウェブで強くなると。n こ）
-combat.on('screenKissMark', ({ n = 1 }) => { for (let i = 0; i < n; i++) kissMarks.stamp({}); });
+combat.on('screenKissMark', ({ n = 1, scale = 1 }) => { if (atBase()) return; for (let i = 0; i < n; i++) kissMarks.stamp({ scale }); });   // 拠点では押さない（遅れて届いたもの）   // scale：正面からの遠距離攻撃は大きい
 const earVacuumHandles = new Map();
-combat.on('earLockSound', ({ phase, id, side }) => {
+combat.on('earLockSound', ({ phase, id, side, pan = null }) => {
   if (phase === 'start') {
-    const h = audio.playHandle('vacuumSample', { pan: side === 'R' ? 0.9 : -0.9, gain: 1, offset: 'random', loop: true, fadeIn: 0.25 });
+    const h = audio.playHandle('vacuumSample', { pan: pan ?? (side === 'R' ? 0.9 : -0.9), gain: 1, offset: 'random', loop: true, fadeIn: 0.25 });
     if (h) earVacuumHandles.set(id, h);
     return;
   }
@@ -1462,6 +1462,7 @@ function showBaseCamp() {
   if (timeMode.mode !== 'TURN') timeMode.leave();
   combat.climax.reset();
   kissMarks.clearNow();   // 画面に残ったキスマークは、拠点に戻ったら消す（2026-11-28）
+  combat.baseReset?.();   // 冒険の中の状態（しくみの値・連続・弾・沼・耳拘束 など）も、すべて消す（2026-11-29）
   boundCharm.clear();
   audio.setMuffle(0);
   refreshBaseHero();
@@ -2255,7 +2256,7 @@ function render() {
   world.drawPickups(gHires);
   world.drawFloorTraps(gHires);   // 見えている床のトラップ（罠見の水晶）
   drainFx.drawEdge(gHires);
-  drawEnemyLabels(gHires, dungeonView, save.persistent, B, clock.time, (u) => combat.hitsToKill(u), (u) => combat.touchRateFor(u));
+  drawEnemyLabels(gHires, dungeonView, save.persistent, B, clock.time, (u) => combat.hitsToKill(u), (u) => combat.touchRateFor(u), (u) => combat.dirTagOf?.(u));
   drawAdventurerLabels(gHires, dungeonView, B, clock.time);
   // 永続デバフの欄は、見せつけ・こすり合わせ・一枚絵より後ろ（それらを隠さない）
   {

@@ -34,8 +34,9 @@ near(at(-1, 0, UP).pan, -0.9);
   assert.equal(r.behind, false);
 }
 
-// 5. 右向きの主人公では、画面の下側が右手になる
-near(at(0, 1, { dx: 1, dy: 0 }).pan, 0.9);
+// 5. 2026-11-29：左右は画面の位置で。右向きでも、画面の真下は中央
+near(at(0, 1, { dx: 1, dy: 0 }).pan, 0);
+near(at(1, 0, { dx: 0, dy: 1 }).pan, 0.9);   // 下向きでも、画面の右は右から
 
 // 6. 遠い音源は、角度が小さければ中央寄り
 {
@@ -47,7 +48,7 @@ near(at(0, 1, { dx: 1, dy: 0 }).pan, 0.9);
 // 7. 斜め向きでも正規化される
 {
   const r = at(1, 0, { dx: 1, dy: -1 });
-  near(r.pan, Math.SQRT1_2 * 0.9);
+  near(r.pan, 0.9);
   near(r.vertical, Math.SQRT1_2);
 }
 

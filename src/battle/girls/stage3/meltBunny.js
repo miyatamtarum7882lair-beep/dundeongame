@@ -1,77 +1,103 @@
 // File: src/battle/girls/stage3/meltBunny.js
-// とろけバニー（docs/stage3/design.md 5-6）のしくみ。お尻の熱で、とろんと酔わせる
-//   酔い（meltBunny.drunk。0〜max、主人公につく）：お尻の技 +hit、熱いお尻 +heat、とろけ腰 +2、誘いを受けた +max。3 ターンごとに 1 抜ける
-//     負けの証「ほろ酔い癖」で、溜まる量 ×1.5
-//   酔っているあいだ：画面がゆらゆら揺れ（main.js の meltSway）、歩くと、ときどき向きが 1 つずれる（酔い 1 つごと driftPer）
-//   酔いが 5 から、得意技「とろけ座り」。壁際なら、お尻で座る（拘束）を選びやすい
-//   負けの証：酔ったまま（酔い 3 以上）彼女で果てると「ほろ酔い癖」（画面が、いつもほんのり揺れる）
+// とろけバニー（2026-11-29 に作り直し。docs/stage3/design.md 5-6）：お尻の熱でとろけさせて、こぼれ拘束。
+//   とろけ（meltBunny.melt。0〜max、主人公につく）：お尻の技で溜まる（すりっ +hit・お尻の熱 +heat・とろけ腰／とろけ座り／とろとろ座り +sway・誘いを受けた +ask）。
+//     ターンの終わりに decay 抜ける。負けの証「とろけ癖」で、溜まる量 ×1.5
+//   こぼれ拘束「お尻でとろとろ」（mltBind。data/spillSkills.js の SPILL_BINDS）：とろけが bindAt 以上で、選びやすい（×3）
+//     とろけが bindAt 以上なら、こぼれる量 +1（＋spillAdd）・fastAt 以上なら、こぼれる間隔が短い・とろけ 100 なら長く続く（＋bindSecAdd）
+//     拘束しているあいだ、まわり（seekRange ＋ callRange マス）の子が呼ばれて、雫を拾いに来る。拾った子は「とろけの宴」で強くなる（吸う量 ×(1 + feastPer)。feastMax まで）
+//   負けの証：とろけ 60 以上のまま、彼女で果てると「とろけ癖」
 import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
 import { webCfg } from '../../skillTree.js';
 import { addMeter, pick } from '../common.js';
 
 const ID = 'meltBunny';
-const K = 'meltBunny.drunk';
+const K = 'meltBunny.melt';
 const SYS = STAGE3_DIALOGUE[ID].sys;
-const cfg = (c) => webCfg(c.p, ID, c.B).drunk;   // スキルウェブの cfg の効果を重ねた数値（battle/skillTree.js）
+const cfg = (c) => webCfg(c.p, ID, c.B).melt;   // スキルウェブの cfg の効果を重ねた数値（battle/skillTree.js）
 
-export const drunkOf = (c) => c.meter(K);
+export const meltOf = (c) => c.meter(K);
 
-export function addDrunk(c, n) {
-  const mul = n > 0 ? c.markMul?.('drunk') ?? 1 : 1;
-  return addMeter(c, K, n * mul, { max: cfg(c).max, label: '酔い', color: '#ffb36b', popupAt: 1 });
+export function addMelt(c, n) {
+  const mul = n > 0 ? c.markMul?.('melt') ?? 1 : 1;
+  return addMeter(c, K, n * mul, { max: cfg(c).max, label: 'とろけ', color: '#ffb36b', popupAt: 5 });
 }
 
-// 8 方向（時計回り）。ずれるときは、となりの向きへ
-const DIRS = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
+/** 彼女がこぼれ拘束をしているか */
+const meltBinding = (c, e) => Boolean(c.bound?.spill && c.bound.spill.by === e?.id);
 
 export const meltBunnyKit = {
   id: ID,
 
   skillHit(e, pl) {
     const C = cfg(this);
-    const add = { mltRub: C.hit, mltHeat: C.heat, mltSway: 2, mltBig: 2, mltUlt: 2, mltAsk: 3 }[pl.skillId];
+    const add = { mltRub: C.hit, mltHeat: C.heat, mltSway: C.sway, mltBig: C.sway, mltUlt: C.sway, mltAsk: C.ask }[pl.skillId];
     if (add) {
-      addDrunk(this, add);
-      if (Math.random() < 0.4) this.speak(e, pick(SYS.drunk));
+      addMelt(this, add);
+      if (Math.random() < 0.35) this.speak(e, pick(SYS.melt));
     }
   },
 
   choice(e, skillId, answer) {
-    if (answer === 'accept') addDrunk(this, cfg(this).max);
+    if (answer === 'accept') addMelt(this, cfg(this).ask);
   },
 
-  /** 3 ターンごとに、酔いが 1 抜ける */
+  /** ターンの終わり：とろけが少し抜ける（彼女に拘束されているあいだは抜けない） */
   turnEnd() {
-    if (drunkOf(this) > 0 && (this.exp.turnCount ?? 0) % 3 === 0) addDrunk(this, -1);
+    if (meltOf(this) > 0 && !this.bound?.spill) addMelt(this, -cfg(this).decay);
   },
 
-  /** 歩こうとした：酔いの分だけ、となりの向きへずれる */
-  heroMoveCheck(dx, dy) {
-    const n = drunkOf(this);
-    if (!(n > 0) || this.bound || !(Math.random() < cfg(this).driftPer * n)) return null;
-    const i = DIRS.findIndex(([x, y]) => x === Math.sign(dx) && y === Math.sign(dy));
-    if (i < 0) return null;
-    const [ndx, ndy] = DIRS[(i + (Math.random() < 0.5 ? 1 : 7)) % 8];
-    const hero = this.exp.hero;
-    if (!this.exp.map.isWalkable(hero.tx + ndx, hero.ty + ndy) || this.exp.unitAt(hero.tx + ndx, hero.ty + ndy)) return null;
-    const hb = this.body(hero);
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 40, text: 'ふらっ……', color: '#ffb36b', size: 16, life: 0.9, rise: 10 });
-    return { dx: ndx, dy: ndy };
+  /** こぼれ拘束が始まった：まわりの子を呼ぶ */
+  bindStart(e, skillId) {
+    if (!this.bound?.spill || this.bound.spill.by !== e.id) return;
+    const C = cfg(this);
+    const range = (this.B.girls?.soleImp?.spill?.spillBind?.seekRange ?? 10) + (C.callRange ?? 0);
+    let n = 0;
+    for (const u of this.exp.units) {
+      if (u === e || u.kind !== 'enemy' || u.hp <= 0 || Math.max(Math.abs(u.tx - e.tx), Math.abs(u.ty - e.ty)) > range) continue;
+      u.lured = true;
+      n += 1;
+    }
+    this.later(0.9, () => { if (this.exp.units.includes(e)) this.speak(e, n ? 'みんな～……こぼれてるよ。拾って、強くなっちゃお' : '……とろとろ。いっぱい、こぼれてる'); });
+    if (n) this.emit('log', 'girlNote', { text: `${e.name}が、まわりの ${n} 人を呼んだ……こぼれた雫を拾った子は、強くなる（とろけの宴）` });
   },
 
-  /** 酔ったまま、彼女で果てた：負けの証「ほろ酔い癖」 */
+  /** こぼれ拘束の強さ（combatSpill.spillBindSecond から）：とろけが深いほど、多く・速く・長く */
+  spillBindMod(e) {
+    const C = cfg(this);
+    const m = meltOf(this);
+    return {
+      nAdd: (m >= C.bindAt ? 1 : 0) + (C.spillAdd ?? 0),
+      everySec: m >= C.fastAt ? 1 : null,
+      secAdd: (m >= C.max ? 6 : 0) + (C.bindSecAdd ?? 0),
+      callRange: C.callRange ?? 0
+    };
+  },
+
+  /** こぼれ拘束のあいだ、ほかの子が雫を拾った：とろけの宴で強くなる */
+  spillFeast(e, u) {
+    if (!u || u === e || !meltBinding(this, e)) return;
+    const C = cfg(this);
+    const before = u.girlBoost ?? 1;
+    u.girlBoost = Math.min(C.feastMax, before * (1 + C.feastPer));
+    if (u.girlBoost > before) {
+      const ub = this.body(u);
+      this.fx({ type: 'callout', x: ub.x, y: this.head(u).y - 60, text: `とろけの宴♡ ×${u.girlBoost.toFixed(2)}`, color: '#ffb36b', size: 15, life: 1.1, rise: 12 });
+    }
+  },
+
+  /** とろけたまま、彼女で果てた：負けの証「とろけ癖」 */
   climaxStart() {
     const by = this.climaxBinders?.().some((b) => b.unit?.speciesId === ID);
-    if (by && drunkOf(this) >= 3) this.gainMark('meltBunny', 1, { delay: 1.4 });
+    if (by && meltOf(this) >= 60) this.gainMark('meltBunny', 1, { delay: 1.4 });
   },
 
   weights(e, actions, dist) {
-    const n = drunkOf(this);
-    const wall = this.heroAtWall?.();
+    const C = cfg(this);
+    const m = meltOf(this);
     for (const a of actions) {
-      if (a.skillId === 'mltBig') a.weight = n >= 5 && dist <= 1 ? a.weight * 4 : 0;
-      if (a.category === 'bind') a.weight *= wall && n >= 3 ? 3 : 1;
-      if (a.skillId === 'mltHeat') a.weight *= n < 5 ? 1.6 : 0.8;
+      if (a.skillId === 'mltBig') a.weight = m >= C.fastAt && dist <= 1 ? a.weight * 4 : 0;
+      if (a.category === 'bind') a.weight *= m >= C.bindAt ? 3 : 1;   // とろけたら、こぼれ拘束
+      if (a.skillId === 'mltHeat') a.weight *= m < C.bindAt ? 1.6 : 0.8;
     }
   },
 
@@ -80,10 +106,7 @@ export const meltBunnyKit = {
   }
 };
 
-/** 画面の揺れ（main.js から毎フレーム）：酔いと、負けの証「ほろ酔い癖」。{ x, y }（ドット） */
-export function meltSway(c, time) {
-  const n = c.meter?.(K) ?? 0;
-  const amp = n * 0.9 + (c.markMul?.('drunk') > 1 ? 1.2 : 0);
-  if (!(amp > 0)) return { x: 0, y: 0 };
-  return { x: Math.sin(time * 1.3) * amp, y: Math.cos(time * 0.9) * amp * 0.5 };
+/** 画面の揺れ（main.js から）：2026-11-29 の作り直しで、酔いの揺れは無くした */
+export function meltSway() {
+  return { x: 0, y: 0 };
 }

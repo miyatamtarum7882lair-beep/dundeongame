@@ -208,6 +208,27 @@ export function drawExploreHud(g, exp, B) {
     g.fillText(t, 16, 212);
     g.restore();
   }
+  // こぼれ連鎖の残り（2026-11-29）：「💧 こぼれ連鎖 ×N　×N+1 まで、あと M ターン」（こぼれるたびに、猶予が戻る）
+  {
+    const K = B.girls?.soleImp?.spill?.spillSkill;
+    const ch = run.spillChain;
+    const since = ch ? (exp.turnCount ?? 0) - ch.turn : Infinity;
+    if (K && ch && since <= K.chainTurns && !exp.base) {
+      const left = K.chainTurns - since;
+      const y = sinceClimax >= 0 && sinceClimax <= B.climax.chainTurns ? 230 : 212;
+      const t = ch.n >= K.maxChain ? `♡ こぼれ連鎖 ×${ch.n}（いちばん上）……あと ${left} ターン` : `♡ こぼれ連鎖 ×${ch.n}　×${ch.n + 1} まで、あと ${left} ターン`;
+      g.save();
+      g.font = `bold 13px ${B.ui.fontFamily}`;
+      g.textAlign = 'left';
+      g.textBaseline = 'middle';
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+      g.strokeText(t, 16, y);
+      g.fillStyle = left <= 2 ? '#ff4fa3' : '#ff9fd0';
+      g.fillText(t, 16, y);
+      g.restore();
+    }
+  }
   // レベルの表示は ui/levelHud.js（経験値を吸われたときの演出つき）
 
   // 階の表示。ふわっと出て、ゆっくり消える（点滅しない）

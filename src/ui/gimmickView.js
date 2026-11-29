@@ -229,7 +229,7 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
     g.font = `bold 13px ${B.ui.fontFamily}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    const label = pair.combo ? `間に入る♡（${pair.combo.name}）` : '間に入る♡';
+    const label = pair.combo ? `ここへ歩くと、間に入る♡（${pair.combo.name}）` : 'ここへ歩くと、間に入る♡';
     g.lineWidth = 3;
     g.strokeStyle = 'rgba(30,6,20,0.9)';
     g.strokeText(label, cx, cy - T * 0.78);

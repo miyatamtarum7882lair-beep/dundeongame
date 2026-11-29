@@ -51,6 +51,18 @@ export const sandwichMethods = {
     return best;
   },
 
+  /** 間に入る印が、はじめて見えた：印の上に「ここへ歩くと」・ログに説明（2026-11-29） */
+  sandwichHint(pair) {
+    const t = this.sandwichTile(pair);
+    if (!t || !this.exp.map.isVisible(t.x, t.y)) return;
+    const T = this.B.tile.size;
+    const x = t.x * T + T / 2;
+    const y = t.y * T + T / 2;
+    this.fx({ type: 'ring', x, y: y + 10, r: 34, squash: 0.45, color: '#ff4fa3', width: 4, alpha: 0.9, life: 1.2 });
+    this.fx({ type: 'callout', x, y: y - 70, text: 'ここへ歩くと、二人の間に入る♡', color: '#ffd6ec', size: 17, life: 3.0 });
+    this.emit('log', 'girlNote', { text: `${pair.a.name}と${pair.b.name}のあいだに「間に入る♡」の印。自分からそのマスへ歩くと、二人に挟まれる（果てないが、二人が強くなり、デバフがつく）` });
+  },
+
   /** 主人公が歩いた（combatSignature.sigHeroStepped から）：間のマスなら、イベント */
   sandwichStep(x, y) {
     if (this.sandwich || this.bound || this.solo || this.defeated) return false;

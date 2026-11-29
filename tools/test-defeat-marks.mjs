@@ -69,7 +69,7 @@ import { collectDebuffs } from '../src/ui/debuffPanel.js';
   assert.ok(ev && ev.after === 1);
   assert.ok(fx.some((f) => f.type === 'callout' && String(f.text).startsWith('負けの証')), '大きな文字');
   assert.ok(persisted > 0, '保存');
-  assert.equal(exp.combat.markMul('drunk'), DEFEAT_MARKS.meltBunny.debuff.mul);
+  assert.equal(exp.combat.markMul('melt'), DEFEAT_MARKS.meltBunny.debuff.mul);   // 2026-11-29：とろけ癖
   assert.equal(exp.combat.gainMark('meltBunny'), null, '二度目は何も起きない');
 }
 

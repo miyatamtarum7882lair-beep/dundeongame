@@ -1,0 +1,229 @@
+// 2026-11-29：リアルタイムの遠距離攻撃（battle/combatShots.js）・向きの効果・5 回で回収・黒い粘液の子の沼・結界を張る子のウェブ・地下のクラブ
+import assert from 'node:assert/strict';
+import { B } from '../src/data/balance.js';
+import { createDefaultSave } from '../src/data/saveSchema.js';
+import { Exploration } from '../src/dungeon/exploration.js';
+import { SHOTS, SHOOTERS } from '../src/data/girlShots.js';
+import { outerNodes } from '../src/data/girlOuter.js';
+import { addTreePoints, webShot } from '../src/battle/skillTree.js';
+import { GIRL_KITS } from '../src/battle/girls/index.js';
+import { weakPct } from '../src/battle/weakness.js';
+import { generateFloor } from '../src/dungeon/generate.js';
+import { stageCfg } from '../src/data/stages.js';
+import { FLOOR_THEMES } from '../src/data/floorThemes.js';
+import { isSpillBind } from '../src/data/spillSkills.js';
+import { DECO } from '../src/dungeon/generate.js';
+import { treeMul } from '../src/battle/skillTree.js';
+
+function setup(stageId = 'district') {
+  const save = createDefaultSave();
+  save.currentRun.stageId = stageId;
+  Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 800, maxMp: 800 });
+  const exp = new Exploration(B, save);
+  exp.arena = { enemies: [] };
+  exp.startFloor(1);
+  exp.arena = null;
+  exp.map.isVisible = () => true;
+  exp.units = exp.units.filter((u) => u.kind === 'hero');
+  exp.combat.on('later', ({ fn }) => fn());
+  exp.combat.later = (_s, fn) => fn();
+  const open = (x, y) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) if (!exp.map.isWalkable(x + dx, y + dy)) return false; return true; };
+  let s = null;
+  for (let y = 4; y < exp.map.h - 4 && !s; y++) for (let x = 4; x < exp.map.w - 4 && !s; x++) if (open(x, y)) s = { x, y };
+  exp.hero.moveTo(s.x, s.y);
+  return { save, exp, c: exp.combat, hero: exp.hero };
+}
+const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) t.c.shotsUpdate(0.1); };
+
+// ---- データ：遠距離攻撃の子・外周の「遠くからの◯◯」 ----
+{
+  for (const id of ['thiefChan', 'pinkBreathImp', 'sexyBunny', 'loveBunny', 'kissDevil', 'twinAngel', 'twinDevil']) assert.ok(SHOTS[id], `${id}：遠距離攻撃`);
+  assert.ok(SHOTS.thiefChan.everySec > 5 && SHOTS.thiefChan.speedTiles < 2 && SHOTS.thiefChan.look.size >= 2, 'シーフちゃん：間隔が長く遅い、特大の♡');
+  assert.ok(SHOTS.pinkBreathImp.range <= 3, '桃色吐息小悪魔：射程は短め');
+  assert.equal(SHOTS.sexyBunny.kind, 'beam');
+  for (const id of SHOOTERS) assert.equal(outerNodes(id)?.cruel?.[1]?.effects?.[0]?.kind, 'shot', `${id}：外周に遠距離の強化`);
+  const p = createDefaultSave().persistent;
+  const w0 = webShot(p, 'loveBunny', B);
+  addTreePoints(p, 'loveBunny', { charm: 82, cruel: 82, tease: 82 }, B);
+  const w1 = webShot(p, 'loveBunny', B);
+  assert.ok(w1.power > w0.power && w1.every < w0.every && w1.grow > w0.grow, 'ウェブが進むほど、強く・短い間隔・育つ');
+  assert.equal(w1.speed, 1, '速さは変わらない');
+}
+
+// ---- 撃って、当たる。向きの効果 ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('loveBunny', t.hero.tx + 3, t.hero.ty, 30);
+  const marks = [];
+  t.c.on('screenKissMark', (x) => marks.push(x));
+  t.hero.setDir(1, 0);   // 彼女のほうを向いている：正面
+  const mp0 = t.c.hs.mp;
+  run(t, SHOTS.loveBunny.everySec + 0.6 + 4 / SHOTS.loveBunny.speedTiles);
+  assert.ok(t.c.hs.mp < mp0, '当たると、我慢が削れる');
+  assert.ok(marks.some((m) => m.scale > 1), '正面：大きなキスマーク');
+  assert.equal(t.c.shotDir(e), 'front');
+  t.hero.setDir(-1, 0);
+  assert.equal(t.c.shotDir(e), 'back');
+  const n0 = (t.exp.spills ?? []).length;
+  t.c.shotDirFx(e, 'heart');
+  assert.ok((t.exp.spills ?? []).length > n0, '背後：まき散らし');
+  t.hero.setDir(0, 1);
+  assert.ok(['left', 'right'].includes(t.c.shotDir(e)));
+  const ses = [];
+  t.c.on('se', (x) => ses.push(x));
+  t.c.shotDirFx(e, 'heart', { seId: 'heartPop' });
+  assert.ok(weakPct(t.save.persistent, 'ear') > 0, '左右：耳に弱い');
+  assert.ok(ses.filter((x) => x.pan != null).length >= 3, '左右：音がその耳に残る');
+}
+
+// ---- 1 ターンに 5 回受けると、みんなが雫へ 1 歩 ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 4, t.hero.ty, 30);
+  t.c.spillFrom(e, 3);
+  const g = t.exp.spawnEnemy('nekoMaid', t.hero.tx - 4, t.hero.ty - 3, 30);
+  const before = { x: g.tx, y: g.ty };
+  for (let i = 0; i < 4; i++) t.c.shotCount();
+  assert.deepEqual({ x: g.tx, y: g.ty }, before, '4 回では、まだ');
+  t.c.shotCount();
+  assert.notDeepEqual({ x: g.tx, y: g.ty }, before, '5 回目で、雫へ 1 歩');
+}
+
+// ---- 黒い粘液の子：通った道が沼。踏むと足を取られる ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('gooGirl', t.hero.tx + 3, t.hero.ty, 30);
+  const kit = GIRL_KITS.gooGirl;
+  kit.realtime.call(t.c, 0.1);
+  const from = { x: e.tx, y: e.ty };
+  e.moveTo(e.tx - 1, e.ty);
+  kit.realtime.call(t.c, 0.1);
+  assert.ok((t.exp.gooSwamp ?? []).some((m) => m.x === from.x && m.y === from.y), '通ったマスが沼になる');
+  const r = Math.random;
+  Math.random = () => 0;
+  try { kit.heroStep.call(t.c, from.x, from.y); } finally { Math.random = r; }
+  assert.ok(t.c.conditions.has('pinned'), '沼に足を取られた');
+  t.exp.turnCount += B.girls.gooGirl.swamp.turns + 1;
+  kit.turnEnd.call(t.c);
+  assert.equal((t.exp.gooSwamp ?? []).length, 0, '沼は乾く');
+}
+
+// ---- 結界を張る子：ウェブが進むほど、硬く・長く・締めつける ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('hypnoSister', t.hero.tx + 3, t.hero.ty, 30);
+  t.c.placeBarrier(e, { shape: 'cage', r: 1, turns: 8, hp: 2, label: '祈りの結界' });
+  const hp0 = t.c.barriers()[0].hp;
+  t.exp.barriers = [];
+  addTreePoints(t.save.persistent, 'hypnoSister', { charm: 82 * 4, cruel: 82 * 4, tease: 82 * 4 }, B);
+  t.c.placeBarrier(e, { shape: 'cage', r: 1, turns: 8, hp: 2, label: '祈りの結界' });
+  const b = t.c.barriers()[0];
+  assert.ok(b.hp > hp0 && b.turns > 8 && b.squeeze > 0, `ウェブで強い結界（硬さ ${hp0} → ${b.hp}・${b.turns} ターン）`);
+  const mp0 = t.c.hs.mp;
+  t.c.gimmickTurn();
+  assert.ok(t.c.hs.mp < mp0, '中にいると、締めつけられる');
+}
+
+// ---- 地下のクラブ：遠距離攻撃の子が多い ----
+{
+  const count = (terrain) => {
+    let n = 0;
+    let all = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const gen = generateFloor(seed * 7919, 2, B, {}, {}, null, 'district', null, { terrain });
+      for (const s of gen.enemySpawns) { all += 1; if (SHOOTERS.has(s.species)) n += 1; }
+    }
+    return n / Math.max(1, all);
+  };
+  void stageCfg;
+  const club = count('club');
+  const plaza = count('plaza');
+  assert.ok(club > plaza * 1.5, `クラブは遠距離の子が多い（クラブ ${(club * 100).toFixed(0)}%・広場 ${(plaza * 100).toFixed(0)}%）`);
+}
+// ---- 子ごとの育ち方（2026-11-29）：大きく・広く・2 連射・数・追いかける・耳に残る（速さは変わらない） ----
+{
+  const grown = (t, id) => addTreePoints(t.save.persistent, id, { charm: 82 * 3, cruel: 82 * 3, tease: 82 * 3 }, B);
+  const t = setup();
+  for (const id of ['thiefChan', 'pinkBreathImp', 'sexyBunny', 'loveBunny', 'twinAngel']) grown(t, id);
+  const at = (id, dx, dy) => t.exp.spawnEnemy(id, t.hero.tx + dx, t.hero.ty + dy, 30);
+  const W = (id) => webShot(t.save.persistent, id, B);
+  const shotsOf = (id) => (t.exp.shots ?? []).filter((x) => x.sp === id);
+  const th = at('thiefChan', 4, 0);
+  t.c.shotLaunch(th, SHOTS.thiefChan, W('thiefChan'));
+  assert.ok(shotsOf('thiefChan')[0].size > 1.4 && shotsOf('thiefChan')[0].dur * SHOTS.thiefChan.speedTiles >= 3.9, 'シーフちゃん：大きくなる（速さは同じ）');
+  const pb = at('pinkBreathImp', 2, 0);
+  t.c.shotLaunch(pb, SHOTS.pinkBreathImp, W('pinkBreathImp'));
+  assert.ok(shotsOf('pinkBreathImp')[0].area > SHOTS.pinkBreathImp.area, '吐息：広がる');
+  const lb = at('loveBunny', -3, 0);
+  t.c.shotLaunch(lb, SHOTS.loveBunny, W('loveBunny'));
+  assert.ok(shotsOf('loveBunny').length >= 2, '手のハート：数が増える');
+  const sb = at('sexyBunny', 0, 4);
+  t.c.shotLaunch(sb, SHOTS.sexyBunny, W('sexyBunny'));
+  assert.ok(sb.shotSecond && sb.shotAim > 0, 'ビーム：2 連射の構え');
+  const ta = at('twinAngel', -4, 0);
+  t.c.shotLaunch(ta, SHOTS.twinAngel, W('twinAngel'));
+  const k = shotsOf('twinAngel')[0];
+  t.hero.moveTo(t.hero.tx, t.hero.ty + 1);
+  t.c.shotsUpdate(k.dur * 0.6);
+  assert.ok(k.homed && k.ty === t.hero.ty, '天使の投げキッス：追いかけてくる');
+}
+// ---- 2026-11-29（続き） ----
+// 拠点に入ると、冒険の中の状態がすべて消える
+{
+  const t = setup();
+  t.save.currentRun.girlMeters = { 'kissBunny.lips': 5, 'loveBunny.love': 100 };
+  t.exp.shots = [{ sp: 'kissDevil' }];
+  t.exp.gooSwamp = [{ x: 1, y: 1, until: 99 }];
+  t.exp.kbStreak = { n: 4, sec: 0 };
+  t.c.baseReset();
+  assert.deepEqual(t.save.currentRun.girlMeters, {}, 'しくみの値（唇の跡・恋心 など）が消える');
+  assert.ok(!t.exp.shots.length && !t.exp.gooSwamp.length && !t.exp.kbStreak, '弾・沼・連続も消える');
+}
+// こぼれ拘束：選びやすい・予告は「こぼれ拘束」
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('soleImp', t.hero.tx + 1, t.hero.ty, 30);
+  const acts = t.c.enemyActions(e, 1, true).actions.filter((a) => a.category === 'bind');
+  const sp = acts.find((a) => isSpillBind(a.skillId));
+  const nm = acts.find((a) => !isSpillBind(a.skillId));
+  assert.ok(sp && nm && sp.weight > nm.weight, 'こぼれ拘束は、ふつうの拘束より選びやすい');
+  const bh = t.exp.spawnEnemy('bigHipBunny', t.hero.tx - 1, t.hero.ty, 30);
+  const a2 = t.c.enemyActions(bh, 1, true).actions.filter((a) => a.category === 'bind');
+  assert.ok(a2.some((a) => a.skillId === 'bhSpillBind' && a.weight > 0), '大きなお尻のバニー：壁ぎわでなくても、こぼれ拘束');
+}
+// 特別な階「投げキッスの雨」
+{
+  assert.deepEqual(new Set(FLOOR_THEMES.kissRain.species()), SHOOTERS, '遠距離攻撃の子だけ');
+  assert.ok(B.floorThemes.weights.kissRain > 0);
+}
+// 耳拘束：斜め横からでも
+{
+  const t = setup();
+  t.hero.setDir(0, 1);   // 下を向いている：右耳は画面の左
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx - 1, t.hero.ty + 1, 30);   // 左下（斜め前）
+  assert.equal(t.c.earSideOf(e), 'R', '斜め前からでも、その側の耳');
+  assert.equal(t.c.earScreenSide('R', e), -1, '音・文字は、見えている左から');
+}
+// ノードの効果でも、遠距離攻撃が強くなる
+{
+  const p = createDefaultSave().persistent;
+  addTreePoints(p, 'kissDevil', { charm: 30, cruel: 0, tease: 0 }, B);
+  const w = webShot(p, 'kissDevil', B);
+  assert.ok(treeMul(p, 'kissDevil', 'drain', B) > 1 && w.power >= treeMul(p, 'kissDevil', 'drain', B), '吸う量のノードが、威力にも乗る');
+}
+// 地下のクラブ：通路は広く、ステージ。スポットライトで、遠距離攻撃の子が現れる
+{
+  const gen = generateFloor(4242, 2, B, {}, {}, null, 'district', null, { terrain: 'club' });
+  const st = gen.districtInfo?.club?.stage ?? gen.info?.club?.stage ?? gen.district?.club?.stage;
+  const cells = gen.deco ? Array.from(gen.deco).filter((d) => d === DECO.CSTAGE).length : 0;
+  assert.ok(cells >= 12 || st, 'ステージがある');
+  const t = setup();
+  t.exp.district = { terrain: 'club', info: { club: { stage: { x: t.hero.tx - 2, y: t.hero.ty + 2, w: 5, h: 2 } } }, lights: [] };
+  const before = t.exp.units.filter((u) => u.kind === 'enemy').length;
+  const n = t.c.clubStageCall();
+  const after = t.exp.units.filter((u) => u.kind === 'enemy');
+  assert.ok(n >= 2 && after.length === before + n && after.slice(-n).every((u) => SHOOTERS.has(u.speciesId)), `ステージに、遠距離攻撃の子が ${n} 人`);
+  for (let i = 0; i < 5; i++) t.c.clubStageCall();
+  assert.equal(t.exp.district.stageCalls, B.stages.district.terrains.club.stageCall.max, '1 つの階で 3 回まで');
+}
+console.log('shots: ok');

@@ -6,6 +6,7 @@ import { enemyExpNeeded } from '../battle/enemyStats.js';
 import { clamp01 } from '../core/util.js';
 import { themeOf } from '../data/enemyThemes.js';
 import { drawShape } from './fxShapes.js';
+import { DIR_ICON } from '../data/girlDirs.js';
 
 // 勢いづいた度合い（0〜max）。進化した技と、この冒険で上がったレベルから数える
 export function enemyPower(persistent, speciesId, B) {
@@ -54,7 +55,7 @@ const TIER_STYLE = {
 // view.overlays は DungeonView.draw が作る（各敵の足元の画面座標）
 // hitsOf(u)：その子を倒すまでの、いまの武器での目安の回数（頭上に「あと◯発」）
 // touchOf(u)：拳のとき、その子のチャームポイントに触れてしまう確率（頭上に「さわり◯%」）
-export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null, touchOf = null) {
+export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null, touchOf = null, dirOf = null) {   // dirOf：得意な向き（combat.dirTagOf）
   g.save();
   g.textAlign = 'left';
   g.textBaseline = 'alphabetic';
@@ -137,8 +138,11 @@ export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null,
     const nameW = g.measureText(nameText).width;
     g.font = `12px ${B.ui.fontFamily}`;
     const lvW = g.measureText(lvText).width;
+    // 得意な向き（2026-11-29）：レベルの右に、小さな札「前・横・後」。いまその向きにいると、桃色に光る
+    const dtag = dirOf ? dirOf(u) : null;
+    const tagW = dtag ? 20 : 0;
     const dot = 12;
-    const startX = Math.round(o.x - (dot + nameW + lvW) / 2);
+    const startX = Math.round(o.x - (dot + nameW + lvW + tagW) / 2);
     const baseY = by - 5;
 
     g.fillStyle = attr.color;
@@ -157,6 +161,25 @@ export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null,
     g.strokeText(lvText, startX + dot + nameW, baseY);
     g.fillStyle = '#ffd36b';
     g.fillText(lvText, startX + dot + nameW, baseY);
+    if (dtag) {
+      const tx = startX + dot + nameW + lvW + 4;
+      const beat = dtag.now ? 0.75 + 0.25 * Math.sin(time * 6) : 0;
+      g.save();
+      g.fillStyle = dtag.now ? `rgba(255,79,163,${beat.toFixed(3)})` : 'rgba(40,10,30,0.8)';
+      g.strokeStyle = dtag.now ? '#ffffff' : 'rgba(255,159,208,0.8)';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.roundRect?.(tx, baseY - 12, 15, 14, 4);
+      if (!g.roundRect) g.rect(tx, baseY - 12, 15, 14);
+      g.fill();
+      g.stroke();
+      g.font = `bold 10px ${B.ui.fontFamily}`;
+      g.textAlign = 'center';
+      g.fillStyle = dtag.now ? '#ffffff' : '#ffb3d9';
+      g.fillText(DIR_ICON[dtag.dir] ?? '', tx + 7.5, baseY - 1);
+      g.restore();
+      g.textAlign = 'left';
+    }
 
     // エリート個体：名前の上に、金の印と能力
     if (u.elite) {
@@ -184,7 +207,7 @@ export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null,
     for (let i = 0; i < power; i++) {
       const beat = 1 + 0.15 * Math.max(0, Math.sin(time * 5 + i * 0.7));
       g.save();
-      g.translate(o.x - ((power - 1) * 11) / 2 + i * 11, baseY - 22 - (u.elite ? 16 : 0));
+      g.translate(o.x - ((power - 1) * 11) / 2 + i * 11, baseY - 22 - (u.elite ? 16 : 0) - (u.comboTag ? 15 : 0));   // 2026-11-29：札（エリート・♥組）の、さらに上
       g.scale(beat, beat);
       g.shadowColor = theme.main;
       g.shadowBlur = 6;

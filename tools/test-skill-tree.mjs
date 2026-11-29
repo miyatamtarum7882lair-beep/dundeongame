@@ -123,7 +123,7 @@ import { SKILL_TREES } from '../src/data/skillTrees.js';
   assert.equal(wantBranch(p, 'kissDevil', B), 'cruel', '凶悪は 2 段目まであと 1 点（割合でいちばん近い）');
   addTreePoints(p, 'kissDevil', { charm: 60, cruel: 60, tease: 60 }, B);
   assert.ok(wantBranch(p, 'kissDevil', B), '完全体のあとも、2 周目を伸ばしたがる（2026-11-28）');
-  addTreePoints(p, 'kissDevil', { charm: 999, cruel: 999, tease: 999 }, B);
+  addTreePoints(p, 'kissDevil', { charm: 9999, cruel: 9999, tease: 9999 }, B);   // 10 周ぶん（2026-11-29）
   assert.equal(wantBranch(p, 'kissDevil', B), null, '最後の周を回り終えたら、もう伸ばさない');
   for (const b of ['charm', 'cruel', 'tease']) assert.ok(B.skillTree.want[b], b);
   assert.ok(B.skillTree.want.cruel.bind > 1 && B.skillTree.want.charm.showOff > 1 && B.skillTree.want.tease.edgeSec > 1);

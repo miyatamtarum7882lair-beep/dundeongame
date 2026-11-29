@@ -53,7 +53,18 @@ export const earLockMethods = {
       const v = this.earSideVec(side);
       if (e.tx === hero.tx + v.x && e.ty === hero.ty + v.y) return side;
     }
-    return null;
+    // 2026-11-29：斜め横（前寄り・後ろ寄り）からでも、その側の耳
+    const R = this.earSideVec('R');
+    const dot = (e.tx - hero.tx) * R.x + (e.ty - hero.ty) * R.y;
+    return dot > 0 ? 'R' : dot < 0 ? 'L' : null;
+  },
+
+  /** その耳の側が、画面の左右のどちらに見えるか（音・文字の向き。-1 左・1 右。真上・真下なら、主人公の向きの左右で弱め） */
+  earScreenSide(side, unit = null) {
+    const hero = this.exp.hero;
+    const x = unit ? unit.tx - hero.tx : this.earSideVec(side).x;
+    if (x) return Math.sign(x);
+    return (side === 'R' ? 1 : -1) * 0.5;
   },
 
   bothEarsLocked() {
@@ -104,10 +115,10 @@ export const earLockMethods = {
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const th = this.theme(e);
-    this.fx({ type: 'callout', x: hb.x + (side === 'R' ? 70 : -70), y: this.head(hero).y - 70, text: `${SIDE_NAME[side]}に、吸い付かれた……`, color: th.main, size: 20, life: 2.0, wobble: 0.06, drain: e.id });
+    this.fx({ type: 'callout', x: hb.x + 70 * this.earScreenSide(side, e), y: this.head(hero).y - 70, text: `${SIDE_NAME[side]}に、吸い付かれた……`, color: th.main, size: 20, life: 2.0, wobble: 0.06, drain: e.id });
     this.fx({ type: 'wash', color: th.main, alpha: 0.2, mode: 'edge', life: 1.0, inSec: 0.05 });
     this.emit('log', 'girlNote', { text: `${e.name}が${SIDE_NAME[side]}に吸い付いた（離れない。${SIDE_NAME[side]}の側へ ${C.shake} 回振り向くと、振りほどける）` });
-    if (lock.style === 'vacuum') this.emit('earLockSound', { phase: 'start', id: e.id, side });
+    if (lock.style === 'vacuum') this.emit('earLockSound', { phase: 'start', id: e.id, side, pan: 0.9 * this.earScreenSide(side, e) });   // 見えている側から
     this.speak(e, side === 'R' ? 'こっちの耳、もーらい♡' : 'ふふ……耳、弱いでしょ？');
     if (this.bothEarsLocked()) this.earBothStart();
     this.exp.refresh?.();
@@ -262,13 +273,13 @@ export const earLockMethods = {
     const lose = Math.min(this.mpRoom(), this.afterglowCut(Math.max(1, Math.round(raw))));
     if (lose > 0) hs.mp -= lose;
     const hb = this.body(hero);
-    const sx = lock.side === 'R' ? 1 : -1;
+    const sx = this.earScreenSide(lock.side, this.exp.units.find((u) => u.id === lock.id));   // 見えている側から（2026-11-29）
     this.fx({ type: 'damage', x: hb.x + sx * 34, y: this.head(hero).y - 20, text: `我慢 -${lose}`, style: 'mp' });
     this.fx({ type: 'burst', x: hb.x + sx * 16, y: this.head(hero).y + 4, shapes: ['heart'], colors: [this.theme(e).main, '#ffd6ec'], count: 4, speed: [20, 60], size: [4, 7], life: 0.7, gravity: -40, glow: true });
     // 音：その耳の側から（キス小悪魔のバキュームは、吸い付いたままの録音が鳴り続けている）
     if (lock.style !== 'vacuum') this.emit('se', { id: 'kissLayer', pan: sx * 0.9, params: { double: lock.kisses > 1 || lock.style === 'lick' } });
     else if (suction >= C.vacuum.max) this.emit('se', { id: 'kissLayer', pan: sx * 0.9, params: { double: true } });   // 吸い上げきった：強く
-    this.emit('earKissMark', { side: lock.side });   // 画面のその耳の側に、キスマーク
+    this.emit('earKissMark', { side: sx < 0 ? 'L' : 'R', ear: lock.side });   // 画面の、見えている側に、キスマーク（2026-11-29）
     this.emit('drainPulse', { strength: 0.35 });
     // 長く吸い付かれている：キスのたびに「耳が弱い」
     if (lock.sec >= C.weakAfterSec) {

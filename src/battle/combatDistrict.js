@@ -13,6 +13,7 @@ import { DECO } from '../dungeon/generate.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { GIRL_KITS } from './girls/index.js';
 import { stageCfg } from '../data/stages.js';
+import { SHOOTERS } from '../data/girlShots.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const SEAT_INVITE = ['ねえ、そこのきみ……♡ となり、空いてるよ？', '一杯だけ、付き合って？ ……ね♡', 'あ、目が合った♡ 座って座って', 'ひとりで飲むの、さみしくて……♡'];
@@ -390,5 +391,45 @@ export const districtMethods = {
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 100, text: n ? `スポットライトに照らされた……${n} 人の視線が集まる` : 'スポットライトに照らされた……', color: '#fff2a8', size: 20, life: 1.6 });
     this.emit('se', { id: 'heartPop' });
     this.emit('log', 'girlNote', { text: `スポットライトに照らされた……フロアの ${n} 人に見つかった` });
+    this.clubStageCall();   // ステージに、遠距離攻撃の子が現れる（2026-11-29）
+  },
+
+  /** 地下のクラブのステージ（2026-11-29）：スポットライトに照らされると、遠距離攻撃をする子が何人か、ステージに現れる（1 つの階で max 回まで） */
+  clubStageCall() {
+    const { d, T } = this.districtCfg();
+    const st = d?.info?.club?.stage;
+    const C = T?.stageCall;
+    if (!st || !C) return 0;
+    d.stageCalls ??= 0;
+    if (d.stageCalls >= C.max) return 0;
+    const pool = [...SHOOTERS].filter((id) => ENEMIES_BY_ID[id] && !ENEMIES_BY_ID[id].boss);
+    const cells = [];
+    for (let y = st.y; y < st.y + st.h; y++) for (let x = st.x; x < st.x + st.w; x++) if (this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y)) cells.push({ x, y });
+    if (!pool.length || !cells.length) return 0;
+    d.stageCalls += 1;
+    cells.sort(() => Math.random() - 0.5);
+    const k = Math.min(cells.length, C.n[0] + Math.floor(Math.random() * (C.n[1] - C.n[0] + 1)));
+    const T2 = this.B.tile.size;
+    const made = [];
+    for (let i = 0; i < k; i++) {
+      const sp = pool[Math.floor(Math.random() * pool.length)];
+      const u = this.exp.spawnEnemy(sp, cells[i].x, cells[i].y);
+      if (!u) continue;
+      u.lured = true;
+      made.push(u);
+      const x = cells[i].x * T2 + T2 / 2;
+      const y = cells[i].y * T2 + T2 / 2;
+      this.fx({ type: 'beam', from: { x, y: y - 260 }, to: { x, y }, color: '#fff2a8', width: 22, life: 0.8 });
+      this.fx({ type: 'burst', x, y: y - 30, shapes: ['heart', 'star'], colors: ['#ff5fd2', '#fff2a8', '#ffffff'], count: 20, speed: [60, 180], size: [5, 10], life: 1.0, gravity: -40, glow: true });
+    }
+    if (!made.length) return 0;
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(hero).y - 140, text: `ステージに、${made.length} 人が上がった……♡`, color: '#ff5fd2', size: 22, life: 2.2, wobble: 0.08 });
+    this.emit('se', { id: 'idolSparkle', gain: 1 });
+    this.later(0.8, () => { if (this.exp.units.includes(made[0])) this.speak(made[0], 'スポットライト、浴びちゃったね♡ ……ここから、みんなで狙ってあげる'); });
+    this.emit('log', 'girlNote', { text: `スポットライトに照らされて、ステージに ${made.map((u) => u.name).join('・')}が上がった（遠くから撃ってくる）` });
+    this.exp.refresh?.();
+    return made.length;
   }
 };

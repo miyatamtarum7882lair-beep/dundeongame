@@ -53,6 +53,9 @@ const GIRL_BASE = (() => {
       nodes.push({ id: `${z}X${i}`, kind: 'outer', zone: z, i, deg: DIR[z], r });
       edges.push([i ? `${z}X${i - 1}` : `${z}M${ZONE_SIZE - 1}`, `${z}X${i}`]);
     });
+    // 奪った力の枠（2026-11-29。battle/girlSockets.js）：ゾーンの線の少し横。大きなノード 3 につながる
+    nodes.push({ id: `${z}S0`, kind: 'socket', zone: z, i: 0, deg: DIR[z] - 30, r: 235 });
+    edges.push([`${z}M2`, `${z}S0`]);
   }
   return { nodes, edges };
 })();
@@ -132,7 +135,10 @@ export function webNodeInfo(view, id, seed = '') {
     const r = view?.rares?.find((x) => x.id === n.rare);
     out = { ...n, got: Boolean(r?.got), equipped: Boolean(r?.equipped), node: r ?? null, color: '#7ff0ff', head: 'レアスキル（冒険に持っていけるのは 1 つだけ）' };
   }
-  else if (n.kind === 'bridge') {
+  else if (n.kind === 'socket') {
+    const s = view?.sockets?.[['charm', 'cruel', 'tease'].indexOf(n.zone)] ?? null;
+    out = { ...n, got: Boolean(s?.got), node: s ?? { name: '空いた枠', desc: '主人公からこぼれた能力を、この子が拾うと、ここに宿る', icon: 'stat' }, color: '#7ff0ff', head: '奪った力の枠' };
+  } else if (n.kind === 'bridge') {
     const br = view?.bridges?.find((x) => x.id === n.bridge);
     const la = view?.zoneLabels?.[n.a] ?? ZONES[n.a].label;
     const lb = view?.zoneLabels?.[n.b] ?? ZONES[n.b].label;
@@ -193,7 +199,7 @@ export function drawIcon(g, kind, x, y, r, col) {
 
 /** ノードの大きさ（ウェブの座標） */
 export function nodeRadius(kind) {
-  return kind === 'center' ? 32 : kind === 'bridge' || kind === 'rare' ? 27 : kind === 'major' || kind === 'outer' ? 23 : 14;
+  return kind === 'center' ? 32 : kind === 'bridge' || kind === 'rare' ? 27 : kind === 'major' || kind === 'outer' ? 23 : kind === 'socket' ? 19 : 14;
 }
 
 /**
@@ -230,12 +236,13 @@ export function drawWeb(g, view, { x, y, scale = 1, ghost = false, seed = '', ho
     g.save();
     if (got) { g.shadowColor = RED; g.shadowBlur = 14 * scale; }
     g.beginPath();
-    if (n.kind === 'bridge') { g.moveTo(p.x, p.y - r); g.lineTo(p.x + r, p.y); g.lineTo(p.x, p.y + r); g.lineTo(p.x - r, p.y); g.closePath(); } else if (n.kind === 'rare') { for (let k = 0; k < 6; k++) { const a = (k * Math.PI) / 3 - Math.PI / 2; if (k) g.lineTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); else g.moveTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); } g.closePath(); } else g.arc(p.x, p.y, r, 0, Math.PI * 2);
+    if (n.kind === 'bridge') { g.moveTo(p.x, p.y - r); g.lineTo(p.x + r, p.y); g.lineTo(p.x, p.y + r); g.lineTo(p.x - r, p.y); g.closePath(); } else if (n.kind === 'rare' || n.kind === 'socket') { for (let k = 0; k < 6; k++) { const a = (k * Math.PI) / 3 - Math.PI / 2; if (k) g.lineTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); else g.moveTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); } g.closePath(); } else g.arc(p.x, p.y, r, 0, Math.PI * 2);
     g.fillStyle = ghost ? 'rgba(40,32,48,0.45)' : got ? '#3a0d1c' : '#1b1521';
     g.fill();
     g.shadowBlur = 0;
     g.lineWidth = Math.max(1, (got ? 3.5 : 2) * scale);
-    g.strokeStyle = ghost ? 'rgba(255,255,255,0.07)' : got ? RED : PREV ? `${PREV}aa` : `${it.color}66`;
+    g.strokeStyle = ghost ? 'rgba(255,255,255,0.07)' : got ? (n.kind === 'socket' ? '#7ff0ff' : RED) : PREV ? `${PREV}aa` : `${it.color}66`;   // 奪った力の枠は、水色に光る
+    if (n.kind === 'socket' && !got && !ghost) g.setLineDash([4 * scale, 3 * scale]);
     g.stroke();
     if (it.equipped) {   // 持っていくレアスキル：金の二重の輪
       g.lineWidth = Math.max(1.5, 3 * scale);

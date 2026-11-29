@@ -35,6 +35,7 @@ export const bindMethods = {
       this.autoGuardBind(e);
       return;
     }
+    if (this.bound?.spill) return;   // こぼれ拘束のあいだは、ほかの子は加われない（2026-11-29。雫を拾いに回る）
     if (this.bound) return this.addBoundBinder(e, skillId);
     if (!choiceResult && this.offerChoice(e, skillId, (result) => this.startBound(e, skillId, preFlashed, result))) return;
     // 拘束の台詞は、拘束の演出（大きな文字）と重なるので吹き出しは出さない
@@ -114,6 +115,7 @@ export const bindMethods = {
   },
 
   addBoundBinder(e, skillId, pushBack = true, attrOverride = null) {
+    if (this.bound?.spill && !this.bound.binders.some((b) => b.unit === e)) return;   // こぼれ拘束は、ひとりきり（2026-11-29）
     const bound = this.bound;
     if (!bound || bound.binders.length >= this.B.bound.maxBinders) return false;
     if (bound.binders.some((b) => b.unit === e)) return false;

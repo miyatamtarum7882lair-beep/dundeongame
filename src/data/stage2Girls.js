@@ -240,7 +240,8 @@ export const STAGE2_GIRL_CFG = {
     //   2026-11-28：1 つぶん（unitRate）を split 粒に分けて、広く（spread）まき散らす（総量は同じ）。
     //     同じマスに落ちた粒は、ひとつにまとまって大きくなる（小→中→大。mergeChance：もうある雫のマスへ落ちる確率）
     //   by（2026-11-28）：あしうら小悪魔のほかに、まき散らさせる子（脚・お尻で押しつぶす子）。技 → [何つぶん, 確率, 言葉]。最後の拍で
-    spill: { unitRate: 0.005, spread: [2, 6], spreadMore: 3, split: 4, mergeChance: 0.25, maxOnMap: 90,
+    //   2026-11-29：4 段目「特大」（同じマスに hugeAt 粒から）。特大を飲み込んだ子は ×hugeMul で育つ
+    spill: { unitRate: 0.005, spread: [2, 6], spreadMore: 3, split: 4, mergeChance: 0.25, maxOnMap: 90, hugeAt: 4, hugeMul: 1.25,
       // 2026-11-29：まき散らしの技を受けて climaxPrimeTurns ターンのうちに果てると、絶頂のドレインのたびに climaxSpill.n つぶん（chance・能力は pieceChance）
       //   倒れたら、まわり range マスの子が、床の雫を回収していく（tickSec ごとに perTick 粒。ゴクッは gulpEvery 粒に 1 回）
       climaxPrimeTurns: 8, climaxSpill: { n: 1, chance: 0.85, pieceChance: 0.05 },
@@ -249,11 +250,15 @@ export const STAGE2_GIRL_CFG = {
       //   連鎖：chainTurns ターン以内に、またこぼれ技が決まると +1（maxChain まで）。連鎖ごとに：こぼれ +1・能力 +piecePer・その子の吸う量 ×boostPer・
       //     こぼれ技を選びやすい（×1 + weightPer × 連鎖）・その技の部位に「◯◯に弱い」+weakPer%。exposeAt 連鎖で「吸われやすい」、habitAt 連鎖で専用デバフ「こぼれ癖」
       spillSkill: { mpCap: 0.03, base: 1, pieceChance: 0.15, climaxN: 3, climaxPiece: 0.15, climaxPerChain: 1,
-        chainTurns: 4, maxChain: 6, piecePer: 0.1, boostPer: 1.05, weightPer: 0.8, weakPer: 4, exposeAt: 3, exposeTurns: 3, habitAt: 5 },
+        chainTurns: 7, maxChain: 6,   // 2026-11-29：4 → 7（4 ターンでは、次のこぼれ技に間に合わないことがほとんどだった）。こぼれるたびに、猶予は戻る
+        piecePer: 0.1, boostPer: 1.05, weightPer: 0.8, weakPer: 4, exposeAt: 3, exposeTurns: 3, habitAt: 5 },
       // こぼれ拘束（2026-11-29。data/spillSkills.js の SPILL_BINDS）：果てない拘束（我慢は ×mpMul しか削れず、最大値の mpKeep より下がらない。経験値は吸わない）。
       //   everySec 秒ごとに、こぼれる（1 + 経過 growSec 秒ごとに +1。nMax まで）。能力は pieceChance（1 回ごと +piecePerTick）
       //   web（黒い粘液の子）：webChance でノードも（1 回の拘束で webMax まで）。maxSec 秒で、満足して離す。拘束に加わっていない子は、seekRange マスの雫を拾いに来る
-      spillBind: { mpMul: 0.2, mpKeep: 0.15, everySec: 2, growSec: 4, nMax: 3, pieceChance: 0.06, piecePerTick: 0.02, webChance: 0.45, webMax: 4, maxSec: 16, seekRange: 10 },
+      spillBind: { mpMul: 0.2, mpKeep: 0.15, everySec: 2, growSec: 4, nMax: 3, pieceChance: 0.06, piecePerTick: 0.02, webChance: 0.45, webMax: 4, maxSec: 16, seekRange: 10,
+        // 小さくされているあいだのこぼれ拘束（2026-11-29。だれの拘束でも）：こぼれる量 +nAdd（さらに、まき散らし ×shrinkSpillMul）・長く +secAdd・能力 +pieceAdd・
+        //   ノードも webChance（webMax まで）。小さくする魔女自身の拘束なら、さらに witch のぶん（間隔 everySec 秒・まわりを呼ぶ +callRange）
+        small: { nAdd: 1, secAdd: 4, pieceAdd: 0.12, webChance: 0.3, webMax: 2, witch: { nAdd: 1, everySec: 1, secAdd: 2, callRange: 4 } } },
       // こぼれ連鎖の大技（2026-11-29）：連鎖 habitAt で「ぜんぶ搾り出す」を構える（次のターン）。隣にいれば n つぶん＋能力 pieces こ。離れるか、叩けば止まる
       finale: { n: 4, pieces: 3 },
       // 口移し（2026-11-29）：雫を拾った子が、chance で隣の子へ口移しで渡す。渡された子は ×mul で育つ
@@ -270,11 +275,13 @@ export const STAGE2_GIRL_CFG = {
         dancerTurn: [1, 0.6, '腰の回転で、経験値が振りまかれた'],
         boPafu: [1, 0.6, 'ぱふぱふで、経験値が搾り出された'],
         hthWall: [1, 0.6, '壁とお尻にはさまれて、経験値が押し出された'],
-        mltBig: [2, 1, 'とろけ座りで、経験値がとろとろ押し出された'], mltSway: [1, 0.6, '腰の揺れに合わせて、経験値がこぼれた'],
+        mltBig: [2, 1, 'とろけ座りで、経験値がとろとろ押し出された'], mltSway: [1, 0.6, '腰の揺れに合わせて、経験値がこぼれた'], mltHeat: [1, 0.5, 'お尻の熱でとろけて、経験値がこぼれた'],
         shrSquash: [1, 0.4, '小さな体がつぶされて、経験値が飛び散った'], shrBig: [2, 1, 'お尻の下の世界で、経験値がまき散らされた'],
         gooDrip: [1, 0.7, '粘液といっしょに、経験値が垂れ落ちた'],
         casRaise: [1, 0.6, '賭け金の上乗せで、経験値がこぼれた'], casBig: [2, 1, '総取り……経験値がテーブルにばらまかれた'],
-        bkStroke: [1, 0.6, 'うしろからしごかれて、経験値がこぼれた'], bkBig: [2, 1, '背中ごしに、経験値がまき散らされた']
+        bkStroke: [1, 0.6, 'うしろからしごかれて、経験値がこぼれた'], bkBig: [2, 1, '背中ごしに、経験値がまき散らされた'],
+        // 背後からの攻撃が得意な子（2026-11-29）：シーフちゃんの忍び足の背後取り・すれ違いのスリ
+        thiefShadow: [1, 0.8, '背後から抜き取られて、経験値がこぼれた'], thiefPick: [1, 0.3, 'すれ違いざまに、経験値がこぼれた']
       },
       perHit: { soleTap: 1, soleTickle: 1, soleNyukko: 1, soleUltMassage: 3, soleUltCenter: 2 }, chance: { soleTap: 0.35, soleTickle: 0.6 },
       course: [2, 3, 4], looseBonus: [80], leakyAt: [50, 80],

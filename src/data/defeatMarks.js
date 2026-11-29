@@ -61,9 +61,9 @@ export const DEFEAT_MARKS = {
     debuff: { name: 'お尻の記憶', desc: '「夢中」の溜まる速さ +50%', key: 'hipCraze', mul: 1.5 }
   },
   meltBunny: {
-    girls: ['meltBunny'], place: 'sway', icon: '酔', color: '#ffb36b',
-    text: '画面が、いつもほんのり揺れている',
-    debuff: { name: 'ほろ酔い癖', desc: '酔いが溜まる量 +50%', key: 'drunk', mul: 1.5 }
+    girls: ['meltBunny'], place: 'sway', icon: '蕩', color: '#ffb36b',
+    text: 'お尻の熱を、体が覚えている',
+    debuff: { name: 'とろけ癖', desc: 'とろけが溜まる量 +50%', key: 'melt', mul: 1.5 }
   }
 };
 export const DEFEAT_MARK_IDS = Object.keys(DEFEAT_MARKS);
