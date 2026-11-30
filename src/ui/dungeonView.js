@@ -9,6 +9,7 @@ import { tileFeet, depthRow, visibleRange } from '../dungeon/gridMath.js';
 import { treeComplete } from '../battle/skillTree.js';
 import { drawFloorTexture, drawWallShadow, drawLighting, tileHash } from './mapRealism.js';
 import { SHOTS } from '../data/girlShots.js';
+import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { drawDistrictFloor, drawDistrictWall, drawDistrictCeiling, drawDistrictUnder, drawDistrictOver, districtIndoor } from './districtView.js';
 
 // 草原（ステージ2）の色
@@ -98,6 +99,12 @@ export class DungeonView {
       // 先読みしていないキャラでも、初めて出たときに読み込む（読み終わるまでは色の四角）
       void loadSpriteSheet(unit.spriteId);
       v = new SpriteActor({ id: unit.spriteId, name: unit.name, x: 0, y: 0, speed: 0, color: unit.color });
+      // 揺れ（2026-11-30）：女の子だけ。胸の子は胸を大きく、お尻の子はお尻を、ほかの子は胸を少し
+      if (unit.kind === 'enemy') {
+        const attr = ENEMIES_BY_ID[unit.speciesId]?.attr;
+        v.jiggleK = attr === 'bust' ? 1 : attr === 'hip' ? 0.9 : 0.5;
+        v.jiggleBand = attr === 'hip' ? [0.5, 0.57, 0.65] : [0.33, 0.42, 0.5];
+      }
       this.views.set(unit.id, v);
     }
     return v;
@@ -856,6 +863,7 @@ export class DungeonView {
     drawAuraZones(g, exp, T, time);    // ももちゃんの甘い匂いの床（その子についてまわる）
     drawEventZones(g, exp, T, time);   // 女の子のイベントの床（セクシーバニーの舞台・あしうら小悪魔のお店）
     drawSpills(g, exp, T, time);       // 踏みこぼし：床に落ちた、こぼれ経験値・こぼれた加護
+    drawSenseInvite(g, exp, T, time);  // 感覚共有の誘いの印（2026-11-30。combatSenseShare.js）
     drawKisses(g, exp, T, time);       // 投げキッスのバニー：飛んでいるキス・床に残ったキス
     drawShots(g, exp, T, time);        // リアルタイムの遠距離攻撃（2026-11-29。combatShots.js）
     if (city) drawDistrictUnder(g, exp, T, time);   // 繁華街：スポットライト・賭けのイベントの印
@@ -954,6 +962,7 @@ export class DungeonView {
       }
       grassFront();
     }
+    drawSenseThread(g, exp, T, p, time, B.tile.spriteH);   // 感覚共有：主人公と冒険者をつなぐ桃色の糸（2026-11-30）
     if (city) drawDistrictOver(g, exp, T, camX, camY, lw, lh, time);   // 雨の裏通り：雨
     g.restore();
     // 明かり（2026-11-29）：主人公のまわりは暖かく明るく、遠くほど暗い
@@ -975,7 +984,7 @@ export function chaseUnits(exp) {
  * 踏みこぼし（2026-11-23。combatSpill.js）：床に落ちた、こぼれ経験値（ピンクのしずく）・こぼれた加護（青いかけら）。
  *   ふわふわ揺れて光る。見えたことのあるマスだけ
  */
-const SPILL_RGB = { exp: '255,122,184', skill: '255,211,107', node: '127,216,255', rare: '127,240,255', rp: '184,245,216', mpMax: '201,160,255', guard: '255,179,138' };
+const SPILL_RGB = { exp: '255,122,184', skill: '255,211,107', node: '127,216,255', rare: '127,240,255', rp: '184,245,216', mpMax: '201,160,255', guard: '255,179,138', resist: '214,220,239', npc: '159,227,255' };
 function drawSpills(g, exp, T, time) {
   // 黒い粘液の子の沼（2026-11-29）：黒紫の、ぬらっとした水面。泡がぷくっと上がる
   for (const m of exp.gooSwamp ?? []) {
@@ -1032,6 +1041,77 @@ function drawSpills(g, exp, T, time) {
   for (const [i, s] of list.entries()) {
     if (!exp.map.explored?.[s.y * exp.map.w + s.x]) continue;
     drawGoo(g, s, T, time, i);
+  }
+  g.restore();
+}
+
+/** 感覚共有の誘いの印（2026-11-30）：冒険者のそばの床に、脈打つ桃色のハート。乗れば、つながる */
+function drawSenseInvite(g, exp, T, time) {
+  const inv = exp.save?.currentRun?.senseInvite;
+  if (!inv || !exp.map.explored?.[inv.y * exp.map.w + inv.x]) return;
+  const cx = inv.x * T + T / 2;
+  const cy = inv.y * T + T * 0.62;
+  const beat = 0.5 + 0.5 * Math.sin(time * 4);
+  g.save();
+  const grad = g.createRadialGradient(cx, cy, 2, cx, cy, T * 0.7);
+  grad.addColorStop(0, `rgba(255,110,190,${(0.28 + 0.2 * beat).toFixed(3)})`);
+  grad.addColorStop(1, 'rgba(255,110,190,0)');
+  g.fillStyle = grad;
+  g.fillRect(cx - T * 0.7, cy - T * 0.7, T * 1.4, T * 1.4);
+  g.strokeStyle = `rgba(255,120,200,${(0.6 + 0.35 * beat).toFixed(3)})`;
+  g.lineWidth = 2.5;
+  const r = T * (0.26 + 0.04 * beat);
+  g.beginPath();
+  g.moveTo(cx, cy + r * 0.9);
+  g.bezierCurveTo(cx - r * 1.6, cy - r * 0.2, cx - r * 0.7, cy - r * 1.3, cx, cy - r * 0.45);
+  g.bezierCurveTo(cx + r * 0.7, cy - r * 1.3, cx + r * 1.6, cy - r * 0.2, cx, cy + r * 0.9);
+  g.stroke();
+  g.restore();
+}
+
+/** 感覚共有の糸（2026-11-30）：主人公の胸と、つながった冒険者の胸を結ぶ、たわんだ桃色の糸。冒険者から主人公へ、小さなハートが流れてくる */
+function drawSenseThread(g, exp, T, p, time, spriteH) {
+  const th = exp.combat?.senseThread?.();
+  const hero = exp.hero;
+  if (!th || !hero) return;
+  const a = th.a;
+  if (!exp.map.isVisible(a.tx, a.ty)) return;
+  const hf = tileFeet(hero.renderTile(p).x, hero.renderTile(p).y, T);
+  const af = tileFeet(a.renderTile(p).x, a.renderTile(p).y, T);
+  const x0 = hf.x; const y0 = hf.y - spriteH * 0.45;
+  const x1 = af.x; const y1 = af.y - spriteH * 0.45;
+  const sag = 26 + 10 * Math.sin(time * 1.6);
+  const mx = (x0 + x1) / 2; const my = (y0 + y1) / 2 + sag;
+  const at = (t) => ({ x: (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * mx + t * t * x1, y: (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * my + t * t * y1 });
+  const k = Math.max(0, Math.min(1, th.k ?? 0));
+  const pulse = 0.55 + 0.45 * Math.sin(time * (3 + 4 * k));
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  g.strokeStyle = th.color ?? '#ff7ab8';
+  g.shadowColor = th.color ?? '#ff7ab8';
+  g.shadowBlur = 10 + 8 * pulse;
+  g.globalAlpha = 0.35 + 0.35 * pulse;
+  g.lineWidth = 3 + 2 * k;
+  g.beginPath();
+  g.moveTo(x0, y0);
+  g.quadraticCurveTo(mx, my, x1, y1);
+  g.stroke();
+  g.shadowBlur = 0;
+  g.globalAlpha = 0.8;
+  g.strokeStyle = '#ffe3f2';
+  g.lineWidth = 1;
+  g.stroke();
+  g.globalCompositeOperation = 'source-over';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const n = 3 + Math.round(3 * k);
+  for (let i = 0; i < n; i++) {
+    const t = 1 - ((time * (0.35 + 0.4 * k) + i / n) % 1);   // 冒険者（t=1）→ 主人公（t=0）
+    const q = at(t);
+    g.globalAlpha = Math.min(1, Math.sin(t * Math.PI) * 1.4);
+    g.fillStyle = th.color ?? '#ff7ab8';
+    g.font = `bold ${Math.round(T * (0.2 + 0.08 * k))}px sans-serif`;
+    g.fillText('♥', q.x, q.y);
   }
   g.restore();
 }
@@ -1149,7 +1229,7 @@ function drawKisses(g, exp, T, time) {
  *   スキル・ノードは大きく、中に印（★・◆）が透けて見える
  */
 function drawGoo(g, s, T, time, i) {
-  const big = s.kind !== 'exp';
+  const big = s.kind !== 'exp' && s.kind !== 'npc';
   const seed = s.seed ?? i;
   // 2026-11-29：生々しく・1 粒ずつ違う。形（ふくらみの数・かたより・背の高さ）・色（乳白・桃・濃い桃・肌色）・粘り（垂れる糸の数）・まわりのしぶき
   const rnd = (k) => tileHash(Math.floor(seed * 1000), k, 91);
@@ -1323,7 +1403,7 @@ function drawGoo(g, s, T, time, i) {
     g.font = `bold ${Math.round(R * 0.95)}px sans-serif`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(s.kind === 'skill' ? '★' : s.kind === 'rare' ? '✦' : s.kind === 'rp' ? '雪' : s.kind === 'mpMax' ? '我' : s.kind === 'guard' ? '守' : '◆', cx, floorY - R * 0.75 * sy);
+    g.fillText(s.kind === 'skill' ? '★' : s.kind === 'rare' ? '✦' : s.kind === 'rp' ? '雪' : s.kind === 'mpMax' ? '我' : s.kind === 'guard' ? '守' : s.kind === 'resist' ? '耐' : '◆', cx, floorY - R * 0.75 * sy);
   }
 }
 
@@ -1413,11 +1493,27 @@ function drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time) {
         g.textBaseline = 'middle';
         g.fillText('♥', sx, sy);
       }
-      g.globalAlpha = 0.9;
-      g.fillStyle = color;
-      g.font = 'bold 14px sans-serif';
+      // 札（2026-11-30）：大事な知らせなので、揺らさず・光らせず、暗い札に白い文字で（頭と名札より上）
+      g.shadowBlur = 0;
+      g.globalAlpha = 1;
+      const label = u.eventMark?.text ?? (u.hthEvent?.phase === 'wait' ? 'ここで待ってる♡' : 'お尻シーフ');
+      g.font = 'bold 15px sans-serif';
+      const tw = g.measureText(label).width;
+      const bw = tw + 18;
+      const bh = 24;
+      const by = sy - T * 2.0 - bh / 2;   // 名札より上
+      g.beginPath();
+      if (g.roundRect) g.roundRect(sx - bw / 2, by, bw, bh, 8);
+      else g.rect(sx - bw / 2, by, bw, bh);
+      g.fillStyle = 'rgba(20, 8, 26, 0.9)';
+      g.fill();
+      g.lineWidth = 2;
+      g.strokeStyle = color;
+      g.stroke();
+      g.fillStyle = '#ffffff';
       g.textAlign = 'center';
-      g.fillText(u.eventMark?.text ?? (u.hthEvent?.phase === 'wait' ? 'ここで待ってる♡' : 'お尻シーフ'), sx, sy - 30);
+      g.textBaseline = 'middle';
+      g.fillText(label, sx, by + bh / 2 + 1);
     } else {
       // 画面の外：ふちに矢印
       const cx = lw / 2;

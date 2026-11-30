@@ -240,7 +240,8 @@ export const enemySynergyMethods = {
         const here = new Set(this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0).map((u) => u.speciesId));
         const need = E.members.filter((m) => m !== e.speciesId && !here.has(m));
         const add = (this.comboBond?.(E.id) ?? 0) >= 2 ? this.B.girlCombo?.bond?.inviteAdd ?? 0 : 0;   // 組の絆 2 段：連れてきやすい
-        if (!need.length || !need.every(ok) || Math.random() >= (E.invite ?? 0.35) + add) continue;
+        const base = E.invite ?? (E.members.length >= 3 ? G.trioChance ?? 0.2 : G.pairChance ?? 0.35);   // 2026-11-30：上げた（相方がいないことが多かった）
+        if (!need.length || !need.every(ok) || Math.random() >= base + add) continue;
         const strongNow = this.exp.units.filter((u) => u.kind === 'enemy' && u.decoyOf == null && ENEMIES_BY_ID[u.speciesId]?.strong).length;
         if (need.filter((m) => ENEMIES_BY_ID[m].strong).length + strongNow > strongCap) continue;
         let made = 0;

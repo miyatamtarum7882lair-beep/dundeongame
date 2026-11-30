@@ -61,6 +61,27 @@ export function drawDistrictFloor(g, T, x, y, deco, terrain, stairs, time) {
       for (let k = 0; k < 3; k++) g.fillRect(px + 8 + k * 20, py + T - 6, 3, 3);
       break;
     }
+    case DECO.SLIME: {   // 粘液の溜まり場（2026-11-30）：黒くつやのある粘液。桃色の照り返しと、ふつふつ上がる泡
+      fill(g, px, py, T, '#252036', '#221d31', x, y);
+      g.fillStyle = 'rgba(22,6,22,0.88)';
+      g.beginPath();
+      g.ellipse(px + T / 2, py + T / 2, T * 0.56, T * 0.5, 0, 0, Math.PI * 2);
+      g.fill();
+      const gl = 0.5 + 0.5 * Math.sin(time * 1.6 + x * 0.7 + y * 0.4);
+      g.fillStyle = `rgba(255,79,163,${(0.2 + 0.16 * gl).toFixed(3)})`;
+      g.beginPath();
+      g.ellipse(px + T * (0.35 + 0.2 * hash(x, y, 3)), py + T * 0.4, T * 0.22, T * 0.08, -0.3, 0, Math.PI * 2);
+      g.fill();
+      for (let k = 0; k < 2; k++) {
+        const u = (time * (0.5 + 0.3 * hash(x, y, 11 + k)) + hash(x, y, 13 + k)) % 1;
+        g.strokeStyle = `rgba(255,140,200,${(0.55 * (1 - u)).toFixed(3)})`;
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.arc(px + T * (0.25 + 0.5 * hash(x, y, 15 + k)), py + T * (0.6 - 0.25 * u), 2 + 4 * u, 0, Math.PI * 2);
+        g.stroke();
+      }
+      break;
+    }
     case DECO.BOOTH: {
       fill(g, px, py, T, '#3a1532', '#34122d', x, y);
       g.fillStyle = 'rgba(255,120,200,0.08)';

@@ -93,7 +93,7 @@ export const HERO_WEB = {
     tease: {
       major: [
         node('こぼれ止め I', 'まき散らされる経験値が、1 つぶんごとに 12% の確率でこぼれない', { spillGuard: 1 }, 'passive'),
-        node('拾い戻しの手', 'こぼれを拾い戻すとき、まわり 1 マスのこぼれも、まとめて拾い戻す', { reclaim: 1 }, 'item'),
+        node('拾い戻しの手', '（効果なし。2026-11-30：拾い戻せるのは、こぼれたマスに乗ったときだけになった）', { reclaim: 1 }, 'item'),   // 段（reclaim）は、ウェブの開き閉じのために残す。効き目は heroUps.heroReclaimRange で 0
         node('こぼれ止め II', 'こぼれない確率 36% に', { spillGuard: 3 }, 'passive'),
         node('濃さの手綱', '経験値の濃くなり方 -30%・こぼれない確率 48% に', { densityCool: 5, spillGuard: 4 }, 'ult')
       ],

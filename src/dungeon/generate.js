@@ -18,7 +18,7 @@ export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, D
   // ステージ 3 の街区（districtTerrains.js）：床＝PAVE 広場の石畳・DANCE ダンスフロア・CLUB クラブの通路・BOOTH ソファの席・EAVES 軒下・PUDDLE 水たまり・TAVERN 酒場の床・PLANK 板の廊下・LANE 路地・SHACK 小屋の中・DEBRIS 壊れたがれき・CARPET カジノの絨毯
   //   壁で見える＝FOUNTAIN 噴水・STALL 屋台・COUNTER カウンター・SOFA ソファ・TTABLE 酒場のテーブル・CTABLE カジノのテーブル／壁で見えない＝BARREL 樽・SHACK_WALL 小屋の壁・JUNK がらくた・RUBBLE がれき（2 回叩くと壊れる）
   PAVE: 21, FOUNTAIN: 22, STALL: 23, DANCE: 24, CLUB: 25, COUNTER: 26, BOOTH: 27, SOFA: 28, EAVES: 29, PUDDLE: 30, TAVERN: 31, PLANK: 32, TTABLE: 33, BARREL: 34,
-  LANE: 35, SHACK: 36, SHACK_WALL: 37, JUNK: 38, RUBBLE: 39, CARPET: 40, CTABLE: 41, DEBRIS: 42, CSTAGE: 43 };   // CSTAGE：地下のクラブのステージ（床。2026-11-29）   // 吹き抜けの大広間（ステージ 1 の最後の階）：BALCONY 2 階の回廊（床）／RAIL 手すり（壁・見える）／STEPS 上がる階段（床）   // ステージ 1 の地形（dungeonTerrains.js）：BARS 鉄格子（壁・見える）／STEAM 湯気（床）／SHELF 本棚（壁）／BOOKS 散らばった本（床）   // TABLE：姫のお茶会の席（壁。見通しは通す）   // HEDGE：お花畑の花の生け垣（壁。見通しは通す）   // WATER：川辺の川・庭園の堀（壁。見通しは通す）／BRIDGE：橋   // VEIL：夢魔の寝室の、移り変わる通路（薄絹の道）／MIRROR：大娼館の鏡張りの壁（技が跳ね返る。2 回の体当たりで割れて曇る）／ROOMDOOR：大娼館の個室の扉（閉じていると向こうが見えない）
+  LANE: 35, SHACK: 36, SHACK_WALL: 37, JUNK: 38, RUBBLE: 39, CARPET: 40, CTABLE: 41, DEBRIS: 42, CSTAGE: 43, SLIME: 44 };   // SLIME：雨の裏通りの粘液の溜まり場（床。2026-11-30）   // CSTAGE：地下のクラブのステージ（床。2026-11-29）   // 吹き抜けの大広間（ステージ 1 の最後の階）：BALCONY 2 階の回廊（床）／RAIL 手すり（壁・見える）／STEPS 上がる階段（床）   // ステージ 1 の地形（dungeonTerrains.js）：BARS 鉄格子（壁・見える）／STEAM 湯気（床）／SHELF 本棚（壁）／BOOKS 散らばった本（床）   // TABLE：姫のお茶会の席（壁。見通しは通す）   // HEDGE：お花畑の花の生け垣（壁。見通しは通す）   // WATER：川辺の川・庭園の堀（壁。見通しは通す）／BRIDGE：橋   // VEIL：夢魔の寝室の、移り変わる通路（薄絹の道）／MIRROR：大娼館の鏡張りの壁（技が跳ね返る。2 回の体当たりで割れて曇る）／ROOMDOOR：大娼館の個室の扉（閉じていると向こうが見えない）
 
 
 /**

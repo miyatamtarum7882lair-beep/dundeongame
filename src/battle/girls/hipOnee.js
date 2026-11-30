@@ -212,6 +212,7 @@ export const hoKit = {
   /** 待ちの構え（ウェブのブリッジ）：近いと構えて待つ */
   act(e) {
     if (!flag(this, 'ai') || this.bound || inStance(this, e)) return false;
+    if (e.planned && e.intent && e.intent.kind !== 'move') return false;   // 2026-11-30：予告を守る（技・様子見などを予告した番は、立ち回りで動かない）
     const d = cheb(e, this.exp.hero);
     if (d <= 2 && (e.hoReady ?? -99) <= turn(this)) {
       e.hoReady = turn(this) + cfg(this).stance.cooldown;

@@ -72,6 +72,21 @@ export const SE_TABLE = {
   pafuDrain: { synth: 'pafuDrain', gain: 0.9, spatial: true },
   drainPulse: { synth: 'drainPulse', gain: 0.8, spatial: true },
   lowMpHeartbeat: { synth: 'lowMpHeartbeat', gain: 0.8, spatial: false },
+  noticeSting: { synth: 'noticeSting', gain: 0.85, spatial: true },
+  heroFlinch: { synth: 'heroFlinch', gain: 0.8, spatial: false },
+  carryLift: { synth: 'carryLift', gain: 0.8, spatial: false },     // 抱え上げられる（2026-11-30）
+  bellAttach: { synth: 'bellAttach', gain: 0.8, spatial: false },   // 鈴をつけられた
+  heroBell: { synth: 'heroBell', gain: 0.7, spatial: false },       // 歩くたびの鈴
+  mimicCall: { synth: 'mimicCall', gain: 0.9, spatial: false },     // 声真似
+  surroundSting: { synth: 'surroundSting', gain: 0.85, spatial: false },   // 包囲された
+  chargeRise: { synth: 'chargeRise', gain: 0.9, spatial: true },   // 溜め（2026-11-30）：上がっていく音
+  senseLink: { synth: 'senseLink', gain: 0.85, spatial: false },   // 感覚共有：つながった（2026-11-30）
+  senseBreak: { synth: 'senseBreak', gain: 0.7, spatial: false },   // 感覚共有：ほどけた
+  inspectScan: { synth: 'inspectScan', gain: 0.8, spatial: false },   // 身体検査（2026-11-30）
+  afterglowCalm: { synth: 'afterglowCalm', gain: 0.8, spatial: false, reverb: 0.3 },   // 余韻に入った（2026-11-30）   // まき散らされて、びくっ（2026-11-29）
+  spillSplat: { synth: 'spillSplat', gain: 0.9, spatial: true },    // 雫が床に落ちた（落ちたマスから）
+  spillChain: { synth: 'spillChain', gain: 0.85, spatial: false },  // こぼれ連鎖が伸びた
+  collectStir: { synth: 'collectStir', gain: 0.8, spatial: false }, // みんなが、こぼれへ寄っていく   // 見つかった（2026-11-29。combatThreat.noticeCheck）
   bindRelease: { synth: 'bindRelease', gain: 0.8, spatial: false },
   climaxStart: { synth: 'climaxStart', gain: 1.0, spatial: true },
   climaxPulse: { synth: 'climaxPulse', gain: 0.9, spatial: true },

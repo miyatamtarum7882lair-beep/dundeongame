@@ -134,6 +134,7 @@ export const boKit = {
   /** 寝かしつけ（ウェブのブリッジ）：うとうとしていれば、抱きしめに来る */
   act(e) {
     if (!flag(this, 'ai') || this.bound || !drowsy(this)) return false;
+    if (e.planned && e.intent && e.intent.kind !== 'move') return false;   // 2026-11-30：予告を守る（技・様子見などを予告した番は、立ち回りで動かない）
     const hero = this.exp.hero;
     if (Math.max(Math.abs(e.tx - hero.tx), Math.abs(e.ty - hero.ty)) <= 1) return false;
     this.exp.stepTowardUnit?.(e, hero);

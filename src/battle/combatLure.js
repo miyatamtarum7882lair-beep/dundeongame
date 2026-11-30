@@ -134,6 +134,7 @@ export const lureMethods = {
       it.volunteered = behind;
     }
     this.earLockFaced?.();   // 耳拘束：吸い付いている子の側へ振り向くと、振りほどきが進む
+    this.mimicFaced?.();   // 声真似（2026-11-30。combatTactics.js）：声のほうを向いたら、背中を取られる
   },
 
   // 主人公が1歩動いた（探索から）。印に乗ったら、自分から食らいに行ったことになる
@@ -289,6 +290,7 @@ export const lureMethods = {
     if (id === 'rp') {
       const n = Math.min(p.rp, Math.max(S.rpMin, Math.round(p.rp * S.rpRate)));
       p.rp -= n;
+      this.lossPopup?.('rp', n);   // アイコンつき（2026-11-30）
       lost = `雪辱ポイント -${n}`;
       gained = `雪辱を喰らった`;
       color = '#9fe3ff';
@@ -303,6 +305,7 @@ export const lureMethods = {
       if (!a) return;
       const cur = p.resistances[a];
       p.resistances[a] = Math.max(this.B.resist.floor, cur - S.resist);
+      this.lossPopup?.('resist', cur - p.resistances[a], { attr: a });   // アイコンつき（2026-11-30）
       this.emit('log', 'resistDown', { attr: ATTRS[a]?.label ?? a, from: cur, to: p.resistances[a] });
       lost = `${ATTRS[a]?.label ?? a}の耐性 ${cur} → ${p.resistances[a]}`;
       gained = '耐性を吸って、わたしの力に';

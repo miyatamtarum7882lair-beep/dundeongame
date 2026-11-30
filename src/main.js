@@ -89,6 +89,7 @@ import { drawDensityDanger, densityTierOf } from './ui/densityAura.js';
 import { hudScaleOf, withHudScale, fitPanel, uiScaleOf } from './ui/uiKit.js';
 import { openWeaponRackView } from './ui/weaponRackView.js';
 import { openHeroTrainView } from './ui/heroTrainView.js';
+import { createOffscreenCues } from './ui/offscreenCues.js';
 import { BASE_PROPS } from './dungeon/baseMap.js';
 import { drawIntentBadges } from './ui/intentBadges.js';
 import { drawGimmicks } from './ui/gimmickView.js';
@@ -487,6 +488,11 @@ function pairAnchor(pr) {
   return battleFx.toScreen((pa.x + pb.x) / 2, Math.min(ha.y, hb.y) - 72);
 }
 const heroMpRatio = () => (combat.hs.maxMp > 0 ? combat.hs.mp / combat.hs.maxMp : 1);
+// 危険度（2026-11-29。battle/combatThreat.js）：なめらかにして、鼓動・ふち・BGM・画面の外の気配へ
+let threatLevel = 0;
+let afterglowCalmSeen = false;   // 余韻に入った知らせ（1 回だけ）
+let surroundK = 0;   // 包囲（2026-11-30。combatTactics.js）：画面が狭く暗くなる度合い（なめらかに）
+const offscreenCues = createOffscreenCues({ B, combat, exploration, toScreen: (x, y) => battleFx.toScreen(x, y) });   // 画面の外の気配
 const drainFx = new DrainFx({
   cfg: B.drainFx,
   render: B.render,
@@ -496,6 +502,7 @@ const drainFx = new DrainFx({
     const climax = combat.climax;
     return {
       mpRatio: heroMpRatio(),
+      threat: threatLevel,
       // The particle origin follows the center used by the bound charm portraits.
       hero: { x: charmCfg.anchorX, y: charmCfg.anchorY },
       climax: climax.isClimax()
@@ -548,6 +555,22 @@ const heartbeat = new Heartbeat({
   cfg: B.drainFx.heartbeat,
   onBeat: ({ k }) => audio.playSE('lowMpHeartbeat', { gain: 0.6 + 0.4 * k })
 });
+/** 包囲（2026-11-30）：まわりから、暗い桃色の影が迫り、見える範囲が狭くなる（k：0〜1） */
+function drawSurroundVignette(g, k) {
+  const W = B.render.logicalWidth;
+  const H = B.render.logicalHeight;
+  const t = clock.time;
+  const r0 = H * (0.42 - 0.1 * k);
+  const grad = g.createRadialGradient(W / 2, H / 2, r0, W / 2, H / 2, H * 0.8);
+  grad.addColorStop(0, 'rgba(30, 0, 22, 0)');
+  grad.addColorStop(0.55, `rgba(60, 0, 40, ${(0.45 * k).toFixed(3)})`);
+  grad.addColorStop(1, `rgba(20, 0, 16, ${(0.85 * k * (0.92 + 0.08 * Math.sin(t * 3))).toFixed(3)})`);
+  g.save();
+  g.fillStyle = grad;
+  g.fillRect(0, 0, W, H);
+  g.restore();
+}
+
 function spatialAudioOptions(tx, ty) {
   if (!Number.isFinite(tx) || !Number.isFinite(ty)) {
     return { pan: 0, vertical: 0, behind: false };
@@ -567,11 +590,11 @@ function spatialAudioOptions(tx, ty) {
 //   ランダムに選んだキスの音 3 つを 0・145・310 ミリ秒で鳴らし、190 ミリ秒にリップスマックを重ねる。
 //   連続キス（double）は、さらに 2 つ（420・610 ミリ秒）。再生速度は、毎回ゆらぐ（audio.playSE のピッチのゆらぎ）
 const KISS_LAYER_IDS = Array.from({ length: 13 }, (_, i) => `kissLayer${String(i + 1).padStart(2, '0')}`);
-function playKissLayer({ pan = 0, vertical = 0, behind = false, gain = 1, double = false }) {
+function playKissLayer({ pan = 0, vertical = 0, behind = false, gain = 1, double = false, dry = false, clear = false }) {
   const ids = [...KISS_LAYER_IDS].sort(() => Math.random() - 0.5);
   const at = [0, 0.145, 0.31, ...(double ? [0.42, 0.61] : [])];
-  at.forEach((t, i) => later(t, () => audio.playSE(ids[i], { pan, vertical, behind, gain: gain * (0.8 + Math.random() * 0.35) })));
-  later(0.19, () => audio.playSE('lipSmack', { pan, vertical, behind, gain: gain * 0.85 }));
+  at.forEach((t, i) => later(t, () => audio.playSE(ids[i], { pan, vertical, behind, dry, clear, gain: gain * (0.8 + Math.random() * 0.35) })));
+  later(0.19, () => audio.playSE('lipSmack', { pan, vertical, behind, dry, clear, gain: gain * 0.85 }));
 }
 // 吸った数字（drain：吸った子）：その子のチャームポイントの絵が出ていれば、ドット絵（主人公の頭の上）ではなく、絵の上に（2026-11-23）
 //   絵は数字より少し遅れて出ることがあるので、数字が出る瞬間に場所を決める
@@ -635,24 +658,27 @@ combat.on('anim', ({ unit, tag, delay = 0 }) =>
     const loop = LOOP_TAGS.has(tag) && (tag !== 'down' || unit.kind === 'adventurer');
     view.play(shown, { once: !loop });
     if (loop && view.action) view.action.loop = true;
+    view.bounce?.(/^(skill|charm|bind|beg)/.test(tag) ? 1 : /^(attack|hit|bound)/.test(tag) ? 0.7 : 0.4);   // 胸・お尻がはずむ（2026-11-30）
   })
 );
-combat.on('se', ({ id, tx, ty, pan = null, delay = 0, behind = false, gain = 1, ally = false, params = {}, exact = false, clear = false, layered = false }) =>
+//   ear（2026-11-29）：'L'・'R'。耳元で、その耳からだけ（真横に振り切り・響きなし・こもらせない）。左右から当たった遠距離攻撃 など
+combat.on('se', ({ id, tx, ty, pan = null, ear = null, delay = 0, behind = false, gain = 1, ally = false, params = {}, exact = false, clear = false, layered = false }) =>
   later(delay, () => {
+    const earAt = ear ? { pan: ear === 'R' ? 1 : -1, vertical: 0, behind: false, dry: true, clear: true } : null;
     if (id === 'kissLayer') {   // 重ねたキスの音。pan があれば、その耳の側から（耳拘束）
-      const at = pan != null ? { pan, vertical: 0, behind: false } : spatialAudioOptions(tx, ty);
+      const at = earAt ?? (pan != null ? { pan, vertical: 0, behind: false } : spatialAudioOptions(tx, ty));
       playKissLayer({ ...at, gain, double: Boolean(params?.double) });
       return;
     }
-    if (!layered) playSeLayers(id, tx, ty, gain, params);   // 演出の強化：大事な音に、音と揺れ・光を重ねる（data/seLayers.js）
-    const position = pan != null ? { pan, vertical: 0, behind: false } : spatialAudioOptions(tx, ty);   // pan：その耳の側から（遠距離攻撃の残響 など）
+    if (!layered) playSeLayers(id, earAt ? undefined : tx, earAt ? undefined : ty, gain, params);   // 演出の強化：大事な音に、音と揺れ・光を重ねる（data/seLayers.js）
+    const position = earAt ?? (pan != null ? { pan, vertical: 0, behind: false } : spatialAudioOptions(tx, ty));   // pan：その耳の側から（遠距離攻撃の残響 など）
     audio.playSE(id, {
       ...position,
       gain,
       ally,
       params,
       exact,
-      clear,
+      clear: clear || Boolean(earAt),
       behind: behind || position.behind
     });
   })
@@ -1100,7 +1126,17 @@ exploration.on('unitStep', (unit) => {
     audio.playSE('footstep', { params: { alt: stepAlt } });
     return;
   }
-  if (unit.kind !== 'enemy' || !exploration.map.isVisible(unit.tx, unit.ty)) return;
+  if (unit.kind !== 'enemy') return;
+  if (!exploration.map.isVisible(unit.tx, unit.ty)) {
+    // 見えていないが、気づいて迫ってくる子：その方向から、小さな足音（近いほど大きい。2026-11-29）
+    const C = B.threat?.cue;
+    const h0 = exploration.hero;
+    const d0 = Math.max(Math.abs(unit.tx - h0.tx), Math.abs(unit.ty - h0.ty));
+    if (!C || !unit.noticed || unit.hiding || d0 > C.stepRange || combat.bound || clock.time - lastEnemyStep < B.footsteps.enemyIntervalSec) return;
+    lastEnemyStep = clock.time;
+    audio.playSE('heelStep', { ...spatialAudioOptions(unit.tx, unit.ty), gain: C.stepGain * (0.35 + 0.65 * (1 - d0 / (C.stepRange + 1))), params: { alt: unit.tx % 2 === 0 } });
+    return;
+  }
   if (clock.time - lastEnemyStep < B.footsteps.enemyIntervalSec) return;
   const hero = exploration.hero;
   if (Math.max(Math.abs(unit.tx - hero.tx), Math.abs(unit.ty - hero.ty)) > B.footsteps.enemyRange) return;
@@ -2323,6 +2359,7 @@ function render() {
   battleFx.drawWorld(gHires, 'text');
   skillHud.drawFlash(gHires);
   battleFx.drawScreen(gHires);
+  if (surroundK > 0.01) drawSurroundVignette(gHires, surroundK);   // 包囲：画面が狭く暗く（2026-11-30。HUD の下）
   kissMarks.draw(gHires);
   if (save.settings.showMinimap) drawMinimap(gHires, exploration, B);
   drawExploreHud(gHires, exploration, B);
@@ -2341,6 +2378,7 @@ function render() {
   withHudScale(gHires, hudK, 16, gaugeY, () => densityGauge.draw(gHires, { x: 16, y: gaugeY, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily }));
   if (!titleActive) withHudScale(gHires, hudK, 16, gaugeY, () => drawDensityDanger(gHires, { width: B.render.logicalWidth, height: B.render.logicalHeight, density: combat.expDensity(), time: clock.time, B, gaugeX: 16, gaugeY: gaugeY + 160, font: B.ui.fontFamily, bound: Boolean(combat.bound) }));
   crest.draw(gHires, B.ui.fontFamily, { y: crestY });
+  offscreenCues.draw(gHires);   // 画面の外の気配（2026-11-29。左上・右上の HUD に隠れないように、その上）
   skillHud.drawBanner(gHires);
   effects.drawTurnBanner(gHires);
   flashbackFx.drawOverlay(gHires);
@@ -2467,7 +2505,8 @@ function loop(nowMs) {
     bgm.setLayers({
       binders: titleActive ? 0 : combat.bound?.binders.length ?? 0,
       group: titleActive ? 0 : Math.max(0, ...combat.bonds.active.filter((pr) => exploration.map.isVisible(pr.a.tx, pr.a.ty)).map((pr) => membersOf(pr).length)),
-      stage5: !titleActive && Object.keys(CONDITIONS).some((id) => combat.conditions.stage(id) >= 5)
+      stage5: !titleActive && Object.keys(CONDITIONS).some((id) => combat.conditions.stage(id) >= 5),
+      threat: threatLevel   // 緊張の層（2026-11-29）
     });
   }
   pairView.update(dt, shownPairs());
@@ -2498,10 +2537,30 @@ function loop(nowMs) {
   battleFx.update(dt);
   flashbackFx.update(dt);
   drainFx.update(dt);
+  {
+    const T = B.threat;
+    const want = titleActive || atBase() ? 0 : combat.threatTarget?.() ?? 0;
+    threatLevel += (want - threatLevel) * Math.min(1, dt / Math.max(0.05, T?.smoothSec ?? 0.6));
+  }
+  offscreenCues.update(dt);
+  surroundK += ((!titleActive && !atBase() && combat.surrounded?.() ? 1 : 0) - surroundK) * Math.min(1, dt * 3);
+  // 危険度が heartFrom をこえたら、我慢の鼓動と同じ音で（我慢の残りと比べて、速いほう）
+  const threatRatio = threatLevel > (B.threat?.heartFrom ?? 1) ? B.drainFx.heartbeat.startRatio * (1 - (threatLevel - B.threat.heartFrom) / (1 - B.threat.heartFrom)) : 1;
+  // 余韻（2026-11-30）：BGM を静かに・鼓動を止める。入った瞬間に、ふっと息をつく音と、やわらかい青い光
+  {
+    const calm = !titleActive && Boolean(combat.climax.isAfterglow?.()) && !combat.climax.isClimax();
+    audio.setCalm(calm ? 1 : 0);
+    if (calm && !afterglowCalmSeen) {
+      afterglowCalmSeen = true;
+      audio.playSE('afterglowCalm', { gain: 0.8 });
+      battleFx.handle({ type: 'wash', color: '#9fc8ff', alpha: 0.16, mode: 'edge', life: 2.4, inSec: 0.8 });
+    }
+    if (!calm) afterglowCalmSeen = false;
+  }
   heartbeat.update(dt, {
-    mpRatio: densityTierOf(combat.expDensity(), B) >= B.densityAura.dangerTier ? Math.min(heroMpRatio(), 0.2) : heroMpRatio(),   // 濃い（ヤバい）ときも、心音が鳴る
+    mpRatio: Math.min(threatRatio, densityTierOf(combat.expDensity(), B) >= B.densityAura.dangerTier ? Math.min(heroMpRatio(), 0.2) : heroMpRatio()),   // 濃い（ヤバい）ときも、心音が鳴る・危険度（2026-11-29）
     climax: combat.climax.isClimax(),
-    enabled: save.settings.lowMpHeartbeat !== false && combat.hs.hp > 0 && !combat.defeated
+    enabled: save.settings.lowMpHeartbeat !== false && combat.hs.hp > 0 && !combat.defeated && !(combat.climax.isAfterglow?.() && !combat.climax.isClimax())   // 余韻：鼓動を止める（静けさ）
   });
   boundCharm.update(dt);
   levelHud.update(dt, combat.hs);
@@ -2520,7 +2579,7 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, clock, audio, bgm, eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, recapView, openHeroWeb, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { B, save, clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, recapView, openHeroWeb, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
   window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }

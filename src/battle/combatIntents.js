@@ -232,9 +232,10 @@ export const intentPlusMethods = {
       if (!it?.skillId || !['special', 'ranged', 'tempt', 'ultimate', 'chargeUp'].includes(it.kind)) continue;
       const def = SKILL_DEFS[it.skillId];
       if (!def) continue;
+      const sure = Boolean(this.escIsBig?.(it.skillId, def));   // 溜めて当てる大技（2026-11-30。combatEscalation.js）：範囲から出ても外れない
       if (def.pull || def.chargeBind) {
         const tiles = lineTiles(u.tx, u.ty, hero.tx, hero.ty).slice(1);
-        if (tiles.length >= 2) u.telegraph = { skillId: it.skillId, kind: 'path', tiles, locked };
+        if (tiles.length >= 2) u.telegraph = { skillId: it.skillId, kind: 'path', tiles, locked, sure };
       } else if (def.area) {
         // 壁や部屋の外は塗らない（主人公のいるマスは残す）
         const map = this.exp.map;
@@ -243,7 +244,7 @@ export const intentPlusMethods = {
           ? reflectArea(def.area, u.tx, u.ty, hero.tx, hero.ty, (x, y) => map.isWalkable(x, y), (x, y) => map.tileAt(x, y) === TILE.WALL && map.decoAt(x, y) === DECO.MIRROR)
           : areaTiles(def.area, u.tx, u.ty, hero.tx, hero.ty))
           .filter((t) => (t.x === hero.tx && t.y === hero.ty) || this.exp.map.isWalkable(t.x, t.y));
-        if (has(tiles, hero.tx, hero.ty)) u.telegraph = { skillId: it.skillId, kind: 'area', tiles, locked };
+        if (has(tiles, hero.tx, hero.ty)) u.telegraph = { skillId: it.skillId, kind: 'area', tiles, locked, sure };
       }
       // 溜め技（範囲でも突進でもない）：解放したときに届くマス。外に出れば届かない
       if (!u.telegraph && it.kind === 'chargeUp') {
@@ -419,10 +420,10 @@ export const intentPlusMethods = {
     }
     e.charging = null;
     const dist = this.exp.enemyDist?.(e) ?? chebyshev(e.tx, e.ty, hero.tx, hero.ty);
+    // 2026-11-30：溜めのあいだに離れても、外れない（溜めた子が、一気に詰め寄ってくる）
     if (dist > this.chargeRangeOf(e, ch.skillId)) {
-      this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 30, text: 'あ、あれ……？ 届かない……', color: th.main, size: 18 });
-      this.emit('log', 'chargeUpMissed', { name: e.name, skill: this.skillLabel(ch.skillId, e) });
-      return true;
+      this.pullToward(e, true);
+      this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 30, text: '逃がさない♡', color: th.main, size: 20 });
     }
     e.setDir(hero.tx - e.tx, hero.ty - e.ty);
     this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 40, text: '溜め、解放♡', color: th.main, size: 30, wobble: 0.1, life: 1.4 });
@@ -438,6 +439,7 @@ export const intentPlusMethods = {
   onEnemyDamaged(e, dmg) {
     if (!(dmg > 0) || !e) return;
     e.hitByHero = true;
+    this.escDamaged?.(e);   // 予約を取り消す（combatEscalation.js）
     this.sigDamaged?.(e);            // 看板の攻め：焦らしが抜ける・宣言に抗う
     this.girlHook?.('damaged', e, dmg);   // 女の子ごとのしくみ（透明化が解ける など）
     this.spillFinaleBreak?.(e);   // こぼれ連鎖の大技：叩けば止まる（combatSpill.js）

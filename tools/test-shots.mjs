@@ -73,7 +73,7 @@ const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) t.c.sho
   t.c.on('se', (x) => ses.push(x));
   t.c.shotDirFx(e, 'heart', { seId: 'heartPop' });
   assert.ok(weakPct(t.save.persistent, 'ear') > 0, '左右：耳に弱い');
-  assert.ok(ses.filter((x) => x.pan != null).length >= 3, '左右：音がその耳に残る');
+  assert.ok(ses.filter((x) => x.ear === 'L' || x.ear === 'R').length >= 3, '左右：音がその耳に残る（その耳だけ）');
 }
 
 // ---- 1 ターンに 5 回受けると、みんなが雫へ 1 歩 ----
@@ -226,7 +226,7 @@ const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) t.c.sho
   for (let i = 0; i < 5; i++) t.c.clubStageCall();
   assert.equal(t.exp.district.stageCalls, B.stages.district.terrains.club.stageCall.max, '1 つの階で 3 回まで');
 }
-// ---- 2026-11-29 直し：正面・横でもこぼれる／当たった札／耳拘束に移らない／複数の子は間を空ける ----
+// ---- 2026-11-29 直し：正面・横でもこぼれる／札は出さない／耳拘束に移らない／複数の子は間を空ける ----
 {
   const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
   const t = setup();
@@ -238,10 +238,8 @@ const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) t.c.sho
   withRandom(0, () => t.c.shotHit(e, 'kissDevil', { power: 1, size: 1 }));
   assert.ok(t.c.spills().length > n0, '横から当たっても、こぼれる（hitSpillChance）');
   assert.equal(t.c.earLocks().length, 0, '遠距離攻撃から、耳拘束には移らない');
-  const card = fx.find((x) => x.type === 'hitCard');
-  assert.ok(card && card.rows.length >= 3 && card.tag, '当たった効果を、札にまとめる');
-  assert.ok(card.rows.some((r) => /我慢 -/.test(r.text)) && card.rows.some((r) => /耳が弱い/.test(r.text)) && card.rows.some((r) => /こぼれた/.test(r.text)) && /あと \d 回/.test(card.foot?.text ?? ''), card.rows.map((r) => r.text).join(' / '));
-  assert.ok(!fx.some((x) => x.type === 'damage' && /^我慢/.test(x.text)), '我慢の数字は、札だけに');
+  assert.ok(!fx.some((x) => x.type === 'hitCard'), '詳しい札は出さない');
+  assert.ok(fx.some((x) => x.type === 'damage' && /^我慢/.test(x.text)), '我慢の数字は、いつもどおり');
   assert.equal(B.shots.sideEarLockChance, undefined);
   assert.equal(B.shots.cross.earLockChance, undefined);
   // 外れの確率なら、こぼれない
@@ -266,34 +264,31 @@ const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) t.c.sho
   assert.ok(waiting.shotAim != null || waiting.shotTimer === 0, '間が空いたら、構える');
   Math.random = r0;
 }
-// ---- 札は、子ごと（2026-11-29）：同じ子なら足していく・別の子は別の札 ----
+// ---- 当たった向きごとの演出（2026-11-29。札のかわり） ----
 {
-  const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
   const t = setup();
-  t.hero.setDir(0, 1);
-  const a = t.exp.spawnEnemy('kissDevil', t.hero.tx + 3, t.hero.ty, 30);
-  const b = t.exp.spawnEnemy('loveBunny', t.hero.tx - 3, t.hero.ty, 30);
-  const cards = [];
-  t.c.on('fx', (x) => { if (x.type === 'hitCard') cards.push(x); });
-  withRandom(0.99, () => t.c.shotHit(a, 'kissDevil', { power: 1, size: 1 }));
-  t.c.shotClock = (t.c.shotClock ?? 0) + 0.5;
-  withRandom(0.99, () => t.c.shotHit(a, 'kissDevil', { power: 1, size: 1 }));
-  t.c.shotClock += 0.5;
-  withRandom(0.99, () => t.c.shotHit(b, 'loveBunny', { power: 1, size: 1 }));
-  const [c1, c2, c3] = cards;
-  assert.equal(c1.key, a.id);
-  assert.equal(c2.key, a.id, '同じ子は、同じ札');
-  assert.equal(c3.key, b.id, '別の子は、別の札');
-  assert.equal(c1.title, a.name, '見出しは、その子の名前');
-  assert.ok(/×2/.test(c2.sub), `当たった回数（${c2.sub}）`);
-  const mp = (c) => Number(c.rows.find((r) => /我慢 -/.test(r.text))?.text.match(/\d+/)?.[0] ?? 0);
-  const weak = (c) => Number(c.rows.find((r) => /耳が弱い/.test(r.text))?.text.match(/[\d.]+/)?.[0] ?? 0);
-  assert.ok(mp(c2) > mp(c1) && weak(c2) === 2 * weak(c1), '同じ子に続けて当てられると、効果を足していく');
-  assert.ok(mp(c3) > 0 && !/×/.test(c3.sub), '別の子の札は、その子のぶんだけ（1 回目から）');
-  // cardSec をすぎると、数え直し
-  t.c.shotClock += B.shots.cardSec + 0.1;
-  withRandom(0.99, () => t.c.shotHit(a, 'kissDevil', { power: 1, size: 1 }));
-  assert.ok(!/×/.test(cards.at(-1).sub), '時間がたつと、数え直し');
+  const e = t.exp.spawnEnemy('loveBunny', t.hero.tx + 3, t.hero.ty, 30);
+  const look = (setDir) => {
+    const fx = [];
+    const ev = [];
+    const off1 = t.c.on('fx', (x) => fx.push(x));
+    const off2 = t.c.on('earKissMark', (x) => ev.push(x));
+    setDir();
+    t.c.shotDirShow(e, t.c.shotDir(e), { color: '#ff4f7a', times: 3 });
+    off1?.(); off2?.();
+    return { fx, ev };
+  };
+  t.hero.setDir(1, 0);   // 彼女のほうを向く：正面
+  const fr = look(() => {});
+  assert.ok(fr.fx.some((x) => x.type === 'flash') && fr.fx.some((x) => x.type === 'speedLines'), '正面：光と集中線');
+  t.hero.setDir(-1, 0);   // 背中
+  const bk = look(() => {});
+  assert.ok(bk.fx.some((x) => x.type === 'wash' && x.mode === 'bottom'), '背後：下から紫の気配');
+  t.hero.setDir(0, 1);   // 横（彼女は画面の右）
+  const sd = look(() => {});
+  assert.ok(sd.fx.some((x) => x.type === 'wash' && x.mode === 'right'), '左右：その側のふちだけ染まる');
+  assert.equal(sd.fx.filter((x) => x.type === 'ring').length >= 3, true, '耳に残る音に合わせて、輪');
+  assert.ok(sd.ev.some((x) => x.side === 'R'), 'その側に、キスマーク');
 }
 // ---- こぼれ拘束：拾いに来る子は、ゆっくり・セリフが流れる ----
 {
@@ -324,5 +319,26 @@ const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) t.c.sho
   assert.ok(kinds.includes('binder') && kinds.includes('come'), kinds.join(','));
   for (let i = 1; i < said.length; i++) assert.notEqual(said[i].line, said[i - 1].line, '同じセリフが続かない');
   t.c.bound = null;
+}
+// ---- 2026-11-29：遠距離攻撃の子は、移動を控えめに・まき散らしのやられ・落ちた場所の音 ----
+{
+  const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
+  const t = setup();
+  const e = t.exp.spawnEnemy('loveBunny', t.hero.tx + 3, t.hero.ty, 30);
+  const g = t.exp.spawnEnemy('nekoMaid', t.hero.tx - 3, t.hero.ty, 30);
+  assert.equal(withRandom(0, () => t.c.shooterRest(e, 3)), true, '射程の内側：その場で撃つ');
+  assert.equal(withRandom(0.99, () => t.c.shooterRest(e, 3)), false, '確率で、歩くこともある');
+  assert.equal(withRandom(0, () => t.c.shooterRest(e, 1)), false, 'となりでは、ふつう');
+  assert.equal(withRandom(0, () => t.c.shooterRest(g, 3)), false, '遠距離攻撃の無い子は、ふつう');
+  assert.equal(withRandom(0, () => t.c.shooterRest(e, SHOTS.loveBunny.range + 3)), true, '射程の外：ゆっくり');
+  // まき散らし：やられの動き・身をすくめる音・落ちた場所で、べちゃっ
+  const anims = [];
+  const ses = [];
+  t.c.on('anim', (x) => anims.push(x));
+  t.c.on('se', (x) => ses.push(x));
+  t.c.spillFrom(g, 2);
+  assert.ok(anims.some((x) => x.unit === t.hero && x.tag === 'hit'), 'まき散らされると、やられの動き');
+  assert.ok(ses.some((x) => x.id === 'heroFlinch'), 'びくっ');
+  assert.ok(ses.some((x) => x.id === 'spillSplat' && x.tx != null), '落ちた場所で、べちゃっ');
 }
 console.log('shots: ok');

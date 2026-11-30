@@ -80,7 +80,8 @@ export class DrainFx {
       time: this.time,
       membrane,
       climaxProgress: s.climax ? s.climax.progress : null,
-      mode: this.mode
+      mode: this.mode,
+      threat: s.threat ?? 0
     }, e);
 
     const reduced = this.mode === 'reduced';

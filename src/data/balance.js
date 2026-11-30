@@ -57,6 +57,7 @@ export const B = deepFreeze(withStage1Rework({
       capAlpha: 0.22,
       climaxAlpha: 0.20,
       climaxCapAlpha: 0.42,
+      threatAlpha: 0.16,   // 危険度（2026-11-29）：ふちの濃さの上乗せ（ふちの上限 capAlpha は同じ）
       color: [255, 95, 170]
     },
     flow: {
@@ -599,7 +600,7 @@ export const B = deepFreeze(withStage1Rework({
     shrinkSpillMul: 2, shrinkStrikeChanceMul: 2, shrinkPieceChance: 0.3,
     jealousMul: 1.15, jealousMax: 3,
     ai: { chance: 0.75, range: 9, mateRange: 10, keepAway: 3, ambushRange: 3 },
-    invite: { maxPerFloor: 2, sisterChance: 0.9 },   // sisterChance：姉妹（data/lineages.js の SISTERS）は、片方が湧くと、もう片方もこの確率で一緒に（組の数には入らない）
+    invite: { maxPerFloor: 2, sisterChance: 0.9, pairChance: 0.65, trioChance: 0.55 },   // 2026-11-30：pairChance・trioChance（組の相方・3 人組の残りの二人を連れてくる確率。前は 0.35・0.2 で、相方がいないことが多かった）   // sisterChance：姉妹（data/lineages.js の SISTERS）は、片方が湧くと、もう片方もこの確率で一緒に（組の数には入らない）
     // 狭い場所（2026-11-29）：主人公のまわり 8 マスのうち、歩ける床が openMax 以下なら「狭い」。
     //   相方は partnerRange マス以内なら組める（列の後ろからでも）・予告 ×intentMul・始まると相方が主人公のそばへすべりこむ・待つ型の動き方をやめて詰める
     narrow: { openMax: 3, partnerRange: 5, intentMul: 2.5 },
@@ -809,7 +810,7 @@ export const B = deepFreeze(withStage1Rework({
     edgeHitMul: 2.5,        // 焦らしの技で濃くなる量の倍率（MP がいくつでも濃くなる。MP が多いときの減り方も無し）
     expPer: 0.01,           // 絶頂で吸われる経験値 ×(1 + 濃さ × expPer)（濃さ 100 で ×2）
     eventKeepRate: 0.1,    // イベントの責め（どんどん増える）でも、冒険を始めたレベルのこの割合より下までは吸わない（2026-11-22）
-    finalLevelRate: 0.05,   // 最後のドレイン（2026-11-22）：冒険を始めたレベルのこの割合の段数を、まとめて搾り取る（Lv5000 で始めたら 250 段）
+    finalLevelRate: 0.0167,   // 最後のドレイン（2026-11-22）：冒険を始めたレベルのこの割合の段数を、まとめて搾り取る。2026-11-30：0.05 → 3 分の 1（かわりに、ほかの能力も吸う：balance.harvest.final）
     // 2026-11-23：濃さが自然に減るのは、歩いたとき・攻撃したときだけ（前は、時間・階段でも減っていた）
     //   1 回ごとに、濃さの actionRate.<move|attack> の割合が抜ける。×decayAboveMul を超えた分は、さらに aboveRate.<move|attack> の割合が抜ける
     decayAboveMul: 20,      // この倍率（濃さ 1900 = ×20）を超えた分は、よけいに抜ける
@@ -1387,7 +1388,8 @@ export const B = deepFreeze(withStage1Rework({
   //     遠距離攻撃から、耳拘束には移らない（sideEarLockChance・cross.earLockChance は、なくした）。キスマークは、frontMarkScale 1.8 → 1.2
   shots: { collectEvery: 5, collectRange: 12, frontMarkScale: 1.2, backSpill: 2, sideEarPct: 2, hitSpillChance: 0.45, hitSpill: 1,
     multi: { gapSec: 0.9, everyPer: 0.25, everyMax: 1.75 },
-    cardSec: 3,   // 当たった札（子ごと）：この秒数のうちに同じ子に当てられると、その子の札に足していく。札も、この秒数で消える
+    // 移動を控えめに（2026-11-29。combatShots.shooterRest）：射程の内側では inRangeHold、外では outRangeHold の確率で、その番は歩かない
+    move: { inRangeHold: 0.75, outRangeHold: 0.45 },
     // 挟み撃ち（2026-11-29。combatShots.shotCross）：反対側どうし（左と右・前と後ろ）の 2 人の弾が windowSec 秒のうちにそろって当たると、挟み撃ち。
     //   左右：「両耳キス」（耳に弱い +sideEarPct × earMul・両耳に音が残る）／前後：大きなキスマーク（markScale）と、まき散らし spill つぶん
     //   どちらも、我慢を drainMul 倍吸う。syncChance：撃つ子がいると、反対側の子が合わせて構える（予告「挟み撃ち」が出る）
@@ -1537,6 +1539,90 @@ export const B = deepFreeze(withStage1Rework({
     rpOnClear: 60
   },
   // 拠点の強化（data/shopCatalog.js の BASE_UPGRADES）の 1 段あたり
+  // 新しい手（2026-11-30。battle/combatTactics.js）
+  //   carry：抱えて運ぶ（species の子・となりで chance・1 ターン予告・seek マス以内の仲間の子のそばまで、最大 steps マス・1 マス stepSec 秒・使ったら cdTurns 休む）
+  //   bell：鈴をつける（range マスまで・turns ターン・歩くたびに hearRange マス以内の子が気づく）
+  //   mimic：声真似（2〜range マスで chance・予告は「様子見」のふり・turns ターンのうちに、声のほうを向くと、背中を取られて次の番に拘束）
+  //   surround：包囲（まわり 8 マスのうち at 人以上。吸われる量 ×(1 + drainAdd)・まき散らし +spillAdd つぶん）
+  girlTactics: {   // 2026-11-30（既存の tactics とは別）
+    carry: { species: ['bustSuccubus', 'plumpGal', 'bigHipBunny', 'bustOnee', 'hipOnee', 'pamperOnee', 'thighBunny'], chance: 0.22, seek: 9, steps: 4, stepSec: 0.32, cdTurns: 6 },
+    bell: { species: ['nigiIdol', 'loveBunny', 'pleadBunny', 'sexyBunny', 'casinoBunny', 'kissBunny'], chance: 0.22, range: 3, turns: 8, hearRange: 14, cdTurns: 10 },
+    mimic: { species: ['kissDevil', 'pinkBreathImp', 'soleImp', 'twinAngel', 'twinDevil', 'jitoMaid', 'nekoMaid'], chance: 0.18, range: 6, turns: 1, cdTurns: 8,
+      lines: ['「……たすけて……！」', '「こっち……来て……！」', '「お願い、見捨てないで……」', '「勇者さま……どこ……？」'] },
+    surround: { at: 4, drainAdd: 0.3, spillAdd: 1 }
+  },
+  // ハメの追加と、いちばん嫌な行動（2026-11-30。battle/combatSpite.js・docs/hame-ideas.md）
+  //   kick：蹴り飛ばし（主人公が heroNear マス以内に近づいた雫のそばの子が chance で予告。dist マス先へ蹴る。蹴った瞬間、主人公から spill つぶん。重なった雫は splitMax まで飛び散る）
+  //   herd：追い込み漁（range マス以内に気づいた子が minGirls 人以上。まわり trapR マスで、逃げ場の無さ（壁・行き止まり・粘液）が minScore 以上の所へ追い込む。
+  //         主人公が階段から stairsWatch マス以内に来ると、ひとりが階段の前をふさぐ）
+  //   last：最後のひとつ（callRange マスの子が気づく。技が当たるたびに take の量を取る）／empty：空っぽ（技が当たるたびに「◯◯に弱い」+weakPct%）
+  //   weights：いちばん嫌な行動の重み（弱い部位 ×(1 + 弱さ%/weakDiv)・上限 weakCap／我慢 lowMp 以下で拘束 ×lowMpBind／背中から ×behindMul／拾い戻しの最中のこぼれ技 ×collectSpillMul／レベルが低いとき、こぼれ技 ×lowSpillMul）
+  //   denyRange・denyChance：主人公から denyRange マス以内の雫は、横取りしに行く確率が少なくとも denyChance
+  spite: {
+    kick: { heroNear: 3, chance: 0.35, dist: 6, spill: 1, splitMax: 4, cdTurns: 4 },
+    herd: { range: 9, minGirls: 2, trapR: 5, minScore: 9, stairsWatch: 7 },
+    last: { callRange: 12, take: { rp: { rate: 0.2, min: 1 }, mpMax: { rate: 0.2, min: 1 }, guard: { rate: 0.25, min: 1 }, resist: { flat: 2 } } },
+    empty: { weakPct: 1 },
+    guarantor: true,
+    weights: { weakDiv: 40, weakCap: 2.5, lowMp: 0.3, lowMpBind: 1.6, behindMul: 1.4, collectSpillMul: 1.4, lowSpillMul: 1.4 },
+    denyRange: 2, denyChance: 0.8
+  },
+  // ステージの特別な区画（2026-11-30。battle/combatAreas.js・docs/areas.md）
+  //   club：地下のクラブの大ステージ。show＝ショータイム（every ターンごと・range マス以内・見とれ gazeTurns・我慢 mpRate×踊る人数・濃さ density×人数・notice マスの子が気づく・ステージの上の子の技 ×powerMul）
+  //         onStage＝舞台に上げられる（notice マスの子が気づく・こぼれ +spillAdd・受ける技 ×takenMul）
+  //   rain：雨の裏通りの粘液の溜まり場（上にいると我慢 mpRate・spillChance でこぼれる・こぼれ +spillAdd・上の子の技 ×powerMul・spawnRange マスに近づくと spawn が這い出る）
+  areas: {
+    club: { show: { every: 4, range: 7, gazeTurns: 1, mpRate: 0.03, density: 8, notice: 12, powerMul: 1.3 }, onStage: { notice: 20, spillAdd: 1, takenMul: 1.2 } },
+    rain: { slime: { mpRate: 0.03, spillChance: 0.35, spillAdd: 1, powerMul: 1.25, spawnRange: 3, spawn: 'gooGirl' } }
+  },
+  // 子ごとの技のテコ入れ（2026-11-30。battle/combatEscalation.js・表は data/girlEscalation.js・docs/escalation.md）
+  //   段：tier2Open・tier3Open（開いたノードの割合）・tier4Laps（回り終えた周）。段 3 は 1 周でも
+  //   t2Chance：段 2 の副次効果のくじ／t3Chance：段 3 で、技が「育った技」（溜め＋新しいしくみ）になるくじ
+  //   charge：溜め（秒・威力）。big＝大技（奥義・〜Big・溜めのある技）／t3＝育った技／hissatsu＝段 4 の大技（必殺化）
+  //   reworkMpMul：我慢だけだった技の、我慢の量の倍率（'exp' に作り替えた技は reworkExpMpMul・expRate は reworkExpRate）
+  escalation: {
+    tier2Open: 0.3, tier3Open: 0.6, tier4Laps: 2, t2Chance: 0.45, t3Chance: 0.35,
+    charge: { bigSec: 1.6, bigMul: 1.15, t3Sec: 1.0, t3Mul: 1.2, hissatsuSec: 2.6, hissatsuMul: 1.6 },
+    reworkMpMul: 0.6, reworkExpMpMul: 0.6, reworkExpRate: 0.02,
+    buffCap: 2.2, pamperCut: 0.02, nodeFallbackLevels: 2, sigilLevels: 3, jarLevels: 4,
+    stat: { rp: { rate: 0.05, min: 1 }, mpMax: { rate: 0.04, min: 1 }, guard: { rate: 0.05, min: 1 }, resist: { flat: 2 } },
+    call: { range: 9, stepSec: 0.3 },
+    copy: { turns: 4, levels: 2 },
+    promise: { brokeMpRate: 0.15, brokeLevels: 3, keptMul: 1.5 },
+    reserve: { mpRate: 0.12, levels: 3 },
+    mark: { turns: 6, mul: 1.25, grow: 1.08 },
+    shoo: { turns: 3, mul: 1.5 },
+    share: { levels: 1 }
+  },
+  // NPC（吸われている冒険者）との感覚共有（2026-11-30。battle/combatSenseShare.js・docs/sense-share.md）
+  //   つながる：見入る watchSec 秒・nearRange マス以内に nearTurns ターン・吸っている部位の弱さが weakAt% 以上・前に助けた冒険者・誘いの印に乗る
+  //   ほどける：breakRange マスより離れる・背を向けたまま backTurns ターン・冒険者が放される／倒れる
+  //   ear：耳の共有（吸い上げの区切りごと。我慢 最大値×mpRate・耳が弱い +weakPct%・lineEvery 回ごとに一言）
+  //   npcSpill：冒険者のまき散らし（区切りごとに chance。lateAt から 2 つ。1 つ = 冒険者のレベル×levelRate。
+  //             女の子が拾う：growMul で育つ／主人公が拾う：冒険者の吸われ具合を drainSec×returnRate 戻す）。heroSpill：つながっていると主人公からも
+  //   invite：誘いの印（区切りごとに chance。冒険者ひとりに 1 回まで。turns ターンで消える）
+  senseShare: {
+    watchSec: 3, nearRange: 2, nearTurns: 2, weakAt: 20, breakRange: 6, backTurns: 2, coolTurns: 3,   // coolTurns：自分でほどいたあと、そばにいる・同じ弱さでつながらないターン数
+    ear: { mpRate: 0.006, weakPct: 0.25, gain: 0.6, lineEvery: 4 },
+    npcSpill: { chance: 0.35, lateAt: 0.7, levelRate: 0.03, growMul: 1, returnRate: 0.06 },
+    heroSpill: 1,
+    invite: { chance: 0.2, turns: 5 }
+  },
+  // 最後まで搾り取る（2026-11-30。battle/combatHarvest.js）
+  //   lowRate：レベルが、冒険を始めたレベルのこの割合以下で「低い」（身体検査・搾り出し）
+  //   taste：系統ごとに、最後のドレインでいっしょに吸う能力（rp 雪辱ポイント・mpMax 我慢の最大値（鍛えた段）・guard その子の部位への抵抗（段）・resist その子の部位の耐性）
+  //   final：最後のドレインで吸う量（いまの量 × rate。最低 min。耐性は flat）／norm：身体検査で「多い」を比べる、ふつうの量
+  //   inspect：身体検査（everyTurns ターンごと・range マス以内のこぼせる子）
+  //   squeeze：搾り出し（chance で構える・range マスまで届く・使ったら cdTurns 休む・能力を drops 種類 × amount、スキル・ノードを pieces こ。何も無ければ emptyTurns の骨抜きと弱点むき出し・こぼれ癖 +emptyHabit）
+  harvest: {
+    lowRate: 0.05,
+    taste: { thief: 'rp', idol: 'rp', succubus: 'mpMax', onee: 'mpMax', imp: 'guard', gal: 'guard', bunny: 'guard', maid: 'resist', fallen: 'resist' },
+    final: { rp: { rate: 0.06, min: 10 }, mpMax: { rate: 0.08, min: 1 }, guard: { rate: 0.1, min: 1 }, resist: { flat: 8 } },
+    norm: { rp: 500, mpMax: 20, guard: 20, resist: 20, skill: 3, node: 8 },
+    inspect: { everyTurns: 6, range: 8 },
+    squeeze: { chance: 0.6, range: 2, cdTurns: 3, drops: 3, pieces: 2, emptyTurns: 3, emptyHabit: 30,
+      amount: { rp: { rate: 0.12, min: 20 }, mpMax: { rate: 0.15, min: 1 }, guard: { rate: 0.2, min: 1 }, resist: { flat: 10 } } }
+  },
   // 鍛錬の柱（2026-11-29。battle/heroTrain.js・ui/heroTrainView.js）：雪辱ポイントで、我慢の最大値と部位への抵抗を上げる。
   //   per：1 段の上げ幅（我慢の最大値は量・抵抗は %）／max：段の上限（かなり高め）／費用：cost × (1 + costGrow × いまの段)
   //   部位への抵抗：その部位で吸われる量 ×100 / (100 + %)（250 段で 500% → 約 1/6）。抜け出すのに要るクリック数は変えない
@@ -1855,6 +1941,8 @@ export const B = deepFreeze(withStage1Rework({
     //   duckFrom：鳴っている数がこれをこえると、新しい音を √(duckFrom / 数) 倍に／maxSources：鳴っている音の部品（発振器・ノイズ）の合計の上限
     //   上限をこえたときに止めるのは、いちばん早く鳴り終わる音（古い順ではない）
     sameMax: 3, sameSkipSec: 0.06, duckFrom: 10, maxSources: 400,
+    // 余韻の静けさ（2026-11-30。audio.setCalm）：BGM を gain 倍まで小さく・hz より高い音を落とす。sec 秒かけて
+    calm: { gain: 0.45, hz: 1400, sec: 1.2 },
     // 効果音の仕上げ（2026-11-29。core/seMaster.js）：すべての SE を、ひとつの段でまとめる。enabled: false で、前の鳴り方に戻る
     //   reverbSend：ふつうの音の響きへの送り／reverbClear：耳元の音（乾いて近く）／behindReverbMul：背後の音（遠く）
     //   exciter：低音の倍音（小さなスピーカー向け）／drive：ゆるい飽和／shelfHighDb・mudCutDb：つや・濁り／comp・limiter：まとめる・割れない
@@ -1999,7 +2087,7 @@ export const B = deepFreeze(withStage1Rework({
         //   shooterMul（2026-11-29）：リアルタイムの遠距離攻撃をする子（data/girlShots.js）が、この倍出やすい
         club: { weight: 1, label: '地下のクラブ', icon: '♪', color: '#c88bff', shooterMul: 3,
           desc: '暗いダンスフロアを、スポットライトがゆっくり回る。光の中に入ると、フロアじゅうの子に見つかる。歩けばよけられる',
-          club: { hallW: [28, 34], hallH: [13, 16], lights: [2, 3], lightSpeed: 0.22, lightR: 2.2 },
+          club: { hallW: [28, 34], hallH: [13, 16], lights: [2, 3], lightSpeed: 0.22, lightR: 2.2, stageW: 14, stageH: 4 },   // stageW・stageH：大ステージ（2026-11-30）
           spot: { callRange: 18, cooldownSec: 5, density: 6 },
           // ステージ（2026-11-29）：スポットライトに照らされると、遠距離攻撃の子が n 人、ステージに現れる（1 つの階で max 回まで）
           stageCall: { max: 3, n: [2, 3] },
@@ -2007,7 +2095,7 @@ export const B = deepFreeze(withStage1Rework({
         // 雨の裏通り：雨で見通しは rainR マス。軒下（EAVES）に立つと、ふつうの見通し。水たまりを踏むと、noise マス以内の子が気づく
         rain: { weight: 1, label: '雨の裏通り', icon: '☂', color: '#7fa8ff',
           desc: '細い道が入り組んだ、雨の街。見通しは 3 マス。軒下からは遠くまで見える。水たまりを踏むと、音で気づかれる',
-          rain: { blockW: [6, 9], blockH: [5, 8], narrow: 0.3, dropRate: 0.22, yardChance: 0.3, eaves: 0.55, puddles: 0.08, rainR: 3 },
+          rain: { blockW: [6, 9], blockH: [5, 8], narrow: 0.3, dropRate: 0.22, yardChance: 0.3, eaves: 0.55, puddles: 0.08, rainR: 3, pools: [2, 3], poolR: 1.7 },   // pools・poolR：粘液の溜まり場（2026-11-30）
           puddle: { noise: 8 },
           dungeon: { roomLit: false, width: 68, height: 44 } },
         // 酒場：席（テーブルのそば）に、seated 人が座っている。隣を通るまで動かない。隣を通ると立ち上がって、誘ってくる（見せつけ）
@@ -2322,8 +2410,19 @@ export const B = deepFreeze(withStage1Rework({
     fog: { radius: 2.2 }     // 夢の霧：見えている半径（マス）
   },
   climaxSe: { delays: [0, 0.5] },   // 絶頂の音（climaxBurst）を鳴らすタイミング（秒）。重ねて鳴らす
-  bgm: { fadeSec: 1.2, synthWhileLoading: true, layerGain: 0.9, layerBpm: 76 },   // BGM の切り替えのフェード（曲は public/assets/bgm/<explore|bound>.ogg など）。layer*：状況で重ねる音
-  footsteps: { enemyRange: 6, enemyIntervalSec: 0.08 },   // 敵の足音が聞こえる距離（マス）と、鳴らす最短間隔
+  bgm: {
+    threatFrom: 0.3,   // 危険度がこれ以上で、緊張の層（core/bgm.js。2026-11-29）
+    fadeSec: 1.2, synthWhileLoading: true, layerGain: 0.9, layerBpm: 76 },   // BGM の切り替えのフェード（曲は public/assets/bgm/<explore|bound>.ogg など）。layer*：状況で重ねる音
+  footsteps: { enemyRange: 6, enemyIntervalSec: 0.08 },
+  // 緊迫感（2026-11-29。battle/combatThreat.js・ui/offscreenCues.js）
+  //   危険度 = 気づいて迫ってくる子 awareW × (近いほど 1。range マスで 0) ＋ 遠距離攻撃を構えている子 aimW ＋ 我慢が mpFrom を切ったぶん mpW（0〜1）
+  //   smoothSec：なめらかにする速さ／heartFrom：この危険度から鼓動（我慢の鼓動と同じ音。速いほうで鳴る）
+  //   ふちの濃さは drainFx.edge.threatAlpha、BGM の緊張の層は bgm.threatFrom から
+  //   notice：見つかった瞬間（minDist マス以内では止まらない・lineChance でひとこと・forgetTurns ターン気づかないと、また「見つかる」）
+  //   cue：画面の外の気配（range マスまで。矢印は主人公のまわり orbit px の輪の上・画面のふちの、その方向に edgeGlow px の光。脈の速さ hzMin〜hzMax、構えていると aimHz）。足音は stepGain（遠いほど小さい）
+  threat: { chargeW: 0.35, range: 10, awareW: 0.22, aimW: 0.3, mpFrom: 0.4, mpW: 0.35, smoothSec: 0.6, heartFrom: 0.3,
+    notice: { pause: true, minDist: 2, lineChance: 0.45, forgetTurns: 4 },
+    cue: { range: 14, margin: 8, inset: 20, size: 22, orbit: 96, edgeGlow: 110, hzMin: 0.8, hzMax: 2.6, aimHz: 3.6, stepRange: 10, stepGain: 0.7 } },   // 敵の足音が聞こえる距離（マス）と、鳴らす最短間隔
   // レベル表示（画面座標）。吸われた分の残像と、吸い出されるハートの量
   levelHud: {
     x: 326, y: 62, radius: 34,

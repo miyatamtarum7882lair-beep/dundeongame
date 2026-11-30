@@ -48,9 +48,9 @@ export function heroSpillLocked(save) {
   return rareOn(save, 'rareSpillLock');
 }
 
-/** 拾い戻しの手：まわりのこぼれも拾い戻すマス数（0 なら、踏んだマスだけ） */
-export function heroReclaimRange(p) {
-  return lv(p, 'reclaim') > 0 ? 1 : 0;
+/** 拾い戻しの手（2026-11-30：効果はなくした。拾い戻せるのは、そのマスに乗ったときだけ）。いつも 0 */
+export function heroReclaimRange() {
+  return 0;
 }
 
 /** 拾うお金（金運・黄金の夢） */

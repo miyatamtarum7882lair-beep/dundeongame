@@ -162,8 +162,8 @@ function buildClub({ w, h, tiles, deco, rnd, ri, T }) {
   rect(hx, hy, hw, hh, DECO.DANCE);
   const hall = { x: hx, y: hy, w: hw, h: hh, cx: hx + Math.floor(hw / 2), cy: hy + Math.floor(hh / 2), dance: true };
   // ステージ（2026-11-29）：フロアの下の辺の真ん中。スポットライトに照らされると、遠距離攻撃の子がここに現れる（combatDistrict.clubStageCall）
-  const sw = Math.min(10, hw - 6);
-  const sh = 3;
+  const sw = Math.min(C.stageW ?? 10, hw - 6);   // 2026-11-30：大ステージ（balance の club.stageW・stageH）
+  const sh = C.stageH ?? 3;
   const stage = { x: hall.cx - Math.floor(sw / 2), y: hy + hh - sh, w: sw, h: sh };
   rect(stage.x, stage.y, stage.w, stage.h, DECO.CSTAGE);
   // 2. まわりの通路（フロアから gap マス離れた輪。幅 BW。2026-11-29：2 → 3 に広く）
@@ -326,7 +326,27 @@ function buildRain({ w, h, tiles, deco, rnd, ri, T }) {
   for (let k = 0; k < tiles.length; k++) if (tiles[k] !== TILE.WALL && deco[k] === DECO.ROAD && rnd() < (Rn.puddles ?? 0.08)) deco[k] = DECO.PUDDLE;
   let start = { x: xs[0], y: ys[0] };
   if (!isFloor(start.x, start.y)) for (let k = 0; k < tiles.length; k++) if (tiles[k] !== TILE.WALL) { start = { x: k % w, y: Math.floor(k / w) }; break; }
-  return { rooms, start, info: {} };
+  // 6. 粘液の溜まり場（2026-11-30。battle/combatAreas.js）：中庭を先に、なければ道のどこか。始まりの場所と、ほかの溜まり場から離す
+  const pools = [];
+  const want = ri(...(Rn.pools ?? [2, 3]));
+  const cands = rooms.map((r) => ({ x: r.cx, y: r.cy }));
+  for (let k = 0; k < 80; k++) { const x = ri(3, w - 4); const y = ri(3, h - 4); if (isFloor(x, y)) cands.push({ x, y }); }
+  const R2 = (Rn.poolR ?? 1.7) ** 2;
+  for (const c of cands) {
+    if (pools.length >= want) break;
+    if (Math.max(Math.abs(c.x - start.x), Math.abs(c.y - start.y)) < 12 || pools.some((p) => Math.max(Math.abs(p.x - c.x), Math.abs(p.y - c.y)) < 12)) continue;
+    const cells = [];
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const x = c.x + dx;
+      const y = c.y + dy;
+      if (dx * dx + dy * dy > R2 || !isFloor(x, y)) continue;
+      cells.push({ x, y });
+    }
+    if (cells.length < 4) continue;
+    for (const t of cells) deco[t.y * w + t.x] = DECO.SLIME;
+    pools.push({ x: c.x, y: c.y, tiles: cells, spawned: false });
+  }
+  return { rooms, start, info: { rain: { pools } } };
 }
 
 /** (sx, sy) から行けない床を、壁に戻す */

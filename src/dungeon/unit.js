@@ -46,6 +46,7 @@ export class Unit {
     this.tx = x;
     this.ty = y;
     this.walkLinger = 0.1;
+    this.glide = null;   // ゆっくり歩く見た目は、動くたびに消す（拾いに来る子は、動いたあとで付け直す。2026-11-29）
   }
 
   // p: 0〜1。移動の途中の位置（マス座標、小数）

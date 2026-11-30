@@ -322,6 +322,34 @@ export const bindMethods = {
     this.handleEvents(this.conditions.gain(condId, amount, { floorKey: this.floorKey() }), unit, skillId);
   },
 
+  /**
+   * 吸われる瞬間（大きいパルス）に、その子が溜めているデバフを出す（2026-11-30）：「♡ 魅了 42%」を、その子の絵の上に（なければ主人公の上）。
+   *   上がったときだけ（同じ % なら出さない）。ついている一時状態（魅了・見とれ など）も、ひとつずつ順に
+   */
+  pulseDebuffShow(unit, b) {
+    const condId = SKILL_DEFS[b.skillId]?.cond?.id ?? conditionOfRace(unit.speciesId);
+    const def = condId ? CONDITIONS[condId] : null;
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const y = this.head(hero).y - 70;
+    if (def) {
+      const max = this.conditions.cfg?.max ?? 100;
+      const pct = Math.min(100, Math.round((this.conditions.value(condId) / max) * 100));
+      if (pct > (b.debuffShown ?? -1)) {
+        b.debuffShown = pct;
+        this.fx({ type: 'callout', delay: 0.12, x: hb.x - 60, y, text: `♡ ${def.name} ${pct}%`, color: def.color ?? '#ff9fd0', size: 17, life: 1.0, rise: 10, wobble: 0, drain: unit.id });
+      }
+    }
+    // 一時状態：パルスごとに、ひとつずつ順に（多すぎないように）
+    const st = (this.conditions.run?.statuses ?? []).filter((s) => (s.turns ?? 1) > 0);
+    if (st.length) {
+      b.statusShowIdx = ((b.statusShowIdx ?? -1) + 1) % st.length;
+      const s = st[b.statusShowIdx];
+      const name = STATUSES[s.id]?.name ?? s.name ?? s.id;
+      this.fx({ type: 'callout', delay: 0.2, x: hb.x + 60, y: y + 22, text: `${name}`, color: '#ffd6ec', size: 15, life: 0.9, rise: 8, wobble: 0, drain: unit.id });
+    }
+  },
+
   // 余韻中の拘束攻撃は自動防御する（敵のターンだけ消費する）
   autoGuardBind(e) {
     this.actedThisTurn = true;

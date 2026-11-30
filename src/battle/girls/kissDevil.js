@@ -173,6 +173,7 @@ export const kissKit = {
   /** 取り囲みキス（ウェブのブリッジ）：印が少ないうちは離れて、投げキッスで印を重ねる。印 3 から一気に詰める */
   act(e) {
     if (!flag(this, 'ai') || this.bound) return false;
+    if (e.planned && e.intent && e.intent.kind !== 'move') return false;   // 2026-11-30：予告を守る（技・様子見などを予告した番は、立ち回りで動かない）
     const hero = this.exp.hero;
     const d = cheb(e, hero);
     const A = cfg(this).ai;

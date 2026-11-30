@@ -485,6 +485,7 @@ export const bindPulseMethods = {
     this.bindPatternFx(b, P, major);
     if (major && P.everySec >= B.charmStrike.bindMinSec) this.charmStrike(u, b.attr, { beats: 1, size: B.charmStrike.bindSize, firstBeat: 0.06 });   // その子のチャームポイントで、直接
     if (bound.pressing) this.selfPressPulseFx(b);
+    if (major) this.pulseDebuffShow?.(u, b);   // 吸われる瞬間に、溜まっていくデバフを出す（2026-11-30）
     if (major) {
       // 耳をふさがれている間も、拘束役の音だけは耳元ではっきり聞こえる
       this.emit('se', { id: SKILL_DEFS[b.skillId].se, tx: u.tx, ty: u.ty, behind: bound.isBackBind, clear: (bound.formation?.muffle ?? 0) > 0, params: { variant: `${u.speciesId}:${b.skillId}` } });

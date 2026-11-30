@@ -175,7 +175,7 @@ export class BgmPlayer {
     this.mood = 0;
     // 状況で重ねる音（曲がファイルでも合成でも、上から重ねる）
     //   binders 拘束している人数 / group こすり合わせの最大人数 / stage5 永続段階 V があるか
-    this.layers = { binders: 0, group: 0, stage5: false };
+    this.layers = { binders: 0, group: 0, stage5: false, threat: 0 };   // threat：危険度 0〜1（2026-11-29。緊張の層）
     this.layerOut = null;
     this.layerClock = null;
     this.stage = null;         // いまのステージ（曲とファイル名）。null は拠点
@@ -221,7 +221,7 @@ export class BgmPlayer {
 
   layerActive() {
     const L = this.layers;
-    return L.binders >= 2 || L.group >= 3 || L.stage5;
+    return L.binders >= 2 || L.group >= 3 || L.stage5 || L.threat >= (this.cfg.threatFrom ?? 0.3);
   }
 
   // 堕ち度（0〜1）。合成の曲の甘さに反映する
@@ -388,6 +388,20 @@ export class BgmPlayer {
       const k = Math.min(1, (L.group - 2) / 2);
       if (inBar === 2 && (L.group >= 4 || bar % 2 === 0)) this.breath(out, t, spb * 1.6);
       if (Math.random() < 0.35 + 0.3 * k) this.bell(out, NOTE(chord.tones[(beat * 3) % chord.tones.length] + 31), t + spb * 0.25, 0.008 + 0.01 * k);
+    }
+    // 危険度（2026-11-29）：刻む小さな音（8 分）・小節の頭に、低くこもった不協のパッド・高いと、低い太鼓。
+    //   永続段階 V の鼓動と重ならないように、そのときは太鼓を鳴らさない
+    const from = this.cfg.threatFrom ?? 0.3;
+    if (L.threat >= from) {
+      const k = Math.min(1, (L.threat - from) / (1 - from));
+      this.tick(out, t, 0.008 + 0.018 * k, true);
+      this.tick(out, t + spb / 2, 0.005 + 0.012 * k, true);
+      if (inBar === 0) {
+        const root = chord.tones[0] - 12;
+        this.pad(out, NOTE(root), t, spb * 4, 0.012 + 0.02 * k, { type: 'sawtooth', cutoff: 420 + 380 * k });
+        this.pad(out, NOTE(root + 1), t, spb * 4, 0.006 + 0.012 * k, { type: 'sawtooth', cutoff: 420 + 380 * k });   // 半音ぶつけて、落ち着かない
+      }
+      if (k >= 0.55 && !L.stage5 && (inBar === 0 || (inBar === 2 && k >= 0.8))) this.tom(out, t, 0.05 + 0.08 * k);
     }
     // 永続段階 V：低い鼓動と、2小節ごとに下降する鐘
     if (L.stage5) {

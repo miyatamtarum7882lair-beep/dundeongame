@@ -1,5 +1,6 @@
 // File: src/battle/combatEnemy.js
 // Combat のメソッド群：敵の行動の抽選と技の進行（段階・合図・効果・罠）。combat.js から Combat.prototype へ取り込む。
+import { escSkillNums } from './combatEscalation.js';
 import { fallLevelOf, CORRUPTION } from '../data/corruption.js';
 import { isSpillSkill, isSpillBind } from '../data/spillSkills.js';
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -65,8 +66,22 @@ export const enemyMethods = {
       const r = this.spillFinaleAct?.(e, dist);
       if (r !== undefined) return r;
     }
-    // 踏みこぼし（combatSpill.js）：近くにこぼれ経験値があれば、拾いに行く
-    if (!this.bound && this.spillSeek?.(e, dist)) {
+    // 搾り出し（2026-11-30。combatHarvest.js）
+    {
+      const r = this.squeezeAct?.(e, dist);
+      if (r !== undefined) return r;
+    }
+    // 抱えて運ぶ・鈴をつける・声真似（2026-11-30。combatTactics.js）
+    {
+      const r = this.tacticAct?.(e, dist);
+      if (r !== undefined) return r;
+    }
+    // 踏みこぼし（combatSpill.js）：予告「こぼれを拾う」なら、拾いに行く（2026-11-30）。予告していない子（見えていない など）は、これまでどおり確率で
+    if (!this.bound && e.intent?.kind === 'spillPick') {
+      const tile = e.intent.tile;
+      e.intent = null;
+      if (this.spillPickAct?.(e, tile)) return null;
+    } else if (!this.bound && !e.planned && this.spillSeek?.(e, dist)) {
       e.intent = null;
       return null;
     }
@@ -106,6 +121,10 @@ export const enemyMethods = {
     if (intent?.kind === 'combo') {
       const r = this.resolveComboIntent(e, intent, dist);
       if (r !== undefined) return r;
+      // 2026-11-30：組み合わせ技が、もうできない（相方が届かない）：くじを引き直さず、近ければ様子見、離れていれば近づく（予告と違う技を出さない）
+      if (dist > 1) return 'move';
+      this.enemyIdle(e);
+      return null;
     }
 
     // 連携待ち：相方が始めるのを待つ（自分では攻撃しない。離れていれば近づく）
@@ -263,6 +282,7 @@ export const enemyMethods = {
     this.dirWeights?.(e, actions);                // 背中に胸が当たった次のターン：拘束されやすい（combatDirection.js）
     this.spillChainWeights?.(e, actions);         // こぼれ技が連鎖しているあいだは、こぼれ技を選びやすい（combatSpill.js）
     this.schemeWeights?.(e, actions, dist);       // 意地悪な作戦：こぼれのとどめ・こぼし続ける・濃さを育てる（combatScheme.js）
+    this.spiteWeights?.(e, actions);              // いちばん嫌な行動：弱い部位・我慢が少ないときの拘束・背中から（combatSpite.js）
     return { actions, ctx };
   },
 
@@ -287,8 +307,13 @@ export const enemyMethods = {
   planIntents() {
     const { B } = this;
     const hero = this.exp.hero;
-    for (const e of this.exp.units) if (e.kind === 'enemy') e.intent = null;
+    for (const e of this.exp.units) if (e.kind === 'enemy') { e.intent = null; e.planned = false; }
     const plan = { shows: 0, partners: new Set(), leaders: new Set() };
+    this.inspectTick?.();   // 身体検査（2026-11-30。combatHarvest.js）：レベルが低いと、残っている能力を調べられる
+    this.surroundCheck?.();   // 包囲（2026-11-30。combatTactics.js）：囲まれたら知らせる
+    this.escalateTurn?.();   // 約束の答え合わせ・予約の時（combatEscalation.js）
+    this.spiteTurn?.();   // 最後のひとつ・空っぽ・追い込み漁（combatSpite.js）
+    this.senseTurn?.();   // 感覚共有（2026-11-30。combatSenseShare.js）：そばにいる・同じ弱さでつながる／離れる・背を向けるとほどける
     this.clearPlusIntentState();
     for (const e of this.exp.units) {
       if (e.kind !== 'enemy') continue;
@@ -296,6 +321,10 @@ export const enemyMethods = {
       if (evOutsider(this, e)) continue;   // ほかの子のイベントの最中：予告もしない
       if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > B.intent.maxDist) continue;
       if (plan.partners.has(e.id)) continue;   // ほかの子の連携に入っている（あとで「連携待ち」）
+      // 2026-11-30：耳に吸い付いている子・封印の印で封じられた子は、技を予告しない（実際に、技を使わない）
+      if (this.earLockActs?.(e)) { e.intent = { kind: 'idle', label: '耳に吸いついている', sub: '耳元から離れない（この番は、ほかのことをしない）' }; e.planned = true; continue; }
+      { const st = this.girlStateIntent?.(e); if (st) { e.intent = st; e.planned = true; continue; } }   // イベント・持ち逃げの最中（2026-11-30）
+      if (e.sealTurns > 0) { e.intent = { kind: 'move', label: '封じられている', sub: '技も拘束も使えず、ついてくるだけ' }; e.planned = true; continue; }
       // 冒険者を狙う（吸っている最中なら、吸い続ける）。構えている技があれば、そちらが先
       const prey = e.pendingSkill ? null : this.adventurerTargetOf(e);
       e.npcTarget = prey;   // 冒険者を狙っている（捕まったら、ターンを待たずに群がる）
@@ -303,15 +332,35 @@ export const enemyMethods = {
         e.intent = { kind: e.npcHold === prey ? 'npcDrain' : 'npcHunt', advId: prey.id };
         continue;
       }
+      // まだ気づいていない子（2026-11-30。combatThreat.noticeCheck）：気づいたその番は「♡！」で止まるので、技は予告しない
+      { const N = B.threat?.notice; const d = chebyshev(e.tx, e.ty, hero.tx, hero.ty); if (N && !e.noticed && !e.lured && !e.hiding && !this.kamoAware?.(e, d) && d > N.minDist) { e.intent = { kind: 'move', label: 'まだ気づいていない', sub: '気づくと、その番は止まる（♡！）' }; e.planned = true; continue; } }
+      // 気配消し（スキル）で見失っている子：技は使わず、においをたどるだけ（exploration.actEnemy と同じ判定）
+      if (this.buffs?.has?.('stealth') && chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1 && !e.lured) { e.intent = { kind: 'move', label: '見失っている', sub: '気配消しで見失い、においをたどっている' }; e.planned = true; continue; }
       // こぼれ連鎖の大技を構えている（combatSpill.js）
       if (e.spillFinale) {
         e.intent = { kind: 'finisher', label: 'ぜんぶ搾り出す（こぼれ）', sub: '能力がまとめてこぼれる：離れるか、叩いて止める', spillFinale: true };
         continue;
       }
+      // 搾り出し（2026-11-30。combatHarvest.js）：こぼせる子は、レベルが低いと、積極的に構える
+      if (!e.pendingSkill) {
+        const sq = this.squeezeIntent?.(e, chebyshev(e.tx, e.ty, hero.tx, hero.ty));
+        if (sq) { e.intent = sq; e.planned = true; continue; }
+        // 抱えて運ぶ・鈴をつける・声真似（2026-11-30。combatTactics.js）
+        if (!e.tactic) {
+          const tac = this.tacticIntent?.(e, chebyshev(e.tx, e.ty, hero.tx, hero.ty));
+          if (tac) { e.intent = tac; e.planned = true; continue; }
+        } else if (e.tactic.kind === 'carry') { e.intent = { kind: 'carry', sub: '抱えて、仲間の子のところへ運ばれる' }; e.planned = true; continue; }
+      }
       // 構えている技があれば、それが次の行動
       const pend = e.pendingSkill;
       e.intent = pend ? { kind: this.intentKind(e, { category: pend.category, skillId: pend.skillId }), skillId: pend.skillId, pending: true } : this.rollIntent(e, plan);
       if (e.intent?.skillId && this.spillSkillOf?.(e, e.intent.skillId)) e.intent.spill = true;   // 予告の札に「（こぼれ）」
+      e.planned = true;   // 予告を決めた（この子は、予告に従って動く）
+      // 雫を拾いに行くかも、予告で決める（2026-11-30。前は敵の番に確率で決めて、予告と違う動きになっていた）
+      if (!pend) {
+        const pick = this.spillSeekPlan?.(e, chebyshev(e.tx, e.ty, hero.tx, hero.ty), e.intent);
+        if (pick) e.intent = { kind: 'spillPick', tile: pick };
+      }
       if (e.intent?.kind === 'showOff' || e.intent?.kind === 'mockRub') plan.shows += 1;
       if (e.intent?.kind === 'combo' || e.intent?.kind === 'unite' || (e.intent?.kind === 'mockRub' && e.intent.partnerId != null)) {
         plan.leaders.add(e.id);
@@ -322,6 +371,7 @@ export const enemyMethods = {
     // その技で MP が尽きるか（果てる）、尽きないか（焦らし）。拘束の予告は、そのまま
     for (const e of this.exp.units) if (e.intent) this.markIntentEdge(e);
     this.rollCounters();   // 見せつけ返しの構え（combatCounter.js）
+    this.tacticSync?.();   // 予告と手をそろえる（2026-11-30。combatTactics.js）
     // なめた擦り付けの相方は「こすり合わせ」（させられる側にも、同じ札を出す）
     for (const e of this.exp.units) {
       if (e.intent?.kind !== 'mockRub' || e.intent.partnerId == null) continue;
@@ -335,6 +385,8 @@ export const enemyMethods = {
       // 技を構えている相方は、そちらが先（予告は構えのまま）
       if (p && !p.pendingSkill) p.intent = { kind: 'comboPartner', partnerId: e.id, comboName: e.intent.comboName };
     }
+    this.tacticSync?.();   // 相方の札で予告が変わった子の手を取り消す（2026-11-30）
+    this.herdPlan?.();     // 追い込み漁：予告が「接近」の子だけ、回り込む（2026-11-30。combatSpite.js）
   },
 
   /** その技で、勇者の MP がいくら減りそうか（見積もり。技の MP・HP の割合 × 敵のレベル × 吸われやすさ） */
@@ -740,10 +792,17 @@ export const enemyMethods = {
       this.emit('anim', { unit: e, tag: motion });
       if (skillId === ctx?.rememberedSkillId) this.emit('log', 'rememberUse', { name: e.name, skill: skillName });
     }
-    if (stage.flashSec > 0) {
-      const b = this.body(e);
-      this.emit('skillFlash', { x: b.x, y: b.y, attr, color: this.theme(e).main, sec: stage.flashSec });
-      if (this.save.settings.flashback !== 'off') this.emit('se', { id: 'skillFlash', tx: e.tx, ty: e.ty });
+    const chg = windupOnly ? null : ctx?.charge;   // 溜め（2026-11-30）：溜めの演出のあとに、いつもの光
+    if (chg) this.escChargeFx?.(e, chg);
+    const flashSec = stage.flashSec - (chg?.sec ?? 0);
+    if (flashSec > 0) {
+      const fire = () => {
+        const b = this.body(e);
+        this.emit('skillFlash', { x: b.x, y: b.y, attr, color: this.theme(e).main, sec: flashSec });
+        if (this.save.settings.flashback !== 'off') this.emit('se', { id: 'skillFlash', tx: e.tx, ty: e.ty });
+      };
+      if (chg) this.later(chg.sec, fire);
+      else fire();
     }
     if (windupOnly) return;
     // チャームポイントで直接：押し付ける拍を、台本の当たり（＋beatLag）に合わせる。音は台本が拍ごとに鳴らす
@@ -761,13 +820,13 @@ export const enemyMethods = {
       // 必殺技：その子の一枚絵のカットイン（最上位技と同じ大きな表示）
       this.emit('skillName', {
         key: skillId,
-        title: fin ? `必殺技「${skillName}」` : skillName,
-        sub: fin ? `${e.name}　${fin.label}・${stage.hits.count}連撃` : e.name,
+        title: chg?.hissatsu ? `必殺「${chg.name}」` : fin ? `必殺技「${skillName}」` : skillName,
+        sub: chg?.hissatsu ? `${e.name}　${skillName}` : fin ? `${e.name}　${fin.label}・${stage.hits.count}連撃` : e.name,
         attr,
         color: this.theme(e).main,
         holdSec: Math.max(this.B.stage.banner.holdMinSec, stage.flashSec + stage.durationSec + 0.2),
-        ...(def.ultimate || fin ? { ultimate: true, raceId: e.speciesId } : {}),
-        ...(fin && !def.ultimate ? { tag: '♥ 必 殺 技 ♥' } : {})
+        ...(def.ultimate || fin || chg?.hissatsu ? { ultimate: true, raceId: e.speciesId } : {}),
+        ...((fin || chg?.hissatsu) && !def.ultimate ? { tag: '♥ 必 殺 技 ♥' } : {})
       });
     }
     this.runCues(perf, 'start', 0);
@@ -964,6 +1023,9 @@ export const enemyMethods = {
       if (!pl.blocked && !this.defeated) this.girlHook('skillHit', e, pl);   // 女の子ごとのしくみ
       if (!pl.blocked && !this.defeated) this.dirSkillFx?.(e, pl);   // 攻撃の向き：部位 × 向きの効果・得意な向き（combatDirection.js）
       if (!pl.blocked && !this.defeated) this.spillSkillDone?.(e, pl);   // こぼれ技：必ずこぼれる・連鎖（combatSpill.js）
+      if (!pl.blocked && !this.defeated) this.escalateAfterSkill?.(pl);
+      if (!pl.blocked && !this.defeated) this.spiteAfterSkill?.(pl);   // 最後のひとつを取る・空っぽなら弱さを刻む（combatSpite.js）   // 子ごとのテコ入れ：作り替えた技・段 2〜4 の効果（combatEscalation.js）
+      if (!pl.blocked && (pl.attr ?? pl.def?.attr) === 'mouth' && chebyshev(e.tx, e.ty, this.exp.hero.tx, this.exp.hero.ty) <= 1) this.fx({ type: 'breathFog', k: 0.55 });   // 吐息の曇り（2026-11-30）：近くで口の技
       if (!pl.blocked && !this.defeated) this.earLockTry(e, pl, { force: pl.skillId === 'kbLatch' });   // 耳拘束：真横から口の技（吸いつく投げキッスは、遠くからでも）
       if (!pl.blocked && !this.defeated) this.girlOtherHit(e, pl);   // ほかの子のしくみ（甘やかしお姉さんの慰め など）
       this.debuffFrom = null;
@@ -1338,7 +1400,12 @@ export const enemyMethods = {
     if (!def) return;
     // おかわりの誘いの最中は、ほかの子の技は届かない（構えていた技も取りやめる）
     if (this.encore && e !== this.encore.unit) return;
-    if (this.telegraphDodged(e, skillId, ctx)) return;   // 突進の通り道・範囲技の届くマスから外れていた
+    // 溜め（2026-11-30。combatEscalation.js）：大技・育った技は、溜めてから当たる。動いても・よけても外れない
+    const charge = this.escalateCharge?.(e, skillId, def, ctx) ?? null;
+    if (!(ctx && 'charge' in ctx)) ctx = { ...(ctx ?? {}), charge };
+    // 大技（予告で「外れない」と見せた技）は、範囲から出ても当たる。段 3 のくじで育った技は、予告どおり、範囲から出れば外れる
+    if (charge?.big) e.telegraph = null;
+    else if (this.telegraphDodged(e, skillId, ctx)) return;   // 突進の通り道・範囲技の届くマスから外れていた
     if (def.setup) {
       // 仕掛けの技（強敵）：当てて吸うのではなく、場を作る（combatGimmick.js）
       recordSkillSeen(p, e.speciesId, skillId);
@@ -1346,7 +1413,7 @@ export const enemyMethods = {
       return;
     }
     recordSkillSeen(p, e.speciesId, skillId);   // 図鑑：見たことのある技
-    const nums = B.skills[skillId] ?? {};
+    const nums = escSkillNums(B, skillId) ?? {};   // 我慢だけだった技は、作り替えた数値（combatEscalation.js）
     const attr = def.attr ?? this.attrOf(e.speciesId);
     if (!ctx?.choiceResolved && this.offerChoice(e, skillId, (result) =>
       this.useSkill(e, skillId, {
@@ -1383,7 +1450,7 @@ export const enemyMethods = {
       blocked = flags.interrupted;
     } else if (def.resist === 'guard' && flags.resisted) {
       this.guarding = true;   // 身構える：この技の被害を減らし、追加効果を防ぐ
-    } else if (def.category === 'special' && !flags.accepted && !ctx?.chargedUp && !flags.noEvade) {   // 溜めた大技・noEvade（大きなお尻のバニーの夢中 100）は、避けられない
+    } else if (def.category === 'special' && !flags.accepted && !ctx?.chargedUp && !charge && !flags.noEvade) {   // 溜めた大技・noEvade（大きなお尻のバニーの夢中 100）は、避けられない
       const bonus = flags.resisted && def.resist === 'dodge' ? B.temptation.resistEvadeBonus : 0;
       const hb0 = this.exp.hero.dir;
       const behind = (e.tx - this.exp.hero.tx) * hb0.dx + (e.ty - this.exp.hero.ty) * hb0.dy < 0;
@@ -1461,6 +1528,7 @@ export const enemyMethods = {
     mpMul *= this.skillTypeMul(e, def, flags);   // 背後技・戦い方（恥ずかしがりの遠くから・気まぐれの焼き付き中）
     mpMul *= this.gimmickPowerMul(e, def, flags);   // 強敵の仕掛け：分身は弱い・リボン・濡れた床・双子のステレオ
     if (ctx?.chargedUp) mpMul *= B.intentPlus.chargeUp.powerMul;   // 溜めの大技
+    mpMul *= this.escalateMul?.(e, ctx) ?? 1;   // 溜め・約束を守った・指名の印・ひとりじめ（combatEscalation.js）
     if (ctx?.lure) {
       mpMul *= ctx.lure === 'finisher' ? B.lure.finisherMul : B.lure.backMul * (this.floorCfg().backPowerMul ?? 1);   // 自分から食らいに行った・背中を向けた（後ろを向いて♡の回廊は、さらに）
       flags.lured = true;
@@ -1475,7 +1543,8 @@ export const enemyMethods = {
     if (ctx?.preFlashed) stage = { ...stage, flashSec: 0 };
     if (ctx?.finisher) stage = finisherStage(stage, ctx.finisher);   // 必殺技：その子ならではの攻撃回数と間隔
     if (strike) stage = this.strikeStage(stage, strike, attr, def.se);   // チャームポイントで直接：演出がそのまま攻撃（拍 = 攻撃回数）
-    if (LAYERED_KISS[skillId]) stage = { ...stage, se: (stage.se ?? []).filter((c) => !KISS_SE.has(c.id)) };   // 重ねたキスの音（2026-11-28）：台本のキスの音のかわりに、当たるたびに鳴らす
+    if (LAYERED_KISS[skillId]) stage = { ...stage, se: (stage.se ?? []).filter((c) => !KISS_SE.has(c.id)) };
+    if (charge) stage = { ...stage, flashSec: stage.flashSec + charge.sec };   // 溜めの時間（演出の頭に足す。当たるのはそのあと）   // 重ねたキスの音（2026-11-28）：台本のキスの音のかわりに、当たるたびに鳴らす
     // 焦らし：予告で「焦らし」（受けても果てない）と出た技は、実際にも果てさせない（MP をとどめの線より上に残す）
     const forcedEdge = this.girlHook?.('edgeMode', e, skillId);   // 女の子のしくみ（イベントの 1・2 回目は焦らし、最後で果てる）
     const edge = def.category !== 'bind' && !this.bound && (forcedEdge ?? (!def.noEdge && (this.isEdgeSkill(e, skillId) || Boolean(this.sigEdgeHolding?.(e)))));   // noEdge：焦らさない技（お尻シーフのハメハメ）

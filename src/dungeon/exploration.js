@@ -2096,6 +2096,7 @@ export class Exploration extends Emitter {
    *   どっしり：ときどき休む／気まぐれ：ふらつく／群れたがり：仲間のそばへ／背後取り：背中側へ回り込む／せっかち：2 歩
    */
   styleMove(e) {
+    if (this.combat.herdMove?.(e)) return true;   // 追い込み漁・階段の見張り（2026-11-30。combatSpite.js）
     const S = styleCfg(this.B, e);
     const id = S?.id;
     const hero = this.hero;
@@ -2618,12 +2619,15 @@ export class Exploration extends Emitter {
     const hide = sneak ? 1 : this.map.inTallGrass?.(this.hero.tx, this.hero.ty) ? this.B.stages?.[this.map.stageId]?.tallGrass?.hideAggro : null;
     const aware = (seen && pathDist >= 0 && pathDist <= (hide != null ? Math.min(hide, D.aggroRange) : D.aggroRange))
       || (e.lured && pathDist >= 0)
+      || (e.bellTurn != null && (this.turnCount ?? 0) - e.bellTurn <= 1 && pathDist >= 0)   // 鈴の音を聞いた（2026-11-30。combatTactics.bellStep）
       || (boundPhase && pathDist >= 0 && pathDist <= D.bindAggroRange)
       || (style?.id === 'cling' && !boundPhase && pathDist >= 0 && pathDist <= D.aggroRange + style.aggroAdd)   // べったり：遠くからでもついてくる
       || kamo;
     // 経験値の匂い：絶頂が近いほど・経験値が多いほど、遠くの子も嗅ぎつける
     const scent = this.combat.scentRange();
     const scented = !aware && !sneak && scent > 0 && pathDist >= 0 && pathDist <= scent;
+    // 見つかった瞬間（2026-11-29。combatThreat.noticeCheck）：初めて気づいた子は「♡！」で、この番は止まる
+    if (!boundPhase && this.combat.noticeCheck?.(e, { aware, seen, dist, kamo })) return;
     if (scented) this.combat.sniffed(e, { visible: this.map.isVisible(e.tx, e.ty) || this.nearSight(e.tx, e.ty, 1) });
 
     if (boundPhase && this.combat.bound) {
@@ -2647,6 +2651,7 @@ export class Exploration extends Emitter {
 
     // 匂いを嗅ぎつけた子は、見えていなくても寄ってくる
     if (scented && dist > 1) {
+      if (this.combat.shooterRest?.(e, dist)) return;   // 遠距離攻撃の子は、控えめに（2026-11-29）
       this.stepToward(e);
       this.hunterExtraStep(e);
       return;
@@ -2666,6 +2671,7 @@ export class Exploration extends Emitter {
         return;
       }
       if (act === 'move') {
+        if (this.combat.shooterRest?.(e, dist)) return;   // 遠距離攻撃の子は、その場で撃つ・ゆっくり寄る（2026-11-29）
         this.styleMove(e);
         // いいカモ：離れていれば、もう 1 歩すり寄る
         if (kamo && chebyshev(e.tx, e.ty, this.hero.tx, this.hero.ty) >= this.B.kamo.rushFrom && this.stepToward(e)) {

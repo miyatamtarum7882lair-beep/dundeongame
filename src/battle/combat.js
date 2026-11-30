@@ -69,6 +69,13 @@ import { weaknessMethods } from './combatWeakness.js';
 import { sandwichMethods } from './combatSandwich.js';
 import { schemeMethods } from './combatScheme.js';
 import { shotMethods } from './combatShots.js';
+import { threatMethods } from './combatThreat.js';
+import { harvestMethods } from './combatHarvest.js';
+import { tacticsMethods } from './combatTactics.js';
+import { senseShareMethods } from './combatSenseShare.js';
+import { escalationMethods } from './combatEscalation.js';
+import { areaMethods } from './combatAreas.js';
+import { spiteMethods } from './combatSpite.js';
 import { directionMethods } from './combatDirection.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 
@@ -427,6 +434,13 @@ export class Combat extends Emitter {
 }
 
 mixin(Combat,
+  threatMethods,
+  harvestMethods,
+  tacticsMethods,
+  senseShareMethods,
+  escalationMethods,
+  areaMethods,
+  spiteMethods,
   heroMethods,
   sandwichMethods,
   schemeMethods,

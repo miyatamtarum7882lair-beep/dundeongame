@@ -38,7 +38,9 @@ export const counterMethods = {
     if (!C?.enabled || this.bound || this.defeated) return;
     const chain = Math.min(B.showOff.chainMax, run.inviteChain ?? 0);
     // 技を構えている子・連携に入っている子・誘いの印を出している子は、見せつけ返しを構えない
-    const busy = (u) => u.pendingSkill || u.charging || ['combo', 'comboPartner', 'unite', 'finisher', 'backTease', 'npcHunt', 'npcDrain', 'pincer', 'cover', 'chargeUp', 'callAllies', 'primp', 'flee', 'snatch'].includes(u.intent?.kind);
+    const busy = (u) => u.pendingSkill || u.charging || ['combo', 'comboPartner', 'unite', 'finisher', 'backTease', 'npcHunt', 'npcDrain', 'pincer', 'cover', 'chargeUp', 'callAllies', 'primp', 'flee', 'snatch',
+      'kick', 'carry', 'bell', 'spillPick'].includes(u.intent?.kind)   // 2026-11-30：蹴り飛ばし・抱えて運ぶ・鈴・拾う（combatTactics・combatSpite）
+      || Boolean(u.intent?.feint) || u.sealTurns > 0 || Boolean(this.earLockActs?.(u));   // 声真似のふり・封じられた子・耳に吸い付いている子
     const cands = this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.bonding && !u.npcHold && !busy(u)
       && this.exp.map.isVisible(u.tx, u.ty) && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= C.maxDist
       && (u.showOffCooldown ?? -Infinity) <= this.exp.turnCount)

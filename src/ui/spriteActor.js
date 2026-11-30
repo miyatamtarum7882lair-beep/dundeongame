@@ -26,6 +26,26 @@ export class SpriteActor {
     this.action = null;        // { tag, elapsed, loop, missing, duration }
     this.previewIndex = -1;    // M / N で再生しているモーションの位置
     this.ai = {};              // 僧侶・kitten の動き用
+    // 揺れ（2026-11-30）：jiggleK（0〜1。胸の大きい子ほど）・jiggleBand（揺れる帯）・jig（はずみ：強さと、経った秒）
+    this.jiggleK = 0;
+    this.jiggleBand = [0.33, 0.42, 0.5];
+    this.jig = null;
+  }
+
+  /** はずむ（技・誘い・当たったとき。power 0〜1） */
+  bounce(power = 1) {
+    if (!(this.jiggleK > 0)) return;
+    const left = this.jig ? this.jig.power * Math.exp(-this.jig.age * 3) : 0;
+    this.jig = { power: Math.max(left, power), age: 0 };
+  }
+
+  /** いまの揺れ（px）：はずみ（減っていく揺れ）＋歩き・息づかいの小さな揺れ */
+  jiggleNow() {
+    if (!(this.jiggleK > 0)) return 0;
+    let d = this.moving ? Math.sin(this.walkTime * 13) * 0.9 : Math.sin(this.time * 2.4) * 0.35;
+    const j = this.jig;
+    if (j) d += j.power * 3.2 * Math.exp(-j.age * 3.2) * Math.sin(j.age * 17);
+    return d * this.jiggleK;
   }
 
   get sheet() {
@@ -80,6 +100,7 @@ export class SpriteActor {
   update(dt) {
     this.time += dt;
     this.walkTime = this.moving ? this.walkTime + dt : 0;
+    if (this.jig) { this.jig.age += dt; if (this.jig.age > 2) this.jig = null; }
     const a = this.action;
     if (!a) return;
     a.elapsed += dt;
@@ -156,7 +177,8 @@ export class SpriteActor {
       frame = this.standingFrame(sheet);
     }
 
-    drawFrame(g, sheet, frame, fx + offX, fy + offY, { flip });
+    const d = this.jiggleNow();
+    drawFrame(g, sheet, frame, fx + offX, fy + offY, { flip, jiggle: d ? { d, band: this.jiggleBand } : null });
   }
 
   // 高解像度層（gHires）に描く。名前と、いま再生中のモーション名

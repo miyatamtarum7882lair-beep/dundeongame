@@ -30,11 +30,11 @@ const quiet = (t) => { t.c.offerChoice = () => false; t.c.evadeChance = () => 0;
 {
   const t = setup();
   quiet(t);
-  const e = put(t, 'kissDevil');
+  const e = put(t, 'sweetOnee');   // 2026-11-30：キス小悪魔の三連キスは、経験値も吸う技に作り替えた（data/girlEscalation.js）。ももちゃんの技はまき散らすので、甘やかしお姉さんのハート
   const [lv0, ex0] = xp(t.c);
   const mp0 = t.c.hs.mp;
   const eExp0 = e.exp;
-  t.c.useSkill(e, 'kissTriple', {});
+  t.c.useSkill(e, 'sweetHeart', {});
   play(t);
   assert.ok(t.c.hs.mp < mp0, '我慢が削れた');
   assert.deepEqual(xp(t.c), [lv0, ex0], '経験値は減らない');

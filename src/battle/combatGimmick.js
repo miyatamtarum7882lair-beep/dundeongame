@@ -79,6 +79,7 @@ export const gimmickMethods = {
   /** 仕掛けの技を使う（useSkill から）。当てて吸う技の流れには乗らない */
   castSetup(e, skillId) {
     const def = SKILL_DEFS[skillId];
+    this.later?.(0.9, () => { if (this.exp.units.includes(e)) this.escalateAfterSetup?.(e); });   // 看板の技にも、段 2 の副次効果（combatEscalation.js）
     const hero = this.exp.hero;
     const th = this.theme(e);
     e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);

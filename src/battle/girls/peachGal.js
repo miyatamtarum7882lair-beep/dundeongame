@@ -167,6 +167,7 @@ export const peachKit = {
   /** すり寄りの間合い（ウェブのブリッジ）：もやの中に主人公を入れ続ける。離れると、主人公の行く先へ先回りする */
   act(e) {
     if (!flag(this, 'ai') || this.bound) return false;
+    if (e.planned && e.intent && e.intent.kind !== 'move') return false;   // 2026-11-30：予告を守る（技などを予告した番は、先回りしない）
     const hero = this.exp.hero;
     const d = chebyshev(e.tx, e.ty, hero.tx, hero.ty);
     if (d <= auraRadius(this) - 1) return false;

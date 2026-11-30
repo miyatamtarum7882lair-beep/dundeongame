@@ -15,6 +15,7 @@ import { hasCharmAttr } from '../data/charmAttrs.js';
 import { relicEff } from './heroBonus.js';
 import { rareOn } from './rareSkill.js';
 import { guardDrainMul } from './heroTrain.js';
+const ATTR_LABEL = { mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' };
 
 export const weaknessMethods = {
   /**
@@ -153,11 +154,26 @@ export const weaknessMethods = {
    * 吸われる量の倍率（MP・経験値の両方）：部位の弱さ × いまの場面の弱さ × すべてのドレインの倍率。
    * attr：吸っている部位（無ければ 1）。pl：技の当たり（誘いを受けた・必殺技か を見る）
    */
+  /**
+   * 失った能力を、アイコンつきでポップアップ（2026-11-30。ui/battleFx の damage・STYLE_ICON）
+   *   kind：'maxMp'（我慢の最大値）・'guard'（部位への抵抗。attr）・'resist'（耐性。attr）・'rp'（雪辱ポイント）・'mp'・'exp'
+   */
+  lossPopup(kind, amount, { attr = null, delay = 0.25, unit = null } = {}) {
+    const hero = this.exp?.hero;
+    if (!hero || !(amount > 0)) return;
+    const hb = this.body(unit ?? hero);
+    const label = { maxMp: '我慢の最大値', guard: `${attr ? (ATTR_LABEL[attr] ?? attr) : ''}への抵抗`, resist: `${attr ? (ATTR_LABEL[attr] ?? attr) : ''}の耐性`, rp: '雪辱ポイント', mp: '我慢', exp: 'EXP' }[kind] ?? kind;
+    const unitTxt = kind === 'guard' ? '%' : '';
+    this.lossSeq = ((this.lossSeq ?? 0) + 1) % 4;
+    this.fx({ type: 'damage', delay: delay + 0.14 * this.lossSeq, x: hb.x + 46, y: this.head(unit ?? hero).y - 6 - 36 * this.lossSeq, text: `${label} -${Math.round(amount)}${unitTxt}`, style: kind, attr, big: true });
+  },
+
   weakDrainMul(attr = null, pl = null) {
     const p = this.p;
     let m = globalWeakMul(p, this.B);
     if (attr) m *= attrWeakMul(p, attr);
     if (attr) m *= guardDrainMul(p, attr, this.B);   // 鍛えた部位への抵抗（2026-11-29。battle/heroTrain.js）
+    m *= this.surroundDrainMul?.() ?? 1;   // 包囲（2026-11-30。combatTactics.js）
     if (attr === 'mouth') m *= markMul(p, 'mouthDrain');
     if ((this.save.currentRun.shrinkUntil ?? -1) >= (this.exp?.turnCount ?? 0)) m *= 1 + (webCfg(this.p, 'shrinkWitch', this.B)?.shrink?.drainUp ?? 0);   // 小さくする魔女：小さいあいだ   // 負けの証「唇の跡」（投げキッスのバニー）
     if (attr === 'bust') m *= weakMul(p, 'bustSlave') * this.bustAddictMul();   // おっぱいサキュバス：専用の永続デバフ・おっぱい中毒

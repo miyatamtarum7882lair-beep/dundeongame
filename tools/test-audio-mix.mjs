@@ -152,4 +152,22 @@ function setup() {
   k.draw(g);
   assert.ok(alpha <= B.kissMark.alpha + 1e-9, `押された直後も、透けている（${alpha}）`);
 }
+// ---- 2026-11-29：耳元の音（dry）は、響きへ送らない／新しい音・泡の部品が鳴る ----
+{
+  const a = engine();
+  let sends = 0;
+  a.fx = { reverbIn: fakeNode(), input: fakeNode() };
+  const orig = a.ctx.createGain;
+  a.ctx.createGain = () => { sends += 1; return orig(); };
+  a.playSE('lipSmack', { pan: 1, dry: true, clear: true });
+  const dryN = sends;
+  sends = 0;
+  a.advance(1);
+  a.playSE('lipSmack', { pan: 1 });
+  assert.ok(sends > dryN, `耳元の音は、響きへ送らない（${dryN} < ${sends}）`);
+  for (const id of ['heroFlinch', 'spillSplat', 'spillChain', 'collectStir', 'noticeSting', 'spillDrop', 'expLeak', 'spillGulp', 'spillPick', 'spillRegain']) {
+    a.advance(0.5);
+    assert.ok(a.playSE(id, { params: { size: 4, n: 4, amt: 1, huge: true, k: 1 } }), `${id} が鳴る`);
+  }
+}
 console.log('test-audio-mix: ok');

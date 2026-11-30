@@ -149,6 +149,7 @@ export const comboMethods = {
     total.density += dg;
     this.gainDrainExperience(combo.expTo && this.exp.units.includes(combo.expTo) ? combo.expTo : u, res.units);   // 後ろで搾って、前を汚す：前の子が浴びる
     this.comboFx?.(combo, 'hit', i);
+    this.spillComboHit?.(combo, u, i);   // まき散らし（2026-11-29。combatSpill.js）
     // 演出
     const ox = side * (40 + Math.random() * 40);
     const oy = (Math.random() - 0.5) * 50;
@@ -192,6 +193,7 @@ export const comboMethods = {
     const add = (id, turns) => this.handleEvents(this.conditions.addStatus(id, turns), a, null);
     if (def.status) add(def.status.id, def.status.turns);
     this.comboFx?.(combo, 'finish');   // 女の子の組：決めの効果（デバフ・まき散らし・盗む など）
+    this.spillComboFinish?.(combo);   // まき散らし（2026-11-29。どの組み合わせ技でも。こぼせる子がいると多い）
     if (this.comboEntry?.(combo)) this.comboBondGain(this.comboEntry(combo), 'finish', this.comboUnits(combo));   // 組の絆・組の子のウェブ
     for (const u of [a, b, combo.c].filter(Boolean)) {
       const condId = conditionOfRace(u.speciesId);
@@ -268,7 +270,7 @@ export const comboMethods = {
     const range = nar ? Math.max(C.intentPartnerRange, nar.partnerRange) : C.intentPartnerRange;
     const trio = this.trioReady?.(e, range);
     if (trio && Math.random() < (this.B.girlCombo?.trioChance ?? 0.5)) {
-      return { kind: 'combo', partnerId: trio.p.id, thirdId: trio.q.id, trioId: trio.entry.id, mark: this.lureMarkTile(e), comboName: trio.entry.name, unique: true };
+      return { kind: 'combo', partnerId: trio.p.id, thirdId: trio.q.id, trioId: trio.entry.id, mark: this.comboMarkTile(e, trio.p), comboName: trio.entry.name, unique: true };
     }
     const p = this.comboPartnerOf(e, range);
     if (!p) return null;
@@ -277,7 +279,34 @@ export const comboMethods = {
     const chance = C.intentChance * bondMul * (nar?.intentMul ?? 1) * this.tuning().showFreq * this.lureFreqMul(e.speciesId, 'combo') * (this.floorCfg().comboMul ?? 1);
     if (Math.random() >= chance) return null;
     const combo = this.comboOf(e, p);
-    return { kind: 'combo', partnerId: p.id, mark: this.lureMarkTile(e), comboName: combo.def.name, unique: combo.kind === 'unique' };
+    return { kind: 'combo', partnerId: p.id, mark: this.comboMarkTile(e, p), comboName: combo.def.name, unique: combo.kind === 'unique' };
+  },
+
+  /**
+   * 「二人の間に入る」印のマス（2026-11-30）。前は、構えた子の隣で、主人公から 1 歩で乗れるマスだけだったので、
+   *   その子が 2 マス以上離れていると、印が出なかった。いまは二人の間（二人ともの隣）のマスを選ぶ：
+   *   ① 主人公から 1 歩で乗れる、二人ともの隣 ② 主人公から 1 歩で乗れる、どちらかの隣 ③ 二人の真ん中に近い空いた床（乗れなくても、印は見せる）
+   */
+  comboMarkTile(e, p) {
+    const ex = this.exp;
+    const hero = ex.hero;
+    if (!p) return this.lureMarkTile(e);
+    const free = (x, y) => ex.walk(x, y) && !ex.unitAt(x, y) && !(x === hero.tx && y === hero.ty);
+    const oneStep = (x, y) => chebyshev(x, y, hero.tx, hero.ty) === 1;
+    const near = (x, y, u) => chebyshev(x, y, u.tx, u.ty) <= 1;
+    const mx = (e.tx + p.tx) / 2;
+    const my = (e.ty + p.ty) / 2;
+    let best = null;
+    const R = Math.max(2, Math.ceil(chebyshev(e.tx, e.ty, p.tx, p.ty) / 2) + 1);
+    for (let y = Math.floor(my) - R; y <= Math.ceil(my) + R; y++) for (let x = Math.floor(mx) - R; x <= Math.ceil(mx) + R; x++) {
+      if (!free(x, y)) continue;
+      const both = near(x, y, e) && near(x, y, p);
+      const either = near(x, y, e) || near(x, y, p);
+      const rank = (both && oneStep(x, y) ? 0 : either && oneStep(x, y) ? 1 : both ? 2 : 3);
+      const d = rank * 100 + Math.hypot(x - mx, y - my) + 0.1 * chebyshev(x, y, hero.tx, hero.ty);
+      if (!best || d < best.d) best = { x, y, d };
+    }
+    return best ? { x: best.x, y: best.y } : this.lureMarkTile(e);
   },
 
   /**

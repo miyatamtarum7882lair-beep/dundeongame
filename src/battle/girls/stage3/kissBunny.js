@@ -82,7 +82,8 @@ function kissHitFx(c, e, s, C) {
   if (s >= 4) c.fx({ type: 'flash', color: '#ff4f7a', alpha: Math.min(0.4, 0.15 + 0.05 * s) });
   c.fx({ type: 'callout', x: hb.x + 34, y: hy - 34 - 4 * Math.min(5, s), text: s >= 2 ? `ちゅっ♡ ×${s}` : 'ちゅっ♡', color: '#ff4f7a', size: 20 + 4 * Math.min(5, s), life: 1.2, rise: 14, wobble: 0.08 });
   // 音：連続の数で変わる・投げた子の方向から
-  const at = from ? { tx: from.tx, ty: from.ty } : {};
+  const ear = c.shotEarOf?.(from) ?? null;   // 左右から：その耳からだけ（2026-11-29）
+  const at = ear ? { ear } : from ? { tx: from.tx, ty: from.ty } : {};
   for (const x of HIT_SE[Math.min(HIT_SE.length - 1, s - 1)] ?? HIT_SE[0]) c.emit('se', { ...at, id: x.id, delay: x.delay ?? 0, gain: 0.9 + 0.08 * s, params: { double: Boolean(x.double) } });
   // まき散らし（2026-11-29）：当たると、経験値がこぼれる。連続 2 回ごとに +1・4 連から能力も
   c.spillFrom?.(from ?? e, (C.spill ?? 1) + Math.floor((s - 1) / 2), { piece: s >= 4 && Math.random() < 0.3, label: s >= 2 ? `投げキッスで、こぼれた（連続 ×${s}）` : '投げキッスで、こぼれた', log: `投げキッスが当たって、経験値がこぼれた${s >= 2 ? `（連続 ×${s}）` : ''}` });
@@ -118,7 +119,8 @@ export const kissBunnyKit = {
       if (k.t < k.dur) continue;
       kisses.splice(kisses.indexOf(k), 1);
       const owner = this.exp.units.find((u) => u.id === k.owner);
-      if (hero && hero.tx === k.tx && hero.ty === k.ty && !this.bound && !this.defeated) kissLanded(this, owner);
+      if (hero && hero.tx === k.tx && hero.ty === k.ty && !this.bound && !this.defeated && !this.climax.isAfterglow?.()) kissLanded(this, owner);   // 余韻のあいだは、効かない（2026-11-30）
+      else if (hero && hero.tx === k.tx && hero.ty === k.ty) { /* 余韻：ほどけて消える（床にも残らない） */ }
       else if (this.exp.map.isWalkable(k.tx, k.ty)) {
         if (this.exp.kbStreak?.n >= 2 && owner) this.speak(owner, 'あ、よけた……連続、切れちゃった');
         if (this.exp.kbStreak) this.exp.kbStreak.n = 0;   // 外れた：連続が切れる

@@ -431,6 +431,8 @@ export const girlComboMethods = {
   comboTactic(e) {
     const G = this.B.girlCombo;
     if (!G?.ai || this.bound || this.solo || this.defeated || e.dormant || e.seated || e.caged) return false;
+    // 2026-11-30：予告を守る。技・様子見・拾うなどを予告した子は、組の位置取りをしない（動くのは、予告が「接近」「連携待ち」の子と、予告の出ていない子だけ）
+    if (e.planned && e.intent && !['move', 'comboPartner'].includes(e.intent.kind)) return false;
     const ex = this.exp;
     const hero = ex.hero;
     const d = chebyshev(e.tx, e.ty, hero.tx, hero.ty);

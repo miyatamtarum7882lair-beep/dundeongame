@@ -161,6 +161,7 @@ export const skillMethods = {
     const run = this.save.currentRun;
     run.skillCd ??= {};
     run.skillCd[id] = this.skillCooldown(id);
+    run.lastHeroSkill = id;   // 写し取り（combatEscalation.js）
     this.actedThisTurn = true;
     const hero = this.exp.hero;
     const hb = this.body(hero);

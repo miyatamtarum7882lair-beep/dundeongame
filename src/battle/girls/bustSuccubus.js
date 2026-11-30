@@ -164,6 +164,7 @@ export const succKit = {
   /** 上から目線（ウェブのブリッジ）：主人公の正面に回る */
   act(e) {
     if (!flag(this, 'ai') || this.bound) return false;
+    if (e.planned && e.intent && e.intent.kind !== 'move') return false;   // 2026-11-30：予告を守る（技・様子見などを予告した番は、立ち回りで動かない）
     const hero = this.exp.hero;
     const d = hero.dir ?? { dx: 0, dy: 1 };
     const fx = hero.tx + (d.dx || 0);

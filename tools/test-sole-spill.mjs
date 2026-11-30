@@ -279,6 +279,7 @@ for (const id of ['spillDrop', 'spillSkill', 'spillNode', 'spillPick', 'spillReg
   const e = put(t, 'soleImp', 1);
   t.c.hs.level = 3000;
   t.save.currentRun.hero.exp = 1e12;
+  t.exp.map.explored?.fill(1);   // 散らばり方だけを見る（見えるマスかどうかは、別のテスト）
   const tiles = new Set();
   for (let k = 0; k < 6; k++) {
     t.c.spillFrom(e, 4);
@@ -286,15 +287,14 @@ for (const id of ['spillDrop', 'spillSkill', 'spillNode', 'spillPick', 'spillReg
   }
   const drops = t.c.spills().reduce((n, s) => n + (s.count ?? 1), 0);
   assert.ok(tiles.size >= Math.min(drops * 0.6, 40), `いろいろなマスに落ちる（${tiles.size} マス / ${drops} 粒）`);
-  assert.ok(t.c.spills().length <= SP.maxOnMap, '床の上限は守る');
-  // 床の上限に届いても、空いた床があれば、そちらへ（いちばん古い小さな雫が消える）
+  // 2026-11-29：床の雫の上限は、なくした（たくさんあっても、古い雫は消えない）
   const list = t.c.spills();
-  list.length = 0;   // 近くの床は空けておく（床の上限だけを、遠くの雫で埋める）
-  while (list.length < SP.maxOnMap) list.push({ x: -100 - list.length, y: -100, kind: 'exp', exp: 1, units: 0, count: 1, size: 1, born: -1 });
-  const before = new Set(list.map((s) => `${s.x},${s.y}`));
-  const tile = withRandom(0.99, () => t.c.spillDropTile());   // 重ねるくじは外れ
-  assert.ok(tile && !before.has(`${tile.x},${tile.y}`), `上限でも、空いた床に落ちる（${JSON.stringify(tile)}・${t.c.spills().filter((s) => s.x >= 0).length}）`);
-  assert.equal(list.length, SP.maxOnMap - 1, 'いちばん古い雫が消えた');
+  list.length = 0;
+  for (let i = 0; i < 200; i++) list.push({ x: -100 - i, y: -100, kind: 'exp', exp: 1, units: 0, count: 1, size: 1, born: -1 });
+  const tile = withRandom(0.99, () => t.c.spillDropTile());
+  assert.ok(tile && tile.x >= 0, '空いた床に落ちる');
+  assert.equal(list.length, 200, '上限が無い：古い雫は消えない');
+  assert.equal(SP.maxOnMap, undefined);
 }
 
 // ---- 2026-11-28：女の子が拾うと、ゴクッ（大きいほど大きく。主人公に聞かせる） ----
@@ -403,6 +403,7 @@ for (const id of ['spillDrop', 'spillSkill', 'spillNode', 'spillPick', 'spillReg
   const e = put(t, 'soleImp', 1);
   const g = put(t, 'nekoMaid', -4);
   t.c.hs.mp = t.c.hs.maxMp;
+  t.c.heroAtWall = () => false;   // 壁ぎわだと長く続く（spillBind.wall）ので、ここでは壁ぎわでない
   t.c.startBound(e, 'soleSpillBind', true, { answer: 'charge', drainMul: 1 });
   assert.ok(t.c.bound?.spill, 'こぼれ拘束になった');
   const count = () => t.c.spills().reduce((n, x) => n + (x.count ?? 1), 0);
@@ -674,5 +675,71 @@ for (const id of ['spillDrop', 'spillSkill', 'spillNode', 'spillPick', 'spillReg
   const plain = run(false, false);
   const strong = run(true, true);
   assert.ok(strong > plain * 1.5, `こぼれる量：ふつう ${plain} → ウェブ・壁ぎわ ${strong}`);
+}
+// ---- 組み合わせ技でも、こぼれる（2026-11-29） ----
+{
+  const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
+  const K = B.girls.soleImp.spill.combo;
+  // 組のデータに「こぼす」効果が無い組み合わせ技（汎用・まとまり・ほかの女の子の組）
+  const { GIRL_COMBOS } = await import('../src/data/girlCombos.js');
+  const ids = ['nekoMaid', 'kissDevil', 'loveBunny', 'sexyBunny', 'twinAngel', 'pinkBreathImp', 'thiefChan'];
+  let pair = null;
+  for (let i = 0; i < ids.length && !pair; i++) for (let j = i + 1; j < ids.length && !pair; j++) {
+    const t = setup();
+    const a = t.exp.spawnEnemy(ids[i], t.hero.tx + 1, t.hero.ty, 30);
+    const b = t.exp.spawnEnemy(ids[j], t.hero.tx - 1, t.hero.ty, 30);
+    const combo = t.c.comboOf(a, b);
+    if (!t.c.comboOwnSpill(combo) && !t.c.spillerOf(a) && !t.c.spillerOf(b) && !t.c.comboEntry(combo)?.fx?.some((f) => f.do === 'pick' || f.do === 'swallow')) pair = { t, a, b, combo };
+  }
+  assert.ok(pair, '試す組が見つかる');
+  const { t, a, b } = pair;
+  t.c.later = (_s, fn) => fn();
+  withRandom(0.01, () => t.c.comboAttack(a, b));
+  const n = t.c.spills().filter((s) => s.kind === 'exp').length;
+  assert.ok(n >= 2, `こぼせる子のいない組み合わせ技でも、こぼれる（${n}）`);
+  // こぼせる子（あしうら小悪魔）が入ると、多い・連鎖に数える
+  const u = setup();
+  u.c.later = (_s, fn) => fn();
+  const s1 = u.exp.spawnEnemy('soleImp', u.hero.tx + 1, u.hero.ty, 30);
+  const s2 = u.exp.spawnEnemy('nekoMaid', u.hero.tx - 1, u.hero.ty, 30);
+  assert.ok(u.c.spillerOf(s1) && !u.c.spillerOf(s2));
+  const combo2 = u.c.comboOf(s1, s2);
+  const chain0 = u.c.spillChainNow();
+  let burst = 0;
+  u.c.on('log', (k, p) => { if (k === 'girlNote' && /組み合わせ技の決め/.test(p.text)) burst = Number(p.text.match(/(\d+) つぶん/)?.[1] ?? 0); });
+  withRandom(0.99, () => u.c.spillComboFinish(combo2));
+  assert.ok(burst >= (u.c.comboOwnSpill(combo2) ? 0 : K.finishN) + K.spillerFinish, `決め：こぼせる子のぶん多い（${burst}）`);
+  assert.ok(u.c.spillChainNow() > chain0, 'こぼれ連鎖に数える');
+  // データに「こぼす」効果がある組（踏みこぼしの媚薬）：決めのぶんは、こぼせる子の上乗せだけ（二重にならない）
+  const w = setup();
+  const w1 = w.exp.spawnEnemy('soleImp', w.hero.tx + 1, w.hero.ty, 30);
+  const w2 = w.exp.spawnEnemy('witchSuccubus', w.hero.tx - 1, w.hero.ty, 30);
+  const combo3 = w.c.comboOf(w1, w2);
+  if (w.c.comboOwnSpill(combo3)) {
+    let n3 = 0;
+    w.c.on('log', (k, p) => { if (k === 'girlNote' && /組み合わせ技の決め/.test(p.text)) n3 = Number(p.text.match(/(\d+) つぶん/)?.[1] ?? 0); });
+    withRandom(0.99, () => w.c.spillComboFinish(combo3));
+    assert.ok(n3 <= 2 * K.spillerFinish + 2, `データにこぼす効果がある組は、上乗せだけ（${n3}）`);
+  }
+  void GIRL_COMBOS;
+}
+// ---- 2026-11-29：大量にまき散らしても、雫が消えない（見ていない暗いマスに落ちて、描かれなかった） ----
+{
+  const t = setup();
+  const e = put(t, 'soleImp', 1);
+  t.c.hs.level = 3000;
+  t.save.currentRun.hero.exp = 1e12;
+  const m = t.exp.map;
+  const H = t.hero;
+  // 主人公のまわり 4 マスだけ、見たことがある
+  m.explored.fill(0);
+  for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const x = H.tx + dx; const y = H.ty + dy; if (x >= 0 && y >= 0 && x < m.w && y < m.h) m.explored[y * m.w + x] = 1; }
+  let made = 0;
+  for (let k = 0; k < 25; k++) made += t.c.spillFrom(e, 4);
+  for (let k = 0; k < 6; k++) t.c.spillPiece(e, t.c.spillTiles(1)[0], { force: true });
+  const list = t.c.spills();
+  assert.ok(made > 0 && list.length > 0, `こぼれた（${made} 回・${list.length} マス）`);
+  const hidden = list.filter((s) => !m.explored[s.y * m.w + s.x]);
+  assert.equal(hidden.length, 0, `すべての雫が、見えるマスにある（見えない ${hidden.length} / ${list.length}）`);
 }
 console.log('sole spill: ok');

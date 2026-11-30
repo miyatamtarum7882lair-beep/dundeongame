@@ -135,14 +135,15 @@ const put = (t, id, dx, dy = 0) => { const q = t.exp.freeNear(t.hero.tx + dx, t.
   assert.ok(t2.c.spills().reduce((n, x) => n + (x.count ?? 1), 0) - n0 <= 2 * B.girls.soleImp.spill.split, 'こぼれぬ器：量が半分');
 }
 {
-  // 拾い戻しの手：まわり 1 マスも
+  // 拾い戻しの手（2026-11-30：効果はなくした）：拾い戻せるのは、そのマスだけ
   const t = setup();
   const e = put(t, 'soleImp', 1);
   t.p.baseUpgrades = { ...(t.p.baseUpgrades ?? {}), reclaim: 1 };
   const T = { x: t.hero.tx + 3, y: t.hero.ty };
   t.c.spills().push({ x: T.x, y: T.y, kind: 'exp', exp: 5, units: 0, count: 1, size: 1 }, { x: T.x + 1, y: T.y, kind: 'exp', exp: 5, units: 0, count: 1, size: 1 });
   t.c.spillHeroStep(T.x, T.y);
-  assert.equal(t.c.spills().length, 0, 'となりのこぼれも、まとめて拾い戻した');
+  assert.equal(t.c.spills().length, 1, 'となりのこぼれは、拾い戻さない（そのマスだけ）');
+  assert.deepEqual({ x: t.c.spills()[0].x, y: t.c.spills()[0].y }, { x: T.x + 1, y: T.y });
   void e;
 }
 console.log('hero web outer: ok');

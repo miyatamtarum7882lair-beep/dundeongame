@@ -92,8 +92,8 @@ const units = (t) => t.c.spills().reduce((n, s) => n + (s.kind === 'exp' ? s.cou
   t.c.shotDirFx(r, 'kiss');
   assert.equal(t.save.currentRun.crossHits, 1, '左右からそろって：挟み撃ち');
   assert.ok(weakPct(t.save.persistent, 'ear') - w0 >= B.shots.sideEarPct * B.shots.cross.earMul, '両耳キス：耳にとても弱くなる');
-  const pans = new Set(ses.filter((x) => x.id === 'lipSmack' && x.pan != null).map((x) => Math.sign(x.pan)));
-  assert.ok(pans.has(1) && pans.has(-1), '両耳に、音が残る');
+  const ears = new Set(ses.filter((x) => x.id === 'lipSmack' && x.ear).map((x) => x.ear));
+  assert.ok(ears.has('L') && ears.has('R'), '両耳に、音が残る（それぞれの耳だけ）');
   assert.ok(t.c.hs.mp < mp0, '我慢を多く吸われる');
   // 遅すぎると、挟み撃ちにならない
   t.c.shotClock = 20;

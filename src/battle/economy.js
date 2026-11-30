@@ -175,6 +175,7 @@ export class Economy {
       const hs = c.hs;
       hs.maxMp = Math.max(1, hs.maxMp - this.B.baseUpgradeValues.maxMp);
       hs.mp = Math.min(hs.mp, hs.maxMp);
+      c.lossPopup?.('maxMp', this.B.baseUpgradeValues.maxMp);   // アイコンつき（2026-11-30）
     }
     const up = BASE_UPGRADES[id];
     const hero = c.exp.hero;

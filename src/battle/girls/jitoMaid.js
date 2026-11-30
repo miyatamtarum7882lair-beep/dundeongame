@@ -244,6 +244,7 @@ export const maidKit = {
   /** 先読み（ウェブのブリッジ）：主人公のよく向く方向を覚えて、その先に立つ。正面（殴られるマス）からは外れる */
   act(e) {
     if (!flag(this, 'ai') || this.bound) return false;
+    if (e.planned && e.intent && e.intent.kind !== 'move') return false;   // 2026-11-30：予告を守る（技・様子見などを予告した番は、立ち回りで動かない）
     const hero = this.exp.hero;
     const run = this.save.currentRun;
     const A = cfg(this).ai;

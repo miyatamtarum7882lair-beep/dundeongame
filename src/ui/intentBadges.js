@@ -28,7 +28,11 @@ export const INTENT_STYLE = {
   chargeUp: { label: '溜め', color: '#ffb020', heart: true },
   callAllies: { label: '仲間を呼ぶ', color: '#ffd36b', heart: false },
   primp: { label: 'おめかし', color: '#ff9fd0', heart: false },
-  flee: { label: '逃げようとしている', color: '#c9b8ff', heart: false }
+  flee: { label: '逃げようとしている', color: '#c9b8ff', heart: false },
+  spillPick: { label: 'こぼれを拾う', color: '#ff7ab8', heart: false },
+  carry: { label: '抱えて運ぶ', color: '#ff9fd0', heart: true },   // 2026-11-30（combatTactics.js）
+  kick: { label: '雫を蹴り飛ばす', color: '#ff7ab8', heart: false },   // 2026-11-30（combatSpite.js）
+  bell: { label: '鈴をつける', color: '#ffd36b', heart: false }   // 2026-11-30：雫を拾いに行く（combatSpill.spillSeekPlan）
 };
 
 // 床に出す予告：突進の通り道（矢印）・範囲技の届くマス・挟み撃ちのマス
@@ -397,13 +401,15 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
     // 受けても果てない技：（焦らし）。果てる技は、そのまま（拘束の予告は変えない）
     if (it.feint) sub = '……？';   // 偽りの予告：様子見のはずが、何か企んでいる（見破る手がかり）
     if (it.sub) sub = it.sub;   // 予告ごとの説明（こぼれ連鎖の大技 など）
-    if (it.kind === 'chargeUp') sub = `「${nameOf ? nameOf(u) : ''}」${it.step ? `溜め ${it.step}/${it.of}` : '溜めはじめ'}・届く ${it.range ?? '?'} マス（離れるか、叩いて崩す）`;
+    if (it.kind === 'chargeUp') sub = `「${nameOf ? nameOf(u) : ''}」${it.step ? `溜め ${it.step}/${it.of}` : '溜めはじめ'}（叩いて崩す。離れても、詰め寄ってくる）`;
     if (it.kind === 'callAllies' || it.kind === 'primp') sub = 'この番に叩けば、止められる';
     if (it.kind === 'cover') sub = `${it.allyName ?? '仲間'}を、かばう`;
     if (it.kind === 'pincer') sub = '両側から挟まれる';
     if (it.kind === 'flee') sub = '逃げきられると、回復される';
-    if (u.telegraph?.kind === 'path') sub = sub ? `${sub}（矢印から外れれば空振り）` : '矢印から外れれば空振り';
-    if (u.telegraph?.kind === 'area') sub = sub ? `${sub}（塗られたマスの外へ）` : '塗られたマスの外へ出れば外れる';
+    if ((it.kind === 'carry' || it.kind === 'bell' || it.kind === 'kick') && it.sub) sub = it.sub;
+    if (u.telegraph?.sure) sub = sub ? `${sub}（溜めて当てる：逃げても外れない）` : '溜めて当てる：逃げても外れない';   // 2026-11-30：大技
+    else if (u.telegraph?.kind === 'path') sub = sub ? `${sub}（矢印から外れれば空振り）` : '矢印から外れれば空振り';
+    else if (u.telegraph?.kind === 'area') sub = sub ? `${sub}（塗られたマスの外へ）` : '塗られたマスの外へ出れば外れる';
     if (it.tasteEdge) sub = `♡ 好み：まだ薄い（濃くなるまで焦らす）${sub ? `　${sub}` : ''}`;
     let base = it.label ?? (it.edge ? `${st.label}（焦らし）` : st.label);
     if (!it.label && it.kind === 'bind' && it.skillId && isSpillBind(it.skillId)) base = 'こぼれ拘束';   // 2026-11-29：こぼれ拘束は、名前で

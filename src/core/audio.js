@@ -101,6 +101,25 @@ export const SYNTH = {
     tone(rig, { type: 'sine', f0: 82, f1: 44, start: 0.025, dur: 0.22, gain: 0.2 });
     noise(rig, { filter: 'lowpass', f0: 620, f1: 160, q: 0.8, dur: 0.12, gain: 0.26, attack: 0.002 });
   },
+  // 身体検査（2026-11-30。combatHarvest.inspectTick）：するりとなぞる指（こすれ）と、確かめるような小さな鈴、ふふっという息
+  inspectScan(rig) {
+    for (let i = 0; i < 3; i++) noise(rig, { filter: 'bandpass', f0: 2200 - 300 * i, f1: 1400, q: 2, start: 0.12 * i, dur: 0.14, gain: 0.05, attack: 0.04 });
+    chime(rig, { f: 1319, start: 0.4, dur: 0.6, gain: 0.04 });
+    chime(rig, { f: 1568, start: 0.55, dur: 0.6, gain: 0.035 });
+  },
+  // 余韻に入った（2026-11-30）：ふうっと長い息と、遠くの柔らかい鈴（落ち着きを取り戻す）
+  afterglowCalm(rig) {
+    noise(rig, { filter: 'bandpass', f0: 900, f1: 500, q: 0.8, dur: 1.4, gain: 0.05, attack: 0.5 });
+    chime(rig, { f: 659, start: 0.3, dur: 1.6, gain: 0.04, bright: 0.6 });
+    chime(rig, { f: 494, start: 0.9, dur: 1.8, gain: 0.03, bright: 0.5 });
+  },
+  // 見つかった（2026-11-29。combatThreat.noticeCheck）：鋭い「ジャン」と、きゅんと上がる甘い音、どくんと 1 回
+  noticeSting(rig) {
+    for (const f of [311, 466, 698]) tone(rig, { type: 'sawtooth', f0: f, f1: f * 0.985, dur: 0.32, gain: 0.05, attack: 0.004 });
+    noise(rig, { filter: 'highpass', f0: 4200, f1: 2600, q: 0.7, dur: 0.12, gain: 0.08, attack: 0.002 });
+    vib(rig, { type: 'triangle', f0: 1046, f1: 1568, start: 0.06, dur: 0.24, gain: 0.08, attack: 0.01, vibHz: 14, vibDepth: 24 });
+    heartbeat(rig, { start: 0.12, gain: 0.45 });
+  },
   // 構え：「きゅん」と上がる甘い音と、小さな鼓動
   warning(rig) {
     vib(rig, { type: 'triangle', f0: 880, f1: 1319, dur: 0.22, gain: 0.1, attack: 0.01, vibHz: 12, vibDepth: 20 });
@@ -313,7 +332,8 @@ export class AudioEngine {
       this.muffleBgm.frequency.value = 20000;
       this.seBus.connect(this.muffleFilter);
       this.bgmBus.connect(this.muffleBgm);
-      this.muffleBgm.connect(this.master);
+      this.bgmCalm = this.ctx.createGain();   // 余韻の静けさ（2026-11-30。setCalm）：BGM だけ小さく
+      this.muffleBgm.connect(this.bgmCalm).connect(this.master);
       const F = this.B.audio.fx;
       this.fx = F?.enabled ? buildSeMaster(this.ctx, F, this.master) : null;   // 効果音の仕上げ（core/seMaster.js）：コンプ・リミッター・低音の倍音・つや・共通の残響
       this.muffleFilter.connect(this.fx ? this.fx.input : this.master);
@@ -348,6 +368,22 @@ export class AudioEngine {
     this.applyVolume();
   }
 
+  /**
+   * 余韻の静けさ（2026-11-30）：k（0〜1）で、BGM だけを小さく（calmGain まで）・高い音を落として（calmHz まで）、遠くで鳴っているように。
+   *   ゆっくり変わる（calmSec）。効果音は変えない
+   */
+  setCalm(k) {
+    const C = this.B.audio.calm ?? {};
+    const v = clamp(k ?? 0, 0, 1);
+    if (this.calmK === v) return;
+    this.calmK = v;
+    if (!this.ctx || !this.bgmCalm) return;
+    const t = this.ctx.currentTime;
+    const sec = C.sec ?? 1.2;
+    this.bgmCalm.gain.setTargetAtTime(1 - (1 - (C.gain ?? 0.45)) * v, t, sec / 3);
+    this.applyMuffle();
+  }
+
   // 周りの音のこもり（0: なし 〜 1: 強くこもる）
   setMuffle(amount) {
     // 両耳をふさがれても、音はこもらせない（こもり自体をやめた。B.audio.muffleEnabled で戻せる）
@@ -360,7 +396,8 @@ export class AudioEngine {
     const a = this.muffle ?? 0;
     const hz = 20000 * Math.pow(this.B.audio.muffleMinHz / 20000, a);
     this.muffleFilter.frequency.setTargetAtTime(hz, this.ctx.currentTime, 0.15);
-    this.muffleBgm?.frequency.setTargetAtTime(hz, this.ctx.currentTime, 0.15);
+    const calmHz = 20000 * Math.pow((this.B.audio.calm?.hz ?? 1400) / 20000, this.calmK ?? 0);   // 余韻：BGM の高い音を落とす
+    this.muffleBgm?.frequency.setTargetAtTime(Math.min(hz, calmHz), this.ctx.currentTime, (this.B.audio.calm?.sec ?? 1.2) / 3);
   }
 
   // false でモノラル（左右の定位と背後のこもりをなくす）
@@ -393,7 +430,8 @@ export class AudioEngine {
   // 戻り値: 鳴らせたら true（ロック解除前は false）
   // exact: true で、ピッチの揺らぎを付けない（録音した声などに使う）
   // clear: true で、こもりフィルタを通さない（耳元で鳴る音）
-  playSE(id, { pan = 0, gain = 1, behind = false, ally = false, vertical = 0, params = {}, exact = false, clear = false } = {}) {
+  // dry（2026-11-29）：響きへ送らない（耳元で、その耳だけから聞こえる音）
+  playSE(id, { pan = 0, gain = 1, behind = false, ally = false, vertical = 0, params = {}, exact = false, clear = false, dry = false } = {}) {
     const def = SE_TABLE[id];
     if (!def) {
       console.warn(`未定義のSEです: ${id}`);
@@ -452,7 +490,7 @@ export class AudioEngine {
     }
     node.connect(clear ? this.clearBus : this.seBus);
     // 部屋の響きへ送る（耳元の音は乾いて近く、背後の音は響いて遠く。SE_TABLE の reverb で個別に）
-    if (this.fx) {
+    if (this.fx && !dry) {
       const send = ctx.createGain();
       send.gain.value = (def.reverb ?? (clear ? F.reverbClear ?? 0.05 : F.reverbSend ?? 0.14)) * (behind ? F.behindReverbMul ?? 1.8 : 1) * (this.seSilenced ? 0 : this.volume.se);
       node.connect(send).connect(this.fx.reverbIn);

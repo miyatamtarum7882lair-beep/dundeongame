@@ -233,7 +233,7 @@ export const STAGE2_GIRL_CFG = {
     flow: 'stomp',   // 技で果てる流れ：踏みつけ拍子（data/climaxFlows.js）
     // 踏みこぼし（2026-11-23。battle/combatSpill.js）：足の技でほぐされると、主人公の経験値がこぼれて床に落ちる（1 粒 = いまのレベルの unitRate の段数）。
     //   perHit：技ごとの粒の数（chance：そのうち、こぼれる確率）／course：按摩屋さんのコースごと／looseBonus：ほぐれがこの値以上で +1 ずつ（ウェブ「こぼれやすい体」で leakyAt も）
-    //   spread：主人公から何マスに落ちるか／maxOnMap：床に置ける粒の数／web：加護（拠点の強化の段）もこぼれる確率（最後のコース・奥義・にゅっこにゅっこ（ウェブ））・その階で perFloor まで
+    //   spread：主人公から何マスに落ちるか（2026-11-29：床に置ける粒の上限 maxOnMap は、なくした）／web：加護（拠点の強化の段）もこぼれる確率（最後のコース・奥義・にゅっこにゅっこ（ウェブ））・その階で perFloor まで
     //   pick：拾ったときに進むウェブの点（selfMul：あしうら小悪魔が拾うと、この倍）／seek：拾いに行くマス数と確率（あしうら小悪魔・ほかの子・ウェブ「みんなで拾おっ」）
     //   lifeTurns：こぼれ経験値は、このターン数で床にしみこんで消える（スキル・ノードは消えない）
     //   gapSec：拍が足りない技（1 拍の技など）で、2 つ目からこぼれる間隔（等間隔）
@@ -241,7 +241,7 @@ export const STAGE2_GIRL_CFG = {
     //     同じマスに落ちた粒は、ひとつにまとまって大きくなる（小→中→大。mergeChance：もうある雫のマスへ落ちる確率）
     //   by（2026-11-28）：あしうら小悪魔のほかに、まき散らさせる子（脚・お尻で押しつぶす子）。技 → [何つぶん, 確率, 言葉]。最後の拍で
     //   2026-11-29：4 段目「特大」（同じマスに hugeAt 粒から）。特大を飲み込んだ子は ×hugeMul で育つ
-    spill: { unitRate: 0.005, spread: [2, 6], spreadMore: 3, split: 4, mergeChance: 0.25, maxOnMap: 90, hugeAt: 4, hugeMul: 1.25,
+    spill: { unitRate: 0.005, spread: [2, 6], spreadMore: 3, split: 4, mergeChance: 0.25, hugeAt: 4, hugeMul: 1.25,
       // 2026-11-29：まき散らしの技を受けて climaxPrimeTurns ターンのうちに果てると、絶頂のドレインのたびに climaxSpill.n つぶん（chance・能力は pieceChance）
       //   倒れたら、まわり range マスの子が、床の雫を回収していく（tickSec ごとに perTick 粒。ゴクッは gulpEvery 粒に 1 回）
       climaxPrimeTurns: 8, climaxSpill: { n: 1, chance: 0.85, pieceChance: 0.05 },
@@ -269,6 +269,10 @@ export const STAGE2_GIRL_CFG = {
         small: { nAdd: 1, secAdd: 4, pieceAdd: 0.12, webChance: 0.3, webMax: 2, witch: { nAdd: 1, everySec: 1, secAdd: 2, callRange: 4 } } },
       // こぼれ連鎖の大技（2026-11-29）：連鎖 habitAt で「ぜんぶ搾り出す」を構える（次のターン）。隣にいれば n つぶん＋能力 pieces こ。離れるか、叩けば止まる
       finale: { n: 4, pieces: 3 },
+      // 組み合わせ技のまき散らし（2026-11-29。combatSpill.spillComboHit・spillComboFinish）：前は、データに「こぼす」効果がある組しか、こぼれなかった。
+      //   一撃ごと：hitChance（データにこぼす効果がある組は 0）＋ こぼせる子 1 人ごとに spillerHit で 1 つぶん
+      //   決め：finishN（同じく）＋ こぼせる子 1 人ごとに spillerFinish つぶん。こぼせる子がいれば、こぼれ連鎖に数え（chain）、pieceChance で能力も
+      combo: { hitChance: 0.25, spillerHit: 0.2, finishN: 1, spillerFinish: 1, chain: true, pieceChance: 0.2 },
       // 口移し（2026-11-29）：雫を拾った子が、chance で隣の子へ口移しで渡す。渡された子は ×mul で育つ
       mouthPass: { chance: 0.3, mul: 2 }, harvest: { range: 12, tickSec: 0.18, perTick: 2, gulpEvery: 3 }, lifeTurns: 30, gapSec: 0.32,
       by: {

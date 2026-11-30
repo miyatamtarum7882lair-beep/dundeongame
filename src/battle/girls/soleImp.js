@@ -435,12 +435,22 @@ export const soleKit = {
       }
     }
     // すべりこみの足払い：slideDist マスから（足もとねらい：隣でも、まず足払い）
-    if (!tripped(this) && (e.soleTripReady ?? -99) <= turnNow && (d === C.slideDist || (d <= 1 && flag(this, 'ai'))) && this.exp.map.isVisible?.(e.tx, e.ty)) {
+    const planOk = !e.planned || !e.intent || e.intent.kind === 'move' || e.intent.skillId === 'soleTrip';   // 2026-11-30：予告を守る（ほかの技を予告した番は、すべりこまない）
+    if (!tripped(this) && (e.soleTripReady ?? -99) <= turnNow && (d === C.slideDist || (d <= 1 && flag(this, 'ai'))) && this.exp.map.isVisible?.(e.tx, e.ty) && planOk) {
       e.soleTripReady = turnNow + C.tripCooldown;
       this.useSkill(e, 'soleTrip', {});
       return true;
     }
     return false;
+  },
+
+  /** 予告（2026-11-30。combatTactics.girlStateIntent から）：転ばせたあと、飛びつける所にいれば「にゅっこ」 */
+  stateIntent(e) {
+    if (this.bound || !nyukkoReady(this)) return null;
+    const C = cfg(this).chase;
+    const d = chebU(e, this.exp.hero);
+    if (d > (flag(this, 'ai') ? C.pounceUp : C.pounce)) return null;
+    return { kind: 'special', skillId: 'soleNyukko', label: '飛びついて、にゅっこ', sub: '転ばせたあとの追い打ち' };
   },
 
   /** いたずら心（ウェブ）：転んでいるあいだ、まわりの子も技を狙ってくる */

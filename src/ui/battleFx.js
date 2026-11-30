@@ -18,7 +18,80 @@ import { drawShape, drawGlyphCore } from './fxShapes.js';
 import { expPopupStyle, expPopupText } from './expPopupStyle.js';
 
 const rand = (lo, hi) => lo + Math.random() * (hi - lo);
-const STYLE_COLORS = { enemy: '#ffffff', hero: '#ff6b8a', heal: '#9bffb8', mp: '#8fe3ff', info: '#ffd36b', exp: '#b77cff' };
+const STYLE_COLORS = { enemy: '#ffffff', hero: '#ff6b8a', heal: '#9bffb8', mp: '#8fe3ff', info: '#ffd36b', exp: '#b77cff', maxMp: '#c9a0ff', guard: '#ffb38a', resist: '#d6dcef', rp: '#b8f5d8' };
+// 失った能力のアイコン（2026-11-30）：数字の左に、その能力の印を出す（我慢・経験値・我慢の最大値・部位への抵抗・耐性・雪辱ポイント）
+const STYLE_ICON = { mp: 'patience', exp: 'exp', maxMp: 'maxMp', guard: 'guard', resist: 'resist', rp: 'rp' };
+const ATTR_CHAR = { mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' };
+
+function shieldPath(g, s) {
+  g.beginPath();
+  g.moveTo(0, -s);
+  g.quadraticCurveTo(s * 0.9, -s * 0.85, s * 0.9, -s * 0.55);
+  g.quadraticCurveTo(s * 0.85, s * 0.45, 0, s);
+  g.quadraticCurveTo(-s * 0.85, s * 0.45, -s * 0.9, -s * 0.55);
+  g.quadraticCurveTo(-s * 0.9, -s * 0.85, 0, -s);
+  g.closePath();
+}
+
+/** 失った能力の印（中心 0,0・大きさ s） */
+function drawLossIcon(g, icon, s, color, attr) {
+  g.save();
+  g.lineJoin = 'round';
+  g.lineWidth = 3;
+  g.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+  switch (icon) {
+    case 'patience':   // 我慢：水色のハートと、しずく
+      drawShape(g, 'heart', s * 1.05, color);
+      g.fillStyle = '#ffffff';
+      g.beginPath(); g.ellipse(s * 0.28, -s * 0.12, s * 0.16, s * 0.24, 0.4, 0, Math.PI * 2); g.fill();
+      break;
+    case 'exp':   // 経験値：紫の星
+      drawShape(g, 'star', s * 1.1, color);
+      break;
+    case 'maxMp':   // 我慢の最大値：ひびの入ったハート
+      drawShape(g, 'heart', s * 1.05, color);
+      g.strokeStyle = 'rgba(40, 0, 30, 0.95)';
+      g.lineWidth = 2.2;
+      g.beginPath(); g.moveTo(-s * 0.05, -s * 0.55); g.lineTo(s * 0.15, -s * 0.15); g.lineTo(-s * 0.12, s * 0.15); g.lineTo(s * 0.08, s * 0.55); g.stroke();
+      break;
+    case 'guard':   // 部位への抵抗：盾と、部位の字
+      shieldPath(g, s);
+      g.stroke();
+      g.fillStyle = color;
+      g.fill();
+      if (attr && ATTR_CHAR[attr]) {
+        g.font = `bold ${Math.round(s * 1.05)}px sans-serif`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillStyle = '#4a1630';
+        g.fillText(ATTR_CHAR[attr], 0, s * 0.05);
+      }
+      break;
+    case 'resist':   // 耐性：盾の輪郭（ひびつき）
+      shieldPath(g, s);
+      g.stroke();
+      g.strokeStyle = color;
+      g.lineWidth = 2.4;
+      g.stroke();
+      g.beginPath(); g.moveTo(0, -s * 0.7); g.lineTo(-s * 0.2, -s * 0.1); g.lineTo(s * 0.15, s * 0.3); g.stroke();
+      break;
+    case 'rp':   // 雪辱ポイント：雪の結晶
+      g.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+      g.lineWidth = 4;
+      for (let k = 0; k < 2; k++) {
+        for (let i = 0; i < 3; i++) {
+          const a = (i * Math.PI) / 3;
+          g.beginPath(); g.moveTo(-Math.cos(a) * s, -Math.sin(a) * s); g.lineTo(Math.cos(a) * s, Math.sin(a) * s); g.stroke();
+        }
+        g.strokeStyle = color;
+        g.lineWidth = 2;
+      }
+      break;
+    default:
+      break;
+  }
+  g.restore();
+}
 
 function makeParticles(n, speedLo, speedHi, sizeLo, sizeHi, colors, base = 0, spread = Math.PI * 2) {
   return Array.from({ length: n }, () => {
@@ -51,6 +124,12 @@ function drawDamage(g, it, t) {
   g.fillStyle = it.color;
   g.strokeText(it.text, 0, 0);
   g.fillText(it.text, 0, 0);
+  if (it.icon) {
+    const w = g.measureText(it.text).width;
+    const s = (it.big ? 15 : 12) * (1 + 0.15 * Math.max(0, 1 - t * 4));
+    g.translate(-w / 2 - s - 6, 0);
+    drawLossIcon(g, it.icon, s, it.color, it.attr);
+  }
   g.restore();
 }
 
@@ -428,106 +507,6 @@ function drawCallout(g, it, t) {
   g.restore();
 }
 
-/**
- * 当たった効果の札（2026-11-29。遠距離攻撃：battle/combatShots.shotCard）：名前と向きの見出し、その下に効果を 1 行ずつ。
- *   左上が (x, y)（下へのびる）。画面の外・上の HUD にかからないように、画面の中へ寄せる（view）。行は、少しずつ順に出る。
- *   2026-11-29：撃った子ごと（key）に 1 枚。同じ子の札は、その場で書き換わる。子ごとに縦に並ぶ（stackY。update でなめらかに動く）。
- *   foot：いちばん下の札の下に、子にかかわらない知らせ
- */
-const HIT_PAD = 10;
-const HIT_TITLE_H = 22;
-const HIT_SUB_H = 18;
-const hitRowH = (r) => (r.small ? 17 : 20);
-function hitCardH(it) {
-  return hitBoxH(it) + (it.foot ? 20 : 0);   // foot：札の下の 1 行ぶん
-}
-function hitBoxH(it) {
-  return Math.ceil(HIT_PAD + HIT_TITLE_H + (it.sub ? HIT_SUB_H : 0) + it.rows.reduce((s, r) => s + hitRowH(r), 0) + HIT_PAD * 0.6);
-}
-function drawHitCard(g, it, t) {
-  const pad = HIT_PAD;
-  const titleH = HIT_TITLE_H;
-  const rowH = hitRowH;
-  const fontOf = (r) => `bold ${r.small ? 12 : r.strong ? 15 : 14}px ${it.family}`;
-  g.save();
-  g.font = `bold 16px ${it.family}`;
-  const tagFont = `bold 12px ${it.family}`;
-  let w = g.measureText(it.title).width;
-  if (it.tag) { g.font = tagFont; w += g.measureText(it.tag).width + 22; }
-  for (const r of it.rows) { g.font = fontOf(r); w = Math.max(w, g.measureText(r.text).width + 14); }
-  if (it.sub) { g.font = `bold 13px ${it.family}`; w = Math.max(w, g.measureText(it.sub).width); }
-  if (it.foot) { g.font = `bold 12px ${it.family}`; w = Math.max(w, g.measureText(it.foot.text).width - pad); }
-  w = Math.ceil(w + pad * 2);
-  const h = hitBoxH(it);
-  const slide = 1 - easeOut(Math.min(1, it.age / 0.16));
-  let x = it.x;
-  let y0 = it.y;
-  const v = it.view?.();
-  if (v) {
-    x = Math.max(v.ox + 12, Math.min(v.ox + v.w - w - 12, x));
-    y0 = Math.max(v.oy + v.top, Math.min(v.oy + v.h - 240, y0));   // 並びの土台を画面に寄せてから、子ごとにずらす
-  }
-  y0 += it.stackY ?? 0;
-  g.translate(x - 18 * slide, y0);
-  g.globalAlpha = Math.max(0, Math.min(1, it.age / 0.08, (1 - t) / 0.22));
-  roundRect(g, 0, 0, w, h, 10);
-  g.fillStyle = 'rgba(34, 8, 30, 0.84)';
-  g.fill();
-  g.lineWidth = 2;
-  g.strokeStyle = it.color;
-  g.stroke();
-  // 見出し：名前（その子の色）と、向きの札
-  g.textBaseline = 'middle';
-  g.textAlign = 'left';
-  g.font = `bold 16px ${it.family}`;
-  g.shadowColor = it.color;
-  g.shadowBlur = 8;
-  g.fillStyle = it.color;
-  g.fillText(it.title, pad, pad + titleH / 2);
-  g.shadowBlur = 0;
-  if (it.tag) {
-    const tx = pad + g.measureText(it.title).width + 8;
-    g.font = tagFont;
-    const tw = g.measureText(it.tag).width + 10;
-    roundRect(g, tx, pad + 3, tw, titleH - 6, 6);
-    g.fillStyle = 'rgba(255, 255, 255, 0.14)';
-    g.fill();
-    g.fillStyle = '#ffffff';
-    g.fillText(it.tag, tx + 5, pad + titleH / 2);
-  }
-  // 技の名前と、当たった回数
-  let y = pad + titleH;
-  if (it.sub) {
-    g.font = `bold 13px ${it.family}`;
-    g.fillStyle = '#ffd6ec';
-    g.fillText(it.sub, pad, y + HIT_SUB_H / 2);
-    y += HIT_SUB_H;
-  }
-  // 効果：1 行ずつ
-  it.rows.forEach((r, i) => {
-    const show = Math.max(0, Math.min(1, (it.age - 0.1 - 0.08 * i) / 0.12));
-    const rh = rowH(r);
-    if (show > 0) {
-      g.globalAlpha = Math.max(0, Math.min(1, (1 - t) / 0.22)) * show;
-      g.font = fontOf(r);
-      g.fillStyle = r.color ?? '#ffffff';
-      g.fillText(r.strong ? `♥ ${r.text}` : `・${r.text}`, pad + 4 * (1 - show), y + rh / 2);
-    }
-    y += rh;
-  });
-  // 子にかかわらない知らせ（いちばん下の札だけ）
-  if (it.foot) {
-    g.globalAlpha = Math.max(0, Math.min(1, (1 - t) / 0.22));
-    g.font = `${it.foot.strong ? 'bold 13px' : 'bold 12px'} ${it.family}`;
-    g.lineWidth = 4;
-    g.strokeStyle = 'rgba(30, 6, 26, 0.9)';
-    g.strokeText(it.foot.text, 4, h + 12);
-    g.fillStyle = it.foot.color ?? '#ffd6ec';
-    g.fillText(it.foot.text, 4, h + 12);
-  }
-  g.restore();
-}
-
 function roundRect(g, x, y, w, h, r) {
   g.beginPath();
   g.moveTo(x + r, y);
@@ -538,6 +517,8 @@ function roundRect(g, x, y, w, h, r) {
   g.closePath();
 }
 
+// 吹き出しの文字送り（2026-11-30）：左から右へ、1 秒に BUBBLE_CPS 文字。出たばかりの文字は、ふわっと浮かぶ
+const BUBBLE_CPS = 20;
 function drawBubble(g, it, t) {
   const pop = it.age < 0.12 ? 0.6 + (it.age / 0.12) * 0.4 : 1;
   g.save();
@@ -567,9 +548,30 @@ function drawBubble(g, it, t) {
   g.lineTo(8, -12);
   g.stroke();
   g.fillStyle = '#3a1834';
-  g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(it.text, 0, -h / 2 - 12, it.maxW);
+  const chars = [...String(it.text ?? '')];
+  const shown = it.age * BUBBLE_CPS;
+  if (shown >= chars.length) {
+    g.textAlign = 'center';
+    g.fillText(it.text, 0, -h / 2 - 12, it.maxW);
+  } else {
+    // 吹き出しの大きさは最初から全文ぶん。文字は左端から順に（長い文は、全文の幅で縮めたまま）
+    const full = g.measureText(it.text).width;
+    const sx = full > it.maxW ? it.maxW / full : 1;
+    g.save();
+    g.translate(-Math.min(full, it.maxW) / 2, -h / 2 - 12);
+    g.scale(sx, 1);
+    g.textAlign = 'left';
+    const n = Math.floor(shown);
+    const done = chars.slice(0, n).join('');
+    g.fillText(done, 0, 0);
+    if (n < chars.length) {
+      const f = shown - n;
+      g.globalAlpha *= f;
+      g.fillText(chars[n], g.measureText(done).width, 3 * (1 - f));
+    }
+    g.restore();
+  }
   g.restore();
 }
 
@@ -632,14 +634,13 @@ const DRAWERS = {
   beam: drawBeam,
   tileMark: drawTileMark,
   callout: drawCallout,
-  hitCard: drawHitCard,
   bubble: drawBubble,
   expGain: drawExpGain
 };
 
 // 足元に描く種類（先に描く）と、文字の種類（最後に描く）
 const GROUND_KINDS = new Set(['glyph', 'tileMark', 'telegraph']);
-const TOP_KINDS = new Set(['damage', 'callout', 'hitCard', 'bubble', 'expGain']);
+const TOP_KINDS = new Set(['damage', 'callout', 'bubble', 'expGain']);
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const range = (v, lo, hi) => (Array.isArray(v) ? rand(v[0], v[1]) : (v ?? rand(lo, hi)));
@@ -696,7 +697,8 @@ export class BattleFx {
         this.push({
           kind: 'damage', x: e.x, y: e.y, dx: rand(-8, 8), text: e.text,
           color: STYLE_COLORS[e.style] ?? e.color ?? '#ffffff',
-          font: `bold ${e.big ? 30 : 24}px ${this.fontFamily}`, age: 0, life: e.slow ? 1.7 : 0.95   // slow：ゆっくり押し当てる子の、じわっと残る数字
+          icon: e.icon ?? STYLE_ICON[e.style] ?? null, attr: e.attr ?? null, big: Boolean(e.big),   // 失った能力のアイコン（2026-11-30）
+          font: `bold ${e.big ? 30 : 24}px ${this.fontFamily}`, age: 0, life: e.slow ? 1.7 : e.icon || STYLE_ICON[e.style] === 'maxMp' || e.style === 'guard' || e.style === 'resist' || e.style === 'rp' ? 1.4 : 0.95   // slow：ゆっくり押し当てる子の、じわっと残る数字
         });
         break;
       case 'slash': {
@@ -811,20 +813,13 @@ export class BattleFx {
           age: 0, life: e.life ?? 1.1
         });
         break;
-      case 'hitCard': {
-        // 当たった効果の札（子ごと）：同じ子の札があれば、その場で書き換える。なければ、下に足す（4 枚まで）
-        const cards = this.items.filter((it) => it.kind === 'hitCard' && it.age < it.life - 0.2);
-        const old = e.key != null ? cards.find((it) => it.key === e.key) : null;
-        for (const it of cards) it.foot = null;   // 知らせは、いま当たった札だけに
-        if (old) {
-          Object.assign(old, { x: e.x, y: e.y, title: e.title ?? '', sub: e.sub ?? '', tag: e.tag ?? '', color: e.color ?? old.color, rows: e.rows ?? [], foot: e.foot ?? null, life: old.age + (e.life ?? 3) });
-          old.bump = 0;   // 書き換わった：少し光る
-          break;
-        }
-        if (cards.length >= 4) cards[0].life = Math.min(cards[0].life, cards[0].age + 0.15);
-        this.push({ kind: 'hitCard', key: e.key ?? null, x: e.x, y: e.y, title: e.title ?? '', sub: e.sub ?? '', tag: e.tag ?? '', color: e.color ?? '#ff7ac0', rows: e.rows ?? [], foot: e.foot ?? null, family: this.fontFamily, age: 0, life: e.life ?? 3, stackY: null,
-          view: () => { const c = this.getCam(); return { ox: Math.round(c.x + this.offset.x), oy: Math.round(c.y + this.offset.y), w: this.B.render.logicalWidth, h: this.B.render.logicalHeight, top: 160 }; } });
-        this.layoutHitCards(1);
+      case 'breathFog': {
+        // 吐息の曇り（2026-11-30）：画面のふちが、甘い息で曇る。重なると濃く・長く
+        if (this.reduced) break;
+        const old = this.screen.find((it) => it.kind === 'fog');
+        const k = Math.min(1, (old?.k ?? 0) * (old ? Math.max(0, 1 - old.age / old.life) : 0) + (e.k ?? 0.6));
+        if (old) this.screen.splice(this.screen.indexOf(old), 1);
+        this.screen.push({ kind: 'fog', k, seed: Math.floor(Math.random() * 100000), age: 0, life: 2.6 + 1.6 * k });
         break;
       }
       case 'bubble': {
@@ -840,7 +835,7 @@ export class BattleFx {
         }
         this.push({
           kind: 'bubble', x: e.x, y, text: e.text, color: e.color ?? '#ff7ac0', w,
-          font: `bold ${size}px ${this.fontFamily}`, maxW: e.maxW ?? 360, age: 0, life: e.life ?? 2.2
+          font: `bold ${size}px ${this.fontFamily}`, maxW: e.maxW ?? 360, age: 0, life: e.life ?? Math.max(2.2, String(e.text ?? '').length / BUBBLE_CPS + 2.4)   // 文字送りのぶん、長く残す（2026-11-30）
         });
         break;
       }
@@ -1003,16 +998,6 @@ export class BattleFx {
   }
 
   // dtSec は共通タイマーの値（ポーズ中は 0）
-  /** 当たった札（子ごと）を、縦に並べる（k：目標へ寄せる割合。1 ですぐ） */
-  layoutHitCards(k) {
-    let y = 0;
-    for (const it of this.items) {
-      if (it.kind !== 'hitCard') continue;
-      it.stackY = it.stackY == null ? y : it.stackY + (y - it.stackY) * k;
-      if (it.age < it.life - 0.25) y += hitCardH(it) + 8;
-    }
-  }
-
   update(dtSec) {
     const c = this.cfg;
     for (const p of this.pending) p.t -= dtSec;
@@ -1022,7 +1007,6 @@ export class BattleFx {
 
     for (const it of this.items) it.age += dtSec;
     this.items = this.items.filter((it) => it.age < it.life);
-    this.layoutHitCards(Math.min(1, dtSec * 12));
     for (const w of this.washes) w.age += dtSec;
     this.washes = this.washes.filter((w) => w.age < w.life);
     for (const it of this.screen) it.age += dtSec;
@@ -1060,6 +1044,21 @@ export class BattleFx {
       g.globalAlpha = a;
       if (w.mode === 'full') {
         g.fillStyle = w.color;
+        g.fillRect(0, 0, lw, lh);
+        continue;
+      }
+      // 片側だけ（2026-11-29。遠距離攻撃が当たった向き）：その辺から、画面の 45% まで薄れていく
+      if (w.mode === 'left' || w.mode === 'right' || w.mode === 'top' || w.mode === 'bottom') {
+        const horiz = w.mode === 'left' || w.mode === 'right';
+        const span = (horiz ? lw : lh) * 0.45;
+        const x0 = w.mode === 'left' ? 0 : w.mode === 'right' ? lw : 0;
+        const y0 = w.mode === 'top' ? 0 : w.mode === 'bottom' ? lh : 0;
+        const x1 = w.mode === 'left' ? span : w.mode === 'right' ? lw - span : 0;
+        const y1 = w.mode === 'top' ? span : w.mode === 'bottom' ? lh - span : 0;
+        const lin = horiz ? g.createLinearGradient(x0, 0, x1, 0) : g.createLinearGradient(0, y0, 0, y1);
+        lin.addColorStop(0, w.color);
+        lin.addColorStop(1, `${w.color}00`);
+        g.fillStyle = lin;
         g.fillRect(0, 0, lw, lh);
         continue;
       }
@@ -1118,6 +1117,34 @@ export class BattleFx {
         g.fillStyle = it.color;
         g.fillRect(0, 0, lw, lh);
         g.globalCompositeOperation = 'source-over';
+        continue;
+      }
+      if (it.kind === 'fog') {
+        // 吐息の曇り：ふちに、桃色がかった白いもや（ゆっくり晴れる）
+        const a = it.k * Math.min(1, it.age / 0.25) * Math.pow(1 - t, 1.3);
+        let seed = it.seed;
+        const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+        g.save();
+        const edge = g.createRadialGradient(lw / 2, lh / 2, lh * 0.32, lw / 2, lh / 2, lh * 0.9);
+        edge.addColorStop(0, 'rgba(255, 228, 240, 0)');
+        edge.addColorStop(1, `rgba(255, 228, 240, ${(0.55 * a).toFixed(3)})`);
+        g.fillStyle = edge;
+        g.fillRect(0, 0, lw, lh);
+        for (let i = 0; i < 16; i++) {
+          const side = i % 4;
+          const u = rnd();
+          const x = side === 0 ? u * lw : side === 1 ? lw - rnd() * 60 : side === 2 ? u * lw : rnd() * 60;
+          const y = side === 0 ? rnd() * 60 : side === 1 ? u * lh : side === 2 ? lh - rnd() * 60 : u * lh;
+          const r = 90 + rnd() * 120 + 20 * Math.sin(it.age * 0.8 + i);
+          const blob = g.createRadialGradient(x, y, 4, x, y, r);
+          blob.addColorStop(0, `rgba(255, 236, 246, ${(0.45 * a).toFixed(3)})`);
+          blob.addColorStop(1, 'rgba(255, 220, 238, 0)');
+          g.fillStyle = blob;
+          g.beginPath();
+          g.arc(x, y, r, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.restore();
         continue;
       }
       const c = Number.isFinite(it.x) ? this.toScreen(it.x, it.y) : { x: lw / 2, y: lh / 2 };

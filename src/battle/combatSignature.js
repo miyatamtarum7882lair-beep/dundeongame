@@ -463,8 +463,11 @@ export const signatureMethods = {
   sigHeroStepped(x, y, dx = 0, dy = 0, depth = 0) {
     if (!depth && !this.defeated && this.sandwichStep?.(x, y)) return;   // こすり合わせの二人の間に入った：イベント（combatSandwich.js）
     if (!depth && !this.defeated) this.spillHeroStep?.(x, y);   // 踏みこぼし：こぼれたものを踏んだら、拾い戻す（combatSpill.js）
+    if (!depth && !this.defeated) this.senseHeroStep?.(x, y);   // 感覚共有の誘いの印に乗った（combatSenseShare.js）
     if (!depth && !this.defeated) this.earLockFollow?.();   // 耳拘束：吸い付いている子が、耳の側について来る
     if (!depth && !this.defeated) this.girlEach('heroStep', x, y);   // 女の子ごとのしくみ（床に残った投げキッス など）
+    if (!depth && !this.defeated) this.bellStep?.();   // 鈴（2026-11-30。combatTactics.js）：歩くたびに鳴る
+    if (!depth && !this.defeated) this.surroundCheck?.();   // 包囲（2026-11-30）
     if (this.bound || this.defeated || this.solo || depth > 1) return;
     const T = this.B.signature.terrain;
     const hero = this.exp.hero;

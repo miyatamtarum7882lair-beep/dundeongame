@@ -142,6 +142,7 @@ export const nekoKit = {
   /** 気まぐれ（ウェブのブリッジ）：盗んだら離れ、つまみ食い 80 で戻ってくる */
   act(e) {
     if (!flag(this, 'ai') || this.bound) return false;
+    if (e.planned && e.intent && e.intent.kind !== 'move') return false;   // 2026-11-30：予告を守る（技・様子見などを予告した番は、立ち回りで動かない）
     const hero = this.exp.hero;
     const d = cheb(e, hero);
     if ((e.nekoLootN ?? 0) > 0 && snackOf(this) < cfg(this).snack.allAt && d <= 2) return Boolean(this.exp.fleeStep?.(e, [hero]));

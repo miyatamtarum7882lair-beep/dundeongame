@@ -39,7 +39,7 @@
 // 専用イベントの文：「」で始まらない文は地の文なので、（）で囲む（画面は、括弧のついた文をそのまま出す）
 const narr = (t) => (t && !/^[「（]/.test(t) ? `（${t}）` : t);
 const P = (o) => ({
-  invite: o.members.length >= 3 ? 0.2 : 0.35, syn: [], fx: [], climax: false, ...o,
+  invite: null, syn: [], fx: [], climax: false, ...o,   // invite：連れてくる確率（null なら balance.girlCombo.invite の pairChance・trioChance。2026-11-30）
   ...(o.event ? { event: { ...o.event, see: narr(o.event.see), tease: o.event.tease.map(narr), peak: narr(o.event.peak), after: narr(o.event.after) } } : {})
 });
 const W = (id, pct = 14) => ({ do: 'weak', id, pct });

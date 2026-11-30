@@ -109,6 +109,7 @@ export const adventurerMethods = {
     } else {
       this.speak(a, pick(ADVENTURER_CAUGHT[st.def.sex] ?? ADVENTURER_CAUGHT.man));
       this.emit('log', 'advCaught', { name: a.name, enemy: e.name });
+      this.senseOnBind?.(a);   // 感覚共有（2026-11-30。combatSenseShare.js）：助けたことがある・同じ弱さなら、すぐつながる
     }
     return true;
   },
@@ -191,6 +192,7 @@ export const adventurerMethods = {
         if (this.exp.map.isVisible(a.tx, a.ty)) this.speak(e, pick(st.watchK > 0 ? ADVENTURER_WATCH_LINES : ADVENTURER_DRAIN_LINES));
       }
     }
+    if (this.save.currentRun.senseLink) this.senseLinked?.();   // 感覚共有：放された・倒れたら、すぐほどく
   },
 
   /** 吸い上げの区切り（pulseSec ごと）：吸った子が育ち、見えていれば演出を出す */
@@ -217,6 +219,7 @@ export const adventurerMethods = {
         this.adventurerLevelUp(e, up);
       }
     }
+    this.sensePulse?.(a, prog);   // 感覚共有（2026-11-30）：冒険者のまき散らし・耳の共有・誘い
     if (!this.exp.map.isVisible(a.tx, a.ty) || lost <= 0) return;
     const e = st.binders[0];
     const th = this.theme(e);
@@ -358,6 +361,7 @@ export const adventurerMethods = {
     this.emit('se', { id: 'buffGain', gain: 0.7 });
     this.emit('log', 'advRescued', { name: a.name, gift: names.filter(Boolean).join('と') || 'お礼' });
     this.runStats().rescued = (this.runStats().rescued ?? 0) + 1;
+    this.senseRemember?.(a);   // 感覚共有：助けた冒険者を覚えておく（次に捕まると、すぐつながる）
     this.emit('persist');
   },
 
@@ -543,6 +547,7 @@ export const adventurerMethods = {
    */
   adventurerWatchTick(a, k, dt) {
     const W = this.B.adventurer?.watch;
+    this.senseWatchTick?.(a && k > 0 && a.adv?.binders?.length && !this.bound && !this.solo ? a : null, dt);   // 感覚共有：見入り続けると、つながる
     for (const u of this.adventurers()) if (u !== a && u.adv.watchK) u.adv.watchK = 0;
     if (!W || !a || !(dt > 0) || this.bound || this.defeated || this.solo) {
       if (a?.adv) a.adv.watchK = 0;

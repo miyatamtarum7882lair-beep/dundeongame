@@ -1,7 +1,7 @@
 // File: src/core/enemySynth.js
 // 敵の固有技と、状態異常・選択肢の合成音。audio.js の SYNTH に合流する。
 // 本番の音は public/assets/se/<SE ID>.ogg などを置くと、そちらが優先される。
-import { tone, noise, vib, chime, sparkle, syllables, heartbeat, whoosh, boing, smack } from './synthParts.js';
+import { tone, noise, vib, chime, sparkle, syllables, heartbeat, whoosh, boing, smack, bubble, slosh } from './synthParts.js';
 
 // 短いくすくす笑い（罠の音に添える）
 function insultGiggleLite(rig, start) {
@@ -85,19 +85,23 @@ function leakOut(rig, start = 0, k = 0.5) {
   noise(rig, { filter: 'lowpass', f0: 380, f1: 160, q: 2, start, dur: len, gain: 0.1 + 0.08 * k, attack: 0.02 });   // こもった、空気が押し出される
   sputter(rig, { start, dur: len, f0: jit(110 - 25 * k), f1: jit(55), gain: 0.22 + 0.14 * k, flutter: 22 + 10 * Math.random(), cutoff: 460 + 180 * Math.random() });
   const hit = start + len * 0.85;
-  tone(rig, { type: 'sine', f0: jit(150), f1: 38, start: hit, dur: 0.22, gain: 0.34 + 0.16 * k, attack: 0.003 });   // べちゃっ（重い）
-  noise(rig, { filter: 'lowpass', f0: 900, f1: 110, q: 1.4, start: hit, dur: 0.2, gain: 0.26 + 0.1 * k, attack: 0.002 });
-  wetBits(rig, { start: hit, dur: 0.3, count: 8 + Math.round(6 * k), lo: 140, hi: 900, q: 10, gain: 0.09 });   // ぬちゃ（粘る）
-  for (let i = 0; i < 3; i++) noise(rig, { filter: 'bandpass', f0: jit(520 - 90 * i), f1: 180, q: 9, start: hit + 0.22 + 0.13 * i + 0.04 * Math.random(), dur: 0.07, gain: 0.07 - 0.015 * i, attack: 0.005 });   // ぽたっ、ぽた
+  // べちゃっ（2026-11-29：重い粘液が床に広がる。ドン、という太鼓の音にならないように、下降の sine は弱く・短く）
+  tone(rig, { type: 'sine', f0: jit(120), f1: 55, start: hit, dur: 0.12, gain: 0.16 + 0.08 * k, attack: 0.003 });
+  noise(rig, { filter: 'lowpass', f0: 1300, f1: 160, q: 0.9, start: hit, dur: 0.16, gain: 0.3 + 0.1 * k, attack: 0.002 });   // 広がる塊
+  noise(rig, { filter: 'bandpass', f0: jit(2400), f1: 900, q: 1.2, start: hit, dur: 0.05, gain: 0.1 + 0.04 * k, attack: 0.001 });   // しぶきの、はじけ
+  slosh(rig, { start: hit, dur: 0.32, count: 10 + Math.round(8 * k), lo: 220, hi: 1400, gain: 0.07 + 0.03 * k, dense: 0.8 });   // ぬちゃ（粘って、泡がはじける）
+  for (let i = 0; i < 3; i++) bubble(rig, { start: hit + 0.24 + 0.14 * i + 0.05 * Math.random(), f: jit(700 + 200 * i, 0.15), rise: 2.2, gain: 0.07 - 0.015 * i });   // ぽたっ、ぽた（垂れた滴）
   return hit + 0.6;
 }
 
 /** 湿った粒：数ミリ秒の、狭い帯域の粒が、ばらばらの高さで弾ける（ぬちゅ・くちゅの水っぽさ） */
+//   2026-11-29：粒のおよそ 6 割を「泡」（上向きにすべる、はじける音）に。ノイズの粒だけだと、さらさらした作り物に聞こえた
 function wetBits(rig, { start = 0, dur = 0.2, count = 6, lo = 500, hi = 2400, q = 14, gain = 0.08 }) {
   for (let i = 0; i < count; i++) {
     const t = start + Math.random() * dur;
     const f = lo * Math.pow(hi / lo, Math.random());
-    noise(rig, { filter: 'bandpass', f0: f, f1: f * (0.7 + 0.7 * Math.random()), q, start: t, dur: 0.008 + 0.016 * Math.random(), gain: gain * (0.45 + 0.55 * Math.random()), attack: 0.001 });
+    if (Math.random() < 0.6) bubble(rig, { start: t, f: f * 0.8, rise: 1.4 + Math.random() * 0.9, gain: gain * (0.5 + 0.5 * Math.random()) });
+    else noise(rig, { filter: 'bandpass', f0: f, f1: f * (0.7 + 0.7 * Math.random()), q, start: t, dur: 0.008 + 0.016 * Math.random(), gain: gain * (0.45 + 0.55 * Math.random()), attack: 0.001 });
   }
 }
 
@@ -242,6 +246,90 @@ function dochu(rig, s = 0.5) {
 }
 
 export const ENEMY_SYNTH = {
+  // ---- 2026-11-30：新しい手（combatTactics.js）----
+  // 抱え上げられる：ふわっと浮く息と、布のこすれ、どくん
+  carryLift(rig) {
+    noise(rig, { filter: 'bandpass', f0: 700, f1: 1500, q: 1.2, dur: 0.35, gain: 0.08, attack: 0.1 });
+    tone(rig, { type: 'sine', f0: 220, f1: 330, dur: 0.3, gain: 0.05, attack: 0.08 });
+    heartbeat(rig, { start: 0.2, gain: 0.35 });
+  },
+  // 鈴をつけられた：かちっと留まる音と、ちりりん
+  bellAttach(rig) {
+    noise(rig, { filter: 'highpass', f0: 3200, f1: 2400, q: 1, dur: 0.03, gain: 0.1, attack: 0.001 });
+    for (let i = 0; i < 3; i++) chime(rig, { f: 2637, start: 0.05 + 0.09 * i, dur: 0.5, gain: 0.05 - 0.01 * i, bright: 1.6 });
+  },
+  // 歩くたびの鈴：ちりん
+  heroBell(rig) {
+    chime(rig, { f: 2637 * (0.97 + 0.06 * Math.random()), dur: 0.45, gain: 0.05, bright: 1.6 });
+    chime(rig, { f: 3520, start: 0.04, dur: 0.3, gain: 0.025, bright: 1.4 });
+  },
+  // 声真似：遠くから「たすけて」と聞こえる、か細い声（囁きの音節を高めに）
+  mimicCall(rig) {
+    syllables(rig, { count: 4, gap: 0.13, f0: 2300, spread: 500, q: 4, gain: 0.12 });
+    vib(rig, { type: 'triangle', f0: 520, f1: 470, start: 0.05, dur: 0.6, gain: 0.04, attack: 0.08, vibHz: 6, vibDepth: 10 });
+  },
+  // 包囲された：まわりから、ひたひたと寄る足音と、低い不協和
+  surroundSting(rig) {
+    for (let i = 0; i < 4; i++) noise(rig, { filter: 'highpass', f0: 2400, f1: 1600, q: 1, start: 0.07 * i, dur: 0.03, gain: 0.06, attack: 0.001 });
+    tone(rig, { type: 'sawtooth', f0: 98, f1: 92, start: 0.1, dur: 0.6, gain: 0.05, attack: 0.05 });
+    tone(rig, { type: 'sawtooth', f0: 104, f1: 98, start: 0.1, dur: 0.6, gain: 0.04, attack: 0.05 });
+    heartbeat(rig, { start: 0.2, gain: 0.4 });
+  },
+  // 溜め（2026-11-30）：params.sec かけて上がっていくうなり・速くなる鼓動・最後に甘い鈴（big：必殺の溜め。低い和音も）
+  chargeRise(rig) {
+    const sec = Math.max(0.6, Math.min(3, rig.params?.sec ?? 1.2));
+    const big = rig.params?.big ? 1 : 0;
+    tone(rig, { type: 'sawtooth', f0: 110, f1: 440, dur: sec, gain: 0.035 + 0.02 * big, attack: sec * 0.8 });
+    tone(rig, { type: 'sine', f0: 220, f1: 880, dur: sec, gain: 0.04, attack: sec * 0.7 });
+    noise(rig, { filter: 'bandpass', f0: 600, f1: 3200, q: 2, dur: sec, gain: 0.03, attack: sec * 0.9 });
+    const n = Math.max(2, Math.round(sec / 0.3));
+    for (let i = 0; i < n; i++) heartbeat(rig, { start: sec * (1 - Math.pow(1 - i / n, 1.6)), gain: 0.2 + 0.2 * (i / n) });
+    chime(rig, { f: 1568, start: sec - 0.05, dur: 0.6, gain: 0.05, bright: 1.2 });
+    if (big) { tone(rig, { type: 'sawtooth', f0: 55, f1: 55, dur: sec, gain: 0.04, attack: sec * 0.5 }); chime(rig, { f: 2093, start: sec, dur: 0.8, gain: 0.05, bright: 1.3 }); }
+  },
+  // 感覚共有がつながった（2026-11-30）：糸がぴんと張る高い響き・重なる二つの鼓動・甘い鈴
+  senseLink(rig) {
+    tone(rig, { type: 'sine', f0: 1760, f1: 1980, dur: 0.5, gain: 0.05, attack: 0.01 });
+    tone(rig, { type: 'triangle', f0: 880, f1: 990, start: 0.02, dur: 0.6, gain: 0.04, attack: 0.02 });
+    heartbeat(rig, { start: 0.12, gain: 0.35 });
+    heartbeat(rig, { start: 0.26, gain: 0.25 });
+    chime(rig, { f: 1319, start: 0.18, dur: 0.7, gain: 0.05, bright: 1.1 });
+    chime(rig, { f: 1568, start: 0.3, dur: 0.7, gain: 0.04, bright: 1.1 });
+  },
+  // 感覚共有がほどけた：糸がぷつっと切れて、響きが下がって消える
+  senseBreak(rig) {
+    noise(rig, { filter: 'highpass', f0: 3000, f1: 2200, q: 1, dur: 0.025, gain: 0.08, attack: 0.001 });
+    tone(rig, { type: 'sine', f0: 1320, f1: 520, start: 0.02, dur: 0.4, gain: 0.05, attack: 0.005 });
+  },
+  // ---- 2026-11-29：足りなかった音 ----
+  // まき散らされた主人公が、びくっと身をすくめる：体が震える低いこもり・短い息の詰まり・鼓動 1 回（主人公は話さないので、声は出さない）
+  heroFlinch(rig) {
+    noise(rig, { filter: 'lowpass', f0: 260, f1: 120, q: 1.2, dur: 0.18, gain: 0.18, attack: 0.004 });
+    noise(rig, { filter: 'bandpass', f0: 1400, f1: 900, q: 2, start: 0.02, dur: 0.09, gain: 0.05, attack: 0.03 });   // 息が詰まる
+    heartbeat(rig, { start: 0.08, gain: 0.32 });
+  },
+  // 雫が床に落ちた（落ちたマスで。params.size 1〜4：大きいほど重く・泡が多い）
+  spillSplat(rig) {
+    const k = Math.max(0, Math.min(1, ((rig.params?.size ?? 1) - 1) / 3));
+    noise(rig, { filter: 'lowpass', f0: 1500 - 400 * k, f1: 180, q: 0.9, dur: 0.1 + 0.08 * k, gain: 0.18 + 0.12 * k, attack: 0.002 });
+    noise(rig, { filter: 'bandpass', f0: 2600, f1: 1100, q: 1.3, dur: 0.035, gain: 0.07, attack: 0.001 });   // ぴちゃ
+    tone(rig, { type: 'sine', f0: 110 - 20 * k, f1: 60, dur: 0.08 + 0.05 * k, gain: 0.06 + 0.08 * k, attack: 0.003 });
+    slosh(rig, { start: 0.005, dur: 0.18 + 0.12 * k, count: 5 + Math.round(8 * k), lo: 260, hi: 1800, gain: 0.05 + 0.02 * k, dense: 0.9 });
+  },
+  // こぼれ連鎖が伸びた：粘る泡のあとに、上がっていく甘い鈴（連鎖が長いほど高く・多く）
+  spillChain(rig) {
+    const n = Math.max(2, Math.min(7, rig.params?.n ?? 2));
+    slosh(rig, { dur: 0.16, count: 6, lo: 400, hi: 1600, gain: 0.05, dense: 0.5 });
+    const base = [659, 784, 880, 1047, 1175, 1319][n - 2] ?? 1319;
+    for (let i = 0; i < Math.min(4, n); i++) chime(rig, { f: base * Math.pow(2, (i * 4) / 12), start: 0.08 + 0.07 * i, dur: 0.5, gain: 0.05, bright: 1.2 });
+    heartbeat(rig, { start: 0.05, gain: 0.25 + 0.04 * n });
+  },
+  // みんなが、こぼれへ寄っていく：くすくす笑う息と、近づくヒールの気配、ぬちゅっ
+  collectStir(rig) {
+    syllables(rig, { count: 4, gap: 0.08, f0: 3000, spread: 900, gain: 0.06 });
+    for (let i = 0; i < 3; i++) noise(rig, { filter: 'highpass', f0: 2600, f1: 1800, q: 1, start: 0.1 + 0.12 * i, dur: 0.03, gain: 0.07 - 0.015 * i, attack: 0.001 });
+    slosh(rig, { start: 0.3, dur: 0.15, count: 5, lo: 400, hi: 1500, gain: 0.04 });
+  },
   // ---- スキルウェブ（2026-11-21。battle/combatTree.js・ui/webAltarView.js）----
   // 2026-11-21：低く、不穏に（「このままだと、やばい」）。高い鈴はやめ、低いうなり・増四度・沈む鼓動で
   // ノードが開いた：低い糸がぶぅんと震え、増四度の暗い和音が沈み、重い鼓動（約 1.4 秒）
@@ -296,10 +384,11 @@ export const ENEMY_SYNTH = {
     const pyu = 2 + Math.round(2 * k);
     for (let i = 0; i < pyu; i++) {
       const s = base + i * (0.11 - 0.02 * k);
-      // ぴゅっ：細い音が勢いよく上がって、すぐ消える。あとに、ぽたっ
-      tone(rig, { type: 'sine', f0: 620 - 120 * k, f1: 1900 - 300 * k, start: s, dur: 0.07, gain: 0.07 + 0.03 * k, attack: 0.003 });
-      noise(rig, { filter: 'bandpass', f0: 3200, f1: 1200, q: 3, start: s, dur: 0.06, gain: 0.05 + 0.03 * k, attack: 0.002 });
-      tone(rig, { type: 'sine', f0: 1300, f1: 700, start: s + 0.09, dur: 0.05, gain: 0.03, attack: 0.002 });
+      // ぴゅっ（2026-11-29）：細い流れが噴き出す（狭い帯域の勢い）と、泡。あとに、ぽたっ（滴）
+      noise(rig, { filter: 'bandpass', f0: 900 - 120 * k, f1: 2600 - 300 * k, q: 6, start: s, dur: 0.07, gain: 0.07 + 0.03 * k, attack: 0.003 });
+      bubble(rig, { start: s + 0.01, f: 700 - 100 * k, rise: 2.4, gain: 0.05 + 0.02 * k });
+      noise(rig, { filter: 'bandpass', f0: 3200, f1: 1200, q: 3, start: s, dur: 0.06, gain: 0.04 + 0.02 * k, attack: 0.002 });
+      bubble(rig, { start: s + 0.09 + 0.02 * Math.random(), f: jit(1000, 0.2), rise: 2, gain: 0.04 });
     }
   },
   // 実習で、ものにした技（2026-11-22）：金色にきらめく上昇と、甘い唸り・鼓動。params.n（1〜3）：ものにした回数
@@ -1057,7 +1146,8 @@ export const ENEMY_SYNTH = {
     let lead = 0;
     if (amt >= 0.5 || P.huge) {   // どぷっ：重いかたまりが、押し出される
       const h = P.huge ? 1 : amt;
-      tone(rig, { type: 'sine', f0: 130 - 30 * h, f1: 30, dur: 0.35 + 0.25 * h, gain: 0.38 + 0.22 * h, attack: 0.004 });
+      tone(rig, { type: 'sine', f0: 110 - 25 * h, f1: 45, dur: 0.22 + 0.14 * h, gain: 0.2 + 0.12 * h, attack: 0.004 });   // 2026-11-29：太鼓に聞こえないよう、弱く短く
+      slosh(rig, { start: 0.02, dur: 0.35 + 0.2 * h, count: 12 + Math.round(10 * h), lo: 160, hi: 1100, gain: 0.08 + 0.04 * h, dense: 0.7 });   // どぷっ：重い塊の中で、泡がはじける
       noise(rig, { filter: 'lowpass', f0: 520, f1: 90, q: 1.6, dur: 0.4 + 0.2 * h, gain: 0.2 + 0.12 * h, attack: 0.01 });
       sputter(rig, { start: 0.05, dur: 0.3 + 0.2 * h, f0: 80, f1: 40, gain: 0.2 + 0.1 * h, flutter: 16, cutoff: 360 });
       lead = 0.2;
@@ -1111,6 +1201,7 @@ export const ENEMY_SYNTH = {
     const web = rig.params?.kind ? rig.params.kind !== 'exp' : Boolean(rig.params?.web);
     noise(rig, { filter: 'bandpass', f0: 300, f1: 900, q: 6, dur: 0.12, gain: 0.08, attack: 0.04 });   // ずるっ（粘りが、はがれる）
     noise(rig, { filter: 'bandpass', f0: 600, f1: 2200, q: 7, dur: 0.18, gain: 0.1, attack: 0.08 });
+    slosh(rig, { start: 0.02, dur: 0.2, count: 9, lo: 500, hi: 2400, gain: 0.05, dense: 0.2 });   // ちゅるっ（すすり上げる泡。2026-11-29）
     tone(rig, { type: 'triangle', f0: 660, f1: 1320, start: 0.05, dur: 0.16, gain: 0.05, attack: 0.02 });
     if (web) {
       tone(rig, { type: 'sine', f0: 180, f1: 60, start: 0.15, dur: 0.4, gain: 0.25, attack: 0.01 });
@@ -1125,7 +1216,9 @@ export const ENEMY_SYNTH = {
     noise(rig, { filter: 'bandpass', f0: 700, f1: 1600, q: 6, dur: 0.1 + 0.04 * size, gain: 0.08 + 0.03 * size, attack: 0.03 });   // ちゅるっ（口に含む）
     const gulp = (t, g) => {
       noise(rig, { filter: 'bandpass', f0: 360 - 60 * k, f1: 110, q: 6, start: t, dur: 0.15 + 0.05 * k, gain: 0.4 * g, attack: 0.01 });   // 喉の共鳴
-      tone(rig, { type: 'sine', f0: 105 - 25 * k, f1: 42 - 8 * k, start: t, dur: 0.2 + 0.08 * k, gain: 0.55 * g, attack: 0.005 });   // ゴク（押し下げ）
+      tone(rig, { type: 'sine', f0: 105 - 25 * k, f1: 50 - 8 * k, start: t, dur: 0.14 + 0.06 * k, gain: 0.32 * g, attack: 0.005 });   // ゴク（押し下げ。2026-11-29：弱く短く）
+      noise(rig, { filter: 'bandpass', f0: 1800, f1: 1100, q: 3, start: t + 0.005, dur: 0.012, gain: 0.16 * g, attack: 0.0008 });   // コクッ（喉の、短い鳴り）
+      slosh(rig, { start: t + 0.01, dur: 0.12, count: 5 + Math.round(3 * k), lo: 160, hi: 700, gain: 0.08 * g, dense: 0.6 });   // 液が喉を通る
       tone(rig, { type: 'triangle', f0: 210 - 40 * k, f1: 90, start: t + 0.01, dur: 0.09, gain: 0.12 * g, attack: 0.004 });
       noise(rig, { filter: 'bandpass', f0: 950, f1: 520, q: 4, start: t + 0.14 + 0.03 * k, dur: 0.04, gain: 0.12 * g, attack: 0.003 });   // 「ッ」
       noise(rig, { filter: 'lowpass', f0: 280, f1: 80, q: 1, start: t + 0.15, dur: 0.2 + 0.1 * k, gain: 0.12 * g, attack: 0.02 });   // 喉の奥へ落ちていく
@@ -1140,7 +1233,8 @@ export const ENEMY_SYNTH = {
   spillRegain(rig) {
     const kind = rig.params?.kind ?? 'exp';
     noise(rig, { filter: 'bandpass', f0: 400, f1: 1400, q: 7, dur: 0.14, gain: 0.08, attack: 0.04 });
-    tone(rig, { type: 'sine', f0: 520, f1: 180, start: 0.12, dur: 0.05, gain: 0.2, attack: 0.002 });   // ちゅぽん
+    bubble(rig, { start: 0.12, f: 420, rise: 2.3, dur: 0.05, gain: 0.16 });   // ちゅぽん（2026-11-29：泡に）
+    noise(rig, { filter: 'lowpass', f0: 1200, f1: 300, q: 1.5, start: 0.12, dur: 0.04, gain: 0.1, attack: 0.001 });
     tone(rig, { type: 'triangle', f0: 440, f1: 880, start: 0.16, dur: 0.25, gain: 0.07, attack: 0.01 });
     if (kind !== 'exp') [523, 659, 784, 1047].forEach((f, i) => chime(rig, { f, start: 0.2 + i * 0.06, dur: 0.9, gain: 0.07 }));
     else chime(rig, { f: 1319, start: 0.2, dur: 0.5, gain: 0.06 });

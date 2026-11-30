@@ -78,7 +78,7 @@ const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) kit.rea
   assert.ok(spills() > 0, '当たると、経験値がこぼれる');
   assert.ok(t.c.conditions.has('charmed'), '3 連で魅了');
   assert.ok(ses.some((x) => x.id === 'kittenBlowKiss' && x.tx != null), '投げた音は、彼女の方向から');
-  assert.ok(new Set(ses.filter((x) => x.tx != null && /[Kk]iss|lipSmack/.test(x.id)).map((x) => x.id)).size >= 3, '当たった音が、連続で変わる（方向つき）');
+  assert.ok(new Set(ses.filter((x) => (x.tx != null || x.ear) && /[Kk]iss|lipSmack/.test(x.id)).map((x) => x.id)).size >= 3, '当たった音が、連続で変わる（方向つき・左右からなら、その耳だけ）');
   // 外れると、連続が切れる
   const miss = t.exp.freeNear(t.hero.tx, t.hero.ty + 1);
   t.exp.kbKisses = [{ owner: kb.id, fx: kb.tx, fy: kb.ty, tx: miss.x, ty: miss.y, t: 0, dur: 0.01 }];

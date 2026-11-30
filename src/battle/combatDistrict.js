@@ -157,6 +157,7 @@ export const districtMethods = {
 
   /** 主人公が歩いた（exploration.doMove）：水たまり */
   districtStep(x, y) {
+    this.areaStep?.(x, y);   // 特別な区画：粘液の溜まり場・大ステージ（combatAreas.js）
     const { d, T } = this.districtCfg();
     if (!d || d.terrain !== 'rain' || this.exp.map.decoAt(x, y) !== DECO.PUDDLE) return;
     const p = this.body({ tx: x, ty: y });
@@ -237,6 +238,7 @@ export const districtMethods = {
         if (n) this.emit('log', 'girlNote', { text: `噴水のふちで休んだ${add ? `（我慢 +${add}）` : ''}……広場の ${n} 人が、こちらに気づいた` });
       }
     }
+    this.areaTurn?.();   // 特別な区画：ショータイム・粘液の溜まり場（combatAreas.js）
     this.gambleTurn();
   },
 
@@ -258,13 +260,13 @@ export const districtMethods = {
         if (Math.random() < chance) { this.dozeWake(u, true); g.done = true; continue; }
         const ub = this.body(u);
         if (g.adj < 2) {
-          this.fx({ type: 'callout', x: ub.x, y: this.head(u).y - 30, text: 'すぅ……すぅ……（もう 1 ターン、そっと待つ）', color: '#b8a8ff', size: 16, life: 1.4 });
+          this.fx({ type: 'callout', x: ub.x, y: this.head(u).y - 30, text: 'すぅ……すぅ……（もう 1 ターン、そっと待つ）', color: '#b8a8ff', size: 16, life: 1.6, wobble: 0, rise: 6 });   // 大事な知らせ：揺らさない（2026-11-30）
           continue;
         }
         // そっと、レリックを抜き取った
         g.done = true;
         u.eventMark = { text: '💤 すやすや……', color: '#b8a8ff' };
-        this.fx({ type: 'callout', x: ub.x, y: this.head(u).y - 40, text: 'そっと、レリックを抜き取った……', color: '#ffd36b', size: 20, life: 1.8 });
+        this.fx({ type: 'callout', x: ub.x, y: this.head(u).y - 40, text: 'そっと、レリックを抜き取った……', color: '#ffd36b', size: 20, life: 2.0, wobble: 0, rise: 6 });
         this.emit('log', 'girlNote', { text: `うたた寝の子から、そっとレリックを抜き取った（${u.name}は、まだ眠っている）` });
         this.openChest('✦ うたた寝の子のレリック ✦');
       } else if (g.kind === 'show') {

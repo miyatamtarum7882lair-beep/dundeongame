@@ -101,9 +101,22 @@ export function pickFrameOnce(sheet, tag, elapsedSec, fps = null) {
 }
 
 // 足元の中心 (feetX, feetY) に描く。flip: true で左右反転（左向き）
-export function drawFrame(g, sheet, frame, feetX, feetY, { flip = false } = {}) {
+export function drawFrame(g, sheet, frame, feetX, feetY, { flip = false, jiggle = null } = {}) {
   const { frameW, frameH } = sheet.meta;
   const top = feetY - frameH;
+  // 揺れ（2026-11-30）：jiggle = { d（px）, band: [上, 真ん中, 下]（絵の高さの割合） }。帯の真ん中の線を d だけ上下させて、上下の帯を伸び縮みさせる（すき間はできない）
+  if (jiggle && Math.abs(jiggle.d) > 0.05) {
+    const [a, m, b] = jiggle.band.map((k) => Math.round(frameH * k));
+    const d = Math.max(-(m - a) + 1, Math.min(b - m - 1, jiggle.d));
+    const sx = frame * frameW;
+    const segs = [[0, a, 0, a], [a, m - a, a, m - a + d], [m, b - m, m + d, b - m - d], [b, frameH - b, b, frameH - b]];
+    g.save();
+    if (flip) { g.translate(feetX, 0); g.scale(-1, 1); }
+    const x0 = flip ? -frameW / 2 : feetX - frameW / 2;
+    for (const [sy, sh, dy, dh] of segs) if (sh > 0 && dh > 0) g.drawImage(sheet.image, sx, sy, frameW, sh, x0, top + dy, frameW, dh);
+    g.restore();
+    return;
+  }
   g.save();
   if (flip) {
     g.translate(feetX, 0);

@@ -362,6 +362,7 @@ export const densityMethods = {
     const levels = Math.max(1, Math.round(this.heroStartLv() * (this.B.expDensity.finalLevelRate ?? 0.05) * releaseMul));
     const res = this.drainHeroExp(0, { focus: true, exact: this.expForLevels(levels) });
     this.expLedger = Math.max(0, (this.expLedger ?? 0) - (res.lost ?? 0));   // 帳簿からも外す（あとの吸い上げで、余分に合わせない）
+    this.finalHarvest?.(binders);   // 2026-11-30：レベルは 3 分の 1 にして、かわりに、それぞれの子が好きな能力も吸う（combatHarvest.js）
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const hy = this.head(hero).y;

@@ -6,7 +6,7 @@
 //   スキルウェブで強くなる（battle/skillTree.js の webShot）
 //   挟み撃ち（2026-11-29。balance.shots.cross）：反対側の 2 人の弾が、そろって当たる（左右：両耳キス・前後：キスマークとまき散らし）。反対側の子は、合わせて構える
 //   2026-11-29 直し：正面・横から当たっても、hitSpillChance でこぼれる／撃つ子が何人もいると、構えの間を空ける（shots.multi）／
-//     遠距離攻撃から耳拘束には移らない／当たった効果は、主人公のそばの札（fx hitCard）に、まとめて出す
+//     遠距離攻撃から耳拘束には移らない／当たった向きごとの演出（shotDirShow。正面・背後・左右で、画面の見え方が変わる。札の表示は、やめた）
 import { SHOTS } from '../data/girlShots.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { evStepTo } from './girls/girlEvent.js';
@@ -38,8 +38,9 @@ export const shotMethods = {
       shots.splice(shots.indexOf(s), 1);
       const owner = this.exp.units.find((x) => x.id === s.owner && x.hp > 0) ?? null;
       const near = hero && chebyshev(hero.tx, hero.ty, s.tx, s.ty) <= (s.area ?? D?.area ?? 0);
-      if (near && !this.bound && !this.defeated && !this.solo) this.shotHit(owner, s.sp, s);
-      else this.shotMiss(s);
+      const calm = this.climax.isAfterglow?.();   // 余韻（2026-11-30）：遠距離攻撃も効かない。ふわっと消える
+      if (near && !calm && !this.bound && !this.defeated && !this.solo) this.shotHit(owner, s.sp, s);
+      else this.shotMiss(s, { calm: near && calm });
     }
     if (!hero || this.bound || this.solo || this.defeated || this.choice || this.sandwich || this.climax.isClimax() || this.climax.isAfterglow?.()) return;
     // 撃てる子を集める（何人いるかで、間隔を空ける）
@@ -138,15 +139,16 @@ export const shotMethods = {
     // 我慢を、多く吸う（2 人ぶん。果てない）
     for (const u of [e, other]) {
       const D = u ? SHOTS[u.speciesId] : null;
-      if (u && D) this.shotCrossMp = (this.shotCrossMp ?? 0) + this.gimmickDrain(u, D.mpRate * (C.drainMul - 1), D.attr, '挟み撃ち', { noFinish: true, quiet: true });
+      if (u && D) this.gimmickDrain(u, D.mpRate * (C.drainMul - 1), D.attr, '挟み撃ち', { noFinish: true });
     }
     this.fx({ type: 'wash', color: '#ff4fa3', alpha: 0.28, mode: 'edge', life: 1.4, inSec: 0.05 });
     this.fx({ type: 'shake', power: 1.2 });
     if (ears) {
       // 両耳キス：耳に、とても弱くなる・左右の耳に、かわるがわる音が残る
       this.gainWeakness('ear', (S.sideEarPct ?? 2) * C.earMul, { delay: 0.5 });
-      for (let i = 0; i < 8; i++) this.emit('se', { id: 'lipSmack', pan: i % 2 ? 0.95 : -0.95, delay: 0.3 + 0.24 * i, gain: 0.7 / (1 + i * 0.35) });
-      this.emit('se', { id: 'kissLayer', delay: 0.1, gain: 1, params: { double: true } });
+      for (let i = 0; i < 8; i++) this.emit('se', { id: 'lipSmack', ear: i % 2 ? 'R' : 'L', delay: 0.3 + 0.24 * i, gain: 0.7 / (1 + i * 0.35) });   // 左右の耳に、かわるがわる（その耳だけ）
+      this.emit('se', { id: 'kissLayer', ear: 'L', delay: 0.1, gain: 0.9, params: { double: true } });
+      this.emit('se', { id: 'kissLayer', ear: 'R', delay: 0.16, gain: 0.9, params: { double: true } });
       this.fx({ type: 'callout', x: hb.x - 80, y: hy - 30, text: '♡', color: '#ff4fa3', size: 34, life: 1.4, rise: 14 });
       this.fx({ type: 'callout', x: hb.x + 80, y: hy - 30, text: '♡', color: '#ff4fa3', size: 34, life: 1.4, rise: 14 });
       this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hy - 160, text: '両耳キス♡ ……左右から、挟まれた', color: '#ff4fa3', size: 28, life: 2.2, wobble: 0.12 });   // 耳拘束には移らない（2026-11-29）
@@ -156,7 +158,7 @@ export const shotMethods = {
     } else {
       // 前後から：顔いっぱいのキスマークと、背中からのまき散らし
       this.emit('screenKissMark', { n: 2, scale: C.markScale });
-      this.shotCrossSpill = this.spillFrom?.(e, C.spill, { noCallout: true, log: `挟み撃ち：前と後ろから、そろって当てられて、経験値がこぼれた` }) ?? 0;
+      this.spillFrom?.(e, C.spill, { label: '前と後ろから……挟まれて、こぼれた', log: `挟み撃ち：前と後ろから、そろって当てられて、経験値がこぼれた` });
       this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hy - 160, text: '前と後ろから……挟み撃ち♡', color: '#ff4fa3', size: 28, life: 2.2, wobble: 0.12 });
       this.later(0.7, () => { if (this.exp.units.includes(e)) this.speak(e, '前も、うしろも……ぜんぶ、わたしたちの♡'); });
       this.emit('log', 'girlNote', { text: `挟み撃ち：${other?.name ?? 'だれか'}と${e.name}に、前と後ろからそろって当てられた（大きなキスマーク・経験値がこぼれた）` });
@@ -201,11 +203,33 @@ export const shotMethods = {
     if (Math.random() < 0.35 && D.lines?.throw) this.speak(e, pick(D.lines.throw));
   },
 
+  /**
+   * 遠距離攻撃を持つ子の移動を、控えめに（2026-11-29。balance.shots.move）：
+   *   射程の内側（となりより遠い）：inRangeHold の確率で、その場にとどまって撃つ／射程の外：outRangeHold の確率で、その番は歩かない
+   *   拘束に加わりに来る動き（拘束中の番）には効かない。true：この番は歩かない（主人公のほうを向く）
+   */
+  shooterRest(e, dist) {
+    const D = SHOTS[e?.speciesId];
+    const M = this.B.shots?.move;
+    if (!D || !M || dist <= 1 || this.bound) return false;
+    const hold = dist <= D.range ? M.inRangeHold : M.outRangeHold;
+    if (Math.random() >= hold) return false;
+    e.setDir?.(this.exp.hero.tx - e.tx, this.exp.hero.ty - e.ty);
+    return true;
+  },
+
   /** 外れた：ふわっと消える */
-  shotMiss(s) {
+  //   calm：余韻のあいだに届いた（2026-11-30）：主人公の手前で、ほどけて消える
+  shotMiss(s, { calm = false } = {}) {
     const D = SHOTS[s.sp];
     const T = this.B.tile.size;
     if (!this.exp.map.isVisible(s.tx, s.ty)) return;
+    if (calm) {
+      const hb = this.body(this.exp.hero);
+      this.fx({ type: 'burst', x: hb.x, y: hb.y - 40, shapes: ['dot', 'heart'], colors: ['#cfe6ff', '#ffffff'], count: 8, speed: [10, 40], size: [2, 5], life: 0.9, gravity: -20 });
+      this.fx({ type: 'ring', x: hb.x, y: hb.y - 30, r: 40, color: '#cfe6ff', width: 2, alpha: 0.6, life: 0.6 });
+      return;
+    }
     this.fx({ type: 'burst', x: s.tx * T + T / 2, y: s.ty * T + T / 2, shapes: ['heart', 'dot'], colors: [D?.look?.color ?? '#ff7ab8', '#ffffff'], count: 8, speed: [20, 60], size: [3, 6], life: 0.5 });
   },
 
@@ -218,75 +242,77 @@ export const shotMethods = {
     const hy = this.head(hero).y;
     const col = D.look.color;
     const S = this.B.shots ?? {};
-    const rows = [];   // 当たった効果（札にまとめて出す）
-    const mp = e ? this.gimmickDrain(e, D.mpRate * (s?.power ?? 1), D.attr, D.label, { noFinish: true, quiet: true }) : 0;
-    if (mp > 0) rows.push({ k: 'mp', v: mp });
+    if (e) this.gimmickDrain(e, D.mpRate * (s?.power ?? 1), D.attr, D.label, { noFinish: true });
     const big = (D.look.size ?? 1) * (s?.size ?? 1);
     if (e) this.fx({ type: 'beam', from: { x: this.body(e).x, y: this.head(e).y + 8 }, to: { x: hb.x, y: hy + 6 }, color: col, width: D.kind === 'beam' ? 12 : 5, life: D.kind === 'beam' ? 0.5 : 0.3 });
     this.fx({ type: 'burst', x: hb.x, y: hy + 4, shapes: D.kind === 'kiss' ? ['lips', 'heart'] : D.kind === 'breath' ? ['bubble', 'dot', 'heart'] : ['heart', 'heartLine', 'star'], colors: [col, '#ffffff', D.look.trail], count: Math.round(16 * big), speed: [50, 150 * big], size: [5, 10 * big], life: 0.8, gravity: -40, glow: true });
     this.fx({ type: 'ring', x: hb.x, y: hy + 4, r: 34 * big, color: col, width: 4, alpha: 0.9, life: 0.6 });
     if (D.kind === 'breath') this.fx({ type: 'wash', color: col, alpha: 0.18, mode: 'full', life: 1.0, inSec: 0.1 });
+    if (D.kind === 'breath') this.fx({ type: 'breathFog', k: 0.9 });   // 吐息の曇り（2026-11-30）
     if (D.kind === 'beam') this.fx({ type: 'flash', color: col, alpha: 0.25 });
     if (big >= 2) this.fx({ type: 'shake', power: 1.2 });
-    const at = e ? { tx: e.tx, ty: e.ty } : {};
+    const ear = this.shotEarOf(e);   // 左右から：その耳からだけ（2026-11-29）
+    const at = ear ? { ear } : e ? { tx: e.tx, ty: e.ty } : {};
     this.emit('se', { ...at, id: pick(D.se.hit), gain: 0.85 + 0.15 * big });
     if (e && Math.random() < 0.3 && D.lines?.hit) this.later(0.3, () => { if (this.exp.units.includes(e)) this.speak(e, pick(D.lines.hit)); });
-    const dir = this.shotDirFx(e, D.kind, { seId: D.se.hit[0], color: col, scale: s?.size ?? 1, echo: s?.style === 'echo' ? 1 + (s.grow ?? 0) : 1 }, rows);
+    const dir = this.shotDirFx(e, D.kind, { seId: D.se.hit[0], color: col, scale: s?.size ?? 1, echo: s?.style === 'echo' ? 1 + (s.grow ?? 0) : 1 });
     // 2026-11-29：正面・横から当たっても、ときどき、こぼれる（背後は、shotDirFx で必ず多く）
     if (e && dir && dir !== 'back' && !this.defeated && Math.random() < (S.hitSpillChance ?? 0)) {
-      const n = this.spillFrom?.(e, S.hitSpill ?? 1, { noCallout: true, log: `${D.label}が当たって、経験値がこぼれた` }) ?? 0;
-      if (n) rows.push(this.shotSpillRow(n));
+      this.spillFrom?.(e, S.hitSpill ?? 1, { noCallout: true, log: `${D.label}が当たって、経験値がこぼれた` });
     }
-    const left = this.shotCount({ quiet: true });
-    this.shotCard(e, D.label, dir, col, rows, left > 0 ? { text: `遠くから当てられた：みんなが拾いに動くまで、あと ${left} 回`, color: '#e8c6dc' } : { text: '遠くから 5 回……みんなが、こぼれを拾いに動く', color: '#ffd6ec', strong: true });
-  },
-
-  /** こぼれた行（札） */
-  shotSpillRow(n) {
-    return { k: 'spill', v: n, exp: this.spillLastLost ?? 0 };
+    this.shotCount();
   },
 
   /**
-   * 当たった効果の札（2026-11-29）：撃った子ごとに 1 枚（fx hitCard。ui/battleFx.js）。主人公の右に、子ごとに縦に並ぶ。
-   *   見出し：その子の名前（その子の色）・向き／技の名前と、当たった回数／効果（同じ子に cardSec 秒のうちに続けて当てられたら、足していく）
-   *   foot：子にかかわらない知らせ（みんなが拾いに動くまで、あと何回）。並びのいちばん下に 1 行
+   * 当たった向きごとの演出（2026-11-29。札の表示のかわり）。文字は出さず、画面の見え方で、どこから当たったかを伝える
+   *   正面：画面全体に桃色の光と集中線、顔いっぱいのハートと唇の輪（キスマークは shotDirFx）
+   *   背後：画面の下から紫の気配・背中側から噴き出す粒・ぞくっと震える輪・揺れ・主人公がびくっ
+   *   左右：その側の画面のふちだけ桃色に染まる・その耳の位置に唇の粒と、耳に残る音に合わせて広がる輪・その側にキスマーク
    */
-  shotCard(e, label, dir, color, rows, foot = null) {
+  shotDirShow(e, dir, { color = '#ff4f7a', scale = 1, echo = 1, times = 3 } = {}) {
     const hero = this.exp.hero;
-    if (!hero) return;
-    const now = this.shotClock ?? 0;
-    const key = e?.id ?? 'none';
-    const cards = (this.shotCards ??= new Map());
-    let c = cards.get(key);
-    if (!c || now - c.at > (this.B.shots?.cardSec ?? 3)) c = { hits: 0, mp: 0, mark: 0, weak: 0, spill: 0, exp: 0, cross: 0, miss: 0, echo: null };
-    c.at = now;
-    c.hits += 1;
-    c.dir = dir;
-    c.label = label;
-    for (const r of rows) {
-      if (r.k === 'mp') c.mp += r.v;
-      else if (r.k === 'mark') c.mark += r.v;
-      else if (r.k === 'weak') c.weak += r.v;
-      else if (r.k === 'echo') c.echo = r.v;
-      else if (r.k === 'spill') { c.spill += r.v; c.exp += r.exp ?? 0; }
-      else if (r.k === 'spillMiss') c.miss += 1;
-      else if (r.k === 'cross') { c.cross += 1; c.crossKind = r.v; }
-    }
-    cards.set(key, c);
-    for (const [k, v] of cards) if (now - v.at > 10) cards.delete(k);   // 古いものは捨てる
-    // 行（いつも同じ順）
-    const out = [];
-    if (c.cross) out.push({ text: `挟み撃ち${c.cross > 1 ? ` ×${c.cross}` : ''}：${c.crossKind === 'ears' ? '両耳キス' : '前と後ろから'}`, color: '#ff4fa3', strong: true });
-    if (c.mp) out.push({ text: `我慢 -${c.mp}`, color: '#c9a0ff' });
-    if (c.mark) out.push({ text: `顔にキスマーク ×${c.mark}`, color });
-    if (c.weak) out.push({ text: `耳が弱い +${Math.round(c.weak * 10) / 10}%`, color: '#d9a0ff' });
-    if (c.echo) out.push({ text: c.echo === 'right' ? '右の耳に、音が残る……' : '左の耳に、音が残る……', color, small: true });
-    if (c.spill) out.push({ text: `経験値がこぼれた ×${c.spill}${c.exp ? `（EXP -${c.exp}）` : ''}`, color: '#ff7ab8', strong: c.spill >= 2 });
-    else if (c.miss) out.push({ text: '背中に当たった（こぼれずに、すんだ）', color: '#e8c6dc', small: true });
+    if (!hero || !dir) return;
     const hb = this.body(hero);
-    const DIR = { front: '正面から', back: '背後から', left: '左から', right: '右から' };
-    this.fx({ type: 'hitCard', key, x: hb.x + 58, y: this.head(hero).y - 10, title: e?.name ?? label, sub: `${label}♡${c.hits > 1 ? `　×${c.hits}` : ''}`, tag: DIR[dir] ?? '',
-      color: e ? this.theme(e).main : color, rows: out, foot, life: (this.B.shots?.cardSec ?? 3) });
+    const hy = this.head(hero).y;
+    const k = Math.min(1.6, scale);
+    if (dir === 'front') {
+      this.fx({ type: 'flash', color, alpha: 0.22 + 0.08 * k, life: 0.3 });
+      this.fx({ type: 'speedLines', color: '#ffd6ec', count: 40, alpha: 0.5, life: 0.4 });
+      this.fx({ type: 'wash', color, alpha: 0.14 + 0.05 * k, mode: 'full', life: 0.7, inSec: 0.03 });
+      this.fx({ type: 'ring', x: hb.x, y: hy + 2, r: 90 * k, color, width: 7, alpha: 0.9, life: 0.45 });
+      this.fx({ type: 'ring', delay: 0.08, x: hb.x, y: hy + 2, r: 150 * k, color: '#ffffff', width: 3, alpha: 0.6, life: 0.5 });
+      this.fx({ type: 'burst', x: hb.x, y: hy + 2, shapes: ['lips', 'heart'], colors: [color, '#ffffff', '#ffd6ec'], count: Math.round(22 * k), speed: [120, 260], size: [7, 14], life: 0.7, gravity: 0, glow: true });
+      this.fx({ type: 'shake', power: 0.7 });
+    } else if (dir === 'back') {
+      const d = hero.dir ?? { dx: 0, dy: 1 };
+      const bx = hb.x - (d.dx || 0) * 34;
+      const by = hb.y - 20 - (d.dy || 0) * 24;
+      this.fx({ type: 'wash', color: '#8a3dff', alpha: 0.3, mode: 'bottom', life: 1.0, inSec: 0.04 });
+      this.fx({ type: 'wash', color, alpha: 0.12, mode: 'edge', life: 0.8, inSec: 0.05 });
+      this.fx({ type: 'burst', x: bx, y: by, shapes: ['heart', 'dot', 'bubble'], colors: [color, '#c070ff', '#ffffff'], count: Math.round(20 * k), speed: [90, 220], size: [4, 10], life: 0.75, gravity: 260, glow: true });
+      for (let i = 0; i < 3; i++) this.fx({ type: 'ring', delay: 0.06 * i, x: hb.x, y: hb.y - 18, r: 40 + 22 * i, squash: 0.7, color: i % 2 ? '#c070ff' : color, width: 3, alpha: 0.8 - 0.2 * i, life: 0.35 });   // ぞくっ
+      this.fx({ type: 'shake', power: 1.1 });
+      this.emit('anim', { unit: hero, tag: 'hit' });
+    } else {
+      const ear = this.shotEarOf(e) ?? (dir === 'right' ? 'R' : 'L');
+      const sx = ear === 'R' ? 1 : -1;
+      const ex = hb.x + sx * 22;
+      const ey = hy + 6;
+      this.fx({ type: 'wash', color, alpha: 0.34, mode: ear === 'R' ? 'right' : 'left', life: 1.1, inSec: 0.03 });
+      this.fx({ type: 'burst', x: ex, y: ey, shapes: ['lips', 'heart'], colors: [color, '#ffd6ec', '#ffffff'], count: Math.round(14 * k), speed: [40, 140], size: [5, 10], life: 0.7, gravity: -20, glow: true });
+      for (let i = 0; i < times; i++) this.fx({ type: 'ring', delay: 0.35 + 0.38 * i, x: ex, y: ey, r: 26 + 10 * i * Math.min(1.5, echo), color, width: 3, alpha: 0.8 / (1 + 0.5 * i), life: 0.45 });   // 耳に残る音に合わせて
+      this.emit('earKissMark', { side: ear });   // その側の画面に、キスマーク
+      this.fx({ type: 'shake', power: 0.5 });
+    }
+  },
+
+    /** 左右から当たった：音を鳴らす耳（'L'・'R'。画面に見えている側。真上・真下なら、主人公の向きの左右）。前後なら null */
+  shotEarOf(e) {
+    const dir = this.shotDir(e);
+    if (dir !== 'left' && dir !== 'right') return null;
+    const hero = this.exp.hero;
+    const sx = e && e.tx !== hero.tx ? Math.sign(e.tx - hero.tx) : dir === 'right' ? 1 : -1;
+    return sx > 0 ? 'R' : 'L';
   },
 
   /**
@@ -307,48 +333,30 @@ export const shotMethods = {
   },
 
   /** 向きの効果（リアルタイムの遠距離攻撃・投げキッスのバニー） */
-  //   rows：当たった効果を入れる配列（札にまとめる）。渡されなければ、ここで札を出す（投げキッスのバニー）
-  shotDirFx(e, kind, { seId = 'kissLayer', color = '#ff4f7a', scale = 1, echo = 1 } = {}, rows = null) {
+  shotDirFx(e, kind, { seId = 'kissLayer', color = '#ff4f7a', scale = 1, echo = 1 } = {}) {
     const S = this.B.shots ?? {};
     const dir = this.shotDir(e);
     if (!dir) return dir;
-    const own = !rows;
-    rows ??= [];
-    const hero = this.exp.hero;
+    let times = 0;
     if (dir === 'front') {
       // 正面：画面に、大きなキスマーク
-      const n = scale >= 1.5 ? 2 : 1;
-      this.emit('screenKissMark', { n, scale: (S.frontMarkScale ?? 1.8) * scale });   // 育って大きい唇は、さらに大きく・多く
-      rows.push({ k: 'mark', v: n });
+      this.emit('screenKissMark', { n: scale >= 1.5 ? 2 : 1, scale: (S.frontMarkScale ?? 1.8) * scale });   // 育って大きい唇は、さらに大きく・多く
     } else if (dir === 'back') {
       // 背後：まき散らしが多い
-      const n = this.spillFrom?.(e, S.backSpill ?? 2, { noCallout: true, log: `背後から${kind === 'beam' ? '撃たれて' : '当たって'}、経験値がこぼれた` }) ?? 0;
-      rows.push(n ? this.shotSpillRow(n) : { k: 'spillMiss' });
+      this.spillFrom?.(e, S.backSpill ?? 2, { noCallout: true, log: `背後から${kind === 'beam' ? '撃たれて' : '当たって'}、経験値がこぼれた` });
     } else {
       // 左右：耳に弱い・音がその耳に残る（残響）
-      this.gainWeakness('ear', (S.sideEarPct ?? 2) * echo, { delay: 0.6, quiet: true });   // 知らせは札に（2026-11-29）
-      const pan = (e && e.tx !== hero.tx ? Math.sign(e.tx - hero.tx) : dir === 'right' ? 1 : -1) * 0.95;   // 見えている側の耳から（2026-11-29）
-      const times = 3 + Math.round(2 * (echo - 1));   // 耳に残る（echo：悪魔の投げキッスは、もっと長く）
-      for (let i = 0; i < times; i++) this.emit('se', { id: seId === 'kissLayer' ? 'lipSmack' : seId, pan, delay: 0.35 + 0.38 * i, gain: 0.55 / (1 + i * 0.7) });
-      rows.push({ k: 'weak', v: (S.sideEarPct ?? 2) * echo });
-      rows.push({ k: 'echo', v: dir });
+      this.gainWeakness('ear', (S.sideEarPct ?? 2) * echo, { delay: 0.6 });
+      const ear = this.shotEarOf(e);   // 見えている側の耳から・その耳だけ（2026-11-29）
+      times = 3 + Math.round(2 * (echo - 1));   // 耳に残る（echo：悪魔の投げキッスは、もっと長く）
+      for (let i = 0; i < times; i++) this.emit('se', { id: seId === 'kissLayer' ? 'lipSmack' : seId, ear, delay: 0.35 + 0.38 * i, gain: 0.55 / (1 + i * 0.7) });
     }
-    // 挟み撃ち（2026-11-29）
-    this.shotCrossMp = 0;
-    this.shotCrossSpill = 0;
-    const cross = this.shotCross(e, dir, kind);
-    if (cross) {
-      rows.push({ k: 'cross', v: cross });
-      if (cross === 'ears') rows.push({ k: 'weak', v: (S.sideEarPct ?? 2) * (this.B.shots?.cross?.earMul ?? 1) });
-      else rows.push({ k: 'mark', v: 2 });
-      if (this.shotCrossMp > 0) rows.push({ k: 'mp', v: this.shotCrossMp });
-      if (this.shotCrossSpill > 0) rows.push({ k: 'spill', v: this.shotCrossSpill, exp: this.spillLastLost ?? 0 });
-    }
-    if (own) this.shotCard(e, kind === 'kiss' ? '投げキッス' : '遠距離', dir, color, rows);
+    this.shotDirShow(e, dir, { color, scale, echo, times });   // 向きごとの演出（2026-11-29）
+    this.shotCross(e, dir, kind);   // 挟み撃ち（2026-11-29）
     return dir;
   },
 
-  /** 1 ターンに受けた数を数える。collectEvery 回ごとに、みんなが雫へ 1 歩 */
+    /** 1 ターンに受けた数を数える。collectEvery 回ごとに、みんなが雫へ 1 歩 */
   //   戻り値：次に、みんなが動くまで、あと何回（0：いま動いた）。quiet：知らせ（callout）を出さない（札に書く）
   shotCount({ quiet = false } = {}) {
     const S = this.B.shots ?? {};
@@ -366,6 +374,7 @@ export const shotMethods = {
     const list = this.spills?.() ?? [];
     const hero = this.exp.hero;
     const hb = this.body(hero);
+    this.emit('se', { id: 'collectStir', gain: 0.8 });   // みんなが、こぼれへ寄っていく（2026-11-29）
     if (!quiet) this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 150, text: `遠くから ${S.collectEvery ?? 5} 回……みんなが、こぼれを拾いに動く`, color: '#ffd6ec', size: 18, life: 1.8, wobble: 0.06 });
     if (!list.length) return 0;
     let n = 0;

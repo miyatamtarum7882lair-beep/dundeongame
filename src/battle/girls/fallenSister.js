@@ -180,6 +180,7 @@ export const sisterKit = {
       return true;
     }
     if (!flag(this, 'ai')) return false;
+    if (e.planned && e.intent && e.intent.kind !== 'move') return false;   // 2026-11-30：予告を守る（技・様子見などを予告した番は、立ち回りで動かない）
     const A = cfg(this).ai;
     if (countOf(this) > A.closeAt && d < A.keepDist - 1) return Boolean(this.exp.fleeStep?.(e, [hero]));
     if (countOf(this) <= A.closeAt && d >= 2) {
