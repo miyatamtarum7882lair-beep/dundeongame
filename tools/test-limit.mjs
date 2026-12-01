@@ -1,0 +1,177 @@
+// File: tools/test-limit.mjs
+// 2026-12-01：我慢の二重底「限界」（battle/combatLimit.js）
+import assert from 'node:assert/strict';
+import { B } from '../src/data/balance.js';
+import { createDefaultSave } from '../src/data/saveSchema.js';
+import { Exploration } from '../src/dungeon/exploration.js';
+
+const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
+function setup() {
+  const save = createDefaultSave();
+  save.currentRun.stageId = 'district';
+  Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 800, maxMp: 800 });
+  const exp = new Exploration(B, save);
+  exp.arena = { enemies: [] };
+  exp.startFloor(1);
+  exp.arena = null;
+  exp.map.isVisible = () => true;
+  exp.map.explored?.fill(1);
+  exp.units = exp.units.filter((u) => u.kind === 'hero');
+  exp.combat.later = (_s, fn) => fn();
+  const open = (x, y) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) if (!exp.map.isWalkable(x + dx, y + dy)) return false; return true; };
+  let s = null;
+  for (let y = 5; y < exp.map.h - 5 && !s; y++) for (let x = 5; x < exp.map.w - 5 && !s; x++) if (open(x, y)) s = { x, y };
+  exp.hero.moveTo(s.x, s.y);
+  exp.refresh();
+  const c = exp.combat;
+  const logs = [];
+  c.on('log', (k, p) => logs.push({ k, p }));
+  return { save, exp, c, hero: exp.hero, run: save.currentRun, logs };
+}
+const play = (c) => { for (let i = 0; i < 400 && c.director.busy(); i++) c.director.update(0.05); };
+const L = B.limit;
+
+// ---- 我慢が尽きると、限界に入る（すぐには果てない・捕まらない）。我慢のゲージは絶頂ゲージ（満タンから） ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 1, t.hero.ty, 30);
+  t.c.offerChoice = () => false;
+  t.c.evadeChance = () => 0;
+  t.c.hs.mp = 2;
+  withRandom(0.5, () => t.c.useSkill(e, 'kissVacuum', {}));
+  play(t.c);
+  assert.ok(t.c.limitOn(), '限界に入った');
+  assert.ok(!t.c.bound && !t.c.solo && !t.c.climax.isClimax(), 'すぐには果てない・捕まらない');
+  assert.ok(t.c.hs.mp >= t.c.hs.maxMp * (1 - L.skillCap) - 1, '絶頂ゲージは満タンから（その技で、少しだけ削られる）');
+  assert.ok(t.logs.some((l) => l.k === 'girlNote' && /限界/.test(l.p?.text)), '知らせ');
+}
+// ---- 限界：技 1 回で最大の 5% まで。拘束の外では、底より下がらない（女の子はとどめを刺せない）。どんな技でも、こぼれて濃くなる ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 1, t.hero.ty, 30);
+  t.c.offerChoice = () => false;
+  t.c.evadeChance = () => 0;
+  t.c.enterLimit();
+  const max = t.c.hs.maxMp;
+  const d0 = t.c.expDensity?.() ?? 0;
+  const s0 = t.c.spills().length;
+  const mp0 = t.c.hs.mp;
+  withRandom(0.5, () => t.c.useSkill(e, 'kissVacuum', {}));
+  play(t.c);
+  assert.ok(mp0 - t.c.hs.mp <= Math.round(max * L.skillCap) + 1, `技 1 回で 5% まで（${mp0 - t.c.hs.mp}）`);
+  assert.ok(t.c.spills().length > s0, 'どんな技でも、こぼれる');
+  assert.ok((t.c.expDensity?.() ?? 0) > d0, '濃くなる');
+  for (let i = 0; i < 40; i++) { withRandom(0.5, () => t.c.useSkill(e, 'kissVacuum', {})); play(t.c); }
+  assert.ok(t.c.hs.mp >= t.c.limitFloor(), '拘束の外では、底より下がらない');
+  assert.ok(!t.c.climax.isClimax() && !t.c.solo && !t.c.bound, 'とどめを刺せない');
+  assert.equal(t.c.mpSpent(), false);
+}
+// ---- 拘束の中：焦らしながら、ゆっくり削る。0 で焦らし → 絶頂。絶頂で限界は終わる ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 1, t.hero.ty, 30);
+  t.c.enterLimit();
+  t.c.startBound(e, 'kissHug', true, { answer: 'accept', drainMul: 1 });
+  assert.ok(t.c.bound);
+  const mp0 = t.c.hs.mp;
+  for (let i = 0; i < 20; i++) t.c.boundUpdate(0.1);   // 2 秒
+  const took = mp0 - t.c.hs.mp;
+  assert.ok(took <= t.c.hs.maxMp * (L.bindRatePerSec * 2 + L.bindBudgetMax) + 2, `ゆっくり（2 秒で ${took}）`);
+  let sec = 0;
+  for (; sec < 120 && !t.c.climax.isClimax(); sec += 0.1) t.c.boundUpdate(0.1);
+  assert.ok(t.c.climax.isClimax(), `やがて果てる（${sec.toFixed(1)} 秒）`);
+  assert.ok(sec > 15, 'なかなか果てさせてくれない');
+  assert.ok(!t.c.limitOn() && !t.run.limit, '果てると、限界は終わる');
+}
+// ---- 拘束で我慢が尽きた：まず限界（絶頂ゲージは満タンから） ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 1, t.hero.ty, 30);
+  t.c.startBound(e, 'kissHug', true, { answer: 'accept', drainMul: 1 });
+  t.c.hs.mp = 0;
+  t.c.checkClimaxStart();
+  assert.ok(t.c.limitOn() && t.c.hs.mp === t.c.hs.maxMp && !t.c.climax.isClimax(), '拘束で尽きても、まず限界');
+}
+// ---- おねだり：目の前の子に、果てさせ方を選んでおねだりする ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 1, t.hero.ty, 30);
+  assert.equal(t.c.begTarget(), null, '限界でなければ、おねだりできない');
+  t.c.enterLimit();
+  t.hero.setDir(1, 0);
+  assert.equal(t.c.begTarget(), e, '目の前の子');
+  const opts = t.c.begOptions(e);
+  assert.ok(opts.some((o) => o.kind === 'bind') && opts.some((o) => o.kind === 'gaze'), '拘束で・見とれて');
+  const w0 = t.c.p.weak?.mouth ?? 0;
+  assert.ok(t.c.beg(e, opts.find((o) => o.kind === 'bind')), 'おねだりした（拘束）');
+  assert.ok(t.c.bound && t.run.limit.begged, '捕まえて、果てさせてくれる');
+  assert.ok((t.c.p.weak?.mouth ?? 0) > w0, '受け入れると損：その部位に弱くなる');
+  let sec = 0;
+  for (; sec < 120 && !t.c.climax.isClimax(); sec += 0.1) t.c.boundUpdate(0.1);
+  assert.ok(t.c.climax.isClimax(), '果てた');
+  assert.ok(sec < 25, `おねだりすると、早く果てさせてくれる（${sec.toFixed(1)} 秒）`);
+  // 見とれて：その子のシーン
+  const u = setup();
+  const g = u.exp.spawnEnemy('bustSuccubus', u.hero.tx + 1, u.hero.ty, 30);
+  u.c.enterLimit();
+  u.hero.setDir(1, 0);
+  let scene = null;
+  u.c.on('soloScene', (x) => { scene = x; });
+  assert.ok(u.c.beg(g, u.c.begOptions(g).find((o) => o.kind === 'gaze')), 'おねだりした（見とれて）');
+  assert.ok(scene && u.c.solo, '見とれて、果てるシーン');
+}
+// ---- 限界のあいだは、ほかの子のシーン（暴発など）では果てない ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 1, t.hero.ty, 30);
+  t.c.enterLimit();
+  assert.equal(t.c.canSoloScene(), false, '限界のあいだは、おねだりのときだけ');
+  assert.equal(t.c.startSoloScene([e], { kind: 'burst' }), false);
+}
+// ---- 限界：1 マス歩くのに 2 ターン ----
+{
+  const t = setup();
+  const T0 = t.exp.turnCount ?? 0;
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const d = dirs.find(([dx, dy]) => t.exp.walk(t.hero.tx + dx, t.hero.ty + dy));
+  assert.ok(t.exp.doMove(d[0], d[1], false));
+  const one = (t.exp.turnCount ?? 0) - T0;
+  t.c.enterLimit();
+  const T1 = t.exp.turnCount;
+  const back = [-d[0], -d[1]];
+  assert.ok(t.exp.doMove(back[0], back[1], false));
+  assert.equal(t.exp.turnCount - T1, one * 2, `限界：1 マスに 2 ターン（${one} → ${t.exp.turnCount - T1}）`);
+}
+// ---- 限界：拘束されたら、もがけない（貢いでも抜けられない）。拘束されたままでも、おねだりできる ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 1, t.hero.ty, 30);
+  t.c.enterLimit();
+  t.c.startBound(e, 'kissHug', true, { answer: 'accept', drainMul: 1 });
+  const p0 = t.c.bound.escapeProgress;
+  for (let i = 0; i < 300; i++) t.c.struggle();
+  assert.ok(t.c.bound && t.c.bound.escapeProgress === p0, 'もがけない');
+  t.c.bound.escapeProgress = t.c.bound.requiredClicks;
+  t.c.escapeBound();
+  assert.ok(t.c.bound, '貢ぎなどで脱出が満ちても、抜けられない');
+  assert.equal(t.c.begTarget(), e, '拘束している子に、おねだりできる');
+  const o = t.c.begOptions(e);
+  assert.equal(o.length, 1);
+  assert.equal(o[0].kind, 'hurry');
+  assert.ok(t.c.beg(e, o[0]) && t.run.limit.begged, 'このまま、果てさせて');
+  let sec = 0;
+  for (; sec < 60 && !t.c.climax.isClimax(); sec += 0.1) t.c.boundUpdate(0.1);
+  assert.ok(t.c.climax.isClimax() && sec < 25, `早く果てる（${sec.toFixed(1)} 秒）`);
+}
+// ---- 限界：絶頂ゲージを削らない拘束でも、止まらない（しばらくすると、女の子が自分から削る） ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 1, t.hero.ty, 30);
+  t.c.enterLimit();
+  t.c.startBound(e, 'kissHug', true, { answer: 'accept', drainMul: 1 });
+  t.c.limitCap = () => 0;   // 拘束のしくみでは、まったく削られない
+  let sec = 0;
+  for (; sec < 200 && !t.c.climax.isClimax(); sec += 0.1) t.c.boundUpdate(0.1);
+  assert.ok(t.c.climax.isClimax(), `止まらずに、やがて果てる（${sec.toFixed(1)} 秒）`);
+}
+console.log('test-limit: ok');

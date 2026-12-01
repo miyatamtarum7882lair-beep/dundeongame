@@ -10,6 +10,7 @@ import { treeComplete } from '../battle/skillTree.js';
 import { drawFloorTexture, drawWallShadow, drawLighting, tileHash } from './mapRealism.js';
 import { SHOTS } from '../data/girlShots.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { viewZoom } from './viewZoom.js';
 import { drawDistrictFloor, drawDistrictWall, drawDistrictCeiling, drawDistrictUnder, drawDistrictOver, districtIndoor } from './districtView.js';
 
 // 草原（ステージ2）の色
@@ -802,6 +803,7 @@ export class DungeonView {
     this.advOverlays = [];   // 冒険者の頭上の表示（ui/adventurerLabels.js）
 
     g.save();
+    viewZoom.transform(g);   // 限界の寄り（2026-12-01。ui/viewZoom.js）
     g.translate(-camX, -camY);
 
     // 1. 床と階段（草原は、芝・小道・草むら・花畑）
@@ -955,9 +957,9 @@ export class DungeonView {
         if (elite) drawEliteAura(g, d.feet.x, d.feet.y, B.tile.spriteH, time, d.unit.id, true);
         if (complete) drawCompleteAura(g, d.feet.x, d.feet.y, B.tile.spriteH, time, d.unit.id, true);
         if (d.unit.kind === 'enemy' && !d.unit.cloaked) {
-          this.overlays.push({ unit: d.unit, x: d.feet.x - camX, y: d.feet.y - camY });
+          { const o = viewZoom.apply({ x: d.feet.x - camX, y: d.feet.y - camY }); this.overlays.push({ unit: d.unit, x: o.x, y: o.y }); }
         } else if (d.unit.kind === 'adventurer') {
-          this.advOverlays.push({ unit: d.unit, x: d.feet.x - camX, y: d.feet.y - camY });
+          { const o = viewZoom.apply({ x: d.feet.x - camX, y: d.feet.y - camY }); this.advOverlays.push({ unit: d.unit, x: o.x, y: o.y }); }
         }
       }
       grassFront();
@@ -968,7 +970,8 @@ export class DungeonView {
     // 明かり（2026-11-29）：主人公のまわりは暖かく明るく、遠くほど暗い
     if (exp.hero) {
       const hr = exp.hero.renderTile(p);
-      drawLighting(g, dream ? 'dream' : city ? 'city' : meadow ? 'meadow' : brothel ? 'brothel' : 'dungeon', hr.x * T + T / 2 - camX, hr.y * T + T * 0.2 - camY, lw, lh, T, time);
+      const lc = viewZoom.apply({ x: hr.x * T + T / 2 - camX, y: hr.y * T + T * 0.2 - camY });
+      drawLighting(g, dream ? 'dream' : city ? 'city' : meadow ? 'meadow' : brothel ? 'brothel' : 'dungeon', lc.x, lc.y, lw, lh, T, time);
     }
     drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time);   // 追いかけている子（お尻シーフのイベント）の居場所
     layoutOverlays(this.overlays, B);
@@ -1217,7 +1220,7 @@ function drawKisses(g, exp, T, time) {
     g.shadowColor = '#ff4f7a';
     g.shadowBlur = 10 + 8 * u;
     g.fillStyle = '#ff4f7a';
-    g.font = `bold ${Math.round(T * (0.45 + 0.2 * u))}px sans-serif`;
+    g.font = `bold ${Math.round(T * (0.45 + 0.2 * u) * (k.size ?? 1))}px sans-serif`;   // 連続ヒット（2026-12-01）：大きいキス
     g.fillText('💋', x, y);
     g.shadowBlur = 0;
   }

@@ -102,7 +102,7 @@ export const STAGE2_SKILL_DEFS = {
   // お尻お姉さん（尻。ユニーク）：構えて、返す
   hoBump: { category: 'attack', attr: 'hip', fx: 'hit', se: 'hipStroke' },
   hoSit: { category: 'bind', attr: 'hip', fx: 'embrace', se: 'hipStroke' },
-  hoStance: pose('hip', 'skill_signature'),
+  hoStance: { ...pose('hip', 'skill_signature'), status: { id: 'gazeLocked', turns: 1 } },   // 2026-12-01：突き出されたお尻に見とれる
   hoShow: pose('hip'),
   hoCounter: { ...V, attr: 'hip', fx: 'hit', se: 'hipBounce', motion: 'attack_down' },
   hoPunish: big('hip', 'hipStroke'),
@@ -122,7 +122,7 @@ export const STAGE2_SKILL_DEFS = {
   hthWall: big('hip', 'hipStroke'),
   hthAsk: ask('hip'),
   hthSig: sig('hip', 'お尻で通せんぼ'),
-  hthTrap: pose('hip'),
+  hthTrap: { ...pose('hip'), status: { id: 'footTamed', turns: 1 } },   // 2026-12-01：仕掛けに気を取られて、足もとがおぼつかない
   hthUltPress: ult('hip', 'hipStroke'),
   hthUltCenter: ult('hip', 'hipStroke'),
   // イベント限定技（お尻シーフのイベント「お尻を追いかけて」）：誘い「許して～♡」を断らない・黙っていると、入れ替えて、お尻で搾り取る
@@ -193,11 +193,11 @@ const RAW_NUMS = {
   boPat: atk(), boPillow: bind(0.09), boLullaby: ranged(0.03, 3, 8), boHug: { range: 3 },
   boPafu: bigN(0.46), boAsk: askN(), boSig: { range: 4 }, boDeep: ranged(0.03, 3, 8), boUltCradle: ultN(), boUltCenter: center(),
 
-  hoBump: atk(0.045), hoSit: bind(0.11), hoStance: { range: 3 }, hoShow: ranged(0.06, 3, 16), hoCounter: { mpRate: 0.09, range: 1 },
+  hoBump: atk(0.045), hoSit: bind(0.11), hoStance: { mpRate: 0.02, range: 3 }, hoShow: ranged(0.06, 3, 16), hoCounter: { mpRate: 0.09, range: 1 },
   hoPunish: bigN(0.5), hoAsk: askN(), hoSig: { range: 4 }, hoTease: ranged(0.07, 3, 18), hoSeal: { mpRate: 0.08, range: 2 }, hoUltCrush: ultN(0.36), hoUltCenter: center(),
 
   hthPush: atk(), hthBlock: bind(), hthLure: ranged(0.05, 4, 14), hthSwap: { mpRate: 0.03, range: 1 },
-  hthWall: bigN(0.46), hthAsk: askN(), hthSig: { range: 4 }, hthTrap: { range: 3 }, hthUltPress: ultN(), hthUltCenter: center(), hthHame: { mpRate: 0.6, expRate: 0.3, range: 1 },
+  hthWall: bigN(0.46), hthAsk: askN(), hthSig: { range: 4 }, hthTrap: { mpRate: 0.02, range: 3 }, hthUltPress: ultN(), hthUltCenter: center(), hthHame: { mpRate: 0.6, expRate: 0.3, range: 1 },
 
   idolShake: atk(), idolNigi: bind(), idolHold: { mpRate: 0.03, range: 1, evade: 0.2 }, idolWhisper: { mpRate: 0.05, range: 1 },
   idolFansa: bigN(0.46), idolAsk: askN(), idolSig: { range: 4 }, idolWink: ranged(0.05, 3, 14), idolUltLive: ultN(), idolUltCenter: center(),

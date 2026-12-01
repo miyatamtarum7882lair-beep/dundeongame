@@ -175,7 +175,16 @@ export function drawExploreHud(g, exp, B) {
   }
 
   bar(g, 16, 44, 200, 10, hero.hp / hero.maxHp, '#ff6b8a');
-  bar(g, 16, 60, 200, 10, hero.mp / hero.maxMp, '#6bb8ff');
+  const limit = Boolean(exp.combat?.limitOn?.());   // 限界（2026-12-01）：我慢のゲージは「絶頂ゲージ」（脈打つ濃い桃色。0 で果てる）
+  bar(g, 16, 60, 200, 10, hero.mp / hero.maxMp, limit ? '#ff2d86' : '#6bb8ff');
+  if (limit) {
+    const pulse = 0.25 + 0.25 * Math.sin((performance?.now?.() ?? 0) / 180);
+    g.save();
+    g.strokeStyle = `rgba(255, 60, 160, ${(0.55 + pulse).toFixed(3)})`;
+    g.lineWidth = 2;
+    g.strokeRect(15, 59, 202, 12);
+    g.restore();
+  }
   // 負けの証「媚薬漬け」：我慢のバーが、桃色ににじむ（ゆっくり脈打つ）
   if (hasMark(exp.save.persistent, 'witchSuccubus')) {
     const pulse = 0.35 + 0.15 * Math.sin((performance?.now?.() ?? 0) / 600);
@@ -187,7 +196,7 @@ export function drawExploreHud(g, exp, B) {
   g.font = `12px ${B.ui.fontFamily}`;
   g.fillStyle = '#ffffff';
   text(g, 'HP ' + hero.hp + '/' + hero.maxHp, 22, 42);
-  text(g, '我慢 ' + hero.mp + '/' + hero.maxMp, 22, 58);
+  text(g, (limit ? '絶頂ゲージ ' : '我慢 ') + hero.mp + '/' + hero.maxMp, 22, 58);
 
   g.fillStyle = '#ffd36b';
   drawWeaponIcon(g, hero, B.ui.fontFamily);

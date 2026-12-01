@@ -1,5 +1,6 @@
 // File: src/main.js
 import { B } from './data/balance.js';
+import { viewZoom } from './ui/viewZoom.js';
 import { stageRoster } from './data/stages.js';
 import { openCasino } from './ui/casinoView.js';
 import { meltSway } from './battle/girls/stage3/meltBunny.js';
@@ -635,7 +636,8 @@ function charmAnchorWorld(unitOrId, lower = false, jitter = true) {
   if (!u) return null;
   const a = charmStrike.anchorFor(u.speciesId) ?? flashbackFx.anchorFor(u.speciesId);
   if (!a) return null;
-  return { x: a.x + exploration.camera.x + (jitter ? (Math.random() - 0.5) * 70 : 0), y: a.y + exploration.camera.y + (lower ? 34 : 0) };
+  const w = viewZoom.invert(a);   // 限界の寄り（2026-12-01）
+  return { x: w.x + exploration.camera.x + (jitter ? (Math.random() - 0.5) * 70 : 0), y: w.y + exploration.camera.y + (lower ? 34 : 0) };
 }
 combat.on('enemyChoiceStart', (info) => {
   audio.playSE('choiceAppear');
@@ -712,7 +714,9 @@ combat.on('soloPulse', ({ lost = 0 } = {}) => soloView.onDrain(Math.min(1, 0.35 
 // その子のシーン：吸われた経験値は、吸った子の一枚絵の上に（画面の座標 → マップの座標）
 const soloAnchorWorld = (unit) => {
   const a = soloView.anchorFor(unit);
-  return a ? { x: a.x + exploration.camera.x, y: a.y + exploration.camera.y } : null;
+  if (!a) return null;
+  const w = viewZoom.invert(a);   // 限界の寄り（2026-12-01）
+  return { x: w.x + exploration.camera.x, y: w.y + exploration.camera.y };
 };
 combat.on('soloDrainPopup', ({ unit, amount, delay = 0 }) => {
   if (!(amount > 0)) return;
@@ -2284,7 +2288,24 @@ function drawHallMist(g) {
 
 // 右下の状態アイコン（当たり判定）
 const statusHud = { hits: [], debuffHits: [], k: 1, debuffTop: 24 };
+// 限界（2026-12-01。combatLimit.js）：BGM を限界の曲に・画面を少し寄せる・ポップアップの「我慢」を「絶頂ゲージ」に
+let limitViewT = performance.now();
+function syncLimitView() {
+  const now = performance.now();
+  const dt = Math.min(0.1, (now - limitViewT) / 1000);
+  limitViewT = now;
+  const lim = !titleActive && Boolean(combat.limitOn?.());
+  bgm.setLimit?.(lim);
+  battleFx.limitLabel = lim;
+  boundCharm.limitLabel = lim;   // 拘束中のポップアップも「絶頂ゲージ」
+  const hero = exploration.hero;
+  const T = B.tile.size;
+  const center = hero ? battleFx.toScreenRaw(hero.tx * T + T / 2, hero.ty * T + T * 0.3) : null;
+  viewZoom.update(lim ? (B.limit?.zoom ?? 1.06) : 1, center, dt);
+}
+
 function render() {
+  syncLimitView();
   const { gPixel, gHires } = beginFrame(layers, B);
   battleFx.sway = titleActive ? null : meltSway(combat, clock.time);   // 酔いの揺れ（とろけバニー・負けの証「ほろ酔い癖」）
   dungeonView.draw(gPixel, exploration, battleFx.offset);
@@ -2411,6 +2432,7 @@ function render() {
   effects.drawMarkLips(gHires);   // 負けの証「唇の跡」
   effects.drawTwinOrder(gHires);  // ささやきの双子の命令
   effects.drawSelfPressVignette(gHires);
+  effects.drawLimitFrame(gHires);   // 限界（2026-12-01）：ふちが脈打ち、上に「限界」の札
   effects.drawSameAttrEmblem(gHires);
   encoreShow.update(clock.realDtSec);
   encoreShow.draw(gHires);
@@ -2463,7 +2485,87 @@ function endDefeatSkip() {
   audio.setSeSilenced(false);
 }
 
+// おねだり（2026-12-01）：限界のあいだ、目の前に女の子がいると出るボタン（B キーでも）。押すと、果てさせ方を選ぶ画面
+const begBtn = document.createElement('button');
+begBtn.textContent = 'おねだり♡（B）';
+Object.assign(begBtn.style, {
+  position: 'fixed', left: '50%', bottom: '240px', transform: 'translateX(-50%)', zIndex: '930', padding: '8px 22px', borderRadius: '14px',
+  font: `bold 18px ${B.ui.fontFamily}`, color: '#fff0f8', background: 'linear-gradient(160deg, rgba(255,45,134,.85), rgba(90,10,60,.9))',
+  border: '2px solid #ff8fc8', boxShadow: '0 0 18px rgba(255,45,134,.6)', cursor: 'pointer', display: 'none'
+});
+begBtn.title = '目の前の子に、果てさせ方をおねだりする（早く終わるが、濃く・その部位に弱くなる）';
+begBtn.addEventListener('click', () => openBegView());
+document.body.append(begBtn);
+let begView = null;
+function begReady() {
+  if (titleActive || clock.paused || begView || !combat.begTarget?.()) return false;
+  return Boolean(combat.bound) || (!exploration.phaseBusy?.() && !exploration.enemyPhase);   // 拘束の最中も、おねだりできる（2026-12-01）
+}
+function openBegView() {
+  if (!begReady()) return;
+  const e = combat.begTarget();
+  const opts = combat.begOptions(e);
+  if (!opts.length) return;
+  clock.pause('beg');
+  const el = (tag, text = '', style = {}) => { const n = document.createElement(tag); if (text) n.textContent = text; Object.assign(n.style, style); return n; };
+  const root = el('div', '', { position: 'fixed', inset: '0', zIndex: '945', display: 'grid', placeItems: 'center', fontFamily: B.ui.fontFamily, color: '#fff',
+    background: 'radial-gradient(ellipse at center, rgba(120, 10, 70, 0.78), rgba(10, 2, 10, 0.92))' });
+  const panel = el('div', '', { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px', padding: '20px', maxWidth: '920px' });
+  root.append(panel);
+  panel.append(
+    el('div', `${e.name}に、おねだり……♡`, { fontSize: '28px', fontWeight: 'bold', color: '#ff8fc8', textShadow: '0 0 16px rgba(255,45,134,.7)' }),
+    el('div', '果てさせ方を選んで、おねだりする。受けてもらえるが、濃くなり、その部位に弱くなる', { fontSize: '14px', color: '#ffd6ec' })
+  );
+  const row = el('div', '', { display: 'grid', gridTemplateColumns: `repeat(${opts.length}, minmax(180px, 220px))`, gap: '12px' });
+  panel.append(row);
+  let done = false;
+  const finish = (opt) => {
+    if (done) return;
+    done = true;
+    window.removeEventListener('keydown', onKey, true);
+    root.remove();
+    begView = null;
+    clock.resume('beg');
+    if (opt) exploration.doBeg(e, opt);
+  };
+  opts.forEach((o, i) => {
+    const card = el('button', '', { padding: '14px 12px', borderRadius: '14px', cursor: 'pointer', color: '#fff', font: 'inherit', textAlign: 'left',
+      background: 'linear-gradient(160deg, rgba(255,45,134,.35), rgba(60,10,50,.92))', border: '2px solid #ff6fb5', boxShadow: '0 0 18px rgba(255,45,134,.35)',
+      display: 'flex', flexDirection: 'column', gap: '6px', minHeight: '120px' });
+    card.type = 'button';
+    card.append(el('div', `${i + 1}`, { fontSize: '12px', color: '#ff8fc8', fontWeight: 'bold' }),
+      el('div', `「${o.way}」`, { fontSize: '18px', fontWeight: 'bold' }),
+      el('div', o.desc, { fontSize: '13px', color: '#ffe0f0', lineHeight: '1.5' }));
+    card.addEventListener('click', () => finish(o));
+    row.append(card);
+  });
+  const cancel = el('button', 'やめる（0）', { padding: '8px 24px', borderRadius: '12px', cursor: 'pointer', color: '#ddd', font: 'inherit', fontSize: '14px',
+    background: 'rgba(255,255,255,.06)', border: '1px solid rgba(255,255,255,.25)' });
+  cancel.type = 'button';
+  cancel.addEventListener('click', () => finish(null));
+  panel.append(cancel);
+  const onKey = (ev) => {
+    if (ev.code === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finish(null); return; }
+    const m = /^(?:Digit|Numpad)([0-9])$/.exec(ev.code);
+    if (!m) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const k = Number(m[1]);
+    if (k === 0) finish(null);
+    else if (opts[k - 1]) finish(opts[k - 1]);
+  };
+  window.addEventListener('keydown', onKey, true);
+  document.body.append(root);
+  begView = { root };
+}
+window.addEventListener('keydown', (ev) => {
+  if (ev.code !== 'KeyB' || ev.repeat || !begReady()) return;
+  ev.preventDefault();
+  openBegView();
+});
+
 function updateFastForward() {
+  begBtn.style.display = begReady() ? 'block' : 'none';
   eyesBtn.style.display = exploration.defeatSeq && !defeatSkip && !recapView.active() && !titleActive ? 'block' : 'none';
   if (defeatSkip) {
     clock.speed = B.defeatSkipSpeed ?? 8;

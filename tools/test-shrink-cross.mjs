@@ -110,6 +110,7 @@ const units = (t) => t.c.spills().reduce((n, s) => n + (s.kind === 'exp' ? s.cou
   const b = t.exp.spawnEnemy('loveBunny', t.hero.tx, t.hero.ty - 3, 30);
   let marks = 0;
   t.c.on('screenKissMark', (x) => { if (x.scale >= B.shots.cross.markScale) marks += 1; });
+  t.save.currentRun.limit = { since: 0, budget: 0 };   // 遠距離攻撃のこぼれは、限界のあいだだけ（2026-12-01）
   t.c.shotClock = 5;
   t.c.shotDirFx(f, 'kiss');
   const n0 = units(t);

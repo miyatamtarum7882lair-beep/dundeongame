@@ -194,6 +194,7 @@ export const gimmickMethods = {
       const p = this.body({ tx: t.x, ty: t.y });
       this.fx({ type: 'glyph', delay: 0.04 * i, x: p.x, y: p.y + 42, style: 'heart', color: th.main, sub: th.glow, r: 28, life: 0.7 });
     }
+    this.barrierFx?.(e, s, tiles);   // 結界の演出と音（2026-12-01。combatSkillKind.js）
     this.mirrorBarrier(e, s, tiles);   // 大娼館：鏡のそばなら、結界が鏡に映ってもう 1 組
     if (k >= 0.3) {
       const hb0 = this.body(this.exp.hero);

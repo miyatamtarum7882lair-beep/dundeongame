@@ -76,7 +76,7 @@ const spawnAt = (t, id, dx, dy) => t.exp.spawnEnemy(id, t.hero.tx + dx, t.hero.t
   assert.equal(t.c.comboEntry(combo).id, 'blindBreath');
   t.c.hs.mp = 5;
   t.c.comboAttack(a, b);
-  assert.equal(t.c.hs.mp, 1, `果てない組：我慢 1 で止まる（${t.c.hs.mp}）`);
+  assert.ok(t.c.limitOn() || t.c.hs.mp === 1, `果てない組：果てずに、我慢が尽きたら限界へ（${t.c.hs.mp}）`);
   assert.ok(!t.c.solo, '果てない');
   assert.ok((t.exp.blindLeft ?? 0) > 0, '目隠し');
   assert.ok((t.save.persistent.weaknesses?.mouth ?? t.save.persistent.debuffs?.weaknesses?.mouth ?? 1) > 0, '唇に弱い');
@@ -90,6 +90,7 @@ const spawnAt = (t, id, dx, dy) => t.exp.spawnEnemy(id, t.hero.tx + dx, t.hero.t
   t.c.hs.mp = 3;
   let scene = null;
   t.c.on('soloScene', (info) => { scene = info; });
+  t.save.currentRun.limit = { since: 0, budget: 0, begCombo: { a: a.id, b: b.id } };   // 2026-12-01：限界のあいだ、おねだりした組み合わせ技で果てる
   t.c.comboAttack(a, b);
   assert.ok(scene, '専用イベントが始まった');
   assert.equal(scene.caption, '組み合わせ：おっぱい負けの宣告');

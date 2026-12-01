@@ -293,6 +293,7 @@ export const bindMethods = {
     if (!bound) return false;
     if (this.climax.escapeLocked()) return true;
     if (bound.selfLocked) return true;   // 自分から溺れている間は、もがけない
+    if (this.limitOn?.() && !bound.giveUp) { this.limitNoStruggleFx?.(); return true; }   // 限界（2026-12-01）：もがけない（収穫される時間。早く終わらせるには、おねだり）
     // なめられ（暴発のあと）：焦らされている最中は、もがいても力が入らない
     if (this.mocked?.() && bound.edge?.phase === 'edge') {
       const now = this.exp.turnCount * 1000 + Math.floor((bound.edge.t ?? 0) * 2);
@@ -391,6 +392,7 @@ export const bindMethods = {
   boundUpdate(dtSec) {
     const bound = this.bound;
     if (!bound || !(dtSec > 0)) return;
+    this.limitUpdate?.(dtSec);   // 限界（2026-12-01。combatLimit.js）：焦らしながら削る持ち分・こぼれ
     // 拘束の間は、主人公と拘束役をいまのマスに留める（ターンの初めの位置が古いままだと、敵の番のたびに
     // 「前の位置 → いまの位置」へ滑り直して、位置がぶれて見える。引き寄せ・押し出しのあとに捕まったときなど）
     for (const u of [this.exp.hero, ...bound.binders.map((b) => b.unit)]) {
@@ -482,7 +484,7 @@ export const bindMethods = {
     const hy = this.head(hero).y;
     const th = this.theme(unit);
     // 吸われる
-    const mp = Math.min(hs.mp, Math.round(B.battle.mpDrainBase * T.mpRate * mul));
+    const mp = this.limitCap(Math.min(hs.mp, Math.round(B.battle.mpDrainBase * T.mpRate * mul)));   // 限界：ゆっくり
     hs.mp -= mp;
     this.drainSoft = getSoftness(unit.speciesId, attr, B, p) / 100;
     const res = this.drainHeroExp(T.expRate * mul);
@@ -611,6 +613,7 @@ export const bindMethods = {
   escapeBound(reason = 'escape') {
     const bound = this.bound;
     if (!bound) return;
+    if (reason === 'escape' && this.limitOn?.() && !bound.giveUp) return;   // 限界：主人公の側からは抜け出せない（もがく・貢ぎ）。女の子が放す・果てるときだけ
     if (bound.defeatShow) {
       if (reason === 'climax') this.endDefeatShow();
       return;

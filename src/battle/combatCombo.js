@@ -205,9 +205,15 @@ export const comboMethods = {
     if (def.heal) this.mpHealBy(b, def.heal);
     this.emit('log', 'comboFinish', { skill: def.name, mp: Math.round(total.mp), exp: Math.round(total.exp), density: Math.round(total.density) });
     if (this.mpSpent()) this.emit('log', 'mpEmpty', {});
-    if (this.bound) this.checkClimaxStart();
-    else if (this.comboAfterFinish) this.comboAfterFinish(combo);   // 女の子の組：果てるなら専用のイベント／果てないなら、我慢 1 で止まる
-    else this.soloAfterCombo(combo);   // 連携技で MP が尽きた：二人のシーン（技で果てる）
+    // 限界のあいだ、おねだりした組み合わせ技（2026-12-01。combatLimit.js）：限界の決まりを外して、二人で果てさせてもらう
+    const begged = this.limitBegCombo?.(combo);
+    const prevB = this.limitBypass;
+    if (begged) { this.limitBypass = true; this.hs.mp = Math.min(this.hs.mp, 1); }
+    try {
+      if (this.bound) this.checkClimaxStart();
+      else if (this.comboAfterFinish) this.comboAfterFinish(combo);   // 女の子の組：果てるなら専用のイベント／果てないなら、我慢 1 で止まる
+      else this.soloAfterCombo(combo);   // 連携技で MP が尽きた：二人のシーン（技で果てる）
+    } finally { this.limitBypass = prevB; }
     this.emit('persist');
   },
 

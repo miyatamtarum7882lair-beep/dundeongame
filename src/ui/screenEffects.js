@@ -4,6 +4,7 @@
 //   攻撃の届くマスと予告・ターンの帯・カーソルのマス・見つめる輪
 //   main.js の状態は、関数で受け取る（getEmblem / clearEmblem：同じ部位の紋章、getBindFormation：拘束の陣形）
 import { clamp } from '../core/util.js';
+import { viewZoom } from './viewZoom.js';
 import { drawDensityAura, densityTierOf } from './densityAura.js';
 import { ATTRS } from '../data/enemies.js';
 import { markStacks } from '../battle/defeatMarks.js';
@@ -74,7 +75,8 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     const x = (B.render.logicalWidth - width) / 2;
     const y = B.render.logicalHeight - 40;
     const ratio = bound.requiredClicks > 0 ? clamp(bound.escapeProgress / bound.requiredClicks, 0, 1) : 0;
-    const locked = combat.climax.escapeLocked() || Boolean(bound.selfLocked);
+    const limitLock = Boolean(combat.limitOn?.() && !bound.giveUp);   // 限界（2026-12-01）：もがけない
+    const locked = combat.climax.escapeLocked() || Boolean(bound.selfLocked) || limitLock;
     const esc = combat.bindEscalation(bound);
     g.save();
     g.globalAlpha = alpha;
@@ -96,7 +98,7 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     g.textBaseline = 'bottom';
     g.lineWidth = 3;
     g.strokeStyle = 'rgba(20, 0, 16, 0.85)';
-    const label = (locked ? '脱出できない' : `脱出 ${Math.round(ratio * 100)}%`) + (esc > 1.05 ? `　吸われる量 ×${esc.toFixed(1)}` : '');
+    const label = (limitLock ? '限界：もがけない（おねだりで、早く果てさせてもらえる）' : locked ? '脱出できない' : `脱出 ${Math.round(ratio * 100)}%`) + (esc > 1.05 ? `　吸われる量 ×${esc.toFixed(1)}` : '');
     g.strokeText(label, B.render.logicalWidth / 2, y - 4);
     g.fillStyle = esc >= 2 ? '#ff9fd0' : '#fff2f8';
     g.fillText(label, B.render.logicalWidth / 2, y - 4);
@@ -400,6 +402,59 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
   }
 
   // 自分から押し付けている間：画面のふちが、鼓動に合わせてピンクに脈打つ（離れられなくなると濃く）
+  // 限界（2026-12-01。combatLimit.js）：画面のふちが、鼓動に合わせて桃色に脈打つ。上のまんなかに「限界」の札と、絶頂ゲージの残り
+  function drawLimitFrame(g) {
+    if (isTitle() || !combat.limitOn?.()) return;
+    const { logicalWidth: lw, logicalHeight: lh } = B.render;
+    const t = clock.time;
+    const beat = Math.pow(Math.max(0, Math.sin(t * 5.2)), 6) + 0.6 * Math.pow(Math.max(0, Math.sin(t * 5.2 - 0.9)), 6);   // どくん、どくん
+    g.save();
+    const grad = g.createRadialGradient(lw / 2, lh / 2, lh * (0.5 - 0.05 * beat), lw / 2, lh / 2, lh * 0.98);
+    grad.addColorStop(0, 'rgba(255, 45, 134, 0)');
+    grad.addColorStop(0.7, `rgba(255, 45, 134, ${0.1 + 0.12 * beat})`);
+    grad.addColorStop(1, `rgba(200, 0, 90, ${0.34 + 0.2 * beat})`);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, lw, lh);
+    // ふちの細い線
+    g.strokeStyle = `rgba(255, 79, 163, ${0.45 + 0.4 * beat})`;
+    g.lineWidth = 4 + 3 * beat;
+    g.strokeRect(2, 2, lw - 4, lh - 4);
+    // 上の札
+    const hs = combat.hs;
+    const pct = Math.max(0, Math.round((hs.mp / Math.max(1, hs.maxMp)) * 100));
+    const s = 1 + 0.05 * beat;
+    g.translate(lw / 2, 34);
+    g.scale(s, s);
+    g.font = `bold 24px ${B.ui.fontFamily}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const main = '♡ 限界 ♡';
+    const sub = combat.bound ? `絶頂ゲージ ${pct}%　もがけない` : `絶頂ゲージ ${pct}%　歩くと 2 ターン`;
+    g.font = `bold 13px ${B.ui.fontFamily}`;
+    const w = Math.max(170, g.measureText(sub).width + 36);
+    g.fillStyle = 'rgba(40, 0, 22, 0.82)';
+    g.strokeStyle = '#ff4fa3';
+    g.lineWidth = 2;
+    g.shadowColor = '#ff2d86';
+    g.shadowBlur = 12 + 10 * beat;
+    g.beginPath();
+    g.roundRect(-w / 2, -24, w, 50, 14);
+    g.fill();
+    g.stroke();
+    g.shadowBlur = 0;
+    g.font = `bold 24px ${B.ui.fontFamily}`;
+    g.lineJoin = 'round';
+    g.lineWidth = 5;
+    g.strokeStyle = 'rgba(60, 0, 30, 0.9)';
+    g.strokeText(main, 0, -8);
+    g.fillStyle = '#ff8fc8';
+    g.fillText(main, 0, -8);
+    g.font = `bold 13px ${B.ui.fontFamily}`;
+    g.fillStyle = '#ffd6ec';
+    g.fillText(sub, 0, 14);
+    g.restore();
+  }
+
   function drawSelfPressVignette(g) {
     if (!combat.bound) {
       boundCharm.press = 0;
@@ -507,8 +562,9 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
       }
     }
     if (best) return best;
-    const o = battleFx.toScreen(0, 0);
-    return { tx: Math.floor((x - o.x) / T), ty: Math.floor((y - o.y) / T) };
+    const o = battleFx.toScreenRaw(0, 0);   // 限界の寄り（2026-12-01）：寄った画面 → 寄っていない画面へ戻してから
+    const q = viewZoom.invert({ x, y });
+    return { tx: Math.floor((q.x - o.x) / T), ty: Math.floor((q.y - o.y) / T) };
   }
 
   // 自分のターン（接敵中）：いま攻撃できるマスを緑で示す（剣は正面と斜め前の 3 マス、拳は正面）
@@ -700,5 +756,5 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     return encoreHits;
   }
 
-  return { drawMarkLips, drawTwinOrder, blackout, liftBlackout, updateBlackout, drawBlackout, drawPauseText, drawBoundGauge, drawBindFormation, drawHeroDensityAura, updateDensityMood, drawDrainAuras, drawSameAttrEmblem, softEdgeOnPulse, drawSoftEdge, drawSelfPressVignette, drawEncore, tileAtPointer, drawAttackTiles, drawTurnBanner, drawPointerTile, getEncoreHits };
+  return { drawLimitFrame, drawMarkLips, drawTwinOrder, blackout, liftBlackout, updateBlackout, drawBlackout, drawPauseText, drawBoundGauge, drawBindFormation, drawHeroDensityAura, updateDensityMood, drawDrainAuras, drawSameAttrEmblem, softEdgeOnPulse, drawSoftEdge, drawSelfPressVignette, drawEncore, tileAtPointer, drawAttackTiles, drawTurnBanner, drawPointerTile, getEncoreHits };
 }

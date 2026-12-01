@@ -61,6 +61,9 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   combat.startBound(enemies[0], 'levelDrainKiss', true, { answer: 'accept', drainMul: 1 });
   assert.ok(combat.bound);
   combat.hs.mp = 0;
+  combat.checkClimaxStart();
+  assert.ok(combat.limitOn() && !combat.climax.isClimax(), '我慢が尽きると、まず限界（2026-12-01）');
+  combat.hs.mp = 0;   // 絶頂ゲージも削りきった
   const level = combat.hs.level;
   const enemyExp = enemies[0].exp;
   combat.checkClimaxStart();

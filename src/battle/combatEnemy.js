@@ -406,6 +406,8 @@ export const enemyMethods = {
     it.tasteEdge = !it.edge && this.tasteHolds(e);   // 味の好み：まだ濃さが足りない。MP が少なくても、焦らす
     if (it.tasteEdge) it.edge = true;
     if (this.sigEdgeHolding?.(e)) it.edge = true;   // 寸止めの子：溜めている間は、焦らすだけ（解放の一撃だけが果てさせる）
+    // 2026-12-01：尽きても、すぐには果てない（限界へ）。札は「（限界へ）」（焦らしの判定はそのまま）
+    it.toLimit = Boolean(!it.edge && this.B.limit?.enabled && !this.bound && !this.limitOn?.() && !this.limitBypassFor?.(e));
   },
 
   /** 焦らしの技か：予告に出ていればそれを、出ていなければ同じ見積もりで決める */
@@ -442,6 +444,7 @@ export const enemyMethods = {
 
   /** 必殺技のとどめ：残りの MP も吸い切る（このあと、その子のシーンへ） */
   trySkillFinish(e, pl) {
+    if (this.B.limit?.enabled && !this.limitBypass) return false;   // 2026-12-01：とどめは無い（尽きたら、まず限界へ。combatLimit.js）
     if (pl.edge) return false;   // 焦らしの技（味の好み）：とどめはまだ
     if (!this.soloFinisherSkill(pl.def) || pl.def.mpHeal || this.bound || this.mpSpent()) return false;   // 手当て（回復してから吸う技）は、とどめにしない
     if (this.hs.mp > this.finishLine(pl.skillId)) return false;
@@ -806,6 +809,7 @@ export const enemyMethods = {
     }
     if (windupOnly) return;
     // チャームポイントで直接：押し付ける拍を、台本の当たり（＋beatLag）に合わせる。音は台本が拍ごとに鳴らす
+    this.skillKindFx?.(e, skillId);   // 技の種類の札（2026-12-01。combatSkillKind.js）
     const strike = perf.payload.strike;
     if (strike) {
       this.charmStrike(e, attr, { beats: stage.hits.count, gapSec: strike.gapSec, size: strike.size, firstBeat: stage.flashSec + stage.hits.startSec + this.B.charmStrike.beatLag, sound: false,
@@ -835,8 +839,12 @@ export const enemyMethods = {
   /** 拍ごと：このあいだに付いたデバフも、ドレインパルスの数字と同じく、その子のチャームポイントの絵の上に出す（2026-11-28） */
   onStageHit(perf, index) {
     const prev = this.debuffFrom;
-    this.debuffFrom = perf.payload?.e ?? prev;
-    try { this.stageHitBody(perf, index); } finally { this.debuffFrom = prev; }
+    this.debuffFrom = perf.payload?.noCharm ? prev : perf.payload?.e ?? prev;   // 結界の技：デバフは、チャームポイントの絵の上に出さない
+    const prevB = this.limitBypass;
+    const prevPl = this.limitPl;
+    if (this.limitBypassFor?.(perf.payload?.e)) this.limitBypass = true;   // イベント・おねだり：限界の決まりを外す
+    this.limitPl = perf.payload;
+    try { this.stageHitBody(perf, index); } finally { this.debuffFrom = prev; this.limitBypass = prevB; this.limitPl = prevPl; }
   },
 
   stageHitBody(perf, index) {
@@ -872,6 +880,7 @@ export const enemyMethods = {
       mpLoss += Math.round(B.battle.mpDrainBase * (hpLoss / hs.maxHp) * B.battle.hpToMpRate * lvMul(e.level, B));
       hpLoss = 0;
     }
+    const mpWanted = mpLoss;   // 2026-12-01：焦らし・限界で止められる前に吸おうとした量（止められても、弱いパルス）
     if (pl.edge && !this.bound) {
       const room = this.edgeMpRoom();
       if (mpLoss >= room) pl.edgeStopped = true;   // ぎりぎりで止められた（寸止め）
@@ -885,6 +894,7 @@ export const enemyMethods = {
       mpLoss = Math.max(0, Math.min(mpLoss, cap));
       pl.spillMp = (pl.spillMp ?? 0) + mpLoss;
     }
+    mpLoss = this.limitSkillLoss?.(pl, mpLoss) ?? mpLoss;   // 限界（2026-12-01）：技 1 回で、絶頂ゲージは最大の skillCap まで
     mpLoss = Math.min(this.mpRoom(), mpLoss);   // 余韻の倍率は drainScale で入っている   // 拘束されていなければ、MP は 1 で止まる
     // 経験値の濃さ：MP が少ないときに受けると、濃くなる（キス・ぱふぱふ・投げキッス・遠くからの技ほど）
     const finisher = pl.ctx?.lure === 'finisher' || !!def?.ultimate || !!def?.advancedFrom;   // 必殺技：多めに濃くする
@@ -910,6 +920,7 @@ export const enemyMethods = {
     const absorbed = expUnits;   // 敵が育つのは、吸った経験値の分だけ（我慢は渡らない。2026-11-27）
     if (absorbed > 0) this.gainDrainExperience(e, absorbed);
     if (absorbed + mpLoss > 0) this.emit('drainPulse', { strength: 0.5 });
+    else if (mpWanted > 0) this.emit('drainPulse', { strength: 0.22 });   // 2026-12-01：限界・焦らしで止められても、当たったことは伝わる（弱いパルス）
 
     const hb = this.body(this.exp.hero);
     const headY = this.head(this.exp.hero).y;
@@ -921,12 +932,12 @@ export const enemyMethods = {
       const popDelay = pl.strike ? B.charmStrike.beatLag : 0.26;   // チャームポイントで直接：押し付けた瞬間に
       const slow = pl.strike?.style === 'press' || pl.strike?.style === 'slam' || ['sway', 'hypno', 'whisper'].includes(pl.strike?.motion);   // ゆっくり押し当てる・振り下ろす子：数字も、じわっと長く
       const slam = pl.strike?.style === 'slam';   // 振り下ろす子：落ちた瞬間に、大きな数字
-      if (mpLoss > 0) this.fx({ type: 'damage', delay: popDelay, x: hb.x, y: headY - 26, text: `我慢 -${mpLoss}`, style: 'mp', drain: e.id, slow, ...(slam ? { big: true } : {}) });   // drain：吸った子（チャームポイントの絵が出ていれば、その上に）
+      if (mpLoss > 0) this.fx({ type: 'damage', delay: popDelay, x: hb.x, y: headY - 26, text: `我慢 -${mpLoss}`, style: 'mp', drain: pl.noCharm ? null : e.id, slow, ...(slam ? { big: true } : {}) });   // drain：吸った子（チャームポイントの絵が出ていれば、その上に）
       if (expLost > 0) {
         const bigPop = Boolean(this.expDrainBoost?.({ peek: true }));   // 吸う量が大きいしくみ（お尻シーフのハメハメ）：大きな文字
         this.fx({
           type: 'damage', delay: popDelay, x: hb.x, y: headY - (mpLoss > 0 ? 44 : 26),
-          text: `EXP -${expLost}`, style: 'exp', drain: e.id, slow, ...(bigPop || slam ? { big: true } : {})
+          text: `EXP -${expLost}`, style: 'exp', drain: pl.noCharm ? null : e.id, slow, ...(bigPop || slam ? { big: true } : {})
         });
       }
     }
@@ -934,7 +945,8 @@ export const enemyMethods = {
     if (LAYERED_KISS[skillId]) this.emit('se', { id: 'kissLayer', tx: e.tx, ty: e.ty, delay: pl.strike ? B.charmStrike.beatLag : 0.08, params: { double: LAYERED_KISS[skillId] === 'double' } });   // 重ねたキスの音
     this.girlHook?.('skillBeat', e, pl, index, count);   // 女の子ごとのしくみ：拍ごと（攻撃の音が鳴る瞬間。あしうら小悪魔の踏みこぼし）
     if (index === 0) pl.spillSerial0 = this.spillSerial ?? 0;   // こぼれ技：この技でこぼれたかを、あとで見る
-    if (count > 1) this.spillMultiHit?.(e, skillId, index, count);   // 多段のこぼれ技：当たるたびに、こぼれる（2026-11-29。combatSpill.js）
+    if (count > 1) this.spillMultiHit?.(e, skillId, index, count);
+    if (count > 1) this.multiHitDebuff?.(e, pl, index, count);   // 多段の技：当たりの途中でも、一時状態（2026-12-01。combatSkillKind.js）   // 多段のこぼれ技：当たるたびに、こぼれる（2026-11-29。combatSpill.js）
     if (index === count - 1) this.spillByStrike?.(e, skillId);   // 脚・お尻で押しつぶす子：最後の拍で、経験値をまき散らす（combatSpill.js）
     // 経験値が漏れ出る音（くちゅくちゅ、ぴゅっぴゅ）。拍が細かい技は 1 拍おき。多く漏れるほど、太く多く
     if (expLost > 0 && (count <= 6 || index % 2 === 0 || index === count - 1)) {
@@ -975,7 +987,16 @@ export const enemyMethods = {
     this.emit('persist');
   },
 
+  // 2026-12-01：主人公が自分から受けたもの（イベント・おねだり）の技は、限界の決まりを外す（combatLimit.limitBypassFor）
   onStageEnd(perf, cancelled) {
+    const prev = this.limitBypass;
+    const prevPl = this.limitPl;
+    if (this.limitBypassFor?.(perf.payload?.e)) this.limitBypass = true;
+    this.limitPl = perf.payload;   // 限界：技 1 回で削れる量（combatLimit.limitSkillFloor）
+    try { return this.onStageEndBody(perf, cancelled); } finally { this.limitBypass = prev; this.limitPl = prevPl; }
+  },
+
+  onStageEndBody(perf, cancelled) {
     const pl = perf.payload;
     if (pl.prelude) {
       if (!cancelled) this.endChoicePrelude(pl);
@@ -994,11 +1015,11 @@ export const enemyMethods = {
     if (total.exp > 0) this.emit('log', 'heroExpDrained', { name: e.name, skill: skillName, amount: total.exp });
 
     if (perf.stage.hits.count > 1 && !perf.stage.hitNumbers) {
-      if (total.mp > 0) this.fx({ type: 'damage', x: hb.x, y: headY - 26, text: `我慢 -${total.mp}`, style: 'mp', big: true, drain: e.id });
+      if (total.mp > 0) this.fx({ type: 'damage', x: hb.x, y: headY - 26, text: `我慢 -${total.mp}`, style: 'mp', big: true, drain: pl.noCharm ? null : e.id });
       if (total.exp > 0) {
         this.fx({
           type: 'damage', x: hb.x, y: headY - (total.mp > 0 ? 62 : 26),
-          text: `EXP -${total.exp}`, style: 'exp', big: expFocusOf(pl.nums), drain: e.id
+          text: `EXP -${total.exp}`, style: 'exp', big: expFocusOf(pl.nums), drain: pl.noCharm ? null : e.id
         });
       }
     }
@@ -1012,7 +1033,7 @@ export const enemyMethods = {
       this.runCues(perf, 'end', perf.stage.hits.count - 1, {
         hpLoss: total.hp, mpLoss: total.mp, expLost: total.exp
       });
-      this.debuffFrom = pl.e;   // このあいだに付いたデバフは、その子のチャームポイントの絵の上に出す
+      this.debuffFrom = pl.noCharm ? null : pl.e;   // このあいだに付いたデバフは、その子のチャームポイントの絵の上に出す
       if (!pl.blocked && !this.defeated) this.applySkillEffects(pl);
       if (!pl.blocked && !this.defeated && pl.strike?.status) this.pressStatus(pl);   // ゆっくり押し当てられた：一時状態
       if (pl.flags?.rangedAccept && !this.defeated) this.rangedAcceptFollow(e, pl.flags.timeout);
@@ -1024,7 +1045,8 @@ export const enemyMethods = {
       if (!pl.blocked && !this.defeated) this.dirSkillFx?.(e, pl);   // 攻撃の向き：部位 × 向きの効果・得意な向き（combatDirection.js）
       if (!pl.blocked && !this.defeated) this.spillSkillDone?.(e, pl);   // こぼれ技：必ずこぼれる・連鎖（combatSpill.js）
       if (!pl.blocked && !this.defeated) this.escalateAfterSkill?.(pl);
-      if (!pl.blocked && !this.defeated) this.spiteAfterSkill?.(pl);   // 最後のひとつを取る・空っぽなら弱さを刻む（combatSpite.js）   // 子ごとのテコ入れ：作り替えた技・段 2〜4 の効果（combatEscalation.js）
+      if (!pl.blocked && !this.defeated) this.spiteAfterSkill?.(pl);
+      if (!pl.blocked && !this.defeated) this.limitAfterSkill?.(pl);   // 限界：どんな技でも、濃くなり、こぼれる（combatLimit.js）   // 最後のひとつを取る・空っぽなら弱さを刻む（combatSpite.js）   // 子ごとのテコ入れ：作り替えた技・段 2〜4 の効果（combatEscalation.js）
       if (!pl.blocked && (pl.attr ?? pl.def?.attr) === 'mouth' && chebyshev(e.tx, e.ty, this.exp.hero.tx, this.exp.hero.ty) <= 1) this.fx({ type: 'breathFog', k: 0.55 });   // 吐息の曇り（2026-11-30）：近くで口の技
       if (!pl.blocked && !this.defeated) this.earLockTry(e, pl, { force: pl.skillId === 'kbLatch' });   // 耳拘束：真横から口の技（吸いつく投げキッスは、遠くからでも）
       if (!pl.blocked && !this.defeated) this.girlOtherHit(e, pl);   // ほかの子のしくみ（甘やかしお姉さんの慰め など）
@@ -1489,11 +1511,12 @@ export const enemyMethods = {
     flags.countdown = Boolean(def.countdown);
     const heroBack = this.exp.hero.dir;
     flags.backstab = (e.tx - this.exp.hero.tx) * heroBack.dx + (e.ty - this.exp.hero.ty) * heroBack.dy < 0;
-    if (flags.backstab && !blocked && this.backAttackFx(e, skillId, attr)) crit = true;
+    const showCharm = this.skillShowsCharm?.(skillId) ?? true;   // 技の種類（2026-12-01。data/skillKinds.js）：結界の技は、チャームポイントの絵を出さない
+    if (flags.backstab && !blocked && showCharm && this.backAttackFx(e, skillId, attr)) crit = true;
     if (ctx?.lure && !crit) crit = this.requestFlashback('strong', e, attr, `lure:${skillId}:${fbN}`);   // 自分から食らいに行った
     flags.critical = Boolean(crit && !blocked);
     // 必殺技が当たった：その子のチャームポイントで、直接責められる（わからせぱふぱふ：胸で、ぽよんぽよん）。台本は下で作り直す
-    const strike = !blocked && def.category === 'special' && attr && attr !== 'all' && !this.bound ? this.strikePlan(skillId, Boolean(crit), e) : null;
+    const strike = !blocked && showCharm && def.category === 'special' && attr && attr !== 'all' && !this.bound ? this.strikePlan(skillId, Boolean(crit), e) : null;
 
     let mpMul = 1;
     if (nums.mpRate || nums.expRate) {
@@ -1553,7 +1576,7 @@ export const enemyMethods = {
     this.director.start({
       stage,
       payload: {
-        e, skillId, def, nums, attr, ctx, mpMul, powerMul, flags, blocked, edge, strike,
+        e, skillId, def, nums, attr, ctx, mpMul, powerMul, flags, blocked, edge, strike, noCharm: !showCharm,
         choiceDrainMul: ctx?.choiceDrainMul ?? 1,
         lureStyle: ctx?.finisher ?? null,
         skillName: this.skillLabel(skillId, e),

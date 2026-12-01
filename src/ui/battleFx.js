@@ -14,6 +14,7 @@
 //   callout   大きな文字 / bubble 吹き出し
 //   wash      画面全体の色（mode: edge/full） / speedLines 集中線 / flash 閃光
 import { clamp01 } from '../core/util.js';
+import { viewZoom } from './viewZoom.js';
 import { drawShape, drawGlyphCore } from './fxShapes.js';
 import { expPopupStyle, expPopupText } from './expPopupStyle.js';
 
@@ -34,7 +35,7 @@ function shieldPath(g, s) {
 }
 
 /** 失った能力の印（中心 0,0・大きさ s） */
-function drawLossIcon(g, icon, s, color, attr) {
+export function drawLossIcon(g, icon, s, color, attr) {
   g.save();
   g.lineJoin = 'round';
   g.lineWidth = 3;
@@ -682,6 +683,11 @@ export class BattleFx {
 
   // ワールド座標 → 画面の論理座標
   toScreen(wx, wy) {
+    return viewZoom.apply(this.toScreenRaw(wx, wy));   // 限界の寄り（2026-12-01。ui/viewZoom.js）
+  }
+
+  /** ワールド座標 → 寄っていない画面の座標 */
+  toScreenRaw(wx, wy) {
     const cam = this.getCam();
     return { x: wx - Math.round(cam.x + this.offset.x), y: wy - Math.round(cam.y + this.offset.y) };
   }
@@ -695,7 +701,7 @@ export class BattleFx {
     switch (e.type) {
       case 'damage':
         this.push({
-          kind: 'damage', x: e.x, y: e.y, dx: rand(-8, 8), text: e.text,
+          kind: 'damage', x: e.x, y: e.y, dx: rand(-8, 8), text: this.limitLabel && typeof e.text === 'string' ? e.text.replace(/^我慢/, '絶頂ゲージ') : e.text,   // 限界：我慢は絶頂ゲージ（2026-12-01）
           color: STYLE_COLORS[e.style] ?? e.color ?? '#ffffff',
           icon: e.icon ?? STYLE_ICON[e.style] ?? null, attr: e.attr ?? null, big: Boolean(e.big),   // 失った能力のアイコン（2026-11-30）
           font: `bold ${e.big ? 30 : 24}px ${this.fontFamily}`, age: 0, life: e.slow ? 1.7 : e.icon || STYLE_ICON[e.style] === 'maxMp' || e.style === 'guard' || e.style === 'resist' || e.style === 'rp' ? 1.4 : 0.95   // slow：ゆっくり押し当てる子の、じわっと残る数字
@@ -1093,6 +1099,7 @@ export class BattleFx {
   drawWorld(g, part = 'all') {
     const cam = this.getCam();
     g.save();
+    viewZoom.transform(g);   // 限界の寄り（2026-12-01）
     g.translate(-Math.round(cam.x + this.offset.x), -Math.round(cam.y + this.offset.y));
     if (part !== 'text') {
       for (const it of this.items) if (GROUND_KINDS.has(it.kind)) DRAWERS[it.kind](g, it, it.age / it.life);

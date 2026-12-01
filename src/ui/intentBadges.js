@@ -2,6 +2,10 @@
 // 行動予告：敵の頭上に、次の行動をハートの札で出す（combat.planIntents が決めた e.intent）。
 // 「わかっていて、わざと乗る」「離れて避ける」を選べるようにするための表示。
 import { isSpillSkill, isSpillBind } from '../data/spillSkills.js';
+import { skillKindOf } from '../data/skillKinds.js';
+
+// 予告の札を、技の種類の名前と色にする種類（2026-12-01。data/skillKinds.js）
+const KIND_BADGE = new Set(['barrier', 'seal', 'strike', 'field', 'declare', 'move', 'drain']);
 
 export const INTENT_STYLE = {
   showOff: { label: '見せつけ', color: '#ff7ac8', heart: true },
@@ -386,8 +390,10 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
     const it = u.intent;
     if (!it || u.hp <= 0 || u.bonding) continue;
     if (it.kind === 'move' && B.intent.hideMove) continue;
-    const st = INTENT_STYLE[it.kind];
+    let st = INTENT_STYLE[it.kind];
     if (!st) continue;
+    const sk = !it.label && it.skillId && (it.kind === 'special' || it.kind === 'ranged') ? skillKindOf(it.skillId) : null;
+    if (sk && KIND_BADGE.has(sk.id)) st = { ...st, label: sk.label, color: sk.color, heart: sk.id === 'barrier' || sk.id === 'seal' || st.heart };   // 技の種類（2026-12-01）
     const big = it.kind === 'bind' || it.kind === 'tempt' || it.kind === 'showOff' || it.kind === 'ultimate' || it.kind === 'mockRub' || it.kind === 'mockRubPartner' || it.kind === 'finisher' || it.kind === 'backTease' || it.kind === 'combo' || it.kind === 'comboPartner' || it.kind === 'unite' || it.kind === 'pincer' || it.kind === 'chargeUp';
     const pulse = big ? 1 + 0.06 * Math.sin(time * 6 + (o.x % 7)) : 1;
     const k = scale * pulse;
@@ -411,7 +417,7 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
     else if (u.telegraph?.kind === 'path') sub = sub ? `${sub}（矢印から外れれば空振り）` : '矢印から外れれば空振り';
     else if (u.telegraph?.kind === 'area') sub = sub ? `${sub}（塗られたマスの外へ）` : '塗られたマスの外へ出れば外れる';
     if (it.tasteEdge) sub = `♡ 好み：まだ薄い（濃くなるまで焦らす）${sub ? `　${sub}` : ''}`;
-    let base = it.label ?? (it.edge ? `${st.label}（焦らし）` : st.label);
+    let base = it.label ?? (it.edge ? `${st.label}（焦らし）` : it.toLimit ? `${st.label}（限界へ）` : st.label);   // 限界へ（2026-12-01）：尽きても果てず、限界に入る
     if (!it.label && it.kind === 'bind' && it.skillId && isSpillBind(it.skillId)) base = 'こぼれ拘束';   // 2026-11-29：こぼれ拘束は、名前で
     else if (!it.label && it.skillId && (it.spill || isSpillSkill(it.skillId))) base = `${base}（こぼれ）`;   // こぼれ技（2026-11-29）：経験値・能力がこぼれる
     const text = it.pending ? `${base}（構え）` : base;

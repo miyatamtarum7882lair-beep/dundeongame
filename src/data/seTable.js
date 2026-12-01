@@ -80,6 +80,10 @@ export const SE_TABLE = {
   mimicCall: { synth: 'mimicCall', gain: 0.9, spatial: false },     // 声真似
   surroundSting: { synth: 'surroundSting', gain: 0.85, spatial: false },   // 包囲された
   chargeRise: { synth: 'chargeRise', gain: 0.9, spatial: true },   // 溜め（2026-11-30）：上がっていく音
+  limitEnter: { synth: 'limitEnter', gain: 1.0, spatial: false },   // 限界に入った（2026-12-01）
+  begPlead: { synth: 'begPlead', gain: 0.9, spatial: false },
+  sealLock: { synth: 'sealLock', gain: 1.0, spatial: false },   // 封印（2026-12-01）：鎖が巻きつき、錠が下りる
+  barrierRise: { synth: 'barrierRise', gain: 0.95 },   // 結界（2026-12-01）：光の壁が立ちのぼる   // おねだり（2026-12-01）   // 溜め（2026-11-30）：上がっていく音
   senseLink: { synth: 'senseLink', gain: 0.85, spatial: false },   // 感覚共有：つながった（2026-11-30）
   senseBreak: { synth: 'senseBreak', gain: 0.7, spatial: false },   // 感覚共有：ほどけた
   inspectScan: { synth: 'inspectScan', gain: 0.8, spatial: false },   // 身体検査（2026-11-30）

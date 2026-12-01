@@ -117,6 +117,7 @@ export const skillMethods = {
     const cur = this.save.currentRun.heroSeal;
     const until = Math.max(cur && cur.until >= now ? cur.until : -1, now + turns - 1);   // このターンから turns ターン
     this.save.currentRun.heroSeal = { until, items: Boolean(items || (cur && cur.until >= now && cur.items)), by: by?.name ?? null, label, color };
+    this.sealFx?.({ turns, items: this.save.currentRun.heroSeal.items, color: '#b49bff' });   // 封印の演出と音（2026-12-01。combatSkillKind.js）
     this.emit('persist');
   },
 

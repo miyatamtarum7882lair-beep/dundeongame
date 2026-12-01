@@ -95,7 +95,7 @@ export const bindPulseMethods = {
     const soft = bindersSoftness([{ raceId: u.speciesId, attr: b.attr }], B, p);
     const zero = (n.range ?? 1) > 1;   // 遠距離の技を、抱きついたままゼロ距離で
     const k = (zero ? S.zeroRangeMul : 1) * lvMul(u.level, B) * soft.drainMul * this.bindEscalation(bound) * (bound.choiceDrainMul ?? 1) * this.buffs.mult('drainTaken') * this.conditions.mult('drainTaken');
-    const mp = Math.min(hs.mp, Math.round(B.battle.mpDrainBase * (n.mpRate ?? 0) * S.mpMul * k));
+    const mp = this.limitCap(Math.min(hs.mp, Math.round(B.battle.mpDrainBase * (n.mpRate ?? 0) * S.mpMul * k)));   // 限界：焦らしながら、ゆっくり
     hs.mp -= mp;
     this.drainSoft = getSoftness(u.speciesId, b.attr, B, p) / 100;
     this.drainAttr = b.attr;
@@ -171,7 +171,7 @@ export const bindPulseMethods = {
       bound.escapeProgress = Math.max(0, bound.escapeProgress - bound.requiredClicks * fx.pushback);
       effect = '指を絡められて、もがきが戻る';
     } else if (fx.mpRate) {
-      const mp = Math.min(hs.mp, Math.round(B.battle.mpDrainBase * fx.mpRate * lv * (bound.choiceDrainMul ?? 1)));
+      const mp = this.limitCap(Math.min(hs.mp, Math.round(B.battle.mpDrainBase * fx.mpRate * lv * (bound.choiceDrainMul ?? 1))));
       hs.mp -= mp;
       this.emit('bindDrainPopup', { unit: u, exp: 0, mp, pattern: 'bindSkill', pressing: bound.pressing, soft: 0.5 });
       effect = '重みで、我慢をまとめて搾られる';
@@ -464,6 +464,7 @@ export const bindPulseMethods = {
     // こぼれ拘束（2026-11-29）：果てない。我慢は少ししか削れず、最大値の mpKeep より下がらない
     const SB = bound.spill ? B.girls.soleImp.spill.spillBind : null;
     if (SB) amount = Math.max(0, Math.min(Math.round(amount * SB.mpMul), hs.mp - Math.max(this.mpFloor() + 1, Math.ceil(hs.maxMp * SB.mpKeep))));
+    amount = this.limitCap(amount);   // 限界（2026-12-01）：焦らしながら、ゆっくり削る
     hs.mp -= amount;
     this.eco.wearGear([b]);   // その部位の装備が溶かされていく
     const expMul = SKILL_DEFS[b.skillId]?.bindExpMul ?? 1;

@@ -24,7 +24,8 @@ const pickOf = (a) => a[Math.floor(Math.random() * a.length)];
 export const soloMethods = {
   /** シーンを始められるか（拘束・絶頂・余韻・敗北・ほかのシーンの最中は不可） */
   canSoloScene() {
-    return !this.solo && !this.bound && !this.defeated && !this.climax.isClimax() && !this.climax.blocksBinding() && !this.choice && !this.encore;
+    return !this.solo && !this.bound && !this.defeated && !this.climax.isClimax() && !this.climax.blocksBinding() && !this.choice && !this.encore
+      && (!this.limitOn?.() || Boolean(this.begging));   // 限界のあいだは、おねだりのときだけ（女の子はとどめを刺せない。2026-12-01）
   },
 
   /**

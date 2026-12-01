@@ -2,6 +2,7 @@ import { bindSideOf, placementFor, suckWave } from './boundCharmMath.js';
 import { buildCharmCanvas } from './charmCanvas.js';
 import { expPopupStyle } from './expPopupStyle.js';
 import { drawShape } from './fxShapes.js';
+import { drawLossIcon } from './battleFx.js';
 
 const smooth = (t) => t * t * (3 - 2 * t);
 
@@ -98,7 +99,8 @@ export class BoundCharmView {
     }
     const n = this.expPopups.filter((p) => p.unit === unit).length;
     this.expPopups.push({
-      unit, text: amount > 0 ? `-${Math.max(1, Math.round(amount))} EXP` : `我慢 -${Math.round(mp)}`, sub: amount > 0 && mp > 0 ? `我慢 -${Math.round(mp)}` : '吸われた♡', style, age: 0, life: style.life,
+      unit, text: amount > 0 ? `-${Math.max(1, Math.round(amount))} EXP` : `${this.limitLabel ? '絶頂ゲージ' : '我慢'} -${Math.round(mp)}`, sub: amount > 0 && mp > 0 ? `${this.limitLabel ? '絶頂ゲージ' : '我慢'} -${Math.round(mp)}` : '吸われた♡', style, age: 0, life: style.life,
+      icon: amount > 0 ? 'exp' : 'patience', subIcon: amount > 0 && mp > 0 ? 'patience' : null,   // 2026-12-01：拘束中も、アイコンつき（ふだんのポップアップと同じ）
       font: `900 ${style.size}px ${fontFamily}`, subFont: `900 ${Math.round(style.size * 0.38)}px ${fontFamily}`,
       jitter: (n % 3 - 1) * 46 + (Math.random() - 0.5) * 40, jy: (Math.random() - 0.5) * 50, soft
     });
@@ -488,7 +490,22 @@ export class BoundCharmView {
           g.strokeText(popup.sub, 0, st.size * 0.72);
           g.fillStyle = '#ffd6ec';
           g.fillText(popup.sub, 0, st.size * 0.72);
+          if (popup.subIcon) {   // 我慢（絶頂ゲージ）のアイコン
+            const sw = g.measureText(popup.sub).width;
+            g.save();
+            g.translate(-sw / 2 - st.size * 0.32, st.size * 0.72);
+            drawLossIcon(g, popup.subIcon, st.size * 0.2, '#7ecbff');
+            g.restore();
+          }
           g.font = popup.font;
+        }
+        if (popup.icon) {   // 2026-12-01：経験値（星）・我慢（ハート）のアイコン。左のハートのさらに外側に
+          const w = g.measureText(popup.text).width / 2 + (st.hearts > 0 ? st.size * 0.95 : st.size * 0.2);
+          const s = st.size * 0.34;
+          g.save();
+          g.translate(-w - s, 0);
+          drawLossIcon(g, popup.icon, s, popup.icon === 'exp' ? '#c58bff' : '#7ecbff');
+          g.restore();
         }
         if (st.hearts > 0) {
           const w = g.measureText(popup.text).width / 2 + st.size * 0.45;

@@ -154,6 +154,10 @@ export const climaxMethods = {
 
   checkClimaxStart() {
     if (!this.bound || this.climax.isClimax()) return;
+    // 2026-12-01：拘束で我慢が尽きた：まず「限界」へ（絶頂ゲージが満タンになり、焦らされながら削られていく。combatLimit.js）
+    if (this.B.limit?.enabled && !this.limitOn?.() && this.hs.mp <= 0 && !this.bound.defeatShow && !this.bound.giveUp && !this.bound.squeeze) {
+      if (this.enterLimit?.()) return;
+    }
     // 必ず焦らしを挟む：まだ焦らしていない（または焦らしの最中）なら、MP を 1 残して焦らす。合図のあとで、はじめて絶頂する
     const ed = this.bound.edge;
     if (this.hs.mp <= 0 && !this.bound.defeatShow && this.B.scent.forceEdge && this.stage.live() && (!this.bound.edged || ed?.phase === 'edge')) {
@@ -297,6 +301,7 @@ export const climaxMethods = {
       this.climaxHold = { capturing: true, queue: [], marks: [] };
       if (this.solo?.kind !== 'burst') this.aftermathBegin();   // 主人公の力が移る：吸った子と、そのときのレベル（暴発は、あっけないので移らない）
       else this.afterState = null;
+      this.exitLimit?.();   // 限界は、果てた瞬間に終わる（2026-12-01）
       this.openClimaxPool();   // 絶頂した瞬間の濃さを、溜めにする（いちばん先に）
       this.climaxKindStart();  // 絶頂のしかた・深い絶頂（climaxKind.js）。ツリーの点もここで
       this.girlEach('climaxStart');   // 女の子ごとのしくみ（負けの証 など。battle/girls/stage3/）

@@ -114,16 +114,15 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.equal(s.combat.eco.drainBaseUpgrade(s.enemies[0]), null, '何も無ければ吸われない');
 }
 
-// 拘束技以外で MP が尽きる（拘束されていなければ 1 で止まる）と、その子に拘束される
+// 拘束技以外で MP が尽きる（拘束されていなければ 1 で止まる）と、「限界」に入る（2026-12-01。前は、その子に拘束された）
 {
   const s = setup([['kissDevil', 6, 5]]);
   s.combat.hs.mp = 1;
   withRandom(0.99, () => s.combat.useSkill(s.enemies[0], 'kissAttack', {}));
   finish(s.combat);
-  assert.equal(s.combat.hs.mp, 1, '拘束の外では、MP は 0 にならない');
-  assert.ok(s.combat.bound, '拘束に移る');
-  assert.ok(s.combat.bound.binders.some((b) => b.unit === s.enemies[0]));
-  assert.ok(s.logs.some((l) => l.kind === 'mpZeroCaptured'));
+  assert.ok(s.combat.limitOn(), '限界に入る');
+  assert.equal(s.combat.hs.mp, s.combat.hs.maxMp, '我慢のゲージは、絶頂ゲージ（満タンから）');
+  assert.ok(!s.combat.bound && !s.combat.climax.isClimax(), 'すぐには果てない・捕まらない');
 }
 
 // 吸われた経験値の行き先
@@ -885,6 +884,7 @@ console.log('tuning settings: ok');
   s.combat.on('se', (x) => ses.push(x.id));
   s.combat.bound.edged = true;   // 焦らしは済んで、合図のあと
   s.combat.bound.edge = { phase: 'cue', t: 0 };
+  s.save.currentRun.limit = { since: 0, budget: 0 };   // 2026-12-01：限界で、絶頂ゲージを削りきったところ
   s.combat.hs.mp = 0;
   s.combat.checkClimaxStart();
   assert.ok(s.combat.bound.squeeze?.phase === 'sense', '絶頂を感じ取る');
@@ -930,7 +930,8 @@ console.log('climax squeeze: ok');
   s.combat.sniffed(e);
   s.combat.sniffed(e);
   assert.equal(s.logs.filter((l) => l.kind === 'expScent').length, 1, '嗅ぎつけたのは、その階で1回だけ出す');
-  // 焦らし
+  // 焦らし（2026-12-01：焦らしは、限界のあいだに拘束で絶頂ゲージを削られて起きる）
+  s.save.currentRun.limit = { since: 0, budget: 0 };
   s.combat.hs.mp = s.combat.hs.maxMp;
   s.combat.hs.exp = 10 ** 7;
   s.combat.startBound(s.enemies[0], 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
@@ -954,7 +955,7 @@ console.log('climax squeeze: ok');
   assert.ok(s.combat.bound.condense > 0.3, '経験値が凝縮していく');
   if (n >= 2) assert.ok(shows.includes('edge'), '焦らし役を交代する（連携）');
   // 合図：そろって吸い、絶頂 → 搾り取りに凝縮が乗る
-  for (let i = 0; i < 80 && !s.combat.climax.isClimax(); i++) { s.combat.boundUpdate(0.1); flush(); }
+  for (let i = 0; i < 600 && !s.combat.climax.isClimax(); i++) { s.combat.boundUpdate(0.1); flush(); }   // 限界：ゆっくり削る
   assert.ok(s.logs.some((l) => l.kind === 'edgeCue'), 'せーの♡');
   assert.ok(s.combat.climax.isClimax(), '合図のあと、絶頂させる');
   assert.ok(s.combat.condenseMul() > 1.3, '凝縮した分を、搾り取りで上乗せ');
@@ -972,8 +973,9 @@ console.log('field sensing: ok');
   s.combat.hs.exp = 10 ** 7;
   s.combat.startBound(s.enemies[0], 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
   flush();
+  s.save.currentRun.limit = { since: 0, budget: 0 };   // 2026-12-01：限界で、絶頂ゲージを削られていく
   s.combat.hs.mp = Math.round(s.combat.hs.maxMp * B.scent.edgeAt) - 1;
-  for (let i = 0; i < 1500 && !s.combat.climax.isClimax(); i++) { s.combat.boundUpdate(1 / 60); flush(); }
+  for (let i = 0; i < 5000 && !s.combat.climax.isClimax(); i++) { s.combat.boundUpdate(1 / 60); flush(); }
   assert.ok(s.combat.climax.isClimax(), '絶頂した');
   let pops = 0;
   s.combat.on('bindDrainPopup', (x) => { if (x.pattern !== 'squeeze') pops += 1; });
@@ -1162,7 +1164,8 @@ console.log('encore refuse → after rub: ok');
   s.combat.hs.mp = 5;
   for (let i = 0; i < 400; i++) s.combat.bonds.gazeTick(pair, 1, 0.1);
   assert.equal(s.combat.hs.mp, 1, '拘束の外では、MP は 1 で止まる');
-  assert.equal(s.combat.mpSpent(), true, 'MP 1 は「尽きた」');
+  assert.equal(s.combat.mpSpent(), false, 'MP 1 で尽きた：すぐには果てない（2026-12-01：限界へ）');
+  assert.ok(s.combat.limitOn(), '限界に入った');
   // 必ず焦らしを挟む
   const t = setup([['kissDevil', 6, 5]]);
   t.combat.stage.live = () => true;
@@ -1170,6 +1173,9 @@ console.log('encore refuse → after rub: ok');
   t.combat.startBound(t.enemies[0], 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
   assert.equal(t.combat.mpFloor(), 0, '拘束中は 0 まで');
   t.combat.hs.mp = 0;
+  t.combat.checkClimaxStart();
+  assert.ok(t.combat.limitOn() && t.combat.hs.mp === t.combat.hs.maxMp, '拘束で我慢が尽きた：まず限界（絶頂ゲージは満タンから。2026-12-01）');
+  t.combat.hs.mp = 0;   // 絶頂ゲージも削りきった
   t.combat.checkClimaxStart();
   assert.ok(!t.combat.climax.isClimax() && !t.combat.bound.squeeze, 'MP 0 でも、すぐには絶頂しない');
   assert.equal(t.combat.bound.edge?.phase, 'edge', 'まず焦らす');

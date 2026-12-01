@@ -1831,6 +1831,7 @@ export class Exploration extends Emitter {
     this.checkPickup(nx, ny);        // 床に落ちている物
     this.combat.districtStep?.(nx, ny);   // 繁華街：水たまり
     this.checkGrassAmbush(nx, ny);   // 草原：草むらの待ち伏せ
+    if (this.combat.limitOn?.() && !this.combat.bound) this.limitSlowPending = true;   // 限界（2026-12-01）：足がもつれて、1 マスに 2 ターン
     this.endHeroAction(swapped);
     return true;
   }
@@ -1935,6 +1936,17 @@ export class Exploration extends Emitter {
     return true;
   }
 
+  // おねだり（2026-12-01。combatLimit.js）：限界のあいだ、目の前の子に果てさせ方をおねだりする（1 ターン）
+  doBeg(e, opt) {
+    if (this.base || !this.combat.begTarget?.()) return false;
+    if (this.combat.bound) return this.combat.beg(e, opt);   // 拘束の最中：ターンは使わない（時間は流れている）
+    if (this.enemyPhase) return false;
+    this.beginTurn();
+    const ok = this.combat.beg(e, opt);
+    this.endHeroAction(null);
+    return ok;
+  }
+
   doMagic() {
     const id = this.combat.skillSlotIds()[0];   // 昔の「魔法」キー：枠 1
     return id ? this.doSkill(id) : false;
@@ -2029,8 +2041,17 @@ export class Exploration extends Emitter {
     if (!this.combat.bound && !this.combat.defeated) {
       this.combat.planIntents();   // 次の敵ターンの行動を決めて、頭上に予告する
       this.combat.comboChain = 0;
+      // 限界（2026-12-01。combatLimit.js）：歩いたあとは、足がもつれて、もう 1 ターン（女の子だけが動く）
+      if (this.limitSlowPending && this.combat.limitOn?.() && !this.combat.solo) {
+        this.limitSlowPending = false;
+        this.combat.limitSlowFx?.();
+        this.endHeroAction(null);
+        return;
+      }
+      this.limitSlowPending = false;
       this.startHeroTurn(false);
     }
+    this.limitSlowPending = false;
   }
 
   // 歩数地図を使って、主人公へ1歩近づく。動けたら true

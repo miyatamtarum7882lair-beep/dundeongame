@@ -333,7 +333,7 @@ export const earLockMethods = {
    *   climaxIdleSec をこえたら、イベント「耳キスで果てる」
    */
   earIdleTick(dt) {
-    if (!this.earLocks().length || !this.mpSpent()) { this.earIdleSec = 0; this.earIdleWarned = false; return; }
+    if (!this.earLocks().length || !(this.limitAtFloor?.() || this.mpSpent())) { this.earIdleSec = 0; this.earIdleWarned = false; return; }   // 限界のあいだは、絶頂ゲージが底まで来たら（2026-12-01）
     const exp = this.exp;
     const own = !exp.enemyPhase && !(exp.busySec > 0) && !this.director?.busy?.() && !exp.phaseBusy?.() && !this.choice && !exp.buffer;
     if (!this.earIdleWarned) {
@@ -344,7 +344,12 @@ export const earLockMethods = {
     }
     if (!own) return;
     this.earIdleSec = (this.earIdleSec ?? 0) + dt;
-    if (this.earIdleSec >= this.B.earLock.climaxIdleSec) this.earClimax();
+    if (this.earIdleSec >= this.B.earLock.climaxIdleSec) {
+      // 何もしないでいることを選んだ：限界の決まりを外して、耳キスで果てる（2026-12-01）
+      const prev = this.limitBypass;
+      this.limitBypass = true;
+      try { this.earClimax(); } finally { this.limitBypass = prev; }
+    }
   },
 
   /** 主人公が動いた・攻撃した・向きを変えた：何もしない時間を、数え直す */
@@ -354,7 +359,7 @@ export const earLockMethods = {
 
   /** 耳キスで果てるまで、あと何秒（数えていなければ null。画面の表示） */
   earClimaxLeft() {
-    if (!this.earLocks().length || !this.mpSpent()) return null;
+    if (!this.earLocks().length || !(this.limitAtFloor?.() || this.mpSpent())) return null;
     return Math.max(0, this.B.earLock.climaxIdleSec - (this.earIdleSec ?? 0));
   },
 

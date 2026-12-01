@@ -66,7 +66,11 @@ const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) t.c.sho
   assert.equal(t.c.shotDir(e), 'back');
   const n0 = (t.exp.spills ?? []).length;
   t.c.shotDirFx(e, 'heart');
-  assert.ok((t.exp.spills ?? []).length > n0, '背後：まき散らし');
+  assert.equal((t.exp.spills ?? []).length, n0, '限界でなければ、遠距離攻撃ではこぼれない（2026-12-01）');
+  t.save.currentRun.limit = { since: 0, budget: 0 };   // 限界
+  t.c.shotDirFx(e, 'heart');
+  assert.ok((t.exp.spills ?? []).length > n0, '限界のあいだ：背後からは、まき散らし');
+  t.save.currentRun.limit = null;
   t.hero.setDir(0, 1);
   assert.ok(['left', 'right'].includes(t.c.shotDir(e)));
   const ses = [];
@@ -76,17 +80,31 @@ const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) t.c.sho
   assert.ok(ses.filter((x) => x.ear === 'L' || x.ear === 'R').length >= 3, '左右：音がその耳に残る（その耳だけ）');
 }
 
-// ---- 1 ターンに 5 回受けると、みんなが雫へ 1 歩 ----
+// ---- 2026-12-01：連続ヒット。つづけて当たるほど溜めが長く・大きく・遅く。その子ごとの回数で、その子だけが行動する。ほかの子は動かない ----
 {
   const t = setup();
   const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 4, t.hero.ty, 30);
   const g = t.exp.spawnEnemy('nekoMaid', t.hero.tx - 4, t.hero.ty - 3, 30);
-  t.c.spillFrom(e, 3);   // 子を置いてから、こぼす（子の足もとに雫が落ちると、もう 1 歩も動かない）
   const before = { x: g.tx, y: g.ty };
-  for (let i = 0; i < 4; i++) t.c.shotCount();
-  assert.deepEqual({ x: g.tx, y: g.ty }, before, '4 回では、まだ');
-  t.c.shotCount();
-  assert.notDeepEqual({ x: g.tx, y: g.ty }, before, '5 回目で、雫へ 1 歩');
+  const m0 = t.c.shotStreakMods(e);
+  const need = SHOTS.kissDevil.streak.need;
+  for (let i = 0; i < need - 1; i++) t.c.shotStreakHit(e, 'kissDevil');
+  const m1 = t.c.shotStreakMods(e);
+  assert.ok(m1.aimMul > m0.aimMul && m1.sizeMul > m0.sizeMul && m1.speedMul < m0.speedMul, 'つづけて当たるほど、溜めが長く・大きく・遅く');
+  const kiss0 = t.c.p.weak?.mouth ?? 0;
+  t.c.shotStreakHit(e, 'kissDevil');
+  assert.equal(e.shotStreak, 0, '行動のあとは、数え直し');
+  assert.ok((t.c.p.weak?.mouth ?? 0) > kiss0, 'キスの嵐（その子だけの行動）');
+  assert.deepEqual({ x: g.tx, y: g.ty }, before, 'ほかの子は、動かない（前の「5 回でみんなが動く」は、なくした）');
+  t.c.shotStreakHit(e, 'kissDevil');
+  t.c.shotStreakMiss(e);
+  assert.equal(e.shotStreak, 0, 'よけられると、切れる');
+  // 遅くなった弾
+  t.hero.setDir(1, 0);
+  t.c.shotLaunch(e, SHOTS.kissDevil, { power: 1, grow: 0 });
+  const s = t.exp.shots.at(-1);
+  const dist = Math.max(1, Math.hypot(s.tx - s.fx, s.ty - s.fy));
+  assert.ok(s.dur > dist / SHOTS.kissDevil.speedTiles, '全体に遅い');
 }
 
 // ---- 黒い粘液の子：通った道が沼。踏むと足を取られる ----
@@ -235,8 +253,10 @@ const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) t.c.sho
   const fx = [];
   t.c.on('fx', (x) => fx.push(x));
   const n0 = t.c.spills().length;
+  t.save.currentRun.limit = { since: 0, budget: 0 };   // 遠距離攻撃のこぼれは、限界のあいだだけ（2026-12-01）
   withRandom(0, () => t.c.shotHit(e, 'kissDevil', { power: 1, size: 1 }));
-  assert.ok(t.c.spills().length > n0, '横から当たっても、こぼれる（hitSpillChance）');
+  assert.ok(t.c.spills().length > n0, '限界のあいだ：横から当たっても、こぼれる（hitSpillChance）');
+  t.save.currentRun.limit = null;
   assert.equal(t.c.earLocks().length, 0, '遠距離攻撃から、耳拘束には移らない');
   assert.ok(!fx.some((x) => x.type === 'hitCard'), '詳しい札は出さない');
   assert.ok(fx.some((x) => x.type === 'damage' && /^我慢/.test(x.text)), '我慢の数字は、いつもどおり');

@@ -128,6 +128,8 @@ const C = B.earLock;
   const r = at(t, 'kissBunny', -1, 0);
   t.c.earLockTry(r, { skillId: 'kbPeck' });
   t.c.hs.mp = t.c.mpFloor();
+  t.c.mpSpent();   // 尽きた：限界へ（2026-12-01）
+  t.c.hs.mp = t.c.limitFloor();   // 絶頂ゲージも、拘束の外で削れるところまで
   const solos = [];
   t.c.startSoloScene = (units, o) => { solos.push({ units, o }); return true; };
   tick(t, 10);
@@ -156,7 +158,7 @@ const C = B.earLock;
   let finished = false;
   t.c.gimmickFinish = () => { finished = true; return true; };
   t.c.gimmickDrain(k, 1, 'mouth', '投げキッス', { noFinish: true });
-  assert.ok(t.c.mpSpent() && !finished, '投げキッスでは果てない');
+  assert.ok(!finished && (t.c.mpSpent() || t.c.limitOn()), '投げキッスでは果てない（尽きたら、限界へ）');
 }
 
 // ---- 吸いつく投げキッス：遠くから当たっても、耳の側へ飛んできて吸い付く ----

@@ -1386,7 +1386,11 @@ export const B = deepFreeze(withStage1Rework({
   //   2026-11-29 直し：hitSpillChance・hitSpill：正面・横から当たっても、この確率で hitSpill つぶん、こぼれる（背後だけでは、ほとんど起きなかった）。
   //     multi：撃つ子が 2 人以上いると、ひとりの間隔 ×(1 + everyPer × (人数 - 1))（everyMax まで）・だれかが構えてから gapSec 秒は、ほかの子は構えない。
   //     遠距離攻撃から、耳拘束には移らない（sideEarLockChance・cross.earLockChance は、なくした）。キスマークは、frontMarkScale 1.8 → 1.2
-  shots: { collectEvery: 5, collectRange: 12, frontMarkScale: 1.2, backSpill: 2, sideEarPct: 2, hitSpillChance: 0.45, hitSpill: 1,
+  // 2026-12-01：speedMul（弾の速さ。全体に遅く）・streak（連続ヒット：つづけて当たるほど、溜め ×(1 + aimPer×k)・大きさ ×(1 + sizePer×k)・速さ ÷(1 + slowPer×k)。k は maxK まで。
+  //   need：その子に streak.need が無いときの回数。行動は data/girlShots.js の streak）。collectEvery・collectRange は使っていない（前の「5 回でみんなが動く」）
+  // 多段の技（2026-12-01。combatSkillKind.multiHitDebuff）：minHits 回以上当たる技は、perHits 回ごとの節目（最後を除く）で chance の確率で一時状態（turns ターン）。1 回の技で maxPerSkill まで
+  multiHit: { minHits: 4, perHits: 3, maxPerSkill: 2, chance: 0.45, turns: 1 },
+  shots: { speedMul: 0.7, streak: { need: 4, aimPer: 0.45, sizePer: 0.35, slowPer: 0.3, maxK: 4 }, collectEvery: 5, collectRange: 12, frontMarkScale: 1.2, backSpill: 2, sideEarPct: 2, hitSpillChance: 0.45, hitSpill: 1,
     multi: { gapSec: 0.9, everyPer: 0.25, everyMax: 1.75 },
     // 移動を控えめに（2026-11-29。combatShots.shooterRest）：射程の内側では inRangeHold、外では outRangeHold の確率で、その番は歩かない
     move: { inRangeHold: 0.75, outRangeHold: 0.45 },
@@ -1550,6 +1554,19 @@ export const B = deepFreeze(withStage1Rework({
     mimic: { species: ['kissDevil', 'pinkBreathImp', 'soleImp', 'twinAngel', 'twinDevil', 'jitoMaid', 'nekoMaid'], chance: 0.18, range: 6, turns: 1, cdTurns: 8,
       lines: ['「……たすけて……！」', '「こっち……来て……！」', '「お願い、見捨てないで……」', '「勇者さま……どこ……？」'] },
     surround: { at: 4, drainAdd: 0.3, spillAdd: 1 }
+  },
+  // 我慢の二重底「限界」（2026-12-01。battle/combatLimit.js・docs/limit.md）
+  //   我慢が尽きると「限界」：我慢のゲージは絶頂ゲージ（満タンから）。0 で果てる
+  //   floorRate：拘束の外では、絶頂ゲージはこれより下がらない（女の子はとどめを刺せない）／skillCap：女の子の技 1 回で削られる上限（最大の割合）
+  //   bindRatePerSec：拘束の中で、1 秒に削ってよい量（焦らしながら、ゆっくり）。持ち分は bindBudgetMax まで貯まる
+  //   density・spill：どんな技でも、濃くなり、こぼれる／bindSpillSec・bindDensity：拘束の中でも、この秒ごとに
+  //   holdLineSec・holdLineChance：なかなか果てさせてくれない一言／zoom：画面の寄り
+  //   beg：おねだり（rateMul：おねだりした拘束の削る速さ・drainPerSec：その子が自分から削る量（1 秒に最大の割合）・weakPct：その部位の弱さ・density：濃さ）
+  limit: {
+    enabled: true, floorRate: 0.3, skillCap: 0.05, bindRatePerSec: 0.03, bindBudgetMax: 0.08,
+    density: 6, spill: 1, bindSpillSec: 3, bindDensity: 4, holdLineSec: 9, holdLineChance: 0.25, zoom: 1.06,
+    stallSec: 8, stallDrainPerSec: 0.02,   // 拘束されたまま絶頂ゲージが stallSec 秒減らなければ、女の子が自分から削る（もがけないので、止まらないように）
+    beg: { rateMul: 4, drainPerSec: 0.06, weakPct: 2, density: 20 }
   },
   // ハメの追加と、いちばん嫌な行動（2026-11-30。battle/combatSpite.js・docs/hame-ideas.md）
   //   kick：蹴り飛ばし（主人公が heroNear マス以内に近づいた雫のそばの子が chance で予告。dist マス先へ蹴る。蹴った瞬間、主人公から spill つぶん。重なった雫は splitMax まで飛び散る）
@@ -2420,7 +2437,7 @@ export const B = deepFreeze(withStage1Rework({
   //   ふちの濃さは drainFx.edge.threatAlpha、BGM の緊張の層は bgm.threatFrom から
   //   notice：見つかった瞬間（minDist マス以内では止まらない・lineChance でひとこと・forgetTurns ターン気づかないと、また「見つかる」）
   //   cue：画面の外の気配（range マスまで。矢印は主人公のまわり orbit px の輪の上・画面のふちの、その方向に edgeGlow px の光。脈の速さ hzMin〜hzMax、構えていると aimHz）。足音は stepGain（遠いほど小さい）
-  threat: { chargeW: 0.35, range: 10, awareW: 0.22, aimW: 0.3, mpFrom: 0.4, mpW: 0.35, smoothSec: 0.6, heartFrom: 0.3,
+  threat: { limitW: 0.4, chargeW: 0.35, range: 10, awareW: 0.22, aimW: 0.3, mpFrom: 0.4, mpW: 0.35, smoothSec: 0.6, heartFrom: 0.3,
     notice: { pause: true, minDist: 2, lineChance: 0.45, forgetTurns: 4 },
     cue: { range: 14, margin: 8, inset: 20, size: 22, orbit: 96, edgeGlow: 110, hzMin: 0.8, hzMax: 2.6, aimHz: 3.6, stepRange: 10, stepGain: 0.7 } },   // 敵の足音が聞こえる距離（マス）と、鳴らす最短間隔
   // レベル表示（画面座標）。吸われた分の残像と、吸い出されるハートの量

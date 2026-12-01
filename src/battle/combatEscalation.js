@@ -178,9 +178,7 @@ export const escalationMethods = {
       case 'weak': this.gainWeakness(fx.id, fx.pct ?? 1); break;
       case 'spill': this.spillFrom(e, fx.n ?? 1, { piece: Boolean(fx.piece), label: `${label ?? e.name}……こぼれた`, noCallout: true }); break;
       case 'seal': {
-        this.sealHero({ turns: fx.turns ?? 2, by: e, label: `${e.name}の封印`, color: th.main });
-        this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(hero).y - 70, text: `スキル封印（${fx.turns ?? 2} ターン）`, color: '#b49bff', size: 18, life: 1.5 });
-        this.emit('se', { id: 'lockClick', gain: 0.7 });
+        this.sealHero({ turns: fx.turns ?? 2, by: e, label: `${e.name}の封印`, color: th.main });   // 演出と音は sealHero（combatSkillKind.sealFx）
         break;
       }
       case 'node': {

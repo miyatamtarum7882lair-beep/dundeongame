@@ -25,6 +25,7 @@ export const threatMethods = {
     }
     if (this.surrounded?.()) t += T.surroundW ?? 0.3;   // 包囲（2026-11-30）
     if (this.escCharging?.()) t += T.chargeW ?? 0.35;   // 溜め（2026-11-30）
+    if (this.limitOn?.()) t += T.limitW ?? 0.4;   // 限界（2026-12-01）
     const hs = this.hs;
     const r = hs?.maxMp > 0 ? hs.mp / hs.maxMp : 1;
     if (r < T.mpFrom) t += T.mpW * (T.mpFrom - r) / T.mpFrom;

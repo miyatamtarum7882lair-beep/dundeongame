@@ -76,6 +76,8 @@ import { senseShareMethods } from './combatSenseShare.js';
 import { escalationMethods } from './combatEscalation.js';
 import { areaMethods } from './combatAreas.js';
 import { spiteMethods } from './combatSpite.js';
+import { limitMethods } from './combatLimit.js';
+import { skillKindMethods } from './combatSkillKind.js';
 import { directionMethods } from './combatDirection.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 
@@ -177,7 +179,9 @@ export class Combat extends Emitter {
   }
 
   // 拘束されていないとき、MP は 1 より下がらない（1 ＝ 尽きかけ）。0 になるのは拘束中だけ（焦らしのあと、絶頂へ）
+  //   限界（2026-12-01。combatLimit.js）：拘束の外では、絶頂ゲージは limitFloor より下がらない（女の子はとどめを刺せない）
   mpFloor() {
+    if (!this.bound && this.limitOn?.()) return this.limitSkillFloor?.() ?? this.limitFloor();
     return this.bound ? 0 : 1;
   }
 
@@ -192,8 +196,16 @@ export class Combat extends Emitter {
   }
 
   // MP が尽きた（拘束されていなければ 1、拘束中は 0）
+  //   2026-12-01：尽きたら、まず「限界」に入る（すぐには果てない。combatLimit.js）。限界のあいだ、拘束の外では尽きない
   mpSpent() {
-    return this.hs.mp <= this.mpFloor();
+    if (this.hs.mp > this.mpFloor()) return false;
+    if (this.limitBypass || this.limitEventHost?.()) return true;   // 主人公が自分から受けたもの（イベント・おねだり）：今までどおり果てる
+    if (this.limitOn?.()) return Boolean(this.bound) && this.hs.mp <= 0;
+    if (this.B.limit?.enabled && !this.bound && !this.defeated && !this.solo && !this.climax?.isClimax?.() && !this.climax?.isAfterglow?.()) {
+      this.enterLimit?.();
+      return false;
+    }
+    return true;
   }
 
   get p() {
@@ -422,7 +434,7 @@ export class Combat extends Emitter {
       if (this.climax.hpRegenScale() > 0) {
         hs.hp = Math.min(hs.maxHp, hs.hp + Math.max(1, Math.round(hs.maxHp * B.battle.regenRate)));
       }
-      hs.mp = Math.min(hs.maxMp, hs.mp + Math.max(1, Math.round(hs.maxMp * B.battle.regenRate)));
+      if (!this.limitOn?.()) hs.mp = Math.min(hs.maxMp, hs.mp + Math.max(1, Math.round(hs.maxMp * B.battle.regenRate)));   // 限界のあいだは、自然には戻らない
     }
     if (this.escapeInvulnTurns > 0) {
       this.escapeInvulnTurns -= 1;
@@ -441,6 +453,8 @@ mixin(Combat,
   escalationMethods,
   areaMethods,
   spiteMethods,
+  limitMethods,
+  skillKindMethods,
   heroMethods,
   sandwichMethods,
   schemeMethods,

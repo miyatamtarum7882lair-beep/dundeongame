@@ -150,6 +150,16 @@ for (const s of Object.values(SONGS)) for (const v of [s, s.boss].filter(Boolean
 /** その曲の設定（ボスの曲は、ステージの曲の上に重ねる） */
 function songFor(stage, mode) {
   const base = SONGS[stage] ?? SONGS.base;
+  // 限界（2026-12-01）：旋律が消え、二つずつ打つ鼓動のような低い太鼓・暗いのこぎりの和音・ゆっくり落ちていく鈴。テンポは拘束の曲の 4 分の 3
+  if (mode === 'limit') {
+    return { ...base, melody: null, melodyNotes: null, lead: null, comp: null, swing: 0, breath: true,
+      arp: { inst: 'bell', every: 1, gain: 0.016, up: 12, random: true },
+      drums: { kick: [0, 1, 4, 5] },
+      bass: { pattern: [[0, 'r', 7.6]], gain: 0.09 },
+      pad: { type: 'sawtooth', cutoff: 760, gain: 0.05, choir: true },
+      echo: { time: 1, fb: 0.5, wet: 0.5 },
+      bpm: { limit: Math.round((base.bpm?.bound ?? 100) * 0.75) } };
+  }
   if (mode === 'boss' && base.boss) return { ...base, drums: null, arp: null, comp: null, melody: null, melodyNotes: null, swing: 0, breath: false, ...base.boss };
   return base;
 }
@@ -180,6 +190,14 @@ export class BgmPlayer {
     this.layerClock = null;
     this.stage = null;         // いまのステージ（曲とファイル名）。null は拠点
     this.boss = false;         // ボスの階（ボスの曲があるステージだけ）
+    this.limit = false;        // 限界（2026-12-01。combat.limitOn）：曲が限界の曲になる
+  }
+
+  // 限界（我慢が尽きた）の曲に切り替える／戻す
+  setLimit(on) {
+    if (this.limit === Boolean(on)) return;
+    this.limit = Boolean(on);
+    this.sync();
   }
 
   // ステージを変える（null は拠点の曲）
@@ -197,6 +215,7 @@ export class BgmPlayer {
 
   /** いま鳴らす曲の種類（explore / bound / boss） */
   mode(id = this.want) {
+    if (this.limit && id) return 'limit';   // 限界：探索中でも拘束中でも、限界の曲
     if (id === 'explore' && this.boss && SONGS[this.stage]?.boss) return 'boss';
     return id;
   }

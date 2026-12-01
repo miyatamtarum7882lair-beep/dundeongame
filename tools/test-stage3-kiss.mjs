@@ -32,7 +32,7 @@ const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) kit.rea
   const mp0 = t.c.hs.mp;
   run(t, C.everySec + 0.5);
   assert.ok((t.exp.kbKisses ?? []).length === 1, '予告のあと、キスが飛んでくる');
-  run(t, 3 / C.speedTiles + 0.2);
+  run(t, 3 / (C.speedTiles * (B.shots?.speedMul ?? 1)) + 0.2);
   assert.equal(lipsOf(t.c), 1, '当たった：唇の跡 +1');
   assert.ok(t.c.hs.mp < mp0, '我慢が削れる');
 }
@@ -44,7 +44,7 @@ const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) kit.rea
   run(t, C.everySec + 0.5);
   const k = t.exp.kbKisses[0];
   t.hero.moveTo(t.hero.tx, t.hero.ty + 1);   // 1 マスずれる
-  run(t, 3 / C.speedTiles + 0.3);
+  run(t, 3 / (C.speedTiles * (B.shots?.speedMul ?? 1)) + 0.3);
   assert.equal(lipsOf(t.c), 0, '外れた');
   assert.ok((t.exp.kbLips ?? []).some((l) => l.x === k.tx && l.y === k.ty), '床に残る');
   GIRL_KITS.kissBunny.heroStep.call(t.c, k.tx, k.ty);
@@ -67,13 +67,13 @@ const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) kit.rea
 
 // ---- 2026-11-29：着くまで 2 倍の時間。当たると、経験値がこぼれる。連続で当たるほど、エスカレート（3 連で魅了）。外れると切れる ----
 {
-  assert.equal(C.speedTiles, 2.5, 'キスの速さは半分（着くまで 2 倍）');
+  assert.equal(C.speedTiles, 2.5, 'キスの速さは半分（着くまで 2 倍。2026-12-01：さらに全体の speedMul で遅く）');
   const t = setup();
   const kb = t.exp.spawnEnemy('kissBunny', t.hero.tx + 3, t.hero.ty, 30);
   const ses = [];
   t.c.on('se', (x) => ses.push(x));
   const spills = () => (t.exp.spills ?? []).length;
-  for (let i = 0; i < 3; i++) run(t, C.everySec + 0.5 + 3 / C.speedTiles + 0.2);
+  for (let i = 0; i < 3; i++) run(t, C.everySec + 0.5 + 3 / (C.speedTiles * (B.shots?.speedMul ?? 1)) + 0.2);
   assert.ok(kissStreakOf(t.c) >= 3, `連続で当たった（${kissStreakOf(t.c)}）`);
   assert.ok(spills() > 0, '当たると、経験値がこぼれる');
   assert.ok(t.c.conditions.has('charmed'), '3 連で魅了');

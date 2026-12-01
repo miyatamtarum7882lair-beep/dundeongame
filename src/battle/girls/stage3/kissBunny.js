@@ -95,7 +95,7 @@ function kissHitFx(c, e, s, C) {
   if (s >= 3) c.emit('log', 'girlNote', { text: `投げキッスが ${s} 回続けて当たった……${s === 3 ? '魅了された' : s === 4 ? '目が離せない' : '吸われやすい'}` });
   // 当たった向き（正面・背後・左右）と、1 ターンの数（2026-11-29。combatShots.js）
   c.shotDirFx?.(from, 'kiss', { seId: 'kissLayer', color: '#ff4f7a', scale: 1 + 0.5 * webShot(c.p, ID, c.B).grow });   // 育ち方：唇が大きくなる
-  c.shotCount?.();
+  c.shotStreakHit?.(from ?? e, ID);   // 連続ヒット（2026-12-01。前は shotCount）
   // 2026-11-29：横から当たっても、耳拘束には移らない（遠距離攻撃は、遠距離のまま）
 }
 
@@ -124,6 +124,7 @@ export const kissBunnyKit = {
       else if (this.exp.map.isWalkable(k.tx, k.ty)) {
         if (this.exp.kbStreak?.n >= 2 && owner) this.speak(owner, 'あ、よけた……連続、切れちゃった');
         if (this.exp.kbStreak) this.exp.kbStreak.n = 0;   // 外れた：連続が切れる
+        this.shotStreakMiss?.(owner);   // 連続ヒット（2026-12-01）も切れる
         (this.exp.kbLips ??= []).push({ x: k.tx, y: k.ty, until: (this.exp.turnCount ?? 0) + 3 });
         if (owner && Math.random() < 0.3) this.speak(owner, pick(SYS.miss));
       }
@@ -137,7 +138,8 @@ export const kissBunnyKit = {
         if (e.kbAim > 0) continue;
         e.kbAim = null;
         const dist = Math.max(1, Math.hypot(hero.tx - e.tx, hero.ty - e.ty));
-        kisses.push({ owner: e.id, fx: e.tx, fy: e.ty, tx: hero.tx, ty: hero.ty, t: 0, dur: dist / (C.speedTiles * webShot(this.p, ID, this.B).speed) });
+        const SM = this.shotStreakMods?.(e) ?? { k: 0, sizeMul: 1, speedMul: 1 };   // 連続ヒット（2026-12-01）：大きく・遅く
+        kisses.push({ owner: e.id, fx: e.tx, fy: e.ty, tx: hero.tx, ty: hero.ty, t: 0, size: SM.sizeMul, dur: dist / (C.speedTiles * webShot(this.p, ID, this.B).speed * (this.B.shots?.speedMul ?? 1) * SM.speedMul) });
         this.emit('se', { id: 'kittenBlowKiss', tx: e.tx, ty: e.ty, gain: 0.8 });   // 投げた音（彼女の方向から）
         this.emit('anim', { unit: e, tag: 'attack_down' });
         if (Math.random() < 0.4) this.speak(e, pick(SYS.throw));
@@ -146,10 +148,13 @@ export const kissBunnyKit = {
       e.kbTimer = (e.kbTimer ?? 0) + dt;
       if (e.kbTimer < C.everySec * webShot(this.p, ID, this.B).every) continue;   // ウェブが進むほど、短い間隔
       e.kbTimer = 0;
-      e.kbAim = AIM_SEC;   // 予告：唇がきらっと光る
+      const SM = this.shotStreakMods?.(e) ?? { k: 0, aimMul: 1, sizeMul: 1 };   // 連続ヒット（2026-12-01）：溜めが長く・大きく
+      const aim = AIM_SEC * SM.aimMul;
+      e.kbAim = aim;   // 予告：唇がきらっと光る
       const b = this.body(e);
-      this.fx({ type: 'burst', x: b.x, y: this.head(e).y + 8, shapes: ['heart'], colors: ['#ff4f7a', '#ffffff'], count: 6, speed: [20, 50], size: [4, 7], life: AIM_SEC, glow: true });
-      this.fx({ type: 'ring', x: b.x, y: this.head(e).y + 8, r: 14, color: '#ff4f7a', width: 3, alpha: 0.9, life: AIM_SEC });
+      this.fx({ type: 'burst', x: b.x, y: this.head(e).y + 8, shapes: ['heart'], colors: ['#ff4f7a', '#ffffff'], count: 6 + 4 * SM.k, speed: [20, 50], size: [4 * SM.sizeMul, 7 * SM.sizeMul], life: aim, glow: true });
+      this.fx({ type: 'ring', x: b.x, y: this.head(e).y + 8, r: 14 * SM.sizeMul, color: '#ff4f7a', width: 3 + SM.k, alpha: 0.9, life: aim });
+      if (SM.k > 0) this.shotStreakTaunt?.(e, { look: { color: '#ff4f7a' } }, SM, aim);
     }
   },
 
