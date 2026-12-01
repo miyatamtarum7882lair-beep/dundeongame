@@ -15,7 +15,7 @@
 //   taste   味比べ      技が当たるたびに、経験値が濃くなる
 //   soft    柔らかさ自慢 拳でチャームポイントに触れてしまいやすい
 //   revive  支えあい    片方が倒れても、もう片方がそばにいれば、2 ターン後に起こす（1 つの階で 1 度）
-//   pincer  挟み撃ち    二人で主人公を左右（前後）から挟むと、技がとても強い
+//   pincer  挟み撃ち    二人で、挟み撃ちの予告をよく狙う。決まると、その拘束で強く吸う（battle/combatIntents.js）
 import { GIRL_PAIRS } from './girlCombos.js';
 
 export const SYNERGY_KINDS = {
@@ -30,7 +30,7 @@ export const SYNERGY_KINDS = {
   taste: { label: '味比べ', desc: '技が当たるたびに、経験値が濃くなる', color: '#ffd36b' },
   soft: { label: '柔らかさ自慢', desc: '拳で触れてしまいやすい', color: '#ff8fc8' },
   revive: { label: '支えあい', desc: '片方が倒れても、そばにいれば起こす', color: '#e8c36a' },
-  pincer: { label: '挟み撃ち', desc: '左右から挟むと、技がとても強い', color: '#ff6f8f' }
+  pincer: { label: '挟み撃ち', desc: '二人で挟み撃ちを狙う。挟まれると、強く吸われる', color: '#ff6f8f' }
 };
 
 // 組み合わせ技の id → 相乗効果の種類（2026-11-28：女の子の組 data/girlCombos.js の syn）

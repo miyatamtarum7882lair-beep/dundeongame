@@ -1,13 +1,24 @@
 // File: src/battle/combatIntents.js
 // Combat のメソッド群：見て判断できる、新しい行動予告（数値は balance.js の intentPlus）。
 //   位置で避ける：①突進の通り道（床に矢印。線から外れれば空振り）②範囲技の届くマス（床を塗る。外へ出れば外れる）
-//                ③挟み撃ち（二人が左右・前後から挟むマス。間を抜ければ外れる）
+//                ③挟み撃ち（二人が左右・前後から挟むマス。間を抜ければ外れる）。挟み撃ちの効き目は、ここだけ（2026-12-01 にまとめた）
+//                  挟み撃ちの相方（data/girlCombos.js で ai か syn が pincer の組・data/lineages.js の WEB_LINKS の pair）は、
+//                  戦い方に関係なく、pairChance で狙う。決まると、その拘束は pairDrainMul 倍で吸う
 //   割り込める  ：④溜めの大技（2 ターン溜めて大技。溜めの間に叩けば崩れる）⑤仲間を呼ぶ ⑥おめかし（どちらも、その番に叩けば止まる）
 //   狙いが分かる：⑦ポーチを狙っている ⑧逃げようとしている（逃げきると回復）⑨かばう（弱った仲間への攻撃を、代わりに受ける）
 import { chebyshev } from '../dungeon/gridMath.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { styleIdOf } from './enemyStyle.js';
+import { combosWith } from '../data/girlCombos.js';
+import { WEB_LINKS } from '../data/lineages.js';
+
+/** 挟み撃ちの相方か（組の動き方・組の相乗効果・連携の二人） */
+export function pincerMates(a, b) {
+  if (!a?.speciesId || !b?.speciesId || a.speciesId === b.speciesId) return false;
+  if (WEB_LINKS.some((l) => l.kind === 'pair' && ((l.a === a.speciesId && l.b === b.speciesId) || (l.b === a.speciesId && l.a === b.speciesId)))) return true;
+  return combosWith(a.speciesId).some((E) => E.members.length === 2 && E.members.includes(b.speciesId) && (E.ai === 'pincer' || E.syn?.includes('pincer')));
+}
 import { TILE, DECO } from '../dungeon/generate.js';
 
 const sign = Math.sign;
@@ -44,7 +55,7 @@ export function areaTiles(shape, ex, ey, hx, hy) {
     for (let k = 1; k <= shape.r; k++) for (const [x, y] of [[k, 0], [-k, 0], [0, k], [0, -k]]) tiles.push({ x: hx + x, y: hy + y });
     return tiles;
   }
-  // 強敵の範囲技（data/skillsWave9.js）
+  // 範囲技（技の定義の area）
   if (shape.shape === 'ring') {
     // 自分のまわり r マス（外へ出れば外れる）
     for (let y = -shape.r; y <= shape.r; y++) for (let x = -shape.r; x <= shape.r; x++) if (x || y) tiles.push({ x: ex + x, y: ey + y });
@@ -200,10 +211,14 @@ export const intentPlusMethods = {
     const sides = [[[-1, 0], [1, 0]], [[0, -1], [0, 1]]];
     const used = new Set();
     for (const a of units) {
-      if (used.has(a.id) || !free(a) || !I.pincer.styles.includes(styleIdOf(a.speciesId)) || chebyshev(a.tx, a.ty, hero.tx, hero.ty) > 2) continue;
-      if (Math.random() >= I.pincer.chance) continue;
+      if (used.has(a.id) || !free(a) || chebyshev(a.tx, a.ty, hero.tx, hero.ty) > 2) continue;
+      const mates = units.filter((b) => b !== a && pincerMates(a, b));
+      const byStyle = I.pincer.styles.includes(styleIdOf(a.speciesId));
+      if (!mates.length && !byStyle) continue;
+      if (Math.random() >= (mates.length ? I.pincer.pairChance ?? I.pincer.chance : I.pincer.chance)) continue;
       let done = false;
-      for (const b of units) {
+      // 相方がいれば、相方とだけ組む
+      for (const b of mates.length ? mates : units) {
         if (done || b === a || used.has(b.id) || !free(b) || chebyshev(b.tx, b.ty, hero.tx, hero.ty) > 2) continue;
         for (const [s1, s2] of sides) {
           for (const [p, q] of [[s1, s2], [s2, s1]]) {
@@ -212,8 +227,9 @@ export const intentPlusMethods = {
             const okTile = (t, u) => this.exp.map.isWalkable(t.x, t.y) && (!this.exp.unitAt(t.x, t.y) || this.exp.unitAt(t.x, t.y) === u) && chebyshev(t.x, t.y, u.tx, u.ty) <= 1;
             if (!okTile(ta, a) || !okTile(tb, b)) continue;
             const heroAt = { x: hero.tx, y: hero.ty };
-            a.intent = { kind: 'pincer', tile: ta, partnerId: b.id, heroAt };
-            b.intent = { kind: 'pincer', tile: tb, partnerId: a.id, heroAt };
+            const pair = pincerMates(a, b);
+            a.intent = { kind: 'pincer', tile: ta, partnerId: b.id, heroAt, pair };
+            b.intent = { kind: 'pincer', tile: tb, partnerId: a.id, heroAt, pair };
             used.add(a.id).add(b.id);
             done = true;
             break;
@@ -388,10 +404,10 @@ export const intentPlusMethods = {
         if (ready(e) && ready(partner) && !this.bound && this.escapeInvulnTurns <= 0) {
           const bindOf = (u) => ENEMIES_BY_ID[u.speciesId]?.bindSkills?.[0];
           this.emit('log', 'pincerBind', { a: partner.name, b: e.name });
-          this.fx({ type: 'callout', x: this.body(hero).x, y: this.head(hero).y - 90, text: '挟まれた――！', color: th.main, size: 26 });
+          this.fx({ type: 'callout', x: this.body(hero).x, y: this.head(hero).y - 90, text: intent.pair ? `息ぴったりに、挟まれた――！（${partner.name}と${e.name}）` : '挟まれた――！', color: th.main, size: 26 });
           const pb = bindOf(partner);
           const eb = bindOf(e);
-          if (pb) this.startBound(partner, pb, false, { answer: 'charge', drainMul: 1 });
+          if (pb) this.startBound(partner, pb, false, { answer: 'charge', drainMul: intent.pair ? this.B.intentPlus.pincer.pairDrainMul ?? 1 : 1 });   // 挟み撃ちの相方：強く吸う
           if (eb && this.bound) this.addBoundBinder(e, eb);
         }
         return null;

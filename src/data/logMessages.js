@@ -119,33 +119,13 @@ export const LOG_KINDS = {
     mark: '♡', color: 'pink', importance: 'minor', se: null,
     text: '{name}は、あなたに{count}回勝った記憶を覚えている…'
   },
-  bindRequestAccepted: {
-    mark: '♡', color: 'pink', importance: 'minor', se: null,
-    text: '{name}のおねだりを受け入れた。抵抗が緩んでいく…'
-  },
-  bindRequestTimeout: {
-    mark: '♡', color: 'pink', importance: 'minor', se: null,
-    text: '答えられないまま、{name}のおねだりに流された…'
-  },
-  bindRequestRefused: {
-    mark: '!', color: 'orange', importance: 'minor', se: null,
-    text: '{name}のおねだりを拒んだ。吸われる勢いが強まる！'
-  },
   formationChorus: {
     mark: '♡', color: 'pink', importance: 'major', se: null,
     text: '{line}'
   },
-  rumorShared: {
-    mark: '♡', color: 'pink', importance: 'minor', se: null,
-    text: '{name}は、{from}から弱点を聞いている……（吸われる量が増える）'
-  },
   condChain: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: '「{cond}」の発症に、{names}の甘い気配まで重なっていく……'
-  },
-  thrallNamed: {
-    mark: '♥', color: 'purple', importance: 'major', se: null,
-    text: '{group}の {n} 人に刻まれて……「{group}の虜」になってしまった'
   },
   corruptionUp: {
     mark: '♡', color: 'purple', importance: 'major', se: null,
@@ -234,10 +214,6 @@ export const LOG_KINDS = {
   linkForm: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: '{name}の陣形：{n} 人がそろって、かこまれた。吸う量 +{pct}%'
-  },
-  linkPincer: {
-    mark: '♥', color: 'pink', importance: 'major', se: null,
-    text: '「{name}」：{a}と{b}に、前後からはさまれた'
   },
   webBridge: {
     mark: '★', color: 'gold', importance: 'major', se: null,
@@ -351,29 +327,13 @@ export const LOG_KINDS = {
     mark: '◆', color: 'gold', importance: 'minor', se: null,
     text: '{name}が、いいカモを見つけてすり寄ってくる……'
   },
-  rubGazeHabitUp: {
-    mark: '▼', color: 'pink', importance: 'major', se: null,
-    text: '擦り付け合いに見とれるほど……「{label}」が深まった（{stage}段）。見とれている間、濃くなりやすく、我慢が削れやすくなる'
-  },
   giveUp: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: 'あきらめた……{names}に抱きすくめられて、もう、もがけない'
   },
-  edgeHabitUp: {
-    mark: '▼', color: 'pink', importance: 'major', se: null,
-    text: '経験値が濃くなるほど……「{label}」が深まった（{stage}段）。焦らしが長く、早く始まるようになる'
-  },
   wallBind: {
     mark: '♡', color: 'pink', importance: 'minor', se: null,
     text: '{label}で捕まった……逃げ場がなく、ひとりひとりが強く吸ってくる（×{mul}）'
-  },
-  loseHabitCatchUp: {
-    mark: '♡', color: 'pink', importance: 'minor', se: null,
-    text: '{name}への負け癖が、まわりの子に追いついた……（{stage}段）'
-  },
-  loseHabitTaught: {
-    mark: '♡', color: 'pink', importance: 'minor', se: null,
-    text: '{a}に教わって、{b}への負け癖が深まった……（{stage}段）'
   },
   teachBind: {
     mark: '♡', color: 'gold', importance: 'minor', se: null,
@@ -516,17 +476,9 @@ export const LOG_KINDS = {
     mark: '✦', color: 'gold', importance: 'major', se: null,
     text: '祭壇に触れると、この階の姿が頭の中に広がった（地図がすべて出た）'
   },
-  parried: {
-    mark: '⛉', color: 'gold', importance: 'minor', se: null,
-    text: '{name}の手を、受け流した'
-  },
   relicCursed: {
     mark: '☠', color: 'pink', importance: 'major', se: null,
     text: '{name}は呪われていた……（{cost}）'
-  },
-  relicCleansed: {
-    mark: '✧', color: 'cyan', importance: 'major', se: null,
-    text: '呪いが解けて、{names}が外れた'
   },
   advRescued: {
     mark: '★', color: 'gold', importance: 'major', se: null,
@@ -613,10 +565,6 @@ export const LOG_KINDS = {
   chargeUpBroken: {
     mark: '◆', color: 'cyan', importance: 'major', se: null,
     text: '{name}の溜めが崩れた'
-  },
-  chargeUpMissed: {
-    mark: '◆', color: 'cyan', importance: 'minor', se: null,
-    text: '{name}の溜めた「{skill}」は、届かなかった'
   },
   alliesCalled: {
     mark: '！', color: 'pink', importance: 'major', se: null,
@@ -854,10 +802,6 @@ export const LOG_KINDS = {
     mark: '▼', color: 'purple', importance: 'minor', se: 'debuffDown',
     text: '{name}に触れてしまった…（{effect}）'
   },
-  levelLeakUp: {
-    mark: '▼', color: 'purple', importance: 'major', se: 'debuffDown',
-    text: 'レベル漏れ癖が深まった…（{stage}段）経験値が漏れやすくなる'
-  },
   stunned: {
     mark: '■', color: 'yellow', importance: 'minor', se: null,
     text: '体がしびれて動けない…'
@@ -874,69 +818,13 @@ export const LOG_KINDS = {
     mark: '■', color: 'red', importance: 'major', se: 'debuffDown',
     text: '主人公は倒れた…（{name}の{skill}）'
   },
-  idolConfidence: {
-    mark: '▲', color: 'gold', importance: 'minor', se: null,
-    text: '{name}は自信をつけた…（★{stage}）'
-  },
-  absorbEvolve: {
-    mark: '▲', color: 'gold', importance: 'major', se: 'enemyGrow',
-    text: '{name}の吸い方がうまくなった…（吸収進化 {stage}段）'
-  },
-  weakLearn: {
-    mark: '♥', color: 'purple', importance: 'major', se: null,
-    text: '{name}は、盗めた弱点を覚えた…（{count}つ）'
-  },
-  charmChain: {
-    mark: '▼', color: 'pink', importance: 'major', se: null,
-    text: '{name}の魅了が連鎖した…（集中力低下・脱力・我慢のゆるみ）'
-  },
-  gazeReset: {
-    mark: '◇', color: 'white', importance: 'minor', se: null,
-    text: '目を逸らして、視線ロックが解けた'
-  },
-  gazeLockMax: {
-    mark: '!', color: 'pink', importance: 'major', se: null,
-    text: '{name}から目が離せない……動けない！'
-  },
-  memoryFaceAway: {
-    mark: '♥', color: 'purple', importance: 'major', se: null,
-    text: '{name}は、あなたが顔を逸らす癖を覚えた…'
-  },
-  giveMp: {
-    mark: '♥', color: 'purple', importance: 'major', se: null,
-    text: '{name}に、自分から我慢を明け渡した…（-{amount}）'
-  },
   sweetDeal: {
     mark: '▼', color: 'purple', importance: 'major', se: 'debuffDown',
     text: '{name}との甘い取引…その場で楽になった代わりに、お尻に弱くなった（{from}% → {to}%）'
   },
-  pressureUp: {
-    mark: '▼', color: 'purple', importance: 'minor', se: null,
-    text: '{name}の重圧が増していく…（{stage}段）'
-  },
   acceptGrow: {
     mark: '▲', color: 'gold', importance: 'major', se: 'enemyGrow',
     text: '{name}は、自分から受け入れてもらえて成長した…'
-  },
-  memoryEscape: {
-    mark: '♥', color: 'purple', importance: 'major', se: null,
-    text: '{name}は、逃げたことを覚えた…（次は、もっと抜け出しにくい）'
-  },
-  memoryLearn: {
-    mark: '♥', color: 'purple', importance: 'major', se: null,
-    text: '{name}は、逃げ方を覚えた…（同じ逃げ方は効きにくくなる）'
-  },
-  memoryKamo: {
-    mark: '♥', color: 'purple', importance: 'major', se: null,
-    text: '{name}に「カモ」認定された…（おねだりが増える）'
-  },
-  memoryGiveUp: {
-    mark: '♥', color: 'purple', importance: 'major', se: null,
-    text: '{name}は、あなたが諦めたことを覚えた…'
-  },
-  maidCall: {
-    mark: '!', color: 'pink', importance: 'major', se: null,
-    text: '{name}の呼び鈴で、メイドたちが集まってくる…（{count}人）'
   },
   rangedAccept: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
@@ -982,14 +870,6 @@ export const LOG_KINDS = {
     mark: '◇', color: 'cyan', importance: 'minor', se: null,
     text: '{item}を使った。{text}'
   },
-  amuletBlock: {
-    mark: '★', color: 'cyan', importance: 'major', se: null,
-    text: '身代わりのお守りが、吸い上げを防いでくれた！'
-  },
-  stackedFallUp: {
-    mark: '♥', color: 'pink', importance: 'major', se: null,
-    text: '永続デバフが {count} 個重なって、堕落が深まった（重なる堕落 {stage}段：吸われる経験値 ×{mul}）'
-  },
   densityHalfSpent: {
     mark: '♡', color: 'pink', importance: 'major', se: null,
     text: '暴発して……出し切れなかった。濃さが半分残っている（{from} → {to}）。我慢も半分しか戻らない'
@@ -1017,10 +897,6 @@ export const LOG_KINDS = {
   temptSulk: {
     mark: '♡', color: 'pink', importance: 'minor', se: null,
     text: '{name}はすねてしまった。もう誘ってこない'
-  },
-  dreamShift: {
-    mark: '☾', color: 'pink', importance: 'minor', se: null,
-    text: '夢がゆらいだ……通路の形が変わった'
   },
   merchantRestore: {
     mark: '▲', color: 'gold', importance: 'major', se: null,
@@ -1151,21 +1027,9 @@ export const LOG_KINDS = {
     mark: '◆', color: 'gold', importance: 'minor', se: null,
     text: '{name}に、雪辱ポイントを {amount} 盗まれた…（盗まれた分 {loot}）'
   },
-  thiefReturn: {
-    mark: '◆', color: 'gold', importance: 'major', se: null,
-    text: '{name}を倒して、雪辱ポイントを {amount} 取り返した！'
-  },
   nurseHeal: {
     mark: '＋', color: 'cyan', importance: 'minor', se: null,
     text: '{name}の治療で、我慢が {amount} 回復した…（このあと、吸われる）'
-  },
-  apprenticeUp: {
-    mark: '▲', color: 'gold', importance: 'major', se: null,
-    text: '{name}は自信をつけた…（{label}）'
-  },
-  apprenticeDown: {
-    mark: '▽', color: 'pink', importance: 'minor', se: null,
-    text: '{name}は、少し自信をなくした…'
   },
   fallDecay: {
     mark: '▽', color: 'cyan', importance: 'minor', se: null,
@@ -1183,10 +1047,6 @@ export const LOG_KINDS = {
     mark: '・', color: 'white', importance: 'minor', se: null,
     text: '技能は選ばなかった'
   },
-  runSkillRestore: {
-    mark: '↺', color: 'gold', importance: 'major', se: null,
-    text: 'レベルと経験値が、入ったときの状態（Lv{level}）に戻った'
-  },
   entrySkill: {
     mark: '✦', color: 'gold', importance: 'major', se: 'skillBuff',
     text: '夢の入り口で、スキル「{name}」を思い出した'
@@ -1203,10 +1063,6 @@ export const LOG_KINDS = {
     mark: '✿', color: 'pink', importance: 'minor', se: null,
     text: '花畑の甘い香り……我慢 +{mp}・濃さ +{density}（香りに気づいた子 {lured}）'
   },
-  apprenticeFumble: {
-    mark: '・', color: 'pink', importance: 'minor', se: null,
-    text: '{name}は、技を失敗した'
-  }
 };
 
 export function formatLog(kind, params = {}) {

@@ -57,18 +57,7 @@ export const enemySynergyMethods = {
     let mul = e?.synAvenge ? S.avengeMul : 1;
     const syn = this.synergyOf(e);
     if (syn.has('power')) mul *= S.powerMul;
-    if (syn.has('pincer')) {
-      const hero = this.exp.hero;
-      const ax = e.tx - hero.tx;
-      const ay = e.ty - hero.ty;
-      const p = syn.get('pincer').find((u) => chebyshev(u.tx, u.ty, hero.tx, hero.ty) === 1 && u.tx - hero.tx === -ax && u.ty - hero.ty === -ay);
-      if (p && Math.max(Math.abs(ax), Math.abs(ay)) === 1) {
-        mul *= S.pincerMul;
-        flags.pincer = true;
-        const hb = this.body(hero);
-        this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: this.head(hero).y - 100, text: `挟み撃ち♡（${e.name}と${p.name}）`, color: SYNERGY_KINDS.pincer.color, size: 22, wobble: 0.08 });
-      }
-    }
+    // pincer（挟み撃ち）は、行動予告の挟み撃ち（combatIntents.pincerMates）で、相方とよく狙う（2026-12-01 にまとめた）
     return mul;
   },
 

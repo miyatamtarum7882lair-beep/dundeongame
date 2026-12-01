@@ -2555,6 +2555,7 @@ combat.on('tamerObey', ({ unit, options }) => {
   document.body.append(root);
 });
 
+exploration.on('begRequest', () => openBegView());   // 限界のあいだの攻撃は、おねだりに（2026-12-01）
 function openBegView() {
   if (!begReady()) return;
   const e = combat.begTarget();
@@ -2568,7 +2569,7 @@ function openBegView() {
   root.append(panel);
   panel.append(
     el('div', `${e.name}に、おねだり……♡`, { fontSize: '28px', fontWeight: 'bold', color: '#ff8fc8', textShadow: '0 0 16px rgba(255,45,134,.7)' }),
-    el('div', '果てさせ方を選んで、おねだりする。受けてもらえるが、濃くなり、その部位に弱くなる', { fontSize: '14px', color: '#ffd6ec' })
+    el('div', '果てさせ方を選んで、おねだりする。濃くなり、その部位に弱くなる（子によっては、聞いてもらえない）', { fontSize: '14px', color: '#ffd6ec' })
   );
   const row = el('div', '', { display: 'grid', gridTemplateColumns: `repeat(${opts.length}, minmax(180px, 220px))`, gap: '12px' });
   panel.append(row);

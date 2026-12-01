@@ -861,7 +861,7 @@ export class BattleFx {
         break;
       case 'flash':
         if (this.reduced) break;
-        this.screen.push({ kind: 'flash', color: e.color ?? '#ffffff', alpha: e.alpha ?? 0.35, age: 0, life: e.life ?? 0.25 });
+        this.screen.push({ kind: 'flash', color: e.color ?? '#ffffff', alpha: Math.min(c.flashMaxAlpha ?? 1, e.alpha ?? 0.35), age: 0, life: e.life ?? 0.25 });   // 目に負担がないよう、強さに上限
         break;
       case 'hearts': {
         if (this.reduced) break;
@@ -910,7 +910,7 @@ export class BattleFx {
         break;
       case 'shake':
         if (!this.reduced && this.getSettings().screenShake !== false) {
-          const amp = c.shake.px * (e.power ?? 1);
+          const amp = c.shake.px * Math.min(c.shake.maxPower ?? Infinity, e.power ?? 1);   // 目に負担がないよう、強さに上限
           // 揺れの最中に弱い揺れが来ても、強い方を残す
           if (!this.shake || amp >= this.shake.amp * (1 - this.shake.age / c.shake.sec)) {
             this.shake = { age: 0, amp };

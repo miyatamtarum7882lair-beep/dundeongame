@@ -81,10 +81,10 @@ export const saveSchema = {
     // 防具（data/equipment.js）。その冒険だけ。武器は currentRun.hero.weaponItem、レリックは currentRun.relics / relicBag
     equipment: { armor: null },
     tributes: {},      // v14 種族ID → 貢いだお金の累計
-    events: {},        // イベントの進み具合 ID → { n, seen, done }（data/events.js）
+    events: {},        // イベントの進み具合 ID → { n, seen, done }（元の data/events.js は消えた。古いセーブとの互換のために残す）
     skillTrees: {},    // 敵ごとのスキルツリー（battle/skillTree.js）：{ pts: { charm, cruel, tease }, complete }。ゲームをまたいで残る
     girlLooks: {},     // 子ごとの見た目（data/girlLooks.js）：{ style: 髪型ID, hairColor: '#rrggbb' | null }。キャラ設定画面で選ぶ
-    awakened: {},      // 目覚めた敵の力 ID → true（data/awakenings.js。永続）
+    awakened: {},      // 目覚めた敵の力 ID → true（元の data/awakenings.js は消えた。古いセーブとの互換のために残す）
     baseUpgrades: {},  // v14 拠点の強化 id → 段階
     heroPowerDrained: 0,       // v15 敵に吸われた「勇者の力の解放」の段（拠点のレベルもどし薬で戻せる）
     selectedWeapon: 'sword',   // v15 次の冒険に持っていく武器（data/weapons.js。剣のほかは拠点の強化で開放）

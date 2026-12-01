@@ -1,0 +1,53 @@
+// File: src/data/girlBegs.js
+// 限界のときの「おねだり」の、女の子ごとの固有の選択肢と、聞いてもらえないとき（2026-12-01。battle/combatLimit.js）
+//   選択肢は 3 つ：① 拘束で ② チャームポイントで（その子の部位でイかせてほしい） ③ その子の固有（ここ）
+//   固有の選択肢：label（おねだりの言葉）・desc・kind（bind 拘束 / skill その子の技 / gaze 見とれて）・skillId・pre（先に起きる損：下の do）
+//     pre の do：shrink { turns }（小さくされる）・meter { key, n, max }（その子のしくみの値）・gear { id }（付けられ物）・clone { n }（狐の分身）・gold { pct }（お金）
+//   refuse：おねだりしても聞いてもらえない確率（chance）と、そのときにされること（mode：carry 運ばれる / spill こぼれ技の連発）・line（台詞）
+//   ここに無い子は、系統（LINEAGE_BEG）の選択肢
+export const GIRL_BEG = {
+  headMaid: { label: 'お屋敷の召使いにして、果てさせて', desc: '召使いの首輪を付けられてから、メイド長の大技で果てる', kind: 'skill', skillId: 'hmBig', pre: [{ do: 'gear', id: 'servantCollar' }],
+    refuse: { chance: 0.35, mode: 'carry', line: 'おねだりなど、召使いには十年早い。……まずは、お仕置きです' } },
+  brattyMaid: { label: 'ランク F のざこご主人さまで、なめきって', desc: 'ご主人様ランクを F にされて、ねこばばの大技で果てる', kind: 'skill', skillId: 'bmBig', pre: [{ do: 'meter', key: 'brattyMaid.rank', n: 5, max: 5 }],
+    refuse: { chance: 0.45, mode: 'spill', line: 'え～？ ざこのおねだりなんて、聞くわけないじゃん♡ ……ほら、もっとこぼして' } },
+  wetMaid: { label: 'びしょ濡れのまま、絞りきって', desc: '濡れ度を満タンにされてから、絞りの拘束で果てる', kind: 'bind', skillId: 'wmSqueeze', pre: [{ do: 'meter', key: 'wetMaid.wet', n: 100, max: 100 }] },
+  skirtMaid: { label: '太ももの間に、ぜんぶ落とさせて', desc: 'スカートをいちばん上までたくし上げられて、太ももの檻で果てる', kind: 'bind', skillId: 'smThigh', pre: [{ do: 'meter', key: 'skirtMaid.peek', n: 60, max: 60 }] },
+  maskedNun: { label: '懺悔しながら、果てさせて', desc: '罪をいっぱいに刻まれて、お仕置きの拘束で果てる', kind: 'bind', skillId: 'mnPunish', pre: [{ do: 'meter', key: 'maskedNun.sin', n: 10, max: 10 }],
+    refuse: { chance: 0.3, mode: 'spill', line: '……懺悔が足りません。もっと、こぼしなさい' } },
+  glassSaint: { label: 'ステンドグラスの光の中で、聖別されたい', desc: '聖女の大技で、胸もとに抱かれて果てる', kind: 'skill', skillId: 'gsBig',
+    refuse: { chance: 0.3, mode: 'spill', line: 'まだ、清め足りませんわ。……こぼれた分を、捧げなさい' } },
+  tamer: { label: 'しつけの「ふせ」で、果てさせて', desc: '首輪とリードを付けられてから、膝の上で果てる', kind: 'bind', skillId: 'tmLap', pre: [{ do: 'gear', id: 'collarLeash' }],
+    refuse: { chance: 0.5, mode: 'carry', line: 'おねだりは、まだ早いよ♡ ……先に、お仕置き' } },
+  hoseOnee: { label: '足置きのまま、足の裏で', desc: '足の裏で、ぎゅうっと絞られて果てる', kind: 'bind', skillId: 'hsSqueeze',
+    refuse: { chance: 0.4, mode: 'spill', line: 'おねだり？ ……ふふ、足の裏でこぼしてからね' } },
+  milkMama: { label: 'ちいちゃくなって、ママの胸で', desc: '小さくされてから、胸でとろかされて果てる', kind: 'bind', skillId: 'mmMelt', pre: [{ do: 'shrink', turns: 6 }],
+    refuse: { chance: 0.4, mode: 'carry', line: 'その前に、お薬の時間ね♡' } },
+  secretarySucc: { label: '秘書室で、残業させて', desc: '机に押さえつけられて、残業のまま果てる', kind: 'bind', skillId: 'scDesk' },
+  latexDoll: { label: 'ラバーで、全身ぴったり包んで', desc: '全身を吸いつかれて、吸い出されて果てる', kind: 'bind', skillId: 'lxVacuum' },
+  smugAngel: { label: 'ざこ認定のまま、果てさせて', desc: '点数を 0 点にされて、天使の大技で果てる', kind: 'skill', skillId: 'saBig', pre: [{ do: 'meter', key: 'smugAngel.score', n: 100, max: 100 }],
+    refuse: { chance: 0.6, mode: 'spill', line: 'おねだり？ ぷぷっ、ざーこ♡ ……減点。こぼしてなさい' } },
+  veilDancer: { label: '舞台の真ん中で、踊らされながら', desc: '金の足輪を付けられて、踊り子の大技で果てる', kind: 'skill', skillId: 'vdBig', pre: [{ do: 'gear', id: 'goldAnklet' }] },
+  bustFox: { label: '分身みんなの胸で、もみくちゃに', desc: '分身を呼ばれて、みんなの胸に埋もれて果てる', kind: 'bind', skillId: 'bfMob', pre: [{ do: 'clone', n: 2 }],
+    refuse: { chance: 0.4, mode: 'spill', line: 'こぼれてからじゃ♡ ……ほれ、分身たちも、拾いたがっておる' } },
+  peonyFox: { label: '牡丹の花道で、見とれたまま', desc: '花道で腰を振られ、触れられずに見とれたまま果てる', kind: 'gaze',
+    refuse: { chance: 0.3, mode: 'carry', line: '花道は、泉へ続いておりんす' } },
+  oldFox: { label: '千年の尾で、包まれたい', desc: 'しっぽを増やされてから、尾に包まれて果てる', kind: 'bind', skillId: 'ofTail', pre: [{ do: 'meter', key: 'oldFox.tails', n: 3, max: 9 }],
+    refuse: { chance: 0.45, mode: 'carry', line: 'ほっほ、おねだりとは。……まずは、大釜の湯気で化かされよ' } }
+};
+
+/** 系統ごとの固有の選択肢（GIRL_BEG に無い子） */
+export const LINEAGE_BEG = {
+  thief: { label: '盗まれながら、果てさせて', desc: 'お金を盗まれ、目の前で数えられながら、その子の大技で果てる', kind: 'skill', pre: [{ do: 'gold', pct: 0.25 }],
+    refuse: { chance: 0.35, mode: 'spill', line: 'おねだり？ ……その前に、こぼれた分は、いただき♡' } },
+  imp: { label: '意地悪されながら、果てさせて', desc: 'からかわれながら、触れられずに見とれて果てる', kind: 'gaze',
+    refuse: { chance: 0.35, mode: 'spill', line: 'えー、やだ♡ ……もっと、こぼしてるとこ見せて' } },
+  maid: { label: 'ご奉仕で、果てさせて', desc: 'メイドの拘束で、お世話されながら果てる', kind: 'bind' },
+  succubus: { label: '精を、ぜんぶ吸って', desc: 'その子の大技で、吸い尽くされて果てる', kind: 'skill' },
+  gal: { label: 'ギャルのノリで、果てさせて', desc: '軽いノリのまま、拘束されて果てる', kind: 'bind' },
+  onee: { label: '甘えながら、果てさせて', desc: '甘やかされながら、拘束されて果てる', kind: 'bind' },
+  fallen: { label: '堕ちたまま、果てさせて', desc: '堕ちた冒険者の大技で、果てる', kind: 'skill' },
+  idol: { label: '推しのまま、果てさせて', desc: '見とれたまま、触れられずに果てる', kind: 'gaze' },
+  bunny: { label: 'お客さまとして、果てさせて', desc: 'バニーの大技で、おもてなしされて果てる', kind: 'skill' },
+  monster: { label: '魔物のまま、果てさせて', desc: '魔物娘の拘束で、果てる', kind: 'bind' }
+};
+export const DEFAULT_BEG = { label: 'あなたの好きなやり方で', desc: 'その子の好きなやり方（大技）で、果てる', kind: 'skill' };

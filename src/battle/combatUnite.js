@@ -1,14 +1,13 @@
 // File: src/battle/combatUnite.js
-// Combat のメソッド群：ユナイト攻撃（二人の連携）・メイドの呼び出し。combat.js から Combat.prototype へ取り込む。
+// Combat のメソッド群：二人の連携の下まわり（拘束への加勢 tryUnite・まとまりの技の追加効果 uniteEffect・メイドの合唱・組み合わせ技の相方さがし）。
+//   「ユナイト攻撃」そのものは、組み合わせ技（combatCombo.js）に置き換わった。名前は、保存データ・数値（balance.unite）との互換のために残す
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
-import { partnerReady, uniteTypeFor } from './pairBond.js';
-import { ENEMY_GROUPS, sharedGroup } from '../data/enemyGroups.js';
+import { partnerReady } from './pairBond.js';
+import { sharedGroup } from '../data/enemyGroups.js';
 import { uniqueComboOf } from '../data/comboSkills.js';
-import { conditionOfRace } from './economy.js';
-import { unitsLevelDrainMul } from './drainLevel.js';
 
 export const uniteMethods = {
   tryUnite(e) {
@@ -35,43 +34,6 @@ export const uniteMethods = {
       this.comboJoin(partner.unit, e);   // 組み合わせ技（短い連撃のあと、連携拘束）
     }
     return ok;
-  },
-
-  // ---- ユナイト攻撃（二人の連携）----
-  // 種類：同じまとまり（enemyGroups.js）の二人はそのまとまりの専用技、それ以外はこすり合わせた部位の技
-  uniteType(a, b) {
-    return uniteTypeFor(a, b, (x, y) => {
-      const g = sharedGroup(x, y);
-      return g ? ENEMY_GROUPS[g] : null;
-    });
-  },
-
-  // 二人の見せ場の演出。bindJoin = 拘束中に相方が加わったとき
-  uniteFlourish(a, b, bindJoin = false) {
-    const hero = this.exp.hero;
-    const hb = this.body(hero);
-    const hy = this.head(hero).y;
-    const ta = this.theme(a);
-    const tb = this.theme(b);
-    const type = this.uniteType(a, b);
-    const name = type.name;
-    this.emit('skillName', { key: `unite:${a.id}:${b.id}`, title: `ユナイト：${name}`, sub: `${a.name} × ${b.name}${type.group ? `（${type.group}）` : ''}`, attr: (a.bondAttrs ?? [])[0], color: ta.main, holdSec: 1.4 });
-    this.emit('se', { id: 'uniteStrike', tx: a.tx, ty: a.ty });
-    for (const [u, th] of [[a, ta], [b, tb]]) {
-      const ub = this.body(u);
-      this.fx({ type: 'glyph', x: ub.x, y: ub.y + 42, style: 'heart', color: th.main, sub: th.glow, r: 48, life: 1.2, spin: 2 });
-      this.fx({ type: 'flow', delay: 0.15, from: this.head(u), to: { x: hb.x, y: hb.y - 20 }, shapes: ['heart', 'heartLine'],
-        colors: [th.main, th.glow, '#ffd6ec'], count: 16, life: 0.5, spanSec: 0.3, arc: 40, size: [6, 11], glow: true });
-    }
-    this.fx({ type: 'swirl', delay: 0.4, x: hb.x, y: hb.y - 20, shapes: ['heart', 'heart', 'heartLine'], colors: [ta.main, tb.main, '#ffd6ec'],
-      count: 22, r0: 140, r1: 20, turns: 1.5, life: 0.9, size: [7, 12], glow: true });
-    this.fx({ type: 'flash', delay: 0.45, color: ta.main, alpha: 0.35 });
-    this.fx({ type: 'shake', delay: 0.45, power: 1.1 });
-    this.fx({ type: 'callout', delay: 0.1, x: hb.x, y: hy - 90, text: 'せーのっ♡', color: tb.main, size: 30, wobble: 0.1, life: 1.2 });
-    this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: hy - 50, text: bindJoin ? 'ユナイト拘束♡' : `${name}♡`, color: ta.main, size: 32, wobble: 0.08, life: 1.6 });
-    if (type.line) this.fx({ type: 'callout', delay: 0.9, x: hb.x, y: hy - 130, text: type.line, color: tb.glow, size: 20, life: 2.0 });
-    this.emit('drainPulse', { strength: 1, delay: 0.45 });
-    return type;
   },
 
   // 二人同時の攻撃：組み合わせ技（combatCombo.js）になった
@@ -128,22 +90,6 @@ export const uniteMethods = {
       default:
         if (type.status) add(type.status, 2);
     }
-  },
-
-  // メイド連携追跡：呼び鈴で、階にいるメイドたちが集まってくる
-  callMaids(caller) {
-    const hero = this.exp.hero;
-    let n = 0;
-    for (const u of this.exp.units) {
-      if (u.kind !== 'enemy' || u === caller || !ENEMIES_BY_ID[u.speciesId]?.maid) continue;
-      if (chebyshev(u.tx, u.ty, hero.tx, hero.ty) > this.B.memory.maidCallRange) continue;
-      u.lured = true;
-      n += 1;
-      const b = this.body(u);
-      this.fx({ type: 'callout', delay: 0.3 + n * 0.15, x: b.x, y: this.head(u).y - 30, text: 'はい、ただいま', color: this.theme(u).main, size: 18 });
-      this.emit('se', { id: 'heelStep', tx: u.tx, ty: u.ty, delay: 0.3 + n * 0.15 });
-    }
-    if (n) this.emit('log', 'maidCall', { name: caller.name, count: n });
   },
 
   // メイドが2人以上で拘束していると、声をそろえて吸い上げる

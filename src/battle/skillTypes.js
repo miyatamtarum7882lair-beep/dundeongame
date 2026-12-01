@@ -1,5 +1,5 @@
 // File: src/battle/skillTypes.js
-// Combat のメソッド群：技の型（data/skillRevamp.js）と、戦い方の強み（data/enemyStyles.js）。数値は balance.js の skillTypes・enemyStyle。
+// Combat のメソッド群：技の型（技の定義の type）と、戦い方の強み（data/enemyStyles.js）。数値は balance.js の skillTypes・enemyStyle。
 //   すり抜け（blink）・引き寄せ（pullHero）・時限の印（timed）・背後技（backSkill）・その気が深まる（deepen）
 //   戦い方の強み：どっしりの拘束・待ち伏せの飛びつき拘束・べったりの追いすがり拘束・間合い取りの弱い拘束・
 //                術師の蓄積デバフ・恥ずかしがりの遠くからの技・気まぐれの焼き付き中の技・せっかちの突進のあとの拘束

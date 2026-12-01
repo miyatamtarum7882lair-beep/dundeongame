@@ -10,7 +10,6 @@ import { CONDITIONS, STATUSES } from '../data/conditioning.js';
 import { recordChoice } from './skillEvolution.js';
 import { expScale } from './damage.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
-import { remember } from './enemyMemory.js';
 
 export const choiceMethods = {
   // 見とれて、わざと当たってしまうような技（投げキッス・セクシーポーズ・視線など）
@@ -390,16 +389,6 @@ export const choiceMethods = {
       this.celebrateEnemy(e, '甘えてくれた♡ 成長');
       this.emit('log', 'acceptGrow', { name: e.name });
     }
-    this.rememberYield(e);
-  },
-
-  // お願いを聞いた・抵抗をやめた：カモ認定と諦め学習
-  rememberYield(e) {
-    if (remember(this.p, e.speciesId, 'kamo', this.B)) {
-      this.later(0.4, () => this.speak(e, 'やったぁ♡ ……おにーさん、カモ確定だね'));
-      this.emit('log', 'memoryKamo', { name: e.name });
-    }
-    if (remember(this.p, e.speciesId, 'giveUps', this.B)) this.emit('log', 'memoryGiveUp', { name: e.name });
   },
 
   // 誘惑に乗った回数（続けて）。count 回で、その子に即座に拘束されて吸われる

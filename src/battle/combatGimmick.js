@@ -1,5 +1,5 @@
 // File: src/battle/combatGimmick.js
-// Combat のメソッド群：強敵（第5弾・data/skillsWave9.js）の仕掛け。数値は balance.js の gimmick。
+// Combat のメソッド群：技の仕掛け（結界・場・罠・分身 など。技の定義の setup から）。数値は balance.js の gimmick。
 //   結界（barrier）  主人公だけを通さないマス。ぶつかると叩いて壊せる（exploration.doMove）。exp.barriers
 //   場・罠・投げキッス（zone / trap / missile）  exp.hazards。場は中にいるあいだ毎ターン、罠は踏むと、投げキッスは 1 マスずつ追ってくる
 //   分身（decoy）    HP の無い偽物。どの攻撃でも消える。本体には目印（tell）。本体が倒れると消える

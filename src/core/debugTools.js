@@ -134,8 +134,6 @@ export const DEBUG_ACTIONS = [
     id: 'setHabits', group: 'player', label: '癖の段数を一括設定（堕ち・感触・妥協・カモ化）',
     input: { label: '段', def: () => 3, min: 0, max: 8 },
     run(save, B, { value }) {
-      const d = save.persistent.debuffs;
-      const H = B.habit;
       save.persistent.weak = Object.fromEntries(Object.keys(save.persistent.weak ?? {}).map((k) => [k, value * B.weakness.step]));
       return `癖を ${value} 段にした（上限の範囲内）`;
     }

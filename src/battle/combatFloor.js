@@ -294,8 +294,4 @@ export const floorMethods = {
     this.emit('persist');
   },
 
-  /** 図鑑：見つけた組み合わせ技 */
-  comboCodexOf() {
-    return this.p.comboCodex ?? {};
-  }
 };

@@ -137,12 +137,6 @@ console.log('run skills / base upgrades / corruption items: ok');
   for (const t of Object.values(B.expDensity.tastes)) assert.ok((t.edgeAtAdd ?? 0) <= 0.05);
 }
 
-// 負け癖：手を出した子だけ。上限 10。こすり合わせで共有しない
-{
-  assert.equal(B.habit.loseMax, 10);
-  assert.equal(B.teach.loseCatchUpChance, 0);
-}
-
 // 一時状態・蓄積デバフのゲージは、次の階でリセット
 {
   assert.equal(B.conditioning.floorCarry, 0);

@@ -217,23 +217,6 @@ export const runSkillMethods = {
     return true;
   },
 
-  /** レベルと経験値を、ステージに入ったときに戻す（取り戻す） */
-  restoreEntryLevel() {
-    const run = this.save.currentRun;
-    const e = run.entryHero;
-    if (!e) return false;
-    const hs = this.hs;
-    const temp = hs.tempMaxMp ?? 0;
-    hs.level = e.level;
-    hs.exp = e.exp;
-    hs.hpLevel = Math.max(hs.hpLevel ?? e.level, e.hpLevel ?? e.level);
-    hs.maxHp = Math.max(hs.maxHp, e.maxHp);
-    hs.maxMp = e.maxMp + temp;
-    hs.mp = Math.min(hs.maxMp, hs.mp);
-    this.emit('log', 'runSkillRestore', { level: e.level });
-    return true;
-  },
-
   /** 呪いのレリックを手に取った：紫に沈む光と、甘い声 */
   cursedFx(def) {
     const hero = this.exp.hero;

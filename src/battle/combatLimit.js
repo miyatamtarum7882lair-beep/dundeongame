@@ -15,6 +15,10 @@ import { SKILL_DEFS } from '../data/skills.js';
 import { ATTR_WEAKNESS } from '../data/weaknesses.js';
 import { ULTIMATE_BY_RACE } from '../data/ultimateSkills.js';
 import { evRunning, eventHostOf } from './girls/girlEvent.js';
+import { GIRL_BEG, LINEAGE_BEG, DEFAULT_BEG } from '../data/girlBegs.js';
+import { lineageOf } from '../data/lineages.js';
+import { isSpillSkill } from '../data/spillSkills.js';
+import { spawnFoxClone } from './girls/stage4/foxClones.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const L = (c) => c.B.limit;
@@ -264,33 +268,105 @@ export const limitMethods = {
       const b = this.bound.binders.find((x) => x.unit === e) ?? this.bound.binders[0];
       return [{ kind: 'hurry', skillId: b?.skillId ?? null, way: 'このまま、果てさせて', desc: '拘束したまま、その子が自分から絶頂ゲージを削って、早く果てさせてくれる', attr: b?.attr ?? this.attrOf(e.speciesId) }];
     }
+    // 2026-12-01：選択肢は 3 つ（① 拘束で ② チャームポイントでイかせてほしい ③ その子の固有。data/girlBegs.js）
     const def = ENEMIES_BY_ID[e.speciesId];
     const out = [];
     const attrName = (a) => ATTRS[a]?.label ?? '';
-    for (const id of (def?.bindSkills ?? []).filter((s) => SKILL_DEFS[s]).slice(0, 2)) {
-      const a = SKILL_DEFS[id].attr ?? this.attrOf(e.speciesId);
-      out.push({ kind: 'bind', skillId: id, way: this.skillLabel(id, e), desc: `${attrName(a)}で捕まえられて、焦らされながら果てる（拘束）`, attr: a });
+    const valid = (id) => id && SKILL_DEFS[id];
+    // ① 拘束で
+    const bindId = (def?.bindSkills ?? []).find(valid);
+    if (bindId) {
+      const a = SKILL_DEFS[bindId].attr ?? this.attrOf(e.speciesId);
+      out.push({ kind: 'bind', skillId: bindId, way: `捕まえて（${this.skillLabel(bindId, e)}）`, desc: `${attrName(a)}で捕まえられて、焦らされながら果てる（拘束）`, attr: a });
     }
+    // ② チャームポイントで：その子の部位の技（部位が合う大技があれば、それ）
+    const charm = def?.attr && def.attr !== 'all' ? def.attr : pick(def?.sourceAttrs ?? ['bust']);
     const ult = ULTIMATE_BY_RACE[e.speciesId];
-    const big = ult?.id && SKILL_DEFS[ult.id] ? ult.id : (def?.skills ?? []).find((s) => /Big$/.test(s) && SKILL_DEFS[s]);
-    if (big) {
-      const a = SKILL_DEFS[big].attr ?? this.attrOf(e.speciesId);
-      out.push({ kind: 'skill', skillId: big, way: this.skillLabel(big, e), desc: `その子の大技で、${attrName(a)}を責められて果てる`, attr: a });
+    const skills = [ult?.id, ...(def?.skills ?? []).filter((s) => /Big$/.test(s)), ...(def?.skills ?? [])].filter(valid).filter((s) => SKILL_DEFS[s].category !== 'bind');
+    const charmSkill = skills.find((s) => SKILL_DEFS[s].attr === charm) ?? skills[0] ?? null;
+    out.push({ kind: charmSkill ? 'skill' : 'gaze', skillId: charmSkill, way: `${attrName(charm)}で、イかせてほしい`, desc: `その子の${attrName(charm)}で、責められて果てる（${attrName(charm)}に、とても弱くなる）`, attr: charm, charm: true });
+    // ③ その子の固有
+    const U = this.begUniqueOf(e);
+    if (U) {
+      const uSkill = U.kind === 'skill' ? (valid(U.skillId) ? U.skillId : skills.find((s) => /Big$/.test(s)) ?? skills[0] ?? null) : U.kind === 'bind' ? (valid(U.skillId) ? U.skillId : bindId) : null;
+      const kind = U.kind === 'skill' && !uSkill ? 'gaze' : U.kind === 'bind' && !uSkill ? 'gaze' : U.kind;
+      const a = uSkill ? SKILL_DEFS[uSkill].attr ?? charm : charm;
+      out.push({ kind, skillId: uSkill, way: U.label, desc: U.desc, attr: a, unique: true, pre: U.pre ?? [] });
     }
-    // 二人で：組み合わせ技の相方がそばにいれば、その組の技で（果てる組の専用イベントは、ここから起きる）
-    const hero = this.exp.hero;
-    const pr = this.B.unite?.partnerRange ?? 2;
-    for (const m of this.exp.units) {
-      if (m === e || m.kind !== 'enemy' || m.hp <= 0 || chebyshev(m.tx, m.ty, hero.tx, hero.ty) > pr || !this.exp.map.isVisible(m.tx, m.ty)) continue;
-      const combo = this.comboOf?.(e, m);
-      if (!combo) continue;
-      const E = this.comboEntry?.(combo);
-      out.push({ kind: 'combo', mateId: m.id, skillId: null, way: `${m.name}と二人で（${E?.event?.title ?? combo.def?.name ?? '組み合わせ技'}）`, desc: '二人がかりの組み合わせ技で、果てさせてもらう', attr: this.attrOf(e.speciesId) });
-      break;
-    }
-    const a = this.attrOf(e.speciesId);
-    out.push({ kind: 'gaze', skillId: null, way: `${attrName(a)}を見せつけられて`, desc: '触れられずに、見とれたまま果てる', attr: a });
     return out;
+  },
+
+  /** その子の固有のおねだり（data/girlBegs.js。無ければ系統の・ふつうの） */
+  begUniqueOf(e) {
+    return GIRL_BEG[e?.speciesId] ?? LINEAGE_BEG[lineageOf(e?.speciesId)] ?? DEFAULT_BEG;
+  },
+
+  /** おねだりの前に起きる損（固有の選択肢の pre） */
+  begPre(e, list = []) {
+    const run = this.save.currentRun;
+    for (const f of list) {
+      if (f.do === 'shrink') run.shrinkUntil = Math.max(run.shrinkUntil ?? -1, (this.exp.turnCount ?? 0) + (f.turns ?? 4));
+      else if (f.do === 'meter') { const v = this.meter?.(f.key) ?? 0; this.setMeter?.(f.key, Math.min(f.max ?? 100, Math.max(v, f.n))); }
+      else if (f.do === 'gear') this.gearPut?.(e, f.id);
+      else if (f.do === 'clone') for (let k = 0; k < (f.n ?? 1); k++) spawnFoxClone(this, e, { hpMul: 0.3, max: 3 });
+      else if (f.do === 'gold') {
+        const g = Math.floor((run.gold ?? 0) * (f.pct ?? 0.2));
+        if (g > 0) { run.gold -= g; const hb = this.body(this.exp.hero); this.fx({ type: 'damage', delay: 0.4, x: hb.x, y: this.head(this.exp.hero).y - 60, text: `-${g}G`, style: 'mp' }); }
+      }
+    }
+  },
+
+  /**
+   * おねだりしても、聞いてもらえない（data/girlBegs.js の refuse）：運ばれる・こぼれ技を連発される。
+   *   @returns {boolean} 聞いてもらえなかった
+   */
+  begRefuse(e) {
+    const R = this.begUniqueOf(e)?.refuse;
+    if (!R || this.bound || Math.random() >= R.chance) return false;
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const th = this.theme(e);
+    this.speak(e, R.line);
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 140, text: 'おねだりは、聞いてもらえなかった……', color: '#ff4fa3', size: 26, life: 2.2, wobble: 0.06 });
+    this.emit('se', { id: 'smugBuzz', gain: 0.8 });
+    let mode = R.mode;
+    if (mode === 'carry') {
+      const spot = this.carryDestFor?.(e);   // 運ぶ先（泉・木馬・大釜。combatCarryDest.js）
+      if (spot) {
+        this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(hero).y - 106, text: 'そのまま、抱え上げられて……', color: th.main, size: 18, life: 2.0 });
+        e.tactic = spot.dest === 'fountain' ? { kind: 'carry', fountain: true } : { kind: 'carry', dest: spot.dest, target: spot.target };
+        this.later(0.6, () => {
+          if (!this.exp.units.includes(e) || this.bound || this.defeated) return;
+          if (spot.dest === 'fountain') this.fountainCarry?.(e);
+          else this.carryDestAct?.(e, e.tactic);
+          e.tactic = null;
+        });
+        this.emit('log', 'girlNote', { text: `${e.name}に、おねだりを聞いてもらえなかった……そのまま、${spot.dest === 'fountain' ? '捧げの泉' : spot.dest === 'horse' ? 'お仕置き部屋の木馬' : '魔女の大釜'}へ運ばれる` });
+        return true;
+      }
+      mode = 'spill';   // 運ぶ先が無い：こぼれ技の連発に
+    }
+    // こぼれ技を連発される（begSpamTurns ターン、こぼれ技ばかり選ぶ。いますぐ 1 回）
+    const C = L(this).beg ?? {};
+    e.begSpam = (this.exp.turnCount ?? 0) + (C.spamTurns ?? 3);
+    const spill = (ENEMIES_BY_ID[e.speciesId]?.skills ?? []).filter((s) => SKILL_DEFS[s] && isSpillSkill(s));
+    this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(hero).y - 106, text: `こぼれ技を、連発される……（${C.spamTurns ?? 3} ターン）`, color: th.main, size: 18, life: 2.0 });
+    this.later(0.5, () => {
+      if (!this.exp.units.includes(e) || this.bound || this.defeated) return;
+      if (spill.length) this.useSkill(e, pick(spill), { choiceResolved: true });
+      else this.spillFrom?.(e, C.refuseSpill ?? 2, { label: 'おねだりを笑われて……こぼれた' });
+    });
+    this.emit('log', 'girlNote', { text: `${e.name}に、おねだりを聞いてもらえなかった……こぼれ技を、続けざまに浴びせられる` });
+    return true;
+  },
+
+  /** 聞いてもらえなかった子は、しばらく、こぼれ技ばかり選ぶ（combatEnemy の重み） */
+  begSpamWeights(e, actions) {
+    if (!((e.begSpam ?? -1) >= (this.exp.turnCount ?? 0))) return;
+    for (const a of actions) {
+      if (a.skillId && isSpillSkill(a.skillId)) a.weight *= 12;
+      else if (a.category !== 'move') a.weight *= 0.15;
+    }
   },
 
   /**
@@ -311,11 +387,18 @@ export const limitMethods = {
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 110, text: `おねだり……「${opt.way}」`, color: '#ff2d86', size: 24, life: 2.0, wobble: 0.08 });
     this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 30 }, to: { x: this.body(e).x, y: this.head(e).y + 10 }, shapes: ['heart', 'heartLine'], colors: ['#ff2d86', th.main, '#ffffff'], count: 18, size: [4, 8], life: 0.7, glow: true });
     this.emit('se', { id: 'begPlead', gain: 0.9 });
-    this.speak(e, pick(BEG_LINES).replace('{way}', opt.way));
-    // 受け入れると損：濃くなり、その部位に弱くなる
+    // 受け入れると損：濃くなり、その部位に弱くなる（チャームポイントで、を選ぶと、とても弱く）
     this.addDensity?.(C.density);
     const wid = ATTR_WEAKNESS[opt.attr];
-    if (wid) this.gainWeakness(wid, C.weakPct, { delay: 0.9 });
+    if (wid) this.gainWeakness(wid, C.weakPct * (opt.charm ? C.charmWeakMul ?? 2 : 1), { delay: 0.9 });
+    // 聞いてもらえない子（2026-12-01）：運ばれる・こぼれ技を連発される
+    if (opt.kind !== 'hurry' && this.begRefuse(e)) {
+      this.actedThisTurn = true;
+      this.emit('persist');
+      return true;
+    }
+    this.speak(e, pick(BEG_LINES).replace('{way}', opt.way));
+    if (opt.pre?.length) this.begPre(e, opt.pre);   // 固有の選択肢：先に起きる損
     this.emit('log', 'girlNote', { text: `おねだり：${e.name}に「${opt.way}」をおねだりした（${e.name}が承知した。早く果てるが、濃く・${ATTRS[opt.attr]?.label ?? ''}に弱くなる）` });
     this.actedThisTurn = true;
     let ok = false;

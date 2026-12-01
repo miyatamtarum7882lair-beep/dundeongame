@@ -6,7 +6,6 @@
 //   ・絶頂のあとのこすり合わせ：拘束していた子たちが、そのまま二人ずつこすり合わせて、
 //     拘束で吸った経験値を分け合う（口移しのような演出つき）
 import { chebyshev } from '../dungeon/gridMath.js';
-import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { weakStageTo } from './weakness.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -33,17 +32,6 @@ export const teachMethods = {
   seniority(raceId) {
     const T = this.B.teach;
     return T.loseWeight * weakStageTo(this.p, raceId, this.B);
-  },
-
-  // この階にいる、ほかの子の負け癖のいちばん高いもの
-  peerTop(raceId) {
-    let top = -Infinity;
-    for (const u of this.exp.units) {
-      if (u.kind !== 'enemy' || u.hp <= 0 || u.speciesId === raceId) continue;
-      const v = weakStageTo(this.p, u.speciesId, this.B);
-      if (v > top) top = v;
-    }
-    return top;
   },
 
   // 前は「負け癖の追いつき」があった。負け癖を外したので、何もしない

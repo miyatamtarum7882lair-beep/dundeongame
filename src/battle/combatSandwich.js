@@ -6,9 +6,8 @@
 //   ・組み合わせの二人（data/girlCombos.js）は、その組の効果（デバフ・しくみ・まき散らし など）がかかる
 //   ・組み合わせでない二人は、こすり合わせた部位ごとの効果（口：魅了・胸：依存・尻：動けない・脚：まき散らし・手：弱点の共有）
 //   誘いに乗るのは、損しかない（主人公はしゃべらない。気持ちは女の子が代わりに言う）
-import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { chebyshev } from '../dungeon/gridMath.js';
-import { membersOf, rubLabelOf, rubComboOf } from './pairBond.js';
+import { membersOf, rubLabelOf } from './pairBond.js';
 import { enemyLevelUp } from './enemyStats.js';
 
 
@@ -193,13 +192,4 @@ export const sandwichMethods = {
     this.emit('persist');
   },
 
-  /** 組み合わせの二人のこすり合わせ：始めやすさの倍率（pairBond.tryStart から） */
-  rubComboStartMul(a, b) {
-    return rubComboOf(a.speciesId, b.speciesId) ? this.B.pairBond?.comboRub?.startMul ?? 1 : 1;
-  },
-
-  /** 主人公の名前の部位（ログ用） */
-  attrLabel(attr) { return ATTRS[attr]?.label ?? attr; },
-  /** その子の名前 */
-  girlName(id) { return ENEMIES_BY_ID[id]?.name ?? id; }
 };

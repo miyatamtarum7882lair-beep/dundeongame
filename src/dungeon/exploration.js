@@ -1751,6 +1751,12 @@ export class Exploration extends Emitter {
     const hero = this.hero;
     hero.setDir(dx, dy);
     this.faceArmed = false;
+    // 限界のあいだは、攻撃のかわりに「おねだり」（2026-12-01。combatLimit.js）：目の前の子に、果てさせ方を選ぶ
+    if (this.combat.limitOn?.() && !this.combat.bound) {
+      const e = this.combat.begTarget?.();
+      if (e) { this.emit('begRequest', { unit: e }); return false; }
+      if (this.combat.attackTiles(dx, dy).some((t) => this.unitAt(t.tx, t.ty)?.kind === 'enemy')) { this.emit('magicFail', '限界……もう、手が出せない（となりの子に、おねだりするしか）'); return false; }
+    }
     const hasTarget = this.combat.attackTiles(dx, dy).some((t) => this.unitAt(t.tx, t.ty)?.kind === 'enemy');
     if (!hasTarget) {
       if (aimed) this.emit('magicFail', '向いている方向に、届く敵がいない');

@@ -433,9 +433,9 @@ export const bindPulseMethods = {
     const bond = (u.bondPower ?? 1) * fever * ((u.bondSkillAttrs ?? []).includes(b.attr) ? (u.bondSkillMul ?? 1) : 1)
       * (b.unite ? B.unite.bindDrainMul : 1)
       * this.eco.drainMulFrom(u.speciesId)   // 貢いだ額
-      * drainMulFor(this.p, u.speciesId, B)   // カモ認定
-      * this.synergyDrainMul(u)   // 永続デバフの相乗効果：系統の共鳴・虜の名・噂の共有
-      * this.linkDrainMul(u)   // 連携：まわり 8 マスの同じ系統・前後挟み撃ち（combatLink.js）
+      * drainMulFor(this.p, u.speciesId, B)   // いいカモ・双子の共鳴・ユニーク・スキルツリー
+      * this.synergyDrainMul(u)   // エリートの昂り・美食家・群れの長（combatElite.js）
+      * this.linkDrainMul(u)   // 連携：まわり 8 マスの同じ系統（combatLink.js）
       * this.girlUnitMul(u)    // 踊り子の声援の舞
       * (maids >= 2 && ENEMIES_BY_ID[u.speciesId]?.maid ? B.memory.maidChorusMul : 1);   // メイドの合唱
     const press = this.selfPress.drainMulFor(u) * weakShareMulFor(this.p, u.speciesId, b.attr, B);   // 自分から押し付けている・教え合った弱点
@@ -456,7 +456,6 @@ export const bindPulseMethods = {
     const k = mul * scale * choiceMul * (P.amountMul ?? 1) * this.charmTierDrainMul(b, cti) * this.bindEscalation(bound) * lvMul(u.level, B) * surgeK
       * (b.taughtMul ?? 1)   // 先輩に教わった
       * this.wallBindMul()   // 壁際
-      * (this.isKamo(u) ? B.kamo.drainMul : 1)   // いいカモから搾り取る
       * (u.decoyOf != null ? B.gimmick.decoyBindDrain : 1)   // 分身の拘束
       * (this.girlHook('bindMul', u, b, bound) ?? 1);   // 女の子ごとのしくみ（背面ホールドの段 など）
     let amount = Math.min(hs.mp, Math.max(1, Math.round(B.bound.mpPerSec / this.tuning().bindLen * durationSec * k * edge.mp * drainTakenMul(this.save, B) * this.weakDrainMul(b.attr))));   // 技能「吸われにくい体」・永続デバフ「◯◯に弱い」

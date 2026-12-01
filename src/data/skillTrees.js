@@ -66,6 +66,7 @@ export function branchLabel(speciesId, branch) {
 }
 
 // 5 人の中身は data/girlWebs.js（2026-11 の見直し）
+import { WEB_CORES } from './webCores.js';
 import { THIEF_TREE, KISS_TREE, PEACH_TREE, MAID_TREE, SWEET_TREE } from './girlWebs.js';
 import { SISTER_TREE, DANCER_TREE, IMP_TREE, SUCC_TREE, PLUMP_TREE } from './girlWebs2.js';
 import { NEKO_TREE, SOLE_TREE, BUNNY_TREE, TRN_TREE, BO_TREE, HO_TREE, HTH_TREE, IDOL_TREE, TB_TREE, HIME_TREE } from './girlWebs3.js';
@@ -103,6 +104,12 @@ export const SKILL_TREES = {
   // ステージ 4（data/girlWebs5.js。2026-12-01）
   ...STAGE4_TREES
 };
+// 中央「完全体の力」（2026-12-01。data/webCores.js・battle/combatWebCore.js）：どの子の中央にも、その子だけの力を足す
+for (const [id, core] of Object.entries(WEB_CORES)) {
+  const c = SKILL_TREES[id]?.complete;
+  if (!c) continue;
+  SKILL_TREES[id].complete = { ...c, desc: `${c.desc}。完全体の力「${core.name}」：${core.desc}`, effects: [...(c.effects ?? []), { kind: 'core', ...core }] };
+}
 // ステージ 1・2 の子の 3 周目「極み」（2026-11-28。data/kiwami12.js）
 for (const [id, node] of Object.entries(KIWAMI12)) if (SKILL_TREES[id]) SKILL_TREES[id].laps = { ...(SKILL_TREES[id].laps ?? {}), 3: node };
 

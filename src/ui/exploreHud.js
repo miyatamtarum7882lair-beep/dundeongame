@@ -151,6 +151,16 @@ export function drawExploreHud(g, exp, B) {
     text(g, `ためこまれた EXP ${sl.exp}・能力 ${sl.stats.length}（${sl.name}を倒すと、ぜんぶ戻る）`, lw - 16, 234);
     g.restore();
   }
+  // 呼び名（2026-12-01。完全体の力：battle/combatWebCore.js）
+  const nick = exp.save?.currentRun?.nickname;
+  if (nick && nick.floor === exp.save.currentRun.floor) {
+    g.save();
+    g.textAlign = 'right';
+    g.font = `bold 15px ${B.ui.fontFamily}`;
+    g.fillStyle = '#ff8fc8';
+    text(g, `呼び名：「${nick.name}」（${nick.by}に付けられた）`, lw - 16, 258);
+    g.restore();
+  }
   // 繁華街：夜まで（夜になるまで、出口は開かない）
   const left = exp.nightLeft?.();
   if (left != null) {

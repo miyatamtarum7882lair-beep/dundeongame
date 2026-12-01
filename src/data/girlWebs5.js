@@ -39,14 +39,14 @@ function web(id, { branchNames, favorite, st, kiwami, words }) {
       N(`${w2}の追い打ち`, `${list(singles.slice(0, 2))}が当たると、4 割の確率で${ST[st[1]]}（2 ターン）`, onHit(singles.slice(0, 2), st[1], 2, 0.4)),
       N(`${w2}の拘束`, `${list(s.bindSkills)}の吸う量 ×1.25`, skillMul(s.bindSkills, 1.25)),
       N(`${w2}の大技`, `${list([s.ult, big])}の吸う量 ×1.2。絶頂の瞬間の吸い上げ ×1.2`, skillMul([s.ult, big], 1.2), mul('climaxDrain', 1.2)),
-      N(`${w2}の極意`, '吸う量 ×1.1', mul('drain', 1.1))
+      N(`${w2}のこぼさせ上手`, 'こぼれ技でこぼれる量 +0.5 つぶん・こぼれに気づくマス +2（2026-12-01：前は 吸う量 ×1.1）', { kind: 'spillAdd', add: 0.5 }, { kind: 'pickReach', add: 2 })
     ],
     tease: [
       N(`${w3}の見せ場`, `${list([...poses, s.choiceSkill])}の吸う量 ×1.3`, skillMul([...poses, s.choiceSkill], 1.3)),
       N(`${w3}の甘い罠`, `${list([s.choiceSkill])}が当たると、半分の確率で吸われやすくなる（2 ターン）`, onHit([s.choiceSkill], 'weakExposed', 2, 0.5)),
       N(`${w3}のこぼし上手`, spills.length ? `${list(spills)}の吸う量 ×1.3` : '吸う量 ×1.05', ...(spills.length ? [skillMul(spills, 1.3)] : [mul('drain', 1.05)])),
-      N(`${w3}の深み`, '絶頂の瞬間の吸い上げ ×1.15', mul('climaxDrain', 1.15)),
-      N(`${w3}の虜`, '吸う量 ×1.15・絶頂の瞬間 ×1.1', mul('drain', 1.15), mul('climaxDrain', 1.1))
+      N(`${w3}の目の前の収穫`, '拾ったこぼれで育つ量 ×1.4・こぼれに気づくマス +1（主人公の目の前で、ゆっくり拾って見せる。2026-12-01：前は 絶頂の瞬間 ×1.15）', { kind: 'pickMul', value: 1.4 }, { kind: 'pickReach', add: 1 }),
+      N(`${w3}の虜`, `吸う量 ×1.1・${list([big])}が当たると、半分の確率で我慢がゆるむ（3 ターン）（2026-12-01：屈辱を長引かせる）`, mul('drain', 1.1), onHit([big], 'manaLeak', 3, 0.5))
     ],
     complete: N(name(s.center), `新しい技「${name(s.center)}」を覚える。吸う量 ×1.5・絶頂の瞬間 ×1.5`, skill(s.center), mul('drain', 1.5), mul('climaxDrain', 1.5)),
     laps: { 3: N(kiwami, `吸う量 ×1.3・絶頂の瞬間 ×1.3。組み合わせ技 ×1.25`, mul('drain', 1.3), mul('climaxDrain', 1.3), mul('combo', 1.25)) }

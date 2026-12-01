@@ -3,8 +3,7 @@
 //   気を引く役が注意をそらし（胸を揺らす・お尻を振る・目隠し・足払い……）、その隙に本命が位置を取って責める。
 //   成功させられる（決めまで届く）と、その段取りの永続デバフ（両耳疼き など）が 1 段刻まれる（最大 5 段）。
 //   永続デバフ：その部位の子に吸われる量 +attrPer × 段（いちばん重いもの）／同じ段取りでは、さらに +samePer × 段
-import { duoPlayOf, DUO_MARKS } from '../data/duoPlays.js';
-import { charmAttrsOf } from '../data/charmAttrs.js';
+import { duoPlayOf } from '../data/duoPlays.js';
 import { rubAttrsOf } from './pairBond.js';
 
 export const duoMethods = {
@@ -172,38 +171,9 @@ export const duoMethods = {
     return 0;
   },
 
-  duoMarkUpOld(play) {
-    const D = this.B.duo;
-    const d = this.p.debuffs;
-    d.duoMarks ??= {};
-    const before = d.duoMarks[play.id] ?? 0;
-    if (before >= D.maxStage) return before;
-    const stage = before + 1;
-    d.duoMarks[play.id] = stage;
-    const label = play.mark.label;
-    this.emit('log', 'duoMarkUp', { label, stage, desc: play.mark.desc });
-    this.deepenDebuff(`duo:${play.id}`, label);
-    const hb = this.body(this.exp.hero);
-    this.fx({ type: 'callout', delay: 0.8, x: hb.x, y: this.head(this.exp.hero).y - 90, text: `永続デバフ「${label}」${stage > 1 ? `が深まった（${stage} 段）` : 'を刻まれた'}`, color: '#ff4fa3', size: 22, life: 2.2, wobble: 0.06 });
-    this.emit('persist');
-    return stage;
-  },
-
   /** その子に吸われる量の倍率（刻まれた連携の永続デバフのうち、その子の部位に当たる、いちばん重いもの） */
   duoAttrMul() {
     return 1;
   },
 
-  duoAttrMulOld(u) {
-    const D = this.B.duo;
-    const marks = this.p?.debuffs?.duoMarks;
-    if (!D || !marks || !u?.speciesId) return 1;
-    const attrs = charmAttrsOf(u.speciesId);
-    let best = 0;
-    for (const [id, stage] of Object.entries(marks)) {
-      const m = DUO_MARKS[id];
-      if (m && stage > best && m.attrs.some((a) => attrs.includes(a))) best = stage;
-    }
-    return 1 + D.attrPer * best;
-  }
 };

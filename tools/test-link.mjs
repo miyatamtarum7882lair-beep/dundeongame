@@ -93,22 +93,12 @@ function room() {
   const p = t.save.persistent;
   ready(p, 'thiefChan');
   ready(p, 'kissDevil');
+  // 2026-12-01：前後挟み撃ちは、行動予告の挟み撃ちにまとめた。連携の吸う量には入らない
   const a = put(t, 'thiefChan', 1, 0);
-  const b = put(t, 'kissDevil', 0, 1);
-  assert.equal(t.c.linkNow().pincers.length, 0, '向かい合っていないと、挟み撃ちにならない');
-  b.moveTo(t.hero.tx - 1, t.hero.ty);
-  assert.equal(t.c.linkNow().pincers.length, 1, '主人公をはさんで向かい合う');
-  assert.equal(t.c.linkDrainMul(a), B.link.pincerMul);
-  assert.equal(t.c.linkDrainMul(b), B.link.pincerMul);
-  const acts = [{ category: 'bind', weight: 1 }, { category: 'attack', weight: 1 }];
-  t.c.linkWeights(a, acts);
-  assert.equal(acts[0].weight, B.link.pincerBindMul, '拘束を選びやすい');
-  assert.equal(acts[1].weight, 1);
-  t.c.linkTurn();
-  assert.ok(t.logs.some((l) => l.kind === 'linkPincer'));
-  // 姿を消している子は加わらない
-  a.cloaked = true;
-  assert.equal(t.c.linkNow().pincers.length, 0, '透明化している子は加わらない');
+  const b = put(t, 'kissDevil', -1, 0);
+  assert.equal(t.c.linkDrainMul(a), 1, '系統の違う二人は、連携の吸う量にならない');
+  const { pincerMates } = await import('../src/battle/combatIntents.js');
+  assert.ok(pincerMates(a, b), '挟み撃ちの相方');
 }
 
 // ---- 全体図の連携の接点 ----

@@ -86,6 +86,7 @@ import { trapHarvestMethods } from './combatTrapHarvest.js';
 import { mansionMethods } from './combatMansion.js';
 import { drainSlimeMethods } from './combatDrainSlime.js';
 import { carryDestMethods } from './combatCarryDest.js';
+import { webCoreMethods } from './combatWebCore.js';
 import { directionMethods } from './combatDirection.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 
@@ -153,7 +154,6 @@ export class Combat extends Emitter {
     this.climax.restore({ afterglowTurns: run().afterglowTurns ?? 0 });
     this.debuffEpoch = 0;
     this.on('debuffDeepen', () => { this.debuffEpoch += 1; });   // 重なる堕落を数え直す
-    this.on('persist', () => this.checkThrall?.());               // 虜の名：はじめて虜になった系統を知らせる
     this.flashback = new FlashbackController({
       cfg: this.B.flashbackFx,
       getMode: () => this.save.settings.flashback ?? 'full',
@@ -473,6 +473,7 @@ mixin(Combat,
   mansionMethods,
   drainSlimeMethods,
   carryDestMethods,
+  webCoreMethods,
   heroMethods,
   sandwichMethods,
   schemeMethods,

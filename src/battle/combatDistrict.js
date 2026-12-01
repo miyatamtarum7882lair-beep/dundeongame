@@ -111,10 +111,6 @@ export const districtMethods = {
     return null;
   },
 
-  gambleOf(kind) {
-    return this.exp?.district?.gambles?.find((g) => g.kind === kind && !g.done) ?? null;
-  },
-
   /** 音・光で気づかれる：(x, y) から range マス以内の子が、主人公を追ってくる（座っている子は立たない）。気づいた数 */
   districtNoise(x, y, range) {
     let n = 0;

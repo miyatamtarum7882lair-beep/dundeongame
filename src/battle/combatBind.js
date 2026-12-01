@@ -22,7 +22,6 @@ import { conditionOfRace } from './economy.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 import { softCrit } from './softness.js';
 import { bindPatternFor } from '../data/bindPatterns.js';
-import { remember, escapeMulFor, startSurrenderFor } from './enemyMemory.js';
 import { bindTag, BOUND_TOUCH_LINES } from './combatShared.js';
 import { heroEscapeInvulnTurns } from './heroUps.js';
 
@@ -75,7 +74,6 @@ export const bindMethods = {
     this.announceWallBind(e);
     this.densityBindWarn(e);   // 濃いまま捕まった：宣言される
     recordSkillSeen(this.p, e.speciesId, skillId);
-    this.bound.surrenderRate = Math.min(1, this.bound.surrenderRate + startSurrenderFor(this.p, e.speciesId, this.B));
     this.bound.requiredClicks = this.getRequiredClicks();
     if (choiceResult?.answer === 'accept') this.applyTemptBind(this.bound, e, Boolean(choiceResult.streak));
     // 選択肢付きの拘束を受け入れたら、その敵の蓄積デバフが進む
@@ -109,6 +107,7 @@ export const bindMethods = {
       this.emit('se', { id: 'backAttack', tx: e.tx, ty: e.ty });
     }
     this.girlHook('bindStart', e, skillId);   // 女の子ごとのしくみ
+    this.webCoreBindStart?.(e);   // 完全体の力：見物・貢がせ（2026-12-01）
     if (this.mocked?.() && this.bound) this.later(0.6, () => { if (this.bound && this.exp.units.includes(e)) this.speak(e, BURST_MOCK.bind[Math.floor(Math.random() * BURST_MOCK.bind.length)]); });   // なめられ：わざと優しく
     this.bindEffect(e, skillId, false);
     this.fx({ type: 'tint', delay: 0.15 });
@@ -279,7 +278,6 @@ export const bindMethods = {
     // 一時状態（油断・誘惑受容など）と、発症中の蓄積デバフで脱出しにくくなる
     const condMul = this.conditions.mult('escapeNeed') * this.conditions.boost(first.unit.speciesId, 'escape')
       * (bound.formation?.escape ?? 1)
-      * Math.max(...binders.map((b) => escapeMulFor(this.p, b.unit.speciesId, this.B)))   // 逃げた回数・覚えた逃げ方
       * (bound.temptEscapeMul ?? 1)   // 誘惑に乗って拘束に入った
       * (bound.styleEscapeMul ?? 1);  // 戦い方（どっしり・飛びつき・追いすがり）
     // デバフ・記憶などで増える分は弱める（増えすぎて抜け出せないのを防ぐ）
@@ -385,6 +383,7 @@ export const bindMethods = {
       for (const b of bound.binders) if (show && !seen.has(b.unit.speciesId)) { seen.add(b.unit.speciesId); this.webDeed?.(b.unit, 'bindIdle', { mul: 3 }); }
     }
     for (const b of [...bound.binders]) if (this.bound === bound) this.girlHook('bindSecond', b.unit, b, bound);   // 女の子ごとのしくみ
+    for (const b of [...bound.binders]) if (this.bound === bound) this.webCoreBindSecond?.(b.unit);   // 完全体の力：貢がせ（2026-12-01）
     if (this.bound === bound) this.spillBindSecond?.(bound);   // こぼれ拘束：こぼれ続ける（combatSpill.js）
   },
 
@@ -499,7 +498,6 @@ export const bindMethods = {
     // その子の蓄積デバフ・その部位の耐性・接触癖
     this.bindCondGain(unit, b.skillId, T.condGain * mul);
     p.stats.requestAcceptCount = (p.stats.requestAcceptCount ?? 0) + 1;   // 堕ち度：自分から求めた
-    this.rememberYield(unit);
     // 演出
     this.fallSting(0.6 + 0.1 * Math.min(4, n));
     this.emit('se', { id: 'heartPop', tx: unit.tx, ty: unit.ty });
@@ -639,16 +637,8 @@ export const bindMethods = {
       this.showOffPriority = true;   // 抜け出したら、次は見せつけ
       if (!bound.noEscapeMp) this.hs.mp = Math.min(this.hs.maxMp, this.hs.mp + Math.round(this.B.bound.escapeRecoverMp));
     }
-    if (!byClimax) {
-      for (const { unit } of bound.binders) {
-        const key = unit.speciesId === 'yandereGirl' ? 'escapes' : unit.speciesId === 'jiangshiGirl' ? 'learn' : null;
-        if (key && remember(this.p, unit.speciesId, key, this.B)) {
-          this.later(0.3, () => this.speak(unit, key === 'escapes' ? '……逃げたね。覚えたよ' : 'その逃げ方、おぼえちゃった♡'));
-          this.emit('log', key === 'escapes' ? 'memoryEscape' : 'memoryLearn', { name: unit.name });
-        }
-      }
-    }
     for (const b of bound.binders) this.girlHook('bindEnd', b.unit, b, byClimax ? 'climax' : 'escape');   // 女の子ごとのしくみ
+    this.webCoreBindEnd?.(bound);   // 完全体の力：見ていた子は、見て覚える（2026-12-01）
     this.escapeInvulnTurns = heroEscapeInvulnTurns(this.save, this.B);   // レアスキル「解き放ち」：3 ターン
     const aftermath = bound.sameAttr;
     if (aftermath?.attr === 'foot') this.lastFootTameLevel = aftermath.level;

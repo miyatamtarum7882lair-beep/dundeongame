@@ -116,24 +116,6 @@ export function rubAttrsOf(raceA, raceB) {
   return common ? [common, common] : [a[0], b[0]];
 }
 
-// 連携攻撃（ユナイト攻撃）の種類。同じまとまりの二人は、そのまとまりの専用技。それ以外は、こすり合わせた部位の技
-// effect ごとの効果は combat.js の uniteEffect
-const ATTR_UNITE = {
-  mouth: { effect: 'kiss', line: 'ちゅ、ちゅっ♡ 二人で、ね♡', status: 'charmed' },
-  bust: { effect: 'pafu', line: 'むにゅ～っ♡ 挟んじゃう♡', status: 'limp' },
-  hip: { effect: 'hipPress', line: 'せーのっ、どーん♡', status: 'cornered' },
-  foot: { effect: 'legLock', line: '脚で、からめとっちゃう♡', status: 'pinned' },
-  hand: { effect: 'hand', line: 'なでなで……経験値、ちょうだい♡', status: 'weakExposed' }
-};
-
-export function uniteTypeFor(a, b, groupOf) {
-  const group = groupOf?.(a.speciesId, b.speciesId);
-  if (group) return { ...group.unite, group: group.name };
-  const attrs = a.bondAttrs ?? rubAttrsOf(a.speciesId, b.speciesId);
-  const base = attrs[0] === attrs[1] ? ATTR_UNITE[attrs[0]] : { effect: 'sandwich', line: '前と後ろから、挟んじゃお♡', status: 'dependent' };
-  return { name: uniteNameOf(attrs), ...base };
-}
-
 export function uniteNameOf(attrs) {
   const [x, y] = attrs;
   if (x === y) return RUB[x]?.unite ?? 'ダブル・テンプテーション';
@@ -444,7 +426,7 @@ export class PairBonds {
     const mock = (pair.mock ? MK.drainMul * (1 + MK.stackPerPulse * pair.mockStacks) : 1) * (1 + (W.gaze?.drainMul ?? 0) * (pair.gazeK ?? 0));   // 見とれていると、もっと吸われる
     if (pair.mock) this.mockPulse(pair);
     if ((pair.gazeK ?? 0) > 0.2 && W.gaze?.densityPerPulse) {
-      const dg = c.addDensity(W.gaze.densityPerPulse * pair.gazeK * (1 + c.B.habit.rubGazeDensityPer * c.rubGazeStage()));
+      const dg = c.addDensity(W.gaze.densityPerPulse * pair.gazeK);
       c.densityPopup(dg, 1 + pair.gazeK);
     }
     // 押し付けた瞬間の衝撃：画面がピンクに脈打ち、波が主人公まで届く
@@ -575,12 +557,10 @@ export class PairBonds {
     // 見とれている隙に、ほかの子たちも寄ってきて、こすり合わせを始める
     if (G.lureEverySec && k >= (G.lureMinK ?? 0.5)) {
       pair.lureT = (pair.lureT ?? G.lureFirstSec ?? G.lureEverySec) - dt;
-      if (pair.lureT <= 0) pair.lureT = (this.gazeLure() ? G.lureEverySec : G.lureRetrySec ?? 1) / (1 + c.B.habit.rubGazeLurePer * c.rubGazeStage());   // 見とれ癖：速く寄ってくる
+      if (pair.lureT <= 0) pair.lureT = (this.gazeLure() ? G.lureEverySec : G.lureRetrySec ?? 1);
     }
     // MP が少しずつ抜けて、二人へ
-    const habitK = c.rubGazeStage();
-    if (habitK > 0) c.fireDebuff('rubGaze');   // 見とれ癖が効いている（見とれている間ずっと）
-    pair.gazeMpCarry = (pair.gazeMpCarry ?? 0) + hs.maxMp * G.mpPerSec * (0.5 + 0.5 * k) * (1 + c.B.habit.rubGazeMpPer * habitK) * dt;
+    pair.gazeMpCarry = (pair.gazeMpCarry ?? 0) + hs.maxMp * G.mpPerSec * (0.5 + 0.5 * k) * dt;
     const mp = Math.min(c.mpRoom(), c.afterglowCut(Math.floor(pair.gazeMpCarry)));
     if (mp > 0) {
       pair.gazeMpCarry -= mp;
@@ -591,13 +571,11 @@ export class PairBonds {
       const res = c.drainHeroExp(G.expPerSec * k * dt, { quiet: true });   // じーっと、音を立てずに
       if (res.lost > 0) { const mem = membersOf(pair); for (const u of mem) c.gainDrainExperience(u, res.units / mem.length); }
     }
-    // 経験値が濃くなる（MP に関係なく。見とれ癖が深いほど）
+    // 経験値が濃くなる（MP に関係なく）
     if (G.densityPerSec) {
-      const dg = c.addDensity(G.densityPerSec * k * (1 + c.B.habit.rubGazeDensityPer * habitK) * dt);
+      const dg = c.addDensity(G.densityPerSec * k * dt);
       pair.gazeDensityShown = (pair.gazeDensityShown ?? 0) + dg;
     }
-    // 見とれ癖：見とれた秒数で溜まる（永続）
-    c.rubGazeHabitGain(dt * k);
     // 見とれた時間ぶん、完遂したときの強化が大きくなる
     pair.gazeSec = (pair.gazeSec ?? 0) + dt * k;
     // 蓄積デバフ：二人の

@@ -24,11 +24,6 @@ const PART_SHAPES = { bust: ['heart', 'heart', 'star'], hip: ['heart', 'petal'],
 const BADGE_KINDS = new Set(['barrier', 'seal', 'tempt', 'drain', 'ranged', 'move', 'ultimate']);
 
 export const skillKindMethods = {
-  /** 技の種類 */
-  skillKind(skillId) {
-    return skillKindOf(skillId);
-  },
-
   /** その技で、チャームポイントの絵（押し当て・絵の上の数字）を出すか（結界は出さない） */
   skillShowsCharm(skillId) {
     return skillKindOf(skillId).charm !== false;

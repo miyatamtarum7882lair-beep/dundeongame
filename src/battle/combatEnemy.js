@@ -1,7 +1,6 @@
 // File: src/battle/combatEnemy.js
 // Combat のメソッド群：敵の行動の抽選と技の進行（段階・合図・効果・罠）。combat.js から Combat.prototype へ取り込む。
 import { escSkillNums } from './combatEscalation.js';
-import { fallLevelOf, CORRUPTION } from '../data/corruption.js';
 import { isSpillSkill, isSpillBind } from '../data/spillSkills.js';
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 import { DECO } from '../dungeon/generate.js';
@@ -18,7 +17,7 @@ import { rollRate, expNeeded as expNeededAt } from './damage.js';
 import { normalizeStage, cuesFor } from './skillStage.js';
 import { STAGE_FX } from './stageFx.js';
 import { SKILL_STAGES } from '../data/skillStages.js';
-import { choiceFor, speechFor, windupLineFor, sceneLineFor, familiarLineFor } from '../data/enemyDialogue.js';
+import { speechFor, windupLineFor, sceneLineFor, familiarLineFor } from '../data/enemyDialogue.js';
 import { FLASHBACK_STRONG } from '../data/flashbackRules.js';
 import { CONDITIONS, STATUSES, PERMANENT_STAGE_NAMES, STAGE5_NAMES, condStageLabel } from '../data/conditioning.js';
 import { isEvolved, recordEvoProgress } from './skillEvolution.js';
@@ -33,7 +32,7 @@ import { drainTakenMul } from './heroBonus.js';
 import { attackTag, bindTag } from './combatShared.js';
 import { finisherStage } from '../data/finisherStyles.js';
 import { hasAbility } from './combatAdventurer.js';
-import { applyStyleWeights, ambushWaiting, styleShowOffMul } from './enemyStyle.js';
+import { applyStyleWeights, ambushWaiting } from './enemyStyle.js';
 import { expFocusOf } from './combatClimax.js';
 import { treeSkillsOf, treeFlag } from './skillTree.js';
 import { weakStageTo } from './weakness.js';
@@ -273,8 +272,8 @@ export const enemyMethods = {
     this.senseWeights(e, actions);   // 経験値の気配を感じ取っている（combatScent.js）
     this.kamoWeights(e, actions);    // いいカモ：搾り取り（拘束）を選びやすい（combatKamo.js）
     this.treeWantWeights?.(e, actions);  // スキルツリー：伸ばしたい枝のための攻めを選びやすい（combatTree.js）
-    this.linkWeights(e, actions);   // 前後挟み撃ち：拘束を選びやすい（combatLink.js）
     this.girlHook('weights', e, actions, dist);   // 女の子ごとのしくみ
+    this.begSpamWeights?.(e, actions);   // おねだりを聞いてもらえなかった：こぼれ技の連発（2026-12-01。combatLimit.js）
     this.burstAimWeights?.(e, actions, dist);       // 暴発させる子：経験値が濃いと、軽く触れる技を狙う（combatRelease.js）
     this.aftermathWeights?.(e, actions);             // 主人公の力を溜めた子：それを使う技を狙う（combatAftermath.js）
     this.girlAllyWeights(e, actions, dist);       // ほかの子の立ち回り（メイドさんが弱点を教える など）
@@ -1050,6 +1049,7 @@ export const enemyMethods = {
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) onLand(this, pl);
       if (!pl.blocked && !this.defeated) this.webOnHit(e, pl);   // スキルウェブ：当たると一時状態（onHit）
       if (!pl.blocked && !this.defeated) this.girlHook('skillHit', e, pl);   // 女の子ごとのしくみ
+      if (!pl.blocked && !this.defeated) this.webCoreSkillHit?.(e, pl);   // スキルウェブの完全体の力（2026-12-01。combatWebCore.js）
       if (!pl.blocked && !this.defeated) this.dirSkillFx?.(e, pl);
       if (!pl.blocked && !this.defeated) this.bodyPressOnHit?.(e, pl);
       if (!pl.blocked && !this.defeated) this.bodyUnderOnHit?.(e, pl);   // 下敷き（2026-12-01）
@@ -1139,7 +1139,6 @@ export const enemyMethods = {
       const bindId = ENEMIES_BY_ID[e.speciesId]?.bindSkills?.[0];
       if (bindId) this.startBound(e, bindId, true, { answer: 'charge', drainMul: 1 });
     }
-    if (def.maidCall) this.callMaids(e);
     if (def.healAllies) this.healAlliesBy(e, def.healAllies);   // 祈りで、まわりの仲間を癒やす
     this.gimmickAfterHit(pl);   // 飛びかかって着地する（強敵）
     // 印を付けた種族の敵は、どこにいても追ってくる
@@ -1536,8 +1535,8 @@ export const enemyMethods = {
       const soft = softnessEffects(getSoftness(e.speciesId, attr, B, p), B).drainMul;
       mpMul = Math.min(B.bound.absorbCap, soft);
       mpMul *= this.conditions.boost(e.speciesId, 'drain') * this.eco.drainMulFrom(e.speciesId) * drainMulFor(p, e.speciesId, B);
-      mpMul *= this.synergyDrainMul(e);   // 永続デバフの相乗効果：系統の共鳴・虜の名・噂の共有
-      mpMul *= this.linkDrainMul(e);   // 連携：まわり 8 マスの同じ系統・前後挟み撃ち（combatLink.js）
+      mpMul *= this.synergyDrainMul(e);   // エリートの昂り・美食家・群れの長（combatElite.js）
+      mpMul *= this.linkDrainMul(e);   // 連携：まわり 8 マスの同じ系統（combatLink.js）
       mpMul *= this.girlUnitMul(e);    // 踊り子の声援の舞
       // 一度負けた相手ほど溶かされる（甘やかしバニーの敗北依存）
       if (nums.loseHabitBonus) mpMul *= 1 + nums.loseHabitBonus * weakStageTo(p, e.speciesId, B);
@@ -1561,6 +1560,7 @@ export const enemyMethods = {
     }
     mpMul *= weakShareMulFor(p, e.speciesId, attr, B);   // 仲間と教え合った弱点
     mpMul *= this.girlDrainMul(e, skillId, flags);
+    mpMul *= this.webCoreDrainMul?.(e) ?? 1;   // 完全体の力：戦利品・呼び名・見物（2026-12-01。combatWebCore.js）
     mpMul *= this.bodyDrainMul?.(e) ?? 1;   // 大きな胸・お尻（2026-12-01。combatBigBody.js）：育つほど・はち切れたあと   // 女の子ごとのしくみ（カモ度・金庫 など）
     mpMul *= this.skillTypeMul(e, def, flags);   // 背後技・戦い方（恥ずかしがりの遠くから・気まぐれの焼き付き中）
     mpMul *= this.gimmickPowerMul(e, def, flags);   // 強敵の仕掛け：分身は弱い・リボン・濡れた床・双子のステレオ

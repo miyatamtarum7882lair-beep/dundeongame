@@ -5,7 +5,7 @@
 //   ・濃いほど、吸われる経験値が多い（drainHeroExp）。絶頂で、ほとんど搾り出される
 //   ・味の好み（data/expTaste.js）：子によって好きな濃さが違い、焦らし方が変わる
 import { densityGainMul } from './heroBonus.js';
-import { tasteOf, tasteCfg, tasteExpMul } from '../data/expTaste.js';
+import { tasteOf, tasteExpMul } from '../data/expTaste.js';
 import { edgeLevelOf, edgeMasteryMul } from './edgeMastery.js';
 import { heroDensityMul } from './heroUps.js';
 
@@ -151,57 +151,6 @@ export const densityMethods = {
     this.emit('se', { id: 'temptPrelude', gain: 1.0 });
     this.later(0.9, () => { if (this.exp.units.includes(e)) this.speak(e, tier > A.dangerTier ? 'うわ……こんなに濃いの、はじめて♡ ぜーんぶ、いただくね' : 'すっごい濃い匂い……♡ 捕まえちゃった、もう離さない'); });
     this.emit('log', 'densityBound', { name: e.name, density: Math.round(d), label: info.label });
-  },
-
-  // 焦らさせ癖：経験値が濃くなった量で溜まる（永続）
-  edgeHabitGain(gain) {
-    const H = this.B.habit;
-    const d = this.p.debuffs;
-    const st = (d.edgeHabit ??= { progress: 0, stage: 0 });
-    if (st.stage >= H.edgeMax) return;
-    st.progress += gain;
-    let up = false;
-    while (st.stage < H.edgeMax && st.progress >= H.edgeNeedBase + H.edgeNeedPer * st.stage) {
-      st.progress -= H.edgeNeedBase + H.edgeNeedPer * st.stage;
-      st.stage += 1;
-      up = true;
-    }
-    if (!up) return;
-    const label = st.stage >= H.edgeMax ? '寸止め中毒' : '焦らさせ癖';
-    this.emit('log', 'edgeHabitUp', { stage: st.stage, label });
-    this.deepenDebuff('edge', label);
-    this.emit('persist');
-  },
-
-  // 見とれ癖：擦り付け合いに見とれた秒数で溜まる（永続）
-  rubGazeHabitGain() {}, // 前の見とれ癖（何もしない）
-
-  rubGazeHabitGainOld(sec) {
-    const H = this.B.habit;
-    const d = this.p.debuffs;
-    const st = (d.rubGazeHabit ??= { progress: 0, stage: 0 });
-    if (!(sec > 0) || st.stage >= H.rubGazeMax) return;
-    st.progress += sec;
-    let up = false;
-    while (st.stage < H.rubGazeMax && st.progress >= H.rubGazeNeedBase + H.rubGazeNeedPer * st.stage) {
-      st.progress -= H.rubGazeNeedBase + H.rubGazeNeedPer * st.stage;
-      st.stage += 1;
-      up = true;
-    }
-    if (!up) return;
-    const label = st.stage >= H.rubGazeMax ? '見せつけの虜' : '見とれ癖';
-    this.emit('log', 'rubGazeHabitUp', { stage: st.stage, label });
-    this.deepenDebuff('rubGaze', label);
-    this.emit('persist');
-  },
-
-  // 前の「見とれ癖」「焦らさせ癖」（段）は、永続デバフ「見とれ癖」「焦らしに弱い」（%）に置き換えた。段はいつも 0
-  rubGazeStage() {
-    return 0;
-  },
-
-  edgeHabitStage() {
-    return 0;
   },
 
   // 濃くなったことを、主人公の上に出す（技1回ぶんをまとめて）
@@ -427,15 +376,6 @@ export const densityMethods = {
       this.emit('expDensity', { gain: -now, total: 0, before: now, spent: true });
     }
     this.emit('log', 'densitySpent', { from: Math.round(pool.start), to: 0 });
-  },
-
-  // ---- 味の好み ----
-  tasteOfUnit(u) {
-    return tasteOf(u?.speciesId);
-  },
-
-  tasteCfgOf(u) {
-    return tasteCfg(this.B, tasteOf(u?.speciesId));
   },
 
   // その子が、いまの濃さで吸う経験値の倍率

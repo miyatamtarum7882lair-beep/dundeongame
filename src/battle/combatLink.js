@@ -4,14 +4,13 @@
 //   ・系統の連携：主人公のまわり 8 マスに、同じ系統の子（加われる子）が 2 人以上いると発動。人数が多いほど吸う量が増える。
 //     系統の人数がそろう（3 人の三角・4 人の菱形・6 人の環）と「陣形」になり、さらに吸う
 //     同じ子が 2 人いても、それぞれ 1 人と数える
-//   ・異なる系統の連携（data/lineages.js の WEB_LINKS の pair）：前後挟み撃ち。シーフちゃんとキス小悪魔が、主人公をはさんで向かい合う
-//     （主人公のとなりの、ちょうど反対どうしのマス）。2 人の吸う量が増え、拘束を選びやすくなる
+//   ・異なる系統の二人（data/lineages.js の WEB_LINKS の pair）の前後挟み撃ちは、行動予告の挟み撃ち（combatIntents.js）にまとめた（2026-12-01）
 //   敵を強くするのは攻めだけ（守りは変えない）。ターンの終わりに数え直す（linkTurn）
 import { chebyshev } from '../dungeon/gridMath.js';
-import { LINEAGES, WEB_LINKS, lineageOf, formationSize } from '../data/lineages.js';
+import { LINEAGES, lineageOf, formationSize } from '../data/lineages.js';
 import { linkReadyOf } from './skillTree.js';
 
-const keyOf = (s) => `${s.groups.map((g) => `${g.lineage}:${g.units.length}`).join(',')}|${s.pincers.map((x) => `${x.a.id}-${x.b.id}`).join(',')}`;
+const keyOf = (s) => s.groups.map((g) => `${g.lineage}:${g.units.length}`).join(',');
 
 export const linkMethods = {
   /** その子は連携に加われるか（ウェブで連携の接点が開いている） */
@@ -24,11 +23,11 @@ export const linkMethods = {
     return LINEAGES[lineage] ? formationSize(lineage) : 99;
   },
 
-  /** いまの連携を数える：{ groups:[{ lineage, units, form, mul }], pincers:[{ link, a, b }] } */
+  /** いまの連携を数える：{ groups:[{ lineage, units, form, mul }] } */
   linkScan() {
     const hero = this.exp.hero;
     const L = this.B.link;
-    const out = { groups: [], pincers: [] };
+    const out = { groups: [] };
     if (!hero || this.exp.arena) return out;
     const near = this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && !u.cloaked
       && chebyshev(u.tx, u.ty, hero.tx, hero.ty) === 1 && this.linkReady(u.speciesId));
@@ -45,14 +44,6 @@ export const linkMethods = {
       const mul = form ? L.formMul : 1 + L.perMember * (units.length - 1);
       out.groups.push({ lineage, units, form, mul });
     }
-    for (const link of WEB_LINKS.filter((l) => l.kind === 'pair')) {
-      const as = near.filter((u) => u.speciesId === link.a);
-      const bs = near.filter((u) => u.speciesId === link.b);
-      for (const a of as) {
-        const b = bs.find((x) => x.tx - hero.tx === -(a.tx - hero.tx) && x.ty - hero.ty === -(a.ty - hero.ty));
-        if (b) { out.pincers.push({ link, a, b }); break; }
-      }
-    }
     return out;
   },
 
@@ -61,25 +52,18 @@ export const linkMethods = {
     return this.linkScan();
   },
 
-  /** その子の吸う量の倍率（系統の連携 × 前後挟み撃ち） */
+  /** その子の吸う量の倍率（系統の連携） */
   linkDrainMul(u) {
     if (!u || u.kind !== 'enemy') return 1;
     const s = this.linkNow();
     let m = 1;
     for (const g of s.groups) if (g.units.includes(u)) m *= g.mul;
-    if (s.pincers.some((x) => x.a === u || x.b === u)) m *= this.B.link.pincerMul;
     return m;
-  },
-
-  /** 前後挟み撃ちの子は、拘束を選びやすい（enemyActions から） */
-  linkWeights(e, actions) {
-    if (!this.linkNow().pincers.some((x) => x.a === e || x.b === e)) return;
-    for (const a of actions) if (a.category === 'bind') a.weight *= this.B.link.pincerBindMul;
   },
 
   /** ターンの終わり：数え直す。新しく組んだ・陣形になったら見せる */
   linkTurn() {
-    const before = this.linkCache ?? { groups: [], pincers: [] };
+    const before = this.linkCache ?? { groups: [] };
     const s = this.linkScan();
     this.linkCache = s;
     if (keyOf(s) === keyOf(before)) return s;
@@ -97,15 +81,6 @@ export const linkMethods = {
       this.linkGlow(g.units, L.color, g.form);
       this.emit('se', { id: g.form ? 'awakenUnlock' : 'skillEvolve', gain: 0.7 });
       if (g.units[0]) this.later(0.6, () => { if (this.exp.units.includes(g.units[0])) this.speak(g.units[0], g.form ? 'みんなで、かこんじゃった♡' : 'ねえ、いっしょにしよ？♡'); });
-      k++;
-    }
-    for (const x of s.pincers) {
-      if (before.pincers.some((y) => y.a === x.a && y.b === x.b)) continue;
-      this.emit('log', 'linkPincer', { name: x.link.name, a: x.a.name, b: x.b.name });
-      if (hb) this.fx({ type: 'callout', delay: 0.2 + 0.4 * k, x: hb.x, y: hy - 110 - 26 * k, text: `「${x.link.name}」♡（${x.a.name}と${x.b.name}）`, color: '#ff9fd0', size: 24, life: 2.0, rise: 12, wobble: 0.06 });
-      this.linkGlow([x.a, x.b], '#ff9fd0', true);
-      this.emit('se', { id: 'skillEvolve', gain: 0.7 });
-      this.later(0.6, () => { if (this.exp.units.includes(x.a)) this.speak(x.a, 'うしろは、まかせて♡'); });
       k++;
     }
     return s;

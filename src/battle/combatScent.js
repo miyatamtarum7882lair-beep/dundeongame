@@ -184,8 +184,7 @@ export const scentMethods = {
     if (!bound || bound.defeatShow || this.climax.isClimax() || bound.squeeze) return;
     if (!bound.edge) {
       const T0 = tasteCfg(B, tasteOf(bound.binders[0]?.unit?.speciesId));
-      const habitAt = B.habit.edgeAtPer * this.edgeHabitStage();   // 焦らさせ癖：早く焦らされる
-      if (bound.edged || !this.stage.live() || hs.mp / Math.max(1, hs.maxMp) > Math.min(S.edgeAtMax ?? 1, S.edgeAt + (T0.edgeAtAdd ?? 0) + habitAt)) return;   // MP 10% ほどから
+      if (bound.edged || !this.stage.live() || hs.mp / Math.max(1, hs.maxMp) > Math.min(S.edgeAtMax ?? 1, S.edgeAt + (T0.edgeAtAdd ?? 0))) return;   // MP 10% ほどから
       if (hs.mp <= 0) hs.mp = 1;   // 尽きていても、まず焦らす
       this.startEdge();
       return;
@@ -201,7 +200,7 @@ export const scentMethods = {
       const skill = edgeMasteryMul(edgeLevelOf(this.p, teaserNow?.speciesId), B);   // 焦らしの腕前（焦らし役の）
       bound.condense = Math.min(S.condenseMax, (bound.condense ?? 0) + S.condensePerSec * (T.condenseMul ?? 1) * crowd * skill.condense * dtSec);
       // 経験値の濃さも、寸止めのあいだ濃くなっていく（上限なし）。上手な子ほど早い
-      this.addDensity(B.expDensity.edgePerSec * (T.condenseMul ?? 1) * crowd * (1 + B.habit.edgeDensityPer * this.edgeHabitStage()) * skill.density * (this.densitySpecialist(teaserNow)?.edgeMul ?? 1) * (bound.giveUp ? B.giveUp.edgeDensityMul : 1) * dtSec);
+      this.addDensity(B.expDensity.edgePerSec * (T.condenseMul ?? 1) * crowd * skill.density * (this.densitySpecialist(teaserNow)?.edgeMul ?? 1) * (bound.giveUp ? B.giveUp.edgeDensityMul : 1) * dtSec);
       this.edgePractice(teaserNow, dtSec);
       // 焦らし役の交代（連携）
       ed.roleT += dtSec;
@@ -244,11 +243,10 @@ export const scentMethods = {
     bound.condense = bound.condense ?? 0;
     const taste = tasteOf(bound.binders[0]?.unit?.speciesId);   // 焦らし方は、先頭の子の好みで
     const T = tasteCfg(B, taste);
-    const habitK = 1 + B.habit.edgeSecPer * this.edgeHabitStage();   // 焦らさせ癖：長く焦らされる
     const masterLv = Math.max(0, ...bound.binders.map((b) => edgeLevelOf(this.p, b.unit.speciesId)));   // いちばん上手な子が仕切る
     const specialK = Math.max(1, ...bound.binders.map((b) => this.densitySpecialist(b.unit)?.edgeSecMul ?? 1));   // 焦らしの名人がいると、長い
     const skillK = edgeMasteryMul(masterLv, B).sec * (this.floorCfg().edgeSecMul ?? 1) * specialK;   // 寸止めの回廊
-    bound.edge = { phase: 'edge', t: 0, dur: (S.edgeSec + S.edgeSecPerBinder * (n - 1)) * (T.edgeSecMul ?? 1) * habitK * skillK * this.treeEdgeSecMul(bound.binders.map((b) => b.unit)), role: 0, roleT: 0, lineT: 0.6, taste, masterLv };
+    bound.edge = { phase: 'edge', t: 0, dur: (S.edgeSec + S.edgeSecPerBinder * (n - 1)) * (T.edgeSecMul ?? 1) * skillK * this.treeEdgeSecMul(bound.binders.map((b) => b.unit)), role: 0, roleT: 0, lineT: 0.6, taste, masterLv };
     const hb = this.body(this.exp.hero);
     this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 130, text: pick(['絶頂の気配を、感じ取られた……♡', '絶頂の匂いを、嗅ぎつけられた……♡', 'イきそうなのが、ぜんぶ伝わってる……♡']), color: '#ff2d86', size: 26, life: 1.8, wobble: 0.08 });
     this.fx({ type: 'wash', color: '#ffd36b', alpha: 0.12, mode: 'edge', life: 2.0, inSec: 0.3 });

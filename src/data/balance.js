@@ -22,9 +22,7 @@ export const B = deepFreeze(withStage1Rework({
   // ---- 描画 ----
   render: { logicalWidth: 1280, logicalHeight: 720 },
   hires: { maxDpr: 2 },                    // 高解像度層の倍率の上限
-  tile: { size: 64, spriteW: 64, spriteH: 96, anchorX: 32, anchorY: 96, overhangPx: 32 },
-  sprite: { maxColors: 24 },
-  boundPanel: { widthRatio: 0.35 },        // 拘束中の一枚絵パネルの幅
+  tile: { size: 64, spriteW: 64, spriteH: 96, anchorX: 32, anchorY: 96},
   portrait: {
     maxSide: 4096,                              // 一枚絵の長辺の上限。これ以下は元ファイルのまま保存
     jpegQuality: 0.95,                          // 上限を超えた JPEG を縮小するときの品質
@@ -129,7 +127,6 @@ export const B = deepFreeze(withStage1Rework({
     regenRate: 0.01,
     hpToMpRate: 0.6,
     climaxHpMul: 0.3,     // 絶頂中の打撃で減る HP の倍率（緩やかに）        // 絶頂以外の打撃は HP を減らさず、最大HP比 × この率 の MP を奪う
-    defeatResistDrop: 5,
     touch: { mpRate: 0.08, expRate: 0.05 }
   },
   enemy: {
@@ -142,9 +139,7 @@ export const B = deepFreeze(withStage1Rework({
     expBase: 30,
     expPerLevel: 12,
     absorbExpMultiplier: 2,
-    levelPerFloor: 1,
     climaxHealRate: 0.5,      // 主人公が絶頂したとき、絶頂させた子が最大 HP のこれだけ回復
-    abilityPerLevel: 6,
     specialUnlockDrain: 50
   },
   // 技の数値
@@ -240,35 +235,15 @@ export const B = deepFreeze(withStage1Rework({
   },
   // 後半10体の専用の仕組み（enemyTraits.js）
   traits: {
-    charmChainStatuses: ['unfocused', 'weakened', 'manaLeak'],   // 魅了中に当たると連鎖して付く
-    weakLearnMul: 0.1,          // いじわる小悪魔ちゃん：盗めた回数ごとに、経験値ドレイン +10%
-    confidenceMul: 0.08,        // 控えめアイドル：自信1段ごとに技の威力 +8%
-    absorbPerStage: 300,        // 桃髪サキュバス：奪ったMPの累計がこの値ごとに1段（最大 memory.max）
-    absorbMul: 0.1,
     gazeMax: 3,                 // むちむち小悪魔：視線ロックがこの値で動けなくなる（その隙にヒップアタック。rework.curvy）
-    princessEverySec: 3,        // 青髪プリンセス：拘束がこの秒数続くごとに吸収 +12%（拘束ごとに戻る）
-    princessMul: 0.12,
-    princessMax: 5,
-    pressureEverySec: 4,        // 黒衣のシスター：この秒数ごとに重圧が1段（拘束ごとに戻る）
-    pressureDrainMul: 0.1,
-    pressureEscapeMul: 0.08,
-    pressureMax: 4,
-    backBindExpMul: 2.0,        // 白銀バニー：背面から拘束すると、経験値も直接吸う
-    faceAwayCut: 0.15,          // 強引な桃髪メイド：顔を逸らした回数ごとに、逸らす（回避）上乗せが減る
     sweetDeal: { mp: 0.35, hp: 0.2, resistDrop: 1, grow: 80 },
-    giveMpGrow: 1.0             // 自分から差し出した MP のぶん、その子が経験値を得る倍率
   },
   // 追加18体の、敵ごとの記憶（enemyMemory.js）と専用の仕組み
   memory: {
     max: 5,
-    yandereEscapeMul: 0.1,      // ヤンデレちゃん：逃げた回数ごとの、その子の拘束の脱出必要数
-    jiangshiLearnMul: 0.12,     // キョンシーちゃん：覚えた逃げ方ごとの脱出必要数
     kamoDrainMul: 1.25,
-    giveUpSurrender: 0.08,      // 無表情サキュバス：諦めた回数ごとの、拘束開始時の「身を任せ」
-    giveUpCap: 0.4,
     acceptGrowExp: 60,          // 自分から受け入れたとき、その子が得る経験値（ご褒美の罠・過保護の罠など）
     maidChorusMul: 1.35,        // メイドが2人以上で拘束すると、声をそろえて吸い上げる
-    maidCallRange: 30
   },
   // ずるっこ悪魔ちゃんの罠：仕掛ける範囲・消えるまでのターン数・踏んだときの蓄積
   traps: { radius: 2, lifeTurns: 15, condGain: 1.5, max: 8 },
@@ -285,8 +260,6 @@ export const B = deepFreeze(withStage1Rework({
     decayEveryTurns: 8,       // 発生源の敵が近くにいないと、このターン数ごとに1減る
     floorCarry: 0,            // 次の階へ持ち越す割合（0：階が変わると、ゲージは永続段階の下限まで戻る）
     permanentOnsets: 2,       // 別の機会での発症がこの回数で、永続段階が1つ進む（付きやすく）
-    defeatOnsets: 2,          // 負けたとき、負かした子の蓄積デバフに刻まれる発症の回数（これだけで永続段階が進む）
-    bystanderOnsets: 1,       // 負けたとき、その場にいたほかの子の蓄積デバフに刻まれる発症の回数
     climaxOnset: true,        // 絶頂させられると、拘束役の蓄積デバフに発症が1回刻まれる（その階で1回）
     maxStage: 5,              // V は最終段階（その子ならではの名前と、虜の刻印の効果）
     stageGainMul: 0.2,        // 永続段階1つごとの、ゲージの増え方の上乗せ
@@ -309,15 +282,8 @@ export const B = deepFreeze(withStage1Rework({
     iconSize: 28,
     iconGap: 3,
     perRow: 10,           // 1 行の数（多ければ、永続デバフは下へ・状態アイコンは上へ行を足す）
-    columns: 3,           // （拠点などの一覧用）
-    chipW: 150,
-    chipH: 24,
     gap: 4,
-    rowGap: 5,            // 行の間（詰めて表示する）
     maxRows: Infinity,    // 出す数の上限は無し（入りきらないときは縮めて全部出す）
-    maxHeightRatio: 0.32, // 画面の高さのこの割合までに収める（多いときは、行を縦に重ねて全部出す）
-    minRowStep: 15,       // 重ねるときの、行の間隔の下限（名前が読めるくらい）
-    majorFrom: 0.55
   },
   weapons: {
     // ステージに入る前に 1 本選ぶ（冒険の中では持ち替えない）。剣のほかは、雪辱ポイントで開放する（data/weapons.js）
@@ -340,6 +306,15 @@ export const B = deepFreeze(withStage1Rework({
   pursuer: { minDrain: 1, delayTurns: 14, collarDelay: 5, levelAdd: 4 },
   // 祭壇：ときどき部屋に置いてある。調べる（上に乗る）と、その階の全域が見える（代償は無し）
   altar: { chance: 0.4 },
+  // スキルウェブの中央「完全体の力」（2026-12-01。battle/combatWebCore.js・data/webCores.js）
+  //   trophy：果てた回数を数えるだけ（吸う量は burst.habit の負けぐせ）／nickname：当たると chance で呼び名・同じ系統の子の吸う量 ×mul（その階のあいだ）
+  //   audience：range マス以内の子が steps 歩寄って見物・1 人ごとに吸う量 +per（max まで）・見ていた子のウェブ +web
+  //   harvest：吸われると chance で、もう spill つぶんこぼれ、allyRange マス以内の子が拾う／charmMark：チャームポイントの技で chance、その部位に弱く +pct
+  //   tribute：捕まっているあいだ、毎秒お金の perSec・果てると climax／afterglow：果てたまわり range マスのこぼれを拾う・濃さ +density
+  webCore: {
+    nickname: { chance: 0.35, mul: 1.15 }, audience: { range: 8, steps: 2, per: 0.08, max: 0.4, web: 3 },
+    harvest: { chance: 0.5, spill: 1, allyRange: 3 }, charmMark: { chance: 0.5, pct: 1.5 }, tribute: { perSec: 0.02, climax: 0.2 }, afterglow: { range: 4, density: 60 }
+  },
   // 運ばれる先（2026-12-01。battle/combatCarryDest.js）：運べる子は、その階にある先へ運ぶ。prefer：子ごとの好きな行き先（無ければ、近い先）
   //   seek：主人公からこのマス以内の先だけ／chance：木馬・大釜の予告の確率（泉は fountain.carryChance）／steps・stepSec：運ぶ歩数と速さ
   //   horse：お仕置き部屋の木馬（turns 動けない・spill 毎ターン・mpRate）／cauldron：魔女の大釜（shrinkTurns・rolls くじの回数・spill）
@@ -396,7 +371,7 @@ export const B = deepFreeze(withStage1Rework({
     goldPerRp: 5               // 冒険が終わったら、余ったお金 goldPerRp G ごとに雪辱ポイント 1
   },
   damage: { minRate: 0.08, maxRate: 0.34 },
-  resist: { floor: -999, floorMin: -60, escapeFloor: -80 },    // floor：耐性の下限。escapeFloor：脱出のクリック数に効くのはここまで。floorMin は記憶の祭壇での緩和後
+  resist: { floor: -999, escapeFloor: -80 },    // floor：耐性の下限。escapeFloor：脱出のクリック数に効くのはここまで。floorMin は記憶の祭壇での緩和後
   escape: {
     maxMul: 1.5,   // 2026-11-24：状態異常・デバフで増える、抜け出すのに要る回数は、+50% まで
     baseClicks: 6,            // 拘束からの脱出に必要なクリック数（少なめ）
@@ -405,7 +380,6 @@ export const B = deepFreeze(withStage1Rework({
     backCoef: 1.25,
     minClicks: 4,
     maxClicks: 14,
-    clicksPerSec: 5
   },
   bound: {
     // 抜け出した直後：脱出の連打（クリック・Enter）が、移動に化けないよう捨てる。連打が止まって idleSec たつまで（最初は少なくとも sec）
@@ -421,7 +395,6 @@ export const B = deepFreeze(withStage1Rework({
     joinSightMargin: 3,       // 拘束中に寄ってくるのは、見えている範囲から このマス数 以内にいる敵だけ
     joinSkillMul: 1.5,        // そのときの、最初の吸い上げの大きさ
     firstPulseDelaySec: 0.6,  // 拘束成立から最初のパルスまで
-    pulseStaggerSec: 0.35,    // 拘束役ごとにパルスをずらす間隔
     mpPerSec: 5.6,   // 拘束中は少し控えめ（元 7）
     expBase: 200,
     absorbCap: 3.0,
@@ -439,15 +412,9 @@ export const B = deepFreeze(withStage1Rework({
   },
   climax: {
     // 旧設計との互換用。新コントローラの導入後も使用箇所確認までは維持する。
-    lowMpRate: 0.2,
-    lowMpRateHighErosion: 0.3,
-    highErosionThreshold: 50,
     drainSec: 5,
     chargeSec: 3,           // 絶頂の溜め（2026-11-20）：「やばい、くる……」の 3 秒（鼓動・画面の縁・震え・吸い寄せられるハート → 白い光）
     drainMul: 1.5,
-    hpDamageRate: 0.03,
-    afterglowSec: 3,
-    noAttackSec: 2.5,
     maxSec: 15,
     extendPerClimaxSec: 2,
     afterglowTurns: 10,
@@ -507,7 +474,6 @@ export const B = deepFreeze(withStage1Rework({
     relatedMul: 1.3,          // 関連のある二人（enemyGroups.js）は少し始めやすい
     sameAttrMul: 1.15,        // 違う子でも、同じ部位どうしなら少し始めやすい
     otherMul: 0.6,            // それ以外の組み合わせは、少し起こりにくい
-    hiddenStopSec: 4,         // 見えない間は止まり、この秒数見えないと終わる
     watchCondGain: 0.5,       // 見せつけられている間、二人の蓄積デバフが1回ごと（4秒ごと）に増える量
     watchStatusChance: 0.25,  // 段階1以降、目移り（目が離せない）になる確率
     maxActive: 2,
@@ -663,7 +629,6 @@ export const B = deepFreeze(withStage1Rework({
     condGain: 1.2,
     bindDrainMul: 1.3,
     groupChance: 0.2,         // 絆が無くても、同じまとまりの仲間と連携する確率
-    groupPowerMul: 0.8,       // 絆の無い連携は、少しだけ弱い
     // 種類ごとの倍率（mp / exp / cond / bindDrain / surrender / noBind / bindDelay）
     effects: {
       chorus: { mp: 1.3, bindDrain: 1.2 },
@@ -704,7 +669,6 @@ export const B = deepFreeze(withStage1Rework({
     },
     gearWearPerPulse: 1,         // 拘束の吸収1回ごとに、その部位の装備が溶かされる量
     manaVialRate: 0.4,
-    incenseDrop: 3
   },
   // 背後からの攻撃：避けにくく、強く、体勢を崩される。演出も大きい
   backAttack: {
@@ -779,7 +743,6 @@ export const B = deepFreeze(withStage1Rework({
   teach: {
     loseWeight: 10,         // 先輩度：負け癖1段 × これ
     minGap: 5,              // 先輩度がこれだけ違うと、教える／追いつく
-    loseCatchUpChance: 0,   // （使わない：負け癖は、手を出した子だけが上がる）
     gapKPer: 20,            // 教える効き目：差 20 ごとに +1 倍（最大 gapKMax）
     gapKMax: 3,
     // 拘束中
@@ -867,7 +830,6 @@ export const B = deepFreeze(withStage1Rework({
     finalSqueezes: 4,       // そのあと、チャームポイントで絞る回数（最後の 1 回で、残りの濃さを特大で吸う）
     finalSqueezeGapSec: 0.6,
     finalAfterSec: 1.2,     // 出し切ったあと、絶頂を終えるまで
-    finalPerDensity: 0.5,
     finalReserve: 0.4,      // 絶頂中の吸い上げでは、絶頂した瞬間の濃さのこれだけは使わずに残す（最後のドレインの分）
     finalMinDensity: 40,    // 最後のドレインは、濃さがこれより薄くても、これだけの濃さとして吸う（濃さ 0 でも起きる）   // 最後のドレイン：残っていた濃さ 1 あたり、経験値の基礎値のこれだけ（さらに、絶頂した瞬間の倍率が掛かる）
     floorKeep: 1,           // 階段を降りても、濃さは減らない（2026-11-23。前は 0.4：歩く・攻撃するときだけ減る）
@@ -950,7 +912,6 @@ export const B = deepFreeze(withStage1Rework({
     joyGoldPerExp: 0.08,    // 溺れる悦び：吸われた経験値 1 あたりの所持金
     joyMaxPerHit: 3,        // 2026-11-27：1 回の吸われで戻る所持金の上限（高いレベルでは、1 回で数万 G になっていた）
     joyMaxPerFloor: 40,     // 1 階で戻る所持金の上限
-    nectarExpMul: 0.8       // 虜の甘露：経験値払いの必要量
   },
   // 行動予告（敵の頭上に、次の行動を出す）
   intent: {
@@ -965,7 +926,6 @@ export const B = deepFreeze(withStage1Rework({
     gapSec: 0.3,            // 演出と演出のあいだの、ひと呼吸
     showOffSec: 2.2,        // 見せつけの一枚絵が浮かぶまで
     temptSec: 2.4,          // 誘いに乗った／わざと当たったあとの流れ
-    uniteSec: 2.6,
     mockRubSec: 1.4
   },
   // 見せつけ返し（battle/combatCounter.js）：主人公の番の始めに、近く（maxDist 以内）の子が構える（chance × 戦い方の styleMul）。同時に maxReady 人まで
@@ -992,7 +952,6 @@ export const B = deepFreeze(withStage1Rework({
     // 見せつけは「触って？」の誘い：その子の一枚絵が浮かび、見せつけた部位が手招きする
     inviteSec: 5,           // 誘いの一枚絵が出ている秒数
     touchMul: 1.8,          // 誘いに乗って触れたときの、デメリットの倍率（MP・経験値・耐性・蓄積デバフ）
-    touchLoseChance: 0.8,   // 誘いに乗って触れたとき、その子への負け癖が進む確率
     touchCharmedTurns: 2,
     // 誘いの連鎖：誘いに乗るたび（この冒険の間）、次の見せつけが来やすく、誘いが長く、代償も重くなる
     chainChancePer: 0.4,    // 見せつけの確率 +40%/回（最大 chainMax 回ぶん）
@@ -1027,7 +986,6 @@ export const B = deepFreeze(withStage1Rework({
   // 敗北後の夢（dream.js）
   dream: {
     sweetMpMul: 1.3,        // 甘える：次の冒険の最大MP
-    refuseResist: 4,        // 拒む：その子の部位への耐性（永続）
     refuseEnemyLevel: 2,    // 拒む：その子の種族のレベル
     againGold: 150,         // また会いたい：次の冒険の所持金
     againVials: 2,          // また会いたい：魔力の小瓶
@@ -1045,8 +1003,6 @@ export const B = deepFreeze(withStage1Rework({
     lockedDrainMul: 2.0,    // 離れられなくなったあとの、吸われる量の上乗せ倍率
     lockedCondMul: 2.5,     // 蓄積デバフの進みの上乗せ倍率
     lockedClimaxMul: 1.6,   // 絶頂の吸い上げの倍率
-    lockLose: 1,            // 離れられなくなった瞬間、拘束役それぞれへの負け癖
-    lockResistDrop: 4       // 離れられなくなった瞬間、拘束役の部位の耐性が永続で下がる
   },
   // 吸われた経験値の行き先（種族ごとの累計）
   drainedBy: {
@@ -1148,7 +1104,6 @@ export const B = deepFreeze(withStage1Rework({
   // 行商ちゃん
   merchant: {
     floorChance: 0.7,
-    buyBackMul: 2,
     // 品ぞろえ：階ごとに 5 枠（道具 2・回復・永続デバフの解除・スキル）。売り切れたら、その階はおしまい
     stock: { heal: 90, cure: 160, skill: 140 },
     // 力を呼び戻す：この冒険で吸われたレベルの share を戻す（階ごとに 1 回）
@@ -1165,7 +1120,6 @@ export const B = deepFreeze(withStage1Rework({
   },
   // 永続デバフ「重なる堕落」（battle/stackedFall.js）：ほかの永続デバフが at の数だけ重なるごとに 1 段。
   //   段ごとに、吸われる経験値が expMul 倍（レベルによる換算の代わり。堕ちているほど、一度に何万も吸われる）
-  stackedFall: { at: [3, 6, 10, 15, 20], expMul: [3, 10, 30, 100, 300] },
   // 絶頂のしかた（battle/climaxKind.js・data/climaxKinds.js）。絶頂した瞬間に、どの種類かを決める
   //   drainMul：絶頂の瞬間の吸い上げの倍率 / points：絶頂させた子のスキルツリーに入る点（charm 魅力・cruel 凶悪・tease 意地悪）
   climaxKinds: {
@@ -1444,7 +1398,7 @@ export const B = deepFreeze(withStage1Rework({
   bigBody: { growNeed: 5, drainPts: 1, pickPts: 2, max: 5, drainPer: 0.06, burstTurns: 3, burstDrainMul: 1.3, afterBurst: 3, burstShots: 4, buttonSpeed: 4,
     bounceMul: 0.5, bounceSpill: 0.25, bounceSpillPer: 0.08, pressPer: 7, pressDecay: 12, pressSpillDiv: 3,
     underTurns: 2, rippleAt: 3, ripplePer: 0.12, cleaveAt: 2 },   // 下敷きのターン（＋大きさ/2）・揺れの波紋・谷間にしまう大きさ
-  shots: { speedMul: 0.7, streak: { need: 4, aimPer: 0.45, sizePer: 0.35, slowPer: 0.3, maxK: 4 }, collectEvery: 5, collectRange: 12, frontMarkScale: 1.2, backSpill: 2, sideEarPct: 2, hitSpillChance: 0.45, hitSpill: 1,
+  shots: { speedMul: 0.7, streak: { need: 4, aimPer: 0.45, sizePer: 0.35, slowPer: 0.3, maxK: 4 }, frontMarkScale: 1.2, backSpill: 2, sideEarPct: 2, hitSpillChance: 0.45, hitSpill: 1,
     multi: { gapSec: 0.9, everyPer: 0.25, everyMax: 1.75 },
     // 移動を控えめに（2026-11-29。combatShots.shooterRest）：射程の内側では inRangeHold、外では outRangeHold の確率で、その番は歩かない
     move: { inRangeHold: 0.75, outRangeHold: 0.45 },
@@ -1502,7 +1456,6 @@ export const B = deepFreeze(withStage1Rework({
     firstMul: 1.8, breakTurns: 3, comboMul: 0.6, spillMul: 0.5, goldMul: 2 },
   // 連携（battle/combatLink.js）：主人公のまわり 8 マスの同じ系統の子。ウェブで開いたノードが openNeed 以上の子だけ加われる
   //   perMember：2 人目から 1 人ごとに吸う量 +・formMul：系統の人数がそろった陣形（三角・菱形・環）の吸う量
-  //   pincerMul・pincerBindMul：前後挟み撃ち（シーフちゃん × キス小悪魔）の吸う量と、拘束の選びやすさ
   // 耳拘束（2026-11-28。battle/combatEarLock.js）：口の技が真横から当たると、その耳に吸い付いて離れない（拘束ではない。主人公は動ける）
   //   every：キスし直しの間隔（秒。リアルタイム。この範囲でくじ）／mpRate：1 回のキスで削れる我慢（最大値の割合。我慢だけ）
   //   shake：振りほどくのに要る、彼女の方へ振り向く回数／decaySec：振り向かないと、この秒ごとに 1 回ぶん戻る
@@ -1519,7 +1472,7 @@ export const B = deepFreeze(withStage1Rework({
     vacuum: { every: 1.0, ramp: 0.12, max: 2, shakeAdd: 1 },
     bothEdgeSec: 1.6
   },
-  link: { openNeed: 8, perMember: 0.12, formMul: 1.5, pincerMul: 1.35, pincerBindMul: 2 },
+  link: { openNeed: 8, perMember: 0.12, formMul: 1.5 },   // 前後挟み撃ちは、行動予告の挟み撃ち（intentPlus.pincer）にまとめた
   // ゲームオーバーの選択肢（ui/defeatRecapView.js・battle/defeatChoice.js）
   //   vow「悔しさを刻む」：雪辱ポイント ×rpMul。ウェブはそのまま
   //   forget「記憶を薄める」：この冒険で女の子たちのウェブに入った点を webKeep の割合だけ残す。雪辱ポイント ×rpMul
@@ -1542,11 +1495,8 @@ export const B = deepFreeze(withStage1Rework({
       sayChance: 0.3            // 見えているとき、伸ばしたいことを口にする確率（1 つの階で 1 人 1 回）
     }
   },
-  // 永続デバフの、女の子どうしの相乗効果（battle/debuffSynergy.js）
-  //   系統の共鳴：同じ系統の子から resonanceAt 個以上 → その系統の子が吸う量 +resonancePer × 超えた数（上限 +resonanceCap）
-  //   虜の名：同じ系統の別々の thrallAt 人以上 → その系統の子すべて ×thrallMul
-  //   噂の共有：刻んだ子の rumorRange マス以内の子 ×rumorMul ／ 連鎖発症：ほかの子の蓄積ゲージ +chainGain
-  debuffSynergy: { resonanceAt: 2, resonancePer: 0.15, resonanceCap: 0.75, thrallAt: 3, thrallMul: 1.4, rumorRange: 2, rumorMul: 1.25, chainGain: 2 },
+  // 女の子どうしの相乗効果（battle/debuffSynergy.js）：chainGain＝連鎖発症で、ほかの子の蓄積ゲージが溜まる量
+  debuffSynergy: { chainGain: 2 },
   // 技で果てる「その子のシーン」（battle/combatSolo.js・ui/soloSceneView.js）
   //   startMul：絶頂の瞬間のまとめての吸い上げ（拘束の絶頂に対する倍率）／expPerSec：絶頂中、毎秒吸われる量（経験値の基礎値に対する割合）
   //   shareMul：吸った分のうち、その子が育つ割合／ultimateMul：奥義で果てたときの倍率
@@ -1581,7 +1531,6 @@ export const B = deepFreeze(withStage1Rework({
   eventAssist: { chance: 0.35, dist: 8, mul: 1.3, densMul: 1.3 },
   solo: { flow: { climaxMul: 0.55, minSec: 5, finalChargeMul: 0.6, densMul: 1, assist: { chance: 0.12, dist: 6, sec: 3.4, dens: 2.5, pct: 0.06 } }, startMul: 1.5, expPerSec: 3.0, capPulseSec: 3.0, pulsesPerSec: 2, shareMul: 1.8, kindMul: { skill: 1, combo: 1, ultimate: 1.6, gaze: 1, burst: 2.0, release: 1.4 }, burstTurns: 6,
     burstKeep: { mp: 0.5 }, burstSecMul: 0.4,
-    burstAfterglowMul: 0.35,   // 暴発の余韻（行動不能になりやすいターン数）：ふつうの絶頂のこれだけ（最低 1 ターン）   // 暴発：MP は半分までしか戻らない（濃さは最後のドレインが無いので、使い残しがそのまま残る）
     growMul: 2,
     drainLineSec: 3,        // 絶頂の最中の言葉責めが入れ替わる間隔（秒。拘束の絶頂も同じ）
     finish: { below: 0.3, ultimate: 0.5 },
@@ -1620,7 +1569,7 @@ export const B = deepFreeze(withStage1Rework({
     enabled: true, floorRate: 0.3, skillCap: 0.05, bindRatePerSec: 0.03, bindBudgetMax: 0.08,
     density: 6, spill: 1, bindSpillSec: 3, bindDensity: 4, holdLineSec: 9, holdLineChance: 0.25, zoom: 1.06,
     stallSec: 8, stallDrainPerSec: 0.02,   // 拘束されたまま絶頂ゲージが stallSec 秒減らなければ、女の子が自分から削る（もがけないので、止まらないように）
-    beg: { rateMul: 4, drainPerSec: 0.06, weakPct: 2, density: 20 }
+    beg: { rateMul: 4, drainPerSec: 0.06, weakPct: 2, density: 20, charmWeakMul: 2, spamTurns: 3, refuseSpill: 2 }   // 2026-12-01：charmWeakMul（チャームポイントで、を選ぶと、その部位に ×倍 弱く）・spamTurns（聞いてもらえないと、こぼれ技の連発）・refuseSpill（こぼれ技が無い子）
   },
   // ハメの追加と、いちばん嫌な行動（2026-11-30。battle/combatSpite.js・docs/hame-ideas.md）
   //   kick：蹴り飛ばし（主人公が heroNear マス以内に近づいた雫のそばの子が chance で予告。dist マス先へ蹴る。蹴った瞬間、主人公から spill つぶん。重なった雫は splitMax まで飛び散る）
@@ -1813,7 +1762,7 @@ export const B = deepFreeze(withStage1Rework({
     }
   },
   // 堕ち度を操作するアイテム（堕落の蜜・清めの聖水）
-  fallItems: { nectarPts: 1, nectarMp: 0.3, purityPts: 1 },   // 堕落の蜜・清めの聖水：堕ち度を 1 段上げる・下げる
+  fallItems: { purityPts: 1 },   // 堕落の蜜・清めの聖水：堕ち度を 1 段上げる・下げる
   // 敗北の搾取（ゲームオーバー時）
   defeatHarvest: {
     range: 7,               // 見えていなくても、この距離の敵は集まってくる
@@ -1824,11 +1773,7 @@ export const B = deepFreeze(withStage1Rework({
     firstWaveSec: 1.2,
     waveGapSec: 1.0,
     shareMul: 2.5,          // 敵が得る経験値の倍率
-    bystanderLoseChance: 1.0,   // 一緒にいた別種族の負け癖も必ず進む
-    causeLoseExtra: 1,      // 負かした敵の負け癖が、さらに進む段数
     resistDrop: 6,
-    maxResistAttrs: 5,
-    condFill: 3,            // まわりの敵の蓄積デバフが、それぞれこれだけ溜まる
     tailSec: 2.6,
     // 拘束されたまま、絶頂が終わるまで吸われ続ける（拘束していた子がいるとき）
     bindShow: {
@@ -1841,33 +1786,18 @@ export const B = deepFreeze(withStage1Rework({
   erosion: {
     limit: 100,
     base: { beatenDown: 10, climaxDefeat: 20, charmDefeat: 20, beggingDefeat: 20, betrayalDefeat: 25 },
-    surrenderBonusRate: 0.5,
-    climaxBonusPerCount: 3,
-    climaxBonusMax: 9,
     allyCaptured: 5,
-    gainMin: 10,
-    gainMax: 45
   },
   ally: {
     hp: 120,
     mp: 150,
     charmRate: { mage: 1.3, priest: 1.7 },
-    startResist: -20,
-    runThreshold: { mage: 60, priest: 50 },
-    recoverBelow: 40,
     stunTurns: 2,
-    callCooldownTurns: 8,
-    callCharmDown: 40,
-    captureHpRatePerSec: 0.04,
-    rescueMp: [40, 30, 20, 10, 5],
-    rescueInvincibleSec: [4, 3, 2, 1, 0.5],
     charmOnHit: 3,
     charmOnDrain: 5,
     witnessRange: 6,
     charmDecay: 2,
     healRate: 0.3,
-    healCostMp: 20,
-    healCooldownTurns: 6,
     healRange: 4,
     mpRegenPerTurn: 2
   },
@@ -1943,42 +1873,9 @@ export const B = deepFreeze(withStage1Rework({
     titles: [[0, '焦らし見習い'], [5, '焦らし上手'], [15, '寸止め名人'], [30, '焦らしの達人'], [60, '寸止めの女王']]
   },
   // 永続デバフの台帳（battle/permanentDebuffs.js）。resistStep：部位の耐性が 0 より下がった分を、この量ごとに 1 段と数える（消すときも 1 段ずつ戻る）
-  permanentDebuffs: { resistStep: 10 },
   // 永続デバフ「◯◯に弱い」（data/weaknesses.js・battle/weakness.js）。すべての女の子で共通
   //   step：果てる・負けるたびに増える弱さ（%。上限なし）／globalPer：弱さが step 増えるごとに、すべてのドレイン +この %
   weakness: { step: 7, globalPer: 1 },
-  habit: {
-    // 焦らさせ癖：経験値が濃くなるほど溜まる（濃さ edgeNeedBase + edgeNeedPer × 段 で1段）。
-    //   段ごとに、焦らしが長く（edgeSecPer）、早く始まり（edgeAtPer）、焦らしの間に濃くなりやすい（edgeDensityPer）
-    edgeMax: 5,
-    // 見とれ癖：擦り付け合いに見とれた秒数で溜まる（rubGazeNeedBase + rubGazeNeedPer × 段 で1段）。
-    //   段ごとに、見とれている間 濃くなりやすく（rubGazeDensityPer）、MP が抜けやすく（rubGazeMpPer）、ほかの子が寄ってくるのが速い（rubGazeLurePer）
-    rubGazeMax: 5,
-    rubGazeNeedBase: 8,
-    rubGazeNeedPer: 6,
-    rubGazeDensityPer: 0.3,
-    rubGazeMpPer: 0.12,
-    rubGazeLurePer: 0.2,
-    edgeNeedBase: 60,
-    edgeNeedPer: 40,
-    edgeSecPer: 0.15,
-    edgeAtPer: 0.01,
-    edgeDensityPer: 0.2,
-    loseMax: 10,
-    // 負け癖は、自分から選んだときだけ上がる（無理やり捕まって負けたときは上がらない。あきらめたときは上がる）
-    //   accept：誘いを受け入れて技を受けた / lure：印に乗って、わざと食らった / deliberate：見とれて、わざと当たった（確率）
-    //   gazeSec：擦り付け合いに、これだけ見とれ続けると、その二人に 1 段（組ごとに 1 回）
-    loseOn: { accept: 0.35, lure: 0.6, deliberate: 0.5, gazeSec: 8 },
-    loseAbsorbPerStage: 0.12,
-    loseMpPerStage: 0.10,
-    loseAttackPerStage: 0.04,
-    loseAttackCap: 0.30,
-    // レベル漏れ癖：経験値を吸われてレベルが下がるたびに溜まる。levelLeakPerStage 回ごとに1段（最大5段）
-    //   1段ごとに、吸われる経験値が levelLeakExpPerStage ずつ増える
-    levelLeakMax: 5,
-    levelLeakPerStage: 60,   // 夢の中の勇者はレベルが多い（1 段 = 経験値 30）ので、多めに
-    levelLeakExpPerStage: 0.06
-  },
 
   // ---- 敵の学習（v6.6）----
   learning: {
@@ -2000,7 +1897,6 @@ export const B = deepFreeze(withStage1Rework({
     weight: { attackCut: 0.6, bindGain: 1.0, tacticGain: 0.6, specialGain: 0.6 },
     rememberBoost: 0.6,         // 最後に負けた技の重みの上乗せ
     rememberTierBonus: { stranger: 0, familiar: 0.2, knowing: 0.4 },
-    rememberPositionBias: 0.3,  // 記憶した拘束技の位置取りを優先する度合い
     codexBase: { attack: 3, bind: 2, special: 1, tactic: 1 }   // 図鑑の「傾向」の基準
   },
 
@@ -2034,8 +1930,6 @@ export const B = deepFreeze(withStage1Rework({
   },
   spatial: {
     panStrength: 0.9,
-    fadeTiles: 8,
-    minGain: 0.35,
     behindDot: -0.4,
     behindLowpassHz: 2200,
     verticalPitch: 0.04
@@ -2308,7 +2202,6 @@ export const B = deepFreeze(withStage1Rework({
     //   倍率 = ((平均 + k) / (回数 + k)) ^ power を min〜max に。特別な階・ステージのよく出る子で偏っても、遊ぶうちに均される
     spawnBalance: { enabled: true, k: 4, power: 1, min: 0.25, max: 4 },
     runRepeatPenalty: 0.5,            // 同じ冒険の前の階に出た種族も、少し出にくい
-    samePackChance: 0.35,             // 2体の群れが、同じ種族どうしになる確率（こすり合わせが起きやすい）
     relatedPackChance: 0.4,           // 群れの仲間が、頭と関連のある敵（enemyGroups.js）になる確率
     packRadius: 2,
     // 時間がたつと、見えない所から敵が増える（maxEnemies まで）
@@ -2342,7 +2235,6 @@ export const B = deepFreeze(withStage1Rework({
     revealStairsTurns: 160,
     stairSensePer: 40,        // 勇者のスキルウェブ「階段の気配」1 段ごとに、階段が分かるまでのターン -これだけ
     searchRadius: [0, 8, 16, Infinity],   // ミニマップに映る敵の範囲（索敵の段 0〜3。0 は見えている敵だけ）   // 同じ階でこのターン数を過ぎると、ミニマップに次の階段が出る（floorPressure.warnTurn の警告と同じとき）
-    bumpIntervalSec: 0.5,
     combatSec: 0.22
   },
 
@@ -2372,13 +2264,12 @@ export const B = deepFreeze(withStage1Rework({
     popSec: 0.12,
     fadeOutSec: 10,
     minDistance: 90,
-    sideBias: 0.3,
     sizePx: 240,
     fadeHoldSec: 2.5,
     alpha: 0.72,
     maxScale: 1.2
   },
-  cursor: { heartColor: '#ff4fa3', size: 32 },
+  cursor: { size: 32 },
   // 吸われた経験値のポップアップの大きさ：主人公が次のレベルに上がるのに必要な経験値に対する割合で決める
   //   smallRatio 以下で最小、bigRatio で最大（そのあいだは対数で伸びる）
   // normalMaxT：経験値ドレインが主体の技・絶頂のほかは、ポップアップの大きさをここまで（いちばん大きな文字は出さない）
@@ -2419,7 +2310,6 @@ export const B = deepFreeze(withStage1Rework({
     surrender: 0.2,          // はじめから身を任せている度合い
     escalateStartSec: 8,     // 吸う量のエスカレートが、この秒数ぶん進んだところから始まる
     noEscapeMp: true,        // 抜け出しても MP が戻らない
-    loseHabitChance: 0.35,   // その子への負け癖（3回続けたときは必ず）
     streakMul: 1.6
   },
   // 拘束中に、拘束役のチャームポイントへ自分から触れる（背後から抱きついている子には届かない）。デメリットしかない
@@ -2470,7 +2360,7 @@ export const B = deepFreeze(withStage1Rework({
   //   flee：逃げる（恥ずかしがりは shyHp、ほかは anyHp を切ると anyChance で。escapeDist 離れたら逃げきって HP を healRate まで回復）
   intentPlus: {
     chargeLine: { whiffStun: 1 },
-    pincer: { chance: 0.5, styles: ['pack', 'cling'] },
+    pincer: { chance: 0.5, styles: ['pack', 'cling'], pairChance: 0.8, pairDrainMul: 1.35 },   // pairChance・pairDrainMul：挟み撃ちの相方（組・連携の二人）
     cover: { chance: 0.7, allyHp: 0.5, heroDist: 3, styles: ['pack'] },
     // 溜めた大技は避けられない（離れるか、崩すしかない）。届く範囲は rangeAdd だけ広がる。頭上に技の名前と届くマス数、床に届く範囲が出る
     chargeUp: { chance: 0.22, styles: ['tank', 'caster'], turns: 2, breakRate: 0.4, powerMul: 5, condMul: 3, rangeAdd: 1, statusTurns: 2 },
@@ -2478,7 +2368,7 @@ export const B = deepFreeze(withStage1Rework({
     primp: { chance: 0.08, styles: ['tease', 'tempter'], mul: 1.25, cap: 2, max: 2 },
     flee: { shyHp: 0.45, anyHp: 0.25, anyChance: 0.25, steps: 2, escapeDist: 5, healRate: 1 }
   },
-  // 技の型（data/skillRevamp.js・battle/skillTypes.js）
+  // 技の型（battle/skillTypes.js）
   //   back：背後技（背後から ×backMul・正面から ×frontMul）／deepen：その気が深まるときの、残りターンの上限
   skillTypes: {
     back: { backMul: 2, frontMul: 0.6 },
@@ -2509,8 +2399,8 @@ export const B = deepFreeze(withStage1Rework({
     drainSeIntervalSec: 0.35  // 吸われる音を鳴らす最短の間隔
   },   // 敵の経験値ポップアップを、この秒数のあいだ合算して1つにする
   fx: {
-    kissMarkQuality: 2,
-    shake: { px: 4, sec: 0.2 },
+    shake: { px: 4, sec: 0.2, maxPower: 1.2 },   // 2026-12-01：揺れは power 1.2（4.8px）まで
+    flashMaxAlpha: 0.3,   // 2026-12-01：画面のフラッシュの濃さの上限
     tintAlpha: 0.22,
     tintSec: 0.7,
     tintMinSec: 1.5,
@@ -2620,7 +2510,6 @@ export const B = deepFreeze(withStage1Rework({
     beatSec: 0.95,            // 選択肢の画面の鼓動の間隔
     beatWarnSec: 0.6,         // 3秒経過後の鼓動の間隔（速くなる）
     portraitAlpha: 0.76,
-    edgeWidthPx: 72,
     acceptDrainMul: 1.25,
     timeoutDrainMul: 1.8,
     acceptCondMul: 2.0,       // 受け入れたときの、蓄積デバフの増え方
@@ -2770,34 +2659,21 @@ export const B = deepFreeze(withStage1Rework({
     maxHp: 120,
     actEveryTurns: 10,
     healRate: 0.05,
-    defaultTargetRate: 0.3,
     maxBinders: 2,
     pulseSec: 3,
-    pulseMp: 8,
-    pulseExp: 6,
-    hitMp: 12,
-    hitExp: 9,
-    mp0HpLossRate: 0.6,
-    rescueHits: 6,
-    charmMax: 100
   },
   // 強敵（第5弾・enemies.js の strong）：拘束は無い代わりに、仕掛けを使う。打たれ強く、1 階に 1 体まで
   strongEnemy: {
     minFloor: 2,          // この階から出る（1 階には出ない）
     maxPerFloor: 1,       // 1 階に出る数（双子は 2 人で 1 組）
     hpMul: 1.7,           // HP の倍率
-    twinHpMul: 1.1        // 双子は 2 人いるので、ひとりずつは少しだけ
   },
   // 強敵の仕掛け（battle/combatGimmick.js）
   gimmick: {
     cageRadiusAdd: 1,   // 2026-11-29：囲む結界（cage）・ハートの檻を、ひとまわり大きく（輪の半径 +1）
-    decoyPower: 0.35,     // 分身の技の強さ（本体の何倍）
-    decoyBindChance: 0.8, // 分身は、隣にいると、この確率で抱きついて拘束してくる（ほかの子の拘束にも加わる）
     decoyBindDrain: 0.6,  // 分身に拘束されているときの、吸われる量（本体の何倍）
-    stereoMul: 2.2,       // 双子が左右から挟んで囁くと
     heartCageAttackMul: 2,   // ラブハート結界の中では、主人公の攻撃が強い（押し切れる）
     reviveTurns: 5,       // 双子：片方が倒れてから、起こしにくるまで
-    reviveHpRate: 0.5,
     missile: { speed: 1, max: 6 },
     zone: {
       sun: { mpRate: 0.03 },                       // 陽だまり：毎ターン MP が溶けて、鈍る
@@ -2810,8 +2686,6 @@ export const B = deepFreeze(withStage1Rework({
   // 敵どうしの相乗効果（data/enemySynergies.js・battle/combatSynergy.js）
   synergy: {
     range: 5,            // 二人がこのマス以内にいると効く
-    inviteChance: 0.5,   // 階の始め：組み合わせの相方が一緒に出てくる確率（1 つの階で 1 回）
-    maxInvites: 1,       // 1 つの階で、一緒に出てくる相方の数
     powerMul: 1.25,      // 昂ぶり
     guardMul: 0.75,      // かばいあい：HP ×1/0.75（約 1.33 倍）
     mendRate: 0.04,      // 癒やしあい：毎ターン、最大HPの
@@ -2824,8 +2698,7 @@ export const B = deepFreeze(withStage1Rework({
     tasteDensity: 4,     // 味比べ：経験値が濃くなる量
     softTouch: 0.04,      // 柔らかさ自慢：拳で触れてしまう確率 +
     reviveTurns: 2,      // 支えあい
-    reviveHp: 0.35,
-    pincerMul: 1.6       // 挟み撃ち
+    reviveHp: 0.35
   },
 
   debug: {

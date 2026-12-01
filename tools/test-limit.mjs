@@ -101,9 +101,11 @@ const L = B.limit;
   t.hero.setDir(1, 0);
   assert.equal(t.c.begTarget(), e, '目の前の子');
   const opts = t.c.begOptions(e);
-  assert.ok(opts.some((o) => o.kind === 'bind') && opts.some((o) => o.kind === 'gaze'), '拘束で・見とれて');
+  assert.equal(opts.length, 3, 'おねだりの選択肢は 3 つ（2026-12-01）');
+  assert.ok(opts[0].kind === 'bind' && opts[1].charm && opts[2].unique, '① 拘束で ② チャームポイントで ③ その子の固有');
+  assert.match(opts[1].way, /^口で、イかせてほしい$/, 'キス小悪魔は、口で');
   const w0 = t.c.p.weak?.mouth ?? 0;
-  assert.ok(t.c.beg(e, opts.find((o) => o.kind === 'bind')), 'おねだりした（拘束）');
+  { const r = Math.random; Math.random = () => 0.99; try { assert.ok(t.c.beg(e, opts.find((o) => o.kind === 'bind')), 'おねだりした（拘束）'); } finally { Math.random = r; } }   // 聞いてもらえない（refuse）が出ないように
   assert.ok(t.c.bound && t.run.limit.begged, '捕まえて、果てさせてくれる');
   assert.ok((t.c.p.weak?.mouth ?? 0) > w0, '受け入れると損：その部位に弱くなる');
   let sec = 0;
@@ -117,8 +119,53 @@ const L = B.limit;
   u.hero.setDir(1, 0);
   let scene = null;
   u.c.on('soloScene', (x) => { scene = x; });
-  assert.ok(u.c.beg(g, u.c.begOptions(g).find((o) => o.kind === 'gaze')), 'おねだりした（見とれて）');
-  assert.ok(scene && u.c.solo, '見とれて、果てるシーン');
+  const charm = u.c.begOptions(g).find((o) => o.charm);
+  const wb = u.c.p.weak?.bust ?? 0;
+  assert.ok(u.c.beg(g, charm), 'おねだりした（チャームポイントで）');
+  assert.ok(scene && u.c.solo, 'その子の胸で、果てるシーン');
+  assert.ok((u.c.p.weak?.bust ?? 0) - wb >= B.limit.beg.weakPct * 2 - 1e-9, 'チャームポイントで、を選ぶと、その部位にとても弱くなる');
+}
+// ---- 聞いてもらえない子：こぼれ技を連発される・運ばれる（2026-12-01） ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('smugAngel', t.hero.tx + 1, t.hero.ty, 30);
+  t.c.enterLimit();
+  t.hero.setDir(1, 0);
+  const o = t.c.begOptions(e);
+  assert.match(o[2].way, /ざこ認定/, '天使の固有のおねだり');
+  const r = Math.random;
+  Math.random = () => 0;
+  try { assert.ok(t.c.beg(e, o[2])); } finally { Math.random = r; }
+  assert.ok(!t.c.solo && !t.c.climax.isClimax(), '聞いてもらえず、果てない');
+  assert.ok((e.begSpam ?? -1) >= t.exp.turnCount, 'こぼれ技を、連発される');
+  const acts = [{ skillId: 'saRain', weight: 1, category: 'special' }, { skillId: 'saScore', weight: 1, category: 'special' }];
+  t.c.begSpamWeights(e, acts);
+  assert.ok(acts[0].weight > acts[1].weight * 10, 'こぼれ技ばかり選ぶ');
+}
+{
+  const t = setup();
+  t.exp.fountain = { x: t.hero.tx - 3, y: t.hero.ty, offered: 0 };
+  const e = t.exp.spawnEnemy('tamer', t.hero.tx + 1, t.hero.ty, 30);
+  t.c.enterLimit();
+  t.hero.setDir(1, 0);
+  const lv0 = t.save.currentRun.hero.level;
+  const r = Math.random;
+  Math.random = () => 0;
+  try { t.c.beg(e, t.c.begOptions(e)[0]); } finally { Math.random = r; }
+  assert.ok(!t.c.bound, '拘束してもらえず');
+  assert.ok(t.exp.fountain.offered > 0 || t.save.currentRun.hero.level < lv0, '泉へ運ばれて、絞られた');
+}
+// ---- 限界のあいだの攻撃は、おねだりに ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 1, t.hero.ty, 30);
+  t.c.enterLimit();
+  let req = null;
+  t.exp.on('begRequest', (x) => { req = x; });
+  const hp = e.hp;
+  t.exp.doAttack(1, 0);
+  assert.equal(req?.unit, e, '攻撃のかわりに、おねだりの画面');
+  assert.equal(e.hp, hp, '叩かない');
 }
 // ---- 限界のあいだは、ほかの子のシーン（暴発など）では果てない ----
 {
