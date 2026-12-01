@@ -1,0 +1,237 @@
+// File: src/dungeon/mansionRooms.js
+// ステージ 4「夢見の屋敷」の部屋づくり（2026-12-01。data/mansionRooms.js）。generate.js から、部屋と通路を掘ったあとに呼ぶ
+//   部屋ごとに種類を決め（棟の重み）、種類ごとの置き物を置く。どれも、ほかの床がつながらなくなるなら、その置き物はやめる（tryRoom）
+//   kindMap：マスごとの部屋の番号（MANSION_ROOMS の index + 1。0 は廊下）。床の色と、部屋のしくみに使う
+import { TILE, DECO } from './generate.js';
+import { tryRoom } from './dungeonTerrains.js';
+import { MANSION_WINGS, MANSION_ROOM_BY_ID, MANSION_MIX } from '../data/mansionRooms.js';
+
+const centerOf = (r) => ({ x: r.x + Math.floor(r.w / 2), y: r.y + Math.floor(r.h / 2) });
+
+function pickWeighted(table, rnd) {
+  const list = Object.entries(table);
+  let r = rnd() * list.reduce((s, [, w]) => s + w, 0);
+  for (const [id, w] of list) { r -= w; if (r <= 0) return id; }
+  return list[0][0];
+}
+
+/**
+ * 部屋に種類を付けて、置き物を置く
+ * @returns {{ wing, kindMap: Uint8Array, rooms: {x,y,w,h,kind}[], torii: {x,y}[], fountain: {x,y}|null }}
+ */
+export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last = false }) {
+  const W = MANSION_WINGS[wing] ?? MANSION_WINGS.front;
+  const kindMap = new Uint8Array(w * h);
+  const out = [];
+  const list = rooms.filter((r) => !r.deadEnd);
+  // 始まりの部屋は、ふつうの部屋（客室か玄関ホール）にする
+  const inside = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+  const startRoom = list.find((r) => inside(r, start.x, start.y));
+  // 顔になる部屋（must）は、始まりの部屋から遠い、いちばん大きな部屋へ
+  const others = list.filter((r) => r !== startRoom);
+  const big = [...others].sort((a, b) => b.w * b.h - a.w * a.h);
+  const mustRoom = big[0] ?? null;
+  // 顔の部屋を先に決める（上限を数えるため）
+  for (const r of [mustRoom, ...list.filter((q) => q !== mustRoom)].filter(Boolean)) {
+    let kind;
+    if (r === startRoom) kind = wing === 'front' ? 'hall' : 'guest';
+    else if (r === mustRoom) kind = W.must;
+    else {
+      // いろいろな部屋を混ぜる：どの部屋も出る（base）。棟の部屋は wingMul 倍。1 つの階の上限（max）をこえる部屋は出さない
+      const n = {};
+      for (const q of out) n[q.kind] = (n[q.kind] ?? 0) + 1;
+      const table = {};
+      for (const [id, b] of Object.entries(MANSION_MIX.base)) if ((n[id] ?? 0) < (MANSION_MIX.max[id] ?? 9)) table[id] = b * (W.rooms[id] ? MANSION_MIX.wingMul * W.rooms[id] : 1);
+      kind = Object.keys(table).length ? pickWeighted(table, rnd) : 'guest';
+    }
+    r.mansionKind = kind;
+    out.push({ x: r.x, y: r.y, w: r.w, h: r.h, kind });
+  }
+  // 部屋の番号を、マスに（大きい部屋から。重なった所は、あとの部屋）
+  for (const r of out) {
+    const idx = MANSION_ROOM_BY_ID[r.kind].index;
+    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (tiles[y * w + x] !== TILE.WALL) kindMap[y * w + x] = idx;
+  }
+  const cream = [];   // 厨房のクリーム（ぬるぬる床。exploration が terrain に入れる）
+  let throne = null;  // 主の間（最後の階）の玉座：ボスの居場所
+  const torii = [];
+  const libraries = [];   // 動く本棚の書庫
+  const portraits = [];   // 肖像画（壁のマス。口づけの像と同じく、ウインクを撃つ）
+  const traps = [];       // お仕置き部屋の罠（隠れている）
+  let fountain = null;
+  for (const r of out) {
+    const c = centerOf(r);
+    const free = (x, y) => tiles[y * w + x] !== TILE.WALL && !(x === start.x && y === start.y);
+    switch (r.kind) {
+      case 'bath': {
+        // 大浴場：ふちと真ん中の十字を残して、湯船。床は湯気。真ん中は源泉
+        tryRoom(w, h, tiles, deco, (set) => {
+          for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
+            if (!free(x, y)) continue;
+            const edge = x <= r.x + 1 || y <= r.y + 1 || x >= r.x + r.w - 2 || y >= r.y + r.h - 2;
+            const cross = x === c.x || y === c.y;
+            if (!edge && !cross && r.w >= 7 && r.h >= 7) set(x, y, TILE.WALL, DECO.WATER);
+            else set(x, y, TILE.FLOOR, DECO.STEAM);
+          }
+          return true;
+        });
+        if (!fountain && free(c.x, c.y)) fountain = { x: c.x, y: c.y };
+        break;
+      }
+      case 'lab': {
+        // 魔女の研究室：真ん中に魔法陣（3×3 の床）。四すみに大釜（壁）
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (free(c.x + dx, c.y + dy)) deco[(c.y + dy) * w + c.x + dx] = DECO.RUNE;
+        const corners = [[r.x + 1, r.y + 1], [r.x + r.w - 2, r.y + 1], [r.x + 1, r.y + r.h - 2], [r.x + r.w - 2, r.y + r.h - 2]];
+        for (const [x, y] of corners) if (free(x, y) && deco[y * w + x] === DECO.NONE) tryRoom(w, h, tiles, deco, (set) => { set(x, y, TILE.WALL, DECO.CAULDRON); return true; });
+        break;
+      }
+      case 'library': {
+        // 書庫：本棚の列（縦か横。真ん中は通り道）。動く本棚：列は 1 マスずつ、ずれて入れ替わる（combatMansion の mansionShelfTurn）
+        const vertical = r.h >= r.w;
+        const shelves = (phase) => {
+          const out = [];
+          if (vertical) {
+            for (let x = r.x + 1 + phase; x < r.x + r.w - 1; x += 2) if (x !== c.x) for (let y = r.y + 1; y < r.y + r.h - 1; y++) if (y !== c.y) out.push({ x, y });
+          } else {
+            for (let y = r.y + 1 + phase; y < r.y + r.h - 1; y += 2) if (y !== c.y) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (x !== c.x) out.push({ x, y });
+          }
+          return out;
+        };
+        const placed = [];
+        tryRoom(w, h, tiles, deco, (set) => {
+          for (const p of shelves(0)) if (free(p.x, p.y) && deco[p.y * w + p.x] === DECO.NONE) { set(p.x, p.y, TILE.WALL, DECO.SHELF); placed.push(p); }
+          return true;
+        });
+        if (tiles[placed[0]?.y * w + placed[0]?.x] === TILE.WALL) libraries.push({ room: r, a: shelves(0), b: shelves(1), phase: 0 });
+        for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (free(x, y) && deco[y * w + x] === DECO.NONE && rnd() < 0.1) deco[y * w + x] = DECO.BOOKS;
+        break;
+      }
+      case 'garden': {
+        // 庭園：ふちに生け垣（ところどころ切れ目）。花壇（踏むと甘い香り）。真ん中は噴水（捧げの泉）
+        tryRoom(w, h, tiles, deco, (set) => {
+          for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) {
+            if (!free(x, y)) continue;
+            const ring = x === r.x + 1 || y === r.y + 1 || x === r.x + r.w - 2 || y === r.y + r.h - 2;
+            const gap = x === c.x || y === c.y || x === c.x + 1 || y === c.y + 1;
+            if (ring && !gap && r.w >= 7 && r.h >= 7) set(x, y, TILE.WALL, DECO.HEDGE);
+          }
+          return true;
+        });
+        for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (free(x, y) && deco[y * w + x] === DECO.NONE && Math.abs(x - c.x) + Math.abs(y - c.y) > 1 && rnd() < 0.22) deco[y * w + x] = DECO.FLOWER;
+        if (!fountain && free(c.x, c.y)) fountain = { x: c.x, y: c.y };
+        break;
+      }
+      case 'shrine': {
+        // 狐の社：入口に鳥居（踏むと、もう 1 つの鳥居へ化かされて飛ぶ）。奥に社（壁）
+        if (free(c.x, r.y + 1) && r.h >= 5) tryRoom(w, h, tiles, deco, (set) => { set(c.x, r.y + 1, TILE.WALL, DECO.SHRINE); return true; });
+        const t = { x: c.x, y: Math.min(r.y + r.h - 2, c.y + 1) };
+        if (free(t.x, t.y)) { deco[t.y * w + t.x] = DECO.TORII; torii.push(t); }
+        break;
+      }
+      case 'guest': {
+        // 客室：ベッド（床。横になると、我慢が戻るかわりに……）
+        const b = { x: r.x + 1 + Math.floor(rnd() * Math.max(1, r.w - 2)), y: r.y + 1 };
+        if (free(b.x, b.y)) deco[b.y * w + b.x] = DECO.BED;
+        break;
+      }
+      case 'dining': {
+        // 大食堂：長いテーブル（壁。見通しは通す）
+        if (r.w >= 7 && r.h >= 5) tryRoom(w, h, tiles, deco, (set) => {
+          for (let x = r.x + 2; x < r.x + r.w - 2; x++) if (free(x, c.y)) set(x, c.y, TILE.WALL, DECO.TABLE);
+          return true;
+        });
+        // 椅子：テーブルの上下に、ひとつおき（座ると「あーん」）
+        for (let x = r.x + 2; x < r.x + r.w - 2; x += 2) for (const y of [c.y - 1, c.y + 1]) if (free(x, y) && deco[y * w + x] === DECO.NONE && tiles[c.y * w + x] === TILE.WALL) deco[y * w + x] = DECO.CHAIR;
+        break;
+      }
+      case 'portrait': {
+        // 肖像画の回廊：上の壁に、ひとつおきに肖像画
+        for (let x = r.x + 1; x < r.x + r.w - 1; x += 2) {
+          const y = r.y - 1;
+          if (y >= 0 && tiles[y * w + x] === TILE.WALL && free(x, r.y)) { deco[y * w + x] = DECO.PORTRAIT; portraits.push({ x, y }); }
+        }
+        // 赤い絨毯の通り道
+        break;
+      }
+      case 'kitchen': {
+        // 厨房：クリームのこぼれた床（ぬるぬる床。滑ると、おっぱいダイブ）。壁ぎわに調理台（テーブル）
+        for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (free(x, y) && deco[y * w + x] === DECO.NONE && rnd() < 0.18) cream.push({ x, y });
+        tryRoom(w, h, tiles, deco, (set) => { for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (x !== c.x && free(x, r.y)) set(x, r.y, TILE.WALL, DECO.TABLE); return true; });
+        break;
+      }
+      case 'laundry': {
+        // 洗濯場：干したシーツの列（向こうが見えない）。真ん中は通り道
+        tryRoom(w, h, tiles, deco, (set) => {
+          for (let y = r.y + 1; y < r.y + r.h - 1; y += 2) if (y !== c.y) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (x !== c.x && x !== c.x + 1 && free(x, y)) set(x, y, TILE.WALL, DECO.SHEET);
+          return true;
+        });
+        break;
+      }
+      case 'ballroom': {
+        // 舞踏室：真ん中のダンスフロア（女の子に手を取られて、くるくる回される）
+        for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (free(x, y) && deco[y * w + x] === DECO.NONE) deco[y * w + x] = DECO.DANCE;
+        break;
+      }
+      case 'music': {
+        // 音楽室：ピアノ（低い。向こうが見える）。いるだけで、子守歌が聞こえる
+        if (free(c.x, r.y + 1)) tryRoom(w, h, tiles, deco, (set) => { set(c.x, r.y + 1, TILE.WALL, DECO.PIANO); if (free(c.x + 1, r.y + 1)) set(c.x + 1, r.y + 1, TILE.WALL, DECO.PIANO); return true; });
+        break;
+      }
+      case 'chapel': {
+        // 礼拝堂：長椅子の列（見える）・奥に告解室・床にステンドグラスの光
+        tryRoom(w, h, tiles, deco, (set) => {
+          for (let y = r.y + 2; y < r.y + r.h - 1; y += 2) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (Math.abs(x - c.x) > 0 && free(x, y)) set(x, y, TILE.WALL, DECO.PEW);
+          return true;
+        });
+        const cf = { x: r.x + r.w - 2, y: r.y + 1 };
+        if (free(cf.x, cf.y)) deco[cf.y * w + cf.x] = DECO.CONFESS;
+        for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (free(x, y) && deco[y * w + x] === DECO.NONE && (x + y * 3) % 5 === 0) deco[y * w + x] = DECO.GLASS;
+        break;
+      }
+      case 'punish': {
+        // お仕置き部屋：木馬と鎖（見える）。床に、ハートの檻と引き寄せの鎖の罠が隠れている
+        tryRoom(w, h, tiles, deco, (set) => { if (free(r.x + 1, r.y + 1)) set(r.x + 1, r.y + 1, TILE.WALL, DECO.HORSE); if (free(r.x + r.w - 2, r.y + 1)) set(r.x + r.w - 2, r.y + 1, TILE.WALL, DECO.HORSE); return true; });
+        const spots = [];
+        for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (free(x, y) && deco[y * w + x] === DECO.NONE) spots.push({ x, y });
+        spots.sort(() => rnd() - 0.5);
+        for (const id of ['heartCage', 'heartShackle']) { const p = spots.pop(); if (p) traps.push({ ...p, id }); }
+        break;
+      }
+      case 'dorm': {
+        // メイドの寮：二段ベッド（壁）と、衣装棚。衣装棚の前は、着替えの床（踏むと、メイド服を着せられる）
+        tryRoom(w, h, tiles, deco, (set) => { for (let x = r.x + 1; x < r.x + r.w - 1; x += 3) if (free(x, r.y + r.h - 2) && x !== c.x) set(x, r.y + r.h - 2, TILE.WALL, DECO.BED); return true; });
+        if (free(c.x, r.y + 1)) {
+          const ok = tryRoom(w, h, tiles, deco, (set) => { set(c.x, r.y + 1, TILE.WALL, DECO.WARDROBE); return true; });
+          if (ok && free(c.x, r.y + 2)) deco[(r.y + 2) * w + c.x] = DECO.DRESS;
+        }
+        break;
+      }
+      case 'clock': {
+        // 時計塔：歯車（壁）と、振り子の床（真ん中の縦の列）
+        tryRoom(w, h, tiles, deco, (set) => { for (const [x, y] of [[r.x + 1, r.y + 1], [r.x + r.w - 2, r.y + 1], [r.x + 1, r.y + r.h - 2], [r.x + r.w - 2, r.y + r.h - 2]]) if (free(x, y)) set(x, y, TILE.WALL, DECO.COG); return true; });
+        for (let y = r.y + 1; y < r.y + r.h - 1; y++) if (free(c.x, y) && deco[y * w + c.x] === DECO.NONE) deco[y * w + c.x] = DECO.PENDULUM;
+        break;
+      }
+      case 'greenhouse': {
+        // 温室：大きな葉（壁）と、蔓の床（踏むと巻きつかれる）・花の香り
+        tryRoom(w, h, tiles, deco, (set) => { for (let i = 0; i < 4; i++) { const x = r.x + 1 + Math.floor(rnd() * Math.max(1, r.w - 2)); const y = r.y + 1 + Math.floor(rnd() * Math.max(1, r.h - 2)); if (free(x, y) && x !== c.x && y !== c.y) set(x, y, TILE.WALL, DECO.LEAF); } return true; });
+        for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (free(x, y) && deco[y * w + x] === DECO.NONE) { const q = rnd(); if (q < 0.16) deco[y * w + x] = DECO.VINE; else if (q < 0.3) deco[y * w + x] = DECO.FLOWER; }
+        break;
+      }
+      default: break;
+    }
+  }
+  // 主の間（最後の階）：いちばん大きな部屋の奥（上の辺の真ん中）が、玉座
+  if (last && mustRoom) {
+    const c = centerOf(mustRoom);
+    for (let y = mustRoom.y + 1; y < mustRoom.y + mustRoom.h && !throne; y++) if (tiles[y * w + c.x] !== TILE.WALL) throne = { x: c.x, y };
+    mustRoom.throne = true;
+  }
+  // 鳥居は 2 つで 1 組：社が 1 つだけなら、もう 1 つは、ほかの部屋の真ん中に
+  if (torii.length === 1) {
+    const far = out.filter((r) => r.kind !== 'shrine').sort((a, b) => Math.abs(centerOf(b).x - torii[0].x) + Math.abs(centerOf(b).y - torii[0].y) - Math.abs(centerOf(a).x - torii[0].x) - Math.abs(centerOf(a).y - torii[0].y))[0];
+    const c = far ? centerOf(far) : null;
+    if (c && tiles[c.y * w + c.x] !== TILE.WALL && deco[c.y * w + c.x] === DECO.NONE) { deco[c.y * w + c.x] = DECO.TORII; torii.push(c); }
+  }
+  return { wing, kindMap, rooms: out, torii, fountain, libraries, portraits, traps, cream, throne };
+}

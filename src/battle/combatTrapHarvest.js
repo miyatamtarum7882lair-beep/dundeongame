@@ -303,7 +303,7 @@ export const trapHarvestMethods = {
   // ================= 口づけの像 =================
   /** その階の像 */
   kissStatues() {
-    return this.exp.units.filter((u) => u.kind === 'prop' && u.prop?.kissStatue && u.prop.hp > 0);
+    return [...this.exp.units.filter((u) => u.kind === 'prop' && u.prop?.kissStatue && u.prop.hp > 0), ...(this.exp.mansion?.portraitUnits ?? [])];   // 屋敷の肖像画も（2026-12-01）
   },
 
   /** 像のまわりの女の子は、技が強い（gimmickPowerMul から） */

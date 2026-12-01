@@ -11,6 +11,7 @@ import { drawFloorTexture, drawWallShadow, drawLighting, tileHash } from './mapR
 import { SHOTS, shotDef } from '../data/girlShots.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { viewZoom } from './viewZoom.js';
+import { drawMansionFloor, drawMansionWall } from './mansionView.js';
 import { drawDistrictFloor, drawDistrictWall, drawDistrictCeiling, drawDistrictUnder, drawDistrictOver, districtIndoor } from './districtView.js';
 
 // 草原（ステージ2）の色
@@ -47,22 +48,6 @@ const CITY = {
   faceLine: '#1a1224',
   neon: ['#ff5fd2', '#b46bff', '#ff8fe0', '#7f9cff', '#ffd36b'],
   dim: 'rgba(6, 0, 14, 0.55)'
-};
-// 夢魔の寝室（ステージ4）の色：ふかふかの絨毯、薄絹の通路、重いカーテン、雲のようなもや
-const DREAM = {
-  rugA: '#4a2a5c',
-  rugB: '#452657',
-  rugHeart: '#7a3f8f',
-  veilA: '#5a3a74',
-  veilB: '#53356c',
-  veilShine: 'rgba(255, 220, 255, 0.18)',
-  curtain: ['#7a2f6e', '#8c3a80', '#6a2660'],
-  curtainShade: '#4a1846',
-  tassel: '#ffd36b',
-  canopy: '#2a1030',
-  canopyLine: '#3a1842',
-  haze: ['rgba(255, 150, 230, 0.10)', 'rgba(200, 140, 255, 0.10)'],
-  dim: 'rgba(14, 0, 22, 0.55)'
 };
 // タイルごとに決まった乱数（毎フレーム同じ見た目にする）
 const hash = (x, y, k = 0) => {
@@ -275,39 +260,8 @@ export class DungeonView {
 
   dim(g, x, y, meadow = false) {
     const T = this.B.tile.size;
-    g.fillStyle = meadow === 'dream' ? DREAM.dim : meadow === 'city' ? CITY.dim : meadow ? MEADOW.dim : COLORS.dim;
+    g.fillStyle = meadow === 'city' ? CITY.dim : meadow ? MEADOW.dim : COLORS.dim;
     g.fillRect(x * T, y * T, T, T);
-  }
-
-  // ---- 夢魔の寝室 ----
-  drawDreamFloor(g, x, y, deco, stairs, time) {
-    const T = this.B.tile.size;
-    const px = x * T;
-    const py = y * T;
-    if (deco === DECO.VEIL) {
-      // 薄絹の通路：ゆらめく光
-      g.fillStyle = (x + y) % 2 === 0 ? DREAM.veilA : DREAM.veilB;
-      g.fillRect(px, py, T, T);
-      g.fillStyle = DREAM.veilShine;
-      g.globalAlpha = 0.6 + 0.4 * Math.sin(time * 2 + x * 0.7 + y * 0.5);
-      g.fillRect(px, py + T * 0.3, T, 6);
-      g.globalAlpha = 1;
-    } else {
-      g.fillStyle = (x + y) % 2 === 0 ? DREAM.rugA : DREAM.rugB;
-      g.fillRect(px, py, T, T);
-      if ((x + y * 3) % 4 === 0) {
-        // 絨毯のハート
-        g.fillStyle = DREAM.rugHeart;
-        const cx = px + T / 2;
-        const cy = py + T / 2;
-        g.beginPath();
-        g.moveTo(cx, cy + 6);
-        g.bezierCurveTo(cx - 9, cy, cx - 6, cy - 8, cx, cy - 3);
-        g.bezierCurveTo(cx + 6, cy - 8, cx + 9, cy, cx, cy + 6);
-        g.fill();
-      }
-    }
-    if (stairs) this.drawDreamExit(g, px, py, time);
   }
 
   // 出口（本物も偽物も、同じに見える）：光の扉
@@ -320,46 +274,6 @@ export class DungeonView {
     for (let i = 0; i < STAIR_SHADES.length; i++) {
       g.fillStyle = STAIR_SHADES[i];
       g.fillRect(px + 8 + i * 3, py + 8 + i * 13, T - 16 - i * 6, 9);
-    }
-  }
-
-  // 壁：重いカーテン（手前）と、天蓋の布（奥）
-  drawDreamWall(g, x, y, face, time) {
-    const T = this.B.tile.size;
-    const px = x * T;
-    const py = y * T;
-    if (face) {
-      const sway = Math.sin(time * 1.2 + x * 0.8) * 2;
-      for (let i = 0; i < 4; i++) {
-        g.fillStyle = DREAM.curtain[(i + x) % 3];
-        g.fillRect(px + i * (T / 4) + sway * (i % 2 ? 1 : -1) * 0.5, py, T / 4 + 1, T);
-      }
-      g.fillStyle = DREAM.curtainShade;
-      g.fillRect(px, py + T - 6, T, 6);
-      g.fillStyle = DREAM.tassel;
-      if ((x % 3) === 0) g.fillRect(px + T / 2 - 2, py + T * 0.55, 4, 10);
-    } else this.drawDreamCanopy(g, x, y, false, time);
-  }
-
-  drawDreamCanopy(g, x, y, unseen, time = 0) {
-    const T = this.B.tile.size;
-    const px = x * T;
-    const py = y * T;
-    g.fillStyle = DREAM.canopy;
-    g.fillRect(px, py, T, T);
-    g.fillStyle = DREAM.canopyLine;
-    g.fillRect(px + ((y % 2) ? 0 : T / 2), py, 2, T);
-    // 雲のようなもや（ゆっくり流れる）
-    const k = hash(x, y, 60);
-    if (k < 0.35) {
-      g.fillStyle = DREAM.haze[Math.floor(k * 10) % 2];
-      g.beginPath();
-      g.arc(px + T / 2 + Math.sin(time * 0.5 + x) * 6, py + T / 2, T * (0.4 + k), 0, Math.PI * 2);
-      g.fill();
-    }
-    if (unseen) {
-      g.fillStyle = 'rgba(10, 0, 16, 0.45)';
-      g.fillRect(px, py, T, T);
     }
   }
 
@@ -808,18 +722,17 @@ export class DungeonView {
 
     // 1. 床と階段（草原は、芝・小道・草むら・花畑）
     const city = map.dcfg?.layout === 'district';
-    const dream = map.dcfg?.layout === 'boudoir';
     const brothel = map.dcfg?.layout === 'brothel';
+    const mansion = map.dcfg?.layout === 'mansion' && Boolean(exp.mansion);   // 夢見の屋敷（2026-12-01。ui/mansionView.js）
     const grand = exp.brothel?.grandMirror ?? null;
-    const fakes = dream ? new Set((exp.specialTiles ?? []).filter((t) => t.kind === 'fakeExit').map((t) => t.y * map.w + t.x)) : null;
     const meadow = map.stageId === 'meadow';
     const time = performance.now() / 1000;
-    const dimKind = dream ? 'dream' : city ? 'city' : meadow;
+    const dimKind = city ? 'city' : meadow;
     const cityT = city ? map.terrain : null;   // 繁華街の街区（districtTerrains.js）
     const indoor = city && districtIndoor(cityT);
-    const texKind = dream ? 'dream' : city ? 'city' : meadow ? 'grass' : brothel ? 'carpet' : 'stone';   // 床の質感の種類
+    const texKind = city ? 'city' : meadow ? 'grass' : brothel || mansion ? 'carpet' : 'stone';   // 床の質感の種類
     // 草原：歩けない所・まだ見ていない所・地図の外は、深い森の梢（黒くしない）。繁華街は、街の屋根
-    if (meadow || city || dream) {
+    if (meadow || city) {
       const fx0 = Math.floor(camX / T) - 1;
       const fy0 = Math.floor(camY / T) - 1;
       const fx1 = Math.ceil((camX + lw) / T) + 1;
@@ -829,8 +742,7 @@ export class DungeonView {
           const inside = x >= 0 && y >= 0 && x < map.w && y < map.h;
           const i = y * map.w + x;
           if (inside && map.explored[i] && (map.tiles[i] !== TILE.WALL || map.edge[i])) continue;
-          if (dream) this.drawDreamCanopy(g, x, y, !inside || !map.explored[i], time);
-          else if (indoor) drawDistrictCeiling(g, T, x, y, cityT, !inside || !map.explored[i]);
+          if (indoor) drawDistrictCeiling(g, T, x, y, cityT, !inside || !map.explored[i]);
           else if (city) this.drawRooftop(g, x, y, !inside || !map.explored[i], time);
           else this.drawDeepForest(g, x, y, !inside || !map.explored[i]);
         }
@@ -842,7 +754,7 @@ export class DungeonView {
         if (!map.explored[i]) continue;
         const t = map.tiles[i];
         if (t === TILE.WALL) continue;
-        if (dream) this.drawDreamFloor(g, x, y, map.deco[i], t === TILE.STAIRS || fakes.has(i), time);
+        if (mansion) drawMansionFloor(this, g, map, exp, x, y, t === TILE.STAIRS, time);
         else if (city) drawDistrictFloor(g, T, x, y, map.deco[i], cityT, t === TILE.STAIRS, time);
         else if (meadow) this.drawMeadowFloor(g, x, y, map.deco[i], t === TILE.STAIRS);
         else if (brothel) {
@@ -889,7 +801,7 @@ export class DungeonView {
         const i = y * map.w + x;
         if (!map.explored[i] || map.tiles[i] !== TILE.WALL || !map.edge[i]) continue;
         if (brothel && map.deco[i] === DECO.MIRROR) this.drawMirrorWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time, Boolean(grand && grand.x === x && grand.y === y));
-        else if (dream) this.drawDreamWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time);
+        else if (mansion && map.deco[i] !== DECO.WATER && map.deco[i] !== DECO.SHELF && map.deco[i] !== DECO.TABLE) drawMansionWall(this, g, map, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time);
         else if (city) { if (!drawDistrictWall(g, T, x, y, map.deco[i], map.tileAt(x, y + 1) !== TILE.WALL, cityT, time)) this.drawCityWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time); }
         else if (meadow && map.deco[i] === DECO.WATER) this.drawMeadowWater(g, x, y, time);   // 川辺の川・庭園の堀
         else if (meadow && map.deco[i] === DECO.HEDGE) this.drawMeadowHedge(g, x, y, time);   // お花畑の生け垣
@@ -971,7 +883,7 @@ export class DungeonView {
     if (exp.hero) {
       const hr = exp.hero.renderTile(p);
       const lc = viewZoom.apply({ x: hr.x * T + T / 2 - camX, y: hr.y * T + T * 0.2 - camY });
-      drawLighting(g, dream ? 'dream' : city ? 'city' : meadow ? 'meadow' : brothel ? 'brothel' : 'dungeon', lc.x, lc.y, lw, lh, T, time);
+      drawLighting(g, city ? 'city' : meadow ? 'meadow' : brothel || mansion ? 'brothel' : 'dungeon', lc.x, lc.y, lw, lh, T, time);
     }
     drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time);   // 追いかけている子（お尻シーフのイベント）の居場所
     layoutOverlays(this.overlays, B);
@@ -1044,6 +956,7 @@ function drawSpills(g, exp, T, time) {
   for (const [i, s] of list.entries()) {
     if (!exp.map.explored?.[s.y * exp.map.w + s.x]) continue;
     drawGoo(g, s, T, time, i);
+    if (s.slime) drawSlimeSpill(g, s, T, time, i);   // ドレインスライムの大噴出（2026-12-01）
   }
   g.restore();
 }
@@ -1231,6 +1144,46 @@ function drawKisses(g, exp, T, time) {
  * とろっとした粘り気のあるかたまり（スライムのよう）：床に広がった水たまり・ぷるぷる揺れる本体（ふちがうねる）・垂れる糸・つや。
  *   スキル・ノードは大きく、中に印（★・◆）が透けて見える
  */
+/** ドレインスライム（大噴出で、まき散らされた）：紫と黄緑のゼリーが、ぷるぷる脈打ち、まわりに光の輪。小さな目 */
+function drawSlimeSpill(g, s, T, time, i) {
+  const cx = s.x * T + T / 2;
+  const cy = s.y * T + T * 0.62;
+  const beat = 0.5 + 0.5 * Math.sin(time * 3 + i);
+  g.save();
+  const aura = g.createRadialGradient(cx, cy, 4, cx, cy, T * 0.9);
+  aura.addColorStop(0, `rgba(201, 255, 159, ${(0.25 + 0.15 * beat).toFixed(3)})`);
+  aura.addColorStop(0.6, 'rgba(155, 107, 255, 0.18)');
+  aura.addColorStop(1, 'rgba(155, 107, 255, 0)');
+  g.fillStyle = aura;
+  g.fillRect(cx - T, cy - T, T * 2, T * 2);
+  const w = T * (0.34 + 0.04 * beat);
+  const h = T * (0.26 - 0.03 * beat);
+  const body = g.createLinearGradient(cx, cy - h * 1.6, cx, cy + h * 0.6);
+  body.addColorStop(0, 'rgba(201, 255, 159, 0.95)');
+  body.addColorStop(1, 'rgba(140, 80, 230, 0.95)');
+  g.fillStyle = body;
+  g.beginPath();
+  g.moveTo(cx - w, cy + h * 0.5);
+  g.quadraticCurveTo(cx - w, cy - h * 1.6, cx, cy - h * 1.8);
+  g.quadraticCurveTo(cx + w, cy - h * 1.6, cx + w, cy + h * 0.5);
+  g.closePath();
+  g.fill();
+  g.fillStyle = 'rgba(255, 255, 255, 0.55)';
+  g.beginPath();
+  g.ellipse(cx - w * 0.35, cy - h * 1.1, w * 0.18, h * 0.3, -0.4, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#2a1040';
+  g.fillRect(cx - 6, cy - h * 0.6, 3, 4);
+  g.fillRect(cx + 3, cy - h * 0.6, 3, 4);
+  const u = (time * 0.6 + i * 0.37) % 1;
+  g.strokeStyle = `rgba(201, 255, 159, ${(0.7 * (1 - u)).toFixed(3)})`;
+  g.lineWidth = 2;
+  g.beginPath();
+  g.ellipse(cx, cy + h * 0.4, w * (1 + u), h * (0.6 + 0.6 * u), 0, 0, Math.PI * 2);
+  g.stroke();
+  g.restore();
+}
+
 function drawGoo(g, s, T, time, i) {
   const big = s.kind !== 'exp' && s.kind !== 'npc';
   const seed = s.seed ?? i;

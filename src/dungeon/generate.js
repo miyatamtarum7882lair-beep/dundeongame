@@ -1,6 +1,8 @@
 // File: src/dungeon/generate.js
 // 部屋と通路のダンジョン生成。同じ seed と floor なら、必ず同じ階になる。
 // 複数の敵に囲まれやすいよう、大広間・広めの部屋・幅2〜3マスの通路で作る。敵は数体ずつの群れで置く。
+import { buildMansion } from './mansionRooms.js';
+import { mansionWingOf, MANSION_ROOMS, MANSION_FAVORITES, MANSION_FAV_CHANCE } from '../data/mansionRooms.js';
 import { mulberry32 } from '../core/util.js';
 import { isShooter } from '../data/girlShots.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
@@ -18,7 +20,12 @@ export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, D
   // ステージ 3 の街区（districtTerrains.js）：床＝PAVE 広場の石畳・DANCE ダンスフロア・CLUB クラブの通路・BOOTH ソファの席・EAVES 軒下・PUDDLE 水たまり・TAVERN 酒場の床・PLANK 板の廊下・LANE 路地・SHACK 小屋の中・DEBRIS 壊れたがれき・CARPET カジノの絨毯
   //   壁で見える＝FOUNTAIN 噴水・STALL 屋台・COUNTER カウンター・SOFA ソファ・TTABLE 酒場のテーブル・CTABLE カジノのテーブル／壁で見えない＝BARREL 樽・SHACK_WALL 小屋の壁・JUNK がらくた・RUBBLE がれき（2 回叩くと壊れる）
   PAVE: 21, FOUNTAIN: 22, STALL: 23, DANCE: 24, CLUB: 25, COUNTER: 26, BOOTH: 27, SOFA: 28, EAVES: 29, PUDDLE: 30, TAVERN: 31, PLANK: 32, TTABLE: 33, BARREL: 34,
-  LANE: 35, SHACK: 36, SHACK_WALL: 37, JUNK: 38, RUBBLE: 39, CARPET: 40, CTABLE: 41, DEBRIS: 42, CSTAGE: 43, SLIME: 44 };   // SLIME：雨の裏通りの粘液の溜まり場（床。2026-11-30）   // CSTAGE：地下のクラブのステージ（床。2026-11-29）   // 吹き抜けの大広間（ステージ 1 の最後の階）：BALCONY 2 階の回廊（床）／RAIL 手すり（壁・見える）／STEPS 上がる階段（床）   // ステージ 1 の地形（dungeonTerrains.js）：BARS 鉄格子（壁・見える）／STEAM 湯気（床）／SHELF 本棚（壁）／BOOKS 散らばった本（床）   // TABLE：姫のお茶会の席（壁。見通しは通す）   // HEDGE：お花畑の花の生け垣（壁。見通しは通す）   // WATER：川辺の川・庭園の堀（壁。見通しは通す）／BRIDGE：橋   // VEIL：夢魔の寝室の、移り変わる通路（薄絹の道）／MIRROR：大娼館の鏡張りの壁（技が跳ね返る。2 回の体当たりで割れて曇る）／ROOMDOOR：大娼館の個室の扉（閉じていると向こうが見えない）
+  LANE: 35, SHACK: 36, SHACK_WALL: 37, JUNK: 38, RUBBLE: 39, CARPET: 40, CTABLE: 41, DEBRIS: 42, CSTAGE: 43, SLIME: 44,
+  // ステージ 4「夢見の屋敷」（2026-12-01。dungeon/mansionRooms.js）：RUNE 魔法陣（床）・CAULDRON 大釜（壁・見える）・TORII 鳥居（床）・BED ベッド（床）・SHRINE 社（壁・見える）
+  RUNE: 45, CAULDRON: 46, TORII: 47, BED: 48, SHRINE: 49,
+  // 2 回目：PORTRAIT 肖像画（壁）・SHEET 干したシーツ（壁）・PEW 長椅子（壁・見える）・CONFESS 告解室（床）・PIANO ピアノ（壁・見える）・HORSE 木馬（壁・見える）
+  //   WARDROBE 衣装棚（壁）・DRESS 着替えの床・COG 歯車（壁）・PENDULUM 振り子の床・VINE 蔓（床）・LEAF 大きな葉（壁）・CHAIR 食堂の椅子（床）・GLASS ステンドグラスの光（床）
+  PORTRAIT: 50, SHEET: 51, PEW: 52, CONFESS: 53, PIANO: 54, HORSE: 55, WARDROBE: 56, DRESS: 57, COG: 58, PENDULUM: 59, VINE: 60, LEAF: 61, CHAIR: 62, GLASS: 63 };   // SLIME：雨の裏通りの粘液の溜まり場（床。2026-11-30）   // CSTAGE：地下のクラブのステージ（床。2026-11-29）   // 吹き抜けの大広間（ステージ 1 の最後の階）：BALCONY 2 階の回廊（床）／RAIL 手すり（壁・見える）／STEPS 上がる階段（床）   // ステージ 1 の地形（dungeonTerrains.js）：BARS 鉄格子（壁・見える）／STEAM 湯気（床）／SHELF 本棚（壁）／BOOKS 散らばった本（床）   // TABLE：姫のお茶会の席（壁。見通しは通す）   // HEDGE：お花畑の花の生け垣（壁。見通しは通す）   // WATER：川辺の川・庭園の堀（壁。見通しは通す）／BRIDGE：橋   // VEIL：夢魔の寝室の、移り変わる通路（薄絹の道）／MIRROR：大娼館の鏡張りの壁（技が跳ね返る。2 回の体当たりで割れて曇る）／ROOMDOOR：大娼館の個室の扉（閉じていると向こうが見えない）
 
 
 /**
@@ -381,9 +388,8 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
       for (let x = room.x; x < room.x + room.w; x++) carve(x, y);
     }
   }
-  const boudoir = D.layout === 'boudoir';   // 夢魔の寝室：部屋はそのまま、通路が 2 組あって入れ替わる
   const fixedMap = Boolean(bossGarden) && !meadow;   // 決まった形の階（吹き抜けの大広間）：部屋も通路も足さない
-  const halls = TC.layout === 'hall' || meadow || boudoir || fixedMap ? 0 : ri(D.halls.min, D.halls.max);
+  const halls = TC.layout === 'hall' || meadow || fixedMap ? 0 : ri(D.halls.min, D.halls.max);
   for (let i = 0; i < D.rooms.attempts && rooms.filter((r) => r.hall).length < halls; i++) {
     const rw = ri(D.halls.minW, D.halls.maxW);
     const rh = ri(D.halls.minH, D.halls.maxH);
@@ -408,14 +414,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   }
 
   // 2. 通路でつなぐ（左から順に全部つなぎ、さらにループを作る）。通路は幅 cw マス
-  //    夢魔の寝室：通路は 2 組（どちらの組だけでも、全部の部屋がつながる）。ときどき、片方の組が消える
-  const roomMask = boudoir ? Uint8Array.from(tiles, (t) => (t === TILE.WALL ? 0 : 1)) : null;
-  const masks = boudoir ? [new Uint8Array(w * h), new Uint8Array(w * h)] : null;
-  let grp = 0;
-  const ccarve = (x, y) => {
-    if (!masks) return carve(x, y);
-    if (x > 0 && y > 0 && x < w - 1 && y < h - 1) masks[grp][y * w + x] = 1;
-  };
+  const ccarve = carve;
   const hLine = (x0, x1, y, cw) => {
     for (let dy = 0; dy < cw; dy++) {
       for (let x = Math.min(x0, x1); x <= Math.max(x0, x1) + cw - 1; x++) ccarve(x, y + dy);
@@ -441,23 +440,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   const order = meadow || fixedMap ? [] : [...rooms].sort((a, b) => centerOf(a).x - centerOf(b).x);
   for (let i = 1; i < order.length; i++) connect(order[i - 1], order[i]);
   const extra = meadow || fixedMap ? 0 : Math.floor(rooms.length * D.extraCorridorRate);
-  if (boudoir) {
-    // 組 1：ばらばらの順でつなぐ（組 0 とは違う道になる）
-    grp = 1;
-    const shuffled = [...rooms].sort(() => rnd() - 0.5);
-    for (let i = 1; i < shuffled.length; i++) connect(shuffled[i - 1], shuffled[i]);
-    for (let i = 0; i < extra; i++) {
-      grp = i % 2;
-      const a = rooms[ri(0, rooms.length - 1)];
-      const b = rooms[ri(0, rooms.length - 1)];
-      if (a !== b) connect(a, b);
-    }
-    for (let k = 0; k < tiles.length; k++) {
-      if (roomMask[k]) continue;
-      if (masks[0][k] || masks[1][k]) deco[k] = DECO.VEIL;
-      if (masks[0][k] || masks[1][k]) tiles[k] = TILE.FLOOR;   // 始めは、どちらの通路も開いている
-    }
-  } else for (let i = 0; i < extra; i++) {
+  for (let i = 0; i < extra; i++) {
     const a = rooms[ri(0, rooms.length - 1)];
     const b = rooms[ri(0, rooms.length - 1)];
     if (a !== b) connect(a, b);
@@ -478,6 +461,8 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   // 繁華街：街区が決めた始まりの場所。そのまわり（7×7）を、始まりの部屋とみなす
   const startRoom = district ? { x: dist0.start.x - 3, y: dist0.start.y - 3, w: 7, h: 7 } : startRooms[ri(0, startRooms.length - 1)];
   const start = bossGarden ? { ...bossGarden.start } : district ? { ...dist0.start } : meadow ? { x: startRoom.cx, y: startRoom.cy } : centerOf(startRoom);
+  // 夢見の屋敷（2026-12-01）：部屋ごとに種類を付けて、置き物を置く（始まりの場所が決まってから）
+  const mansion = D.layout === 'mansion' ? buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing: mansionWingOf(floor, D.floorsPerDungeon, rnd), last: floor >= D.floorsPerDungeon }) : null;
   const dist = bfsDistances(w, h, walkable, start.x, start.y);
 
   // 大広間だけの階は、始まりの部屋＝大広間（敵は enemyMinDistance だけ離して置く）
@@ -579,19 +564,6 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
     }
   }
 
-  // 夢魔の寝室：目覚めのしるし（集めると出口が現れる）と、偽の出口。どちらも部屋の中に
-  if (boudoir && SC.wake) {
-    const taken3 = new Set(enemySpawns.map((s) => s.y * w + s.x));
-    const free = cells.filter((c) => !c.start && !taken3.has(c.y * w + c.x) && !(c.x === stairs.x && c.y === stairs.y) && c.d > 3);
-    const put = (kind, n) => {
-      for (let i = 0; i < n && free.length; i++) {
-        const c = free.splice(ri(0, free.length - 1), 1)[0];
-        specialTiles.push({ x: c.x, y: c.y, kind });
-      }
-    };
-    put('wake', ri(SC.wake.tiles.min, SC.wake.tiles.max));
-    put('fakeExit', ri(SC.fakeExit.min, SC.fakeExit.max));
-  }
   // 繁華街：街区のしくみの場所と、賭けのイベント（最後の階＝カジノには無い）
   let district1 = null;
   if (dist0) {
@@ -602,8 +574,19 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   }
   // 大娼館：扉・鏡張りの壁・呼び鈴など
   const brothel = variant ? buildBrothel({ w, h, tiles, deco, rooms, start, stairs, enemySpawns, cells, rnd, ri, V: variant }) : null;
-  return { w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, district: district1, shift: boudoir ? { masks, roomMask } : null, brothel,
-    terrain, cells: prisonCells, goldSpots: prisonCells.filter((c) => c.open).map((c) => c.inside[0]), deadEnds: deadEnds.map((d) => ({ ...d.end, mouth: d.mouth ?? null })), bridges, bossSpot: bossGarden?.bossSpot ?? null, boss: Boolean(bossGarden),
+  if (mansion) {
+    mansion.torii = mansion.torii.filter((t) => deco[t.y * w + t.x] === DECO.TORII);   // 階段になった鳥居は、なくす
+    if (mansion.torii.length === 1) { const t1 = mansion.torii[0]; deco[t1.y * w + t1.x] = DECO.NONE; mansion.torii = []; }   // 1 つだけ残った鳥居は、飛ぶ先が無いので消す
+    // 部屋が得意な子（2026-12-01。data/mansionRooms.js の MANSION_FAVORITES）：その部屋の子の一部を入れ替える
+    for (const s of enemySpawns) {
+      const k = mansion.kindMap[s.y * w + s.x];
+      const room = k ? MANSION_ROOMS[k - 1] : null;
+      const fav = (MANSION_FAVORITES[room?.id] ?? []).filter((sp) => (enemySpawnWeights[sp] ?? 0) > 0 && !ENEMIES_BY_ID[sp]?.unique && !ENEMIES_BY_ID[sp]?.boss);
+      if (fav.length && !s.comboId && !s.role && rnd() < MANSION_FAV_CHANCE) s.species = fav[ri(0, fav.length - 1)];
+    }
+  }
+  return { w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, district: district1, mansion, brothel,
+    terrain, cells: prisonCells, goldSpots: prisonCells.filter((c) => c.open).map((c) => c.inside[0]), deadEnds: deadEnds.map((d) => ({ ...d.end, mouth: d.mouth ?? null })), bridges, bossSpot: bossGarden?.bossSpot ?? mansion?.throne ?? null, boss: Boolean(bossGarden),
     atrium: bossGarden?.perch ? { perch: bossGarden.perch, ground: bossGarden.ground, steps: bossGarden.steps } : null };
 }
 

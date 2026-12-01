@@ -473,6 +473,28 @@ export const GIRL_ATTACK_SYNTH = {
     noise(rig, { filter: 'bandpass', f0: jit(400), f1: jit(700), q: 3, dur: 0.22, gain: 0.07, attack: 0.08 });
     wetBits(rig, { start: 0.04, dur: 0.18, count: 5, lo: 400, hi: 1400, q: 10, gain: 0.05 });
   },
+  // ---- ドレインスライム（2026-12-01） ----
+  // 植えつけ：呪文の鈴が下がり、ぬるっ……と体の中へ入りこむ。ぐぽっ
+  slimePlant(rig) {
+    [1568, 1245, 988, 784].forEach((f, i) => chime(rig, { f, start: 0.08 * i, dur: 0.6, gain: 0.03, bright: 1.3 }));
+    noise(rig, { filter: 'bandpass', f0: 1200, f1: 300, q: 2, start: 0.3, dur: 0.4, gain: 0.08, attack: 0.1 });
+    slosh(rig, { start: 0.35, dur: 0.45, count: 14, lo: 250, hi: 1400, gain: 0.06, dense: 0.4 });
+    bubble(rig, { start: 0.75, f: 180, rise: 2.4, gain: 0.16 });
+    noise(rig, { filter: 'lowpass', f0: 500, f1: 120, q: 1.4, start: 0.75, dur: 0.18, gain: 0.14, attack: 0.004 });
+    heartbeat(rig, { start: 0.95, gain: 0.35 });
+  },
+  // 大噴出：お腹の底からせり上がって、ぶしゃあっと何度も噴き出す。粘って垂れる
+  slimeBurst(rig) {
+    noise(rig, { filter: 'lowpass', f0: 160, f1: 520, q: 1.6, dur: 0.6, gain: 0.18, attack: 0.5 });
+    tone(rig, { type: 'sine', f0: 60, f1: 120, dur: 0.6, gain: 0.1, attack: 0.5 });
+    for (let w = 0; w < 4; w++) {
+      const t = 0.6 + 0.25 * w;
+      noise(rig, { filter: 'bandpass', f0: 2200, f1: 500, q: 0.9, start: t, dur: 0.3, gain: 0.22 - 0.03 * w, attack: 0.004 });
+      noise(rig, { filter: 'lowpass', f0: 1100, f1: 160, q: 1, start: t, dur: 0.3, gain: 0.2 - 0.03 * w, attack: 0.004 });
+      slosh(rig, { start: t, dur: 0.4, count: 16, lo: 200, hi: 2200, gain: 0.07, dense: 0.6 });
+    }
+    for (let i = 0; i < 8; i++) bubble(rig, { start: 1.7 + 0.1 * i, f: jit(400 + 100 * (i % 4), 0.2), rise: 2.2, gain: 0.06 });
+  },
   // ---- 罠・像・ダイブ（2026-12-01） ----
   // 罠にかかった：かちっ（仕掛けが外れる）→ ふわっと甘い光が広がる → どくん、どくん
   trapSnap(rig) {

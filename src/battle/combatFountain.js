@@ -266,34 +266,63 @@ export const fountainMethods = {
     if (!f || f.squeezing || this.defeated) return;
     const ex = this.exp;
     const hero = ex.hero;
-    const pulses = S.pulses ?? 4;
-    const gap = S.gap ?? 0.55;
+    const pulses = S.pulses ?? 6;
+    const gap = S.gap ?? 0.6;
     f.squeezing = true;
-    this.later(0.6 + gap * pulses, () => { f.squeezing = false; });   // 途中で終わっても（倒した・果てた）、戻す
-    ex.busyTotal = pulses * gap + 0.8;
+    this.later(1.2 + gap * pulses, () => { f.squeezing = false; });   // 途中で終わっても（倒した・果てた）、戻す
+    ex.busyTotal = pulses * gap + 1.6;
     ex.busySec = ex.busyTotal;
     const hb = this.body(hero);
+    const hy = this.head(hero).y;
     const at = this.fountainPoint();
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 130, text: '泉の中で……絞られる', color: '#ff4fa3', size: 26, life: 1.6 + pulses * gap, wobble: 0.06 });
-    this.fx({ type: 'ring', x: at.x, y: at.y + 6, r: 70, squash: 0.5, color: '#ff4fa3', width: 4, alpha: 0.9, life: 0.9 });
-    this.emit('se', { id: 'fountainPlunge', gain: 1 });
+    const th = this.theme(e);
+    // 沈められる：ざぶん。水柱と、泉の大きな輪。その子の胸の一枚絵が迫る（2026-12-01：大きく）
+    this.fx({ type: 'beam', from: { x: at.x, y: at.y + 10 }, to: { x: at.x, y: at.y - 260 }, color: '#ffd6ec', width: 26, life: 1.0 });
+    this.fx({ type: 'burst', x: at.x, y: at.y - 20, shapes: ['drop', 'bubble', 'heart'], colors: ['#ffffff', '#ffd6ec', '#ff7ab8'], count: 50, speed: [120, 320], size: [5, 12], life: 1.3, gravity: 420, glow: true });
+    for (let k = 0; k < 3; k++) this.fx({ type: 'ring', delay: 0.15 * k, x: at.x, y: at.y + 6, r: 90 + 70 * k, squash: 0.5, color: k % 2 ? '#ffffff' : '#ff4fa3', width: 6 - k, alpha: 0.9, life: 1.1 });
+    this.fx({ type: 'wash', color: '#ff7ab8', alpha: 0.3, mode: 'edge', life: pulses * gap + 1.2, inSec: 0.2 });
+    this.fx({ type: 'callout', x: hb.x, y: hy - 160, text: '捧げの泉に、沈められた――', color: '#ffd6ec', size: 34, life: 2.4, wobble: 0.04 });
+    this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: hy - 120, text: '泉の中で、ぜんぶ絞られる（経験値・能力・技能……すべて泉へ）', color: '#ff9fd0', size: 18, life: 2.6 });
+    this.emit('se', { id: 'fountainPlunge', gain: 1.2 });
     this.emit('anim', { unit: e, tag: 'skill_signature' });
-    this.emit('log', 'girlNote', { text: `${e.name}に泉まで運ばれ、泉の中で絞られた（こぼれた経験値も能力も、ぜんぶ泉へ。女の子みんなのウェブが進む）` });
+    this.charmStrike?.(e, 'bust', { beats: pulses, gapSec: gap, size: 500, firstBeat: 0.5, power: 3, motion: 'smother', press: 0.25, sound: false });
+    // 階の女の子みんなが、泉のまわりに集まって見ている（気づく）
+    for (const u of ex.units) if (u.kind === 'enemy' && u.hp > 0 && u !== e) u.lured = true;
+    this.emit('log', 'girlNote', { text: `${e.name}に捧げの泉へ沈められ、泉の中で絞られた（経験値・能力・技能が、ぜんぶ泉へ。この階の女の子みんなのウェブが進み、強くなる）` });
     let total = 0;
     for (let i = 0; i < pulses; i++) {
-      this.later(0.4 + gap * i, () => {
+      this.later(0.5 + gap * i, () => {
         if (this.defeated || !ex.units.includes(e)) return;
         const last = i === pulses - 1;
+        const k = i / Math.max(1, pulses - 1);
         this.emit('anim', { unit: hero, tag: 'hit' });
-        this.emit('se', { id: 'fountainSqueeze', gain: 0.8 + 0.1 * i, params: { progress: i / Math.max(1, pulses - 1) } });
-        this.fx({ type: 'burst', x: at.x, y: at.y - 10, shapes: ['bubble', 'heart', 'drop'], colors: ['#ff7ab8', '#ffffff', '#ffd6ec'], count: 10 + 3 * i, speed: [60, 150], size: [3, 7], life: 0.6, gravity: 260, glow: true });
-        total += this.fountainDrain(e, S.drops ?? 2, { quiet: true, stat: last, delay: 0.3 });
+        this.emit('se', { id: 'fountainSqueeze', gain: 0.9 + 0.15 * i, params: { progress: k } });
+        this.fx({ type: 'burst', x: at.x, y: at.y - 10, shapes: ['bubble', 'heart', 'drop'], colors: ['#ff7ab8', '#ffffff', th.main], count: 16 + 5 * i, speed: [80, 200 + 30 * i], size: [4, 9], life: 0.8, gravity: 300, glow: true });
+        this.fx({ type: 'ring', x: at.x, y: at.y + 6, r: 60 + 25 * i, squash: 0.5, color: th.main, width: 4, alpha: 0.85, life: 0.7 });
+        this.fx({ type: 'beam', from: { x: at.x, y: at.y }, to: { x: at.x, y: at.y - 120 - 30 * i }, color: '#ffd6ec', width: 10 + 2 * i, life: 0.4 });
+        this.fx({ type: 'callout', delay: 0.1, x: hb.x + (i % 2 ? 60 : -60), y: hy - 60 - 8 * i, text: pick(['ぎゅうっ♡', 'ざぶん', 'しぼって♡', '一滴残らず', 'ごぽっ', '泉へ♡']), color: th.main, size: 22 + 2 * i, life: 0.9, rise: 12 });
+        const stat = (S.statPulses ?? [2, 5]).includes(i);
+        total += this.fountainDrain(e, S.drops ?? 3, { quiet: true, stat, delay: 0.3 });
+        if (last && S.piece) {
+          // 最後の拍：技能か、ウェブのノードも、ひとつ泉へ
+          const before = new Set(this.spills());
+          this.spillPiece?.(e, this.spillTiles(1, true)[0], { force: true });
+          const made = this.spills().filter((s) => !before.has(s));
+          total += this.fountainOffer(made, { delay: 0.3 });
+        }
         if ((S.mpRate ?? 0) > 0) this.gimmickDrain?.(e, S.mpRate, 'all', '泉の絞り', { quiet: true });
         if (i % 2 === 0) this.speak(e, pick(LINES.squeeze));
         if (last) {
-          this.later(0.6, () => {
+          this.later(0.7, () => {
             if (ex.units.includes(e)) this.speak(e, pick(LINES.done));
-            this.fx({ type: 'callout', x: at.x, y: at.y - 90, text: `泉が、満ちていく……（捧げもの ${Math.round(total)}）`, color: '#ff9fd0', size: 20, life: 2.0 });
+            // 泉が満ちた：この階の女の子みんなが強くなる・ずぶ濡れ（我慢がゆるむ）・経験値が濃くなる
+            for (const u of ex.units) if (u.kind === 'enemy' && u.hp > 0) u.girlBoost = (u.girlBoost ?? 1) * (S.boost ?? 1.1);
+            this.handleEvents(this.conditions.addStatus('manaLeak', S.soakTurns ?? 4), e, null);
+            this.addDensity?.(S.density ?? 150, { full: true });
+            this.fx({ type: 'swirl', x: at.x, y: at.y - 30, shapes: ['heart', 'bubble'], colors: ['#ff7ab8', '#ffd6ec', '#ffffff'], count: 36, r0: 40, r1: 260, turns: 1.4, life: 1.6, size: [5, 11], glow: true });
+            this.fx({ type: 'callout', x: at.x, y: at.y - 110, text: `泉が、満ちた……（捧げもの ${Math.round(total)}・この階の子みんなが強くなった）`, color: '#ffd6ec', size: 24, life: 2.8, wobble: 0.04 });
+            this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: hy - 80, text: `ずぶ濡れ……我慢がゆるむ（${S.soakTurns ?? 4} ターン）`, color: '#9fdcff', size: 17, life: 2.4 });
+            this.emit('se', { id: 'fountainOffer', gain: 1.2 });
             ex.refresh?.();
           });
         }

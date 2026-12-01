@@ -27,7 +27,7 @@ function connected(w, h, tiles, ignore = null) {
 }
 
 /** その部屋を書き換えてみて、つながらなくなったら戻す。fn(set) で書き換え（set(x, y, tile, deco)）。成功したら true */
-function tryRoom(w, h, tiles, deco, fn, ignore = null) {
+export function tryRoom(w, h, tiles, deco, fn, ignore = null) {
   const undo = [];
   const set = (x, y, t, d) => {
     const k = y * w + x;

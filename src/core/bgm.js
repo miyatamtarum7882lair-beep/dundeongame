@@ -109,7 +109,21 @@ const SONGS = {
     pad: { type: 'sawtooth', cutoff: 800, gain: 0.012 }, echo: { time: 0.75, fb: 0.2, wet: 0.2 }
   },
 
-  // ステージ 4：大娼館 桃源楼。東洋の五音音階。琴の旋律（長い音はトレモロ）・手太鼓と木魚・ときどき銅鑼
+  // ステージ 4：夢見の屋敷（2026-12-01）。ト短調の 3 拍子のメヌエット。オルゴールの旋律と、弦のような聖歌隊のパッド。打楽器はごく控えめに
+  mansion: {
+    meter: 3, bpm: { explore: 76, bound: 100 },
+    chords: [
+      ch(31, [55, 58, 62, 67, 70]), ch(26, [57, 62, 66, 69, 72]), ch(31, [55, 58, 62, 67, 70]), ch(27, [55, 58, 63, 67, 70]),
+      ch(24, [55, 60, 63, 67, 72]), ch(26, [54, 57, 62, 66, 69]), ch(31, [55, 58, 62, 65, 70]), ch(26, [54, 57, 60, 62, 66])
+    ],
+    melody: 'D6:2 Bb5 G5:3  A5 Bb5 C6 D6:2 r  Eb6:2 D6 C6 Bb5 A5  Bb5:4 G5:2  C6:2 Eb6 D6 C6 Bb5  A5:2 F#5 G5 A5 D5  G5 A5 Bb5 C6 Bb5 A5  G5:6',
+    lead: 'musicBox', leadGain: 0.085,
+    arp: { inst: 'harp', every: 3, gain: 0.012, up: -12 },
+    bass: { pattern: [[0, 'r', 3], [3, 'f', 1.5], [4.5, 'f', 1.5]], gain: 0.055 },
+    pad: { type: 'triangle', cutoff: 900, gain: 0.022, choir: true }, echo: { time: 1.2, fb: 0.32, wet: 0.35 }
+  },
+
+  // ステージ 5：大娼館 桃源楼。東洋の五音音階。琴の旋律（長い音はトレモロ）・手太鼓と木魚・ときどき銅鑼
   brothel: {
     meter: 4, bpm: { explore: 72, bound: 100 },
     chords: [
@@ -122,19 +136,6 @@ const SONGS = {
     bass: { pattern: [[0, 'r', 4], [6, 'f', 2]], gain: 0.06 },
     drums: { tom: [0, 3, 6], block: [4], gong: 8 },
     pad: { type: 'sine', cutoff: 1400, gain: 0.02 }, echo: { time: 1, fb: 0.3, wet: 0.3 }
-  },
-
-  // ステージ 5：夢魔の寝室。変ホ長調の 3 拍子の子守唄。オルゴールの旋律と、ぼやけた聖歌隊のパッド。打楽器なし
-  boudoir: {
-    meter: 3, bpm: { explore: 60, bound: 84 },
-    chords: [
-      ch(39, [63, 67, 70, 74, 77]), ch(36, [60, 63, 67, 70, 74]), ch(32, [56, 60, 63, 67, 74]), ch(34, [58, 63, 65, 70, 72]),
-      ch(39, [63, 67, 70, 74, 77]), ch(31, [55, 58, 62, 65, 70]), ch(32, [56, 60, 63, 67, 70]), ch(34, [58, 63, 65, 70, 72])
-    ],
-    melody: 'Bb5:2 G5 Bb5 Eb6:2  D6:3 C6 Bb5:2  C6:2 Eb6:2 D6 C6  Bb5:6  G5:2 Bb5 Eb6 G6:2  F6:3 Eb6 D6:2  Eb6:2 C6:2 Ab5:2  Bb5:4 r:2',
-    lead: 'musicBox', leadGain: 0.08,
-    bass: { pattern: [[0, 'r', 6]], gain: 0.05 },
-    pad: { type: 'triangle', cutoff: 800, gain: 0.025, choir: true }, echo: { time: 1.5, fb: 0.4, wet: 0.45 }
   }
 };
 

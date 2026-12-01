@@ -1212,19 +1212,7 @@ exploration.on('detour', ({ options, floor, terrains, exits }) => {
   });
 });
 
-// 夢魔の寝室：通路が移ろう・目覚めのしるし・偽の出口・目を覚ます
-exploration.on('dreamShift', () => {
-  floatLog.push({ text: '夢がゆらいだ……通路の形が変わった', color: 'pink', mark: '☾', key: 'dreamShift' });
-  audio.playSE('heartPop');
-});
-exploration.on('dreamWake', ({ wakes, need, exit, closer }) => {
-  const text = closer ? '目覚めのしるし……出口が、近くへ移った' : exit ? `目覚めのしるしが揃った（${need}/${need}）。どこかに、出口の光が灯った` : `目覚めのしるし（${wakes}/${need}）……少しだけ、意識が戻る`;
-  floatLog.push({ text, color: 'cyan', mark: '✧', importance: exit ? 'major' : 'minor' });
-  if (exit) skillHud.show({ key: 'dreamExit', title: closer ? '出口が近づいた' : '出口が現れた', sub: '夢が深い（経験値が濃い）ほど、出口は遠くに灯る', color: '#fff6c8', holdSec: 3 });
-});
-exploration.on('fakeExit', ({ came }) => {
-  floatLog.push({ text: `起きた……と思ったのに、まだ夢の中。${came} 人に囲まれていた`, color: 'pink', mark: '♥', importance: 'major' });
-});
+// 最後のステージを抜けた：目を覚ます
 exploration.on('awaken', ({ count }) => {
   skillHud.show({ key: 'awaken', title: '勇者は、目を覚ました', sub: `夢魔の夢から抜け出した（${count} 回目）。……けれど、夜が来れば、また夢の入り口へ`, color: '#fff6c8', holdSec: 6 });
   floatLog.push({ text: '朝の光……勇者は、夢魔の夢から目を覚ました！', color: 'gold', mark: '☀', importance: 'major' });
@@ -1251,7 +1239,7 @@ exploration.on('relicCashOut', ({ count, rp, rare }) => {
 });
 // 敗北：夢魔の夢に囚われる
 exploration.on('dreamCaptured', ({ stageId } = {}) => {
-  const text = stageId === 'boudoir'
+  const text = stageId === STAGES.at(-1).id   // いちばん奥のステージ（2026-12-01：大娼館）
     ? '夢のいちばん深いところで、勇者は囚われた……「ずっと、ここにいていいんだよ♡」もう、目を覚ましたいとも思えない。――それでも、夢の入り口で、また目を開ける'
     : '勇者は夢魔の夢に囚われた……この夢の中で、一生を過ごすことになる。――そして、また夢の入り口で目を覚ます';
   floatLog.push({ text, color: 'pink', mark: '♥', importance: 'major' });
@@ -2343,7 +2331,7 @@ function render() {
   world.drawPickups(gHires);
   world.drawFloorTraps(gHires);   // 見えている床のトラップ（罠見の水晶）
   drainFx.drawEdge(gHires);
-  drawEnemyLabels(gHires, dungeonView, save.persistent, B, clock.time, (u) => combat.hitsToKill(u), (u) => combat.touchRateFor(u), (u) => combat.dirTagOf?.(u), (u) => combat.bodyTagOf?.(u));
+  drawEnemyLabels(gHires, dungeonView, save.persistent, B, clock.time, (u) => combat.hitsToKill(u), (u) => combat.touchRateFor(u), (u) => combat.dirTagOf?.(u), (u) => combat.bodyTagOf?.(u), (u) => combat.comboTagLive?.(u) ?? null);
   drawAdventurerLabels(gHires, dungeonView, B, clock.time);
   // 永続デバフの欄は、見せつけ・こすり合わせ・一枚絵より後ろ（それらを隠さない）
   {

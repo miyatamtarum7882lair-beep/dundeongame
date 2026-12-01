@@ -55,7 +55,7 @@ const TIER_STYLE = {
 // view.overlays は DungeonView.draw が作る（各敵の足元の画面座標）
 // hitsOf(u)：その子を倒すまでの、いまの武器での目安の回数（頭上に「あと◯発」）
 // touchOf(u)：拳のとき、その子のチャームポイントに触れてしまう確率（頭上に「さわり◯%」）
-export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null, touchOf = null, dirOf = null, bodyOf = null) {   // bodyOf：胸・お尻の大きさ（combat.bodyTagOf。2026-12-01）   // dirOf：得意な向き（combat.dirTagOf）
+export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null, touchOf = null, dirOf = null, bodyOf = null, comboOf = null) {   // comboOf：「♥組」の札（相方が、いまもいるときだけ。2026-12-01）   // bodyOf：胸・お尻の大きさ（combat.bodyTagOf。2026-12-01）   // dirOf：得意な向き（combat.dirTagOf）
   g.save();
   g.textAlign = 'left';
   g.textBaseline = 'alphabetic';
@@ -207,21 +207,22 @@ export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null,
       g.textAlign = 'left';
     }
     // 女の子の組（2026-11-28。combatGirlCombo.comboTags）：その階に組の相方がいる子は、名前の上に「♥組」
-    if (u.comboTag) {
+    const comboTag = comboOf ? comboOf(u) : u.comboTag;
+    if (comboTag) {
       g.font = `bold 11px ${B.ui.fontFamily}`;
       g.textAlign = 'center';
       g.strokeStyle = 'rgba(40, 0, 24, 0.95)';
       const ty = baseY - 17 - (u.elite ? 15 : 0);
-      g.strokeText(u.comboTag.text, o.x, ty);
-      g.fillStyle = u.comboTag.trio ? '#ffd36b' : u.comboTag.color ?? '#ff8fc8';
-      g.fillText(u.comboTag.text, o.x, ty);
+      g.strokeText(comboTag.text, o.x, ty);
+      g.fillStyle = comboTag.trio ? '#ffd36b' : comboTag.color ?? '#ff8fc8';
+      g.fillText(comboTag.text, o.x, ty);
       g.textAlign = 'left';
     }
     // 勢いづいた敵：名前の上に、強くなった分だけハートが並ぶ
     for (let i = 0; i < power; i++) {
       const beat = 1 + 0.15 * Math.max(0, Math.sin(time * 5 + i * 0.7));
       g.save();
-      g.translate(o.x - ((power - 1) * 11) / 2 + i * 11, baseY - 22 - (u.elite ? 16 : 0) - (u.comboTag ? 15 : 0));   // 2026-11-29：札（エリート・♥組）の、さらに上
+      g.translate(o.x - ((power - 1) * 11) / 2 + i * 11, baseY - 22 - (u.elite ? 16 : 0) - (comboTag ? 15 : 0));   // 2026-11-29：札（エリート・♥組）の、さらに上
       g.scale(beat, beat);
       g.shadowColor = theme.main;
       g.shadowBlur = 6;

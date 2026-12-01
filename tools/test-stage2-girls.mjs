@@ -65,8 +65,8 @@ for (const id of STAGE2) {
     else { assert.ok(w2[e.id] < 0.5, `${e.id} はステージ 2 には少しだけ`); }
   }
   assert.ok(w2.princess < w2.nekoMaid, 'おひめさま（分身）は少し出にくい');
-  assert.ok(stageRoster('brothel').has('headMaid') && !stageRoster('brothel').has('thiefChan'), 'ステージ 4 は、ステージ 4 の子（2026-12-01）');
-  assert.ok(stageRoster('boudoir').has('thiefChan') && stageRoster('boudoir').has('headMaid'), 'まだ子のいないステージは、そこまでの子みんな');
+  assert.ok(stageRoster('mansion').has('headMaid') && !stageRoster('mansion').has('thiefChan'), 'ステージ 4（屋敷）は、ステージ 4 の子（2026-12-01）');
+  assert.ok(stageRoster('brothel').has('thiefChan') && stageRoster('brothel').has('headMaid'), 'まだ子のいないステージ（大娼館）は、そこまでの子みんな');
   assert.ok(stageRoster('district').has('witchSuccubus') && !stageRoster('district').has('nekoMaid'), 'ステージ 3 は、ステージ 3 の子（2026-11-27）');
 }
 

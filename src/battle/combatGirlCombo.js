@@ -10,6 +10,7 @@ import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { GIRL_COMBOS, COMBO_BY_ID2, combosWith } from '../data/girlCombos.js';
 import { addMeter } from './girls/common.js';
+import { spawnFoxClone } from './girls/stage4/foxClones.js';
 import { weakMul } from './weakness.js';
 import { treeMul, treeComplete, lapsDone, wantBranch } from './skillTree.js';
 
@@ -203,6 +204,50 @@ export const girlComboMethods = {
         });
         break;
       }
+      // 2026-12-01（屋敷の組）：運ぶ・付けられ物・下敷き・狐の分身
+      case 'carry': {
+        const u = who(f.who);
+        if (!alive(this, u) || this.bound) break;
+        this.later(0.2, () => {
+          if (!alive(this, u) || this.bound || this.defeated) return;
+          if (f.to === 'fountain' && this.fountain?.()) this.fountainCarry?.(u);
+          else {
+            // 相方（または、その子）のとなりへ、運ばれる／呼び出される
+            const cell = this.freeTilesAround(u.tx, u.ty, 1, 1, true)?.sort((p, q) => chebyshev(p.x, p.y, hero.tx, hero.ty) - chebyshev(q.x, q.y, hero.tx, hero.ty))[0];
+            if (!cell) return;
+            const from = this.body(hero);
+            hero.moveTo(cell.x, cell.y);
+            hero.fromX = cell.x;
+            hero.fromY = cell.y;
+            this.exp.refresh?.();
+            this.exp.camera?.snap?.(this.exp.heroFeet(), this.exp.map);
+            this.fx({ type: 'flow', from, to: this.body(hero), shapes: ['heart', 'star'], colors: [this.theme(u).main, '#ffffff'], count: 14, size: [4, 8], life: 0.4, glow: true });
+            this.fx({ type: 'callout', x: this.body(hero).x, y: this.head(hero).y - 100, text: `${u.name}のそばへ、連れていかれた`, color: this.theme(u).main, size: 18, life: 1.6 });
+            this.emit('se', { id: 'heroWarp', gain: 0.8 });
+          }
+        });
+        break;
+      }
+      case 'gear': {
+        const u = who(f.who);
+        if (alive(this, u)) this.later(1.0, () => { if (alive(this, u)) this.gearPut?.(u, f.id); });
+        break;
+      }
+      case 'under': {
+        const u = who(f.who);
+        if (!alive(this, u)) break;
+        const turns = f.turns ?? 3;
+        this.save.currentRun.bodyUnder = { by: u.id, until: (this.exp.turnCount ?? 0) + turns, part: f.part ?? 'bust' };
+        this.fx({ type: 'callout', delay: 0.6, x: hb.x, y: hy - 96, text: `${f.part === 'hip' ? 'お尻' : '胸'}の下敷きに……（${turns} ターン動けない。叩くと早く抜ける）`, color: '#ff4fa3', size: 17, life: 2.0 });
+        this.emit('se', { id: 'bodyUnder', delay: 0.5, gain: 0.9 });
+        break;
+      }
+      case 'clone': {
+        const u = who(f.who);
+        if (!alive(this, u)) break;
+        for (let k = 0; k < (f.n ?? 1); k++) if (alive(this, u)) spawnFoxClone(this, u, { hpMul: 0.3, max: 3 });   // 狐の分身（その子のぶん）
+        break;
+      }
       case 'density': {
         const dg = this.addDensity(f.n);
         this.densityPopup?.(dg, 2);
@@ -359,16 +404,26 @@ export const girlComboMethods = {
     this.comboTags();
   },
 
-  /** 頭の上の「♥組」の札：その階に、組の相方がいる子 */
+  /** 頭の上の「♥組」の札：その階に、組の相方がいる子（2026-12-01：相方は、生きていて・眠っていない子だけ。表示のたびにも確かめる：comboTagLive） */
   comboTags() {
     const ex = this.exp;
     const here = new Map();
-    for (const u of ex.units) if (u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null) here.set(u.speciesId, u);
+    for (const u of ex.units) if (u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && !u.dormant) here.set(u.speciesId, u);
     for (const u of ex.units) {
       if (u.kind !== 'enemy') continue;
       const E = combosWith(u.speciesId).sort((p, q) => q.members.length - p.members.length).find((c) => c.members.every((m) => m === u.speciesId || here.has(m)));   // 3 人そろっていれば、3 人組を先に
-      u.comboTag = E ? { text: `♥組・${E.name}`, color: this.theme(u).main, trio: E.members.length >= 3 } : null;
+      u.comboTag = E ? { text: `♥組・${E.name}`, color: this.theme(u).main, trio: E.members.length >= 3, members: E.members } : null;
     }
+  },
+
+  /** その子の「♥組」の札を、いま出してよいか（相方が、いまもこの階で生きている）。出せなければ札を消す */
+  comboTagLive(u) {
+    const tag = u?.comboTag;
+    if (!tag) return null;
+    if (u.hp <= 0) { u.comboTag = null; return null; }
+    const ok = (tag.members ?? []).every((m) => m === u.speciesId || this.exp.units.some((o) => o !== u && o.kind === 'enemy' && o.hp > 0 && o.decoyOf == null && !o.dormant && o.speciesId === m));
+    if (!ok) { u.comboTag = null; return null; }
+    return tag;
   },
 
   // ---------------- 3 人組 ----------------

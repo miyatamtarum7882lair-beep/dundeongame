@@ -292,6 +292,8 @@ export const SE_TABLE = {
   fountainPlunge: { synth: 'fountainPlunge', gain: 1.0, spatial: false },   // 泉に浸けられた（2026-12-01）
   fountainSqueeze: { synth: 'fountainSqueeze', gain: 0.95, spatial: false },   // 泉の絞り（2026-12-01）
   slimeCrawl: { synth: 'slimeCrawl', gain: 0.7, spatial: true },   // 雫が泉へ這う（2026-12-01）
+  slimePlant: { synth: 'slimePlant', gain: 1.0, spatial: false },   // ドレインスライムを植えつけられた（2026-12-01）
+  slimeBurst: { synth: 'slimeBurst', gain: 1.1, spatial: false },   // ドレインスライムの大噴出（2026-12-01）
   trapSnap: { synth: 'trapSnap', gain: 1.0, spatial: false },   // 罠にかかった（2026-12-01）
   cageLock: { synth: 'cageLock', gain: 1.0, spatial: false },   // ハートの檻が降りる（2026-12-01）
   cageOpen: { synth: 'cageOpen', gain: 0.9, spatial: false },   // 檻がほどける（2026-12-01）

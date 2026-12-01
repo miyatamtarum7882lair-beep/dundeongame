@@ -340,6 +340,23 @@ export const B = deepFreeze(withStage1Rework({
   pursuer: { minDrain: 1, delayTurns: 14, collarDelay: 5, levelAdd: 4 },
   // 祭壇：ときどき部屋に置いてある。調べる（上に乗る）と、その階の全域が見える（代償は無し）
   altar: { chance: 0.4 },
+  // 運ばれる先（2026-12-01。battle/combatCarryDest.js）：運べる子は、その階にある先へ運ぶ。prefer：子ごとの好きな行き先（無ければ、近い先）
+  //   seek：主人公からこのマス以内の先だけ／chance：木馬・大釜の予告の確率（泉は fountain.carryChance）／steps・stepSec：運ぶ歩数と速さ
+  //   horse：お仕置き部屋の木馬（turns 動けない・spill 毎ターン・mpRate）／cauldron：魔女の大釜（shrinkTurns・rolls くじの回数・spill）
+  carryDest: {
+    seek: 12, chance: 0.3, steps: 10, stepSec: 0.28,
+    prefer: { tamer: 'horse', hoseOnee: 'horse', headMaid: 'horse', milkMama: 'cauldron', oldFox: 'cauldron', bustFox: 'fountain', peonyFox: 'fountain' },
+    horse: { turns: 4, spill: 1, mpRate: 0.04 },
+    cauldron: { shrinkTurns: 6, rolls: 3, spill: 3 }
+  },
+  // ドレインスライムの呪文（2026-12-01。battle/combatDrainSlime.js）：魔女（casters）が、主人公の体内にスライムを植えつける
+  //   chance・range・cdTurns：唱える／turns：大噴出までのターン／expPerTurn：毎ターン吸う経験値（こぼれ 1 つぶんの割合）／everyStat・stat：能力を吸う間と量
+  //   大噴出：burstDrops（特大のスライムの数）・burstSpill（さらにまき散らす つぶん。技能・ノードも）・burstPinned・burstBoost（女の子が強くなる）・burstDensity・burstWeak（こぼし癖）
+  drainSlime: {
+    casters: ['witchSuccubus'], chance: 0.25, range: 4, cdTurns: 12, turns: 100, expPerTurn: 0.4, everyStat: 10,
+    stat: { rp: { rate: 0.08, min: 10 }, mpMax: { rate: 0.08, min: 1 }, guard: { rate: 0.12, min: 1 }, resist: { flat: 6 } },
+    burstDrops: 14, burstSpill: 8, burstPinned: 3, burstBoost: 1.2, burstDensity: 400, burstWeak: 30
+  },
   // 罠の作り直し（2026-12-01。battle/combatTrapHarvest.js）：かかったら、そのまま収穫される
   //   cageSec：ハートの檻（リアルタイムの秒）／cageShotEvery・cageAimSec・cageShotDist・cageShotSpeed：檻の弾
   //   pitTurns・pitSpill：蜜壺の穴／chainSeek・chainTurns：引き寄せの鎖／alarmSummon・summonN：呼ばれる人数／slickTurns：ぬるぬるの道
@@ -360,7 +377,8 @@ export const B = deepFreeze(withStage1Rework({
     chance: 0.5, pull: 3, nearDrip: 1, onDrip: 2, onMpRate: 0.03,
     offerPts: { charm: 1, cruel: 1, tease: 1 }, statMul: 4, pieceMul: 6,
     carriers: ['milkMama', 'bustFox', 'peonyFox', 'oldFox', 'headMaid', 'hoseOnee', 'tamer'], carryChance: 0.3, seek: 10, steps: 8, stepSec: 0.28, cdTurns: 8,
-    squeeze: { pulses: 4, gap: 0.55, drops: 2, mpRate: 0.06, stat: { rp: { rate: 0.12, min: 20 }, mpMax: { rate: 0.15, min: 1 }, guard: { rate: 0.2, min: 1 }, resist: { flat: 10 } } }
+    // 2026-12-01：大きく（前は 4 拍・2 つぶん・最後だけ能力）。statPulses：能力も絞る拍・piece：最後に技能かノードも・boost：泉が満ちると、その階の子が強くなる・density・soakTurns（ずぶ濡れ）
+    squeeze: { pulses: 6, gap: 0.6, drops: 3, mpRate: 0.08, statPulses: [2, 5], piece: true, boost: 1.1, density: 150, soakTurns: 4, stat: { rp: { rate: 0.12, min: 20 }, mpMax: { rate: 0.15, min: 1 }, guard: { rate: 0.2, min: 1 }, resist: { flat: 10 } } }
   },
   // レリック（data/relics.js・battle/relicSystem.js。2026-11-24）：宝箱（chestChance で 1 階に 1 つ）を開けると、offer 個から 1 つ選ぶ
   //   cursedChance：候補に呪い（代償つき）が 1 つ混ざる確率。trinketMax・cursedMax：同じ物を重ねられる数（技能のものは、その max）
@@ -2199,6 +2217,39 @@ export const B = deepFreeze(withStage1Rework({
       equipChance: 0.4
     },
     // ステージ4：大娼館 桃源楼。7 階建て。1 階はロビー、2〜7 階は 10 種類の階から（data/brothelFloors.js）
+    // ステージ 4：夢見の屋敷（2026-12-01。docs/new-stage4/plan.md）。6 階。部屋ごとに種類があり、棟（階のくじ）で出やすい部屋が変わる
+    //   女の子はステージ 4 の 16 人（メイド長がボス）。屋敷ぜんたいのしくみ（おもてなし・決まり・巡回・鍵）は、あとで
+    mansion: {
+      enemyLevelAdd: 12,
+      // 部屋のしくみ（battle/combatMansion.js）
+      //   noboseMax：のぼせの満タン（大浴場の湯気の 1 歩で +1。湯気の外で 1 ターン noboseCool 下がる）・noboseTurns：湯あたりで動けない・noboseLure：気づく子
+      //   runeCool：魔法陣が効くまでの間・runeShrink：小さくなるターン・runeDensity：経験値の濃さ／toriiFoxChance：鳥居で狐のそばへ化かされる
+      //   bedHeal・bedCool・bedLure：客室のベッド
+      rooms: { noboseMax: 6, noboseCool: 1, noboseTurns: 2, noboseLure: 2, runeCool: 3, runeShrink: 4, runeDensity: 60, toriiFoxChance: 0.4, bedHeal: 0.08, bedCool: 6, bedLure: 1,
+        // 2 回目：chair（大食堂の椅子）・shelfEvery（書庫の本棚が動く間）・sheet（洗濯場）・danceChance・drowse（音楽室の眠気）・clockEvery（時計塔の鐘）・confess（告解室）・vine（温室）
+        chairHeal: 0.06, chairCool: 5, chairRange: 6, chairMpRate: 0.08, shelfEvery: 8, sheetChance: 0.25, sheetRange: 7, sheetPull: 3, danceChance: 0.35,
+        drowseMax: 6, drowseTurns: 2, clockEvery: 24, confessTurns: 3, confessCool: 12, vineChance: 0.35, vineDensity: 15 },
+      // 庭園の花壇（草原の花畑と同じ。combatFloor.flowerStep）
+      flowers: { mpHeal: 0.03, density: 10, lureRange: 7, lureChance: 0.35 },
+      // 強敵：大娼館と同じく、1 階から、1 階に 2 体まで
+      strong: { minFloor: 1, maxPerFloor: 2, guarantee: [], guaranteeChance: 0.5 },
+      dungeon: {
+        layout: 'mansion',
+        width: 64,
+        height: 46,
+        floorsPerDungeon: 6,
+        hpPerFloor: 0.2,
+        fovRadius: 7,
+        rooms: { min: 9, max: 12, attempts: 160, minSize: 6, maxSize: 10 },
+        halls: { min: 0, max: 1, minW: 12, maxW: 15, minH: 9, maxH: 11 },
+        corridorWidth: { min: 2, max: 2 },
+        extraCorridorRate: 0.35,
+        enemiesPerFloor: { min: 5, max: 7, perFloor: 0.4 },   // 部屋が多いので、大娼館より少し多め
+        packSize: { min: 1, max: 2 },
+        reinforce: { everyTurns: 26, maxEnemies: 10, minPathDist: 10 },
+        aggroRange: 9
+      }
+    },
     brothel: {
       enemyLevelAdd: 15,
       // よく出る子：結界を張る強敵・メイド・バニー・サキュバス（重み ×mul）
@@ -2231,34 +2282,6 @@ export const B = deepFreeze(withStage1Rework({
       barrierMirrorRange: 3,     // 主人公から鏡まで、このマス以内で張られた結界は、鏡に映ってもう 1 組できる
       // 呼び鈴：鳴らすと近くの子が来る（noise マス）。代わりに、ボーイさんがお世話してくれる：MP 回復・チップ（tip × 階）・階段の場所
       bell: { noise: 10, mpHeal: 0.15, tip: 20 }
-    },
-    // ステージ5：夢魔の寝室（夢のいちばん深いところ）。4 階
-    boudoir: {
-      enemyLevelAdd: 10,
-      memoryBias: 0.5,           // 負け癖 1 段ごとに、その子の出やすさ +50%（甘い思い出）
-      dungeon: {
-        layout: 'boudoir',
-        width: 64,
-        height: 46,
-        floorsPerDungeon: 4,
-        hpPerFloor: 0.27,        // （仮）夢魔の寝室は、あとで個別に決める
-        fovRadius: 6,
-        corridorWidth: { min: 2, max: 2 },
-        extraCorridorRate: 0.3,
-        enemiesPerFloor: { min: 3, max: 5, perFloor: 0.5 },
-        packSize: { min: 1, max: 2 },
-        reinforce: { everyTurns: 28, maxEnemies: 8, minPathDist: 10 },
-        aggroRange: 9
-      },
-      // 移ろう通路：通路は 2 組。両方開いている shiftEvery ターン → 片方の組が消える closeTurns ターン → … をくり返す（部屋はそのまま）
-      shiftEvery: 12,
-      closeTurns: 8,
-      // 目覚めのしるし：need 個踏むと出口が現れる。それより多く踏むと、出口が近くへ移る
-      wake: { need: 2, tiles: { min: 3, max: 4 } },
-      // 夢の深さ：経験値の濃さ depthDensity で最も深い。深いほど、出口は遠くに現れる（minDist〜maxDist マス）
-      depth: { depthDensity: 900, minDist: 6, maxDist: 34 },
-      // 偽の出口：踏むと「起きた……と思った？♡」。遠くの部屋へ戻され、ambush 体に囲まれる。濃さ +density
-      fakeExit: { min: 2, max: 2, ambush: 2, density: 60, minPathDist: 12 }
     }
   },
   dungeon: {

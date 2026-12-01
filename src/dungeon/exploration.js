@@ -132,7 +132,6 @@ export class Exploration extends Emitter {
     const themeFavor = theme ? B.floorThemes.themes[theme.id]?.favor : null;   // 特別な階の、よく出る子（姫のお茶会：分身・メイド）
     if (themeFavor) weights = Object.fromEntries(Object.entries(weights).map(([k, v]) => [k, v * (themeFavor[k] ?? 1)]));
     this.night = null;
-    this.dream = null;
     this.district = null;
     const gen = arena
       ? generateArena(arena.enemies.length)
@@ -194,17 +193,19 @@ export class Exploration extends Emitter {
     if (!arena) this.announceTerrain(gen);   // ステージ 2 の地形（草原・森・川辺・姫の庭園）
     this.reinforceTurns = 0;
     this.specialTiles = gen.specialTiles ?? [];   // 特別な階のマス（ルーレット・必殺技の印）
+    this.mansion = arena ? null : gen.mansion ?? null;   // 夢見の屋敷の部屋（2026-12-01。dungeon/mansionRooms.js）
     this.pickups = arena ? [] : makeFloorPickups(this, gen, floor, B);   // 床に落ちているお金・装備
     this.floorTraps = arena || gen.boss ? [] : makeFloorTraps(this, gen, floor, B);   // 床のトラップ（踏むまで分からない。ボスの庭園には無い）
     if (!arena) this.setupDistrict(gen);   // 繁華街：夜・客引き
-    if (!arena) this.setupBoudoir(gen);    // 夢魔の寝室：移ろう通路・目覚めのしるし
     if (!arena) this.placeAltar(gen);      // 祭壇：調べると、その階の全域が見える
-    this.fountain = arena || gen.boss ? null : this.placeFountain(gen);   // 捧げの泉（2026-12-01。battle/combatFountain.js）
+    this.fountain = arena || gen.boss ? null : gen.mansion?.fountain ? { ...gen.mansion.fountain, offered: 0 } : this.placeFountain(gen);   // 屋敷：大浴場の源泉・庭園の噴水   // 捧げの泉（2026-12-01。battle/combatFountain.js）
     if (!arena && !gen.boss) this.placeKissStatues(gen);   // 口づけの像（2026-12-01。battle/combatTrapHarvest.js）
     this.floorStart = { x: gen.start.x, y: gen.start.y };   // 来た階段（大物・追ってくる子は、ここから来る）
     if (!arena) this.preparePursuer();     // 前の階でいちばん吸った子が、匂いを追ってくる
     if (!arena && relicEff(save).stairsAtStart) this.revealStairs(null);   // 呪い「見張られの首輪」：階段がすぐ分かる
     this.combat.floorStart(theme);
+    this.combat.mansionFloorStart?.();   // 夢見の屋敷：この階の棟と部屋
+    if (!arena) this.combat.drainSlimeFloor?.();   // 体内のスライム：植えつけた魔女が、次の階にも来る（2026-12-01）
     this.traps = [];   // ずるっこ悪魔ちゃんの罠 { x, y, species, turns, color }
     // 大広間：桃色の霧が漏れていて、入ると甘い香りで MP が回復する代わりに、敵に囲まれる
     this.halls = (gen.rooms ?? []).filter((r) => r.hall).map((r) => {
@@ -234,7 +235,6 @@ export class Exploration extends Emitter {
     this.enemyPhase = null;
     this.merchant = null;
     this.night = null;
-    this.dream = null;
     this.floorDetour = null;
     this.floorBoost = {};
     this.pendingPursuer = null;
@@ -486,7 +486,8 @@ export class Exploration extends Emitter {
     const run = this.save.currentRun;
     if (floor < this.dcfg.floorsPerDungeon) return null;
     const roster = stageRoster(run.stageId);
-    const def = ENEMIES.find((e) => e.boss && roster.has(e.id));
+    const no = STAGES.find((s) => s.id === run.stageId)?.no ?? 1;
+    const def = ENEMIES.find((e) => e.boss && roster.has(e.id) && (e.stage ?? 1) === no);   // そのステージの子のボスだけ（2026-12-01：まだ子のいないステージには、ボスはいない）
     if (!def || this.units.some((u) => u.kind === 'enemy' && u.speciesId === def.id && u.boss)) return null;
     if (this.hero) this.heroDist = bfsDistances(this.map.w, this.map.h, this.walk, this.hero.tx, this.hero.ty);   // 階のはじめは、距離の地図がまだ無い（前の階のまま）ので作り直す
     const spot = this.map?.bossSpot;   // ボスの庭園：玉座
@@ -999,158 +1000,6 @@ export class Exploration extends Emitter {
     c.actedThisTurn = true;
     this.endHeroAction(null);
     return true;
-  }
-
-  // ---- 夢魔の寝室（ステージ4）----
-  // 出口は、目覚めのしるしを集めるまで現れない。通路は shiftEvery ターンごとに入れ替わる。偽の出口に気をつける
-  setupBoudoir(gen) {
-    const SC = stageCfg(this.B, this.save.currentRun.stageId);
-    if (!SC.wake || !gen.shift) return;
-    const s = gen.stairs;
-    this.map.tiles[s.y * this.map.w + s.x] = TILE.FLOOR;   // しるしを集めるまで、出口は無い
-    this.dream = { phase: 0, turns: 0, wakes: 0, need: SC.wake.need, exit: null, masks: gen.shift.masks, roomMask: gen.shift.roomMask };
-  }
-
-  /** 夢の深さ（0〜1）：経験値が濃いほど深い */
-  dreamDepth() {
-    const D = stageCfg(this.B, this.save.currentRun.stageId).depth;
-    if (!D) return 0;
-    return clamp((this.save.currentRun.expDensity ?? 0) / D.depthDensity, 0, 1);
-  }
-
-  /** 通路が入れ替わる */
-  tickDream() {
-    const d = this.dream;
-    if (!d) return;
-    const SC = stageCfg(this.B, this.save.currentRun.stageId);
-    if (!SC.shiftEvery) { this.dream = null; return; }   // 冒険が終わって、別のステージに戻った
-    d.turns += 1;
-    // 両方開いている（shiftEvery ターン）→ 組 0 だけ（closeTurns）→ 両方 → 組 1 だけ → …
-    const len = d.phase % 2 === 0 ? SC.shiftEvery : SC.closeTurns;
-    if (d.turns < len) return;
-    d.turns = 0;
-    this.shiftDream();
-  }
-
-  shiftDream() {
-    const d = this.dream;
-    d.phase = (d.phase + 1) % 4;
-    const map = this.map;
-    const both = d.phase % 2 === 0;
-    const open = both ? null : d.masks[d.phase === 1 ? 0 : 1];
-    for (let k = 0; k < map.tiles.length; k++) {
-      if (d.roomMask[k] || map.tiles[k] === TILE.STAIRS) continue;
-      if (!d.masks[0][k] && !d.masks[1][k]) continue;
-      map.tiles[k] = both || open[k] ? TILE.FLOOR : TILE.WALL;
-    }
-    // 閉じた通路にいた子は、近くの床へ押し出される
-    for (const u of this.units) {
-      if (map.isWalkable(u.tx, u.ty)) continue;
-      const c = this.nearestOpen(u.tx, u.ty, u);
-      if (!c) continue;
-      u.tx = c.x;
-      u.ty = c.y;
-      u.fromX = c.x;
-      u.fromY = c.y;
-    }
-    this.travel = null;
-    map.computeEdges();
-    this.emit('dreamShift', { phase: d.phase });
-    this.refresh();
-  }
-
-  nearestOpen(x, y, self = null) {
-    for (let r = 1; r <= 12; r++) {
-      for (let dy = -r; dy <= r; dy++) {
-        for (let dx = -r; dx <= r; dx++) {
-          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-          const u = this.unitAt(x + dx, y + dy);
-          if (this.map.isWalkable(x + dx, y + dy) && (!u || u === self)) return { x: x + dx, y: y + dy };
-        }
-      }
-    }
-    return null;
-  }
-
-  /** 目覚めのしるしを踏んだ：need 個で出口が現れる。それより多ければ、出口が近くへ移る */
-  onWake() {
-    const d = this.dream;
-    if (!d) return;
-    d.wakes += 1;
-    if (d.wakes < d.need) {
-      this.emit('dreamWake', { wakes: d.wakes, need: d.need, exit: false });
-      return;
-    }
-    this.placeDreamExit(d.wakes > d.need);
-    this.emit('dreamWake', { wakes: d.wakes, need: d.need, exit: true, closer: d.wakes > d.need });
-  }
-
-  /** 出口を置く。夢が深いほど遠く（closer：近くへ） */
-  placeDreamExit(closer = false) {
-    const d = this.dream;
-    const D = stageCfg(this.B, this.save.currentRun.stageId).depth;
-    if (!D) { this.dream = null; return null; }   // 冒険が終わって、別のステージに戻った
-    const map = this.map;
-    if (d.exit) map.tiles[d.exit.y * map.w + d.exit.x] = TILE.FLOOR;
-    const depth = closer ? 0 : this.dreamDepth();
-    const want = Math.round(D.minDist + (D.maxDist - D.minDist) * depth);
-    const cells = [];
-    for (let k = 0; k < map.tiles.length; k++) {
-      if (!d.roomMask[k] || map.tiles[k] !== TILE.FLOOR) continue;
-      const x = k % map.w;
-      const y = (k - x) / map.w;
-      const dist = this.heroDist[k];
-      if (dist < 3 || this.unitAt(x, y) || this.specialTiles.some((t) => t.x === x && t.y === y)) continue;
-      cells.push({ x, y, gap: Math.abs(dist - want) });
-    }
-    cells.sort((a, b) => a.gap - b.gap);
-    const pick = cells[Math.floor(Math.random() * Math.min(6, cells.length))];
-    if (!pick) return null;
-    map.tiles[pick.y * map.w + pick.x] = TILE.STAIRS;
-    map.explored[pick.y * map.w + pick.x] = 1;
-    d.exit = { x: pick.x, y: pick.y };
-    map.stairs = d.exit;
-    this.refresh();
-    return d.exit;
-  }
-
-  /** 偽の出口を踏んだ：遠くの部屋へ戻され、囲まれる */
-  onFakeExit() {
-    const F = stageCfg(this.B, this.save.currentRun.stageId).fakeExit;
-    const d = this.dream;
-    if (!F || !d) return;
-    const map = this.map;
-    const cells = [];
-    for (let k = 0; k < map.tiles.length; k++) {
-      if (!d.roomMask[k] || map.tiles[k] !== TILE.FLOOR || this.heroDist[k] < F.minPathDist) continue;
-      const x = k % map.w;
-      const y = (k - x) / map.w;
-      if (!this.unitAt(x, y)) cells.push({ x, y });
-    }
-    const c = cells[Math.floor(Math.random() * cells.length)];
-    if (c) {
-      const h = this.hero;
-      h.tx = c.x;
-      h.ty = c.y;
-      h.fromX = c.x;
-      h.fromY = c.y;
-      this.travel = null;
-    }
-    this.refresh();
-    let came = 0;
-    const crowd = [];
-    for (let i = 0; i < F.ambush; i++) {
-      const spot = this.freeNear(this.hero.tx, this.hero.ty);
-      const sp = this.randomSpecies();
-      if (!sp || (spot.x === this.hero.tx && spot.y === this.hero.ty)) continue;
-      const e = this.spawnEnemy(sp, spot.x, spot.y);
-      if (e) { e.lured = true; came += 1; crowd.push(e); }
-    }
-    this.adventurersWithCrowd(crowd);
-    this.combat.addDensity?.(F.density);
-    this.camera.snap(this.heroFeet(), this.map);
-    this.emit('fakeExit', { came });
-    this.refresh();
   }
 
   /** 夜まであと何ターンか（繁華街でなければ null。もう夜なら 0） */
@@ -2091,7 +1940,6 @@ export class Exploration extends Emitter {
     this.tickPursuer();
     this.tickReinforce();
     this.tickNight();
-    this.tickDream();
     this.tickBrothel();   // 大娼館：扉を通った子・…
     this.combat.bonds.tryStart(1);
     this.emit('turn', this.turnCount);
@@ -2977,8 +2825,8 @@ export class Exploration extends Emitter {
     p.runCount += 1;
     p.rp = (p.rp ?? 0) + Math.round(this.B.baseCamp.rpOnClear * fallRpMul(p, this.B));
     this.cashOutGold('clear');
-    // 夢魔の寝室を抜けた：勇者は目を覚ます
-    if (sid === 'boudoir') {
+    // 最後のステージを抜けた：勇者は目を覚ます（2026-12-01：夢魔の寝室を消して、大娼館が最後に）
+    if (sid === STAGES.at(-1).id) {
       p.awakenings = (p.awakenings ?? 0) + 1;
       this.emit('awaken', { count: p.awakenings });
     }

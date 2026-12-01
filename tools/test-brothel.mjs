@@ -12,13 +12,13 @@ import { reflectArea } from '../src/battle/combatIntents.js';
 import { SKILL_DEFS } from '../src/data/skills.js';
 
 // ---- 並びと解放 ----
-assert.equal(STAGES_BY_ID.brothel.no, 4);
-assert.equal(STAGES_BY_ID.boudoir.no, 5);
+assert.equal(STAGES_BY_ID.mansion.no, 4);   // 2026-12-01：屋敷が 4、大娼館が 5（夢魔の寝室は消した）
+assert.equal(STAGES_BY_ID.brothel.no, 5);
+assert.equal(STAGES_BY_ID.boudoir, undefined);
 assert.equal(B.stages.brothel.dungeon.floorsPerDungeon, 7, '7 階建て');
-assert.ok(stageUnlocked({ stageClears: { district: 1 }, debugSettings: {} }, 'brothel'));
-assert.ok(!stageUnlocked({ stageClears: { district: 1 }, debugSettings: {} }, 'boudoir'));
-assert.ok(stageUnlocked({ stageClears: { brothel: 1 }, debugSettings: {} }, 'boudoir'));
-assert.ok(stageUnlocked({ stageClears: { mirror: 1 }, debugSettings: {} }, 'boudoir'), '鏡の迷宮を抜けた記録は、引き継ぐ');
+assert.ok(stageUnlocked({ stageClears: { district: 1 }, debugSettings: {} }, 'mansion'));
+assert.ok(!stageUnlocked({ stageClears: { district: 1 }, debugSettings: {} }, 'brothel'));
+assert.ok(stageUnlocked({ stageClears: { mansion: 1 }, debugSettings: {} }, 'brothel'));
 
 // ---- 階：10 種類、それぞれ名前。2〜7 階は重ならない ----
 assert.equal(BROTHEL_FLOORS.length, 10);

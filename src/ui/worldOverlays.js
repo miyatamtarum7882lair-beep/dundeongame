@@ -7,7 +7,6 @@ import { HERO_BADGES } from '../data/stage1Rework.js';
 
 export function createWorldOverlays({ B, save, combat, exploration, battleFx, clock, isTitle }) {
   function drawNightTint(g) {
-    drawDreamTint(g);
     const n = exploration.night;
     if (!n) return;
     const k = n.fallen ? 1 : Math.min(1, n.turns / Math.max(1, n.at));
@@ -28,7 +27,6 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     g.restore();
   }
 
-  // 夢魔の寝室：夢が深い（経験値が濃い）ほど、画面がとろけて、縁から桃色がにじむ
   function drawDreamTint(g) {
     if (!exploration.dream) return;
     const k = exploration.dreamDepth();
@@ -390,30 +388,6 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     for (const tile of tiles) {
       if (!exploration.map.explored[tile.y * exploration.map.w + tile.x]) continue;
       const p = battleFx.toScreen(tile.x * T + T / 2, tile.y * T + T - 10);
-      if (tile.kind === 'fakeExit') continue;   // 偽の出口は、本物と同じ見た目（dungeonView が描く）
-      if (tile.kind === 'wake') {
-        // 目覚めのしるし：鈴のような光
-        const vis = exploration.map.isVisible(tile.x, tile.y);
-        const bob = Math.sin(t * 3 + tile.x) * 4;
-        g.save();
-        g.globalAlpha = vis ? 1 : 0.4;
-        g.shadowColor = '#fff6c8';
-        g.shadowBlur = 16 + 6 * Math.sin(t * 4);
-        const glow = g.createRadialGradient(p.x, p.y - 26 + bob, 2, p.x, p.y - 26 + bob, 26);
-        glow.addColorStop(0, 'rgba(255, 246, 200, 0.85)');
-        glow.addColorStop(1, 'rgba(255, 246, 200, 0)');
-        g.fillStyle = glow;
-        g.beginPath();
-        g.arc(p.x, p.y - 26 + bob, 26, 0, Math.PI * 2);
-        g.fill();
-        g.fillStyle = '#fff6c8';
-        g.font = `bold 34px ${B.ui.fontFamily}`;
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillText('✧', p.x, p.y - 26 + bob);
-        g.restore();
-        continue;
-      }
       if (tile.kind === 'soulScent') {
         // 魂の残り香：その子の色の、ゆらめく甘い霧とハート（期限が近いほど薄く）
         const vis = exploration.map.isVisible(tile.x, tile.y);

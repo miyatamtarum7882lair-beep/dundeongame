@@ -778,6 +778,180 @@ export const GIRL_COMBOS = [
       after: '「ごちそうさま。……また、宴を開きましょう」',
       fx: [{ do: 'spill', n: 6, piece: true, web: true }, { do: 'swallow', who: 2, range: 5 }, { do: 'web', who: 0, points: 60 }, W('spillHabit', 100)]
     }
+  }),
+  // ================= 夢見の屋敷（ステージ 4）の組（2026-12-01）。show：組ごとの固有の演出（battle/comboShows.js） =================
+  //   新しい効果：carry { to: 'fountain'|'partner', who }（運ぶ）・gear { who, id }（付けられ物）・under { who, part, turns }（下敷き）・clone { who, n }（狐の分身）
+  P({
+    id: 'wetThighCage', members: ['wetMaid', 'skirtMaid'], name: '濡れた太ももの檻', attr: 'foot', shapes: ['drop', 'heart'], show: 'wetThighCage',
+    ai: 'pincer', climax: true, syn: ['pincer', 'soak'],
+    intro: ['ちゅっ♡ ……ほら、びしょびしょ', '濡れたまま、太ももの間へどうぞ'],
+    texts: ['ちゅっ♡', 'ぎゅっ（太もも）', 'ぬるっ♡', 'ぎゅうっ♡', 'こぼれた？', '拾わせません', 'もっと奥♡'],
+    finish: '濡れた太ももの間に、ぜんぶ落としましたね♡',
+    chant: ['ちゅっ♡', 'ぎゅっ♡', 'ぬるっ♡'],
+    fx: [{ at: 'start', do: 'meter', key: 'wetMaid.wet', n: 40, max: 100 }, { at: 'hit', do: 'spill', n: 1, chance: 0.5 }, { do: 'meter', key: 'skirtMaid.peek', n: 30, max: 60 }, W('foot'), W('mouth', 7), ST('limp', 3)],
+    mark: '濡れ太もも癖',
+    event: {
+      title: 'びしょ濡れの太ももで',
+      see: '「投げキッスで濡れた体を……太ももで、ぎゅっと絞りましょうか」',
+      tease: ['濡れたメイドの唇が、首すじを何度もついばむ', 'たくし上げたスカートの奥、濡れた太ももに、きつく挟まれる', '「こぼれたものは、太ももの間に。……もう、拾えませんね」'],
+      peak: '「「ぎゅうっ……♡ 出ちゃいましたね♡」」',
+      after: '「次も、濡らしてから挟んであげます」',
+      fx: [{ do: 'spill', n: 3 }, W('foot', 21)]
+    }
+  }),
+  P({
+    id: 'walkiesPaw', members: ['tamer', 'brattyMaid'], name: 'お散歩と、お手', attr: 'hand', shapes: ['paw', 'heart'], show: 'walkiesPaw',
+    ai: 'herd', climax: false, syn: ['hunt', 'gaze'],
+    intro: ['はい、首輪♡ お散歩の時間だよ', 'にゃは、ご主人さま、わんちゃんになっちゃった♡'],
+    texts: ['お手♡', 'おかわり♡', 'よしよし♡', 'こっちだよ♡', 'ふせ♡', 'いい子♡', 'にゃは♡'],
+    finish: 'お散歩、上手にできたね♡ ……もう、リードがないと歩けないよね',
+    chant: ['お手♡', 'おすわり♡', 'にゃは♡'],
+    fx: [{ do: 'gear', who: 0, id: 'collarLeash' }, { do: 'meter', key: 'tamer.tame', n: 40, max: 100 }, { do: 'meter', key: 'brattyMaid.rank', n: 1, max: 5 }, W('hand', 14), ST('handLed', 4)]
+  }),
+  P({
+    id: 'cradleFootrest', members: ['milkMama', 'hoseOnee'], name: 'ゆりかごと足置き', attr: 'bust', shapes: ['heart', 'star'], show: 'cradleFootrest',
+    ai: 'guard', climax: true, syn: ['soft', 'mend'],
+    intro: ['ちいちゃくなぁれ……ねんね♡', '小さい子は、足の裏で、なでなでしてあげる'],
+    texts: ['ねんね♡', 'ふみっ♡', 'ちっちゃいね♡', 'ぎゅっ（足の裏）', 'いいこ♡', 'ぽろっ', 'むにゅ♡'],
+    finish: '小さいまま、胸と足の裏で、とろとろ♡',
+    chant: ['ねんね♡', 'ふみっ♡', 'ちいちゃいね♡'],
+    fx: [{ at: 'start', do: 'shrink', turns: 6 }, { at: 'hit', do: 'spill', n: 1, chance: 0.45 }, W('bust'), W('foot', 7), ST('limp', 3)],
+    mark: 'ゆりかご足置き癖',
+    event: {
+      title: '胸に抱かれて、足の裏で',
+      see: '「ちいちゃくなったね。……ほら、ママの胸の上で、ねんね」',
+      tease: ['ミルクのお姉さんの胸に、小さな体ごと沈められる', 'パンストの足の裏が、上から、ゆっくり押しつけられる', '「出していいのよ……ちいちゃいんだから」'],
+      peak: '「「はい、ねんねの前に……ぴゅっ♡」」',
+      after: '「大きくなっても、また小さくしてあげる」',
+      fx: [{ do: 'spill', n: 3, piece: true }, W('bust', 21)]
+    }
+  }),
+  P({
+    id: 'confessSanctify', members: ['maskedNun', 'glassSaint'], name: '懺悔と聖別', attr: 'hip', shapes: ['cross', 'star'], show: 'confessSanctify',
+    ai: 'ambush', climax: true, syn: ['guard', 'taste'],
+    intro: ['……告解室へ。罪を、吐き出しなさい', 'こぼれた罪は、わたくしが清めて、いただきます'],
+    texts: ['懺悔を♡', '罪がひとつ', '吐き出して', '清めます', 'ほら、もっと', '聖別♡', '……許しません'],
+    finish: '懺悔した罪は、ぜんぶ聖女さまのもの',
+    chant: ['懺悔を', '清めます', '罪を♡'],
+    fx: [{ at: 'start', do: 'cage', hp: 5, turns: 6, drain: 0.03 }, { at: 'hit', do: 'spill', n: 1, chance: 0.5 }, { do: 'pick', range: 4 }, { do: 'meter', key: 'maskedNun.sin', n: 3, max: 10 }, W('hip'), W('tempt', 7)],
+    mark: '懺悔の癖',
+    event: {
+      title: '告解室の聖別',
+      see: '「罪は、体から出すものです。……さあ、膝をついて」',
+      tease: ['シスターのお尻が、背中にゆっくり乗ってくる', 'ステンドグラスの光の中、聖女が胸もとで、こぼれた雫を受けとめる', '「最後の罪まで、吐き出しなさい」'],
+      peak: '「「……聖別、完了♡」」',
+      after: '「また罪をためたら、ここへ来なさい」',
+      fx: [{ do: 'spill', n: 3 }, { do: 'pick', range: 5 }, W('hip', 21)]
+    }
+  }),
+  P({
+    id: 'foxPair', members: ['bustFox', 'peonyFox'], name: '二匹の狐のもみくちゃ', attr: 'bust', shapes: ['heart', 'petal'], show: 'foxPair',
+    ai: 'pincer', climax: true, syn: ['pincer', 'soft'],
+    intro: ['ほれ、分身たちも、みんなでぎゅー♡', '牡丹の香りで、目がくらむでしょう？'],
+    texts: ['もみっ♡', 'むぎゅ♡', 'こっちも♡', 'どれが本物？', 'ぱふっ♡', '牡丹♡', 'もみくちゃ♡'],
+    finish: 'どれが本物か分からないまま、おっぱいの海で、こぼしきり♡',
+    chant: ['もみっ♡', 'むぎゅ♡', 'こん♡'],
+    fx: [{ at: 'start', do: 'clone', who: 0, n: 2 }, { at: 'hit', do: 'spill', n: 1, chance: 0.4 }, { do: 'pick', range: 4 }, W('bust'), ST('gazeLocked', 3)],
+    mark: '狐のもみくちゃ癖',
+    event: {
+      title: '狐の群れの中で',
+      see: '「分身も、本物も……みーんな、きみにぎゅっ♡」',
+      tease: ['前も後ろも、狐の胸に押しつぶされる', '牡丹の香りで、どれが本物か、わからなくなる', '「こぼれたのは、分身が拾ってくれるわ」'],
+      peak: '「「こーん……♡ もみくちゃのまま、ぴゅっ♡」」',
+      after: '「また、群れの中へおいで」',
+      fx: [{ do: 'spill', n: 4 }, { do: 'pick', range: 6 }, W('bust', 21)]
+    }
+  }),
+  P({
+    id: 'thousandLullaby', members: ['oldFox', 'milkMama'], name: '千年の子守唄', attr: 'bust', shapes: ['moon', 'heart'], show: 'thousandLullaby',
+    ai: 'guard', climax: false, syn: ['soft', 'breath'],
+    intro: ['よしよし……千年ぶんの、子守唄じゃ', 'ママの胸の上で、ねんねしましょ'],
+    texts: ['ねんねんころり♡', 'むにゅ♡', 'すやすや……', 'おもたい？', 'あったかいでしょ', 'ねんね♡', 'よしよし'],
+    finish: '胸の重みで、目が覚めても、もう動けぬ',
+    chant: ['ねんね♡', 'ころり♡', 'すやすや'],
+    fx: [{ do: 'under', who: 0, part: 'bust', turns: 3 }, ST('charmed', 2), W('bust', 14), { do: 'density', n: 60 }]
+  }),
+  P({
+    id: 'scoreSummon', members: ['smugAngel', 'secretarySucc'], name: '採点と呼び出し', attr: 'mouth', shapes: ['heart', 'card'], show: 'scoreSummon',
+    ai: 'bait', climax: false, syn: ['gaze', 'hunt'],
+    intro: ['はい、ざこ認定♡ 減点ね', 'ざこさんは、わたしのところへ。……呼び出しです'],
+    texts: ['−10点♡', 'ざーこ♡', '呼び出し♡', 'こちらへ', 'また減点', 'ぷぷっ', '名刺どうぞ'],
+    finish: '赤点のざこさんは、秘書室で補習ね♡',
+    chant: ['ざーこ♡', '呼び出し♡', '減点♡'],
+    fx: [{ do: 'carry', to: 'partner', who: 1 }, { do: 'meter', key: 'smugAngel.score', n: 25, max: 100 }, W('mouth', 14), W('gaze', 7), ST('gazeLocked', 3)]
+  }),
+  P({
+    id: 'puppetDance', members: ['latexDoll', 'veilDancer'], name: '操り糸の舞', attr: 'bust', shapes: ['ribbon', 'note'], show: 'puppetDance',
+    ai: 'wave', climax: false, syn: ['gaze', 'power'],
+    intro: ['……糸、つなぎました。踊ってください', 'さあ、わたしと同じ拍で♡'],
+    texts: ['くいっ', 'ステップ♡', 'くるり', '胸の拍♡', '足の拍♡', '……同期', 'しゃらん♡'],
+    finish: '糸に引かれて、ずっと、わたしの舞台で踊るの',
+    chant: ['くいっ', 'しゃらん♡', '同期'],
+    fx: [{ do: 'carry', to: 'partner', who: 1 }, { do: 'gear', who: 1, id: 'goldAnklet' }, ST('gazeLocked', 3), W('gaze', 14), W('bust', 7)]
+  }),
+  P({
+    id: 'backWash', members: ['headMaid', 'wetMaid'], name: 'お背中、お流しします', attr: 'bust', shapes: ['bubble', 'heart'], show: 'backWash',
+    ai: 'herd', climax: true, syn: ['soak', 'taste'],
+    intro: ['お客さま、お湯の支度ができております', '泡で、お背中……いえ、全部、お流ししますね♡'],
+    texts: ['ごしごし♡', 'あわあわ♡', 'ざぶん', 'ぬるっ♡', '流しますね', '絞ります', '泉へ♡'],
+    finish: '泡といっしょに、ぜんぶ泉へ流れていきました',
+    chant: ['ごしごし♡', 'ざぶん', 'あわあわ♡'],
+    fx: [{ at: 'start', do: 'carry', to: 'fountain', who: 0 }, { at: 'hit', do: 'spill', n: 1, chance: 0.4 }, W('bust'), W('mouth', 7)],
+    mark: 'お風呂でお世話され癖',
+    event: {
+      title: '泉の湯船で',
+      see: '「湯加減はいかがですか。……では、お体を、隅々まで」',
+      tease: ['メイド長の手のひらが、泡ごと全身をなぞっていく', '濡れたメイドの胸が、背中を、ゆっくり上下する', '「出たものは、泉へ。……屋敷の皆のために」'],
+      peak: '「「……はい、きれいに流れました♡」」',
+      after: '「また、お湯をご用意しておきますね」',
+      fx: [{ do: 'spill', n: 3 }, W('bust', 21)]
+    }
+  }),
+  P({
+    id: 'peonyStage', members: ['peonyFox', 'veilDancer'], name: '牡丹の舞台', attr: 'hip', shapes: ['petal', 'note'], show: 'peonyStage',
+    ai: 'ambush', climax: false, syn: ['gaze', 'breath'],
+    intro: ['花道を、お通りなんし', 'ヴェールの向こうで、腰を揺らしてあげる♡'],
+    texts: ['ゆらり♡', 'しゃらん', '牡丹♡', 'ふりふり♡', '花道♡', 'ほら、見て', 'くるり'],
+    finish: '花道の真ん中で、見とれたまま、動けなんし',
+    chant: ['ゆらり♡', 'しゃらん', '牡丹♡'],
+    fx: [ST('gazeLocked', 4), W('hip', 14), W('gaze', 14), { do: 'density', n: 80 }]
+  }),
+  // ---- 3 人組 ----
+  P({
+    id: 'maidService', members: ['headMaid', 'brattyMaid', 'skirtMaid'], name: 'メイド総出のご奉仕', attr: 'hand', shapes: ['heart', 'ribbon'], show: 'maidService',
+    ai: 'herd', climax: true, syn: ['power', 'soak'],
+    intro: ['皆さん、お客さまのご奉仕を', 'にゃは、ご主人さま、たーっぷりお世話してあげる♡', '……太ももで、お支えします'],
+    texts: ['お世話します', 'にゃ♡', 'ぎゅっ', 'お手を', 'もみっ♡', 'お膝に', 'ご奉仕♡'],
+    finish: 'お客さまは、屋敷の召使いになりました',
+    chant: ['ご奉仕♡', 'にゃ♡', 'ぎゅっ'],
+    fx: [{ do: 'gear', who: 0, id: 'servantCollar' }, { at: 'hit', do: 'spill', n: 1, chance: 0.35 }, W('hand'), W('bust', 7), ST('handLed', 4)],
+    mark: '召使いの癖',
+    event: {
+      title: '召使いの誓い',
+      see: '「今日から、あなたは館の者。……三人で、しつけて差し上げます」',
+      tease: ['メイド長の手が、あごを持ち上げる', 'ネコメイドの胸が、腕を抱えこむ', 'たくし上げのメイドの太ももが、足を絡めとる'],
+      peak: '「「「……ご奉仕、完了です♡」」」',
+      after: '「明日からも、よろしくお願いいたしますね」',
+      fx: [{ do: 'spill', n: 4, piece: true }, W('hand', 21)]
+    }
+  }),
+  P({
+    id: 'foxWedding', members: ['oldFox', 'bustFox', 'peonyFox'], name: '狐の嫁入り', attr: 'bust', shapes: ['petal', 'heart'], show: 'foxWedding',
+    ai: 'pincer', climax: true, syn: ['pincer', 'soft'],
+    intro: ['狐の嫁入りじゃ。……婿どのは、そなた', 'お嫁さんたちで、ぎゅーっとしてあげる♡', '行列の真ん中へ、お通りなんし'],
+    texts: ['こん♡', 'むぎゅ♡', '嫁入り♡', 'ぱふっ', '三々九度', 'こーん♡', 'もう婿どの'],
+    finish: '狐火の行列で、婿入り……もう、社から帰れぬのう',
+    chant: ['こん♡', 'こーん♡', '嫁入り♡'],
+    fx: [{ at: 'start', do: 'clone', who: 1, n: 2 }, { at: 'hit', do: 'spill', n: 1, chance: 0.45 }, { do: 'pick', range: 5 }, W('bust'), ST('charmed', 2)],
+    mark: '狐の婿の癖',
+    event: {
+      title: '狐火の祝言',
+      see: '「三々九度の代わりに……三人の胸で、契りを結ぶのじゃ」',
+      tease: ['狐火の行列の中、三人の胸に順番に抱かれる', '分身たちが、こぼれた雫を、ひとつ残らず拾っていく', '「婿どの、出してよいぞ」'],
+      peak: '「「「こーん……♡ 契り、完了」」」',
+      after: '「これで、そなたは狐の婿じゃ」',
+      fx: [{ do: 'spill', n: 5, piece: true }, { do: 'pick', range: 6 }, W('bust', 21)]
+    }
   })
 ];
 

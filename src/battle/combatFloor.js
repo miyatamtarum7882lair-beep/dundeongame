@@ -121,15 +121,14 @@ export const floorMethods = {
 
   // 主人公が1歩動いた（探索から）：特別なマス
   floorStep(x, y) {
-    this.flowerStep(x, y);   // 草原の花畑
+    this.flowerStep(x, y);   // 草原の花畑（屋敷の庭園の花壇も）
+    this.mansionStep?.(x, y);   // 夢見の屋敷の部屋（2026-12-01。combatMansion.js）
     const tiles = this.exp.specialTiles;
     const tile = tiles?.find((t) => t.x === x && t.y === y);
     if (!tile) return;
     this.exp.specialTiles = tiles.filter((t) => t !== tile);
     if (tile.kind === 'roulette') this.casinoSpin();
     if (tile.kind === 'lureMark') this.floorLureMark(tile);
-    if (tile.kind === 'wake') this.wakeStep(tile);
-    if (tile.kind === 'fakeExit') this.fakeExitStep(tile);
     if (tile.kind === 'altar') this.altarStep(tile);
     if (tile.kind === 'soulScent') this.soulScentStep(tile);   // エリートの魂の残り香
   },
@@ -144,26 +143,6 @@ export const floorMethods = {
     this.emit('se', { id: 'holyChime', gain: 0.9 });
     this.emit('log', 'altarRevealed', {});
     this.emit('persist');
-  },
-
-  // 夢魔の寝室：目覚めのしるし（鈴の音で、少しだけ意識が戻る）
-  wakeStep() {
-    const hero = this.exp.hero;
-    const hb = this.body(hero);
-    this.fx({ type: 'ring', x: hb.x, y: hb.y - 20, r: 120, color: '#fff6c8', width: 6, alpha: 0.9, life: 0.8 });
-    this.fx({ type: 'burst', x: hb.x, y: this.head(hero).y, shapes: ['star', 'dot'], colors: ['#ffffff', '#fff6c8', '#9fe3ff'], count: 18, speed: [60, 170], size: [3, 7], life: 0.8 });
-    this.emit('se', { id: 'buffGain', gain: 1 });
-    this.exp.onWake?.();
-  },
-
-  // 偽の出口：「起きた……と思った？♡」
-  fakeExitStep() {
-    const hero = this.exp.hero;
-    const hb = this.body(hero);
-    this.fx({ type: 'wash', color: '#d68cff', alpha: 0.45, mode: 'full', life: 1.2, inSec: 0.1 });
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: '起きた……と思った？♡', color: '#ff8fe0', size: 30, life: 1.8, wobble: 0.08 });
-    this.emit('se', { id: 'debuffDeepen' });
-    this.exp.onFakeExit?.();
   },
 
   // 草原の花畑：甘い香り。MP が少し戻る代わりに、経験値が濃くなり、近くの子が香りに気づく

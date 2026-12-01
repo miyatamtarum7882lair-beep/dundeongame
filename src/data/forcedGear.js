@@ -13,6 +13,7 @@ export const FORCED_GEAR = {
   bib: { forced: true, cursed: true, name: 'よだれかけ', icon: '◡', desc: 'ミルクのお姉さんに付けられた', cost: '攻撃力 −20%・経験値が濃くなる量 +20%', eff: { attackMul: 0.8, densityMul: 1.2 } },
   foxMask: { forced: true, cursed: true, name: '狐の面', icon: '◇', desc: '千年の狐にかぶせられた', cost: '千年の狐の分身と本体の見分けがつかない（名前も姿も同じに見える）', eff: { foxMask: true } },
   servantCollar: { forced: true, cursed: true, name: '召使いの首輪', icon: '◉', desc: 'メイド長に付けられた', cost: 'メイド長の言いつけが、いつも 1 つ有効（3 ターンに 1 度、歩くとおしかり）', eff: { servant: true } },
+  maidDress: { forced: true, cursed: true, name: 'メイド服', icon: '♣', desc: 'メイドの寮で、着せられた', cost: '削られる我慢 +10%・経験値が濃くなる量 +15%（メイドたちに、新人あつかいでお世話される）', eff: { drainMul: 1.1, densityMul: 1.15 } },
   goldAnklet: { forced: true, cursed: true, name: '金の足輪', icon: '○', desc: 'ヴェールの踊り子にはめられた', cost: '歩くたびに鈴が鳴り、まわりの子に居場所が知られる', eff: { bell: true } }
 };
 

@@ -24,8 +24,11 @@ export const tacticsMethods = {
     // 蹴り飛ばし（2026-11-30。combatSpite.js）：主人公が近づいている雫のそば
     const kick = this.kickIntent?.(e);
     if (kick) return kick;
+    // ドレインスライムの呪文（2026-12-01。combatDrainSlime.js）：魔女。見えていて、近い
+    const sc = this.drainSlimeIntent?.(e, dist);
+    if (sc) return sc;
     // 泉へ運ぶ（2026-12-01。combatFountain.js）：となり・この階に泉がある
-    const fc = this.fountainCarryIntent?.(e, dist);
+    const fc = this.carryDestIntent?.(e, dist);   // 運ぶ先（泉・お仕置き部屋の木馬・魔女の大釜。2026-12-01。combatCarryDest.js）
     if (fc) return fc;
     // 抱えて運ぶ：となり・ほかの子がいる
     if (has(C.carry.species, e) && dist <= 1 && this.carryTarget(e) && Math.random() < C.carry.chance) {
@@ -92,10 +95,16 @@ export const tacticsMethods = {
       e.intent = null;
       e.tacticCd = turn + C.carry.cdTurns;
       if (dist > 1) return 'move';   // 離れていた：寄ってくる
-      if (tac.fountain) this.fountainCarry(e);   // 泉まで運んで、絞る
+      if (tac.dest) this.carryDestAct(e, tac);   // 木馬・大釜（combatCarryDest.js）
+      else if (tac.fountain) this.fountainCarry(e);   // 泉まで運んで、絞る
       else this.carryHero(e);
       this.actedThisTurn = true;
       return null;
+    }
+    if (tac.kind === 'slimeCurse') {
+      e.tactic = null;
+      e.intent = null;
+      return this.drainSlimeAct(e, dist);
     }
     if (tac.kind === 'kick') {
       e.tactic = null;

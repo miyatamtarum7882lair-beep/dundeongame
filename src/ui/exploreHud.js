@@ -138,17 +138,17 @@ export function drawExploreHud(g, exp, B) {
     }
     g.restore();
   }
-  // 夢魔の寝室：目覚めのしるし・夢の深さ
-  if (exp.dream) {
-    const d = exp.dream;
+  // ドレインスライム（2026-12-01）：お腹のスライムが、あと何ターンで大噴出するか
+  const sl = exp.save?.currentRun?.drainSlime ?? exp.combat?.save?.currentRun?.drainSlime;
+  if (sl && !sl.burst) {
     g.save();
     g.textAlign = 'right';
     g.font = `bold 15px ${B.ui.fontFamily}`;
-    g.fillStyle = d.exit ? '#fff6c8' : '#e3c9ff';
-    text(g, d.exit ? '✧ 出口が灯っている' : `✧ 目覚めのしるし ${Math.min(d.wakes, d.need)} / ${d.need}`, lw - 16, 160);
+    g.fillStyle = sl.left <= 10 ? '#ff4fa3' : '#c9a6ff';
+    text(g, `🫧 お腹のドレインスライム：大噴出まで あと ${sl.left} ターン`, lw - 16, 214);
     g.font = `12px ${B.ui.fontFamily}`;
     g.fillStyle = '#e8d8f5';
-    text(g, `夢の深さ ${Math.round(exp.dreamDepth() * 100)}%（深いほど、出口は遠くに灯る）`, lw - 16, 180);
+    text(g, `ためこまれた EXP ${sl.exp}・能力 ${sl.stats.length}（${sl.name}を倒すと、ぜんぶ戻る）`, lw - 16, 234);
     g.restore();
   }
   // 繁華街：夜まで（夜になるまで、出口は開かない）

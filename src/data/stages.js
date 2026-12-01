@@ -24,16 +24,16 @@ export const STAGES = [
     unlockAfter: 'meadow'
   },
   {
-    id: 'brothel', no: 4, name: '大娼館 桃源楼', short: '娼館',
-    desc: '7 階建ての大娼館。個室の扉の札を見て、開けるか回り道するか。鏡張りの壁は技を跳ね返し、結界を映す。果てるたびに、お代を取られる',
-    color: '#ff6fae', bg: '#14060e',
+    id: 'mansion', no: 4, name: '夢見の屋敷', short: '屋敷',
+    desc: 'メイドたちが仕える、広いお屋敷。部屋ごとに、魔女の研究室・庭園・狐の社・大浴場……と、場面が変わる',
+    color: '#c9a6ff', bg: '#0e0814',
     unlockAfter: 'district'
   },
   {
-    id: 'boudoir', no: 5, name: '夢魔の寝室', short: '寝室',
-    desc: '夢のいちばん深いところ。通路は移ろい、偽の出口が誘う。目覚めのしるしを集めて、目を覚まそう',
-    color: '#d68cff', bg: '#12061a',
-    unlockAfter: 'brothel'
+    id: 'brothel', no: 5, name: '大娼館 桃源楼', short: '娼館',
+    desc: '7 階建ての大娼館。個室の扉の札を見て、開けるか回り道するか。鏡張りの壁は技を跳ね返し、結界を映す。果てるたびに、お代を取られる',
+    color: '#ff6fae', bg: '#14060e',
+    unlockAfter: 'mansion'
   }
 ];
 
@@ -49,8 +49,7 @@ export function stageUnlocked(persistent, id) {
   if (!s || s.planned) return false;
   if (!s.unlockAfter || persistent?.debugSettings?.allStages) return true;
   // 鏡の迷宮（撤廃。大娼館に置き換え）を抜けた記録は、大娼館を抜けたことにする
-  const alias = s.unlockAfter === 'brothel' ? persistent?.stageClears?.mirror ?? 0 : 0;
-  return (persistent?.stageClears?.[s.unlockAfter] ?? 0) + alias > 0;
+  return (persistent?.stageClears?.[s.unlockAfter] ?? 0) > 0;
 }
 
 /** そのステージの地形・敵の設定（balance.dungeon に、stages[id].dungeon を重ねたもの） */

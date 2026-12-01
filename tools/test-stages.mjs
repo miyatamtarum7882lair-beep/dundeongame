@@ -13,7 +13,7 @@ import { CONDITIONS } from '../src/data/conditioning.js';
 {
   assert.equal(STAGES.length, 5);
   assert.deepEqual(STAGES.map((s) => s.no), [1, 2, 3, 4, 5]);
-  assert.deepEqual(STAGES.map((s) => s.id), ['dungeon', 'meadow', 'district', 'brothel', 'boudoir'], '大娼館が 4、夢魔の寝室が 5');
+  assert.deepEqual(STAGES.map((s) => s.id), ['dungeon', 'meadow', 'district', 'mansion', 'brothel'], '屋敷が 4、大娼館が 5（2026-12-01：夢魔の寝室を消した）');
   const p = { stageClears: {}, debugSettings: {} };
   assert.ok(stageUnlocked(p, 'dungeon'));
   assert.ok(!stageUnlocked(p, 'meadow'), 'ダンジョンをクリアするまで、草原には入れない');
