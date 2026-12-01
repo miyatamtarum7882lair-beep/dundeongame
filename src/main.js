@@ -1,4 +1,5 @@
 // File: src/main.js
+import { tamerObeyChoose } from './battle/girls/stage4/domainGirls.js';
 import { B } from './data/balance.js';
 import { viewZoom } from './ui/viewZoom.js';
 import { stageRoster } from './data/stages.js';
@@ -708,7 +709,7 @@ combat.on('log', (kind, params) => floatLog.pushKind(kind, params));
 charmTouch.onInviteRefused = (unit) => combat.refuseInvite(unit);
 // おかわりの誘い：吸い取った経験値を、チャームポイントで見せびらかす
 const encoreShow = new EncoreShowView({
-  loadPortrait: (id) => loadEnemyPortrait(id),
+  loadPortrait: (id, attr) => loadEnemyPortrait(id, attr),   // チャームポイントごとの別の画像（2026-12-01：部位が渡っていなかった）
   getPoint: (speciesId, attr) => getCharmPointsForAttr(save.persistent, speciesId, attr, B.charm)[0],
   getCharmCfg: () => charmCfg,
   fontFamily: B.ui.fontFamily
@@ -716,7 +717,7 @@ const encoreShow = new EncoreShowView({
 // 技で果てる「その子のシーン」
 const soloView = new SoloSceneView({
   B,
-  loadPortrait: (id) => loadEnemyPortrait(id),
+  loadPortrait: (id, attr) => loadEnemyPortrait(id, attr),   // チャームポイントごとの別の画像（2026-12-01：部位が渡っていなかった）
   onPeak: () => { if (!combat.soloPeak()) soloView.climaxEnded(); },
   onEnd: () => { combat.soloEnd(); scheduleSave(save); },
   onBeat: (i) => combat.soloFlowBeat(i),   // 流れの型の段：経験値が濃くなる
@@ -774,7 +775,7 @@ combat.on('charmBurn', ({ unit, attr, turns, delay }) => {
 });
 // チャームポイントで直接責められる（拘束の遅いリズム・必殺技）。フラッシュバックを切っていれば出さない
 const charmStrike = new CharmStrikeView({
-  loadPortrait: (id) => loadEnemyPortrait(id),
+  loadPortrait: (id, attr) => loadEnemyPortrait(id, attr),   // チャームポイントごとの別の画像（2026-12-01：部位が渡っていなかった）
   getPoints: (id, attr) => getCharmPointsForAttr(save.persistent, id, attr, B.charm),
   charmCfg
 });
@@ -2342,7 +2343,7 @@ function render() {
   world.drawPickups(gHires);
   world.drawFloorTraps(gHires);   // 見えている床のトラップ（罠見の水晶）
   drainFx.drawEdge(gHires);
-  drawEnemyLabels(gHires, dungeonView, save.persistent, B, clock.time, (u) => combat.hitsToKill(u), (u) => combat.touchRateFor(u), (u) => combat.dirTagOf?.(u));
+  drawEnemyLabels(gHires, dungeonView, save.persistent, B, clock.time, (u) => combat.hitsToKill(u), (u) => combat.touchRateFor(u), (u) => combat.dirTagOf?.(u), (u) => combat.bodyTagOf?.(u));
   drawAdventurerLabels(gHires, dungeonView, B, clock.time);
   // 永続デバフの欄は、見せつけ・こすり合わせ・一枚絵より後ろ（それらを隠さない）
   {
@@ -2523,6 +2524,49 @@ function begReady() {
   if (titleActive || clock.paused || begView || !combat.begTarget?.()) return false;
   return Boolean(combat.bound) || (!exploration.phaseBusy?.() && !exploration.enemyPhase);   // 拘束の最中も、おねだりできる（2026-12-01）
 }
+// しつけ（2026-12-01。なつかせ上手のトレーナー。battle/girls/stage4/domainGirls.js）：なつき度が満タンになると、3 つから選ばされる（どれも損）
+combat.obeyUi = true;
+combat.on('tamerObey', ({ unit, options }) => {
+  clock.pause('obey');
+  const el = (tag, text = '', style = {}) => { const n = document.createElement(tag); if (text) n.textContent = text; Object.assign(n.style, style); return n; };
+  const root = el('div', '', { position: 'fixed', inset: '0', zIndex: '946', display: 'grid', placeItems: 'center', fontFamily: B.ui.fontFamily, color: '#fff',
+    background: 'radial-gradient(ellipse at center, rgba(120, 70, 10, 0.72), rgba(10, 4, 2, 0.9))' });
+  const panel = el('div', '', { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px', padding: '20px', maxWidth: '820px' });
+  root.append(panel);
+  panel.append(
+    el('div', `${unit.name}「はい、しつけの時間♡ ……どれにする？」`, { fontSize: '24px', fontWeight: 'bold', color: '#ffd36b', textShadow: '0 0 14px rgba(255,176,32,.7)' }),
+    el('div', 'なつき度が満タン。どれを選んでも損（損の種類が違う）', { fontSize: '14px', color: '#ffe8c0' })
+  );
+  const row = el('div', '', { display: 'grid', gridTemplateColumns: `repeat(${options.length}, minmax(160px, 200px))`, gap: '12px' });
+  panel.append(row);
+  let done = false;
+  const finish = (kind) => {
+    if (done) return;
+    done = true;
+    window.removeEventListener('keydown', onKey, true);
+    root.remove();
+    clock.resume('obey');
+    tamerObeyChoose(combat, kind);
+  };
+  options.forEach((o, i) => {
+    const card = el('button', '', { padding: '14px 12px', borderRadius: '14px', cursor: 'pointer', color: '#fff', font: 'inherit', textAlign: 'left',
+      background: 'linear-gradient(160deg, rgba(255,176,32,.35), rgba(60,30,10,.92))', border: '2px solid #ffb020', display: 'flex', flexDirection: 'column', gap: '6px', minHeight: '100px' });
+    card.type = 'button';
+    card.append(el('div', `${i + 1}`, { fontSize: '12px', color: '#ffd36b', fontWeight: 'bold' }), el('div', `「${o.label}」`, { fontSize: '18px', fontWeight: 'bold' }), el('div', o.desc, { fontSize: '13px', color: '#ffe8c0' }));
+    card.addEventListener('click', () => finish(o.kind));
+    row.append(card);
+  });
+  const onKey = (ev) => {
+    const m = /^(?:Digit|Numpad)([1-9])$/.exec(ev.code);
+    if (!m || !options[Number(m[1]) - 1]) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    finish(options[Number(m[1]) - 1].kind);
+  };
+  window.addEventListener('keydown', onKey, true);
+  document.body.append(root);
+});
+
 function openBegView() {
   if (!begReady()) return;
   const e = combat.begTarget();

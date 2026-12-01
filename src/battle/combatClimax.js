@@ -302,11 +302,13 @@ export const climaxMethods = {
       if (this.solo?.kind !== 'burst') this.aftermathBegin();   // 主人公の力が移る：吸った子と、そのときのレベル（暴発は、あっけないので移らない）
       else this.afterState = null;
       this.exitLimit?.();   // 限界は、果てた瞬間に終わる（2026-12-01）
+      this.gearClimaxStart?.();   // 付けられ物：果てさせた子を覚えておく（果て終わったら付ける。combatGear.js）
       this.openClimaxPool();   // 絶頂した瞬間の濃さを、溜めにする（いちばん先に）
       this.climaxKindStart();  // 絶頂のしかた・深い絶頂（climaxKind.js）。ツリーの点もここで
       this.girlEach('climaxStart');   // 女の子ごとのしくみ（負けの証 など。battle/girls/stage3/）
     }
     if (name === 'climaxEnd') {
+      this.later?.(0.6, () => this.gearClimaxEnd?.());   // 付けられ物（2026-12-01）：余韻のあいだに、付けて帰る
       // レアスキル「二度目の目覚め」：1 回の冒険で 1 度だけ、果て終わったとき HP と我慢がすべて戻る（倒れたときは効かない）
       if (!this.defeated && rareOn(this.save, 'rareSecond') && !this.save.currentRun.rareSecondUsed) {
         this.save.currentRun.rareSecondUsed = true;

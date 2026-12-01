@@ -248,5 +248,48 @@ export const SE_TABLE = {
   contestLose: { synth: 'contestLose', gain: 0.85, spatial: false },
   tailFeint: { synth: 'tailFeint', gain: 0.85, spatial: true },
   foxBackRub: { synth: 'foxBackRub', gain: 0.9, spatial: true },
-  hipBounce: { synth: 'hipBounce', gain: 0.85, spatial: true }
+  hipBounce: { synth: 'hipBounce', gain: 0.85, spatial: true },
+  charmPose: { synth: 'charmPose', gain: 0.9, spatial: true },   // 見せる技（ポーズ・魅了）：部位ごとの音（params.attr）（2026-12-01）
+  rub: { synth: 'rub', gain: 0.85, spatial: true },   // こする（拘束の拍）（2026-12-01）
+  stroke: { synth: 'stroke', gain: 0.8, spatial: true },   // なでる（拘束の拍）（2026-12-01）
+  chupo: { synth: 'chupoSuck', gain: 0.85, spatial: true },   // ちゅぽっ（お茶うけ）（2026-12-01）
+  flashbackHit: { synth: 'flashbackHit', gain: 0.9, spatial: false },   // 自分から触れてしまった（2026-12-01）
+  bodyGrow: { synth: 'bodyGrow', gain: 0.85, spatial: true },   // 胸・お尻が育った（2026-12-01）
+  bodyStrain: { synth: 'bodyStrain', gain: 0.9, spatial: true },   // はち切れそう（予告）（2026-12-01）
+  buttonPop: { synth: 'buttonPop', gain: 1, spatial: true },   // はち切れた（2026-12-01）
+  bodyUnder: { synth: 'bodyUnder', gain: 1, spatial: false },   // 下敷き（2026-12-01）
+  bodyStruggle: { synth: 'bodyStruggle', gain: 0.7, spatial: false },   // 下敷きで、もがく（2026-12-01）
+  bodyEscape: { synth: 'bodyEscape', gain: 0.85, spatial: false },   // 下敷きから抜けた（2026-12-01）
+  jiggleSway: { synth: 'jiggleSway', gain: 0.6, spatial: true },   // 揺れの波紋（2026-12-01）
+  cleaveStash: { synth: 'cleaveStash', gain: 0.8, spatial: true },   // 谷間にしまう（2026-12-01）
+  domainSway: { synth: 'domainSway', gain: 0.75, spatial: false },   // 領域の足どめ（2026-12-01）
+  heroWarp: { synth: 'heroWarp', gain: 0.9, spatial: false },   // 飛ばされた（2026-12-01）
+  gearClasp: { synth: 'gearClasp', gain: 0.95, spatial: false },   // デメリット装備を付けられた（2026-12-01）
+  gearOff: { synth: 'gearOff', gain: 0.85, spatial: false },   // デメリット装備が外れた（2026-12-01）
+  leashTug: { synth: 'leashTug', gain: 0.85, spatial: false },   // リードが張る（2026-12-01）
+  garterTrip: { synth: 'garterTrip', gain: 0.8, spatial: false },   // ガーターで、もつれる（2026-12-01）
+  weaponSnatch: { synth: 'weaponSnatch', gain: 1, spatial: true },   // 武器を奪われた（2026-12-01）
+  weaponDrop: { synth: 'weaponDrop', gain: 0.9, spatial: true },   // 武器が落ちた（2026-12-01）
+  wetSplash: { synth: 'wetSplash', gain: 0.7, spatial: true },   // 濡れた床になった（2026-12-01）
+  wetPuddle: { synth: 'wetPuddle', gain: 0.9, spatial: true },   // 水たまり（2026-12-01）
+  wringOut: { synth: 'wringOut', gain: 0.95, spatial: true },   // 絞られた（2026-12-01）
+  skirtLift: { synth: 'skirtLift', gain: 0.85, spatial: true },   // たくし上げ（2026-12-01）
+  foxPoof: { synth: 'foxPoof', gain: 0.85, spatial: true },   // 狐の分身（2026-12-01）
+  foxTrick: { synth: 'foxTrick', gain: 0.85, spatial: false },   // 化かされた（狐の宝箱）（2026-12-01）
+  foxSwap: { synth: 'foxSwap', gain: 0.85, spatial: false },   // 入れ替えられた（2026-12-01）
+  obeyCommand: { synth: 'obeyCommand', gain: 0.9, spatial: false },   // しつけ（2026-12-01）
+  treatPick: { synth: 'treatPick', gain: 0.8, spatial: false },   // ごほうびを拾った（2026-12-01）
+  loveLetter: { synth: 'loveLetter', gain: 0.85, spatial: false },   // ラブレター（名刺）（2026-12-01）
+  shrinkDown: { synth: 'shrinkDown', gain: 0.9, spatial: false },   // ちいさくされた（2026-12-01）
+  lullaby: { synth: 'lullaby', gain: 0.85, spatial: false },   // ねんね（2026-12-01）
+  soleStep: { synth: 'soleStep', gain: 0.6, spatial: false },   // 足置き：一歩ごとに（2026-12-01）
+  latexSqueak: { synth: 'latexSqueak', gain: 0.85, spatial: true },   // ラバーが吸いつく（2026-12-01）
+  smugBuzz: { synth: 'smugBuzz', gain: 0.8, spatial: true },   // 天使の減点（2026-12-01）
+  menuBell: { synth: 'menuBell', gain: 0.8, spatial: true },   // 献立が進む（2026-12-01）
+  scoldSnap: { synth: 'scoldSnap', gain: 0.9, spatial: true },   // おしかり（2026-12-01）
+  fountainOffer: { synth: 'fountainOffer', gain: 0.9, spatial: true },   // 泉に捧げられた（2026-12-01）
+  fountainDrip: { synth: 'fountainDrip', gain: 0.8, spatial: false },   // 泉のそばで、したたる（2026-12-01）
+  fountainPlunge: { synth: 'fountainPlunge', gain: 1.0, spatial: false },   // 泉に浸けられた（2026-12-01）
+  fountainSqueeze: { synth: 'fountainSqueeze', gain: 0.95, spatial: false },   // 泉の絞り（2026-12-01）
+  slimeCrawl: { synth: 'slimeCrawl', gain: 0.7, spatial: true },   // 雫が泉へ這う（2026-12-01）
 };

@@ -5,6 +5,52 @@
 import { B } from './balance.js';
 
 export const GIRL_METERS = {
+  // ---- ステージ 4（2026-12-01。battle/girls/stage4/）----
+  'brattyMaid.rank': {
+    glyph: '猫', label: 'ご主人様ランク', color: '#ff5fa8', max: 5,
+    detail: (n) => ['S', 'A', 'B', 'C', 'D', 'F'][Math.round(n)] ?? 'S',
+    desc: ['生意気なネコメイドに、なめられている度合い（S〜F）', '武器を奪われる・誘いを受けると下がり、彼女を叩くと少し戻る', '低いほど、彼女に吸われる量が増える。F になると、まわりの雫をぜんぶ「ねこばば」される']
+  },
+  'wetMaid.wet': {
+    glyph: '濡', label: '濡れ度', color: '#40b0e0', max: 100,
+    detail: (n) => `${Math.floor(n)}/100`,
+    desc: ['濡れたメイドの投げキッス・技で、濡れた度合い', '絞り（拘束）で、濡れ度のぶん強く吸われ、絞り終わると経験値がこぼれる（濡れ度は 0 に）', '満タンになると、得意技「しぶきの嵐」が来る']
+  },
+  'headMaid.menu': {
+    glyph: '膳', label: 'お給仕の献立', color: '#e0a030', max: 5,
+    detail: (n, run) => (run.hmMenu ? run.hmMenu.order.map((p, k) => ({ mouth: '口', bust: '胸', hand: '手', hip: '尻', foot: '足' }[p] + (k < run.hmMenu.i ? '✓' : k === run.hmMenu.i ? '←' : ''))).join(' ') + (run.hmMenu.scold ? '（おしかり：次は倍）' : '') : ''),
+    desc: ['メイド長の献立。5 つの部位が、来る順に並ぶ（← がいまの 1 品）', '献立どおりに受けるとコースが進み、5 品そろうと「フルコース」', 'よけたり、言いつけを破ると「おしかり」：次の 1 品が倍']
+  },
+  'maskedNun.sin': {
+    glyph: '罪', label: '罪', color: '#a070e0', max: 6,
+    detail: (n) => `${Math.floor(n)}/6`,
+    desc: ['マスクのシスターに数えられた罪', '近くで彼女に背中を向けていると、ターンごとに増える（罪のロザリオで 2 つずつ）', '4 つたまると、お仕置き（拘束）に来る。告解を受けると消えるが、尻に弱くなる']
+  },
+  'smugAngel.score': {
+    glyph: '点', label: '天使の採点', color: '#c040c0', max: 100,
+    detail: (n) => `${Math.max(0, 100 - Math.round(n))} 点`,
+    desc: ['小生意気な天使の採点（100 点から減点）', '誘いに乗る・拘束から逃げる・採点されると減る', '低いほど彼女に吸われる。30 点以下で「ざこ認定」：この階の子みんなに居場所が知られる']
+  },
+  'tamer.tame': {
+    glyph: '躾', label: 'なつき度', color: '#ffb020', max: 100,
+    detail: (n) => `${Math.floor(n)}/100`,
+    desc: ['なつかせ上手のトレーナーへの、なつき度', 'よしよし・なでなで・ひざの上・誘いを受けるとたまる', '満タンになると「しつけ」（おすわり：吸われる／ふせ：こぼれる／お手：手に弱くなる）。高いほど、遠くから呼び戻される']
+  },
+  'glassSaint.gems': {
+    glyph: '聖', label: '聖別した雫', color: '#b070e0', max: 6,
+    detail: (n) => `${Math.floor(n)}/6`,
+    desc: ['ステンドグラスの聖女の胸の飾りに、はめこまれた雫', '聖堂の中で技を受けてこぼれると、はめこまれる', '多いほど聖女の吸う量が増える。聖女を倒すと、床に戻る']
+  },
+  'oldFox.tails': {
+    glyph: '尾', label: '千年の狐のしっぽ', color: '#d0a030', max: 4,
+    detail: (n) => `${5 + Math.round(n)} 本`,
+    desc: ['千年の狐のしっぽの数（5〜9 本）', '分身が拾った雫を、本体に献上するたびに増える', '多いほど吸う量が増え、9 本になると、得意技「九尾」が来る']
+  },
+  'skirtMaid.peek': {
+    glyph: '裾', label: 'たくし上げ', color: '#a060d0', max: 60,
+    detail: (n) => `${Math.floor(n)}cm`,
+    desc: ['たくし上げのメイドの、スカートの高さ', '30cm から、ちら見せで見とれる。見とれているあいだは、太ももの檻に来やすい', '太ももの檻でこぼれた雫は、太ももの間に落ちて拾えない（彼女を倒すと拾える）']
+  },
   'thiefChan.kamo': {
     glyph: '鴨',
     label: 'カモ度',

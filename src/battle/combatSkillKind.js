@@ -15,6 +15,11 @@ const MID_POOL = {
   foot: ['footTamed', 'limp', 'handLed'],
   all: ['gazeLocked', 'manaLeak', 'handLed']
 };
+// マップの上で、技に使う部位の高さ（体の中心からの px。口は頭から）。charmPartFx
+const PART_Y = { bust: -30, hip: -4, thigh: 8, foot: 22, hand: -14 };
+// 部位ごとに、そこから立ちのぼる粒
+const PART_SHAPES = { bust: ['heart', 'heart', 'star'], hip: ['heart', 'petal'], thigh: ['heart', 'star'], foot: ['star', 'heart'], hand: ['star', 'heart'], mouth: ['lips', 'heart'], all: ['heart', 'star', 'petal'] };
+
 // 構えたときに札を出す種類（攻撃・ふつうの技は出さない）
 const BADGE_KINDS = new Set(['barrier', 'seal', 'tempt', 'drain', 'ranged', 'move', 'ultimate']);
 
@@ -27,6 +32,25 @@ export const skillKindMethods = {
   /** その技で、チャームポイントの絵（押し当て・絵の上の数字）を出すか（結界は出さない） */
   skillShowsCharm(skillId) {
     return skillKindOf(skillId).charm !== false;
+  },
+
+  /**
+   * 技を出した（onStageStart。2026-12-01）：その子の、技に使う部位がふわっと光る（マップの上のドット絵で、どこで責めてくるかが分かる）。
+   *   部位の位置に、その子の色の輪と、やわらかい光・立ちのぼる粒。結界の技（チャームポイントを出さない技）では出さない。点滅はさせない
+   */
+  charmPartFx(e, attr, { big = false } = {}) {
+    if (!e || !attr || !this.exp?.map?.isVisible?.(e.tx, e.ty)) return;
+    const b = this.body(e);
+    const th = this.theme(e);
+    const parts = attr === 'all' ? ['bust', 'hip', 'mouth'] : [attr];
+    parts.forEach((p, i) => {
+      const x = b.x + (attr === 'all' ? (i - 1) * 6 : 0);
+      const y = p === 'mouth' ? this.head(e).y + 10 : b.y + (PART_Y[p] ?? -10);
+      const d = 0.08 * i;
+      this.fx({ type: 'ring', delay: d, x, y, r: big ? 32 : 22, squash: 0.75, color: th.main, width: 3, alpha: 0.85, life: 0.7, glow: true });
+      this.fx({ type: 'ring', delay: d, x, y, r: big ? 18 : 12, color: '#fff0f7', fill: true, alpha: 0.45, life: 0.65, glow: true });
+      this.fx({ type: 'burst', delay: d + 0.05, x, y, shapes: PART_SHAPES[p] ?? ['heart'], colors: [th.main, '#ffffff', th.glow ?? '#ffd6ec'], count: big ? 10 : 6, speed: [20, 60], size: [3, big ? 7 : 5], life: 0.75, glow: true });
+    });
   },
 
   /** 技を構えた（onStageStart）：種類の札と輪。結界・封印は、専用の前触れと音 */

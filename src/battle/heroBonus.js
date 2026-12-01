@@ -21,7 +21,7 @@ function parts(save, B) {
 /** 武器が手もとに無い（気まぐれ猫に奪われている・シーフに盗まれた／売られた素の武器） */
 export function weaponGone(save) {
   const h = save.currentRun?.hero;
-  return h?.stolenBy != null || Boolean(h?.weaponLost);
+  return h?.stolenBy != null || Boolean(h?.weaponLost) || Boolean(h?.weaponDropped);   // weaponDropped：奪われた武器が床に落ちている（2026-12-01）
 }
 
 /** 持っている武器の id（sword / fist / spear / bow / staff） */

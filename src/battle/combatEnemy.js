@@ -313,7 +313,10 @@ export const enemyMethods = {
     this.surroundCheck?.();   // 包囲（2026-11-30。combatTactics.js）：囲まれたら知らせる
     this.escalateTurn?.();   // 約束の答え合わせ・予約の時（combatEscalation.js）
     this.spiteTurn?.();   // 最後のひとつ・空っぽ・追い込み漁（combatSpite.js）
-    this.senseTurn?.();   // 感覚共有（2026-11-30。combatSenseShare.js）：そばにいる・同じ弱さでつながる／離れる・背を向けるとほどける
+    this.senseTurn?.();
+    this.bodyTurn?.();
+    this.warpTurn?.();
+    this.fountainTurn?.();   // 捧げの泉（2026-12-01。combatFountain.js）：雫が這い寄り、捧げられる。そばの主人公から、したたる   // 予告したワープ（2026-12-01。combatDomain.js）   // 大きな胸・お尻（2026-12-01。combatBigBody.js）：はち切れ・圧が抜ける   // 感覚共有（2026-11-30。combatSenseShare.js）：そばにいる・同じ弱さでつながる／離れる・背を向けるとほどける
     this.clearPlusIntentState();
     for (const e of this.exp.units) {
       if (e.kind !== 'enemy') continue;
@@ -760,7 +763,8 @@ export const enemyMethods = {
     }
     for (const cue of cuesFor(stage.se, at, index, count)) {
       if (!this.cueAllowed(cue, flags)) continue;
-      const id = cue.id === '$skill' ? def.se : cue.id;
+      // 見せる技（ポーズ・魅了）は、警告音の代わりに、部位ごとの「見せる音」（2026-12-01。core/girlAttackSynth.js charmPose）
+      const id = cue.id === '$skill' ? (def.se === 'warning' && def.fx === 'pose' ? 'charmPose' : def.se) : cue.id;
       if (!id) continue;
       const from = cue.gain ?? 1;
       const to = cue.gainEnd ?? from;
@@ -769,7 +773,7 @@ export const enemyMethods = {
         gain: from + (to - from) * progress,
         delay: cue.delay ?? 0,
         // 技ごとの音の個性（同じ SE でも、敵と技で音色が変わる）
-        params: { progress, variant: `${e.speciesId}:${perf.payload.skillId ?? ''}`, ...(cue.params ?? {}) }
+        params: { progress, attr: def.attr, variant: `${e.speciesId}:${perf.payload.skillId ?? ''}`, ...(cue.params ?? {}) }
       });
     }
   },
@@ -810,6 +814,7 @@ export const enemyMethods = {
     if (windupOnly) return;
     // チャームポイントで直接：押し付ける拍を、台本の当たり（＋beatLag）に合わせる。音は台本が拍ごとに鳴らす
     this.skillKindFx?.(e, skillId);   // 技の種類の札（2026-12-01。combatSkillKind.js）
+    if (!perf.payload.noCharm && !perf.payload.blocked) this.charmPartFx?.(e, attr, { big: def.category === 'special' });   // 技に使う部位が、マップの上でふわっと光る（2026-12-01）
     const strike = perf.payload.strike;
     if (strike) {
       this.charmStrike(e, attr, { beats: stage.hits.count, gapSec: strike.gapSec, size: strike.size, firstBeat: stage.flashSec + stage.hits.startSec + this.B.charmStrike.beatLag, sound: false,
@@ -1042,7 +1047,11 @@ export const enemyMethods = {
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) onLand(this, pl);
       if (!pl.blocked && !this.defeated) this.webOnHit(e, pl);   // スキルウェブ：当たると一時状態（onHit）
       if (!pl.blocked && !this.defeated) this.girlHook('skillHit', e, pl);   // 女の子ごとのしくみ
-      if (!pl.blocked && !this.defeated) this.dirSkillFx?.(e, pl);   // 攻撃の向き：部位 × 向きの効果・得意な向き（combatDirection.js）
+      if (!pl.blocked && !this.defeated) this.dirSkillFx?.(e, pl);
+      if (!pl.blocked && !this.defeated) this.bodyPressOnHit?.(e, pl);
+      if (!pl.blocked && !this.defeated) this.bodyUnderOnHit?.(e, pl);   // 下敷き（2026-12-01）
+      if (!pl.blocked && !this.defeated) this.gearOnSkill?.(e, pl.skillId);
+      if (!pl.blocked && !this.defeated) this.domainOnHit?.(e, pl);   // 領域の中で当たった（2026-12-01。combatDomain.js）   // 付けられ物（2026-12-01。combatGear.js）   // 圧（2026-12-01。combatBigBody.js）   // 攻撃の向き：部位 × 向きの効果・得意な向き（combatDirection.js）
       if (!pl.blocked && !this.defeated) this.spillSkillDone?.(e, pl);   // こぼれ技：必ずこぼれる・連鎖（combatSpill.js）
       if (!pl.blocked && !this.defeated) this.escalateAfterSkill?.(pl);
       if (!pl.blocked && !this.defeated) this.spiteAfterSkill?.(pl);
@@ -1162,6 +1171,7 @@ export const enemyMethods = {
     const hero = this.exp.hero;
     if (byChoice) this.dodgeChoice(e);
     else this.emit('log', 'skillMiss', { name: e.name, skill: this.skillLabel(skillId, e) });
+    this.girlHook?.('skillMissed', e, skillId);   // よけられた（2026-12-01：メイド長のおしかり）
     const def = SKILL_DEFS[skillId];
     this.emit('anim', { unit: e, tag: def.motion ?? 'skill_sexyPose' });
     this.emit('se', { id: def.se, tx: e.tx, ty: e.ty, gain: 0.6, params: { variant: `${e.speciesId}:${skillId}` } });
@@ -1547,7 +1557,8 @@ export const enemyMethods = {
       this.criticalFx(e, skillId);
     }
     mpMul *= weakShareMulFor(p, e.speciesId, attr, B);   // 仲間と教え合った弱点
-    mpMul *= this.girlDrainMul(e, skillId, flags);   // 女の子ごとのしくみ（カモ度・金庫 など）
+    mpMul *= this.girlDrainMul(e, skillId, flags);
+    mpMul *= this.bodyDrainMul?.(e) ?? 1;   // 大きな胸・お尻（2026-12-01。combatBigBody.js）：育つほど・はち切れたあと   // 女の子ごとのしくみ（カモ度・金庫 など）
     mpMul *= this.skillTypeMul(e, def, flags);   // 背後技・戦い方（恥ずかしがりの遠くから・気まぐれの焼き付き中）
     mpMul *= this.gimmickPowerMul(e, def, flags);   // 強敵の仕掛け：分身は弱い・リボン・濡れた床・双子のステレオ
     if (ctx?.chargedUp) mpMul *= B.intentPlus.chargeUp.powerMul;   // 溜めの大技

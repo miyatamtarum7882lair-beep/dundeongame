@@ -7,6 +7,52 @@
 // 座標は論理座標（1280×720）。描くのは gHires。
 import { charmMotion } from './soloSceneView.js';
 import { buildCharmCanvas } from './charmCanvas.js';
+import { ATTRS } from '../data/enemies.js';
+
+// チャームポイントを魅力的に見せる（2026-12-01）：部位ごとの、つやの流れる向き・光の粒・漂う飾り。
+//   どれもゆっくり現れて、ゆっくり消える（点滅させない）。画面全体は覆わない（絵のまわりだけ）
+//   sheen：つやの帯の向き（ラジアン）と速さ（回/秒）／glints：きらめきの数／float：漂う飾り（♥・花びら・星）
+const GLAM = {
+  bust: { sheen: -0.5, speed: 0.42, width: 0.16, glints: 4, float: 'heart', label: '胸' },
+  hip: { sheen: -0.25, speed: 0.36, width: 0.2, glints: 3, float: 'petal', label: 'お尻' },
+  foot: { sheen: -1.45, speed: 0.5, width: 0.12, glints: 4, float: 'star', label: '脚' },
+  thigh: { sheen: -1.45, speed: 0.45, width: 0.14, glints: 3, float: 'star', label: '太もも' },
+  hand: { sheen: -0.9, speed: 0.55, width: 0.1, glints: 4, float: 'star', label: '指先' },
+  mouth: { sheen: -0.75, speed: 0.6, width: 0.08, glints: 2, float: 'heart', label: '唇' },
+  all: { sheen: -0.6, speed: 0.45, width: 0.14, glints: 4, float: 'heart', label: '全て' }
+};
+
+/** ハートの形（中心 0,0・大きさ r） */
+function heartPath(g, r) {
+  g.beginPath();
+  g.moveTo(0, r * 0.62);
+  g.bezierCurveTo(-r * 1.15, -r * 0.05, -r * 0.62, -r * 0.95, 0, -r * 0.42);
+  g.bezierCurveTo(r * 0.62, -r * 0.95, r * 1.15, -r * 0.05, 0, r * 0.62);
+  g.closePath();
+}
+
+/** 4 つの角の、やわらかいきらめき */
+function glint(g, x, y, r, alpha, color) {
+  if (alpha <= 0.01) return;
+  g.save();
+  g.globalAlpha = alpha;
+  g.translate(x, y);
+  const grd = g.createRadialGradient(0, 0, 0, 0, 0, r * 1.6);
+  grd.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+  grd.addColorStop(0.35, color);
+  grd.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  g.fillStyle = grd;
+  g.beginPath();
+  g.arc(0, 0, r * 1.6, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#ffffff';
+  for (let k = 0; k < 2; k++) {
+    g.beginPath();
+    g.ellipse(0, 0, k ? r * 0.16 : r * 1.4, k ? r * 1.4 : r * 0.16, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.restore();
+}
 
 const W = 1280;
 const H = 720;
@@ -275,6 +321,149 @@ export class CharmStrikeView {
     g.restore();
   }
 
+  /** 絵の後ろ：その子の色の、ゆっくり息づく後光と、ハートの縁取り（絵のまわりだけ） */
+  drawGlamourBack(g, a, cx, cy, s, alpha, kick) {
+    const breathe = 1 + 0.04 * Math.sin(a.t * 2.4);
+    g.save();
+    const r = s * 0.78 * breathe;
+    const halo = g.createRadialGradient(cx, cy, s * 0.1, cx, cy, r);
+    halo.addColorStop(0, `rgba(255, 235, 245, ${(0.34 * alpha).toFixed(3)})`);
+    halo.addColorStop(0.55, `rgba(255, 140, 200, ${(0.16 * alpha).toFixed(3)})`);
+    halo.addColorStop(1, 'rgba(255, 120, 196, 0)');
+    g.fillStyle = halo;
+    g.fillRect(cx - r, cy - r, r * 2, r * 2);
+    // ハートの縁：二重の細い線（その子の色と金）。拍で少しふくらむ
+    g.translate(cx, cy + s * 0.04);
+    const hr = s * 0.5 * breathe * (1 + 0.04 * Math.min(1, kick));
+    g.globalAlpha = alpha * 0.55;
+    g.shadowColor = a.color;
+    g.shadowBlur = 18;
+    g.strokeStyle = a.color;
+    g.lineWidth = 3;
+    heartPath(g, hr);
+    g.stroke();
+    g.shadowBlur = 0;
+    g.globalAlpha = alpha * 0.4;
+    g.strokeStyle = '#ffd36b';
+    g.lineWidth = 1.5;
+    heartPath(g, hr * 1.07);
+    g.stroke();
+    g.restore();
+  }
+
+  /**
+   * 絵の上（絵と同じ座標）：つやの帯が、部位の形に沿ってゆっくり流れる（肌・ストッキングの照り）。
+   *   部位の位置（canvas.focus）に、きらめきが順に灯って消える。口は、唇のつや
+   */
+  drawGlamourOn(g, a, s, alpha, kick) {
+    const G = GLAM[a.attr] ?? GLAM.all;
+    const src = a.canvas;
+    const n = src.width;
+    // つやの帯：絵の形だけに乗せる（別のキャンバスで、絵の不透明な所だけ残す）
+    a.sheenCanvas ??= document.createElement('canvas');
+    const sc = a.sheenCanvas;
+    if (sc.width !== n) { sc.width = n; sc.height = n; }
+    const sg = sc.getContext('2d');
+    sg.globalCompositeOperation = 'source-over';
+    sg.clearRect(0, 0, n, n);
+    sg.drawImage(src, 0, 0);
+    sg.globalCompositeOperation = 'source-in';
+    const ph = (a.t * G.speed) % 1.35;   // 1 回流れたら、少し休む
+    const pos = -0.3 + ph * 1.6;
+    const dx = Math.cos(G.sheen);
+    const dy = Math.sin(G.sheen);
+    const c = n / 2;
+    const L = n * 0.75;
+    const band = sg.createLinearGradient(c - dx * L, c - dy * L, c + dx * L, c + dy * L);
+    const at = (v) => Math.max(0, Math.min(1, v));
+    const w = G.width;
+    band.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    band.addColorStop(at(pos - w * 1.6), 'rgba(255, 200, 230, 0)');
+    band.addColorStop(at(pos - w * 0.4), 'rgba(255, 220, 240, 0.55)');
+    band.addColorStop(at(pos), 'rgba(255, 255, 255, 0.95)');
+    band.addColorStop(at(pos + w * 0.4), 'rgba(255, 220, 240, 0.55)');
+    band.addColorStop(at(pos + w * 1.6), 'rgba(255, 200, 230, 0)');
+    band.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    sg.fillStyle = band;
+    sg.fillRect(0, 0, n, n);
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = alpha * (0.3 + 0.12 * Math.min(1, kick));
+    g.drawImage(sc, -s / 2, -s / 2, s, s);
+    g.restore();
+    // 部位のきらめき
+    const f = src.focus ?? { u: 0.5, v: 0.5 };
+    const fx = (f.u - 0.5) * s;
+    const fy = (f.v - 0.5) * s;
+    if (a.attr === 'mouth') {
+      // 唇のつや：小さな白い照りが、ゆっくり息づく
+      const lip = g.createRadialGradient(fx - s * 0.03, fy - s * 0.02, 0, fx - s * 0.03, fy - s * 0.02, s * 0.07);
+      lip.addColorStop(0, `rgba(255, 255, 255, ${((0.45 + 0.15 * Math.sin(a.t * 3)) * alpha).toFixed(3)})`);
+      lip.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      g.fillStyle = lip;
+      g.fillRect(fx - s * 0.12, fy - s * 0.12, s * 0.24, s * 0.24);
+      g.restore();
+    }
+    for (let i = 0; i < G.glints; i++) {
+      const p = (a.t * 0.7 + i / G.glints) % 1;
+      const k = Math.pow(Math.sin(Math.PI * p), 2);   // なめらかに灯って、なめらかに消える
+      const ang = i * 2.39 + 0.6;
+      const rr = s * (0.05 + 0.07 * ((i * 0.37) % 1));
+      glint(g, fx + Math.cos(ang) * rr, fy + Math.sin(ang) * rr * 0.8, s * 0.028 * (0.7 + 0.5 * k), alpha * k * 0.85, a.color);
+    }
+  }
+
+  /** 手前：部位から、ゆっくり漂いのぼる飾り（♥・花びら・星）と、部位の名札（「♡ 胸 ♡」） */
+  drawGlamourFront(g, a, cx, cy, s, alpha) {
+    const G = GLAM[a.attr] ?? GLAM.all;
+    const f = a.canvas.focus ?? { u: 0.5, v: 0.5 };
+    const fx = cx + (f.u - 0.5) * s;
+    const fy = cy + (f.v - 0.5) * s;
+    g.save();
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const N = 7;
+    for (let i = 0; i < N; i++) {
+      const p = (a.t * 0.42 + i / N) % 1;
+      const k = Math.sin(Math.PI * p);
+      const x = fx + Math.sin(i * 1.9 + a.t * 1.3) * s * (0.12 + 0.2 * p);
+      const y = fy - p * s * 0.55;
+      g.globalAlpha = alpha * k * 0.75;
+      if (G.float === 'heart') {
+        g.fillStyle = i % 3 === 0 ? '#ffffff' : a.color;
+        g.font = `bold ${Math.round(s * (0.04 + 0.025 * k))}px sans-serif`;
+        g.fillText('♥', x, y);
+      } else if (G.float === 'petal') {
+        g.save();
+        g.translate(x, y);
+        g.rotate(a.t * 1.5 + i);
+        g.fillStyle = i % 2 ? '#ffc0dc' : a.color;
+        g.beginPath();
+        g.ellipse(0, 0, s * 0.022, s * 0.011, 0, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      } else {
+        glint(g, x, y, s * 0.016 * (0.6 + 0.6 * k), alpha * k * 0.8, a.color);
+      }
+    }
+    // 名札：絵の下に、部位の名前（いま、どこで責められているか）
+    const label = G.label ?? ATTRS[a.attr]?.label;
+    if (label) {
+      const fade = Math.min(1, a.t / 0.4);
+      g.globalAlpha = alpha * fade * 0.92;
+      g.font = `bold ${Math.round(Math.max(18, s * 0.055))}px sans-serif`;
+      g.lineWidth = 4;
+      g.strokeStyle = 'rgba(70, 0, 40, 0.75)';
+      const ty = cy + s * 0.44;
+      g.strokeText(`♡ ${label} ♡`, cx, ty);
+      g.fillStyle = '#fff0f7';
+      g.fillText(`♡ ${label} ♡`, cx, ty);
+    }
+    g.restore();
+  }
+
   draw(g) {
     const a = this.active;
     if (!a?.canvas) return;
@@ -336,6 +525,7 @@ export class CharmStrikeView {
       g.restore();
     }
     this.drawMotionBack(g, a, cx, cy, s, alpha);
+    this.drawGlamourBack(g, a, cx, cy, s, alpha, kick);   // チャームポイントを魅力的に：後光とハートの縁（2026-12-01）
     g.save();
     // 押し付けられた瞬間：画面のまわりが桃色に滲む
     if (kick > 0.2) {
@@ -353,6 +543,7 @@ export class CharmStrikeView {
     g.shadowBlur = (24 + 30 * Math.min(1, kick)) * (0.8 + 0.2 * P);
     g.drawImage(a.canvas, -s / 2, -s / 2, s, s);
     g.shadowBlur = 0;
+    this.drawGlamourOn(g, a, s, alpha, kick);   // つやが流れ、部位がきらめく（2026-12-01）
     // 押し付けた瞬間：白く光る
     if (kick > 0.05) {
       g.globalCompositeOperation = 'lighter';
@@ -383,6 +574,7 @@ export class CharmStrikeView {
     }
     // 拍ごとの輪（強い技ほど、重なる輪が多い）。大技から、拍ごとにハートが飛び散る
     this.drawMotionFront(g, a, cx, cy, s, alpha);
+    this.drawGlamourFront(g, a, cx, cy, s, alpha);   // 部位から漂う飾りと、名札（2026-12-01）
     // 2026-11-28：輪は細く、少なく（強い技でも、衝撃の波にしない）
     const rings = 1 + Math.min(2, Math.floor(P / 2));
     for (const b of a.beatAt) {

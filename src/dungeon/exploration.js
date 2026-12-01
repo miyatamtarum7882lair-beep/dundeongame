@@ -3,6 +3,9 @@
 // 発行するイベント: floorStart / stairs / encounter / stunned / nothing / dungeonClear / turn / unitStep（足音）
 //                   reinforce（敵が増えた） / lured（拘束の声を聞きつけて敵が来る）
 //                   hallOmen（大広間の霧に気づいた） / ambush（大広間で待ち伏せされた）
+import { pickMyWeapon } from '../battle/girls/stage4/brattyMaid.js';
+import { foxTrickTriggered } from '../battle/girls/stage4/foxes.js';
+import { pickTreat } from '../battle/girls/stage4/domainGirls.js';
 import { Emitter, clamp } from '../core/util.js';
 import { resetRun } from '../core/storage.js';
 import { makeFloorPickups } from '../battle/pickups.js';
@@ -196,6 +199,7 @@ export class Exploration extends Emitter {
     if (!arena) this.setupDistrict(gen);   // 繁華街：夜・客引き
     if (!arena) this.setupBoudoir(gen);    // 夢魔の寝室：移ろう通路・目覚めのしるし
     if (!arena) this.placeAltar(gen);      // 祭壇：調べると、その階の全域が見える
+    this.fountain = arena || gen.boss ? null : this.placeFountain(gen);   // 捧げの泉（2026-12-01。battle/combatFountain.js）
     this.floorStart = { x: gen.start.x, y: gen.start.y };   // 来た階段（大物・追ってくる子は、ここから来る）
     if (!arena) this.preparePursuer();     // 前の階でいちばん吸った子が、匂いを追ってくる
     if (!arena && relicEff(save).stairsAtStart) this.revealStairs(null);   // 呪い「見張られの首輪」：階段がすぐ分かる
@@ -382,10 +386,11 @@ export class Exploration extends Emitter {
     if (Math.random() >= chance) return null;
     const rooms = (gen.rooms ?? []).filter((r) => !r.hall
       && !(gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h));
+    const onStairs = (x, y) => this.map.stairs && this.map.stairs.x === x && this.map.stairs.y === y;
     for (const r of rooms.sort(() => Math.random() - 0.5)) {
       const x = r.x + Math.floor(r.w / 2);
       const y = r.y + Math.floor(r.h / 2);
-      if (!this.map.isWalkable(x, y) || this.unitAt(x, y)) continue;
+      if (!this.map.isWalkable(x, y) || this.unitAt(x, y) || onStairs(x, y)) continue;   // 2026-12-01：階段の上には店を開かない（道がふさがる）
       this.merchant = this.spawn({ kind: 'npc', speciesId: 'merchant', name: '行商ちゃん', spriteId: 'gyousyoumaid', color: '#ffd36b' }, x, y);
       return this.merchant;
     }
@@ -394,7 +399,7 @@ export class Exploration extends Emitter {
       for (const r of [...rooms, ...(gen.rooms ?? [])]) {   // 大広間しか無い階なら、大広間でも
         for (let y = r.y; y < r.y + r.h; y++) {
           for (let x = r.x; x < r.x + r.w; x++) {
-            if (!this.map.isWalkable(x, y) || this.unitAt(x, y)) continue;
+            if (!this.map.isWalkable(x, y) || this.unitAt(x, y) || onStairs(x, y)) continue;
             this.merchant = this.spawn({ kind: 'npc', speciesId: 'merchant', name: '行商ちゃん', spriteId: 'gyousyoumaid', color: '#ffd36b' }, x, y);
             return this.merchant;
           }
@@ -1376,6 +1381,22 @@ export class Exploration extends Emitter {
     return e;
   }
 
+  // ---- 捧げの泉（2026-12-01。battle/combatFountain.js）：女の子に捧げるための泉。主人公には損しかない ----
+  placeFountain(gen) {
+    const C = this.B.fountain;
+    if (!C || Math.random() >= (C.chance ?? 0)) return null;
+    const st = this.map.stairs;
+    const rooms = (gen.rooms ?? []).filter((r) => r.w >= 3 && r.h >= 3 && !(gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h));
+    for (const r of rooms.sort(() => Math.random() - 0.5)) {
+      const x = r.x + Math.floor(r.w / 2);
+      const y = r.y + Math.floor(r.h / 2);
+      if (this.map.tileAt(x, y) !== TILE.FLOOR || this.unitAt(x, y) || this.specialTiles.some((t) => t.x === x && t.y === y)) continue;
+      if (this.pickups?.some((p) => p.x === x && p.y === y) || (st && Math.max(Math.abs(st.x - x), Math.abs(st.y - y)) <= 1)) continue;
+      return { x, y, offered: 0 };
+    }
+    return null;
+  }
+
   // ---- 祭壇：調べる（上に乗る）と、その階の全域が見える ----
   placeAltar(gen) {
     if (Math.random() >= (this.B.altar?.chance ?? 0)) return null;
@@ -1773,6 +1794,12 @@ export class Exploration extends Emitter {
     if (!canStep(this.walk, hero.tx, hero.ty, dx, dy)) return false;   // 壁。ターンは進まない
     // 踏みしだきの躾け：足がもつれて転ぶ（ターンを使う）
     if (!this.unitAt(hero.tx + dx, hero.ty + dy) && this.combat.stumbleCheck()) return this.doWait();
+    // 付けられ物（2026-12-01。combatGear.js）：首輪とリード（離れられない）・太もものガーター（足がもつれる）
+    if (!this.unitAt(hero.tx + dx, hero.ty + dy)) {
+      const gear = this.combat.bodyMoveCheck?.() ?? this.combat.gearMoveCheck?.(dx, dy) ?? null;   // 下敷き（2026-12-01）・付けられ物
+      if (gear === 'wait') return this.doWait();
+      if (gear === 'block') return false;
+    }
     // 女の子のしくみ（むちももバニー：離れようとすると、太ももでつかまえる）
     if (!this.unitAt(hero.tx + dx, hero.ty + dy)) {
       const gm = this.combat.girlMoveCheck?.(dx, dy) ?? null;
@@ -1832,6 +1859,7 @@ export class Exploration extends Emitter {
     this.combat.districtStep?.(nx, ny);   // 繁華街：水たまり
     this.checkGrassAmbush(nx, ny);   // 草原：草むらの待ち伏せ
     if (this.combat.limitOn?.() && !this.combat.bound) this.limitSlowPending = true;   // 限界（2026-12-01）：足がもつれて、1 マスに 2 ターン
+    else if (!this.combat.bound && this.combat.domainSlow?.(nx, ny)) { this.limitSlowPending = true; this.slowByDomain = true; }   // 舞台の領域（2026-12-01）：見とれて、1 マスに 2 ターン
     this.endHeroAction(swapped);
     return true;
   }
@@ -1892,6 +1920,7 @@ export class Exploration extends Emitter {
 
   doWait() {
     if (this.base) return false;
+    this.lastWaitTurn = this.turnCount ?? 0;   // 休んだ（2026-12-01：ゆりかごの領域が見る）
     this.beginTurn();
     this.endHeroAction(null);
     return true;
@@ -2042,16 +2071,19 @@ export class Exploration extends Emitter {
       this.combat.planIntents();   // 次の敵ターンの行動を決めて、頭上に予告する
       this.combat.comboChain = 0;
       // 限界（2026-12-01。combatLimit.js）：歩いたあとは、足がもつれて、もう 1 ターン（女の子だけが動く）
-      if (this.limitSlowPending && this.combat.limitOn?.() && !this.combat.solo) {
+      if (this.limitSlowPending && (this.combat.limitOn?.() || this.slowByDomain) && !this.combat.solo) {
         this.limitSlowPending = false;
-        this.combat.limitSlowFx?.();
+        if (this.slowByDomain) this.combat.domainSlowFx?.(); else this.combat.limitSlowFx?.();
+        this.slowByDomain = false;
         this.endHeroAction(null);
         return;
       }
       this.limitSlowPending = false;
+      this.slowByDomain = false;
       this.startHeroTurn(false);
     }
     this.limitSlowPending = false;
+    this.slowByDomain = false;
   }
 
   // 歩数地図を使って、主人公へ1歩近づく。動けたら true
@@ -2717,9 +2749,22 @@ export class Exploration extends Emitter {
       if (pk.bait) this.combat.districtBait?.(pk);   // 繁華街：囮の金貨
       return;
     }
+    if (pk.kind === 'treat') {
+      // トレーナーのごほうび（2026-12-01）：拾うと、なつき度が上がり、その場で捕まる
+      this.pickups = this.pickups.filter((p) => p !== pk);
+      pickTreat(this.combat, pk);
+      return;
+    }
+    if (pk.kind === 'myWeapon') {
+      // 奪われた武器（2026-12-01。生意気なネコメイド）：踏めば取り戻せる。「取りに来て？」の罠なら、そのまま捕まる
+      this.pickups = this.pickups.filter((p) => p !== pk);
+      pickMyWeapon(this.combat, pk);
+      return;
+    }
     if (pk.kind === 'chest') {
       // 宝箱：開けると、レリックを 1 つ選べる（battle/combatRunSkill.js の openChest）
       this.pickups = this.pickups.filter((p) => p !== pk);
+      if (pk.fox != null) { foxTrickTriggered(this.combat, pk); return; }   // 千年の狐の、化かしの宝箱（2026-12-01）
       if (pk.item?.tier === 'gold') this.combat.openGoldChest?.();
       else this.combat.openChest?.();
       return;

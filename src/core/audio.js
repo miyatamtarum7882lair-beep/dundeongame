@@ -6,6 +6,7 @@ import { clamp } from './util.js';
 // 合成音の部品は synthParts.js、敵の固有技の音は enemySynth.js
 import { tone, noise, vib, chime, heartbeat } from './synthParts.js';
 import { ENEMY_SYNTH } from './enemySynth.js';
+import { GIRL_ATTACK_SYNTH } from './girlAttackSynth.js';
 import { KISS_SE } from '../data/kissSounds.js';
 import { buildSeMaster, makeStereoNoise } from './seMaster.js';
 
@@ -257,7 +258,8 @@ export const SYNTH = {
     tone(rig, { type: 'triangle', f0: 2640, start: 0.02, dur: 0.35, gain: 0.1, attack: 0.002 });
     noise(rig, { f0: 4000, f1: 1200, q: 3, dur: 0.25, gain: 0.2, attack: 0.005 });
   },
-  ...ENEMY_SYNTH
+  ...ENEMY_SYNTH,
+  ...GIRL_ATTACK_SYNTH   // 女の子の攻撃の音（2026-12-01 作り直し。同じ名前は、こちらが勝つ）
 };
 
 function createNoiseBuffer(ctx) {

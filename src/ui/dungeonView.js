@@ -8,7 +8,7 @@ import { TILE, DECO } from '../dungeon/generate.js';
 import { tileFeet, depthRow, visibleRange } from '../dungeon/gridMath.js';
 import { treeComplete } from '../battle/skillTree.js';
 import { drawFloorTexture, drawWallShadow, drawLighting, tileHash } from './mapRealism.js';
-import { SHOTS } from '../data/girlShots.js';
+import { SHOTS, shotDef } from '../data/girlShots.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { viewZoom } from './viewZoom.js';
 import { drawDistrictFloor, drawDistrictWall, drawDistrictCeiling, drawDistrictUnder, drawDistrictOver, districtIndoor } from './districtView.js';
@@ -1127,7 +1127,7 @@ function drawShots(g, exp, T, time) {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   for (const s of list) {
-    const D = SHOTS[s.sp];
+    const D = shotDef(s.sp);
     if (!D) continue;
     const L = { ...D.look, size: (D.look.size ?? 1) * (s.size ?? 1) };   // 育って大きくなった弾
     const u = Math.min(1, s.t / Math.max(0.01, s.dur));

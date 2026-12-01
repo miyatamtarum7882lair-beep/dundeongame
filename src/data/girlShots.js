@@ -65,8 +65,72 @@ export const SHOTS = {
     se: { throw: 'kittenBlowKiss', fly: 'kissAir', hit: ['hunterKiss', 'lipSmack'] },
     lines: { throw: ['はい、意地悪なキス♡', 'よけたら、お仕置き'], hit: ['くすくす……当たった'] },
     streak: { need: 3, act: 'earWhisper', label: '耳元のいじわる' }
+  },
+  // ---- ステージ 4（2026-12-01。docs/stage4/design.md 3-2）：どれもハートか、魅了を運ぶもの ----
+  wetMaid: {
+    label: '濡れたハートの投げキッス', kind: 'kiss', grow: 'homing', growText: '濡れたキスが、途中で曲がって追いかけてくる', everySec: 1.9, aimSec: 0.35, speedTiles: 3, range: 7, mpRate: 0.028, area: 0, attr: 'mouth',
+    look: { glyph: '💋', size: 1.05, color: '#ff7ab8', trail: '#9fdcff' },
+    se: { throw: 'kittenBlowKiss', fly: 'kissAir', hit: ['kissLayer', 'lipSmack'] },
+    lines: { throw: ['ちゅっ♡', 'はい、もう一つ♡', 'よけないんですか？'], hit: ['あ、当たっちゃった♡'] },
+    streak: { need: 4, act: 'kissStorm', label: 'ハートのしぶきの嵐' }
+  },
+  smugAngel: {
+    label: '恋の矢', kind: 'heart', grow: 'volley', growText: 'ハートの矢じりが、一度にたくさん飛んでくる', everySec: 3.0, aimSec: 0.45, speedTiles: 3.4, range: 7, mpRate: 0.03, area: 0, attr: 'bust',
+    look: { glyph: '💘', size: 1.1, color: '#ff5fc8', trail: '#ffe0f6' },
+    se: { throw: 'heartPop', fly: 'missWhoosh', hit: ['heartBurst', 'heartPop'] },
+    lines: { throw: ['ほい、ほい、ほい♡', 'ざこには恋の矢～'], hit: ['命中～♡ ざっこ'] },
+    streak: { need: 3, act: 'pull', label: '恋わずらい' }
+  },
+  glassSaint: {
+    label: '色ガラスのハート', kind: 'heart', grow: 'size', growText: '色ガラスのハートが大きくなる（大きくなると、まわりにも当たる）', everySec: 4.2, aimSec: 0.7, speedTiles: 2.2, range: 6, mpRate: 0.04, area: 0, attr: 'bust',
+    look: { glyph: '♥', size: 1.5, color: '#b070e0', trail: '#9fdcff' },
+    se: { throw: 'heartPop', fly: 'missWhoosh', hit: ['heartBurst', 'pafuBounce'] },
+    lines: { throw: ['受けとめて', '光の中へ'], hit: ['きれいな色……♡'] },
+    streak: { need: 3, act: 'fullBurst', label: '色ガラスの光' }
+  },
+  secretarySucc: {
+    label: 'ハートの封のラブレター', kind: 'heart', grow: 'double', growText: 'ラブレターを 2 通つづけて投げる（2 通目は、よけた先へ）', everySec: 4.0, aimSec: 0.5, speedTiles: 4.5, range: 7, mpRate: 0.03, area: 0, attr: 'bust',
+    look: { glyph: '💌', size: 1.1, color: '#ff4fa3', trail: '#ffd0e6' },
+    se: { throw: 'heartPop', fly: 'missWhoosh', hit: ['heartPop', 'heartBurst'] },
+    lines: { throw: ['お受け取りください♡', '名刺がわりに'], hit: ['ご確認、ありがとうございます♡'] },
+    streak: { need: 3, act: 'pull', label: '呼び出し' }
+  },
+  veilDancer: {
+    label: 'ハート模様の投げヴェール', kind: 'breath', grow: 'area', growText: 'ヴェールが大きく広がって、まわりにもかかる', everySec: 3.6, aimSec: 0.6, speedTiles: 1.6, range: 5, mpRate: 0.03, area: 1, attr: 'bust',
+    look: { glyph: '♥', size: 1.6, color: '#e0b060', trail: '#fff0d0' },
+    se: { throw: 'heartPop', fly: 'closeBreath', hit: ['sweetWhisper', 'heartPop'] },
+    lines: { throw: ['ふわり……', 'ヴェールを、あなたに'], hit: ['見とれたのね♡'] },
+    streak: { need: 4, act: 'fog', label: '舞うヴェール' }
+  },
+  peonyFox: {
+    label: '牡丹のハートの花びら', kind: 'breath', grow: 'area', growText: '花びらが広く舞って、まわりにも当たる', everySec: 3.4, aimSec: 0.6, speedTiles: 1.4, range: 5, mpRate: 0.028, area: 1, attr: 'bust',
+    look: { glyph: '♥', size: 1.3, color: '#ff8fb0', trail: '#ffe0ea' },
+    se: { throw: 'peachBreath', fly: 'closeBreath', hit: ['sweetWhisper', 'heartPop'] },
+    lines: { throw: ['ひらひら……', '香りなんし'], hit: ['甘い香り、届きなんした♡'] },
+    streak: { need: 4, act: 'fog', label: '牡丹の香り' }
+  },
+  oldFox: {
+    label: 'ハートの狐火', kind: 'heart', grow: 'homing', growText: '狐火が、追いかけてくる', everySec: 3.6, aimSec: 0.6, speedTiles: 2.4, range: 7, mpRate: 0.035, area: 0, attr: 'bust',
+    look: { glyph: '♥', size: 1.3, color: '#ff6fa0', trail: '#ffd36b' },
+    se: { throw: 'heartPop', fly: 'missWhoosh', hit: ['heartBurst', 'pafuBounce'] },
+    lines: { throw: ['ほれ', '狐火じゃ'], hit: ['見とれたな、小僧♡'] },
+    streak: { need: 3, act: 'snatch', label: '狐の化かし' }
   }
 };
+
+/**
+ * 子の弾ではない弾（2026-12-01）：はち切れた留め具（battle/combatBigBody.js）。投げる子はいない（SHOOTERS には入らない）
+ */
+export const SHOT_EXTRA = {
+  bodyButton: {
+    label: 'はち切れた留め具', kind: 'heart', everySec: 99, aimSec: 0, speedTiles: 4, range: 0, mpRate: 0.02, area: 0, attr: 'bust',
+    look: { glyph: '♥', size: 0.9, color: '#ffd36b', trail: '#ffe0f0' },
+    se: { throw: 'heartPop', fly: 'missWhoosh', hit: ['heartPop', 'pafuBounce'] },
+    lines: {}
+  }
+};
+/** 弾の決まり（子の弾・子の弾ではない弾） */
+export const shotDef = (sp) => SHOTS[sp] ?? SHOT_EXTRA[sp] ?? null;
 
 /** リアルタイムの遠距離攻撃をする子（投げキッスのバニーも） */
 export const SHOOTERS = new Set([...Object.keys(SHOTS), 'kissBunny']);

@@ -35,7 +35,7 @@ const SQUISH_BY_ATTR = {
 //   本物の湿った音は「とても短い、狭い帯域の粒」がばらばらに弾けてできている（wetBits）。
 //   肌が当たる音は、乾いた高い割れ＋こもった肉の重み（skinHit）。最後に部屋の響き（roomTail）。
 //   同じ音のくり返しに聞こえないように、高さと間を毎回少しずつずらす（jit）
-const jit = (v, r = 0.08) => v * (1 + (Math.random() * 2 - 1) * r);
+export const jit = (v, r = 0.08) => v * (1 + (Math.random() * 2 - 1) * r);
 
 /**
  * 漏れ出す音（2026-11-23。踏みこぼし）：低い、湿ったぶるぶる。のこぎり波を低く絞って、音の大きさを不規則に震わせる（ぶりゅりゅっ）。
@@ -96,7 +96,7 @@ function leakOut(rig, start = 0, k = 0.5) {
 
 /** 湿った粒：数ミリ秒の、狭い帯域の粒が、ばらばらの高さで弾ける（ぬちゅ・くちゅの水っぽさ） */
 //   2026-11-29：粒のおよそ 6 割を「泡」（上向きにすべる、はじける音）に。ノイズの粒だけだと、さらさらした作り物に聞こえた
-function wetBits(rig, { start = 0, dur = 0.2, count = 6, lo = 500, hi = 2400, q = 14, gain = 0.08 }) {
+export function wetBits(rig, { start = 0, dur = 0.2, count = 6, lo = 500, hi = 2400, q = 14, gain = 0.08 }) {
   for (let i = 0; i < count; i++) {
     const t = start + Math.random() * dur;
     const f = lo * Math.pow(hi / lo, Math.random());
@@ -106,7 +106,7 @@ function wetBits(rig, { start = 0, dur = 0.2, count = 6, lo = 500, hi = 2400, q 
 }
 
 /** 肌が当たる：ぱちっと乾いた高い割れ（肌）と、こもった肉の重み。body：重さ／bright：肌の割れの高さ */
-function skinHit(rig, { start = 0, gain = 0.3, body = 1, bright = 1 }) {
+export function skinHit(rig, { start = 0, gain = 0.3, body = 1, bright = 1 }) {
   noise(rig, { filter: 'highpass', f0: jit(1700 * bright), f1: jit(900 * bright), q: 0.7, start, dur: 0.026, gain: gain * 0.65, attack: 0.001 });
   noise(rig, { filter: 'bandpass', f0: jit(950), f1: 380, q: 1.1, start, dur: 0.05, gain: gain * 0.45, attack: 0.001 });
   noise(rig, { filter: 'lowpass', f0: 440, f1: 110, q: 1, start, dur: 0.09 * body, gain: gain * 0.75 * body, attack: 0.002 });
@@ -114,7 +114,7 @@ function skinHit(rig, { start = 0, gain = 0.3, body = 1, bright = 1 }) {
 }
 
 /** 部屋の響き：音のあとに、かすかに残る（すぐそばで鳴っている感じ） */
-function roomTail(rig, start, gain = 0.04, dur = 0.16) {
+export function roomTail(rig, start, gain = 0.04, dur = 0.16) {
   noise(rig, { filter: 'bandpass', f0: 900, f1: 360, q: 0.6, start, dur, gain, attack: 0.012 });
 }
 
@@ -122,7 +122,7 @@ function roomTail(rig, start, gain = 0.04, dur = 0.16) {
  * 口：ちゅぽっ、ちゅううっ。唇が吸いついて（ちゅ）、離れて（ぽっ）、また吸いついて長く吸い上げる（ちゅううっ）
  *   ちゅ：細い隙間を空気が吸われる、狭い帯域の上昇と湿った粒／ぽっ：空洞の、低い破裂／ちゅううっ：吸い上げが、脈打ちながら上がる
  */
-function chupo(rig, s = 0.5) {
+export function chupo(rig, s = 0.5) {
   const a = 0.09 + 0.03 * s;
   noise(rig, { filter: 'bandpass', f0: jit(700), f1: jit(1600), q: 9, dur: a, gain: 0.13, attack: a * 0.8 });
   wetBits(rig, { dur: a, count: 4, lo: 800, hi: 2800, q: 16, gain: 0.08 });
@@ -150,7 +150,7 @@ function chupo(rig, s = 0.5) {
 /**
  * 胸：むにゅうっ。柔らかい重みが、ゆっくり押しつぶされ（む）、肌どうしがこすれて空気が逃げ（にゅ）、沈みきって戻る（うっ）
  */
-function munyu(rig, s = 0.5) {
+export function munyu(rig, s = 0.5) {
   const L = 0.34 + 0.24 * s;
   noise(rig, { filter: 'lowpass', f0: jit(400), f1: 110, q: 1.6, dur: L, gain: 0.3, attack: L * 0.4 });
   tone(rig, { type: 'sine', f0: jit(100), f1: 60, dur: L * 0.9, gain: 0.16, attack: L * 0.35 });
@@ -169,7 +169,7 @@ function munyu(rig, s = 0.5) {
 /**
  * 尻：ドスン。重いお尻が落ちてくる（肌が当たる割れと、床まで響く深い沈み）。そのあと、ぷるん……と肉が揺れて収まる
  */
-function dosun(rig, s = 0.5) {
+export function dosun(rig, s = 0.5) {
   skinHit(rig, { gain: 0.42, body: 1.5, bright: 0.85 });
   tone(rig, { type: 'sine', f0: jit(88), f1: 30, dur: 0.34, gain: 0.55, attack: 0.002 });
   noise(rig, { filter: 'lowpass', f0: 320, f1: 55, q: 1.2, dur: 0.32, gain: 0.32, attack: 0.002 });
@@ -187,7 +187,7 @@ function dosun(rig, s = 0.5) {
 /**
  * 手：きゅっ、しこっ、しこっ。手のひらが滑り（こすれ）、湿ったまま握りしめ（きゅっ）、止まる（しこっ）。だんだん速く
  */
-function shiko(rig, s = 0.5) {
+export function shiko(rig, s = 0.5) {
   const n = 3;
   let t = 0;
   for (let i = 0; i < n; i++) {
@@ -206,7 +206,7 @@ function shiko(rig, s = 0.5) {
 /**
  * 太もも：ぎゅうっ。太ももが閉じて圧がかかり（低い圧が強まる）、肌どうしがきしみ、締めきって、湿ったまま押し出される
  */
-function gyuu(rig, s = 0.5) {
+export function gyuu(rig, s = 0.5) {
   const L = 0.4 + 0.16 * s;
   noise(rig, { filter: 'lowpass', f0: 140, f1: 340, q: 2.4, dur: L, gain: 0.26, attack: L * 0.5 });
   tone(rig, { type: 'sine', f0: 68, f1: 104, dur: L, gain: 0.12, attack: L * 0.5 });
@@ -226,7 +226,7 @@ function gyuu(rig, s = 0.5) {
  * ドチュッ、ドチュッ：足で踏みこまれて、経験値が押し出される。2 回（柔らかいほど、低く湿って長い）
  *   ド：低く沈む重い打撃／チュ：湿った吸着がはじける／ッ：短い水っぽい抜け
  */
-function dochu(rig, s = 0.5) {
+export function dochu(rig, s = 0.5) {
   const wet = 0.7 + 0.6 * s;
   for (let i = 0; i < 2; i++) {
     const t = i * jit(0.15 + 0.04 * s, 0.06);

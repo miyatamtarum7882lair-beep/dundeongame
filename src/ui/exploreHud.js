@@ -43,7 +43,7 @@ function drawTouchRate(g, exp, B) {
 }
 
 function drawWeaponIcon(g, hero, font) {
-  const stolen = hero.stolenBy != null || Boolean(hero.weaponLost);   // 奪われている・盗まれた：素手
+  const stolen = hero.stolenBy != null || Boolean(hero.weaponLost) || Boolean(hero.weaponDropped);   // 奪われている・盗まれた：素手
   const id = WEAPON_INFO[hero.weapon] ? hero.weapon : 'sword';
   const info = stolen ? { glyph: '素', color: '#ffcf6b' } : WEAPON_INFO[id];
   const plus = stolen ? 0 : hero.weaponPlus ?? 0;

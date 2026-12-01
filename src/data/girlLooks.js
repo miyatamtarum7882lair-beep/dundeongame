@@ -129,6 +129,20 @@ Object.assign(GIRL_NAMES, {
   pamperOnee: 'ひとりじめのお姉さん', shrinkWitch: '小さくする魔女', gooGirl: '黒い粘液の子', clingBunny: 'くっつきバニー', casinoBunny: 'カジノのバニー'
 });
 
+// ステージ 4（2026-12-01。docs/girls/prompts/stage4/<ID>.md）。絵が届くまで、近い子の絵を借りる（art）
+Object.assign(GIRL_LOOKS, {
+  headMaid: { art: 'jitoMaid' }, brattyMaid: { art: 'nekoMaid' }, wetMaid: { art: 'twinDevil' }, skirtMaid: { art: 'jitoMaid' },
+  maskedNun: { art: 'hypnoSister' }, glassSaint: { art: 'fallenSister' }, tamer: { art: 'peachGal' }, hoseOnee: { art: 'thighBunny' },
+  milkMama: { art: 'sweetOnee' }, secretarySucc: { art: 'bustSuccubus' }, latexDoll: { art: 'traineeSuccubus' }, smugAngel: { art: 'kissDevil' },
+  veilDancer: { art: 'fallenDancer' }, bustFox: { art: 'bustOnee' }, peonyFox: { art: 'meltBunny' }, oldFox: { art: 'witchSuccubus' }
+});
+Object.assign(GIRL_NAMES, {
+  headMaid: 'メイド長', brattyMaid: '生意気なネコメイド', wetMaid: '濡れたメイド', skirtMaid: 'たくし上げのメイド', maskedNun: 'マスクのシスター',
+  glassSaint: 'ステンドグラスの聖女', tamer: 'なつかせ上手のトレーナー', hoseOnee: 'パンストのお姉さん', milkMama: 'ミルクのお姉さん',
+  secretarySucc: '秘書のサキュバス', latexDoll: 'ラバースーツの人形', smugAngel: '小生意気な天使', veilDancer: 'ヴェールの踊り子',
+  bustFox: 'もみくちゃの狐', peonyFox: '牡丹の狐', oldFox: '千年の狐'
+});
+
 /** 絵のID（ほかの子の絵を借りていれば、その子） */
 export function artIdOf(girlId) {
   return GIRL_LOOKS[girlId]?.art ?? girlId;

@@ -4,6 +4,7 @@ import { ENEMIES } from './enemies.js';
 import { STAGE1B_SKILL_NUMS, STAGE1B_GIRL_CFG } from './stage1Girls.js';
 import { STAGE2_SKILL_NUMS, STAGE2_GIRL_CFG } from './stage2Girls.js';
 import { STAGE3_SKILL_NUMS, STAGE3_GIRL_CFG } from './stage3Girls.js';
+import { STAGE4_SKILL_NUMS, STAGE4_GIRL_CFG } from './stage4Girls.js';
 import { STAGE1_REWORK_CFG } from './stage1Rework.js';
 /** ステージ 1 の作り直し（data/stage1Rework.js）を、girls.<子> に重ねる（凍らせる前に） */
 function withStage1Rework(b) {
@@ -223,6 +224,7 @@ export const B = deepFreeze(withStage1Rework({
     ...STAGE1B_SKILL_NUMS,   // ステージ 1 の後半の 5 人（data/stage1Girls.js）
     ...STAGE2_SKILL_NUMS,    // ステージ 2 の 10 人（data/stage2Girls.js）
     ...STAGE3_SKILL_NUMS,    // ステージ 3 の 15 人（data/stage3Girls.js）
+    ...STAGE4_SKILL_NUMS,    // ステージ 4 の 16 人（data/stage4Girls.js）
   },
   // 最上位技：上位技が「改」になり、その子のレベルが minLevel 以上で使ってくる
   ultimate: {
@@ -338,6 +340,18 @@ export const B = deepFreeze(withStage1Rework({
   pursuer: { minDrain: 1, delayTurns: 14, collarDelay: 5, levelAdd: 4 },
   // 祭壇：ときどき部屋に置いてある。調べる（上に乗る）と、その階の全域が見える（代償は無し）
   altar: { chance: 0.4 },
+  // 捧げの泉（2026-12-01。battle/combatFountain.js）：女の子に捧げるための泉。主人公には損しかない
+  //   chance：その階にある確率（ボスの階・模擬戦には無い）／pull：雫が這い寄ってくる範囲（マス）
+  //   nearDrip・onDrip：となり・泉の中に立つと、毎ターン泉へしたたる つぶん／onMpRate：泉の中で削られる我慢（最大の割合）
+  //   offerPts：捧げられた重さ 1 あたり、その階の女の子みんなのウェブに入る点（経験値の雫は大きさ、能力は statMul、スキル・ノードは pieceMul）
+  //   carriers：泉へ運べる子（girlTactics.carry.species に足す）／carryChance・seek（泉まで何マス以内なら運ぶか）・steps・stepSec・cdTurns
+  //   squeeze：泉の絞り。pulses 拍・gap 秒おき。拍ごとに drops つぶん・我慢 mpRate。最後の拍で能力（stat の量）
+  fountain: {
+    chance: 0.5, pull: 3, nearDrip: 1, onDrip: 2, onMpRate: 0.03,
+    offerPts: { charm: 1, cruel: 1, tease: 1 }, statMul: 4, pieceMul: 6,
+    carriers: ['milkMama', 'bustFox', 'peonyFox', 'oldFox', 'headMaid', 'hoseOnee', 'tamer'], carryChance: 0.3, seek: 10, steps: 8, stepSec: 0.28, cdTurns: 8,
+    squeeze: { pulses: 4, gap: 0.55, drops: 2, mpRate: 0.06, stat: { rp: { rate: 0.12, min: 20 }, mpMax: { rate: 0.15, min: 1 }, guard: { rate: 0.2, min: 1 }, resist: { flat: 10 } } }
+  },
   // レリック（data/relics.js・battle/relicSystem.js。2026-11-24）：宝箱（chestChance で 1 階に 1 つ）を開けると、offer 個から 1 つ選ぶ
   //   cursedChance：候補に呪い（代償つき）が 1 つ混ざる確率。trinketMax・cursedMax：同じ物を重ねられる数（技能のものは、その max）
   //   rpEach・rpCursed：拠点に戻ったとき、1 つが何ポイントになるか。chestLuckPer：拠点の強化「宝探しの勘」1 段ごとの chestChance +
@@ -1237,6 +1251,7 @@ export const B = deepFreeze(withStage1Rework({
     ...STAGE1B_GIRL_CFG,   // ステージ 1 の後半の 5 人（data/stage1Girls.js）
     ...STAGE2_GIRL_CFG,    // ステージ 2 の 10 人（data/stage2Girls.js）
     ...STAGE3_GIRL_CFG,    // ステージ 3 の 15 人（data/stage3Girls.js）
+    ...STAGE4_GIRL_CFG,    // ステージ 4 の 16 人（data/stage4Girls.js）
     thiefChan: {
       // カモ度（0〜100。その冒険のあいだ）。100 になったら、もう下がらない
       kamo: {
@@ -1390,6 +1405,17 @@ export const B = deepFreeze(withStage1Rework({
   //   need：その子に streak.need が無いときの回数。行動は data/girlShots.js の streak）。collectEvery・collectRange は使っていない（前の「5 回でみんなが動く」）
   // 多段の技（2026-12-01。combatSkillKind.multiHitDebuff）：minHits 回以上当たる技は、perHits 回ごとの節目（最後を除く）で chance の確率で一時状態（turns ターン）。1 回の技で maxPerSkill まで
   multiHit: { minHits: 4, perHits: 3, maxPerSkill: 2, chance: 0.45, turns: 1 },
+  // 大きな胸・お尻（2026-12-01。combatBigBody.js・docs/stage4/design.md 3-6）。どの子が持つかは girls[子].body
+  //   growNeed：大きさが 1 つ上がる育ちの点（吸う drainPts・拾う pickPts）／max：大きさの上限（ここで、はち切れ）
+  //   drainPer：大きさ 1 つごとの吸う量 ＋／burstTurns・burstDrainMul：はち切れたあと／afterBurst：はち切れたあとの大きさ
+  //   bounceMul：弾力の側から叩いたときのダメージ ×／bounceSpill・bounceSpillPer：弾かれてこぼれる確率（＋大きさ 1 つごと）
+  //   pressPer：胸・お尻の技 1 回でたまる圧（× 大きさ）／pressDecay：まわりに大きい子がいないターンに抜ける圧／pressSpillDiv：圧のこぼれの量
+  // 付けられ物（デメリット装備。2026-12-01。combatGear.js・data/forcedGear.js）
+  //   skillChance：付ける技が当たったとき／perGearMax：同じ物の上限／totalMax：全部の上限／floorsToLoosen：何階抜けるとゆるむか
+  forcedGear: { skillChance: 0.35, perGearMax: 2, totalMax: 5, floorsToLoosen: 2 },
+  bigBody: { growNeed: 5, drainPts: 1, pickPts: 2, max: 5, drainPer: 0.06, burstTurns: 3, burstDrainMul: 1.3, afterBurst: 3, burstShots: 4, buttonSpeed: 4,
+    bounceMul: 0.5, bounceSpill: 0.25, bounceSpillPer: 0.08, pressPer: 7, pressDecay: 12, pressSpillDiv: 3,
+    underTurns: 2, rippleAt: 3, ripplePer: 0.12, cleaveAt: 2 },   // 下敷きのターン（＋大きさ/2）・揺れの波紋・谷間にしまう大きさ
   shots: { speedMul: 0.7, streak: { need: 4, aimPer: 0.45, sizePer: 0.35, slowPer: 0.3, maxK: 4 }, collectEvery: 5, collectRange: 12, frontMarkScale: 1.2, backSpill: 2, sideEarPct: 2, hitSpillChance: 0.45, hitSpill: 1,
     multi: { gapSec: 0.9, everyPer: 0.25, everyMax: 1.75 },
     // 移動を控えめに（2026-11-29。combatShots.shooterRest）：射程の内側では inRangeHold、外では outRangeHold の確率で、その番は歩かない

@@ -46,7 +46,10 @@ const FAV = {
   // 正面：見せつける・見つめる子
   pinkBreathImp: 'front', kissBunny: 'front', sexyBunny: 'front', loveBunny: 'front', hypnoSister: 'front', pleadBunny: 'front', nigiIdol: 'front',
   bustSuccubus: 'front', plumpGal: 'front', bustOnee: 'front', witchSuccubus: 'front', gooGirl: 'front', jitoMaid: 'front', fallenSister: 'front', soleImp: 'front',
-  shrinkWitch: 'front', meltBunny: 'back', bigHipBunny: 'back', peachGal: 'back', hipOnee: 'back', casinoBunny: 'front'
+  shrinkWitch: 'front', meltBunny: 'back', bigHipBunny: 'back', peachGal: 'back', hipOnee: 'back', casinoBunny: 'front',
+  // ステージ 4（2026-12-01）
+  headMaid: 'front', brattyMaid: 'front', wetMaid: 'side', skirtMaid: 'front', maskedNun: 'back', glassSaint: 'front', tamer: 'back', hoseOnee: 'front',
+  milkMama: 'front', secretarySucc: 'front', latexDoll: 'front', smugAngel: 'side', veilDancer: 'front', bustFox: 'front', peonyFox: 'back', oldFox: 'front'
 };
 
 /** その子の得意な向き（front・side・back） */

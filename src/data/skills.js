@@ -15,6 +15,7 @@
 import { STAGE1B_SKILL_DEFS } from './stage1Girls.js';
 import { STAGE2_SKILL_DEFS } from './stage2Girls.js';
 import { STAGE3_SKILL_DEFS } from './stage3Girls.js';
+import { STAGE4_SKILL_DEFS } from './stage4Girls.js';
 import { SKILL_SE } from './skillSe.js';
 
 const BASE_SKILL_DEFS = {
@@ -109,7 +110,8 @@ const BASE_SKILL_DEFS = {
 
   // ---- ステージ 2 の 10 人（data/stage2Girls.js）----
   ...STAGE2_SKILL_DEFS,
-  ...STAGE3_SKILL_DEFS   // ステージ 3 の 15 人（data/stage3Girls.js）
+  ...STAGE3_SKILL_DEFS,   // ステージ 3 の 15 人（data/stage3Girls.js）
+  ...STAGE4_SKILL_DEFS    // ステージ 4 の 16 人（data/stage4Girls.js）
 };
 
 export const SKILL_DEFS = { ...BASE_SKILL_DEFS };

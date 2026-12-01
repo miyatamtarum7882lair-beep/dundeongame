@@ -123,8 +123,10 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       const rare = pk.kind === 'weapon';
       const chest = pk.kind === 'chest';
       const arm = pk.kind === 'weaponItem';
-      const color = chest ? (pk.item?.tier === 'gold' ? '#7ff0ff' : RELIC_COLOR) : rare || arm ? '#ffd36b' : '#9fe3ff';
-      const glyph = chest ? '宝' : rare ? '砥' : arm ? '武' : '防';
+      const mine = pk.kind === 'myWeapon';   // 奪われた武器（2026-12-01）
+      const treat = pk.kind === 'treat';   // トレーナーのごほうび（2026-12-01）
+      const color = treat ? '#ffb020' : mine ? '#ff5fa8' : chest ? (pk.item?.tier === 'gold' ? '#7ff0ff' : RELIC_COLOR) : rare || arm ? '#ffd36b' : '#9fe3ff';
+      const glyph = treat ? '♡' : mine ? '剣' : chest ? '宝' : rare ? '砥' : arm ? '武' : '防';
       const y = p.y - 22 + bob;
       g.save();
       g.globalAlpha = 0.35;
@@ -158,7 +160,89 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     g.restore();
   }
 
+  /**
+   * 捧げの泉（2026-12-01。battle/combatFountain.js）：桃色の水をたたえた、ハートの縁の石の泉。
+   *   水面はゆっくり揺れ、捧げものが増えるほど、水が濃く光り、ハートの泡が多く立ちのぼる。点滅はさせない
+   */
+  function drawFountain(g) {
+    const f = exploration.fountain;
+    if (!f || !exploration.map.explored[f.y * exploration.map.w + f.x]) return;
+    const T = B.tile.size;
+    const t = clock.time;
+    const p = battleFx.toScreen(f.x * T + T / 2, f.y * T + T / 2 + 6);
+    const vis = exploration.map.isVisible(f.x, f.y);
+    const k = Math.min(1, (f.offered ?? 0) / 40);   // 捧げものの多さ（0〜1）
+    g.save();
+    g.globalAlpha = vis ? 1 : 0.45;
+    // 足もとの光（捧げものが多いほど、広く）
+    const glow = g.createRadialGradient(p.x, p.y, 4, p.x, p.y, 46 + 20 * k);
+    glow.addColorStop(0, `rgba(255, 120, 190, ${0.35 + 0.25 * k})`);
+    glow.addColorStop(1, 'rgba(255, 120, 190, 0)');
+    g.fillStyle = glow;
+    g.beginPath();
+    g.ellipse(p.x, p.y, 46 + 20 * k, 26 + 10 * k, 0, 0, Math.PI * 2);
+    g.fill();
+    // 石の縁
+    g.fillStyle = '#5a3550';
+    g.strokeStyle = '#ffc6e2';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.ellipse(p.x, p.y, 30, 15, 0, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    // 水面：桃色の水が、ゆっくり揺れる
+    const water = g.createRadialGradient(p.x - 6, p.y - 3, 2, p.x, p.y, 26);
+    water.addColorStop(0, `rgba(255, 220, 238, ${0.9})`);
+    water.addColorStop(0.6, `rgba(255, ${Math.round(130 - 40 * k)}, ${Math.round(196 - 20 * k)}, 0.92)`);
+    water.addColorStop(1, 'rgba(180, 40, 120, 0.95)');
+    g.fillStyle = water;
+    g.beginPath();
+    g.ellipse(p.x, p.y, 25, 11.5, 0, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    g.lineWidth = 1.2;
+    for (let i = 0; i < 2; i++) {
+      const u = (t * 0.35 + i * 0.5) % 1;
+      g.globalAlpha = (vis ? 1 : 0.45) * (1 - u) * 0.8;
+      g.beginPath();
+      g.ellipse(p.x, p.y, 6 + 18 * u, 3 + 8 * u, 0, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.globalAlpha = vis ? 1 : 0.45;
+    // 真ん中の、ハートの像（水を注ぐ）
+    const by = p.y - 22 + Math.sin(t * 1.6) * 1.5;
+    g.fillStyle = '#ffd6ec';
+    g.shadowColor = '#ff7ab8';
+    g.shadowBlur = 10 + 8 * k;
+    g.font = `bold 20px ${B.ui.fontFamily}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('♥', p.x, by);
+    g.shadowBlur = 0;
+    // 立ちのぼるハートの泡（捧げものが多いほど、たくさん）
+    const n = 3 + Math.round(5 * k);
+    for (let i = 0; i < n; i++) {
+      const u = (t * 0.3 + i / n) % 1;
+      g.globalAlpha = (vis ? 0.8 : 0.3) * Math.sin(Math.PI * u);
+      g.fillStyle = i % 2 ? '#ffffff' : '#ff9fd0';
+      g.font = `bold ${9 + (i % 3) * 2}px ${B.ui.fontFamily}`;
+      g.fillText('♥', p.x + Math.sin(i * 2.3 + t) * 16, p.y - 8 - 46 * u);
+    }
+    // 名札（見えているあいだ）
+    if (vis) {
+      g.globalAlpha = 0.9;
+      g.font = `bold 12px ${B.ui.fontFamily}`;
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(60, 0, 40, 0.8)';
+      g.strokeText('捧げの泉', p.x, p.y + 24);
+      g.fillStyle = '#ffd6ec';
+      g.fillText('捧げの泉', p.x, p.y + 24);
+    }
+    g.restore();
+  }
+
   function drawSpecialTiles(g) {
+    drawFountain(g);
     const tiles = exploration.specialTiles ?? [];
     if (!tiles.length) return;
     const T = B.tile.size;

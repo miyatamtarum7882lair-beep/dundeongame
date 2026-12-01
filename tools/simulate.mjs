@@ -129,7 +129,7 @@ function runOnce(save, index) {
   let ended = false;
   let choiceT = -1;
   let clickCarry = 0;
-  const boundClock = { move: 0, tick: 0 };   // 拘束中の時計（ゲームの timeMode と同じ間隔）
+  const boundClock = { move: 0, tick: 0, sec: 0 };   // 拘束中の時計（ゲームの timeMode と同じ間隔）
   combat.on('boundStart', () => { stat.binds += 1; });
   combat.on('log', (kind) => { if (kind === 'floorTrapGood' || kind === 'floorTrapBad') stat.traps += 1; });   // 床のトラップを踏んだ
   combat.on('log', (kind) => { if (kind === 'treeStage') CLIMAX_TALLY.stages += 1; if (kind === 'treeComplete') CLIMAX_TALLY.complete += 1; });
@@ -209,7 +209,7 @@ function runOnce(save, index) {
     stat.sec += DT;
     for (const tm of timers.splice(0)) { tm.t -= DT; if (tm.t <= 0) tm.fn(); else timers.push(tm); }
     const bound = combat.bound;
-    if (!bound) { boundClock.move = 0; boundClock.tick = 0; }
+    if (!bound) { boundClock.move = 0; boundClock.tick = 0; boundClock.sec = 0; }
     if (bound && BOUND_MOVE) {
       // 2026-11-27：拘束中も、まわりの子は moveSec ごとに動いて拘束に加わりに来る・tickSec ごとに 1 ターン進む（ゲームと同じ）
       boundClock.move += DT;
@@ -221,6 +221,9 @@ function runOnce(save, index) {
     if (bound) {
       combat.selfPress.update(DT, false);
       combat.boundUpdate(DT);
+      // 2026-12-01：拘束の 1 秒ごと（ゲームでは timeMode の boundSecond）。こぼれ拘束の終わり・女の子の拘束のしくみ
+      boundClock.sec += DT;
+      while (combat.bound && boundClock.sec >= 1) { boundClock.sec -= 1; combat.boundSecond(); }
       // もがく（絶頂中・焦らしの合図のあとなどは、関数の中で無視される）
       if (CPS > 0 && !combat.climax.isClimax()) {
         clickCarry += CPS * DT;
@@ -259,6 +262,8 @@ function runOnce(save, index) {
 [時間切れ ${index + 1}] 主人公(${h.tx},${h.ty}) 階段(${exp.map.stairs.x},${exp.map.stairs.y}) 道=${JSON.stringify(nextStepToward(exp, exp.map.stairs))} ターン=${exp.turnCount}`);
     { const wk = (exp.specialTiles ?? []).filter((t) => t.kind === "wake"); console.log("  wakeSteps", JSON.stringify(wk.map((t) => [t.x, t.y, nextStepToward(exp, t), nextStepToward(exp, t, true), exp.map.tileAt(t.x, t.y)]))); }
     console.log(`  夢=${JSON.stringify(exp.dream ? { w: exp.dream.wakes, n: exp.dream.need, exit: exp.dream.exit, ph: exp.dream.phase } : null)} しるし=${JSON.stringify((exp.specialTiles ?? []).map((t) => [t.kind, t.x, t.y]))}`);
+    { const st = nextStepToward(exp, exp.map.stairs); if (st) { const tx = h.tx + st.dx, ty = h.ty + st.dy; console.log(`  次のマス=(${tx},${ty}) 歩ける=${exp.map.isWalkable(tx, ty)} だれか=${exp.unitAt(tx, ty)?.name ?? null} 結界=${Boolean(combat.barrierAt?.(tx, ty))} 試し=${exp.doMove(st.dx, st.dy, false)} ターン後=${exp.turnCount} 敵の番=${Boolean(exp.enemyPhase)} phaseBusy=${exp.phaseBusy?.()}`); } }   // 2026-12-01
+    if (combat.bound) { const b = combat.bound; console.log(`  拘束の中身=${JSON.stringify({ skills: b.binders.map((x) => x.skillId), spill: b.spill ? { sec: b.spill.sec, by: b.spill.by } : null, limit: combat.limitOn?.(), mp: combat.hs.mp, maxMp: combat.hs.maxMp, esc: b.escapeProgress, need: b.requiredClicks, giveUp: b.giveUp, self: b.selfLocked, sec: b.sec ?? b.elapsed })}`); }   // 2026-12-01
     console.log(`  拘束=${Boolean(combat.bound)} 絶頂=${combat.climax.isClimax()} 選択肢=${Boolean(combat.choice)} おかわり=${Boolean(combat.encore)} 敵の番=${Boolean(exp.enemyPhase)} 敗北中=${Boolean(exp.defeatSeq)} 引き寄せ=${Boolean(combat.rangedPull)}`);
     console.log(`  busy=${exp.busySec.toFixed(2)} lock=${(exp.turnLockSec ?? 0).toFixed(2)} buffer=${JSON.stringify(exp.buffer)} travel=${Boolean(exp.travel)} 行動不能=${combat.stunTurns} 演出中=${combat.director.busy()} 舞台=${JSON.stringify(combat.stage.current ?? combat.stage.active ?? null)} 隣=${near.join(",")}`);
   }

@@ -279,7 +279,9 @@ export const gimmickMethods = {
     this.fx({ type: 'impact', x: p.x, y: p.y - 10, size: 40, color: b.color });
     if (b.hp <= 0) {
       this.exp.barriers = this.barriers().filter((o) => o !== b);
-      if (b.latticeRoom != null) this.exp.onLatticeBroken?.(b.latticeRoom);   // 格子見世：中の子が出てくる
+      if (b.latticeRoom != null) this.exp.onLatticeBroken?.(b.latticeRoom);
+      const owner = this.ownerOf?.(b.owner);
+      if (owner) this.girlHook?.('barrierBroken', owner, b);   // 女の子ごとのしくみ（2026-12-01：聖女のガラスの結界）   // 格子見世：中の子が出てくる
       this.fx({ type: 'burst', x: p.x, y: p.y - 10, shapes: ['heartLine', 'heart', 'dot'], colors: [b.color, '#ffffff', b.sub], count: 18, speed: [80, 220], size: [4, 9], life: 0.7 });
       this.fx({ type: 'callout', x: p.x, y: p.y - 60, text: 'パリンッ', color: '#ffffff', size: 22 });
       this.emit('log', 'barrierBroken', {});

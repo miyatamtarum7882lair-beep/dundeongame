@@ -41,7 +41,24 @@ export const ENEMY_THEMES = {
   shrinkWitch: { main: '#ff6fb8', sub: '#b48cff', glow: '#f3e6ff', accent: '#e0314f' },     // ピンク＋紫の帽子
   gooGirl: { main: '#ff5fa2', sub: '#8a6a9e', glow: '#f0d6ff', accent: '#120a18' },         // ピンク＋黒い粘液（ユニーク）
   clingBunny: { main: '#ff7ab8', sub: '#e0a030', glow: '#fff0d6', accent: '#2a1a0a' },      // ピンク＋金
-  casinoBunny: { main: '#ff5f9f', sub: '#ffd36b', glow: '#fff6d6', accent: '#101018' }      // ピンク＋金＋黒（ボス）
+  casinoBunny: { main: '#ff5f9f', sub: '#ffd36b', glow: '#fff6d6', accent: '#101018' },     // ピンク＋金＋黒（ボス）
+  // ステージ 4（docs/stage4/design.md）
+  headMaid: { main: '#ff4f7a', sub: '#e0a030', glow: '#fff0e0', accent: '#120a10' },        // 赤ピンク＋金＋黒（ボス）
+  brattyMaid: { main: '#ff5fa8', sub: '#ffffff', glow: '#ffe3f2', accent: '#1a0a14' },      // ピンク＋白い毛
+  wetMaid: { main: '#ff7ab8', sub: '#40b0e0', glow: '#e6f6ff', accent: '#9a7ad0' },         // ピンク＋水色＋藤色
+  skirtMaid: { main: '#ff6fae', sub: '#a060d0', glow: '#f3e6ff', accent: '#101018' },       // ピンク＋紫＋黒
+  maskedNun: { main: '#ff6fb8', sub: '#a070e0', glow: '#efe0ff', accent: '#0a0a12' },       // ピンク＋紫＋黒の修道服
+  glassSaint: { main: '#ff7ac0', sub: '#b070e0', glow: '#fff0fa', accent: '#3a8ee0' },      // ピンク＋紫＋色ガラスの青（ユニーク）
+  tamer: { main: '#ff8fc0', sub: '#ffb020', glow: '#fff4d6', accent: '#3aa0d0' },           // ピンク＋黄＋水色
+  hoseOnee: { main: '#ff6fa8', sub: '#606070', glow: '#f0e6f0', accent: '#1a1a20' },        // ピンク＋パンストの灰
+  milkMama: { main: '#ff9fc8', sub: '#fff0c0', glow: '#fffaf0', accent: '#d06090' },        // 淡いピンク＋クリーム
+  secretarySucc: { main: '#ff4fa3', sub: '#d040a0', glow: '#ffe3f2', accent: '#202028' },   // ピンク＋紫ピンク＋スーツの灰
+  latexDoll: { main: '#ff5f9a', sub: '#9a80e0', glow: '#efe6ff', accent: '#0a0a10' },       // ピンク＋薄紫＋黒いラバー
+  smugAngel: { main: '#ff7ac8', sub: '#c040c0', glow: '#fff4fa', accent: '#8fb8ff' },       // ピンク＋紫＋白い羽
+  veilDancer: { main: '#ff8fc0', sub: '#e0b060', glow: '#fff6e6', accent: '#b080e0' },      // ピンク＋金＋紫
+  bustFox: { main: '#ff7ab0', sub: '#e8c070', glow: '#fff6e0', accent: '#101010' },         // ピンク＋狐の金
+  peonyFox: { main: '#ff6f9f', sub: '#ffb0c8', glow: '#fff0f4', accent: '#e0a030' },        // 牡丹のピンク＋金
+  oldFox: { main: '#ff5f9f', sub: '#d0a030', glow: '#fff6d6', accent: '#2a2028' }           // ピンク＋金＋灰のしっぽ（ユニーク）
 };
 
 const DEFAULT_THEME = { main: '#ff7ac0', sub: '#d17aff', glow: '#ffe3f2', accent: '#ff3d8b' };

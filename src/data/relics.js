@@ -1,4 +1,5 @@
 // File: src/data/relics.js
+import { FORCED_GEAR } from './forcedGear.js';
 // レリック（2026-11-24。装身具をまとめ直した）：その冒険だけの、クールダウンの無い能力。宝箱で手に入る（3 つから 1 つ選ぶ）。
 //   拠点に戻るたびに、持っていたレリックは雪辱ポイントに換わって 0 になる（balance.relics.rpEach）。数に上限は無く、同じものは重なる（max まで）。
 //   種類：trinket（ここの RELICS。効き目は eff）／skill（data/runSkills.js の、押して使わない技能。効き目は currentRun.runSkills の回数）
@@ -44,6 +45,9 @@ export const RELICS = {
 };
 
 /** 着けている、効き目（eff）のあるレリック（trinket）。[{ id }] */
+// 付けられ物（デメリット装備。2026-12-01。data/forcedGear.js）：レリックの欄に並び、同じ効き目の型で効く。宝箱には出ない
+Object.assign(RELICS, FORCED_GEAR);
+
 export function relicsOf(run) {
   return (run?.relics ?? []).filter((r) => RELICS[r.id]);
 }

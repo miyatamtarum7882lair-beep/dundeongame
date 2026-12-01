@@ -70,7 +70,7 @@ const strong = all.filter((s) => ENEMIES_BY_ID[s].strong);
       save.currentRun.seed = (r * 977 + st.length * 31) >>> 0;
       const exp = new Exploration(B, save);
       // 繁華街（2026-11-28）：1 階の敵は少ないかわりに、5 階ある（5 階目のカジノの館にも、ふつうの子がいる）
-      for (let f = 1; f <= (st === 'district' ? 5 : 3); f++) {
+      for (let f = 1; f <= (st === 'district' || st === 'brothel' ? 5 : 3); f++) {   // 2026-12-01：大娼館は 16 人いるので、5 階ぶん見る
         save.currentRun.floor = f;
         exp.startFloor(f);
         for (const u of exp.units) if (u.kind === 'enemy' && u.decoyOf == null && !u.pairSpawned && !u.dormant) seenTotal[u.speciesId] = (seenTotal[u.speciesId] ?? 0) + 1;

@@ -1,0 +1,134 @@
+// File: src/battle/combatDomain.js
+// Combat のメソッド群：領域とワープ（2026-12-01。docs/stage4/design.md 3-3）
+//   領域：床の一帯（中心と半径）をその子の領域にする。中にいるあいだだけ、決まりが変わる。地形（exp.terrain）の「かたまり」と同じ形で持ち、
+//     同じ描き方（床の色・名前と残りターン）。ふつうのかたまり（香り）と違って、漂わない（fixed）。持ち主が倒れると消える。
+//     決まりは、持ち主の子のしくみ（kit の domainTurn・domainHit）と、ここの共通の決まり（stage：歩くと 2 ターン）
+//   ワープ：主人公を別のマスへ飛ばす。強いワープは 1 ターン前に、着く先のマスに印（予告）。warpArm で予告 → warpTurn で飛ぶ
+import { chebyshev } from '../dungeon/gridMath.js';
+
+export const domainMethods = {
+  // ---------------- 領域 ----------------
+  /**
+   * 領域を開く。kind：その子の領域の種類（chapel・cradle・stage・sole・garden・part など）
+   * @returns {object|null} 開いた領域
+   */
+  domainPlace(e, kind, { r = 2, turns = 6, label = '領域', color = null, at = null, attr = null } = {}) {
+    if (!e || !this.exp) return null;
+    const c = at ?? { x: this.exp.hero.tx, y: this.exp.hero.ty };
+    const list = this.terrain();
+    // 同じ子の同じ領域は、1 つだけ（開き直す）
+    for (let i = list.length - 1; i >= 0; i--) if (list[i].kind === 'domain' && list[i].owner === e.id && list[i].domain === kind) list.splice(i, 1);
+    const th = this.theme(e);
+    const d = { kind: 'domain', domain: kind, cloud: true, fixed: true, cx: c.x, cy: c.y, r, turns, born: this.exp.turnCount, owner: e.id, species: e.speciesId, label, color: color ?? th.main, sub: th.glow, attr, mpRate: 0 };
+    list.push(d);
+    const cb = this.body({ tx: c.x, ty: c.y });
+    this.fx({ type: 'glyph', x: cb.x, y: cb.y + 30, r: 40 + 40 * r, color: d.color, sub: '#ffffff', mark: 'heart', spin: 0.8, life: 1.6 });
+    this.fx({ type: 'callout', delay: 0.2, x: cb.x, y: cb.y - 70, text: `${label}（${turns} ターン）`, color: d.color, size: 19, life: 1.8, wobble: 0.04 });
+    this.emit('se', { id: 'barrierRise', tx: c.x, ty: c.y, gain: 0.6, params: { pre: true } });
+    this.emit('log', 'girlNote', { text: `${e.name}の「${label}」が開いた（${turns} ターン。まわり ${r} マス）` });
+    this.exp.refresh?.();
+    return d;
+  },
+
+  /** そのマスにかかっている領域（持ち主が生きているもの） */
+  domainsAt(x, y, kind = null) {
+    return this.terrain().filter((t) => t.kind === 'domain' && (!kind || t.domain === kind) && chebyshev(t.cx, t.cy, x, y) <= t.r && this.ownerOf?.(t.owner));
+  },
+
+  /** 主人公が、その種類の領域の中にいるか（いれば、その領域） */
+  heroDomain(kind) {
+    const hero = this.exp?.hero;
+    return hero ? this.domainsAt(hero.tx, hero.ty, kind)[0] ?? null : null;
+  },
+
+  /** 毎ターン（combatSignature.sigTurn から。漂わない）：持ち主のしくみ（kit の domainTurn）に、主人公が中にいるかを渡す */
+  domainTurn(t, busy) {
+    const owner = this.ownerOf?.(t.owner);
+    if (!owner) { t.turns = 0; return; }
+    const hero = this.exp.hero;
+    const inside = chebyshev(t.cx, t.cy, hero.tx, hero.ty) <= t.r;
+    this.girlHook?.('domainTurn', owner, t, inside && !busy);
+  },
+
+  /** 舞台の領域：そのマスへ歩くと、2 ターンかかる（exploration.doMove から） */
+  domainSlow(x, y) {
+    return this.domainsAt(x, y, 'stage').length > 0;
+  },
+
+  /** 歩きが遅くなった（舞台の領域）：見せる */
+  domainSlowFx() {
+    const hero = this.exp?.hero;
+    if (!hero) return;
+    const hb = this.body(hero);
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 70, text: '踊りに見とれて、足が止まる……（もう 1 ターン）', color: '#e0b060', size: 15, life: 1.0, rise: 8 });
+    this.emit('se', { id: 'domainSway' });
+  },
+
+  /** 技が当たった（onStageEnd から）：主人公のいる領域の持ち主のしくみ（kit の domainHit） */
+  domainOnHit(e, pl) {
+    const hero = this.exp?.hero;
+    if (!hero) return;
+    for (const d of this.domainsAt(hero.tx, hero.ty)) {
+      const owner = this.ownerOf?.(d.owner);
+      if (owner) this.girlHook?.('domainHit', owner, d, e, pl);
+    }
+  },
+
+  /** 持ち主が倒れた（killEnemy から）：その子の領域は消える */
+  domainOnKill(enemy) {
+    const list = this.terrain();
+    const n = list.length;
+    this.exp.terrain = list.filter((t) => !(t.kind === 'domain' && t.owner === enemy.id));
+    if (this.exp.terrain.length !== n) this.emit('log', 'girlNote', { text: `${enemy.name}の領域が消えた` });
+  },
+
+  // ---------------- ワープ ----------------
+  /** ワープの予告：delay ターン後に、主人公を to（の近く）へ飛ばす。着く先に印 */
+  warpArm(e, to, { label = 'ワープ', delay = 1, color = null } = {}) {
+    if (!e || !to) return false;
+    const run = this.save.currentRun;
+    run.warp = { by: e.id, x: to.x, y: to.y, at: (this.exp.turnCount ?? 0) + delay, label };
+    const c = color ?? this.theme(e).main;
+    const p = this.body({ tx: to.x, ty: to.y });
+    this.fx({ type: 'tileMark', x: p.x, y: p.y + 42, color: c, life: 2.4, alpha: 0.85 });
+    this.fx({ type: 'ring', x: p.x, y: p.y + 20, r: 30, squash: 0.5, color: c, width: 4, alpha: 0.9, life: 1.6 });
+    const hb = this.body(this.exp.hero);
+    this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 92, text: `${label}の予告……（${delay} ターン後に、印のマスへ）`, color: c, size: 16, life: 2.0 });
+    this.emit('se', { id: 'warning', gain: 0.5 });
+    return true;
+  },
+
+  /** 主人公を、すぐに to（の近く）へ飛ばす。飛べたら true */
+  warpHero(to, { label = 'ワープ', color = '#ff9fd0', by = null } = {}) {
+    const hero = this.exp?.hero;
+    if (!hero || !to || this.bound || this.solo || this.defeated) return false;
+    const free = (x, y) => this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y) && !this.barrierAt?.(x, y);
+    const spot = free(to.x, to.y) ? to : this.freeTilesAround?.(to.x, to.y, 1, 2, true)?.find((t) => free(t.x, t.y));
+    if (!spot) return false;
+    const from = this.body(hero);
+    this.fx({ type: 'burst', x: from.x, y: from.y - 24, shapes: ['heart', 'star'], colors: [color, '#ffffff'], count: 14, speed: [40, 120], size: [4, 7], life: 0.5, glow: true });
+    hero.moveTo(spot.x, spot.y);
+    hero.fromX = spot.x;
+    hero.fromY = spot.y;
+    if (by) hero.setDir(Math.sign(by.tx - hero.tx), Math.sign(by.ty - hero.ty));
+    this.exp.refresh?.();
+    const to2 = this.body(hero);
+    this.fx({ type: 'flow', from, to: to2, shapes: ['heart', 'heartLine'], colors: [color, '#ffffff'], count: 12, size: [4, 7], life: 0.4, glow: true });
+    this.fx({ type: 'callout', x: to2.x, y: this.head(hero).y - 70, text: `${label}で、飛ばされた`, color, size: 17, life: 1.4 });
+    this.emit('se', { id: 'heroWarp', gain: 0.7 });
+    this.emit('log', 'girlNote', { text: `${label}で、飛ばされた` });
+    this.exp.checkPickup?.(hero.tx, hero.ty);
+    return true;
+  },
+
+  /** 毎ターン（planIntents から）：予告したワープの時間なら、飛ばす */
+  warpTurn() {
+    const run = this.save.currentRun;
+    const w = run.warp;
+    if (!w || (this.exp.turnCount ?? 0) < w.at) return;
+    run.warp = null;
+    const e = this.ownerOf?.(w.by);
+    if (!e) return;
+    this.warpHero({ x: w.x, y: w.y }, { label: w.label, color: this.theme(e).main, by: e });
+  }
+};

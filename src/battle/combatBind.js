@@ -29,7 +29,8 @@ import { heroEscapeInvulnTurns } from './heroUps.js';
 import { expScale } from './damage.js';
 export const bindMethods = {
   startBound(e, skillId, preFlashed = false, choiceResult = null) {
-    if (this.solo) return;   // その子のシーン（技で果てた）の最中は、拘束されない
+    if (this.solo) return;
+    this.later?.(0.8, () => { if (this.bound && this.exp.units.includes(e)) this.gearOnSkill?.(e, skillId); });   // 付けられ物（2026-12-01。combatGear.js）：付ける拘束技   // その子のシーン（技で果てた）の最中は、拘束されない
     if (e.npcHold) return;   // 冒険者を吸っている子は、そちらをやめない（技の途中で冒険者に群がった子など）
     if (this.climax.blocksBinding()) {
       this.autoGuardBind(e);
@@ -538,6 +539,7 @@ export const bindMethods = {
   //   失った量（帳簿 expLedger）が足りなければ、足りない分を主人公から吸う。多ければ、敵が得る量をそこまで増やす
   // 戻り値：見せる量（主人公が失った量と同じ）
   gainDrainExperience(enemy, amount, { shared = false, npc = false, shown = null, fromHero = true } = {}) {
+    if (amount > 0 && fromHero && !npc) this.bodyOnDrain?.(enemy);   // 大きな胸・お尻が育つ（2026-12-01。combatBigBody.js）
     if (this.exhausted && !this.defeated && enemy && !npc) this.exhaustDefeat(enemy);
     if (!(amount > 0)) return;
     if (!shared) this.fireDrainDebuffs(enemy);   // 吸われた瞬間：その子の永続デバフが光る

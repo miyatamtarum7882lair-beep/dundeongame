@@ -9,7 +9,7 @@
 //   挟み撃ち（2026-11-29。balance.shots.cross）：反対側の 2 人の弾が、そろって当たる（左右：両耳キス・前後：キスマークとまき散らし）。反対側の子は、合わせて構える
 //   2026-11-29 直し：正面・横から当たっても、hitSpillChance でこぼれる／撃つ子が何人もいると、構えの間を空ける（shots.multi）／
 //     遠距離攻撃から耳拘束には移らない／当たった向きごとの演出（shotDirShow。正面・背後・左右で、画面の見え方が変わる。札の表示は、やめた）
-import { SHOTS, streakOf } from '../data/girlShots.js';
+import { SHOTS, streakOf, shotDef } from '../data/girlShots.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { evStepTo } from './girls/girlEvent.js';
 import { webShot } from './skillTree.js';
@@ -30,7 +30,7 @@ export const shotMethods = {
     for (const s of [...shots]) {
       s.t += dt;
       const u = Math.min(1, s.t / s.dur);
-      const D = SHOTS[s.sp];
+      const D = shotDef(s.sp);
       // 追いかける（homing）：途中で、主人公のいまのマスへ曲がる（1 マスまで）
       if (s.style === 'homing' && !s.homed && u >= 0.5 && hero && s.grow >= 0.5 && Math.max(Math.abs(hero.tx - s.tx), Math.abs(hero.ty - s.ty)) === 1) {
         s.homed = true;
@@ -42,6 +42,7 @@ export const shotMethods = {
       if (s.t < s.dur) continue;
       shots.splice(shots.indexOf(s), 1);
       const owner = this.exp.units.find((x) => x.id === s.owner && x.hp > 0) ?? null;
+      if (owner) this.girlHook?.('shotLand', owner, s);   // 弾が落ちた（2026-12-01：濡れたメイドの濡れた床）
       const near = hero && chebyshev(hero.tx, hero.ty, s.tx, s.ty) <= (s.area ?? D?.area ?? 0);
       const calm = this.climax.isAfterglow?.();   // 余韻（2026-11-30）：遠距離攻撃も効かない。ふわっと消える
       const held = near && (this.bound || this.defeated || this.solo);   // 2026-12-01：拘束・シーンの最中に届いた（よけたのではない）：連続は切らない
@@ -232,7 +233,7 @@ export const shotMethods = {
   /** 外れた：ふわっと消える */
   //   calm：余韻のあいだに届いた（2026-11-30）：主人公の手前で、ほどけて消える
   shotMiss(s, { calm = false, held = false } = {}) {
-    const D = SHOTS[s.sp];
+    const D = shotDef(s.sp);
     const T = this.B.tile.size;
     if (!calm && !held) this.shotStreakMiss(this.exp.units.find((u) => u.id === s.owner) ?? null);   // 連続ヒットが切れる（2026-12-01）
     if (!this.exp.map.isVisible(s.tx, s.ty)) return;
@@ -247,8 +248,15 @@ export const shotMethods = {
 
   /** 当たった：我慢（果てない）・演出・向きの効果・5 回で回収 */
   shotHit(e, sp, s) {
-    const D = SHOTS[sp];
+    const D = shotDef(sp);
     if (!D) return;
+    // 千年の狐の分身の狐火は、偽物（2026-12-01）：当たっても、ふわっと消える
+    if (e && this.girlHook?.('fakeShot', e)) {
+      const hb0 = this.body(this.exp.hero);
+      this.fx({ type: 'burst', x: hb0.x, y: this.head(this.exp.hero).y + 4, shapes: ['dot', 'heartLine'], colors: ['#ffffff', D.look.color], count: 8, speed: [20, 60], size: [3, 5], life: 0.5 });
+      this.fx({ type: 'callout', x: hb0.x, y: this.head(this.exp.hero).y - 40, text: '……偽物の狐火', color: '#d0a030', size: 14, life: 0.9 });
+      return;
+    }
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const hy = this.head(hero).y;
@@ -272,7 +280,9 @@ export const shotMethods = {
     if (e && dir && dir !== 'back' && !this.defeated && this.limitOn?.() && Math.random() < (S.hitSpillChance ?? 0)) {   // 2026-12-01：こぼれるのは、限界のあいだだけ
       this.spillFrom?.(e, S.hitSpill ?? 1, { noCallout: true, log: `${D.label}が当たって、経験値がこぼれた` });
     }
-    this.shotStreakHit(e, sp);   // 連続ヒット（2026-12-01。前は shotCount：1 ターンに 5 回で、みんなが動いた）
+    this.bodyShotHit?.(e, s);
+    if (e) this.girlHook?.('shotHit', e, s);   // 女の子ごとのしくみ（2026-12-01：濡れ度）   // はち切れた留め具（2026-12-01。combatBigBody.js）：当たるとこぼれる
+    if (sp !== 'bodyButton') this.shotStreakHit(e, sp);   // 連続ヒット（2026-12-01。前は shotCount：1 ターンに 5 回で、みんなが動いた）
   },
 
   /**

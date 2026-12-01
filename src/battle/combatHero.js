@@ -66,7 +66,9 @@ export const heroMethods = {
       || (rel.touchAny > 0 && Math.random() < rel.touchAny));   // 呪い「甘える手」
     // 強敵・第6弾：変わり身・ふわり・胸の押しつけ（武器を取り返そうとした）・密着で鈍る
     let w10 = null;   // 守りの変化（よける・押しつけ・倍率）。いまは女の子ごとのしくみ（girlMod）だけ
-    const girlMod = touched || splash ? null : this.girlDefendMod?.(enemy);   // 女の子ごとのしくみ（私だけ見て・欲張りの隙）
+    const bodyMod = touched || splash ? null : this.bodyDefendMod?.(enemy);   // 弾力（2026-12-01。combatBigBody.js）
+    const girlMod0 = touched || splash ? null : this.girlDefendMod?.(enemy);
+    const girlMod = bodyMod || girlMod0 ? { ...(girlMod0 ?? {}), mul: (girlMod0?.mul ?? 1) * (bodyMod?.mul ?? 1) } : null;   // 女の子ごとのしくみ（私だけ見て・欲張りの隙）
     if (girlMod) w10 = { ...(w10 ?? {}), dodge: Boolean(w10?.dodge || girlMod.dodge), mul: (w10?.mul ?? 1) * (girlMod.mul ?? 1) };
     const pressed = Boolean(w10?.press);
     // 冒険者から吸い取った能力：盗賊の身のこなし（ひらりとかわす）・鉄壁（ダメージ半分）
@@ -113,7 +115,9 @@ export const heroMethods = {
       // 槍：2 マス先の子は、ときどき 1 マス押し返す
       if (far && weapon === 'spear' && Math.random() < spearFar(this.save, B).push) this.pushEnemy(enemy, Math.sign(dx), Math.sign(dy), 1);
     }
-    if (!touched && !dodged) this.eliteThorns(enemy, d);   // エリートの甘い棘
+    if (!touched && !dodged) this.eliteThorns(enemy, d);
+    if (!touched && !dodged) this.bodyUnderHit?.(enemy);   // 下敷き：叩くと早く抜ける
+    if (!touched && !dodged && enemy.hp > 0) this.bodyBounceAfter?.(enemy, d); else if (enemy) enemy.bodyBounced = false;   // 弾力：押し戻され、こぼれる   // エリートの甘い棘
     if (touched) this.touchCheck(enemy, d, touchGear, true);
     if (touched) this.sigPresentTouched?.(enemy);   // 見せつけている子に触れてしまった
     if (enemy.hp <= 0 && this.exp.units.includes(enemy)) this.killEnemy(enemy, d + 0.1);
@@ -399,6 +403,9 @@ export const heroMethods = {
       this.fx({ type: 'damage', delay: d + 0.2, x: hb0.x, y: this.head(hero).y - 20, text: `我慢 +${heal}`, style: 'heal' });
     }
     this.runSkillOnKill();   // 何体か倒すごとに、その冒険だけの技能を選べる
+    this.gearOnKill?.(enemy);
+    this.bodyOnKill?.(enemy);   // 谷間にしまった雫がこぼれ出る・下敷きが解ける（2026-12-01）
+    this.domainOnKill?.(enemy);   // 領域（2026-12-01）：持ち主が倒れると消える   // 付けられ物（2026-12-01）：その子が付けたものは、全部外れる
     this.gimmickOnKill?.(enemy);   // 強敵：分身・結界を片づける。双子は起こしあう
 
     let ups = 0;

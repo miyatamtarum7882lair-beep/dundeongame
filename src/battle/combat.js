@@ -78,6 +78,10 @@ import { areaMethods } from './combatAreas.js';
 import { spiteMethods } from './combatSpite.js';
 import { limitMethods } from './combatLimit.js';
 import { skillKindMethods } from './combatSkillKind.js';
+import { bigBodyMethods } from './combatBigBody.js';
+import { gearMethods } from './combatGear.js';
+import { domainMethods } from './combatDomain.js';
+import { fountainMethods } from './combatFountain.js';
 import { directionMethods } from './combatDirection.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 
@@ -289,6 +293,7 @@ export class Combat extends Emitter {
     this.bonds.reset();
     this.save.currentRun.gazeLock = 0;
     this.resetGimmicks();   // 強敵の仕掛け（結界・場・罠・投げキッス・しーっ）
+    this.gearOnFloor?.();   // 付けられ物（2026-12-01。combatGear.js）：付けた子のいない階を抜けると、ゆるむ
   }
 
   /** 記録のログ（画面の流れる文字）。minor：小さく */
@@ -455,6 +460,10 @@ mixin(Combat,
   spiteMethods,
   limitMethods,
   skillKindMethods,
+  bigBodyMethods,
+  gearMethods,
+  domainMethods,
+  fountainMethods,
   heroMethods,
   sandwichMethods,
   schemeMethods,

@@ -898,6 +898,7 @@ export const signatureMethods = {
       if (t.turns <= 0) continue;
       tl.push(t);
       if (!t.cloud) continue;
+      if (t.fixed) { if (t.domain) this.domainTurn?.(t, busy); continue; }   // 領域（2026-12-01。combatDomain.js）：漂わない
       // 漂う：中心が主人公へ 1 マス
       const sp = t.kind === 'light' ? T.light.speed : 1;
       for (let i = 0; i < sp; i++) {

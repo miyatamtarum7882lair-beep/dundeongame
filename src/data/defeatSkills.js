@@ -7,6 +7,8 @@ import { STAGE2_SKILL_DEFS } from './stage2Girls.js';
 import { STAGE2_STAGES } from './stages/stage2.js';
 import { STAGE3_SKILL_DEFS } from './stage3Girls.js';
 import { STAGE3_STAGES } from './stages/stage3.js';
+import { STAGE4_SKILL_DEFS } from './stage4Girls.js';
+import { STAGE4_STAGES } from './stages/stage4.js';
 
 // ステージ 1 の後半の 5 人：名前は台本、種類は技の定義から（誘いの技は tactic）
 const STAGE1B_DEFEAT = Object.fromEntries(Object.entries(STAGE1B_SKILL_DEFS).map(([id, d]) => [id, {
@@ -99,6 +101,11 @@ export const DEFEAT_SKILLS = {
   ...STAGE2_DEFEAT,
   ...Object.fromEntries(Object.entries(STAGE3_SKILL_DEFS).map(([id, d]) => [id, {
     name: STAGE3_STAGES[id]?.name ?? id,
+    kind: d.category === 'attack' ? 'basic' : d.category === 'bind' ? 'bind' : d.resist ? 'tactic' : 'special',
+    attr: d.attr
+  }])),
+  ...Object.fromEntries(Object.entries(STAGE4_SKILL_DEFS).map(([id, d]) => [id, {
+    name: STAGE4_STAGES[id]?.name ?? id,
     kind: d.category === 'attack' ? 'basic' : d.category === 'bind' ? 'bind' : d.resist ? 'tactic' : 'special',
     attr: d.attr
   }])),

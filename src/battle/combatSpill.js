@@ -745,6 +745,7 @@ export const spillMethods = {
   /** こぼれ技か（数値で決まっているもの・こぼれ拘束・ウェブの外周でこぼれ技になったもの） */
   spillSkillOf(e, skillId) {
     if (!skillId) return false;
+    if (this.bodyBurstSpill?.(e)) return true;   // はち切れたあと（2026-12-01。combatBigBody.js）：どの技もこぼれ技
     if (isSpillSkill(skillId)) return true;
     return Boolean(e?.speciesId && webSpillSkills(this.p, e.speciesId, this.B).has(skillId));
   },
@@ -1085,11 +1086,21 @@ export const spillMethods = {
     this.emit('se', { id: kind === 'skill' ? 'spillSkill' : 'spillNode', delay: 0.3, gain: 1.1 });
   },
 
+  /** 拾えない雫か（たくし上げのメイドの、太ももの間。持ち主が倒れたら、ふつうの雫） */
+  spillLocked(s) {
+    if (s?.lockedBy == null) return false;
+    if (this.exp.units.some((u) => u.id === s.lockedBy && u.hp > 0)) return true;
+    s.lockedBy = null;
+    return false;
+  },
+
   /** 主人公が、こぼれたものの床を踏んだ（sigHeroStepped から）：拾い戻す */
   spillHeroStep(x, y) {
     if (this.defeated) return false;
     // 2026-11-30：拾い戻せるのは、そのマスに乗ったときだけ（「拾い戻しの手」のまわり 1 マスは、なくした）
-    const list = this.spills().filter((q) => q.x === x && q.y === y);
+    const fo = this.fountain?.();
+    if (fo && fo.x === x && fo.y === y) return false;   // 泉に落ちた雫は、拾い戻せない（泉が飲む。2026-12-01）
+    const list = this.spills().filter((q) => q.x === x && q.y === y && !this.spillLocked(q));
     if (!list.length) return false;
     for (const s of list) this.spillPick(this.exp.hero, s, { hero: true });
     return true;
@@ -1109,6 +1120,7 @@ export const spillMethods = {
     }
     for (const s of [...list]) {
       const u = this.exp.unitAt(s.x, s.y);
+      if (this.spillLocked(s) && u?.id !== s.lockedBy) continue;   // 太ももの間（2026-12-01。たくし上げのメイド）：持ち主のほかは拾えない
       if (u === this.exp.hero) this.spillPick(u, s, { hero: true });
       else if (u?.kind === 'enemy' && u.hp > 0 && !u.decoyOf) this.spillPick(u, s);
     }
@@ -1126,6 +1138,7 @@ export const spillMethods = {
     if (!hero) {
       const v = this.spillMouthPass(u, s);
       if (v) { u = v; passMul = C.mouthPass?.mul ?? 2; }
+      this.bodyOnPick?.(u, s);   // 拾った雫でも、胸・お尻が育つ（2026-12-01。combatBigBody.js）
     }
     // 冒険者からこぼれた水色の雫（2026-11-30。combatSenseShare.js）：主人公なら冒険者に戻し、女の子なら育つ
     if (s.kind === 'npc') {

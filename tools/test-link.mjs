@@ -74,7 +74,8 @@ function room() {
   put(t, 'kissDevil', 0, 1);
   assert.ok(Math.abs(t.c.linkDrainMul(b) - (1 + 2 * B.link.perMember)) < 1e-9, '3 人：+24%');
   put(t, 'kissDevil', 0, -1);
-  assert.ok(t.c.linkNow().groups[0].form, '小悪魔は 4 人で陣形（菱形）');
+  put(t, 'kissDevil', 1, 1);   // 2026-12-01：小生意気な天使が入って、小悪魔は 5 人
+  assert.ok(t.c.linkNow().groups[0].form, '小悪魔は 5 人で陣形（星）');
   assert.equal(t.c.linkDrainMul(a), B.link.formMul);
   t.c.linkTurn();
   assert.ok(t.logs.some((l) => l.kind === 'linkForm'));
@@ -120,8 +121,8 @@ function room() {
   assert.equal(junctionOpen(p, pin, B), false, '2 人とも要る');
   ready(p, 'kissDevil');
   assert.equal(junctionOpen(p, pin, B), true);
-  // まだいない席（メイド長）のあるメイドの系統で確かめる（2026-11-28：系統の人数は自由。空き席は planned だけ）
-  const empty = WEB_WORLD.junctions.find((j) => j.kind === 'lineageLink' && j.lineage === 'maid' && [j.a.id, j.b.id].includes(null));
+  // まだいない席（最終ボス）のあるサキュバスの系統で確かめる（2026-12-01：メイド長はステージ 4 で入った）
+  const empty = WEB_WORLD.junctions.find((j) => j.kind === 'lineageLink' && j.lineage === 'succubus' && [j.a.id, j.b.id].includes(null));
   const mate = [empty.a.id, empty.b.id].find(Boolean);
   assert.equal(junctionOpen(p, empty, B), false);
   ready(p, mate);

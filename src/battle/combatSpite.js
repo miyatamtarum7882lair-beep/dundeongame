@@ -68,6 +68,19 @@ export const spiteMethods = {
     if (!dx && !dy) [dx, dy] = pick(DIRS8);
     const taken = new Set(this.spills().filter((q) => q !== s).map((q) => `${q.x},${q.y}`));
     const ok = (x, y) => ex.walk(x, y) && !taken.has(`${x},${y}`) && !(ex.map.stairs && ex.map.stairs.x === x && ex.map.stairs.y === y);
+    // 捧げの泉が届く所にあれば、泉へ蹴りこむ（2026-12-01。combatFountain.js）
+    const fo = this.fountain?.();
+    if (fo && chebyshev(s.x, s.y, fo.x, fo.y) <= K.dist + 2) {
+      e.setDir?.(s.x - e.tx, s.y - e.ty);
+      this.emit('anim', { unit: e, tag: e.tx !== s.x ? 'attack_side' : 'attack_down' });
+      this.emit('se', { id: 'missWhoosh', tx: s.x, ty: s.y, gain: 0.9 });
+      const T0 = this.B.tile.size;
+      this.fx({ type: 'callout', x: s.x * T0 + T0 / 2, y: s.y * T0 - 40, text: '泉へ、蹴りこまれた……！', color: this.theme(e).main, size: 20, life: 1.4, wobble: 0.06 });
+      this.spillFrom(e, K.spill, { label: '蹴られた瞬間……まき散らされた', log: `${e.name}に雫を泉へ蹴りこまれ、その瞬間、経験値がまき散らされた` });
+      this.fountainOffer([s], { delay: 0.1 });
+      this.speak(e, 'えいっ♡ ……泉に、ごちそう');
+      return;
+    }
     // まっすぐ遠くへ（壁で止まる）。止まった所が近すぎれば、遠い空いた床
     let land = null;
     for (let k = 1; k <= K.dist; k++) {

@@ -108,7 +108,7 @@ export class SoloSceneView {
     };
     this.cur = cur;
     info.units.forEach((u, i) => {
-      void this.loadPortrait(u.speciesId).then((img) => { if (this.cur === cur) cur.images[i] = img; }).catch(() => {});
+      void this.loadPortrait(u.speciesId, info.attrs?.[i] ?? info.attr).then((img) => { if (this.cur === cur) cur.images[i] = img; }).catch(() => {});   // その部位の別の画像があれば、それ（2026-12-01）
     });
     this.goto(0);
   }

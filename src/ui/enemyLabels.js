@@ -55,7 +55,7 @@ const TIER_STYLE = {
 // view.overlays は DungeonView.draw が作る（各敵の足元の画面座標）
 // hitsOf(u)：その子を倒すまでの、いまの武器での目安の回数（頭上に「あと◯発」）
 // touchOf(u)：拳のとき、その子のチャームポイントに触れてしまう確率（頭上に「さわり◯%」）
-export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null, touchOf = null, dirOf = null) {   // dirOf：得意な向き（combat.dirTagOf）
+export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null, touchOf = null, dirOf = null, bodyOf = null) {   // bodyOf：胸・お尻の大きさ（combat.bodyTagOf。2026-12-01）   // dirOf：得意な向き（combat.dirTagOf）
   g.save();
   g.textAlign = 'left';
   g.textBaseline = 'alphabetic';
@@ -104,6 +104,20 @@ export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null,
       g.strokeText(t, bx + bw + 4, by + 3);
       g.fillStyle = hits <= 1 ? '#ffe066' : '#ffffff';
       g.fillText(t, bx + bw + 4, by + 3);
+      g.restore();
+    }
+    // 胸・お尻の大きさ（2026-12-01。combatBigBody.js）：HP バーの左に「胸3 尻2」。はち切れそう・はち切れたあとは色を変える
+    const body = bodyOf ? bodyOf(u) : null;
+    if (body?.text) {
+      g.save();
+      g.font = `bold 11px ${B.ui.fontFamily}`;
+      g.textBaseline = 'middle';
+      g.textAlign = 'right';
+      const t = body.state ? `${body.text}（${body.state}）` : body.text;
+      g.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+      g.strokeText(t, bx - 4, by + 3);
+      g.fillStyle = body.state ? '#ff4fa3' : body.max ? '#ffd36b' : '#ffb3d9';
+      g.fillText(t, bx - 4, by + 3);
       g.restore();
     }
     const touch = touchOf ? touchOf(u) : null;

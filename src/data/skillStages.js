@@ -59,4 +59,5 @@ import { SWEET_STAGES } from './stages/sweetOnee.js';
 import { STAGE1B_STAGES } from './stages/stage1b.js';
 import { STAGE2_STAGES } from './stages/stage2.js';
 import { STAGE3_STAGES } from './stages/stage3.js';
-Object.assign(SKILL_STAGES, THIEF_STAGES, KISS_STAGES, PEACH_STAGES, MAID_STAGES, SWEET_STAGES, STAGE1B_STAGES, STAGE2_STAGES, STAGE3_STAGES);
+import { STAGE4_STAGES } from './stages/stage4.js';
+Object.assign(SKILL_STAGES, THIEF_STAGES, KISS_STAGES, PEACH_STAGES, MAID_STAGES, SWEET_STAGES, STAGE1B_STAGES, STAGE2_STAGES, STAGE3_STAGES, STAGE4_STAGES);

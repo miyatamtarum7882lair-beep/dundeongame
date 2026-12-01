@@ -24,6 +24,9 @@ export const tacticsMethods = {
     // 蹴り飛ばし（2026-11-30。combatSpite.js）：主人公が近づいている雫のそば
     const kick = this.kickIntent?.(e);
     if (kick) return kick;
+    // 泉へ運ぶ（2026-12-01。combatFountain.js）：となり・この階に泉がある
+    const fc = this.fountainCarryIntent?.(e, dist);
+    if (fc) return fc;
     // 抱えて運ぶ：となり・ほかの子がいる
     if (has(C.carry.species, e) && dist <= 1 && this.carryTarget(e) && Math.random() < C.carry.chance) {
       e.tactic = { kind: 'carry', at: turn + 1 };
@@ -89,7 +92,8 @@ export const tacticsMethods = {
       e.intent = null;
       e.tacticCd = turn + C.carry.cdTurns;
       if (dist > 1) return 'move';   // 離れていた：寄ってくる
-      this.carryHero(e);
+      if (tac.fountain) this.fountainCarry(e);   // 泉まで運んで、絞る
+      else this.carryHero(e);
       this.actedThisTurn = true;
       return null;
     }
@@ -192,6 +196,7 @@ export const tacticsMethods = {
   // ---------------- 鈴をつける ----------------
   bellOn() {
     const b = this.save.currentRun.bell;
+    if (this.gearBell?.()) return true;   // 付けられ物「金の足輪」（2026-12-01。combatGear.js）
     return Boolean(b && b.until >= (this.exp.turnCount ?? 0));
   },
 

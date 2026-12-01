@@ -1,4 +1,5 @@
 import { stage3Skills } from './stage3Girls.js';
+import { stage4Skills } from './stage4Girls.js';
 // File: src/data/enemies.js
 // 敵ロスター。作り直し（docs/rework-plan.md）で、いままでの 98 人は外した。
 // 新しい子は、キャラ設計書（docs/girls/<子のID>.md）を作ってから一人ずつ足す。いまはステージ 1 の 10 人（うちユニーク 2 人）と、
@@ -109,6 +110,30 @@ ENEMIES.push(
   S3('gooGirl', '黒い粘液の子', 'bust', ['bust', 'mouth'], { unique: true }),
   S3('clingBunny', 'くっつきバニー', 'bust', ['bust', 'hand']),
   S3('casinoBunny', 'カジノのバニー', 'bust', ['bust', 'hand'], { boss: true })
+);
+
+// ---- ステージ 4（2026-12-01。docs/stage4/design.md。表は data/stage4Girls.js、しくみは battle/girls/stage4/）----
+const S4 = (id, name, attr, sourceAttrs, extra = {}) => {
+  const s = stage4Skills(id);
+  return { id, name, attr, sourceAttrs, stage: 4, normalSkill: s.normalSkill, bindSkills: s.bindSkills, skills: s.skills, advancedSkill: null, choiceSkill: s.choiceSkill, ...extra };
+};
+ENEMIES.push(
+  S4('headMaid', 'メイド長', 'all', ['mouth', 'bust', 'hand', 'hip', 'foot'], { boss: true }),
+  S4('brattyMaid', '生意気なネコメイド', 'hand', ['bust', 'hand']),
+  S4('wetMaid', '濡れたメイド', 'mouth', ['bust', 'mouth']),
+  S4('skirtMaid', 'たくし上げのメイド', 'foot', ['foot', 'bust']),
+  S4('maskedNun', 'マスクのシスター', 'hip', ['hip']),
+  S4('glassSaint', 'ステンドグラスの聖女', 'bust', ['bust'], { unique: true }),
+  S4('tamer', 'なつかせ上手のトレーナー', 'hip', ['hip']),
+  S4('hoseOnee', 'パンストのお姉さん', 'foot', ['foot']),
+  S4('milkMama', 'ミルクのお姉さん', 'bust', ['bust']),
+  S4('secretarySucc', '秘書のサキュバス', 'bust', ['bust']),
+  S4('latexDoll', 'ラバースーツの人形', 'bust', ['bust']),
+  S4('smugAngel', '小生意気な天使', 'mouth', ['bust', 'mouth']),
+  S4('veilDancer', 'ヴェールの踊り子', 'bust', ['bust', 'foot']),
+  S4('bustFox', 'もみくちゃの狐', 'bust', ['bust']),
+  S4('peonyFox', '牡丹の狐', 'hip', ['hip', 'bust']),
+  S4('oldFox', '千年の狐', 'bust', ['bust'], { unique: true })
 );
 
 export const ENEMIES_BY_ID = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));

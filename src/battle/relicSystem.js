@@ -53,8 +53,8 @@ export function relicCandidates(run, B, n = B.relics.offer, rnd = Math.random) {
     const d = relicDef(id, B);
     return d && relicCount(run, id) < d.max && (!d.weapon || d.weapon === weapon);
   };
-  const blessed = allRelicIds().filter((id) => ok(id) && !RELICS[id]?.cursed);
-  const cursed = allRelicIds().filter((id) => ok(id) && RELICS[id]?.cursed);
+  const blessed = allRelicIds().filter((id) => ok(id) && !RELICS[id]?.cursed && !RELICS[id]?.forced);
+  const cursed = allRelicIds().filter((id) => ok(id) && RELICS[id]?.cursed && !RELICS[id]?.forced);   // 付けられ物（forced）は宝箱に出ない
   const picks = [];
   const take = (list) => list.splice(Math.floor(rnd() * list.length), 1)[0];
   if (cursed.length && rnd() < B.relics.cursedChance) picks.push(take(cursed));
@@ -80,6 +80,6 @@ export function addRelic(run, id, B, { force = false } = {}) {
 /** 拠点に戻るとき：持っていたレリックの雪辱ポイント（呪いは rpCursed） */
 export function relicRpValue(run, B) {
   let rp = 0;
-  for (const r of run?.relics ?? []) rp += RELICS[r.id]?.cursed ? B.relics.rpCursed : B.relics.rpEach;
+  for (const r of run?.relics ?? []) if (!RELICS[r.id]?.forced) rp += RELICS[r.id]?.cursed ? B.relics.rpCursed : B.relics.rpEach;   // 付けられ物は、ポイントにならない
   return rp;
 }

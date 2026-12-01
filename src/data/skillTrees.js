@@ -72,6 +72,8 @@ import { NEKO_TREE, SOLE_TREE, BUNNY_TREE, TRN_TREE, BO_TREE, HO_TREE, HTH_TREE,
 import { KIWAMI12 } from './kiwami12.js';
 import { WCH_TREE, KB_TREE, HYP_TREE, TWA_TREE, TWD_TREE, MLT_TREE, BH_TREE, PLD_TREE, BK_TREE, LV_TREE, PMP_TREE, SHR_TREE, GOO_TREE, CL_TREE, CAS_TREE } from './girlWebs4.js';
 
+import { STAGE4_TREES } from './girlWebs5.js';
+
 export const SKILL_TREES = {
   thiefChan: THIEF_TREE,
   kissDevil: KISS_TREE,
@@ -97,7 +99,9 @@ export const SKILL_TREES = {
   // ステージ 3（data/girlWebs4.js）
   witchSuccubus: WCH_TREE, kissBunny: KB_TREE, hypnoSister: HYP_TREE, twinAngel: TWA_TREE, twinDevil: TWD_TREE,
   meltBunny: MLT_TREE, bigHipBunny: BH_TREE, pleadBunny: PLD_TREE, backBunny: BK_TREE, loveBunny: LV_TREE,
-  pamperOnee: PMP_TREE, shrinkWitch: SHR_TREE, gooGirl: GOO_TREE, clingBunny: CL_TREE, casinoBunny: CAS_TREE
+  pamperOnee: PMP_TREE, shrinkWitch: SHR_TREE, gooGirl: GOO_TREE, clingBunny: CL_TREE, casinoBunny: CAS_TREE,
+  // ステージ 4（data/girlWebs5.js。2026-12-01）
+  ...STAGE4_TREES
 };
 // ステージ 1・2 の子の 3 周目「極み」（2026-11-28。data/kiwami12.js）
 for (const [id, node] of Object.entries(KIWAMI12)) if (SKILL_TREES[id]) SKILL_TREES[id].laps = { ...(SKILL_TREES[id].laps ?? {}), 3: node };

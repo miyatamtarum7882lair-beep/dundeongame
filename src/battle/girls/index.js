@@ -23,6 +23,8 @@ import { tbKit } from './thighBunny.js';
 import { princessKit } from './princess.js';
 // ステージ 3（docs/stage3/design.md。battle/girls/stage3/）
 import { STAGE3_KITS } from './stage3/index.js';
+// ステージ 4（docs/stage4/design.md。battle/girls/stage4/）
+import { STAGE4_KITS } from './stage4/index.js';
 
 export const GIRL_KITS = {
   thiefChan: thiefKit,
@@ -45,5 +47,6 @@ export const GIRL_KITS = {
   nigiIdol: idolKit,
   thighBunny: tbKit,
   princess: princessKit,
-  ...STAGE3_KITS
+  ...STAGE3_KITS,
+  ...STAGE4_KITS
 };
