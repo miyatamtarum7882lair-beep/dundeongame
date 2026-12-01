@@ -43,7 +43,7 @@ export class PairBondView {
     if (hit && hit !== 'loading') return hit;
     if (!hit) {
       this.art.set(key, 'loading');
-      void this.loadPortrait(speciesId).then((img) => {
+      void this.loadPortrait(speciesId, attr).then((img) => {
         if (!img) return this.art.delete(key);
         const canvas = buildCharmCanvas(img, this.getPoint(speciesId, attr), { ...this.getCharmCfg(), outputPx: 256, centerTransparency: 0 }, 'front');
         this.art.set(key, canvas);

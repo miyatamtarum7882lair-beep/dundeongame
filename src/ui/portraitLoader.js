@@ -8,6 +8,20 @@ const pending = new Map();
 const generations = new Map();
 let cfg = { maxSide: 4096, jpegQuality: 0.95, exts: ['png', 'jpg', 'jpeg', 'webp'] };
 
+/**
+ * チャームポイントごとの別の画像（2026-12-01）：<キャラID>~<部位>（例 headMaid~bust）の名前で保存する。
+ *   同梱するときは assets/portraits/headMaid~bust.png。無ければ、その子の一枚絵を使う
+ */
+export const charmVariantId = (id, attr) => `${id}~${attr}`;
+
+/** 保存した画像を消す（チャームポイントの別の画像をやめるとき） */
+export async function removePortrait(id) {
+  await deleteImage(id);
+  generations.set(id, (generations.get(id) ?? 0) + 1);
+  cache.get(id)?.image?.close?.();
+  cache.delete(id);
+}
+
 // 起動時に1回呼ぶ
 export function initPortraitLoader(B) {
   cfg = { ...cfg, ...B.portrait };

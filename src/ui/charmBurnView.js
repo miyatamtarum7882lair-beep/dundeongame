@@ -29,22 +29,23 @@ export class CharmBurnView {
     this.time = 0;
   }
 
-  image(id) {
-    const hit = this.images.get(id);
+  image(id, attr = null) {
+    const key = attr ? `${id}~${attr}` : id;   // チャームポイントごとの別の画像（2026-12-01）
+    const hit = this.images.get(key);
     if (hit && hit !== 'loading') return hit;
     if (!hit) {
-      this.images.set(id, 'loading');
-      void this.loadPortrait(id).then((img) => {
-        if (img) this.images.set(id, img);
-        else this.images.delete(id);
-      }).catch(() => this.images.delete(id));
+      this.images.set(key, 'loading');
+      void this.loadPortrait(id, attr).then((img) => {
+        if (img) this.images.set(key, img);
+        else this.images.delete(key);
+      }).catch(() => this.images.delete(key));
     }
     return null;
   }
 
   /** 焼き付いた（delay 秒後に、閃光から始まる） */
   start({ speciesId, attr, name, label, color, glow, turns, delay = 0 }) {
-    this.image(speciesId);
+    this.image(speciesId, attr);
     this.burn = { speciesId, attr, name, label, color, glow, total: Math.max(1, turns), age: -delay, flicker: 0, nextFlicker: 2 + Math.random() * 2 };
   }
 
@@ -85,7 +86,7 @@ export class CharmBurnView {
   draw(g) {
     const b = this.burn;
     if (!b || b.age < 0) return;
-    const img = this.image(b.speciesId);
+    const img = this.image(b.speciesId, b.attr);
     if (!img) return;
     const c = this.cropOf(img, b);
     const t = this.time;

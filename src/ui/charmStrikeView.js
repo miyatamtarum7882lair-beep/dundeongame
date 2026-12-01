@@ -46,7 +46,7 @@ export class CharmStrikeView {
     const total = beatAt.at(-1) + 0.45 + OUT_SEC + (blooms.length ? 0.35 : 0) + linger;
     this.active = { id, speciesId, attr, t: 0, total: total + (press > 0 ? 0.4 : 0), beatAt, blooms, charge, press, slam, motion, size, side, color, canvas: null, power: Math.max(0, Math.min(4, power ?? 1)) };
     try {
-      const img = await this.loadPortrait(speciesId);
+      const img = await this.loadPortrait(speciesId, attr);   // チャームポイントごとの別の画像（2026-12-01）
       if (!img || this.active?.id !== id) return;
       const point = this.getPoints(speciesId, attr)?.[0];
       if (!point) return;

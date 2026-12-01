@@ -35,10 +35,13 @@ function el(tag, style = {}, props = {}) {
  */
 export function openCharmPointEditor({
   enemies, attrLabels, attrColors = {}, cfg, loadPortrait, importPortrait, getPoints, setPoints, resetPoint,
+  variantId = null, loadVariant = null, removeVariant = null,   // チャームポイントごとの別の画像（2026-12-01）
   onTransparencyChange, onTransparencyCommit, onInnerChange, onSizeChange, onClose, initialId = null, looks = null
 }) {
   let currentId = null;
-  let img = null;
+  let img = null;        // いま見ている画像（その部位の別の画像があれば、それ）
+  let mainImg = null;    // その子の一枚絵
+  const variants = new Map();   // 部位 → 別の画像（2026-12-01）
   let point = null;
   let points = [];
   let activePointIndex = 0;
@@ -99,6 +102,11 @@ export function openCharmPointEditor({
     type: 'range', min: '0.7', max: '1.8', step: '0.05', value: String(cfg.sizeMul ?? 1)
   });
   const resetBtn = el('button', { padding: '6px' }, { textContent: 'この敵を初期値に戻す' });
+  // チャームポイントごとの別の画像（2026-12-01）：その部位だけ、ほかの絵から切り出す
+  const variantBtn = el('button', { padding: '6px' }, { textContent: 'この部位だけ、別の画像を選ぶ' });
+  const variantClearBtn = el('button', { padding: '6px' }, { textContent: 'この部位の別の画像をやめる（一枚絵に戻す）' });
+  const variantInput = el('input', { display: 'none' }, { type: 'file', accept: 'image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp' });
+  const variantNote = el('div', { color: '#cbbbd0', fontSize: '12px' });
   const portraitBtn = el('button', { padding: '6px' }, { textContent: 'この敵の画像を選ぶ' });
   const portraitInput = el('input', { display: 'none' }, { type: 'file', accept: 'image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp' });
   const closeBtn = el('button', { padding: '6px' }, { textContent: '閉じる（Esc）' });
@@ -110,7 +118,7 @@ export function openCharmPointEditor({
   who.append(sprite, profile);
   colA.append(who, looksBox, slotTitle, slotBar, focusBar, previewTitle, preview);
   colB.append(zoomLabel, zoom, transparencyLabel, transparency,
-    innerLabel, inner, sizeLabel, sizeIn, portraitBtn, portraitInput, resetBtn, closeBtn, message);
+    innerLabel, inner, sizeLabel, sizeIn, portraitBtn, portraitInput, variantNote, variantBtn, variantClearBtn, variantInput, resetBtn, closeBtn, message);
 
   const buttons = new Map();
   for (const e of enemies) {
@@ -185,6 +193,7 @@ export function openCharmPointEditor({
     // ほかのチャームポイントの位置
     points.forEach((other, i) => {
       if (i === activePointIndex) return;
+      if (variants.has(other.attr) || variants.has(point.attr)) return;   // 別の画像の部位は、この絵の上にはない
       const x2 = ox + other.cx * w * scale;
       const y2 = oy + other.cy * h * scale;
       g.fillStyle = attrColors[other.attr] ?? '#ffffff';
@@ -281,8 +290,21 @@ export function openCharmPointEditor({
     activePointIndex = index;
     point = { ...points[activePointIndex] };
     zoom.value = String(point.zoom);
+    syncImage();
     syncPointControls();
     redraw();
+  }
+
+  /** いま選んでいる部位の画像（別の画像があれば、それ。無ければ一枚絵） */
+  function syncImage() {
+    img = (point && variants.get(point.attr)) ?? mainImg;
+    const label = attrLabels[point?.attr] ?? point?.attr ?? '';
+    const has = Boolean(point && variants.has(point.attr));
+    const ok = Boolean(loadVariant && point && point.attr !== 'all');
+    variantBtn.style.display = ok ? '' : 'none';
+    variantClearBtn.style.display = ok && has ? '' : 'none';
+    variantNote.style.display = ok ? '' : 'none';
+    variantNote.textContent = has ? `「${label}」は、別の画像から切り出しています` : `「${label}」は、一枚絵から切り出しています（部位ごとに別の画像も選べます）`;
   }
 
   // 性格の欄を、その子のものに
@@ -372,6 +394,8 @@ export function openCharmPointEditor({
     for (const [bid, b] of buttons) b.style.background = bid === id ? '#6b2f55' : '#2a2536';
     message.textContent = '読み込み中…';
     img = null;
+    mainImg = null;
+    variants.clear();
     points = getPoints(id).map((entry) => ({ ...entry }));
     activePointIndex = 0;
     mode = 'center';
@@ -382,8 +406,15 @@ export function openCharmPointEditor({
     try {
       const loaded = await loadPortrait(id);
       if (token !== loadToken) return;
-      img = loaded;
-      message.textContent = loaded ? '' : `${enemies.find((e) => e.id === id)?.name ?? id}の一枚絵は、まだありません。「この敵の画像を選ぶ」で登録できます`;
+      mainImg = loaded;
+      for (const p of points) {
+        const v = loadVariant ? await loadVariant(id, p.attr) : null;
+        if (token !== loadToken) return;
+        if (v) variants.set(p.attr, v);
+      }
+      syncImage();
+      syncPointControls();
+      message.textContent = loaded || variants.size ? '' : `${enemies.find((e) => e.id === id)?.name ?? id}の一枚絵は、まだありません。「この敵の画像を選ぶ」で登録できます`;
     } catch (error) {
       if (token !== loadToken) return;
       console.error('1枚絵の読み込みに失敗しました', error);
@@ -451,7 +482,8 @@ export function openCharmPointEditor({
     try {
       const loaded = await importPortrait(id, file);
       if (token !== loadToken) return;
-      img = loaded;
+      mainImg = loaded;
+      syncImage();
       message.textContent = loaded ? `${file.name} を登録しました` : '登録しましたが画像を表示できません';
       redraw();
     } catch (error) {
@@ -461,6 +493,43 @@ export function openCharmPointEditor({
     } finally {
       portraitBtn.disabled = false;
     }
+  });
+  variantBtn.addEventListener('click', () => {
+    if (!currentId || !point) return;
+    variantInput.value = '';
+    variantInput.click();
+  });
+  variantInput.addEventListener('change', async () => {
+    const file = variantInput.files?.[0];
+    if (!file || !currentId || !point || !importPortrait || !variantId) return;
+    const id = currentId;
+    const attr = point.attr;
+    const token = loadToken;
+    message.textContent = '画像を登録しています…';
+    variantBtn.disabled = true;
+    try {
+      const loaded = await importPortrait(variantId(id, attr), file);
+      if (token !== loadToken) return;
+      if (loaded) variants.set(attr, loaded);
+      syncImage();
+      message.textContent = loaded ? `${file.name} を「${attrLabels[attr] ?? attr}」の画像にしました。中心を決めてください` : '登録しましたが画像を表示できません';
+      redraw();
+    } catch (error) {
+      if (token !== loadToken) return;
+      console.error('Charm variant import failed', error);
+      message.textContent = error.message || '画像を登録できませんでした';
+    } finally {
+      variantBtn.disabled = false;
+    }
+  });
+  variantClearBtn.addEventListener('click', async () => {
+    if (!currentId || !point || !removeVariant) return;
+    const attr = point.attr;
+    await removeVariant(currentId, attr);
+    variants.delete(attr);
+    syncImage();
+    message.textContent = `「${attrLabels[attr] ?? attr}」は、一枚絵から切り出します`;
+    redraw();
   });
   transparency.addEventListener('input', () => {
     onTransparencyChange?.(Number(transparency.value));
@@ -483,6 +552,7 @@ export function openCharmPointEditor({
     activePointIndex = 0;
     point = { ...points[activePointIndex] };
     zoom.value = String(point.zoom);
+    syncImage();
     syncPointControls();
     redraw();
   });

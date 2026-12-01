@@ -276,7 +276,7 @@ export class BoundCharmView {
   async load({ unit, attr, skillId }) {
     this.pending.add(unit);
     try {
-      const img = await this.loadPortrait(unit.speciesId);
+      const img = await this.loadPortrait(unit.speciesId, attr);   // チャームポイントごとの別の画像（2026-12-01）
       if (!img || !this.wanted.has(unit)) return;
       const hero = this.getHero();
       const side = bindSideOf(unit.tx - hero.tx, unit.ty - hero.ty, hero.dir);

@@ -40,7 +40,7 @@ export class NpcBindView {
     if (hit && hit !== 'loading') return hit;
     if (!hit) {
       this.art.set(key, 'loading');
-      void this.loadPortrait(speciesId).then((img) => {
+      void this.loadPortrait(speciesId, attr).then((img) => {
         if (!img) return this.art.delete(key);
         const cfg = { ...this.getCharmCfg(), outputPx: 256, centerTransparency: 0 };   // 拘束と同じ切り抜き。頭上の小さな表示なので、透かさない
         this.art.set(key, this.getPoints(speciesId, attr).map((p) => buildCharmCanvas(img, p, cfg, side)));

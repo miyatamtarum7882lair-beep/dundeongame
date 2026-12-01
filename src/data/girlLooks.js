@@ -37,7 +37,7 @@ export const GIRL_LOOKS = {
       { id: 'short', label: 'ショート' }
     ]
   },
-  // ステージ 1 の後半の 5 人（2026-11-19。依頼文：docs/girls/prompts/<ID>.md）
+  // ステージ 1 の後半の 5 人（2026-11-19。依頼文：docs/girls/prompts/stage1/<ID>.md）
   fallenSister: {
     styles: [
       { id: 'long', label: 'ロング' },
@@ -68,7 +68,7 @@ export const GIRL_LOOKS = {
       { id: 'twin', label: 'ツインテール' }
     ]
   },
-  // ステージ 2（docs/girls/prompts/<ID>.md）。2026-11-21 に絵が届いた
+  // ステージ 2（docs/girls/prompts/stage2/<ID>.md）。2026-11-21 に絵が届いた
   //   髪型の ID は依頼文の保存先（work/<ID>/<髪型ID>/）と同じ
   nekoMaid: { styles: [{ id: 'bob', label: 'ショートボブ' }, { id: 'twin', label: 'ローツインテール' }] },
   soleImp: { styles: [{ id: 'side', label: 'サイドテール' }, { id: 'long', label: 'ストレートロング' }] },
@@ -105,7 +105,7 @@ export const GIRL_NAMES = {
   princess: 'おひめさま'
 };
 
-// ステージ 3（docs/girls/prompts/<ID>.md）。2026-11-28 に絵が届いた。髪型の ID は work/<ID>/<髪型ID>/ のフォルダ名
+// ステージ 3（docs/girls/prompts/stage3/<ID>.md）。2026-11-28 に絵が届いた。髪型の ID は work/<ID>/<髪型ID>/ のフォルダ名
 Object.assign(GIRL_LOOKS, {
   witchSuccubus: { styles: [{ id: 'bob', label: 'ボブ' }, { id: 'wave', label: 'ウェーブ' }] },
   kissBunny: { styles: [{ id: 'high', label: 'ハイポニーテール' }, { id: 'short', label: 'ショート' }] },

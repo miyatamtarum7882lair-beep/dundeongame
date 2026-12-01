@@ -60,7 +60,7 @@ import { Exploration } from './dungeon/exploration.js';
 import { DungeonView } from './ui/dungeonView.js';
 import { drawMinimap } from './ui/minimap.js';
 import { WEAPON_BUTTON, drawExploreHud } from './ui/exploreHud.js';
-import { getPortrait, initPortraitLoader, preloadPortrait, importPortrait } from './ui/portraitLoader.js';
+import { getPortrait, initPortraitLoader, preloadPortrait, importPortrait, charmVariantId, removePortrait } from './ui/portraitLoader.js';
 import { BoundCharmView } from './ui/boundCharmView.js';
 import { openCharmPointEditor } from './ui/charmPointEditor.js';
 import { getGirlLook, setGirlLook, hasLooks, hairStylesFor } from './data/girlLooks.js';
@@ -217,14 +217,14 @@ function gazedEnemy() {
 // ---- 見つめる・チャームポイントに触れる ----
 const charmTouch = new CharmTouchView({
   loadPortrait: (id) => loadEnemyPortrait(id),
-  getPoints: (id) => getCharmPoints(save.persistent, id, B.charm),
+  getPoints: (id) => getCharmPoints(save.persistent, id, B.charm).filter((p) => !hasCharmVariant(id, p.attr)),   // 別の画像を持つ部位は、一枚絵の上に的を出さない
   getDrained: (id) => save.persistent.drainedBy?.[id] ?? 0,
   getChain: () => save.currentRun.inviteChain ?? 0,
   B
 });
 // 見せつけ返し：目に焼き付いたチャームポイントの残像
 const charmBurn = new CharmBurnView({
-  loadPortrait: (id) => loadEnemyPortrait(id),
+  loadPortrait: (id, attr) => loadEnemyPortrait(id, attr),
   getPoints: (id) => getCharmPoints(save.persistent, id, B.charm),
   turnsLeft: () => save.currentRun.heroStatus?.statuses?.find((s) => s.id === 'charmBurn')?.turns ?? 0,
   fontFamily: B.ui.fontFamily
@@ -233,7 +233,7 @@ const charmBurn = new CharmBurnView({
 //   succ：おっぱい負けのあいだ、右下に胸が焼き付く／plump：むちむちギャルが見物しているあいだ、右上から見ている
 const charmDocks = {
   succ: new CharmBurnView({
-    loadPortrait: (id) => loadEnemyPortrait(id),
+    loadPortrait: (id, attr) => loadEnemyPortrait(id, attr),
     getPoints: (id) => getCharmPoints(save.persistent, id, B.charm),
     turnsLeft: () => ((exploration.combat.meter?.('bustSuccubus.addict') ?? 0) >= (B.girls.bustSuccubus?.addict?.loseAtEarly ?? 85) ? 1 : 0),
     fontFamily: B.ui.fontFamily,
@@ -241,7 +241,7 @@ const charmDocks = {
     caption: (b) => `焼き付いた ${b.name}の胸`
   }),
   plump: new CharmBurnView({
-    loadPortrait: (id) => loadEnemyPortrait(id),
+    loadPortrait: (id, attr) => loadEnemyPortrait(id, attr),
     getPoints: (id) => getCharmPoints(save.persistent, id, B.charm),
     turnsLeft: () => (exploration.combat.girlAny?.('watching') ? 1 : 0),
     fontFamily: B.ui.fontFamily,
@@ -408,7 +408,24 @@ const charmCfg = {
     return B.charm.sizePx * this.sizeMul;
   }
 };
-async function loadEnemyPortrait(speciesId) {
+// チャームポイントごとの別の画像（2026-12-01）：attr を渡すと、その部位の画像があればそれ、無ければ一枚絵
+const variantMissing = new Set();   // 調べて無かった別の画像（何度も探しに行かない。登録したら消す）
+async function loadCharmVariant(speciesId, attr) {
+  if (!attr || attr === 'all') return null;
+  const vid = charmVariantId(speciesId, attr);
+  if (variantMissing.has(vid)) return null;
+  await preloadPortrait(vid);
+  const img = getPortrait(vid);
+  if (!img) variantMissing.add(vid);
+  return img;
+}
+/** その部位の別の画像が、もう読み込まれているか（一枚絵の上に、ほかの部位の的を描くかどうか） */
+function hasCharmVariant(speciesId, attr) {
+  return Boolean(attr && getPortrait(charmVariantId(speciesId, attr)));
+}
+async function loadEnemyPortrait(speciesId, attr = null) {
+  const v = await loadCharmVariant(speciesId, attr);
+  if (v) return v;
   await preloadPortrait(speciesId);
   return getPortrait(speciesId);
 }
@@ -425,7 +442,7 @@ async function attachFlashbackArt(id, speciesId, attr, skillId, tx, ty) {
   try {
     const hero = exploration.hero;
     const side = bindSideOf(tx - hero.tx, ty - hero.ty, hero.dir);
-    const img = await loadEnemyPortrait(speciesId);
+    const img = await loadEnemyPortrait(speciesId, attr);   // その部位の別の画像があれば、それ
     if (!img) return;
     const point = getCharmPointsForAttr(save.persistent, speciesId, attr, B.charm)[0];
     const canvas = buildCharmCanvas(img, point, {
@@ -1326,8 +1343,13 @@ function openCharmEditor(initialId = null, onClose = null) {
     importPortrait: async (id, file) => {
       const result = await importPortrait(id, file);
       if (!result.ok) throw new Error(result.message);
+      variantMissing.delete(id);
       return getPortrait(id);
     },
+    // チャームポイントごとの別の画像（2026-12-01）
+    variantId: charmVariantId,
+    loadVariant: (id, attr) => loadCharmVariant(id, attr),
+    removeVariant: async (id, attr) => { await removePortrait(charmVariantId(id, attr)); variantMissing.add(charmVariantId(id, attr)); },
     getPoints: (id) => getCharmPoints(save.persistent, id, B.charm),
     setPoints: (id, points) => {
       const stored = setCharmPoints(save.persistent, id, points, B.charm);

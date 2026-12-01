@@ -31,7 +31,7 @@ export class EncoreShowView {
   show(s) {
     this.state = { ...s, age: 0, art: null, shown: 0 };
     const st = this.state;
-    void this.loadPortrait(s.unit.speciesId).then((img) => {
+    void this.loadPortrait(s.unit.speciesId, s.attr).then((img) => {
       if (!img || this.state !== st) return;
       st.art = buildCharmCanvas(img, this.getPoint(s.unit.speciesId, s.attr), { ...this.getCharmCfg(), outputPx: 320, centerTransparency: 0 }, 'front');
     }).catch(() => {});
