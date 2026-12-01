@@ -65,7 +65,7 @@ assert.equal(exp.doItem('manaVial'), false);
 // ステージに入ると、拠点モードを抜ける
 exp.startFloor(1);
 assert.ok(!exp.base);
-assert.ok(!exp.units.some((u) => u.kind === 'prop' || u.kind === 'statue'));
+assert.ok(!exp.units.some((u) => (u.kind === 'prop' && !u.prop?.kissStatue) || u.kind === 'statue'));   // 口づけの像（2026-12-01）は、ステージの置き物
 
 // 勇者の力の解放を吸われると、レベルもどし薬で戻せるよう覚えておく
 {

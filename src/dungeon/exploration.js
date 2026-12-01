@@ -200,6 +200,7 @@ export class Exploration extends Emitter {
     if (!arena) this.setupBoudoir(gen);    // 夢魔の寝室：移ろう通路・目覚めのしるし
     if (!arena) this.placeAltar(gen);      // 祭壇：調べると、その階の全域が見える
     this.fountain = arena || gen.boss ? null : this.placeFountain(gen);   // 捧げの泉（2026-12-01。battle/combatFountain.js）
+    if (!arena && !gen.boss) this.placeKissStatues(gen);   // 口づけの像（2026-12-01。battle/combatTrapHarvest.js）
     this.floorStart = { x: gen.start.x, y: gen.start.y };   // 来た階段（大物・追ってくる子は、ここから来る）
     if (!arena) this.preparePursuer();     // 前の階でいちばん吸った子が、匂いを追ってくる
     if (!arena && relicEff(save).stairsAtStart) this.revealStairs(null);   // 呪い「見張られの首輪」：階段がすぐ分かる
@@ -1397,6 +1398,28 @@ export class Exploration extends Emitter {
     return null;
   }
 
+  // ---- 口づけの像（2026-12-01。battle/combatTrapHarvest.js）：部屋に立つ像。まっすぐ並ぶと投げキッス。まわりの子の技が強い ----
+  placeKissStatues(gen) {
+    const S = this.B.trapHarvest?.statue;
+    if (!S || Math.random() >= (S.chance ?? 0)) return [];
+    const n = 1 + Math.floor(Math.random() * (S.max ?? 1));
+    const rooms = (gen.rooms ?? []).filter((r) => r.w >= 4 && r.h >= 4 && !(gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h));
+    const st = this.map.stairs;
+    const out = [];
+    for (const r of rooms.sort(() => Math.random() - 0.5)) {
+      if (out.length >= n) break;
+      const x = r.x + 1 + Math.floor(Math.random() * (r.w - 2));
+      const y = r.y + 1 + Math.floor(Math.random() * (r.h - 2));
+      if (this.map.tileAt(x, y) !== TILE.FLOOR || this.unitAt(x, y) || this.specialTiles.some((t) => t.x === x && t.y === y)) continue;
+      if (this.pickups?.some((p) => p.x === x && p.y === y) || (st && Math.max(Math.abs(st.x - x), Math.abs(st.y - y)) <= 1)) continue;
+      if (this.fountain && this.fountain.x === x && this.fountain.y === y) continue;
+      const u = this.spawn({ kind: 'prop', speciesId: 'kissStatue', name: '口づけの像', spriteId: null, color: '#ff4f7a' }, x, y);
+      u.prop = { kind: 'kissStatue', kissStatue: true, hp: S.hp ?? 3, t: Math.random() * (S.every ?? 2.4), aim: null };
+      out.push(u);
+    }
+    return out;
+  }
+
   // ---- 祭壇：調べる（上に乗る）と、その階の全域が見える ----
   placeAltar(gen) {
     if (Math.random() >= (this.B.altar?.chance ?? 0)) return null;
@@ -1796,7 +1819,7 @@ export class Exploration extends Emitter {
     if (!this.unitAt(hero.tx + dx, hero.ty + dy) && this.combat.stumbleCheck()) return this.doWait();
     // 付けられ物（2026-12-01。combatGear.js）：首輪とリード（離れられない）・太もものガーター（足がもつれる）
     if (!this.unitAt(hero.tx + dx, hero.ty + dy)) {
-      const gear = this.combat.bodyMoveCheck?.() ?? this.combat.gearMoveCheck?.(dx, dy) ?? null;   // 下敷き（2026-12-01）・付けられ物
+      const gear = this.combat.trapMoveCheck?.() ?? this.combat.bodyMoveCheck?.() ?? this.combat.gearMoveCheck?.(dx, dy) ?? null;   // ハートの檻（2026-12-01）   // 下敷き（2026-12-01）・付けられ物
       if (gear === 'wait') return this.doWait();
       if (gear === 'block') return false;
     }
@@ -1815,6 +1838,15 @@ export class Exploration extends Emitter {
     if (other && other.kind === 'prop' && other.prop?.casino) {
       this.emit('casinoTable', other);
       return false;
+    }
+    // 口づけの像を叩く（2026-12-01。combatTrapHarvest.js）
+    if (other && other.kind === 'prop' && other.prop?.kissStatue) {
+      if (this.travel) this.stopTravel('像');
+      this.beginTurn();
+      hero.setDir(dx, dy);
+      this.combat.hitKissStatue(other);
+      this.endHeroAction(null);
+      return true;
     }
     // 行商ちゃんに話しかける（ターンは進まない）
     if (other && other.kind === 'npc') {

@@ -383,6 +383,7 @@ export const gimmickMethods = {
     mul *= this.wetMul();
     mul *= this.synergyPowerMul?.(e, def, flags) ?? 1;
     mul *= this.sigPowerMul?.(e, def) ?? 1;   // 看板の攻め：舞台・寸止め・許し・余韻・合わせ技
+    mul *= this.statuePowerMul?.(e) ?? 1;   // 口づけの像のまわり（2026-12-01。combatTrapHarvest.js）
     return mul;
   },
 

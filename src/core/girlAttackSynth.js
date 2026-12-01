@@ -473,6 +473,53 @@ export const GIRL_ATTACK_SYNTH = {
     noise(rig, { filter: 'bandpass', f0: jit(400), f1: jit(700), q: 3, dur: 0.22, gain: 0.07, attack: 0.08 });
     wetBits(rig, { start: 0.04, dur: 0.18, count: 5, lo: 400, hi: 1400, q: 10, gain: 0.05 });
   },
+  // ---- 罠・像・ダイブ（2026-12-01） ----
+  // 罠にかかった：かちっ（仕掛けが外れる）→ ふわっと甘い光が広がる → どくん、どくん
+  trapSnap(rig) {
+    noise(rig, { filter: 'bandpass', f0: 3200, f1: 2400, q: 5, dur: 0.025, gain: 0.18, attack: 0.001 });
+    tone(rig, { type: 'triangle', f0: 1900, f1: 1700, dur: 0.06, gain: 0.05, attack: 0.001 });
+    noise(rig, { filter: 'bandpass', f0: 500, f1: 3600, q: 1.2, start: 0.05, dur: 0.45, gain: 0.08, attack: 0.25 });
+    [988, 1245, 1480, 1976].forEach((f, i) => chime(rig, { f, start: 0.1 + 0.07 * i, dur: 0.7, gain: 0.035, bright: 1.3 }));
+    heartbeat(rig, { start: 0.45, gain: 0.45 });
+    heartbeat(rig, { start: 0.85, gain: 0.38 });
+  },
+  // 檻が降りる：金属の格子がしゃらんと落ちて、がしゃん
+  cageLock(rig) {
+    for (let i = 0; i < 6; i++) chime(rig, { f: jit(2200 + 260 * (i % 3), 0.04), start: 0.03 * i, dur: 0.25, gain: 0.025, bright: 2 });
+    noise(rig, { filter: 'bandpass', f0: 2600, f1: 1400, q: 2, start: 0.2, dur: 0.12, gain: 0.14, attack: 0.002 });
+    tone(rig, { type: 'triangle', f0: 620, f1: 560, start: 0.2, dur: 0.35, gain: 0.06, attack: 0.002 });
+    tone(rig, { type: 'triangle', f0: 931, f1: 900, start: 0.2, dur: 0.3, gain: 0.035, attack: 0.002 });
+    tone(rig, { type: 'sine', f0: 120, f1: 60, start: 0.2, dur: 0.15, gain: 0.12, attack: 0.003 });
+    roomTail(rig, 0.25, 0.04, 0.25);
+  },
+  // 檻がほどける：格子がほどけて、きらきらと消える
+  cageOpen(rig) {
+    noise(rig, { filter: 'highpass', f0: 3000, f1: 5000, q: 0.7, dur: 0.4, gain: 0.05, attack: 0.1 });
+    [1568, 1976, 2349, 3136].forEach((f, i) => chime(rig, { f, start: 0.05 + 0.06 * i, dur: 0.6, gain: 0.03, bright: 1.5 }));
+  },
+  // 像の投げキッス：石の唇の、ちゅっ（少し硬く響く）
+  statueKiss(rig) {
+    smack(rig, { gain: 0.24, pitch: 0.9 });
+    tone(rig, { type: 'triangle', f0: 1400, f1: 1380, start: 0.04, dur: 0.25, gain: 0.025, attack: 0.002 });
+    noise(rig, { filter: 'bandpass', f0: 900, f1: 2400, q: 1, start: 0.06, dur: 0.22, gain: 0.05, attack: 0.08 });
+    chime(rig, { f: 2093, start: 0.08, dur: 0.5, gain: 0.025, bright: 1.3 });
+  },
+  // 像にひび：石が、ぴしっ
+  statueCrack(rig) {
+    noise(rig, { filter: 'highpass', f0: 2600, f1: 1800, q: 1, dur: 0.03, gain: 0.2, attack: 0.001 });
+    noise(rig, { filter: 'bandpass', f0: 1500, f1: 700, q: 2, start: 0.01, dur: 0.08, gain: 0.12, attack: 0.002 });
+    tone(rig, { type: 'sine', f0: 200, f1: 90, start: 0.01, dur: 0.1, gain: 0.1, attack: 0.002 });
+    for (let i = 0; i < 4; i++) noise(rig, { filter: 'bandpass', f0: jit(3000, 0.2), f1: 2200, q: 4, start: 0.12 + 0.05 * i, dur: 0.015, gain: 0.05, attack: 0.001 });
+  },
+  // おっぱいダイブ：ぬるるっと滑って、むぎゅうっと胸に沈む。こもった鼓動
+  boobDive(rig) {
+    noise(rig, { filter: 'bandpass', f0: 700, f1: 1800, q: 2, dur: 0.22, gain: 0.08, attack: 0.1 });
+    wetBits(rig, { dur: 0.22, count: 8, lo: 500, hi: 2200, q: 12, gain: 0.05 });
+    muffledThump(rig, { start: 0.2, gain: 0.3 });
+    munyu(rig, 1);
+    tone(rig, { type: 'sine', f0: 62, f1: 44, start: 0.75, dur: 0.12, gain: 0.14, attack: 0.01 });
+    tone(rig, { type: 'sine', f0: 56, f1: 42, start: 0.92, dur: 0.12, gain: 0.1, attack: 0.01 });
+  },
   // おしかり：扇子が、ぱしっ
   scoldSnap(rig) {
     noise(rig, { filter: 'bandpass', f0: 1200, f1: 2600, q: 1.2, dur: 0.08, gain: 0.06, attack: 0.05 });

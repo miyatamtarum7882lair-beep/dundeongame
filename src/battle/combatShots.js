@@ -262,9 +262,12 @@ export const shotMethods = {
     const hy = this.head(hero).y;
     const col = D.look.color;
     const S = this.B.shots ?? {};
-    if (e) this.gimmickDrain(e, D.mpRate * (s?.power ?? 1), D.attr, D.label, { noFinish: true });
+    if (e || D.ownerless) this.gimmickDrain(e, D.mpRate * (s?.power ?? 1), D.attr, D.label, { noFinish: true });
+    if (s?.finish && e && this.mpSpent?.()) this.gimmickFinish(e, D.label);   // 罠・像の弾（2026-12-01）：我慢が尽きたら、その子のシーン
     const big = (D.look.size ?? 1) * (s?.size ?? 1);
-    if (e) this.fx({ type: 'beam', from: { x: this.body(e).x, y: this.head(e).y + 8 }, to: { x: hb.x, y: hy + 6 }, color: col, width: D.kind === 'beam' ? 12 : 5, life: D.kind === 'beam' ? 0.5 : 0.3 });
+    const T0 = this.B.tile.size;
+    const src = s?.src ? { x: s.src.x * T0 + T0 / 2, y: s.src.y * T0 + T0 / 2 - 24 } : e ? { x: this.body(e).x, y: this.head(e).y + 8 } : null;   // 罠・像の弾は、撃った場所から
+    if (src) this.fx({ type: 'beam', from: src, to: { x: hb.x, y: hy + 6 }, color: col, width: D.kind === 'beam' ? 12 : 5, life: D.kind === 'beam' ? 0.5 : 0.3 });
     this.fx({ type: 'burst', x: hb.x, y: hy + 4, shapes: D.kind === 'kiss' ? ['lips', 'heart'] : D.kind === 'breath' ? ['bubble', 'dot', 'heart'] : ['heart', 'heartLine', 'star'], colors: [col, '#ffffff', D.look.trail], count: Math.round(16 * big), speed: [50, 150 * big], size: [5, 10 * big], life: 0.8, gravity: -40, glow: true });
     this.fx({ type: 'ring', x: hb.x, y: hy + 4, r: 34 * big, color: col, width: 4, alpha: 0.9, life: 0.6 });
     if (D.kind === 'breath') this.fx({ type: 'wash', color: col, alpha: 0.18, mode: 'full', life: 1.0, inSec: 0.1 });

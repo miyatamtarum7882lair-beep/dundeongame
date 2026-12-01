@@ -21,12 +21,12 @@ function setup() {
   return { save, exp, c: exp.combat, hero: exp.hero, logs };
 }
 
-// ---- 20 種類・良い効果 3 割 ----
-assert.equal(FLOOR_TRAP_IDS.length, 20, '20 種類');
+// ---- 21 種類（2026-12-01：ハートの檻を足した）・良い効果 6 ----
+assert.equal(FLOOR_TRAP_IDS.length, 21, '21 種類');
 assert.equal(GOOD_TRAP_IDS.length, 6, '良い効果 6（3 割）');
-assert.equal(BAD_TRAP_IDS.length, 14, '悪い効果とイベント 14（7 割）');
+assert.equal(BAD_TRAP_IDS.length, 15, '悪い効果とイベント 15');
 assert.ok(BAD_TRAP_IDS.filter((id) => FLOOR_TRAPS[id].event).length >= 4, 'イベントがある');
-assert.equal(B.floorTraps.goodRate, 0.3);
+assert.equal(B.floorTraps.goodRate, 0.25);   // 2026-12-01：悪い罠を多く
 
 // ---- 階に隠れている。踏むまで分からない ----
 {
@@ -99,7 +99,8 @@ for (const id of FLOOR_TRAP_IDS) {
   t.c.triggerFloorTrap({ id: 'lostGirl' });
   assert.ok(t.exp.units.filter((u) => u.kind === 'enemy').length >= n0 + 1, '召喚陣・迷子：女の子が出る');
   t.c.triggerFloorTrap({ id: 'pitfall' });
-  assert.ok(t.c.conditions.has('pinned'), 'くぼみ：動けない');
+  assert.ok(t.c.conditions.has('pinned'), '蜜壺の穴：動けない');
+  assert.ok(t.save.currentRun.trapPit, '蜜壺の穴：はまっているあいだ、毎ターンこぼれる');
 }
 {
   const t = setup();

@@ -489,15 +489,12 @@ export const signatureMethods = {
       }
       if (n || bump) {
         const hb = this.body(hero);
-        this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 50, text: bump ? `ぬるっ――${bump.name}の胸に、飛びこんだ♡` : `ぬるっ……（${n} マス滑った）`, color: '#9fe3ff', size: 19 });
+        this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 50, text: bump ? 'ぬるっ――！' : `ぬるっ……（${n} マス滑った）`, color: '#9fe3ff', size: 19 });
         this.emit('se', { id: 'sigSlide', tx: hero.tx, ty: hero.ty });
         this.emit('log', 'sigSlide', { n });
         this.exp.refresh?.();
         this.exp.checkPickup?.(hero.tx, hero.ty);
-        if (bump) {
-          this.emit('anim', { unit: bump, tag: 'skill_sexyPose' });
-          this.gimmickDrain(bump, T.slick.bumpMpRate, 'bust', 'ぬるぬる床で、飛びこんだ');
-        }
+        if (bump) this.boobDive?.(bump);   // おっぱいダイブ（2026-12-01。combatTrapHarvest.js）：胸に飛びこみ、そのまま胸で拘束
       }
     }
     const sofa = this.terrainAt(hero.tx, hero.ty, 'sofa')[0];

@@ -65,6 +65,7 @@ export const girlMethods = {
     for (const kit of this.girlKitsHere()) kit.realtime?.call(this, dt);
     this.earLockRealtime?.(dt);   // 耳拘束（combatEarLock.js）
     this.shotsUpdate?.(dt);       // リアルタイムの遠距離攻撃（combatShots.js）
+    this.trapRealtime?.(dt);      // ハートの檻・口づけの像（2026-12-01。combatTrapHarvest.js）
     this.districtRealtime?.(dt);  // 地下のクラブのスポットライト（combatDistrict.js）
   },
 

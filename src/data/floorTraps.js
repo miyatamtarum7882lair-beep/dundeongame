@@ -12,15 +12,16 @@ export const FLOOR_TRAPS = {
   rpShard: { good: true, label: '雪辱の欠片', icon: '欠', color: '#9fe3ff', text: '負けた悔しさが、結晶になっていた。雪辱ポイントが増える' },
   stealthMoss: { good: true, label: '隠れ苔', icon: '苔', color: '#b8f28f', text: '苔の匂いが体を包む。しばらく気づかれにくい' },
 
-  // ---- 悪い効果（10） ----
+  // ---- 悪い効果（11。2026-12-01：かかったら、そのまま収穫される流れに。battle/combatTrapHarvest.js） ----
+  heartCage: { label: 'ハートの檻', icon: '檻', color: '#ff4fa3', text: 'ハートの檻が、降りてきた……動けない' },
   pinkGas: { label: '桃色のガス', icon: '霧', color: '#ff9fd0', text: '桃色のガスが噴き出した……視界がかすむ' },
   sweetMist: { label: '甘い霧', icon: '甘', color: '#ff7ab8', text: '甘い霧に包まれた……体の力が抜けていく' },
   alarmBell: { label: '呼び鈴', icon: '鈴', color: '#ff4fa3', text: 'リンリン……！ 鈴の音が、階じゅうに響いた' },
-  pitfall: { label: 'くぼみ', icon: '穴', color: '#ff6fb8', text: '足がくぼみにはまった……抜けない' },
-  heartShackle: { label: 'ハートの足枷', icon: '枷', color: '#ff4fa3', text: 'ハートの足枷が、足首にかかった' },
+  pitfall: { label: '蜜壺の穴', icon: '穴', color: '#ff6fb8', text: '甘い蜜の穴に、足がはまった……抜けない' },
+  heartShackle: { label: '引き寄せの鎖', icon: '鎖', color: '#ffb020', text: 'ハートの足枷が、女の子と鎖でつながった' },
   mirrorHall: { label: '見せつけの鏡', icon: '鏡', color: '#ff6fb8', text: '鏡に、弱いところが映し出された……' },
   memoryFloor: { label: '甘い記憶の床', icon: '憶', color: '#ff4fa3', text: '前に負けたときの記憶が、よみがえる……経験値が濃くなる' },
-  slickFloor: { label: 'ぬるぬるの床', icon: '滑', color: '#9fe3ff', text: '床が、ぬるぬるに……まわりも滑る' },
+  slickFloor: { label: 'ぬるぬるの道', icon: '滑', color: '#9fe3ff', text: '女の子のほうへ、まっすぐ床がぬるぬるに……' },
   leakRune: { label: 'ゆるみの呪印', icon: '漏', color: '#c9a6ff', text: '呪印が光った……我慢が、ゆるんでいく' },
   charmTrap: { label: '魅了の罠', icon: '魅', color: '#ff4fa3', text: 'ハートの光を浴びた……くらっとする' },
 

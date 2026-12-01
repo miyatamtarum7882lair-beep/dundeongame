@@ -340,6 +340,16 @@ export const B = deepFreeze(withStage1Rework({
   pursuer: { minDrain: 1, delayTurns: 14, collarDelay: 5, levelAdd: 4 },
   // 祭壇：ときどき部屋に置いてある。調べる（上に乗る）と、その階の全域が見える（代償は無し）
   altar: { chance: 0.4 },
+  // 罠の作り直し（2026-12-01。battle/combatTrapHarvest.js）：かかったら、そのまま収穫される
+  //   cageSec：ハートの檻（リアルタイムの秒）／cageShotEvery・cageAimSec・cageShotDist・cageShotSpeed：檻の弾
+  //   pitTurns・pitSpill：蜜壺の穴／chainSeek・chainTurns：引き寄せの鎖／alarmSummon・summonN：呼ばれる人数／slickTurns：ぬるぬるの道
+  //   diveDrainMul：おっぱいダイブの拘束の吸う量
+  //   statue（口づけの像）：chance・max（階ごと）・range（まっすぐ何マス）・every・aimSec・speed・hp（叩いて壊れるまで）・powerMul・buffRange・lure・ownerRange
+  trapHarvest: {
+    cageSec: 10, cageShotEvery: 0.9, cageAimSec: 0.45, cageShotDist: 3.5, cageShotSpeed: 9,
+    pitTurns: 3, pitSpill: 1, chainSeek: 12, chainTurns: 6, alarmSummon: 2, summonN: 2, slickTurns: 10, diveDrainMul: 1.3,
+    statue: { chance: 0.5, max: 2, range: 4, every: 2.4, aimSec: 0.6, speed: 5, hp: 3, powerMul: 1.2, buffRange: 5, lure: 2, ownerRange: 10 }
+  },
   // 捧げの泉（2026-12-01。battle/combatFountain.js）：女の子に捧げるための泉。主人公には損しかない
   //   chance：その階にある確率（ボスの階・模擬戦には無い）／pull：雫が這い寄ってくる範囲（マス）
   //   nearDrip・onDrip：となり・泉の中に立つと、毎ターン泉へしたたる つぶん／onMpRate：泉の中で削られる我慢（最大の割合）
@@ -1460,8 +1470,8 @@ export const B = deepFreeze(withStage1Rework({
   //   fogTurns・leakTurns・pitTurns・exposeTurns：一時状態のターン／shackleSteps：近くの子が寄ってくる歩数
   //   memoryDensity：甘い記憶の床で濃くなる量（技 5 回ぶん）／slickN・slickTurns：ぬるぬるの床
   floorTraps: {
-    perFloor: { min: 5, max: 7 }, perFloorAdd: 0.5, goodRate: 0.3, minStartDist: 4,
-    onPath: 0.4, onChoke: 4,   // 踏まれやすく：onPath の割合は階段までの道の上、残りは通路・出入り口が onChoke 倍選ばれやすい
+    perFloor: { min: 6, max: 8 }, perFloorAdd: 0.5, goodRate: 0.25, minStartDist: 4,   // 2026-12-01：少し多く・道の上に多く（前は 5〜7・goodRate 0.3・onPath 0.4）
+    onPath: 0.55, onChoke: 4, mistMpRate: 0.12,   // 踏まれやすく：onPath の割合は階段までの道の上、残りは通路・出入り口が onChoke 倍選ばれやすい
     heal: 0.35, buffTurns: 8, rpBase: 3,
     fogTurns: 5, leakTurns: 3, pitTurns: 2, exposeTurns: 4, shackleSteps: 2,
     memoryDensity: 90, slickN: 6, slickTurns: 8

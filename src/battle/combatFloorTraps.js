@@ -10,6 +10,7 @@ import { ITEMS } from '../data/shopCatalog.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
 import { chebyshev } from '../dungeon/gridMath.js';
+import { HARVEST_TRAP_IDS } from './combatTrapHarvest.js';
 
 const pickOf = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -114,10 +115,11 @@ export const floorTrapMethods = {
     const hy = this.head(hero).y;
     const run = this.save.currentRun;
     const hs = this.hs;
-    // 踏んだ：床が光る（良い効果は水色、悪い効果はピンク）
-    this.fx({ type: 'glyph', x: hb.x, y: hb.y + 42, style: def.good ? 'star' : 'heart', color: def.color, sub: '#ffffff', r: 56, life: 0.9, spin: 3 });
-    this.fx({ type: 'callout', x: hb.x, y: hy - 96, text: `${def.good ? '✦' : '♥'} ${def.label}`, color: def.color, size: 24, life: 2.0, rise: 14 });
-    if (!def.good) this.fx({ type: 'wash', color: def.color, alpha: 0.22, mode: 'edge', life: 0.9, inSec: 0.05 });
+    // 踏んだ：床が光る（良い効果は水色、悪い効果はピンク）。作り直した罠（combatTrapHarvest.js）は、そちらで大きく見せる
+    const harvest = !def.good && HARVEST_TRAP_IDS.has(t.id);
+    if (!harvest) this.fx({ type: 'glyph', x: hb.x, y: hb.y + 42, style: def.good ? 'star' : 'heart', color: def.color, sub: '#ffffff', r: 56, life: 0.9, spin: 3 });
+    if (!harvest) this.fx({ type: 'callout', x: hb.x, y: hy - 96, text: `${def.good ? '✦' : '♥'} ${def.label}`, color: def.color, size: 24, life: 2.0, rise: 14 });
+    if (!def.good && !harvest) this.fx({ type: 'wash', color: def.color, alpha: 0.22, mode: 'edge', life: 0.9, inSec: 0.05 });
     this.emit('se', { id: def.good ? 'holyChime' : 'trapSpring', tx: hero.tx, ty: hero.ty });
     this.emit('log', def.good ? 'floorTrapGood' : 'floorTrapBad', { label: def.label, text: def.text });
     if (this.exp.travel) this.exp.stopTravel?.('トラップ');
@@ -131,6 +133,7 @@ export const floorTrapMethods = {
       if (girl) this.later(0.7, () => { if (this.exp.units.includes(girl)) this.charmGlimpse(girl); });
     }
     const status = (id, turns) => this.handleEvents(this.conditions.addStatus(id, turns), null, null);
+    if (harvest && this.trapHarvestTrigger?.(t, def)) { this.emit('persist'); return; }
     switch (t.id) {
       // ---- 良い効果 ----
       case 'healSpring': {
@@ -156,8 +159,8 @@ export const floorTrapMethods = {
         break;
       }
       // ---- 悪い効果 ----
-      case 'pinkGas': status('dreamFog', T.fogTurns); this.lureNearest(2); break;
-      case 'sweetMist': status('gazeLocked', 2); status('manaLeak', T.leakTurns); break;
+      case 'pinkGas': status('dreamFog', T.fogTurns); this.lureNearest(3); this.spillFrom?.(null, 1, { near: true, label: '桃色のガスで、こぼれた' }); break;
+      case 'sweetMist': status('gazeLocked', 2); status('manaLeak', T.leakTurns); this.gimmickDrain(null, T.mistMpRate ?? 0.12, 'all', '甘い霧'); this.lureNearest(2); break;
       case 'alarmBell': {
         let n = 0;
         for (const u of this.exp.units) if (u.kind === 'enemy' && u.hp > 0 && !u.lured) { u.lured = true; n++; }
@@ -175,7 +178,7 @@ export const floorTrapMethods = {
         for (const c of cells) list.push({ kind: 'slick', owner: null, x: c.x, y: c.y, turns: T.slickTurns, born: this.exp.turnCount, label: 'ぬるぬるの床', color: '#9fe3ff', ready: 0 });
         break;
       }
-      case 'leakRune': status('manaLeak', T.leakTurns + 2); break;
+      case 'leakRune': status('manaLeak', T.leakTurns + 2); this.spillFrom?.(null, 1, { near: true, label: 'ゆるんで、こぼれた' }); this.lureNearest(2); break;
       case 'charmTrap': status('charmed', 1); this.callNearest(T.shackleSteps); break;
       // ---- イベント ----
       case 'summonCircle': {

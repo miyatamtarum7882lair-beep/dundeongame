@@ -122,6 +122,20 @@ export const SHOTS = {
  * 子の弾ではない弾（2026-12-01）：はち切れた留め具（battle/combatBigBody.js）。投げる子はいない（SHOOTERS には入らない）
  */
 export const SHOT_EXTRA = {
+  // 罠「ハートの檻」の弾（2026-12-01。battle/combatTrapHarvest.js）：吸った分は、いちばん近い子へ
+  trapHeart: {
+    label: 'ハートの檻の弾', kind: 'heart', everySec: 99, aimSec: 0, speedTiles: 9, range: 0, mpRate: 0.035, area: 0, attr: 'bust', ownerless: true,
+    look: { glyph: '♥', size: 1.3, color: '#ff4fa3', trail: '#ffd6ec' },
+    se: { throw: 'heartPop', fly: 'missWhoosh', hit: ['heartPop', 'kissLayer'] },
+    lines: {}
+  },
+  // 口づけの像の投げキッス（2026-12-01）
+  statueKiss: {
+    label: '口づけの像の投げキッス', kind: 'kiss', everySec: 99, aimSec: 0, speedTiles: 5, range: 0, mpRate: 0.03, area: 0, attr: 'mouth', ownerless: true,
+    look: { glyph: '💋', size: 1.2, color: '#ff4f7a', trail: '#ffe0ea' },
+    se: { throw: 'statueKiss', fly: 'missWhoosh', hit: ['kissLayer', 'lipSmack'] },
+    lines: {}
+  },
   bodyButton: {
     label: 'はち切れた留め具', kind: 'heart', everySec: 99, aimSec: 0, speedTiles: 4, range: 0, mpRate: 0.02, area: 0, attr: 'bust',
     look: { glyph: '♥', size: 0.9, color: '#ffd36b', trail: '#ffe0f0' },

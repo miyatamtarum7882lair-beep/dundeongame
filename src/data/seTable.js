@@ -292,4 +292,10 @@ export const SE_TABLE = {
   fountainPlunge: { synth: 'fountainPlunge', gain: 1.0, spatial: false },   // 泉に浸けられた（2026-12-01）
   fountainSqueeze: { synth: 'fountainSqueeze', gain: 0.95, spatial: false },   // 泉の絞り（2026-12-01）
   slimeCrawl: { synth: 'slimeCrawl', gain: 0.7, spatial: true },   // 雫が泉へ這う（2026-12-01）
+  trapSnap: { synth: 'trapSnap', gain: 1.0, spatial: false },   // 罠にかかった（2026-12-01）
+  cageLock: { synth: 'cageLock', gain: 1.0, spatial: false },   // ハートの檻が降りる（2026-12-01）
+  cageOpen: { synth: 'cageOpen', gain: 0.9, spatial: false },   // 檻がほどける（2026-12-01）
+  statueKiss: { synth: 'statueKiss', gain: 0.9, spatial: true },   // 口づけの像の投げキッス（2026-12-01）
+  statueCrack: { synth: 'statueCrack', gain: 0.9, spatial: true },   // 像にひび（2026-12-01）
+  boobDive: { synth: 'boobDive', gain: 1.0, spatial: false },   // おっぱいダイブ（2026-12-01）
 };

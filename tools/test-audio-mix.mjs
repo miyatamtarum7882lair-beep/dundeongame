@@ -159,11 +159,14 @@ function setup() {
   a.fx = { reverbIn: fakeNode(), input: fakeNode() };
   const orig = a.ctx.createGain;
   a.ctx.createGain = () => { sends += 1; return orig(); };
+  const rnd = Math.random;
+  Math.random = () => 0.5;   // 2026-12-01：キスの音は粒の数が毎回ちがう。くらべるときは、そろえる
   a.playSE('lipSmack', { pan: 1, dry: true, clear: true });
   const dryN = sends;
   sends = 0;
   a.advance(1);
   a.playSE('lipSmack', { pan: 1 });
+  Math.random = rnd;
   assert.ok(sends > dryN, `耳元の音は、響きへ送らない（${dryN} < ${sends}）`);
   for (const id of ['heroFlinch', 'spillSplat', 'spillChain', 'collectStir', 'noticeSting', 'spillDrop', 'expLeak', 'spillGulp', 'spillPick', 'spillRegain']) {
     a.advance(0.5);

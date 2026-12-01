@@ -241,8 +241,147 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     g.restore();
   }
 
+  /** ハートの檻（2026-12-01。combatTrapHarvest.js）：主人公のまわりに、ハートの格子。残りの秒を、輪と数字で */
+  function drawTrapCage(g) {
+    const cage = save.currentRun?.trapCage;
+    const hero = exploration.hero;
+    if (!cage || !(cage.left > 0) || !hero) return;
+    const T = B.tile.size;
+    const t = clock.time;
+    const hb = combat.body(hero);
+    const p = battleFx.toScreen(hb.x, hb.y);
+    const k = Math.max(0, Math.min(1, cage.left / (cage.total || 10)));
+    g.save();
+    const R = T * 0.95;
+    // 足もとの輪と、まわりの淡い桃色
+    const glow = g.createRadialGradient(p.x, p.y, R * 0.3, p.x, p.y, R * 1.6);
+    glow.addColorStop(0, 'rgba(255, 79, 163, 0.18)');
+    glow.addColorStop(1, 'rgba(255, 79, 163, 0)');
+    g.fillStyle = glow;
+    g.fillRect(p.x - R * 1.6, p.y - R * 1.6, R * 3.2, R * 3.2);
+    // 格子：縦の棒（後ろ側は薄く）と、上下の輪
+    g.lineWidth = 4;
+    const bars = 12;
+    for (let i = 0; i < bars; i++) {
+      const a = (i / bars) * Math.PI * 2 + t * 0.15;
+      const x = p.x + Math.cos(a) * R;
+      const yb = p.y + Math.sin(a) * R * 0.35 + 8;
+      const front = Math.sin(a) > 0;
+      g.globalAlpha = front ? 0.95 : 0.45;
+      g.strokeStyle = front ? '#ff4fa3' : '#ff9fd0';
+      g.beginPath();
+      g.moveTo(x, yb);
+      g.lineTo(x, yb - T * 1.5);
+      g.stroke();
+    }
+    g.globalAlpha = 0.9;
+    g.strokeStyle = '#ffd6ec';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.ellipse(p.x, p.y + 8, R, R * 0.35, 0, 0, Math.PI * 2);
+    g.stroke();
+    g.beginPath();
+    g.ellipse(p.x, p.y + 8 - T * 1.5, R, R * 0.35, 0, 0, Math.PI * 2);
+    g.stroke();
+    // てっぺんのハートと、残りの秒（減っていく輪）
+    const ty = p.y + 8 - T * 1.5 - 34;
+    g.globalAlpha = 1;
+    g.lineWidth = 6;
+    g.strokeStyle = 'rgba(60, 0, 40, 0.6)';
+    g.beginPath();
+    g.arc(p.x, ty, 22, 0, Math.PI * 2);
+    g.stroke();
+    g.strokeStyle = '#ff4fa3';
+    g.beginPath();
+    g.arc(p.x, ty, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k);
+    g.stroke();
+    g.fillStyle = '#ffffff';
+    g.font = `bold 20px ${B.ui.fontFamily}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(String(Math.ceil(cage.left)), p.x, ty + 1);
+    g.font = `bold 13px ${B.ui.fontFamily}`;
+    g.lineWidth = 3;
+    g.strokeStyle = 'rgba(60, 0, 40, 0.8)';
+    g.strokeText('ハートの檻', p.x, ty - 34);
+    g.fillStyle = '#ffd6ec';
+    g.fillText('ハートの檻', p.x, ty - 34);
+    g.restore();
+  }
+
+  /** 口づけの像（2026-12-01）：薄桃色の石の台座に、唇とハートの像。構えているあいだは、唇が赤く光る */
+  function drawKissStatues(g) {
+    const t = clock.time;
+    for (const u of exploration.units) {
+      if (u.kind !== 'prop' || !u.prop?.kissStatue) continue;
+      if (!exploration.map.explored[u.ty * exploration.map.w + u.tx]) continue;
+      const b = combat.body(u);
+      const p = battleFx.toScreen(b.x, b.y + 22);
+      const vis = exploration.map.isVisible(u.tx, u.ty);
+      const aiming = u.prop.aim != null;
+      g.save();
+      g.globalAlpha = vis ? 1 : 0.45;
+      // 影と台座
+      g.fillStyle = 'rgba(40, 0, 30, 0.35)';
+      g.beginPath();
+      g.ellipse(p.x, p.y, 22, 8, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#e9d4de';
+      g.strokeStyle = '#b8879f';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.roundRect(p.x - 16, p.y - 16, 32, 14, 3);
+      g.fill();
+      g.stroke();
+      // 柱
+      g.fillStyle = '#f4e6ee';
+      g.beginPath();
+      g.roundRect(p.x - 8, p.y - 46, 16, 32, 4);
+      g.fill();
+      g.stroke();
+      // 上の、ハートを抱いた唇
+      const hy = p.y - 62 + Math.sin(t * 1.4 + u.tx) * 1.5;
+      g.shadowColor = aiming ? '#ff4f7a' : '#ffc6dc';
+      g.shadowBlur = aiming ? 22 : 8;
+      g.fillStyle = '#f7e3ec';
+      g.font = `bold 30px ${B.ui.fontFamily}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('♥', p.x, hy);
+      g.fillStyle = aiming ? '#ff2d6a' : '#d97796';
+      g.font = `bold 17px ${B.ui.fontFamily}`;
+      g.fillText('💋', p.x, hy + 1);
+      g.shadowBlur = 0;
+      // ひび
+      const cracks = (B.trapHarvest?.statue?.hp ?? 3) - u.prop.hp;
+      if (cracks > 0) {
+        g.strokeStyle = 'rgba(90, 40, 60, 0.8)';
+        g.lineWidth = 1.2;
+        for (let i = 0; i < cracks; i++) {
+          g.beginPath();
+          g.moveTo(p.x - 4 + 4 * i, p.y - 44);
+          g.lineTo(p.x + 2 - 3 * i, p.y - 34);
+          g.lineTo(p.x - 2 + 5 * i, p.y - 22);
+          g.stroke();
+        }
+      }
+      if (vis) {
+        g.globalAlpha = 0.9;
+        g.font = `bold 11px ${B.ui.fontFamily}`;
+        g.lineWidth = 3;
+        g.strokeStyle = 'rgba(60, 0, 40, 0.8)';
+        g.strokeText('口づけの像', p.x, p.y + 12);
+        g.fillStyle = '#ffd6ec';
+        g.fillText('口づけの像', p.x, p.y + 12);
+      }
+      g.restore();
+    }
+  }
+
   function drawSpecialTiles(g) {
     drawFountain(g);
+    drawKissStatues(g);
+    drawTrapCage(g);
     const tiles = exploration.specialTiles ?? [];
     if (!tiles.length) return;
     const T = B.tile.size;
