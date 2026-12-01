@@ -57,7 +57,12 @@ export const mansionMethods = {
     // お仕置き部屋の罠
     for (const t of m.traps ?? []) if (!(this.exp.floorTraps ?? []).some((q) => q.x === t.x && q.y === t.y)) (this.exp.floorTraps ??= []).push({ x: t.x, y: t.y, id: t.id, revealed: false });
     const kinds = [...new Set(m.rooms.map((r) => r.kind))].map((id) => MANSION_ROOMS.find((q) => q.id === id)?.label).filter(Boolean);
-    this.emit('log', 'girlNote', { text: `この階：${MANSION_WINGS[m.wing]?.label ?? '屋敷'}（${kinds.join('・')}）` });
+    if (m.theme) {
+      const R0 = MANSION_ROOMS.find((q) => q.id === m.theme);
+      const hb = this.body(this.exp.hero);
+      this.fx({ type: 'callout', delay: 0.6, x: hb.x, y: this.head(this.exp.hero).y - 130, text: `――${R0?.label ?? '屋敷'}の階`, color: '#e8d8ff', size: 26, life: 2.4, wobble: 0.03 });
+      this.emit('log', 'girlNote', { text: `この階：${R0?.label ?? '屋敷'}の階（どの部屋も${R0?.label ?? ''}）` });
+    } else this.emit('log', 'girlNote', { text: `この階：${MANSION_WINGS[m.wing]?.label ?? '屋敷'}（${kinds.join('・')}）` });
   },
 
   /** 主人公が 1 歩（combatFloor.floorStep から） */
@@ -439,5 +444,83 @@ export const mansionMethods = {
     this.emit('se', { id: 'lullaby', gain: 0.6 });
     const near = this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && chebyshev(u.tx, u.ty, x, y) <= 8);
     if (near.length && Math.random() < 0.5) this.speak(pick(near), 'あら、お休みですか♡ ……添い寝して、さしあげましょうか');
+  },
+
+  // ---- 高さ：突き落とし（2026-12-01。数値は balance.mansionHeight.push） ----
+  /** 主人公が高い所（高台・回廊・段）にいて、となりに低い床があれば、突き落とす先（彼女と反対側を優先） */
+  mansionPushSpot(e) {
+    const ex = this.exp;
+    const m = ex.map;
+    const hero = ex.hero;
+    if (!m.height) return null;
+    const h0 = m.heightAt(hero.tx, hero.ty);
+    if (h0 <= 0 && !m.onBalcony?.(hero.tx, hero.ty)) return null;
+    const away = { dx: Math.sign(hero.tx - e.tx), dy: Math.sign(hero.ty - e.ty) };
+    const dirs = [[away.dx, away.dy], [away.dx, 0], [0, away.dy], [1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => dx || dy);
+    for (const [dx, dy] of dirs) {
+      const x = hero.tx + dx;
+      const y = hero.ty + dy;
+      if (m.isWalkable(x, y) && !ex.unitAt(x, y) && m.heightAt(x, y) < h0 && (x !== e.tx || y !== e.ty)) return { dx, dy };
+    }
+    return null;
+  },
+
+  /** 予告（tacticIntent から）：となりにいて、主人公が段差の縁にいる */
+  mansionPushIntent(e, dist) {
+    const P = this.B.mansionHeight?.push;
+    if (!P || dist > 1 || !this.mansion() || Math.random() >= (P.chance ?? 0.35)) return null;
+    const d = this.mansionPushSpot(e);
+    if (!d) return null;
+    const hero = this.exp.hero;
+    e.tactic = { kind: 'push', dx: d.dx, dy: d.dy, hx: hero.tx, hy: hero.ty };
+    const b = this.body(e);
+    this.fx({ type: 'callout', delay: 0.2, x: b.x, y: this.head(e).y - 50, text: '「落ちちゃえ♡」突き落とす構え', color: this.theme(e).main, size: 18, life: 1.8, rise: 6 });
+    const p = this.body({ tx: hero.tx + d.dx, ty: hero.ty + d.dy });
+    this.fx({ type: 'tileMark', x: p.x, y: p.y + 42, color: this.theme(e).main, life: 2.2, alpha: 0.8 });
+    this.emit('se', { id: 'warning', tx: e.tx, ty: e.ty, gain: 0.7 });
+    return { kind: 'push', sub: '次の番、段差の下へ突き落とされる（動けず、こぼれる。上るのは段からだけ）。縁から離れれば、外れる' };
+  },
+
+  /** 突き落とす（tacticAct から）。主人公が動いていれば、外れる */
+  mansionPushAct(e, tac) {
+    const P = this.B.mansionHeight?.push ?? {};
+    const ex = this.exp;
+    const hero = ex.hero;
+    e.tacticCd = (ex.turnCount ?? 0) + (P.cdTurns ?? 6);
+    if (hero.tx !== tac.hx || hero.ty !== tac.hy || chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1 || this.bound) return undefined;
+    const m = ex.map;
+    let x = hero.tx;
+    let y = hero.ty;
+    for (let i = 0; i < (P.dist ?? 2); i++) {
+      const nx = x + tac.dx;
+      const ny = y + tac.dy;
+      if (!m.isWalkable(nx, ny) || ex.unitAt(nx, ny) || m.heightAt(nx, ny) > m.heightAt(x, y)) break;
+      x = nx;
+      y = ny;
+    }
+    if (x === hero.tx && y === hero.ty) return undefined;
+    const from = this.body(hero);
+    e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
+    this.emit('anim', { unit: e, tag: 'attack' });
+    hero.fromX = hero.tx;
+    hero.fromY = hero.ty;
+    const fx0 = hero.tx;
+    const fy0 = hero.ty;
+    hero.moveTo(x, y);
+    hero.glide = { fx: fx0, fy: fy0, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: 0.35 };
+    ex.refresh?.();
+    const to = this.body(hero);
+    this.fx({ type: 'flow', from, to, shapes: ['heart', 'dot'], colors: [this.theme(e).main, '#ffffff'], count: 10, size: [3, 6], life: 0.35 });
+    this.fx({ type: 'ring', delay: 0.3, x: to.x, y: to.y + 10, r: 50, squash: 0.5, color: '#e8d8ff', width: 4, alpha: 0.8, life: 0.5 });
+    this.fx({ type: 'callout', delay: 0.3, x: to.x, y: this.head(hero).y - 80, text: '突き落とされた……（下から上るのは、段からだけ）', color: this.theme(e).main, size: 18, life: 1.8, wobble: 0.04 });
+    this.emit('se', { id: 'hipBounce', delay: 0.3, gain: 0.9 });
+    this.emit('anim', { unit: hero, tag: 'hit' });
+    this.handleEvents(this.conditions.addStatus('pinned', P.pinTurns ?? 1), e, null);
+    this.later(0.4, () => { if (!this.defeated) this.spillFrom?.(e, P.spill ?? 1, { near: true, noCallout: true, label: '落ちた拍子に、こぼれた', log: '突き落とされた拍子に、経験値がこぼれた' }); });
+    this.later(0.6, () => { if (ex.units.includes(e)) this.speak(e, pick(['あはっ、落ちちゃった♡ ……上がってこれる？', 'そこから見上げる顔、かわいい♡', '下で待ってて。……みんな来るから'])); });
+    this.emit('log', 'girlNote', { text: `${e.name}に、段差の下へ突き落とされた（上るのは、段からだけ）` });
+    this.actedThisTurn = true;
+    return null;
   }
+
 };

@@ -11,10 +11,10 @@ export const LINEAGES = {
   thief: { name: 'シーフ', color: '#ffd36b', members: ['thiefChan', 'hipThief'] },
   imp: { name: '小悪魔', color: '#ff4f9a', members: ['kissDevil', 'pinkBreathImp', 'soleImp', 'twinAngel', 'smugAngel'] },
   maid: { name: 'メイド', color: '#8fa3c8', members: ['jitoMaid', 'nekoMaid', 'twinDevil', 'brattyMaid', 'wetMaid', 'skirtMaid', 'headMaid'], boss: 'headMaid' },
-  succubus: { name: 'サキュバス', color: '#b85cff', members: ['bustSuccubus', 'traineeSuccubus', 'witchSuccubus', 'shrinkWitch', 'gooGirl', 'secretarySucc'], planned: [{ role: 'final', label: '最終ボス' }] },
+  succubus: { name: 'サキュバス', color: '#b85cff', members: ['bustSuccubus', 'traineeSuccubus', 'witchSuccubus', 'shrinkWitch', 'gooGirl', 'secretarySucc', 'glassSaint'], planned: [{ role: 'final', label: '最終ボス' }] },
   gal: { name: 'ギャル', color: '#ff9fc8', members: ['peachGal', 'plumpGal', 'meltBunny', 'clingBunny', 'tamer'] },
   onee: { name: 'おねえさん', color: '#ffc6dc', members: ['sweetOnee', 'bustOnee', 'hipOnee', 'pamperOnee', 'hoseOnee', 'milkMama'] },
-  fallen: { name: '堕ちた冒険者', color: '#9fe3ff', members: ['fallenSister', 'fallenDancer', 'hypnoSister', 'maskedNun', 'glassSaint'] },
+  fallen: { name: '堕ちた冒険者', color: '#9fe3ff', members: ['fallenSister', 'fallenDancer', 'hypnoSister', 'maskedNun'] },
   idol: { name: 'アイドル・プリンセス', color: '#ffb36b', members: ['nigiIdol', 'loveBunny', 'pleadBunny', 'veilDancer', 'princess'], boss: 'princess' },
   bunny: { name: 'バニー', color: '#e6c8ff', members: ['sexyBunny', 'thighBunny', 'kissBunny', 'bigHipBunny', 'backBunny', 'casinoBunny'], boss: 'casinoBunny' },
   // 魔物娘（2026-12-01。ステージ 4 から）：狐の 3 人と、動く人形。千年の狐が系統のボス。ステージ 5 以降の魔物娘も、ここに足す

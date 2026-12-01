@@ -57,6 +57,9 @@ export class Unit {
       const k = ((globalThis.performance?.now?.() ?? Date.now()) / 1000 - g.at) / g.dur;
       if (k < 1 && k >= 0) { const e = k * k * (3 - 2 * k); return { x: lerp(g.fx, this.tx, e), y: lerp(g.fy, this.ty, e) }; }
       this.glide = null;
+      // 2026-12-01：ゆっくり歩き終えたら、いまのマスに留める（ターンの外の移動のあと、見た目の進み具合が巻き戻ると「前のマス」へ戻って見えた。運ばれたあとなど）
+      this.fromX = this.tx;
+      this.fromY = this.ty;
     }
     return { x: lerp(this.fromX, this.tx, p), y: lerp(this.fromY, this.ty, p) };
   }

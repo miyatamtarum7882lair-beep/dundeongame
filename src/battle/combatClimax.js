@@ -302,6 +302,7 @@ export const climaxMethods = {
       if (this.solo?.kind !== 'burst') this.aftermathBegin();   // 主人公の力が移る：吸った子と、そのときのレベル（暴発は、あっけないので移らない）
       else this.afterState = null;
       this.exitLimit?.();   // 限界は、果てた瞬間に終わる（2026-12-01）
+      this.drainSlimeFeed?.('climax');   // ドレインスライムが、ぐんと育つ（2026-12-01）
       this.webCoreClimaxStart?.();   // 完全体の力（2026-12-01。combatWebCore.js）
       this.gearClimaxStart?.();   // 付けられ物：果てさせた子を覚えておく（果て終わったら付ける。combatGear.js）
       this.openClimaxPool();   // 絶頂した瞬間の濃さを、溜めにする（いちばん先に）

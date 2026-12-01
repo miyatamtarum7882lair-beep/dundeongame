@@ -49,7 +49,7 @@ const FAV = {
   shrinkWitch: 'front', meltBunny: 'back', bigHipBunny: 'back', peachGal: 'back', hipOnee: 'back', casinoBunny: 'front',
   // ステージ 4（2026-12-01）
   headMaid: 'front', brattyMaid: 'front', wetMaid: 'side', skirtMaid: 'front', maskedNun: 'back', glassSaint: 'front', tamer: 'back', hoseOnee: 'front',
-  milkMama: 'front', secretarySucc: 'front', latexDoll: 'front', smugAngel: 'side', veilDancer: 'front', bustFox: 'front', peonyFox: 'back', oldFox: 'front'
+  milkMama: 'front', secretarySucc: 'front', latexDoll: 'front', smugAngel: 'side', veilDancer: 'front', bustFox: 'front', peonyFox: 'front', oldFox: 'front'
 };
 
 /** その子の得意な向き（front・side・back） */

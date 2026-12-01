@@ -134,10 +134,27 @@ const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
   t.c.adventurerBind(e, a, { force: true });
   t.c.senseLink(a, 'watch');
   assert.ok(a.adv.guarantor, '保証人にされた');
-  t.hero.moveTo(a.tx - B.senseShare.breakRange - 1, a.ty);
+  // 2026-12-01：吸い尽くさない。じっくりいたぶる（吸われる速さが遅い）。離れるほど、主人公のこぼれ・弱さが大きい
+  const G = B.spite.guarantor;
+  const near = () => { const mp0 = t.c.hs.mp; const w0 = weakPct(t.c.p, 'mouth') + weakPct(t.c.p, 'bust') + weakPct(t.c.p, 'hand'); return { mp0, w0 }; };
+  t.hero.moveTo(a.tx - 1, a.ty);
+  const s0 = near();
   t.c.senseTurn();
-  assert.ok(a.adv.down > 0, '離れると、保証人が吸い尽くされる');
-  assert.equal(t.run.senseLink, null);
+  assert.equal(t.c.hs.mp, s0.mp0, 'そばにいれば、何も起きない');
+  t.hero.moveTo(a.tx - G.near - 4, a.ty);
+  const s1 = near();
+  const sp0 = t.c.spills().length;
+  const r = Math.random; Math.random = () => 0;
+  try { t.c.senseTurn(); } finally { Math.random = r; }
+  assert.ok(!(a.adv.down > 0), '離れても、その場で吸い尽くされない');
+  assert.ok(t.run.senseLink, 'つながったまま');
+  assert.ok(t.c.hs.mp < s1.mp0, '離れるほど、我慢が削れる');
+  assert.ok(t.c.spills().length > sp0, '離れるほど、こぼれる');
+  assert.ok(a.adv.guarantorK >= 4, '遠いほど重い');
+  // じっくり：保証人は、ふつうより遅く吸われる
+  const el0 = a.adv.elapsed ?? 0;
+  t.c.adventurerUpdate(1);
+  assert.ok((a.adv.elapsed ?? 0) - el0 <= G.slowMul + 1e-9 + 0.6, 'じっくり吸われる');
 }
 // ---- いちばん嫌な行動 ----
 {

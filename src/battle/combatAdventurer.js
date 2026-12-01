@@ -7,6 +7,7 @@
 //   見入る：吸われている冒険者にカーソルを合わせ続けると、吸われる速さが上がり、MP が抜けて経験値が濃くなる。
 //   堕ちた子（元・冒険者。enemies.js の npcOnly）は、冒険者をよく狙い、速く吸う。
 // 冒険者の状態は unit.adv：{ def, vigor（0〜1）, level0, binders[], down, stun, met, watchSec, ... }
+import { GUARANTOR_TEASE } from './combatSpite.js';
 import { eventHostOf } from './girls/girlEvent.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { conditionOfRace } from './economy.js';
@@ -106,7 +107,17 @@ export const adventurerMethods = {
     this.emit('se', { id: 'heartPop', tx: a.tx, ty: a.ty });
     if (joined) {
       this.emit('log', 'advJoin', { name: a.name, enemy: e.name });
+      if (this.exp.map.isVisible(a.tx, a.ty)) this.fx({ type: 'callout', delay: 0.15, x: ab.x, y: this.head(a).y - 70, text: `${e.name}も、加わった……`, color: th.main, size: 17, life: 1.4, rise: 8 });
     } else {
+      // 捕まった瞬間（2026-12-01）：足もとに大きなハートの紋様・「捕まった――！」・女の子から冒険者へ、ハートが飛びつく
+      if (this.exp.map.isVisible(a.tx, a.ty)) {
+        const eb = this.body(e);
+        this.fx({ type: 'glyph', x: ab.x, y: ab.y + 30, style: 'heart', color: th.main, sub: '#ffd6ec', r: 80, life: 1.6, spin: 2.2 });
+        this.fx({ type: 'flow', from: { x: eb.x, y: eb.y - 30 }, to: { x: ab.x, y: ab.y - 30 }, shapes: ['heart', 'heartLine'], colors: [th.main, '#ffffff'], count: 16, size: [4, 8], life: 0.4, arc: 30, glow: true });
+        for (let k = 0; k < 2; k++) this.fx({ type: 'ring', delay: 0.1 + 0.15 * k, x: ab.x, y: ab.y + 6, r: 60 + 40 * k, squash: 0.45, color: k ? '#ffffff' : th.main, width: 5 - 2 * k, alpha: 0.85, life: 0.6 });
+        this.fx({ type: 'callout', delay: 0.1, x: ab.x, y: this.head(a).y - 80, text: `${a.name}が、捕まった――！`, color: th.main, size: 24, life: 2.0, wobble: 0.05 });
+        this.emit('se', { id: 'bind', tx: a.tx, ty: a.ty, gain: 0.8 });
+      }
       this.speak(a, pick(ADVENTURER_CAUGHT[st.def.sex] ?? ADVENTURER_CAUGHT.man));
       this.emit('log', 'advCaught', { name: a.name, enemy: e.name });
       this.senseOnBind?.(a);   // 感覚共有（2026-11-30。combatSenseShare.js）：助けたことがある・同じ弱さなら、すぐつながる
@@ -157,6 +168,7 @@ export const adventurerMethods = {
       let mul = 1 + R.joinMul * (st.binders.length - 1);
       if (st.binders.some(isFallen)) mul *= R.fallenMul;
       if (st.watchK > 0) mul *= 1 + (R.watch.speedMul - 1) * st.watchK;
+      if (st.guarantor && !(st.watchK > 0)) mul *= this.B.spite?.guarantor?.slowMul ?? 0.5;   // 保証人（2026-12-01）：すぐには吸い尽くさず、じっくりいたぶる（見入られているあいだは、見せつけて速く）
       mul *= this.stallMul?.() ?? 1;   // 時間稼ぎ：むちむちギャルに責められているあいだ、速く吸われる
       // だんだん激しくなる：吸われた割合は（経った時間 / drainSec）^ escalatePow。はじめは少しずつ、終わりほど一気に
       st.elapsed = (st.elapsed ?? 0) + dt * mul;
@@ -189,7 +201,7 @@ export const adventurerMethods = {
       st.lineT = (st.lineT ?? between(R.lineEverySec)) - dt;
       if (st.lineT <= 0) {
         st.lineT = between(R.lineEverySec);
-        if (this.exp.map.isVisible(a.tx, a.ty)) this.speak(e, pick(st.watchK > 0 ? ADVENTURER_WATCH_LINES : ADVENTURER_DRAIN_LINES));
+        if (this.exp.map.isVisible(a.tx, a.ty)) this.speak(e, pick(st.guarantor ? GUARANTOR_TEASE : st.watchK > 0 ? ADVENTURER_WATCH_LINES : ADVENTURER_DRAIN_LINES));
       }
     }
     if (this.save.currentRun.senseLink) this.senseLinked?.();   // 感覚共有：放された・倒れたら、すぐほどく
@@ -230,6 +242,13 @@ export const adventurerMethods = {
     }
     this.fx({ type: 'damage', delay: 0.1, x: ab.x + (Math.random() - 0.5) * 30, y: this.head(a).y - 205, text: `-${shownExp.toLocaleString()} EXP`, style: 'mp', big: big > 0.5 });   // 頭上の表示の、さらに上
     if (big > 0.6) this.fx({ type: 'ring', x: ab.x, y: ab.y, r: 40 + 20 * big, squash: 0.5, color: th.main, width: 3 + 3 * big, alpha: 0.6, life: 0.4 });
+    // 2026-12-01：冒険者がびくっと震え、吸った子の足もとに吸いこみの輪（激しいほど大きく）
+    this.emit('anim', { unit: a, tag: 'hit' });
+    for (const b of st.binders) {
+      const bb = this.body(b);
+      this.fx({ type: 'ring', delay: 0.35, x: bb.x, y: bb.y + 18, r: 46 + 26 * big, squash: 0.45, color: this.theme(b).main, width: 3 + 2 * big, alpha: 0.75, life: 0.45 });
+      this.fx({ type: 'burst', delay: 0.4, x: bb.x, y: this.head(b).y + 10, shapes: ['heart', 'dot'], colors: [this.theme(b).main, '#9fe3ff', '#ffffff'], count: 6 + Math.round(8 * big), speed: [20, 70], size: [3, 6], life: 0.6, gravity: -40 });
+    }
     this.emit('se', { id: 'npcGulp', tx: a.tx, ty: a.ty, gain: 0.45 + 0.1 * Math.min(2, mul) + 0.4 * big, params: { attr: e.npcAttr, k: prog } });   // ごくっ：まとめて吸い込まれる
   },
 
@@ -454,7 +473,17 @@ export const adventurerMethods = {
     const th = this.theme(e);
     const ab = this.body(a);
     this.fx({ type: 'burst', x: ab.x, y: ab.y - 16, shapes: ['heart', 'heartLine', 'star'], colors: [th.main, th.glow, '#ffffff'], count: 22, speed: [80, 200], size: [4, 8], life: 0.9, gravity: -40, glow: true });
-    this.fx({ type: 'callout', delay: 0.2, x: ab.x, y: this.head(a).y - 40, text: st.def.fallenId ? '……♡' : '空っぽ……', color: th.main, size: 22, life: 1.6 });
+    this.fx({ type: 'callout', delay: 0.2, x: ab.x, y: this.head(a).y - 50, text: st.def.fallenId ? '……♡' : '空っぽ……', color: th.main, size: 30, life: 2.2, wobble: 0.04 });
+    // 2026-12-01：冒険者から女の子へ光の柱・女の子の足もとで光が渦を巻く・冒険者の足もとの輪がしぼむ
+    if (this.exp.map.isVisible(a.tx, a.ty)) {
+      const eb = this.body(e);
+      this.fx({ type: 'beam', from: { x: ab.x, y: ab.y - 30 }, to: { x: eb.x, y: eb.y - 30 }, color: '#9fe3ff', width: 14, life: 0.8 });
+      this.fx({ type: 'beam', delay: 0.1, from: { x: ab.x, y: ab.y - 30 }, to: { x: eb.x, y: eb.y - 30 }, color: th.main, width: 6, life: 0.9 });
+      this.fx({ type: 'swirl', delay: 0.3, x: eb.x, y: eb.y - 20, shapes: ['heart', 'dot', 'star'], colors: [th.main, '#9fe3ff', '#ffffff'], count: 30, r0: 110, r1: 8, turns: 1.6, life: 1.0, size: [4, 9], glow: true });
+      this.fx({ type: 'glyph', delay: 0.5, x: eb.x, y: eb.y + 30, style: 'heart', color: th.main, sub: '#ffd36b', r: 70, life: 1.4, spin: 3 });
+      for (let k = 0; k < 3; k++) this.fx({ type: 'ring', delay: 0.15 * k, x: ab.x, y: ab.y + 6, r: 90 - 25 * k, squash: 0.45, color: '#9fe3ff', width: 3, alpha: 0.7, life: 0.5 });
+      this.emit('se', { id: 'deepDrainKiss', delay: 0.3, tx: e.tx, ty: e.ty, gain: 0.8 });
+    }
     this.emit('se', { id: 'levelDrainKiss', tx: a.tx, ty: a.ty, gain: 0.7 });
     this.emit('log', 'advEmptied', { name: a.name, enemy: e.name });
     if (!st.def.fallenId) this.later(0.6, () => { if (this.exp.units.includes(e)) this.speak(e, pick(ADVENTURER_EMPTY_LINES)); });

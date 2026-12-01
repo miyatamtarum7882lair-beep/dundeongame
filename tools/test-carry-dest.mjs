@@ -72,4 +72,27 @@ const withZero = (fn) => { const r = Math.random; Math.random = () => 0; try { r
   withZero(() => t.c.carryDestIntent(e, 1));
   assert.ok(e.tactic?.fountain, '木馬が無ければ、泉へ');
 }
+// ---- 2026-12-01：距離の上限は無し。遠い木馬でも、道がつながっていれば運ばれて、着く ----
+{
+  const t = setup();
+  const ex = t.exp;
+  const hero = t.hero;
+  // 主人公から、道のりでいちばん遠い床（部屋の中）に木馬を置く
+  const dist = (await import('../src/dungeon/gridMath.js')).bfsDistances(ex.map.w, ex.map.h, (x, y) => ex.walk(x, y), hero.tx, hero.ty);
+  let far = -1;
+  for (let k = 0; k < dist.length; k++) if (dist[k] > (far < 0 ? -1 : dist[far])) far = k;
+  const fx = far % ex.map.w;
+  const fy = Math.floor(far / ex.map.w);
+  assert.ok(dist[far] > 20, `遠い（道のり ${dist[far]}）`);
+  ex.map.tiles[far] = TILE.WALL;
+  ex.map.deco[far] = DECO.HORSE;
+  ex.map.computeEdges();
+  const e = ex.spawnEnemy('tamer', hero.tx - 1, hero.ty, 30);
+  withZero(() => t.c.carryDestIntent(e, 1));
+  assert.equal(e.tactic?.dest, 'horse', '遠い木馬でも、運ぶ');
+  ex.turnCount = e.tactic.at;
+  t.c.tacticAct(e, 1);
+  assert.ok(Math.max(Math.abs(hero.tx - fx), Math.abs(hero.ty - fy)) <= 1 && t.run.horseRide, '遠くの木馬まで運ばれて、乗せられた');
+  assert.ok(ex.busyTotal <= B.carryDest.maxSec + 0.5, `長い道のりでも、運ぶ演出は ${B.carryDest.maxSec} 秒ほど（${ex.busyTotal.toFixed(1)} 秒）`);
+}
 console.log('carry dest: ok');

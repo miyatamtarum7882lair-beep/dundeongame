@@ -315,11 +315,15 @@ export const B = deepFreeze(withStage1Rework({
     nickname: { chance: 0.35, mul: 1.15 }, audience: { range: 8, steps: 2, per: 0.08, max: 0.4, web: 3 },
     harvest: { chance: 0.5, spill: 1, allyRange: 3 }, charmMark: { chance: 0.5, pct: 1.5 }, tribute: { perSec: 0.02, climax: 0.2 }, afterglow: { range: 4, density: 60 }
   },
+  // 屋敷の高さ（2026-12-01。dungeon/mansionRooms.js の addElevation・battle/combatMansion.js の突き落とし）
+  //   highSee：回廊・高台から見渡せる +マス／lowSee：湯船の中で見えるマス／perchChance：回廊にいる子が上から撃つ子になる確率・perchSpawn：回廊の場所に、上から撃つ子が増える確率
+  //   push：突き落とし（高い所の縁にいると、となりの子が chance で予告。次の番、低い所へ dist マス突き落とす。pinTurns 動けない・spill つぶんこぼれる・cdTurns 休む）
+  mansionHeight: { highSee: 3, lowSee: 2, perchChance: 0.6, perchSpawn: 0.25, perchMax: 3, push: { chance: 0.35, dist: 2, pinTurns: 1, spill: 1, cdTurns: 6 } },
   // 運ばれる先（2026-12-01。battle/combatCarryDest.js）：運べる子は、その階にある先へ運ぶ。prefer：子ごとの好きな行き先（無ければ、近い先）
-  //   seek：主人公からこのマス以内の先だけ／chance：木馬・大釜の予告の確率（泉は fountain.carryChance）／steps・stepSec：運ぶ歩数と速さ
+  //   chance：木馬・大釜の予告の確率（泉は fountain.carryChance）／stepSec・maxSec：運ぶ速さ（距離の上限は無し。長い道のりは maxSec 秒に収まるよう速く。2026-12-01）
   //   horse：お仕置き部屋の木馬（turns 動けない・spill 毎ターン・mpRate）／cauldron：魔女の大釜（shrinkTurns・rolls くじの回数・spill）
   carryDest: {
-    seek: 12, chance: 0.3, steps: 10, stepSec: 0.28,
+    chance: 0.3, stepSec: 0.28, maxSec: 4,   // 2026-12-01：距離の上限（seek・steps）は無し。長い道のりは、全体が maxSec 秒に収まるよう速く歩く
     prefer: { tamer: 'horse', hoseOnee: 'horse', headMaid: 'horse', milkMama: 'cauldron', oldFox: 'cauldron', bustFox: 'fountain', peonyFox: 'fountain' },
     horse: { turns: 4, spill: 1, mpRate: 0.04 },
     cauldron: { shrinkTurns: 6, rolls: 3, spill: 3 }
@@ -328,9 +332,13 @@ export const B = deepFreeze(withStage1Rework({
   //   chance・range・cdTurns：唱える／turns：大噴出までのターン／expPerTurn：毎ターン吸う経験値（こぼれ 1 つぶんの割合）／everyStat・stat：能力を吸う間と量
   //   大噴出：burstDrops（特大のスライムの数）・burstSpill（さらにまき散らす つぶん。技能・ノードも）・burstPinned・burstBoost（女の子が強くなる）・burstDensity・burstWeak（こぼし癖）
   drainSlime: {
-    casters: ['witchSuccubus'], chance: 0.25, range: 4, cdTurns: 12, turns: 100, expPerTurn: 0.4, everyStat: 10,
+    // casters の glassSaint：ドレインスライムの魔女（2026-12-01。casterChance でよく唱える）
+    casters: ['witchSuccubus', 'glassSaint'], casterChance: { glassSaint: 0.5 }, chance: 0.25, range: 4, cdTurns: 12, turns: 100, expPerTurn: 0.4, everyStat: 10,
     stat: { rp: { rate: 0.08, min: 10 }, mpMax: { rate: 0.08, min: 1 }, guard: { rate: 0.12, min: 1 }, resist: { flat: 6 } },
-    burstDrops: 14, burstSpill: 8, burstPinned: 3, burstBoost: 1.2, burstDensity: 400, burstWeak: 30
+    chargeSec: 2.4,   // ため（2026-12-01）：噴き出す前のひと呼吸（秒。そのあいだ動けない。あと 2・1 ターンで予告）
+    burstDrops: 14, burstSpill: 8, burstPinned: 3, burstBoost: 1.2, burstDensity: 400, burstWeak: 30,
+    // 育つのが早まる（2026-12-01）：技で吸われる hit・果てる climax・誘いに乗る／おねだり accept で、残りのターンが減る。魔女の near マス以内なら毎ターン nearCaster
+    feed: { hit: 1, climax: 15, accept: 5, nearCaster: 1, near: 3 }
   },
   // 罠の作り直し（2026-12-01。battle/combatTrapHarvest.js）：かかったら、そのまま収穫される
   //   cageSec：ハートの檻（リアルタイムの秒）／cageShotEvery・cageAimSec・cageShotDist・cageShotSpeed：檻の弾
@@ -346,12 +354,12 @@ export const B = deepFreeze(withStage1Rework({
   //   chance：その階にある確率（ボスの階・模擬戦には無い）／pull：雫が這い寄ってくる範囲（マス）
   //   nearDrip・onDrip：となり・泉の中に立つと、毎ターン泉へしたたる つぶん／onMpRate：泉の中で削られる我慢（最大の割合）
   //   offerPts：捧げられた重さ 1 あたり、その階の女の子みんなのウェブに入る点（経験値の雫は大きさ、能力は statMul、スキル・ノードは pieceMul）
-  //   carriers：泉へ運べる子（girlTactics.carry.species に足す）／carryChance・seek（泉まで何マス以内なら運ぶか）・steps・stepSec・cdTurns
+  //   carriers：泉へ運べる子（girlTactics.carry.species に足す）／carryChance・stepSec・maxSec（距離の上限は無し。2026-12-01）・cdTurns
   //   squeeze：泉の絞り。pulses 拍・gap 秒おき。拍ごとに drops つぶん・我慢 mpRate。最後の拍で能力（stat の量）
   fountain: {
     chance: 0.5, pull: 3, nearDrip: 1, onDrip: 2, onMpRate: 0.03,
     offerPts: { charm: 1, cruel: 1, tease: 1 }, statMul: 4, pieceMul: 6,
-    carriers: ['milkMama', 'bustFox', 'peonyFox', 'oldFox', 'headMaid', 'hoseOnee', 'tamer'], carryChance: 0.3, seek: 10, steps: 8, stepSec: 0.28, cdTurns: 8,
+    carriers: ['milkMama', 'bustFox', 'peonyFox', 'oldFox', 'headMaid', 'hoseOnee', 'tamer'], carryChance: 0.3, stepSec: 0.28, maxSec: 4, cdTurns: 8,   // 2026-12-01：距離の上限は無し
     // 2026-12-01：大きく（前は 4 拍・2 つぶん・最後だけ能力）。statPulses：能力も絞る拍・piece：最後に技能かノードも・boost：泉が満ちると、その階の子が強くなる・density・soakTurns（ずぶ濡れ）
     squeeze: { pulses: 6, gap: 0.6, drops: 3, mpRate: 0.08, statPulses: [2, 5], piece: true, boost: 1.1, density: 150, soakTurns: 4, stat: { rp: { rate: 0.12, min: 20 }, mpMax: { rate: 0.15, min: 1 }, guard: { rate: 0.2, min: 1 }, resist: { flat: 10 } } }
   },
@@ -1398,7 +1406,9 @@ export const B = deepFreeze(withStage1Rework({
   bigBody: { growNeed: 5, drainPts: 1, pickPts: 2, max: 5, drainPer: 0.06, burstTurns: 3, burstDrainMul: 1.3, afterBurst: 3, burstShots: 4, buttonSpeed: 4,
     bounceMul: 0.5, bounceSpill: 0.25, bounceSpillPer: 0.08, pressPer: 7, pressDecay: 12, pressSpillDiv: 3,
     underTurns: 2, rippleAt: 3, ripplePer: 0.12, cleaveAt: 2 },   // 下敷きのターン（＋大きさ/2）・揺れの波紋・谷間にしまう大きさ
-  shots: { speedMul: 0.7, streak: { need: 4, aimPer: 0.45, sizePer: 0.35, slowPer: 0.3, maxK: 4 }, frontMarkScale: 1.2, backSpill: 2, sideEarPct: 2, hitSpillChance: 0.45, hitSpill: 1,
+  // love（2026-12-01）：連続で当たるほど重い（streakMpPer × 連続。streakMax 倍まで）・恋わずらい（drainPer × 回数。max まで）・連続のこぼれ（spillPer × (連続-1)。spillMax まで）
+  //   gazeAt 見とれ・weakAt その部位に弱く weakPct・captureAt とりこ（引き寄せられて捕まる。吸う量 ×captureDrainMul）
+  shots: { love: { streakMpPer: 0.35, streakMax: 3, drainPer: 0.06, max: 0.9, spillPer: 0.2, spillMax: 0.8, gazeAt: 3, weakAt: 6, weakPct: 2, captureAt: 10, captureDrainMul: 1.3 }, speedMul: 0.7, streak: { need: 4, aimPer: 0.45, sizePer: 0.35, slowPer: 0.3, maxK: 4 }, frontMarkScale: 1.2, backSpill: 2, sideEarPct: 2, hitSpillChance: 0.45, hitSpill: 1,
     multi: { gapSec: 0.9, everyPer: 0.25, everyMax: 1.75 },
     // 移動を控えめに（2026-11-29。combatShots.shooterRest）：射程の内側では inRangeHold、外では outRangeHold の確率で、その番は歩かない
     move: { inRangeHold: 0.75, outRangeHold: 0.45 },
@@ -1552,7 +1562,7 @@ export const B = deepFreeze(withStage1Rework({
   //   mimic：声真似（2〜range マスで chance・予告は「様子見」のふり・turns ターンのうちに、声のほうを向くと、背中を取られて次の番に拘束）
   //   surround：包囲（まわり 8 マスのうち at 人以上。吸われる量 ×(1 + drainAdd)・まき散らし +spillAdd つぶん）
   girlTactics: {   // 2026-11-30（既存の tactics とは別）
-    carry: { species: ['bustSuccubus', 'plumpGal', 'bigHipBunny', 'bustOnee', 'hipOnee', 'pamperOnee', 'thighBunny'], chance: 0.22, seek: 9, steps: 4, stepSec: 0.32, cdTurns: 6 },
+    carry: { species: ['bustSuccubus', 'plumpGal', 'bigHipBunny', 'bustOnee', 'hipOnee', 'pamperOnee', 'thighBunny'], chance: 0.22, stepSec: 0.32, maxSec: 4, cdTurns: 6 },   // 2026-12-01：距離の上限（seek・steps）は無し
     bell: { species: ['nigiIdol', 'loveBunny', 'pleadBunny', 'sexyBunny', 'casinoBunny', 'kissBunny'], chance: 0.22, range: 3, turns: 8, hearRange: 14, cdTurns: 10 },
     mimic: { species: ['kissDevil', 'pinkBreathImp', 'soleImp', 'twinAngel', 'twinDevil', 'jitoMaid', 'nekoMaid'], chance: 0.18, range: 6, turns: 1, cdTurns: 8,
       lines: ['「……たすけて……！」', '「こっち……来て……！」', '「お願い、見捨てないで……」', '「勇者さま……どこ……？」'] },
@@ -1583,7 +1593,9 @@ export const B = deepFreeze(withStage1Rework({
     herd: { range: 9, minGirls: 2, trapR: 5, minScore: 9, stairsWatch: 7 },
     last: { callRange: 12, take: { rp: { rate: 0.2, min: 1 }, mpMax: { rate: 0.2, min: 1 }, guard: { rate: 0.25, min: 1 }, resist: { flat: 2 } } },
     empty: { weakPct: 1 },
-    guarantor: true,
+    // 保証人（2026-12-01 作り直し）：吸われる速さ ×slowMul（じっくり）。主人公が near マスより 1 マス遠いごとに k +1：
+    //   こぼれ spillPer × k の確率で 1 + floor(k/2) つ（spillMax まで）・その子の部位の弱さ weakPer × k %（weakMax まで）・我慢 mpPer × k
+    guarantor: { slowMul: 0.5, near: 2, spillPer: 0.15, spillMax: 3, weakPer: 0.3, weakMax: 3, mpPer: 0.004 },
     weights: { weakDiv: 40, weakCap: 2.5, lowMp: 0.3, lowMpBind: 1.6, behindMul: 1.4, collectSpillMul: 1.4, lowSpillMul: 1.4 },
     denyRange: 2, denyChance: 0.8
   },
@@ -2125,6 +2137,26 @@ export const B = deepFreeze(withStage1Rework({
         drowseMax: 6, drowseTurns: 2, clockEvery: 24, confessTurns: 3, confessCool: 12, vineChance: 0.35, vineDensity: 15 },
       // 庭園の花壇（草原の花畑と同じ。combatFloor.flowerStep）
       flowers: { mpHeal: 0.03, density: 10, lureRange: 7, lureChance: 0.35 },
+      // 階を選ぶ（2026-12-01）：ほかのステージと同じく、階段で 2 枚の札から次の階を選ぶ。選んだ階は、その部屋をまるごと広げた階
+      //   （始まりの部屋だけは客室。部屋は大きめ：dungeon）。1 階（玄関）と最後の階（主の間）は、いままでどおり棟のくじ
+      terrainChoices: 2,
+      terrains: {
+        bath: { weight: 1, label: '大浴場', icon: '♨', color: '#9fd6ff', desc: 'どの部屋も湯船と湯気。湯気を歩くと、のぼせがたまる。真ん中の源泉は捧げの泉', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
+        shrine: { weight: 1, label: '狐の社', icon: '⛩', color: '#ff6a4a', desc: '鳥居が並ぶ社の階。鳥居を踏むと、別の鳥居へ化かされて飛ぶ。狐が多い', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
+        lab: { weight: 1, label: '魔女の研究室', icon: '⚗', color: '#9b6bff', desc: 'どの部屋にも魔法陣と大釜。魔法陣を踏むと体が変わり、大釜へ運ばれると煮られる', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
+        library: { weight: 1, label: '書庫', icon: '▤', color: '#c9a07a', desc: '本棚の列が、ときどき 1 マスずれる。道が変わって、見通しが悪い', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
+        garden: { weight: 1, label: '庭園', icon: '✿', color: '#8fd06a', desc: '生け垣と花壇の庭。花を踏むと甘い香りで濃くなる。噴水は捧げの泉', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
+        greenhouse: { weight: 1, label: '温室', icon: '❀', color: '#6fc070', desc: '蔓の床が足に巻きつく。花の香りが満ちている', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
+        ballroom: { weight: 1, label: '舞踏室', icon: '♪', color: '#ffd36b', desc: '広いダンスフロア。となりの子に手を取られると、くるりと回されて見とれる', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
+        music: { weight: 1, label: '音楽室', icon: '♫', color: '#d8b8ff', desc: '子守歌が流れる。歩かないと眠くなり、たまると寝落ち', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
+        chapel: { weight: 1, label: '礼拝堂', icon: '✝', color: '#ffe6a0', desc: '告解室に入ると、懺悔が終わるまで出られない', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
+        punish: { weight: 1, label: 'お仕置き部屋', icon: '⛓', color: '#ff4fa3', desc: 'ハートの檻と引き寄せの鎖の罠が、床に隠れている。木馬もある', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
+        kitchen: { weight: 1, label: '厨房', icon: '☕', color: '#f0e0c8', desc: 'クリームのぬるぬる床。滑ると、おっぱいに飛びこんでしまう', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
+        laundry: { weight: 1, label: '洗濯場', icon: '≋', color: '#c9d6e0', desc: 'シーツの陰から抱きつかれて、くるまれる', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
+        portrait: { weight: 1, label: '肖像画の回廊', icon: '▣', color: '#c9a24a', desc: '肖像画が並ぶ回廊。まっすぐ並ぶと、肖像画がウインクを撃ってくる', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
+        clock: { weight: 1, label: '時計塔', icon: '◷', color: '#c9a24a', desc: '振り子の床では時間がゆっくり。鐘が鳴ると、階じゅうに知られる', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
+        dining: { weight: 1, label: '大食堂', icon: '☗', color: '#d8cfd8', desc: '椅子に座ると我慢が戻るが、「あーん」で口から吸われる', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } }
+      },
       // 強敵：大娼館と同じく、1 階から、1 階に 2 体まで
       strong: { minFloor: 1, maxPerFloor: 2, guarantee: [], guaranteeChance: 0.5 },
       dungeon: {

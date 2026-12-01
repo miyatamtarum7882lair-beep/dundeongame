@@ -9,6 +9,7 @@ import { menuOf } from '../src/battle/girls/stage4/others.js';
 import { SKILL_DEFS } from '../src/data/skills.js';
 import { STAGE4_TABLE } from '../src/data/stage4Girls.js';
 
+const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
 function setup() {
   const save = createDefaultSave();
   save.currentRun.stageId = 'brothel';
@@ -53,17 +54,33 @@ const hmSkillOf = (part) => STAGE4_TABLE.headMaid.skills.map((s) => s[0]).find((
   K.headMaid.heroStep.call(t.c);
   assert.ok(m.scold, '言いつけを破ると、おしかり');
 }
-// ---- マスクのシスター：背中を向けると罪。懺悔室では背を向けさせられる。お仕置きで清められる ----
+// ---- マスクのシスター（2026-12-01 作り直し）：背を向けた彼女を見ていると「見てしまった罪」。お尻の懺悔で、罪の数だけこぼれる ----
 {
   const t = setup();
-  const e = t.exp.spawnEnemy('maskedNun', t.hero.tx - 1, t.hero.ty, 30);   // 主人公は右を向いている：背中に彼女
+  const e = t.exp.spawnEnemy('maskedNun', t.hero.tx + 2, t.hero.ty, 30);   // 主人公は右（彼女のほう）を向いている
+  e.setDir(-1, 0);   // 彼女はこちらを向いている：罪にならない
+  K.maskedNun.turnEnd.call(t.c);
+  assert.equal(t.c.meter('maskedNun.sin'), 0, 'こちらを向いている彼女を見ても、罪にならない');
+  e.setDir(1, 0);   // 背を向けた
   for (let i = 0; i < 4; i++) K.maskedNun.turnEnd.call(t.c);
-  assert.ok(t.c.meter('maskedNun.sin') >= 4, '背中を向けていると、罪がたまる');
+  assert.ok(t.c.meter('maskedNun.sin') >= 4, '背を向けた彼女を見ていると、罪がたまる');
+  t.hero.setDir(-1, 0);   // 目をそらす
+  const s1 = t.c.meter('maskedNun.sin');
+  K.maskedNun.turnEnd.call(t.c);
+  assert.equal(t.c.meter('maskedNun.sin'), s1, '目をそらせば、増えない');
   const acts = [{ skillId: 'mnPunish', weight: 1 }];
   K.maskedNun.weights.call(t.c, e, acts, 1);
-  assert.ok(acts[0].weight > 1, '罪がたまると、お仕置きに来る');
+  assert.ok(acts[0].weight > 1, '罪がたまると、お尻の懺悔に来る');
+  const n0 = t.c.spills().length;
+  t.c.bound = { binders: [{ unit: e }] };   // 拘束中のつもり（こぼれは、拘束中だけ）
   K.maskedNun.bindStart.call(t.c, e, 'mnPunish');
-  assert.equal(t.c.meter('maskedNun.sin'), 0, 'お仕置きで、罪は清められる');
+  t.c.bound = null;
+  assert.equal(t.c.meter('maskedNun.sin'), 0, 'お尻の懺悔で、罪は清められる');
+  assert.ok(t.c.spills().length > n0, '罪の数だけ、こぼれた');
+  // 背を向けて、お尻を見せる（その番は、それだけ）
+  e.moveTo(t.hero.tx + 3, t.hero.ty);
+  e.setDir(-1, 0);
+  assert.ok(withRandom(0, () => K.maskedNun.act.call(t.c, e)), '背を向けて、お尻を揺らす');
 }
 // ---- 人形：再起動（一度だけ）・密着・同期 ----
 {
@@ -80,9 +97,34 @@ const hmSkillOf = (part) => STAGE4_TABLE.headMaid.skills.map((s) => s[0]).find((
   const mp0 = t.c.hs.mp;
   K.latexDoll.turnEnd.call(t.c);
   assert.ok(t.c.hs.mp < mp0, '拘束が解けても、密着して吸う');
-  t.hero.setDir(-1, 0);
+}
+// ---- 人形の同期（2026-12-01 作り直し）：人形は NPC 扱い。まわりの子が人形といちゃいちゃするたび、主人公に伝わる。まわりの子を倒すと、ほどける ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('latexDoll', t.hero.tx + 3, t.hero.ty, 30);
+  const w0 = [{ skillId: 'lxSync', weight: 1 }];
+  K.latexDoll.weights.call(t.c, e, w0);
+  assert.equal(w0[0].weight, 0, 'まわりに子がいなければ、同期しない');
+  const u = t.exp.spawnEnemy('tamer', e.tx + 1, e.ty + 1, 30) ?? t.exp.spawnEnemy('tamer', e.tx, e.ty + 1, 30);
+  w0[0].weight = 1;
+  K.latexDoll.weights.call(t.c, e, w0);
+  assert.ok(w0[0].weight > 0, 'まわりに子がいれば、同期する');
   K.latexDoll.skillHit.call(t.c, e, { skillId: 'lxSync' });
-  assert.equal(t.hero.dir.dx, 1, '同期：彼女のほうを向かされる');
+  assert.ok(t.run.lxSync, '同期した');
+  assert.equal(K.latexDoll.act.call(t.c, e), true, '人形は NPC 扱い：主人公を攻めない');
+  assert.ok(t.c.senseThread()?.a === e, '主人公と人形が、糸でつながる');
+  const mp0 = t.c.hs.mp;
+  const ok = withRandom(0.9, () => t.c.girlOtherAct(u));
+  assert.ok(ok, 'まわりの子は、人形といちゃいちゃする');
+  assert.ok(t.c.hs.mp < mp0, 'いちゃいちゃの感覚が、主人公に伝わる（我慢が削れる）');
+  t.c.exp.map.isVisible = () => false;
+  K.latexDoll.turnEnd.call(t.c);
+  assert.ok(t.run.lxSync, '見えなくなっても、ほどけない');
+  // まわりの子を倒すと、ほどける
+  u.hp = 0;
+  t.exp.units = t.exp.units.filter((x) => x !== u);
+  K.latexDoll.turnEnd.call(t.c);
+  assert.equal(t.run.lxSync, null, 'まわりの子がいなくなって、ほどけた');
 }
 // ---- 天使：採点で減点。30 点以下で、ざこ認定 ----
 {

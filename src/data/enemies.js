@@ -123,16 +123,16 @@ ENEMIES.push(
   S4('wetMaid', '濡れたメイド', 'mouth', ['bust', 'mouth']),
   S4('skirtMaid', 'たくし上げのメイド', 'foot', ['foot', 'bust']),
   S4('maskedNun', 'マスクのシスター', 'hip', ['hip']),
-  S4('glassSaint', 'ステンドグラスの聖女', 'bust', ['bust'], { unique: true }),
+  S4('glassSaint', 'ドレインスライムの魔女', 'bust', ['bust', 'mouth'], { unique: true }),   // 2026-12-01：ステンドグラスの聖女から変えた（id はそのまま）
   S4('tamer', 'なつかせ上手のトレーナー', 'hip', ['hip']),
   S4('hoseOnee', 'パンストのお姉さん', 'foot', ['foot']),
   S4('milkMama', 'ミルクのお姉さん', 'bust', ['bust']),
-  S4('secretarySucc', '秘書のサキュバス', 'bust', ['bust']),
+  S4('secretarySucc', '秘書のサキュバス', 'bust', ['bust', 'mouth']),   // 2026-12-01：口（重い投げキッス）を足した
   S4('latexDoll', 'ラバースーツの人形', 'bust', ['bust']),
   S4('smugAngel', '小生意気な天使', 'mouth', ['bust', 'mouth']),
   S4('veilDancer', 'ヴェールの踊り子', 'bust', ['bust', 'foot']),
   S4('bustFox', 'もみくちゃの狐', 'bust', ['bust']),
-  S4('peonyFox', '牡丹の狐', 'hip', ['hip', 'bust']),
+  S4('peonyFox', '牡丹の狐', 'bust', ['bust']),   // 2026-12-01：お尻を外した
   S4('oldFox', '千年の狐', 'bust', ['bust'], { unique: true })
 );
 

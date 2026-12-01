@@ -16,7 +16,8 @@ export class FloorMap {
     this.theme = gen.theme ?? null;   // 特別な階（data/floorThemes.js）
     this.stageId = gen.stageId ?? null;   // ステージ（data/stages.js）
     this.dcfg = gen.dcfg ?? null;         // そのステージの地形・視界の設定（なければ balance.dungeon）
-    this.deco = gen.deco ?? new Uint8Array(this.w * this.h);   // 地面の飾り（草原の小道・草むら・花畑）
+    this.deco = gen.deco ?? new Uint8Array(this.w * this.h);
+    this.height = gen.height ?? null;   // 高さ（2026-12-01。屋敷の回廊・高台・湯船）：-1 低い・0 ふつう・1 高い   // 地面の飾り（草原の小道・草むら・花畑）
     this.terrain = gen.terrain ?? null;      // ステージ 2 の地形（meadow・forest・riverside・boss）
     this.deadEnds = gen.deadEnds ?? [];      // 行き止まりの奥のマス
     this.bridges = gen.bridges ?? [];
@@ -74,6 +75,11 @@ export class FloorMap {
   }
 
   /** 2 階の回廊の上か（吹き抜けの大広間） */
+  /** そのマスの高さ（-1 低い・0 ふつう・1 高い。高さの無い階は 0） */
+  heightAt(x, y) {
+    return this.height && this.inBounds(x, y) ? this.height[y * this.w + x] : 0;
+  }
+
   onBalcony(x, y) {
     return this.decoAt(x, y) === DECO.BALCONY;
   }
@@ -97,11 +103,17 @@ export class FloorMap {
     // 目隠し（エリートの目隠しの手）：まわりだけ
     // 夕暮れの野ばら（duskR）：日が傾くほど、狭い
     // 霧の浴場（ステージ 1）：湯気の中にいると steamR マスまで。湯気のマスは、steamR より遠いと見えない（奥の子に気づけない）
-    const steamR = this.terrain === 'bath' ? (B.stages?.dungeon?.terrains?.bath?.bath?.steamR ?? 2) : null;
+    const steamR = this.terrain === 'bath' && D.layout !== 'mansion' ? (B.stages?.dungeon?.terrains?.bath?.bath?.steamR ?? 2) : null;   // 霧の浴場はステージ 1 だけ（屋敷の大浴場は、湯船の中だけ見えにくい）
     const inSteam = steamR != null && this.decoAt(hx, hy) === DECO.STEAM;
     // 雨の裏通り（ステージ 3）：雨で rainR マスまで。軒下に立っていると、ふつうに遠くまで見える
     const rainR = this.terrain === 'rain' && this.decoAt(hx, hy) !== DECO.EAVES ? (B.stages?.district?.terrains?.rain?.rain?.rainR ?? 3) : null;
-    computeFov(this, hx, hy, this.blindR ?? (dark ? B.floorThemes.themes.darkness.fovRadius : inSteam ? Math.min(steamR, this.duskR ?? D.fovRadius) : rainR != null ? Math.min(rainR, D.fovRadius) : this.duskR ?? D.fovRadius), this.visible);
+    // 高さ（2026-12-01）：回廊の上・高台からは遠くまで見渡せる（+highSee）。湯船の中（低い）は、湯気で lowSee マスまで
+    const hh = this.heightAt(hx, hy);
+    const HS = B.mansionHeight ?? {};
+    const baseR = this.duskR ?? D.fovRadius;
+    const heightR = hh > 0 || this.decoAt(hx, hy) === DECO.BALCONY ? baseR + (HS.highSee ?? 3) : hh < 0 ? Math.min(HS.lowSee ?? 2, baseR) : baseR;
+    this.fovR = this.blindR ?? (dark ? B.floorThemes.themes.darkness.fovRadius : inSteam ? Math.min(steamR, this.duskR ?? D.fovRadius) : rainR != null ? Math.min(rainR, D.fovRadius) : heightR);   // いまの視界の半径（テスト・表示用）
+    computeFov(this, hx, hy, this.fovR, this.visible);
     if (D.roomLit && !dark && this.blindR == null) {
       const room = this.roomAt(hx, hy);
       if (room) {

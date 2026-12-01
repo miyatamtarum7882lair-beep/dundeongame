@@ -5,6 +5,8 @@
 //   ・turns ターンたつと「大噴出」：ためこんだ経験値と能力が、特大のスライムになって、まわりにまき散らされる。
 //     そのうえ、さらにまき散らし（技能・ノードも）・動けない・階じゅうに知られる・女の子みんなが強くなる・経験値がとても濃くなる・「こぼし癖」
 //     まき散らされたスライムは、毎ターン、いちばん近い女の子のほうへ這っていく
+//   ・育つのが早まる（2026-12-01。feed）：技で吸われる（hit）・果てる（climax）・誘いに乗る／おねだりする（accept）たびに、
+//     残りのターンが減る。植えつけた魔女の near マス以内にいると、毎ターン nearCaster ぶん余計に減る（魔女の呼びかけ）。数値は balance.drainSlime.feed
 //   ・解く方法：植えつけた魔女を倒す。倒すと、スライムが溶けて、ためこまれた経験値と能力が戻る
 //   ・階を移っても、スライムは体内に残る。その魔女も、匂いを追って次の階に来る
 import { chebyshev } from '../dungeon/gridMath.js';
@@ -15,8 +17,12 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const LINES = {
   cast: ['ふふ……お腹の中に、かわいい子を入れてあげる♡', 'この子が、あなたの中で育つの。……100 ターン後が楽しみね', '呪文、完成♡ ……もう、わたしを倒すしかないわよ'],
   tick: ['お腹の子、元気に育ってる？♡', 'あと少しで、ぜーんぶ出ちゃうわね', 'わたしを倒さないと……どうなるか、わかってる？'],
+  // ため（2026-12-01）：噴き出す直前。植えつけた魔女が、ささやく（主人公はしゃべらない）
+  brink: ['もうすぐ……ぱんぱんね♡', 'ほら、お腹……はちきれそう♡', 'あと少し。……がまん、できる？'],
+  charge: ['ほら、出しちゃえ♡', 'だめよ、止められないの♡', 'ぜんぶ……出しなさい♡'],
   burst: ['あはっ……ぜんぶ、出ちゃった♡', 'ほら、みんな。……ごちそうよ♡', '育てたスライムが、きれいに咲いたわ♡'],
-  cured: ['……そんな、わたしの子が……']
+  cured: ['……そんな、わたしの子が……'],
+  feed: { hit: ['吸われるたびに、お腹の子が喜んでる♡', 'ほら、また育った♡'], climax: ['あはっ、果てたら……お腹の子が、ぐんと育ったわ♡', 'いっぱい出したから、ごはんがいっぱい♡'], accept: ['自分から？ ……お腹の子も、喜んでる♡'], nearCaster: ['ママが近くにいると、育つのが早いの♡'], witch: ['ほら、ごはん♡ お腹の子が、喜んでる', 'もっと大きくなあれ♡'] }
 };
 
 export const drainSlimeMethods = {
@@ -34,7 +40,7 @@ export const drainSlimeMethods = {
   drainSlimeIntent(e, dist) {
     const C = S(this);
     if (!this.drainSlimeCaster(e) || this.drainSlime() || dist > (C.range ?? 4) || !this.exp.map.isVisible?.(e.tx, e.ty)) return null;
-    if ((e.slimeCd ?? -1) > (this.exp.turnCount ?? 0) || Math.random() >= (C.chance ?? 0.25)) return null;
+    if ((e.slimeCd ?? -1) > (this.exp.turnCount ?? 0) || Math.random() >= (C.casterChance?.[e.speciesId] ?? C.chance ?? 0.25)) return null;
     e.tactic = { kind: 'slimeCurse' };
     const b = this.body(e);
     this.fx({ type: 'glyph', x: b.x, y: b.y + 40, style: 'heart', color: '#9b6bff', sub: '#c9ff9f', r: 70, life: 1.6, spin: 3 });
@@ -54,11 +60,11 @@ export const drainSlimeMethods = {
   },
 
   /** 植えつける */
-  drainSlimePlant(e) {
+  drainSlimePlant(e, { left = null } = {}) {
     const C = S(this);
     if (this.drainSlime() || this.defeated) return false;
     const run = this.save.currentRun;
-    run.drainSlime = { by: e.id, sp: e.speciesId, name: e.name, left: C.turns ?? 100, total: C.turns ?? 100, exp: 0, units: 0, stats: [], burst: false };
+    run.drainSlime = { by: e.id, sp: e.speciesId, name: e.name, left: left ?? C.turns ?? 100, total: left ?? C.turns ?? 100, exp: 0, units: 0, stats: [], burst: false };
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const eb = this.body(e);
@@ -75,15 +81,48 @@ export const drainSlimeMethods = {
     return true;
   },
 
+  /**
+   * 育つのが早まる（2026-12-01）：reason＝hit（技で吸われた）・climax（果てた）・accept（誘いに乗った・おねだりした）・near（魔女のそば）
+   *   残りは 1 より下げない（大噴出は、ターンの区切り drainSlimeTurn で起きる）
+   */
+  drainSlimeFeed(reason, nOverride = null) {
+    const sl = this.drainSlime();
+    if (!sl || sl.burst || this.defeated) return 0;
+    const n = nOverride ?? S(this).feed?.[reason] ?? 0;
+    if (!(n > 0) || sl.left <= 1) return 0;
+    const before = sl.left;
+    sl.left = Math.max(1, sl.left - n);
+    const got = before - sl.left;
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const big = reason === 'climax' || reason === 'accept' || n >= 8;
+    this.fx({ type: 'callout', delay: big ? 0.6 : 0.2, x: hb.x + (big ? 0 : 46), y: this.head(hero).y - (big ? 96 : 34), text: big ? `お腹のスライムが、ぐんと育った……（あと ${sl.left} ターン）` : `スライム -${got}`, color: '#b48cff', size: big ? 20 : 13, life: big ? 2.0 : 0.9, rise: 8 });
+    this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: big ? 48 : 26, squash: 0.7, color: '#9b6bff', width: big ? 4 : 2, alpha: 0.7, life: 0.5 });
+    if (big) this.emit('se', { id: 'slimeCrawl', gain: 0.7 });
+    sl.fedNote ??= {};
+    if (!sl.fedNote[reason]) {   // しくみごとに 1 回だけ、何で早まったかを知らせる
+      sl.fedNote[reason] = true;
+      const why = { hit: '技で吸われるたびに', climax: '果てるたびに', accept: '誘いに乗る・おねだりするたびに', nearCaster: '植えつけた魔女のそばにいると、毎ターン', witch: 'ドレインスライムの魔女の技を受けるたびに' }[reason];
+      this.emit('log', 'girlNote', { text: `ドレインスライムは、${why}早く育つ（-${n} ターン）` });
+      const by = this.exp.units.find((u) => u.id === sl.by);
+      if (by && this.exp.map.isVisible?.(by.tx, by.ty)) this.later(0.5, () => { if (this.exp.units.includes(by)) this.speak(by, pick(LINES.feed[reason] ?? LINES.tick)); });
+    }
+    return got;
+  },
+
   /** 1 ターンごと（planIntents から） */
   drainSlimeTurn() {
     const sl = this.drainSlime();
     if (!sl || this.defeated || this.solo) return;
     if (sl.burst) { this.drainSlimeCrawl(); return; }
+    if (sl.charging) { sl.charging = false; this.drainSlimeBurst(); return; }   // ための途中で止まっていた（読みこみ直しなど）：そのまま噴き出す
     const C = S(this);
     const hero = this.exp.hero;
     const hb = this.body(hero);
     sl.left -= 1;
+    // 植えつけた魔女のそば：呼びかけで、よけいに育つ
+    const caster = this.exp.units.find((u) => u.id === sl.by && u.hp > 0);
+    if (caster && sl.left > 1 && chebyshev(caster.tx, caster.ty, hero.tx, hero.ty) <= (C.feed?.near ?? 3)) this.drainSlimeFeed('nearCaster');
     // 経験値を吸う
     const res = this.drainHeroExp(0, { exact: this.expForLevels(Math.max(1, Math.round((this.spillLevels?.() ?? 1) * (C.expPerTurn ?? 0.4)))), quiet: true });
     if (res?.lost > 0) { sl.exp += res.lost; sl.units += res.units ?? 0; }
@@ -107,7 +146,61 @@ export const drainSlimeMethods = {
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: 'お腹のスライムが、暴れだした……（あと 10 ターン）', color: '#ff4fa3', size: 22, life: 2.2, wobble: 0.06 });
       this.emit('se', { id: 'conditionDanger', gain: 0.8 });
     }
-    if (sl.left <= 0) this.drainSlimeBurst();
+    // 噴き出す前の予告（2026-12-01）：あと 2 ターン・あと 1 ターン
+    if (sl.left === 2 || sl.left === 1) {
+      const by = this.exp.units.find((u) => u.id === sl.by && u.hp > 0);
+      this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: sl.left === 1 ? 'お腹のスライムが、はちきれそう……（次のターン、噴き出す）' : 'お腹が、ぐるぐる鳴っている……（あと 2 ターン）', color: '#ff4fa3', size: sl.left === 1 ? 24 : 20, life: 2.2, wobble: 0.05 });
+      this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: sl.left === 1 ? 70 : 50, squash: 0.7, color: '#c9ff9f', width: 4, alpha: 0.8, life: 0.7 });
+      this.emit('se', { id: 'slimeCrawl', gain: 0.9 });
+      if (sl.left === 1) this.emit('se', { id: 'conditionDanger', delay: 0.2, gain: 0.7 });
+      if (by && this.exp.map.isVisible?.(by.tx, by.ty)) this.later(0.5, () => { if (this.exp.units.includes(by)) this.speak(by, pick(LINES.brink)); });
+    }
+    if (sl.left <= 0) this.drainSlimeCharge();
+  },
+
+  /**
+   * ため（2026-12-01）：噴き出す前に、ひと呼吸。お腹がふくらみ、まわりのスライムの気配が主人公へ吸い寄せられ、
+   *   ぐぷ……ごぽっ……と鳴って、しぼむ輪がだんだん速くなる。そのあいだは動けない。終わったら大噴出（揺らさない・点滅させない）
+   */
+  drainSlimeCharge() {
+    const sl = this.drainSlime();
+    if (!sl || sl.burst || sl.charging) return;
+    const C = S(this);
+    const sec = C.chargeSec ?? 2.4;
+    sl.charging = true;
+    const ex = this.exp;
+    const hero = ex.hero;
+    const by = ex.units.find((u) => u.id === sl.by && u.hp > 0) ?? null;
+    ex.holdBusy?.(sec + 0.6);
+    const hb = this.body(hero);
+    const hy = this.head(hero).y;
+    this.fx({ type: 'callout', x: hb.x, y: hy - 150, text: 'お腹のスライムが……ふくらんでいく……', color: '#c9ff9f', size: 26, life: sec, wobble: 0.04 });
+    this.fx({ type: 'glyph', x: hb.x, y: hb.y + 20, style: 'heart', color: '#9b6bff', sub: '#c9ff9f', r: 90, life: sec + 0.2, spin: 1.2 });
+    // しぼむ輪が、だんだん速く（6 つ。間が詰まっていく）
+    let at = 0;
+    for (let k = 0; k < 6; k++) {
+      const gap = 0.55 - 0.08 * k;
+      this.fx({ type: 'ring', delay: at, x: hb.x, y: hb.y - 10, r: 150 - 12 * k, r1: 18, squash: 0.6, color: k % 2 ? '#c9ff9f' : '#9b6bff', width: 3 + k * 0.6, alpha: 0.6 + 0.06 * k, life: Math.max(0.3, gap + 0.1), shrink: true });
+      this.fx({ type: 'swirl', delay: at, x: hb.x, y: hb.y - 30, shapes: ['bubble', 'drop'], colors: ['#9b6bff', '#c9ff9f', '#ff9fd0'], count: 8 + 3 * k, r0: 140, r1: 10, turns: 0.8, life: Math.max(0.35, gap), size: [3, 7], glow: true });
+      this.emit('se', { id: 'slimeCrawl', delay: at, gain: 0.5 + 0.08 * k });
+      at += gap;
+    }
+    // お腹の音（ことばではなく、音として）
+    this.fx({ type: 'callout', delay: 0.5, x: hb.x - 50, y: hy - 70, text: 'ぐぷ……', color: '#b48cff', size: 18, life: 0.9, rise: 10 });
+    this.fx({ type: 'callout', delay: 1.2, x: hb.x + 50, y: hy - 84, text: 'ごぽっ……', color: '#b48cff', size: 21, life: 0.9, rise: 10 });
+    this.fx({ type: 'callout', delay: 1.8, x: hb.x, y: hy - 100, text: 'ぐぷぷぷ……♡', color: '#ff9fd0', size: 25, life: 0.8, wobble: 0.08 });
+    this.emit('anim', { unit: hero, tag: 'hit' });
+    this.later(1.2, () => { if (!this.defeated) this.emit('anim', { unit: hero, tag: 'hit' }); });
+    this.later(1.9, () => { if (!this.defeated) this.emit('anim', { unit: hero, tag: 'hit' }); });
+    this.emit('se', { id: 'conditionDanger', gain: 0.8 });
+    if (by && ex.map.isVisible?.(by.tx, by.ty)) this.later(0.9, () => { if (ex.units.includes(by)) this.speak(by, pick(LINES.charge)); });
+    this.emit('log', 'girlNote', { text: 'お腹のスライムが、ふくらんでいく……（噴き出す）' });
+    this.later(sec, () => {
+      const s = this.drainSlime();
+      if (!s || s.burst || this.defeated) { if (s) s.charging = false; return; }
+      s.charging = false;
+      this.drainSlimeBurst();
+    });
   },
 
   /** 大噴出：ためこんだものが、特大のスライムになってまき散らされる。そのうえ、特大のデメリット */

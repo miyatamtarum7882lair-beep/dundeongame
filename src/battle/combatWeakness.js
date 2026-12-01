@@ -110,7 +110,9 @@ export const weaknessMethods = {
       this.emit('persist');
       return ev;
     }
-    this.deepenDebuff?.(`weak:${id}`, `${def.label} +${Math.round(ev.after)}%`);
+    // 静かな上乗せ（quiet。いちゃいちゃ・完全体の刻印など、こまめに入るもの）：画面の演出は出さず、右上の欄だけ光らせる（2026-12-01）
+    if (quiet) this.emit('debuffDeepen', { id: `weak:${id}`, label: `${def.label} +${Math.round(ev.after)}%` });
+    else this.deepenDebuff?.(`weak:${id}`, `${def.label} +${Math.round(ev.after)}%`);
     const marked = !quiet && this.climaxMark?.(`${def.label} +${round1(ev.after - ev.before)}%（${round1(ev.after)}%）`, def.color);
     if (!quiet) {
       const hero = this.exp.hero;

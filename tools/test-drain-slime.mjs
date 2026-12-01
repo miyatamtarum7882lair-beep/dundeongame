@@ -77,4 +77,34 @@ const C = B.drainSlime;
   const far2 = t.c.spills().filter((s) => s.slime).reduce((m, s) => Math.max(m, Math.max(Math.abs(s.x - w.tx), Math.abs(s.y - w.ty))), 0);
   assert.ok(far2 <= far, 'スライムは、女の子のほうへ這う');
 }
+// ---- 育つのが早まる（2026-12-01）：吸われる・果てる・誘いに乗る・魔女のそば ----
+{
+  const t = setup();
+  const w = t.exp.spawnEnemy('witchSuccubus', t.hero.tx + 6, t.hero.ty, 30);
+  t.c.drainSlimePlant(w);
+  const sl = t.c.drainSlime();
+  const F = C.feed;
+  t.c.drainSlimeFeed('hit');
+  assert.equal(sl.left, C.turns - F.hit, '技で吸われると、早まる');
+  t.c.drainSlimeFeed('climax');
+  assert.equal(sl.left, C.turns - F.hit - F.climax, '果てると、ぐんと早まる');
+  t.c.drainSlimeFeed('accept');
+  assert.equal(sl.left, C.turns - F.hit - F.climax - F.accept, '誘いに乗ると、早まる');
+  // 遠いと、1 ターンに 1 だけ
+  let before = sl.left;
+  t.c.drainSlimeTurn();
+  assert.equal(sl.left, before - 1, '魔女から遠いと、ふつう');
+  // 魔女のそばだと、よけいに
+  w.moveTo(t.hero.tx + 2, t.hero.ty);
+  before = sl.left;
+  t.c.drainSlimeTurn();
+  assert.equal(sl.left, before - 1 - F.nearCaster, '魔女のそばだと、早まる');
+  // 大噴出は、ターンの区切りで（早まっても、残りは 1 まで）
+  sl.left = 3;
+  t.c.drainSlimeFeed('climax');
+  assert.equal(sl.left, 1, '残りは 1 より下がらない');
+  assert.ok(!sl.burst);
+  t.c.drainSlimeTurn();
+  assert.ok(sl.burst, '次のターンで大噴出');
+}
 console.log('drain slime: ok');

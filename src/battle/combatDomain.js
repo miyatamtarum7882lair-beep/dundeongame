@@ -3,7 +3,8 @@
 //   領域：床の一帯（中心と半径）をその子の領域にする。中にいるあいだだけ、決まりが変わる。地形（exp.terrain）の「かたまり」と同じ形で持ち、
 //     同じ描き方（床の色・名前と残りターン）。ふつうのかたまり（香り）と違って、漂わない（fixed）。持ち主が倒れると消える。
 //     決まりは、持ち主の子のしくみ（kit の domainTurn・domainHit）と、ここの共通の決まり（stage：歩くと 2 ターン）
-//   ワープ：主人公を別のマスへ飛ばす。強いワープは 1 ターン前に、着く先のマスに印（予告）。warpArm で予告 → warpTurn で飛ぶ
+//   ワープ：主人公を別のマスへ飛ばす。強いワープは 1 ターン前に、着く先のマスに印（予告）。warpArm で予告 → 予告した子の番に warpAct で飛ぶ
+//     （2026-12-01：前は次の番の始め（warpTurn）に、誰も動かないまま飛ばされていた。いまは、その子が呼び寄せる行動として飛ばす）
 import { chebyshev } from '../dungeon/gridMath.js';
 
 export const domainMethods = {
@@ -121,14 +122,36 @@ export const domainMethods = {
     return true;
   },
 
-  /** 毎ターン（planIntents から）：予告したワープの時間なら、飛ばす */
+  /**
+   * 予告した子の番（exploration.actEnemy の始め）：時間なら、その子の行動として飛ばす。飛ばしたら true（その番は、それで終わり）
+   *   その子が手招きして、主人公が印のマスへ引き寄せられる
+   */
+  warpAct(e) {
+    const run = this.save.currentRun;
+    const w = run.warp;
+    if (!w || w.by !== e?.id || (this.exp.turnCount ?? 0) < w.at || this.bound || this.solo || this.defeated) return false;
+    run.warp = null;
+    const c = this.theme(e).main;
+    const b = this.body(e);
+    this.fx({ type: 'glyph', x: b.x, y: b.y + 36, style: 'heart', color: c, sub: '#ffffff', r: 54, life: 1.0, spin: 2 });
+    this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 46, text: `「${w.label}♡」`, color: c, size: 18, life: 1.4, rise: 6 });
+    e.setDir?.(this.exp.hero.tx - e.tx, this.exp.hero.ty - e.ty);
+    this.emit('anim', { unit: e, tag: 'attack' });
+    const ok = this.warpHero({ x: w.x, y: w.y }, { label: w.label, color: c, by: e });
+    if (ok) this.later(0.3, () => { if (this.exp.units.includes(e)) this.speak(e, ['こっちよ♡', 'はい、いらっしゃい♡', 'おいで……♡'][Math.floor(Math.random() * 3)]); });
+    return ok;
+  },
+
+  /** 毎ターン（planIntents から）：予告した子がいない・動けないまま時間が過ぎたワープは、消える */
   warpTurn() {
     const run = this.save.currentRun;
     const w = run.warp;
-    if (!w || (this.exp.turnCount ?? 0) < w.at) return;
-    run.warp = null;
+    if (!w) return;
     const e = this.ownerOf?.(w.by);
-    if (!e) return;
-    this.warpHero({ x: w.x, y: w.y }, { label: w.label, color: this.theme(e).main, by: e });
+    if (!e || (this.exp.turnCount ?? 0) > w.at + 1) {
+      run.warp = null;
+      const hb = this.body(this.exp.hero);
+      this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 70, text: `${w.label}の印が、消えた`, color: '#e8d8ff', size: 15, life: 1.2 });
+    }
   }
 };

@@ -9,6 +9,8 @@
 //   挟み撃ち（2026-11-29。balance.shots.cross）：反対側の 2 人の弾が、そろって当たる（左右：両耳キス・前後：キスマークとまき散らし）。反対側の子は、合わせて構える
 //   2026-11-29 直し：正面・横から当たっても、hitSpillChance でこぼれる／撃つ子が何人もいると、構えの間を空ける（shots.multi）／
 //     遠距離攻撃から耳拘束には移らない／当たった向きごとの演出（shotDirShow。正面・背後・左右で、画面の見え方が変わる。札の表示は、やめた）
+import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { ATTR_WEAKNESS } from '../data/weaknesses.js';
 import { SHOTS, streakOf, shotDef } from '../data/girlShots.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { evStepTo } from './girls/girlEvent.js';
@@ -262,7 +264,8 @@ export const shotMethods = {
     const hy = this.head(hero).y;
     const col = D.look.color;
     const S = this.B.shots ?? {};
-    if (e || D.ownerless) this.gimmickDrain(e, D.mpRate * (s?.power ?? 1), D.attr, D.label, { noFinish: true });
+    const streakK = e ? Math.min(this.B.shots?.love?.streakMax ?? 3, 1 + (this.B.shots?.love?.streakMpPer ?? 0.35) * (e.shotStreak ?? 0)) : 1;   // 連続で当たるほど重い（2026-12-01）
+    if (e || D.ownerless) this.gimmickDrain(e, D.mpRate * (s?.power ?? 1) * streakK, D.attr, D.label, { noFinish: true });
     if (s?.finish && e && this.mpSpent?.()) this.gimmickFinish(e, D.label);   // 罠・像の弾（2026-12-01）：我慢が尽きたら、その子のシーン
     const big = (D.look.size ?? 1) * (s?.size ?? 1);
     const T0 = this.B.tile.size;
@@ -283,9 +286,26 @@ export const shotMethods = {
     if (e && dir && dir !== 'back' && !this.defeated && this.limitOn?.() && Math.random() < (S.hitSpillChance ?? 0)) {   // 2026-12-01：こぼれるのは、限界のあいだだけ
       this.spillFrom?.(e, S.hitSpill ?? 1, { noCallout: true, log: `${D.label}が当たって、経験値がこぼれた` });
     }
+    if (D.heavy && e && !this.defeated) this.shotHeavyHit(e, D, big);   // 一発が重い弾（2026-12-01：秘書の投げキッス）
     this.bodyShotHit?.(e, s);
     if (e) this.girlHook?.('shotHit', e, s);   // 女の子ごとのしくみ（2026-12-01：濡れ度）   // はち切れた留め具（2026-12-01。combatBigBody.js）：当たるとこぼれる
-    if (sp !== 'bodyButton') this.shotStreakHit(e, sp);   // 連続ヒット（2026-12-01。前は shotCount：1 ターンに 5 回で、みんなが動いた）
+    if (sp !== 'bodyButton') { this.shotStreakHit(e, sp); this.shotLoveHit?.(e, sp); }   // 連続ヒット・恋わずらい（2026-12-01）   // 連続ヒット（2026-12-01。前は shotCount：1 ターンに 5 回で、みんなが動いた）
+  },
+
+  /** 一発が重い弾（D.heavy）：重い音・遅れて広がる輪・唇の印・よろける・一時状態 */
+  shotHeavyHit(e, D, big = 1) {
+    const H = D.heavy;
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const hy = this.head(hero).y;
+    const col = D.look.color;
+    if (D.se.heavy) this.emit('se', { tx: hero.tx, ty: hero.ty, id: D.se.heavy, gain: 1.0 });
+    this.emit('anim', { unit: hero, tag: 'hit' });
+    this.fx({ type: 'glyph', x: hb.x, y: hy + 6, style: 'heart', mark: 'lips', color: col, sub: '#ffd6ec', r: 30 * big, life: 1.1, spin: 0 });
+    for (let i = 0; i < (H.rings ?? 3); i++) this.fx({ type: 'ring', delay: 0.12 + 0.14 * i, x: hb.x, y: hb.y - 20, r: 60 + 34 * i, squash: 0.5, color: i % 2 ? '#ffffff' : col, width: 6 - i, alpha: 0.85 - 0.2 * i, life: 0.5 });
+    this.fx({ type: 'burst', delay: 0.1, x: hb.x, y: hb.y + 20, shapes: ['heart', 'dot'], colors: [col, '#ffd6ec'], count: 14, speed: [60, 160], size: [4, 8], life: 0.6, gravity: 300 });
+    this.fx({ type: 'callout', delay: 0.15, x: hb.x + 64, y: hb.y + 6, text: 'ずしっ……♡', color: col, size: 20, life: 1.0, rise: 4 });   // 足もと（ほかの札と重ならない）
+    if (H.status) this.handleEvents?.(this.conditions.addStatus(H.status, H.turns ?? 1), e, null);
   },
 
   /**
@@ -407,14 +427,63 @@ export const shotMethods = {
     const hero = this.exp.hero;
     const hb = this.body(hero);
     if (n >= 2) this.fx({ type: 'callout', delay: 0.15, x: hb.x - 60, y: this.head(hero).y - 64, text: `${n} 連続♡（${need} で……）`, color: SHOTS[sp]?.look?.color ?? '#ff7ab8', size: 14 + 2 * Math.min(4, n), life: 1.1, rise: 8 });
-    if (n >= need) {
-      e.shotStreak = 0;
-      this.shotStreakAct(e, sp);
-    }
+    if (n % need === 0) this.shotStreakAct(e, sp);   // 2026-12-01：規定の回数ごとに、毎回（連続は数え直さない。重さは積み上がる）
     return n;
   },
 
-  /** 外れた（よけられた）：連続が切れる */
+/**
+   * 恋わずらい（2026-12-01。数値は balance.shots.love）：その子の弾に当たるたび +1。よけても消えない（その階のあいだ。e.shotLove）。
+   *   その子のどの技でも吸われやすい（drainPer × 恋わずらい。max まで：shotLoveMul）。2 連続目からは、こぼれやすい（spillPer × (連続 - 1)。spillMax まで）
+   *   gazeAt で見とれ・weakAt でその部位に弱く（weakPct。ずっと残る）・captureAt で「とりこ」（その子のもとへ引き寄せられて、捕まる）
+   */
+  shotLoveHit(e, sp) {
+    const L = this.B.shots?.love;
+    if (!L || !e || !this.exp.units.includes(e) || this.defeated) return;
+    e.shotLove = (e.shotLove ?? 0) + 1;
+    const n = e.shotLove;
+    const D = SHOTS[sp] ?? {};
+    const col = D.look?.color ?? this.theme(e).main;
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    this.fx({ type: 'callout', delay: 0.3, x: hb.x + 60, y: this.head(hero).y - 40, text: `恋わずらい ${'♥'.repeat(Math.min(5, n))}${n > 5 ? `×${n}` : ''}（吸われやすさ +${Math.round((this.shotLoveMul(e) - 1) * 100)}%）`, color: col, size: 13, life: 1.1, rise: 8 });
+    // 連続で当たるほど、こぼれやすい
+    const streak = e.shotStreak ?? 0;
+    if (streak >= 2 && Math.random() < Math.min(L.spillMax ?? 0.8, (L.spillPer ?? 0.2) * (streak - 1))) {
+      this.spillFrom?.(e, 1, { near: true, noCallout: true, label: '続けて当たって、こぼれた', log: `${e.name}の弾に続けて当たって、経験値がこぼれた（${streak} 連続）` });
+    }
+    const status = (id, turns) => this.handleEvents(this.conditions.addStatus(id, turns), e, null);
+    if (n === (L.gazeAt ?? 3)) {
+      status('gazeLocked', 2);
+      this.emit('log', 'girlNote', { text: `${e.name}への恋わずらいが、つのってきた……（見とれ。${e.name}のどの技でも、吸われやすい）` });
+      this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['ねえ、よけないの？ ……わたしの、好きになってきた？', 'ふふ、目で追ってるの、ばれてるよ♡'])); });
+    }
+    if (n === (L.weakAt ?? 6)) {
+      const wid = ATTR_WEAKNESS[D.attr];
+      if (wid) this.gainWeakness?.(wid, L.weakPct ?? 2, { delay: 0.6 });
+      this.emit('log', 'girlNote', { text: `${e.name}への恋わずらいが、体に刻まれた（ずっと残る）` });
+      this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['もう、わたしの弾じゃないと、だめでしょ？', 'こんなに当たってくれるなんて……刻んであげる♡'])); });
+    }
+    if (n >= (L.captureAt ?? 10) && !e.shotCaptured && !this.bound && !this.solo) {
+      e.shotCaptured = true;   // その階で 1 回
+      this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: `とりこ……${e.name}のもとへ、引き寄せられる`, color: col, size: 22, life: 2.2, wobble: 0.06 });
+      this.emit('log', 'girlNote', { text: `${e.name}の弾に当たり続けて「とりこ」……そのもとへ引き寄せられて、捕まった` });
+      this.pullHeroToward?.(e, 99);
+      const bind = ENEMIES_BY_ID[e.speciesId]?.bindSkills?.[0];
+      this.later(0.6, () => {
+        if (this.bound || this.defeated || !this.exp.units.includes(e) || !bind) return;
+        if (Math.max(Math.abs(e.tx - hero.tx), Math.abs(e.ty - hero.ty)) <= 1) this.startBound(e, bind, true, { answer: 'accept', drainMul: L.captureDrainMul ?? 1.3 });
+      });
+      this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['やっと、来てくれた♡ ……ずっと、わたしの弾を待ってたんだよね', 'つかまえた♡ よけなかったの、あなただよ？'])); });
+    }
+  },
+
+  /** 恋わずらいのぶん、その子のどの技でも吸われやすい（combatEnemy の mpMul・拘束から） */
+  shotLoveMul(e) {
+    const L = this.B.shots?.love;
+    return L && e?.shotLove ? 1 + Math.min(L.max ?? 0.9, (L.drainPer ?? 0.06) * e.shotLove) : 1;
+  },
+
+  /** 外れた（よけられた）：連続が切れる（恋わずらいは残る） */
   shotStreakMiss(e) {
     if (!e) return;
     if ((e.shotStreak ?? 0) >= 2 && this.exp.units.includes(e) && Math.random() < 0.6) this.speak(e, pick(STREAK_BROKE));

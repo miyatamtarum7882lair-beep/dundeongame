@@ -61,19 +61,18 @@ function caught(t, dx, dy, defId = 'npcWarrior', girl = 'nekoMaid') {
   t.c.senseTurn();
   assert.equal(t.run.senseLink?.why, 'near', '2 ターンそばにいて、つながった');
   a.adv.guarantor = false;   // 保証人（見捨てると吸い尽くされる）は、test-spite.mjs で確かめる
-  // 背を向けたまま 2 ターンで、ほどける
+  // 2026-12-01：背を向けても・見えなくなっても、ほどけない（ほどけるのは、冒険者が放される・倒れたときだけ）
   t.hero.setDir(-1, 0);
+  for (let i = 0; i < 5; i++) t.c.senseTurn();
+  assert.ok(t.run.senseLink, '背を向け続けても、ほどけない');
+  t.c.exp.map.isVisible = () => false;
   t.c.senseTurn();
-  assert.ok(t.run.senseLink, '1 ターン背を向けただけでは、まだ');
+  assert.ok(t.run.senseLink, '見えなくなっても、ほどけない');
+  // 見えなくても、効き目は続く（2026-12-01：冒険者のこぼれと、主人公のこぼれ）
+  { const r = Math.random; Math.random = () => 0; const n0 = t.c.spills().length; try { t.c.sensePulse(a, 0.9); } finally { Math.random = r; } assert.ok(t.c.spills().length > n0, '見えなくても、こぼれる'); }
+  t.c.adventurerRelease(a);
   t.c.senseTurn();
-  assert.ok(!t.run.senseLink, '背を向け続けると、ほどける（そばにいても、すぐにはつながり直さない）');
-  t.hero.setDir(1, 0);
-  t.c.senseTurn();
-  t.c.senseTurn();
-  assert.ok(!t.run.senseLink, 'ほどいたあと、しばらくはつながらない');
-  for (let i = 0; i < S.coolTurns + 2; i++) { t.exp.turnCount = (t.exp.turnCount ?? 0) + 1; t.c.senseTurn(); }
-  assert.equal(t.run.senseLink?.why, 'near', 'しばらくして、またそばにいると、つながる');
-  void a;
+  assert.ok(!t.run.senseLink, '放されたら、ほどける');
 }
 // ---- 離れると、ほどける ----
 {
@@ -81,9 +80,10 @@ function caught(t, dx, dy, defId = 'npcWarrior', girl = 'nekoMaid') {
   const { a } = caught(t, 3, 0);
   t.c.senseLink(a, 'watch');
   assert.ok(t.run.senseLink);
+  a.adv.guarantor = false;   // 保証人（離れると吸い尽くされる）は、test-spite.mjs で
   t.hero.moveTo(a.tx - S.breakRange - 1, a.ty);
   t.c.senseTurn();
-  assert.ok(!t.run.senseLink, '離れて、ほどけた');
+  assert.ok(t.run.senseLink, '2026-12-01：離れても、ほどけない（保証人でなければ）');
 }
 // ---- 同じ弱さ・助けたことがある：捕まった瞬間に ----
 {

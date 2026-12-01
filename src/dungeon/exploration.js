@@ -3,7 +3,7 @@
 // 発行するイベント: floorStart / stairs / encounter / stunned / nothing / dungeonClear / turn / unitStep（足音）
 //                   reinforce（敵が増えた） / lured（拘束の声を聞きつけて敵が来る）
 //                   hallOmen（大広間の霧に気づいた） / ambush（大広間で待ち伏せされた）
-import { pickMyWeapon } from '../battle/girls/stage4/brattyMaid.js';
+import { pickBrattyBait } from '../battle/girls/stage4/brattyMaid.js';
 import { foxTrickTriggered } from '../battle/girls/stage4/foxes.js';
 import { pickTreat } from '../battle/girls/stage4/domainGirls.js';
 import { Emitter, clamp } from '../core/util.js';
@@ -187,7 +187,19 @@ export class Exploration extends Emitter {
       this.lurkAtDeadEnds(gen);   // お尻シーフ：行き止まりで待ち伏せ
       this.cagePrisoners(gen);    // 牢獄の区画（ステージ 1）：閉じた牢に、女の子
     }
-    if (!arena && gen.atrium) this.setupAtrium(gen);   // ステージ 1 の最後の階：回廊の上から撃つ子・1 階の子
+    if (!arena && gen.atrium) this.setupAtrium(gen);
+    if (!arena && gen.mansion?.perch?.length) {
+      // 屋敷の回廊（2026-12-01）：回廊の上にいる子の一部は、上から撃つだけで降りてこない（主人公が回廊・階段に来ると、ふつうに戦う）
+      for (const u of this.units) if (u.kind === 'enemy' && this.map.onBalcony?.(u.tx, u.ty) && Math.random() < (this.B.mansionHeight?.perchChance ?? 0.6)) u.perch = true;
+      let added = 0;
+      for (const p of [...gen.mansion.perch].sort(() => Math.random() - 0.5)) {
+        if (added >= (this.B.mansionHeight?.perchMax ?? 3)) break;
+        if (Math.random() >= (this.B.mansionHeight?.perchSpawn ?? 0.25) || this.unitAt(p.x, p.y)) continue;
+        const sp = gen.enemySpawns?.[Math.floor(Math.random() * Math.max(1, gen.enemySpawns.length))]?.species;
+        const u = sp ? this.spawnEnemy(sp, p.x, p.y) : null;
+        if (u) { u.perch = true; u.setDir?.(0, 1); added += 1; }
+      }
+    }   // ステージ 1 の最後の階：回廊の上から撃つ子・1 階の子
     if (!arena) this.placeStageBoss(floor);   // ステージのボス（最後の階。ボスの庭園なら玉座に）
     if (!arena) this.placeCasinoTables(floor);   // 繁華街の最後の階：カジノの台（スロット・ルーレット・ハイ＆ロー）
     if (!arena) this.announceTerrain(gen);   // ステージ 2 の地形（草原・森・川辺・姫の庭園）
@@ -327,8 +339,8 @@ export class Exploration extends Emitter {
    */
   terrainOptions(nextFloor) {
     const SC = stageCfg(this.B, this.save.currentRun.stageId);
-    if (!SC?.terrains || (this.dcfg.layout && this.dcfg.layout !== 'meadow' && this.dcfg.layout !== 'district')) return [];   // 草原・繁華街と、部屋と通路の迷宮（ステージ 1）
-    if ((SC.bossMap || this.dcfg.layout === 'district') && nextFloor >= (this.dcfg.floorsPerDungeon ?? Infinity)) return [];   // 最後の階（ボスの庭園・カジノの館）
+    if (!SC?.terrains || (this.dcfg.layout && !['meadow', 'district', 'mansion'].includes(this.dcfg.layout))) return [];   // 2026-12-01：屋敷も   // 草原・繁華街と、部屋と通路の迷宮（ステージ 1）
+    if ((SC.bossMap || this.dcfg.layout === 'district' || this.dcfg.layout === 'mansion') && nextFloor >= (this.dcfg.floorsPerDungeon ?? Infinity)) return [];   // 屋敷：主の間   // 最後の階（ボスの庭園・カジノの館）
     return pickTerrainChoices(SC.terrains, SC.terrainChoices ?? 2);
   }
 
@@ -388,10 +400,13 @@ export class Exploration extends Emitter {
     const rooms = (gen.rooms ?? []).filter((r) => !r.hall
       && !(gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h));
     const onStairs = (x, y) => this.map.stairs && this.map.stairs.x === x && this.map.stairs.y === y;
+    // 2026-12-01：捧げの泉（屋敷の源泉など、先に決まっている泉）と重ならない（2 マスあける）
+    const fz = gen.mansion?.fountain;
+    const nearFountain = (x, y) => fz && Math.max(Math.abs(fz.x - x), Math.abs(fz.y - y)) <= 2;
     for (const r of rooms.sort(() => Math.random() - 0.5)) {
       const x = r.x + Math.floor(r.w / 2);
       const y = r.y + Math.floor(r.h / 2);
-      if (!this.map.isWalkable(x, y) || this.unitAt(x, y) || onStairs(x, y)) continue;   // 2026-12-01：階段の上には店を開かない（道がふさがる）
+      if (!this.map.isWalkable(x, y) || this.unitAt(x, y) || onStairs(x, y) || nearFountain(x, y)) continue;   // 2026-12-01：階段の上には店を開かない（道がふさがる）・泉のそばにも
       this.merchant = this.spawn({ kind: 'npc', speciesId: 'merchant', name: '行商ちゃん', spriteId: 'gyousyoumaid', color: '#ffd36b' }, x, y);
       return this.merchant;
     }
@@ -400,7 +415,7 @@ export class Exploration extends Emitter {
       for (const r of [...rooms, ...(gen.rooms ?? [])]) {   // 大広間しか無い階なら、大広間でも
         for (let y = r.y; y < r.y + r.h; y++) {
           for (let x = r.x; x < r.x + r.w; x++) {
-            if (!this.map.isWalkable(x, y) || this.unitAt(x, y) || onStairs(x, y)) continue;
+            if (!this.map.isWalkable(x, y) || this.unitAt(x, y) || onStairs(x, y) || nearFountain(x, y)) continue;
             this.merchant = this.spawn({ kind: 'npc', speciesId: 'merchant', name: '行商ちゃん', spriteId: 'gyousyoumaid', color: '#ffd36b' }, x, y);
             return this.merchant;
           }
@@ -1242,6 +1257,8 @@ export class Exploration extends Emitter {
       const y = r.y + Math.floor(r.h / 2);
       if (this.map.tileAt(x, y) !== TILE.FLOOR || this.unitAt(x, y) || this.specialTiles.some((t) => t.x === x && t.y === y)) continue;
       if (this.pickups?.some((p) => p.x === x && p.y === y) || (st && Math.max(Math.abs(st.x - x), Math.abs(st.y - y)) <= 1)) continue;
+      const m = this.merchant;   // 2026-12-01：行商ちゃんの店と重ならない（2 マスあける）
+      if (m && Math.max(Math.abs(m.tx - x), Math.abs(m.ty - y)) <= 2) continue;
       return { x, y, offered: 0 };
     }
     return null;
@@ -1426,6 +1443,16 @@ export class Exploration extends Emitter {
       this.emit('stairs', { isExit: this.save.currentRun.floor >= this.dcfg.floorsPerDungeon });
     }
     this.onStairs = on;
+  }
+
+  /**
+   * ターンの外で、見た目の進み具合を巻き戻す（運ばれる・大釜・泉など。busySec を張り直す）前に：みんなをいまのマスに留める（2026-12-01）
+   *   留めないと、そのターンに歩いた子が「前のマス」へ戻って、場面のあいだ、ゆっくり滑り直して見えた
+   */
+  holdBusy(sec) {
+    for (const u of [this.hero, ...this.units]) { if (u && !u.glide) { u.fromX = u.tx; u.fromY = u.ty; } }
+    this.busyTotal = sec;
+    this.busySec = sec;
   }
 
   // 見た目の進み具合（0〜1）
@@ -1650,6 +1677,28 @@ export class Exploration extends Emitter {
     return false;
   }
 
+  /**
+   * 段差（2026-12-01。屋敷の高台・湯船）：高いほうへは、段（DECO.STEPS）からしか上れない。上れなければ true（知らせる）。
+   *   低いほうへは、どこからでも飛び降りられる（飛び降りた、と知らせる）
+   */
+  heightBlock(x0, y0, x1, y1) {
+    const m = this.map;
+    if (!m.height) return false;
+    const h0 = m.heightAt(x0, y0);
+    const h1 = m.heightAt(x1, y1);
+    if (h1 > h0 && m.decoAt(x1, y1) !== DECO.STEPS && m.decoAt(x0, y0) !== DECO.STEPS) {
+      const hb = this.combat.body(this.hero);
+      this.combat.fx({ type: 'callout', x: hb.x, y: this.combat.head(this.hero).y - 60, text: '段差が高くて、上れない……（段から）', color: '#e8d8ff', size: 15, life: 1.0, rise: 6 });
+      return true;
+    }
+    if (h1 < h0 && m.decoAt(x1, y1) !== DECO.STEPS && m.decoAt(x0, y0) !== DECO.STEPS) {
+      const hb = this.combat.body(this.hero);
+      this.combat.fx({ type: 'callout', x: hb.x, y: this.combat.head(this.hero).y - 60, text: '飛び降りた', color: '#e8d8ff', size: 14, life: 0.8, rise: 6 });
+      this.combat.emit('se', { id: 'heelStep', gain: 0.8 });
+    }
+    return false;
+  }
+
   // ---- 主人公の行動 ----
   doMove(dx, dy, shift) {
     if (!dx && !dy) return false;
@@ -1664,6 +1713,7 @@ export class Exploration extends Emitter {
     // スラム街：がれきの壁を叩く（2 回で崩れる。縦・横だけ）
     if ((!dx || !dy) && this.isRubble(hero.tx + dx, hero.ty + dy)) return this.smashRubble(hero.tx + dx, hero.ty + dy);
     if (!canStep(this.walk, hero.tx, hero.ty, dx, dy)) return false;   // 壁。ターンは進まない
+    if (this.heightBlock(hero.tx, hero.ty, hero.tx + dx, hero.ty + dy)) return false;   // 段差（2026-12-01）：上るのは段からだけ。ターンは進まない
     // 踏みしだきの躾け：足がもつれて転ぶ（ターンを使う）
     if (!this.unitAt(hero.tx + dx, hero.ty + dy) && this.combat.stumbleCheck()) return this.doWait();
     // 付けられ物（2026-12-01。combatGear.js）：首輪とリード（離れられない）・太もものガーター（足がもつれる）
@@ -2469,12 +2519,17 @@ export class Exploration extends Emitter {
     if (this.combat.bound?.binders.some((b) => b.unit === e) || this.combat.defeated) return;
     // 相方とチャームポイントをこすり合わせている間は、動かない
     if (e.bonding) return;
+    // 冒険者を吸っている最中は、何よりも先に、その場で吸い続ける（2026-12-01：前は、こぼれ拾い・組の動き・女の子ごとのしくみなどが先に動いて、
+    //   冒険者から離れてしまい、捕まえた次の番に拘束が解けていた）
+    if (e.npcHold && this.huntAdventurer(e, boundPhase)) return;
+    if (this.combat.girlOtherAct?.(e)) return;   // ほかの子のしくみ（2026-12-01：同期した人形のもとへ寄って、いちゃいちゃ）
     // 繁華街：座っている子・うたた寝の子・踊っている子（combatDistrict.js）
     if (this.combat.districtAct?.(e, boundPhase)) return;
     if (e.stunTurns > 0) {
       e.stunTurns -= 1;   // ひるみ中は動かない
       return;
     }
+    if (this.combat.warpAct?.(e)) return;   // 予告したワープ：その子の行動として、印のマスへ引き寄せる（2026-12-01。combatDomain.js）
     // 大娼館：お出迎えの列の子は、主人公が前を通るまで並んで待つ。前を向いて通ると見せつけ、背を向けると後ろから
     if (e.greeter && !e.greeterFree) {
       const hero = this.hero;
@@ -2641,10 +2696,10 @@ export class Exploration extends Emitter {
       pickTreat(this.combat, pk);
       return;
     }
-    if (pk.kind === 'myWeapon') {
-      // 奪われた武器（2026-12-01。生意気なネコメイド）：踏めば取り戻せる。「取りに来て？」の罠なら、そのまま捕まる
+    if (pk.kind === 'brattyBait') {
+      // おあずけの雫（2026-12-01。生意気なネコメイド）：踏めば雫は戻る。彼女がとなりにいれば、そのまま胸でおさえこまれる
       this.pickups = this.pickups.filter((p) => p !== pk);
-      pickMyWeapon(this.combat, pk);
+      pickBrattyBait(this.combat, pk);
       return;
     }
     if (pk.kind === 'chest') {

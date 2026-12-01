@@ -4,7 +4,7 @@
 //     見入る（吸われている冒険者にカーソルを合わせ続けて watchSec 秒）・そばにいる（nearRange マス以内に nearTurns ターン）・
 //     同じ弱さ（吸っている部位の「◯◯に弱い」が weakAt% 以上）・助けたことがある（同じ冒険者を、前に助けた。ゲームをまたぐ）・
 //     誘いを受ける（吸っている子が床に置いた桃色の印に、自分から乗る）
-//   ほどける条件（どれか 1 つ）：breakRange マスより離れる・その冒険者が放される／助けられる／倒れる・背を向けたまま backTurns ターン
+//   ほどける条件：その冒険者が放される／助けられる／倒れる（2026-12-01：前は、離れる・背を向けるでもほどけた。見えなくなっても続く）
 //   つながっているあいだ：
 //     耳の共有：冒険者が吸われるたび、その音が主人公の耳元（冒険者のいる側の耳だけ）で鳴り、我慢が少し減る。続くと「耳が弱い」が少しずつ上がる
 //     まき散らし：吸われている冒険者から、経験値（水色の雫）がこぼれる（つながっていなくても）。女の子が拾うと育ち、主人公が拾うと冒険者に戻る。
@@ -14,6 +14,7 @@
 import { chebyshev } from '../dungeon/gridMath.js';
 import { ATTR_WEAKNESS } from '../data/weaknesses.js';
 import { weakPct } from './weakness.js';
+import { lxSyncThread } from './girls/stage4/others.js';
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const SS = (c) => c.B.senseShare;
@@ -90,7 +91,6 @@ export const senseShareMethods = {
     const run = this.save.currentRun;
     if (!run.senseLink) return;
     run.senseLink = null;
-    if (a?.adv && (why === 'far' || why === 'back') && this.guarantorFail?.(a)) return;   // 保証人を見捨てた：その場で吸い尽くされる（combatSpite.js）
     if (a?.adv && (why === 'far' || why === 'back')) { a.adv.senseNear = 0; a.adv.senseCool = (this.exp.turnCount ?? 0) + (SS(this)?.coolTurns ?? 3); }   // 自分で離れた・目をそらした：しばらく、そばにいてもつながらない
     if (why === 'switch') return;
     const hero = this.exp.hero;
@@ -153,17 +153,10 @@ export const senseShareMethods = {
     const hero = this.exp.hero;
     const turn = this.exp.turnCount ?? 0;
     if (run.senseInvite && (turn > run.senseInvite.until || !this.exp.units.some((u) => u.id === run.senseInvite.advId && u.adv?.binders.length))) run.senseInvite = null;
-    // ほどける
+    // ほどける（2026-12-01：見えなくなっても・離れても・背を向けても、ほどけない。ほどけるのは、冒険者が放される・助けられる・倒れたときだけ（senseLinked））
+    //   保証人は、じっくりいたぶられる。主人公が離れるほど、主人公のこぼれ・弱さが大きくなる（combatSpite.guarantorTurn）
     const linked = this.senseLinked();
-    if (linked) {
-      const L = run.senseLink;
-      if (chebyshev(linked.tx, linked.ty, hero.tx, hero.ty) > S.breakRange) { this.senseUnlink('far', linked); }
-      else {
-        const back = (linked.tx - hero.tx) * hero.dir.dx + (linked.ty - hero.ty) * hero.dir.dy < 0;
-        L.back = back ? (L.back ?? 0) + 1 : 0;
-        if (L.back >= S.backTurns) this.senseUnlink('back', linked);
-      }
-    }
+    if (linked?.adv?.guarantor) this.guarantorTurn?.(linked);
     // つながる（そばにいる・同じ弱さ）
     for (const a of this.exp.units) {
       if (a.kind !== 'adventurer' || !a.adv) continue;
@@ -225,7 +218,7 @@ export const senseShareMethods = {
     if (!S || !a?.adv || this.defeated) return;
     const linked = this.senseLinked() === a;
     const seen = this.exp.map.isVisible(a.tx, a.ty);
-    if (seen) {
+    if (seen || linked) {   // 2026-12-01：つながっていれば、見えなくても（こぼれ・主人公のこぼれ）
       const P = S.npcSpill;
       const n = Math.random() < P.chance ? 1 + (prog >= P.lateAt ? 1 : 0) : 0;
       const made = n ? this.npcSpill(a, n) : 0;
@@ -353,7 +346,7 @@ export const senseShareMethods = {
   /** 糸の描画用（ui/dungeonView.js）：つながっている冒険者と、強さ（0〜1：吸われ具合） */
   senseThread() {
     const L = this.save.currentRun.senseLink;
-    if (!L) return null;
+    if (!L) return lxSyncThread(this);   // 同期した人形（2026-12-01。girls/stage4/others.js）
     const a = this.exp.units.find((u) => u.kind === 'adventurer' && u.id === L.advId);
     if (!a?.adv) return null;
     return { a, k: 1 - (a.adv.vigor ?? 1), color: this.theme(a.adv.binders[0] ?? a).main };

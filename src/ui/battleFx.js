@@ -196,11 +196,12 @@ function drawBreath(g, it) {
 }
 
 function drawRing(g, it, t) {
-  const r = 10 + (it.r - 10) * (1 - Math.pow(1 - t, 2));
+  // shrink（2026-12-01）：外から内へ、しぼむ輪（ため）。r → r1
+  const r = it.shrink ? it.r + ((it.r1 ?? 10) - it.r) * t * t : 10 + (it.r - 10) * (1 - Math.pow(1 - t, 2));
   g.save();
   g.translate(it.x, it.y);
   g.scale(1, it.squash);
-  g.globalAlpha = it.alpha * (1 - t);
+  g.globalAlpha = it.alpha * (it.shrink ? Math.min(1, t * 4) * (1 - t * 0.5) : 1 - t);
   if (it.glow) g.globalCompositeOperation = 'lighter';
   g.strokeStyle = it.color;
   g.lineWidth = it.width * (1 - t) + 1;
@@ -743,7 +744,7 @@ export class BattleFx {
         this.push({
           kind: 'ring', x: e.x, y: e.y, r: e.r ?? 50, color: e.color ?? '#ffc2e0',
           width: e.width ?? 4, squash: e.squash ?? 1, alpha: e.alpha ?? 0.45,
-          fill: e.fill ?? false, glow: e.glow ?? false, age: 0, life: e.life ?? 0.32
+          fill: e.fill ?? false, glow: e.glow ?? false, shrink: e.shrink ?? false, r1: e.r1, age: 0, life: e.life ?? 0.32
         });
         break;
       case 'breath': {

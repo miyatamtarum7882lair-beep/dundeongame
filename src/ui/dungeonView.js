@@ -754,7 +754,10 @@ export class DungeonView {
         if (!map.explored[i]) continue;
         const t = map.tiles[i];
         if (t === TILE.WALL) continue;
-        if (mansion) drawMansionFloor(this, g, map, exp, x, y, t === TILE.STAIRS, time);
+        if (mansion) {
+          drawMansionFloor(this, g, map, exp, x, y, t === TILE.STAIRS, time);
+          if (map.deco[i] === DECO.STEPS && t !== TILE.STAIRS) this.drawSteps(g, x, y);   // 回廊・高台・湯船の段（2026-12-01）
+        }
         else if (city) drawDistrictFloor(g, T, x, y, map.deco[i], cityT, t === TILE.STAIRS, time);
         else if (meadow) this.drawMeadowFloor(g, x, y, map.deco[i], t === TILE.STAIRS);
         else if (brothel) {
@@ -771,6 +774,7 @@ export class DungeonView {
         // 2026-11-29：リアルに（床の質感・壁ぎわの影。ui/mapRealism.js）
         if (t !== TILE.STAIRS) drawFloorTexture(g, texKind, x, y, T);
         drawWallShadow(g, map, x, y, T, meadow ? 0.28 : 0.5);
+        if (map.height) drawHeight(g, map, x, y, T);   // 高さ（2026-12-01。屋敷の回廊・高台・湯船）
         if (!map.visible[i]) this.dim(g, x, y, dimKind);
       }
     }
@@ -801,7 +805,7 @@ export class DungeonView {
         const i = y * map.w + x;
         if (!map.explored[i] || map.tiles[i] !== TILE.WALL || !map.edge[i]) continue;
         if (brothel && map.deco[i] === DECO.MIRROR) this.drawMirrorWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time, Boolean(grand && grand.x === x && grand.y === y));
-        else if (mansion && map.deco[i] !== DECO.WATER && map.deco[i] !== DECO.SHELF && map.deco[i] !== DECO.TABLE) drawMansionWall(this, g, map, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time);
+        else if (mansion && map.deco[i] !== DECO.WATER && map.deco[i] !== DECO.SHELF && map.deco[i] !== DECO.TABLE && map.deco[i] !== DECO.RAIL) drawMansionWall(this, g, map, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time);
         else if (city) { if (!drawDistrictWall(g, T, x, y, map.deco[i], map.tileAt(x, y + 1) !== TILE.WALL, cityT, time)) this.drawCityWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time); }
         else if (meadow && map.deco[i] === DECO.WATER) this.drawMeadowWater(g, x, y, time);   // 川辺の川・庭園の堀
         else if (meadow && map.deco[i] === DECO.HEDGE) this.drawMeadowHedge(g, x, y, time);   // お花畑の生け垣
@@ -986,12 +990,45 @@ function drawSenseInvite(g, exp, T, time) {
 }
 
 /** 感覚共有の糸（2026-11-30）：主人公の胸と、つながった冒険者の胸を結ぶ、たわんだ桃色の糸。冒険者から主人公へ、小さなハートが流れてくる */
+/**
+ * 高さ（2026-12-01）：高い床は少し明るく、南と横の段差の縁に影（落ちる側が暗い）。低い床は暗く沈める。点滅はさせない
+ */
+function drawHeight(g, map, x, y, T) {
+  const hh = map.heightAt(x, y);
+  const px = x * T;
+  const py = y * T;
+  if (hh > 0) {
+    g.fillStyle = 'rgba(255, 240, 250, 0.10)';
+    g.fillRect(px, py, T, T);
+    // 下（南）が低い：段差の縁。濃い影の帯
+    if (map.isWalkable(x, y + 1) && map.heightAt(x, y + 1) < hh) {
+      g.fillStyle = 'rgba(40, 10, 30, 0.45)';
+      g.fillRect(px, py + T - 10, T, 10);
+      g.fillStyle = 'rgba(255, 220, 240, 0.35)';
+      g.fillRect(px, py + T - 11, T, 2);
+    }
+    for (const sx of [-1, 1]) {
+      if (map.isWalkable(x + sx, y) && map.heightAt(x + sx, y) < hh) {
+        g.fillStyle = 'rgba(40, 10, 30, 0.30)';
+        g.fillRect(sx < 0 ? px : px + T - 5, py, 5, T);
+      }
+    }
+  } else if (hh < 0) {
+    g.fillStyle = 'rgba(20, 30, 60, 0.30)';
+    g.fillRect(px, py, T, T);
+    if (map.isWalkable(x, y - 1) && map.heightAt(x, y - 1) > hh) {
+      g.fillStyle = 'rgba(10, 10, 30, 0.40)';
+      g.fillRect(px, py, T, 8);
+    }
+  }
+}
+
 function drawSenseThread(g, exp, T, p, time, spriteH) {
   const th = exp.combat?.senseThread?.();
   const hero = exp.hero;
   if (!th || !hero) return;
   const a = th.a;
-  if (!exp.map.isVisible(a.tx, a.ty)) return;
+  const seen = exp.map.isVisible(a.tx, a.ty);   // 2026-12-01：見えなくても、つながっていれば糸は見える（薄く）
   const hf = tileFeet(hero.renderTile(p).x, hero.renderTile(p).y, T);
   const af = tileFeet(a.renderTile(p).x, a.renderTile(p).y, T);
   const x0 = hf.x; const y0 = hf.y - spriteH * 0.45;
@@ -1002,6 +1039,7 @@ function drawSenseThread(g, exp, T, p, time, spriteH) {
   const k = Math.max(0, Math.min(1, th.k ?? 0));
   const pulse = 0.55 + 0.45 * Math.sin(time * (3 + 4 * k));
   g.save();
+  g.globalAlpha = seen ? 1 : 0.45;
   g.globalCompositeOperation = 'lighter';
   g.strokeStyle = th.color ?? '#ff7ab8';
   g.shadowColor = th.color ?? '#ff7ab8';

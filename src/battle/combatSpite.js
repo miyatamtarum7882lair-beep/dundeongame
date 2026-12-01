@@ -6,7 +6,8 @@
 //      主人公の反対側へ回り込んでから迫る（主人公が逃げる先が、その袋小路になる）。階段に向かうと、ひとりが階段の前をふさぐ
 //   13 最後のひとつ狙い：レベルが低く、残っている能力が 1 種類だけになると、全員がそれを狙う（技が当たるたびに、それを取る）
 //   14 空っぽ認定：レベルが低く、能力をすべて取り切られると「空っぽ」。そのあとは、技が当たるたびに永続デバフ（◯◯に弱い）が刻まれる
-//   18 保証人：感覚共有でつながった冒険者が「保証人」にされる。主人公が離れて（目をそらして）つながりがほどけると、その冒険者が代わりに吸い尽くされる
+//   18 保証人：感覚共有でつながった冒険者が「保証人」にされる。すぐには吸い尽くされず、じっくりいたぶられる（2026-12-01）。
+//      主人公が保証人から離れるほど、主人公のこぼれ・弱さ・我慢の削れが大きくなる（guarantorTurn）
 //   いちばん嫌な行動（spiteWeights・spiteDenyKey）：弱い部位の技・我慢が少ないときの拘束・背中からの技・拾い戻そうとしている雫の横取り
 import { chebyshev } from '../dungeon/gridMath.js';
 import { ATTR_WEAKNESS } from '../data/weaknesses.js';
@@ -25,8 +26,10 @@ const HERD_LINES = ['そっちは、行き止まりだよ♡', 'みんな、あ�
 const GUARD_LINES = ['どこ行くの？ ……出口は、こっちじゃないよ♡', '帰さないよ♡ まだ、残ってるでしょ？'];
 const LAST_LINES = ['あと、これだけだね♡', '最後のひとつ……みんなで、もらっちゃお♡', 'ねえ、それ、最後でしょ？ ……ちょうだい♡'];
 const EMPTY_LINES = ['もう、なんにも残ってないね♡ ……じゃあ、体に刻んであげる', '空っぽ♡ ……でも、まだ感じられるでしょ？', '取るものが無くなっても、終わりじゃないよ♡'];
-const GUARANTOR_LINES = ['この子、あなたの保証人ね♡ ……逃げたら、この子からぜんぶ', 'つながっちゃったね♡ じゃあ、この子は人質。……離れたら、わかるよね？'];
-const GUARANTOR_FAIL = ['逃げたね♡ ……じゃあ、約束どおり、この子から', '見捨てたんだ♡ ……いいよ、この子、ぜんぶもらうね', 'あーあ。あなたのせいで、空っぽ♡'];
+const GUARANTOR_LINES = ['この子、あなたの保証人ね♡ ……すぐには終わらせないから、そばで見てて', 'つながっちゃったね♡ じゃあ、この子は人質。……離れたら、そのぶんあなたがこぼれるよ？'];
+const GUARANTOR_FAR = ['離れちゃうの？ ……この子は、まだ全部は吸わないよ♡ そのかわり、あなたがこぼれるの', '遠くにいても、この子のぶん、ちゃんと払ってもらうからね♡', 'ほら、離れるほど、あなたのほうが溶けてく♡'];
+const GUARANTOR_TEASE = ['保証人さん、まだまだ吸わせてもらうね……ゆっくり♡', 'すぐには終わらせないよ？ この子は、あなたの保証人だもん♡', 'ほら、見てて。……じっくり、いじめてあげる'];
+export { GUARANTOR_TEASE };
 
 export const spiteMethods = {
   // ================= 3 蹴り飛ばし =================
@@ -317,29 +320,43 @@ export const spiteMethods = {
     const ab = this.body(a);
     this.fx({ type: 'callout', delay: 0.9, x: ab.x, y: this.head(a).y - 140, text: '保証人にされた……', color: '#ffd36b', size: 18, life: 2.2 });
     this.later(1.2, () => { if (this.exp.units.includes(e)) this.speak(e, pick(GUARANTOR_LINES)); });
-    this.emit('log', 'girlNote', { text: `${a.name}が「保証人」にされた（離れたり、目をそらし続けたりしてつながりがほどけると、${a.name}が代わりに吸い尽くされる）` });
+    this.emit('log', 'girlNote', { text: `${a.name}が「保証人」にされた（すぐには吸い尽くされず、じっくりいたぶられる。主人公が離れるほど、主人公のこぼれ・弱さが大きくなる）` });
   },
 
-  /** 見捨てた（senseUnlink：far・back から）：保証人が、その場で吸い尽くされる */
-  guarantorFail(a) {
+  /**
+   * 保証人（2026-12-01 作り直し。前は、離れるとその場で吸い尽くされた）：ターンごと（senseTurn から）。
+   *   保証人はじっくりいたぶられる（吸われる速さ ×slowMul：combatAdventurer）。主人公が保証人から離れるほど、主人公にのしかかる：
+   *   near マスより 1 マス遠いごとに k が 1。こぼれ（spillPer × k の確率で、1 + floor(k / 2) つ。spillMax まで）・
+   *   その子の部位の弱さ（weakPer × k %。weakMax まで）・我慢（mpPer × k）
+   */
+  guarantorTurn(a) {
+    const G = SP(this)?.guarantor;
     const st = a?.adv;
-    if (!st?.guarantor || st.down > 0 || !st.binders.length) return false;
-    st.guarantor = false;
+    if (!G || !st?.guarantor || st.down > 0 || !st.binders.length || this.defeated || this.bound) return;
     const e = st.binders[0];
-    const ab = this.body(a);
-    const th = this.theme(e);
-    this.fx({ type: 'callout', x: ab.x, y: this.head(a).y - 140, text: '保証人が、代わりに……', color: th.main, size: 22, life: 2.0, wobble: 0.08 });
-    for (const b of st.binders) this.fx({ type: 'flow', from: { x: ab.x, y: ab.y - 20 }, to: { x: this.body(b).x, y: this.head(b).y + 10 }, shapes: ['heart', 'heartLine', 'dot'], colors: [th.main, th.glow, '#ffffff'], count: 40, size: [4, 10], life: 1.0, glow: true });
-    this.fx({ type: 'wash', color: th.main, alpha: 0.25, mode: 'edge', life: 1.2, inSec: 0.05 });
-    this.emit('se', { id: 'npcGulp', tx: a.tx, ty: a.ty, gain: 1.2, params: { attr: e.npcAttr, k: 1 } });
-    this.speak(e, pick(GUARANTOR_FAIL));
-    // 一気に吸い尽くす（吸った子は、残りのぶん育つ）
-    st.elapsed = Math.max(1, st.drainSec ?? 50);
-    st.vigor = 0;
-    this.adventurerPulse?.(a, 3, 1);
-    this.adventurerEmptied(a, e);
-    this.emit('log', 'girlNote', { text: `${a.name}を見捨てた……保証人として、その場で吸い尽くされた` });
-    return true;
+    const hero = this.exp.hero;
+    const d = chebyshev(a.tx, a.ty, hero.tx, hero.ty);
+    const k = Math.max(0, d - (G.near ?? 2));
+    st.guarantorK = k;
+    if (k <= 0) return;
+    const hb = this.body(hero);
+    // 我慢
+    this.gimmickDrain?.(e, Math.min(0.06, (G.mpPer ?? 0.004) * k), e.npcAttr ?? null, '保証人の分', { noFinish: true, quiet: true });
+    // 弱さ（その子が吸っている部位）
+    const wid = ATTR_WEAKNESS[e.npcAttr];
+    if (wid) this.gainWeakness?.(wid, Math.min(G.weakMax ?? 3, (G.weakPer ?? 0.3) * k), { quiet: true });
+    // こぼれ
+    if (Math.random() < Math.min(1, (G.spillPer ?? 0.15) * k)) {
+      const n = Math.min(G.spillMax ?? 3, 1 + Math.floor(k / 2));
+      this.spillFrom?.(e, n, { near: true, noCallout: true, label: '保証人から離れたぶん、こぼれた', log: `保証人から離れたぶん、経験値がこぼれた（${d} マス・${n} つ）` });
+    }
+    // 離れるほど、言葉でもいたぶる
+    st.guarantorNoteK ??= 0;
+    if (k > st.guarantorNoteK) {
+      st.guarantorNoteK = k;
+      this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 100, text: `保証人から離れるほど……（${d} マス。こぼれ・弱さが重くなる）`, color: '#ffd36b', size: 16, life: 1.6 });
+      if (this.exp.units.includes(e)) this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(GUARANTOR_FAR)); });
+    } else if (k < st.guarantorNoteK) st.guarantorNoteK = k;
   },
 
   // ================= いちばん嫌な行動 =================

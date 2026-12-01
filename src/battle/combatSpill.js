@@ -569,7 +569,8 @@ export const spillMethods = {
       this.emit('log', 'girlNote', { text: '小さくされたまま、こぼれ拘束……こぼれる量も、続く長さも、能力のこぼれやすさも、ずっと大きい' });
     }
     const bo = sp.boost ?? {};   // スキルウェブ・壁ぎわ（spillBindBoost）
-    if (sp.sec >= K.maxSec + (mod.secAdd ?? 0) + (small?.secAdd ?? 0) + (bo.secAdd ?? 0)) {
+    // 満足して離す。ただし、自分から離れられない（selfLocked・あきらめ）あいだは、果てるまで続く（我慢も残さない：combatBindPulse）
+    if (sp.sec >= K.maxSec + (mod.secAdd ?? 0) + (small?.secAdd ?? 0) + (bo.secAdd ?? 0) && !bound.selfLocked && !bound.giveUp) {
       this.speak(e, '……ぜんぶ出たね♡ みんなに拾われる前に、取り返せるかな？');
       this.escapeBound('release');
       return;

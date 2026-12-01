@@ -469,4 +469,18 @@ const withRandom = (v, fn) => {
   assert.ok(t.a.adv.drainSec >= R.drainSec[0] * (t.a.adv.def.vigor ?? 1) * R.ranks.rare.drainMul - 1e-9);
 }
 
+// 2026-12-01：吸っている子は、自分の番に動かない（前は、シーフ系統がこぼれを拾いに行くなどで離れ、捕まえた次の番に解けていた）
+{
+  const t = setup({ species: 'thiefChan' });
+  const { exp, c, a, e } = t;
+  c.adventurerBind(e, a);
+  assert.equal(e.npcHold, a);
+  c.spillFrom?.(e, 2, { near: true, noCallout: true, quiet: true });   // こぼれを拾いに行きたくなる
+  const at = `${e.tx},${e.ty}`;
+  for (let i = 0; i < 4; i++) { c.planIntents?.(); exp.actEnemy(e, false); c.adventurerUpdate(1); }
+  assert.equal(`${e.tx},${e.ty}`, at, '吸っている子は、その場で吸い続ける');
+  assert.equal(e.npcHold, a, 'まだ吸っている');
+  assert.deepEqual(a.adv.binders, [e]);
+}
+
 console.log('adventurer: ok');

@@ -437,6 +437,7 @@ export const bindPulseMethods = {
       * this.synergyDrainMul(u)   // エリートの昂り・美食家・群れの長（combatElite.js）
       * this.linkDrainMul(u)   // 連携：まわり 8 マスの同じ系統（combatLink.js）
       * this.girlUnitMul(u)    // 踊り子の声援の舞
+      * (this.shotLoveMul?.(u) ?? 1)   // 恋わずらい（2026-12-01）
       * (maids >= 2 && ENEMIES_BY_ID[u.speciesId]?.maid ? B.memory.maidChorusMul : 1);   // メイドの合唱
     const press = this.selfPress.drainMulFor(u) * weakShareMulFor(this.p, u.speciesId, b.attr, B);   // 自分から押し付けている・教え合った弱点
     const drainMul = evolved * cond * formation * bond * press;
@@ -461,8 +462,9 @@ export const bindPulseMethods = {
     let amount = Math.min(hs.mp, Math.max(1, Math.round(B.bound.mpPerSec / this.tuning().bindLen * durationSec * k * edge.mp * drainTakenMul(this.save, B) * this.weakDrainMul(b.attr))));   // 技能「吸われにくい体」・永続デバフ「◯◯に弱い」
     if (edge.floor) amount = Math.max(0, Math.min(amount, hs.mp - 1));   // 寸止め：絶頂させない
     // こぼれ拘束（2026-11-29）：果てない。我慢は少ししか削れず、最大値の mpKeep より下がらない
+    //   2026-12-01：自分から離れられない（selfLocked：押し付け・あきらめ）あいだは、果てるまで続く拘束なので、残さない（前は、果てられずに永遠に続いた）
     const SB = bound.spill ? B.girls.soleImp.spill.spillBind : null;
-    if (SB) amount = Math.max(0, Math.min(Math.round(amount * SB.mpMul), hs.mp - Math.max(this.mpFloor() + 1, Math.ceil(hs.maxMp * SB.mpKeep))));
+    if (SB && !bound.selfLocked && !bound.giveUp) amount = Math.max(0, Math.min(Math.round(amount * SB.mpMul), hs.mp - Math.max(this.mpFloor() + 1, Math.ceil(hs.maxMp * SB.mpKeep))));
     amount = this.limitCap(amount);   // 限界（2026-12-01）：焦らしながら、ゆっくり削る
     hs.mp -= amount;
     this.eco.wearGear([b]);   // その部位の装備が溶かされていく

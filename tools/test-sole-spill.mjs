@@ -430,6 +430,25 @@ for (const id of ['spillDrop', 'spillSkill', 'spillNode', 'spillPick', 'spillReg
   for (let i = 0; i < 4 && t.c.bound; i++) { t.c.boundUpdate(1); t.c.boundSecond(); }
   assert.ok(!t.c.bound, `${K.maxSec} 秒で、満足して離す`);
 }
+// 2026-12-01：こぼれ拘束のまま、自分から離れられなくなった（押し付け・あきらめ）：前は果てられず、離されもせず、永遠に続いた
+for (const how of ['selfLocked', 'giveUp']) {
+  const t = setup();
+  t.c.later = (_s, fn) => fn();
+  const e = put(t, 'soleImp', 1);
+  t.c.hs.mp = t.c.hs.maxMp;
+  t.c.heroAtWall = () => false;
+  t.c.startBound(e, 'soleSpillBind', true, { answer: 'charge', drainMul: 1 });
+  assert.ok(t.c.bound?.spill);
+  t.c.bound.selfLocked = true;
+  if (how === 'giveUp') t.c.bound.giveUp = true;
+  let sec = 0;
+  for (; sec < 600 && t.c.bound; sec++) {
+    t.c.boundUpdate(1);
+    t.c.boundSecond();
+    t.c.climax.update?.(1);
+  }
+  assert.ok(!t.c.bound || t.c.climax.isClimax() || t.c.limitOn?.() || t.c.hs.mp <= 1, `${how}：こぼれ拘束でも、果てまで進む（${sec} 秒・我慢 ${t.c.hs.mp}）`);
+}
 // 黒い粘液の子：ウェブの中央の技（黒い揺りかご）で、ノードもこぼれるこぼれ拘束
 {
   const t = setup();

@@ -19,7 +19,8 @@ function pickWeighted(table, rnd) {
  * 部屋に種類を付けて、置き物を置く
  * @returns {{ wing, kindMap: Uint8Array, rooms: {x,y,w,h,kind}[], torii: {x,y}[], fountain: {x,y}|null }}
  */
-export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last = false }) {
+//   theme（2026-12-01）：階段で選んだ部屋の種類。始まりの部屋（客室）のほかは、どの部屋もその種類（その部屋をまるごと広げた階）
+export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last = false, theme = null }) {
   const W = MANSION_WINGS[wing] ?? MANSION_WINGS.front;
   const kindMap = new Uint8Array(w * h);
   const out = [];
@@ -34,7 +35,8 @@ export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last 
   // 顔の部屋を先に決める（上限を数えるため）
   for (const r of [mustRoom, ...list.filter((q) => q !== mustRoom)].filter(Boolean)) {
     let kind;
-    if (r === startRoom) kind = wing === 'front' ? 'hall' : 'guest';
+    if (r === startRoom) kind = wing === 'front' && !theme ? 'hall' : 'guest';
+    else if (theme && MANSION_ROOM_BY_ID[theme]) kind = theme;
     else if (r === mustRoom) kind = W.must;
     else {
       // いろいろな部屋を混ぜる：どの部屋も出る（base）。棟の部屋は wingMul 倍。1 つの階の上限（max）をこえる部屋は出さない
@@ -233,5 +235,83 @@ export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last 
     const c = far ? centerOf(far) : null;
     if (c && tiles[c.y * w + c.x] !== TILE.WALL && deco[c.y * w + c.x] === DECO.NONE) { deco[c.y * w + c.x] = DECO.TORII; torii.push(c); }
   }
-  return { wing, kindMap, rooms: out, torii, fountain, libraries, portraits, traps, cream, throne };
+  // 高さ（2026-12-01）：回廊・高台・湯船。height：マスごとの高さ（-1 低い・0 ふつう・1 高い）。perch：回廊の上の、上から撃つ子の場所
+  const { height, perch } = addElevation({ w, h, tiles, deco, rooms: out, start });
+  return { wing, theme, kindMap, rooms: out, torii, fountain, height, perch, libraries, portraits, traps, cream, throne };
+}
+
+/**
+ * 屋敷の高さ（2026-12-01。docs は design.md の「高さ」）。部屋の種類ごとに、要所だけ
+ *   回廊（舞踏室・礼拝堂・肖像画の回廊。9×8 以上）：北の 2 列が 2 階の回廊（DECO.BALCONY）。その下の列が手すり（DECO.RAIL の壁。見える）。
+ *     上り下りは、手すりの両端の階段（DECO.STEPS）だけ。回廊の上には、上から撃つだけで降りてこない子が立つ（perch）
+ *   高台（狐の社。高さ 7 以上）：奥の半分が高台（高さ 1）。真ん中に石段（DECO.STEPS）。高台から廊下へ出るところも石段
+ *   湯船（大浴場。7×7 以上）：湯船の中の十字の通り道が、一段低い（高さ -1）。縁とのつなぎ目の 4 か所が段（DECO.STEPS）
+ *   低い所へは、どこからでも飛び降りられる。上るのは、段（STEPS）からだけ（exploration.doMove の heightBlock）。女の子は身軽なので、気にしない
+ * @returns {{ height: Int8Array|null, perch: {x,y}[] }}
+ */
+function addElevation({ w, h, tiles, deco, rooms, start }) {
+  const height = new Int8Array(w * h);
+  const perch = [];
+  let any = false;
+  const floor = (x, y) => x >= 0 && y >= 0 && x < w && y < h && tiles[y * w + x] !== TILE.WALL;
+  const notStart = (x, y) => !(x === start.x && y === start.y);
+  for (const r of rooms) {
+    const c = centerOf(r);
+    if (['ballroom', 'chapel', 'portrait'].includes(r.kind) && r.w >= 9 && r.h >= 8) {
+      // 回廊：北の 2 列。その下の列に手すり（両端は階段）
+      const railY = r.y + 2;
+      // 階段：手すりの列で、上下が床のマス（長椅子などを避ける）。左右の端から 1 つずつ
+      const cand = [];
+      for (let x = r.x; x < r.x + r.w; x++) if (floor(x, railY) && floor(x, railY - 1) && floor(x, railY + 1)) cand.push(x);
+      if (cand.length < 2) continue;
+      const steps = [cand[0], cand[cand.length - 1]];
+      const ok = tryRoom(w, h, tiles, deco, (set) => {
+        for (let x = r.x; x < r.x + r.w; x++) {
+          if (!floor(x, railY) || !notStart(x, railY)) continue;
+          if (steps.includes(x)) set(x, railY, TILE.FLOOR, DECO.STEPS);
+          else set(x, railY, TILE.WALL, DECO.RAIL);
+        }
+        return true;
+      });
+      if (!ok) continue;
+      any = true;
+      for (let y = r.y; y < railY; y++) for (let x = r.x; x < r.x + r.w; x++) {
+        if (!floor(x, y)) continue;
+        deco[y * w + x] = DECO.BALCONY;
+        height[y * w + x] = 1;
+        if (y === r.y && (x - r.x) % 2 === 1) perch.push({ x, y });
+      }
+      for (const x of steps) if (floor(x, railY)) height[railY * w + x] = 1;
+      // 回廊から廊下（部屋の外の床）へ出るところは、入口の段（廊下から上がれる）
+      for (let y = r.y; y < railY; y++) for (let x = r.x; x < r.x + r.w; x++) {
+        if (!floor(x, y)) continue;
+        const out = [[x - 1, y], [x + 1, y], [x, y - 1]].some(([nx, ny]) => floor(nx, ny) && (nx < r.x || nx >= r.x + r.w || ny < r.y));
+        if (out) deco[y * w + x] = DECO.STEPS;
+      }
+    } else if (r.kind === 'shrine' && r.h >= 7 && r.w >= 5) {
+      // 高台：奥の半分。真ん中に石段
+      const yb = r.y + Math.floor(r.h / 2);   // ここから下は、ふつうの高さ
+      any = true;
+      for (let y = r.y; y < yb; y++) for (let x = r.x; x < r.x + r.w; x++) if (floor(x, y)) height[y * w + x] = 1;
+      const sx = c.x;
+      if (floor(sx, yb - 1)) deco[(yb - 1) * w + sx] = DECO.STEPS;
+      // 高台から廊下（部屋の外の床）へ出るところも、石段
+      for (let y = r.y; y < yb; y++) for (let x = r.x; x < r.x + r.w; x++) {
+        if (!floor(x, y) || deco[y * w + x] !== DECO.NONE) continue;
+        const out = [[x - 1, y], [x + 1, y], [x, y - 1]].some(([nx, ny]) => floor(nx, ny) && (nx < r.x || nx >= r.x + r.w || ny < r.y));
+        if (out) deco[y * w + x] = DECO.STEPS;
+      }
+    } else if (r.kind === 'bath' && r.w >= 7 && r.h >= 7) {
+      // 湯船の中の十字の通り道：一段低い。縁とのつなぎ目は段
+      const inner = (x, y) => x > r.x + 1 && y > r.y + 1 && x < r.x + r.w - 2 && y < r.y + r.h - 2;
+      for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
+        if (!floor(x, y) || !inner(x, y) || (x !== c.x && y !== c.y)) continue;
+        height[y * w + x] = -1;
+        any = true;
+        const joint = !inner(x - 1, y) || !inner(x + 1, y) || !inner(x, y - 1) || !inner(x, y + 1);
+        if (joint) deco[y * w + x] = DECO.STEPS;
+      }
+    }
+  }
+  return { height: any ? height : null, perch };
 }

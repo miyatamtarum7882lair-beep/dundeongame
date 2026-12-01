@@ -827,19 +827,19 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'confessSanctify', members: ['maskedNun', 'glassSaint'], name: '懺悔と聖別', attr: 'hip', shapes: ['cross', 'star'], show: 'confessSanctify',
+    id: 'confessSanctify', members: ['maskedNun', 'glassSaint'], name: '懺悔と苗床', attr: 'hip', shapes: ['cross', 'star'], show: 'confessSanctify',
     ai: 'ambush', climax: true, syn: ['guard', 'taste'],
-    intro: ['……告解室へ。罪を、吐き出しなさい', 'こぼれた罪は、わたくしが清めて、いただきます'],
-    texts: ['懺悔を♡', '罪がひとつ', '吐き出して', '清めます', 'ほら、もっと', '聖別♡', '……許しません'],
-    finish: '懺悔した罪は、ぜんぶ聖女さまのもの',
-    chant: ['懺悔を', '清めます', '罪を♡'],
+    intro: ['……告解室へ。罪を、吐き出しなさい', '吐き出した罪は、お腹の子のごはんにしましょうね♡'],
+    texts: ['懺悔を♡', '罪がひとつ', '吐き出して', 'ごはん♡', 'ほら、もっと', '育って♡', '……許しません'],
+    finish: '懺悔した罪は、ぜんぶスライムのごはん',
+    chant: ['懺悔を', '育って', '罪を♡'],
     fx: [{ at: 'start', do: 'cage', hp: 5, turns: 6, drain: 0.03 }, { at: 'hit', do: 'spill', n: 1, chance: 0.5 }, { do: 'pick', range: 4 }, { do: 'meter', key: 'maskedNun.sin', n: 3, max: 10 }, W('hip'), W('tempt', 7)],
     mark: '懺悔の癖',
     event: {
-      title: '告解室の聖別',
+      title: '告解室の苗床',
       see: '「罪は、体から出すものです。……さあ、膝をついて」',
-      tease: ['シスターのお尻が、背中にゆっくり乗ってくる', 'ステンドグラスの光の中、聖女が胸もとで、こぼれた雫を受けとめる', '「最後の罪まで、吐き出しなさい」'],
-      peak: '「「……聖別、完了♡」」',
+      tease: ['シスターのお尻が、背中にゆっくり乗ってくる', '魔女が、こぼれた雫をスライムに飲ませて、お腹へ戻していく', '「最後の罪まで、吐き出しなさい」'],
+      peak: '「「……ごちそうさま♡」」',
       after: '「また罪をためたら、ここへ来なさい」',
       fx: [{ do: 'spill', n: 3 }, { do: 'pick', range: 5 }, W('hip', 21)]
     }
@@ -908,13 +908,13 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'peonyStage', members: ['peonyFox', 'veilDancer'], name: '牡丹の舞台', attr: 'hip', shapes: ['petal', 'note'], show: 'peonyStage',
+    id: 'peonyStage', members: ['peonyFox', 'veilDancer'], name: '牡丹の舞台', attr: 'bust', shapes: ['petal', 'note'], show: 'peonyStage',
     ai: 'ambush', climax: false, syn: ['gaze', 'breath'],
-    intro: ['花道を、お通りなんし', 'ヴェールの向こうで、腰を揺らしてあげる♡'],
+    intro: ['花道を、お通りなんし', 'ヴェールの向こうで、胸を揺らしてあげる♡'],
     texts: ['ゆらり♡', 'しゃらん', '牡丹♡', 'ふりふり♡', '花道♡', 'ほら、見て', 'くるり'],
     finish: '花道の真ん中で、見とれたまま、動けなんし',
     chant: ['ゆらり♡', 'しゃらん', '牡丹♡'],
-    fx: [ST('gazeLocked', 4), W('hip', 14), W('gaze', 14), { do: 'density', n: 80 }]
+    fx: [ST('gazeLocked', 4), W('bust', 14), W('gaze', 14), { do: 'density', n: 80 }]
   }),
   // ---- 3 人組 ----
   P({

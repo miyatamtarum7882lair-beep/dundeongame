@@ -399,6 +399,7 @@ export const limitMethods = {
     }
     this.speak(e, pick(BEG_LINES).replace('{way}', opt.way));
     if (opt.pre?.length) this.begPre(e, opt.pre);   // 固有の選択肢：先に起きる損
+    this.drainSlimeFeed?.('accept');   // おねだりした：ドレインスライムが育つ（2026-12-01）
     this.emit('log', 'girlNote', { text: `おねだり：${e.name}に「${opt.way}」をおねだりした（${e.name}が承知した。早く果てるが、濃く・${ATTRS[opt.attr]?.label ?? ''}に弱くなる）` });
     this.actedThisTurn = true;
     let ok = false;

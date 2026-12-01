@@ -24,6 +24,9 @@ export const tacticsMethods = {
     // 蹴り飛ばし（2026-11-30。combatSpite.js）：主人公が近づいている雫のそば
     const kick = this.kickIntent?.(e);
     if (kick) return kick;
+    // 突き落とし（2026-12-01。combatMansion.js）：屋敷の高台・回廊の縁
+    const push = this.mansionPushIntent?.(e, dist);
+    if (push) return push;
     // ドレインスライムの呪文（2026-12-01。combatDrainSlime.js）：魔女。見えていて、近い
     const sc = this.drainSlimeIntent?.(e, dist);
     if (sc) return sc;
@@ -106,6 +109,11 @@ export const tacticsMethods = {
       e.intent = null;
       return this.drainSlimeAct(e, dist);
     }
+    if (tac.kind === 'push') {
+      e.tactic = null;
+      e.intent = null;
+      return this.mansionPushAct(e, tac);
+    }
     if (tac.kind === 'kick') {
       e.tactic = null;
       e.intent = null;
@@ -130,11 +138,11 @@ export const tacticsMethods = {
   /** 運んでいく先の子（となりにいない、いちばん近い子） */
   carryTarget(e) {
     const hero = this.exp.hero;
-    return this.exp.units.filter((u) => u !== e && u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && !u.dormant && chebyshev(u.tx, u.ty, hero.tx, hero.ty) > 1 && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= T(this).carry.seek)
+    return this.exp.units.filter((u) => u !== e && u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && !u.dormant && chebyshev(u.tx, u.ty, hero.tx, hero.ty) > 1)   // 2026-12-01：距離の上限は無し
       .sort((a, b) => chebyshev(a.tx, a.ty, hero.tx, hero.ty) - chebyshev(b.tx, b.ty, hero.tx, hero.ty))[0] ?? null;
   },
 
-  /** 主人公を抱え、仲間の子のそばまで steps マス運ぶ（1 マスずつ、ゆっくり。女の子がそばについて歩く） */
+  /** 主人公を抱え、仲間の子のそばまで運ぶ（2026-12-01：距離の上限は無し。1 マスずつ。長い道のりは速く歩く。女の子がそばについて歩く） */
   carryHero(e) {
     const C = T(this).carry;
     const ex = this.exp;
@@ -147,7 +155,7 @@ export const tacticsMethods = {
     const path = [];
     let cx = hero.tx;
     let cy = hero.ty;
-    for (let i = 0; i < C.steps; i++) {
+    for (let i = 0; i < (C.steps ?? Infinity); i++) {
       let best = null;
       for (const [dx, dy] of DIRS8) {
         const nx = cx + dx;
@@ -163,28 +171,28 @@ export const tacticsMethods = {
       cy = best.y;
     }
     if (!path.length) return 0;
-    const step = C.stepSec;
+    const step = Math.min(C.stepSec ?? 0.28, (C.maxSec ?? 4) / Math.max(1, path.length));
     const hb = this.body(hero);
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: '抱え上げられて……運ばれていく', color: this.theme(e).main, size: 22, life: 1.4 + step * path.length, wobble: 0 });
     this.emit('se', { id: 'carryLift', gain: 0.9 });
     this.speak(e, `ほら、${to.name}のところに連れてってあげる♡ ……暴れないで？`);
     ex.busyTotal = step * path.length + 0.2;
-    ex.busySec = ex.busyTotal;
+    ex.holdBusy(ex.busyTotal);
     path.forEach((p, i) => {
       this.later(step * i, () => {
         if (this.defeated || this.bound) return;
         const fx0 = hero.tx;
         const fy0 = hero.ty;
-        hero.fromX = fx0;
-        hero.fromY = fy0;
+        hero.fromX = p.x;
+        hero.fromY = p.y;
         hero.moveTo(p.x, p.y);
         hero.glide = { fx: fx0, fy: fy0, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: step };
         // 女の子は、主人公がいたマスへ（そばについて歩く）
         if (ex.walk(fx0, fy0) && !ex.unitAt(fx0, fy0)) {
           const ex0 = e.tx;
           const ey0 = e.ty;
-          e.fromX = ex0;
-          e.fromY = ey0;
+          e.fromX = fx0;
+          e.fromY = fy0;
           e.moveTo(fx0, fy0);
           e.glide = { fx: ex0, fy: ey0, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: step };
         }

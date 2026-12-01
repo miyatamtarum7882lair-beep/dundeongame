@@ -1049,6 +1049,7 @@ export const enemyMethods = {
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) onLand(this, pl);
       if (!pl.blocked && !this.defeated) this.webOnHit(e, pl);   // スキルウェブ：当たると一時状態（onHit）
       if (!pl.blocked && !this.defeated) this.girlHook('skillHit', e, pl);   // 女の子ごとのしくみ
+      if (!pl.blocked && !this.defeated) this.drainSlimeFeed?.('hit');   // ドレインスライムが育つ（2026-12-01）
       if (!pl.blocked && !this.defeated) this.webCoreSkillHit?.(e, pl);   // スキルウェブの完全体の力（2026-12-01。combatWebCore.js）
       if (!pl.blocked && !this.defeated) this.dirSkillFx?.(e, pl);
       if (!pl.blocked && !this.defeated) this.bodyPressOnHit?.(e, pl);
@@ -1560,7 +1561,8 @@ export const enemyMethods = {
     }
     mpMul *= weakShareMulFor(p, e.speciesId, attr, B);   // 仲間と教え合った弱点
     mpMul *= this.girlDrainMul(e, skillId, flags);
-    mpMul *= this.webCoreDrainMul?.(e) ?? 1;   // 完全体の力：戦利品・呼び名・見物（2026-12-01。combatWebCore.js）
+    mpMul *= this.webCoreDrainMul?.(e) ?? 1;
+    mpMul *= this.shotLoveMul?.(e) ?? 1;   // 恋わずらい（2026-12-01。combatShots.js）：その子の弾に当たり続けた   // 完全体の力：戦利品・呼び名・見物（2026-12-01。combatWebCore.js）
     mpMul *= this.bodyDrainMul?.(e) ?? 1;   // 大きな胸・お尻（2026-12-01。combatBigBody.js）：育つほど・はち切れたあと   // 女の子ごとのしくみ（カモ度・金庫 など）
     mpMul *= this.skillTypeMul(e, def, flags);   // 背後技・戦い方（恥ずかしがりの遠くから・気まぐれの焼き付き中）
     mpMul *= this.gimmickPowerMul(e, def, flags);   // 強敵の仕掛け：分身は弱い・リボン・濡れた床・双子のステレオ

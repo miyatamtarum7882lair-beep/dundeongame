@@ -12,6 +12,7 @@
 //     defendSelf(e) / defendOther(target)   主人公の攻撃の空振り・ダメージ倍率（heroAttack）
 //     killed(e)                     倒れた（gimmickOnKill）
 //     act(e)                        敵の番のはじめ。true なら、その番はおしまい（exploration）
+//     otherAct(u)                   ほかの子の番のはじめ（その子が階にいるとき）。true なら、その子の番はおしまい（girlOtherAct）
 //     weights(e, actions, dist)     行動の重み（enemyActions）
 //     strikeHit(e, k)               看板の攻めの予告に当たった（sigHit）
 //     voice(e, line)                台詞の言い換え（speak）
@@ -173,6 +174,11 @@ export const girlMethods = {
 
   girlAct(e) {
     return Boolean(this.girlHook('act', e));
+  },
+
+  /** ほかの子の番（その子の kit 以外。階にいる子の kit の otherAct）：true なら、その番はおしまい（2026-12-01：人形の同期） */
+  girlOtherAct(e) {
+    return this.girlKitsHere().some((kit) => Boolean(kit.otherAct?.call(this, e)));
   },
 
   /** 主人公の攻撃の空振り・ダメージ倍率：{ dodge, mul } か null */

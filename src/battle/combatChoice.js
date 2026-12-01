@@ -383,6 +383,7 @@ export const choiceMethods = {
   // ---- 追加18体の専用の仕組み ----
   // 選択肢付き技を受け入れた（applySkillEffects から）
   onTemptAccepted(e, def, flags) {
+    this.drainSlimeFeed?.('accept');   // 誘いに乗った：ドレインスライムが育つ（2026-12-01）
     // 自分から受け入れると、その子が成長する（ご褒美の罠・過保護の罠・甘えのおねだり）
     if (def.acceptGrow && !flags.timeout) {
       this.gainDrainExperience(e, this.B.memory.acceptGrowExp, { fromHero: false });

@@ -55,7 +55,7 @@ export const MANSION_WINGS = {
  */
 export const MANSION_FAVORITES = {
   hall: ['brattyMaid', 'wetMaid', 'skirtMaid'], guest: ['milkMama', 'secretarySucc'], dining: ['wetMaid', 'brattyMaid'],
-  bath: ['wetMaid', 'milkMama', 'hoseOnee'], lab: ['latexDoll', 'smugAngel'], library: ['secretarySucc', 'maskedNun'],
+  bath: ['wetMaid', 'milkMama', 'hoseOnee'], lab: ['latexDoll', 'smugAngel', 'glassSaint'], library: ['secretarySucc', 'maskedNun'],
   garden: ['peonyFox', 'veilDancer'], shrine: ['bustFox', 'peonyFox'], portrait: ['smugAngel', 'secretarySucc'],
   kitchen: ['brattyMaid', 'skirtMaid'], laundry: ['skirtMaid', 'wetMaid'], ballroom: ['veilDancer', 'peonyFox'],
   music: ['veilDancer', 'smugAngel'], chapel: ['maskedNun'], punish: ['tamer', 'hoseOnee'], dorm: ['brattyMaid', 'skirtMaid', 'wetMaid'],

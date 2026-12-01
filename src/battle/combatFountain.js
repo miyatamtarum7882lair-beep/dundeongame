@@ -183,7 +183,8 @@ export const fountainMethods = {
     const C = F(this);
     if (!f || f.squeezing || dist > 1 || !this.fountainCarrier(e)) return null;
     const d = this.fountainDist(this.exp.hero.tx, this.exp.hero.ty);
-    if (d < 1 || d > (C.seek ?? 10) || Math.random() >= (C.carryChance ?? 0.3)) return null;
+    if (d < 1 || d > (C.seek ?? Infinity) || Math.random() >= (C.carryChance ?? 0.3)) return null;
+    if ((this.carryWalkDist?.({ x: f.x, y: f.y }) ?? 0) > (C.steps ?? Infinity) + 1) return null;   // 2026-12-01：距離の上限は無し（道のつながった泉なら、どこからでも）
     e.tactic = { kind: 'carry', fountain: true, at: (this.exp.turnCount ?? 0) + 1 };
     const b = this.body(e);
     this.fx({ type: 'callout', delay: 0.2, x: b.x, y: this.head(e).y - 50, text: '「泉まで、連れてってあげる♡」抱え上げる構え', color: this.theme(e).main, size: 18, life: 1.8, rise: 6 });
@@ -204,7 +205,7 @@ export const fountainMethods = {
     const path = [];
     let cx = hero.tx;
     let cy = hero.ty;
-    for (let i = 0; i < (C.steps ?? 8) && at(cx, cy) > 0; i++) {
+    for (let i = 0; i < (C.steps ?? Infinity) && at(cx, cy) > 0; i++) {
       let best = null;
       for (const [dx, dy] of DIRS8) {
         const nx = cx + dx;
@@ -218,7 +219,7 @@ export const fountainMethods = {
       cx = best.x;
       cy = best.y;
     }
-    const step = C.stepSec ?? 0.28;
+    const step = Math.min(C.stepSec ?? 0.28, (C.maxSec ?? 4) / Math.max(1, path.length));
     const hb = this.body(hero);
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: '抱え上げられて……泉へ運ばれていく', color: this.theme(e).main, size: 22, life: 1.4 + step * path.length });
     this.emit('se', { id: 'carryLift', gain: 0.9 });
@@ -230,21 +231,21 @@ export const fountainMethods = {
     };
     if (!path.length) { arrive(); return 0; }
     ex.busyTotal = step * path.length + 0.2;
-    ex.busySec = ex.busyTotal;
+    ex.holdBusy(ex.busyTotal);
     path.forEach((p, i) => {
       this.later(step * i, () => {
         if (this.defeated || this.bound) return;
         const fx0 = hero.tx;
         const fy0 = hero.ty;
-        hero.fromX = fx0;
-        hero.fromY = fy0;
+        hero.fromX = p.x;
+        hero.fromY = p.y;
         hero.moveTo(p.x, p.y);
         hero.glide = { fx: fx0, fy: fy0, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: step };
         if (ex.walk(fx0, fy0) && !ex.unitAt(fx0, fy0)) {   // 女の子は、そばについて歩く
           const ex0 = e.tx;
           const ey0 = e.ty;
-          e.fromX = ex0;
-          e.fromY = ey0;
+          e.fromX = fx0;
+          e.fromY = fy0;
           e.moveTo(fx0, fy0);
           e.glide = { fx: ex0, fy: ey0, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: step };
         }
@@ -270,8 +271,7 @@ export const fountainMethods = {
     const gap = S.gap ?? 0.6;
     f.squeezing = true;
     this.later(1.2 + gap * pulses, () => { f.squeezing = false; });   // 途中で終わっても（倒した・果てた）、戻す
-    ex.busyTotal = pulses * gap + 1.6;
-    ex.busySec = ex.busyTotal;
+    ex.holdBusy(pulses * gap + 1.6);
     const hb = this.body(hero);
     const hy = this.head(hero).y;
     const at = this.fountainPoint();

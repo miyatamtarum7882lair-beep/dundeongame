@@ -5,7 +5,6 @@
 //     stumble（歩くと足がもつれる確率）・leash（付けた子から離れられる距離）・bell（歩くと鈴が鳴る）は battle/combatGear.js が見る
 //   付け方・外れ方は battle/combatGear.js（数値は balance.forcedGear）
 export const FORCED_GEAR = {
-  catToy: { forced: true, cursed: true, name: '猫じゃらし', icon: '∽', desc: '武器を奪われて、持たされた', cost: '攻撃力 −40%', eff: { attackMul: 0.6 } },
   wetApron: { forced: true, cursed: true, name: '濡れたエプロン', icon: '≈', desc: '濡れたメイドに着せられた', cost: '削られる我慢 +15%・耐性 −6', eff: { drainMul: 1.15, resistAll: -6 } },
   thighGarter: { forced: true, cursed: true, name: '太もものガーター', icon: '∞', desc: 'たくし上げのメイドに巻かれた', cost: '歩くと 2 割で、足がもつれてその場で止まる', eff: { stumble: 0.2 } },
   sinRosary: { forced: true, cursed: true, name: '罪のロザリオ', icon: '✝', desc: 'マスクのシスターに掛けられた', cost: '永続デバフの効果 +25%', eff: { debuffMul: 1.25 } },
@@ -23,8 +22,6 @@ export const FORCED_GEAR = {
  *   line：付けたときの台詞
  */
 export const GEAR_BY_GIRL = {
-  brattyMaid: { gear: 'catToy', skills: [], climax: true,   // 武器どろぼうでは、しくみ（girls/stage4/brattyMaid.js）が付ける
-    line: 'はい、代わりにこれ持ってて♡ ……ごしゅじんには、お似合い' },
   wetMaid: { gear: 'wetApron', skills: ['wmSqueeze', 'wmUlt'], climax: true, line: 'びしょびしょのエプロン、似合ってますよ♡' },
   skirtMaid: { gear: 'thighGarter', skills: ['smThigh'], climax: true, line: '太ももに、ガーターを。……もう、うまく歩けませんね' },
   maskedNun: { gear: 'sinRosary', skills: ['mnPunish'], climax: true, line: '……ロザリオを。罪を、忘れないように' },

@@ -91,7 +91,7 @@ export const COMBO_SHOWS = {
       c.fx({ type: 'burst', x: hb.x, y: hb.y - 60, shapes: i % 2 ? ['star', 'heart'] : ['cross'], colors: i % 2 ? ['#b070e0', '#9fdcff', '#ffd36b'] : ['#ffe6a0', '#ffffff'], count: 10, speed: [30, 90], size: [6, 10], life: 0.9, gravity: -30 });
       c.emit('se', { id: i % 2 ? 'heartPop' : 'royalBell', gain: 0.6 });
     },
-    finish(c) { callout(c, '聖別、完了', '#ffe6a0', { size: 28 }); c.emit('se', { id: 'barrierRise', gain: 0.8 }); }
+    finish(c) { callout(c, '罪は、スライムのごはんに', '#c9ff9f', { size: 28 }); c.emit('se', { id: 'slimeCrawl', gain: 0.8 }); }
   },
   // 二匹の狐のもみくちゃ：まわりに狐火、四方から胸（左右交互に大きく）
   foxPair: {
@@ -180,7 +180,7 @@ export const COMBO_SHOWS = {
       callout(c, '花道を、お通りなんし', '#ff6fa8');
     },
     hit(c, combo, i, n) {
-      strikePair(c, combo, i, n, { a: 'hip', b: i % 2 ? 'foot' : 'bust', motionA: 'sway', motionB: 'sway' });
+      strikePair(c, combo, i, n, { a: 'bust', b: i % 2 ? 'foot' : 'bust', motionA: 'sway', motionB: 'sway' });
       const hb = c.body(c.exp.hero);
       c.fx({ type: 'burst', x: hb.x, y: hb.y - 200, shapes: ['petal'], colors: ['#ff6fa8', '#ffc0d8', '#ffffff'], count: 16, speed: [20, 80], size: [5, 9], life: 1.4, gravity: 120 });
       c.emit('se', { id: 'domainSway', gain: 0.6 });

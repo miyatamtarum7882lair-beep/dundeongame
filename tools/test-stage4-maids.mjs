@@ -33,36 +33,48 @@ function setup() {
 }
 const play = (c) => { for (let i = 0; i < 600 && c.director.busy(); i++) c.director.update(0.05); };
 
-// ---- ネコメイド：武器を奪って素手に。叩くと落とし、踏めば取り戻せる。ランクが下がる ----
+// ---- ネコメイド（2026-12-01 作り直し）：横取り・おあずけ・なめきり回避・手はたき・ざこ実況。武器は奪わない ----
 {
   const t = setup();
-  const e = t.exp.spawnEnemy('brattyMaid', t.hero.tx + 1, t.hero.ty, 30);
-  e.hp = e.maxHp = 1e9;
-  withRandom(0.5, () => { t.c.useSkill(e, 'bmSteal', {}); play(t.c); });
-  assert.equal(t.run.hero.stolenBy, e.id, '武器を奪われた');
-  assert.ok(weaponGone(t.save), '素手になる');
-  assert.equal(t.c.gearCount('catToy'), 1, '猫じゃらしを持たされる');
-  assert.ok(t.c.meter('brattyMaid.rank') >= 2, 'ご主人様ランクが下がる');
-  assert.ok(GIRL_KITS.brattyMaid.act.call(t.c, e), '奪ったあとは逃げる');
-  // 叩くと、ときどき落とす
-  withRandom(0.1, () => GIRL_KITS.brattyMaid.damaged.call(t.c, e, 10));
-  const pk = t.exp.pickups.find((p) => p.kind === 'myWeapon');
-  assert.ok(pk && t.run.hero.stolenBy == null && weaponGone(t.save), '武器を落とした（拾うまで素手）');
-  t.exp.checkPickup(pk.x, pk.y);
-  assert.ok(!weaponGone(t.save), '踏んで、取り戻した');
-  assert.equal(t.c.gearCount('catToy'), 0, '猫じゃらしは外れる');
-}
-// ---- ネコメイド：取りに来て？ 拾いに乗ると、そのまま捕まる ----
-{
-  const t = setup();
+  const K = GIRL_KITS.brattyMaid;
   const e = t.exp.spawnEnemy('brattyMaid', t.hero.tx + 2, t.hero.ty, 30);
-  t.run.hero.stolenBy = e.id;
-  GIRL_KITS.brattyMaid.skillHit.call(t.c, e, { skillId: 'bmBait' });
-  const pk = t.exp.pickups.find((p) => p.kind === 'myWeapon' && p.bait === e.id);
-  assert.ok(pk, '罠の武器が置かれた');
+  // 横取り：主人公のまわりの雫を、目の前で食べる
+  t.c.spillFrom(e, 2, { near: true, noCallout: true, quiet: true });
+  const n0 = t.c.spills().length;
+  assert.ok(n0 > 0);
+  const w = [{ skillId: 'bmSnatch', weight: 1 }];
+  K.weights.call(t.c, e, w, 2);
+  assert.ok(w[0].weight > 1, '雫があれば、横取りを狙う');
+  K.skillHit.call(t.c, e, { skillId: 'bmSnatch' });
+  assert.ok(t.c.spills().length < n0, '横取りされた');
+  assert.ok(t.c.meter('brattyMaid.rank') >= 1, 'ランクが下がる');
+  assert.ok(!weaponGone(t.save), '武器は奪わない');
+  // おあずけ：横取りした雫を足もとに置く。拾いに行くと、おさえこまれる
+  e.moveTo(t.hero.tx + 2, t.hero.ty);
+  if (!e.bmStash?.length) e.bmStash = [50];
+  K.skillHit.call(t.c, e, { skillId: 'bmBait' });
+  const pk = t.exp.pickups.find((p) => p.kind === 'brattyBait' && p.bait === e.id);
+  assert.ok(pk, 'おあずけの雫が置かれた');
   t.hero.moveTo(pk.x, pk.y);
   t.exp.checkPickup(pk.x, pk.y);
-  assert.ok(!weaponGone(t.save) && t.c.bound, '取り戻したが、そのまま捕まった');
+  assert.ok(t.c.bound, '拾いに行ったら、おさえこまれた');
+}
+{
+  const t = setup();
+  const K = GIRL_KITS.brattyMaid;
+  const e = t.exp.spawnEnemy('brattyMaid', t.hero.tx + 1, t.hero.ty, 30);
+  // なめきり回避：ランクが低いほど、よける
+  assert.equal(withRandom(0, () => K.defendSelf.call(t.c, e)), null, 'ランク S では、よけない');
+  t.c.setMeter('brattyMaid.rank', 4);
+  assert.ok(withRandom(0, () => K.defendSelf.call(t.c, e))?.dodge, 'ランクが低いと、ひらりとよける');
+  // 手はたき：誘いに乗ると、脱力
+  K.choice.call(t.c, e, 'bmAsk', 'accept');
+  assert.ok(t.c.conditions.has('handLed'), '手をはたかれて、脱力');
+  // ランク F：ざこ実況。みんなに気づかれる
+  const other = t.exp.spawnEnemy('wetMaid', t.hero.tx + 6, t.hero.ty, 30);
+  other.noticed = false;
+  assert.ok(t.c.meter('brattyMaid.rank') >= 5, 'F');
+  assert.ok(other.noticed || t.run.bmZakoFloor === t.run.floor, 'ざこ実況');
 }
 // ---- 濡れたメイド：投げキッスの落ちたマスが濡れる。絞り終わると、濡れ度のぶんこぼれる ----
 {

@@ -50,6 +50,24 @@ const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) t.c.sho
   assert.equal(w1.speed, 1, '速さは変わらない');
 }
 
+// ---- 2026-12-01：秘書の重い投げキッス（口のチャームポイント）・牡丹の狐のお尻を外した ----
+{
+  const { charmAttrsOf } = await import('../src/data/charmAttrs.js');
+  assert.ok(charmAttrsOf('secretarySucc').includes('mouth'), '秘書：チャームポイントに口');
+  assert.ok(!charmAttrsOf('peonyFox').includes('hip'), '牡丹の狐：お尻は無い');
+  const D = SHOTS.secretarySucc;
+  assert.equal(D.kind, 'kiss');
+  assert.equal(D.attr, 'mouth');
+  assert.ok(D.heavy && D.everySec >= 5 && D.speedTiles < 2 && D.look.size >= 2 && D.mpRate >= 2 * SHOTS.wetMaid.mpRate, '重い一発：間隔が長く遅い・大きい・よく削る');
+  const t = setup('mansion');
+  const e = t.exp.spawnEnemy('secretarySucc', t.hero.tx + 3, t.hero.ty, 30);
+  const ses = [];
+  t.c.on('se', (x) => ses.push(x.id));
+  t.c.shotHit(e, 'secretarySucc', { power: 1, size: 1 });
+  assert.ok(ses.includes(D.se.heavy), '重い音');
+  assert.ok(t.c.conditions.has?.(D.heavy.status) ?? true, '見とれ');
+}
+
 // ---- 撃って、当たる。向きの効果 ----
 {
   const t = setup();
@@ -93,12 +111,27 @@ const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) t.c.sho
   assert.ok(m1.aimMul > m0.aimMul && m1.sizeMul > m0.sizeMul && m1.speedMul < m0.speedMul, 'つづけて当たるほど、溜めが長く・大きく・遅く');
   const kiss0 = t.c.p.weak?.mouth ?? 0;
   t.c.shotStreakHit(e, 'kissDevil');
-  assert.equal(e.shotStreak, 0, '行動のあとは、数え直し');
+  assert.equal(e.shotStreak, need, '2026-12-01：行動のあとも、数え直さない（重さが積み上がる）');
   assert.ok((t.c.p.weak?.mouth ?? 0) > kiss0, 'キスの嵐（その子だけの行動）');
   assert.deepEqual({ x: g.tx, y: g.ty }, before, 'ほかの子は、動かない（前の「5 回でみんなが動く」は、なくした）');
   t.c.shotStreakHit(e, 'kissDevil');
   t.c.shotStreakMiss(e);
   assert.equal(e.shotStreak, 0, 'よけられると、切れる');
+  // 恋わずらい（2026-12-01）：当たるたびにたまり、よけても消えない。その子のどの技でも吸われやすい。連続で当たるほど、1 発が重い
+  const L = B.shots.love;
+  const mpA = t.c.hs.mp;
+  e.shotStreak = 0;
+  t.c.shotHit(e, 'kissDevil', { power: 1, size: 1 });
+  const one = mpA - t.c.hs.mp;
+  e.shotStreak = 4;
+  const mpB = t.c.hs.mp;
+  t.c.shotHit(e, 'kissDevil', { power: 1, size: 1 });
+  assert.ok(mpB - t.c.hs.mp > one * 1.5, `連続で当たるほど、1 発が重い（${one} → ${mpB - t.c.hs.mp}）`);
+  assert.ok(t.c.shotLoveMul(e) > 1, '恋わずらい：その子に吸われやすい');
+  t.c.shotStreakMiss(e);
+  assert.ok(e.shotLove >= 2 && t.c.shotLoveMul(e) > 1, 'よけても、恋わずらいは残る');
+  for (let i = 0; i < L.captureAt; i++) t.c.shotLoveHit(e, 'kissDevil');
+  assert.ok(e.shotCaptured, 'とりこ：引き寄せられる');
   // 遅くなった弾
   t.hero.setDir(1, 0);
   t.c.shotLaunch(e, SHOTS.kissDevil, { power: 1, grow: 0 });

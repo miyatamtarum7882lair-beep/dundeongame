@@ -330,13 +330,19 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
     terrain = floor >= (D.floorsPerDungeon ?? Infinity) ? 'casino' : chosen ?? pickTerrain(SC.terrains, rnd) ?? 'plaza';
     const TD = terrain === 'casino' ? SC.casino?.dungeon : SC.terrains?.[terrain]?.dungeon;
     if (TD) D = { ...D, ...TD };
+  } else if (D.layout === 'mansion') {
+    // ステージ 4（2026-12-01）：選んだ部屋をまるごと広げた階。1 階（玄関）と最後の階（主の間）は選ばない
+    const chosen = opts.terrain && SC.terrains?.[opts.terrain] ? opts.terrain : null;
+    terrain = floor > 1 && floor < (D.floorsPerDungeon ?? Infinity) && SC.terrains ? chosen ?? pickTerrain(SC.terrains, rnd) : null;
+    const TD = terrain ? SC.terrains[terrain]?.dungeon : null;
+    if (TD) D = { ...D, ...TD };
   } else if ((D.layout === 'meadow' || (!D.layout && !TC.layout)) && SC.terrains && !variant) {
     const chosen = opts.terrain && SC.terrains[opts.terrain] ? opts.terrain : null;
     terrain = SC.bossMap && floor >= (D.floorsPerDungeon ?? Infinity) ? 'boss' : chosen ?? pickTerrain(SC.terrains, rnd);
     const TD = terrain === 'boss' ? SC.bossMap.dungeon : SC.terrains[terrain]?.dungeon;
     if (TD) D = { ...D, ...TD };
   }
-  const TT = terrain && terrain !== 'boss' && D.layout !== 'district' ? SC.terrains[terrain] : null;
+  const TT = terrain && terrain !== 'boss' && D.layout !== 'district' && D.layout !== 'mansion' ? SC.terrains[terrain] : null;   // 屋敷の部屋の階は、迷宮の浴場・書庫とは別（mansionRooms.js）
   const w = D.width;
   const h = D.height;
   const tiles = new Uint8Array(w * h);   // 0 = 壁
@@ -462,7 +468,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   const startRoom = district ? { x: dist0.start.x - 3, y: dist0.start.y - 3, w: 7, h: 7 } : startRooms[ri(0, startRooms.length - 1)];
   const start = bossGarden ? { ...bossGarden.start } : district ? { ...dist0.start } : meadow ? { x: startRoom.cx, y: startRoom.cy } : centerOf(startRoom);
   // 夢見の屋敷（2026-12-01）：部屋ごとに種類を付けて、置き物を置く（始まりの場所が決まってから）
-  const mansion = D.layout === 'mansion' ? buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing: mansionWingOf(floor, D.floorsPerDungeon, rnd), last: floor >= D.floorsPerDungeon }) : null;
+  const mansion = D.layout === 'mansion' ? buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing: mansionWingOf(floor, D.floorsPerDungeon, rnd), last: floor >= D.floorsPerDungeon, theme: terrain }) : null;
   const dist = bfsDistances(w, h, walkable, start.x, start.y);
 
   // 大広間だけの階は、始まりの部屋＝大広間（敵は enemyMinDistance だけ離して置く）
@@ -585,7 +591,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
       if (fav.length && !s.comboId && !s.role && rnd() < MANSION_FAV_CHANCE) s.species = fav[ri(0, fav.length - 1)];
     }
   }
-  return { w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, district: district1, mansion, brothel,
+  return { w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, district: district1, mansion, brothel, height: mansion?.height ?? null,
     terrain, cells: prisonCells, goldSpots: prisonCells.filter((c) => c.open).map((c) => c.inside[0]), deadEnds: deadEnds.map((d) => ({ ...d.end, mouth: d.mouth ?? null })), bridges, bossSpot: bossGarden?.bossSpot ?? mansion?.throne ?? null, boss: Boolean(bossGarden),
     atrium: bossGarden?.perch ? { perch: bossGarden.perch, ground: bossGarden.ground, steps: bossGarden.steps } : null };
 }

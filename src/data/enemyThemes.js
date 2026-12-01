@@ -48,7 +48,7 @@ export const ENEMY_THEMES = {
   wetMaid: { main: '#ff7ab8', sub: '#40b0e0', glow: '#e6f6ff', accent: '#9a7ad0' },         // ピンク＋水色＋藤色
   skirtMaid: { main: '#ff6fae', sub: '#a060d0', glow: '#f3e6ff', accent: '#101018' },       // ピンク＋紫＋黒
   maskedNun: { main: '#ff6fb8', sub: '#a070e0', glow: '#efe0ff', accent: '#0a0a12' },       // ピンク＋紫＋黒の修道服
-  glassSaint: { main: '#ff7ac0', sub: '#b070e0', glow: '#fff0fa', accent: '#3a8ee0' },      // ピンク＋紫＋色ガラスの青（ユニーク）
+  glassSaint: { main: '#c070ff', sub: '#8fe07a', glow: '#f2e8ff', accent: '#2a1840' },      // 紫＋スライムの黄緑（ドレインスライムの魔女。ユニーク）
   tamer: { main: '#ff8fc0', sub: '#ffb020', glow: '#fff4d6', accent: '#3aa0d0' },           // ピンク＋黄＋水色
   hoseOnee: { main: '#ff6fa8', sub: '#606070', glow: '#f0e6f0', accent: '#1a1a20' },        // ピンク＋パンストの灰
   milkMama: { main: '#ff9fc8', sub: '#fff0c0', glow: '#fffaf0', accent: '#d06090' },        // 淡いピンク＋クリーム

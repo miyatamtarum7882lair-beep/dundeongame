@@ -13,6 +13,7 @@
 //     volley ：一度に飛ばす数が増える（1 + g/0.6。最大 3。2 つ目からは主人公のまわりへ）
 //     homing ：途中で、主人公のいまのマスへ曲がる（g が 0.5 以上。1 マスまで）
 //     echo   ：左右から当たったときの残響が長く、「耳に弱い」が深い（×1 + g）
+//   heavy（2026-12-01）：一発が重い弾。当たると、重い音（se.heavy）・広がる輪（rings）・主人公がよろける・一時状態（status を turns ターン）
 //   streak（2026-12-01。battle/combatShots.js の shotStreak*）：その子の弾が need 回つづけて当たると、その子だけが act をする（外れると数え直し）。
 //     つづけて当たるほど、その子は「どうせ、よけない」と思って、溜めが長く・ハートが大きく・遅い弾を投げてくる（balance.shots.streak）
 //     act：snatch 飛びついてスリ／fog 吐息の霧／fullBurst 全力のビーム／pull 両想いの引き寄せ／kissStorm キスの嵐／callTwin 双子を呼ぶ／earWhisper 耳元のいじわる／lipsRain 唇の雨
@@ -81,20 +82,23 @@ export const SHOTS = {
     lines: { throw: ['ほい、ほい、ほい♡', 'ざこには恋の矢～'], hit: ['命中～♡ ざっこ'] },
     streak: { need: 3, act: 'pull', label: '恋わずらい' }
   },
-  glassSaint: {
-    label: '色ガラスのハート', kind: 'heart', grow: 'size', growText: '色ガラスのハートが大きくなる（大きくなると、まわりにも当たる）', everySec: 4.2, aimSec: 0.7, speedTiles: 2.2, range: 6, mpRate: 0.04, area: 0, attr: 'bust',
-    look: { glyph: '♥', size: 1.5, color: '#b070e0', trail: '#9fdcff' },
-    se: { throw: 'heartPop', fly: 'missWhoosh', hit: ['heartBurst', 'pafuBounce'] },
-    lines: { throw: ['受けとめて', '光の中へ'], hit: ['きれいな色……♡'] },
-    streak: { need: 3, act: 'fullBurst', label: '色ガラスの光' }
+  glassSaint: {   // 2026-12-01：ドレインスライムの魔女。当たると、お腹のスライムが育つ（girls/stage4/domainGirls.js の shotHit）
+    label: 'スライムの投げ雫', kind: 'breath', grow: 'area', growText: 'スライムが広く飛び散って、まわりにも当たる', everySec: 4.0, aimSec: 0.7, speedTiles: 1.8, range: 6, mpRate: 0.03, area: 0, attr: 'mouth',
+    look: { glyph: '●', size: 1.5, color: '#9b6bff', trail: '#c9ff9f' },
+    se: { throw: 'slimePlant', fly: 'closeBreath', hit: ['slimeCrawl', 'heartPop'] },
+    lines: { throw: ['受けとめて♡', 'お腹の子に、ごはん♡'], hit: ['ほら、また育った♡'] },
+    streak: { need: 3, act: 'fog', label: 'スライムの霧' }
   },
-  secretarySucc: {
-    label: 'ハートの封のラブレター', kind: 'heart', grow: 'double', growText: 'ラブレターを 2 通つづけて投げる（2 通目は、よけた先へ）', everySec: 4.0, aimSec: 0.5, speedTiles: 4.5, range: 7, mpRate: 0.03, area: 0, attr: 'bust',
-    look: { glyph: '💌', size: 1.1, color: '#ff4fa3', trail: '#ffd0e6' },
-    se: { throw: 'heartPop', fly: 'missWhoosh', hit: ['heartPop', 'heartBurst'] },
-    lines: { throw: ['お受け取りください♡', '名刺がわりに'], hit: ['ご確認、ありがとうございます♡'] },
+  secretarySucc: {   // 2026-12-01：ラブレター → 口づけの投げキッス。一発一発が重い（heavy）
+    label: '封印の投げキッス', kind: 'kiss', grow: 'size', growText: '唇の封印が、もっと大きく・重くなる（大きくなると、まわりにも当たる）',
+    everySec: 6.0, aimSec: 1.1, speedTiles: 1.7, range: 7, mpRate: 0.075, area: 0, attr: 'mouth',
+    heavy: { status: 'gazeLocked', turns: 1, rings: 3 },
+    look: { glyph: '💋', size: 2.0, color: '#d0207a', trail: '#ff9fd0' },
+    se: { throw: 'kittenBlowKiss', fly: 'kissAir', hit: ['deepDrainKiss', 'kissLayer'], heavy: 'thud' },
+    lines: { throw: ['……ちゅっ。受け取りなさい♡', '契約の印です。……唇で、押しますね', '重いですよ？ ……わたくしのキスは'], hit: ['捺印、完了です♡', '……唇の跡、しばらく消えませんよ'] },
     streak: { need: 3, act: 'pull', label: '呼び出し' }
   },
+
   veilDancer: {
     label: 'ハート模様の投げヴェール', kind: 'breath', grow: 'area', growText: 'ヴェールが大きく広がって、まわりにもかかる', everySec: 3.6, aimSec: 0.6, speedTiles: 1.6, range: 5, mpRate: 0.03, area: 1, attr: 'bust',
     look: { glyph: '♥', size: 1.6, color: '#e0b060', trail: '#fff0d0' },

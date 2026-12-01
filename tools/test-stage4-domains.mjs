@@ -43,17 +43,26 @@ const K = GIRL_KITS;
   t.c.domainOnKill(e);
   assert.equal(t.c.heroDomain('stage'), null, '持ち主が倒れると消える');
 }
-// ---- ワープ：予告 → 次のターンに飛ぶ ----
+// ---- ワープ：予告 → 次のターン、その子の番に、その子の行動として飛ぶ（2026-12-01） ----
 {
   const t = setup();
   const e = t.exp.spawnEnemy('tamer', t.hero.tx + 3, t.hero.ty, 30);
   const to = { x: e.tx - 1, y: e.ty };
   t.c.warpArm(e, to, { label: '呼び戻し', delay: 1 });
-  t.c.warpTurn();
-  assert.ok(t.hero.tx !== to.x || t.hero.ty !== to.y, 'まだ飛ばない（予告）');
+  assert.equal(t.c.warpAct(e), false, 'まだ飛ばない（予告）');
   t.exp.turnCount += 1;
   t.c.warpTurn();
+  assert.ok(chebyshev(t.hero.tx, t.hero.ty, to.x, to.y) > 1, '番の始めには、飛ばない');
+  const other = t.exp.spawnEnemy('milkMama', t.hero.tx - 2, t.hero.ty, 30);
+  assert.equal(t.c.warpAct(other), false, 'ほかの子の番では、飛ばない');
+  assert.equal(t.c.warpAct(e), true, 'その子の番に');
   assert.ok(chebyshev(t.hero.tx, t.hero.ty, to.x, to.y) <= 1, '予告のマスへ飛んだ');
+  assert.equal(t.run.warp, null);
+  // 予告した子が動けないまま時間が過ぎると、消える
+  t.c.warpArm(e, to, { label: '呼び戻し', delay: 1 });
+  t.exp.turnCount += 3;
+  t.c.warpTurn();
+  assert.equal(t.run.warp, null, '過ぎた予告は消える');
 }
 // ---- トレーナー：なつき度が満タンで、しつけ。ごほうびを拾うと捕まる ----
 {
@@ -69,12 +78,12 @@ const K = GIRL_KITS;
   assert.ok(t.c.bound || chebyshev(e.tx, e.ty, t.hero.tx, t.hero.ty) > 2, 'ごほうびを拾うと、捕まる（隣にいれば）');
   assert.ok(K.tamer.drainMul.call(t.c, e, 'tmPat') > 1, '同じ技ほど効く（条件反射）');
 }
-// ---- 秘書：ラブレターで名刺の印。印があれば呼び出し ----
+// ---- 秘書：封印の投げキッスで唇の印。印があれば呼び出し ----
 {
   const t = setup();
   const e = t.exp.spawnEnemy('secretarySucc', t.hero.tx + 4, t.hero.ty, 30);
   K.secretarySucc.shotHit.call(t.c, e);
-  assert.equal(t.run.scCard, e.id, '名刺の印');
+  assert.equal(t.run.scCard, e.id, '唇の印');
   K.secretarySucc.skillHit.call(t.c, e, { skillId: 'scCall' });
   assert.ok(t.run.warp, '呼び出しの予告');
   K.secretarySucc.killed.call(t.c, e);
@@ -92,24 +101,57 @@ const K = GIRL_KITS;
   for (let i = 0; i < 2; i++) { t.exp.lastWaitTurn = t.exp.turnCount; K.milkMama.domainTurn.call(t.c, e, d, true); }
   assert.ok(t.c.conditions.has('charmed'), '続けて休むと、寝落ちする');
 }
-// ---- 聖女：聖堂の中で技を受けると、こぼれた雫が聖別される。倒すと戻る ----
+// ---- ドレインスライムの魔女（2026-12-01。前はステンドグラスの聖女）：よく唱え、技で育て、早咲きさせる ----
 {
   const t = setup();
-  const e = t.exp.spawnEnemy('glassSaint', t.hero.tx + 1, t.hero.ty, 30);
-  const d = t.c.domainPlace(e, 'chapel', { r: 2, turns: 6, label: '聖堂' });
-  for (let i = 0; i < 3; i++) withRandom(0.1, () => K.glassSaint.domainHit.call(t.c, e, d, e, {}));
-  assert.ok(t.c.meter('glassSaint.gems') >= 1, '聖別された');
-  const s0 = t.c.spills().length;
-  K.glassSaint.killed.call(t.c, e);
-  assert.ok(t.c.spills().length > s0, '倒すと、床に戻る');
+  const e = t.exp.spawnEnemy('glassSaint', t.hero.tx + 3, t.hero.ty, 30);
+  assert.ok(t.c.drainSlimeCaster(e), '呪文の使い手');
+  assert.ok(B.drainSlime.casterChance.glassSaint > B.drainSlime.chance, 'よく唱える');
+  // 誘い（お腹なで）に乗ると、植えられる
+  K.glassSaint.choice.call(t.c, e, 'gsAsk', 'accept');
+  const sl = t.c.drainSlime();
+  assert.ok(sl, '植えられた');
+  const left0 = sl.left;
+  K.glassSaint.skillHit.call(t.c, e, { skillId: 'gsDrip' });
+  assert.ok(sl.left < left0, '技が当たると、育つ');
+  const left1 = sl.left;
+  K.glassSaint.skillHit.call(t.c, e, { skillId: 'gsLull' });
+  assert.ok(sl.left < left1 - 3, '子守歌で、ぐんと育つ');
+  assert.ok(K.glassSaint.drainMul.call(t.c, e) > 1, '自分のスライムが育っているあいだ、強く吸う');
+  // 早咲き：残りが少ないと、その場で大噴出
+  const w = [{ skillId: 'gsBig', weight: 1 }];
+  K.glassSaint.weights.call(t.c, e, w);
+  assert.equal(w[0].weight, 0, 'まだ早い');
+  sl.left = 10;
+  w[0].weight = 1;
+  K.glassSaint.weights.call(t.c, e, w);
+  assert.ok(w[0].weight > 0, '残りが少ないと、早咲きを狙う');
+  K.glassSaint.skillHit.call(t.c, e, { skillId: 'gsBig' });
+  assert.ok(t.c.drainSlime().burst, '早咲き：大噴出した');
+  // 中央の技：咲いたあと、植え直す
+  K.glassSaint.skillHit.call(t.c, e, { skillId: 'gsCenter' });
+  assert.ok(t.c.drainSlime() && !t.c.drainSlime().burst, '植え直された');
 }
-// ---- パンストのお姉さん：足置き。歩くたびに、雫が足の裏にくっつく ----
+// ---- パンストのお姉さん（2026-12-01 作り直し）：足置きで動けず、毎ターンこすられる・パンストの跡・伝線 ----
 {
   const t = setup();
   const e = t.exp.spawnEnemy('hoseOnee', t.hero.tx + 1, t.hero.ty, 30);
   K.hoseOnee.skillHit.call(t.c, e, { skillId: 'hsRest' });
-  for (let i = 0; i < 3; i++) K.hoseOnee.heroStep.call(t.c);
-  assert.ok((e.hsSole ?? 0) >= 3, '足の裏にくっついた');
+  assert.ok(t.c.conditions.has('charmed'), '顔に足を乗せられて、動けない');
+  for (let i = 0; i < 3; i++) K.hoseOnee.turnEnd.call(t.c);
+  assert.ok((e.hsSole ?? 0) >= 3, '毎ターン、こすられて、足の裏にくっつく');
   assert.ok(K.hoseOnee.drainMul.call(t.c, e, 'hsBig') > 1.5, '塗りこみは、くっついた数だけ強い');
+  // パンストの跡：踏むと、こぼれる
+  t.save.currentRun.footrest = null;
+  K.hoseOnee.skillHit.call(t.c, e, { skillId: 'hsTrace' });
+  assert.ok(t.c.heroDomain('sole'), 'パンストの跡の上');
+  const s0 = e.hsSole;
+  K.hoseOnee.heroStep.call(t.c);
+  assert.ok(e.hsSole > s0, '跡の上を歩くと、こぼれる');
+  // 伝線：HP が半分を切ると、本気
+  const m0 = K.hoseOnee.drainMul.call(t.c, e, 'hsPoke');
+  e.hp = Math.floor(e.maxHp * 0.4);
+  K.hoseOnee.damaged.call(t.c, e, 1);
+  assert.ok(e.hsRun && K.hoseOnee.drainMul.call(t.c, e, 'hsPoke') > m0, '伝線して、本気');
 }
 console.log('test-stage4-domains: ok');
