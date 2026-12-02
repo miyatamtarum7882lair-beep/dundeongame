@@ -166,7 +166,7 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     const hero = exploration.hero;
     if (!hero) return;
     const bx = combat.body(hero).x;
-    const feet = battleFx.toScreen(bx, hero.ty * B.tile.size + B.tile.size - 4);
+    const feet = battleFx.toScreen(bx, combat.feetY(hero) - 4);
     const head = battleFx.toScreen(bx, combat.head(hero).y);
     drawDensityAura(g, { x: feet.x, feetY: feet.y, headY: head.y, density: combat.expDensity(), time: clock.time, B });
   }
@@ -210,7 +210,7 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
       const tier = tiers.filter((t) => n >= t).length;
       if (!tier) continue;
       const th = combat.theme(u);
-      const f = battleFx.toScreen(combat.body(u).x, u.ty * B.tile.size + B.tile.size - 4);
+      const f = battleFx.toScreen(combat.body(u).x, combat.feetY(u) - 4);
       const beat = 0.5 + 0.5 * Math.sin(clock.time * (2 + tier) + u.id);
       g.save();
       const r = 22 + 8 * tier + 4 * beat;

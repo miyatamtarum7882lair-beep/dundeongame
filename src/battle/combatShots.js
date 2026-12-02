@@ -57,7 +57,7 @@ export const shotMethods = {
     for (const e of this.exp.units) {
       const D = e.kind === 'enemy' && e.hp > 0 ? SHOTS[e.speciesId] : null;
       if (!D || e.bonding || e.dormant || e.seated || e.caged) continue;
-      if (!this.exp.map.isVisible(e.tx, e.ty) || chebyshev(e.tx, e.ty, hero.tx, hero.ty) > D.range) { e.shotTimer = 0; e.shotAim = null; continue; }
+      if (!this.exp.map.isVisible(e.tx, e.ty) || chebyshev(e.tx, e.ty, hero.tx, hero.ty) > D.range + (e.sniper && e.perch ? this.B.relief?.sniper?.rangeAdd ?? 0 : 0)) { e.shotTimer = 0; e.shotAim = null; continue; }   // 高台の狙撃：遠くまで届く
       active.push([e, D]);
     }
     // 2026-11-29：撃つ子が何人もいると、ひとりひとりの間隔が少し長くなり、だれかが構えてから gapSec は、ほかの子は構えない（挟み撃ちの構えは別）
@@ -192,7 +192,7 @@ export const shotMethods = {
     const area = (D.area ?? 0) + (style === 'size' && g >= 1.2 ? 1 : 0) + (style === 'area' ? 1 + (g >= 1 ? 1 : 0) : 0) * (g >= 0.3 ? 1 : 0);
     const shot = (tx, ty) => {
       const dist = Math.max(1, Math.hypot(tx - e.tx, ty - e.ty));
-      (this.exp.shots ??= []).push({ owner: e.id, sp: e.speciesId, fx: e.tx, fy: e.ty, tx, ty, t: 0, dur: dist / (D.speedTiles * (this.B.shots?.speedMul ?? 1) * SM.speedMul), power: W?.power ?? 1, grow: g, style, size, area, streakK: SM.k });
+      (this.exp.shots ??= []).push({ owner: e.id, sp: e.speciesId, fx: e.tx, fy: e.ty, tx, ty, t: 0, dur: dist / (D.speedTiles * (this.B.shots?.speedMul ?? 1) * SM.speedMul), power: (W?.power ?? 1) * (e.sniper && e.perch ? this.B.relief?.sniper?.powerMul ?? 1 : 1), grow: g, style, size, area, streakK: SM.k });
     };
     shot(to.x, to.y);
     // 数が増える（volley）：2 つ目からは、主人公のまわりのマスへ

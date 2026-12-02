@@ -151,6 +151,7 @@ function earClimax(c, e) {
   c.emit('log', 'girlNote', { text: `${e.name}に、耳をなめられただけで果てた（耳イキ）` });
   say(c, e, 'earClimax');
   c.bmLick = null;
+  earUp(c, -60);   // 果てたら、耳とろけは少し落ち着く（2026-12-02：続けて耳で果てないように）
   c.later(0.6, () => {
     if (c.bound || c.solo || c.defeated || !c.exp.units.includes(e)) return;
     c.begging = true;   // 限界の決まりの外（耳イキ：その子が、耳だけで果てさせる）
@@ -207,8 +208,14 @@ function lickTick(c, e, onTick) {
   onTick?.(c, e, L);
   if (c.limitOn?.() && Math.random() < (L.limitSpill ?? 0.2)) c.spillFrom?.(e, 1, { noCallout: true, log: '耳をなめられて、経験値がこぼれた' });
   if (Math.random() < 0.14) say(c, e, soft >= 100 ? 'lickDeep' : 'lick');
-  // 耳イキ：耳とろけ 100 で、我慢が尽きた（尽きると、まず限界に入る。限界のあいだなら、そのまま果てさせる）
-  if (climaxable && (c.limitOn?.() || (c.hs.mp <= (c.mpFloor?.() ?? 0) && c.mpSpent?.()))) earClimax(c, e);
+  // 耳イキ：耳とろけ 100 で、我慢が尽きた（尽きると、まず限界に入る）。
+  //   2026-12-02：限界のあいだは、絶頂ゲージが底まで来たときだけ・1 つの階で 1 回まで（前は限界に入ると、すぐ耳で果てて、多すぎた）
+  const runE = c.save.currentRun;
+  const limitReady = c.limitOn?.() && c.limitAtFloor?.() && runE.bmEarClimaxFloor !== runE.floor;
+  if (climaxable && (limitReady || (!c.limitOn?.() && c.hs.mp <= (c.mpFloor?.() ?? 0) && c.mpSpent?.()))) {
+    if (c.limitOn?.()) runE.bmEarClimaxFloor = runE.floor;
+    earClimax(c, e);
+  }
 }
 
 /** リアルタイム（kit.realtime から。kit ごとに 1 回）。onTick(c, e, L)：なめるたびに */

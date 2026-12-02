@@ -221,4 +221,18 @@ const L = B.limit;
   for (; sec < 200 && !t.c.climax.isClimax(); sec += 0.1) t.c.boundUpdate(0.1);
   assert.ok(t.c.climax.isClimax(), `止まらずに、やがて果てる（${sec.toFixed(1)} 秒）`);
 }
+// ---- 拠点では、限界は解除（2026-12-02） ----
+{
+  const save = createDefaultSave();
+  const exp = new Exploration(B, save);
+  exp.startFloor(1);
+  exp.combat.enterLimit();
+  assert.ok(save.currentRun.limit, '限界に入った');
+  let off = false;
+  exp.combat.on('limitChange', ({ on }) => { if (!on) off = true; });
+  exp.startBase();
+  assert.equal(save.currentRun.limit, null, '拠点では、限界は解除');
+  assert.ok(off, '限界の曲・寄りも、もどる（limitChange）');
+  assert.ok(!exp.combat.limitOn());
+}
 console.log('test-limit: ok');

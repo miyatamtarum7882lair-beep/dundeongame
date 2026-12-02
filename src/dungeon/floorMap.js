@@ -17,6 +17,8 @@ export class FloorMap {
     this.stageId = gen.stageId ?? null;   // ステージ（data/stages.js）
     this.dcfg = gen.dcfg ?? null;         // そのステージの地形・視界の設定（なければ balance.dungeon）
     this.deco = gen.deco ?? new Uint8Array(this.w * this.h);
+    this.tallMask = gen.relief?.tallMask ?? null;   // 天井の高い広間のまわりの壁（2026-12-02。見た目だけ）
+    this.halls = gen.relief?.halls ?? [];
     this.height = gen.height ?? null;   // 高さ（2026-12-01。屋敷の回廊・高台・湯船）：-1 低い・0 ふつう・1 高い   // 地面の飾り（草原の小道・草むら・花畑）
     this.terrain = gen.terrain ?? null;      // ステージ 2 の地形（meadow・forest・riverside・boss）
     this.deadEnds = gen.deadEnds ?? [];      // 行き止まりの奥のマス
@@ -111,7 +113,7 @@ export class FloorMap {
     const hh = this.heightAt(hx, hy);
     const HS = B.mansionHeight ?? {};
     const baseR = this.duskR ?? D.fovRadius;
-    const heightR = hh > 0 || this.decoAt(hx, hy) === DECO.BALCONY ? baseR + (HS.highSee ?? 3) : hh < 0 ? Math.min(HS.lowSee ?? 2, baseR) : baseR;
+    const heightR = hh > 0 || this.decoAt(hx, hy) === DECO.BALCONY ? baseR + (HS.highSee ?? 3) : hh < 0 && hh > -3 ? Math.min(HS.lowSee ?? 2, baseR) : baseR;   // 地下室（深い所）は、灯りのある部屋
     this.fovR = this.blindR ?? (dark ? B.floorThemes.themes.darkness.fovRadius : inSteam ? Math.min(steamR, this.duskR ?? D.fovRadius) : rainR != null ? Math.min(rainR, D.fovRadius) : heightR);   // いまの視界の半径（テスト・表示用）
     computeFov(this, hx, hy, this.fovR, this.visible);
     if (D.roomLit && !dark && this.blindR == null) {

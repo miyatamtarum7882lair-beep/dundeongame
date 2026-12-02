@@ -1005,7 +1005,8 @@ export function drawWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha = 1, di
 }
 
 /** 遠近の鉄格子：タイルの中ほどの横一列に、鉄の棒が立つ */
-export function drawBarsPersp(g, map, x, y, T, P, cam, { dim = false } = {}) {
+export function drawBarsPersp(g, map, x, y, T, P, cam, { dim = false, base = 0 } = {}) {
+  if (base) { const P0 = P; P = { ...P0, ground: (wx, wy, hh = 0) => P0.ground(wx, wy, hh + base) }; }   // 地下室の格子（2026-12-02）
   const x0 = x * T - cam.x;
   const yb = y * T - cam.y + T * 0.72;
   const hb = T * 1.05;

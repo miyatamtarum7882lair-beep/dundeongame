@@ -384,6 +384,7 @@ export const gimmickMethods = {
     mul *= this.synergyPowerMul?.(e, def, flags) ?? 1;
     mul *= this.sigPowerMul?.(e, def) ?? 1;   // 看板の攻め：舞台・寸止め・許し・余韻・合わせ技
     mul *= this.statuePowerMul?.(e) ?? 1;   // 口づけの像のまわり（2026-12-01。combatTrapHarvest.js）
+    if (e?.sniper && e.perch) mul *= this.B.relief?.sniper?.powerMul ?? 1;   // 高台からの狙い撃ち（2026-12-02）
     return mul;
   },
 

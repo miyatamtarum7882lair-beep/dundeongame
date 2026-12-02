@@ -219,6 +219,14 @@ export const LOG_KINDS = {
     mark: '★', color: 'gold', importance: 'major', se: null,
     text: '{name}のスキルウェブ：ブリッジ「{node}」がひらいた（{desc}）'
   },
+  webSummary: {   // 2026-12-02：一度にいくつも進んだときは、1 行にまとめる
+    mark: '★', color: 'purple', importance: 'major', se: null,
+    text: '{name}のスキルウェブが {n} つ進んだ：{nodes}'
+  },
+  webSpreadMany: {
+    mark: '★', color: 'purple', importance: 'major', se: null,
+    text: '{name}の目覚めが、{to}にも伝わった（スキルウェブが進んだ）'
+  },
   webSpread: {
     mark: '★', color: 'purple', importance: 'major', se: null,
     text: '{name}の目覚めが、{to}にも伝わった（スキルウェブが進んだ）'

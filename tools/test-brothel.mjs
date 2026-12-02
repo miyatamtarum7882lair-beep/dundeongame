@@ -43,7 +43,8 @@ for (const V of [BROTHEL_LOBBY, ...BROTHEL_FLOORS]) {
     const walk = (x, y) => x >= 0 && y >= 0 && x < g.w && y < g.h && g.tiles[y * g.w + x] !== TILE.WALL;
     assert.ok(walk(g.start.x, g.start.y));
     const dist = bfsDistances(g.w, g.h, walk, g.start.x, g.start.y);
-    for (let k = 0; k < g.tiles.length; k++) if (g.tiles[k] !== TILE.WALL) assert.ok(dist[k] >= 0, `${V.id}: 床はぜんぶつながっている`);
+    const cellIn = new Set((g.cells ?? []).filter((c) => !c.open).flatMap((c) => c.inside.map((p) => p.y * g.w + p.x)));   // 閉じた牢の中（地下室。2026-12-02）
+    for (let k = 0; k < g.tiles.length; k++) if (g.tiles[k] !== TILE.WALL && !cellIn.has(k)) assert.ok(dist[k] >= 0, `${V.id}: 床はぜんぶつながっている`);
     assert.equal(g.tiles[g.stairs.y * g.w + g.stairs.x], TILE.STAIRS);
     assert.equal(g.brothel.variant, V.id);
     doors += g.brothel.doors.length;

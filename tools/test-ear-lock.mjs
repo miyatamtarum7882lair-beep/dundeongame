@@ -134,17 +134,18 @@ const C = B.earLock;
   t.c.startSoloScene = (units, o) => { solos.push({ units, o }); return true; };
   tick(t, 10);
   assert.ok(!t.c.bound && !solos.length && t.c.earLocks().length === 1, 'すぐには果てない');
-  assert.ok(Math.abs(t.c.earClimaxLeft() - (C.climaxIdleSec - 10)) < 0.2, `あと ${t.c.earClimaxLeft()} 秒`);
+  const IDLE = C.limitIdleSec ?? C.climaxIdleSec;   // 2026-12-02：限界のあいだは長い
+  assert.ok(Math.abs(t.c.earClimaxLeft() - (IDLE - 10)) < 0.2, `あと ${t.c.earClimaxLeft()} 秒`);
   t.c.earIdleReset();   // 動いた
-  assert.equal(t.c.earClimaxLeft(), C.climaxIdleSec, '動くと、数え直し');
+  assert.equal(t.c.earClimaxLeft(), IDLE, '動くと、数え直し');
   // 女の子の技の最中は、数えない
   const busy = t.c.director.busy;
   t.c.director.busy = () => true;
   tick(t, 30);
   assert.equal(solos.length, 0, '技の最中は数えない');
   t.c.director.busy = busy;
-  tick(t, C.climaxIdleSec + 0.2);
-  assert.equal(solos.length, 1, '20 秒で、耳キスで果てる');
+  tick(t, IDLE + 0.2);
+  assert.equal(solos.length, 1, '限界のあいだは limitIdleSec 秒で、耳キスで果てる');
   assert.equal(solos[0].units[0], r);
   assert.equal(t.c.earLocks().length, 0);
   assert.ok(weakPct(t.c.p, 'ear') >= C.climaxWeakPct, '耳が弱い が大きく');

@@ -339,12 +339,12 @@ export const earLockMethods = {
     if (!this.earIdleWarned) {
       this.earIdleWarned = true;
       const hb = this.body(exp.hero);
-      this.fx({ type: 'callout', x: hb.x, y: this.head(exp.hero).y - 140, text: `我慢が尽きた……何もしないでいると、耳キスだけで果ててしまう（${this.B.earLock.climaxIdleSec} 秒）`, color: '#ff5fd2', size: 20, life: 3.0, wobble: 0.05 });
-      this.emit('log', 'girlNote', { text: `我慢が尽きた。耳に吸い付かれたまま何もしないで ${this.B.earLock.climaxIdleSec} 秒たつと、耳キスで果ててしまう（動く・振り向くと、数え直し）` });
+      this.fx({ type: 'callout', x: hb.x, y: this.head(exp.hero).y - 140, text: `我慢が尽きた……何もしないでいると、耳キスだけで果ててしまう（${this.earIdleLimitSec()} 秒）`, color: '#ff5fd2', size: 20, life: 3.0, wobble: 0.05 });
+      this.emit('log', 'girlNote', { text: `我慢が尽きた。耳に吸い付かれたまま何もしないで ${this.earIdleLimitSec()} 秒たつと、耳キスで果ててしまう（動く・振り向くと、数え直し）` });
     }
     if (!own) return;
     this.earIdleSec = (this.earIdleSec ?? 0) + dt;
-    if (this.earIdleSec >= this.B.earLock.climaxIdleSec) {
+    if (this.earIdleSec >= this.earIdleLimitSec()) {
       // 何もしないでいることを選んだ：限界の決まりを外して、耳キスで果てる（2026-12-01）
       const prev = this.limitBypass;
       this.limitBypass = true;
@@ -360,7 +360,13 @@ export const earLockMethods = {
   /** 耳キスで果てるまで、あと何秒（数えていなければ null。画面の表示） */
   earClimaxLeft() {
     if (!this.earLocks().length || !(this.limitAtFloor?.() || this.mpSpent())) return null;
-    return Math.max(0, this.B.earLock.climaxIdleSec - (this.earIdleSec ?? 0));
+    return Math.max(0, this.earIdleLimitSec() - (this.earIdleSec ?? 0));
+  },
+
+  /** 耳キスで果てるまでの秒（限界のあいだは長い。2026-12-02） */
+  earIdleLimitSec() {
+    const C = this.B.earLock;
+    return this.limitOn?.() ? C.limitIdleSec ?? C.climaxIdleSec : C.climaxIdleSec;
   },
 
   /** イベント「耳キスで果てる」：吸い付いている子たちのシーン。果てると「耳が弱い」が大きく */

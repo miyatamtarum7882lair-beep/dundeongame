@@ -289,7 +289,7 @@ export const enemyMethods = {
   perchWeights(e, actions) {
     if (!e.perch) return;
     const hero = this.exp.hero;
-    if (this.exp.map?.onBalcony?.(hero.tx, hero.ty) || this.exp.map?.decoAt?.(hero.tx, hero.ty) === DECO.STEPS) {
+    if (this.exp.perchReleased ? this.exp.perchReleased(e) : this.exp.map?.onBalcony?.(hero.tx, hero.ty) || this.exp.map?.decoAt?.(hero.tx, hero.ty) === DECO.STEPS) {
       e.perch = false;
       if (Math.random() < 0.5) this.speak(e, pick(['あら、上がってきちゃった♡', 'ここまで来たの？ ……じゃあ、近くで遊ぼ', 'ふふ、階段、がんばったね♡']));
       return;

@@ -60,7 +60,8 @@ const heroTo = (exp, x, y) => { exp.hero.tx = x; exp.hero.ty = y; exp.hero.fromX
       assert.equal(g.terrain, t);
       const walk = (x, y) => x >= 0 && y >= 0 && x < g.w && y < g.h && g.tiles[y * g.w + x] !== TILE.WALL;
       const dist = bfsDistances(g.w, g.h, walk, g.start.x, g.start.y);
-      for (let k = 0; k < g.tiles.length; k++) if (g.tiles[k] !== TILE.WALL) assert.ok(dist[k] >= 0, `${t}：ぜんぶつながっている`);
+      const cellIn = new Set((g.cells ?? []).filter((c) => !c.open).flatMap((c) => c.inside.map((p) => p.y * g.w + p.x)));   // 閉じた牢の中（地下室。2026-12-02）
+      for (let k = 0; k < g.tiles.length; k++) if (g.tiles[k] !== TILE.WALL && !cellIn.has(k)) assert.ok(dist[k] >= 0, `${t}：ぜんぶつながっている`);
       assert.ok(dist[g.stairs.y * g.w + g.stairs.x] > 10, `${t}：出口は遠く`);
       assert.ok(feature[t](g), `${t}：しくみの場所`);
       assert.ok(g.enemySpawns.length >= Math.floor(SC.dungeon.enemiesPerFloor.min * 0.55), `${t}：女の子（狭い街区ほど少ない）`);

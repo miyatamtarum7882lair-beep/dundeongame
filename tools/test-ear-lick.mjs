@@ -93,6 +93,14 @@ assert.ok(charmAttrsOf('brattyMaid').includes('mouth'), 'チャームポイン�
   assert.equal(scene, null, '耳とろけが低いと、果てない');
   t.c.setMeter('brattyMaid.ear', 100);
   if (!t.c.bmLick) toLick(t);
+  if (t.c.limitOn?.()) {   // 2026-12-02：限界のあいだは、絶頂ゲージが底まで来たときだけ
+    t.c.hs.mp = t.c.hs.maxMp;
+    run(t, 1);
+    assert.equal(scene, null, '限界：絶頂ゲージが残っていれば、耳では果てない');
+    t.c.setMeter('brattyMaid.ear', 100);
+    if (!t.c.bmLick) toLick(t);
+    t.c.hs.mp = t.c.limitFloor();
+  }
   run(t, 1);
   assert.ok(scene && scene.units[0] === t.e, '耳イキ：その子のシーン');
 }

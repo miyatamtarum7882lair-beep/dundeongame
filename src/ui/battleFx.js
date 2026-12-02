@@ -490,7 +490,7 @@ function drawCallout(g, it, t) {
   g.translate(it.x, it.y - rise);
   g.rotate(Math.sin(it.age * 9) * it.wobble);
   g.scale(pop, pop);
-  g.globalAlpha = Math.max(0, Math.min(1, (1 - t) / 0.3));
+  g.globalAlpha = Math.max(0, Math.min(1, (1 - t) / 0.3)) * (it.dim ?? 1);
   g.font = it.font;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -526,7 +526,7 @@ function drawBubble(g, it, t) {
   g.save();
   g.translate(it.x, it.y - 6 * easeOut(Math.min(1, it.age / 0.3)));
   g.scale(pop, pop);
-  g.globalAlpha = Math.max(0, Math.min(1, (1 - t) / 0.18));
+  g.globalAlpha = Math.max(0, Math.min(1, (1 - t) / 0.18)) * (it.dim ?? 1);
   g.font = it.font;
   const w = Math.min(it.maxW, g.measureText(it.text).width) + 26;
   const h = 34;
@@ -647,6 +647,8 @@ const TOP_KINDS = new Set(['damage', 'callout', 'bubble', 'expGain']);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const range = (v, lo, hi) => (Array.isArray(v) ? rand(v[0], v[1]) : (v ?? rand(lo, hi)));
 const MAX_ITEMS = 240;
+// 一度に出ている文字・吹き出しの上限（2026-12-02。被りすぎて主人公が見えなくならないように）
+const CROWD = { callouts: 5, bubbles: 3 };
 
 export class BattleFx {
   // hearts: HeartFx / kissMarks: KissMarkLayer / getCam: () => { x, y } / getSettings: () => settings
@@ -813,13 +815,27 @@ export class BattleFx {
           alpha: e.alpha ?? 0.8, age: 0, life: e.life ?? 1.0
         });
         break;
-      case 'callout':
+      case 'callout': {
+        // 2026-12-02：出すぎない。同じ文字はまとめ、重なるなら上へずらし、多すぎるときは古いものから早く消す
+        const size = e.size ?? 30;
+        const live = this.items.filter((it) => it.kind === 'callout' && it.age < it.life * 0.8);
+        if (live.some((it) => it.text === e.text && it.age < it.life * 0.6)) break;
+        const w = String(e.text ?? '').length * size * 0.95;
+        let y = e.y;
+        for (let guard = 0; guard < 5; guard++) {
+          const hit = live.find((it) => Math.abs(it.x - e.x) < (w + it.w) / 2 && Math.abs((it.y - it.rise * Math.min(1, it.age / Math.max(0.01, it.life))) - y) < (size + it.size) * 0.6);
+          if (!hit) break;
+          y = hit.y - hit.rise * Math.min(1, hit.age / Math.max(0.01, hit.life)) - (size + hit.size) * 0.62;
+        }
+        const MAXC = CROWD.callouts;
+        if (live.length >= MAXC) live.sort((a, b) => b.age - a.age).slice(0, live.length - MAXC + 1).forEach((it) => { it.life = Math.min(it.life, it.age + 0.3); });
         this.push({
-          kind: 'callout', x: e.x, y: e.y, text: e.text, color: e.color ?? '#ff7ac0',
-          font: `bold ${e.size ?? 30}px ${this.fontFamily}`, rise: e.rise ?? 34, wobble: e.wobble ?? 0.05,
+          kind: 'callout', x: e.x, y, text: e.text, color: e.color ?? '#ff7ac0', w, size,
+          font: `bold ${size}px ${this.fontFamily}`, rise: e.rise ?? 34, wobble: e.wobble ?? 0.05,
           age: 0, life: e.life ?? 1.1
         });
         break;
+      }
       case 'breathFog': {
         // 吐息の曇り（2026-11-30）：画面のふちが、甘い息で曇る。重なると濃く・長く
         if (this.reduced) break;
@@ -833,6 +849,11 @@ export class BattleFx {
         // ほかの吹き出しと重なるなら、重ならなくなるまで上へ（幅は文字数からの目安）
         const size = e.size ?? 17;
         const w = Math.min(e.maxW ?? 360, String(e.text ?? '').length * size) + 26;
+        // 2026-12-02：同じ子（ほぼ同じ場所）の前の吹き出しは、すぐ消す。多すぎるときは古いものから
+        const liveB = this.items.filter((it) => it.kind === 'bubble' && it.age < it.life * 0.85);
+        for (const it of liveB) if (Math.abs(it.x - e.x) < 12 && Math.abs(it.y0 - e.y) < 12) it.life = Math.min(it.life, it.age + 0.15);
+        const keepB = liveB.filter((it) => it.life > it.age + 0.2);
+        if (keepB.length >= CROWD.bubbles) keepB.sort((a, b) => b.age - a.age).slice(0, keepB.length - CROWD.bubbles + 1).forEach((it) => { it.life = Math.min(it.life, it.age + 0.25); });
         let y = e.y;
         for (let guard = 0; guard < 6; guard++) {
           const hit = this.items.find((it) => it.kind === 'bubble' && it.age < it.life * 0.85
@@ -841,7 +862,7 @@ export class BattleFx {
           y = hit.y - 42;
         }
         this.push({
-          kind: 'bubble', x: e.x, y, text: e.text, color: e.color ?? '#ff7ac0', w,
+          kind: 'bubble', x: e.x, y, y0: e.y, text: e.text, color: e.color ?? '#ff7ac0', w,
           font: `bold ${size}px ${this.fontFamily}`, maxW: e.maxW ?? 360, age: 0, life: e.life ?? Math.max(2.2, String(e.text ?? '').length / BUBBLE_CPS + 2.4)   // 文字送りのぶん、長く残す（2026-11-30）
         });
         break;
@@ -1158,8 +1179,32 @@ export class BattleFx {
       for (const it of this.items) if (GROUND_KINDS.has(it.kind)) draw(it);
       for (const it of this.items) if (!GROUND_KINDS.has(it.kind) && !TOP_KINDS.has(it.kind)) draw(it);
     }
-    if (part !== 'fx') for (const it of this.items) if (TOP_KINDS.has(it.kind)) DRAWERS[it.kind](g, proj(it), it.age / it.life);
+    if (part !== 'fx') {
+      // 主人公の体に重なる文字・吹き出しは、薄く（2026-12-02。主人公が見えなくならないように）
+      const hr = this.heroRect();
+      for (const it of this.items) {
+        if (!TOP_KINDS.has(it.kind)) continue;
+        const q = proj(it);
+        if (hr && (it.kind === 'callout' || it.kind === 'bubble')) {
+          const hw = (it.kind === 'bubble' ? it.w : it.w ?? 120) / 2;
+          const yy = it.kind === 'callout' ? q.y - it.rise * Math.min(1, it.age / Math.max(0.01, it.life)) : q.y - 30;
+          const over = q.x + hw > hr.x0 && q.x - hw < hr.x1 && yy + 8 > hr.y0 && yy - 8 < hr.y1;
+          q.dim = over ? 0.35 : 1;
+        }
+        DRAWERS[it.kind](g, q, it.age / it.life);
+      }
+    }
     g.restore();
+  }
+
+  /** 主人公の体の、画面の四角（getHero：main.js が渡す。ワールドの足もと・頭） */
+  heroRect() {
+    const h = this.getHero?.();
+    if (!h) return null;
+    const a = this.toScreen(h.x, h.top);
+    const b = this.toScreen(h.x, h.feet);
+    const half = Math.max(16, (b.y - a.y) * 0.32);
+    return { x0: a.x - half * 0.8, x1: a.x + half * 0.8, y0: a.y + (b.y - a.y) * 0.25, y1: b.y };   // 頭の上の文字は薄めない（顔から足もとだけ）
   }
 
   // 集中線・閃光。ワールド演出より上、HUD より下に描く

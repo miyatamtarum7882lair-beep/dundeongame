@@ -13,6 +13,7 @@ import { stageDungeon, stageCfg } from '../data/stages.js';
 import { pickTerrain, addDeadEnds, buildForest, carveRiver, buildBossGarden, addHedges } from './meadowTerrains.js';
 import { buildPrison, buildBath, buildLibrary, buildAtrium } from './dungeonTerrains.js';
 import { buildDistrictTerrain, pickGambleSpots } from './districtTerrains.js';
+import { addRelief } from './terrainRelief.js';
 
 export const TILE = { WALL: 0, FLOOR: 1, STAIRS: 2 };
 // 地面の飾り（歩けるかどうかは変えない）。草原の小道・草むら・花畑。繁華街の道路・店の床・店の入り口
@@ -591,8 +592,13 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
       if (fav.length && !s.comboId && !s.role && rnd() < MANSION_FAV_CHANCE) s.species = fav[ri(0, fav.length - 1)];
     }
   }
-  return { w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, district: district1, mansion, brothel, height: mansion?.height ?? null,
-    terrain, cells: prisonCells, goldSpots: prisonCells.filter((c) => c.open).map((c) => c.inside[0]), deadEnds: deadEnds.map((d) => ({ ...d.end, mouth: d.mouth ?? null })), bridges, bossSpot: bossGarden?.bossSpot ?? mansion?.throne ?? null, boss: Boolean(bossGarden),
+  // 狩り場の起伏（2026-12-02）：高台・窪地・挟み撃ちの通路（屋敷・ボスの階・カジノには足さない）
+  const RL = B.relief;
+  const relief = RL && !mansion && !bossGarden && terrain !== 'casino' && (RL.stages ?? []).includes(stageId ?? 'dungeon')
+    ? addRelief({ w, h, tiles, deco, rooms: brothel ? rooms.filter((r, k) => !brothel.doors?.some((d) => d.room === k)) : rooms, start, stairs, rnd, ri, R: RL, stageId: stageId ?? 'dungeon' }) : null;   // 大娼館の扉のある部屋（個室）には足さない
+  return { w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, district: district1, mansion, brothel, height: mansion?.height ?? relief?.height ?? null, relief,
+    terrain, cells: [...prisonCells, ...(relief?.basement?.cells ?? [])],   // 地下室の牢も（2026-12-02）
+     goldSpots: prisonCells.filter((c) => c.open).map((c) => c.inside[0]), deadEnds: deadEnds.map((d) => ({ ...d.end, mouth: d.mouth ?? null })), bridges, bossSpot: bossGarden?.bossSpot ?? mansion?.throne ?? null, boss: Boolean(bossGarden),
     atrium: bossGarden?.perch ? { perch: bossGarden.perch, ground: bossGarden.ground, steps: bossGarden.steps } : null };
 }
 

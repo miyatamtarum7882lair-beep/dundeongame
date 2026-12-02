@@ -107,4 +107,25 @@ const C = B.drainSlime;
   t.c.drainSlimeTurn();
   assert.ok(sl.burst, '次のターンで大噴出');
 }
+// ---- スライムで果てる（2026-12-02）：限界のあいだ、お腹のスライムが絶頂ゲージを削り、底まで来ると、植えつけた魔女のシーン ----
+{
+  const t = setup();
+  const w = t.exp.spawnEnemy('witchSuccubus', t.hero.tx + 3, t.hero.ty, 30);
+  t.c.drainSlimePlant(w);
+  const scenes = [];
+  t.c.startSoloScene = (units, o) => { scenes.push({ units, o }); return true; };
+  t.c.drainSlimeTurn();
+  assert.equal(scenes.length, 0, '限界でなければ、スライムでは果てない');
+  t.c.hs.mp = t.c.mpFloor?.() ?? 0;
+  t.c.mpSpent();
+  assert.ok(t.c.limitOn(), '限界に入った');
+  const g0 = t.c.hs.mp;
+  t.c.drainSlimeTurn();
+  assert.ok(t.c.hs.mp < g0, 'お腹のスライムが、絶頂ゲージを削る');
+  for (let i = 0; i < 40 && !scenes.length; i++) t.c.drainSlimeTurn();
+  assert.equal(scenes.length, 1, 'ゲージの底で、スライムだけで果てる');
+  assert.equal(scenes[0].units[0], w, '植えつけた魔女のシーン');
+  t.c.drainSlimeTurn();
+  assert.equal(scenes.length, 1, '続けては果てない（cdTurns）');
+}
 console.log('drain slime: ok');

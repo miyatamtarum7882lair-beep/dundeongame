@@ -56,11 +56,13 @@ export function stairAt(map, x, y) {
   const nb = [];
   for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
     if (!walk(map, x + dx, y + dy)) continue;
-    const n = map.deco[(y + dy) * map.w + x + dx] === DECO.STEPS ? own : levelAt(map, x + dx, y + dy);
+    const n = levelAt(map, x + dx, y + dy);   // 2026-12-02：続く階段（地下室）のため、となりの段も、その高さで
     nb.push({ dx, dy, h: n });
   }
-  const top = Math.max(own, ...nb.map((n) => n.h));
-  const bot = Math.min(own, ...nb.map((n) => n.h));
+  // 2026-12-02（丘の 2 段）：低いとなりがあれば「自分 → いちばん低いとなり」、なければ「いちばん高いとなり → 自分」
+  const lower = nb.filter((n) => n.h < own);
+  const top = lower.length ? own : Math.max(own, ...nb.map((n) => n.h));
+  const bot = lower.length ? Math.min(...lower.map((n) => n.h)) : own;
   if (top === bot) return null;
   const lows = nb.filter((n) => n.h === bot);
   if (!lows.length) {   // 自分がいちばん低い：高い側の反対へ下りる
@@ -79,5 +81,5 @@ export function liftAt(map, x, y, cfg) {
   const st = stairAt(map, x, y);
   if (st) return ((st.top + st.bot) / 2) * RH;
   const lv = levelAt(map, x, y);
-  return lv > 0 ? lv * RH : lv < 0 ? lv * RH * 0.6 : 0;
+  return lv * RH;   // 2026-12-02：低い所も、床の高さそのまま（地下室で浮かないように）
 }

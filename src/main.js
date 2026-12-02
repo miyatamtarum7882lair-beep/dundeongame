@@ -360,6 +360,12 @@ eventState.on('watchdog', (owner) => {
 
 const combat = exploration.combat;
 combat.viewTilt = () => viewZoom.heightK();   // 足もとからの高さ → ワールドの北への量（傾き・遠近。2026-12-02）
+// 主人公の体の位置（文字・吹き出しが重なったら薄くする。2026-12-02）
+battleFx.getHero = () => {
+  const h = exploration.hero;
+  if (!h || exploration.base) return null;
+  return { x: combat.body(h).x, top: combat.head(h).y - 10, feet: (h.ty + 1) * B.tile.size };
+};
 const flashbackFx = new FlashbackFx({
   cfg: B.flashbackFx,
   render: B.render,

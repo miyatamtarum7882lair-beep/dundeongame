@@ -201,7 +201,7 @@ console.log('skill tree / climax kinds: ok');
   assert.equal(treeComplete(save.persistent, 'kissDevil'), true);
   const st = save.persistent.skillTrees.thiefChan;
   assert.ok(st && st.pts.charm === B.web.spreadStage && st.pts.tease === B.web.spreadStage, '同じステージのシーフちゃんにも伝わる');
-  assert.ok(logs.some((l) => l.kind === 'webSpread'));
+  assert.ok(logs.some((l) => l.kind === 'webSpreadMany'), '伝わった先は 1 行にまとめる');
   assert.equal(save.persistent.skillTrees.kissDevil.complete, true);
 }
 // 小さなノード：大きなノードの間で開く。吸う量が少し増える

@@ -22,6 +22,8 @@ import { Combat } from '../battle/combat.js';
 import { EnemyPhase } from '../battle/enemyPhase.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { generateFloor, generateArena, speciesPicker, TILE, DECO } from './generate.js';
+import { isShooter } from '../data/girlShots.js';
+import { stairAt } from './levels.js';
 import { rollBrothelOrder, brothelFloorOf } from '../data/brothelFloors.js';
 import { FloorMap } from './floorMap.js';
 import { Unit } from './unit.js';
@@ -181,6 +183,8 @@ export class Exploration extends Emitter {
       // 出会った回数（永続）：満遍なく出すため（data/stages.js の spawnBalanceMuls）。双子の相方・分身は数えない
       for (const u of this.units) if (u.kind === 'enemy' && u.decoyOf == null && !u.pairSpawned) this.countSpawnSeen(u.speciesId);
     }
+    this.ambushes = [];
+    if (!arena && gen.relief) this.setupRelief(gen);   // 狩り場の起伏（2026-12-02）：高台の狙撃・挟み撃ちの通路（冒険者・待ち伏せより先に）
     if (!arena && !gen.boss) {
       this.spawnMerchant(gen, Boolean(variant?.merchant));   // 大娼館の売店の階・ロビーには、必ず
       this.spawnAdventurers();   // 冒険者（味方の NPC）が居合わせる
@@ -241,6 +245,13 @@ export class Exploration extends Emitter {
   // ---- 拠点マップ（夢の入り口）。敵はいない。置き物・扉・立ち姿を調べる（ぶつかる・E）----
   startBase() {
     this.base = true;
+    // 2026-12-02：拠点では、限界は解除（我慢のゲージは、もとに戻す）
+    if (this.save.currentRun?.limit) {
+      this.save.currentRun.limit = null;
+      this.combat?.emit?.('limitChange', { on: false });
+      const hs = this.save.currentRun.hero;
+      if (hs && hs.maxMp > 0) hs.mp = hs.maxMp;
+    }
     this.arena = null;
     this.brothel = null;          // 大娼館の扉・呼び鈴・鏡は、階をまたがない
     this.brothelVariant = null;
@@ -516,6 +527,100 @@ export class Exploration extends Emitter {
   }
 
   /**
+   * 狩り場の起伏（2026-12-02。dungeon/terrainRelief.js）
+   *   高台の狙撃：台の手前のふちに、遠くから撃てる子（perch・sniper）。主人公が台に上がってくるまで、降りてこない
+   *   挟み撃ちの通路：覚えておく（checkAmbush）
+   */
+  setupRelief(gen) {
+    const R = this.B.relief ?? {};
+    const S = R.sniper ?? {};
+    const ranged = (sp) => isShooter(sp) || (ENEMIES_BY_ID[sp]?.skills ?? []).some((id) => (this.B.skills[id]?.range ?? 1) >= 2);
+    let fromPool = false;   // 階の子の種族から選んだ（randomSpecies と違い、まだ数えていない）
+    const pickSp = () => {
+      const pool = (gen.enemySpawns ?? []).map((s) => s.species).filter((sp) => ranged(sp) && !ENEMIES_BY_ID[sp]?.unique && !ENEMIES_BY_ID[sp]?.boss);
+      fromPool = pool.length > 0;
+      if (pool.length) return pool[Math.floor(Math.random() * pool.length)];
+      for (let i = 0; i < 40; i++) { const sp = this.randomSpecies(); if (sp && ranged(sp)) return sp; }
+      return null;
+    };
+    // 大娼館の扉のある部屋（個室）の子は、動かさない
+    const doorRooms = (gen.brothel?.doors ?? []).map((d) => gen.rooms?.[d.room]).filter(Boolean);
+    const inDoorRoom = (u) => doorRooms.some((r) => u.tx >= r.x && u.tx < r.x + r.w && u.ty >= r.y && u.ty < r.y + r.h);
+    for (const d of gen.relief.daises ?? []) {
+      if (Math.random() >= (S.chance ?? 0.75)) continue;
+      const spots = d.perch.filter((p) => !this.unitAt(p.x, p.y) && Math.max(Math.abs(p.x - gen.start.x), Math.abs(p.y - gen.start.y)) >= 5).sort(() => Math.random() - 0.5);
+      const n = (S.min ?? 1) + Math.floor(Math.random() * ((S.max ?? 2) - (S.min ?? 1) + 1));
+      for (const p of spots.slice(0, n)) {
+        // その階にいる、遠くから撃てる子を台へ（階の子の数は変えない）。いなければ、新しく
+        let u = this.units.find((x) => x.kind === 'enemy' && !x.perch && !x.decoyOf && !x.caged && !x.seated && !x.dojoRole && !x.lurking && !inDoorRoom(x) && !ENEMIES_BY_ID[x.speciesId]?.lurksDeadEnd && !ENEMIES_BY_ID[x.speciesId]?.unique && !ENEMIES_BY_ID[x.speciesId]?.boss && ranged(x.speciesId) && Math.max(Math.abs(x.tx - this.hero.tx), Math.abs(x.ty - this.hero.ty)) >= 5);
+        if (u) { u.moveTo(p.x, p.y); u.fromX = p.x; u.fromY = p.y; }
+        else {
+          const sp = pickSp();
+          u = sp ? this.spawnEnemy(sp, p.x, p.y) : null;
+          if (u && fromPool) this.countSpawnSeen(u.speciesId);   // randomSpecies は、もう数えている
+        }
+        if (u) { u.perch = true; u.sniper = true; u.setDir?.(0, 1); }
+      }
+    }
+    this.ambushes = (gen.relief.ambushes ?? []).map((a) => ({ ...a, armed: true, told: false }));
+    // 地下室の牢（2026-12-02）：はじめは空（だれも閉じこめられていない）
+  }
+
+  /** 主人公が、狙撃台の子と同じ高さ（か上）にいる・段にいる：降りてきて、ふつうに戦う */
+  perchReleased(e) {
+    const m = this.map;
+    const h = this.hero;
+    if (m.onBalcony?.(h.tx, h.ty) || m.decoAt(h.tx, h.ty) === DECO.STEPS) return true;
+    return Boolean(m.height && m.heightAt(e.tx, e.ty) > 0 && m.heightAt(h.tx, h.ty) >= m.heightAt(e.tx, e.ty));
+  }
+
+  /**
+   * 挟み撃ちの通路（2026-12-02）：近づくと、奥で影がちらつく（予告。ログ 1 回）。まん中まで来ると、両端に 1 人ずつ現れて、はさむ
+   */
+  checkAmbush() {
+    const h = this.hero;
+    if (!h || !this.ambushes?.length || this.base) return;
+    const R = this.B.relief?.ambush ?? {};
+    for (const a of this.ambushes) {
+      if (!a.armed) continue;
+      const near = a.tiles.some((t) => Math.max(Math.abs(t.x - h.tx), Math.abs(t.y - h.ty)) <= (R.tell ?? 7));
+      if (near && !a.told && (this.map.isVisible(a.a.x, a.a.y) || this.map.isVisible(a.b.x, a.b.y))) {
+        a.told = true;
+        this.combat.emit('log', 'girlNote', { text: '細い通路の奥で、桃色の影がちらついた……（まん中まで入ると、はさまれる）' });
+      }
+      if (!a.mid.some((t) => t.x === h.tx && t.y === h.ty)) continue;
+      a.armed = false;
+      const ends = [a.a, a.b];
+      const spawned = [];
+      for (const end of ends) {
+        if (Math.max(Math.abs(end.x - h.tx), Math.abs(end.y - h.ty)) < 2) continue;
+        const p = this.unitAt(end.x, end.y) ? this.freeNear(end.x, end.y) : end;
+        if (!p) continue;
+        const sp = this.randomSpecies();
+        const u = sp ? this.spawnEnemy(sp, p.x, p.y) : null;
+        if (!u) continue;
+        u.lured = true;
+        u.setDir?.(Math.sign(h.tx - u.tx), Math.sign(h.ty - u.ty));
+        spawned.push(u);
+      }
+      if (!spawned.length) continue;
+      const c = this.combat;
+      const hb = c.body(h);
+      c.fx({ type: 'callout', x: hb.x, y: c.head(h).y - 70, text: '前と後ろから――はさまれた', color: '#ff4fa3', size: 24, life: 1.8, wobble: 0.06 });
+      c.fx({ type: 'wash', color: '#ff4fa3', alpha: 0.22, mode: 'edge', life: 1.2, inSec: 0.1 });
+      for (const u of spawned) {
+        const b = c.body(u);
+        c.fx({ type: 'burst', x: b.x, y: c.head(u).y, shapes: ['heart', 'dot'], colors: ['#ff4fa3', '#2a0a20', '#ffffff'], count: 18, speed: [40, 140], size: [4, 9], life: 0.9, glow: true });
+        c.fx({ type: 'ring', x: b.x, y: b.y + 24, r: 56, squash: 0.45, color: '#ff4fa3', width: 5, alpha: 0.9, life: 0.8 });
+      }
+      spawned.forEach((u, i) => c.later(0.3 + 0.5 * i, () => { if (this.units.includes(u)) c.speak(u, (R.lines ?? ['はい、通せんぼ♡'])[Math.floor(Math.random() * (R.lines?.length ?? 1))]); }));
+      c.emit('se', { id: 'sigAwake', gain: 0.9 });
+      c.emit('log', 'girlNote', { text: `挟み撃ちの通路：${spawned.map((u) => u.name).join('と')}が、通路の両端から現れた` });
+      this.refresh?.();
+    }
+  }
+
+  /**
    * 吹き抜けの大広間（2026-11-23）：2 階の回廊に、遠くの技を持つ子（perch。上から撃つだけ）。1 階に、ふつうの子
    */
   setupAtrium(gen) {
@@ -549,7 +654,7 @@ export class Exploration extends Emitter {
 
   /** 牢獄の区画（2026-11-23）：閉じた牢のいくつかに、女の子を入れる（牢から出られない。格子の隣を通ると、手を伸ばしてくる） */
   cagePrisoners(gen) {
-    this.prisonCells = gen.cells ?? [];
+    this.prisonCells = gen.cells ?? [];   // 地下室の牢も入る（はじめは空）
     const T = stageCfg(this.B, this.save.currentRun.stageId)?.terrains?.prison;
     if (gen.terrain !== 'prison' || !T || !this.prisonCells.length) return;
     const closed = this.prisonCells.filter((c) => !c.open).sort(() => Math.random() - 0.5);
@@ -1249,6 +1354,11 @@ export class Exploration extends Emitter {
   // ---- 捧げの泉（2026-12-01。battle/combatFountain.js）：女の子に捧げるための泉。主人公には損しかない ----
   placeFountain(gen) {
     const C = this.B.fountain;
+    const bm = gen.relief?.basement;   // 地下室（2026-12-02）：あれば、必ずそのまん中に
+    if (C && bm) {
+      this.combat.emit('log', 'girlNote', { text: 'この階には地下室がある……細い階段の下から、捧げの泉の水音と、牢の鎖の音が聞こえる' });
+      return { x: bm.cx, y: bm.cy, offered: 0, hp: C.hp ?? 4, basement: true };
+    }
     if (!C || Math.random() >= (C.chance ?? 0)) return null;
     const st = this.map.stairs;
     const rooms = (gen.rooms ?? []).filter((r) => r.w >= 3 && r.h >= 3 && !(gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h));
@@ -1259,7 +1369,7 @@ export class Exploration extends Emitter {
       if (this.pickups?.some((p) => p.x === x && p.y === y) || (st && Math.max(Math.abs(st.x - x), Math.abs(st.y - y)) <= 1)) continue;
       const m = this.merchant;   // 2026-12-01：行商ちゃんの店と重ならない（2 マスあける）
       if (m && Math.max(Math.abs(m.tx - x), Math.abs(m.ty - y)) <= 2) continue;
-      return { x, y, offered: 0 };
+      return { x, y, offered: 0, hp: C.hp ?? 4 };
     }
     return null;
   }
@@ -1686,7 +1796,8 @@ export class Exploration extends Emitter {
     if (!m.height) return false;
     const h0 = m.heightAt(x0, y0);
     const h1 = m.heightAt(x1, y1);
-    if (h1 > h0 && m.decoAt(x1, y1) !== DECO.STEPS && m.decoAt(x0, y0) !== DECO.STEPS) {
+    const fromStair = m.decoAt(x0, y0) === DECO.STEPS && (stairAt(m, x0, y0)?.top ?? h0) >= h1;   // 2026-12-02：段の上までなら
+    if (h1 > h0 && m.decoAt(x1, y1) !== DECO.STEPS && !fromStair) {
       const hb = this.combat.body(this.hero);
       this.combat.fx({ type: 'callout', x: hb.x, y: this.combat.head(this.hero).y - 60, text: '段差が高くて、上れない……（段から）', color: '#e8d8ff', size: 15, life: 1.0, rise: 6 });
       return true;
@@ -1737,6 +1848,16 @@ export class Exploration extends Emitter {
     if (other && other.kind === 'prop' && other.prop?.casino) {
       this.emit('casinoTable', other);
       return false;
+    }
+    // 捧げの泉を叩く（2026-12-02。combatFountain.js）：主人公は泉に入れない。ぶつかると叩いて、hp 回で壊れる
+    const fo = this.fountain;
+    if (fo && fo.x === nx && fo.y === ny && !(fo.hp <= 0)) {
+      if (this.travel) this.stopTravel('泉');
+      this.beginTurn();
+      hero.setDir(dx, dy);
+      this.combat.hitFountain(fo);
+      this.endHeroAction(null);
+      return true;
     }
     // 口づけの像を叩く（2026-12-01。combatTrapHarvest.js）
     if (other && other.kind === 'prop' && other.prop?.kissStatue) {
@@ -1981,6 +2102,7 @@ export class Exploration extends Emitter {
     if ((this.blindLeft ?? 0) > 0) this.blindLeft -= 1;   // 目隠しの手
     if (this.specialTiles?.some((t) => t.untilTurn != null)) this.specialTiles = this.specialTiles.filter((t) => t.untilTurn == null || t.untilTurn > this.turnCount);   // 魂の残り香が消える
     this.checkRevealStairs();
+    this.checkAmbush();   // 挟み撃ちの通路（2026-12-02）
     this.refresh();
     this.busyTotal = this.combat.actedThisTurn ? this.B.explore.combatSec : this.B.explore.moveSec;
     this.busySec = this.busyTotal;
@@ -2586,7 +2708,7 @@ export class Exploration extends Emitter {
     }
     if (this.springAmbush(e)) dist = this.enemyDist(e);
     // 吹き抜けの大広間：回廊の子は、主人公が 1 階にいるあいだ、その場から撃つだけ（歩かない）
-    if (e.perch && !this.map.onBalcony?.(this.hero.tx, this.hero.ty) && this.map.decoAt(this.hero.tx, this.hero.ty) !== DECO.STEPS) {
+    if (e.perch && !this.perchReleased(e)) {   // 2026-12-02：高台の狙撃も（同じ高さに上がるまで）
       if (seen) {
         e.setDir?.(this.hero.tx - e.tx, this.hero.ty - e.ty);
         if (!boundPhase) this.combat.enemyDecide(e, { dist, sees: seen });   // 届く技があれば撃つ（歩く答えは、無視）

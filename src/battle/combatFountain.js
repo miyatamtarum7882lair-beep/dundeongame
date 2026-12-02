@@ -131,7 +131,7 @@ export const fountainMethods = {
     const hero = ex.hero;
     if (this.bound || f.squeezing) return;
     const d = chebyshev(hero.tx, hero.ty, f.x, f.y);
-    if (d > 1) { f.warned = false; return; }
+    if (d > 0) { f.warned = false; return; }   // 2026-12-02：となりにいるだけでは、捧げない（泉の中に入ったときだけ）
     const on = d === 0;
     const n = on ? C.onDrip ?? 2 : C.nearDrip ?? 1;
     const hb = this.body(hero);
@@ -171,10 +171,42 @@ export const fountainMethods = {
     return amt > 0 ? this.spillStatDrop?.(x.kind, x.attr, amt, { quiet: true, near: true }) : null;
   },
 
+  /**
+   * 泉を叩いた（2026-12-02。exploration.doMove から）：ひびが入り、近くの子が気づいて寄ってくる。hp 回で壊れる（その階では、もう捧げられない）
+   */
+  hitFountain(f) {
+    const C = F(this);
+    f.hp = (f.hp ?? C.hp ?? 4) - 1;
+    const T = this.B.tile.size;
+    const p = { x: f.x * T + T / 2, y: f.y * T + T / 2 - 20 };
+    this.fx({ type: 'burst', x: p.x, y: p.y, shapes: ['dot', 'bubble', 'heart'], colors: ['#ffd6ec', '#ffffff', '#ff9fd0'], count: 16, speed: [60, 160], size: [3, 7], life: 0.7, gravity: 280 });
+    this.emit('se', { id: 'statueCrack', tx: f.x, ty: f.y, gain: 0.95 });
+    const hero = this.exp.hero;
+    const girls = this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.decoyOf && !u.dormant).sort((a, b) => chebyshev(a.tx, a.ty, f.x, f.y) - chebyshev(b.tx, b.ty, f.x, f.y));
+    girls.slice(0, C.lure ?? 3).forEach((u) => { u.lured = true; });
+    if (f.hp > 0) {
+      this.fx({ type: 'callout', x: p.x, y: p.y - 50, text: `捧げの泉に、ひびが入った（あと ${f.hp}）……水音で、女の子が集まってくる`, color: '#ff9fd0', size: 15, life: 1.4 });
+      const near = girls.find((u) => chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= 6);
+      if (near && Math.random() < 0.6) this.later(0.4, () => { if (this.exp.units.includes(near)) this.speak(near, pick(['あっ、泉になにしてるの！', 'だめ、それ、わたしたちのなのに♡', 'こわしちゃう子には、おしおき♡'])); });
+      return;
+    }
+    // 壊れた
+    this.fx({ type: 'burst', x: p.x, y: p.y, shapes: ['bubble', 'heart', 'dot'], colors: ['#ff9fd0', '#ffffff', '#cfe6ff'], count: 40, speed: [80, 260], size: [4, 10], life: 1.2, gravity: 240 });
+    this.fx({ type: 'ring', x: p.x, y: p.y + 24, r: 90, squash: 0.45, color: '#cfe6ff', width: 6, alpha: 0.9, life: 1.0 });
+    this.fx({ type: 'callout', x: p.x, y: p.y - 60, text: '捧げの泉が、崩れた', color: '#9fe3ff', size: 22, life: 1.8 });
+    this.emit('log', 'girlNote', { text: '捧げの泉を壊した（この階では、もう泉に捧げられない・運ばれない）' });
+    this.exp.fountain = null;
+    this.exp.refresh?.();
+  },
+
   // ---------------- 泉へ運ぶ（抱えて運ぶ の泉版） ----------------
   /** 運べる子か（抱えて運ぶ子・泉の運び手） */
   fountainCarrier(e) {
-    return Boolean(this.B.girlTactics?.carry?.species?.includes(e?.speciesId) || F(this).carriers?.includes(e?.speciesId));
+    if (this.B.girlTactics?.carry?.species?.includes(e?.speciesId) || F(this).carriers?.includes(e?.speciesId)) return true;
+    // 2026-12-02：泉の近く（anyGirl マス以内）にいる主人公なら、どの子でも抱えて運ぶ
+    const any = F(this).nearCarry?.anyGirl ?? 0;
+    const hero = this.exp?.hero;
+    return Boolean(e?.kind === 'enemy' && hero && any > 0 && this.fountainDist(hero.tx, hero.ty) <= any);
   },
 
   /** 予告（tacticIntent から）：となりにいて、泉が遠すぎない */
@@ -183,7 +215,11 @@ export const fountainMethods = {
     const C = F(this);
     if (!f || f.squeezing || dist > 1 || !this.fountainCarrier(e)) return null;
     const d = this.fountainDist(this.exp.hero.tx, this.exp.hero.ty);
-    if (d < 1 || d > (C.seek ?? Infinity) || Math.random() >= (C.carryChance ?? 0.3)) return null;
+    // 2026-12-02：泉に近いほど、運ばれやすい（range マス以内で、近いほど nearCarry.chance に近づく）
+    const NC = C.nearCarry ?? {};
+    const near = NC.range ? Math.max(0, 1 - (d - 1) / NC.range) : 0;
+    const chance = (C.carryChance ?? 0.3) + ((NC.chance ?? 0) - (C.carryChance ?? 0.3)) * near;
+    if (d < 1 || d > (C.seek ?? Infinity) || Math.random() >= Math.max(C.carryChance ?? 0.3, chance)) return null;
     if ((this.carryWalkDist?.({ x: f.x, y: f.y }) ?? 0) > (C.steps ?? Infinity) + 1) return null;   // 2026-12-01：距離の上限は無し（道のつながった泉なら、どこからでも）
     e.tactic = { kind: 'carry', fountain: true, at: (this.exp.turnCount ?? 0) + 1 };
     this.carryMarkDest?.('fountain', this.fountainPoint(), { life: 2.4 });   // 行き先の印（2026-12-02）

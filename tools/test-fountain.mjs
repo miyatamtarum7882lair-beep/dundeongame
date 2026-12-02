@@ -52,7 +52,7 @@ const webPts = (save, id) => JSON.stringify(treeState(save.persistent, id).pts);
   assert.equal(far.x, t.f.x - 4, 'pull より遠い雫は動かない');
   assert.equal(t.c.spillHeroStep(t.f.x, t.f.y), false, '泉のマスでは、拾い戻せない');
 }
-// ---- 泉のそば：毎ターン、経験値が泉へしたたる（損しかない） ----
+// ---- 泉のそば（2026-12-02）：となりにいるだけでは、捧げない ----
 {
   const t = setup();
   t.exp.spawnEnemy('tamer', t.hero.tx - 3, t.hero.ty, 30);
@@ -60,10 +60,59 @@ const webPts = (save, id) => JSON.stringify(treeState(save.persistent, id).pts);
   const exp0 = t.save.currentRun.hero.exp ?? 0;
   const lv0 = t.save.currentRun.hero.level;
   t.c.fountainTurn();
-  const lost = lv0 > t.save.currentRun.hero.level || (t.save.currentRun.hero.exp ?? 0) < exp0;
-  assert.ok(lost, 'そばにいると、経験値が減る');
-  assert.ok(t.f.offered > 0, 'したたった分は、泉へ');
-  assert.equal(t.c.spills().filter((s) => s.kind === 'exp').length, 0, '床には残らない（泉が飲む）');
+  assert.equal(t.save.currentRun.hero.level, lv0, 'となりでは、レベルは減らない');
+  assert.equal(t.save.currentRun.hero.exp ?? 0, exp0, 'となりでは、経験値も減らない');
+  assert.equal(t.f.offered, 0, '捧げものは増えない');
+}
+// ---- 泉を叩く（2026-12-02）：入れない・ぶつかると叩く・hp 回で壊れる・近くの子が寄ってくる ----
+{
+  const t = setup();
+  const g = t.exp.spawnEnemy('kissDevil', t.hero.tx - 4, t.hero.ty, 30);
+  t.f.hp = B.fountain.hp;
+  t.hero.moveTo(t.f.x - 1, t.f.y);
+  t.exp.doMove(1, 0);
+  assert.equal(t.hero.tx, t.f.x - 1, '泉には入れない（叩く）');
+  assert.equal(t.f.hp, B.fountain.hp - 1, 'ひびが入る');
+  assert.ok(g.lured, '水音で、近くの子が寄ってくる');
+  for (let i = 1; i < B.fountain.hp; i++) t.c.hitFountain(t.f);
+  assert.equal(t.exp.fountain, null, '壊れた');
+}
+// ---- 泉の近くでは、運ばれやすい（どの子でも運ぶ） ----
+{
+  const t = setup();
+  t.hero.moveTo(t.f.x - 2, t.f.y);
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx - 1, t.hero.ty, 30);
+  assert.ok(t.c.fountainCarrier(e), '泉の近くなら、運び手でない子も運ぶ');
+  t.hero.moveTo(t.f.x - (B.fountain.nearCarry.anyGirl + 2), t.f.y);
+  assert.ok(!t.c.fountainCarrier(e), '遠ければ、運び手だけ');
+  let n = 0;
+  const r = Math.random;
+  let k = 0;
+  Math.random = () => ((k++ * 0.6180339) % 1);
+  try {
+    for (let i = 0; i < 200; i++) {
+      t.hero.moveTo(t.f.x - 2, t.f.y);
+      e.moveTo(t.hero.tx - 1, t.hero.ty);
+      e.tactic = null;
+      if (t.c.fountainCarryIntent(e, 1)) n++;
+    }
+  } finally { Math.random = r; }
+  assert.ok(n / 200 > B.fountain.carryChance + 0.2, `近いと運ばれやすい（${n}/200）`);
+}
+// ---- 地下室（2026-12-02）：あれば、泉はその中。2 段低い・入口は段 ----
+{
+  let done = false;
+  for (let s2 = 1; s2 <= 40 && !done; s2++) {
+    const save = createDefaultSave();
+    save.currentRun.seed = s2 * 4243;
+    const exp = new Exploration(B, save);
+    exp.startFloor(2);
+    const bm = exp.map.height && exp.fountain?.basement ? exp.fountain : null;
+    if (!bm) continue;
+    assert.equal(exp.map.heightAt(bm.x, bm.y), -(B.relief.basement.depth), '泉は地下室の床（2 段低い）');
+    done = true;
+  }
+  assert.ok(done, '地下室のある階が見つかる');
 }
 // ---- 泉へ運ぶ：運べる子は予告して、次の番に泉の中まで運び、絞る ----
 {

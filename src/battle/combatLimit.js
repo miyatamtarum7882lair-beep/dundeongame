@@ -327,8 +327,7 @@ export const limitMethods = {
     const hb = this.body(hero);
     const th = this.theme(e);
     this.speak(e, R.line);
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 140, text: 'おねだりは、聞いてもらえなかった……', color: '#ff4fa3', size: 26, life: 2.2, wobble: 0.06 });
-    this.emit('se', { id: 'smugBuzz', gain: 0.8 });
+    this.begRefuseFx(e);
     let mode = R.mode;
     if (mode === 'carry') {
       const spot = this.carryDestFor?.(e);   // 運ぶ先（泉・大釜。combatCarryDest.js）
@@ -358,6 +357,33 @@ export const limitMethods = {
     });
     this.emit('log', 'girlNote', { text: `${e.name}に、おねだりを聞いてもらえなかった……こぼれ技を、続けざまに浴びせられる` });
     return true;
+  },
+
+  /**
+   * おねだりを断られた演出（2026-12-02）：ひと目で「断られた」と分かるように。
+   *   主人公：割れたハート（灰色にくすむ）と、大きな「おねだり、断られた」。画面のふちが暗く沈む
+   *   その子：頭の上に「だーめ♡」の札と、×のハート。笑う声
+   */
+  begRefuseFx(e) {
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const hy = this.head(hero).y;
+    const th = this.theme(e);
+    const b = this.body(e);
+    const ey = this.head(e).y;
+    this.fx({ type: 'wash', color: '#2a0620', alpha: 0.42, mode: 'edge', life: 1.8, inSec: 0.08 });
+    this.fx({ type: 'callout', x: hb.x, y: hy - 150, text: '💔 おねだり、断られた', color: '#c9b8c8', size: 32, life: 2.6, wobble: 0.1 });
+    this.fx({ type: 'callout', delay: 0.35, x: hb.x, y: hy - 112, text: '……聞いてもらえなかった', color: '#ff9fd0', size: 18, life: 2.2 });
+    // 割れたハート：主人公の胸から、くすんだ欠片が落ちる
+    this.fx({ type: 'burst', x: hb.x, y: hy + 10, shapes: ['heartLine', 'heart', 'dot'], colors: ['#8a7a8a', '#c9b8c8', '#5a3a50'], count: 22, speed: [40, 140], size: [5, 10], life: 1.2, gravity: 320 });
+    this.fx({ type: 'ring', x: hb.x, y: hy + 10, r: 70, color: '#8a7a8a', width: 4, alpha: 0.8, life: 0.7 });
+    this.fx({ type: 'ring', delay: 0.15, x: hb.x, y: hb.y + 20, r: 60, squash: 0.45, color: '#5a3a50', width: 5, alpha: 0.8, life: 0.9 });
+    // その子：だーめ♡
+    this.fx({ type: 'callout', delay: 0.2, x: b.x, y: ey - 56, text: '✕ だーめ♡', color: th.main, size: 24, life: 2.0, rise: 16, wobble: 0.12 });
+    this.fx({ type: 'burst', delay: 0.2, x: b.x, y: ey, shapes: ['heartLine', 'star'], colors: [th.main, '#ffffff'], count: 14, speed: [40, 120], size: [4, 8], life: 0.9, gravity: -30, glow: true });
+    this.emit('anim', { unit: e, tag: 'skill_sexyPose', delay: 0.1 });
+    this.emit('se', { id: 'smugBuzz', gain: 0.9 });
+    this.emit('se', { id: 'insultGiggle', tx: e.tx, ty: e.ty, delay: 0.3, gain: 0.85 });
   },
 
   /** 聞いてもらえなかった子は、しばらく、こぼれ技ばかり選ぶ（combatEnemy の重み） */

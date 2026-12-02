@@ -13,7 +13,8 @@ export const persp = {
   near: 3, far: 12,    // 描くはば（見る先から、手前 near マス・奥 far マス）
 
   /** カメラの設定（毎フレーム。cfg は balance.render.persp） */
-  setup(cfg, lw, lh, tx, ty, T) {
+  setup(cfg, lw, lh, tx, ty, T, th = 0) {
+    this.th = th;   // 見る先の高さ（2026-12-02：地下室に下りると、カメラもいっしょに下りる）
     this.H = cfg.height ?? 300;
     this.D = cfg.dist ?? 380;
     this.F = cfg.focal ?? 700;
@@ -33,7 +34,7 @@ export const persp = {
   ground(x, y, h = 0) {
     const vx = x - this.tx;
     const vy = y - this.ty - this.D;
-    const vz = h - this.H;
+    const vz = h - this.H - (this.th ?? 0);
     const z = -this.a * vy - this.b * vz;
     const yc = -this.b * vy + this.a * vz;
     const zz = Math.max(1, z);
@@ -49,7 +50,7 @@ export const persp = {
     const dy = -this.a - w * this.b;
     const dz = -this.b + w * this.a;
     if (dz >= -1e-6) return null;
-    const t = -this.H / dz;
+    const t = -(this.H + (this.th ?? 0)) / dz;
     return { x: this.tx + dx * t, y: this.ty + this.D + dy * t };
   },
 

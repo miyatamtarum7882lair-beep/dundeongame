@@ -325,6 +325,23 @@ export const B = deepFreeze(withStage1Rework({
   //   keepRange：飛ばす番に、その子が主人公から keepRange マスより離れていたら届かない（予告のあいだに離れれば、逃げられる）
   //   maxDist：飛ばされるのは、主人公から maxDist マスまで（それより遠い印は、その方向へ maxDist マスまで）
   warp: { keepRange: 4, maxDist: 5 },
+  // 狩り場の起伏（2026-12-02。dungeon/terrainRelief.js）：屋敷のほかの階の、高台・窪地・挟み撃ちの通路
+  //   stages：足すステージ／daisChance・daisMax：高台／hollowChance：窪地／ambush*：挟み撃ちの通路（minLen マス以上のまっすぐな通路）
+  //   sniper：高台の狙撃（台の手前のふちに、上から撃つ子 min〜max 人。chance：その高台に置く確率。powerMul・rangeAdd：上から撃つと強い・遠くまで届く）
+  //   ambush：まん中まで来ると、両端に 1 人ずつ現れる（tell：この距離まで近づくと、奥で影がちらつく）
+  relief: {
+    stages: ['dungeon', 'meadow', 'district', 'brothel'],
+    daisChance: 0.8, daisMax: 2, daisMaxW: 5, daisMaxH: 3, hollowChance: 0.45,
+    // 2026-12-02：丘（2 段の高さ。まわり 1 段・まん中 2 段）と、天井の高い広間（まわりの壁が高い・シャンデリア）。ステージごとの出やすさ
+    hill: { dungeon: 0.3, meadow: 0.85, district: 0.25, brothel: 0.35, max: { meadow: 2 } },
+    tall: { dungeon: 0.6, meadow: 0, district: 0.3, brothel: 0.6, minW: 7, minH: 6, wallMul: 1.9 },
+    // 地下室（2026-12-02）：同じ階の中の、2 段低い部屋（出入りは入口の段から）。捧げの泉は、地下室があれば必ずそこに
+    //   2026-12-02 作り直し：部屋のふちから 1 マス幅の下り階段（stairLen マス）→ depth 段低い地下室。奥に牢（はじめは空）。viewAt：この高さより下で、上の階が透ける
+    basement: { dungeon: 0.55, meadow: 0, district: 0.4, brothel: 0.5, depth: 6, stairLen: 3, viewAt: -2 },
+    ambushChance: 0.6, ambushMax: 2, ambushMinLen: 7,
+    sniper: { chance: 0.75, min: 1, max: 2, powerMul: 1.25, rangeAdd: 2 },
+    ambush: { tell: 7, lines: ['はい、通せんぼ♡', 'うしろも、ふさいだよ？', 'ふたりで、はさんであげる♡', 'どっちに逃げる？ ……どっちもだめ♡'] }
+  },
   mansionHeight: { highSee: 3, lowSee: 2, perchChance: 0.6, perchSpawn: 0.25, perchMax: 3, push: { chance: 0.35, dist: 2, pinTurns: 1, spill: 1, cdTurns: 6 } },
   // 運ばれる先（2026-12-01。battle/combatCarryDest.js）：運べる子は、その階にある先へ運ぶ。prefer：子ごとの好きな行き先（無ければ、近い先）
   //   chance：大釜の予告の確率（泉は fountain.carryChance）／stepSec・maxSec：運ぶ速さ（距離の上限は無し。長い道のりは maxSec 秒に収まるよう速く。2026-12-01）
@@ -346,7 +363,10 @@ export const B = deepFreeze(withStage1Rework({
     chargeSec: 2.4,   // ため（2026-12-01）：噴き出す前のひと呼吸（秒。そのあいだ動けない。あと 2・1 ターンで予告）
     burstDrops: 14, burstSpill: 8, burstPinned: 3, burstBoost: 1.2, burstDensity: 400, burstWeak: 30,
     // 育つのが早まる（2026-12-01）：技で吸われる hit・果てる climax・誘いに乗る／おねだり accept で、残りのターンが減る。魔女の near マス以内なら毎ターン nearCaster
-    feed: { hit: 1, climax: 15, accept: 5, nearCaster: 1, near: 3 }
+    feed: { hit: 1, climax: 15, accept: 5, nearCaster: 1, near: 3 },
+    // 2026-12-02：スライムで果てる。限界のあいだ、お腹のスライムが毎ターンうごめいて、絶頂ゲージを limitRate（最大の割合）削る。
+    //   拘束の外の底（limitFloor）まで来たら、スライムだけで果てる（cdTurns ターンに 1 回まで。植えつけた魔女がいれば、その子のシーン）
+    climax: { limitRate: 0.07, cdTurns: 15 }
   },
   // 罠の作り直し（2026-12-01。battle/combatTrapHarvest.js）：かかったら、そのまま収穫される
   //   cageSec：ハートの檻（リアルタイムの秒）／cageShotEvery・cageAimSec・cageShotDist・cageShotSpeed：檻の弾
@@ -371,7 +391,10 @@ export const B = deepFreeze(withStage1Rework({
   //   carriers：泉へ運べる子（girlTactics.carry.species に足す）／carryChance・stepSec・maxSec（距離の上限は無し。2026-12-01）・cdTurns
   //   squeeze：泉の絞り。pulses 拍・gap 秒おき。拍ごとに drops つぶん・我慢 mpRate。最後の拍で能力（stat の量）
   fountain: {
-    chance: 0.5, pull: 3, nearDrip: 1, onDrip: 2, onMpRate: 0.03,
+    // 2026-12-02：となりにいても、自動では捧げない（nearDrip は使わない）。主人公は泉に入れない（ぶつかると叩く。hp 回で壊れる）
+    //   nearCarry：泉の近く（range マス以内）では、運ばれやすい（近いほど chance に近づく）。anyGirl マス以内なら、どの子でも運ぶ
+    chance: 0.5, pull: 3, nearDrip: 0, onDrip: 2, onMpRate: 0.03, hp: 4, lure: 3,
+    nearCarry: { range: 6, chance: 0.85, anyGirl: 3 },
     offerPts: { charm: 1, cruel: 1, tease: 1 }, statMul: 4, pieceMul: 6,
     carriers: ['milkMama', 'bustFox', 'peonyFox', 'oldFox', 'headMaid', 'hoseOnee', 'tamer'], carryChance: 0.3, stepSec: 0.28, maxSec: 4, cdTurns: 8,   // 2026-12-01：距離の上限は無し
     // 2026-12-01：大きく（前は 4 拍・2 つぶん・最後だけ能力）。statPulses：能力も絞る拍・piece：最後に技能かノードも・boost：泉が満ちると、その階の子が強くなる・density・soakTurns（ずぶ濡れ）
@@ -1493,6 +1516,7 @@ export const B = deepFreeze(withStage1Rework({
     //   我慢が尽きても、すぐには果てない。吸い付かれたまま、主人公の番に何もせず climaxIdleSec 秒たつと、耳キスで果てる
     //   （主人公の番のときだけ数える。女の子の技の最中・敵の番は数えない。動く・向きを変えると 0 に戻る）。果てると「耳が弱い」+climaxWeakPct%
     climaxIdleSec: 20, climaxWeakPct: 2,
+    limitIdleSec: 40,   // 2026-12-02：限界のあいだは、耳キスで果てるまで長く（前は climaxIdleSec と同じ 20 秒で、耳で果てることが多すぎた）
     vacuum: { every: 1.0, ramp: 0.12, max: 2, shakeAdd: 1 },
     bothEdgeSec: 1.6
   },

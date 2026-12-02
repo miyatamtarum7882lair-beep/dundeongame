@@ -29,9 +29,9 @@ export const treeMethods = {
     const speciesId = typeof who === 'string' ? who : who?.speciesId;
     if (!speciesId) return [];
     const events = this.webAdd(speciesId, points);
-    events.forEach((ev, i) => this.later(1.6 + 0.9 * i, () => this.showTreeEvent(ev, unit)));
     // 中央が開いた：同じ系統の子・同じステージの子のウェブも進む（ここから広がった分は、さらには広がらない）
-    if (events.some((ev) => ev.kind === 'treeComplete')) this.webSpread(speciesId);
+    const spread = events.some((ev) => ev.kind === 'treeComplete') ? this.webSpread(speciesId) : [];
+    this.queueWebEvents([...events, ...spread], unit);   // 2026-12-02：いくつ進んでも、まとめて知らせる（音は 1 回）
     if (events.length) this.emit('persist');
     return events;
   },
@@ -73,12 +73,72 @@ export const treeMethods = {
     ];
     const name = ENEMIES_BY_ID[speciesId]?.name ?? speciesId;
     const um = ENEMIES_BY_ID[speciesId]?.unique ? (this.B.unique?.spreadMul ?? 1) : 1;   // ユニーク：系統への伝わり ×2
+    const names = [];
+    const all = [];
     for (const [id, base] of targets) {
       const pts = base * um;
       const ev = this.webAdd(id, { charm: pts, cruel: pts, tease: pts });
-      this.emit('log', 'webSpread', { name, to: ENEMIES_BY_ID[id]?.name ?? id });
-      ev.forEach((x, i) => this.later(2.6 + 0.6 * i, () => this.showTreeEvent(x, null)));
+      names.push(ENEMIES_BY_ID[id]?.name ?? id);
+      all.push(...ev);
     }
+    // 2026-12-02：伝わった先は 1 行に（前は 1 人 1 行）
+    if (names.length) this.emit('log', 'webSpreadMany', { name, to: names.length > 4 ? `${names.slice(0, 4).join('・')} ほか ${names.length - 4} 人` : names.join('・') });
+    return all;   // 知らせは、呼んだ側（treeGain）が、まとめて出す
+  },
+
+  /**
+   * ウェブの知らせを、少しためてから、子ごとにまとめて出す（2026-12-02）。
+   *   段・ブリッジがいくつも進んだ：その子の上に 1 つの文字・ログ 1 行。完全体・周の中央は、いつもの大きな演出
+   *   音は、ためた分の中でいちばん大きいものを 1 回だけ
+   */
+  queueWebEvents(events, unit = null, wait = 1.6) {
+    if (!events?.length) return;
+    (this.webQueue ??= []).push(...events.map((ev) => ({ ev, unit: unit && unit.speciesId === ev.speciesId ? unit : null })));   // 伝わった先の子の知らせを、ほかの子の上に出さない
+    if (this.webFlushSet) return;
+    this.webFlushSet = true;
+    this.later(wait, () => this.flushWebQueue());
+  },
+
+  flushWebQueue() {
+    const q = this.webQueue ?? [];
+    this.webQueue = [];
+    this.webFlushSet = false;
+    if (!q.length) return;
+    const groups = new Map();
+    for (const x of q) {
+      if (!groups.has(x.ev.speciesId)) groups.set(x.ev.speciesId, []);
+      groups.get(x.ev.speciesId).push(x);
+    }
+    const RANK = { treeStage: 1, webBridge: 2, treeComplete: 3, lapComplete: 3 };
+    let top = 0;
+    let at = 0;
+    for (const [sid, items] of groups) {
+      const unit = items.find((x) => x.unit)?.unit ?? null;
+      const minor = items.filter((x) => x.ev.kind === 'treeStage' || x.ev.kind === 'webBridge').map((x) => x.ev);
+      const major = items.filter((x) => x.ev.kind !== 'treeStage' && x.ev.kind !== 'webBridge').map((x) => x.ev);
+      for (const x of items) top = Math.max(top, RANK[x.ev.kind] ?? 1);
+      if (minor.length === 1) this.later(at, () => this.showTreeEvent(minor[0], unit, { se: false }));
+      else if (minor.length > 1) this.later(at, () => this.showWebSummary(sid, minor, unit));
+      major.forEach((ev, k) => this.later(at + 1.0 + 1.4 * k, () => this.showTreeEvent(ev, unit, { se: false })));
+      at += 0.7 + (major.length ? 1.4 * major.length : 0);
+    }
+    this.emit('se', { id: top >= 3 ? 'webCore' : top === 2 ? 'webBridge' : 'webNode' });
+  },
+
+  /** 段・ブリッジがいくつも進んだ：その子の上に 1 つ・ログ 1 行 */
+  showWebSummary(speciesId, evs, unit) {
+    const name = ENEMIES_BY_ID[speciesId]?.name ?? speciesId;
+    const nodes = evs.map((ev) => `「${ev.node?.name ?? ''}」`);
+    this.emit('log', 'webSummary', { name, n: evs.length, nodes: nodes.length > 5 ? `${nodes.slice(0, 5).join('')} ほか ${nodes.length - 5} つ` : nodes.join('') });
+    if (!unit || !this.exp.units.includes(unit)) return;
+    const bridge = evs.some((ev) => ev.kind === 'webBridge');
+    const col = bridge ? '#ffd36b' : BRANCHES[evs[evs.length - 1].branch]?.color ?? '#ff7ab8';
+    const b = this.body(unit);
+    const h = this.head(unit);
+    this.fx({ type: 'callout', x: b.x, y: h.y - 64, text: `スキルウェブ +${evs.length}${bridge ? '（ブリッジも）' : ''}`, color: col, size: 22, life: 2.2, rise: 14 });
+    this.fx({ type: 'callout', delay: 0.25, x: b.x, y: h.y - 38, text: evs.slice(-2).map((ev) => `「${ev.node?.name ?? ''}」`).join(''), color: '#ffd6ec', size: 14, life: 2.0, rise: 10 });
+    this.fx({ type: 'ring', x: b.x, y: b.y + 24, r: 70, squash: 0.45, color: col, width: 5, alpha: 0.9, life: 0.9 });
+    this.fx({ type: 'burst', x: b.x, y: h.y, shapes: ['heart', 'star'], colors: [col, '#ff4fa3', '#ffffff'], count: 18 + 3 * Math.min(6, evs.length), speed: [60, 200], size: [5, 10], life: 1.1, gravity: -45, glow: true });
   },
 
   /** 負け方の点（how：giveUp あきらめた・exhausted 吸い尽くされた）。負かした子たち（同じ子は 1 回） */
@@ -143,7 +203,7 @@ export const treeMethods = {
   },
 
   /** 段が上がった・完全体になった */
-  showTreeEvent(ev, unit) {
+  showTreeEvent(ev, unit, { se = true } = {}) {
     const name = ENEMIES_BY_ID[ev.speciesId]?.name ?? ev.speciesId;
     const shown = unit && this.exp.units.includes(unit);
     const lapTag = ev.lap ? `${ev.lap} 周目・` : '';   // 周回（2 周目・3 周目）
@@ -157,7 +217,7 @@ export const treeMethods = {
         this.fx({ type: 'ring', x: b.x, y: b.y + 24, r: 60, squash: 0.45, color: br.color, width: 5, alpha: 0.85, life: 0.8 });
         this.fx({ type: 'burst', x: b.x, y: h.y, shapes: ['heart', 'star'], colors: [br.color, '#ff4fa3', '#ffffff'], count: 18, speed: [60, 180], size: [5, 9], life: 1.0, gravity: -50, glow: true });
       }
-      this.emit('se', { id: 'webNode' });
+      if (se) this.emit('se', { id: 'webNode' });
     } else if (ev.kind === 'webBridge') {
       this.emit('log', 'webBridge', { name, node: lapTag + (ev.node?.name ?? ''), desc: ev.node?.desc ?? '' });
       if (shown) {
@@ -167,7 +227,7 @@ export const treeMethods = {
         this.fx({ type: 'ring', x: b.x, y: b.y + 24, r: 80, squash: 0.45, color: '#ffd36b', width: 6, alpha: 0.9, life: 1.0 });
         this.fx({ type: 'burst', x: b.x, y: h.y, shapes: ['star', 'heart'], colors: ['#ffd36b', '#ff4fa3', '#ffffff'], count: 28, speed: [80, 220], size: [5, 10], life: 1.2, gravity: -40, glow: true });
       }
-      this.emit('se', { id: 'webBridge' });
+      if (se) this.emit('se', { id: 'webBridge' });
     } else if (ev.kind === 'treeComplete') {
       this.emit('log', 'treeComplete', { name, node: ev.node?.name ?? '完全体' });
       const hero = this.exp.hero;
@@ -180,7 +240,7 @@ export const treeMethods = {
         if (ev.node?.desc) this.fx({ type: 'callout', delay: 0.9, x: hb.x, y: hy - 126, text: ev.node.desc, color: '#ffd6ec', size: 15, life: 3.0 });
       }
       if (shown) this.later(1.2, () => { if (this.exp.units.includes(unit)) this.speak(unit, 'ねえ、見て……♡ これが、ほんとうのわたし'); });
-      this.emit('se', { id: 'webCore' });
+      if (se) this.emit('se', { id: 'webCore' });
     } else if (ev.kind === 'lapComplete') {
       // 周の中央（2 周目「必殺技・改」・3 周目「極み」）
       const col = ev.lap >= 3 ? '#ffd36b' : '#ff5fd2';
@@ -195,7 +255,7 @@ export const treeMethods = {
         if (ev.node?.desc) this.fx({ type: 'callout', delay: 0.9, x: hb.x, y: hy - 126, text: ev.node.desc, color: '#ffd6ec', size: 15, life: 3.2 });
       }
       if (shown) this.later(1.2, () => { if (this.exp.units.includes(unit)) this.speak(unit, ev.lap >= 3 ? 'これが、わたしの極み……もう、戻れないね♡' : 'まだ、上があったみたい……♡'); });
-      this.emit('se', { id: 'webCore' });
+      if (se) this.emit('se', { id: 'webCore' });
     }
   }
 };

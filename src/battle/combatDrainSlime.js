@@ -22,6 +22,15 @@ const LINES = {
   charge: ['ほら、出しちゃえ♡', 'だめよ、止められないの♡', 'ぜんぶ……出しなさい♡'],
   burst: ['あはっ……ぜんぶ、出ちゃった♡', 'ほら、みんな。……ごちそうよ♡', '育てたスライムが、きれいに咲いたわ♡'],
   cured: ['……そんな、わたしの子が……'],
+  // スライムで果てる（2026-12-02）
+  writhe: ['お腹の子、暴れてるでしょ？♡ ……そのまま、出しちゃえ', '中から、くちゅくちゅ……♡ がまんできる？', 'わたしの子に、いじめられてるの？ かわいい♡'],
+  // その子のシーンの台詞（see・tease・peak・after。主人公はしゃべらない。女の子が気持ちを代わりに言う）
+  climax: {
+    see: '「あら……お腹の子が、暴れだしたみたい♡ ……もう、止まらないわよ」',
+    tease: ['（お腹の奥で、スライムがぬるぬると、うごめきつづける）', '「中から、くちゅくちゅって……♡ わたしの子、あなたの弱いところ、ぜんぶ知ってるの」', '「腰、ひくひくしてる♡ ……触ってもいないのにね」'],
+    peak: '「ほら……お腹の子に、ぜんぶ出しちゃえ♡」',
+    after: '「あはっ、スライムだけで果てちゃった♡ ……ぜんぶ、この子のごはんよ」'
+  },
   feed: { hit: ['吸われるたびに、お腹の子が喜んでる♡', 'ほら、また育った♡'], climax: ['あはっ、果てたら……お腹の子が、ぐんと育ったわ♡', 'いっぱい出したから、ごはんがいっぱい♡'], accept: ['自分から？ ……お腹の子も、喜んでる♡'], nearCaster: ['ママが近くにいると、育つのが早いの♡'], witch: ['ほら、ごはん♡ お腹の子が、喜んでる', 'もっと大きくなあれ♡'] }
 };
 
@@ -155,7 +164,56 @@ export const drainSlimeMethods = {
       if (sl.left === 1) this.emit('se', { id: 'conditionDanger', delay: 0.2, gain: 0.7 });
       if (by && this.exp.map.isVisible?.(by.tx, by.ty)) this.later(0.5, () => { if (this.exp.units.includes(by)) this.speak(by, pick(LINES.brink)); });
     }
-    if (sl.left <= 0) this.drainSlimeCharge();
+    if (sl.left <= 0) { this.drainSlimeCharge(); return; }
+    this.drainSlimeLimitTurn(sl);
+  },
+
+  /**
+   * スライムで果てる（2026-12-02）：限界のあいだ、お腹のスライムがうごめいて、絶頂ゲージを削る。
+   *   底まで来たら、スライムだけで果てる（植えつけた魔女がいれば、その子のシーン。いなければ、いちばん近い子）
+   */
+  drainSlimeLimitTurn(sl) {
+    const C = S(this).climax ?? {};
+    if (!this.limitOn?.() || this.bound || this.solo || this.defeated || this.climax?.isClimax?.()) return;
+    const hs = this.hs;
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const floor = this.limitFloor?.() ?? 1;
+    const before = hs.mp;
+    const cut = Math.max(1, Math.round(hs.maxMp * (C.limitRate ?? 0.07)));
+    hs.mp = Math.max(floor, hs.mp - cut);
+    const lost = before - hs.mp;
+    const by = this.exp.units.find((u) => u.id === sl.by && u.hp > 0);
+    if (lost > 0) {
+      this.fx({ type: 'damage', x: hb.x, y: this.head(hero).y - 20, text: `絶頂ゲージ -${lost}`, style: 'mp' });
+      this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 70, text: 'お腹のスライムが、中でうごめく……', color: '#b48cff', size: 16, life: 1.3, rise: 10 });
+      this.fx({ type: 'ring', x: hb.x, y: hb.y - 30, r: 34, squash: 0.7, color: '#c9ff9f', width: 3, alpha: 0.8, life: 0.6 });
+      this.fx({ type: 'burst', x: hb.x, y: hb.y - 36, shapes: ['bubble', 'dot', 'heart'], colors: ['#c9ff9f', '#b48cff', '#ffd6ec'], count: 10, speed: [20, 70], size: [3, 7], life: 0.7, gravity: -20, glow: true });
+      this.emit('se', { id: 'slimeCrawl', gain: 0.85 });
+      this.emit('drainPulse', { strength: 0.4 });
+      if (by && this.exp.map.isVisible?.(by.tx, by.ty) && Math.random() < 0.3) this.speak(by, pick(LINES.writhe));
+    }
+    if (hs.mp > floor) return;
+    const run = this.save.currentRun;
+    const turn = this.exp.turnCount ?? 0;
+    if (run.slimeClimaxAt != null && turn - run.slimeClimaxAt < (C.cdTurns ?? 15)) return;
+    const girl = by ?? this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.decoyOf && !u.dormant).sort((a, b) => chebyshev(a.tx, a.ty, hero.tx, hero.ty) - chebyshev(b.tx, b.ty, hero.tx, hero.ty))[0];
+    const prevBeg = this.begging;
+    this.begging = true;   // 限界の決まりの外（スライムが果てさせる）で、シーンを出せるか
+    const can = Boolean(girl && this.canSoloScene?.());
+    this.begging = prevBeg;
+    if (!can) return;
+    run.slimeClimaxAt = turn;
+    this.fx({ type: 'wash', color: '#7a4fd0', alpha: 0.35, mode: 'full', life: 1.6, inSec: 0.2 });
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 140, text: 'お腹のスライムだけで……果てさせられる', color: '#c9ff9f', size: 26, life: 2.2, wobble: 0.1 });
+    this.fx({ type: 'swirl', x: hb.x, y: hb.y - 30, shapes: ['bubble', 'heart', 'dot'], colors: ['#c9ff9f', '#b48cff', '#ff9fd0'], count: 30, r0: 160, r1: 8, turns: 1.4, life: 1.2, size: [4, 9], glow: true });
+    this.emit('se', { id: 'slimeCrawl', gain: 1.1 });
+    this.emit('log', 'girlNote', { text: 'お腹のドレインスライムがうごめいて、スライムだけで果てた（スライムイキ）' });
+    this.later(0.6, () => {
+      if (this.bound || this.solo || this.defeated || !this.exp.units.includes(girl)) return;
+      this.begging = true;   // 限界の決まりの外（スライムが果てさせる）
+      try { this.startSoloScene([girl], { skillName: 'ドレインスライム', kind: 'skill', lines: LINES.climax, caption: 'お腹のスライムだけで、果てさせられる' }); } finally { this.begging = false; }
+    });
   },
 
   /**

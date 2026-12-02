@@ -300,8 +300,9 @@ const climaxBy = (t, e, skillId) => {
   const t = setup();
   const e = put(t, 'kissDevil');
   t.c.treeGain(e, { charm: 999, cruel: 999, tease: 999 }, e);
-  assert.ok(t.ev.se.includes('webNode'), '戦闘：ノード');
-  assert.ok(t.ev.se.includes('webBridge') && t.ev.se.includes('webCore'), '戦闘：ブリッジ・中央');
+  // 2026-12-02：いくつ進んでも、音は 1 回（いちばん大きいもの）
+  const webSe = t.ev.se.filter((id) => id === 'webNode' || id === 'webBridge' || id === 'webCore');
+  assert.deepEqual(webSe, ['webCore'], '戦闘：まとめて 1 回（中央が開いたので webCore）');
   const p = createDefaultSave().persistent;
   const z0 = zoneState(p, 'peachGal', 'charm', B);
   const r0 = sellWebNode(p, 'peachGal', 'charm', B);

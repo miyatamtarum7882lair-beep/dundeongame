@@ -7,6 +7,26 @@ import { viewZoom } from './viewZoom.js';
 import { HERO_BADGES } from '../data/stage1Rework.js';
 
 export function createWorldOverlays({ B, save, combat, exploration, battleFx, clock, isTitle }) {
+  /**
+   * 遠近（2026-12-02）：床に置かれた物（泉・宝・罠・大釜・特別なマス）を、奥行きの大きさで描く。
+   *   主人公の足もとでの大きさを 1 として、手前ほど大きく・奥ほど小さく（前は、どこでも同じ大きさで、手前に来ると小さく見えた）
+   */
+  const depthS = (wx, wy) => {
+    const P = viewZoom.persp;
+    if (!P?.on) return 1;
+    const r = battleFx.toScreenRaw(wx, wy);
+    const s = P.ground(r.x, r.y).s / Math.max(0.01, P.ground(P.tx, P.ty).s);
+    return Math.max(0.35, Math.min(2.4, s));
+  };
+  /** m0（ループの前の変換）に戻してから、点 p のまわりを奥行きの大きさに */
+  const depthAt = (g, m0, p, wx, wy) => {
+    g.setTransform(m0);
+    const k = depthS(wx, wy);
+    if (k === 1) return;
+    g.translate(p.x, p.y);
+    g.scale(k, k);
+    g.translate(-p.x, -p.y);
+  };
   function drawNightTint(g) {
     const n = exploration.night;
     if (!n) return;
@@ -65,6 +85,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     const T = B.tile.size;
     const t = clock.time;
     g.save();
+    const m0 = g.getTransform();
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     for (const k of list) {
@@ -73,6 +94,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       const def = FLOOR_TRAPS[k.id];
       if (!def) continue;
       const p = battleFx.toScreen(k.x * T + T / 2, k.y * T + T / 2);
+      depthAt(g, m0, p, k.x * T + T / 2, k.y * T + T / 2);
       const edge = def.good ? '#9fe3ff' : '#ff4fa3';
       g.globalAlpha = 0.28 + 0.1 * Math.sin(t * 3 + k.x);
       g.fillStyle = def.color;
@@ -103,10 +125,12 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     const T = B.tile.size;
     const t = clock.time;
     g.save();
+    const m0 = g.getTransform();
     for (const pk of list) {
       if (!exploration.map.isVisible(pk.x, pk.y)) continue;
       if (viewZoom.hiddenAt?.(pk.x, pk.y)) continue;   // 遠近：手前の壁に隠れている（2026-12-02）
       const p = battleFx.toScreen(pk.x * T + T / 2, pk.y * T + T - 14);
+      depthAt(g, m0, p, pk.x * T + T / 2, pk.y * T + T - 14);
       const bob = Math.sin(t * 3 + pk.x * 1.7) * 3;
       if (pk.kind === 'gold') {
         g.save();
@@ -168,13 +192,24 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
   function drawFountain(g) {
     const f = exploration.fountain;
     if (!f || !exploration.map.explored[f.y * exploration.map.w + f.x]) return;
+    // 2026-12-02：見えているときだけ（前は、行ったことがあれば、どれだけ離れていても見えた）。手前の壁に隠れている・遠近の奥の端より遠いときも描かない
+    if (!exploration.map.isVisible(f.x, f.y) || viewZoom.hiddenAt?.(f.x, f.y)) return;
     const T = B.tile.size;
+    if (viewZoom.persp?.on) {
+      const P = viewZoom.persp;
+      const r0 = battleFx.toScreenRaw(f.x * T + T / 2, f.y * T + T / 2);
+      if (r0.y < P.ty - P.far * T || r0.y > P.ty + P.near * T) return;
+    }
     const t = clock.time;
     const c = battleFx.toScreen(f.x * T + T / 2, f.y * T + T / 2 + 8);
     const vis = exploration.map.isVisible(f.x, f.y);
     const k = Math.min(1, (f.offered ?? 0) / 40);   // 捧げものの多さ（0〜1）
     // 2026-12-02：泉の中に誰かが立っていると、水盤ごと透ける（大きな水盤で、主人公や女の子を隠さない）
-    const inside = exploration.unitAt?.(f.x, f.y);
+    // 2026-12-02：泉のすぐ手前（1 マス南）に立つ子・主人公も、透けて見えるように（泉は上の層に描くので）
+    // 2026-12-02：主人公が泉の手前（3 マス以内）にいると透ける（地下室の泉は、沈めて描くので、手前の主人公に重なる）
+    const hero = exploration.hero;
+    const heroFront = hero && hero.ty > f.y && hero.ty - f.y <= (f.basement ? 3 : 1) && Math.abs(hero.tx - f.x) <= 1;
+    const inside = exploration.unitAt?.(f.x, f.y) || heroFront || [-1, 0, 1].some((dx) => exploration.unitAt?.(f.x + dx, f.y + 1));
     const A = (vis ? 1 : 0.45) * (inside ? 0.4 : 1);
     const RX = 70;   // 水盤の横の半径（タイルより大きく。2026-12-01）
     const RY = 34;
@@ -189,6 +224,13 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       g.closePath();
     };
     g.save();
+    depthAt(g, g.getTransform(), c, f.x * T + T / 2, f.y * T + T / 2 + 8);   // 奥行きの大きさ（2026-12-02）
+    if (f.basement && viewZoom.persp?.on) {   // 地下室の床（2 段低い）に置く
+      const P = viewZoom.persp;
+      const r = battleFx.toScreenRaw(f.x * T + T / 2, f.y * T + T / 2 + 8);
+      const dy = P.ground(r.x, r.y, (exploration.map.heightAt?.(f.x, f.y) ?? 0) * (B.render.persp?.stepH ?? 30)).y - P.ground(r.x, r.y, 0).y;   // 地下室の床の高さ（levels.liftAt と同じ）
+      g.translate(0, dy / Math.max(0.01, depthS(f.x * T + T / 2, f.y * T + T / 2 + 8)));
+    }
     g.globalAlpha = A;
     // ---- 足もとの光と霧 ----
     const glow = g.createRadialGradient(c.x, c.y, 6, c.x, c.y, RX * 1.6 + 20 * k);
@@ -376,15 +418,31 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       g.fillText('♥', c.x + Math.sin(i * 2.3 + t * 0.7) * RX * 0.5, c.y - 6 - 50 * u);
     }
     g.globalAlpha = A;
+    // ひび（2026-12-02：叩くたびに増える）
+    const cracks = Math.max(0, (B.fountain?.hp ?? 4) - (f.hp ?? B.fountain?.hp ?? 4));
+    if (cracks > 0) {
+      g.strokeStyle = 'rgba(70, 20, 50, 0.9)';
+      g.lineWidth = 2;
+      for (let i = 0; i < cracks; i++) {
+        const sx = c.x + (i % 2 ? 1 : -1) * (RX * (0.3 + 0.18 * i));
+        const sy = c.y + RY * 0.35;
+        g.beginPath();
+        g.moveTo(sx, sy);
+        g.lineTo(sx + (i % 2 ? -8 : 8), sy - 9);
+        g.lineTo(sx + (i % 2 ? -3 : 3), sy - 18);
+        g.lineTo(sx + (i % 2 ? -11 : 11), sy - 26);
+        g.stroke();
+      }
+    }
     // 名札
     if (vis) {
       g.globalAlpha = 0.92;
       g.font = `bold 12px ${B.ui.fontFamily}`;
       g.lineWidth = 3;
       g.strokeStyle = 'rgba(60, 0, 40, 0.8)';
-      g.strokeText('捧げの泉', c.x, c.y + RY + 16);
+      g.strokeText(cracks > 0 ? `捧げの泉（あと ${f.hp}）` : '捧げの泉', c.x, c.y + RY + 16);
       g.fillStyle = '#ffd6ec';
-      g.fillText('捧げの泉', c.x, c.y + RY + 16);
+      g.fillText(cracks > 0 ? `捧げの泉（あと ${f.hp}）` : '捧げの泉', c.x, c.y + RY + 16);
     }
     g.restore();
   }
@@ -542,6 +600,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       const rp = a.renderTile ? a.renderTile(1) : { x: a.tx, y: a.ty };
       const p = battleFx.toScreen(rp.x * T + T / 2, rp.y * T + T - 8);
       g.save();
+      depthAt(g, g.getTransform(), p, rp.x * T + T / 2, rp.y * T + T - 8);
       // 足もとの光
       const R = 34 + 30 * prog;
       const glow = g.createRadialGradient(p.x, p.y, 4, p.x, p.y, R);
@@ -627,6 +686,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       const k = Math.max(0, Math.min(1, pot.exp / Math.max(1, pot.need)));
       const c = battleFx.toScreen(pot.x * T + T / 2, pot.y * T + T / 2 - 10);
       g.save();
+      depthAt(g, g.getTransform(), c, pot.x * T + T / 2, pot.y * T + T / 2 - 10);
       g.globalAlpha = exploration.map.isVisible(pot.x, pot.y) ? 1 : 0.5;
       // 立ちのぼる泡
       const n = 3 + Math.round(7 * k);
@@ -678,9 +738,11 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     const T = B.tile.size;
     const t = clock.time;
     g.save();
+    const m0 = g.getTransform();
     for (const tile of tiles) {
       if (!exploration.map.explored[tile.y * exploration.map.w + tile.x]) continue;
       const p = battleFx.toScreen(tile.x * T + T / 2, tile.y * T + T - 10);
+      depthAt(g, m0, p, tile.x * T + T / 2, tile.y * T + T - 10);
       if (tile.kind === 'soulScent') {
         // 魂の残り香：その子の色の、ゆらめく甘い霧とハート（期限が近いほど薄く）
         const vis = exploration.map.isVisible(tile.x, tile.y);
@@ -821,7 +883,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     if (!list.length) return;
     const hero = exploration.hero;
     const T = B.tile.size;
-    const top = battleFx.toScreen(combat.body(hero).x, hero.ty * T - T * 0.55);
+    const top = battleFx.toScreen(combat.body(hero).x, combat.feetY(hero) - T * 1.55);
     g.save();
     g.font = `bold 13px ${B.ui.fontFamily}`;
     g.textAlign = 'center';
@@ -863,7 +925,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     const k = map.duskK ?? 0;
     const hero = exploration.hero;
     const T = B.tile.size;
-    const c = battleFx.toScreen(combat.body(hero).x, hero.ty * T + T / 2);
+    const c = battleFx.toScreen(combat.body(hero).x, combat.feetY(hero) - T / 2);
     const W = B.render.logicalWidth;
     const H = B.render.logicalHeight;
     g.save();
@@ -887,7 +949,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     if (isTitle() || exploration.map?.theme?.id !== 'darkness') return;
     const hero = exploration.hero;
     const T = B.tile.size;
-    const c = battleFx.toScreen(combat.body(hero).x, hero.ty * T + T / 2);
+    const c = battleFx.toScreen(combat.body(hero).x, combat.feetY(hero) - T / 2);
     const r = B.floorThemes.themes.darkness.fovRadius * T;
     const grad = g.createRadialGradient(c.x, c.y, r * 0.55, c.x, c.y, r * 1.5);
     grad.addColorStop(0, 'rgba(8, 0, 14, 0)');
@@ -904,7 +966,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     if (isTitle() || (!combat.conditions.has('dreamFog') && !dazzled)) return;
     const hero = exploration.hero;
     const T = B.tile.size;
-    const c = battleFx.toScreen(combat.body(hero).x, hero.ty * T + T / 2);
+    const c = battleFx.toScreen(combat.body(hero).x, combat.feetY(hero) - T / 2);
     const t = clock.time;
     const r = T * (B.skillTypes.fog.radius + 0.25 * Math.sin(t * 1.3));
     const grad = g.createRadialGradient(c.x, c.y, r * 0.5, c.x, c.y, r * 1.6);
@@ -933,9 +995,11 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     const T = B.tile.size;
     const t = clock.time;
     g.save();
+    const m0 = g.getTransform();
     for (const trap of traps) {
       if (!exploration.map.isVisible(trap.x, trap.y)) continue;
       const p = battleFx.toScreen(trap.x * T + T / 2, trap.y * T + T - 10);
+      depthAt(g, m0, p, trap.x * T + T / 2, trap.y * T + T - 10);
       const pulse = 0.55 + 0.45 * Math.sin(t * 4 + trap.x);
       g.save();
       g.translate(p.x, p.y);

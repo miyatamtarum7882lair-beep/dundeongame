@@ -253,6 +253,12 @@ export class Combat extends Emitter {
     return { x: u.tx * T + T / 2, y: (u.ty + 1) * T - (104 + this.liftOf(u)) / (this.viewTilt?.() ?? this.B.render?.tilt ?? 1) };
   }
 
+  /** 足もとの y（ワールド。床の高さのぶん、ずらす。2026-12-02：地下室で、札・光が浮かないように） */
+  feetY(u) {
+    const T = this.B.tile.size;
+    return (u.ty + 1) * T - this.liftOf(u) / (this.viewTilt?.() ?? this.B.render?.tilt ?? 1);
+  }
+
   /** 高い床（屋敷の回廊・高台）の上に立つ子の、持ち上がる高さ（遠近の画面があるときだけ。2026-12-02） */
   liftOf(u) {
     if (!this.viewTilt || !this.B.render?.persp?.on) return 0;
