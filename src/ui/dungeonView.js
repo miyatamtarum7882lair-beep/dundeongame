@@ -12,11 +12,12 @@ import { SHOTS, shotDef } from '../data/girlShots.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { viewZoom } from './viewZoom.js';
 import { persp } from './perspective.js';
-import { drawMeadowGround, drawTreePersp, drawHedgePersp, drawGrassPersp, treeAt } from './meadow3d.js';
+import { drawMeadowGround, drawMeadowSky, drawTreePersp, drawHedgePersp, drawGrassPersp, treeAt } from './meadow3d.js';
 import { drawDistrictPersp, buildingAt, paintTile, drawBox } from './district3d.js';
 import { drawMansionPersp, mansionSpriteAt } from './mansion3d.js';
 import { drawBrothelWallPersp, drawRoomDoorPersp } from './brothel3d.js';
 import { drawStairPersp, drawPitPersp } from './levels3d.js';
+import { drawKissStatuePersp } from './statue3d.js';
 import { hasLevels, levelAt, levelH, stairAt, liftAt } from '../dungeon/levels.js';
 import { drawMansionFloor, drawMansionWall } from './mansionView.js';
 import { drawDistrictFloor, drawDistrictWall, drawDistrictCeiling, drawDistrictUnder, drawDistrictOver, districtIndoor } from './districtView.js';
@@ -781,6 +782,9 @@ export class DungeonView {
         drawBellySlime(g, fx, fy, sl, time);
         g.restore();
       }
+      const run0 = exp.save?.currentRun;
+      const lm = run0?.statueMark && run0.statueMark.floor === run0.floor ? run0.statueMark.n : 0;
+      if (lm > 0) drawLipMarks(g, fx, fy, lm, time);   // 口づけの像の痕（2026-12-02）
     }
     if (d.unit.kind === 'enemy' && !d.unit.cloaked) drawGirlGlow(g, d.unit, fx, fy, exp.save?.currentRun, time, B);   // 胸元の金庫 など
     if (elite) drawEliteAura(g, fx, fy, B.tile.spriteH, time, d.unit.id, true);
@@ -891,7 +895,18 @@ export class DungeonView {
     g.save();
     if (viewZoom.k !== 1) { g.translate(viewZoom.cx, viewZoom.cy); g.scale(viewZoom.k, viewZoom.k); g.translate(-viewZoom.cx, -viewZoom.cy); }
     g.imageSmoothingEnabled = true;
-    persp.projectGround(g, fc, bd.x0, bd.y0, 1, lw, lh, { fade: meadow ? 'rgba(4,14,6,0.9)' : city ? 'rgba(6,0,14,0.9)' : mansion || brothel ? 'rgba(10,2,10,0.9)' : 'rgba(4,1,10,0.92)' });
+    if (meadow) {
+      // 草原（2026-12-02）：奥を黒で埋めない。夜空・遠い森・地平のもや
+      const top = persp.ground(persp.tx, persp.ty - persp.far * T).y;
+      drawMeadowSky(g, lw, top, camX, time);
+      persp.projectGround(g, fc, bd.x0, bd.y0, 1, lw, lh, { fade: null });
+      const hz = Math.max(0, top);
+      const mist = g.createLinearGradient(0, hz, 0, hz + (lh - hz) * 0.4);
+      mist.addColorStop(0, 'rgba(106,60,110,0.75)');
+      mist.addColorStop(1, 'rgba(106,60,110,0)');
+      g.fillStyle = mist;
+      g.fillRect(0, hz, lw, (lh - hz) * 0.4);
+    } else persp.projectGround(g, fc, bd.x0, bd.y0, 1, lw, lh, { fade: meadow ? 'rgba(4,14,6,0.9)' : city ? 'rgba(6,0,14,0.9)' : mansion || brothel ? 'rgba(10,2,10,0.9)' : 'rgba(4,1,10,0.92)' });
     g.imageSmoothingEnabled = false;
 
     // 2. キャラを、足もとの行ごとに
@@ -1124,6 +1139,13 @@ export class DungeonView {
     for (const d of list) {
       const lift = liftAt(map, Math.round(d.feet.x / this.B.tile.size - 0.5), Math.round(d.feet.y / this.B.tile.size - 1), this.B.render.persp);   // 高い床・段・低い床の上に立つ
       const q = persp.ground(d.feet.x - camX, d.feet.y - camY, lift);
+      if (d.unit.kind === 'prop' && d.unit.prop?.kissStatue) {   // 口づけの像：台座と柱の立体（2026-12-02。ui/statue3d.js）
+        const T = this.B.tile.size;
+        const u = d.unit;
+        if (!map.explored?.[u.ty * map.w + u.tx]) continue;
+        drawKissStatuePersp(g, persp, u, u.tx * T + T / 2 - camX, u.ty * T + T / 2 - camY, T, time, { lift, visible: map.isVisible(u.tx, u.ty), maxHp: this.B.trapHarvest?.statue?.hp ?? 5 });
+        continue;
+      }
       if (d.unit.kind === 'prop') {
         g.save();
         g.translate(q.x, q.y); g.scale(q.s, q.s); g.translate(-q.x, -q.y);
@@ -1761,6 +1783,33 @@ function drawSlimeSpill(g, s, T, time, i, part = 'all') {
  * お腹のドレインスライム（2026-12-02。battle/combatDrainSlime.js）：主人公のお腹に貼りついた、紫と黄緑のゼリー。
  *   育つ（残りのターンが減る）ほど大きく・ためこんだ経験値が多いほど、中の泡が多い。大噴出が近い（あと 10 ターン）と、速く脈打って桃色に光る
  */
+/** 口づけの痕：頬・首・胸・お腹・太ももに、桃色の唇の形（増えるほど、上から順に） */
+const LIP_SPOTS = [[-9, -80], [10, -66], [-6, -54], [9, -42], [-10, -30], [6, -18]];
+function drawLipMarks(g, fx, fy, n, time) {
+  g.save();
+  for (let k = 0; k < Math.min(n, LIP_SPOTS.length); k++) {
+    const [dx, dy] = LIP_SPOTS[k];
+    const x = fx + dx;
+    const y = fy + dy;
+    const a = 0.75 + 0.2 * Math.sin(time * 2.2 + k);
+    g.save();
+    g.translate(x, y); g.scale(1.8, 1.8); g.translate(-x, -y);   // 遠くからでも見える大きさ
+    g.shadowColor = '#ff2d6a'; g.shadowBlur = 4;
+    g.fillStyle = `rgba(255,45,106,${a.toFixed(3)})`;
+    g.beginPath();   // 上唇（ふたつの山）と下唇
+    g.moveTo(x - 5, y);
+    g.quadraticCurveTo(x - 3, y - 3.5, x, y - 1.2);
+    g.quadraticCurveTo(x + 3, y - 3.5, x + 5, y);
+    g.quadraticCurveTo(x, y + 4.5, x - 5, y);
+    g.fill();
+    g.strokeStyle = 'rgba(255,220,235,0.7)';
+    g.lineWidth = 0.8;
+    g.beginPath(); g.moveTo(x - 4, y + 0.2); g.lineTo(x + 4, y + 0.2); g.stroke();
+    g.restore();
+  }
+  g.restore();
+}
+
 function drawBellySlime(g, fx, fy, sl, time) {
   const grow = Math.max(0, Math.min(1, 1 - (sl.left ?? 0) / Math.max(1, sl.total ?? 100)));
   const near = (sl.left ?? 99) <= 10;

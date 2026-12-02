@@ -288,6 +288,7 @@ export const shotMethods = {
     }
     if (D.heavy && e && !this.defeated) this.shotHeavyHit(e, D, big);   // 一発が重い弾（2026-12-01：秘書の投げキッス）
     this.bodyShotHit?.(e, s);
+    if (sp === 'statueKiss') this.statueKissHit?.(e, s);   // 口づけの像（2026-12-02）：痕・寄ってくる子
     if (e) this.girlHook?.('shotHit', e, s);   // 女の子ごとのしくみ（2026-12-01：濡れ度）   // はち切れた留め具（2026-12-01。combatBigBody.js）：当たるとこぼれる
     if (sp !== 'bodyButton') { this.shotStreakHit(e, sp); this.shotLoveHit?.(e, sp); }   // 連続ヒット・恋わずらい（2026-12-01）   // 連続ヒット（2026-12-01。前は shotCount：1 ターンに 5 回で、みんなが動いた）
   },

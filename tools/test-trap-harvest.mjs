@@ -92,6 +92,13 @@ const H = B.trapHarvest;
   const mp0 = t.c.hs.mp;
   for (let i = 0; i < 60; i++) { t.c.trapRealtime(0.1); t.c.shotsUpdate(0.1); }
   assert.ok(t.c.hs.mp < mp0, '投げキッスが当たる');
+  const marks = t.c.statueMarks();
+  assert.ok(marks >= 1, '当たると、口づけの痕が付く');
+  assert.ok(t.c.statuePowerMul(e) > H.statue.powerMul, '痕が多いほど、まわりの子が強い');
+  const shot0 = (t.exp.shots ?? []).length;
+  t.c.statueFire(st);
+  assert.ok(t.exp.shots[shot0].power > 1, '痕のぶん、像の投げキッスが重い');
+  t.exp.shots.length = shot0;
   t.hero.moveTo(t.hero.tx, t.hero.ty + 1);
   assert.ok(!t.c.statueSees(st, t.hero), '並んでいなければ撃たない');
   for (let i = 0; i < H.statue.hp; i++) t.c.hitKissStatue(st);

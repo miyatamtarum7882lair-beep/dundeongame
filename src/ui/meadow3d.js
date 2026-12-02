@@ -235,7 +235,7 @@ export function drawMeadowGround(g, map, x, y, T, time) {
   if (!inside || map.tiles[i] === TILE.WALL) {
     const d = inside ? map.deco[i] : 0;
     if (inside && d === DECO.WATER) { drawWater(g, map, x, y, T, time); return; }
-    if (!inside || !map.explored[i]) { if (!treeAt(map, x, y)) return; }
+    if (!inside || !map.explored[i]) { if (!treeAt(map, x, y)) { unknownGround(g, x, y, T, v); return; } }   // 2026-12-02：黒く抜かず、霧の草地
     g.drawImage(grassTile(T, v, 1), x * T, y * T);   // 森の地面
     if (treeAt(map, x, y)) {
       // 木の影（右下へ）
@@ -249,7 +249,7 @@ export function drawMeadowGround(g, map, x, y, T, time) {
     }
     return;
   }
-  if (!map.explored[i]) return;
+  if (!map.explored[i]) { unknownGround(g, x, y, T, v); return; }   // まだ行っていない草地：道・階段は見せず、霧のかかった草だけ
   const d = map.deco[i];
   const px = x * T;
   const py = y * T;
@@ -268,6 +268,59 @@ export function drawMeadowGround(g, map, x, y, T, time) {
     }
   }
   if (!map.visible[i]) { g.fillStyle = 'rgba(0,8,0,0.5)'; g.fillRect(px, py, T, T); }
+}
+
+/** まだ行っていない草地（2026-12-02）：暗い草に、うっすら霧。道や階段は描かない */
+function unknownGround(g, x, y, T, v) {
+  g.drawImage(grassTile(T, v, 1), x * T, y * T);
+  g.fillStyle = 'rgba(14,24,30,0.5)';
+  g.fillRect(x * T, y * T, T, T);
+}
+
+/**
+ * 草原の夜空と、遠くの森（2026-12-02）：地平線（床の奥の端 top）より上を、黒で埋めずに描く。
+ *   紺から桃色がかった地平のもやへ・星・遠い森の影（カメラの横の動きで、少しずれる）
+ */
+export function drawMeadowSky(g, lw, top, camX, time) {
+  const hz = Math.max(0, top);
+  const sky = g.createLinearGradient(0, 0, 0, hz + 30);
+  sky.addColorStop(0, '#0b1030');
+  sky.addColorStop(0.6, '#2a2050');
+  sky.addColorStop(1, '#6a3c6e');
+  g.fillStyle = sky;
+  g.fillRect(0, 0, lw, hz + 30);
+  // 星（ゆっくりまたたく）
+  for (let k = 0; k < 60; k++) {
+    const sx = ((tileHash(k, 1, 2101) * (lw + 400) - camX * 0.05) % (lw + 400) + lw + 400) % (lw + 400) - 200;
+    const sy = tileHash(k, 2, 2102) * hz * 0.85;
+    const a = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(time * (1 + tileHash(k, 3, 2103) * 2) + k));
+    g.fillStyle = k % 9 === 0 ? `rgba(255,190,220,${a.toFixed(2)})` : `rgba(255,255,255,${a.toFixed(2)})`;
+    g.fillRect(sx, sy, k % 7 === 0 ? 2 : 1, k % 7 === 0 ? 2 : 1);
+  }
+  // 遠い森の影（ふたつの層。奥ほど淡い）
+  for (const [layer, col, hh, par] of [[0, '#2c2a4a', 46, 0.15], [1, '#16261c', 30, 0.3]]) {
+    g.fillStyle = col;
+    g.beginPath();
+    g.moveTo(0, hz + 30);
+    const step = 18;
+    const off = camX * par;
+    for (let x = -step; x <= lw + step; x += step / 2) {
+      const wx = Math.floor((x + off) / step);
+      const h = hh * (0.55 + 0.45 * tileHash(wx, layer, 2111)) + (layer ? 0 : 10);
+      const bump = Math.sin(((x + off) / step) * Math.PI) ** 2;
+      g.lineTo(x, hz + 2 - h * (0.75 + 0.25 * bump));
+    }
+    g.lineTo(lw + step, hz + 30);
+    g.closePath();
+    g.fill();
+  }
+  // 桃色の花の木が、ところどころ
+  for (let k = 0; k < 14; k++) {
+    const x = ((tileHash(k, 5, 2121) * (lw + 300) - camX * 0.3) % (lw + 300) + lw + 300) % (lw + 300) - 150;
+    const r = 8 + tileHash(k, 6, 2122) * 8;
+    g.fillStyle = 'rgba(200,110,160,0.55)';
+    g.beginPath(); g.arc(x, hz - 14 - r * 0.6, r, 0, Math.PI * 2); g.fill();
+  }
 }
 
 // ---------------- 立つもの ----------------

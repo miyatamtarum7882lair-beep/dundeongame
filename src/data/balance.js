@@ -356,7 +356,13 @@ export const B = deepFreeze(withStage1Rework({
   trapHarvest: {
     cageSec: 10, cageShotEvery: 0.9, cageAimSec: 0.45, cageShotDist: 3.5, cageShotSpeed: 9,
     pitTurns: 3, pitSpill: 1, chainSeek: 12, chainTurns: 6, alarmSummon: 2, summonN: 2, slickTurns: 10, diveDrainMul: 1.3,
-    statue: { chance: 0.5, max: 2, range: 4, every: 2.4, aimSec: 0.6, speed: 5, hp: 3, powerMul: 1.2, buffRange: 5, lure: 2, ownerRange: 10 }
+    // 2026-12-02 強化（chance・every・aimSec は前のまま）：range 4→6・hp 3→5・powerMul 1.2→1.35・buffRange 5→6
+    //   口づけの痕（その階だけ）：当たるたび +1（markMax まで）。痕 1 つで、像の投げキッス +markMul・まわりの子の技 +powerPerMark
+    //   weakPct：当たるたび「唇に弱い」+%（1 つの階で weakFloorMax 回まで）／call：当たると、近くの子 call 人が寄ってくる
+    //   retortMpRate：叩くと、ひびのたびに口づけを返される（痕も +1）／fullSpill：痕がいっぱいで、限界のあいだに当たるとこぼれる
+    //   breakClear：壊すと、痕がこれだけ薄れる
+    statue: { chance: 0.5, max: 2, range: 6, every: 2.4, aimSec: 0.6, speed: 5, hp: 5, powerMul: 1.35, buffRange: 6, lure: 2, ownerRange: 10,
+      markMax: 6, markMul: 0.3, powerPerMark: 0.05, weakPct: 1, weakFloorMax: 4, call: 1, retortMpRate: 0.05, fullSpill: 1, breakClear: 2 }
   },
   // 捧げの泉（2026-12-01。battle/combatFountain.js）：女の子に捧げるための泉。主人公には損しかない
   //   chance：その階にある確率（ボスの階・模擬戦には無い）／pull：雫が這い寄ってくる範囲（マス）

@@ -460,6 +460,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
 
   /** 口づけの像（2026-12-01）：薄桃色の石の台座に、唇とハートの像。構えているあいだは、唇が赤く光る */
   function drawKissStatues(g) {
+    if (viewZoom.persp?.on) return;   // 遠近：立体の像（ui/statue3d.js。dungeonView.unitsPersp）
     const t = clock.time;
     for (const u of exploration.units) {
       if (u.kind !== 'prop' || !u.prop?.kissStatue) continue;
@@ -502,7 +503,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       g.fillText('💋', p.x, hy + 1);
       g.shadowBlur = 0;
       // ひび
-      const cracks = (B.trapHarvest?.statue?.hp ?? 3) - u.prop.hp;
+      const cracks = (B.trapHarvest?.statue?.hp ?? 5) - u.prop.hp;
       if (cracks > 0) {
         g.strokeStyle = 'rgba(90, 40, 60, 0.8)';
         g.lineWidth = 1.2;

@@ -135,8 +135,8 @@ export const SHOT_EXTRA = {
   },
   // 口づけの像の投げキッス（2026-12-01）
   statueKiss: {
-    label: '口づけの像の投げキッス', kind: 'kiss', everySec: 99, aimSec: 0, speedTiles: 5, range: 0, mpRate: 0.03, area: 0, attr: 'mouth', ownerless: true,
-    look: { glyph: '💋', size: 1.2, color: '#ff4f7a', trail: '#ffe0ea' },
+    label: '口づけの像の投げキッス', kind: 'kiss', everySec: 99, aimSec: 0, speedTiles: 5, range: 0, mpRate: 0.07, area: 0, attr: 'mouth', ownerless: true,   // 2026-12-02：0.03 → 0.07（痕で、さらに重く）
+    look: { glyph: '💋', size: 1.5, color: '#ff4f7a', trail: '#ffe0ea' },
     se: { throw: 'statueKiss', fly: 'missWhoosh', hit: ['kissLayer', 'lipSmack'] },
     lines: {}
   },

@@ -306,11 +306,44 @@ export const trapHarvestMethods = {
     return [...this.exp.units.filter((u) => u.kind === 'prop' && u.prop?.kissStatue && u.prop.hp > 0), ...(this.exp.mansion?.portraitUnits ?? [])];   // 屋敷の肖像画も（2026-12-01）
   },
 
-  /** 像のまわりの女の子は、技が強い（gimmickPowerMul から） */
+  /** 像のまわりの女の子は、技が強い（gimmickPowerMul から）。口づけの痕が多いほど、さらに */
   statuePowerMul(e) {
     const S = H(this).statue ?? {};
     if (!e) return 1;
-    return this.kissStatues().some((s) => chebyshev(s.tx, s.ty, e.tx, e.ty) <= (S.buffRange ?? 5)) ? S.powerMul ?? 1.2 : 1;
+    return this.kissStatues().some((s) => chebyshev(s.tx, s.ty, e.tx, e.ty) <= (S.buffRange ?? 5)) ? (S.powerMul ?? 1.2) + (S.powerPerMark ?? 0) * this.statueMarks() : 1;
+  },
+
+  /** 口づけの痕（2026-12-02）：その階だけの数 */
+  statueMarks() {
+    const run = this.save?.currentRun;
+    const m = run?.statueMark;
+    return m && m.floor === run.floor ? m.n : 0;
+  },
+
+  /** 口づけの痕を 1 つ増やす：大きな文字・「唇に弱い」（1 つの階で weakFloorMax 回まで） */
+  addStatueMark(src = null) {
+    const S = H(this).statue ?? {};
+    const run = this.save?.currentRun;
+    if (!run) return 0;
+    if (!run.statueMark || run.statueMark.floor !== run.floor) run.statueMark = { floor: run.floor, n: 0, weak: 0 };
+    const M = run.statueMark;
+    const max = S.markMax ?? 6;
+    const before = M.n;
+    M.n = Math.min(max, M.n + 1);
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const hy = this.head(hero).y;
+    if (M.n > before) {
+      this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hy - 60, text: M.n >= max ? `口づけの痕で、いっぱい（×${M.n}）` : `口づけの痕 ×${M.n}`, color: '#ff4f7a', size: M.n >= max ? 22 : 17, life: 1.3 });
+      this.fx({ type: 'burst', delay: 0.15, x: hb.x, y: hb.y - 36, shapes: ['lips'], colors: ['#ff2d6a', '#ff8fb8'], count: 3 + M.n, speed: [10, 40], size: [6, 10], life: 1.1, gravity: -10, glow: true });
+      if (M.n >= max && before < max) this.emit('log', 'girlNote', { text: '体じゅう、口づけの痕だらけ。像の投げキッスが、いちばん重く届く（まわりの子の技も、強い）' });
+    }
+    if ((S.weakPct ?? 0) > 0 && M.weak < (S.weakFloorMax ?? 4)) {
+      M.weak += 1;
+      this.gainWeakness?.('mouth', S.weakPct, { delay: 0.5 });
+    }
+    void src;
+    return M.n;
   },
 
   /** まっすぐ（縦・横・斜め）range マス以内で、あいだに壁が無い */
@@ -350,7 +383,9 @@ export const trapHarvestMethods = {
       this.fx({ type: 'ring', x: b.x, y: b.y - 34, r: 20, color: '#ff4f7a', width: 4, alpha: 0.95, life: P.aim });
       this.fx({ type: 'burst', x: b.x, y: b.y - 34, shapes: ['lips', 'heart'], colors: ['#ff4f7a', '#ffffff'], count: 8, speed: [20, 50], size: [4, 8], life: P.aim, glow: true });
       const T = this.B.tile.size;
-      this.fx({ type: 'telegraph', from: { x: b.x, y: b.y - 30 }, to: { x: hero.tx * T + T / 2, y: hero.ty * T + T / 2 }, color: '#ff4f7a', width: 3, alpha: 0.6, life: P.aim });
+      this.fx({ type: 'telegraph', from: { x: b.x, y: b.y - 30 }, to: { x: hero.tx * T + T / 2, y: hero.ty * T + T / 2 }, color: '#ff4f7a', width: 4, alpha: 0.75, life: P.aim });
+      this.fx({ type: 'glyph', x: hero.tx * T + T / 2, y: (hero.ty + 1) * T - 8, style: 'heart', r: 34, color: '#ff4f7a', sub: '#ffffff', life: P.aim, spin: 1 });   // 落ちる先：よけられるように（2026-12-02）
+      this.emit('se', { id: 'kissLayer', tx: s.tx, ty: s.ty, gain: 0.5 });   // ちゅ、と唇を尖らせる音
     }
   },
 
@@ -359,15 +394,47 @@ export const trapHarvestMethods = {
     const to = s.prop.target ?? { x: this.exp.hero.tx, y: this.exp.hero.ty };
     const owner = nearestGirl(this, s.tx, s.ty, S.ownerRange ?? 10);
     const dist = Math.max(1, Math.hypot(to.x - s.tx, to.y - s.ty));
-    (this.exp.shots ??= []).push({ owner: owner?.id ?? null, sp: 'statueKiss', fx: s.tx, fy: s.ty, tx: to.x, ty: to.y, t: 0, dur: dist / (S.speed ?? 5), power: 1, grow: 0, style: null, size: 1.1, area: 0, streakK: 0, finish: true, src: { x: s.tx, y: s.ty } });
+    const marks = this.statueMarks();
+    (this.exp.shots ??= []).push({ owner: owner?.id ?? null, sp: 'statueKiss', fx: s.tx, fy: s.ty, tx: to.x, ty: to.y, t: 0, dur: dist / (S.speed ?? 5), power: 1 + (S.markMul ?? 0) * marks, grow: 0, style: null, size: 1.1 + 0.08 * marks, area: 0, streakK: 0, finish: true, src: { x: s.tx, y: s.ty } });
     this.emit('se', { id: 'statueKiss', tx: s.tx, ty: s.ty, gain: 0.9 });
   },
 
-  /** 像を叩いた（exploration.doMove から）：hp 回で壊れる。叩くたび、近くの子が気づく */
+  /** 像の投げキッスが当たった（combatShots.shotHit から）：痕 +1・近くの子が寄ってくる・痕がいっぱいなら、こぼれる */
+  statueKissHit(e, s) {
+    const S = H(this).statue ?? {};
+    const n = this.addStatueMark(s);
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    this.fx({ type: 'ring', x: hb.x, y: (hero.ty + 1) * this.B.tile.size - 6, r: 46 + 6 * n, squash: 0.45, color: '#ff4f7a', width: 4, alpha: 0.85, life: 0.8 });
+    const near = liveGirls(this).filter((u) => !u.lured).sort((a, c) => chebyshev(a.tx, a.ty, hero.tx, hero.ty) - chebyshev(c.tx, c.ty, hero.tx, hero.ty)).slice(0, S.call ?? 1);
+    for (const u of near) {
+      u.lured = true;
+      if (Math.random() < 0.5) this.later(0.5, () => { if (this.exp.units.includes(u)) this.speak(u, pick(['いまの音……♡ 像に、ちゅってされたでしょ', '口づけの痕、増えてる♡ ……見せて', 'あ、像のキスの音♡ ……すぐ行くね'])); });
+    }
+    if (n >= (S.markMax ?? 6) && e && !this.defeated && this.limitOn?.()) this.spillFrom?.(e, S.fullSpill ?? 1, { noCallout: true, log: '口づけの痕だらけで、像の投げキッスに経験値がこぼれた' });
+  },
+
+  /** 像を叩いた（exploration.doMove から）：hp 回で壊れる。叩くたび、近くの子が気づき、像は口づけを返す */
   hitKissStatue(s) {
     const S = H(this).statue ?? {};
     s.prop.hp -= 1;
     const b = this.body(s);
+    if (s.prop.hp > 0 && (S.retortMpRate ?? 0) > 0) {
+      // お返し：叩いたその顔に、唇が吸いつく（2026-12-02）
+      const owner = nearestGirl(this, s.tx, s.ty, S.ownerRange ?? 10);
+      const hero = this.exp.hero;
+      const hb = this.body(hero);
+      this.later(0.25, () => {
+        if (this.bound || this.solo || this.defeated) return;
+        this.fx({ type: 'beam', from: { x: b.x, y: b.y - 40 }, to: { x: hb.x, y: this.head(hero).y + 6 }, color: '#ff4f7a', width: 6, life: 0.35 });
+        this.fx({ type: 'burst', x: hb.x, y: this.head(hero).y + 4, shapes: ['lips', 'heart'], colors: ['#ff4f7a', '#ffffff'], count: 16, speed: [40, 120], size: [5, 10], life: 0.8, gravity: -30, glow: true });
+        this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 30, text: '叩いたぶん、唇が返ってきた', color: '#ff4f7a', size: 16, life: 1.2 });
+        this.emit('se', { id: 'lipSmack', tx: s.tx, ty: s.ty, gain: 0.95 });
+        this.gimmickDrain(owner, (S.retortMpRate ?? 0.05) * (1 + (S.markMul ?? 0) * this.statueMarks()), 'mouth', '口づけの像のお返し', { noFinish: true });
+        this.addStatueMark(null);
+        if (owner && this.mpSpent?.()) this.gimmickFinish(owner, '口づけの像のお返し');
+      });
+    }
     this.fx({ type: 'burst', x: b.x, y: b.y - 30, shapes: ['dot', 'star'], colors: ['#f4e6ee', '#ffffff', '#ff9fd0'], count: 12, speed: [50, 140], size: [3, 6], life: 0.6, gravity: 300 });
     this.emit('se', { id: 'statueCrack', tx: s.tx, ty: s.ty, gain: 0.9 });
     liveGirls(this).sort((a, c) => chebyshev(a.tx, a.ty, s.tx, s.ty) - chebyshev(c.tx, c.ty, s.tx, s.ty)).slice(0, S.lure ?? 2).forEach((u) => { u.lured = true; });
@@ -379,6 +446,11 @@ export const trapHarvestMethods = {
     this.fx({ type: 'burst', x: b.x, y: b.y - 30, shapes: ['lips', 'heart', 'dot'], colors: ['#ff4f7a', '#ffffff', '#f4e6ee'], count: 30, speed: [80, 220], size: [4, 9], life: 1.0, gravity: 260 });
     this.fx({ type: 'callout', x: b.x, y: b.y - 70, text: '口づけの像が、崩れた', color: '#9fe3ff', size: 19, life: 1.6 });
     this.emit('log', 'girlNote', { text: '口づけの像を壊した（まわりの女の子の技が、強くなくなった）' });
+    const run = this.save?.currentRun;
+    if (run?.statueMark && run.statueMark.floor === run.floor && run.statueMark.n > 0) {   // 壊すと、痕が少し薄れる
+      run.statueMark.n = Math.max(0, run.statueMark.n - (S.breakClear ?? 2));
+      this.fx({ type: 'callout', delay: 0.5, x: b.x, y: b.y - 96, text: `口づけの痕が、少し薄れた（×${run.statueMark.n}）`, color: '#9fe3ff', size: 15, life: 1.4 });
+    }
     this.exp.refresh?.();
   }
 };
