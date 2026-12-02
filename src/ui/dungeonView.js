@@ -2521,7 +2521,9 @@ function drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time) {
  *   画面の中でも見えていない所なら、脈打つ輪。見えていれば何も出さない（頭上の表示がある）
  */
 function drawNpcSos(g, exp, camX, camY, lw, lh, T, time, proj = null) {
-  for (const u of exp.units ?? []) {
+  // 偽の SOS（2026-12-03。combatLossEvents.js）：本物と同じ印。見えるところに来ても、印だけが残る（捕まっている冒険者は、いない）
+  const fake = exp.fakeSos ? [{ kind: 'adventurer', fake: true, tx: exp.fakeSos.x, ty: exp.fakeSos.y, name: exp.fakeSos.name, adv: { binders: [1], vigor: exp.fakeSos.vigor } }] : [];
+  for (const u of [...(exp.units ?? []), ...fake]) {
     const st = u.adv;
     if (u.kind !== 'adventurer' || !st || !(st.binders?.length || st.absorb)) continue;
     const absorb = Boolean(st.absorb);
@@ -2530,7 +2532,7 @@ function drawNpcSos(g, exp, camX, camY, lw, lh, T, time, proj = null) {
     const sp = pj ?? viewZoom.apply({ x: u.tx * T + T / 2 - camX, y: u.ty * T + T / 2 - camY });
     const m = 30;
     const inside = (pj ? pj.within : true) && sp.x >= m && sp.y >= m && sp.x <= lw - m && sp.y <= lh - m;
-    if (inside && exp.map.isVisible(u.tx, u.ty)) continue;
+    if (inside && exp.map.isVisible(u.tx, u.ty) && !u.fake) continue;
     const beat = 0.5 + 0.5 * Math.sin(time * (absorb ? 8 : 5));
     const text = absorb ? `${u.name} 吸収 あと${st.absorb.left}` : `${u.name} ${Math.round((1 - (st.vigor ?? 1)) * 100)}%`;
     g.save();

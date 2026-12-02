@@ -311,6 +311,8 @@ export const enemyMethods = {
     const plan = { shows: 0, partners: new Set(), leaders: new Set() };
     this.inspectTick?.();   // 身体検査（2026-11-30。combatHarvest.js）：レベルが低いと、残っている能力を調べられる
     this.surroundCheck?.();   // 包囲（2026-11-30。combatTactics.js）：囲まれたら知らせる
+    this.ringCheck?.();       // ハーレムの輪（2026-12-03。combatLossEvents.js）：閉じた・ほどけた・数え下げ
+    this.fakeSosTurn?.();     // 偽の SOS（2026-12-03。combatLossEvents.js）
     this.escalateTurn?.();   // 約束の答え合わせ・予約の時（combatEscalation.js）
     this.spiteTurn?.();   // 最後のひとつ・空っぽ・追い込み漁（combatSpite.js）
     this.senseTurn?.();
@@ -341,6 +343,8 @@ export const enemyMethods = {
         e.intent = { kind: e.npcHold === prey ? 'npcDrain' : 'npcHunt', advId: prey.id };
         continue;
       }
+      // 高台から飛び降りる（2026-12-03。combatLossEvents.js）：高い所の子（狙撃台の子は、気づく前から上で見ている）
+      if (!e.tactic && !e.pendingSkill && !this.bound) { const dv = this.diveIntent?.(e, chebyshev(e.tx, e.ty, hero.tx, hero.ty)); if (dv) { e.noticed = true; e.intent = dv; e.planned = true; continue; } }
       // まだ気づいていない子（2026-11-30。combatThreat.noticeCheck）：気づいたその番は「♡！」で止まるので、技は予告しない
       { const N = B.threat?.notice; const d = chebyshev(e.tx, e.ty, hero.tx, hero.ty); if (N && !e.noticed && !e.lured && !e.hiding && !this.kamoAware?.(e, d) && d > N.minDist) { e.intent = { kind: 'move', label: 'まだ気づいていない', sub: '気づくと、その番は止まる（♡！）' }; e.planned = true; continue; } }
       // 気配消し（スキル）で見失っている子：技は使わず、においをたどるだけ（exploration.actEnemy と同じ判定）
@@ -359,6 +363,7 @@ export const enemyMethods = {
           const tac = this.tacticIntent?.(e, chebyshev(e.tx, e.ty, hero.tx, hero.ty));
           if (tac) { e.intent = tac; e.planned = true; continue; }
         } else if (e.tactic.kind === 'carry') { e.intent = { kind: 'carry', sub: '抱えて、仲間の子のところへ運ばれる' }; e.planned = true; continue; }
+        else if (e.tactic.kind === 'dive') { e.intent = { kind: 'dive', sub: '高い所から飛び降りて、のしかかってくる。印のマスから離れれば、外れる' }; e.planned = true; continue; }
         else if (e.tactic.kind === 'ritual' && e.ritual) { e.intent = this.ritualIntent(e); e.planned = true; continue; }   // 堕落の儀式の詠唱中（2026-12-02）
       }
       // 構えている技があれば、それが次の行動
@@ -398,6 +403,7 @@ export const enemyMethods = {
     }
     this.tacticSync?.();   // 相方の札で予告が変わった子の手を取り消す（2026-11-30）
     this.herdPlan?.();     // 追い込み漁：予告が「接近」の子だけ、回り込む（2026-11-30。combatSpite.js）
+    this.ringPlan?.();     // ハーレムの輪：閉じかけたら、すきまを埋めに来る（2026-12-03。combatLossEvents.js）
     this.brainPlanEnd?.();
   },
 

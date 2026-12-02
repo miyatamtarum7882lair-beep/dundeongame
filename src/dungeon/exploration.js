@@ -219,6 +219,7 @@ export class Exploration extends Emitter {
     if (!arena) this.placeAltar(gen);      // 祭壇：調べると、その階の全域が見える
     this.fountain = arena || gen.boss ? null : gen.mansion?.fountain ? { ...gen.mansion.fountain, offered: 0 } : this.placeFountain(gen);   // 屋敷：大浴場の源泉・庭園の噴水   // 捧げの泉（2026-12-01。battle/combatFountain.js）
     if (!arena && !gen.boss) this.placeKissStatues(gen);
+    this.fakeSos = null;   // 偽の SOS（2026-12-03。combatLossEvents.js）
     this.partAltars = arena || gen.boss ? [] : this.placePartAltars(gen);   // 部位の祭壇（2026-12-03。battle/combatPartAltar.js）：運ばれる先
     if (!arena) this.placeCellarKeeper();   // 地下室の番人（2026-12-02）：階の子がそろってから   // 口づけの像（2026-12-01。battle/combatTrapHarvest.js）
     this.floorStart = { x: gen.start.x, y: gen.start.y };   // 来た階段（大物・追ってくる子は、ここから来る）
@@ -275,6 +276,7 @@ export class Exploration extends Emitter {
     this.map.explored.fill(1);   // 拠点は、はじめから全部見えている
     this.walk = (x, y) => this.map.isWalkable(x, y);
     this.partAltars = [];   // 部位の祭壇は、拠点には無い（2026-12-03）
+    this.fakeSos = null;
     this.units = [];
     this.combat.resetFloor();
     this.hero = this.spawn({ kind: 'hero', speciesId: 'hero', name: '主人公', spriteId: 'hero', color: '#4da3ff' }, gen.start.x, gen.start.y);
@@ -2724,6 +2726,7 @@ export class Exploration extends Emitter {
     // 冒険者を吸っている最中は、何よりも先に、その場で吸い続ける（2026-12-01：前は、こぼれ拾い・組の動き・女の子ごとのしくみなどが先に動いて、
     //   冒険者から離れてしまい、捕まえた次の番に拘束が解けていた）
     if (e.npcHold && this.huntAdventurer(e, boundPhase)) return;
+    if (!boundPhase && this.combat.fakeSosHold?.(e)) return;   // 偽の SOS：印のまわりに隠れて、待っている（2026-12-03）
     if (this.combat.girlOtherAct?.(e)) return;   // ほかの子のしくみ（2026-12-01：同期した人形のもとへ寄って、いちゃいちゃ）
     // 繁華街：座っている子・うたた寝の子・踊っている子（combatDistrict.js）
     if (this.combat.districtAct?.(e, boundPhase)) return;
@@ -3001,7 +3004,7 @@ export class Exploration extends Emitter {
     const h = this.hero;
     for (const u of this.units) {
       if (u.kind !== 'enemy') continue;
-      u.hiding = u.hp > 0 && eliteHas(u, 'hide') && chebyshev(u.tx, u.ty, h.tx, h.ty) > R;
+      u.hiding = u.hp > 0 && ((u.sosHide && this.fakeSos) || (eliteHas(u, 'hide') && chebyshev(u.tx, u.ty, h.tx, h.ty) > R));   // sosHide：偽の SOS の罠に隠れている（2026-12-03）
       if (!u.hiding) continue;
       for (const [x, y] of [[u.tx, u.ty], [u.fromX ?? u.tx, u.fromY ?? u.ty]]) {
         const i = y * m.w + x;

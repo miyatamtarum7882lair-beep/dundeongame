@@ -91,6 +91,7 @@ import { magicMethods } from './combatMagic.js';
 import { npcAbsorbMethods } from './combatNpcAbsorb.js';
 import { brainMethods } from './combatBrain.js';
 import { partAltarMethods } from './combatPartAltar.js';
+import { lossEventMethods } from './combatLossEvents.js';
 import { carryDestMethods } from './combatCarryDest.js';
 import { webCoreMethods } from './combatWebCore.js';
 import { directionMethods } from './combatDirection.js';
@@ -497,6 +498,7 @@ mixin(Combat,
   npcAbsorbMethods,
   brainMethods,
   partAltarMethods,
+  lossEventMethods,
   carryDestMethods,
   webCoreMethods,
   heroMethods,

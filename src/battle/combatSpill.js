@@ -1347,7 +1347,7 @@ export const spillMethods = {
     if (intent?.skillId && this.spillSkillOf(e, intent.skillId)) return null;   // こぼれ技を構えている：拾わずに、もう一度こぼしに来る
     const plain = !intent || intent.kind === 'move' || intent.kind === 'idle' || intent.kind === 'attack';
     // 2026-12-02：シーフ系統でも、組み合わせ技・連携・大技・誘い・手口などの予告は、雫拾いで上書きしない（前は上書きして、予告が消えていた）
-    const KEEP = ['combo', 'unite', 'ultimate', 'finisher', 'tempt', 'mockRub', 'showOff', 'pincer', 'cover', 'comboPartner', 'carry', 'bell', 'slimeCurse', 'doll', 'shrinkOrb', 'ritual', 'push', 'squeeze', 'npcHunt', 'npcDrain'];
+    const KEEP = ['combo', 'unite', 'ultimate', 'finisher', 'tempt', 'mockRub', 'showOff', 'pincer', 'cover', 'comboPartner', 'carry', 'bell', 'slimeCurse', 'doll', 'shrinkOrb', 'ritual', 'push', 'dive', 'squeeze', 'npcHunt', 'npcDrain'];
     if (!plain && (!thief || KEEP.includes(intent?.kind))) return null;
     const C = S(this).seek;
     const self = e.speciesId === ID;

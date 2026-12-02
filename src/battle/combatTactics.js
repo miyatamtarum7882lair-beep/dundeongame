@@ -122,6 +122,12 @@ export const tacticsMethods = {
       e.intent = null;
       return this.mansionPushAct(e, tac);
     }
+    if (tac.kind === 'dive') {   // 高台から飛び降りる（2026-12-03。combatLossEvents.js）
+      if (turn < tac.at) { e.setDir?.(this.exp.hero.tx - e.tx, this.exp.hero.ty - e.ty); e.intent = null; return null; }
+      e.tactic = null;
+      e.intent = null;
+      return this.diveAct(e, tac);
+    }
     e.tactic = null;
     e.intent = null;
     e.tacticCd = turn + (C[tac.kind]?.cdTurns ?? 4);

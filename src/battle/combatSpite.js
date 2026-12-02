@@ -114,6 +114,7 @@ export const spiteMethods = {
     const s = e.herdSlot;
     const ex = this.exp;
     if (!s || s.turn !== (ex.turnCount ?? 0)) return false;
+    if (s.ring) return e.tx === s.x && e.ty === s.y ? false : Boolean(ex.stepTowardTile?.(e, s.x, s.y));   // ハーレムの輪：すきまのマスへ（2026-12-03）
     if (chebyshev(e.tx, e.ty, ex.hero.tx, ex.hero.ty) <= 1) return false;
     if (e.tx === s.x && e.ty === s.y) return Boolean(s.guard);   // 階段の見張りは、その場で待つ
     if (!s.guard && chebyshev(e.tx, e.ty, s.x, s.y) <= 1) return false;

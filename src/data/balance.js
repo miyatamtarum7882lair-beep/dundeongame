@@ -309,6 +309,17 @@ export const B = deepFreeze(withStage1Rework({
   pursuer: { minDrain: 1, delayTurns: 14, collarDelay: 5, levelAdd: 4 },
   // 祭壇：ときどき部屋に置いてある。調べる（上に乗る）と、その階の全域が見える（代償は無し）
   altar: { chance: 0.4 },
+  // 負けのきっかけ（2026-12-03。battle/combatLossEvents.js）
+  //   dive 高台から飛び降りる：reach（狙撃台の子は perchReach）+ 段の高さ マス以内・chance（狙撃台の子 ×perchMul・限界 ×limitMul）・mpRate（1 段ごと +risePer）・pinTurns・spill・cdTurns
+  //   ring ハーレムの輪：callAt 人がとなりにいて、すきまが maxGaps 以下なら、callRange マス以内の子が埋めに来る。minGirls 人以上で閉じる（壁・段差が tightWalls 以上の狭い所は minTight 人）。
+  //        turns ターンで囲まれ絶頂。輪の中は毎ターン tickRate（tickGirls 人まで）・限界の外の絶頂は finaleRate（1 人ずつ）＋ 我慢の最大の finaleMelt と spill（2 回で限界へ）
+  //   sos 偽の SOS：階ごとに floorChance で仕掛ける（その階に来てから minTurn〜minTurn+spread 番のどこかで。1 階に 1 回まで）。印は minDist〜maxDist 歩先（見えない所）・仲間 crew 人・ttl 番で消える。
+  //        springDist マスまで来ると飛び出す（lungeSteps 歩迫る・pinTurns・mpRate）
+  lossEvents: {
+    dive: { reach: 1, perchReach: 3, chance: 0.4, perchMul: 1.6, limitMul: 1.4, mpRate: 0.12, risePer: 0.35, pinTurns: 1, spill: 1, cdTurns: 6 },
+    ring: { callAt: 1, maxGaps: 5, callRange: 7, minGirls: 3, tightWalls: 6, minTight: 2, turns: 2, tickRate: 0.02, tickGirls: 4, finaleRate: 0.18, finaleMelt: 0.5, spill: 2 },
+    sos: { floorChance: 0.45, minTurn: 6, spread: 20, minDist: 7, maxDist: 16, crew: 2, ttl: 24, callEvery: 3, springDist: 3, lungeSteps: 3, pinTurns: 1, mpRate: 0.06 }
+  },
   // 部位の祭壇（2026-12-03。battle/combatPartAltar.js・exploration.placePartAltars）：おっぱい・足・お尻・唇・おてて。運ばれる先
   //   chance：階に置く確率・max：数（その階の子の部位から選ぶ）／carryChance：運ぶ予告の確率・ownPrefer：自分の部位の祭壇を選ぶ割合
   //   beats・gapSec：責められる回数と間・pourDrops：1 回ごとに祭壇へ捧げる経験値（こぼれ何つぶん）・finalDrops：最後に捧げる分
