@@ -126,6 +126,13 @@ export const SHOTS = {
  * 子の弾ではない弾（2026-12-01）：はち切れた留め具（battle/combatBigBody.js）。投げる子はいない（SHOOTERS には入らない）
  */
 export const SHOT_EXTRA = {
+  // ちいさくなあれ（2026-12-02。battle/combatMagic.js）：当たると小さくなる魔法の玉
+  shrinkOrb: {
+    label: 'ちいさくなあれ', kind: 'heart', everySec: 99, aimSec: 0, speedTiles: 4, range: 0, mpRate: 0.01, area: 0, attr: 'mouth',
+    look: { glyph: '✦', size: 1.3, color: '#ffb36b', trail: '#ffe6c0' },
+    se: { throw: 'heartPop', fly: 'missWhoosh', hit: ['heartPop'] },
+    lines: {}
+  },
   // 罠「ハートの檻」の弾（2026-12-01。battle/combatTrapHarvest.js）：吸った分は、いちばん近い子へ
   trapHeart: {
     label: 'ハートの檻の弾', kind: 'heart', everySec: 99, aimSec: 0, speedTiles: 9, range: 0, mpRate: 0.035, area: 0, attr: 'bust', ownerless: true,

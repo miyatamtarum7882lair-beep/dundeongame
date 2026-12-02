@@ -30,6 +30,9 @@ export const tacticsMethods = {
     // ドレインスライムの呪文（2026-12-01。combatDrainSlime.js）：魔女。見えていて、近い
     const sc = this.drainSlimeIntent?.(e, dist);
     if (sc) return sc;
+    // 魔法（2026-12-02。combatMagic.js）：身代わり人形・ちいさくなあれ・堕落の儀式
+    const mg = this.magicIntent?.(e, dist);
+    if (mg) return mg;
     // 泉へ運ぶ（2026-12-01。combatFountain.js）：となり・この階に泉がある
     const fc = this.carryDestIntent?.(e, dist);   // 運ぶ先（泉・魔女の大釜。2026-12-01。combatCarryDest.js）
     if (fc) return fc;
@@ -103,6 +106,11 @@ export const tacticsMethods = {
       else this.carryHero(e);
       this.actedThisTurn = true;
       return null;
+    }
+    if (tac.kind === 'doll' || tac.kind === 'shrinkOrb' || tac.kind === 'ritual') {   // 魔法（combatMagic.js）
+      if (tac.kind !== 'ritual') e.tactic = null;
+      e.intent = null;
+      return this.magicAct(e, tac, dist);
     }
     if (tac.kind === 'slimeCurse') {
       e.tactic = null;

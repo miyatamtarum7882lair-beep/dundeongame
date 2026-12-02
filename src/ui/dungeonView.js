@@ -18,6 +18,7 @@ import { drawMansionPersp, mansionSpriteAt } from './mansion3d.js';
 import { drawBrothelWallPersp, drawRoomDoorPersp } from './brothel3d.js';
 import { drawStairPersp, drawPitPersp } from './levels3d.js';
 import { drawKissStatuePersp } from './statue3d.js';
+import { drawHeroDollPersp, drawRitualCircle } from './magic3d.js';
 import { hasLevels, levelAt, levelH, stairAt, liftAt } from '../dungeon/levels.js';
 import { drawMansionFloor, drawMansionWall } from './mansionView.js';
 import { drawDistrictFloor, drawDistrictWall, drawDistrictCeiling, drawDistrictUnder, drawDistrictOver, districtIndoor } from './districtView.js';
@@ -1296,6 +1297,16 @@ export class DungeonView {
     for (const d of list) {
       const lift = liftAt(map, Math.round(d.feet.x / this.B.tile.size - 0.5), Math.round(d.feet.y / this.B.tile.size - 1), this.B.render.persp);   // 高い床・段・低い床の上に立つ
       const q = persp.ground(d.feet.x - camX, d.feet.y - camY, lift);
+      if (d.unit.kind === 'prop' && d.unit.prop?.doll) {   // 身代わり人形（2026-12-02。ui/magic3d.js）
+        const u = d.unit;
+        if (!map.explored?.[u.ty * map.w + u.tx]) continue;
+        drawHeroDollPersp(g, q, time, { hp: u.prop.hp, maxHp: this.B.magic?.doll?.hp ?? 2, visible: map.isVisible(u.tx, u.ty) });
+        continue;
+      }
+      if (d.unit.ritual) {   // 堕落の儀式の魔法陣（足もと）
+        const r = d.unit.ritual;
+        drawRitualCircle(g, persp, d.feet.x - camX, d.feet.y - camY - this.B.tile.size * 0.25, this.B.tile.size, 1 - r.left / Math.max(1, r.total), time, lift);
+      }
       if (d.unit.kind === 'prop' && d.unit.prop?.kissStatue) {   // 口づけの像：台座と柱の立体（2026-12-02。ui/statue3d.js）
         const T = this.B.tile.size;
         const u = d.unit;

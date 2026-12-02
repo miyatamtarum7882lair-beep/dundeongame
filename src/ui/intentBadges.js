@@ -35,7 +35,10 @@ export const INTENT_STYLE = {
   flee: { label: '逃げようとしている', color: '#c9b8ff', heart: false },
   spillPick: { label: 'こぼれを拾う', color: '#ff7ab8', heart: false },
   carry: { label: '抱えて運ぶ', color: '#ff9fd0', heart: true },
-  slimeCurse: { label: 'ドレインスライムの呪文', color: '#b48cff', heart: true },   // 2026-12-01（combatDrainSlime.js）   // 2026-11-30（combatTactics.js）
+  slimeCurse: { label: 'ドレインスライムの呪文', color: '#b48cff', heart: true },
+  doll: { label: '身代わり人形', color: '#b46bff', heart: true },   // 2026-12-02（combatMagic.js）
+  shrinkOrb: { label: 'ちいさくなあれ', color: '#ffb36b', heart: false },
+  ritual: { label: '堕落の儀式', color: '#ff2d6a', heart: true },   // 2026-12-01（combatDrainSlime.js）   // 2026-11-30（combatTactics.js）
   kick: { label: '雫を蹴り飛ばす', color: '#ff7ab8', heart: false },
   push: { label: '突き落とす', color: '#e8a0ff', heart: false },   // 2026-12-01（combatMansion.js）   // 2026-11-30（combatSpite.js）
   bell: { label: '鈴をつける', color: '#ffd36b', heart: false }   // 2026-11-30：雫を拾いに行く（combatSpill.spillSeekPlan）
@@ -414,7 +417,7 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
     if (it.kind === 'cover') sub = `${it.allyName ?? '仲間'}を、かばう`;
     if (it.kind === 'pincer') sub = '両側から挟まれる';
     if (it.kind === 'flee') sub = '逃げきられると、回復される';
-    if ((it.kind === 'carry' || it.kind === 'bell' || it.kind === 'kick' || it.kind === 'slimeCurse' || it.kind === 'push') && it.sub) sub = it.sub;
+    if ((it.kind === 'carry' || it.kind === 'bell' || it.kind === 'kick' || it.kind === 'slimeCurse' || it.kind === 'push' || it.kind === 'doll' || it.kind === 'shrinkOrb' || it.kind === 'ritual') && it.sub) sub = it.sub;
     if (u.telegraph?.sure) sub = sub ? `${sub}（溜めて当てる：逃げても外れない）` : '溜めて当てる：逃げても外れない';   // 2026-11-30：大技
     else if (u.telegraph?.kind === 'path') sub = sub ? `${sub}（矢印から外れれば空振り）` : '矢印から外れれば空振り';
     else if (u.telegraph?.kind === 'area') sub = sub ? `${sub}（塗られたマスの外へ）` : '塗られたマスの外へ出れば外れる';

@@ -404,7 +404,8 @@ export const heroMethods = {
     }
     this.runSkillOnKill();   // 何体か倒すごとに、その冒険だけの技能を選べる
     this.gearOnKill?.(enemy);
-    this.drainSlimeOnKill?.(enemy);   // ドレインスライムを植えつけた魔女：解ける（2026-12-01）
+    this.drainSlimeOnKill?.(enemy);
+    this.magicOnKill?.(enemy);   // 身代わり人形を作った子：人形が崩れる（2026-12-02）   // ドレインスライムを植えつけた魔女：解ける（2026-12-01）
     this.bodyOnKill?.(enemy);   // 谷間にしまった雫がこぼれ出る・下敷きが解ける（2026-12-01）
     this.domainOnKill?.(enemy);   // 領域（2026-12-01）：持ち主が倒れると消える   // 付けられ物（2026-12-01）：その子が付けたものは、全部外れる
     this.gimmickOnKill?.(enemy);   // 強敵：分身・結界を片づける。双子は起こしあう

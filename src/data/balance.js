@@ -344,6 +344,14 @@ export const B = deepFreeze(withStage1Rework({
   },
   // 地下室の牢（2026-12-02。battle/combatCellar.js）：lockTurns ターンで扉がひらく・barHits 回の体当たりで格子が壊れる
   //   rubMpRate・rubSpill：格子ごしの足の裏（パンストのお姉さん）／watchMpRate・watchers：見物する子／homeMul：地下室にいる番人の技の強さ
+  // 女の子の魔法（2026-12-02。battle/combatMagic.js）：species（使う子）・chance・range・cdTurns
+  //   doll（身代わり人形）：hp（体当たりで壊れるまで）・maxTurns・mpRate（撫でられるたび）・spillChance
+  //   shrink（ちいさくなあれ）：speed（弾の速さ）・shrinkTurns／ritual（堕落の儀式）：chantTurns・weakPct（その子の部位の弱さ）・allPct（囲まれると弱い）
+  magic: {
+    doll: { species: ['maskedNun', 'witchSuccubus', 'glassSaint'], chance: 0.2, range: 5, cdTurns: 14, hp: 2, maxTurns: 20, mpRate: 0.03, spillChance: 0.2 },
+    shrink: { species: ['smugAngel', 'secretarySucc', 'witchSuccubus', 'milkMama'], chance: 0.25, range: 6, cdTurns: 10, speed: 4, shrinkTurns: 5 },
+    ritual: { species: ['oldFox', 'glassSaint', 'maskedNun'], chance: 0.15, range: 7, cdTurns: 30, chantTurns: 5, weakPct: 5, allPct: 2 }
+  },
   cellar: { lockTurns: 8, barHits: 3, rubMpRate: 0.04, rubSpill: 0.35, watchMpRate: 0.015, watchers: 3, homeMul: 1.4 },
   mansionHeight: { highSee: 3, lowSee: 2, perchChance: 0.6, perchSpawn: 0.25, perchMax: 3, push: { chance: 0.35, dist: 2, pinTurns: 1, spill: 1, cdTurns: 6 } },
   // 運ばれる先（2026-12-01。battle/combatCarryDest.js）：運べる子は、その階にある先へ運ぶ。prefer：子ごとの好きな行き先（無ければ、近い先）

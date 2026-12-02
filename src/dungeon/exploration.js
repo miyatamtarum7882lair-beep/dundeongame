@@ -1883,6 +1883,15 @@ export class Exploration extends Emitter {
       this.endHeroAction(null);
       return true;
     }
+    // 身代わり人形に体当たり（2026-12-02。combatMagic.js）
+    if (other && other.kind === 'prop' && other.prop?.doll) {
+      if (this.travel) this.stopTravel('人形');
+      this.beginTurn();
+      hero.setDir(dx, dy);
+      this.combat.hitDoll(other);
+      this.endHeroAction(null);
+      return true;
+    }
     // 口づけの像を叩く（2026-12-01。combatTrapHarvest.js）
     if (other && other.kind === 'prop' && other.prop?.kissStatue) {
       if (this.travel) this.stopTravel('像');
