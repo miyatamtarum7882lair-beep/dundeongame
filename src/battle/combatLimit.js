@@ -74,6 +74,8 @@ export const limitMethods = {
     const hs = this.hs;
     run.limit = { since: this.exp?.turnCount ?? 0, budget: 0, spillT: C.bindSpillSec, holdT: C.holdLineSec, begs: 0, begged: false };
     hs.mp = hs.maxMp;   // 我慢のゲージが、絶頂ゲージになる（満タンから）
+    // 拘束されたまま限界に入った（2026-12-02）：焦らしは、ここから先の「絶頂の直前」にやり直す（前の焦らしが残っていると、最後に焦らされなかった）
+    if (this.bound && !this.bound.giveUp) { this.bound.edge = null; this.bound.edged = false; }
     const hero = this.exp?.hero;
     if (hero) {
       const hb = this.body(hero);
@@ -89,6 +91,20 @@ export const limitMethods = {
     const g = this.limitSpeaker();
     if (g) this.later(0.7, () => { if (this.exp.units.includes(g)) this.speak(g, pick(ENTER_LINES)); });
     this.emit('persist');
+    return true;
+  },
+
+  /**
+   * 焦らしを待つか（2026-12-02）：限界がある冒険で、まだ限界に入っていない拘束は、焦らさない。
+   *   焦らすのは「絶頂の直前」＝限界の絶頂ゲージが尽きかけたときだけ（前は、我慢が少ないまま捕まると、すぐ焦らされ、
+   *   合図で我慢が尽きてから限界に入り、最後の絶頂の前には焦らしが無かった）。
+   *   自分から受けたもの（あきらめ・おねだり・女の子のイベント）・負けの見せ場・搾り取り・こぼれ拘束は、いままでどおり
+   */
+  edgeHeldForLimit() {
+    const C = L(this);
+    const b = this.bound;
+    if (!C?.enabled || !b || this.save.currentRun.limit) return false;
+    if (b.giveUp || b.defeatShow || b.squeeze || b.spill || this.solo || this.limitBypass || this.begging || this.limitEventHost?.()) return false;
     return true;
   },
 
@@ -130,6 +146,7 @@ export const limitMethods = {
   /** 拘束の中で削ってよい量（1 秒あたりの持ち分。焦らしながら、ゆっくり） */
   limitCap(n) {
     if (!(n > 0) || !this.limitOn() || !this.bound || this.bound.giveUp) return n;   // あきらめて身を任せた：自分から受けたので、いつもどおり
+    if (this.bound.spill) return 0;   // こぼれ拘束（2026-12-02）：果てない拘束。限界でも絶頂ゲージは削らず、こぼれ続けるだけ
     const run = this.save.currentRun.limit;
     const take = Math.max(0, Math.min(n, Math.floor(run.budget)));
     run.budget -= take;
@@ -161,6 +178,12 @@ export const limitMethods = {
     const C = L(this);
     const run = this.save.currentRun.limit;
     if (!this.bound) { run.budget = 0; return; }
+    if (this.bound.spill) {   // こぼれ拘束（2026-12-02）：果てない拘束。絶頂ゲージは削らない（前は、もがけないまま削られて途中で果て、絵が飛んでいた）
+      run.budget = 0;
+      run.stallT = 0;
+      run.lastGauge = this.hs.mp;
+      return;
+    }
     if (run.begged && run.beggedBind && run.beggedBind !== this.bound) { run.begged = false; run.beggedBind = null; }   // おねだりした拘束が終わった（2026-12-01）
     const hs = this.hs;
     const rate = C.bindRatePerSec * (run.begged ? C.beg.rateMul : 1);

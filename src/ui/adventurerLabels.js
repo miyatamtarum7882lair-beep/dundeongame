@@ -41,7 +41,9 @@ export function drawAdventurerLabels(g, view, B, time = 0) {
     // 助ける条件の表示：捕まっている → 吸っている子を叩く／狙われている → 追い払う／そばに来て → 安心まで あと N ターン
     const R = B.adventurer.rescue;
     const left = Math.max(1, R.safeTurns - (st.safe ?? 0));
-    const tag = st.down > 0 ? ['空っぽ……', '#c9a6ff']
+    const ab = st.absorb;   // 吸収されている（2026-12-02）
+    const tag = ab ? [`吸収 あと ${ab.left} ターン！（${ab.by?.name ?? '吸っている子'}を あと ${Math.max(1, (B.npcAbsorb?.breakHits ?? 3) - ab.hits)} 回叩く）`, '#ff2d6a']
+      : st.down > 0 ? ['空っぽ……', '#c9a6ff']
       : caught ? ['捕まっている！（吸っている子を叩くと放す）', '#ff4fa3']
         : st.stun > 0 ? ['ふらふら', '#ffffff']
           : st.danger && st.threatNear ? ['助けて！（まわりの女の子を追い払って）', '#ffb36b']

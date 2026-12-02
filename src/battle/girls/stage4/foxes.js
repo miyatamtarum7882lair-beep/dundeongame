@@ -32,6 +32,11 @@ export const bustFoxKit = {
   id: BF,
   ...common(BF),
 
+  /** よけられても、分身は出る（2026-12-02） */
+  skillMiss(e, pl) {
+    if (pl.skillId === 'bfClone') bustFoxKit.skillHit.call(this, e, pl);
+  },
+
   skillHit(e, pl) {
     if (pl.skillId === 'bfClone' && !isFoxClone(e)) {
       const spots = aroundHero(this);
@@ -75,7 +80,7 @@ export const bustFoxKit = {
     const clone = isFoxClone(e);
     const n = clone ? 0 : clonesOfFox(this, e).length;
     for (const a of actions) {
-      if (a.skillId === 'bfClone') a.weight = clone ? 0 : n < (cfg(this, BF).max ?? 3) && dist <= 3 ? a.weight * 3 : 0;
+      if (a.skillId === 'bfClone') a.weight = clone ? 0 : n < (cfg(this, BF).max ?? 3) && dist <= 3 ? a.weight * (n ? 3 : 8) : 0;   // 2026-12-02：分身がいないうちは、まず分身（×8）
       if (a.skillId === 'bfBig' || a.skillId === 'bfUlt' || a.skillId === 'bfCenter') a.weight = clone ? 0 : n >= 3 ? a.weight * 4 : a.weight * 0.2;
       if (a.skillId === 'bfMob') a.weight *= 1 + n;
     }
@@ -124,7 +129,7 @@ export const peonyFoxKit = {
     const clone = isFoxClone(e);
     const n = clone ? 0 : clonesOfFox(this, e).length;
     for (const a of actions) {
-      if (a.skillId === 'pfSig') a.weight = clone ? 0 : n < (cfg(this, PF).max ?? 4) ? a.weight * 2 : 0;
+      if (a.skillId === 'pfSig') a.weight = clone ? 0 : n < (cfg(this, PF).max ?? 4) ? a.weight * (n ? 2 : 5) : 0;   // 2026-12-02：分身がいないうちは、まず行列（×5）
       if (a.skillId === 'pfBig' || a.skillId === 'pfUlt' || a.skillId === 'pfCenter') a.weight = clone ? 0 : a.weight;
       if (a.skillId === 'pfParade') a.weight *= 1 + 0.5 * n;
     }
@@ -175,6 +180,11 @@ export const oldFoxKit = {
     }
   },
 
+  /** よけられても、分身は出る（2026-12-02） */
+  skillMiss(e, pl) {
+    if (pl.skillId === 'ofClone' && !isFoxClone(e)) for (let i = 0; i < 2; i++) spawnFoxClone(this, e, { hpMul: cfg(this, OF).hpMul, max: cfg(this, OF).max });
+  },
+
   skillHit(e, pl) {
     const main = foxMain(this, e) ?? e;
     if (pl.skillId === 'ofClone' && !isFoxClone(e)) {
@@ -220,7 +230,7 @@ export const oldFoxKit = {
     const clone = isFoxClone(e);
     const n = clone ? 0 : clonesOfFox(this, e).length;
     for (const a of actions) {
-      if (a.skillId === 'ofClone') a.weight = clone ? 0 : n < (cfg(this, OF).max ?? 3) ? a.weight * 2 : 0;
+      if (a.skillId === 'ofClone') a.weight = clone ? 0 : n < (cfg(this, OF).max ?? 3) ? a.weight * (n ? 2 : 7) : 0;   // 2026-12-02：分身がいないうちは、まず分身（×7）
       if (a.skillId === 'ofSwap') a.weight = clone || !n ? 0 : a.weight * 1.5;
       if (a.skillId === 'ofTrick') a.weight = clone ? 0 : a.weight;
       if (a.skillId === 'ofBig') a.weight = clone ? 0 : tails(this) >= 9 ? a.weight * 4 : a.weight * 0.2;

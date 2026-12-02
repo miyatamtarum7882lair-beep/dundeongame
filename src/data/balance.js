@@ -352,6 +352,22 @@ export const B = deepFreeze(withStage1Rework({
     shrink: { species: ['smugAngel', 'secretarySucc', 'witchSuccubus', 'milkMama'], chance: 0.25, range: 6, cdTurns: 10, speed: 4, shrinkTurns: 5 },
     ritual: { species: ['oldFox', 'glassSaint', 'maskedNun'], chance: 0.15, range: 7, cdTurns: 30, chantTurns: 5, weakPct: 5, allPct: 2 }
   },
+  // NPC を守る（2026-12-02。battle/combatNpcAbsorb.js）
+  //   phases：拘束の段階（吸われた割合）。越えるたび演出が激しくなり、吸っている子のウェブに phaseWeb
+  //   pulseWeb：吸い上げのたび、吸っている子のウェブに（二人目からは joinMul 倍）
+  //   吸収：絞り切ったあと turns ターン。その子を breakHits 回叩くと止まり、冒険者は rescueVigor まで持ち直す（stunAfterStop ターンふらつく。その子は stunGirl ターン）
+  //     1 ターンごと：その子のレベル + 冒険者のレベル × levelPerTurn・ウェブ turnWeb・こぼれ spillPerTurn
+  //   perfect（完全体）：levelMul・hpMul・powerMul（吸う力）・skillMul（部位の技）・web（ウェブにまとめて）・webMul（そのあとの伸び）・againMul（2 回目からの web）
+  //   link（感覚共有でつながった冒険者の吸収）：毎ターン mpRate・weakPct（その部位）・heroSpill／吸収しきられると finalMpRate・finalWeak・finalEar・finalSpill
+  npcAbsorb: {
+    phases: [0.25, 0.5, 0.75, 0.92],
+    phaseWeb: { charm: 2, cruel: 3, tease: 2 },
+    pulseWeb: { charm: 0.3, cruel: 0.5, tease: 0.3 },
+    turns: 10, breakHits: 3, rescueVigor: 0.2, stunAfterStop: 1, stunGirl: 1,
+    levelPerTurn: 0.02, turnWeb: { charm: 2, cruel: 2, tease: 2 }, spillPerTurn: 2,
+    perfect: { levelMul: 1.5, hpMul: 1.6, powerMul: 1.4, skillMul: 1.5, web: { charm: 30, cruel: 30, tease: 30 }, webMul: 2.5, againMul: 0.5 },
+    link: { mpRate: 0.025, weakPct: 1, heroSpill: 1, finalMpRate: 0.15, finalWeak: 6, finalEar: 3, finalSpill: 3 }
+  },
   cellar: { lockTurns: 8, barHits: 3, rubMpRate: 0.04, rubSpill: 0.35, watchMpRate: 0.015, watchers: 3, homeMul: 1.4 },
   mansionHeight: { highSee: 3, lowSee: 2, perchChance: 0.6, perchSpawn: 0.25, perchMax: 3, push: { chance: 0.35, dist: 2, pinTurns: 1, spill: 1, cdTurns: 6 } },
   // 運ばれる先（2026-12-01。battle/combatCarryDest.js）：運べる子は、その階にある先へ運ぶ。prefer：子ごとの好きな行き先（無ければ、近い先）
@@ -1685,7 +1701,7 @@ export const B = deepFreeze(withStage1Rework({
   senseShare: {
     watchSec: 3, nearRange: 2, nearTurns: 2, weakAt: 20, breakRange: 6, backTurns: 2, coolTurns: 3,   // coolTurns：自分でほどいたあと、そばにいる・同じ弱さでつながらないターン数
     ear: { mpRate: 0.006, weakPct: 0.25, gain: 0.6, lineEvery: 4 },
-    npcSpill: { chance: 0.35, lateAt: 0.7, levelRate: 0.03, growMul: 1, returnRate: 0.06 },
+    npcSpill: { chance: 0.85, lateAt: 0.45, floodAt: 0.8, levelRate: 0.06, growMul: 2, returnRate: 0.06 },   // 2026-12-02：まき散らしを大きく（floodAt から 3 つぶん）
     heroSpill: 1,
     invite: { chance: 0.2, turns: 5 }
   },
@@ -2653,18 +2669,18 @@ export const B = deepFreeze(withStage1Rework({
     escalatePow: 2.2,         // だんだん激しくなる：吸われた割合 = (経った時間 / drainSec)^これ。はじめは少しずつ、終わりほど一気に
     joinMul: 0.6,             // 二人目が加わると、これだけ速くなる
     fallenMul: 1.5,           // 堕ちた子（元・冒険者）は、冒険者の弱いところを知っていて速く吸う
-    growPerLevel: 0.6,        // 吸った子が得る経験値（冒険者から吸ったレベル 1 につき。上位技を覚えるまでの分など）
-    levelPerNpcLevel: 0.1,    // 吸った子のレベル：冒険者から吸ったレベル 1 につき、これだけ上がる（Lv500 の冒険者を吸い尽くすと +50）
+    growPerLevel: 1.5,        // 吸った子が得る経験値（冒険者から吸ったレベル 1 につき。上位技を覚えるまでの分など）
+    levelPerNpcLevel: 0.25,    // 吸った子のレベル：冒険者から吸ったレベル 1 につき、これだけ上がる（Lv500 の冒険者を吸い尽くすと +50）
     // 経験値のポップアップ：主人公の経験値の単位で見せる。いちばん激しいときの 1 回が、主人公のレベル popupLevels 段分
     popupLevels: 3,
     // 吸っている間、秒数ごとに吸っている子が強くなる（こすり合わせの段階と同じ形。見入られていると早く進む）
-    stageEverySec: 10,
+    stageEverySec: 7,   // 2026-12-02：10 → 7（女の子のうまみを大きく）
     stageBoosts: [
-      { kind: 'level', gain: 4 },                // レベルが上がる
-      { kind: 'power', mul: 1.2 },               // 吸う力が強くなる（bondPower）
-      { kind: 'guard', mul: 0.85 },              // 体が丈夫になる（HP ×1/0.85。重なる）
-      { kind: 'skill', mul: 1.3 },               // 吸った部位の技が強化（bondSkillMul）
-      { kind: 'level', gain: 6 }                 // さらにレベルが上がる（これ以降はくり返し）
+      { kind: 'level', gain: 8 },                // レベルが上がる
+      { kind: 'power', mul: 1.3 },               // 吸う力が強くなる（bondPower）
+      { kind: 'guard', mul: 0.8 },               // 体が丈夫になる（HP ×1/0.8。重なる）
+      { kind: 'skill', mul: 1.5 },               // 吸った部位の技が強化（bondSkillMul）
+      { kind: 'level', gain: 12 }                // さらにレベルが上がる（これ以降はくり返し）
     ],
     releaseOnHit: true,       // 吸っている子に攻撃を当てると、冒険者を放す
     stunAfterRelease: 1,      // 放された冒険者は、このターン数ふらついて動けない

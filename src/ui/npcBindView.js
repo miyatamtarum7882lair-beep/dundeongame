@@ -203,7 +203,7 @@ export class NpcBindView {
     g.fillStyle = grad;
     g.fillRect(bx, by, bw * Math.max(0, st.vigor), bh);
     g.font = `bold ${Math.round(11 * Math.sqrt(Z))}px ${this.font}`;
-    const info = `${adv.name} Lv ${level}${st.stage ? `　強化 ${st.stage}段` : ''}`;
+    const info = `${adv.name} Lv ${level}　${Math.round(prog * 100)}%${st.stage ? `　強化 ${st.stage}段` : ''}${prog >= 0.75 ? '　吸収まで あと少し！' : ''}`;
     g.strokeText(info, 0, by + bh + 10 * Math.sqrt(Z));
     g.fillStyle = prog > 0.6 ? '#ff9fd0' : '#d6f2ff';
     g.fillText(info, 0, by + bh + 10 * Math.sqrt(Z));

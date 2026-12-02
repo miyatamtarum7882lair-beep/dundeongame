@@ -744,6 +744,7 @@ export class DungeonView {
     const elite = d.unit.kind === 'enemy' && d.unit.elite && !d.unit.cloaked;
     const complete = d.unit.kind === 'enemy' && !d.unit.cloaked && treeComplete(exp.save?.persistent, d.unit.speciesId);   // スキルウェブの中央まで開いた子
     if (complete) drawCompleteAura(g, fx, fy, B.tile.spriteH, time, d.unit.id, false);
+    if (d.unit.kind === 'enemy' && d.unit.perfect && !d.unit.cloaked) drawPerfectAura(g, fx, fy, B.tile.spriteH, time, d.unit.id);   // 冒険者を吸収しきった完全体（2026-12-02）
     if (elite) drawEliteAura(g, fx, fy, B.tile.spriteH, time, d.unit.id, false);
     // 強敵の分身：残像（ghost）は半透明
     if (d.unit.cloaked) {
@@ -755,6 +756,14 @@ export class DungeonView {
     } else if (d.unit.decoyLook === 'ghost') {
       g.save();
       g.globalAlpha = 0.55 + 0.1 * Math.sin(time * 6 + d.unit.id);
+      v.draw(g);
+      g.restore();
+    } else if (d.unit.kind === 'adventurer' && d.unit.adv?.absorb) {
+      // 吸収されている冒険者（2026-12-02）：だんだん透けて、ゆらいでいく
+      const ab = d.unit.adv.absorb;
+      const k = 1 - ab.left / Math.max(1, ab.total);
+      g.save();
+      g.globalAlpha = Math.max(0.2, 1 - 0.75 * k) * (0.85 + 0.15 * Math.sin(time * 9 + d.unit.id));
       v.draw(g);
       g.restore();
     } else if (d.unit.kind === 'hero' && (exp.save?.currentRun?.shrinkUntil ?? -1) >= (exp.turnCount ?? 0)) {
@@ -1052,6 +1061,15 @@ export class DungeonView {
       drawLighting(g, meadow ? 'meadow' : city ? 'city' : mansion || brothel ? 'brothel' : 'dungeon', lc.x, lc.y, lw, lh, T, time);
     }
     drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time);
+    // 捕まっている冒険者の居場所（2026-12-02）。遠近：描いている範囲（手前 near・奥 far）の外は、画面の外として、ふちに矢印
+    drawNpcSos(g, exp, camX, camY, lw, lh, T, time, (u) => {
+      const hero = exp.hero;
+      const dy = u.ty - (hero?.ty ?? u.ty);
+      const q = persp.ground(u.tx * T + T / 2 - camX, u.ty * T + T / 2 - camY);
+      const o = viewZoom.zoomOnly(q);
+      const within = dy >= -persp.far && dy <= persp.near && q.z > 1;
+      return { x: o.x, y: o.y, within, dx: u.tx - (hero?.tx ?? u.tx), dy };
+    });
     layoutOverlays(this.overlays, B);
   }
 
@@ -1603,6 +1621,7 @@ export class DungeonView {
       drawLighting(g, city ? 'city' : meadow ? 'meadow' : brothel || mansion ? 'brothel' : 'dungeon', lc.x, lc.y, lw, lh, T, time);
     }
     drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time);   // 追いかけている子（お尻シーフのイベント）の居場所
+    drawNpcSos(g, exp, camX, camY, lw, lh, T, time);   // 捕まっている冒険者の居場所（2026-12-02）
     layoutOverlays(this.overlays, B);
   }
 }
@@ -2390,6 +2409,107 @@ function drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time) {
     }
     g.restore();
   }
+}
+
+/**
+ * 捕まっている・吸収されている冒険者（2026-12-02）：画面の外なら、ふちに桃色の矢印と「名前 吸われ具合」。
+ *   画面の中でも見えていない所なら、脈打つ輪。見えていれば何も出さない（頭上の表示がある）
+ */
+function drawNpcSos(g, exp, camX, camY, lw, lh, T, time, proj = null) {
+  for (const u of exp.units ?? []) {
+    const st = u.adv;
+    if (u.kind !== 'adventurer' || !st || !(st.binders?.length || st.absorb)) continue;
+    const absorb = Boolean(st.absorb);
+    const color = absorb ? '#ff2d6a' : '#ff4fa3';
+    const pj = proj?.(u);
+    const sp = pj ?? viewZoom.apply({ x: u.tx * T + T / 2 - camX, y: u.ty * T + T / 2 - camY });
+    const m = 30;
+    const inside = (pj ? pj.within : true) && sp.x >= m && sp.y >= m && sp.x <= lw - m && sp.y <= lh - m;
+    if (inside && exp.map.isVisible(u.tx, u.ty)) continue;
+    const beat = 0.5 + 0.5 * Math.sin(time * (absorb ? 8 : 5));
+    const text = absorb ? `${u.name} 吸収 あと${st.absorb.left}` : `${u.name} ${Math.round((1 - (st.vigor ?? 1)) * 100)}%`;
+    g.save();
+    g.shadowColor = color;
+    g.shadowBlur = 8 + 8 * beat;
+    if (inside) {
+      g.globalAlpha = 0.6 + 0.35 * beat;
+      g.strokeStyle = color;
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(sp.x, sp.y, 14 + 6 * beat, 0, Math.PI * 2);
+      g.stroke();
+      g.shadowBlur = 0;
+      g.globalAlpha = 1;
+      g.font = 'bold 12px sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(30, 0, 14, 0.9)';
+      g.strokeText(`SOS ${text}`, sp.x, sp.y - 26);
+      g.fillStyle = '#ffe3f2';
+      g.fillText(`SOS ${text}`, sp.x, sp.y - 26);
+    } else {
+      const cx = lw / 2;
+      const cy = lh / 2;
+      const ang = pj && !pj.within ? Math.atan2(pj.dy, pj.dx) : Math.atan2(sp.y - cy, sp.x - cx);   // 遠近で範囲の外：マスの向きで
+      const k = Math.min((lw / 2 - m) / Math.max(1e-6, Math.abs(Math.cos(ang))), (lh / 2 - m) / Math.max(1e-6, Math.abs(Math.sin(ang))));
+      const ax = cx + Math.cos(ang) * k;
+      const ay = Math.max(150, cy + Math.sin(ang) * k);   // 上のふちは HUD と重ならないように
+      g.translate(ax, ay);
+      g.rotate(ang);
+      g.globalAlpha = 0.75 + 0.25 * beat;
+      g.fillStyle = color;
+      g.beginPath();
+      g.moveTo(16, 0);
+      g.lineTo(-8, -11);
+      g.lineTo(-3, 0);
+      g.lineTo(-8, 11);
+      g.closePath();
+      g.fill();
+      g.rotate(-ang);
+      g.shadowBlur = 0;
+      g.globalAlpha = 1;
+      g.font = 'bold 12px sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(30, 0, 14, 0.9)';
+      const lx = -Math.cos(ang) * 46;
+      const ly = -Math.sin(ang) * 24;
+      g.strokeText(`SOS ${text}`, lx, ly);
+      g.fillStyle = '#ffe3f2';
+      g.fillText(`SOS ${text}`, lx, ly);
+    }
+    g.restore();
+  }
+}
+
+/** 完全体（冒険者を吸収しきった子。2026-12-02）：足もとに金と桃色の二重の冠の輪・体のまわりに立ちのぼる光 */
+function drawPerfectAura(g, x, y, h, time, seed) {
+  g.save();
+  const beat = 0.5 + 0.5 * Math.sin(time * 3 + seed);
+  for (const [r, col, dir] of [[34 + 4 * beat, '#ffd36b', 1], [26 + 3 * beat, '#ff4fa3', -1]]) {
+    g.strokeStyle = col;
+    g.globalAlpha = 0.75;
+    g.lineWidth = 2.5;
+    g.setLineDash([6, 4]);
+    g.lineDashOffset = dir * time * 30;
+    g.beginPath();
+    g.ellipse(x, y - 2, r, r * 0.38, 0, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.setLineDash([]);
+  for (let i = 0; i < 6; i++) {
+    const u = (time * 0.5 + i / 6) % 1;
+    const px = x + Math.sin(i * 2.1 + time) * 18;
+    const py = y - 6 - u * h * 0.9;
+    g.globalAlpha = 0.8 * Math.sin(Math.PI * u);
+    g.fillStyle = i % 2 ? '#ffd36b' : '#ff9fd0';
+    g.beginPath();
+    g.arc(px, py, 2.4, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.restore();
 }
 
 /**

@@ -57,6 +57,7 @@ export const senseShareMethods = {
     const a = this.exp.units.find((u) => u.kind === 'adventurer' && u.id === L.advId);
     if (!a) { this.senseUnlink('gone'); return null; }
     const st = a.adv;
+    if (st?.absorb) return a;   // 吸収されているあいだは、ほどけない（2026-12-02。combatNpcAbsorb.js）
     if (!st || st.down > 0) { this.senseUnlink('down', a); return null; }
     if (!st.binders.length) { this.senseUnlink('freed', a); return null; }
     return a;
@@ -220,7 +221,7 @@ export const senseShareMethods = {
     const seen = this.exp.map.isVisible(a.tx, a.ty);
     if (seen || linked) {   // 2026-12-01：つながっていれば、見えなくても（こぼれ・主人公のこぼれ）
       const P = S.npcSpill;
-      const n = Math.random() < P.chance ? 1 + (prog >= P.lateAt ? 1 : 0) : 0;
+      const n = Math.random() < P.chance ? 1 + (prog >= P.lateAt ? 1 : 0) + (prog >= (P.floodAt ?? 2) ? 1 : 0) : 0;
       const made = n ? this.npcSpill(a, n) : 0;
       if (made && linked) this.senseHeroSpill(a);
       if (!linked) this.senseInviteTry(a);
@@ -349,6 +350,6 @@ export const senseShareMethods = {
     if (!L) return lxSyncThread(this);   // 同期した人形（2026-12-01。girls/stage4/others.js）
     const a = this.exp.units.find((u) => u.kind === 'adventurer' && u.id === L.advId);
     if (!a?.adv) return null;
-    return { a, k: 1 - (a.adv.vigor ?? 1), color: this.theme(a.adv.binders[0] ?? a).main };
+    return { a, k: a.adv.absorb ? 1 : 1 - (a.adv.vigor ?? 1), color: this.theme(a.adv.binders[0] ?? a.adv.absorb?.by ?? a).main };
   }
 };

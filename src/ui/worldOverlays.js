@@ -627,6 +627,21 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       g.globalAlpha = 1;
       // 冒険者 → 吸っている子：光の粒の流れ
       const ac = battleFx.toScreen(rp.x * T + T / 2, rp.y * T - 18);
+      // ハートの鎖（2026-12-02）：冒険者の胸と腰に巻きつく。吸われるほど締まり、速く回る
+      for (const [dy, ph] of [[-6, 0], [18, 1.7]]) {
+        const rx = 30 - 9 * prog;
+        const ry = 9 - 2 * prog;
+        const m = 14;
+        for (let i = 0; i < m; i++) {
+          const ang = t * (0.8 + 1.8 * prog) * (ph ? -1 : 1) + (i / m) * Math.PI * 2 + ph;
+          const front = Math.sin(ang) > 0;
+          g.globalAlpha = (front ? 0.95 : 0.4) * (0.7 + 0.3 * prog);
+          g.fillStyle = i % 2 ? '#ffffff' : '#ff4fa3';
+          g.font = `bold ${i % 2 ? 7 : 10 + Math.round(3 * prog)}px ${B.ui.fontFamily}`;
+          g.fillText(i % 2 ? '●' : '♥', ac.x + Math.cos(ang) * rx, ac.y + dy + Math.sin(ang) * ry);
+        }
+      }
+      g.globalAlpha = 1;
       for (const b of st.binders) {
         if (!exploration.units.includes(b)) continue;
         const brp = b.renderTile ? b.renderTile(1) : { x: b.tx, y: b.ty };
@@ -728,9 +743,103 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     }
   }
 
+  /**
+   * 吸収（2026-12-02。battle/combatNpcAbsorb.js）：倒れた冒険者から、吸収している子へ、うずを巻いて吸い込まれていく光。
+   *   その子の足もとに赤い渦・冒険者の上に「吸収」のゲージ（残りターン）と、止めるのに要る回数
+   */
+  function drawNpcAbsorbs(g) {
+    const T = B.tile.size;
+    const t = clock.time;
+    for (const a of exploration.units) {
+      const ab = a.adv?.absorb;
+      if (a.kind !== 'adventurer' || !ab || !exploration.map.isVisible(a.tx, a.ty)) continue;
+      const e = ab.by;
+      if (!e || !exploration.units.includes(e)) continue;
+      const k = 1 - ab.left / Math.max(1, ab.total);
+      const rp = a.renderTile ? a.renderTile(1) : { x: a.tx, y: a.ty };
+      const erp = e.renderTile ? e.renderTile(1) : { x: e.tx, y: e.ty };
+      const af = battleFx.toScreen(rp.x * T + T / 2, rp.y * T + T - 10);
+      const ac = battleFx.toScreen(rp.x * T + T / 2, rp.y * T - 6);
+      const ef = battleFx.toScreen(erp.x * T + T / 2, erp.y * T + T - 8);
+      const ec = battleFx.toScreen(erp.x * T + T / 2, erp.y * T - 26);
+      g.save();
+      // その子の足もとの渦（吸収が進むほど大きく、赤く）
+      const R = 38 + 36 * k;
+      const vg = g.createRadialGradient(ef.x, ef.y, 2, ef.x, ef.y, R);
+      vg.addColorStop(0, `rgba(255, 45, 106, ${0.45 + 0.35 * k})`);
+      vg.addColorStop(1, 'rgba(255, 45, 106, 0)');
+      g.fillStyle = vg;
+      g.beginPath();
+      g.ellipse(ef.x, ef.y, R, R * 0.42, 0, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = `rgba(255, 211, 107, ${0.5 + 0.4 * k})`;
+      g.lineWidth = 2;
+      for (let arm = 0; arm < 3; arm++) {
+        g.beginPath();
+        for (let s = 0; s <= 24; s++) {
+          const u = s / 24;
+          const ang = -t * (1.5 + 2 * k) + arm * (Math.PI * 2 / 3) + u * Math.PI * 2.2;
+          const r = R * (1 - u) * 0.95;
+          const x = ef.x + Math.cos(ang) * r;
+          const y = ef.y + Math.sin(ang) * r * 0.42;
+          s ? g.lineTo(x, y) : g.moveTo(x, y);
+        }
+        g.stroke();
+      }
+      // 冒険者の体からほどけて、その子へ吸い込まれていく光（うずを巻いて）
+      const n = 10 + Math.round(20 * k);
+      for (let j = 0; j < n; j++) {
+        const u = (t * (0.45 + 0.6 * k) + j / n) % 1;
+        const sw = Math.sin(u * Math.PI * 3 + j) * 22 * (1 - u);
+        const x = ac.x + (ec.x - ac.x) * u + sw;
+        const y = ac.y + (ec.y - ac.y) * u - Math.sin(Math.PI * u) * (30 + 20 * k);
+        g.globalAlpha = 0.9 * Math.sin(Math.PI * u);
+        g.fillStyle = j % 3 === 0 ? '#9fe3ff' : j % 3 === 1 ? '#ffffff' : '#ff4fa3';
+        g.beginPath();
+        g.arc(x, y, 2 + 2 * k, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.globalAlpha = 1;
+      // 冒険者の足もとの、消えかけの輪
+      g.strokeStyle = `rgba(159, 227, 255, ${0.6 * (1 - k) + 0.15})`;
+      g.lineWidth = 2;
+      g.setLineDash([4, 4]);
+      g.beginPath();
+      g.ellipse(af.x, af.y, 30 * (1 - 0.5 * k), 11 * (1 - 0.5 * k), 0, 0, Math.PI * 2);
+      g.stroke();
+      g.setLineDash([]);
+      // ゲージ：吸収の進み（冒険者の上）
+      const w = 84;
+      const x = ac.x - w / 2;
+      const y = ac.y - 86;
+      g.fillStyle = 'rgba(30, 0, 14, 0.85)';
+      g.beginPath();
+      g.roundRect(x - 3, y - 3, w + 6, 11, 5);
+      g.fill();
+      const grad = g.createLinearGradient(x, 0, x + w, 0);
+      grad.addColorStop(0, '#ff9fd0');
+      grad.addColorStop(1, '#ff2d6a');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.roundRect(x, y, Math.max(4, w * k), 5, 3);
+      g.fill();
+      g.font = `bold 13px ${B.ui.fontFamily}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'bottom';
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(30, 0, 14, 0.9)';
+      const label = `吸収 ${ab.total - ab.left}/${ab.total}`;
+      g.strokeText(label, ac.x, y - 4);
+      g.fillStyle = ab.left <= 3 ? '#ff6a8f' : '#ffd6ec';
+      g.fillText(label, ac.x, y - 4);
+      g.restore();
+    }
+  }
+
   function drawSpecialTiles(g) {
     drawCauldronPots(g);   // 大釜の中身（2026-12-02）
     drawNpcBinds(g);   // 冒険者が吸われている（2026-12-01）
+    drawNpcAbsorbs(g);   // 冒険者の吸収（2026-12-02）
     drawFountain(g);
     drawKissStatues(g);
     drawTrapCage(g);

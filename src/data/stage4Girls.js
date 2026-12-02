@@ -340,6 +340,8 @@ const NUMS_OVERRIDE = {
   scSend: { range: 2, evade: 0.15 },      // 転送（2026-12-02：となり近くから）
   scCall: { range: 3, evade: 0.1 },       // 呼び出し（唇の印があれば。2026-12-02：近くから）
   ofSwap: { range: 6, evade: 0.15 },      // 入れ替え
+  bfClone: { mpRate: 0.01, range: 3, evade: 0 },   // 分身の術（2026-12-02：前は射程 1 で、隣にいるときしか使えず、ほとんど出なかった）
+  ofClone: { mpRate: 0.01, range: 4, evade: 0 },   // 化かしの分身（同上）
   bfHug: { range: 3, evade: 0.15 },       // 抱き寄せ
   smPull: { range: 3, evade: 0.15 },      // 太ももで引き寄せ
   wmBounce: { range: 4, evade: 0.2 },     // 跳ねキッス

@@ -118,6 +118,7 @@ export const adventurerMethods = {
         this.fx({ type: 'callout', delay: 0.1, x: ab.x, y: this.head(a).y - 80, text: `${a.name}が、捕まった――！`, color: th.main, size: 24, life: 2.0, wobble: 0.05 });
         this.emit('se', { id: 'bind', tx: a.tx, ty: a.ty, gain: 0.8 });
       }
+      else this.emit('se', { id: 'warning', gain: 0.45 });   // 見えていない所で捕まった（画面のふちに印。ui/dungeonView.drawNpcSos）
       this.speak(a, pick(ADVENTURER_CAUGHT[st.def.sex] ?? ADVENTURER_CAUGHT.man));
       this.emit('log', 'advCaught', { name: a.name, enemy: e.name });
       this.senseOnBind?.(a);   // 感覚共有（2026-11-30。combatSenseShare.js）：助けたことがある・同じ弱さなら、すぐつながる
@@ -174,6 +175,7 @@ export const adventurerMethods = {
       st.elapsed = (st.elapsed ?? 0) + dt * mul;
       const prog = Math.min(1, st.elapsed / Math.max(1, st.drainSec ?? 50));
       st.vigor = Math.max(0, 1 - Math.pow(prog, R.escalatePow ?? 1));
+      this.npcBindPhaseCheck?.(a, 1 - st.vigor);   // 拘束の段階（2026-12-02。combatNpcAbsorb.js）
       // 秒数ごとに、吸っている子が強くなる（こすり合わせの段階と同じ形。見入られていると早く進む）
       const every = R.stageEverySec ?? 0;
       while (every > 0 && st.vigor > 0 && st.elapsed >= every * ((st.stage ?? 0) + 1)) {
@@ -201,7 +203,10 @@ export const adventurerMethods = {
       st.lineT = (st.lineT ?? between(R.lineEverySec)) - dt;
       if (st.lineT <= 0) {
         st.lineT = between(R.lineEverySec);
-        if (this.exp.map.isVisible(a.tx, a.ty)) this.speak(e, pick(st.guarantor ? GUARANTOR_TEASE : st.watchK > 0 ? ADVENTURER_WATCH_LINES : ADVENTURER_DRAIN_LINES));
+        if (this.exp.map.isVisible(a.tx, a.ty)) {
+          if (Math.random() < 0.4) this.npcPlea?.(a);   // 冒険者が、助けを呼ぶ（2026-12-02）
+          else this.speak(e, pick(st.guarantor ? GUARANTOR_TEASE : st.watchK > 0 ? ADVENTURER_WATCH_LINES : ADVENTURER_DRAIN_LINES));
+        }
       }
     }
     if (this.save.currentRun.senseLink) this.senseLinked?.();   // 感覚共有：放された・倒れたら、すぐほどく
@@ -230,6 +235,8 @@ export const adventurerMethods = {
         e.npcLevelCarry -= up;
         this.adventurerLevelUp(e, up);
       }
+      const PW = this.B.npcAbsorb?.pulseWeb;   // 2026-12-02：吸い上げのたび、ウェブも進む
+      if (PW) this.treeGain(e, Object.fromEntries(Object.entries(PW).map(([k, v]) => [k, v * share * (rank.growMul ?? 1)])), e);
     }
     this.sensePulse?.(a, prog);   // 感覚共有（2026-11-30）：冒険者のまき散らし・耳の共有・誘い
     if (!this.exp.map.isVisible(a.tx, a.ty) || lost <= 0) return;
@@ -466,7 +473,7 @@ export const adventurerMethods = {
     for (const b of st.binders) {
       if (b.npcHold === a) b.npcHold = null;
       if (this.exp.units.includes(b)) this.emit('anim', { unit: b, tag: 'stop' });
-      if (this.exp.units.includes(b)) this.adventurerAbsorb(b, a);   // その冒険者に応じた能力を得る
+      if (this.exp.units.includes(b) && b !== e) this.adventurerAbsorb(b, a);   // その冒険者に応じた能力を得る（吸収する子は、吸収しきったときに）
     }
     st.binders = [];
     this.emit('anim', { unit: a, tag: 'down' });
@@ -486,6 +493,9 @@ export const adventurerMethods = {
     }
     this.emit('se', { id: 'levelDrainKiss', tx: a.tx, ty: a.ty, gain: 0.7 });
     this.emit('log', 'advEmptied', { name: a.name, enemy: e.name });
+    // 2026-12-02：すぐには消えない。吸っていた子が、まるごと吸収しはじめる（combatNpcAbsorb.js）
+    if (this.npcAbsorbStart?.(a, e)) return;
+    if (this.exp.units.includes(e)) this.adventurerAbsorb(e, a);
     if (!st.def.fallenId) this.later(0.6, () => { if (this.exp.units.includes(e)) this.speak(e, pick(ADVENTURER_EMPTY_LINES)); });
     else this.later(0.6, () => { if (this.exp.units.includes(a)) this.speak(a, '……あ、れ……なんだか……♡'); });
   },

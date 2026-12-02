@@ -92,6 +92,36 @@ const L = B.limit;
   t.c.checkClimaxStart();
   assert.ok(t.c.limitOn() && t.c.hs.mp === t.c.hs.maxMp && !t.c.climax.isClimax(), '拘束で尽きても、まず限界');
 }
+// ---- 2026-12-02：焦らしは絶頂の直前だけ。我慢が少ないまま捕まっても、限界の前は焦らさない ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 1, t.hero.ty, 30);
+  t.c.stage.live = () => true;   // 演出が見えている扱い（焦らしは、演出が見えているときだけ）
+  t.c.hs.mp = Math.round(t.c.hs.maxMp * 0.05);   // 我慢が少ない
+  t.c.startBound(e, 'kissHug', true, { answer: 'accept', drainMul: 1 });
+  t.c.updateEdge(0.1);
+  assert.ok(!t.c.bound.edged, '限界の前は、焦らさない');
+  t.c.bound.edged = true;   // 前に焦らしていても
+  t.c.hs.mp = 0;
+  t.c.checkClimaxStart();
+  assert.ok(t.c.limitOn(), '我慢が尽きて、限界');
+  assert.ok(!t.c.bound.edged && !t.c.bound.edge, '限界に入ると、焦らしはやり直し（最後の絶頂の前に焦らす）');
+  t.c.hs.mp = Math.round(t.c.hs.maxMp * 0.05);   // 絶頂ゲージが尽きかけ
+  t.c.updateEdge(0.1);
+  assert.ok(t.c.bound.edged, '絶頂の直前（限界の絶頂ゲージが尽きかけ）で、焦らす');
+}
+// ---- 2026-12-02：限界の中のこぼれ拘束は、絶頂ゲージを削らない（果てない拘束） ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 1, t.hero.ty, 30);
+  t.c.enterLimit();
+  t.c.startBound(e, 'kissHug', true, { answer: 'accept', drainMul: 1 });
+  t.c.bound.spill = { by: e.id, skillId: 'kissHug', sec: 0, ticks: 0, nodes: 0 };
+  const mp0 = t.c.hs.mp;
+  for (let i = 0; i < 200; i++) t.c.limitUpdate(0.1);   // 20 秒
+  assert.equal(t.c.hs.mp, mp0, 'もがけなくても、絶頂ゲージは減らない');
+  assert.equal(t.c.limitCap(50), 0);
+}
 // ---- おねだり：目の前の子に、果てさせ方を選んでおねだりする ----
 {
   const t = setup();

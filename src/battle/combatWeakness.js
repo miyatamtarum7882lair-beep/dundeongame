@@ -167,7 +167,7 @@ export const weaknessMethods = {
     const label = { maxMp: '我慢の最大値', guard: `${attr ? (ATTR_LABEL[attr] ?? attr) : ''}への抵抗`, resist: `${attr ? (ATTR_LABEL[attr] ?? attr) : ''}の耐性`, rp: '雪辱ポイント', mp: '我慢', exp: 'EXP' }[kind] ?? kind;
     const unitTxt = kind === 'guard' ? '%' : '';
     this.lossSeq = ((this.lossSeq ?? 0) + 1) % 4;
-    this.fx({ type: 'damage', delay: delay + 0.14 * this.lossSeq, x: hb.x + 46, y: this.head(unit ?? hero).y - 6 - 36 * this.lossSeq, text: `${label} -${Math.round(amount)}${unitTxt}`, style: kind, attr, big: true });
+    this.fx({ type: 'damage', delay: delay + 0.14 * this.lossSeq, x: hb.x + 46, y: this.head(unit ?? hero).y - 6 - 74 * this.lossSeq, text: `${label} -${Math.round(amount)}${unitTxt}`, style: kind, attr, big: true });
   },
 
   weakDrainMul(attr = null, pl = null) {

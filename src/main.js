@@ -2373,6 +2373,8 @@ function render() {
         afterglowTurns: combat.climax.afterglowLeft,
         erectTurns: combat.flashback.erectTurnsLeft(),
         erectTotalTurns: combat.flashback.erectTotalTurns(),
+        smallTurns: combat.shrunk?.() ? (save.currentRun.shrinkUntil ?? -1) - (exploration.turnCount ?? 0) + 1 : 0,   // 小さくされている（2026-12-02）
+        smallTotalTurns: 6,
         buffTurns: B.buffs.durationTurns
       }).concat(combat.conditions.entries()),
       {
@@ -2747,7 +2749,7 @@ function loop(nowMs) {
   soloView.update(dt);
   heartFx.update(dt);
   kissMarks.update(dt);
-  boundCharm.spillMode = Boolean(combat.bound?.spill) && !combat.climax.isClimax();   // こぼれ拘束：絵を真ん中に大きく（2026-11-29）
+  boundCharm.spillMode = Boolean(combat.bound?.spill);   // こぼれ拘束：絵を真ん中に大きく（2026-11-29）。2026-12-02：果てても、真ん中のまま（横へ飛ばない）
   floatLog.update(dt);
   effects.updateBlackout(dt);
   render();

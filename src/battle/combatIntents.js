@@ -459,6 +459,7 @@ export const intentPlusMethods = {
     this.sigDamaged?.(e);            // 看板の攻め：焦らしが抜ける・宣言に抗う
     this.girlHook?.('damaged', e, dmg);   // 女の子ごとのしくみ（透明化が解ける など）
     this.ritualDamaged?.(e);   // 堕落の儀式：叩けば途切れる（2026-12-02。combatMagic.js）
+    this.npcAbsorbDamaged?.(e);   // 冒険者の吸収：breakHits 回叩けば止まる（2026-12-02。combatNpcAbsorb.js）
     this.spillFinaleBreak?.(e);   // こぼれ連鎖の大技：叩けば止まる（combatSpill.js）
     const it = e.intent;
     if (it && (it.kind === 'callAllies' || it.kind === 'primp')) e.intentBroken = true;

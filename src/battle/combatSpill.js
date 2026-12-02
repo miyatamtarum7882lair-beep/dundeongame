@@ -935,7 +935,8 @@ export const spillMethods = {
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const tail = kind === 'rp' ? '悔しさまで、こぼれた' : kind === 'mpMax' ? 'こらえる力まで、こぼれた' : kind === 'resist' ? '耐える力まで、こぼれた' : '守りまで、こぼれた';
-    this.fx({ type: 'callout', delay: 0.45 + 0.25 * ALL_STAT_KINDS.indexOf(kind), x: hb.x - 40, y: this.head(hero).y - 135 - 26 * ALL_STAT_KINDS.indexOf(kind), text: `${name}……${tail}`, color: SPILL_LOOK[kind].color, size: quiet ? 18 : 22, wobble: 0.08, life: 2.0 });
+    // 2026-12-02：量はアイコンつきのポップアップ（右）で出すので、ここは一言だけ・主人公の左に（同じ所に出て、ポップアップを隠していた）
+    this.fx({ type: 'callout', delay: 0.45 + 0.25 * ALL_STAT_KINDS.indexOf(kind), x: hb.x - 150, y: this.head(hero).y - 40 - 34 * ALL_STAT_KINDS.indexOf(kind), text: tail, color: SPILL_LOOK[kind].color, size: quiet ? 15 : 17, wobble: 0.06, life: 2.0 });
     this.emit('se', { id: 'spillNode', delay: 0.3, gain: 0.8 });
     this.emit('log', 'girlNote', { text: `${name}がこぼれた（踏めば拾い戻せる。女の子に拾われると、なくなる。拾われなければ、階を移ると戻る）` });
     this.emit('persist');

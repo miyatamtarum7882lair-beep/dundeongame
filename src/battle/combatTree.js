@@ -28,6 +28,8 @@ export const treeMethods = {
     if (this.save.sandboxBackup || this.exp?.arena) return [];   // 回想・模擬戦では育たない
     const speciesId = typeof who === 'string' ? who : who?.speciesId;
     if (!speciesId) return [];
+    const pm = this.perfectWebMul?.(who) ?? 1;   // 完全体の子（冒険者を吸収しきった。combatNpcAbsorb.js）：ウェブの伸びが大きい
+    if (pm !== 1) points = Object.fromEntries(Object.entries(points ?? {}).map(([k, v]) => [k, v * pm]));
     const events = this.webAdd(speciesId, points);
     // 中央が開いた：同じ系統の子・同じステージの子のウェブも進む（ここから広がった分は、さらには広がらない）
     const spread = events.some((ev) => ev.kind === 'treeComplete') ? this.webSpread(speciesId) : [];

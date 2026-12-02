@@ -68,24 +68,44 @@ export function drawLossIcon(g, icon, s, color, attr) {
         g.fillText(ATTR_CHAR[attr], 0, s * 0.05);
       }
       break;
-    case 'resist':   // 耐性：盾の輪郭（ひびつき）
-      shieldPath(g, s);
+    case 'resist':   // 耐性：塗りつぶした盾と、大きなひび・部位の字（2026-12-02：細い線だけで見えなかった）
+      shieldPath(g, s * 1.1);
+      g.lineWidth = 3.5;
       g.stroke();
-      g.strokeStyle = color;
-      g.lineWidth = 2.4;
-      g.stroke();
-      g.beginPath(); g.moveTo(0, -s * 0.7); g.lineTo(-s * 0.2, -s * 0.1); g.lineTo(s * 0.15, s * 0.3); g.stroke();
+      g.fillStyle = color;
+      g.fill();
+      if (attr && ATTR_CHAR[attr]) {
+        g.font = `bold ${Math.round(s * 0.95)}px sans-serif`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillStyle = '#2a2240';
+        g.fillText(ATTR_CHAR[attr], -s * 0.12, s * 0.05);
+      }
+      g.strokeStyle = '#ff2d6a';
+      g.lineWidth = 2.6;
+      g.beginPath(); g.moveTo(s * 0.15, -s * 0.85); g.lineTo(s * 0.4, -s * 0.2); g.lineTo(s * 0.12, s * 0.15); g.lineTo(s * 0.38, s * 0.7); g.stroke();
       break;
-    case 'rp':   // 雪辱ポイント：雪の結晶
-      g.strokeStyle = 'rgba(0, 0, 0, 0.85)';
-      g.lineWidth = 4;
-      for (let k = 0; k < 2; k++) {
-        for (let i = 0; i < 3; i++) {
-          const a = (i * Math.PI) / 3;
-          g.beginPath(); g.moveTo(-Math.cos(a) * s, -Math.sin(a) * s); g.lineTo(Math.cos(a) * s, Math.sin(a) * s); g.stroke();
+    case 'rp':   // 雪辱ポイント：丸いメダルの上の、白い雪の結晶（2026-12-02：細い線だけで見えなかった）
+      g.beginPath();
+      g.arc(0, 0, s * 1.05, 0, Math.PI * 2);
+      g.lineWidth = 3.5;
+      g.stroke();
+      g.fillStyle = color;
+      g.fill();
+      g.strokeStyle = '#1d4a3a';
+      g.lineWidth = Math.max(2, s * 0.18);
+      g.lineCap = 'round';
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI) / 3 + Math.PI / 2;
+        const r = s * 0.72;
+        g.beginPath(); g.moveTo(-Math.cos(a) * r, -Math.sin(a) * r); g.lineTo(Math.cos(a) * r, Math.sin(a) * r); g.stroke();
+        for (const sg of [1, -1]) {   // 枝
+          const bx = Math.cos(a) * r * 0.55 * sg;
+          const by = Math.sin(a) * r * 0.55 * sg;
+          for (const d of [0.6, -0.6]) {
+            g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + Math.cos(a + d) * r * 0.32 * sg, by + Math.sin(a + d) * r * 0.32 * sg); g.stroke();
+          }
         }
-        g.strokeStyle = color;
-        g.lineWidth = 2;
       }
       break;
     default:
@@ -109,7 +129,7 @@ function makeParticles(n, speedLo, speedHi, sizeLo, sizeHi, colors, base = 0, sp
 
 // ---- 描画（it.age は経過秒、t は 0〜1 の進み具合）----
 function drawDamage(g, it, t) {
-  const rise = 48 * (1 - Math.pow(1 - t, 2));
+  const rise = (it.icon && it.big ? 20 : 48) * (1 - Math.pow(1 - t, 2));   // 失った能力（アイコンつき）は、あまり昇らない（並んだものが重ならないように。2026-12-02）
   const pop = t < 0.12 ? 0.6 + (t / 0.12) * 0.6 : 1.2 - 0.2 * clamp01((t - 0.12) / 0.1);
   const alpha = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3;
   g.save();

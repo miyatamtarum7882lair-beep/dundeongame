@@ -6,9 +6,21 @@ export function buildStatusEntries({
   buffTurns = 20,
   afterglowTurns = 0,
   erectTurns = 0,
-  erectTotalTurns = 1
+  erectTotalTurns = 1,
+  smallTurns = 0,
+  smallTotalTurns = 1
 } = {}) {
   const rows = [];
+  if (smallTurns > 0) {   // 小さくされている（2026-12-02）：残りのターン（1 階ずっとなら「この階」）
+    rows.push({
+      id: 'small',
+      kind: 'state',
+      label: '小さい',
+      detail: smallTurns >= 999 ? 'この階' : `${smallTurns}ターン`,
+      ratio: smallTurns >= 999 ? null : clamp01(smallTurns / Math.max(1, smallTotalTurns)),
+      color: '#ffc0d0'
+    });
+  }
   if (erectTurns > 0) {
     rows.push({
       id: 'erect',

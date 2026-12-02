@@ -2431,6 +2431,10 @@ export class Exploration extends Emitter {
     for (const a of [...this.units]) {
       if (a.kind !== 'adventurer' || !this.units.includes(a)) continue;
       const st = a.adv;
+      if (st.absorb) {   // 吸収されている（2026-12-02。combatNpcAbsorb.js）：その子を叩けば止まる
+        c.npcAbsorbTurn(a);
+        continue;
+      }
       if (st.down > 0) {
         st.down -= 1;
         if (st.down <= 0) this.finishAdventurer(a);
@@ -2554,11 +2558,11 @@ export class Exploration extends Emitter {
     const c = this.combat;
     if (e.npcHold) {
       const a = e.npcHold;
-      if (!this.units.includes(a) || a.adv.down > 0) {
+      if (!this.units.includes(a) || (a.adv.down > 0 && e.npcAbsorb !== a)) {
         e.npcHold = null;
         return false;
       }
-      return true;
+      return true;   // 吸っている・吸収している（その場を離れない）
     }
     if (boundPhase || !this.units.some((u) => u.kind === 'adventurer')) return false;
     // 予告どおり：冒険者を狙う予告なら、その冒険者。主人公への予告があれば、そちら

@@ -185,6 +185,7 @@ export const scentMethods = {
     if (!bound.edge) {
       const T0 = tasteCfg(B, tasteOf(bound.binders[0]?.unit?.speciesId));
       if (bound.edged || !this.stage.live() || hs.mp / Math.max(1, hs.maxMp) > Math.min(S.edgeAtMax ?? 1, S.edgeAt + (T0.edgeAtAdd ?? 0))) return;   // MP 10% ほどから
+      if (this.edgeHeldForLimit?.()) return;   // 2026-12-02：限界の前は焦らさない（焦らすのは、限界の絶頂ゲージが尽きる直前だけ。combatLimit.js）
       if (hs.mp <= 0) hs.mp = 1;   // 尽きていても、まず焦らす
       this.startEdge();
       return;

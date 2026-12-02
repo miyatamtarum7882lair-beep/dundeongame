@@ -271,7 +271,7 @@ export const milkMamaKit = {
     const stage = babyStageOf(babyOf(this), C);
     for (const a of actions) {
       if (a.skillId === 'mmMelt') a.weight = small ? a.weight * 3 : 0;
-      if (a.skillId === 'mmShrink') a.weight = small ? 0 : a.weight * 1.5;
+      if (a.skillId === 'mmShrink') a.weight = small ? 0 : a.weight * 5;   // 2026-12-02：1.5 → 5（小さくするのが、この子のはじまり。前はほとんど選ばれなかった）
       if (a.skillId === 'mmBaby') a.weight *= small ? 2 : 1;
       if (a.skillId === 'mmBig') a.weight = stage >= 3 ? a.weight * 8 : 0;   // バブ堕ちしたときだけ
     }

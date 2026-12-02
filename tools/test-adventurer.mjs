@@ -156,18 +156,18 @@ const withRandom = (v, fn) => {
   assert.equal(u.a.adv.binders.length, 0);
 }
 
-// 男の冒険者：吸い尽くされると倒れ、downTurns ターンで去る
+// 男の冒険者：吸い尽くされると倒れ、吸っていた子に吸収される（2026-12-02：前は downTurns ターンで去った。combatNpcAbsorb.js）
 {
   const t = setup({ adv: 'npcNoble' });
   withRandom(0, () => t.exp.huntAdventurer(t.e, false));
   runUntil(t.c, () => t.a.adv.down > 0);
   assert.equal(t.a.adv.vigor, 0);
-  assert.equal(t.a.adv.down, R.downTurns, '倒れた');
-  assert.equal(t.e.npcHold, null, '吸い尽くしたら放す');
+  assert.ok(t.a.adv.absorb, '倒れて、吸収が始まった');
+  assert.equal(t.e.npcAbsorb, t.a, '吸っていた子が、吸収する');
   assert.ok(t.logs.some((l) => l.kind === 'advEmptied'));
-  for (let i = 0; i < R.downTurns; i++) t.exp.adventurersAct();
-  assert.ok(!t.exp.units.includes(t.a), '去った');
-  assert.ok(t.logs.some((l) => l.kind === 'advGone'));
+  for (let i = 0; i < B.npcAbsorb.turns; i++) t.exp.adventurersAct();
+  assert.ok(!t.exp.units.includes(t.a), '吸収されて、消えた');
+  assert.ok(t.e.perfect, '完全体');
 }
 
 // 冒険者は女の子に無力：殴ってもかすり傷で、倒せない（HP は 1 残る）
@@ -361,6 +361,7 @@ const withRandom = (v, fn) => {
     withRandom(0, () => t.exp.huntAdventurer(t.e, false));
     const lv0 = t.e.level;
     runUntil(t.c, () => t.a.adv.down > 0);
+    for (let i = 0; i < B.npcAbsorb.turns; i++) t.exp.adventurersAct();   // 能力は、吸収しきったときに（2026-12-02）
     assert.ok(t.e.absorbed?.includes(ab), `${adv}: ${ab}`);
     assert.ok(t.logs.some((l) => l.kind === 'advAbsorb'), `${adv}: ログ`);
     if (ab === 'vigorous') assert.ok(toughMulOf(t.c, t.e) <= B.fallenAbility.vigorous.damageMul + 1e-9, '戦士の体力：硬い（HP が増える）');

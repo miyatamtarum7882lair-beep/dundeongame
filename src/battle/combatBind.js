@@ -364,7 +364,7 @@ export const bindMethods = {
     if (this.bound?.defeatShow) return;
     const bound = this.bound;
     if (!bound) return;
-    if (this.mocked?.() && !bound.edged && !this.climax.isClimax() && this.hs.mp <= this.hs.maxMp * this.B.burst.mockEdgeMpAt) this.startEdge?.();   // なめられ：早めに焦らす
+    if (this.mocked?.() && !bound.edged && !this.climax.isClimax() && this.hs.mp <= this.hs.maxMp * this.B.burst.mockEdgeMpAt && !this.edgeHeldForLimit?.()) this.startEdge?.();   // なめられ：早めに焦らす（限界の前は焦らさない。2026-12-02）
     const wasClimax = this.climax.isClimax();
     this.checkClimaxStart();
     if (!this.bound) return;
