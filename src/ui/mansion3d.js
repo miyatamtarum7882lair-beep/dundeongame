@@ -48,7 +48,7 @@ function drawSpritePersp(g, map, x, y, T, P, cam, time, { alpha = 1, dim = false
 }
 
 /** 屋敷の 1 マス（壁・置き物）を遠近で。WH：壁の高さ */
-export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0, alpha = 1, dim = false, WH = 120 } = {}) {
+export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0, alpha = 1, dim = false, WH = 120, base = 0 } = {}) {
   if (!canMake()) return;
   const i = y * map.w + x;
   const d = map.deco[i];
@@ -57,7 +57,7 @@ export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0,
   if (d === DECO.WATER || d === DECO.TABLE) return;   // 床の段で描く（湯船・お茶の席）
   if (d === DECO.HEDGE) { drawHedgePersp(g, map, x, y, T, P, cam, { alpha, dim }); return; }
   if (d === DECO.SHELF) { drawWallPersp(g, map, x, y, T, P, cam, { time, alpha, dim, shelf: true, WH: WH * 0.8 }); return; }
-  if (d === DECO.RAIL) { drawRailPersp(g, map, x, y, T, P, cam, { dim }); return; }
+  if (d === DECO.RAIL) { drawRailPersp(g, map, x, y, T, P, cam, { dim, base }); return; }   // base：回廊の縁の台の上に立つ
   // 壁紙の壁
   const wallAt = (dx, dy) => {
     const xx = x + dx;

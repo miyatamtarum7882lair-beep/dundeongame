@@ -1,0 +1,83 @@
+// File: src/dungeon/levels.js
+// 床の高さ（見た目。2026-12-02）：遠近の画面で、高い床・低い床・階段を立体に描くための高さ。
+//   屋敷：map.height（-1 低い・0・1 高い）。回廊の手すり（DECO.RAIL）は、回廊と同じ高さの縁
+//   ステージ 1 の吹き抜けの大広間：高さの表は無いが、2 階の回廊（DECO.BALCONY）と手すりを 1 とみる
+//   階段（DECO.STEPS）：まわりの床のいちばん高い所から、いちばん低い所へ下りる段（stairAt）
+import { TILE, DECO } from './generate.js';
+
+const balconyMaps = new WeakMap();
+function hasBalcony(map) {
+  let v = balconyMaps.get(map);
+  if (v === undefined) {
+    v = Boolean(map.deco?.some?.((d) => d === DECO.BALCONY));
+    balconyMaps.set(map, v);
+  }
+  return v;
+}
+
+/** 高さのある階か */
+export function hasLevels(map) {
+  return Boolean(map && (map.height || hasBalcony(map)));
+}
+
+/** 1 段の高さ（ワールドの量）。cfg：balance.render.persp */
+export function levelH(map, cfg) {
+  return map?.height ? cfg?.stepH ?? 30 : cfg?.balconyH ?? 40;
+}
+
+const inB = (map, x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h;
+
+/** そのマスの見た目の高さ（-1・0・1）。階段は、そのマスの高さの表の値（stairAt で段にする） */
+export function levelAt(map, x, y) {
+  if (!map || !inB(map, x, y)) return 0;
+  const i = y * map.w + x;
+  const d = map.deco[i];
+  if (map.height) {
+    const h = map.height[i];
+    if (d === DECO.RAIL && h <= 0) {
+      for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) if (inB(map, x + dx, y + dy) && map.height[(y + dy) * map.w + x + dx] > 0 && map.deco[(y + dy) * map.w + x + dx] !== DECO.STEPS) return 1;
+    }
+    return h;
+  }
+  if (!hasBalcony(map)) return 0;
+  return d === DECO.BALCONY || d === DECO.RAIL ? 1 : 0;
+}
+
+const walk = (map, x, y) => inB(map, x, y) && map.tiles[y * map.w + x] !== TILE.WALL;
+
+/**
+ * 階段のマス：{ top, bot, dx, dy }（top・bot は高さ。dx, dy は低い側の向き）。段でなければ null
+ */
+export function stairAt(map, x, y) {
+  if (!hasLevels(map) || !inB(map, x, y)) return null;
+  const i = y * map.w + x;
+  if (map.deco[i] !== DECO.STEPS || map.tiles[i] === TILE.STAIRS) return null;
+  const own = levelAt(map, x, y);
+  const nb = [];
+  for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
+    if (!walk(map, x + dx, y + dy)) continue;
+    const n = map.deco[(y + dy) * map.w + x + dx] === DECO.STEPS ? own : levelAt(map, x + dx, y + dy);
+    nb.push({ dx, dy, h: n });
+  }
+  const top = Math.max(own, ...nb.map((n) => n.h));
+  const bot = Math.min(own, ...nb.map((n) => n.h));
+  if (top === bot) return null;
+  const lows = nb.filter((n) => n.h === bot);
+  if (!lows.length) {   // 自分がいちばん低い：高い側の反対へ下りる
+    const hi = nb.find((n) => n.h === top);
+    return { top, bot, dx: -hi.dx, dy: -hi.dy };
+  }
+  // 反対側が高い向きを選ぶ（まっすぐな階段に）
+  const best = lows.find((n) => nb.some((m) => m.dx === -n.dx && m.dy === -n.dy && m.h === top)) ?? lows[0];
+  return { top, bot, dx: best.dx, dy: best.dy };
+}
+
+/** その上に立つキャラ・こぼれの持ち上がる高さ（ワールドの量。低い所はマイナス） */
+export function liftAt(map, x, y, cfg) {
+  if (!hasLevels(map)) return 0;
+  const RH = levelH(map, cfg);
+  const st = stairAt(map, x, y);
+  if (st) return ((st.top + st.bot) / 2) * RH;
+  const lv = levelAt(map, x, y);
+  return lv > 0 ? lv * RH : lv < 0 ? lv * RH * 0.6 : 0;
+}

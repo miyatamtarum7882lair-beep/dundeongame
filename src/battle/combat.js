@@ -6,6 +6,7 @@ import { Emitter } from '../core/util.js';
 import { fallLevelOf } from '../data/corruption.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { chebyshev } from '../dungeon/gridMath.js';
+import { liftAt } from '../dungeon/levels.js';
 import { ClimaxController } from './climaxController.js';
 import { BuffManager, BUFFS, BUFF_IDS } from './buffs.js';
 import { SkillDirector } from './skillStage.js';
@@ -256,7 +257,7 @@ export class Combat extends Emitter {
   liftOf(u) {
     if (!this.viewTilt || !this.B.render?.persp?.on) return 0;
     const map = this.exp?.map;
-    return map?.height && map.heightAt(u.tx, u.ty) > 0 ? this.B.render.persp.stepH ?? 30 : 0;
+    return liftAt(map, u.tx, u.ty, this.B.render.persp);   // 段・低い床も（dungeon/levels.js）
   }
 
   fx(e) {

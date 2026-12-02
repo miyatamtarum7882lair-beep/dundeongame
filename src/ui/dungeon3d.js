@@ -1042,8 +1042,9 @@ export function drawBarsPersp(g, map, x, y, T, P, cam, { dim = false } = {}) {
 }
 
 /** 遠近の手すり（石の欄干）。横に続く手すりと、縦に続く手すり */
-export function drawRailPersp(g, map, x, y, T, P, cam, { dim = false } = {}) {
+export function drawRailPersp(g, map, x, y, T, P, cam, { dim = false, base = 0 } = {}) {
   const rail = (dx, dy) => map.decoAt?.(x + dx, y + dy) === DECO.RAIL;
+  if (base) { const P0 = P; P = { ...P0, ground: (wx, wy, hh = 0) => P0.ground(wx, wy, hh + base) }; }   // 台の上（回廊の高さ）に立つ
   const x0 = x * T - cam.x;
   const y0 = y * T - cam.y;
   const h = T * 0.55;
