@@ -765,6 +765,21 @@ export class DungeonView {
       v.draw(g);
       g.restore();
     } else v.draw(g);
+    // お腹のドレインスライム（2026-12-02）：主人公のお腹に、育っていくゼリー（小さくされていれば、いっしょに小さく）
+    if (d.unit.kind === 'hero') {
+      const sl = exp.save?.currentRun?.drainSlime;
+      if (sl && !sl.burst) {
+        g.save();
+        if ((exp.save?.currentRun?.shrinkUntil ?? -1) >= (exp.turnCount ?? 0)) {
+          const baby = exp.save?.currentRun?.girlMeters?.['milkMama.baby'] ?? 0;
+          const MK = B.girls?.milkMama?.kit ?? {};
+          const sc = MK.smallScale?.[baby >= (MK.fallAt ?? 100) ? 2 : baby >= (MK.toddleAt ?? 60) ? 1 : 0] ?? 0.6;
+          g.translate(fx, fy); g.scale(sc, sc); g.translate(-fx, -fy);
+        }
+        drawBellySlime(g, fx, fy, sl, time);
+        g.restore();
+      }
+    }
     if (d.unit.kind === 'enemy' && !d.unit.cloaked) drawGirlGlow(g, d.unit, fx, fy, exp.save?.currentRun, time, B);   // 胸元の金庫 など
     if (elite) drawEliteAura(g, fx, fy, B.tile.spriteH, time, d.unit.id, true);
     if (complete) drawCompleteAura(g, fx, fy, B.tile.spriteH, time, d.unit.id, true);
@@ -1681,6 +1696,82 @@ function drawSlimeSpill(g, s, T, time, i, part = 'all') {
 }
 
 // part（2026-12-02。遠近）：'ground' 床の水たまり・しぶき・光／'body' 立つ本体（ぷるぷるの山・糸・つや・印）／'all' 両方
+/**
+ * お腹のドレインスライム（2026-12-02。battle/combatDrainSlime.js）：主人公のお腹に貼りついた、紫と黄緑のゼリー。
+ *   育つ（残りのターンが減る）ほど大きく・ためこんだ経験値が多いほど、中の泡が多い。大噴出が近い（あと 10 ターン）と、速く脈打って桃色に光る
+ */
+function drawBellySlime(g, fx, fy, sl, time) {
+  const grow = Math.max(0, Math.min(1, 1 - (sl.left ?? 0) / Math.max(1, sl.total ?? 100)));
+  const near = (sl.left ?? 99) <= 10;
+  const beat = 0.5 + 0.5 * Math.sin(time * (near ? 9 : 3));
+  const cx = fx + 2 + (near ? Math.sin(time * 31) * 1.2 : 0);
+  const cy = fy - 40;
+  const w = 7 + 11 * grow + beat * (near ? 2 : 0.8);
+  const h = 6 + 9 * grow - beat * 0.6;
+  g.save();
+  // まわりの光
+  g.globalCompositeOperation = 'lighter';
+  const halo = g.createRadialGradient(cx, cy, 2, cx, cy, w * 2.2);
+  halo.addColorStop(0, near ? `rgba(255,79,163,${(0.25 + 0.25 * beat).toFixed(3)})` : `rgba(201,255,159,${(0.12 + 0.08 * beat).toFixed(3)})`);
+  halo.addColorStop(1, 'rgba(155,107,255,0)');
+  g.fillStyle = halo;
+  g.fillRect(cx - w * 2.2, cy - w * 2.2, w * 4.4, w * 4.4);
+  g.globalCompositeOperation = 'source-over';
+  // 本体：ぷるぷる（ふちがうねる）
+  const body = g.createLinearGradient(cx, cy - h, cx, cy + h);
+  body.addColorStop(0, 'rgba(201,255,159,0.82)');
+  body.addColorStop(1, 'rgba(140,80,230,0.88)');
+  g.fillStyle = body;
+  g.beginPath();
+  for (let k = 0; k <= 18; k++) {
+    const a = (k / 18) * Math.PI * 2;
+    const r = 1 + 0.08 * Math.sin(a * 3 + time * 4) + 0.05 * Math.sin(a * 5 - time * 3);
+    const px = cx + Math.cos(a) * w * r;
+    const py = cy + Math.sin(a) * h * r;
+    if (k) g.lineTo(px, py); else g.moveTo(px, py);
+  }
+  g.closePath();
+  g.fill();
+  // 垂れる糸（育つほど）
+  const drips = 1 + Math.floor(grow * 3);
+  for (let k = 0; k < drips; k++) {
+    const u = (time * (0.5 + 0.2 * k) + k * 0.37) % 1;
+    const sx = cx + (k - (drips - 1) / 2) * w * 0.55;
+    g.strokeStyle = `rgba(170,120,240,${(0.8 * (1 - u)).toFixed(3)})`;
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(sx, cy + h * 0.7);
+    g.lineTo(sx, cy + h * 0.7 + u * 10);
+    g.stroke();
+  }
+  // 中の泡（ためこんだ経験値が多いほど）
+  const bubbles = Math.min(6, 1 + Math.floor((sl.exp ?? 0) > 0 ? Math.log10((sl.exp ?? 0) + 1) : 0) + (sl.stats?.length ?? 0));
+  for (let k = 0; k < bubbles; k++) {
+    const u = (time * (0.3 + 0.1 * k) + k * 0.29) % 1;
+    g.strokeStyle = `rgba(255,255,255,${(0.55 * (1 - u)).toFixed(3)})`;
+    g.lineWidth = 1;
+    g.beginPath();
+    g.arc(cx + Math.sin(k * 2.3) * w * 0.5, cy + h * 0.4 - u * h * 1.1, 1.2 + (k % 2), 0, Math.PI * 2);
+    g.stroke();
+  }
+  // つや・小さな目
+  g.fillStyle = 'rgba(255,255,255,0.65)';
+  g.beginPath();
+  g.ellipse(cx - w * 0.35, cy - h * 0.45, w * 0.22, h * 0.2, -0.5, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#2a1040';
+  g.fillRect(cx - 4, cy - 1, 2, 3);
+  g.fillRect(cx + 2, cy - 1, 2, 3);
+  if (near) {
+    g.strokeStyle = `rgba(255,79,163,${(0.5 + 0.4 * beat).toFixed(3)})`;
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.ellipse(cx, cy, w + 3, h + 3, 0, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.restore();
+}
+
 function drawGoo(g, s, T, time, i, part = 'all') {
   const big = s.kind !== 'exp' && s.kind !== 'npc';
   const seed = s.seed ?? i;

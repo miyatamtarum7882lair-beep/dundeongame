@@ -89,6 +89,8 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
     const bot = p.y + T * 0.92;
     const x0 = p.x + 4;
     const w = T - 8;
+    // 2026-12-02：遠近では、立った膜として（画面に、奥ほど小さく）。傾きでは、そのまま
+    const paint = (g) => {
     g.save();
     // 膜：下ほど濃く、上で消える（色の付いたガラスのよう）
     const mem = g.createLinearGradient(0, bot, 0, top);
@@ -202,6 +204,18 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
       g.shadowBlur = 0;
     }
     g.restore();
+    };
+    if (g.__ground) {
+      const ax = p.x + T / 2;
+      const ay = bot;
+      viewZoom.textAt(g, ax, ay, (gc, px, py) => {
+        const sc = viewZoom.scaleAt({ x: ax, y: ay }) * viewZoom.k;
+        gc.translate(px, py);
+        gc.scale(sc, sc);
+        gc.translate(-ax, -ay);
+        paint(gc);
+      });
+    } else paint(g);
   }
 
   // 3b. こすり合わせの、二人の間（2026-11-29。battle/combatSandwich.js）：「間に入る♡」の印。踏むと、二人に挟まれる（果てない。損だけ）

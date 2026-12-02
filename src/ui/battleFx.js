@@ -1133,10 +1133,30 @@ export class BattleFx {
       if (it.to) o.to = P(it.to);
       return o;
     };
+    // 2026-12-02：奥ほど小さく（s）。地面に置くもの（寝た輪・魔法陣・床の印）は、遠近で寝かせる（縦を k 倍）
+    const cam3 = viewZoom.persp;
+    const LINE_KINDS = new Set(['beam', 'flow', 'telegraph']);   // 両端の点を写すもの：大きさは変えない
+    const draw = (it) => {
+      const q = proj(it);
+      if (LINE_KINDS.has(it.kind)) { DRAWERS[it.kind]?.(g, q, it.age / it.life); return; }
+      const raw = this.toScreenRaw(it.x ?? 0, it.y ?? 0);
+      const a0 = cam3.ground(raw.x, raw.y);
+      const a1 = cam3.ground(raw.x, raw.y - 1);
+      const sc = a0.s * viewZoom.k;
+      const flat = it.kind === 'glyph' || it.kind === 'tileMark' || (it.kind === 'ring' && (it.squash ?? 1) < 1);
+      const sq = it.kind === 'tileMark' ? 0.55 : it.squash ?? 1;
+      const ky = flat ? ((a0.y - a1.y) / a0.s) / sq : 1;
+      g.save();
+      g.translate(q.x, q.y);
+      g.scale(sc, sc * ky);
+      g.translate(-q.x, -q.y);
+      DRAWERS[it.kind]?.(g, q, it.age / it.life);
+      g.restore();
+    };
     g.save();
     if (part !== 'text') {
-      for (const it of this.items) if (GROUND_KINDS.has(it.kind)) DRAWERS[it.kind](g, proj(it), it.age / it.life);
-      for (const it of this.items) if (!GROUND_KINDS.has(it.kind) && !TOP_KINDS.has(it.kind)) DRAWERS[it.kind]?.(g, proj(it), it.age / it.life);
+      for (const it of this.items) if (GROUND_KINDS.has(it.kind)) draw(it);
+      for (const it of this.items) if (!GROUND_KINDS.has(it.kind) && !TOP_KINDS.has(it.kind)) draw(it);
     }
     if (part !== 'fx') for (const it of this.items) if (TOP_KINDS.has(it.kind)) DRAWERS[it.kind](g, proj(it), it.age / it.life);
     g.restore();
