@@ -329,6 +329,14 @@ export const B = deepFreeze(withStage1Rework({
     //   sharedMul もう狙っている子がいる／dragChance・dragMax 引き離し（敵の番ごと・最大マス）／blockers・blockRange 通せんぼ（人数・主人公から何マス以内の子）
     //   destRange・destChance・destMax：捧げ先（泉・大釜・その子の部位の祭壇）が destRange マス以内なら、そちらへ連れていく（最大 destMax マス）。
     //   着くと offerDrainMul（吸い尽くされるまで ×）・offerCauldron（大釜が満ちる割合）
+    // 背徳感（2026-12-03）：seeRange マス以内の仲間に誘いを受けるのを見られると、穢れ sawTemptKegare・我慢 -sawTemptMp（最大の割合・見ていた人数ぶん）。
+    //   showOffChance 拘束中、仲間に見せつける（見せつけられた仲間の穢れ watchedKegare）・callFirstSec / callEverySec 拘束中、仲間が遠くから呼ぶ間・
+    //   bothBoundMul 主人公と同時に吸われている仲間の速さ・wardKegare / wardPenaltyTurns 加護のなかで果てた（僧侶ちゃんの穢れ・加護をかけられないターン）
+    guilt: { seeRange: 7, sawTemptKegare: 2, sawTemptMp: 0.04, showOffChance: 0.75, watchedKegare: 2, callFirstSec: 2.5, callEverySec: 7, bothBoundMul: 1.15, wardKegare: 6, wardPenaltyTurns: 6 },
+    // 仲間が捕まった瞬間、主人公の range マス以内の子が chance で誘う。受けると acceptTurns（答えないと timeoutTurns）動けず、仲間は drainMul・穢れ kegare
+    lure: { chance: 0.6, range: 2, acceptTurns: 2, timeoutTurns: 1, drainMul: 0.75, kegare: 3 },
+    // 女の子の弱いところを知っている子（✿）：仲間がいる階に floorChance で 1 人。仲間を狙う ×huntMul・吸う速さ ×drainMul・放したあとの穢れ ×kegareMul・力を早く奪う
+    lover: { floorChance: 0.6, huntMul: 2.5, drainMul: 1.6, kegareMul: 1.5 },
     ai: { base: 0.3, heroBoundMul: 2.2, strayMul: 1.6, kegareMul: 1, roleMul: 1.4, sharedMul: 0.5, dragChance: 0.55, dragMax: 5, blockers: 2, blockRange: 6,
       destRange: 12, destChance: 0.8, destMax: 12, offerDrainMul: 0.6, offerCauldron: 0.25 }
   },
@@ -2664,6 +2672,7 @@ export const B = deepFreeze(withStage1Rework({
     //   子ごとの誘いの技は、作り直し（docs/rework-plan.md）で外した。新しい子の分をここに足す
     choiceSkills: [
       'releaseAsk',          // 暴発のあと：出しきりの誘い（combatRelease.js。どの子も）
+      'companionLure',       // 仲間が捕まった瞬間の誘い（2026-12-03。combatCompanion.js。どの子も）
       'hthHame',             // お尻シーフ：イベント「お尻を追いかけて」の「許して～♡」
       'soleSalon',           // あしうら小悪魔：イベント「お花畑のあしうら按摩屋さん」の「寝ころんで？」
       'bunnyShow',           // セクシーバニー：イベント「ショータイム」の「お席へどうぞ」

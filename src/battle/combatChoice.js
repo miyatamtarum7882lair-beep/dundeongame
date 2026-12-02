@@ -8,6 +8,7 @@ import { normalizeStage } from './skillStage.js';
 import { choiceFor, sceneLineFor } from '../data/enemyDialogue.js';
 import { CONDITIONS, STATUSES } from '../data/conditioning.js';
 import { recordChoice } from './skillEvolution.js';
+import { companionLureChoice } from '../data/companions.js';
 import { expScale } from './damage.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 
@@ -21,6 +22,11 @@ export const choiceMethods = {
   // 選択肢の説明：どんな技か、それぞれを選ぶと何が起こるか
   choiceNotes(enemy, skillId) {
     const { B } = this;
+    if (skillId === 'companionLure') {   // 仲間が捕まった瞬間の誘い（2026-12-03）
+      const L = B.companions?.lure ?? {};
+      const name = this.companionLurePending?.name ?? '仲間';
+      return { skill: `${name}が捕まった瞬間の、誘い`, resist: `振り払って、${name}を助けに向かう`, accept: `見とれて ${L.acceptTurns ?? 2} ターン動けない。そのあいだ、${name}は早く吸われ、穢れる`, deliberate: null, timeout: `答えないと、見とれたことになる（${L.timeoutTurns ?? 1} ターン）` };
+    }
     const def = SKILL_DEFS[skillId] ?? {};
     const n = B.skills[skillId] ?? {};
     const T = B.temptation;
@@ -72,6 +78,7 @@ export const choiceMethods = {
   /** 選択肢を出す技か（B.temptation.choiceSkills に入っている誘いだけ。ほかは、ふつうの技として当たる） */
   activeChoiceFor(speciesId, skillId) {
     if (skillId === 'releaseAsk') return releaseChoiceOf(speciesId);   // 出しきりの誘い（data/burstRelease.js）
+    if (skillId === 'companionLure') return this.companionLurePending ? companionLureChoice(this.companionLurePending.name) : null;   // 仲間が捕まった瞬間の誘い（2026-12-03。combatCompanion.js）
     const list = this.B.temptation.choiceSkills;
     if (list && !list.includes(skillId)) return null;
     return choiceFor(speciesId, skillId);
@@ -259,6 +266,7 @@ export const choiceMethods = {
     active.continueSkill({ answer, drainMul, deliberate });
     // 自分から誘惑に乗った：その子のウェブが進む（黙っていたのも、断らなかったのと同じ）
     if (answer !== 'resist') this.webDeed?.(enemy, deliberate ? 'deliberate' : answer === 'timeout' ? 'timeout' : 'accept');
+    if (answer !== 'resist') this.companionSawTempt?.(enemy, answer);   // 仲間の目の前で、誘いに乗った（2026-12-03）
     if (deliberate) this.afterDeliberate(enemy, skillId);
     else if (answer === 'accept') this.noteTempted(enemy);
     return true;

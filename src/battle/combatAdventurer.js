@@ -121,7 +121,11 @@ export const adventurerMethods = {
         this.emit('se', { id: 'bind', tx: a.tx, ty: a.ty, gain: 0.8 });
       }
       else this.emit('se', { id: 'warning', gain: 0.45 });   // 見えていない所で捕まった（画面のふちに印。ui/dungeonView.drawNpcSos）
-      if (st.companion) { this.companionSay?.(a, 'caught'); this.later(0.8, () => this.companionBully?.(e, a, 'bind')); }   // 仲間（2026-12-03）：捕まえた子が、いじめる
+      if (st.companion) {   // 仲間（2026-12-03）：捕まえた子が、いじめる・主人公のそばの子が誘ってくる
+        this.companionSay?.(a, 'caught');
+        this.later(0.8, () => this.companionBully?.(e, a, e.girlLover ? 'lover' : 'bind'));
+        this.later(1.4, () => { if (a.adv.binders.length) this.companionLureOffer?.(a, e); });
+      }
       else this.speak(a, pick(ADVENTURER_CAUGHT[st.def.sex] ?? ADVENTURER_CAUGHT.man));
       this.emit('log', 'advCaught', { name: a.name, enemy: e.name });
       this.senseOnBind?.(a);   // 感覚共有（2026-11-30。combatSenseShare.js）：助けたことがある・同じ弱さなら、すぐつながる
@@ -174,6 +178,7 @@ export const adventurerMethods = {
       if (st.watchK > 0) mul *= 1 + (R.watch.speedMul - 1) * st.watchK;
       if (st.guarantor && !(st.watchK > 0)) mul *= this.B.spite?.guarantor?.slowMul ?? 0.5;   // 保証人（2026-12-01）：すぐには吸い尽くさず、じっくりいたぶる（見入られているあいだは、見せつけて速く）
       mul *= this.stallMul?.() ?? 1;   // 時間稼ぎ：むちむちギャルに責められているあいだ、速く吸われる
+      if (st.companion) mul *= this.companionDrainMul?.(a) ?? 1;   // 仲間：女の子の弱いところを知っている子・主人公と同時に（2026-12-03）
       // だんだん激しくなる：吸われた割合は（経った時間 / drainSec）^ escalatePow。はじめは少しずつ、終わりほど一気に
       st.elapsed = (st.elapsed ?? 0) + dt * mul;
       const prog = Math.min(1, st.elapsed / Math.max(1, st.drainSec ?? 50));
@@ -215,7 +220,7 @@ export const adventurerMethods = {
       }
     }
     if (this.save.currentRun.senseLink) this.senseLinked?.();   // 感覚共有：放された・倒れたら、すぐほどく
-    this.companionTick?.();   // 仲間：主人公が捕まった・限界・果てたのを見て、声をあげる（2026-12-03）
+    this.companionTick?.(dt);   // 仲間：主人公が捕まった・限界・果てたのを見て、声をあげる（2026-12-03）
   },
 
   /** 吸い上げの区切り（pulseSec ごと）：吸った子が育ち、見えていれば演出を出す */

@@ -5,7 +5,7 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 
-function setup(join = ['priest', 'mage']) {
+function setup(join = ['priest', 'mage'], { open = false } = {}) {
   const save = createDefaultSave();
   save.currentRun.stageId = 'district';
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 1000, maxMp: 1000 });
@@ -16,6 +16,18 @@ function setup(join = ['priest', 'mage']) {
   c.companionsStartRun();
   exp.startFloor(1);
   exp.map.isVisible = () => true;
+  if (open) {   // 開けた所（主人公のまわり 4 マスが、ぜんぶ歩ける）へ
+    // まわり 3 マスがぜんぶ歩ける所（無ければ、階を作り直す。繁華街は細い路地が多い）
+    const ok = (x, y) => { for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (!exp.map.isWalkable(x + dx, y + dy)) return false; return true; };
+    let s0 = null;
+    for (let k = 0; k < 20 && !s0; k++) {
+      if (k) { save.currentRun.seed = 1000 + k * 7919; exp.startFloor(1); exp.map.isVisible = () => true; }
+      for (let y = 4; y < exp.map.h - 4 && !s0; y++) for (let x = 4; x < exp.map.w - 4 && !s0; x++) if (ok(x, y) && !exp.unitAt(x, y)) s0 = { x, y };
+    }
+    assert.ok(s0, '開けた所がある');
+    exp.hero.moveTo(s0.x, s0.y);
+    exp.units = exp.units.filter((u) => u.kind !== 'adventurer' || u.adv?.companion);   // 居合わせた冒険者は、どける（並べた位置をふさがない）
+  }
   return { save, exp, c, hero: exp.hero, run: save.currentRun };
 }
 const unitOf = (t, id) => t.exp.units.find((u) => u.adv?.companion === id);
@@ -137,9 +149,11 @@ const drainOut = (t, a) => { for (let i = 0; i < 400 && t.exp.units.includes(a) 
 }
 // ---- 女の子の AI：主人公が捕まっていると、仲間を狙う／引き離す／通せんぼ ----
 {
-  const t = setup(['mage']);
+  const t = setup(['mage'], { open: true });
+  t.exp.units = t.exp.units.filter((u) => u.kind !== 'enemy');
   const a = unitOf(t, 'mage');
-  const e = t.exp.spawnEnemy('kissDevil', a.tx + 2, a.ty, 30) ?? t.exp.spawnEnemy('kissDevil', a.tx - 2, a.ty, 30);
+  a.moveTo(t.hero.tx + 1, t.hero.ty);
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 3, t.hero.ty, 30);
   const c0 = t.c.companionHuntChance(e, a, 2, 3);
   t.c.bound = { binders: [] };
   const c1 = t.c.companionHuntChance(e, a, 2, 3);
@@ -149,10 +163,10 @@ const drainOut = (t, a) => { for (let i = 0; i < 400 && t.exp.units.includes(a) 
   t.exp.partAltars = [];
   t.exp.fountain = null;
   t.exp.units = t.exp.units.filter((u) => u.kind !== 'enemy' || u === e);
-  const p = t.exp.freeNear(a.tx, a.ty);
-  e.moveTo(p.x, p.y);
-  t.c.adventurerBind(e, a, { force: true });
   const H = t.hero;
+  a.moveTo(H.tx + 1, H.ty);   // 主人公 → 仲間 → 吸う子 の順に並べる（開けた所の中）
+  e.moveTo(H.tx + 2, H.ty);
+  t.c.adventurerBind(e, a, { force: true });
   const d0 = Math.max(Math.abs(a.tx - H.tx), Math.abs(a.ty - H.ty));
   const r = Math.random; Math.random = () => 0;
   try { for (let i = 0; i < 4; i++) t.c.companionDrag(e, a); } finally { Math.random = r; }
@@ -193,13 +207,13 @@ const drainOut = (t, a) => { for (let i = 0; i < 400 && t.exp.units.includes(a) 
 }
 // ---- 捧げる：その子の部位の祭壇へ連れていき、捧げる ----
 {
-  const t = setup(['mage']);
+  const t = setup(['mage'], { open: true });
   t.exp.units = t.exp.units.filter((u) => u.kind !== 'enemy');
   const a = unitOf(t, 'mage');
-  const p = t.exp.freeNear(a.tx, a.ty);
-  const e = t.exp.spawnEnemy('kissDevil', p.x, p.y, 30);
   const H = t.hero;
-  const spot = t.exp.freeNear(a.tx + 5, a.ty) ?? t.exp.freeNear(a.tx - 5, a.ty);
+  a.moveTo(H.tx - 1, H.ty);   // 開けた所の中に並べる：祭壇 ← 吸う子 ← 仲間 ← 主人公
+  const e = t.exp.spawnEnemy('kissDevil', H.tx - 2, H.ty, 30);
+  const spot = { x: H.tx - 3, y: H.ty + 2 };
   t.exp.partAltars = [{ x: spot.x, y: spot.y, attr: 'mouth', offered: 0 }];
   t.exp.fountain = null;
   t.c.adventurerBind(e, a, { force: true });
@@ -207,7 +221,7 @@ const drainOut = (t, a) => { for (let i = 0; i < 400 && t.exp.units.includes(a) 
   const r = Math.random; Math.random = () => 0;
   try { for (let i = 0; i < 14 && !a.adv.offered; i++) t.c.companionDrag(e, a); } finally { Math.random = r; }
   assert.ok(a.adv.dragDest?.kind === 'altar', '唇の祭壇へ連れていく');
-  assert.ok(a.adv.offered, '捧げられた');
+  assert.ok(a.adv.offered, `捧げられた（吸う子 ${e.tx - H.tx},${e.ty - H.ty}・仲間 ${a.tx - H.tx},${a.ty - H.ty}・引きずった ${a.adv.dragged}・つかんでいる ${a.adv.binders.length}）`);
   assert.ok(t.save.persistent.companions.mage.kegare > k0, '捧げられて、穢れる');
   assert.ok(t.exp.partAltars[0].offered >= 2, '祭壇に捧げもの');
   assert.ok(H);
@@ -285,6 +299,79 @@ const drainOut = (t, a) => { for (let i = 0; i < 400 && t.exp.units.includes(a) 
   t.c.companionRescued(a);
   assert.equal(a.adv.phase, 0);
 }
+// ---- 背徳感（2026-12-03） ----
+const near1 = (t, id) => { const a = unitOf(t, id); const p = t.exp.freeNear(t.hero.tx, t.hero.ty); a.moveTo(p.x, p.y); return a; };
+// 1 仲間の目の前で誘いに乗る：反応・穢れ・我慢
+{
+  const t = setup(['priest', 'mage']);
+  t.exp.units = t.exp.units.filter((u) => u.kind !== 'enemy');
+  near1(t, 'priest');
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 2, t.hero.ty, 30) ?? t.exp.spawnEnemy('kissDevil', t.hero.tx - 2, t.hero.ty, 30);
+  const mp0 = t.c.hs.mp;
+  const k0 = t.save.persistent.companions.priest.kegare ?? 0;
+  t.c.companionSawTempt(e, 'accept');
+  assert.ok(t.c.hs.mp < mp0, '見られた恥ずかしさで、我慢が減る');
+  assert.ok(t.save.persistent.companions.priest.kegare > k0, '見てしまった仲間が穢れる');
+}
+// 3・6 見せつけ・遠くから呼ぶ・10 加護を穢す
+{
+  const t = setup(['priest']);
+  t.exp.units = t.exp.units.filter((u) => u.kind !== 'enemy');
+  near1(t, 'priest');
+  const p = t.exp.freeNear(t.hero.tx, t.hero.ty);
+  const e = t.exp.spawnEnemy('kissDevil', p.x, p.y, 30);
+  const said = [];
+  const sp0 = t.c.speak.bind(t.c);
+  t.c.speak = (u, line, o) => { said.push({ u, line }); return sp0(u, line, o); };
+  const logs = [];
+  t.c.on('log', (k, x) => logs.push(x?.text ?? ''));
+  const r = Math.random; Math.random = () => 0;
+  try {
+    t.c.bound = { binders: [{ unit: e }] };
+    t.c.companionGuiltTick(0.1);
+    t.c.companionGuiltTick(3.0);
+  } finally { Math.random = r; t.c.bound = null; }
+  assert.ok(said.some((x) => x.u === e), '主人公を拘束している子が、仲間に見せつける');
+  assert.ok(logs.some((x) => x.startsWith('僧侶ちゃん「')), '仲間が、遠くから呼ぶ');
+  t.c.buffs.add('priestWard', 6);
+  const k0 = t.save.persistent.companions.priest.kegare;
+  assert.ok(t.c.companionWardDefiled(), '加護のなかで果てた');
+  assert.ok(!t.c.buffs.entries().some((b) => b.id === 'priestWard'), '加護は消える');
+  assert.ok(t.save.persistent.companions.priest.kegare > k0, '僧侶ちゃんが穢れる');
+  assert.ok(t.run.companions.priest.buffT < 0, 'しばらく加護をかけられない');
+}
+// 9 仲間が捕まった瞬間の誘い：選択肢がある・受けると動けず、仲間が早く吸われる
+{
+  const t = setup(['mage']);
+  t.exp.units = t.exp.units.filter((u) => u.kind !== 'enemy');
+  const a = unitOf(t, 'mage');
+  t.c.companionLurePending = { name: a.name };
+  const ch = t.c.activeChoiceFor('kissDevil', 'companionLure');
+  assert.ok(ch && ch.resistLabel.includes('魔法使いちゃん'), '誘いの選択肢');
+  t.c.companionLurePending = null;
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 1, t.hero.ty, 30) ?? t.exp.spawnEnemy('kissDevil', t.hero.tx - 1, t.hero.ty, 30);
+  const d0 = a.adv.drainSec;
+  t.c.companionLureAnswer(e, a, { answer: 'accept' });
+  assert.ok(a.adv.drainSec < d0, '受けると、仲間が早く吸われる');
+  assert.ok(t.c.conditions.has?.('pinned') ?? true, '見とれて動けない');
+}
+// ✿ 女の子の弱いところを知っている子
+{
+  const t = setup(['priest']);
+  t.exp.units = t.exp.units.filter((u) => u.kind !== 'enemy');
+  const a = unitOf(t, 'priest');
+  const p = t.exp.freeNear(a.tx, a.ty);
+  const e = t.exp.spawnEnemy('kissDevil', p.x, p.y, 30);
+  const r = Math.random; Math.random = () => 0;
+  try { assert.equal(t.c.companionLoverSetup(), e, '知っている子がいる'); } finally { Math.random = r; }
+  assert.ok(t.c.companionHuntChance(e, a, 1, 3) >= 0.7, '仲間を狙いやすい');
+  t.c.adventurerBind(e, a, { force: true });
+  assert.ok(t.c.companionDrainMul(a) >= 1.5, '早く吸う');
+  for (let i = 0; i < 200 && !(e.companionPowers ?? []).length && a.adv.binders.length; i++) t.c.adventurerUpdate(0.25);
+  assert.ok((e.companionPowers ?? []).length >= 1, '力を奪う');
+  assert.ok(1 - a.adv.vigor < 0.5, `まだ半分も吸われていないうちに（${a.adv.vigor.toFixed(2)}）`);
+}
 console.log('companion: ok');
+
 
 
