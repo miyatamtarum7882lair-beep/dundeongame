@@ -1,0 +1,886 @@
+// File: src/ui/dungeon3d.js
+// ステージ 1（桃色の地下迷宮）と拠点を、立体的に描く（2026-12-02）。
+//   壁：上面（天板）を RISE だけ持ち上げ、手前の面（レンガの壁面）を見せる。奥の行のキャラは、壁の後ろに隠れる
+//     （キャラが壁のすぐ後ろにいるときは、その壁を半透明にして、見失わないようにする）
+//   床：面取りした敷石。石ごとの濃淡・すき間・欠け
+//   燭台：手前の面に、ところどころ桃色の炎。床に、ゆらめく光だまり
+//   部屋の飾り：湯船（一段低い水面と縁石）・本棚（背の高い棚）・鉄格子（床から立つ）・回廊の手すり（石の欄干）・上がる階段・下り階段（出口）
+//   重い絵は、マスごとの決まった模様を何通りか 1 度だけ作って、使い回す
+import { TILE, DECO } from '../dungeon/generate.js';
+import { tileHash } from './mapRealism.js';
+
+export const RISE = 40;   // 壁の高さ（上面を持ち上げる量・手前の面の高さ）
+
+const canMake = () => typeof document !== 'undefined';
+function canvasOf(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
+const cache = new Map();
+function cached(key, w, h, paint) {
+  let c = cache.get(key);
+  if (!c) {
+    c = canvasOf(w, h);
+    paint(c.getContext('2d'));
+    cache.set(key, c);
+  }
+  return c;
+}
+const rgb = (r, g, b, k = 0) => `rgb(${Math.max(0, Math.min(255, Math.round(r + k)))},${Math.max(0, Math.min(255, Math.round(g + k)))},${Math.max(0, Math.min(255, Math.round(b + k * 1.1)))})`;
+
+// 色（桃色がかった紫の石）
+const FLOOR = { r: 58, g: 49, b: 80 };
+const CAP = { r: 24, g: 19, b: 34 };
+const FACE_TOP = { r: 98, g: 80, b: 134 };
+const FACE_BOT = { r: 44, g: 35, b: 66 };
+
+/** 壁（見えないもの・水を除く）か */
+export function solidAt(map, x, y) {
+  if (map.tileAt(x, y) !== TILE.WALL) return false;
+  const d = map.decoAt?.(x, y);
+  return d !== DECO.WATER && d !== DECO.BARS && d !== DECO.RAIL && d !== DECO.TABLE;
+}
+
+// ---------------- 床：面取りした敷石 ----------------
+const FLOOR_VARIANTS = 24;
+function paintStone(g, x0, y0, w, h, k, r) {
+  // 石の面（少し丸い明暗）
+  const hue = r();
+  const base = hue < 0.2 ? { r: FLOOR.r + 10, g: FLOOR.g, b: FLOOR.b - 2 } : hue > 0.8 ? { r: FLOOR.r - 4, g: FLOOR.g, b: FLOOR.b + 5 } : { r: FLOOR.r, g: FLOOR.g, b: FLOOR.b };
+  const t = (r() - 0.5) * 24 + k;
+  const grad = g.createLinearGradient(x0, y0, x0 + w, y0 + h);
+  grad.addColorStop(0, rgb(base.r, base.g, base.b, t + 7));
+  grad.addColorStop(1, rgb(base.r, base.g, base.b, t - 7));
+  g.fillStyle = grad;
+  g.fillRect(x0, y0, w, h);
+  // 面取り：上と左に光、下と右に影
+  g.fillStyle = 'rgba(255,235,255,0.13)';
+  g.fillRect(x0, y0, w, 1);
+  g.fillRect(x0, y0, 1, h);
+  g.fillStyle = 'rgba(255,235,255,0.05)';
+  g.fillRect(x0 + 1, y0 + 1, w - 2, 1);
+  g.fillStyle = 'rgba(0,0,0,0.32)';
+  g.fillRect(x0, y0 + h - 1, w, 1);
+  g.fillRect(x0 + w - 1, y0, 1, h);
+  g.fillStyle = 'rgba(0,0,0,0.14)';
+  g.fillRect(x0 + 1, y0 + h - 2, w - 2, 1);
+  // ざらつき
+  for (let i = 0; i < Math.round(w * h / 60); i++) {
+    g.fillStyle = r() < 0.6 ? `rgba(0,0,0,${(0.06 + 0.08 * r()).toFixed(3)})` : `rgba(255,230,255,${(0.03 + 0.05 * r()).toFixed(3)})`;
+    g.fillRect(x0 + 1 + Math.floor(r() * (w - 2)), y0 + 1 + Math.floor(r() * (h - 2)), 1, 1);
+  }
+  // 欠け（角が少し暗い）
+  if (r() < 0.35) {
+    const cx = r() < 0.5 ? x0 + 1 : x0 + w - 4;
+    const cy = r() < 0.5 ? y0 + 1 : y0 + h - 4;
+    g.fillStyle = 'rgba(10,4,20,0.45)';
+    g.fillRect(cx, cy, 3, 3);
+  }
+}
+function floorTile(T, v) {
+  return cached(`floor:${T}:${v}`, T, T, (g) => {
+    let n = 0;
+    const r = () => tileHash(v, n++, 401);
+    g.fillStyle = '#17121f';   // 目地
+    g.fillRect(0, 0, T, T);
+    // 2 段の石の列。段ごとに、ずらして割る
+    const rowH = [Math.round(T * (0.42 + 0.16 * r())), 0];
+    rowH[1] = T - rowH[0];
+    let y = 0;
+    for (let row = 0; row < 2; row++) {
+      const h = rowH[row];
+      const cuts = [0];
+      let cx = Math.round(T * (0.2 + 0.35 * r()));
+      while (cx < T - 10) { cuts.push(cx); cx += Math.round(T * (0.3 + 0.35 * r())); }
+      cuts.push(T);
+      for (let i = 0; i < cuts.length - 1; i++) {
+        const x0 = cuts[i] + (i ? 1 : 0);
+        const w = cuts[i + 1] - x0 - 1;
+        if (w > 3) paintStone(g, x0, y + (row ? 1 : 0), w, h - (row ? 2 : 1), (row - 0.5) * 2, r);
+      }
+      y += h;
+    }
+    // ひび（たまに）
+    if (r() < 0.3) {
+      g.strokeStyle = 'rgba(10,4,20,0.5)';
+      g.lineWidth = 1;
+      g.beginPath();
+      let px = r() * T;
+      let py = r() * T;
+      g.moveTo(px, py);
+      for (let k = 0; k < 4; k++) { px += (r() - 0.5) * T * 0.35; py += (r() - 0.3) * T * 0.25; g.lineTo(px, py); }
+      g.stroke();
+    }
+    // 桃色の苔のしみ（ほんのり）
+    if (r() < 0.18) {
+      const sx = r() * T;
+      const sy = r() * T;
+      const gr = g.createRadialGradient(sx, sy, 1, sx, sy, T * 0.3);
+      gr.addColorStop(0, 'rgba(255,120,190,0.10)');
+      gr.addColorStop(1, 'rgba(255,120,190,0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, T, T);
+    }
+  });
+}
+
+/** 敷石の床 */
+export function drawStoneFloor(g, x, y, T) {
+  if (!canMake()) return;
+  const v = Math.floor(tileHash(x, y, 9) * FLOOR_VARIANTS);
+  g.drawImage(floorTile(T, v), x * T, y * T);
+}
+
+/** 床の陰（壁の足もと・壁の右の影）：壁の手前は濃く、左右の壁ぎわはうすく */
+export function drawFloorOcclusion(g, map, x, y, T) {
+  if (!canMake()) return;
+  const sv = (dx, dy) => solidAt(map, x + dx, y + dy);
+  const mask = (sv(0, -1) ? 1 : 0) | (sv(-1, 0) ? 2 : 0) | (sv(1, 0) ? 4 : 0) | (sv(-1, -1) ? 8 : 0) | (sv(0, 1) ? 16 : 0);
+  if (!mask) return;
+  g.drawImage(cached(`occ:${T}:${mask}`, T, T, (cg) => paintOcclusion(cg, mask, T)), x * T, y * T);
+}
+function paintOcclusion(g, mask, T) {
+  const px = 0;
+  const py = 0;
+  const s = (dx, dy) => Boolean(mask & (dx === 0 && dy === -1 ? 1 : dx === -1 && dy === 0 ? 2 : dx === 1 && dy === 0 ? 4 : dx === -1 && dy === -1 ? 8 : 16));
+  // 奥の壁の足もと（手前の面の下）
+  if (s(0, -1)) {
+    const gr = g.createLinearGradient(0, py, 0, py + T * 0.5);
+    gr.addColorStop(0, 'rgba(6,2,14,0.62)');
+    gr.addColorStop(0.35, 'rgba(6,2,14,0.25)');
+    gr.addColorStop(1, 'rgba(6,2,14,0)');
+    g.fillStyle = gr;
+    g.fillRect(px, py, T, T * 0.5);
+  }
+  // 左の壁が、右へ影を落とす（光は左上から）
+  if (s(-1, 0)) {
+    const gr = g.createLinearGradient(px, 0, px + T * 0.45, 0);
+    gr.addColorStop(0, 'rgba(6,2,14,0.5)');
+    gr.addColorStop(1, 'rgba(6,2,14,0)');
+    g.fillStyle = gr;
+    g.fillRect(px, py, T * 0.45, T);
+  }
+  if (s(1, 0)) {
+    const gr = g.createLinearGradient(px + T, 0, px + T * 0.8, 0);
+    gr.addColorStop(0, 'rgba(6,2,14,0.3)');
+    gr.addColorStop(1, 'rgba(6,2,14,0)');
+    g.fillStyle = gr;
+    g.fillRect(px + T * 0.8, py, T * 0.2, T);
+  }
+  // 左上の角だけ壁（斜めの影）
+  if (!s(0, -1) && !s(-1, 0) && s(-1, -1)) {
+    const gr = g.createRadialGradient(px, py, 1, px, py, T * 0.45);
+    gr.addColorStop(0, 'rgba(6,2,14,0.4)');
+    gr.addColorStop(1, 'rgba(6,2,14,0)');
+    g.fillStyle = gr;
+    g.fillRect(px, py, T * 0.5, T * 0.5);
+  }
+  // 手前の壁（その上面が、こちらに張り出す）の陰
+  if (s(0, 1)) {
+    const gr = g.createLinearGradient(0, py + T, 0, py + T - RISE - 10);
+    gr.addColorStop(0, 'rgba(6,2,14,0.0)');
+    gr.addColorStop(0.75, 'rgba(6,2,14,0.18)');
+    gr.addColorStop(1, 'rgba(6,2,14,0)');
+    g.fillStyle = gr;
+    g.fillRect(px, py + T - RISE - 10, T, RISE + 10);
+  }
+}
+
+// ---------------- 下り階段（出口） ----------------
+export function drawStairsDown(g, x, y, T, time = 0) {
+  const px = x * T;
+  const py = y * T;
+  // 縁石
+  g.fillStyle = '#4a3d66';
+  g.fillRect(px, py, T, T);
+  g.fillStyle = '#6d5c96';
+  g.fillRect(px, py, T, 3);
+  g.fillRect(px, py, 3, T);
+  g.fillStyle = '#251d36';
+  g.fillRect(px + T - 3, py, 3, T);
+  g.fillRect(px, py + T - 3, T, 3);
+  // 下へ降りていく段（奥ほど暗い）
+  const n = 6;
+  const ix = px + 6;
+  const iw = T - 12;
+  for (let i = 0; i < n; i++) {
+    const sy = py + 6 + i * ((T - 12) / n);
+    const sh = (T - 12) / n;
+    const k = 1 - i / n;
+    g.fillStyle = rgb(120, 104, 160, -80 * (1 - k));
+    g.fillRect(ix + i * 1.5, sy, iw - i * 3, sh * 0.55);
+    g.fillStyle = rgb(60, 48, 86, -50 * (1 - k));
+    g.fillRect(ix + i * 1.5, sy + sh * 0.55, iw - i * 3, sh * 0.45);
+  }
+  // 下から昇る桃色の光
+  const gl = 0.22 + 0.08 * Math.sin(time * 2.2 + x);
+  const gr = g.createRadialGradient(px + T / 2, py + T * 0.85, 2, px + T / 2, py + T * 0.85, T * 0.7);
+  gr.addColorStop(0, `rgba(255,140,200,${gl.toFixed(3)})`);
+  gr.addColorStop(1, 'rgba(255,140,200,0)');
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  g.fillStyle = gr;
+  g.fillRect(px, py, T, T);
+  g.restore();
+}
+
+// ---------------- 壁 ----------------
+const CAP_VARIANTS = 12;
+function capTile(T, v) {
+  return cached(`cap:${T}:${v}`, T, T, (g) => {
+    let n = 0;
+    const r = () => tileHash(v, n++, 503);
+    // 天板：荒い岩の上面（暗く、敷石の目地が無い。床と見分けがつく）
+    g.fillStyle = rgb(CAP.r, CAP.g, CAP.b);
+    g.fillRect(0, 0, T, T);
+    // ごつごつした岩のかたまり（明るい面と暗い面）
+    for (let i = 0; i < 9; i++) {
+      const cx = r() * T;
+      const cy = r() * T;
+      const rad = T * (0.12 + 0.16 * r());
+      const gr = g.createRadialGradient(cx - rad * 0.3, cy - rad * 0.3, 1, cx, cy, rad);
+      gr.addColorStop(0, 'rgba(120,100,160,0.09)');
+      gr.addColorStop(0.7, 'rgba(60,48,84,0.035)');
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr;
+      g.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+    }
+    for (let i = 0; i < 70; i++) {
+      g.fillStyle = r() < 0.55 ? 'rgba(0,0,0,0.25)' : 'rgba(190,170,230,0.07)';
+      const s2 = r() < 0.8 ? 1 : 2;
+      g.fillRect(Math.floor(r() * T), Math.floor(r() * T), s2, s2);
+    }
+  });
+}
+const FACE_VARIANTS = 12;
+function faceTile(T, v) {
+  return cached(`face:${T}:${v}`, T, RISE, (g) => {
+    let n = 0;
+    const r = () => tileHash(v, n++, 611);
+    const H = RISE;
+    // 下地（目地の色）
+    g.fillStyle = '#1a1326';
+    g.fillRect(0, 0, T, H);
+    const rows = 3;
+    const rh = (H - 2) / rows;
+    for (let row = 0; row < rows; row++) {
+      const y0 = Math.round(1 + row * rh);
+      const y1 = Math.round(1 + (row + 1) * rh) - 1;
+      const k = row / (rows - 1);   // 上ほど明るい
+      const off = row % 2 ? Math.round(T * 0.25) : 0;
+      const bw = Math.round(T / 2);
+      for (let bx = -off; bx < T; bx += bw) {
+        const x0 = Math.max(0, bx + 1);
+        const x1 = Math.min(T, bx + bw - 1);
+        if (x1 - x0 < 3) continue;
+        const t = (r() - 0.5) * 18;
+        const top = rgb(FACE_TOP.r + (FACE_BOT.r - FACE_TOP.r) * k, FACE_TOP.g + (FACE_BOT.g - FACE_TOP.g) * k, FACE_TOP.b + (FACE_BOT.b - FACE_TOP.b) * k, t + 6);
+        const bot = rgb(FACE_TOP.r + (FACE_BOT.r - FACE_TOP.r) * (k + 0.3), FACE_TOP.g + (FACE_BOT.g - FACE_TOP.g) * (k + 0.3), FACE_TOP.b + (FACE_BOT.b - FACE_TOP.b) * (k + 0.3), t - 4);
+        const gr = g.createLinearGradient(0, y0, 0, y1);
+        gr.addColorStop(0, top);
+        gr.addColorStop(1, bot);
+        g.fillStyle = gr;
+        g.fillRect(x0, y0, x1 - x0, y1 - y0);
+        // レンガの面取り
+        g.fillStyle = 'rgba(255,235,255,0.18)';
+        g.fillRect(x0, y0, x1 - x0, 1);
+        g.fillStyle = 'rgba(255,235,255,0.07)';
+        g.fillRect(x0, y0, 1, y1 - y0);
+        g.fillStyle = 'rgba(0,0,0,0.3)';
+        g.fillRect(x0, y1 - 1, x1 - x0, 1);
+        g.fillRect(x1 - 1, y0, 1, y1 - y0);
+        // ざらつき
+        for (let i = 0; i < 6; i++) {
+          g.fillStyle = r() < 0.6 ? 'rgba(0,0,0,0.14)' : 'rgba(255,230,255,0.08)';
+          g.fillRect(x0 + Math.floor(r() * (x1 - x0)), y0 + Math.floor(r() * (y1 - y0)), 1, 1);
+        }
+      }
+    }
+    // 苔・桃色の水晶のすじ（たまに）
+    if (r() < 0.25) {
+      g.fillStyle = 'rgba(90,150,100,0.28)';
+      const mx = Math.floor(r() * (T - 16));
+      g.fillRect(mx, H - 6, 12 + Math.floor(r() * 10), 3);
+      g.fillRect(mx + 3, H - 9, 5, 3);
+    }
+    if (r() < 0.12) {
+      const cx = 8 + Math.floor(r() * (T - 16));
+      g.fillStyle = 'rgba(255,140,200,0.55)';
+      g.fillRect(cx, 6, 2, 8);
+      g.fillRect(cx + 2, 9, 2, 6);
+      g.fillStyle = 'rgba(255,220,240,0.7)';
+      g.fillRect(cx, 6, 1, 3);
+    }
+    // しみ（上から垂れた水のあと）
+    if (r() < 0.3) {
+      const dx = Math.floor(r() * T);
+      const gr = g.createLinearGradient(0, 0, 0, H);
+      gr.addColorStop(0, 'rgba(10,4,20,0.35)');
+      gr.addColorStop(1, 'rgba(10,4,20,0)');
+      g.fillStyle = gr;
+      g.fillRect(dx, 0, 3 + Math.floor(r() * 4), H);
+    }
+    // 足もとの陰
+    const ao = g.createLinearGradient(0, H - 8, 0, H);
+    ao.addColorStop(0, 'rgba(0,0,0,0)');
+    ao.addColorStop(1, 'rgba(0,0,0,0.45)');
+    g.fillStyle = ao;
+    g.fillRect(0, H - 8, T, 8);
+    // 上のふちの影（天板の張り出し）
+    g.fillStyle = 'rgba(0,0,0,0.35)';
+    g.fillRect(0, 0, T, 2);
+  });
+}
+
+/** 燭台のある壁か（手前の面が見える壁の、ところどころ。となり合わない） */
+export function torchAt(map, x, y) {
+  if (map.tileAt(x, y) !== TILE.WALL || map.tileAt(x, y + 1) === TILE.WALL || !solidAt(map, x, y)) return false;
+  if (map.decoAt?.(x, y)) return false;
+  if (tileHash(x, y, 777) >= 0.16) return false;
+  return !(tileHash(x - 1, y, 777) < 0.16 && map.tileAt(x - 1, y) === TILE.WALL && map.tileAt(x - 1, y + 1) !== TILE.WALL);
+}
+
+/**
+ * 壁を立体で描く。face：手前が床（手前の面を見せる）。alpha：キャラが後ろにいるときの半透明。dim：見えていない（暗く）
+ *   shelf：本棚（天板は木・手前の面は本）
+ */
+export function drawWallBlock(g, map, x, y, T, { time = 0, alpha = 1, dim = false, shelf = false } = {}) {
+  if (!canMake()) return;
+  const px = x * T;
+  const py = y * T;
+  const top = py - RISE;
+  const face = map.tileAt(x, y + 1) !== TILE.WALL;
+  const sideOpen = (dx) => !solidAt(map, x + dx, y);
+  g.save();
+  if (alpha < 1) g.globalAlpha = alpha;
+  // 天板
+  if (shelf) {
+    g.fillStyle = '#4a2c1c';
+    g.fillRect(px, top, T, T);
+    g.fillStyle = '#6b4128';
+    g.fillRect(px + 2, top + 2, T - 4, T - 4);
+    g.fillStyle = 'rgba(255,220,180,0.12)';
+    for (let i = 0; i < 4; i++) g.fillRect(px + 4, top + 8 + i * 14, T - 8, 1);   // 木目
+    // 天板の上：寝かせて積んだ本・巻物・ほこり
+    const cols = ['#c2446f', '#4f6fc2', '#7fae4f', '#d4a24f', '#9c5fc2', '#e8e0d0'];
+    const nStack = 1 + Math.floor(tileHash(x, y, 301) * 2);
+    for (let k = 0; k < nStack; k++) {
+      const sx = px + 6 + Math.floor(tileHash(x, y, 310 + k) * (T - 30));
+      const sy = top + 10 + Math.floor(tileHash(x, y, 320 + k) * (T - 30));
+      const nb = 2 + Math.floor(tileHash(x, y, 330 + k) * 3);
+      for (let b = 0; b < nb; b++) {
+        g.fillStyle = 'rgba(0,0,0,0.3)';
+        g.fillRect(sx + 2, sy - b * 4 + 2, 18, 5);
+        g.fillStyle = cols[Math.floor(tileHash(x, y, 340 + k * 5 + b) * cols.length)];
+        g.fillRect(sx + (b % 2), sy - b * 4, 18, 4);
+        g.fillStyle = '#f3e6cf';
+        g.fillRect(sx + (b % 2) + 1, sy - b * 4 + 1, 16, 1);
+      }
+    }
+    if (tileHash(x, y, 350) < 0.4) {   // 巻物
+      const sx = px + 10 + Math.floor(tileHash(x, y, 351) * (T - 30));
+      const sy = top + T - 18;
+      g.fillStyle = '#efe0bf';
+      g.fillRect(sx, sy, 16, 5);
+      g.fillStyle = '#b89a62';
+      g.fillRect(sx, sy, 2, 5);
+      g.fillRect(sx + 14, sy, 2, 5);
+    }
+  } else g.drawImage(capTile(T, Math.floor(tileHash(x, y, 21) * CAP_VARIANTS)), px, top);
+  // 天板のふち（開いた側は面取りで光る）・闇へのぼかし（まだ描かない奥の岩の側）：マスクごとに 1 度だけ作る
+  {
+    const deep = (dx, dy) => { const xx = x + dx; const yy = y + dy; return xx < 0 || yy < 0 || xx >= map.w || yy >= map.h || (map.tileAt(xx, yy) === TILE.WALL && !map.edge[yy * map.w + xx]); };
+    const m = (!solidAt(map, x, y - 1) ? 1 : 0) | (sideOpen(-1) ? 2 : 0) | (sideOpen(1) ? 4 : 0) | (deep(0, -1) ? 8 : 0) | (deep(-1, 0) ? 16 : 0) | (deep(1, 0) ? 32 : 0) | (!face && deep(0, 1) ? 64 : 0) | (shelf ? 128 : 0);
+    if (m & 127) g.drawImage(cached(`capEdge:${T}:${m}`, T, T, (cg) => paintCapEdge(cg, m, T)), px, top);
+  }
+  // 手前の面
+  if (face) {
+    const fy = top + T;
+    if (shelf) drawShelfFace(g, x, y, px, fy, T);
+    else g.drawImage(faceTile(T, Math.floor(tileHash(x, y, 22) * FACE_VARIANTS)), px, fy);
+    // 天板の手前のふち（いちばん明るい）
+    g.fillStyle = shelf ? '#8a5a38' : '#8f7cc4';
+    g.fillRect(px, fy - 3, T, 3);
+    g.fillStyle = 'rgba(255,255,255,0.18)';
+    g.fillRect(px, fy - 3, T, 1);
+    // 角：となりに面が続かないところは、縦の暗い角
+    if (sideOpen(-1) || map.tileAt(x - 1, y + 1) === TILE.WALL) { g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(px, fy, 2, RISE); }
+    if (sideOpen(1) || map.tileAt(x + 1, y + 1) === TILE.WALL) { g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(px + T - 2, fy, 2, RISE); }
+    if (!shelf && torchAt(map, x, y)) drawSconce(g, px + T / 2, fy + 8, time, x * 31 + y);
+  }
+  if (dim) {
+    g.fillStyle = 'rgba(0,0,0,0.55)';
+    g.fillRect(px, top, T, T + (face ? RISE : 0));
+  }
+  g.restore();
+}
+
+function paintCapEdge(g, m, T) {
+  const shelf = Boolean(m & 128);
+  if (!shelf) {
+    const lip = (x0, y0, w, h, horiz) => {
+      const gr = horiz ? g.createLinearGradient(0, y0, 0, y0 + h) : g.createLinearGradient(x0, 0, x0 + w, 0);
+      gr.addColorStop(0, 'rgba(170,150,220,0.55)');
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr;
+      g.fillRect(x0, y0, w, h);
+    };
+    if (m & 1) lip(0, 0, T, 6, true);
+    if (m & 2) lip(0, 0, 6, T, false);
+    if (m & 4) { const gr = g.createLinearGradient(T, 0, T - 6, 0); gr.addColorStop(0, 'rgba(0,0,0,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(T - 6, 0, 6, T); }
+  } else {
+    g.fillStyle = 'rgba(255,220,180,0.25)';
+    if (m & 1) g.fillRect(0, 0, T, 2);
+    if (m & 2) g.fillRect(0, 0, 2, T);
+  }
+  const fade = (x0, y0, x1, y1, rx, ry, w, h) => {
+    const gr = g.createLinearGradient(x0, y0, x1, y1);
+    gr.addColorStop(0, 'rgba(0,0,0,0.85)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr;
+    g.fillRect(rx, ry, w, h);
+  };
+  const F = T * 0.45;
+  if (m & 8) fade(0, 0, 0, F, 0, 0, T, F);
+  if (m & 16) fade(0, 0, F, 0, 0, 0, F, T);
+  if (m & 32) fade(T, 0, T - F, 0, T - F, 0, F, T);
+  if (m & 64) fade(0, T, 0, T - F, 0, T - F, T, F);
+}
+
+function drawShelfFace(g, x, y, px, fy, T) {
+  g.fillStyle = '#3a2214';
+  g.fillRect(px, fy, T, RISE);
+  const cols = ['#c2446f', '#4f6fc2', '#7fae4f', '#d4a24f', '#9c5fc2', '#e8e0d0', '#ff7ab8'];
+  const rows = 2;
+  for (let r = 0; r < rows; r++) {
+    const ry = fy + 3 + r * ((RISE - 4) / rows);
+    const rh = (RISE - 4) / rows - 3;
+    let bx = px + 3;
+    let i = 0;
+    while (bx < px + T - 5) {
+      const bw = 3 + Math.floor(tileHash(x, y, 140 + r * 10 + i) * 4);
+      const lean = tileHash(x, y, 180 + i + r * 7) < 0.15;
+      const c = cols[Math.floor(tileHash(x, y, 160 + r * 10 + i) * cols.length)];
+      g.fillStyle = c;
+      g.fillRect(bx, ry + (lean ? 2 : 0), bw, rh - (lean ? 2 : 0));
+      g.fillStyle = 'rgba(255,255,255,0.18)';
+      g.fillRect(bx, ry + (lean ? 2 : 0), 1, rh - (lean ? 2 : 0));
+      g.fillStyle = 'rgba(0,0,0,0.25)';
+      g.fillRect(bx + bw - 1, ry, 1, rh);
+      bx += bw + 1;
+      i += 1;
+    }
+    g.fillStyle = '#5a3620';
+    g.fillRect(px + 1, ry + rh, T - 2, 2);
+    g.fillStyle = 'rgba(0,0,0,0.4)';
+    g.fillRect(px + 1, ry - 1, T - 2, 1);
+  }
+  // 側板
+  g.fillStyle = '#5a3620';
+  g.fillRect(px, fy, 2, RISE);
+  g.fillRect(px + T - 2, fy, 2, RISE);
+  const ao = g.createLinearGradient(0, fy + RISE - 6, 0, fy + RISE);
+  ao.addColorStop(0, 'rgba(0,0,0,0)');
+  ao.addColorStop(1, 'rgba(0,0,0,0.45)');
+  g.fillStyle = ao;
+  g.fillRect(px, fy + RISE - 6, T, 6);
+}
+
+/** 燭台：金具と、桃色の炎（ゆらめく） */
+function drawSconce(g, cx, cy, time, seed) {
+  const f = 1 + 0.12 * Math.sin(time * 9 + seed) + 0.08 * Math.sin(time * 15.3 + seed * 2);
+  // 金具
+  g.fillStyle = '#2a2030';
+  g.fillRect(cx - 5, cy + 6, 10, 3);
+  g.fillRect(cx - 1, cy + 9, 2, 6);
+  g.fillStyle = '#c9a25f';
+  g.fillRect(cx - 4, cy + 4, 8, 3);
+  g.fillStyle = '#ffe6a8';
+  g.fillRect(cx - 4, cy + 4, 8, 1);
+  // 炎
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  const glow = g.createRadialGradient(cx, cy, 1, cx, cy, 22 * f);
+  glow.addColorStop(0, 'rgba(255,150,210,0.55)');
+  glow.addColorStop(1, 'rgba(255,120,190,0)');
+  g.fillStyle = glow;
+  g.fillRect(cx - 24, cy - 24, 48, 48);
+  g.restore();
+  const h = 9 * f;
+  g.fillStyle = '#ff5fae';
+  g.beginPath();
+  g.moveTo(cx, cy - h);
+  g.quadraticCurveTo(cx + 5, cy - 1, cx, cy + 4);
+  g.quadraticCurveTo(cx - 5, cy - 1, cx, cy - h);
+  g.fill();
+  g.fillStyle = '#ffd6ec';
+  g.beginPath();
+  g.moveTo(cx, cy - h * 0.55);
+  g.quadraticCurveTo(cx + 2.5, cy, cx, cy + 3);
+  g.quadraticCurveTo(cx - 2.5, cy, cx, cy - h * 0.55);
+  g.fill();
+}
+
+/** 燭台の光だまり（床の上に、足し合わせで）。見えている範囲の燭台ぶん */
+export function drawTorchPools(g, map, x0, x1, y0, y1, T, time) {
+  if (!canMake()) return;
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  for (let y = y0 - 3; y <= y1 + 1; y++) {
+    for (let x = x0 - 3; x <= x1 + 3; x++) {
+      if (x < 0 || y < 0 || x >= map.w || y >= map.h) continue;
+      if (!map.explored[y * map.w + x] || !torchAt(map, x, y)) continue;
+      const seed = x * 31 + y;
+      const f = 1 + 0.06 * Math.sin(time * 9 + seed) + 0.04 * Math.sin(time * 15.3 + seed * 2);
+      const cx = x * T + T / 2;
+      const cy = (y + 1) * T + T * 0.25;
+      const R = T * 2.6 * f;
+      const vis = map.visible[y * map.w + x] ? 1 : 0.4;
+      const gr = g.createRadialGradient(cx, cy, 4, cx, cy, R);
+      gr.addColorStop(0, `rgba(255,140,190,${(0.2 * vis).toFixed(3)})`);
+      gr.addColorStop(0.45, `rgba(200,90,170,${(0.08 * vis).toFixed(3)})`);
+      gr.addColorStop(1, 'rgba(160,60,150,0)');
+      g.fillStyle = gr;
+      g.fillRect(cx - R, cy - R * 0.7, R * 2, R * 1.4);
+    }
+  }
+  g.restore();
+}
+
+// ---------------- 部屋の飾り ----------------
+/** 鉄格子：床から立つ鉄の棒（向こうが見える）。床は先に描いておく */
+export function drawBarsBlock(g, map, x, y, T, { dim = false } = {}) {
+  const px = x * T;
+  const base = y * T + T * 0.72;
+  const topY = base - T * 0.62 - RISE * 0.4;
+  g.save();
+  // 床の溝
+  g.fillStyle = 'rgba(0,0,0,0.45)';
+  g.fillRect(px, base - 2, T, 5);
+  // 上の横木・下の横木
+  const rail = (yy) => {
+    g.fillStyle = '#24202c';
+    g.fillRect(px, yy, T, 5);
+    g.fillStyle = '#6f6585';
+    g.fillRect(px, yy, T, 1);
+  };
+  for (let i = 0; i < 5; i++) {
+    const bx = px + 5 + i * ((T - 10) / 4) - 2;
+    const gr = g.createLinearGradient(bx, 0, bx + 5, 0);
+    gr.addColorStop(0, '#3a3346');
+    gr.addColorStop(0.35, '#9a90b4');
+    gr.addColorStop(1, '#221d2b');
+    g.fillStyle = gr;
+    g.fillRect(bx, topY, 5, base - topY);
+    // 錆
+    if (tileHash(x * 5 + i, y, 91) < 0.35) { g.fillStyle = 'rgba(150,70,50,0.4)'; g.fillRect(bx, base - 10 - Math.floor(tileHash(x, y + i, 92) * 20), 5, 4); }
+    // 床の影（右下へ）
+    g.fillStyle = 'rgba(0,0,0,0.3)';
+    g.fillRect(bx + 5, base - 2, 4, 3);
+  }
+  rail(topY);
+  rail(base - 14);
+  if (dim) { g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(px, topY, T, base - topY + 4); }
+  g.restore();
+}
+
+/** 回廊の手すり：石の欄干（柱が並び、上に笠石）。床は先に描いておく */
+export function drawRailBlock(g, map, x, y, T, { dim = false } = {}) {
+  const rail = (dx, dy) => map.decoAt?.(x + dx, y + dy) === DECO.RAIL;
+  if ((rail(0, -1) || rail(0, 1)) && !rail(-1, 0) && !rail(1, 0)) return drawRailSide(g, map, x, y, T, dim);
+  const px = x * T;
+  const base = y * T + T * 0.7;
+  const h = T * 0.42;
+  g.save();
+  g.fillStyle = 'rgba(30,8,24,0.35)';
+  g.fillRect(px, base, T, T * 0.3);   // 手すりの影（手前の 1 階へ）
+  for (let i = 0; i < 4; i++) {
+    const bx = px + 4 + i * ((T - 8) / 3) - 4;
+    const gr = g.createLinearGradient(bx, 0, bx + 8, 0);
+    gr.addColorStop(0, '#d79bb8');
+    gr.addColorStop(0.4, '#f6d2e2');
+    gr.addColorStop(1, '#a8668a');
+    g.fillStyle = gr;
+    // 欄干の柱（ふくらんだ形）
+    g.beginPath();
+    g.moveTo(bx + 2, base);
+    g.quadraticCurveTo(bx - 1, base - h * 0.5, bx + 2, base - h);
+    g.lineTo(bx + 6, base - h);
+    g.quadraticCurveTo(bx + 9, base - h * 0.5, bx + 6, base);
+    g.closePath();
+    g.fill();
+  }
+  // 笠石
+  g.fillStyle = '#b77596';
+  g.fillRect(px, base - h - 7, T, 8);
+  g.fillStyle = '#f9dbe8';
+  g.fillRect(px, base - h - 7, T, 2);
+  g.fillStyle = 'rgba(0,0,0,0.25)';
+  g.fillRect(px, base - h, T, 1);
+  // 台座
+  g.fillStyle = '#a8668a';
+  g.fillRect(px, base - 3, T, 4);
+  if (dim) { g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(px, base - h - 8, T, h + 12); }
+  g.restore();
+}
+
+/** 縦に続く手すり（横から見た欄干）：笠石が縦に続き、柱が手前に並ぶ。回廊の側（左か右）に寄せる */
+function drawRailSide(g, map, x, y, T, dim) {
+  const bal = (dx) => map.decoAt?.(x + dx, y) === DECO.BALCONY;
+  const side = bal(-1) ? -1 : bal(1) ? 1 : 0;
+  const px = x * T;
+  const py = y * T;
+  const cx = px + T / 2 + side * T * 0.28;
+  const h = T * 0.42;
+  g.save();
+  // 柱（2 本）
+  for (let k = 0; k < 2; k++) {
+    const by = py + T * (0.35 + 0.5 * k);
+    const gr = g.createLinearGradient(cx - 4, 0, cx + 4, 0);
+    gr.addColorStop(0, '#d79bb8');
+    gr.addColorStop(0.4, '#f6d2e2');
+    gr.addColorStop(1, '#a8668a');
+    g.fillStyle = gr;
+    g.fillRect(cx - 4, by - h, 8, h);
+    g.fillStyle = 'rgba(30,8,24,0.3)';
+    g.fillRect(cx + 4, by - 3, 10, 4);
+  }
+  // 笠石（縦に続く）
+  g.fillStyle = '#b77596';
+  g.fillRect(cx - 6, py - h * 0.4, 12, T);
+  g.fillStyle = '#f9dbe8';
+  g.fillRect(cx - 6, py - h * 0.4, 3, T);
+  g.fillStyle = 'rgba(0,0,0,0.25)';
+  g.fillRect(cx + 5, py - h * 0.4, 1, T);
+  if (dim) { g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(cx - 8, py - h, 20, T + h); }
+  g.restore();
+}
+
+/** 回廊の下（1 階の床）：上の回廊の縁が、段（大理石の面）になり、影を落とす。床を描いたあとに */
+export function drawBalconyDrop(g, map, x, y, T) {
+  const up = (dx, dy) => { const d = map.decoAt?.(x + dx, y + dy); return d === DECO.BALCONY || d === DECO.RAIL; };
+  if (map.decoAt?.(x, y) === DECO.BALCONY || map.decoAt?.(x, y) === DECO.RAIL || map.decoAt?.(x, y) === DECO.STEPS) return;
+  const px = x * T;
+  const py = y * T;
+  if (up(0, -1)) {
+    const H = Math.round(RISE * 0.7);
+    const gr = g.createLinearGradient(0, py, 0, py + H);
+    gr.addColorStop(0, '#c88aa9');
+    gr.addColorStop(1, '#8a5374');
+    g.fillStyle = gr;
+    g.fillRect(px, py, T, H);
+    g.fillStyle = 'rgba(255,240,248,0.5)';
+    g.fillRect(px, py, T, 2);
+    g.fillStyle = 'rgba(255,255,255,0.12)';
+    for (let k = 0; k < 2; k++) g.fillRect(px + (k ? T * 0.5 : 0), py + H * 0.5, 1, H * 0.5);
+    const sh = g.createLinearGradient(0, py + H, 0, py + H + T * 0.45);
+    sh.addColorStop(0, 'rgba(20,4,16,0.55)');
+    sh.addColorStop(1, 'rgba(20,4,16,0)');
+    g.fillStyle = sh;
+    g.fillRect(px, py + H, T, T * 0.45);
+  }
+  if (up(-1, 0)) {
+    const sh = g.createLinearGradient(px, 0, px + T * 0.5, 0);
+    sh.addColorStop(0, 'rgba(20,4,16,0.5)');
+    sh.addColorStop(1, 'rgba(20,4,16,0)');
+    g.fillStyle = sh;
+    g.fillRect(px, py, T * 0.5, T);
+  }
+  if (up(1, 0)) {
+    const sh = g.createLinearGradient(px + T, 0, px + T * 0.7, 0);
+    sh.addColorStop(0, 'rgba(20,4,16,0.35)');
+    sh.addColorStop(1, 'rgba(20,4,16,0)');
+    g.fillStyle = sh;
+    g.fillRect(px + T * 0.7, py, T * 0.3, T);
+  }
+}
+
+/** 湯船：床より一段低い水面。まわりは縁石。湯がゆらめき、光の網が揺れる */
+export function drawPoolTile(g, map, x, y, T, time, { dim = false } = {}) {
+  const px = x * T;
+  const py = y * T;
+  const water = (dx, dy) => map.tileAt(x + dx, y + dy) === TILE.WALL && map.decoAt?.(x + dx, y + dy) === DECO.WATER;
+  g.save();
+  // 水：つながった水面（縁に近いほど明るく浅い・真ん中は深く濃い）
+  g.fillStyle = '#9c4f80';
+  g.fillRect(px, py, T, T);
+  const edgeGlow = (x0, y0, x1, y1) => {
+    const gr = g.createLinearGradient(x0, y0, x1, y1);
+    gr.addColorStop(0, 'rgba(240,150,200,0.45)');
+    gr.addColorStop(1, 'rgba(240,150,200,0)');
+    g.fillStyle = gr;
+    g.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.max(Math.abs(x1 - x0), T), Math.max(Math.abs(y1 - y0), T));
+  };
+  if (!water(0, -1)) edgeGlow(px, py, px, py + T * 0.6);
+  if (!water(0, 1)) edgeGlow(px, py + T, px, py + T * 0.4);
+  if (!water(-1, 0)) edgeGlow(px, py, px + T * 0.5, py);
+  if (!water(1, 0)) edgeGlow(px + T, py, px + T * 0.5, py);
+  // 水底の光の模様（世界の座標なので、マスの境目でつながる）
+  g.save();
+  g.beginPath();
+  g.rect(px, py, T, T);
+  g.clip();
+  g.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 5; k++) {
+    const yy = py + k * 14 + ((y * 37) % 14);
+    g.strokeStyle = 'rgba(255,200,230,0.12)';
+    g.lineWidth = 1.2;
+    g.beginPath();
+    for (let j = 0; j <= 8; j++) {
+      const xx = px + (j / 8) * T;
+      const w = (x * T + (j / 8) * T);
+      const yv = yy + Math.sin(time * 1.3 + w * 0.07 + k * 2.1) * 4 + Math.sin(time * 0.8 + w * 0.031 + k) * 3;
+      if (j) g.lineTo(xx, yv); else g.moveTo(xx, yv);
+    }
+    g.stroke();
+  }
+  g.restore();
+  // さざ波の光
+  for (let i = 0; i < 2; i++) {
+    const sx = px + Math.floor(tileHash(x, y, 60 + i) * (T - 14)) + Math.round(Math.sin(time * 1.6 + x * 0.7 + i) * 3);
+    const sy = py + 12 + i * 22 + Math.floor(tileHash(x, y, 62 + i) * 6);
+    g.globalAlpha = 0.45 + 0.25 * Math.sin(time * 2 + y + i);
+    g.fillStyle = '#ffe6f2';
+    g.fillRect(sx, sy, 10, 2);
+    g.globalAlpha = 1;
+  }
+  // 縁石と、縁が水面に落とす影（奥の縁は影が深い）
+  const rim = '#d8b4c8';
+  const rimDark = '#8a6278';
+  if (!water(0, -1)) {
+    g.fillStyle = 'rgba(40,10,30,0.45)';
+    g.fillRect(px, py, T, 12);
+    g.fillStyle = rimDark;
+    g.fillRect(px, py, T, 6);
+    g.fillStyle = rim;
+    g.fillRect(px, py, T, 3);
+  }
+  if (!water(-1, 0)) {
+    g.fillStyle = 'rgba(40,10,30,0.3)';
+    g.fillRect(px, py, 8, T);
+    g.fillStyle = rim;
+    g.fillRect(px, py, 4, T);
+  }
+  if (!water(1, 0)) {
+    g.fillStyle = rimDark;
+    g.fillRect(px + T - 4, py, 4, T);
+  }
+  if (!water(0, 1)) {
+    // 手前の縁：縁石の上面と、内側の壁（水面より上の段）
+    g.fillStyle = '#6e4a60';
+    g.fillRect(px, py + T - 10, T, 4);
+    g.fillStyle = rim;
+    g.fillRect(px, py + T - 6, T, 6);
+    g.fillStyle = 'rgba(255,255,255,0.35)';
+    g.fillRect(px, py + T - 6, T, 1);
+  }
+  if (dim) { g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(px, py, T, T); }
+  g.restore();
+}
+
+/** 回廊（2 階の床）：桃色の大理石。手前の縁は、一段高い */
+export function drawBalconyTile(g, map, x, y, T) {
+  const px = x * T;
+  const py = y * T;
+  const v = tileHash(x, y, 41);
+  const gr = g.createLinearGradient(px, py, px + T, py + T);
+  gr.addColorStop(0, v < 0.5 ? '#efd2e1' : '#ead0dd');
+  gr.addColorStop(1, '#d9b3c7');
+  g.fillStyle = gr;
+  g.fillRect(px, py, T, T);
+  // 大理石の筋
+  g.strokeStyle = 'rgba(170,110,140,0.25)';
+  g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(px + v * T, py);
+  g.bezierCurveTo(px + T * 0.3, py + T * 0.4, px + T * 0.7, py + T * 0.5, px + T * (1 - v), py + T);
+  g.stroke();
+  // 目地
+  g.fillStyle = 'rgba(150,90,120,0.35)';
+  g.fillRect(px, py, T, 1);
+  g.fillRect(px, py, 1, T);
+  g.fillStyle = 'rgba(255,255,255,0.35)';
+  g.fillRect(px + 1, py + 1, T - 1, 1);
+  if (tileHash(x, y, 200) < 0.15) {   // 桃色の石の象嵌（ハート）
+    g.fillStyle = '#ff9dcc';
+    const cx = px + T / 2;
+    const cy = py + T / 2;
+    g.beginPath();
+    g.moveTo(cx, cy + 5);
+    g.bezierCurveTo(cx - 8, cy - 1, cx - 4, cy - 7, cx, cy - 3);
+    g.bezierCurveTo(cx + 4, cy - 7, cx + 8, cy - 1, cx, cy + 5);
+    g.fill();
+  }
+}
+
+/** 上がる階段：段ごとに、踏み面（明るい）と蹴上げ（暗い） */
+export function drawStepsTile(g, x, y, T) {
+  const px = x * T;
+  const py = y * T;
+  const n = 5;
+  const sh = T / n;
+  for (let i = 0; i < n; i++) {
+    const sy = py + i * sh;
+    const k = i / n;
+    g.fillStyle = rgb(236, 206, 222, -40 * k);   // 踏み面
+    g.fillRect(px + 2, sy, T - 4, sh * 0.6);
+    g.fillStyle = rgb(170, 120, 150, -40 * k);   // 蹴上げ
+    g.fillRect(px + 2, sy + sh * 0.6, T - 4, sh * 0.4);
+    g.fillStyle = 'rgba(255,255,255,0.4)';
+    g.fillRect(px + 2, sy, T - 4, 1);
+  }
+  g.fillStyle = '#8a5a76';
+  g.fillRect(px, py, 2, T);
+  g.fillRect(px + T - 2, py, 2, T);
+  g.fillStyle = '#ffd36b';
+  g.font = 'bold 13px sans-serif';
+  g.textAlign = 'center';
+  g.fillText('▲', px + T / 2, py + T / 2 + 5);
+}
+
+/** 見えていない壁の暗がり（立体の高さぶん） */
+export function dimRaised(g, x, y, T, face) {
+  g.fillStyle = 'rgba(0,0,0,0.55)';
+  g.fillRect(x * T, y * T - RISE, T, T + (face ? RISE : 0));
+}
+
+/**
+ * 燭台のまわりの明かり（壁とキャラを描いたあと、足し合わせで）：壁の面・近くのキャラが、桃色に照らされる。
+ *   光の中を、小さな桃色の粒がゆっくり昇る
+ */
+export function drawTorchGlow(g, map, x0, x1, y0, y1, T, time) {
+  if (!canMake()) return;
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  for (let y = y0 - 1; y <= y1 + 1; y++) {
+    for (let x = x0 - 2; x <= x1 + 2; x++) {
+      if (x < 0 || y < 0 || x >= map.w || y >= map.h) continue;
+      const i = y * map.w + x;
+      if (!map.explored[i] || !map.visible[i] || !torchAt(map, x, y)) continue;
+      const seed = x * 31 + y;
+      const f = 1 + 0.07 * Math.sin(time * 9 + seed) + 0.05 * Math.sin(time * 15.3 + seed * 2);
+      const cx = x * T + T / 2;
+      const cy = y * T + T - RISE + 8;
+      const R = T * 1.7 * f;
+      const gr = g.createRadialGradient(cx, cy, 2, cx, cy, R);
+      gr.addColorStop(0, 'rgba(255,150,205,0.16)');
+      gr.addColorStop(1, 'rgba(255,150,205,0)');
+      g.fillStyle = gr;
+      g.fillRect(cx - R, cy - R, R * 2, R * 2);
+      // 昇る粒
+      for (let k = 0; k < 4; k++) {
+        const life = 3.2;
+        const t = (time + tileHash(x, y, 900 + k) * life) % life;
+        const u = t / life;
+        const sx = cx + (tileHash(x, y, 910 + k) - 0.5) * T * 1.2 + Math.sin(time * 1.3 + k * 2) * 6;
+        const sy = cy + T * 0.6 - u * T * 1.4;
+        const a = Math.sin(u * Math.PI) * 0.55;
+        g.fillStyle = `rgba(255,190,225,${a.toFixed(3)})`;
+        g.fillRect(Math.round(sx), Math.round(sy), 2, 2);
+      }
+    }
+  }
+  g.restore();
+}

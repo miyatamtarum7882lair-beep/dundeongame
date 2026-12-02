@@ -13,6 +13,7 @@ import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { viewZoom } from './viewZoom.js';
 import { drawMansionFloor, drawMansionWall } from './mansionView.js';
 import { drawDistrictFloor, drawDistrictWall, drawDistrictCeiling, drawDistrictUnder, drawDistrictOver, districtIndoor } from './districtView.js';
+import { drawStoneFloor, drawFloorOcclusion, drawStairsDown, drawWallBlock, drawTorchPools, drawBarsBlock, drawRailBlock, drawPoolTile, drawBalconyTile, drawStepsTile, drawTorchGlow, drawBalconyDrop } from './dungeon3d.js';
 
 // 草原（ステージ2）の色
 const MEADOW = {
@@ -731,6 +732,7 @@ export class DungeonView {
     const cityT = city ? map.terrain : null;   // 繁華街の街区（districtTerrains.js）
     const indoor = city && districtIndoor(cityT);
     const texKind = city ? 'city' : meadow ? 'grass' : brothel || mansion ? 'carpet' : 'stone';   // 床の質感の種類
+    const d3 = !city && !meadow && !brothel && !mansion;   // ステージ 1・拠点：立体で描く（2026-12-02。ui/dungeon3d.js）
     // 草原：歩けない所・まだ見ていない所・地図の外は、深い森の梢（黒くしない）。繁華街は、街の屋根
     if (meadow || city) {
       const fx0 = Math.floor(camX / T) - 1;
@@ -753,6 +755,21 @@ export class DungeonView {
         const i = y * map.w + x;
         if (!map.explored[i]) continue;
         const t = map.tiles[i];
+        if (d3) {
+          // 立体（ステージ 1）：鉄格子・手すりの下にも床を描く（向こうが見える）
+          const dk = map.deco[i];
+          if (t === TILE.WALL && dk !== DECO.BARS && dk !== DECO.RAIL) continue;
+          if (t === TILE.STAIRS) drawStairsDown(g, x, y, T, time);
+          else if (dk === DECO.BALCONY) drawBalconyTile(g, map, x, y, T);
+          else if (dk === DECO.STEPS) drawStepsTile(g, x, y, T);
+          else drawStoneFloor(g, x, y, T);
+          if (dk === DECO.STEAM) this.drawSteam(g, x, y, time);
+          else if (dk === DECO.BOOKS) this.drawBooks(g, x, y);
+          drawFloorOcclusion(g, map, x, y, T);
+          drawBalconyDrop(g, map, x, y, T);   // 回廊の縁の段と影
+          if (!map.visible[i]) this.dim(g, x, y, dimKind);
+          continue;
+        }
         if (t === TILE.WALL) continue;
         if (mansion) {
           drawMansionFloor(this, g, map, exp, x, y, t === TILE.STAIRS, time);
@@ -778,6 +795,7 @@ export class DungeonView {
         if (!map.visible[i]) this.dim(g, x, y, dimKind);
       }
     }
+    if (d3) drawTorchPools(g, map, x0, x1, y0, y1, T, time);   // 燭台の光だまり
     drawAuraZones(g, exp, T, time);    // ももちゃんの甘い匂いの床（その子についてまわる）
     drawEventZones(g, exp, T, time);   // 女の子のイベントの床（セクシーバニーの舞台・あしうら小悪魔のお店）
     drawSpills(g, exp, T, time);       // 踏みこぼし：床に落ちた、こぼれ経験値・こぼれた加護
@@ -799,11 +817,30 @@ export class DungeonView {
       rows.get(row).push({ unit: u, feet });
     }
 
-    // 3. 奥の行から手前の行へ。各行で、壁 → キャラの順に描く
-    for (let y = y0; y <= y1; y++) {
+    // 立体の壁の後ろにいるキャラ（その壁を半透明に）
+    const behind = new Set();
+    if (d3) {
+      for (const [row, list] of rows) for (const d of list) {
+        const cx = d.feet.x / T - 0.5;
+        behind.add(`${Math.floor(cx)},${row + 1}`);
+        behind.add(`${Math.ceil(cx)},${row + 1}`);
+      }
+    }
+    // 3. 奥の行から手前の行へ。各行で、壁 → キャラの順に描く（立体の壁は、天板が 1 つ奥の行にかかる）
+    for (let y = y0; y <= y1 + (d3 ? 1 : 0); y++) {
       for (let x = x0; x <= x1; x++) {
         const i = y * map.w + x;
-        if (!map.explored[i] || map.tiles[i] !== TILE.WALL || !map.edge[i]) continue;
+        if (y >= map.h || !map.explored[i] || map.tiles[i] !== TILE.WALL || !map.edge[i]) continue;
+        if (d3) {
+          const dk = map.deco[i];
+          const dim = !map.visible[i];
+          if (dk === DECO.WATER) drawPoolTile(g, map, x, y, T, time, { dim });
+          else if (dk === DECO.BARS) drawBarsBlock(g, map, x, y, T, { dim });
+          else if (dk === DECO.RAIL) drawRailBlock(g, map, x, y, T, { dim });
+          else if (dk === DECO.TABLE) { this.drawTeaTable(g, x, y, time); if (dim) this.dim(g, x, y, dimKind); }
+          else drawWallBlock(g, map, x, y, T, { time, dim, shelf: dk === DECO.SHELF, alpha: behind.has(`${x},${y}`) ? 0.42 : 1 });
+          continue;
+        }
         if (brothel && map.deco[i] === DECO.MIRROR) this.drawMirrorWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time, Boolean(grand && grand.x === x && grand.y === y));
         else if (mansion && map.deco[i] !== DECO.WATER && map.deco[i] !== DECO.SHELF && map.deco[i] !== DECO.TABLE && map.deco[i] !== DECO.RAIL) drawMansionWall(this, g, map, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time);
         else if (city) { if (!drawDistrictWall(g, T, x, y, map.deco[i], map.tileAt(x, y + 1) !== TILE.WALL, cityT, time)) this.drawCityWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time); }
@@ -883,6 +920,7 @@ export class DungeonView {
       }
       grassFront();
     }
+    if (d3) drawTorchGlow(g, map, x0, x1, y0, y1, T, time);   // 燭台の明かり：壁の面・近くのキャラを照らす
     drawSenseThread(g, exp, T, p, time, B.tile.spriteH);   // 感覚共有：主人公と冒険者をつなぐ桃色の糸（2026-11-30）
     if (city) drawDistrictOver(g, exp, T, camX, camY, lw, lh, time);   // 雨の裏通り：雨
     g.restore();
