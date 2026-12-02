@@ -68,6 +68,7 @@ import { getGirlLook, setGirlLook, hasLooks, hairStylesFor } from './data/girlLo
 import { HAIR_COLOR_PRESETS } from './ui/hairTint.js';
 import { HeartFx, loadHeartOverrides } from './ui/heartFx.js';
 import { KissMarkLayer, loadKissmarkOverrides } from './ui/kissmark.js';
+import { BodyMarkLayer } from './ui/bodyMarks.js';
 import { BattleFx } from './ui/battleFx.js';
 import { DrainFx } from './ui/drainFx.js';
 import { Heartbeat } from './core/heartbeat.js';
@@ -141,6 +142,7 @@ dungeonView.preload(['hero', 'priest', 'gyousyoumaid', ...ENEMIES.map((enemy) =>
 initPortraitLoader(B);
 const heartFx = new HeartFx(B, () => save.settings);
 const kissMarks = new KissMarkLayer(B, () => save.settings);
+const bodyMarks = new BodyMarkLayer(B, () => save.settings);   // 体の痕（2026-12-02。ui/bodyMarks.js）
 kissMarks.setArea('screen', { x: 0, y: 0, w: B.render.logicalWidth, h: B.render.logicalHeight });
 loadHeartOverrides();
 loadKissmarkOverrides();
@@ -901,6 +903,20 @@ combat.on('earKissMark', ({ side }) => {
   kissMarks.stamp({ x: W * (side === 'R' ? 1 - fx : fx), y: H * (0.18 + Math.random() * 0.62) });
 });
 // 画面のどこかにキスマーク（投げキッスのバニーの投げキッス：ウェブで強くなると。n こ）
+// 体の痕（2026-12-02）：チャームポイントで直接責められた所に。口はキスマーク・吸い付きは吸い痕・ほかは部位の痕
+combat.on('bodyMark', ({ attr, power = 1, motion, n = 1 }) => {
+  if (atBase()) return;
+  const h = exploration.hero;
+  const hero = h ? battleFx.toScreen(combat.body(h).x, combat.body(h).y - 20) : null;   // 主人公のまわりは避ける
+  for (let i = 0; i < n; i++) {
+    if (motion === 'suck') bodyMarks.stamp({ kind: 'suck', power, hero });
+    if (attr === 'mouth') {
+      const scale = 0.8 + 0.12 * power;
+      const p = bodyMarks.pickSpot((B.kissMark?.sizePx ?? 240) * scale, hero);
+      if (p) kissMarks.stamp({ x: p.x, y: p.y, scale });
+    } else if (motion !== 'suck' || Math.random() < 0.5) bodyMarks.stamp({ kind: attr, power, hero });
+  }
+});
 combat.on('screenKissMark', ({ n = 1, scale = 1 }) => { if (atBase()) return; for (let i = 0; i < n; i++) kissMarks.stamp({ scale }); });   // 拠点では押さない（遅れて届いたもの）   // scale：正面からの遠距離攻撃は大きい
 const earVacuumHandles = new Map();
 combat.on('earLockSound', ({ phase, id, side, pan = null }) => {
@@ -1077,6 +1093,7 @@ timeMode.on('boundMove', () => exploration.boundMove());
 
 exploration.on('floorStart', ({ floor, total }) => {
   kissMarks.clearNow();
+  bodyMarks.clearNow();
   floatLog.push({ text: `${floor}階（全${total}階）`, color: 'white', mark: '◇' });
   bgm.setBoss(Boolean(exploration.map?.boss));   // ボスの階：ボスの曲（草原：姫の舞踏会のワルツ）
   if (exploration.merchant) floatLog.pushKind('merchantHere', {});
@@ -1533,7 +1550,8 @@ function showBaseCamp() {
   bgm.setStage(null);   // 拠点は、いつもの曲
   if (timeMode.mode !== 'TURN') timeMode.leave();
   combat.climax.reset();
-  kissMarks.clearNow();   // 画面に残ったキスマークは、拠点に戻ったら消す（2026-11-28）
+  kissMarks.clearNow();
+  bodyMarks.clearNow();   // 画面に残ったキスマークは、拠点に戻ったら消す（2026-11-28）
   combat.baseReset?.();   // 冒険の中の状態（しくみの値・連続・弾・沼・耳拘束 など）も、すべて消す（2026-11-29）
   boundCharm.clear();
   audio.setMuffle(0);
@@ -2414,6 +2432,7 @@ function render() {
   skillHud.drawFlash(gHires);
   battleFx.drawScreen(gHires);
   if (surroundK > 0.01) drawSurroundVignette(gHires, surroundK);   // 包囲：画面が狭く暗く（2026-11-30。HUD の下）
+  bodyMarks.draw(gHires);   // 体の痕（キスマークの下に）
   kissMarks.draw(gHires);
   if (save.settings.showMinimap) drawMinimap(gHires, exploration, B);
   drawExploreHud(gHires, exploration, B, { shiftY: Math.max(0, hud.bottom + 14 - B.corruptionUi.y) });   // 左上の枠（付けられ物など）が多いと、下へ
@@ -2749,6 +2768,7 @@ function loop(nowMs) {
   soloView.update(dt);
   heartFx.update(dt);
   kissMarks.update(dt);
+  bodyMarks.update(dt);
   boundCharm.spillMode = Boolean(combat.bound?.spill);   // こぼれ拘束：絵を真ん中に大きく（2026-11-29）。2026-12-02：果てても、真ん中のまま（横へ飛ばない）
   floatLog.update(dt);
   effects.updateBlackout(dt);

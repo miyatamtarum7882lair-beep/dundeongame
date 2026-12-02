@@ -1,5 +1,7 @@
 // File: src/battle/combatBindPulse.js
 // Combat のメソッド群：拘束中のパルス・拘束中の技・同部位・段階 V。combat.js から Combat.prototype へ取り込む。
+import { SKILL_STAGES } from '../data/skillStages.js';
+import { bindStrikeMotion } from '../data/strikeFx.js';
 import { drainTakenMul } from './heroBonus.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
@@ -485,7 +487,10 @@ export const bindPulseMethods = {
     const every = Math.max(1, Math.round(1.2 / P.everySec));
     const major = !P.minor && b.pulseCount % every === 0;
     this.bindPatternFx(b, P, major);
-    if (major && P.everySec >= B.charmStrike.bindMinSec) this.charmStrike(u, b.attr, { beats: 1, size: B.charmStrike.bindSize, firstBeat: 0.06 });   // その子のチャームポイントで、直接
+    if (major && P.everySec >= B.charmStrike.bindMinSec) {   // その子のチャームポイントで、直接（2026-12-02：技に合った型で、画面に押し当てる）
+      const motion = bindStrikeMotion(b.skillId, { name: SKILL_STAGES[b.skillId]?.name ?? '', def: SKILL_DEFS[b.skillId] ?? {} });
+      this.charmStrike(u, b.attr, { beats: 1, size: B.charmStrike.bindSize, firstBeat: 0.28, motion, press: 0.22, power: 1 });
+    }
     if (bound.pressing) this.selfPressPulseFx(b);
     if (major) this.pulseDebuffShow?.(u, b);   // 吸われる瞬間に、溜まっていくデバフを出す（2026-11-30）
     if (major) {

@@ -12,6 +12,9 @@
 //     caress   なでる・しごく：上下にゆっくり撫で下ろし、指の跡に光の粒
 //     slam     上からゆっくり下ろして、ふわっと「むわっ」（衝撃は小さく）
 //     charge   溜めを長くして、むわっ
+//     sandwich 挟み込み（2026-12-02）：左右から 2 枚が迫り、拍ごとに閉じて、真ん中で押しつぶす（胸の谷間・太もも・お尻）
+//     suck     吸い付き（2026-12-02）：画面に張り付き、拍ごとに中心へ吸い寄せられて、最後に「ちゅぽっ」と離れる（吸う口・吸い付く体）
+//   どの型でも、拍のたびに、画面のガラスに押し当てられて潰れる（ui/charmStrikeView.js の contact。押し当ての型ほど強い）
 //   pulse：ドレインパルスのリズム（balance.charmStrike.patterns）。拍の数 = 吸う回数（1 回の量は回数で割る）
 //     steady 同じ間隔／heavy 1 回、たっぷり溜めて／heavy2 当てて、溜めて／double 二連打 ×2／build だんだん速く
 //     trickle   継続して、少しずつ（細かい拍がずっと続く）
@@ -28,7 +31,7 @@ export const SKILL_FX = {
   succWakarase: { motion: 'smother', pulse: 'sink', status: { id: 'limp', turns: 2 } },
   succShow: { motion: 'sway', pulse: 'wave' }, succPull: { motion: 'sway', pulse: 'heartbeat' }, succSig: { motion: 'smother', pulse: 'linger' },
   succUltFlood: { motion: 'sway', pulse: 'trickle' }, succUltQueen: { motion: 'smother', pulse: 'longCharge', status: { id: 'limp', turns: 2 } },
-  boLullaby: { motion: 'sway', pulse: 'wave' }, boHug: { motion: 'press', pulse: 'heartbeat' }, boPafu: { motion: 'smother', pulse: 'sink', status: { id: 'limp', turns: 2 } },
+  boLullaby: { motion: 'sway', pulse: 'wave' }, boHug: { motion: 'press', pulse: 'heartbeat' }, boPafu: { motion: 'sandwich', pulse: 'sink', status: { id: 'limp', turns: 2 } },
   boSig: { motion: 'sway', pulse: 'linger' }, boDeep: { motion: 'smother', pulse: 'linger' }, boUltCradle: { motion: 'sway', pulse: 'wave' }, boUltCenter: { motion: 'smother', pulse: 'longCharge' },
   plumpWatch: { motion: 'sway', pulse: 'heartbeat' }, plumpSig: { motion: 'smother', pulse: 'sink', status: { id: 'limp', turns: 2 } }, plumpUltWrap: { motion: 'smother', pulse: 'linger', status: { id: 'limp', turns: 2 } },
   thiefPeek: { motion: 'sway', pulse: 'double' }, thiefSig: { motion: 'smother', pulse: 'heartbeat' },
@@ -56,11 +59,11 @@ export const SKILL_FX = {
   // ---- 足 ----
   sisterKneel: { motion: 'press', pulse: 'linger' }, sisterJudge: { motion: 'slam', pulse: 'heavy2' }, sisterSig: { motion: 'charge', pulse: 'longCharge' },
   maidZone: { motion: 'sway', pulse: 'double' }, maidUltLeg: { motion: 'sway', pulse: 'wave' },
-  plumpThigh: { motion: 'smother', pulse: 'sink', status: { id: 'limp', turns: 1 } },
+  plumpThigh: { motion: 'sandwich', pulse: 'sink', status: { id: 'limp', turns: 1 } },
   soleNyukko: { motion: 'grind', pulse: 'trickle' }, soleTickle: { motion: 'caress', pulse: 'trickle' }, soleUltMassage: { motion: 'grind', pulse: 'wave' }, soleShow: { motion: 'sway', pulse: 'double' },
   soleCourse1: { motion: 'caress', pulse: 'trickle' }, soleCourse2: { motion: 'press', pulse: 'heartbeat' }, soleCourse3: { motion: 'grind', pulse: 'build' },
-  tbSqueeze: { motion: 'smother', pulse: 'linger' }, tbCarve: { motion: 'grind', pulse: 'trickle' }, tbSig: { motion: 'smother', pulse: 'sink' }, tbSoothe: { motion: 'caress', pulse: 'trickle' },
-  pmpThigh: { motion: 'smother', pulse: 'linger' }, pmpBig: { motion: 'smother', pulse: 'sink', status: { id: 'limp', turns: 2 } },
+  tbSqueeze: { motion: 'sandwich', pulse: 'linger' }, tbCarve: { motion: 'grind', pulse: 'trickle' }, tbSig: { motion: 'smother', pulse: 'sink' }, tbSoothe: { motion: 'caress', pulse: 'trickle' },
+  pmpThigh: { motion: 'sandwich', pulse: 'linger' }, pmpBig: { motion: 'smother', pulse: 'sink', status: { id: 'limp', turns: 2 } },
   // ---- 手 ----
   sweetDrain: { motion: 'caress', pulse: 'trickle', status: { id: 'limp', turns: 1 } }, sweetSig: { motion: 'caress', pulse: 'wave' }, sweetUltHug: { motion: 'smother', pulse: 'linger', status: { id: 'limp', turns: 1 } },
   nekoAll: { motion: 'caress', pulse: 'build' }, idolFansa: { motion: 'caress', pulse: 'trickle' },
@@ -68,16 +71,18 @@ export const SKILL_FX = {
   clFingers: { motion: 'caress', pulse: 'trickle' }, clBig: { motion: 'press', pulse: 'linger' },
   casShuffle: { motion: 'hypno', pulse: 'wave' },
   // ---- 口 ----
-  kissVacuum: { motion: 'kiss', pulse: 'trickle' }, kissSoul: { motion: 'kiss', pulse: 'longCharge' }, himeVacuum: { motion: 'kiss', pulse: 'trickle', status: { id: 'gazeLocked', turns: 2 } },
+  kissVacuum: { motion: 'suck', pulse: 'trickle' }, kissSoul: { motion: 'suck', pulse: 'longCharge' }, himeVacuum: { motion: 'suck', pulse: 'trickle', status: { id: 'gazeLocked', turns: 2 } },
   kbBig: { motion: 'kiss', pulse: 'linger' }, kbRain: { motion: 'kiss', pulse: 'trickle' }, kbWink: { motion: 'kiss', pulse: 'double' },
   impRain: { motion: 'whisper', pulse: 'trickle' }, impOcean: { motion: 'whisper', pulse: 'wave', status: { id: 'dreamFog', turns: 2 } }, impRing: { motion: 'whisper', pulse: 'heartbeat' },
   twaBig: { motion: 'whisper', pulse: 'linger' }, twdBig: { motion: 'whisper', pulse: 'trickle' }, twdLick: { motion: 'kiss', pulse: 'trickle' },
-  gooLick: { motion: 'kiss', pulse: 'trickle' }, gooBig: { motion: 'smother', pulse: 'longCharge' },
-  pldSuck: { motion: 'kiss', pulse: 'trickle' }, pldBig: { motion: 'kiss', pulse: 'linger' }
+  gooLick: { motion: 'kiss', pulse: 'trickle' }, gooBig: { motion: 'suck', pulse: 'longCharge' },
+  pldSuck: { motion: 'suck', pulse: 'trickle' }, pldBig: { motion: 'kiss', pulse: 'linger' }
 };
 
 const RULES = [
   [/催眠|ペンダント|暗示|まどろみ|魔法陣/, 'hypno'],
+  [/吸い付|吸いつ|バキューム|吸引|吸い上げ|吸い出|吸精|ちゅうう|啜/, 'suck'],   // 2026-12-02：吸い付き
+  [/挟|サンド|谷間|太もも|ふともも|ぱふぱふ|閉じ込|はさ/, 'sandwich'],   // 2026-12-02：挟み込み
   [/ぐりぐり|すりすり|すりっ|按摩|にゅっこ|ふみふみ|搾り|しぼり|腰振り|擦/, 'grind'],
   [/なでなで|よしよし|にぎにぎ|しごき|握手|手招き|指|つなぎ|くすぐり|つんつん|シャッフル|いたずら|つまみ/, 'caress'],
   [/囁|ささや|耳|吐息|ふー|子守唄|声|命令|ほめ|ないしょ|宣告|祈り|お祈り|鐘/, 'whisper'],
@@ -87,8 +92,8 @@ const RULES = [
   [/振り下ろし|ダイブ|踏み|審判|スタンプ|ひざまず/, 'slam'],
   [/ビーム|照準/, 'charge']
 ];
-const ATTR_MOTION = { bust: 'press', hip: 'smother', foot: 'press', hand: 'caress', mouth: 'kiss' };
-const MOTION_PULSE = { hypno: 'wave', grind: 'trickle', caress: 'trickle', whisper: 'linger', sway: 'wave', smother: 'linger', press: 'heartbeat', slam: 'steady', charge: 'longCharge', kiss: 'double', pop: null };
+const ATTR_MOTION = { bust: 'press', hip: 'smother', foot: 'press', hand: 'caress', mouth: 'kiss', thigh: 'sandwich' };
+const MOTION_PULSE = { hypno: 'wave', grind: 'trickle', caress: 'trickle', whisper: 'linger', sway: 'wave', smother: 'linger', press: 'heartbeat', slam: 'steady', charge: 'longCharge', kiss: 'double', pop: null, sandwich: 'heartbeat', suck: 'trickle' };
 
 /**
  * その技の演出の型とパルスの型。name：技の名前。def・nums：技の定義・数値
@@ -100,12 +105,20 @@ export function strikeFxOf(skillId, { name = '', def = {}, nums = {} } = {}) {
   const motion = RULES.find(([re]) => re.test(name))?.[1] ?? ATTR_MOTION[def.attr] ?? 'pop';
   let pulse = MOTION_PULSE[motion] ?? null;
   // 強さで少し変える：中央・最上位の技は、溜めが長い／経験値を吸う大技は、溜めて吸う
-  if (def.ultimate) pulse = motion === 'kiss' || motion === 'caress' || motion === 'grind' ? 'build' : 'longCharge';
-  else if (nums.expRate) pulse = motion === 'grind' || motion === 'caress' || motion === 'kiss' ? 'trickle' : 'sink';
+  if (def.ultimate) pulse = motion === 'kiss' || motion === 'caress' || motion === 'grind' || motion === 'suck' ? 'build' : 'longCharge';
+  else if (nums.expRate) pulse = motion === 'grind' || motion === 'caress' || motion === 'kiss' || motion === 'suck' ? 'trickle' : 'sink';
   // 遠くからの技は、ゆっくり吸うと間延びする：揺れ・ささやきは wave、ほかは heartbeat
   else if ((nums.range ?? 1) >= 3 && (pulse === 'linger' || pulse === 'longCharge')) pulse = motion === 'whisper' ? 'wave' : 'heartbeat';
   return { motion, pulse };
 }
 
 /** 演出の型の一覧（テスト・デバッグ用） */
-export const STRIKE_MOTIONS = ['pop', 'press', 'smother', 'grind', 'sway', 'hypno', 'kiss', 'whisper', 'caress', 'slam', 'charge'];
+export const STRIKE_MOTIONS = ['pop', 'press', 'smother', 'grind', 'sway', 'hypno', 'kiss', 'whisper', 'caress', 'slam', 'charge', 'sandwich', 'suck'];
+
+/**
+ * 拘束の重いリズムで迫る型（2026-12-02。前は、いつも pop）：その拘束技の名前・部位から。揺れ・催眠などは、押し当ての型に寄せる
+ */
+export function bindStrikeMotion(skillId, { name = '', def = {} } = {}) {
+  const m = SKILL_FX[skillId]?.motion ?? RULES.find(([re]) => re.test(name))?.[1] ?? ATTR_MOTION[def.attr] ?? 'press';
+  return { sway: 'press', hypno: 'smother', whisper: 'press', charge: 'press', slam: 'smother', pop: 'press', caress: 'grind' }[m] ?? m;
+}

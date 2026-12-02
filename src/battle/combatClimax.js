@@ -584,7 +584,16 @@ export const climaxMethods = {
       const main = this.theme(unit).main;
       const hb = this.body(this.exp.hero);
       const soft = ['sway', 'hypno', 'whisper', 'kiss', 'caress'].includes(motion);
+      // 痕（2026-12-02）：強い技ほど、画面に痕が残る（胸の押し痕・お尻・足裏・手形・太ももの擦れ・吸い痕。口はキスマーク）。
+      //   押し当ての型ほど残りやすい。最後の拍から数える。数は balance.bodyMark.byPower
+      const BM = this.B.bodyMark ?? {};
+      const contact = BM.contact?.[motion] ?? 0.5;
+      let marks = (BM.byPower?.[P] ?? 0) * contact;
+      marks = Math.floor(marks) + (Math.random() < marks - Math.floor(marks) ? 1 : 0);
+      const markBeats = new Set(Array.from({ length: Math.min(rel.length, marks) }, (_, k) => rel.length - 1 - k));
+      const extra = Math.max(0, marks - rel.length);
       for (let i = 0; i < rel.length; i++) {
+        if (markBeats.has(i)) this.later(firstBeat + rel[i] + 0.05, () => this.emit('bodyMark', { attr: a, power: P, motion, color: main, n: 1 + (i === rel.length - 1 ? extra : 0) }));
         const t = firstBeat + rel[i];
         if (bloom.includes(i)) {
           this.later(t, () => {
@@ -594,6 +603,11 @@ export const climaxMethods = {
           });
         }
         if (se) this.emit('se', { id: se, delay: t, gain: 0.8 + 0.1 * Math.min(3, i), tx: unit.tx, ty: unit.ty });
+        else if (contact >= 0.7) {   // 押し当てのたびに、型と部位に合った接触の音を小さく（台本の音の下に。2026-12-02）
+          const cse = motion === 'suck' ? 'bindSuck' : motion === 'grind' ? 'rub' : motion === 'sandwich' ? (a === 'thigh' || a === 'foot' ? 'thighSquish' : 'pafuDrain')
+            : a === 'hip' ? 'hipBounce' : a === 'foot' ? 'soleStep' : a === 'hand' ? 'pamperPat' : a === 'mouth' ? 'kissAir' : 'bustRub';   // 台本がよく鳴らす音（pafuBounce など）とは重ねない
+          this.emit('se', { id: cse, delay: t, gain: 0.38 + 0.05 * P, tx: unit.tx, ty: unit.ty, params: { progress: rel.length > 1 ? i / (rel.length - 1) : 1 } });
+        }
         // 拍ごと：揺れの代わりに、型ごとのやわらかい粒（ハート・吐息・光）
         this.later(t, () => this.strikeBeatSoftFx(motion, hb, main, P, i));
         // 大技から：1 拍目に、桃色のハートの渦（前は白い閃光と集中線）
@@ -638,6 +652,13 @@ export const climaxMethods = {
       case 'smother':
         this.fx({ type: 'wash', color: main, alpha: 0.1 + 0.02 * P, mode: 'edge', life: 0.7, inSec: 0.2 });
         this.fx({ type: 'hearts', x: hb.x, y, count: 2 + P, size: 0.7, color: main });
+        break;
+      case 'sandwich':   // 挟み込み（2026-12-02）：左右から閉じる、桃色の弧
+        for (const sx of [-1, 1]) this.fx({ type: 'burst', x: hb.x + sx * 34, y, shapes: ['heart', 'dot'], colors: [main, '#ffd6ec'], count: 3 + P, speed: [20, 60], size: [4, 7], life: 0.6, gravity: -20, glow: true });
+        this.fx({ type: 'wash', color: main, alpha: 0.08 + 0.02 * P, mode: 'edge', life: 0.6, inSec: 0.15 });
+        break;
+      case 'suck':   // 吸い付き（2026-12-02）：主人公から、その子のほうへ吸い寄せられる粒
+        this.fx({ type: 'swirl', x: hb.x, y, shapes: ['dot', 'heart'], colors: ['#ffffff', main], count: 6 + 2 * P, r0: 70, r1: 6, turns: 0.9, life: 0.6, size: [2, 5], glow: true });
         break;
       default:
         this.fx({ type: 'ring', x: hb.x, y: y + 20, r: 30 + 4 * P, squash: 0.45, color: main, width: 2, alpha: 0.6, life: 0.5 });

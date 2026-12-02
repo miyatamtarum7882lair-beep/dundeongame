@@ -7,7 +7,6 @@
 // 座標は論理座標（1280×720）。描くのは gHires。
 import { charmMotion } from './soloSceneView.js';
 import { buildCharmCanvas } from './charmCanvas.js';
-import { ATTRS } from '../data/enemies.js';
 
 // チャームポイントを魅力的に見せる（2026-12-01）：部位ごとの、つやの流れる向き・光の粒・漂う飾り。
 //   どれもゆっくり現れて、ゆっくり消える（点滅させない）。画面全体は覆わない（絵のまわりだけ）
@@ -54,6 +53,9 @@ function glint(g, x, y, r, alpha, color) {
   g.restore();
 }
 
+// 画面のガラスに押し当てる度合い（2026-12-02）：拍のたびに、絵がこちら側のガラスに当たって潰れ、当たった所が照り・湿る
+const CONTACT = { press: 1, smother: 1, grind: 1, sandwich: 1, suck: 1, slam: 1, pop: 0.75, kiss: 0.7, charge: 0.6, caress: 0.55, sway: 0.5, whisper: 0.25, hypno: 0.25 };
+
 const W = 1280;
 const H = 720;
 const IN_SEC = 0.18;
@@ -90,7 +92,7 @@ export class CharmStrikeView {
     const blooms = (bloom ?? []).map((i) => beatAt[i]).filter((t) => t != null);
     const linger = ['sway', 'hypno', 'smother', 'whisper'].includes(motion) ? 0.35 : 0;   // ゆっくりの型は、少し長く残す
     const total = beatAt.at(-1) + 0.45 + OUT_SEC + (blooms.length ? 0.35 : 0) + linger;
-    this.active = { id, speciesId, attr, t: 0, total: total + (press > 0 ? 0.4 : 0), beatAt, blooms, charge, press, slam, motion, size, side, color, canvas: null, power: Math.max(0, Math.min(4, power ?? 1)) };
+    this.active = { seq0: Math.random() * 6, id, speciesId, attr, t: 0, total: total + (press > 0 ? 0.4 : 0), beatAt, blooms, charge, press, slam, motion, size, side, color, canvas: null, power: Math.max(0, Math.min(4, power ?? 1)) };
     try {
       const img = await this.loadPortrait(speciesId, attr);   // チャームポイントごとの別の画像（2026-12-01）
       if (!img || this.active?.id !== id) return;
@@ -221,6 +223,10 @@ export class CharmStrikeView {
         return { dx: 0, dy: -8 * Math.sin(t * 2.4), rot: 0, scale: 1 + 0.08 * kick };
       case 'whisper':
         return { dx: w * 0.12 * prog, dy: -w * 0.03 * prog + 4 * Math.sin(t * 2), rot: -0.05 * prog, scale: 1 + 0.1 * prog };
+      case 'sandwich':
+        return { dx: 0, dy: w * 0.02 * Math.sin(t * 2.2), rot: 0, scale: 1 + 0.05 * prog + 0.03 * kick };
+      case 'suck':
+        return { dx: 0, dy: -5 * Math.sin(t * 3), rot: 0, scale: 1 + 0.16 * prog + 0.05 * kick };
       case 'caress': {
         const next = a.beatAt.find((b) => b > t);
         const prev = [...a.beatAt].reverse().find((b) => b <= t);
@@ -275,6 +281,160 @@ export class CharmStrikeView {
     }
   }
 
+  /** 挟み込み・吸い付きの、後ろの靄（2026-12-02） */
+  drawSqueezeBack(g, a, cx, cy, s, alpha) {
+    const prog = this.progressOf(a);
+    const kick = Math.min(1, this.kickAt(a));
+    g.save();
+    if (a.motion === 'sandwich') {
+      const close = 0.3 + 0.5 * prog + 0.2 * kick;
+      for (const side of [-1, 1]) {
+        const x0 = side < 0 ? 0 : W;
+        const x1 = cx + side * W * (0.5 - 0.32 * close);
+        const grd = g.createLinearGradient(x0, 0, x1, 0);
+        grd.addColorStop(0, `rgba(120, 10, 70, ${((0.35 + 0.2 * close) * alpha).toFixed(3)})`);
+        grd.addColorStop(1, 'rgba(120, 10, 70, 0)');
+        g.fillStyle = grd;
+        g.fillRect(Math.min(x0, x1), 0, Math.abs(x1 - x0), H);
+      }
+    } else if (a.motion === 'suck') {
+      const inner = Math.min(W, H) * (0.5 - 0.22 * prog - 0.06 * kick);
+      const v = g.createRadialGradient(cx, cy, Math.max(40, inner), cx, cy, Math.max(W, H) * 0.75);
+      v.addColorStop(0, 'rgba(110, 0, 60, 0)');
+      v.addColorStop(1, `rgba(110, 0, 60, ${((0.25 + 0.3 * prog) * alpha).toFixed(3)})`);
+      g.fillStyle = v;
+      g.fillRect(0, 0, W, H);
+    }
+    g.restore();
+  }
+
+  /** ガラスに押し当てる度合い（0〜1）：拍の押し込みと、型ごとの強さ */
+  contactAt(a, kick) {
+    return Math.min(1, kick) * (CONTACT[a.motion] ?? 0.6);
+  }
+
+  /** 当たった所（絵の座標）：照り・潰れた接地の輪郭・湿り（拍が進むほど、湿りの粒が増えて残る） */
+  drawContact(g, a, s, alpha, ck) {
+    const f = a.canvas.focus ?? { u: 0.5, v: 0.5 };
+    const fx = (f.u - 0.5) * s;
+    const fy = (f.v - 0.5) * s;
+    const done = a.beatAt.filter((b) => b <= a.t).length;
+    g.save();
+    if (ck > 0.03) {
+      g.globalCompositeOperation = 'lighter';
+      const r = s * (0.22 + 0.12 * ck);
+      const glow = g.createRadialGradient(fx, fy, 0, fx, fy, r);
+      glow.addColorStop(0, `rgba(255, 235, 245, ${(0.2 * ck * alpha).toFixed(3)})`);
+      glow.addColorStop(0.6, `rgba(255, 150, 200, ${(0.08 * ck * alpha).toFixed(3)})`);
+      glow.addColorStop(1, 'rgba(255, 120, 190, 0)');
+      g.fillStyle = glow;
+      g.fillRect(fx - r, fy - r, r * 2, r * 2);
+      g.globalCompositeOperation = 'source-over';
+      // 潰れて平らになった所の、ガラスの照り（横長の輪郭と、斜めの光の筋）
+      g.globalAlpha = alpha * 0.45 * ck;
+      g.strokeStyle = '#fff3f9';
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.ellipse(fx, fy, s * 0.24 * (0.8 + 0.3 * ck), s * 0.11 * (0.8 + 0.3 * ck), 0, Math.PI * 1.05, Math.PI * 1.95);
+      g.stroke();
+      g.globalAlpha = alpha * 0.3 * ck;
+      g.lineWidth = 5;
+      g.beginPath();
+      g.moveTo(fx - s * 0.3, fy - s * 0.18);
+      g.lineTo(fx - s * 0.05, fy - s * 0.26);
+      g.stroke();
+    }
+    // 湿り：押し当てるたびに、ガラスに粒が増える（消えずに残る）
+    const n = Math.min(16, done * 3);
+    for (let i = 0; i < n; i++) {
+      const ang = i * 2.399 + a.seq0;
+      const rr = s * (0.16 + 0.2 * ((i * 0.618 + a.seq0) % 1));
+      const x = fx + Math.cos(ang) * rr;
+      const y = fy + Math.sin(ang) * rr * 0.75 + Math.min(14, (a.t - (a.beatAt[Math.floor(i / 3)] ?? a.t)) * 6);   // ゆっくり垂れる
+      const rad = 2 + (i % 4);
+      g.globalAlpha = alpha * 0.7;
+      const d = g.createRadialGradient(x - rad * 0.3, y - rad * 0.3, 0, x, y, rad);
+      d.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+      d.addColorStop(0.6, 'rgba(255, 200, 225, 0.45)');
+      d.addColorStop(1, 'rgba(255, 170, 210, 0)');
+      g.fillStyle = d;
+      g.beginPath();
+      g.arc(x, y, rad, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+  }
+
+  /** 挟み込み：左右から 2 枚（左は鏡写し）が閉じて、真ん中で押しつぶす。閉じた所に、濃い桃色の谷 */
+  drawSandwich(g, a, s, alpha, kick) {
+    const prog = this.progressOf(a);
+    const close = Math.min(1, 0.25 + 0.45 * prog + 0.45 * Math.min(1, kick));
+    const off = s * (0.6 - 0.36 * close);
+    const sz = s * 0.9;
+    for (const side of [-1, 1]) {
+      g.save();
+      g.translate(side * off, 0);
+      g.scale(side * (1 + 0.05 * close), 1 - 0.03 * close);   // 押しつぶされて、少し横に広がる
+      g.drawImage(a.canvas, -sz / 2, -sz / 2, sz, sz);
+      g.restore();
+    }
+    // 真ん中の谷：閉じるほど細く・濃く
+    const vw = s * (0.16 - 0.1 * close);
+    const grd = g.createLinearGradient(-vw, 0, vw, 0);
+    grd.addColorStop(0, 'rgba(120, 10, 60, 0)');
+    grd.addColorStop(0.5, `rgba(120, 10, 60, ${(0.35 * close * alpha).toFixed(3)})`);
+    grd.addColorStop(1, 'rgba(120, 10, 60, 0)');
+    g.fillStyle = grd;
+    g.fillRect(-vw, -sz * 0.45, vw * 2, sz * 0.9);
+  }
+
+  /** 吸い付き：当たった所が、中心へ吸い寄せられる（絵のその部分だけ、すぼまる）。吸い寄せる輪が、内へ流れる */
+  drawSuckPinch(g, a, s, alpha, kick) {
+    const f = a.canvas.focus ?? { u: 0.5, v: 0.5 };
+    const fx = (f.u - 0.5) * s;
+    const fy = (f.v - 0.5) * s;
+    const pull = Math.min(1, kick) * 0.16;
+    const r = s * 0.2;
+    if (pull > 0.005) {
+      g.save();
+      g.beginPath();
+      g.arc(fx, fy, r, 0, Math.PI * 2);
+      g.clip();
+      g.translate(fx, fy);
+      g.scale(1 - pull, 1 - pull);
+      g.translate(-fx, -fy);
+      g.drawImage(a.canvas, -s / 2, -s / 2, s, s);
+      g.restore();
+    }
+    g.save();
+    for (let k = 0; k < 3; k++) {
+      const u = (a.t * 1.5 + k / 3) % 1;
+      g.globalAlpha = alpha * 0.5 * u;
+      g.strokeStyle = k % 2 ? '#ffffff' : a.color;
+      g.lineWidth = 2 + 2 * u;
+      g.beginPath();
+      g.ellipse(fx, fy, r * (1.9 - 1.6 * u), r * (1.5 - 1.25 * u), 0, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.restore();
+  }
+
+  /** ぐりぐり：押し当てたまま擦りつけた、残像 */
+  drawGrindTrail(g, a, s, alpha, kick) {
+    const on = Math.min(1, kick);
+    if (on < 0.05) return;
+    const t = a.t;
+    const x0 = Math.cos(t * 9) * 10 * on;
+    const y0 = Math.sin(t * 9) * 6 * on;
+    g.save();
+    for (let k = 1; k <= 3; k++) {
+      const tk = t - 0.035 * k;
+      g.globalAlpha = alpha * 0.16 / k;
+      g.drawImage(a.canvas, -s / 2 + Math.cos(tk * 9) * 10 * on - x0, -s / 2 + Math.sin(tk * 9) * 6 * on - y0, s, s);
+    }
+    g.restore();
+  }
+
   /** 型ごとの、絵の手前の粒（拍に合わせて：唇のハート・吐息の波紋・撫でた跡の光・揺れからこぼれるハート） */
   drawMotionFront(g, a, cx, cy, s, alpha) {
     const t = a.t;
@@ -285,7 +445,23 @@ export class CharmStrikeView {
       const d = t - b;
       if (d < 0 || d > 1.1) continue;
       const u = d / 1.1;
-      if (a.motion === 'kiss') {
+      if (a.motion === 'suck' && b === a.beatAt.at(-1) && d > 0.25) {
+        // ちゅぽっ：吸い付いていたのが離れる（外へ広がる輪と、湿った粒）
+        const v = Math.min(1, (d - 0.25) / 0.6);
+        g.globalAlpha = alpha * (1 - v);
+        g.strokeStyle = a.color;
+        g.lineWidth = 5 * (1 - v) + 1;
+        g.beginPath();
+        g.ellipse(cx, cy, s * (0.15 + 0.5 * v), s * (0.11 + 0.36 * v), 0, 0, Math.PI * 2);
+        g.stroke();
+        g.fillStyle = '#ffe3f0';
+        for (let k = 0; k < 8; k++) {
+          const ang = k * 0.785 + b;
+          g.beginPath();
+          g.arc(cx + Math.cos(ang) * s * 0.4 * v, cy + Math.sin(ang) * s * 0.3 * v + 40 * v * v, 3 + 2 * (1 - v), 0, Math.PI * 2);
+          g.fill();
+        }
+      } else if (a.motion === 'kiss') {
         g.globalAlpha = alpha * (1 - u) * 0.9;
         g.fillStyle = a.color;
         g.font = `bold ${Math.round(30 + 90 * u)}px sans-serif`;
@@ -448,19 +624,7 @@ export class CharmStrikeView {
         glint(g, x, y, s * 0.016 * (0.6 + 0.6 * k), alpha * k * 0.8, a.color);
       }
     }
-    // 名札：絵の下に、部位の名前（いま、どこで責められているか）
-    const label = G.label ?? ATTRS[a.attr]?.label;
-    if (label) {
-      const fade = Math.min(1, a.t / 0.4);
-      g.globalAlpha = alpha * fade * 0.92;
-      g.font = `bold ${Math.round(Math.max(18, s * 0.055))}px sans-serif`;
-      g.lineWidth = 4;
-      g.strokeStyle = 'rgba(70, 0, 40, 0.75)';
-      const ty = cy + s * 0.44;
-      g.strokeText(`♡ ${label} ♡`, cx, ty);
-      g.fillStyle = '#fff0f7';
-      g.fillText(`♡ ${label} ♡`, cx, ty);
-    }
+    // （2026-12-02：絵の下の、部位の名札「♡ 胸 ♡」は無くした）
     g.restore();
   }
 
@@ -525,6 +689,7 @@ export class CharmStrikeView {
       g.restore();
     }
     this.drawMotionBack(g, a, cx, cy, s, alpha);
+    if (a.motion === 'sandwich' || a.motion === 'suck') this.drawSqueezeBack(g, a, cx, cy, s, alpha);   // 挟み込み・吸い付き（2026-12-02）
     this.drawGlamourBack(g, a, cx, cy, s, alpha, kick);   // チャームポイントを魅力的に：後光とハートの縁（2026-12-01）
     g.save();
     // 押し付けられた瞬間：画面のまわりが桃色に滲む
@@ -535,19 +700,24 @@ export class CharmStrikeView {
       g.fillStyle = grad;
       g.fillRect(0, 0, W, H);
     }
+    const ck = this.contactAt(a, kick);   // ガラスに押し当てる度合い（2026-12-02）
     g.globalAlpha = alpha;
     g.translate(cx, cy);
     g.rotate((m.rot ?? 0) + mp.rot);
-    g.scale(m.sx, m.sy);
+    g.scale(m.sx * (1 + 0.08 * ck), m.sy * (1 - 0.045 * ck));   // ガラスに押し当てられて、横に潰れて広がる
+    if (a.motion === 'grind') this.drawGrindTrail(g, a, s, alpha, kick);
     g.shadowColor = a.color;
     g.shadowBlur = (24 + 30 * Math.min(1, kick)) * (0.8 + 0.2 * P);
-    g.drawImage(a.canvas, -s / 2, -s / 2, s, s);
+    if (a.motion === 'sandwich') this.drawSandwich(g, a, s, alpha, kick);
+    else g.drawImage(a.canvas, -s / 2, -s / 2, s, s);
     g.shadowBlur = 0;
-    this.drawGlamourOn(g, a, s, alpha, kick);   // つやが流れ、部位がきらめく（2026-12-01）
+    if (a.motion !== 'sandwich') this.drawGlamourOn(g, a, s, alpha, kick);   // つやが流れ、部位がきらめく（2026-12-01）
+    if (a.motion === 'suck') this.drawSuckPinch(g, a, s, alpha, kick);
+    if (a.motion !== 'sandwich') this.drawContact(g, a, s, alpha, ck);   // 当たった所の照り・湿り
     // 押し付けた瞬間：白く光る
-    if (kick > 0.05) {
+    if (kick > 0.05 && a.motion !== 'sandwich') {
       g.globalCompositeOperation = 'lighter';
-      g.globalAlpha = alpha * Math.min(0.22, (0.16 + 0.02 * P) * kick);   // 2026-11-28：白い光は控えめに（強い技でも、衝撃にしない）
+      g.globalAlpha = alpha * Math.min(0.14, (0.1 + 0.01 * P) * kick);   // 2026-11-28：白い光は控えめに（2026-12-02：押し当ての照りが増えたので、さらに控えめ）
       g.drawImage(a.canvas, -s / 2, -s / 2, s, s);
       g.globalCompositeOperation = 'source-over';
     }

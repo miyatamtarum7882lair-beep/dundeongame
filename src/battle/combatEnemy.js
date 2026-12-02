@@ -1633,7 +1633,7 @@ export const enemyMethods = {
     const name = DEFEAT_SKILLS[skillId]?.name ?? SKILL_STAGES[skillId]?.name ?? '';
     const fx = strikeFxOf(skillId, { name, def: SKILL_DEFS[skillId] ?? {}, nums: this.B.skills[skillId] ?? {} });
     const girl = e ? this.B.charmStrike.byGirl?.[e.speciesId]?.status : null;
-    const soft = fx.motion === 'press' || fx.motion === 'smother' || fx.motion === 'grind';
+    const soft = fx.motion === 'press' || fx.motion === 'smother' || fx.motion === 'grind' || fx.motion === 'sandwich' || fx.motion === 'suck';
     return { ...fx, status: fx.status ?? (soft ? girl ?? null : null) };
   },
 
@@ -1649,8 +1649,8 @@ export const enemyMethods = {
     const at = plan.at ?? [0];
     const minGap = at.length > 1 ? Math.min(...at.slice(1).map((t, i) => t - at[i])) : 1.2;
     const m = plan.motion ?? 'pop';
-    if (m === 'press' || m === 'smother' || m === 'grind') {
-      const max = m === 'smother' ? S.smother?.sinkSec ?? 0.8 : S.press?.sinkSec ?? 0.5;
+    if (m === 'press' || m === 'smother' || m === 'grind' || m === 'sandwich' || m === 'suck') {   // 挟み込み・吸い付き（2026-12-02）も、拍ごとに沈み込む
+      const max = m === 'smother' || m === 'sandwich' ? S.smother?.sinkSec ?? 0.8 : S.press?.sinkSec ?? 0.5;
       const sink = Math.max(0.12, Math.min(max, minGap * 0.8));
       return { ...plan, style: 'press', sink, lead: plan.lead + sink * 0.6 };
     }
