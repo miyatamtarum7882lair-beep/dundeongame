@@ -76,7 +76,7 @@ function drawWeaponIcon(g, hero, font) {
 }
 
 // 高解像度層（gHires）に描く
-export function drawExploreHud(g, exp, B) {
+export function drawExploreHud(g, exp, B, { shiftY = 0 } = {}) {   // shiftY：左上の枠が多いとき、堕ち度ごと下へ（2026-12-02）
   const run = exp.save.currentRun;
   const hero = run.hero;
   const total = exp.dcfg?.floorsPerDungeon ?? B.dungeon.floorsPerDungeon;
@@ -222,9 +222,9 @@ export function drawExploreHud(g, exp, B) {
     const t = `♡ 連続絶頂 ×${(run.climaxChain ?? 1) + 1} まで、あと ${left} ターン`;
     g.lineWidth = 3;
     g.strokeStyle = 'rgba(0, 0, 0, 0.85)';
-    g.strokeText(t, 16, 212);   // 堕ち度のハートの下
+    g.strokeText(t, 16, 212 + shiftY);   // 堕ち度のハートの下
     g.fillStyle = left <= 3 ? '#ff4fa3' : '#ffb3d9';
-    g.fillText(t, 16, 212);
+    g.fillText(t, 16, 212 + shiftY);
     g.restore();
   }
   // こぼれ連鎖の残り（2026-11-29）：「💧 こぼれ連鎖 ×N　×N+1 まで、あと M ターン」（こぼれるたびに、猶予が戻る）
@@ -234,7 +234,7 @@ export function drawExploreHud(g, exp, B) {
     const since = ch ? (exp.turnCount ?? 0) - ch.turn : Infinity;
     if (K && ch && since <= K.chainTurns && !exp.base) {
       const left = K.chainTurns - since;
-      const y = sinceClimax >= 0 && sinceClimax <= B.climax.chainTurns ? 230 : 212;
+      const y = (sinceClimax >= 0 && sinceClimax <= B.climax.chainTurns ? 230 : 212) + shiftY;
       const t = ch.n >= K.maxChain ? `♡ こぼれ連鎖 ×${ch.n}（いちばん上）……あと ${left} ターン` : `♡ こぼれ連鎖 ×${ch.n}　×${ch.n + 1} まで、あと ${left} ターン`;
       g.save();
       g.font = `bold 13px ${B.ui.fontFamily}`;

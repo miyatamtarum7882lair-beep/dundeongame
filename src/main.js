@@ -2254,7 +2254,7 @@ function hudButtonAt(x, y) {
     pushExploreAction({ action: 'item', itemId: s.id, source: 'pointer' });
     return true;
   }
-  if (s?.kind === 'relic' || s?.kind === 'relicMore') {
+  if (s?.kind === 'relic' || s?.kind === 'relicMore' || s?.kind === 'gear') {
     openStatus();   // レリック：ステータス画面で、効き目と呪いを見る
     return true;
   }
@@ -2394,7 +2394,8 @@ function render() {
   world.drawDarkness(gHires);
   world.drawDusk(gHires);   // 夕暮れの野ばら
   world.drawWarnTiles(gHires);    // 予告のマス（シーフちゃんの背中 など）
-  world.drawHeroBadges(gHires);   // 主人公の頭の上の札（女の子の内部値）
+  world.drawHeroBadges(gHires);
+  world.drawGearOwners(gHires);   // 付けられ物を付けた子の印・リードの紐（2026-12-02）   // 主人公の頭の上の札（女の子の内部値）
   world.drawDreamFog(gHires);   // 夢の霧（視界を奪う技）
   effects.drawAttackTiles(gHires);
   effects.drawPointerTile(gHires);
@@ -2413,7 +2414,7 @@ function render() {
   if (surroundK > 0.01) drawSurroundVignette(gHires, surroundK);   // 包囲：画面が狭く暗く（2026-11-30。HUD の下）
   kissMarks.draw(gHires);
   if (save.settings.showMinimap) drawMinimap(gHires, exploration, B);
-  drawExploreHud(gHires, exploration, B);
+  drawExploreHud(gHires, exploration, B, { shiftY: Math.max(0, hud.bottom + 14 - B.corruptionUi.y) });   // 左上の枠（付けられ物など）が多いと、下へ
   // 拘束中と、技名の帯（必殺技など）が出ている間は、レベルをいちばん上に描く（下）。帯や暗幕に隠れないように
   const levelOnTop = Boolean(combat.bound) || Boolean(skillHud.banner);
   if (!levelOnTop) levelHud.draw(gHires, combat.hs, B.ui.fontFamily);

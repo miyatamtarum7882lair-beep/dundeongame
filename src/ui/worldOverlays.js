@@ -5,6 +5,7 @@
 import { FLOOR_TRAPS } from '../data/floorTraps.js';
 import { viewZoom } from './viewZoom.js';
 import { HERO_BADGES } from '../data/stage1Rework.js';
+import { FORCED_GEAR } from '../data/forcedGear.js';
 
 export function createWorldOverlays({ B, save, combat, exploration, battleFx, clock, isTitle }) {
   /**
@@ -878,6 +879,9 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     // 果てる宣言（メイドさん など）：あと何回か・抗った回数を、いちばん上に
     const d = combat.declare;
     if (d) list.unshift({ label: '宣言', color: d.color ?? '#9fe3ff', count: true, declare: d, max: () => d.max });
+    // 付けられ物（デメリット装備。2026-12-02）：付けられているあいだ、いつも札を出す
+    const gears = (run.relics ?? []).filter((r) => r.forced && FORCED_GEAR[r.id]);
+    if (gears.length) list.unshift({ label: '付けられ物', color: '#ff4f6a', gear: gears, max: () => 1 });
     const sealLeft = combat.heroSealed?.() ?? 0;   // お尻の封印
     if (sealLeft) list.unshift({ label: '封印', color: run.heroSeal.color ?? '#7755ff', seal: { left: sealLeft, items: run.heroSeal.items }, max: () => sealLeft });
     if (!list.length) return;
@@ -889,10 +893,10 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     list.slice(0, 4).forEach((b, i) => {
-      const v = b.declare ? b.declare.left : b.seal ? b.seal.left : meters[b.key] ?? 0;
+      const v = b.gear ? 1 : b.declare ? b.declare.left : b.seal ? b.seal.left : meters[b.key] ?? 0;
       const max = b.max(B);
-      const full = b.seal ? true : b.declare ? v <= 1 : b.countdown ? v <= 1 : v >= max;
-      const text = b.seal ? `🔒 封印：${b.seal.items ? 'スキル・アイテム' : 'スキル'}（あと ${v}）` : b.declare ? `宣言：あと ${v} 回（抗い ${b.declare.resist}/${b.declare.need}）` : b.count ? `${b.label} ${Math.floor(v)}${b.countdown ? '' : `/${max}`}` : full && b.full ? b.full : `${b.label} ${Math.round(v)}`;
+      const full = b.gear ? true : b.seal ? true : b.declare ? v <= 1 : b.countdown ? v <= 1 : v >= max;
+      const text = b.gear ? `⛓ ${b.gear.map((r) => FORCED_GEAR[r.id].icon + FORCED_GEAR[r.id].name).join('・')}` : b.seal ? `🔒 封印：${b.seal.items ? 'スキル・アイテム' : 'スキル'}（あと ${v}）` : b.declare ? `宣言：あと ${v} 回（抗い ${b.declare.resist}/${b.declare.need}）` : b.count ? `${b.label} ${Math.floor(v)}${b.countdown ? '' : `/${max}`}` : full && b.full ? b.full : `${b.label} ${Math.round(v)}`;
       const w = Math.max(70, g.measureText(text).width + 18);
       const x = top.x - w / 2;
       const y = top.y - 22 * (i + 1);
@@ -915,6 +919,56 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       g.fillStyle = full ? b.color : '#ffe9f4';
       g.fillText(text, top.x, y);
     });
+    g.restore();
+  }
+
+  /**
+   * 付けた子の印（2026-12-02）：付けられ物を付けた子の頭の上に「⛓ 倒すと外れる」。首輪とリードは、その子まで紐を描く
+   */
+  function drawGearOwners(g) {
+    if (isTitle() || !exploration.map || exploration.base) return;
+    const gears = (save.currentRun.relics ?? []).filter((r) => r.forced && FORCED_GEAR[r.id]);
+    if (!gears.length) return;
+    const hero = exploration.hero;
+    const t = clock.time;
+    g.save();
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const byOwner = new Map();
+    for (const r of gears) byOwner.set(r.by, [...(byOwner.get(r.by) ?? []), r]);
+    for (const [id, list] of byOwner) {
+      const u = exploration.units.find((x) => x.id === id && x.hp > 0);
+      if (!u || !exploration.map.isVisible(u.tx, u.ty)) continue;
+      const head = battleFx.toScreen(combat.body(u).x, combat.head(u).y - 58);
+      const text = `⛓ ${list.map((r) => FORCED_GEAR[r.id].icon).join('')} 倒すと外れる`;
+      g.font = `bold 12px ${B.ui.fontFamily}`;
+      const w = g.measureText(text).width + 14;
+      g.globalAlpha = 0.92;
+      g.fillStyle = 'rgba(60, 6, 20, 0.88)';
+      g.beginPath();
+      g.roundRect(head.x - w / 2, head.y - 9, w, 18, 9);
+      g.fill();
+      g.strokeStyle = '#ff4f6a';
+      g.lineWidth = 1.5;
+      g.stroke();
+      g.globalAlpha = 1;
+      g.fillStyle = '#ffd6e0';
+      g.fillText(text, head.x, head.y);
+      // 首輪とリード：主人公の首から、その子の手まで、たるんだ紐
+      if (list.some((r) => FORCED_GEAR[r.id].eff?.leash) && hero) {
+        const a = battleFx.toScreen(combat.body(hero).x, combat.head(hero).y + 22);
+        const b2 = battleFx.toScreen(combat.body(u).x, combat.body(u).y - 10);
+        const sag = 30 + 6 * Math.sin(t * 2);
+        g.strokeStyle = 'rgba(255, 79, 106, 0.85)';
+        g.lineWidth = 2.5;
+        g.setLineDash([6, 4]);
+        g.beginPath();
+        g.moveTo(a.x, a.y);
+        g.quadraticCurveTo((a.x + b2.x) / 2, (a.y + b2.y) / 2 + sag, b2.x, b2.y);
+        g.stroke();
+        g.setLineDash([]);
+      }
+    }
     g.restore();
   }
 
@@ -1186,5 +1240,5 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     g.restore();
   }
 
-  return { drawEarLocks, drawNightTint, drawFloorTraps, drawPickups, drawSpecialTiles, drawWarnTiles, drawHeroBadges, drawDusk, drawDarkness, drawDreamFog, drawTraps, drawPairBonds };
+  return { drawEarLocks, drawNightTint, drawFloorTraps, drawPickups, drawSpecialTiles, drawWarnTiles, drawHeroBadges, drawGearOwners, drawDusk, drawDarkness, drawDreamFog, drawTraps, drawPairBonds };
 }

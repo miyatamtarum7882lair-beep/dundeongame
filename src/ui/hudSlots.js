@@ -5,6 +5,8 @@
 import { RUN_SKILLS_BY_ID } from '../data/runSkills.js';
 import { ITEMS, ITEM_IDS } from '../data/shopCatalog.js';
 import { heldRelics, relicDef } from '../battle/relicSystem.js';
+import { FORCED_GEAR } from '../data/forcedGear.js';
+import { ENEMIES_BY_ID } from '../data/enemies.js';
 
 /**
  * @param {object} o
@@ -26,7 +28,7 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase 
     const ready = o.ready;
     const pulse = ready && o.glow ? 0.5 + 0.5 * Math.sin(clock.time * 3) : 0;
     g.save();
-    g.fillStyle = 'rgba(20, 14, 30, 0.9)';
+    g.fillStyle = o.chain ? 'rgba(60, 6, 20, 0.92)' : 'rgba(20, 14, 30, 0.9)';   // 付けられ物：暗い赤
     g.strokeStyle = ready ? o.color : 'rgba(160, 160, 190, 0.6)';
     g.lineWidth = o.hover ? 3 : 2;
     g.shadowColor = o.color;
@@ -36,6 +38,16 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase 
     g.fill();
     g.stroke();
     g.shadowBlur = 0;
+    if (o.chain) {   // 付けられ物：外側に、鎖の輪の点線
+      g.save();
+      g.setLineDash([4, 3]);
+      g.lineWidth = 2;
+      g.strokeStyle = 'rgba(255, 200, 210, 0.8)';
+      g.beginPath();
+      g.roundRect(x - 3, y - 3, size + 6, size + 6, 9);
+      g.stroke();
+      g.restore();
+    }
     g.font = `bold 17px ${B.ui.fontFamily}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
@@ -132,8 +144,30 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase 
       drawSlot(g, x, iy, { icon: ITEMS[id].icon ?? '◇', color: '#ffb3d9', ready: combat.eco.canUseItem(id), glow: false, wait: 0, corner: `×${n}`, hover: hov?.kind === 'item' && hov.id === id, sealed: combat.heroSealed?.({ items: true }) ?? 0 });
     });
     // レリック（カーソルを合わせると、効き目と呪いの代償。クリックでステータス画面）。同じ物はまとめて ×n、8 つで折り返す
-    const ry = items.length ? iy + size + 6 : iy;
-    const held = heldRelics(save.currentRun, B);
+    let ry = items.length ? iy + size + 6 : iy;
+    // 付けられ物（デメリット装備。2026-12-02）：レリックとは別の段に、赤い鎖の枠で。角に「あと何階で外れるか」
+    const gears = (save.currentRun.relics ?? []).filter((r) => r.forced && FORCED_GEAR[r.id]);
+    if (gears.length) {
+      g.save();
+      g.font = `bold 11px ${B.ui.fontFamily}`;
+      g.textAlign = 'left';
+      g.textBaseline = 'middle';
+      g.fillStyle = '#ff4f6a';
+      g.fillText('⛓ 付けられている（デメリット）', SLOT.x, ry + 6);
+      g.restore();
+      ry += 14;
+      const need = B.forcedGear?.floorsToLoosen ?? 2;
+      gears.forEach((r, i) => {
+        const def = FORCED_GEAR[r.id];
+        const x = SLOT.x + (i % 8) * (size + gap);
+        const y = ry + Math.floor(i / 8) * (size + 6);
+        const left = Math.max(0, need - ((save.currentRun.floor ?? 1) - (r.floor ?? 1)));
+        slots.push({ kind: 'gear', id: r.id, gear: r, x, y, w: size, h: size });
+        drawSlot(g, x, y, { icon: def.icon ?? '⛓', color: '#ff4f6a', ready: true, glow: true, wait: 0, corner: `${left}階`, hover: hov?.kind === 'gear' && hov.gear === r, chain: true });
+      });
+      ry += Math.ceil(gears.length / 8) * (size + 6);
+    }
+    const held = heldRelics({ relics: (save.currentRun.relics ?? []).filter((r) => !r.forced) }, B);
     const RELIC_ROWS = 2;
     const cap = 8 * RELIC_ROWS;
     const shown = held.length > cap ? held.slice(0, cap - 1) : held;
@@ -178,6 +212,17 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase 
       color = '#d9a6ff';
       sub = 'すべては、ステータス画面で見られる';
       desc = r.rest.map((h) => `${h.def.icon} ${h.def.name}${h.n > 1 ? ` ×${h.n}` : ''}${h.def.cursed ? '（呪い）' : ''}`).join('・');
+    } else if (r.kind === 'gear') {
+      // 付けられ物（2026-12-02）：誰に付けられたか・どうすれば外れるか
+      const def = FORCED_GEAR[r.id];
+      const by = combat.exp?.units?.find((u) => u.id === r.gear.by && u.hp > 0);
+      const name = by?.name ?? ENEMIES_BY_ID[r.gear.sp]?.name ?? '女の子';
+      const need = B.forcedGear?.floorsToLoosen ?? 2;
+      const left = Math.max(0, need - ((save.currentRun.floor ?? 1) - (r.gear.floor ?? 1)));
+      title = `⛓ ${def.name}（付けられ物）`;
+      color = '#ff4f6a';
+      sub = `${name}に付けられた${by ? '（この階にいる）' : ''}`;
+      desc = `【代償】${def.cost}。外し方：${name}を倒す／あと ${left} 階進むと、ゆるんで外れる（拠点に戻っても外れる）`;
     } else if (r.kind === 'relic') {
       const def = relicDef(r.id, B);
       const n = (save.currentRun.relics ?? []).filter((x) => x.id === r.id).length;
