@@ -30,7 +30,8 @@ for (const terrain of ['ballroom', 'chapel', 'portrait', 'shrine', 'bath']) {
     }
     assert.ok(seen[g.stairs.y * g.w + g.stairs.x], `${terrain}（${s}）：出口に行ける`);
     let lost = 0;
-    for (let k = 0; k < g.tiles.length; k++) if (g.tiles[k] !== TILE.WALL && !seen[k]) lost++;
+    const cellIn = new Set((g.cells ?? []).filter((c) => !c.open).flatMap((c) => c.inside.map((p) => p.y * g.w + p.x)));   // 地下室の閉じた牢の中（2026-12-02）
+    for (let k = 0; k < g.tiles.length; k++) if (g.tiles[k] !== TILE.WALL && !seen[k] && !cellIn.has(k)) lost++;
     assert.equal(lost, 0, `${terrain}（${s}）：どの床にも行ける`);
   }
 }
@@ -41,7 +42,7 @@ for (const terrain of ['ballroom', 'chapel', 'portrait', 'shrine', 'bath']) {
   assert.ok(has('chapel', (g) => g.deco.some((d) => d === DECO.BALCONY) && g.deco.some((d) => d === DECO.STEPS)), '礼拝堂：回廊と階段');
   assert.ok(has('shrine', (g) => g.height?.some((v) => v > 0)), '狐の社：高台');
   assert.ok(has('bath', (g) => g.height?.some((v) => v < 0)), '大浴場：低い湯船');
-  assert.ok(!has('lab', (g) => g.height), '研究室には、高さは無い');
+  assert.ok(!has('lab', (g) => g.height && !g.relief?.basement), '研究室には、高さは無い（地下室のほかは。2026-12-02）');
 }
 
 function setup(terrain) {
@@ -103,7 +104,7 @@ function ledgeOf(map) {
     const x = k % t.map.w;
     const y = Math.floor(k / t.map.w);
     if (!t.map.isWalkable(x, y)) continue;
-    if (!low && t.map.heightAt(x, y) < 0) low = { x, y };
+    if (!low && t.map.heightAt(x, y) === -1) low = { x, y };   // 湯船（-1）。地下室（もっと深い）は、灯りのある部屋なので除く（2026-12-02）
     if (!rim && t.map.heightAt(x, y) === 0 && t.map.decoAt(x, y) === DECO.STEAM) rim = { x, y };
   }
   assert.ok(low && rim);

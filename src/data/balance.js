@@ -337,11 +337,14 @@ export const B = deepFreeze(withStage1Rework({
     tall: { dungeon: 0.6, meadow: 0, district: 0.3, brothel: 0.6, minW: 7, minH: 6, wallMul: 1.9 },
     // 地下室（2026-12-02）：同じ階の中の、2 段低い部屋（出入りは入口の段から）。捧げの泉は、地下室があれば必ずそこに
     //   2026-12-02 作り直し：部屋のふちから 1 マス幅の下り階段（stairLen マス）→ depth 段低い地下室。奥に牢（はじめは空）。viewAt：この高さより下で、上の階が透ける
-    basement: { dungeon: 0.55, meadow: 0, district: 0.4, brothel: 0.5, depth: 6, stairLen: 3, viewAt: -2 },
+    basement: { dungeon: 0.55, meadow: 0, district: 0.4, brothel: 0.5, mansion: 0.35, depth: 6, stairLen: 3, viewAt: -2 },   // mansion：屋敷にも（パンストのお姉さんがいる階は、必ず掘ってみる）
     ambushChance: 0.6, ambushMax: 2, ambushMinLen: 7,
     sniper: { chance: 0.75, min: 1, max: 2, powerMul: 1.25, rangeAdd: 2 },
     ambush: { tell: 7, lines: ['はい、通せんぼ♡', 'うしろも、ふさいだよ？', 'ふたりで、はさんであげる♡', 'どっちに逃げる？ ……どっちもだめ♡'] }
   },
+  // 地下室の牢（2026-12-02。battle/combatCellar.js）：lockTurns ターンで扉がひらく・barHits 回の体当たりで格子が壊れる
+  //   rubMpRate・rubSpill：格子ごしの足の裏（パンストのお姉さん）／watchMpRate・watchers：見物する子／homeMul：地下室にいる番人の技の強さ
+  cellar: { lockTurns: 8, barHits: 3, rubMpRate: 0.04, rubSpill: 0.35, watchMpRate: 0.015, watchers: 3, homeMul: 1.4 },
   mansionHeight: { highSee: 3, lowSee: 2, perchChance: 0.6, perchSpawn: 0.25, perchMax: 3, push: { chance: 0.35, dist: 2, pinTurns: 1, spill: 1, cdTurns: 6 } },
   // 運ばれる先（2026-12-01。battle/combatCarryDest.js）：運べる子は、その階にある先へ運ぶ。prefer：子ごとの好きな行き先（無ければ、近い先）
   //   chance：大釜の予告の確率（泉は fountain.carryChance）／stepSec・maxSec：運ぶ速さ（距離の上限は無し。長い道のりは maxSec 秒に収まるよう速く。2026-12-01）

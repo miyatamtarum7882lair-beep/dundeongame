@@ -594,9 +594,12 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   }
   // 狩り場の起伏（2026-12-02）：高台・窪地・挟み撃ちの通路（屋敷・ボスの階・カジノには足さない）
   const RL = B.relief;
-  const relief = RL && !mansion && !bossGarden && terrain !== 'casino' && (RL.stages ?? []).includes(stageId ?? 'dungeon')
-    ? addRelief({ w, h, tiles, deco, rooms: brothel ? rooms.filter((r, k) => !brothel.doors?.some((d) => d.room === k)) : rooms, start, stairs, rnd, ri, R: RL, stageId: stageId ?? 'dungeon' }) : null;   // 大娼館の扉のある部屋（個室）には足さない
-  return { w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, district: district1, mansion, brothel, height: mansion?.height ?? relief?.height ?? null, relief,
+  const hoseHere = enemySpawns.some((s) => s.species === 'hoseOnee');   // 地下室の番人（パンストのお姉さん）がいる階は、地下室を掘ってみる
+  const relief = RL && mansion && !bossGarden
+    ? addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R: RL, stageId: 'mansion', baseHeight: mansion.height, onlyBasement: true, forceBasement: hoseHere })   // 屋敷：地下室だけ（2026-12-02）
+    : RL && !mansion && !bossGarden && terrain !== 'casino' && (RL.stages ?? []).includes(stageId ?? 'dungeon')
+    ? addRelief({ w, h, tiles, deco, rooms: brothel ? rooms.filter((r, k) => !brothel.doors?.some((d) => d.room === k)) : rooms, start, stairs, rnd, ri, R: RL, stageId: stageId ?? 'dungeon', forceBasement: hoseHere }) : null;   // 大娼館の扉のある部屋（個室）には足さない
+  return { w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, district: district1, mansion, brothel, height: relief?.height ?? mansion?.height ?? null, relief,
     terrain, cells: [...prisonCells, ...(relief?.basement?.cells ?? [])],   // 地下室の牢も（2026-12-02）
      goldSpots: prisonCells.filter((c) => c.open).map((c) => c.inside[0]), deadEnds: deadEnds.map((d) => ({ ...d.end, mouth: d.mouth ?? null })), bridges, bossSpot: bossGarden?.bossSpot ?? mansion?.throne ?? null, boss: Boolean(bossGarden),
     atrium: bossGarden?.perch ? { perch: bossGarden.perch, ground: bossGarden.ground, steps: bossGarden.steps } : null };

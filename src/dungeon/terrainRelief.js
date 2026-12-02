@@ -11,11 +11,11 @@ let OK_DECO = null;   // generate.js と互いに読み込むので、使うと�
 /**
  * @returns {{ height: Int8Array|null, daises: Array, hollows: Array, ambushes: Array }}
  */
-export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R, stageId = 'dungeon' }) {
+export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R, stageId = 'dungeon', baseHeight = null, onlyBasement = false, forceBasement = false }) {
   OK_DECO ??= new Set([DECO.NONE, DECO.GRASS, DECO.FLOWER, DECO.PATH, DECO.ROAD, DECO.PAVE, DECO.LANE, DECO.PLANK]);   // 街区の石畳・路地・板張りも
   const out = { height: null, daises: [], hollows: [], ambushes: [], hills: [], halls: [], tallMask: null, basement: null };
   if (!R) return out;
-  const height = new Int8Array(w * h);
+  const height = baseHeight ? Int8Array.from(baseHeight) : new Int8Array(w * h);   // 屋敷：もとの高さに重ねる
   const used = new Uint8Array(w * h);
   const at = (x, y) => y * w + x;
   const isStart = (x, y) => (start && start.x === x && start.y === y) || (stairs && stairs.x === x && stairs.y === y);
@@ -29,7 +29,8 @@ export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R,
   // 地下室（2026-12-02 に作り直し）：部屋のふちから、岩の中へ 1 マス幅の下り階段（1 マスで 2 段ずつ・stairLen マス）を掘り、
   //   その先に、6 段低い地下室を掘る。地下室の奥の壁ぞいに牢（2 マスずつ・鉄格子）。捧げの泉は、地下室のまん中（exploration.placeFountain）
   const BM = R.basement ?? {};
-  if (rnd() < (BM[stageId] ?? 0)) out.basement = carveCellar({ w, h, tiles, deco, rooms, start, stairs, height, used, rnd, BM });
+  if ((forceBasement && (BM[stageId] ?? 0) > 0) || rnd() < (BM[stageId] ?? 0)) out.basement = carveCellar({ w, h, tiles, deco, rooms, start, stairs, height, used, rnd, BM });
+  if (onlyBasement) { if (out.basement || baseHeight) out.height = height; return out; }   // 屋敷：地下室だけ（高さは、屋敷の高さに重ねる）
   const order = [...rooms].filter((r) => r.w >= 6 && r.h >= 5).sort(() => rnd() - 0.5);
   const place = (r, minW, maxW, minH, maxH) => {
     for (let k = 0; k < 8; k++) {
@@ -159,6 +160,22 @@ function carveCellar({ w, h, tiles, deco, rooms, start, stairs, height, used, rn
   const rock = (x, y) => x >= 1 && y >= 1 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.WALL && !used[at(x, y)];
   const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];
   const cand = [...rooms].filter((r) => r.w >= 3 && r.h >= 3 && !r.hall && !(start && inRect(r, start.x, start.y))).sort(() => rnd() - 0.5);
+  // 入口のマスは、始まりから歩いて行けること（閉じた牢の中などから掘らない）
+  const reach = new Uint8Array(w * h);
+  if (start) {
+    const q = [[start.x, start.y]];
+    reach[at(start.x, start.y)] = 1;
+    while (q.length) {
+      const [x, y] = q.pop();
+      for (const [dx, dy] of DIRS) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h || reach[at(nx, ny)] || tiles[at(nx, ny)] === TILE.WALL) continue;
+        reach[at(nx, ny)] = 1;
+        q.push([nx, ny]);
+      }
+    }
+  }
   for (const BW of [8, 5]) {
     const BD = BW === 8 ? 6 : 5;
     const mid = Math.floor(BW / 2);
@@ -169,7 +186,7 @@ function carveCellar({ w, h, tiles, deco, rooms, start, stairs, height, used, rn
         // 部屋のふちのまん中のマス
         const ex = fx ? (fx > 0 ? r.x + r.w - 1 : r.x) : r.x + Math.floor(r.w / 2);
         const ey = fy ? (fy > 0 ? r.y + r.h - 1 : r.y) : r.y + Math.floor(r.h / 2);
-        if (tiles[at(ex, ey)] !== TILE.FLOOR || (stairs && stairs.x === ex && stairs.y === ey)) continue;
+        if (tiles[at(ex, ey)] !== TILE.FLOOR || (stairs && stairs.x === ex && stairs.y === ey) || (start && !reach[at(ex, ey)])) continue;
         const G = (u, v) => ({ x: ex + fx * (L + 1 + v) + rx * (u - mid), y: ey + fy * (L + 1 + v) + ry * (u - mid) });   // 地下室の中（u：横・v：奥へ）
         const P = (k) => ({ x: ex + fx * (k + 1), y: ey + fy * (k + 1) });   // 階段の k マス目
         // 階段の両脇と、地下室＋まわり 1 マスが、ぜんぶ岩

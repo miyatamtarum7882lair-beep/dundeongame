@@ -31,7 +31,8 @@ for (let s = 1; s <= 24; s++) {
   for (const k of kinds) seen.add(k);
   const walk = (x, y) => x >= 0 && y >= 0 && x < g.w && y < g.h && g.tiles[y * g.w + x] !== TILE.WALL;
   const d = bfsDistances(g.w, g.h, walk, g.start.x, g.start.y);
-  for (let k = 0; k < g.tiles.length; k++) if (g.tiles[k] !== TILE.WALL) assert.ok(d[k] >= 0, '床はぜんぶつながる');
+  const cellIn = new Set((g.cells ?? []).filter((c) => !c.open).flatMap((c) => c.inside.map((p) => p.y * g.w + p.x)));   // 地下室の閉じた牢の中（2026-12-02）
+  for (let k = 0; k < g.tiles.length; k++) if (g.tiles[k] !== TILE.WALL && !cellIn.has(k)) assert.ok(d[k] >= 0, '床はぜんぶつながる');
   assert.ok(d[g.stairs.y * g.w + g.stairs.x] >= 0);
   for (const t of g.mansion.torii) assert.equal(g.deco[t.y * g.w + t.x], DECO.TORII);
   assert.ok(g.mansion.torii.length === 0 || g.mansion.torii.length >= 2, '鳥居は 2 つで 1 組');

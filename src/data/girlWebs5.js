@@ -84,7 +84,7 @@ const MECH = {
   maskedNun: [N('厳しい戒律', 'お仕置きに来る罪の数 -1', cfgAdd('kit.sinAt', -1, { min: 2 })), N('罪の重み', '罪 1 つごとの吸う量 +10%', cfgAdd('kit.sinDrain', 0.1, { max: 0.5 }))],
   glassSaint: [N('よく育つ', '技が当たるたびに、スライムが 2 ターン多く育つ', cfgAdd('kit.feedHit', 2, { max: 9 })), N('早咲き', '早咲きの儀を使える残りのターン +20', cfgAdd('kit.earlyAt', 20, { max: 90 })), N('苗床の母', '自分のスライムが育っているあいだの吸う量 +10%', cfgAdd('kit.slimeDrain', 0.1, { max: 0.6 }))],
   tamer: [N('すぐなつく', 'なつき度の上がる量 +6', cfgAdd('kit.tamePer', 6, { max: 30 })), N('忘れない', 'しつけのあと、なつき度が 20 多く残る', cfgAdd('kit.afterObey', 20, { max: 80 })), N('深い条件反射', '同じ技ほど効く上限 +20%', cfgAdd('kit.trainMax', 0.2, { max: 1 }))],
-  hoseOnee: [N('長い足置き', '足置きが 2 ターン長い', cfgAdd('kit.restTurns', 2, { max: 10 })), N('ねっとり足裏', 'くっついた雫 1 つごとの塗りこみ +10%', cfgAdd('kit.solePer', 0.1, { max: 0.6 }))],
+  hoseOnee: [N('長い足置き', '足置きが 2 ターン長い', cfgAdd('kit.restTurns', 2, { max: 10 })), N('地下の牢番', '牢の扉がひらくまで +3 ターン', cfgAdd('kit.cellar.lockTurns', 3, { max: 20 }))],   // 2026-12-02：地下室の番人
   milkMama: [N('ずっとちいさく', '小さくなるのが 2 ターン長い', cfgAdd('kit.shrinkTurns', 2, { max: 10 })), N('バブのしみこみ', 'バブ度のたまり方 +25%', cfgAdd('kit.babyMul', 0.25, { max: 2 })), N('ベビーサークルの吸い', 'ベビーサークルの中で吸う量 +3%', cfgAdd('kit.restMp', 0.03, { max: 0.2 }))],
   latexDoll: [N('はがれない', '密着が 2 ターン長い', cfgAdd('kit.stickTurns', 2, { max: 8 })), N('強い再起動', '再起動の HP +20%', cfgAdd('kit.rebootHp', 0.2, { max: 1 })), N('感じやすい同期', 'いちゃいちゃで削られる我慢 +1%', cfgAdd('kit.flirtMp', 0.01, { max: 0.08 }))],
   smugAngel: [N('辛口採点', '採点の減点 +5', cfgAdd('kit.scorePer', 5, { max: 30 })), N('すぐざこ', 'ざこ認定の点が 15 高い', cfgAdd('kit.zakoAt', 15, { max: 70 })), N('ざこ搾り', '点が低いほど吸う量 +20%', cfgAdd('kit.lowDrain', 0.2, { max: 1.5 }))],

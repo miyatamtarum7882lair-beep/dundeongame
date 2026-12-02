@@ -7,8 +7,8 @@
 //     ちいさくなあれ・赤ちゃん言葉・抱っこ・ひざ枕・ベビーサークル（領域）でたまる。小さいあいだは 1.5 倍。30 あまえんぼ／60 よちよち／100 バブ堕ち（ミルクのお時間）
 //   ヴェールの踊り子（veilDancer）：舞台の領域（中では歩くと 2 ターン）・踊りの拍（胸・足が交互。拍の部位の技を選ぶ）・踊りの輪（まわりの雫を拾う）
 //   ドレインスライムの魔女（glassSaint。2026-12-01 にステンドグラスの聖女から変えた）：ドレインスライムを植えて、育てて、咲かせる（下の説明）
-//   パンストのお姉さん（hoseOnee。2026-12-01 作り直し）：足置き（顔に足を乗せて動けなくし、毎ターンこすってこぼす）・パンストの跡（踏むとこぼれる小さな領域）・
-//     塗りこみ（足の裏にくっついた数だけ強い）・伝線（HP 半分で本気）
+//   パンストのお姉さん（hoseOnee。2026-12-01 作り直し。2026-12-02 地下室の番人）：地下室へご招待（抱えて地下室の牢へ。combatCellar.js）・
+//     地下室では強い・牢の格子ごしに足の裏・足置き（顔に足を乗せて動けなくし、毎ターンこすってこぼす）・塗りこみ（足の裏にくっついた数だけ強い）・伝線（HP 半分で本気）
 import { webCfg } from '../../skillTree.js';
 import { STAGE4_DIALOGUE } from '../../../data/dialogue/stage4.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
@@ -418,10 +418,14 @@ export const hoseOneeKit = {
       say(this, e, 'rest');
     }
     if (pl.skillId === 'hsTrace') {
-      this.domainPlace(e, 'sole', { r: C.traceR ?? 1, turns: C.traceTurns ?? 5, label: 'パンストの跡', color: '#ff6fa8' });
-      say(this, e, 'trace');
+      // 地下室へご招待（2026-12-02）：空いた牢があれば、抱えて地下室の牢へ。無ければ、パンストの跡
+      if (this.cellarCanCarry?.() && chebyshev(e.tx, e.ty, this.exp.hero.tx, this.exp.hero.ty) <= 1) this.later(0.4, () => { if (this.exp.units.includes(e) && !this.bound && !this.defeated) this.cellarCarry(e); });
+      else {
+        this.domainPlace(e, 'sole', { r: C.traceR ?? 1, turns: C.traceTurns ?? 5, label: 'パンストの跡', color: '#ff6fa8' });
+        say(this, e, 'trace');
+      }
     }
-    if (pl.skillId === 'hsUlt') this.domainPlace(e, 'sole', { r: 2, turns: 6, label: '足裏の領域', color: '#ff6fa8' });
+    if (pl.skillId === 'hsUlt') this.domainPlace(e, 'sole', { r: this.inCellar?.(e) ? 3 : 2, turns: 6, label: this.inCellar?.(e) ? '地下のおしおき部屋' : '足裏の領域', color: '#ff6fa8' });
     if (pl.skillId === 'hsBig') e.hsSole = 0;   // 塗りこみ：くっついた雫を、ぜんぶ使った
   },
   /** 足置き：毎ターン、こすられる */
@@ -450,13 +454,20 @@ export const hoseOneeKit = {
     let m = e.hsRun ? C.runMul ?? 1.3 : 1;
     if (skillId === 'hsBig') m *= 1 + ((C.solePer ?? 0.2) + (e.hsRun ? C.runSolePer ?? 0.1 : 0)) * (e.hsSole ?? 0);
     if (this.heroDomain?.('sole')) m *= C.soleDomainMul ?? 1.3;
+    if (this.inCellar?.(e)) m *= C.homeMul ?? 1.4;   // 地下室の番人：地下では強い（2026-12-02）
     return m;
   },
   weights(e, actions) {
     for (const a of actions) {
       if (a.skillId === 'hsBig') a.weight = (e.hsSole ?? 0) >= 3 ? a.weight * 4 : a.weight * 0.2;
       if (a.skillId === 'hsRest') a.weight = footrestOwner(this) ? 0 : a.weight * 1.5;
-      if (a.skillId === 'hsTrace') a.weight = this.heroDomain?.('sole') ? a.weight * 0.3 : a.weight * 1.5;
+      if (a.skillId === 'hsTrace') {
+        const near = chebyshev(e.tx, e.ty, this.exp.hero.tx, this.exp.hero.ty) <= 1;
+        if (this.cellLocked?.()) a.weight = 0;   // もう牢の中
+        else if (this.cellarCanCarry?.()) a.weight = near ? a.weight * 6 : 0;   // 地下室がある：となりに来たら、運ぶ
+        else a.weight = this.heroDomain?.('sole') ? a.weight * 0.3 : a.weight * 1.5;
+      }
+      if (this.cellLocked?.() && a.category === 'move') a.weight *= 2;   // 牢の前へ
     }
   }
 };

@@ -85,7 +85,7 @@ export function drawStairPersp(g, P, x0, y0, T, RH, st, { alpha = 1, dim = false
 /**
  * 一段低い床。D：深さ。cap：真上から描いた床の絵（T × T）。walls：{ n, w, e } 内側の壁の面を描くか
  */
-export function drawPitPersp(g, P, x0, y0, T, D, { cap = null, walls = {}, dim = false, wallCol = '#8a5a78', northCol = '#b0789a', lipCol = 'rgba(255,240,248,0.6)', noClip = false } = {}) {
+export function drawPitPersp(g, P, x0, y0, T, D, { cap = null, walls = {}, dim = false, wallCol = '#8a5a78', northCol = '#b0789a', lipCol = 'rgba(255,240,248,0.6)', noClip = false, wallsAlpha = 1 } = {}) {
   g.save();
   if (!noClip) clipAboveSouth(g, P, x0, y0, T);   // noClip：地下室の中にいる（上の階は透けている）
   const h = -D;
@@ -101,6 +101,7 @@ export function drawPitPersp(g, P, x0, y0, T, D, { cap = null, walls = {}, dim =
   }
   // 沈んだ床の陰り
   face(g, [P.ground(x0, y0, h), P.ground(x0 + T, y0, h), P.ground(x0 + T, y0 + T, h), P.ground(x0, y0 + T, h)], dim ? 'rgba(0,0,0,0.55)' : 'rgba(20,10,40,0.28)');
+  if (wallsAlpha < 1) g.globalAlpha *= wallsAlpha;   // 地下室にいる：手前の土の壁は薄く（2026-12-02）
   const wallFace = (pts) => {
     face(g, pts, wallCol);
     face(g, pts, 'rgba(10,0,20,0.35)');

@@ -184,6 +184,7 @@ export class Exploration extends Emitter {
       for (const u of this.units) if (u.kind === 'enemy' && u.decoyOf == null && !u.pairSpawned) this.countSpawnSeen(u.speciesId);
     }
     this.ambushes = [];
+    this.cellar = arena ? null : gen.relief?.basement ?? null;   // 地下室（2026-12-02。combatCellar.js）
     if (!arena && gen.relief) this.setupRelief(gen);   // 狩り場の起伏（2026-12-02）：高台の狙撃・挟み撃ちの通路（冒険者・待ち伏せより先に）
     if (!arena && !gen.boss) {
       this.spawnMerchant(gen, Boolean(variant?.merchant));   // 大娼館の売店の階・ロビーには、必ず
@@ -215,7 +216,8 @@ export class Exploration extends Emitter {
     if (!arena) this.setupDistrict(gen);   // 繁華街：夜・客引き
     if (!arena) this.placeAltar(gen);      // 祭壇：調べると、その階の全域が見える
     this.fountain = arena || gen.boss ? null : gen.mansion?.fountain ? { ...gen.mansion.fountain, offered: 0 } : this.placeFountain(gen);   // 屋敷：大浴場の源泉・庭園の噴水   // 捧げの泉（2026-12-01。battle/combatFountain.js）
-    if (!arena && !gen.boss) this.placeKissStatues(gen);   // 口づけの像（2026-12-01。battle/combatTrapHarvest.js）
+    if (!arena && !gen.boss) this.placeKissStatues(gen);
+    if (!arena) this.placeCellarKeeper();   // 地下室の番人（2026-12-02）：階の子がそろってから   // 口づけの像（2026-12-01。battle/combatTrapHarvest.js）
     this.floorStart = { x: gen.start.x, y: gen.start.y };   // 来た階段（大物・追ってくる子は、ここから来る）
     if (!arena) this.preparePursuer();     // 前の階でいちばん吸った子が、匂いを追ってくる
     if (!arena && relicEff(save).stairsAtStart) this.revealStairs(null);   // 呪い「見張られの首輪」：階段がすぐ分かる
@@ -564,6 +566,21 @@ export class Exploration extends Emitter {
     }
     this.ambushes = (gen.relief.ambushes ?? []).map((a) => ({ ...a, armed: true, told: false }));
     // 地下室の牢（2026-12-02）：はじめは空（だれも閉じこめられていない）
+  }
+
+  /** 地下室の番人（パンストのお姉さん。2026-12-02）：一人は、地下室の階段の下で待っている */
+  placeCellarKeeper() {
+    const bm = this.cellar;
+    const hose = bm && this.units.find((u) => u.kind === 'enemy' && u.speciesId === 'hoseOnee' && !u.caged && !u.cellarHome);
+    if (!hose) return;
+    const last = bm.steps[bm.steps.length - 1];
+    const spot = (bm.tiles ?? []).filter((p) => this.map.heightAt(p.x, p.y) <= -bm.depth && !this.unitAt(p.x, p.y) && this.map.isWalkable(p.x, p.y))
+      .sort((a, b) => Math.max(Math.abs(a.x - last.x), Math.abs(a.y - last.y)) - Math.max(Math.abs(b.x - last.x), Math.abs(b.y - last.y)))[0];
+    if (!spot) return;
+    hose.moveTo(spot.x, spot.y);
+    hose.fromX = spot.x;
+    hose.fromY = spot.y;
+    hose.cellarHome = true;
   }
 
   /** 主人公が、狙撃台の子と同じ高さ（か上）にいる・段にいる：降りてきて、ふつうに戦う */
@@ -1823,6 +1840,13 @@ export class Exploration extends Emitter {
     if (this.isMirrorPane(hero.tx + dx, hero.ty + dy)) return this.smashMirror(hero.tx + dx, hero.ty + dy);
     // スラム街：がれきの壁を叩く（2 回で崩れる。縦・横だけ）
     if ((!dx || !dy) && this.isRubble(hero.tx + dx, hero.ty + dy)) return this.smashRubble(hero.tx + dx, hero.ty + dy);
+    // 地下室の牢の中から、格子に体当たり（2026-12-02。combatCellar.js）
+    if (this.combat.cellLockBump?.(hero.tx + dx, hero.ty + dy)) {
+      if (this.travel) this.stopTravel('牢');
+      this.beginTurn();
+      this.endHeroAction(null);
+      return true;
+    }
     if (!canStep(this.walk, hero.tx, hero.ty, dx, dy)) return false;   // 壁。ターンは進まない
     if (this.heightBlock(hero.tx, hero.ty, hero.tx + dx, hero.ty + dy)) return false;   // 段差（2026-12-01）：上るのは段からだけ。ターンは進まない
     // 踏みしだきの躾け：足がもつれて転ぶ（ターンを使う）

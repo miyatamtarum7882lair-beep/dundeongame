@@ -141,8 +141,8 @@ export const STAGE4_TABLE = {
       ['hsBig', '塗りこみ', 'foot', 'big', 'くっついたの、ぜーんぶ返してあげる……中に'],
       ['hsAsk', '足の裏、好きでしょ？', 'foot', 'ask', '足の裏、好きでしょ？ ……顔、乗せてあげよっか♡'],
       ['hsSig', '天井の足裏', 'foot', 'sig'],
-      ['hsTrace', 'パンストの跡', 'foot', 'alt', 'あーあ、跡ついちゃった♡', 'パンストの足跡が、床に残る。踏むと、こぼれる……'],
-      ['hsUlt', '足裏の領域', 'foot', 'ult', 'ここ、ぜんぶあたしの足の下'],
+      ['hsTrace', '地下室へご招待', 'foot', 'alt', '下に、いいお部屋があるの♡ ……案内してあげる', '抱え上げられ、地下室の牢へ運ばれる……'],   // 2026-12-02：地下室の番人（地下室が無い階では、パンストの跡）
+      ['hsUlt', '地下のおしおき部屋', 'foot', 'ult', 'ここ、ぜんぶあたしの足の下。……地下では、逃げられないよ？'],
       ['hsCenter', 'おねえさんの包容・足裏の天国', 'foot', 'center', 'もう、足の裏しか見えないでしょ？ ……ぼく♡']
     ]
   },
@@ -391,7 +391,7 @@ export const STAGE4_GIRL_CFG = {
   maskedNun: { body: { hip: true, bounce: 'back', block: true }, kit: { sinAt: 4, sinDrain: 0.15, lookRange: 4, showBack: 0.45, spillPerSin: 1 } },   // お尻を見てしまった罪（2026-12-01）
   glassSaint: { body: { bust: true }, kit: { feedHit: 3, lullFeed: 8, askFeed: 10, bindFeedPerSec: 1, earlyAt: 40, replantTurns: 60, slimeDrain: 0.2, keepAway: 0.5, ultFeed: 15, centerFeed: 20 } },   // ドレインスライムの魔女（2026-12-01）
   tamer: { body: { hip: true, block: true }, kit: { tamePer: 12, afterObey: 40, sitMp: 0.08, trainPer: 0.05, trainMax: 0.3 } },
-  hoseOnee: { body: { hip: true }, kit: { restTurns: 4, pinTurns: 2, solePer: 0.2, soleDomainMul: 1.3, traceR: 1, traceTurns: 5, runAt: 0.5, runMul: 1.3, runSolePer: 0.1 } },   // 2026-12-01 作り直し
+  hoseOnee: { body: { hip: true }, kit: { restTurns: 4, pinTurns: 2, solePer: 0.2, soleDomainMul: 1.3, traceR: 1, traceTurns: 5, runAt: 0.5, runMul: 1.3, runSolePer: 0.1, homeMul: 1.4, cellar: {} } },   // 2026-12-01 作り直し。2026-12-02：地下室の番人（homeMul：地下室の床にいると技が強い。cellar：牢の数値の上書き。balance.cellar）
   milkMama: { body: { bust: true }, kit: { shrinkTurns: 4, cradleTurns: 6, restMp: 0.04, babyMul: 1, smallMul: 1.5, babyHit: { mmPat: 6, mmShrink: 14, mmBaby: 18, mmWeight: 8, mmSig: 10, mmUlt: 20, mmCenter: 30 }, bindSec: 3, meltSec: 5, askBaby: 25, roomBaby: 8, decay: 3, fussAt: 30, toddleAt: 60, fallAt: 100, drainPer: 0.004, smallAttack: 0.6, fallKeep: 35, smallScale: [0.6, 0.5, 0.42] } },   // 2026-12-02：バブ化に特化（寝落ちは無くした）
   secretarySucc: { body: { bust: true } },
   latexDoll: { body: { bust: true, bounce: 'front' }, kit: { stickTurns: 3, stickMp: 0.03, rebootHp: 0.4, lureRange: 6, flirtMp: 0.03, flirtDensity: 12, flirtWeak: 0.5, flirtSpill: 0.35 } },   // 同期（2026-12-01 作り直し）

@@ -981,6 +981,13 @@ export class DungeonView {
         ms.sort((a, b) => Math.abs(b - camCol0) - Math.abs(a - camCol0));
         for (const x of ms) {
           const i = y * map.w + x;
+          if (map.height && map.height[i] < 0 && map.tiles[i] === TILE.WALL) {   // 地下室の格子・仕切り（2026-12-02）
+            const wb = map.height[i] * levelH(map, PC);
+            if (map.deco[i] === DECO.BARS) drawBarsPersp(g, map, x, y, T, persp, cam, { dim: !map.visible[i], base: wb });
+            else drawWallPersp(g, map, x, y, T, { ...persp, ground: (wx, wy, hh = 0) => persp.ground(wx, wy, hh + wb) }, cam, { time, dim: !map.visible[i], WH: Math.min(WH, -wb) });
+            continue;
+          }
+          if (wallAlpha(i) <= 0.01) continue;   // 地下室にいる：上の階の壁は描かない
           if (map.deco[i] === DECO.TABLE) { this.teaTablePersp(g, map, x, y, cam, time, wallAlpha(i), !map.visible[i]); continue; }
           drawMansionPersp(this, g, map, exp, x, y, T, persp, cam, { time, alpha: wallAlpha(i), dim: !map.visible[i], WH: PC.mansionWallH ?? 120, base: levelAt(map, x, y) > 0 ? levelH(map, PC) : 0 });
         }
@@ -1128,7 +1135,7 @@ export class DungeonView {
         const s2 = stairAt(map, nx, ny);
         return s2 ? s2.bot > lv : levelAt(map, nx, ny) > lv || map.tiles[ny * map.w + nx] === TILE.WALL;
       };
-      drawPitPersp(g, persp, x0, y0, T, -lv * RH, { cap: capOf(x), walls: { n: higher(0, -1) && !(map.height[(y - 1) * map.w + x] < 0 && map.tiles[(y - 1) * map.w + x] === TILE.WALL), w: higher(-1, 0), e: higher(1, 0) }, dim, wallCol: PAL.pitWall, northCol: PAL.pitNorth, lipCol: PAL.edge, noClip: (this.cellarK ?? 0) > 0.5 });
+      drawPitPersp(g, persp, x0, y0, T, -lv * RH, { cap: capOf(x), walls: { n: higher(0, -1) && !(map.height[(y - 1) * map.w + x] < 0 && map.tiles[(y - 1) * map.w + x] === TILE.WALL), w: higher(-1, 0), e: higher(1, 0) }, dim, wallCol: PAL.pitWall, northCol: PAL.pitNorth, lipCol: PAL.edge, noClip: (this.cellarK ?? 0) > 0.5, wallsAlpha: ghostRow ? 0.18 : 1 });
     }
     g.restore();
   }

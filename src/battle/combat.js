@@ -86,6 +86,7 @@ import { fountainMethods } from './combatFountain.js';
 import { trapHarvestMethods } from './combatTrapHarvest.js';
 import { mansionMethods } from './combatMansion.js';
 import { drainSlimeMethods } from './combatDrainSlime.js';
+import { cellarMethods } from './combatCellar.js';
 import { carryDestMethods } from './combatCarryDest.js';
 import { webCoreMethods } from './combatWebCore.js';
 import { directionMethods } from './combatDirection.js';
@@ -487,6 +488,7 @@ mixin(Combat,
   trapHarvestMethods,
   mansionMethods,
   drainSlimeMethods,
+  cellarMethods,
   carryDestMethods,
   webCoreMethods,
   heroMethods,
