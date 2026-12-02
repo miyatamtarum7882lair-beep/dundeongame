@@ -13,7 +13,7 @@ import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { viewZoom } from './viewZoom.js';
 import { persp } from './perspective.js';
 import { drawMeadowGround, drawTreePersp, drawHedgePersp, drawGrassPersp, treeAt } from './meadow3d.js';
-import { drawDistrictPersp, buildingAt } from './district3d.js';
+import { drawDistrictPersp, buildingAt, paintTile, drawBox } from './district3d.js';
 import { drawMansionPersp, mansionSpriteAt } from './mansion3d.js';
 import { drawBrothelWallPersp, drawRoomDoorPersp } from './brothel3d.js';
 import { drawMansionFloor, drawMansionWall } from './mansionView.js';
@@ -591,13 +591,14 @@ export class DungeonView {
   }
 
   // 姫のお茶会の席：白いレースのクロスの丸テーブルに、ティーポットとカップ
-  drawTeaTable(g, x, y, time) {
+  //   top（2026-12-02。遠近）：台の上面として描く（下の芝は描かず、白いクロスを敷く）
+  drawTeaTable(g, x, y, time, top = false) {
     const T = this.B.tile.size;
     const px = x * T;
     const py = y * T;
     const cx = px + T / 2;
     const cy = py + T * 0.55;
-    g.fillStyle = (x + y) % 2 === 0 ? MEADOW.grassA : MEADOW.grassB;
+    g.fillStyle = top ? '#f4ecf0' : (x + y) % 2 === 0 ? MEADOW.grassA : MEADOW.grassB;
     g.fillRect(px, py, T, T);
     g.fillStyle = 'rgba(0, 0, 0, 0.2)';
     g.beginPath(); g.ellipse(cx, py + T * 0.88, T * 0.42, T * 0.1, 0, 0, Math.PI * 2); g.fill();
@@ -827,10 +828,11 @@ export class DungeonView {
           const t = map.tiles[i];
           const dk = map.deco[i];
           if (t === TILE.WALL && dk === DECO.WATER) { drawPoolTile(gf, map, x, y, T, time, { dim: !map.visible[i] }); continue; }   // 湯船：一段低い水面
-          if (t === TILE.WALL && dk === DECO.TABLE) { this.drawTeaTable(gf, x, y, time); continue; }
+          if (t === TILE.WALL && dk === DECO.TABLE) { drawMansionFloor(this, gf, map, exp, x, y, false, time, false); continue; }   // お茶の席の下の床（席は、立体で）
           drawMansionFloor(this, gf, map, exp, x, y, t === TILE.STAIRS, time, false);   // 立つ置き物は、あとで立てた絵で
           if (dk === DECO.STEPS && t !== TILE.STAIRS) this.drawSteps(gf, x, y);
-          if (map.height) drawHeight(gf, map, x, y, T);
+          if (map.height && map.heightAt(x, y) < 0) drawHeight(gf, map, x, y, T);   // 低い所（湯船）は、床の明暗で
+          if (map.heightAt?.(x, y) > 0) { gf.fillStyle = 'rgba(10,0,10,0.6)'; gf.fillRect(x * T, y * T, T, T); }   // 高い所の下（段の上は、立体で）
           if (!map.visible[i]) this.dim(gf, x, y, false);
           continue;
         }
@@ -845,7 +847,6 @@ export class DungeonView {
         }
         if (meadow) {
           drawMeadowGround(gf, map, x, y, T, time);
-          if (map.decoAt?.(x, y) === DECO.TABLE && map.explored[y * map.w + x]) this.drawTeaTable(gf, x, y, time);   // 姫のお茶会の席（平らに）
           continue;
         }
         const i = y * map.w + x;
@@ -867,8 +868,8 @@ export class DungeonView {
     drawEventZones(gf, exp, T, time);
     drawSpills(gf, exp, T, time, 'ground');   // こぼれ：床の水たまりだけ（本体は、立つものとして行ごとに）
     drawSenseInvite(gf, exp, T, time);
-    drawKisses(gf, exp, T, time);
-    drawShots(gf, exp, T, time);
+    drawKisses(gf, exp, T, time, 'ground');   // 投げキッス・弾：床には落ちる先の印だけ（飛んでいるものは、あとで宙に）
+    drawShots(gf, exp, T, time, 'ground');
     g.save();
     if (viewZoom.k !== 1) { g.translate(viewZoom.cx, viewZoom.cy); g.scale(viewZoom.k, viewZoom.k); g.translate(-viewZoom.cx, -viewZoom.cy); }
     g.imageSmoothingEnabled = true;
@@ -917,6 +918,19 @@ export class DungeonView {
       if (city) { this.cityRowPersp(g, map, exp, y, xa, xb, rows.get(y), cam, time, camX, camY, wallAlpha, cityT); continue; }
       if (mansion) {
         // 屋敷：壁・置き物（カメラから遠い列から）→ こぼれ・キャラ
+        // 高い床（回廊・高台。2026-12-02）：一段上がった床の箱。手前と横（低い側）に段の面
+        if (map.height && y >= 0 && y < map.h) {
+          const RH = PC.stepH ?? 30;
+          for (let x = xa; x <= xb; x++) {
+            const i = y * map.w + x;
+            if (!map.explored[i] || map.tiles[i] === TILE.WALL || map.heightAt(x, y) <= 0) continue;
+            const low = (dx, dy) => map.isWalkable(x + dx, y + dy) && map.heightAt(x + dx, y + dy) < 1;
+            const cap = paintTile(T, x, y, (gs) => { drawMansionFloor(this, gs, map, exp, x, y, map.tiles[i] === TILE.STAIRS, time, false); if (map.deco[i] === DECO.STEPS) this.drawSteps(gs, x, y); }, 'raised');
+            drawBox(g, persp, x * T - camX, y * T - camY, T, RH, { cap, faceColor: '#5a2a48', sideColor: '#45203a', showW: low(-1, 0), showE: low(1, 0), showS: low(0, 1) });
+            if (low(0, 1)) { const a = persp.ground(x * T - camX, (y + 1) * T - camY, RH); const b = persp.ground((x + 1) * T - camX, (y + 1) * T - camY, RH); g.fillStyle = '#c9a24a'; g.fillRect(a.x, a.y, b.x - a.x, Math.max(1, 2 * a.s)); }
+            if (!map.visible[i]) { const a = persp.ground(x * T - camX, y * T - camY, RH); const b = persp.ground((x + 1) * T - camX, (y + 1) * T - camY, 0); g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y); }
+          }
+        }
         const ms = [];
         for (let x = xa; x <= xb; x++) {
           const i = y * map.w + x;
@@ -927,6 +941,7 @@ export class DungeonView {
         ms.sort((a, b) => Math.abs(b - camCol0) - Math.abs(a - camCol0));
         for (const x of ms) {
           const i = y * map.w + x;
+          if (map.deco[i] === DECO.TABLE) { this.teaTablePersp(g, map, x, y, cam, time, wallAlpha(i), !map.visible[i]); continue; }
           drawMansionPersp(this, g, map, exp, x, y, T, persp, cam, { time, alpha: wallAlpha(i), dim: !map.visible[i], WH: PC.mansionWallH ?? 120 });
         }
         this.unitsPersp(g, exp, rows.get(y), camX, camY, time, y);
@@ -958,6 +973,12 @@ export class DungeonView {
       this.unitsPersp(g, exp, rows.get(y), camX, camY, time, y);
     }
     if (!meadow && !city && !mansion) drawTorchGlowPersp(g, map, xa, xb, ya, yb, T, persp, cam, time, WH);
+    // 飛んでいる弾・投げキッス：宙の高さに、奥ほど小さく（壁より手前に描く）
+    {
+      const place = (wx, wy, h) => persp.ground(wx - camX, wy - camY, h);
+      drawKisses(g, exp, T, time, 'air', place);
+      drawShots(g, exp, T, time, 'air', place);
+    }
     if (city) drawDistrictOver(g, exp, T, 0, 0, lw, lh, time);   // 雨の裏通り：雨（画面の座標で）
     // 重ね描き（拾える物・床のトラップ）：手前の高い壁に隠れるマス（その壁が透けていないとき）
     viewZoom.hiddenAt = (tx, ty) => {
@@ -988,7 +1009,8 @@ export class DungeonView {
       if (s.y !== row || !exp.map.explored?.[s.y * exp.map.w + s.x]) continue;
       const ax = s.x * T + T / 2;
       const ay = s.y * T + T * 0.7;
-      const q = persp.ground(ax - camX, ay - camY);
+      const lift = exp.map.height && exp.map.heightAt(s.x, s.y) > 0 ? this.B.render.persp?.stepH ?? 30 : 0;   // 高い床の上のこぼれ
+      const q = persp.ground(ax - camX, ay - camY, lift);
       g.save();
       g.translate(q.x, q.y);
       g.scale(q.s, q.s);
@@ -999,13 +1021,33 @@ export class DungeonView {
     }
   }
 
+  /** 遠近：姫のお茶会の席（2026-12-02）。白いクロスの低い台。上面は、いままでの真上からの絵（ティーポットとカップ） */
+  teaTablePersp(g, map, x, y, cam, time, alpha = 1, dim = false) {
+    const T = this.B.tile.size;
+    const cap = paintTile(T, x, y, (gs) => this.drawTeaTable(gs, x, y, time, true), 'cap');
+    const same = (dx, dy) => map.decoAt?.(x + dx, y + dy) === DECO.TABLE && map.tileAt(x + dx, y + dy) === TILE.WALL;
+    g.save();
+    if (alpha < 1) g.globalAlpha = alpha;
+    drawBox(g, persp, x * T - cam.x, y * T - cam.y, T, T * 0.48, { cap, faceColor: '#f4ecf0', sideColor: '#d6c6d0', showW: !same(-1, 0), showE: !same(1, 0), showS: !same(0, 1), inset: 3 });
+    if (dim) {
+      const a = persp.ground(x * T - cam.x, y * T - cam.y, T * 0.48);
+      const b = persp.ground((x + 1) * T - cam.x, (y + 1) * T - cam.y, 0);
+      g.fillStyle = 'rgba(0,0,0,0.45)';
+      g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    }
+    g.restore();
+  }
+
   /** 遠近：その行のキャラ・置き物を描く（奥から手前へ）。名札の位置も集める */
   unitsPersp(g, exp, list, camX, camY, time, row = null) {
     if (row != null) this.spillBodiesPersp(g, exp, row, camX, camY, time);
     if (!list) return;
     list.sort((a2, b2) => a2.feet.y - b2.feet.y);
+    const map = exp.map;
+    const RH = this.B.render.persp?.stepH ?? 30;
     for (const d of list) {
-      const q = persp.ground(d.feet.x - camX, d.feet.y - camY);
+      const lift = map?.height && map.heightAt(Math.round(d.feet.x / this.B.tile.size - 0.5), Math.round(d.feet.y / this.B.tile.size - 1)) > 0 ? RH : 0;   // 高い床の上に立つ
+      const q = persp.ground(d.feet.x - camX, d.feet.y - camY, lift);
       if (d.unit.kind === 'prop') {
         g.save();
         g.translate(q.x, q.y); g.scale(q.s, q.s); g.translate(-q.x, -q.y);
@@ -1020,7 +1062,7 @@ export class DungeonView {
       g.translate(q.x, q.y); g.scale(q.s, q.s); g.translate(-q.x, -q.y);
       this.drawUnitBody(g, d, v, exp, time);
       g.restore();
-      const o = viewZoom.apply({ x: d.feet.x - camX, y: d.feet.y - camY });
+      const o = lift ? viewZoom.zoomOnly(q) : viewZoom.apply({ x: d.feet.x - camX, y: d.feet.y - camY });   // 高い床の上：名札も持ち上げる
       if (d.unit.kind === 'enemy' && !d.unit.cloaked) this.overlays.push({ unit: d.unit, x: o.x, y: o.y });
       else if (d.unit.kind === 'adventurer') this.advOverlays.push({ unit: d.unit, x: o.x, y: o.y });
     }
@@ -1039,6 +1081,7 @@ export class DungeonView {
     for (let x = xa; x <= xb; x++) {
       const i = y * map.w + x;
       if (inside(x) && map.explored[i] && map.tiles[i] === TILE.WALL && map.deco[i] === DECO.HEDGE) things.push({ x, kind: 'hedge' });
+      else if (inside(x) && map.explored[i] && map.tiles[i] === TILE.WALL && map.deco[i] === DECO.TABLE) things.push({ x, kind: 'table' });
       else if (treeAt(map, x, y)) things.push({ x, kind: 'tree' });
     }
     things.sort((a, b) => Math.abs(b.x - camCol) - Math.abs(a.x - camCol));
@@ -1050,6 +1093,7 @@ export class DungeonView {
       if (t.kind === 'tree' && y > hp.y + 0.2) alpha = Math.min(alpha, Math.abs(t.x - hp.x) <= 3.5 ? 0.16 : 0.32);
       const dim = !inside(t.x) || !map.visible[i];
       if (t.kind === 'hedge') drawHedgePersp(g, map, t.x, y, T, persp, cam, { alpha, dim });
+      else if (t.kind === 'table') this.teaTablePersp(g, map, t.x, y, cam, time, alpha, dim);
       else drawTreePersp(g, map, t.x, y, T, persp, cam, { alpha, dim, time });
     }
     this.unitsPersp(g, exp, list, camX, camY, time, y);
@@ -1474,7 +1518,10 @@ function drawSenseThread(g, exp, T, p, time, spriteH) {
 }
 
 /** リアルタイムの遠距離攻撃（2026-11-29。data/girlShots.js）：弧を描いて飛ぶ（ビームはまっすぐ）。うしろに軌跡。落ちる先に印 */
-function drawShots(g, exp, T, time) {
+// part（2026-12-02。遠近）：'ground' 落ちる先の印だけ／'air' 飛んでいる弾だけ（place(wx, wy, h)：ワールドの床の点と高さ → 画面の点と大きさ）
+const AIR_H = 46;   // 弾が飛ぶ高さ（胸のあたり。ワールドの量）
+const flatPlace = (wx, wy, h) => ({ x: wx, y: wy - h, s: 1 });
+function drawShots(g, exp, T, time, part = 'all', place = flatPlace) {
   const list = exp.shots ?? [];
   if (!list.length) return;
   g.save();
@@ -1486,26 +1533,30 @@ function drawShots(g, exp, T, time) {
     const L = { ...D.look, size: (D.look.size ?? 1) * (s.size ?? 1) };   // 育って大きくなった弾
     const u = Math.min(1, s.t / Math.max(0.01, s.dur));
     const arc = D.kind === 'beam' ? 0 : D.kind === 'breath' ? 0.25 : 0.8;
-    const pos = (v) => ({ x: (s.fx + (s.tx - s.fx) * v) * T + T / 2, y: (s.fy + (s.ty - s.fy) * v) * T + T / 2 - Math.sin(v * Math.PI) * T * arc });
+    // 床の点（マスの真ん中）と、高さ（弧）。平らな絵では、高さのぶん上にずらす
+    const pos = (v) => place((s.fx + (s.tx - s.fx) * v) * T + T / 2, (s.fy + (s.ty - s.fy) * v) * T + T / 2, (part === 'all' ? 0 : AIR_H) + Math.sin(v * Math.PI) * T * arc);
+    if (part !== 'air') {
     // 落ちる先の印
     g.strokeStyle = `${L.color}${Math.round((0.35 + 0.45 * u) * 255).toString(16).padStart(2, '0')}`;
     g.lineWidth = 2;
     g.beginPath();
     g.ellipse(s.tx * T + T / 2, s.ty * T + T * 0.75, T * (0.3 + 0.8 * (s.area ?? D.area ?? 0)) * (L.size ?? 1) ** 0.5, T * (0.12 + 0.25 * (s.area ?? D.area ?? 0)), 0, 0, Math.PI * 2);
     g.stroke();
+    }
+    if (part === 'ground') continue;
     if (D.kind === 'beam') {
       const a = pos(Math.max(0, u - 0.5));
       const b = pos(u);
       g.shadowColor = L.color;
       g.shadowBlur = 16;
       g.strokeStyle = L.color;
-      g.lineWidth = 7;
+      g.lineWidth = 7 * b.s;
       g.beginPath();
       g.moveTo(a.x, a.y);
       g.lineTo(b.x, b.y);
       g.stroke();
       g.strokeStyle = '#ffffff';
-      g.lineWidth = 2;
+      g.lineWidth = 2 * b.s;
       g.stroke();
       g.shadowBlur = 0;
       continue;
@@ -1513,8 +1564,8 @@ function drawShots(g, exp, T, time) {
     for (let j = 1; j <= 5; j++) {
       const p = pos(Math.max(0, u - j * 0.05));
       g.fillStyle = `${L.trail}${Math.round((0.5 - j * 0.09) * 255).toString(16).padStart(2, '0')}`;
-      if (D.kind === 'breath') { g.beginPath(); g.arc(p.x, p.y, T * 0.12 * (L.size ?? 1) * (1 + j * 0.15), 0, Math.PI * 2); g.fill(); continue; }
-      g.font = `bold ${Math.round(T * (0.36 - j * 0.04) * (L.size ?? 1))}px sans-serif`;
+      if (D.kind === 'breath') { g.beginPath(); g.arc(p.x, p.y, T * 0.12 * (L.size ?? 1) * (1 + j * 0.15) * p.s, 0, Math.PI * 2); g.fill(); continue; }
+      g.font = `bold ${Math.max(4, Math.round(T * (0.36 - j * 0.04) * (L.size ?? 1) * p.s))}px sans-serif`;
       g.fillText('♥', p.x, p.y);
     }
     const p = pos(u);
@@ -1524,11 +1575,11 @@ function drawShots(g, exp, T, time) {
     if (D.kind === 'breath') {
       g.globalAlpha = 0.75;
       g.beginPath();
-      g.arc(p.x, p.y, T * 0.2 * (L.size ?? 1) * (1 + 0.3 * u), 0, Math.PI * 2);
+      g.arc(p.x, p.y, T * 0.2 * (L.size ?? 1) * (1 + 0.3 * u) * p.s, 0, Math.PI * 2);
       g.fill();
       g.globalAlpha = 1;
     } else {
-      g.font = `bold ${Math.round(T * 0.45 * (L.size ?? 1) * (1 + 0.25 * u))}px sans-serif`;
+      g.font = `bold ${Math.max(4, Math.round(T * 0.45 * (L.size ?? 1) * (1 + 0.25 * u) * p.s))}px sans-serif`;
       g.fillText(L.glyph, p.x, p.y);
     }
     g.shadowBlur = 0;
@@ -1537,14 +1588,14 @@ function drawShots(g, exp, T, time) {
 }
 
 /** 投げキッス（2026-11-27。battle/girls/stage3/kissBunny.js）：ハートが弧を描いて飛ぶ。床に残ったキスは、唇の形にほんのり光る */
-function drawKisses(g, exp, T, time) {
+function drawKisses(g, exp, T, time, part = 'all', place = flatPlace) {
   const lips = exp.kbLips ?? [];
   const flying = exp.kbKisses ?? [];
   if (!lips.length && !flying.length) return;
   g.save();
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  for (const l of lips) {
+  if (part !== 'air') for (const l of lips) {
     if (!exp.map.explored?.[l.y * exp.map.w + l.x]) continue;
     const cx = l.x * T + T / 2;
     const cy = l.y * T + T * 0.62;
@@ -1552,30 +1603,31 @@ function drawKisses(g, exp, T, time) {
     g.font = `bold ${Math.round(T * 0.45)}px sans-serif`;
     g.fillText('💋', cx, cy);
   }
+  const kpos = (k, v) => place((k.fx + (k.tx - k.fx) * v) * T + T / 2, (k.fy + (k.ty - k.fy) * v) * T + T / 2, (part === 'all' ? 0 : AIR_H) + Math.sin(v * Math.PI) * T * 0.8);
   for (const k of flying) {
     const u = Math.min(1, k.t / Math.max(0.01, k.dur));
-    const x = (k.fx + (k.tx - k.fx) * u) * T + T / 2;
-    const y = (k.fy + (k.ty - k.fy) * u) * T + T / 2 - Math.sin(u * Math.PI) * T * 0.8;
-    // 落ちる先の印（よけられるように）
-    g.strokeStyle = `rgba(255,79,122,${(0.35 + 0.4 * u).toFixed(3)})`;
-    g.lineWidth = 2;
-    g.beginPath();
-    g.ellipse(k.tx * T + T / 2, k.ty * T + T * 0.75, T * 0.32, T * 0.12, 0, 0, Math.PI * 2);
-    g.stroke();
+    if (part !== 'air') {
+      // 落ちる先の印（よけられるように）
+      g.strokeStyle = `rgba(255,79,122,${(0.35 + 0.4 * u).toFixed(3)})`;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.ellipse(k.tx * T + T / 2, k.ty * T + T * 0.75, T * 0.32, T * 0.12, 0, 0, Math.PI * 2);
+      g.stroke();
+    }
+    if (part === 'ground') continue;
     // 2026-11-29：飛んでくる軌跡（うしろに、薄れていく桃色のハート）。近づくほど大きく
     for (let j = 1; j <= 5; j++) {
-      const v = Math.max(0, u - j * 0.05);
-      const tx2 = (k.fx + (k.tx - k.fx) * v) * T + T / 2;
-      const ty2 = (k.fy + (k.ty - k.fy) * v) * T + T / 2 - Math.sin(v * Math.PI) * T * 0.8;
+      const p2 = kpos(k, Math.max(0, u - j * 0.05));
       g.fillStyle = `rgba(255,143,192,${(0.45 - j * 0.08).toFixed(3)})`;
-      g.font = `bold ${Math.round(T * (0.42 - j * 0.04))}px sans-serif`;
-      g.fillText('♥', tx2, ty2);
+      g.font = `bold ${Math.max(4, Math.round(T * (0.42 - j * 0.04) * p2.s))}px sans-serif`;
+      g.fillText('♥', p2.x, p2.y);
     }
+    const p = kpos(k, u);
     g.shadowColor = '#ff4f7a';
     g.shadowBlur = 10 + 8 * u;
     g.fillStyle = '#ff4f7a';
-    g.font = `bold ${Math.round(T * (0.45 + 0.2 * u) * (k.size ?? 1))}px sans-serif`;   // 連続ヒット（2026-12-01）：大きいキス
-    g.fillText('💋', x, y);
+    g.font = `bold ${Math.max(4, Math.round(T * (0.45 + 0.2 * u) * (k.size ?? 1) * p.s))}px sans-serif`;   // 連続ヒット（2026-12-01）：大きいキス
+    g.fillText('💋', p.x, p.y);
     g.shadowBlur = 0;
   }
   g.restore();

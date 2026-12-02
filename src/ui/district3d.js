@@ -37,6 +37,28 @@ const FURN = {
   [DECO.RUBBLE]: { h: 0.55, face: '#6e604f' }
 };
 
+/** 屋台の日よけの布（桃色と白のしま。奥ほど影） */
+const awnCache = new Map();
+function awning(T) {
+  let c = awnCache.get(T);
+  if (c) return c;
+  c = document.createElement('canvas');
+  c.width = T;
+  c.height = T;
+  const g = c.getContext('2d');
+  for (let k = 0; k < 4; k++) {
+    g.fillStyle = k % 2 ? '#ffffff' : '#ff6fb5';
+    g.fillRect((T * k) / 4, 0, T / 4 + 0.5, T);
+  }
+  const gr = g.createLinearGradient(0, 0, 0, T);
+  gr.addColorStop(0, 'rgba(60,0,30,0.35)');
+  gr.addColorStop(1, 'rgba(255,255,255,0.1)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, T, T);
+  awnCache.set(T, c);
+  return c;
+}
+
 /** 建物を描くマスか（外の街区：壁か、マップの外。見たマスの近くだけ） */
 export function buildingAt(map, x, y, terrain) {
   const inside = x >= 0 && y >= 0 && x < map.w && y < map.h;
@@ -141,15 +163,31 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
       const cap = paintTile(T, x, y, (gs) => drawDistrictWall(gs, T, x, y, deco, false, terrain, time), 'cap');
       drawBox(g, P, x0, y0, T, H, { cap, faceColor: F.face, sideColor: F.face, showW: true, showE: true, showS: true, inset: deco === DECO.BARREL ? 8 : deco === DECO.FOUNTAIN ? 0 : 2 });
       if (deco === DECO.STALL) {
-        // 屋台：しま模様の日よけ（前へ張り出す）
-        const a = P.ground(x0, y0 + T * 0.55, H + T * 0.25);
-        const b = P.ground(x0 + T, y0 + T * 1.05, H - T * 0.05);
-        for (let k = 0; k < 4; k++) {
-          g.fillStyle = k % 2 ? '#ffffff' : '#ff6fb5';
-          g.fillRect(a.x + ((b.x - a.x) * k) / 4, a.y, (b.x - a.x) / 4 + 0.5, b.y - a.y);
+        // 屋台：しま模様の日よけ。奥の高い所から、手前へ斜めに張り出す（布の面）。手前のふちは、波形のたれ
+        const p0 = P.ground(x0 - 2, y0 + T * 0.2, H + T * 0.55);
+        const p1 = P.ground(x0 + T + 2, y0 + T * 0.2, H + T * 0.55);
+        const p2 = P.ground(x0 - 2, y0 + T * 1.12, H + T * 0.12);
+        P.quad(g, awning(T), 0, 0, T, T, p0, p1, p2);
+        const f0 = p2;
+        const f1 = P.ground(x0 + T + 2, y0 + T * 1.12, H + T * 0.12);
+        const drop = 9 * f0.s;
+        for (let k = 0; k < 8; k++) {
+          const ax = f0.x + ((f1.x - f0.x) * k) / 8;
+          const w = (f1.x - f0.x) / 8;
+          g.fillStyle = Math.floor(k / 2) % 2 ? '#ffffff' : '#ff6fb5';
+          g.beginPath();
+          g.moveTo(ax, f0.y);
+          g.lineTo(ax + w, f0.y);
+          g.quadraticCurveTo(ax + w / 2, f0.y + drop * 2, ax, f0.y);
+          g.fill();
         }
-        g.fillStyle = 'rgba(0,0,0,0.2)';
-        g.fillRect(a.x, b.y - 3 * a.s, b.x - a.x, 3 * a.s);
+        // 柱（手前の 2 本）
+        g.fillStyle = '#5a3a2a';
+        for (const px of [x0 + 3, x0 + T - 5]) {
+          const t = P.ground(px, y0 + T * 1.08, H + T * 0.12);
+          const b = P.ground(px, y0 + T * 1.08, 0);
+          g.fillRect(t.x, t.y, 3 * t.s, b.y - t.y);
+        }
       }
     }
     if (dim) { const a = P.ground(x0, y0, H), b = P.ground(x0 + T, y0 + T, 0); g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y); }

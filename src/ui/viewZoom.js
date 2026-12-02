@@ -68,6 +68,11 @@ export const viewZoom = {
     if (this.ky === 1) return [0, lh];
     return [this.py - this.py / this.ky, this.py + (lh - this.py) / this.ky];
   },
+  /** 寄りだけ掛ける（すでに遠近で写した点 → 画面） */
+  zoomOnly(p) {
+    if (this.k === 1) return p;
+    return { ...p, x: (p.x - this.cx) * this.k + this.cx, y: (p.y - this.cy) * this.k + this.cy };
+  },
   /** 遠近で、そのマスが手前の壁に隠れているか（dungeonView が決める。無ければ隠れない） */
   hiddenAt: null,
   /** 立っているものの大きさ（遠近：その点の奥行きの大きさ。傾きなら 1） */
