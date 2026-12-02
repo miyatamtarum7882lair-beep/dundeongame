@@ -77,6 +77,7 @@ export const npcAbsorbMethods = {
 
   /** 捕まっている冒険者の、助けを呼ぶ声（adventurerUpdate の一言の番に、ときどき） */
   npcPlea(a) {
+    if (a.adv?.companion) { this.companionSay?.(a, 'plea'); return; }   // 仲間（2026-12-03）
     this.speak(a, pick(PLEA[a.adv?.def?.sex] ?? PLEA.man));
   },
 

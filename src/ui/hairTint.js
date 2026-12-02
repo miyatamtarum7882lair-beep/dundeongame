@@ -127,3 +127,42 @@ export function tintedSheet(sheet, hex) {
   }
   return byColor.get(key);
 }
+
+
+/**
+ * 服の色の置き換え（2026-12-03）：白っぽい画素（鮮やかさが低く、明るい）を、明るさを保ったまま hex の色に。
+ *   ドット絵がまだ無い仲間（魔法使いちゃん）の、仮の見た目（僧侶ちゃんの絵の、白いローブを紫に）に使う
+ */
+const robeCache = new WeakMap();
+export function robeTintedSheet(sheet, hex) {
+  if (!sheet || !hex) return sheet;
+  let byColor = robeCache.get(sheet);
+  if (!byColor) { byColor = new Map(); robeCache.set(sheet, byColor); }
+  const key = hex.toLowerCase();
+  if (!byColor.has(key)) {
+    const { image } = sheet;
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const g = canvas.getContext('2d', { willReadFrequently: true });
+    g.drawImage(image, 0, 0);
+    const img = g.getImageData(0, 0, canvas.width, canvas.height);
+    const n = parseInt(key.slice(1, 7), 16);
+    const tr = (n >> 16) & 255;
+    const tg = (n >> 8) & 255;
+    const tb = n & 255;
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] === 0) continue;
+      const { s, v } = rgbToHsv(d[i], d[i + 1], d[i + 2]);
+      if (s > 0.18 || v < 0.5) continue;
+      const k = 0.55 + 0.5 * v;
+      d[i] = Math.min(255, Math.round(tr * k));
+      d[i + 1] = Math.min(255, Math.round(tg * k));
+      d[i + 2] = Math.min(255, Math.round(tb * k));
+    }
+    g.putImageData(img, 0, 0);
+    byColor.set(key, { image: canvas, meta: sheet.meta });
+  }
+  return byColor.get(key);
+}

@@ -1,7 +1,7 @@
 // File: src/dungeon/baseMap.js
 // 拠点マップ（夢の入り口）。主人公を歩かせて、置き物を調べる（ぶつかる・E）。
 //   上：ステージの扉 5 つ（data/stages.js の順）
-//   中：置き物（武器の棚・雪辱の祭壇・レベルもどし薬・姿見・本棚・回想の水晶・オルゴール・デバッグの立て札・帰り道・案内猫）
+//   中：置き物（武器の棚・雪辱の祭壇・姿見・本棚・回想の水晶・オルゴール・デバッグの立て札・帰り道）と、仲間（僧侶ちゃん・魔法使いちゃん。2026-12-03）
 //   下：キャラの立ち姿。5 人ずつのまとまり（調べると、その子だけのキャラ設定：一枚絵・チャームポイント・見た目）
 // 置き物の見た目は ui/basePropsView.js、調べたときの処理は main.js（baseInteract）。
 import { TILE } from './generate.js';
@@ -13,11 +13,9 @@ export const BASE_PROPS = {
   supplyBox: { name: '補充の箱', hint: '道具を補充する（決めた数まで。勇者のスキルウェブで増える）' },
   trainPillar: { name: '鍛錬の柱', hint: '雪辱ポイントで、我慢の最大値・部位への抵抗を鍛える' },
   webAltar: { name: '織り直しの祭壇', hint: '雪辱ポイントで、弱さ・敵のウェブを消す／敵のウェブを開いてポイントを得る' },
-  levelPotion: { name: 'レベルもどし薬', hint: '吸われた開始レベルを戻す' },
   mirror: { name: '姿見', hint: 'ステータス' },
   bookshelf: { name: '本棚', hint: '図鑑' },
   memoryCrystal: { name: '回想の水晶', hint: '回想部屋' },
-  guideCat: { name: '案内猫', hint: '話しかける（ゲームの仕組みの Q&A）' },
   debugArmory: { name: 'デバッグの装備棚', hint: '装備を自由に付け替える（デバッグ）' },
   musicBox: { name: 'オルゴール', hint: '設定（音量・表示）' },
   debugSign: { name: '立て札', hint: 'デバッグ設定' },
@@ -53,7 +51,7 @@ export function generateBaseMap(statueIds, stages) {
   const place = (kind, x, y) => props.push({ x, y: TOP + y, kind });
   place('weaponRack', 2, 2);
   place('upgradeAltar', 6, 2);
-  place('levelPotion', 9, 2);
+  // 2026-12-03：レベルもどし薬・案内猫は、僧侶ちゃん・魔法使いちゃんに（レベルの回復は僧侶ちゃん、Q&A は魔法使いちゃん）
   place('mirror', 12, 2);
   place('debuffWipe', 16, 2);
   place('bookshelf', 2, 5);
@@ -61,7 +59,8 @@ export function generateBaseMap(statueIds, stages) {
   place('musicBox', 9, 5);
   place('debugSign', 12, 5);
   place('exitPath', 16, 5);
-  place('guideCat', 11, 3);   // はじめの位置のすぐ横（ui/guideCatView.js）
+  props.push({ x: 11, y: TOP + 3, kind: 'companion', id: 'priest' });   // はじめの位置のすぐ横（ui/companionView.js）
+  props.push({ x: 7, y: TOP + 3, kind: 'companion', id: 'mage' });
   place('debugArmory', 14, 3);
   place('webAltar', 4, 3);
   place('trainPillar', 14, 5);   // 鍛錬の柱（2026-11-29。ui/heroTrainView.js）

@@ -119,7 +119,8 @@ export const adventurerMethods = {
         this.emit('se', { id: 'bind', tx: a.tx, ty: a.ty, gain: 0.8 });
       }
       else this.emit('se', { id: 'warning', gain: 0.45 });   // 見えていない所で捕まった（画面のふちに印。ui/dungeonView.drawNpcSos）
-      this.speak(a, pick(ADVENTURER_CAUGHT[st.def.sex] ?? ADVENTURER_CAUGHT.man));
+      if (st.companion) this.companionSay?.(a, 'caught');   // 仲間（2026-12-03）
+      else this.speak(a, pick(ADVENTURER_CAUGHT[st.def.sex] ?? ADVENTURER_CAUGHT.man));
       this.emit('log', 'advCaught', { name: a.name, enemy: e.name });
       this.senseOnBind?.(a);   // 感覚共有（2026-11-30。combatSenseShare.js）：助けたことがある・同じ弱さなら、すぐつながる
     }
@@ -210,6 +211,7 @@ export const adventurerMethods = {
       }
     }
     if (this.save.currentRun.senseLink) this.senseLinked?.();   // 感覚共有：放された・倒れたら、すぐほどく
+    this.companionTick?.();   // 仲間：主人公が捕まった・限界・果てたのを見て、声をあげる（2026-12-03）
   },
 
   /** 吸い上げの区切り（pulseSec ごと）：吸った子が育ち、見えていれば演出を出す */
@@ -465,6 +467,7 @@ export const adventurerMethods = {
 
   /** 吸い尽くされた：倒れる。消える（女の子は堕ちる）のは downTurns ターン後 */
   adventurerEmptied(a, e) {
+    if (a.adv?.companion) return this.companionAbducted?.(a, e);   // 仲間は、さらわれる（2026-12-03。combatCompanion.js）
     const R = this.B.adventurer;
     this.girlEach?.('npcEmptied', a);   // 時間稼ぎが実った（むちむちギャル）
     const st = a.adv;

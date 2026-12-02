@@ -22,6 +22,18 @@ assert.equal(doors.length, 5, '扉は 5 つ');
 assert.deepEqual(doors.map((d) => d.prop.stageId), STAGES.slice(0, 5).map((s) => s.id), 'ステージの順');
 assert.ok(doors.every((d) => exp.units.every((u) => u.ty >= d.ty)), '扉は上側（いちばん上の行）');
 for (const k of Object.keys(BASE_PROPS)) assert.ok(exp.units.some((u) => u.prop?.kind === k), `置き物 ${k}`);
+// 仲間（2026-12-03）：僧侶ちゃん・魔法使いちゃん（案内猫・レベルもどし薬の代わり）。話しかけられる
+{
+  const buddies = exp.units.filter((u) => u.kind === 'buddy').map((u) => u.speciesId).sort();
+  assert.deepEqual(buddies, ['mage', 'priest'], '僧侶ちゃんと魔法使いちゃん');
+  assert.ok(!exp.units.some((u) => u.prop?.kind === 'guideCat' || u.prop?.kind === 'levelPotion'), '案内猫・レベルもどし薬は、もういない');
+  const s3 = createDefaultSave();
+  s3.persistent.companions.mage.lost = true;
+  freshDreamHero(s3);
+  const e3 = new Exploration(B, s3);
+  e3.startBase();
+  assert.deepEqual(e3.units.filter((u) => u.kind === 'buddy').map((u) => u.speciesId), ['priest'], 'さらわれて戻らなかった子は、もういない');
+}
 const statues = exp.units.filter((u) => u.kind === 'statue');
 assert.equal(statues.length, ENEMIES.length, '全キャラの立ち姿');
 assert.ok(statues.every((s) => s.ty > exp.units.find((u) => u.prop?.kind === 'bookshelf').ty), '立ち姿は下側');
@@ -47,6 +59,14 @@ h.moveTo(rack.tx, rack.ty + 1);
 exp.doMove(0, -1, false);
 assert.equal(seen.at(-1), rack, 'ぶつかると調べる');
 assert.equal(h.ty, rack.ty + 1, '置き物の上には乗らない');
+{
+  const pr = exp.units.find((u) => u.kind === 'buddy' && u.speciesId === 'priest');
+  h.moveTo(pr.tx, pr.ty + 1);
+  exp.busySec = 0;
+  exp.doMove(0, -1, false);
+  assert.equal(seen.at(-1), pr, '僧侶ちゃんに話しかける');
+  h.moveTo(rack.tx, rack.ty + 1);
+}
 // E：向いている先を調べる
 seen.length = 0;
 h.setDir(0, -1);
@@ -67,7 +87,7 @@ exp.startFloor(1);
 assert.ok(!exp.base);
 assert.ok(!exp.units.some((u) => (u.kind === 'prop' && !u.prop?.kissStatue) || u.kind === 'statue'));   // 口づけの像（2026-12-01）は、ステージの置き物
 
-// 勇者の力の解放を吸われると、レベルもどし薬で戻せるよう覚えておく
+// 勇者の力の解放を吸われると、僧侶ちゃんに戻してもらえるよう覚えておく
 {
   const s2 = createDefaultSave();
   s2.persistent.baseUpgrades = { heroPower: 3 };

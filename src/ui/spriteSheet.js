@@ -4,7 +4,10 @@
 // 作り直しの女の子（data/girlLooks.js）は、子のIDで呼ぶと、プレイヤーが選んだ髪型のシートを、選んだ髪の色で返す
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { hasLooks, hairStylesFor, sheetIdFor } from '../data/girlLooks.js';
-import { tintedSheet } from './hairTint.js';
+import { tintedSheet, robeTintedSheet } from './hairTint.js';
+
+// ドット絵がまだ無いキャラの、仮の見た目（2026-12-03）：from の絵の、白い服を tint の色に
+const STANDINS = { mage: { from: 'priest', tint: '#7d5cd6' } };
 
 const sheets = new Map();   // シートID → { image, meta } または null（見つからなかった）
 
@@ -79,7 +82,9 @@ export function getSpriteSheet(id) {
     const look = lookProvider(id) ?? {};
     return tintedSheet(sheets.get(sheetIdFor(id, look.style)) ?? null, look.hairColor ?? null);
   }
-  return sheets.get(id) ?? null;
+  const own = sheets.get(id) ?? null;
+  if (!own && STANDINS[id]) return robeTintedSheet(sheets.get(STANDINS[id].from) ?? null, STANDINS[id].tint);
+  return own;
 }
 
 // 繰り返し再生（待機・歩き）。fps を省略すると、JSON のモーションごとの値を使う

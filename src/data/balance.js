@@ -309,6 +309,17 @@ export const B = deepFreeze(withStage1Rework({
   pursuer: { minDrain: 1, delayTurns: 14, collarDelay: 5, levelAdd: 4 },
   // 祭壇：ときどき部屋に置いてある。調べる（上に乗る）と、その階の全域が見える（代償は無し）
   altar: { chance: 0.4 },
+  // 同行する仲間（2026-12-03。battle/combatCompanion.js・data/companions.js）：僧侶ちゃん・魔法使いちゃん
+  //   drainSec：捕まってから吸い尽くされる（さらわれる）までの秒・rescueDrainSec：救出の階で、吸い尽くされるまでの秒
+  //   rescueMinDist〜rescueMaxDist：救出の階で、さらった子がいる所（主人公から何歩）・shockMp：さらわれた瞬間に削られる我慢（最大の割合）
+  //   warnEvery：女の子が近いと知らせる間隔（ターン）・dodgeStep：となりの女の子から、主人公の反対側へよける確率
+  //   priest：every ターンごとに、range マス以内なら守りの加護（buffTurns ターン、吸われる量 ×drainMul）
+  //   mage：every ターンごとに、力の魔法（buffTurns ターン、与えるダメージ ×damageMul）
+  companions: {
+    drainSec: 35, rescueDrainSec: 80, rescueMinDist: 10, rescueMaxDist: 24, shockMp: 0.1, warnEvery: 10, dodgeStep: 0.5,
+    priest: { every: 7, range: 3, buffTurns: 6, drainMul: 0.8 },
+    mage: { every: 6, range: 3, buffTurns: 5, damageMul: 1.25 }
+  },
   // 負けのきっかけ（2026-12-03。battle/combatLossEvents.js）
   //   dive 高台から飛び降りる：reach（狙撃台の子は perchReach）+ 段の高さ マス以内・chance（狙撃台の子 ×perchMul・限界 ×limitMul）・mpRate（1 段ごと +risePer）・pinTurns・spill・cdTurns
   //   ring ハーレムの輪：callAt 人がとなりにいて、すきまが maxGaps 以下なら、callRange マス以内の子が埋めに来る。minGirls 人以上で閉じる（壁・段差が tightWalls 以上の狭い所は minTight 人）。
@@ -2699,7 +2710,8 @@ export const B = deepFreeze(withStage1Rework({
     ranks: {
       common: { weight: 5, hitMul: 1, dodge: 0.25, level: [100, 500], drainMul: 1, growMul: 0.7, levelMul: 0.7 },
       skilled: { weight: 3, hitMul: 1.4, dodge: 0.4, level: [300, 800], drainMul: 1.3, growMul: 1, levelMul: 1 },
-      rare: { weight: 1, hitMul: 1.8, dodge: 0.55, level: [600, 999], drainMul: 1.7, growMul: 1.6, levelMul: 1.6 }
+      rare: { weight: 1, hitMul: 1.8, dodge: 0.55, level: [600, 999], drainMul: 1.7, growMul: 1.6, levelMul: 1.6 },
+      companion: { weight: 0, hitMul: 0, dodge: 0.12, level: [1, 1], drainMul: 1, growMul: 1.3, levelMul: 1.2 }   // 仲間（僧侶ちゃん・魔法使いちゃん。サキュバスに弱い）
     },
     dodgeStunTurns: 1,        // かわされた子は、このターン数ふらつく
     spawnChance: 0.8,         // 階に、冒険者が居合わせる確率

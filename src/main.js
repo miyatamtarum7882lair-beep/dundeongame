@@ -16,6 +16,8 @@ import { openPickupView } from './ui/pickupView.js';
 import { snapshot, withChange, compareBox, gearResist, statusTable } from './ui/heroStatus.js';
 import { openStatusView } from './ui/statusView.js';
 import { openGuideCatView } from './ui/guideCatView.js';
+import { openCompanionTalk, openStageConfirm } from './ui/companionView.js';
+import { COMPANIONS, COMPANION_IDS } from './data/companions.js';
 import { WEAPON_ITEMS, ARMORS, makeWeaponItem, makeArmor } from './data/equipment.js';
 import { createHudSlots } from './ui/hudSlots.js';
 import { createOfferQueue } from './ui/offerQueue.js';
@@ -1019,6 +1021,7 @@ combat.on('later', ({ sec, fn }) => later(sec, fn));
 combat.on('defeatRecap', (info) => {
   // 敗北のあとは、回想 → 夢 → 拠点（模擬戦の敗北は除く）
   if (!exploration.arena && combat.defeated) pendingAfterDefeat = { raceId: combat.defeated.raceId };
+  if (!exploration.arena && combat.defeated) pendingConsole = true;   // 拠点で、仲間が心配して慰めてくれる（2026-12-03）
   clock.pause('recap');
   endDefeatSkip();   // 回想が出たら、早回しと消音をやめる
   recapView.show(info);
@@ -1545,6 +1548,64 @@ function refreshBaseHero() {
   hs.mp = hs.maxMp;
 }
 
+// ---- 仲間（2026-12-03。ui/companionView.js・battle/combatCompanion.js）：僧侶ちゃん・魔法使いちゃん ----
+let pendingConsole = false;
+/** 拠点に戻った：負けていれば心配と慰め。戻らなかった子がいれば、知らせる */
+function companionsWelcome(settle) {
+  const lost = settle?.lost ?? [];
+  const here = exploration.units.filter((u) => u.kind === 'buddy');
+  for (const id of lost) floatLog.push({ text: `${COMPANIONS[id].name}は……戻ってこなかった。夢の奥に、連れ去られたまま`, color: '#c9a6ff', mark: '◇', importance: 'major' });
+  let t = 1.2;
+  if (lost.length) {
+    for (const u of here) { const line = combat.companionLine?.(u.speciesId, 'partnerLost'); if (line) { later(t, () => combat.speak(u, line)); t += 2.2; } }
+  }
+  if (pendingConsole) {
+    for (const u of here) { const line = combat.companionLine?.(u.speciesId, 'console'); if (line) { later(t, () => combat.speak(u, line)); t += 2.4; } }
+  }
+  pendingConsole = false;
+}
+/** 話しかけた */
+function openCompanionTalkAt(id) {
+  audio.playSE('heartPop');
+  const p = save.persistent;
+  const levelInfo = () => {
+    const n = p.heroPowerDrained ?? 0;
+    const before = heroStartLevel(p, B);
+    const after = n > 0 ? heroStartLevel({ ...p, baseUpgrades: { ...p.baseUpgrades, heroPower: Math.min(BASE_UPGRADES.heroPower.max, (p.baseUpgrades.heroPower ?? 0) + n) } }, B) : before;
+    return { drained: n, before, after };
+  };
+  openBaseOverlay(`companion:${id}`, (done) => openCompanionTalk({
+    B, save, id, playSE: (x) => audio.playSE(x),
+    purify: id === 'priest' ? (wid) => {
+      if (!(p.weak?.[wid] > 0)) return null;
+      delete p.weak[wid];
+      combat.debuffEpoch = (combat.debuffEpoch ?? 0) + 1;   // 重なる堕落を数え直す
+      const hero = exploration.hero;
+      const hb = combat.body(hero);
+      combat.fx({ type: 'ring', x: hb.x, y: hb.y - 20, r: 120, color: '#ffe9a8', width: 7, alpha: 0.95, life: 0.9 });
+      floatLog.push({ text: `僧侶ちゃんに、弱さを清めてもらった`, color: 'gold', mark: '✧', importance: 'major' });
+      return { ok: true };
+    } : null,
+    levelInfo: id === 'priest' ? levelInfo : null,
+    levelBack: id === 'priest' ? () => { const info = levelInfo(); drinkLevelPotion(); return info; } : null,
+    onChange: () => scheduleSave(save),
+    onClose: done
+  }));
+}
+/** ステージに入る：仲間がいれば、連れていくかを確かめる */
+function startStageWithConfirm(s) {
+  const p = save.persistent;
+  const any = COMPANION_IDS.some((id) => !p.companions?.[id]?.lost);
+  if (!any) { enterStage(s.id); return; }
+  clock.pause('stageConfirm');
+  openStageConfirm({
+    B, save, stage: s, playSE: (x) => audio.playSE(x),
+    onChange: () => scheduleSave(save),
+    onGo: () => { clock.resume('stageConfirm'); enterStage(s.id); },
+    onCancel: () => clock.resume('stageConfirm')
+  });
+}
+
 function showBaseCamp() {
   closeTitle();
   titleActive = false;
@@ -1559,9 +1620,11 @@ function showBaseCamp() {
   refreshBaseHero();
   resetFall(save.persistent);   // 拠点では、堕ち度は 0（雪辱ポイントは、敗北・クリアのときの段で計算済み）
   refreshCorruption();
+  const settle = combat.companionsSettle?.() ?? { lost: [], went: [] };   // 同行した仲間：戻らなかった子は、もういない（2026-12-03）
   exploration.startBase();
   clearNormalDebuffs();
   scheduleSave(save);
+  companionsWelcome(settle);
   floatLog.push({ text: '夢の入り口（拠点）：歩いて、置き物にぶつかる（E）と調べられる。上の扉からステージへ', color: 'gold', mark: '✦', importance: 'major' });
 }
 
@@ -1608,6 +1671,8 @@ function enterStage(stageId = 'dungeon') {
     save.persistent.consumables[id] = (save.persistent.consumables[id] ?? 0) + 1;
     floatLog.push({ text: `堕落の祝福：${ITEMS[id].name}をもらった`, importance: 'major', color: '#ff4fa3' });
   }
+  const went = combat.companionsStartRun?.() ?? [];   // 同行する仲間（2026-12-03。combatCompanion.js）
+  if (went.length) floatLog.push({ text: `${went.map((id) => COMPANIONS[id].name).join('と')}が、いっしょに来てくれた（守りきれないと、さらわれる）`, color: '#ffe9a8', mark: '◆', importance: 'major' });
   exploration.startFloor(1);
   clearNormalDebuffs();   // 1 階を始めたあとで（階の始まりに足される蓄積ゲージも消す）
   scheduleSave(save);
@@ -1705,6 +1770,7 @@ exploration.on('baseInteract', (u) => {
     else openBaseOverlay('charm', (done) => openCharmEditor(u.speciesId, done));
     return;
   }
+  if (u.kind === 'buddy') { openCompanionTalkAt(u.speciesId); return; }   // 僧侶ちゃん・魔法使いちゃん（2026-12-03）
   const p = u.prop;
   switch (p?.kind) {
     case 'door': {
@@ -1717,7 +1783,7 @@ exploration.on('baseInteract', (u) => {
         floatLog.push({ text: `扉は閉ざされている（ステージ${need?.no}「${need?.name}」をクリアすると開く）`, color: 'white', mark: '🔒' });
       } else {
         audio.playSE('holyChime');
-        enterStage(s.id);
+        startStageWithConfirm(s);   // 仲間を連れていくか、確かめてから（2026-12-03）
       }
       break;
     }
@@ -1762,10 +1828,10 @@ function drawBaseLabels(g) {
   g.textBaseline = 'middle';
   g.lineJoin = 'round';
   for (const u of exploration.units) {
-    if (u.kind !== 'prop' && u.kind !== 'statue') continue;
+    if (u.kind !== 'prop' && u.kind !== 'statue' && u.kind !== 'buddy') continue;
     if (u.kind === 'statue' && u !== facing) continue;   // 立ち姿の名前は、向いている子だけ
     // 足もとから、画面で何ピクセル上か（遠近では、奥ほど小さく。2026-12-02）
-    const above = u.kind === 'statue' ? 118 : u.prop?.kind === 'door' ? 134 : 110;
+    const above = u.kind === 'statue' || u.kind === 'buddy' ? 118 : u.prop?.kind === 'door' ? 134 : 110;
     const T0 = B.tile.size;
     const fw = { x: u.tx * T0 + T0 / 2, y: (u.ty + 1) * T0 };
     const fp = battleFx.toScreen(fw.x, fw.y);
@@ -1773,7 +1839,11 @@ function drawBaseLabels(g) {
     const isFacing = u === facing;
     let name = u.name;
     let color = '#ffe3f2';
-    if (u.prop?.kind === 'door') {
+    if (u.kind === 'buddy') {   // 仲間（2026-12-03）：同行するかどうか
+      const C = COMPANIONS[u.speciesId];
+      name = `${u.name}${save.persistent.companions?.[u.speciesId]?.join ? '（同行する）' : ''}`;
+      color = C?.color ?? color;
+    } else if (u.prop?.kind === 'door') {
       const s = STAGES_BY_ID[u.prop.stageId];
       const open = s && stageUnlocked(save.persistent, s.id) && !s.planned;
       name = `ステージ${s?.no ?? ''}　${s?.name ?? ''}`;
@@ -1789,7 +1859,7 @@ function drawBaseLabels(g) {
     g.strokeText(name, pt.x, pt.y);
     g.fillText(name, pt.x, pt.y);
     if (isFacing) {
-      const hint = u.kind === 'statue' ? (hasCharmSetup(save.persistent, u.speciesId) ? 'E：敵図鑑（負けた階・スキルツリー）' : 'E：キャラ設定（一枚絵・チャームポイント・見た目）') : `E：${BASE_PROPS[u.prop?.kind]?.hint ?? (u.prop?.kind === 'door' ? '扉を開ける' : '調べる')}`;
+      const hint = u.kind === 'buddy' ? (u.speciesId === 'priest' ? 'E：話す（デバフを清める・レベルを戻す・同行）' : 'E：話す（この夢の Q&A・同行）') : u.kind === 'statue' ? (hasCharmSetup(save.persistent, u.speciesId) ? 'E：敵図鑑（負けた階・スキルツリー）' : 'E：キャラ設定（一枚絵・チャームポイント・見た目）') : `E：${BASE_PROPS[u.prop?.kind]?.hint ?? (u.prop?.kind === 'door' ? '扉を開ける' : '調べる')}`;
       g.font = `12px ${B.ui.fontFamily}`;
       g.fillStyle = '#ffd36b';
       g.strokeText(hint, pt.x, pt.y + 17);

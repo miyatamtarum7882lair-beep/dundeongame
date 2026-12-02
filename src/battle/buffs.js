@@ -14,7 +14,10 @@ Object.assign(BUFFS, {
   stealth: { label: '気配消し', desc: '敵に気づかれにくい（隣に来るまで）', mult: {} },
   // 汎用スキル
   mikiri: { label: '見切り', desc: '敵の技を避けやすい', mult: {} },
-  steadfast: { label: '不動の心', desc: '状態異常にかからない', mult: {} }
+  steadfast: { label: '不動の心', desc: '状態異常にかからない', mult: {} },
+  // 仲間（2026-12-03。battle/combatCompanion.js）
+  priestWard: { label: '僧侶の加護', desc: '吸われる量が減る', mult: { drainTaken: B.companions?.priest?.drainMul ?? 0.8 } },
+  mageMight: { label: '力の魔法', desc: '与えるダメージが上がる', mult: { damage: B.companions?.mage?.damageMul ?? 1.25 } }
 });
 
 export class BuffManager {

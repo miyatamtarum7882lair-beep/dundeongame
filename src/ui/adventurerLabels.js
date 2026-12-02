@@ -2,6 +2,7 @@
 // 冒険者（味方の NPC）の足元の表示（高解像度層）。名前・レベルと、残りの精（吸われるほど減る水色のバー）。
 // 捕まっているときは「捕まっている！」、吸い尽くされたら「空っぽ」。
 import { clamp01 } from '../core/util.js';
+import { COMPANIONS } from '../data/companions.js';
 
 // view.advOverlays は DungeonView.draw が作る（各冒険者の足元の画面座標）
 export function drawAdventurerLabels(g, view, B, time = 0) {
@@ -21,6 +22,17 @@ export function drawAdventurerLabels(g, view, B, time = 0) {
     const bx = Math.round(o.x - bw / 2);
     const by = Math.round(o.y + 4);
     const caught = st.binders.length > 0 && !(st.down > 0);
+    const comp = st.companion ? COMPANIONS[st.companion] : null;   // 仲間（2026-12-03）：敵と見分けがつくよう、その子の色の名札と、足もとの輪
+    if (comp) {
+      g.save();
+      g.globalAlpha = 0.75 + 0.2 * Math.sin(time * 3);
+      g.strokeStyle = caught ? '#ff4fa3' : comp.ring;
+      g.lineWidth = 3;
+      g.beginPath();
+      g.ellipse(o.x, o.y - 6, 26, 9, 0, 0, Math.PI * 2);
+      g.stroke();
+      g.restore();
+    }
     // 残りの精
     g.fillStyle = 'rgba(0, 0, 0, 0.65)';
     g.fillRect(bx - 1, by - 1, bw + 2, 6);
@@ -31,18 +43,19 @@ export function drawAdventurerLabels(g, view, B, time = 0) {
     g.globalAlpha = 1;
 
     const lv = Math.max(1, Math.round(st.level0 * st.vigor));
-    const text = `${u.name} Lv${lv}`;
+    const text = comp ? `◆ ${u.name}` : `${u.name} Lv${lv}`;
     g.font = `bold 13px ${B.ui.fontFamily}`;
     g.strokeStyle = 'rgba(0, 0, 0, 0.85)';
     g.strokeText(text, o.x, by + 18);
-    g.fillStyle = st.def.sex === 'girl' ? '#ffd6ec' : '#d6f2ff';
+    g.fillStyle = comp ? comp.color : st.def.sex === 'girl' ? '#ffd6ec' : '#d6f2ff';
     g.fillText(text, o.x, by + 18);
 
     // 助ける条件の表示：捕まっている → 吸っている子を叩く／狙われている → 追い払う／そばに来て → 安心まで あと N ターン
     const R = B.adventurer.rescue;
     const left = Math.max(1, R.safeTurns - (st.safe ?? 0));
     const ab = st.absorb;   // 吸収されている（2026-12-02）
-    const tag = ab ? [`吸収 あと ${ab.left} ターン！（${ab.by?.name ?? '吸っている子'}を あと ${Math.max(1, (B.npcAbsorb?.breakHits ?? 3) - ab.hits)} 回叩く）`, '#ff2d6a']
+    const tag = comp ? (caught ? [st.rescue ? '取り戻して！（さらった子を叩くと放す）' : 'さらわれる！（吸っている子を叩くと放す）', '#ff4fa3'] : st.stun > 0 ? ['ふらふら', '#ffffff'] : null)
+      : ab ? [`吸収 あと ${ab.left} ターン！（${ab.by?.name ?? '吸っている子'}を あと ${Math.max(1, (B.npcAbsorb?.breakHits ?? 3) - ab.hits)} 回叩く）`, '#ff2d6a']
       : st.down > 0 ? ['空っぽ……', '#c9a6ff']
       : caught ? ['捕まっている！（吸っている子を叩くと放す）', '#ff4fa3']
         : st.stun > 0 ? ['ふらふら', '#ffffff']

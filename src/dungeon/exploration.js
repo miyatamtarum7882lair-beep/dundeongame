@@ -23,6 +23,7 @@ import { EnemyPhase } from '../battle/enemyPhase.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { generateFloor, generateArena, speciesPicker, TILE, DECO } from './generate.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
+import { COMPANIONS } from '../data/companions.js';
 import { ALTAR_ATTRS } from '../battle/combatPartAltar.js';
 import { isShooter } from '../data/girlShots.js';
 import { stairAt } from './levels.js';
@@ -226,6 +227,7 @@ export class Exploration extends Emitter {
     if (!arena) this.preparePursuer();     // 前の階でいちばん吸った子が、匂いを追ってくる
     if (!arena && relicEff(save).stairsAtStart) this.revealStairs(null);   // 呪い「見張られの首輪」：階段がすぐ分かる
     this.combat.floorStart(theme);
+    if (!arena) this.combat.companionFloorStart?.();   // 同行する仲間（2026-12-03）：そばに出る・さらわれた子の救出
     this.combat.mansionFloorStart?.();   // 夢見の屋敷：この階の棟と部屋
     if (!arena) this.combat.drainSlimeFloor?.();   // 体内のスライム：植えつけた魔女が、次の階にも来る（2026-12-01）
     this.traps = [];   // ずるっこ悪魔ちゃんの罠 { x, y, species, turns, color }
@@ -282,6 +284,13 @@ export class Exploration extends Emitter {
     this.hero = this.spawn({ kind: 'hero', speciesId: 'hero', name: '主人公', spriteId: 'hero', color: '#4da3ff' }, gen.start.x, gen.start.y);
     this.hero.setDir(0, -1);
     for (const p of gen.props) {
+      if (p.kind === 'companion') {   // 仲間（2026-12-03）：さらわれて戻らなかった子は、もういない
+        const C = COMPANIONS[p.id];
+        if (!C || this.save.persistent.companions?.[p.id]?.lost) continue;
+        const u = this.spawn({ kind: 'buddy', speciesId: p.id, name: C.name, spriteId: C.spriteId, color: C.color }, p.x, p.y);
+        u.setDir(0, 1);
+        continue;
+      }
       const name = p.kind === 'door' ? `扉：${STAGES.find((s) => s.id === p.stageId)?.name ?? ''}` : BASE_PROPS[p.kind]?.name ?? p.kind;
       const u = this.spawn({ kind: 'prop', speciesId: p.kind, name, spriteId: null, color: '#ffd36b' }, p.x, p.y);
       u.prop = p;
@@ -314,7 +323,7 @@ export class Exploration extends Emitter {
     const nx = hero.tx + dx;
     const ny = hero.ty + dy;
     const other = this.unitAt(nx, ny);
-    if (other && (other.kind === 'prop' || other.kind === 'statue')) {
+    if (other && (other.kind === 'prop' || other.kind === 'statue' || other.kind === 'buddy')) {
       this.travel = null;
       this.emit('baseInteract', other);
       return false;
@@ -333,7 +342,7 @@ export class Exploration extends Emitter {
   baseFacing() {
     const h = this.hero;
     const u = this.unitAt(h.tx + h.dir.dx, h.ty + h.dir.dy);
-    return u && (u.kind === 'prop' || u.kind === 'statue') ? u : null;
+    return u && (u.kind === 'prop' || u.kind === 'statue' || u.kind === 'buddy') ? u : null;
   }
 
   /** 階段を降りた：頭が少し冷えて、経験値の濃さが下がる */
@@ -2476,6 +2485,7 @@ export class Exploration extends Emitter {
     for (const a of [...this.units]) {
       if (a.kind !== 'adventurer' || !this.units.includes(a)) continue;
       const st = a.adv;
+      if (st.companion) { c.companionTurn(a, skip); continue; }   // 仲間（2026-12-03。combatCompanion.js）：ついて歩き、加護・魔法
       if (st.absorb) {   // 吸収されている（2026-12-02。combatNpcAbsorb.js）：その子を叩けば止まる
         c.npcAbsorbTurn(a);
         continue;

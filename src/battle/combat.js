@@ -92,6 +92,8 @@ import { npcAbsorbMethods } from './combatNpcAbsorb.js';
 import { brainMethods } from './combatBrain.js';
 import { partAltarMethods } from './combatPartAltar.js';
 import { lossEventMethods } from './combatLossEvents.js';
+import { companionMethods } from './combatCompanion.js';
+import { companionTheme } from '../data/companions.js';
 import { carryDestMethods } from './combatCarryDest.js';
 import { webCoreMethods } from './combatWebCore.js';
 import { directionMethods } from './combatDirection.js';
@@ -288,6 +290,8 @@ export class Combat extends Emitter {
   }
 
   theme(unit) {
+    const cid = unit?.adv?.companion ?? (unit?.kind === 'buddy' ? unit.speciesId : null);   // 仲間（2026-12-03）：僧侶ちゃん・魔法使いちゃんの色
+    if (cid) return companionTheme(cid) ?? themeOf(unit?.speciesId);
     return themeOf(unit?.speciesId);
   }
 
@@ -499,6 +503,7 @@ mixin(Combat,
   brainMethods,
   partAltarMethods,
   lossEventMethods,
+  companionMethods,
   carryDestMethods,
   webCoreMethods,
   heroMethods,
