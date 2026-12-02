@@ -309,6 +309,11 @@ export const B = deepFreeze(withStage1Rework({
   pursuer: { minDrain: 1, delayTurns: 14, collarDelay: 5, levelAdd: 4 },
   // 祭壇：ときどき部屋に置いてある。調べる（上に乗る）と、その階の全域が見える（代償は無し）
   altar: { chance: 0.4 },
+  // 部位の祭壇（2026-12-03。battle/combatPartAltar.js・exploration.placePartAltars）：おっぱい・足・お尻・唇・おてて。運ばれる先
+  //   chance：階に置く確率・max：数（その階の子の部位から選ぶ）／carryChance：運ぶ予告の確率・ownPrefer：自分の部位の祭壇を選ぶ割合
+  //   beats・gapSec：責められる回数と間・pourDrops：1 回ごとに祭壇へ捧げる経験値（こぼれ何つぶん）・finalDrops：最後に捧げる分
+  //   weakPct：刻まれる「◯◯に弱い」の %・boost：その部位の子が強くなる倍率（1 人 1 回）・offerPts：捧げるたびに、その部位の子のウェブ
+  partAltar: { chance: 0.75, max: 2, carryChance: 0.3, ownPrefer: 0.7, beats: 3, gapSec: 1.0, pourDrops: 2, finalDrops: 3, weakPct: 6, boost: 1.15, offerPts: { charm: 1, cruel: 1, tease: 1 } },
   // スキルウェブの中央「完全体の力」（2026-12-01。battle/combatWebCore.js・data/webCores.js）
   //   trophy：果てた回数を数えるだけ（吸う量は burst.habit の負けぐせ）／nickname：当たると chance で呼び名・同じ系統の子の吸う量 ×mul（その階のあいだ）
   //   audience：range マス以内の子が steps 歩寄って見物・1 人ごとに吸う量 +per（max まで）・見ていた子のウェブ +web
@@ -2397,7 +2402,8 @@ export const B = deepFreeze(withStage1Rework({
   bodyMark: {
     byPower: [0, 0.8, 1.6, 2.6, 4],
     contact: { press: 1, smother: 1, grind: 1, sandwich: 1.2, suck: 1.2, slam: 1, pop: 0.7, kiss: 0.8, caress: 0.6, sway: 0.5, charge: 0.6, whisper: 0.25, hypno: 0.25 },
-    sizePx: 220, lifeSec: 9, lifePerPower: 3, alpha: 0.78, max: 14, avoid: { w: 0.2, h: 0.24 }
+    sizePx: 220, lifeSec: 9, lifePerPower: 3, alpha: 0.78, max: 14, avoid: { w: 0.2, h: 0.24 },
+    skipAttrs: ['bust', 'hip']   // 2026-12-03：胸・尻で責められた痕は、残さない
   },
   kissMark: {
     max: 10,

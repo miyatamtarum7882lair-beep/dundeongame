@@ -7,6 +7,9 @@ import { viewZoom } from './viewZoom.js';
 import { HERO_BADGES } from '../data/stage1Rework.js';
 import { FORCED_GEAR } from '../data/forcedGear.js';
 
+/** #rrggbb に透明度を付けた rgba（部位の祭壇。2026-12-03） */
+const hexA = (hex, a) => { const n = parseInt(String(hex).slice(1, 7), 16); return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${Math.max(0, Math.min(1, a))})`; };
+
 export function createWorldOverlays({ B, save, combat, exploration, battleFx, clock, isTitle }) {
   /**
    * 遠近（2026-12-02）：床に置かれた物（泉・宝・罠・大釜・特別なマス）を、奥行きの大きさで描く。
@@ -449,6 +452,144 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
   }
 
 
+  /**
+   * 部位の祭壇（2026-12-03。battle/combatPartAltar.js）：低い桃色の石の台・その部位の紋（浮かぶ）・やわらかな光の柱・名札。
+   *   捧げもの（offered）が多いほど、光が濃い。台の上やすぐ手前に誰かいると、透ける（主人公を隠さない）。点滅はさせない
+   */
+  function drawPartAltars(g) {
+    const list = exploration.partAltars ?? [];
+    if (!list.length) return;
+    const T = B.tile.size;
+    const t = clock.time;
+    const map = exploration.map;
+    for (const a of list) {
+      if (!map.explored[a.y * map.w + a.x]) continue;
+      if (!map.isVisible(a.x, a.y) || viewZoom.hiddenAt?.(a.x, a.y)) continue;
+      if (viewZoom.persp?.on) {
+        const P = viewZoom.persp;
+        const r0 = battleFx.toScreenRaw(a.x * T + T / 2, a.y * T + T / 2);
+        if (r0.y < P.ty - P.far * T || r0.y > P.ty + P.near * T) continue;
+      }
+      const L = combat.altarLook?.(a.attr);
+      if (!L) continue;
+      const col = L.color;
+      const c = battleFx.toScreen(a.x * T + T / 2, a.y * T + T / 2 + 12);
+      const busy = exploration.unitAt?.(a.x, a.y) || [-1, 0, 1].some((dx) => exploration.unitAt?.(a.x + dx, a.y + 1));
+      const A = busy ? 0.38 : 1;
+      const k = Math.min(1, (a.offered ?? 0) / 12);
+      const RX = 34;
+      const RY = 13;
+      g.save();
+      // 足もとの光
+      const glow = g.createRadialGradient(c.x, c.y, 4, c.x, c.y, RX * 2.2);
+      glow.addColorStop(0, hexA(col, (0.28 + 0.2 * k) * A));
+      glow.addColorStop(1, hexA(col, 0));
+      g.fillStyle = glow;
+      g.beginPath();
+      g.ellipse(c.x, c.y, RX * 2.2, RY * 2.4, 0, 0, Math.PI * 2);
+      g.fill();
+      g.globalAlpha = A;
+      // 台（二段の、桃色の石）
+      const slab = (y, rx, ry, top, side) => {
+        g.fillStyle = side;
+        g.beginPath();
+        g.ellipse(c.x, y + 7, rx, ry, 0, 0, Math.PI);
+        g.lineTo(c.x - rx, y);
+        g.ellipse(c.x, y, rx, ry, 0, Math.PI, 0, true);
+        g.closePath();
+        g.fill();
+        g.fillStyle = top;
+        g.beginPath();
+        g.ellipse(c.x, y, rx, ry, 0, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = 'rgba(120, 40, 80, 0.55)';
+        g.lineWidth = 1.5;
+        g.stroke();
+      };
+      slab(c.y, RX, RY, '#f6dbe7', '#c995ad');
+      slab(c.y - 8, RX * 0.74, RY * 0.74, '#fff0f6', '#dcaec2');
+      // 台の上の、その部位の色の輪（ゆっくり回る点）
+      g.strokeStyle = hexA(col, 0.85);
+      g.lineWidth = 2;
+      g.beginPath();
+      g.ellipse(c.x, c.y - 8, RX * 0.55, RY * 0.5, 0, 0, Math.PI * 2);
+      g.stroke();
+      for (let i = 0; i < 6; i++) {
+        const ang = t * 0.5 + (i / 6) * Math.PI * 2;
+        g.fillStyle = i % 2 ? '#ffffff' : col;
+        g.font = `bold 8px ${B.ui.fontFamily}`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText('♥', c.x + Math.cos(ang) * RX * 0.88, c.y + 2 + Math.sin(ang) * RY * 0.95);
+      }
+      // 光の柱（捧げものが多いほど濃い）
+      const ch = 70 + 30 * k;
+      const col2 = g.createLinearGradient(0, c.y - 10, 0, c.y - 10 - ch);
+      col2.addColorStop(0, hexA(col, (0.22 + 0.25 * k) * A));
+      col2.addColorStop(1, hexA(col, 0));
+      g.fillStyle = col2;
+      g.fillRect(c.x - 14, c.y - 10 - ch, 28, ch);
+      // 浮かぶ紋
+      const gy = c.y - 46 + Math.sin(t * 1.3 + a.x) * 3;
+      g.shadowColor = col;
+      g.shadowBlur = 12 + 10 * k;
+      drawAltarGlyph(g, L.glyph, c.x, gy, 15, col);
+      g.shadowBlur = 0;
+      // 名札
+      g.globalAlpha = 0.92 * A;
+      g.font = `bold 12px ${B.ui.fontFamily}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(60, 0, 40, 0.8)';
+      g.strokeText(L.label, c.x, c.y + RY + 16);
+      g.fillStyle = '#ffd6ec';
+      g.fillText(L.label, c.x, c.y + RY + 16);
+      g.restore();
+    }
+  }
+
+  /** 祭壇の紋：その部位の、記号の形（線と面だけ） */
+  function drawAltarGlyph(g, kind, x, y, s, col) {
+    g.save();
+    g.translate(x, y);
+    g.fillStyle = col;
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 2;
+    const circ = (cx, cy, r) => { g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill(); g.stroke(); };
+    if (kind === 'bust') {
+      circ(-s * 0.55, 0, s * 0.62);
+      circ(s * 0.55, 0, s * 0.62);
+      g.fillStyle = '#ffffff';
+      g.beginPath(); g.arc(-s * 0.55, s * 0.12, s * 0.1, 0, Math.PI * 2); g.arc(s * 0.55, s * 0.12, s * 0.1, 0, Math.PI * 2); g.fill();
+    } else if (kind === 'hip') {
+      g.beginPath();
+      g.moveTo(0, -s * 0.7);
+      g.bezierCurveTo(-s * 1.4, -s * 0.9, -s * 1.4, s * 0.9, 0, s * 0.75);
+      g.bezierCurveTo(s * 1.4, s * 0.9, s * 1.4, -s * 0.9, 0, -s * 0.7);
+      g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(0, -s * 0.55); g.quadraticCurveTo(s * 0.12, 0, 0, s * 0.6); g.stroke();
+    } else if (kind === 'foot') {
+      g.beginPath(); g.ellipse(0, s * 0.25, s * 0.48, s * 0.8, -0.15, 0, Math.PI * 2); g.fill(); g.stroke();
+      [[-0.45, -0.72, 0.2], [-0.12, -0.9, 0.17], [0.16, -0.88, 0.15], [0.4, -0.76, 0.13], [0.58, -0.58, 0.11]].forEach(([dx, dy, r]) => circ(dx * s, dy * s, r * s));
+    } else if (kind === 'mouth') {
+      g.beginPath();
+      g.moveTo(-s, 0);
+      g.bezierCurveTo(-s * 0.6, -s * 0.7, -s * 0.15, -s * 0.55, 0, -s * 0.25);
+      g.bezierCurveTo(s * 0.15, -s * 0.55, s * 0.6, -s * 0.7, s, 0);
+      g.bezierCurveTo(s * 0.55, s * 0.75, -s * 0.55, s * 0.75, -s, 0);
+      g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(-s * 0.85, 0); g.quadraticCurveTo(0, s * 0.18, s * 0.85, 0); g.stroke();
+    } else {
+      // おてて：手のひらと、4 本の指・親指
+      g.beginPath(); g.roundRect(-s * 0.55, -s * 0.2, s * 1.1, s * 0.95, s * 0.35); g.fill(); g.stroke();
+      [-0.4, -0.13, 0.14, 0.4].forEach((dx, i) => { g.beginPath(); g.roundRect(dx * s - s * 0.12, -s * (0.95 - Math.abs(i - 1.5) * 0.12), s * 0.24, s * 0.85, s * 0.12); g.fill(); g.stroke(); });
+      g.beginPath(); g.ellipse(-s * 0.72, s * 0.15, s * 0.15, s * 0.38, -0.6, 0, Math.PI * 2); g.fill(); g.stroke();
+    }
+    g.restore();
+  }
+
+
   /** ハートの檻（2026-12-01。combatTrapHarvest.js）：主人公のまわりに、ハートの格子。残りの秒を、輪と数字で */
   function drawTrapCage(g) {
     const cage = save.currentRun?.trapCage;
@@ -841,6 +982,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     drawNpcBinds(g);   // 冒険者が吸われている（2026-12-01）
     drawNpcAbsorbs(g);   // 冒険者の吸収（2026-12-02）
     drawFountain(g);
+    drawPartAltars(g);   // 部位の祭壇（2026-12-03）
     drawKissStatues(g);
     drawTrapCage(g);
     const tiles = exploration.specialTiles ?? [];

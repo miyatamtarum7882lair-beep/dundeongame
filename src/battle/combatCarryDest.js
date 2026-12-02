@@ -6,9 +6,11 @@
 //               大釜に溜まった経験値が summonDrops つぶんを超えると、研究室の真ん中の魔法陣から、強い子が召喚される
 //   2026-12-02：運ぶ演出を大きく（抱え上げ・行き先の印と道すじ・運ばれながらしたたる雫・着いた瞬間）。
 //     限界のあいだに運ばれると、着いた先の場面のあと、そのまま果てさせられる（果てた経験値は、泉・大釜に捧げられる）
+//   2026-12-03：altar：部位の祭壇（combatPartAltar.js）。その部位の子は、自分の部位の祭壇へ運ぶ（運び手でなくても）
 import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
 import { DECO } from '../dungeon/generate.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { hasCharmAttr } from '../data/charmAttrs.js';
 
 const D = (c) => c.B.carryDest ?? {};
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -28,6 +30,7 @@ export const carryDestMethods = {
       const f = this.fountain?.();
       return f ? [{ dest, target: this.fountainSide?.() ?? { x: f.x, y: f.y }, at: f }] : [];
     }
+    if (dest === 'altar') return this.altarSpots?.() ?? [];
     const want = dest === 'cauldron' ? DECO.CAULDRON : null;
     if (want == null || !ex.mansion) return [];
     const out = [];
@@ -57,34 +60,55 @@ export const carryDestMethods = {
   carryDestFor(e) {
     const C = D(this);
     const hero = this.exp.hero;
-    const all = ['fountain', 'cauldron'].flatMap((d) => this.carryDestSpots(d));
+    const carrier = this.fountainCarrier?.(e);
+    // 祭壇は、自分の部位の祭壇なら、だれでも。運び手は、どの祭壇へも（2026-12-03）
+    const all = [...(carrier ? ['fountain', 'cauldron'] : []), 'altar'].flatMap((d) => this.carryDestSpots(d))
+      .filter((s) => s.dest !== 'altar' || carrier || hasCharmAttr(e.speciesId, s.attr));
     const near = all.filter((s) => { const d = chebyshev(s.target.x, s.target.y, hero.tx, hero.ty); return d >= 1 && d <= (C.seek ?? Infinity) && this.carryWalkDist(s.target) <= (C.steps ?? Infinity) + 1; });   // 2026-12-01：距離の上限は無し（道のつながった先なら、どこへでも）
     if (!near.length) return null;
     const pref = C.prefer?.[e.speciesId];
     const mine = near.filter((s) => s.dest === pref);
-    const list = mine.length ? mine : near;
+    const own = near.filter((s) => s.dest === 'altar' && hasCharmAttr(e.speciesId, s.attr));   // 自分の部位の祭壇
+    const list = mine.length ? mine : own.length && Math.random() < (this.B.partAltar?.ownPrefer ?? 0.7) ? own : near;
     return list.sort((a, b) => chebyshev(a.target.x, a.target.y, hero.tx, hero.ty) - chebyshev(b.target.x, b.target.y, hero.tx, hero.ty))[0];
   },
 
   /** 予告（tacticIntent から。泉の予告もここから） */
   carryDestIntent(e, dist) {
-    if (dist > 1 || !this.fountainCarrier?.(e) || this.fountain?.()?.squeezing) return null;
+    if (dist > 1 || !(this.fountainCarrier?.(e) || this.altarCarrier?.(e)) || this.fountain?.()?.squeezing) return null;
+    // 2026-12-03：だれかの出し物（ショー・お店などの gev）の最中は、運ばない（出し物の途中で、主人公が連れ去られていた）
+    if (this.exp.units.some((u) => u.gev && u.gev.phase !== 'done')) return null;
     const spot = this.carryDestFor(e);
     if (!spot) return null;
     if (spot.dest === 'fountain') return this.fountainCarryIntent?.(e, dist) ?? null;
-    if (Math.random() >= (D(this).chance ?? 0.3)) return null;
-    const L = LOOK[spot.dest];
-    e.tactic = { kind: 'carry', dest: spot.dest, target: spot.target, at: (this.exp.turnCount ?? 0) + 1 };
-    this.carryMarkDest(spot.dest, this.carryDestPoint(spot.dest, spot), { life: 2.4 });   // 行き先の印（2026-12-02）
+    if (Math.random() >= (spot.dest === 'altar' ? this.B.partAltar?.carryChance ?? 0.3 : D(this).chance ?? 0.3)) return null;
+    const L = this.destLook(spot);
+    e.tactic = { kind: 'carry', dest: spot.dest, attr: spot.attr, target: spot.target, at: (this.exp.turnCount ?? 0) + 1 };
+    this.carryMarkDest(spot.dest, this.carryDestPoint(spot.dest, spot), { life: 2.4, look: L });   // 行き先の印（2026-12-02）
     const b = this.body(e);
     this.fx({ type: 'callout', delay: 0.2, x: b.x, y: this.head(e).y - 50, text: L.ready, color: L.color, size: 18, life: 1.8, rise: 6 });
     this.emit('se', { id: 'warning', tx: e.tx, ty: e.ty, gain: 0.7 });
     return { kind: 'carry', sub: L.sub };
   },
 
+  /** 行き先の見た目（泉・大釜・部位の祭壇） */
+  destLook(spot) {
+    if (spot?.dest !== 'altar') return LOOK[spot?.dest] ?? {};
+    const L = this.altarLook(spot.attr);
+    return { ...L, sub: `次の番、${L.label}まで運ばれ、寝かされて、その部位で責められる（経験値を捧げられ、「${this.attrWeakLabel(spot.attr)}」が刻まれる）` };
+  },
+
   /** 実行（tacticAct から）：その先まで運ぶ。着いたら、その先のしくみ */
   carryDestAct(e, tac) {
     if (tac.dest === 'fountain') return this.fountainCarry(e);
+    if (tac.dest === 'altar') {   // 部位の祭壇（2026-12-03。combatPartAltar.js）
+      const sp = this.carryDestSpots('altar').filter((s) => s.attr === tac.attr).sort((a, b) => chebyshev(a.target.x, a.target.y, tac.target.x, tac.target.y) - chebyshev(b.target.x, b.target.y, tac.target.x, tac.target.y))[0];
+      if (!sp) return this.carryHero?.(e);
+      const AL = this.destLook(sp);
+      this.speak(e, pick(AL.lines));
+      const lim = Boolean(this.limitOn?.());
+      return this.carryHeroTo(e, sp.target, { label: `${AL.label}へ`, color: AL.color, dest: 'altar', look: AL, destAt: this.carryDestPoint('altar', sp), limit: lim, arrive: () => this.altarRite(e, sp, { limit: lim }) });
+    }
     const spot = this.carryDestSpots(tac.dest).sort((a, b) => chebyshev(a.target.x, a.target.y, tac.target.x, tac.target.y) - chebyshev(b.target.x, b.target.y, tac.target.x, tac.target.y))[0];
     if (!spot) return this.carryHero?.(e);
     const L = LOOK[tac.dest];
@@ -94,7 +118,7 @@ export const carryDestMethods = {
   },
 
   /** 主人公を抱えて、target まで運ぶ（1 マスずつ。女の子がそばについて歩く）。着いたら arrive */
-  carryHeroTo(e, target, { label = '', color = '#ff9fd0', arrive = null, dest = null, destAt = null, limit = false } = {}) {
+  carryHeroTo(e, target, { label = '', color = '#ff9fd0', arrive = null, dest = null, destAt = null, limit = false, look = null } = {}) {
     const C = D(this);
     const ex = this.exp;
     const hero = ex.hero;
@@ -130,7 +154,7 @@ export const carryDestMethods = {
     this.fx({ type: 'callout', delay: 0.35, x: hb.x, y: this.head(hero).y - 116, text: `${label}運ばれていく${limit ? '（限界……着いた先で、果てさせられる）' : ''}`, color: limit ? '#ff2d86' : '#ffd6ec', size: 18, life: 1.2 + step * path.length });
     this.emit('se', { id: 'carryLift', gain: 0.9 });
     // 行き先の印と、そこまでの道すじ（足もとに、ハートの点が順に灯る）
-    if (dest && destAt) this.carryMarkDest(dest, destAt, { life: 0.6 + step * path.length + 1.2, big: true });
+    if (dest && destAt) this.carryMarkDest(dest, destAt, { life: 0.6 + step * path.length + 1.2, big: true, look });
     path.forEach((p, i) => {
       if (i % 2 && i !== path.length - 1) return;
       this.fx({ type: 'ring', delay: 0.15 + 0.025 * i, x: p.x * T + T / 2, y: p.y * T + T - 10, r: 10, squash: 0.45, color, width: 3, alpha: 0.85, life: 0.4 + step * i });
@@ -276,15 +300,20 @@ export const carryDestMethods = {
   /** 行き先の、画面の上の点（泉の水面・大釜の口） */
   carryDestPoint(dest, spot) {
     if (dest === 'fountain') return this.fountainPoint?.() ?? null;
+    if (dest === 'altar') {   // 祭壇の台の上（2026-12-03）
+      const T = this.B.tile.size;
+      const at = spot?.at ?? spot;
+      return at ? { x: at.x * T + T / 2, y: at.y * T + T / 2 - 4 } : null;
+    }
     const T = this.B.tile.size;
     const at = spot?.at ?? spot;
     return at ? { x: at.x * T + T / 2, y: at.y * T + T / 2 - 10 } : null;
   },
 
   /** 行き先の印：光の柱・輪・「▼ 捧げの泉」。big：運んでいるあいだ（大きく、長く） */
-  carryMarkDest(dest, at, { life = 2.0, big = false } = {}) {
+  carryMarkDest(dest, at, { life = 2.0, big = false, look = null } = {}) {
     if (!at) return;
-    const L = LOOK[dest] ?? {};
+    const L = look ?? LOOK[dest] ?? {};
     const col = L.color ?? '#ff9fd0';
     this.fx({ type: 'tileMark', x: at.x, y: at.y + 40, color: col, life, alpha: 0.85 });
     this.fx({ type: 'beam', from: { x: at.x, y: at.y + 14 }, to: { x: at.x, y: at.y - (big ? 220 : 150) }, color: col, width: big ? 16 : 10, life: Math.min(life, 1.6) });
@@ -408,17 +437,18 @@ export const carryDestMethods = {
     if (this.defeated || this.bound || this.solo || !this.limitOn?.() || !this.exp.units.includes(e)) return false;
     const hero = this.exp.hero;
     const hb = this.body(hero);
-    const L = LOOK[dest] ?? {};
+    const L = dest === 'altar' ? this.destLook({ ...spot, dest }) : LOOK[dest] ?? {};
     const at = this.carryDestPoint(dest, spot);
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 150, text: dest === 'fountain' ? '泉に捧げながら……果てさせられる' : '大釜のそばで……果てさせられる', color: '#ff2d86', size: 26, life: 2.2, wobble: 0.06 });
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 150, text: dest === 'fountain' ? '泉に捧げながら……果てさせられる' : dest === 'altar' ? `${L.label}の上で……果てさせられる` : '大釜のそばで……果てさせられる', color: '#ff2d86', size: 26, life: 2.2, wobble: 0.06 });
     if (at) this.fx({ type: 'beam', from: { x: hb.x, y: hb.y - 30 }, to: at, color: L.color ?? '#ff9fd0', width: 8, life: 1.4 });
     this.speak(e, pick(dest === 'fountain'
       ? ['もう限界でしょ？ ……泉に、ぜんぶ出しちゃお♡', 'ここで果てたら、泉がよろこぶよ♡ ……ほら', 'みんなのために、出して？ ……泉の中に♡']
-      : ['仕上げは、あなた自身♡ ……大釜に、ぜんぶ', 'ほら、限界。……大釜に、果ててちょうだい♡', 'いい材料になるわ♡ ……出しなさい']));
+      : dest === 'altar' ? ['祭壇の上で、果てるの♡ ……いちばんの捧げものよ', 'ほら、限界でしょ？ ……祭壇に、ぜんぶ出して♡', 'ここで出したら、もう戻れないよ？ ……出して♡']
+        : ['仕上げは、あなた自身♡ ……大釜に、ぜんぶ', 'ほら、限界。……大釜に、果ててちょうだい♡', 'いい材料になるわ♡ ……出しなさい']));
     let ok = false;
     this.begging = true;   // 限界の決まりの外（運ばれた先で、その子が果てさせる）
     try {
-      ok = this.startSoloScene([e], { kind: 'skill', skillName: dest === 'fountain' ? '泉への捧げ' : '大釜への捧げ', caption: `${L.label ?? ''}に、捧げられる` });
+      ok = this.startSoloScene([e], { kind: 'skill', skillName: dest === 'fountain' ? '泉への捧げ' : dest === 'altar' ? `${L.label}への捧げ` : '大釜への捧げ', caption: `${L.label ?? ''}に、捧げられる` });
     } finally { this.begging = false; }
     if (ok && this.solo) this.solo.offer = { dest, spot, at };
     this.emit('log', 'girlNote', { text: `限界のまま${L.label ?? ''}まで運ばれて、${e.name}に果てさせられた（果てて吸われた経験値は、${L.label ?? ''}に捧げられる）` });
@@ -432,6 +462,10 @@ export const carryDestMethods = {
     const hb = this.body(hero);
     if (offer.dest === 'cauldron' && offer.spot) {
       this.cauldronAdd(offer.spot, res.lost, { from: hb });
+      return;
+    }
+    if (offer.dest === 'altar' && offer.spot) {   // 部位の祭壇（2026-12-03）
+      this.altarAdd?.(offer.spot, res.lost, { from: hb });
       return;
     }
     const f = this.fountain?.();

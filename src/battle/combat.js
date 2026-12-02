@@ -90,6 +90,7 @@ import { cellarMethods } from './combatCellar.js';
 import { magicMethods } from './combatMagic.js';
 import { npcAbsorbMethods } from './combatNpcAbsorb.js';
 import { brainMethods } from './combatBrain.js';
+import { partAltarMethods } from './combatPartAltar.js';
 import { carryDestMethods } from './combatCarryDest.js';
 import { webCoreMethods } from './combatWebCore.js';
 import { directionMethods } from './combatDirection.js';
@@ -495,6 +496,7 @@ mixin(Combat,
   magicMethods,
   npcAbsorbMethods,
   brainMethods,
+  partAltarMethods,
   carryDestMethods,
   webCoreMethods,
   heroMethods,

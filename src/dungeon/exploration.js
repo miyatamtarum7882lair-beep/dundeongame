@@ -22,6 +22,8 @@ import { Combat } from '../battle/combat.js';
 import { EnemyPhase } from '../battle/enemyPhase.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { generateFloor, generateArena, speciesPicker, TILE, DECO } from './generate.js';
+import { charmAttrsOf } from '../data/charmAttrs.js';
+import { ALTAR_ATTRS } from '../battle/combatPartAltar.js';
 import { isShooter } from '../data/girlShots.js';
 import { stairAt } from './levels.js';
 import { rollBrothelOrder, brothelFloorOf } from '../data/brothelFloors.js';
@@ -217,6 +219,7 @@ export class Exploration extends Emitter {
     if (!arena) this.placeAltar(gen);      // 祭壇：調べると、その階の全域が見える
     this.fountain = arena || gen.boss ? null : gen.mansion?.fountain ? { ...gen.mansion.fountain, offered: 0 } : this.placeFountain(gen);   // 屋敷：大浴場の源泉・庭園の噴水   // 捧げの泉（2026-12-01。battle/combatFountain.js）
     if (!arena && !gen.boss) this.placeKissStatues(gen);
+    this.partAltars = arena || gen.boss ? [] : this.placePartAltars(gen);   // 部位の祭壇（2026-12-03。battle/combatPartAltar.js）：運ばれる先
     if (!arena) this.placeCellarKeeper();   // 地下室の番人（2026-12-02）：階の子がそろってから   // 口づけの像（2026-12-01。battle/combatTrapHarvest.js）
     this.floorStart = { x: gen.start.x, y: gen.start.y };   // 来た階段（大物・追ってくる子は、ここから来る）
     if (!arena) this.preparePursuer();     // 前の階でいちばん吸った子が、匂いを追ってくる
@@ -271,6 +274,7 @@ export class Exploration extends Emitter {
     this.map = new FloorMap(gen);
     this.map.explored.fill(1);   // 拠点は、はじめから全部見えている
     this.walk = (x, y) => this.map.isWalkable(x, y);
+    this.partAltars = [];   // 部位の祭壇は、拠点には無い（2026-12-03）
     this.units = [];
     this.combat.resetFloor();
     this.hero = this.spawn({ kind: 'hero', speciesId: 'hero', name: '主人公', spriteId: 'hero', color: '#4da3ff' }, gen.start.x, gen.start.y);
@@ -1389,6 +1393,45 @@ export class Exploration extends Emitter {
       return { x, y, offered: 0, hp: C.hp ?? 4 };
     }
     return null;
+  }
+
+  // ---- 部位の祭壇（2026-12-03。battle/combatPartAltar.js）：おっぱい・足・お尻・唇・おてて。その階の子の部位から選ぶ ----
+  placePartAltars(gen) {
+    const C = this.B.partAltar;
+    if (!C || Math.random() >= (C.chance ?? 0)) return [];
+    // その階の子の部位の数（多い部位ほど選ばれやすい）
+    const cnt = new Map();
+    for (const u of this.units) if (u.kind === 'enemy' && !u.decoyOf) for (const a of charmAttrsOf(u.speciesId)) if (ALTAR_ATTRS.includes(a)) cnt.set(a, (cnt.get(a) ?? 0) + 1);
+    const n = 1 + Math.floor(Math.random() * (C.max ?? 1));
+    const kinds = [];
+    while (kinds.length < n) {
+      const pool = ALTAR_ATTRS.filter((a) => !kinds.includes(a)).map((a) => [a, (cnt.get(a) ?? 0) + 0.3]);
+      if (!pool.length) break;
+      let r = Math.random() * pool.reduce((s, [, w]) => s + w, 0);
+      kinds.push((pool.find(([, w]) => (r -= w) < 0) ?? pool[0])[0]);
+    }
+    const inStart = (r) => gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h;
+    const rooms = (gen.rooms ?? []).filter((r) => r.w >= 4 && r.h >= 4 && !inStart(r));
+    const st = this.map.stairs;
+    const out = [];
+    const ok = (x, y) => {
+      if (this.map.tileAt(x, y) !== TILE.FLOOR || !this.walk(x, y) || this.unitAt(x, y)) return false;
+      if (this.map.deco?.[y * this.map.w + x] === DECO.STEPS) return false;
+      if (this.specialTiles.some((t) => t.x === x && t.y === y) || this.pickups?.some((p) => p.x === x && p.y === y)) return false;
+      if (st && Math.max(Math.abs(st.x - x), Math.abs(st.y - y)) <= 1) return false;
+      const far = (o, d) => !o || Math.max(Math.abs(o.x - x), Math.abs(o.y - y)) > d;
+      if (!far(this.fountain, 2) || !far(this.merchant && { x: this.merchant.tx, y: this.merchant.ty }, 2)) return false;
+      return out.every((a) => far(a, 6));
+    };
+    for (const r of rooms.sort(() => Math.random() - 0.5)) {
+      if (out.length >= kinds.length) break;
+      const cands = [];
+      for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (ok(x, y)) cands.push({ x, y, d: Math.abs(x - (r.x + r.w / 2)) + Math.abs(y - (r.y + r.h / 2)) });
+      const c = cands.sort((a, b) => a.d - b.d)[0];
+      if (c) out.push({ x: c.x, y: c.y, attr: kinds[out.length], offered: 0 });
+    }
+    if (out.length) this.combat.emit('log', 'girlNote', { text: `この階には、${out.map((a) => this.combat.altarLook?.(a.attr)?.label ?? a.attr).join('と')}がある……その部位の子に、運ばれるかもしれない` });
+    return out;
   }
 
   // ---- 口づけの像（2026-12-01。battle/combatTrapHarvest.js）：部屋に立つ像。まっすぐ並ぶと投げキッス。まわりの子の技が強い ----

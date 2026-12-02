@@ -906,6 +906,7 @@ combat.on('earKissMark', ({ side }) => {
 // 体の痕（2026-12-02）：チャームポイントで直接責められた所に。口はキスマーク・吸い付きは吸い痕・ほかは部位の痕
 combat.on('bodyMark', ({ attr, power = 1, motion, n = 1 }) => {
   if (atBase()) return;
+  if ((B.bodyMark?.skipAttrs ?? []).includes(attr)) return;   // 2026-12-03：胸・尻で責められた痕は、残さない
   const h = exploration.hero;
   const hero = h ? battleFx.toScreen(combat.body(h).x, combat.body(h).y - 20) : null;   // 主人公のまわりは避ける
   for (let i = 0; i < n; i++) {
