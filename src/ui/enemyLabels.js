@@ -145,7 +145,7 @@ export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null,
     }
 
     // 名前とレベル
-    const nameText = `${style.icon}${u.perfect ? '✦完全体・' : ''}${u.name}`;   // 冒険者を吸収しきった子（2026-12-02）
+    const nameText = `${style.icon}${u.perfect ? '✦完全体・' : ''}${u.companionPowers?.length ? '奪・' : ''}${u.name}`;   // 仲間から力を奪った子（2026-12-03）   // 冒険者を吸収しきった子（2026-12-02）
     const lvText = ` Lv${u.level}`;
     // 種族レベルは、頭上には出さない（敵を調べる画面で見られる）
     g.font = `bold 14px ${B.ui.fontFamily}`;

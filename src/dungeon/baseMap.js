@@ -23,6 +23,11 @@ export const BASE_PROPS = {
   exitPath: { name: '帰り道', hint: 'タイトルへ戻る' }
 };
 
+// 2026-12-03：ふだんは置かない置き物（僧侶ちゃんがいなくなったら、代わりにレベルもどし薬が戻ってくる）
+export const EXTRA_PROPS = {
+  levelPotion: { name: 'レベルもどし薬', hint: '吸われた開始レベルを戻す（僧侶ちゃんの代わり）' }
+};
+
 const GROUP = 5;         // 立ち姿の 1 まとまりの人数
 const GROUPS_PER_ROW = 3;   // 横に 3 まとまり（拠点の幅が、ちょうど画面に収まる）
 const GROUP_GAP = 1;     // まとまりのあいだ（縦の通路）

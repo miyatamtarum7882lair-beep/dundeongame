@@ -51,6 +51,7 @@ export const SE_TABLE = {
   hipStroke: { synth: 'stroke', gain: 0.9, spatial: true },
   footPress: { synth: 'press', gain: 0.9, spatial: true },
   breath: { synth: 'breath', gain: 0.8, spatial: true },
+  companionMoan: { synth: 'companionMoan', gain: 0.95, spatial: true },   // 仲間が捕まって吸われている：息と小さな声（2026-12-03。visceralSynth）
   debuffDown: { synth: 'down', gain: 0.9, spatial: false },
   enemyGrow: { synth: 'grow', gain: 0.8, spatial: false },
   learn: { synth: 'learn', gain: 0.8, spatial: false },

@@ -317,8 +317,20 @@ export const B = deepFreeze(withStage1Rework({
   //   mage：every ターンごとに、力の魔法（buffTurns ターン、与えるダメージ ×damageMul）
   companions: {
     drainSec: 35, rescueDrainSec: 80, rescueMinDist: 10, rescueMaxDist: 24, shockMp: 0.1, warnEvery: 10, dodgeStep: 0.5,
-    priest: { every: 7, range: 3, buffTurns: 6, drainMul: 0.8 },
-    mage: { every: 6, range: 3, buffTurns: 5, damageMul: 1.25 }
+    priest: { every: 12, range: 3, buffTurns: 6, drainMul: 0.8 },
+    mage: { every: 11, range: 3, buffTurns: 5, damageMul: 1.25 },
+    // 穢れ（0〜100）：perBind 捕まって吸い尽くされる寸前まで吸われたぶん（吸われた割合を掛ける）・abduct さらわれた・watchClimax 主人公が果てるのを見た・
+    //   restFade 拠点に戻るたびに薄れる・cleanse 僧侶ちゃんが清める量。濃さ k（0〜1）で：drainCut 吸い尽くされるまでが短く（×(1-drainCut·k)）・
+    //   everyAdd 加護・魔法の間が延びる（+everyAdd·k ターン）・dazeAt 以上で、近くの女の子に dazeChance で見とれて立ち止まる
+    kegare: { perBind: 14, abduct: 20, watchClimax: 3, offer: 12, ring: 6, restFade: 4, cleanse: 40, drainCut: 0.45, everyAdd: 4, dazeAt: 0.8, dazeChance: 0.3 },
+    // 喘ぎ（捕まって吸われているあいだ）：slowSec〜fastSec 秒ごと（吸われるほど速く）・gain 声と息の大きさ
+    moan: { slowSec: 3.0, fastSec: 1.0, gain: 0.8 },
+    // 女の子の AI：base 仲間を狙う確率・heroBoundMul 主人公が捕まっている・strayMul はぐれている（2 マス以上）・kegareMul 穢れ・roleMul 拾い屋/くせ者/焦らし役・
+    //   sharedMul もう狙っている子がいる／dragChance・dragMax 引き離し（敵の番ごと・最大マス）／blockers・blockRange 通せんぼ（人数・主人公から何マス以内の子）
+    //   destRange・destChance・destMax：捧げ先（泉・大釜・その子の部位の祭壇）が destRange マス以内なら、そちらへ連れていく（最大 destMax マス）。
+    //   着くと offerDrainMul（吸い尽くされるまで ×）・offerCauldron（大釜が満ちる割合）
+    ai: { base: 0.3, heroBoundMul: 2.2, strayMul: 1.6, kegareMul: 1, roleMul: 1.4, sharedMul: 0.5, dragChance: 0.55, dragMax: 5, blockers: 2, blockRange: 6,
+      destRange: 12, destChance: 0.8, destMax: 12, offerDrainMul: 0.6, offerCauldron: 0.25 }
   },
   // 負けのきっかけ（2026-12-03。battle/combatLossEvents.js）
   //   dive 高台から飛び降りる：reach（狙撃台の子は perchReach）+ 段の高さ マス以内・chance（狙撃台の子 ×perchMul・限界 ×limitMul）・mpRate（1 段ごと +risePer）・pinTurns・spill・cdTurns
@@ -329,7 +341,7 @@ export const B = deepFreeze(withStage1Rework({
   lossEvents: {
     dive: { reach: 1, perchReach: 3, chance: 0.4, perchMul: 1.6, limitMul: 1.4, mpRate: 0.12, risePer: 0.35, pinTurns: 1, spill: 1, cdTurns: 6 },
     ring: { callAt: 1, maxGaps: 5, callRange: 7, minGirls: 3, tightWalls: 6, minTight: 2, turns: 2, tickRate: 0.02, tickGirls: 4, finaleRate: 0.18, finaleMelt: 0.5, spill: 2 },
-    sos: { floorChance: 0.45, minTurn: 6, spread: 20, minDist: 7, maxDist: 16, crew: 2, ttl: 24, callEvery: 3, springDist: 3, lungeSteps: 3, pinTurns: 1, mpRate: 0.06 }
+    sos: { rescueChance: 0.8, rescueMinTurn: 3, floorChance: 0.45, minTurn: 6, spread: 20, minDist: 7, maxDist: 16, crew: 2, ttl: 24, callEvery: 3, springDist: 3, lungeSteps: 3, pinTurns: 1, mpRate: 0.06 }
   },
   // 部位の祭壇（2026-12-03。battle/combatPartAltar.js・exploration.placePartAltars）：おっぱい・足・お尻・唇・おてて。運ばれる先
   //   chance：階に置く確率・max：数（その階の子の部位から選ぶ）／carryChance：運ぶ予告の確率・ownPrefer：自分の部位の祭壇を選ぶ割合

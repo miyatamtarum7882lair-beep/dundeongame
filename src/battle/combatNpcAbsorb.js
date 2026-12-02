@@ -20,6 +20,7 @@ const PLEA = {
   man: ['くっ……離れ、ろ……！', 'だ、だれか……助けてくれ……！', '力が……抜けて、いく……', 'やめ……っ、もう、吸わないで……', 'そこの君……頼む、この子を……！'],
   girl: ['いや……っ、だれか……！', 'からだが……とけちゃう……', 'お願い、助けて……！', 'もう……だめ、かも……']
 };
+const COMPANION_PHASE_TEXT = ['吸われ方が、激しくなった……！', 'もう、半分も吸われた……！', 'もう、ほとんど残っていない……！', 'もう、もたない――さらわれる！'];   // 仲間（2026-12-03）
 const PHASE_TEXT = ['吸われ方が、激しくなった……！', 'もう、半分も吸われた……！', '精が、ほとんど残っていない……！', 'もう、もたない――吸収が始まる！'];
 const ABSORB_LINES = [
   'ふふ……ぜんぶ、わたしの中に溶けていくね♡',
@@ -57,6 +58,19 @@ export const npcAbsorbMethods = {
     // 吸っている子が育つ（ウェブに点）
     for (const [i, b] of st.binders.entries()) this.treeGain(b, scale(A.phaseWeb, i ? this.B.adventurer.joinMul : 1), b);
     const last = n >= (A.phases?.length ?? 4);
+    if (st.companion) {   // 仲間（2026-12-03）：さらわれる前ぶれ
+      const t = COMPANION_PHASE_TEXT[Math.min(n, 4) - 1];
+      this.emit('log', 'girlNote', { text: `${a.name}：${t}${last ? `　吸い尽くされると、${e.name}にさらわれる。${e.name}を叩けば放す` : ''}` });
+      this.emit('se', { id: 'companionMoan', tx: a.tx, ty: a.ty, gain: 0.9, params: { k: Math.min(1, n / 4), voice: st.companion, kind: 'gasp' } });
+      if (!this.exp.map.isVisible(a.tx, a.ty)) { if (last) this.emit('se', { id: 'warning', gain: 0.6 }); this.companionStealPower?.(e, a, n); return; }
+      const ab = this.body(a);
+      this.emit('anim', { unit: a, tag: 'hit' });
+      this.fx({ type: 'callout', x: ab.x, y: this.head(a).y - 150, text: t, color: last ? '#ff2d6a' : '#ff7ab8', size: last ? 22 : 18, life: 1.8, wobble: last ? 0.08 : 0.04 });
+      for (let k = 0; k < 2 + n; k++) this.fx({ type: 'ring', delay: 0.08 * k, x: ab.x, y: ab.y + 6, r: 50 + 22 * k, squash: 0.45, color: k % 2 ? '#ffffff' : '#ff7ab8', width: 4, alpha: 0.8, life: 0.55 });
+      this.companionSay?.(a, 'plea');
+      this.companionStealPower?.(e, a, n);   // 吸っている子が、仲間の力を奪う（2026-12-03）
+      return;
+    }
     this.emit('log', 'girlNote', { text: `${a.name}：${PHASE_TEXT[Math.min(n, PHASE_TEXT.length) - 1]}（${Math.round((A.phases[n - 1] ?? 1) * 100)}%）${last ? `　吸い尽くされると、${e.name}が ${A.turns} ターンかけて吸収する。止めるには、${e.name}を ${A.breakHits} 回叩く` : ''}` });
     if (last && !this.exp.map.isVisible(a.tx, a.ty)) this.emit('se', { id: 'warning', gain: 0.5 });
     if (!this.exp.map.isVisible(a.tx, a.ty)) return;

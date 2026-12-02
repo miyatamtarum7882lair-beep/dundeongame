@@ -2,7 +2,7 @@
 // 冒険者（味方の NPC）の足元の表示（高解像度層）。名前・レベルと、残りの精（吸われるほど減る水色のバー）。
 // 捕まっているときは「捕まっている！」、吸い尽くされたら「空っぽ」。
 import { clamp01 } from '../core/util.js';
-import { COMPANIONS } from '../data/companions.js';
+import { COMPANIONS, kegareStage } from '../data/companions.js';
 
 // view.advOverlays は DungeonView.draw が作る（各冒険者の足元の画面座標）
 export function drawAdventurerLabels(g, view, B, time = 0) {
@@ -54,7 +54,8 @@ export function drawAdventurerLabels(g, view, B, time = 0) {
     const R = B.adventurer.rescue;
     const left = Math.max(1, R.safeTurns - (st.safe ?? 0));
     const ab = st.absorb;   // 吸収されている（2026-12-02）
-    const tag = comp ? (caught ? [st.rescue ? '取り戻して！（さらった子を叩くと放す）' : 'さらわれる！（吸っている子を叩くと放す）', '#ff4fa3'] : st.stun > 0 ? ['ふらふら', '#ffffff'] : null)
+    const kg = comp ? kegareStage(view.kegareOf?.(st.companion) ?? 0) : null;   // 穢れの段（2026-12-03）
+    const tag = comp ? (caught ? [st.rescue ? '取り戻して！（さらった子を叩くと放す）' : 'さらわれる！（吸っている子を叩くと放す）', '#ff4fa3'] : st.stun > 0 ? ['ふらふら', '#ffffff'] : kg && kg.at > 0 ? [`穢れ：${kg.label}`, kg.color] : null)
       : ab ? [`吸収 あと ${ab.left} ターン！（${ab.by?.name ?? '吸っている子'}を あと ${Math.max(1, (B.npcAbsorb?.breakHits ?? 3) - ab.hits)} 回叩く）`, '#ff2d6a']
       : st.down > 0 ? ['空っぽ……', '#c9a6ff']
       : caught ? ['捕まっている！（吸っている子を叩くと放す）', '#ff4fa3']

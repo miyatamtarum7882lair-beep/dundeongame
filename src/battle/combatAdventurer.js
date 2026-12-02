@@ -65,6 +65,8 @@ export const adventurerMethods = {
     if (!best) return null;
     const hero = this.exp.hero;
     const heroD = chebyshev(e.tx, e.ty, hero.tx, hero.ty);
+    // 仲間（2026-12-03。combatCompanion.js）：主人公が捕まっている・はぐれている・穢れが濃いほど、狙われる
+    if (best.adv?.companion) return (this.bound || !(heroD <= 1 && bestD > 1)) && Math.random() < (this.companionHuntChance?.(e, best, bestD, heroD) ?? 0.3) ? best : null;
     // 主人公のすぐ隣にいるなら、主人公が先
     if (heroD <= 1 && bestD > 1) return null;
     if (isFallen(e)) return best;   // 元・冒険者：かつての仲間を、まっさきに狙う
@@ -119,7 +121,7 @@ export const adventurerMethods = {
         this.emit('se', { id: 'bind', tx: a.tx, ty: a.ty, gain: 0.8 });
       }
       else this.emit('se', { id: 'warning', gain: 0.45 });   // 見えていない所で捕まった（画面のふちに印。ui/dungeonView.drawNpcSos）
-      if (st.companion) this.companionSay?.(a, 'caught');   // 仲間（2026-12-03）
+      if (st.companion) { this.companionSay?.(a, 'caught'); this.later(0.8, () => this.companionBully?.(e, a, 'bind')); }   // 仲間（2026-12-03）：捕まえた子が、いじめる
       else this.speak(a, pick(ADVENTURER_CAUGHT[st.def.sex] ?? ADVENTURER_CAUGHT.man));
       this.emit('log', 'advCaught', { name: a.name, enemy: e.name });
       this.senseOnBind?.(a);   // 感覚共有（2026-11-30。combatSenseShare.js）：助けたことがある・同じ弱さなら、すぐつながる
@@ -177,6 +179,7 @@ export const adventurerMethods = {
       const prog = Math.min(1, st.elapsed / Math.max(1, st.drainSec ?? 50));
       st.vigor = Math.max(0, 1 - Math.pow(prog, R.escalatePow ?? 1));
       this.npcBindPhaseCheck?.(a, 1 - st.vigor);   // 拘束の段階（2026-12-02。combatNpcAbsorb.js）
+      if (st.companion) this.companionBoundTick?.(a, 1 - st.vigor, dt);   // 仲間の喘ぎ（2026-12-03。combatCompanion.js）
       // 秒数ごとに、吸っている子が強くなる（こすり合わせの段階と同じ形。見入られていると早く進む）
       const every = R.stageEverySec ?? 0;
       while (every > 0 && st.vigor > 0 && st.elapsed >= every * ((st.stage ?? 0) + 1)) {
@@ -205,7 +208,8 @@ export const adventurerMethods = {
       if (st.lineT <= 0) {
         st.lineT = between(R.lineEverySec);
         if (this.exp.map.isVisible(a.tx, a.ty)) {
-          if (Math.random() < 0.4) this.npcPlea?.(a);   // 冒険者が、助けを呼ぶ（2026-12-02）
+          if (st.companion && Math.random() >= 0.4) this.companionDrainLine?.(a, e);   // 仲間：吸っている子がいじめる・ほかの子が主人公にささやく（2026-12-03）
+          else if (Math.random() < 0.4) this.npcPlea?.(a);   // 冒険者が、助けを呼ぶ（2026-12-02）
           else this.speak(e, pick(st.guarantor ? GUARANTOR_TEASE : st.watchK > 0 ? ADVENTURER_WATCH_LINES : ADVENTURER_DRAIN_LINES));
         }
       }

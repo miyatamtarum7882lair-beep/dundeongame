@@ -42,6 +42,38 @@ function pleasedHum(rig, { start = 0, gain = 0.03, chance = 0.4, shape = 'n' } =
 }
 
 export const VISCERAL_SYNTH = {
+  // ---- 仲間（僧侶ちゃん・魔法使いちゃん）が捕まって吸われている（2026-12-03）：息と、小さな声 ----
+  //   params：k 吸われた割合（0〜1。上がるほど速く・高く・大きく）・voice 'priest'（やわらかく低め）| 'mage'（高めで、とがった）・kind 'pant' 息づかい | 'moan' 声 | 'gasp' 息をのむ
+  companionMoan(rig) {
+    const k = clamp01(rig.params?.k ?? 0);
+    const mage = rig.params?.voice === 'mage';
+    const kind = rig.params?.kind ?? 'pant';
+    const base = (mage ? 360 : 305) * (1 + 0.16 * k) * jit(1, 0.04);
+    if (kind === 'gasp') {
+      breath(rig, { dur: 0.16, gain: 0.07 + 0.03 * k, inhale: true, mouth: 0.7 });
+      hum(rig, { start: 0.14, dur: 0.22 + 0.12 * k, f: base * 1.18, bend: 0.86, gain: 0.05 + 0.03 * k, shape: 'a', breathy: 0.8 });
+      breath(rig, { start: 0.4 + 0.1 * k, dur: 0.35, gain: 0.05, mouth: 0.4 });
+      return;
+    }
+    if (kind === 'moan') {
+      breath(rig, { dur: 0.12, gain: 0.04 + 0.02 * k, inhale: true, mouth: 0.5 });
+      const d = 0.45 + 0.45 * k;
+      hum(rig, { start: 0.1, dur: d, f: base, bend: 0.8 - 0.08 * k, gain: 0.045 + 0.035 * k, shape: k > 0.5 ? 'a' : 'u', breathy: 0.75 });
+      if (k > 0.45) hum(rig, { start: 0.12 + d * 0.55, dur: d * 0.6, f: base * 1.07, bend: 0.84, gain: 0.025 + 0.02 * k, shape: 'a', breathy: 0.9 });   // ふるえる尾
+      breath(rig, { start: 0.12 + d, dur: 0.3, gain: 0.04 + 0.02 * k, mouth: 0.3 });
+      return;
+    }
+    // 息づかい：はぁ、はぁ……（吸われるほど、速く・浅く。ときどき声がもれる）
+    const n = 2 + Math.round(3 * k);
+    const gap = 0.36 - 0.15 * k;
+    for (let i = 0; i < n; i++) {
+      const t = i * gap * jit(1, 0.1);
+      breath(rig, { start: t, dur: gap * 0.4, gain: 0.04 + 0.02 * k, inhale: true, mouth: 0.6 });
+      breath(rig, { start: t + gap * 0.42, dur: gap * 0.55, gain: 0.05 + 0.03 * k, mouth: 0.45 });
+      if (Math.random() < 0.15 + 0.55 * k) hum(rig, { start: t + gap * 0.45, dur: gap * 0.5, f: base * jit(1, 0.05), bend: 0.88, gain: 0.02 + 0.025 * k, shape: 'n', breathy: 0.9 });
+    }
+  },
+
   // ---- キス（技の音）：本物の唇の音を芯に ----
   kiss(rig) {
     const p = clamp01(rig.params?.progress ?? 0);

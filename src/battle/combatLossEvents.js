@@ -11,6 +11,7 @@ import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { brainOf } from '../data/girlBrains.js';
 import { ADVENTURERS } from '../data/adventurers.js';
+import { COMPANIONS } from '../data/companions.js';
 
 const LE = (c) => c.B.lossEvents ?? {};
 const DIRS8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
@@ -259,6 +260,7 @@ export const lossEventMethods = {
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 150, text: inLimit ? '囲まれ絶頂――輪の中で、果てさせられる' : '囲まれ絶頂――輪の中で、我慢が溶かされる', color: '#ff2d86', size: 28, life: 2.2, wobble: 0.06 });
     this.emit('se', { id: 'heartBurst', gain: 1 });
     girls.forEach((g, i) => this.later(0.15 * i, () => { if (ex.units.includes(g)) this.speak(g, pick(RING_LINES.finale)); }));
+    this.companionRingCatch?.(girls);   // となりの仲間も、輪の子に捕まる（2026-12-03）
     if (inLimit) {
       run.ring = null;
       const lead = girls.filter((g) => ex.units.includes(g));
@@ -304,7 +306,9 @@ export const lossEventMethods = {
     if (!f) {
       const key = this.floorKey?.() ?? `${run.stageId}:${run.floor}`;
       // 階ごとに 1 回だけ、仕掛けるかを決める（floorChance）。仕掛けるなら、minTurn〜minTurn+spread 番のどこかで
-      if (run.fakeSosRoll?.key !== key) run.fakeSosRoll = { key, will: Math.random() < (C.floorChance ?? 0.45), at: turn + (C.minTurn ?? 6) + Math.floor(Math.random() * (C.spread ?? 20)), done: false };
+      // 救出の階（仲間がさらわれている）は、仲間の声を真似た偽の SOS が出やすい（2026-12-03）
+      const rescue = Object.values(run.companions ?? {}).some((s) => s?.status === 'RESCUE');
+      if (run.fakeSosRoll?.key !== key) run.fakeSosRoll = { key, will: Math.random() < (rescue ? C.rescueChance ?? 0.8 : C.floorChance ?? 0.45), at: turn + (rescue ? C.rescueMinTurn ?? 3 : C.minTurn ?? 6) + Math.floor(Math.random() * (rescue ? 8 : C.spread ?? 20)), done: false };
       const R = run.fakeSosRoll;
       if (!R.will || R.done || this.bound || this.solo || turn < R.at) return;
       if (this.fakeSosStart()) R.done = true;
@@ -361,9 +365,11 @@ export const lossEventMethods = {
       hiders.push(u.id);
     }
     if (!hiders.length) return false;
-    const adv = ADVENTURERS.length ? pick(ADVENTURERS) : { name: '冒険者', sex: 'man' };
+    // さらわれた仲間がいれば、その子の声と名前で（本物の SOS と、どちらが本物か分からない。2026-12-03）
+    const mimicId = Object.entries(this.save.currentRun.companions ?? {}).find(([, s]) => s?.status === 'RESCUE')?.[0] ?? null;
+    const adv = mimicId ? { name: COMPANIONS[mimicId].name, sex: 'girl', companion: mimicId } : ADVENTURERS.length ? pick(ADVENTURERS) : { name: '冒険者', sex: 'man' };
     const turn = ex.turnCount ?? 0;
-    ex.fakeSos = { x: spot.x, y: spot.y, name: adv.name ?? '冒険者', sex: adv.sex ?? 'man', vigor: 0.3 + Math.random() * 0.3, by: planter.id, hiders, born: turn, until: turn + (C.ttl ?? 24) };
+    ex.fakeSos = { x: spot.x, y: spot.y, name: adv.name ?? '冒険者', sex: adv.sex ?? 'man', companion: adv.companion ?? null, vigor: 0.3 + Math.random() * 0.3, by: planter.id, hiders, born: turn, until: turn + (C.ttl ?? 24) };
     this.fakeSosCall(ex.fakeSos, true);
     ex.applyHiding?.();
     ex.refresh?.();
@@ -372,7 +378,7 @@ export const lossEventMethods = {
 
   /** 声：その方角から「たすけて」 */
   fakeSosCall(f, first = false) {
-    const voice = pick(SOS_LINES);
+    const voice = (f.companion && pick(COMPANIONS[f.companion]?.lines?.rescueCall)) || pick(SOS_LINES);
     this.emit('se', { id: 'mimicCall', tx: f.x, ty: f.y, gain: first ? 0.9 : 0.6 });
     const hero = this.exp.hero;
     const dx = f.x - hero.tx;
@@ -411,7 +417,7 @@ export const lossEventMethods = {
     if (bind && chebyshev(planter.tx, planter.ty, hero.tx, hero.ty) <= 1) planter.pendingSkill = { skillId: bind, category: 'bind' };
     this.handleEvents(this.conditions.addStatus('pinned', C.pinTurns ?? 1), planter, null);
     this.later(0.4, () => { if (!this.defeated) this.gimmickDrain(planter, C.mpRate ?? 0.06, null, '偽の SOS', { noFinish: true }); });
-    this.later(0.9, () => { if (ex.units.includes(planter)) this.speak(planter, pick(SOS_SPRING)); });
+    this.later(0.9, () => { if (ex.units.includes(planter)) this.speak(planter, f.companion ? pick([`${COMPANIONS[f.companion].name}の声、似てたでしょ♡ ……本物は、まだあっちで吸われてるよ？`, 'ざんねん、こっちは偽物でした♡ 急がないと、あの子……ふふ']) : pick(SOS_SPRING)); });
     this.emit('log', 'girlNote', { text: `偽の SOS だった……${hiders.map((u) => u.name).join('・')}が隠れていて、いっせいに飛び出してきた（${planter.name}に、次の番、拘束される）` });
     ex.applyHiding?.();
     ex.refresh?.();

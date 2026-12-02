@@ -1,7 +1,7 @@
 {
   "frameW": 64,
   "frameH": 96,
-  "frameCount": 20,
+  "frameCount": 22,
   "tags": {
     "idle": {
       "from": 0,
@@ -54,6 +54,18 @@
     "cast": {
       "from": 18,
       "to": 19,
+      "fps": 6,
+      "loop": false
+    },
+    "bound": {
+      "from": 20,
+      "to": 20,
+      "fps": 6,
+      "loop": true
+    },
+    "down": {
+      "from": 21,
+      "to": 21,
       "fps": 6,
       "loop": false
     }

@@ -3,13 +3,23 @@
 //   僧侶ちゃん：デバフの解除（冒険から戻るたびに 1 つ）・レベルの回復・同行のお願い
 //   魔法使いちゃん：Q&A（ゲームの仕組み）・同行のお願い
 //   ふたりとも、サキュバスの夢についていくのは気が進まない。……でも、勇者のお願いなら、承諾する（主人公は話さない。選ぶだけ）
-import { COMPANIONS, COMPANION_IDS } from '../data/companions.js';
+import { COMPANIONS, COMPANION_IDS, kegareStage } from '../data/companions.js';
 import { WEAKNESSES } from '../data/weaknesses.js';
 import { guideTopics } from './guideCatView.js';
 import { getSpriteSheet, pickFrame, drawFrame } from './spriteSheet.js';
 import { el, button } from './uiKit.js';
 
 const pick = (a) => a?.[Math.floor(Math.random() * a.length)];
+
+/** 穢れのゲージ（2026-12-03） */
+function kegareBar(v = 0, w = 160) {
+  const s = kegareStage(v);
+  const wrap = el('div', '', { display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' });
+  const bar = el('div', '', { width: `${w}px`, height: '8px', borderRadius: '4px', background: 'rgba(255,255,255,.12)', overflow: 'hidden' });
+  bar.append(el('div', '', { width: `${Math.min(100, v)}%`, height: '100%', background: `linear-gradient(90deg, #ffd6ec, ${s.color})` }));
+  wrap.append(el('span', '穢れ', { color: '#d8c8e0' }), bar, el('span', `${s.label}（${Math.round(v)}）`, { color: s.color, fontWeight: 'bold' }));
+  return wrap;
+}
 
 /** 仲間の顔（ドット絵の待機の 1 コマ）。絵が無ければ、色の丸 */
 function faceOf(id, size = 84) {
@@ -55,7 +65,7 @@ export function mageTopics(B) {
  * 話しかけた画面
  * @param {{ B, save, id, playSE?, purify?: (weakId) => object, levelBack?: () => object, levelInfo?: () => { drained:number, before:number, after:number }, onChange?, onClose? }} o
  */
-export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = null, levelBack = null, levelInfo = null, onChange = null, onClose = null }) {
+export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = null, cleanse = null, levelBack = null, levelInfo = null, onChange = null, onClose = null }) {
   const C = COMPANIONS[id];
   const p = save.persistent;
   p.companions ??= {};
@@ -71,7 +81,9 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
   });
   root.append(panel);
   const head = el('div', '', { display: 'flex', alignItems: 'center', gap: '14px' });
-  head.append(faceOf(id), el('div', C.name, { fontSize: '24px', fontWeight: 'bold', color: C.color }), el('div', '', { flex: '1' }), button('閉じる（Esc）', () => finish(), { small: true }));
+  const nameBox = el('div', '', { display: 'flex', flexDirection: 'column', gap: '4px' });
+  nameBox.append(el('div', C.name, { fontSize: '24px', fontWeight: 'bold', color: C.color }), kegareBar(st.kegare ?? 0));
+  head.append(faceOf(id), nameBox, el('div', '', { flex: '1' }), button('閉じる（Esc）', () => finish(), { small: true }));
   const bubble = el('div', '', { padding: '14px 18px', borderRadius: '16px', background: 'rgba(255,255,255,.06)', border: `1px solid ${C.ring}55`, fontSize: '16px', lineHeight: '1.8', minHeight: '56px', color: '#fff6fb' });
   const say = (key, extra = '') => { bubble.textContent = `「${pick(C.lines[key]) ?? ''}」${extra ? `\n${extra}` : ''}`; bubble.style.whiteSpace = 'pre-wrap'; };
   const acts = el('div', '', { display: 'flex', flexWrap: 'wrap', gap: '8px' });
@@ -109,9 +121,23 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
     sub.textContent = '';
     if (st.purifyReady === false) { say('purifyTired'); return; }
     const list = Object.entries(p.weak ?? {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 10);
-    if (!list.length) { say('nothing'); return; }
-    bubble.textContent = '「どの弱さを、清めましょうか……？ いまのわたしでは、ひとつだけです」';
+    const kegs = COMPANION_IDS.filter((cid) => !p.companions?.[cid]?.lost && (p.companions?.[cid]?.kegare ?? 0) > 0);
+    if (!list.length && !kegs.length) { say('nothing'); return; }
+    bubble.textContent = '「どの穢れを、清めましょうか……？ いまのわたしでは、ひとつだけです」';
     const grid = el('div', '', { display: 'flex', flexWrap: 'wrap', gap: '6px' });
+    // 仲間の穢れ（2026-12-03）
+    for (const cid of kegs) {
+      const v = p.companions[cid].kegare;
+      grid.append(button(`${cid === 'priest' ? '僧侶ちゃん自身' : COMPANIONS[cid].name}の穢れ（${kegareStage(v).label} ${Math.round(v)}）`, () => {
+        const r = cleanse?.(cid);
+        if (!r) return;
+        st.purifyReady = false;
+        playSE('holyChime');
+        say(cid === 'priest' ? 'selfCleansed' : 'cleansed', `穢れ ${Math.round(r.before)} → ${Math.round(r.after)}（冒険から戻ると、またお願いできる）`);
+        onChange?.();
+        render();
+      }, { small: true, color: kegareStage(v).color }));
+    }
     for (const [wid, v] of list) {
       const label = WEAKNESSES[wid]?.label ?? wid;
       grid.append(button(`${label} ${Math.round(v)}%`, () => {
@@ -149,7 +175,6 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
   }
 
   say('greet');
-  if (id === 'mage') say('greet');
   render();
   let done = false;
   const finish = () => {
@@ -194,7 +219,9 @@ export function openStageConfirm({ B, save, stage, onGo, onCancel = null, onChan
       const C = COMPANIONS[id];
       const st = (p.companions[id] ??= { join: false, lost: false });
       const r = el('div', '', { display: 'flex', alignItems: 'center', gap: '12px', padding: '8px 10px', borderRadius: '12px', background: st.join ? `${C.ring}22` : 'rgba(255,255,255,.04)', border: `1px solid ${st.join ? C.ring : 'rgba(255,255,255,.12)'}` });
-      r.append(faceOf(id, 56), el('div', `${C.name}\n${C.role}`, { flex: '1', whiteSpace: 'pre-wrap', fontSize: '14px', color: C.color }),
+      const info = el('div', '', { flex: '1', display: 'flex', flexDirection: 'column', gap: '4px' });
+      info.append(el('div', `${C.name}\n${C.role}`, { whiteSpace: 'pre-wrap', fontSize: '14px', color: C.color }), kegareBar(st.kegare ?? 0, 120));
+      r.append(faceOf(id, 56), info,
         button(st.join ? '同行する ✓' : '待っている', () => {
           st.join = !st.join;
           line.textContent = `${C.name}「${pick(C.lines[st.join ? 'accept' : 'stay'])}」`;

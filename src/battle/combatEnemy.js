@@ -341,6 +341,9 @@ export const enemyMethods = {
       e.npcTarget = prey;   // 冒険者を狙っている（捕まったら、ターンを待たずに群がる）
       if (prey) {
         e.intent = { kind: e.npcHold === prey ? 'npcDrain' : 'npcHunt', advId: prey.id };
+        if (prey.adv?.companion) Object.assign(e.intent, e.npcHold === prey   // 仲間（2026-12-03）：予告の札も「仲間」
+          ? { label: `${prey.name}を吸っている`, sub: 'この子を叩けば放す。吸い尽くされると、さらわれる' }
+          : { label: `${prey.name}を狙う`, sub: 'となりに来ると、捕まえられる' });
         continue;
       }
       // 高台から飛び降りる（2026-12-03。combatLossEvents.js）：高い所の子（狙撃台の子は、気づく前から上で見ている）
@@ -404,6 +407,7 @@ export const enemyMethods = {
     this.tacticSync?.();   // 相方の札で予告が変わった子の手を取り消す（2026-11-30）
     this.herdPlan?.();     // 追い込み漁：予告が「接近」の子だけ、回り込む（2026-11-30。combatSpite.js）
     this.ringPlan?.();     // ハーレムの輪：閉じかけたら、すきまを埋めに来る（2026-12-03。combatLossEvents.js）
+    this.companionBlockPlan?.();   // 通せんぼ：仲間が捕まっていると、あいだをふさぐ（2026-12-03。combatCompanion.js）
     this.brainPlanEnd?.();
   },
 

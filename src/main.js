@@ -95,7 +95,7 @@ import { hudScaleOf, withHudScale, fitPanel, uiScaleOf } from './ui/uiKit.js';
 import { openWeaponRackView } from './ui/weaponRackView.js';
 import { openHeroTrainView } from './ui/heroTrainView.js';
 import { createOffscreenCues } from './ui/offscreenCues.js';
-import { BASE_PROPS } from './dungeon/baseMap.js';
+import { BASE_PROPS, EXTRA_PROPS } from './dungeon/baseMap.js';
 import { drawIntentBadges } from './ui/intentBadges.js';
 import { drawGimmicks } from './ui/gimmickView.js';
 import { drawSignature } from './ui/signatureView.js';
@@ -137,8 +137,9 @@ const floatLog = new FloatLog(B, { onSE: (id) => id && audio.playSE(id) });
 const debugHud = new DebugHud();
 const exploration = new Exploration(B, save);
 const dungeonView = new DungeonView(B);
+dungeonView.kegareOf = (id) => save.persistent.companions?.[id]?.kegare ?? 0;   // 仲間の穢れ（名札。2026-12-03）
 // 全キャラのドット絵を読み込む（読んでいないキャラは色の四角で仮表示される）
-dungeonView.preload(['hero', 'priest', 'gyousyoumaid', ...ENEMIES.map((enemy) => enemy.id), ...ADVENTURERS.map((a) => a.id)]);
+dungeonView.preload(['hero', 'priest', 'mage', 'gyousyoumaid', ...ENEMIES.map((enemy) => enemy.id), ...ADVENTURERS.map((a) => a.id)]);
 
 // ---- 演出 ----
 initPortraitLoader(B);
@@ -1586,6 +1587,14 @@ function openCompanionTalkAt(id) {
       floatLog.push({ text: `僧侶ちゃんに、弱さを清めてもらった`, color: 'gold', mark: '✧', importance: 'major' });
       return { ok: true };
     } : null,
+    cleanse: id === 'priest' ? (cid) => {   // 仲間の穢れを清める（2026-12-03）
+      const st = p.companions?.[cid];
+      if (!st || !(st.kegare > 0)) return null;
+      const before = st.kegare;
+      st.kegare = Math.max(0, before - (B.companions?.kegare?.cleanse ?? 40));
+      floatLog.push({ text: `僧侶ちゃんが、${cid === 'priest' ? '自分' : COMPANIONS[cid].name}の穢れを清めた（${Math.round(before)} → ${Math.round(st.kegare)}）`, color: 'gold', mark: '✧', importance: 'major' });
+      return { before, after: st.kegare };
+    } : null,
     levelInfo: id === 'priest' ? levelInfo : null,
     levelBack: id === 'priest' ? () => { const info = levelInfo(); drinkLevelPotion(); return info; } : null,
     onChange: () => scheduleSave(save),
@@ -1859,7 +1868,7 @@ function drawBaseLabels(g) {
     g.strokeText(name, pt.x, pt.y);
     g.fillText(name, pt.x, pt.y);
     if (isFacing) {
-      const hint = u.kind === 'buddy' ? (u.speciesId === 'priest' ? 'E：話す（デバフを清める・レベルを戻す・同行）' : 'E：話す（この夢の Q&A・同行）') : u.kind === 'statue' ? (hasCharmSetup(save.persistent, u.speciesId) ? 'E：敵図鑑（負けた階・スキルツリー）' : 'E：キャラ設定（一枚絵・チャームポイント・見た目）') : `E：${BASE_PROPS[u.prop?.kind]?.hint ?? (u.prop?.kind === 'door' ? '扉を開ける' : '調べる')}`;
+      const hint = u.kind === 'buddy' ? (u.speciesId === 'priest' ? 'E：話す（デバフを清める・レベルを戻す・同行）' : 'E：話す（この夢の Q&A・同行）') : u.kind === 'statue' ? (hasCharmSetup(save.persistent, u.speciesId) ? 'E：敵図鑑（負けた階・スキルツリー）' : 'E：キャラ設定（一枚絵・チャームポイント・見た目）') : `E：${BASE_PROPS[u.prop?.kind]?.hint ?? EXTRA_PROPS[u.prop?.kind]?.hint ?? (u.prop?.kind === 'door' ? '扉を開ける' : '調べる')}`;
       g.font = `12px ${B.ui.fontFamily}`;
       g.fillStyle = '#ffd36b';
       g.strokeText(hint, pt.x, pt.y + 17);

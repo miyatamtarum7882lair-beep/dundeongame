@@ -1,7 +1,7 @@
 {
   "frameW": 64,
   "frameH": 96,
-  "frameCount": 20,
+  "frameCount": 25,
   "tags": {
     "idle": {
       "from": 0,
@@ -39,16 +39,40 @@
       "fps": 8,
       "loop": false
     },
-    "guard": {
+    "attack_up": {
       "from": 18,
-      "to": 18,
+      "to": 19,
+      "fps": 8,
+      "loop": false
+    },
+    "guard": {
+      "from": 20,
+      "to": 20,
       "fps": 8,
       "loop": false
     },
     "hit": {
-      "from": 19,
-      "to": 19,
+      "from": 21,
+      "to": 21,
       "fps": 8,
+      "loop": false
+    },
+    "flee": {
+      "from": 22,
+      "to": 22,
+      "fps": 6,
+      "loop": true
+    },
+    "bound": {
+      "from": 23,
+      "to": 23,
+      "fps": 6,
+      "loop": true
+    },
+    "down": {
+      "from": 24,
+      "to": 24,
+      "fps": 6,
       "loop": false
     }
   }

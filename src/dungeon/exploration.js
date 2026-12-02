@@ -24,6 +24,7 @@ import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { generateFloor, generateArena, speciesPicker, TILE, DECO } from './generate.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { COMPANIONS } from '../data/companions.js';
+import { EXTRA_PROPS } from './baseMap.js';
 import { ALTAR_ATTRS } from '../battle/combatPartAltar.js';
 import { isShooter } from '../data/girlShots.js';
 import { stairAt } from './levels.js';
@@ -91,6 +92,7 @@ export class Exploration extends Emitter {
 
   // ---- 階の開始 ----
   startFloor(floor) {
+    if (!this.base && !this.arena) this.combat.companionLeaveFloor?.();   // 2026-12-03：捕まったままの仲間を置いて階を降りた：さらわれる
     this.base = false;   // 拠点マップを出て、ダンジョンへ
     this.floorStartTurn = this.turnCount;   // この階に来たターン（階段の気配：revealStairsTurns）
     this.stairsRevealed = false;
@@ -286,7 +288,11 @@ export class Exploration extends Emitter {
     for (const p of gen.props) {
       if (p.kind === 'companion') {   // 仲間（2026-12-03）：さらわれて戻らなかった子は、もういない
         const C = COMPANIONS[p.id];
-        if (!C || this.save.persistent.companions?.[p.id]?.lost) continue;
+        if (!C) continue;
+        if (this.save.persistent.companions?.[p.id]?.lost) {   // さらわれて戻らなかった：もういない。僧侶ちゃんの代わりに、レベルもどし薬が戻ってくる（2026-12-03）
+          if (p.id === 'priest') { const q = { x: p.x, y: p.y, kind: 'levelPotion' }; const u = this.spawn({ kind: 'prop', speciesId: 'levelPotion', name: EXTRA_PROPS.levelPotion.name, spriteId: null, color: '#ffd36b' }, p.x, p.y); u.prop = q; }
+          continue;
+        }
         const u = this.spawn({ kind: 'buddy', speciesId: p.id, name: C.name, spriteId: C.spriteId, color: C.color }, p.x, p.y);
         u.setDir(0, 1);
         continue;
@@ -2617,14 +2623,18 @@ export class Exploration extends Emitter {
         e.npcHold = null;
         return false;
       }
+      if (!boundPhase && a.adv.companion) c.companionDrag?.(e, a);   // 仲間は、主人公から引き離していく（2026-12-03）
       return true;   // 吸っている・吸収している（その場を離れない）
     }
-    if (boundPhase || !this.units.some((u) => u.kind === 'adventurer')) return false;
+    if (!this.units.some((u) => u.kind === 'adventurer')) return false;
+    // 主人公が捕まっているあいだ：冒険者は狙わない。仲間（2026-12-03）だけは、いまのうちに狙う
+    if (boundPhase && !this.units.some((u) => u.adv?.companion && !u.adv.binders.length)) return false;
     // 予告どおり：冒険者を狙う予告なら、その冒険者。主人公への予告があれば、そちら
     let prey = null;
     if (e.intent?.advId) prey = this.units.find((u) => u.id === e.intent.advId) ?? null;
-    else if (!e.intent) prey = c.adventurerTargetOf(e);
+    else if (!e.intent || boundPhase) prey = c.adventurerTargetOf(e);
     if (!prey || prey.kind !== 'adventurer' || !c.adventurerPrey(prey)) return false;
+    if (boundPhase && !prey.adv?.companion) return false;
     e.npcTarget = prey;
     if (chebyshev(e.tx, e.ty, prey.tx, prey.ty) <= 1 && canStep(this.walk, e.tx, e.ty, prey.tx - e.tx, prey.ty - e.ty)) {
       c.adventurerBind(e, prey);

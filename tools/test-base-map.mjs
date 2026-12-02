@@ -33,6 +33,13 @@ for (const k of Object.keys(BASE_PROPS)) assert.ok(exp.units.some((u) => u.prop?
   const e3 = new Exploration(B, s3);
   e3.startBase();
   assert.deepEqual(e3.units.filter((u) => u.kind === 'buddy').map((u) => u.speciesId), ['priest'], 'さらわれて戻らなかった子は、もういない');
+  assert.ok(!e3.units.some((u) => u.prop?.kind === 'levelPotion'), '僧侶ちゃんがいれば、レベルもどし薬は無い');
+  const s4 = createDefaultSave();
+  s4.persistent.companions.priest.lost = true;
+  freshDreamHero(s4);
+  const e4 = new Exploration(B, s4);
+  e4.startBase();
+  assert.ok(e4.units.some((u) => u.prop?.kind === 'levelPotion'), '僧侶ちゃんがいなくなったら、レベルもどし薬が戻ってくる');
 }
 const statues = exp.units.filter((u) => u.kind === 'statue');
 assert.equal(statues.length, ENEMIES.length, '全キャラの立ち姿');
