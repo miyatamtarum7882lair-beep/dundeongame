@@ -1,5 +1,8 @@
 // File: src/core/synthParts.js
-// 合成音の部品。rig: { ctx, out, t0, rate, noiseBuffer, sources, end, params }
+// 合成音の部品。rig: { ctx, out, t0, rate, noiseBuffer, sources, end, params, grains }
+// 2026-12-02：rig.grains（core/grainBank.js）があれば、唇・湿り・吸い付きに、本物の録音の粒を混ぜる（生々しく）。無ければ、合成音だけ
+import { grains, hasGrains } from './grainBank.js';
+export { grains, hasGrains };
 // start / dur は秒。gain は 0〜1 程度。周波数は rate（ピッチの揺らぎ）を掛けて鳴らす。
 
 export function tone(rig, { type = 'sine', f0, f1 = f0, start = 0, dur, gain = 0.2, attack = 0.005 }) {
@@ -161,6 +164,9 @@ export function bubble(rig, { start = 0, f = 900, rise = 1.8, dur = null, gain =
  *   lo〜hi：泡の高さの幅／dense：前半に寄せる（0：均一〜1：最初に集まる）
  */
 export function slosh(rig, { start = 0, dur = 0.3, count = 10, lo = 300, hi = 2200, gain = 0.05, dense = 0.4 }) {
+  // 2026-12-02：本物の湿った粒（キスの録音を、低めに）。粘る水音の芯になる
+  const real = grains(rig, { src: 'kiss', start, dur, count: Math.max(1, Math.round(count * 0.35)), len: [0.02, 0.05], rate: [Math.max(0.45, lo / 900), Math.min(1.6, hi / 1400)], gain: gain * 2.2, filter: 'bandpass', f: Math.sqrt(lo * hi), q: 0.7 });
+  if (real) { gain *= 0.7; count = Math.max(2, Math.round(count * 0.7)); }
   for (let i = 0; i < count; i++) {
     const u = Math.random();
     const t = start + dur * Math.pow(u, 1 + dense * 1.5);
@@ -173,9 +179,94 @@ export function slosh(rig, { start = 0, dur = 0.3, count = 10, lo = 300, hi = 22
 //   吸い付き（こもった帯域が沈む）→ 離れる瞬間の、短い湿った破裂
 //   2026-11-29：離れる瞬間に、唾の小さな泡がはじける（リアルな湿り気）
 export function smack(rig, { start = 0, gain = 0.22, pitch = 1 }) {
+  // 2026-12-02：本物の唇が離れる音（lipSmack の立ち上がり）を 1 粒。あれば、合成の層は控えめに
+  const real = grains(rig, { src: 'smack', start: start + 0.03, dur: 0.01, count: 1, len: [0.06, 0.1], rate: [0.92 * pitch, 1.12 * pitch], gain: gain * 1.6 });
+  if (real) {
+    grains(rig, { src: 'kiss', start: start + 0.035, dur: 0.01, count: 1, len: [0.03, 0.05], rate: [1.0 * pitch, 1.3 * pitch], gain: gain * 0.6, filter: 'highpass', f: 1500, q: 0.7 });
+    gain *= 0.55;
+  }
   noise(rig, { filter: 'bandpass', f0: 1500 * pitch, f1: 700 * pitch, q: 3.5, start, dur: 0.06, gain: gain * 0.9, attack: 0.012 });
   noise(rig, { filter: 'lowpass', f0: 900 * pitch, f1: 320 * pitch, q: 1.2, start, dur: 0.05, gain: gain * 0.7, attack: 0.008 });
   noise(rig, { filter: 'highpass', f0: 3200 * pitch, f1: 2200 * pitch, q: 0.8, start: start + 0.045, dur: 0.018, gain: gain * 0.55, attack: 0.001 });
   bubble(rig, { start: start + 0.044, f: (1300 + 500 * Math.random()) * pitch, rise: 1.9, gain: gain * 0.45 });
   bubble(rig, { start: start + 0.05 + 0.02 * Math.random(), f: (2200 + 900 * Math.random()) * pitch, rise: 1.6, gain: gain * 0.22 });
+}
+
+/**
+ * 2026-12-02：息（生々しく）。口の形の響き（F1・F2）を持つ乱流が、細かく揺らぎながら流れる。鼻にかかる低い成分と、唇の擦れ（高いところ）。
+ *   inhale：吸いこむ（だんだん強く・高く）／mouth：口の開き（0 鼻息〜1 大きく開いた口）
+ *   耳元で鳴らすと（spatial3d の near）、高い細部と低い温かみが増えて、息がかかるように聞こえる
+ */
+export function breath(rig, { start = 0, dur = 0.4, gain = 0.06, inhale = false, mouth = 0.5 } = {}) {
+  const F1 = 420 + 420 * mouth;
+  const F2 = 1100 + 500 * mouth;
+  const seg = Math.max(3, Math.round(dur / 0.07));
+  for (let i = 0; i < seg; i++) {   // 乱流の揺らぎ：短い区間ごとに、大きさと高さが少しずつ違う
+    const u = i / seg;
+    const env = inhale ? Math.pow(u, 0.7) : Math.pow(1 - u, 0.8) * Math.min(1, u * 6 + 0.25);
+    const t = start + u * dur;
+    const len = dur / seg * 1.8;
+    const g = gain * env * (0.7 + 0.6 * Math.random());
+    const k = inhale ? 1 + 0.25 * u : 1 - 0.15 * u;
+    noise(rig, { filter: 'bandpass', f0: F1 * k, f1: F1 * k * 0.95, q: 3.5, start: t, dur: len, gain: g * 0.7, attack: len * 0.4 });
+    noise(rig, { filter: 'bandpass', f0: F2 * k, f1: F2 * k * 0.97, q: 4.5, start: t, dur: len, gain: g * 0.45, attack: len * 0.4 });
+    noise(rig, { filter: 'highpass', f0: 2600 + 1600 * mouth, f1: 2400, q: 0.6, start: t, dur: len, gain: g * 0.55, attack: len * 0.4 });
+  }
+  noise(rig, { filter: 'lowpass', f0: 320, f1: 260, q: 0.8, start, dur, gain: gain * (1 - mouth) * 0.5, attack: dur * 0.3 });   // 鼻息の、こもった低み
+}
+
+/**
+ * 2026-12-02：鼻にかかった、小さな声（ん……♡・ふふ・んっ）。喉の震え（のこぎり波）を、鼻と口の響きでくぐもらせ、息を混ぜる。
+ *   f：声の高さ（Hz）／bend：高さの動き（1.0 平ら・>1 上がる・<1 下がる）／shape：'n'（ん：鼻）・'u'（う：こもる）・'a'（あ：開く）
+ *   とても小さく、息っぽく鳴らす（声として前に出すぎない）
+ */
+export function hum(rig, { start = 0, dur = 0.35, f = 230, bend = 0.92, gain = 0.035, shape = 'n', breathy = 0.5 } = {}) {
+  const { ctx, out, t0, rate } = rig;
+  const t = t0 + start;
+  const osc = ctx.createOscillator();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(f * rate, t);
+  osc.frequency.linearRampToValueAtTime(f * rate * (1 + (bend - 1) * 0.4), t + dur * 0.3);
+  osc.frequency.exponentialRampToValueAtTime(f * rate * bend, t + dur);
+  const lfo = ctx.createOscillator();
+  lfo.frequency.value = 5.2 + Math.random();
+  const lfoG = ctx.createGain();
+  lfoG.gain.value = f * 0.012;
+  lfo.connect(lfoG).connect(osc.frequency);
+  const FORM = { n: [[260, 6, 1], [2300, 9, 0.12]], u: [[330, 6, 1], [800, 8, 0.35], [2400, 9, 0.08]], a: [[720, 5, 1], [1150, 6, 0.6], [2700, 8, 0.15]] }[shape] ?? [[260, 6, 1]];
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(gain, t + Math.min(0.06, dur * 0.25));
+  g.gain.setValueAtTime(gain, t + dur * 0.55);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = shape === 'a' ? 3200 : 1800;
+  osc.connect(lp);
+  for (const [ff, q, a] of FORM) {
+    const b = ctx.createBiquadFilter();
+    b.type = 'bandpass';
+    b.frequency.value = ff * rate;
+    b.Q.value = q;
+    const bg = ctx.createGain();
+    bg.gain.value = a * 2.2;
+    lp.connect(b).connect(bg).connect(g);
+  }
+  g.connect(out);
+  osc.start(t); lfo.start(t);
+  osc.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+  rig.sources.push(osc, lfo);
+  rig.end = Math.max(rig.end, start + dur + 0.05);
+  if (breathy > 0) breath(rig, { start, dur: dur * 1.05, gain: gain * 0.9 * breathy, mouth: shape === 'a' ? 0.8 : 0.15 });
+}
+
+/**
+ * 2026-12-02：吸い上げ（本物の吸い付きの録音の続き＋合成の細い吸気）。s：強さ（0〜1）
+ */
+export function suckReal(rig, { start = 0, dur = 0.3, gain = 0.1, s = 0.5, pitch = 1 } = {}) {
+  const n = Math.max(2, Math.round(dur / 0.06));
+  const made = grains(rig, { src: 'suck', at: 'active', start, dur, count: n, len: [0.07, 0.12], rate: [0.9 * pitch, 1.15 * pitch], gain: gain * (1.4 + 0.8 * s), spread: 0.95 });
+  grains(rig, { src: 'kiss', start: start + dur * 0.1, dur: dur * 0.8, count: 2 + Math.round(3 * s), len: [0.02, 0.04], rate: [1.0 * pitch, 1.5 * pitch], gain: gain * 0.9, filter: 'bandpass', f: 1800, q: 0.8 });
+  noise(rig, { filter: 'bandpass', f0: 900 * pitch, f1: 2200 * pitch, q: 6, start, dur, gain: gain * (made ? 0.35 : 0.9), attack: dur * 0.6 });
+  return made;
 }

@@ -1984,7 +1984,7 @@ export const B = deepFreeze(withStage1Rework({
     //   sameMax：同じ音が同時に鳴る数の上限（SE_TABLE の maxSame で個別に）／sameSkipSec：同じ音が 2 つ以上鳴っていて、この秒数のうちにまた来たら、鳴らさない
     //   duckFrom：鳴っている数がこれをこえると、新しい音を √(duckFrom / 数) 倍に／maxSources：鳴っている音の部品（発振器・ノイズ）の合計の上限
     //   上限をこえたときに止めるのは、いちばん早く鳴り終わる音（古い順ではない）
-    sameMax: 3, sameSkipSec: 0.06, duckFrom: 10, maxSources: 400,
+    sameMax: 3, sameSkipSec: 0.06, duckFrom: 10, maxSources: 600,   // 2026-12-02：400 → 600（本物の録音の粒を使う音は、部品が多い）
     // 余韻の静けさ（2026-11-30。audio.setCalm）：BGM を gain 倍まで小さく・hz より高い音を落とす。sec 秒かけて
     calm: { gain: 0.45, hz: 1400, sec: 1.2 },
     // 効果音の仕上げ（2026-11-29。core/seMaster.js）：すべての SE を、ひとつの段でまとめる。enabled: false で、前の鳴り方に戻る
@@ -2009,7 +2009,19 @@ export const B = deepFreeze(withStage1Rework({
     panStrength: 0.9,
     behindDot: -0.4,
     behindLowpassHz: 2200,
-    verticalPitch: 0.04
+    verticalPitch: 0.04,
+    // 2026-12-02：立体定位（core/spatial3d.js・spatialPan.spatialFor）。enabled: false で、前の左右の音量差だけに戻る
+    //   itdSec：両耳の時間差の最大／shadowHz：真横の音の、遠い耳に届く高さの上限（頭の影）／farGain：真横の音の、遠い耳の大きさ／nearEarGain：近い耳を少し大きく
+    //   behindHz：真後ろの音のこもり／notchDb：背後の耳の形のくぼみ（8 kHz）／distK・distMin：距離での小ささ／airHzFar・airTiles：遠いほど高い音が消える
+    //   reverbPerTile：遠いほど響く／width：真ん中の音に残す広がり
+    //   near（耳元）：farCut（反対の耳をどれだけ消すか）・farHz（反対の耳に届く高さ）・nearBoost（近い耳を大きく）・lowDb/lowHz（近接効果の低音）・highDb/highHz（息の細部）・dry（響きを消す）
+    //   nearBy：耳元の度合い（斜めの隣・前後の隣・2 マス横）
+    ear3d: {
+      enabled: true, itdSec: 0.00066, shadowHz: 1700, farGain: 0.5, nearEarGain: 0.18, behindHz: 3400, notchDb: -7,
+      distK: 0.11, distMin: 0.42, airHzFar: 5200, airTiles: 12, reverbPerTile: 0.1, width: 0.32,
+      near: { farCut: 0.9, farHz: 650, nearBoost: 0.35, lowDb: 5, lowHz: 230, highDb: 4.5, highHz: 5200, dry: 0.92 },
+      nearBy: { nearDiag: 0.55, nearFront: 0.3, nearTwo: 0.22 }
+    }
   },
   // ---- 探索（ステップ1）----
   // ステージ（data/stages.js）。dungeon は balance.dungeon に重ねる（地形・視界・敵の数など）

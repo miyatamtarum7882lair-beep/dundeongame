@@ -4,7 +4,7 @@
 //     ①近づく気配（衣ずれ・ストッキング・吐息）→ ②当たる（肌・肉・湿り）→ ③余韻（揺れ戻し・部屋の響き）
 //   の 3 層で組む。多段の技は params.progress（0〜1）で、だんだん湿って重くなる。毎回、高さと間を少しずらす（jit）
 //   画面を揺らす音（どーん、という太鼓）は使わない。低い音は、肉の重みとして短く
-import { tone, noise, vib, chime, heartbeat, bubble, slosh, smack, boing } from './synthParts.js';
+import { tone, noise, vib, chime, heartbeat, bubble, slosh, smack, boing, breath, hum, grains, suckReal } from './synthParts.js';
 import { jit, wetBits, skinHit, roomTail, chupo, munyu, dosun, shiko, gyuu } from './enemySynth.js';
 
 const P = (rig) => Math.max(0, Math.min(1, rig.params?.progress ?? 0));
@@ -28,9 +28,8 @@ function nylon(rig, { start = 0, dur = 0.18, gain = 0.05 } = {}) {
 
 /** 吐息：耳もとに、ふぅっとかかる息（声は出さない）。in：吸いこむ（上がる） */
 function breathe(rig, { start = 0, dur = 0.35, gain = 0.05, inhale = false } = {}) {
-  const [a, b] = inhale ? [700, 1500] : [1300, 650];
-  noise(rig, { filter: 'bandpass', f0: jit(a), f1: jit(b), q: 0.9, start, dur, gain, attack: dur * (inhale ? 0.7 : 0.3) });
-  noise(rig, { filter: 'highpass', f0: 3600, f1: 2800, q: 0.6, start: start + dur * 0.1, dur: dur * 0.8, gain: gain * 0.35, attack: dur * 0.4 });
+  // 2026-12-02：口の形の響きと、揺らぐ乱流の息（synthParts.breath）。前より、息がかかるように
+  breath(rig, { start, dur, gain: gain * 1.25, inhale, mouth: inhale ? 0.6 : 0.35 });
 }
 
 /** 体が寄ってくる気配：こもった空気が押されて動く（低い、ふわっ） */

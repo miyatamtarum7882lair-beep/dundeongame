@@ -1,0 +1,189 @@
+// File: src/core/visceralSynth.js
+// 2026-12-02：生々しい音（よく鳴る音を作り直し）。audio.js の SYNTH の、いちばん最後に重ねる（同じ名前は、こちらが勝つ）
+//   ねらい：本物の録音の粒（core/grainBank.js：キス・唇・吸い付き）を芯にして、合成の層は支えに回す。
+//     ・唾・唇・吸い付き：録音の粒（ちゅ・ぴちゃ・ちゅうう）
+//     ・喉：舌が離れる「く」→ 喉が持ち上がって落ちる「ごく」→ 喉の奥へ流れていく液（低い粒）
+//     ・肉：唇の音を、ずっと低く落とすと、柔らかい肉が押しつぶされる粘りになる（むにゅ・ぐちゅ）
+//     ・息・小さな声（ん……♡）：synthParts.breath・hum。声は小さく、息っぽく（前に出すぎない）
+//   耳元で鳴ると（core/spatial3d.js の near）、近接効果と息の細部で、さらに近く聞こえる
+import { tone, noise, heartbeat, bubble, slosh, smack, chime, breath, hum, grains, suckReal } from './synthParts.js';
+import { jit, wetBits, skinHit, roomTail, munyu, chupo, dosun, gyuu, dochu, shiko } from './enemySynth.js';
+import { GIRL_ATTACK_SYNTH as GA } from './girlAttackSynth.js';
+import { ENEMY_SYNTH as ES } from './enemySynth.js';
+
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ATTR_PITCH = { mouth: 1.12, bust: 0.82, hip: 0.7, foot: 1.0, hand: 1.25, thigh: 0.9, all: 1 };
+
+/**
+ * 飲み込む（ごくっ）。t：始まり・g：大きさ・k：量（0〜1。多いほど低く長く）
+ *   ① 舌が上あごから離れる、湿った「く」 ② 喉が持ち上がる圧（帯域が下がる）と、低い押し下げ ③ 液が喉を流れていく粒 ④ 喉の奥の小さな「っ」
+ */
+export function gulpReal(rig, { start = 0, g = 1, k = 0.5 } = {}) {
+  const t = start;
+  grains(rig, { src: 'kiss', start: t, dur: 0.005, count: 1, len: [0.035, 0.055], rate: [0.62, 0.78], gain: 0.22 * g, filter: 'bandpass', f: 1300, q: 0.9 });   // ①く
+  noise(rig, { filter: 'bandpass', f0: jit(950 - 200 * k), f1: 240, q: 5.5, start: t + 0.03, dur: 0.13 + 0.05 * k, gain: 0.3 * g, attack: 0.012 });   // ②喉の共鳴が沈む
+  tone(rig, { type: 'sine', f0: jit(118 - 20 * k), f1: 52, start: t + 0.04, dur: 0.15 + 0.05 * k, gain: 0.34 * g, attack: 0.006 });
+  grains(rig, { src: 'kiss', start: t + 0.05, dur: 0.1, count: 2 + Math.round(2 * k), len: [0.04, 0.07], rate: [0.36, 0.5], gain: 0.2 * g, filter: 'lowpass', f: 900, q: 0.8 });   // ③液が流れる
+  slosh(rig, { start: t + 0.05, dur: 0.1, count: 4, lo: 160, hi: 650, gain: 0.05 * g, dense: 0.5 });
+  noise(rig, { filter: 'bandpass', f0: 1100, f1: 650, q: 4, start: t + 0.17 + 0.04 * k, dur: 0.035, gain: 0.1 * g, attack: 0.003 });   // ④っ
+  noise(rig, { filter: 'lowpass', f0: 260, f1: 80, q: 1, start: t + 0.18, dur: 0.2 + 0.1 * k, gain: 0.1 * g, attack: 0.02 });
+}
+
+/** 柔らかい肉が押しつぶされる粘り（唇の粒を低く）。s：柔らかさ */
+function fleshSquelch(rig, { start = 0, dur = 0.2, s = 0.5, gain = 0.16, pitch = 1 } = {}) {
+  grains(rig, { src: 'kiss', start, dur, count: 2 + Math.round(3 * s), len: [0.05, 0.1], rate: [0.3 * pitch, 0.5 * pitch], gain, filter: 'lowpass', f: 1200 * pitch, q: 0.8 });
+  grains(rig, { src: 'smack', start: start + dur * 0.6, dur: 0.01, count: 1, len: [0.06, 0.1], rate: [0.4 * pitch, 0.55 * pitch], gain: gain * 0.9, filter: 'lowpass', f: 1600 * pitch, q: 0.7 });
+}
+
+/** 女の子の、満足した小さな声（ときどき）。chance：鳴らす確率 */
+function pleasedHum(rig, { start = 0, gain = 0.03, chance = 0.4, shape = 'n' } = {}) {
+  if (Math.random() >= chance) return;
+  hum(rig, { start, dur: 0.32 + 0.15 * Math.random(), f: jit(250, 0.08), bend: 0.9 + 0.08 * Math.random(), gain, shape, breathy: 0.7 });
+}
+
+export const VISCERAL_SYNTH = {
+  // ---- キス（技の音）：本物の唇の音を芯に ----
+  kiss(rig) {
+    const p = clamp01(rig.params?.progress ?? 0);
+    breath(rig, { dur: 0.12, gain: 0.04, mouth: 0.2 });   // 鼻からの息が、かかる
+    const real = grains(rig, { src: 'kiss', start: 0.08, dur: 0.01, count: 1, len: [0.13, 0.18], rate: [0.92, 1.1], gain: 0.26 + 0.06 * p });
+    if (!real) noise(rig, { filter: 'bandpass', f0: jit(650), f1: jit(1350), q: 6, start: 0.08, dur: 0.09 + 0.04 * p, gain: 0.13, attack: 0.05 });
+    wetBits(rig, { start: 0.08, dur: 0.1 + 0.05 * p, count: 3 + Math.round(4 * p), lo: 900, hi: 3000, q: 16, gain: 0.05 });
+    smack(rig, { start: 0.18 + 0.04 * p, gain: 0.2, pitch: jit(1, 0.06) });
+    if (p > 0.4 || Math.random() < 0.4) breath(rig, { start: 0.28 + 0.04 * p, dur: 0.24, gain: 0.03, mouth: 0.15 });
+    if (p > 0.6) pleasedHum(rig, { start: 0.36, gain: 0.022, chance: 0.35 });
+  },
+
+  // ---- 冒険者が吸われている（リアルタイム）：本物の吸い付きが芯。部位の質感・激しさ k ----
+  npcSuck(rig) {
+    const attr = rig.params?.attr ?? 'all';
+    const k = clamp01(rig.params?.k ?? 0);
+    const pitch = (ATTR_PITCH[attr] ?? 1) * (0.85 + 0.15 * Math.random());
+    const len = 0.22 + 0.1 * (1 - k);
+    const real = suckReal(rig, { dur: len, gain: 0.3 + 0.2 * k, s: k, pitch });
+    if (!real) noise(rig, { filter: 'bandpass', f0: 380 * pitch, f1: (900 + 600 * k) * pitch, q: 5, dur: len, gain: 0.2, attack: len * 0.5 });
+    if (attr === 'bust' || attr === 'hip' || attr === 'thigh') fleshSquelch(rig, { start: 0.04, dur: len, s: 0.4 + 0.5 * k, gain: 0.1 + 0.06 * k, pitch: ATTR_PITCH[attr] });
+    if (attr === 'foot') grains(rig, { src: 'smack', start: len * 0.7, dur: 0.01, count: 1, len: [0.05, 0.08], rate: [0.5, 0.6], gain: 0.12 + 0.06 * k, filter: 'lowpass', f: 1500, q: 0.7 });
+    if (attr === 'mouth' && Math.random() < 0.5 + 0.4 * k) smack(rig, { start: len, gain: 0.12 + 0.06 * k, pitch: 0.95 });
+    if (attr === 'hand') shikoLite(rig, len * 0.5, 0.06 + 0.04 * k);
+    noise(rig, { filter: 'lowpass', f0: 300 * pitch, f1: 140, q: 1.2, dur: len, gain: 0.14 + 0.08 * k, attack: len * 0.3 });   // こもった重み
+  },
+
+  // ---- 冒険者から、まとめて吸い込まれた：ごくっ（喉）・満足した小さな声・鼓動 ----
+  npcGulp(rig) {
+    const k = clamp01(rig.params?.k ?? 0);
+    suckReal(rig, { dur: 0.14, gain: 0.08 + 0.04 * k, s: 0.5, pitch: 0.9 });
+    gulpReal(rig, { start: 0.12, g: 0.85 + 0.3 * k, k });
+    pleasedHum(rig, { start: 0.5, gain: 0.02 + 0.015 * k, chance: 0.25 + 0.4 * k });
+    heartbeat(rig, { start: 0.52, gain: 0.25 + 0.2 * k });
+  },
+
+  // ---- 拘束中の吸い付き（バキュームキス）：吸い上げ → ちゅぽ ----
+  bindSuck(rig) {
+    const real = suckReal(rig, { dur: 0.2, gain: 0.12, s: 0.6 });
+    if (!real) noise(rig, { filter: 'bandpass', f0: 600, f1: 1800, q: 5, dur: 0.22, gain: 0.22, attack: 0.12 });
+    smack(rig, { start: 0.2, gain: 0.16, pitch: 0.85 });
+    noise(rig, { filter: 'lowpass', f0: 500, f1: 200, start: 0.2, dur: 0.06, gain: 0.12, attack: 0.003 });
+  },
+
+  // ---- のしかかる重み：柔らかい肉が、ずしっと押しつぶして、粘る ----
+  bindHeavy(rig) {
+    ES.bindHeavy(rig);
+    fleshSquelch(rig, { start: 0.04, dur: 0.3, s: 0.8, gain: 0.16, pitch: 0.8 });
+  },
+
+  // ---- 吸われる（部位ごとのぐにっ）：専用の音のない部位も、肉の粘りを ----
+  expSquish(rig) {
+    ES.expSquish(rig);
+    const a = rig.params?.attr;
+    if (!a || a === 'all') fleshSquelch(rig, { start: 0.02, dur: 0.18, s: clamp01(rig.params?.soft ?? 0.5), gain: 0.13 });
+  },
+
+  // ---- 経験値が漏れ出る：くちゅ・ぴゅっ（本物の湿りを足す） ----
+  expLeak(rig) {
+    ES.expLeak(rig);
+    const k = clamp01(rig.params?.k ?? 0.5);
+    grains(rig, { src: 'kiss', start: 0, dur: 0.25, count: 3 + Math.round(3 * k), len: [0.025, 0.05], rate: [0.6, 0.95], gain: 0.16 + 0.06 * k, filter: 'bandpass', f: 1100, q: 0.8 });
+  },
+
+  // ---- 雫が床に落ちた：ぴちゃっ（本物の湿りの粒は slosh の中に） ----
+  spillSplat(rig) {
+    ES.spillSplat(rig);
+    const k = clamp01(((rig.params?.size ?? 1) - 1) / 3);
+    grains(rig, { src: 'smack', start: 0.002, dur: 0.01, count: 1, len: [0.05, 0.08], rate: [0.55 - 0.15 * k, 0.75 - 0.15 * k], gain: 0.14 + 0.08 * k, filter: 'lowpass', f: 2200, q: 0.7 });
+  },
+
+  // ---- 拾ったこぼれを、女の子が飲み込む：ちゅるっ → ゴクッ（大きいほど、何度も） ----
+  spillGulp(rig) {
+    const size = Math.max(1, Math.min(4, rig.params?.size ?? 1));
+    const k = Math.min(1, (size - 1) / 2);
+    const slurp = suckReal(rig, { dur: 0.1 + 0.04 * size, gain: 0.08 + 0.02 * size, s: 0.4, pitch: 1.05 });   // ちゅるっ（口に含む）
+    if (!slurp) noise(rig, { filter: 'bandpass', f0: 700, f1: 1600, q: 6, dur: 0.1 + 0.04 * size, gain: 0.08 + 0.03 * size, attack: 0.03 });
+    const t0 = 0.1 + 0.03 * size;
+    gulpReal(rig, { start: t0, g: 0.8 + 0.2 * k, k });
+    if (size >= 3) gulpReal(rig, { start: t0 + 0.42, g: 0.85, k });
+    if (size >= 4) gulpReal(rig, { start: t0 + 0.8, g: 1, k: 1 });
+    if (rig.params?.web) [1175, 880, 659].forEach((f, i) => chime(rig, { f, start: 0.5 + 0.1 * i, dur: 0.7, gain: 0.05 }));
+    else pleasedHum(rig, { start: t0 + 0.32 + (size >= 3 ? 0.42 : 0), gain: 0.02, chance: 0.3 });
+  },
+
+  // ---- 絞りのひと押し・最後のドレイン：喉が何度も鳴る ----
+  drainGulp(rig) {
+    suckReal(rig, { dur: 0.16, gain: 0.1, s: 0.7 });
+    gulpReal(rig, { start: 0.1, g: 1, k: 0.6 });
+  },
+  megaDrain(rig) {
+    // 吸い上げのうねり（本物の吸い付きを長く）＋ 低いうねり
+    suckReal(rig, { dur: 1.4, gain: 0.12, s: 0.9, pitch: 0.92 });
+    noise(rig, { filter: 'lowpass', f0: 400, f1: 900, q: 1.2, dur: 1.6, gain: 0.18, attack: 0.3 });
+    const gulps = [0.2, 0.55, 0.85, 1.1, 1.3, 1.46];
+    gulps.forEach((t, i) => gulpReal(rig, { start: t, g: 0.75 + 0.05 * i, k: 0.4 + 0.1 * i }));
+    tone(rig, { type: 'sine', f0: 70, f1: 30, start: 1.7, dur: 0.7, gain: 0.45, attack: 0.004 });
+    noise(rig, { filter: 'lowpass', f0: 1200, f1: 120, q: 1, start: 1.7, dur: 0.6, gain: 0.28, attack: 0.004 });
+    hum(rig, { start: 1.75, dur: 0.6, f: 240, bend: 0.86, gain: 0.03, shape: 'u', breathy: 0.8 });   // ふぅ……ん♡
+    [784, 622, 523, 392].forEach((f, i) => chime(rig, { f, start: 1.85 + i * 0.12, dur: 1.2, gain: 0.05, bright: 1.1 }));
+    heartbeat(rig, { start: 2.0, gain: 0.55 });
+  },
+
+  // ---- 深いキス：吸いついて離さない（本物の吸い付き・最後に大きくちゅぽっ・満足の息） ----
+  deepDrainKiss(rig) {
+    GA.deepDrainKiss(rig);
+    suckReal(rig, { start: 0.62, dur: 0.38, gain: 0.1, s: 0.9 });
+    breath(rig, { start: 1.08, dur: 0.35, gain: 0.035, mouth: 0.3 });
+    pleasedHum(rig, { start: 1.15, gain: 0.026, chance: 0.6 });
+  },
+
+  // ---- 胸で包んで吸う：重み・こもり・肉の粘り ----
+  pafuDrain(rig) {
+    GA.pafuDrain(rig);
+    fleshSquelch(rig, { start: 0.14, dur: 0.35, s: 0.8, gain: 0.15, pitch: 0.85 });
+  },
+
+  // ---- 背後から：耳元に、ふぅっと息がかかってから、のしかかる ----
+  backAttack(rig) {
+    breath(rig, { dur: 0.32, gain: 0.08, inhale: false, mouth: 0.4 });
+    tone(rig, { type: 'triangle', f0: 82, f1: 40, start: 0.3, dur: 0.4, gain: 0.42, attack: 0.004 });
+    noise(rig, { filter: 'lowpass', f0: 900, f1: 150, start: 0.3, dur: 0.3, gain: 0.26, attack: 0.004 });
+    fleshSquelch(rig, { start: 0.3, dur: 0.2, s: 0.7, gain: 0.12, pitch: 0.85 });
+    heartbeat(rig, { start: 0.55, gain: 0.45 });
+  },
+
+  // ---- 絶頂の脈：湿った圧が、どくどくと（本物の粘りを足す） ----
+  climaxPulse(rig) {
+    const p = rig.params?.progress ?? 0;
+    tone(rig, { f0: 100 + 80 * p, f1: 40, dur: 0.35, gain: 0.3 + 0.15 * p, attack: 0.005 });
+    noise(rig, { f0: 600 + 1200 * p, q: 2, dur: 0.3, gain: 0.16, attack: 0.02 });
+    fleshSquelch(rig, { start: 0.01, dur: 0.22, s: 0.6 + 0.4 * p, gain: 0.12 + 0.06 * p, pitch: 0.9 });
+    grains(rig, { src: 'suck', at: 'active', start: 0.02, dur: 0.18, count: 2, len: [0.08, 0.12], rate: [0.7, 0.85], gain: 0.08 + 0.05 * p });
+  }
+};
+
+// 手：しこっ（短く）
+function shikoLite(rig, start, gain) {
+  noise(rig, { filter: 'bandpass', f0: jit(1300), f1: jit(2400), q: 2.2, start, dur: 0.07, gain: gain * 0.9, attack: 0.02 });
+  grains(rig, { src: 'kiss', start: start + 0.02, dur: 0.04, count: 1, len: [0.04, 0.06], rate: [0.62, 0.8], gain: gain * 1.4, filter: 'bandpass', f: 1400, q: 0.8 });
+  noise(rig, { filter: 'lowpass', f0: 620, f1: 220, q: 1.4, start: start + 0.06, dur: 0.035, gain: gain * 1.6, attack: 0.002 });
+}
+
+// 使っていない部品の警告を出さないため（ほかの音から使えるように残す）
+export { munyu, chupo, dosun, gyuu, dochu, shiko, skinHit, roomTail, bubble };

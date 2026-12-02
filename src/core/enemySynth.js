@@ -1,7 +1,7 @@
 // File: src/core/enemySynth.js
 // 敵の固有技と、状態異常・選択肢の合成音。audio.js の SYNTH に合流する。
 // 本番の音は public/assets/se/<SE ID>.ogg などを置くと、そちらが優先される。
-import { tone, noise, vib, chime, sparkle, syllables, heartbeat, whoosh, boing, smack, bubble, slosh } from './synthParts.js';
+import { tone, noise, vib, chime, sparkle, syllables, heartbeat, whoosh, boing, smack, bubble, slosh, grains, suckReal, hum, breath } from './synthParts.js';
 
 // 短いくすくす笑い（罠の音に添える）
 function insultGiggleLite(rig, start) {
@@ -97,6 +97,10 @@ function leakOut(rig, start = 0, k = 0.5) {
 /** 湿った粒：数ミリ秒の、狭い帯域の粒が、ばらばらの高さで弾ける（ぬちゅ・くちゅの水っぽさ） */
 //   2026-11-29：粒のおよそ 6 割を「泡」（上向きにすべる、はじける音）に。ノイズの粒だけだと、さらさらした作り物に聞こえた
 export function wetBits(rig, { start = 0, dur = 0.2, count = 6, lo = 500, hi = 2400, q = 14, gain = 0.08 }) {
+  // 2026-12-02：本物の唾の粒（キスの録音の立ち上がりを、ごく短く）。帯域は、合成の粒と同じあたりに
+  const mid = Math.sqrt(lo * hi);
+  const real = grains(rig, { src: 'kiss', start, dur, count: Math.max(1, Math.round(count * 0.55)), len: [0.012, 0.035], rate: [Math.max(0.5, lo / 1000), Math.min(1.9, hi / 1300)], gain: gain * 2.4, filter: 'bandpass', f: mid, q: 0.9 });
+  if (real) gain *= 0.62;
   for (let i = 0; i < count; i++) {
     const t = start + Math.random() * dur;
     const f = lo * Math.pow(hi / lo, Math.random());
@@ -107,6 +111,8 @@ export function wetBits(rig, { start = 0, dur = 0.2, count = 6, lo = 500, hi = 2
 
 /** 肌が当たる：ぱちっと乾いた高い割れ（肌）と、こもった肉の重み。body：重さ／bright：肌の割れの高さ */
 export function skinHit(rig, { start = 0, gain = 0.3, body = 1, bright = 1 }) {
+  // 2026-12-02：湿った肌どうしの、ぺちっ（唇の音を低く落とすと、汗ばんだ肌が当たる音になる）
+  grains(rig, { src: 'smack', start, dur: 0.005, count: 1, len: [0.04, 0.07], rate: [0.42 * bright, 0.55 * bright], gain: gain * 1.1, filter: 'lowpass', f: 2600 * bright, q: 0.7 });
   noise(rig, { filter: 'highpass', f0: jit(1700 * bright), f1: jit(900 * bright), q: 0.7, start, dur: 0.026, gain: gain * 0.65, attack: 0.001 });
   noise(rig, { filter: 'bandpass', f0: jit(950), f1: 380, q: 1.1, start, dur: 0.05, gain: gain * 0.45, attack: 0.001 });
   noise(rig, { filter: 'lowpass', f0: 440, f1: 110, q: 1, start, dur: 0.09 * body, gain: gain * 0.75 * body, attack: 0.002 });
@@ -138,6 +144,7 @@ export function chupo(rig, s = 0.5) {
     noise(rig, { filter: 'bandpass', f0: jit(620 + 120 * i), f1: jit(900 + 220 * i), q: 8, start: t, dur: 0.07, gain: (0.08 + 0.02 * i) * (0.8 + 0.4 * Math.random()), attack: 0.03 });
   }
   noise(rig, { filter: 'bandpass', f0: 1400, f1: 3000, q: 5, start: b, dur: n * 0.055, gain: 0.04, attack: n * 0.04 });   // 吸われる息の、細い高み
+  suckReal(rig, { start: b, dur: n * 0.055, gain: 0.09, s });   // 2026-12-02：本物の吸い付きの録音
   wetBits(rig, { start: b, dur: n * 0.055, count: 6 + Math.round(6 * s), lo: 700, hi: 3200, q: 16, gain: 0.08 });
   // 離れる：小さな ちゅぱっ と、糸を引く名残
   const e = b + n * 0.055;
@@ -160,6 +167,7 @@ export function munyu(rig, s = 0.5) {
   // 肌のこすれ（ごく小さく、ざらっと）
   noise(rig, { filter: 'bandpass', f0: jit(2300), f1: jit(1500), q: 1.1, start: L * 0.15, dur: L * 0.6, gain: 0.03, attack: L * 0.3 });
   wetBits(rig, { start: L * 0.25, dur: L * 0.6, count: 3 + Math.round(4 * s), lo: 380, hi: 1300, q: 10, gain: 0.06 });
+  grains(rig, { src: 'kiss', start: L * 0.2, dur: L * 0.6, count: 3 + Math.round(3 * s), len: [0.05, 0.1], rate: [0.32, 0.5], gain: 0.16, filter: 'lowpass', f: 1100, q: 0.8 });   // 2026-12-02：むにゅっと粘る肉
   // うっ：沈みきって、ゆっくり揺り戻す
   noise(rig, { filter: 'lowpass', f0: 280, f1: 140, q: 2, start: L * 0.85, dur: 0.18, gain: 0.14, attack: 0.03 });
   tone(rig, { type: 'sine', f0: 72, f1: 58, start: L * 0.85, dur: 0.16, gain: 0.08, attack: 0.03 });
@@ -174,6 +182,7 @@ export function dosun(rig, s = 0.5) {
   tone(rig, { type: 'sine', f0: jit(88), f1: 30, dur: 0.34, gain: 0.55, attack: 0.002 });
   noise(rig, { filter: 'lowpass', f0: 320, f1: 55, q: 1.2, dur: 0.32, gain: 0.32, attack: 0.002 });
   wetBits(rig, { start: 0.008, dur: 0.1, count: 3 + Math.round(2 * s), lo: 450, hi: 1500, q: 10, gain: 0.05 });
+  grains(rig, { src: 'smack', start: 0.004, dur: 0.01, count: 1, len: [0.08, 0.12], rate: [0.3, 0.38], gain: 0.22, filter: 'lowpass', f: 900, q: 0.7 });   // 2026-12-02：重い肉の、べちっ
   // ぷるん：小さくなっていく揺れ（柔らかいほど、よく揺れる）
   const n = 2 + Math.round(2 * s);
   for (let i = 1; i <= n; i++) {
@@ -195,6 +204,7 @@ export function shiko(rig, s = 0.5) {
     const up = i % 2 === 0;
     noise(rig, { filter: 'bandpass', f0: jit(up ? 1300 : 2500), f1: jit(up ? 2500 : 1300), q: 2.2, start: t, dur: 0.075, gain: 0.085 * g, attack: 0.02 });
     wetBits(rig, { start: t + 0.01, dur: 0.07, count: 3 + Math.round(3 * s), lo: 800, hi: 3400, q: 15, gain: 0.07 * g });
+    grains(rig, { src: 'kiss', start: t + 0.02, dur: 0.05, count: 1, len: [0.04, 0.07], rate: [0.6, 0.8], gain: 0.12 * g, filter: 'bandpass', f: 1400, q: 0.8 });   // 2026-12-02：湿った手のひら
     noise(rig, { filter: 'bandpass', f0: jit(1100), f1: jit(1500), q: 18, start: t + 0.05, dur: 0.035, gain: 0.065 * g, attack: 0.004 });   // きゅっ（肌が鳴く）
     noise(rig, { filter: 'lowpass', f0: 620, f1: 220, q: 1.4, start: t + 0.068, dur: 0.035, gain: 0.15 * g, attack: 0.002 });   // しこっ
     tone(rig, { type: 'sine', f0: jit(180), f1: 110, start: t + 0.068, dur: 0.03, gain: 0.06 * g, attack: 0.002 });
@@ -219,6 +229,7 @@ export function gyuu(rig, s = 0.5) {
   noise(rig, { filter: 'lowpass', f0: 520, f1: 150, q: 1.5, start: p, dur: 0.11, gain: 0.22, attack: 0.004 });
   tone(rig, { type: 'sine', f0: jit(130), f1: 60, start: p, dur: 0.1, gain: 0.16, attack: 0.003 });
   wetBits(rig, { start: p, dur: 0.12, count: 4 + Math.round(3 * s), lo: 500, hi: 1800, q: 12, gain: 0.07 });
+  grains(rig, { src: 'kiss', start: p - 0.02, dur: 0.1, count: 2 + Math.round(2 * s), len: [0.05, 0.09], rate: [0.38, 0.55], gain: 0.15, filter: 'lowpass', f: 1300, q: 0.8 });   // 2026-12-02：締めきって、押し出される肉の粘り
   roomTail(rig, p + 0.03, 0.03, 0.18);
 }
 
@@ -238,6 +249,7 @@ export function dochu(rig, s = 0.5) {
     // チュ：湿った吸着が、はじける（狭い帯域が下から上へ）
     noise(rig, { filter: 'bandpass', f0: jit(480), f1: 1500 + 300 * Math.random(), q: 7, start: t + 0.035, dur: 0.06 + 0.03 * s, gain: 0.24 * g * wet, attack: 0.004 });
     wetBits(rig, { start: t + 0.03, dur: 0.08, count: 4 + Math.round(3 * s), lo: 500, hi: 2200, q: 13, gain: 0.08 * g });
+    grains(rig, { src: 'smack', start: t + 0.03, dur: 0.01, count: 1, len: [0.06, 0.09], rate: [0.5, 0.65], gain: 0.2 * g * wet, filter: 'lowpass', f: 1800, q: 0.7 });   // 2026-12-02：チュ：本物の吸着が、はじける
     noise(rig, { filter: 'bandpass', f0: 1900, f1: 900, q: 5, start: t + 0.07, dur: 0.045, gain: 0.12 * g, attack: 0.003 });
     // ッ：短い水っぽい抜け
     noise(rig, { filter: 'highpass', f0: 2600, f1: 1600, q: 0.8, start: t + 0.1, dur: 0.025, gain: 0.08 * g, attack: 0.002 });

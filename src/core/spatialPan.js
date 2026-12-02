@@ -25,3 +25,30 @@ export function spatialFromOffset(dx, dy, dir, { panStrength = 0.9, behindDot = 
     behind: vertical <= behindDot
   };
 }
+
+/**
+ * 2026-12-02：立体定位の位置（core/spatial3d.js の earParams に渡す）。spatialFromOffset に、距離と「耳元」を足す。
+ *   耳元（near）：主人公の向きに対して「横」の隣（前後より左右に寄っている）なら 1。その耳のすぐそばで鳴る。
+ *     斜めの隣は nearDiag・前後の隣は nearFront・2 マス横は nearTwo
+ *   その耳（左右）：画面の左右（dx）で決める（見た目と音を合わせる）。真上・真下のときだけ、主人公の向きから（右手側が右耳）
+ * @returns {{ pan, vertical, behind, dist, near, side: 'L'|'R'|null }}
+ */
+export function spatialFor(dx, dy, dir, S = {}) {
+  const base = spatialFromOffset(dx, dy, dir, S);
+  const dist = Math.hypot(dx, dy);
+  if (dist === 0) return { ...base, dist: 0, near: 0, side: null };
+  const N = { nearDiag: 0.55, nearFront: 0.3, nearTwo: 0.22, ...(S.ear3d?.nearBy ?? {}) };
+  const len = Math.hypot(dir.dx, dir.dy) || 1;
+  const fx = dir.dx / len;
+  const fy = dir.dy / len;
+  const forward = dx * fx + dy * fy;
+  const lateral = dx * -fy + dy * fx;   // 右手側が＋（画面の y は下向き）
+  const cheb = Math.max(Math.abs(dx), Math.abs(dy));
+  const sideSign = dx !== 0 ? Math.sign(dx) : Math.sign(lateral) || 1;
+  const sideways = Math.abs(lateral) - Math.abs(forward);
+  let near = 0;
+  if (cheb <= 1) near = sideways > 0.01 ? 1 : Math.abs(sideways) <= 0.01 ? N.nearDiag : N.nearFront;
+  else if (cheb === 2 && sideways > 0.01) near = N.nearTwo;
+  const pan = near >= N.nearDiag ? sideSign * Math.max(Math.abs(base.pan), near >= 1 ? 1 : 0.8) : base.pan;
+  return { ...base, pan, dist, near, side: near >= 1 ? (sideSign > 0 ? 'R' : 'L') : null, behind: near >= 1 ? false : base.behind };
+}

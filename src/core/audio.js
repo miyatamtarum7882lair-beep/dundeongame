@@ -7,8 +7,11 @@ import { clamp } from './util.js';
 import { tone, noise, vib, chime, heartbeat } from './synthParts.js';
 import { ENEMY_SYNTH } from './enemySynth.js';
 import { GIRL_ATTACK_SYNTH } from './girlAttackSynth.js';
+import { VISCERAL_SYNTH } from './visceralSynth.js';
 import { KISS_SE } from '../data/kissSounds.js';
 import { buildSeMaster, makeStereoNoise } from './seMaster.js';
+import { buildGrainBank } from './grainBank.js';
+import { buildEarChain } from './spatial3d.js';
 
 // ---- 仮の合成音（本番の音は assets/se/ に置いて差し替える）----
 export const SYNTH = {
@@ -259,7 +262,8 @@ export const SYNTH = {
     noise(rig, { f0: 4000, f1: 1200, q: 3, dur: 0.25, gain: 0.2, attack: 0.005 });
   },
   ...ENEMY_SYNTH,
-  ...GIRL_ATTACK_SYNTH   // 女の子の攻撃の音（2026-12-01 作り直し。同じ名前は、こちらが勝つ）
+  ...GIRL_ATTACK_SYNTH,   // 女の子の攻撃の音（2026-12-01 作り直し。同じ名前は、こちらが勝つ）
+  ...VISCERAL_SYNTH       // 2026-12-02：生々しい音（本物の録音の粒・喉・息。core/visceralSynth.js）
 };
 
 function createNoiseBuffer(ctx) {
@@ -409,6 +413,12 @@ export class AudioEngine {
 
   async preload() {
     await Promise.all(Object.keys(SE_TABLE).map((id) => this.loadFile(id)));
+    this.grainBank = buildGrainBank(this.buffers);   // 2026-12-02：本物の録音の粒（core/grainBank.js）
+  }
+
+  /** 立体定位を使うか（2026-12-02。core/spatial3d.js） */
+  ear3dOn() {
+    return this.spatial && this.B.spatial?.ear3d?.enabled !== false && Boolean(this.ctx?.createChannelMerger);
   }
 
   async loadFile(id) {
@@ -433,7 +443,8 @@ export class AudioEngine {
   // exact: true で、ピッチの揺らぎを付けない（録音した声などに使う）
   // clear: true で、こもりフィルタを通さない（耳元で鳴る音）
   // dry（2026-11-29）：響きへ送らない（耳元で、その耳だけから聞こえる音）
-  playSE(id, { pan = 0, gain = 1, behind = false, ally = false, vertical = 0, params = {}, exact = false, clear = false, dry = false } = {}) {
+  //   dist（マス）・near（耳元 0〜1。2026-12-02）：立体定位（core/spatial3d.js）
+  playSE(id, { pan = 0, gain = 1, behind = false, ally = false, vertical = 0, params = {}, exact = false, clear = false, dry = false, dist = null, near = 0 } = {}) {
     const def = SE_TABLE[id];
     if (!def) {
       console.warn(`未定義のSEです: ${id}`);
@@ -442,6 +453,7 @@ export class AudioEngine {
     if (!this.ctx || this.ctx.state !== 'running') return false;
     // キスの音は、両耳をふさがれてもこもらせない（耳元で鳴っているので）
     if (def.clear || KISS_SE.has(id)) clear = true;
+    if (near >= 0.8) { clear = true; dry = true; }   // 耳元：こもらせず、響きにも送らない（耳のすぐそば）
     if (KISS_SE.has(id)) gain *= this.B.audio.kissSeMul ?? 1;   // キスの音は大きめ
 
     const { ctx, B } = this;
@@ -475,26 +487,36 @@ export class AudioEngine {
     voiceGain.gain.value = level;
     let node = voiceGain;
     const extra = [];
-    if (this.spatial && behind) {
-      const lowpass = ctx.createBiquadFilter();
-      lowpass.type = 'lowpass';
-      lowpass.frequency.value = B.spatial.behindLowpassHz;
-      node.connect(lowpass);
-      node = lowpass;
-      extra.push(lowpass);
+    let revMul = 1;
+    const placed = pan !== 0 || behind || vertical !== 0 || dist != null || near > 0;
+    if (placed && this.ear3dOn()) {
+      // 2026-12-02：両耳の時間差・頭の影・距離・背後・耳元（core/spatial3d.js）
+      const chain = buildEarChain(ctx, node, clear ? this.clearBus : this.seBus, { pan, vertical: behind && vertical >= 0 ? -1 : vertical, dist: dist ?? 1, near }, B.spatial.ear3d);
+      extra.push(...chain.nodes);
+      node = chain.out;
+      revMul = chain.reverbMul;
+    } else {
+      if (this.spatial && behind) {
+        const lowpass = ctx.createBiquadFilter();
+        lowpass.type = 'lowpass';
+        lowpass.frequency.value = B.spatial.behindLowpassHz;
+        node.connect(lowpass);
+        node = lowpass;
+        extra.push(lowpass);
+      }
+      if (this.spatial && ctx.createStereoPanner) {
+        const panner = ctx.createStereoPanner();
+        panner.pan.value = clamp(pan, -1, 1);
+        node.connect(panner);
+        node = panner;
+        extra.push(panner);
+      }
+      node.connect(clear ? this.clearBus : this.seBus);
     }
-    if (this.spatial && ctx.createStereoPanner) {
-      const panner = ctx.createStereoPanner();
-      panner.pan.value = clamp(pan, -1, 1);
-      node.connect(panner);
-      node = panner;
-      extra.push(panner);
-    }
-    node.connect(clear ? this.clearBus : this.seBus);
     // 部屋の響きへ送る（耳元の音は乾いて近く、背後の音は響いて遠く。SE_TABLE の reverb で個別に）
     if (this.fx && !dry) {
       const send = ctx.createGain();
-      send.gain.value = (def.reverb ?? (clear ? F.reverbClear ?? 0.05 : F.reverbSend ?? 0.14)) * (behind ? F.behindReverbMul ?? 1.8 : 1) * (this.seSilenced ? 0 : this.volume.se);
+      send.gain.value = (def.reverb ?? (clear ? F.reverbClear ?? 0.05 : F.reverbSend ?? 0.14)) * (behind ? F.behindReverbMul ?? 1.8 : 1) * revMul * (this.seSilenced ? 0 : this.volume.se);
       node.connect(send).connect(this.fx.reverbIn);
       extra.push(send);
     }
@@ -524,7 +546,8 @@ export class AudioEngine {
         noiseBuffer: this.noiseBuffer,
         sources: voice.sources,
         end: 0,
-        params
+        params,
+        grains: this.grainBank ?? null   // 2026-12-02：本物の録音の粒
       };
       synth(rig);
       durationSec = rig.end;
@@ -532,7 +555,7 @@ export class AudioEngine {
 
     // 技ごとの色を重ねる
     if (vh) {
-      const layer = { ctx, out: voiceGain, t0: now, rate: 1, noiseBuffer: this.noiseBuffer, sources: voice.sources, end: 0, params };
+      const layer = { ctx, out: voiceGain, t0: now, rate: 1, noiseBuffer: this.noiseBuffer, sources: voice.sources, end: 0, params, grains: this.grainBank ?? null };
       signatureLayer(layer, vh);
       durationSec = Math.max(durationSec, layer.end);
     }
@@ -571,7 +594,7 @@ export class AudioEngine {
    * 録音を、あとから止められる形で鳴らす（バキュームなど長い音）。offset: 'random' でランダムな位置から
    * 戻り値の handle.fade(sec) で、フェードして止める
    */
-  playHandle(id, { pan = 0, gain = 1, offset = 0, loop = false, clear = true, fadeIn = 0.05 } = {}) {
+  playHandle(id, { pan = 0, gain = 1, offset = 0, loop = false, clear = true, fadeIn = 0.05, near = 0, vertical = 0, dist = null } = {}) {
     const def = SE_TABLE[id];
     const buffer = this.buffers.get(id);
     if (!def || !this.ctx || this.ctx.state !== 'running') return null;
@@ -588,13 +611,21 @@ export class AudioEngine {
     g.gain.linearRampToValueAtTime((def.gain ?? 1) * gain, now + fadeIn);
     let node = g;
     let panner = null;
-    if (this.spatial && ctx.createStereoPanner) {
-      panner = ctx.createStereoPanner();
-      panner.pan.value = clamp(pan, -1, 1);
-      g.connect(panner);
-      node = panner;
+    let chain = null;
+    let pos = { pan, near, vertical, dist: dist ?? 1 };
+    if (this.ear3dOn()) {
+      // 2026-12-02：立体定位（耳に吸い付いている子は、耳元で。向きを変えると、なめらかに動く）
+      chain = buildEarChain(ctx, g, clear ? this.clearBus : this.seBus, pos, this.B.spatial.ear3d);
+    } else {
+      if (this.spatial && ctx.createStereoPanner) {
+        panner = ctx.createStereoPanner();
+        panner.pan.value = clamp(pan, -1, 1);
+        g.connect(panner);
+        node = panner;
+      }
+      node.connect(clear ? this.clearBus : this.seBus);
     }
-    node.connect(clear ? this.clearBus : this.seBus);
+    const cut = () => { g.disconnect(); panner?.disconnect(); for (const n of chain?.nodes ?? []) n.disconnect(); };
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     src.loop = loop;
@@ -604,8 +635,10 @@ export class AudioEngine {
     const handle = {
       stopped: false,
       /** 左右を、なめらかに動かす（耳に吸い付いた子が、主人公の向きで動いた。2026-11-29） */
-      setPan: (p) => {
-        if (handle.stopped || !panner) return;
+      setPan: (p, near2 = null) => {
+        if (handle.stopped) return;
+        if (chain) { pos = { ...pos, pan: clamp(p, -1, 1), near: near2 ?? pos.near }; chain.update(pos); return; }
+        if (!panner) return;
         panner.pan.setTargetAtTime(clamp(p, -1, 1), ctx.currentTime, 0.06);
       },
       fade: (sec = 0.6) => {
@@ -616,14 +649,13 @@ export class AudioEngine {
         g.gain.setValueAtTime(g.gain.value, t);
         g.gain.linearRampToValueAtTime(0.0001, t + sec);
         try { src.stop(t + sec + 0.05); } catch (error) { /* 止まっている */ }
-        window.setTimeout(() => { g.disconnect(); panner?.disconnect(); }, (sec + 0.2) * 1000);
+        window.setTimeout(cut, (sec + 0.2) * 1000);
       }
     };
     src.onended = () => {
       if (!handle.stopped) {
         handle.stopped = true;
-        g.disconnect();
-        panner?.disconnect();
+        cut();
       }
     };
     return handle;

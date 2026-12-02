@@ -52,7 +52,7 @@ import { AudioEngine } from './core/audio.js';
 import { BgmPlayer } from './core/bgm.js';
 import { runDebugAction, DEBUG_ACTIONS } from './core/debugTools.js';
 import { clamp } from './core/util.js';
-import { spatialFromOffset } from './core/spatialPan.js';
+import { spatialFromOffset, spatialFor } from './core/spatialPan.js';
 import { FloatLog } from './ui/floatLog.js';
 import { DebugHud } from './ui/debugHud.js';
 import { openTitleDebugPanel } from './ui/titleDebugPanel.js';
@@ -614,21 +614,21 @@ function spatialAudioOptions(tx, ty) {
   const dy = ty - hero.ty;
   // 耳に吸い付いている子の音は、その耳から（キスの音と同じ側。2026-11-29：双子が両耳にいると、技の音だけ真ん中や反対から聞こえた）
   const ear = combat.earPanAt?.(tx, ty);
-  if (ear != null) return { pan: ear, vertical: 0, behind: false };
+  if (ear != null) return { pan: ear, vertical: 0, behind: false, dist: 1, near: 1 };   // 耳に吸い付いている：耳元（2026-12-02）
   // 両耳をふさがれている（耳拘束）：方向つきの音から、左右と前後の向きが消える（どちらから来るか分からない。こもらせはしない）
   if (combat.bothEarsLocked?.()) return { pan: 0, vertical: 0, behind: false };
-  return spatialFromOffset(dx, dy, hero.dir, B.spatial);
+  return spatialFor(dx, dy, hero.dir, B.spatial);   // 2026-12-02：距離と耳元（横の隣は、耳のすぐそばで）
 }
 
 // ---- 重ねたキスの音（2026-11-28。素材は assets/se/kissLayer01〜13・lipSmack。出典は assets/CREDITS.md）----
 //   ランダムに選んだキスの音 3 つを 0・145・310 ミリ秒で鳴らし、190 ミリ秒にリップスマックを重ねる。
 //   連続キス（double）は、さらに 2 つ（420・610 ミリ秒）。再生速度は、毎回ゆらぐ（audio.playSE のピッチのゆらぎ）
 const KISS_LAYER_IDS = Array.from({ length: 13 }, (_, i) => `kissLayer${String(i + 1).padStart(2, '0')}`);
-function playKissLayer({ pan = 0, vertical = 0, behind = false, gain = 1, double = false, dry = false, clear = false }) {
+function playKissLayer({ pan = 0, vertical = 0, behind = false, gain = 1, double = false, dry = false, clear = false, dist = null, near = 0 }) {
   const ids = [...KISS_LAYER_IDS].sort(() => Math.random() - 0.5);
   const at = [0, 0.145, 0.31, ...(double ? [0.42, 0.61] : [])];
-  at.forEach((t, i) => later(t, () => audio.playSE(ids[i], { pan, vertical, behind, dry, clear, gain: gain * (0.8 + Math.random() * 0.35) })));
-  later(0.19, () => audio.playSE('lipSmack', { pan, vertical, behind, dry, clear, gain: gain * 0.85 }));
+  at.forEach((t, i) => later(t, () => audio.playSE(ids[i], { pan, vertical, behind, dry, clear, dist, near, gain: gain * (0.8 + Math.random() * 0.35) })));
+  later(0.19, () => audio.playSE('lipSmack', { pan, vertical, behind, dry, clear, dist, near, gain: gain * 0.85 }));
 }
 // 吸った数字（drain：吸った子）：その子のチャームポイントの絵が出ていれば、ドット絵（主人公の頭の上）ではなく、絵の上に（2026-11-23）
 //   絵は数字より少し遅れて出ることがあるので、数字が出る瞬間に場所を決める
@@ -699,7 +699,7 @@ combat.on('anim', ({ unit, tag, delay = 0 }) =>
 //   ear（2026-11-29）：'L'・'R'。耳元で、その耳からだけ（真横に振り切り・響きなし・こもらせない）。左右から当たった遠距離攻撃 など
 combat.on('se', ({ id, tx, ty, pan = null, ear = null, delay = 0, behind = false, gain = 1, ally = false, params = {}, exact = false, clear = false, layered = false }) =>
   later(delay, () => {
-    const earAt = ear ? { pan: ear === 'R' ? 1 : -1, vertical: 0, behind: false, dry: true, clear: true } : null;
+    const earAt = ear ? { pan: ear === 'R' ? 1 : -1, vertical: 0, behind: false, dry: true, clear: true, dist: 1, near: 1 } : null;   // 耳元（2026-12-02：立体定位の near）
     if (id === 'kissLayer') {   // 重ねたキスの音。pan があれば、その耳の側から（耳拘束）
       const at = earAt ?? (pan != null ? { pan, vertical: 0, behind: false } : spatialAudioOptions(tx, ty));
       playKissLayer({ ...at, gain, double: Boolean(params?.double) });
@@ -882,8 +882,8 @@ combat.on('kissSound', ({ phase, perf, kind, unit }) => {
   if (phase === 'start') {
     const pos = spatialAudioOptions(unit.tx, unit.ty);
     const handle = kind === 'vacuum'
-      ? audio.playHandle('vacuumSample', { pan: pos.pan, gain: 1, offset: 'random', loop: true, fadeIn: 0.25 })
-      : audio.playHandle('kissSample', { pan: pos.pan, gain: 1, offset: 0 });
+      ? audio.playHandle('vacuumSample', { pan: pos.pan, near: pos.near ?? 0, vertical: pos.vertical ?? 0, dist: pos.dist ?? null, gain: 1, offset: 'random', loop: true, fadeIn: 0.25 })
+      : audio.playHandle('kissSample', { pan: pos.pan, near: pos.near ?? 0, vertical: pos.vertical ?? 0, dist: pos.dist ?? null, gain: 1, offset: 0 });
     if (handle) kissHandles.set(perf, { handle, kind });
     return;
   }
@@ -905,7 +905,7 @@ combat.on('screenKissMark', ({ n = 1, scale = 1 }) => { if (atBase()) return; fo
 const earVacuumHandles = new Map();
 combat.on('earLockSound', ({ phase, id, side, pan = null }) => {
   if (phase === 'start') {
-    const h = audio.playHandle('vacuumSample', { pan: pan ?? (side === 'R' ? 0.9 : -0.9), gain: 1, offset: 'random', loop: true, fadeIn: 0.25 });
+    const h = audio.playHandle('vacuumSample', { pan: pan ?? (side === 'R' ? 1 : -1), near: 1, dist: 1, gain: 1, offset: 'random', loop: true, fadeIn: 0.25 });   // 耳に吸い付いている：耳元（2026-12-02）
     if (h) earVacuumHandles.set(id, h);
     return;
   }
