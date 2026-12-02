@@ -1098,6 +1098,7 @@ export class BattleFx {
   // ワールド座標の演出（ダメージ数字・斬撃・火花など）
   //   part（2026-11-24）：'fx' はハート・火花など、'text' は数字と吹き出し（チャームポイントの絵を、そのあいだに描く）。'all' は両方
   drawWorld(g, part = 'all') {
+    if (viewZoom.persp.on) { this.drawWorldPersp(g, part); return; }
     const cam = this.getCam();
     g.save();
     viewZoom.transform(g);   // 限界の寄り（2026-12-01）
@@ -1108,7 +1109,36 @@ export class BattleFx {
         if (!GROUND_KINDS.has(it.kind) && !TOP_KINDS.has(it.kind)) DRAWERS[it.kind]?.(g, it, it.age / it.life);
       }
     }
-    if (part !== 'fx') for (const it of this.items) if (TOP_KINDS.has(it.kind)) DRAWERS[it.kind](g, it, it.age / it.life);
+    // 文字（数字・吹き出し）は、半 3D の傾きの縮みを打ち消して、まっすぐ（2026-12-02）
+    if (part !== 'fx') for (const it of this.items) {
+      if (!TOP_KINDS.has(it.kind)) continue;
+      g.save();
+      viewZoom.upright(g, it.x ?? 0, it.y ?? 0);
+      DRAWERS[it.kind](g, it, it.age / it.life);
+      g.restore();
+    }
+    g.restore();
+  }
+
+  /**
+   * 遠近（2026-12-02。ui/perspective.js）：演出の点（x, y・from・to）をカメラで写して、画面の座標で描く。
+   *   大きさは変えない（主人公のまわりでは、ほぼ同じ大きさ）。文字は、そのまままっすぐ
+   */
+  drawWorldPersp(g, part) {
+    const P = (pt) => (pt && typeof pt.x === 'number' ? { ...pt, ...this.toScreen(pt.x, pt.y) } : pt);
+    const proj = (it) => {
+      const q = this.toScreen(it.x ?? 0, it.y ?? 0);
+      const o = { ...it, x: q.x, y: q.y };
+      if (it.from) o.from = P(it.from);
+      if (it.to) o.to = P(it.to);
+      return o;
+    };
+    g.save();
+    if (part !== 'text') {
+      for (const it of this.items) if (GROUND_KINDS.has(it.kind)) DRAWERS[it.kind](g, proj(it), it.age / it.life);
+      for (const it of this.items) if (!GROUND_KINDS.has(it.kind) && !TOP_KINDS.has(it.kind)) DRAWERS[it.kind]?.(g, proj(it), it.age / it.life);
+    }
+    if (part !== 'fx') for (const it of this.items) if (TOP_KINDS.has(it.kind)) DRAWERS[it.kind](g, proj(it), it.age / it.life);
     g.restore();
   }
 

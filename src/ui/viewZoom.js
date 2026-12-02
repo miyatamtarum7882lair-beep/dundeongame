@@ -1,34 +1,139 @@
 // File: src/ui/viewZoom.js
 // 2026-12-01：画面の寄り（ワールドだけ。HUD は寄らない）。限界（combat.limitOn）のあいだ、主人公を中心に少し寄る。
 //   k：倍率（1 で寄っていない）・cx, cy：寄る中心（画面の論理座標）
+// 2026-12-02：傾き（半 3D）。少し手前から見下ろすように、ワールドの縦を ky 倍に縮める（py：縮める中心の高さ。画面のまん中）。
+//   床・影・地面の演出は縮み、キャラ・文字・壁の高さは、縮みを打ち消して立ったまま描く（dungeonView・battleFx の upright）
+// 2026-12-02：遠近（ui/perspective.js。persp.on のとき）。傾きのかわりに、カメラの遠近で写す。transform は使えない（床は projectGround、
+//   立つものは persp.ground で）。地面に描く重ね描きは groundBegin / groundEnd、文字は textAt を通す
 //   ワールドを描くところ（dungeonView.draw・battleFx.drawWorld）は transform を、ワールド → 画面は apply を、
 //   画面 → ワールド（マウスのマス・絵の位置）は invert を通す
+import { persp } from './perspective.js';
+
+const groundCanvas = { c: null };
+
 export const viewZoom = {
+  persp,
   k: 1,
   cx: 0,
   cy: 0,
-  /** 寄っていない画面の座標 → 寄った画面の座標 */
+  ky: 1,    // 傾き（縦の縮み。1 で真上から）
+  py: 0,    // 縮める中心の高さ（画面の論理座標）
+  /** 寄っていない画面の座標 → 寄った画面の座標（傾き → 寄り） */
   apply(p) {
-    if (this.k === 1) return p;
-    return { ...p, x: (p.x - this.cx) * this.k + this.cx, y: (p.y - this.cy) * this.k + this.cy };
+    if (persp.on) {
+      const q = persp.ground(p.x, p.y);
+      if (this.k === 1) return { ...p, x: q.x, y: q.y };
+      return { ...p, x: (q.x - this.cx) * this.k + this.cx, y: (q.y - this.cy) * this.k + this.cy };
+    }
+    if (this.k === 1 && this.ky === 1) return p;
+    const y0 = this.ky === 1 ? p.y : (p.y - this.py) * this.ky + this.py;
+    if (this.k === 1) return { ...p, y: y0 };
+    return { ...p, x: (p.x - this.cx) * this.k + this.cx, y: (y0 - this.cy) * this.k + this.cy };
   },
   /** 寄った画面の座標 → 寄っていない画面の座標 */
   invert(p) {
-    if (this.k === 1) return p;
-    return { ...p, x: (p.x - this.cx) / this.k + this.cx, y: (p.y - this.cy) / this.k + this.cy };
+    if (persp.on) {
+      const x0 = this.k === 1 ? p.x : (p.x - this.cx) / this.k + this.cx;
+      const y1 = this.k === 1 ? p.y : (p.y - this.cy) / this.k + this.cy;
+      const q = persp.fromScreen(x0, y1) ?? { x: persp.tx, y: persp.ty - 9999 };
+      return { ...p, x: q.x, y: q.y };
+    }
+    if (this.k === 1 && this.ky === 1) return p;
+    const x = this.k === 1 ? p.x : (p.x - this.cx) / this.k + this.cx;
+    const y0 = this.k === 1 ? p.y : (p.y - this.cy) / this.k + this.cy;
+    return { ...p, x, y: this.ky === 1 ? y0 : (y0 - this.py) / this.ky + this.py };
   },
-  /** 描く前に、寄りを掛ける（g.save() のあと） */
+  /** 描く前に、寄りと傾きを掛ける（g.save() のあと） */
   transform(g) {
-    if (this.k === 1) return;
-    g.translate(this.cx, this.cy);
-    g.scale(this.k, this.k);
-    g.translate(-this.cx, -this.cy);
+    if (this.k !== 1) {
+      g.translate(this.cx, this.cy);
+      g.scale(this.k, this.k);
+      g.translate(-this.cx, -this.cy);
+    }
+    if (this.ky !== 1 && !persp.on) {
+      g.translate(0, this.py);
+      g.scale(1, this.ky);
+      g.translate(0, -this.py);
+    }
   },
+  /** 立っているもの（キャラ・文字・壁の面など）を、傾きの縮みを打ち消して描く：足もと (x, y) を中心に、縦を 1/ky 倍 */
+  upright(g, x, y) {
+    if (this.ky === 1 || persp.on) return;
+    g.translate(x, y);
+    g.scale(1, 1 / this.ky);
+    g.translate(-x, -y);
+  },
+  /** 画面の縦のはばから、見えるワールドの縦のはば（傾きで、多く見える）：[上の端, 下の端]（寄っていない画面の座標） */
+  worldSpanY(lh) {
+    if (this.ky === 1) return [0, lh];
+    return [this.py - this.py / this.ky, this.py + (lh - this.py) / this.ky];
+  },
+  /** 遠近で、そのマスが手前の壁に隠れているか（dungeonView が決める。無ければ隠れない） */
+  hiddenAt: null,
+  /** 立っているものの大きさ（遠近：その点の奥行きの大きさ。傾きなら 1） */
+  scaleAt(p) {
+    return persp.on ? persp.ground(p.x, p.y).s : 1;
+  },
+  /** 足もとからの高さ → ワールドの北への量の倍率（combat.body / head） */
+  heightK() {
+    return persp.on ? persp.heightK() : this.ky;
+  },
+
+  /**
+   * 地面に描く重ね描き（予告のマス など）を始める。寄っていない画面の座標で描ける ctx を返す。
+   *   傾き：g に寄り・傾きを掛けて返す／遠近：裏の床の絵を返す（groundEnd で、遠近で g に貼る）
+   */
+  groundBegin(g, lw, lh) {
+    if (!persp.on) { g.save(); this.transform(g); return g; }
+    const T = persp.T ?? 64;
+    const b0 = persp.bounds(T);
+    const bd = { x0: Math.floor(b0.x0), y0: Math.floor(b0.y0), x1: Math.ceil(b0.x1), y1: Math.ceil(b0.y1) };
+    const k = 1;
+    const w = Math.ceil((bd.x1 - bd.x0) * k);
+    const h = Math.ceil((bd.y1 - bd.y0) * k);
+    if (!groundCanvas.c) groundCanvas.c = document.createElement('canvas');
+    const c = groundCanvas.c;
+    if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); }
+    const gg = c.getContext('2d');
+    gg.setTransform(1, 0, 0, 1, 0, 0);
+    gg.clearRect(0, 0, c.width, c.height);
+    gg.setTransform(k, 0, 0, k, -bd.x0 * k, -bd.y0 * k);
+    gg.__ground = { g, ox: bd.x0, oy: bd.y0, k, lw, lh, texts: [] };
+    return gg;
+  },
+  /** 地面の重ね描きを終える（遠近なら、床の絵を g に貼って、あとから文字） */
+  groundEnd(g, gg) {
+    if (!gg.__ground) { g.restore(); return; }
+    const G = gg.__ground;
+    gg.__ground = null;
+    g.save();
+    if (this.k !== 1) { g.translate(this.cx, this.cy); g.scale(this.k, this.k); g.translate(-this.cx, -this.cy); }
+    persp.projectGround(g, gg.canvas, G.ox, G.oy, G.k, G.lw, G.lh);
+    g.restore();
+    for (const fn of G.texts) fn();
+  },
+  /** 地面の重ね描きの中の文字：まっすぐ（傾きは縮みを打ち消す。遠近は画面に、あとから） */
+  textAt(g, x, y, fn) {
+    if (g.__ground) {
+      const G = g.__ground;
+      G.texts.push(() => { const p = this.apply({ x, y }); G.g.save(); fn(G.g, p.x, p.y); G.g.restore(); });
+      return;
+    }
+    g.save();
+    this.upright(g, x, y);
+    fn(g, x, y);
+    g.restore();
+  },
+
   /** 毎フレーム：目標の倍率へ、なめらかに。center は寄る中心（寄っていない画面の座標） */
   update(target, center, dt) {
     const a = 1 - Math.exp(-3 * Math.max(0, dt));
     this.k += (target - this.k) * a;
     if (Math.abs(this.k - target) < 0.0005) this.k = target;
-    if (center) { this.cx += (center.x - this.cx) * (this.k === 1 ? 1 : a); this.cy += (center.y - this.cy) * (this.k === 1 ? 1 : a); }
+    if (center) {
+      const c = persp.on ? (({ x, y }) => ({ x, y }))(persp.ground(center.x, center.y)) : this.ky === 1 ? center : { x: center.x, y: (center.y - this.py) * this.ky + this.py };   // 寄る中心も、傾いた画面で
+      this.cx += (c.x - this.cx) * (this.k === 1 ? 1 : a);
+      this.cy += (c.y - this.cy) * (this.k === 1 ? 1 : a);
+    }
   }
 };

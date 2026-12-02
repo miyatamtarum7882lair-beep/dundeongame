@@ -11,9 +11,14 @@ import { drawFloorTexture, drawWallShadow, drawLighting, tileHash } from './mapR
 import { SHOTS, shotDef } from '../data/girlShots.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { viewZoom } from './viewZoom.js';
+import { persp } from './perspective.js';
+import { drawMeadowGround, drawTreePersp, drawHedgePersp, drawGrassPersp, treeAt } from './meadow3d.js';
+import { drawDistrictPersp, buildingAt } from './district3d.js';
+import { drawMansionPersp, mansionSpriteAt } from './mansion3d.js';
+import { drawBrothelWallPersp, drawRoomDoorPersp } from './brothel3d.js';
 import { drawMansionFloor, drawMansionWall } from './mansionView.js';
 import { drawDistrictFloor, drawDistrictWall, drawDistrictCeiling, drawDistrictUnder, drawDistrictOver, districtIndoor } from './districtView.js';
-import { drawStoneFloor, drawFloorOcclusion, drawStairsDown, drawWallBlock, drawTorchPools, drawBarsBlock, drawRailBlock, drawPoolTile, drawBalconyTile, drawStepsTile, drawTorchGlow, drawBalconyDrop } from './dungeon3d.js';
+import { drawStoneFloor, drawFloorOcclusion, drawStairsDown, drawWallBlock, drawTorchPools, drawBarsBlock, drawRailBlock, drawPoolTile, drawBalconyTile, drawStepsTile, drawTorchGlow, drawBalconyDrop, drawWallPersp, drawBarsPersp, drawRailPersp, drawTorchGlowPersp, solidAt } from './dungeon3d.js';
 
 // 草原（ステージ2）の色
 const MEADOW = {
@@ -705,14 +710,393 @@ export class DungeonView {
   }
 
   // ドット層（gPixel）に描く。shake は BattleFx の画面の揺れ
+
+  /** 立体（ステージ 1）の床 1 マス：鉄格子・手すりの下にも床を描く（向こうが見える） */
+  floor3d(g, map, x, y, time) {
+    const T = this.B.tile.size;
+    const i = y * map.w + x;
+    const t = map.tiles[i];
+    const dk = map.deco[i];
+    if (t === TILE.WALL && dk !== DECO.BARS && dk !== DECO.RAIL) return;
+    if (t === TILE.STAIRS) drawStairsDown(g, x, y, T, time);
+    else if (dk === DECO.BALCONY) drawBalconyTile(g, map, x, y, T);
+    else if (dk === DECO.STEPS) drawStepsTile(g, x, y, T);
+    else drawStoneFloor(g, x, y, T);
+    if (dk === DECO.STEAM) this.drawSteam(g, x, y, time);
+    else if (dk === DECO.BOOKS) this.drawBooks(g, x, y);
+    drawFloorOcclusion(g, map, x, y, T);
+    drawBalconyDrop(g, map, x, y, T);   // 回廊の縁の段と影
+    if (!map.visible[i]) this.dim(g, x, y, false);
+  }
+
+  /** キャラの体：オーラ・絵（透明化・残像・小さくされた主人公）・胸元の光。v.x, v.y は足もと（いまの座標） */
+  drawUnitBody(g, d, v, exp, time) {
+    const B = this.B;
+    const fx = v.x;
+    const fy = v.y;
+    if (d.unit.kind === 'statue') drawStatuePedestal(g, fx, fy, d.unit.color);
+    // 透明化しているあいだは、オーラも出さない（場所がばれないように）
+    const elite = d.unit.kind === 'enemy' && d.unit.elite && !d.unit.cloaked;
+    const complete = d.unit.kind === 'enemy' && !d.unit.cloaked && treeComplete(exp.save?.persistent, d.unit.speciesId);   // スキルウェブの中央まで開いた子
+    if (complete) drawCompleteAura(g, fx, fy, B.tile.spriteH, time, d.unit.id, false);
+    if (elite) drawEliteAura(g, fx, fy, B.tile.spriteH, time, d.unit.id, false);
+    // 強敵の分身：残像（ghost）は半透明
+    if (d.unit.cloaked) {
+      // 透明化（シーフちゃんの「ないしょの透明化」）：ほとんど見えない。空気のゆらぎだけ
+      g.save();
+      g.globalAlpha = 0.1 + 0.06 * Math.sin(time * 5 + d.unit.id);
+      v.draw(g);
+      g.restore();
+    } else if (d.unit.decoyLook === 'ghost') {
+      g.save();
+      g.globalAlpha = 0.55 + 0.1 * Math.sin(time * 6 + d.unit.id);
+      v.draw(g);
+      g.restore();
+    } else if (d.unit.kind === 'hero' && (exp.save?.currentRun?.shrinkUntil ?? -1) >= (exp.turnCount ?? 0)) {
+      // 小さくする魔女：主人公が小さい（足元を中心に、0.6 倍）。ミルクのお姉さんのバブ度が高いと、もっと小さい（2026-12-02）
+      const baby = exp.save?.currentRun?.girlMeters?.['milkMama.baby'] ?? 0;
+      const MK = B.girls?.milkMama?.kit ?? {};
+      const sc = MK.smallScale?.[baby >= (MK.fallAt ?? 100) ? 2 : baby >= (MK.toddleAt ?? 60) ? 1 : 0] ?? 0.6;
+      g.save();
+      g.translate(fx, fy);
+      g.scale(sc, sc);
+      g.translate(-fx, -fy);
+      v.draw(g);
+      g.restore();
+    } else v.draw(g);
+    if (d.unit.kind === 'enemy' && !d.unit.cloaked) drawGirlGlow(g, d.unit, fx, fy, exp.save?.currentRun, time, B);   // 胸元の金庫 など
+    if (elite) drawEliteAura(g, fx, fy, B.tile.spriteH, time, d.unit.id, true);
+    if (complete) drawCompleteAura(g, fx, fy, B.tile.spriteH, time, d.unit.id, true);
+
+  }
+
+  /**
+   * 遠近の見下ろし（2026-12-02。ui/perspective.js・balance.render.persp）：ステージ 1・拠点。
+   *   床は、真上から裏の絵に描いてから、遠近で 1 行ずつ貼る。壁は高さのある箱、キャラは立てた絵（奥ほど小さい）
+   */
+  drawPersp(g, exp, shake) {
+    const B = this.B;
+    const T = B.tile.size;
+    const PC = B.render.persp;
+    const { logicalWidth: lw, logicalHeight: lh } = B.render;
+    const map = exp.map;
+    const camX = Math.round(exp.camera.x + shake.x);
+    const camY = Math.round(exp.camera.y + shake.y);
+    const cam = { x: camX, y: camY };
+    const p = exp.progress();
+    const time = performance.now() / 1000;
+    const WH = PC.wallH ?? 110;
+    const meadow = map.stageId === 'meadow';   // 草原（2026-12-02。ui/meadow3d.js）：木・生け垣・草むら・川
+    const city = map.dcfg?.layout === 'district';   // 繁華街（2026-12-02。ui/district3d.js）：建物・家具
+    const cityT = city ? map.terrain : null;
+    const outdoorCity = city && !districtIndoor(cityT);
+    const mansion = map.dcfg?.layout === 'mansion' && Boolean(exp.mansion);   // 夢見の屋敷（2026-12-02。ui/mansion3d.js）
+    const brothel = map.dcfg?.layout === 'brothel';   // 大娼館（2026-12-02。ui/brothel3d.js）：壁紙の壁・鏡・個室の扉
+    const grand = exp.brothel?.grandMirror ?? null;
+    this.overlays = [];
+    this.advOverlays = [];
+    // カメラ：主人公の足もとを見る
+    const hr = exp.hero ? exp.hero.renderTile(p) : { x: map.w / 2, y: map.h / 2 };
+    persp.setup(PC, lw, lh, hr.x * T + T / 2 - camX, hr.y * T + T * 0.6 - camY, T);
+    this.heroPos = hr;   // 主人公のいる行・列（手前の木を透かす）
+    persp.on = true;
+    const bd0 = persp.bounds(T);
+    const bd = { x0: Math.floor(bd0.x0), y0: Math.floor(bd0.y0), x1: Math.ceil(bd0.x1), y1: Math.ceil(bd0.y1) };   // 整数に（マスの継ぎ目に、すき間が出ないように）
+    const out = meadow || outdoorCity ? 3 : 0;   // 草原・外の街区は、マップの外にも森・建物を描く
+    const xa = Math.max(-out, Math.floor((bd.x0 + camX) / T));
+    const xb = Math.min(map.w - 1 + out, Math.floor((bd.x1 + camX) / T));
+    const ya = Math.max(-out, Math.floor((bd.y0 + camY) / T));
+    const yb = Math.min(map.h - 1 + out, Math.floor((bd.y1 + camY) / T));
+    // 1. 床（裏の絵に、真上から）
+    this.floorCanvas ??= document.createElement('canvas');
+    const fc = this.floorCanvas;
+    const fw = Math.ceil(bd.x1 - bd.x0);
+    const fh = Math.ceil(bd.y1 - bd.y0);
+    if (fc.width < fw || fc.height < fh) { fc.width = Math.max(fc.width, fw); fc.height = Math.max(fc.height, fh); }
+    const gf = fc.getContext('2d');
+    gf.setTransform(1, 0, 0, 1, 0, 0);
+    gf.imageSmoothingEnabled = false;
+    gf.fillStyle = '#000';
+    gf.fillRect(0, 0, fc.width, fc.height);
+    gf.setTransform(1, 0, 0, 1, -(bd.x0 + camX), -(bd.y0 + camY));
+    for (let y = ya; y <= yb; y++) {
+      for (let x = xa; x <= xb; x++) {
+        if (mansion) {
+          const i = y * map.w + x;
+          if (!map.explored[i]) continue;
+          const t = map.tiles[i];
+          const dk = map.deco[i];
+          if (t === TILE.WALL && dk === DECO.WATER) { drawPoolTile(gf, map, x, y, T, time, { dim: !map.visible[i] }); continue; }   // 湯船：一段低い水面
+          if (t === TILE.WALL && dk === DECO.TABLE) { this.drawTeaTable(gf, x, y, time); continue; }
+          drawMansionFloor(this, gf, map, exp, x, y, t === TILE.STAIRS, time, false);   // 立つ置き物は、あとで立てた絵で
+          if (dk === DECO.STEPS && t !== TILE.STAIRS) this.drawSteps(gf, x, y);
+          if (map.height) drawHeight(gf, map, x, y, T);
+          if (!map.visible[i]) this.dim(gf, x, y, false);
+          continue;
+        }
+        if (city) {
+          const inside = x >= 0 && y >= 0 && x < map.w && y < map.h;
+          const i = y * map.w + x;
+          if (!inside || !map.explored[i]) continue;
+          if (map.tiles[i] === TILE.WALL) { drawDistrictWall(gf, T, x, y, map.deco[i], false, cityT, time); continue; }   // 家具の下（真上からの絵）
+          drawDistrictFloor(gf, T, x, y, map.deco[i], cityT, map.tiles[i] === TILE.STAIRS, time);
+          if (!map.visible[i]) this.dim(gf, x, y, 'city');
+          continue;
+        }
+        if (meadow) {
+          drawMeadowGround(gf, map, x, y, T, time);
+          if (map.decoAt?.(x, y) === DECO.TABLE && map.explored[y * map.w + x]) this.drawTeaTable(gf, x, y, time);   // 姫のお茶会の席（平らに）
+          continue;
+        }
+        const i = y * map.w + x;
+        if (!map.explored[i]) continue;
+        if (brothel) {
+          if (map.tiles[i] === TILE.WALL) continue;
+          this.drawBrothelFloor(gf, x, y, map.tiles[i] === TILE.STAIRS);
+          drawFloorOcclusion(gf, map, x, y, T);
+          if (!map.visible[i]) this.dim(gf, x, y, false);
+          continue;
+        }
+        if (map.tiles[i] === TILE.WALL && map.deco[i] === DECO.WATER) { drawPoolTile(gf, map, x, y, T, time, { dim: !map.visible[i] }); continue; }
+        this.floor3d(gf, map, x, y, time);
+      }
+    }
+    if (!meadow && !city && !mansion) drawTorchPools(gf, map, xa, xb, ya, yb, T, time);
+    if (city) drawDistrictUnder(gf, exp, T, time);   // スポットライト・賭けのイベントの印
+    drawAuraZones(gf, exp, T, time);
+    drawEventZones(gf, exp, T, time);
+    drawSpills(gf, exp, T, time, 'ground');   // こぼれ：床の水たまりだけ（本体は、立つものとして行ごとに）
+    drawSenseInvite(gf, exp, T, time);
+    drawKisses(gf, exp, T, time);
+    drawShots(gf, exp, T, time);
+    g.save();
+    if (viewZoom.k !== 1) { g.translate(viewZoom.cx, viewZoom.cy); g.scale(viewZoom.k, viewZoom.k); g.translate(-viewZoom.cx, -viewZoom.cy); }
+    g.imageSmoothingEnabled = true;
+    persp.projectGround(g, fc, bd.x0, bd.y0, 1, lw, lh, { fade: meadow ? 'rgba(4,14,6,0.9)' : city ? 'rgba(6,0,14,0.9)' : mansion || brothel ? 'rgba(10,2,10,0.9)' : 'rgba(4,1,10,0.92)' });
+    g.imageSmoothingEnabled = false;
+
+    // 2. キャラを、足もとの行ごとに
+    const rows = new Map();
+    for (const u of exp.units) {
+      const seen = (u.kind !== 'enemy' && u.kind !== 'adventurer') || map.isVisible(u.tx, u.ty) || map.isVisible(u.fromX, u.fromY);
+      if (!seen) continue;
+      const r = u.renderTile(p);
+      const feet = tileFeet(r.x, r.y, T);
+      const row = depthRow(feet.y, T);
+      if (row < ya - 1 || row > yb + 1) continue;
+      if (!rows.has(row)) rows.set(row, []);
+      rows.get(row).push({ unit: u, feet });
+    }
+    // 高い壁の透過：主人公・女の子が、壁の後ろ（奥の 1〜2 行）にいると、その壁がなめらかに透ける
+    const near = new Set();
+    for (const [row, list] of rows) for (const d of list) {
+      const cx = d.feet.x / T - 0.5;
+      const reach = d.unit.kind === 'hero' ? 2 : 1;
+      const deep = meadow || outdoorCity ? 3 : 2;
+      for (let dy = 1; dy <= deep; dy++) for (let dx = -reach; dx <= reach; dx++) {
+        near.add((row + dy) * map.w + Math.floor(cx) + dx);
+        near.add((row + dy) * map.w + Math.ceil(cx) + dx);
+      }
+    }
+    const fadeDt = Math.min(0.1, Math.max(0, time - (this.fadeTime ?? time)));
+    this.fadeTime = time;
+    this.wallFade ??= new Map();
+    if (this.wallFadeMap !== map) { this.wallFade.clear(); this.wallFadeMap = map; }
+    const wallAlpha = (i) => {
+      const target = near.has(i) ? 0.28 : 1;
+      let al = this.wallFade.get(i) ?? 1;
+      al += (target - al) * Math.min(1, fadeDt * 9);
+      if (Math.abs(al - 1) < 0.01 && target === 1) { this.wallFade.delete(i); return 1; }
+      this.wallFade.set(i, al);
+      return al;
+    };
+
+    // 3. 奥の行から手前の行へ：壁（カメラから遠い列から）→ キャラ
+    for (let y = ya; y <= yb + 1; y++) {
+      if (meadow) { this.meadowRowPersp(g, map, exp, y, xa, xb, rows.get(y), cam, time, camX, camY, wallAlpha); continue; }
+      if (city) { this.cityRowPersp(g, map, exp, y, xa, xb, rows.get(y), cam, time, camX, camY, wallAlpha, cityT); continue; }
+      if (mansion) {
+        // 屋敷：壁・置き物（カメラから遠い列から）→ こぼれ・キャラ
+        const ms = [];
+        for (let x = xa; x <= xb; x++) {
+          const i = y * map.w + x;
+          if (y >= map.h || !map.explored[i]) continue;
+          if (mansionSpriteAt(map, x, y) || (map.tiles[i] === TILE.WALL && (map.edge[i] || map.deco[i]))) ms.push(x);
+        }
+        const camCol0 = (persp.tx + camX) / T - 0.5;
+        ms.sort((a, b) => Math.abs(b - camCol0) - Math.abs(a - camCol0));
+        for (const x of ms) {
+          const i = y * map.w + x;
+          drawMansionPersp(this, g, map, exp, x, y, T, persp, cam, { time, alpha: wallAlpha(i), dim: !map.visible[i], WH: PC.mansionWallH ?? 120 });
+        }
+        this.unitsPersp(g, exp, rows.get(y), camX, camY, time, y);
+        continue;
+      }
+      const walls = [];
+      for (let x = xa; x <= xb; x++) {
+        const i = y * map.w + x;
+        if (y >= map.h || !map.explored[i] || map.tiles[i] !== TILE.WALL || !map.edge[i] || map.deco[i] === DECO.WATER) continue;
+        walls.push(x);
+      }
+      const camCol = (persp.tx + camX) / T - 0.5;
+      walls.sort((a, b) => Math.abs(b - camCol) - Math.abs(a - camCol));
+      for (const x of walls) {
+        const i = y * map.w + x;
+        const dk = map.deco[i];
+        const dim = !map.visible[i];
+        if (brothel) { drawBrothelWallPersp(g, map, x, y, T, persp, cam, { time, alpha: wallAlpha(i), dim, WH: PC.brothelWallH ?? 120, grand: Boolean(grand && grand.x === x && grand.y === y) }); continue; }
+        if (dk === DECO.BARS) drawBarsPersp(g, map, x, y, T, persp, cam, { dim });
+        else if (dk === DECO.RAIL) drawRailPersp(g, map, x, y, T, persp, cam, { dim });
+        else drawWallPersp(g, map, x, y, T, persp, cam, { time, dim, shelf: dk === DECO.SHELF, alpha: wallAlpha(i), WH });
+      }
+      if (brothel) {
+        for (let x = xa; x <= xb; x++) {
+          const i = y * map.w + x;
+          if (y < map.h && map.explored[i] && map.tiles[i] !== TILE.WALL && map.deco[i] === DECO.ROOMDOOR) drawRoomDoorPersp(g, x, y, T, persp, cam, { alpha: wallAlpha(i), dim: !map.visible[i] });
+        }
+      }
+      this.unitsPersp(g, exp, rows.get(y), camX, camY, time, y);
+    }
+    if (!meadow && !city && !mansion) drawTorchGlowPersp(g, map, xa, xb, ya, yb, T, persp, cam, time, WH);
+    if (city) drawDistrictOver(g, exp, T, 0, 0, lw, lh, time);   // 雨の裏通り：雨（画面の座標で）
+    // 重ね描き（拾える物・床のトラップ）：手前の高い壁に隠れるマス（その壁が透けていないとき）
+    viewZoom.hiddenAt = (tx, ty) => {
+      for (let dy = 1; dy <= 2; dy++) {
+        const yy = ty + dy;
+        if (yy >= map.h || !solidAt(map, tx, yy)) continue;
+        const k = yy * map.w + tx;
+        if (map.explored[k] && map.edge[k] && (this.wallFade.get(k) ?? 1) > 0.9) return true;
+      }
+      return false;
+    };
+    g.restore();
+    // 明かり：主人公のまわりは明るく、遠くほど暗い
+    if (exp.hero) {
+      const lc = viewZoom.apply({ x: persp.tx, y: persp.ty - T * 0.4 });
+      drawLighting(g, meadow ? 'meadow' : city ? 'city' : mansion || brothel ? 'brothel' : 'dungeon', lc.x, lc.y, lw, lh, T, time);
+    }
+    drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time);
+    layoutOverlays(this.overlays, B);
+  }
+
+  /** 遠近：その行のこぼれ（経験値の雫・ドレインスライム）の本体を、立つものとして描く（2026-12-02）。奥ほど小さい */
+  spillBodiesPersp(g, exp, row, camX, camY, time) {
+    const list = exp.spills ?? [];
+    if (!list.length) return;
+    const T = this.B.tile.size;
+    for (const [i, s] of list.entries()) {
+      if (s.y !== row || !exp.map.explored?.[s.y * exp.map.w + s.x]) continue;
+      const ax = s.x * T + T / 2;
+      const ay = s.y * T + T * 0.7;
+      const q = persp.ground(ax - camX, ay - camY);
+      g.save();
+      g.translate(q.x, q.y);
+      g.scale(q.s, q.s);
+      g.translate(-ax, -ay);
+      drawGoo(g, s, T, time, i, 'body');
+      if (s.slime) drawSlimeSpill(g, s, T, time, i, 'body');
+      g.restore();
+    }
+  }
+
+  /** 遠近：その行のキャラ・置き物を描く（奥から手前へ）。名札の位置も集める */
+  unitsPersp(g, exp, list, camX, camY, time, row = null) {
+    if (row != null) this.spillBodiesPersp(g, exp, row, camX, camY, time);
+    if (!list) return;
+    list.sort((a2, b2) => a2.feet.y - b2.feet.y);
+    for (const d of list) {
+      const q = persp.ground(d.feet.x - camX, d.feet.y - camY);
+      if (d.unit.kind === 'prop') {
+        g.save();
+        g.translate(q.x, q.y); g.scale(q.s, q.s); g.translate(-q.x, -q.y);
+        drawBaseProp(g, d.unit, q.x, q.y, exp.save.persistent, time);
+        g.restore();
+        continue;
+      }
+      const v = this.viewFor(d.unit);
+      v.x = q.x;
+      v.y = q.y;
+      g.save();
+      g.translate(q.x, q.y); g.scale(q.s, q.s); g.translate(-q.x, -q.y);
+      this.drawUnitBody(g, d, v, exp, time);
+      g.restore();
+      const o = viewZoom.apply({ x: d.feet.x - camX, y: d.feet.y - camY });
+      if (d.unit.kind === 'enemy' && !d.unit.cloaked) this.overlays.push({ unit: d.unit, x: o.x, y: o.y });
+      else if (d.unit.kind === 'adventurer') this.advOverlays.push({ unit: d.unit, x: o.x, y: o.y });
+    }
+  }
+
+  /**
+   * 遠近の草原の 1 行（2026-12-02。ui/meadow3d.js）：草むらの奥の葉 → 木・生け垣（カメラから遠い列から）→ キャラ → 草むらの手前の葉（足もとを隠す）
+   */
+  meadowRowPersp(g, map, exp, y, xa, xb, list, cam, time, camX, camY, wallAlpha) {
+    const T = this.B.tile.size;
+    const inside = (x) => x >= 0 && y >= 0 && x < map.w && y < map.h;
+    const grassAt = (x) => inside(x) && map.explored[y * map.w + x] && map.tiles[y * map.w + x] !== TILE.WALL && map.deco[y * map.w + x] === DECO.GRASS;
+    for (let x = xa; x <= xb; x++) if (grassAt(x)) drawGrassPersp(g, x, y, T, persp, cam, false, time);
+    const camCol = (persp.tx + camX) / T - 0.5;
+    const things = [];
+    for (let x = xa; x <= xb; x++) {
+      const i = y * map.w + x;
+      if (inside(x) && map.explored[i] && map.tiles[i] === TILE.WALL && map.deco[i] === DECO.HEDGE) things.push({ x, kind: 'hedge' });
+      else if (treeAt(map, x, y)) things.push({ x, kind: 'tree' });
+    }
+    things.sort((a, b) => Math.abs(b.x - camCol) - Math.abs(a.x - camCol));
+    // 主人公より手前（カメラの側）の木は、主人公を隠さないように透ける（主人公の列に近いほど、よく透ける）
+    const hp = this.heroPos ?? { x: 0, y: -999 };
+    for (const t of things) {
+      const i = y * map.w + t.x;
+      let alpha = inside(t.x) ? wallAlpha(i) : 1;
+      if (t.kind === 'tree' && y > hp.y + 0.2) alpha = Math.min(alpha, Math.abs(t.x - hp.x) <= 3.5 ? 0.16 : 0.32);
+      const dim = !inside(t.x) || !map.visible[i];
+      if (t.kind === 'hedge') drawHedgePersp(g, map, t.x, y, T, persp, cam, { alpha, dim });
+      else drawTreePersp(g, map, t.x, y, T, persp, cam, { alpha, dim, time });
+    }
+    this.unitsPersp(g, exp, list, camX, camY, time, y);
+    for (let x = xa; x <= xb; x++) if (grassAt(x)) drawGrassPersp(g, x, y, T, persp, cam, true, time);
+  }
+
+  /** 遠近の繁華街の 1 行（2026-12-02。ui/district3d.js）：建物・家具（カメラから遠い列から）→ こぼれ・キャラ */
+  cityRowPersp(g, map, exp, y, xa, xb, list, cam, time, camX, camY, wallAlpha, terrain) {
+    const T = this.B.tile.size;
+    const inside = (x) => x >= 0 && y >= 0 && x < map.w && y < map.h;
+    const camCol = (persp.tx + camX) / T - 0.5;
+    const hp = this.heroPos ?? { x: 0, y: -999 };
+    const xs = [];
+    for (let x = xa; x <= xb; x++) {
+      const i = y * map.w + x;
+      const furn = inside(x) && map.explored[i] && map.tiles[i] === TILE.WALL && (map.edge[i] || map.deco[i]);
+      if (furn || buildingAt(map, x, y, terrain)) xs.push(x);
+    }
+    xs.sort((a, b) => Math.abs(b - camCol) - Math.abs(a - camCol));
+    const WH = this.B.render.persp?.cityWallH ?? 128;
+    for (const x of xs) {
+      const i = y * map.w + x;
+      let alpha = inside(x) ? wallAlpha(i) : 1;
+      if (y > hp.y + 0.2 && !districtIndoor(terrain)) alpha = Math.min(alpha, Math.abs(x - hp.x) <= 3.5 ? 0.22 : 0.45);   // 主人公より手前の建物は透ける
+      drawDistrictPersp(this, g, map, x, y, T, persp, cam, { time, alpha, dim: !inside(x) || !map.visible[i], terrain, WH });
+    }
+    this.unitsPersp(g, exp, list, camX, camY, time, y);
+  }
+
   draw(g, exp, shake = { x: 0, y: 0 }) {
     const B = this.B;
+    // 遠近の見下ろし（2026-12-02。すべてのステージ）。persp.on が false なら、前の傾きの描き方
+    {
+      if (B.render.persp?.on && exp.map) { this.drawPersp(g, exp, shake); return; }   // 2026-12-02：どのステージも遠近
+      persp.on = false;
+      viewZoom.hiddenAt = null;
+    }
     const T = B.tile.size;
     const { logicalWidth: lw, logicalHeight: lh } = B.render;
     const map = exp.map;
     const camX = Math.round(exp.camera.x + shake.x);
     const camY = Math.round(exp.camera.y + shake.y);
-    const { x0, x1, y0, y1 } = visibleRange(camX, camY, lw, lh, T, map.w, map.h);
+    const { x0, x1 } = visibleRange(camX, camY, lw, lh, T, map.w, map.h);
+    // 半 3D の傾き（2026-12-02。ui/viewZoom.js）：縦に多く見える。立体の壁の天板のぶん、下にもう 2 行
+    const [spanA, spanB] = viewZoom.worldSpanY(lh);
+    const y0 = Math.max(0, Math.floor((camY + spanA) / T));
+    const y1 = Math.min(map.h - 1, Math.floor((camY + spanB - 1) / T) + 2);
     const p = exp.progress();
     this.overlays = [];
     this.advOverlays = [];   // 冒険者の頭上の表示（ui/adventurerLabels.js）
@@ -736,9 +1120,9 @@ export class DungeonView {
     // 草原：歩けない所・まだ見ていない所・地図の外は、深い森の梢（黒くしない）。繁華街は、街の屋根
     if (meadow || city) {
       const fx0 = Math.floor(camX / T) - 1;
-      const fy0 = Math.floor(camY / T) - 1;
+      const fy0 = Math.floor((camY + spanA) / T) - 1;
       const fx1 = Math.ceil((camX + lw) / T) + 1;
-      const fy1 = Math.ceil((camY + lh) / T) + 1;
+      const fy1 = Math.ceil((camY + spanB) / T) + 1;
       for (let y = fy0; y <= fy1; y++) {
         for (let x = fx0; x <= fx1; x++) {
           const inside = x >= 0 && y >= 0 && x < map.w && y < map.h;
@@ -756,18 +1140,7 @@ export class DungeonView {
         if (!map.explored[i]) continue;
         const t = map.tiles[i];
         if (d3) {
-          // 立体（ステージ 1）：鉄格子・手すりの下にも床を描く（向こうが見える）
-          const dk = map.deco[i];
-          if (t === TILE.WALL && dk !== DECO.BARS && dk !== DECO.RAIL) continue;
-          if (t === TILE.STAIRS) drawStairsDown(g, x, y, T, time);
-          else if (dk === DECO.BALCONY) drawBalconyTile(g, map, x, y, T);
-          else if (dk === DECO.STEPS) drawStepsTile(g, x, y, T);
-          else drawStoneFloor(g, x, y, T);
-          if (dk === DECO.STEAM) this.drawSteam(g, x, y, time);
-          else if (dk === DECO.BOOKS) this.drawBooks(g, x, y);
-          drawFloorOcclusion(g, map, x, y, T);
-          drawBalconyDrop(g, map, x, y, T);   // 回廊の縁の段と影
-          if (!map.visible[i]) this.dim(g, x, y, dimKind);
+          this.floor3d(g, map, x, y, time);
           continue;
         }
         if (t === TILE.WALL) continue;
@@ -817,15 +1190,30 @@ export class DungeonView {
       rows.get(row).push({ unit: u, feet });
     }
 
-    // 立体の壁の後ろにいるキャラ（その壁を半透明に）
-    const behind = new Set();
+    // 高い壁の透過（2026-12-02）：主人公・女の子が、壁の後ろ（奥の 1〜2 行）にいると、その壁がなめらかに透ける
+    const near = new Set();
     if (d3) {
       for (const [row, list] of rows) for (const d of list) {
         const cx = d.feet.x / T - 0.5;
-        behind.add(`${Math.floor(cx)},${row + 1}`);
-        behind.add(`${Math.ceil(cx)},${row + 1}`);
+        const reach = d.unit.kind === 'hero' ? 2 : 1;
+        for (let dy = 1; dy <= 2; dy++) for (let dx = -reach; dx <= reach; dx++) {
+          near.add((row + dy) * map.w + Math.floor(cx) + dx);
+          near.add((row + dy) * map.w + Math.ceil(cx) + dx);
+        }
       }
     }
+    const fadeDt = Math.min(0.1, Math.max(0, time - (this.fadeTime ?? time)));
+    this.fadeTime = time;
+    this.wallFade ??= new Map();
+    if (this.wallFadeMap !== map) { this.wallFade.clear(); this.wallFadeMap = map; }
+    const wallAlpha = (i) => {
+      const target = near.has(i) ? 0.3 : 1;
+      let a = this.wallFade.get(i) ?? 1;
+      a += (target - a) * Math.min(1, fadeDt * 9);
+      if (Math.abs(a - 1) < 0.01 && target === 1) { this.wallFade.delete(i); return 1; }
+      this.wallFade.set(i, a);
+      return a;
+    };
     // 3. 奥の行から手前の行へ。各行で、壁 → キャラの順に描く（立体の壁は、天板が 1 つ奥の行にかかる）
     for (let y = y0; y <= y1 + (d3 ? 1 : 0); y++) {
       for (let x = x0; x <= x1; x++) {
@@ -838,7 +1226,7 @@ export class DungeonView {
           else if (dk === DECO.BARS) drawBarsBlock(g, map, x, y, T, { dim });
           else if (dk === DECO.RAIL) drawRailBlock(g, map, x, y, T, { dim });
           else if (dk === DECO.TABLE) { this.drawTeaTable(g, x, y, time); if (dim) this.dim(g, x, y, dimKind); }
-          else drawWallBlock(g, map, x, y, T, { time, dim, shelf: dk === DECO.SHELF, alpha: behind.has(`${x},${y}`) ? 0.42 : 1 });
+          else drawWallBlock(g, map, x, y, T, { time, dim, shelf: dk === DECO.SHELF, alpha: wallAlpha(i) });
           continue;
         }
         if (brothel && map.deco[i] === DECO.MIRROR) this.drawMirrorWall(g, x, y, map.tileAt(x, y + 1) !== TILE.WALL, time, Boolean(grand && grand.x === x && grand.y === y));
@@ -873,45 +1261,19 @@ export class DungeonView {
       list.sort((a, b) => a.feet.y - b.feet.y);
       for (const d of list) {
         if (d.unit.kind === 'prop') {
+          g.save();
+          viewZoom.upright(g, d.feet.x, d.feet.y);   // 立っているものは、傾きの縮みを打ち消す
           drawBaseProp(g, d.unit, d.feet.x, d.feet.y, exp.save.persistent, time);
+          g.restore();
           continue;
         }
-        if (d.unit.kind === 'statue') drawStatuePedestal(g, d.feet.x, d.feet.y, d.unit.color);
+        g.save();
+        viewZoom.upright(g, d.feet.x, d.feet.y);   // キャラは、傾きの縮みを打ち消して立ったまま（2026-12-02）
         const v = this.viewFor(d.unit);
         v.x = d.feet.x;
         v.y = d.feet.y;
-        // 透明化しているあいだは、オーラも出さない（場所がばれないように）
-        const elite = d.unit.kind === 'enemy' && d.unit.elite && !d.unit.cloaked;
-        const complete = d.unit.kind === 'enemy' && !d.unit.cloaked && treeComplete(exp.save?.persistent, d.unit.speciesId);   // スキルウェブの中央まで開いた子
-        if (complete) drawCompleteAura(g, d.feet.x, d.feet.y, B.tile.spriteH, time, d.unit.id, false);
-        if (elite) drawEliteAura(g, d.feet.x, d.feet.y, B.tile.spriteH, time, d.unit.id, false);
-        // 強敵の分身：残像（ghost）は半透明
-        if (d.unit.cloaked) {
-          // 透明化（シーフちゃんの「ないしょの透明化」）：ほとんど見えない。空気のゆらぎだけ
-          g.save();
-          g.globalAlpha = 0.1 + 0.06 * Math.sin(time * 5 + d.unit.id);
-          v.draw(g);
-          g.restore();
-        } else if (d.unit.decoyLook === 'ghost') {
-          g.save();
-          g.globalAlpha = 0.55 + 0.1 * Math.sin(time * 6 + d.unit.id);
-          v.draw(g);
-          g.restore();
-        } else if (d.unit.kind === 'hero' && (exp.save?.currentRun?.shrinkUntil ?? -1) >= (exp.turnCount ?? 0)) {
-          // 小さくする魔女：主人公が小さい（足元を中心に、0.6 倍）。ミルクのお姉さんのバブ度が高いと、もっと小さい（2026-12-02）
-          const baby = exp.save?.currentRun?.girlMeters?.['milkMama.baby'] ?? 0;
-          const MK = B.girls?.milkMama?.kit ?? {};
-          const sc = MK.smallScale?.[baby >= (MK.fallAt ?? 100) ? 2 : baby >= (MK.toddleAt ?? 60) ? 1 : 0] ?? 0.6;
-          g.save();
-          g.translate(d.feet.x, d.feet.y);
-          g.scale(sc, sc);
-          g.translate(-d.feet.x, -d.feet.y);
-          v.draw(g);
-          g.restore();
-        } else v.draw(g);
-        if (d.unit.kind === 'enemy' && !d.unit.cloaked) drawGirlGlow(g, d.unit, d.feet.x, d.feet.y, exp.save?.currentRun, time, B);   // 胸元の金庫 など
-        if (elite) drawEliteAura(g, d.feet.x, d.feet.y, B.tile.spriteH, time, d.unit.id, true);
-        if (complete) drawCompleteAura(g, d.feet.x, d.feet.y, B.tile.spriteH, time, d.unit.id, true);
+        this.drawUnitBody(g, d, v, exp, time);
+        g.restore();
         if (d.unit.kind === 'enemy' && !d.unit.cloaked) {
           { const o = viewZoom.apply({ x: d.feet.x - camX, y: d.feet.y - camY }); this.overlays.push({ unit: d.unit, x: o.x, y: o.y }); }
         } else if (d.unit.kind === 'adventurer') {
@@ -945,7 +1307,7 @@ export function chaseUnits(exp) {
  *   ふわふわ揺れて光る。見えたことのあるマスだけ
  */
 const SPILL_RGB = { exp: '255,122,184', skill: '255,211,107', node: '127,216,255', rare: '127,240,255', rp: '184,245,216', mpMax: '201,160,255', guard: '255,179,138', resist: '214,220,239', npc: '159,227,255' };
-function drawSpills(g, exp, T, time) {
+function drawSpills(g, exp, T, time, part = 'all') {
   // 黒い粘液の子の沼（2026-11-29）：黒紫の、ぬらっとした水面。泡がぷくっと上がる
   for (const m of exp.gooSwamp ?? []) {
     if (!exp.map.explored?.[m.y * exp.map.w + m.x]) continue;
@@ -1000,8 +1362,8 @@ function drawSpills(g, exp, T, time) {
   g.save();
   for (const [i, s] of list.entries()) {
     if (!exp.map.explored?.[s.y * exp.map.w + s.x]) continue;
-    drawGoo(g, s, T, time, i);
-    if (s.slime) drawSlimeSpill(g, s, T, time, i);   // ドレインスライムの大噴出（2026-12-01）
+    drawGoo(g, s, T, time, i, part);
+    if (s.slime) drawSlimeSpill(g, s, T, time, i, part);   // ドレインスライムの大噴出（2026-12-01）
   }
   g.restore();
 }
@@ -1224,17 +1586,20 @@ function drawKisses(g, exp, T, time) {
  *   スキル・ノードは大きく、中に印（★・◆）が透けて見える
  */
 /** ドレインスライム（大噴出で、まき散らされた）：紫と黄緑のゼリーが、ぷるぷる脈打ち、まわりに光の輪。小さな目 */
-function drawSlimeSpill(g, s, T, time, i) {
+function drawSlimeSpill(g, s, T, time, i, part = 'all') {
   const cx = s.x * T + T / 2;
   const cy = s.y * T + T * 0.62;
   const beat = 0.5 + 0.5 * Math.sin(time * 3 + i);
   g.save();
+  if (part !== 'body') {
   const aura = g.createRadialGradient(cx, cy, 4, cx, cy, T * 0.9);
   aura.addColorStop(0, `rgba(201, 255, 159, ${(0.25 + 0.15 * beat).toFixed(3)})`);
   aura.addColorStop(0.6, 'rgba(155, 107, 255, 0.18)');
   aura.addColorStop(1, 'rgba(155, 107, 255, 0)');
   g.fillStyle = aura;
   g.fillRect(cx - T, cy - T, T * 2, T * 2);
+  }
+  if (part === 'ground') { g.restore(); return; }
   const w = T * (0.34 + 0.04 * beat);
   const h = T * (0.26 - 0.03 * beat);
   const body = g.createLinearGradient(cx, cy - h * 1.6, cx, cy + h * 0.6);
@@ -1263,7 +1628,8 @@ function drawSlimeSpill(g, s, T, time, i) {
   g.restore();
 }
 
-function drawGoo(g, s, T, time, i) {
+// part（2026-12-02。遠近）：'ground' 床の水たまり・しぶき・光／'body' 立つ本体（ぷるぷるの山・糸・つや・印）／'all' 両方
+function drawGoo(g, s, T, time, i, part = 'all') {
   const big = s.kind !== 'exp' && s.kind !== 'npc';
   const seed = s.seed ?? i;
   // 2026-11-29：生々しく・1 粒ずつ違う。形（ふくらみの数・かたより・背の高さ）・色（乳白・桃・濃い桃・肌色）・粘り（垂れる糸の数）・まわりのしぶき
@@ -1286,6 +1652,8 @@ function drawGoo(g, s, T, time, i) {
   const wob = Math.sin(time * (2 + rnd(9)) + seed) * 0.07 + (1 - ease) * 0.25 * Math.sin(time * 18);
   const huge = !big && (s.size ?? 1) >= 4;   // 特大（2026-11-29）
   const R = T * (big ? 0.34 : [0.17, 0.26, 0.36, 0.5][Math.min(4, s.size ?? 2) - 1]) * sizeJ;   // 経験値の雫：重なるほど大きく（小・中・大・特大）
+  const pr = R * (1.05 + 0.35 * ease);
+  if (part !== 'body') {
   if (huge) {   // 特大：まわりが桃色に脈打って光る（どこにあるか、遠くから分かる）
     const beat = 0.5 + 0.5 * Math.sin(time * 3 + seed);
     g.save();
@@ -1298,7 +1666,6 @@ function drawGoo(g, s, T, time, i) {
     g.restore();
   }
   // 床に広がった水たまり：ふくらみのある、ぬれた形。ふちにつや
-  const pr = R * (1.05 + 0.35 * ease);
   g.fillStyle = `rgba(${deep},0.32)`;
   g.beginPath();
   for (let k = 0; k <= 20; k++) {
@@ -1329,6 +1696,8 @@ function drawGoo(g, s, T, time, i) {
     g.fillStyle = 'rgba(255,255,255,0.6)';
     g.fillRect(sx0 - sr * 0.4, sy0 - sr * 0.4, 1, 1);
   }
+  }
+  if (part === 'ground') return;
   // 本体：ぷるぷる（上下に伸び縮み）。ふくらみが不ぞろいな、ねばった山。広がるほど、低く平たく
   const sy = (1 + wob) * tall * (1.35 - 0.35 * ease);
   const sx = (1 - wob * 0.6) * (0.8 + 0.2 * ease);
@@ -1505,8 +1874,9 @@ function drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time) {
   if (!list.length) return;
   for (const u of list) {
     const color = u.eventMark?.color ?? '#ff9933';
-    const sx = u.tx * T + T / 2 - camX;
-    const sy = u.ty * T + T / 2 - camY;
+    const sp = viewZoom.apply({ x: u.tx * T + T / 2 - camX, y: u.ty * T + T / 2 - camY });   // 寄り・傾き（2026-12-02）
+    const sx = sp.x;
+    const sy = sp.y;
     const beat = 0.5 + 0.5 * Math.sin(time * 5);
     const m = 30;
     const inside = sx >= m && sy >= m && sx <= lw - m && sy <= lh - m;

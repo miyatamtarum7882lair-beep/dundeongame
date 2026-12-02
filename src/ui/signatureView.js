@@ -2,6 +2,7 @@
 // 看板の攻め（battle/combatSignature.js）を床に描く：新しい予告・地形・絶頂の宣言・暗闇
 //   どれも「見て、避けられる」ように。ピンクとハートが基調。目覚めた子は、金の縁ときらめきで豪華に
 import { STRIKE_PATTERNS, TERRAIN_KINDS, CHARM_LOOK } from '../data/signatures.js';
+import { viewZoom } from './viewZoom.js';
 
 const GOLD = '#ffd36b';
 
@@ -47,15 +48,19 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
   const map = exp.map;
   const hero = exp.hero;
   const vis = (x, y) => map.isVisible(x, y);
-  const tl = (x, y) => fx.toScreen(x * T, y * T);
-  const mid = (x, y) => fx.toScreen(x * T + T / 2, y * T + T / 2);
+  // 1・2（地面）は、寄り・傾きを掛けた中で描く（2026-12-02）。座標は寄っていない画面のもの
+  const tl = (x, y) => fx.toScreenRaw(x * T, y * T);
+  const mid = (x, y) => fx.toScreenRaw(x * T + T / 2, y * T + T / 2);
+  const labelUp = (gg, BB, text, x, y, color, size) => { const ga = gg.globalAlpha; viewZoom.textAt(gg, x, y, (gc, px, py) => { gc.globalAlpha = ga; label(gc, BB, text, px, py, color, size); }); };
   const dark = (combat?.darkTurns ?? 0) > 0;
   const sight = combat?.darkSight ?? B.signature.dark.sight;
   const near = (x, y) => !dark || Math.max(Math.abs(x - hero.tx), Math.abs(y - hero.ty)) <= sight;
   // 主人公の足もと（画面の座標）
   const ho = overlays.find((o) => o.unit === hero);
-  const heroFeet = ho ? { x: ho.x, y: ho.y } : mid(hero.tx, hero.ty);
+  const heroFeet = ho ? { x: ho.x, y: ho.y } : viewZoom.apply(mid(hero.tx, hero.ty));
   g.save();
+  const g0 = g;
+  g = viewZoom.groundBegin(g0, B.render.logicalWidth, B.render.logicalHeight);   // 地面（寄り・傾き・遠近）
 
   // 1. 地形（床の下のほう）
   for (const t of exp.terrain ?? []) {
@@ -88,7 +93,7 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
       if (vis(t.cx, t.cy)) {
         const c = mid(t.cx, t.cy);
         g.globalAlpha = 0.95;
-        label(g, B, `${K.icon ?? ''} ${t.label}（${Math.max(0, t.turns)}）`, c.x, c.y - T * (t.r + 0.5), t.kind === 'light' ? '#fff3c0' : t.color, 14);
+        labelUp(g, B, `${K.icon ?? ''} ${t.label}（${Math.max(0, t.turns)}）`, c.x, c.y - T * (t.r + 0.5), t.kind === 'light' ? '#fff3c0' : t.color, 14);
       }
       continue;
     }
@@ -190,7 +195,7 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
       } else if (k.pattern === 'timed' || k.order) {
         // 時限の数字・順に光る番号
         g.globalAlpha = 0.95;
-        label(g, B, String(k.delay), c.x, c.y, urgent ? '#ffffff' : '#ffd6ec', Math.round(T * (urgent ? 0.42 : 0.34)));
+        labelUp(g, B, String(k.delay), c.x, c.y, urgent ? '#ffffff' : '#ffd6ec', Math.round(T * (urgent ? 0.42 : 0.34)));
       } else if (k.reflected || t.reflected) {
         g.globalAlpha = 0.8;
         g.fillStyle = '#ffffff';
@@ -200,7 +205,7 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
       if (k.charm && !k.real) {
         // チャームポイントの印（唇・胸・桃・足あと・手）
         g.globalAlpha = 0.85;
-        label(g, B, CHARM_LOOK[k.charm]?.icon ?? '♥', p.x + T * 0.78, p.y + T * 0.24, '#ffffff', Math.round(T * 0.26));
+        labelUp(g, B, CHARM_LOOK[k.charm]?.icon ?? '♥', p.x + T * 0.78, p.y + T * 0.24, '#ffffff', Math.round(T * 0.26));
       }
       if (k.awake) awakeEdge(g, p.x, p.y, T, time, t.x * 3 + t.y * 7 + k.id);
     }
@@ -240,9 +245,12 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
     if (first && vis(first.x, first.y) && near(first.x, first.y) && firstOf.get(k.group) === k) {
       const c = mid(first.x, first.y);
       g.globalAlpha = 0.95;
-      label(g, B, `${P.mark} ${k.label}${k.fake ? '' : ` あと${k.delay}`}`, c.x, c.y - T * 0.62, k.awake ? GOLD : '#ffd6ec', 13);
+      labelUp(g, B, `${P.mark} ${k.label}${k.fake ? '' : ` あと${k.delay}`}`, c.x, c.y - T * 0.62, k.awake ? GOLD : '#ffd6ec', 13);
     }
   }
+
+  viewZoom.groundEnd(g0, g);   // 地面ここまで（ここから下は、画面の座標）
+  g = g0;
 
   // 2b. チャームポイントの見せつけ：その子の足もとに脈打つ輪と、頭上の札（叩くと触れてしまう）
   for (const o of overlays) {

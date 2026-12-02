@@ -557,7 +557,8 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     for (const u of exploration.units) {
       if (u === exploration.hero || !exploration.map.isVisible(u.tx, u.ty)) continue;
       const f = battleFx.toScreen(u.tx * T + T / 2, u.ty * T + T);
-      if (x >= f.x - T * 0.4 && x <= f.x + T * 0.4 && y >= f.y - B.tile.spriteH * 0.9 && y <= f.y) {
+      const sc = viewZoom.scaleAt(battleFx.toScreenRaw(u.tx * T + T / 2, u.ty * T + T)) * viewZoom.k;   // 遠近：奥ほど小さい（2026-12-02）
+      if (x >= f.x - T * 0.4 * sc && x <= f.x + T * 0.4 * sc && y >= f.y - B.tile.spriteH * 0.9 * sc && y <= f.y) {
         if (!best || f.y > best.fy) best = { tx: u.tx, ty: u.ty, fy: f.y };
       }
     }
@@ -575,14 +576,15 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     const T = B.tile.size;
     const tiles = combat.attackTiles(hero.dir.dx, hero.dir.dy);
     const pulse = 0.5 + 0.5 * Math.sin(clock.time * 5);
-    g.save();
+    const g0 = g;
+    g = viewZoom.groundBegin(g0, B.render.logicalWidth, B.render.logicalHeight);   // 地面のマス：寄り・傾き・遠近（2026-12-02）
     const previews = [];
     for (const t of tiles) {
       if (!exploration.map.isWalkable(t.tx, t.ty) && !exploration.unitAt(t.tx, t.ty)) continue;
       const u = exploration.unitAt(t.tx, t.ty);
       const foe = u?.kind === 'enemy';
       if (foe && u.hp > 0 && exploration.map.isVisible(t.tx, t.ty)) previews.push({ u, t });
-      const s = battleFx.toScreen(t.tx * T, t.ty * T);
+      const s = battleFx.toScreenRaw(t.tx * T, t.ty * T);
       g.globalAlpha = foe ? 0.32 + 0.18 * pulse : 0.16;
       g.fillStyle = foe ? '#4dff88' : '#7dffaa';
       g.beginPath();
@@ -593,9 +595,10 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
       g.strokeStyle = '#3dff7a';
       g.stroke();
     }
-    g.restore();
+    viewZoom.groundEnd(g0, g);
+    g = g0;
     // 予想ダメージと、さわり率（拳）：攻撃できる子のマスの下に
-    for (const { u, t } of previews) drawAttackPreview(g, u, battleFx.toScreen(t.tx * T, t.ty * T), T);
+    for (const { u, t } of previews) { const pb = battleFx.toScreen(t.tx * T + T / 2, t.ty * T + T); drawAttackPreview(g, u, { x: pb.x - T / 2, y: pb.y - T }, T); }   // 札は、傾いたマスの下に
   }
 
   // 攻撃できる子に添える札：「⚔ 予想 120〜150」「♡ さわり 5%」（倒せそうなら「撃破」）
@@ -690,9 +693,10 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     else if (unit?.kind === 'npc') { label = d === 1 ? '話す' : '近づく'; color = '#ffd36b'; }
     else if (exploration.travel && exploration.travel.tx === tile.tx && exploration.travel.ty === tile.ty) label = '移動中';
     const T = B.tile.size;
-    const s = battleFx.toScreen(tile.tx * T, tile.ty * T);
+    const s = battleFx.toScreenRaw(tile.tx * T, tile.ty * T);
     const pulse = 0.55 + 0.25 * Math.sin(clock.time * 6);
-    g.save();
+    const g0 = g;
+    g = viewZoom.groundBegin(g0, B.render.logicalWidth, B.render.logicalHeight);   // 地面のマス：寄り・傾き・遠近（2026-12-02）
     g.lineWidth = 2.5;
     g.strokeStyle = color;
     g.globalAlpha = pulse;
@@ -710,11 +714,16 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
       g.lineJoin = 'round';
       g.lineWidth = 4;
       g.strokeStyle = 'rgba(40, 0, 25, 0.9)';
-      g.strokeText(`♡ ${label}`, s.x + T / 2, s.y + T - 10);
-      g.fillStyle = color;
-      g.fillText(`♡ ${label}`, s.x + T / 2, s.y + T - 10);
+      const lb = `♡ ${label}`;
+      viewZoom.textAt(g, s.x + T / 2, s.y + T - 10, (gc, px, py) => {   // 文字はまっすぐ
+        gc.font = `bold 12px ${B.ui.fontFamily}`; gc.textAlign = 'center'; gc.textBaseline = 'middle'; gc.lineJoin = 'round'; gc.lineWidth = 4;
+        gc.strokeStyle = 'rgba(40, 0, 25, 0.9)';
+        gc.strokeText(lb, px, py);
+        gc.fillStyle = color;
+        gc.fillText(lb, px, py);
+      });
     }
-    g.restore();
+    viewZoom.groundEnd(g0, g);
   }
   const PINK_HOVER = '#ff4fa3';
 

@@ -241,14 +241,15 @@ export class Combat extends Emitter {
   }
 
   // ---- 位置（ワールド座標。ドット層と同じ座標）----
+  //   2026-12-02：半 3D の傾き（balance.render.tilt）。キャラは立ったまま描くので、足もとからの高さは、傾きで割ったワールドの量
   body(u) {
     const T = this.B.tile.size;
-    return { x: u.tx * T + T / 2, y: (u.ty + 1) * T - 48 };
+    return { x: u.tx * T + T / 2, y: (u.ty + 1) * T - 48 / (this.viewTilt?.() ?? this.B.render?.tilt ?? 1) };
   }
 
   head(u) {
     const T = this.B.tile.size;
-    return { x: u.tx * T + T / 2, y: (u.ty + 1) * T - 104 };
+    return { x: u.tx * T + T / 2, y: (u.ty + 1) * T - 104 / (this.viewTilt?.() ?? this.B.render?.tilt ?? 1) };
   }
 
   fx(e) {

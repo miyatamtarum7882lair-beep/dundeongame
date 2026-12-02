@@ -3,6 +3,7 @@
 //   特別なマス、予告のマス、主人公の頭の上の札、夕暮れ・暗闇・夢の霧、仕掛けの罠、二人の絆（こすり合わせ）
 //   どれもワールド座標で、battleFx のカメラに合わせて描く
 import { FLOOR_TRAPS } from '../data/floorTraps.js';
+import { viewZoom } from './viewZoom.js';
 import { HERO_BADGES } from '../data/stage1Rework.js';
 
 export function createWorldOverlays({ B, save, combat, exploration, battleFx, clock, isTitle }) {
@@ -68,6 +69,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     g.textBaseline = 'middle';
     for (const k of list) {
       if (!exploration.map.isVisible(k.x, k.y)) continue;
+      if (viewZoom.hiddenAt?.(k.x, k.y)) continue;   // 遠近：手前の壁に隠れている
       const def = FLOOR_TRAPS[k.id];
       if (!def) continue;
       const p = battleFx.toScreen(k.x * T + T / 2, k.y * T + T / 2);
@@ -103,6 +105,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     g.save();
     for (const pk of list) {
       if (!exploration.map.isVisible(pk.x, pk.y)) continue;
+      if (viewZoom.hiddenAt?.(pk.x, pk.y)) continue;   // 遠近：手前の壁に隠れている（2026-12-02）
       const p = battleFx.toScreen(pk.x * T + T / 2, pk.y * T + T - 14);
       const bob = Math.sin(t * 3 + pk.x * 1.7) * 3;
       if (pk.kind === 'gold') {
@@ -776,12 +779,13 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     if (!list.length) return;
     const T = B.tile.size;
     const pulse = 0.5 + 0.5 * Math.sin(clock.time * 7);
-    g.save();
+    const g0 = g;
+    g = viewZoom.groundBegin(g0, B.render.logicalWidth, B.render.logicalHeight);   // 地面のマス：寄り・傾き・遠近（2026-12-02）
     g.font = `bold 13px ${B.ui.fontFamily}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     for (const t of list) {
-      const s = battleFx.toScreen(t.x * T, t.y * T);
+      const s = battleFx.toScreenRaw(t.x * T, t.y * T);
       g.globalAlpha = 0.25 + 0.3 * pulse;
       g.fillStyle = t.color;
       g.beginPath();
@@ -794,10 +798,11 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       if (t.label) {
         g.globalAlpha = 1;
         g.fillStyle = '#ffffff';
-        g.fillText(t.label, s.x + T / 2, s.y + T / 2);
+        const lb = t.label;
+        viewZoom.textAt(g, s.x + T / 2, s.y + T / 2, (gc, px, py) => { gc.font = `bold 13px ${B.ui.fontFamily}`; gc.textAlign = 'center'; gc.textBaseline = 'middle'; gc.fillStyle = '#ffffff'; gc.fillText(lb, px, py); });
       }
     }
-    g.restore();
+    viewZoom.groundEnd(g0, g);
   }
 
   // 主人公の頭の上の札（2026-11-23。data/stage1Rework.js の HERO_BADGES）：女の子の内部値（唇の印・カモ度・審判まで など）

@@ -9,7 +9,7 @@
 import { TILE, DECO } from '../dungeon/generate.js';
 import { tileHash } from './mapRealism.js';
 
-export const RISE = 40;   // 壁の高さ（上面を持ち上げる量・手前の面の高さ）
+export const RISE = 76;   // 壁の高さ（上面を持ち上げる量・手前の面の高さ。ワールドの量。傾きで画面では約 0.78 倍。2026-12-02：高くした）
 
 const canMake = () => typeof document !== 'undefined';
 function canvasOf(w, h) {
@@ -263,7 +263,7 @@ function faceTile(T, v) {
     // 下地（目地の色）
     g.fillStyle = '#1a1326';
     g.fillRect(0, 0, T, H);
-    const rows = 3;
+    const rows = Math.max(3, Math.round(H / 13));
     const rh = (H - 2) / rows;
     for (let row = 0; row < rows; row++) {
       const y0 = Math.round(1 + row * rh);
@@ -408,7 +408,7 @@ export function drawWallBlock(g, map, x, y, T, { time = 0, alpha = 1, dim = fals
     // 角：となりに面が続かないところは、縦の暗い角
     if (sideOpen(-1) || map.tileAt(x - 1, y + 1) === TILE.WALL) { g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(px, fy, 2, RISE); }
     if (sideOpen(1) || map.tileAt(x + 1, y + 1) === TILE.WALL) { g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(px + T - 2, fy, 2, RISE); }
-    if (!shelf && torchAt(map, x, y)) drawSconce(g, px + T / 2, fy + 8, time, x * 31 + y);
+    if (!shelf && torchAt(map, x, y)) drawSconce(g, px + T / 2, fy + Math.round(RISE * 0.32), time, x * 31 + y);
   }
   if (dim) {
     g.fillStyle = 'rgba(0,0,0,0.55)';
@@ -453,7 +453,7 @@ function drawShelfFace(g, x, y, px, fy, T) {
   g.fillStyle = '#3a2214';
   g.fillRect(px, fy, T, RISE);
   const cols = ['#c2446f', '#4f6fc2', '#7fae4f', '#d4a24f', '#9c5fc2', '#e8e0d0', '#ff7ab8'];
-  const rows = 2;
+  const rows = Math.max(2, Math.round(RISE / 18));
   for (let r = 0; r < rows; r++) {
     const ry = fy + 3 + r * ((RISE - 4) / rows);
     const rh = (RISE - 4) / rows - 3;
@@ -862,7 +862,7 @@ export function drawTorchGlow(g, map, x0, x1, y0, y1, T, time) {
       const seed = x * 31 + y;
       const f = 1 + 0.07 * Math.sin(time * 9 + seed) + 0.05 * Math.sin(time * 15.3 + seed * 2);
       const cx = x * T + T / 2;
-      const cy = y * T + T - RISE + 8;
+      const cy = y * T + T - RISE + Math.round(RISE * 0.32);
       const R = T * 1.7 * f;
       const gr = g.createRadialGradient(cx, cy, 2, cx, cy, R);
       gr.addColorStop(0, 'rgba(255,150,205,0.16)');
@@ -878,6 +878,243 @@ export function drawTorchGlow(g, map, x0, x1, y0, y1, T, time) {
         const sy = cy + T * 0.6 - u * T * 1.4;
         const a = Math.sin(u * Math.PI) * 0.55;
         g.fillStyle = `rgba(255,190,225,${a.toFixed(3)})`;
+        g.fillRect(Math.round(sx), Math.round(sy), 2, 2);
+      }
+    }
+  }
+  g.restore();
+}
+
+// ================= 遠近（2026-12-02。ui/perspective.js） =================
+//   P：persp（カメラ）。座標は寄っていない画面の座標（ワールド − カメラ）。cam：{ x, y }（カメラ）
+//   壁は、高さ WH の箱：上面（天板）・手前の面（南）・横の面（カメラの側に向いているときだけ）
+const SL = 4;   // 遠近で貼るときの、細切れの数（ゆがみを小さく）
+
+function shelfCapTile(T, x, y) {
+  return cached(`shelfcap:${T}:${x},${y}`, T, T, (g) => {
+    g.fillStyle = '#4a2c1c';
+    g.fillRect(0, 0, T, T);
+    g.fillStyle = '#6b4128';
+    g.fillRect(2, 2, T - 4, T - 4);
+    g.fillStyle = 'rgba(255,220,180,0.12)';
+    for (let i = 0; i < 4; i++) g.fillRect(4, 8 + i * 14, T - 8, 1);
+    const cols = ['#c2446f', '#4f6fc2', '#7fae4f', '#d4a24f', '#9c5fc2', '#e8e0d0'];
+    const nStack = 1 + Math.floor(tileHash(x, y, 301) * 2);
+    for (let k = 0; k < nStack; k++) {
+      const sx = 6 + Math.floor(tileHash(x, y, 310 + k) * (T - 30));
+      const sy = 10 + Math.floor(tileHash(x, y, 320 + k) * (T - 30));
+      const nb = 2 + Math.floor(tileHash(x, y, 330 + k) * 3);
+      for (let b = 0; b < nb; b++) {
+        g.fillStyle = cols[Math.floor(tileHash(x, y, 340 + k * 5 + b) * cols.length)];
+        g.fillRect(sx + (b % 2), sy - b * 4, 18, 4);
+        g.fillStyle = '#f3e6cf';
+        g.fillRect(sx + (b % 2) + 1, sy - b * 4 + 1, 16, 1);
+      }
+    }
+  });
+}
+function shelfFaceTile(T, x, y) {
+  return cached(`shelfface:${T}:${x},${y}`, T, RISE, (g) => drawShelfFace(g, x, y, 0, 0, T));
+}
+
+/** 平らな面（高さ h）を、細切れの平行四辺形で貼る：src の (0..T, 0..T) を、[x0, x0+T]×[y0, y0+T] へ */
+function paintFlat(g, P, src, x0, y0, T, h) {
+  for (let k = 0; k < SL; k++) {
+    const ya = y0 + (k * T) / SL;
+    const yb = y0 + ((k + 1) * T) / SL;
+    const p0 = P.ground(x0, ya, h);
+    const p1 = P.ground(x0 + T, ya, h);
+    const p2 = P.ground(x0, yb, h);
+    P.quad(g, src, 0, (k * T) / SL, T, T / SL, p0, p1, { x: p2.x, y: p2.y + 0.6 });
+  }
+}
+
+/** 遠近の壁（WH：高さ。ワールドの量） */
+//   faceImg / capImg（2026-12-02）：手前の面・上面の絵を差しかえる（大娼館の壁紙 など）
+export function drawWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha = 1, dim = false, shelf = false, WH = 110, faceImg: faceOver = null, capImg = null } = {}) {
+  if (!canMake()) return;
+  const x0 = x * T - cam.x;
+  const x1 = x0 + T;
+  const y0 = y * T - cam.y;
+  const y1 = y0 + T;
+  const face = map.tileAt(x, y + 1) !== TILE.WALL;
+  const westOpen = !solidAt(map, x - 1, y);
+  const eastOpen = !solidAt(map, x + 1, y);
+  const showW = westOpen && P.tx < x0;
+  const showE = eastOpen && P.tx > x1;
+  const faceImg = faceOver ?? (shelf ? shelfFaceTile(T, x, y) : faceTile(T, Math.floor(tileHash(x, y, 22) * FACE_VARIANTS)));
+  g.save();
+  if (alpha < 1) g.globalAlpha = alpha;
+  // 横の面（奥から手前へ、細切れ）。手前の面より暗い
+  const side = (sx, shade) => {
+    for (let k = 0; k < SL; k++) {
+      const ya = y0 + (k * T) / SL;
+      const yb = y0 + ((k + 1) * T) / SL;
+      const t0 = P.ground(sx, ya, WH);
+      const t1 = P.ground(sx, yb, WH);
+      const b0 = P.ground(sx, ya, 0);
+      P.quad(g, faceImg, (k * T) / SL, 0, T / SL, RISE, t0, { x: t1.x + 0.6, y: t1.y }, b0);
+    }
+    const a = P.ground(sx, y0, WH);
+    const b = P.ground(sx, y1, WH);
+    const c = P.ground(sx, y1, 0);
+    const d = P.ground(sx, y0, 0);
+    g.fillStyle = `rgba(8,3,16,${shade})`;
+    g.beginPath();
+    g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c.x, c.y); g.lineTo(d.x, d.y);
+    g.closePath();
+    g.fill();
+  };
+  if (showW) side(x0, 0.42);
+  if (showE) side(x1, 0.5);
+  // 上面（天板）
+  paintFlat(g, P, capImg ?? (shelf ? shelfCapTile(T, x, y) : capTile(T, Math.floor(tileHash(x, y, 21) * CAP_VARIANTS))), x0, y0, T, WH);
+  {
+    const deep = (dx, dy) => { const xx = x + dx; const yy = y + dy; return xx < 0 || yy < 0 || xx >= map.w || yy >= map.h || (map.tileAt(xx, yy) === TILE.WALL && !map.edge[yy * map.w + xx]); };
+    const m = (!solidAt(map, x, y - 1) ? 1 : 0) | (westOpen ? 2 : 0) | (eastOpen ? 4 : 0) | (deep(0, -1) ? 8 : 0) | (deep(-1, 0) ? 16 : 0) | (deep(1, 0) ? 32 : 0) | (!face && deep(0, 1) ? 64 : 0) | (shelf ? 128 : 0);
+    if (m & 127) paintFlat(g, P, cached(`capEdge:${T}:${m}`, T, T, (cg) => paintCapEdge(cg, m, T)), x0, y0, T, WH);
+  }
+  // 手前の面（南。同じ奥行きなので、ただの四角）
+  if (face) {
+    const tl = P.ground(x0, y1, WH);
+    const br = P.ground(x1, y1, 0);
+    g.drawImage(faceImg, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+    g.fillStyle = shelf ? '#8a5a38' : '#8f7cc4';
+    g.fillRect(tl.x, tl.y - 2 * tl.s, br.x - tl.x, 3 * tl.s);
+    g.fillStyle = 'rgba(0,0,0,0.4)';
+    if (westOpen || map.tileAt(x - 1, y + 1) === TILE.WALL) g.fillRect(tl.x, tl.y, 2 * tl.s, br.y - tl.y);
+    if (eastOpen || map.tileAt(x + 1, y + 1) === TILE.WALL) g.fillRect(br.x - 2 * tl.s, tl.y, 2 * tl.s, br.y - tl.y);
+    if (!shelf && torchAt(map, x, y)) {
+      const f = P.ground(x0 + T / 2, y1, WH * 0.62);
+      g.save();
+      g.translate(f.x, f.y);
+      g.scale(f.s, f.s);
+      drawSconce(g, 0, 0, time, x * 31 + y);
+      g.restore();
+    }
+  }
+  if (dim) {
+    g.fillStyle = 'rgba(0,0,0,0.55)';
+    const pts = [P.ground(x0, y0, WH), P.ground(x1, y0, WH), P.ground(x1, y1, WH), P.ground(x1, y1, 0), P.ground(x0, y1, 0), P.ground(x0, y1, WH)];
+    g.beginPath();
+    pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+    g.closePath();
+    g.fill();
+  }
+  g.restore();
+}
+
+/** 遠近の鉄格子：タイルの中ほどの横一列に、鉄の棒が立つ */
+export function drawBarsPersp(g, map, x, y, T, P, cam, { dim = false } = {}) {
+  const x0 = x * T - cam.x;
+  const yb = y * T - cam.y + T * 0.72;
+  const hb = T * 1.05;
+  g.save();
+  const rail = (h, w) => {
+    const a = P.ground(x0, yb, h);
+    const b = P.ground(x0 + T, yb, h);
+    g.fillStyle = '#24202c';
+    g.fillRect(a.x, a.y - w * a.s, b.x - a.x, w * a.s);
+    g.fillStyle = '#6f6585';
+    g.fillRect(a.x, a.y - w * a.s, b.x - a.x, Math.max(1, a.s));
+  };
+  for (let i = 0; i < 5; i++) {
+    const bx = x0 + 5 + i * ((T - 10) / 4) - 2;
+    const top = P.ground(bx, yb, hb);
+    const bot = P.ground(bx, yb, 0);
+    const w = 5 * bot.s;
+    const gr = g.createLinearGradient(top.x, 0, top.x + w, 0);
+    gr.addColorStop(0, '#3a3346');
+    gr.addColorStop(0.35, '#9a90b4');
+    gr.addColorStop(1, '#221d2b');
+    g.fillStyle = gr;
+    g.fillRect(top.x, top.y, w, bot.y - top.y);
+  }
+  rail(hb, 5);
+  rail(14, 5);
+  if (dim) {
+    const a = P.ground(x0, yb, hb);
+    const b = P.ground(x0 + T, yb, 0);
+    g.fillStyle = 'rgba(0,0,0,0.5)';
+    g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+  }
+  g.restore();
+}
+
+/** 遠近の手すり（石の欄干）。横に続く手すりと、縦に続く手すり */
+export function drawRailPersp(g, map, x, y, T, P, cam, { dim = false } = {}) {
+  const rail = (dx, dy) => map.decoAt?.(x + dx, y + dy) === DECO.RAIL;
+  const x0 = x * T - cam.x;
+  const y0 = y * T - cam.y;
+  const h = T * 0.55;
+  g.save();
+  const post = (wx, wy) => {
+    const top = P.ground(wx, wy, h);
+    const bot = P.ground(wx, wy, 0);
+    const w = 7 * bot.s;
+    const gr = g.createLinearGradient(top.x - w / 2, 0, top.x + w / 2, 0);
+    gr.addColorStop(0, '#d79bb8');
+    gr.addColorStop(0.4, '#f6d2e2');
+    gr.addColorStop(1, '#a8668a');
+    g.fillStyle = gr;
+    g.fillRect(top.x - w / 2, top.y, w, bot.y - top.y);
+  };
+  const coping = (ax, ay, bx, by) => {
+    const a = P.ground(ax, ay, h);
+    const b = P.ground(bx, by, h);
+    g.strokeStyle = '#b77596';
+    g.lineWidth = 8 * a.s;
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+    g.strokeStyle = '#f9dbe8';
+    g.lineWidth = 2 * a.s;
+    g.beginPath(); g.moveTo(a.x, a.y - 3 * a.s); g.lineTo(b.x, b.y - 3 * b.s); g.stroke();
+  };
+  if ((rail(0, -1) || rail(0, 1)) && !rail(-1, 0) && !rail(1, 0)) {
+    const bal = (dx) => map.decoAt?.(x + dx, y) === DECO.BALCONY;
+    const cx = x0 + T / 2 + (bal(-1) ? -1 : bal(1) ? 1 : 0) * T * 0.28;
+    post(cx, y0 + T * 0.3);
+    post(cx, y0 + T * 0.8);
+    coping(cx, y0, cx, y0 + T);
+  } else {
+    const yb = y0 + T * 0.7;
+    for (let i = 0; i < 4; i++) post(x0 + 4 + i * ((T - 8) / 3), yb);
+    coping(x0, yb, x0 + T, yb);
+  }
+  if (dim) {
+    const a = P.ground(x0, y0 + T * 0.7, h);
+    const b = P.ground(x0 + T, y0 + T * 0.7, 0);
+    g.fillStyle = 'rgba(0,0,0,0.45)';
+    g.fillRect(a.x, a.y - 6, b.x - a.x, b.y - a.y + 6);
+  }
+  g.restore();
+}
+
+/** 遠近の燭台の明かり（画面の座標で、足し合わせ）と昇る粒 */
+export function drawTorchGlowPersp(g, map, xa, xb, ya, yb, T, P, cam, time, WH = 110) {
+  if (!canMake()) return;
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  for (let y = ya; y <= yb; y++) {
+    for (let x = xa; x <= xb; x++) {
+      if (x < 0 || y < 0 || x >= map.w || y >= map.h) continue;
+      const i = y * map.w + x;
+      if (!map.explored[i] || !map.visible[i] || !torchAt(map, x, y)) continue;
+      const seed = x * 31 + y;
+      const f = 1 + 0.07 * Math.sin(time * 9 + seed) + 0.05 * Math.sin(time * 15.3 + seed * 2);
+      const c = P.ground(x * T - cam.x + T / 2, (y + 1) * T - cam.y, WH * 0.62);
+      const R = T * 1.8 * f * c.s;
+      const gr = g.createRadialGradient(c.x, c.y, 2, c.x, c.y, R);
+      gr.addColorStop(0, 'rgba(255,150,205,0.18)');
+      gr.addColorStop(1, 'rgba(255,150,205,0)');
+      g.fillStyle = gr;
+      g.fillRect(c.x - R, c.y - R, R * 2, R * 2);
+      for (let k = 0; k < 4; k++) {
+        const life = 3.2;
+        const t = (time + tileHash(x, y, 900 + k) * life) % life;
+        const u = t / life;
+        const sx = c.x + ((tileHash(x, y, 910 + k) - 0.5) * T * 1.2 + Math.sin(time * 1.3 + k * 2) * 6) * c.s;
+        const sy = c.y + (T * 0.5 - u * T * 1.6) * c.s;
+        g.fillStyle = `rgba(255,190,225,${(Math.sin(u * Math.PI) * 0.55).toFixed(3)})`;
         g.fillRect(Math.round(sx), Math.round(sy), 2, 2);
       }
     }

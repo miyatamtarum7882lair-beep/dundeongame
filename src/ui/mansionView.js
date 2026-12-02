@@ -13,7 +13,8 @@ const h2 = (x, y, k = 0) => {
 };
 
 /** 床（部屋の種類ごと）と、床の置き物 */
-export function drawMansionFloor(view, g, map, exp, x, y, stairs, time) {
+//   sprites（2026-12-02。遠近）：false なら、立つ置き物（鳥居・椅子）を床に描かない（立てた絵で、別に描く）
+export function drawMansionFloor(view, g, map, exp, x, y, stairs, time, sprites = true) {
   const T = view.B.tile.size;
   const px = x * T;
   const py = y * T;
@@ -68,9 +69,9 @@ export function drawMansionFloor(view, g, map, exp, x, y, stairs, time) {
   if (deco === DECO.STEAM) view.drawSteam(g, x, y, time);
   else if (deco === DECO.BOOKS) view.drawBooks(g, x, y);
   else if (deco === DECO.RUNE) drawRune(g, map, x, y, T, time);
-  else if (deco === DECO.TORII) drawTorii(g, x, y, T, time);
+  else if (deco === DECO.TORII) { if (sprites) drawTorii(g, x, y, T, time); }
   else if (deco === DECO.BED) drawBed(g, x, y, T);
-  else if (deco === DECO.CHAIR) drawChair(g, x, y, T);
+  else if (deco === DECO.CHAIR) { if (sprites) drawChair(g, x, y, T); }
   else if (deco === DECO.CONFESS) drawConfess(g, x, y, T);
   else if (deco === DECO.DRESS) drawDress(g, x, y, T);
   else if (deco === DECO.VINE) drawVine(g, x, y, T);
@@ -260,12 +261,14 @@ export function drawMansionWall(view, g, map, x, y, face, time) {
 }
 
 /** 屋敷の置き物（壁のマス）：床の上に描く（下の床は、廊下の色） */
-function drawProp(g, map, x, y, T, d, time, face) {
+function drawProp(g, map, x, y, T, d, time, face, noBg = false) {
   const px = x * T;
   const py = y * T;
   g.save();
-  g.fillStyle = (x + y) % 2 ? '#3d2a2f' : '#39272c';
-  g.fillRect(px, py, T, T);
+  if (!noBg) {
+    g.fillStyle = (x + y) % 2 ? '#3d2a2f' : '#39272c';
+    g.fillRect(px, py, T, T);
+  }
   if (d === DECO.PEW) {
     g.fillStyle = '#6b4226'; g.fillRect(px + 2, py + 18, T - 4, 14);
     g.fillStyle = '#4a2c18'; g.fillRect(px + 2, py + 10, T - 4, 8); g.fillRect(px + 4, py + 32, 4, 14); g.fillRect(px + T - 8, py + 32, 4, 14);
@@ -320,12 +323,11 @@ function drawPortrait(g, x, y, T, time) {
 }
 
 /** 大釜：黒い鍋と、紫の湯気（ゆっくり立ちのぼる） */
-function drawCauldron(g, x, y, T, time) {
+function drawCauldron(g, x, y, T, time, noBg = false) {
   const px = x * T;
   const py = y * T;
   g.save();
-  g.fillStyle = '#2e2440';
-  g.fillRect(px, py, T, T);
+  if (!noBg) { g.fillStyle = '#2e2440'; g.fillRect(px, py, T, T); }
   g.fillStyle = '#151018';
   g.beginPath();
   g.ellipse(px + T / 2, py + T * 0.62, T * 0.38, T * 0.3, 0, 0, Math.PI * 2);
@@ -346,12 +348,11 @@ function drawCauldron(g, x, y, T, time) {
 }
 
 /** 社：小さな祠（屋根と、狐の面） */
-function drawShrine(g, x, y, T) {
+function drawShrine(g, x, y, T, noBg = false) {
   const px = x * T;
   const py = y * T;
   g.save();
-  g.fillStyle = '#6b6256';
-  g.fillRect(px, py, T, T);
+  if (!noBg) { g.fillStyle = '#6b6256'; g.fillRect(px, py, T, T); }
   g.fillStyle = '#7a4a2a';
   g.fillRect(px + 10, py + 22, T - 20, T - 26);
   g.fillStyle = '#2a1a14';
@@ -367,6 +368,24 @@ function drawShrine(g, x, y, T) {
   g.fillRect(px + T / 2 - 4, py + 36, 2, 2);
   g.fillRect(px + T / 2 + 2, py + 36, 2, 2);
   g.restore();
+}
+
+/**
+ * 遠近（2026-12-02。ui/mansion3d.js）：立つ置き物の絵（下の床なし）。描いたら、立てる高さの倍率を返す（無ければ 0）
+ *   壁の置き物（長椅子・ピアノ・歯車・大きな葉・干したシーツ・衣装棚・ベッド・大釜・社）と、床の置き物（鳥居・椅子）
+ */
+export function drawMansionSprite(g, map, x, y, T, time) {
+  const d = map.deco[y * map.w + x];
+  const wall = map.tiles[y * map.w + x] === TILE.WALL;
+  if (wall && (d === DECO.PEW || d === DECO.PIANO || d === DECO.COG || d === DECO.LEAF || d === DECO.SHEET || d === DECO.WARDROBE || d === DECO.BED)) {
+    drawProp(g, map, x, y, T, d, time, true, true);
+    return d === DECO.WARDROBE ? 1.7 : d === DECO.SHEET || d === DECO.LEAF ? 1.5 : d === DECO.COG ? 1.35 : d === DECO.PIANO ? 1.15 : 0.95;
+  }
+  if (wall && d === DECO.CAULDRON) { drawCauldron(g, x, y, T, time, true); return 1.1; }
+  if (wall && d === DECO.SHRINE) { drawShrine(g, x, y, T, true); return 1.5; }
+  if (!wall && d === DECO.TORII) { drawTorii(g, x, y, T, time); return 1.9; }
+  if (!wall && d === DECO.CHAIR) { drawChair(g, x, y, T); return 1.0; }
+  return 0;
 }
 
 export { TILE };

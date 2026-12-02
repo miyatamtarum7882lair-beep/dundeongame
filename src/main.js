@@ -152,6 +152,8 @@ const battleFx = new BattleFx(B, {
 });
 
 const layers = createLayers(document.getElementById('game'), B);
+viewZoom.ky = B.render.tilt ?? 1;   // 半 3D の傾き（2026-12-02）
+viewZoom.py = B.render.logicalHeight / 2;
 const refit = () => {
   fitLayers(layers, B, save.settings.integerScaleOnly);
   mouseHud?.fit();
@@ -357,6 +359,7 @@ eventState.on('watchdog', (owner) => {
 });
 
 const combat = exploration.combat;
+combat.viewTilt = () => viewZoom.heightK();   // 足もとからの高さ → ワールドの北への量（傾き・遠近。2026-12-02）
 const flashbackFx = new FlashbackFx({
   cfg: B.flashbackFx,
   render: B.render,
@@ -1736,8 +1739,12 @@ function drawBaseLabels(g) {
   for (const u of exploration.units) {
     if (u.kind !== 'prop' && u.kind !== 'statue') continue;
     if (u.kind === 'statue' && u !== facing) continue;   // 立ち姿の名前は、向いている子だけ
-    const top = u.kind === 'statue' ? combat.head(u).y - 14 : u.prop?.kind === 'door' ? combat.body(u).y - 86 : combat.body(u).y - 62;
-    const pt = battleFx.toScreen(combat.body(u).x, top);
+    // 足もとから、画面で何ピクセル上か（遠近では、奥ほど小さく。2026-12-02）
+    const above = u.kind === 'statue' ? 118 : u.prop?.kind === 'door' ? 134 : 110;
+    const T0 = B.tile.size;
+    const fw = { x: u.tx * T0 + T0 / 2, y: (u.ty + 1) * T0 };
+    const fp = battleFx.toScreen(fw.x, fw.y);
+    const pt = { x: fp.x, y: fp.y - above * viewZoom.scaleAt(battleFx.toScreenRaw(fw.x, fw.y)) * viewZoom.k };
     const isFacing = u === facing;
     let name = u.name;
     let color = '#ffe3f2';

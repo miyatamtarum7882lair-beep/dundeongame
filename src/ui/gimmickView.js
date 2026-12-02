@@ -3,6 +3,14 @@
 //   どれも「見て、避けられる」ように、はっきり描く（ピンクとハートを基調に）
 
 import { SYNERGY_KINDS } from '../data/enemySynergies.js';
+import { viewZoom } from './viewZoom.js';
+
+// 半 3D の傾き（2026-12-02）：文字は縮みを打ち消して、まっすぐ
+//   遠近（2026-12-02）：地面の絵の中の文字は、画面に、あとから（そのときの書き方を写しておく）
+function textUp(g, method, text, x, y) {
+  const st = { font: g.font, fillStyle: g.fillStyle, strokeStyle: g.strokeStyle, lineWidth: g.lineWidth, textAlign: g.textAlign, textBaseline: g.textBaseline, globalAlpha: g.globalAlpha, lineJoin: g.lineJoin };
+  viewZoom.textAt(g, x, y, (gc, px, py) => { Object.assign(gc, st); gc[method](text, px, py); });
+}
 
 function heartPath(g, x, y, s) {
   g.beginPath();
@@ -25,8 +33,9 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
   const T = B.tile.size;
   const map = exp.map;
   const vis = (x, y) => map.isVisible(x, y);
-  const tl = (x, y) => fx.toScreen(x * T, y * T);
-  g.save();
+  const tl = (x, y) => fx.toScreenRaw(x * T, y * T);
+  const g0 = g;
+  g = viewZoom.groundBegin(g0, B.render.logicalWidth, B.render.logicalHeight);   // 地面に描くもの：寄り・傾き・遠近（2026-12-02）
 
   // 1. 場：届くマスを、うっすら塗る
   for (const z of exp.hazards ?? []) {
@@ -53,7 +62,7 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
       }
     }
     if (vis(z.cx, z.cy)) {
-      const c = fx.toScreen(z.cx * T + T / 2, z.cy * T - 8);
+      const c = fx.toScreenRaw(z.cx * T + T / 2, z.cy * T - 8);
       g.globalAlpha = 0.9;
       g.font = `bold 15px ${B.ui.fontFamily}`;
       g.textAlign = 'center';
@@ -61,9 +70,9 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
       g.lineWidth = 4;
       g.strokeStyle = 'rgba(40, 0, 30, 0.85)';
       const label = `${L.icon} ${z.label}（${Math.max(0, z.turns)}）`;
-      g.strokeText(label, c.x, c.y - 70);
+      textUp(g, 'strokeText', label, c.x, c.y - 70);
       g.fillStyle = L.edge;
-      g.fillText(label, c.x, c.y - 70);
+      textUp(g, 'fillText', label, c.x, c.y - 70);
     }
   }
 
@@ -232,17 +241,17 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
     const label = pair.combo ? `ここへ歩くと、間に入る♡（${pair.combo.name}）` : 'ここへ歩くと、間に入る♡';
     g.lineWidth = 3;
     g.strokeStyle = 'rgba(30,6,20,0.9)';
-    g.strokeText(label, cx, cy - T * 0.78);
+    textUp(g, 'strokeText', label, cx, cy - T * 0.78);
     g.fillStyle = '#ffd6ec';
-    g.fillText(label, cx, cy - T * 0.78);
+    textUp(g, 'fillText', label, cx, cy - T * 0.78);
     g.restore();
   }
 
   // 5c. 敵どうしの相乗効果（battle/combatSynergy.js）：二人のあいだを、ハートの点線でつなぐ
   for (const l of combat?.synergyLinks?.() ?? []) {
     if (!vis(l.a.tx, l.a.ty) || !vis(l.b.tx, l.b.ty)) continue;
-    const a = fx.toScreen(l.a.tx * T + T / 2, l.a.ty * T + T / 2);
-    const b = fx.toScreen(l.b.tx * T + T / 2, l.b.ty * T + T / 2);
+    const a = fx.toScreenRaw(l.a.tx * T + T / 2, l.a.ty * T + T / 2);
+    const b = fx.toScreenRaw(l.b.tx * T + T / 2, l.b.ty * T + T / 2);
     const color = SYNERGY_KINDS[l.kinds[0]]?.color ?? '#ff7ac0';
     const mx = (a.x + b.x) / 2;
     const my = (a.y + b.y) / 2 - 34;
@@ -267,9 +276,9 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
     const t = l.kinds.map((k) => SYNERGY_KINDS[k]?.label ?? k).join('・');
     g.lineWidth = 3;
     g.strokeStyle = 'rgba(30, 6, 20, 0.9)';
-    g.strokeText(t, mx, my + 10);
+    textUp(g, 'strokeText', t, mx, my + 10);
     g.fillStyle = '#ffffff';
-    g.fillText(t, mx, my + 10);
+    textUp(g, 'fillText', t, mx, my + 10);
     g.restore();
   }
 
@@ -282,7 +291,7 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
       if (d.opened || d.kind === 'lattice' || shown.has(d.room) || !map.explored[d.y * map.w + d.x]) continue;
       shown.add(d.room);
       const [label, color] = TAG[d.kind] ?? TAG.vacant;
-      const p = fx.toScreen(d.x * T + T / 2, d.y * T);
+      const p = fx.toScreenRaw(d.x * T + T / 2, d.y * T);
       g.save();
       g.globalAlpha = vis(d.x, d.y) ? 0.95 : 0.6;
       g.font = `bold 15px ${B.ui.fontFamily}`;
@@ -295,12 +304,12 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
       g.lineWidth = 2;
       g.strokeRect(p.x - w / 2, p.y - 14, w, 20);
       g.fillStyle = color;
-      g.fillText(label, p.x, p.y - 4);
+      textUp(g, 'fillText', label, p.x, p.y - 4);
       g.restore();
     }
     for (const b of br.bells) {
       if (b.used || !map.explored[b.y * map.w + b.x]) continue;
-      const p = fx.toScreen(b.x * T + T / 2, b.y * T + T / 2);
+      const p = fx.toScreenRaw(b.x * T + T / 2, b.y * T + T / 2);
       const sway = Math.sin(time * 3 + b.x) * 0.25;
       g.save();
       g.globalAlpha = vis(b.x, b.y) ? 1 : 0.5;
@@ -323,5 +332,5 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
     }
   }
 
-  g.restore();
+  viewZoom.groundEnd(g0, g);
 }
