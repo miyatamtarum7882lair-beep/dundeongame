@@ -331,7 +331,7 @@ export const limitMethods = {
     this.emit('se', { id: 'smugBuzz', gain: 0.8 });
     let mode = R.mode;
     if (mode === 'carry') {
-      const spot = this.carryDestFor?.(e);   // 運ぶ先（泉・木馬・大釜。combatCarryDest.js）
+      const spot = this.carryDestFor?.(e);   // 運ぶ先（泉・大釜。combatCarryDest.js）
       if (spot) {
         this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(hero).y - 106, text: 'そのまま、抱え上げられて……', color: th.main, size: 18, life: 2.0 });
         e.tactic = spot.dest === 'fountain' ? { kind: 'carry', fountain: true } : { kind: 'carry', dest: spot.dest, target: spot.target };
@@ -341,7 +341,7 @@ export const limitMethods = {
           else this.carryDestAct?.(e, e.tactic);
           e.tactic = null;
         });
-        this.emit('log', 'girlNote', { text: `${e.name}に、おねだりを聞いてもらえなかった……そのまま、${spot.dest === 'fountain' ? '捧げの泉' : spot.dest === 'horse' ? 'お仕置き部屋の木馬' : '魔女の大釜'}へ運ばれる` });
+        this.emit('log', 'girlNote', { text: `${e.name}に、おねだりを聞いてもらえなかった……そのまま、${spot.dest === 'fountain' ? '捧げの泉' : '魔女の大釜'}へ運ばれる` });
         return true;
       }
       mode = 'spill';   // 運ぶ先が無い：こぼれ技の連発に

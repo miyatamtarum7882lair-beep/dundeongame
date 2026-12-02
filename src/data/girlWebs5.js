@@ -55,14 +55,14 @@ function web(id, { branchNames, favorite, st, kiwami, words }) {
 
 const SPEC = {
   headMaid: { branchNames: { charm: '全身の道', cruel: 'メイドの道', tease: '献立の道' }, favorite: ['skill', 'bind'], st: ['gazeLocked', 'limp'], kiwami: 'お給仕の極み', words: ['全身', 'メイド長', '献立'] },
-  brattyMaid: { branchNames: { charm: '猫の手の道', cruel: 'メイドの道', tease: 'なめた道' }, favorite: ['bind', 'skill'], st: ['handLed', 'weakExposed'], kiwami: 'ねこばばの極み', words: ['猫の手', 'ネコメイド', 'なめた態度'] },
+  brattyMaid: { branchNames: { charm: '舌の道', cruel: 'メイドの道', tease: '耳なめの道' }, favorite: ['skill', 'bind'], st: ['limp', 'weakExposed'], kiwami: '耳なめの極み', words: ['ざらざら舌', 'ネコメイド', '耳なめ'] },   // 2026-12-02
   wetMaid: { branchNames: { charm: '唇の道', cruel: 'メイドの道', tease: 'しぶきの道' }, favorite: ['skill', 'gaze'], st: ['gazeLocked', 'manaLeak'], kiwami: 'しぶきの極み', words: ['濡れた唇', '濡れたメイド', 'しぶき'] },
   skirtMaid: { branchNames: { charm: '太ももの道', cruel: 'メイドの道', tease: 'たくし上げの道' }, favorite: ['bind', 'gaze'], st: ['gazeLocked', 'footTamed'], kiwami: '太ももの極み', words: ['太もも', '右腕', 'たくし上げ'] },
   maskedNun: { branchNames: { charm: 'お尻の道', cruel: '堕落の道', tease: '懺悔の道' }, favorite: ['bind', 'skill'], st: ['limp', 'footTamed'], kiwami: '懺悔の極み', words: ['お尻', 'シスター', '懺悔'] },
   glassSaint: { branchNames: { charm: '胸の道', cruel: 'サキュバスの道', tease: '苗床の道' }, favorite: ['skill', 'bind'], st: ['manaLeak', 'weakExposed'], kiwami: '苗床の極み', words: ['スライム', '魔女', '苗床'] },
   tamer: { branchNames: { charm: 'お尻の道', cruel: 'ギャルの道', tease: 'しつけの道' }, favorite: ['bind', 'skill'], st: ['handLed', 'limp'], kiwami: 'しつけの極み', words: ['お尻', 'トレーナー', 'しつけ'] },
   hoseOnee: { branchNames: { charm: '足裏の道', cruel: 'おねえさんの道', tease: '踏み跡の道' }, favorite: ['bind', 'skill'], st: ['footTamed', 'limp'], kiwami: '足裏の極み', words: ['足の裏', 'お姉さん', '踏み跡'] },
-  milkMama: { branchNames: { charm: '胸の道', cruel: 'おねえさんの道', tease: 'ねんねの道' }, favorite: ['bind', 'gaze'], st: ['dreamFog', 'limp'], kiwami: 'ねんねの極み', words: ['ママの胸', 'お姉さん', 'ゆりかご'] },
+  milkMama: { branchNames: { charm: '胸の道', cruel: 'おねえさんの道', tease: 'ばぶばぶの道' }, favorite: ['bind', 'gaze'], st: ['handLed', 'limp'], kiwami: 'バブの極み', words: ['ママの胸', 'お姉さん', 'ばぶばぶ'] },
   secretarySucc: { branchNames: { charm: '胸の道', cruel: 'サキュバスの道', tease: '契約の道' }, favorite: ['skill', 'bind'], st: ['gazeLocked', 'manaLeak'], kiwami: '契約の極み', words: ['胸もと', '秘書', '契約'] },
   latexDoll: { branchNames: { charm: '密着の道', cruel: '魔物娘の道', tease: '同期の道' }, favorite: ['bind', 'skill'], st: ['limp', 'handLed'], kiwami: '密着の極み', words: ['ラバー', '人形', '同期'] },
   smugAngel: { branchNames: { charm: '唇の道', cruel: '小悪魔の道', tease: '採点の道' }, favorite: ['skill', 'gaze'], st: ['gazeLocked', 'weakExposed'], kiwami: 'ざこ認定の極み', words: ['唇', '天使', '採点'] },
@@ -78,14 +78,14 @@ const SPEC = {
  */
 const MECH = {
   headMaid: [N('献立の格', '献立どおりの 1 品の吸う量 +10%', cfgAdd('kit.dishMul', 0.1, { max: 2 })), N('長い言いつけ', '言いつけが 1 ターン長い', cfgAdd('kit.ruleTurns', 1, { max: 5 }))],
-  brattyMaid: [N('ひらり', 'なめきり回避：ランク 1 つごとのよける確率 +3%', cfgAdd('kit.dodgePer', 0.03, { max: 0.15 })), N('なめきり', 'ご主人様ランク 1 つごとの吸う量 +4%', cfgAdd('kit.rankDrain', 0.04, { max: 0.3 })), N('食いしんぼう', '横取りで食べる雫 +1', cfgAdd('kit.snatchMax', 1, { max: 5 }))],
+  brattyMaid: [N('しつこい舌', '耳舐め魔法で、耳とろけがたまる量 +50%', cfgAdd('kit.lick.earPer', 1, { max: 6 })), N('はやいかけ直し', '耳舐め魔法の詠唱・かけ直しが早い（−0.3 秒・−0.8 秒）', cfgAdd('kit.lick.aimSec', -0.3, { min: 0.4 }), cfgAdd('kit.lick.recastSec', -0.8, { min: 0.5 })), N('じゅるじゅる舌', '耳舐め魔法で削る我慢 +40%・両耳になる耳とろけ −15', cfgAdd('kit.lick.mpRate', 0.008, { max: 0.06 }), cfgAdd('kit.lick.bothAt', -15, { min: 20 }))],
   wetMaid: [N('びしょ濡れ', '投げキッスで濡れる量 +4', cfgAdd('wet.shotWet', 4, { max: 30 })), N('よく絞る', '絞りでこぼれる量が増える（濡れ度 25 ごとに 1 つ）', cfgAdd('wet.spillPer', -10, { min: 15 })), N('乾かない床', '濡れた床が 3 ターン長く残る', cfgAdd('wet.tileTurns', 3, { max: 15 }))],
   skirtMaid: [N('大胆なたくし上げ', 'ちら見せで上がる高さ +5cm', cfgAdd('skirt.peekStep', 5, { max: 30 })), N('早い見とれ', '見とれる高さが 10cm 低い', cfgAdd('skirt.gazeAt', -10, { min: 10 }))],
   maskedNun: [N('厳しい戒律', 'お仕置きに来る罪の数 -1', cfgAdd('kit.sinAt', -1, { min: 2 })), N('罪の重み', '罪 1 つごとの吸う量 +10%', cfgAdd('kit.sinDrain', 0.1, { max: 0.5 }))],
   glassSaint: [N('よく育つ', '技が当たるたびに、スライムが 2 ターン多く育つ', cfgAdd('kit.feedHit', 2, { max: 9 })), N('早咲き', '早咲きの儀を使える残りのターン +20', cfgAdd('kit.earlyAt', 20, { max: 90 })), N('苗床の母', '自分のスライムが育っているあいだの吸う量 +10%', cfgAdd('kit.slimeDrain', 0.1, { max: 0.6 }))],
   tamer: [N('すぐなつく', 'なつき度の上がる量 +6', cfgAdd('kit.tamePer', 6, { max: 30 })), N('忘れない', 'しつけのあと、なつき度が 20 多く残る', cfgAdd('kit.afterObey', 20, { max: 80 })), N('深い条件反射', '同じ技ほど効く上限 +20%', cfgAdd('kit.trainMax', 0.2, { max: 1 }))],
   hoseOnee: [N('長い足置き', '足置きが 2 ターン長い', cfgAdd('kit.restTurns', 2, { max: 10 })), N('ねっとり足裏', 'くっついた雫 1 つごとの塗りこみ +10%', cfgAdd('kit.solePer', 0.1, { max: 0.6 }))],
-  milkMama: [N('ずっとちいさく', '小さくなるのが 2 ターン長い', cfgAdd('kit.shrinkTurns', 2, { max: 10 })), N('深いねんね', '寝落ちが 1 ターン長い', cfgAdd('kit.sleepTurns', 1, { max: 5 })), N('ゆりかごの吸い', 'ゆりかごで休んだときに吸う量 +3%', cfgAdd('kit.restMp', 0.03, { max: 0.2 }))],
+  milkMama: [N('ずっとちいさく', '小さくなるのが 2 ターン長い', cfgAdd('kit.shrinkTurns', 2, { max: 10 })), N('バブのしみこみ', 'バブ度のたまり方 +25%', cfgAdd('kit.babyMul', 0.25, { max: 2 })), N('ベビーサークルの吸い', 'ベビーサークルの中で吸う量 +3%', cfgAdd('kit.restMp', 0.03, { max: 0.2 }))],
   latexDoll: [N('はがれない', '密着が 2 ターン長い', cfgAdd('kit.stickTurns', 2, { max: 8 })), N('強い再起動', '再起動の HP +20%', cfgAdd('kit.rebootHp', 0.2, { max: 1 })), N('感じやすい同期', 'いちゃいちゃで削られる我慢 +1%', cfgAdd('kit.flirtMp', 0.01, { max: 0.08 }))],
   smugAngel: [N('辛口採点', '採点の減点 +5', cfgAdd('kit.scorePer', 5, { max: 30 })), N('すぐざこ', 'ざこ認定の点が 15 高い', cfgAdd('kit.zakoAt', 15, { max: 70 })), N('ざこ搾り', '点が低いほど吸う量 +20%', cfgAdd('kit.lowDrain', 0.2, { max: 1.5 }))],
   veilDancer: [N('終わらない舞台', '舞台が 3 ターン長い', cfgAdd('kit.stageTurns', 3, { max: 15 }))],

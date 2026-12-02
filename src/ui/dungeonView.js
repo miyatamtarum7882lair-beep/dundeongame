@@ -861,10 +861,13 @@ export class DungeonView {
           v.draw(g);
           g.restore();
         } else if (d.unit.kind === 'hero' && (exp.save?.currentRun?.shrinkUntil ?? -1) >= (exp.turnCount ?? 0)) {
-          // 小さくする魔女：主人公が小さい（足元を中心に、0.6 倍）
+          // 小さくする魔女：主人公が小さい（足元を中心に、0.6 倍）。ミルクのお姉さんのバブ度が高いと、もっと小さい（2026-12-02）
+          const baby = exp.save?.currentRun?.girlMeters?.['milkMama.baby'] ?? 0;
+          const MK = B.girls?.milkMama?.kit ?? {};
+          const sc = MK.smallScale?.[baby >= (MK.fallAt ?? 100) ? 2 : baby >= (MK.toddleAt ?? 60) ? 1 : 0] ?? 0.6;
           g.save();
           g.translate(d.feet.x, d.feet.y);
-          g.scale(0.6, 0.6);
+          g.scale(sc, sc);
           g.translate(-d.feet.x, -d.feet.y);
           v.draw(g);
           g.restore();

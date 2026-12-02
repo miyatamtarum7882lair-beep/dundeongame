@@ -119,7 +119,7 @@ const S4 = (id, name, attr, sourceAttrs, extra = {}) => {
 };
 ENEMIES.push(
   S4('headMaid', 'メイド長', 'all', ['mouth', 'bust', 'hand', 'hip', 'foot'], { boss: true }),
-  S4('brattyMaid', '生意気なネコメイド', 'hand', ['bust', 'hand']),
+  S4('brattyMaid', '生意気なネコメイド', 'mouth', ['mouth', 'hand', 'bust']),   // 2026-12-02：口（遠隔耳舐め魔法）が中心
   S4('wetMaid', '濡れたメイド', 'mouth', ['bust', 'mouth']),
   S4('skirtMaid', 'たくし上げのメイド', 'foot', ['foot', 'bust']),
   S4('maskedNun', 'マスクのシスター', 'hip', ['hip']),

@@ -3,8 +3,8 @@
 //   トレーナー（tamer）：なつき度（'tamer.tame'）。満タンで「しつけ」（おすわり：吸われる／ふせ：こぼれる／お手：手に弱い のどれか）。
 //     呼び戻し（ワープ。なつき度が高いほど遠くから）・ごほうびの罠（拾うと、その場で拘束）・同じ技ほど効く（条件反射）
 //   秘書のサキュバス（secretarySucc）：封印の投げキッス（弾。2026-12-01 にラブレターから変えた）が当たると「唇の印」。印があれば呼び出し（ワープ）。転送：ほかの子の隣へ送る（ワープ）
-//   ミルクのお姉さん（milkMama）：ちいさくなあれ（小さくする魔女と同じ。小さいあいだは抱っこでとろとろ＝こぼれ拘束）。
-//     ゆりかごの領域：中で休むと吸われ、続けて休むと寝落ち（動けない）
+//   ミルクのお姉さん（milkMama。2026-12-02 バブ化に特化。寝落ちは無くした）：バブ度（'milkMama.baby'）をためて、赤ちゃんにする。
+//     ちいさくなあれ・赤ちゃん言葉・抱っこ・ひざ枕・ベビーサークル（領域）でたまる。小さいあいだは 1.5 倍。30 あまえんぼ／60 よちよち／100 バブ堕ち（ミルクのお時間）
 //   ヴェールの踊り子（veilDancer）：舞台の領域（中では歩くと 2 ターン）・踊りの拍（胸・足が交互。拍の部位の技を選ぶ）・踊りの輪（まわりの雫を拾う）
 //   ドレインスライムの魔女（glassSaint。2026-12-01 にステンドグラスの聖女から変えた）：ドレインスライムを植えて、育てて、咲かせる（下の説明）
 //   パンストのお姉さん（hoseOnee。2026-12-01 作り直し）：足置き（顔に足を乗せて動けなくし、毎ターンこすってこぼす）・パンストの跡（踏むとこぼれる小さな領域）・
@@ -119,9 +119,9 @@ export const secretaryKit = {
     if (run.scCard === e.id) return;
     run.scCard = e.id;
     const hb = this.body(this.exp.hero);
-    this.fx({ type: 'callout', delay: 0.9, x: hb.x, y: this.head(this.exp.hero).y - 124, text: '💋 唇の印（いつでも呼び出される）', color: '#ff4fa3', size: 16, life: 1.8 });
+    this.fx({ type: 'callout', delay: 0.9, x: hb.x, y: this.head(this.exp.hero).y - 124, text: '💋 唇の印（近くにいると、呼び出される）', color: '#ff4fa3', size: 16, life: 1.8 });
     this.emit('se', { id: 'lipSmack' });
-    this.emit('log', 'girlNote', { text: `${e.name}の封印の投げキッスで、唇の印を押されてしまった。${e.name}は、いつでも主人公を呼び出せる（倒せば消える）` });
+    this.emit('log', 'girlNote', { text: `${e.name}の封印の投げキッスで、唇の印を押されてしまった。${e.name}は、近くにいれば、主人公を呼び出せる（倒せば消える）` });
   },
   skillHit(e, pl) {
     if (pl.skillId === 'scCall' && this.save.currentRun.scCard === e.id) {
@@ -131,7 +131,10 @@ export const secretaryKit = {
     if (pl.skillId === 'scSend' || pl.skillId === 'scBig') {
       // 転送：ほかの子（いちばん強い子）の隣へ
       const others = this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && u !== e && u.foxCloneOf == null);
-      const to = others.sort((a, b) => b.level - a.level)[0] ?? e;
+      // 2026-12-02：遠くの子のところへは飛ばさない（主人公の近くの子から。いなければ、その子自身のとなり）
+      const hero = this.exp.hero;
+      const md = this.B.warp?.maxDist ?? 5;
+      const to = others.filter((u) => Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty)) <= md).sort((a, b) => b.level - a.level)[0] ?? e;
       const t = besideOf(this, to);
       if (t) this.warpArm(e, t, { label: pl.skillId === 'scBig' ? '重役会議への転送' : '転送', delay: 1 });
       if (pl.skillId === 'scBig') for (const u of others) { u.noticed = true; u.lured = true; }
@@ -150,45 +153,127 @@ export const secretaryKit = {
   }
 };
 
-// ---------------- ミルクのお姉さん ----------------
+// ---------------- ミルクのお姉さん（2026-12-02：バブ化に特化。寝落ちは無くした） ----------------
+//   バブ度（'milkMama.baby'。0〜100）：赤ちゃんにされていく度合い。彼女の技・抱っこ・ひざ枕・ベビーサークルでたまる（小さいあいだは smallMul 倍）
+//     彼女から離れて、小さくもないと、ターンごとに decay ずつ戻る
+//     fussAt（30）あまえんぼ：彼女に吸われる量が増える（drainPer × バブ度）
+//     toddleAt（60）よちよち：小さいあいだ、主人公の攻撃が smallAttack 倍（おててが、ちいちゃい）。ドット絵がもっと小さい
+//     fallAt（100）バブ堕ち：うんと小さくされ、得意技「ミルクのお時間」が来る。そのあと fallKeep まで戻る
 const MM = 'milkMama';
+const BABY = `${MM}.baby`;
+const babyOf = (c) => c.meter(BABY);
+/** バブ度の段：0 ふつう／1 あまえんぼ／2 よちよち／3 バブ堕ち */
+export function babyStageOf(n, C) {
+  return n >= (C.fallAt ?? 100) ? 3 : n >= (C.toddleAt ?? 60) ? 2 : n >= (C.fussAt ?? 30) ? 1 : 0;
+}
+const STAGE_TEXT = [null, 'あまえんぼ……（ミルクのお姉さんに、吸われやすい）', 'よちよち……（おててが、ちいちゃい。攻撃が弱い）', 'バブ堕ち……♡'];
+const STAGE_KEY = [null, 'fuss', 'toddle', 'fall'];
+
+function babyShrink(c, turns) {
+  const run = c.save.currentRun;
+  run.shrinkUntil = Math.max(run.shrinkUntil ?? -1, turnOf(c) + turns);
+  c.exp.refresh?.();
+}
+
+/** バブ度を足す（n が負なら戻る）。段が上がったら、知らせる */
+function babyUp(c, e, n, why = null) {
+  const C = cfg(c, MM);
+  if (n > 0) n *= (C.babyMul ?? 1) * (c.shrunk?.() ? C.smallMul ?? 1.5 : 1);
+  const before = babyStageOf(babyOf(c), C);
+  addMeter(c, BABY, n, { max: 100, label: 'バブ度', color: '#ffc0d0', popupAt: 4 });
+  const after = babyStageOf(babyOf(c), C);
+  if (after > before) babyStageUp(c, e, after);
+  if (why && n > 0) c.emit('log', 'girlNote', { text: `${why}（バブ度 ${Math.round(babyOf(c))}）` });
+}
+
+function babyStageUp(c, e, stage) {
+  const hero = c.exp.hero;
+  const hb = c.body(hero);
+  const hy = c.head(hero).y;
+  c.fx({ type: 'swirl', x: hb.x, y: hb.y - 20, shapes: ['heart', 'star'], colors: ['#ffc0d0', '#fff0c0', '#ffffff'], count: 14 + 6 * stage, r0: 90, r1: 8, turns: 1.1, life: 0.9, size: [4, 8], glow: true });
+  c.fx({ type: 'callout', x: hb.x, y: hy - 96, text: STAGE_TEXT[stage], color: '#ff9fc8', size: 18 + 2 * stage, life: 2.0, wobble: 0.06 });
+  c.emit('se', { id: stage >= 3 ? 'shrinkDown' : 'heartPop', gain: 0.9 });
+  if (e) c.later(0.5, () => say(c, e, STAGE_KEY[stage]));
+  if (stage >= 3) {
+    babyShrink(c, (cfg(c, MM).shrinkTurns ?? 4) * 2);   // うんと小さく
+    c.emit('log', 'girlNote', { text: 'ミルクのお姉さんに、バブ堕ちさせられた。うんと小さくされ、「ミルクのお時間」が来る' });
+  }
+}
+
 export const milkMamaKit = {
   id: MM,
   skillHit(e, pl) {
+    const C = cfg(this, MM);
     if (pl.skillId === 'mmShrink') {
-      const run = this.save.currentRun;
-      run.shrinkUntil = Math.max(run.shrinkUntil ?? -1, turnOf(this) + (cfg(this, MM).shrinkTurns ?? 4));
+      babyShrink(this, C.shrinkTurns ?? 4);
       const hb = this.body(this.exp.hero);
-      this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 70, text: `ちいさくなった……（${cfg(this, MM).shrinkTurns ?? 4} ターン）`, color: '#ffc0d0', size: 18, life: 1.8 });
+      this.fx({ type: 'swirl', x: hb.x, y: hb.y - 20, shapes: ['heart', 'star'], colors: ['#ffc0d0', '#ffffff'], count: 16, r0: 80, r1: 6, turns: 1.2, life: 0.8, size: [4, 8], glow: true });
+      this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 70, text: `ちいちゃくなっちゃった……（${C.shrinkTurns ?? 4} ターン）`, color: '#ffc0d0', size: 18, life: 1.8 });
       this.emit('se', { id: 'shrinkDown' });
-      this.emit('log', 'girlNote', { text: 'ミルクのお姉さんに、小さくされた（抱っこから抜けにくく、こぼれ拘束がとても強い）' });
     }
-    if (pl.skillId === 'mmCradle') this.domainPlace(e, 'cradle', { r: 2, turns: cfg(this, MM).cradleTurns ?? 6, label: 'ゆりかご', color: '#ffc0d0' });
-    if (pl.skillId === 'mmLull') this.handleEvents(this.conditions.addStatus('dreamFog', 2), e, pl.skillId);
-  },
-  /** ゆりかごの中で休んだ：吸われる。続けて休むと、寝落ち */
-  domainTurn(e, d, inside) {
-    if (d.domain !== 'cradle') return;
-    const run = this.save.currentRun;
-    const rested = inside && this.exp.lastWaitTurn != null && turnOf(this) - this.exp.lastWaitTurn <= 1;
-    if (!rested) { run.mmRest = 0; return; }
-    run.mmRest = (run.mmRest ?? 0) + 1;
-    this.gimmickDrain(e, cfg(this, MM).restMp ?? 0.05, 'bust', 'ゆりかごで休んだ');
-    if (run.mmRest >= (cfg(this, MM).sleepAfter ?? 2)) {
-      run.mmRest = 0;
-      this.handleEvents(this.conditions.addStatus('charmed', cfg(this, MM).sleepTurns ?? 2), e, null);
+    if (pl.skillId === 'mmCradle') this.domainPlace(e, 'cradle', { r: 2, turns: C.cradleTurns ?? 6, label: 'ベビーサークル', color: '#ffc0d0' });
+    if (pl.skillId === 'mmBaby') {
       const hb = this.body(this.exp.hero);
-      this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 90, text: 'ねんね……（寝落ちして、動けない）', color: '#ffc0d0', size: 19, life: 2.0 });
-      this.emit('se', { id: 'lullaby' });
-      say(this, e, 'sleep');
+      this.fx({ type: 'burst', x: hb.x, y: this.head(this.exp.hero).y, shapes: ['heart', 'bubble'], colors: ['#ffc0d0', '#fff0c0', '#ffffff'], count: 12, speed: [30, 80], size: [4, 8], life: 0.9, gravity: -30 });
+      this.fx({ type: 'callout', x: hb.x + 40, y: this.head(this.exp.hero).y - 40, text: 'ばぶ……', color: '#ffc0d0', size: 16, life: 1.2, rise: 10 });
     }
+    const n = C.babyHit?.[pl.skillId] ?? 0;
+    if (n > 0) babyUp(this, e, n);
+    if (pl.skillId === 'mmBig') {
+      // ミルクのお時間のあと：少しだけ戻る（すぐには大きくなれない）
+      const keep = C.fallKeep ?? 35;
+      if (babyOf(this) > keep) this.setMeter(BABY, keep);
+    }
+  },
+  /** ひざ枕（誘い）に乗った：バブ度が大きくたまり、小さくされる */
+  choice(e, skillId, answer) {
+    if (answer !== 'accept') return;
+    const C = cfg(this, MM);
+    babyShrink(this, C.shrinkTurns ?? 4);
+    babyUp(this, e, C.askBaby ?? 25, 'ひざ枕に甘えて、赤ちゃんにされていく');
+  },
+  /** 抱っこされているあいだ：1 秒ごとにバブ度 */
+  bindSecond(e, b) {
+    const C = cfg(this, MM);
+    const n = b?.skillId === 'mmMelt' ? C.meltSec ?? 5 : b?.skillId === 'mmHold' ? C.bindSec ?? 3 : 0;
+    if (n > 0) babyUp(this, e, n);
+  },
+  /** ベビーサークルの中：小さいまま戻らず、バブ度がたまり、少し吸われる（休んでも、寝落ちはしない） */
+  domainTurn(e, d, inside) {
+    if (d.domain !== 'cradle' || !inside) return;
+    const C = cfg(this, MM);
+    if (this.shrunk?.()) babyShrink(this, 1);
+    babyUp(this, e, C.roomBaby ?? 8);
+    this.gimmickDrain(e, C.restMp ?? 0.04, 'bust', 'ベビーサークル');
+    if (Math.random() < 0.35) say(this, e, 'room');
+  },
+  /** 彼女から離れて、小さくもないと、少しずつ戻る */
+  turnEnd() {
+    const hero = this.exp.hero;
+    const near = this.exp.units.some((u) => u.speciesId === MM && u.hp > 0 && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= 3);
+    if (!near && !this.shrunk?.() && babyOf(this) > 0) addMeter(this, BABY, -(cfg(this, MM).decay ?? 3), { max: 100 });
+  },
+  /** あまえんぼから：吸われる量が増える */
+  drainMul() {
+    const C = cfg(this, MM);
+    const n = babyOf(this);
+    return n >= (C.fussAt ?? 30) ? 1 + (C.drainPer ?? 0.004) * n : 1;
+  },
+  /** よちよち：小さいあいだ、おててがちいちゃい（だれを叩いても弱い） */
+  defendOther() {
+    const C = cfg(this, MM);
+    if (!this.shrunk?.() || babyStageOf(babyOf(this), C) < 2) return null;
+    return { mul: C.smallAttack ?? 0.6 };
   },
   weights(e, actions) {
+    const C = cfg(this, MM);
     const small = this.shrunk?.();
+    const stage = babyStageOf(babyOf(this), C);
     for (const a of actions) {
       if (a.skillId === 'mmMelt') a.weight = small ? a.weight * 3 : 0;
       if (a.skillId === 'mmShrink') a.weight = small ? 0 : a.weight * 1.5;
-      if (a.skillId === 'mmBig') a.weight = this.conditions.has('charmed') ? a.weight * 4 : a.weight * 0.3;
+      if (a.skillId === 'mmBaby') a.weight *= small ? 2 : 1;
+      if (a.skillId === 'mmBig') a.weight = stage >= 3 ? a.weight * 8 : 0;   // バブ堕ちしたときだけ
     }
   }
 };

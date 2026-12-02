@@ -6,6 +6,7 @@ import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { GIRL_COMBOS } from '../src/data/girlCombos.js';
 import { COMBO_SHOWS } from '../src/battle/comboShows.js';
+import { COMBO_STYLES, comboStyleOf, STYLE_IDS } from '../src/battle/comboStyles.js';
 import { stageRoster } from '../src/data/stages.js';
 
 function setup() {
@@ -49,8 +50,9 @@ for (const E of mine) {
   assert.equal(t.c.comboEntry(combo)?.id, E.id, `${E.id}：組として選ばれる`);
   t.c.hs.mp = 100000;
   t.c.comboAttack(units[0], units[1], units[2] ? { third: { entry: E, unit: units[2] } } : {});
-  assert.ok(strikes.length >= 3, `${E.id}：チャームポイントの一枚絵が、拍ごとに出る（${strikes.length}）`);
-  assert.ok(new Set(strikes.map((s) => s.side)).size >= 2, `${E.id}：左右に並ぶ`);
+  // 2026-12-02：一枚絵を左右から押し当てない。組ごとの動きの型（battle/comboStyles.js）で見せる
+  assert.equal(strikes.filter((s) => s.side === 'left' || s.side === 'right').length, 0, `${E.id}：一枚絵を左右から押し当てない`);
+  assert.ok(COMBO_STYLES[COMBO_SHOWS[E.show].style], `${E.id}：動きの型がある`);
   // 組ごとの効果
   const run = t.run;
   if (E.id === 'walkiesPaw') assert.ok((run.relics ?? []).some((r) => r.id === 'collarLeash'), '首輪とリード');
@@ -80,3 +82,14 @@ for (const E of mine) {
   assert.ok(t.exp.units.some((u) => u.speciesId === 'brattyMaid' || u.speciesId === 'skirtMaid' || u.companionOf === a.id), '組の相方を連れてきた');
 }
 console.log('mansion combos: ok');
+
+// ---- 組ごとに、動きの型が分かれる（2026-12-02） ----
+{
+  const used = new Set(mine.map((E) => COMBO_SHOWS[E.show].style));
+  assert.ok(used.size >= 6, '固有の演出の型が、いろいろ');
+  const names = ['甘い挟み撃ち', '二重のキス', '足と胸', 'もみくちゃ', 'ごほうび', 'しっぽ', 'おねだり', '囁き'];
+  const g = new Set(names.map((name) => comboStyleOf({ def: { name } })));
+  assert.ok(g.size >= 4, '汎用の技も、名前で型が分かれる');
+  assert.ok(STYLE_IDS.length >= 8);
+}
+console.log('mansion combo styles ok');

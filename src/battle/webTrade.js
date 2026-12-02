@@ -6,7 +6,7 @@
 //     自分で開いたノードも、あとで雪辱ポイントを払えば消せる（消す値段 ≥ eraseBase なので、開いて消すをくり返しても得はしない）
 //   数値は balance.js の webTrade。ウェブの点は persistent.skillTrees[子].pts（battle/skillTree.js）
 import { BRANCH_IDS, ZONE_SIZE, MINOR_NODES, SKILL_TREES } from '../data/skillTrees.js';
-import { treeState, stageOfPoints, minorNeed, lapStart, webNodeOf } from './skillTree.js';
+import { treeState, stageOfPoints, minorNeed, lapStart, webNodeOf, lapEndOf } from './skillTree.js';
 import { easeWeakness, weakPct } from './weakness.js';
 import { WEAKNESSES } from '../data/weaknesses.js';
 import { DEFEAT_MARKS } from '../data/defeatMarks.js';
@@ -143,6 +143,7 @@ export function sellWebNode(p, speciesId, zone, B) {
   const z = zoneState(p, speciesId, zone, B);
   const steps = zoneSteps(B);
   if (z.opened >= steps.length) return { ok: false, message: 'このゾーンは、もう伸びきっている' };
+  if (steps[z.opened].need > lapEndOf(p, speciesId, B) + 1e-6) return { ok: false, message: 'このゾーンは、この周を回り終えた（ほかのゾーンも回り終えると、次の周へ）' };   // 2026-12-02
   const st = treeState(p, speciesId);
   const was = Boolean(st.complete);
   st.pts[zone] = steps[z.opened].need;

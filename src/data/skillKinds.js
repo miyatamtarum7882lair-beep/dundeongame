@@ -22,12 +22,15 @@ export const SKILL_KINDS = {
   field:    { id: 'field',    label: '地形',     color: '#ffb36b', se: null,          charm: false, desc: '床に霧・ソファなどを置く技' },
   declare:  { id: 'declare',  label: '宣言',     color: '#c9b6ff', se: null,          charm: false, desc: '「あと◯回で果てる」と数える技' },
   barrier:  { id: 'barrier',  label: '結界',     color: '#9fe3ff', se: 'barrierRise', charm: false, desc: '主人公だけを通さない壁で、囲む・ふさぐ技' },
+  domain:   { id: 'domain',   label: '領域',     color: '#ffb3e0', se: null,          charm: false, desc: '床に領域を広げ、その中で効く技' },   // 2026-12-02
   seal:     { id: 'seal',     label: '封印',     color: '#b49bff', se: 'sealLock',    charm: true,  desc: '主人公のスキルを、何ターンか使えなくする技' },
   ultimate: { id: 'ultimate', label: '最上位技', color: '#ffd36b', se: null,          charm: true,  desc: 'その子のいちばん強い技' }
 };
 
 // 結界を張る技（子ごとのしくみ）
-export const BARRIER_SKILLS = new Set(['wchRoad', 'hypSway', 'pldStay', 'gooCage', 'casBet']);
+export const BARRIER_SKILLS = new Set(['wchRoad', 'hypSway', 'pldStay', 'gooCage', 'casBet', 'mnRoom', 'saCage']);   // 2026-12-02：懺悔室・天使の檻
+// 領域を広げる技（2026-12-02。チャームポイントの絵は出さない）
+export const DOMAIN_SKILLS = new Set(['mmCradle', 'vdStage', 'hsTrace', 'hsUlt']);
 // 封印する技（子ごとのしくみ・作り替えた技）
 export const SEAL_SKILLS = new Set(['hoSeal', 'hoShow', 'hoCounter', 'maidReport', 'sisterDecree']);
 
@@ -43,6 +46,7 @@ export function skillKindOf(skillId) {
   let id = 'special';
   if (def.category === 'bind') id = 'bind';
   else if (BARRIER_SKILLS.has(skillId) || has('barrier')) id = 'barrier';
+  else if (DOMAIN_SKILLS.has(skillId)) id = 'domain';
   else if (SEAL_SKILLS.has(skillId)) id = 'seal';
   else if (has('strike')) id = 'strike';
   else if (has('terrain')) id = 'field';

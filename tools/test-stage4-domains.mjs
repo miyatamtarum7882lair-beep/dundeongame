@@ -89,17 +89,34 @@ const K = GIRL_KITS;
   K.secretarySucc.killed.call(t.c, e);
   assert.equal(t.run.scCard, null, '倒すと印は消える');
 }
-// ---- ミルクのお姉さん：小さくする。ゆりかごで続けて休むと寝落ち ----
+// ---- ミルクのお姉さん（2026-12-02：バブ化に特化）：小さくして、バブ度をためる。ベビーサークルでは寝落ちしない ----
 {
   const t = setup();
   const e = t.exp.spawnEnemy('milkMama', t.hero.tx + 1, t.hero.ty, 30);
   K.milkMama.skillHit.call(t.c, e, { skillId: 'mmShrink' });
   assert.ok(t.c.shrunk(), '小さくなった');
+  const b0 = t.c.meter('milkMama.baby');
+  assert.ok(b0 > 0, 'バブ度がたまる');
+  K.milkMama.skillHit.call(t.c, e, { skillId: 'mmBaby' });
+  assert.ok(t.c.meter('milkMama.baby') - b0 >= 18, '小さいあいだは、たまりやすい（赤ちゃん言葉）');
   K.milkMama.skillHit.call(t.c, e, { skillId: 'mmCradle' });
   const d = t.c.heroDomain('cradle');
-  assert.ok(d, 'ゆりかごの中');
-  for (let i = 0; i < 2; i++) { t.exp.lastWaitTurn = t.exp.turnCount; K.milkMama.domainTurn.call(t.c, e, d, true); }
-  assert.ok(t.c.conditions.has('charmed'), '続けて休むと、寝落ちする');
+  assert.ok(d, 'ベビーサークルの中');
+  for (let i = 0; i < 4; i++) { t.exp.lastWaitTurn = t.exp.turnCount; K.milkMama.domainTurn.call(t.c, e, d, true); }
+  assert.ok(!t.c.conditions.has('charmed'), '休んでも、寝落ちしない');
+  // あまえんぼ：吸う量が増える／よちよち：攻撃が弱い／バブ堕ち：ミルクのお時間
+  t.c.setMeter('milkMama.baby', 40);
+  assert.ok(K.milkMama.drainMul.call(t.c, e) > 1, 'あまえんぼ：吸われやすい');
+  t.c.setMeter('milkMama.baby', 70);
+  assert.ok(K.milkMama.defendOther.call(t.c, e)?.mul < 1, 'よちよち：攻撃が弱い');
+  const acts = () => [{ skillId: 'mmBig', weight: 1 }];
+  let a1 = acts(); K.milkMama.weights.call(t.c, e, a1); assert.equal(a1[0].weight, 0, 'バブ堕ちまでは、ミルクのお時間は来ない');
+  t.c.setMeter('milkMama.baby', 95);
+  K.milkMama.skillHit.call(t.c, e, { skillId: 'mmPat' });
+  assert.equal(t.c.meter('milkMama.baby'), 100, 'バブ堕ち');
+  a1 = acts(); K.milkMama.weights.call(t.c, e, a1); assert.ok(a1[0].weight > 1, 'バブ堕ち：ミルクのお時間が来る');
+  K.milkMama.skillHit.call(t.c, e, { skillId: 'mmBig' });
+  assert.ok(t.c.meter('milkMama.baby') < 60, 'ミルクのお時間のあと、少し戻る');
 }
 // ---- ドレインスライムの魔女（2026-12-01。前はステンドグラスの聖女）：よく唱え、技で育て、早咲きさせる ----
 {

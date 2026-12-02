@@ -806,22 +806,22 @@ export const GIRL_COMBOS = [
     texts: ['お手♡', 'おかわり♡', 'よしよし♡', 'こっちだよ♡', 'ふせ♡', 'いい子♡', 'にゃは♡'],
     finish: 'お散歩、上手にできたね♡ ……もう、リードがないと歩けないよね',
     chant: ['お手♡', 'おすわり♡', 'にゃは♡'],
-    fx: [{ do: 'gear', who: 0, id: 'collarLeash' }, { do: 'meter', key: 'tamer.tame', n: 40, max: 100 }, { do: 'meter', key: 'brattyMaid.rank', n: 1, max: 5 }, W('hand', 14), ST('handLed', 4)]
+    fx: [{ do: 'gear', who: 0, id: 'collarLeash' }, { do: 'meter', key: 'tamer.tame', n: 40, max: 100 }, { do: 'meter', key: 'brattyMaid.ear', n: 25, max: 100 }, W('hand', 14), ST('handLed', 4)]
   }),
   P({
     id: 'cradleFootrest', members: ['milkMama', 'hoseOnee'], name: 'ゆりかごと足置き', attr: 'bust', shapes: ['heart', 'star'], show: 'cradleFootrest',
     ai: 'guard', climax: true, syn: ['soft', 'mend'],
-    intro: ['ちいちゃくなぁれ……ねんね♡', '小さい子は、足の裏で、なでなでしてあげる'],
-    texts: ['ねんね♡', 'ふみっ♡', 'ちっちゃいね♡', 'ぎゅっ（足の裏）', 'いいこ♡', 'ぽろっ', 'むにゅ♡'],
+    intro: ['ちいちゃくなぁれ……ばぶばぶ♡', '小さい子は、足の裏で、なでなでしてあげる'],
+    texts: ['ばぶ♡', 'ふみっ♡', 'ちっちゃいね♡', 'ぎゅっ（足の裏）', 'いいこ♡', 'ぽろっ', 'むにゅ♡'],
     finish: '小さいまま、胸と足の裏で、とろとろ♡',
-    chant: ['ねんね♡', 'ふみっ♡', 'ちいちゃいね♡'],
+    chant: ['ばぶ♡', 'ふみっ♡', 'ちいちゃいね♡'],
     fx: [{ at: 'start', do: 'shrink', turns: 6 }, { at: 'hit', do: 'spill', n: 1, chance: 0.45 }, W('bust'), W('foot', 7), ST('limp', 3)],
     mark: 'ゆりかご足置き癖',
     event: {
       title: '胸に抱かれて、足の裏で',
-      see: '「ちいちゃくなったね。……ほら、ママの胸の上で、ねんね」',
+      see: '「ちいちゃくなったね。……ほら、ママの胸の上で、ばぶばぶ」',
       tease: ['ミルクのお姉さんの胸に、小さな体ごと沈められる', 'パンストの足の裏が、上から、ゆっくり押しつけられる', '「出していいのよ……ちいちゃいんだから」'],
-      peak: '「「はい、ねんねの前に……ぴゅっ♡」」',
+      peak: '「「はい、赤ちゃんみたいに……ぴゅっ♡」」',
       after: '「大きくなっても、また小さくしてあげる」',
       fx: [{ do: 'spill', n: 3, piece: true }, W('bust', 21)]
     }
@@ -863,13 +863,13 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'thousandLullaby', members: ['oldFox', 'milkMama'], name: '千年の子守唄', attr: 'bust', shapes: ['moon', 'heart'], show: 'thousandLullaby',
+    id: 'thousandLullaby', members: ['oldFox', 'milkMama'], name: '千年のよしよし', attr: 'bust', shapes: ['moon', 'heart'], show: 'thousandLullaby',
     ai: 'guard', climax: false, syn: ['soft', 'breath'],
-    intro: ['よしよし……千年ぶんの、子守唄じゃ', 'ママの胸の上で、ねんねしましょ'],
-    texts: ['ねんねんころり♡', 'むにゅ♡', 'すやすや……', 'おもたい？', 'あったかいでしょ', 'ねんね♡', 'よしよし'],
-    finish: '胸の重みで、目が覚めても、もう動けぬ',
-    chant: ['ねんね♡', 'ころり♡', 'すやすや'],
-    fx: [{ do: 'under', who: 0, part: 'bust', turns: 3 }, ST('charmed', 2), W('bust', 14), { do: 'density', n: 60 }]
+    intro: ['よしよし……千年ぶんの、甘やかしじゃ', 'ママの胸の上で、ばぶばぶしましょ'],
+    texts: ['よしよし♡', 'むにゅ♡', 'ばぶばぶ……', 'おもたい？', 'あったかいでしょ', 'ちいちゃいのう♡', 'よしよし'],
+    finish: '胸の重みの下で、赤子のように、もう動けぬ',
+    chant: ['よしよし♡', 'ばぶ♡', 'ちいちゃい'],
+    fx: [{ do: 'under', who: 0, part: 'bust', turns: 3 }, { at: 'start', do: 'shrink', turns: 4 }, W('bust', 14), { do: 'density', n: 60 }]
   }),
   P({
     id: 'scoreSummon', members: ['smugAngel', 'secretarySucc'], name: '採点と呼び出し', attr: 'mouth', shapes: ['heart', 'card'], show: 'scoreSummon',

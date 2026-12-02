@@ -8,7 +8,7 @@
 export const GIRL_BEG = {
   headMaid: { label: 'お屋敷の召使いにして、果てさせて', desc: '召使いの首輪を付けられてから、メイド長の大技で果てる', kind: 'skill', skillId: 'hmBig', pre: [{ do: 'gear', id: 'servantCollar' }],
     refuse: { chance: 0.35, mode: 'carry', line: 'おねだりなど、召使いには十年早い。……まずは、お仕置きです' } },
-  brattyMaid: { label: 'ランク F のざこご主人さまで、なめきって', desc: 'ご主人様ランクを F にされて、ねこばばの大技で果てる', kind: 'skill', skillId: 'bmBig', pre: [{ do: 'meter', key: 'brattyMaid.rank', n: 5, max: 5 }],
+  brattyMaid: { label: '耳だけで、ざこご主人さまに', desc: '耳とろけを 100 にされて、耳だけで果てさせられる', kind: 'skill', skillId: 'bmBig', pre: [{ do: 'meter', key: 'brattyMaid.ear', n: 100, max: 100 }],
     refuse: { chance: 0.45, mode: 'spill', line: 'え～？ ざこのおねだりなんて、聞くわけないじゃんｗ ……ほら、もっとこぼせ♡' } },
   wetMaid: { label: 'びしょ濡れのまま、絞りきって', desc: '濡れ度を満タンにされてから、絞りの拘束で果てる', kind: 'bind', skillId: 'wmSqueeze', pre: [{ do: 'meter', key: 'wetMaid.wet', n: 100, max: 100 }] },
   skirtMaid: { label: '太ももの間に、ぜんぶ落とさせて', desc: 'スカートをいちばん上までたくし上げられて、太ももの檻で果てる', kind: 'bind', skillId: 'smThigh', pre: [{ do: 'meter', key: 'skirtMaid.peek', n: 60, max: 60 }] },

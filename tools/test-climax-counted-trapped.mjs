@@ -307,10 +307,10 @@ const climaxBy = (t, e, skillId) => {
   const r0 = sellWebNode(p, 'peachGal', 'charm', B);
   assert.equal(webOpenSe(r0, z0.opened, z0.total), 'webNode', '祭壇：ノード');
   let z = zoneState(p, 'peachGal', 'charm', B);
-  let r;
-  while (z.opened < z.total - 1) { sellWebNode(p, 'peachGal', 'charm', B); z = zoneState(p, 'peachGal', 'charm', B); }
-  r = sellWebNode(p, 'peachGal', 'charm', B);
-  assert.equal(webOpenSe(r, z.opened, z.total), r.complete ? 'webCore' : 'webBridge', '祭壇：ブリッジ');
+  let r = { ok: true };
+  for (let i = 0; i < 200 && r.ok; i++) { r = sellWebNode(p, 'peachGal', 'charm', B); z = zoneState(p, 'peachGal', 'charm', B); }
+  assert.ok(!r.ok && z.opened < z.total, '2026-12-02：1 つのゾーンだけで、周の先へは進めない（ほかのゾーンが回り終えるまで）');
+  assert.equal(webOpenSe({ ok: true }, z.total - 1, z.total), 'webBridge', '祭壇：ブリッジ');
   assert.equal(webOpenSe({ ok: true, complete: true }, 0, 5), 'webCore');
   assert.equal(webOpenSe({ ok: false }, 0, 5), 'tick');
 }

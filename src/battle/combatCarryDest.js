@@ -2,19 +2,20 @@
 // Combat のメソッド群：運ばれる先（2026-12-01。数値は balance.carryDest）
 //   運べる子（抱えて運ぶ子・泉の運び手）は、その階にある「運ぶ先」へ主人公を運ぶ。子ごとに好きな行き先がある（prefer）
 //     fountain：捧げの泉（combatFountain.js。泉の中で絞られる）
-//     horse：お仕置き部屋の木馬（夢見の屋敷）。乗せられて動けず、そのあいだ毎ターンこぼれる。すぐに、ハートの檻が降りる
-//     cauldron：魔女の研究室の大釜（夢見の屋敷）。湯気で、体が変わるくじを続けて引かされ、小さくされて、こぼれる
+//     cauldron：魔女の研究室の大釜（夢見の屋敷）。湯気で体を変えられ、経験値を大釜に溶かされる。
+//               大釜に溜まった経験値が summonDrops つぶんを超えると、研究室の真ん中の魔法陣から、強い子が召喚される
+//   2026-12-02：運ぶ演出を大きく（抱え上げ・行き先の印と道すじ・運ばれながらしたたる雫・着いた瞬間）。
+//     限界のあいだに運ばれると、着いた先の場面のあと、そのまま果てさせられる（果てた経験値は、泉・大釜に捧げられる）
 import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
 import { DECO } from '../dungeon/generate.js';
-import { FLOOR_TRAPS } from '../data/floorTraps.js';
+import { ENEMIES_BY_ID } from '../data/enemies.js';
 
 const D = (c) => c.B.carryDest ?? {};
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const DIRS8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 const LOOK = {
-  horse: { color: '#ff4fa3', ready: '「お仕置きの時間♡」抱え上げる構え', sub: '次の番、お仕置き部屋の木馬まで運ばれ、乗せられる（動けず、毎ターンこぼれ、ハートの檻が降りる）',
-    lines: ['お仕置き部屋へ、行きましょうね♡', '悪い子は、木馬の上♡', 'ほら、暴れないの……お仕置きなんだから'] },
-  cauldron: { color: '#9b6bff', ready: '「お薬の時間よ♡」抱え上げる構え', sub: '次の番、魔女の大釜まで運ばれ、湯気で体を変えられる（くじを続けて引かされ、小さくされて、こぼれる）',
+  fountain: { color: '#ff7ab8', label: '捧げの泉', lines: ['泉まで、連れてってあげる♡', 'あそこで、ぜーんぶ絞ってあげる♡ ……暴れないで？', '泉に、ご奉仕しよっか♡'] },
+  cauldron: { label: '魔女の大釜', color: '#9b6bff', ready: '「お薬の時間よ♡」抱え上げる構え', sub: '次の番、魔女の大釜まで運ばれ、湯気で体を変えられる（くじを続けて引かされ、小さくされて、こぼれる）',
     lines: ['大釜の湯気、たっぷり浴びましょうね♡', 'お薬の時間よ……いい子にしてて', 'どんな体になるか、楽しみ♡'] }
 };
 
@@ -25,9 +26,9 @@ export const carryDestMethods = {
     const map = ex.map;
     if (dest === 'fountain') {
       const f = this.fountain?.();
-      return f ? [{ dest, target: { x: f.x, y: f.y }, at: f }] : [];
+      return f ? [{ dest, target: this.fountainSide?.() ?? { x: f.x, y: f.y }, at: f }] : [];
     }
-    const want = dest === 'horse' ? DECO.HORSE : dest === 'cauldron' ? DECO.CAULDRON : null;
+    const want = dest === 'cauldron' ? DECO.CAULDRON : null;
     if (want == null || !ex.mansion) return [];
     const out = [];
     for (let k = 0; k < map.deco.length; k++) {
@@ -56,7 +57,7 @@ export const carryDestMethods = {
   carryDestFor(e) {
     const C = D(this);
     const hero = this.exp.hero;
-    const all = ['fountain', 'horse', 'cauldron'].flatMap((d) => this.carryDestSpots(d));
+    const all = ['fountain', 'cauldron'].flatMap((d) => this.carryDestSpots(d));
     const near = all.filter((s) => { const d = chebyshev(s.target.x, s.target.y, hero.tx, hero.ty); return d >= 1 && d <= (C.seek ?? Infinity) && this.carryWalkDist(s.target) <= (C.steps ?? Infinity) + 1; });   // 2026-12-01：距離の上限は無し（道のつながった先なら、どこへでも）
     if (!near.length) return null;
     const pref = C.prefer?.[e.speciesId];
@@ -74,6 +75,7 @@ export const carryDestMethods = {
     if (Math.random() >= (D(this).chance ?? 0.3)) return null;
     const L = LOOK[spot.dest];
     e.tactic = { kind: 'carry', dest: spot.dest, target: spot.target, at: (this.exp.turnCount ?? 0) + 1 };
+    this.carryMarkDest(spot.dest, this.carryDestPoint(spot.dest, spot), { life: 2.4 });   // 行き先の印（2026-12-02）
     const b = this.body(e);
     this.fx({ type: 'callout', delay: 0.2, x: b.x, y: this.head(e).y - 50, text: L.ready, color: L.color, size: 18, life: 1.8, rise: 6 });
     this.emit('se', { id: 'warning', tx: e.tx, ty: e.ty, gain: 0.7 });
@@ -87,11 +89,12 @@ export const carryDestMethods = {
     if (!spot) return this.carryHero?.(e);
     const L = LOOK[tac.dest];
     this.speak(e, pick(L.lines));
-    return this.carryHeroTo(e, spot.target, { label: tac.dest === 'horse' ? 'お仕置き部屋へ' : '魔女の大釜へ', color: L.color, arrive: () => (tac.dest === 'horse' ? this.horseRide(e, spot) : this.cauldronBrew(e, spot)) });
+    const limit = Boolean(this.limitOn?.());
+    return this.carryHeroTo(e, spot.target, { label: '魔女の大釜へ', color: L.color, dest: 'cauldron', destAt: this.carryDestPoint('cauldron', spot), limit, arrive: () => this.cauldronBrew(e, spot, { limit }) });
   },
 
   /** 主人公を抱えて、target まで運ぶ（1 マスずつ。女の子がそばについて歩く）。着いたら arrive */
-  carryHeroTo(e, target, { label = '', color = '#ff9fd0', arrive = null } = {}) {
+  carryHeroTo(e, target, { label = '', color = '#ff9fd0', arrive = null, dest = null, destAt = null, limit = false } = {}) {
     const C = D(this);
     const ex = this.exp;
     const hero = ex.hero;
@@ -117,8 +120,21 @@ export const carryDestMethods = {
     }
     const step = Math.min(C.stepSec ?? 0.28, (C.maxSec ?? 4) / Math.max(1, path.length));
     const hb = this.body(hero);
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: `抱え上げられて……${label}運ばれていく`, color, size: 22, life: 1.4 + step * path.length });
+    const T = this.B.tile.size;
+    // 2026-12-02：抱え上げ（足もとのハートの紋様・ふわっと浮くハート・主人公がびくっと）
+    this.emit('anim', { unit: hero, tag: 'hit' });
+    if (ex.units.includes(e)) this.emit('anim', { unit: e, tag: 'attack' });
+    this.fx({ type: 'glyph', x: hb.x, y: hb.y + 34, style: 'heart', color, sub: '#ffd6ec', r: 64, life: 1.0, spin: 2.5 });
+    this.fx({ type: 'burst', x: hb.x, y: hb.y - 10, shapes: ['heart', 'heartLine'], colors: [color, '#ffffff', '#ffd6ec'], count: 20, speed: [40, 120], size: [4, 9], life: 0.9, gravity: -120, glow: true });
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 150, text: '抱え上げられた――', color, size: 28, life: 1.3, wobble: 0.05 });
+    this.fx({ type: 'callout', delay: 0.35, x: hb.x, y: this.head(hero).y - 116, text: `${label}運ばれていく${limit ? '（限界……着いた先で、果てさせられる）' : ''}`, color: limit ? '#ff2d86' : '#ffd6ec', size: 18, life: 1.2 + step * path.length });
     this.emit('se', { id: 'carryLift', gain: 0.9 });
+    // 行き先の印と、そこまでの道すじ（足もとに、ハートの点が順に灯る）
+    if (dest && destAt) this.carryMarkDest(dest, destAt, { life: 0.6 + step * path.length + 1.2, big: true });
+    path.forEach((p, i) => {
+      if (i % 2 && i !== path.length - 1) return;
+      this.fx({ type: 'ring', delay: 0.15 + 0.025 * i, x: p.x * T + T / 2, y: p.y * T + T - 10, r: 10, squash: 0.45, color, width: 3, alpha: 0.85, life: 0.4 + step * i });
+    });
     const done = () => {
       if (this.defeated || this.bound) return;
       // 2026-12-01：途中で、ついて歩けなかった（主人公のいたマスがふさがっていた）なら、主人公のとなりへ寄せる
@@ -129,7 +145,13 @@ export const carryDestMethods = {
       }
       if (ex.units.includes(e)) e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
       ex.refresh?.();
-      if (chebyshev(hero.tx, hero.ty, target.x, target.y) <= 1) arrive?.();
+      const ok = chebyshev(hero.tx, hero.ty, target.x, target.y) <= 1;
+      // 着いた（2026-12-02）：行き先の大きな輪・どさっ（文字は、着いた先の場面が出すので、ここでは出さない）
+      if (ok && destAt) {
+        this.fx({ type: 'ring', x: destAt.x, y: destAt.y + 8, r: 90, squash: 0.5, color, width: 5, alpha: 0.9, life: 0.7 });
+        this.fx({ type: 'burst', x: destAt.x, y: destAt.y - 20, shapes: ['heart', 'bubble'], colors: [color, '#ffffff'], count: 18, speed: [60, 160], size: [4, 9], life: 0.8, gravity: 120, glow: true });
+      }
+      if (ok) arrive?.();
     };
     if (!path.length) { done(); return 0; }
     ex.holdBusy(step * path.length + 0.2);
@@ -152,51 +174,15 @@ export const carryDestMethods = {
         }
         e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
         this.emit('se', { id: 'heelStep', tx: e.tx, ty: e.ty, gain: 0.8 });
+        // 運ばれながら：揺れるたびにハートがこぼれ、雫が行き先へしたたっていく（捧げられる前ぶれ）
+        const ph = { x: p.x * T + T / 2, y: p.y * T + T / 2 };
+        this.fx({ type: 'burst', x: ph.x, y: ph.y - 34, shapes: ['heart'], colors: [color, '#ffffff'], count: 3, speed: [20, 60], size: [3, 6], life: 0.6, gravity: -60 });
+        if (destAt && i % 2 === 0) this.fx({ type: 'flow', from: { x: ph.x, y: ph.y - 20 }, to: destAt, shapes: ['dot', 'drop'], colors: ['#9fe3ff', color, '#ffffff'], count: 3, size: [3, 5], life: 0.5, arc: 40, glow: true });
+        if (i > 0 && i % 4 === 0 && ex.units.includes(e)) this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 30, text: pick(['えっほ♡', 'よいしょ♡', 'もうすぐよ♡', 'あばれないの♡']), color, size: 13, life: 0.7, rise: 8 });
         if (i === path.length - 1) this.later(0.15, done);
       });
     });
     return path.length;
-  },
-
-  // ---------------- お仕置き部屋の木馬 ----------------
-  /** 木馬に乗せられる：turns ターン動けず、そのあいだ毎ターンこぼれ、我慢を削られる。すぐに、ハートの檻が降りる */
-  horseRide(e, spot) {
-    const C = D(this).horse ?? {};
-    const run = this.save.currentRun;
-    const hero = this.exp.hero;
-    const hb = this.body(hero);
-    const hy = this.head(hero).y;
-    const turns = C.turns ?? 4;
-    run.horseRide = { by: e.id, until: (this.exp.turnCount ?? 0) + turns };
-    this.handleEvents(this.conditions.addStatus('pinned', turns), e, null);
-    const T = this.B.tile.size;
-    const hp = { x: spot.at.x * T + T / 2, y: spot.at.y * T + T / 2 };
-    this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 20 }, to: hp, shapes: ['heart'], colors: ['#ff4fa3', '#ffffff'], count: 10, size: [4, 8], life: 0.4, arc: 30 });
-    this.fx({ type: 'glyph', x: hb.x, y: hb.y + 40, style: 'heart', color: '#ff4fa3', sub: '#ffd6ec', r: 100, life: 1.8, spin: 2 });
-    for (let k = 0; k < 3; k++) this.fx({ type: 'ring', delay: 0.15 * k, x: hb.x, y: hb.y + 10, r: 80 + 50 * k, squash: 0.5, color: k % 2 ? '#ffffff' : '#ff4fa3', width: 5 - k, alpha: 0.9, life: 1.0 });
-    this.fx({ type: 'callout', x: hb.x, y: hy - 160, text: 'お仕置き部屋の木馬に、乗せられた――', color: '#ff4fa3', size: 32, life: 2.4, wobble: 0.04 });
-    this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: hy - 120, text: `${turns} ターン降りられない（毎ターンこぼれる）……そして、ハートの檻が降りてくる`, color: '#ffd6ec', size: 18, life: 2.8 });
-    this.emit('se', { id: 'leashTug', gain: 1 });
-    this.emit('se', { id: 'hipBounce', delay: 0.3, gain: 0.9 });
-    this.charmStrike?.(e, this.exp.units.includes(e) ? (e.speciesId === 'hoseOnee' ? 'foot' : 'hip') : 'hip', { beats: 3, gapSec: 0.6, size: 460, firstBeat: 0.4, power: 3, motion: 'grind', sound: false });
-    this.later(0.9, () => { if (!this.defeated) this.trapCageStart?.({ ...FLOOR_TRAPS.heartCage, label: 'ハートの檻（お仕置き）' }); });
-    this.emit('log', 'girlNote', { text: `${e.name}に、お仕置き部屋の木馬まで運ばれて乗せられた（${turns} ターン動けず、毎ターンこぼれる。ハートの檻が降りた）` });
-  },
-
-  /** 木馬の上（1 ターンごと。mansionTurn から）：揺らされて、こぼれる */
-  horseTurn() {
-    const run = this.save.currentRun;
-    const r = run.horseRide;
-    if (!r) return;
-    if ((this.exp.turnCount ?? 0) > r.until || this.defeated) { run.horseRide = null; return; }
-    const C = D(this).horse ?? {};
-    const e = this.exp.units.find((u) => u.id === r.by && u.hp > 0) ?? null;
-    this.spillFrom?.(e, C.spill ?? 1, { near: true, noCallout: true, label: '木馬に揺らされて、こぼれた', log: '木馬の上で揺らされて、経験値がこぼれた' });
-    if (e) this.gimmickDrain?.(e, C.mpRate ?? 0.04, 'hip', '木馬', { quiet: true });
-    const hb = this.body(this.exp.hero);
-    this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 60, text: pick(['ぎっこん……♡', 'ばったん……♡', 'ゆさっ、ゆさっ♡']), color: '#ff4fa3', size: 18, life: 0.9, rise: 10 });
-    this.emit('se', { id: 'hipBounce', gain: 0.7 });
-    if (e && Math.random() < 0.4) this.speak(e, pick(['ほら、もっと揺れて♡', 'お仕置き、まだ終わらないよ？', 'こぼれてる、こぼれてる♡']));
   },
 
   // ---------------- 魔女の大釜 ----------------
@@ -206,7 +192,7 @@ export const carryDestMethods = {
    *   ②材料：魔女がかき混ぜながら、材料をひとつずつ入れる（rolls 回。同じ材料は続けない）。材料の色の湯気が主人公にかかり、体が変わる
    *   ③できあがり：湯気がはじけ、とろけて、こぼれる。場面のあいだ、主人公は動けない
    */
-  cauldronBrew(e, spot) {
+  cauldronBrew(e, spot, { limit = false } = {}) {
     const C = D(this).cauldron ?? {};
     const run = this.save.currentRun;
     const ex = this.exp;
@@ -264,6 +250,8 @@ export const carryDestMethods = {
           this.fx({ type: 'callout', delay: 0.4, x: h.x, y: hy() - 96 - 22 * (i % 2), text: g.text, color: g.color, size: 19, life: 1.4, wobble: 0.05 });
           this.emit('se', { id: 'shrinkDown', delay: 0.4, gain: 0.6 });
           this.later(0.4, () => { if (!this.defeated) g.fn(); });
+          // 2026-12-02：材料といっしょに、経験値が大釜へ溶かされる（捧げもの）
+          this.later(0.6, () => { if (!this.defeated) this.cauldronPour(e, spot, C.pourDrops ?? 2); });
         });
         if (i === 0) this.later(0.5, () => say(['まずは、これ♡', 'ひとつめ……どこが変わるかしら♡']));
         else if (i === rolls - 1) this.later(0.5, () => say(['仕上げに、これ♡', '最後のひとつまみ……♡']));
@@ -277,9 +265,188 @@ export const carryDestMethods = {
       this.fx({ type: 'wash', color: '#9b6bff', alpha: 0.22, mode: 'edge', life: 1.6, inSec: 0.15 });
       this.fx({ type: 'callout', x: h.x, y: hy() - 150, text: 'ぐつぐつ……できあがり♡', color: '#ff9fd0', size: 30, life: 2.0, wobble: 0.05 });
       this.emit('se', { id: 'heartBurst', gain: 0.9 });
-      this.spillFrom?.(e, C.spill ?? 3, { piece: true, label: '大釜で、とろけて……こぼれた', log: '魔女の大釜で煮られて、経験値と技能がこぼれた' });
-      this.later(0.5, () => say(['あら、ずいぶん素直な体になったわね♡', 'よく煮えました♡ ……こんなに、こぼして', 'ちいさくて、とろとろ。……かわいい♡']));
+      this.cauldronPour(e, spot, C.finalDrops ?? 4, { final: true });   // 2026-12-02：とろけた経験値は、ぜんぶ大釜へ（床にはこぼさない）
+      this.later(0.5, () => say(['あら、ずいぶん素直な体になったわね♡', 'よく煮えました♡ ……大釜が、あなたの味でいっぱい', 'ちいさくて、とろとろ。……かわいい♡']));
+      if (limit) this.later(1.3, () => this.carryLimitClimax(e, 'cauldron', spot));   // 限界：そのまま、大釜のそばで果てさせられる
     });
-    this.emit('log', 'girlNote', { text: `${e.name}に、魔女の大釜まで運ばれて、浸けられた（小さくされ、材料を ${rolls} つ入れられて体を変えられ、こぼれた）` });
+    this.emit('log', 'girlNote', { text: `${e.name}に、魔女の大釜まで運ばれて、浸けられた（小さくされ、材料を ${rolls} つ入れられて体を変えられ、経験値を大釜に溶かされた）` });
+  },
+
+  // ---------------- 行き先の印・捧げもの（2026-12-02） ----------------
+  /** 行き先の、画面の上の点（泉の水面・大釜の口） */
+  carryDestPoint(dest, spot) {
+    if (dest === 'fountain') return this.fountainPoint?.() ?? null;
+    const T = this.B.tile.size;
+    const at = spot?.at ?? spot;
+    return at ? { x: at.x * T + T / 2, y: at.y * T + T / 2 - 10 } : null;
+  },
+
+  /** 行き先の印：光の柱・輪・「▼ 捧げの泉」。big：運んでいるあいだ（大きく、長く） */
+  carryMarkDest(dest, at, { life = 2.0, big = false } = {}) {
+    if (!at) return;
+    const L = LOOK[dest] ?? {};
+    const col = L.color ?? '#ff9fd0';
+    this.fx({ type: 'tileMark', x: at.x, y: at.y + 40, color: col, life, alpha: 0.85 });
+    this.fx({ type: 'beam', from: { x: at.x, y: at.y + 14 }, to: { x: at.x, y: at.y - (big ? 220 : 150) }, color: col, width: big ? 16 : 10, life: Math.min(life, 1.6) });
+    for (let k = 0; k < (big ? 3 : 2); k++) this.fx({ type: 'ring', delay: 0.2 * k, x: at.x, y: at.y + 10, r: 40 + 24 * k, squash: 0.5, color: k % 2 ? '#ffffff' : col, width: 3, alpha: 0.85, life: Math.min(life, 1.4) });
+    this.fx({ type: 'callout', x: at.x, y: at.y - (big ? 120 : 80), text: `▼ ${L.label ?? ''}`, color: col, size: big ? 20 : 16, life, rise: 0 });
+  },
+
+  // ---------------- 大釜の中身（その階のあいだ。大釜ごと） ----------------
+  /** その大釜の中身 { x, y, exp, need }（階が変わると、空に） */
+  cauldronPot(spot) {
+    const run = this.save.currentRun;
+    const floor = run.floor ?? 0;
+    if (!run.cauldronPots || run.cauldronPots.floor !== floor) run.cauldronPots = { floor, pots: {} };
+    const at = spot.at ?? spot;
+    const key = `${at.x},${at.y}`;
+    const C = D(this).cauldron ?? {};
+    const need = Math.max(1, Math.round(this.expForLevels(this.spillLevels()) * (C.summonDrops ?? 16)));
+    const pot = (run.cauldronPots.pots[key] ??= { x: at.x, y: at.y, exp: 0, need });
+    pot.need = need;
+    return pot;
+  },
+
+  /** 経験値を drops つぶん、主人公から大釜へ溶かす（雫が大釜へ飛びこむ・大釜の中身が増える） */
+  cauldronPour(e, spot, drops, { final = false } = {}) {
+    const hero = this.exp.hero;
+    const amount = this.expForLevels(Math.max(1, Math.round(this.spillLevels() * drops)));
+    const res = this.drainHeroExp(0, { exact: amount, quiet: true });
+    const lost = res?.lost ?? 0;
+    if (lost <= 0) return 0;
+    this.cauldronAdd(spot, lost, { from: this.body(hero), final, by: e });
+    return lost;
+  },
+
+  /** 大釜の中身を増やす（演出つき）。溜まりきったら、召喚 */
+  cauldronAdd(spot, lost, { from = null, final = false, by = null } = {}) {
+    const pot = this.cauldronPot(spot);
+    pot.exp += lost;
+    const cp = this.carryDestPoint('cauldron', spot);
+    const hero = this.exp.hero;
+    if (from) this.fx({ type: 'flow', from: { x: from.x, y: from.y - 30 }, to: cp, shapes: ['dot', 'drop', 'heart'], colors: ['#9fe3ff', '#c9a6ff', '#ffffff'], count: final ? 22 : 12, size: [4, 8], life: 0.45, arc: 60, glow: true });
+    this.fx({ type: 'burst', delay: 0.4, x: cp.x, y: cp.y - 10, shapes: ['bubble', 'heart'], colors: ['#9b6bff', '#c9a6ff', '#ffffff'], count: final ? 20 : 10, speed: [30, 100], size: [3, 8], life: 0.8, gravity: -80, glow: true });
+    const pct = Math.min(100, Math.round((pot.exp / pot.need) * 100));
+    this.fx({ type: 'callout', delay: 0.45, x: cp.x, y: cp.y - 70, text: `経験値 ${lost} が、大釜に溶けた……（大釜 ${pct}%）`, color: '#c9a6ff', size: final ? 18 : 15, life: 1.4, rise: 8 });
+    if (final) {
+      const hb = this.body(hero);
+      this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: this.head(hero).y - 116, text: 'とろけた経験値が、ぜんぶ大釜へ……捧げられた', color: '#e8d8ff', size: 18, life: 2.0 });
+    }
+    this.emit('se', { id: 'spillGulp', delay: 0.4, gain: 0.8, params: { size: final ? 3 : 2, web: false } });
+    if (pot.exp >= pot.need) this.later(final ? 1.0 : 0.6, () => this.cauldronSummon(spot, by));
+    this.emit('persist');
+    this.exp.refresh?.();
+  },
+
+  /**
+   * 召喚：大釜に溜まった経験値が満ちると、研究室の真ん中の魔法陣から、強い子が現れる（大釜は空に）。
+   *   balance.carryDest.cauldron.summon：species（候補）・levelAdd・boost・traits（エリートの能力の数）
+   */
+  cauldronSummon(spot, by = null) {
+    const pot = this.cauldronPot(spot);
+    if (pot.exp < pot.need || this.defeated) return null;
+    const S = (D(this).cauldron ?? {}).summon ?? {};
+    const ex = this.exp;
+    const map = ex.map;
+    // 大釜にいちばん近い魔法陣の、真ん中（まわりの魔法陣がいちばん多いマス）
+    const at = spot.at ?? spot;
+    let best = null;
+    for (let k = 0; k < map.deco.length; k++) {
+      if (map.deco[k] !== DECO.RUNE) continue;
+      const x = k % map.w;
+      const y = (k - x) / map.w;
+      let n = 0;
+      for (const [dx, dy] of DIRS8) if (map.deco[(y + dy) * map.w + x + dx] === DECO.RUNE) n += 1;
+      const score = n * 100 - chebyshev(x, y, at.x, at.y);
+      if (!best || score > best.score) best = { x, y, score };
+    }
+    const c = best ?? { x: at.x, y: at.y };
+    const cell = ex.walk(c.x, c.y) && !ex.unitAt(c.x, c.y) ? c : ex.freeNear?.(c.x, c.y);
+    if (!cell) return null;
+    const list = (S.species ?? ['glassSaint']).filter((id) => ENEMIES_BY_ID[id]);
+    const id = list[Math.floor(Math.random() * list.length)] ?? 'glassSaint';
+    pot.exp -= pot.need;
+    pot.summons = (pot.summons ?? 0) + 1;
+    const u = ex.spawnEnemy(id, cell.x, cell.y);
+    if (!u) return null;
+    u.level += S.levelAdd ?? 8;
+    u.girlBoost = (u.girlBoost ?? 1) * (S.boost ?? 1.3);
+    u.lured = true;
+    u.summoned = true;
+    for (let i = 0; i < (S.traits ?? 2); i++) this.makeElite?.(u, null);
+    // 演出：大釜から魔法陣へ光が流れ、魔法陣が開いて、光の柱の中から現れる
+    const T = this.B.tile.size;
+    const cp = this.carryDestPoint('cauldron', spot);
+    const rp = { x: cell.x * T + T / 2, y: cell.y * T + T / 2 };
+    const th = this.theme(u);
+    this.fx({ type: 'flow', from: cp, to: { x: rp.x, y: rp.y - 10 }, shapes: ['bubble', 'star', 'heart'], colors: ['#9b6bff', '#c9a6ff', '#ffffff'], count: 30, size: [5, 10], life: 0.8, arc: 80, glow: true });
+    this.fx({ type: 'glyph', delay: 0.5, x: rp.x, y: rp.y + 30, style: 'heart', color: '#9b6bff', sub: '#ffd36b', r: 130, life: 2.4, spin: 3 });
+    for (let k = 0; k < 4; k++) this.fx({ type: 'ring', delay: 0.6 + 0.15 * k, x: rp.x, y: rp.y + 20, r: 70 + 50 * k, squash: 0.5, color: k % 2 ? '#ffd36b' : '#9b6bff', width: 6 - k, alpha: 0.9, life: 1.0 });
+    this.fx({ type: 'beam', delay: 0.9, from: { x: rp.x, y: rp.y + 20 }, to: { x: rp.x, y: rp.y - 320 }, color: '#c9a6ff', width: 40, life: 1.4 });
+    this.fx({ type: 'beam', delay: 1.0, from: { x: rp.x, y: rp.y + 20 }, to: { x: rp.x, y: rp.y - 320 }, color: '#ffffff', width: 14, life: 1.2 });
+    this.fx({ type: 'burst', delay: 1.1, x: rp.x, y: rp.y - 30, shapes: ['star', 'heart', 'bubble'], colors: ['#9b6bff', '#ffd36b', th.main, '#ffffff'], count: 50, speed: [100, 300], size: [5, 12], life: 1.3, gravity: 60, glow: true });
+    this.fx({ type: 'callout', delay: 0.2, x: rp.x, y: rp.y - 150, text: '大釜が、満ちた……魔法陣が、ひらく', color: '#c9a6ff', size: 22, life: 2.0 });
+    this.fx({ type: 'callout', delay: 1.1, x: rp.x, y: rp.y - 116, text: `${u.name}が、召喚された――！`, color: th.main, size: 30, life: 2.6, wobble: 0.05 });
+    this.fx({ type: 'callout', delay: 1.6, x: rp.x, y: rp.y - 84, text: `あなたの経験値でできた子（Lv ${u.level}・とても強い）`, color: '#ffd36b', size: 16, life: 2.6 });
+    this.emit('se', { id: 'ultimateCharge', tx: cell.x, ty: cell.y, gain: 1 });
+    this.emit('se', { id: 'heartBurst', delay: 1.0, tx: cell.x, ty: cell.y, gain: 1 });
+    this.emit('anim', { unit: u, tag: 'skill_signature' });
+    this.later(1.6, () => { if (ex.units.includes(u)) this.speak(u, pick(['……あなたの味がする♡ ふふ、わたし、あなたからできてるのね', 'ありがとう、ごちそうさま♡ ……じゃあ、もっと、ちょうだい？', 'はじめまして、ご主人さま♡ ……わたしを作ったぶん、返してもらうね'])); });
+    if (by && ex.units.includes(by)) this.later(2.2, () => { if (ex.units.includes(by)) this.speak(by, pick(['できたわ♡ あなたの経験値の、いちばん強いところ', 'ほら、あの子……あなたが作ったのよ♡'])); });
+    this.emit('log', 'girlNote', { text: `大釜に溶かされた経験値が満ちて、魔法陣から${u.name}（Lv ${u.level}）が召喚された（とても強い。大釜は空に）` });
+    this.emit('persist');
+    ex.refresh?.();
+    return u;
+  },
+
+  // ---------------- 限界：運ばれた先で、果てさせられる（2026-12-02） ----------------
+  /**
+   * 限界のあいだに運ばれた：着いた先の場面のあと、運んだ子が、そのまま果てさせる（その子のシーン）。
+   *   果てて吸われた経験値は、その子ではなく、泉・大釜に捧げられる（carryOfferPulse）
+   */
+  carryLimitClimax(e, dest, spot = null) {
+    if (this.defeated || this.bound || this.solo || !this.limitOn?.() || !this.exp.units.includes(e)) return false;
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const L = LOOK[dest] ?? {};
+    const at = this.carryDestPoint(dest, spot);
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 150, text: dest === 'fountain' ? '泉に捧げながら……果てさせられる' : '大釜のそばで……果てさせられる', color: '#ff2d86', size: 26, life: 2.2, wobble: 0.06 });
+    if (at) this.fx({ type: 'beam', from: { x: hb.x, y: hb.y - 30 }, to: at, color: L.color ?? '#ff9fd0', width: 8, life: 1.4 });
+    this.speak(e, pick(dest === 'fountain'
+      ? ['もう限界でしょ？ ……泉に、ぜんぶ出しちゃお♡', 'ここで果てたら、泉がよろこぶよ♡ ……ほら', 'みんなのために、出して？ ……泉の中に♡']
+      : ['仕上げは、あなた自身♡ ……大釜に、ぜんぶ', 'ほら、限界。……大釜に、果ててちょうだい♡', 'いい材料になるわ♡ ……出しなさい']));
+    let ok = false;
+    this.begging = true;   // 限界の決まりの外（運ばれた先で、その子が果てさせる）
+    try {
+      ok = this.startSoloScene([e], { kind: 'skill', skillName: dest === 'fountain' ? '泉への捧げ' : '大釜への捧げ', caption: `${L.label ?? ''}に、捧げられる` });
+    } finally { this.begging = false; }
+    if (ok && this.solo) this.solo.offer = { dest, spot, at };
+    this.emit('log', 'girlNote', { text: `限界のまま${L.label ?? ''}まで運ばれて、${e.name}に果てさせられた（果てて吸われた経験値は、${L.label ?? ''}に捧げられる）` });
+    return ok;
+  },
+
+  /** 果てているあいだ（soloClimaxSecond から）：吸われた経験値を、泉・大釜に捧げる */
+  carryOfferPulse(offer, res) {
+    if (!offer || !(res?.lost > 0)) return;
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    if (offer.dest === 'cauldron' && offer.spot) {
+      this.cauldronAdd(offer.spot, res.lost, { from: hb });
+      return;
+    }
+    const f = this.fountain?.();
+    if (!f || !offer.at) return;
+    f.offered = (f.offered ?? 0) + 1;
+    const pts = {};
+    for (const [k, v] of Object.entries(this.B.fountain?.offerPts ?? { charm: 1, cruel: 1, tease: 1 })) pts[k] = v;
+    const seen = new Set();
+    for (const u of this.exp.units) {
+      if (u.kind !== 'enemy' || u.hp <= 0 || u.decoyOf || seen.has(u.speciesId)) continue;
+      seen.add(u.speciesId);
+      this.treeGain?.(u, pts, u);
+    }
+    this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 30 }, to: offer.at, shapes: ['dot', 'drop', 'heart'], colors: ['#9fe3ff', '#ff7ab8', '#ffffff'], count: 14, size: [4, 8], life: 0.45, arc: 60, glow: true });
+    this.fx({ type: 'ring', delay: 0.4, x: offer.at.x, y: offer.at.y + 6, r: 50, squash: 0.5, color: '#ff9fd0', width: 3, alpha: 0.8, life: 0.6 });
+    this.fx({ type: 'callout', delay: 0.4, x: offer.at.x, y: offer.at.y - 60, text: `経験値 ${res.lost} が、泉に捧げられた（捧げもの ${f.offered}）`, color: '#ff9fd0', size: 14, life: 1.0, rise: 8 });
   }
 };

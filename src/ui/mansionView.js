@@ -234,7 +234,7 @@ export function drawMansionWall(view, g, map, x, y, face, time) {
   if (d === DECO.HEDGE) return view.drawMeadowHedge(g, x, y, time);
   if (d === DECO.CAULDRON) return drawCauldron(g, x, y, T, time);
   if (d === DECO.SHRINE) return drawShrine(g, x, y, T);
-  if (d === DECO.PEW || d === DECO.PIANO || d === DECO.HORSE || d === DECO.COG || d === DECO.LEAF || d === DECO.SHEET || d === DECO.WARDROBE || d === DECO.BED) return drawProp(g, map, x, y, T, d, time, face);
+  if (d === DECO.PEW || d === DECO.PIANO || d === DECO.COG || d === DECO.LEAF || d === DECO.SHEET || d === DECO.WARDROBE || d === DECO.BED) return drawProp(g, map, x, y, T, d, time, face);
   if (d === DECO.PORTRAIT) { drawMansionWall(view, g, { ...map, deco: { [y * map.w + x]: 0 }, w: map.w }, x, y, face, time); return drawPortrait(g, x, y, T, time); }
   const px = x * T;
   const py = y * T;
@@ -273,11 +273,6 @@ function drawProp(g, map, x, y, T, d, time, face) {
     g.fillStyle = '#141018'; g.fillRect(px + 2, py + 8, T - 4, T - 20);
     g.fillStyle = '#ffffff'; g.fillRect(px + 4, py + T - 18, T - 8, 6);
     g.fillStyle = '#141018'; for (let s = 8; s < T - 6; s += 7) g.fillRect(px + s, py + T - 18, 3, 4);
-  } else if (d === DECO.HORSE) {
-    g.fillStyle = '#7a4a2a'; g.fillRect(px + 8, py + 22, T - 16, 10);
-    g.beginPath(); g.moveTo(px + 8, py + 22); g.lineTo(px + T / 2, py + 10); g.lineTo(px + T - 8, py + 22); g.closePath(); g.fill();
-    g.fillStyle = '#4a2c18'; g.fillRect(px + 10, py + 32, 4, 16); g.fillRect(px + T - 14, py + 32, 4, 16);
-    g.strokeStyle = '#ff4fa3'; g.lineWidth = 2; g.beginPath(); g.arc(px + T - 10, py + 14, 6, 0, Math.PI * 2); g.stroke();
   } else if (d === DECO.COG) {
     g.translate(px + T / 2, py + T / 2); g.rotate(time * 0.3);
     g.fillStyle = '#8a7040';

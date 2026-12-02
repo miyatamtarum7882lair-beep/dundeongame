@@ -6,7 +6,7 @@
 //   ・泉のそば：となりに立つと、毎ターン雫が 1 つぶん泉へしたたる。泉の中に立つと、もっとこぼれ、我慢も削られる
 //   ・蹴り飛ばし（combatSpite）：泉が届く所にあれば、女の子は雫を泉へ蹴りこむ
 //   ・泉へ運ぶ（combatTactics の抱えて運ぶ）：主人公を運べる子は、予告のあと、主人公を泉まで運び、泉の中で思いっきり絞る（fountainSqueeze）
-import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
+import { chebyshev } from '../dungeon/gridMath.js';
 
 const F = (c) => c.B.fountain ?? {};
 const DIRS8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
@@ -186,82 +186,39 @@ export const fountainMethods = {
     if (d < 1 || d > (C.seek ?? Infinity) || Math.random() >= (C.carryChance ?? 0.3)) return null;
     if ((this.carryWalkDist?.({ x: f.x, y: f.y }) ?? 0) > (C.steps ?? Infinity) + 1) return null;   // 2026-12-01：距離の上限は無し（道のつながった泉なら、どこからでも）
     e.tactic = { kind: 'carry', fountain: true, at: (this.exp.turnCount ?? 0) + 1 };
+    this.carryMarkDest?.('fountain', this.fountainPoint(), { life: 2.4 });   // 行き先の印（2026-12-02）
     const b = this.body(e);
     this.fx({ type: 'callout', delay: 0.2, x: b.x, y: this.head(e).y - 50, text: '「泉まで、連れてってあげる♡」抱え上げる構え', color: this.theme(e).main, size: 18, life: 1.8, rise: 6 });
     this.emit('se', { id: 'warning', tx: e.tx, ty: e.ty, gain: 0.7 });
     return { kind: 'carry', sub: '次の番、抱えて泉まで運ばれ、泉の中で絞られる（経験値も能力も、女の子みんなのものに）' };
   },
 
-  /** 主人公を抱えて、泉の中まで運ぶ。着いたら、絞る */
+  /** 泉のとなりの、空いた床（主人公から道なりでいちばん近い）。無ければ null */
+  fountainSide() {
+    const f = this.fountain();
+    const ex = this.exp;
+    if (!f) return null;
+    const list = DIRS8.map(([dx, dy]) => ({ x: f.x + dx, y: f.y + dy })).filter((p) => ex.walk(p.x, p.y) && (!ex.unitAt(p.x, p.y) || ex.unitAt(p.x, p.y) === ex.hero));
+    if (!list.length) return null;
+    return list.map((p) => ({ p, d: this.carryWalkDist?.(p) ?? 0 })).sort((a, b) => a.d - b.d)[0].p;
+  },
+
+  /** 主人公を抱えて、泉の中まで運ぶ。着いたら、絞る（2026-12-02：運ぶ本体は combatCarryDest.carryHeroTo。演出・行き先の印・限界） */
   fountainCarry(e) {
     const f = this.fountain();
-    const C = F(this);
-    const ex = this.exp;
-    const hero = ex.hero;
     if (!f) return 0;
-    const free = (x, y) => ex.walk(x, y) && (!ex.unitAt(x, y) || ex.unitAt(x, y) === hero);
-    const dist = bfsDistances(ex.map.w, ex.map.h, (x, y) => ex.walk(x, y), f.x, f.y);
-    const at = (x, y) => dist[y * ex.map.w + x];
-    const path = [];
-    let cx = hero.tx;
-    let cy = hero.ty;
-    for (let i = 0; i < (C.steps ?? Infinity) && at(cx, cy) > 0; i++) {
-      let best = null;
-      for (const [dx, dy] of DIRS8) {
-        const nx = cx + dx;
-        const ny = cy + dy;
-        const d = at(nx, ny);
-        if (d < 0 || !free(nx, ny) || (nx === e.tx && ny === e.ty) || d >= at(cx, cy)) continue;
-        if (!best || d < best.d) best = { x: nx, y: ny, d };
-      }
-      if (!best) break;
-      path.push(best);
-      cx = best.x;
-      cy = best.y;
-    }
-    const step = Math.min(C.stepSec ?? 0.28, (C.maxSec ?? 4) / Math.max(1, path.length));
-    const hb = this.body(hero);
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: '抱え上げられて……泉へ運ばれていく', color: this.theme(e).main, size: 22, life: 1.4 + step * path.length });
-    this.emit('se', { id: 'carryLift', gain: 0.9 });
+    const limit = Boolean(this.limitOn?.());
     this.speak(e, pick(LINES.carry));
-    const arrive = () => {
-      if (this.defeated || this.bound) return;
-      ex.refresh?.();
-      if (chebyshev(hero.tx, hero.ty, f.x, f.y) <= 1) this.fountainSqueeze(e);
-    };
-    if (!path.length) { arrive(); return 0; }
-    ex.busyTotal = step * path.length + 0.2;
-    ex.holdBusy(ex.busyTotal);
-    path.forEach((p, i) => {
-      this.later(step * i, () => {
-        if (this.defeated || this.bound) return;
-        const fx0 = hero.tx;
-        const fy0 = hero.ty;
-        hero.fromX = p.x;
-        hero.fromY = p.y;
-        hero.moveTo(p.x, p.y);
-        hero.glide = { fx: fx0, fy: fy0, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: step };
-        if (ex.walk(fx0, fy0) && !ex.unitAt(fx0, fy0)) {   // 女の子は、そばについて歩く
-          const ex0 = e.tx;
-          const ey0 = e.ty;
-          e.fromX = fx0;
-          e.fromY = fy0;
-          e.moveTo(fx0, fy0);
-          e.glide = { fx: ex0, fy: ey0, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: step };
-        }
-        e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
-        this.emit('se', { id: 'heelStep', tx: e.tx, ty: e.ty, gain: 0.8 });
-        if (i === path.length - 1) this.later(0.15, arrive);
-      });
-    });
-    return path.length;
+    // 2026-12-02：泉のとなり（主人公からいちばん近い空いた床）へ。泉の中に立つと、大きな水盤に隠れて見えなくなるので
+    const side = this.fountainSide?.() ?? { x: f.x, y: f.y };
+    return this.carryHeroTo(e, side, { label: '捧げの泉へ', color: this.theme(e).main, dest: 'fountain', destAt: this.fountainPoint(), limit, arrive: () => this.fountainSqueeze(e, { limit }) });
   },
 
   /**
    * 泉の絞り（運ばれてきた／泉の運び手の技）：泉の中で、何度も絞られる。こぼれたものは、ぜんぶ泉へ。
    *   拍ごとに：経験値 drops つぶん（そのまま泉へ）・我慢を mpRate。最後の拍で、能力もひとかたまり
    */
-  fountainSqueeze(e) {
+  fountainSqueeze(e, { limit = false } = {}) {
     const f = this.fountain();
     const S = F(this).squeeze ?? {};
     if (!f || f.squeezing || this.defeated) return;
@@ -303,6 +260,10 @@ export const fountainMethods = {
         this.fx({ type: 'callout', delay: 0.1, x: hb.x + (i % 2 ? 60 : -60), y: hy - 60 - 8 * i, text: pick(['ぎゅうっ♡', 'ざぶん', 'しぼって♡', '一滴残らず', 'ごぽっ', '泉へ♡']), color: th.main, size: 22 + 2 * i, life: 0.9, rise: 12 });
         const stat = (S.statPulses ?? [2, 5]).includes(i);
         total += this.fountainDrain(e, S.drops ?? 3, { quiet: true, stat, delay: 0.3 });
+        // 2026-12-02：捧げられている描写（主人公から泉へ、経験値の雫がまっすぐ流れこむ・泉のそばに、捧げものの数）
+        this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 30 }, to: at, shapes: ['dot', 'drop', 'heart'], colors: ['#9fe3ff', '#ff7ab8', '#ffffff'], count: 10 + 2 * i, size: [4, 8], life: 0.4, arc: 50, glow: true });
+        this.fx({ type: 'callout', delay: 0.45, x: at.x + 70, y: at.y - 40 - 6 * i, text: `捧げもの +${S.drops ?? 3}（ぜんぶで ${Math.round(total)}）`, color: '#ffd6ec', size: 14 + i, life: 0.9, rise: 8 });
+        if (i === 0) this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: hy - 90, text: 'あなたの経験値が、泉に捧げられていく……', color: '#ff9fd0', size: 17, life: 2.2 });
         if (last && S.piece) {
           // 最後の拍：技能か、ウェブのノードも、ひとつ泉へ
           const before = new Set(this.spills());
@@ -324,6 +285,7 @@ export const fountainMethods = {
             this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: hy - 80, text: `ずぶ濡れ……我慢がゆるむ（${S.soakTurns ?? 4} ターン）`, color: '#9fdcff', size: 17, life: 2.4 });
             this.emit('se', { id: 'fountainOffer', gain: 1.2 });
             ex.refresh?.();
+            if (limit) this.later(1.0, () => this.carryLimitClimax?.(e, 'fountain'));   // 限界：そのまま、泉で果てさせられる（2026-12-02）
           });
         }
       });

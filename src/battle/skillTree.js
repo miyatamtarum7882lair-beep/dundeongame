@@ -85,6 +85,52 @@ export function defeatPoints(speciesId, how, B) {
 }
 
 /**
+ * 周の終わり（2026-12-02）：その子のいまの周が終わる点（通し）。3 つのゾーンがそろって周を回り終えるまで、どのゾーンもこの点を越えない。
+ *   最後の周を回り終えていれば Infinity
+ *   （前は、1 つのゾーンだけが 6 周目まで進み、ほかのゾーンの 1 周目の外周が開かないままになることがあった）
+ */
+function lapEndOfPts(pts, B) {
+  const L = lapsCfg(B);
+  let k = 1;
+  while (k <= L.max && BRANCH_IDS.every((b) => (pts[b] ?? 0) >= lapStart(k + 1, B) - 1e-6)) k += 1;
+  return k > L.max ? Infinity : lapStart(k + 1, B);
+}
+export function lapEndOf(p, speciesId, B) {
+  return lapEndOfPts(p?.skillTrees?.[speciesId]?.pts ?? {}, B);
+}
+
+/**
+ * 周の終わりを越えた点を、まだ届いていないゾーンへ等しく回す（そろって回り終えたら、次の周へ。あふれは 3 つに等しく）。
+ * @returns {boolean} 点を動かしたか
+ */
+export function settleLapPoints(st, B) {
+  const pts = st.pts;
+  let moved = false;
+  for (let guard = 0; guard < 40; guard++) {
+    const cap = lapEndOfPts(pts, B);
+    if (!Number.isFinite(cap)) break;
+    let extra = 0;
+    for (const b of BRANCH_IDS) if ((pts[b] ?? 0) > cap + 1e-6) { extra += pts[b] - cap; pts[b] = cap; }
+    if (extra <= 1e-6) break;
+    moved = true;
+    let low = BRANCH_IDS.filter((b) => (pts[b] ?? 0) < cap - 1e-6);
+    while (extra > 1e-6 && low.length) {
+      const share = extra / low.length;
+      for (const b of low) {
+        const give = Math.min(cap - (pts[b] ?? 0), share);
+        pts[b] = (pts[b] ?? 0) + give;
+        extra -= give;
+      }
+      low = low.filter((b) => pts[b] < cap - 1e-6);
+    }
+    if (extra <= 1e-6) break;
+    for (const b of BRANCH_IDS) pts[b] += extra / BRANCH_IDS.length;   // 3 つともそろった：次の周へ（もう一度、越えた分を見る）
+  }
+  for (const b of BRANCH_IDS) pts[b] = Math.round((pts[b] ?? 0) * 100) / 100;
+  return moved;
+}
+
+/**
  * 点を足す。上がった段と、完全体になったかを返す（ツリーの無い子は何もしない）
  * @returns {Array<{kind:'treeStage', speciesId, branch, stage, node} | {kind:'treeComplete', speciesId, node}>}
  */
@@ -95,11 +141,17 @@ export function addTreePoints(p, speciesId, points, B) {
   const events = [];
   const openBefore = new Set(openBridges(p, speciesId, B).map((x) => x.id));
   const lapBefore = lapSnapshot(st, B);
+  const raw0s = Object.fromEntries(BRANCH_IDS.map((b) => [b, stageOfPoints(st.pts[b], B).stage]));
+  let any = false;
   for (const [branch, n] of Object.entries(points ?? {})) {
     if (!BRANCH_IDS.includes(branch) || !(n > 0)) continue;
-    const raw0 = stageOfPoints(st.pts[branch], B).stage;
-    const before = Math.min(ZONE_SIZE, raw0);
     st.pts[branch] = Math.round((st.pts[branch] + n) * 100) / 100;
+    any = true;
+  }
+  if (any) settleLapPoints(st, B);   // 2026-12-02：周の終わりを越えた点は、遅れているゾーンへ回る
+  for (const branch of BRANCH_IDS) {
+    const raw0 = raw0s[branch];
+    const before = Math.min(ZONE_SIZE, raw0);
     const raw1 = stageOfPoints(st.pts[branch], B).stage;
     const after = Math.min(ZONE_SIZE, raw1);
     for (let s = before + 1; s <= after; s++) events.push({ kind: 'treeStage', speciesId, branch, stage: s, node: def[branch]?.[s - 1] ?? null });

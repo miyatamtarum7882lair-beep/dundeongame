@@ -26,7 +26,7 @@ export const GEAR_BY_GIRL = {
   skirtMaid: { gear: 'thighGarter', skills: ['smThigh'], climax: true, line: '太ももに、ガーターを。……もう、うまく歩けませんね' },
   maskedNun: { gear: 'sinRosary', skills: ['mnPunish'], climax: true, line: '……ロザリオを。罪を、忘れないように' },
   tamer: { gear: 'collarLeash', skills: ['tmLap', 'tmAsk'], climax: true, line: 'はい、首輪♡ ……もう、遠くに行っちゃだめだよ' },
-  milkMama: { gear: 'bib', skills: ['mmLull', 'mmHold'], climax: true, line: 'よだれかけ、つけましょうね～' },
+  milkMama: { gear: 'bib', skills: ['mmBaby', 'mmHold'], climax: true, line: 'よだれかけ、つけましょうね～' },
   oldFox: { gear: 'foxMask', skills: [], climax: true, line: '面をかぶっておれ。……もう、どれがわらわか、わかるまい' },
   headMaid: { gear: 'servantCollar', skills: [], climax: true, line: '首輪を。……今日から、あなたは館の召使いです' },
   veilDancer: { gear: 'goldAnklet', skills: ['vdLegs', 'vdVeil'], climax: true, line: 'この足輪、外しちゃだめよ。……音で、すぐ分かるから' }

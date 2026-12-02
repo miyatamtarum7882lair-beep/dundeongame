@@ -131,13 +131,30 @@ export const domainMethods = {
     const w = run.warp;
     if (!w || w.by !== e?.id || (this.exp.turnCount ?? 0) < w.at || this.bound || this.solo || this.defeated) return false;
     run.warp = null;
+    const W = this.B.warp ?? {};
+    const hero = this.exp.hero;
     const c = this.theme(e).main;
     const b = this.body(e);
+    // 2026-12-02：予告のあいだに離れていたら、届かない（遠くからいきなり飛ばすのは理不尽）
+    if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > (W.keepRange ?? 4)) {
+      const hb = this.body(hero);
+      this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 70, text: `${w.label}の印が、消えた（離れていたので、届かなかった）`, color: '#e8d8ff', size: 15, life: 1.4 });
+      return false;
+    }
+    // 飛ばされるのは、主人公から maxDist マスまで（遠い印は、その方向へ）
+    let to = { x: w.x, y: w.y };
+    const maxD = W.maxDist ?? 5;
+    if (chebyshev(to.x, to.y, hero.tx, hero.ty) > maxD) {
+      const near = (this.freeTilesAround?.(hero.tx, hero.ty, 1, maxD, true) ?? []).filter((t) => chebyshev(t.x, t.y, hero.tx, hero.ty) <= maxD);
+      near.sort((p, q) => chebyshev(p.x, p.y, to.x, to.y) - chebyshev(q.x, q.y, to.x, to.y));
+      if (!near.length) return false;
+      to = near[0];
+    }
     this.fx({ type: 'glyph', x: b.x, y: b.y + 36, style: 'heart', color: c, sub: '#ffffff', r: 54, life: 1.0, spin: 2 });
     this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 46, text: `「${w.label}♡」`, color: c, size: 18, life: 1.4, rise: 6 });
     e.setDir?.(this.exp.hero.tx - e.tx, this.exp.hero.ty - e.ty);
     this.emit('anim', { unit: e, tag: 'attack' });
-    const ok = this.warpHero({ x: w.x, y: w.y }, { label: w.label, color: c, by: e });
+    const ok = this.warpHero(to, { label: w.label, color: c, by: e });
     if (ok) this.later(0.3, () => { if (this.exp.units.includes(e)) this.speak(e, ['こっちよ♡', 'はい、いらっしゃい♡', 'おいで……♡'][Math.floor(Math.random() * 3)]); });
     return ok;
   },

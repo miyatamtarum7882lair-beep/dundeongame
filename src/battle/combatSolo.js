@@ -216,7 +216,8 @@ export const soloMethods = {
         if (!(res.lost > 0)) return;
         // 経験値のポップアップは、吸った子の一枚絵の上に（連携技なら、二人で分けて）
         for (const u of units) this.emit('soloDrainPopup', { unit: u, amount: Math.round(res.lost / units.length) });
-        for (const u of units) if (res.units > 0) this.gainDrainExperience(u, (res.units * S.shareMul) / units.length);
+        if (s.offer) this.carryOfferPulse?.(s.offer, res);   // 運ばれた先で果てた：泉・大釜に捧げる（2026-12-02。combatCarryDest.js）
+        else for (const u of units) if (res.units > 0) this.gainDrainExperience(u, (res.units * S.shareMul) / units.length);
         this.emit('soloPulse', { progress, lost: res.lost, levelsLost: res.levelsLost });
         this.spillClimaxPulse?.(units[i % units.length]);   // まき散らしの技を受けたあと：吸われるのに合わせて、まき散らす
       });

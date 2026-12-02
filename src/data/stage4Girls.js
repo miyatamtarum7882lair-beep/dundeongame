@@ -30,20 +30,20 @@ export const STAGE4_TABLE = {
       ['hmCenter', 'メイドの誓い・全身のご奉仕', 'bust', 'center', 'あなたの全部、いただきます。……残さず♡']
     ]
   },
-  brattyMaid: {
-    color: '#ff5fa8', sig: '肉球のしるし',
+  brattyMaid: {   // 2026-12-02：遠隔耳舐め魔法を中心に作り直し（技の ID はそのまま）
+    color: '#ff5fa8', sig: 'ざらざら舌のしるし',
     skills: [
-      ['bmPaw', '猫パンチ', 'hand', 'atk', ['えいっ', 'にゃーん']],
-      ['bmPin', '胸でおさえこみ', 'bust', 'bind', '動いちゃだめ～♡ ごしゅじんは、おもちゃ'],
-      ['bmSnatch', '横取り', 'hand', 'single', 'いただき～♡', 'こぼれた雫を、目の前で先に食べられる……'],
+      ['bmPaw', '耳ぺろ', 'mouth', 'atk', ['ぺろっ♡', 'にゃーん']],
+      ['bmPin', '耳なめおさえこみ', 'mouth', 'bind', '動いちゃだめ～♡ ……耳、なめほうだい'],
+      ['bmSnatch', '耳打ち', 'mouth', 'single', 'ざーこ♡ ……ざーこ♡', '耳もとで、何度もささやかれる……'],
       ['bmPlay', 'じゃれつき', 'hand', 'single', 'ほらほら～', '猫の手で、何度もはたかれる……'],
-      ['bmBait', 'おあずけ', 'bust', 'pose', 'ほら、取りに来て？ ……ここだよ～♡'],
-      ['bmBig', 'ねこばば', 'bust', 'big', 'ぜーんぶ、あたしの♡ ざこには、なんにも残さない'],
-      ['bmAsk', 'なでてもいいよ？', 'hand', 'ask', 'なでてもいいよ？ ……ちょっとだけね♡'],
-      ['bmSig', '肉球のしるし', 'hand', 'sig'],
-      ['bmTail', 'しっぽでくすぐり', 'hand', 'alt', 'こしょこしょ～', 'ふわふわのしっぽが、首すじをなぞる……'],
-      ['bmUlt', '谷間にしまっちゃう', 'bust', 'ult', 'これも、あたしの'],
-      ['bmCenter', 'メイドの誓い・ご主人様ごっこ', 'bust', 'center', '今日から、あたしがご主人様ね♡ ……ざこメイドくん']
+      ['bmBait', '耳かして？', 'mouth', 'pose', 'ねえ、耳かして？ ……遠くからでも、なめてあげる♡'],
+      ['bmBig', '耳イキさせ', 'mouth', 'big', 'ほら、耳だけで……イっちゃえ、ざこ♡'],
+      ['bmAsk', '耳そうじ、してあげよっか？', 'mouth', 'ask', '耳そうじ、してあげよっか？ ……舌で♡'],
+      ['bmSig', 'ざらざら舌のしるし', 'mouth', 'sig'],
+      ['bmTail', '両耳なめ', 'mouth', 'alt', 'こっちの耳も～♡', '魔法の舌が、もう片方の耳にも届く……'],
+      ['bmUlt', '耳の奥まで', 'mouth', 'ult', 'ぜんぶ、耳から吸い出してあげる♡'],
+      ['bmCenter', 'メイドの誓い・一生、耳なめ係', 'mouth', 'center', 'これから毎日、耳なめてあげる♡ ……ざこご主人さま']
     ]
   },
   wetMaid: {
@@ -149,18 +149,18 @@ export const STAGE4_TABLE = {
   milkMama: {
     color: '#ffc0d0', sig: 'ミルクの香り',
     skills: [
-      ['mmPat', 'よしよし', 'bust', 'atk', ['えらいわね', 'よしよし']],
+      ['mmPat', 'よしよし', 'bust', 'atk', ['えらいでちゅね～', 'よしよし']],
       ['mmHold', '抱っこ', 'bust', 'bind', 'はい、ぎゅー♡ 力、抜いていいのよ'],
-      ['mmMelt', '抱っこでとろとろ', 'bust', 'bind', 'ちいちゃい体じゃ、こらえられないわね'],
+      ['mmMelt', '抱っこでとろとろ', 'bust', 'bind', 'ちいちゃい体じゃ、こらえられないでちゅね～'],
       ['mmShrink', 'ちいさくなあれ', 'bust', 'single', 'ほら、ちいちゃくなっちゃった', '体が、どんどん小さくなっていく……'],
-      ['mmLull', '子守歌', 'mouth', 'single', 'ねんねん……', 'やさしい歌声で、まぶたが重くなる……'],
-      ['mmCradle', 'ゆりかご', 'bust', 'pose', 'ここで休んでいきなさい'],
-      ['mmBig', 'ねんねのドレイン', 'bust', 'big', 'おやすみ、ぼうや……♡ ねんねしまちょうね'],
+      ['mmBaby', '赤ちゃん言葉', 'mouth', 'single', 'はーい、ばぶばぶでちゅね～♡', '赤ちゃん言葉で話しかけられ、頭の中まで、ちいちゃくなる……'],
+      ['mmCradle', 'ベビーサークル', 'bust', 'pose', 'はーい、ここから出ちゃだめでちゅよ～'],
+      ['mmBig', 'ミルクのお時間', 'bust', 'big', 'はーい、ミルクのお時間でちゅよ～♡ ……ぜんぶ、ママにちょうだいね'],
       ['mmAsk', 'ひざ枕', 'bust', 'ask', 'ひざ、空いてるわよ？ ……おいで♡'],
       ['mmSig', 'ミルクの香り', 'bust', 'sig'],
       ['mmWeight', '胸の重み', 'bust', 'alt', 'よいしょ', '大きな胸が、上からのしかかる……'],
-      ['mmUlt', 'ママの胸', 'bust', 'ult', 'ママのおっぱいで、おやすみ'],
-      ['mmCenter', 'おねえさんの包容・永遠のねんね', 'bust', 'center', 'もう、ずっとちいちゃいままでいいのよ……♡']
+      ['mmUlt', 'ママの胸', 'bust', 'ult', 'ママのおっぱいで、ばぶばぶしましょうね♡'],
+      ['mmCenter', 'おねえさんの包容・永遠のバブ', 'bust', 'center', 'もう、ずっとちいちゃいままでいいのよ……♡']
     ]
   },
   secretarySucc: {
@@ -335,10 +335,10 @@ function numsOf(kind) {
 }
 // 表の型のままでは合わない技の数値
 const NUMS_OVERRIDE = {
-  hmCall: { range: 12, evade: 0 },        // お呼び出し：どこからでも
-  tmCall: { range: 8, evade: 0.1 },       // 呼び戻し
-  scSend: { range: 5, evade: 0.15 },      // 転送
-  scCall: { range: 10, evade: 0 },        // 呼び出し（唇の印があれば）
+  hmCall: { range: 3, evade: 0.1 },       // お呼び出し（2026-12-02：遠くからは理不尽なので、近くから）
+  tmCall: { range: 3, evade: 0.1 },       // 呼び戻し（2026-12-02：近くから）
+  scSend: { range: 2, evade: 0.15 },      // 転送（2026-12-02：となり近くから）
+  scCall: { range: 3, evade: 0.1 },       // 呼び出し（唇の印があれば。2026-12-02：近くから）
   ofSwap: { range: 6, evade: 0.15 },      // 入れ替え
   bfHug: { range: 3, evade: 0.15 },       // 抱き寄せ
   smPull: { range: 3, evade: 0.15 },      // 太ももで引き寄せ
@@ -350,7 +350,8 @@ const NUMS_OVERRIDE = {
   scButton: { range: 3, evade: 0.2 },     // はち切れボタン
   lxSync: { mpRate: 0.02, range: 3, evade: 0.1 },   // 同期（2026-12-01：3 マス先から。吸うより、つなぐ）
   mmShrink: { mpRate: 0.03, range: 2, evade: 0.15 },   // ちいさくなあれ（吸うより、縮める）
-  bmSnatch: { mpRate: 0.03, range: 3, evade: 0.1 }      // 横取り（吸うより、目の前で食べる。主人公のまわりの雫へ）
+  bmSnatch: { mpRate: 0.03, range: 3, evade: 0.1 },     // 耳打ち（2026-12-02。前は横取り。少し離れても、耳もとへ）
+  bmBait: { range: 6, evade: 0.05 }                     // 耳かして？（遠くから。すぐに耳舐めの魔法が届く）
 };
 
 export const STAGE4_SKILL_DEFS = {};
@@ -383,14 +384,15 @@ export function stage4Skills(girlId) {
 //   body：大きな胸・お尻（docs/stage4/design.md 3-6）。bust・hip は育つ部位、bounce は弾き返す向き（front：正面／back：背中）
 export const STAGE4_GIRL_CFG = {
   headMaid: { body: { bust: true, hip: true, bounce: 'back' }, kit: { ruleTurns: 2, dishMul: 1.2 } },
-  brattyMaid: { body: { bust: true }, kit: { rankDrain: 0.08, dodgePer: 0.07, dodgeMax: 0.35, snatchRange: 3, snatchMax: 2, hoardRange: 3, slapTurns: 2 } },   // 2026-12-01 作り直し（武器どろぼうは無くした）
+  brattyMaid: { body: { bust: true }, kit: { earDrain: 0.006, decay: 3, limpAt: 30, zakoAt: 70, dodge: 0.3, askEar: 30, bindEar: 4, bigKeep: 40, earHit: { bmPaw: 4, bmSnatch: 10, bmSig: 8, bmTail: 12, bmUlt: 25, bmCenter: 35 },
+    lick: { recastSec: 2, aimSec: 1.0, range: 6, tickSec: 0.5, mpRate: 0.02, earSoft: 50, earPer: 2, bothAt: 50, bothMul: 1.6, weakEvery: 4, weakPct: 1, weakFloorMax: 8, limitSpill: 0.2, atkPerSec: 0.015, atkMin: 0.3 } } },   // 2026-12-02：遠隔耳舐め魔法が中心（girls/stage4/earLick.js）。前はご主人様ランク・横取り・おあずけ
   wetMaid: { body: { bust: true }, wet: { tileTurns: 6, shotWet: 8, skillWet: 10, squeezeMul: 1, spillPer: 35 } },
   skirtMaid: { body: { bust: true, hip: true }, skirt: { peekStep: 15, gazeAt: 30 } },
   maskedNun: { body: { hip: true, bounce: 'back', block: true }, kit: { sinAt: 4, sinDrain: 0.15, lookRange: 4, showBack: 0.45, spillPerSin: 1 } },   // お尻を見てしまった罪（2026-12-01）
   glassSaint: { body: { bust: true }, kit: { feedHit: 3, lullFeed: 8, askFeed: 10, bindFeedPerSec: 1, earlyAt: 40, replantTurns: 60, slimeDrain: 0.2, keepAway: 0.5, ultFeed: 15, centerFeed: 20 } },   // ドレインスライムの魔女（2026-12-01）
   tamer: { body: { hip: true, block: true }, kit: { tamePer: 12, afterObey: 40, sitMp: 0.08, trainPer: 0.05, trainMax: 0.3 } },
   hoseOnee: { body: { hip: true }, kit: { restTurns: 4, pinTurns: 2, solePer: 0.2, soleDomainMul: 1.3, traceR: 1, traceTurns: 5, runAt: 0.5, runMul: 1.3, runSolePer: 0.1 } },   // 2026-12-01 作り直し
-  milkMama: { body: { bust: true }, kit: { shrinkTurns: 4, cradleTurns: 6, restMp: 0.05, sleepAfter: 2, sleepTurns: 2 } },
+  milkMama: { body: { bust: true }, kit: { shrinkTurns: 4, cradleTurns: 6, restMp: 0.04, babyMul: 1, smallMul: 1.5, babyHit: { mmPat: 6, mmShrink: 14, mmBaby: 18, mmWeight: 8, mmSig: 10, mmUlt: 20, mmCenter: 30 }, bindSec: 3, meltSec: 5, askBaby: 25, roomBaby: 8, decay: 3, fussAt: 30, toddleAt: 60, fallAt: 100, drainPer: 0.004, smallAttack: 0.6, fallKeep: 35, smallScale: [0.6, 0.5, 0.42] } },   // 2026-12-02：バブ化に特化（寝落ちは無くした）
   secretarySucc: { body: { bust: true } },
   latexDoll: { body: { bust: true, bounce: 'front' }, kit: { stickTurns: 3, stickMp: 0.03, rebootHp: 0.4, lureRange: 6, flirtMp: 0.03, flirtDensity: 12, flirtWeak: 0.5, flirtSpill: 0.35 } },   // 同期（2026-12-01 作り直し）
   smugAngel: { body: { bust: true }, kit: { scorePer: 10, zakoAt: 30, lowDrain: 0.4, cageMul: 1.2 } },

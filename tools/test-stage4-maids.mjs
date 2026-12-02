@@ -33,48 +33,35 @@ function setup() {
 }
 const play = (c) => { for (let i = 0; i < 600 && c.director.busy(); i++) c.director.update(0.05); };
 
-// ---- ネコメイド（2026-12-01 作り直し）：横取り・おあずけ・なめきり回避・手はたき・ざこ実況。武器は奪わない ----
-{
-  const t = setup();
-  const K = GIRL_KITS.brattyMaid;
-  const e = t.exp.spawnEnemy('brattyMaid', t.hero.tx + 2, t.hero.ty, 30);
-  // 横取り：主人公のまわりの雫を、目の前で食べる
-  t.c.spillFrom(e, 2, { near: true, noCallout: true, quiet: true });
-  const n0 = t.c.spills().length;
-  assert.ok(n0 > 0);
-  const w = [{ skillId: 'bmSnatch', weight: 1 }];
-  K.weights.call(t.c, e, w, 2);
-  assert.ok(w[0].weight > 1, '雫があれば、横取りを狙う');
-  K.skillHit.call(t.c, e, { skillId: 'bmSnatch' });
-  assert.ok(t.c.spills().length < n0, '横取りされた');
-  assert.ok(t.c.meter('brattyMaid.rank') >= 1, 'ランクが下がる');
-  assert.ok(!weaponGone(t.save), '武器は奪わない');
-  // おあずけ：横取りした雫を足もとに置く。拾いに行くと、おさえこまれる
-  e.moveTo(t.hero.tx + 2, t.hero.ty);
-  if (!e.bmStash?.length) e.bmStash = [50];
-  K.skillHit.call(t.c, e, { skillId: 'bmBait' });
-  const pk = t.exp.pickups.find((p) => p.kind === 'brattyBait' && p.bait === e.id);
-  assert.ok(pk, 'おあずけの雫が置かれた');
-  t.hero.moveTo(pk.x, pk.y);
-  t.exp.checkPickup(pk.x, pk.y);
-  assert.ok(t.c.bound, '拾いに行ったら、おさえこまれた');
-}
+// ---- ネコメイド（2026-12-02：遠隔耳舐め魔法が中心。くわしくは test-ear-lick.mjs）：耳とろけ・耳そうじの誘い・ざこ実況・ひらり。武器は奪わない ----
 {
   const t = setup();
   const K = GIRL_KITS.brattyMaid;
   const e = t.exp.spawnEnemy('brattyMaid', t.hero.tx + 1, t.hero.ty, 30);
-  // なめきり回避：ランクが低いほど、よける
-  assert.equal(withRandom(0, () => K.defendSelf.call(t.c, e)), null, 'ランク S では、よけない');
-  t.c.setMeter('brattyMaid.rank', 4);
-  assert.ok(withRandom(0, () => K.defendSelf.call(t.c, e))?.dodge, 'ランクが低いと、ひらりとよける');
-  // 手はたき：誘いに乗ると、脱力
+  K.skillHit.call(t.c, e, { skillId: 'bmSnatch' });
+  assert.ok(t.c.meter('brattyMaid.ear') > 0, '耳打ちで、耳とろけがたまる');
+  assert.ok(!weaponGone(t.save), '武器は奪わない');
+  assert.equal(withRandom(0, () => K.defendSelf.call(t.c, e)), null, '耳とろけが低いと、よけない');
+  // 耳そうじの誘いに乗る：耳とろけが大きくたまり、すぐに魔法が来る
   K.choice.call(t.c, e, 'bmAsk', 'accept');
-  assert.ok(t.c.conditions.has('handLed'), '手をはたかれて、脱力');
-  // ランク F：ざこ実況。みんなに気づかれる
+  assert.ok(t.c.meter('brattyMaid.ear') >= 30, '耳そうじ：大きくたまる');
+  assert.ok(t.c.bmLick, 'すぐに、耳舐めの魔法');
+  // 耳とろけ 70：ざこ実況・ひらり
   const other = t.exp.spawnEnemy('wetMaid', t.hero.tx + 6, t.hero.ty, 30);
   other.noticed = false;
-  assert.ok(t.c.meter('brattyMaid.rank') >= 5, 'F');
+  K.skillHit.call(t.c, e, { skillId: 'bmUlt' });
+  K.skillHit.call(t.c, e, { skillId: 'bmTail' });
+  assert.ok(t.c.meter('brattyMaid.ear') >= 70);
   assert.ok(other.noticed || t.run.bmZakoFloor === t.run.floor, 'ざこ実況');
+  assert.ok(withRandom(0, () => K.defendSelf.call(t.c, e))?.dodge, 'ひらりとよける');
+  assert.ok(K.drainMul.call(t.c, e) > 1.3, '耳とろけが高いほど、吸われる');
+  let w = [{ skillId: 'bmBig', weight: 1 }];
+  K.weights.call(t.c, e, w, 1);
+  assert.equal(w[0].weight, 0, '耳とろけ 80 までは、耳イキさせは来ない');
+  t.c.setMeter('brattyMaid.ear', 100);
+  w = [{ skillId: 'bmBig', weight: 1 }];
+  K.weights.call(t.c, e, w, 1);
+  assert.ok(w[0].weight > 1, '耳イキ：耳イキさせが来る');
 }
 // ---- 濡れたメイド：投げキッスの落ちたマスが濡れる。絞り終わると、濡れ度のぶんこぼれる ----
 {

@@ -298,7 +298,7 @@ export class Combat extends Emitter {
     this.save.currentRun.gazeLock = 0;
     this.resetGimmicks();   // 強敵の仕掛け（結界・場・罠・投げキッス・しーっ）
     this.gearOnFloor?.();   // 付けられ物（2026-12-01。combatGear.js）：付けた子のいない階を抜けると、ゆるむ
-    Object.assign(this.save.currentRun, { trapCage: null, trapPit: null, trapChain: null, horseRide: null });   // 罠（2026-12-01。combatTrapHarvest.js）は、階をまたがない
+    Object.assign(this.save.currentRun, { trapCage: null, trapPit: null, trapChain: null });   // 罠（2026-12-01。combatTrapHarvest.js）は、階をまたがない
   }
 
   /** 記録のログ（画面の流れる文字）。minor：小さく */

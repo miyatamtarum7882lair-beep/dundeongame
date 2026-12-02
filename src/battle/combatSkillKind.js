@@ -21,7 +21,7 @@ const PART_Y = { bust: -30, hip: -4, thigh: 8, foot: 22, hand: -14 };
 const PART_SHAPES = { bust: ['heart', 'heart', 'star'], hip: ['heart', 'petal'], thigh: ['heart', 'star'], foot: ['star', 'heart'], hand: ['star', 'heart'], mouth: ['lips', 'heart'], all: ['heart', 'star', 'petal'] };
 
 // 構えたときに札を出す種類（攻撃・ふつうの技は出さない）
-const BADGE_KINDS = new Set(['barrier', 'seal', 'tempt', 'drain', 'ranged', 'move', 'ultimate']);
+const BADGE_KINDS = new Set(['barrier', 'domain', 'seal', 'tempt', 'drain', 'ranged', 'move', 'ultimate']);
 
 export const skillKindMethods = {
   /** その技で、チャームポイントの絵（押し当て・絵の上の数字）を出すか（結界は出さない） */

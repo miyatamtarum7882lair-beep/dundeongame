@@ -76,8 +76,10 @@ export class SelfPress {
       bound.holdSec = 0;
       return;
     }
-    bound.holdSec = (bound.holdSec ?? 0) + dt;
-    if (!bound.selfLocked && bound.holdSec >= S.lockSec) this.lock(bound);
+    // 2026-12-02：離れられなくなるのは、自分の手で押し付け続けたときだけ（胸の重ね責めで勝手に押し付けているあいだは、数えない。
+    //   前は、胸の子に囲まれて拘束されると、勝手な押し付けが 3 秒続いて「絶頂するまで逃げられない」になり、抜けられなかった）
+    bound.holdSec = byHand ? (bound.holdSec ?? 0) + dt : 0;
+    if (!bound.selfLocked && byHand && bound.holdSec >= S.lockSec) this.lock(bound);
     const hero = c.exp.hero;
     const hb = c.body(hero);
     bound.pressSec = (bound.pressSec ?? 0) + dt;

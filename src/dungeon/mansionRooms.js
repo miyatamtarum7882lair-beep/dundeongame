@@ -191,8 +191,7 @@ export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last 
         break;
       }
       case 'punish': {
-        // お仕置き部屋：木馬と鎖（見える）。床に、ハートの檻と引き寄せの鎖の罠が隠れている
-        tryRoom(w, h, tiles, deco, (set) => { if (free(r.x + 1, r.y + 1)) set(r.x + 1, r.y + 1, TILE.WALL, DECO.HORSE); if (free(r.x + r.w - 2, r.y + 1)) set(r.x + r.w - 2, r.y + 1, TILE.WALL, DECO.HORSE); return true; });
+        // お仕置き部屋：床に、ハートの檻と引き寄せの鎖の罠が隠れている
         const spots = [];
         for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (free(x, y) && deco[y * w + x] === DECO.NONE) spots.push({ x, y });
         spots.sort(() => rnd() - 0.5);

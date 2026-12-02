@@ -1,6 +1,7 @@
 // File: src/core/storage.js
 import { saveSchema, SAVE_VERSION, createDefaultSave, newRunHero } from '../data/saveSchema.js';
 import { B } from '../data/balance.js';
+import { settleLapPoints, stageOfPoints } from '../battle/skillTree.js';
 import { heroStartLevel } from '../battle/heroBonus.js';
 import { ENEMIES } from '../data/enemies.js';
 import { ITEMS } from '../data/shopCatalog.js';
@@ -134,6 +135,10 @@ export function migrate(data) {
       if (!isPlainObject(st?.pts)) continue;
       for (const k of Object.keys(st.pts)) if (typeof st.pts[k] === 'number') st.pts[k] = Math.min(st.pts[k], cap);
     }
+  }
+  // 2026-12-02：1 つのゾーンだけが周を先に進んでいた点は、遅れているゾーンへ回す（外周が開かないままにならないように。毎回見る）
+  if (isPlainObject(data.persistent?.skillTrees)) {
+    for (const st of Object.values(data.persistent.skillTrees)) if (isPlainObject(st?.pts) && settleLapPoints(st, B)) st.complete = Boolean(st.complete) || Object.values(st.pts).length >= 3 && ['charm', 'cruel', 'tease'].every((b) => stageOfPoints(st.pts[b] ?? 0, B).stage >= B.skillTree.completeAt);
   }
   data.version = SAVE_VERSION;
   return data;

@@ -298,6 +298,12 @@ function updateKissBindStreams() {
       else center = 1;   // 正面・背後は、くちゅくちゅ（ループ）
     }
   }
+  // ネコメイドの遠隔耳舐め魔法（2026-12-02。girls/stage4/earLick.js）：なめられている耳から、口の拘束と同じ録音
+  if (!clock.paused && !combat.defeated && combat.bmLick?.phase === 'lick') {
+    const L = combat.bmLick;
+    if (L.both || L.side === 'R') right = 1;
+    if (L.both || L.side === 'L') left = 1;
+  }
   const level = B.audio.kissBindGain;
   audio.setStream('kissBindRight', 'assets/stream/kissBindRight.mp3', right * level);
   audio.setStream('kissBindLeft', 'assets/stream/kissBindLeft.mp3', left * level);

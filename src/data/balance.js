@@ -318,15 +318,20 @@ export const B = deepFreeze(withStage1Rework({
   // 屋敷の高さ（2026-12-01。dungeon/mansionRooms.js の addElevation・battle/combatMansion.js の突き落とし）
   //   highSee：回廊・高台から見渡せる +マス／lowSee：湯船の中で見えるマス／perchChance：回廊にいる子が上から撃つ子になる確率・perchSpawn：回廊の場所に、上から撃つ子が増える確率
   //   push：突き落とし（高い所の縁にいると、となりの子が chance で予告。次の番、低い所へ dist マス突き落とす。pinTurns 動けない・spill つぶんこぼれる・cdTurns 休む）
+  // ワープ（2026-12-02。battle/combatDomain.js）：遠くから飛ばされるのは理不尽なので
+  //   keepRange：飛ばす番に、その子が主人公から keepRange マスより離れていたら届かない（予告のあいだに離れれば、逃げられる）
+  //   maxDist：飛ばされるのは、主人公から maxDist マスまで（それより遠い印は、その方向へ maxDist マスまで）
+  warp: { keepRange: 4, maxDist: 5 },
   mansionHeight: { highSee: 3, lowSee: 2, perchChance: 0.6, perchSpawn: 0.25, perchMax: 3, push: { chance: 0.35, dist: 2, pinTurns: 1, spill: 1, cdTurns: 6 } },
   // 運ばれる先（2026-12-01。battle/combatCarryDest.js）：運べる子は、その階にある先へ運ぶ。prefer：子ごとの好きな行き先（無ければ、近い先）
-  //   chance：木馬・大釜の予告の確率（泉は fountain.carryChance）／stepSec・maxSec：運ぶ速さ（距離の上限は無し。長い道のりは maxSec 秒に収まるよう速く。2026-12-01）
-  //   horse：お仕置き部屋の木馬（turns 動けない・spill 毎ターン・mpRate）／cauldron：魔女の大釜（shrinkTurns・rolls くじの回数・spill）
+  //   chance：大釜の予告の確率（泉は fountain.carryChance）／stepSec・maxSec：運ぶ速さ（距離の上限は無し。長い道のりは maxSec 秒に収まるよう速く。2026-12-01）
+  //   cauldron：魔女の大釜（shrinkTurns・rolls くじの回数・spill）
   carryDest: {
     chance: 0.3, stepSec: 0.28, maxSec: 4,   // 2026-12-01：距離の上限（seek・steps）は無し。長い道のりは、全体が maxSec 秒に収まるよう速く歩く
-    prefer: { tamer: 'horse', hoseOnee: 'horse', headMaid: 'horse', milkMama: 'cauldron', oldFox: 'cauldron', bustFox: 'fountain', peonyFox: 'fountain' },
-    horse: { turns: 4, spill: 1, mpRate: 0.04 },
-    cauldron: { shrinkTurns: 6, rolls: 3, spill: 3 }
+    prefer: { milkMama: 'cauldron', oldFox: 'cauldron', bustFox: 'fountain', peonyFox: 'fountain' },
+    // 2026-12-02：pourDrops：材料のたびに大釜へ溶かす経験値（こぼれ何つぶん）・finalDrops：できあがりで溶かす分（床にはこぼさない）
+    //   summonDrops：大釜に溜まった経験値がこれだけ（こぼれ何つぶん）になると、研究室の真ん中の魔法陣から召喚（species から。levelAdd・boost・エリートの能力 traits）
+    cauldron: { shrinkTurns: 6, rolls: 3, pourDrops: 2, finalDrops: 4, summonDrops: 16, summon: { species: ['glassSaint', 'headMaid', 'oldFox', 'milkMama', 'smugAngel'], levelAdd: 8, boost: 1.3, traits: 2 } }
   },
   // ドレインスライムの呪文（2026-12-01。battle/combatDrainSlime.js）：魔女（casters）が、主人公の体内にスライムを植えつける
   //   chance・range・cdTurns：唱える／turns：大噴出までのターン／expPerTurn：毎ターン吸う経験値（こぼれ 1 つぶんの割合）／everyStat・stat：能力を吸う間と量
@@ -2150,7 +2155,7 @@ export const B = deepFreeze(withStage1Rework({
         ballroom: { weight: 1, label: '舞踏室', icon: '♪', color: '#ffd36b', desc: '広いダンスフロア。となりの子に手を取られると、くるりと回されて見とれる', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
         music: { weight: 1, label: '音楽室', icon: '♫', color: '#d8b8ff', desc: '子守歌が流れる。歩かないと眠くなり、たまると寝落ち', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
         chapel: { weight: 1, label: '礼拝堂', icon: '✝', color: '#ffe6a0', desc: '告解室に入ると、懺悔が終わるまで出られない', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
-        punish: { weight: 1, label: 'お仕置き部屋', icon: '⛓', color: '#ff4fa3', desc: 'ハートの檻と引き寄せの鎖の罠が、床に隠れている。木馬もある', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
+        punish: { weight: 1, label: 'お仕置き部屋', icon: '⛓', color: '#ff4fa3', desc: 'ハートの檻と引き寄せの鎖の罠が、床に隠れている', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
         kitchen: { weight: 1, label: '厨房', icon: '☕', color: '#f0e0c8', desc: 'クリームのぬるぬる床。滑ると、おっぱいに飛びこんでしまう', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
         laundry: { weight: 1, label: '洗濯場', icon: '≋', color: '#c9d6e0', desc: 'シーツの陰から抱きつかれて、くるまれる', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
         portrait: { weight: 1, label: '肖像画の回廊', icon: '▣', color: '#c9a24a', desc: '肖像画が並ぶ回廊。まっすぐ並ぶと、肖像画がウインクを撃ってくる', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },

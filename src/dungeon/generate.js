@@ -25,7 +25,7 @@ export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, D
   RUNE: 45, CAULDRON: 46, TORII: 47, BED: 48, SHRINE: 49,
   // 2 回目：PORTRAIT 肖像画（壁）・SHEET 干したシーツ（壁）・PEW 長椅子（壁・見える）・CONFESS 告解室（床）・PIANO ピアノ（壁・見える）・HORSE 木馬（壁・見える）
   //   WARDROBE 衣装棚（壁）・DRESS 着替えの床・COG 歯車（壁）・PENDULUM 振り子の床・VINE 蔓（床）・LEAF 大きな葉（壁）・CHAIR 食堂の椅子（床）・GLASS ステンドグラスの光（床）
-  PORTRAIT: 50, SHEET: 51, PEW: 52, CONFESS: 53, PIANO: 54, HORSE: 55, WARDROBE: 56, DRESS: 57, COG: 58, PENDULUM: 59, VINE: 60, LEAF: 61, CHAIR: 62, GLASS: 63 };   // SLIME：雨の裏通りの粘液の溜まり場（床。2026-11-30）   // CSTAGE：地下のクラブのステージ（床。2026-11-29）   // 吹き抜けの大広間（ステージ 1 の最後の階）：BALCONY 2 階の回廊（床）／RAIL 手すり（壁・見える）／STEPS 上がる階段（床）   // ステージ 1 の地形（dungeonTerrains.js）：BARS 鉄格子（壁・見える）／STEAM 湯気（床）／SHELF 本棚（壁）／BOOKS 散らばった本（床）   // TABLE：姫のお茶会の席（壁。見通しは通す）   // HEDGE：お花畑の花の生け垣（壁。見通しは通す）   // WATER：川辺の川・庭園の堀（壁。見通しは通す）／BRIDGE：橋   // VEIL：夢魔の寝室の、移り変わる通路（薄絹の道）／MIRROR：大娼館の鏡張りの壁（技が跳ね返る。2 回の体当たりで割れて曇る）／ROOMDOOR：大娼館の個室の扉（閉じていると向こうが見えない）
+  PORTRAIT: 50, SHEET: 51, PEW: 52, CONFESS: 53, PIANO: 54, HORSE: 55 /* 使っていない（木馬は 2026-12-02 に削除。番号は空けておく） */, WARDROBE: 56, DRESS: 57, COG: 58, PENDULUM: 59, VINE: 60, LEAF: 61, CHAIR: 62, GLASS: 63 };   // SLIME：雨の裏通りの粘液の溜まり場（床。2026-11-30）   // CSTAGE：地下のクラブのステージ（床。2026-11-29）   // 吹き抜けの大広間（ステージ 1 の最後の階）：BALCONY 2 階の回廊（床）／RAIL 手すり（壁・見える）／STEPS 上がる階段（床）   // ステージ 1 の地形（dungeonTerrains.js）：BARS 鉄格子（壁・見える）／STEAM 湯気（床）／SHELF 本棚（壁）／BOOKS 散らばった本（床）   // TABLE：姫のお茶会の席（壁。見通しは通す）   // HEDGE：お花畑の花の生け垣（壁。見通しは通す）   // WATER：川辺の川・庭園の堀（壁。見通しは通す）／BRIDGE：橋   // VEIL：夢魔の寝室の、移り変わる通路（薄絹の道）／MIRROR：大娼館の鏡張りの壁（技が跳ね返る。2 回の体当たりで割れて曇る）／ROOMDOOR：大娼館の個室の扉（閉じていると向こうが見えない）
 
 
 /**

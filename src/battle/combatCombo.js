@@ -7,6 +7,7 @@
 //   種類：固有（特定の二人）＞ まとまり（同じまとまり）＞ 汎用（こすり合わせた部位）。data/comboSkills.js
 //   数値は balance.js の combo（脱出のクリック数は変えない）
 import { COMBO_SHOWS } from './comboShows.js';
+import { COMBO_STYLES, comboStyleOf } from './comboStyles.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
@@ -79,6 +80,8 @@ export const comboMethods = {
     }
     this.comboFx?.(combo, 'start');   // 女の子の組：連撃の前の効果（ハートの檻・目隠し・小さくする など）
     combo.show = COMBO_SHOWS[this.comboEntry?.(combo)?.show] ?? null;   // 組ごとの固有の演出（2026-12-01。battle/comboShows.js）
+    combo.style = COMBO_STYLES[comboStyleOf(combo, combo.show)];   // 動きの型（2026-12-02。battle/comboStyles.js）：組ごとに違う見せ方
+    combo.style?.start?.(this, combo);
     combo.show?.start?.(this, combo);
     if (!joined) this.actedThisTurn = true;
     const ta = this.theme(a);
@@ -100,7 +103,7 @@ export const comboMethods = {
       this.fx({ type: 'flow', delay: 0.2, from: this.head(u), to: { x: hb.x, y: hb.y - 20 }, shapes: def.shapes, colors: [th.main, th.glow, '#ffd6ec'], count: 18, life: 0.6, spanSec: 0.4, arc: 40, size: [6, 11], glow: true });
     }
     this.fx({ type: 'wash', color: ta.main, alpha: 0.25, mode: 'edge', life: 1.4, inSec: 0.2 });
-    this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hy - 120, text: 'せーのっ♡', color: tb.main, size: 32, wobble: 0.1, life: 1.2 });
+    this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hy - 120, text: combo.style?.word ?? 'せーのっ♡', color: tb.main, size: 32, wobble: 0.1, life: 1.2 });
     // 段取り（気を引いて、その隙に）。段取りが無いときは、掛け合いの台詞
     const pre = combo.play && !joined ? this.duoPrelude(combo) : 0;
     if (!combo.play) {
@@ -157,8 +160,9 @@ export const comboMethods = {
     const ox = side * (40 + Math.random() * 40);
     const oy = (Math.random() - 0.5) * 50;
     this.fx({ type: 'callout', delay: 0.1, x: hb.x + ox, y: hy - 30 + oy, text: def.texts[i % def.texts.length], color: th.main, size: 24 + (last ? 8 : 0), life: 0.9, rise: 14, wobble: 0.08 });
+    combo.style?.hit?.(this, combo, i, n, u);   // 動きの型（2026-12-02）
     if (combo.show) combo.show.hit?.(this, combo, i, n, u);   // 固有の演出（揺らさない）
-    else {
+    else if (!combo.style) {
       this.fx({ type: 'flow', from: this.head(u), to: { x: hb.x, y: hb.y - 16 }, shapes: def.shapes, colors: [th.main, th.glow], count: 8, life: 0.35, size: [5, 9], glow: true });
       this.fx({ type: 'burst', delay: 0.1, x: hb.x + ox * 0.4, y: hb.y - 10 + oy * 0.4, shapes: def.shapes, colors: [th.main, th.glow, '#ffffff'], count: 12 + 2 * i, speed: [60, 190], size: [5, 10], life: 0.8, gravity: -30, glow: true });
       this.fx({ type: 'ring', delay: 0.1, x: hb.x, y: hb.y, r: 70 + 18 * i, squash: 0.5, color: th.main, width: 5, alpha: 0.75, life: 0.5 });
@@ -193,8 +197,9 @@ export const comboMethods = {
     this.fx({ type: 'hearts', x: hb.x, y: hy, count: 30, size: 1.5 });
     this.fx({ type: 'callout', delay: 0.15, x: hb.x, y: hy - 150, text: def.finish, color: ta.main, size: 30, life: 2.0, wobble: 0.1 });
     this.fx({ type: 'callout', delay: 0.6, x: hb.x, y: hy - 112, text: `二人がかりで　我慢 -${Math.round(total.mp)}　EXP -${Math.round(total.exp)}　濃さ +${Math.round(total.density)}`, color: '#ffd36b', size: 17, life: 2.0 });
+    combo.style?.finish?.(this, combo);   // 動きの型（2026-12-02。揺らさない）
     if (combo.show) combo.show.finish?.(this, combo);   // 固有の演出（揺らさない）
-    else this.fx({ type: 'shake', power: 1.4 });
+    else if (!combo.style) this.fx({ type: 'shake', power: 1.4 });
     this.emit('se', { id: 'ultimateBoom' });
     this.later(0.3, () => { if (this.exp.units.includes(a)) this.speak(a, def.finish); });
     const add = (id, turns) => this.handleEvents(this.conditions.addStatus(id, turns), a, null);

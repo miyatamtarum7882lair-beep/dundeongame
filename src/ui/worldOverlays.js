@@ -170,7 +170,9 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     const c = battleFx.toScreen(f.x * T + T / 2, f.y * T + T / 2 + 8);
     const vis = exploration.map.isVisible(f.x, f.y);
     const k = Math.min(1, (f.offered ?? 0) / 40);   // 捧げものの多さ（0〜1）
-    const A = vis ? 1 : 0.45;
+    // 2026-12-02：泉の中に誰かが立っていると、水盤ごと透ける（大きな水盤で、主人公や女の子を隠さない）
+    const inside = exploration.unitAt?.(f.x, f.y);
+    const A = (vis ? 1 : 0.45) * (inside ? 0.4 : 1);
     const RX = 70;   // 水盤の横の半径（タイルより大きく。2026-12-01）
     const RY = 34;
     // ハートの形（上から見た水盤）：中心 (cx, cy)、横 rx・縦 ry
@@ -606,7 +608,63 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     }
   }
 
+  /**
+   * 大釜の中身（2026-12-02。battle/combatCarryDest.js の cauldronPot）：溶かされた経験値が溜まっている大釜の上に、
+   *   紫の水位のゲージと、立ちのぼる泡（満ちるほど多く）。満ちると、魔法陣から召喚される。点滅はさせない
+   */
+  function drawCauldronPots(g) {
+    const run = save.currentRun;
+    const cp = run?.cauldronPots;
+    if (!cp || cp.floor !== run.floor) return;
+    const T = B.tile.size;
+    const t = clock.time;
+    for (const pot of Object.values(cp.pots ?? {})) {
+      if (!(pot.exp > 0) || !exploration.map.explored[pot.y * exploration.map.w + pot.x]) continue;
+      const k = Math.max(0, Math.min(1, pot.exp / Math.max(1, pot.need)));
+      const c = battleFx.toScreen(pot.x * T + T / 2, pot.y * T + T / 2 - 10);
+      g.save();
+      g.globalAlpha = exploration.map.isVisible(pot.x, pot.y) ? 1 : 0.5;
+      // 立ちのぼる泡
+      const n = 3 + Math.round(7 * k);
+      for (let i = 0; i < n; i++) {
+        const u = (t * (0.4 + 0.3 * k) + i / n) % 1;
+        const bx = c.x + Math.sin(i * 2.3 + t * 1.3) * 12;
+        const by = c.y - 6 - 46 * u;
+        g.fillStyle = i % 3 === 0 ? 'rgba(255, 159, 208, 0.75)' : 'rgba(201, 166, 255, 0.75)';
+        g.beginPath();
+        g.arc(bx, by, (2 + 2 * k) * Math.sin(Math.PI * u) + 0.5, 0, Math.PI * 2);
+        g.fill();
+      }
+      // 水位のゲージ（大釜の上）
+      const w = 46;
+      const x = c.x - w / 2;
+      const y = c.y - 62;
+      g.fillStyle = 'rgba(20, 8, 30, 0.75)';
+      g.beginPath();
+      g.roundRect(x - 2, y - 2, w + 4, 9, 4);
+      g.fill();
+      const grad = g.createLinearGradient(x, 0, x + w, 0);
+      grad.addColorStop(0, '#9b6bff');
+      grad.addColorStop(1, k >= 0.8 ? '#ff4fa3' : '#c9a6ff');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.roundRect(x, y, Math.max(4, w * k), 5, 3);
+      g.fill();
+      g.font = `bold 11px ${B.ui.fontFamily}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'bottom';
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(20, 0, 16, 0.85)';
+      const label = `大釜 ${Math.round(k * 100)}%`;
+      g.strokeText(label, c.x, y - 3);
+      g.fillStyle = '#e8d8ff';
+      g.fillText(label, c.x, y - 3);
+      g.restore();
+    }
+  }
+
   function drawSpecialTiles(g) {
+    drawCauldronPots(g);   // 大釜の中身（2026-12-02）
     drawNpcBinds(g);   // 冒険者が吸われている（2026-12-01）
     drawFountain(g);
     drawKissStatues(g);

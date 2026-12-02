@@ -96,7 +96,6 @@ export const mansionMethods = {
     if (room?.id === 'ballroom') this.mansionDance();
     if (this.exp.map.decoAt?.(hero.tx, hero.ty) === DECO.PENDULUM) this.mansionPendulum();
     this.mansionClock();
-    this.horseTurn?.();   // お仕置き部屋の木馬の上（combatCarryDest.js）
     this.mansionShelfTurn();
   },
 
