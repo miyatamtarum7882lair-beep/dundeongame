@@ -417,7 +417,7 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
     if (it.kind === 'cover') sub = `${it.allyName ?? '仲間'}を、かばう`;
     if (it.kind === 'pincer') sub = '両側から挟まれる';
     if (it.kind === 'flee') sub = '逃げきられると、回復される';
-    if ((it.kind === 'carry' || it.kind === 'bell' || it.kind === 'kick' || it.kind === 'slimeCurse' || it.kind === 'push' || it.kind === 'doll' || it.kind === 'shrinkOrb' || it.kind === 'ritual') && it.sub) sub = it.sub;
+    if ((it.kind === 'carry' || it.kind === 'bell' || it.kind === 'slimeCurse' || it.kind === 'push' || it.kind === 'doll' || it.kind === 'shrinkOrb' || it.kind === 'ritual') && it.sub) sub = it.sub;
     if (u.telegraph?.sure) sub = sub ? `${sub}（溜めて当てる：逃げても外れない）` : '溜めて当てる：逃げても外れない';   // 2026-11-30：大技
     else if (u.telegraph?.kind === 'path') sub = sub ? `${sub}（矢印から外れれば空振り）` : '矢印から外れれば空振り';
     else if (u.telegraph?.kind === 'area') sub = sub ? `${sub}（塗られたマスの外へ）` : '塗られたマスの外へ出れば外れる';

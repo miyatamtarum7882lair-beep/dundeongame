@@ -35,34 +35,6 @@ function setup() {
 const xp = (c) => c.hs.level * 1e9 + c.hs.exp;
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
-// ---- 3 蹴り飛ばし：予告して蹴る。蹴った瞬間、主人公からまき散らし。重なった雫は飛び散る ----
-{
-  const t = setup();
-  const h = { x: t.hero.tx, y: t.hero.ty };
-  const drop = { x: h.x + 2, y: h.y, kind: 'exp', exp: 900, units: 3, levels: 0, count: 3, size: 3, born: 0, seed: 1 };
-  t.c.spills().push(drop);
-  const e = t.exp.spawnEnemy('nekoMaid', h.x + 3, h.y, 30);
-  const it = withRandom(0, () => t.c.tacticIntent(e, 3));
-  assert.equal(it?.kind, 'kick', '予告：雫を蹴り飛ばす');
-  const x0 = xp(t.c);
-  const before = t.c.spills().length;
-  withRandom(0.5, () => t.c.tacticAct(e, 3));
-  assert.ok(xp(t.c) < x0, '蹴られた瞬間、まき散らされた');
-  assert.ok(!t.c.spills().includes(drop) || cheb(drop, h) > 2, '雫が遠くへ');
-  const far = t.c.spills().filter((s) => s.kicked);
-  assert.ok(far.length >= 2, `重なった雫は、飛び散った（${far.length}）`);
-  assert.ok(t.c.spills().length > before);
-  const tot = far.reduce((n, s) => n + s.exp, 0);
-  assert.ok(Math.abs(tot - 900) <= far.length, '飛び散っても、合計は同じ');
-  // 主人公が先に拾えば、蹴れない
-  const t2 = setup();
-  const h2 = { x: t2.hero.tx, y: t2.hero.ty };
-  t2.c.spills().push({ x: h2.x + 1, y: h2.y, kind: 'exp', exp: 10, units: 1, levels: 0, count: 1, size: 1, born: 0, seed: 1 });
-  const e2 = t2.exp.spawnEnemy('nekoMaid', h2.x + 2, h2.y, 30);
-  withRandom(0, () => t2.c.tacticIntent(e2, 2));
-  t2.c.spillHeroStep(h2.x + 1, h2.y);
-  assert.equal(t2.c.tacticAct(e2, 2), undefined, '先に拾えば、蹴られない');
-}
 // ---- 6 追い込み漁：逃げ場の無い所の反対側へ回り込む ----
 {
   const t = setup();

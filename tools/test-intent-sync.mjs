@@ -50,10 +50,10 @@ function setup() {
 {
   const t = setup();
   const e = t.exp.spawnEnemy('nekoMaid', t.hero.tx + 2, t.hero.ty, 30);
-  e.tactic = { kind: 'kick', x: 0, y: 0 };
+  e.tactic = { kind: 'bell' };
   e.intent = { kind: 'comboPartner', partnerId: 1 };
   t.c.tacticSync();
-  assert.equal(e.tactic, null, '連携待ちに変わった：蹴り飛ばしは取り消し');
+  assert.equal(e.tactic, null, '連携待ちに変わった：鈴は取り消し');
   e.tactic = { kind: 'bell' };
   e.intent = { kind: 'bell' };
   t.c.tacticSync();

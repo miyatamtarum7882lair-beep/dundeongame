@@ -326,14 +326,25 @@ export const B = deepFreeze(withStage1Rework({
   //   maxDist：飛ばされるのは、主人公から maxDist マスまで（それより遠い印は、その方向へ maxDist マスまで）
   warp: { keepRange: 4, maxDist: 5 },
   // 狩り場の起伏（2026-12-02。dungeon/terrainRelief.js）：屋敷のほかの階の、高台・窪地・挟み撃ちの通路
-  //   stages：足すステージ／daisChance・daisMax：高台／hollowChance：窪地／ambush*：挟み撃ちの通路（minLen マス以上のまっすぐな通路）
+  //   stages：足すステージ／daisMaxW・daisMaxH：高台の大きさ／structures：大きな立体構造（2026-12-03）／ambush*：挟み撃ちの通路（minLen マス以上のまっすぐな通路）
   //   sniper：高台の狙撃（台の手前のふちに、上から撃つ子 min〜max 人。chance：その高台に置く確率。powerMul・rangeAdd：上から撃つと強い・遠くまで届く）
   //   ambush：まん中まで来ると、両端に 1 人ずつ現れる（tell：この距離まで近づくと、奥で影がちらつく）
   relief: {
     stages: ['dungeon', 'meadow', 'district', 'brothel'],
-    daisChance: 0.8, daisMax: 2, daisMaxW: 5, daisMaxH: 3, hollowChance: 0.45,
-    // 2026-12-02：丘（2 段の高さ。まわり 1 段・まん中 2 段）と、天井の高い広間（まわりの壁が高い・シャンデリア）。ステージごとの出やすさ
-    hill: { dungeon: 0.3, meadow: 0.85, district: 0.25, brothel: 0.35, max: { meadow: 2 } },
+    daisMaxW: 7, daisMaxH: 4,
+    // 2026-12-03：大きな立体構造（dungeon/terrainRelief.js）。chance：階に置く確率・min〜max：数・weights：種類ごとの出やすさ（ステージごと）
+    structures: {
+      chance: { dungeon: 0.95, meadow: 0.95, district: 0.9, brothel: 0.9 },
+      min: { dungeon: 2, meadow: 2, district: 1, brothel: 2 },
+      max: { dungeon: 4, meadow: 4, district: 3, brothel: 3 },
+      weights: {
+        dungeon: { dais: 1, terrace: 1.2, arena: 1.2, ziggurat: 1, mezzanine: 1.2, bridge: 1 },
+        meadow: { dais: 0.8, terrace: 1.5, arena: 1, ziggurat: 1.6, mezzanine: 0.4, bridge: 0.8 },
+        district: { dais: 1, terrace: 1.2, arena: 0.8, ziggurat: 0.6, mezzanine: 1.4, bridge: 1.3 },
+        brothel: { dais: 1.2, terrace: 1, arena: 1.2, ziggurat: 0.6, mezzanine: 1.5, bridge: 1 }
+      }
+    },
+    // 2026-12-02：天井の高い広間（まわりの壁が高い・シャンデリア）。ステージごとの出やすさ（丘は、2026-12-03 から structures の ziggurat に）
     tall: { dungeon: 0.6, meadow: 0, district: 0.3, brothel: 0.6, minW: 7, minH: 6, wallMul: 1.9 },
     // 地下室（2026-12-02）：同じ階の中の、2 段低い部屋（出入りは入口の段から）。捧げの泉は、地下室があれば必ずそこに
     //   2026-12-02 作り直し：部屋のふちから 1 マス幅の下り階段（stairLen マス）→ depth 段低い地下室。奥に牢（はじめは空）。viewAt：この高さより下で、上の階が透ける
@@ -351,6 +362,18 @@ export const B = deepFreeze(withStage1Rework({
     doll: { species: ['maskedNun', 'witchSuccubus', 'glassSaint'], chance: 0.2, range: 5, cdTurns: 14, hp: 2, maxTurns: 20, mpRate: 0.03, spillChance: 0.2 },
     shrink: { species: ['smugAngel', 'secretarySucc', 'witchSuccubus', 'milkMama'], chance: 0.25, range: 6, cdTurns: 10, speed: 4, shrinkTurns: 5 },
     ritual: { species: ['oldFox', 'glassSaint', 'maskedNun'], chance: 0.15, range: 7, cdTurns: 30, chantTurns: 5, weakPct: 5, allPct: 2 }
+  },
+  // 女の子の AI（2026-12-02。battle/combatBrain.js・data/girlBrains.js）：収穫を最大にする立ち回り。行動の重みに掛ける
+  //   限界の前：lowMp より我慢が少ないと拘束 ×lowMpBind（くせ pounce は ×pounce）・early は我慢が多いうちから ×early・こぼれ技 ×spill
+  //     ripe：濃さが熟したら拘束・大技 ×ripeMul／熟すまで拘束 ×unripeBind。tease：teaseUntil まで誘い ×teaseTempt・拘束 ×teaseBind
+  //   limit（収穫の時間）：熟すまで拘束 ×bindEarly・熟したら ×bindRipe（熟す濃さは子ごと limitBindAt）・こぼれ技 ×spill（feeder はさらに ×feeder）・
+  //     遠距離 ×ranged・多段 ×multi・通常攻撃 ×attack・様子見 ×idle・誘い ×tempt・雫を拾いに行く ×seek
+  //   まわり：ほかの子が拘束を予告していれば、拘束役でない子の拘束 ×otherBinding（2 人以上なら、みんな ×manyBinding）・crowd は張り付きに加わる ×crowd
+  //   denySeek：主人公が拾い戻せる所に雫があると、拾いに行きやすさ ×／minMul：これより小さくはしない（ほかのしくみの決まりを壊さない）
+  brain: {
+    enabled: true, lowMp: 0.3, lowMpBind: 1.35, pounce: 2.5, early: 1.5, spill: 1.15, ripeAt: 1200, ripeMul: 1.8, unripeBind: 0.6,
+    teaseUntil: 800, teaseTempt: 1.6, teaseBind: 0.65, otherBinding: 0.6, manyBinding: 0.5, crowd: 1.5, denySeek: 1.4, minMul: 0.05,
+    limit: { bindEarly: 0.3, bindRipe: 2.6, spill: 2.2, feeder: 1.5, ranged: 1.4, multi: 1.4, attack: 1.3, idle: 0.3, tempt: 0.8, seek: 1.8 }
   },
   // NPC を守る（2026-12-02。battle/combatNpcAbsorb.js）
   //   phases：拘束の段階（吸われた割合）。越えるたび演出が激しくなり、吸っている子のウェブに phaseWeb
@@ -1004,7 +1027,7 @@ export const B = deepFreeze(withStage1Rework({
   //   構えている子を reach マス以内から攻撃すると（背後からは来ない）、威力が damageMul 倍になり、チャームポイントが目に焼き付く（burnTurns ターン）
   //   焼き付いている間：その子の種族への攻撃 ×burnDamageMul・その子が構えやすい ×burnedMul
   counter: {
-    enabled: true,
+    enabled: false,   // 2026-12-02：見せつけ返しは削除（combatCounter.js は、時限の印・貸し付けの残りの更新だけ）
     chance: 0.28, maxDist: 2, reach: 1, maxReady: 2, cooldownTurns: 5,
     damageMul: 0.25,
     burnTurns: 5, burnDamageMul: 0.75, burnedMul: 1.8,
@@ -1654,7 +1677,6 @@ export const B = deepFreeze(withStage1Rework({
   //   weights：いちばん嫌な行動の重み（弱い部位 ×(1 + 弱さ%/weakDiv)・上限 weakCap／我慢 lowMp 以下で拘束 ×lowMpBind／背中から ×behindMul／拾い戻しの最中のこぼれ技 ×collectSpillMul／レベルが低いとき、こぼれ技 ×lowSpillMul）
   //   denyRange・denyChance：主人公から denyRange マス以内の雫は、横取りしに行く確率が少なくとも denyChance
   spite: {
-    kick: { heroNear: 3, chance: 0.35, dist: 6, spill: 1, splitMax: 4, cdTurns: 4 },
     herd: { range: 9, minGirls: 2, trapR: 5, minScore: 9, stairsWatch: 7 },
     last: { callRange: 12, take: { rp: { rate: 0.2, min: 1 }, mpMax: { rate: 0.2, min: 1 }, guard: { rate: 0.25, min: 1 }, resist: { flat: 2 } } },
     empty: { weakPct: 1 },

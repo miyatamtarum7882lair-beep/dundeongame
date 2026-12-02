@@ -173,6 +173,9 @@ export const girlMethods = {
   },
 
   girlAct(e) {
+    // 2026-12-02：予告した手口・連携・大技は、予告どおりに（前は、予告を見ない子のしくみが先に動いて、予告と違う動きになることがあった）
+    const KEEP = ['carry', 'bell', 'slimeCurse', 'doll', 'shrinkOrb', 'ritual', 'push', 'squeeze', 'finisher', 'pincer', 'cover', 'unite', 'combo', 'comboPartner', 'ultimate'];
+    if (!e.gev && e.planned && (e.tactic || KEEP.includes(e.intent?.kind))) return false;
     return Boolean(this.girlHook('act', e));
   },
 

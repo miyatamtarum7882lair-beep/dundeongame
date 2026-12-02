@@ -1,7 +1,7 @@
 // File: src/dungeon/terrainRelief.js
 // 狩り場の起伏（2026-12-02）：屋敷のほかの階にも、高さのある地形を足す（dungeon/levels.js・ui/levels3d.js で立体に）。
 //   高台（dais）：部屋の中の、一段高い台。上る段（DECO.STEPS）は台の奥（女の子の後ろ）。台の手前のふちに、上から撃つ子（狙撃台。exploration.setupRelief）
-//   窪地（hollow）：一段低い四角。飛び降りるのはどこからでも、上るのは両脇の段から
+//   2026-12-03：大きな立体構造（高台・段々の広間・すり鉢の闘技場・階段ピラミッド・中二階・渡り廊下）。小さな窪地は、やめた
 //   挟み撃ちの通路（ambush）：両側が壁の、まっすぐで長い通路。まん中まで来ると、両端から女の子が現れる（exploration.checkAmbush）
 //   部屋のふちから 1 マス内側に置くので、部屋の通り抜けはふさがない。階段・始まりのマスには置かない
 import { TILE, DECO } from './generate.js';
@@ -13,7 +13,7 @@ let OK_DECO = null;   // generate.js と互いに読み込むので、使うと�
  */
 export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R, stageId = 'dungeon', baseHeight = null, onlyBasement = false, forceBasement = false }) {
   OK_DECO ??= new Set([DECO.NONE, DECO.GRASS, DECO.FLOWER, DECO.PATH, DECO.ROAD, DECO.PAVE, DECO.LANE, DECO.PLANK]);   // 街区の石畳・路地・板張りも
-  const out = { height: null, daises: [], hollows: [], ambushes: [], hills: [], halls: [], tallMask: null, basement: null };
+  const out = { height: null, daises: [], hollows: [], ambushes: [], hills: [], halls: [], tallMask: null, basement: null, structures: [] };
   if (!R) return out;
   const height = baseHeight ? Int8Array.from(baseHeight) : new Int8Array(w * h);   // 屋敷：もとの高さに重ねる
   const used = new Uint8Array(w * h);
@@ -43,59 +43,127 @@ export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R,
     }
     return null;
   };
-  // 高台
-  const nDais = rnd() < (R.daisChance ?? 0.8) ? ri(1, R.daisMax ?? 2) : 0;
-  for (const r of order) {
-    if (out.daises.length >= nDais) break;
-    const q = place(r, 3, R.daisMaxW ?? 5, 2, R.daisMaxH ?? 3);
-    if (!q) continue;
-    mark(q.x, q.y, q.w, q.h);
-    for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) height[at(x, y)] = 1;
-    // 段：台の奥（北のふち）のまん中。北が開いていなければ、横のふち
-    const sx = q.x + Math.floor(q.w / 2);
-    const steps = [{ x: sx, y: q.y }];
-    if (q.w >= 5 && rnd() < 0.5) steps.push({ x: rnd() < 0.5 ? q.x : q.x + q.w - 1, y: q.y + Math.floor(q.h / 2) });
-    for (const s of steps) deco[at(s.x, s.y)] = DECO.STEPS;
-    // 狙撃の位置：台の手前（南）のふち
-    const perch = [];
-    for (let x = q.x; x < q.x + q.w; x++) if (!steps.some((s) => s.x === x && s.y === q.y + q.h - 1)) perch.push({ x, y: q.y + q.h - 1 });
-    out.daises.push({ ...q, steps, perch, room: r });
-  }
-  // 丘（2026-12-02）：まわり 1 段・まん中 2 段。段は、外のふち（0→1）と、内のふち（1→2）に 1 つずつ。向きはずらす（ぐるっと回って上る）
-  const hillP = R.hill?.[stageId] ?? 0;
-  const nHill = rnd() < hillP ? ri(1, R.hill?.max?.[stageId] ?? 1) : 0;
-  for (const r of order) {
-    if (out.hills.length >= nHill) break;
-    const q = place(r, 5, 7, 4, 6);
-    if (!q) continue;
-    mark(q.x, q.y, q.w, q.h);
-    for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) {
-      const inner = x > q.x && y > q.y && x < q.x + q.w - 1 && y < q.y + q.h - 1;
-      height[at(x, y)] = inner ? 2 : 1;
+  // 2026-12-03：大きな立体構造（前の、意味の薄い小さな窪地はやめた）。部屋の大きい順に、種類が続かないように選ぶ
+  //   dais 高台／terrace 段々の広間（奥へ 1→2→3 段）／arena すり鉢の闘技場（外周 -1・中 -2）／ziggurat 階段ピラミッド（2〜3 段）／
+  //   mezzanine 中二階（奥と横の壁ぞいの L 字・2 段。端に 2 マスの階段）／bridge 渡り廊下（両端の高台を、高い通路でつなぐ）
+  //   どれも部屋のふちから 1 マス内側（まわりは高さ 0 のまま）なので、部屋の通り抜けはふさがない。高い所の手前のふちは、狙撃の位置（perch）
+  const ST = R.structures ?? {};
+  const W0 = ST.weights?.[stageId] ?? { dais: 1, terrace: 1, arena: 1, ziggurat: 1, mezzanine: 1, bridge: 1 };
+  const nWant = rnd() < (ST.chance?.[stageId] ?? 0.9) ? ri(ST.min?.[stageId] ?? 1, ST.max?.[stageId] ?? 3) : 0;
+  const setH = (x, y, v) => { height[at(x, y)] = v; };
+  const step = (x, y, v) => { deco[at(x, y)] = DECO.STEPS; if (v != null) height[at(x, y)] = v; };
+  const BUILD = {
+    dais(r) {
+      const q = place(r, 4, R.daisMaxW ?? 7, 3, R.daisMaxH ?? 4);
+      if (!q) return null;
+      for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) setH(x, y, 1);
+      const steps = [{ x: q.x + Math.floor(q.w / 2), y: q.y }];
+      if (q.w >= 5) steps.push({ x: rnd() < 0.5 ? q.x : q.x + q.w - 1, y: q.y + Math.floor(q.h / 2) });
+      for (const p of steps) step(p.x, p.y);
+      const perch = [];
+      for (let x = q.x; x < q.x + q.w; x++) if (!steps.some((p) => p.x === x && p.y === q.y + q.h - 1)) perch.push({ x, y: q.y + q.h - 1 });
+      return { ...q, steps, perch };
+    },
+    terrace(r) {
+      const q = place(r, 5, 9, 4, 7);
+      if (!q) return null;
+      const L = q.h >= 6 ? 3 : 2;   // 段の数（南から 1・2・3）
+      const bandH = Math.floor(q.h / L);
+      const steps = [];
+      let topSouth = q.y;
+      for (let k = 1; k <= L; k++) {
+        const y0 = k === L ? q.y : q.y + q.h - k * bandH;      // その段の、いちばん北の行（いちばん上の段は、奥の壁ぎわまで）
+        const y1 = q.y + q.h - (k - 1) * bandH - 1;            // いちばん南の行（一つ下の段に面する）
+        for (let y = y0; y <= y1; y++) for (let x = q.x; x < q.x + q.w; x++) setH(x, y, k);
+        const sx = k % 2 ? q.x + 1 : q.x + q.w - 2;            // 段はジグザグ
+        step(sx, y1, k);
+        steps.push({ x: sx, y: y1 });
+        topSouth = y1;
+      }
+      const perch = [];
+      for (let x = q.x; x < q.x + q.w; x++) if (!steps.some((p) => p.x === x && p.y === topSouth)) perch.push({ x, y: topSouth });
+      return { ...q, steps, perch, levels: L };
+    },
+    arena(r) {
+      const q = place(r, 6, 9, 5, 7);
+      if (!q) return null;
+      for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) {
+        const inner = x > q.x && y > q.y && x < q.x + q.w - 1 && y < q.y + q.h - 1;
+        setH(x, y, inner ? -2 : -1);
+      }
+      // 外周の角から下りて、中の角から上る（角なら、段の向きが外 → 中になる）
+      const steps = [{ x: q.x, y: q.y }, { x: q.x + q.w - 1, y: q.y + q.h - 1 }, { x: q.x + q.w - 2, y: q.y + 1 }, { x: q.x + 1, y: q.y + q.h - 2 }];
+      for (const p of steps) step(p.x, p.y);
+      return { ...q, steps, perch: [], sunken: true };
+    },
+    ziggurat(r) {
+      const q = place(r, 5, 9, 5, 8);
+      if (!q) return null;
+      const L = Math.min(3, Math.floor((Math.min(q.w, q.h) + 1) / 2));
+      const steps = [];
+      for (let k = 0; k < L; k++) {
+        for (let y = q.y + k; y < q.y + q.h - k; y++) for (let x = q.x + k; x < q.x + q.w - k; x++) setH(x, y, k + 1);
+        // 輪ごとに、角を変える（ぐるっと回って上る）
+        const c = [[q.x + k, q.y + q.h - 1 - k], [q.x + q.w - 1 - k, q.y + k], [q.x + q.w - 1 - k, q.y + q.h - 1 - k], [q.x + k, q.y + k]][k % 4];
+        steps.push({ x: c[0], y: c[1] });
+      }
+      for (const p of steps) step(p.x, p.y);
+      const top = L - 1;
+      const perch = [];
+      for (let x = q.x + top; x < q.x + q.w - top; x++) {
+        const y = q.y + q.h - 1 - top;
+        if (!steps.some((p) => p.x === x && p.y === y)) perch.push({ x, y });
+      }
+      return { ...q, steps, perch, levels: L };
+    },
+    mezzanine(r) {
+      const q = place(r, 6, 9, 5, 7);
+      if (!q) return null;
+      // 北の帯（2 行）と、西の帯（2 列）。高さ 2。端に 2 マスの階段（2 → 1 → 0）
+      for (let y = q.y; y < q.y + 2; y++) for (let x = q.x; x < q.x + q.w - 2; x++) setH(x, y, 2);
+      for (let y = q.y; y < q.y + q.h - 2; y++) for (let x = q.x; x < q.x + 2; x++) setH(x, y, 2);
+      const steps = [
+        { x: q.x + q.w - 2, y: q.y + 1, v: 2 }, { x: q.x + q.w - 1, y: q.y + 1, v: 1 },   // 北の帯の東の端
+        { x: q.x + 1, y: q.y + q.h - 2, v: 2 }, { x: q.x + 1, y: q.y + q.h - 1, v: 1 }     // 西の帯の南の端
+      ];
+      for (const p of steps) step(p.x, p.y, p.v);
+      const perch = [];
+      for (let x = q.x + 2; x < q.x + q.w - 2; x++) perch.push({ x, y: q.y + 1 });
+      for (let y = q.y + 2; y < q.y + q.h - 2; y++) perch.push({ x: q.x + 1, y });
+      return { ...q, steps: steps.map(({ x, y }) => ({ x, y })), perch };
+    },
+    bridge(r) {
+      const q = place(r, 8, 11, 3, 5);
+      if (!q) return null;
+      const my = q.y + Math.floor(q.h / 2);
+      for (let y = q.y; y < q.y + q.h; y++) for (const x of [q.x, q.x + 1, q.x + q.w - 2, q.x + q.w - 1]) setH(x, y, 1);
+      for (let x = q.x + 2; x < q.x + q.w - 2; x++) setH(x, my, 1);
+      const steps = [{ x: q.x, y: q.y + q.h - 1 }, { x: q.x + q.w - 1, y: q.y }, { x: q.x + Math.floor(q.w / 2), y: my }];   // 両端の高台と、通路のまん中
+      for (const p of steps) step(p.x, p.y);
+      const perch = [];
+      for (let x = q.x + 2; x < q.x + q.w - 2; x++) if (x !== q.x + Math.floor(q.w / 2)) perch.push({ x, y: my });
+      return { ...q, steps, perch };
     }
-    // 外の段：南のふち（手前から上る）。内の段：北の内側のふち（奥へ回って上る）
-    const s1 = { x: q.x + 1 + ri(0, q.w - 3), y: q.y + q.h - 1 };
-    const s2 = { x: q.x + 1 + ri(0, q.w - 3), y: q.y + 1 };
-    deco[at(s1.x, s1.y)] = DECO.STEPS;
-    deco[at(s2.x, s2.y)] = DECO.STEPS;
-    height[at(s2.x, s2.y)] = 2;
-    // 上る順：s1（1）→ 1 段の輪をまわって → s2（2）。s2 の北は 1 段の輪
-    out.hills.push({ ...q, steps: [s1, s2] });
+  };
+  const rooms2 = [...order].sort((a, b) => b.w * b.h - a.w * a.h + (rnd() - 0.5) * 6);
+  const usedKinds = new Map();
+  for (const r of rooms2) {
+    if (out.structures.length >= nWant) break;
+    // その部屋に、重みで種類を選ぶ（使った種類は選ばれにくく）。置けなければ、ほかの種類も試す
+    const kinds = Object.entries(W0).filter(([, v]) => v > 0).map(([k, v]) => [k, v * Math.pow(0.25, usedKinds.get(k) ?? 0) * rnd()]).sort((a, b) => b[1] - a[1]).map(([k]) => k);
+    for (const kind of kinds) {
+      const got = BUILD[kind]?.(r);
+      if (!got) continue;
+      mark(got.x, got.y, got.w, got.h);
+      usedKinds.set(kind, (usedKinds.get(kind) ?? 0) + 1);
+      const o = { kind, ...got, room: r };
+      out.structures.push(o);
+      if (got.perch?.length) out.daises.push(o);   // 狙撃の位置（exploration.setupRelief）
+      if (kind === 'ziggurat') out.hills.push(o);
+      break;
+    }
   }
-  // 窪地
-  const nHollow = rnd() < (R.hollowChance ?? 0.45) ? 1 : 0;
-  for (const r of order) {
-    if (out.hollows.length >= nHollow) break;
-    const q = place(r, 3, 4, 2, 3);
-    if (!q) continue;
-    mark(q.x, q.y, q.w, q.h);
-    for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) height[at(x, y)] = -1;
-    const my = q.y + Math.floor(q.h / 2);
-    const steps = [{ x: q.x, y: my }, { x: q.x + q.w - 1, y: my }];
-    for (const s of steps) deco[at(s.x, s.y)] = DECO.STEPS;
-    out.hollows.push({ ...q, steps });
-  }
-  if (out.daises.length || out.hollows.length || out.hills.length || out.basement) out.height = height;
+  if (out.structures.length || out.basement) out.height = height;
   // 天井の高い広間（2026-12-02）：大きな部屋のまわりの壁を高く（見た目だけ。ui の壁の高さ ×wallMul）。まん中にシャンデリア
   const tallP = R.tall?.[stageId] ?? 0;
   if (tallP > 0 && rnd() < tallP) {

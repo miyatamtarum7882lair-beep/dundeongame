@@ -21,11 +21,11 @@ export const tacticsMethods = {
     const turn = this.exp.turnCount ?? 0;
     if ((e.tacticCd ?? -1) > turn) return null;
     const sees = this.exp.map.isVisible(e.tx, e.ty);
-    // 蹴り飛ばし（2026-11-30。combatSpite.js）：主人公が近づいている雫のそば
-    const kick = this.kickIntent?.(e);
-    if (kick) return kick;
+    // （2026-12-02：雫の蹴り飛ばしは削除）
+    // 2026-12-02：主人公を動かす手口は、1 つの番に 1 人まで（2 人目は空振りになっていた）
+    const moving = this.exp.units.some((u) => u !== e && ['carry', 'push'].includes(u.tactic?.kind));
     // 突き落とし（2026-12-01。combatMansion.js）：屋敷の高台・回廊の縁
-    const push = this.mansionPushIntent?.(e, dist);
+    const push = moving ? null : this.mansionPushIntent?.(e, dist);
     if (push) return push;
     // ドレインスライムの呪文（2026-12-01。combatDrainSlime.js）：魔女。見えていて、近い
     const sc = this.drainSlimeIntent?.(e, dist);
@@ -34,10 +34,10 @@ export const tacticsMethods = {
     const mg = this.magicIntent?.(e, dist);
     if (mg) return mg;
     // 泉へ運ぶ（2026-12-01。combatFountain.js）：となり・この階に泉がある
-    const fc = this.carryDestIntent?.(e, dist);   // 運ぶ先（泉・魔女の大釜。2026-12-01。combatCarryDest.js）
+    const fc = moving ? null : this.carryDestIntent?.(e, dist);   // 運ぶ先（泉・魔女の大釜。2026-12-01。combatCarryDest.js）
     if (fc) return fc;
     // 抱えて運ぶ：となり・ほかの子がいる
-    if (has(C.carry.species, e) && dist <= 1 && this.carryTarget(e) && Math.random() < C.carry.chance) {
+    if (!moving && has(C.carry.species, e) && dist <= 1 && this.carryTarget(e) && Math.random() < C.carry.chance) {
       e.tactic = { kind: 'carry', at: turn + 1 };
       const b = this.body(e);
       this.fx({ type: 'callout', delay: 0.2, x: b.x, y: this.head(e).y - 50, text: '「よいしょ……♡」抱え上げる構え', color: this.theme(e).main, size: 18, life: 1.6, wobble: 0, rise: 6 });
@@ -121,11 +121,6 @@ export const tacticsMethods = {
       e.tactic = null;
       e.intent = null;
       return this.mansionPushAct(e, tac);
-    }
-    if (tac.kind === 'kick') {
-      e.tactic = null;
-      e.intent = null;
-      return this.kickAct(e, tac);
     }
     e.tactic = null;
     e.intent = null;

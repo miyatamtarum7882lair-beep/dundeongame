@@ -68,11 +68,13 @@ const A = B.npcAbsorb;
   assert.ok(e.maxHp > hp0, 'HP が上がる');
   assert.equal(e.npcHold, null);
   // 完全体：ウェブの伸びが大きい
-  const sum = () => Object.values(t.c.p.skillTrees?.[e.speciesId]?.pts ?? {}).reduce((s, v) => s + v, 0);
-  const s0 = sum();
+  // ウェブに渡る点を見る（2026-12-03：合計の差で見ると、周の終わりを越えた点が回されて、たまに合わなかった）
+  let got = null;
+  const add = t.c.webAdd.bind(t.c);
+  t.c.webAdd = (sp, pts) => { if (sp === e.speciesId) got = pts; return add(sp, pts); };
   t.c.treeGain(e, { charm: 1 }, e);
-  const s1 = sum();
-  if (s0 || s1) assert.ok(s1 - s0 >= A.perfect.webMul - 1e-9, '完全体の子のウェブは、webMul 倍で伸びる');
+  t.c.webAdd = add;
+  assert.ok(Math.abs((got?.charm ?? 0) - A.perfect.webMul) < 1e-9, '完全体の子のウェブは、webMul 倍で伸びる');
 }
 // ---- 吸収中の子を breakHits 回叩くと止まり、冒険者は持ち直す ----
 {

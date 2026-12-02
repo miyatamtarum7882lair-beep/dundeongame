@@ -1322,8 +1322,9 @@ export const spillMethods = {
     const thief = isThief(e);
     const self = e.speciesId === ID;
     const reach = webPickReach(this.p, e.speciesId, this.B);   // ウェブの外周「拾い」：遠くのこぼれにも気づく（拾いに来やすい）
-    const range = (thief ? C.thief : self ? C.self : flag(this, 'gather') ? C.othersUp : C.others) + reach;
-    const chance = thief ? C.thiefChance : self ? C.selfChance : flag(this, 'gather') ? C.chanceUp : C.chance;
+    const br = this.brainSeek?.(e) ?? { mul: 1, range: 0 };   // その子の AI（2026-12-02。combatBrain.js）：拾い屋・収穫の時間・横取り
+    const range = (thief ? C.thief : self ? C.self : flag(this, 'gather') ? C.othersUp : C.others) + reach + br.range;
+    const chance = Math.min(0.95, (thief ? C.thiefChance : self ? C.selfChance : flag(this, 'gather') ? C.chanceUp : C.chance) * br.mul);
     if (dist <= 1 && !thief) return false;   // 主人公の隣にいる子は、まず主人公（あしうら小悪魔も。シーフだけは、こぼれが先）
     const t = list.filter((s) => chebyshev(s.x, s.y, e.tx, e.ty) <= range)
       .sort((a, b) => (b.kind !== 'exp' && b.kind !== 'npc') - (a.kind !== 'exp' && a.kind !== 'npc') || chebyshev(a.x, a.y, e.tx, e.ty) - chebyshev(b.x, b.y, e.tx, e.ty))[0];   // スキル・ノードを先に
@@ -1345,7 +1346,9 @@ export const spillMethods = {
     const thief = isThief(e);
     if (intent?.skillId && this.spillSkillOf(e, intent.skillId)) return null;   // こぼれ技を構えている：拾わずに、もう一度こぼしに来る
     const plain = !intent || intent.kind === 'move' || intent.kind === 'idle' || intent.kind === 'attack';
-    if (!plain && !thief) return null;
+    // 2026-12-02：シーフ系統でも、組み合わせ技・連携・大技・誘い・手口などの予告は、雫拾いで上書きしない（前は上書きして、予告が消えていた）
+    const KEEP = ['combo', 'unite', 'ultimate', 'finisher', 'tempt', 'mockRub', 'showOff', 'pincer', 'cover', 'comboPartner', 'carry', 'bell', 'slimeCurse', 'doll', 'shrinkOrb', 'ritual', 'push', 'squeeze', 'npcHunt', 'npcDrain'];
+    if (!plain && (!thief || KEEP.includes(intent?.kind))) return null;
     const C = S(this).seek;
     const self = e.speciesId === ID;
     const reach = webPickReach(this.p, e.speciesId, this.B);

@@ -35,6 +35,8 @@ export const counterMethods = {
       if (u.timed) u.timed.left = Math.max(0, u.timed.fireTurn - this.exp.turnCount);   // 時限の印の残り（頭上の札）
       if (u.loan) u.loan.left = Math.max(0, u.loan.dueTurn - this.exp.turnCount);       // 貸し付けの残り
     }
+    return;   // 2026-12-02：見せつけ返しは削除（どの子とも相性が良くなかった）。ここから下は使わない
+    // eslint-disable-next-line no-unreachable
     if (!C?.enabled || this.bound || this.defeated) return;
     const chain = Math.min(B.showOff.chainMax, run.inviteChain ?? 0);
     // 技を構えている子・連携に入っている子・誘いの印を出している子は、見せつけ返しを構えない
@@ -84,6 +86,8 @@ export const counterMethods = {
    *   1 回の行動で 1 人まで。離れたところから（2 マス以上）・背後からは来ない
    */
   checkCounter(e) {
+    return false;   // 2026-12-02：見せつけ返しは削除
+    // eslint-disable-next-line no-unreachable
     const C = this.B.counter;
     if (!C?.enabled || !e?.counterReady || e.hp <= 0 || this.bound || this.solo || this.defeated) return false;
     if (chebyshev(e.tx, e.ty, this.exp.hero.tx, this.exp.hero.ty) > C.reach) return false;

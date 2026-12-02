@@ -89,6 +89,7 @@ import { drainSlimeMethods } from './combatDrainSlime.js';
 import { cellarMethods } from './combatCellar.js';
 import { magicMethods } from './combatMagic.js';
 import { npcAbsorbMethods } from './combatNpcAbsorb.js';
+import { brainMethods } from './combatBrain.js';
 import { carryDestMethods } from './combatCarryDest.js';
 import { webCoreMethods } from './combatWebCore.js';
 import { directionMethods } from './combatDirection.js';
@@ -493,6 +494,7 @@ mixin(Combat,
   cellarMethods,
   magicMethods,
   npcAbsorbMethods,
+  brainMethods,
   carryDestMethods,
   webCoreMethods,
   heroMethods,

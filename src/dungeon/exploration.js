@@ -2756,11 +2756,6 @@ export class Exploration extends Emitter {
     if (!boundPhase && this.combat.fireTimed(e)) return;
     if (!boundPhase && this.combat.collectLoan(e)) return;   // 貸し付けの取り立て
     if (!boundPhase && this.combat.continueCharge(e)) return;   // 溜めの大技：溜めている間は、ほかの行動をしない
-    // 見せつけ返しを構えている子は、その番は動かない（主人公のほうを向いて待つ）
-    if ((e.counterReady || e.counterSpent) && !boundPhase) {
-      e.setDir?.(this.hero.tx - e.tx, this.hero.ty - e.ty);
-      return;
-    }
     const style = styleCfg(this.B, e);
     // 見えていて近い敵に加え、声を聞きつけた敵と、拘束中に近くにいる敵も、主人公へ向かってくる
     // カモ度「いいカモ」：見えていなくても居場所が分かり、すり寄ってくる

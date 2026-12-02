@@ -282,6 +282,7 @@ export const enemyMethods = {
     this.spillChainWeights?.(e, actions);         // こぼれ技が連鎖しているあいだは、こぼれ技を選びやすい（combatSpill.js）
     this.schemeWeights?.(e, actions, dist);       // 意地悪な作戦：こぼれのとどめ・こぼし続ける・濃さを育てる（combatScheme.js）
     this.spiteWeights?.(e, actions);              // いちばん嫌な行動：弱い部位・我慢が少ないときの拘束・背中から（combatSpite.js）
+    this.brainWeights?.(e, actions, dist);        // その子の AI：収穫を最大にする立ち回り（2026-12-02。combatBrain.js）
     return { actions, ctx };
   },
 
@@ -322,6 +323,7 @@ export const enemyMethods = {
     this.dollTurn?.();   // 身代わり人形（2026-12-02。combatMagic.js）
     this.drainSlimeTurn?.();   // 体内のドレインスライム（2026-12-01。combatDrainSlime.js）   // 夢見の屋敷：のぼせが下がる（2026-12-01。combatMansion.js）   // 蜜壺の穴・引き寄せの鎖（2026-12-01。combatTrapHarvest.js）   // 捧げの泉（2026-12-01。combatFountain.js）：雫が這い寄り、捧げられる。そばの主人公から、したたる   // 予告したワープ（2026-12-01。combatDomain.js）   // 大きな胸・お尻（2026-12-01。combatBigBody.js）：はち切れ・圧が抜ける   // 感覚共有（2026-11-30。combatSenseShare.js）：そばにいる・同じ弱さでつながる／離れる・背を向けるとほどける
     this.clearPlusIntentState();
+    this.brainPlanStart?.();   // 女の子の AI：この番の場面・拘束を予告した数（2026-12-02。combatBrain.js）
     for (const e of this.exp.units) {
       if (e.kind !== 'enemy') continue;
       if (this.bound || this.defeated || e.hp <= 0 || e.bonding || e.dormant || e.seated || !this.exp.map.isVisible(e.tx, e.ty)) continue;   // 繁華街：眠っている・踊っている・座っている子は、予告しない
@@ -369,6 +371,7 @@ export const enemyMethods = {
         const pick = this.spillSeekPlan?.(e, chebyshev(e.tx, e.ty, hero.tx, hero.ty), e.intent);
         if (pick) e.intent = { kind: 'spillPick', tile: pick };
       }
+      this.brainPlanNote?.(e);
       if (e.intent?.kind === 'showOff' || e.intent?.kind === 'mockRub') plan.shows += 1;
       if (e.intent?.kind === 'combo' || e.intent?.kind === 'unite' || (e.intent?.kind === 'mockRub' && e.intent.partnerId != null)) {
         plan.leaders.add(e.id);
@@ -395,6 +398,7 @@ export const enemyMethods = {
     }
     this.tacticSync?.();   // 相方の札で予告が変わった子の手を取り消す（2026-11-30）
     this.herdPlan?.();     // 追い込み漁：予告が「接近」の子だけ、回り込む（2026-11-30。combatSpite.js）
+    this.brainPlanEnd?.();
   },
 
   /** その技で、勇者の MP がいくら減りそうか（見積もり。技の MP・HP の割合 × 敵のレベル × 吸われやすさ） */

@@ -21,7 +21,6 @@ import { styleIdOf } from '../data/enemyStyles.js';
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const SP = (c) => c.B.spite;
 const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-const KICK_LINES = ['えいっ♡ ……取りに行かせてあげない', 'あーあ、飛んでっちゃった♡ ほら、取ってきて？', 'それ、あなたの？ ……もう、遠いね♡', '拾わせると思った？'];
 const HERD_LINES = ['そっちは、行き止まりだよ♡', 'みんな、あっちから回って♡ ……ほら、逃げて逃げて', 'ゆっくり、追い込んであげる♡'];
 const GUARD_LINES = ['どこ行くの？ ……出口は、こっちじゃないよ♡', '帰さないよ♡ まだ、残ってるでしょ？'];
 const LAST_LINES = ['あと、これだけだね♡', '最後のひとつ……みんなで、もらっちゃお♡', 'ねえ、それ、最後でしょ？ ……ちょうだい♡'];
@@ -32,116 +31,7 @@ const GUARANTOR_TEASE = ['保証人さん、まだまだ吸わせてもらうね
 export { GUARANTOR_TEASE };
 
 export const spiteMethods = {
-  // ================= 3 蹴り飛ばし =================
-  /** 予告（tacticIntent から）：雫のそばにいて、主人公がその雫に近づいている */
-  kickIntent(e) {
-    const K = SP(this)?.kick;
-    const hero = this.exp.hero;
-    const list = this.spills?.() ?? [];
-    if (!K || !list.length || e.npcHold || !this.exp.map.isVisible(e.tx, e.ty) || chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= 1) return null;   // 主人公の隣の子は、蹴るより攻める
-    const val = (s) => (s.kind === 'exp' || s.kind === 'npc' ? (s.size ?? 1) : 10);
-    const cand = list.filter((s) => chebyshev(s.x, s.y, e.tx, e.ty) <= 1 && !(s.x === e.tx && s.y === e.ty)
-      && chebyshev(s.x, s.y, hero.tx, hero.ty) >= 1 && chebyshev(s.x, s.y, hero.tx, hero.ty) <= K.heroNear)
-      .sort((a, b) => val(b) - val(a) || chebyshev(a.x, a.y, hero.tx, hero.ty) - chebyshev(b.x, b.y, hero.tx, hero.ty));
-    const s = cand[0];
-    if (!s || Math.random() >= K.chance) return null;
-    e.tactic = { kind: 'kick', x: s.x, y: s.y };
-    return { kind: 'kick', sub: '次の番、雫を遠くへ蹴り飛ばす（蹴られた瞬間、まき散らされる）' };
-  },
-
-  /** 蹴る（tacticAct から）。雫が無くなっていれば undefined（いつもの流れ） */
-  kickAct(e, tac) {
-    const K = SP(this).kick;
-    const s = this.spills().find((q) => q.x === tac.x && q.y === tac.y);
-    if (!s) return undefined;
-    if (chebyshev(s.x, s.y, e.tx, e.ty) > 1) return 'move';
-    this.kickDrop(e, s);
-    this.actedThisTurn = true;
-    e.tacticCd = (this.exp.turnCount ?? 0) + K.cdTurns;   // しばらく蹴らない
-    return null;
-  },
-
-  /** 雫を、主人公から遠いほうへ蹴る。蹴った瞬間、主人公からまき散らし。経験値の雫は、落ちた先で飛び散る */
-  kickDrop(e, s) {
-    const K = SP(this).kick;
-    const ex = this.exp;
-    const hero = ex.hero;
-    let dx = Math.sign(s.x - hero.tx);
-    let dy = Math.sign(s.y - hero.ty);
-    if (!dx && !dy) [dx, dy] = pick(DIRS8);
-    const taken = new Set(this.spills().filter((q) => q !== s).map((q) => `${q.x},${q.y}`));
-    const ok = (x, y) => ex.walk(x, y) && !taken.has(`${x},${y}`) && !(ex.map.stairs && ex.map.stairs.x === x && ex.map.stairs.y === y);
-    // 捧げの泉が届く所にあれば、泉へ蹴りこむ（2026-12-01。combatFountain.js）
-    const fo = this.fountain?.();
-    if (fo && chebyshev(s.x, s.y, fo.x, fo.y) <= K.dist + 2) {
-      e.setDir?.(s.x - e.tx, s.y - e.ty);
-      this.emit('anim', { unit: e, tag: e.tx !== s.x ? 'attack_side' : 'attack_down' });
-      this.emit('se', { id: 'missWhoosh', tx: s.x, ty: s.y, gain: 0.9 });
-      const T0 = this.B.tile.size;
-      this.fx({ type: 'callout', x: s.x * T0 + T0 / 2, y: s.y * T0 - 40, text: '泉へ、蹴りこまれた……！', color: this.theme(e).main, size: 20, life: 1.4, wobble: 0.06 });
-      this.spillFrom(e, K.spill, { label: '蹴られた瞬間……まき散らされた', log: `${e.name}に雫を泉へ蹴りこまれ、その瞬間、経験値がまき散らされた` });
-      this.fountainOffer([s], { delay: 0.1 });
-      this.speak(e, 'えいっ♡ ……泉に、ごちそう');
-      return;
-    }
-    // まっすぐ遠くへ（壁で止まる）。止まった所が近すぎれば、遠い空いた床
-    let land = null;
-    for (let k = 1; k <= K.dist; k++) {
-      const x = s.x + dx * k;
-      const y = s.y + dy * k;
-      if (!ex.walk(x, y)) break;
-      if (ok(x, y)) land = { x, y };
-    }
-    if (!land || chebyshev(land.x, land.y, hero.tx, hero.ty) < 3) {
-      const far = [];
-      for (let r = 3; r <= K.dist; r++) for (const [ax, ay] of DIRS8) { const x = s.x + ax * r; const y = s.y + ay * r; if (ok(x, y) && chebyshev(x, y, hero.tx, hero.ty) > chebyshev(s.x, s.y, hero.tx, hero.ty)) far.push({ x, y }); }
-      land = far.sort((a, b) => chebyshev(b.x, b.y, hero.tx, hero.ty) - chebyshev(a.x, a.y, hero.tx, hero.ty))[0] ?? land;
-    }
-    const T = this.B.tile.size;
-    const from = { x: s.x * T + T / 2, y: s.y * T + T / 2 };
-    e.setDir?.(s.x - e.tx, s.y - e.ty);
-    this.emit('anim', { unit: e, tag: e.tx !== s.x ? 'attack_side' : 'attack_down' });
-    this.emit('se', { id: 'missWhoosh', tx: s.x, ty: s.y, gain: 0.9 });
-    this.emit('se', { id: 'heroFlinch', gain: 0.5 });
-    const th = this.theme(e);
-    this.fx({ type: 'callout', x: from.x, y: from.y - 60, text: '蹴り飛ばされた……！', color: th.main, size: 20, life: 1.4, wobble: 0.06 });
-    // 蹴られた瞬間：主人公からまき散らし（その雫は、主人公の一部）
-    this.spillFrom(e, K.spill, { label: '蹴られた瞬間……まき散らされた', log: `${e.name}に雫を蹴り飛ばされ、その瞬間、経験値がまき散らされた` });
-    if (!land) { this.speak(e, pick(KICK_LINES)); return; }
-    const to = { x: land.x * T + T / 2, y: land.y * T + T / 2 };
-    this.fx({ type: 'flow', from, to, shapes: ['dot', 'bubble', 'heart'], colors: ['#ff7ab8', '#ffffff', th.main], count: 14, size: [3, 8], life: 0.5, arc: 90, glow: true });
-    // 経験値の雫（2 つ以上重なった雫）は、落ちた先で飛び散る
-    const n = (s.kind === 'exp' || s.kind === 'npc') ? Math.min(K.splitMax, s.count ?? 1) : 1;
-    if (n > 1) {
-      const list = this.spills();
-      list.splice(list.indexOf(s), 1);
-      const spots = [land];
-      for (let r = 1; r <= 3 && spots.length < n; r++) for (const [ax, ay] of DIRS8) {
-        if (spots.length >= n) break;
-        const x = land.x + ax * r;
-        const y = land.y + ay * r;
-        if (ok(x, y) && !spots.some((q) => q.x === x && q.y === y)) spots.push({ x, y });
-      }
-      spots.forEach((q, i) => {
-        const part = { ...s, x: q.x, y: q.y, count: 1, size: 1, seed: Math.random() * 10, born: ex.turnCount ?? 0, drawT0: undefined, kicked: true };
-        for (const k of ['exp', 'units', 'levels', 'lv']) if (typeof s[k] === 'number') part[k] = s[k] / spots.length;   // 合計は同じ
-        if (typeof part.exp === 'number') part.exp = Math.max(1, Math.round(part.exp));
-        if (typeof part.lv === 'number') part.lv = Math.max(1, Math.round(part.lv));
-        list.push(part);
-        this.emit('se', { id: 'spillSplat', tx: q.x, ty: q.y, delay: 0.45 + 0.04 * i, gain: 0.6, params: { size: 1 } });
-        this.fx({ type: 'burst', delay: 0.45, x: q.x * T + T / 2, y: q.y * T + T / 2, shapes: ['dot', 'bubble'], colors: ['#ff7ab8', '#ffffff'], count: 6, speed: [40, 120], size: [2, 5], life: 0.5, gravity: 300 });
-      });
-      this.fx({ type: 'callout', delay: 0.5, x: to.x, y: to.y - 40, text: `飛び散った……×${spots.length}`, color: '#ff7ab8', size: 16, life: 1.2 });
-    } else {
-      s.x = land.x;
-      s.y = land.y;
-      s.drawT0 = undefined;
-      this.emit('se', { id: 'spillSplat', tx: land.x, ty: land.y, delay: 0.45, gain: 0.7, params: { size: s.size ?? 2 } });
-    }
-    this.later(0.3, () => { if (this.exp.units.includes(e)) this.speak(e, pick(KICK_LINES)); });
-    this.emit('log', 'girlNote', { text: `${e.name}が、雫を遠くへ蹴り飛ばした` });
-    ex.refresh?.();
-  },
+  // （2026-12-02：3 蹴り飛ばし は削除）
 
   // ================= 6 追い込み漁（＋ 階段の見張り） =================
   /** ターンごと（spiteTurn から）：追い込む先と、それぞれの子の回り込む場所を決める */

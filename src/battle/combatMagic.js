@@ -32,7 +32,7 @@ export const magicMethods = {
     const run = this.save.currentRun;
     // 堕落の儀式
     const R = C.ritual ?? {};
-    if (has(R.species, e) && dist >= 2 && dist <= (R.range ?? 7) && !this.exp.units.some((u) => u.ritual) && Math.random() < (R.chance ?? 0.15)) {
+    if (has(R.species, e) && dist >= 2 && dist <= (R.range ?? 7) && !this.exp.units.some((u) => u.ritual || u.tactic?.kind === 'ritual') && Math.random() < (R.chance ?? 0.15)) {
       e.tactic = { kind: 'ritual' };
       const b = this.body(e);
       this.fx({ type: 'glyph', x: b.x, y: b.y + 40, style: 'star', color: '#c2006b', sub: '#ffd36b', r: 80, life: 1.6, spin: 1 });

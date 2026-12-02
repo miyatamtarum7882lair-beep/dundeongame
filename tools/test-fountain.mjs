@@ -132,15 +132,6 @@ const webPts = (save, id) => JSON.stringify(treeState(save.persistent, id).pts);
   assert.ok(t.f.offered >= (B.fountain.squeeze.pulses ?? 4), '絞られた分は、ぜんぶ泉へ');
   assert.equal(t.f.squeezing, false, '絞り終わる');
 }
-// ---- 蹴り飛ばし：泉が届けば、泉へ蹴りこむ ----
-{
-  const t = setup();
-  const e = t.exp.spawnEnemy('kissDevil', t.f.x - 2, t.f.y + 1, 30);
-  const s = t.c.spillDrop({ x: t.f.x - 2, y: t.f.y }, 100, 1, 1);
-  const before = t.f.offered;
-  t.c.kickDrop(e, s);
-  assert.ok(!t.c.spills().includes(s) && t.f.offered > before, '泉へ蹴りこまれた');
-}
 // ---- 置き場所：ボスの階・模擬戦には無い。あれば、階段のそばではない ----
 {
   const save = createDefaultSave();

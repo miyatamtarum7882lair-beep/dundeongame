@@ -12,6 +12,8 @@ const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 let hills = 0;
 let halls = 0;
 let ambush = 0;
+const kinds = {};   // 2026-12-03：大きな立体構造の種類
+let hollowN = 0;
 // ---- 段差のきまり（上るのは段から・段からは段の上の高さまで）で、すべての床と階段に行ける ----
 for (const st of ['dungeon', 'meadow', 'district', 'brothel']) {
   for (let s = 1; s <= 12; s++) {
@@ -20,6 +22,8 @@ for (const st of ['dungeon', 'meadow', 'district', 'brothel']) {
     hills += g.relief.hills.length;
     halls += g.relief.halls.length;
     ambush += g.relief.ambushes.length;
+    hollowN += g.relief.hollows.length;
+    for (const o of g.relief.structures ?? []) kinds[o.kind] = (kinds[o.kind] ?? 0) + 1;
     if (!g.height) continue;
     const m = new FloorMap(g);
     const H = (x, y) => m.heightAt(x, y);
@@ -58,6 +62,9 @@ for (const st of ['dungeon', 'meadow', 'district', 'brothel']) {
   }
 }
 assert.ok(hills > 0, '丘が出る');
+assert.equal(hollowN, 0, '小さな窪地は、もう無い');
+for (const k of ['dais', 'terrace', 'arena', 'ziggurat', 'mezzanine', 'bridge']) assert.ok(kinds[k] > 0, `大きな立体構造「${k}」が出る（${JSON.stringify(kinds)}）`);
+console.log('structures', JSON.stringify(kinds));
 assert.ok(halls > 0, '天井の高い広間が出る');
 assert.ok(ambush > 0, '挟み撃ちの通路が出る');
 
