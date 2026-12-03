@@ -116,7 +116,7 @@ import { CONDITIONS } from './data/conditioning.js';
 import { hasBlessing } from './data/fallBlessings.js';
 import { ITEMS, ITEM_IDS, BASE_UPGRADES } from './data/shopCatalog.js';
 import { heroStartLevel } from './battle/heroBonus.js';
-import { lickDeep } from './battle/girls/stage4/earLick.js';   // 遠隔耳舐めの継続の段（音）
+import { lickDeep, isStereo } from './battle/girls/stage4/earLick.js';   // 遠隔耳舐めの継続の段（音）
 import {
   getMarkScore, markTier, MARK_TIER_NAMES
 } from './battle/learning.js';
@@ -307,10 +307,14 @@ function updateKissBindStreams() {
     }
   }
   // ネコメイドの遠隔耳舐め魔法（2026-12-02。girls/stage4/earLick.js）：なめられている耳から、口の拘束と同じ録音
-  if (!clock.paused && !combat.defeated && combat.bmLick?.phase === 'lick') {
-    const L = combat.bmLick;
-    if (L.both || L.side === 'R') right = 1;
-    if (L.both || L.side === 'L') left = 1;
+  //   2026-12-03：双子は 2 人で片耳ずつ（combat.bmLick2）。両耳そろうと、真ん中の「くちゅくちゅ」も少し重なる
+  if (!clock.paused && !combat.defeated && (combat.bmLick?.phase === 'lick' || combat.bmLick2?.phase === 'lick')) {
+    for (const L of [combat.bmLick, combat.bmLick2]) {
+      if (L?.phase !== 'lick') continue;
+      if (L.both || L.side === 'R') right = 1;
+      if (L.both || L.side === 'L') left = 1;
+    }
+    if (isStereo(combat)) center = Math.max(center, 0.35);
     const d = lickDeep(combat);   // 2026-12-03：継続の段 3 から、真ん中の「くちゅくちゅ」も重なる（段ほど大きく）
     if (d >= 3) center = Math.max(center, 0.3 * (d - 2));
   }

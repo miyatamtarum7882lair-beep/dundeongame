@@ -24,7 +24,7 @@ const cfg = (c) => webCfg(c.p, A, c.B, [D]).order;   // 双子は二人で一つ
 export const trainOf = (c) => c.meter(K);
 const alive = (c, id) => c.exp.units.filter((u) => u.kind === 'enemy' && u.speciesId === id && u.hp > 0);
 
-function addTrain(c, n) {
+export function addTrain(c, n) {
   return addMeter(c, K, n, { max: cfg(c).trainMax, label: 'しつけ', color: '#9fd0ff', popupAt: 5 });
 }
 

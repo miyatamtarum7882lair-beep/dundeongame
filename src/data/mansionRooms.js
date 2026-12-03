@@ -63,6 +63,52 @@ export const MANSION_FAVORITES = {
 };
 export const MANSION_FAV_CHANCE = 0.5;
 
+/**
+ * ほかのステージの子（ゲスト。2026-12-03）：その部屋に合う、ステージ 1〜3 の子。部屋にいる子の一部（balance.stages.mansion.mix.guestChance）が入れ替わる
+ *   ボスは来ない。組み合わせ（MANSION_COMBOS）の相方になる子も、ここに入れておく
+ */
+export const MANSION_GUESTS = {
+  hall: ['jitoMaid', 'nekoMaid'], guest: ['sweetOnee', 'pamperOnee'], dorm: ['jitoMaid', 'nekoMaid'],
+  bath: ['meltBunny', 'sweetOnee', 'bustOnee', 'bustSuccubus'],
+  shrine: ['kissDevil', 'shrinkWitch'],
+  lab: ['gooGirl', 'witchSuccubus', 'shrinkWitch', 'meltBunny', 'soleImp'],
+  library: ['twinAngel', 'twinDevil', 'backBunny', 'witchSuccubus', 'pinkBreathImp'],
+  garden: ['peachGal', 'nigiIdol', 'thighBunny', 'pinkBreathImp'],
+  greenhouse: ['pinkBreathImp', 'sweetOnee', 'nigiIdol', 'peachGal'],
+  ballroom: ['fallenDancer', 'bustSuccubus', 'meltBunny'],
+  music: ['twinAngel', 'twinDevil', 'bustOnee', 'pinkBreathImp'],
+  chapel: ['hypnoSister', 'fallenSister', 'fallenDancer'],
+  punish: ['pamperOnee', 'clingBunny', 'shrinkWitch', 'loveBunny'],
+  kitchen: ['nekoMaid', 'jitoMaid', 'hipThief', 'thiefChan', 'plumpGal', 'pleadBunny'],
+  laundry: ['hipThief', 'thighBunny', 'bigHipBunny', 'hipOnee'],
+  portrait: ['kissBunny', 'kissDevil', 'backBunny'],
+  clock: ['witchSuccubus', 'jitoMaid', 'fallenSister', 'traineeSuccubus', 'sexyBunny'],
+  dining: ['pleadBunny', 'sweetOnee', 'pamperOnee', 'loveBunny', 'nekoMaid']
+};
+
+/**
+ * 部屋の組み合わせ（2026-12-03）：その部屋で、組み合わせ技（data/girlCombos.js）の組が、そろって湧く（mix.comboChance・1 つの階で mix.comboMax 組まで）
+ *   組は、そばにいるだけで相乗効果が効き、となりで組み合わせ技を放つ。メイド長（ボス）の組は入れない
+ */
+export const MANSION_COMBOS = {
+  hall: ['wetThighCage', 'walkiesPaw'], guest: ['cradleFootrest', 'pamperRelay'], dorm: ['wetThighCage', 'stealUse'],
+  bath: ['cradleFootrest', 'drunkPamper', 'bustPrison'],
+  shrine: ['foxPair', 'foxWedding'],
+  lab: ['gooPotion', 'meltShrink', 'expFeast'],
+  library: ['whisperChoir', 'backStain', 'scoreSummon'],
+  garden: ['walkiesPaw', 'peonyStage', 'sweetMist'],
+  greenhouse: ['sweetMist', 'blindBreath', 'thousandLullaby'],
+  ballroom: ['puppetDance', 'wakaraseStage', 'drunkDance', 'peonyStage'],
+  music: ['whisperChoir', 'sleepEar', 'thousandLullaby'],
+  chapel: ['confessSanctify', 'hypnoBell', 'fallenClergy'],
+  punish: ['walkiesPaw', 'tinyPillow', 'loveJealous'],
+  kitchen: ['stealUse', 'spillPick', 'pleadDuet', 'wetThighCage'],
+  laundry: ['wetThighCage', 'deadEndHips', 'thighHipRelay'],
+  portrait: ['lipRain', 'backFront', 'scoreSummon'],
+  clock: ['scoreSummon', 'judgeRecord', 'copyBeam'],
+  dining: ['pamperRelay', 'pleadDuet', 'heartDuet']
+};
+
 /** 階ごとの棟：1 階は表の棟。最後の階（主の間）も表の棟。あいだは、くじ（同じ棟は続けない） */
 export function mansionWingOf(floor, last, rnd = Math.random, prev = null) {
   if (floor <= 1 || floor >= last) return 'front';

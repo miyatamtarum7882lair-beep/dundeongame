@@ -15,6 +15,8 @@
 //   音楽室：部屋にいるあいだ、子守歌で眠くなる（歩かないと、たまる）。たまると寝落ち
 //   礼拝堂：告解室に入ると、懺悔が終わるまで出られない。堕ちた冒険者の子が、聞きに来る
 //   お仕置き部屋：ハートの檻と引き寄せの鎖の罠が、床に隠れている
+//     （2026-12-03）独房の扉：子のいる独房に入ると、入口に結界が閉じる。お仕置きの札：廊下に隠れていて、踏むと子のいる独房へ連れていかれる
+//   （2026-12-03）ゲストと組み合わせ：階の始めに、組んでいる子と、ほかのステージから来た子を知らせる
 //   メイドの寮：衣装棚の前に立つと、メイド服を着せられる（付けられ物）
 //   時計塔：振り子の床にいると、時間がゆっくり（近くの子が 1 歩寄る）。鐘が鳴ると、階じゅうに知られる
 //   温室：蔓の床で、足に巻きつかれる。花の香り
@@ -22,11 +24,18 @@
 import { DECO, TILE } from '../dungeon/generate.js';
 import { lineageOf } from '../data/lineages.js';
 import { MANSION_ROOMS, MANSION_WINGS } from '../data/mansionRooms.js';
+import { GIRL_COMBOS } from '../data/girlCombos.js';
+import { STAGES_BY_ID } from '../data/stages.js';
+import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 
 const R = (c) => c.B.stages?.mansion?.rooms ?? {};
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const FOXES = new Set(['bustFox', 'peonyFox', 'oldFox']);
+const CELL = (c) => c.B.stages?.mansion?.cell ?? {};
+const COMBO_NAME = Object.fromEntries(GIRL_COMBOS.map((q) => [q.id, q.name]));
+const RULES = ['廊下を走った', 'お客さまなのに、勝手に歩き回った', 'メイドに、ご挨拶をしなかった', '寄り道をした', 'お仕置き部屋の前で、きょろきょろした', '呼ばれていないのに、奥へ入った'];
+const inRect = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 
 export const mansionMethods = {
   /** その階の屋敷の情報（屋敷でなければ null） */
@@ -55,6 +64,10 @@ export const mansionMethods = {
     m.portraitUnits = (m.portraits ?? []).map((p) => ({ tx: p.x, ty: p.y, kind: 'portrait', prop: { kissStatue: true, portrait: true, hp: Infinity, t: Math.random() * 2, aim: null } }));
     // お仕置き部屋の罠
     for (const t of m.traps ?? []) if (!(this.exp.floorTraps ?? []).some((q) => q.x === t.x && q.y === t.y)) (this.exp.floorTraps ??= []).push({ x: t.x, y: t.y, id: t.id, revealed: false });
+    m.cellReady = {};
+    m.cellIn = null;
+    m.tags = this.mansionPlaceTags();
+    this.mansionMixNotes();
     const kinds = [...new Set(m.rooms.map((r) => r.kind))].map((id) => MANSION_ROOMS.find((q) => q.id === id)?.label).filter(Boolean);
     if (m.theme) {
       const R0 = MANSION_ROOMS.find((q) => q.id === m.theme);
@@ -78,6 +91,8 @@ export const mansionMethods = {
     else if (d === DECO.DRESS) this.mansionDress(x, y);
     else if (d === DECO.VINE) this.mansionVine(x, y);
     const room = this.mansionRoomAt(x, y);
+    if (!room && (m.tags ?? []).some((t) => t.x === x && t.y === y)) { this.mansionTag(x, y); return; }
+    if (room?.id === 'punish') this.mansionCell(x, y); else m.cellIn = null;
     if (room?.id === 'hall') this.mansionGreet();
     if (room?.id === 'laundry') this.mansionSheet(x, y);
     if (room?.id !== 'music') this.save.currentRun.drowse = 0;
@@ -95,6 +110,152 @@ export const mansionMethods = {
     if (room?.id === 'ballroom') this.mansionDance();
     if (this.exp.map.decoAt?.(hero.tx, hero.ty) === DECO.PENDULUM) this.mansionPendulum();
     this.mansionClock();
+  },
+
+  // ---- ゲストと組み合わせ（2026-12-03）：階の始めの知らせ ----
+  mansionMixNotes() {
+    const foes = this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null);
+    const packs = new Map();
+    for (const u of foes) if (u.comboId && (u.comboPack ?? 0) >= 900) packs.set(`${u.comboId}|${u.comboPack}`, [...(packs.get(`${u.comboId}|${u.comboPack}`) ?? []), u]);
+    for (const [key, us] of packs) {
+      if (us.length < 2) continue;
+      const id = key.split('|')[0];
+      this.emit('log', 'girlNote', { text: `この階では、${us.map((u) => u.name).join('と')}が組んでいる（組み合わせ技「${COMBO_NAME[id] ?? id}」。そばにいると、相乗効果）` });
+    }
+    const no = STAGES_BY_ID[this.save.currentRun.stageId]?.no ?? 4;
+    const guests = [...new Set(foes.filter((u) => !u.dojoRole && (ENEMIES_BY_ID[u.speciesId]?.stage ?? 1) !== no).map((u) => u.name))];
+    if (guests.length) this.emit('log', 'girlNote', { text: `ほかの場所から、迷いこんだ子がいる：${guests.join('・')}` });
+  },
+
+  // ---- お仕置き部屋：独房の扉・お仕置きの札（2026-12-03。数値は balance.stages.mansion.cell） ----
+  /** そのマスの独房（お仕置き部屋の、部屋の並びの番号と、部屋） */
+  mansionCellAt(x, y) {
+    const rooms = this.mansion()?.rooms ?? [];
+    const i = rooms.findIndex((r) => r.kind === 'punish' && r.w * r.h <= (CELL(this).maxArea ?? 110) && inRect(r, x, y));   // 大階段の広間は、独房にしない
+    return i < 0 ? null : { i, r: rooms[i] };
+  },
+  /** 独房の入口（部屋のすぐ外の、歩ける床） */
+  mansionCellDoors(r) {
+    const map = this.exp.map;
+    const out = [];
+    const seen = new Set();
+    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
+      if (!map.isWalkable(x, y)) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy;
+        const k = ny * map.w + nx;
+        if (inRect(r, nx, ny) || seen.has(k) || !map.isWalkable(nx, ny)) continue;
+        seen.add(k);
+        out.push({ x: nx, y: ny });
+      }
+    }
+    return out;
+  },
+  /** 独房の中の子 */
+  mansionCellGirls(r) {
+    return this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && !u.caged && inRect(r, u.tx, u.ty));
+  },
+  /** 扉を閉める（owner：中の子。倒すと開く。いなければ、ターンで開く） */
+  mansionLockCell(cell, owner, { carried = false } = {}) {
+    const m = this.mansion();
+    const C = CELL(this);
+    const turn = this.exp.turnCount ?? 0;
+    m.cellReady[cell.i] = turn + (C.doorCool ?? 30);
+    const doors = this.mansionCellDoors(cell.r).filter((d) => !this.barrierAt?.(d.x, d.y));
+    if (!doors.length) return false;
+    const list = (this.exp.barriers ??= []);
+    for (const d of doors) list.push({ x: d.x, y: d.y, turns: C.doorTurns ?? 9, hp: C.doorHp ?? 3, maxHp: C.doorHp ?? 3, owner: owner?.id ?? null, color: '#ff4fa3', sub: '#ffd6ec', label: '独房の扉', heartCage: false, untilOwnerDies: Boolean(owner), chain: false, cellDoor: true });
+    for (const u of this.mansionCellGirls(cell.r)) u.lured = true;
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    for (const d of doors) {
+      const p = this.body({ tx: d.x, ty: d.y });
+      this.fx({ type: 'burst', x: p.x, y: p.y - 20, shapes: ['heartLine', 'heart'], colors: ['#ff4fa3', '#ffd6ec', '#ffffff'], count: 10, speed: [30, 90], size: [3, 7], life: 0.7, glow: true });
+    }
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: `ガチャン……独房の扉が、閉まった（${C.doorTurns ?? 9} ターン）`, color: '#ff4fa3', size: 22, life: 2.2, wobble: 0.05 });
+    this.emit('se', { id: 'sealLock', gain: 0.9 });
+    this.emit('log', 'girlNote', { text: `お仕置き部屋の独房に、閉じこめられた（扉は ${C.doorTurns ?? 9} ターンで開く。${C.doorHp ?? 3} 回叩くと壊れる${owner ? `。${owner.name}を倒しても開く` : ''}）` });
+    if (owner) this.later(carried ? 0.9 : 0.5, () => { if (this.exp.units.includes(owner)) this.speak(owner, pick(['ふふ……鍵、かけちゃった♡ ここからは、お仕置きの時間', 'いらっしゃい。……この部屋、外からは開かないの', '決まりを破った子は、ここで反省するのよ？ ……たっぷり、ね'])); });
+    return true;
+  },
+  /** 主人公が独房に入った：中に子がいれば、扉が閉まる */
+  mansionCell(x, y) {
+    const m = this.mansion();
+    const cell = this.mansionCellAt(x, y);
+    if (!cell) { m.cellIn = null; return; }
+    if (m.cellIn === cell.i) return;
+    m.cellIn = cell.i;
+    if ((m.cellReady[cell.i] ?? -1) > (this.exp.turnCount ?? 0)) return;
+    const girls = this.mansionCellGirls(cell.r);
+    if (!girls.length) return;
+    const owner = girls.sort((a, b) => chebyshev(a.tx, a.ty, x, y) - chebyshev(b.tx, b.ty, x, y))[0];
+    this.mansionLockCell(cell, owner);
+  },
+  /** お仕置きの札を置く（廊下。階の始め）：お仕置き部屋の階は多く、お仕置き部屋がある階は少し */
+  mansionPlaceTags() {
+    const m = this.mansion();
+    const n0 = m.rooms.filter((r) => r.kind === 'punish').length;
+    if (!n0) return [];
+    const C = CELL(this);
+    const T = C.tags ?? { min: 3, max: 5 };
+    const n = m.theme === 'punish' ? T.min + Math.floor(Math.random() * (T.max - T.min + 1)) : Math.min(2, n0);
+    const map = this.exp.map;
+    const hero = this.exp.hero;
+    const bm = this.exp.cellar;
+    const st = map.stairs;
+    const spots = [];
+    for (let y = 1; y < map.h - 1; y++) for (let x = 1; x < map.w - 1; x++) {
+      if (!map.isWalkable(x, y) || (m.kindMap?.[y * map.w + x] ?? 0)) continue;
+      if (chebyshev(x, y, hero.tx, hero.ty) < 6 || (st && chebyshev(x, y, st.x, st.y) < 3)) continue;
+      if (bm && x >= bm.x - 2 && x < bm.x + bm.w + 2 && y >= bm.y - 2 && y < bm.y + bm.h + 2) continue;
+      if ((map.heightAt?.(x, y) ?? 0) !== 0) continue;
+      spots.push({ x, y });
+    }
+    const out = [];
+    while (out.length < n && spots.length) {
+      const p = spots.splice(Math.floor(Math.random() * spots.length), 1)[0];
+      if (out.every((q) => chebyshev(q.x, q.y, p.x, p.y) >= 8)) out.push(p);
+    }
+    if (out.length) this.emit('log', 'girlNote', { text: `この階の廊下には、お仕置きの札が隠れている（踏むと「決まり違反」。子のいる独房へ連れていかれる）` });
+    return out;
+  },
+  /** お仕置きの札を踏んだ：決まり違反。子のいる独房へ運ばれ、扉が閉まる */
+  mansionTag(x, y) {
+    const m = this.mansion();
+    m.tags = (m.tags ?? []).filter((t) => t.x !== x || t.y !== y);
+    const ex = this.exp;
+    const hero = ex.hero;
+    const rule = pick(RULES);
+    const hb0 = this.body(hero);
+    this.fx({ type: 'burst', x: hb0.x, y: hb0.y - 10, shapes: ['heart', 'dot'], colors: ['#ff4fa3', '#ffd6ec'], count: 14, speed: [40, 110], size: [3, 7], life: 0.7 });
+    this.fx({ type: 'callout', x: hb0.x, y: this.head(hero).y - 100, text: `お仕置きの札……決まり違反：${rule}`, color: '#ff4fa3', size: 20, life: 2.0, wobble: 0.04 });
+    this.emit('se', { id: 'maidBell', gain: 0.8 });
+    const rooms = m.rooms.map((r, i) => ({ i, r })).filter((q) => q.r.kind === 'punish' && q.r.w * q.r.h <= (CELL(this).maxArea ?? 110));
+    const withGirl = rooms.map((q) => ({ ...q, g: this.mansionCellGirls(q.r) })).filter((q) => q.g.length);
+    const cell = withGirl.length ? withGirl.sort((a, b) => chebyshev(a.r.x, a.r.y, x, y) - chebyshev(b.r.x, b.r.y, x, y))[0] : rooms.length ? pick(rooms) : null;
+    if (!cell) return;
+    const owner = cell.g?.[0] ?? null;
+    const inside = (p) => inRect(cell.r, p.x, p.y) && ex.map.isWalkable(p.x, p.y) && !ex.unitAt(p.x, p.y) && !this.barrierAt?.(p.x, p.y);
+    let to = owner ? (this.freeTilesAround(owner.tx, owner.ty, 1, 2, true) ?? []).filter(inside) : [];
+    if (!to.length) { to = []; for (let yy = cell.r.y; yy < cell.r.y + cell.r.h; yy++) for (let xx = cell.r.x; xx < cell.r.x + cell.r.w; xx++) if (inside({ x: xx, y: yy })) to.push({ x: xx, y: yy }); }
+    if (!to.length) return;
+    const dst = to.sort((a, b) => (owner ? chebyshev(a.x, a.y, owner.tx, owner.ty) - chebyshev(b.x, b.y, owner.tx, owner.ty) : 0))[0];
+    if (ex.travel) ex.stopTravel?.('お仕置き');
+    this.later(0.5, () => {
+      if (this.bound || this.solo || this.defeated || ex.unitAt(dst.x, dst.y)) return;
+      hero.moveTo(dst.x, dst.y);
+      hero.fromX = dst.x;
+      hero.fromY = dst.y;
+      ex.refresh?.();
+      ex.camera?.snap?.(ex.heroFeet(), ex.map);
+      m.cellIn = cell.i;
+      const hb = this.body(hero);
+      this.fx({ type: 'ring', x: hb.x, y: hb.y + 10, r: 70, squash: 0.5, color: '#ff4fa3', width: 5, alpha: 0.9, life: 0.8 });
+      this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 70, text: owner ? `${owner.name}に、独房へ連れていかれた……` : '独房へ、放りこまれた……', color: '#ffd6ec', size: 18, life: 1.8 });
+      this.emit('log', 'girlNote', { text: `お仕置きの札（${rule}）：${owner ? `${owner.name}に、` : ''}お仕置き部屋の独房へ連れていかれた` });
+      if (!owner) this.lureNearest?.(CELL(this).tagLure ?? 1);
+      this.mansionLockCell(cell, owner, { carried: true });
+    });
   },
 
   // ---- 玄関ホール：お出迎え ----

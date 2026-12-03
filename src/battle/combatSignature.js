@@ -29,7 +29,7 @@ import { charmAttrsOf } from '../data/charmAttrs.js';
 import { strikeStyleOf, IMPACTS } from '../data/strikeStyles.js';
 import { standLow, standTop, stairAt, ladderAt, hasLevels } from '../dungeon/levels.js';
 import { DECO } from '../dungeon/generate.js';
-import { earUp, lickAim, isEarLicker } from './girls/stage4/earLick.js';
+import { earUp, lickAim, lickFree, isEarLicker } from './girls/stage4/earLick.js';
 import { spawnFoxClone, foxMain, isFoxClone } from './girls/stage4/foxClones.js';
 
 const SIG_KINDS = new Set(['strike', 'terrain', 'push', 'dark', 'declare', 'present']);
@@ -594,7 +594,7 @@ export const signatureMethods = {
           break;
         case 'ear':
           earUp(this, h.n);
-          if (isEarLicker(owner) && !this.bmLick) lickAim(this, owner, { fast: true });
+          if (isEarLicker(owner) && lickFree(this, owner)) lickAim(this, owner, { fast: true });
           notes.push('耳がとろける');
           break;
         case 'lure': {

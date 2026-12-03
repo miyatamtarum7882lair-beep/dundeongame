@@ -2309,6 +2309,14 @@ export const B = deepFreeze(withStage1Rework({
         // 2 回目：chair（大食堂の椅子）・sheet（洗濯場）・danceChance・drowse（音楽室の眠気）・clockEvery（時計塔の鐘）・confess（告解室）・vine（温室）
         chairHeal: 0.06, chairCool: 5, chairRange: 6, chairMpRate: 0.08, sheetChance: 0.25, sheetRange: 7, sheetPull: 3, danceChance: 0.35,
         drowseMax: 6, drowseTurns: 2, clockEvery: 24, confessTurns: 3, confessCool: 12, vineChance: 0.35, vineDensity: 15 },
+      // ゲストと組み合わせ（2026-12-03。data/mansionRooms.js の MANSION_GUESTS・MANSION_COMBOS。dungeon/generate.js）
+      //   guestChance：部屋にいる子が、その部屋に合うほかのステージの子に入れ替わる割合
+      //   comboChance：組み合わせのある部屋の群れが、その組になる確率・comboMax：1 つの階の組の数まで
+      mix: { guestChance: 0.18, comboChance: 0.6, comboMax: 2 },
+      // お仕置き部屋（2026-12-03。battle/combatMansion.js の mansionCell・mansionTag）
+      //   独房の扉：子のいる独房に入ると、入口に結界（doorHp 回叩くと壊れる・doorTurns ターンで開く・その子を倒しても開く）。1 つの独房は doorCool ターンに 1 回
+      //   お仕置きの札：廊下に tags 枚隠れている。踏むと「決まり違反」で、子のいる独房へ運ばれて、扉が閉まる
+      cell: { doorHp: 3, doorTurns: 9, doorCool: 30, maxArea: 110, tags: { min: 3, max: 5 }, tagLure: 1 },   // maxArea：これより広い部屋（大階段の広間）は独房にしない
       // 庭園の花壇（草原の花畑と同じ。combatFloor.flowerStep）
       flowers: { mpHeal: 0.03, density: 10, lureRange: 7, lureChance: 0.35 },
       // 階を選ぶ（2026-12-01）：ほかのステージと同じく、階段で 2 枚の札から次の階を選ぶ。選んだ階は、その部屋をまるごと広げた階

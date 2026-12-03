@@ -4,6 +4,9 @@
 //   lick：その子の魔法の数値（生意気なネコメイドの kit.lick を土台に、ここで上書き。スキルウェブの kit.lick があれば、さらに上書き）
 //   color：舌・ビーム・耳の光の色 / sfx：耳もとの文字 / name：魔法の名前 / lines：台詞（無い札は、ネコメイドの台詞の形のまま「…」で黙る）
 //   耳とろけ（'brattyMaid.ear'）は、主人公の側の量（だれになめられても、同じ耳がとろける）
+//   ear：その子がなめる耳（'L' 左・'R' 右）。決まっている子は、片方の耳だけをなめる（ひとりでは両耳にならない）
+//   twin：相方（2026-12-03：ささやきの双子）。相方が片耳をなめているあいだも、もう片方の耳をなめに来る（同時に 2 人まで）。
+//     二人で左右の耳をなめると「双子の両耳なめ」：演出が大きくなり、効果が強くなる（TWIN_STEREO）
 export const EAR_LICKERS = {
   brattyMaid: { color: '#ff5fa8', name: '遠隔耳舐め魔法', lick: {} },   // 台詞は data/dialogue/stage4.js の sys
   smugAngel: {
@@ -38,8 +41,25 @@ export const EAR_LICKERS = {
       earClimax: ['耳キスだけで、イっちゃった♡ ……かわいい']
     }
   },
+  // ささやきの双子（2026-12-03）：甘いほうは左耳だけ・意地悪なほうは右耳だけ。そろうと、双子の両耳なめ
+  twinAngel: {
+    color: '#9fd0ff', name: '甘い耳なめ', ear: 'L', twin: 'twinDevil',
+    sfx: ['ちゅ……♡', 'ぺろ……', 'ふーっ……', 'れろ♡', 'はむ……', 'ちゅぷ……'],
+    lick: { recastSec: 2.4, aimSec: 1.1, range: 6, mpRate: 0.018, earPer: 2 },
+    lines: {
+      lickCast: ['おにいさん、左の耳……かして？', 'じっとしててね。……ふーっ'],
+      lickHit: ['とどいた♡ ……左のお耳、いい子いい子', 'えへへ、ちゅってしちゃった'],
+      lick: ['ぺろ……えらいね、ちゃんと聞いてて', 'ふーっ……左だけで、とろけてる', 'わたしの声と、舌だけ……ね？'],
+      lickDeep: ['もう、なにも考えなくていいよ……♡', 'いい子……そのまま、ねんねしよ？'],
+      lickStereo: ['右は妹の番。……左は、わたし。いっしょだね♡', 'ふたりで、なかよく……はんぶんこ♡'],
+      lickMiss: ['あれ……逃げちゃった。むー', 'あとで、また耳かしてね'],
+      lickBreak: ['いたいよぉ……。もういっかい、なめてあげるね'],
+      lickWeak: ['ちから、ぬけちゃったね。……いい子'],
+      earClimax: ['耳だけで、ちゃんといけたね……えらいね、えらいね♡']
+    }
+  },
   twinDevil: {
-    color: '#ff5c9d', name: '意地悪な耳なめ',
+    color: '#ff5c9d', name: '意地悪な耳なめ', ear: 'R', twin: 'twinAngel',
     sfx: ['れろ……', 'ちゅる♡', 'ぺろ', 'ふーっ……♡', 'じゅる……', 'はむっ'],
     lick: { recastSec: 2.4, aimSec: 1.0, range: 6, mpRate: 0.02, earPer: 2 },
     lines: {
@@ -48,6 +68,7 @@ export const EAR_LICKERS = {
       lick: ['れろ……ねえ、いま何考えてる？', 'ちゅる……耳、弱いんだ？ 知ってたけど', 'お姉ちゃんには内緒ね。……耳、こんなにされて'],
       lickDeep: ['もう、耳だけで限界？ ……意地悪してあげる', 'ほら、出したいなら、お願いして？'],
       lickBoth: ['反対側も。……両方、わたしのもの'],
+      lickStereo: ['左はお姉ちゃん、右はわたし。……逃げ場、ないね', 'ほら、どっちの舌がいいか、言ってみて？'],
       lickMiss: ['……逃げた。ふーん'],
       lickBreak: ['いたい。……あとで、もっと意地悪するから'],
       lickWeak: ['ちからが抜けてる。……かわいそうに♡'],
@@ -57,3 +78,11 @@ export const EAR_LICKERS = {
 };
 
 export const EAR_LICKER_IDS = Object.keys(EAR_LICKERS);
+
+/**
+ * 双子の両耳なめ（2026-12-03）：twin の二人が、左右の耳を同時になめているあいだ
+ *   mpMul：二人とも、我慢を削る量 ×・earMul：耳とろけのたまり ×・deepMul：継続の段の進み ×
+ *   train：なめるたびに、双子の「しつけ」+（しつけ 100 で、二人の「おやすみ♡」。battle/girls/stage3/twins.js）
+ *   weakEveryMul：永続デバフ「耳が弱い」のたまる間隔 ×（小さいほど早い）
+ */
+export const TWIN_STEREO = { mpMul: 1.6, earMul: 1.5, deepMul: 1.5, train: 2, weakEveryMul: 0.6 };

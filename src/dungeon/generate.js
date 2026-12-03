@@ -2,7 +2,8 @@
 // 部屋と通路のダンジョン生成。同じ seed と floor なら、必ず同じ階になる。
 // 複数の敵に囲まれやすいよう、大広間・広めの部屋・幅2〜3マスの通路で作る。敵は数体ずつの群れで置く。
 import { buildMansion } from './mansionRooms.js';
-import { mansionWingOf, MANSION_ROOMS, MANSION_FAVORITES, MANSION_FAV_CHANCE } from '../data/mansionRooms.js';
+import { mansionWingOf, MANSION_ROOMS, MANSION_FAVORITES, MANSION_FAV_CHANCE, MANSION_GUESTS, MANSION_COMBOS } from '../data/mansionRooms.js';
+import { GIRL_COMBOS } from '../data/girlCombos.js';
 import { mulberry32 } from '../core/util.js';
 import { isShooter } from '../data/girlShots.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
@@ -624,7 +625,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
       const sp = duo ? duo.members[mi % 2] : pickSpecies();
       packLeader ??= sp;
       used[sp] = (used[sp] ?? 0) + 1;
-      enemySpawns.push({ x: c.x, y: c.y, species: sp, ...(duo?.comboId ? { comboId: duo.comboId, pack: leaders.length } : {}), ...(duo?.roles ? { role: duo.roles[mi % 2], pack: leaders.length } : {}) });
+      enemySpawns.push({ x: c.x, y: c.y, species: sp, pk: leaders.length, ...(duo?.comboId ? { comboId: duo.comboId, pack: leaders.length } : {}), ...(duo?.roles ? { role: duo.roles[mi % 2], pack: leaders.length } : {}) });
       mi += 1;
     }
   }
@@ -660,6 +661,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
       const fav = (MANSION_FAVORITES[room?.id] ?? []).filter((sp) => (enemySpawnWeights[sp] ?? 0) > 0 && !ENEMIES_BY_ID[sp]?.unique && !ENEMIES_BY_ID[sp]?.boss);
       if (fav.length && !s.comboId && !s.role && rnd() < MANSION_FAV_CHANCE) s.species = fav[ri(0, fav.length - 1)];
     }
+    mansionMix({ enemySpawns, kindMap: mansion.kindMap, w, rnd, ri, MX: SC.mix ?? {} });
   }
   // 狩り場の起伏（2026-12-02）：高台・窪地・挟み撃ちの通路（屋敷・ボスの階・カジノには足さない）
   const RL = B.relief;
@@ -695,4 +697,35 @@ export function generateArena(count, { w = 22, h = 15 } = {}) {
     enemySpawns.push({ x: Math.min(room.x + room.w - 1, start.x + dx), y: start.y + dy + Math.floor(i / slots.length), index: i });
   }
   return { w, h, tiles, rooms: [room], start, stairs, enemySpawns };
+}
+
+// 屋敷のゲストと組み合わせ（2026-12-03。data/mansionRooms.js の MANSION_GUESTS・MANSION_COMBOS。数値は balance.stages.mansion.mix）
+//   ゲスト：部屋にいる子の一部が、その部屋に合うほかのステージの子に入れ替わる
+//   組み合わせ：その部屋の群れが、組み合わせ技の組になる（群れの相方を入れ替え、足りない人数は足す）。comboId がつくので、階の数合わせでは帰されない
+const COMBO_OF = Object.fromEntries(GIRL_COMBOS.map((c) => [c.id, c]));
+const mixOk = (sp) => Boolean(ENEMIES_BY_ID[sp] && !ENEMIES_BY_ID[sp].boss && !ENEMIES_BY_ID[sp].npcOnly && !ENEMIES_BY_ID[sp].cloneSpawn);
+export function mansionMix({ enemySpawns, kindMap, w, rnd, ri, MX }) {
+  const roomOf = (s) => { const k = kindMap[s.y * w + s.x]; return k ? MANSION_ROOMS[k - 1]?.id ?? null : null; };
+  const free = (s) => !s.comboId && !s.role;
+  for (const s of enemySpawns) {
+    const list = (MANSION_GUESTS[roomOf(s)] ?? []).filter(mixOk);
+    if (free(s) && list.length && rnd() < (MX.guestChance ?? 0)) { s.species = list[ri(0, list.length - 1)]; s.guest = true; }
+  }
+  let made = 0;
+  const order = enemySpawns.filter(free).sort(() => rnd() - 0.5);
+  for (const s of order) {
+    if (made >= (MX.comboMax ?? 0)) break;
+    if (!free(s)) continue;
+    const combos = (MANSION_COMBOS[roomOf(s)] ?? []).map((id) => COMBO_OF[id]).filter((c) => c && c.members.every(mixOk));
+    if (!combos.length || rnd() >= (MX.comboChance ?? 0)) continue;
+    const c = combos[ri(0, combos.length - 1)];
+    const pack = 900 + made;
+    const mates = enemySpawns.filter((o) => o !== s && o.pk != null && o.pk === s.pk && free(o));
+    c.members.forEach((sp, i) => {
+      const t = i === 0 ? s : mates[i - 1] ?? null;
+      if (t) Object.assign(t, { species: sp, comboId: c.id, pack });
+      else enemySpawns.push({ x: s.x, y: s.y, species: sp, extra: true, comboId: c.id, pack });
+    });
+    made += 1;
+  }
 }
