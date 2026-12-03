@@ -308,6 +308,10 @@ export const B = deepFreeze(withStage1Rework({
   //   それまで援軍は calmMul 倍の間隔（かなり抑える）。surgeTurn からは surgeMul 倍の間隔で、maxEnemies も +surgeMaxAdd
   //   bigTurn で、階段からエリートの大物が追ってくる（主人公の居場所を知っている）
   floorPressure: { warnTurn: 160, surgeTurn: 180, calmMul: 3, surgeMul: 0.3, surgeMaxAdd: 6, bigTurn: 220, bigLevelAdd: 10 },
+  // 敵を段階的に出す（2026-12-04。dungeon/floorWaves.js）：階の始めは、ふつうの子の holdRate（主人公から遠い子から）と強敵を待たせる（minStart 人は最初からいる）。
+  //   every ターンごとに perWave 人ずつ、見えない所から入ってくる（minPathDist 歩より遠く）。強敵は strongAfter ターンから、1 回に 1 人。
+  //   拘束・絶頂・余韻のあいだは来ない。待っている子がいるあいだは、援軍（reinforce）は来ない。ステージごとに balance.stages[id].floorWaves で上書き
+  floorWaves: { enabled: true, holdRate: 0.4, minStart: 3, every: 14, perWave: 2, strongAfter: 45, holdStrong: true, minPathDist: 9 },
   // その階でいちばん経験値を吸った子は、階段を降りても匂いを追ってくる（delayTurns ターン後、来た階段から。レベル +levelAdd）。
   //   minDrain：これ以上吸っていないと追ってこない（呪い「見張られの首輪」なら必ず・早く）
   pursuer: { minDrain: 1, delayTurns: 14, collarDelay: 5, levelAdd: 4 },
@@ -590,6 +594,7 @@ export const B = deepFreeze(withStage1Rework({
     afterglowMinTurns: 3,
     afterglowReducePerClimax: 1,
     afterglowDrainRate: 0.1,     // 余韻中に吸われる MP の倍率（技も、見とれ・匂い・漏れなども。combat.afterglowCut）
+    afterglowShield: true,       // 2026-12-04：余韻の守り。余韻のあいだは拘束されず、我慢・経験値を吸われず、こぼれない（実質無敵。combat.afterglowShield）
     // 連続絶頂：解放されてから chainTurns ターン以内にまた絶頂すると、連続絶頂 ×N（豪華な演出）
     //   ボーナス：その絶頂で吸われる量 ×(1 + chainDrainPer×(N−1))（上限 chainDrainCap）・拘束していた子のレベル +chainLevelPer×(N−1)
     chainTurns: 12, chainDrainPer: 0.35, chainDrainCap: 3, chainLevelPer: 3,
@@ -2301,6 +2306,10 @@ export const B = deepFreeze(withStage1Rework({
     //   女の子はステージ 4 の 16 人（メイド長がボス）。屋敷ぜんたいのしくみ（おもてなし・決まり・巡回・鍵）は、あとで
     mansion: {
       enemyLevelAdd: 12,
+      // 2026-12-04：屋敷は広いので、階段の場所が早く分かる（revealStairsTurns。ほかのステージは explore.revealStairsTurns）・長居の締めつけ（警告・敵がよく湧く・大物）が遅い（pressureMul 倍のターン）
+      //   段階的に出す（floorWaves）：強敵が入ってくるのも遅い
+      revealStairsTurns: 50, pressureMul: 1.6,
+      floorWaves: { every: 16, strongAfter: 110 },
       // 部屋のしくみ（battle/combatMansion.js）
       //   noboseMax：のぼせの満タン（大浴場の湯気の 1 歩で +1。湯気の外で 1 ターン noboseCool 下がる）・noboseTurns：湯あたりで動けない・noboseLure：気づく子
       //   runeCool：魔法陣が効くまでの間・runeShrink：小さくなるターン・runeDensity：経験値の濃さ／toriiFoxChance：鳥居で狐のそばへ化かされる
@@ -2346,7 +2355,7 @@ export const B = deepFreeze(withStage1Rework({
       // 強敵：大娼館と同じく、1 階から、1 階に 2 体まで
       strong: { minFloor: 1, maxPerFloor: 2, guarantee: [], guaranteeChance: 0.5 },
       dungeon: {
-        layout: 'mansion',
+        layout: 'mansion',   // （階段の気配・長居・段階的に出す：stages.mansion の revealStairsTurns・pressureMul・floorWaves）
         width: 84,    // 2026-12-03：大階段・中二階を置けるよう、広く（前は 64 × 46）
         height: 60,
         floorsPerDungeon: 6,

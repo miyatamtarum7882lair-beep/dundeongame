@@ -211,7 +211,17 @@ export class Combat extends Emitter {
 
   /** 余韻中は、敵に減らされる MP がかなり少ない（balance.climax.afterglowDrainRate）。mpRoom と一緒に使う */
   afterglowCut(n) {
+    if (this.afterglowShield()) return 0;
     return this.climax?.isAfterglow?.() ? Math.round(n * this.B.climax.afterglowDrainRate) : n;
+  }
+
+  /**
+   * 余韻の守り（2026-12-04）：果てたあとの余韻のあいだは、実質無敵。拘束されない（climax.blocksBinding）・我慢も経験値も吸われない・こぼれない。
+   *   主人公が自分から受けたもの（おねだり・イベント：limitBypass）・その子のシーン・拘束の中は、守らない。balance.climax.afterglowShield で切れる
+   */
+  afterglowShield() {
+    if (this.B.climax?.afterglowShield === false) return false;
+    return Boolean(this.climax?.isAfterglow?.() && !this.climax.isClimax() && !this.bound && !this.solo && !this.limitBypass && !this.defeated);
   }
 
   // MP が尽きた（拘束されていなければ 1、拘束中は 0）

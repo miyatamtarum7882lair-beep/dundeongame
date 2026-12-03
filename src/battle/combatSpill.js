@@ -191,6 +191,7 @@ export const spillMethods = {
     this.spillLastLost = 0;
     piece ||= web;
     if (n <= 0 || this.defeated) return 0;
+    if (this.afterglowShield?.()) return 0;   // 余韻の守り（2026-12-04）：こぼれない
     // まき散らしの技を受けた（2026-11-29）：このあと果てると、絶頂のドレインのたびに、まき散らす（quiet＝絶頂のドレインのまき散らし自身は数えない）
     if (!quiet && e?.kind === 'enemy') this.save.currentRun.spillPrime = { turn: this.exp.turnCount ?? 0, by: e.id, skill: this.spillSkillNow ?? null };   // 回想・模擬戦でも、こぼれる（終わると保存データごと元に戻るので、結果は残らない）
     // 勇者のウェブの外周（2026-11-29）：こぼれぬ器（量が半分・能力はこぼれない）・こぼれ止め（1 つぶんごとに、こぼれない確率）

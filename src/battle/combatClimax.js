@@ -56,6 +56,7 @@ export const climaxMethods = {
   //   exact：決まった量（倍率・上限を掛けない。最後のドレインのレベル指定）
   drainHeroExp(rate, { quiet = false, pulseSec = null, focus = false, exact = null } = {}) {
     const { B, hs } = this;
+    if (this.afterglowShield?.()) return { lost: 0, levelsLost: 0, atFloor: false };   // 余韻の守り（2026-12-04）
     const climaxing = this.climax.isClimax() || Boolean(this.bound?.squeeze);
     const boost = this.expDrainBoost?.({ peek: climaxing }) ?? null;   // 女の子のしくみ（お尻シーフのハメハメ：吸う量・上限が大きい）。エスカレートは拍で進む（絶頂の吸い上げでは数えない）
     if (boost) { rate *= (climaxing ? boost.climaxMul : null) ?? boost.mul ?? 1; focus = true; }   // エスカレートは拍に。絶頂の吸い上げは、ゆるやかに

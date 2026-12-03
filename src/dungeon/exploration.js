@@ -43,6 +43,7 @@ import { ADVENTURERS, pickAdventurer, advRank } from '../data/adventurers.js';
 import { hasAbility } from '../battle/combatAdventurer.js';
 import { rareOn, rareEquipped } from '../battle/rareSkill.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
+import { holdFloorWaves, tickFloorWaves } from './floorWaves.js';
 import { eliteHas, syncToughHp } from '../battle/combatElite.js';
 import { styleCfg, ambushWaiting } from '../battle/enemyStyle.js';
 import { heroRpMul } from '../battle/heroUps.js';
@@ -95,6 +96,7 @@ export class Exploration extends Emitter {
     if (!this.base && !this.arena) this.combat.companionLeaveFloor?.();   // 2026-12-03：捕まったままの仲間を置いて階を降りた：さらわれる
     this.base = false;   // 拠点マップを出て、ダンジョンへ
     this.floorStartTurn = this.turnCount;   // この階に来たターン（階段の気配：revealStairsTurns）
+    this.waveQueue = [];         // 段階的に出す、待っている子（floorWaves.js）
     this.stairsRevealed = false;
     this.floorWarned = false;    // 長居の警告（floorPressure.warnTurn）
     this.floorSurged = false;    // 敵がよく湧きはじめた（floorPressure.surgeTurn）
@@ -182,6 +184,8 @@ export class Exploration extends Emitter {
       this.trimFloorEnemies(gen.enemySpawns.length, gen.brothel ? new Set(gen.brothel.doors.map((d) => d.room)) : null);   // 大娼館：扉のある部屋の子（指名待ち・格子など）は帰さない
       this.floorSpawning = false;   // 相方が増えた分は、ほかの子を減らして、階の敵の数をそろえる
       this.combat.rollFloorElites(this.units.filter((u) => u.kind === 'enemy'));   // ときどき、エリート個体
+      if (!gen.boss) holdFloorWaves(this, gen.brothel ? new Set(gen.brothel.doors.map((d) => d.room)) : null);   // 敵を段階的に出す（2026-12-04。floorWaves.js）：エリートは強敵として、あとから
+      else this.waveQueue = [];
       if (gen.brothel) this.setupBrothel(gen, variant);   // 大娼館：扉の札・格子・館の場・お出迎え・囚われの客・指名ナンバーワン
       // この冒険で出た種族を覚えておく（次の階で出にくくする）
       run.speciesUsed ??= {};
@@ -1274,7 +1278,7 @@ export class Exploration extends Emitter {
     // レアスキル「道しるべ」：階に入ってすぐ分かる
     if (rareOn(this.save, 'rareGuide') && !this.stairsRevealed && !this.arena) { this.revealStairs('guide'); return; }
     // 勇者のスキルウェブ「階段の気配」：段ごとに早く分かる
-    const n = Math.max(20, Math.round(this.B.explore.revealStairsTurns * this.pressureMul()) - (this.B.explore.stairSensePer ?? 0) * (this.save.persistent.baseUpgrades?.stairSense ?? 0));
+    const n = Math.max(20, Math.round((stageCfg(this.B, this.save.currentRun.stageId)?.revealStairsTurns ?? this.B.explore.revealStairsTurns * this.pressureMul())) - (this.B.explore.stairSensePer ?? 0) * (this.save.persistent.baseUpgrades?.stairSense ?? 0));
     if (this.stairsRevealed || this.arena || !n || this.floorTurns() < n) return;
     this.revealStairs(n);
   }
@@ -1292,7 +1296,8 @@ export class Exploration extends Emitter {
   /** 長居のターンの倍率（地形ごと。森は道が入り組んで時間がかかるので、緩い） */
   pressureMul() {
     const t = this.map?.terrain;
-    return (t && stageCfg(this.B, this.save.currentRun.stageId)?.terrains?.[t]?.pressureMul) || 1;
+    const S = stageCfg(this.B, this.save.currentRun.stageId);
+    return ((t && S?.terrains?.[t]?.pressureMul) || 1) * (S?.pressureMul ?? 1);   // ステージ全体（2026-12-04：屋敷は広いので、長居の締めつけが遅い）
   }
 
   /** この階に来てから何ターンか */
@@ -1515,6 +1520,7 @@ export class Exploration extends Emitter {
   // 時間がたつと、見えない所から敵が増える
   tickReinforce() {
     if (this.arena) return;
+    if (this.waveQueue?.length && !this.floorSurged) return;   // 段階的に出す子が待っているあいだは、援軍は来ない（floorWaves.js。長居して敵がよく湧きはじめたら、別に来る）
     const R = this.dcfg.reinforce;
     this.reinforceTurns += 1;
     // 繁華街の夜は、援軍が早い
@@ -2261,6 +2267,7 @@ export class Exploration extends Emitter {
     this.combat.endTurn();
     this.checkFloorPressure();
     this.tickPursuer();
+    tickFloorWaves(this);   // 待っていた子が、段階的に入ってくる（2026-12-04）
     this.tickReinforce();
     this.tickNight();
     this.tickBrothel();   // 大娼館：扉を通った子・…

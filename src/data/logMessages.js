@@ -472,6 +472,14 @@ export const LOG_KINDS = {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: '甘い匂いに誘われて、女の子たちが次々と集まりはじめた……'
   },
+  waveArrive: {
+    mark: '♡', color: 'pink', importance: 'minor', se: null,
+    text: '甘い気配……どこかから、女の子が {count} 人やってきた（まだ {left} 人が、この階のどこかで待っている）'
+  },
+  waveStrong: {
+    mark: '★', color: 'pink', importance: 'major', se: null,
+    text: '空気が変わった……{name}が、この階にやってきた'
+  },
   bigPursuer: {
     mark: '★', color: 'pink', importance: 'major', se: null,
     text: '来た階段から、{name}が降りてきた。長居した匂いを、たどってきたらしい'

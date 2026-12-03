@@ -63,6 +63,7 @@ assert.ok(pops.some((p) => p.big), 'ハメハメの吸い上げは、大きな�
 {
   const e2 = exp.spawnEnemy('hipThief', exp.freeNear(hero.tx, hero.ty).x, exp.freeNear(hero.tx, hero.ty).y, 30);
   c.hs.exp = 10 ** 9;
+  c.climax.afterglowLeft = 0;   // 余韻の守り（2026-12-04）の外で比べる
   const base = c.drainHeroExp(0.3).lost;
   e2.hthHaming = true; e2.hthRound = 1;
   const boosted = c.drainHeroExp(0.3).lost;

@@ -74,6 +74,7 @@ const strong = all.filter((s) => ENEMIES_BY_ID[s].strong);
         save.currentRun.floor = f;
         exp.startFloor(f);
         for (const u of exp.units) if (u.kind === 'enemy' && u.decoyOf == null && !u.pairSpawned && !u.dormant) seenTotal[u.speciesId] = (seenTotal[u.speciesId] ?? 0) + 1;
+        for (const q of exp.waveQueue ?? []) seenTotal[q.species] = (seenTotal[q.species] ?? 0) + 1;   // 段階的に出す、待っている子（2026-12-04）
       }
     }
   }

@@ -60,7 +60,7 @@ import { buildStatusEntries } from '../src/ui/statusPanel.js';
   });
   assert.deepEqual(entries.map((entry) => entry.id), ['erect', 'afterglow', 'atkUp']);
   assert.equal(entries[0].detail, '2ターン');
-  assert.equal(entries[1].detail, '7ターン');
+  assert.equal(entries[1].detail, '7ターン・守られている');
   assert.equal(entries[2].icon, 'sword');
   assert.equal(entries[2].detail, '12');
 }

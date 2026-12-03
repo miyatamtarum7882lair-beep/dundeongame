@@ -36,7 +36,7 @@ export function buildStatusEntries({
       id: 'afterglow',
       kind: 'state',
       label: '余韻',
-      detail: `${afterglowTurns}ターン`,
+      detail: `${afterglowTurns}ターン・守られている`,
       ratio: null,
       color: '#8fe3ff'
     });

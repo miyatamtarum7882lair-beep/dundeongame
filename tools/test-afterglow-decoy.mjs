@@ -29,7 +29,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   const t = setup();
   assert.equal(t.c.afterglowCut(100), 100, 'ふだんはそのまま');
   t.c.climax.afterglowLeft = 3;
-  assert.equal(t.c.afterglowCut(100), Math.round(100 * B.climax.afterglowDrainRate), '余韻中は少ない');
+  assert.equal(t.c.afterglowCut(100), B.climax.afterglowShield ? 0 : Math.round(100 * B.climax.afterglowDrainRate), '余韻中は少ない（2026-12-04：余韻の守りで 0）');
   assert.ok(B.climax.afterglowDrainRate <= 0.1);
   assert.equal(t.c.climax.drainScale(), B.climax.afterglowDrainRate, '技でも同じ');
 }
