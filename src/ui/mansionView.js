@@ -38,22 +38,24 @@ export function drawMansionFloor(view, g, map, exp, x, y, stairs, time, sprites 
   const k = exp.mansion?.kindMap?.[i] ?? 0;
   const room = k ? MANSION_ROOMS[k - 1] : null;
   const deco = map.deco[i];
-  if (room?.id === 'shrine' && !sprites) drawShrineFloor(g, exp, map, x, y, T, stairs);   // 狐の社（中庭。2026-12-03）：苔の芝・参道・花
-  else if (room?.id === 'library' && !sprites) { drawLibraryFloor(g, exp, map, x, y, T, stairs); return; }   // 書庫（2026-12-03）：網代の寄せ木・深紅の絨毯・散らばった本
-  else if (room?.id === 'bath' && !sprites) { drawBathFloor(g, exp, map, x, y, T, stairs, time); return; }
-  else if (room?.id === 'chapel' && !sprites) { drawChapelFloor(g, exp, map, x, y, T, stairs, time); return; }   // 礼拝堂（2026-12-03）：石畳・通路の絨毯・ステンドグラスの光
-  else if (room?.id === 'garden' && !sprites) { drawGardenFloor(g, exp, map, x, y, T, stairs, time); return; }
-  else if (room?.id === 'greenhouse' && !sprites) { drawGreenhouseFloor(g, exp, map, x, y, T, stairs, time); return; }   // 温室（2026-12-03）：濡れた石畳・蔓・南国の花
-  else if (room?.id === 'music' && !sprites) { drawMusicFloor(g, exp, map, x, y, T, stairs, time); return; }   // 音楽室（2026-12-03）：矢筈張り・五線の敷物・月の光
-  else if (room?.id === 'dining' && !sprites) { drawDiningFloor(g, exp, map, x, y, T, stairs, time); return; }   // 大食堂（2026-12-03）：大理石の市松・深紅の絨毯
-  else if (room?.id === 'kitchen' && !sprites) { drawKitchenFloor(g, exp, map, x, y, T, stairs, time); return; }   // 厨房（2026-12-03）：クリームと桃色の市松・粉砂糖・苺
-  else if (room?.id === 'laundry' && !sprites) { drawLaundryFloor(g, exp, map, x, y, T, stairs, time); return; }   // 洗濯場（2026-12-03）：濡れた石畳・すのこ・泡
-  else if (room?.id === 'lab' && !sprites) { drawLabFloor(g, exp, map, x, y, T, stairs, time); return; }   // 魔女の研究室（2026-12-03）：敷石・白墨・魔法陣
-  else if (room?.id === 'clock' && !sprites) { drawClockFloor(g, exp, map, x, y, T, stairs, time); return; }   // 時計塔（2026-12-03）：板張り・文字盤の象嵌・振り子の溝
-  else if (room?.id === 'portrait' && !sprites) { drawPortraitFloor(g, exp, map, x, y, T, stairs, time); return; }   // 肖像画の回廊（2026-12-03）：磨いた寄せ木・深紅の絨毯
-  else if (room?.id === 'dorm' && !sprites) { drawDormFloor(g, exp, map, x, y, T, stairs, time); return; }   // メイドの寮（2026-12-03）：板の床・編みこみの敷物・着替えの床
-  else if (room?.id === 'punish' && !sprites) { drawPunishFloor(g, exp, map, x, y, T, stairs, time); return; }   // お仕置き部屋（2026-12-03）：葡萄色の石畳・ビロードの台（罠は隠れたまま）
-  else if (room?.id === 'ballroom' && !sprites) { drawBallroomFloor(g, exp, map, x, y, T, stairs, time); return; }   // 舞踏室（2026-12-03）：寄せ木と金の象嵌・巡るスポット・深紅の縁   // 庭園（2026-12-03）：縞の芝・砂利道・薔薇の花壇   // 大浴場（2026-12-03）：濡れた大理石・縁石・浅い湯・湯気
+  // 2026-12-03：その部屋をまるごと広げた階（theme）では、通路も、その部屋の床（入った瞬間に、どの階か分かる）
+  const rid = room?.id ?? (!sprites && exp.mansion?.theme ? exp.mansion.theme : null);
+  if (rid === 'shrine' && !sprites) drawShrineFloor(g, exp, map, x, y, T, stairs);   // 狐の社（中庭。2026-12-03）：苔の芝・参道・花
+  else if (rid === 'library' && !sprites) { drawLibraryFloor(g, exp, map, x, y, T, stairs); return; }   // 書庫（2026-12-03）：網代の寄せ木・深紅の絨毯・散らばった本
+  else if (rid === 'bath' && !sprites) { drawBathFloor(g, exp, map, x, y, T, stairs, time); return; }
+  else if (rid === 'chapel' && !sprites) { drawChapelFloor(g, exp, map, x, y, T, stairs, time); return; }   // 礼拝堂（2026-12-03）：石畳・通路の絨毯・ステンドグラスの光
+  else if (rid === 'garden' && !sprites) { drawGardenFloor(g, exp, map, x, y, T, stairs, time); return; }
+  else if (rid === 'greenhouse' && !sprites) { drawGreenhouseFloor(g, exp, map, x, y, T, stairs, time); return; }   // 温室（2026-12-03）：濡れた石畳・蔓・南国の花
+  else if (rid === 'music' && !sprites) { drawMusicFloor(g, exp, map, x, y, T, stairs, time); return; }   // 音楽室（2026-12-03）：矢筈張り・五線の敷物・月の光
+  else if (rid === 'dining' && !sprites) { drawDiningFloor(g, exp, map, x, y, T, stairs, time); return; }   // 大食堂（2026-12-03）：大理石の市松・深紅の絨毯
+  else if (rid === 'kitchen' && !sprites) { drawKitchenFloor(g, exp, map, x, y, T, stairs, time); return; }   // 厨房（2026-12-03）：クリームと桃色の市松・粉砂糖・苺
+  else if (rid === 'laundry' && !sprites) { drawLaundryFloor(g, exp, map, x, y, T, stairs, time); return; }   // 洗濯場（2026-12-03）：濡れた石畳・すのこ・泡
+  else if (rid === 'lab' && !sprites) { drawLabFloor(g, exp, map, x, y, T, stairs, time); return; }   // 魔女の研究室（2026-12-03）：敷石・白墨・魔法陣
+  else if (rid === 'clock' && !sprites) { drawClockFloor(g, exp, map, x, y, T, stairs, time); return; }   // 時計塔（2026-12-03）：板張り・文字盤の象嵌・振り子の溝
+  else if (rid === 'portrait' && !sprites) { drawPortraitFloor(g, exp, map, x, y, T, stairs, time); return; }   // 肖像画の回廊（2026-12-03）：磨いた寄せ木・深紅の絨毯
+  else if (rid === 'dorm' && !sprites) { drawDormFloor(g, exp, map, x, y, T, stairs, time); return; }   // メイドの寮（2026-12-03）：板の床・編みこみの敷物・着替えの床
+  else if (rid === 'punish' && !sprites) { drawPunishFloor(g, exp, map, x, y, T, stairs, time); return; }   // お仕置き部屋（2026-12-03）：葡萄色の石畳・ビロードの台（罠は隠れたまま）
+  else if (rid === 'ballroom' && !sprites) { drawBallroomFloor(g, exp, map, x, y, T, stairs, time); return; }   // 舞踏室（2026-12-03）：寄せ木と金の象嵌・巡るスポット・深紅の縁   // 庭園（2026-12-03）：縞の芝・砂利道・薔薇の花壇   // 大浴場（2026-12-03）：濡れた大理石・縁石・浅い湯・湯気
   else if (room?.grass) view.drawMeadowFloor(g, x, y, deco, stairs);   // 庭園：芝と花壇
   else {
     const P = room ?? MANSION_CORRIDOR;

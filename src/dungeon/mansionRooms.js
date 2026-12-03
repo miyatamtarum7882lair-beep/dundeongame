@@ -48,7 +48,7 @@ export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last 
       kind = Object.keys(table).length ? pickWeighted(table, rnd) : 'guest';
     }
     r.mansionKind = kind;
-    out.push({ x: r.x, y: r.y, w: r.w, h: r.h, kind, structure: r.structure ?? null });
+    out.push({ x: r.x, y: r.y, w: r.w, h: r.h, kind, structure: r.structure ?? null, shape: r.shape ?? 'rect' });
   }
   // 部屋の番号を、マスに（大きい部屋から。重なった所は、あとの部屋）
   for (const r of out) {
@@ -309,6 +309,7 @@ function addElevation({ w, h, tiles, deco, rooms, start }) {
   for (const r of rooms) {
     const c = centerOf(r);
     if (r.structure) continue;   // 2026-12-03：大きな立体構造のある部屋には、回廊・高台を足さない
+    if (r.shape && r.shape !== 'rect') continue;   // 2026-12-03：丸・八角・十字・L 字の部屋にも足さない（四角を前提にした作り）
     if (['ballroom', 'chapel', 'portrait'].includes(r.kind) && r.w >= 9 && r.h >= 8) {
       // 回廊：北の 2 列。その下の列に手すり（両端は階段）
       const railY = r.y + 2;

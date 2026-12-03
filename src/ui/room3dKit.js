@@ -22,6 +22,16 @@ export function roomsOfKind(exp, kind) {
 export function roomOfKindAt(exp, kind, x, y) {
   return roomsOfKind(exp, kind).find((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) ?? null;
 }
+const openNear = (map, x, y) => {
+  for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    const nx = x + dx;
+    const ny = y + dy;
+    if (nx >= 0 && ny >= 0 && nx < map.w && ny < map.h && map.tiles[ny * map.w + nx] !== TILE.WALL) return true;
+  }
+  return false;
+};
+/** 床に面した壁か（となり・ななめに床） */
+export const wallFacesFloor = openNear;
 /** その種類の部屋を囲む壁（となり・ななめに、その部屋の床がある壁） */
 export function wallOfKindAt(exp, map, kind, x, y) {
   if (!roomsOfKind(exp, kind).length) return false;
@@ -33,7 +43,8 @@ export function wallOfKindAt(exp, map, kind, x, y) {
     if (nx < 0 || ny < 0 || nx >= map.w || ny >= map.h || map.tiles[ny * map.w + nx] === TILE.WALL) continue;
     if (roomOfKindAt(exp, kind, nx, ny)) return true;
   }
-  return false;
+  // 2026-12-03：その部屋をまるごと広げた階（theme）では、通路の壁も、その部屋の壁
+  return exp?.mansion?.theme === kind && openNear(map, x, y);
 }
 
 // ---------------- 絵のキャッシュ ----------------

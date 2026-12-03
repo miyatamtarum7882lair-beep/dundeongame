@@ -34,6 +34,12 @@ export function shrineWallAt(exp, map, x, y) {
     if (nx < 0 || ny < 0 || nx >= map.w || ny >= map.h || map.tiles[ny * map.w + nx] === TILE.WALL) continue;
     if (shrineRoomAt(exp, nx, ny)) return true;
   }
+  // 2026-12-03：狐の社の階では、通路の壁も土塀
+  if (exp?.mansion?.theme === 'shrine') for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    const nx = x + dx;
+    const ny = y + dy;
+    if (nx >= 0 && ny >= 0 && nx < map.w && ny < map.h && map.tiles[ny * map.w + nx] !== TILE.WALL) return true;
+  }
   return false;
 }
 

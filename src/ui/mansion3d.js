@@ -18,6 +18,7 @@ import { wallOfKindAt } from './room3dKit.js';
 import { chapelRoomAt, chapelWallArt, drawPewPersp, drawAltarPersp, drawConfessPersp } from './chapel3d.js';
 import { greenhouseRoomAt, greenhouseWallArt, drawPlantPersp } from './greenhouse3d.js';
 import { ballroomWallArt, drawCandelabraPersp } from './ballroom3d.js';
+import { gardenCorridorWallAt } from './garden3d.js';
 import { musicRoomAt, musicWallArt, drawPianoPersp, drawHarpPersp } from './music3d.js';
 import { diningRoomAt, diningWallArt, drawDiningChairPersp } from './dining3d.js';
 import { kitchenWallArt } from './kitchen3d.js';
@@ -190,6 +191,7 @@ export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0,
     else drawWallPersp(g, map, x, y, T, P, cam, { time, alpha, dim, shelf: true, WH: WH * 0.8 });
     return;
   }
+  if (!d && gardenCorridorWallAt(exp, map, x, y)) { drawGardenHedgePersp(g, map, x, y, T, PL, cam, { alpha, dim, H: 104, ball: false }); return; }   // 庭園の階の通路：背の高い生け垣のあいだ（2026-12-03）
   if (d === DECO.RAIL) { drawRailPersp(g, map, x, y, T, P, cam, { dim, base }); return; }   // base：回廊の縁の台の上に立つ
   // 壁紙の壁
   const wallAt = (dx, dy) => {

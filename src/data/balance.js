@@ -2314,22 +2314,24 @@ export const B = deepFreeze(withStage1Rework({
       // 階を選ぶ（2026-12-01）：ほかのステージと同じく、階段で 2 枚の札から次の階を選ぶ。選んだ階は、その部屋をまるごと広げた階
       //   （始まりの部屋だけは客室。部屋は大きめ：dungeon）。1 階（玄関）と最後の階（主の間）は、いままでどおり棟のくじ
       terrainChoices: 2,
+      //   2026-12-03：階ごとに作りを変える（dungeon の上書き）。rooms.minW/maxW/minH/maxH（細長い部屋）・rooms.gap（部屋のあいだ）・
+      //   roomShapes（部屋の形のくじ：round 楕円・octagon 八角・cross 十字・L）・corridorWidth（通路の幅）・corridorStyle（L ふつう・zigzag くねる・hub 中心へ集まる）
       terrains: {
-        bath: { weight: 1, label: '大浴場', icon: '♨', color: '#9fd6ff', desc: 'どの部屋も湯船と湯気。湯気を歩くと、のぼせがたまる。真ん中の源泉は捧げの泉', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
-        shrine: { weight: 1, label: '狐の社', icon: '⛩', color: '#ff6a4a', desc: '鳥居が並ぶ社の階。鳥居を踏むと、別の鳥居へ化かされて飛ぶ。狐が多い', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
-        lab: { weight: 1, label: '魔女の研究室', icon: '⚗', color: '#9b6bff', desc: 'どの部屋にも魔法陣と大釜。魔法陣を踏むと体が変わり、大釜へ運ばれると煮られる', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
-        library: { weight: 1, label: '書庫', icon: '▤', color: '#c9a07a', desc: '高い本棚の列で、見通しが悪い。棚の陰から、女の子', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
-        garden: { weight: 1, label: '庭園', icon: '✿', color: '#8fd06a', desc: '生け垣と花壇の庭。花を踏むと甘い香りで濃くなる。噴水は捧げの泉', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
-        greenhouse: { weight: 1, label: '温室', icon: '❀', color: '#6fc070', desc: '蔓の床が足に巻きつく。花の香りが満ちている', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
-        ballroom: { weight: 1, label: '舞踏室', icon: '♪', color: '#ffd36b', desc: '広いダンスフロア。となりの子に手を取られると、くるりと回されて見とれる', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
-        music: { weight: 1, label: '音楽室', icon: '♫', color: '#d8b8ff', desc: '子守歌が流れる。歩かないと眠くなり、たまると寝落ち', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
-        chapel: { weight: 1, label: '礼拝堂', icon: '✝', color: '#ffe6a0', desc: '告解室に入ると、懺悔が終わるまで出られない', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
-        punish: { weight: 1, label: 'お仕置き部屋', icon: '⛓', color: '#ff4fa3', desc: 'ハートの檻と引き寄せの鎖の罠が、床に隠れている', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
-        kitchen: { weight: 1, label: '厨房', icon: '☕', color: '#f0e0c8', desc: 'クリームのぬるぬる床。滑ると、おっぱいに飛びこんでしまう', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
-        laundry: { weight: 1, label: '洗濯場', icon: '≋', color: '#c9d6e0', desc: 'シーツの陰から抱きつかれて、くるまれる', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
-        portrait: { weight: 1, label: '肖像画の回廊', icon: '▣', color: '#c9a24a', desc: '肖像画が並ぶ回廊。まっすぐ並ぶと、肖像画がウインクを撃ってくる', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
-        clock: { weight: 1, label: '時計塔', icon: '◷', color: '#c9a24a', desc: '振り子の床では時間がゆっくり。鐘が鳴ると、階じゅうに知られる', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
-        dining: { weight: 1, label: '大食堂', icon: '☗', color: '#d8cfd8', desc: '椅子に座ると我慢が戻るが、「あーん」で口から吸われる', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } }
+        bath: { weight: 1, label: '大浴場', icon: '♨', color: '#9fd6ff', desc: 'どの部屋も湯船と湯気。湯気を歩くと、のぼせがたまる。真ん中の源泉は捧げの泉', dungeon: { rooms: { min: 6, max: 8, attempts: 260, minSize: 12, maxSize: 17, gap: 3 }, corridorWidth: { min: 3, max: 3 }, corridorStyle: 'hub', extraCorridorRate: 0.2 } },
+        shrine: { weight: 1, label: '狐の社', icon: '⛩', color: '#ff6a4a', desc: '鳥居が並ぶ社の階。鳥居を踏むと、別の鳥居へ化かされて飛ぶ。狐が多い', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 }, corridorWidth: { min: 3, max: 3 }, corridorStyle: 'zigzag' } },
+        lab: { weight: 1, label: '魔女の研究室', icon: '⚗', color: '#9b6bff', desc: 'どの部屋にも魔法陣と大釜。魔法陣を踏むと体が変わり、大釜へ運ばれると煮られる', dungeon: { rooms: { min: 10, max: 14, attempts: 240, minSize: 8, maxSize: 12 }, roomShapes: ['L', 'L', 'octagon', 'rect'], corridorWidth: { min: 1, max: 1 }, corridorStyle: 'zigzag', extraCorridorRate: 0.3 } },
+        library: { weight: 1, label: '書庫', icon: '▤', color: '#c9a07a', desc: '高い本棚の列で、見通しが悪い。棚の陰から、女の子', dungeon: { rooms: { min: 10, max: 14, attempts: 260, minW: 7, maxW: 11, minH: 11, maxH: 17 }, corridorWidth: { min: 1, max: 1 }, extraCorridorRate: 0.55 } },
+        garden: { weight: 1, label: '庭園', icon: '✿', color: '#8fd06a', desc: '生け垣と花壇の庭。花を踏むと甘い香りで濃くなる。噴水は捧げの泉', dungeon: { rooms: { min: 8, max: 11, attempts: 240, minSize: 10, maxSize: 15, gap: 3 }, roomShapes: ['round', 'round', 'octagon'], corridorWidth: { min: 3, max: 3 }, corridorStyle: 'zigzag', extraCorridorRate: 0.5 } },
+        greenhouse: { weight: 1, label: '温室', icon: '❀', color: '#6fc070', desc: '蔓の床が足に巻きつく。花の香りが満ちている', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 }, roomShapes: ['round', 'octagon'], corridorWidth: { min: 3, max: 3 }, corridorStyle: 'zigzag', extraCorridorRate: 0.4 } },
+        ballroom: { weight: 1, label: '舞踏室', icon: '♪', color: '#ffd36b', desc: '広いダンスフロア。となりの子に手を取られると、くるりと回されて見とれる', dungeon: { rooms: { min: 6, max: 8, attempts: 260, minSize: 12, maxSize: 17, gap: 3 }, roomShapes: ['octagon', 'rect', 'rect'], corridorWidth: { min: 3, max: 3 }, corridorStyle: 'hub', extraCorridorRate: 0.2 } },
+        music: { weight: 1, label: '音楽室', icon: '♫', color: '#d8b8ff', desc: '子守歌が流れる。歩かないと眠くなり、たまると寝落ち', dungeon: { rooms: { min: 9, max: 13, attempts: 220, minSize: 8, maxSize: 12 }, roomShapes: ['octagon', 'round'], corridorWidth: { min: 2, max: 2 }, corridorStyle: 'zigzag', extraCorridorRate: 0.3 } },
+        chapel: { weight: 1, label: '礼拝堂', icon: '✝', color: '#ffe6a0', desc: '告解室に入ると、懺悔が終わるまで出られない', dungeon: { rooms: { min: 8, max: 11, attempts: 240, minSize: 9, maxSize: 15 }, roomShapes: ['cross', 'rect'], corridorWidth: { min: 2, max: 2 }, extraCorridorRate: 0.25 } },
+        punish: { weight: 1, label: 'お仕置き部屋', icon: '⛓', color: '#ff4fa3', desc: 'ハートの檻と引き寄せの鎖の罠が、床に隠れている', dungeon: { rooms: { min: 14, max: 18, attempts: 300, minSize: 6, maxSize: 9 }, corridorWidth: { min: 1, max: 1 }, corridorStyle: 'zigzag', extraCorridorRate: 0.25 } },
+        kitchen: { weight: 1, label: '厨房', icon: '☕', color: '#f0e0c8', desc: 'クリームのぬるぬる床。滑ると、おっぱいに飛びこんでしまう', dungeon: { rooms: { min: 11, max: 15, attempts: 260, minW: 8, maxW: 13, minH: 7, maxH: 10 }, corridorWidth: { min: 1, max: 1 }, extraCorridorRate: 0.6 } },
+        laundry: { weight: 1, label: '洗濯場', icon: '≋', color: '#c9d6e0', desc: 'シーツの陰から抱きつかれて、くるまれる', dungeon: { rooms: { min: 9, max: 12, attempts: 240, minW: 11, maxW: 16, minH: 8, maxH: 11 }, corridorWidth: { min: 2, max: 2 }, extraCorridorRate: 0.35 } },
+        portrait: { weight: 1, label: '肖像画の回廊', icon: '▣', color: '#c9a24a', desc: '肖像画が並ぶ回廊。まっすぐ並ぶと、肖像画がウインクを撃ってくる', dungeon: { rooms: { min: 8, max: 11, attempts: 260, minW: 14, maxW: 20, minH: 8, maxH: 10 }, corridorWidth: { min: 2, max: 2 }, extraCorridorRate: 0.3 } },
+        clock: { weight: 1, label: '時計塔', icon: '◷', color: '#c9a24a', desc: '振り子の床では時間がゆっくり。鐘が鳴ると、階じゅうに知られる', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 13 }, roomShapes: ['octagon', 'round', 'cross'], corridorWidth: { min: 1, max: 1 }, corridorStyle: 'zigzag', extraCorridorRate: 0.3 } },
+        dining: { weight: 1, label: '大食堂', icon: '☗', color: '#d8cfd8', desc: '椅子に座ると我慢が戻るが、「あーん」で口から吸われる', dungeon: { rooms: { min: 7, max: 10, attempts: 260, minW: 13, maxW: 18, minH: 9, maxH: 12 }, corridorWidth: { min: 2, max: 2 }, corridorStyle: 'hub', extraCorridorRate: 0.25 } }
       },
       // 強敵：大娼館と同じく、1 階から、1 階に 2 体まで
       strong: { minFloor: 1, maxPerFloor: 2, guarantee: [], guaranteeChance: 0.5 },

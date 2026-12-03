@@ -54,7 +54,8 @@ export function drawGardenFloor(g, exp, map, x, y, T, stairs, time) {
     g.fillRect(tx, ty, 1, 4);
     g.fillRect(tx + 2, ty + 1, 1, 3);
   }
-  const path = gardenPathAt(r, x, y) || d === DECO.ARCH;
+  const corr = !r && gardenCorridorAt(exp, map, x, y);   // 2026-12-03：通路は、生け垣のあいだの砂利の小径
+  const path = gardenPathAt(r, x, y) || d === DECO.ARCH || corr;
   if (path && d !== DECO.FLOWER) {
     // 砂利道と、石のふち（芝との境）
     g.fillStyle = '#c9bfa8';
@@ -63,12 +64,30 @@ export function drawGardenFloor(g, exp, map, x, y, T, stairs, time) {
       g.fillStyle = i % 3 ? 'rgba(120,108,90,0.45)' : 'rgba(255,250,235,0.5)';
       g.fillRect(px + Math.floor(hash(x, y, 40 + i) * (T - 2)), py + Math.floor(hash(x, y, 90 + i) * (T - 2)), 2, 2);
     }
-    const lawn = (dx, dy) => !gardenPathAt(r, x + dx, y + dy) && map.tileAt(x + dx, y + dy) !== TILE.WALL;
+    const lawn = (dx, dy) => !corr && !gardenPathAt(r, x + dx, y + dy) && map.tileAt(x + dx, y + dy) !== TILE.WALL;
     g.fillStyle = '#8e8676';
     if (lawn(0, -1)) g.fillRect(px, py, T, 4);
     if (lawn(0, 1)) g.fillRect(px, py + T - 4, T, 4);
     if (lawn(-1, 0)) g.fillRect(px, py, 4, T);
     if (lawn(1, 0)) g.fillRect(px + T - 4, py, 4, T);
+    if (corr) {
+      // 生け垣の足もとの、芝のふちと小さな花
+      const hedge = (dx, dy) => map.tileAt(x + dx, y + dy) === TILE.WALL;
+      const verge = (rx, ry, rw, rh) => {
+        g.fillStyle = '#3f7a34';
+        g.fillRect(rx, ry, rw, rh);
+        g.fillStyle = '#8e8676';
+        for (let i = 0; i < 3; i++) {
+          const fx = rx + hash(x + i, y, rw) * rw;
+          const fy = ry + hash(x, y + i, rh) * rh;
+          rose(g, fx, fy, 2.2, ROSES[(x + y + i) % ROSES.length]);
+        }
+      };
+      if (hedge(0, -1)) verge(px, py, T, 12);
+      if (hedge(0, 1)) verge(px, py + T - 12, T, 12);
+      if (hedge(-1, 0)) verge(px, py, 12, T);
+      if (hedge(1, 0)) verge(px + T - 12, py, 12, T);
+    }
   }
   if (d === DECO.FLOWER) {
     // 花壇：土の盛り（レンガのふち）と、薔薇の茂み
@@ -174,8 +193,23 @@ function hedgeTop(T, v) {
   });
 }
 const isHedgeLike = (map, x, y) => map.tileAt(x, y) === TILE.WALL && (map.decoAt?.(x, y) === DECO.HEDGE || map.decoAt?.(x, y) === DECO.GLAMP);
-export function drawGardenHedgePersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false } = {}) {
-  const H = 70;
+/** 庭園の階の、通路ぞいの壁（庭園の部屋の床に面していない壁）：背の高い生け垣にする（2026-12-03） */
+export function gardenCorridorWallAt(exp, map, x, y) {
+  if (exp?.mansion?.theme !== 'garden' || map.tileAt(x, y) !== TILE.WALL) return false;
+  let open = false;
+  for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    const nx = x + dx;
+    const ny = y + dy;
+    if (map.tileAt(nx, ny) === TILE.WALL) continue;
+    if (gardenRoomAt(exp, nx, ny)) return false;
+    open = true;
+  }
+  return open;
+}
+/** 庭園の通路（どの部屋でもない床） */
+const gardenCorridorAt = (exp, map, x, y) => exp?.mansion?.theme === 'garden' && map.tileAt(x, y) !== TILE.WALL && !(exp.mansion.kindMap?.[y * map.w + x] ?? 0);
+
+export function drawGardenHedgePersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false, H = 70, ball = true } = {}) {
   const x0 = x * T - cam.x;
   const y0 = y * T - cam.y;
   const v = Math.floor(hash(x, y, 3) * 4);
@@ -188,7 +222,7 @@ export function drawGardenHedgePersp(g, map, x, y, T, P, cam, { alpha = 1, dim =
   drawBox(g, P, x0, y0, T, H, { cap: hedgeTop(T, v), face, sideImg: face, showW: open(-1, 0), showE: open(1, 0), showS: open(0, 1), inset: 4 });
   // 列の端：丸く刈った玉の飾り
   const ends = [[-1, 0], [1, 0], [0, -1], [0, 1]].filter(([dx, dy]) => isHedgeLike(map, x + dx, y + dy)).length;
-  if (ends <= 1) {
+  if (ball && ends <= 1) {
     const q = P.ground(x0 + T / 2, y0 + T / 2, H + 18);
     const r = 17 * q.s;
     box(g, P, x0 + T / 2 - 3, y0 + T / 2 - 3, x0 + T / 2 + 3, y0 + T / 2 + 3, H, H + 6, null, '#5a3a22', '#4a2a18');

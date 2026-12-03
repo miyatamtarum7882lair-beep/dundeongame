@@ -261,6 +261,35 @@ function overlaps(a, b, margin) {
   );
 }
 
+/**
+ * 部屋の形（2026-12-03。屋敷の階の地形ごと：dungeon.roomShapes）。部屋の四角の中で、掘るマスか
+ *   rect 四角・round 楕円・octagon 角を落とした八角・cross 十字・L 一つの角を欠いた L 字。どの形も、真ん中は床（通路は真ん中へつなぐ）
+ */
+function inRoomShape(room, x, y) {
+  const sh = room.shape ?? 'rect';
+  if (sh === 'rect') return true;
+  const u = x - room.x;
+  const v = y - room.y;
+  const iu = Math.min(u, room.w - 1 - u);
+  const iv = Math.min(v, room.h - 1 - v);
+  if (sh === 'round') {
+    const dx = (x + 0.5 - (room.x + room.w / 2)) / (room.w / 2);
+    const dy = (y + 0.5 - (room.y + room.h / 2)) / (room.h / 2);
+    return dx * dx + dy * dy <= 1.12;
+  }
+  if (sh === 'octagon') return iu + iv >= Math.floor(Math.min(room.w, room.h) / 3.2);
+  if (sh === 'cross') return iu >= Math.floor(room.w * 0.28) || iv >= Math.floor(room.h * 0.28);
+  if (sh === 'L') {
+    const cw = Math.floor(room.w * 0.42);
+    const ch = Math.floor(room.h * 0.42);
+    const q = room.cut ?? 0;
+    const inX = q % 2 ? u >= room.w - cw : u < cw;
+    const inY = q >= 2 ? v >= room.h - ch : v < ch;
+    return !(inX && inY);
+  }
+  return true;
+}
+
 const centerOf = (room) => ({
   x: room.x + Math.floor(room.w / 2),
   y: room.y + Math.floor(room.h / 2)
@@ -416,15 +445,18 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
       for (let x = room.x; x < room.x + room.w; x++) carve(x, y);
     }
   }
+  // 2026-12-03：屋敷の地形ごとの部屋の形（roomShapes）と、幅・高さの別指定（rooms.minW など。細長い回廊・書架の列）
+  const shapes = D.layout === 'mansion' ? D.roomShapes ?? null : null;
   for (let round = 0; round < 10 && TC.layout !== 'hall' && !meadow && !fixedMap && rooms.length < D.rooms.min; round++) {
     for (let i = 0; i < D.rooms.attempts && rooms.length < D.rooms.max; i++) {
-      const rw = ri(D.rooms.minSize, D.rooms.maxSize);
-      const rh = ri(D.rooms.minSize, D.rooms.maxSize);
+      const rw = ri(D.rooms.minW ?? D.rooms.minSize, D.rooms.maxW ?? D.rooms.maxSize);
+      const rh = ri(D.rooms.minH ?? D.rooms.minSize, D.rooms.maxH ?? D.rooms.maxSize);
       const room = { x: ri(2, w - rw - 3), y: ri(2, h - rh - 3), w: rw, h: rh };
-      if (rooms.some((r) => overlaps(room, r, 2))) continue;
+      if (rooms.some((r) => overlaps(room, r, D.rooms.gap ?? 2))) continue;
+      if (shapes?.length && rw >= 7 && rh >= 7) { room.shape = shapes[Math.floor(rnd() * shapes.length)]; room.cut = Math.floor(rnd() * 4); }
       rooms.push(room);
       for (let y = room.y; y < room.y + room.h; y++) {
-        for (let x = room.x; x < room.x + room.w; x++) carve(x, y);
+        for (let x = room.x; x < room.x + room.w; x++) if (inRoomShape(room, x, y)) carve(x, y);
       }
     }
   }
@@ -453,13 +485,30 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
       hLine(ca.x, cb.x, cb.y, cw);
     }
   };
+  // 2026-12-03：屋敷の地形ごとの通路の引き方（corridorStyle）
+  //   zigzag：途中の寄り道の点を通って、折れ曲がりながら進む（庭の小径・研究室の迷い道）
+  //   hub：いちばん大きな部屋へ、ほかの部屋から放射状に（大浴場・舞踏室・大食堂）
+  const style = D.layout === 'mansion' ? D.corridorStyle ?? 'L' : 'L';
+  const zig = (a, b) => {
+    const ca = centerOf(a);
+    const cb = centerOf(b);
+    const mx = Math.max(3, Math.min(w - 5, Math.round((ca.x + cb.x) / 2 + (rnd() - 0.5) * Math.abs(ca.x - cb.x) * 0.8 + ri(-4, 4))));
+    const my = Math.max(3, Math.min(h - 5, Math.round((ca.y + cb.y) / 2 + (rnd() - 0.5) * Math.abs(ca.y - cb.y) * 0.8 + ri(-4, 4))));
+    const m = { x: mx, y: my, w: 1, h: 1 };   // 寄り道の点（1 マスの部屋とみなす）
+    connect(a, m);
+    connect(m, b);
+  };
+  const link = style === 'zigzag' ? zig : connect;
   const order = meadow || fixedMap ? [] : [...rooms].sort((a, b) => centerOf(a).x - centerOf(b).x);
-  for (let i = 1; i < order.length; i++) connect(order[i - 1], order[i]);
+  if (style === 'hub' && order.length > 2) {
+    const hub = [...rooms].filter((r) => !r.hall).sort((a, b) => b.w * b.h - a.w * a.h)[0] ?? order[0];
+    for (const r of order) if (r !== hub) link(r, hub);
+  } else for (let i = 1; i < order.length; i++) link(order[i - 1], order[i]);
   const extra = meadow || fixedMap ? 0 : Math.floor(rooms.length * D.extraCorridorRate);
   for (let i = 0; i < extra; i++) {
     const a = rooms[ri(0, rooms.length - 1)];
     const b = rooms[ri(0, rooms.length - 1)];
-    if (a !== b) connect(a, b);
+    if (a !== b) link(a, b);
   }
 
   // ステージ 1 の地形（部屋と通路を掘ったあと）
