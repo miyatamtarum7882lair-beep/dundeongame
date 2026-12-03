@@ -7,6 +7,7 @@
 /** 細切れの数：両はしの辺の差 diff（画面のピクセル）を、切れ目 1 つあたり STRIP_PX までに（少なくとも n・多くても STRIP_MAX） */
 const STRIP_PX = 1;
 const STRIP_MAX = 48;
+const STRIP_MIN_PX = 8;
 function stripsFor(n, diff) {
   return Math.min(STRIP_MAX, Math.max(n, Math.ceil(Math.abs(diff) / STRIP_PX)));
 }
@@ -131,6 +132,8 @@ export const persp = {
     g.beginPath(); g.moveTo(A.x, A.y); g.lineTo(B.x, B.y); g.lineTo(C.x, C.y); g.lineTo(D.x, D.y); g.closePath();
     g.clip();
     const base = g.getTransform();
+    // 2026-12-04（軽量化）：画面で小さい面（遠く）は、細切れを減らす（1 本が STRIP_MIN_PX くらいまで）
+    n = Math.max(1, Math.min(n, Math.ceil(Math.max(D.y - A.y, C.y - B.y) / STRIP_MIN_PX)));
     const rh = sh / n;
     let a0 = A, a1 = B;
     for (let k = 0; k < n; k++) {
@@ -159,7 +162,8 @@ export const persp = {
     g.clip();
     const base = g.getTransform();
     // 2026-12-04：細切れの数は、切れ目での模様の高さのずれ（奥と手前の縦の辺の長さの差 ÷ 数）が STRIP_PX 以下になるまで増やす（近い壁・左右の壁ほど、ぶつぶつに見えていた）
-    n = stripsFor(n, Math.hypot(C.x - B.x, C.y - B.y) - Math.hypot(D.x - A.x, D.y - A.y));
+    // 画面で小さい面（ほぼ真横から見る・遠く）は、細切れを減らす
+    n = stripsFor(Math.max(1, Math.min(n, Math.ceil(Math.hypot(B.x - A.x, B.y - A.y) / STRIP_MIN_PX))), Math.hypot(C.x - B.x, C.y - B.y) - Math.hypot(D.x - A.x, D.y - A.y));
     const seg = (hTop - hBot) / reps;
     const cw = sw / n;
     for (let r = 0; r < reps; r++) {

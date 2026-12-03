@@ -529,28 +529,40 @@ export function drawFaceTrap(g, img, tl, tr, bl, br, reps = 1) {
   drawFaceSlices(g, img, tl, tr, bl, br, reps);
   g.restore();
 }
+// 2026-12-04（軽量化）：細切れを、斜めの辺に沿った平行四辺形で描く（前は画面にまっすぐな四角で、斜めの辺に沿わせるために細かく刻んでいた）。
+//   左の辺はぴったり合い、右の辺のずれは「上と下の幅の差 ÷ 数」だけ（切りぬきで、はみ出しは消える）。数は、そのずれが 1 ピクセル以内になるまで
 function drawFaceSlices(g, img, tl, tr, bl, br, reps) {
-  // 2026-12-04：細切れの数は、斜めの辺の横の広がりに合わせる（切れ目 1 つあたり 1 ピクセルまで。近い壁ほど、縦の線が段々・ぶつぶつになっていた）
-  const n = Math.min(96, Math.max(6, reps * 6, Math.ceil(Math.max(Math.abs(bl.x - tl.x), Math.abs(br.x - tr.x)))));
-  const sh = img.height * reps;
+  const H = img.height;
+  const sh = H * reps;
+  const dw = Math.abs((tr.x - tl.x) - (br.x - bl.x));
+  const n = Math.min(64, Math.max(2, Math.ceil(Math.abs(bl.y - tl.y) / 12), Math.ceil(dw)));   // 縦は 12 ピクセルに 1 本・右の辺のずれは 1 ピクセルまで
+  const base = g.getTransform();
+  const at = (t) => ({ lx: tl.x + (bl.x - tl.x) * t, rx: tr.x + (br.x - tr.x) * t, y: tl.y + (bl.y - tl.y) * t });
+  // 画像の s0〜s1（模様の段をまたがない）を、面の t0〜t1 に
+  const piece = (t0, t1, s0, s1) => {
+    const p0 = at(t0);
+    const p1 = at(t1);
+    const w = Math.max(p0.rx - p0.lx, p1.rx - p1.lx);
+    const hs = s1 - s0;
+    if (hs <= 0.001) return;
+    const r = Math.floor(s0 / H + 1e-9);
+    g.setTransform(base);
+    g.transform(w / img.width, 0, (p1.lx - p0.lx) / hs, (p1.y - p0.y + 0.6) / hs, p0.lx, p0.y);
+    g.drawImage(img, 0, s0 - r * H, img.width, hs, 0, 0, img.width, hs);
+  };
   for (let k = 0; k < n; k++) {
     const t0 = k / n;
     const t1 = (k + 1) / n;
-    const xl = Math.min(tl.x + (bl.x - tl.x) * t0, tl.x + (bl.x - tl.x) * t1);
-    const xr = Math.max(tr.x + (br.x - tr.x) * t0, tr.x + (br.x - tr.x) * t1);
-    const y0 = tl.y + (bl.y - tl.y) * t0;
-    const y1 = tl.y + (bl.y - tl.y) * t1;
     const s0 = sh * t0;
     const s1 = sh * t1;
-    const r0 = Math.floor(s0 / img.height);
-    // 段の切れ目をまたぐ切れは、2 つに分けて（模様を縦に繰り返す）
-    const cut = (r0 + 1) * img.height;
+    const cut = (Math.floor(s0 / H + 1e-9) + 1) * H;
     if (s1 > cut + 0.01) {
-      const ym = y0 + (y1 - y0) * ((cut - s0) / (s1 - s0));
-      g.drawImage(img, 0, s0 - r0 * img.height, img.width, cut - s0, xl, y0, xr - xl, ym - y0 + 0.4);
-      g.drawImage(img, 0, 0, img.width, s1 - cut, xl, ym, xr - xl, y1 - ym + 0.6);
-    } else g.drawImage(img, 0, s0 - r0 * img.height, img.width, Math.max(0.01, s1 - s0), xl, y0, xr - xl, y1 - y0 + 0.6);
+      const tm = t0 + (t1 - t0) * ((cut - s0) / (s1 - s0));
+      piece(t0, tm, s0, cut);
+      piece(tm, t1, cut, s1);
+    } else piece(t0, t1, s0, s1);
   }
+  g.setTransform(base);
 }
 /** 台形の手前の面に、上ほど明るい光（faceLight を、台形の中だけに） */
 export function faceLightTrap(g, tl, tr, bl, br, s = 1) {

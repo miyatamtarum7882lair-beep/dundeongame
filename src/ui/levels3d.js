@@ -122,7 +122,7 @@ export function drawPitPersp(g, P, x0, y0, T, D, { cap = null, walls = {}, dim =
   g.save();
   if (!noClip) clipAboveSouth(g, P, x0, y0, T);   // noClip：地下室の中にいる（上の階は透けている）
   const h = -D;
-  if (cap) P.flat(g, cap, 0, 0, T, T, x0, y0, x0 + T, y0 + T, h);   // 2026-12-04：外形で切りぬいて（ギザギザを無くした）
+  if (cap) P.flat(g, cap.img ?? cap, cap.sx ?? 0, cap.sy ?? 0, T, T, x0, y0, x0 + T, y0 + T, h);   // cap：絵か、ページの一部（{ img, sx, sy }）   // 2026-12-04：外形で切りぬいて（ギザギザを無くした）
   // 沈んだ床の陰り
   face(g, [P.ground(x0, y0, h), P.ground(x0 + T, y0, h), P.ground(x0 + T, y0 + T, h), P.ground(x0, y0 + T, h)], dim ? 'rgba(0,0,0,0.55)' : 'rgba(20,10,40,0.28)');
   if (wallsAlpha < 1) g.globalAlpha *= wallsAlpha;   // 地下室にいる：手前の土の壁は薄く（2026-12-02）

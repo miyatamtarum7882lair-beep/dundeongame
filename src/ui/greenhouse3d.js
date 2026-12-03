@@ -32,32 +32,11 @@ function hibiscus(g, cx, cy, r, col, rot = 0) {
 }
 
 // ---------------- 床（真上から）----------------
-export function drawGreenhouseFloor(g, exp, map, x, y, T, stairs, time) {
+/** 床の動くところだけ（2026-12-04：床の絵は覚えておいて、これだけ毎フレーム）：蔓・花・湿気の靄 */
+export function greenhouseFloorAnim(g, exp, map, x, y, T, time) {
   const px = x * T;
   const py = y * T;
   const d = map.deco[y * map.w + x];
-  // 灰緑の石畳（大きな升）と、目地の苔
-  g.fillStyle = '#26352c';
-  g.fillRect(px, py, T, T);
-  for (const [ox, oy] of [[0, 0], [T / 2, 0], [0, T / 2], [T / 2, T / 2]]) {
-    g.fillStyle = ['#4e5c52', '#485650', '#53625a', '#44524a'][Math.floor(hash(x * 2 + ox, y * 2 + oy, 1) * 4)];
-    g.fillRect(px + ox + 1.5, py + oy + 1.5, T / 2 - 3, T / 2 - 3);
-  }
-  g.fillStyle = 'rgba(110,170,80,0.55)';
-  for (let i = 0; i < 6; i++) {
-    const h = hash(x, y, 10 + i);
-    if (h < 0.5) g.fillRect(px + Math.floor(hash(x, y, 20 + i) * T), py + (i % 2 ? T / 2 - 1.5 : 0), 5, 3);
-    else g.fillRect(px + (i % 2 ? T / 2 - 1.5 : 0), py + Math.floor(hash(x, y, 30 + i) * T), 3, 5);
-  }
-  // 水たまり（天井の月が映る）
-  if (hash(x, y, 40) < 0.18) {
-    const cx = px + 12 + hash(x, y, 41) * (T - 24);
-    const cy = py + 12 + hash(x, y, 42) * (T - 24);
-    g.fillStyle = 'rgba(30,60,70,0.55)';
-    g.beginPath(); g.ellipse(cx, cy, 12, 7, 0.2, 0, Math.PI * 2); g.fill();
-    g.fillStyle = 'rgba(200,230,255,0.35)';
-    g.beginPath(); g.ellipse(cx - 3, cy - 2, 4, 2, 0.2, 0, Math.PI * 2); g.fill();
-  }
   if (d === DECO.VINE) {
     // 太い蔓（ゆっくり、うごめく）と、葉と、桃色の花
     const wob = Math.sin(time * 0.9 + x + y) * 2;
@@ -107,6 +86,34 @@ export function drawGreenhouseFloor(g, exp, map, x, y, T, stairs, time) {
     g.fillStyle = gr;
     g.fillRect(cx - 26, cy - 26, 52, 52);
   }
+}
+export function drawGreenhouseFloor(g, exp, map, x, y, T, stairs, time) {
+  const px = x * T;
+  const py = y * T;
+  const d = map.deco[y * map.w + x];
+  // 灰緑の石畳（大きな升）と、目地の苔
+  g.fillStyle = '#26352c';
+  g.fillRect(px, py, T, T);
+  for (const [ox, oy] of [[0, 0], [T / 2, 0], [0, T / 2], [T / 2, T / 2]]) {
+    g.fillStyle = ['#4e5c52', '#485650', '#53625a', '#44524a'][Math.floor(hash(x * 2 + ox, y * 2 + oy, 1) * 4)];
+    g.fillRect(px + ox + 1.5, py + oy + 1.5, T / 2 - 3, T / 2 - 3);
+  }
+  g.fillStyle = 'rgba(110,170,80,0.55)';
+  for (let i = 0; i < 6; i++) {
+    const h = hash(x, y, 10 + i);
+    if (h < 0.5) g.fillRect(px + Math.floor(hash(x, y, 20 + i) * T), py + (i % 2 ? T / 2 - 1.5 : 0), 5, 3);
+    else g.fillRect(px + (i % 2 ? T / 2 - 1.5 : 0), py + Math.floor(hash(x, y, 30 + i) * T), 3, 5);
+  }
+  // 水たまり（天井の月が映る）
+  if (hash(x, y, 40) < 0.18) {
+    const cx = px + 12 + hash(x, y, 41) * (T - 24);
+    const cy = py + 12 + hash(x, y, 42) * (T - 24);
+    g.fillStyle = 'rgba(30,60,70,0.55)';
+    g.beginPath(); g.ellipse(cx, cy, 12, 7, 0.2, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(200,230,255,0.35)';
+    g.beginPath(); g.ellipse(cx - 3, cy - 2, 4, 2, 0.2, 0, Math.PI * 2); g.fill();
+  }
+  if (time >= 0) greenhouseFloorAnim(g, exp, map, x, y, T, time);   // time < 0：覚えておく絵（動くところは、毎フレーム）
   if (stairs) {
     const S = ['#e6d28f', '#c9b46d', '#a8944f', '#857535'];
     for (let s = 0; s < S.length; s++) { g.fillStyle = S[s]; g.fillRect(px + 8 + s * 3, py + 8 + s * 13, T - 16 - s * 6, 9); }

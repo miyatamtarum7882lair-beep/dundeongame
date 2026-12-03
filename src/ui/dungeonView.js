@@ -21,9 +21,10 @@ import { bathRoomAt, drawBathPool } from './bath3d.js';
 import { roomsOfKind } from './room3dKit.js';
 import { GLASS_COLS } from './chapel3d.js';
 import { gardenLampSpot } from './garden3d.js';
-import { ballroomSpots } from './ballroom3d.js';
+import { ballroomSpots, ballroomFloorAnim } from './ballroom3d.js';
 import { diningRoomAt, diningCandleAt, drawDiningTablePersp, DINING_TABLE_H } from './dining3d.js';
-import { PIANO_GLOW_H } from './music3d.js';
+import { PIANO_GLOW_H, musicFloorAnim } from './music3d.js';
+import { greenhouseFloorAnim } from './greenhouse3d.js';
 import { runeCenterAt, CAULDRON_H } from './lab3d.js';
 import { GCLOCK_FACE_H } from './clock3d.js';
 import { kitchenRoomAt, kitchenStoveAt, drawCounterPersp, COUNTER_H } from './kitchen3d.js';
@@ -38,9 +39,12 @@ import { drawStoneFloor, drawFloorOcclusion, drawStairsDown, drawWallBlock, draw
 import { MANSION_ROOMS } from '../data/mansionRooms.js';
 // 屋敷の床の絵を覚えておく（2026-12-04。mansionFloorTile）：1 ページのマスの数（一辺）・ページの数まで・動く床（毎フレーム描く）の部屋と置き物
 const FLOOR_PAGE = 8;
-const FLOOR_PAGES = 48;
-const ANIM_FLOORS = new Set(['bath', 'chapel', 'garden', 'greenhouse', 'music', 'lab', 'clock', 'dorm', 'ballroom']);
-const ANIM_DECOS = new Set([DECO.STEAM, DECO.RUNE, DECO.PENDULUM, DECO.GLASS, DECO.DANCE, DECO.TORII]);
+const FLOOR_PAGES = 64;
+// 2026-12-04：動くのは置き物のマス（ANIM_DECOS）と、大浴場の湯の中だけ。ほかの床は、部屋ごと覚えておける
+const ANIM_TILE = { bath: (map, i) => map.height?.[i] < 0 };
+// 床の絵は覚えておいて、動くところだけ毎フレーム描く部屋（2026-12-04。時計塔は、振り子のマスだけ動く＝ANIM_DECOS）
+const FLOOR_ANIM = { music: musicFloorAnim, greenhouse: greenhouseFloorAnim, ballroom: ballroomFloorAnim };
+const ANIM_DECOS = new Set([DECO.STEAM, DECO.RUNE, DECO.PENDULUM, DECO.GLASS, DECO.TORII, DECO.DRESS, DECO.FLOWER]);
 
 
 // 草原（ステージ2）の色
@@ -295,16 +299,38 @@ export class DungeonView {
    */
   mansionFloorTile(gf, map, exp, x, y, t, dk, time) {
     const key = y * map.w + x;
+    const rid = this.mansionRidAt(exp, key);
+    if (ANIM_TILE[rid]?.(map, key) || ANIM_DECOS.has(dk)) { this.paintMansionFloorTile(gf, map, exp, x, y, t, dk, time); return; }   // 2026-12-04：壁の下の床も、覚えておく
+    const T = this.B.tile.size;
+    // time < 0：動くところは描かない（下の FLOOR_ANIM で、毎フレーム）
+    const e = this.tileSlot(map, key, t * 1000 + dk, x, y, (cg) => this.paintMansionFloorTile(cg, map, exp, x, y, t, dk, -1));
+    if (!e) { this.paintMansionFloorTile(gf, map, exp, x, y, t, dk, time); return; }
+    gf.drawImage(e.img, e.sx, e.sy, T, T, x * T, y * T, T, T);
+    FLOOR_ANIM[rid]?.(gf, exp, map, x, y, T, time);
+  }
+
+  mansionRidAt(exp, key) {
     const k = exp.mansion?.kindMap?.[key] ?? 0;
-    const rid = k ? MANSION_ROOMS[k - 1]?.id : exp.mansion?.theme ?? null;
-    if (ANIM_FLOORS.has(rid) || ANIM_DECOS.has(dk) || (t === TILE.WALL && dk !== DECO.TABLE)) { this.paintMansionFloorTile(gf, map, exp, x, y, t, dk, time); return; }
+    return k ? MANSION_ROOMS[k - 1]?.id : exp.mansion?.theme ?? null;
+  }
+
+  /** 屋敷の床の絵を覚えておけるか（湯・置き物の光など、マスまるごと動くなら false） */
+  mansionStatic(map, exp, key) {
+    const rid = this.mansionRidAt(exp, key);
+    return !(ANIM_TILE[rid]?.(map, key) || ANIM_DECOS.has(map.deco[key]));
+  }
+
+  /**
+   * マスの絵を覚えておく場所（ページの 1 枠。{ img, sx, sy }）。key：枠の名前・sig：中身の印（変わったら描き直す）・
+   *   paint(cg)：マス x, y の絵を、ワールドの座標で描く。枠が足りなければ null（そのときは、毎フレーム描く）
+   */
+  tileSlot(map, key, sig, x, y, paint) {
     const T = this.B.tile.size;
     let A = this.mfCache;
     if (!A || A.map !== map || A.T !== T) A = this.mfCache = { map, T, pages: [], slots: new Map(), n: 0 };
-    const sig = t * 1000 + dk;
     let e = A.slots.get(key);
     if (!e) {
-      if (A.n >= FLOOR_PAGE * FLOOR_PAGE * FLOOR_PAGES) { this.paintMansionFloorTile(gf, map, exp, x, y, t, dk, time); return; }
+      if (A.n >= FLOOR_PAGE * FLOOR_PAGE * FLOOR_PAGES) return null;
       const p = Math.floor(A.n / (FLOOR_PAGE * FLOOR_PAGE));
       const q = A.n % (FLOOR_PAGE * FLOOR_PAGE);
       A.n += 1;
@@ -314,11 +340,11 @@ export class DungeonView {
         c.height = FLOOR_PAGE * T;
         A.pages[p] = { c, g: c.getContext('2d', { alpha: false }) };
       }
-      e = { p: A.pages[p], sx: (q % FLOOR_PAGE) * T, sy: Math.floor(q / FLOOR_PAGE) * T, sig: -1 };
+      e = { pg: A.pages[p], img: A.pages[p].c, sx: (q % FLOOR_PAGE) * T, sy: Math.floor(q / FLOOR_PAGE) * T, sig: null };
       A.slots.set(key, e);
     }
     if (e.sig !== sig) {
-      const cg = e.p.g;
+      const cg = e.pg.g;
       cg.setTransform(1, 0, 0, 1, 0, 0);
       cg.fillStyle = '#000';
       cg.fillRect(e.sx, e.sy, T, T);
@@ -328,11 +354,11 @@ export class DungeonView {
       cg.clip();
       cg.imageSmoothingEnabled = false;
       cg.setTransform(1, 0, 0, 1, e.sx - x * T, e.sy - y * T);
-      this.paintMansionFloorTile(cg, map, exp, x, y, t, dk, time);
+      paint(cg);
       cg.restore();
       e.sig = sig;
     }
-    gf.drawImage(e.p.c, e.sx, e.sy, T, T, x * T, y * T, T, T);
+    return e;
   }
 
   /** 屋敷の床 1 マスの絵（真上から）：部屋の床・段・段差の影 */
@@ -1269,17 +1295,28 @@ export class DungeonView {
     const inside = (x, yy) => x >= 0 && yy >= 0 && x < map.w && yy < map.h;
     const solid = (x, yy) => !inside(x, yy) || (map.tiles[yy * map.w + x] === TILE.WALL && map.deco[yy * map.w + x] !== DECO.RAIL);
     // 真上から描いた床の絵（sx, sy のマスの床を、x, y のマスの絵として）
-    const capOf = (x, sx = x, sy = y) => paintTile(T, x, y, (gs) => {
-      gs.translate((x - sx) * T, (y - sy) * T);
+    // 2026-12-04（軽量化）：屋敷の動かない床は、絵を覚えておく（前は、段の上のマスごとに、毎フレーム描き直していた）
+    const capOf = (x, sx = x, sy = y) => {
       const k = sy * map.w + sx;
-      if (mansion) drawMansionFloor(this, gs, map, exp, sx, sy, map.tiles[k] === TILE.STAIRS, time, false);
-      else if (map.deco[k] === DECO.BALCONY) drawBalconyTile(gs, map, sx, sy, T);
-      else if (kind === 'meadow') drawMeadowGround(gs, map, sx, sy, T, time);
-      else if (kind === 'city') drawDistrictFloor(gs, T, sx, sy, map.deco[k], cityT, map.tiles[k] === TILE.STAIRS, time);
-      else if (kind === 'brothel') this.drawBrothelFloor(gs, sx, sy, map.tiles[k] === TILE.STAIRS);
-      else drawStoneFloor(gs, sx, sy, T);
-      if (map.height || hasLevels(map)) levelShade(gs, map, sx, sy, T);   // となりの、もっと高い所の足もとの影（2026-12-03）
-    }, 'raised');
+      if (mansion && this.mansionStatic(map, exp, k)) {
+        const an = FLOOR_ANIM[this.mansionRidAt(exp, k)];   // 動くところ（音楽室のハート・舞踏室のスポットなど）は、覚えた絵の上に毎フレーム
+        const e = this.tileSlot(map, `c${y * map.w + x}:${k}`, map.tiles[k] * 1000 + map.deco[k], x, y, (gs) => paintCap(gs, an ? -1 : time));
+        if (e && !an) return e;
+        if (e) return paintTile(T, x, y, (gs) => { gs.drawImage(e.img, e.sx, e.sy, T, T, x * T, y * T, T, T); gs.translate((x - sx) * T, (y - sy) * T); an(gs, exp, map, sx, sy, T, time); }, 'raised');
+      }
+      return paintTile(T, x, y, (gs) => paintCap(gs, time), 'raised');
+      function paintCap(gs, time) {
+        gs.translate((x - sx) * T, (y - sy) * T);
+        if (mansion) drawMansionFloor(self, gs, map, exp, sx, sy, map.tiles[k] === TILE.STAIRS, time, false);
+        else if (map.deco[k] === DECO.BALCONY) drawBalconyTile(gs, map, sx, sy, T);
+        else if (kind === 'meadow') drawMeadowGround(gs, map, sx, sy, T, time);
+        else if (kind === 'city') drawDistrictFloor(gs, T, sx, sy, map.deco[k], cityT, map.tiles[k] === TILE.STAIRS, time);
+        else if (kind === 'brothel') self.drawBrothelFloor(gs, sx, sy, map.tiles[k] === TILE.STAIRS);
+        else drawStoneFloor(gs, sx, sy, T);
+        if (map.height || hasLevels(map)) levelShade(gs, map, sx, sy, T);   // となりの、もっと高い所の足もとの影（2026-12-03）
+      }
+    };
+    const self = this;
     const xs = [];
     for (let x = xa; x <= xb; x++) {
       const i = y * map.w + x;

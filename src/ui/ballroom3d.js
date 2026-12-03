@@ -34,6 +34,39 @@ export function ballroomSpots(r, T, time) {
 }
 
 // ---------------- 床（真上から）----------------
+function ballroomShine(g, r, cx, cy, Rm, px, py, T, time) {
+  g.save();
+  // 磨いた床の艶（斜めの光の帯）
+  g.fillStyle = 'rgba(255,240,220,0.08)';
+  g.beginPath();
+  const band = ((time * 20) % (T * 8)) - T * 2;
+  g.moveTo(cx - Rm * 2 + band, cy - Rm * 2); g.lineTo(cx - Rm * 2 + band + T, cy - Rm * 2); g.lineTo(cx + band + T, cy + Rm * 2); g.lineTo(cx + band, cy + Rm * 2);
+  g.closePath(); g.fill();
+  // 巡るスポット
+  g.globalCompositeOperation = 'lighter';
+  for (const s of ballroomSpots(r, T, time)) {
+    if (s.x < px - 40 || s.x > px + T + 40 || s.y < py - 40 || s.y > py + T + 40) continue;
+    const gr = g.createRadialGradient(s.x, s.y, 0, s.x, s.y, 38);
+    gr.addColorStop(0, `rgba(${s.col},0.38)`);
+    gr.addColorStop(0.7, `rgba(${s.col},0.12)`);
+    gr.addColorStop(1, `rgba(${s.col},0)`);
+    g.fillStyle = gr;
+    g.fillRect(s.x - 38, s.y - 38, 76, 76);
+  }
+  g.restore();
+}
+/** 床の動くところだけ（2026-12-04：床の絵は覚えておいて、これだけ毎フレーム）：踊り場の艶の帯と、巡るスポット */
+export function ballroomFloorAnim(g, exp, map, x, y, T, time) {
+  if (map.deco[y * map.w + x] !== DECO.DANCE) return;
+  const r = ballroomRoomAt(exp, x, y);
+  if (!r) return;
+  const px = x * T;
+  const py = y * T;
+  g.save();
+  g.beginPath(); g.rect(px, py, T, T); g.clip();
+  ballroomShine(g, r, (r.x + r.w / 2) * T, (r.y + r.h / 2) * T, Math.min(r.w - 2, r.h - 2) * T * 0.5, px, py, T, time);
+  g.restore();
+}
 export function drawBallroomFloor(g, exp, map, x, y, T, stairs, time) {
   const px = x * T;
   const py = y * T;
@@ -89,23 +122,7 @@ export function drawBallroomFloor(g, exp, map, x, y, T, stairs, time) {
         g.fill();
       }
       heart(g, cx, cy + 2, Rm * 0.12, 'rgba(255,111,174,0.8)');
-      // 磨いた床の艶（斜めの光の帯）
-      g.fillStyle = 'rgba(255,240,220,0.08)';
-      g.beginPath();
-      const band = ((time * 20) % (T * 8)) - T * 2;
-      g.moveTo(cx - Rm * 2 + band, cy - Rm * 2); g.lineTo(cx - Rm * 2 + band + T, cy - Rm * 2); g.lineTo(cx + band + T, cy + Rm * 2); g.lineTo(cx + band, cy + Rm * 2);
-      g.closePath(); g.fill();
-      // 巡るスポット
-      g.globalCompositeOperation = 'lighter';
-      for (const s of ballroomSpots(r, T, time)) {
-        if (s.x < px - 40 || s.x > px + T + 40 || s.y < py - 40 || s.y > py + T + 40) continue;
-        const gr = g.createRadialGradient(s.x, s.y, 0, s.x, s.y, 38);
-        gr.addColorStop(0, `rgba(${s.col},0.38)`);
-        gr.addColorStop(0.7, `rgba(${s.col},0.12)`);
-        gr.addColorStop(1, `rgba(${s.col},0)`);
-        g.fillStyle = gr;
-        g.fillRect(s.x - 38, s.y - 38, 76, 76);
-      }
+      if (time >= 0) ballroomShine(g, r, cx, cy, Rm, px, py, T, time);   // time < 0：覚えておく絵（動くところは ballroomFloorAnim で、毎フレーム）
       g.restore();
     }
   }

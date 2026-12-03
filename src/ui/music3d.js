@@ -35,6 +35,28 @@ function note(g, x, y, s, col, double = false) {
   }
 }
 
+function musicHeartGlow(g, cx, cy, R, time) {
+  const tw = 0.5 + 0.5 * Math.sin(time * 1.2);
+  heart(g, cx, cy + 2, R * 0.16 * (1.2 + tw * 0.25), `rgba(255,140,200,${0.18 * tw})`);
+}
+/** 床の動くところだけ（2026-12-04：床の絵は覚えておいて、これだけ毎フレーム）：敷物の真ん中のハートの瞬き */
+export function musicFloorAnim(g, exp, map, x, y, T, time) {
+  const r = musicRoomAt(exp, x, y);
+  if (!r) return;
+  const cx = (r.x + r.w / 2) * T;
+  const cy = (r.y + r.h / 2 + 0.5) * T;
+  const R = Math.min(r.w - 2, r.h - 3) * T * 0.48;
+  if (!(R > T * 0.8)) return;
+  const e = R * 0.16 * 1.45 * 1.4;
+  const px = x * T;
+  const py = y * T;
+  if (px > cx + e || px + T < cx - e || py > cy + 2 + e || py + T < cy + 2 - e) return;
+  g.save();
+  g.beginPath(); g.rect(px, py, T, T); g.clip();
+  musicHeartGlow(g, cx, cy, R, time);
+  g.restore();
+}
+
 // ---------------- 床（真上から）----------------
 export function drawMusicFloor(g, exp, map, x, y, T, stairs, time) {
   const px = x * T;
@@ -86,8 +108,7 @@ export function drawMusicFloor(g, exp, map, x, y, T, stairs, time) {
       g.fillStyle = 'rgba(80,40,110,0.9)';
       g.beginPath(); g.ellipse(cx, cy, R * 0.45, R * 0.37, 0, 0, Math.PI * 2); g.fill();
       heart(g, cx, cy + 2, R * 0.16, '#ff6fae');
-      const tw = 0.5 + 0.5 * Math.sin(time * 1.2);
-      heart(g, cx, cy + 2, R * 0.16 * (1.2 + tw * 0.25), `rgba(255,140,200,${0.18 * tw})`);
+      if (time >= 0) musicHeartGlow(g, cx, cy, R, time);   // time < 0：覚えておく絵（動くところは musicFloorAnim で、毎フレーム）
     }
     g.restore();
   }

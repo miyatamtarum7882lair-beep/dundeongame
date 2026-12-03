@@ -30,6 +30,73 @@ function runeCenterNear(map, x, y) {
   return null;
 }
 
+/** 魔法陣の絵（真ん中が原点）。円・巡る文字・星・ハート */
+function runeCircle(g, T, time) {
+  g.shadowColor = '#c08aff';
+  g.shadowBlur = 8;
+  // 外の二重の円と、巡る文字（ゆっくり、左回り）
+  g.strokeStyle = 'rgba(214,180,255,0.85)';
+  g.lineWidth = 2;
+  for (const r of [T * 1.42, T * 1.18]) { g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke(); }
+  g.save();
+  g.rotate(-time * 0.15);
+  g.fillStyle = 'rgba(255,190,235,0.9)';
+  g.font = `${Math.round(T * 0.2)}px serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2;
+    g.save();
+    g.translate(Math.cos(a) * T * 1.3, Math.sin(a) * T * 1.3);
+    g.rotate(a + Math.PI / 2);
+    g.fillText(GLYPHS[k % GLYPHS.length], 0, 0);
+    g.restore();
+  }
+  g.restore();
+  // 星（右回り）と、内の円
+  g.save();
+  g.rotate(time * 0.25);
+  g.strokeStyle = 'rgba(255,140,210,0.9)';
+  g.lineWidth = 2.5;
+  g.beginPath();
+  for (let k = 0; k <= 5; k++) {
+    const a = (k * 4 * Math.PI) / 5 - Math.PI / 2;
+    const p = [Math.cos(a) * T * 1.18, Math.sin(a) * T * 1.18];
+    if (k) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]);
+  }
+  g.stroke();
+  g.strokeStyle = 'rgba(214,180,255,0.8)';
+  g.lineWidth = 1.5;
+  g.beginPath(); g.arc(0, 0, T * 0.46, 0, Math.PI * 2); g.stroke();
+  g.restore();
+  // 真ん中のハート（息をするように、ふくらむ）
+  g.shadowBlur = 14;
+  const b = 1 + 0.08 * Math.sin(time * 2);
+  heart(g, 0, 2, T * 0.2 * b, 'rgba(255,111,174,0.85)');
+}
+const rune = { c: null, T: 0, time: NaN };
+/** その時刻の魔法陣の絵（3 マス四方。同じフレームの、ほかの魔法陣・マスでも使う） */
+function runeArt(T, time) {
+  if (typeof document === 'undefined') return null;
+  if (!rune.c || rune.T !== T) {
+    rune.c = document.createElement('canvas');
+    rune.c.width = rune.c.height = T * 3;
+    rune.T = T;
+    rune.time = NaN;
+  }
+  if (rune.time !== time) {
+    const g = rune.c.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, T * 3, T * 3);
+    g.save();
+    g.translate(T * 1.5, T * 1.5);
+    runeCircle(g, T, time);
+    g.restore();
+    rune.time = time;
+  }
+  return rune.c;
+}
+
 const GLYPHS = ['♡', '☽', '✶', '♀', '☿', '✧', '♢', '☾'];
 
 // ---------------- 床（真上から）----------------
@@ -83,48 +150,13 @@ export function drawLabFloor(g, exp, map, x, y, T, stairs, time) {
       gl.addColorStop(1, 'rgba(155,107,255,0)');
       g.fillStyle = gl;
       g.fillRect(px, py, T, T);
-      g.translate(cx, cy);
-      g.shadowColor = '#c08aff';
-      g.shadowBlur = 8;
-      // 外の二重の円と、巡る文字（ゆっくり、左回り）
-      g.strokeStyle = 'rgba(214,180,255,0.85)';
-      g.lineWidth = 2;
-      for (const r of [T * 1.42, T * 1.18]) { g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke(); }
-      g.save();
-      g.rotate(-time * 0.15);
-      g.fillStyle = 'rgba(255,190,235,0.9)';
-      g.font = `${Math.round(T * 0.2)}px serif`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      for (let k = 0; k < 16; k++) {
-        const a = (k / 16) * Math.PI * 2;
-        g.save();
-        g.translate(Math.cos(a) * T * 1.3, Math.sin(a) * T * 1.3);
-        g.rotate(a + Math.PI / 2);
-        g.fillText(GLYPHS[k % GLYPHS.length], 0, 0);
-        g.restore();
+      // 2026-12-04（軽量化）：魔法陣は、フレームごとに 1 回だけ描いて、マスごとに切り取って貼る（前は 9 マスそれぞれで、ぼかしと文字を描き直していた）
+      const art = runeArt(T, time);
+      if (art) g.drawImage(art, px - (cx - art.width / 2), py - (cy - art.height / 2), T, T, px, py, T, T);
+      else {
+        g.translate(cx, cy);
+        runeCircle(g, T, time);
       }
-      g.restore();
-      // 星（右回り）と、内の円
-      g.save();
-      g.rotate(time * 0.25);
-      g.strokeStyle = 'rgba(255,140,210,0.9)';
-      g.lineWidth = 2.5;
-      g.beginPath();
-      for (let k = 0; k <= 5; k++) {
-        const a = (k * 4 * Math.PI) / 5 - Math.PI / 2;
-        const p = [Math.cos(a) * T * 1.18, Math.sin(a) * T * 1.18];
-        if (k) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]);
-      }
-      g.stroke();
-      g.strokeStyle = 'rgba(214,180,255,0.8)';
-      g.lineWidth = 1.5;
-      g.beginPath(); g.arc(0, 0, T * 0.46, 0, Math.PI * 2); g.stroke();
-      g.restore();
-      // 真ん中のハート（息をするように、ふくらむ）
-      g.shadowBlur = 14;
-      const b = 1 + 0.08 * Math.sin(time * 2);
-      heart(g, 0, 2, T * 0.2 * b, 'rgba(255,111,174,0.85)');
       g.restore();
     }
   }

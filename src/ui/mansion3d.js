@@ -14,7 +14,7 @@ import { liftAt } from '../dungeon/levels.js';
 import { shrineWallAt, drawShrineWall, drawToriiPersp, drawLanternPersp, drawSakuraPersp, drawShrineHallPersp } from './shrine3d.js';
 import { libraryRoomAt, libraryWallArt, drawBookcasePersp, drawDeskPersp } from './library3d.js';
 import { bathRoomAt, bathWallArt, drawBathSteamPersp } from './bath3d.js';
-import { wallOfKindAt } from './room3dKit.js';
+import { wallOfKindAt, cachedArt } from './room3dKit.js';
 import { chapelRoomAt, chapelWallArt, drawPewPersp, drawAltarPersp, drawConfessPersp } from './chapel3d.js';
 import { greenhouseRoomAt, greenhouseWallArt, drawPlantPersp } from './greenhouse3d.js';
 import { ballroomWallArt, drawCandelabraPersp } from './ballroom3d.js';
@@ -209,9 +209,12 @@ export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0,
   const court = shrineWallAt(exp, map, x, y);
   // 書庫は壁いっぱいの本棚、大浴場はタイルとモザイク（2026-12-03。壁の高さぶんの絵。引き伸ばさない）
   const roomArt = court ? null : portrait ? galleryWallArt(T, WH, x, y, true) : wallOfKindAt(exp, map, 'portrait', x, y) ? galleryWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'dorm', x, y) ? dormWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'punish', x, y) ? punishWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'library', x, y) ? libraryWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'bath', x, y) ? bathWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'chapel', x, y) ? chapelWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'garden', x, y) ? gardenWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'greenhouse', x, y) ? greenhouseWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'ballroom', x, y) ? ballroomWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'music', x, y) ? musicWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'dining', x, y) ? diningWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'kitchen', x, y) ? kitchenWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'laundry', x, y) ? laundryWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'lab', x, y) ? labWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'clock', x, y) ? clockWallArt(T, WH, x, y) : null;
-  const faceAll = roomArt?.face ?? paintTile(T, x, y, (gs) => (court ? drawShrineWall(gs, x, y, T, true) : drawMansionWall(view, gs, wallMap, x, y, true, time)), 'face');
+  // 2026-12-04（軽量化）：動かない壁（社の土塀・ふつうの壁紙）の絵は、覚えておく（前は、壁ごとに毎フレーム描き直していた）
+  const plain = !court && !roomArt && !map.deco[i];
+  const keep = (key, fn) => cachedArt(key, T, T, (gs) => { gs.translate(-x * T, -y * T); fn(gs); });
+  const faceAll = roomArt?.face ?? (court ? keep(`shrineWall:f:${T}:${x},${y}`, (gs) => drawShrineWall(gs, x, y, T, true)) : plain ? keep(`mansionWall:f:${T}`, (gs) => drawMansionWall(view, gs, wallMap, x, y, true, time)) : null) ?? paintTile(T, x, y, (gs) => drawMansionWall(view, gs, wallMap, x, y, true, time), 'face');
   const face = southOpen ? faceAll : null;
-  const cap = roomArt?.cap ?? paintTile(T, x, y, (gs) => (court ? drawShrineWall(gs, x, y, T, false) : drawMansionWall(view, gs, wallMap, x, y, false, time)), 'cap');
+  const cap = roomArt?.cap ?? (court ? keep(`shrineWall:c:${T}`, (gs) => drawShrineWall(gs, x, y, T, false)) : plain ? keep(`mansionWall:c:${T}:${(x + y) % 2}`, (gs) => drawMansionWall(view, gs, wallMap, x, y, false, time)) : null) ?? paintTile(T, x, y, (gs) => drawMansionWall(view, gs, wallMap, x, y, false, time), 'cap');
   g.save();
   // 透ける壁（主人公の手前）：明るい壁（大浴場の大理石）は、薄くしても目立つので、もっと薄く（2026-12-03）
   if (alpha < 1) g.globalAlpha = roomArt?.bright ? alpha * alpha * 0.5 : alpha;

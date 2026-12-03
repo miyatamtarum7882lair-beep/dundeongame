@@ -79,8 +79,9 @@ export function buildingAt(map, x, y, terrain) {
 
 /** 平らな面（高さ h）に、T×T の絵を細切れで貼る */
 //   2026-12-04：外形で切りぬいて貼る（perspective.flat。遠くの面の辺のギザギザを無くした）
+//   src は、T×T の絵か、ページの一部（{ img, sx, sy }。2026-12-04：段の上の床の絵を覚えておく）
 function paintFlat(g, P, src, x0, y0, T, h) {
-  P.flat(g, src, 0, 0, T, T, x0, y0, x0 + T, y0 + T, h);
+  P.flat(g, src.img ?? src, src.sx ?? 0, src.sy ?? 0, T, T, x0, y0, x0 + T, y0 + T, h);
 }
 
 /** 箱（高さ H）：横の面（カメラ側）・上面（cap）・手前の面（face。高さ 1 段ぶんの絵を、stories 段に重ねる） */
@@ -104,7 +105,7 @@ export function drawBox(g, P, x0, y0, T, H, { cap, face, faceColor, sideColor, s
   if (showW && P.tx < ax) side(ax, baseW);
   if (showE && P.tx > bx) side(bx, baseE);
   if (cap) {
-    if (inset) P.flat(g, cap, 0, 0, T, T, ax, ay, bx, by, H);
+    if (inset) P.flat(g, cap.img ?? cap, cap.sx ?? 0, cap.sy ?? 0, T, T, ax, ay, bx, by, H);
     else paintFlat(g, P, cap, x0, y0, T, H);
   }
   if (showS && baseS < H) {
