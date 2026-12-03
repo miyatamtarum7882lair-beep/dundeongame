@@ -2966,6 +2966,34 @@ function drawEventZones(g, exp, T, time) {
     }
     g.restore();
   }
+  // 組み合わせ技の余韻の床（2026-12-04。combatComboScene.js）：泡・粘液・踏み跡・膝枕。ゆっくり脈打つ（点滅させない）
+  for (const af of exp.comboAfters ?? []) {
+    if (!af.tiles?.length) continue;
+    const beat = 0.5 + 0.5 * Math.sin(time * 1.6);
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    for (const t of af.tiles) {
+      if (!exp.map.explored?.[t.y * exp.map.w + t.x]) continue;
+      const x = t.x * T;
+      const y = t.y * T;
+      const gr = g.createRadialGradient(x + T / 2, y + T / 2, 2, x + T / 2, y + T / 2, T * 0.8);
+      gr.addColorStop(0, `${af.color}77`);
+      gr.addColorStop(1, `${af.color}00`);
+      g.globalAlpha = 0.5 + 0.25 * beat;
+      g.fillStyle = gr;
+      g.fillRect(x, y, T, T);
+    }
+    g.globalAlpha = 0.7;
+    g.fillStyle = af.color;
+    g.font = 'bold 14px sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    for (let i = 0; i < af.tiles.length; i += 2) {
+      const t = af.tiles[i];
+      g.fillText('♥', t.x * T + T / 2 + 10 * Math.sin(time + i), t.y * T + T / 2 - 3 * beat);
+    }
+    g.restore();
+  }
 }
 
 function drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time) {

@@ -70,19 +70,19 @@ export const MANSION_FAV_CHANCE = 0.5;
 export const MANSION_GUESTS = {
   hall: ['jitoMaid', 'nekoMaid'], guest: ['sweetOnee', 'pamperOnee'], dorm: ['jitoMaid', 'nekoMaid'],
   bath: ['meltBunny', 'sweetOnee', 'bustOnee', 'bustSuccubus'],
-  shrine: ['kissDevil', 'shrinkWitch'],
+  shrine: ['kissDevil', 'shrinkWitch', 'bustSuccubus', 'sweetOnee'],
   lab: ['gooGirl', 'witchSuccubus', 'shrinkWitch', 'meltBunny', 'soleImp'],
-  library: ['twinAngel', 'twinDevil', 'backBunny', 'witchSuccubus', 'pinkBreathImp'],
-  garden: ['peachGal', 'nigiIdol', 'thighBunny', 'pinkBreathImp'],
+  library: ['twinAngel', 'twinDevil', 'backBunny', 'witchSuccubus', 'pinkBreathImp', 'jitoMaid'],
+  garden: ['peachGal', 'nigiIdol', 'thighBunny', 'pinkBreathImp', 'bustSuccubus'],
   greenhouse: ['pinkBreathImp', 'sweetOnee', 'nigiIdol', 'peachGal'],
   ballroom: ['fallenDancer', 'bustSuccubus', 'meltBunny'],
-  music: ['twinAngel', 'twinDevil', 'bustOnee', 'pinkBreathImp'],
+  music: ['twinAngel', 'twinDevil', 'bustOnee', 'pinkBreathImp', 'fallenDancer'],
   chapel: ['hypnoSister', 'fallenSister', 'fallenDancer'],
-  punish: ['pamperOnee', 'clingBunny', 'shrinkWitch', 'loveBunny'],
-  kitchen: ['nekoMaid', 'jitoMaid', 'hipThief', 'thiefChan', 'plumpGal', 'pleadBunny'],
-  laundry: ['hipThief', 'thighBunny', 'bigHipBunny', 'hipOnee'],
+  punish: ['pamperOnee', 'clingBunny', 'shrinkWitch', 'loveBunny', 'nekoMaid'],
+  kitchen: ['nekoMaid', 'jitoMaid', 'hipThief', 'thiefChan', 'plumpGal', 'pleadBunny', 'soleImp'],
+  laundry: ['hipThief', 'thighBunny', 'bigHipBunny', 'hipOnee', 'soleImp'],
   portrait: ['kissBunny', 'kissDevil', 'backBunny'],
-  clock: ['witchSuccubus', 'jitoMaid', 'fallenSister', 'traineeSuccubus', 'sexyBunny'],
+  clock: ['witchSuccubus', 'jitoMaid', 'fallenSister', 'traineeSuccubus', 'sexyBunny', 'shrinkWitch'],
   dining: ['pleadBunny', 'sweetOnee', 'pamperOnee', 'loveBunny', 'nekoMaid']
 };
 
@@ -90,23 +90,52 @@ export const MANSION_GUESTS = {
  * 部屋の組み合わせ（2026-12-03）：その部屋で、組み合わせ技（data/girlCombos.js）の組が、そろって湧く（mix.comboChance・1 つの階で mix.comboMax 組まで）
  *   組は、そばにいるだけで相乗効果が効き、となりで組み合わせ技を放つ。メイド長（ボス）の組は入れない
  */
+//   2026-12-04：ゲストとの組（屋敷の子 ＋ ステージ 1〜3 の子。data/girlCombos.js の後ろの 12 組）を足した
 export const MANSION_COMBOS = {
-  hall: ['wetThighCage', 'walkiesPaw'], guest: ['cradleFootrest', 'pamperRelay'], dorm: ['wetThighCage', 'stealUse'],
-  bath: ['cradleFootrest', 'drunkPamper', 'bustPrison'],
-  shrine: ['foxPair', 'foxWedding'],
-  lab: ['gooPotion', 'meltShrink', 'expFeast'],
-  library: ['whisperChoir', 'backStain', 'scoreSummon'],
-  garden: ['walkiesPaw', 'peonyStage', 'sweetMist'],
-  greenhouse: ['sweetMist', 'blindBreath', 'thousandLullaby'],
-  ballroom: ['puppetDance', 'wakaraseStage', 'drunkDance', 'peonyStage'],
-  music: ['whisperChoir', 'sleepEar', 'thousandLullaby'],
-  chapel: ['confessSanctify', 'hypnoBell', 'fallenClergy'],
-  punish: ['walkiesPaw', 'tinyPillow', 'loveJealous'],
-  kitchen: ['stealUse', 'spillPick', 'pleadDuet', 'wetThighCage'],
-  laundry: ['wetThighCage', 'deadEndHips', 'thighHipRelay'],
-  portrait: ['lipRain', 'backFront', 'scoreSummon'],
-  clock: ['scoreSummon', 'judgeRecord', 'copyBeam'],
-  dining: ['pamperRelay', 'pleadDuet', 'heartDuet']
+  hall: ['wetThighCage', 'walkiesPaw', 'kittenTraining'], guest: ['cradleFootrest', 'pamperRelay', 'twoMamas', 'agelessLullaby'], dorm: ['wetThighCage', 'stealUse', 'kittenTraining'],
+  bath: ['cradleFootrest', 'drunkPamper', 'bustPrison', 'latherPafu'],
+  shrine: ['foxPair', 'foxWedding', 'bustContest', 'agelessLullaby'],
+  lab: ['gooPotion', 'meltShrink', 'expFeast', 'slimeBed', 'dollhouse'],
+  library: ['whisperChoir', 'backStain', 'scoreSummon', 'secretaryLog'],
+  garden: ['walkiesPaw', 'peonyStage', 'sweetMist', 'bustContest'],
+  greenhouse: ['sweetMist', 'blindBreath', 'thousandLullaby', 'agelessLullaby'],
+  ballroom: ['puppetDance', 'wakaraseStage', 'drunkDance', 'peonyStage', 'veilFever'],
+  music: ['whisperChoir', 'sleepEar', 'thousandLullaby', 'veilFever'],
+  chapel: ['confessSanctify', 'hypnoBell', 'fallenClergy', 'hypnoConfession'],
+  punish: ['walkiesPaw', 'tinyPillow', 'loveJealous', 'kittenTraining'],
+  kitchen: ['stealUse', 'spillPick', 'pleadDuet', 'wetThighCage', 'stockingStomp'],
+  laundry: ['wetThighCage', 'deadEndHips', 'thighHipRelay', 'stockingStomp'],
+  portrait: ['lipRain', 'backFront', 'scoreSummon', 'scoredKisses'],
+  clock: ['scoreSummon', 'judgeRecord', 'copyBeam', 'secretaryLog', 'dollhouse'],
+  dining: ['pamperRelay', 'pleadDuet', 'heartDuet', 'twoMamas']
+};
+
+/**
+ * 部屋の地の利（2026-12-04）：組み合わせ技を、その組の部屋（MANSION_COMBOS に入っている部屋）で放つと、本領発揮。
+ *   技が強くなり（balance.stages.mansion.comboRoom.mul）、部屋のしくみと連動した効果が足される（fx は data/girlCombos.js の効果と同じ形）
+ *   主人公か、先導の子が、その部屋にいるとき。text：画面の知らせ・log：記録
+ *   roomMeter：部屋の値（nobose 大浴場ののぼせ・drowse 音楽室の眠気）を n 進める（満タンで、いつもの湯あたり・寝落ち）
+ *   call：近くの子 n 人に気づかれる・bell：時計塔の鐘（階じゅうに居場所を知られる）
+ */
+export const MANSION_ROOM_COMBO = {
+  hall: { text: '玄関ホールで、総出のお出迎え', log: 'メイドたちに呼ばれて、まわりの子が集まってくる', fx: [{ do: 'call', n: 2 }, { do: 'status', id: 'charmed', turns: 2 }] },
+  guest: { text: '客室のベッドの上で', log: 'ベッドに寝かされて、離れられなくなった', fx: [{ do: 'status', id: 'dependent', turns: 3 }, { do: 'weak', id: 'afterglow', pct: 6 }] },
+  dining: { text: '大食堂で、お代をいただきます', log: 'ごちそうのお代を払わされた', fx: [{ do: 'gold', pct: 0.06 }, { do: 'density', n: 20 }] },
+  bath: { text: '湯けむりの中で、のぼせる', log: '湯気の中の組み合わせ技で、のぼせが一気にたまった', fx: [{ do: 'roomMeter', key: 'nobose', n: 3 }] },
+  lab: { text: '魔法陣の上で、ちいちゃく', log: '研究室の薬で小さくされ、経験値が濃くなった', fx: [{ do: 'shrink', turns: 4 }, { do: 'density', n: 60 }] },
+  library: { text: '本棚の影で、目隠し', log: '本棚の影で、見通しを奪われた', fx: [{ do: 'blind', turns: 2 }] },
+  garden: { text: '花の香りに、まどわされる', log: '花壇の香りで、頭がぼんやりした', fx: [{ do: 'status', id: 'dreamFog', turns: 2 }, { do: 'density', n: 10 }] },
+  greenhouse: { text: '蔓に、足をからめとられる', log: '温室の蔓に巻きつかれた', fx: [{ do: 'status', id: 'pinned', turns: 1 }, { do: 'density', n: 15 }] },
+  shrine: { text: '狐の社で、化かされる', log: '社の狐火に化かされた', fx: [{ do: 'status', id: 'dreamFog', turns: 3 }] },
+  portrait: { text: '肖像画たちに、見られている', log: '額縁の目が、ぜんぶこちらを見ている', fx: [{ do: 'status', id: 'gazeLocked', turns: 3 }] },
+  kitchen: { text: '厨房で、味見される', log: '味見のついでに、経験値を濃くされた', fx: [{ do: 'density', n: 30 }, { do: 'spill', n: 1, chance: 0.5 }] },
+  laundry: { text: 'シーツの陰に、くるまれる', log: '洗いたてのシーツにくるまれて、近くの子を呼ばれた', fx: [{ do: 'status', id: 'pinned', turns: 1 }, { do: 'call', n: 3 }] },
+  ballroom: { text: '舞踏室の真ん中へ、誘われる', log: '踊りの輪の真ん中で、目が離せない', fx: [{ do: 'status', id: 'gazeLocked', turns: 2 }, { do: 'status', id: 'charmed', turns: 2 }] },
+  music: { text: '子守歌に、まぶたが重くなる', log: '子守歌の中の組み合わせ技で、眠気が一気にたまった', fx: [{ do: 'roomMeter', key: 'drowse', n: 3 }] },
+  chapel: { text: '礼拝堂で、懺悔させられる', log: '祭壇の前で、弱みをさらされた（動けない）', fx: [{ do: 'status', id: 'pinned', turns: 2 }, { do: 'status', id: 'weakExposed', turns: 3 }] },
+  punish: { text: '独房で、檻に入れられる', log: 'お仕置き部屋で、檻に閉じこめられた', fx: [{ do: 'cage', hp: 3, turns: 6, drain: 0.02 }] },
+  dorm: { text: 'メイドの寮で、着替えさせられる', log: '寮で、メイド服を着せられた', fx: [{ do: 'gear', who: 0, id: 'maidDress' }, { do: 'status', id: 'handLed', turns: 2 }] },
+  clock: { text: '時計塔の鐘が、鳴りひびく', log: '鐘の音で、階じゅうに居場所を知られた', fx: [{ do: 'bell' }, { do: 'relay' }] }
 };
 
 /** 階ごとの棟：1 階は表の棟。最後の階（主の間）も表の棟。あいだは、くじ（同じ棟は続けない） */

@@ -7,7 +7,7 @@ import { spawnWeightsFor } from '../src/data/stages.js';
 import { generateFloor } from '../src/dungeon/generate.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { MANSION_GUESTS, MANSION_COMBOS, MANSION_ROOMS } from '../src/data/mansionRooms.js';
+import { MANSION_GUESTS, MANSION_COMBOS, MANSION_ROOMS, MANSION_ROOM_COMBO } from '../src/data/mansionRooms.js';
 import { GIRL_COMBOS } from '../src/data/girlCombos.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { earLickRealtime, isStereo, earLickDamaged } from '../src/battle/girls/stage4/earLick.js';
@@ -166,5 +166,87 @@ const LA = { ...B.girls.brattyMaid.kit.lick, ...EAR_LICKERS.twinAngel.lick };
   t.exp.spawnEnemy('twinDevil', pd.x, pd.y, 20);
   run(t, 5);
   assert.equal(t.c.bmLick2 ?? null, null, 'ネコメイドの相方ではないので、来ない');
+}
+// ---- 2026-12-04：ゲストとの組（屋敷の子 ＋ ステージ 1〜3 の子）・部屋の地の利 ----
+{
+  const GUEST_COMBOS = ['latherPafu', 'twoMamas', 'kittenTraining', 'hypnoConfession', 'slimeBed', 'secretaryLog', 'scoredKisses', 'veilFever', 'dollhouse', 'stockingStomp', 'bustContest', 'agelessLullaby'];
+  for (const id of GUEST_COMBOS) {
+    const c = COMBO[id];
+    assert.ok(c, `組 ${id}`);
+    const st = c.members.map((m) => ENEMIES_BY_ID[m].stage);
+    assert.ok(st.includes(4) && st.some((s) => s !== 4), `${id}：屋敷の子とゲストの組`);
+    const rooms = Object.keys(MANSION_COMBOS).filter((r) => MANSION_COMBOS[r].includes(id));
+    assert.ok(rooms.length >= 1, `${id}：湧く部屋がある`);
+    for (const r of rooms) for (const m of c.members) if (ENEMIES_BY_ID[m].stage !== 4) assert.ok(MANSION_GUESTS[r].includes(m), `${id}：${m} は ${r} のゲスト`);
+  }
+  // 部屋の地の利：どの部屋にもある。効果は、組み合わせ技の効果の形
+  const DOS = ['status', 'weak', 'meter', 'cage', 'blind', 'shrink', 'spill', 'pick', 'density', 'gold', 'gear', 'relay', 'roomMeter', 'call', 'bell'];
+  for (const r of MANSION_ROOMS) {
+    const R = MANSION_ROOM_COMBO[r.id];
+    if (!MANSION_COMBOS[r.id]) continue;
+    assert.ok(R?.text && R.log && R.fx.length, `地の利 ${r.id}`);
+    for (const f of R.fx) assert.ok(DOS.includes(f.do), `地の利 ${r.id}：${f.do}`);
+  }
+}
+/** その種類の部屋の中で、まわりが開けたマスに主人公を立たせる */
+function standIn(t, kind) {
+  const m = t.exp.mansion;
+  const map = t.exp.map;
+  const k = MANSION_ROOMS.findIndex((r) => r.id === kind) + 1;
+  for (let y = 2; y < map.h - 2; y++) for (let x = 2; x < map.w - 2; x++) {
+    if (m.kindMap[y * map.w + x] !== k) continue;
+    let ok = true;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!map.isWalkable(x + dx, y + dy) || t.exp.unitAt(x + dx, y + dy)) ok = false;
+    if (!ok) continue;
+    t.hero.moveTo(x, y);
+    t.exp.refresh?.();
+    return true;
+  }
+  return false;
+}
+function roomCombo(terrain, kind, members) {
+  const t = mansionFloor(terrain, 4242);
+  t.exp.units = t.exp.units.filter((u) => u.kind !== 'enemy');
+  t.exp.map.isVisible = () => true;
+  assert.ok(standIn(t, kind), `${kind} の部屋に立つ`);
+  const [a, b] = members.map((sp, i) => t.exp.spawnEnemy(sp, t.hero.tx + (i ? -1 : 1), t.hero.ty, 20));
+  return { ...t, a, b };
+}
+{
+  // 大浴場で、泡のぱふぱふ洗い：地の利（技 ×mul・のぼせが一気に）
+  const t = roomCombo('bath', 'bath', ['wetMaid', 'bustOnee']);
+  const combo = t.c.comboOf(t.a, t.b);
+  assert.equal(t.c.comboEntry(combo).id, 'latherPafu');
+  const mul0 = combo.mul;
+  t.save.currentRun.nobose = 0;
+  assert.equal(t.c.comboRoomBonus(combo), 'bath', '大浴場は、泡のぱふぱふ洗いの部屋');
+  assert.ok(Math.abs(combo.mul - mul0 * B.stages.mansion.comboRoom.mul) < 1e-9, '地の利で、技が強い');
+  assert.ok(t.save.currentRun.nobose >= 3, `のぼせが一気にたまる（${t.save.currentRun.nobose}）`);
+  // 技そのものも、最後まで出る
+  t.c.hs.mp = 100000;
+  t.c.comboAttack(t.a, t.b);
+}
+{
+  // 同じ組でも、ほかの部屋では地の利が無い
+  const t = roomCombo('library', 'library', ['wetMaid', 'bustOnee']);
+  const combo = t.c.comboOf(t.a, t.b);
+  assert.equal(t.c.comboRoomBonus(combo), null, '書庫は、泡の組の部屋ではない');
+}
+{
+  // 音楽室：眠気が一気に。時計塔：鐘で、みんなに気づかれる
+  const t = roomCombo('music', 'music', ['veilDancer', 'fallenDancer']);
+  t.save.currentRun.drowse = 0;
+  assert.equal(t.c.comboRoomBonus(t.c.comboOf(t.a, t.b)), 'music');
+  assert.ok(t.save.currentRun.drowse >= 3, '眠気が一気にたまる');
+  const u = mansionFloor('clock', 4242);
+  u.exp.map.isVisible = () => true;
+  const far = u.exp.units.filter((q) => q.kind === 'enemy');
+  for (const q of far) q.lured = false;
+  u.exp.units = u.exp.units.filter((q) => q.kind !== 'enemy' || far.includes(q));
+  assert.ok(standIn(u, 'clock'));
+  const a = u.exp.spawnEnemy('secretarySucc', u.hero.tx + 1, u.hero.ty, 20);
+  const b = u.exp.spawnEnemy('jitoMaid', u.hero.tx - 1, u.hero.ty, 20);
+  assert.equal(u.c.comboRoomBonus(u.c.comboOf(a, b)), 'clock');
+  assert.ok(far.length === 0 || far.every((q) => q.lured), '時計塔の鐘で、階じゅうに気づかれた');
 }
 console.log('test-mansion-mix: ok');

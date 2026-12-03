@@ -952,8 +952,191 @@ export const GIRL_COMBOS = [
       after: '「これで、そなたは狐の婿じゃ」',
       fx: [{ do: 'spill', n: 5, piece: true }, { do: 'pick', range: 6 }, W('bust', 21)]
     }
+  }),
+
+  // ================= 屋敷のゲストとの組（2026-12-04）：屋敷の子 ＋ ステージ 1〜3 の子。部屋（data/mansionRooms.js の MANSION_COMBOS）で、そろって湧く =================
+  P({
+    id: 'latherPafu', members: ['wetMaid', 'bustOnee'], name: '泡のぱふぱふ洗い', attr: 'bust', shapes: ['bubble', 'heart'], show: 'latherPafu',
+    ai: 'pincer', climax: true, syn: ['soft', 'soak'],
+    intro: ['ちゅっ♡ ……さあ、お背中から濡らしますね', 'あらあら、泡だらけ。お姉さんの胸で、流してあげる'],
+    texts: ['ちゅっ♡', 'あわあわ♡', 'ぱふっ♡', 'ぬるっ', 'むにゅ♡', 'ごしごし♡', '泡のなかで、ね'],
+    finish: '泡と胸の間で、すっかり洗い流されちゃったわね♡',
+    chant: ['ちゅっ♡', 'あわあわ♡', 'ぱふっ♡'],
+    fx: [{ at: 'start', do: 'meter', key: 'wetMaid.wet', n: 35, max: 100 }, { at: 'hit', do: 'spill', n: 1, chance: 0.35 }, M('bustOnee.amae', 25), W('bust'), W('mouth', 7), ST('limp', 3)],
+    mark: '泡のぱふぱふ癖',
+    event: {
+      title: '湯けむりの泡洗い',
+      see: '「投げキッスで濡らして……あとは、お姉さんの泡で、ぜんぶ」',
+      tease: ['濡れたメイドの唇が、泡のついた首すじを、何度もついばむ', '泡だらけの大きな胸に、顔ごと包まれて、ゆっくり左右に洗われる', '「我慢しているの、泡の上からでも分かるわ。……流しちゃいましょ？」'],
+      peak: '「「はい、ぱふっ……♡ 泡といっしょに、出ちゃいましたね」」',
+      after: '「次のお風呂も、ふたりで洗ってあげます」',
+      fx: [{ do: 'spill', n: 3 }, W('bust', 21)]
+    }
+  }),
+  P({
+    id: 'twoMamas', members: ['milkMama', 'pamperOnee'], name: 'ふたりのママ', attr: 'bust', shapes: ['heart', 'moon'], show: 'twoMamas',
+    ai: 'guard', climax: true, syn: ['mend', 'soft'],
+    intro: ['ばぶばぶ……ママのところへ、おいで♡', 'だめ、この子はわたしだけの赤ちゃんなんだから'],
+    texts: ['ばぶ♡', 'よしよし♡', 'ママよ♡', 'わたしのよ', 'ねんね♡', 'ちいちゃいね', 'どっちのママ？'],
+    finish: 'ふたりのママに挟まれて、もう、ひとりじゃ眠れないね♡',
+    chant: ['ばぶ♡', 'よしよし♡', 'ねんね♡'],
+    fx: [{ at: 'start', do: 'shrink', turns: 5 }, { do: 'meter', key: 'milkMama.baby', n: 30, max: 100 }, M('pamperOnee.depend', 30), W('bust'), ST('dependent', 4)],
+    mark: 'ふたりのママ癖',
+    event: {
+      title: 'ママの取りあい',
+      see: '「ほら、こっちのおっぱい♡」「だめ、わたしの胸で眠るの」',
+      tease: ['小さくされた体を、ふたりの胸の間で、かわりばんこに抱きなおされる', '片方が頭をなでるあいだ、もう片方が耳もとで「ひとりじめ」とささやく', '「赤ちゃんなんだから、我慢しなくていいのよ」'],
+      peak: '「「よしよし……♡ ちゃんと出せて、えらいね」」',
+      after: '「次はどっちのママにする？ ……決められないよね」',
+      fx: [{ do: 'spill', n: 2, piece: true }, M('pamperOnee.depend', 40), W('bust', 21)]
+    }
+  }),
+  P({
+    id: 'kittenTraining', members: ['tamer', 'nekoMaid'], name: '子猫のしつけ', attr: 'hand', shapes: ['paw', 'heart'], show: 'kittenTraining',
+    ai: 'herd', climax: false, syn: ['hunt', 'gaze'],
+    intro: ['はい、しつけの時間。……先輩に、ならってね', 'にゃ。ご主人さま、子猫のポーズ、するにゃ♡'],
+    texts: ['お手♡', 'にゃ♡', 'ごろーん', 'いい子♡', 'すりすり♡', 'まて', 'よし♡'],
+    finish: 'もう、首輪を見ただけで、お手しちゃうね♡',
+    chant: ['お手♡', 'にゃ♡', 'よし♡'],
+    fx: [{ do: 'meter', key: 'tamer.tame', n: 35, max: 100 }, W('hand'), ST('handLed', 4)]
+  }),
+  P({
+    id: 'hypnoConfession', members: ['maskedNun', 'hypnoSister'], name: '催眠の告解', attr: 'mouth', shapes: ['cross', 'heart'], show: 'hypnoConfession',
+    ai: 'ambush', climax: true, syn: ['gaze', 'breath'],
+    intro: ['告解室へ、どうぞ。……罪を、数えましょう', 'こちらの目を、見て。……ほら、なんでも話せる'],
+    texts: ['懺悔を♡', 'ゆらゆら', '罪を、ひとつ', 'もっと深く', 'お許しを', 'ぼんやり♡', 'ぜんぶ言って'],
+    finish: '催眠のなかで、ぜんぶ懺悔してしまいましたね♡',
+    chant: ['懺悔を♡', 'ゆらゆら♡', 'お許しを♡'],
+    fx: [{ at: 'start', do: 'meter', key: 'maskedNun.sin', n: 30, max: 100 }, M('hypnoSister.hypno', 30), W('gaze'), W('mouth', 7), ST('dreamFog', 3)],
+    mark: '催眠告解の癖',
+    event: {
+      title: '格子ごしの懺悔',
+      see: '「格子の向こうで……ゆらゆら揺れる十字架を、見ていてください」',
+      tease: ['揺れる十字架を見ているうちに、隠していたことを、ひとつずつ口に出させられる', 'マスクのシスターが、罪の数だけ、格子ごしに指で触れてくる', '「最後の罪は……ここで、我慢できなかったこと、ですね」'],
+      peak: '「「はい……お許しします♡」」',
+      after: '「また、懺悔しに来るのでしょう？」',
+      fx: [{ do: 'meter', key: 'maskedNun.sin', n: 40, max: 100 }, W('gaze', 21)]
+    }
+  }),
+  P({
+    id: 'slimeBed', members: ['glassSaint', 'gooGirl'], name: '粘液の苗床', attr: 'hip', shapes: ['bubble', 'drop'], show: 'slimeBed',
+    ai: 'ambush', climax: true, syn: ['taste', 'soak'],
+    intro: ['いらっしゃい。……透明な苗床へ、ようこそ', 'くろいの、ぬるぬる。いっしょに、とけよ？'],
+    texts: ['ぬるっ♡', 'とぷん', 'すいとる♡', 'とろとろ', 'ちゅるっ', 'あったかい', 'のみこむ♡'],
+    finish: 'こぼれたものは、ぜんぶ、ふたりの粘液の中♡',
+    chant: ['ぬるっ♡', 'とぷん♡', 'のみこむ♡'],
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.5 }, { do: 'swallow', who: 1, range: 5 }, W('hip'), W('spillHabit', 10), ST('limp', 3)],
+    mark: '粘液の苗床癖',
+    event: {
+      title: '透明な苗床に沈む',
+      see: '「力を抜いて……透明なスライムの中へ、沈んでください」',
+      tease: ['透明なスライムに、腰から下を、ゆっくり飲み込まれていく', '黒い粘液が、こぼれた雫を見つけては、ちゅるっと吸い取っていく', '「出したもの、ぜんぶ、苗床の栄養になりますから」'],
+      peak: '「「とぷん……♡ 飲み込みました」」',
+      after: '「また、苗床に横になりに来てくださいね」',
+      fx: [{ do: 'spill', n: 3, piece: true }, { do: 'swallow', who: 1, range: 6 }, W('hip', 21)]
+    }
+  }),
+  P({
+    id: 'secretaryLog', members: ['secretarySucc', 'jitoMaid'], name: '谷間の記録係', attr: 'bust', shapes: ['card', 'heart'], show: 'secretaryLog',
+    ai: 'bait', climax: false, syn: ['gaze', 'power'],
+    intro: ['予定表によると……いまから、谷間を見る時間です♡', '……見ましたね。記録しておきます'],
+    texts: ['ご予定♡', 'じーっ', '記録', 'たぷん♡', '何秒見た？', '追記します', '見すぎです'],
+    finish: '谷間を見た回数、ぜんぶ記録しました。……今日も、新記録です',
+    chant: ['ご予定♡', 'じーっ', '記録♡'],
+    fx: [{ do: 'meter', key: 'secretarySucc.hypno', n: 30, max: 100 }, M('jitoMaid.watch', 30), W('gaze'), W('bust', 7), ST('gazeLocked', 3)]
+  }),
+  P({
+    id: 'scoredKisses', members: ['smugAngel', 'kissDevil'], name: '採点されるキスマーク', attr: 'mouth', shapes: ['lips', 'star'], show: 'scoredKisses',
+    ai: 'wave', climax: true, syn: ['taste', 'gaze'],
+    intro: ['では、採点をはじめまーす♡', 'キスマーク、ひとつ付けるごとに、点数ね♡'],
+    texts: ['ちゅっ♡', '10 点♡', 'ちゅー♡', '減点', 'もう一個♡', 'ざぁこ♡', '満点ちかい？'],
+    finish: 'キスマークだらけで、点数は……ふふ、赤点♡',
+    chant: ['ちゅっ♡', '10 点♡', 'ざぁこ♡'],
+    fx: [{ at: 'hit', do: 'meter', key: 'kissDevil.mark', n: 1, max: 5 }, { do: 'meter', key: 'smugAngel.score', n: 30, max: 100 }, W('mouth'), W('tempt', 7), ST('charmed', 2)],
+    mark: 'キスマーク採点癖',
+    event: {
+      title: '肖像画の前の採点',
+      see: '「肖像画のみなさんにも、見ていてもらいましょう♡」',
+      tease: ['額縁の並ぶ回廊で、首すじから胸へ、キスマークを順番に付けられる', '天使が、キスマークが増えるたびに、わざと大きな声で点数を読みあげる', '「ほら、あと一個で……我慢できなくなったら、赤点ね♡」'],
+      peak: '「「ちゅっ……♡ はい、赤点でーす」」',
+      after: '「追試は、いつでも受けつけてあげる♡」',
+      fx: [M('kissDevil.mark', 2, 5), W('mouth', 21)]
+    }
+  }),
+  P({
+    id: 'veilFever', members: ['veilDancer', 'fallenDancer'], name: 'ヴェールと熱の二人舞', attr: 'hip', shapes: ['ribbon', 'heart'], show: 'veilFever',
+    ai: 'wave', climax: true, syn: ['power', 'gaze'],
+    intro: ['ヴェールの向こうで……一曲、いかが？', 'うふふ、熱くなってきたでしょう？ もっと、くっついて'],
+    texts: ['ひらり♡', 'くるっ', 'ふわっ', '熱い♡', 'ゆらゆら', 'もっと近く', 'ほら、くるっ♡'],
+    finish: 'ヴェールに包まれて、熱に浮かされたまま、踊りきっちゃったね♡',
+    chant: ['ひらり♡', 'くるっ♡', '熱い♡'],
+    fx: [{ do: 'meter', key: 'fallenDancer.fever', n: 30, max: 100 }, { at: 'hit', do: 'spill', n: 1, chance: 0.3 }, { do: 'pick', range: 4 }, W('hip'), ST('charmed', 3)],
+    mark: 'ヴェールの熱の癖',
+    event: {
+      title: '舞踏室の真ん中で',
+      see: '「最後の一曲は……ふたりで、あなたを真ん中に」',
+      tease: ['ヴェールが目の前を何度も横切り、そのたびに、腰を押し当てられる', '踊り子の熱い息が、くるりと回るたびに、耳もとをかすめていく', '「足もとがふらついてる。……もう、立っていられないね」'],
+      peak: '「「くるっ……♡ はい、おしまい」」',
+      after: '「次の曲も、真ん中で踊ってもらうね」',
+      fx: [{ do: 'spill', n: 3 }, { do: 'pick', range: 5 }, W('hip', 21)]
+    }
+  }),
+  P({
+    id: 'dollhouse', members: ['latexDoll', 'shrinkWitch'], name: '小さな着せ替え人形', attr: 'hand', shapes: ['star', 'ribbon'], show: 'dollhouse',
+    ai: 'guard', climax: false, syn: ['guard', 'soak'],
+    intro: ['……オキガエ、シマス', 'ちいちゃくして、お人形さんにしてあげる'],
+    texts: ['きゅっ', 'ちいちゃい♡', 'オキガエ', 'ぴったり', 'かわいい♡', 'うごかないで', 'もう一着'],
+    finish: '小さくされて、着せ替えられて……もう、ふたりのお人形さん♡',
+    chant: ['きゅっ', 'ちいちゃい♡', 'オキガエ♡'],
+    fx: [{ at: 'start', do: 'shrink', turns: 6 }, { do: 'gear', who: 0, id: 'maidDress' }, W('hand'), ST('limp', 3)]
+  }),
+  P({
+    id: 'stockingStomp', members: ['hoseOnee', 'soleImp'], name: 'パンストと足裏の踏みこぼし', attr: 'foot', shapes: ['heart', 'dot'], show: 'stockingStomp',
+    ai: 'pincer', climax: true, syn: ['pincer', 'soak'],
+    intro: ['ほら、パンストの足の裏で、なでなでしてあげる', 'あたしは素足で、ふみふみ♡ こぼしちゃえ'],
+    texts: ['ふみっ♡', 'すりっ', 'ぎゅっ', 'ふみふみ♡', 'こぼれた？', 'あーあ♡', 'もっと踏む？'],
+    finish: 'パンストと素足に挟まれて、ぜんぶ踏みこぼしちゃったね♡',
+    chant: ['ふみっ♡', 'すりっ♡', 'あーあ♡'],
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.45 }, M('soleImp.loose', 30), W('foot'), W('spillHabit', 7), ST('limp', 3)],
+    mark: '踏みこぼし癖',
+    event: {
+      title: '洗いたてのシーツの上で',
+      see: '「洗いたてのシーツに寝かせて……ふたりの足で、ね」',
+      tease: ['パンストの足の裏が、上から、ゆっくり押しつけられる', '素足の小悪魔が、反対側から、つま先でいたずらしてくる', '「シーツ、また汚しちゃうの？ ……いいよ、また洗うから」'],
+      peak: '「「ふみっ……♡ 出ちゃった」」',
+      after: '「洗濯物、増やしてくれてありがとう♡」',
+      fx: [{ do: 'spill', n: 4 }, W('foot', 21)]
+    }
+  }),
+  P({
+    id: 'bustContest', members: ['bustFox', 'bustSuccubus'], name: '狐とサキュバスの胸くらべ', attr: 'bust', shapes: ['heart', 'petal'], show: 'bustContest',
+    ai: 'pincer', climax: true, syn: ['soft', 'power'],
+    intro: ['どっちの胸が大きいか……そなたに決めてもらうのじゃ', 'うふふ、比べるまでもないと思うけど♡'],
+    texts: ['むぎゅ♡', 'ぱふっ', 'こっち♡', 'たぷん', 'こーん♡', 'どっち？', 'もっと比べて'],
+    finish: '比べてるうちに、胸のことしか考えられなくなったのう♡',
+    chant: ['むぎゅ♡', 'ぱふっ♡', 'どっち？'],
+    fx: [{ at: 'start', do: 'clone', who: 0, n: 1 }, M('bustSuccubus.addict', 25), W('bust'), W('bustSlave', 7), ST('charmed', 2)],
+    mark: '胸くらべの癖',
+    event: {
+      title: '胸くらべの判定',
+      see: '「さあ、判定の時間じゃ。……顔を、ここへ」',
+      tease: ['右から狐の胸、左からサキュバスの胸に、顔をかわりばんこに沈められる', '狐の分身まで加わって、どこを向いても、胸しかない', '「決められないなら……出したほうの勝ち、ね♡」'],
+      peak: '「「むぎゅうっ……♡ 引き分け♡」」',
+      after: '「勝負がつくまで、何度でも比べるのじゃ」',
+      fx: [{ do: 'spill', n: 3 }, M('bustSuccubus.addict', 30), W('bust', 21)]
+    }
+  }),
+  P({
+    id: 'agelessLullaby', members: ['oldFox', 'sweetOnee'], name: '千年と、いまのよしよし', attr: 'bust', shapes: ['moon', 'heart'], show: 'agelessLullaby',
+    ai: 'guard', climax: false, syn: ['mend', 'breath'],
+    intro: ['千年ぶんのよしよしじゃ。……ほれ、膝においで', 'がんばったね。いまだけは、甘えていいんだよ'],
+    texts: ['よしよし♡', 'ねんね', 'こーん', 'いい子♡', 'ぽんぽん', 'おやすみ', 'えらいね♡'],
+    finish: '千年と、いまの、ふたりぶんのよしよし……もう、起きなくていいよ♡',
+    chant: ['よしよし♡', 'ぽんぽん♡', 'ねんね♡'],
+    fx: [{ do: 'under', who: 0, part: 'bust', turns: 2 }, M('sweetOnee.relief', 30), W('bust'), W('afterglow', 7), ST('dependent', 3)]
   })
 ];
+
 
 export const COMBO_BY_ID2 = Object.fromEntries(GIRL_COMBOS.map((c) => [c.id, c]));
 export const GIRL_PAIRS = GIRL_COMBOS.filter((c) => c.members.length === 2);

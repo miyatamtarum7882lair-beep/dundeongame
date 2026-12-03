@@ -13,6 +13,7 @@ import { addMeter } from './girls/common.js';
 import { spawnFoxClone } from './girls/stage4/foxClones.js';
 import { weakMul } from './weakness.js';
 import { treeMul, treeComplete, lapsDone, wantBranch } from './skillTree.js';
+import { MANSION_ROOMS, MANSION_COMBOS, MANSION_ROOM_COMBO } from '../data/mansionRooms.js';
 
 const alive = (c, u) => u && u.kind === 'enemy' && u.hp > 0 && c.exp.units.includes(u);
 
@@ -253,9 +254,38 @@ export const girlComboMethods = {
         this.densityPopup?.(dg, 2);
         break;
       }
+      // 2026-12-04（部屋の地の利）：部屋のしくみと連動
+      case 'roomMeter': this.mansionRoomMeter?.(f.key, f.n); break;
+      case 'call': this.lureNearest?.(f.n ?? 2); break;   // 近くの子 n 人に、居場所を知られる
+      case 'bell': this.mansionBell?.(); break;
       default:
         break;
     }
+  },
+
+  /**
+   * 部屋の地の利（2026-12-04。data/mansionRooms.js の MANSION_ROOM_COMBO）：屋敷で、その組の部屋（主人公か先導の子がいる部屋）で放つと、
+   *   技が強くなり（balance.stages.mansion.comboRoom.mul）、部屋のしくみと連動した効果が足される。どの部屋か（id）を返す
+   */
+  comboRoomBonus(combo) {
+    const E = this.comboEntry(combo);
+    const m = this.exp?.mansion;
+    if (!E || !m?.kindMap) return null;
+    const w = this.exp.map.w;
+    const roomAt = (u) => { const k = u ? m.kindMap[u.ty * w + u.tx] : 0; return k ? MANSION_ROOMS[k - 1]?.id ?? null : null; };
+    const room = [roomAt(this.exp.hero), roomAt(combo.a)].find((r) => r && MANSION_COMBOS[r]?.includes(E.id));
+    const R = room && MANSION_ROOM_COMBO[room];
+    if (!R) return null;
+    const mul = this.B.stages?.mansion?.comboRoom?.mul ?? 1.25;
+    combo.mul *= mul;
+    combo.room = room;
+    combo.tag = `♥ ${MANSION_ROOMS.find((q) => q.id === room)?.label ?? ''}の組み合わせ技 ♥`;
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(hero).y - 175, text: `部屋の地の利：${R.text}（×${mul}）`, color: '#ffd36b', size: 18, life: 2.0 });
+    this.emit('log', 'girlNote', { text: `${E.name}……${MANSION_ROOMS.find((q) => q.id === room)?.label ?? ''}は、${this.comboUnits(combo).map((u) => u.name).join('と')}の得意な部屋。${R.log}` });
+    for (const f of R.fx) this.comboAtom(combo, f);
+    return room;
   },
 
   /** 組の絆 4 段から：効果が強い（弱さ・値 ×fxMul、ターン・結界の硬さ・まき散らし +） */
@@ -401,6 +431,7 @@ export const girlComboMethods = {
         this.fx({ type: 'callout', x: this.body(o).x, y: this.head(o).y - 50, text: `嫉妬（${o.jealousStack}）……強くなった`, color: '#ff3f6e', size: 16, life: 1.4 });
       }
     }
+    this.comboAfterTurn?.();   // 組み合わせ技の余韻のイベント（2026-12-04。combatComboScene.js）
     this.comboTags();
   },
 

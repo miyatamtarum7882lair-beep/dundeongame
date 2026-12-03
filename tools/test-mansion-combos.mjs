@@ -31,7 +31,7 @@ const SPOTS = [[1, 0], [-1, 0], [0, 1]];
 const mine = GIRL_COMBOS.filter((c) => c.show);
 
 // ---- データ：屋敷の 16 人は、みな組がある。組ごとに固有の演出 ----
-assert.equal(mine.length, 12);
+assert.equal(mine.length, 24);   // 2026-12-04：ゲストとの組 12 を足した
 for (const id of stageRoster('mansion')) assert.ok(mine.some((c) => c.members.includes(id)), `${id} は屋敷の組がある`);
 for (const c of mine) {
   const S = COMBO_SHOWS[c.show];

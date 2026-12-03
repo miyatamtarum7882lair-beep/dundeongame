@@ -66,6 +66,7 @@ import { meadowFloorMethods } from './combatMeadowFloors.js';
 import { dungeonTerrainMethods } from './combatDungeonTerrain.js';
 import { districtMethods } from './combatDistrict.js';
 import { girlComboMethods } from './combatGirlCombo.js';
+import { comboSceneMethods } from './combatComboScene.js';
 import { enemySynergyMethods } from './combatSynergy.js';
 import { weaknessMethods } from './combatWeakness.js';
 import { sandwichMethods } from './combatSandwich.js';
@@ -584,5 +585,6 @@ mixin(Combat,
   meadowFloorMethods,
   dungeonTerrainMethods,
   districtMethods,
-  girlComboMethods
+  girlComboMethods,
+  comboSceneMethods
 );

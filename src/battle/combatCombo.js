@@ -78,11 +78,13 @@ export const comboMethods = {
       u.actedPhase = this.phaseSerial;
       u.uniteReadyTurn = this.exp.turnCount + B.unite.cooldownTurns;
     }
+    this.comboRoomBonus?.(combo);   // 部屋の地の利（2026-12-04。屋敷で、その組の部屋なら）
     this.comboFx?.(combo, 'start');   // 女の子の組：連撃の前の効果（ハートの檻・目隠し・小さくする など）
     combo.show = COMBO_SHOWS[this.comboEntry?.(combo)?.show] ?? null;   // 組ごとの固有の演出（2026-12-01。battle/comboShows.js）
     combo.style = COMBO_STYLES[comboStyleOf(combo, combo.show)];   // 動きの型（2026-12-02。battle/comboStyles.js）：組ごとに違う見せ方
     combo.style?.start?.(this, combo);
     combo.show?.start?.(this, combo);
+    this.comboSceneStart?.(combo);   // 組ごとの場面（2026-12-04。数と掛け合い）
     if (!joined) this.actedThisTurn = true;
     const ta = this.theme(a);
     const tb = this.theme(b);
@@ -161,6 +163,7 @@ export const comboMethods = {
     const oy = (Math.random() - 0.5) * 50;
     this.fx({ type: 'callout', delay: 0.1, x: hb.x + ox, y: hy - 30 + oy, text: def.texts[i % def.texts.length], color: th.main, size: 24 + (last ? 8 : 0), life: 0.9, rise: 14, wobble: 0.08 });
     combo.style?.hit?.(this, combo, i, n, u);   // 動きの型（2026-12-02）
+    this.comboSceneHit?.(combo, i);   // 組ごとの場面（2026-12-04。数が増える・掛け合い）
     if (combo.show) combo.show.hit?.(this, combo, i, n, u);   // 固有の演出（揺らさない）
     else if (!combo.style) {
       this.fx({ type: 'flow', from: this.head(u), to: { x: hb.x, y: hb.y - 16 }, shapes: def.shapes, colors: [th.main, th.glow], count: 8, life: 0.35, size: [5, 9], glow: true });
@@ -198,6 +201,7 @@ export const comboMethods = {
     this.fx({ type: 'callout', delay: 0.15, x: hb.x, y: hy - 150, text: def.finish, color: ta.main, size: 30, life: 2.0, wobble: 0.1 });
     this.fx({ type: 'callout', delay: 0.6, x: hb.x, y: hy - 112, text: `二人がかりで　我慢 -${Math.round(total.mp)}　EXP -${Math.round(total.exp)}　濃さ +${Math.round(total.density)}`, color: '#ffd36b', size: 17, life: 2.0 });
     combo.style?.finish?.(this, combo);   // 動きの型（2026-12-02。揺らさない）
+    this.comboSceneFinish?.(combo);   // 余韻のイベント（2026-12-04）
     if (combo.show) combo.show.finish?.(this, combo);   // 固有の演出（揺らさない）
     else if (!combo.style) this.fx({ type: 'shake', power: 1.4 });
     this.emit('se', { id: 'ultimateBoom' });

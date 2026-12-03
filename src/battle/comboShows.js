@@ -210,5 +210,193 @@ export const COMBO_SHOWS = {
       c.emit('se', { id: 'pafuBounce', gain: 0.7 });
     },
     finish(c) { callout(c, '契り、完了……こーん♡', '#ff8a3a', { size: 30 }); }
+  },
+
+  // ---------------- ゲストとの組（2026-12-04） ----------------
+  // 泡のぱふぱふ洗い：泡が主人公を包み、胸の柔らかさで左右に揺れる
+  latherPafu: {
+    style: 'bloom',
+    start(c) {
+      orbit(c, ['bubble', 'drop'], ['#ffffff', '#9fdcff', '#ffc0e0'], { r0: 150, r1: 50, count: 20 });
+      callout(c, '泡で、ぱふぱふ……♡', '#9fdcff');
+      c.emit('se', { id: 'wetSplash', gain: 0.8 });
+    },
+    hit(c, combo, i) {
+      const hb = c.body(c.exp.hero);
+      c.fx({ type: 'burst', x: hb.x + (i % 2 ? 40 : -40), y: hb.y - 50, shapes: ['bubble'], colors: ['#ffffff', '#cdeeff'], count: 12, speed: [20, 90], size: [4, 10], life: 1.0, gravity: -40 });
+      c.emit('se', { id: i % 2 ? 'pafuBounce' : 'wetSplash', gain: 0.7 });
+    },
+    finish(c) { callout(c, '泡といっしょに、流しちゃった♡', '#9fdcff', { size: 28 }); }
+  },
+  // ふたりのママ：ふたつの月の輪が重なって、ゆりかごのように揺れる
+  twoMamas: {
+    style: 'rain',
+    start(c) {
+      const hb = c.body(c.exp.hero);
+      for (const s of [-1, 1]) c.fx({ type: 'ring', x: hb.x + s * 40, y: hb.y - 30, r: 110, color: s < 0 ? '#ffc0d0' : '#ff9fd0', width: 4, alpha: 0.85, life: 1.1 });
+      callout(c, 'どっちのママがいい？', '#ffc0d0');
+      c.emit('se', { id: 'shrinkDown', gain: 0.8 });
+    },
+    hit(c, combo, i) {
+      orbit(c, ['moon', 'heart'], ['#ffc0d0', '#ffffff'], { r0: 80, r1: 40, count: 8, turns: i % 2 ? 0.4 : -0.4, life: 0.8 });
+      c.emit('se', { id: 'pamperPat', gain: 0.7 });
+    },
+    finish(c) { callout(c, 'ふたりで、よしよし……♡', '#ffc0d0', { size: 28 }); }
+  },
+  // 子猫のしつけ：リードの線と、肉球が左右から交互に
+  kittenTraining: {
+    style: 'tether',
+    start(c, combo) {
+      const hb = c.body(c.exp.hero);
+      c.fx({ type: 'beam', from: c.head(combo.a), to: { x: hb.x, y: hb.y - 40 }, color: '#ffb020', width: 4, life: 1.2 });
+      callout(c, 'しつけの時間……にゃ♡', '#ffb020');
+      c.emit('se', { id: 'leashTug', gain: 0.8 });
+    },
+    hit(c, combo, i) {
+      const hb = c.body(c.exp.hero);
+      c.fx({ type: 'burst', x: hb.x + (i % 2 ? 50 : -50), y: hb.y - 20, shapes: ['paw'], colors: ['#ffb020', '#ffd6ec'], count: 3, speed: [5, 25], size: [8, 12], life: 0.9 });
+      c.emit('se', { id: i % 2 ? 'catPurr' : 'leashTug', gain: 0.7 });
+    },
+    finish(c) { callout(c, '首輪を見ただけで、お手♡', '#ffb020', { size: 26 }); }
+  },
+  // 催眠の告解：揺れる十字架（左右に行き来する光）と、ゆっくり回る輪
+  hypnoConfession: {
+    style: 'heartbeat',
+    start(c) {
+      const hb = c.body(c.exp.hero);
+      c.fx({ type: 'flow', from: { x: hb.x - 120, y: hb.y - 170 }, to: { x: hb.x + 120, y: hb.y - 170 }, shapes: ['cross'], colors: ['#ffe6a0', '#c9a0ff'], count: 6, size: [8, 12], life: 1.2, arc: 30, glow: true });
+      callout(c, 'こちらの目を、見て……', '#c9a0ff');
+      c.emit('se', { id: 'royalBell', gain: 0.7 });
+    },
+    hit(c, combo, i) {
+      orbit(c, ['cross', 'heart'], ['#ffe6a0', '#c9a0ff'], { r0: 130, r1: 70, count: 10, turns: 0.3, life: 1.0 });
+      if (i % 3 === 0) c.emit('se', { id: 'royalBell', gain: 0.5 });
+    },
+    finish(c) { callout(c, '……お許しします♡', '#ffe6a0', { size: 28 }); }
+  },
+  // 粘液の苗床：足もとから、透明と黒の泡が這いあがる
+  slimeBed: {
+    style: 'pincer',
+    start(c) {
+      const hb = c.body(c.exp.hero);
+      c.fx({ type: 'ring', x: hb.x, y: hb.y + 10, r: 120, color: '#9fe8d8', width: 6, alpha: 0.8, life: 1.2 });
+      callout(c, '苗床へ、ようこそ', '#9fe8d8');
+      c.emit('se', { id: 'slimeCrawl', gain: 0.9 });
+    },
+    hit(c, combo, i) {
+      const hb = c.body(c.exp.hero);
+      c.fx({ type: 'flow', from: { x: hb.x + (i % 2 ? 70 : -70), y: hb.y + 30 }, to: { x: hb.x, y: hb.y - 40 }, shapes: ['bubble', 'drop'], colors: i % 2 ? ['#2a1830', '#6a3a7a'] : ['#c8fff0', '#9fe8d8'], count: 10, size: [4, 9], life: 0.5, arc: 20 });
+      c.emit('se', { id: 'slimeCrawl', gain: 0.6 });
+    },
+    finish(c) { callout(c, 'とぷん……飲み込みました♡', '#9fe8d8', { size: 28 }); }
+  },
+  // 谷間の記録係：帳面の紙が舞い、視線の線が谷間へ吸い寄せられる
+  secretaryLog: {
+    style: 'relay',
+    start(c, combo) {
+      const hb = c.body(c.exp.hero);
+      c.fx({ type: 'beam', from: { x: hb.x, y: hb.y - 60 }, to: c.body(combo.a), color: '#ff9fd0', width: 3, life: 1.0 });
+      callout(c, 'ご予定です……谷間を見る時間♡', '#ff9fd0');
+      c.emit('se', { id: 'loveLetter', gain: 0.8 });
+    },
+    hit(c, combo, i) {
+      const hb = c.body(c.exp.hero);
+      c.fx({ type: 'burst', x: hb.x, y: hb.y - 120, shapes: ['card'], colors: ['#ffffff', '#ffe6f2'], count: 4, speed: [20, 70], size: [6, 9], life: 1.0, gravity: 80 });
+      c.emit('se', { id: i % 2 ? 'pafuBounce' : 'loveLetter', gain: 0.6 });
+    },
+    finish(c) { callout(c, '記録しました。……新記録です', '#9fb8ff', { size: 26 }); }
+  },
+  // 採点されるキスマーク：唇の形が星（点数）といっしょに降る
+  scoredKisses: {
+    style: 'rain',
+    start(c) {
+      callout(c, '採点をはじめまーす♡', '#ff4f7a');
+      c.emit('se', { id: 'smugBuzz', gain: 0.8 });
+    },
+    hit(c, combo, i, n) {
+      const hb = c.body(c.exp.hero);
+      c.fx({ type: 'flow', from: { x: hb.x - 60 + 30 * (i % 5), y: hb.y - 220 }, to: { x: hb.x - 30 + 15 * (i % 5), y: hb.y - 50 }, shapes: ['lips', 'star'], colors: ['#ff4f7a', '#ffd36b'], count: 6, size: [6, 10], life: 0.4, arc: 0 });
+      callout(c, `${(i + 1) * 10} 点♡`, '#ffd36b', { dy: -190, size: 18, life: 0.7 });
+      c.emit('se', { id: 'heartPop', gain: 0.6 });
+    },
+    finish(c) { callout(c, '……赤点でーす♡', '#ff4f7a', { size: 30 }); }
+  },
+  // ヴェールと熱の二人舞：ヴェールのリボンが主人公を巻き、熱の桃色が上る
+  veilFever: {
+    style: 'waltz',
+    start(c) {
+      orbit(c, ['ribbon', 'heart'], ['#ffd6ec', '#ff6f9f', '#ffffff'], { r0: 160, r1: 60, count: 18, turns: 1.6 });
+      callout(c, '一曲、いかが？', '#ff6f9f');
+      c.emit('se', { id: 'domainSway', gain: 0.8 });
+    },
+    hit(c, combo, i) {
+      orbit(c, ['ribbon'], ['#ffd6ec', '#ffb3d9'], { r0: 110, r1: 50, count: 8, turns: i % 2 ? 0.8 : -0.8, life: 0.7 });
+      c.emit('se', { id: 'domainSway', gain: 0.5 });
+    },
+    finish(c) { callout(c, '踊りきっちゃったね♡', '#ff6f9f', { size: 28 }); }
+  },
+  // 小さな着せ替え人形：縮む輪と、リボンと星（着せ替え）
+  dollhouse: {
+    style: 'spiral',
+    start(c) {
+      const hb = c.body(c.exp.hero);
+      c.fx({ type: 'ring', x: hb.x, y: hb.y - 20, r: 150, color: '#c070ff', width: 5, alpha: 0.9, life: 0.9 });
+      c.fx({ type: 'ring', delay: 0.2, x: hb.x, y: hb.y - 20, r: 55, color: '#c070ff', width: 3, alpha: 0.9, life: 0.7 });
+      callout(c, '……オキガエ、シマス', '#2a2a30');
+      c.emit('se', { id: 'shrinkDown', gain: 0.9 });
+    },
+    hit(c, combo, i) {
+      const hb = c.body(c.exp.hero);
+      c.fx({ type: 'burst', x: hb.x, y: hb.y - 40, shapes: ['ribbon', 'star'], colors: ['#ff9fd0', '#ffffff', '#c070ff'], count: 8, speed: [30, 90], size: [5, 9], life: 0.8 });
+      c.emit('se', { id: 'latexSqueak', gain: 0.6 });
+    },
+    finish(c) { callout(c, 'ふたりの、お人形さん♡', '#c070ff', { size: 28 }); }
+  },
+  // パンストと足裏の踏みこぼし：上から、左右の足の裏が交互に降りる
+  stockingStomp: {
+    style: 'pincer',
+    start(c) {
+      callout(c, 'ふたりの足で、ふみふみ♡', '#ff9fd0');
+      c.emit('se', { id: 'soleStep', gain: 0.8 });
+    },
+    hit(c, combo, i) {
+      const hb = c.body(c.exp.hero);
+      const s = i % 2 ? 1 : -1;
+      c.fx({ type: 'flow', from: { x: hb.x + s * 40, y: hb.y - 220 }, to: { x: hb.x + s * 20, y: hb.y - 50 }, shapes: ['heart'], colors: i % 2 ? ['#ffd6c0', '#ffffff'] : ['#5a3a48', '#ff9fd0'], count: 8, size: [6, 10], life: 0.3, arc: 0 });
+      c.fx({ type: 'burst', delay: 0.3, x: hb.x, y: hb.y - 30, shapes: ['dot', 'heart'], colors: ['#ffd36b', '#ffffff'], count: 6, speed: [40, 120], size: [3, 6], life: 0.7, gravity: 200 });
+      c.emit('se', { id: 'soleStep', gain: 0.7 });
+    },
+    finish(c) { callout(c, 'あーあ、ぜんぶ踏みこぼし♡', '#ff9fd0', { size: 28 }); }
+  },
+  // 狐とサキュバスの胸くらべ：左右から、狐火の色とサキュバスの桃色の胸のハートが押し寄せる
+  bustContest: {
+    style: 'pincer',
+    start(c) {
+      callout(c, 'どっちの胸が、大きい？', '#ff8a3a');
+      c.emit('se', { id: 'foxPoof', gain: 0.8 });
+    },
+    hit(c, combo, i) {
+      const hb = c.body(c.exp.hero);
+      const s = i % 2 ? 1 : -1;
+      c.fx({ type: 'flow', from: { x: hb.x + s * 160, y: hb.y - 40 }, to: { x: hb.x + s * 20, y: hb.y - 40 }, shapes: ['heart'], colors: i % 2 ? ['#ff4fa3', '#ffd6ec'] : ['#ff8a3a', '#ffd36b'], count: 10, size: [7, 12], life: 0.35, arc: 0 });
+      c.emit('se', { id: 'pafuBounce', gain: 0.8 });
+    },
+    finish(c) { callout(c, '判定……引き分け♡', '#ff4fa3', { size: 28 }); }
+  },
+  // 千年と、いまのよしよし：膝の上に月と星が降り、やわらかい輪がゆっくり
+  agelessLullaby: {
+    style: 'bloom',
+    start(c) {
+      orbit(c, ['moon', 'star'], ['#ffe6a0', '#ffd6ec', '#ffffff'], { r0: 140, r1: 60, count: 14, turns: 0.6, life: 1.2 });
+      callout(c, 'ほれ、膝においで……', '#ffe6a0');
+      c.emit('se', { id: 'pamperPat', gain: 0.8 });
+    },
+    hit(c, combo, i) {
+      const hb = c.body(c.exp.hero);
+      c.fx({ type: 'ring', x: hb.x, y: hb.y - 30, r: 70 + (i % 3) * 20, color: i % 2 ? '#ffe6a0' : '#ffc0d0', width: 3, alpha: 0.7, life: 0.9 });
+      c.emit('se', { id: i % 2 ? 'pamperPat' : 'bodyUnder', gain: 0.6 });
+    },
+    finish(c) { callout(c, 'もう、起きなくていいよ♡', '#ffe6a0', { size: 28 }); }
   }
 };
+

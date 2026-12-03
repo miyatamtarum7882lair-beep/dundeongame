@@ -2312,7 +2312,9 @@ export const B = deepFreeze(withStage1Rework({
       // ゲストと組み合わせ（2026-12-03。data/mansionRooms.js の MANSION_GUESTS・MANSION_COMBOS。dungeon/generate.js）
       //   guestChance：部屋にいる子が、その部屋に合うほかのステージの子に入れ替わる割合
       //   comboChance：組み合わせのある部屋の群れが、その組になる確率・comboMax：1 つの階の組の数まで
-      mix: { guestChance: 0.18, comboChance: 0.6, comboMax: 2 },
+      mix: { guestChance: 0.18, comboChance: 0.6, comboMax: 3 },   // 2026-12-04：ゲストとの組を足したので、1 つの階の組を 3 まで
+      // 部屋の地の利（2026-12-04。data/mansionRooms.js の MANSION_ROOM_COMBO）：組の部屋で放った組み合わせ技の強さ
+      comboRoom: { mul: 1.25 },
       // お仕置き部屋（2026-12-03。battle/combatMansion.js の mansionCell・mansionTag）
       //   独房の扉：子のいる独房に入ると、入口に結界（doorHp 回叩くと壊れる・doorTurns ターンで開く・その子を倒しても開く）。1 つの独房は doorCool ターンに 1 回
       //   お仕置きの札：廊下に tags 枚隠れている。踏むと「決まり違反」で、子のいる独房へ運ばれて、扉が閉まる

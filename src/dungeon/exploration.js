@@ -101,6 +101,7 @@ export class Exploration extends Emitter {
     this.bigPursuerCame = false; // 階段から大物が追ってきた（floorPressure.bigTurn）
     this.blindLeft = 0;          // 目隠しの手（エリート）は、階をまたがない
     this.hiddenTiles = [];
+    this.comboAfters = [];      // 組み合わせ技の余韻のイベント（2026-12-04。combatComboScene.js）。階をまたがない
     const { B, save } = this;
     const run = save.currentRun;
     if (!run.seed) run.seed = (Math.random() * 0xffffffff) >>> 0;

@@ -387,6 +387,10 @@ export const mansionMethods = {
     const run = this.save.currentRun;
     run.clockTurn = (run.clockTurn ?? 0) + 1;
     if (run.clockTurn % (C.clockEvery ?? 24) !== 0) return;
+    this.mansionBell();
+  },
+  /** 時計塔の鐘（時刻の鐘・時計塔の組の地の利）：階じゅうの子に、居場所を知られる */
+  mansionBell() {
     for (const u of this.exp.units) if (u.kind === 'enemy' && u.hp > 0) u.lured = true;
     const hb = this.body(this.exp.hero);
     this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 130, text: 'ゴーン……ゴーン……（時計塔の鐘。階じゅうに、居場所を知られた）', color: '#c9a24a', size: 19, life: 2.2 });
@@ -442,6 +446,20 @@ export const mansionMethods = {
     const hb = this.body(hero);
     this.fx({ type: 'burst', x: hb.x, y: hb.y + 10, shapes: ['petal', 'dot'], colors: ['#6fb04f', '#ffb3d9', '#ffffff'], count: 14, speed: [30, 90], size: [3, 6], life: 0.8 });
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: '蔓が、足に巻きついた……（1 ターン動けない）', color: '#8fd06a', size: 16, life: 1.4 });
+  },
+
+  /** 部屋の値（nobose：のぼせ・drowse：眠気）を n 進める（組み合わせ技の地の利。満タンなら、いつもの湯あたり・寝落ち） */
+  mansionRoomMeter(key, n) {
+    const run = this.save.currentRun;
+    if (key !== 'nobose' && key !== 'drowse') return;
+    run[key] = Math.max(0, (run[key] ?? 0) + n - 1);
+    if (key === 'nobose') this.mansionSteam();
+    else {
+      const last = this.exp.lastWaitTurn;
+      this.exp.lastWaitTurn = null;   // 待ったぶんの上乗せは、ここでは無し
+      this.mansionMusic();
+      this.exp.lastWaitTurn = last;
+    }
   },
 
   // ---- 大浴場：のぼせ ----
