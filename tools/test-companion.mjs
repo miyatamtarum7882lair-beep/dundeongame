@@ -31,7 +31,8 @@ function setup(join = ['priest', 'mage'], { open = false } = {}) {
   return { save, exp, c, hero: exp.hero, run: save.currentRun };
 }
 const unitOf = (t, id) => t.exp.units.find((u) => u.adv?.companion === id);
-const drainOut = (t, a) => { for (let i = 0; i < 400 && t.exp.units.includes(a) && a.adv.binders.length; i++) t.c.adventurerUpdate(0.5); };
+const heldStep = (t, a, dt = 0.5) => { t.exp.turnCount += 1; if (a.adv.binders.length) t.c.companionTurn(a); t.c.adventurerUpdate(dt); };   // 捕まっている 1 ターン（2026-12-03：果てるのはターンで）
+const drainOut = (t, a) => { for (let i = 0; i < 400 && t.exp.units.includes(a) && a.adv.binders.length; i++) heldStep(t, a); };
 
 // ---- 同行：階の始まりに、主人公のそばに ----
 {
@@ -118,7 +119,7 @@ const drainOut = (t, a) => { for (let i = 0; i < 400 && t.exp.units.includes(a) 
   t.save.currentRun.floor = 2;
   t.exp.startFloor(2);
   const a2 = unitOf(t, 'priest');
-  for (let i = 0; i < 40 && t.run.companions.priest.status === 'RESCUE'; i++) { t.exp.turnCount += 1; t.c.companionRescueTurn(); }   // 救出は、儀式のターンで進む（2026-12-03）
+  for (let i = 0; i < 4 * B.companions.rescue.ritualTurns && t.run.companions.priest.status === 'RESCUE'; i++) { t.exp.turnCount += 1; t.c.companionRescueTurn(); }   // 救出は、儀式のターンで進む（2026-12-03）
   assert.equal(t.run.companions.priest.status, 'LOST', '救出が間に合わなかった');
 }
 // ---- 穢れ（2026-12-03） ----
@@ -129,7 +130,7 @@ const drainOut = (t, a) => { for (let i = 0; i < 400 && t.exp.units.includes(a) 
   t.c.adventurerBind(e, a, { force: true });
   const ses = [];
   t.c.on('se', (x) => ses.push(x.id));
-  for (let i = 0; i < 30; i++) t.c.adventurerUpdate(0.5);   // 半分くらいまで吸われる
+  for (let i = 0; i < 30; i++) heldStep(t, a);   // 半分くらいまで吸われる
   assert.ok(ses.filter((x) => x === 'companionMoan').length >= 4, '喘ぎ（息と声）が鳴る');
   // 放させる → 穢れる
   e.hp -= 1;
@@ -367,7 +368,7 @@ const near1 = (t, id) => { const a = unitOf(t, id); const p = t.exp.freeNear(t.h
   assert.ok(t.c.companionHuntChance(e, a, 1, 3) >= 0.7, '仲間を狙いやすい');
   t.c.adventurerBind(e, a, { force: true });
   assert.ok(t.c.companionDrainMul(a) >= 1.5, '早く吸う');
-  for (let i = 0; i < 200 && !(e.companionPowers ?? []).length && a.adv.binders.length; i++) t.c.adventurerUpdate(0.25);
+  for (let i = 0; i < 200 && !(e.companionPowers ?? []).length && a.adv.binders.length; i++) heldStep(t, a, 0.25);
   assert.ok((e.companionPowers ?? []).length >= 1, '力を奪う');
   assert.ok(1 - a.adv.vigor < 0.5, `まだ半分も吸われていないうちに（${a.adv.vigor.toFixed(2)}）`);
 }
@@ -381,8 +382,12 @@ const near1 = (t, id) => { const a = unitOf(t, id); const p = t.exp.freeNear(t.h
   const e = t.exp.spawnEnemy('kissDevil', p.x, p.y, 30);
   t.c.adventurerBind(e, a, { force: true });
   const spills0 = t.c.spills().length;
-  for (let i = 0; i < 400 && t.c.companionLevel('priest') === 3000; i++) t.c.adventurerUpdate(0.5);
-  assert.equal(t.c.companionLevel('priest'), 2000, '1 回果てて、Lv2000');
+  for (let i = 0; i < 200; i++) t.c.adventurerUpdate(0.5);   // 時間だけでは、果てない（2026-12-03：ターンで）
+  assert.equal(t.c.companionLevel('priest'), 3000, '時間では果てない');
+  for (let i = 0; i < B.companions.climaxTurns - 1; i++) heldStep(t, a);
+  assert.equal(t.c.companionLevel('priest'), 3000, `${B.companions.climaxTurns - 1} ターンでは、まだ`);
+  heldStep(t, a);
+  assert.equal(t.c.companionLevel('priest'), 2000, `${B.companions.climaxTurns} ターンで 1 回果てて、Lv2000`);
   assert.ok(t.c.spills().length > spills0, 'まわりに雫をまき散らす');
   assert.equal(t.run.companions.priest.status, 'ACTIVE', 'まだ、さらわれない');
   assert.ok(a.adv.binders.length && a.adv.vigor === 1, 'そのまま、はじめから吸われ続ける');

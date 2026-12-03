@@ -2,6 +2,8 @@
 // 狩り場の起伏（2026-12-02）：屋敷のほかの階にも、高さのある地形を足す（dungeon/levels.js・ui/levels3d.js で立体に）。
 //   高台（dais）：部屋の中の、一段高い台。上る段（DECO.STEPS）は台の奥（女の子の後ろ）。台の手前のふちに、上から撃つ子（狙撃台。exploration.setupRelief）
 //   2026-12-03：大きな立体構造（高台・段々の広間・すり鉢の闘技場・階段ピラミッド・中二階・渡り廊下）。小さな窪地は、やめた
+//   2026-12-03（2 回目）：高低差をかなり大きく（1 階ぶん＝ 4 段）。大階段（踊り場と回廊）・梯子のロフトを足した。
+//     段の向きと高さは、作るときに stairMeta に（dungeon/levels.js）。長い階段は 1 マス 1 段。梯子は高い台の壁に立てかける
 //   挟み撃ちの通路（ambush）：両側が壁の、まっすぐで長い通路。まん中まで来ると、両端から女の子が現れる（exploration.checkAmbush）
 //   部屋のふちから 1 マス内側に置くので、部屋の通り抜けはふさがない。階段・始まりのマスには置かない
 import { TILE, DECO } from './generate.js';
@@ -9,17 +11,21 @@ import { TILE, DECO } from './generate.js';
 let OK_DECO = null;   // generate.js と互いに読み込むので、使うときに作る
 
 /**
- * @returns {{ height: Int8Array|null, daises: Array, hollows: Array, ambushes: Array }}
+ * @returns {{ height: Int8Array|null, daises: Array, hollows: Array, ambushes: Array, stairMeta: Map, used: Uint8Array }}
+ *   onlyStructures：大きな立体構造だけ（屋敷：部屋の置き物より先に。used は置き物を避ける印）
+ *   stairMeta：段・梯子の向きと高さ（ほかの呼び出しと、まとめて持つときに渡す）
  */
-export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R, stageId = 'dungeon', baseHeight = null, onlyBasement = false, forceBasement = false }) {
+export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R, stageId = 'dungeon', baseHeight = null, onlyBasement = false, forceBasement = false, onlyStructures = false, stairMeta = null }) {
   OK_DECO ??= new Set([DECO.NONE, DECO.GRASS, DECO.FLOWER, DECO.PATH, DECO.ROAD, DECO.PAVE, DECO.LANE, DECO.PLANK]);   // 街区の石畳・路地・板張りも
-  const out = { height: null, daises: [], hollows: [], ambushes: [], hills: [], halls: [], tallMask: null, basement: null, structures: [] };
+  const meta = stairMeta ?? new Map();
+  const out = { height: null, daises: [], hollows: [], ambushes: [], hills: [], halls: [], tallMask: null, basement: null, structures: [], stairMeta: meta, used: null };
   if (!R) return out;
   const height = baseHeight ? Int8Array.from(baseHeight) : new Int8Array(w * h);   // 屋敷：もとの高さに重ねる
   const used = new Uint8Array(w * h);
+  out.used = used;
   const at = (x, y) => y * w + x;
   const isStart = (x, y) => (start && start.x === x && start.y === y) || (stairs && stairs.x === x && stairs.y === y);
-  const plain = (x, y) => x > 0 && y > 0 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.FLOOR && OK_DECO.has(deco[at(x, y)]) && !used[at(x, y)] && !isStart(x, y);
+  const plain = (x, y) => x > 0 && y > 0 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.FLOOR && OK_DECO.has(deco[at(x, y)]) && !used[at(x, y)] && !isStart(x, y) && !height[at(x, y)];
   // 四角（x0, y0, rw, rh）とまわり 1 マスが、ぜんぶふつうの床
   const fits = (x0, y0, rw, rh) => {
     for (let y = y0 - 1; y <= y0 + rh; y++) for (let x = x0 - 1; x <= x0 + rw; x++) if (!plain(x, y)) return false;
@@ -29,13 +35,13 @@ export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R,
   // 地下室（2026-12-02 に作り直し）：部屋のふちから、岩の中へ 1 マス幅の下り階段（1 マスで 2 段ずつ・stairLen マス）を掘り、
   //   その先に、6 段低い地下室を掘る。地下室の奥の壁ぞいに牢（2 マスずつ・鉄格子）。捧げの泉は、地下室のまん中（exploration.placeFountain）
   const BM = R.basement ?? {};
-  if ((forceBasement && (BM[stageId] ?? 0) > 0) || rnd() < (BM[stageId] ?? 0)) out.basement = carveCellar({ w, h, tiles, deco, rooms, start, stairs, height, used, rnd, BM });
+  if (!onlyStructures && ((forceBasement && (BM[stageId] ?? 0) > 0) || rnd() < (BM[stageId] ?? 0))) out.basement = carveCellar({ w, h, tiles, deco, rooms, start, stairs, height, used, rnd, BM, meta });
   if (onlyBasement) { if (out.basement || baseHeight) out.height = height; return out; }   // 屋敷：地下室だけ（高さは、屋敷の高さに重ねる）
   const order = [...rooms].filter((r) => r.w >= 6 && r.h >= 5).sort(() => rnd() - 0.5);
   const place = (r, minW, maxW, minH, maxH) => {
-    for (let k = 0; k < 8; k++) {
-      const rw = ri(minW, Math.min(maxW, r.w - 3));
-      const rh = ri(minH, Math.min(maxH, r.h - 3));
+    for (let k = 0; k < 10; k++) {
+      const rw = ri(minW, Math.min(maxW, r.w - 2));
+      const rh = ri(minH, Math.min(maxH, r.h - 2));
       if (rw < minW || rh < minH) return null;
       const x0 = r.x + 1 + ri(0, Math.max(0, r.w - rw - 2));
       const y0 = r.y + 1 + ri(0, Math.max(0, r.h - rh - 2));
@@ -43,106 +49,168 @@ export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R,
     }
     return null;
   };
-  // 2026-12-03：大きな立体構造（前の、意味の薄い小さな窪地はやめた）。部屋の大きい順に、種類が続かないように選ぶ
-  //   dais 高台／terrace 段々の広間（奥へ 1→2→3 段）／arena すり鉢の闘技場（外周 -1・中 -2）／ziggurat 階段ピラミッド（2〜3 段）／
-  //   mezzanine 中二階（奥と横の壁ぞいの L 字・2 段。端に 2 マスの階段）／bridge 渡り廊下（両端の高台を、高い通路でつなぐ）
+  // 2026-12-03：大きな立体構造。部屋の大きい順に、種類が続かないように選ぶ（高さは 1 階ぶん＝ 4 段まで。段々の広間・階段ピラミッドは 6 段）
+  //   dais 高台（2 段）／terrace 段々の広間（奥へ 2→4→6 段）／arena すり鉢の闘技場（外周 -2・中 -4）／ziggurat 階段ピラミッド（2→4→6 段）／
+  //   mezzanine 中二階（奥の帯 4 段。まっすぐな 4 段の階段と、梯子）／bridge 渡り廊下（両端の塔 4 段を高い通路でつなぐ。階段と梯子）／
+  //   imperial 大階段（中央の階段 → 踊り場 2 段 → 左右に分かれる階段 → 回廊 4 段）／loft 梯子のロフト（5 段。梯子でしか上れない）
   //   どれも部屋のふちから 1 マス内側（まわりは高さ 0 のまま）なので、部屋の通り抜けはふさがない。高い所の手前のふちは、狙撃の位置（perch）
   const ST = R.structures ?? {};
-  const W0 = ST.weights?.[stageId] ?? { dais: 1, terrace: 1, arena: 1, ziggurat: 1, mezzanine: 1, bridge: 1 };
+  const W0 = ST.weights?.[stageId] ?? { dais: 1, terrace: 1, arena: 1, ziggurat: 1, mezzanine: 1, bridge: 1, imperial: 1, loft: 1 };
   const nWant = rnd() < (ST.chance?.[stageId] ?? 0.9) ? ri(ST.min?.[stageId] ?? 1, ST.max?.[stageId] ?? 3) : 0;
   const setH = (x, y, v) => { height[at(x, y)] = v; };
-  const step = (x, y, v) => { deco[at(x, y)] = DECO.STEPS; if (v != null) height[at(x, y)] = v; };
+  // 段 1 マス（top・bot：上と下の高さ。dx, dy：下りる向き）
+  const stairTile = (x, y, top, bot, dx, dy) => {
+    deco[at(x, y)] = DECO.STEPS;
+    height[at(x, y)] = top;
+    meta.set(at(x, y), { top, bot, dx, dy });
+  };
+  // 続く階段：(x, y) から (ux, uy) の向きへ n マス上る。from の高さから to の高さへ（1 マスで (to - from) / n 段）
+  const flight = (x, y, ux, uy, from, to, n) => {
+    const tiles2 = [];
+    for (let i = 0; i < n; i++) {
+      const bot = Math.round(from + ((to - from) * i) / n);
+      const top = Math.round(from + ((to - from) * (i + 1)) / n);
+      const px = x + ux * i;
+      const py = y + uy * i;
+      stairTile(px, py, top, bot, -ux, -uy);
+      tiles2.push({ x: px, y: py });
+    }
+    return tiles2;
+  };
+  // 梯子：(x, y) の床（高さ bot）から、(ux, uy) の向きの台（高さ top）へ
+  const ladder = (x, y, ux, uy, bot, top) => {
+    deco[at(x, y)] = DECO.LADDER;
+    height[at(x, y)] = bot;
+    meta.set(at(x, y), { top, bot, dx: -ux, dy: -uy, ladder: true });
+    return { x, y };
+  };
+  const rect = (x0, y0, rw, rh, v) => { for (let y = y0; y < y0 + rh; y++) for (let x = x0; x < x0 + rw; x++) setH(x, y, v); };
+  const frontPerch = (q, y, skip = []) => {
+    const p = [];
+    for (let x = q.x; x < q.x + q.w; x++) if (!skip.some((s) => s.x === x && s.y === y) && deco[at(x, y)] !== DECO.STEPS) p.push({ x, y });
+    return p;
+  };
   const BUILD = {
     dais(r) {
-      const q = place(r, 4, R.daisMaxW ?? 7, 3, R.daisMaxH ?? 4);
+      // 高台（2 段）：奥（北）のふちから 2 マスの階段で上る（女の子の後ろ）。広ければ、横からも
+      const q = place(r, 4, R.daisMaxW ?? 7, 4, (R.daisMaxH ?? 4) + 1);
       if (!q) return null;
-      for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) setH(x, y, 1);
-      const steps = [{ x: q.x + Math.floor(q.w / 2), y: q.y }];
-      if (q.w >= 5) steps.push({ x: rnd() < 0.5 ? q.x : q.x + q.w - 1, y: q.y + Math.floor(q.h / 2) });
-      for (const p of steps) step(p.x, p.y);
-      const perch = [];
-      for (let x = q.x; x < q.x + q.w; x++) if (!steps.some((p) => p.x === x && p.y === q.y + q.h - 1)) perch.push({ x, y: q.y + q.h - 1 });
-      return { ...q, steps, perch };
+      rect(q.x, q.y, q.w, q.h, 2);
+      const sx = q.x + Math.floor(q.w / 2);
+      const steps = flight(sx, q.y, 0, 1, 0, 2, 2);   // 北のふち → 南へ上る
+      if (q.w >= 6) steps.push(...flight(rnd() < 0.5 ? q.x : q.x + q.w - 1, q.y + q.h - 1, 0, -1, 0, 2, 2));
+      return { ...q, steps, perch: frontPerch(q, q.y + q.h - 1, steps), top: 2 };
     },
     terrace(r) {
-      const q = place(r, 5, 9, 4, 7);
+      // 段々の広間：南から 2・4・6 段。段ごとに 2 マスの階段（ジグザグ）
+      const q = place(r, 5, 10, 4, 8);
       if (!q) return null;
-      const L = q.h >= 6 ? 3 : 2;   // 段の数（南から 1・2・3）
+      const L = q.h >= 6 ? 3 : 2;
       const bandH = Math.floor(q.h / L);
       const steps = [];
       let topSouth = q.y;
       for (let k = 1; k <= L; k++) {
-        const y0 = k === L ? q.y : q.y + q.h - k * bandH;      // その段の、いちばん北の行（いちばん上の段は、奥の壁ぎわまで）
-        const y1 = q.y + q.h - (k - 1) * bandH - 1;            // いちばん南の行（一つ下の段に面する）
-        for (let y = y0; y <= y1; y++) for (let x = q.x; x < q.x + q.w; x++) setH(x, y, k);
-        const sx = k % 2 ? q.x + 1 : q.x + q.w - 2;            // 段はジグザグ
-        step(sx, y1, k);
-        steps.push({ x: sx, y: y1 });
+        const y0 = k === L ? q.y : q.y + q.h - k * bandH;
+        const y1 = q.y + q.h - (k - 1) * bandH - 1;
+        rect(q.x, y0, q.w, y1 - y0 + 1, 2 * k);
+        const sx = k % 2 ? q.x + 1 : q.x + q.w - 2;
+        const n = Math.min(2, y1 - y0 + 1);
+        steps.push(...flight(sx, y1, 0, -1, 2 * k - 2, 2 * k, n));
         topSouth = y1;
       }
-      const perch = [];
-      for (let x = q.x; x < q.x + q.w; x++) if (!steps.some((p) => p.x === x && p.y === topSouth)) perch.push({ x, y: topSouth });
-      return { ...q, steps, perch, levels: L };
+      return { ...q, steps, perch: frontPerch(q, topSouth, steps), levels: L, top: 2 * L };
     },
     arena(r) {
-      const q = place(r, 6, 9, 5, 7);
+      // すり鉢：外周 -2・中 -4。角の段（1 マスで 2 段）で下りる
+      const q = place(r, 6, 10, 5, 8);
       if (!q) return null;
       for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) {
         const inner = x > q.x && y > q.y && x < q.x + q.w - 1 && y < q.y + q.h - 1;
-        setH(x, y, inner ? -2 : -1);
+        setH(x, y, inner ? -4 : -2);
       }
-      // 外周の角から下りて、中の角から上る（角なら、段の向きが外 → 中になる）
-      const steps = [{ x: q.x, y: q.y }, { x: q.x + q.w - 1, y: q.y + q.h - 1 }, { x: q.x + q.w - 2, y: q.y + 1 }, { x: q.x + 1, y: q.y + q.h - 2 }];
-      for (const p of steps) step(p.x, p.y);
-      return { ...q, steps, perch: [], sunken: true };
+      const steps = [];
+      // 外の段：南西の角（南から下りる）・北東の角（北から）。中の段：南の辺の中ほど・北の辺の中ほど（外周から下りる）
+      stairTile(q.x, q.y + q.h - 1, 0, -2, 0, -1); steps.push({ x: q.x, y: q.y + q.h - 1 });
+      stairTile(q.x + q.w - 1, q.y, 0, -2, 0, 1); steps.push({ x: q.x + q.w - 1, y: q.y });
+      const mx = q.x + Math.floor(q.w / 2);
+      stairTile(mx, q.y + q.h - 2, -2, -4, 0, -1); steps.push({ x: mx, y: q.y + q.h - 2 });
+      stairTile(mx - 1, q.y + 1, -2, -4, 0, 1); steps.push({ x: mx - 1, y: q.y + 1 });
+      return { ...q, steps, perch: [], sunken: true, top: 0 };
     },
     ziggurat(r) {
-      const q = place(r, 5, 9, 5, 8);
+      // 階段ピラミッド：輪ごとに 2 段。どの輪も、南の辺の段（1 マスで 2 段）から上る（左・右・まん中と、ずらす）
+      const q = place(r, 5, 10, 5, 9);
       if (!q) return null;
       const L = Math.min(3, Math.floor((Math.min(q.w, q.h) + 1) / 2));
       const steps = [];
+      for (let k = 0; k < L; k++) rect(q.x + k, q.y + k, q.w - 2 * k, q.h - 2 * k, 2 * (k + 1));
       for (let k = 0; k < L; k++) {
-        for (let y = q.y + k; y < q.y + q.h - k; y++) for (let x = q.x + k; x < q.x + q.w - k; x++) setH(x, y, k + 1);
-        // 輪ごとに、角を変える（ぐるっと回って上る）
-        const c = [[q.x + k, q.y + q.h - 1 - k], [q.x + q.w - 1 - k, q.y + k], [q.x + q.w - 1 - k, q.y + q.h - 1 - k], [q.x + k, q.y + k]][k % 4];
-        steps.push({ x: c[0], y: c[1] });
+        const y = q.y + q.h - 1 - k;
+        const x0 = q.x + k;
+        const x1 = q.x + q.w - 1 - k;
+        const x = [x0 + 1, x1 - 1, Math.floor((x0 + x1) / 2)][k % 3];
+        stairTile(Math.max(x0, Math.min(x1, x)), y, 2 * (k + 1), 2 * k, 0, 1);
+        steps.push({ x: Math.max(x0, Math.min(x1, x)), y });
       }
-      for (const p of steps) step(p.x, p.y);
       const top = L - 1;
       const perch = [];
       for (let x = q.x + top; x < q.x + q.w - top; x++) {
         const y = q.y + q.h - 1 - top;
         if (!steps.some((p) => p.x === x && p.y === y)) perch.push({ x, y });
       }
-      return { ...q, steps, perch, levels: L };
+      return { ...q, steps, perch, levels: L, top: 2 * L };
     },
     mezzanine(r) {
-      const q = place(r, 6, 9, 5, 7);
+      // 中二階：奥の帯（2 行）が 4 段。帯の前に、まっすぐな 4 マスの階段。もう一方の端に、梯子
+      const q = place(r, 6, 11, 7, 8);
       if (!q) return null;
-      // 北の帯（2 行）と、西の帯（2 列）。高さ 2。端に 2 マスの階段（2 → 1 → 0）
-      for (let y = q.y; y < q.y + 2; y++) for (let x = q.x; x < q.x + q.w - 2; x++) setH(x, y, 2);
-      for (let y = q.y; y < q.y + q.h - 2; y++) for (let x = q.x; x < q.x + 2; x++) setH(x, y, 2);
-      const steps = [
-        { x: q.x + q.w - 2, y: q.y + 1, v: 2 }, { x: q.x + q.w - 1, y: q.y + 1, v: 1 },   // 北の帯の東の端
-        { x: q.x + 1, y: q.y + q.h - 2, v: 2 }, { x: q.x + 1, y: q.y + q.h - 1, v: 1 }     // 西の帯の南の端
-      ];
-      for (const p of steps) step(p.x, p.y, p.v);
-      const perch = [];
-      for (let x = q.x + 2; x < q.x + q.w - 2; x++) perch.push({ x, y: q.y + 1 });
-      for (let y = q.y + 2; y < q.y + q.h - 2; y++) perch.push({ x: q.x + 1, y });
-      return { ...q, steps: steps.map(({ x, y }) => ({ x, y })), perch };
+      rect(q.x, q.y, q.w, 2, 4);
+      const left = rnd() < 0.5;
+      const fx = left ? q.x + 1 : q.x + q.w - 2;
+      const steps = flight(fx, q.y + 5, 0, -1, 0, 4, 4);
+      const lx = left ? q.x + q.w - 2 : q.x + 1;
+      const lad = ladder(lx, q.y + 2, 0, -1, 0, 4);
+      return { ...q, steps: [...steps, lad], ladders: [lad], perch: frontPerch({ x: q.x, w: q.w }, q.y + 1, [{ x: fx, y: q.y + 1 }, { x: lx, y: q.y + 1 }]), top: 4 };
     },
     bridge(r) {
-      const q = place(r, 8, 11, 3, 5);
+      // 渡り廊下：両端の塔（2 列・4 段）を、高い通路（まん中の行）でつなぐ。西の塔は階段、東の塔は梯子
+      const q = place(r, 8, 12, 5, 6);
       if (!q) return null;
       const my = q.y + Math.floor(q.h / 2);
-      for (let y = q.y; y < q.y + q.h; y++) for (const x of [q.x, q.x + 1, q.x + q.w - 2, q.x + q.w - 1]) setH(x, y, 1);
-      for (let x = q.x + 2; x < q.x + q.w - 2; x++) setH(x, my, 1);
-      const steps = [{ x: q.x, y: q.y + q.h - 1 }, { x: q.x + q.w - 1, y: q.y }, { x: q.x + Math.floor(q.w / 2), y: my }];   // 両端の高台と、通路のまん中
-      for (const p of steps) step(p.x, p.y);
+      rect(q.x, q.y, 2, q.h, 4);
+      rect(q.x + q.w - 2, q.y, 2, q.h, 4);
+      for (let x = q.x + 2; x < q.x + q.w - 2; x++) setH(x, my, 4);
+      const steps = flight(q.x, q.y + q.h - 1, 0, -1, 0, 4, 4);
+      const lad = ladder(q.x + q.w - 1, q.y + q.h, 0, -1, 0, 4);   // 東の塔の南（まわりの床）に立てかける
       const perch = [];
-      for (let x = q.x + 2; x < q.x + q.w - 2; x++) if (x !== q.x + Math.floor(q.w / 2)) perch.push({ x, y: my });
-      return { ...q, steps, perch };
+      for (let x = q.x + 2; x < q.x + q.w - 2; x++) perch.push({ x, y: my });
+      return { ...q, steps: [...steps, lad], ladders: [lad], perch, top: 4 };
+    },
+    imperial(r) {
+      // 大階段：南の中央の階段（2 マス・3 列）→ 踊り場（2 段）→ 左右に分かれる階段（2 マス）→ 回廊（4 段。まん中は張り出し）
+      const q = place(r, 9, 13, 8, 8);
+      if (!q) return null;
+      const y0 = q.y;
+      rect(q.x, y0, q.w, 4, 4);                 // 回廊（2 行）と張り出し（2 行）
+      rect(q.x, y0 + 4, q.w, 2, 2);             // 踊り場
+      const steps = [];
+      steps.push(...flight(q.x, y0 + 3, 0, -1, 2, 4, 2), ...flight(q.x + 1, y0 + 3, 0, -1, 2, 4, 2));                    // 左の階段
+      steps.push(...flight(q.x + q.w - 1, y0 + 3, 0, -1, 2, 4, 2), ...flight(q.x + q.w - 2, y0 + 3, 0, -1, 2, 4, 2));    // 右の階段
+      const cw = q.w >= 12 ? 5 : 3;
+      const cx0 = q.x + Math.floor((q.w - cw) / 2);
+      for (let x = cx0; x < cx0 + cw; x++) steps.push(...flight(x, y0 + 7, 0, -1, 0, 2, 2));   // 中央の階段
+      const perch = [];
+      for (let x = q.x + 2; x < q.x + q.w - 2; x++) perch.push({ x, y: y0 + 3 });   // 張り出しの手前のふち
+      return { ...q, steps, perch, landing: { y: y0 + 4, h: 2 }, top: 4 };
+    },
+    loft(r) {
+      // 梯子のロフト：5 段の高い台。南の壁に立てかけた梯子でしか上れない（飛び降りるのは、どこからでも）
+      const q = place(r, 3, 5, 2, 3);
+      if (!q) return null;
+      rect(q.x, q.y, q.w, q.h, 5);
+      const lx = q.x + Math.floor(q.w / 2);
+      const lad = ladder(lx, q.y + q.h, 0, -1, 0, 5);
+      return { ...q, steps: [lad], ladders: [lad], perch: frontPerch(q, q.y + q.h - 1), top: 5 };
     }
   };
   const rooms2 = [...order].sort((a, b) => b.w * b.h - a.w * a.h + (rnd() - 0.5) * 6);
@@ -155,8 +223,10 @@ export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R,
       const got = BUILD[kind]?.(r);
       if (!got) continue;
       mark(got.x, got.y, got.w, got.h);
+      for (const l of got.ladders ?? []) used[at(l.x, l.y)] = 1;
       usedKinds.set(kind, (usedKinds.get(kind) ?? 0) + 1);
       const o = { kind, ...got, room: r };
+      r.structure = kind;
       out.structures.push(o);
       if (got.perch?.length) out.daises.push(o);   // 狙撃の位置（exploration.setupRelief）
       if (kind === 'ziggurat') out.hills.push(o);
@@ -164,6 +234,7 @@ export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R,
     }
   }
   if (out.structures.length || out.basement) out.height = height;
+  if (onlyStructures) return out;
   // 天井の高い広間（2026-12-02）：大きな部屋のまわりの壁を高く（見た目だけ。ui の壁の高さ ×wallMul）。まん中にシャンデリア
   const tallP = R.tall?.[stageId] ?? 0;
   if (tallP > 0 && rnd() < tallP) {
@@ -219,7 +290,7 @@ export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R,
  *   地下室の奥の 2 列：牢の中（いちばん奥）と、鉄格子・仕切りの列。牢は 2 マスずつ（3 列ごとに仕切りの壁）
  * @returns {object|null} { x, y, w, h（地下室の四角）, cx, cy（泉）, steps, cells, depth, tiles（地下室と階段のマス） }
  */
-function carveCellar({ w, h, tiles, deco, rooms, start, stairs, height, used, rnd, BM }) {
+function carveCellar({ w, h, tiles, deco, rooms, start, stairs, height, used, rnd, BM, meta = null }) {
   const at = (x, y) => y * w + x;
   const L = BM.stairLen ?? 3;
   const depth = BM.depth ?? 6;
@@ -276,6 +347,7 @@ function carveCellar({ w, h, tiles, deco, rooms, start, stairs, height, used, rn
           tiles[at(p.x, p.y)] = TILE.FLOOR;
           deco[at(p.x, p.y)] = DECO.STEPS;
           height[at(p.x, p.y)] = -Math.round(per * k);
+          meta?.set(at(p.x, p.y), { top: -Math.round(per * k), bot: -Math.round(per * (k + 1)), dx: fx, dy: fy });   // 2026-12-03：段の向き（地下室へ下りる）
           steps.push(p);
         }
         const cells = [];

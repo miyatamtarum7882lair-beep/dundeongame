@@ -6,7 +6,7 @@ import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { generateFloor, TILE, DECO } from '../src/dungeon/generate.js';
 import { FloorMap } from '../src/dungeon/floorMap.js';
-import { stairAt } from '../src/dungeon/levels.js';
+import { stairAt, climbOk } from '../src/dungeon/levels.js';
 
 const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 let hills = 0;
@@ -39,8 +39,7 @@ for (const st of ['dungeon', 'meadow', 'district', 'brothel']) {
           const nx = x + dx;
           const ny = y + dy;
           if (!floor(nx, ny) || seen[ny * g.w + nx]) continue;
-          const fromStair = isStep(x, y) && (stairAt(m, x, y)?.top ?? H(x, y)) >= H(nx, ny);
-          if (useH && H(nx, ny) > H(x, y) && !isStep(nx, ny) && !fromStair) continue;
+          if (useH && !climbOk(m, x, y, nx, ny)) continue;   // 2026-12-03：段・梯子のきまり（dungeon/levels.js）
           seen[ny * g.w + nx] = 1;
           q.push([nx, ny]);
         }
@@ -52,18 +51,18 @@ for (const st of ['dungeon', 'meadow', 'district', 'brothel']) {
     for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
       if (flat[y * g.w + x]) assert.ok(seen[y * g.w + x], `${st} seed ${s}：起伏で行けなくなった床 (${x},${y}) 高さ ${H(x, y)}`);
     }
-    // 丘：まん中は 2 段・段は 0→1 と 1→2
+    // 丘（階段ピラミッド）：輪ごとに 2 段。段は 0→2・2→4（2026-12-03：高低差を大きく）
     for (const hl of g.relief.hills) {
-      assert.equal(H(hl.x + 1, hl.y + 1), 2, '丘のまん中は 2 段');
+      assert.equal(H(hl.x + 1, hl.y + 1), 4, '丘の 2 つ目の輪は 4 段');
       const [s1, s2] = hl.steps;
-      assert.deepEqual([stairAt(m, s1.x, s1.y)?.top, stairAt(m, s1.x, s1.y)?.bot], [1, 0], '外の段：0 → 1');
-      assert.deepEqual([stairAt(m, s2.x, s2.y)?.top, stairAt(m, s2.x, s2.y)?.bot], [2, 1], '内の段：1 → 2');
+      assert.deepEqual([stairAt(m, s1.x, s1.y)?.top, stairAt(m, s1.x, s1.y)?.bot], [2, 0], '外の段：0 → 2');
+      assert.deepEqual([stairAt(m, s2.x, s2.y)?.top, stairAt(m, s2.x, s2.y)?.bot], [4, 2], '内の段：2 → 4');
     }
   }
 }
 assert.ok(hills > 0, '丘が出る');
 assert.equal(hollowN, 0, '小さな窪地は、もう無い');
-for (const k of ['dais', 'terrace', 'arena', 'ziggurat', 'mezzanine', 'bridge']) assert.ok(kinds[k] > 0, `大きな立体構造「${k}」が出る（${JSON.stringify(kinds)}）`);
+for (const k of ['dais', 'terrace', 'arena', 'ziggurat', 'mezzanine', 'bridge', 'imperial', 'loft']) assert.ok(kinds[k] > 0, `大きな立体構造「${k}」が出る（${JSON.stringify(kinds)}）`);
 console.log('structures', JSON.stringify(kinds));
 assert.ok(halls > 0, '天井の高い広間が出る');
 assert.ok(ambush > 0, '挟み撃ちの通路が出る');
@@ -81,10 +80,10 @@ assert.ok(ambush > 0, '挟み撃ちの通路が出る');
     if (!m.height) continue;
     let ring = null;
     for (let y = 1; y < m.h - 1 && !ring; y++) for (let x = 1; x < m.w - 1 && !ring; x++) {
-      if (m.heightAt(x, y) === 1 && m.decoAt(x, y) !== DECO.STEPS && m.heightAt(x, y + 1) === 2 && m.decoAt(x, y + 1) !== DECO.STEPS) ring = { x, y };
+      if (m.heightAt(x, y) === 2 && m.decoAt(x, y) !== DECO.STEPS && m.heightAt(x, y + 1) === 4 && m.decoAt(x, y + 1) !== DECO.STEPS) ring = { x, y };
     }
     if (!ring) continue;
-    assert.ok(exp.heightBlock(ring.x, ring.y, ring.x, ring.y + 1), '輪（1 段）から、段でないところでは 2 段へ上れない');
+    assert.ok(exp.heightBlock(ring.x, ring.y, ring.x, ring.y + 1), '輪（2 段）から、段でないところでは 4 段へ上れない');
     assert.ok(!exp.heightBlock(ring.x, ring.y + 1, ring.x, ring.y), '飛び降りるのは、どこからでも');
     done = true;
   }

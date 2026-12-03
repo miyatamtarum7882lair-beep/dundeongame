@@ -102,8 +102,9 @@ export const viewZoom = {
     const gg = c.getContext('2d');
     gg.setTransform(1, 0, 0, 1, 0, 0);
     gg.clearRect(0, 0, c.width, c.height);
-    gg.setTransform(k, 0, 0, k, -bd.x0 * k, -bd.y0 * k);
-    gg.__ground = { g, ox: bd.x0, oy: bd.y0, k, lw, lh, texts: [] };
+    const sh = persp.tileShift ?? 0;   // 2026-12-03：マスの絵は半マス南（キャラはマスの真ん中に立つ。dungeonView.drawPersp）
+    gg.setTransform(k, 0, 0, k, -bd.x0 * k, (sh - bd.y0) * k);
+    gg.__ground = { g, ox: bd.x0, oy: bd.y0, k, lw, lh, texts: [], sh };
     return gg;
   },
   /** 地面の重ね描きを終える（遠近なら、床の絵を g に貼って、あとから文字） */
@@ -121,7 +122,7 @@ export const viewZoom = {
   textAt(g, x, y, fn) {
     if (g.__ground) {
       const G = g.__ground;
-      G.texts.push(() => { const p = this.apply({ x, y }); G.g.save(); fn(G.g, p.x, p.y); G.g.restore(); });
+      G.texts.push(() => { const p = this.apply({ x, y: y + (G.sh ?? 0) }); G.g.save(); fn(G.g, p.x, p.y); G.g.restore(); });
       return;
     }
     g.save();

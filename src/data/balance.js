@@ -325,7 +325,7 @@ export const B = deepFreeze(withStage1Rework({
     startLevel: 3000, rescueLevel: 1000,
     // 救出の階（2026-12-03）：ritualTurns ターンごとに果てさせられる・guards 見張りの数（guardWake マスまで近づくと動く）・clueEvery ターンごとに声の手がかり・
     //   取り戻したあと weakTurns ターンとろけている（1 番おきにしか歩けない・加護も魔法もなし・狙われやすさ ×weakHuntMul）・heroMp 我慢が戻る・kegareRelief 穢れが薄れる
-    rescue: { ritualTurns: 9, guards: 2, guardWake: 4, clueEvery: 3, weakTurns: 6, weakHuntMul: 2, heroMp: 0.1, kegareRelief: 5 },
+    rescue: { ritualTurns: 50, guards: 2, guardWake: 4, clueEvery: 3, weakTurns: 6, weakHuntMul: 2, heroMp: 0.1, kegareRelief: 5 },
     // 魔女と魔法使いちゃん（2026-12-03）：species 魔女の子。魔女の側に大きな得
     //   共鳴（resRange マス以内・捕まえている）：魔法を唱える確率 ×resMagicMul・射程 +resRange2・間をとばす resCdSkip・技の威力 ×resPower
     //   横取り：力の魔法を、hijackRange マス以内の魔女に hijackChance（＋穢れ）で奪われる（魔女 ×hijackBoost、hijackMax 回まで）
@@ -337,6 +337,8 @@ export const B = deepFreeze(withStage1Rework({
       huntMul: 2.5, drainMul: 1.8, siphonHeal: 0.05, siphonPer: 0.05, siphonMax: 1.6,
       jointEvery: 3, jointRange: 8, jointRate: 0.2, jointCharm: 2, jointShrink: 3, jointKegare: 3,
       learnBoost: 1.4, learnTough: 1.3, learnMagicMul: 1.6, learnCdSkip: 0.6 },
+    // climaxTurns（2026-12-03）：捕まっているあいだ、このターン数ごとに果てさせられる（時間ではなくターン。魔女・✿の子・穢れで速まる）
+    climaxTurns: 50,
     climax: { levelLoss: 1000, spill: 6, kegare: 10, webPts: { charm: 2, cruel: 2, tease: 2 }, heroMp: 0.03 },
     drainSec: 35, rescueDrainSec: 80, rescueMinDist: 10, rescueMaxDist: 24, shockMp: 0.1, warnEvery: 10, dodgeStep: 0.5,
     priest: { every: 12, range: 3, buffTurns: 6, drainMul: 0.8 },
@@ -402,15 +404,17 @@ export const B = deepFreeze(withStage1Rework({
     stages: ['dungeon', 'meadow', 'district', 'brothel'],
     daisMaxW: 7, daisMaxH: 4,
     // 2026-12-03：大きな立体構造（dungeon/terrainRelief.js）。chance：階に置く確率・min〜max：数・weights：種類ごとの出やすさ（ステージごと）
+    //   2026-12-03：高低差をかなり大きく（1 階ぶん＝ 4 段）。imperial 大階段（踊り場と回廊）・loft 梯子のロフトを足し、数も増やした。mansion：屋敷（部屋の置き物より先に置く）
     structures: {
-      chance: { dungeon: 0.95, meadow: 0.95, district: 0.9, brothel: 0.9 },
-      min: { dungeon: 2, meadow: 2, district: 1, brothel: 2 },
-      max: { dungeon: 4, meadow: 4, district: 3, brothel: 3 },
+      chance: { dungeon: 1, meadow: 1, district: 0.95, brothel: 0.95, mansion: 1 },
+      min: { dungeon: 3, meadow: 3, district: 2, brothel: 3, mansion: 4 },
+      max: { dungeon: 5, meadow: 5, district: 4, brothel: 4, mansion: 7 },
       weights: {
-        dungeon: { dais: 1, terrace: 1.2, arena: 1.2, ziggurat: 1, mezzanine: 1.2, bridge: 1 },
-        meadow: { dais: 0.8, terrace: 1.5, arena: 1, ziggurat: 1.6, mezzanine: 0.4, bridge: 0.8 },
-        district: { dais: 1, terrace: 1.2, arena: 0.8, ziggurat: 0.6, mezzanine: 1.4, bridge: 1.3 },
-        brothel: { dais: 1.2, terrace: 1, arena: 1.2, ziggurat: 0.6, mezzanine: 1.5, bridge: 1 }
+        dungeon: { dais: 1, terrace: 1.2, arena: 1.2, ziggurat: 1, mezzanine: 1.2, bridge: 1, imperial: 1, loft: 1 },
+        meadow: { dais: 0.8, terrace: 1.5, arena: 1, ziggurat: 1.6, mezzanine: 0.4, bridge: 0.8, imperial: 0.3, loft: 0.8 },
+        district: { dais: 1, terrace: 1.2, arena: 0.8, ziggurat: 0.6, mezzanine: 1.4, bridge: 1.3, imperial: 0.8, loft: 1.2 },
+        brothel: { dais: 1.2, terrace: 1, arena: 1.2, ziggurat: 0.6, mezzanine: 1.5, bridge: 1, imperial: 1.2, loft: 1 },
+        mansion: { dais: 0.8, terrace: 0.9, arena: 0.5, ziggurat: 0.3, mezzanine: 1.6, bridge: 1.3, imperial: 2.2, loft: 1.4 }
       }
     },
     // 2026-12-02：天井の高い広間（まわりの壁が高い・シャンデリア）。ステージごとの出やすさ（丘は、2026-12-03 から structures の ziggurat に）
@@ -2309,36 +2313,36 @@ export const B = deepFreeze(withStage1Rework({
       //   （始まりの部屋だけは客室。部屋は大きめ：dungeon）。1 階（玄関）と最後の階（主の間）は、いままでどおり棟のくじ
       terrainChoices: 2,
       terrains: {
-        bath: { weight: 1, label: '大浴場', icon: '♨', color: '#9fd6ff', desc: 'どの部屋も湯船と湯気。湯気を歩くと、のぼせがたまる。真ん中の源泉は捧げの泉', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
-        shrine: { weight: 1, label: '狐の社', icon: '⛩', color: '#ff6a4a', desc: '鳥居が並ぶ社の階。鳥居を踏むと、別の鳥居へ化かされて飛ぶ。狐が多い', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
-        lab: { weight: 1, label: '魔女の研究室', icon: '⚗', color: '#9b6bff', desc: 'どの部屋にも魔法陣と大釜。魔法陣を踏むと体が変わり、大釜へ運ばれると煮られる', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
-        library: { weight: 1, label: '書庫', icon: '▤', color: '#c9a07a', desc: '本棚の列が、ときどき 1 マスずれる。道が変わって、見通しが悪い', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
-        garden: { weight: 1, label: '庭園', icon: '✿', color: '#8fd06a', desc: '生け垣と花壇の庭。花を踏むと甘い香りで濃くなる。噴水は捧げの泉', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
-        greenhouse: { weight: 1, label: '温室', icon: '❀', color: '#6fc070', desc: '蔓の床が足に巻きつく。花の香りが満ちている', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
-        ballroom: { weight: 1, label: '舞踏室', icon: '♪', color: '#ffd36b', desc: '広いダンスフロア。となりの子に手を取られると、くるりと回されて見とれる', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
-        music: { weight: 1, label: '音楽室', icon: '♫', color: '#d8b8ff', desc: '子守歌が流れる。歩かないと眠くなり、たまると寝落ち', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
-        chapel: { weight: 1, label: '礼拝堂', icon: '✝', color: '#ffe6a0', desc: '告解室に入ると、懺悔が終わるまで出られない', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
-        punish: { weight: 1, label: 'お仕置き部屋', icon: '⛓', color: '#ff4fa3', desc: 'ハートの檻と引き寄せの鎖の罠が、床に隠れている', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
-        kitchen: { weight: 1, label: '厨房', icon: '☕', color: '#f0e0c8', desc: 'クリームのぬるぬる床。滑ると、おっぱいに飛びこんでしまう', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
-        laundry: { weight: 1, label: '洗濯場', icon: '≋', color: '#c9d6e0', desc: 'シーツの陰から抱きつかれて、くるまれる', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
-        portrait: { weight: 1, label: '肖像画の回廊', icon: '▣', color: '#c9a24a', desc: '肖像画が並ぶ回廊。まっすぐ並ぶと、肖像画がウインクを撃ってくる', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
-        clock: { weight: 1, label: '時計塔', icon: '◷', color: '#c9a24a', desc: '振り子の床では時間がゆっくり。鐘が鳴ると、階じゅうに知られる', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } },
-        dining: { weight: 1, label: '大食堂', icon: '☗', color: '#d8cfd8', desc: '椅子に座ると我慢が戻るが、「あーん」で口から吸われる', dungeon: { rooms: { min: 7, max: 9, attempts: 180, minSize: 8, maxSize: 12 } } }
+        bath: { weight: 1, label: '大浴場', icon: '♨', color: '#9fd6ff', desc: 'どの部屋も湯船と湯気。湯気を歩くと、のぼせがたまる。真ん中の源泉は捧げの泉', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
+        shrine: { weight: 1, label: '狐の社', icon: '⛩', color: '#ff6a4a', desc: '鳥居が並ぶ社の階。鳥居を踏むと、別の鳥居へ化かされて飛ぶ。狐が多い', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
+        lab: { weight: 1, label: '魔女の研究室', icon: '⚗', color: '#9b6bff', desc: 'どの部屋にも魔法陣と大釜。魔法陣を踏むと体が変わり、大釜へ運ばれると煮られる', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
+        library: { weight: 1, label: '書庫', icon: '▤', color: '#c9a07a', desc: '本棚の列が、ときどき 1 マスずれる。道が変わって、見通しが悪い', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
+        garden: { weight: 1, label: '庭園', icon: '✿', color: '#8fd06a', desc: '生け垣と花壇の庭。花を踏むと甘い香りで濃くなる。噴水は捧げの泉', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
+        greenhouse: { weight: 1, label: '温室', icon: '❀', color: '#6fc070', desc: '蔓の床が足に巻きつく。花の香りが満ちている', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
+        ballroom: { weight: 1, label: '舞踏室', icon: '♪', color: '#ffd36b', desc: '広いダンスフロア。となりの子に手を取られると、くるりと回されて見とれる', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
+        music: { weight: 1, label: '音楽室', icon: '♫', color: '#d8b8ff', desc: '子守歌が流れる。歩かないと眠くなり、たまると寝落ち', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
+        chapel: { weight: 1, label: '礼拝堂', icon: '✝', color: '#ffe6a0', desc: '告解室に入ると、懺悔が終わるまで出られない', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
+        punish: { weight: 1, label: 'お仕置き部屋', icon: '⛓', color: '#ff4fa3', desc: 'ハートの檻と引き寄せの鎖の罠が、床に隠れている', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
+        kitchen: { weight: 1, label: '厨房', icon: '☕', color: '#f0e0c8', desc: 'クリームのぬるぬる床。滑ると、おっぱいに飛びこんでしまう', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
+        laundry: { weight: 1, label: '洗濯場', icon: '≋', color: '#c9d6e0', desc: 'シーツの陰から抱きつかれて、くるまれる', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
+        portrait: { weight: 1, label: '肖像画の回廊', icon: '▣', color: '#c9a24a', desc: '肖像画が並ぶ回廊。まっすぐ並ぶと、肖像画がウインクを撃ってくる', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
+        clock: { weight: 1, label: '時計塔', icon: '◷', color: '#c9a24a', desc: '振り子の床では時間がゆっくり。鐘が鳴ると、階じゅうに知られる', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
+        dining: { weight: 1, label: '大食堂', icon: '☗', color: '#d8cfd8', desc: '椅子に座ると我慢が戻るが、「あーん」で口から吸われる', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } }
       },
       // 強敵：大娼館と同じく、1 階から、1 階に 2 体まで
       strong: { minFloor: 1, maxPerFloor: 2, guarantee: [], guaranteeChance: 0.5 },
       dungeon: {
         layout: 'mansion',
-        width: 64,
-        height: 46,
+        width: 84,    // 2026-12-03：大階段・中二階を置けるよう、広く（前は 64 × 46）
+        height: 60,
         floorsPerDungeon: 6,
         hpPerFloor: 0.2,
         fovRadius: 7,
-        rooms: { min: 9, max: 12, attempts: 160, minSize: 6, maxSize: 10 },
-        halls: { min: 0, max: 1, minW: 12, maxW: 15, minH: 9, maxH: 11 },
+        rooms: { min: 11, max: 15, attempts: 220, minSize: 7, maxSize: 12 },
+        halls: { min: 1, max: 2, minW: 14, maxW: 18, minH: 11, maxH: 13 },   // 2026-12-03：大階段の広間
         corridorWidth: { min: 2, max: 2 },
         extraCorridorRate: 0.35,
-        enemiesPerFloor: { min: 5, max: 7, perFloor: 0.4 },   // 部屋が多いので、大娼館より少し多め
+        enemiesPerFloor: { min: 7, max: 9, perFloor: 0.4 },   // 部屋が多いので、大娼館より少し多め（2026-12-03：広くなったぶん +2）
         packSize: { min: 1, max: 2 },
         reinforce: { everyTurns: 26, maxEnemies: 10, minPathDist: 10 },
         aggroRange: 9

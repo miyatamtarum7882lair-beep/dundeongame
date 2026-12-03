@@ -73,12 +73,7 @@ export function drawStairPersp(g, P, x0, y0, T, RH, st, { alpha = 1, dim = false
     const southEdge = s.by >= y0 + T - 0.01;
     if (!southEdge || open.s || s.h > 0) face(g, [G(s.ax, s.by, s.h), G(s.bx, s.by, s.h), G(s.bx, s.by, base), G(s.ax, s.by, base)], st.dy === 1 ? riser : side);
   }
-  if (dim) {
-    const a = P.ground(x0, y0, hi);
-    const b = P.ground(x0 + T, y0 + T, base);
-    g.fillStyle = 'rgba(0,0,0,0.45)';
-    g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
-  }
+  if (dim) shadeBoxPersp(g, P, x0, y0, x0 + T, y0 + T, base, hi, 'rgba(0,0,0,0.45)');   // 2026-12-03：段の輪郭で
   g.restore();
 }
 
@@ -116,4 +111,149 @@ export function drawPitPersp(g, P, x0, y0, T, D, { cap = null, walls = {}, dim =
     g.fillRect(a.x, a.y, pts[1].x - a.x, Math.max(1, 1.5 * a.s));
   }
   g.restore();
+}
+
+// ---- 2026-12-03：見えていない所の暗さ・梯子・段差の影 ----
+
+/** 点の凸包（反時計回り） */
+function hull(pts) {
+  const p = pts.map((q) => ({ x: q.x, y: q.y })).sort((a, b) => a.x - b.x || a.y - b.y);
+  if (p.length < 3) return p;
+  const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const lo = [];
+  for (const q of p) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  const up = [];
+  for (let i = p.length - 1; i >= 0; i--) { const q = p[i]; while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+
+/**
+ * 箱（ax..bx × ay..by、高さ h0..h1）の、画面の輪郭をぬる（2026-12-03）。
+ *   見えていない所を暗くするのに使う（前は画面の四角でぬっていたので、箱の外の床まで黒い板のように暗くなっていた）
+ */
+export function shadeBoxPersp(g, P, ax, ay, bx, by, h0, h1, color = 'rgba(0,0,0,0.5)') {
+  const pts = [];
+  for (const h of [h0, h1]) for (const [x, y] of [[ax, ay], [bx, ay], [bx, by], [ax, by]]) {
+    const q = P.ground(x, y, h);
+    if (q.z > 1) pts.push(q);
+  }
+  const hp = hull(pts);
+  if (hp.length < 3) return;
+  g.fillStyle = color;
+  g.beginPath();
+  g.moveTo(hp[0].x, hp[0].y);
+  for (let k = 1; k < hp.length; k++) g.lineTo(hp[k].x, hp[k].y);
+  g.closePath();
+  g.fill();
+}
+
+/**
+ * 梯子 1 マス（2026-12-03）：高い台（-dx, -dy の向き）の壁に立てかけた木の梯子。st：{ top, bot, dx, dy }。
+ *   足は、マスの手前寄り。上は、台のふち（壁の面）にかかる
+ */
+export function drawLadderPersp(g, P, x0, y0, T, RH, st, { dim = false, rail = '#8a5a3a', rung = '#c9965a', glow = '#ffd6a0' } = {}) {
+  const ux = -st.dx;
+  const uy = -st.dy;
+  const hb = st.bot * RH;
+  const ht = st.top * RH + 14;
+  // 壁の面の位置（台のある側の、マスのふち）と、足の位置（そこから手前へ）
+  const wallX = ux > 0 ? x0 + T : ux < 0 ? x0 : null;
+  const wallY = uy > 0 ? y0 + T : uy < 0 ? y0 : null;
+  const lean = T * 0.32;
+  const railsAt = (k) => {   // k：0〜1（横の位置）
+    if (wallY != null) {
+      const x = x0 + T * (0.22 + 0.56 * k);
+      return { top: { x, y: wallY + uy * -2 }, foot: { x, y: wallY - uy * lean } };
+    }
+    const y = y0 + T * (0.22 + 0.56 * k);
+    return { top: { x: wallX + ux * -2, y }, foot: { x: wallX - ux * lean, y } };
+  };
+  const L = railsAt(0);
+  const R = railsAt(1);
+  g.save();
+  // 影（床に、細い帯）
+  const s0 = P.ground(L.foot.x, L.foot.y, hb);
+  const s1 = P.ground(R.foot.x, R.foot.y, hb);
+  g.fillStyle = 'rgba(20,0,20,0.35)';
+  g.fillRect(Math.min(s0.x, s1.x) - 3 * s0.s, s0.y - 2 * s0.s, Math.abs(s1.x - s0.x) + 6 * s0.s, 5 * s0.s);
+  const at = (side, v) => {   // 柱の上の点（v：0 足もと 〜 1 上）
+    const fx = side.foot.x + (side.top.x - side.foot.x) * v;
+    const fy = side.foot.y + (side.top.y - side.foot.y) * v;
+    return P.ground(fx, fy, hb + (ht - hb) * v);
+  };
+  // 段（横木）
+  const n = Math.max(3, Math.round((ht - hb) / 16));
+  for (let k = 1; k < n; k++) {
+    const v = k / n;
+    const a = at(L, v);
+    const b = at(R, v);
+    g.strokeStyle = rung;
+    g.lineWidth = Math.max(1.5, 4 * a.s);
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+    g.strokeStyle = 'rgba(255,240,220,0.35)';
+    g.lineWidth = Math.max(1, 1.2 * a.s);
+    g.beginPath(); g.moveTo(a.x, a.y - 1.5 * a.s); g.lineTo(b.x, b.y - 1.5 * a.s); g.stroke();
+  }
+  // 柱
+  for (const side of [L, R]) {
+    const a = at(side, 0);
+    const b = at(side, 1);
+    g.strokeStyle = rail;
+    g.lineWidth = Math.max(2, 6 * a.s);
+    g.lineCap = 'round';
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+    g.strokeStyle = glow;
+    g.globalAlpha = 0.35;
+    g.lineWidth = Math.max(1, 1.5 * a.s);
+    g.beginPath(); g.moveTo(a.x - 1.5 * a.s, a.y); g.lineTo(b.x - 1.5 * b.s, b.y); g.stroke();
+    g.globalAlpha = 1;
+  }
+  // 上のかぎ（ハート形の金具）
+  for (const side of [L, R]) {
+    const b = at(side, 1);
+    g.fillStyle = '#ff7ab8';
+    const r = 3.2 * b.s;
+    g.beginPath();
+    g.moveTo(b.x, b.y + r * 1.2);
+    g.bezierCurveTo(b.x - r * 2, b.y - r * 0.2, b.x - r * 0.8, b.y - r * 1.6, b.x, b.y - r * 0.5);
+    g.bezierCurveTo(b.x + r * 0.8, b.y - r * 1.6, b.x + r * 2, b.y - r * 0.2, b.x, b.y + r * 1.2);
+    g.fill();
+  }
+  if (dim) {
+    const a = at(L, 0);
+    const b = at(R, 1);
+    shadeBoxPersp(g, P, Math.min(L.foot.x, R.top.x), Math.min(L.top.y, L.foot.y), Math.max(R.foot.x, R.top.x), Math.max(L.top.y, L.foot.y), hb, ht, 'rgba(0,0,0,0.45)');
+    void a; void b;
+  }
+  g.restore();
+}
+
+/**
+ * 段差の影（2026-12-03）：真上から描いた床の絵に、となりの高い所（壁のような段差）の足もとの影を、ふちに沿って落とす。
+ *   lv：このマスの高さ。hi(dx, dy)：となりの高さ（無ければ null）。光は左上の奥から（北と西の段差が、濃い影を落とす）
+ */
+export function paintLevelShade(g, px, py, T, lv, hi) {
+  const edge = (dx, dy, strength) => {
+    const n = hi(dx, dy);
+    if (n == null || n <= lv) return;
+    const k = Math.min(1, (n - lv) / 4);
+    const a = (0.18 + 0.32 * k) * strength;
+    const w = T * (0.22 + 0.3 * k);
+    let gr;
+    if (dy < 0) { gr = g.createLinearGradient(0, py, 0, py + w); g.fillStyle = gr; }
+    else if (dy > 0) { gr = g.createLinearGradient(0, py + T, 0, py + T - w); }
+    else if (dx < 0) { gr = g.createLinearGradient(px, 0, px + w, 0); }
+    else { gr = g.createLinearGradient(px + T, 0, px + T - w, 0); }
+    gr.addColorStop(0, `rgba(12,2,18,${a.toFixed(3)})`);
+    gr.addColorStop(1, 'rgba(12,2,18,0)');
+    g.fillStyle = gr;
+    if (dy < 0) g.fillRect(px, py, T, w);
+    else if (dy > 0) g.fillRect(px, py + T - w, T, w);
+    else if (dx < 0) g.fillRect(px, py, w, T);
+    else g.fillRect(px + T - w, py, w, T);
+  };
+  edge(0, -1, 1);     // 奥（北）の段差の足もと
+  edge(-1, 0, 0.85);  // 左（西）
+  edge(1, 0, 0.6);    // 右（東）
+  edge(0, 1, 0.35);   // 手前（南）：ほんのり
 }

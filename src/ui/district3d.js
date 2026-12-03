@@ -89,18 +89,20 @@ function paintFlat(g, P, src, x0, y0, T, h) {
 }
 
 /** 箱（高さ H）：横の面（カメラ側）・上面（cap）・手前の面（face。高さ 1 段ぶんの絵を、stories 段に重ねる） */
-export function drawBox(g, P, x0, y0, T, H, { cap, face, faceColor, sideColor, showW, showE, showS, stories = 1, inset = 0 }) {
+//   baseW・baseE・baseS（2026-12-03）：その面の下の端の高さ（となりの台の上まで。ふつうは 0）
+export function drawBox(g, P, x0, y0, T, H, { cap, face, faceColor, sideColor, showW, showE, showS, stories = 1, inset = 0, baseW = 0, baseE = 0, baseS = 0 }) {
   const ax = x0 + inset;
   const bx = x0 + T - inset;
   const ay = y0 + inset;
   const by = y0 + T - inset;
-  const side = (sx) => {
-    const a = P.ground(sx, ay, H), b = P.ground(sx, by, H), c = P.ground(sx, by, 0), d = P.ground(sx, ay, 0);
+  const side = (sx, b0 = 0) => {
+    if (b0 >= H) return;
+    const a = P.ground(sx, ay, H), b = P.ground(sx, by, H), c = P.ground(sx, by, b0), d = P.ground(sx, ay, b0);
     g.fillStyle = sideColor;
     g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c.x, c.y); g.lineTo(d.x, d.y); g.closePath(); g.fill();
   };
-  if (showW && P.tx < ax) side(ax);
-  if (showE && P.tx > bx) side(bx);
+  if (showW && P.tx < ax) side(ax, baseW);
+  if (showE && P.tx > bx) side(bx, baseE);
   if (cap) {
     if (inset) {
       for (let k = 0; k < 4; k++) {
@@ -110,9 +112,9 @@ export function drawBox(g, P, x0, y0, T, H, { cap, face, faceColor, sideColor, s
       }
     } else paintFlat(g, P, cap, x0, y0, T, H);
   }
-  if (showS) {
+  if (showS && baseS < H) {
     const tl = P.ground(ax, by, H);
-    const br = P.ground(bx, by, 0);
+    const br = P.ground(bx, by, baseS);
     if (face) {
       const hh = (br.y - tl.y) / stories;
       for (let k = 0; k < stories; k++) g.drawImage(face, tl.x, tl.y + hh * k, br.x - tl.x, hh + 0.6);

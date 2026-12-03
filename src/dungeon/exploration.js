@@ -27,7 +27,7 @@ import { COMPANIONS } from '../data/companions.js';
 import { EXTRA_PROPS } from './baseMap.js';
 import { ALTAR_ATTRS } from '../battle/combatPartAltar.js';
 import { isShooter } from '../data/girlShots.js';
-import { stairAt } from './levels.js';
+import { stairAt, climbOk, ladderAt } from './levels.js';
 import { rollBrothelOrder, brothelFloorOf } from '../data/brothelFloors.js';
 import { FloorMap } from './floorMap.js';
 import { Unit } from './unit.js';
@@ -189,6 +189,7 @@ export class Exploration extends Emitter {
       for (const u of this.units) if (u.kind === 'enemy' && u.decoyOf == null && !u.pairSpawned) this.countSpawnSeen(u.speciesId);
     }
     this.ambushes = [];
+    this.structures = arena ? [] : gen.relief?.structures ?? [];   // 大きな立体構造（2026-12-03。大階段・中二階・梯子のロフト など）
     this.cellar = arena ? null : gen.relief?.basement ?? null;   // 地下室（2026-12-02。combatCellar.js）
     if (!arena && gen.relief) this.setupRelief(gen);   // 狩り場の起伏（2026-12-02）：高台の狙撃・挟み撃ちの通路（冒険者・待ち伏せより先に）
     if (!arena && !gen.boss) {
@@ -1833,14 +1834,14 @@ export class Exploration extends Emitter {
       const u = this.unitAt(x, y);
       return !u || u.kind === 'ally' || (u.kind === 'adventurer' && !u.adv.binders.length && !(u.adv.down > 0)) || u === hero;
     };
-    const dist = bfsDistances(w, this.map.h, pass, t.tx, t.ty);
+    const dist = this.climbDistances(pass, t.tx, t.ty);   // 2026-12-03：段差（上るのは段・梯子から）を守る道
     let best = null;
     for (const dir of DIRS8) {
       const nx = hero.tx + dir.dx;
       const ny = hero.ty + dir.dy;
       if (nx < 0 || ny < 0 || nx >= w || ny >= this.map.h) continue;
       const dv = dist[ny * w + nx];
-      if (dv < 0 || !canStep(this.walk, hero.tx, hero.ty, dir.dx, dir.dy)) continue;
+      if (dv < 0 || !canStep(this.walk, hero.tx, hero.ty, dir.dx, dir.dy) || !climbOk(this.map, hero.tx, hero.ty, nx, ny)) continue;
       // 同じ歩数なら、目的地へまっすぐ向かう向き（直線上なら斜めを挟まない）
       const ex = (t.tx - nx) ** 2 + (t.ty - ny) ** 2;
       if (!best || dv < best.dv || (dv === best.dv && ex < best.ex)) best = { dx: dir.dx, dy: dir.dy, dv, ex };
@@ -1873,18 +1874,53 @@ export class Exploration extends Emitter {
     if (!m.height) return false;
     const h0 = m.heightAt(x0, y0);
     const h1 = m.heightAt(x1, y1);
-    const fromStair = m.decoAt(x0, y0) === DECO.STEPS && (stairAt(m, x0, y0)?.top ?? h0) >= h1;   // 2026-12-02：段の上までなら
-    if (h1 > h0 && m.decoAt(x1, y1) !== DECO.STEPS && !fromStair) {
+    // 2026-12-03：上れるかは dungeon/levels.js の climbOk（段は、その上の高さまで・梯子は、立てかけた台へ）
+    if (!climbOk(m, x0, y0, x1, y1)) {
       const hb = this.combat.body(this.hero);
-      this.combat.fx({ type: 'callout', x: hb.x, y: this.combat.head(this.hero).y - 60, text: '段差が高くて、上れない……（段から）', color: '#e8d8ff', size: 15, life: 1.0, rise: 6 });
+      this.combat.fx({ type: 'callout', x: hb.x, y: this.combat.head(this.hero).y - 60, text: '段差が高くて、上れない……（段・梯子から）', color: '#e8d8ff', size: 15, life: 1.0, rise: 6 });
       return true;
     }
-    if (h1 < h0 && m.decoAt(x1, y1) !== DECO.STEPS && m.decoAt(x0, y0) !== DECO.STEPS) {
+    if (ladderAt(m, x0, y0) && h1 > h0) {   // 梯子を上りきった（2026-12-03）
+      this.combat.emit('se', { id: 'heelStep', gain: 0.6 });
+    }
+    const steps = (x, y) => m.decoAt(x, y) === DECO.STEPS || m.decoAt(x, y) === DECO.LADDER;
+    if (h1 < h0 && !steps(x1, y1) && !steps(x0, y0)) {
       const hb = this.combat.body(this.hero);
       this.combat.fx({ type: 'callout', x: hb.x, y: this.combat.head(this.hero).y - 60, text: '飛び降りた', color: '#e8d8ff', size: 14, life: 0.8, rise: 6 });
       this.combat.emit('se', { id: 'heelStep', gain: 0.8 });
     }
     return false;
+  }
+
+  /**
+   * 目的地 (tx, ty) までの歩数（2026-12-03）：段差の決まり（climbOk）を守る。逆向きにたどる（a → b に進めるなら、b から a へ広げる）
+   *   pass：通ってよいマス。行けないマスは -1
+   */
+  climbDistances(pass, tx, ty) {
+    const m = this.map;
+    const w = m.w;
+    const h = m.h;
+    if (!m.height) return bfsDistances(w, h, pass, tx, ty);
+    const dist = new Int16Array(w * h).fill(-1);
+    const queue = new Int32Array(w * h);
+    let head = 0;
+    let tail = 0;
+    dist[ty * w + tx] = 0;
+    queue[tail++] = ty * w + tx;
+    while (head < tail) {
+      const idx = queue[head++];
+      const bx = idx % w;
+      const by = (idx - bx) / w;
+      for (const d of DIRS8) {
+        const ax = bx - d.dx;
+        const ay = by - d.dy;
+        if (ax < 0 || ay < 0 || ax >= w || ay >= h || dist[ay * w + ax] !== -1) continue;
+        if (!pass(ax, ay) || !canStep(pass, ax, ay, d.dx, d.dy) || !climbOk(m, ax, ay, bx, by)) continue;
+        dist[ay * w + ax] = dist[idx] + 1;
+        queue[tail++] = ay * w + ax;
+      }
+    }
+    return dist;
   }
 
   // ---- 主人公の行動 ----

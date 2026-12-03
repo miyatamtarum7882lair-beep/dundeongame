@@ -183,7 +183,7 @@ export const adventurerMethods = {
       if (st.companion) mul *= this.companionDrainMul?.(a) ?? 1;   // 仲間：女の子の弱いところを知っている子・主人公と同時に（2026-12-03）
       // だんだん激しくなる：吸われた割合は（経った時間 / drainSec）^ escalatePow。はじめは少しずつ、終わりほど一気に
       st.elapsed = (st.elapsed ?? 0) + dt * mul;
-      const prog = Math.min(1, st.elapsed / Math.max(1, st.drainSec ?? 50));
+      const prog = st.companion ? Math.min(0.999, (st.heldTurns ?? 0) / (this.companionClimaxTurns?.() ?? 50)) : Math.min(1, st.elapsed / Math.max(1, st.drainSec ?? 50));   // 仲間（2026-12-03）：時間ではなく、捕まっているターンで（companionHeldTurn）
       st.vigor = Math.max(0, 1 - Math.pow(prog, R.escalatePow ?? 1));
       this.npcBindPhaseCheck?.(a, 1 - st.vigor);   // 拘束の段階（2026-12-02。combatNpcAbsorb.js）
       if (st.companion) this.companionBoundTick?.(a, 1 - st.vigor, dt);   // 仲間の喘ぎ（2026-12-03。combatCompanion.js）

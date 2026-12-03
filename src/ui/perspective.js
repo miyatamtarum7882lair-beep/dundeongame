@@ -11,6 +11,9 @@ export const persp = {
   H: 300, D: 380, F: 700,
   a: 0, b: 1, L: 1,
   near: 3, far: 12,    // 描くはば（見る先から、手前 near マス・奥 far マス）
+  // 2026-12-03：マスの絵（床・壁・段）を、キャラの足もとの座標から半マス南へずらす量。キャラ（足もと＝マスの南のふち）が、マスの真ん中に立つ
+  //   ずらすのは、マスの絵だけ（dungeonView.drawPersp・viewZoom.groundBegin・マウスのマス）。キャラ・演出の座標は、そのまま
+  tileShift: 0,
 
   /** カメラの設定（毎フレーム。cfg は balance.render.persp） */
   setup(cfg, lw, lh, tx, ty, T, th = 0) {

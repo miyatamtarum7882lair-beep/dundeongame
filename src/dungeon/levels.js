@@ -3,6 +3,9 @@
 //   屋敷：map.height（-1 低い・0・1 高い）。回廊の手すり（DECO.RAIL）は、回廊と同じ高さの縁
 //   ステージ 1 の吹き抜けの大広間：高さの表は無いが、2 階の回廊（DECO.BALCONY）と手すりを 1 とみる
 //   階段（DECO.STEPS）：まわりの床のいちばん高い所から、いちばん低い所へ下りる段（stairAt）
+//   2026-12-03：大階段・踊り場・梯子（dungeon/terrainRelief.js）。段・梯子の向きと高さは、作るときに決めて map.stairMeta に持つ
+//     （まわりの床から推し量ると、ひらけた床の中の長い階段では、横へ下りる段に見えてしまう）。梯子（DECO.LADDER）は、高い台の壁に立てかける
+//   上れるか（climbOk）：段・梯子の上なら、その上の高さまで。行き先が段なら、その下の高さから。梯子からは、立てかけた台の上へ
 import { TILE, DECO } from './generate.js';
 
 const balconyMaps = new WeakMap();
@@ -45,12 +48,22 @@ export function levelAt(map, x, y) {
 
 const walk = (map, x, y) => inB(map, x, y) && map.tiles[y * map.w + x] !== TILE.WALL;
 
+/** 梯子のマスか（2026-12-03） */
+export function ladderAt(map, x, y) {
+  if (!map || !inB(map, x, y) || map.deco[y * map.w + x] !== DECO.LADDER) return null;
+  const m = map.stairMeta?.get?.(y * map.w + x);
+  return m?.ladder ? m : null;
+}
+
 /**
  * 階段のマス：{ top, bot, dx, dy }（top・bot は高さ。dx, dy は低い側の向き）。段でなければ null
+ *   梯子も同じ形（ladder: true。dx, dy は、台と反対の向き）
  */
 export function stairAt(map, x, y) {
   if (!hasLevels(map) || !inB(map, x, y)) return null;
   const i = y * map.w + x;
+  const meta = map.stairMeta?.get?.(i);   // 2026-12-03：作るときに決めた段・梯子
+  if (meta && (map.deco[i] === DECO.STEPS || map.deco[i] === DECO.LADDER)) return meta;
   if (map.deco[i] !== DECO.STEPS || map.tiles[i] === TILE.STAIRS) return null;
   const own = levelAt(map, x, y);
   const nb = [];
@@ -72,6 +85,32 @@ export function stairAt(map, x, y) {
   // 反対側が高い向きを選ぶ（まっすぐな階段に）
   const best = lows.find((n) => nb.some((m) => m.dx === -n.dx && m.dy === -n.dy && m.h === top)) ?? lows[0];
   return { top, bot, dx: best.dx, dy: best.dy };
+}
+
+/** そのマスに立ったときの、いちばん高い所（段なら段の上） */
+export function standTop(map, x, y) {
+  const st = stairAt(map, x, y);
+  return st ? st.top : levelAt(map, x, y);
+}
+
+/** そのマスへ入るのに要る高さ（段なら段の下） */
+export function standLow(map, x, y) {
+  const st = stairAt(map, x, y);
+  return st ? st.bot : levelAt(map, x, y);
+}
+
+/**
+ * (x0, y0) から (x1, y1) へ、高さの上で進めるか（2026-12-03。主人公の移動・道さがし）。
+ *   低いほうへは、どこからでも（飛び降りる）。高いほうへは、段の上の高さまで。梯子からは、立てかけた台の上へ
+ */
+export function climbOk(map, x0, y0, x1, y1) {
+  if (!hasLevels(map)) return true;
+  const s0 = stairAt(map, x0, y0);
+  const fromTop = s0 ? s0.top : levelAt(map, x0, y0);
+  const toLow = standLow(map, x1, y1);
+  if (toLow <= fromTop) return true;
+  if (s0?.ladder && x1 - x0 === -s0.dx && y1 - y0 === -s0.dy && toLow <= s0.top) return true;
+  return false;
 }
 
 /** その上に立つキャラ・こぼれの持ち上がる高さ（ワールドの量。低い所はマイナス） */

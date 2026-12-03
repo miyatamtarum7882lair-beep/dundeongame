@@ -19,6 +19,7 @@ export class FloorMap {
     this.deco = gen.deco ?? new Uint8Array(this.w * this.h);
     this.tallMask = gen.relief?.tallMask ?? null;   // 天井の高い広間のまわりの壁（2026-12-02。見た目だけ）
     this.halls = gen.relief?.halls ?? [];
+    this.stairMeta = gen.stairMeta ?? gen.relief?.stairMeta ?? null;   // 2026-12-03：作るときに決めた段・梯子の向きと高さ（dungeon/levels.js）
     this.height = gen.height ?? null;   // 高さ（2026-12-01。屋敷の回廊・高台・湯船）：-1 低い・0 ふつう・1 高い   // 地面の飾り（草原の小道・草むら・花畑）
     this.terrain = gen.terrain ?? null;      // ステージ 2 の地形（meadow・forest・riverside・boss）
     this.deadEnds = gen.deadEnds ?? [];      // 行き止まりの奥のマス

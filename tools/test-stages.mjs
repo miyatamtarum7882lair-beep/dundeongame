@@ -196,6 +196,8 @@ console.log('stages / debuff glow: ok');
   const map = exp.map;
   for (const u of exp.units.filter((x) => x !== exp.hero)) exp.removeUnit(u);
   for (let y = 1; y < map.h - 1; y++) for (let x = 1; x < map.w - 1; x++) map.tiles[y * map.w + x] = TILE.FLOOR;
+  map.height?.fill(0);   // 2026-12-03：高低差のない平らな床で
+  map.deco?.fill(0);
   map.explored.fill(1);
   const hero = exp.hero;
   hero.tx = 3;

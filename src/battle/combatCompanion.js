@@ -138,7 +138,8 @@ export const companionMethods = {
     const B = CB(this);
     if (!s) return;
     const turn = ex.turnCount ?? 0;
-    if (st.binders.length) { st.wasBound = true; return; }   // 捕まっている：もがくだけ（吸っている子を叩くと放す）
+    if (st.binders.length) { st.wasBound = true; this.companionHeldTurn(a); return; }   // 捕まっている：もがくだけ（吸っている子を叩くと放す）。climaxTurns ターンごとに果てさせられる（2026-12-03）
+    st.heldTurns = 0;   // 放された：数えなおし
     if (st.peakProg > 0) { this.companionKegareAdd(id, Math.round((CB(this).kegare?.perBind ?? 14) * st.peakProg * (st.loverTouched ? CB(this).lover?.kegareMul ?? 1.5 : 1)), st.loverTouched ? '女の子の弱いところを、知られてしまった' : '捕まって吸われた'); st.peakProg = 0; st.loverTouched = false; }   // 放された：吸われたぶん、穢れる
     if (st.rescue || s.status === 'RESCUE') { st.wasBound = false; this.companionRescued(a); }   // 救出の階：さらった子が放した
     else if (st.wasBound) { st.wasBound = false; this.companionSay(a, 'freed'); }
@@ -425,6 +426,26 @@ export const companionMethods = {
   },
 
   /** 吸い尽くされるまでの秒（穢れが濃いほど、早い） */
+  /** 捕まっている 1 ターン（companionTurn から。2026-12-03）：climaxTurns ターンで果てさせられる。魔女・✿の子・穢れで速まる（救出の儀式は別） */
+  companionHeldTurn(a) {
+    const st = a.adv;
+    if (st.rescue || st.down > 0 || st.abducting) return;
+    const e = st.binders[0];
+    if (!e) return;
+    const k = this.companionKegare(st.companion) / 100;
+    const speed = (this.companionDrainMul?.(a) ?? 1) / Math.max(0.3, 1 - (CB(this).kegare?.drainCut ?? 0.45) * k);
+    st.heldTurns = (st.heldTurns ?? 0) + speed;
+    if (st.heldTurns >= this.companionClimaxTurns()) {
+      st.heldTurns = 0;
+      this.companionClimax(a, e);
+    }
+  },
+
+  /** 果てさせられるまでのターン数 */
+  companionClimaxTurns() {
+    return Math.max(1, CB(this).climaxTurns ?? 50);
+  },
+
   companionDrainSec(id, sec) {
     const k = this.companionKegare(id) / 100;
     return Math.max(8, sec * (1 - (CB(this).kegare?.drainCut ?? 0.45) * k));
@@ -941,6 +962,7 @@ export const companionMethods = {
     // まだ残っている：吸われ続ける（はじめから。段・節目も、はじめから）
     st.vigor = 1;
     st.elapsed = 0;
+    st.heldTurns = 0;
     st.phase = 0;
     st.stage = 0;
     st.peakProg = 0;

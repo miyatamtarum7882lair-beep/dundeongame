@@ -12,6 +12,7 @@ import { SKILL_DEFS } from '../data/skills.js';
 import { brainOf } from '../data/girlBrains.js';
 import { ADVENTURERS } from '../data/adventurers.js';
 import { COMPANIONS } from '../data/companions.js';
+import { climbOk } from '../dungeon/levels.js';
 
 const LE = (c) => c.B.lossEvents ?? {};
 const DIRS8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
@@ -148,7 +149,7 @@ export const lossEventMethods = {
       const y = hero.ty + dy;
       const u = ex.unitAt(x, y);
       if (girlOk(u)) out.girls.push(u);
-      else if (!u && ex.walk(x, y) && !ex.heightBlock?.(hero.tx, hero.ty, x, y)) { out.free += 1; out.gaps.push({ x, y }); }   // 段差で上れないマスも、ふさがっている
+      else if (!u && ex.walk(x, y) && climbOk(ex.map, hero.tx, hero.ty, x, y)) { out.free += 1; out.gaps.push({ x, y }); }   // 段差で上れないマスも、ふさがっている
       else if (!u) out.walls += 1;
     }
     // 輪が閉じる人数：ふつうは minGirls 人。壁・段差が tightWalls 以上の狭い所（通路・袋小路）なら minTight 人

@@ -20,7 +20,8 @@ function pickWeighted(table, rnd) {
  * @returns {{ wing, kindMap: Uint8Array, rooms: {x,y,w,h,kind}[], torii: {x,y}[], fountain: {x,y}|null }}
  */
 //   theme（2026-12-01）：階段で選んだ部屋の種類。始まりの部屋（客室）のほかは、どの部屋もその種類（その部屋をまるごと広げた階）
-export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last = false, theme = null }) {
+//   reserved（2026-12-03）：大きな立体構造（大階段・中二階など。terrainRelief.js）のマス。置き物は置かない
+export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last = false, theme = null, reserved = null }) {
   const W = MANSION_WINGS[wing] ?? MANSION_WINGS.front;
   const kindMap = new Uint8Array(w * h);
   const out = [];
@@ -47,7 +48,7 @@ export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last 
       kind = Object.keys(table).length ? pickWeighted(table, rnd) : 'guest';
     }
     r.mansionKind = kind;
-    out.push({ x: r.x, y: r.y, w: r.w, h: r.h, kind });
+    out.push({ x: r.x, y: r.y, w: r.w, h: r.h, kind, structure: r.structure ?? null });
   }
   // 部屋の番号を、マスに（大きい部屋から。重なった所は、あとの部屋）
   for (const r of out) {
@@ -63,7 +64,7 @@ export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last 
   let fountain = null;
   for (const r of out) {
     const c = centerOf(r);
-    const free = (x, y) => tiles[y * w + x] !== TILE.WALL && !(x === start.x && y === start.y);
+    const free = (x, y) => tiles[y * w + x] !== TILE.WALL && !(x === start.x && y === start.y) && !reserved?.[y * w + x];
     switch (r.kind) {
       case 'bath': {
         // 大浴場：ふちと真ん中の十字を残して、湯船。床は湯気。真ん中は源泉
@@ -256,6 +257,7 @@ function addElevation({ w, h, tiles, deco, rooms, start }) {
   const notStart = (x, y) => !(x === start.x && y === start.y);
   for (const r of rooms) {
     const c = centerOf(r);
+    if (r.structure) continue;   // 2026-12-03：大きな立体構造のある部屋には、回廊・高台を足さない
     if (['ballroom', 'chapel', 'portrait'].includes(r.kind) && r.w >= 9 && r.h >= 8) {
       // 回廊：北の 2 列。その下の列に手すり（両端は階段）
       const railY = r.y + 2;

@@ -564,8 +564,13 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     }
     if (best) return best;
     const o = battleFx.toScreenRaw(0, 0);   // 限界の寄り（2026-12-01）：寄った画面 → 寄っていない画面へ戻してから
+    if (viewZoom.persp.on && viewZoom.pickTile) {   // 2026-12-03：高い床・段の上も、その高さで選ぶ（dungeonView.pickTile）
+      const t = viewZoom.pickTile(x, y);
+      if (t) return t;
+    }
     const q = viewZoom.invert({ x, y });
-    return { tx: Math.floor((q.x - o.x) / T), ty: Math.floor((q.y - o.y) / T) };
+    const sh = viewZoom.persp.on ? viewZoom.persp.tileShift ?? 0 : 0;   // マスの絵は半マス南（2026-12-03）
+    return { tx: Math.floor((q.x - o.x) / T), ty: Math.floor((q.y - o.y - sh) / T) };
   }
 
   // 自分のターン（接敵中）：いま攻撃できるマスを緑で示す（剣は正面と斜め前の 3 マス、拳は正面）

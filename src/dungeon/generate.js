@@ -26,7 +26,9 @@ export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, D
   RUNE: 45, CAULDRON: 46, TORII: 47, BED: 48, SHRINE: 49,
   // 2 回目：PORTRAIT 肖像画（壁）・SHEET 干したシーツ（壁）・PEW 長椅子（壁・見える）・CONFESS 告解室（床）・PIANO ピアノ（壁・見える）・HORSE 木馬（壁・見える）
   //   WARDROBE 衣装棚（壁）・DRESS 着替えの床・COG 歯車（壁）・PENDULUM 振り子の床・VINE 蔓（床）・LEAF 大きな葉（壁）・CHAIR 食堂の椅子（床）・GLASS ステンドグラスの光（床）
-  PORTRAIT: 50, SHEET: 51, PEW: 52, CONFESS: 53, PIANO: 54, HORSE: 55 /* 使っていない（木馬は 2026-12-02 に削除。番号は空けておく） */, WARDROBE: 56, DRESS: 57, COG: 58, PENDULUM: 59, VINE: 60, LEAF: 61, CHAIR: 62, GLASS: 63 };   // SLIME：雨の裏通りの粘液の溜まり場（床。2026-11-30）   // CSTAGE：地下のクラブのステージ（床。2026-11-29）   // 吹き抜けの大広間（ステージ 1 の最後の階）：BALCONY 2 階の回廊（床）／RAIL 手すり（壁・見える）／STEPS 上がる階段（床）   // ステージ 1 の地形（dungeonTerrains.js）：BARS 鉄格子（壁・見える）／STEAM 湯気（床）／SHELF 本棚（壁）／BOOKS 散らばった本（床）   // TABLE：姫のお茶会の席（壁。見通しは通す）   // HEDGE：お花畑の花の生け垣（壁。見通しは通す）   // WATER：川辺の川・庭園の堀（壁。見通しは通す）／BRIDGE：橋   // VEIL：夢魔の寝室の、移り変わる通路（薄絹の道）／MIRROR：大娼館の鏡張りの壁（技が跳ね返る。2 回の体当たりで割れて曇る）／ROOMDOOR：大娼館の個室の扉（閉じていると向こうが見えない）
+  PORTRAIT: 50, SHEET: 51, PEW: 52, CONFESS: 53, PIANO: 54, HORSE: 55 /* 使っていない（木馬は 2026-12-02 に削除。番号は空けておく） */, WARDROBE: 56, DRESS: 57, COG: 58, PENDULUM: 59, VINE: 60, LEAF: 61, CHAIR: 62, GLASS: 63,
+  // 2026-12-03：LADDER 梯子（床。高い台の壁に立てかける。dungeon/levels.js の stairMeta）
+  LADDER: 64 };   // SLIME：雨の裏通りの粘液の溜まり場（床。2026-11-30）   // CSTAGE：地下のクラブのステージ（床。2026-11-29）   // 吹き抜けの大広間（ステージ 1 の最後の階）：BALCONY 2 階の回廊（床）／RAIL 手すり（壁・見える）／STEPS 上がる階段（床）   // ステージ 1 の地形（dungeonTerrains.js）：BARS 鉄格子（壁・見える）／STEAM 湯気（床）／SHELF 本棚（壁）／BOOKS 散らばった本（床）   // TABLE：姫のお茶会の席（壁。見通しは通す）   // HEDGE：お花畑の花の生け垣（壁。見通しは通す）   // WATER：川辺の川・庭園の堀（壁。見通しは通す）／BRIDGE：橋   // VEIL：夢魔の寝室の、移り変わる通路（薄絹の道）／MIRROR：大娼館の鏡張りの壁（技が跳ね返る。2 回の体当たりで割れて曇る）／ROOMDOOR：大娼館の個室の扉（閉じていると向こうが見えない）
 
 
 /**
@@ -469,7 +471,16 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   const startRoom = district ? { x: dist0.start.x - 3, y: dist0.start.y - 3, w: 7, h: 7 } : startRooms[ri(0, startRooms.length - 1)];
   const start = bossGarden ? { ...bossGarden.start } : district ? { ...dist0.start } : meadow ? { x: startRoom.cx, y: startRoom.cy } : centerOf(startRoom);
   // 夢見の屋敷（2026-12-01）：部屋ごとに種類を付けて、置き物を置く（始まりの場所が決まってから）
-  const mansion = D.layout === 'mansion' ? buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing: mansionWingOf(floor, D.floorsPerDungeon, rnd), last: floor >= D.floorsPerDungeon, theme: terrain }) : null;
+  //   2026-12-03：大きな立体構造（大階段・中二階・梯子のロフト など。terrainRelief.js）を、部屋の置き物より先に置く（置き物は、その場所を避ける）
+  const RL0 = B.relief;
+  const lastMansion = D.layout === 'mansion' && floor >= D.floorsPerDungeon;
+  const preRelief = D.layout === 'mansion' && RL0 && !lastMansion ? addRelief({ w, h, tiles, deco, rooms, start, stairs: null, rnd, ri, R: RL0, stageId: 'mansion', onlyStructures: true }) : null;
+  const mansion = D.layout === 'mansion' ? buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing: mansionWingOf(floor, D.floorsPerDungeon, rnd), last: floor >= D.floorsPerDungeon, theme: terrain, reserved: preRelief?.used ?? null }) : null;
+  if (mansion && preRelief?.height) {   // 高さを重ねる（屋敷の回廊・高台・湯船と、大きな立体構造は重ならない）
+    const hm = mansion.height ?? new Int8Array(w * h);
+    for (let k = 0; k < hm.length; k++) if (preRelief.height[k]) hm[k] = preRelief.height[k];
+    mansion.height = hm;
+  }
   const dist = bfsDistances(w, h, walkable, start.x, start.y);
 
   // 大広間だけの階は、始まりの部屋＝大広間（敵は enemyMinDistance だけ離して置く）
@@ -495,7 +506,9 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   const far = cells.filter((c) => !c.start);
   const pool = far.length ? far : cells;
   const maxD = Math.max(...pool.map((c) => c.d));
-  const candidates = pool.filter((c) => c.d >= maxD * 0.85);
+  const onStructure = (c) => Boolean(preRelief?.used?.[c.y * w + c.x]) || deco[c.y * w + c.x] === DECO.STEPS || deco[c.y * w + c.x] === DECO.LADDER;   // 2026-12-03：出口は、段・梯子・立体構造の上に置かない
+  const candidates0 = pool.filter((c) => c.d >= maxD * 0.85 && !onStructure(c));
+  const candidates = candidates0.length ? candidates0 : pool.filter((c) => !onStructure(c)).sort((a, b) => b.d - a.d).slice(0, 8);
   const stairs = bossGarden ? { ...bossGarden.stairs } : candidates[ri(0, candidates.length - 1)];
   tiles[stairs.y * w + stairs.x] = TILE.STAIRS;
   deco[stairs.y * w + stairs.x] = DECO.NONE;
@@ -596,10 +609,12 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   const RL = B.relief;
   const hoseHere = enemySpawns.some((s) => s.species === 'hoseOnee');   // 地下室の番人（パンストのお姉さん）がいる階は、地下室を掘ってみる
   const relief = RL && mansion && !bossGarden
-    ? addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R: RL, stageId: 'mansion', baseHeight: mansion.height, onlyBasement: true, forceBasement: hoseHere })   // 屋敷：地下室だけ（2026-12-02）
+    ? addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R: RL, stageId: 'mansion', baseHeight: mansion.height, onlyBasement: true, forceBasement: hoseHere, stairMeta: preRelief?.stairMeta ?? null })   // 屋敷：地下室だけ（2026-12-02）。立体構造は、置き物より先に（preRelief）
     : RL && !mansion && !bossGarden && terrain !== 'casino' && (RL.stages ?? []).includes(stageId ?? 'dungeon')
     ? addRelief({ w, h, tiles, deco, rooms: brothel ? rooms.filter((r, k) => !brothel.doors?.some((d) => d.room === k)) : rooms, start, stairs, rnd, ri, R: RL, stageId: stageId ?? 'dungeon', forceBasement: hoseHere }) : null;   // 大娼館の扉のある部屋（個室）には足さない
-  return { w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, district: district1, mansion, brothel, height: relief?.height ?? mansion?.height ?? null, relief,
+  if (relief && preRelief) Object.assign(relief, { daises: preRelief.daises, structures: preRelief.structures, hills: preRelief.hills });   // 屋敷：狙撃の台など（exploration.setupRelief）
+  const stairMeta = relief?.stairMeta ?? preRelief?.stairMeta ?? null;
+  return { w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, district: district1, mansion, brothel, height: relief?.height ?? mansion?.height ?? null, relief, stairMeta: stairMeta?.size ? stairMeta : null,
     terrain, cells: [...prisonCells, ...(relief?.basement?.cells ?? [])],   // 地下室の牢も（2026-12-02）
      goldSpots: prisonCells.filter((c) => c.open).map((c) => c.inside[0]), deadEnds: deadEnds.map((d) => ({ ...d.end, mouth: d.mouth ?? null })), bridges, bossSpot: bossGarden?.bossSpot ?? mansion?.throne ?? null, boss: Boolean(bossGarden),
     atrium: bossGarden?.perch ? { perch: bossGarden.perch, ground: bossGarden.ground, steps: bossGarden.steps } : null };

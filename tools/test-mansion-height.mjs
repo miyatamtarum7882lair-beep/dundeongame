@@ -5,13 +5,15 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { generateFloor, TILE, DECO } from '../src/dungeon/generate.js';
+import { FloorMap } from '../src/dungeon/floorMap.js';
+import { climbOk } from '../src/dungeon/levels.js';
 
 // ---- どの部屋の階でも、段差のきまり（上るのは段からだけ）で、すべての床と出口に行ける ----
 const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 for (const terrain of ['ballroom', 'chapel', 'portrait', 'shrine', 'bath']) {
   for (let s = 1; s <= 6; s++) {
     const g = generateFloor(s * 7919 + 11, 3, B, {}, {}, null, 'mansion', null, { terrain });
-    const H = (x, y) => g.height ? g.height[y * g.w + x] : 0;
+    const fm = new FloorMap(g);
     const floor = (x, y) => x >= 0 && y >= 0 && x < g.w && y < g.h && g.tiles[y * g.w + x] !== TILE.WALL;
     const steps = (x, y) => g.deco[y * g.w + x] === DECO.STEPS;
     const seen = new Uint8Array(g.w * g.h);
@@ -23,7 +25,7 @@ for (const terrain of ['ballroom', 'chapel', 'portrait', 'shrine', 'bath']) {
         const nx = x + dx;
         const ny = y + dy;
         if (!floor(nx, ny) || seen[ny * g.w + nx]) continue;
-        if (H(nx, ny) > H(x, y) && !steps(nx, ny) && !steps(x, y)) continue;   // 上るのは段からだけ
+        if (!climbOk(fm, x, y, nx, ny)) continue;   // 上るのは段・梯子からだけ（2026-12-03：dungeon/levels.js）
         seen[ny * g.w + nx] = 1;
         q.push([nx, ny]);
       }
@@ -42,7 +44,8 @@ for (const terrain of ['ballroom', 'chapel', 'portrait', 'shrine', 'bath']) {
   assert.ok(has('chapel', (g) => g.deco.some((d) => d === DECO.BALCONY) && g.deco.some((d) => d === DECO.STEPS)), '礼拝堂：回廊と階段');
   assert.ok(has('shrine', (g) => g.height?.some((v) => v > 0)), '狐の社：高台');
   assert.ok(has('bath', (g) => g.height?.some((v) => v < 0)), '大浴場：低い湯船');
-  assert.ok(!has('lab', (g) => g.height && !g.relief?.basement), '研究室には、高さは無い（地下室のほかは。2026-12-02）');
+  assert.ok(has('lab', (g) => (g.relief?.structures ?? []).length >= 2 && g.height?.some((v) => v >= 4)), '研究室の階にも、大きな立体構造（1 階ぶんの高さ。2026-12-03）');
+  assert.ok([1, 2, 3, 4, 5, 6].some((s) => (generateFloor(s * 77, 1, B, {}, {}, null, 'mansion').relief?.structures ?? []).some((o) => o.kind === 'imperial')), '玄関の階に、大階段');
 }
 
 function setup(terrain) {
