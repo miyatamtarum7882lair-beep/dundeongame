@@ -521,7 +521,15 @@ export function shadeRect(g, x, y, w, h, k) {
  *   前は「左上〜右下」の四角で描いていて、画面の右の壁は、面の右に床の黒が細く透けていた（壁が高いほど太く）。
  *   いまは横に細切れにして、その高さの幅で描く。tl/tr：上の左右、bl/br：下の左右。reps：模様の段の数
  */
+//   2026-12-04：台形で切りぬいてから描く（細切れの四角の角が、斜めの辺にギザギザに出ていた）
 export function drawFaceTrap(g, img, tl, tr, bl, br, reps = 1) {
+  g.save();
+  g.beginPath(); g.moveTo(tl.x, tl.y); g.lineTo(tr.x, tr.y); g.lineTo(br.x, br.y); g.lineTo(bl.x, bl.y); g.closePath();
+  g.clip();
+  drawFaceSlices(g, img, tl, tr, bl, br, reps);
+  g.restore();
+}
+function drawFaceSlices(g, img, tl, tr, bl, br, reps) {
   const n = Math.max(6, reps * 6);
   const sh = img.height * reps;
   for (let k = 0; k < n; k++) {
@@ -1042,15 +1050,9 @@ function shelfFaceTile(T, x, y) {
 }
 
 /** 平らな面（高さ h）を、細切れの平行四辺形で貼る：src の (0..T, 0..T) を、[x0, x0+T]×[y0, y0+T] へ */
+//   2026-12-04：外形で切りぬいて貼る（perspective.flat。遠くの壁の上面のギザギザを無くした）
 function paintFlat(g, P, src, x0, y0, T, h) {
-  for (let k = 0; k < SL; k++) {
-    const ya = y0 + (k * T) / SL;
-    const yb = y0 + ((k + 1) * T) / SL;
-    const p0 = P.ground(x0, ya, h);
-    const p1 = P.ground(x0 + T, ya, h);
-    const p2 = P.ground(x0, yb, h);
-    P.quad(g, src, 0, (k * T) / SL, T, T / SL, p0, p1, { x: p2.x, y: p2.y + 0.6 });
-  }
+  P.flat(g, src, 0, 0, T, T, x0, y0, x0 + T, y0 + T, h, SL);
 }
 
 /** 遠近の壁（WH：高さ。ワールドの量） */
@@ -1074,18 +1076,7 @@ export function drawWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha = 1, di
   const reps = Math.max(1, Math.round(WH / RISE));
   const seg = WH / reps;
   const side = (sx, shade) => {
-    for (let r = 0; r < reps; r++) {
-      const hTop = WH - r * seg;
-      const hBot = hTop - seg;
-      for (let k = 0; k < SL; k++) {
-        const ya = y0 + (k * T) / SL;
-        const yb = y0 + ((k + 1) * T) / SL;
-        const t0 = P.ground(sx, ya, hTop);
-        const t1 = P.ground(sx, yb, hTop);
-        const b0 = P.ground(sx, ya, hBot - 0.5);
-        P.quad(g, faceImg, (k * T) / SL, 0, T / SL, RISE, t0, { x: t1.x + 0.6, y: t1.y }, b0);
-      }
-    }
+    P.side(g, faceImg, sx, y0, y1, WH, 0, { reps, n: SL, sw: T, sh: RISE });   // 2026-12-04：外形で切りぬいて（下の辺のギザギザを無くした）
     // 横の面の影：黒を重ねず、乗算で（壁の色を残したまま暗く）
     shadeQuad(g, [P.ground(sx, y0, WH), P.ground(sx, y1, WH), P.ground(sx, y1, 0), P.ground(sx, y0, 0)], shade);
   };

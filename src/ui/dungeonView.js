@@ -35,6 +35,13 @@ import { hasLevels, levelAt, levelH, stairAt, liftAt, standTop, climbOk } from '
 import { drawMansionFloor, drawMansionWall } from './mansionView.js';
 import { drawDistrictFloor, drawDistrictWall, drawDistrictCeiling, drawDistrictUnder, drawDistrictOver, districtIndoor } from './districtView.js';
 import { drawStoneFloor, drawFloorOcclusion, drawStairsDown, drawWallBlock, drawTorchPools, drawBarsBlock, drawRailBlock, drawPoolTile, drawBalconyTile, drawStepsTile, drawTorchGlow, drawBalconyDrop, drawWallPersp, drawBarsPersp, drawRailPersp, drawTorchGlowPersp, solidAt, torchAt } from './dungeon3d.js';
+import { MANSION_ROOMS } from '../data/mansionRooms.js';
+// 屋敷の床の絵を覚えておく（2026-12-04。mansionFloorTile）：1 ページのマスの数（一辺）・ページの数まで・動く床（毎フレーム描く）の部屋と置き物
+const FLOOR_PAGE = 8;
+const FLOOR_PAGES = 48;
+const ANIM_FLOORS = new Set(['bath', 'chapel', 'garden', 'greenhouse', 'music', 'lab', 'clock', 'dorm', 'ballroom']);
+const ANIM_DECOS = new Set([DECO.STEAM, DECO.RUNE, DECO.PENDULUM, DECO.GLASS, DECO.DANCE, DECO.TORII]);
+
 
 // 草原（ステージ2）の色
 const MEADOW = {
@@ -278,6 +285,64 @@ export class DungeonView {
       g.fillRect(hx + 1, top - 6, 5, 5);
       g.fillRect(hx - 4, top - 1, 8, 4);
     }
+  }
+
+  /**
+   * 屋敷の床 1 マス（2026-12-04：軽くする）。動かない床（湯・光・魔法陣などの無い部屋）は、真上から描いた絵を「ページ」（8 × 8 マスの絵）に覚えておいて、貼る。
+   *   前は毎フレーム、マスごとに何十〜何百もの四角を描き直していた（肖像画の回廊・書庫・音楽室などで重かった）。
+   *   ・ページを小さく分けるのは、描き足したページだけを、ブラウザが写し直せばよいように（大きな 1 枚だと、毎回まるごと写す）
+   *   ・動く床の部屋は、これまでどおり毎フレーム描く。マスの中身（床・置き物）が変わったら描き直す。階が変わったら忘れる
+   */
+  mansionFloorTile(gf, map, exp, x, y, t, dk, time) {
+    const key = y * map.w + x;
+    const k = exp.mansion?.kindMap?.[key] ?? 0;
+    const rid = k ? MANSION_ROOMS[k - 1]?.id : exp.mansion?.theme ?? null;
+    if (ANIM_FLOORS.has(rid) || ANIM_DECOS.has(dk) || (t === TILE.WALL && dk !== DECO.TABLE)) { this.paintMansionFloorTile(gf, map, exp, x, y, t, dk, time); return; }
+    const T = this.B.tile.size;
+    let A = this.mfCache;
+    if (!A || A.map !== map || A.T !== T) A = this.mfCache = { map, T, pages: [], slots: new Map(), n: 0 };
+    const sig = t * 1000 + dk;
+    let e = A.slots.get(key);
+    if (!e) {
+      if (A.n >= FLOOR_PAGE * FLOOR_PAGE * FLOOR_PAGES) { this.paintMansionFloorTile(gf, map, exp, x, y, t, dk, time); return; }
+      const p = Math.floor(A.n / (FLOOR_PAGE * FLOOR_PAGE));
+      const q = A.n % (FLOOR_PAGE * FLOOR_PAGE);
+      A.n += 1;
+      if (!A.pages[p]) {
+        const c = document.createElement('canvas');
+        c.width = FLOOR_PAGE * T;
+        c.height = FLOOR_PAGE * T;
+        A.pages[p] = { c, g: c.getContext('2d', { alpha: false }) };
+      }
+      e = { p: A.pages[p], sx: (q % FLOOR_PAGE) * T, sy: Math.floor(q / FLOOR_PAGE) * T, sig: -1 };
+      A.slots.set(key, e);
+    }
+    if (e.sig !== sig) {
+      const cg = e.p.g;
+      cg.setTransform(1, 0, 0, 1, 0, 0);
+      cg.fillStyle = '#000';
+      cg.fillRect(e.sx, e.sy, T, T);
+      cg.save();
+      cg.beginPath();
+      cg.rect(e.sx, e.sy, T, T);
+      cg.clip();
+      cg.imageSmoothingEnabled = false;
+      cg.setTransform(1, 0, 0, 1, e.sx - x * T, e.sy - y * T);
+      this.paintMansionFloorTile(cg, map, exp, x, y, t, dk, time);
+      cg.restore();
+      e.sig = sig;
+    }
+    gf.drawImage(e.p.c, e.sx, e.sy, T, T, x * T, y * T, T, T);
+  }
+
+  /** 屋敷の床 1 マスの絵（真上から）：部屋の床・段・段差の影 */
+  paintMansionFloorTile(g, map, exp, x, y, t, dk, time) {
+    const T = this.B.tile.size;
+    if (t === TILE.WALL && dk === DECO.TABLE) { drawMansionFloor(this, g, map, exp, x, y, false, time, false); return; }   // お茶の席の下の床（席は、立体で）
+    drawMansionFloor(this, g, map, exp, x, y, t === TILE.STAIRS, time, false);   // 立つ置き物は、あとで立てた絵で
+    if (dk === DECO.STEPS && t !== TILE.STAIRS && !stairAt(map, x, y)) this.drawSteps(g, x, y);
+    shadeUnder(g, map, x, y, T);   // 高い所・段の下（上は、立体で）
+    levelShade(g, map, x, y, T);   // となりの高い所の足もとの影（2026-12-03）
   }
 
   dim(g, x, y, meadow = false) {
@@ -890,12 +955,7 @@ export class DungeonView {
           const t = map.tiles[i];
           const dk = map.deco[i];
           if (t === TILE.WALL && dk === DECO.WATER) { (bathRoomAt(exp, x, y) ? drawBathPool : drawPoolTile)(gf, map, x, y, T, time, { dim: !map.visible[i] }); continue; }   // 湯船：一段低い水面（大浴場は薔薇の湯。2026-12-03）
-          if (t === TILE.WALL && dk === DECO.TABLE) { drawMansionFloor(this, gf, map, exp, x, y, false, time, false); continue; }   // お茶の席の下の床（席は、立体で）
-          drawMansionFloor(this, gf, map, exp, x, y, t === TILE.STAIRS, time, false);   // 立つ置き物は、あとで立てた絵で
-          const st3 = stairAt(map, x, y);
-          if (dk === DECO.STEPS && t !== TILE.STAIRS && !st3) this.drawSteps(gf, x, y);
-          shadeUnder(gf, map, x, y, T);   // 高い所・段の下（上は、立体で）
-          levelShade(gf, map, x, y, T);   // となりの高い所の足もとの影（2026-12-03）
+          this.mansionFloorTile(gf, map, exp, x, y, t, dk, time);   // 2026-12-04：動かない床は、覚えた絵を貼る（軽くする）
           if (!map.visible[i]) this.dim(gf, x, y, false);
           continue;
         }

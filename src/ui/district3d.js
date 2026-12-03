@@ -78,15 +78,9 @@ export function buildingAt(map, x, y, terrain) {
 }
 
 /** 平らな面（高さ h）に、T×T の絵を細切れで貼る */
+//   2026-12-04：外形で切りぬいて貼る（perspective.flat。遠くの面の辺のギザギザを無くした）
 function paintFlat(g, P, src, x0, y0, T, h) {
-  for (let k = 0; k < 4; k++) {
-    const ya = y0 + (k * T) / 4;
-    const yb = y0 + ((k + 1) * T) / 4;
-    const p0 = P.ground(x0, ya, h);
-    const p1 = P.ground(x0 + T, ya, h);
-    const p2 = P.ground(x0, yb, h);
-    P.quad(g, src, 0, (k * T) / 4, T, T / 4, p0, p1, { x: p2.x, y: p2.y + 0.6 });
-  }
+  P.flat(g, src, 0, 0, T, T, x0, y0, x0 + T, y0 + T, h);
 }
 
 /** 箱（高さ H）：横の面（カメラ側）・上面（cap）・手前の面（face。高さ 1 段ぶんの絵を、stories 段に重ねる） */
@@ -100,14 +94,7 @@ export function drawBox(g, P, x0, y0, T, H, { cap, face, faceColor, sideColor, s
     if (b0 >= H) return;
     const a = P.ground(sx, ay, H), b = P.ground(sx, by, H), c = P.ground(sx, by, b0), d = P.ground(sx, ay, b0);
     if (sideImg) {   // 2026-12-03：横の面も壁の絵で（黒い板にしない）。影は乗算で
-      const n = Math.max(1, stories);
-      const seg = (H - b0) / n;
-      for (let r = 0; r < n; r++) for (let k = 0; k < 4; k++) {
-        const ya = ay + ((by - ay) * k) / 4;
-        const yb = ay + ((by - ay) * (k + 1)) / 4;
-        const hT = H - r * seg;
-        P.quad(g, sideImg, (sideImg.width * k) / 4, 0, sideImg.width / 4, sideImg.height, P.ground(sx, ya, hT), (({ x, y }) => ({ x: x + 0.6, y }))(P.ground(sx, yb, hT)), P.ground(sx, ya, hT - seg - 0.5));
-      }
+      P.side(g, sideImg, sx, ay, by, H, b0, { reps: Math.max(1, stories) });   // 2026-12-04：外形で切りぬいて
       shadeQuad(g, [a, b, c, d], sx === ax ? 0.72 : 0.62);
       return;
     }
@@ -117,13 +104,8 @@ export function drawBox(g, P, x0, y0, T, H, { cap, face, faceColor, sideColor, s
   if (showW && P.tx < ax) side(ax, baseW);
   if (showE && P.tx > bx) side(bx, baseE);
   if (cap) {
-    if (inset) {
-      for (let k = 0; k < 4; k++) {
-        const ya = ay + ((by - ay) * k) / 4;
-        const yb = ay + ((by - ay) * (k + 1)) / 4;
-        P.quad(g, cap, 0, (T * k) / 4, T, T / 4, P.ground(ax, ya, H), P.ground(bx, ya, H), (({ x, y }) => ({ x, y: y + 0.6 }))(P.ground(ax, yb, H)));
-      }
-    } else paintFlat(g, P, cap, x0, y0, T, H);
+    if (inset) P.flat(g, cap, 0, 0, T, T, ax, ay, bx, by, H);
+    else paintFlat(g, P, cap, x0, y0, T, H);
   }
   if (showS && baseS < H) {
     const tl = P.ground(ax, by, H);

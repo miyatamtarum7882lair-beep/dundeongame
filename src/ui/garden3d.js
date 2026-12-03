@@ -39,6 +39,47 @@ export function gardenPathAt(r, x, y) {
 }
 
 // ---------------- 床（真上から）----------------
+/**
+ * 細かい粒の模様（2026-12-04：軽くする）。マスの大きさの 3 倍の、繰り返しの絵（ワールドの座標にそろうので、マスの継ぎ目は出ない）。
+ *   grass：芝の葉（明るい葉・暗い葉）／gravel：砂利の粒。描く ctx ごとに 1 つ（模様は ctx に結びつく）
+ */
+const noiseCanvases = {};
+const noisePatterns = new WeakMap();
+function noiseCanvas(kind, T) {
+  const key = `${kind}:${T}`;
+  if (noiseCanvases[key]) return noiseCanvases[key];
+  const S = T * 3;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const g = c.getContext('2d');
+  for (let ty = 0; ty < 3; ty++) for (let tx = 0; tx < 3; tx++) {
+    const ox = tx * T, oy = ty * T;
+    if (kind === 'grass') {
+      for (let i = 0; i < 10; i++) {
+        const x = ox + 2 + Math.floor(hash(tx, ty, i + 500) * (T - 6));
+        const y = oy + 3 + Math.floor(hash(tx, ty, i + 520) * (T - 8));
+        g.fillStyle = i % 2 ? 'rgba(140,200,110,0.5)' : 'rgba(30,70,25,0.5)';
+        g.fillRect(x, y, 1, 4);
+        g.fillRect(x + 2, y + 1, 1, 3);
+      }
+    } else {
+      for (let i = 0; i < 40; i++) {
+        g.fillStyle = i % 3 ? 'rgba(120,108,90,0.45)' : 'rgba(255,250,235,0.5)';
+        g.fillRect(ox + Math.floor(hash(tx, ty, 540 + i) * (T - 2)), oy + Math.floor(hash(tx, ty, 590 + i) * (T - 2)), 2, 2);
+      }
+    }
+  }
+  noiseCanvases[key] = c;
+  return c;
+}
+function noisePattern(g, kind, T) {
+  let m = noisePatterns.get(g);
+  if (!m) { m = {}; noisePatterns.set(g, m); }
+  const key = `${kind}:${T}`;
+  return (m[key] ??= g.createPattern(noiseCanvas(kind, T), 'repeat'));
+}
+
 export function drawGardenFloor(g, exp, map, x, y, T, stairs, time) {
   const px = x * T;
   const py = y * T;
@@ -47,23 +88,17 @@ export function drawGardenFloor(g, exp, map, x, y, T, stairs, time) {
   // 縞に刈った芝（列ごとに明るさが変わる）
   g.fillStyle = x % 2 ? '#3f7a34' : '#4a8a3c';
   g.fillRect(px, py, T, T);
-  for (let i = 0; i < 10; i++) {
-    const tx = px + 2 + Math.floor(hash(x, y, i) * (T - 6));
-    const ty = py + 3 + Math.floor(hash(x, y, i + 20) * (T - 8));
-    g.fillStyle = i % 2 ? 'rgba(140,200,110,0.5)' : 'rgba(30,70,25,0.5)';
-    g.fillRect(tx, ty, 1, 4);
-    g.fillRect(tx + 2, ty + 1, 1, 3);
-  }
+  // 芝の葉（2026-12-04：軽くする。前はマスごとに 20 本の四角。いまは、ワールドにそろえた繰り返しの模様を 1 回で）
+  g.fillStyle = noisePattern(g, 'grass', T);
+  g.fillRect(px, py, T, T);
   const corr = !r && gardenCorridorAt(exp, map, x, y);   // 2026-12-03：通路は、生け垣のあいだの砂利の小径
   const path = gardenPathAt(r, x, y) || d === DECO.ARCH || corr;
   if (path && d !== DECO.FLOWER) {
     // 砂利道と、石のふち（芝との境）
     g.fillStyle = '#c9bfa8';
     g.fillRect(px, py, T, T);
-    for (let i = 0; i < 40; i++) {
-      g.fillStyle = i % 3 ? 'rgba(120,108,90,0.45)' : 'rgba(255,250,235,0.5)';
-      g.fillRect(px + Math.floor(hash(x, y, 40 + i) * (T - 2)), py + Math.floor(hash(x, y, 90 + i) * (T - 2)), 2, 2);
-    }
+    g.fillStyle = noisePattern(g, 'gravel', T);   // 砂利の粒（2026-12-04：模様 1 回で。前は 40 個の四角）
+    g.fillRect(px, py, T, T);
     const lawn = (dx, dy) => !corr && !gardenPathAt(r, x + dx, y + dy) && map.tileAt(x + dx, y + dy) !== TILE.WALL;
     g.fillStyle = '#8e8676';
     if (lawn(0, -1)) g.fillRect(px, py, T, 4);

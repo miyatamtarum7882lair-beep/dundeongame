@@ -9,6 +9,16 @@
 //   画面 → ワールド（マウスのマス・絵の位置）は invert を通す
 import { persp } from './perspective.js';
 
+/** 地面の重ね描きの裏の絵に、何か描かれたか（2026-12-04：描く命令に印をつける。空なら貼らない） */
+function markDirty(holder) {
+  const ctx = holder.c.getContext('2d');
+  for (const name of ['fill', 'fillRect', 'stroke', 'strokeRect', 'drawImage', 'fillText', 'strokeText', 'putImageData']) {
+    const orig = ctx[name];
+    ctx[name] = function (...a) { holder.dirty = true; return orig.apply(this, a); };
+  }
+  holder.dirty = true;
+}
+
 const groundCanvas = { c: null };
 
 export const viewZoom = {
@@ -96,12 +106,13 @@ export const viewZoom = {
     const k = 1;
     const w = Math.ceil((bd.x1 - bd.x0) * k);
     const h = Math.ceil((bd.y1 - bd.y0) * k);
-    if (!groundCanvas.c) groundCanvas.c = document.createElement('canvas');
+    if (!groundCanvas.c) { groundCanvas.c = document.createElement('canvas'); markDirty(groundCanvas); }
     const c = groundCanvas.c;
     if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); }
     const gg = c.getContext('2d');
     gg.setTransform(1, 0, 0, 1, 0, 0);
-    gg.clearRect(0, 0, c.width, c.height);
+    if (groundCanvas.dirty) gg.clearRect(0, 0, c.width, c.height);   // 2026-12-04：何も描かれていなければ、消さない
+    groundCanvas.dirty = false;
     const sh = persp.tileShift ?? 0;   // 2026-12-03：マスの絵は半マス南（キャラはマスの真ん中に立つ。dungeonView.drawPersp）
     gg.setTransform(k, 0, 0, k, -bd.x0 * k, (sh - bd.y0) * k);
     gg.__ground = { g, ox: bd.x0, oy: bd.y0, k, lw, lh, texts: [], sh };
@@ -112,10 +123,13 @@ export const viewZoom = {
     if (!gg.__ground) { g.restore(); return; }
     const G = gg.__ground;
     gg.__ground = null;
-    g.save();
-    if (this.k !== 1) { g.translate(this.cx, this.cy); g.scale(this.k, this.k); g.translate(-this.cx, -this.cy); }
-    persp.projectGround(g, gg.canvas, G.ox, G.oy, G.k, G.lw, G.lh);
-    g.restore();
+    // 2026-12-04：何も描かれていなければ、貼らない（前は、空の床の絵でも、画面の 1 行ずつ貼っていた。重かった）
+    if (groundCanvas.dirty) {
+      g.save();
+      if (this.k !== 1) { g.translate(this.cx, this.cy); g.scale(this.k, this.k); g.translate(-this.cx, -this.cy); }
+      persp.projectGround(g, gg.canvas, G.ox, G.oy, G.k, G.lw, G.lh);
+      g.restore();
+    }
     for (const fn of G.texts) fn();
   },
   /**

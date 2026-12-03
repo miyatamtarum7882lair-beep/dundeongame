@@ -503,12 +503,7 @@ export function drawHedgePersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false
   if (!hedge(1, 0) && P.tx > x1) side(x1);
   // 上面
   const top = hedgeTop(T);
-  for (let k = 0; k < 4; k++) {
-    const ya = y0 + ((y1 - y0) * k) / 4;
-    const yb = y0 + ((y1 - y0) * (k + 1)) / 4;
-    const p0 = P.ground(x0, ya, H), p1 = P.ground(x1, ya, H), p2 = P.ground(x0, yb, H);
-    P.quad(g, top, 0, (T * k) / 4, T, T / 4, p0, p1, { x: p2.x, y: p2.y + 0.6 });
-  }
+  P.flat(g, top, 0, 0, T, T, x0, y0, x1, y1, H);   // 2026-12-04：外形で切りぬいて（ギザギザを無くした）
   // 手前の面
   if (!hedge(0, 1)) {
     const tl = P.ground(x0, y1, H);

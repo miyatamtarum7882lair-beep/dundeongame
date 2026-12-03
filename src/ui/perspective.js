@@ -112,6 +112,64 @@ export const persp = {
     }
   },
 
+  /**
+   * 平らな面（高さ h）の [x0, x1]×[y0, y1] に、画像の一部（sx, sy, sw, sh）を貼る（2026-12-04）。
+   *   前は細切れの平行四辺形を並べていて、遠近で奥ほど狭くなる辺に、ギザギザの段が出ていた（遠くの壁ほど目立つ）。
+   *   いまは面の外形（4 つの角）で切りぬいてから、細切れを「広いほうの辺」に合わせて描く（はみ出しは切りぬきで消える。すき間は出ない）。
+   *   save／restore も、面ごとに 1 回（前は細切れごと）
+   */
+  flat(g, src, sx, sy, sw, sh, x0, y0, x1, y1, h, n = 4) {
+    const A = this.ground(x0, y0, h), B = this.ground(x1, y0, h), C = this.ground(x1, y1, h), D = this.ground(x0, y1, h);
+    g.save();
+    g.beginPath(); g.moveTo(A.x, A.y); g.lineTo(B.x, B.y); g.lineTo(C.x, C.y); g.lineTo(D.x, D.y); g.closePath();
+    g.clip();
+    const base = g.getTransform();
+    const rh = sh / n;
+    let a0 = A, a1 = B;
+    for (let k = 0; k < n; k++) {
+      const last = k === n - 1;
+      const yb = y0 + ((y1 - y0) * (k + 1)) / n;
+      const b0 = last ? D : this.ground(x0, yb, h);
+      const b1 = last ? C : this.ground(x1, yb, h);
+      const w = Math.max(a1.x - a0.x, b1.x - b0.x);
+      g.setTransform(base);
+      g.transform(w / sw, 0, (b0.x - a0.x) / rh, (b0.y - a0.y + 0.6) / rh, a0.x, a0.y);
+      g.drawImage(src, sx, sy + rh * k, sw, rh, 0, 0, sw, rh);
+      a0 = b0; a1 = b1;
+    }
+    g.restore();
+  },
+
+  /**
+   * 縦の面（x が一定。奥行き ya → yb・高さ hTop → hBot）に、画像を貼る（2026-12-04。flat と同じく、外形で切りぬく）。
+   *   画像の横 → 奥行き（n 本の細切れ）・縦 → 高さ（reps 段に繰り返す）
+   */
+  side(g, src, x, ya, yb, hTop, hBot, { reps = 1, n = 4, sx = 0, sy = 0, sw = src.width, sh = src.height } = {}) {
+    if (hTop <= hBot) return;
+    const A = this.ground(x, ya, hTop), B = this.ground(x, yb, hTop), C = this.ground(x, yb, hBot), D = this.ground(x, ya, hBot);
+    g.save();
+    g.beginPath(); g.moveTo(A.x, A.y); g.lineTo(B.x, B.y); g.lineTo(C.x, C.y); g.lineTo(D.x, D.y); g.closePath();
+    g.clip();
+    const base = g.getTransform();
+    const seg = (hTop - hBot) / reps;
+    const cw = sw / n;
+    for (let r = 0; r < reps; r++) {
+      const ht = hTop - r * seg;
+      const hb = ht - seg;
+      for (let k = 0; k < n; k++) {
+        const y0 = ya + ((yb - ya) * k) / n;
+        const y1 = ya + ((yb - ya) * (k + 1)) / n;
+        const t0 = this.ground(x, y0, ht), t1 = this.ground(x, y1, ht);
+        const b0 = this.ground(x, y0, hb), b1 = this.ground(x, y1, hb);
+        const v = b1.y - t1.y >= b0.y - t0.y ? { x: b1.x - t1.x, y: b1.y - t1.y } : { x: b0.x - t0.x, y: b0.y - t0.y };   // 長いほうの縦の辺に合わせる
+        g.setTransform(base);
+        g.transform((t1.x - t0.x + 0.6) / cw, (t1.y - t0.y) / cw, v.x / sh, (v.y + 0.5) / sh, t0.x, t0.y);
+        g.drawImage(src, sx + cw * k, sy, cw, sh, 0, 0, cw, sh);
+      }
+    }
+    g.restore();
+  },
+
   /** 画像の一部（sx, sy, sw, sh）を、画面の平行四辺形（左上 p0・右上 p1・左下 p2）に貼る */
   quad(g, img, sx, sy, sw, sh, p0, p1, p2) {
     g.save();
