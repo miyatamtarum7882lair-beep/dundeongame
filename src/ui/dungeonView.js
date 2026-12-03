@@ -16,6 +16,17 @@ import { drawMeadowGround, drawMeadowSky, drawTreePersp, drawHedgePersp, drawGra
 import { drawDistrictPersp, buildingAt, paintTile, drawBox } from './district3d.js';
 import { drawMansionPersp, mansionSpriteAt } from './mansion3d.js';
 import { shrineRooms, shrineRoomAt, shrineWallAt } from './shrine3d.js';
+import { deskLampSpot } from './library3d.js';
+import { bathRoomAt, drawBathPool } from './bath3d.js';
+import { roomsOfKind } from './room3dKit.js';
+import { GLASS_COLS } from './chapel3d.js';
+import { gardenLampSpot } from './garden3d.js';
+import { ballroomSpots } from './ballroom3d.js';
+import { diningRoomAt, diningCandleAt, drawDiningTablePersp, DINING_TABLE_H } from './dining3d.js';
+import { PIANO_GLOW_H } from './music3d.js';
+import { runeCenterAt, CAULDRON_H } from './lab3d.js';
+import { GCLOCK_FACE_H } from './clock3d.js';
+import { kitchenRoomAt, kitchenStoveAt, drawCounterPersp, COUNTER_H } from './kitchen3d.js';
 import { drawBrothelWallPersp, drawRoomDoorPersp } from './brothel3d.js';
 import { drawStairPersp, drawPitPersp, shadeBoxPersp, drawLadderPersp, paintLevelShade } from './levels3d.js';
 import { drawKissStatuePersp } from './statue3d.js';
@@ -878,7 +889,7 @@ export class DungeonView {
           if (!map.explored[i]) continue;
           const t = map.tiles[i];
           const dk = map.deco[i];
-          if (t === TILE.WALL && dk === DECO.WATER) { drawPoolTile(gf, map, x, y, T, time, { dim: !map.visible[i] }); continue; }   // 湯船：一段低い水面
+          if (t === TILE.WALL && dk === DECO.WATER) { (bathRoomAt(exp, x, y) ? drawBathPool : drawPoolTile)(gf, map, x, y, T, time, { dim: !map.visible[i] }); continue; }   // 湯船：一段低い水面（大浴場は薔薇の湯。2026-12-03）
           if (t === TILE.WALL && dk === DECO.TABLE) { drawMansionFloor(this, gf, map, exp, x, y, false, time, false); continue; }   // お茶の席の下の床（席は、立体で）
           drawMansionFloor(this, gf, map, exp, x, y, t === TILE.STAIRS, time, false);   // 立つ置き物は、あとで立てた絵で
           const st3 = stairAt(map, x, y);
@@ -968,7 +979,8 @@ export class DungeonView {
       const cx = d.feet.x / T - 0.5;
       const reach = d.unit.kind === 'hero' ? 2 : 1;
       const deep = meadow || outdoorCity || map.tallMask ? 4 : 3;   // 2026-12-03：壁が高くなったので 3 行（天井の高い広間・外は 4 行）
-      for (let dy = 1; dy <= deep; dy++) for (let dx = -reach; dx <= reach; dx++) {
+      const deepK = d.unit.kind === 'hero' && (this.camLift ?? 0) < -0.5 && (this.cellarK ?? 0) < 0.5 ? 2 : 0;   // 2026-12-03：低い所（湯船の中の通り道など）にいると、カメラが北へ寄るので、もう 2 行手前の壁まで
+      for (let dy = 1; dy <= deep + deepK; dy++) for (let dx = -reach; dx <= reach; dx++) {
         near.add((row + dy) * map.w + Math.floor(cx) + dx);
         near.add((row + dy) * map.w + Math.ceil(cx) + dx);
       }
@@ -1000,7 +1012,7 @@ export class DungeonView {
         for (let x = xa; x <= xb; x++) {
           const i = y * map.w + x;
           if (y >= map.h || !map.explored[i]) continue;
-          if (mansionSpriteAt(map, x, y) || (map.tiles[i] === TILE.WALL && (map.edge[i] || map.deco[i]))) ms.push(x);
+          if (mansionSpriteAt(map, x, y) || (map.tiles[i] === TILE.WALL && (map.edge[i] || map.deco[i])) || map.deco[i] === DECO.CONFESS || map.deco[i] === DECO.ARCH || (map.tiles[i] === TILE.WALL && y + 1 < map.h && map.deco[i + map.w] === DECO.TABLE && map.tiles[i + map.w] === TILE.WALL)) ms.push(x);   // 告解室・薔薇のアーチは、床の上に立つ立体（2026-12-03）
         }
         const camCol0 = (persp.tx + camX) / T - 0.5;
         ms.sort((a, b) => Math.abs(b - camCol0) - Math.abs(a - camCol0));
@@ -1016,6 +1028,8 @@ export class DungeonView {
             continue;
           }
           if (wallAlpha(i) <= 0.01) continue;   // 地下室にいる：上の階の壁は描かない
+          if (map.deco[i] === DECO.TABLE && diningRoomAt(exp, x, y)) { drawDiningTablePersp(g, map, x, y, T, persp, cam, time, { alpha: wallAlpha(i), dim: !map.visible[i] }); continue; }   // 大食堂の長いテーブル（2026-12-03）
+          if (map.deco[i] === DECO.TABLE && kitchenRoomAt(exp, x, y)) { drawCounterPersp(g, map, x, y, T, persp, cam, time, { alpha: wallAlpha(i), dim: !map.visible[i] }); continue; }   // 厨房の調理台（2026-12-03）
           if (map.deco[i] === DECO.TABLE) { this.teaTablePersp(g, map, x, y, cam, time, wallAlpha(i), !map.visible[i]); continue; }
           drawMansionPersp(this, g, map, exp, x, y, T, persp, cam, { time, alpha: wallAlpha(i), dim: !map.visible[i], WH: PC.mansionWallH ?? 120, base: levelAt(map, x, y) > 0 ? levelH(map, PC) : 0 });
         }
@@ -1210,7 +1224,7 @@ export class DungeonView {
     for (let x = xa; x <= xb; x++) {
       const i = y * map.w + x;
       if (!inside(x, y) || !map.explored[i]) continue;
-      if (map.tiles[i] === TILE.WALL && map.deco[i] !== DECO.RAIL) continue;
+      if (map.tiles[i] === TILE.WALL && map.deco[i] !== DECO.RAIL && !(map.height?.[i] > 0)) continue;   // 2026-12-03：高台の上の置き物（壁）の下にも台
       if (levelAt(map, x, y) !== 0 || stairAt(map, x, y)) xs.push(x);
     }
     const camCol = (persp.tx + camX) / T - 0.5;
@@ -1233,7 +1247,7 @@ export class DungeonView {
       const st = stairAt(map, x, y);
       if (st && st.bot < 0) {   // 下る段（窪地・地下室への階段）：穴の内側の壁を先に
         const higherS = (dx, dy) => { const nx = x + dx; const ny = y + dy; if (!inside(nx, ny)) return true; return map.tiles[ny * map.w + nx] === TILE.WALL || levelAt(map, nx, ny) > st.bot; };
-        drawPitPersp(g, persp, x0, y0, T, -st.bot * RH, { walls: { n: higherS(0, -1) && !stairAt(map, x, y - 1), w: higherS(-1, 0) && !stairAt(map, x - 1, y), e: higherS(1, 0) && !stairAt(map, x + 1, y) }, dim, wallCol: PAL.pitWall, northCol: PAL.pitNorth, lipCol: PAL.edge, noClip: (this.cellarK ?? 0) > 0.5 });
+        drawPitPersp(g, persp, x0, y0, T, -st.bot * RH, { walls: { n: higherS(0, -1) && !stairAt(map, x, y - 1), w: higherS(-1, 0) && !stairAt(map, x - 1, y), e: higherS(1, 0) && !stairAt(map, x + 1, y) }, dim, wallCol: (mansion && bathRoomAt(exp, x, y) ? RELIEF_PAL.bath : PAL).pitWall, northCol: (mansion && bathRoomAt(exp, x, y) ? RELIEF_PAL.bath : PAL).pitNorth, lipCol: (mansion && bathRoomAt(exp, x, y) ? RELIEF_PAL.bath : PAL).edge, noClip: (this.cellarK ?? 0) > 0.5 });
       }
       if (st?.ladder) {   // 梯子（2026-12-03）：高い台の壁に立てかける。床は、ふつうの床の絵（裏の絵）
         drawLadderPersp(g, persp, x0, y0, T, RH, st, { dim, ...(mansion ? { rail: '#7a3a2a', rung: '#d8a060' } : kind === 'meadow' ? { rail: '#6a4a2a', rung: '#a8804a' } : {}) });
@@ -1241,7 +1255,7 @@ export class DungeonView {
       }
       if (st) {
         const pink = hasBalconyNear(map, x, y);   // 大広間・屋敷の回廊は、桃色の大理石
-        drawStairPersp(g, persp, x0, y0, T, RH, st, { dim, open: { w: !solid(x - 1, y), e: !solid(x + 1, y), s: !solid(x, y + 1) }, noClip: (this.cellarK ?? 0) > 0.5, ...(mansion && shrineRoomAt(exp, x, y) ? RELIEF_PAL.shrine.stair : pink || mansion ? {} : PAL.stair) });   // 狐の社：石段（2026-12-03）
+        drawStairPersp(g, persp, x0, y0, T, RH, st, { dim, open: { w: !solid(x - 1, y), e: !solid(x + 1, y), s: !solid(x, y + 1) }, noClip: (this.cellarK ?? 0) > 0.5, ...(mansion && shrineRoomAt(exp, x, y) ? RELIEF_PAL.shrine.stair : mansion && bathRoomAt(exp, x, y) ? RELIEF_PAL.bath.stair : pink || mansion ? {} : PAL.stair) });   // 狐の社：石段（2026-12-03）
         continue;
       }
       const lv = levelAt(map, x, y);
@@ -1249,7 +1263,7 @@ export class DungeonView {
         const low = (dx, dy) => !solid(x + dx, y + dy) && standTop(map, x + dx, y + dy) < lv;   // 2026-12-03：となりの段より高ければ、段の上の高さまで面を見せる
         // 手すりの台：となりの回廊の床の絵を借りる
         let src = [x, y];
-        if (map.deco[i] === DECO.RAIL) {
+        if (map.deco[i] === DECO.RAIL || map.tiles[i] === TILE.WALL) {
           for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) {
             const k = (y + dy) * map.w + x + dx;
             if (inside(x + dx, y + dy) && map.tiles[k] !== TILE.WALL && levelAt(map, x + dx, y + dy) > 0) { src = [x + dx, y + dy]; break; }
@@ -1276,7 +1290,7 @@ export class DungeonView {
         const s2 = stairAt(map, nx, ny);
         return s2 ? s2.bot > lv : levelAt(map, nx, ny) > lv || map.tiles[ny * map.w + nx] === TILE.WALL;
       };
-      drawPitPersp(g, persp, x0, y0, T, -lv * RH, { cap: capOf(x), walls: { n: higher(0, -1) && !(map.height[(y - 1) * map.w + x] < 0 && map.tiles[(y - 1) * map.w + x] === TILE.WALL), w: higher(-1, 0), e: higher(1, 0) }, dim, wallCol: PAL.pitWall, northCol: PAL.pitNorth, lipCol: PAL.edge, noClip: (this.cellarK ?? 0) > 0.5, wallsAlpha: ghostRow ? 0.18 : 1 });
+      drawPitPersp(g, persp, x0, y0, T, -lv * RH, { cap: capOf(x), walls: { n: higher(0, -1) && !(map.height[(y - 1) * map.w + x] < 0 && map.tiles[(y - 1) * map.w + x] === TILE.WALL), w: higher(-1, 0), e: higher(1, 0) }, dim, wallCol: PAL.pitWall, northCol: PAL.pitNorth, lipCol: PAL.edge, noClip: (this.cellarK ?? 0) > 0.5 || (inside(x, y + 1) && map.tiles[(y + 1) * map.w + x] !== TILE.WALL && (stairAt(map, x, y + 1) ? stairAt(map, x, y + 1).bot <= lv : levelAt(map, x, y + 1) <= lv)), wallsAlpha: ghostRow ? 0.18 : 1 });   // 2026-12-03：南も同じ低さ（縦に続く溝）なら、手前のふちで切らない（前は、細い溝の底が見えず真っ黒）
     }
     g.restore();
   }
@@ -1322,13 +1336,155 @@ export class DungeonView {
         if (d === DECO.TORII && !shrineRoomAt(exp, x, y)) continue;
         const dim = map.visible[i] ? 1 : 0.6;
         const flick = 1 + 0.07 * Math.sin(time * 7 + x * 13 + y);
-        const lift = Math.max(0, liftAt(map, x, d === DECO.TORII ? y : y + 1, this.B.render.persp));
+        const lift = Math.max(0, liftAt(map, x, y, this.B.render.persp));   // 2026-12-03：高台の上の石灯籠は、自分のマスに高さがある
         const f = at(x * T + T / 2, y * T + T / 2, lift);
         if (d === DECO.LANTERN) {
           out.push({ x: f.x, y: f.y, r: T * 2.4 * f.s * k * flick, ry: T * 1.3 * f.s * k * flick, i: 0.9 * dim, col: '255,170,100', glow: 0.14 * dim });
           const w = at(x * T + T / 2, y * T + T / 2, lift + 72);
           out.push({ x: w.x, y: w.y, r: T * 1.2 * w.s * k * flick, i: 0.8 * dim, col: '255,200,130', glow: 0.22 * dim });
         } else out.push({ x: f.x, y: f.y, r: T * 2.2 * f.s * k, ry: T * 1.0 * f.s * k, i: 0.7 * dim, col: '255,130,100', glow: 0.1 * dim });
+      }
+    }
+    // 書庫（2026-12-03）：読書机の緑のランプ（暖かい光）・本棚の列のあいだの、うすい暖色
+    for (let y = Math.max(0, ya - 2); y <= Math.min(map.h - 1, yb + 1); y++) {
+      for (let x = Math.max(0, xa - 3); x <= Math.min(map.w - 1, xb + 3); x++) {
+        const i = y * map.w + x;
+        if (!map.explored[i] || map.deco[i] !== DECO.DESK) continue;
+        const dim = map.visible[i] ? 1 : 0.6;
+        const L = deskLampSpot(x, y, T);
+        const f = at(x * T + T / 2, y * T + T / 2);
+        out.push({ x: f.x, y: f.y, r: T * 3.4 * f.s * k, ry: T * 2.0 * f.s * k, i: 1 * dim, col: '255,200,130', glow: 0.16 * dim });
+        const w = at(L.wx, L.wy, L.h);
+        out.push({ x: w.x, y: w.y, r: T * 1.4 * w.s * k, i: 0.85 * dim, col: '255,220,160', glow: 0.24 * dim });
+      }
+    }
+    for (const r of roomsOfKind(exp, 'library')) {
+      if (r.y + r.h < ya - 2 || r.y > yb + 2 || r.x + r.w < xa - 4 || r.x > xb + 4) continue;
+      if (!map.explored[(r.y + (r.h >> 1)) * map.w + r.x + (r.w >> 1)]) continue;
+      const m = at((r.x + r.w / 2) * T, (r.y + r.h / 2) * T);
+      const R = T * Math.max(r.w, r.h) * 0.5 * m.s * k;
+      out.push({ x: m.x, y: m.y, r: R, ry: R * 0.6, i: 0.55, col: '255,190,140', glow: 0.04 });
+    }
+    // 大浴場（2026-12-03）：湯の桃色の光（部屋ぜんぶ）と、湯船のところどころの揺らめき
+    for (const r of roomsOfKind(exp, 'bath')) {
+      if (r.y + r.h < ya - 2 || r.y > yb + 2 || r.x + r.w < xa - 4 || r.x > xb + 4) continue;
+      if (!map.explored[(r.y + (r.h >> 1)) * map.w + r.x + (r.w >> 1)]) continue;
+      const m = at((r.x + r.w / 2) * T, (r.y + r.h / 2) * T);
+      const R = T * Math.max(r.w, r.h) * 0.6 * m.s * k;
+      out.push({ x: m.x, y: m.y, r: R, ry: R * 0.62, i: 0.85, col: '255,170,215', glow: 0.1 });
+      for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
+        const i = y * map.w + x;
+        if (map.deco[i] !== DECO.WATER || map.tiles[i] !== TILE.WALL || (x * 7 + y * 3) % 5 !== 0 || !map.explored[i]) continue;
+        const sh = 1 + 0.12 * Math.sin(time * 1.7 + x * 1.3 + y);
+        const f = at(x * T + T / 2, y * T + T / 2);
+        out.push({ x: f.x, y: f.y, r: T * 1.5 * f.s * k * sh, ry: T * 0.9 * f.s * k * sh, i: 0.55 * (map.visible[i] ? 1 : 0.6), col: '255,150,205', glow: 0.12 });
+      }
+    }
+    // 礼拝堂（2026-12-03）：ステンドグラスの色の光（床）・祭壇の灯・部屋の、うすい青紫
+    // 庭園（2026-12-03）：月の明かり（部屋ぜんぶ）・街灯の暖かい灯
+    for (const kind of ['chapel', 'garden', 'greenhouse']) for (const r of roomsOfKind(exp, kind)) {
+      if (r.y + r.h < ya - 2 || r.y > yb + 2 || r.x + r.w < xa - 4 || r.x > xb + 4) continue;
+      if (!map.explored[(r.y + (r.h >> 1)) * map.w + r.x + (r.w >> 1)]) continue;
+      const m = at((r.x + r.w / 2) * T, (r.y + r.h / 2) * T);
+      const R = T * Math.max(r.w, r.h) * 0.6 * m.s * k;
+      out.push({ x: m.x, y: m.y, r: R, ry: R * 0.62, i: kind === 'chapel' ? 0.6 : 0.8, col: kind === 'garden' ? '200,215,255' : kind === 'greenhouse' ? '200,240,220' : '190,170,255', glow: kind === 'greenhouse' ? 0.08 : 0.05 });
+    }
+    for (let y = Math.max(0, ya - 2); y <= Math.min(map.h - 1, yb + 1); y++) {
+      for (let x = Math.max(0, xa - 3); x <= Math.min(map.w - 1, xb + 3); x++) {
+        const i = y * map.w + x;
+        const d = map.deco[i];
+        if (!map.explored[i] || (d !== DECO.GLASS && d !== DECO.ALTAR && d !== DECO.GLAMP && d !== DECO.CANDELA)) continue;
+        const dim = map.visible[i] ? 1 : 0.6;
+        const f = at(x * T + T / 2, y * T + T / 2);
+        if (d === DECO.GLASS) {
+          const col = GLASS_COLS[(x * 7 + y * 3) % GLASS_COLS.length];
+          out.push({ x: f.x, y: f.y, r: T * 1.3 * f.s * k, ry: T * 0.9 * f.s * k, i: 0.5 * dim, col, glow: 0.14 * dim });
+        } else if (d === DECO.CANDELA) {
+          out.push({ x: f.x, y: f.y, r: T * 3.0 * f.s * k, ry: T * 1.8 * f.s * k, i: 0.95 * dim, col: '255,200,140', glow: 0.14 * dim });
+          const w = at(x * T + T / 2, y * T + T / 2, 110);
+          out.push({ x: w.x, y: w.y, r: T * 1.4 * w.s * k, i: 0.85 * dim, col: '255,220,170', glow: 0.24 * dim });
+        } else if (d === DECO.ALTAR) {
+          out.push({ x: f.x, y: f.y, r: T * 3.2 * f.s * k, ry: T * 1.8 * f.s * k, i: 0.95 * dim, col: '255,170,210', glow: 0.16 * dim });
+          const w = at(x * T + T / 2, y * T + 28, 74);
+          out.push({ x: w.x, y: w.y, r: T * 1.3 * w.s * k, i: 0.8 * dim, col: '255,150,200', glow: 0.22 * dim });
+        } else {
+          const L = gardenLampSpot(x, y, T);
+          out.push({ x: f.x, y: f.y, r: T * 3.4 * f.s * k, ry: T * 2.0 * f.s * k, i: 0.95 * dim, col: '255,200,140', glow: 0.14 * dim });
+          const w = at(L.wx, L.wy, L.h);
+          out.push({ x: w.x, y: w.y, r: T * 1.3 * w.s * k, i: 0.85 * dim, col: '255,220,160', glow: 0.24 * dim });
+        }
+      }
+    }
+    // 音楽室（2026-12-03）：月の青紫の光（部屋ぜんぶ）・ピアノのまわりの桃色の灯
+    // 大食堂（2026-12-03）：テーブルの燭台の暖かい灯（部屋ぜんぶに、うすい暖色）
+    // 厨房（2026-12-03）：かまどの火の灯・部屋の暖かい白。洗濯場：窓からの昼の光
+    // 研究室（2026-12-03）：大釜の火・魔法陣の光・うすい紫。時計塔：琥珀色の灯と、柱時計の文字盤
+    // 肖像画の回廊（2026-12-03）：額ごとの、上からの絵の灯。メイドの寮：あたたかい桃色の灯
+    for (const kind of ['music', 'dining', 'kitchen', 'laundry', 'lab', 'clock', 'portrait', 'dorm', 'punish']) for (const r of roomsOfKind(exp, kind)) {
+      if (r.y + r.h < ya - 2 || r.y > yb + 2 || r.x + r.w < xa - 4 || r.x > xb + 4) continue;
+      if (!map.explored[(r.y + (r.h >> 1)) * map.w + r.x + (r.w >> 1)]) continue;
+      const m = at((r.x + r.w / 2) * T, (r.y + r.h / 2) * T);
+      const R = T * Math.max(r.w, r.h) * 0.6 * m.s * k;
+      out.push({ x: m.x, y: m.y, r: R, ry: R * 0.62, i: kind === 'music' ? 0.6 : kind === 'kitchen' ? 0.85 : kind === 'laundry' ? 0.95 : kind === 'lab' ? 0.55 : kind === 'clock' ? 0.65 : kind === 'portrait' ? 0.35 : kind === 'dorm' ? 0.85 : kind === 'punish' ? 0.6 : 0.5, col: kind === 'music' ? '180,160,255' : kind === 'kitchen' ? '255,225,200' : kind === 'laundry' ? '225,240,255' : kind === 'lab' ? '190,150,255' : kind === 'clock' ? '255,200,130' : kind === 'dorm' ? '255,200,210' : kind === 'punish' ? '255,90,170' : '255,190,150', glow: kind === 'laundry' ? 0.08 : 0.05 });
+      for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
+        const i = y * map.w + x;
+        if (kind === 'lab' && map.explored[i] && map.deco[i] === DECO.RUNE && runeCenterAt(map, x, y)) {
+          const f = at(x * T + T / 2, y * T + T / 2);
+          out.push({ x: f.x, y: f.y, r: T * 2.4 * f.s * k, ry: T * 1.5 * f.s * k, i: 0.8 * (map.visible[i] ? 1 : 0.6), col: '220,140,255', glow: 0.16 });
+        }
+        if (!map.explored[i] || map.tiles[i] !== TILE.WALL) continue;
+        const dim = map.visible[i] ? 1 : 0.6;
+        if (kind === 'lab' && map.deco[i] === DECO.CAULDRON) {
+          const f = at(x * T + T / 2, y * T + T / 2);
+          out.push({ x: f.x, y: f.y, r: T * 2.8 * f.s * k, ry: T * 1.7 * f.s * k, i: 0.9 * dim, col: '255,140,190', glow: 0.16 * dim });
+          const w = at(x * T + T / 2, y * T + T / 2, CAULDRON_H + 10);
+          out.push({ x: w.x, y: w.y, r: T * 1.2 * w.s * k, i: 0.6 * dim, col: '255,170,220', glow: 0.2 * dim });
+          continue;
+        }
+        if (kind === 'portrait' && map.deco[i] === DECO.PORTRAIT && y + 1 < map.h && map.tiles[i + map.w] !== TILE.WALL) {
+          const f = at(x * T + T / 2, (y + 1) * T + T * 0.4);
+          out.push({ x: f.x, y: f.y, r: T * 1.6 * f.s * k, ry: T * 1.0 * f.s * k, i: 0.75 * dim, col: '255,215,170', glow: 0.12 * dim });
+          continue;
+        }
+        if (kind === 'punish' && map.deco[i] === DECO.HCAGE) {
+          const f = at(x * T + T / 2, y * T + T / 2);
+          out.push({ x: f.x, y: f.y, r: T * 2.2 * f.s * k, ry: T * 1.3 * f.s * k, i: 0.7 * dim, col: '255,120,190', glow: 0.14 * dim });
+          continue;
+        }
+        if (kind === 'clock' && map.deco[i] === DECO.GCLOCK) {
+          const w = at(x * T + T / 2, y * T + T / 2 + 6, GCLOCK_FACE_H);
+          out.push({ x: w.x, y: w.y, r: T * 1.0 * w.s * k, i: 0.6 * dim, col: '255,220,160', glow: 0.18 * dim });
+          continue;
+        }
+        if (kind === 'music' && map.deco[i] === DECO.PIANO && map.decoAt?.(x - 1, y) !== DECO.PIANO) {
+          const pr = map.decoAt?.(x + 1, y) === DECO.PIANO;
+          const f = at((x + (pr ? 1 : 0.5)) * T, y * T + T / 2);
+          out.push({ x: f.x, y: f.y, r: T * 3 * f.s * k, ry: T * 1.8 * f.s * k, i: 0.8 * dim, col: '255,150,210', glow: 0.14 * dim });
+          const w = at((x + (pr ? 1 : 0.5)) * T, y * T + T / 2, PIANO_GLOW_H);
+          out.push({ x: w.x, y: w.y, r: T * 1.4 * w.s * k, i: 0.6 * dim, col: '230,190,255', glow: 0.2 * dim });
+        } else if (kind === 'music' && map.deco[i] === DECO.HARP) {
+          const f = at(x * T + T / 2, y * T + T / 2);
+          out.push({ x: f.x, y: f.y, r: T * 2 * f.s * k, ry: T * 1.2 * f.s * k, i: 0.6 * dim, col: '255,200,230', glow: 0.12 * dim });
+        } else if (kind === 'kitchen' && kitchenStoveAt(map, x, y)) {
+          const f = at(x * T + T / 2, y * T + T);
+          out.push({ x: f.x, y: f.y, r: T * 2.6 * f.s * k, ry: T * 1.5 * f.s * k, i: 0.9 * dim, col: '255,150,110', glow: 0.16 * dim });
+          const w = at(x * T + T / 2, y * T + T / 2, COUNTER_H + 20);
+          out.push({ x: w.x, y: w.y, r: T * 1.2 * w.s * k, i: 0.6 * dim, col: '255,170,200', glow: 0.18 * dim });
+        } else if (kind === 'dining' && diningCandleAt(map, x, y)) {
+          const f = at(x * T + T / 2, y * T + T / 2);
+          out.push({ x: f.x, y: f.y, r: T * 3 * f.s * k, ry: T * 1.8 * f.s * k, i: 0.9 * dim, col: '255,200,140', glow: 0.14 * dim });
+          const w = at(x * T + T / 2, y * T + T / 2, DINING_TABLE_H + 40);
+          out.push({ x: w.x, y: w.y, r: T * 1.3 * w.s * k, i: 0.85 * dim, col: '255,220,170', glow: 0.24 * dim });
+        }
+      }
+    }
+    // 舞踏室（2026-12-03）：床を巡る、桃色と白のスポット
+    for (const r of roomsOfKind(exp, 'ballroom')) {
+      if (r.y + r.h < ya - 2 || r.y > yb + 2 || r.x + r.w < xa - 4 || r.x > xb + 4) continue;
+      if (!map.explored[(r.y + (r.h >> 1)) * map.w + r.x + (r.w >> 1)]) continue;
+      for (const s of ballroomSpots(r, T, time)) {
+        const f = at(s.x, s.y);
+        out.push({ x: f.x, y: f.y, r: T * 1.1 * f.s * k, ry: T * 0.75 * f.s * k, i: 0.7, col: s.col, glow: 0.18 });
       }
     }
     for (const ch of chandeliersOf(map)) {
@@ -1931,6 +2087,7 @@ const RELIEF_PAL = {
   balcony: { face: '#9a5c7e', side: '#7a4766', edge: '#f9dbe8' },
   shrine: { face: '#8a8478', side: '#6b665f', edge: '#7fb85a', stair: { tread: '#bdb7ab', riser: '#857f77', side: '#6b665f' } },   // 狐の社（中庭）の石垣と石段
   mansion: { face: '#5a2a48', side: '#45203a', edge: '#c9a24a', pitWall: '#8a5a78', pitNorth: '#b0789a' },
+  bath: { face: '#cfc4d2', side: '#a898ac', edge: '#d9b45a', pitWall: '#b4a2b8', pitNorth: '#e6dce8', stair: { tread: '#e6dde8', riser: '#b8a8bc', side: '#9a8a9e' } },   // 大浴場（2026-12-03）：大理石の湯船の中の通り道
   meadow: { face: '#6b4a2c', side: '#4e3520', edge: '#7ec850', stair: { tread: '#c8b894', riser: '#7a6a50', side: '#5a4a36' }, pitWall: '#5a4028', pitNorth: '#6b4a2c' },
   city: { face: '#5c5670', side: '#46405a', edge: '#d0c8ea', stair: { tread: '#aaa4be', riser: '#6c6684', side: '#504a64' }, pitWall: '#3e3a52', pitNorth: '#5c5670' },
   brothel: { face: '#5a1830', side: '#3e1022', edge: '#ffd36b', stair: { tread: '#c0305a', riser: '#7a1838', side: '#4a1024' }, pitWall: '#4a1024', pitNorth: '#6a1c3a' }
@@ -1953,7 +2110,7 @@ function chandeliersOf(map) {
   list = [];
   for (const hl of map.halls ?? []) list.push({ cx: hl.cx, cy: hl.cy, hall: true, H: (WH) => Math.min(WH * 1.35, 250) });
   for (const r of map.rooms ?? []) {
-    if (!(r.w >= 5 && r.h >= 4) || r.mansionKind === 'shrine') continue;   // 狐の社は中庭（空）：シャンデリアは無い（2026-12-03）
+    if (!(r.w >= 5 && r.h >= 4) || r.mansionKind === 'shrine' || r.mansionKind === 'library' || r.mansionKind === 'bath' || r.mansionKind === 'chapel' || r.mansionKind === 'garden' || r.mansionKind === 'greenhouse' || r.mansionKind === 'music' || r.mansionKind === 'kitchen' || r.mansionKind === 'laundry' || r.mansionKind === 'lab' || r.mansionKind === 'clock' || r.mansionKind === 'dorm' || r.mansionKind === 'punish') continue;   // 狐の社は中庭（空）・書庫はランプ・大浴場は湯の光：シャンデリアは無い（2026-12-03）
     const cx = Math.floor(r.x + r.w / 2);
     const cy = Math.floor(r.y + r.h / 2);
     if (cx < 0 || cy < 0 || cx >= map.w || cy >= map.h || map.tiles[cy * map.w + cx] === TILE.WALL) continue;

@@ -123,17 +123,6 @@ function setup() {
   assert.ok(e.lured);
 }
 {
-  // 動く本棚：書庫のある階で、本棚が入れ替わり、床はつながったまま
-  let done = false;
-  for (let s = 0; s < 20 && !done; s++) {
-    const t = setup();
-    const L = t.exp.mansion?.libraries?.[0];
-    if (!L) { t.save.currentRun.seed = s * 7; continue; }
-    const before = L.phase;
-    t.exp.turnCount = B.stages.mansion.rooms.shelfEvery;
-    t.c.mansionShelfTurn();
-    if (L.phase !== before) { assert.ok(t.c.mansionConnected(), '動いたあとも、床はつながる'); done = true; }
-  }
   // 肖像画：口づけの像と同じしくみ
   const t = setup();
   t.exp.mansion.portraitUnits = [{ tx: t.hero.tx, ty: t.hero.ty - 2, kind: 'portrait', prop: { kissStatue: true, portrait: true, hp: Infinity, t: 0, aim: null } }];

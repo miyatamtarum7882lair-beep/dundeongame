@@ -12,14 +12,30 @@ import { drawWallPersp, drawRailPersp, drawSconce, torchAt, shadeQuad } from './
 import { drawHedgePersp } from './meadow3d.js';
 import { liftAt } from '../dungeon/levels.js';
 import { shrineWallAt, drawShrineWall, drawToriiPersp, drawLanternPersp, drawSakuraPersp, drawShrineHallPersp } from './shrine3d.js';
+import { libraryRoomAt, libraryWallArt, drawBookcasePersp, drawDeskPersp } from './library3d.js';
+import { bathRoomAt, bathWallArt, drawBathSteamPersp } from './bath3d.js';
+import { wallOfKindAt } from './room3dKit.js';
+import { chapelRoomAt, chapelWallArt, drawPewPersp, drawAltarPersp, drawConfessPersp } from './chapel3d.js';
+import { greenhouseRoomAt, greenhouseWallArt, drawPlantPersp } from './greenhouse3d.js';
+import { ballroomWallArt, drawCandelabraPersp } from './ballroom3d.js';
+import { musicRoomAt, musicWallArt, drawPianoPersp, drawHarpPersp } from './music3d.js';
+import { diningRoomAt, diningWallArt, drawDiningChairPersp } from './dining3d.js';
+import { kitchenWallArt } from './kitchen3d.js';
+import { labWallArt, drawCauldronPersp } from './lab3d.js';
+import { galleryWallArt, drawBustPersp } from './portrait3d.js';
+import { punishWallArt, drawHeartCagePersp } from './punish3d.js';
+import { dormRoomAt, dormWallArt, drawBunkPersp, drawWardrobePersp } from './dorm3d.js';
+import { clockRoomAt, clockWallArt, drawCogPersp, drawGrandClockPersp } from './clock3d.js';
+import { laundryRoomAt, laundryWallArt, drawSheetPersp, drawTubPersp } from './laundry3d.js';
+import { gardenRoomAt, gardenWallArt, drawGardenHedgePersp, drawGardenLampPersp, drawRoseArchPersp } from './garden3d.js';
 
 /** 狐の社の立体の置き物（2026-12-03。ui/shrine3d.js）：鳥居（床）・社・石灯籠・桜（壁） */
 const SHRINE_PROPS = new Set([DECO.TORII, DECO.SHRINE, DECO.LANTERN, DECO.SAKURA]);
 function drawShrinePropPersp(view, g, map, x, y, T, P, cam, time, alpha, dim) {
   const d = map.deco[y * map.w + x];
   const PC = view.B.render.persp;
-  // 高台（社の奥の半分）の上に立つ：鳥居は自分のマス、壁の置き物は手前（南）の床の高さ
-  const lift = Math.max(0, liftAt(map, x, d === DECO.TORII ? y : y + 1, PC));
+  // 高台（社の奥の半分）の上に立つ：自分のマスの高さ（2026-12-03：壁の置き物にも高さを持たせ、下に台を描く。前は手前の床の高さで、下が空いて浮いていた）
+  const lift = Math.max(0, liftAt(map, x, y, PC));
   const PL = lift ? { ...P, ground: (wx, wy, h = 0) => P.ground(wx, wy, h + lift) } : P;
   // 主人公が後ろ（北）・下にいると、透ける（姿を隠さない）
   const hp = view.heroPos;
@@ -46,13 +62,32 @@ export function mansionSpriteAt(map, x, y) {
   if (map.tiles[i] === TILE.WALL) return d === DECO.PEW || d === DECO.PIANO || d === DECO.COG || d === DECO.LEAF || d === DECO.SHEET || d === DECO.WARDROBE || d === DECO.BED || d === DECO.CAULDRON || d === DECO.SHRINE;
   return d === DECO.TORII || d === DECO.CHAIR;
 }
-const isProp = (map, x, y) => mansionSpriteAt(map, x, y) || map.deco[y * map.w + x] === DECO.LANTERN || map.deco[y * map.w + x] === DECO.SAKURA;
+const isProp = (map, x, y) => mansionSpriteAt(map, x, y) || map.deco[y * map.w + x] === DECO.LANTERN || map.deco[y * map.w + x] === DECO.SAKURA || map.deco[y * map.w + x] === DECO.DESK || map.deco[y * map.w + x] === DECO.ALTAR || map.deco[y * map.w + x] === DECO.GLAMP || map.deco[y * map.w + x] === DECO.CANDELA || map.deco[y * map.w + x] === DECO.HARP || map.deco[y * map.w + x] === DECO.TUB || map.deco[y * map.w + x] === DECO.GCLOCK || map.deco[y * map.w + x] === DECO.BUST || map.deco[y * map.w + x] === DECO.HCAGE;
 
-/** 立てた絵：マスの手前寄りに立てる。奥ほど小さい */
+/**
+ * 絵の下の端（絵のある一番下の行。0〜1）。置き物の種類ごとに一度だけ調べる（2026-12-03）
+ *   長椅子・シーツ・ピアノなどは、マスの絵の下に空きがあり、そのまま地面に立てると、影から離れて浮いて見えていた
+ */
+const bottomOf = new Map();
+function artBottom(img, key) {
+  if (bottomOf.has(key)) return bottomOf.get(key);
+  let b = 1;
+  try {
+    const { data, width, height } = img.getContext('2d').getImageData(0, 0, img.width, img.height);
+    let last = -1;
+    for (let yy = height - 1; yy >= 0 && last < 0; yy--) for (let xx = 0; xx < width; xx++) if (data[(yy * width + xx) * 4 + 3] > 16) { last = yy; break; }
+    if (last >= 0) b = Math.min(1, (last + 1) / height);
+  } catch { /* 読めない：そのまま */ }
+  bottomOf.set(key, b);
+  return b;
+}
+
+/** 立てた絵：マスの手前寄りに立てる。奥ほど小さい。絵の下の端を、足もとに合わせる */
 function drawSpritePersp(g, map, x, y, T, P, cam, time, { alpha = 1, dim = false } = {}) {
   let k = 0;
   const img = paintTile(T, x, y, (gs) => { k = drawMansionSprite(gs, map, x, y, T, time); }, 'sprite');
   if (!k) return;
+  const fb = artBottom(img, `${map.deco[y * map.w + x]}:${map.tiles[y * map.w + x]}:${T}`);
   if (dim) {   // 見えていない：絵だけを暗く
     const gs = img.getContext('2d');
     gs.setTransform(1, 0, 0, 1, 0, 0);
@@ -71,7 +106,7 @@ function drawSpritePersp(g, map, x, y, T, P, cam, time, { alpha = 1, dim = false
   g.beginPath();
   g.ellipse(q.x + 3 * q.s, q.y, w * 0.42, w * 0.12, 0, 0, Math.PI * 2);
   g.fill();
-  g.drawImage(img, q.x - w / 2, q.y - h, w, h);
+  g.drawImage(img, 0, 0, img.width, img.height * fb, q.x - w / 2, q.y - h * fb, w, h * fb);
   g.restore();
 }
 
@@ -81,11 +116,80 @@ export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0,
   const i = y * map.w + x;
   const d = map.deco[i];
   if (SHRINE_PROPS.has(d)) { drawShrinePropPersp(view, g, map, x, y, T, P, cam, time, alpha, dim); return; }
-  if (mansionSpriteAt(map, x, y)) { drawSpritePersp(g, map, x, y, T, P, cam, time, { alpha, dim }); return; }
+  // 高い所（高台）の上の置き物：その高さに立てる（2026-12-03）
+  const lift = map.height?.[i] > 0 ? Math.max(0, liftAt(map, x, y, view.B.render.persp)) : 0;
+  const PL = lift ? { ...P, ground: (wx, wy, h = 0) => P.ground(wx, wy, h + lift) } : P;
+  // 礼拝堂・庭園（2026-12-03）：立体の長椅子・祭壇・告解室・街灯・薔薇のアーチ
+  if (d === DECO.PEW && map.tiles[i] === TILE.WALL && chapelRoomAt(exp, x, y)) { drawPewPersp(g, map, x, y, T, PL, cam, { alpha, dim }); return; }
+  if (d === DECO.ALTAR) { drawAltarPersp(g, PL, x * T - cam.x, y * T - cam.y, T, time, { alpha, dim }); return; }
+  if (d === DECO.CANDELA) { drawCandelabraPersp(g, PL, x * T - cam.x, y * T - cam.y, T, time, { alpha, dim }); return; }   // 舞踏室の大燭台（2026-12-03）
+  if (d === DECO.CAULDRON && map.tiles[i] === TILE.WALL) { drawCauldronPersp(g, PL, x * T - cam.x, y * T - cam.y, T, time, x * 7 + y * 3, { alpha, dim }); return; }   // 研究室の大釜（2026-12-03）
+  if (d === DECO.COG && map.tiles[i] === TILE.WALL && clockRoomAt(exp, x, y)) { drawCogPersp(g, PL, x * T - cam.x, y * T - cam.y, T, time, x + y, { alpha, dim }); return; }   // 時計塔の大歯車（2026-12-03）
+  if ((d === DECO.BUST || ((d === DECO.BED || d === DECO.WARDROBE) && dormRoomAt(exp, x, y))) && map.tiles[i] === TILE.WALL) {   // 胸像・寮の二段ベッドと衣装棚（2026-12-03）。主人公が後ろ（北）にいると透ける
+    const hp = view.heroPos;
+    const fade = Boolean(hp && Math.abs(hp.x - x) <= 1.2 && hp.y <= y - 0.2 && hp.y >= y - 2.5);
+    const x0 = x * T - cam.x;
+    const y0 = y * T - cam.y;
+    if (d === DECO.BUST) drawBustPersp(g, PL, x0, y0, T, time, x + y, { alpha, dim, fade });
+    else if (d === DECO.BED) drawBunkPersp(g, PL, x0, y0, T, time, x + y, { alpha, dim, fade });
+    else drawWardrobePersp(g, PL, x0, y0, T, time, { alpha, dim, fade });
+    return;
+  }
+  if (d === DECO.HCAGE) { drawHeartCagePersp(g, PL, x * T - cam.x, y * T - cam.y, T, time, { alpha, dim }); return; }   // お仕置き部屋のハートの鳥籠（2026-12-03）
+  if (d === DECO.GCLOCK) {   // 時計塔の柱時計（2026-12-03）。主人公が後ろ（北）にいると透ける
+    const hp = view.heroPos;
+    const fade = Boolean(hp && Math.abs(hp.x - x) <= 1.2 && hp.y <= y - 0.2 && hp.y >= y - 2.5);
+    drawGrandClockPersp(g, PL, x * T - cam.x, y * T - cam.y, T, time, { alpha, dim, fade });
+    return;
+  }
+  if (d === DECO.TUB) { drawTubPersp(g, PL, x * T - cam.x, y * T - cam.y, T, time, { alpha, dim }); return; }   // 洗濯場の洗濯桶（2026-12-03）
+  if (d === DECO.SHEET && map.tiles[i] === TILE.WALL && laundryRoomAt(exp, x, y)) {   // 洗濯場の干したシーツ（2026-12-03）。主人公が裏（北）にいると透ける
+    const hp = view.heroPos;
+    const fade = Boolean(hp && Math.abs(hp.x - x) <= 1.5 && hp.y <= y - 0.2 && hp.y >= y - 2.5);
+    drawSheetPersp(g, map, x, y, T, PL, cam, time, { alpha, dim, fade });
+    return;
+  }
+  if (d === DECO.HARP) { drawHarpPersp(g, PL, x * T - cam.x, y * T - cam.y, T, time, { alpha, dim }); return; }   // 音楽室の竪琴（2026-12-03）
+  if (d === DECO.PIANO && map.tiles[i] === TILE.WALL && musicRoomAt(exp, x, y)) {   // 音楽室のグランドピアノ（2026-12-03）：左のマスで、2 マスぶん
+    if (map.decoAt?.(x - 1, y) === DECO.PIANO && map.tileAt(x - 1, y) === TILE.WALL) return;
+    const pr = map.decoAt?.(x + 1, y) === DECO.PIANO && map.tileAt(x + 1, y) === TILE.WALL;
+    drawPianoPersp(g, PL, x * T - cam.x, y * T - cam.y, T, time, pr ? 2 : 1, { alpha, dim });
+    return;
+  }
+  if (d === DECO.CHAIR && map.tiles[i] !== TILE.WALL && diningRoomAt(exp, x, y)) {   // 大食堂の椅子（2026-12-03）：テーブルを向く
+    const face = map.decoAt?.(x, y + 1) === DECO.TABLE ? 1 : -1;
+    drawDiningChairPersp(g, PL, x * T - cam.x, y * T - cam.y, T, time, face, { alpha, dim });
+    return;
+  }
+  if (d === DECO.LEAF && map.tiles[i] === TILE.WALL && greenhouseRoomAt(exp, x, y)) {   // 温室の鉢植え（2026-12-03）。主人公が後ろ（北）にいると透ける
+    const hp = view.heroPos;
+    const fade = Boolean(hp && Math.abs(hp.x - x) <= 1.2 && hp.y <= y + 0.2 && hp.y >= y - 2);
+    drawPlantPersp(g, PL, x * T - cam.x, y * T - cam.y, T, time, x * 31 + y * 17, { alpha, dim, fade });
+    return;
+  }
+  if (d === DECO.GLAMP) { drawGardenLampPersp(g, PL, x * T - cam.x, y * T - cam.y, T, time, { alpha, dim }); return; }
+  if ((d === DECO.CONFESS && chapelRoomAt(exp, x, y)) || d === DECO.ARCH) {
+    // 主人公が中・下・後ろ（北）にいると、透ける
+    const hp = view.heroPos;
+    const span = d === DECO.ARCH && map.decoAt?.(x, y - 1) !== DECO.HEDGE && map.decoAt?.(x, y + 1) !== DECO.HEDGE ? 'x' : 'y';
+    const w2 = d === DECO.ARCH && span === 'x' ? 2 : 1;
+    const h2 = d === DECO.ARCH && span === 'y' ? 2 : 1;
+    const fade = Boolean(hp && hp.x > x - 1 && hp.x < x + w2 && hp.y <= y + h2 - 0.8 && hp.y >= y - 2.5);
+    if (d === DECO.CONFESS) drawConfessPersp(g, PL, x * T - cam.x, y * T - cam.y, T, time, { alpha, dim, fade });
+    else drawRoseArchPersp(g, PL, x * T - cam.x, y * T - cam.y, T, time, span, { alpha, dim, fade });
+    return;
+  }
+  if (mansionSpriteAt(map, x, y)) { drawSpritePersp(g, map, x, y, T, PL, cam, time, { alpha, dim }); return; }
   if (map.tiles[i] !== TILE.WALL) return;
-  if (d === DECO.WATER || d === DECO.TABLE) return;   // 床の段で描く（湯船・お茶の席）
-  if (d === DECO.HEDGE) { drawHedgePersp(g, map, x, y, T, P, cam, { alpha, dim }); return; }
-  if (d === DECO.SHELF) { drawWallPersp(g, map, x, y, T, P, cam, { time, alpha, dim, shelf: true, WH: WH * 0.8 }); return; }
+  if (d === DECO.WATER) { if (bathRoomAt(exp, x, y)) drawBathSteamPersp(g, map, x, y, T, P, cam, time, { alpha, dim }); return; }   // 湯船は床の絵で。大浴場は、立ちのぼる湯気（2026-12-03）
+  if (d === DECO.TABLE) return;   // 床の段で描く（お茶の席）
+  if (d === DECO.DESK) { drawDeskPersp(g, PL, x * T - cam.x, y * T - cam.y, T, time, { alpha, dim }); return; }   // 書庫の読書机（2026-12-03）
+  if (d === DECO.HEDGE) { (gardenRoomAt(exp, x, y) ? drawGardenHedgePersp : drawHedgePersp)(g, map, x, y, T, PL, cam, { alpha, dim }); return; }   // 庭園は、薔薇の植え込み（2026-12-03）
+  if (d === DECO.SHELF) {
+    if (libraryRoomAt(exp, x, y)) drawBookcasePersp(g, map, x, y, T, PL, cam, { alpha, dim, WH });   // 書庫の立体の本棚（2026-12-03）
+    else drawWallPersp(g, map, x, y, T, P, cam, { time, alpha, dim, shelf: true, WH: WH * 0.8 });
+    return;
+  }
   if (d === DECO.RAIL) { drawRailPersp(g, map, x, y, T, P, cam, { dim, base }); return; }   // base：回廊の縁の台の上に立つ
   // 壁紙の壁
   const wallAt = (dx, dy) => {
@@ -101,11 +205,14 @@ export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0,
   const wallMap = portrait ? { ...map, deco: { [i]: 0 }, w: map.w } : map;
   // 狐の社の中庭を囲む壁は、土塀（2026-12-03。屋敷の壁紙とは別）
   const court = shrineWallAt(exp, map, x, y);
-  const faceAll = paintTile(T, x, y, (gs) => (court ? drawShrineWall(gs, x, y, T, true) : drawMansionWall(view, gs, wallMap, x, y, true, time)), 'face');
+  // 書庫は壁いっぱいの本棚、大浴場はタイルとモザイク（2026-12-03。壁の高さぶんの絵。引き伸ばさない）
+  const roomArt = court ? null : portrait ? galleryWallArt(T, WH, x, y, true) : wallOfKindAt(exp, map, 'portrait', x, y) ? galleryWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'dorm', x, y) ? dormWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'punish', x, y) ? punishWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'library', x, y) ? libraryWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'bath', x, y) ? bathWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'chapel', x, y) ? chapelWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'garden', x, y) ? gardenWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'greenhouse', x, y) ? greenhouseWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'ballroom', x, y) ? ballroomWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'music', x, y) ? musicWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'dining', x, y) ? diningWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'kitchen', x, y) ? kitchenWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'laundry', x, y) ? laundryWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'lab', x, y) ? labWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'clock', x, y) ? clockWallArt(T, WH, x, y) : null;
+  const faceAll = roomArt?.face ?? paintTile(T, x, y, (gs) => (court ? drawShrineWall(gs, x, y, T, true) : drawMansionWall(view, gs, wallMap, x, y, true, time)), 'face');
   const face = southOpen ? faceAll : null;
-  const cap = paintTile(T, x, y, (gs) => (court ? drawShrineWall(gs, x, y, T, false) : drawMansionWall(view, gs, wallMap, x, y, false, time)), 'cap');
+  const cap = roomArt?.cap ?? paintTile(T, x, y, (gs) => (court ? drawShrineWall(gs, x, y, T, false) : drawMansionWall(view, gs, wallMap, x, y, false, time)), 'cap');
   g.save();
-  if (alpha < 1) g.globalAlpha = alpha;
+  // 透ける壁（主人公の手前）：明るい壁（大浴場の大理石）は、薄くしても目立つので、もっと薄く（2026-12-03）
+  if (alpha < 1) g.globalAlpha = roomArt?.bright ? alpha * alpha * 0.5 : alpha;
   drawBox(g, P, x * T - cam.x, y * T - cam.y, T, WH, { cap, face, sideColor: '#2a1024', sideImg: faceAll, showW: !wallAt(-1, 0), showE: !wallAt(1, 0), showS: southOpen, lit: true });
   // 三本の枝の燭台（2026-12-03）：ところどころの壁に。明かり（dungeonView の明かりの地図）の元
   if (portrait && southOpen) {

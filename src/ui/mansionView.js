@@ -5,6 +5,21 @@
 import { TILE, DECO } from '../dungeon/generate.js';
 import { MANSION_ROOMS, MANSION_CORRIDOR } from '../data/mansionRooms.js';
 import { drawShrineFloor } from './shrine3d.js';
+import { drawLibraryFloor, drawDeskFlat } from './library3d.js';
+import { drawBathFloor } from './bath3d.js';
+import { drawChapelFloor } from './chapel3d.js';
+import { drawGardenFloor } from './garden3d.js';
+import { drawGreenhouseFloor } from './greenhouse3d.js';
+import { drawBallroomFloor } from './ballroom3d.js';
+import { drawMusicFloor } from './music3d.js';
+import { drawDiningFloor } from './dining3d.js';
+import { drawKitchenFloor } from './kitchen3d.js';
+import { drawLaundryFloor } from './laundry3d.js';
+import { drawLabFloor } from './lab3d.js';
+import { drawClockFloor } from './clock3d.js';
+import { drawPortraitFloor } from './portrait3d.js';
+import { drawDormFloor } from './dorm3d.js';
+import { drawPunishFloor } from './punish3d.js';
 
 const STAIRS = ['#e6d28f', '#c9b46d', '#a8944f', '#857535'];
 const h2 = (x, y, k = 0) => {
@@ -24,6 +39,21 @@ export function drawMansionFloor(view, g, map, exp, x, y, stairs, time, sprites 
   const room = k ? MANSION_ROOMS[k - 1] : null;
   const deco = map.deco[i];
   if (room?.id === 'shrine' && !sprites) drawShrineFloor(g, exp, map, x, y, T, stairs);   // 狐の社（中庭。2026-12-03）：苔の芝・参道・花
+  else if (room?.id === 'library' && !sprites) { drawLibraryFloor(g, exp, map, x, y, T, stairs); return; }   // 書庫（2026-12-03）：網代の寄せ木・深紅の絨毯・散らばった本
+  else if (room?.id === 'bath' && !sprites) { drawBathFloor(g, exp, map, x, y, T, stairs, time); return; }
+  else if (room?.id === 'chapel' && !sprites) { drawChapelFloor(g, exp, map, x, y, T, stairs, time); return; }   // 礼拝堂（2026-12-03）：石畳・通路の絨毯・ステンドグラスの光
+  else if (room?.id === 'garden' && !sprites) { drawGardenFloor(g, exp, map, x, y, T, stairs, time); return; }
+  else if (room?.id === 'greenhouse' && !sprites) { drawGreenhouseFloor(g, exp, map, x, y, T, stairs, time); return; }   // 温室（2026-12-03）：濡れた石畳・蔓・南国の花
+  else if (room?.id === 'music' && !sprites) { drawMusicFloor(g, exp, map, x, y, T, stairs, time); return; }   // 音楽室（2026-12-03）：矢筈張り・五線の敷物・月の光
+  else if (room?.id === 'dining' && !sprites) { drawDiningFloor(g, exp, map, x, y, T, stairs, time); return; }   // 大食堂（2026-12-03）：大理石の市松・深紅の絨毯
+  else if (room?.id === 'kitchen' && !sprites) { drawKitchenFloor(g, exp, map, x, y, T, stairs, time); return; }   // 厨房（2026-12-03）：クリームと桃色の市松・粉砂糖・苺
+  else if (room?.id === 'laundry' && !sprites) { drawLaundryFloor(g, exp, map, x, y, T, stairs, time); return; }   // 洗濯場（2026-12-03）：濡れた石畳・すのこ・泡
+  else if (room?.id === 'lab' && !sprites) { drawLabFloor(g, exp, map, x, y, T, stairs, time); return; }   // 魔女の研究室（2026-12-03）：敷石・白墨・魔法陣
+  else if (room?.id === 'clock' && !sprites) { drawClockFloor(g, exp, map, x, y, T, stairs, time); return; }   // 時計塔（2026-12-03）：板張り・文字盤の象嵌・振り子の溝
+  else if (room?.id === 'portrait' && !sprites) { drawPortraitFloor(g, exp, map, x, y, T, stairs, time); return; }   // 肖像画の回廊（2026-12-03）：磨いた寄せ木・深紅の絨毯
+  else if (room?.id === 'dorm' && !sprites) { drawDormFloor(g, exp, map, x, y, T, stairs, time); return; }   // メイドの寮（2026-12-03）：板の床・編みこみの敷物・着替えの床
+  else if (room?.id === 'punish' && !sprites) { drawPunishFloor(g, exp, map, x, y, T, stairs, time); return; }   // お仕置き部屋（2026-12-03）：葡萄色の石畳・ビロードの台（罠は隠れたまま）
+  else if (room?.id === 'ballroom' && !sprites) { drawBallroomFloor(g, exp, map, x, y, T, stairs, time); return; }   // 舞踏室（2026-12-03）：寄せ木と金の象嵌・巡るスポット・深紅の縁   // 庭園（2026-12-03）：縞の芝・砂利道・薔薇の花壇   // 大浴場（2026-12-03）：濡れた大理石・縁石・浅い湯・湯気
   else if (room?.grass) view.drawMeadowFloor(g, x, y, deco, stairs);   // 庭園：芝と花壇
   else {
     const P = room ?? MANSION_CORRIDOR;
@@ -238,6 +268,8 @@ export function drawMansionWall(view, g, map, x, y, face, time) {
   if (d === DECO.CAULDRON) return drawCauldron(g, x, y, T, time);
   if (d === DECO.SHRINE) return drawShrine(g, x, y, T);
   if (d === DECO.PEW || d === DECO.PIANO || d === DECO.COG || d === DECO.LEAF || d === DECO.SHEET || d === DECO.WARDROBE || d === DECO.BED) return drawProp(g, map, x, y, T, d, time, face);
+  if (d === DECO.ALTAR || d === DECO.GLAMP || d === DECO.CANDELA || d === DECO.HARP || d === DECO.TUB || d === DECO.GCLOCK || d === DECO.BUST || d === DECO.HCAGE) { g.fillStyle = d === DECO.ALTAR ? '#e8e0ea' : '#2a2a30'; g.fillRect(x * T + 6, y * T + 10, T - 12, T - 18); g.fillStyle = '#ff6fae'; g.fillRect(x * T + T / 2 - 4, y * T + T / 2 - 4, 8, 8); return undefined; }   // 祭壇・街灯（平らな見下ろし）
+  if (d === DECO.DESK) { g.fillStyle = (x + y) % 2 ? '#4f3220' : '#472d1c'; g.fillRect(x * T, y * T, T, T); drawDeskFlat(g, x, y, T); return undefined; }   // 書庫の読書机（平らな見下ろし）
   if (d === DECO.PORTRAIT) { drawMansionWall(view, g, { ...map, deco: { [y * map.w + x]: 0 }, w: map.w }, x, y, face, time); return face ? drawPortrait(g, x, y, T, time) : undefined; }   // 上から見た面（天板）には描かない
   const px = x * T;
   const py = y * T;

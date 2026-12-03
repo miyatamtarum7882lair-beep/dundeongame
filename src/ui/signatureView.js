@@ -102,7 +102,31 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
     if (!vis(t.x, t.y)) continue;
     const p = tl(t.x, t.y);
     const c = mid(t.x, t.y);
-    if (t.kind === 'slick') {
+    if (t.kind === 'slick' && t.label === 'クリームの床') {
+      // 厨房のクリームの床（2026-12-03）：ぽってりした生クリームのこぼれ。つやと、苺の小さなハート
+      g.globalAlpha = 0.95;
+      g.fillStyle = '#fffaf0';
+      g.beginPath();
+      for (let k = 0; k <= 10; k++) {
+        const a = (k / 10) * Math.PI * 2;
+        const rr = T * (0.3 + 0.08 * Math.sin(a * 3 + t.x * 1.7 + t.y));
+        const px = c.x + Math.cos(a) * rr;
+        const py = c.y + Math.sin(a) * rr * 0.8;
+        if (k) g.lineTo(px, py); else g.moveTo(px, py);
+      }
+      g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(230,200,170,0.8)';
+      g.lineWidth = 2;
+      g.stroke();
+      g.fillStyle = '#fff3e0';
+      for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(c.x - T * 0.12 + k * T * 0.12, c.y - T * 0.04 + (k % 2) * 6, T * 0.09, 0, Math.PI * 2); g.fill(); }
+      const sh = 0.5 + 0.5 * Math.sin(time * 2 + t.x + t.y * 1.3);
+      g.fillStyle = `rgba(255,255,255,${0.6 + 0.4 * sh})`;
+      g.beginPath(); g.ellipse(c.x - T * 0.12, c.y - T * 0.1, T * 0.08, T * 0.03, -0.4, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ff6fae';
+      heartPath(g, c.x + T * 0.14, c.y + T * 0.08, 6);
+      g.fill();
+    } else if (t.kind === 'slick') {
       // ぬるぬる床：水色とピンクのつや。斜めの光が流れる
       g.globalAlpha = 0.28;
       g.fillStyle = '#9fe3ff';

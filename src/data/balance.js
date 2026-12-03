@@ -2306,8 +2306,8 @@ export const B = deepFreeze(withStage1Rework({
       //   runeCool：魔法陣が効くまでの間・runeShrink：小さくなるターン・runeDensity：経験値の濃さ／toriiFoxChance：鳥居で狐のそばへ化かされる
       //   bedHeal・bedCool・bedLure：客室のベッド
       rooms: { noboseMax: 6, noboseCool: 1, noboseTurns: 2, noboseLure: 2, runeCool: 3, runeShrink: 4, runeDensity: 60, toriiFoxChance: 0.4, bedHeal: 0.08, bedCool: 6, bedLure: 1,
-        // 2 回目：chair（大食堂の椅子）・shelfEvery（書庫の本棚が動く間）・sheet（洗濯場）・danceChance・drowse（音楽室の眠気）・clockEvery（時計塔の鐘）・confess（告解室）・vine（温室）
-        chairHeal: 0.06, chairCool: 5, chairRange: 6, chairMpRate: 0.08, shelfEvery: 8, sheetChance: 0.25, sheetRange: 7, sheetPull: 3, danceChance: 0.35,
+        // 2 回目：chair（大食堂の椅子）・sheet（洗濯場）・danceChance・drowse（音楽室の眠気）・clockEvery（時計塔の鐘）・confess（告解室）・vine（温室）
+        chairHeal: 0.06, chairCool: 5, chairRange: 6, chairMpRate: 0.08, sheetChance: 0.25, sheetRange: 7, sheetPull: 3, danceChance: 0.35,
         drowseMax: 6, drowseTurns: 2, clockEvery: 24, confessTurns: 3, confessCool: 12, vineChance: 0.35, vineDensity: 15 },
       // 庭園の花壇（草原の花畑と同じ。combatFloor.flowerStep）
       flowers: { mpHeal: 0.03, density: 10, lureRange: 7, lureChance: 0.35 },
@@ -2318,7 +2318,7 @@ export const B = deepFreeze(withStage1Rework({
         bath: { weight: 1, label: '大浴場', icon: '♨', color: '#9fd6ff', desc: 'どの部屋も湯船と湯気。湯気を歩くと、のぼせがたまる。真ん中の源泉は捧げの泉', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
         shrine: { weight: 1, label: '狐の社', icon: '⛩', color: '#ff6a4a', desc: '鳥居が並ぶ社の階。鳥居を踏むと、別の鳥居へ化かされて飛ぶ。狐が多い', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
         lab: { weight: 1, label: '魔女の研究室', icon: '⚗', color: '#9b6bff', desc: 'どの部屋にも魔法陣と大釜。魔法陣を踏むと体が変わり、大釜へ運ばれると煮られる', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
-        library: { weight: 1, label: '書庫', icon: '▤', color: '#c9a07a', desc: '本棚の列が、ときどき 1 マスずれる。道が変わって、見通しが悪い', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
+        library: { weight: 1, label: '書庫', icon: '▤', color: '#c9a07a', desc: '高い本棚の列で、見通しが悪い。棚の陰から、女の子', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
         garden: { weight: 1, label: '庭園', icon: '✿', color: '#8fd06a', desc: '生け垣と花壇の庭。花を踏むと甘い香りで濃くなる。噴水は捧げの泉', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
         greenhouse: { weight: 1, label: '温室', icon: '❀', color: '#6fc070', desc: '蔓の床が足に巻きつく。花の香りが満ちている', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },
         ballroom: { weight: 1, label: '舞踏室', icon: '♪', color: '#ffd36b', desc: '広いダンスフロア。となりの子に手を取られると、くるりと回されて見とれる', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 } } },

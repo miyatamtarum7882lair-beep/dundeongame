@@ -58,7 +58,6 @@ export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last 
   const cream = [];   // 厨房のクリーム（ぬるぬる床。exploration が terrain に入れる）
   let throne = null;  // 主の間（最後の階）の玉座：ボスの居場所
   const torii = [];
-  const libraries = [];   // 動く本棚の書庫
   const portraits = [];   // 肖像画（壁のマス。口づけの像と同じく、ウインクを撃つ）
   const traps = [];       // お仕置き部屋の罠（隠れている）
   let fountain = null;
@@ -89,7 +88,7 @@ export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last 
         break;
       }
       case 'library': {
-        // 書庫：本棚の列（縦か横。真ん中は通り道）。動く本棚：列は 1 マスずつ、ずれて入れ替わる（combatMansion の mansionShelfTurn）
+        // 書庫：本棚の列（縦か横。真ん中は通り道）（2026-12-03：動く本棚は削除）
         const vertical = r.h >= r.w;
         const shelves = (phase) => {
           const out = [];
@@ -100,12 +99,12 @@ export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last 
           }
           return out;
         };
-        const placed = [];
         tryRoom(w, h, tiles, deco, (set) => {
-          for (const p of shelves(0)) if (free(p.x, p.y) && deco[p.y * w + p.x] === DECO.NONE) { set(p.x, p.y, TILE.WALL, DECO.SHELF); placed.push(p); }
+          for (const p of shelves(0)) if (free(p.x, p.y) && deco[p.y * w + p.x] === DECO.NONE) set(p.x, p.y, TILE.WALL, DECO.SHELF);
           return true;
         });
-        if (tiles[placed[0]?.y * w + placed[0]?.x] === TILE.WALL) libraries.push({ room: r, a: shelves(0), b: shelves(1), phase: 0 });
+        // 広い書庫のまん中（通路の交わる所）に、読書机（2026-12-03。ランプの明かり）
+        if (r.w >= 9 && r.h >= 9 && free(c.x, c.y) && deco[c.y * w + c.x] === DECO.NONE) tryRoom(w, h, tiles, deco, (set) => { set(c.x, c.y, TILE.WALL, DECO.DESK); return true; });
         for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (free(x, y) && deco[y * w + x] === DECO.NONE && rnd() < 0.1) deco[y * w + x] = DECO.BOOKS;
         break;
       }
@@ -120,7 +119,14 @@ export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last 
           }
           return true;
         });
-        for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (free(x, y) && deco[y * w + x] === DECO.NONE && Math.abs(x - c.x) + Math.abs(y - c.y) > 1 && rnd() < 0.22) deco[y * w + x] = DECO.FLOWER;
+        // 2026-12-03：生け垣の四すみは街灯。十字の道の出入り口（生け垣の切れ目）には、薔薇のアーチ（床。くぐれる）
+        if (r.w >= 7 && r.h >= 7) {
+          for (const [x, y] of [[r.x + 1, r.y + 1], [r.x + r.w - 2, r.y + 1], [r.x + 1, r.y + r.h - 2], [r.x + r.w - 2, r.y + r.h - 2]]) if (tiles[y * w + x] === TILE.WALL && deco[y * w + x] === DECO.HEDGE) deco[y * w + x] = DECO.GLAMP;
+          for (const [x, y] of [[c.x, r.y + 1], [c.x, r.y + r.h - 2], [r.x + 1, c.y], [r.x + r.w - 2, c.y]]) if (free(x, y) && deco[y * w + x] === DECO.NONE) deco[y * w + x] = DECO.ARCH;
+        }
+        // 花壇：十字の砂利道（真ん中の 2 列・2 行）には置かない（2026-12-03。そのぶん、少し多めに）
+        const onPath = (x, y) => x === c.x || x === c.x + 1 || y === c.y || y === c.y + 1;
+        for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (free(x, y) && deco[y * w + x] === DECO.NONE && !onPath(x, y) && Math.abs(x - c.x) + Math.abs(y - c.y) > 1 && rnd() < 0.3) deco[y * w + x] = DECO.FLOWER;
         if (!fountain && free(c.x, c.y)) fountain = { x: c.x, y: c.y };
         break;
       }
@@ -164,7 +170,9 @@ export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last 
           const y = r.y - 1;
           if (y >= 0 && tiles[y * w + x] === TILE.WALL && free(x, r.y)) { deco[y * w + x] = DECO.PORTRAIT; portraits.push({ x, y }); }
         }
-        // 赤い絨毯の通り道
+        // 赤い絨毯の通り道（床の絵。portrait3d）
+        // 胸像（2026-12-03）：手前の両すみ
+        if (r.w >= 6 && r.h >= 5) for (const [x, y] of [[r.x, r.y + r.h - 1], [r.x + r.w - 1, r.y + r.h - 1]]) if (free(x, y) && deco[y * w + x] === DECO.NONE) tryRoom(w, h, tiles, deco, (set) => { set(x, y, TILE.WALL, DECO.BUST); return true; });
         break;
       }
       case 'kitchen': {
@@ -179,24 +187,41 @@ export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last 
           for (let y = r.y + 1; y < r.y + r.h - 1; y += 2) if (y !== c.y) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (x !== c.x && x !== c.x + 1 && free(x, y)) set(x, y, TILE.WALL, DECO.SHEET);
           return true;
         });
+        // 洗濯桶（2026-12-03）：手前の両すみ
+        if (r.w >= 6 && r.h >= 5) for (const [x, y] of [[r.x, r.y + r.h - 1], [r.x + r.w - 1, r.y + r.h - 1]]) if (free(x, y) && deco[y * w + x] === DECO.NONE) tryRoom(w, h, tiles, deco, (set) => { set(x, y, TILE.WALL, DECO.TUB); return true; });
         break;
       }
       case 'ballroom': {
         // 舞踏室：真ん中のダンスフロア（女の子に手を取られて、くるくる回される）
         for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (free(x, y) && deco[y * w + x] === DECO.NONE) deco[y * w + x] = DECO.DANCE;
+        // 金の大燭台（2026-12-03）：部屋のすみ。回廊のつく広い舞踏室（addElevation）では、奥のすみは回廊なので、手前のすみだけ
+        if (r.w >= 6 && r.h >= 6) {
+          const corners = [[r.x, r.y + r.h - 1], [r.x + r.w - 1, r.y + r.h - 1]];
+          if (!(r.w >= 9 && r.h >= 8)) corners.push([r.x, r.y], [r.x + r.w - 1, r.y]);
+          for (const [x, y] of corners) if (free(x, y) && deco[y * w + x] === DECO.NONE) tryRoom(w, h, tiles, deco, (set) => { set(x, y, TILE.WALL, DECO.CANDELA); return true; });
+        }
         break;
       }
       case 'music': {
         // 音楽室：ピアノ（低い。向こうが見える）。いるだけで、子守歌が聞こえる
         if (free(c.x, r.y + 1)) tryRoom(w, h, tiles, deco, (set) => { set(c.x, r.y + 1, TILE.WALL, DECO.PIANO); if (free(c.x + 1, r.y + 1)) set(c.x + 1, r.y + 1, TILE.WALL, DECO.PIANO); return true; });
+        // 金の竪琴（2026-12-03）：奥の両すみ
+        if (r.w >= 6 && r.h >= 5) for (const [x, y] of [[r.x, r.y], [r.x + r.w - 1, r.y]]) if (free(x, y) && deco[y * w + x] === DECO.NONE) tryRoom(w, h, tiles, deco, (set) => { set(x, y, TILE.WALL, DECO.HARP); return true; });
         break;
       }
       case 'chapel': {
         // 礼拝堂：長椅子の列（見える）・奥に告解室・床にステンドグラスの光
         tryRoom(w, h, tiles, deco, (set) => {
-          for (let y = r.y + 2; y < r.y + r.h - 1; y += 2) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (Math.abs(x - c.x) > 0 && free(x, y)) set(x, y, TILE.WALL, DECO.PEW);
+          // 2026-12-03：回廊のつく広い礼拝堂（addElevation）では、手すりの列（奥から 3 列目）をあけて、その下から（長椅子が手すりに食いこんでいた）
+          const y0 = r.w >= 9 && r.h >= 8 ? r.y + 4 : r.y + 2;
+          for (let y = y0; y < r.y + r.h - 1; y += 2) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (Math.abs(x - c.x) > 0 && free(x, y)) set(x, y, TILE.WALL, DECO.PEW);
           return true;
         });
+        // 祭壇（2026-12-03）：長椅子の列のすぐ奥の、真ん中
+        {
+          const ay = (r.w >= 9 && r.h >= 8 ? r.y + 4 : r.y + 2) - 1;
+          if (r.h >= 5 && free(c.x, ay) && deco[ay * w + c.x] === DECO.NONE) tryRoom(w, h, tiles, deco, (set) => { set(c.x, ay, TILE.WALL, DECO.ALTAR); return true; });
+        }
         const cf = { x: r.x + r.w - 2, y: r.y + 1 };
         if (free(cf.x, cf.y)) deco[cf.y * w + cf.x] = DECO.CONFESS;
         for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (free(x, y) && deco[y * w + x] === DECO.NONE && (x + y * 3) % 5 === 0) deco[y * w + x] = DECO.GLASS;
@@ -204,6 +229,8 @@ export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last 
       }
       case 'punish': {
         // お仕置き部屋：床に、ハートの檻と引き寄せの鎖の罠が隠れている
+        // 金のハートの鳥籠（2026-12-03。飾り）：奥の両すみ。罠の場所を選ぶ前に置く
+        if (r.w >= 6 && r.h >= 5) for (const [x, y] of [[r.x, r.y], [r.x + r.w - 1, r.y]]) if (free(x, y) && deco[y * w + x] === DECO.NONE) tryRoom(w, h, tiles, deco, (set) => { set(x, y, TILE.WALL, DECO.HCAGE); return true; });
         const spots = [];
         for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (free(x, y) && deco[y * w + x] === DECO.NONE) spots.push({ x, y });
         spots.sort(() => rnd() - 0.5);
@@ -223,6 +250,8 @@ export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last 
         // 時計塔：歯車（壁）と、振り子の床（真ん中の縦の列）
         tryRoom(w, h, tiles, deco, (set) => { for (const [x, y] of [[r.x + 1, r.y + 1], [r.x + r.w - 2, r.y + 1], [r.x + 1, r.y + r.h - 2], [r.x + r.w - 2, r.y + r.h - 2]]) if (free(x, y)) set(x, y, TILE.WALL, DECO.COG); return true; });
         for (let y = r.y + 1; y < r.y + r.h - 1; y++) if (free(c.x, y) && deco[y * w + c.x] === DECO.NONE) deco[y * w + c.x] = DECO.PENDULUM;
+        // 柱時計（2026-12-03）：奥の壁ぞいの、振り子の列の両わき
+        if (r.w >= 7) for (const x of [c.x - 2, c.x + 2]) if (free(x, r.y) && deco[r.y * w + x] === DECO.NONE) tryRoom(w, h, tiles, deco, (set) => { set(x, r.y, TILE.WALL, DECO.GCLOCK); return true; });
         break;
       }
       case 'greenhouse': {
@@ -259,7 +288,7 @@ export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last 
       if (rnd() < 0.42) deco[k] = DECO.BLOOM;   // 見た目だけの花（踏んでも効かない）
     }
   }
-  return { wing, theme, kindMap, rooms: out, torii, fountain, height, perch, libraries, portraits, traps, cream, throne };
+  return { wing, theme, kindMap, rooms: out, torii, fountain, height, perch, portraits, traps, cream, throne };
 }
 
 /**
@@ -315,7 +344,8 @@ function addElevation({ w, h, tiles, deco, rooms, start }) {
       // 高台：奥の半分。真ん中に石段
       const yb = r.y + Math.floor(r.h / 2);   // ここから下は、ふつうの高さ
       any = true;
-      for (let y = r.y; y < yb; y++) for (let x = r.x; x < r.x + r.w; x++) if (floor(x, y)) height[y * w + x] = 1;
+      // 2026-12-03：高台の上の置き物（社・石灯籠・桜・生け垣。壁）も、高台の高さ（下に台を描く。浮かない）
+      for (let y = r.y; y < yb; y++) for (let x = r.x; x < r.x + r.w; x++) if (floor(x, y) || tiles[y * w + x] === TILE.WALL) height[y * w + x] = 1;
       const sx = c.x;
       if (floor(sx, yb - 1)) deco[(yb - 1) * w + sx] = DECO.STEPS;
       // 高台から廊下（部屋の外の床）へ出るところも、石段

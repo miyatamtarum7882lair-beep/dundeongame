@@ -8,7 +8,6 @@
 //   庭園：花壇の甘い香り（草原の花畑と同じ。balance.stages.mansion.flowers）。真ん中は噴水（捧げの泉）
 //   （2 回目）玄関ホール：はじめて入ると、メイドたちの「お帰りなさいませ」。メイドの子みんなに知られ、ひとりに見とれる
 //   大食堂：椅子に座ると、我慢が戻るが、近くの子が来て「あーん」（口から吸われ、1 ターン動けない）
-//   書庫：本棚が、shelfEvery ターンごとに 1 マスずれる（道が変わる。人や雫のいるマスは動かない）
 //   肖像画の回廊：肖像画が、口づけの像と同じく、まっすぐ並ぶとウインク（combatTrapHarvest の kissStatues に入る）
 //   厨房：クリームの床（ぬるぬる床。滑ると、おっぱいダイブ）
 //   洗濯場：シーツのとなりを歩くと、ときどき、シーツの陰から抱きつかれて、くるまれる（動けない・近くの子が寄る）
@@ -96,7 +95,6 @@ export const mansionMethods = {
     if (room?.id === 'ballroom') this.mansionDance();
     if (this.exp.map.decoAt?.(hero.tx, hero.ty) === DECO.PENDULUM) this.mansionPendulum();
     this.mansionClock();
-    this.mansionShelfTurn();
   },
 
   // ---- 玄関ホール：お出迎え ----
@@ -147,64 +145,6 @@ export const mansionMethods = {
       this.charmPartFx?.(e, 'mouth', { big: true });
     });
     this.emit('log', 'girlNote', { text: `大食堂の席に着くと、${e.name}が来て「あーん」された（1 ターン動けない）` });
-  },
-
-  // ---- 書庫：動く本棚 ----
-  mansionShelfTurn() {
-    const m = this.mansion();
-    const C = R(this);
-    const turn = this.exp.turnCount ?? 0;
-    if (!m?.libraries?.length || turn <= 0 || turn % (C.shelfEvery ?? 8) !== 0) return;
-    const ex = this.exp;
-    const map = ex.map;
-    const busy = (x, y) => ex.unitAt(x, y) || (this.spills?.() ?? []).some((s) => s.x === x && s.y === y) || (map.stairs && map.stairs.x === x && map.stairs.y === y);
-    let moved = 0;
-    for (const L of m.libraries) {
-      const from = L.phase ? L.b : L.a;
-      const to = L.phase ? L.a : L.b;
-      if (to.some((p) => busy(p.x, p.y) || map.tiles[p.y * map.w + p.x] === TILE.WALL && map.deco[p.y * map.w + p.x] !== DECO.SHELF)) continue;
-      const undo = [];
-      const set = (p, t, d) => { const k = p.y * map.w + p.x; undo.push([k, map.tiles[k], map.deco[k]]); map.tiles[k] = t; map.deco[k] = d; };
-      for (const p of from) if (map.deco[p.y * map.w + p.x] === DECO.SHELF) set(p, TILE.FLOOR, DECO.NONE);
-      for (const p of to) if (map.tiles[p.y * map.w + p.x] !== TILE.WALL) set(p, TILE.WALL, DECO.SHELF);
-      if (!this.mansionConnected()) { for (let i = undo.length - 1; i >= 0; i--) { const [k, t, d] = undo[i]; map.tiles[k] = t; map.deco[k] = d; } continue; }
-      L.phase = 1 - L.phase;
-      moved += 1;
-    }
-    if (!moved) return;
-    map.computeEdges?.();
-    ex.refresh?.();
-    if (this.mansionRoomAt(ex.hero.tx, ex.hero.ty)?.id === 'library' || m.libraries.some((L) => map.isVisible?.(L.room.x + 1, L.room.y + 1))) {
-      const hb = this.body(ex.hero);
-      this.fx({ type: 'callout', x: hb.x, y: this.head(ex.hero).y - 80, text: 'ごご……と、本棚が動いた（道が変わった）', color: '#d8b48a', size: 16, life: 1.6 });
-      this.emit('se', { id: 'statueCrack', gain: 0.5 });
-    }
-  },
-
-  /** 床が、ぜんぶつながっているか（動く本棚） */
-  mansionConnected() {
-    const map = this.exp.map;
-    const hero = this.exp.hero;
-    const seen = new Uint8Array(map.w * map.h);
-    const q = [hero.ty * map.w + hero.tx];
-    seen[q[0]] = 1;
-    let n = 1;
-    for (let i = 0; i < q.length; i++) {
-      const x = q[i] % map.w;
-      const y = (q[i] - x) / map.w;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = x + dx;
-        const ny = y + dy;
-        const k = ny * map.w + nx;
-        if (nx < 0 || ny < 0 || nx >= map.w || ny >= map.h || seen[k] || map.tiles[k] === TILE.WALL) continue;
-        seen[k] = 1;
-        n += 1;
-        q.push(k);
-      }
-    }
-    let total = 0;
-    for (let k = 0; k < map.tiles.length; k++) if (map.tiles[k] !== TILE.WALL) total += 1;
-    return n === total;
   },
 
   // ---- 洗濯場：シーツの陰 ----
