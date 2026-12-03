@@ -69,7 +69,7 @@ export const heroMethods = {
     const bodyMod = touched || splash ? null : this.bodyDefendMod?.(enemy);   // 弾力（2026-12-01。combatBigBody.js）
     const girlMod0 = touched || splash ? null : this.girlDefendMod?.(enemy);
     const girlMod = bodyMod || girlMod0 ? { ...(girlMod0 ?? {}), mul: (girlMod0?.mul ?? 1) * (bodyMod?.mul ?? 1) } : null;   // 女の子ごとのしくみ（私だけ見て・欲張りの隙）
-    if (girlMod) w10 = { ...(w10 ?? {}), dodge: Boolean(w10?.dodge || girlMod.dodge), mul: (w10?.mul ?? 1) * (girlMod.mul ?? 1) };
+    if (girlMod) w10 = { ...(w10 ?? {}), ...girlMod, dodge: Boolean(w10?.dodge || girlMod.dodge), mul: (w10?.mul ?? 1) * (girlMod.mul ?? 1) };   // press（胸で止められた。2026-12-03 生意気なネコメイド）も渡す
     const pressed = Boolean(w10?.press);
     // 冒険者から吸い取った能力：盗賊の身のこなし（ひらりとかわす）・鉄壁（ダメージ半分）
     const dodged = !touched && (Boolean(w10?.dodge) || pressed || (hasAbility(enemy, 'evasive') && Math.random() < B.fallenAbility.evasive.dodge) || this.eliteDodges(enemy));

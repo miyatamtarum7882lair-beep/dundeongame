@@ -1717,9 +1717,19 @@ function openWeaponRack() {
   openBaseOverlay('rack', (done) => openWeaponRackView({ B, save, compareFor: rackCompare, onChange: () => { refreshBaseHero(); scheduleSave(save); }, onClose: done }));
 }
 
+/** 拠点を作り直す（立て札で仲間を連れ戻したとき：その子を、拠点に戻す）。主人公は、いた所のまま */
+function rebuildBaseKeepHero() {
+  const h = exploration.hero;
+  const at = h ? { x: h.tx, y: h.ty, dx: h.dir?.dx, dy: h.dir?.dy } : null;
+  exploration.startBase();
+  const n = exploration.hero;
+  if (at && n && exploration.map.isWalkable(at.x, at.y) && !exploration.unitAt(at.x, at.y)) { n.tx = at.x; n.ty = at.y; n.fromX = at.x; n.fromY = at.y; n.setDir?.(at.dx ?? 0, at.dy ?? 1); exploration.refresh?.(); }
+  scheduleSave(save);
+}
+
 function openBaseDebug() {
   openBaseOverlay('debug', (done) => {
-    const editor = openTitleDebugPanel({ save, B, playSe: (id, o) => audio.playSE(id, o), onClose: () => { editor.remove(); done(); } });
+    const editor = openTitleDebugPanel({ save, B, onClose: (ch) => { editor.remove(); done(); if (ch?.companions) rebuildBaseKeepHero(); } });
     Object.assign(editor.style, { position: 'fixed', zIndex: '960' });
     document.body.append(editor);
   });
@@ -1983,7 +1993,7 @@ function openMenu(tab = 'settings') {
       return res;
     },
     openDebugSettings: atBase() ? () => {
-      const editor = openTitleDebugPanel({ save, B, playSe: (id, o) => audio.playSE(id, o), onClose: () => { scheduleSave(save); editor.remove(); } });
+      const editor = openTitleDebugPanel({ save, B, onClose: (ch) => { scheduleSave(save); editor.remove(); if (ch?.companions && exploration.base) rebuildBaseKeepHero(); } });
       Object.assign(editor.style, { position: 'fixed', zIndex: '960' });
       document.body.append(editor);
     } : null,

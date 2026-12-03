@@ -55,7 +55,7 @@ function web(id, { branchNames, favorite, st, kiwami, words }) {
 
 const SPEC = {
   headMaid: { branchNames: { charm: '全身の道', cruel: 'メイドの道', tease: '献立の道' }, favorite: ['skill', 'bind'], st: ['gazeLocked', 'limp'], kiwami: 'お給仕の極み', words: ['全身', 'メイド長', '献立'] },
-  brattyMaid: { branchNames: { charm: '舌の道', cruel: 'メイドの道', tease: '耳なめの道' }, favorite: ['skill', 'bind'], st: ['limp', 'weakExposed'], kiwami: '耳なめの極み', words: ['ざらざら舌', 'ネコメイド', '耳なめ'] },   // 2026-12-02
+  brattyMaid: { branchNames: { charm: '胸の道', cruel: 'メイドの道', tease: '耳なめの道' }, favorite: ['skill', 'bind'], st: ['gazeLocked', 'limp'], kiwami: '耳なめの極み', words: ['おっぱい', 'ネコメイド', '耳なめ'] },   // 2026-12-02。2026-12-03：口と胸だけに（胸の道・見とれる）
   wetMaid: { branchNames: { charm: '唇の道', cruel: 'メイドの道', tease: 'しぶきの道' }, favorite: ['skill', 'gaze'], st: ['gazeLocked', 'manaLeak'], kiwami: 'しぶきの極み', words: ['濡れた唇', '濡れたメイド', 'しぶき'] },
   skirtMaid: { branchNames: { charm: '太ももの道', cruel: 'メイドの道', tease: 'たくし上げの道' }, favorite: ['bind', 'gaze'], st: ['gazeLocked', 'footTamed'], kiwami: '太ももの極み', words: ['太もも', '右腕', 'たくし上げ'] },
   maskedNun: { branchNames: { charm: 'お尻の道', cruel: '堕落の道', tease: '懺悔の道' }, favorite: ['bind', 'skill'], st: ['limp', 'footTamed'], kiwami: '懺悔の極み', words: ['お尻', 'シスター', '懺悔'] },
@@ -78,7 +78,7 @@ const SPEC = {
  */
 const MECH = {
   headMaid: [N('献立の格', '献立どおりの 1 品の吸う量 +10%', cfgAdd('kit.dishMul', 0.1, { max: 2 })), N('長い言いつけ', '言いつけが 1 ターン長い', cfgAdd('kit.ruleTurns', 1, { max: 5 }))],
-  brattyMaid: [N('しつこい舌', '耳舐め魔法で、耳とろけがたまる量 +50%', cfgAdd('kit.lick.earPer', 1, { max: 6 })), N('はやいかけ直し', '耳舐め魔法の詠唱・かけ直しが早い（−0.3 秒・−0.8 秒）', cfgAdd('kit.lick.aimSec', -0.3, { min: 0.4 }), cfgAdd('kit.lick.recastSec', -0.8, { min: 0.5 })), N('じゅるじゅる舌', '耳舐め魔法で削る我慢 +40%・両耳になる耳とろけ −15', cfgAdd('kit.lick.mpRate', 0.008, { max: 0.06 }), cfgAdd('kit.lick.bothAt', -15, { min: 20 }))],
+  brattyMaid: [N('しつこい舌', '耳舐め魔法で、耳とろけがたまる量 +50%', cfgAdd('kit.lick.earPer', 1, { max: 6 })), N('ためらわせる胸', '近づいて叩こうとすると、胸でためらわせる確率 +10%', cfgAdd('kit.hesit.chance', 0.1, { max: 0.95 })), N('毛糸玉あそび', '下がるとき、毛糸玉の罠を置いていく確率 +15%・置ける数 +1', cfgAdd('kit.yarn.chance', 0.15, { max: 0.8 }), cfgAdd('kit.yarn.max', 1, { max: 4 }))],   // 2026-12-03：間合い・胸・毛糸玉
   wetMaid: [N('びしょ濡れ', '投げキッスで濡れる量 +4', cfgAdd('wet.shotWet', 4, { max: 30 })), N('よく絞る', '絞りでこぼれる量が増える（濡れ度 25 ごとに 1 つ）', cfgAdd('wet.spillPer', -10, { min: 15 })), N('乾かない床', '濡れた床が 3 ターン長く残る', cfgAdd('wet.tileTurns', 3, { max: 15 }))],
   skirtMaid: [N('大胆なたくし上げ', 'ちら見せで上がる高さ +5cm', cfgAdd('skirt.peekStep', 5, { max: 30 })), N('早い見とれ', '見とれる高さが 10cm 低い', cfgAdd('skirt.gazeAt', -10, { min: 10 }))],
   maskedNun: [N('厳しい戒律', 'お仕置きに来る罪の数 -1', cfgAdd('kit.sinAt', -1, { min: 2 })), N('罪の重み', '罪 1 つごとの吸う量 +10%', cfgAdd('kit.sinDrain', 0.1, { max: 0.5 }))],

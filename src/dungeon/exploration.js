@@ -3,7 +3,7 @@
 // 発行するイベント: floorStart / stairs / encounter / stunned / nothing / dungeonClear / turn / unitStep（足音）
 //                   reinforce（敵が増えた） / lured（拘束の声を聞きつけて敵が来る）
 //                   hallOmen（大広間の霧に気づいた） / ambush（大広間で待ち伏せされた）
-import { pickBrattyBait } from '../battle/girls/stage4/brattyMaid.js';
+import { pickBrattyBait, pickCatYarn } from '../battle/girls/stage4/brattyMaid.js';
 import { foxTrickTriggered } from '../battle/girls/stage4/foxes.js';
 import { pickTreat } from '../battle/girls/stage4/domainGirls.js';
 import { Emitter, clamp } from '../core/util.js';
@@ -2951,6 +2951,12 @@ export class Exploration extends Emitter {
       // トレーナーのごほうび（2026-12-01）：拾うと、なつき度が上がり、その場で捕まる
       this.pickups = this.pickups.filter((p) => p !== pk);
       pickTreat(this.combat, pk);
+      return;
+    }
+    if (pk.kind === 'catYarn') {
+      // 毛糸玉の罠（2026-12-03。生意気なネコメイド）：足がからまり、飛びこんできた胸で押しつけられ、両耳をなめられる
+      this.pickups = this.pickups.filter((p) => p !== pk);
+      pickCatYarn(this.combat, pk);
       return;
     }
     if (pk.kind === 'brattyBait') {

@@ -154,8 +154,9 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       const arm = pk.kind === 'weaponItem';
       const mine = pk.kind === 'brattyBait';   // ネコメイドの「おあずけ」の雫（2026-12-01）
       const treat = pk.kind === 'treat';   // トレーナーのごほうび（2026-12-01）
-      const color = treat ? '#ffb020' : mine ? '#ff5fa8' : chest ? (pk.item?.tier === 'gold' ? '#7ff0ff' : RELIC_COLOR) : rare || arm ? '#ffd36b' : '#9fe3ff';
-      const glyph = treat ? '♡' : mine ? '雫' : chest ? '宝' : rare ? '砥' : arm ? '武' : '防';
+      const yarn = pk.kind === 'catYarn';   // ネコメイドの毛糸玉の罠（2026-12-03）
+      const color = treat ? '#ffb020' : mine || yarn ? '#ff5fa8' : chest ? (pk.item?.tier === 'gold' ? '#7ff0ff' : RELIC_COLOR) : rare || arm ? '#ffd36b' : '#9fe3ff';
+      const glyph = treat ? '♡' : yarn ? '毛' : mine ? '雫' : chest ? '宝' : rare ? '砥' : arm ? '武' : '防';
       const y = p.y - 22 + bob;
       g.save();
       g.globalAlpha = 0.35;

@@ -74,7 +74,7 @@ export const GIRL_BRAINS = {
   casinoBunny: { role: 'trickster', quirks: ['tease', 'opportunist'], line: '賭けに乗せて、負けた分を取り立てる' },
   // ---- ステージ 4 ----
   headMaid: { role: 'support', quirks: ['crowd', 'opportunist'], line: 'メイドたちを指揮して、弱点を教える' },
-  brattyMaid: { role: 'teaser', quirks: ['tease', 'feeder'], line: '生意気に煽って、ムキにさせてこぼさせる' },
+  brattyMaid: { role: 'sniper', quirks: ['tease', 'loner'], line: '間合いを保って、遠くから耳をなめ続ける。近づかれたら、胸でためらわせて下がる' },   // 2026-12-03
   wetMaid: { role: 'collector', quirks: ['feeder', 'hunter'], line: '濡らして滑らせて、こぼれたのを拾う' },
   skirtMaid: { role: 'teaser', quirks: ['ripe', 'loner'], ripeAt: 1300, line: 'たくし上げて見せつけて、濃くなるまで' },
   maskedNun: { role: 'trickster', quirks: ['ripe', 'opportunist'], ripeAt: 1500, line: '儀式と人形で、離れていても削る' },

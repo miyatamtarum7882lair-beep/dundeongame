@@ -36,7 +36,7 @@ export const STAGE4_TABLE = {
       ['bmPaw', '耳ぺろ', 'mouth', 'atk', ['ぺろっ♡', 'にゃーん']],
       ['bmPin', '耳なめおさえこみ', 'mouth', 'bind', '動いちゃだめ～♡ ……耳、なめほうだい'],
       ['bmSnatch', '耳打ち', 'mouth', 'single', 'ざーこ♡ ……ざーこ♡', '耳もとで、何度もささやかれる……'],
-      ['bmPlay', 'じゃれつき', 'hand', 'single', 'ほらほら～', '猫の手で、何度もはたかれる……'],
+      ['bmPlay', 'むにゅっと押しつけ', 'bust', 'single', 'ほらほら～、さわりたいんでしょ？', '胸を、顔にむにゅっと押しつけられる……'],   // 2026-12-03：手（じゃれつき）から胸に
       ['bmBait', '耳かして？', 'mouth', 'pose', 'ねえ、耳かして？ ……遠くからでも、なめてあげる♡'],
       ['bmBig', '耳イキさせ', 'mouth', 'big', 'ほら、耳だけで……イっちゃえ、ざこ♡'],
       ['bmAsk', '耳そうじ、してあげよっか？', 'mouth', 'ask', '耳そうじ、してあげよっか？ ……舌で♡'],
@@ -387,6 +387,9 @@ export function stage4Skills(girlId) {
 export const STAGE4_GIRL_CFG = {
   headMaid: { body: { bust: true, hip: true, bounce: 'back' }, kit: { ruleTurns: 2, dishMul: 1.2 } },
   brattyMaid: { body: { bust: true }, kit: { earDrain: 0.006, decay: 3, limpAt: 30, zakoAt: 70, dodge: 0.3, askEar: 30, bindEar: 4, bigKeep: 40, earHit: { bmPaw: 4, bmSnatch: 10, bmSig: 8, bmTail: 12, bmUlt: 25, bmCenter: 35 },
+    keep: { min: 3, max: 4, notice: 8, teaseChance: 0.18 },   // 2026-12-03：間合いを保つ（お尻シーフのように。近づくと下がる・離れると寄る。ときどき胸を見せて立ち止まる）
+    hesit: { chance: 0.6, limpBonus: 0.15, fall: 0.2, min: 0.2, mp: 0.03, slip: 2, weakEvery: 3 },   // 近づいて叩こうとすると、胸でためらわせる（ダメージなし・我慢が削れる・そのあと下がる）
+    yarn: { chance: 0.3, max: 2, pinTurns: 1, ear: 15 },   // 毛糸玉の罠：下がるとき、ときどき置いていく。踏むと足がからまり、飛びこんできた胸で押しつけられ、両耳をなめられる
     lick: { recastSec: 2, aimSec: 1.0, range: 6, tickSec: 0.5, mpRate: 0.02, earSoft: 50, earPer: 2, bothAt: 50, bothMul: 1.6, weakEvery: 4, weakPct: 1, weakFloorMax: 8, limitSpill: 0.2, atkPerSec: 0.015, atkMin: 0.3 } } },   // 2026-12-02：遠隔耳舐め魔法が中心（girls/stage4/earLick.js）。前はご主人様ランク・横取り・おあずけ
   wetMaid: { body: { bust: true }, wet: { tileTurns: 6, shotWet: 8, skillWet: 10, squeezeMul: 1, spillPer: 35 } },
   skirtMaid: { body: { bust: true, hip: true }, skirt: { peekStep: 15, gazeAt: 30 } },

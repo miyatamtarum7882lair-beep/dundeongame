@@ -41,7 +41,11 @@ const play = (c) => { for (let i = 0; i < 600 && c.director.busy(); i++) c.direc
   K.skillHit.call(t.c, e, { skillId: 'bmSnatch' });
   assert.ok(t.c.meter('brattyMaid.ear') > 0, '耳打ちで、耳とろけがたまる');
   assert.ok(!weaponGone(t.save), '武器は奪わない');
-  assert.equal(withRandom(0, () => K.defendSelf.call(t.c, e)), null, '耳とろけが低いと、よけない');
+  assert.equal(withRandom(0.99, () => K.defendSelf.call(t.c, e)), null, '耳とろけが低いと、よけない');
+  // 2026-12-03：となりで叩こうとすると、胸でためらわせて（ダメージなし）、そのあと下がる
+  const hz = withRandom(0, () => K.defendSelf.call(t.c, e));
+  assert.ok(hz?.dodge && hz.press, '胸でためらわせる');
+  assert.ok(Math.max(Math.abs(e.tx - t.hero.tx), Math.abs(e.ty - t.hero.ty)) > 1, 'ためらわせたあと、下がる');
   // 耳そうじの誘いに乗る：耳とろけが大きくたまり、すぐに魔法が来る
   K.choice.call(t.c, e, 'bmAsk', 'accept');
   assert.ok(t.c.meter('brattyMaid.ear') >= 30, '耳そうじ：大きくたまる');
@@ -91,5 +95,43 @@ const play = (c) => { for (let i = 0; i < 600 && c.director.busy(); i++) c.direc
   e.hp = 0;
   GIRL_KITS.skirtMaid.killed.call(t.c, e);
   assert.ok(t.c.spillHeroStep(s.x, s.y), '倒すと、拾える');
+}
+// ---- ネコメイド（2026-12-03）：チャームポイントは口と胸だけ・間合いを保つ・毛糸玉の罠 ----
+{
+  const { charmAttrsOf } = await import('../src/data/charmAttrs.js');
+  assert.deepEqual(charmAttrsOf('brattyMaid'), ['mouth', 'bust'], 'チャームポイントは口と胸だけ');
+  const t = setup();
+  const K = GIRL_KITS.brattyMaid;
+  const e = t.exp.spawnEnemy('brattyMaid', t.hero.tx + 1, t.hero.ty, 30);
+  const d = () => Math.max(Math.abs(e.tx - t.hero.tx), Math.abs(e.ty - t.hero.ty));
+  // 近いと下がる（毛糸玉を置いていく：乱数 0.5 は、からかい 0.18 より大きく、毛糸玉 0.3 より大きい → 置かない）
+  assert.equal(withRandom(0.5, () => K.act.call(t.c, e)), true);
+  assert.equal(d(), 2, '近いと、下がる');
+  withRandom(0.5, () => K.act.call(t.c, e));
+  assert.equal(d(), 3, 'まだ近いと、もう 1 歩');
+  // ちょうどいい間合い（4）では、その場から。離れすぎ（6）なら、寄る
+  e.moveTo(t.hero.tx + 4, t.hero.ty);
+  withRandom(0.5, () => K.act.call(t.c, e));
+  assert.equal(d(), 4, 'ちょうどいい間合いでは、その場から');
+  e.moveTo(t.hero.tx + 6, t.hero.ty);
+  withRandom(0.5, () => K.act.call(t.c, e));
+  assert.equal(d(), 5, '離れすぎると、寄る');
+  // 下がるとき、毛糸玉を置いていく（乱数 0.25：からかい 0.18 より大きく、毛糸玉 0.3 より小さい）
+  e.moveTo(t.hero.tx + 1, t.hero.ty);
+  t.exp.pickups = [];
+  const at = { x: e.tx, y: e.ty };
+  withRandom(0.25, () => K.act.call(t.c, e));
+  const yarn = t.exp.pickups.find((p) => p.kind === 'catYarn');
+  assert.ok(yarn && yarn.x === at.x && yarn.y === at.y, '下がったあとに、毛糸玉の罠');
+  // 踏む：足がからまり、彼女が飛びこんできて、胸を押しつける（技）・両耳
+  let used = null;
+  t.c.useSkill = (u, id) => { used = { u, id }; };
+  t.exp.hero.moveTo(yarn.x, yarn.y);
+  t.exp.checkPickup(yarn.x, yarn.y);
+  assert.ok(!t.exp.pickups.includes(yarn), '踏むと消える');
+  assert.ok(t.c.conditions.has('pinned'), '足がからまって、動けない');
+  assert.equal(used?.id, 'bmPlay', '飛びこんで、胸を押しつける');
+  assert.ok(Math.max(Math.abs(e.tx - t.hero.tx), Math.abs(e.ty - t.hero.ty)) <= 1, 'となりへ飛びこむ');
+  assert.ok(t.c.meter('brattyMaid.ear') >= 15, '耳とろけがたまる');
 }
 console.log('test-stage4-maids: ok');
