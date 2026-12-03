@@ -97,7 +97,7 @@ export function drawFloorTexture(g, kind, x, y, T) {
 const shadowCache = new Map();
 function shadowTex(side, T, a) {
   const key = `${side}:${T}:${a}`;
-  if (shadowCache.has(key)) return shadowCache.get(key);
+  if (shadowCache.has(key)) return shadowCache.get(key);   // 色は乗算の影（drawWallShadow で multiply）
   const c = canvasOf(T, T);
   const g = c.getContext('2d');
   const len = side === 'top' ? T * 0.42 : side === 'bottom' ? T * 0.14 : T * 0.24;
@@ -105,8 +105,8 @@ function shadowTex(side, T, a) {
     : side === 'bottom' ? g.createLinearGradient(0, T, 0, T - len)
       : side === 'left' ? g.createLinearGradient(0, 0, len, 0) : g.createLinearGradient(T, 0, T - len, 0);
   const k = side === 'top' ? 1 : side === 'bottom' ? 0.45 : 0.7;
-  grad.addColorStop(0, `rgba(0,0,0,${(a * k).toFixed(3)})`);
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  grad.addColorStop(0, `rgba(74,50,104,${Math.min(1, a * k * 1.5).toFixed(3)})`);   // 2026-12-03：乗算の影（黒くしない）
+  grad.addColorStop(1, 'rgba(74,50,104,0)');
   g.fillStyle = grad;
   g.fillRect(0, 0, T, T);
   shadowCache.set(key, c);
@@ -119,10 +119,13 @@ export function drawWallShadow(g, map, x, y, T, a = 0.5) {
   const wall = (dx, dy) => map.tileAt(x + dx, y + dy) === TILE.WALL;
   const px = x * T;
   const py = y * T;
+  g.save();
+  g.globalCompositeOperation = 'multiply';
   if (wall(0, -1)) g.drawImage(shadowTex('top', T, a), px, py);
   if (wall(-1, 0)) g.drawImage(shadowTex('left', T, a), px, py);
   if (wall(1, 0)) g.drawImage(shadowTex('right', T, a), px, py);
   if (wall(0, 1)) g.drawImage(shadowTex('bottom', T, a), px, py);
+  g.restore();
 }
 
 // 地形ごとの明かり：dark（遠くの暗さの色）・a（いちばん暗いところ）・warm（主人公のまわりの暖かい光の色と強さ）
@@ -154,5 +157,71 @@ export function drawLighting(g, mood, hx, hy, lw, lh, T, time = 0) {
   warm.addColorStop(1, `rgba(${M.warm},0)`);
   g.fillStyle = warm;
   g.fillRect(hx - inner * 1.2, hy - inner * 1.2, inner * 2.4, inner * 2.4);
+  g.restore();
+}
+
+// ---------------- 明かりの地図（2026-12-03）：部屋は暗く、燭台・シャンデリア・主人公の手もとだけが明るい ----------------
+//   lights：画面の座標の明かり { x, y, r（半径）, ry（縦の半径。床に落ちる光は横長）, i（強さ 0〜1）, col（色 'r,g,b'）, glow（色の足し合わせの強さ） }
+//   暗さは黒ではなく、その場所の色の夜（DARK）。明かりのところだけ、くり抜く
+const DARK = {
+  dungeon: { dark: '14,6,30', a: 0.66 },
+  brothel: { dark: '26,4,22', a: 0.6 },
+  mansion: { dark: '22,6,28', a: 0.62 }
+};
+let lightCanvas = null;
+export function drawLightMap(g, mood, lights, lw, lh, time = 0) {
+  if (typeof document === 'undefined') return;
+  const M = DARK[mood] ?? DARK.dungeon;
+  lightCanvas ??= document.createElement('canvas');
+  const c = lightCanvas;
+  if (c.width !== lw || c.height !== lh) { c.width = lw; c.height = lh; }
+  const lg = c.getContext('2d');
+  lg.setTransform(1, 0, 0, 1, 0, 0);
+  lg.globalCompositeOperation = 'source-over';
+  lg.clearRect(0, 0, lw, lh);
+  lg.fillStyle = `rgba(${M.dark},${M.a})`;
+  lg.fillRect(0, 0, lw, lh);
+  // 明かりのところを、くり抜く（重なるほど明るい）
+  lg.globalCompositeOperation = 'destination-out';
+  for (const L of lights) {
+    if (L.x < -L.r || L.y < -L.r || L.x > lw + L.r || L.y > lh + L.r) continue;
+    const ry = L.ry ?? L.r;
+    lg.save();
+    lg.translate(L.x, L.y);
+    lg.scale(1, ry / L.r);
+    const gr = lg.createRadialGradient(0, 0, 0, 0, 0, L.r);
+    gr.addColorStop(0, `rgba(0,0,0,${Math.min(1, L.i).toFixed(3)})`);
+    gr.addColorStop(0.45, `rgba(0,0,0,${(Math.min(1, L.i) * 0.62).toFixed(3)})`);
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    lg.fillStyle = gr;
+    lg.fillRect(-L.r, -L.r, L.r * 2, L.r * 2);
+    lg.restore();
+  }
+  g.save();
+  g.drawImage(c, 0, 0);
+  // 明かりの色（桃色・暖色）を、足し合わせで
+  g.globalCompositeOperation = 'lighter';
+  for (const L of lights) {
+    if (!L.glow || L.x < -L.r || L.y < -L.r || L.x > lw + L.r || L.y > lh + L.r) continue;
+    const f = 1 + 0.05 * Math.sin(time * 8 + L.x * 0.01) + 0.03 * Math.sin(time * 13.7 + L.y * 0.02);
+    const r = L.r * 0.8 * f;
+    const ry = (L.ry ?? L.r) * 0.8 * f;
+    g.save();
+    g.translate(L.x, L.y);
+    g.scale(1, ry / r);
+    const gr = g.createRadialGradient(0, 0, 0, 0, 0, r);
+    gr.addColorStop(0, `rgba(${L.col ?? '255,150,200'},${L.glow.toFixed(3)})`);
+    gr.addColorStop(1, `rgba(${L.col ?? '255,150,200'},0)`);
+    g.fillStyle = gr;
+    g.fillRect(-r, -r, r * 2, r * 2);
+    g.restore();
+  }
+  // 画面のふち：少しだけ暗く（目の焦点）
+  g.globalCompositeOperation = 'source-over';
+  const v = g.createRadialGradient(lw / 2, lh * 0.6, Math.min(lw, lh) * 0.45, lw / 2, lh * 0.6, Math.max(lw, lh) * 0.8);
+  v.addColorStop(0, `rgba(${M.dark},0)`);
+  v.addColorStop(1, `rgba(${M.dark},0.35)`);
+  g.fillStyle = v;
+  g.fillRect(0, 0, lw, lh);
   g.restore();
 }

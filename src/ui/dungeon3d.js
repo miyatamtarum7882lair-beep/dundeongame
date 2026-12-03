@@ -32,7 +32,7 @@ const rgb = (r, g, b, k = 0) => `rgb(${Math.max(0, Math.min(255, Math.round(r + 
 
 // 色（桃色がかった紫の石）
 const FLOOR = { r: 58, g: 49, b: 80 };
-const CAP = { r: 24, g: 19, b: 34 };
+const CAP = { r: 50, g: 40, b: 68 };   // 2026-12-03：上面を真っ黒にしない（石の天板）
 const FACE_TOP = { r: 98, g: 80, b: 134 };
 const FACE_BOT = { r: 44, g: 35, b: 66 };
 
@@ -139,7 +139,10 @@ export function drawFloorOcclusion(g, map, x, y, T) {
   const sv = (dx, dy) => solidAt(map, x + dx, y + dy);
   const mask = (sv(0, -1) ? 1 : 0) | (sv(-1, 0) ? 2 : 0) | (sv(1, 0) ? 4 : 0) | (sv(-1, -1) ? 8 : 0) | (sv(0, 1) ? 16 : 0);
   if (!mask) return;
-  g.drawImage(cached(`occ:${T}:${mask}`, T, T, (cg) => paintOcclusion(cg, mask, T)), x * T, y * T);
+  g.save();
+  g.globalCompositeOperation = 'multiply';   // 2026-12-03：黒を重ねず、乗算の影
+  g.drawImage(cached(`occ2:${T}:${mask}`, T, T, (cg) => paintOcclusion(cg, mask, T)), x * T, y * T);
+  g.restore();
 }
 function paintOcclusion(g, mask, T) {
   const px = 0;
@@ -148,41 +151,41 @@ function paintOcclusion(g, mask, T) {
   // 奥の壁の足もと（手前の面の下）
   if (s(0, -1)) {
     const gr = g.createLinearGradient(0, py, 0, py + T * 0.5);
-    gr.addColorStop(0, 'rgba(6,2,14,0.62)');
-    gr.addColorStop(0.35, 'rgba(6,2,14,0.25)');
-    gr.addColorStop(1, 'rgba(6,2,14,0)');
+    gr.addColorStop(0, 'rgba(74,50,104,0.9)');
+    gr.addColorStop(0.35, 'rgba(74,50,104,0.38)');
+    gr.addColorStop(1, 'rgba(74,50,104,0)');
     g.fillStyle = gr;
     g.fillRect(px, py, T, T * 0.5);
   }
   // 左の壁が、右へ影を落とす（光は左上から）
   if (s(-1, 0)) {
     const gr = g.createLinearGradient(px, 0, px + T * 0.45, 0);
-    gr.addColorStop(0, 'rgba(6,2,14,0.5)');
-    gr.addColorStop(1, 'rgba(6,2,14,0)');
+    gr.addColorStop(0, 'rgba(74,50,104,0.5)');
+    gr.addColorStop(1, 'rgba(74,50,104,0)');
     g.fillStyle = gr;
     g.fillRect(px, py, T * 0.45, T);
   }
   if (s(1, 0)) {
     const gr = g.createLinearGradient(px + T, 0, px + T * 0.8, 0);
-    gr.addColorStop(0, 'rgba(6,2,14,0.3)');
-    gr.addColorStop(1, 'rgba(6,2,14,0)');
+    gr.addColorStop(0, 'rgba(74,50,104,0.3)');
+    gr.addColorStop(1, 'rgba(74,50,104,0)');
     g.fillStyle = gr;
     g.fillRect(px + T * 0.8, py, T * 0.2, T);
   }
   // 左上の角だけ壁（斜めの影）
   if (!s(0, -1) && !s(-1, 0) && s(-1, -1)) {
     const gr = g.createRadialGradient(px, py, 1, px, py, T * 0.45);
-    gr.addColorStop(0, 'rgba(6,2,14,0.4)');
-    gr.addColorStop(1, 'rgba(6,2,14,0)');
+    gr.addColorStop(0, 'rgba(74,50,104,0.4)');
+    gr.addColorStop(1, 'rgba(74,50,104,0)');
     g.fillStyle = gr;
     g.fillRect(px, py, T * 0.5, T * 0.5);
   }
   // 手前の壁（その上面が、こちらに張り出す）の陰
   if (s(0, 1)) {
     const gr = g.createLinearGradient(0, py + T, 0, py + T - RISE - 10);
-    gr.addColorStop(0, 'rgba(6,2,14,0.0)');
-    gr.addColorStop(0.75, 'rgba(6,2,14,0.18)');
-    gr.addColorStop(1, 'rgba(6,2,14,0)');
+    gr.addColorStop(0, 'rgba(74,50,104,0.0)');
+    gr.addColorStop(0.75, 'rgba(74,50,104,0.18)');
+    gr.addColorStop(1, 'rgba(74,50,104,0)');
     g.fillStyle = gr;
     g.fillRect(px, py + T - RISE - 10, T, RISE + 10);
   }
@@ -488,8 +491,92 @@ function drawShelfFace(g, x, y, px, fy, T) {
   g.fillRect(px, fy + RISE - 6, T, 6);
 }
 
-/** 燭台：金具と、桃色の炎（ゆらめく） */
-function drawSconce(g, cx, cy, time, seed) {
+// ---------------- 影（2026-12-03）：黒を重ねず、乗算で（下の色を残したまま暗く。紫がかった影） ----------------
+const SHADE_RGB = [74, 50, 104];
+/** 乗算の影の色。k：0（影なし）〜 1（いちばん濃い） */
+export function shadeColor(k) {
+  const m = (c) => Math.round(255 - (255 - c) * Math.max(0, Math.min(1, k)));
+  return `rgb(${m(SHADE_RGB[0])},${m(SHADE_RGB[1])},${m(SHADE_RGB[2])})`;
+}
+export function shadeQuad(g, pts, k) {
+  g.save();
+  g.globalCompositeOperation = 'multiply';
+  g.fillStyle = shadeColor(k);
+  g.beginPath();
+  pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+  g.closePath();
+  g.fill();
+  g.restore();
+}
+export function shadeRect(g, x, y, w, h, k) {
+  g.save();
+  g.globalCompositeOperation = 'multiply';
+  g.fillStyle = shadeColor(k);
+  g.fillRect(x, y, w, h);
+  g.restore();
+}
+/** 手前の面の光：上（天井の明かり）ほど明るく、足もと（床と接するところ）は乗算で陰る */
+/**
+ * 手前の面（2026-12-03）：上から見下ろすので、壁の上ほど外へ広がる（台形）。
+ *   前は「左上〜右下」の四角で描いていて、画面の右の壁は、面の右に床の黒が細く透けていた（壁が高いほど太く）。
+ *   いまは横に細切れにして、その高さの幅で描く。tl/tr：上の左右、bl/br：下の左右。reps：模様の段の数
+ */
+export function drawFaceTrap(g, img, tl, tr, bl, br, reps = 1) {
+  const n = Math.max(6, reps * 6);
+  const sh = img.height * reps;
+  for (let k = 0; k < n; k++) {
+    const t0 = k / n;
+    const t1 = (k + 1) / n;
+    const xl = Math.min(tl.x + (bl.x - tl.x) * t0, tl.x + (bl.x - tl.x) * t1);
+    const xr = Math.max(tr.x + (br.x - tr.x) * t0, tr.x + (br.x - tr.x) * t1);
+    const y0 = tl.y + (bl.y - tl.y) * t0;
+    const y1 = tl.y + (bl.y - tl.y) * t1;
+    const s0 = sh * t0;
+    const s1 = sh * t1;
+    const r0 = Math.floor(s0 / img.height);
+    // 段の切れ目をまたぐ切れは、2 つに分けて（模様を縦に繰り返す）
+    const cut = (r0 + 1) * img.height;
+    if (s1 > cut + 0.01) {
+      const ym = y0 + (y1 - y0) * ((cut - s0) / (s1 - s0));
+      g.drawImage(img, 0, s0 - r0 * img.height, img.width, cut - s0, xl, y0, xr - xl, ym - y0 + 0.4);
+      g.drawImage(img, 0, 0, img.width, s1 - cut, xl, ym, xr - xl, y1 - ym + 0.6);
+    } else g.drawImage(img, 0, s0 - r0 * img.height, img.width, Math.max(0.01, s1 - s0), xl, y0, xr - xl, y1 - y0 + 0.6);
+  }
+}
+/** 台形の手前の面に、上ほど明るい光（faceLight を、台形の中だけに） */
+export function faceLightTrap(g, tl, tr, bl, br, s = 1) {
+  g.save();
+  g.beginPath();
+  g.moveTo(tl.x, tl.y);
+  g.lineTo(tr.x, tr.y);
+  g.lineTo(br.x, br.y);
+  g.lineTo(bl.x, bl.y);
+  g.closePath();
+  g.clip();
+  const x0 = Math.min(tl.x, bl.x);
+  faceLight(g, x0, tl.y, Math.max(tr.x, br.x) - x0, bl.y - tl.y, s);
+  g.restore();
+}
+
+export function faceLight(g, x, y, w, h, s = 1) {
+  g.save();
+  g.globalCompositeOperation = 'multiply';
+  const gr = g.createLinearGradient(0, y, 0, y + h);
+  gr.addColorStop(0, shadeColor(0));
+  gr.addColorStop(0.55, shadeColor(0.12));
+  gr.addColorStop(0.88, shadeColor(0.32));
+  gr.addColorStop(1, shadeColor(0.55));
+  g.fillStyle = gr;
+  g.fillRect(x, y, w, h);
+  g.globalCompositeOperation = 'source-over';
+  g.fillStyle = 'rgba(255,225,245,0.10)';
+  g.fillRect(x, y, w, Math.max(1, 4 * s));
+  g.restore();
+}
+
+/** 燭台：金具と、桃色の炎（ゆらめく）。fancy：屋敷・娼館の、三本の枝の燭台 */
+export function drawSconce(g, cx, cy, time, seed, fancy = false) {
+  if (fancy) { drawCandelabra(g, cx, cy, time, seed); return; }
   const f = 1 + 0.12 * Math.sin(time * 9 + seed) + 0.08 * Math.sin(time * 15.3 + seed * 2);
   // 金具
   g.fillStyle = '#2a2030';
@@ -521,6 +608,43 @@ function drawSconce(g, cx, cy, time, seed) {
   g.quadraticCurveTo(cx + 2.5, cy, cx, cy + 3);
   g.quadraticCurveTo(cx - 2.5, cy, cx, cy - h * 0.55);
   g.fill();
+}
+
+/** 三本の枝の燭台（2026-12-03）：金の腕と、三本のろうそく・桃色の炎 */
+function drawCandelabra(g, cx, cy, time, seed) {
+  g.fillStyle = '#7a5a26';
+  g.fillRect(cx - 2, cy + 2, 4, 14);
+  g.fillStyle = '#e0b85a';
+  g.fillRect(cx - 6, cy + 14, 12, 3);
+  g.strokeStyle = '#e0b85a';
+  g.lineWidth = 2.2;
+  g.beginPath();
+  g.moveTo(cx - 12, cy - 2); g.quadraticCurveTo(cx - 12, cy + 8, cx, cy + 8); g.quadraticCurveTo(cx + 12, cy + 8, cx + 12, cy - 2);
+  g.stroke();
+  for (const [dx, dy] of [[-12, -2], [0, -6], [12, -2]]) {
+    const x = cx + dx;
+    const y = cy + dy;
+    g.fillStyle = '#c9a24a';
+    g.fillRect(x - 3, y, 6, 2);
+    g.fillStyle = '#fff0f6';
+    g.fillRect(x - 1.5, y - 7, 3, 7);
+    const f = 1 + 0.14 * Math.sin(time * 9 + seed + dx) + 0.08 * Math.sin(time * 15.3 + seed * 2 + dy);
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    const gl = g.createRadialGradient(x, y - 10, 1, x, y - 10, 16 * f);
+    gl.addColorStop(0, 'rgba(255,170,215,0.6)');
+    gl.addColorStop(1, 'rgba(255,120,190,0)');
+    g.fillStyle = gl;
+    g.fillRect(x - 17, y - 27, 34, 34);
+    g.restore();
+    const h = 7 * f;
+    g.fillStyle = '#ff5fae';
+    g.beginPath();
+    g.moveTo(x, y - 8 - h); g.quadraticCurveTo(x + 3.5, y - 9, x, y - 6); g.quadraticCurveTo(x - 3.5, y - 9, x, y - 8 - h);
+    g.fill();
+    g.fillStyle = '#fff3c8';
+    g.fillRect(x - 0.8, y - 11, 1.6, 3);
+  }
 }
 
 /** 燭台の光だまり（床の上に、足し合わせで）。見えている範囲の燭台ぶん */
@@ -946,27 +1070,27 @@ export function drawWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha = 1, di
   g.save();
   if (alpha < 1) g.globalAlpha = alpha;
   // 横の面（奥から手前へ、細切れ）。手前の面より暗い
+  // 2026-12-03：壁が高くなったので、模様は縦に繰り返す（引き伸ばさない）。段の数
+  const reps = Math.max(1, Math.round(WH / RISE));
+  const seg = WH / reps;
   const side = (sx, shade) => {
-    for (let k = 0; k < SL; k++) {
-      const ya = y0 + (k * T) / SL;
-      const yb = y0 + ((k + 1) * T) / SL;
-      const t0 = P.ground(sx, ya, WH);
-      const t1 = P.ground(sx, yb, WH);
-      const b0 = P.ground(sx, ya, 0);
-      P.quad(g, faceImg, (k * T) / SL, 0, T / SL, RISE, t0, { x: t1.x + 0.6, y: t1.y }, b0);
+    for (let r = 0; r < reps; r++) {
+      const hTop = WH - r * seg;
+      const hBot = hTop - seg;
+      for (let k = 0; k < SL; k++) {
+        const ya = y0 + (k * T) / SL;
+        const yb = y0 + ((k + 1) * T) / SL;
+        const t0 = P.ground(sx, ya, hTop);
+        const t1 = P.ground(sx, yb, hTop);
+        const b0 = P.ground(sx, ya, hBot - 0.5);
+        P.quad(g, faceImg, (k * T) / SL, 0, T / SL, RISE, t0, { x: t1.x + 0.6, y: t1.y }, b0);
+      }
     }
-    const a = P.ground(sx, y0, WH);
-    const b = P.ground(sx, y1, WH);
-    const c = P.ground(sx, y1, 0);
-    const d = P.ground(sx, y0, 0);
-    g.fillStyle = `rgba(8,3,16,${shade})`;
-    g.beginPath();
-    g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c.x, c.y); g.lineTo(d.x, d.y);
-    g.closePath();
-    g.fill();
+    // 横の面の影：黒を重ねず、乗算で（壁の色を残したまま暗く）
+    shadeQuad(g, [P.ground(sx, y0, WH), P.ground(sx, y1, WH), P.ground(sx, y1, 0), P.ground(sx, y0, 0)], shade);
   };
-  if (showW) side(x0, 0.42);
-  if (showE) side(x1, 0.5);
+  if (showW) side(x0, 0.4);
+  if (showE) side(x1, 0.35);
   // 上面（天板）
   paintFlat(g, P, capImg ?? (shelf ? shelfCapTile(T, x, y) : capTile(T, Math.floor(tileHash(x, y, 21) * CAP_VARIANTS))), x0, y0, T, WH);
   {
@@ -977,29 +1101,34 @@ export function drawWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha = 1, di
   // 手前の面（南。同じ奥行きなので、ただの四角）
   if (face) {
     const tl = P.ground(x0, y1, WH);
+    const tr = P.ground(x1, y1, WH);
+    const bl = P.ground(x0, y1, 0);
     const br = P.ground(x1, y1, 0);
-    g.drawImage(faceImg, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+    drawFaceTrap(g, faceImg, tl, tr, bl, br, reps);
+    faceLightTrap(g, tl, tr, bl, br, tl.s);
     g.fillStyle = shelf ? '#8a5a38' : '#8f7cc4';
-    g.fillRect(tl.x, tl.y - 2 * tl.s, br.x - tl.x, 3 * tl.s);
-    g.fillStyle = 'rgba(0,0,0,0.4)';
-    if (westOpen || map.tileAt(x - 1, y + 1) === TILE.WALL) g.fillRect(tl.x, tl.y, 2 * tl.s, br.y - tl.y);
-    if (eastOpen || map.tileAt(x + 1, y + 1) === TILE.WALL) g.fillRect(br.x - 2 * tl.s, tl.y, 2 * tl.s, br.y - tl.y);
+    g.fillRect(tl.x, tl.y - 2 * tl.s, tr.x - tl.x, 3 * tl.s);
+    const ew = 3 * tl.s;
+    const ewb = 3 * bl.s;
+    if (westOpen || map.tileAt(x - 1, y + 1) === TILE.WALL) shadeQuad(g, [tl, { x: tl.x + ew, y: tl.y }, { x: bl.x + ewb, y: bl.y }, bl], 0.7);
+    if (eastOpen || map.tileAt(x + 1, y + 1) === TILE.WALL) shadeQuad(g, [{ x: tr.x - ew, y: tr.y }, tr, br, { x: br.x - ewb, y: br.y }], 0.7);
     if (!shelf && torchAt(map, x, y)) {
-      const f = P.ground(x0 + T / 2, y1, WH * 0.62);
+      const f = P.ground(x0 + T / 2, y1, Math.min(WH * 0.62, 112));
       g.save();
       g.translate(f.x, f.y);
       g.scale(f.s, f.s);
-      drawSconce(g, 0, 0, time, x * 31 + y);
+      drawSconce(g, 0, 0, time, x * 31 + y, faceOver != null);
       g.restore();
     }
   }
+  // 見えていない壁は暗く（2026-12-03：前は、手前の面が無い壁でも「手前の面のぶん」まで黒く塗っていて、
+  //   すぐ前の壁に黒い縦の帯が出ていた。いまは、描いた面だけを、黒ではなく影の色で）
   if (dim) {
-    g.fillStyle = 'rgba(0,0,0,0.55)';
-    const pts = [P.ground(x0, y0, WH), P.ground(x1, y0, WH), P.ground(x1, y1, WH), P.ground(x1, y1, 0), P.ground(x0, y1, 0), P.ground(x0, y1, WH)];
-    g.beginPath();
-    pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
-    g.closePath();
-    g.fill();
+    const D = 0.55;
+    shadeQuad(g, [P.ground(x0, y0, WH), P.ground(x1, y0, WH), P.ground(x1, y1, WH), P.ground(x0, y1, WH)], D);
+    if (face) shadeQuad(g, [P.ground(x0, y1, WH), P.ground(x1, y1, WH), P.ground(x1, y1, 0), P.ground(x0, y1, 0)], D);
+    if (showW) shadeQuad(g, [P.ground(x0, y0, WH), P.ground(x0, y1, WH), P.ground(x0, y1, 0), P.ground(x0, y0, 0)], D);
+    if (showE) shadeQuad(g, [P.ground(x1, y0, WH), P.ground(x1, y1, WH), P.ground(x1, y1, 0), P.ground(x1, y0, 0)], D);
   }
   g.restore();
 }

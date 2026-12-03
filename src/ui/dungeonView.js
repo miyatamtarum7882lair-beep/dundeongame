@@ -7,7 +7,7 @@ import { loadSpriteSheet } from './spriteSheet.js';
 import { TILE, DECO } from '../dungeon/generate.js';
 import { tileFeet, depthRow, visibleRange } from '../dungeon/gridMath.js';
 import { treeComplete } from '../battle/skillTree.js';
-import { drawFloorTexture, drawWallShadow, drawLighting, tileHash } from './mapRealism.js';
+import { drawFloorTexture, drawWallShadow, drawLighting, drawLightMap, tileHash } from './mapRealism.js';
 import { SHOTS, shotDef } from '../data/girlShots.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { viewZoom } from './viewZoom.js';
@@ -22,7 +22,7 @@ import { drawHeroDollPersp, drawRitualCircle } from './magic3d.js';
 import { hasLevels, levelAt, levelH, stairAt, liftAt, standTop, climbOk } from '../dungeon/levels.js';
 import { drawMansionFloor, drawMansionWall } from './mansionView.js';
 import { drawDistrictFloor, drawDistrictWall, drawDistrictCeiling, drawDistrictUnder, drawDistrictOver, districtIndoor } from './districtView.js';
-import { drawStoneFloor, drawFloorOcclusion, drawStairsDown, drawWallBlock, drawTorchPools, drawBarsBlock, drawRailBlock, drawPoolTile, drawBalconyTile, drawStepsTile, drawTorchGlow, drawBalconyDrop, drawWallPersp, drawBarsPersp, drawRailPersp, drawTorchGlowPersp, solidAt } from './dungeon3d.js';
+import { drawStoneFloor, drawFloorOcclusion, drawStairsDown, drawWallBlock, drawTorchPools, drawBarsBlock, drawRailBlock, drawPoolTile, drawBalconyTile, drawStepsTile, drawTorchGlow, drawBalconyDrop, drawWallPersp, drawBarsPersp, drawRailPersp, drawTorchGlowPersp, solidAt, torchAt } from './dungeon3d.js';
 
 // 草原（ステージ2）の色
 const MEADOW = {
@@ -957,7 +957,7 @@ export class DungeonView {
     for (const [row, list] of rows) for (const d of list) {
       const cx = d.feet.x / T - 0.5;
       const reach = d.unit.kind === 'hero' ? 2 : 1;
-      const deep = meadow || outdoorCity || map.tallMask ? 3 : 2;   // 高い壁（天井の高い広間）も 3 行
+      const deep = meadow || outdoorCity || map.tallMask ? 4 : 3;   // 2026-12-03：壁が高くなったので 3 行（天井の高い広間・外は 4 行）
       for (let dy = 1; dy <= deep; dy++) for (let dx = -reach; dx <= reach; dx++) {
         near.add((row + dy) * map.w + Math.floor(cx) + dx);
         near.add((row + dy) * map.w + Math.ceil(cx) + dx);
@@ -1010,6 +1010,7 @@ export class DungeonView {
           drawMansionPersp(this, g, map, exp, x, y, T, persp, cam, { time, alpha: wallAlpha(i), dim: !map.visible[i], WH: PC.mansionWallH ?? 120, base: levelAt(map, x, y) > 0 ? levelH(map, PC) : 0 });
         }
         this.unitsPersp(g, exp, rows.get(y), camX, camY, time, y);
+        this.chandelierPersp(g, map, y, camX, camYt, time, PC.mansionWallH ?? 184);   // 部屋のシャンデリア（2026-12-03）
         continue;
       }
       this.levelsRowPersp(g, map, exp, y, xa, xb, camX, camYt, time, brothel ? 'brothel' : 'dungeon');   // 回廊・階段（吹き抜けの大広間）・高台・窪地
@@ -1066,7 +1067,11 @@ export class DungeonView {
     };
     g.restore();
     // 明かり：主人公のまわりは明るく、遠くほど暗い
-    if (exp.hero) {
+    if (exp.hero && !meadow && !city) {
+      // 2026-12-03：明かりの地図。部屋は暗く、燭台・シャンデリア・主人公の手もとだけが明るい
+      const WHl = mansion ? PC.mansionWallH ?? 184 : brothel ? PC.brothelWallH ?? 184 : WH;
+      drawLightMap(g, mansion ? 'mansion' : brothel ? 'brothel' : 'dungeon', this.lightsPersp(map, exp, xa, xb, ya, yb, camX, camYt, WHl, time), lw, lh, time);
+    } else if (exp.hero) {
       const lc = viewZoom.apply({ x: persp.tx, y: persp.ty - T * 0.4 });
       drawLighting(g, meadow ? 'meadow' : city ? 'city' : mansion || brothel ? 'brothel' : 'dungeon', lc.x, lc.y, lw, lh, T, time);
     }
@@ -1235,20 +1240,61 @@ export class DungeonView {
    * 天井の高い広間のシャンデリア（2026-12-02）：広間のまん中の上、高い所に吊る金の輪と桃色の灯。鎖は上へ（画面の外へ）のびる。
    *   床に、やわらかな桃色の光の輪
    */
-  chandelierPersp(g, map, row, camX, camY, time, WH) {
-    const halls = map.halls;
-    if (!halls?.length) return;
+  /**
+   * 明かり（2026-12-03。ui/mapRealism.drawLightMap）：画面の座標の明かりの一覧
+   *   壁の燭台（床に横長の光だまり＋壁を照らす光）・シャンデリア（部屋いっぱいの光）・主人公の手もと（小さな明かり）
+   */
+  lightsPersp(map, exp, xa, xb, ya, yb, camX, camYt, WH, time) {
     const T = this.B.tile.size;
-    for (const hl of halls) {
+    const out = [];
+    const at = (wx, wy, h = 0) => viewZoom.zoomOnly(persp.ground(wx - camX, wy - camYt, h));
+    const k = viewZoom.k;
+    for (let y = Math.max(0, ya - 2); y <= Math.min(map.h - 1, yb + 1); y++) {
+      for (let x = Math.max(0, xa - 2); x <= Math.min(map.w - 1, xb + 2); x++) {
+        const i = y * map.w + x;
+        if (!map.explored[i] || !torchAt(map, x, y)) continue;
+        const flick = 1 + 0.06 * Math.sin(time * 9 + x * 31 + y) + 0.04 * Math.sin(time * 15.3 + x * 7);
+        const dim = map.visible[i] ? 1 : 0.6;
+        const f = at(x * T + T / 2, (y + 1) * T + T * 0.6);   // 床の光だまり
+        out.push({ x: f.x, y: f.y, r: T * 3.0 * f.s * k * flick, ry: T * 1.5 * f.s * k * flick, i: 0.95 * dim, col: '255,140,200', glow: 0.16 * dim });
+        const w = at(x * T + T / 2, (y + 1) * T, Math.min(WH * 0.6, 110));   // 燭台のまわりの壁
+        out.push({ x: w.x, y: w.y, r: T * 1.7 * w.s * k * flick, i: 0.9 * dim, col: '255,170,215', glow: 0.2 * dim });
+      }
+    }
+    for (const ch of chandeliersOf(map)) {
+      if (ch.cy < ya - 2 || ch.cy > yb + 2 || ch.cx < xa - 4 || ch.cx > xb + 4 || !map.explored[ch.cy * map.w + ch.cx]) continue;
+      const f = at(ch.cx * T + T / 2, ch.cy * T + T / 2);
+      const R = T * (ch.hall ? 5.2 : 4.2) * f.s * k;
+      out.push({ x: f.x, y: f.y, r: R, ry: R * 0.55, i: 1, col: '255,190,215', glow: 0.14 });
+      const c = at(ch.cx * T + T / 2, ch.cy * T + T / 2, ch.H(WH) * 0.8);
+      out.push({ x: c.x, y: c.y, r: R * 0.55, i: 0.85, col: '255,210,230', glow: 0.18 });
+    }
+    // 主人公の手もと（小さな明かり。足もとが見えるくらい）
+    if (exp.hero) {
+      const p = this.heroPos ?? { x: exp.hero.tx, y: exp.hero.ty };
+      const h = at(p.x * T + T / 2, p.y * T + T * 0.6);
+      out.push({ x: h.x, y: h.y - T * 0.4 * h.s * k, r: T * 2.6 * h.s * k, ry: T * 2.0 * h.s * k, i: 0.8, col: '255,200,180', glow: 0.05 });
+    }
+    return out;
+  }
+
+  chandelierPersp(g, map, row, camX, camY, time, WH) {
+    const list = chandeliersOf(map);
+    if (!list.length) return;
+    const T = this.B.tile.size;
+    const hero = this.heroPos;
+    for (const hl of list) {
       if (hl.cy !== row || !map.explored[hl.cy * map.w + hl.cx]) continue;
       const wx = hl.cx * T + T / 2 - camX;
       const wy = hl.cy * T + T / 2 - camY;
-      const H = WH * 1.45;
+      const H = hl.H(WH);
+      const nearHero = hero && Math.abs(hero.x - hl.cx) <= 1.5 && Math.abs(hero.y - hl.cy) <= 2;   // 主人公の真上では、うすく（姿を隠さない）
       const sway = Math.sin(time * 0.7 + hl.cx) * 3;
       const top = persp.ground(wx + sway, wy, H);
       const floor = persp.ground(wx, wy, 0);
       const s = top.s;
       g.save();
+      if (nearHero) g.globalAlpha = 0.4;
       // 床の光
       g.globalCompositeOperation = 'lighter';
       const gl = g.createRadialGradient(floor.x, floor.y, 4, floor.x, floor.y, T * 2.2 * floor.s);
@@ -1825,18 +1871,42 @@ function shadeUnder(gf, map, x, y, T) {
   if (lv < 0 || (st && st.bot < 0)) { gf.fillStyle = 'rgba(6,2,10,0.95)'; gf.fillRect(x * T, y * T, T, T); return; }
   if (lv > 0 || st) { gf.fillStyle = 'rgba(10,0,10,0.6)'; gf.fillRect(x * T, y * T, T, T); }
 }
+/**
+ * シャンデリアの場所（2026-12-03。マップごとに 1 度だけ）：天井の高い広間（map.halls）と、ある程度広い部屋（map.rooms）のまん中。
+ *   H(WH)：吊る高さ（壁の高さから。カメラの高さを越えない）
+ */
+const chandelierCache = new WeakMap();
+function chandeliersOf(map) {
+  let list = chandelierCache.get(map);
+  if (list) return list;
+  list = [];
+  for (const hl of map.halls ?? []) list.push({ cx: hl.cx, cy: hl.cy, hall: true, H: (WH) => Math.min(WH * 1.35, 250) });
+  for (const r of map.rooms ?? []) {
+    if (!(r.w >= 5 && r.h >= 4)) continue;
+    const cx = Math.floor(r.x + r.w / 2);
+    const cy = Math.floor(r.y + r.h / 2);
+    if (cx < 0 || cy < 0 || cx >= map.w || cy >= map.h || map.tiles[cy * map.w + cx] === TILE.WALL) continue;
+    if (list.some((o) => Math.abs(o.cx - cx) + Math.abs(o.cy - cy) < 5)) continue;
+    list.push({ cx, cy, hall: false, H: (WH) => Math.min(WH * 1.08, 210) });
+  }
+  chandelierCache.set(map, list);
+  return list;
+}
 /** 段差の影（2026-12-03）：となりの、もっと高い所（台・段）の足もとに、影を落とす（真上から描いた床の絵に） */
 function levelShade(g, map, x, y, T) {
   if (!hasLevels(map) || x < 0 || y < 0 || x >= map.w || y >= map.h) return;
   const i = y * map.w + x;
   if (map.tiles[i] === TILE.WALL || stairAt(map, x, y)) return;
   const lv = levelAt(map, x, y);
+  g.save();
+  g.globalCompositeOperation = 'multiply';   // 2026-12-03：乗算の影
   paintLevelShade(g, x * T, y * T, T, lv, (dx, dy) => {
     const nx = x + dx;
     const ny = y + dy;
     if (nx < 0 || ny < 0 || nx >= map.w || ny >= map.h || map.tiles[ny * map.w + nx] === TILE.WALL) return null;
     return standTop(map, nx, ny);
   });
+  g.restore();
 }
 /** 地下室の中の物（2026-12-03）：上の階にいるときは、そのマスの手前のふち（床の高さ）より上だけに描く（床の下に隠れる） */
 function clipBelowFloor(g, P, x0, y0, T) {

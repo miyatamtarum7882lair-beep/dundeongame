@@ -7,7 +7,7 @@
 import { TILE, DECO } from '../dungeon/generate.js';
 import { drawMansionWall, drawMansionSprite } from './mansionView.js';
 import { paintTile, drawBox } from './district3d.js';
-import { drawWallPersp, drawRailPersp } from './dungeon3d.js';
+import { drawWallPersp, drawRailPersp, drawSconce, torchAt, shadeQuad } from './dungeon3d.js';
 import { drawHedgePersp } from './meadow3d.js';
 
 const canMake = () => typeof document !== 'undefined';
@@ -67,16 +67,31 @@ export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0,
     return map.tiles[k] === TILE.WALL && !mansionSpriteAt(map, xx, yy) && map.deco[k] !== DECO.WATER && map.deco[k] !== DECO.TABLE && map.deco[k] !== DECO.HEDGE && map.deco[k] !== DECO.RAIL;
   };
   const southOpen = !wallAt(0, 1);
-  const face = southOpen ? paintTile(T, x, y, (gs) => drawMansionWall(view, gs, map, x, y, true, time), 'face') : null;
+  const faceAll = paintTile(T, x, y, (gs) => drawMansionWall(view, gs, map, x, y, true, time), 'face');
+  const face = southOpen ? faceAll : null;
   const cap = paintTile(T, x, y, (gs) => drawMansionWall(view, gs, map, x, y, false, time), 'cap');
   g.save();
   if (alpha < 1) g.globalAlpha = alpha;
-  drawBox(g, P, x * T - cam.x, y * T - cam.y, T, WH, { cap, face, sideColor: '#2a1024', showW: !wallAt(-1, 0), showE: !wallAt(1, 0), showS: southOpen });
-  if (dim) {
-    const a = P.ground(x * T - cam.x, y * T - cam.y, WH);
-    const b = P.ground((x + 1) * T - cam.x, (y + 1) * T - cam.y, 0);
-    g.fillStyle = 'rgba(8,0,10,0.5)';
-    g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+  drawBox(g, P, x * T - cam.x, y * T - cam.y, T, WH, { cap, face, sideColor: '#2a1024', sideImg: faceAll, showW: !wallAt(-1, 0), showE: !wallAt(1, 0), showS: southOpen, lit: true });
+  // 三本の枝の燭台（2026-12-03）：ところどころの壁に。明かり（dungeonView の明かりの地図）の元
+  if (southOpen && torchAt(map, x, y)) {
+    const f = P.ground(x * T + T / 2 - cam.x, (y + 1) * T - cam.y, Math.min(WH * 0.55, 104));
+    g.save();
+    g.translate(f.x, f.y);
+    g.scale(f.s, f.s);
+    drawSconce(g, 0, 0, time, x * 31 + y, true);
+    g.restore();
+  }
+  if (dim) {   // 見えていない壁：描いた面だけを、影の色で（2026-12-03：前は手前の面が無くても四角く塗り、前の壁に黒い帯が出ていた）
+    const x0 = x * T - cam.x;
+    const x1 = x0 + T;
+    const y0 = y * T - cam.y;
+    const y1 = y0 + T;
+    const G = (wx, wy, h) => P.ground(wx, wy, h);
+    shadeQuad(g, [G(x0, y0, WH), G(x1, y0, WH), G(x1, y1, WH), G(x0, y1, WH)], 0.5);
+    if (southOpen) shadeQuad(g, [G(x0, y1, WH), G(x1, y1, WH), G(x1, y1, 0), G(x0, y1, 0)], 0.5);
+    if (!wallAt(-1, 0) && P.tx < x0) shadeQuad(g, [G(x0, y0, WH), G(x0, y1, WH), G(x0, y1, 0), G(x0, y0, 0)], 0.5);
+    if (!wallAt(1, 0) && P.tx > x1) shadeQuad(g, [G(x1, y0, WH), G(x1, y1, WH), G(x1, y1, 0), G(x1, y0, 0)], 0.5);
   }
   g.restore();
 }

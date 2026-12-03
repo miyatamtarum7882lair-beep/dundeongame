@@ -244,8 +244,8 @@ export function paintLevelShade(g, px, py, T, lv, hi) {
     else if (dy > 0) { gr = g.createLinearGradient(0, py + T, 0, py + T - w); }
     else if (dx < 0) { gr = g.createLinearGradient(px, 0, px + w, 0); }
     else { gr = g.createLinearGradient(px + T, 0, px + T - w, 0); }
-    gr.addColorStop(0, `rgba(12,2,18,${a.toFixed(3)})`);
-    gr.addColorStop(1, 'rgba(12,2,18,0)');
+    gr.addColorStop(0, `rgba(74,50,104,${Math.min(1, a * 1.5).toFixed(3)})`);   // 2026-12-03：乗算の影（呼ぶ側で multiply）
+    gr.addColorStop(1, 'rgba(74,50,104,0)');
     g.fillStyle = gr;
     if (dy < 0) g.fillRect(px, py, T, w);
     else if (dy > 0) g.fillRect(px, py + T - w, T, w);

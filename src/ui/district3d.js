@@ -7,6 +7,7 @@
 //   まだ見ていない外の街区の奥は、建物の屋根が並ぶ（見たマスの近くだけ）
 import { TILE, DECO } from '../dungeon/generate.js';
 import { drawDistrictWall, drawDistrictCeiling, districtIndoor } from './districtView.js';
+import { shadeQuad, faceLight, drawFaceTrap, faceLightTrap } from './dungeon3d.js';
 
 const canMake = () => typeof document !== 'undefined';
 const scratch = {};
@@ -90,7 +91,7 @@ function paintFlat(g, P, src, x0, y0, T, h) {
 
 /** 箱（高さ H）：横の面（カメラ側）・上面（cap）・手前の面（face。高さ 1 段ぶんの絵を、stories 段に重ねる） */
 //   baseW・baseE・baseS（2026-12-03）：その面の下の端の高さ（となりの台の上まで。ふつうは 0）
-export function drawBox(g, P, x0, y0, T, H, { cap, face, faceColor, sideColor, showW, showE, showS, stories = 1, inset = 0, baseW = 0, baseE = 0, baseS = 0 }) {
+export function drawBox(g, P, x0, y0, T, H, { cap, face, faceColor, sideColor, sideImg = null, showW, showE, showS, stories = 1, inset = 0, baseW = 0, baseE = 0, baseS = 0, lit = false }) {
   const ax = x0 + inset;
   const bx = x0 + T - inset;
   const ay = y0 + inset;
@@ -98,6 +99,18 @@ export function drawBox(g, P, x0, y0, T, H, { cap, face, faceColor, sideColor, s
   const side = (sx, b0 = 0) => {
     if (b0 >= H) return;
     const a = P.ground(sx, ay, H), b = P.ground(sx, by, H), c = P.ground(sx, by, b0), d = P.ground(sx, ay, b0);
+    if (sideImg) {   // 2026-12-03：横の面も壁の絵で（黒い板にしない）。影は乗算で
+      const n = Math.max(1, stories);
+      const seg = (H - b0) / n;
+      for (let r = 0; r < n; r++) for (let k = 0; k < 4; k++) {
+        const ya = ay + ((by - ay) * k) / 4;
+        const yb = ay + ((by - ay) * (k + 1)) / 4;
+        const hT = H - r * seg;
+        P.quad(g, sideImg, (sideImg.width * k) / 4, 0, sideImg.width / 4, sideImg.height, P.ground(sx, ya, hT), (({ x, y }) => ({ x: x + 0.6, y }))(P.ground(sx, yb, hT)), P.ground(sx, ya, hT - seg - 0.5));
+      }
+      shadeQuad(g, [a, b, c, d], sx === ax ? 0.72 : 0.62);
+      return;
+    }
     g.fillStyle = sideColor;
     g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c.x, c.y); g.lineTo(d.x, d.y); g.closePath(); g.fill();
   };
@@ -116,11 +129,22 @@ export function drawBox(g, P, x0, y0, T, H, { cap, face, faceColor, sideColor, s
     const tl = P.ground(ax, by, H);
     const br = P.ground(bx, by, baseS);
     if (face) {
-      const hh = (br.y - tl.y) / stories;
-      for (let k = 0; k < stories; k++) g.drawImage(face, tl.x, tl.y + hh * k, br.x - tl.x, hh + 0.6);
+      // 台形で（2026-12-03：上ほど外へ広がる。四角だと、画面の右の壁の右に、床の黒が透けた）
+      const tr = P.ground(bx, by, H);
+      const bl = P.ground(ax, by, baseS);
+      drawFaceTrap(g, face, tl, tr, bl, br, stories);
+      if (lit) faceLightTrap(g, tl, tr, bl, br, tl.s);   // 上ほど明るく、足もとは陰る（2026-12-03）
     } else {
+      const tr = P.ground(bx, by, H);
+      const bl = P.ground(ax, by, baseS);
       g.fillStyle = faceColor;
-      g.fillRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+      g.beginPath();
+      g.moveTo(tl.x, tl.y);
+      g.lineTo(tr.x, tr.y);
+      g.lineTo(br.x, br.y);
+      g.lineTo(bl.x, bl.y);
+      g.closePath();
+      g.fill();
       g.fillStyle = 'rgba(255,255,255,0.18)';
       g.fillRect(tl.x, tl.y, br.x - tl.x, Math.max(1, 2 * tl.s));
       const ao = g.createLinearGradient(0, br.y - 8 * tl.s, 0, br.y);

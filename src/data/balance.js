@@ -23,7 +23,7 @@ export const B = deepFreeze(withStage1Rework({
   render: { logicalWidth: 1280, logicalHeight: 720, tilt: 0.78,
     // 遠近の見下ろし（2026-12-02。ui/perspective.js）：カメラは主人公の南（手前）の上。height 高さ・dist 後ろへの距離・focal 寄り・targetY 主人公が来る画面の高さ（割合）
     //   ahead / behind：描く奥行き（マス）・wallH：壁の高さ（ワールドの量）。いまはステージ 1・拠点だけ（ほかは tilt）
-    persp: { on: true, height: 300, dist: 400, focal: 760, targetY: 0.68, ahead: 11, behind: 3, wallH: 112 } },   // tilt：半 3D の傾き（ワールドの縦の縮み。1 で真上から。ui/viewZoom.js。2026-12-02）
+    persp: { on: true, height: 300, dist: 400, focal: 760, targetY: 0.68, ahead: 11, behind: 3, wallH: 176, mansionWallH: 184, brothelWallH: 184 } },   // 2026-12-03：壁・障害物を高く（奥が見えにくい）   // tilt：半 3D の傾き（ワールドの縦の縮み。1 で真上から。ui/viewZoom.js。2026-12-02）
   hires: { maxDpr: 2 },                    // 高解像度層の倍率の上限
   tile: { size: 64, spriteW: 64, spriteH: 96, anchorX: 32, anchorY: 96},
   portrait: {
@@ -418,7 +418,7 @@ export const B = deepFreeze(withStage1Rework({
       }
     },
     // 2026-12-02：天井の高い広間（まわりの壁が高い・シャンデリア）。ステージごとの出やすさ（丘は、2026-12-03 から structures の ziggurat に）
-    tall: { dungeon: 0.6, meadow: 0, district: 0.3, brothel: 0.6, minW: 7, minH: 6, wallMul: 1.9 },
+    tall: { dungeon: 0.6, meadow: 0, district: 0.3, brothel: 0.6, minW: 7, minH: 6, wallMul: 1.4 },   // 2026-12-03：ふつうの壁が高くなったので 1.9 → 1.4（カメラの高さを越えない）
     // 地下室（2026-12-02）：同じ階の中の、2 段低い部屋（出入りは入口の段から）。捧げの泉は、地下室があれば必ずそこに
     //   2026-12-02 作り直し：部屋のふちから 1 マス幅の下り階段（stairLen マス）→ depth 段低い地下室。奥に牢（はじめは空）。viewAt：この高さより下で、上の階が透ける
     basement: { dungeon: 0.55, meadow: 0, district: 0.4, brothel: 0.5, mansion: 0.35, depth: 6, stairLen: 3, viewAt: -2 },   // mansion：屋敷にも（パンストのお姉さんがいる階は、必ず掘ってみる）
