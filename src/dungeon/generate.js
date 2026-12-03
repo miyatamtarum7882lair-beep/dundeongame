@@ -28,7 +28,11 @@ export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, D
   //   WARDROBE 衣装棚（壁）・DRESS 着替えの床・COG 歯車（壁）・PENDULUM 振り子の床・VINE 蔓（床）・LEAF 大きな葉（壁）・CHAIR 食堂の椅子（床）・GLASS ステンドグラスの光（床）
   PORTRAIT: 50, SHEET: 51, PEW: 52, CONFESS: 53, PIANO: 54, HORSE: 55 /* 使っていない（木馬は 2026-12-02 に削除。番号は空けておく） */, WARDROBE: 56, DRESS: 57, COG: 58, PENDULUM: 59, VINE: 60, LEAF: 61, CHAIR: 62, GLASS: 63,
   // 2026-12-03：LADDER 梯子（床。高い台の壁に立てかける。dungeon/levels.js の stairMeta）
-  LADDER: 64 };   // SLIME：雨の裏通りの粘液の溜まり場（床。2026-11-30）   // CSTAGE：地下のクラブのステージ（床。2026-11-29）   // 吹き抜けの大広間（ステージ 1 の最後の階）：BALCONY 2 階の回廊（床）／RAIL 手すり（壁・見える）／STEPS 上がる階段（床）   // ステージ 1 の地形（dungeonTerrains.js）：BARS 鉄格子（壁・見える）／STEAM 湯気（床）／SHELF 本棚（壁）／BOOKS 散らばった本（床）   // TABLE：姫のお茶会の席（壁。見通しは通す）   // HEDGE：お花畑の花の生け垣（壁。見通しは通す）   // WATER：川辺の川・庭園の堀（壁。見通しは通す）／BRIDGE：橋   // VEIL：夢魔の寝室の、移り変わる通路（薄絹の道）／MIRROR：大娼館の鏡張りの壁（技が跳ね返る。2 回の体当たりで割れて曇る）／ROOMDOOR：大娼館の個室の扉（閉じていると向こうが見えない）
+  LADDER: 64,
+  // 2026-12-03：狐の社（中庭）の石灯籠・桜の木（どちらも壁。向こうが見える）
+  LANTERN: 65, SAKURA: 66,
+  // BLOOM：社の芝の花（床。見た目だけ。庭園の花壇 FLOWER と違い、踏んでも甘い香りはしない）
+  BLOOM: 67 };   // SLIME：雨の裏通りの粘液の溜まり場（床。2026-11-30）   // CSTAGE：地下のクラブのステージ（床。2026-11-29）   // 吹き抜けの大広間（ステージ 1 の最後の階）：BALCONY 2 階の回廊（床）／RAIL 手すり（壁・見える）／STEPS 上がる階段（床）   // ステージ 1 の地形（dungeonTerrains.js）：BARS 鉄格子（壁・見える）／STEAM 湯気（床）／SHELF 本棚（壁）／BOOKS 散らばった本（床）   // TABLE：姫のお茶会の席（壁。見通しは通す）   // HEDGE：お花畑の花の生け垣（壁。見通しは通す）   // WATER：川辺の川・庭園の堀（壁。見通しは通す）／BRIDGE：橋   // VEIL：夢魔の寝室の、移り変わる通路（薄絹の道）／MIRROR：大娼館の鏡張りの壁（技が跳ね返る。2 回の体当たりで割れて曇る）／ROOMDOOR：大娼館の個室の扉（閉じていると向こうが見えない）
 
 
 /**

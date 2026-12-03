@@ -15,6 +15,7 @@ import { persp } from './perspective.js';
 import { drawMeadowGround, drawMeadowSky, drawTreePersp, drawHedgePersp, drawGrassPersp, treeAt } from './meadow3d.js';
 import { drawDistrictPersp, buildingAt, paintTile, drawBox } from './district3d.js';
 import { drawMansionPersp, mansionSpriteAt } from './mansion3d.js';
+import { shrineRooms, shrineRoomAt, shrineWallAt } from './shrine3d.js';
 import { drawBrothelWallPersp, drawRoomDoorPersp } from './brothel3d.js';
 import { drawStairPersp, drawPitPersp, shadeBoxPersp, drawLadderPersp, paintLevelShade } from './levels3d.js';
 import { drawKissStatuePersp } from './statue3d.js';
@@ -1240,7 +1241,7 @@ export class DungeonView {
       }
       if (st) {
         const pink = hasBalconyNear(map, x, y);   // 大広間・屋敷の回廊は、桃色の大理石
-        drawStairPersp(g, persp, x0, y0, T, RH, st, { dim, open: { w: !solid(x - 1, y), e: !solid(x + 1, y), s: !solid(x, y + 1) }, noClip: (this.cellarK ?? 0) > 0.5, ...(pink || mansion ? {} : PAL.stair) });
+        drawStairPersp(g, persp, x0, y0, T, RH, st, { dim, open: { w: !solid(x - 1, y), e: !solid(x + 1, y), s: !solid(x, y + 1) }, noClip: (this.cellarK ?? 0) > 0.5, ...(mansion && shrineRoomAt(exp, x, y) ? RELIEF_PAL.shrine.stair : pink || mansion ? {} : PAL.stair) });   // 狐の社：石段（2026-12-03）
         continue;
       }
       const lv = levelAt(map, x, y);
@@ -1256,7 +1257,7 @@ export class DungeonView {
         }
         const cap = capOf(x, src[0], src[1]);
         const H = lv * RH;
-        const P2 = map.deco[i] === DECO.BALCONY || map.deco[i] === DECO.RAIL ? RELIEF_PAL.balcony : PAL;
+        const P2 = map.deco[i] === DECO.BALCONY || map.deco[i] === DECO.RAIL ? RELIEF_PAL.balcony : mansion && shrineRoomAt(exp, x, y) ? RELIEF_PAL.shrine : PAL;   // 狐の社の高台：石垣（2026-12-03）
         // 2026-12-03：横・手前の面は、となりの床の高さまで（重なった段で、下の段の上面を塗りつぶさない）
         const nbH = (dx, dy) => (solid(x + dx, y + dy) ? 0 : Math.max(0, standTop(map, x + dx, y + dy)) * RH);
         const baseW = nbH(-1, 0);
@@ -1296,13 +1297,38 @@ export class DungeonView {
     for (let y = Math.max(0, ya - 2); y <= Math.min(map.h - 1, yb + 1); y++) {
       for (let x = Math.max(0, xa - 2); x <= Math.min(map.w - 1, xb + 2); x++) {
         const i = y * map.w + x;
-        if (!map.explored[i] || !torchAt(map, x, y)) continue;
+        if (!map.explored[i] || !torchAt(map, x, y) || shrineWallAt(exp, map, x, y)) continue;   // 狐の社の土塀には、燭台が無い（2026-12-03）
         const flick = 1 + 0.06 * Math.sin(time * 9 + x * 31 + y) + 0.04 * Math.sin(time * 15.3 + x * 7);
         const dim = map.visible[i] ? 1 : 0.6;
         const f = at(x * T + T / 2, (y + 1) * T + T * 0.6);   // 床の光だまり
         out.push({ x: f.x, y: f.y, r: T * 3.0 * f.s * k * flick, ry: T * 1.5 * f.s * k * flick, i: 0.95 * dim, col: '255,140,200', glow: 0.16 * dim });
         const w = at(x * T + T / 2, (y + 1) * T, Math.min(WH * 0.6, 110));   // 燭台のまわりの壁
         out.push({ x: w.x, y: w.y, r: T * 1.7 * w.s * k * flick, i: 0.9 * dim, col: '255,170,215', glow: 0.2 * dim });
+      }
+    }
+    // 狐の社（中庭。2026-12-03）：月の明かり（部屋ぜんぶを淡く）・石灯籠の灯・鳥居の足もとの朱の光
+    for (const r of shrineRooms(exp)) {
+      if (r.y + r.h < ya - 2 || r.y > yb + 2 || r.x + r.w < xa - 4 || r.x > xb + 4) continue;
+      if (!map.explored[(r.y + (r.h >> 1)) * map.w + r.x + (r.w >> 1)]) continue;
+      const m = at((r.x + r.w / 2) * T, (r.y + r.h / 2) * T);
+      const R = T * Math.max(r.w, r.h) * 0.62 * m.s * k;
+      out.push({ x: m.x, y: m.y, r: R, ry: R * 0.62, i: 0.75, col: '205,220,255', glow: 0.06 });
+    }
+    for (let y = Math.max(0, ya - 2); y <= Math.min(map.h - 1, yb + 1); y++) {
+      for (let x = Math.max(0, xa - 3); x <= Math.min(map.w - 1, xb + 3); x++) {
+        const i = y * map.w + x;
+        const d = map.deco[i];
+        if (!map.explored[i] || (d !== DECO.LANTERN && d !== DECO.TORII)) continue;
+        if (d === DECO.TORII && !shrineRoomAt(exp, x, y)) continue;
+        const dim = map.visible[i] ? 1 : 0.6;
+        const flick = 1 + 0.07 * Math.sin(time * 7 + x * 13 + y);
+        const lift = Math.max(0, liftAt(map, x, d === DECO.TORII ? y : y + 1, this.B.render.persp));
+        const f = at(x * T + T / 2, y * T + T / 2, lift);
+        if (d === DECO.LANTERN) {
+          out.push({ x: f.x, y: f.y, r: T * 2.4 * f.s * k * flick, ry: T * 1.3 * f.s * k * flick, i: 0.9 * dim, col: '255,170,100', glow: 0.14 * dim });
+          const w = at(x * T + T / 2, y * T + T / 2, lift + 72);
+          out.push({ x: w.x, y: w.y, r: T * 1.2 * w.s * k * flick, i: 0.8 * dim, col: '255,200,130', glow: 0.22 * dim });
+        } else out.push({ x: f.x, y: f.y, r: T * 2.2 * f.s * k, ry: T * 1.0 * f.s * k, i: 0.7 * dim, col: '255,130,100', glow: 0.1 * dim });
       }
     }
     for (const ch of chandeliersOf(map)) {
@@ -1903,6 +1929,7 @@ function drawSenseInvite(g, exp, T, time) {
 const RELIEF_PAL = {
   dungeon: { face: '#4a3c5e', side: '#382c4a', edge: '#b8a2d8', stair: { tread: '#9a8ab4', riser: '#5c4c76', side: '#43365a' }, pitWall: '#3e3252', pitNorth: '#54466c' },
   balcony: { face: '#9a5c7e', side: '#7a4766', edge: '#f9dbe8' },
+  shrine: { face: '#8a8478', side: '#6b665f', edge: '#7fb85a', stair: { tread: '#bdb7ab', riser: '#857f77', side: '#6b665f' } },   // 狐の社（中庭）の石垣と石段
   mansion: { face: '#5a2a48', side: '#45203a', edge: '#c9a24a', pitWall: '#8a5a78', pitNorth: '#b0789a' },
   meadow: { face: '#6b4a2c', side: '#4e3520', edge: '#7ec850', stair: { tread: '#c8b894', riser: '#7a6a50', side: '#5a4a36' }, pitWall: '#5a4028', pitNorth: '#6b4a2c' },
   city: { face: '#5c5670', side: '#46405a', edge: '#d0c8ea', stair: { tread: '#aaa4be', riser: '#6c6684', side: '#504a64' }, pitWall: '#3e3a52', pitNorth: '#5c5670' },
@@ -1926,7 +1953,7 @@ function chandeliersOf(map) {
   list = [];
   for (const hl of map.halls ?? []) list.push({ cx: hl.cx, cy: hl.cy, hall: true, H: (WH) => Math.min(WH * 1.35, 250) });
   for (const r of map.rooms ?? []) {
-    if (!(r.w >= 5 && r.h >= 4)) continue;
+    if (!(r.w >= 5 && r.h >= 4) || r.mansionKind === 'shrine') continue;   // 狐の社は中庭（空）：シャンデリアは無い（2026-12-03）
     const cx = Math.floor(r.x + r.w / 2);
     const cy = Math.floor(r.y + r.h / 2);
     if (cx < 0 || cy < 0 || cx >= map.w || cy >= map.h || map.tiles[cy * map.w + cx] === TILE.WALL) continue;

@@ -4,6 +4,7 @@
 //   廊下は寄せ木。壁は、壁紙（深い葡萄色に、細い縦縞）と腰板
 import { TILE, DECO } from '../dungeon/generate.js';
 import { MANSION_ROOMS, MANSION_CORRIDOR } from '../data/mansionRooms.js';
+import { drawShrineFloor } from './shrine3d.js';
 
 const STAIRS = ['#e6d28f', '#c9b46d', '#a8944f', '#857535'];
 const h2 = (x, y, k = 0) => {
@@ -22,7 +23,8 @@ export function drawMansionFloor(view, g, map, exp, x, y, stairs, time, sprites 
   const k = exp.mansion?.kindMap?.[i] ?? 0;
   const room = k ? MANSION_ROOMS[k - 1] : null;
   const deco = map.deco[i];
-  if (room?.grass) view.drawMeadowFloor(g, x, y, deco, stairs);   // 庭園：芝と花壇
+  if (room?.id === 'shrine' && !sprites) drawShrineFloor(g, exp, map, x, y, T, stairs);   // 狐の社（中庭。2026-12-03）：苔の芝・参道・花
+  else if (room?.grass) view.drawMeadowFloor(g, x, y, deco, stairs);   // 庭園：芝と花壇
   else {
     const P = room ?? MANSION_CORRIDOR;
     const even = (x + y) % 2 === 0;

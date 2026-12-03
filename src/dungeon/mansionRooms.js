@@ -126,9 +126,20 @@ export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last 
       }
       case 'shrine': {
         // 狐の社：入口に鳥居（踏むと、もう 1 つの鳥居へ化かされて飛ぶ）。奥に社（壁）
+        //   2026-12-03：屋敷の中庭。芝と参道・社の両脇と鳥居の両脇に石灯籠・すみに桜の木・ふちに植え込み。花は、高さを決めたあと（下）
         if (free(c.x, r.y + 1) && r.h >= 5) tryRoom(w, h, tiles, deco, (set) => { set(c.x, r.y + 1, TILE.WALL, DECO.SHRINE); return true; });
         const t = { x: c.x, y: Math.min(r.y + r.h - 2, c.y + 1) };
         if (free(t.x, t.y)) { deco[t.y * w + t.x] = DECO.TORII; torii.push(t); }
+        const put = (x, y, d) => {
+          if (x <= r.x || y <= r.y || x >= r.x + r.w - 1 || y >= r.y + r.h - 1 || x === c.x || !free(x, y) || deco[y * w + x] !== DECO.NONE) return;
+          tryRoom(w, h, tiles, deco, (set) => { set(x, y, TILE.WALL, d); return true; });
+        };
+        if (r.w >= 5 && r.h >= 6) { put(c.x - 1, r.y + 2, DECO.LANTERN); put(c.x + 1, r.y + 2, DECO.LANTERN); }
+        if (r.w >= 7) { put(c.x - 2, t.y, DECO.LANTERN); put(c.x + 2, t.y, DECO.LANTERN); }
+        if (r.w >= 7 && r.h >= 6) { put(r.x + 1, r.y + r.h - 2, DECO.SAKURA); put(r.x + r.w - 2, r.y + r.h - 2, DECO.SAKURA); }
+        if (r.w >= 9 && r.h >= 7) { put(r.x + 1, r.y + 1, DECO.SAKURA); put(r.x + r.w - 2, r.y + 1, DECO.SAKURA); }
+        // 植え込み：左右のふち（ところどころ）
+        for (let y = r.y + 2; y < r.y + r.h - 2; y++) for (const x of [r.x + 1, r.x + r.w - 2]) if (r.w >= 7 && rnd() < 0.4) put(x, y, DECO.HEDGE);
         break;
       }
       case 'guest': {
@@ -237,6 +248,17 @@ export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last 
   }
   // 高さ（2026-12-01）：回廊・高台・湯船。height：マスごとの高さ（-1 低い・0 ふつう・1 高い）。perch：回廊の上の、上から撃つ子の場所
   const { height, perch } = addElevation({ w, h, tiles, deco, rooms: out, start });
+  // 狐の社の花（2026-12-03）：参道（真ん中の列）と鳥居のまわりを空けて、芝に花。高さ（石段）を決めたあとに置く
+  for (const r of out) {
+    if (r.kind !== 'shrine') continue;
+    const c = centerOf(r);
+    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
+      const k = y * w + x;
+      if (tiles[k] === TILE.WALL || deco[k] !== DECO.NONE || x === c.x || (x === start.x && y === start.y)) continue;
+      if (torii.some((t) => Math.abs(t.x - x) <= 1 && Math.abs(t.y - y) <= 1)) continue;
+      if (rnd() < 0.42) deco[k] = DECO.BLOOM;   // 見た目だけの花（踏んでも効かない）
+    }
+  }
   return { wing, theme, kindMap, rooms: out, torii, fountain, height, perch, libraries, portraits, traps, cream, throne };
 }
 
