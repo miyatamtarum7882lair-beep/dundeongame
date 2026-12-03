@@ -13,7 +13,7 @@ import { CONDITIONS, STAGE5_NAMES } from '../data/conditioning.js';
 import { isEvolved } from './skillEvolution.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { conditionOfRace } from './economy.js';
-import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
+import { enemyLevelDrainMul as lvMul, enemyLevelMpMul as mpLvMul } from './drainLevel.js';
 import { softCrit } from './softness.js';
 import { bindPatternFor, BIND_PATTERNS } from '../data/bindPatterns.js';
 import { SAME_ATTR_TIERS, sameAttrTierName } from '../data/charmTiers.js';
@@ -49,7 +49,7 @@ export const bindPulseMethods = {
     const hb = this.body(hero);
     for (const u of this.exp.units) {
       if (u.kind !== 'enemy' || u.hp <= 0 || !this.stage5Of(u.speciesId) || !(this.exp.map.isVisible?.(u.tx, u.ty) ?? true)) continue;
-      const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.max(1, Math.round(B.battle.mpDrainBase * B.conditioning.stage5.mpLeakRate * lvMul(u.level, B)))));
+      const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.max(1, Math.round(B.battle.mpDrainBase * B.conditioning.stage5.mpLeakRate * mpLvMul(u.level, B)))));
       if (mp <= 0) break;
       hs.mp -= mp;
       const th = this.theme(u);
@@ -97,7 +97,7 @@ export const bindPulseMethods = {
     const soft = bindersSoftness([{ raceId: u.speciesId, attr: b.attr }], B, p);
     const zero = (n.range ?? 1) > 1;   // 遠距離の技を、抱きついたままゼロ距離で
     const k = (zero ? S.zeroRangeMul : 1) * lvMul(u.level, B) * soft.drainMul * this.bindEscalation(bound) * (bound.choiceDrainMul ?? 1) * this.buffs.mult('drainTaken') * this.conditions.mult('drainTaken');
-    const mp = this.limitCap(Math.min(hs.mp, Math.round(B.battle.mpDrainBase * (n.mpRate ?? 0) * S.mpMul * k)));   // 限界：焦らしながら、ゆっくり
+    const mp = this.limitCap(Math.min(hs.mp, Math.round(B.battle.mpDrainBase * (n.mpRate ?? 0) * S.mpMul * k * mpLvMul(u.level, B) / lvMul(u.level, B))));   // 限界：焦らしながら、ゆっくり（我慢は、なだらかなレベルの伸び。2026-12-03）
     hs.mp -= mp;
     this.drainSoft = getSoftness(u.speciesId, b.attr, B, p) / 100;
     this.drainAttr = b.attr;
@@ -173,7 +173,7 @@ export const bindPulseMethods = {
       bound.escapeProgress = Math.max(0, bound.escapeProgress - bound.requiredClicks * fx.pushback);
       effect = '指を絡められて、もがきが戻る';
     } else if (fx.mpRate) {
-      const mp = this.limitCap(Math.min(hs.mp, Math.round(B.battle.mpDrainBase * fx.mpRate * lv * (bound.choiceDrainMul ?? 1))));
+      const mp = this.limitCap(Math.min(hs.mp, Math.round(B.battle.mpDrainBase * fx.mpRate * mpLvMul(u.level, B) * (bound.choiceDrainMul ?? 1))));
       hs.mp -= mp;
       this.emit('bindDrainPopup', { unit: u, exp: 0, mp, pattern: 'bindSkill', pressing: bound.pressing, soft: 0.5 });
       effect = '重みで、我慢をまとめて搾られる';

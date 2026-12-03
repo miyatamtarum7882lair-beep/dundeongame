@@ -43,7 +43,7 @@ export function drawAdventurerLabels(g, view, B, time = 0) {
     g.globalAlpha = 1;
 
     const lv = Math.max(1, Math.round(st.level0 * st.vigor));
-    const text = comp ? `◆ ${u.name}` : `${u.name} Lv${lv}`;
+    const text = comp ? `◆ ${u.name} Lv${Math.max(1, st.level0 ?? 1)}` : `${u.name} Lv${lv}`;   // 仲間：果てるたびに下がる（2026-12-03）
     g.font = `bold 13px ${B.ui.fontFamily}`;
     g.strokeStyle = 'rgba(0, 0, 0, 0.85)';
     g.strokeText(text, o.x, by + 18);

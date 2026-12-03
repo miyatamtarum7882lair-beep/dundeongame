@@ -13,7 +13,7 @@ import { sceneLineFor, climaxVoiceFor, drainLinesFor } from '../data/enemyDialog
 import { recordEvoProgress } from './skillEvolution.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { conditionOfRace } from './economy.js';
-import { enemyLevelDrainMul as lvMul, unitsLevelDrainMul } from './drainLevel.js';
+import { enemyLevelDrainMul as lvMul, unitsLevelDrainMul, enemyLevelMpMul as mpLvMul } from './drainLevel.js';
 import { corruptionState, fallLevelOf, raiseFall, CORRUPTION } from '../data/corruption.js';
 import { SO_CRIT, ENCORE_AFTER, ENCORE_INVITE, SHOW_OFF_LINES } from './combatShared.js';
 import { hasBlessing } from '../data/fallBlessings.js';
@@ -942,7 +942,7 @@ export const climaxMethods = {
       this.later(0.3, () => this.speak(e, SHOW_OFF_LINES[attr]?.[Math.floor(Math.random() * 3)] ?? 'ほら、見て♡'));
     }
     // 効果
-    const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(B.battle.mpDrainBase * SO.mpRate * cm * (counter ? B.counter.mpMul : 1) * lvMul(e.level, B))));
+    const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(B.battle.mpDrainBase * SO.mpRate * cm * (counter ? B.counter.mpMul : 1) * mpLvMul(e.level, B))));
     hs.mp -= mp;
     if (mp > 0) this.fx({ type: 'damage', delay: 0.5, x: hb.x, y: hy - 30, text: `我慢 -${mp}`, style: 'mp', big: crit });
     if (crit) this.criticalFx(e, 'sexyPose');

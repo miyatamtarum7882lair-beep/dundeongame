@@ -433,6 +433,7 @@ export const adventurerMethods = {
   /** 冒険者のいまのレベル（吸われるほど下がる。見た目だけ） */
   adventurerLevel(a) {
     const st = a.adv;
+    if (st.companion) return Math.max(1, st.level0 ?? 1);   // 仲間：果てるたびに下がる（2026-12-03）
     return Math.max(1, Math.round(st.level0 * st.vigor));
   },
 
@@ -476,7 +477,7 @@ export const adventurerMethods = {
 
   /** 吸い尽くされた：倒れる。消える（女の子は堕ちる）のは downTurns ターン後 */
   adventurerEmptied(a, e) {
-    if (a.adv?.companion) return this.companionAbducted?.(a, e);   // 仲間は、さらわれる（2026-12-03。combatCompanion.js）
+    if (a.adv?.companion) return this.companionClimax?.(a, e);   // 仲間は、果てる。レベル 1 になったら、さらわれる（2026-12-03。combatCompanion.js）
     const R = this.B.adventurer;
     this.girlEach?.('npcEmptied', a);   // 時間稼ぎが実った（むちむちギャル）
     const st = a.adv;

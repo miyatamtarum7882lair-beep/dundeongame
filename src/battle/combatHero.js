@@ -5,7 +5,7 @@ import { STATUSES, ATTACK_FLOOR } from '../data/conditioning.js';
 import { recordMarkEvent } from './learning.js';
 import { baseTouchRate, pickTouchAttr } from './touchRate.js';
 import { expNeeded, expReward, expScale } from './damage.js';
-import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
+import { enemyLevelDrainMul as lvMul, enemyLevelMpMul as mpLvMul } from './drainLevel.js';
 import { damageTakenMul } from './combatElite.js';
 import { comboRateFor, comboMaxFor, touchChanceAdd, killHealRate, heroWeapon, attackPower, weaponRange, staffSplashMul, spearFar, relicEff, fistTouchRate } from './heroBonus.js';
 import { TOUCH_GEAR_LINES, attackTag } from './combatShared.js';
@@ -330,7 +330,7 @@ export const heroMethods = {
       this.stunTurns += 1;
       effect = '行動不能';
     } else if (kind === 1) {
-      const lose = Math.min(this.mpRoom(), this.afterglowCut(Math.round(B.battle.mpDrainBase * B.battle.touch.mpRate * lvMul(enemy.level, B))));
+      const lose = Math.min(this.mpRoom(), this.afterglowCut(Math.round(B.battle.mpDrainBase * B.battle.touch.mpRate * mpLvMul(enemy.level, B))));
       hs.mp -= lose;
       effect = `我慢 -${lose}`;
     } else {

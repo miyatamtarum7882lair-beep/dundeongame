@@ -198,12 +198,12 @@ const drainOut = (t, a) => { for (let i = 0; i < 400 && t.exp.units.includes(a) 
   assert.ok(said.some((x) => x.u === e), '捕まえた子が、いじめる');
   drainOut(t, a);
   assert.ok((e.companionPowers ?? []).length === 2, `僧侶ちゃんから、力を 2 つ奪った（${e.companionPowers}）`);
-  assert.ok((e.absorbed ?? []).includes('blessing') && e.toughMul > 1, '癒しの祈り・反転した加護');
+  assert.ok((e.absorbed ?? []).includes('blessing') && e.toughMul < 1, `癒しの祈り・反転した加護（${e.absorbed}・${e.toughMul}）`);
   assert.deepEqual(t.run.companions.priest.captorPowers, e.companionPowers);
   t.save.currentRun.floor = 2;
   t.exp.startFloor(2);
   const cap = unitOf(t, 'priest')?.adv.binders[0];
-  assert.ok(cap && cap.companionPowers?.length === 2 && cap.toughMul > 1, 'さらった子は、奪った力を持ったまま');
+  assert.ok(cap && cap.companionPowers?.length === 2 && cap.toughMul < 1, 'さらった子は、奪った力を持ったまま');
 }
 // ---- 捧げる：その子の部位の祭壇へ連れていき、捧げる ----
 {
@@ -371,7 +371,36 @@ const near1 = (t, id) => { const a = unitOf(t, id); const p = t.exp.freeNear(t.h
   assert.ok((e.companionPowers ?? []).length >= 1, '力を奪う');
   assert.ok(1 - a.adv.vigor < 0.5, `まだ半分も吸われていないうちに（${a.adv.vigor.toFixed(2)}）`);
 }
+// ---- 仲間の絶頂（2026-12-03）：レベル 3000 から、果てるたびに 1000 下がる。1 でさらわれる ----
+{
+  const t = setup(['priest']);
+  t.exp.units = t.exp.units.filter((u) => u.kind !== 'enemy');
+  const a = unitOf(t, 'priest');
+  assert.equal(a.adv.level0, 3000, '仲間のレベルは 3000');
+  const p = t.exp.freeNear(a.tx, a.ty);
+  const e = t.exp.spawnEnemy('kissDevil', p.x, p.y, 30);
+  t.c.adventurerBind(e, a, { force: true });
+  const spills0 = t.c.spills().length;
+  for (let i = 0; i < 400 && t.c.companionLevel('priest') === 3000; i++) t.c.adventurerUpdate(0.5);
+  assert.equal(t.c.companionLevel('priest'), 2000, '1 回果てて、Lv2000');
+  assert.ok(t.c.spills().length > spills0, 'まわりに雫をまき散らす');
+  assert.equal(t.run.companions.priest.status, 'ACTIVE', 'まだ、さらわれない');
+  assert.ok(a.adv.binders.length && a.adv.vigor === 1, 'そのまま、はじめから吸われ続ける');
+  drainOut(t, a);
+  assert.equal(t.run.companions.priest.level, 1, `Lv1 まで果てさせられた（${JSON.stringify({ lv: t.run.companions.priest.level, st: t.run.companions.priest.status, b: a.adv.binders.length, here: t.exp.units.includes(a), v: a.adv.vigor })}）`);
+  assert.equal(t.run.companions.priest.status, 'ABDUCTED', 'Lv1 で、さらわれた');
+  assert.equal(t.run.companions.priest.climaxes, 3);
+}
+// ---- 我慢の削り方：レベル・ウェブの伸びが、なだらか（2026-12-03） ----
+{
+  const { enemyLevelDrainMul, enemyLevelMpMul, softWebMul } = await import('../src/battle/drainLevel.js');
+  assert.ok(enemyLevelMpMul(1, B) === 1);
+  assert.ok(enemyLevelMpMul(168, B) < enemyLevelDrainMul(168, B) * 0.75, 'Lv168 で、前よりずっとゆるやか');
+  assert.ok(enemyLevelMpMul(600, B) > enemyLevelMpMul(168, B) && enemyLevelMpMul(600, B) <= 3, 'ゆっくり伸び続ける（上限まで）');
+  assert.ok(softWebMul(2, B) < 2 && softWebMul(2, B) > 1.5 && softWebMul(1, B) === 1, 'ウェブの伸びも、なだらか');
+}
 console.log('companion: ok');
+
 
 
 

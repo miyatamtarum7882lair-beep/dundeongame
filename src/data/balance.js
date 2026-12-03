@@ -112,6 +112,10 @@ export const B = deepFreeze(withStage1Rework({
     heroLevelMax: 9999,     // 主人公のレベルの上限
     drainPerEnemyLevel: 0.012, // 敵のレベル 1 ごとに、ドレインの基礎値が +1.2%（Lv51 で ×1.6）
     drainLevelMulMax: 3.0,     // 上限（Lv168 あたりで ×3）
+    // 2026-12-03：我慢の削り方を、なだらかに（経験値のドレインは上のまま）。mpLevelCurve：敵のレベルの伸び（drainLevel.enemyLevelMpMul）・
+    //   mpWebSoft：スキルウェブの伸び（×m → 1 + ln(m)·mpWebSoft。drainLevel.softWebMul）
+    mpLevelCurve: { max: 3.0, scale: 260 },
+    mpWebSoft: 1.0,
     // 2026-11-27：MP は「我慢」になった（画面の言葉だけ。コードとセーブの名前は mp のまま）。我慢は削られるだけで、敵には渡らない
     //   （敵が育つのは、吸った経験値の分だけ）。経験値を吸う技（expRate）は、経験値を直接吸う
     mpDrainBase: 140,       // MP の吸収の基礎値（300 → 180 → 140：拘束の外でも、技で MP が尽きると果てるので、さらに緩やかに）。吸われる MP は「この値 × 各技の割合」（主人公の最大MP・レベルには比例しない）
@@ -316,6 +320,10 @@ export const B = deepFreeze(withStage1Rework({
   //   priest：every ターンごとに、range マス以内なら守りの加護（buffTurns ターン、吸われる量 ×drainMul）
   //   mage：every ターンごとに、力の魔法（buffTurns ターン、与えるダメージ ×damageMul）
   companions: {
+    // 2026-12-03：仲間のレベル（startLevel から。果てるたびに climax.levelLoss 下がり、1 でさらわれる。救出したら rescueLevel まで持ち直す）
+    //   climax：spill まき散らす雫・kegare 穢れ・webPts 果てさせた子のウェブ・heroMp 見ていた主人公の我慢（最大の割合）
+    startLevel: 3000, rescueLevel: 1000,
+    climax: { levelLoss: 1000, spill: 6, kegare: 10, webPts: { charm: 2, cruel: 2, tease: 2 }, heroMp: 0.03 },
     drainSec: 35, rescueDrainSec: 80, rescueMinDist: 10, rescueMaxDist: 24, shockMp: 0.1, warnEvery: 10, dodgeStep: 0.5,
     priest: { every: 12, range: 3, buffTurns: 6, drainMul: 0.8 },
     mage: { every: 11, range: 3, buffTurns: 5, damageMul: 1.25 },

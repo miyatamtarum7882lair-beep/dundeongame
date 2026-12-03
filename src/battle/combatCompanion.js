@@ -64,7 +64,7 @@ export const companionMethods = {
     run.companions = {};
     for (const id of COMPANION_IDS) {
       const s = p.companions?.[id];
-      if (s?.join && !s.lost) run.companions[id] = { status: 'ACTIVE', buffT: 0 };
+      if (s?.join && !s.lost) run.companions[id] = { status: 'ACTIVE', buffT: 0, level: CB(this).startLevel ?? 3000 };   // レベル（2026-12-03）：果てるたびに下がり、1 でさらわれる
     }
     run.companionsRan = true;
     return Object.keys(run.companions);
@@ -105,7 +105,7 @@ export const companionMethods = {
       if (!s || !e || s.status === 'LOST') continue;
       const C = COMPANIONS[id];
       if (s.status === 'RESCUE') continue;   // 救出の階を降りた：次の階の始まりで、戻らなくなる
-      Object.assign(s, { status: 'ABDUCTED', by: e.speciesId, level: e.level, byName: e.name, floor: this.save.currentRun.floor ?? 0, captorPowers: [...(e.companionPowers ?? [])] });
+      Object.assign(s, { status: 'ABDUCTED', by: e.speciesId, byLevel: e.level, byName: e.name, floor: this.save.currentRun.floor ?? 0, captorPowers: [...(e.companionPowers ?? [])] });
       this.companionKegareAdd(id, CB(this).kegare?.abduct ?? 20, '置いていかれて、さらわれた');
       this.emit('log', 'girlNote', { text: `${C.name}を置いて、階を降りてしまった……${e.name}に、さらわれた（次の階で救出）` });
     }
@@ -122,7 +122,7 @@ export const companionMethods = {
     a.color = C.color;
     a.adv.companion = id;
     a.adv.met = true;
-    a.adv.level0 = 1;
+    a.adv.level0 = this.companionLevel(id);
     a.adv.drainSec = this.companionDrainSec(id, B.drainSec ?? 35);
     a.setDir?.(0, 1);
     return a;
@@ -256,7 +256,7 @@ export const companionMethods = {
       s.status = 'LOST';
       this.emit('log', 'girlNote', { text: `${C.name}は、${e.name}に夢の奥へ連れ去られた……もう、戻らない（拠点に戻っても、いない）` });
     } else {
-      Object.assign(s, { status: 'ABDUCTED', by: e.speciesId, level: e.level, byName: e.name, floor: this.save.currentRun.floor ?? 0, captorPowers: [...(e.companionPowers ?? [])] });
+      Object.assign(s, { status: 'ABDUCTED', by: e.speciesId, byLevel: e.level, byName: e.name, floor: this.save.currentRun.floor ?? 0, captorPowers: [...(e.companionPowers ?? [])] });
       this.emit('log', 'girlNote', { text: `${C.name}が、${e.name}にさらわれた（次の階で救出：さらった子を叩けば、取り戻せる。助けられないまま拠点へ戻ると、${C.name}は、もういない）` });
     }
     // 連れ去る：さらった子も、いっしょに消える（次の階で待っている）
@@ -290,7 +290,7 @@ export const companionMethods = {
       if (side && chebyshev(side.x, side.y, x, y) === 1) cands.push({ x, y, side });
     }
     const spot = pick(cands);
-    const e = spot ? ex.spawnEnemy(s.by, spot.x, spot.y, s.level) : null;
+    const e = spot ? ex.spawnEnemy(s.by, spot.x, spot.y, s.byLevel ?? s.level) : null;
     const a = e ? this.companionSpawn(id, spot.side.x, spot.side.y) : null;
     if (!e || !a) {   // 置き場所が無かった：救出の機会も無く、戻らない
       if (e) ex.removeUnit(e);
@@ -323,7 +323,7 @@ export const companionMethods = {
     const id = a.adv.companion;
     const C = COMPANIONS[id];
     const s = this.companionState()?.[id];
-    if (s) { s.status = 'ACTIVE'; s.buffT = 0; }
+    if (s) { s.status = 'ACTIVE'; s.buffT = 0; s.level = Math.max(s.level ?? 1, CB(this).rescueLevel ?? 1000); a.adv.level0 = s.level; }   // 取り戻したら、少し持ち直す（2026-12-03）
     a.adv.rescue = false;
     a.adv.vigor = Math.max(a.adv.vigor, 0.3);
     a.adv.elapsed = 0;
@@ -586,7 +586,7 @@ export const companionMethods = {
     if (!pw || !e || (e.companionPowers ?? []).includes(key)) return null;
     e.companionPowers = [...(e.companionPowers ?? []), key];
     if (pw.ability && !(e.absorbed ?? []).includes(pw.ability)) e.absorbed = [...(e.absorbed ?? []), pw.ability];
-    if (pw.tough) e.toughMul = (e.toughMul ?? 1) * pw.tough;   // HP で硬くなる（combatElite.syncToughHp）
+    if (pw.tough) e.toughMul = (e.toughMul ?? 1) / pw.tough;   // HP で硬くなる（toughMul は小さいほど硬い。HP ×1/toughMul。combatElite.syncToughHp。2026-12-03：向きを直した）
     if (pw.boost) e.girlBoost = (e.girlBoost ?? 1) * pw.boost;
     if (quiet) return pw;
     const C = COMPANIONS[cid];
@@ -835,6 +835,77 @@ export const companionMethods = {
     u.girlLover = true;
     this.emit('log', 'girlNote', { text: `この階の${u.name}は、女の子の弱いところを知っている……（✿：仲間を狙いやすく、早く吸い、早く力を奪う）` });
     return u;
+  },
+
+  // ================= 仲間の絶頂（2026-12-03） =================
+  /** その仲間の、いまのレベル（この冒険のあいだ。はじめは startLevel） */
+  companionLevel(id) {
+    return Math.max(1, Math.round(this.companionState()?.[id]?.level ?? CB(this).startLevel ?? 3000));
+  },
+
+  /**
+   * 吸い尽くされた（adventurerEmptied から）：果てる。レベルが levelLoss 下がり、まわりに雫をまき散らす。
+   *   レベルが 1 になったら、吸っていた子にさらわれる（救出の階なら、もう戻らない）。まだ残っていれば、そのまま吸われ続ける（はじめから）
+   */
+  companionClimax(a, e) {
+    const K = CB(this).climax ?? {};
+    const ex = this.exp;
+    const id = a.adv.companion;
+    const C = COMPANIONS[id];
+    const cs = this.companionState() ?? {};
+    const s = cs[id] ?? (cs[id] = { status: 'ACTIVE' });
+    const st = a.adv;
+    if (st.abducting) return true;   // もう連れ去られるところ（2026-12-03：同じ絶頂を、毎フレーム繰り返さない）
+    const before = this.companionLevel(id);
+    const after = Math.max(1, before - (K.levelLoss ?? 1000));
+    s.level = after;
+    st.level0 = after;
+    s.climaxes = (s.climaxes ?? 0) + 1;
+    const vis = ex.map.isVisible(a.tx, a.ty);
+    const ab = this.body(a);
+    const th = this.theme(e);
+    // 演出：主人公の絶頂と同じ流れ（白くはじける・ハートの輪・鼓動・レベルが落ちる・言葉）。画面全体は覆わない（ふちだけ）
+    this.emit('anim', { unit: a, tag: 'hit' });
+    this.later(0.5, () => { if (ex.units.includes(a)) this.emit('anim', { unit: a, tag: 'bound' }); });
+    this.emit('se', { id: 'companionMoan', tx: a.tx, ty: a.ty, gain: 1.1, params: { k: 1, voice: id, kind: 'gasp' } });
+    this.emit('se', { id: 'climaxPulse', delay: 0.15, tx: a.tx, ty: a.ty, gain: 0.95 });
+    this.emit('se', { id: 'companionMoan', delay: 0.5, tx: a.tx, ty: a.ty, gain: 1.1, params: { k: 1, voice: id, kind: 'moan' } });
+    this.emit('se', { id: 'lowMpHeartbeat', delay: 0.4, gain: 0.8 });
+    if (vis) {
+      this.fx({ type: 'wash', color: C.ring, alpha: 0.2, mode: 'edge', life: 1.6, inSec: 0.05 });
+      this.fx({ type: 'wash', delay: 0.3, color: '#ff4fa3', alpha: 0.16, mode: 'edge', life: 1.4, inSec: 0.1 });
+      for (let k = 0; k < 4; k++) this.fx({ type: 'ring', delay: 0.1 * k, x: ab.x, y: ab.y - 20, r: 60 + 40 * k, squash: 0.6, color: k % 2 ? '#ffffff' : C.ring, width: 6 - k, alpha: 0.9, life: 0.7 });
+      this.fx({ type: 'burst', x: ab.x, y: ab.y - 30, shapes: ['heart', 'heartLine', 'drop', 'star'], colors: [C.ring, '#ff9fd0', '#ffffff', '#9fe3ff'], count: 46, speed: [120, 320], size: [4, 11], life: 1.2, gravity: 160, glow: true });
+      this.fx({ type: 'glyph', x: ab.x, y: ab.y + 30, style: 'heart', color: '#ff4fa3', sub: C.ring, r: 90, life: 1.6, spin: 2.4 });
+      this.fx({ type: 'callout', x: ab.x, y: this.head(a).y - 120, text: `${C.name}……絶頂――`, color: '#ff2d86', size: 28, life: 2.4, wobble: 0.07 });
+      this.fx({ type: 'damage', delay: 0.5, x: ab.x, y: this.head(a).y - 70, text: `Lv${before} → Lv${after}`, style: 'mp' });
+      this.later(0.6, () => { if (ex.units.includes(a)) this.speak(a, pick(C.lines.climax ?? C.lines.plea)); });
+      this.later(1.4, () => { if (ex.units.includes(e)) this.speak(e, pick(BULLY_LINES.climax ?? BULLY_LINES.kegare)); });
+    }
+    // まき散らし：仲間のまわりに、雫（主人公が拾うと、仲間に戻る。女の子が拾うと育つ）
+    this.later(0.45, () => { if (ex.units.includes(a)) this.npcSpill?.(a, K.spill ?? 6); });
+    // 吸っていた子が育つ・仲間が穢れる
+    for (const b of st.binders) if (ex.units.includes(b)) this.treeGain?.(b, K.webPts ?? { charm: 2, cruel: 2, tease: 2 }, b);
+    this.companionKegareAdd(id, K.kegare ?? 10, '果てさせられた');
+    this.emit('log', 'girlNote', { text: `${C.name}が、${e.name}に果てさせられた（Lv${before} → Lv${after}・まわりに雫がこぼれた）${after <= 1 ? '……もう、力が残っていない' : ''}` });
+    // 仲間が果てるのを見た主人公も、少し我慢が溶ける
+    const cut = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (K.heroMp ?? 0.03)));
+    if (cut > 0 && vis) { this.hs.mp -= cut; const hb = this.body(ex.hero); this.fx({ type: 'damage', delay: 0.8, x: hb.x, y: this.head(ex.hero).y - 30, text: `我慢 -${cut}`, style: 'mp' }); }
+    // レベル 1：さらわれる（救出の階なら、もう戻らない）
+    if (after <= 1) {
+      st.abducting = true;
+      st.down = 99;   // 吸われるのは止まる（adventurerUpdate は倒れた冒険者を飛ばす）。連れ去られるまで、そのまま
+      this.later(1.6, () => { if (ex.units.includes(a)) { st.down = 0; this.companionAbducted(a, e); } });
+      return true;
+    }
+    // まだ残っている：吸われ続ける（はじめから。段・節目も、はじめから）
+    st.vigor = 1;
+    st.elapsed = 0;
+    st.phase = 0;
+    st.stage = 0;
+    st.peakProg = 0;
+    this.emit('persist');
+    return true;
   }
 
 };

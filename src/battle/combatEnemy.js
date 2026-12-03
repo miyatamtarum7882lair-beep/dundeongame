@@ -22,7 +22,7 @@ import { FLASHBACK_STRONG } from '../data/flashbackRules.js';
 import { CONDITIONS, STATUSES, PERMANENT_STAGE_NAMES, STAGE5_NAMES, condStageLabel } from '../data/conditioning.js';
 import { isEvolved, recordEvoProgress } from './skillEvolution.js';
 import { RESIST_COLORS } from '../data/enemyThemes.js';
-import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
+import { enemyLevelDrainMul as lvMul, enemyLevelMpMul as mpLvMul, softWebMul } from './drainLevel.js';
 import { ULTIMATE_BY_RACE } from '../data/ultimateSkills.js';
 import { softCrit } from './softness.js';
 import { kissKindOf, LAYERED_KISS, KISS_SE } from '../data/kissSounds.js';
@@ -416,7 +416,7 @@ export const enemyMethods = {
     const { B } = this;
     const n = B.skills[skillId] ?? {};
     const base = (n.mpRate ?? 0) + (n.hpRate ?? 0) * B.battle.hpToMpRate;
-    return Math.round(B.battle.mpDrainBase * base * lvMul(e.level, B) * drainTakenMul(this.save, B) * this.weakDrainMul(SKILL_DEFS[skillId]?.attr ?? null));
+    return Math.round(B.battle.mpDrainBase * base * mpLvMul(e.level, B) * drainTakenMul(this.save, B) * this.weakDrainMul(SKILL_DEFS[skillId]?.attr ?? null));
   },
 
   /** 予告の印：技で果てない（MP が尽きない・とどめの線より上に残る）なら、焦らし（intent.edge） */
@@ -897,11 +897,12 @@ export const enemyMethods = {
     }
     let mpLoss = 0;
     if (nums.mpRate && per.mp > 0) {
-      mpLoss = Math.round(B.battle.mpDrainBase * nums.mpRate * pl.mpMul * per.mp * guard * scale * lvMul(e.level, B) * drainTakenMul(this.save, B) * this.weakDrainMul(pl.attr, pl));   // 技能「吸われにくい体」・永続デバフ「◯◯に弱い」
+      const webSoft = pl.webMul > 1 ? softWebMul(pl.webMul, B) / pl.webMul : 1;   // 2026-12-03：ウェブの伸びを、我慢の分だけなだらかに
+      mpLoss = Math.round(B.battle.mpDrainBase * nums.mpRate * pl.mpMul * webSoft * per.mp * guard * scale * mpLvMul(e.level, B) * drainTakenMul(this.save, B) * this.weakDrainMul(pl.attr, pl));   // 技能「吸われにくい体」・永続デバフ「◯◯に弱い」
     }
     // HP は絶頂のときにしか減らない。それ以外の打撃は、体の力（MP）が抜けていく分に変わる
     if (hpLoss > 0 && !this.climax.isClimax()) {
-      mpLoss += Math.round(B.battle.mpDrainBase * (hpLoss / hs.maxHp) * B.battle.hpToMpRate * lvMul(e.level, B));
+      mpLoss += Math.round(B.battle.mpDrainBase * (hpLoss / hs.maxHp) * B.battle.hpToMpRate * mpLvMul(e.level, B));
       hpLoss = 0;
     }
     const mpWanted = mpLoss;   // 2026-12-01：焦らし・限界で止められる前に吸おうとした量（止められても、弱いパルス）
@@ -1611,6 +1612,7 @@ export const enemyMethods = {
       stage,
       payload: {
         e, skillId, def, nums, attr, ctx, mpMul, powerMul, flags, blocked, edge, strike, noCharm: !showCharm,
+        webMul: this.webDrainMul?.(e, skillId) ?? 1,   // 我慢の分だけ、なだらかにする（2026-12-03）
         choiceDrainMul: ctx?.choiceDrainMul ?? 1,
         lureStyle: ctx?.finisher ?? null,
         skillName: this.skillLabel(skillId, e),

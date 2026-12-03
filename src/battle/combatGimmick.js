@@ -10,7 +10,7 @@ import { webOpenCount, WEB_NODE_TOTAL, lapsDone } from './skillTree.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
-import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
+import { enemyLevelDrainMul as lvMul, enemyLevelMpMul as mpLvMul } from './drainLevel.js';
 import { drainTakenMul } from './heroBonus.js';
 import { TILE, DECO } from '../dungeon/generate.js';
 
@@ -333,8 +333,7 @@ export const gimmickMethods = {
   gimmickDrain(owner, rate, attr = null, label = '', { noFinish = false, quiet = false } = {}) {
     if (!(rate > 0) || this.bound || this.solo || this.defeated) return 0;
     const { B, hs } = this;
-    const lv = owner ? lvMul(owner.level, B) : 1;
-    let mp = Math.round(B.battle.mpDrainBase * rate * lv * drainTakenMul(this.save, B) * this.weakDrainMul(attr) * this.conditions.mult('drainTaken') * this.wetMul());
+    let mp = Math.round(B.battle.mpDrainBase * rate * (owner ? mpLvMul(owner.level, B) : 1) * drainTakenMul(this.save, B) * this.weakDrainMul(attr) * this.conditions.mult('drainTaken') * this.wetMul());
     mp = Math.min(this.mpRoom(), this.afterglowCut(mp));
     const held = this.edgeHeldBy(owner);   // 焦らしの技のあいだ：その子の吸い上げでも果てさせない
     if (held) mp = Math.min(mp, this.edgeMpRoom());
