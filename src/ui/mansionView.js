@@ -236,7 +236,7 @@ export function drawMansionWall(view, g, map, x, y, face, time) {
   if (d === DECO.CAULDRON) return drawCauldron(g, x, y, T, time);
   if (d === DECO.SHRINE) return drawShrine(g, x, y, T);
   if (d === DECO.PEW || d === DECO.PIANO || d === DECO.COG || d === DECO.LEAF || d === DECO.SHEET || d === DECO.WARDROBE || d === DECO.BED) return drawProp(g, map, x, y, T, d, time, face);
-  if (d === DECO.PORTRAIT) { drawMansionWall(view, g, { ...map, deco: { [y * map.w + x]: 0 }, w: map.w }, x, y, face, time); return drawPortrait(g, x, y, T, time); }
+  if (d === DECO.PORTRAIT) { drawMansionWall(view, g, { ...map, deco: { [y * map.w + x]: 0 }, w: map.w }, x, y, face, time); return face ? drawPortrait(g, x, y, T, time) : undefined; }   // 上から見た面（天板）には描かない
   const px = x * T;
   const py = y * T;
   if (face) {
@@ -304,21 +304,171 @@ function drawProp(g, map, x, y, T, d, time, face, noBg = false) {
   g.restore();
 }
 
-/** 肖像画：金の額縁に、ドレスの女性の影。目もとが、かすかに光る */
-function drawPortrait(g, x, y, T, time) {
+/**
+ * 肖像画（2026-12-03 作り直し）：金の額縁に、肩を出したドレスの貴婦人。指先を唇にあてている。
+ *   kiss：投げキッスを構えている（片目をつむり、手のひらを差し出して、ハートが浮かぶ）
+ *   前は、頭の丸と三角のドレスの影だけで、屋敷の高い壁では額縁と中身がずれて見えた。
+ *   絵は 60×80 の箱に、2 倍の細かさで一度だけ描いて取っておく（portraitArt）
+ */
+const portraitCache = new Map();
+export function portraitArt(kiss = false) {
+  const key = kiss ? 'kiss' : 'idle';
+  let c = portraitCache.get(key);
+  if (c || typeof document === 'undefined') return c ?? null;
+  c = document.createElement('canvas');
+  const K = 2;
+  c.width = 60 * K;
+  c.height = 80 * K;
+  const g = c.getContext('2d');
+  g.scale(K, K);
+  paintPortrait(g, kiss);
+  portraitCache.set(key, c);
+  return c;
+}
+
+function paintPortrait(g, kiss) {
+  const SKIN = '#f8d9cc';
+  const SKIN_SH = '#e7b3a6';
+  const HAIR = '#5c2238';
+  const HAIR_HI = '#8e3a5a';
+  const DRESS = '#c8226a';
+  const DRESS_HI = '#ff5c9a';
+  const path = (pts) => { g.beginPath(); g.moveTo(...pts[0]); for (const p of pts.slice(1)) (p.length === 4 ? g.quadraticCurveTo(...p) : p.length === 6 ? g.bezierCurveTo(...p) : g.lineTo(...p)); g.closePath(); };
+  // 額縁（金。外の縁・内の面取り・内側の細い線）
+  g.fillStyle = '#7a5418'; g.fillRect(0, 0, 60, 80);
+  const fr = g.createLinearGradient(0, 0, 60, 80);
+  fr.addColorStop(0, '#ffe7a0'); fr.addColorStop(0.5, '#c9a24a'); fr.addColorStop(1, '#8a6420');
+  g.fillStyle = fr; g.fillRect(1, 1, 58, 78);
+  g.fillStyle = '#6a4614'; g.fillRect(5, 5, 50, 70);
+  // 背景：ワイン色の幕に、桃色のやわらかい光
+  const bg = g.createRadialGradient(30, 30, 2, 30, 40, 42);
+  bg.addColorStop(0, '#7a2a52'); bg.addColorStop(0.6, '#3e1230'); bg.addColorStop(1, '#22081a');
+  g.fillStyle = bg; g.fillRect(6, 6, 48, 68);
+  g.save();
+  g.beginPath(); g.rect(6, 6, 48, 68); g.clip();
+  // 後ろ髪（肩まで、波打って流れる）
+  g.fillStyle = HAIR;
+  path([[17, 26], [14, 10, 30, 9], [46, 10, 43, 26], [48, 40, 50, 52], [52, 60, 44, 62], [40, 50, 41, 40], [30, 46, 19, 40], [20, 50, 16, 62], [8, 60, 10, 52], [12, 40, 17, 26]]);
+  g.fill();
+  // 首・肩・胸元（肌）
+  g.fillStyle = SKIN;
+  g.fillRect(26.5, 38, 7, 10);
+  path([[6, 80], [7, 62, 16, 57], [24, 53, 27, 46], [33, 46], [36, 53, 44, 57], [53, 62, 54, 80]]);
+  g.fill();
+  g.fillStyle = SKIN_SH;
+  g.fillRect(26.5, 42, 7, 2);   // あごの影
+  // 鎖骨のやわらかい影
+  g.strokeStyle = 'rgba(200,120,120,0.45)'; g.lineWidth = 0.6;
+  g.beginPath(); g.moveTo(20, 57); g.quadraticCurveTo(25, 55.5, 28.5, 56.5); g.moveTo(40, 57); g.quadraticCurveTo(35, 55.5, 31.5, 56.5); g.stroke();
+  // ドレス（肩を出した、ハートの形の胸元）
+  const dr = g.createLinearGradient(0, 62, 0, 80);
+  dr.addColorStop(0, DRESS_HI); dr.addColorStop(1, '#7e1040');
+  g.fillStyle = dr;
+  path([[8, 80], [9, 70, 12, 66], [19, 62, 25, 64.5], [28.5, 66, 30, 69], [31.5, 66, 35, 64.5], [41, 62, 48, 66], [51, 70, 52, 80]]);
+  g.fill();
+  // 胸のふくらみ（ドレスの上の肌に、やわらかい影と谷間）
+  g.strokeStyle = 'rgba(190,110,110,0.55)'; g.lineWidth = 0.7;
+  g.beginPath(); g.moveTo(30, 62.5); g.quadraticCurveTo(29.6, 66, 30, 68.5); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.35)';
+  g.beginPath(); g.moveTo(21, 62); g.quadraticCurveTo(24, 60.5, 27, 62); g.moveTo(33, 62); g.quadraticCurveTo(36, 60.5, 39, 62); g.stroke();
+  // ドレスのふちのフリル（白）
+  g.strokeStyle = '#ffd6e8'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(12, 66); g.quadraticCurveTo(19, 61.6, 25, 64.4); g.quadraticCurveTo(28.5, 66, 30, 68.6); g.quadraticCurveTo(31.5, 66, 35, 64.4); g.quadraticCurveTo(41, 61.6, 48, 66); g.stroke();
+  // 首飾り（真珠と、小さなハート）
+  g.fillStyle = '#fff4fa';
+  for (let k = 0; k <= 6; k++) { const t = k / 6; g.beginPath(); g.arc(25 + 10 * t, 50.5 + Math.sin(t * Math.PI) * 3.2, 0.7, 0, Math.PI * 2); g.fill(); }
+  heartAt(g, 30, 55.2, 2.2, '#ff3d7f');
+  // 顔（ほっそりした卵形）
+  g.fillStyle = SKIN;
+  path([[21, 28], [21, 18, 30, 17], [39, 18, 39, 28], [39, 36, 34, 40], [30, 43.5, 26, 40], [21, 36, 21, 28]]);
+  g.fill();
+  // 前髪（斜めに流して、片側に長い房）
+  g.fillStyle = HAIR;
+  path([[19, 30], [18, 14, 31, 13], [43, 14, 41, 31], [38, 22, 33, 20.5], [29, 25, 23, 25], [21, 28, 19, 30]]);
+  g.fill();
+  g.strokeStyle = HAIR_HI; g.lineWidth = 0.8;
+  g.beginPath(); g.moveTo(24, 16.5); g.quadraticCurveTo(30, 14.6, 36, 16.5); g.stroke();
+  // 横の房（頬にかかる）
+  g.fillStyle = HAIR;
+  path([[21, 26], [18.5, 36, 21, 46], [22, 38, 23, 30]]); g.fill();
+  path([[39, 26], [41.5, 36, 39, 46], [38, 38, 37, 30]]); g.fill();
+  // 髪飾り（薔薇）
+  g.fillStyle = '#ff4f8f'; g.beginPath(); g.arc(39.5, 17.5, 2.4, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#ffc2da'; g.beginPath(); g.arc(39.2, 17.2, 1, 0, Math.PI * 2); g.fill();
+  // 頬の赤み
+  g.fillStyle = 'rgba(255,110,150,0.35)';
+  g.beginPath(); g.ellipse(24.6, 33.4, 2.4, 1.3, 0, 0, Math.PI * 2); g.ellipse(35.4, 33.4, 2.4, 1.3, 0, 0, Math.PI * 2); g.fill();
+  // 目：伏せたまつげ（色っぽく）／投げキッス：片目をつむる
+  const lash = (x, closed) => {
+    g.strokeStyle = '#2a0a18'; g.lineWidth = 0.9; g.lineCap = 'round';
+    if (closed) {
+      g.beginPath(); g.moveTo(x - 2.6, 29.2); g.quadraticCurveTo(x, 31.2, x + 2.6, 29.2); g.stroke();
+    } else {
+      g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(x, 29.6, 2.4, 1.3, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#c23a7a'; g.beginPath(); g.arc(x, 29.8, 1.2, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffffff'; g.fillRect(x + 0.2, 29, 0.6, 0.6);
+      g.beginPath(); g.moveTo(x - 2.8, 29.2); g.quadraticCurveTo(x, 27.6, x + 2.8, 29.2); g.stroke();   // まぶた
+    }
+    g.beginPath(); g.moveTo(x + (x < 30 ? -2.6 : 2.6), 29.2); g.lineTo(x + (x < 30 ? -3.6 : 3.6), 28.2); g.stroke();   // 目じりのまつげ
+    g.strokeStyle = 'rgba(42,10,24,0.6)'; g.lineWidth = 0.5;
+    g.beginPath(); g.moveTo(x - 2.4, 26.3); g.quadraticCurveTo(x, 25.4, x + 2.4, 26.6); g.stroke();   // 眉
+  };
+  lash(25.6, true);
+  lash(34.4, !kiss);
+  // 唇（ふっくら。投げキッスでは、すぼめて）
+  g.fillStyle = '#e0245e';
+  if (kiss) {
+    g.beginPath(); g.ellipse(30, 37.4, 1.8, 1.5, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillRect(29.2, 36.6, 0.8, 0.5);
+  } else {
+    path([[27, 37.2], [28.4, 35.8, 30, 36.6], [31.6, 35.8, 33, 37.2], [30, 39.4, 27, 37.2]]);
+    g.fill();
+    g.strokeStyle = '#9a1240'; g.lineWidth = 0.4;
+    g.beginPath(); g.moveTo(27.4, 37.3); g.quadraticCurveTo(30, 37.9, 32.6, 37.3); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillRect(30.6, 37.8, 1, 0.5);
+  }
+  // 手（指先を唇に／投げキッス：手のひらを差し出す）
+  g.fillStyle = SKIN;
+  g.strokeStyle = SKIN_SH; g.lineWidth = 0.5;
+  if (kiss) {
+    path([[44, 80], [45, 62, 44, 48], [43, 42, 46, 38], [49, 37, 50, 39], [50, 43, 48, 47], [48, 62, 50, 80]]);
+    g.fill(); g.stroke();
+    // 指先（そろえて、上へ）
+    for (const [fx, fy] of [[45.4, 36.4], [47, 35.8], [48.6, 36.2]]) { g.beginPath(); g.ellipse(fx, fy, 0.8, 1.6, 0.15, 0, Math.PI * 2); g.fill(); }
+    heartAt(g, 50.5, 26, 4.2, '#ff3d7f');
+    heartAt(g, 46, 20, 2.4, '#ff9fc6');
+    g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillRect(52.4, 23.6, 0.8, 0.8);
+  } else {
+    path([[43, 80], [44, 64, 41, 50], [38.6, 44, 34.6, 40], [33.4, 39, 33.8, 37.6], [35, 37, 36.4, 38.4], [40, 41.6, 45, 46], [47.6, 62, 48, 80]]);
+    g.fill(); g.stroke();
+    g.fillStyle = '#ff6fa6'; g.fillRect(33.6, 37.4, 0.9, 0.9);   // 爪の色
+  }
+  g.restore();
+  // 額縁の内側の、細い光の線
+  g.strokeStyle = 'rgba(255,236,170,0.75)'; g.lineWidth = 0.8;
+  g.strokeRect(5.5, 5.5, 49, 69);
+}
+
+function heartAt(g, x, y, r, color) {
+  g.fillStyle = color;
+  g.beginPath();
+  g.moveTo(x, y + r * 0.62);
+  g.bezierCurveTo(x - r * 1.15, y - r * 0.05, x - r * 0.62, y - r * 0.95, x, y - r * 0.42);
+  g.bezierCurveTo(x + r * 0.62, y - r * 0.95, x + r * 1.15, y - r * 0.05, x, y + r * 0.62);
+  g.fill();
+}
+
+/** 平らな画面の肖像画：壁のマスの中に、額縁ごと */
+function drawPortrait(g, x, y, T, time, kiss = false) {
+  const art = portraitArt(kiss);
+  if (!art) return;
   const px = x * T;
   const py = y * T;
+  const w = T - 20;
+  const h = w * (80 / 60);
   g.save();
-  g.fillStyle = '#c9a24a';
-  g.fillRect(px + 8, py + 18, T - 16, T - 26);
-  g.fillStyle = '#2a1424';
-  g.fillRect(px + 12, py + 22, T - 24, T - 34);
-  g.fillStyle = '#8a3a5a';
-  g.beginPath(); g.arc(px + T / 2, py + 34, 7, 0, Math.PI * 2); g.fill();
-  g.beginPath(); g.moveTo(px + T / 2 - 10, py + T - 12); g.lineTo(px + T / 2, py + 40); g.lineTo(px + T / 2 + 10, py + T - 12); g.closePath(); g.fill();
-  g.fillStyle = `rgba(255, 80, 140, ${0.35 + 0.15 * Math.sin(time * 1.1 + x)})`;
-  g.fillRect(px + T / 2 - 4, py + 33, 2, 2);
-  g.fillRect(px + T / 2 + 2, py + 33, 2, 2);
+  g.imageSmoothingEnabled = true;
+  g.drawImage(art, px + 10, py + Math.max(2, (T - h) / 2), w, Math.min(h, T - 4));
   g.restore();
 }
 

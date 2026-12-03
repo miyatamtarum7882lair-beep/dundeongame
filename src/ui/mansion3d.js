@@ -5,8 +5,9 @@
 //   置き物：長椅子・ピアノ・歯車・大きな葉・干したシーツ・衣装棚・ベッド・大釜・社・鳥居・椅子は、立てた絵（奥ほど小さい・足もとに影）
 //   本棚・手すり・生け垣は、ステージ 1・2 の立体を使う
 import { TILE, DECO } from '../dungeon/generate.js';
-import { drawMansionWall, drawMansionSprite } from './mansionView.js';
+import { drawMansionWall, drawMansionSprite, portraitArt } from './mansionView.js';
 import { paintTile, drawBox } from './district3d.js';
+import { drawFaceTrap } from './dungeon3d.js';
 import { drawWallPersp, drawRailPersp, drawSconce, torchAt, shadeQuad } from './dungeon3d.js';
 import { drawHedgePersp } from './meadow3d.js';
 
@@ -67,14 +68,48 @@ export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0,
     return map.tiles[k] === TILE.WALL && !mansionSpriteAt(map, xx, yy) && map.deco[k] !== DECO.WATER && map.deco[k] !== DECO.TABLE && map.deco[k] !== DECO.HEDGE && map.deco[k] !== DECO.RAIL;
   };
   const southOpen = !wallAt(0, 1);
-  const faceAll = paintTile(T, x, y, (gs) => drawMansionWall(view, gs, map, x, y, true, time), 'face');
+  // 肖像画（2026-12-03）：壁の模様には入れない（高い壁で縦に伸びて、額縁と中身・天板の絵がずれていた）。あとで、手前の面に額縁ごと立てる
+  const portrait = d === DECO.PORTRAIT;
+  const wallMap = portrait ? { ...map, deco: { [i]: 0 }, w: map.w } : map;
+  const faceAll = paintTile(T, x, y, (gs) => drawMansionWall(view, gs, wallMap, x, y, true, time), 'face');
   const face = southOpen ? faceAll : null;
-  const cap = paintTile(T, x, y, (gs) => drawMansionWall(view, gs, map, x, y, false, time), 'cap');
+  const cap = paintTile(T, x, y, (gs) => drawMansionWall(view, gs, wallMap, x, y, false, time), 'cap');
   g.save();
   if (alpha < 1) g.globalAlpha = alpha;
   drawBox(g, P, x * T - cam.x, y * T - cam.y, T, WH, { cap, face, sideColor: '#2a1024', sideImg: faceAll, showW: !wallAt(-1, 0), showE: !wallAt(1, 0), showS: southOpen, lit: true });
   // 三本の枝の燭台（2026-12-03）：ところどころの壁に。明かり（dungeonView の明かりの地図）の元
-  if (southOpen && torchAt(map, x, y)) {
+  if (portrait && southOpen) {
+    // 構えている（投げキッスの前）：片目をつむって、手のひらを差し出す。額のまわりが桃色に光る
+    const pu = exp?.mansion?.portraitUnits?.find((u) => u.tx === x && u.ty === y);
+    const kiss = pu?.prop?.aim != null;
+    const art = portraitArt(kiss);
+    if (art) {
+      const fy = (y + 1) * T - cam.y + 0.5;
+      const ax = x * T - cam.x + 10;
+      const bx = (x + 1) * T - cam.x - 10;
+      const ph = (bx - ax) * (80 / 60);
+      const hb = Math.min(WH * 0.3, 56);
+      const ht = hb + ph;
+      const tl = P.ground(ax, fy, ht), tr = P.ground(bx, fy, ht), bl = P.ground(ax, fy, hb), br = P.ground(bx, fy, hb);
+      if (kiss) {
+        const k = 0.6 + 0.4 * Math.sin(time * 14);
+        g.save();
+        g.shadowColor = '#ff2d86';
+        g.shadowBlur = 22 * tl.s * k;
+        g.fillStyle = 'rgba(255,60,140,0.5)';
+        g.fillRect(tl.x - 2, tl.y - 2, tr.x - tl.x + 4, bl.y - tl.y + 4);
+        g.restore();
+      }
+      g.save();
+      g.imageSmoothingEnabled = true;
+      drawFaceTrap(g, art, tl, tr, bl, br, 1);
+      g.restore();
+      // 額の下の影（壁から少し浮いている）
+      g.fillStyle = 'rgba(30,0,20,0.35)';
+      g.fillRect(bl.x + 2 * bl.s, bl.y, br.x - bl.x - 2 * bl.s, 3 * bl.s);
+    }
+  }
+  if (southOpen && torchAt(map, x, y) && !portrait) {
     const f = P.ground(x * T + T / 2 - cam.x, (y + 1) * T - cam.y, Math.min(WH * 0.55, 104));
     g.save();
     g.translate(f.x, f.y);

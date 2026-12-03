@@ -464,6 +464,7 @@ export class Exploration extends Emitter {
     const { B, save } = this;
     const def = ENEMIES_BY_ID[speciesId];
     if (!def) return null;
+    if (save.persistent?.debugSettings?.noEnemies && !this.arena) return null;   // デバッグの立て札「敵を出現させない」（2026-12-03）
     const SCx = stageCfg(B, save.currentRun.stageId);
     const level = levelOverride ?? enemyLevel(def.id, save.currentRun.floor, save.persistent, B) + (SCx.enemyLevelAdd ?? 0) + (this.night?.fallen ? SCx.night?.levelAdd ?? 0 : 0);   // 先のステージほど強い。繁華街の夜は、さらに
     const enemy = this.spawn(

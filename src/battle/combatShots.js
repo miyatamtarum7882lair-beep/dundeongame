@@ -15,6 +15,31 @@ import { SHOTS, streakOf, shotDef } from '../data/girlShots.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { evStepTo } from './girls/girlEvent.js';
 import { webShot } from './skillTree.js';
+import { TILE, DECO } from '../dungeon/generate.js';
+
+/**
+ * まっすぐ飛ぶ弾（2026-12-03）：ビーム・吐息。障害物（壁・家具・柵・格子など）に当たると、そこで止まる。
+ *   投げキッス・ハートは、山なりに飛ぶので、越えてくる（描き方の弧も、ui/dungeonView.js の drawShots で同じ分け方）
+ */
+export const shotStraight = (D) => D?.kind === 'beam' || D?.kind === 'breath';
+/** (fx,fy) → (tx,ty) の途中で、最初にさえぎるマス。無ければ null。{ x, y, stopX, stopY }：止まるのは、その手前のマス */
+export function shotBlockOnLine(map, fx, fy, tx, ty) {
+  const blocks = (x, y) => map.tileAt(x, y) === TILE.WALL && map.decoAt?.(x, y) !== DECO.WATER;   // 湯船・堀は低いので、越える
+  const n = Math.ceil(Math.hypot(tx - fx, ty - fy) * 8);
+  let px = fx;
+  let py = fy;
+  for (let k = 1; k < n; k++) {
+    const x = Math.round(fx + ((tx - fx) * k) / n);
+    const y = Math.round(fy + ((ty - fy) * k) / n);
+    if (x === px && y === py) continue;
+    // 斜めに角をかすめる（となり 2 つが、どちらも塞がっている）のも、さえぎる
+    const corner = x !== px && y !== py && blocks(x, py) && blocks(px, y);
+    if (blocks(x, y) || corner) return { x, y: corner ? py : y, stopX: px, stopY: py };
+    px = x;
+    py = y;
+  }
+  return null;
+}
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const OPP = { left: 'right', right: 'left', front: 'back', back: 'front' };
@@ -30,6 +55,7 @@ export const shotMethods = {
     const shots = (this.exp.shots ??= []);
     // 飛んでいる弾
     for (const s of [...shots]) {
+      if (!s.clipChecked) this.shotClip(s);   // まっすぐの弾は、障害物で止まる（2026-12-03）
       s.t += dt;
       const u = Math.min(1, s.t / s.dur);
       const D = shotDef(s.sp);
@@ -38,6 +64,7 @@ export const shotMethods = {
         s.homed = true;
         s.tx = hero.tx;
         s.ty = hero.ty;
+        s.clipChecked = false;
         if (this.exp.map.isVisible(hero.tx, hero.ty)) { const hb0 = this.body(hero); this.fx({ type: 'callout', x: hb0.x, y: this.head(hero).y - 50, text: '曲がった……♡', color: D?.look?.color ?? '#ff9fd0', size: 14, life: 0.8 }); }
       }
       if (D?.se?.fly && !s.sfx && u >= 0.5) { s.sfx = true; this.emit('se', { id: D.se.fly, tx: s.fx + (s.tx - s.fx) * u, ty: s.fy + (s.ty - s.fy) * u, gain: 0.5 }); }
@@ -48,7 +75,8 @@ export const shotMethods = {
       const near = hero && chebyshev(hero.tx, hero.ty, s.tx, s.ty) <= (s.area ?? D?.area ?? 0);
       const calm = this.climax.isAfterglow?.();   // 余韻（2026-11-30）：遠距離攻撃も効かない。ふわっと消える
       const held = near && (this.bound || this.defeated || this.solo);   // 2026-12-01：拘束・シーンの最中に届いた（よけたのではない）：連続は切らない
-      if (near && !calm && !held) this.shotHit(owner, s.sp, s);
+      if (s.blockAt) this.shotMiss(s, { blocked: true });   // 障害物にさえぎられた（2026-12-03）
+      else if (near && !calm && !held) this.shotHit(owner, s.sp, s);
       else this.shotMiss(s, { calm: near && calm, held });
     }
     if (!hero || this.bound || this.solo || this.defeated || this.choice || this.sandwich || this.climax.isClimax() || this.climax.isAfterglow?.()) return;
@@ -181,6 +209,22 @@ export const shotMethods = {
   },
 
   /** 撃つ（予告のあと。ビームは予告した場所へ、ほかは、いまの主人公のマスへ） */
+  /** まっすぐの弾：途中の障害物の手前で止める（飛ぶ時間も、そのぶん短く） */
+  shotClip(s) {
+    s.clipChecked = true;
+    s.blockAt = null;
+    if (!shotStraight(shotDef(s.sp))) return;
+    const b = shotBlockOnLine(this.exp.map, s.fx, s.fy, s.tx, s.ty);
+    if (!b) return;
+    const full = Math.max(0.01, Math.hypot(s.tx - s.fx, s.ty - s.fy));
+    const part = Math.max(0.5, Math.hypot(b.stopX - s.fx, b.stopY - s.fy) + 0.5);   // 壁の手前の縁まで
+    const k = Math.min(1, part / full);
+    s.dur = Math.max(0.05, s.dur * k);
+    s.tx = b.stopX;
+    s.ty = b.stopY;
+    s.blockAt = { x: b.x, y: b.y };
+  },
+
   shotLaunch(e, D, W) {
     const hero = this.exp.hero;
     const to = D.kind === 'beam' && e.shotTarget ? e.shotTarget : { x: hero.tx, y: hero.ty };
@@ -234,11 +278,20 @@ export const shotMethods = {
 
   /** 外れた：ふわっと消える */
   //   calm：余韻のあいだに届いた（2026-11-30）：主人公の手前で、ほどけて消える
-  shotMiss(s, { calm = false, held = false } = {}) {
+  shotMiss(s, { calm = false, held = false, blocked = false } = {}) {
     const D = shotDef(s.sp);
     const T = this.B.tile.size;
     if (!calm && !held) this.shotStreakMiss(this.exp.units.find((u) => u.id === s.owner) ?? null);   // 連続ヒットが切れる（2026-12-01）
     if (!this.exp.map.isVisible(s.tx, s.ty)) return;
+    if (blocked) {   // 障害物で、はじけて消える（さえぎった側へ、半マス寄せて）
+      const bx = (s.tx + (s.blockAt.x - s.tx) * 0.5) * T + T / 2;
+      const by = (s.ty + (s.blockAt.y - s.ty) * 0.5) * T + T / 2;
+      const col = D?.look?.color ?? '#ff7ab8';
+      this.fx({ type: 'burst', x: bx, y: by - 20, shapes: ['heartLine', 'dot'], colors: [col, '#ffffff'], count: 12, speed: [30, 90], size: [3, 6], life: 0.5 });
+      this.fx({ type: 'ring', x: bx, y: by - 20, r: 26, color: col, width: 2, alpha: 0.6, life: 0.4 });
+      this.fx({ type: 'callout', x: bx, y: by - 60, text: 'さえぎられた', color: '#e8d8ff', size: 13, life: 0.8 });
+      return;
+    }
     if (calm) {
       const hb = this.body(this.exp.hero);
       this.fx({ type: 'burst', x: hb.x, y: hb.y - 40, shapes: ['dot', 'heart'], colors: ['#cfe6ff', '#ffffff'], count: 8, speed: [10, 40], size: [2, 5], life: 0.9, gravity: -20 });

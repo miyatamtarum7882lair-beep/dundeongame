@@ -1,6 +1,6 @@
 // File: src/ui/titleDebugPanel.js
 // デバッグの立て札（2026-12-03：作り直し。前は出現頻度のスライダー・持ち物・永続デバフ・初期化などを全部並べていて、多すぎた）
-//   必要なものだけ：雪辱ポイント・仲間の連れ戻し・仲間の穢れ・すべてのステージ・この子だけ出す
+//   必要なものだけ：雪辱ポイント・仲間の連れ戻し・仲間の穢れ・すべてのステージ・この子だけ出す・敵を出現させない
 //   設定は永続側（persistent）に、すぐ書く。持ち物・お金は、メニューのデバッグ欄（ui/inventoryDebug.js）で
 import { ENEMIES } from '../data/enemies.js';
 import { STAGES } from '../data/stages.js';
@@ -156,7 +156,13 @@ export function openTitleDebugPanel({ save, B, onClose }) {
     if (id) for (const sp of B.dungeon.enemySpecies) options.enemySpawnWeights[sp] = sp === id ? 1 : 0;
   });
   addRow(spawnSec, 'この子だけ出す', sel);
-  const hint = make('p', 'その子のステージで、次の階から。ふつうに戻すと、出現の調整はすべて消えます');
+  // 敵を出現させない（2026-12-03）：次の階から。階の最初の子も、あとから来る子も、呼ばれて来る子も出ない
+  const noEnemies = make('input');
+  noEnemies.type = 'checkbox';
+  noEnemies.checked = Boolean(options.noEnemies);
+  noEnemies.addEventListener('change', () => { options.noEnemies = noEnemies.checked; });
+  addRow(spawnSec, '敵を出現させない', noEnemies);
+  const hint = make('p', 'どちらも次の階から。「この子だけ出す」をふつうに戻すと、出現の調整はすべて消えます');
   Object.assign(hint.style, { margin: '2px 0 0', fontSize: '12px', color: '#cbbbd0' });
   spawnSec.append(hint);
 
