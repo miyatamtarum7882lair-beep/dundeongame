@@ -13,7 +13,7 @@
 //     通せんぼ（仲間が捕まっていると、手の空いた子が、主人公と仲間のあいだをふさぐ）
 //   状態：save.currentRun.companions[id] = { status: 'ACTIVE' | 'ABDUCTED' | 'RESCUE' | 'LOST', buffT, by, level, ... }
 import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
-import { COMPANIONS, COMPANION_IDS, kegareStage, BULLY_LINES } from '../data/companions.js';
+import { COMPANIONS, COMPANION_IDS, kegareStage, BULLY_LINES, WITCH_LINES, RESCUE_LINES } from '../data/companions.js';
 import { hasCharmAttr } from '../data/charmAttrs.js';
 
 // 仲間から奪う力（2026-12-03）：吸われた割合 50% で 1 つめ・92% で 2 つめ。ability は冒険者から奪う能力と同じしくみ（hasAbility）
@@ -143,6 +143,12 @@ export const companionMethods = {
     if (st.rescue || s.status === 'RESCUE') { st.wasBound = false; this.companionRescued(a); }   // 救出の階：さらった子が放した
     else if (st.wasBound) { st.wasBound = false; this.companionSay(a, 'freed'); }
     if (st.stun > 0) { st.stun -= 1; return; }
+    // 取り戻したあと（2026-12-03）：とろけていて、1 番おきにしか歩けない・加護も魔法もかけられない
+    if ((s.weakUntil ?? -1) > turn) {
+      if (turn % 2 === 0) { if (chebyshev(a.tx, a.ty, hero.tx, hero.ty) > 1) ex.stepTowardUnit(a, hero); }
+      else if (Math.random() < 0.2) this.companionSay(a, 'weak');
+      return;
+    }
     // 加護・魔法（一定ターンごと。主人公のそば）
     const P = B[id] ?? {};
     s.buffT = (s.buffT ?? 0) + 1;
@@ -180,6 +186,7 @@ export const companionMethods = {
     const C = COMPANIONS[id];
     const P = CB(this)[id] ?? {};
     const hero = this.exp.hero;
+    if (id === 'mage' && this.mageHijack?.(a)) return;   // 近くの魔女に横取りされた（2026-12-03）
     this.buffs.add(C.buff, P.buffTurns ?? 6);
     const d = this.nextDelay?.() ?? 0;
     const hb = this.body(hero);
@@ -305,13 +312,14 @@ export const companionMethods = {
     this.adventurerBind(e, a, { force: true });
     a.adv.drainSec = this.companionDrainSec(id, B.rescueDrainSec ?? 80);
     a.adv.rescue = true;
-    e.lured = true;
+    const guards = this.companionRescueStage(id, a, e);   // 儀式と見張り（2026-12-03）
+    const rit = e.rescueRitual;
     const hb = this.body(hero);
     this.later(0.6, () => {
-      this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 150, text: `${C.name}の声がする……この階のどこかで、吸われている！`, color: '#ff2d6a', size: 24, life: 3.0, wobble: 0.05 });
-      this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: this.head(hero).y - 116, text: `${s.byName ?? 'さらった子'}を叩けば、取り戻せる（吸い尽くされる・階を降りると、もう戻らない）`, color: '#ffd6ec', size: 16, life: 3.2 });
+      this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 150, text: `${C.name}の声がする……どこかで、儀式にかけられている！`, color: '#ff2d6a', size: 24, life: 3.0, wobble: 0.05 });
+      this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: this.head(hero).y - 116, text: `${rit.total} ターンごとに果てさせられる（いま Lv${this.companionLevel(id)}。Lv1 で果てると、もう戻らない）・見張り ${guards.length} 人・${s.byName ?? 'さらった子'}を叩けば取り戻せる`, color: '#ffd6ec', size: 16, life: 4.0 });
       this.emit('se', { id: 'mimicCall', tx: a.tx, ty: a.ty, gain: 0.9 });
-      this.emit('log', 'girlNote', { text: `救出：${C.name}は、この階のどこかで${s.byName ?? 'さらった子'}に吸われている（SOS の印の方角）。放させれば、取り戻せる。吸い尽くされるか、階を降りると、もう戻らない` });
+      this.emit('log', 'girlNote', { text: `救出：${C.name}は、この階のどこかで${s.byName ?? 'さらった子'}に儀式にかけられている（SOS の印の方角。声が聞こえる方へ）。${rit.total} ターンごとに果てさせられ、Lv1 で果てると、もう戻らない。まわりに見張りが ${guards.length} 人。階を降りても、もう戻らない` });
       const line = this.companionLine(id, 'rescueCall');
       if (line) this.emit('log', 'girlNote', { text: `遠くから、${C.name}の声……「${line}」` });
     });
@@ -326,6 +334,16 @@ export const companionMethods = {
     if (s) { s.status = 'ACTIVE'; s.buffT = 0; s.level = Math.max(s.level ?? 1, CB(this).rescueLevel ?? 1000); a.adv.level0 = s.level; }   // 取り戻したら、少し持ち直す（2026-12-03）
     a.adv.rescue = false;
     a.adv.vigor = Math.max(a.adv.vigor, 0.3);
+    for (const u of this.exp.units) if (u.rescueRitual?.id === id) u.rescueRitual = null;   // 儀式は、途切れる（2026-12-03）
+    for (const u of this.exp.units) if (u.rescueGuard) { u.rescueGuard = null; u.lured = true; }
+    {
+      const RR = CB(this).rescue ?? {};
+      if (s) s.weakUntil = (this.exp.turnCount ?? 0) + (RR.weakTurns ?? 6);   // とろけている：ゆっくりしか歩けず、加護・魔法をかけられない
+      const heal = Math.min(this.hs.maxMp - this.hs.mp, Math.round(this.hs.maxMp * (RR.heroMp ?? 0.1)));
+      if (heal > 0) { this.hs.mp += heal; const hb = this.body(this.exp.hero); this.fx({ type: 'damage', delay: 0.6, x: hb.x, y: this.head(this.exp.hero).y - 30, text: `我慢 +${heal}`, style: 'heal' }); }
+      const pk = this.p.companions?.[id];
+      if (pk) pk.kegare = Math.max(0, (pk.kegare ?? 0) - (RR.kegareRelief ?? 5));   // 勇者さまが来てくれた
+    }
     a.adv.elapsed = 0;
     a.adv.phase = 0;   // 拘束の段（力を奪う・節目）も、はじめから（2026-12-03）
     a.adv.stage = 0;
@@ -428,7 +446,8 @@ export const companionMethods = {
     const kind = stage === 0 ? (Math.random() < 0.7 ? 'pant' : 'moan') : Math.random() < 0.35 + 0.15 * stage ? 'moan' : 'pant';
     this.emit('se', { id: 'companionMoan', tx: a.tx, ty: a.ty, gain: (M.gain ?? 0.8) * (0.7 + 0.5 * p), params: { k: p, voice: id, kind } });
     if (!this.exp.map.isVisible(a.tx, a.ty)) return;
-    const text = pick(C.moan?.[stage]);
+    const witched = id === 'mage' && st.binders.some((b) => this.isWitch(b)) && Math.random() < 0.4;
+    const text = st.rescue && Math.random() < 0.35 ? pick(C.lines.ritualMoan) : witched ? pick(C.lines.witchBound) : pick(C.moan?.[stage]);
     if (!text) return;
     const ab = this.body(a);
     const side = Math.random() < 0.5 ? -1 : 1;
@@ -452,6 +471,9 @@ export const companionMethods = {
     if (role === 'collector' || role === 'trickster' || role === 'teaser') c *= A.roleMul ?? 1.4;   // 拾い屋・くせ者・焦らし役は、横取りが好き
     if (this.exp.units.some((u) => u !== e && u.npcTarget === a && !u.npcHold)) c *= A.sharedMul ?? 0.5;   // もう狙っている子がいる
     if (dist < heroD) c *= 1.3;
+    const s = this.companionState()?.[a.adv.companion];
+    if ((s?.weakUntil ?? -1) > (this.exp.turnCount ?? 0)) c *= (CB(this).rescue?.weakHuntMul ?? 2);   // 取り戻したばかりで、とろけている
+    if (a.adv.companion === 'mage' && this.isWitch(e)) c *= (CB(this).witch?.huntMul ?? 2) * (e.resonated ? 1.3 : 1);   // 魔女は、魔法使いちゃんが好き（共鳴したら、なおさら）
     return Math.min(0.9, c);
   },
 
@@ -706,6 +728,7 @@ export const companionMethods = {
     let m = 1;
     if (a.adv.binders.some((b) => b.girlLover)) { m *= K.lover?.drainMul ?? 1.6; a.adv.loverTouched = true; }
     if (this.bound) m *= K.guilt?.bothBoundMul ?? 1.15;
+    if (a.adv.companion === 'mage' && a.adv.binders.some((b) => this.isWitch(b))) m *= K.witch?.drainMul ?? 1.4;   // 魔女の魔力が、混ざる
     return m;
   },
 
@@ -887,6 +910,23 @@ export const companionMethods = {
     // 吸っていた子が育つ・仲間が穢れる
     for (const b of st.binders) if (ex.units.includes(b)) this.treeGain?.(b, K.webPts ?? { charm: 2, cruel: 2, tease: 2 }, b);
     this.companionKegareAdd(id, K.kegare ?? 10, '果てさせられた');
+    if (id === 'mage' && this.isWitch(e) && !e.mageLearned) {   // 魔女が、魔法使いちゃんの術式を覚えた（2026-12-03）：強くなり、魔法の間が短くなる
+      e.mageLearned = true;
+      e.girlBoost = (e.girlBoost ?? 1) * (CB(this).witch?.learnBoost ?? 1.4);
+      e.toughMul = (e.toughMul ?? 1) / (CB(this).witch?.learnTough ?? 1.3);   // 打たれ強く（HP ×）
+      this.later(1.8, () => { if (ex.units.includes(e)) this.speak(e, pick(WITCH_LINES.learned)); });
+      // 演出：魔女の頭上に星の冠・足もとに大きな魔法陣・光の柱
+      this.later(1.2, () => {
+        if (!ex.units.includes(e) || !ex.map.isVisible(e.tx, e.ty)) return;
+        const eb = this.body(e);
+        this.fx({ type: 'glyph', x: eb.x, y: eb.y + 30, style: 'star', color: '#9b7bff', sub: '#ffd36b', r: 120, life: 2.2, spin: 1.6 });
+        this.fx({ type: 'beam', from: { x: eb.x, y: eb.y + 20 }, to: { x: eb.x, y: eb.y - 280 }, color: '#9b7bff', width: 30, life: 1.4 });
+        this.fx({ type: 'burst', x: eb.x, y: this.head(e).y - 20, shapes: ['star'], colors: ['#ffd36b', '#9b7bff', '#ffffff'], count: 30, speed: [60, 200], size: [4, 10], life: 1.2, gravity: -40, glow: true });
+        this.fx({ type: 'callout', x: eb.x, y: this.head(e).y - 90, text: `${e.name}が、魔法使いちゃんの術式を覚えた――`, color: '#c9b8ff', size: 22, life: 2.6, wobble: 0.05 });
+        this.emit('se', { id: 'ultimateCharge', tx: e.tx, ty: e.ty, gain: 0.8 });
+      });
+      this.emit('log', 'girlNote', { text: `${e.name}が、魔法使いちゃんの術式を覚えた（ずっと強く、打たれ強くなり、身代わり人形・ちいさくなあれ・堕落の儀式のすべてを、よく唱えるようになった）` });
+    }
     this.emit('log', 'girlNote', { text: `${C.name}が、${e.name}に果てさせられた（Lv${before} → Lv${after}・まわりに雫がこぼれた）${after <= 1 ? '……もう、力が残っていない' : ''}` });
     // 仲間が果てるのを見た主人公も、少し我慢が溶ける
     const cut = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (K.heroMp ?? 0.03)));
@@ -906,6 +946,284 @@ export const companionMethods = {
     st.peakProg = 0;
     this.emit('persist');
     return true;
+  },
+
+  // ================= 救出のイベント（2026-12-03：手の込んだものに） =================
+  //   ① 儀式：さらった子は、仲間を魔法陣の上で責めている。ritualTurns ターンごとに、仲間は果てさせられる（Lv −1000）。Lv1 で果てると、もう戻らない
+  //   ② 見張り：まわりに guards 人。主人公が近づくまで、持ち場を離れない（叩かれると動く）。近づくと、みんなで通せんぼ
+  //   ③ 手がかり：clueEvery ターンごとに、仲間の声が、その方角から（遠い・近い・すぐそこ）
+  //   ④ 取り戻したあと：仲間は weakTurns ターン、とろけていて、ゆっくりしか歩けず、加護・魔法もかけられない。女の子は、また狙ってくる
+  /** 救出の儀式の、見張りを置く（companionRescueStart から） */
+  companionRescueStage(id, a, e) {
+    const R = CB(this).rescue ?? {};
+    const ex = this.exp;
+    e.rescueRitual = { left: R.ritualTurns ?? 9, total: R.ritualTurns ?? 9, id };
+    e.rescueCaptor = id;
+    const guards = [];
+    const spots = [];
+    for (let r = 2; r <= 3; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const x = e.tx + dx;
+      const y = e.ty + dy;
+      if (ex.walk(x, y) && !ex.unitAt(x, y)) spots.push({ x, y });
+    }
+    spots.sort(() => Math.random() - 0.5);
+    for (let i = 0; i < (R.guards ?? 2) && spots.length; i++) {
+      const p = spots.shift();
+      const sp = ex.randomSpecies?.() ?? e.speciesId;
+      const g = sp ? ex.spawnEnemy(sp, p.x, p.y) : null;
+      if (!g) continue;
+      g.rescueGuard = { x: p.x, y: p.y, captor: e.id };
+      g.setDir?.(0, 1);
+      guards.push(g);
+    }
+    return guards;
+  },
+
+  /** 見張りは、主人公が近づくまで持ち場にいる（exploration.actEnemy から）。待つなら true */
+  rescueGuardHold(e) {
+    const G = e.rescueGuard;
+    if (!G) return false;
+    const R = CB(this).rescue ?? {};
+    const ex = this.exp;
+    const hero = ex.hero;
+    const captor = ex.units.find((u) => u.id === G.captor);
+    const woke = e.hp < e.maxHp || !captor || !captor.rescueRitual || chebyshev(hero.tx, hero.ty, e.tx, e.ty) <= (R.guardWake ?? 4) || chebyshev(hero.tx, hero.ty, captor.tx, captor.ty) <= (R.guardWake ?? 4) + 1;
+    if (woke) {
+      e.rescueGuard = null;
+      e.lured = true;
+      e.noticed = true;
+      if (ex.map.isVisible(e.tx, e.ty)) this.speak(e, pick(RESCUE_LINES.guard));
+      return false;
+    }
+    e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
+    return true;
+  },
+
+  /** 番ごと（planIntents のはじめ）：儀式のカウント・手がかり・取り戻したあと */
+  companionRescueTurn() {
+    const R = CB(this).rescue ?? {};
+    const cs = this.companionState();
+    const ex = this.exp;
+    const hero = ex.hero;
+    if (!cs || !hero || this.defeated) return;
+    const turn = ex.turnCount ?? 0;
+    for (const id of COMPANION_IDS) {
+      const s = cs[id];
+      if (s?.status !== 'RESCUE') continue;
+      const a = this.companionUnit(id);
+      const e = a?.adv.binders?.find((b) => b.rescueRitual);
+      if (!a || !e) continue;
+      const C = COMPANIONS[id];
+      const rit = e.rescueRitual;
+      if (rit.lastTurn === turn) continue;
+      rit.lastTurn = turn;
+      const d = chebyshev(hero.tx, hero.ty, e.tx, e.ty);
+      // 主人公が来た
+      if (d <= (R.guardWake ?? 4) + 1 && !rit.met) {
+        rit.met = true;
+        if (ex.map.isVisible(e.tx, e.ty)) this.speak(e, pick(RESCUE_LINES.arrive));
+        this.emit('log', 'girlNote', { text: `${C.name}のところに着いた……儀式の仕上げまで、あと ${rit.left} ターン。${e.name}を叩けば、放す` });
+      }
+      // 手がかり：声が、その方角から
+      if (d > 6 && (turn % (R.clueEvery ?? 3)) === 0) {
+        const line = this.companionLine(id, 'rescueCall') ?? '……';
+        const dx = e.tx - hero.tx;
+        const dy = e.ty - hero.ty;
+        const dir = Math.abs(dx) > Math.abs(dy) * 2 ? (dx > 0 ? '右' : '左') : Math.abs(dy) > Math.abs(dx) * 2 ? (dy > 0 ? '手前' : '奥') : `${dy > 0 ? '手前' : '奥'}の${dx > 0 ? '右' : '左'}`;
+        const far = d >= 16 ? '遠く' : d >= 10 ? '少し先' : 'すぐ近く';
+        this.emit('se', { id: 'companionMoan', tx: a.tx, ty: a.ty, gain: 0.7, params: { k: 1 - rit.left / rit.total, voice: id, kind: 'moan' } });
+        this.emit('log', 'girlNote', { text: `${dir}の${far}から、${C.name}の声……「${line}」（儀式 あと ${rit.left} ターン）` });
+        const hb = this.body(hero);
+        this.fx({ type: 'callout', x: hb.x + Math.sign(dx || 1) * Math.min(300, 40 + Math.abs(dx) * 20), y: this.head(hero).y - 70 + Math.sign(dy) * 30, text: `「${line}」`, color: C.ring, size: 15, life: 2.0, rise: 6 });
+      }
+      // 儀式
+      rit.left -= 1;
+      if (rit.left === 2) {
+        this.emit('log', 'girlNote', { text: `${C.name}：儀式の仕上げまで、あと 2 ターン……！（${e.name}を叩けば止まる）` });
+        if (ex.map.isVisible(e.tx, e.ty)) { const eb = this.body(e); this.fx({ type: 'callout', x: eb.x, y: this.head(e).y - 70, text: '儀式の仕上げまで、あと 2', color: '#ff2d6a', size: 18, life: 1.6 }); }
+        this.emit('se', { id: 'warning', tx: e.tx, ty: e.ty, gain: 0.7 });
+      }
+      if (rit.left <= 0) {
+        if (ex.map.isVisible(e.tx, e.ty)) this.speak(e, pick(RESCUE_LINES.ritual));
+        this.companionClimax(a, e);
+        if (s.status === 'RESCUE' && ex.units.includes(e) && e.rescueRitual) e.rescueRitual.left = e.rescueRitual.total;
+      }
+    }
+    // 取り戻したあと：とろけている
+    for (const id of COMPANION_IDS) {
+      const s = cs[id];
+      if (s?.status === 'ACTIVE' && (s.weakUntil ?? -1) === turn) {
+        const a = this.companionUnit(id);
+        if (a) { this.companionSay(a, 'floor'); this.emit('log', 'girlNote', { text: `${COMPANIONS[id].name}が、立ち直った（また、加護・魔法をかけられる）` }); }
+      }
+    }
+  },
+
+  /** 救出の階で捕まっているあいだ（adventurerUpdate から。リアルタイム）：吸い尽くされるのは儀式で（時間では進まない）。喘ぎだけ */
+  companionRescueBound(a, dt) {
+    const e = a.adv.binders.find((b) => b.rescueRitual);
+    if (!e) return false;
+    const rit = e.rescueRitual;
+    const prog = Math.min(1, Math.max(0, 1 - rit.left / Math.max(1, rit.total)));
+    a.adv.vigor = 1 - prog;
+    this.companionBoundTick(a, prog, dt);
+    return true;
+  },
+
+  // ================= 魔女と魔法使いちゃん（2026-12-03） =================
+  isWitch(e) {
+    return Boolean(e?.kind === 'enemy' && (CB(this).witch?.species ?? []).includes(e.speciesId));
+  },
+
+  /** 魔法使いちゃんのユニット（いれば。捕まっていても） */
+  mageUnit() {
+    const s = this.companionState()?.mage;
+    return s && (s.status === 'ACTIVE' || s.status === 'RESCUE') ? this.companionUnit('mage') : null;
+  },
+
+  /** 共鳴：魔女が、魔法使いちゃんの近く（resRange マス）にいる。魔法使いちゃんを捕まえていれば、なおさら */
+  witchResonant(e) {
+    if (!this.isWitch(e) || e.hp <= 0) return false;
+    const a = this.mageUnit();
+    return Boolean(a && (a.adv.binders.includes(e) || chebyshev(a.tx, a.ty, e.tx, e.ty) <= (CB(this).witch?.resRange ?? 5)));
+  },
+
+  /** 共鳴の演出（番ごと）：魔女と魔法使いちゃんのあいだに、魔力の糸。はじめて共鳴した魔女は、知らせる */
+  witchResonanceFx() {
+    const ex = this.exp;
+    const a = this.mageUnit();
+    if (!a) return;
+    const ab = this.body(a);
+    for (const w of ex.units) {
+      if (!this.witchResonant(w) || !ex.map.isVisible(w.tx, w.ty)) continue;
+      const wb = this.body(w);
+      this.fx({ type: 'beam', from: { x: ab.x, y: ab.y - 34 }, to: { x: wb.x, y: wb.y - 34 }, color: '#9b7bff', width: 3, life: 0.9 });
+      this.fx({ type: 'burst', x: wb.x, y: wb.y - 40, shapes: ['star', 'dot'], colors: ['#9b7bff', '#e3d8ff'], count: 5, speed: [20, 60], size: [2, 5], life: 0.8, gravity: -40 });
+      if (!w.resonated) {
+        w.resonated = true;
+        this.fx({ type: 'callout', x: wb.x, y: this.head(w).y - 70, text: '魔力が、共鳴している……', color: '#c9b8ff', size: 17, life: 1.8, rise: 6 });
+        this.speak(w, pick(['あら……いい魔力の匂い♡ あなた、魔法使いね？', 'ふふ、あなたのそばだと、魔法がよく通る♡', 'わたしの術式と、相性ばっちりね♡']));
+        this.emit('se', { id: 'chargeRise', tx: w.tx, ty: w.ty, gain: 0.5, params: { sec: 0.8 } });
+        this.emit('log', 'girlNote', { text: `${w.name}と魔法使いちゃんの魔力が、共鳴している（${w.name}の魔法が強く・よく唱え・遠くまで届く。技も強い）` });
+      }
+    }
+  },
+
+  /** 魔女の魔法の伸び（combatMagic.magicIntent から）：{ chance 唱える確率 ×, range 射程 +, cdSkip 間をとばす確率 } */
+  witchMagicBoost(e) {
+    const W = CB(this).witch ?? {};
+    let chance = 1;
+    let range = 0;
+    let cdSkip = 0;
+    if (this.witchResonant(e)) { chance *= W.resMagicMul ?? 2; range += W.resRange2 ?? 2; cdSkip = Math.max(cdSkip, W.resCdSkip ?? 0.35); }
+    if (e.mageLearned) { chance *= W.learnMagicMul ?? 1.6; range += 1; cdSkip = Math.max(cdSkip, W.learnCdSkip ?? 0.6); }
+    return { chance, range, cdSkip };
+  },
+
+  /** 魔女の技の威力（combatGimmick.gimmickPowerMul から）：共鳴 ×resPower・吸い上げた魔力（manaSiphon） */
+  witchPowerMul(e) {
+    if (!this.isWitch(e)) return 1;
+    const W = CB(this).witch ?? {};
+    return (this.witchResonant(e) ? W.resPower ?? 1.3 : 1) * (e.manaSiphon ?? 1);
+  },
+
+  /** 横取り：魔法使いちゃんの力の魔法を、近くの魔女が奪う（companionCast から）。奪われたら true */
+  mageHijack(a) {
+    const W = CB(this).witch ?? {};
+    const ex = this.exp;
+    const k = this.companionKegare('mage') / 100;
+    const w = ex.units.filter((u) => this.isWitch(u) && u.hp > 0 && chebyshev(u.tx, u.ty, a.tx, a.ty) <= (W.hijackRange ?? 4) && ex.map.isVisible(u.tx, u.ty))
+      .sort((p, q) => chebyshev(p.tx, p.ty, a.tx, a.ty) - chebyshev(q.tx, q.ty, a.tx, a.ty))[0];
+    if (!w || Math.random() >= Math.min(0.95, (W.hijackChance ?? 0.6) + 0.3 * k)) return false;
+    w.hijacks = (w.hijacks ?? 0) + 1;
+    if (w.hijacks <= (W.hijackMax ?? 2)) w.girlBoost = (w.girlBoost ?? 1) * (W.hijackBoost ?? 1.15);
+    const ab = this.body(a);
+    const wb = this.body(w);
+    this.emit('anim', { unit: a, tag: 'cast' });
+    // 演出（2026-12-03）：魔法使いちゃんの足もとの魔法陣から、光が魔女へ吸いこまれ、魔女の魔法陣が花ひらく
+    this.fx({ type: 'glyph', x: ab.x, y: ab.y + 30, style: 'star', color: '#9b7bff', sub: '#e3d8ff', r: 60, life: 1.0, spin: 2 });
+    this.fx({ type: 'beam', delay: 0.2, from: { x: ab.x, y: ab.y - 30 }, to: { x: wb.x, y: wb.y - 30 }, color: '#9b7bff', width: 8, life: 0.8 });
+    this.fx({ type: 'flow', delay: 0.2, from: { x: ab.x, y: ab.y - 30 }, to: { x: wb.x, y: wb.y - 30 }, shapes: ['star', 'heart'], colors: ['#9b7bff', '#ff7ab8', '#ffffff'], count: 26, size: [4, 9], life: 0.7, arc: 50, glow: true });
+    this.fx({ type: 'glyph', delay: 0.7, x: wb.x, y: wb.y + 30, style: 'heart', color: '#ff4fa3', sub: '#9b7bff', r: 80, life: 1.4, spin: 2.6 });
+    this.fx({ type: 'swirl', delay: 0.7, x: wb.x, y: wb.y - 20, shapes: ['star', 'heart'], colors: ['#9b7bff', '#ff4fa3', '#ffffff'], count: 24, r0: 90, r1: 8, turns: 1.4, life: 1.0, size: [4, 8], glow: true });
+    this.fx({ type: 'callout', delay: 0.6, x: wb.x, y: this.head(w).y - 60, text: `力の魔法を、横取りされた（${w.name} ×${(w.girlBoost ?? 1).toFixed(2)}）`, color: '#ff7ab8', size: 19, life: 2.0, wobble: 0.04 });
+    this.emit('se', { id: 'grow', delay: 0.7, tx: w.tx, ty: w.ty, gain: 0.8 });
+    this.companionSay(a, 'hijacked');
+    this.later(1.0, () => { if (ex.units.includes(w)) this.speak(w, pick(WITCH_LINES.hijack)); });
+    this.companionKegareAdd('mage', W.hijackKegare ?? 2, '魔力を、魔女に横取りされた');
+    this.emit('log', 'girlNote', { text: `魔法使いちゃんの力の魔法を、${w.name}に横取りされた（${w.name}が強くなった）` });
+    return true;
+  },
+
+  /** 合わせ魔法：魔女が魔法使いちゃんを捕まえていると、その魔力で主人公に（予告のあと）。番ごと（planIntents のはじめ） */
+  companionWitchTurn() {
+    const W = CB(this).witch ?? {};
+    const ex = this.exp;
+    const hero = ex.hero;
+    this.witchResonanceFx?.();   // 共鳴：魔女と魔法使いちゃんのあいだの、魔力の糸（2026-12-03）
+    const a = this.companionUnit('mage');
+    const e = a?.adv.binders?.[0];
+    if (!a || !e || !this.isWitch(e) || this.bound || this.solo || this.defeated) return;
+    const turn = ex.turnCount ?? 0;
+    if (e.jointTurn === turn) return;
+    e.jointTurn = turn;
+    // 魔力の吸い上げ（2026-12-03）：毎ターン、傷が癒え、強くなっていく（上限 siphonMax）
+    {
+      const heal = Math.round(e.maxHp * (W.siphonHeal ?? 0.05));
+      if (heal > 0 && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + heal);
+      const before = e.manaSiphon ?? 1;
+      e.manaSiphon = Math.min(W.siphonMax ?? 1.6, before + (W.siphonPer ?? 0.05));
+      if (ex.map.isVisible(e.tx, e.ty)) {
+        const ab = this.body(a);
+        const eb = this.body(e);
+        this.fx({ type: 'flow', from: { x: ab.x, y: ab.y - 30 }, to: { x: eb.x, y: eb.y - 30 }, shapes: ['star', 'dot'], colors: ['#9b7bff', '#e3d8ff', '#ffffff'], count: 8, size: [3, 6], life: 0.5, arc: 20, glow: true });
+        if (Math.floor(before * 20) !== Math.floor(e.manaSiphon * 20) && e.manaSiphon >= 1.2 && !e.siphonSaid) { e.siphonSaid = true; this.fx({ type: 'callout', x: eb.x, y: this.head(e).y - 70, text: `魔法使いちゃんの魔力を、吸い上げている（×${e.manaSiphon.toFixed(2)}）`, color: '#c9b8ff', size: 16, life: 1.8 }); }
+      }
+    }
+    // 主人公が届く所にいるときだけ、唱える（遠くでは、ためない。2026-12-03：救出の階で、届かない詠唱がくり返されていた）
+    if (chebyshev(hero.tx, hero.ty, e.tx, e.ty) > (W.jointRange ?? 7) || !ex.map.isVisible(e.tx, e.ty)) { e.jointT = 0; return; }
+    e.jointT = (e.jointT ?? 0) + 1;
+    const every = W.jointEvery ?? 4;
+    if (e.jointT === every - 1) {
+      this.warnTiles = [...(this.warnTiles ?? []), { x: hero.tx, y: hero.ty, until: turn + 1, color: '#9b7bff', label: '合わせ' }];
+      const eb = this.body(e);
+      if (ex.map.isVisible(e.tx, e.ty)) this.fx({ type: 'callout', x: eb.x, y: this.head(e).y - 60, text: '「合わせ魔法」詠唱中――次の番', color: '#9b7bff', size: 18, life: 1.8 });
+      this.emit('se', { id: 'chargeRise', tx: e.tx, ty: e.ty, gain: 0.7, params: { sec: 1 } });
+      this.emit('log', 'girlNote', { text: `${e.name}が、魔法使いちゃんの魔力で「合わせ魔法」を唱えている……次の番（${W.jointRange ?? 7} マスより離れれば届かない）` });
+      return;
+    }
+    if (e.jointT < every) return;
+    e.jointT = 0;
+    if (chebyshev(hero.tx, hero.ty, e.tx, e.ty) > (W.jointRange ?? 7)) {
+      this.emit('log', 'girlNote', { text: '合わせ魔法は、届かなかった' });
+      return;
+    }
+    const ab = this.body(a);
+    const eb = this.body(e);
+    const hb = this.body(hero);
+    // 演出（2026-12-03）：ふたりの足もとに魔法陣・魔力の糸がより合わさって、主人公へ。主人公のまわりに紫とピンクの輪、ふちが染まる
+    this.fx({ type: 'glyph', x: ab.x, y: ab.y + 30, style: 'star', color: '#9b7bff', sub: '#e3d8ff', r: 70, life: 1.6, spin: 2 });
+    this.fx({ type: 'glyph', x: eb.x, y: eb.y + 30, style: 'heart', color: '#ff4fa3', sub: '#9b7bff', r: 90, life: 1.6, spin: -2 });
+    this.fx({ type: 'beam', from: { x: ab.x, y: ab.y - 30 }, to: { x: eb.x, y: eb.y - 30 }, color: '#9b7bff', width: 10, life: 0.8 });
+    this.fx({ type: 'beam', delay: 0.35, from: { x: eb.x, y: eb.y - 30 }, to: { x: hb.x, y: hb.y - 30 }, color: '#ff4fa3', width: 18, life: 0.9 });
+    this.fx({ type: 'beam', delay: 0.4, from: { x: eb.x, y: eb.y - 30 }, to: { x: hb.x, y: hb.y - 30 }, color: '#ffffff', width: 6, life: 0.8 });
+    for (let k = 0; k < 3; k++) this.fx({ type: 'ring', delay: 0.6 + 0.12 * k, x: hb.x, y: hb.y - 10, r: 50 + 40 * k, squash: 0.55, color: k % 2 ? '#ff4fa3' : '#9b7bff', width: 5 - k, alpha: 0.9, life: 0.7 });
+    this.fx({ type: 'burst', delay: 0.6, x: hb.x, y: hb.y - 30, shapes: ['star', 'heart'], colors: ['#9b7bff', '#ff4fa3', '#ffffff'], count: 40, speed: [100, 260], size: [4, 10], life: 1.0, glow: true });
+    this.fx({ type: 'wash', delay: 0.6, color: '#9b7bff', alpha: 0.2, mode: 'edge', life: 1.4, inSec: 0.1 });
+    this.fx({ type: 'callout', delay: 0.6, x: hb.x, y: this.head(hero).y - 140, text: '合わせ魔法――魔法使いちゃんの魔力で', color: '#c9b8ff', size: 22, life: 2.2, wobble: 0.04 });
+    this.emit('se', { id: 'ultimateCharge', gain: 0.6 });
+    this.emit('se', { id: 'heartBurst', delay: 0.6, gain: 1 });
+    this.speak(e, pick(WITCH_LINES.joint));
+    this.later(0.6, () => {
+      if (this.defeated) return;
+      this.gimmickDrain(e, W.jointRate ?? 0.2, null, '合わせ魔法');
+      this.handleEvents(this.conditions.addStatus('charmed', W.jointCharm ?? 2), e, null);
+      const run = this.save.currentRun;
+      run.shrinkUntil = Math.max(run.shrinkUntil ?? -1, (ex.turnCount ?? 0) + (W.jointShrink ?? 3));   // 小さくされる
+    });
+    this.emit('se', { id: 'companionMoan', tx: a.tx, ty: a.ty, gain: 0.9, params: { k: 0.7, voice: 'mage', kind: 'gasp' } });
+    this.companionKegareAdd('mage', W.jointKegare ?? 2, '魔力を、合わせ魔法に使われた');
   }
 
 };

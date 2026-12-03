@@ -313,6 +313,8 @@ export const enemyMethods = {
     this.surroundCheck?.();   // 包囲（2026-11-30。combatTactics.js）：囲まれたら知らせる
     this.ringCheck?.();       // ハーレムの輪（2026-12-03。combatLossEvents.js）：閉じた・ほどけた・数え下げ
     this.fakeSosTurn?.();     // 偽の SOS（2026-12-03。combatLossEvents.js）
+    this.companionRescueTurn?.();   // 救出の儀式・手がかり（2026-12-03。combatCompanion.js）
+    this.companionWitchTurn?.();    // 魔女の合わせ魔法（2026-12-03。combatCompanion.js）
     this.escalateTurn?.();   // 約束の答え合わせ・予約の時（combatEscalation.js）
     this.spiteTurn?.();   // 最後のひとつ・空っぽ・追い込み漁（combatSpite.js）
     this.senseTurn?.();

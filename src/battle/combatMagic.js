@@ -26,13 +26,17 @@ export const magicMethods = {
   magicIntent(e, dist) {
     const C = M(this);
     const turn = this.exp.turnCount ?? 0;
+    // 魔女と魔法使いちゃん（2026-12-03。combatCompanion.js）：共鳴している・術式を覚えた魔女は、魔法の間が短く、よく唱え、遠くまで届く。覚えた魔女は、どの魔法も使える
+    const wb = this.witchMagicBoost?.(e) ?? { chance: 1, range: 0, cdSkip: 0 };
+    if ((e.magicCd ?? -1) > turn && Math.random() < wb.cdSkip) e.magicCd = turn;
+    const learned = Boolean(e.mageLearned);
     if ((e.magicCd ?? -1) > turn) return null;
     const sees = this.exp.map.isVisible?.(e.tx, e.ty);
     if (!sees) return null;
     const run = this.save.currentRun;
     // 堕落の儀式
     const R = C.ritual ?? {};
-    if (has(R.species, e) && dist >= 2 && dist <= (R.range ?? 7) && !this.exp.units.some((u) => u.ritual || u.tactic?.kind === 'ritual') && Math.random() < (R.chance ?? 0.15)) {
+    if ((has(R.species, e) || learned) && dist >= 2 && dist <= (R.range ?? 7) + wb.range && !this.exp.units.some((u) => u.ritual || u.tactic?.kind === 'ritual') && Math.random() < (R.chance ?? 0.15) * wb.chance) {
       e.tactic = { kind: 'ritual' };
       const b = this.body(e);
       this.fx({ type: 'glyph', x: b.x, y: b.y + 40, style: 'star', color: '#c2006b', sub: '#ffd36b', r: 80, life: 1.6, spin: 1 });
@@ -42,7 +46,7 @@ export const magicMethods = {
     }
     // 身代わり人形
     const D = C.doll ?? {};
-    if (has(D.species, e) && dist <= (D.range ?? 5) && !this.dollUnit() && Math.random() < (D.chance ?? 0.2)) {
+    if ((has(D.species, e) || learned) && dist <= (D.range ?? 5) + wb.range && !this.dollUnit() && Math.random() < (D.chance ?? 0.2) * wb.chance) {
       e.tactic = { kind: 'doll' };
       const b = this.body(e);
       this.fx({ type: 'glyph', x: b.x, y: b.y + 40, style: 'heart', color: '#b46bff', sub: '#ffd6ec', r: 60, life: 1.6, spin: 2 });
@@ -52,7 +56,7 @@ export const magicMethods = {
     }
     // ちいさくなあれ
     const S = C.shrink ?? {};
-    if (has(S.species, e) && dist >= 2 && dist <= (S.range ?? 6) && (run.shrinkUntil ?? -1) < turn && Math.random() < (S.chance ?? 0.25)) {
+    if ((has(S.species, e) || learned) && dist >= 2 && dist <= (S.range ?? 6) + wb.range && (run.shrinkUntil ?? -1) < turn && Math.random() < (S.chance ?? 0.25) * wb.chance) {
       const hero = this.exp.hero;
       e.tactic = { kind: 'shrinkOrb', to: { x: hero.tx, y: hero.ty } };
       const b = this.body(e);

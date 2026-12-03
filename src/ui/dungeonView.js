@@ -1322,8 +1322,8 @@ export class DungeonView {
         drawHeroDollPersp(g, q, time, { hp: u.prop.hp, maxHp: this.B.magic?.doll?.hp ?? 2, visible: map.isVisible(u.tx, u.ty) });
         continue;
       }
-      if (d.unit.ritual) {   // 堕落の儀式の魔法陣（足もと）
-        const r = d.unit.ritual;
+      if (d.unit.ritual || d.unit.rescueRitual) {   // 堕落の儀式・救出の儀式（2026-12-03）の魔法陣（足もと）
+        const r = d.unit.ritual ?? d.unit.rescueRitual;
         drawRitualCircle(g, persp, d.feet.x - camX, d.feet.y - camY - this.B.tile.size * 0.25, this.B.tile.size, 1 - r.left / Math.max(1, r.total), time, lift);
       }
       if (d.unit.kind === 'prop' && d.unit.prop?.kissStatue) {   // 口づけの像：台座と柱の立体（2026-12-02。ui/statue3d.js）

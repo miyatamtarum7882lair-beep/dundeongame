@@ -8,6 +8,7 @@
 //   堕ちた子（元・冒険者。enemies.js の npcOnly）は、冒険者をよく狙い、速く吸う。
 // 冒険者の状態は unit.adv：{ def, vigor（0〜1）, level0, binders[], down, stun, met, watchSec, ... }
 import { GUARANTOR_TEASE } from './combatSpite.js';
+import { WITCH_LINES } from '../data/companions.js';
 import { eventHostOf } from './girls/girlEvent.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { conditionOfRace } from './economy.js';
@@ -123,7 +124,7 @@ export const adventurerMethods = {
       else this.emit('se', { id: 'warning', gain: 0.45 });   // 見えていない所で捕まった（画面のふちに印。ui/dungeonView.drawNpcSos）
       if (st.companion) {   // 仲間（2026-12-03）：捕まえた子が、いじめる・主人公のそばの子が誘ってくる
         this.companionSay?.(a, 'caught');
-        this.later(0.8, () => this.companionBully?.(e, a, e.girlLover ? 'lover' : 'bind'));
+        this.later(0.8, () => { if (st.companion === 'mage' && this.isWitch?.(e)) this.speak(e, WITCH_LINES.bind[Math.floor(Math.random() * WITCH_LINES.bind.length)]); else this.companionBully?.(e, a, e.girlLover ? 'lover' : 'bind'); });
         this.later(1.4, () => { if (a.adv.binders.length) this.companionLureOffer?.(a, e); });
       }
       else this.speak(a, pick(ADVENTURER_CAUGHT[st.def.sex] ?? ADVENTURER_CAUGHT.man));
@@ -171,6 +172,7 @@ export const adventurerMethods = {
         continue;
       }
       this.adventurerSwarm(a, dt);   // その冒険者を狙っている子は、ターンを待たずに群がってくる
+      if (st.rescue && this.companionRescueBound?.(a, dt)) continue;   // 救出の階：儀式で果てさせられる（時間では進まない。2026-12-03）
       const e = st.binders[0];
       // 速さ：二人目が加わる・堕ちた子が吸う・見入られている
       let mul = 1 + R.joinMul * (st.binders.length - 1);

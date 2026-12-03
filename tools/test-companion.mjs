@@ -118,7 +118,7 @@ const drainOut = (t, a) => { for (let i = 0; i < 400 && t.exp.units.includes(a) 
   t.save.currentRun.floor = 2;
   t.exp.startFloor(2);
   const a2 = unitOf(t, 'priest');
-  drainOut(t, a2);
+  for (let i = 0; i < 40 && t.run.companions.priest.status === 'RESCUE'; i++) { t.exp.turnCount += 1; t.c.companionRescueTurn(); }   // 救出は、儀式のターンで進む（2026-12-03）
   assert.equal(t.run.companions.priest.status, 'LOST', '救出が間に合わなかった');
 }
 // ---- 穢れ（2026-12-03） ----
@@ -399,7 +399,96 @@ const near1 = (t, id) => { const a = unitOf(t, id); const p = t.exp.freeNear(t.h
   assert.ok(enemyLevelMpMul(600, B) > enemyLevelMpMul(168, B) && enemyLevelMpMul(600, B) <= 3, 'ゆっくり伸び続ける（上限まで）');
   assert.ok(softWebMul(2, B) < 2 && softWebMul(2, B) > 1.5 && softWebMul(1, B) === 1, 'ウェブの伸びも、なだらか');
 }
+// ---- 救出のイベント（2026-12-03）：儀式・見張り・手がかり・取り戻したあと ----
+{
+  const t = setup(['priest']);
+  t.exp.units = t.exp.units.filter((u) => u.kind !== 'enemy');
+  const a = unitOf(t, 'priest');
+  const p = t.exp.freeNear(a.tx, a.ty);
+  const e = t.exp.spawnEnemy('kissDevil', p.x, p.y, 30);
+  t.c.adventurerBind(e, a, { force: true });
+  t.save.currentRun.floor = 2;
+  t.exp.startFloor(2);   // 捕まったまま階を降りた：Lv3000 のまま、さらわれた → 救出の階
+  assert.equal(t.run.companions.priest.status, 'RESCUE');
+  const a2 = unitOf(t, 'priest');
+  const cap = a2.adv.binders[0];
+  assert.ok(cap?.rescueRitual?.total > 0, '儀式');
+  const guards = t.exp.units.filter((u) => u.rescueGuard);
+  assert.ok(guards.length >= 1, `見張り（${guards.length} 人）`);
+  // 遠ければ、見張りは持ち場に
+  const H = t.hero;
+  if (Math.max(Math.abs(H.tx - cap.tx), Math.abs(H.ty - cap.ty)) > 6) assert.ok(t.c.rescueGuardHold(guards[0]), '見張りは持ち場に');
+  // 時間では進まない（儀式で進む）
+  const lv0 = t.c.companionLevel('priest');
+  for (let i = 0; i < 100; i++) t.c.adventurerUpdate(0.5);
+  assert.equal(t.c.companionLevel('priest'), lv0, '時間では、果てさせられない');
+  // 儀式：ritualTurns ターンで 1 回果てる
+  const logs = [];
+  t.c.on('log', (k, x) => logs.push(x?.text ?? ''));
+  for (let i = 0; i < cap.rescueRitual.total; i++) { t.exp.turnCount += 1; t.c.companionRescueTurn(); }
+  assert.equal(t.c.companionLevel('priest'), lv0 - 1000, `儀式で果てさせられた（Lv\${lv0} → Lv\${t.c.companionLevel('priest')}）`);
+  assert.equal(t.run.companions.priest.status, 'RESCUE', 'まだ救える');
+  assert.ok(logs.some((x) => x.includes('声')) || Math.max(Math.abs(H.tx - cap.tx), Math.abs(H.ty - cap.ty)) <= 6, '声の手がかり');
+  // さらった子を叩く → 取り戻す → とろけている
+  cap.hp -= 1;
+  t.c.adventurerCheckHolds();
+  a2.adv.stun = 0;
+  t.c.companionTurn(a2);
+  assert.equal(t.run.companions.priest.status, 'ACTIVE', '取り戻した');
+  assert.ok(t.run.companions.priest.weakUntil > t.exp.turnCount, 'とろけている');
+  assert.ok(!cap.rescueRitual, '儀式は途切れた');
+  // とろけているあいだは、加護をかけない
+  t.run.companions.priest.buffT = 99;
+  const n0 = t.c.buffs.entries().length;
+  t.c.companionTurn(a2);
+  assert.equal(t.c.buffs.entries().length, n0, 'とろけているあいだは、加護なし');
+}
+// ---- 魔女と魔法使いちゃん（2026-12-03：魔女の側に大きな得。打ち消しは無い） ----
+{
+  const t = setup(['mage']);
+  t.exp.units = t.exp.units.filter((u) => u.kind !== 'enemy');
+  const a = unitOf(t, 'mage');
+  const H = t.hero;
+  const p = t.exp.freeNear(a.tx, a.ty);
+  const w = t.exp.spawnEnemy('witchSuccubus', p.x, p.y, 30);
+  assert.ok(t.c.isWitch(w));
+  assert.equal(t.c.mageCounter, undefined, '打ち消しは無い');
+  // 共鳴：魔法をよく唱え、遠くまで届き、技も強い
+  assert.ok(t.c.witchResonant(w), '共鳴している');
+  const mb = t.c.witchMagicBoost(w);
+  assert.ok(mb.chance >= 2 && mb.range >= 2 && mb.cdSkip > 0, '共鳴：魔法の伸び');
+  assert.ok(t.c.witchPowerMul(w) > 1.2, '共鳴：技が強い');
+  const r = Math.random; Math.random = () => 0;
+  try {
+    // 横取り
+    const b0 = w.girlBoost ?? 1;
+    const n0 = t.c.buffs.entries().length;
+    t.c.companionCast(a);
+    assert.ok((w.girlBoost ?? 1) >= b0 * 1.29, '力の魔法を、魔女に横取りされた（×1.3）');
+    assert.equal(t.c.buffs.entries().length, n0, '主人公には、かからない');
+  } finally { Math.random = r; }
+  // 魔女は魔法使いちゃんを狙う・速く吸う
+  const k = t.exp.spawnEnemy('kissDevil', w.tx + 1, w.ty, 30) ?? t.exp.spawnEnemy('kissDevil', w.tx - 1, w.ty, 30);
+  if (k) assert.ok(t.c.companionHuntChance(w, a, 2, 3) > t.c.companionHuntChance(k, a, 2, 3), '魔女のほうが、魔法使いちゃんを狙う');
+  t.c.adventurerBind(w, a, { force: true });
+  assert.ok(t.c.companionDrainMul(a) >= 1.8, '魔女は速く吸う');
+  // 捕まえているあいだ：吸い上げ（傷が癒え、強くなる）・合わせ魔法（予告のあと。小さくされる）
+  w.hp = Math.max(1, w.hp - 5);
+  const hp0 = w.hp;
+  const mp0 = t.c.hs.mp;
+  for (let i = 0; i < B.companions.witch.jointEvery; i++) { t.exp.turnCount += 1; t.c.companionWitchTurn(); }
+  assert.ok(w.hp > hp0 && w.manaSiphon > 1, '魔力を吸い上げて、癒え、強くなる');
+  if (Math.max(Math.abs(H.tx - w.tx), Math.abs(H.ty - w.ty)) <= B.companions.witch.jointRange) {
+    assert.ok(t.c.hs.mp < mp0, '合わせ魔法で、我慢が削られる');
+    assert.ok((t.run.shrinkUntil ?? -1) > t.exp.turnCount, '合わせ魔法で、小さくされる');
+  }
+  // 術式を覚えた魔女：どの魔法も使える
+  w.mageLearned = true;
+  assert.ok(t.c.witchMagicBoost(w).chance > mb.chance, '覚えた魔女は、もっとよく唱える');
+}
 console.log('companion: ok');
+
+
 
 
 

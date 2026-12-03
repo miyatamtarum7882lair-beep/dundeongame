@@ -55,7 +55,7 @@ export function drawAdventurerLabels(g, view, B, time = 0) {
     const left = Math.max(1, R.safeTurns - (st.safe ?? 0));
     const ab = st.absorb;   // 吸収されている（2026-12-02）
     const kg = comp ? kegareStage(view.kegareOf?.(st.companion) ?? 0) : null;   // 穢れの段（2026-12-03）
-    const tag = comp ? (caught ? [st.rescue ? '取り戻して！（さらった子を叩くと放す）' : 'さらわれる！（吸っている子を叩くと放す）', '#ff4fa3'] : st.stun > 0 ? ['ふらふら', '#ffffff'] : kg && kg.at > 0 ? [`穢れ：${kg.label}`, kg.color] : null)
+    const tag = comp ? (caught ? [st.rescue ? `取り戻して！（儀式 あと ${st.binders.find((b) => b.rescueRitual)?.rescueRitual.left ?? '?'} ターン・さらった子を叩く）` : 'さらわれる！（吸っている子を叩くと放す）', '#ff4fa3'] : st.stun > 0 ? ['ふらふら', '#ffffff'] : kg && kg.at > 0 ? [`穢れ：${kg.label}`, kg.color] : null)
       : ab ? [`吸収 あと ${ab.left} ターン！（${ab.by?.name ?? '吸っている子'}を あと ${Math.max(1, (B.npcAbsorb?.breakHits ?? 3) - ab.hits)} 回叩く）`, '#ff2d6a']
       : st.down > 0 ? ['空っぽ……', '#c9a6ff']
       : caught ? ['捕まっている！（吸っている子を叩くと放す）', '#ff4fa3']

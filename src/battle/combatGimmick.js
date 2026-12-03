@@ -380,6 +380,7 @@ export const gimmickMethods = {
     const G = this.B.gimmick;
     let mul = 1;
     mul *= this.wetMul();
+    mul *= this.witchPowerMul?.(e) ?? 1;   // 魔女と魔法使いちゃんの共鳴・吸い上げた魔力（2026-12-03。combatCompanion.js）
     mul *= this.synergyPowerMul?.(e, def, flags) ?? 1;
     mul *= this.sigPowerMul?.(e, def) ?? 1;   // 看板の攻め：舞台・寸止め・許し・余韻・合わせ技
     mul *= this.statuePowerMul?.(e) ?? 1;   // 口づけの像のまわり（2026-12-01。combatTrapHarvest.js）

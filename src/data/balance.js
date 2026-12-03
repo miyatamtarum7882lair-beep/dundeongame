@@ -323,6 +323,20 @@ export const B = deepFreeze(withStage1Rework({
     // 2026-12-03：仲間のレベル（startLevel から。果てるたびに climax.levelLoss 下がり、1 でさらわれる。救出したら rescueLevel まで持ち直す）
     //   climax：spill まき散らす雫・kegare 穢れ・webPts 果てさせた子のウェブ・heroMp 見ていた主人公の我慢（最大の割合）
     startLevel: 3000, rescueLevel: 1000,
+    // 救出の階（2026-12-03）：ritualTurns ターンごとに果てさせられる・guards 見張りの数（guardWake マスまで近づくと動く）・clueEvery ターンごとに声の手がかり・
+    //   取り戻したあと weakTurns ターンとろけている（1 番おきにしか歩けない・加護も魔法もなし・狙われやすさ ×weakHuntMul）・heroMp 我慢が戻る・kegareRelief 穢れが薄れる
+    rescue: { ritualTurns: 9, guards: 2, guardWake: 4, clueEvery: 3, weakTurns: 6, weakHuntMul: 2, heroMp: 0.1, kegareRelief: 5 },
+    // 魔女と魔法使いちゃん（2026-12-03）：species 魔女の子。魔女の側に大きな得
+    //   共鳴（resRange マス以内・捕まえている）：魔法を唱える確率 ×resMagicMul・射程 +resRange2・間をとばす resCdSkip・技の威力 ×resPower
+    //   横取り：力の魔法を、hijackRange マス以内の魔女に hijackChance（＋穢れ）で奪われる（魔女 ×hijackBoost、hijackMax 回まで）
+    //   捕まえて：狙う ×huntMul・吸う ×drainMul・毎ターン傷が siphonHeal 癒え、技が +siphonPer ずつ強くなる（siphonMax まで）
+    //   合わせ魔法：jointEvery ターンごと（予告のあと。jointRange マス）・我慢 jointRate・見とれ jointCharm ターン・小さくされる jointShrink ターン
+    //   術式を覚えた（魔法使いちゃんを果てさせた）：×learnBoost・HP ×learnTough・どの魔法も使え、唱える確率 ×learnMagicMul・間をとばす learnCdSkip
+    witch: { species: ['witchSuccubus', 'shrinkWitch', 'glassSaint'], resRange: 5, resMagicMul: 2, resRange2: 2, resCdSkip: 0.35, resPower: 1.3,
+      hijackChance: 0.6, hijackRange: 5, hijackBoost: 1.3, hijackMax: 3, hijackKegare: 3,
+      huntMul: 2.5, drainMul: 1.8, siphonHeal: 0.05, siphonPer: 0.05, siphonMax: 1.6,
+      jointEvery: 3, jointRange: 8, jointRate: 0.2, jointCharm: 2, jointShrink: 3, jointKegare: 3,
+      learnBoost: 1.4, learnTough: 1.3, learnMagicMul: 1.6, learnCdSkip: 0.6 },
     climax: { levelLoss: 1000, spill: 6, kegare: 10, webPts: { charm: 2, cruel: 2, tease: 2 }, heroMp: 0.03 },
     drainSec: 35, rescueDrainSec: 80, rescueMinDist: 10, rescueMaxDist: 24, shockMp: 0.1, warnEvery: 10, dodgeStep: 0.5,
     priest: { every: 12, range: 3, buffTurns: 6, drainMul: 0.8 },

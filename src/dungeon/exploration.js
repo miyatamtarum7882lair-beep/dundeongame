@@ -2747,6 +2747,7 @@ export class Exploration extends Emitter {
     //   冒険者から離れてしまい、捕まえた次の番に拘束が解けていた）
     if (e.npcHold && this.huntAdventurer(e, boundPhase)) return;
     if (!boundPhase && this.combat.fakeSosHold?.(e)) return;   // 偽の SOS：印のまわりに隠れて、待っている（2026-12-03）
+    if (!boundPhase && this.combat.rescueGuardHold?.(e)) return;   // 救出の見張り：主人公が近づくまで、持ち場に（2026-12-03）
     if (this.combat.girlOtherAct?.(e)) return;   // ほかの子のしくみ（2026-12-01：同期した人形のもとへ寄って、いちゃいちゃ）
     // 繁華街：座っている子・うたた寝の子・踊っている子（combatDistrict.js）
     if (this.combat.districtAct?.(e, boundPhase)) return;
