@@ -841,8 +841,14 @@ export class DungeonView {
     const cellar = exp.hero && map.height ? map.heightAt(exp.hero.tx, exp.hero.ty) <= (this.B.relief?.basement?.viewAt ?? -2) : false;
     this.cellarK = (this.cellarK ?? 0) + ((cellar ? 1 : 0) - (this.cellarK ?? 0)) * 0.15;
     // 見る先を、沈んだ足もとが映る位置へ（カメラの高さは変えない。演出の位置 combat.body と同じ「高さ → 北への量」で）
-    persp.setup(PC, lw, lh, hr.x * T + T / 2 - camX, hr.y * T + T * 0.6 - camY, T);
-    if (this.camLift < -0.5) persp.setup(PC, lw, lh, hr.x * T + T / 2 - camX, hr.y * T + T * 0.6 - camY - this.camLift / Math.max(0.2, persp.heightK()), T);
+    // 2026-12-03：地下室では、カメラを近く・低く（閉じこめられた感じ）。奥もあまり見えない。cellarK でなめらかに
+    const CV = this.B.relief?.basement?.view;
+    const ck = CV ? this.cellarK : 0;
+    const mix = (k, d) => (PC[k] ?? d) + ((CV?.[k] ?? PC[k] ?? d) - (PC[k] ?? d)) * ck;
+    const PCv = ck > 0.01 ? { ...PC, height: mix('height', 300), dist: mix('dist', 380), focal: mix('focal', 700), ahead: Math.round(mix('ahead', 12)), targetY: mix('targetY', 0.66) } : PC;
+    persp.setup(PCv, lw, lh, hr.x * T + T / 2 - camX, hr.y * T + T * 0.6 - camY, T);
+    // 下りた床へ：前は、カメラの高さは変えずに見る先を北へずらしていた。地下室の中（ck）では、カメラごと床まで下りる（近くなる）
+    if (this.camLift < -0.5) persp.setup(PCv, lw, lh, hr.x * T + T / 2 - camX, hr.y * T + T * 0.6 - camY - ((1 - ck) * this.camLift) / Math.max(0.2, persp.heightK()), T, ck * this.camLift);
     this.heroPos = hr;   // 主人公のいる行・列（手前の木を透かす）
     persp.on = true;
     const bd0 = persp.bounds(T);
@@ -1114,22 +1120,39 @@ export class DungeonView {
       ? [[0, 0], [T, 0], [T, T], [0, T]].map(([ax, ay]) => persp.ground(x * T + ax - camX, y * T + ay - camYt, h1))
       : [persp.ground(x * T - camX, (y + 1) * T - camYt, h1), persp.ground((x + 1) * T - camX, (y + 1) * T - camYt, h1), persp.ground((x + 1) * T - camX, (y + 1) * T - camYt, h0), persp.ground(x * T - camX, (y + 1) * T - camYt, h0)];
     // カメラからの視線は、南の高い所から北へ下りてくる：床（高さ 0）で当たるマスより手前（南）の高い台に、先に当たる
-    for (let y = by + 6; y >= by; y--) {
+    // 2026-12-03：カメラのすぐ手前（描いていない行）の台と、主人公を隠さないよう透かしている台は、選ばない。
+    //   前は、カメラの近くの台が画面いっぱいに大きく映る計算になって、台の裏（北）の見えている床を押しても、手前の台が選ばれていた
+    const hp = this.heroPos;
+    const rowMax = hp ? Math.round(hp.y) + (persp.near ?? 3) : Infinity;
+    const heroTop = hp && map.heightAt ? standTop(map, Math.round(hp.x), Math.round(hp.y)) : 0;
+    const faded = (x, y, top) => hp && y > hp.y + 0.2 && top > heroTop && y <= hp.y + 1 + Math.max(1, (top - heroTop) / 2) && Math.abs(x - hp.x) <= 1.6 + (top - heroTop) / 3;
+    const near = (pts) => pts.some((pt) => pt.z < 40);
+    const inCellar = (this.cellarK ?? 0) > 0.5;   // 地下室にいる：上の階の台は見えない
+    for (let y = inCellar ? by - 1 : Math.min(by + 6, rowMax); y >= by; y--) {
       for (let x = bx - 2; x <= bx + 2; x++) {
         if (!floorAt(x, y)) continue;
         const h = liftAt(map, x, y, PCq);
         if (h <= 0) continue;
-        if (inside(q, quad(x, y, 0, h, 'top'))) return { tx: x, ty: y };
+        if (faded(x, y, stairAt(map, x, y)?.top ?? levelAt(map, x, y))) continue;
+        const topQ = quad(x, y, 0, h, 'top');
+        if (near(topQ)) continue;
+        if (inside(q, topQ)) return { tx: x, ty: y };
         const south = floorAt(x, y + 1) ? liftAt(map, x, y + 1, PCq) : h;
         if (south < h && inside(q, quad(x, y, Math.max(0, south), h, 'face'))) return { tx: x, ty: y };   // 台の手前の面：その台のマス
       }
     }
     // 低い所（窪地・地下室）：床の高さで当たったマスの奥の、沈んだ床
-    if (floorAt(bx, by) && liftAt(map, bx, by, PCq) < 0) {
-      for (let y = by; y >= by - 8; y--) for (let x = bx - 2; x <= bx + 2; x++) {
-        if (!floorAt(x, y)) continue;
-        const h = liftAt(map, x, y, PCq);
-        if (h < 0 && inside(q, quad(x, y, h, h, 'top'))) return { tx: x, ty: y };
+    //   2026-12-03：前は「床の高さで当たったマスが低いとき」だけ探していて、地下室では 2〜3 マス南のマス（上の階の床・壁）になっていた。
+    //   地下室にいる（上の階は見えない）・当たったマスが床でない・低い：沈んだ床を、手前（南）の行から探す
+    const cellarView = (this.cellarK ?? 0) > 0.5;
+    if (cellarView || !floorAt(bx, by) || liftAt(map, bx, by, PCq) < 0) {
+      for (let y = by + 2; y >= by - 10; y--) {
+        for (const dx of [0, -1, 1, -2, 2, -3, 3]) {
+          const x = bx + dx;
+          if (!floorAt(x, y)) continue;
+          const h = liftAt(map, x, y, PCq);
+          if (h < 0 && inside(q, quad(x, y, h, h, 'top'))) return { tx: x, ty: y };
+        }
       }
     }
     return { tx: bx, ty: by };

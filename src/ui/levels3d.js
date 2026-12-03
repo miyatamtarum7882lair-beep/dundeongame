@@ -15,6 +15,44 @@ function face(g, pts, fill) {
   g.fill();
 }
 
+/**
+ * 階段の横の面（2026-12-03）：前は一色の板で、横から見ると平らな坂に見えた。
+ *   段ごとに：下ほど暗い陰り・上の縁の光（段の形が分かる）・段の境の縦の線・石の目地
+ *   profile：南北に上る階段を、横から見ている（段の輪郭が横の面に出る）
+ */
+function stairSide(g, G, sx, s, base, col, profile) {
+  const tA = G(sx, s.ay, s.h), tB = G(sx, s.by, s.h), bB = G(sx, s.by, base), bA = G(sx, s.ay, base);
+  face(g, [tA, tB, bB, bA], col);
+  // 下ほど暗く（床に近いほど、陰る）
+  const gr = g.createLinearGradient(0, Math.min(tA.y, tB.y), 0, Math.max(bA.y, bB.y));
+  gr.addColorStop(0, 'rgba(255,235,250,0.10)');
+  gr.addColorStop(1, 'rgba(10,0,20,0.42)');
+  face(g, [tA, tB, bB, bA], gr);
+  // 石の目地（横の線。段の高さの 1/2 ごと）
+  const H = s.h - base;
+  if (H > 8) {
+    g.strokeStyle = 'rgba(20,6,30,0.35)';
+    g.lineWidth = Math.max(0.6, 0.8 * tA.s);
+    const n = Math.max(1, Math.round(H / 22));
+    g.beginPath();
+    for (let k = 1; k < n + 1; k++) {
+      const h = s.h - (H * k) / (n + 1);
+      const a = G(sx, s.ay, h), b = G(sx, s.by, h);
+      g.moveTo(a.x, a.y); g.lineTo(b.x, b.y);
+    }
+    g.stroke();
+  }
+  if (!profile) return;
+  // 段の上の縁（踏み面の横の端）の光と、段の境の縦の線：段の形が、横から読める
+  g.lineCap = 'round';
+  g.strokeStyle = 'rgba(255,240,250,0.7)';
+  g.lineWidth = Math.max(1, 1.6 * tA.s);
+  g.beginPath(); g.moveTo(tA.x, tA.y); g.lineTo(tB.x, tB.y); g.stroke();
+  g.strokeStyle = 'rgba(25,6,30,0.55)';
+  g.lineWidth = Math.max(1, 1.2 * tA.s);
+  g.beginPath(); g.moveTo(tA.x, tA.y); g.lineTo(bA.x, bA.y); g.moveTo(tB.x, tB.y); g.lineTo(bB.x, bB.y); g.stroke();
+}
+
 /** 手前の縁（h = 0 の南の辺）より奥だけに描く（低い所が、手前の床に隠れるように） */
 function clipAboveSouth(g, P, x0, y0, T) {
   const a = P.ground(x0 - T * 3, y0 + T, 0);
@@ -59,8 +97,8 @@ export function drawStairPersp(g, P, x0, y0, T, RH, st, { alpha = 1, dim = false
     // 横の面（西・東）：マスの端は、となりが開いているときだけ
     const westEdge = s.ax <= x0 + 0.01;
     const eastEdge = s.bx >= x0 + T - 0.01;
-    if (P.tx < s.ax && (!westEdge || open.w)) face(g, [G(s.ax, s.ay, s.h), G(s.ax, s.by, s.h), G(s.ax, s.by, base), G(s.ax, s.ay, base)], st.dx === -1 && !westEdge ? riser : side);
-    if (P.tx > s.bx && (!eastEdge || open.e)) face(g, [G(s.bx, s.ay, s.h), G(s.bx, s.by, s.h), G(s.bx, s.by, base), G(s.bx, s.ay, base)], st.dx === 1 && !eastEdge ? riser : side);
+    if (P.tx < s.ax && (!westEdge || open.w)) stairSide(g, G, s.ax, s, base, st.dx === -1 && !westEdge ? riser : side, Boolean(st.dy));
+    if (P.tx > s.bx && (!eastEdge || open.e)) stairSide(g, G, s.bx, s, base, st.dx === 1 && !eastEdge ? riser : side, Boolean(st.dy));
     // 踏み面
     face(g, [G(s.ax, s.ay, s.h), G(s.bx, s.ay, s.h), G(s.bx, s.by, s.h), G(s.ax, s.by, s.h)], tread);
     if (s.k) face(g, [G(s.ax, s.ay, s.h), G(s.bx, s.ay, s.h), G(s.bx, s.by, s.h), G(s.ax, s.by, s.h)], `rgba(60,20,50,${(0.06 * s.k).toFixed(2)})`);   // 低い段ほど、少し陰る

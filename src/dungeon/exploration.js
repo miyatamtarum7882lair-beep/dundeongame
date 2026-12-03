@@ -1855,8 +1855,22 @@ export class Exploration extends Emitter {
       return this.stopTravel();
     }
     t.steps += 1;
+    const bx = hero.tx;
+    const by = hero.ty;
+    const before = chebyshev(bx, by, t.tx, t.ty);
     const moved = this.doMove(best.dx, best.dy, false);
     if (!moved || arriving) this.travel = null;
+    // 2026-12-03：滑る床で、目的地を通り過ぎる → 戻る → また滑る、を繰り返していた。
+    //   滑って（2 マス以上動いて）目的地から遠ざかった・同じマスに 3 度目に来た：自動の歩きは、そこで止める
+    if (moved && this.travel) {
+      const slid = Math.max(Math.abs(hero.tx - bx), Math.abs(hero.ty - by)) > 1;
+      const key = hero.ty * w + hero.tx;
+      t.visits ??= new Map();
+      const v = (t.visits.get(key) ?? 0) + 1;
+      t.visits.set(key, v);
+      if (hero.tx === t.tx && hero.ty === t.ty) this.travel = null;
+      else if ((slid && chebyshev(hero.tx, hero.ty, t.tx, t.ty) >= before) || v >= 3) this.stopTravel('slid');
+    }
     return moved;
   }
 
