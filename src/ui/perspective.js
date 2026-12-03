@@ -4,6 +4,13 @@
 //   ground(x, y, h) → 画面の点と、その奥行きの大きさ s（近いほど大きい）
 //   fromScreen(sx, sy) → 床（h = 0）の点。マウスのマス・絵の位置に使う
 //   projectGround：真上から描いた床の絵を、画面の 1 行ずつに引き伸ばして貼る（遠近の床）
+/** 細切れの数：両はしの辺の差 diff（画面のピクセル）を、切れ目 1 つあたり STRIP_PX までに（少なくとも n・多くても STRIP_MAX） */
+const STRIP_PX = 1;
+const STRIP_MAX = 48;
+function stripsFor(n, diff) {
+  return Math.min(STRIP_MAX, Math.max(n, Math.ceil(Math.abs(diff) / STRIP_PX)));
+}
+
 export const persp = {
   on: false,
   tx: 0, ty: 0,        // 見る先（主人公の足もと。寄っていない画面の座標）
@@ -151,6 +158,8 @@ export const persp = {
     g.beginPath(); g.moveTo(A.x, A.y); g.lineTo(B.x, B.y); g.lineTo(C.x, C.y); g.lineTo(D.x, D.y); g.closePath();
     g.clip();
     const base = g.getTransform();
+    // 2026-12-04：細切れの数は、切れ目での模様の高さのずれ（奥と手前の縦の辺の長さの差 ÷ 数）が STRIP_PX 以下になるまで増やす（近い壁・左右の壁ほど、ぶつぶつに見えていた）
+    n = stripsFor(n, Math.hypot(C.x - B.x, C.y - B.y) - Math.hypot(D.x - A.x, D.y - A.y));
     const seg = (hTop - hBot) / reps;
     const cw = sw / n;
     for (let r = 0; r < reps; r++) {

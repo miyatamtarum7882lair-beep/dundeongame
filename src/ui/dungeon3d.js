@@ -530,7 +530,8 @@ export function drawFaceTrap(g, img, tl, tr, bl, br, reps = 1) {
   g.restore();
 }
 function drawFaceSlices(g, img, tl, tr, bl, br, reps) {
-  const n = Math.max(6, reps * 6);
+  // 2026-12-04：細切れの数は、斜めの辺の横の広がりに合わせる（切れ目 1 つあたり 1 ピクセルまで。近い壁ほど、縦の線が段々・ぶつぶつになっていた）
+  const n = Math.min(96, Math.max(6, reps * 6, Math.ceil(Math.max(Math.abs(bl.x - tl.x), Math.abs(br.x - tr.x)))));
   const sh = img.height * reps;
   for (let k = 0; k < n; k++) {
     const t0 = k / n;
