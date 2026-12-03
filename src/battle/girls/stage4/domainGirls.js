@@ -2,7 +2,7 @@
 // ステージ 4 の、領域・ワープを使う 6 人（docs/stage4/design.md 4-6〜4-10・4-13）のしくみ。領域とワープの土台は battle/combatDomain.js
 //   トレーナー（tamer）：なつき度（'tamer.tame'）。満タンで「しつけ」（おすわり：吸われる／ふせ：こぼれる／お手：手に弱い のどれか）。
 //     呼び戻し（ワープ。なつき度が高いほど遠くから）・ごほうびの罠（拾うと、その場で拘束）・同じ技ほど効く（条件反射）
-//   秘書のサキュバス（secretarySucc）：封印の投げキッス（弾。2026-12-01 にラブレターから変えた）が当たると「唇の印」。印があれば呼び出し（ワープ）。転送：ほかの子の隣へ送る（ワープ）
+//   （秘書のサキュバスは、2026-12-03 に爆乳サキュバスへ作り直し：bigBust.js）
 //   ミルクのお姉さん（milkMama。2026-12-02 バブ化に特化。寝落ちは無くした）：バブ度（'milkMama.baby'）をためて、赤ちゃんにする。
 //     ちいさくなあれ・赤ちゃん言葉・抱っこ・ひざ枕・ベビーサークル（領域）でたまる。小さいあいだは 1.5 倍。30 あまえんぼ／60 よちよち／100 バブ堕ち（ミルクのお時間）
 //   ヴェールの踊り子（veilDancer）：舞台の領域（中では歩くと 2 ターン）・踊りの拍（胸・足が交互。拍の部位の技を選ぶ）・踊りの輪（まわりの雫を拾う）
@@ -108,50 +108,6 @@ export function pickTreat(c, pk) {
     c.later(0.3, () => { if (c.exp.units.includes(e) && !c.bound) c.startBound(e, 'tmLap', true, { answer: 'charge', drainMul: 1 }); });
   }
 }
-
-// ---------------- 秘書のサキュバス ----------------
-const SC = 'secretarySucc';
-export const secretaryKit = {
-  id: SC,
-  /** 封印の投げキッスが当たった：唇の印（いつでも呼び出される） */
-  shotHit(e) {
-    const run = this.save.currentRun;
-    if (run.scCard === e.id) return;
-    run.scCard = e.id;
-    const hb = this.body(this.exp.hero);
-    this.fx({ type: 'callout', delay: 0.9, x: hb.x, y: this.head(this.exp.hero).y - 124, text: '💋 唇の印（近くにいると、呼び出される）', color: '#ff4fa3', size: 16, life: 1.8 });
-    this.emit('se', { id: 'lipSmack' });
-    this.emit('log', 'girlNote', { text: `${e.name}の封印の投げキッスで、唇の印を押されてしまった。${e.name}は、近くにいれば、主人公を呼び出せる（倒せば消える）` });
-  },
-  skillHit(e, pl) {
-    if (pl.skillId === 'scCall' && this.save.currentRun.scCard === e.id) {
-      const t = besideOf(this, e);
-      if (t) this.warpArm(e, t, { label: '呼び出し', delay: 1 });
-    }
-    if (pl.skillId === 'scSend' || pl.skillId === 'scBig') {
-      // 転送：ほかの子（いちばん強い子）の隣へ
-      const others = this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && u !== e && u.foxCloneOf == null);
-      // 2026-12-02：遠くの子のところへは飛ばさない（主人公の近くの子から。いなければ、その子自身のとなり）
-      const hero = this.exp.hero;
-      const md = this.B.warp?.maxDist ?? 5;
-      const to = others.filter((u) => Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty)) <= md).sort((a, b) => b.level - a.level)[0] ?? e;
-      const t = besideOf(this, to);
-      if (t) this.warpArm(e, t, { label: pl.skillId === 'scBig' ? '重役会議への転送' : '転送', delay: 1 });
-      if (pl.skillId === 'scBig') for (const u of others) { u.noticed = true; u.lured = true; }
-    }
-  },
-  killed(e) {
-    if (this.save.currentRun.scCard === e.id) this.save.currentRun.scCard = null;
-  },
-  weights(e, actions, dist) {
-    const card = this.save.currentRun.scCard === e.id;
-    for (const a of actions) {
-      if (a.skillId === 'scCall') a.weight = card && dist >= 3 && !this.save.currentRun.warp ? a.weight * 3 : 0;
-      if (a.skillId === 'scSend') a.weight = dist <= 3 && !this.save.currentRun.warp ? a.weight : 0;
-      if (a.skillId === 'scBig') a.weight = card ? a.weight * 2 : a.weight * 0.2;
-    }
-  }
-};
 
 // ---------------- ミルクのお姉さん（2026-12-02：バブ化に特化。寝落ちは無くした） ----------------
 //   バブ度（'milkMama.baby'。0〜100）：赤ちゃんにされていく度合い。彼女の技・抱っこ・ひざ枕・ベビーサークルでたまる（小さいあいだは smallMul 倍）

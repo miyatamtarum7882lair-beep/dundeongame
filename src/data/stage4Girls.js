@@ -163,21 +163,21 @@ export const STAGE4_TABLE = {
       ['mmCenter', 'おねえさんの包容・永遠のバブ', 'bust', 'center', 'もう、ずっとちいちゃいままでいいのよ……♡']
     ]
   },
-  secretarySucc: {
-    color: '#d040a0', sig: 'ラブレター',
+  secretarySucc: {   // 2026-12-03：爆乳サキュバスに作り直し（秘書の要素は消した。技の ID はそのまま。しくみは girls/stage4/bigBust.js）
+    color: '#ff4fa3', sig: '乳揺れの予告',
     skills: [
-      ['scDoc', '胸もとの書類', 'bust', 'atk', ['こちらに目を通して', 'あら']],
-      ['scDesk', '机の上', 'bust', 'bind', 'お話、しましょう。……机の上で'],
-      ['scStamp', '押印', 'bust', 'single', 'ここに、判を', '胸で押されて、経験値がこぼれる……'],
-      ['scOvertime', '残業', 'mouth', 'single', 'まだ帰さない', '耳もとで、甘くささやかれる……'],
-      ['scSend', '転送', 'bust', 'pose', '別のお部屋へ'],
-      ['scCall', '呼び出し', 'bust', 'pose', 'いらして'],
-      ['scBig', '重役会議', 'bust', 'big', 'みなさん、お集まりください'],
-      ['scAsk', '契約書', 'mouth', 'ask', 'サインを。……ここに。封は、わたくしの唇で'],
-      ['scSig', 'ラブレター', 'mouth', 'sig'],
-      ['scButton', 'はち切れボタン', 'bust', 'alt', 'あら、ボタンが', '弾けたボタンが、ハートになって飛んでくる……'],
-      ['scUlt', '社長室', 'bust', 'ult', 'ここからは、私の時間'],
-      ['scCenter', '淫夢の玉座・永久契約', 'bust', 'center', 'あなたはもう、わたくしのもの。……契約どおりです']
+      ['scDoc', 'たぷたぷビンタ', 'bust', 'atk', ['えいっ♡', 'たぷんっ']],
+      ['scDesk', 'ぱふぱふ埋め', 'bust', 'bind', 'ほぉら、おいで。……谷間で、息して？'],
+      ['scStamp', 'のしかかり乳', 'bust', 'single', 'つぶしちゃお♡', '重たい爆乳が、上からのしかかって、経験値が押し出される……'],
+      ['scOvertime', 'おっぱい催眠', 'bust', 'single', 'ほら、見て。……ゆさ、ゆさ……♡', '目の前で、爆乳がゆっくり揺れる。目が、離せない……'],
+      ['scSend', 'おっぱい封印', 'bust', 'pose', 'スキルなんて、谷間にしまっちゃお♡'],
+      ['scCall', '谷間の呼び声', 'bust', 'pose', 'こっち、おいで？ ……ここ、あいてるよ♡'],
+      ['scBig', '爆乳プレス', 'bust', 'big', 'ぜーんぶ、おっぱいで、しぼってあげる♡'],
+      ['scAsk', 'さわりたい？', 'bust', 'ask', 'さわりたいんでしょ？ ……いいよ、両手で、どうぞ♡'],
+      ['scSig', '乳揺れの予告', 'bust', 'sig'],
+      ['scButton', 'はち切れボタン', 'bust', 'alt', 'あ、ボタンが', '弾けたボタンが、ハートになって飛んでくる……'],
+      ['scUlt', '乳圧の檻', 'bust', 'ult', '左右から、ぎゅーっ♡ ……もう、出られないね'],
+      ['scCenter', '爆乳の玉座・永遠のぱふぱふ', 'bust', 'center', 'ずっと、ここにいていいの。……おっぱいの中に、ずっと♡']
     ]
   },
   latexDoll: {
@@ -337,8 +337,9 @@ function numsOf(kind) {
 const NUMS_OVERRIDE = {
   hmCall: { range: 3, evade: 0.1 },       // お呼び出し（2026-12-02：遠くからは理不尽なので、近くから）
   tmCall: { range: 3, evade: 0.1 },       // 呼び戻し（2026-12-02：近くから）
-  scSend: { range: 2, evade: 0.15 },      // 転送（2026-12-02：となり近くから）
-  scCall: { range: 3, evade: 0.1 },       // 呼び出し（唇の印があれば。2026-12-02：近くから）
+  scSend: { mpRate: 0.03, range: 4, evade: 0.15 },   // おっぱい封印（2026-12-03）
+  scCall: { mpRate: 0.03, range: 5, evade: 0.1 },    // 谷間の呼び声（引き寄せ。2026-12-03）
+  scOvertime: { mpRate: 0.04, range: 3, evade: 0.15 },   // おっぱい催眠（揺らして見せる。吸うより、催眠）
   ofSwap: { range: 6, evade: 0.15 },      // 入れ替え
   bfClone: { mpRate: 0.01, range: 3, evade: 0 },   // 分身の術（2026-12-02：前は射程 1 で、隣にいるときしか使えず、ほとんど出なかった）
   ofClone: { mpRate: 0.01, range: 4, evade: 0 },   // 化かしの分身（同上）
@@ -390,7 +391,7 @@ export const STAGE4_GIRL_CFG = {
     keep: { min: 3, max: 4, notice: 8, teaseChance: 0.18 },   // 2026-12-03：間合いを保つ（お尻シーフのように。近づくと下がる・離れると寄る。ときどき胸を見せて立ち止まる）
     hesit: { chance: 0.6, limpBonus: 0.15, fall: 0.2, min: 0.2, mp: 0.03, slip: 2, weakEvery: 3 },   // 近づいて叩こうとすると、胸でためらわせる（ダメージなし・我慢が削れる・そのあと下がる）
     yarn: { chance: 0.3, max: 2, pinTurns: 1, ear: 15 },   // 毛糸玉の罠：下がるとき、ときどき置いていく。踏むと足がからまり、飛びこんできた胸で押しつけられ、両耳をなめられる
-    lick: { recastSec: 2, aimSec: 1.0, range: 6, tickSec: 0.5, mpRate: 0.02, earSoft: 50, earPer: 2, bothAt: 50, bothMul: 1.6, weakEvery: 4, weakPct: 1, weakFloorMax: 8, limitSpill: 0.2, atkPerSec: 0.015, atkMin: 0.3 } } },   // 2026-12-02：遠隔耳舐め魔法が中心（girls/stage4/earLick.js）。前はご主人様ランク・横取り・おあずけ
+    lick: { recastSec: 2, aimSec: 1.0, range: 6, tickSec: 0.5, mpRate: 0.02, earSoft: 50, earPer: 2, bothAt: 50, bothMul: 1.6, weakEvery: 4, weakPct: 1, weakFloorMax: 8, deepEvery: 6, deepMax: 5, deepWeakMul: 0.5, deepFaster: 0.25, deepFloorAdd: 2, limitSpill: 0.2, atkPerSec: 0.015, atkMin: 0.3 } } },   // 2026-12-02：遠隔耳舐め魔法が中心（girls/stage4/earLick.js）。前はご主人様ランク・横取り・おあずけ
   wetMaid: { body: { bust: true }, wet: { tileTurns: 6, shotWet: 8, skillWet: 10, squeezeMul: 1, spillPer: 35 } },
   skirtMaid: { body: { bust: true, hip: true }, skirt: { peekStep: 15, gazeAt: 30 } },
   maskedNun: { body: { hip: true, bounce: 'back', block: true }, kit: { sinAt: 4, sinDrain: 0.15, lookRange: 4, showBack: 0.45, spillPerSin: 1 } },   // お尻を見てしまった罪（2026-12-01）
@@ -398,7 +399,7 @@ export const STAGE4_GIRL_CFG = {
   tamer: { body: { hip: true, block: true }, kit: { tamePer: 12, afterObey: 40, sitMp: 0.08, trainPer: 0.05, trainMax: 0.3 } },
   hoseOnee: { body: { hip: true }, kit: { restTurns: 4, pinTurns: 2, solePer: 0.2, soleDomainMul: 1.3, traceR: 1, traceTurns: 5, runAt: 0.5, runMul: 1.3, runSolePer: 0.1, homeMul: 1.4, cellar: {} } },   // 2026-12-01 作り直し。2026-12-02：地下室の番人（homeMul：地下室の床にいると技が強い。cellar：牢の数値の上書き。balance.cellar）
   milkMama: { body: { bust: true }, kit: { shrinkTurns: 4, cradleTurns: 6, restMp: 0.04, babyMul: 1, smallMul: 1.5, babyHit: { mmPat: 6, mmShrink: 14, mmBaby: 18, mmWeight: 8, mmSig: 10, mmUlt: 20, mmCenter: 30 }, bindSec: 3, meltSec: 5, askBaby: 25, roomBaby: 8, decay: 3, fussAt: 30, toddleAt: 60, fallAt: 100, drainPer: 0.004, smallAttack: 0.6, fallKeep: 35, smallScale: [0.6, 0.5, 0.42] } },   // 2026-12-02：バブ化に特化（寝落ちは無くした）
-  secretarySucc: { body: { bust: true } },
+  secretarySucc: { body: { bust: true, bounce: 'front' }, kit: { hypno: { near: 3, passive: 4, sway: 24, atk: 6, shot: 12, bind: 7, decay: 5, gazeAt: 45, warnAt: 80, fullAt: 100, keep: 35, pull: 3, gazeTurns: 2, hesitMax: 0.6, stallMax: 0.5, sealTurns: 3, itemsAt: 60, callPull: 3 } } },   // 2026-12-03：爆乳サキュバス（乳催眠。しくみは girls/stage4/bigBust.js）
   latexDoll: { body: { bust: true, bounce: 'front' }, kit: { stickTurns: 3, stickMp: 0.03, rebootHp: 0.4, lureRange: 6, flirtMp: 0.03, flirtDensity: 12, flirtWeak: 0.5, flirtSpill: 0.35 } },   // 同期（2026-12-01 作り直し）
   smugAngel: { body: { bust: true }, kit: { scorePer: 10, zakoAt: 30, lowDrain: 0.4, cageMul: 1.2 } },
   veilDancer: { body: { bust: true, hip: true }, kit: { stageTurns: 6 } },

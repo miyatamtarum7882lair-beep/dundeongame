@@ -50,14 +50,13 @@ const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) t.c.sho
   assert.equal(w1.speed, 1, '速さは変わらない');
 }
 
-// ---- 2026-12-01：秘書の重い投げキッス（口のチャームポイント）・牡丹の狐のお尻を外した ----
+// ---- 2026-12-01：重い一発（2026-12-03：爆乳サキュバスの谷間のハート。胸だけ）・牡丹の狐のお尻を外した ----
 {
   const { charmAttrsOf } = await import('../src/data/charmAttrs.js');
-  assert.ok(charmAttrsOf('secretarySucc').includes('mouth'), '秘書：チャームポイントに口');
+  assert.deepEqual(charmAttrsOf('secretarySucc'), ['bust'], '爆乳サキュバス：チャームポイントは胸だけ');
   assert.ok(!charmAttrsOf('peonyFox').includes('hip'), '牡丹の狐：お尻は無い');
   const D = SHOTS.secretarySucc;
-  assert.equal(D.kind, 'kiss');
-  assert.equal(D.attr, 'mouth');
+  assert.equal(D.attr, 'bust');
   assert.ok(D.heavy && D.everySec >= 5 && D.speedTiles < 2 && D.look.size >= 2 && D.mpRate >= 2 * SHOTS.wetMaid.mpRate, '重い一発：間隔が長く遅い・大きい・よく削る');
   const t = setup('mansion');
   const e = t.exp.spawnEnemy('secretarySucc', t.hero.tx + 3, t.hero.ty, 30);

@@ -7,6 +7,7 @@
 //   割り込める  ：④溜めの大技（2 ターン溜めて大技。溜めの間に叩けば崩れる）⑤仲間を呼ぶ ⑥おめかし（どちらも、その番に叩けば止まる）
 //   狙いが分かる：⑦ポーチを狙っている ⑧逃げようとしている（逃げきると回復）⑨かばう（弱った仲間への攻撃を、代わりに受ける）
 import { chebyshev } from '../dungeon/gridMath.js';
+import { earLickDamaged } from './girls/stage4/earLick.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { styleIdOf } from './enemyStyle.js';
@@ -453,6 +454,7 @@ export const intentPlusMethods = {
 
   /** 主人公の攻撃が当たった：溜め・呼ぶ・おめかしの子は、崩れる */
   onEnemyDamaged(e, dmg) {
+    if (dmg > 0) earLickDamaged(this, e);   // 遠隔耳舐め（2026-12-03）：叩くと途切れる
     if (!(dmg > 0) || !e) return;
     e.hitByHero = true;
     this.escDamaged?.(e);   // 予約を取り消す（combatEscalation.js）

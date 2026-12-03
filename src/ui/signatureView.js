@@ -3,6 +3,8 @@
 //   どれも「見て、避けられる」ように。ピンクとハートが基調。目覚めた子は、金の縁ときらめきで豪華に
 import { STRIKE_PATTERNS, TERRAIN_KINDS, CHARM_LOOK } from '../data/signatures.js';
 import { viewZoom } from './viewZoom.js';
+import { drawShape } from './fxShapes.js';
+import { IMPACTS } from '../data/strikeStyles.js';
 
 const GOLD = '#ffd36b';
 
@@ -168,22 +170,53 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
   for (const k of exp.strikes ?? []) {
     const P = STRIKE_PATTERNS[k.pattern] ?? STRIKE_PATTERNS.area;
     const urgent = k.delay <= 1;
-    const beat = 0.5 + 0.5 * Math.sin(time * (urgent ? 10 : 4));
-    const base = k.real ? 0.1 : urgent ? 0.26 : 0.14;
-    for (const t of k.tiles) {
-      if (!vis(t.x, t.y) || !near(t.x, t.y)) continue;
-      if (!k.fake && !k.real && (soonest.get(`${k.group}:${t.x},${t.y}`) ?? k.delay) < k.delay) continue;   // 先に弾ける波が描く
+    // 2026-12-03：点滅させない。残りが少ないほど、ゆっくり濃くなる（呼吸のような脈）
+    const beat = 0.5 + 0.5 * Math.sin(time * (urgent ? 5 : 2.6));
+    const close = 1 - Math.min(1, (k.delay - 1) / Math.max(1, (k.total ?? k.delay)));   // 0（刻んだばかり）→ 1（次で弾ける）
+    const st = k.style ?? {};
+    const spread = IMPACTS[st.impact]?.spread ?? 'air';
+    const shown = k.tiles.filter((t) => vis(t.x, t.y) && near(t.x, t.y) && (k.fake || k.real || (soonest.get(`${k.group}:${t.x},${t.y}`) ?? k.delay) >= k.delay));
+    const set = new Set(k.tiles.map((t) => `${t.x},${t.y}`));
+    for (const t of shown) {
       const p = tl(t.x, t.y);
-      g.globalAlpha = base + (k.real ? 0.05 : 0.14) * beat;
-      g.fillStyle = k.color;
-      g.fillRect(p.x + 2, p.y + 2, T - 4, T - 4);
-      g.globalAlpha = k.real ? 0.45 : 0.7;
-      g.strokeStyle = k.fake ? '#ffd6ec' : k.color;
-      g.lineWidth = urgent ? 3 : 2;
-      if (k.real) g.setLineDash([3, 4]);
-      g.strokeRect(p.x + 3, p.y + 3, T - 6, T - 6);
-      g.setLineDash([]);
       const c = mid(t.x, t.y);
+      // 床：その子の色。真ん中が濃いグラデーション
+      const grd = g.createRadialGradient(c.x, c.y, 2, c.x, c.y, T * 0.75);
+      grd.addColorStop(0, k.color);
+      grd.addColorStop(1, 'rgba(255, 200, 230, 0)');
+      g.globalAlpha = (k.real ? 0.12 : 0.2 + 0.3 * close) + (k.real ? 0.04 : 0.1) * beat;
+      g.fillStyle = grd;
+      g.fillRect(p.x, p.y, T, T);
+      g.globalAlpha = k.real ? 0.1 : 0.12 + 0.1 * close;
+      g.fillStyle = k.color;
+      g.fillRect(p.x + 1, p.y + 1, T - 2, T - 2);
+      // その子の印（唇・桃・足の裏・手・肉球……）。弾けるのが近いほど、大きく・濃く
+      if (!k.fake) {
+        g.save();
+        g.translate(c.x, c.y + (spread === 'air' ? 0 : 2));
+        g.rotate(Math.sin(time * 1.4 + t.x * 0.7 + t.y) * 0.15);
+        g.globalAlpha = (k.real ? 0.35 : 0.35 + 0.45 * close) * (0.85 + 0.15 * beat);
+        drawShape(g, st.shape ?? 'heart', T * (0.2 + 0.12 * close), k.awake ? GOLD : '#ffffff');
+        g.restore();
+      }
+      // 降る技：落ちてくるものの影が、だんだん大きく
+      if (spread === 'air' && !k.fake && !k.real) {
+        g.globalAlpha = 0.18 + 0.32 * close;
+        g.fillStyle = '#2a0420';
+        g.beginPath();
+        g.ellipse(c.x, c.y + T * 0.18, T * (0.14 + 0.26 * close), T * (0.06 + 0.1 * close), 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      // 床を伝う技・流れる技：さざ波
+      if (spread !== 'air' && !k.fake && !k.real) {
+        g.globalAlpha = 0.3 + 0.3 * close;
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = 1.5;
+        g.beginPath();
+        const ph = (time * (spread === 'liquid' ? 1.2 : 2) + t.x * 0.5 + t.y * 0.3) % 1;
+        g.ellipse(c.x, c.y + 4, T * (0.15 + 0.3 * ph), T * (0.07 + 0.13 * ph), 0, 0, Math.PI * 2);
+        g.stroke();
+      }
       if (k.real) {
         // 本命の印：小さなしっぽ（くるん）
         g.globalAlpha = 0.85;
@@ -193,7 +226,6 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
         g.arc(c.x + 6, c.y + 6, 7, Math.PI * 0.2, Math.PI * 1.6);
         g.stroke();
       } else if (k.pattern === 'timed' || k.order) {
-        // 時限の数字・順に光る番号
         g.globalAlpha = 0.95;
         labelUp(g, B, String(k.delay), c.x, c.y, urgent ? '#ffffff' : '#ffd6ec', Math.round(T * (urgent ? 0.42 : 0.34)));
       } else if (k.reflected || t.reflected) {
@@ -202,12 +234,45 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
         heartPath(g, c.x, c.y + 4, 8);
         g.fill();
       }
-      if (k.charm && !k.real) {
-        // チャームポイントの印（唇・胸・桃・足あと・手）
-        g.globalAlpha = 0.85;
-        labelUp(g, B, CHARM_LOOK[k.charm]?.icon ?? '♥', p.x + T * 0.78, p.y + T * 0.24, '#ffffff', Math.round(T * 0.26));
+      if (t.high) {
+        // 高台から、ひとまわり広く
+        g.globalAlpha = 0.5;
+        g.strokeStyle = GOLD;
+        g.lineWidth = 1.5;
+        g.setLineDash([2, 4]);
+        g.strokeRect(p.x + 5, p.y + 5, T - 10, T - 10);
+        g.setLineDash([]);
       }
       if (k.awake) awakeEdge(g, p.x, p.y, T, time, t.x * 3 + t.y * 7 + k.id);
+      // 縁：となりが予告でない辺だけ、太く光る（範囲の形が、ひと目でわかる）
+      g.save();
+      g.globalAlpha = k.real ? 0.45 : 0.6 + 0.35 * close;
+      g.strokeStyle = k.fake ? '#ffd6ec' : k.awake ? GOLD : k.color;
+      g.lineWidth = urgent ? 4 : 3;
+      g.shadowColor = k.color;
+      g.shadowBlur = 8 + 8 * close;
+      if (k.real) g.setLineDash([3, 4]);
+      g.beginPath();
+      if (!set.has(`${t.x},${t.y - 1}`)) { g.moveTo(p.x, p.y); g.lineTo(p.x + T, p.y); }
+      if (!set.has(`${t.x},${t.y + 1}`)) { g.moveTo(p.x, p.y + T); g.lineTo(p.x + T, p.y + T); }
+      if (!set.has(`${t.x - 1},${t.y}`)) { g.moveTo(p.x, p.y); g.lineTo(p.x, p.y + T); }
+      if (!set.has(`${t.x + 1},${t.y}`)) { g.moveTo(p.x + T, p.y); g.lineTo(p.x + T, p.y + T); }
+      g.stroke();
+      g.restore();
+    }
+    // 高低差で届かないマス：白い点線と「段」（ここは安全）
+    for (const t of k.blocked ?? []) {
+      if (!vis(t.x, t.y) || !near(t.x, t.y)) continue;
+      const p = tl(t.x, t.y);
+      const c = mid(t.x, t.y);
+      g.globalAlpha = 0.55;
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 1.5;
+      g.setLineDash([4, 4]);
+      g.strokeRect(p.x + 4, p.y + 4, T - 8, T - 8);
+      g.setLineDash([]);
+      g.globalAlpha = 0.8;
+      labelUp(g, B, '段', c.x, c.y, '#e8f6ff', Math.round(T * 0.26));
     }
     // 安全地帯の穴：白いハート
     for (const h of k.holes ?? []) {
@@ -245,7 +310,8 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
     if (first && vis(first.x, first.y) && near(first.x, first.y) && firstOf.get(k.group) === k) {
       const c = mid(first.x, first.y);
       g.globalAlpha = 0.95;
-      labelUp(g, B, `${P.mark} ${k.label}${k.fake ? '' : ` あと${k.delay}`}`, c.x, c.y - T * 0.62, k.awake ? GOLD : '#ffd6ec', 13);
+      labelUp(g, B, `${P.mark} ${k.label}${k.fake || IMPACTS[k.style?.impact]?.label === k.label ? '' : `（${IMPACTS[k.style?.impact]?.label ?? '範囲'}）`}`, c.x, c.y - T * 0.78, k.awake ? GOLD : '#ffd6ec', 14);
+      if (!k.fake) labelUp(g, B, `あと ${k.delay}`, c.x, c.y - T * 0.42, k.delay <= 1 ? '#ffffff' : k.color, k.delay <= 1 ? 22 : 18);
     }
   }
 

@@ -186,6 +186,12 @@ export const weaknessMethods = {
       m *= hm > 1 && this.heroAtWall?.() ? 1 + (hm - 1) * 2 : hm;
     }
     if (this.bound?.binders?.length >= 2) m *= weakMul(p, 'crowd');
+    const fh = weakMul(p, 'foxHidden');   // 神隠し癖（もみくちゃの狐）：となりに 2 人以上で効く。4 人なら倍
+    if (fh > 1) {
+      const hero = this.exp?.hero;
+      const n = hero ? this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty)) <= 1).length : 0;
+      if (n >= 2) m *= 1 + (fh - 1) * (n >= 4 ? 2 : 1);
+    }
     if (this.climax?.isAfterglow?.()) m *= weakMul(p, 'afterglow');
     const run = this.save.currentRun;
     const CK = this.B.climaxKinds;

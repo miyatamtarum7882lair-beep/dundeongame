@@ -89,14 +89,14 @@ export const SHOTS = {
     lines: { throw: ['受けとめて♡', 'お腹の子に、ごはん♡'], hit: ['ほら、また育った♡'] },
     streak: { need: 3, act: 'fog', label: 'スライムの霧' }
   },
-  secretarySucc: {   // 2026-12-01：ラブレター → 口づけの投げキッス。一発一発が重い（heavy）
-    label: '封印の投げキッス', kind: 'kiss', grow: 'size', growText: '唇の封印が、もっと大きく・重くなる（大きくなると、まわりにも当たる）',
-    everySec: 6.0, aimSec: 1.1, speedTiles: 1.7, range: 7, mpRate: 0.075, area: 0, attr: 'mouth',
+  secretarySucc: {   // 2026-12-03：爆乳サキュバス。谷間から押し出す、重たいハート（当たると乳催眠がたまる）
+    label: '谷間のハート', kind: 'breath', grow: 'size', growText: '谷間のハートが大きく・重くなる（大きくなると、まわりにも当たる）',
+    everySec: 6.0, aimSec: 1.1, speedTiles: 1.7, range: 7, mpRate: 0.075, area: 0, attr: 'bust',
     heavy: { status: 'gazeLocked', turns: 1, rings: 3 },
-    look: { glyph: '💋', size: 2.0, color: '#d0207a', trail: '#ff9fd0' },
-    se: { throw: 'kittenBlowKiss', fly: 'kissAir', hit: ['deepDrainKiss', 'kissLayer'], heavy: 'thud' },
-    lines: { throw: ['……ちゅっ。受け取りなさい♡', '契約の印です。……唇で、押しますね', '重いですよ？ ……わたくしのキスは'], hit: ['捺印、完了です♡', '……唇の跡、しばらく消えませんよ'] },
-    streak: { need: 3, act: 'pull', label: '呼び出し' }
+    look: { glyph: '♥', size: 2.2, color: '#ff4fa3', trail: '#ffd6ec' },
+    se: { throw: 'heartPop', fly: 'closeBreath', hit: ['pafuDrain', 'heartPop'], heavy: 'thud' },
+    lines: { throw: ['谷間から、どうぞ♡', 'むぎゅっ……えいっ♡', '重たいよ？ ……わたしのハート'], hit: ['当たったね♡ ……目、とろんってしてる', 'ほら、もっと胸を見て？'] },
+    streak: { need: 3, act: 'pull', label: '谷間の呼び声' }
   },
 
   veilDancer: {

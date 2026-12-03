@@ -78,17 +78,7 @@ const K = GIRL_KITS;
   assert.ok(t.c.bound || chebyshev(e.tx, e.ty, t.hero.tx, t.hero.ty) > 2, 'ごほうびを拾うと、捕まる（隣にいれば）');
   assert.ok(K.tamer.drainMul.call(t.c, e, 'tmPat') > 1, '同じ技ほど効く（条件反射）');
 }
-// ---- 秘書：封印の投げキッスで唇の印。印があれば呼び出し ----
-{
-  const t = setup();
-  const e = t.exp.spawnEnemy('secretarySucc', t.hero.tx + 4, t.hero.ty, 30);
-  K.secretarySucc.shotHit.call(t.c, e);
-  assert.equal(t.run.scCard, e.id, '唇の印');
-  K.secretarySucc.skillHit.call(t.c, e, { skillId: 'scCall' });
-  assert.ok(t.run.warp, '呼び出しの予告');
-  K.secretarySucc.killed.call(t.c, e);
-  assert.equal(t.run.scCard, null, '倒すと印は消える');
-}
+// （秘書のサキュバスは、2026-12-03 に爆乳サキュバスへ作り直し：tools/test-big-bust.mjs）
 // ---- ミルクのお姉さん（2026-12-02：バブ化に特化）：小さくして、バブ度をためる。ベビーサークルでは寝落ちしない ----
 {
   const t = setup();

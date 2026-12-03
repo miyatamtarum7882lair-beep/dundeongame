@@ -63,14 +63,14 @@ for (const E of mine) {
   if (E.id === 'maidService') assert.ok((run.relics ?? []).some((r) => r.id === 'servantCollar'), '召使いの首輪');
   if (E.id === 'puppetDance') assert.ok((run.relics ?? []).some((r) => r.id === 'goldAnklet'), '金の足輪');
 }
-// 呼び出し：秘書のそばへ
+// 採点と谷間：爆乳サキュバスのそばへ
 {
   const t = setup();
   const a = t.exp.spawnEnemy('smugAngel', t.hero.tx + 1, t.hero.ty, 20);
   const b = t.exp.spawnEnemy('secretarySucc', t.hero.tx - 4, t.hero.ty, 20);
   t.c.hs.mp = 100000;
   t.c.comboAttack(a, b);
-  assert.ok(Math.max(Math.abs(t.hero.tx - b.tx), Math.abs(t.hero.ty - b.ty)) <= 1, '秘書のそばへ、呼び出された');
+  assert.ok(Math.max(Math.abs(t.hero.tx - b.tx), Math.abs(t.hero.ty - b.ty)) <= 1, '爆乳サキュバスのそばへ、運ばれた');
 }
 // ---- 湧き：片方が出ると、相方を連れてくる ----
 {

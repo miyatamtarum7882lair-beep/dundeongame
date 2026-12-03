@@ -240,6 +240,46 @@ export const SHAPES = {
   flame(g, s) {
     scaled(g, s, () => g.fill(FLAME));
   },
+  // 2026-12-03：桃（お尻）・足の裏・手（予告の技の印。data/strikeStyles.js）
+  peach(g, s) {
+    scaled(g, s, () => {
+      g.beginPath();
+      g.arc(-0.42, 0.15, 0.62, 0, Math.PI * 2);
+      g.arc(0.42, 0.15, 0.62, 0, Math.PI * 2);
+      g.fill();
+      g.globalAlpha *= 0.6;
+      g.beginPath();
+      g.ellipse(0.25, -0.72, 0.32, 0.14, -0.5, 0, Math.PI * 2);
+      g.fill();
+    });
+  },
+  sole(g, s) {
+    scaled(g, s, () => {
+      g.beginPath();
+      g.ellipse(0, 0.2, 0.42, 0.72, 0, 0, Math.PI * 2);
+      g.fill();
+      for (const [x, y, r] of [[-0.34, -0.66, 0.16], [-0.12, -0.8, 0.14], [0.1, -0.82, 0.13], [0.3, -0.74, 0.12], [0.46, -0.6, 0.1]]) {
+        g.beginPath();
+        g.arc(x, y, r, 0, Math.PI * 2);
+        g.fill();
+      }
+    });
+  },
+  hand(g, s) {
+    scaled(g, s, () => {
+      g.beginPath();
+      g.ellipse(0, 0.3, 0.5, 0.48, 0, 0, Math.PI * 2);
+      g.fill();
+      for (const [x, h] of [[-0.36, 0.62], [-0.12, 0.78], [0.12, 0.76], [0.35, 0.6]]) {
+        g.beginPath();
+        g.roundRect(x - 0.1, 0.1 - h, 0.2, h, 0.1);
+        g.fill();
+      }
+      g.beginPath();
+      g.ellipse(-0.58, 0.18, 0.12, 0.32, -0.7, 0, Math.PI * 2);
+      g.fill();
+    });
+  },
   // 速さの向きに伸びた光の筋（rotate は呼び出し側で速度の向きに合わせる）
   streak(g, s) {
     g.beginPath();
@@ -310,7 +350,18 @@ export function drawGlyphCore(g, style, r) {
     case 'talisman':
     case 'chain':
     case 'flame':
-    case 'bat': {
+    case 'bat':
+    case 'lips':
+    case 'peach':
+    case 'sole':
+    case 'hand':
+    case 'star':
+    case 'drop':
+    case 'feather':
+    case 'note':
+    case 'card':
+    case 'petal':
+    case 'fang': {
       // 必殺技の紋様：その子らしい形を、魔法陣の中心に薄く
       g.globalAlpha *= 0.55;
       g.fillStyle = g.strokeStyle;

@@ -3,6 +3,7 @@
 // 画面には依存しない。演出は 'fx' / 'anim' / 'se' / 'log' / 'learning' / 'persist' のイベントで外へ渡す。
 // メソッドの多くは combat*.js に分けてあり、末尾の mixin で Combat.prototype へ取り込む。
 import { Emitter } from '../core/util.js';
+import { earLickTurnEnd } from './girls/stage4/earLick.js';
 import { fallLevelOf } from '../data/corruption.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { chebyshev } from '../dungeon/gridMath.js';
@@ -448,6 +449,7 @@ export class Combat extends Emitter {
     this.terrainTurn?.();   // ステージ 1 の地形（牢の格子の手）
     this.comboTurn?.();     // 女の子の組：ハートの檻・嫉妬・「♥組」の札（combatGirlCombo.js）
     this.girlEach('turnEnd');   // 女の子ごとのしくみ（battle/girls/*.js）
+    earLickTurnEnd(this);   // 遠隔耳舐め：耳とろけが戻る（2026-12-03。だれが使っても）
     this.releaseTurn();   // 暴発のあと：出しきりの誘い・負けぐせのある子の誘い（combatRelease.js）
     this.aftermathTurn();   // 勇者の力の印が、薄れていく（combatAftermath.js）
     this.spillPickTurn();   // 踏みこぼし：女の子が、こぼれ経験値を拾う（combatSpill.js）

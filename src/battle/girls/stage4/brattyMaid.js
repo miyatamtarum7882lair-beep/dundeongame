@@ -19,7 +19,7 @@
 import { webCfg } from '../../skillTree.js';
 import { STAGE4_DIALOGUE } from '../../../data/dialogue/stage4.js';
 import { pick } from '../common.js';
-import { lickRealtime, lickEnd, lickAim, lickBoth, earOf, earUp, EAR, lickAttackMul } from './earLick.js';
+import { registerLickHook, lickEnd, lickAim, lickBoth, earOf, earUp, EAR } from './earLick.js';
 import { DIRS8, canStep, chebyshev } from '../../../dungeon/gridMath.js';
 import { ATTR_WEAKNESS } from '../../../data/weaknesses.js';
 
@@ -209,6 +209,12 @@ export function pickBrattyBait(c, pk) {
   if (pk.exp > 0) c.heroRegainExp?.(pk.exp);
 }
 
+// 遠隔耳舐め魔法（2026-12-03：毎フレームの処理は combatGirls.girlRealtime → earLick.earLickRealtime）。なめるたびに：両耳・ざこ実況
+registerLickHook(ID, (c, e) => {
+  if (c.bmLick?.wantBoth) { c.bmLick.wantBoth = false; lickBoth(c, e); }
+  if (earOf(c) >= (cfg(c).zakoAt ?? 70)) zakoCall(c, e);
+});
+
 export const brattyMaidKit = {
   id: ID,
 
@@ -217,13 +223,6 @@ export const brattyMaidKit = {
     return keepDistance(this, e);
   },
 
-  /** リアルタイム：遠隔耳舐め魔法（なめるたびに、耳とろけ。ざこ実況を見る） */
-  realtime(dt) {
-    lickRealtime(this, dt, (c, e) => {
-      if (c.bmLick?.wantBoth) { c.bmLick.wantBoth = false; lickBoth(c, e); }
-      if (earOf(c) >= (cfg(c).zakoAt ?? 70)) zakoCall(c, e);
-    });
-  },
 
   skillHit(e, pl) {
     const C = cfg(this);
@@ -262,11 +261,6 @@ export const brattyMaidKit = {
   },
 
   /** なめられていないと、耳とろけが戻る */
-  turnEnd() {
-    if (this.bmLick?.phase === 'lick' || earOf(this) <= 0) return;
-    const seen = this.exp.units.some((u) => u.speciesId === ID && u.hp > 0 && this.exp.map.isVisible(u.tx, u.ty));
-    earUp(this, -(cfg(this).decay ?? 3) * (seen ? 1 : 2));
-  },
 
   /** 耳とろけ zakoAt から：主人公の攻撃を、ひらりとよける */
   defendSelf(e) {
@@ -279,11 +273,6 @@ export const brattyMaidKit = {
     return { dodge: true };
   },
 
-  /** 力が抜ける：耳をなめられた秒数だけ、だれを叩いても弱い（彼女がいる階のあいだ） */
-  defendOther() {
-    const m = lickAttackMul(this);
-    return m < 1 ? { mul: m } : null;
-  },
 
   /** 耳とろけが高いほど、吸う量が増える */
   drainMul() {

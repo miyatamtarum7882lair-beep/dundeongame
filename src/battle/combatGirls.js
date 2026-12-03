@@ -28,6 +28,7 @@
 //     skillGate(e, skillId, flags)  技の直前。false なら、その技はやめる（useSkill）
 //   たまっていくもの（meter）：save.currentRun.girlMeters（画面の表示は data/girlMeters.js）
 import { GIRL_KITS } from './girls/index.js';
+import { earLickRealtime, lickAttackMul } from './girls/stage4/earLick.js';
 import { STAGE1_WEB_MILESTONES } from '../data/stage1Rework.js';
 import { treeEffects, webSkillMul } from './skillTree.js';
 import { SKILL_DEFS } from '../data/skills.js';
@@ -63,11 +64,19 @@ export const girlMethods = {
   /** リアルタイム（毎フレーム、ゲーム内の秒）：その場にいる子の realtime（むちむちギャルの「このままでいいの？」など） */
   girlRealtime(dt) {
     if (!(dt > 0)) return;
-    for (const kit of this.girlKitsHere()) kit.realtime?.call(this, dt);
+    const paused = this.rangedPaused();   // 2026-12-03：技を受けているあいだは、遠くからのリアルタイムの攻撃は止まる
+    for (const kit of this.girlKitsHere()) if (!(paused && kit.rangedRealtime)) kit.realtime?.call(this, dt);
+    earLickRealtime(this, dt, paused);   // 遠隔耳舐め（止まっても、なめている音は鳴り続ける）
     this.earLockRealtime?.(dt);   // 耳拘束（combatEarLock.js）
-    this.shotsUpdate?.(dt);       // リアルタイムの遠距離攻撃（combatShots.js）
-    this.trapRealtime?.(dt);      // ハートの檻・口づけの像（2026-12-01。combatTrapHarvest.js）
-    this.districtRealtime?.(dt);  // 地下のクラブのスポットライト（combatDistrict.js）
+    if (!paused) this.shotsUpdate?.(dt);       // リアルタイムの遠距離攻撃（combatShots.js）。止まるあいだは、飛んでいる弾も宙で止まる
+    this.trapRealtime?.(dt, paused);      // ハートの檻・口づけの像（2026-12-01。combatTrapHarvest.js）
+    if (!paused) this.districtRealtime?.(dt);  // 地下のクラブのスポットライト（combatDistrict.js）
+  },
+
+  /** 技を受けているあいだか（技の演出・拘束・シーン・選択・絶頂）：遠くからのリアルタイムの攻撃を止める（2026-12-03） */
+  rangedPaused() {
+    return Boolean(this.director?.busy?.() || this.bound || this.solo || this.choice || this.sandwich || this.defeated
+      || this.climax?.isClimax?.() || this.climax?.isAfterglow?.());
   },
 
   /** 主人公が壁ぎわにいる（まわり 8 マスで通れるのが、お尻シーフの wallAt 以下） */
@@ -192,6 +201,8 @@ export const girlMethods = {
       if (!m) continue;
       out = { ...(out ?? {}), dodge: Boolean(out?.dodge || m.dodge), mul: (out?.mul ?? 1) * (m.mul ?? 1) };
     }
+    const lick = lickAttackMul(this);   // 力が抜ける：耳をなめられた秒数だけ、だれを叩いても弱い（その階のあいだ。だれになめられても）
+    if (lick < 1) out = { ...(out ?? {}), mul: (out?.mul ?? 1) * lick };
     return out;
   },
 

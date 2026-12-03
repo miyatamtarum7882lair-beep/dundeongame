@@ -22,7 +22,7 @@ export const GIRL_BEG = {
     refuse: { chance: 0.4, mode: 'spill', line: 'おねだり？ ……ふふ、足の裏でこぼしてからね' } },
   milkMama: { label: 'ちいちゃくなって、ママの胸で', desc: '小さくされてから、胸でとろかされて果てる', kind: 'bind', skillId: 'mmMelt', pre: [{ do: 'shrink', turns: 6 }],
     refuse: { chance: 0.4, mode: 'carry', line: 'あらあら、おねだりでちゅか？ ……その前に、ママと一緒にお引っ越しね♡' } },
-  secretarySucc: { label: '秘書室で、残業させて', desc: '机に押さえつけられて、残業のまま果てる', kind: 'bind', skillId: 'scDesk' },
+  secretarySucc: { label: '谷間に、埋めて', desc: 'ぱふぱふ埋めのまま、爆乳の谷間で果てる', kind: 'bind', skillId: 'scDesk' },
   latexDoll: { label: 'ラバーで、全身ぴったり包んで', desc: '全身を吸いつかれて、吸い出されて果てる', kind: 'bind', skillId: 'lxVacuum' },
   smugAngel: { label: 'ざこ認定のまま、果てさせて', desc: '点数を 0 点にされて、天使の大技で果てる', kind: 'skill', skillId: 'saBig', pre: [{ do: 'meter', key: 'smugAngel.score', n: 100, max: 100 }],
     refuse: { chance: 0.6, mode: 'spill', line: 'おねだり？ ぷぷっ、ざーこ♡ ……減点。こぼしてなさい' } },

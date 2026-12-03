@@ -4,6 +4,8 @@
 
 import { SYNERGY_KINDS } from '../data/enemySynergies.js';
 import { viewZoom } from './viewZoom.js';
+import { drawShape } from './fxShapes.js';
+import { foxDoomView, DOOM_NAME } from '../battle/girls/stage4/foxDoom.js';
 
 // 半 3D の傾き（2026-12-02）：文字は縮みを打ち消して、まっすぐ
 //   遠近（2026-12-02）：地面の絵の中の文字は、画面に、あとから（そのときの書き方を写しておく）
@@ -344,6 +346,80 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
       g.fill();
       g.restore();
     }
+  }
+
+  // 9. もみくちゃの狐の「神隠しもみくちゃ」（2026-12-03）：主人公の前後左右に、狐の胸の印。数えるほど濃く、大きく（点滅しない）
+  const doom = foxDoomView(combat);
+  if (doom && exp.hero) {
+    const hero = exp.hero;
+    const k = 1 - (doom.left - 1) / Math.max(1, doom.total);   // 0 → 1（次で弾ける）
+    const beat = 0.5 + 0.5 * Math.sin(time * (doom.left <= 1 ? 4.5 : 2.2));
+    const hc = fx.toScreenRaw(hero.tx * T + T / 2, hero.ty * T + T / 2);
+    // 囲いの輪：数えるほど、主人公へ縮む
+    g.save();
+    g.globalAlpha = 0.45 + 0.4 * k;
+    g.strokeStyle = '#ff5fae';
+    g.lineWidth = 3 + 3 * k;
+    g.shadowColor = '#ff5fae';
+    g.shadowBlur = 10 + 10 * k;
+    g.setLineDash([10, 8]);
+    g.lineDashOffset = -time * 20;
+    g.beginPath();
+    g.arc(hc.x, hc.y, T * (2.6 - 1.1 * k), 0, Math.PI * 2);
+    g.stroke();
+    g.setLineDash([]);
+    g.restore();
+    for (const t of doom.tiles) {
+      if (!vis(t.x, t.y)) continue;
+      const p = tl(t.x, t.y);
+      const c = fx.toScreenRaw(t.x * T + T / 2, t.y * T + T / 2);
+      const grd = g.createRadialGradient(c.x, c.y, 2, c.x, c.y, T * 0.8);
+      grd.addColorStop(0, '#ff5fae');
+      grd.addColorStop(1, 'rgba(255, 95, 174, 0)');
+      g.globalAlpha = 0.25 + 0.45 * k + 0.1 * beat;
+      g.fillStyle = grd;
+      g.fillRect(p.x, p.y, T, T);
+      g.globalAlpha = 0.7 + 0.25 * k;
+      g.strokeStyle = doom.left <= 1 ? '#ffffff' : '#ffd36b';
+      g.lineWidth = 2 + 2 * k;
+      g.strokeRect(p.x + 3, p.y + 3, T - 6, T - 6);
+      // 狐の分身が立つ印：胸（ハートふたつ）と、しっぽの炎
+      g.save();
+      g.translate(c.x, c.y + 2);
+      g.globalAlpha = 0.5 + 0.45 * k;
+      drawShape(g, 'heart', T * (0.16 + 0.14 * k), '#ffffff');
+      g.translate(T * 0.2, -T * 0.18);
+      drawShape(g, 'flame', T * (0.08 + 0.06 * k), '#ffd36b');
+      g.restore();
+    }
+    // 残り：主人公の足もとの手前に、大きく
+    g.globalAlpha = 0.95;
+    g.font = `bold ${doom.left <= 1 ? 26 : 20}px ${B.ui.fontFamily}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineWidth = 5;
+    g.strokeStyle = 'rgba(40, 0, 30, 0.9)';
+    const label = `${DOOM_NAME}　あと ${doom.left}`;
+    textUp(g, 'strokeText', label, hc.x, hc.y + T * 1.55);
+    g.fillStyle = doom.left <= 1 ? '#ffffff' : '#ff8fc8';
+    textUp(g, 'fillText', label, hc.x, hc.y + T * 1.55);
+    g.font = `bold 13px ${B.ui.fontFamily}`;
+    const sub = `本体を叩く（${doom.hits}/${doom.breakHits}）・${doom.escape} マスより遠くへ`;
+    textUp(g, 'strokeText', sub, hc.x, hc.y + T * 1.95);
+    g.fillStyle = '#ffd6ec';
+    textUp(g, 'fillText', sub, hc.x, hc.y + T * 1.95);
+    // 本体の目印：足もとの金の輪
+    const o = doom.owner;
+    if (vis(o.tx, o.ty)) {
+      const oc = fx.toScreenRaw(o.tx * T + T / 2, o.ty * T + T / 2);
+      g.globalAlpha = 0.6 + 0.3 * beat;
+      g.strokeStyle = '#ffd36b';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.ellipse(oc.x, oc.y + T * 0.3, T * 0.5, T * 0.22, 0, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
   }
 
   viewZoom.groundEnd(g0, g);

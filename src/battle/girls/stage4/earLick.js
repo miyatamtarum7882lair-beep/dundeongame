@@ -13,17 +13,34 @@
 //     耳とろけ 100（耳イキ）：限界のあいだ（我慢が尽きて限界に入ったら）、耳だけで果てる（その子のシーン）。それまでは、果てない
 //     限界のあいだは、ときどき経験値がこぼれる
 //   耳元のキスの録音（口の拘束と同じ）が、なめられている耳から流れる（main.js の updateKissBindStreams が c.bmLick を見る）
+//   2026-12-03：何人もが使う（data/earLickers.js。同時になめるのは 1 人）。毎フレーム 1 回だけ、combatGirls.girlRealtime から呼ぶ（earLickRealtime）
+//     技を受けているあいだ（拘束・シーン・技の演出）は、魔法は止まる（詠唱も、削るのも）。なめている音は、鳴り続ける
 import { STAGE4_DIALOGUE } from '../../../data/dialogue/stage4.js';
 import { webCfg } from '../../skillTree.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { pick, addMeter } from '../common.js';
+import { EAR_LICKERS } from '../../../data/earLickers.js';
 
 const ID = 'brattyMaid';
 export const EAR = `${ID}.ear`;
 const SYS = STAGE4_DIALOGUE[ID].sys;
-const say = (c, e, key) => { if (SYS[key] && c.exp.units.includes(e)) c.speak(e, pick(SYS[key])); };
+const linesOf = (e) => (e?.speciesId && e.speciesId !== ID ? EAR_LICKERS[e.speciesId]?.lines ?? {} : SYS);
+const say = (c, e, key) => { const L = linesOf(e)[key]; if (L && c.exp.units.includes(e)) c.speak(e, pick(L)); };
 const kitCfg = (c) => webCfg(c.p, ID, c.B)?.kit ?? {};
-const lickCfg = (c) => kitCfg(c).lick ?? {};
+/** その子の魔法の数値：ネコメイドの kit.lick ＋ data/earLickers.js ＋ その子のスキルウェブの kit.lick */
+const lickCfg = (c, sp = c.bmLick?.species ?? ID) => {
+  const base = kitCfg(c).lick ?? {};
+  if (sp === ID) return base;
+  return { ...base, ...(EAR_LICKERS[sp]?.lick ?? {}), ...(webCfg(c.p, sp, c.B)?.kit?.lick ?? {}) };
+};
+const colOf = (e) => EAR_LICKERS[e?.speciesId]?.color ?? '#ff5fa8';
+const sfxOf = (e) => EAR_LICKERS[e?.speciesId]?.sfx ?? LICK_SFX;
+const nameOf = (e) => EAR_LICKERS[e?.speciesId]?.name ?? '遠隔耳舐め魔法';
+/** 遠隔耳舐めを使う子か */
+export const isEarLicker = (e) => Boolean(e?.kind === 'enemy' && EAR_LICKERS[e.speciesId]);
+const HOOKS = {};
+/** なめるたびの、その子のしくみ（生意気なネコメイド：両耳・ざこ実況） */
+export function registerLickHook(sp, fn) { HOOKS[sp] = fn; }
 const LICK_SFX = ['ぺろ♡', 'れろ……', 'ちゅぷ♡', 'ぺろぺろ', 'はむっ♡', 'れろれろ……', 'じゅる……♡', 'ちゅぱ♡'];
 const COL = '#ff5fa8';
 const OTHER = { R: 'L', L: 'R' };
@@ -43,7 +60,7 @@ export function lickedEars(c) {
 function lickable(c, e, extra = 0) {
   const hero = c.exp.hero;
   return Boolean(hero && e && e.hp > 0 && c.exp.units.includes(e) && !e.dormant && !e.seated && !e.caged && !e.bonding &&
-    c.exp.map.isVisible(e.tx, e.ty) && chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= (lickCfg(c).range ?? 6) + extra);
+    c.exp.map.isVisible(e.tx, e.ty) && chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= (lickCfg(c, e.speciesId).range ?? 6) + extra);
 }
 /** 彼女のいる側の耳（画面の左右。真上・真下なら、どちらか） */
 function earSide(c, e) {
@@ -71,17 +88,17 @@ export function lickAttackMul(c) {
 
 /** 詠唱を始める（fast：技「耳かして？」など、すぐに届く） */
 export function lickAim(c, e, { fast = false } = {}) {
-  const L = lickCfg(c);
+  const L = lickCfg(c, e.speciesId);
   const side = earSide(c, e);
-  c.bmLick = { owner: e.id, phase: 'aim', t: 0, side, tick: 0, n: 0, sec: 0, both: false, aim: fast ? 0.35 : L.aimSec ?? 1.0 };
+  c.bmLick = { owner: e.id, species: e.speciesId, phase: 'aim', t: 0, side, tick: 0, n: 0, sec: 0, both: false, aim: fast ? 0.35 : L.aimSec ?? 1.0 };
   const m = mouthPoint(c, e);
   const ear = earPoint(c, side);
   const aim = c.bmLick.aim;
-  c.fx({ type: 'ring', x: m.x, y: m.y, r: 24, color: COL, width: 3, alpha: 0.9, life: aim });
-  c.fx({ type: 'swirl', x: m.x, y: m.y, shapes: ['heart', 'lips'], colors: [COL, '#ffd6ec'], count: 12, r0: 40, r1: 4, turns: 1, life: aim, size: [3, 7], glow: true });
-  c.fx({ type: 'telegraph', from: m, to: ear, color: COL, width: 3, alpha: 0.6, life: aim });
-  c.fx({ type: 'ring', x: ear.x, y: ear.y, r: 20, color: COL, width: 2, alpha: 0.85, life: aim });
-  c.fx({ type: 'callout', x: m.x, y: c.head(e).y - 44, text: '耳舐めの魔法……♡', color: COL, size: 17, life: aim + 0.3, rise: 4 });
+  c.fx({ type: 'ring', x: m.x, y: m.y, r: 24, color: colOf(e), width: 3, alpha: 0.9, life: aim });
+  c.fx({ type: 'swirl', x: m.x, y: m.y, shapes: ['heart', 'lips'], colors: [colOf(e), '#ffd6ec'], count: 12, r0: 40, r1: 4, turns: 1, life: aim, size: [3, 7], glow: true });
+  c.fx({ type: 'telegraph', from: m, to: ear, color: colOf(e), width: 3, alpha: 0.6, life: aim });
+  c.fx({ type: 'ring', x: ear.x, y: ear.y, r: 20, color: colOf(e), width: 2, alpha: 0.85, life: aim });
+  c.fx({ type: 'callout', x: m.x, y: c.head(e).y - 44, text: `${nameOf(e)}……♡`, color: colOf(e), size: 17, life: aim + 0.3, rise: 4 });
   c.emit('se', { id: 'catBreath', tx: e.tx, ty: e.ty, gain: 0.85 });
   say(c, e, 'lickCast');
 }
@@ -92,10 +109,10 @@ export function lickBoth(c, e) {
   if (cur?.phase !== 'lick' || cur.both) return false;
   cur.both = true;
   const ear = earPoint(c, OTHER[cur.side]);
-  if (seenBy(c, e)) c.fx({ type: 'beam', from: mouthPoint(c, e), to: ear, color: COL, width: 5, life: 0.4 });
-  c.fx({ type: 'burst', x: ear.x, y: ear.y, shapes: ['lips', 'heart'], colors: [COL, '#ffd6ec', '#ffffff'], count: 16, speed: [40, 130], size: [5, 9], life: 0.8, gravity: -20, glow: true });
-  c.fx({ type: 'wash', color: COL, alpha: 0.26, mode: 'edge', life: 1.2, inSec: 0.05 });
-  c.fx({ type: 'callout', x: c.body(c.exp.hero).x, y: c.head(c.exp.hero).y - 124, text: '両耳を、なめられている……♡', color: COL, size: 22, life: 2.0, wobble: 0.08 });
+  if (seenBy(c, e)) c.fx({ type: 'beam', from: mouthPoint(c, e), to: ear, color: colOf(e), width: 5, life: 0.4 });
+  c.fx({ type: 'burst', x: ear.x, y: ear.y, shapes: ['lips', 'heart'], colors: [colOf(e), '#ffd6ec', '#ffffff'], count: 16, speed: [40, 130], size: [5, 9], life: 0.8, gravity: -20, glow: true });
+  c.fx({ type: 'wash', color: colOf(e), alpha: 0.26, mode: 'edge', life: 1.2, inSec: 0.05 });
+  c.fx({ type: 'callout', x: c.body(c.exp.hero).x, y: c.head(c.exp.hero).y - 124, text: '両耳を、なめられている……♡', color: colOf(e), size: 22, life: 2.0, wobble: 0.08 });
   c.emit('earKissMark', { side: 'L' });
   c.emit('earKissMark', { side: 'R' });
   c.emit('log', 'girlNote', { text: `${e.name}の耳舐め魔法が、両耳に届いた（我慢が多く削られる）` });
@@ -111,11 +128,11 @@ function lickStart(c, e) {
   cur.tick = 0;
   const ear = earPoint(c, cur.side);
   const name = earName(cur.side);
-  c.fx({ type: 'beam', from: mouthPoint(c, e), to: ear, color: COL, width: 6, life: 0.45 });
-  c.fx({ type: 'burst', x: ear.x, y: ear.y, shapes: ['lips', 'heart'], colors: [COL, '#ffd6ec', '#ffffff'], count: 18, speed: [40, 140], size: [5, 10], life: 0.8, gravity: -20, glow: true });
-  c.fx({ type: 'ring', x: ear.x, y: ear.y, r: 34, color: COL, width: 4, alpha: 0.9, life: 0.6 });
-  c.fx({ type: 'wash', color: COL, alpha: 0.26, mode: cur.side === 'R' ? 'right' : 'left', life: 1.0, inSec: 0.05 });
-  c.fx({ type: 'callout', x: c.body(c.exp.hero).x, y: c.head(c.exp.hero).y - 100, text: name + '耳を、遠くからなめられている……', color: COL, size: 19, life: 1.8, wobble: 0.06 });
+  c.fx({ type: 'beam', from: mouthPoint(c, e), to: ear, color: colOf(e), width: 6, life: 0.45 });
+  c.fx({ type: 'burst', x: ear.x, y: ear.y, shapes: ['lips', 'heart'], colors: [colOf(e), '#ffd6ec', '#ffffff'], count: 18, speed: [40, 140], size: [5, 10], life: 0.8, gravity: -20, glow: true });
+  c.fx({ type: 'ring', x: ear.x, y: ear.y, r: 34, color: colOf(e), width: 4, alpha: 0.9, life: 0.6 });
+  c.fx({ type: 'wash', color: colOf(e), alpha: 0.26, mode: cur.side === 'R' ? 'right' : 'left', life: 1.0, inSec: 0.05 });
+  c.fx({ type: 'callout', x: c.body(c.exp.hero).x, y: c.head(c.exp.hero).y - 100, text: name + '耳を、遠くからなめられている……', color: colOf(e), size: 19, life: 1.8, wobble: 0.06 });
   c.emit('earKissMark', { side: cur.side });
   c.emit('log', 'girlNote', { text: `${e.name}の遠隔耳舐め魔法：${name}耳をなめられている。ずっと続く（彼女を叩くか、見えないところ・遠くへ離れると途切れる。途切れても、またかけ直してくる）` });
   say(c, e, 'lickHit');
@@ -147,7 +164,7 @@ export function lickEnd(c, e, how) {
 function earClimax(c, e) {
   if (c.bound || c.solo || c.defeated || !c.exp.units.includes(e)) return;
   const hb = c.body(c.exp.hero);
-  c.fx({ type: 'callout', x: hb.x, y: c.head(c.exp.hero).y - 140, text: '耳だけで……果てさせられる', color: COL, size: 26, life: 2.2, wobble: 0.12 });
+  c.fx({ type: 'callout', x: hb.x, y: c.head(c.exp.hero).y - 140, text: '耳だけで……果てさせられる', color: colOf(e), size: 26, life: 2.2, wobble: 0.12 });
   c.emit('log', 'girlNote', { text: `${e.name}に、耳をなめられただけで果てた（耳イキ）` });
   say(c, e, 'earClimax');
   c.bmLick = null;
@@ -155,9 +172,36 @@ function earClimax(c, e) {
   c.later(0.6, () => {
     if (c.bound || c.solo || c.defeated || !c.exp.units.includes(e)) return;
     c.begging = true;   // 限界の決まりの外（耳イキ：その子が、耳だけで果てさせる）
-    try { c.startSoloScene([e], { skillName: '耳舐め魔法', kind: 'skill', caption: '耳だけで、果てさせられる' }); } finally { c.begging = false; }
+    try { c.startSoloScene([e], { skillName: nameOf(e), kind: 'skill', caption: '耳だけで、果てさせられる' }); } finally { c.begging = false; }
   });
 }
+
+// 継続の深さ（2026-12-03）：途切れずになめられ続けた秒数で、段が上がる（deepEvery 秒ごと。deepMax まで）。
+//   段が上がるほど：舌のビーム・ハート・擬音・画面のふちが濃く大きく／耳のまわりに、ハートが渦を巻く／音に「くちゅくちゅ」が重なる（main.js）／
+//   永続デバフ「耳が弱い」が、早く（間隔 ÷(1 + deepFaster×段)）・多く（量 ×(1 + deepWeakMul×段)）・1 つの階で多くまで（+deepFloorAdd×段）たまる
+export const DEEP_NAMES = ['', 'ぺろぺろ', 'とろとろ', 'ぐちゅぐちゅ', '耳の奥まで', '脳まで、とろける'];
+export function lickDeep(c) {
+  const cur = c?.bmLick;
+  if (!cur || cur.phase !== 'lick') return 0;
+  const L = lickCfg(c);
+  return Math.min(L.deepMax ?? 5, Math.floor((cur.sec ?? 0) / (L.deepEvery ?? 6)));
+}
+
+/** 段が上がった：大きく知らせる */
+function deepUp(c, e, d) {
+  const hero = c.exp.hero;
+  const hb = c.body(hero);
+  const col = colOf(e);
+  const L = lickCfg(c);
+  c.fx({ type: 'callout', x: hb.x, y: c.head(hero).y - 120 - 6 * d, text: `耳舐め 継続 ${d} 段――${DEEP_NAMES[d] ?? ''}`, color: d >= (L.deepMax ?? 5) ? '#ffffff' : col, size: 18 + 2 * d, life: 2.0, wobble: 0.04 + 0.02 * d });
+  c.fx({ type: 'swirl', x: hb.x, y: c.head(hero).y + 4, shapes: ['lips', 'heart', 'heartLine'], colors: [col, '#ffd6ec', '#ffffff'], count: 14 + 8 * d, r0: 30 + 10 * d, r1: 6, turns: 1 + 0.3 * d, life: 1.1, size: [4, 7 + d], glow: true });
+  c.fx({ type: 'wash', color: col, alpha: 0.12 + 0.05 * d, mode: 'edge', life: 1.2, inSec: 0.1 });
+  c.emit('se', { id: 'heartPop', gain: 0.6 + 0.1 * d });
+  const rate = (1 + (L.deepFaster ?? 0.25) * d);
+  c.emit('log', 'girlNote', { text: `${e.name}に、耳をなめ続けられている（継続 ${d} 段：${DEEP_NAMES[d] ?? ''}。「耳が弱い」のたまり方 ×${round2((1 + (L.deepWeakMul ?? 0.5) * d) * rate)}）` });
+  if (d >= 3) say(c, e, 'lickDeep');
+}
+const round2 = (x) => Math.round(x * 100) / 100;
 
 function lickTick(c, e, onTick) {
   const L = lickCfg(c);
@@ -166,17 +210,22 @@ function lickTick(c, e, onTick) {
   const every = L.tickSec ?? 0.5;
   cur.n += 1;
   cur.sec += every;
+  const deep = lickDeep(c);
+  if (deep > (cur.deep ?? 0)) { cur.deep = deep; deepUp(c, e, deep); }
+  const dk = 1 + 0.35 * deep;   // 演出の濃さ
   const ears = cur.both ? ['L', 'R'] : [cur.side];
   const soft = earOf(c);
   const rate = (L.mpRate ?? 0.02) * (1 + soft / (L.earSoft ?? 50)) * (cur.both ? L.bothMul ?? 1.6 : 1);
   const climaxable = soft >= 100;
-  c.gimmickDrain(e, rate, 'mouth', '遠隔耳舐め魔法', { noFinish: true, quiet: true });
+  c.gimmickDrain(e, rate, 'mouth', nameOf(e), { noFinish: true, quiet: true });
   for (const side of ears) {
     const ear = earPoint(c, side);
-    if (seenBy(c, e)) c.fx({ type: 'beam', from: mouthPoint(c, e), to: ear, color: '#ff9fd0', width: 2 + soft / 40, life: 0.35 });
-    c.fx({ type: 'burst', x: ear.x, y: ear.y, shapes: ['lips', 'heart', 'bubble'], colors: [COL, '#ffd6ec', '#ffffff'], count: 6 + Math.round(soft / 15), speed: [20, 80], size: [3, 7], life: 0.6, gravity: -30 });
-    if (Math.random() < 0.6) c.fx({ type: 'callout', x: ear.x + (side === 'R' ? 28 : -28), y: ear.y - 12 - Math.random() * 16, text: pick(LICK_SFX), color: COL, size: 14 + Math.round(soft / 20), life: 0.8, rise: 12 });
-    if (cur.n % 2 === 0) c.fx({ type: 'wash', color: COL, alpha: 0.06 + 0.14 * (soft / 100), mode: side === 'R' ? 'right' : 'left', life: every * 2, inSec: 0.05 });
+    if (seenBy(c, e)) c.fx({ type: 'beam', from: mouthPoint(c, e), to: ear, color: deep >= 3 ? '#ff6fb5' : '#ff9fd0', width: (2 + soft / 40) * dk, life: 0.35 });
+    c.fx({ type: 'burst', x: ear.x, y: ear.y, shapes: ['lips', 'heart', 'bubble', ...(deep >= 2 ? ['drop'] : [])], colors: [colOf(e), '#ffd6ec', '#ffffff'], count: Math.round((6 + soft / 15) * dk), speed: [20, 80 + 15 * deep], size: [3, 7 + deep], life: 0.6 + 0.08 * deep, gravity: -30, glow: deep >= 3 });
+    if (Math.random() < 0.6 + 0.08 * deep) c.fx({ type: 'callout', x: ear.x + (side === 'R' ? 28 : -28), y: ear.y - 12 - Math.random() * 16, text: pick(sfxOf(e)), color: colOf(e), size: 14 + Math.round(soft / 20) + 2 * deep, life: 0.8 + 0.1 * deep, rise: 12, wobble: deep >= 4 ? 0.06 : 0 });
+    if (cur.n % 2 === 0) c.fx({ type: 'wash', color: colOf(e), alpha: Math.min(0.42, (0.06 + 0.14 * (soft / 100)) * dk), mode: side === 'R' ? 'right' : 'left', life: every * 2, inSec: 0.05 });
+    // 段 2 から：耳のまわりに、ハートが渦を巻く（段ほど多く）
+    if (deep >= 2 && cur.n % 2 === 1) c.fx({ type: 'swirl', x: ear.x, y: ear.y, shapes: ['heart', 'lips'], colors: [colOf(e), '#ffffff'], count: 3 + 2 * deep, r0: 14 + 4 * deep, r1: 4, turns: 0.8, life: every * 2, size: [3, 5 + deep], glow: true });
   }
   if (cur.n % 3 === 0) for (const side of ears) c.emit('earKissMark', { side });
   earUp(c, (L.earPer ?? 2) * (cur.both ? 1.5 : 1));
@@ -197,10 +246,13 @@ function lickTick(c, e, onTick) {
   // 永続デバフ「耳が弱い」：weakEvery 秒ごと（1 つの階で weakFloorMax まで）
   const run = c.save.currentRun;
   if (run.bmWeakFloor !== run.floor) { run.bmWeakFloor = run.floor; run.bmWeakN = 0; }
-  if (cur.sec >= (cur.weakAt ?? (cur.weakAt = L.weakEvery ?? 4)) && (run.bmWeakN ?? 0) < (L.weakFloorMax ?? 8)) {
-    cur.weakAt += L.weakEvery ?? 4;
+  //   2026-12-03：継続の段ほど、早く・多く・階の上限も高く
+  const wEvery = (L.weakEvery ?? 4) / (1 + (L.deepFaster ?? 0.25) * deep);
+  const wMax = (L.weakFloorMax ?? 8) + (L.deepFloorAdd ?? 2) * deep;
+  if (cur.sec >= (cur.weakAt ?? (cur.weakAt = L.weakEvery ?? 4)) && (run.bmWeakN ?? 0) < wMax) {
+    cur.weakAt += wEvery;
     run.bmWeakN = (run.bmWeakN ?? 0) + 1;
-    c.gainWeakness?.('ear', L.weakPct ?? 1, { delay: 0.2 });
+    c.gainWeakness?.('ear', round2((L.weakPct ?? 1) * (1 + (L.deepWeakMul ?? 0.5) * deep)), { delay: 0.2 });
   }
   // 耳とろけ fuzzAt から：骨抜き（拘束から抜けにくい）
   if (soft >= (K.limpAt ?? 30) && cur.n % 4 === 0) c.handleEvents?.(c.conditions.addStatus('limp', 1), e, null);
@@ -218,17 +270,19 @@ function lickTick(c, e, onTick) {
   }
 }
 
-/** リアルタイム（kit.realtime から。kit ごとに 1 回）。onTick(c, e, L)：なめるたびに */
-export function lickRealtime(c, dt, onTick = null) {
-  const L = lickCfg(c);
-  if (!L.tickSec || !(dt > 0)) return;
-  const hero = c.exp.hero;
-  const held = !hero || c.bound || c.solo || c.defeated || c.choice || c.sandwich || c.climax?.isClimax?.() || c.climax?.isAfterglow?.();
+/**
+ * リアルタイム（combatGirls.girlRealtime から、毎フレーム 1 回）
+ *   paused：技を受けているあいだ（拘束・シーン・技の演出・選択）。魔法は止まるが、なめている状態（と音）は残る
+ */
+export function earLickRealtime(c, dt, paused = false) {
+  if (!(dt > 0)) return;
+  const hero = c.exp?.hero;
   const cur = c.bmLick;
   if (cur) {
     const e = c.exp.units.find((u) => u.id === cur.owner && u.hp > 0) ?? null;
-    if (!e) { c.bmLick = null; return; }
-    if (held) { lickEnd(c, e, 'held'); return; }
+    if (!e || !hero || c.defeated) { lickEnd(c, e, 'held'); return; }
+    if (paused) return;   // 止まって待つ（音は main.js が鳴らし続ける）
+    const L = lickCfg(c, cur.species ?? e.speciesId);
     cur.t += dt;
     if (cur.phase === 'aim') {
       if (cur.t < cur.aim) return;
@@ -236,19 +290,30 @@ export function lickRealtime(c, dt, onTick = null) {
       return;
     }
     cur.tick += dt;
-    const every = L.tickSec;
-    while (cur.tick >= every && c.bmLick === cur) { cur.tick -= every; lickTick(c, e, onTick); }
+    const every = L.tickSec ?? 0.5;
+    while (cur.tick >= every && c.bmLick === cur) { cur.tick -= every; lickTick(c, e, HOOKS[e.speciesId] ?? null); }
     return;
   }
-  if (held) return;
-  // かけ直し：途切れてから recastSec 秒（はじめて見えたときも同じ）
+  if (paused || !hero) return;
+  // かけ直し：途切れてから recastSec 秒（はじめて見えたときも同じ）。いちばん先に溜まった子が詠唱する
   for (const e of c.exp.units) {
-    if (e.kind !== 'enemy' || e.speciesId !== ID) continue;
-    if (!lickable(c, e)) continue;
+    if (!isEarLicker(e) || !lickable(c, e)) continue;
     e.bmLickT = (e.bmLickT ?? 0) + dt;
-    if (e.bmLickT < (L.recastSec ?? 2)) continue;
+    if (e.bmLickT < (lickCfg(c, e.speciesId).recastSec ?? 2)) continue;
     e.bmLickT = 0;
     lickAim(c, e);
     break;
   }
+}
+
+/** 主人公のターンの終わり（combat.js から。2026-12-03：前はネコメイドの turnEnd）：なめられていないと、耳とろけが戻る（耳舐めの子が見えないところにいれば、もっと早く） */
+export function earLickTurnEnd(c) {
+  if (c.bmLick?.phase === 'lick' || earOf(c) <= 0) return;
+  const seen = c.exp.units.some((u) => isEarLicker(u) && u.hp > 0 && c.exp.map.isVisible(u.tx, u.ty));
+  earUp(c, -(kitCfg(c).decay ?? 3) * (seen ? 1 : 2));
+}
+
+/** 叩かれた（combat.onEnemyDamaged から）：なめている子・詠唱している子なら、途切れる */
+export function earLickDamaged(c, e) {
+  if (c.bmLick?.owner === e?.id) lickEnd(c, e, 'hit');
 }

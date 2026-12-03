@@ -151,7 +151,7 @@ Object.assign(GIRL_LOOKS, {
 Object.assign(GIRL_NAMES, {
   headMaid: 'メイド長', brattyMaid: '生意気なネコメイド', wetMaid: '濡れたメイド', skirtMaid: 'たくし上げのメイド', maskedNun: 'マスクのシスター',
   glassSaint: 'ドレインスライムの魔女', tamer: 'なつかせ上手のトレーナー', hoseOnee: 'パンストのお姉さん', milkMama: 'ミルクのお姉さん',
-  secretarySucc: '秘書のサキュバス', latexDoll: 'ラバースーツの人形', smugAngel: '小生意気な天使', veilDancer: 'ヴェールの踊り子',
+  secretarySucc: '爆乳サキュバス', latexDoll: 'ラバースーツの人形', smugAngel: '小生意気な天使', veilDancer: 'ヴェールの踊り子',
   bustFox: 'もみくちゃの狐', peonyFox: '牡丹の狐', oldFox: '千年の狐'
 });
 

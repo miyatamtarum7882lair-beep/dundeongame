@@ -872,13 +872,13 @@ export const GIRL_COMBOS = [
     fx: [{ do: 'under', who: 0, part: 'bust', turns: 3 }, { at: 'start', do: 'shrink', turns: 4 }, W('bust', 14), { do: 'density', n: 60 }]
   }),
   P({
-    id: 'scoreSummon', members: ['smugAngel', 'secretarySucc'], name: '採点と呼び出し', attr: 'mouth', shapes: ['heart', 'card'], show: 'scoreSummon',
+    id: 'scoreSummon', members: ['smugAngel', 'secretarySucc'], name: '採点と谷間', attr: 'bust', shapes: ['heart', 'card'], show: 'scoreSummon',
     ai: 'bait', climax: false, syn: ['gaze', 'hunt'],
-    intro: ['はい、ざこ認定♡ 減点ね', 'ざこさんは、わたしのところへ。……呼び出しです'],
-    texts: ['−10点♡', 'ざーこ♡', '呼び出し♡', 'こちらへ', 'また減点', 'ぷぷっ', '名刺どうぞ'],
-    finish: '赤点のざこさんは、秘書室で補習ね♡',
-    chant: ['ざーこ♡', '呼び出し♡', '減点♡'],
-    fx: [{ do: 'carry', to: 'partner', who: 1 }, { do: 'meter', key: 'smugAngel.score', n: 25, max: 100 }, W('mouth', 14), W('gaze', 7), ST('gazeLocked', 3)]
+    intro: ['はい、ざこ認定♡ 減点ね', 'ざこくんは、こっちの谷間で補習ね♡'],
+    texts: ['−10点♡', 'ざーこ♡', '谷間へ♡', 'おいで', 'また減点', 'ぷぷっ', 'ぱふっ♡'],
+    finish: '赤点のざこさんは、おっぱいで補習ね♡',
+    chant: ['ざーこ♡', '谷間へ♡', '減点♡'],
+    fx: [{ do: 'carry', to: 'partner', who: 1 }, { do: 'meter', key: 'smugAngel.score', n: 25, max: 100 }, W('bust', 14), W('gaze', 7), ST('gazeLocked', 3)]
   }),
   P({
     id: 'puppetDance', members: ['latexDoll', 'veilDancer'], name: '操り糸の舞', attr: 'bust', shapes: ['ribbon', 'note'], show: 'puppetDance',

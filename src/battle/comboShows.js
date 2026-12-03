@@ -118,7 +118,7 @@ export const COMBO_SHOWS = {
     },
     finish(c) { callout(c, '胸の下で、ばぶばぶ……', '#fff6c8', { size: 26 }); }
   },
-  // 採点と呼び出し：赤ペンの「×」と点数のはんこ・名刺が飛んで、秘書のもとへ
+  // 採点と谷間：赤ペンの「×」と点数のはんこが飛んで、爆乳サキュバスの谷間へ（2026-12-03）
   scoreSummon: {
     style: 'relay',
     start(c, combo) {

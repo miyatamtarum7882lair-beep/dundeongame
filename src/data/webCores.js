@@ -62,7 +62,7 @@ export const WEB_CORES = {
   tamer: { type: 'nickname', name: 'わんちゃん認定', desc: '技が当たると「わんちゃん」と呼ばれる。ギャルの子みんなに強く吸われる', nick: 'わんちゃん', lines: ['わんちゃん、おすわり♡', 'いい子だね、わんちゃん'] },
   hoseOnee: { type: 'charmMark', name: '足裏の刻印', desc: '足の技が当たるたびに、足に弱くなっていく', lines: ['足の裏の形、覚えたでしょ？', 'ほら、もう足だけで……'] },
   milkMama: { type: 'afterglow', name: '永遠のバブ', desc: '果てたあと、こぼれたものをぜんぶ拾う', lines: ['こぼしちゃったのね……ママが拾ってあげる', 'いい子、いい子……ぜんぶもらうわね'] },
-  secretarySucc: { type: 'tribute', name: '永久契約の手数料', desc: '捕まっているあいだ、手数料を取られる', lines: ['手数料をいただきます', '契約どおり、ちょうだいしますね'] },
+  secretarySucc: { type: 'charmMark', name: '爆乳の刻印', desc: '胸の技が当たるたびに、胸に弱くなっていく（ずっと残る）', lines: ['また、おっぱいに負けたね♡ ……覚えちゃった？', 'もう、おっぱいなしじゃ、だめでしょ？'] },
   latexDoll: { type: 'charmMark', name: '同期の刻印', desc: '胸の技が当たるたびに、胸に弱くなっていく', lines: ['……同期、完了。弱点を記録', '……あなたの形、覚えました'] },
   smugAngel: { type: 'nickname', name: '永遠のざこ認定', desc: '技が当たると「ざこ」と呼ばれる。小悪魔の子みんなに強く吸われる', nick: 'ざこ', lines: ['ざーこ♡ ざーこ♡', 'ねえ、ざこ？ ……ぷぷっ'] },
   veilDancer: { type: 'audience', name: '終わらない宴の観客', desc: '捕まると、まわりの子が観客として集まる', lines: ['みんな、舞台を見て♡', '観客が多いほど、燃えるの'] },

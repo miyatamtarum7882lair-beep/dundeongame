@@ -63,7 +63,7 @@ const SPEC = {
   tamer: { branchNames: { charm: 'お尻の道', cruel: 'ギャルの道', tease: 'しつけの道' }, favorite: ['bind', 'skill'], st: ['handLed', 'limp'], kiwami: 'しつけの極み', words: ['お尻', 'トレーナー', 'しつけ'] },
   hoseOnee: { branchNames: { charm: '足裏の道', cruel: 'おねえさんの道', tease: '踏み跡の道' }, favorite: ['bind', 'skill'], st: ['footTamed', 'limp'], kiwami: '足裏の極み', words: ['足の裏', 'お姉さん', '踏み跡'] },
   milkMama: { branchNames: { charm: '胸の道', cruel: 'おねえさんの道', tease: 'ばぶばぶの道' }, favorite: ['bind', 'gaze'], st: ['handLed', 'limp'], kiwami: 'バブの極み', words: ['ママの胸', 'お姉さん', 'ばぶばぶ'] },
-  secretarySucc: { branchNames: { charm: '胸の道', cruel: 'サキュバスの道', tease: '契約の道' }, favorite: ['skill', 'bind'], st: ['gazeLocked', 'manaLeak'], kiwami: '契約の極み', words: ['胸もと', '秘書', '契約'] },
+  secretarySucc: { branchNames: { charm: '爆乳の道', cruel: 'サキュバスの道', tease: '乳催眠の道' }, favorite: ['bind', 'gaze'], st: ['gazeLocked', 'limp'], kiwami: '爆乳の極み', words: ['爆乳', 'サキュバス', '乳催眠'] },
   latexDoll: { branchNames: { charm: '密着の道', cruel: '魔物娘の道', tease: '同期の道' }, favorite: ['bind', 'skill'], st: ['limp', 'handLed'], kiwami: '密着の極み', words: ['ラバー', '人形', '同期'] },
   smugAngel: { branchNames: { charm: '唇の道', cruel: '小悪魔の道', tease: '採点の道' }, favorite: ['skill', 'gaze'], st: ['gazeLocked', 'weakExposed'], kiwami: 'ざこ認定の極み', words: ['唇', '天使', '採点'] },
   veilDancer: { branchNames: { charm: '胸と脚の道', cruel: 'ステージの道', tease: '舞台の道' }, favorite: ['gaze', 'skill'], st: ['gazeLocked', 'footTamed'], kiwami: '舞の極み', words: ['胸と脚', '踊り子', '舞台'] },
@@ -88,6 +88,7 @@ const MECH = {
   milkMama: [N('ずっとちいさく', '小さくなるのが 2 ターン長い', cfgAdd('kit.shrinkTurns', 2, { max: 10 })), N('バブのしみこみ', 'バブ度のたまり方 +25%', cfgAdd('kit.babyMul', 0.25, { max: 2 })), N('ベビーサークルの吸い', 'ベビーサークルの中で吸う量 +3%', cfgAdd('kit.restMp', 0.03, { max: 0.2 }))],
   latexDoll: [N('はがれない', '密着が 2 ターン長い', cfgAdd('kit.stickTurns', 2, { max: 8 })), N('強い再起動', '再起動の HP +20%', cfgAdd('kit.rebootHp', 0.2, { max: 1 })), N('感じやすい同期', 'いちゃいちゃで削られる我慢 +1%', cfgAdd('kit.flirtMp', 0.01, { max: 0.08 }))],
   smugAngel: [N('辛口採点', '採点の減点 +5', cfgAdd('kit.scorePer', 5, { max: 30 })), N('すぐざこ', 'ざこ認定の点が 15 高い', cfgAdd('kit.zakoAt', 15, { max: 70 })), N('ざこ搾り', '点が低いほど吸う量 +20%', cfgAdd('kit.lowDrain', 0.2, { max: 1.5 }))],
+  secretarySucc: [N('深い乳催眠', '揺らして見せる技（おっぱい催眠）で、乳催眠がたまる量 +8', cfgAdd('kit.hypno.sway', 8, { max: 50 })), N('長いおっぱい封印', 'おっぱい封印が 1 ターン長い', cfgAdd('kit.hypno.sealTurns', 1, { max: 6 })), N('見とれる距離', '胸を見せて乳催眠がたまる距離 +1・たまる量 +2', cfgAdd('kit.hypno.near', 1, { max: 6 }), cfgAdd('kit.hypno.passive', 2, { max: 12 }))],   // 2026-12-03：爆乳サキュバス
   veilDancer: [N('終わらない舞台', '舞台が 3 ターン長い', cfgAdd('kit.stageTurns', 3, { max: 15 }))],
   bustFox: [N('もう一人', '分身の上限 +1', cfgAdd('fox.max', 1, { max: 5 })), N('弾む分身', '分身を叩くとこぼれる確率 +20%', cfgAdd('fox.cloneSpill', 0.2, { max: 1 })), N('四方の圧', '分身 1 体ごとのもみくちゃ +15%', cfgAdd('fox.mobPer', 0.15, { max: 0.8 }))],
   peonyFox: [N('身代わり上手', '身代わりの確率 +20%', cfgAdd('fox.decoyChance', 0.2, { max: 0.8 })), N('長い行列', '行列の分身 +1', cfgAdd('fox.parade', 1, { max: 4 }))],

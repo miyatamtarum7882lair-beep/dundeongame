@@ -7,11 +7,12 @@ import { Exploration } from '../src/dungeon/exploration.js';
 import { charmAttrsOf } from '../src/data/charmAttrs.js';
 import { GIRL_KITS } from '../src/battle/girls/index.js';
 import { weakPct } from '../src/battle/weakness.js';
+import { earLickRealtime, lickDeep } from '../src/battle/girls/stage4/earLick.js';
 
 const K = GIRL_KITS.brattyMaid;
 const L = B.girls.brattyMaid.kit.lick;
 
-function setup() {
+function setup(sp = 'brattyMaid') {
   const save = createDefaultSave();
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 100000, maxMp: 100000 });
   const exp = new Exploration(B, save);
@@ -20,10 +21,10 @@ function setup() {
   exp.units = exp.units.filter((u) => u.kind === 'hero');
   exp.combat.later = (_s, fn) => fn();
   const p = exp.freeNear(exp.hero.tx + 3, exp.hero.ty);
-  const e = exp.spawnEnemy('brattyMaid', p.x, p.y, 20);
+  const e = exp.spawnEnemy(sp, p.x, p.y, 20);
   return { exp, c: exp.combat, hero: exp.hero, e, save };
 }
-const run = (t, sec) => { for (let s = 0; s < sec - 1e-9; s += 0.1) K.realtime.call(t.c, 0.1); };
+const run = (t, sec) => { for (let s = 0; s < sec - 1e-9; s += 0.1) { t.c.director?.update?.(0.1); earLickRealtime(t.c, 0.1, t.c.rangedPaused()); } };   // 演出も進める（止まっているあいだは、魔法も止まる）
 const toLick = (t) => run(t, L.recastSec + L.aimSec + 0.3);
 
 assert.ok(charmAttrsOf('brattyMaid').includes('mouth'), 'チャームポイントに口');
@@ -65,12 +66,12 @@ assert.ok(charmAttrsOf('brattyMaid').includes('mouth'), 'チャームポイン�
   t.e.moveTo?.(t.e.tx + 20, t.e.ty);
   run(t, 20);
   assert.equal(t.c.bmLick?.phase, 'lick', '離れても・見えなくても、なめ続ける');
-  const m = K.defendOther.call(t.c, t.e)?.mul ?? 1;
+  const m = t.c.girlDefendMod(t.e)?.mul ?? 1;
   assert.ok(m < 0.8, '力が抜ける（攻撃力が下がる）');
   run(t, 120);
-  assert.ok(Math.abs((K.defendOther.call(t.c, t.e)?.mul ?? 1) - L.atkMin) < 1e-9, '下がるのは atkMin まで');
+  assert.ok(Math.abs((t.c.girlDefendMod(t.e)?.mul ?? 1) - L.atkMin) < 1e-9, '下がるのは atkMin まで');
   t.save.currentRun.floor = (t.save.currentRun.floor ?? 1) + 1;
-  assert.equal(K.defendOther.call(t.c, t.e), null, '次の階では戻る');
+  assert.equal(t.c.girlDefendMod(t.e)?.mul ?? 1, 1, '次の階では戻る');
 }
 // 叩くと途切れる。recastSec 秒で、またかけ直す
 {
@@ -101,7 +102,7 @@ assert.ok(charmAttrsOf('brattyMaid').includes('mouth'), 'チャームポイン�
     if (!t.c.bmLick) toLick(t);
     t.c.hs.mp = t.c.limitFloor();
   }
-  run(t, 1);
+  for (let i = 0; i < 10 && !scene; i++) { if (t.c.limitOn?.()) t.c.hs.mp = t.c.limitFloor(); run(t, 0.1); }   // 限界：底のまま（耳のあいだに、少し戻ることがある）
   assert.ok(scene && scene.units[0] === t.e, '耳イキ：その子のシーン');
 }
 // 拘束されているあいだは、始まらない
@@ -111,5 +112,53 @@ assert.ok(charmAttrsOf('brattyMaid').includes('mouth'), 'チャームポイン�
   run(t, L.recastSec + 0.2);
   assert.equal(t.c.bmLick ?? null, null, '拘束中は、詠唱しない');
   t.c.bound = null;
+}
+// 2026-12-03：技を受けているあいだは、魔法は止まる（削らない）。なめている状態（音）は残る
+{
+  const t = setup();
+  toLick(t);
+  t.c.bound = { binders: [] };
+  const mp0 = t.c.hs.mp;
+  run(t, 5);
+  assert.equal(t.c.bmLick?.phase, 'lick', '拘束のあいだも、なめている（音は鳴り続ける）');
+  assert.equal(t.c.hs.mp, mp0, '拘束のあいだは、削らない');
+  t.c.bound = null;
+  run(t, 2);
+  assert.ok(t.c.hs.mp < mp0, '解けたら、また削る');
+}
+// 2026-12-03：ほかの子も使う（小生意気な天使・キス小悪魔・意地悪な双子）
+for (const sp of ['smugAngel', 'kissDevil', 'twinDevil']) {
+  const t = setup(sp);
+  run(t, 4);
+  assert.equal(t.c.bmLick?.phase, 'lick', sp + '：遠隔耳舐め');
+  assert.equal(t.c.bmLick.species, sp);
+  const mp0 = t.c.hs.mp;
+  run(t, 3);
+  assert.ok(t.c.hs.mp < mp0, sp + '：我慢が削れる');
+  t.c.onEnemyDamaged(t.e, 5);
+  assert.equal(t.c.bmLick, null, sp + '：叩くと途切れる');
+}
+// 2026-12-03：なめ続けられるほど、段が上がる（演出が濃く・「耳が弱い」が早く多くたまる）
+{
+  const per = (sec) => {
+    const t = setup();
+    t.c.hs.mp = 1e9; t.c.hs.maxMp = 1e9;
+    toLick(t);
+    assert.equal(lickDeep(t.c), 0, 'なめはじめは、段 0');
+    const w0 = weakPct(t.c.p, 'ear');
+    const logs = [];
+    t.c.on('log', (_k, x) => logs.push(x?.text ?? ''));
+    run(t, sec);
+    return { t, gain: weakPct(t.c.p, 'ear') - w0, logs };
+  };
+  const short = per(L.deepEvery * 1);
+  const long = per(L.deepEvery * 5);
+  assert.equal(lickDeep(long.t.c), L.deepMax, '長く続くと、いちばん深い段');
+  assert.ok(long.logs.some((x) => /継続 5 段/.test(x)), '段が上がったと知らせる');
+  // 同じ長さで比べると、後半（深い段）のほうが多くたまる
+  assert.ok(long.gain > short.gain * 5, `深い段ほど、永続デバフが多くたまる（${short.gain} → ${long.gain}）`);
+  // 途切れると、段は 0 から
+  long.t.c.bmLick = null;
+  assert.equal(lickDeep(long.t.c), 0);
 }
 console.log('ear lick: ok');

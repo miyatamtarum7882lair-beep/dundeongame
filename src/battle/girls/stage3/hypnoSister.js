@@ -71,6 +71,7 @@ function selfOffer(c, e) {
 
 export const hypnoSisterKit = {
   id: ID,
+  rangedRealtime: true,   // 2026-12-03：技を受けているあいだは止まる（combatGirls.girlRealtime）
 
   skillHit(e, pl) {
     const C = cfg(this);

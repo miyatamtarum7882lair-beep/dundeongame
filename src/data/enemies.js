@@ -127,7 +127,7 @@ ENEMIES.push(
   S4('tamer', 'なつかせ上手のトレーナー', 'hip', ['hip']),
   S4('hoseOnee', 'パンストのお姉さん', 'foot', ['foot']),
   S4('milkMama', 'ミルクのお姉さん', 'bust', ['bust']),
-  S4('secretarySucc', '秘書のサキュバス', 'bust', ['bust', 'mouth']),   // 2026-12-01：口（重い投げキッス）を足した
+  S4('secretarySucc', '爆乳サキュバス', 'bust', ['bust']),   // 2026-12-03：秘書から作り直し。おっぱいだけ
   S4('latexDoll', 'ラバースーツの人形', 'bust', ['bust']),
   S4('smugAngel', '小生意気な天使', 'mouth', ['bust', 'mouth']),
   S4('veilDancer', 'ヴェールの踊り子', 'bust', ['bust', 'foot']),

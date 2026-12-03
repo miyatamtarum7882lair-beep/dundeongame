@@ -82,7 +82,7 @@ export const GIRL_BRAINS = {
   tamer: { role: 'support', quirks: ['tease', 'crowd'], line: 'しつけて、ごほうびで釣る' },
   hoseOnee: { role: 'binder', quirks: ['pounce', 'ripe'], ripeAt: 1100, line: '地下室へ運んで、牢でゆっくり' },
   milkMama: { role: 'teaser', quirks: ['opportunist', 'ripe'], ripeAt: 1200, line: '赤ちゃんにして、ミルクのお時間' },
-  secretarySucc: { role: 'sniper', quirks: ['loner', 'opportunist'], line: '書類を送りつけて、離れたまま残業させる' },
+  secretarySucc: { role: 'binder', quirks: ['tease', 'pounce'], line: '爆乳を揺らして催眠をかけ、封じて、引き寄せて、谷間に埋める' },
   latexDoll: { role: 'binder', quirks: ['crowd', 'early'], line: '吸い付いて、密着したまま' },
   smugAngel: { role: 'sniper', quirks: ['feeder', 'tease'], line: '減点して、ちいさくして、からかう' },
   veilDancer: { role: 'teaser', quirks: ['tease', 'feeder'], line: '拍に合わせて、見とれさせる' },

@@ -40,7 +40,10 @@ export const WEAKNESSES = {
     desc: 'セクシービーム（ゼロ距離・拡散・全力・最終公演も）で吸われる量' },
   // あしうら小悪魔のイベント「あしうら按摩屋さん」で付く：経験値をまき散らしやすい体に
   spillHabit: { kind: 'spillHabit', label: 'こぼれ癖', icon: '零', color: '#9966ff', special: true, fixedPct: 100, from: 'あしうら小悪魔「按摩屋さん」',
-    desc: '踏みこぼしで、こぼれる経験値が 1 つ多い。スキル・ノードもこぼれやすい（×2）。踏みこぼしの技を受けると、必ずこぼれる', noDrain: true }
+    desc: '踏みこぼしで、こぼれる経験値が 1 つ多い。スキル・ノードもこぼれやすい（×2）。踏みこぼしの技を受けると、必ずこぼれる', noDrain: true },
+  // もみくちゃの狐の即死技「神隠しもみくちゃ」で付く（2026-12-03）：囲まれると、ひどく弱い
+  foxHidden: { kind: 'foxHidden', label: '神隠し癖', icon: '狐', color: '#ff5fae', special: true, fixedPct: 60, from: 'もみくちゃの狐「神隠しもみくちゃ」',
+    desc: 'となりに女の子が 2 人以上いると、吸われる量（4 人なら、その倍）' }
 };
 
 export const ATTR_WEAKNESS = { bust: 'bust', mouth: 'mouth', hip: 'hip', foot: 'foot', hand: 'hand' };

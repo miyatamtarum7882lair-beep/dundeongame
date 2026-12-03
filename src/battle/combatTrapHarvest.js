@@ -75,8 +75,8 @@ export const trapHarvestMethods = {
   },
 
   /** リアルタイム（girlRealtime から）：檻の時計・檻の弾・口づけの像 */
-  trapRealtime(dt) {
-    const busy = this.bound || this.solo || this.defeated || this.choice || this.climax?.isClimax?.();
+  trapRealtime(dt, paused = false) {
+    const busy = paused || this.bound || this.solo || this.defeated || this.choice || this.climax?.isClimax?.();
     const cage = this.save.currentRun?.trapCage;
     const hero = this.exp?.hero;
     if (cage && hero && !busy) {

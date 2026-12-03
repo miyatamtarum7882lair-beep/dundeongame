@@ -101,6 +101,7 @@ function kissHitFx(c, e, s, C) {
 
 export const kissBunnyKit = {
   id: ID,
+  rangedRealtime: true,   // 2026-12-03：技を受けているあいだは止まる（combatGirls.girlRealtime）
 
   /** リアルタイム：投げキッス（予告 → 飛ぶ → 当たり／外れて床に残る） */
   realtime(dt) {

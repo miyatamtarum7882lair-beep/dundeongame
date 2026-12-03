@@ -433,7 +433,7 @@ export const B = deepFreeze(withStage1Rework({
   //   shrink（ちいさくなあれ）：speed（弾の速さ）・shrinkTurns／ritual（堕落の儀式）：chantTurns・weakPct（その子の部位の弱さ）・allPct（囲まれると弱い）
   magic: {
     doll: { species: ['maskedNun', 'witchSuccubus', 'glassSaint'], chance: 0.2, range: 5, cdTurns: 14, hp: 2, maxTurns: 20, mpRate: 0.03, spillChance: 0.2 },
-    shrink: { species: ['smugAngel', 'secretarySucc', 'witchSuccubus', 'milkMama'], chance: 0.25, range: 6, cdTurns: 10, speed: 4, shrinkTurns: 5 },
+    shrink: { species: ['smugAngel', 'witchSuccubus', 'milkMama'], chance: 0.25, range: 6, cdTurns: 10, speed: 4, shrinkTurns: 5 },
     ritual: { species: ['oldFox', 'glassSaint', 'maskedNun'], chance: 0.15, range: 7, cdTurns: 30, chantTurns: 5, weakPct: 5, allPct: 2 }
   },
   // 女の子の AI（2026-12-02。battle/combatBrain.js・data/girlBrains.js）：収穫を最大にする立ち回り。行動の重みに掛ける
@@ -1237,7 +1237,8 @@ export const B = deepFreeze(withStage1Rework({
       rhythmR: 3,            // リズム（市松が交互に光る）の広さ
       bounceLen: 8, bounces: 1, // 跳ね返る直線：長さと、壁で跳ね返る回数
       landDelay: 2,          // 着地の予告：跳び上がって、2 ターン後に降ってくる
-      maxPerOwner: 1         // ひとりが同時に刻める予告の組の数
+      maxPerOwner: 1,        // ひとりが同時に刻める予告の組の数
+      lookDownMul: 1.25      // 2026-12-03：その子より 2 段以上低い所で当たると、見下ろされて強い（吸う量 ×）
     },
     // B 地形を変える
     terrain: {

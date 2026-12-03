@@ -116,6 +116,7 @@ import { CONDITIONS } from './data/conditioning.js';
 import { hasBlessing } from './data/fallBlessings.js';
 import { ITEMS, ITEM_IDS, BASE_UPGRADES } from './data/shopCatalog.js';
 import { heroStartLevel } from './battle/heroBonus.js';
+import { lickDeep } from './battle/girls/stage4/earLick.js';   // 遠隔耳舐めの継続の段（音）
 import {
   getMarkScore, markTier, MARK_TIER_NAMES
 } from './battle/learning.js';
@@ -310,6 +311,8 @@ function updateKissBindStreams() {
     const L = combat.bmLick;
     if (L.both || L.side === 'R') right = 1;
     if (L.both || L.side === 'L') left = 1;
+    const d = lickDeep(combat);   // 2026-12-03：継続の段 3 から、真ん中の「くちゅくちゅ」も重なる（段ほど大きく）
+    if (d >= 3) center = Math.max(center, 0.3 * (d - 2));
   }
   const level = B.audio.kissBindGain;
   audio.setStream('kissBindRight', 'assets/stream/kissBindRight.mp3', right * level);

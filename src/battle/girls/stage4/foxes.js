@@ -13,6 +13,7 @@ import { STAGE4_DIALOGUE } from '../../../data/dialogue/stage4.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { pick, addMeter } from '../common.js';
 import { clonesOfFox, isFoxClone, foxMain, spawnFoxClone, aroundHero, clonesPick, vanishClones } from './foxClones.js';
+import { foxDoomTurnEnd, foxDoomDamaged } from './foxDoom.js';
 
 const cfg = (c, id) => webCfg(c.p, id, c.B)?.fox ?? {};   // スキルウェブの cfg を重ねた数値
 
@@ -31,6 +32,12 @@ const BF = 'bustFox';
 export const bustFoxKit = {
   id: BF,
   ...common(BF),
+
+  /** 分身を拾わせる＋即死技「神隠しもみくちゃ」（foxDoom.js。2026-12-03） */
+  turnEnd() {
+    common(BF).turnEnd.call(this);
+    foxDoomTurnEnd(this);
+  },
 
   /** よけられても、分身は出る（2026-12-02） */
   skillMiss(e, pl) {
@@ -59,6 +66,7 @@ export const bustFoxKit = {
 
   /** 分身を叩いた：胸に弾き返されて、こぼれる。分身が拾う */
   damaged(e) {
+    foxDoomDamaged(this, e);   // 本体を叩くと、神隠しがほどける
     if (!isFoxClone(e) || Math.random() >= (cfg(this, BF).cloneSpill ?? 0.5)) return;
     const s0 = this.spills?.().length ?? 0;
     this.spillFrom?.(e, 1, { near: true, noCallout: true, label: '分身の胸に弾かれて、こぼれた', log: '分身の胸に弾き返されて、経験値がこぼれた' });
