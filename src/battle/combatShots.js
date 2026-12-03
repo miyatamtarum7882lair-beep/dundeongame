@@ -120,7 +120,7 @@ export const shotMethods = {
       if (SM.k > 0) this.shotStreakTaunt(e, D, SM, aim);
       if (D.kind === 'beam') {
         const T = this.B.tile.size;
-        this.fx({ type: 'telegraph', from: { x: b.x, y: this.head(e).y + 10 }, to: { x: hero.tx * T + T / 2, y: hero.ty * T + T / 2 }, color: col, width: 4, alpha: 0.7, life: aim });
+        this.fx({ type: 'telegraph', from: { x: b.x, y: this.head(e).y + 10 }, to: this.spot(hero.tx, hero.ty, 46), color: col, width: 4, alpha: 0.7, life: aim });
         if (D.se.aim) this.emit('se', { id: D.se.aim, tx: e.tx, ty: e.ty, gain: 0.7 });
       }
       this.shotCrossSync(e, D);   // 反対側の子が、合わせて構える（挟み撃ち）
@@ -151,7 +151,7 @@ export const shotMethods = {
     const ob = this.body(o);
     const side = de === 'left' || de === 'right';
     this.fx({ type: 'ring', x: ob.x, y: this.head(o).y + 8, r: 16 * (Do.look.size ?? 1), color: Do.look.color, width: 3, alpha: 0.9, life: o.shotAim });
-    for (const u of [e, o]) { const ub = this.body(u); this.fx({ type: 'telegraph', from: { x: ub.x, y: this.head(u).y + 10 }, to: { x: hero.tx * T + T / 2, y: hero.ty * T + T / 2 }, color: '#ff4fa3', width: 3, alpha: 0.6, life: Math.min(1.2, o.shotAim + 0.2) }); }
+    for (const u of [e, o]) { const ub = this.body(u); this.fx({ type: 'telegraph', from: { x: ub.x, y: this.head(u).y + 10 }, to: this.spot(hero.tx, hero.ty, 46), color: '#ff4fa3', width: 3, alpha: 0.6, life: Math.min(1.2, o.shotAim + 0.2) }); }
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: side ? '挟み撃ち……左右から、狙われている' : '挟み撃ち……前と後ろから、狙われている', color: '#ff4fa3', size: 19, life: 1.4, wobble: 0.08 });
     this.emit('se', { id: 'warning', gain: 0.5 });
     if (Math.random() < 0.5) this.speak(o, side ? 'こっちからも♡ ……逃げ場、ないよ？' : 'うしろも、がら空き♡');
@@ -254,7 +254,7 @@ export const shotMethods = {
       this.later(0.05, () => { e.shotTarget = { x: hero.tx, y: hero.ty }; });
       const b = this.body(e);
       const T = this.B.tile.size;
-      this.later(0.3, () => { if (this.exp.units.includes(e)) this.fx({ type: 'telegraph', from: { x: b.x, y: this.head(e).y + 10 }, to: { x: hero.tx * T + T / 2, y: hero.ty * T + T / 2 }, color: D.look.color, width: 4, alpha: 0.7, life: 0.4 }); });
+      this.later(0.3, () => { if (this.exp.units.includes(e)) this.fx({ type: 'telegraph', from: { x: b.x, y: this.head(e).y + 10 }, to: this.spot(hero.tx, hero.ty, 46), color: D.look.color, width: 4, alpha: 0.7, life: 0.4 }); });
     } else e.shotSecond = false;
     this.emit('anim', { unit: e, tag: 'attack_down' });
     this.emit('se', { id: D.se.throw, tx: e.tx, ty: e.ty, gain: 0.85 });
@@ -298,7 +298,7 @@ export const shotMethods = {
       this.fx({ type: 'ring', x: hb.x, y: hb.y - 30, r: 40, color: '#cfe6ff', width: 2, alpha: 0.6, life: 0.6 });
       return;
     }
-    this.fx({ type: 'burst', x: s.tx * T + T / 2, y: s.ty * T + T / 2, shapes: ['heart', 'dot'], colors: [D?.look?.color ?? '#ff7ab8', '#ffffff'], count: 8, speed: [20, 60], size: [3, 6], life: 0.5 });
+    this.fx({ type: 'burst', ...this.spot(s.tx, s.ty), shapes: ['heart', 'dot'], colors: [D?.look?.color ?? '#ff7ab8', '#ffffff'], count: 8, speed: [20, 60], size: [3, 6], life: 0.5 });
   },
 
   /** 当たった：我慢（果てない）・演出・向きの効果・5 回で回収 */
@@ -321,8 +321,7 @@ export const shotMethods = {
     if (e || D.ownerless) this.gimmickDrain(e, D.mpRate * (s?.power ?? 1) * streakK, D.attr, D.label, { noFinish: true });
     if (s?.finish && e && this.mpSpent?.()) this.gimmickFinish(e, D.label);   // 罠・像の弾（2026-12-01）：我慢が尽きたら、その子のシーン
     const big = (D.look.size ?? 1) * (s?.size ?? 1);
-    const T0 = this.B.tile.size;
-    const src = s?.src ? { x: s.src.x * T0 + T0 / 2, y: s.src.y * T0 + T0 / 2 - 24 } : e ? { x: this.body(e).x, y: this.head(e).y + 8 } : null;   // 罠・像の弾は、撃った場所から
+    const src = s?.src ? (s.h0 != null ? this.spot(s.src.x, s.src.y, 0, s.fdy ?? 0, s.h0) : this.spot(s.src.x, s.src.y, 24)) : e ? { x: this.body(e).x, y: this.head(e).y + 8 } : null;   // 罠・像の弾は、撃った場所から
     if (src) this.fx({ type: 'beam', from: src, to: { x: hb.x, y: hy + 6 }, color: col, width: D.kind === 'beam' ? 12 : 5, life: D.kind === 'beam' ? 0.5 : 0.3 });
     this.fx({ type: 'burst', x: hb.x, y: hy + 4, shapes: D.kind === 'kiss' ? ['lips', 'heart'] : D.kind === 'breath' ? ['bubble', 'dot', 'heart'] : ['heart', 'heartLine', 'star'], colors: [col, '#ffffff', D.look.trail], count: Math.round(16 * big), speed: [50, 150 * big], size: [5, 10 * big], life: 0.8, gravity: -40, glow: true });
     this.fx({ type: 'ring', x: hb.x, y: hy + 4, r: 34 * big, color: col, width: 4, alpha: 0.9, life: 0.6 });

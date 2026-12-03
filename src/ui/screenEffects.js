@@ -556,8 +556,9 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     let best = null;
     for (const u of exploration.units) {
       if (u === exploration.hero || !exploration.map.isVisible(u.tx, u.ty)) continue;
-      const f = battleFx.toScreen(u.tx * T + T / 2, u.ty * T + T);
-      const sc = viewZoom.scaleAt(battleFx.toScreenRaw(u.tx * T + T / 2, u.ty * T + T)) * viewZoom.k;   // 遠近：奥ほど小さい（2026-12-02）
+      const fw = combat.feetAt(u);   // 足もと（高い床・段の上なら、その上。2026-12-03：前は、台の上の子を押しても当たらなかった）
+      const f = battleFx.toScreen(fw.x, fw.y);
+      const sc = viewZoom.scaleAt(battleFx.toScreenRaw(fw.x, fw.y)) * viewZoom.k;   // 遠近：奥ほど小さい（2026-12-02）
       if (x >= f.x - T * 0.4 * sc && x <= f.x + T * 0.4 * sc && y >= f.y - B.tile.spriteH * 0.9 * sc && y <= f.y) {
         if (!best || f.y > best.fy) best = { tx: u.tx, ty: u.ty, fy: f.y };
       }
@@ -584,12 +585,16 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     const g0 = g;
     g = viewZoom.groundBegin(g0, B.render.logicalWidth, B.render.logicalHeight);   // 地面のマス：寄り・傾き・遠近（2026-12-02）
     const previews = [];
+    const lifted = [];
     for (const t of tiles) {
       if (!exploration.map.isWalkable(t.tx, t.ty) && !exploration.unitAt(t.tx, t.ty)) continue;
       const u = exploration.unitAt(t.tx, t.ty);
       const foe = u?.kind === 'enemy';
       if (foe && u.hp > 0 && exploration.map.isVisible(t.tx, t.ty)) previews.push({ u, t });
       const s = battleFx.toScreenRaw(t.tx * T, t.ty * T);
+      const lift = viewZoom.persp.on ? combat.liftOf({ tx: t.tx, ty: t.ty }) : 0;   // 高い床・段・地下のマス：その高さに（2026-12-03）
+      if (lift) lifted.push({ s, foe, lift });
+      if (lift) continue;
       g.globalAlpha = foe ? 0.32 + 0.18 * pulse : 0.16;
       g.fillStyle = foe ? '#4dff88' : '#7dffaa';
       g.beginPath();
@@ -602,8 +607,20 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     }
     viewZoom.groundEnd(g0, g);
     g = g0;
+    for (const { s, foe, lift } of lifted) {
+      g.save();
+      viewZoom.liftedRectPath(g, s.x + 4, s.y + 4, T - 8, T - 8, lift);
+      g.globalAlpha = foe ? 0.32 + 0.18 * pulse : 0.16;
+      g.fillStyle = foe ? '#4dff88' : '#7dffaa';
+      g.fill();
+      g.globalAlpha = foe ? 0.9 : 0.45;
+      g.lineWidth = foe ? 2.5 : 1.5;
+      g.strokeStyle = '#3dff7a';
+      g.stroke();
+      g.restore();
+    }
     // 予想ダメージと、さわり率（拳）：攻撃できる子のマスの下に
-    for (const { u, t } of previews) { const pb = battleFx.toScreen(t.tx * T + T / 2, t.ty * T + T); drawAttackPreview(g, u, { x: pb.x - T / 2, y: pb.y - T }, T); }   // 札は、傾いたマスの下に
+    for (const { u, t } of previews) { const pw = combat.spot(t.tx, t.ty); const pb = battleFx.toScreen(pw.x, pw.y); drawAttackPreview(g, u, { x: pb.x - T / 2, y: pb.y - T }, T); }   // 札は、傾いたマスの下に
   }
 
   // 攻撃できる子に添える札：「⚔ 予想 120〜150」「♡ さわり 5%」（倒せそうなら「撃破」）
@@ -701,14 +718,17 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     const s = battleFx.toScreenRaw(tile.tx * T, tile.ty * T);
     const pulse = 0.55 + 0.25 * Math.sin(clock.time * 6);
     const g0 = g;
-    g = viewZoom.groundBegin(g0, B.render.logicalWidth, B.render.logicalHeight);   // 地面のマス：寄り・傾き・遠近（2026-12-02）
+    // 2026-12-03：高い床・段・地下のマスは、その高さに（床の重ね描きは高さ 0 なので、台の上を指しても、枠が下の床に出ていた）
+    const lift = viewZoom.persp.on ? combat.liftOf({ tx: tile.tx, ty: tile.ty }) : 0;
+    g = lift ? g0 : viewZoom.groundBegin(g0, B.render.logicalWidth, B.render.logicalHeight);   // 地面のマス：寄り・傾き・遠近（2026-12-02）
+    if (lift) g.save();
     g.lineWidth = 2.5;
     g.strokeStyle = color;
     g.globalAlpha = pulse;
     g.shadowColor = color;
     g.shadowBlur = 10;
-    g.beginPath();
-    g.roundRect(s.x + 3, s.y + 3, T - 6, T - 6, 10);
+    if (lift) viewZoom.liftedRectPath(g, s.x + 3, s.y + 3, T - 6, T - 6, lift);
+    else { g.beginPath(); g.roundRect(s.x + 3, s.y + 3, T - 6, T - 6, 10); }
     g.stroke();
     g.globalAlpha = 1;
     g.shadowBlur = 0;
@@ -720,15 +740,18 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
       g.lineWidth = 4;
       g.strokeStyle = 'rgba(40, 0, 25, 0.9)';
       const lb = `♡ ${label}`;
-      viewZoom.textAt(g, s.x + T / 2, s.y + T - 10, (gc, px, py) => {   // 文字はまっすぐ
+      const put = (gc, px, py) => {   // 文字はまっすぐ
         gc.font = `bold 12px ${B.ui.fontFamily}`; gc.textAlign = 'center'; gc.textBaseline = 'middle'; gc.lineJoin = 'round'; gc.lineWidth = 4;
         gc.strokeStyle = 'rgba(40, 0, 25, 0.9)';
         gc.strokeText(lb, px, py);
         gc.fillStyle = color;
         gc.fillText(lb, px, py);
-      });
+      };
+      if (lift) { const q = viewZoom.liftedAt(s.x + T / 2, s.y + T - 10, lift); put(g, q.x, q.y); }
+      else viewZoom.textAt(g, s.x + T / 2, s.y + T - 10, put);
     }
-    viewZoom.groundEnd(g0, g);
+    if (lift) g.restore();
+    else viewZoom.groundEnd(g0, g);
   }
   const PINK_HOVER = '#ff4fa3';
 

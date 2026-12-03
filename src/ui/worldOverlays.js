@@ -11,6 +11,13 @@ import { FORCED_GEAR } from '../data/forcedGear.js';
 const hexA = (hex, a) => { const n = parseInt(String(hex).slice(1, 7), 16); return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${Math.max(0, Math.min(1, a))})`; };
 
 export function createWorldOverlays({ B, save, combat, exploration, battleFx, clock, isTitle }) {
+  // マス (tx, ty) の床の高さ（高い床・段・地下）のぶん、ワールドの点 (wx, wy) を持ち上げる（2026-12-03：台の上の拾い物・罠・冒険者の札が、下の床に出ていた）
+  const liftXY = (tx, ty, wx, wy) => {
+    const map = exploration.map;
+    const h = map && combat.liftOf && Number.isFinite(tx) ? combat.liftOf({ tx: Math.round(tx), ty: Math.round(ty) }) : 0;
+    const p = h ? combat.viewPoint?.(wx, wy, h) : null;
+    return p ? [p.x, p.y] : [wx, wy];
+  };
   /**
    * 遠近（2026-12-02）：床に置かれた物（泉・宝・罠・大釜・特別なマス）を、奥行きの大きさで描く。
    *   主人公の足もとでの大きさを 1 として、手前ほど大きく・奥ほど小さく（前は、どこでも同じ大きさで、手前に来ると小さく見えた）
@@ -97,7 +104,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       if (viewZoom.hiddenAt?.(k.x, k.y)) continue;   // 遠近：手前の壁に隠れている
       const def = FLOOR_TRAPS[k.id];
       if (!def) continue;
-      const p = battleFx.toScreen(k.x * T + T / 2, k.y * T + T / 2);
+      const p = battleFx.toScreen(...liftXY(k.x, k.y, k.x * T + T / 2, k.y * T + T / 2));
       depthAt(g, m0, p, k.x * T + T / 2, k.y * T + T / 2);
       const edge = def.good ? '#9fe3ff' : '#ff4fa3';
       g.globalAlpha = 0.28 + 0.1 * Math.sin(t * 3 + k.x);
@@ -133,7 +140,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     for (const pk of list) {
       if (!exploration.map.isVisible(pk.x, pk.y)) continue;
       if (viewZoom.hiddenAt?.(pk.x, pk.y)) continue;   // 遠近：手前の壁に隠れている（2026-12-02）
-      const p = battleFx.toScreen(pk.x * T + T / 2, pk.y * T + T - 14);
+      const p = battleFx.toScreen(...liftXY(pk.x, pk.y, pk.x * T + T / 2, pk.y * T + T - 14));
       depthAt(g, m0, p, pk.x * T + T / 2, pk.y * T + T - 14);
       const bob = Math.sin(t * 3 + pk.x * 1.7) * 3;
       if (pk.kind === 'gold') {
@@ -206,7 +213,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       if (r0.y < P.ty - P.far * T || r0.y > P.ty + P.near * T) return;
     }
     const t = clock.time;
-    const c = battleFx.toScreen(f.x * T + T / 2, f.y * T + T / 2 + 8);
+    const c = battleFx.toScreen(...liftXY(f.x, f.y, f.x * T + T / 2, f.y * T + T / 2 + 8));
     const vis = exploration.map.isVisible(f.x, f.y);
     const k = Math.min(1, (f.offered ?? 0) / 40);   // 捧げものの多さ（0〜1）
     // 2026-12-02：泉の中に誰かが立っていると、水盤ごと透ける（大きな水盤で、主人公や女の子を隠さない）
@@ -474,7 +481,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       const L = combat.altarLook?.(a.attr);
       if (!L) continue;
       const col = L.color;
-      const c = battleFx.toScreen(a.x * T + T / 2, a.y * T + T / 2 + 12);
+      const c = battleFx.toScreen(...liftXY(a.x, a.y, a.x * T + T / 2, a.y * T + T / 2 + 12));
       const busy = exploration.unitAt?.(a.x, a.y) || [-1, 0, 1].some((dx) => exploration.unitAt?.(a.x + dx, a.y + 1));
       const A = busy ? 0.38 : 1;
       const k = Math.min(1, (a.offered ?? 0) / 12);
@@ -741,7 +748,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       if (a.kind !== 'adventurer' || !st || st.down > 0 || !st.binders?.length || !exploration.map.isVisible(a.tx, a.ty)) continue;
       const prog = Math.max(0, Math.min(1, 1 - (st.vigor ?? 1)));
       const rp = a.renderTile ? a.renderTile(1) : { x: a.tx, y: a.ty };
-      const p = battleFx.toScreen(rp.x * T + T / 2, rp.y * T + T - 8);
+      const p = battleFx.toScreen(...liftXY(rp.x, rp.y, rp.x * T + T / 2, rp.y * T + T - 8));
       g.save();
       depthAt(g, g.getTransform(), p, rp.x * T + T / 2, rp.y * T + T - 8);
       // 足もとの光
@@ -768,7 +775,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       }
       g.globalAlpha = 1;
       // 冒険者 → 吸っている子：光の粒の流れ
-      const ac = battleFx.toScreen(rp.x * T + T / 2, rp.y * T - 18);
+      const ac = battleFx.toScreen(...liftXY(rp.x, rp.y, rp.x * T + T / 2, rp.y * T - 18));
       // ハートの鎖（2026-12-02）：冒険者の胸と腰に巻きつく。吸われるほど締まり、速く回る
       for (const [dy, ph] of [[-6, 0], [18, 1.7]]) {
         const rx = 30 - 9 * prog;
@@ -787,7 +794,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       for (const b of st.binders) {
         if (!exploration.units.includes(b)) continue;
         const brp = b.renderTile ? b.renderTile(1) : { x: b.tx, y: b.ty };
-        const bc = battleFx.toScreen(brp.x * T + T / 2, brp.y * T - 22);
+        const bc = battleFx.toScreen(...liftXY(brp.x, brp.y, brp.x * T + T / 2, brp.y * T - 22));
         const mx = (ac.x + bc.x) / 2;
         const my = Math.min(ac.y, bc.y) - 30 - 20 * prog;
         g.strokeStyle = `rgba(255, 170, 215, ${0.18 + 0.25 * prog})`;
@@ -842,7 +849,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     for (const pot of Object.values(cp.pots ?? {})) {
       if (!(pot.exp > 0) || !exploration.map.explored[pot.y * exploration.map.w + pot.x]) continue;
       const k = Math.max(0, Math.min(1, pot.exp / Math.max(1, pot.need)));
-      const c = battleFx.toScreen(pot.x * T + T / 2, pot.y * T + T / 2 - 10);
+      const c = battleFx.toScreen(...liftXY(pot.x, pot.y, pot.x * T + T / 2, pot.y * T + T / 2 - 10));
       g.save();
       depthAt(g, g.getTransform(), c, pot.x * T + T / 2, pot.y * T + T / 2 - 10);
       g.globalAlpha = exploration.map.isVisible(pot.x, pot.y) ? 1 : 0.5;
@@ -900,10 +907,10 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       const k = 1 - ab.left / Math.max(1, ab.total);
       const rp = a.renderTile ? a.renderTile(1) : { x: a.tx, y: a.ty };
       const erp = e.renderTile ? e.renderTile(1) : { x: e.tx, y: e.ty };
-      const af = battleFx.toScreen(rp.x * T + T / 2, rp.y * T + T - 10);
-      const ac = battleFx.toScreen(rp.x * T + T / 2, rp.y * T - 6);
-      const ef = battleFx.toScreen(erp.x * T + T / 2, erp.y * T + T - 8);
-      const ec = battleFx.toScreen(erp.x * T + T / 2, erp.y * T - 26);
+      const af = battleFx.toScreen(...liftXY(rp.x, rp.y, rp.x * T + T / 2, rp.y * T + T - 10));
+      const ac = battleFx.toScreen(...liftXY(rp.x, rp.y, rp.x * T + T / 2, rp.y * T - 6));
+      const ef = battleFx.toScreen(...liftXY(erp.x, erp.y, erp.x * T + T / 2, erp.y * T + T - 8));
+      const ec = battleFx.toScreen(...liftXY(erp.x, erp.y, erp.x * T + T / 2, erp.y * T - 26));
       g.save();
       // その子の足もとの渦（吸収が進むほど大きく、赤く）
       const R = 38 + 36 * k;
@@ -994,7 +1001,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     const m0 = g.getTransform();
     for (const tile of tiles) {
       if (!exploration.map.explored[tile.y * exploration.map.w + tile.x]) continue;
-      const p = battleFx.toScreen(tile.x * T + T / 2, tile.y * T + T - 10);
+      const p = battleFx.toScreen(...liftXY(tile.x, tile.y, tile.x * T + T / 2, tile.y * T + T - 10));
       depthAt(g, m0, p, tile.x * T + T / 2, tile.y * T + T - 10);
       if (tile.kind === 'soulScent') {
         // 魂の残り香：その子の色の、ゆらめく甘い霧とハート（期限が近いほど薄く）
@@ -1100,8 +1107,11 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     g.font = `bold 13px ${B.ui.fontFamily}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
+    const lifted = [];
     for (const t of list) {
       const s = battleFx.toScreenRaw(t.x * T, t.y * T);
+      const lift = viewZoom.persp.on ? combat.liftOf({ tx: t.x, ty: t.y }) : 0;   // 高い床・段・地下のマス：その高さに、あとで（2026-12-03）
+      if (lift) { lifted.push({ t, s, lift }); continue; }
       g.globalAlpha = 0.25 + 0.3 * pulse;
       g.fillStyle = t.color;
       g.beginPath();
@@ -1119,6 +1129,27 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       }
     }
     viewZoom.groundEnd(g0, g);
+    for (const { t, s, lift } of lifted) {
+      g0.save();
+      viewZoom.liftedRectPath(g0, s.x + 3, s.y + 3, T - 6, T - 6, lift);
+      g0.globalAlpha = 0.25 + 0.3 * pulse;
+      g0.fillStyle = t.color;
+      g0.fill();
+      g0.globalAlpha = 0.6 + 0.4 * pulse;
+      g0.strokeStyle = t.color;
+      g0.lineWidth = 3;
+      g0.stroke();
+      if (t.label) {
+        const q = viewZoom.liftedAt(s.x + T / 2, s.y + T / 2, lift);
+        g0.globalAlpha = 1;
+        g0.font = `bold 13px ${B.ui.fontFamily}`;
+        g0.textAlign = 'center';
+        g0.textBaseline = 'middle';
+        g0.fillStyle = '#ffffff';
+        g0.fillText(t.label, q.x, q.y);
+      }
+      g0.restore();
+    }
   }
 
   // 主人公の頭の上の札（2026-11-23。data/stage1Rework.js の HERO_BADGES）：女の子の内部値（唇の印・カモ度・審判まで など）
@@ -1304,7 +1335,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     const m0 = g.getTransform();
     for (const trap of traps) {
       if (!exploration.map.isVisible(trap.x, trap.y)) continue;
-      const p = battleFx.toScreen(trap.x * T + T / 2, trap.y * T + T - 10);
+      const p = battleFx.toScreen(...liftXY(trap.x, trap.y, trap.x * T + T / 2, trap.y * T + T - 10));
       depthAt(g, m0, p, trap.x * T + T / 2, trap.y * T + T - 10);
       const pulse = 0.55 + 0.45 * Math.sin(t * 4 + trap.x);
       g.save();

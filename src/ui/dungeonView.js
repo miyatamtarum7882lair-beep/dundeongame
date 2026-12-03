@@ -923,8 +923,11 @@ export class DungeonView {
     drawEventZones(gf, exp, T, time);
     drawSpills(gf, exp, T, time, 'ground');   // こぼれ：床の水たまりだけ（本体は、立つものとして行ごとに）
     drawSenseInvite(gf, exp, T, time);
-    drawKisses(gf, exp, T, time, 'ground');   // 投げキッス・弾：床には落ちる先の印だけ（飛んでいるものは、あとで宙に）
-    drawShots(gf, exp, T, time, 'ground');
+    {
+      const liftG = hasLevels(map) ? (x, y) => liftAt(map, x, y, this.B.render.persp) : null;   // 高い床の上の印は、宙の層で（2026-12-03）
+      drawKisses(gf, exp, T, time, 'ground', flatPlace, liftG);   // 投げキッス・弾：床には落ちる先の印だけ（飛んでいるものは、あとで宙に）
+      drawShots(gf, exp, T, time, 'ground', flatPlace, liftG);
+    }
     g.save();
     if (viewZoom.k !== 1) { g.translate(viewZoom.cx, viewZoom.cy); g.scale(viewZoom.k, viewZoom.k); g.translate(-viewZoom.cx, -viewZoom.cy); }
     g.imageSmoothingEnabled = true;
@@ -1054,7 +1057,7 @@ export class DungeonView {
     // 飛んでいる弾・投げキッス：宙の高さに、奥ほど小さく（壁より手前に描く）
     {
       const place = (wx, wy, h) => persp.ground(wx - camX, wy - camYt, h);   // マスの真ん中から（2026-12-03：マスの絵と同じカメラ）
-      const liftOf = map.height ? (x, y) => liftAt(map, x, y, this.B.render.persp) : null;   // 高台から撃つ・高台へ撃つ（2026-12-03）
+      const liftOf = hasLevels(map) ? (x, y) => liftAt(map, x, y, this.B.render.persp) : null;   // 高台から撃つ・高台へ撃つ（2026-12-03）
       drawKisses(g, exp, T, time, 'air', place, liftOf);
       drawShots(g, exp, T, time, 'air', place, liftOf);
     }
@@ -1094,6 +1097,17 @@ export class DungeonView {
     layoutOverlays(this.overlays, B);
   }
 
+  /** その階のいちばん高い台の高さ（px。マスを選ぶ範囲に使う。階ごとに 1 回だけ数える） */
+  liftMaxOf(map) {
+    if (this.liftMaxMap === map) return this.liftMax;
+    const PCq = this.B.render.persp;
+    let mx = 0;
+    for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.tiles[y * map.w + x] !== TILE.WALL) mx = Math.max(mx, liftAt(map, x, y, PCq));
+    this.liftMaxMap = map;
+    this.liftMax = mx;
+    return mx;
+  }
+
   /**
    * 画面の点 → マス（2026-12-03）：高い床・段の上面に当たるマスを、手前（画面の下）のものから選ぶ。高さの無い階は null（床の高さで選ぶ）
    */
@@ -1128,8 +1142,15 @@ export class DungeonView {
     const faded = (x, y, top) => hp && y > hp.y + 0.2 && top > heroTop && y <= hp.y + 1 + Math.max(1, (top - heroTop) / 2) && Math.abs(x - hp.x) <= 1.6 + (top - heroTop) / 3;
     const near = (pts) => pts.some((pt) => pt.z < 40);
     const inCellar = (this.cellarK ?? 0) > 0.5;   // 地下室にいる：上の階の台は見えない
-    for (let y = inCellar ? by - 1 : Math.min(by + 6, rowMax); y >= by; y--) {
-      for (let x = bx - 2; x <= bx + 2; x++) {
+    // 2026-12-03：探す範囲は、いちばん高い台の面で当たる点（手前・外側）から、床で当たる点まで。
+    //   前は床で当たるマスの左右 2・手前 6 マスだけで、台の上に立つと、奥や画面の端の台のマスが範囲の外になり、下の床が選ばれていた
+    const gTop = persp.fromScreen(x0, y0, this.liftMaxOf(map) + 1) ?? g0;
+    const tx1 = Math.floor((gTop.x + camX) / T);
+    const ty1 = Math.floor((gTop.y + camYt) / T);
+    const xLo = Math.min(bx, tx1) - 1;
+    const xHi = Math.max(bx, tx1) + 1;
+    for (let y = inCellar ? by - 1 : Math.min(Math.max(ty1 + 1, by + 1), rowMax); y >= by; y--) {
+      for (let x = xLo; x <= xHi; x++) {
         if (!floorAt(x, y)) continue;
         const h = liftAt(map, x, y, PCq);
         if (h <= 0) continue;
@@ -2035,6 +2056,15 @@ function drawSenseThread(g, exp, T, p, time, spriteH) {
 // part（2026-12-02。遠近）：'ground' 落ちる先の印だけ／'air' 飛んでいる弾だけ（place(wx, wy, h)：ワールドの床の点と高さ → 画面の点と大きさ）
 const AIR_H = 46;   // 弾が飛ぶ高さ（胸のあたり。ワールドの量）
 const flatPlace = (wx, wy, h) => ({ x: wx, y: wy - h, s: 1 });
+/** 床の高さ h の楕円（高い床・段の上の、落ちる先の印。2026-12-03：床の層に描くと、台の下に隠れていた） */
+function liftedEllipse(g, place, cx, cy, h, rx, ry) {
+  g.beginPath();
+  for (let i = 0; i <= 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const p = place(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, h);   // 床の層の印と同じ大きさ（遠近で縮む）
+    if (i) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y);
+  }
+}
 /**
  * 2026-12-03：弾の立体感。床に落ちる影（高いほど小さく薄い）・影と弾をつなぐ細い線・飛ぶ向きに伸びる光の筋・玉の光。
  *   撃った子と主人公の床の高さ（高台・段・地下）で、弾道も上下する（liftOf(x, y)：その床の高さ）
@@ -2081,19 +2111,24 @@ function drawShots(g, exp, T, time, part = 'all', place = flatPlace, liftOf = nu
     const arc = D.kind === 'beam' ? 0 : D.kind === 'breath' ? 0.25 : 0.8;
     const l0 = liftOf ? liftOf(s.fx, s.fy) : 0;
     const l1 = liftOf ? liftOf(s.tx, s.ty) : 0;
+    // 2026-12-03：像・肖像画の弾は、唇の高さ（h0）・位置（fdy：マスの真ん中から南へ）から飛び出し、胸の高さへ下りてくる
+    const fy0 = s.fy + (s.fdy ?? 0);
+    const h0 = part === 'all' ? 0 : s.h0 ?? AIR_H;
     const gx = (v) => (s.fx + (s.tx - s.fx) * v) * T + T / 2;
-    const gy = (v) => (s.fy + (s.ty - s.fy) * v) * T + T / 2;
+    const gy = (v) => (fy0 + (s.ty - fy0) * v) * T + T / 2;
     const floorH = (v) => l0 + (l1 - l0) * v;
-    const airH = (v) => (part === 'all' ? 0 : AIR_H) + Math.sin(v * Math.PI) * T * arc;
+    const airH = (v) => (part === 'all' ? 0 : h0 + (AIR_H - h0) * v) + Math.sin(v * Math.PI) * T * arc;
     // 床の点（マスの真ん中）と、高さ（弧＋床の高さ）。平らな絵では、高さのぶん上にずらす
     const pos = (v) => place(gx(v), gy(v), floorH(v) + airH(v));
     const ground = (v) => (part === 'all' ? { x: gx(v), y: gy(v) + T * 0.25, s: 1 } : place(gx(v), gy(v), floorH(v)));
-    if (part !== 'air') {
-    // 落ちる先の印
+    // 落ちる先の印。高い床・段の上なら、宙の層で、その高さに（2026-12-03）
+    if (part === 'all' || (part === 'ground' ? !l1 : l1)) {
     g.strokeStyle = `${L.color}${Math.round((0.35 + 0.45 * u) * 255).toString(16).padStart(2, '0')}`;
     g.lineWidth = 2;
-    g.beginPath();
-    g.ellipse(s.tx * T + T / 2, s.ty * T + T * 0.75, T * (0.3 + 0.8 * (s.area ?? D.area ?? 0)) * (L.size ?? 1) ** 0.5, T * (0.12 + 0.25 * (s.area ?? D.area ?? 0)), 0, 0, Math.PI * 2);
+    const rx = T * (0.3 + 0.8 * (s.area ?? D.area ?? 0)) * (L.size ?? 1) ** 0.5;
+    const ry = T * (0.12 + 0.25 * (s.area ?? D.area ?? 0));
+    if (part === 'air') liftedEllipse(g, place, s.tx * T + T / 2, s.ty * T + T / 2, l1, rx, ry);
+    else { g.beginPath(); g.ellipse(s.tx * T + T / 2, s.ty * T + (part === 'all' ? T * 0.75 : T / 2), rx, ry, 0, 0, Math.PI * 2); }
     g.stroke();
     }
     if (part === 'ground') continue;
@@ -2212,23 +2247,33 @@ function drawKisses(g, exp, T, time, part = 'all', place = flatPlace, liftOf = n
   g.textBaseline = 'middle';
   if (part !== 'air') for (const l of lips) {
     if (!exp.map.explored?.[l.y * exp.map.w + l.x]) continue;
+    if (part === 'ground' && liftOf?.(l.x, l.y)) continue;   // 高い床の上のキスは、宙の層で（下）
     const cx = l.x * T + T / 2;
     const cy = l.y * T + T * 0.62;
     g.fillStyle = `rgba(255,79,122,${(0.55 + 0.25 * Math.sin(time * 3 + l.x)).toFixed(3)})`;
     g.font = `bold ${Math.round(T * 0.45)}px sans-serif`;
     g.fillText('💋', cx, cy);
   }
+  if (part === 'air' && liftOf) for (const l of lips) {   // 高い床・段の上に残ったキス（2026-12-03）
+    const lh = liftOf(l.x, l.y);
+    if (!lh || !exp.map.explored?.[l.y * exp.map.w + l.x]) continue;
+    const p = place(l.x * T + T / 2, l.y * T + T / 2, lh + 4);
+    g.fillStyle = `rgba(255,79,122,${(0.55 + 0.25 * Math.sin(time * 3 + l.x)).toFixed(3)})`;
+    g.font = `bold ${Math.max(4, Math.round(T * 0.45 * p.s))}px sans-serif`;
+    g.fillText('💋', p.x, p.y);
+  }
   const kl = (k, v) => (liftOf ? liftOf(k.fx, k.fy) + (liftOf(k.tx, k.ty) - liftOf(k.fx, k.fy)) * v : 0);   // 床の高さ（2026-12-03）
   const kpos = (k, v) => place((k.fx + (k.tx - k.fx) * v) * T + T / 2, (k.fy + (k.ty - k.fy) * v) * T + T / 2, kl(k, v) + (part === 'all' ? 0 : AIR_H) + Math.sin(v * Math.PI) * T * 0.8);
   const kground = (k, v) => (part === 'all' ? { x: (k.fx + (k.tx - k.fx) * v) * T + T / 2, y: (k.fy + (k.ty - k.fy) * v) * T + T * 0.75, s: 1 } : place((k.fx + (k.tx - k.fx) * v) * T + T / 2, (k.fy + (k.ty - k.fy) * v) * T + T / 2, kl(k, v)));
   for (const k of flying) {
     const u = Math.min(1, k.t / Math.max(0.01, k.dur));
-    if (part !== 'air') {
-      // 落ちる先の印（よけられるように）
+    // 落ちる先の印（よけられるように）。高い床・段の上なら、宙の層で、その高さに（2026-12-03）
+    const lt = liftOf ? liftOf(k.tx, k.ty) : 0;
+    if (part === 'all' || (part === 'ground' ? !lt : lt)) {
       g.strokeStyle = `rgba(255,79,122,${(0.35 + 0.4 * u).toFixed(3)})`;
       g.lineWidth = 2;
-      g.beginPath();
-      g.ellipse(k.tx * T + T / 2, k.ty * T + T * 0.75, T * 0.32, T * 0.12, 0, 0, Math.PI * 2);
+      if (part === 'air') liftedEllipse(g, place, k.tx * T + T / 2, k.ty * T + T / 2, lt, T * 0.32, T * 0.12);
+      else { g.beginPath(); g.ellipse(k.tx * T + T / 2, k.ty * T + (part === 'all' ? T * 0.75 : T / 2), T * 0.32, T * 0.12, 0, 0, Math.PI * 2); }
       g.stroke();
     }
     if (part === 'ground') continue;

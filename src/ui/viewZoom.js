@@ -118,6 +118,22 @@ export const viewZoom = {
     g.restore();
     for (const fn of G.texts) fn();
   },
+  /**
+   * 遠近：高さ lift の床（高い床・段・地下）の上の点 → 画面（寄りまで。x, y は groundBegin の ctx と同じ、寄っていない画面の座標）。
+   *   2026-12-03：床の重ね描き（groundBegin）は高さ 0 に貼るので、台の上のマスの印が、下の床に出ていた。台の上は、これで直接描く
+   */
+  liftedAt(x, y, lift) {
+    return this.zoomOnly(persp.ground(x, y + (persp.tileShift ?? 0), lift));
+  },
+  /** 高さ lift の床の上の四角の道（g に、画面の座標で） */
+  liftedRectPath(g, x, y, w, h, lift) {
+    g.beginPath();
+    [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].forEach(([a, b], i) => {
+      const p = this.liftedAt(a, b, lift);
+      if (i) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y);
+    });
+    g.closePath();
+  },
   /** 地面の重ね描きの中の文字：まっすぐ（傾きは縮みを打ち消す。遠近は画面に、あとから） */
   textAt(g, x, y, fn) {
     if (g.__ground) {

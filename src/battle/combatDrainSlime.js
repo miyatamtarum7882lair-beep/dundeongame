@@ -284,7 +284,7 @@ export const drainSlimeMethods = {
       const exp = Math.max(1, Math.round(sl.exp / n));
       list.push({ x: p.x, y: p.y, kind: 'exp', exp, units: sl.units / n, levels: 0, count: 4, size: 4, born: ex.turnCount ?? 0, seed: Math.random() * 10, slime: true });
       made += 1;
-      this.fx({ type: 'flow', delay: 0.05 * i, from: { x: hb.x, y: hb.y - 20 }, to: { x: p.x * T + T / 2, y: p.y * T + T / 2 }, shapes: ['bubble', 'heart'], colors: ['#9b6bff', '#c9ff9f', '#ff7ab8'], count: 6, size: [5, 10], life: 0.5, arc: 80, glow: true });
+      this.fx({ type: 'flow', delay: 0.05 * i, from: { x: hb.x, y: hb.y - 20 }, to: this.spot(p.x, p.y), shapes: ['bubble', 'heart'], colors: ['#9b6bff', '#c9ff9f', '#ff7ab8'], count: 6, size: [5, 10], life: 0.5, arc: 80, glow: true });
       this.emit('se', { id: 'spillSplat', delay: 0.4 + 0.05 * i, tx: p.x, ty: p.y, gain: 0.7, params: { size: 4 } });
     }
     // 2) ためこんだ能力：能力のスライム（女の子に拾われると、戻らない）

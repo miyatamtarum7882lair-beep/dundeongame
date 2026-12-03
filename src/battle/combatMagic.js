@@ -62,7 +62,7 @@ export const magicMethods = {
       const b = this.body(e);
       const T = this.B.tile.size;
       this.fx({ type: 'callout', delay: 0.2, x: b.x, y: this.head(e).y - 52, text: '「ちいさくなあれ」詠唱中', color: '#ffb36b', size: 18, life: 1.8, rise: 6 });
-      this.fx({ type: 'tileMark', x: hero.tx * T + T / 2, y: hero.ty * T + T / 2, color: '#ffb36b', life: 1.6 });
+      this.fx({ type: 'tileMark', ...this.spot(hero.tx, hero.ty), color: '#ffb36b', life: 1.6 });
       this.emit('se', { id: 'chargeRise', tx: e.tx, ty: e.ty, gain: 0.5, params: { sec: 0.8 } });
       return { kind: 'shrinkOrb', sub: '次の番、縮める魔法の玉が飛んでくる（印のマスから動けば、よけられる）' };
     }
@@ -108,7 +108,7 @@ export const magicMethods = {
     u.prop = { kind: 'heroDoll', doll: true, by: e.id, hp: D.hp ?? 2, until: (ex.turnCount ?? 0) + (D.maxTurns ?? 20), t: 0 };
     const T = this.B.tile.size;
     const eb = this.body(e);
-    const p = { x: spot.x * T + T / 2, y: spot.y * T + T / 2 };
+    const p = this.spot(spot.x, spot.y);
     this.fx({ type: 'flow', from: { x: eb.x, y: eb.y - 30 }, to: p, shapes: ['heart', 'star'], colors: ['#b46bff', '#ffd6ec', '#ffffff'], count: 16, size: [3, 7], life: 0.6, arc: 30, glow: true });
     this.fx({ type: 'burst', delay: 0.4, x: p.x, y: p.y - 20, shapes: ['heart', 'star'], colors: ['#b46bff', '#ffffff'], count: 20, speed: [40, 120], size: [4, 8], life: 0.8, glow: true });
     const hero = ex.hero;
@@ -141,7 +141,7 @@ export const magicMethods = {
     this.fx({ type: 'burst', x: hb.x + ox, y: hb.y + oy, shapes: ['heart', 'heartLine'], colors: ['#b46bff', '#ffd6ec'], count: 8, speed: [10, 50], size: [3, 7], life: 0.7, gravity: -30, glow: true });
     this.fx({ type: 'callout', x: hb.x + 40, y: this.head(hero).y - 30, text: '（人形を、撫でられている……）', color: '#d9b0ff', size: 13, life: 1.0, rise: 8 });
     const T = this.B.tile.size;
-    if (ex.map.isVisible?.(d.tx, d.ty)) this.fx({ type: 'burst', x: d.tx * T + T / 2, y: d.ty * T + T / 2 - 30, shapes: ['heart'], colors: ['#b46bff', '#ffffff'], count: 5, speed: [10, 40], size: [3, 6], life: 0.6, gravity: -20 });
+    if (ex.map.isVisible?.(d.tx, d.ty)) this.fx({ type: 'burst', ...this.spot(d.tx, d.ty, 30), shapes: ['heart'], colors: ['#b46bff', '#ffffff'], count: 5, speed: [10, 40], size: [3, 6], life: 0.6, gravity: -20 });
     this.emit('se', { id: 'kissLayer', gain: 0.35 });
     if (Math.random() < 0.2 && ex.map.isVisible?.(by.tx, by.ty)) this.speak(by, pick(LINES.dollStroke));
   },
@@ -150,7 +150,7 @@ export const magicMethods = {
   hitDoll(d) {
     d.prop.hp -= 1;
     const T = this.B.tile.size;
-    const p = { x: d.tx * T + T / 2, y: d.ty * T + T / 2 - 20 };
+    const p = this.spot(d.tx, d.ty, 20);
     this.fx({ type: 'burst', x: p.x, y: p.y, shapes: ['dot', 'heart'], colors: ['#d9b0ff', '#ffffff'], count: 12, speed: [50, 140], size: [3, 6], life: 0.6, gravity: 260 });
     this.emit('se', { id: 'statueCrack', tx: d.tx, ty: d.ty, gain: 0.8 });
     if (d.prop.hp > 0) {
@@ -165,7 +165,7 @@ export const magicMethods = {
     ex.units = ex.units.filter((u) => u !== d);
     d.prop.hp = 0;
     const T = this.B.tile.size;
-    const p = { x: d.tx * T + T / 2, y: d.ty * T + T / 2 - 20 };
+    const p = this.spot(d.tx, d.ty, 20);
     this.fx({ type: 'burst', x: p.x, y: p.y, shapes: ['heart', 'dot', 'star'], colors: ['#b46bff', '#ffffff', '#ffd6ec'], count: 26, speed: [60, 200], size: [3, 8], life: 1.0, gravity: 220 });
     this.fx({ type: 'callout', x: p.x, y: p.y - 50, text: why === 'hit' ? '身代わり人形を、壊した' : why === 'caster' ? '身代わり人形が、崩れた（術者がいない）' : '身代わり人形の魔法が、とけた', color: '#9fe3ff', size: 18, life: 1.6 });
     this.emit('log', 'girlNote', { text: '身代わり人形が、なくなった（もう撫でられない）' });

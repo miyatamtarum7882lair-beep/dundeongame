@@ -184,7 +184,7 @@ export const partAltarMethods = {
       n += 1;
       const b = this.body(u);
       this.fx({ type: 'flow', delay: 0.3, from: this.carryDestPoint('altar', spot), to: { x: b.x, y: b.y - 30 }, shapes: ['heart', 'star'], colors: [L.color, '#ffffff'], count: 10, size: [4, 8], life: 0.6, arc: 70, glow: true });
-      this.fx({ type: 'ring', delay: 0.9, x: u.tx * T + T / 2, y: u.ty * T + T - 10, r: 34, squash: 0.45, color: L.color, width: 3, alpha: 0.85, life: 0.7 });
+      this.fx({ type: 'ring', delay: 0.9, ...this.spot(u.tx, u.ty), r: 34, squash: 0.45, color: L.color, width: 3, alpha: 0.85, life: 0.7 });
     }
     if (n) {
       const ap = this.carryDestPoint('altar', spot);

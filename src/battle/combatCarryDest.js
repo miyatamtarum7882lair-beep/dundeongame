@@ -157,7 +157,7 @@ export const carryDestMethods = {
     if (dest && destAt) this.carryMarkDest(dest, destAt, { life: 0.6 + step * path.length + 1.2, big: true, look });
     path.forEach((p, i) => {
       if (i % 2 && i !== path.length - 1) return;
-      this.fx({ type: 'ring', delay: 0.15 + 0.025 * i, x: p.x * T + T / 2, y: p.y * T + T - 10, r: 10, squash: 0.45, color, width: 3, alpha: 0.85, life: 0.4 + step * i });
+      this.fx({ type: 'ring', delay: 0.15 + 0.025 * i, ...this.spot(p.x, p.y), r: 10, squash: 0.45, color, width: 3, alpha: 0.85, life: 0.4 + step * i });
     });
     const done = () => {
       if (this.defeated || this.bound) return;
@@ -199,7 +199,7 @@ export const carryDestMethods = {
         e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
         this.emit('se', { id: 'heelStep', tx: e.tx, ty: e.ty, gain: 0.8 });
         // 運ばれながら：揺れるたびにハートがこぼれ、雫が行き先へしたたっていく（捧げられる前ぶれ）
-        const ph = { x: p.x * T + T / 2, y: p.y * T + T / 2 };
+        const ph = this.spot(p.x, p.y);
         this.fx({ type: 'burst', x: ph.x, y: ph.y - 34, shapes: ['heart'], colors: [color, '#ffffff'], count: 3, speed: [20, 60], size: [3, 6], life: 0.6, gravity: -60 });
         if (destAt && i % 2 === 0) this.fx({ type: 'flow', from: { x: ph.x, y: ph.y - 20 }, to: destAt, shapes: ['dot', 'drop'], colors: ['#9fe3ff', color, '#ffffff'], count: 3, size: [3, 5], life: 0.5, arc: 40, glow: true });
         if (i > 0 && i % 4 === 0 && ex.units.includes(e)) this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 30, text: pick(['えっほ♡', 'よいしょ♡', 'もうすぐよ♡', 'あばれないの♡']), color, size: 13, life: 0.7, rise: 8 });
@@ -222,7 +222,7 @@ export const carryDestMethods = {
     const ex = this.exp;
     const hero = ex.hero;
     const T = this.B.tile.size;
-    const cp = { x: spot.at.x * T + T / 2, y: spot.at.y * T + T / 2 };
+    const cp = this.spot(spot.at.x, spot.at.y);
     const turn = ex.turnCount ?? 0;
     const rolls = C.rolls ?? 3;
     const gap = C.gapSec ?? 1.1;
@@ -303,11 +303,11 @@ export const carryDestMethods = {
     if (dest === 'altar') {   // 祭壇の台の上（2026-12-03）
       const T = this.B.tile.size;
       const at = spot?.at ?? spot;
-      return at ? { x: at.x * T + T / 2, y: at.y * T + T / 2 - 4 } : null;
+      return at ? this.spot(at.x, at.y, 4) : null;
     }
     const T = this.B.tile.size;
     const at = spot?.at ?? spot;
-    return at ? { x: at.x * T + T / 2, y: at.y * T + T / 2 - 10 } : null;
+    return at ? this.spot(at.x, at.y, 10) : null;
   },
 
   /** 行き先の印：光の柱・輪・「▼ 捧げの泉」。big：運んでいるあいだ（大きく、長く） */
@@ -406,7 +406,7 @@ export const carryDestMethods = {
     // 演出：大釜から魔法陣へ光が流れ、魔法陣が開いて、光の柱の中から現れる
     const T = this.B.tile.size;
     const cp = this.carryDestPoint('cauldron', spot);
-    const rp = { x: cell.x * T + T / 2, y: cell.y * T + T / 2 };
+    const rp = this.spot(cell.x, cell.y);
     const th = this.theme(u);
     this.fx({ type: 'flow', from: cp, to: { x: rp.x, y: rp.y - 10 }, shapes: ['bubble', 'star', 'heart'], colors: ['#9b6bff', '#c9a6ff', '#ffffff'], count: 30, size: [5, 10], life: 0.8, arc: 80, glow: true });
     this.fx({ type: 'glyph', delay: 0.5, x: rp.x, y: rp.y + 30, style: 'heart', color: '#9b6bff', sub: '#ffd36b', r: 130, life: 2.4, spin: 3 });

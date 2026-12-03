@@ -688,7 +688,7 @@ export const companionMethods = {
     if (!this.exp.map.isVisible(a.tx, a.ty)) return;
     const T = this.B.tile.size;
     const ab = this.body(a);
-    const dp = { x: dest.x * T + T / 2, y: dest.y * T + T / 2 - 10 };
+    const dp = this.spot(dest.x, dest.y, 10);
     this.fx({ type: 'beam', from: { x: ab.x, y: ab.y - 30 }, to: dp, color: C.ring, width: 10, life: 1.2 });
     this.fx({ type: 'flow', from: { x: ab.x, y: ab.y - 30 }, to: dp, shapes: ['heart', 'star', 'drop'], colors: [C.ring, '#ff9fd0', '#ffffff'], count: 18, size: [4, 8], life: 0.6, arc: 50, glow: true });
     this.fx({ type: 'callout', x: ab.x, y: this.head(a).y - 110, text: `${C.name}が、${label}に捧げられている……！`, color: '#ff4fa3', size: 20, life: 2.4, wobble: 0.05 });

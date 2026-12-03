@@ -29,7 +29,7 @@ function brew(c, list) {
   for (const s of list) {
     s.potion = true;
     s.potionAge = 0;
-    c.fx({ type: 'burst', x: s.x * T + T / 2, y: s.y * T + T / 2, shapes: ['heart', 'dot'], colors: ['#ff5fb0', '#ffd6ec'], count: 10, speed: [30, 90], size: [3, 7], life: 0.7, gravity: -40, glow: true });
+    c.fx({ type: 'burst', ...c.spot(s.x, s.y), shapes: ['heart', 'dot'], colors: ['#ff5fb0', '#ffd6ec'], count: 10, speed: [30, 90], size: [3, 7], life: 0.7, gravity: -40, glow: true });
   }
   if (list.length) c.exp.refresh?.();
 }
@@ -83,7 +83,7 @@ export const witchKit = {
       s.potionAge = 0;
       if (steam.some((m) => m.x === s.x && m.y === s.y)) continue;
       steam.push({ x: s.x, y: s.y, sec: C.steamSec, key });
-      this.fx({ type: 'burst', x: s.x * T + T / 2, y: s.y * T + T / 2, shapes: ['dot', 'heart'], colors: ['#ff9fd0', '#ffffff'], count: 14, speed: [10, 50], size: [6, 12], life: 1.6, gravity: -50, glow: true });
+      this.fx({ type: 'burst', ...this.spot(s.x, s.y), shapes: ['dot', 'heart'], colors: ['#ff9fd0', '#ffffff'], count: 14, speed: [10, 50], size: [6, 12], life: 1.6, gravity: -50, glow: true });
       this.exp.refresh?.();
     }
     // 湯気：まわり 1 マスにいると、毎秒 我慢の最大値の steamRate

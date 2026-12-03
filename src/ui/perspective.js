@@ -45,7 +45,7 @@ export const persp = {
   },
 
   /** 画面 → 床の点（地平線より上なら null） */
-  fromScreen(sx, sy) {
+  fromScreen(sx, sy, h = 0) {
     const u = (sx - this.SX) / this.F;
     const w = -(sy - this.SY) / this.F;
     // 向き = f + u·r + w·up（f = (0, -a, -b)、r = (1, 0, 0)、up = (0, -b, a)）
@@ -53,7 +53,9 @@ export const persp = {
     const dy = -this.a - w * this.b;
     const dz = -this.b + w * this.a;
     if (dz >= -1e-6) return null;
-    const t = -(this.H + (this.th ?? 0)) / dz;
+    // h：高さ h の面との交点（2026-12-03：台の上のマスを選ぶ）
+    const t = -(this.H + (this.th ?? 0) - h) / dz;
+    if (t <= 0) return null;
     return { x: this.tx + dx * t, y: this.ty + this.D + dy * t };
   },
 

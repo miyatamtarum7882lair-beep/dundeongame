@@ -368,11 +368,24 @@ eventState.on('watchdog', (owner) => {
 
 const combat = exploration.combat;
 combat.viewTilt = () => viewZoom.heightK();   // 足もとからの高さ → ワールドの北への量（傾き・遠近。2026-12-02）
+// 2026-12-03：遠近のとき、床の点 (wx, wy) から高さ h の点が、画面で重なる床の点（ワールド）。
+//   前は、高さを主人公の足もとの縮みで北へずらすだけで、台の上（高さ 120）や主人公から離れた所では、演出が体からずれていた
+//   h：床・像の高さ（立体）。up：キャラの体の高さ（キャラは立て札のように、奥行きの大きさで描くので、画面で up × 大きさ だけ上）
+combat.viewPoint = (wx, wy, h, up = 0) => {
+  const P = viewZoom.persp;
+  if (!P.on) return null;
+  if (!h && !up) return { x: wx, y: wy };
+  const raw = battleFx.toScreenRaw(wx, wy);
+  const q = P.ground(raw.x, raw.y, h);
+  if (q.z <= 1) return null;
+  const g = P.fromScreen(q.x, q.y - up * q.s);
+  return g ? { x: wx + g.x - raw.x, y: wy + g.y - raw.y } : null;
+};
 // 主人公の体の位置（文字・吹き出しが重なったら薄くする。2026-12-02）
 battleFx.getHero = () => {
   const h = exploration.hero;
   if (!h || exploration.base) return null;
-  return { x: combat.body(h).x, top: combat.head(h).y - 10, feet: (h.ty + 1) * B.tile.size };
+  return { x: combat.body(h).x, top: combat.head(h).y - 10, feet: combat.feetY(h) };   // 高い床の上でも（2026-12-03）
 };
 const flashbackFx = new FlashbackFx({
   cfg: B.flashbackFx,
@@ -1855,7 +1868,7 @@ function drawBaseLabels(g) {
     // 足もとから、画面で何ピクセル上か（遠近では、奥ほど小さく。2026-12-02）
     const above = u.kind === 'statue' || u.kind === 'buddy' ? 118 : u.prop?.kind === 'door' ? 134 : 110;
     const T0 = B.tile.size;
-    const fw = { x: u.tx * T0 + T0 / 2, y: (u.ty + 1) * T0 };
+    const fw = combat.spot(u.tx, u.ty);   // 足もと（高い床・段の上なら、その上。2026-12-03）
     const fp = battleFx.toScreen(fw.x, fw.y);
     const pt = { x: fp.x, y: fp.y - above * viewZoom.scaleAt(battleFx.toScreenRaw(fw.x, fw.y)) * viewZoom.k };
     const isFacing = u === facing;

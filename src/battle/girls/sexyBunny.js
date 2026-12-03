@@ -38,7 +38,7 @@ export function beamMul(c, d) {
 /** 胸元（撃つ所） */
 const chest = (c, e) => { const b = c.body(e); return { x: b.x, y: b.y - 18 }; };
 /** マスの真ん中（光線の先） */
-const tileAt = (c, t) => { const T = c.B.tile.size; return { x: t.x * T + T / 2, y: t.y * T + T / 2 - 14 }; };
+const tileAt = (c, t) => { const T = c.B.tile.size; return c.spot(t.x, t.y, 14); };
 
 /** 胸元に光が集まる（予告・溜め）。sec：溜めの秒数 */
 function gather(c, e, sec, big = false) {

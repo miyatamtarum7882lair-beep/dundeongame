@@ -100,7 +100,7 @@ export const trapHarvestMethods = {
           cage.from = { x: hero.tx + Math.round(Math.cos(ang) * r), y: hero.ty + Math.round(Math.sin(ang) * r) };
           cage.aim = C.cageAimSec ?? 0.45;
           const T = this.B.tile.size;
-          const p = { x: cage.from.x * T + T / 2, y: cage.from.y * T + T / 2 - 20 };
+          const p = this.spot(cage.from.x, cage.from.y, 20);
           this.fx({ type: 'ring', x: p.x, y: p.y, r: 18, color: '#ff4fa3', width: 3, alpha: 0.9, life: cage.aim });
           this.fx({ type: 'burst', x: p.x, y: p.y, shapes: ['heart'], colors: ['#ff4fa3', '#ffffff'], count: 6, speed: [20, 50], size: [4, 7], life: cage.aim, glow: true });
         }
@@ -379,14 +379,23 @@ export const trapHarvestMethods = {
       P.t = 0;
       P.aim = S.aimSec ?? 0.6;
       P.target = { x: hero.tx, y: hero.ty };
-      const b = this.body(s);
-      this.fx({ type: 'ring', x: b.x, y: b.y - 34, r: 20, color: '#ff4f7a', width: 4, alpha: 0.95, life: P.aim });
-      this.fx({ type: 'burst', x: b.x, y: b.y - 34, shapes: ['lips', 'heart'], colors: ['#ff4f7a', '#ffffff'], count: 8, speed: [20, 50], size: [4, 8], life: P.aim, glow: true });
-      const T = this.B.tile.size;
-      this.fx({ type: 'telegraph', from: { x: b.x, y: b.y - 30 }, to: { x: hero.tx * T + T / 2, y: hero.ty * T + T / 2 }, color: '#ff4f7a', width: 4, alpha: 0.75, life: P.aim });
-      this.fx({ type: 'glyph', x: hero.tx * T + T / 2, y: (hero.ty + 1) * T - 8, style: 'heart', r: 34, color: '#ff4f7a', sub: '#ffffff', life: P.aim, spin: 1 });   // 落ちる先：よけられるように（2026-12-02）
+      const b = this.statueMouth(s);   // 2026-12-03：像の唇・肖像画の口もとから（前は体の真ん中で、台の上では大きくずれていた）
+      this.fx({ type: 'ring', x: b.x, y: b.y, r: 20, color: '#ff4f7a', width: 4, alpha: 0.95, life: P.aim });
+      this.fx({ type: 'burst', x: b.x, y: b.y, shapes: ['lips', 'heart'], colors: ['#ff4f7a', '#ffffff'], count: 8, speed: [20, 50], size: [4, 8], life: P.aim, glow: true });
+      this.fx({ type: 'telegraph', from: b, to: this.spot(hero.tx, hero.ty, 46), color: '#ff4f7a', width: 4, alpha: 0.75, life: P.aim });
+      this.fx({ type: 'glyph', ...this.spot(hero.tx, hero.ty), style: 'heart', r: 34, color: '#ff4f7a', sub: '#ffffff', life: P.aim, spin: 1 });   // 落ちる先：よけられるように（2026-12-02）
       this.emit('se', { id: 'kissLayer', tx: s.tx, ty: s.ty, gain: 0.5 });   // ちゅ、と唇を尖らせる音
     }
+  },
+
+  /** 像の唇・肖像画の口もとの高さ（ui/statue3d.js・ui/mansion3d.js の絵と同じ）。dy：マスの真ん中から南へ（マス） */
+  statueMouthAt(s) {
+    return s.prop?.portrait ? { up: 92, dy: 0.5 } : { up: 108, dy: 10 / 64 };
+  },
+
+  statueMouth(s) {
+    const M = this.statueMouthAt(s);
+    return this.spot(s.tx, s.ty, 0, M.dy, M.up);   // 像・絵は立体なので、立体の高さで
   },
 
   statueFire(s) {
@@ -395,7 +404,7 @@ export const trapHarvestMethods = {
     const owner = nearestGirl(this, s.tx, s.ty, S.ownerRange ?? 10);
     const dist = Math.max(1, Math.hypot(to.x - s.tx, to.y - s.ty));
     const marks = this.statueMarks();
-    (this.exp.shots ??= []).push({ owner: owner?.id ?? null, sp: 'statueKiss', fx: s.tx, fy: s.ty, tx: to.x, ty: to.y, t: 0, dur: dist / (S.speed ?? 5), power: 1 + (S.markMul ?? 0) * marks, grow: 0, style: null, size: 1.1 + 0.08 * marks, area: 0, streakK: 0, finish: true, src: { x: s.tx, y: s.ty } });
+    (this.exp.shots ??= []).push({ owner: owner?.id ?? null, sp: 'statueKiss', fx: s.tx, fy: s.ty, tx: to.x, ty: to.y, t: 0, dur: dist / (S.speed ?? 5), power: 1 + (S.markMul ?? 0) * marks, grow: 0, style: null, size: 1.1 + 0.08 * marks, area: 0, streakK: 0, finish: true, src: { x: s.tx, y: s.ty }, h0: this.statueMouthAt(s).up, fdy: this.statueMouthAt(s).dy });   // 唇から飛び出す（ui/dungeonView.js の drawShots）
     this.emit('se', { id: 'statueKiss', tx: s.tx, ty: s.ty, gain: 0.9 });
   },
 
@@ -405,7 +414,7 @@ export const trapHarvestMethods = {
     const n = this.addStatueMark(s);
     const hero = this.exp.hero;
     const hb = this.body(hero);
-    this.fx({ type: 'ring', x: hb.x, y: (hero.ty + 1) * this.B.tile.size - 6, r: 46 + 6 * n, squash: 0.45, color: '#ff4f7a', width: 4, alpha: 0.85, life: 0.8 });
+    this.fx({ type: 'ring', ...this.feetAt(hero), r: 46 + 6 * n, squash: 0.45, color: '#ff4f7a', width: 4, alpha: 0.85, life: 0.8 });
     const near = liveGirls(this).filter((u) => !u.lured).sort((a, c) => chebyshev(a.tx, a.ty, hero.tx, hero.ty) - chebyshev(c.tx, c.ty, hero.tx, hero.ty)).slice(0, S.call ?? 1);
     for (const u of near) {
       u.lured = true;

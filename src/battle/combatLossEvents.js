@@ -401,7 +401,7 @@ export const lossEventMethods = {
     const T = this.B.tile.size;
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 150, text: '……誰も、いない？', color: '#ffd6ec', size: 22, life: 1.2 });
     this.fx({ type: 'callout', delay: 0.6, x: hb.x, y: this.head(hero).y - 120, text: '罠だった――隠れていた子たちが、飛び出してきた', color: '#ff2d86', size: 24, life: 2.2, wobble: 0.05 });
-    this.fx({ type: 'ring', delay: 0.5, x: f.x * T + T / 2, y: f.y * T + T - 10, r: 80, squash: 0.45, color: '#ff4fa3', width: 5, alpha: 0.9, life: 0.7 });
+    this.fx({ type: 'ring', delay: 0.5, ...this.spot(f.x, f.y), r: 80, squash: 0.45, color: '#ff4fa3', width: 5, alpha: 0.9, life: 0.7 });
     this.emit('se', { id: 'noticeSting', delay: 0.5, gain: 1 });
     for (const u of hiders) {
       u.sosHide = false;

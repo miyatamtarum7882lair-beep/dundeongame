@@ -315,7 +315,7 @@ export const senseShareMethods = {
     const P = SS(this).npcSpill;
     const a = this.exp.units.find((x) => x.kind === 'adventurer' && x.id === s.advId);
     const T = this.B.tile.size;
-    const at = { x: s.x * T + T / 2, y: s.y * T + T / 2 };
+    const at = this.spot(s.x, s.y);
     if (hero) {
       const st = a?.adv;
       if (st && !(st.down > 0)) {

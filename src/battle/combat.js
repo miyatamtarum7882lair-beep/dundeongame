@@ -252,20 +252,45 @@ export class Combat extends Emitter {
 
   // ---- 位置（ワールド座標。ドット層と同じ座標）----
   //   2026-12-02：半 3D の傾き（balance.render.tilt）。キャラは立ったまま描くので、足もとからの高さは、傾きで割ったワールドの量
-  body(u) {
+  //   2026-12-03：遠近のときは、画面でその点に重なる床の点（main.js の viewPoint）。床の高さは立体で、体の高さは立て札の絵と同じ大きさで。
+  //   前は、高さを主人公の足もとの縮みで北へずらすだけで、台の上・主人公から離れた所では、体からずれていた
+  upAt(u, up) {
     const T = this.B.tile.size;
-    return { x: u.tx * T + T / 2, y: (u.ty + 1) * T - (48 + this.liftOf(u)) / (this.viewTilt?.() ?? this.B.render?.tilt ?? 1) };
+    const x = u.tx * T + T / 2;
+    const y = (u.ty + 1) * T;
+    const lift = this.liftOf(u);
+    return this.viewPoint?.(x, y, lift, up) ?? { x, y: y - (up + lift) / (this.viewTilt?.() ?? this.B.render?.tilt ?? 1) };
+  }
+
+  /**
+   * マス (tx, ty) の床（高い床・段なら、その上）から up だけ上の点（ワールド。演出の位置。2026-12-03）
+   *   遠近では、マスの絵は半マス南に描く（キャラの足もと＝マスの真ん中＝(ty + 1) * T）。前の「ty * T + T / 2」は、半マス北にずれていた
+   */
+  //   up：立て札のような高さ（キャラの胸など）。dy：マスの中で南へずらす量（マス。壁の手前の面の肖像画は 0.5）。h3：立体の高さ（像の唇・壁の絵）
+  spot(tx, ty, up = 0, dy = 0, h3 = 0) {
+    const T = this.B.tile.size;
+    const x = tx * T + T / 2;
+    const h = h3 + (this.viewTilt && this.B.render?.persp?.on ? liftAt(this.exp?.map, tx, ty, this.B.render.persp) : 0);
+    return this.viewPoint?.(x, (ty + 1 + dy) * T, h, up) ?? { x, y: (ty + 0.5 + dy) * T - (up + h3) / (this.viewTilt?.() ?? this.B.render?.tilt ?? 1) };
+  }
+
+  // 体の高さ（キャラの絵は 96 の高さ）。遠近のとき：腰 44・顔 84（前の、傾きで割った 48・104 と、主人公の足もとで同じ画面の位置）
+  body(u) {
+    return this.viewPoint?.(0, 0, 0) ? this.upAt(u, 44) : this.upAt(u, 48);
   }
 
   head(u) {
-    const T = this.B.tile.size;
-    return { x: u.tx * T + T / 2, y: (u.ty + 1) * T - (104 + this.liftOf(u)) / (this.viewTilt?.() ?? this.B.render?.tilt ?? 1) };
+    return this.viewPoint?.(0, 0, 0) ? this.upAt(u, 84) : this.upAt(u, 104);
   }
 
   /** 足もとの y（ワールド。床の高さのぶん、ずらす。2026-12-02：地下室で、札・光が浮かないように） */
   feetY(u) {
-    const T = this.B.tile.size;
-    return (u.ty + 1) * T - this.liftOf(u) / (this.viewTilt?.() ?? this.B.render?.tilt ?? 1);
+    return this.upAt(u, 0).y;
+  }
+
+  /** 足もとの点（ワールド。床の高さのぶん。2026-12-03：台の上の主人公の足もとの印が、下の床に出ないように） */
+  feetAt(u) {
+    return this.upAt(u, 0);
   }
 
   /** 高い床（屋敷の回廊・高台）の上に立つ子の、持ち上がる高さ（遠近の画面があるときだけ。2026-12-02） */

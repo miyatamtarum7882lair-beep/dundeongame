@@ -830,7 +830,7 @@ export const spillMethods = {
   spillFlowFx(from, t, kind, delay = 0, size = 1) {
     const L = SPILL_LOOK[kind];
     const T = this.B.tile.size;
-    const to = { x: t.x * T + T / 2, y: t.y * T + T / 2 };
+    const to = this.spot(t.x, t.y);
     const big = kind !== 'exp' && kind !== 'npc';
     const n = big ? 16 : 3 + 2 * size;
     // 2026-11-28：どこに落ちたか分かるように。主人公から落ちる先へ細い線（すぐ消える）→ 弧を描いて飛ぶ → 落ちたマスが光って残る
@@ -1039,7 +1039,7 @@ export const spillMethods = {
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const T = this.B.tile.size;
-    const to = { x: t.x * T + T / 2, y: t.y * T + T / 2 };
+    const to = this.spot(t.x, t.y);
     const RAINBOW = ['#7ff0ff', '#ffd36b', '#ff8fe0', '#b8a8ff', '#9fffb8'];
     this.fx({ type: 'wash', delay: 0.2, color: '#7ff0ff', alpha: 0.35, mode: 'full', life: 1.6, inSec: 0.05 });
     this.fx({ type: 'flash', delay: 0.2, color: '#ffffff', alpha: 0.4, life: 0.3 });
@@ -1154,7 +1154,7 @@ export const spillMethods = {
     }
     const L = SPILL_LOOK[s.kind];
     const T = this.B.tile.size;
-    const at = { x: s.x * T + T / 2, y: s.y * T + T / 2 };
+    const at = this.spot(s.x, s.y);
     const to = this.body(u);
     if (hero) {
       this.spillReturn(s);

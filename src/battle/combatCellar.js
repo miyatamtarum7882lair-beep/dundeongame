@@ -96,7 +96,7 @@ export const cellarMethods = {
     this.fx({ type: 'callout', x: hb.x, y: hy - 140, text: '牢に、放りこまれた――', color: '#ff6fa8', size: 28, life: 2.2, wobble: 0.06 });
     this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: hy - 106, text: `扉がひらくまで ${C.lockTurns ?? 8} ターン（格子に体当たりすれば、壊せる）`, color: '#ffd6ec', size: 16, life: 2.6 });
     this.fx({ type: 'wash', color: '#2a0620', alpha: 0.35, mode: 'edge', life: 1.6, inSec: 0.1 });
-    for (const b of cell.bars) this.fx({ type: 'burst', x: b.x * T + T / 2, y: b.y * T + T / 2 - 20, shapes: ['dot', 'star'], colors: ['#c9c0d0', '#ffffff'], count: 8, speed: [30, 90], size: [2, 5], life: 0.5 });
+    for (const b of cell.bars) this.fx({ type: 'burst', ...this.spot(b.x, b.y, 20), shapes: ['dot', 'star'], colors: ['#c9c0d0', '#ffffff'], count: 8, speed: [30, 90], size: [2, 5], life: 0.5 });
     this.emit('se', { id: 'cageLock', gain: 1 });
     this.emit('log', 'girlNote', { text: `${e.name}に、地下室の牢へ放りこまれた（${C.lockTurns ?? 8} ターンで扉がひらく。格子に ${C.barHits ?? 3} 回体当たりすると壊せる）` });
     this.later(0.6, () => { if (ex.units.includes(e)) this.speak(e, pick(LINES.lock)); });

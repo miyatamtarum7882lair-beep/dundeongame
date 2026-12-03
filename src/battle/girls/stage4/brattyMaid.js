@@ -106,7 +106,7 @@ function maybeDropYarn(c, e, at) {
   pk.push({ x: at.x, y: at.y, kind: 'catYarn', by: e.id });
   if (c.exp.map.isVisible(at.x, at.y)) {
     const T = c.B.tile.size;
-    c.fx({ type: 'burst', x: at.x * T + T / 2, y: (at.y + 1) * T - 10, shapes: ['heart', 'dot'], colors: ['#ff5fa8', '#ffd6ec'], count: 6, speed: [20, 50], size: [3, 5], life: 0.5, gravity: 40 });
+    c.fx({ type: 'burst', ...c.spot(at.x, at.y), shapes: ['heart', 'dot'], colors: ['#ff5fa8', '#ffd6ec'], count: 6, speed: [20, 50], size: [3, 5], life: 0.5, gravity: 40 });
   }
   c.exp.refresh?.();
 }

@@ -34,7 +34,7 @@ export const fountainMethods = {
   fountainPoint() {
     const f = this.fountain();
     const T = this.B.tile.size;
-    return f ? { x: f.x * T + T / 2, y: f.y * T + T / 2 } : null;
+    return f ? this.spot(f.x, f.y) : null;
   },
 
   /**
@@ -72,7 +72,7 @@ export const fountainMethods = {
     const at = this.fountainPoint();
     const T = this.B.tile.size;
     for (const s of take) {
-      const from = { x: s.x * T + T / 2, y: s.y * T + T / 2 };
+      const from = this.spot(s.x, s.y);
       if (s.x !== f.x || s.y !== f.y) this.fx({ type: 'flow', delay, from, to: at, shapes: ['dot', 'bubble', 'heart'], colors: ['#ff7ab8', '#ffffff', '#ffd6ec'], count: 8, size: [3, 7], life: 0.4, arc: 50, glow: true });
     }
     this.later(delay + 0.35, () => {
@@ -117,11 +117,11 @@ export const fountainMethods = {
       const tries = [[sx, sy], [sx, 0], [0, sy]].filter(([a, b]) => a || b);
       const step = tries.find(([a, b]) => ex.walk(s.x + a, s.y + b));
       if (!step) continue;
-      const from = { x: s.x * T + T / 2, y: s.y * T + T / 2 };
+      const from = this.spot(s.x, s.y);
       s.x += step[0];
       s.y += step[1];
       crawled += 1;
-      if (ex.map.isVisible?.(s.x, s.y)) this.fx({ type: 'flow', from, to: { x: s.x * T + T / 2, y: s.y * T + T / 2 }, shapes: ['dot', 'bubble'], colors: ['#ff7ab8', '#ffd6ec'], count: 4, size: [2, 4], life: 0.35, arc: 0 });
+      if (ex.map.isVisible?.(s.x, s.y)) this.fx({ type: 'flow', from, to: this.spot(s.x, s.y), shapes: ['dot', 'bubble'], colors: ['#ff7ab8', '#ffd6ec'], count: 4, size: [2, 4], life: 0.35, arc: 0 });
     }
     if (crawled && ex.map.isVisible?.(f.x, f.y)) this.emit('se', { id: 'slimeCrawl', tx: f.x, ty: f.y, gain: 0.5 + 0.1 * Math.min(4, crawled) });
     // 泉の中の雫：捧げられる（主人公が泉の中に立っていれば、拾い戻すより先に、泉が飲む）
@@ -178,7 +178,7 @@ export const fountainMethods = {
     const C = F(this);
     f.hp = (f.hp ?? C.hp ?? 4) - 1;
     const T = this.B.tile.size;
-    const p = { x: f.x * T + T / 2, y: f.y * T + T / 2 - 20 };
+    const p = this.spot(f.x, f.y, 20);
     this.fx({ type: 'burst', x: p.x, y: p.y, shapes: ['dot', 'bubble', 'heart'], colors: ['#ffd6ec', '#ffffff', '#ff9fd0'], count: 16, speed: [60, 160], size: [3, 7], life: 0.7, gravity: 280 });
     this.emit('se', { id: 'statueCrack', tx: f.x, ty: f.y, gain: 0.95 });
     const hero = this.exp.hero;
