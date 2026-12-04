@@ -2,12 +2,13 @@
 // 拠点の仲間（2026-12-03。data/companions.js）：話しかけた画面と、ステージに入る前の確認。
 //   僧侶ちゃん：デバフの解除（冒険から戻るたびに 1 つ）・レベルの回復・同行のお願い
 //   魔法使いちゃん：Q&A（ゲームの仕組み）・同行のお願い
+//   2026-12-04：話しかけた画面を作り直し（立ち絵・選べることの札・台詞の窓。台詞は左から右へ文字送り）
 //   ふたりとも、サキュバスの夢についていくのは気が進まない。……でも、勇者のお願いなら、承諾する（主人公は話さない。選ぶだけ）
 import { COMPANIONS, COMPANION_IDS, kegareStage } from '../data/companions.js';
 import { WEAKNESSES } from '../data/weaknesses.js';
 import { guideTopics } from './guideCatView.js';
 import { getSpriteSheet, pickFrame, drawFrame } from './spriteSheet.js';
-import { el, button } from './uiKit.js';
+import { el, button, typewriter, floatAnim, slideIn } from './uiKit.js';
 
 const pick = (a) => a?.[Math.floor(Math.random() * a.length)];
 
@@ -61,8 +62,66 @@ export function mageTopics(B) {
     .map((t) => (t.id === 'base' ? { ...t, a: ['ここは夢の入り口。上の扉からステージへ行けるわ。この夢から抜け出すには、ステージを攻略していくしかないの。', '姿見でステータス、本棚で図鑑、回想の水晶で回想部屋、オルゴールで設定。武器の棚で、持っていく武器を選ぶの。', '僧侶ちゃんは、弱さを清めたり、吸われた力を呼び戻したりしてくれるわ。……わたしたちを連れていくなら、ちゃんと守りなさいよね。', '下に並んでる女の子に話しかけると、その子のチャームポイントを調整できるわ。'] } : t));
 }
 
+/** 立ち絵（ドット絵の待機を 4 倍で。ゆっくり上下に浮かぶ）。stop() で止める */
+function figureOf(id, scale = 4) {
+  const C = COMPANIONS[id];
+  const sheet = getSpriteSheet(C.spriteId);
+  const fw = sheet?.meta?.frameW ?? 64;
+  const fh = sheet?.meta?.frameH ?? 96;
+  const cv = document.createElement('canvas');
+  cv.width = fw * scale;
+  cv.height = fh * scale;
+  Object.assign(cv.style, { width: `${fw * scale}px`, height: `${fh * scale}px`, maxHeight: '46vh', objectFit: 'contain', imageRendering: 'pixelated', filter: `drop-shadow(0 0 18px ${C.ring}88)` });
+  const g = cv.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  let raf = 0;
+  const t0 = performance.now();
+  const draw = () => {
+    g.clearRect(0, 0, cv.width, cv.height);
+    if (sheet) {
+      g.save();
+      g.scale(scale, scale);
+      drawFrame(g, sheet, pickFrame(sheet, 'idle', (performance.now() - t0) / 1000), fw / 2, fh);
+      g.restore();
+    } else {
+      g.fillStyle = C.color;
+      g.beginPath();
+      g.arc(cv.width / 2, cv.height * 0.4, cv.width * 0.3, 0, Math.PI * 2);
+      g.fill();
+    }
+    raf = requestAnimationFrame(draw);
+  };
+  draw();
+  floatAnim(cv, 3.2);
+  return { node: cv, stop: () => cancelAnimationFrame(raf) };
+}
+
+/** 選べることの札（アイコン・名前・説明） */
+function choiceCard(icon, title, desc, onClick, { color = '#ffb9dc', disabled = false, primary = false, delay = 0 } = {}) {
+  const b = el('button', '', {
+    display: 'grid', gridTemplateColumns: '40px 1fr', alignItems: 'center', gap: '12px', width: '100%', textAlign: 'left',
+    padding: '10px 14px', borderRadius: '14px', font: 'inherit', color: '#fff', cursor: disabled ? 'default' : 'pointer', opacity: disabled ? '0.5' : '1',
+    background: primary ? `linear-gradient(100deg, ${color}44, rgba(40,16,48,.9) 70%)` : 'linear-gradient(100deg, rgba(255,255,255,.08), rgba(40,16,48,.85) 70%)',
+    border: `1px solid ${primary ? color : `${color}66`}`, boxShadow: primary ? `0 0 16px ${color}44` : 'none', transition: 'transform .12s ease, box-shadow .12s ease'
+  });
+  b.type = 'button';
+  b.disabled = disabled;
+  b.append(el('div', icon, { width: '40px', height: '40px', borderRadius: '12px', display: 'grid', placeItems: 'center', fontSize: '20px', color, background: 'rgba(0,0,0,.35)', border: `1px solid ${color}55` }));
+  const txt = el('div', '', { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: '0' });
+  txt.append(el('div', title, { fontSize: '15px', fontWeight: 'bold', color: disabled ? '#bba' : '#fff6fb' }));
+  if (desc) txt.append(el('div', desc, { fontSize: '12px', color: '#d8c8e0', lineHeight: '1.4' }));
+  b.append(txt);
+  if (!disabled) {
+    b.addEventListener('pointerenter', () => { b.style.transform = 'translateX(4px)'; b.style.boxShadow = `0 0 18px ${color}55`; });
+    b.addEventListener('pointerleave', () => { b.style.transform = 'none'; b.style.boxShadow = primary ? `0 0 16px ${color}44` : 'none'; });
+    b.addEventListener('click', onClick);
+  }
+  slideIn(b, delay);
+  return b;
+}
+
 /**
- * 話しかけた画面
+ * 話しかけた画面（2026-12-04：作り直し。左に立ち絵・右に選べること・下に台詞の窓。台詞は左から右へ文字送り）
  * @param {{ B, save, id, playSE?, purify?: (weakId) => object, levelBack?: () => object, levelInfo?: () => { drained:number, before:number, after:number }, onChange?, onClose? }} o
  */
 export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = null, cleanse = null, levelBack = null, levelInfo = null, onChange = null, onClose = null }) {
@@ -72,49 +131,85 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
   p.companions[id] ??= { join: false, lost: false };
   const st = p.companions[id];
   const root = el('div', '', {
-    position: 'fixed', inset: '0', zIndex: '940', display: 'grid', placeItems: 'center', fontFamily: B.ui.fontFamily, color: '#fff',
-    background: 'radial-gradient(ellipse at center, rgba(40, 20, 50, 0.5), rgba(8, 5, 12, 0.8))', backdropFilter: 'blur(3px)'
+    position: 'fixed', inset: '0', zIndex: '940', fontFamily: B.ui.fontFamily, color: '#fff', overflow: 'hidden',
+    background: `radial-gradient(ellipse at 24% 45%, ${C.ring}2e, transparent 55%), radial-gradient(ellipse at center, rgba(40, 20, 50, 0.86), rgba(8, 5, 12, 0.96))`, backdropFilter: 'blur(6px)'
   });
-  const panel = el('div', '', {
-    display: 'flex', flexDirection: 'column', gap: '14px', padding: '18px 22px', width: 'min(760px, 94vw)', maxHeight: '90vh', boxSizing: 'border-box', overflowY: 'auto',
-    borderRadius: '18px', background: 'linear-gradient(160deg, rgba(60,30,70,.96), rgba(20,10,26,.98))', border: `2px solid ${C.ring}`, boxShadow: `0 0 26px ${C.ring}55`
-  });
-  root.append(panel);
-  const head = el('div', '', { display: 'flex', alignItems: 'center', gap: '14px' });
-  const nameBox = el('div', '', { display: 'flex', flexDirection: 'column', gap: '4px' });
-  nameBox.append(el('div', C.name, { fontSize: '24px', fontWeight: 'bold', color: C.color }), kegareBar(st.kegare ?? 0));
-  head.append(faceOf(id), nameBox, el('div', '', { flex: '1' }), button('閉じる（Esc）', () => finish(), { small: true }));
-  const bubble = el('div', '', { padding: '14px 18px', borderRadius: '16px', background: 'rgba(255,255,255,.06)', border: `1px solid ${C.ring}55`, fontSize: '16px', lineHeight: '1.8', minHeight: '56px', color: '#fff6fb' });
-  const say = (key, extra = '') => { bubble.textContent = `「${pick(C.lines[key]) ?? ''}」${extra ? `\n${extra}` : ''}`; bubble.style.whiteSpace = 'pre-wrap'; };
-  const acts = el('div', '', { display: 'flex', flexWrap: 'wrap', gap: '8px' });
+  // 上：閉じる
+  const close = button('閉じる（Esc）', () => finish(), { small: true });
+  Object.assign(close.style, { position: 'absolute', top: '18px', right: '22px' });
+  // 左：立ち絵と名札
+  const left = el('div', '', { position: 'absolute', left: '4vw', top: '4vh', bottom: '30vh', width: '34vw', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: '10px' });
+  const fig = figureOf(id);
+  const plate = el('div', '', { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', padding: '10px 18px', borderRadius: '14px', background: 'rgba(20,8,26,.78)', border: `1px solid ${C.ring}88`, boxShadow: `0 0 18px ${C.ring}33` });
+  const badge = el('div', '', { fontSize: '12px', fontWeight: 'bold', padding: '3px 10px', borderRadius: '999px' });
+  plate.append(el('div', C.role, { fontSize: '12px', color: '#d8c8e0', textAlign: 'center', maxWidth: '30vw' }), kegareBar(st.kegare ?? 0, 140), badge);
+  left.append(fig.node, plate);
+  // 右：選べること
+  const right = el('div', '', { position: 'absolute', right: '4vw', top: '9vh', bottom: '31vh', width: 'min(520px, 52vw)', display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto', paddingRight: '4px', scrollbarColor: `${C.ring}88 transparent`, scrollbarWidth: 'thin' });
+  const menuHead = el('div', '', { fontSize: '14px', fontWeight: 'bold', color: C.ring, letterSpacing: '.1em' });
+  const acts = el('div', '', { display: 'flex', flexDirection: 'column', gap: '8px' });
   const sub = el('div', '', { display: 'flex', flexDirection: 'column', gap: '8px' });
-  panel.append(head, bubble, acts, sub);
+  right.append(menuHead, acts, sub);
+  // 下：台詞の窓（名札つき）。クリックで文字送りを飛ばす
+  const win = el('div', '', {
+    position: 'absolute', left: '4vw', right: '4vw', bottom: '4vh', minHeight: '20vh', boxSizing: 'border-box', padding: '28px 34px 22px', borderRadius: '20px', cursor: 'pointer',
+    background: 'linear-gradient(180deg, rgba(38,14,46,.94), rgba(16,6,22,.97))', border: `2px solid ${C.ring}aa`, boxShadow: `0 0 30px ${C.ring}33, inset 0 0 40px rgba(255,120,190,.06)`
+  });
+  const tag = el('div', C.name, {
+    position: 'absolute', left: '26px', top: '-18px', padding: '5px 18px', borderRadius: '12px', fontSize: '18px', fontWeight: 'bold', color: '#2a0d24',
+    background: `linear-gradient(180deg, ${C.glow ?? '#fff'}, ${C.ring})`, boxShadow: `0 0 14px ${C.ring}88`
+  });
+  const text = el('div', '', { fontSize: '19px', lineHeight: '1.85', color: '#fff6fb', minHeight: '3.4em', maxHeight: '19vh', overflowY: 'auto', scrollbarColor: `${C.ring}88 transparent`, scrollbarWidth: 'thin' });
+  const note = el('div', '', { fontSize: '13px', color: '#ffd6ec', marginTop: '6px', minHeight: '1.2em' });
+  const more = floatAnim(el('div', '♡', { position: 'absolute', right: '26px', bottom: '14px', fontSize: '18px', color: C.ring, opacity: '0', transition: 'opacity .3s' }), 1.6);
+  win.append(tag, text, note, more);
+  root.append(left, right, win, close);
+
+  let tw = null;
+  const speak = (line, extra = '') => {
+    more.style.opacity = '0';
+    note.textContent = '';
+    tw?.skip();
+    tw = typewriter(text, `「${line ?? ''}」`, { onDone: () => { more.style.opacity = '1'; if (extra) note.textContent = extra; } });
+  };
+  const say = (key, extra = '') => speak(pick(C.lines[key]), extra);
+  win.addEventListener('click', () => tw?.skip());
 
   function render() {
     acts.textContent = '';
     sub.textContent = '';
+    menuHead.textContent = '― どうする？';
+    badge.textContent = st.join ? '♥ 次の冒険に同行する' : '次の冒険には、ついてこない';
+    Object.assign(badge.style, st.join ? { color: '#2a0d24', background: C.ring } : { color: '#d8c8e0', background: 'rgba(255,255,255,.08)' });
+    let d = 0;
+    const add = (...a) => { acts.append(choiceCard(...a.slice(0, 4), { ...(a[4] ?? {}), delay: (d += 0.05) })); };
     if (id === 'priest') {
-      acts.append(button(`デバフを清めてもらう${st.purifyReady === false ? '（お祈りの力が戻っていない）' : ''}`, () => showPurify(), { disabled: !purify }));
+      const tired = st.purifyReady === false;
+      add('✚', 'デバフ・穢れを清めてもらう', tired ? 'お祈りの力が戻っていない（冒険から戻ると、またお願いできる）' : '「◯◯に弱い」か、仲間の穢れを、ひとつ消してもらう', () => showPurify(), { color: '#ffd36b', disabled: !purify });
       const li = levelInfo?.();
-      acts.append(button(li?.drained > 0 ? `吸われたレベルを戻してもらう（Lv${li.before} → Lv${li.after}）` : 'レベルを戻してもらう（吸われた力は無い）', () => doLevel(), { disabled: !levelBack }));
+      add('↺', 'レベルを戻してもらう', li?.drained > 0 ? `吸われた力を呼び戻す：開始レベル Lv${li.before} → Lv${li.after}` : 'いまは、吸われた力は無い', () => doLevel(), { color: '#9fe3ff', disabled: !levelBack });
     }
-    if (id === 'mage') acts.append(button('この夢のことを聞く（Q&A）', () => showQA()));
-    acts.append(st.join
-      ? button('今回は、待っていてもらう', () => { st.join = false; playSE('tick'); say('stay'); onChange?.(); render(); })
-      : button('いっしょに来てほしいと頼む', () => askJoin(), { primary: true }));
-    acts.append(el('div', st.join ? '（次の冒険に、同行する）' : '（次の冒険には、ついてこない）', { alignSelf: 'center', fontSize: '13px', color: st.join ? C.color : '#b8a8c0' }));
+    if (id === 'mage') add('？', 'この夢のことを聞く', 'ゲームの仕組みを、魔法使いちゃんが教えてくれる（Q&A）', () => showQA(), { color: '#b9a2ff' });
+    if (st.join) add('⌂', '今回は、待っていてもらう', '次の冒険には連れていかない', () => { st.join = false; playSE('tick'); say('stay'); onChange?.(); render(); }, { color: '#d8c8e0' });
+    else add('♥', 'いっしょに来てほしいと頼む', '攻撃には加わらないが、支えてくれる。守りきれないと、さらわれる', () => askJoin(), { color: '#ff6fb8', primary: true });
   }
 
   function askJoin() {
     playSE('heartPop');
     say('ask');
+    acts.textContent = '';
     sub.textContent = '';
-    const row = el('div', '', { display: 'flex', gap: '8px' });
-    row.append(
-      button('それでも、お願いする', () => { st.join = true; playSE('holyChime'); say('accept', `${C.name}が、同行してくれることになった（${C.role}。攻撃には加わらない。守りきれないと、さらわれる）`); onChange?.(); render(); }, { primary: true }),
-      button('……やめておく', () => { say('stay'); render(); })
+    menuHead.textContent = '― それでも、頼む？';
+    sub.append(
+      choiceCard('♥', 'それでも、お願いする', `${C.name}が同行する（${C.role}）`, () => {
+        st.join = true;
+        playSE('holyChime');
+        say('accept', `${C.name}が、同行してくれることになった（攻撃には加わらない。守りきれないと、さらわれる）`);
+        onChange?.();
+        render();
+      }, { color: '#ff6fb8', primary: true }),
+      choiceCard('…', '……やめておく', '', () => { say('stay'); render(); }, { color: '#d8c8e0', delay: 0.05 })
     );
-    sub.append(row);
   }
 
   function showPurify() {
@@ -123,12 +218,14 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
     const list = Object.entries(p.weak ?? {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 10);
     const kegs = COMPANION_IDS.filter((cid) => !p.companions?.[cid]?.lost && (p.companions?.[cid]?.kegare ?? 0) > 0);
     if (!list.length && !kegs.length) { say('nothing'); return; }
-    bubble.textContent = '「どの穢れを、清めましょうか……？ いまのわたしでは、ひとつだけです」';
-    const grid = el('div', '', { display: 'flex', flexWrap: 'wrap', gap: '6px' });
+    speak('どの穢れを、清めましょうか……？ いまのわたしでは、ひとつだけです');
+    acts.textContent = '';
+    menuHead.textContent = '― どれを清めてもらう？（ひとつだけ）';
+    let d = 0;
     // 仲間の穢れ（2026-12-03）
     for (const cid of kegs) {
       const v = p.companions[cid].kegare;
-      grid.append(button(`${cid === 'priest' ? '僧侶ちゃん自身' : COMPANIONS[cid].name}の穢れ（${kegareStage(v).label} ${Math.round(v)}）`, () => {
+      sub.append(choiceCard('✧', `${cid === 'priest' ? '僧侶ちゃん自身' : COMPANIONS[cid].name}の穢れ`, `${kegareStage(v).label}（${Math.round(v)}）`, () => {
         const r = cleanse?.(cid);
         if (!r) return;
         st.purifyReady = false;
@@ -136,11 +233,11 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
         say(cid === 'priest' ? 'selfCleansed' : 'cleansed', `穢れ ${Math.round(r.before)} → ${Math.round(r.after)}（冒険から戻ると、またお願いできる）`);
         onChange?.();
         render();
-      }, { small: true, color: kegareStage(v).color }));
+      }, { color: kegareStage(v).color, delay: (d += 0.04) }));
     }
     for (const [wid, v] of list) {
       const label = WEAKNESSES[wid]?.label ?? wid;
-      grid.append(button(`${label} ${Math.round(v)}%`, () => {
+      sub.append(choiceCard('♡', label, `いま ${Math.round(v)}%`, () => {
         const r = purify?.(wid);
         if (!r) return;
         st.purifyReady = false;
@@ -148,30 +245,35 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
         say('purified', `「${label}」が消えた（冒険から戻ると、またお願いできる）`);
         onChange?.();
         render();
-      }, { small: true }));
+      }, { color: '#ff9fd0', delay: (d += 0.04) }));
     }
-    sub.append(grid);
+    sub.append(choiceCard('←', 'もどる', '', () => { say('greet'); render(); }, { color: '#d8c8e0', delay: (d += 0.04) }));
   }
 
   function doLevel() {
     const r = levelBack?.();
     if (!r) return;
     if (r.drained > 0) { playSE('learn'); say('leveled', `開始レベル Lv${r.before} → Lv${r.after}`); }
-    else { playSE('tick'); bubble.textContent = '「いまは、吸われた力はありません。……よかった」'; }
+    else { playSE('tick'); speak('いまは、吸われた力はありません。……よかった'); }
     onChange?.();
     render();
   }
 
   function showQA() {
-    sub.textContent = '';
     const topics = mageTopics(B);
     say('qaIntro');
-    const wrap = el('div', '', { display: 'grid', gridTemplateColumns: '180px 1fr', gap: '10px', maxHeight: '46vh' });
-    const list = el('div', '', { display: 'flex', flexDirection: 'column', gap: '4px', overflowY: 'auto' });
-    const ans = el('div', '', { overflowY: 'auto', padding: '10px 14px', borderRadius: '12px', background: 'rgba(255,255,255,.05)', fontSize: '15px', lineHeight: '1.75' });
-    for (const t of topics) list.append(button(t.q, () => { ans.textContent = ''; ans.append(el('div', t.q, { fontWeight: 'bold', color: C.color, marginBottom: '6px' })); for (const line of t.a) ans.append(el('p', line, { margin: '0 0 8px' })); }, { small: true }));
-    wrap.append(list, ans);
-    sub.append(wrap);
+    acts.textContent = '';
+    sub.textContent = '';
+    menuHead.textContent = '― なにを聞く？';
+    let d = 0;
+    for (const t of topics) {
+      sub.append(choiceCard('？', t.q, '', () => {
+        playSE('tick');
+        // 答えは、台詞の窓に。長いものは、つなげて
+        speak(t.a.join('\n'));
+      }, { color: '#b9a2ff', delay: (d += 0.03) }));
+    }
+    sub.append(choiceCard('←', 'もどる', '', () => { say('greet'); render(); }, { color: '#d8c8e0', delay: (d += 0.03) }));
   }
 
   say('greet');
@@ -180,12 +282,16 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
   const finish = () => {
     if (done) return;
     done = true;
+    fig.stop();
+    tw?.skip();
     window.removeEventListener('keydown', onKey, true);
     root.remove();
     onClose?.();
   };
-  const onKey = (ev) => { if (ev.code === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finish(); } };
-  root.addEventListener('pointerdown', (ev) => { if (ev.target === root) finish(); });
+  const onKey = (ev) => {
+    if (ev.code === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finish(); }
+    else if (ev.code === 'Enter' || ev.code === 'Space') { if (tw?.skip()) { ev.preventDefault(); ev.stopPropagation(); } }
+  };
   window.addEventListener('keydown', onKey, true);
   document.body.append(root);
   return { root, close: finish };

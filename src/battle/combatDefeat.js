@@ -16,7 +16,7 @@ import { charmAttrsOf } from '../data/charmAttrs.js';
 import { HARVEST_LINES, bindTag } from './combatShared.js';
 import { WEAKNESSES } from '../data/weaknesses.js';
 import { weakTo } from './weakness.js';
-import { applyDefeatChoice, choiceRp, webGainTotal } from './defeatChoice.js';
+import { COMPANIONS } from '../data/companions.js';
 
 const round1 = (v) => Math.round(v * 10) / 10;
 
@@ -41,13 +41,7 @@ export const defeatMethods = {
       weakTo: weakTo(p, d.raceId),   // その子への弱さ（負け癖の代わり）
       harvest: this.harvest ? { ...this.harvest } : null,
       rpGain: this.lastRpGain ?? 0,
-      choice: this.pendingDefeatChoice ? {
-        rpBase: this.pendingDefeatChoice.rpBase,
-        vowRp: choiceRp('vow', this.pendingDefeatChoice.rpBase, this.B),
-        forgetRp: choiceRp('forget', this.pendingDefeatChoice.rpBase, this.B),
-        webTotal: Math.round(webGainTotal(this.pendingDefeatChoice.webGain)),
-        forgetKeep: this.B.defeatChoice.forget.webKeep
-      } : null,
+      companions: this.defeatCompanionLosses(),   // さらわれた仲間（2026-12-04）
       hints
     };
   },
@@ -323,14 +317,21 @@ export const defeatMethods = {
     }
   },
 
-  /** ゲームオーバーの選択肢を当てはめる（回想の画面から。1 回だけ） */
-  chooseDefeat(kind) {
-    const pd = this.pendingDefeatChoice;
-    if (!pd) return null;
-    this.pendingDefeatChoice = null;
-    const r = applyDefeatChoice(this.p, pd, kind, this.B);
-    this.emit('persist');
-    return r;
+  /**
+   * この冒険で、さらわれた仲間（2026-12-04。敗北の回想に出す）。[{ id, name, byName, status, text }]
+   *   ABDUCTED・RESCUE：さらわれたまま（拠点に戻っても、もういない）／LOST：夢の奥へ連れ去られた
+   */
+  defeatCompanionLosses() {
+    const cs = this.save.currentRun.companions ?? {};
+    const out = [];
+    for (const [id, s] of Object.entries(cs)) {
+      if (!s || s.status === 'ACTIVE' || !COMPANIONS[id]) continue;
+      const name = COMPANIONS[id].name;
+      const by = s.byName ? `${s.byName}に` : '';
+      const text = s.status === 'LOST' ? `${by}夢の奥へ連れ去られた……もう戻らない` : `${by}さらわれたまま……助けられなかった`;
+      out.push({ id, name, byName: s.byName ?? null, status: s.status, text, color: COMPANIONS[id].ring ?? '#c9a6ff' });
+    }
+    return out;
   },
 
   // 学習（カモ度・最後に負けた技）と、癖・耐性の悪化を記録する。ランのリセットは呼び出し側
@@ -359,8 +360,6 @@ export const defeatMethods = {
     const rpGain = this.eco.rpForDefeat(run.floor, this.runStats().climaxes);
     p.rp = (p.rp ?? 0) + rpGain;
     this.lastRpGain = rpGain;
-    // ゲームオーバーの選択肢（回想で選ぶ）：ふつうの雪辱ポイントと、この冒険で女の子たちのウェブに入った点
-    this.pendingDefeatChoice = { rpBase: rpGain, webGain: structuredClone(run.webGain ?? {}) };
     // 図鑑・回想部屋：どの技で何回負けたか
     const entry = p.codex.entries[d.raceId];
     if (entry && d.skillId) {

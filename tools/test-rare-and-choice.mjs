@@ -1,4 +1,4 @@
-// レアスキル（data/rareSkills.js・battle/rareSkill.js）と、ゲームオーバーの選択肢（battle/defeatChoice.js）
+// レアスキル（data/rareSkills.js・battle/rareSkill.js）と、ゲームオーバーの回想（2026-12-04：選択肢は無くなり、さらわれた仲間を出す）
 //   レアスキル：勇者のウェブのブリッジの先。開くには、つながったブリッジが要る。冒険に持っていけるのは 1 つだけ
 //   選択肢：悔しさを刻む（雪辱ポイント多め）・そのまま・記憶を薄める（この冒険で入ったウェブの点を半分戻す。ポイント少なめ）
 import assert from 'node:assert/strict';
@@ -12,7 +12,6 @@ import { HERO_WEB } from '../src/data/heroWeb.js';
 import { layoutFor, webNodeInfo } from '../src/ui/webDraw.js';
 import { fallRpMul } from '../src/data/fallBlessings.js';
 import { treeState } from '../src/battle/skillTree.js';
-import { applyDefeatChoice, choiceRp } from '../src/battle/defeatChoice.js';
 
 function setup() {
   const save = createDefaultSave();
@@ -117,50 +116,25 @@ const giveBridge = (p, br) => {
   assert.ok(t.logs.some((l) => l.kind === 'stairsGuide'));
 }
 
-// ---- ゲームオーバーの選択肢 ----
+// ---- ゲームオーバー（2026-12-04）：選択肢は無い。さらわれた仲間を、回想に出す ----
 {
-  // この冒険で入ったウェブの点を覚えている
-  const t = setup();
-  t.exp.arena = null;
-  const p = t.save.persistent;
-  treeState(p, 'kissDevil').pts.charm = 20;   // 前の冒険までの分
-  t.c.treeGain('kissDevil', { charm: 10, cruel: 4 });
-  assert.deepEqual(t.save.currentRun.webGain.kissDevil, { charm: 10, cruel: 4 });
-  const pending = { rpBase: 40, webGain: structuredClone(t.save.currentRun.webGain) };
-  // 記憶を薄める：入った分の半分を戻す。ポイントは少ない
-  p.rp = 40;
-  const r = applyDefeatChoice(p, pending, 'forget', B);
-  assert.equal(treeState(p, 'kissDevil').pts.charm, 25, '前の分は残り、この冒険の分が半分戻る');
-  assert.equal(treeState(p, 'kissDevil').pts.cruel, 2);
-  assert.equal(p.rp, choiceRp('forget', 40, B));
-  assert.equal(r.rpDelta, choiceRp('forget', 40, B) - 40);
-  // 悔しさを刻む：ポイントが多い。ウェブはそのまま
-  const q = createDefaultSave().persistent;
-  q.rp = 40;
-  treeState(q, 'kissDevil').pts.charm = 30;
-  applyDefeatChoice(q, pending, 'vow', B);
-  assert.equal(q.rp, choiceRp('vow', 40, B));
-  assert.ok(q.rp > 40);
-  assert.equal(treeState(q, 'kissDevil').pts.charm, 30, 'ウェブは育ったまま');
-}
-{
-  // 負けると、選択肢が回想に出る。選ぶのは 1 回だけ
   const t = setup();
   t.exp.arena = null;
   let recap = null;
   t.c.on('defeatRecap', (info) => { recap = info; });
-  t.c.treeGain('peachGal', { tease: 6 });
+  t.c.treeGain('kissDevil', { charm: 10, cruel: 4 });
+  assert.deepEqual(t.save.currentRun.webGain.kissDevil, { charm: 10, cruel: 4 }, 'この冒険で入った点は、覚えている');
+  t.save.currentRun.companions = { priest: { status: 'ABDUCTED', byName: 'キス小悪魔' }, mage: { status: 'ACTIVE' } };
   t.c.defeated = { raceId: 'kissDevil', skillId: 'levelDrainKiss', attr: 'mouth', name: 'kissDevil' };
   const rp0 = t.save.persistent.rp ?? 0;
   t.c.finalizeDefeat();
-  assert.ok(recap?.choice, '回想に選択肢がある');
-  assert.equal(recap.choice.webTotal, 6);
-  const base = t.save.persistent.rp - rp0;
-  assert.equal(recap.choice.rpBase, base);
-  const before = treeState(t.save.persistent, 'peachGal').pts.tease;
-  t.c.chooseDefeat('forget');
-  assert.equal(treeState(t.save.persistent, 'peachGal').pts.tease, before - 6 * (1 - B.defeatChoice.forget.webKeep));
-  assert.equal(t.c.chooseDefeat('vow'), null, '選べるのは 1 回だけ');
+  assert.ok(recap && !('choice' in recap), '回想に選択肢は無い');
+  assert.ok(t.save.persistent.rp - rp0 === recap.rpGain && recap.rpGain > 0, '雪辱ポイントは、ふつうの量');
+  assert.equal(recap.companions.length, 1, 'さらわれた仲間だけ');
+  assert.equal(recap.companions[0].id, 'priest');
+  assert.ok(recap.companions[0].text.includes('キス小悪魔'));
+  t.save.currentRun.companions.mage = { status: 'LOST', byName: 'ねこみみメイド' };
+  assert.ok(t.c.defeatCompanionLosses().find((c) => c.id === 'mage').text.includes('連れ去られた'));
 }
 
 console.log('rare skills & defeat choice: ok');

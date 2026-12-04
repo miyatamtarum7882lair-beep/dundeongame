@@ -113,3 +113,77 @@ export function withHudScale(g, scale, ax, ay, draw) {
   g.translate(-ax, -ay);
   try { return draw(); } finally { g.restore(); }
 }
+
+// ---- 文字送り（2026-12-04）：台詞が、左から右へ 1 文字ずつ流れて出る（ふわっと右へすべり込む）。点滅はしない ----
+let typeCss = false;
+function ensureTypeCss() {
+  if (typeCss) return;
+  typeCss = true;
+  const s = document.createElement('style');
+  s.textContent = '@keyframes uiTypeIn { from { opacity: 0; transform: translateX(-7px); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }'
+    + '@keyframes uiFloatY { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }'
+    + '@keyframes uiSlideIn { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }';
+  document.head.append(s);
+}
+
+/**
+ * node に text を、左から右へ文字送りで出す。{ skip()：すぐ全部出す, done()：出しきったか }
+ *   cps：1 秒あたりの文字数。句読点で少し間を置く。改行（\n）もそのまま
+ */
+export function typewriter(node, text, { cps = 38, onDone = null } = {}) {
+  ensureTypeCss();
+  node.textContent = '';
+  node.style.whiteSpace = 'pre-wrap';
+  const chars = [...String(text ?? '')];
+  let i = 0;
+  let timer = null;
+  let finished = false;
+  const put = (ch, anim) => {
+    const sp = document.createElement('span');
+    sp.textContent = ch;
+    sp.style.display = 'inline-block';
+    if (ch === ' ' || ch === '\n') sp.style.display = 'inline';
+    if (anim) sp.style.animation = 'uiTypeIn .22s ease-out both';
+    node.append(sp);
+    if (node.scrollHeight > node.clientHeight) node.scrollTop = node.scrollHeight;   // 長い台詞：流れに合わせて送る
+  };
+  const end = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timer);
+    onDone?.();
+  };
+  const step = () => {
+    if (!node.isConnected && i > 0) { end(); return; }
+    if (i >= chars.length) { end(); return; }
+    const ch = chars[i++];
+    put(ch, true);
+    const pause = '、。！？…♡」'.includes(ch) ? 3.2 : 1;
+    timer = setTimeout(step, (1000 / cps) * pause);
+  };
+  step();
+  return {
+    skip() {
+      if (finished) return false;
+      clearTimeout(timer);
+      while (i < chars.length) put(chars[i++], false);
+      end();
+      return true;
+    },
+    done: () => finished
+  };
+}
+
+/** ゆっくり上下に浮かぶ（点滅ではない） */
+export function floatAnim(node, sec = 2.4) {
+  ensureTypeCss();
+  node.style.animation = `uiFloatY ${sec}s ease-in-out infinite`;
+  return node;
+}
+
+/** 左からすべり込んで出る（delay 秒あと） */
+export function slideIn(node, delay = 0) {
+  ensureTypeCss();
+  node.style.animation = `uiSlideIn .35s ease-out ${delay}s both`;
+  return node;
+}

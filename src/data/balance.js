@@ -23,7 +23,7 @@ export const B = deepFreeze(withStage1Rework({
   render: { logicalWidth: 1280, logicalHeight: 720, tilt: 0.78,
     // 遠近の見下ろし（2026-12-02。ui/perspective.js）：カメラは主人公の南（手前）の上。height 高さ・dist 後ろへの距離・focal 寄り・targetY 主人公が来る画面の高さ（割合）
     //   ahead / behind：描く奥行き（マス）・wallH：壁の高さ（ワールドの量）。いまはステージ 1・拠点だけ（ほかは tilt）
-    persp: { on: true, height: 300, dist: 400, focal: 760, targetY: 0.68, ahead: 11, behind: 3, wallH: 176, mansionWallH: 184, brothelWallH: 184 } },   // 2026-12-03：壁・障害物を高く（奥が見えにくい）   // tilt：半 3D の傾き（ワールドの縦の縮み。1 で真上から。ui/viewZoom.js。2026-12-02）
+    persp: { on: true, webgl: true, height: 300, dist: 400, focal: 760, targetY: 0.68, ahead: 11, behind: 3, wallH: 176, mansionWallH: 184, brothelWallH: 184 } },   // 2026-12-03：壁・障害物を高く（奥が見えにくい）   // tilt：半 3D の傾き（ワールドの縦の縮み。1 で真上から。ui/viewZoom.js。2026-12-02）
   hires: { maxDpr: 2 },                    // 高解像度層の倍率の上限
   tile: { size: 64, spriteW: 64, spriteH: 96, anchorX: 32, anchorY: 96},
   portrait: {
@@ -1651,10 +1651,6 @@ export const B = deepFreeze(withStage1Rework({
     bothEdgeSec: 1.6
   },
   link: { openNeed: 8, perMember: 0.12, formMul: 1.5 },   // 前後挟み撃ちは、行動予告の挟み撃ち（intentPlus.pincer）にまとめた
-  // ゲームオーバーの選択肢（ui/defeatRecapView.js・battle/defeatChoice.js）
-  //   vow「悔しさを刻む」：雪辱ポイント ×rpMul。ウェブはそのまま
-  //   forget「記憶を薄める」：この冒険で女の子たちのウェブに入った点を webKeep の割合だけ残す。雪辱ポイント ×rpMul
-  defeatChoice: { vow: { rpMul: 1.5 }, forget: { rpMul: 0.5, webKeep: 0.5 } },
   skillTree: {
     stageNeed: [3, 6, 10, 15, 20, 12, 16],   // 各段に上がるのに要る点（1 段目から）。1〜4 段：ゾーン・5 段：ブリッジ・6〜7 段：外周（2026-11-29）。合計 82 点で 1 周
     completeAt: 5,                    // 3 本とも、この段に届くと完全体

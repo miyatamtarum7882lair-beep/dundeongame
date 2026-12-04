@@ -3,6 +3,8 @@
 //   左：主人公（与えるダメージ・HP・MP・次の技能まで・耐性）／右：装備 4 枠（武器・防具・装飾品 ×2）
 //   武器・防具は拾ったときだけ変えられる。装飾品は、ここで持ち物と付け替えられる（呪いは外せない）
 //   ステージ中は M キー・画面下の「ステータス」、拠点は姿見から開く。Esc / M で閉じる
+//   2026-12-04：分かりやすく作り直し。上にいつも見る数（ダメージ・HP・我慢・次の技能）、その下にタブ（装備・能力・スキル・記録。← → でも切り替え）。
+//     装備の枠は、大きなアイコン・種類の札・効き目・「どうすれば変えられるか」の札
 import { snapshot, gearResist, UP } from './heroStatus.js';
 import { RUN_SKILLS, runSkillDesc } from '../data/runSkills.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
@@ -10,7 +12,7 @@ import { WEAPON_INFO } from '../data/weapons.js';
 import { PARTS, PART_NAMES } from '../data/equipment.js';
 import { heldRelics } from '../battle/relicSystem.js';
 import { ATTRS } from '../data/enemies.js';
-import { PINK, GOLD, el, button, fitPanel, uiScaleOf } from './uiKit.js';
+import { PINK, GOLD, el, button, fitPanel, uiScaleOf, slideIn } from './uiKit.js';
 import { treeView } from '../battle/skillTree.js';
 import { buildTreeSummaryRow } from './treeCard.js';
 import { themeOf } from '../data/enemyThemes.js';
@@ -20,6 +22,13 @@ import { listMarks, heroTitle, heroRelations } from '../battle/defeatMarks.js';
 
 const CARD_BG = 'rgba(255,255,255,.05)';
 const LINE = 'rgba(255,190,225,.22)';
+const TABS = [
+  { id: 'gear', icon: '⚔', label: '装備', hint: 'いま身につけている物。武器・防具は床で拾ったときに持ち替え、レリックは宝箱から' },
+  { id: 'body', icon: '♥', label: '能力', hint: '部位ごとの耐性（0 より下は弱い）と、負けの証' },
+  { id: 'skill', icon: '✦', label: 'スキル', hint: 'この冒険で身につけたスキル（拠点に戻ると消える）' },
+  { id: 'log', icon: '⚑', label: '記録', hint: '進めているクエストと、女の子たちのスキルウェブ' }
+];
+let lastTab = 'gear';
 
 /**
  * @param {object} o
@@ -41,11 +50,11 @@ export function openStatusView(o) {
     background: 'radial-gradient(ellipse at center, rgba(40, 20, 50, 0.45), rgba(8, 5, 12, 0.72))', backdropFilter: 'blur(4px)'
   });
   const panel = el('div', '', {
-    display: 'flex', flexDirection: 'column', gap: '12px', padding: '18px 22px', borderRadius: '18px', boxSizing: 'border-box', overflow: 'auto',
+    display: 'flex', flexDirection: 'column', gap: '12px', padding: '18px 22px', borderRadius: '18px', boxSizing: 'border-box', overflow: 'hidden',
     background: 'linear-gradient(160deg, rgba(60,30,70,.94), rgba(20,10,26,.96))', border: `2px solid ${PINK}88`, boxShadow: `0 0 30px ${PINK}44`
   });
   root.append(panel);
-  fitPanel(panel, { scale: uiScaleOf(save), w: 900, h: 0 });
+  fitPanel(panel, { scale: uiScaleOf(save), w: 960, h: 680 });   // 高さは決めて、タブの中身だけスクロール（タブで大きさが変わらない）
 
   function header() {
     const head = el('div', '', { display: 'flex', alignItems: 'center', gap: '10px' });
@@ -81,17 +90,20 @@ export function openStatusView(o) {
     return box;
   }
 
+  // いつも見る数（上の帯）
+  function summary(s) {
+    const strip = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '10px' });
+    strip.append(
+      stat('与えるダメージ', `${s.dmgMin}〜${s.dmgMax}`, { color: GOLD }),
+      stat('HP', `${s.hp} / ${s.maxHp}`, { bar: { rate: s.hp / Math.max(1, s.maxHp), color: 'linear-gradient(90deg, #ff4f7a, #ff9fb8)' } }),
+      stat('我慢', `${s.mp} / ${s.maxMp}`, { bar: { rate: s.mp / Math.max(1, s.maxMp), color: 'linear-gradient(90deg, #4f8bff, #9fd0ff)' } }),
+      stat('次の技能まで', `あと ${s.nextSkill} 体`, { color: '#9fe3ff', bar: { rate: 1 - s.nextSkill / s.interval, color: 'linear-gradient(90deg, #6fd0ff, #c8f7ff)' } })
+    );
+    return strip;
+  }
+
   function heroSide(s) {
     const side = el('div', '', { display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '0' });
-    side.append(el('div', '主人公', { fontSize: '15px', fontWeight: 'bold', color: '#ffb9dc' }));
-    side.append(stat('与えるダメージ', `${s.dmgMin}〜${s.dmgMax}`, { color: GOLD }));
-    const two = el('div', '', { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' });
-    two.append(
-      stat('最大HP', String(s.maxHp), { sub: `いま ${s.hp}`, bar: { rate: s.hp / Math.max(1, s.maxHp), color: 'linear-gradient(90deg, #ff4f7a, #ff9fb8)' } }),
-      stat('我慢の最大値', String(s.maxMp), { sub: `いま ${s.mp}`, bar: { rate: s.mp / Math.max(1, s.maxMp), color: 'linear-gradient(90deg, #4f8bff, #9fd0ff)' } })
-    );
-    side.append(two);
-    side.append(stat('次の技能まで', `あと ${s.nextSkill} 体`, { color: '#9fe3ff', bar: { rate: 1 - s.nextSkill / s.interval, color: 'linear-gradient(90deg, #6fd0ff, #c8f7ff)' } }));
     // 耐性：部位ごとの札（マイナスはピンク）
     const res = el('div', '', { padding: '10px 12px', borderRadius: '12px', background: CARD_BG, border: `1px solid ${LINE}` });
     res.append(el('div', '耐性', { fontSize: '12px', color: '#cbbbd0', marginBottom: '6px' }));
@@ -121,33 +133,37 @@ export function openStatusView(o) {
     return side;
   }
 
-  // 装備の 1 枠
+  // 装備の 1 枠（2026-12-04：大きなアイコン・種類の札・効き目・変え方の札）
   function slot(kind, glyph, color, name, sub, { action = null, locked = '', empty = false } = {}) {
     const box = el('div', '', {
-      display: 'grid', gridTemplateColumns: '46px 1fr auto', gap: '10px', alignItems: 'center', padding: '10px 12px', borderRadius: '12px',
-      background: empty ? 'rgba(255,255,255,.02)' : CARD_BG, border: `1px solid ${empty ? 'rgba(255,255,255,.12)' : `${color}88`}`
+      display: 'grid', gridTemplateColumns: '64px 1fr auto', gap: '14px', alignItems: 'center', padding: '12px 14px', borderRadius: '14px', position: 'relative', overflow: 'hidden',
+      background: empty ? 'rgba(255,255,255,.02)' : `linear-gradient(100deg, ${color}22, rgba(255,255,255,.03) 55%)`,
+      border: `1px solid ${empty ? 'rgba(255,255,255,.12)' : `${color}88`}`, boxShadow: empty ? 'none' : `inset 3px 0 0 ${color}`
     });
     box.append(el('div', glyph, {
-      width: '46px', height: '46px', borderRadius: '10px', display: 'grid', placeItems: 'center', fontSize: '22px', fontWeight: 'bold',
-      color: empty ? '#776' : color, background: 'rgba(0,0,0,.35)', border: `1px solid ${empty ? '#443' : color}55`
+      width: '64px', height: '64px', borderRadius: '16px', display: 'grid', placeItems: 'center', fontSize: '30px', fontWeight: 'bold',
+      color: empty ? '#776' : color, background: empty ? 'rgba(0,0,0,.3)' : `radial-gradient(circle at 50% 40%, ${color}44, rgba(0,0,0,.45) 70%)`,
+      border: `1px solid ${empty ? '#443' : color}77`, textShadow: empty ? 'none' : `0 0 12px ${color}`
     }));
-    const info = el('div', '', { minWidth: '0' });
-    info.append(el('div', kind, { fontSize: '11px', color: '#cbbbd0' }), el('div', name, { fontSize: '16px', fontWeight: 'bold', color: empty ? '#887' : '#fff0f7' }));
-    if (sub) info.append(el('div', sub, { fontSize: '12px', color: '#d9c8de', lineHeight: '1.4', whiteSpace: 'pre-line' }));
+    const info = el('div', '', { minWidth: '0', display: 'flex', flexDirection: 'column', gap: '3px' });
+    const top = el('div', '', { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' });
+    top.append(el('span', kind, { fontSize: '11px', fontWeight: 'bold', padding: '1px 8px', borderRadius: '999px', color: empty ? '#bba' : '#1d0b1c', background: empty ? 'rgba(255,255,255,.1)' : color }),
+      el('span', name, { fontSize: '17px', fontWeight: 'bold', color: empty ? '#998' : '#fff0f7' }));
+    info.append(top);
+    if (sub) info.append(el('div', sub, { fontSize: '13px', color: empty ? '#a99' : '#e6d8ea', lineHeight: '1.5', whiteSpace: 'pre-line' }));
     box.append(info);
     if (action) box.append(action);
-    else if (locked) box.append(el('div', locked, { fontSize: '11px', color: '#cbbbd0', textAlign: 'right', maxWidth: '90px' }));
+    else if (locked) box.append(el('div', locked, { fontSize: '11px', color: '#d8c8e0', textAlign: 'center', whiteSpace: 'nowrap', padding: '4px 8px', borderRadius: '8px', background: 'rgba(0,0,0,.3)', border: '1px solid rgba(255,255,255,.12)' }));
     else box.append(el('span'));
     return box;
   }
 
   function gearSide(s) {
-    const side = el('div', '', { display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '0' });
-    side.append(el('div', '装備', { fontSize: '15px', fontWeight: 'bold', color: '#ffb9dc' }));
+    const side = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '10px', minWidth: '0' });
     const wi = WEAPON_INFO[s.weaponType];
-    side.append(slot('武器', wi?.glyph ?? '剣', wi?.color ?? GOLD, s.weapon, `攻撃力 ${s.attack}・${wi?.reach ?? ''}${s.weaponDesc ? `・${s.weaponDesc}` : ''}${s.touchRange ? `・さわり率 ${Math.round(s.touchRange.min * 100)}〜${Math.round(s.touchRange.max * 100)}%（敵・部位ごと。胸・尻は高め）` : ''}`, { locked: '拾ったときだけ持ち替え' }));
+    side.append(slot('武器', wi?.glyph ?? '剣', wi?.color ?? GOLD, s.weapon, `攻撃力 ${s.attack}・${wi?.reach ?? ''}${s.weaponDesc ? `・${s.weaponDesc}` : ''}${s.touchRange ? `・さわり率 ${Math.round(s.touchRange.min * 100)}〜${Math.round(s.touchRange.max * 100)}%（敵・部位ごと。胸・尻は高め）` : ''}`, { locked: '拾うと持ち替え' }));
     side.append(s.armor
-      ? slot('防具', '防', '#9fe3ff', s.armor.name, `${s.armor.text}・耐久 ${s.armor.dur}/${s.armor.maxDur}${s.armor.desc ? `　${s.armor.desc}` : ''}`, { locked: '拾ったときだけ着替え' })
+      ? slot('防具', '防', '#9fe3ff', s.armor.name, `${s.armor.text}・耐久 ${s.armor.dur}/${s.armor.maxDur}${s.armor.desc ? `　${s.armor.desc}` : ''}`, { locked: '拾うと着替え' })
       : slot('防具', '防', '#9fe3ff', 'なし', '床に落ちている防具を拾うと着られる', { empty: true }));
     // レリック（2026-11-24。装飾品をまとめた）：同じ物はまとめて ×n
     const held = heldRelics(save.currentRun, B);
@@ -217,16 +233,34 @@ export function openStatusView(o) {
     return box;
   }
 
+  function tabBar() {
+    const bar = el('div', '', { display: 'flex', gap: '6px', borderBottom: `1px solid ${LINE}` });
+    for (const t of TABS) {
+      const on = t.id === lastTab;
+      const b = el('button', `${t.icon} ${t.label}`, {
+        padding: '9px 20px', font: 'inherit', fontSize: '15px', fontWeight: 'bold', cursor: 'pointer', borderRadius: '12px 12px 0 0', marginBottom: '-1px',
+        color: on ? '#2a0d24' : '#e6d8ea', background: on ? 'linear-gradient(180deg, #ffd6ec, #ff9fd0)' : 'rgba(255,255,255,.05)',
+        border: `1px solid ${on ? '#ffb9dc' : LINE}`, borderBottom: on ? '1px solid #ff9fd0' : `1px solid ${LINE}`
+      });
+      b.type = 'button';
+      b.addEventListener('click', () => { lastTab = t.id; render(); });
+      bar.append(b);
+    }
+    return bar;
+  }
+
   function render() {
     panel.textContent = '';
     const env = o.resistanceOf ? { resistBaseOf: (a) => o.resistanceOf(a) - gearResist(save, a) } : {};
     const s = snapshot(save, B, env);
-    panel.append(header());
-    const cols = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '18px' });
-    cols.append(heroSide(s), gearSide(s));
-    panel.append(cols);
-    panel.append(skillsSide());
-    panel.append(eventsSide());
+    panel.append(header(), summary(s), tabBar());
+    const T = TABS.find((t) => t.id === lastTab) ?? TABS[0];
+    panel.append(el('div', T.hint, { fontSize: '12px', color: '#cbbbd0', marginTop: '-4px' }));
+    const body = lastTab === 'gear' ? gearSide(s) : lastTab === 'body' ? heroSide(s) : lastTab === 'skill' ? skillsSide() : eventsSide();
+    slideIn(body);
+    const scroller = el('div', '', { flex: '1', minHeight: '0', overflowY: 'auto', paddingRight: '4px', scrollbarColor: `${PINK}88 transparent`, scrollbarWidth: 'thin' });
+    scroller.append(body);
+    panel.append(scroller);
     panel.append(el('div', msgText, { minHeight: '1.2em', fontSize: '13px', color: '#ff9fd0' }));
   }
 
@@ -235,6 +269,12 @@ export function openStatusView(o) {
       ev.preventDefault();
       ev.stopPropagation();
       close();
+    } else if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') {   // タブを切り替える
+      ev.preventDefault();
+      ev.stopPropagation();
+      const i = TABS.findIndex((t) => t.id === lastTab);
+      lastTab = TABS[(i + (ev.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length].id;
+      render();
     }
   }
   let closed = false;

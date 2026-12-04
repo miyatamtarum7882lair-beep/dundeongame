@@ -262,6 +262,7 @@ export const companionMethods = {
     a.adv.peakProg = 0;
     if (final) {
       s.status = 'LOST';
+      s.byName = e.name;   // 敗北の回想に出す（2026-12-04）
       this.emit('log', 'girlNote', { text: `${C.name}は、${e.name}に夢の奥へ連れ去られた……もう、戻らない（拠点に戻っても、いない）` });
     } else {
       Object.assign(s, { status: 'ABDUCTED', by: e.speciesId, byLevel: e.level, byName: e.name, floor: this.save.currentRun.floor ?? 0, captorPowers: [...(e.companionPowers ?? [])] });
