@@ -141,7 +141,7 @@ export function drawBox(g, P, x0, y0, T, H, { cap, face, faceColor, sideColor, s
 }
 
 /** 色の文字（#rgb・#rrggbb）→ [r, g, b]（0〜1） */
-function hexRgb(c) {
+export function hexRgb(c) {
   let h = String(c ?? '#000').replace('#', '');
   if (h.length === 3) h = h.split('').map((ch) => ch + ch).join('');
   const n = parseInt(h.slice(0, 6), 16) || 0;

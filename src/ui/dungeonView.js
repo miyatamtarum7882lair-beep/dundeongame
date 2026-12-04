@@ -12,9 +12,9 @@ import { SHOTS, shotDef } from '../data/girlShots.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { viewZoom } from './viewZoom.js';
 import { persp } from './perspective.js';
-import { glSceneBegin, glSceneFlush, glSceneEnd, glLazy2D } from './glScene.js';
+import { glSceneBegin, glSceneFlush, glSceneEnd, glLazy2D, glInvalidate, glSceneActive, glSnap, glQuad } from './glScene.js';
 import { drawMeadowGround, drawMeadowSky, drawTreePersp, drawHedgePersp, drawGrassPersp, treeAt } from './meadow3d.js';
-import { drawDistrictPersp, buildingAt, paintTile, drawBox } from './district3d.js';
+import { drawDistrictPersp, buildingAt, paintTile, drawBox, drawBoxGL, hexRgb as hexRgb01 } from './district3d.js';
 import { drawMansionPersp, mansionSpriteAt } from './mansion3d.js';
 import { shrineRooms, shrineRoomAt, shrineWallAt } from './shrine3d.js';
 import { deskLampSpot } from './library3d.js';
@@ -358,6 +358,7 @@ export class DungeonView {
       paint(cg);
       cg.restore();
       e.sig = sig;
+      glInvalidate(e.img);   // GPU に送った絵も、送り直す（ui/glScene.js）
     }
     return e;
   }
@@ -1090,7 +1091,7 @@ export class DungeonView {
     // 3. 奥の行から手前の行へ：壁（カメラから遠い列から）→ キャラ
     // 2026-12-04：ダンジョン・大娼館の壁は GPU にためて描く（ui/glScene.js）。2D で何か描く行の前でだけ、ためた壁を画面へ貼る（glFlush）
     const glWalls = !meadow && persp.useGL && glSceneBegin(g, lw, lh);
-    const gm = glWalls && (mansion || city) ? glLazy2D(g) : g;   // 屋敷：2D の置き物・キャラを描くときに、ためた壁を自動で先に貼る
+    const gm = glWalls ? glLazy2D(g) : g;   // 2D で描くときに、ためた面を自動で先に貼る（段・置き物・キャラ）   // 屋敷：2D の置き物・キャラを描くときに、ためた壁を自動で先に貼る
     const rows2d = new Set(rows.keys());
     if (glWalls) {
       for (const s of exp.spills ?? []) rows2d.add(s.y);
@@ -1134,8 +1135,7 @@ export class DungeonView {
         this.chandelierPersp(gm, map, y, camX, camYt, time, PC.mansionWallH ?? 184);   // 部屋のシャンデリア（2026-12-03）
         continue;
       }
-      if (hasLevels(map)) glFlush();
-      this.levelsRowPersp(g, map, exp, y, xa, xb, camX, camYt, time, brothel ? 'brothel' : 'dungeon');   // 回廊・階段（吹き抜けの大広間）・高台・窪地
+      this.levelsRowPersp(gm, map, exp, y, xa, xb, camX, camYt, time, brothel ? 'brothel' : 'dungeon');   // 回廊・階段（吹き抜けの大広間）・高台・窪地
       const walls = [];
       for (let x = xa; x <= xb; x++) {
         const i = y * map.w + x;
@@ -1349,11 +1349,24 @@ export class DungeonView {
     const hp = this.heroPos;
     const heroTop = exp.hero ? standTop(map, exp.hero.tx, exp.hero.ty) : 0;
     const fadeFront = (x, top) => hp && y > hp.y + 0.2 && y <= hp.y + 1 + Math.max(1, (top - heroTop) / 2) && Math.abs(x - hp.x) <= 1.6 + (top - heroTop) / 3 && top > heroTop;
-    g.save();
+    // 2026-12-04：高い所の箱は、GPU が使えれば GPU にためる（ui/glScene.js）。段・穴・梯子は 2D（g が包まれていれば、ためた面を先に貼ってから）
+    const onGpu = glSceneActive();
     for (const x of xs) {
       const i = y * map.w + x;
       const top0 = stairAt(map, x, y)?.top ?? levelAt(map, x, y);
-      g.globalAlpha = ghostRow && top0 > heroLv ? 0.22 : fadeFront(x, top0) ? 0.32 : 1;   // 主人公より高いものだけ
+      const al = ghostRow && top0 > heroLv ? 0.22 : fadeFront(x, top0) ? 0.32 : 1;   // 主人公より高いものだけ
+      if (onGpu && !stairAt(map, x, y) && levelAt(map, x, y) > 0 && this.raisedBoxGL(map, exp, x, y, camX, camY, kind, PAL, RH, solid, inside, capOf, al)) continue;
+      g.save();
+      g.globalAlpha = al;
+      this.levelCell2D(g, map, exp, x, y, i, camX, camY, kind, mansion, PAL, RH, solid, inside, capOf);
+      g.restore();
+    }
+  }
+
+  /** 段・高い所・穴の 1 マス（2D） */
+  levelCell2D(g, map, exp, x, y, i, camX, camY, kind, mansion, PAL, RH, solid, inside, capOf) {
+    const T = this.B.tile.size;
+    {
       const x0 = x * T - camX;
       const y0 = y * T - camY;
       const dim = !map.visible[i];
@@ -1364,12 +1377,12 @@ export class DungeonView {
       }
       if (st?.ladder) {   // 梯子（2026-12-03）：高い台の壁に立てかける。床は、ふつうの床の絵（裏の絵）
         drawLadderPersp(g, persp, x0, y0, T, RH, st, { dim, ...(mansion ? { rail: '#7a3a2a', rung: '#d8a060' } : kind === 'meadow' ? { rail: '#6a4a2a', rung: '#a8804a' } : {}) });
-        continue;
+        return;
       }
       if (st) {
         const pink = hasBalconyNear(map, x, y);   // 大広間・屋敷の回廊は、桃色の大理石
         drawStairPersp(g, persp, x0, y0, T, RH, st, { dim, open: { w: !solid(x - 1, y), e: !solid(x + 1, y), s: !solid(x, y + 1) }, noClip: (this.cellarK ?? 0) > 0.5, ...(mansion && shrineRoomAt(exp, x, y) ? RELIEF_PAL.shrine.stair : mansion && bathRoomAt(exp, x, y) ? RELIEF_PAL.bath.stair : pink || mansion ? {} : PAL.stair) });   // 狐の社：石段（2026-12-03）
-        continue;
+        return;
       }
       const lv = levelAt(map, x, y);
       if (lv > 0) {
@@ -1393,7 +1406,7 @@ export class DungeonView {
         drawBox(g, persp, x0, y0, T, H, { cap, faceColor: P2.face, sideColor: P2.side, showW: low(-1, 0), showE: low(1, 0), showS: low(0, 1), baseW, baseE, baseS });
         if (low(0, 1)) { const a = persp.ground(x0, y0 + T, H); const b = persp.ground(x0 + T, y0 + T, H); g.fillStyle = P2.edge; g.fillRect(a.x, a.y, b.x - a.x, Math.max(1, (kind === 'meadow' ? 4 : 2) * a.s)); }
         if (dim) shadeBoxPersp(g, persp, x0, y0, x0 + T, y0 + T, Math.min(baseW, baseE, baseS), H, 'rgba(0,0,0,0.5)');   // 2026-12-03：箱の輪郭で（前は画面の四角で、まわりの床まで暗くなっていた）
-        continue;
+        return;
       }
       // 低い床
       const higher = (dx, dy) => {
@@ -1403,9 +1416,42 @@ export class DungeonView {
         const s2 = stairAt(map, nx, ny);
         return s2 ? s2.bot > lv : levelAt(map, nx, ny) > lv || map.tiles[ny * map.w + nx] === TILE.WALL;
       };
-      drawPitPersp(g, persp, x0, y0, T, -lv * RH, { cap: capOf(x), walls: { n: higher(0, -1) && !(map.height[(y - 1) * map.w + x] < 0 && map.tiles[(y - 1) * map.w + x] === TILE.WALL), w: higher(-1, 0), e: higher(1, 0) }, dim, wallCol: PAL.pitWall, northCol: PAL.pitNorth, lipCol: PAL.edge, noClip: (this.cellarK ?? 0) > 0.5 || (inside(x, y + 1) && map.tiles[(y + 1) * map.w + x] !== TILE.WALL && (stairAt(map, x, y + 1) ? stairAt(map, x, y + 1).bot <= lv : levelAt(map, x, y + 1) <= lv)), wallsAlpha: ghostRow ? 0.18 : 1 });   // 2026-12-03：南も同じ低さ（縦に続く溝）なら、手前のふちで切らない（前は、細い溝の底が見えず真っ黒）
+      drawPitPersp(g, persp, x0, y0, T, -lv * RH, { cap: capOf(x), walls: { n: higher(0, -1) && !(map.height[(y - 1) * map.w + x] < 0 && map.tiles[(y - 1) * map.w + x] === TILE.WALL), w: higher(-1, 0), e: higher(1, 0) }, dim, wallCol: PAL.pitWall, northCol: PAL.pitNorth, lipCol: PAL.edge, noClip: (this.cellarK ?? 0) > 0.5 || (inside(x, y + 1) && map.tiles[(y + 1) * map.w + x] !== TILE.WALL && (stairAt(map, x, y + 1) ? stairAt(map, x, y + 1).bot <= lv : levelAt(map, x, y + 1) <= lv)), wallsAlpha: (this.cellarK ?? 0) > 0.5 && this.heroPos && y > Math.round(this.heroPos.y) ? 0.18 : 1 });   // 2026-12-03：南も同じ低さ（縦に続く溝）なら、手前のふちで切らない（前は、細い溝の底が見えず真っ黒）
     }
-    g.restore();
+  }
+
+  /** 高い所の箱 1 マスを GPU で（描けたら true） */
+  raisedBoxGL(map, exp, x, y, camX, camY, kind, PAL, RH, solid, inside, capOf, al) {
+    const T = this.B.tile.size;
+    const i = y * map.w + x;
+    const lv = levelAt(map, x, y);
+    const low = (dx, dy) => !solid(x + dx, y + dy) && standTop(map, x + dx, y + dy) < lv;
+    let src = [x, y];
+    if (map.deco[i] === DECO.RAIL || map.tiles[i] === TILE.WALL) {
+      for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) {
+        const k = (y + dy) * map.w + x + dx;
+        if (inside(x + dx, y + dy) && map.tiles[k] !== TILE.WALL && levelAt(map, x + dx, y + dy) > 0) { src = [x + dx, y + dy]; break; }
+      }
+    }
+    const c0 = capOf(x, src[0], src[1]);
+    const cap = c0?.img ? c0 : glSnap(c0);   // 覚えた絵のページ（tileSlot）はそのまま。使い回しのキャンバスは、いまの中身を写す
+    if (!cap) return false;
+    const H = lv * RH;
+    const mansion = kind === 'mansion';
+    const P2 = map.deco[i] === DECO.BALCONY || map.deco[i] === DECO.RAIL ? RELIEF_PAL.balcony : mansion && shrineRoomAt(exp, x, y) ? RELIEF_PAL.shrine : PAL;
+    const nbH = (dx, dy) => (solid(x + dx, y + dy) ? 0 : Math.max(0, standTop(map, x + dx, y + dy)) * RH);
+    const x0 = x * T - camX;
+    const y0 = y * T - camY;
+    const tint = map.visible[i] ? [1, 1, 1] : [0.5, 0.5, 0.5];
+    if (!drawBoxGL(persp, x0, y0, T, H, { cap, faceColor: P2.face, sideColor: P2.side, showW: low(-1, 0), showE: low(1, 0), showS: low(0, 1), baseW: nbH(-1, 0), baseE: nbH(1, 0), baseS: nbH(0, 1) }, { alpha: al, tint })) return false;
+    if (low(0, 1)) {
+      const a = persp.ground(x0, y0 + T, H);
+      const b = persp.ground(x0 + T, y0 + T, H);
+      const h = Math.max(1, (kind === 'meadow' ? 4 : 2) * a.s);
+      const c = hexRgb01(P2.edge);
+      glQuad(null, a, b, { x: b.x, y: a.y + h }, { x: a.x, y: a.y + h }, 0, 0, 0, 0, [c[0] * tint[0], c[1] * tint[1], c[2] * tint[2], al]);
+    }
+    return true;
   }
 
   /**

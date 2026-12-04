@@ -119,10 +119,23 @@ function resetAtlas() {
   S.white = rectOf(c);
 }
 
+/** 絵の中身が変わった（覚えた絵のページに、新しいマスを描き足した など）：次に使うとき、同じ場所へ送り直す */
+const dirty = new WeakSet();
+export function glInvalidate(img) {
+  if (img) dirty.add(img);
+}
+
 /** 絵のアトラスの場所（はじめて使うときに送る）。入りきらないときは null */
 function rectOf(img) {
   let r = S.rects.get(img);
+  if (r && dirty.has(img)) {
+    dirty.delete(img);
+    const { gl } = S;
+    gl.bindTexture(gl.TEXTURE_2D, S.tex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, r[0], r[1], gl.RGBA, gl.UNSIGNED_BYTE, img);
+  }
   if (r) return r;
+  dirty.delete(img);
   const w = img.width, h = img.height;
   if (w + 2 > ATLAS || h + 2 > ATLAS - DYN || !w || !h) return null;
   const sh = S.shelf;
