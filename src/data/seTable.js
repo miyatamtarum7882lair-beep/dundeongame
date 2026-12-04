@@ -58,6 +58,10 @@ export const SE_TABLE = {
   footPress: { synth: 'press', gain: 0.9, spatial: true },
   breath: { synth: 'breath', gain: 0.8, spatial: true },
   companionMoan: { synth: 'companionMoan', gain: 0.95, spatial: true },   // 仲間が捕まって吸われている：息と小さな声（2026-12-03。visceralSynth）
+  npcTurnTick: { synth: 'npcTurnTick', gain: 0.8, spatial: false },   // NPC が捕まっているあいだの鼓動（2026-12-04。ui/npcTurnBanner.js）
+  npcYourTurn: { synth: 'npcYourTurn', gain: 0.8, spatial: false },   // あなたの番が戻ってきた（NPC が捕まっているあいだ）
+  npcRiteBell: { synth: 'npcRiteBell', gain: 0.9, spatial: true },    // 捧げの儀式の鐘（battle/combatNpcRite.js）
+  npcRiteOffer: { synth: 'npcRiteOffer', gain: 1.0, spatial: true },  // 捧げられた
   debuffDown: { synth: 'down', gain: 0.9, spatial: false },
   enemyGrow: { synth: 'grow', gain: 0.8, spatial: false },
   learn: { synth: 'learn', gain: 0.8, spatial: false },

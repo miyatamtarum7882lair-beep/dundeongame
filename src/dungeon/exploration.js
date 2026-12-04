@@ -2546,6 +2546,7 @@ export class Exploration extends Emitter {
     const R = this.B.adventurer;
     if (!R) return;
     c.adventurerCheckHolds();
+    c.npcRiteTurn?.();   // 捧げの儀式・飢えた祭壇（2026-12-04）
     const hero = this.hero;
     for (const a of [...this.units]) {
       if (a.kind !== 'adventurer' || !this.units.includes(a)) continue;
@@ -2683,6 +2684,7 @@ export class Exploration extends Emitter {
         return false;
       }
       if (!boundPhase && a.adv.companion) c.companionDrag?.(e, a);   // 仲間は、主人公から引き離していく（2026-12-03）
+      else if (!boundPhase && a.adv.rite) c.npcRiteDrag?.(e, a);   // 冒険者を、祭壇・泉へ連れていく（2026-12-04。combatNpcRite.js）
       return true;   // 吸っている・吸収している（その場を離れない）
     }
     if (!this.units.some((u) => u.kind === 'adventurer')) return false;

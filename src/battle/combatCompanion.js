@@ -436,6 +436,7 @@ export const companionMethods = {
     const k = this.companionKegare(st.companion) / 100;
     const speed = (this.companionDrainMul?.(a) ?? 1) / Math.max(0.3, 1 - (CB(this).kegare?.drainCut ?? 0.45) * k);
     st.heldTurns = (st.heldTurns ?? 0) + speed;
+    st.heldSpeed = speed;   // あと何ターンか（ui/npcTurnBanner.js）
     if (st.heldTurns >= this.companionClimaxTurns()) {
       st.heldTurns = 0;
       this.companionClimax(a, e);
@@ -504,34 +505,16 @@ export const companionMethods = {
     const A = CB(this).ai ?? {};
     const ex = this.exp;
     const st = a.adv;
+    if (st.rite?.phase === 'rite') return false;   // 捧げの儀式の最中（2026-12-04。combatNpcRite.js）：その場から動かない
     if (!st.companion || st.binders[0] !== e || (st.dragged ?? 0) >= (st.dragDest ? A.destMax ?? 12 : A.dragMax ?? 5) || Math.random() >= (st.dragDest ? A.destChance ?? 0.8 : A.dragChance ?? 0.55)) return false;
-    const hero = ex.hero;
-    const D8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
     // 捧げ先（泉・大釜・その子の部位の祭壇）があれば、そちらへ。着いたら捧げる（2026-12-03）
     if (st.dragDest === undefined) st.dragDest = this.companionDragDest(e);
     const dest = st.offered ? null : st.dragDest;
+    if (dest && !st.rite) this.npcRiteMark?.(e, a, dest);   // 行き先を地図に（2026-12-04）
     if (dest && (chebyshev(a.tx, a.ty, dest.x, dest.y) <= 1 || chebyshev(e.tx, e.ty, dest.x, dest.y) <= 1)) { this.companionOffered(e, a, dest); return false; }
-    const ox = dest ? dest.x : hero.tx;
-    const oy = dest ? dest.y : hero.ty;
-    const dist = bfsDistances(ex.map.w, ex.map.h, (x, y) => ex.walk(x, y) || (x === ox && y === oy), ox, oy);
-    const hd = (x, y) => (dest ? -(dist[y * ex.map.w + x] ?? 9999) : dist[y * ex.map.w + x] ?? -1);   // 捧げ先へは近づく・主人公からは離れる
-    const cur = hd(e.tx, e.ty);   // 吸っている子が先に立って（仲間は、あとから引きずられる）
-    // 吸っている子は、自分のとなり（か、仲間のとなり）の、より遠い（捧げ先なら近い）マスへ。仲間とはなれたら、仲間を自分のいたマスへ引き寄せる
-    const cands = [];
-    for (const [ux, uy] of [[e.tx, e.ty], [a.tx, a.ty]]) for (const [dx, dy] of D8) {
-      const p = { x: ux + dx, y: uy + dy };
-      if (chebyshev(p.x, p.y, e.tx, e.ty) !== 1 || !ex.walk(p.x, p.y) || ex.unitAt(p.x, p.y) || (dist[p.y * ex.map.w + p.x] ?? -1) < 0 || hd(p.x, p.y) <= cur) continue;
-      cands.push(p);
-    }
-    const to = cands.sort((p, q) => hd(q.x, q.y) - hd(p.x, p.y))[0];
-    if (!to) return false;
-    const ex0 = e.tx;
-    const ey0 = e.ty;
-    e.moveTo(to.x, to.y);
-    ex.emit('unitStep', e);
-    if (chebyshev(e.tx, e.ty, a.tx, a.ty) > 1) { a.moveTo(ex0, ey0); ex.emit('unitStep', a); }   // 引きずられる
+    // 吸っている子が先に立って、捧げ先へ近づく（無ければ主人公から離れる）。仲間は、あとから引きずられる（combatNpcRite.npcDragStep）
+    if (!this.npcDragStep(e, a, dest)) return false;
     st.dragged = (st.dragged ?? 0) + 1;
-    e.setDir?.(a.tx - e.tx, a.ty - e.ty);
     if (st.dragged === 1) {
       const C = COMPANIONS[st.companion];
       this.emit('log', 'girlNote', { text: st.dragDest ? `${e.name}が、${C.name}を${st.dragDest.kind === 'altar' ? this.altarLook?.(st.dragDest.attr)?.label ?? '祭壇' : st.dragDest.kind === 'fountain' ? '捧げの泉' : '魔女の大釜'}へ連れていく……着いたら、捧げられる（${e.name}を叩けば放す）` : `${e.name}が、${C.name}を主人公から引き離していく……（追いかけて、${e.name}を叩けば放す）` });
@@ -667,6 +650,7 @@ export const companionMethods = {
     const C = COMPANIONS[cid];
     const st = a.adv;
     st.offered = true;
+    this.npcRiteBegin?.(e, a, dest);   // 捧げの儀式（2026-12-04。combatNpcRite.js）：あと何ターンで、さらわれる
     st.drainSec = Math.max(8, (st.drainSec ?? 35) * (A.offerDrainMul ?? 0.6));
     this.companionKegareAdd(cid, CB(this).kegare?.offer ?? 12, `${dest.kind === 'altar' ? this.altarLook?.(dest.attr)?.label ?? '祭壇' : dest.kind === 'fountain' ? '捧げの泉' : '魔女の大釜'}に捧げられた`);
     const label = dest.kind === 'altar' ? this.altarLook?.(dest.attr)?.label ?? '祭壇' : dest.kind === 'fountain' ? '捧げの泉' : '魔女の大釜';

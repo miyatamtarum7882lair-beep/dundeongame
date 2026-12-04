@@ -274,6 +274,45 @@ Object.assign(VISCERAL_SYNTH, {
   }
 });
 
+// ---- NPC が捕まっているあいだ（2026-12-04。ui/npcTurnBanner.js・battle/combatNpcRite.js） ----
+//   params.k：0〜1（吸われた割合・儀式の進み）
+Object.assign(VISCERAL_SYNTH, {
+  // 時を刻む鼓動：ドッ・クン＋湿った吸い上げの粒（吸われるほど、粒が濃く高く）。迷っているあいだも、時間が進んでいるのを耳で
+  npcTurnTick(rig) {
+    const k = clamp01(rig.params?.k ?? 0);
+    heartbeat(rig, { start: 0, gain: 0.34 + 0.2 * k });
+    grains(rig, { src: 'suck', at: 'active', start: 0.05, dur: 0.12, count: 1 + Math.round(2 * k), len: [0.05, 0.09], rate: [0.7 + 0.2 * k, 0.85 + 0.25 * k], gain: 0.03 + 0.05 * k });
+    if (k > 0.4) fleshSquelch(rig, { start: 0.2, dur: 0.12, s: 0.4 + 0.4 * k, gain: 0.04 + 0.05 * k, pitch: 0.9 + 0.2 * k });
+  },
+  // あなたの番：ふわっと上がる二音の鈴と、小さな「とくん」
+  npcYourTurn(rig) {
+    chime(rig, { f: 1319, start: 0, dur: 0.35, gain: 0.05, bright: 0.7 });
+    chime(rig, { f: 1760, start: 0.08, dur: 0.45, gain: 0.05, bright: 0.7 });
+    heartbeat(rig, { start: 0.02, gain: 0.16 });
+  },
+  // 捧げの儀式の鐘：低い鐘と、うなる倍音・ねばる水音（進むほど速く重なる）
+  npcRiteBell(rig) {
+    const k = clamp01(rig.params?.k ?? 0);
+    tone(rig, { type: 'sine', f0: 196, f1: 192, dur: 1.6, gain: 0.12 + 0.06 * k, attack: 0.004 });
+    tone(rig, { type: 'sine', f0: 466, f1: 460, dur: 1.1, gain: 0.05 + 0.03 * k, attack: 0.004 });
+    tone(rig, { type: 'triangle', f0: 98, f1: 96, dur: 1.4, gain: 0.07, attack: 0.01 });
+    chime(rig, { f: 784, start: 0.02, dur: 1.2, gain: 0.04, bright: 0.5 });
+    if (k > 0.3) { chime(rig, { f: 196 * 1.5, start: 0.45, dur: 1.0, gain: 0.05 * k, bright: 0.4 }); slosh(rig, { start: 0.2, dur: 0.5, count: 5, lo: 200, hi: 800, gain: 0.03 + 0.03 * k, dense: 0.4 }); }
+    heartbeat(rig, { start: 0.1, gain: 0.18 + 0.2 * k });
+  },
+  // 捧げられた：ずぶっと沈む鐘・吸い込まれる流れ・ごくっ（大きく、取り返しがつかない）
+  npcRiteOffer(rig) {
+    tone(rig, { type: 'sine', f0: 147, f1: 110, dur: 2.2, gain: 0.16, attack: 0.004 });
+    tone(rig, { type: 'sine', f0: 349, f1: 330, dur: 1.6, gain: 0.06, attack: 0.004 });
+    chime(rig, { f: 587, start: 0.02, dur: 1.6, gain: 0.05, bright: 0.4 });
+    drainFlow(rig, { start: 0.15, dur: 0.6, g: 1.1 });
+    fleshSquelch(rig, { start: 0.3, dur: 0.3, s: 0.9, gain: 0.14, pitch: 0.75 });
+    gulpReal(rig, { start: 0.8, g: 1, k: 0.9 });
+    noise(rig, { filter: 'lowpass', f0: 400, f1: 60, q: 0.8, start: 0.1, dur: 1.4, gain: 0.1, attack: 0.3 });
+    heartbeat(rig, { start: 1.3, gain: 0.4 });
+  }
+});
+
 // 手：しこっ（短く）
 function shikoLite(rig, start, gain) {
   noise(rig, { filter: 'bandpass', f0: jit(1300), f1: jit(2400), q: 2.2, start, dur: 0.07, gain: gain * 0.9, attack: 0.02 });

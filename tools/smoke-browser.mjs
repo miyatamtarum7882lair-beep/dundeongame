@@ -182,6 +182,73 @@ async function main() {
       // 出てきた画面（選択・回想など）を閉じる
       await evalJs(`(() => { const g = window.__game; if (g.recapView?.active?.()) g.recapView.clear(); return true; })()`);
     }
+    // 5. 捧げの儀式（2026-12-04）：冒険者を捕まえさせ、祭壇へ連れていく → あなたの番の帯・地図の印・ミニマップを撮る
+    if (!process.argv.includes('--no-rite')) {
+      await evalJs(`(() => { const g = window.__game; g.enterStage('dungeon'); return true; })()`);
+      await sleep(1500);
+      const rite = await evalJs(`(async () => {
+        const g = window.__game; const ex = g.exploration; const c = g.combat; const h = ex.hero;
+        const { ADVENTURERS_BY_ID } = await import('/src/data/adventurers.js');
+        const free = (x, y) => ex.walk(x, y) && !ex.unitAt(x, y);
+        let p = null;
+        for (let r = 2; r < 6 && !p; r++) for (let dy = -r; dy <= r && !p; dy++) for (let dx = -r; dx <= r && !p; dx++) if (free(h.tx + dx, h.ty + dy) && free(h.tx + dx + 1, h.ty + dy)) p = { x: h.tx + dx, y: h.ty + dy };
+        if (!p) return 'no spot';
+        let al = null;
+        for (let r = 5; r < 12 && !al; r++) for (let dy = -r; dy <= r && !al; dy++) for (let dx = -r; dx <= r && !al; dx++) if (free(p.x + dx, p.y + dy) && Math.max(Math.abs(dx), Math.abs(dy)) === r) al = { x: p.x + dx, y: p.y + dy };
+        if (!al) return 'no altar spot';
+        ex.partAltars = [{ x: al.x, y: al.y, attr: 'bust', offered: 0 }];
+        const a = ex.spawnAdventurer(ADVENTURERS_BY_ID.npcWarrior, p.x, p.y);
+        const e = ex.spawnEnemy('nekoMaid', p.x + 1, p.y, 30);
+        c.adventurerBind(e, a, { force: true });
+        const dest = c.riteDest(e);
+        if (!dest) return 'no dest';
+        c.npcRiteMark(e, a, dest);
+        for (let i = 0; i < 3; i++) c.npcRiteDrag(e, a);
+        return 'ok';
+      })()`);
+      if (rite !== 'ok') errors.push(`捧げの儀式を用意できなかった：${rite}`);
+      await sleep(2500);
+      await shot('7-rite-drag');
+      await evalJs(`(() => { const g = window.__game; const c = g.combat; const a = g.exploration.units.find((u) => u.adv?.rite); if (a) { const r = a.adv.rite; c.npcRiteBegin(r.by, a, r.dest); c.npcRiteTurn(); } return true; })()`);
+      await sleep(1500);
+      await shot('7-rite-ritual');
+      step('捧げの儀式');
+      // 女の子のドット絵が、煙・技の演出で隠れない（2026-12-04。ui/spriteClear.js）：濃い煙を女の子にかぶせて撮り、体のところの演出の層の濃さを比べる
+      //   煙の前にも測る（吹き出し・名札が重なっている所は、比べられないので飛ばす）
+      const base = await evalJs(`(async () => {
+        const g = window.__game; const ex = g.exploration;
+        const e = ex.units.find((u) => u.kind === 'enemy' && u.hp > 0 && ex.map.isVisible(u.tx, u.ty) && g.dungeonView.overlays.some((o) => o.unit === u));
+        if (!e) return null;
+        window.__fxGirl = e;
+        window.__fxAlpha = () => {
+          const o = g.dungeonView.overlays.find((x) => x.unit === window.__fxGirl); if (!o) return null;
+          const cvs = [...document.querySelectorAll('canvas')].filter((c) => c.width > 0);
+          const top = cvs[cvs.length - 1]; const ctx = top.getContext('2d'); if (!ctx) return null;
+          const k = top.width / g.B.render.logicalWidth;
+          const d = ctx.getImageData(Math.round(o.x * k) - 4, Math.round((o.y - 48 * (o.s ?? 1)) * k) - 4, 9, 9).data;
+          let a = 0; for (let i = 3; i < d.length; i += 4) a += d[i];
+          return Math.round(a / (d.length / 4) / 255 * 100) / 100;
+        };
+        window.__frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        await window.__frame();
+        return window.__fxAlpha();
+      })()`);
+      await evalJs(`(() => { const g = window.__game; const c = g.combat; const e = window.__fxGirl; if (!e) return false; const b = c.body(e);
+        for (let i = 0; i < 3; i++) c.fx({ type: 'cloud', from: { x: b.x, y: b.y - 40 }, colors: ['#ffb3d9', '#ffffff'], count: 18, r: [30, 70], spread: 40, life: 3, alpha: 0.9 });
+        c.fx({ type: 'burst', x: b.x, y: b.y - 40, shapes: ['heart'], colors: ['#ff4fa3'], count: 40, speed: [10, 60], size: [8, 14], life: 3 });
+        return true; })()`);
+      await sleep(900);
+      await shot('8-fx-over-girl');
+      const fxA = base == null ? null : await evalJs(`(async () => {
+        const g = window.__game;
+        await window.__frame(); const on = window.__fxAlpha();
+        g.spriteClear.enabled = false; await window.__frame(); const off = window.__fxAlpha(); g.spriteClear.enabled = true;
+        return { on, off };
+      })()`);
+      if (fxA && base < 0.3 && fxA.off > 0.15 && !(fxA.on < fxA.off * 0.6)) errors.push(`演出が女の子を隠している（体のところの濃さ：煙の前 ${base}・抜く ${fxA.on}・抜かない ${fxA.off}）`);
+      step(`演出の層の濃さ（女の子の体）：煙の前 ${base ?? '-'}・抜く ${fxA?.on ?? '-'}・抜かない ${fxA?.off ?? '-'}${base >= 0.3 ? '（吹き出しなどが重なっていて、比べない）' : ''}`);
+      step('演出の下の女の子');
+    }
     if (process.argv.includes('--keep')) { console.log('  --keep：ブラウザを開いたまま（Ctrl+C で終わる）'); await new Promise(() => {}); }
     c.close();
   } catch (e) {

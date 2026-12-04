@@ -374,6 +374,14 @@ export const BATTLE = {
     teaseUntil: 800, teaseTempt: 1.6, teaseBind: 0.65, otherBinding: 0.6, manyBinding: 0.5, crowd: 1.5, denySeek: 1.4, minMul: 0.05,
     limit: { bindEarly: 0.3, bindRipe: 2.6, spill: 2.2, feeder: 1.5, ranged: 1.4, multi: 1.4, attack: 1.3, idle: 0.3, tempt: 0.8, seek: 1.8 }
   },
+  // 捧げの儀式（2026-12-04。battle/combatNpcRite.js・ui/npcRiteMarks.js）：捕まった NPC が、祭壇・泉へ連れていかれて捧げられる
+  //   chance：冒険者を捕まえた子が、連れていくと決める確率（仲間は companions.ai の捧げ先）／destRange：行き先までの道のりの上限
+  //   dragChance：敵の番ごとに 1 歩引きずる確率／turns：着いてからの儀式のターン（2026-12-04：6 → 50）／drainMul：儀式のあいだの吸われる速さ
+  //   holdProg：儀式のあいだ、冒険者はこの割合で止められる（吸い尽くされず、儀式の終わりを待つ）／callEvery：鐘と残りの文字を出す間（最後の 5 ターンは毎ターン）
+  //   捧げられた：web（階の子みんなのウェブ）・heroWeak（主人公の、その部位の弱さ %）・heroMp（我慢の削れ。最大の割合）
+  //   飢えた祭壇：hungerTurns ターン。lateRange（儀式が終わった瞬間に、このマス以内にいた）・snareRange（あとから近づいた）で、主人公が捧げられる
+  //     snareGirlRange：捧げる子を探す範囲（主人公から）
+  npcRite: { chance: 0.55, destRange: 18, dragChance: 0.85, turns: 50, drainMul: 1.3, holdProg: 0.95, callEvery: 5, web: { charm: 6, cruel: 6, tease: 6 }, heroWeak: 6, heroMp: 0.12, hungerTurns: 12, lateRange: 2, snareRange: 1, snareGirlRange: 8 },
   // NPC を守る（2026-12-02。battle/combatNpcAbsorb.js）
   //   phases：拘束の段階（吸われた割合）。越えるたび演出が激しくなり、吸っている子のウェブに phaseWeb
   //   pulseWeb：吸い上げのたび、吸っている子のウェブに（二人目からは joinMul 倍）

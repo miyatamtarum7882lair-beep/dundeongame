@@ -11,6 +11,7 @@ import { drawFloorTexture, drawWallShadow, drawLighting, drawLightMap, tileHash 
 import { SHOTS, shotDef } from '../data/girlShots.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { viewZoom } from './viewZoom.js';
+import { drawRiteMarks } from './npcRiteMarks.js';
 import { persp } from './perspective.js';
 import { glSceneBegin, glSceneFlush, glSceneEnd, glLazy2D, glInvalidate, glSceneActive, glSnap, glQuad } from './glScene.js';
 import { drawMeadowGround, drawMeadowSky, drawTreePersp, drawHedgePersp, drawGrassPersp, treeAt } from './meadow3d.js';
@@ -1234,14 +1235,16 @@ export class DungeonView {
     }
     drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time);
     // 捕まっている冒険者の居場所（2026-12-02）。遠近：描いている範囲（手前 near・奥 far）の外は、画面の外として、ふちに矢印
-    drawNpcSos(g, exp, camX, camY, lw, lh, T, time, (u) => {
+    const sosProj = (u) => {
       const hero = exp.hero;
       const dy = u.ty - (hero?.ty ?? u.ty);
       const q = persp.ground(u.tx * T + T / 2 - camX, u.ty * T + T / 2 - camYt);
       const o = viewZoom.zoomOnly(q);
       const within = dy >= -persp.far && dy <= persp.near && q.z > 1;
       return { x: o.x, y: o.y, within, dx: u.tx - (hero?.tx ?? u.tx), dy };
-    });
+    };
+    drawRiteMarks(g, exp, camX, camY, lw, lh, T, time, sosProj);   // 捧げの儀式の行き先（2026-12-04。ui/npcRiteMarks.js）
+    drawNpcSos(g, exp, camX, camY, lw, lh, T, time, sosProj);
     layoutOverlays(this.overlays, B);
   }
 
@@ -1921,7 +1924,7 @@ export class DungeonView {
         g.restore();
       }
       const o = lift ? viewZoom.zoomOnly(q) : viewZoom.apply({ x: d.feet.x - camX, y: d.feet.y - camY });   // 高い床の上：名札も持ち上げる
-      if (d.unit.kind === 'enemy' && !d.unit.cloaked) this.overlays.push({ unit: d.unit, x: o.x, y: o.y });
+      if (d.unit.kind === 'enemy' && !d.unit.cloaked) this.overlays.push({ unit: d.unit, x: o.x, y: o.y, s: q.s });   // s：遠近の大きさ（ui/spriteClear.js）
       else if (d.unit.kind === 'adventurer') this.advOverlays.push({ unit: d.unit, x: o.x, y: o.y });
     }
   }
@@ -2195,6 +2198,7 @@ export class DungeonView {
       drawLighting(g, city ? 'city' : meadow ? 'meadow' : brothel || mansion ? 'brothel' : 'dungeon', lc.x, lc.y, lw, lh, T, time);
     }
     drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time);   // 追いかけている子（お尻シーフのイベント）の居場所
+    drawRiteMarks(g, exp, camX, camY, lw, lh, T, time);   // 捧げの儀式の行き先（2026-12-04）
     drawNpcSos(g, exp, camX, camY, lw, lh, T, time);   // 捕まっている冒険者の居場所（2026-12-02）
     layoutOverlays(this.overlays, B);
   }

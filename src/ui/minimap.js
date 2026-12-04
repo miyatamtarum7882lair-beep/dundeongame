@@ -2,6 +2,7 @@
 // ミニマップ（高解像度層）。見たことのある場所だけを描く。
 // 敵は、見えている敵と、勇者のスキルウェブ「索敵」の範囲の敵だけ（balance.explore.searchRadius）。
 import { TILE } from '../dungeon/generate.js';
+import { drawRiteMinimap } from './npcRiteMarks.js';
 
 // マスの層（2026-12-04：軽くする）：見たマスの絵は、裏の絵に描いておく。描き直すのは、主人公が動いた・ターンが進んだ・階が変わった・2 秒たったとき
 //   （前は毎フレーム、マスの数だけ四角を描いていた）
@@ -153,5 +154,6 @@ export function drawMinimap(g, exp, B) {
     const size = u.kind === 'hero' ? s + 2 : s + 1;
     g.fillRect(x0 + u.tx * s - (size - s) / 2, y0 + u.ty * s - (size - s) / 2, size, size);
   }
+  drawRiteMinimap(g, exp, x0, y0, s, t);   // 捧げの儀式の行き先（2026-12-04）
   g.restore();
 }

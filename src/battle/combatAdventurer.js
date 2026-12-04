@@ -129,7 +129,8 @@ export const adventurerMethods = {
       }
       else this.speak(a, pick(ADVENTURER_CAUGHT[st.def.sex] ?? ADVENTURER_CAUGHT.man));
       this.emit('log', 'advCaught', { name: a.name, enemy: e.name });
-      this.senseOnBind?.(a);   // 感覚共有（2026-11-30。combatSenseShare.js）：助けたことがある・同じ弱さなら、すぐつながる
+      this.senseOnBind?.(a);
+      if (!force) this.npcRiteRoll?.(e, a);   // 祭壇・泉へ連れていく（2026-12-04。combatNpcRite.js）。はじめから捕まっている場面（囚われの客の間など）は、その場のまま   // 感覚共有（2026-11-30。combatSenseShare.js）：助けたことがある・同じ弱さなら、すぐつながる
     }
     return true;
   },
@@ -180,9 +181,13 @@ export const adventurerMethods = {
       if (st.watchK > 0) mul *= 1 + (R.watch.speedMul - 1) * st.watchK;
       if (st.guarantor && !(st.watchK > 0)) mul *= this.B.spite?.guarantor?.slowMul ?? 0.5;   // 保証人（2026-12-01）：すぐには吸い尽くさず、じっくりいたぶる（見入られているあいだは、見せつけて速く）
       mul *= this.stallMul?.() ?? 1;   // 時間稼ぎ：むちむちギャルに責められているあいだ、速く吸われる
-      if (st.companion) mul *= this.companionDrainMul?.(a) ?? 1;   // 仲間：女の子の弱いところを知っている子・主人公と同時に（2026-12-03）
+      if (st.companion) mul *= this.companionDrainMul?.(a) ?? 1;
+      if (st.rite?.phase === 'rite') mul *= this.B.npcRite?.drainMul ?? 1;   // 捧げの儀式の最中（2026-12-04）
+      st.drainMulNow = mul;   // 残り秒の見積もり（ui/npcTurnBanner.js）   // 仲間：女の子の弱いところを知っている子・主人公と同時に（2026-12-03）
       // だんだん激しくなる：吸われた割合は（経った時間 / drainSec）^ escalatePow。はじめは少しずつ、終わりほど一気に
       st.elapsed = (st.elapsed ?? 0) + dt * mul;
+      // 捧げの儀式の最中（2026-12-04）：捧げものとして、吸い尽くされる手前（holdProg）で止められる
+      if (st.rite?.phase === 'rite' && !st.companion) st.elapsed = Math.min(st.elapsed, Math.max(1, st.drainSec ?? 50) * (this.B.npcRite?.holdProg ?? 0.95));
       const prog = st.companion ? Math.min(0.999, (st.heldTurns ?? 0) / (this.companionClimaxTurns?.() ?? 50)) : Math.min(1, st.elapsed / Math.max(1, st.drainSec ?? 50));   // 仲間（2026-12-03）：時間ではなく、捕まっているターンで（companionHeldTurn）
       st.vigor = Math.max(0, 1 - Math.pow(prog, R.escalatePow ?? 1));
       this.npcBindPhaseCheck?.(a, 1 - st.vigor);   // 拘束の段階（2026-12-02。combatNpcAbsorb.js）
@@ -194,11 +199,18 @@ export const adventurerMethods = {
         this.adventurerStage(a, st.stage);
       }
       const S = R.stream;
-      if (S && this.exp.map.isVisible(a.tx, a.ty)) {
+      // 2026-12-04：見えていなくても、遠くで吸われている音が聞こえる（小さく・間をあけて）。見えていれば、吸い上げのあいだも細い流れが続く
+      if (S) {
+        const seen = this.exp.map.isVisible(a.tx, a.ty);
         st.streamT = (st.streamT ?? 0) - dt * Math.min(2, mul);
         if (st.streamT <= 0) {
-          st.streamT = S.fromSec + (S.toSec - S.fromSec) * prog;
-          this.emit('se', { id: 'npcSuck', tx: a.tx, ty: a.ty, gain: S.gain[0] + (S.gain[1] - S.gain[0]) * prog, params: { attr: e.npcAttr, k: prog } });
+          st.streamT = (S.fromSec + (S.toSec - S.fromSec) * prog) * (seen ? 1 : S.farSlow ?? 1.6);
+          this.emit('se', { id: 'npcSuck', tx: a.tx, ty: a.ty, gain: (S.gain[0] + (S.gain[1] - S.gain[0]) * prog) * (seen ? 1 : S.farGain ?? 0.45), params: { attr: e.npcAttr, k: prog } });
+          if (seen) {
+            const ab = this.body(a);
+            const b = st.binders[Math.floor(Math.random() * st.binders.length)];
+            this.fx({ type: 'flow', from: { x: ab.x, y: ab.y - 24 }, to: { x: this.body(b).x, y: this.head(b).y + 10 }, shapes: ['heart', 'dot'], colors: [this.theme(b).main, '#ffffff'], count: 2 + Math.round(3 * prog), size: [3, 5], life: 0.45, glow: true });
+          }
         }
       }
       st.pulseT = (st.pulseT ?? R.pulseSec) - dt;
@@ -448,6 +460,7 @@ export const adventurerMethods = {
       if (by === e || (by == null && this.exp.units.includes(e))) this.emit('log', 'advFreed', { name: a.name, enemy: e.name });
     }
     st.binders = [];
+    if (st.rite) this.npcRiteCancel?.(a);   // 捧げの儀式も途切れる（2026-12-04）
     st.stun = Math.max(st.stun, stun);
     if (st.down <= 0) this.emit('anim', { unit: a, tag: stun ? 'hit' : 'stop' });
   },
@@ -480,6 +493,8 @@ export const adventurerMethods = {
   /** 吸い尽くされた：倒れる。消える（女の子は堕ちる）のは downTurns ターン後 */
   adventurerEmptied(a, e) {
     if (a.adv?.companion) return this.companionClimax?.(a, e);   // 仲間は、果てる。レベル 1 になったら、さらわれる（2026-12-03。combatCompanion.js）
+    if (a.adv?.rite?.phase === 'rite' && this.npcRiteComplete?.(a, e)) return;   // 儀式の最中に吸い尽くされた：そのまま捧げられる（2026-12-04）
+    if (a.adv?.rite) a.adv.rite = null;
     const R = this.B.adventurer;
     this.girlEach?.('npcEmptied', a);   // 時間稼ぎが実った（むちむちギャル）
     const st = a.adv;

@@ -65,6 +65,8 @@ import { WEAPON_BUTTON, drawExploreHud } from './ui/exploreHud.js';
 import { initPortraitLoader } from './ui/portraitLoader.js';
 import { BoundCharmView } from './ui/boundCharmView.js';
 import { createCharmArt } from './ui/charmArt.js';
+import { createNpcTurnBanner } from './ui/npcTurnBanner.js';
+import { createSpriteClear } from './ui/spriteClear.js';
 import { getGirlLook } from './data/girlLooks.js';
 import { HeartFx, loadHeartOverrides } from './ui/heartFx.js';
 import { KissMarkLayer, loadKissmarkOverrides } from './ui/kissmark.js';
@@ -1995,6 +1997,8 @@ const debugKeys = createDebugKeys({ B, save, combat, exploration, floatLog, audi
 // ---- 描画 ----
 // 画面の重ね描き（ui/mainOverlays.js）：焦らしのゲージ・広間の霧・名札・包囲の暗がり など
 const { drawEdgeGauge, drawHallMist, drawNpcLabels, drawSurroundVignette, drawRubGazeVeil, drawBaseLabels } = createMainOverlays({ B, combat, exploration, clock, save, battleFx, isTitle: () => titleActive });
+// NPC が捕まっているあいだの「あなたの番」帯（2026-12-04。ui/npcTurnBanner.js）
+const npcTurnBanner = createNpcTurnBanner({ B, combat, audio, canAct: () => canExplore() && inputGate.canAct() && !exploration.phaseBusy(), isTitle: () => titleActive, isHidden: () => Boolean(skillHud.banner) || clock.paused });
 let bgmLayerTimer = 0;
 let rubGaze = null;   // こすり合わせに見とれている { pair, k, sec }
 function logRect() {
@@ -2083,6 +2087,9 @@ function syncLimitView() {
   viewZoom.update(lim ? (B.limit?.zoom ?? 1.06) : 1, center, dt);
 }
 
+// 女の子のドット絵を、煙・霧・技の演出で隠さない（2026-12-04。ui/spriteClear.js）
+const spriteClear = createSpriteClear();
+const girlSpots = () => dungeonView.overlays.filter((o) => o.unit.hp > 0 && !o.unit.hiding);
 function render() {
   syncLimitView();
   const { gPixel, gHires } = beginFrame(layers, B);
@@ -2090,7 +2097,8 @@ function render() {
   dungeonView.draw(gPixel, exploration, battleFx.offset);
   battleFx.drawTint(gHires);
   crest.drawVignette(gHires);
-  drawHallMist(gHires);
+  const girls = titleActive ? [] : girlSpots();
+  spriteClear.pass(gHires, exploration.halls?.length ? girls : [], drawHallMist);   // 演出が無いときは、裏の絵を使わない
   world.drawTraps(gHires);
   drawGimmicks(gHires, exploration, combat, battleFx, B, clock.time, dungeonView.overlays);   // 強敵の仕掛け（結界・場・罠・投げキッス・分身の目印）
   drawSignature(gHires, exploration, combat, battleFx, B, clock.time, dungeonView.overlays);   // 看板の攻め（新しい予告・地形・絶頂の宣言・暗闇）
@@ -2154,14 +2162,13 @@ function render() {
   charmBurn.draw(gHires);   // 目に焼き付いたチャームポイント（見せつけ返し）
   for (const v of Object.values(charmDocks)) v.draw(gHires);   // 焼き付いた胸・見物しているむちむちギャル
   // 2026-11-24：主人公にかかるハートの演出で、チャームポイントの絵が隠れていた。ハート・火花を先に描き、絵はその上（数字・吹き出しは、さらに上）
-  battleFx.drawWorld(gHires, 'fx');
-  heartFx.draw(gHires);
+  spriteClear.pass(gHires, battleFx.items.length || heartFx.items.length ? girls : [], (g) => { battleFx.drawWorld(g, 'fx'); heartFx.draw(g); });
   flashbackFx.drawArt(gHires);   // チャームポイントの一瞬（フラッシュバック）
   charmStrike.draw(gHires);   // チャームポイントで、直接責められる
   soloView.draw(gHires);   // 技で果てる「その子のシーン」：一枚絵と台詞（経験値のポップアップは、この上に）
   battleFx.drawWorld(gHires, 'text');
   skillHud.drawFlash(gHires);
-  battleFx.drawScreen(gHires);
+  spriteClear.pass(gHires, battleFx.screen?.length ? girls : [], (g) => battleFx.drawScreen(g));
   if (surroundK > 0.01) drawSurroundVignette(gHires, surroundK);   // 包囲：画面が狭く暗く（2026-11-30。HUD の下）
   bodyMarks.draw(gHires);   // 体の痕（キスマークの下に）
   kissMarks.draw(gHires);
@@ -2183,6 +2190,7 @@ function render() {
   if (!titleActive) withHudScale(gHires, hudK, 16, gaugeY, () => drawDensityDanger(gHires, { width: B.render.logicalWidth, height: B.render.logicalHeight, density: combat.expDensity(), time: clock.time, B, gaugeX: 16, gaugeY: gaugeY + 160, font: B.ui.fontFamily, bound: Boolean(combat.bound) }));
   crest.draw(gHires, B.ui.fontFamily, { y: crestY });
   offscreenCues.draw(gHires);   // 画面の外の気配（2026-11-29。左上・右上の HUD に隠れないように、その上）
+  npcTurnBanner.draw(gHires);   // NPC が捕まっている：あなたの番（2026-12-04）
   skillHud.drawBanner(gHires);
   effects.drawTurnBanner(gHires);
   flashbackFx.drawOverlay(gHires);
@@ -2452,6 +2460,7 @@ function loop(nowMs) {
   }
   // 捕まっている冒険者は、リアルタイムで吸われていく（離れていても・主人公が拘束されていても）
   if (!titleActive) combat.adventurerUpdate(dt);
+  npcTurnBanner.update(dt);
   combat.pointerTile = !titleActive && input.pointer.overCanvas && !clock.paused ? effects.tileAtPointer(input.pointer.x, input.pointer.y) : null;   // カーソルの合っているマス（大きなお尻のバニーの「夢中」）
   if (!titleActive) combat.girlRealtime(dt);   // ターンを待たない、女の子ごとのしくみ（むちむちギャルの「このままでいいの？」）
   combat.flashback.update(dt);
@@ -2509,7 +2518,7 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, dungeonView, clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y) => effects.tileAtPointer(x, y), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, recapView, openHeroWeb, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { B, save, dungeonView, spriteClear, clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y) => effects.tileAtPointer(x, y), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, recapView, openHeroWeb, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
   window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }

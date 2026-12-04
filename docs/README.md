@@ -28,6 +28,7 @@
 | [enemy-scheme.md](enemy-scheme.md) | 敵の意地悪な作戦 | 2026-11-29 |
 | [tactics.md](tactics.md) | 新しい手（戦術） | 2026-11-30 |
 | [sense-share.md](sense-share.md) | NPC との感覚共有 | 2026-11-30 |
+| [npc-rite.md](npc-rite.md) | NPC 拘束の「あなたの番」と、祭壇・泉への捧げの儀式 | 2026-12-04 |
 | [threat.md](threat.md) | 緊迫感（画面の外の気配） | 2026-11-30 |
 | [traps.md](traps.md) | 床のトラップ | 2026-11-19 |
 | [ai-conflicts.md](ai-conflicts.md) | 敵の行動 AI の競合と、行動予告の確かめ | 2026-11-30 |
