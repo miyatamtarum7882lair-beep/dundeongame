@@ -153,6 +153,13 @@ async function main() {
     await evalJs(`(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return true; })()`);
     await sleep(400);
     step('設定');
+    // チャームポイントの編集画面（ui/charmArt.js）→ Esc で閉じる
+    await evalJs(`(() => { window.__game.openCharmEditor(); return true; })()`);
+    await sleep(1200);
+    await shot('1-charm-editor');
+    await evalJs(`(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return true; })()`);
+    await sleep(400);
+    step('チャームポイントの編集');
     // 4. ステージごと
     for (const [k, st] of STAGES.entries()) {
       await evalJs(`(() => { const g = window.__game; g.save.currentRun.hero.level = Math.max(g.save.currentRun.hero.level ?? 1, 300); g.enterStage('${st}'); return true; })()`);

@@ -7,11 +7,11 @@ import { openCasino } from './ui/casinoView.js';
 import { meltSway } from './battle/girls/stage3/meltBunny.js';
 import { flashbackSeFor } from './data/flashbackData.js';
 import { ENEMIES, ENEMIES_BY_ID, ATTRS } from './data/enemies.js';
-import { getCharmPointsForAttr, getCharmPoints, setCharmPoints, resetCharmPoint } from './data/charmPoint.js';
+import { getCharmPointsForAttr, getCharmPoints } from './data/charmPoint.js';
 import { DEFEAT_SKILLS } from './data/defeatSkills.js';
 import { SKILL_DEFS as SKILL_DEFS_DEBUG } from './data/skills.js';
 import { expNeeded, expScale } from './battle/damage.js';
-import { loadSave, saveNow, scheduleSave, flushSave, saveCharmPointsNow, freshDreamHero } from './core/storage.js';
+import { loadSave, saveNow, scheduleSave, flushSave, freshDreamHero } from './core/storage.js';
 import { openPickupView } from './ui/pickupView.js';
 import { snapshot, withChange, compareBox, gearResist, statusTable } from './ui/heroStatus.js';
 import { openStatusView } from './ui/statusView.js';
@@ -62,11 +62,10 @@ import { Exploration } from './dungeon/exploration.js';
 import { DungeonView } from './ui/dungeonView.js';
 import { drawMinimap } from './ui/minimap.js';
 import { WEAPON_BUTTON, drawExploreHud } from './ui/exploreHud.js';
-import { getPortrait, initPortraitLoader, preloadPortrait, importPortrait, charmVariantId, removePortrait } from './ui/portraitLoader.js';
+import { initPortraitLoader } from './ui/portraitLoader.js';
 import { BoundCharmView } from './ui/boundCharmView.js';
-import { openCharmPointEditor } from './ui/charmPointEditor.js';
-import { getGirlLook, setGirlLook, hasLooks, hairStylesFor } from './data/girlLooks.js';
-import { HAIR_COLOR_PRESETS } from './ui/hairTint.js';
+import { createCharmArt } from './ui/charmArt.js';
+import { getGirlLook } from './data/girlLooks.js';
 import { HeartFx, loadHeartOverrides } from './ui/heartFx.js';
 import { KissMarkLayer, loadKissmarkOverrides } from './ui/kissmark.js';
 import { BodyMarkLayer } from './ui/bodyMarks.js';
@@ -398,43 +397,7 @@ let closeTitle = () => {};   // タイトル画面を閉じる（showTitleScreen
 let gameMenu = null;
 let pendingItemTurn = false;
 let shopView = null;
-const charmCfg = {
-  ...B.charm,
-  get centerTransparency() {
-    return save.settings.charmCenterTransparency ?? B.charm.centerTransparency;
-  },
-  get innerRatio() {
-    return save.settings.charmInnerRatio ?? B.charm.innerRatio;
-  },
-  // 拘束中のチャームポイントの表示の大きさ
-  get sizeMul() {
-    return save.settings.charmSizeMul ?? B.charm.sizeMul ?? 1;
-  },
-  get sizePx() {
-    return B.charm.sizePx * this.sizeMul;
-  }
-};
-// チャームポイントごとの別の画像（2026-12-01）：attr を渡すと、その部位の画像があればそれ、無ければ一枚絵
-const variantMissing = new Set();   // 調べて無かった別の画像（何度も探しに行かない。登録したら消す）
-async function loadCharmVariant(speciesId, attr) {
-  if (!attr || attr === 'all') return null;
-  const vid = charmVariantId(speciesId, attr);
-  if (variantMissing.has(vid)) return null;
-  await preloadPortrait(vid);
-  const img = getPortrait(vid);
-  if (!img) variantMissing.add(vid);
-  return img;
-}
-/** その部位の別の画像が、もう読み込まれているか（一枚絵の上に、ほかの部位の的を描くかどうか） */
-function hasCharmVariant(speciesId, attr) {
-  return Boolean(attr && getPortrait(charmVariantId(speciesId, attr)));
-}
-async function loadEnemyPortrait(speciesId, attr = null) {
-  const v = await loadCharmVariant(speciesId, attr);
-  if (v) return v;
-  await preloadPortrait(speciesId);
-  return getPortrait(speciesId);
-}
+const { charmCfg, loadEnemyPortrait, hasCharmVariant, openCharmEditor } = createCharmArt({ B, save });
 const enemyChoiceView = new EnemyChoiceView({
   cfg: B.temptation,
   fontFamily: B.ui.fontFamily,
@@ -1207,68 +1170,6 @@ exploration.on('dungeonClear', (info) => {
 exploration.startBase();   // タイトルの裏も、拠点マップ（ダンジョンの階のログを出さない）
 showTitleScreen();
 
-function openCharmEditor(initialId = null, onClose = null) {
-  return openCharmPointEditor({
-    initialId,
-    onClose,
-    // 立ち姿から開いたときは、その子だけ
-    enemies: initialId ? ENEMIES.filter((e) => e.id === initialId) : ENEMIES,
-    attrLabels: {
-      ...Object.fromEntries(Object.entries(ATTRS).map(([key, def]) => [key, def.label])),
-    },
-    attrColors: Object.fromEntries(Object.entries(ATTRS).map(([key, def]) => [key, def.color])),
-    cfg: charmCfg,
-    loadPortrait: loadEnemyPortrait,
-    importPortrait: async (id, file) => {
-      const result = await importPortrait(id, file);
-      if (!result.ok) throw new Error(result.message);
-      variantMissing.delete(id);
-      return getPortrait(id);
-    },
-    // チャームポイントごとの別の画像（2026-12-01）
-    variantId: charmVariantId,
-    loadVariant: (id, attr) => loadCharmVariant(id, attr),
-    removeVariant: async (id, attr) => { await removePortrait(charmVariantId(id, attr)); variantMissing.add(charmVariantId(id, attr)); },
-    getPoints: (id) => getCharmPoints(save.persistent, id, B.charm),
-    setPoints: (id, points) => {
-      const stored = setCharmPoints(save.persistent, id, points, B.charm);
-      saveCharmPointsNow(save.persistent.charmPoints);
-      flushSave(save);
-      return stored;
-    },
-    resetPoint: (id) => {
-      resetCharmPoint(save.persistent, id);
-      saveCharmPointsNow(save.persistent.charmPoints);
-      flushSave(save);
-      return getCharmPoints(save.persistent, id, B.charm);
-    },
-    onTransparencyChange: (value) => {
-      save.settings.charmCenterTransparency = Math.min(0.9, Math.max(0, value));
-      scheduleSave(save);
-    },
-    onInnerChange: (value) => {
-      save.settings.charmInnerRatio = Math.min(0.9, Math.max(0.3, value));
-      scheduleSave(save);
-    },
-    onSizeChange: (value) => {
-      save.settings.charmSizeMul = Math.min(1.8, Math.max(0.7, value));
-      scheduleSave(save);
-    },
-    onTransparencyCommit: () => flushSave(save),
-    // 見た目（髪型・髪の色）。選べない子は looks が null
-    looks: {
-      has: (id) => hasLooks(id),
-      styles: (id) => hairStylesFor(id),
-      colors: HAIR_COLOR_PRESETS,
-      get: (id) => getGirlLook(save.persistent, id),
-      set: (id, patch) => {
-        const v = setGirlLook(save.persistent, id, patch);
-        scheduleSave(save);
-        return v;
-      }
-    }
-  });
-}
 
 // ---- タイトル画面と拠点画面 ----
 // タイトル：ゲームを始める・設定。ゲームを始める → 拠点。
