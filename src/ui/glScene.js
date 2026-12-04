@@ -1,0 +1,283 @@
+// File: src/ui/glScene.js
+// 壁などの面を、GPU（WebGL2）でまとめて描く（2026-12-04。描画を WebGL へ移す 3 歩目。docs/webgl-plan.md）
+//   面ごとに 2D へ貼ると遅い（貼るたびに GPU が止まる）。なので、描く面を「ためて」おき、2D の絵（キャラ・演出）を描く直前にだけ、
+//   ためた面を GPU で 1 回描いて、2D の画面へ 1 回で貼る（flush）。1 フレームに貼るのは、キャラのいる行の数くらい。
+//   面の絵（cached の絵）は、大きな 1 枚の絵（アトラス）に 1 度だけ送り、あとは場所だけ使う。
+//   点は、画面の座標（論理ピクセル）と奥行き w（persp.ground の z。遠近で正しく絵を貼るため。画面に平らな四角は 1）で渡す。
+//   色：c = [r, g, b, a]（0〜1。絵の色に掛ける。a は透明度）。影（乗算）は、絵に影の色を掛けて表す。
+//   使えないとき（WebGL2 が無い・文脈が失われた）は begin が false を返す（呼び出し側が 2D で描く）
+const VS = `#version 300 es
+in vec3 aPos;      // 画面の x, y（論理ピクセル）と w
+in vec2 aUv;       // 絵の中の座標（ピクセル。くり返すときは、絵の大きさを超える）
+in vec4 aRect;     // アトラスの中の、絵の場所（x, y, w, h）
+in vec4 aCol;
+uniform vec2 uView;   // 論理の幅・高さ
+out vec2 vUv;
+flat out vec4 vRect;
+out vec4 vCol;
+void main() {
+  float w = max(aPos.z, 0.0001);
+  vec2 ndc = vec2(aPos.x / uView.x * 2.0 - 1.0, 1.0 - aPos.y / uView.y * 2.0);
+  gl_Position = vec4(ndc * w, 0.0, w);
+  vUv = aUv;
+  vRect = aRect;
+  vCol = aCol;
+}`;
+
+const FS = `#version 300 es
+precision highp float;
+uniform sampler2D uAtlas;
+in vec2 vUv;
+flat in vec4 vRect;
+in vec4 vCol;
+out vec4 outColor;
+void main() {
+  vec2 l = mod(vUv, vRect.zw);
+  ivec2 p = ivec2(floor(vRect.xy + clamp(l, vec2(0.0), vRect.zw - 0.001)));
+  vec4 t = texelFetch(uAtlas, p, 0);
+  outColor = t * vec4(vCol.rgb * vCol.a, vCol.a);
+}`;
+
+const ATLAS = 2048;
+const DYN = 512;   // アトラスの下の 512 行：毎フレーム描き直す絵（使い回しのキャンバス）を、そのつど写す所
+const FLOATS = 13;   // 1 点：x, y, w, u, v, rx, ry, rw, rh, r, g, b, a
+const MAX_VERTS = 6 * 8192;
+
+const S = {
+  gl: null, cv: null, prog: null, tex: null, vbo: null, loc: null, failed: false, lost: false,
+  data: new Float32Array(MAX_VERTS * FLOATS), n: 0,   // ためている点
+  batches: [],      // { mode, start, count }
+  rects: new Map(), // 絵 → アトラスの場所
+  shelf: { x: 1, y: 1, h: 0 },
+  dyn: { x: 1, y: ATLAS - DYN + 1, h: 0 },
+  white: null,
+  active: false, g: null, lw: 0, lh: 0, W: 0, H: 0, flushes: 0
+};
+
+function init() {
+  if (S.gl || S.failed || S.lost) return Boolean(S.gl);
+  if (typeof document === 'undefined') { S.failed = true; return false; }
+  try {
+    const cv = document.createElement('canvas');
+    const gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
+    if (!gl) { S.failed = true; return false; }
+    const sh = (type, src) => {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      return s;
+    };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    gl.useProgram(prog);
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, S.data.byteLength, gl.DYNAMIC_DRAW);
+    const attr = (name, size, off) => {
+      const l = gl.getAttribLocation(prog, name);
+      gl.enableVertexAttribArray(l);
+      gl.vertexAttribPointer(l, size, gl.FLOAT, false, FLOATS * 4, off * 4);
+    };
+    attr('aPos', 3, 0);
+    attr('aUv', 2, 3);
+    attr('aRect', 4, 5);
+    attr('aCol', 4, 9);
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, ATLAS, ATLAS);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    const loc = { uView: gl.getUniformLocation(prog, 'uView'), uAtlas: gl.getUniformLocation(prog, 'uAtlas') };
+    gl.uniform1i(loc.uAtlas, 0);
+    gl.enable(gl.BLEND);
+    cv.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); S.lost = true; S.gl = null; S.active = false; });
+    cv.addEventListener('webglcontextrestored', () => { S.lost = false; });
+    Object.assign(S, { gl, cv, prog, tex, vbo, loc });
+    resetAtlas();
+    return true;
+  } catch (err) {
+    console.warn('glScene: WebGL2 が使えないので、2D で描く', err);
+    S.failed = true;
+    return false;
+  }
+}
+
+function resetAtlas() {
+  S.rects.clear();
+  S.shelf = { x: 1, y: 1, h: 0 };
+  // 白い 4×4（塗りつぶし用）
+  const c = document.createElement('canvas');
+  c.width = 4; c.height = 4;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, 4, 4);
+  S.white = rectOf(c);
+}
+
+/** 絵のアトラスの場所（はじめて使うときに送る）。入りきらないときは null */
+function rectOf(img) {
+  let r = S.rects.get(img);
+  if (r) return r;
+  const w = img.width, h = img.height;
+  if (w + 2 > ATLAS || h + 2 > ATLAS - DYN || !w || !h) return null;
+  const sh = S.shelf;
+  if (sh.x + w + 1 > ATLAS) { sh.x = 1; sh.y += sh.h + 2; sh.h = 0; }
+  if (sh.y + h + 1 > ATLAS - DYN) {
+    // いっぱい：ためたものを描いてから、アトラスを空にする
+    if (S.active && S.n) flush(S.g);
+    resetAtlas();
+    return rectOf(img);
+  }
+  const { gl } = S;
+  gl.bindTexture(gl.TEXTURE_2D, S.tex);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, sh.x, sh.y, gl.RGBA, gl.UNSIGNED_BYTE, img);
+  r = [sh.x, sh.y, w, h];
+  sh.x += w + 2;
+  sh.h = Math.max(sh.h, h);
+  S.rects.set(img, r);
+  return r;
+}
+
+const MODES = { normal: 0, add: 1 };
+function pushVert(p, u, v, r, c) {
+  const d = S.data;
+  let o = S.n * FLOATS;
+  d[o++] = p.x; d[o++] = p.y; d[o++] = p.w ?? Math.max(1, p.z ?? 1);
+  d[o++] = u; d[o++] = v;
+  d[o++] = r[0]; d[o++] = r[1]; d[o++] = r[2]; d[o++] = r[3];
+  d[o++] = c[0]; d[o++] = c[1]; d[o++] = c[2]; d[o++] = c[3];
+  S.n += 1;
+}
+
+/**
+ * 毎フレーム描き直す絵（使い回しのキャンバス。district3d.paintTile など）を、いまの中身のまま写す。
+ *   返す物は、glQuad・drawBoxGL に絵として渡せる（{ glRect, width, height }）。写せないときは null
+ */
+export function glSnap(img) {
+  if (!S.active || !img) return null;
+  const w = img.width, h = img.height;
+  if (!w || !h || w + 2 > ATLAS || h + 2 > DYN) return null;
+  const d = S.dyn;
+  if (d.x + w + 1 > ATLAS) { d.x = 1; d.y += d.h + 2; d.h = 0; }
+  if (d.y + h + 1 > ATLAS) {
+    if (S.n) flush(S.g);   // ためた面が、写した絵を使い終わってから、また頭から
+    S.dyn = { x: 1, y: ATLAS - DYN + 1, h: 0 };
+    return glSnap(img);
+  }
+  const { gl } = S;
+  gl.bindTexture(gl.TEXTURE_2D, S.tex);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, d.x, d.y, gl.RGBA, gl.UNSIGNED_BYTE, img);
+  const r = { glRect: [d.x, d.y, w, h], width: w, height: h };
+  d.x += w + 2;
+  d.h = Math.max(d.h, h);
+  return r;
+}
+
+/** いま GPU でためているか */
+export function glSceneActive() {
+  return S.active;
+}
+
+/** 1 フレームの始め。g：描く先の 2D、lw・lh：論理の大きさ。使えれば true */
+export function glSceneBegin(g, lw, lh) {
+  S.active = false;
+  if (!init()) return false;
+  const m = g.getTransform();
+  const scale = Math.max(0.5, Math.min(2.5, Math.hypot(m.a, m.b)));
+  const W = Math.max(1, Math.round(lw * scale));
+  const H = Math.max(1, Math.round(lh * scale));
+  const { gl, cv } = S;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  gl.viewport(0, 0, W, H);
+  gl.useProgram(S.prog);
+  gl.uniform2f(S.loc.uView, lw, lh);
+  Object.assign(S, { active: true, g, lw, lh, W, H, n: 0, batches: [], flushes: 0, dyn: { x: 1, y: ATLAS - DYN + 1, h: 0 } });
+  return true;
+}
+
+/**
+ * 四角（p0 左上・p1 右上・p2 右下・p3 左下。{ x, y, z }）に、絵 img の (u0, v0)〜(u1, v1)（ピクセル。絵より大きければ、くり返す）を貼る。
+ *   cols：色（1 つ、または角ごとの 4 つ）。img が null なら、色で塗る
+ */
+export function glQuad(img, p0, p1, p2, p3, u0, v0, u1, v1, cols, mode = 'normal') {
+  if (!S.active) return false;
+  const r = img ? img.glRect ?? rectOf(img) : S.white;
+  if (!r) return false;
+  if (S.n + 6 > MAX_VERTS) flush(S.g);
+  const m = MODES[mode] ?? 0;
+  const last = S.batches[S.batches.length - 1];
+  if (!last || last.mode !== m) S.batches.push({ mode: m, start: S.n, count: 0 });
+  const many = Array.isArray(cols[0]);
+  const c0 = many ? cols[0] : cols, c1 = many ? cols[1] : cols, c2 = many ? cols[2] : cols, c3 = many ? cols[3] : cols;
+  if (!img) { u0 = 1; v0 = 1; u1 = 2; v1 = 2; }
+  pushVert(p0, u0, v0, r, c0); pushVert(p1, u1, v0, r, c1); pushVert(p2, u1, v1, r, c2);
+  pushVert(p0, u0, v0, r, c0); pushVert(p2, u1, v1, r, c2); pushVert(p3, u0, v1, r, c3);
+  S.batches[S.batches.length - 1].count += 6;
+  return true;
+}
+
+/** ためた面を GPU で描いて、2D の画面へ 1 回で貼る（2D で何か描く直前に呼ぶ。ためていなければ何もしない） */
+export function glSceneFlush(g) {
+  if (!S.active || !S.n) return;
+  flush(g ?? S.g);
+}
+
+function flush(g) {
+  const { gl } = S;
+  if (!gl) { S.n = 0; S.batches = []; return; }
+  gl.bindBuffer(gl.ARRAY_BUFFER, S.vbo);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, S.data, 0, S.n * FLOATS);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.bindTexture(gl.TEXTURE_2D, S.tex);
+  for (const b of S.batches) {
+    if (b.mode === 1) gl.blendFunc(gl.ONE, gl.ONE);
+    else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArrays(gl.TRIANGLES, b.start, b.count);
+  }
+  S.n = 0;
+  S.batches = [];
+  S.flushes += 1;
+  g.drawImage(S.cv, 0, 0, S.W, S.H, 0, 0, S.lw, S.lh);
+}
+
+/** 1 フレームの終わり：残りを貼って、ためるのをやめる。貼った回数を返す */
+export function glSceneEnd(g) {
+  if (!S.active) return 0;
+  glSceneFlush(g);
+  S.active = false;
+  return S.flushes;
+}
+
+/**
+ * 2D の画面を包む（2026-12-04）：包んだ g に触れたとき（描く・色を決める など）、ためた面があれば、先に貼る。
+ *   2D で描く置き物・演出が多い所（屋敷の部屋）で、どこで貼るかを、いちいち書かずに済む。描く順番は、そのまま守られる
+ */
+const lazyOf = new WeakMap();
+export function glLazy2D(g) {
+  let p = lazyOf.get(g);
+  if (p) return p;
+  const bound = new Map();
+  p = new Proxy(g, {
+    get(t, k) {
+      if (S.active && S.n) flush(t);
+      const v = t[k];
+      if (typeof v !== 'function') return v;
+      let b = bound.get(k);
+      if (!b) { b = v.bind(t); bound.set(k, b); }
+      return b;
+    },
+    set(t, k, v) {
+      if (S.active && S.n) flush(t);
+      t[k] = v;
+      return true;
+    }
+  });
+  lazyOf.set(g, p);
+  return p;
+}

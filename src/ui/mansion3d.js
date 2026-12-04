@@ -8,7 +8,9 @@ import { TILE, DECO } from '../dungeon/generate.js';
 import { drawMansionWall, drawMansionSprite, portraitArt } from './mansionView.js';
 import { paintTile, drawBox } from './district3d.js';
 import { drawFaceTrap } from './dungeon3d.js';
-import { drawWallPersp, drawRailPersp, drawSconce, torchAt, shadeQuad } from './dungeon3d.js';
+import { drawWallPersp, drawRailPersp, drawSconce, torchAt, shadeQuad, glSconce, SHADE01 } from './dungeon3d.js';
+import { glSceneActive, glSnap } from './glScene.js';
+import { drawBoxGL } from './district3d.js';
 import { drawHedgePersp } from './meadow3d.js';
 import { liftAt } from '../dungeon/levels.js';
 import { shrineWallAt, drawShrineWall, drawToriiPersp, drawLanternPersp, drawSakuraPersp, drawShrineHallPersp } from './shrine3d.js';
@@ -215,6 +217,21 @@ export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0,
   const faceAll = roomArt?.face ?? (court ? keep(`shrineWall:f:${T}:${x},${y}`, (gs) => drawShrineWall(gs, x, y, T, true)) : plain ? keep(`mansionWall:f:${T}`, (gs) => drawMansionWall(view, gs, wallMap, x, y, true, time)) : null) ?? paintTile(T, x, y, (gs) => drawMansionWall(view, gs, wallMap, x, y, true, time), 'face');
   const face = southOpen ? faceAll : null;
   const cap = roomArt?.cap ?? (court ? keep(`shrineWall:c:${T}`, (gs) => drawShrineWall(gs, x, y, T, false)) : plain ? keep(`mansionWall:c:${T}:${(x + y) % 2}`, (gs) => drawMansionWall(view, gs, wallMap, x, y, false, time)) : null) ?? paintTile(T, x, y, (gs) => drawMansionWall(view, gs, wallMap, x, y, false, time), 'cap');
+  // 2026-12-04：GPU が使えれば、壁紙の壁は GPU にためる（ui/glScene.js）。肖像画の壁は 2D のまま
+  //   使い回しのキャンバス（paintTile）の絵は、いまの中身を写してから（glSnap）
+  if (!portrait && glSceneActive()) {
+    const al = alpha < 1 ? (roomArt?.bright ? alpha * alpha * 0.5 : alpha) : 1;
+    const fromScratch = !roomArt && !court && !plain;
+    const fA = fromScratch ? glSnap(faceAll) : faceAll;
+    const cp = fromScratch && !roomArt?.cap ? glSnap(cap) : cap;
+    if (fA && cp && drawBoxGL(P, x * T - cam.x, y * T - cam.y, T, WH, { cap: cp, face: southOpen ? fA : null, sideColor: '#2a1024', sideImg: fA, showW: !wallAt(-1, 0), showE: !wallAt(1, 0), showS: southOpen, lit: true }, { alpha: al, dim: dim ? 0.5 : 0 })) {
+      if (southOpen && torchAt(map, x, y) && !court) {
+        const dc = dim ? SHADE01(0.5) : [1, 1, 1];
+        glSconce(P.ground(x * T + T / 2 - cam.x, (y + 1) * T - cam.y, Math.min(WH * 0.55, 104)), time, x * 31 + y, true, [dc[0], dc[1], dc[2], al]);
+      }
+      return;
+    }
+  }
   g.save();
   // 透ける壁（主人公の手前）：明るい壁（大浴場の大理石）は、薄くしても目立つので、もっと薄く（2026-12-03）
   if (alpha < 1) g.globalAlpha = roomArt?.bright ? alpha * alpha * 0.5 : alpha;

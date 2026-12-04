@@ -4,6 +4,8 @@
 //   ground(x, y, h) → 画面の点と、その奥行きの大きさ s（近いほど大きい）
 //   fromScreen(sx, sy) → 床（h = 0）の点。マウスのマス・絵の位置に使う
 //   projectGround：真上から描いた床の絵を、画面の 1 行ずつに引き伸ばして貼る（遠近の床）
+import { glProjectGround } from './glGround.js';
+
 /** 細切れの数：両はしの辺の差 diff（画面のピクセル）を、切れ目 1 つあたり STRIP_PX までに（少なくとも n・多くても STRIP_MAX） */
 const STRIP_PX = 1;
 const STRIP_MAX = 48;
@@ -37,6 +39,7 @@ export const persp = {
     this.L = Math.hypot(this.H, this.D);
     this.a = this.D / this.L;
     this.b = this.H / this.L;
+    this.useGL = cfg.webgl !== false && !this.glOff;   // 2026-12-04：床の遠近を GPU で（ui/glGround.js。使えなければ 2D。glOff：その場で切る・比べる）
     this.near = cfg.behind ?? 3;
     this.far = cfg.ahead ?? 12;
   },
@@ -90,12 +93,13 @@ export const persp = {
 
   /**
    * 真上から描いた床の絵（src：ox, oy が左上の、寄っていない画面の座標。k：絵の 1 ピクセルの細かさ）を、遠近で画面に貼る。
-   *   奥の端（far）から手前の端まで、画面の 1 行ずつ
+   *   奥の端（far）から手前の端まで、画面の 1 行ずつ。2026-12-04：WebGL2 が使えれば、GPU で 1 回（ui/glGround.js。同じ式を 1 ピクセルごとに）
    */
   projectGround(g, src, ox, oy, k, lw, lh, { fade = null } = {}) {
     const top = this.ground(this.tx, this.ty - this.far * this.T).y;
     const yStart = Math.max(0, Math.floor(top));
-    for (let sy = yStart; sy < lh; sy++) {
+    const onGpu = this.useGL && glProjectGround(this, g, src, ox, oy, k, lw, lh);   // 2026-12-04：GPU で 1 回（ui/glGround.js）
+    for (let sy = onGpu ? lh : yStart; sy < lh; sy++) {
       const p0 = this.fromScreen(this.SX, sy);
       const p1 = this.fromScreen(this.SX, sy + 1);
       if (!p0 || !p1) continue;

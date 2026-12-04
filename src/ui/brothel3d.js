@@ -4,7 +4,8 @@
 //   鏡張りの壁：壁の手前の面に、金の枠の鏡がはまる（光の筋がゆっくり流れる）。大きな姿見は、壁より背が高く、上にハート
 //   個室の扉（閉じている）：立った両開きの扉（奥ほど小さい）
 import { TILE, DECO } from '../dungeon/generate.js';
-import { RISE, drawWallPersp } from './dungeon3d.js';
+import { RISE, drawWallPersp, drawWallGL } from './dungeon3d.js';
+import { glSceneActive, glSceneFlush } from './glScene.js';
 import { tileHash } from './mapRealism.js';
 
 const canMake = () => typeof document !== 'undefined';
@@ -72,9 +73,12 @@ function capTop(T) {
 export function drawBrothelWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha = 1, dim = false, WH = 120, grand = false } = {}) {
   if (!canMake()) return;
   const v = Math.floor(tileHash(x, y, 31) * 6);
-  drawWallPersp(g, map, x, y, T, P, cam, { time, alpha, dim, WH, faceImg: wallpaper(T, v), capImg: capTop(T) });
+  // 2026-12-04：GPU が使えれば、壁は GPU にためる（ui/glScene.js）。鏡は 2D のまま（ためた壁を貼ってから、上に）
+  const opts = { time, alpha, dim, WH, faceImg: wallpaper(T, v), capImg: capTop(T) };
+  if (!(glSceneActive() && drawWallGL(map, x, y, T, P, cam, opts))) drawWallPersp(g, map, x, y, T, P, cam, opts);
   const mirror = map.decoAt?.(x, y) === DECO.MIRROR;
   if (!mirror || map.tileAt(x, y + 1) === TILE.WALL) return;
+  glSceneFlush(g);
   // 鏡：手前の面に、金の枠。大きな姿見は、壁より背が高い
   const x0 = x * T - cam.x;
   const yF = (y + 1) * T - cam.y + 0.5;

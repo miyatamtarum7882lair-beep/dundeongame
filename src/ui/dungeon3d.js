@@ -8,6 +8,7 @@
 //   重い絵は、マスごとの決まった模様を何通りか 1 度だけ作って、使い回す
 import { TILE, DECO } from '../dungeon/generate.js';
 import { tileHash } from './mapRealism.js';
+import { glQuad, glSceneActive } from './glScene.js';
 
 export const RISE = 76;   // 壁の高さ（上面を持ち上げる量・手前の面の高さ。ワールドの量。傾きで画面では約 0.78 倍。2026-12-02：高くした）
 
@@ -1255,4 +1256,119 @@ export function drawTorchGlowPersp(g, map, xa, xb, ya, yb, T, P, cam, time, WH =
     }
   }
   g.restore();
+}
+
+// ---------------- GPU で描く壁（2026-12-04。ui/glScene.js。docs/webgl-plan.md） ----------------
+//   drawWallPersp と同じ絵を、GPU にためる面として出す。影（乗算）は、面の色に影の色を掛けて表す（2D の乗算と同じ色になる）。
+//   面の光（上ほど明るい）は、面を高さで 3 段に分けて、角ごとの色で。角の暗いすじ（幅 3）は、面を横に分けて
+export const SHADE01 = (k) => { const m = (c) => (255 - (255 - c) * Math.max(0, Math.min(1, k))) / 255; return [m(SHADE_RGB[0]), m(SHADE_RGB[1]), m(SHADE_RGB[2])]; };
+export const mulC = (a, b) => [a[0] * b[0], a[1] * b[1], a[2] * b[2]];
+export const LIGHT_STOPS = [[0, 0], [0.55, 0.12], [0.88, 0.32], [1, 0.55]];
+const SCONCE_LV = 12;
+/** 燭台の絵（炎のゆらぎを SCONCE_LV 段に。body：金具と炎・glow：足し合わせる光）。2 倍の細かさで、64×64（論理） */
+function sconceSprite(lv, part) {
+  const f = 0.8 + (0.4 * lv) / (SCONCE_LV - 1);
+  return cached(`sconceGL:${part}:${lv}`, 128, 128, (g) => {
+    g.scale(2, 2);
+    const cx = 32, cy = 32;
+    if (part === 'fancy') { drawCandelabra(g, cx, cy, Math.asin(Math.max(-1, Math.min(1, (f - 1) / 0.14))) / 9, 0); return; }   // 三本の枝の燭台（屋敷・娼館）：光もいっしょに
+    if (part === 'glow') {
+      const glow = g.createRadialGradient(cx, cy, 1, cx, cy, 22 * f);
+      glow.addColorStop(0, 'rgba(255,150,210,0.55)');
+      glow.addColorStop(1, 'rgba(255,120,190,0)');
+      g.fillStyle = glow;
+      g.fillRect(cx - 24, cy - 24, 48, 48);
+      return;
+    }
+    g.fillStyle = '#2a2030';
+    g.fillRect(cx - 5, cy + 6, 10, 3);
+    g.fillRect(cx - 1, cy + 9, 2, 6);
+    g.fillStyle = '#c9a25f';
+    g.fillRect(cx - 4, cy + 4, 8, 3);
+    g.fillStyle = '#ffe6a8';
+    g.fillRect(cx - 4, cy + 4, 8, 1);
+    const h = 9 * f;
+    g.fillStyle = '#ff5fae';
+    g.beginPath(); g.moveTo(cx, cy - h); g.quadraticCurveTo(cx + 5, cy - 1, cx, cy + 4); g.quadraticCurveTo(cx - 5, cy - 1, cx, cy - h); g.fill();
+    g.fillStyle = '#ffd6ec';
+    g.beginPath(); g.moveTo(cx, cy - h * 0.55); g.quadraticCurveTo(cx + 2.5, cy, cx, cy + 3); g.quadraticCurveTo(cx - 2.5, cy, cx, cy - h * 0.55); g.fill();
+  });
+}
+
+/** GPU で壁を描く（glScene が使えるときだけ。描けたら true）。引数は drawWallPersp と同じ */
+export function drawWallGL(map, x, y, T, P, cam, { time = 0, alpha = 1, dim = false, shelf = false, WH = 110, faceImg: faceOver = null, capImg: capOver = null } = {}) {
+  if (!canMake() || !glSceneActive()) return false;
+  const x0 = x * T - cam.x;
+  const x1 = x0 + T;
+  const y0 = y * T - cam.y;
+  const y1 = y0 + T;
+  const face = map.tileAt(x, y + 1) !== TILE.WALL;
+  const westOpen = !solidAt(map, x - 1, y);
+  const eastOpen = !solidAt(map, x + 1, y);
+  const showW = westOpen && P.tx < x0;
+  const showE = eastOpen && P.tx > x1;
+  const faceImg = faceOver ?? (shelf ? shelfFaceTile(T, x, y) : faceTile(T, Math.floor(tileHash(x, y, 22) * FACE_VARIANTS)));
+  const reps = Math.max(1, Math.round(WH / RISE));
+  const fw = faceImg.width;
+  const fh = faceImg.height * reps;
+  const dimC = dim ? SHADE01(0.55) : [1, 1, 1];
+  const col = (c) => [c[0], c[1], c[2], alpha];
+  const G = (wx, wy, h) => P.ground(wx, wy, h);
+  // 横の面
+  const side = (sx, shade) => {
+    const c = col(mulC(SHADE01(shade), dimC));
+    glQuad(faceImg, G(sx, y0, WH), G(sx, y1, WH), G(sx, y1, 0), G(sx, y0, 0), 0, 0, fw, fh, c);
+  };
+  if (showW) side(x0, 0.4);
+  if (showE) side(x1, 0.35);
+  // 上面
+  const capImg = capOver ?? (shelf ? shelfCapTile(T, x, y) : capTile(T, Math.floor(tileHash(x, y, 21) * CAP_VARIANTS)));
+  const cA = G(x0, y0, WH), cB = G(x1, y0, WH), cC = G(x1, y1, WH), cD = G(x0, y1, WH);
+  glQuad(capImg, cA, cB, cC, cD, 0, 0, capImg.width, capImg.height, col(dimC));
+  {
+    const deep = (dx, dy) => { const xx = x + dx; const yy = y + dy; return xx < 0 || yy < 0 || xx >= map.w || yy >= map.h || (map.tileAt(xx, yy) === TILE.WALL && !map.edge[yy * map.w + xx]); };
+    const m = (!solidAt(map, x, y - 1) ? 1 : 0) | (westOpen ? 2 : 0) | (eastOpen ? 4 : 0) | (deep(0, -1) ? 8 : 0) | (deep(-1, 0) ? 16 : 0) | (deep(1, 0) ? 32 : 0) | (!face && deep(0, 1) ? 64 : 0) | (shelf ? 128 : 0);
+    if (m & 127) glQuad(cached(`capEdge:${T}:${m}`, T, T, (cg) => paintCapEdge(cg, m, T)), cA, cB, cC, cD, 0, 0, T, T, col(dimC));
+  }
+  if (face) {
+    // 横の分け目：角の暗いすじ（幅 3。ワールドの量）
+    const edgeK = SHADE01(0.7);
+    const wEdge = westOpen || map.tileAt(x - 1, y + 1) === TILE.WALL;
+    const eEdge = eastOpen || map.tileAt(x + 1, y + 1) === TILE.WALL;
+    const xs = [[x0, x0 + 3, wEdge], [x0 + 3, x1 - 3, false], [x1 - 3, x1, eEdge]];
+    for (let b = 0; b < LIGHT_STOPS.length - 1; b++) {
+      const [t0, k0] = LIGHT_STOPS[b];
+      const [t1, k1] = LIGHT_STOPS[b + 1];
+      const h0 = WH * (1 - t0), h1 = WH * (1 - t1);
+      const v0 = fh * t0, v1 = fh * t1;
+      const l0 = mulC(SHADE01(k0), dimC), l1 = mulC(SHADE01(k1), dimC);
+      for (const [a, bx, edge] of xs) {
+        const u0 = ((a - x0) / T) * fw, u1 = ((bx - x0) / T) * fw;
+        const e = edge ? edgeK : [1, 1, 1];
+        const top = col(mulC(l0, e)), bot = col(mulC(l1, e));
+        glQuad(faceImg, G(a, y1, h0), G(bx, y1, h0), G(bx, y1, h1), G(a, y1, h1), u0, v0, u1, v1, [top, top, bot, bot]);
+      }
+    }
+    const tl = G(x0, y1, WH), tr = G(x1, y1, WH);
+    // 上のふちの光（faceLight の白いすじ）
+    const hl = [1, 0.882, 0.961, 0.10 * alpha];
+    glQuad(null, tl, tr, G(x1, y1, WH - 4), G(x0, y1, WH - 4), 0, 0, 0, 0, hl);
+    // 天板の手前のふち（画面にまっすぐな帯）
+    const rimC = shelf ? [0x8a / 255, 0x5a / 255, 0x38 / 255] : [0x8f / 255, 0x7c / 255, 0xc4 / 255];
+    const s = tl.s;
+    glQuad(null, { x: tl.x, y: tl.y - 2 * s }, { x: tr.x, y: tl.y - 2 * s }, { x: tr.x, y: tl.y + s }, { x: tl.x, y: tl.y + s }, 0, 0, 0, 0, col(mulC(rimC, dimC)));
+    if (!shelf && torchAt(map, x, y)) glSconce(G(x0 + T / 2, y1, Math.min(WH * 0.62, 112)), time, x * 31 + y, faceOver != null, col(dimC));
+  }
+  return true;
+}
+
+/** GPU で燭台（fp：画面の点 persp.ground。fancy：三本の枝。c：色） */
+export function glSconce(fp, time, seed, fancy, c) {
+  const f = 1 + 0.12 * Math.sin(time * 9 + seed) + 0.08 * Math.sin(time * 15.3 + seed * 2);
+  const lv = Math.max(0, Math.min(SCONCE_LV - 1, Math.round(((f - 0.8) / 0.4) * (SCONCE_LV - 1))));
+  const r = 32 * fp.s;
+  const q = [{ x: fp.x - r, y: fp.y - r }, { x: fp.x + r, y: fp.y - r }, { x: fp.x + r, y: fp.y + r }, { x: fp.x - r, y: fp.y + r }];
+  if (fancy) { glQuad(sconceSprite(lv, 'fancy'), ...q, 0, 0, 128, 128, c); return; }
+  glQuad(sconceSprite(lv, 'body'), ...q, 0, 0, 128, 128, c);
+  glQuad(sconceSprite(lv, 'glow'), ...q, 0, 0, 128, 128, c, 'add');
 }

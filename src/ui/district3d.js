@@ -7,7 +7,8 @@
 //   まだ見ていない外の街区の奥は、建物の屋根が並ぶ（見たマスの近くだけ）
 import { TILE, DECO } from '../dungeon/generate.js';
 import { drawDistrictWall, drawDistrictCeiling, districtIndoor } from './districtView.js';
-import { shadeQuad, faceLight, drawFaceTrap, faceLightTrap } from './dungeon3d.js';
+import { shadeQuad, faceLight, drawFaceTrap, faceLightTrap, SHADE01, mulC, LIGHT_STOPS } from './dungeon3d.js';
+import { glQuad, glSceneActive, glSnap } from './glScene.js';
 
 const canMake = () => typeof document !== 'undefined';
 const scratch = {};
@@ -139,6 +140,65 @@ export function drawBox(g, P, x0, y0, T, H, { cap, face, faceColor, sideColor, s
   }
 }
 
+/** 色の文字（#rgb・#rrggbb）→ [r, g, b]（0〜1） */
+function hexRgb(c) {
+  let h = String(c ?? '#000').replace('#', '');
+  if (h.length === 3) h = h.split('').map((ch) => ch + ch).join('');
+  const n = parseInt(h.slice(0, 6), 16) || 0;
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+/**
+ * drawBox を GPU で（2026-12-04。ui/glScene.js）。glScene がためているときだけ。描けたら true
+ *   alpha：透明度、dim：影の濃さ（0 で無し。見えていない壁）。影・光は、面の色に影の色を掛けて表す
+ */
+export function drawBoxGL(P, x0, y0, T, H, { cap, face, faceColor, sideColor, sideImg = null, showW, showE, showS, stories = 1, inset = 0, baseW = 0, baseE = 0, baseS = 0, lit = false }, { alpha = 1, dim = 0, tint = null } = {}) {
+  if (!glSceneActive()) return false;
+  const ax = x0 + inset;
+  const bx = x0 + T - inset;
+  const ay = y0 + inset;
+  const by = y0 + T - inset;
+  const dimC = tint ?? (dim > 0 ? SHADE01(dim) : [1, 1, 1]);
+  const col = (c) => [c[0], c[1], c[2], alpha];
+  const G = (wx, wy, h) => P.ground(wx, wy, h);
+  const reps = Math.max(1, stories);
+  const side = (sx, b0 = 0) => {
+    if (b0 >= H) return;
+    const a = G(sx, ay, H), b = G(sx, by, H), c = G(sx, by, b0), d = G(sx, ay, b0);
+    if (sideImg) glQuad(sideImg, a, b, c, d, 0, 0, sideImg.width, sideImg.height * reps, col(mulC(SHADE01(sx === ax ? 0.72 : 0.62), dimC)));
+    else glQuad(null, a, b, c, d, 0, 0, 0, 0, col(mulC(hexRgb(sideColor), dimC)));
+  };
+  if (showW && P.tx < ax) side(ax, baseW);
+  if (showE && P.tx > bx) side(bx, baseE);
+  if (cap) {
+    const img = cap.img ?? cap;
+    const sx = cap.sx ?? 0, sy = cap.sy ?? 0;
+    glQuad(img, G(ax, ay, H), G(bx, ay, H), G(bx, by, H), G(ax, by, H), sx, sy, sx + T, sy + T, col(dimC));
+  }
+  if (showS && baseS < H) {
+    if (face) {
+      const fw = face.width, fh = face.height * reps;
+      const bands = lit ? LIGHT_STOPS : [[0, 0], [1, 0]];
+      for (let k = 0; k < bands.length - 1; k++) {
+        const [t0, k0] = bands[k];
+        const [t1, k1] = bands[k + 1];
+        const h0 = H - (H - baseS) * t0, h1 = H - (H - baseS) * t1;
+        const top = col(mulC(SHADE01(k0), dimC)), bot = col(mulC(SHADE01(k1), dimC));
+        glQuad(face, G(ax, by, h0), G(bx, by, h0), G(bx, by, h1), G(ax, by, h1), 0, fh * t0, fw, fh * t1, [top, top, bot, bot]);
+      }
+      if (lit) glQuad(null, G(ax, by, H), G(bx, by, H), G(bx, by, H - 4), G(ax, by, H - 4), 0, 0, 0, 0, [1, 0.882, 0.961, 0.10 * alpha]);
+    } else {
+      const c = col(mulC(hexRgb(faceColor), dimC));
+      const ao = col(mulC(mulC(hexRgb(faceColor), [0.55, 0.55, 0.55]), dimC));
+      const hA = baseS + 8;
+      glQuad(null, G(ax, by, H), G(bx, by, H), G(bx, by, Math.min(H, hA)), G(ax, by, Math.min(H, hA)), 0, 0, 0, 0, c);
+      if (H > hA) glQuad(null, G(ax, by, hA), G(bx, by, hA), G(bx, by, baseS), G(ax, by, baseS), 0, 0, 0, 0, [c, c, ao, ao]);
+      glQuad(null, G(ax, by, H), G(bx, by, H), G(bx, by, H - 2), G(ax, by, H - 2), 0, 0, 0, 0, [1, 1, 1, 0.18 * alpha]);
+    }
+  }
+  return true;
+}
+
 /**
  * 繁華街の壁・家具 1 マス（遠近）。view：DungeonView（屋上・街の壁の絵を借りる）
  *   WH：建物の高さ（外は 2 段・中は 1 段半）
@@ -156,6 +216,26 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
     if (xx < 0 || yy < 0 || xx >= map.w || yy >= map.h) return true;
     return map.tiles[yy * map.w + xx] === TILE.WALL && !FURN[map.deco[yy * map.w + xx]];
   };
+  // 2026-12-04：建物・部屋の壁は、GPU が使えれば GPU にためる（ui/glScene.js）。絵は毎フレーム描くので、いまの中身を写して（glSnap）
+  if (!FURN[deco] && glSceneActive()) {
+    const indoor = districtIndoor(terrain);
+    const H = indoor ? WH * 0.85 : WH;
+    const southOpen = !wallAt(0, 1);
+    const faceImg = southOpen ? glSnap(paintTile(T, x, y, (gs) => {
+      if (!drawDistrictWall(gs, T, x, y, inside ? deco : 0, true, terrain, time)) view.drawCityWall(gs, x, y, true, time);
+    }, 'face')) : null;
+    const cap = glSnap(paintTile(T, x, y, (gs) => (indoor ? drawDistrictCeiling(gs, T, x, y, terrain, false) : view.drawRooftop(gs, x, y, false, time)), 'cap'));
+    const tint = dim ? [0.5, 0.5, 0.5] : [1, 1, 1];
+    if (cap && (!southOpen || faceImg) && drawBoxGL(P, x0, y0, T, H, { cap, face: faceImg, sideColor: indoor ? '#120a18' : '#1c1428', showW: !wallAt(-1, 0), showE: !wallAt(1, 0), showS: southOpen, stories: indoor ? 1 : 2 }, { alpha, tint })) {
+      if (!indoor && southOpen) {
+        const a = P.ground(x0, y0 + T, H);
+        const b = P.ground(x0 + T, y0 + T, H);
+        const c = mulC(hexRgb('#3a2d52'), tint);
+        glQuad(null, { x: a.x, y: a.y - 3 * a.s }, { x: b.x, y: a.y - 3 * a.s }, { x: b.x, y: a.y }, { x: a.x, y: a.y }, 0, 0, 0, 0, [c[0], c[1], c[2], alpha]);
+      }
+      return;
+    }
+  }
   g.save();
   if (alpha < 1) g.globalAlpha = alpha;
   const F = FURN[deco];
