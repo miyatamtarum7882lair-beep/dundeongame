@@ -139,6 +139,26 @@ export const DEBUG_ACTIONS = [
     }
   },
   {
+    // 2026-12-04：スキルウェブ（persistent.skillTrees）と、ウェブの中央「完全体の力」の記録（webTrophies）を消す。いま階にいる子は、次に出てきたときから
+    id: 'clearGirlWeb', group: 'race', needsRace: true, label: 'この敵のスキルウェブを消す',
+    run(save, B, { raceId }) {
+      const p = save.persistent;
+      delete p.skillTrees?.[raceId];
+      delete p.webTrophies?.[raceId];
+      return `${ENEMIES_BY_ID[raceId].name} のスキルウェブを消した（いまの階にいる子は、次に出てきたときから）`;
+    }
+  },
+  {
+    id: 'clearGirlWebsAll', group: 'all', label: '女の子のスキルウェブを全て消す',
+    run(save) {
+      const p = save.persistent;
+      const n = Object.keys(p.skillTrees ?? {}).length;
+      p.skillTrees = {};
+      p.webTrophies = {};
+      return `女の子のスキルウェブを全て消した（${n} 人分。いまの階にいる子は、次に出てきたときから）`;
+    }
+  },
+  {
     id: 'unlockCodexAll', group: 'all', label: '図鑑に全敵を登録',
     run(save) {
       for (const def of ENEMIES) unlockEntry(save.persistent, def);
