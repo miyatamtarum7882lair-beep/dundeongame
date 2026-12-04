@@ -8,7 +8,7 @@
 import { TILE, DECO } from '../dungeon/generate.js';
 import { drawDistrictWall, drawDistrictCeiling, districtIndoor } from './districtView.js';
 import { shadeQuad, faceLight, drawFaceTrap, faceLightTrap, SHADE01, mulC, LIGHT_STOPS } from './dungeon3d.js';
-import { glQuad, glSceneActive, glSnap } from './glScene.js';
+import { glQuad, glSceneActive, glInvalidate } from './glScene.js';
 
 const canMake = () => typeof document !== 'undefined';
 const scratch = {};
@@ -23,6 +23,50 @@ export function paintTile(T, x, y, fn, slot = 'a', h = T) {
   g.setTransform(1, 0, 0, 1, -x * T, -y * T);
   fn(g);
   return c;
+}
+
+// 2026-12-04：建物・家具の絵を、マスごとに覚えておく（前は、毎フレーム使い回しのキャンバスに描き直していた）
+//   はじめて描くとき、時刻を 4 通りに変えて描き比べ、同じなら動かない絵として覚える。違えば（窓の明かりのゆらぎ・ネオン など）、1 秒に 15 回だけ描き直す
+//   覚えるのは、その階のマス ART_MAX 個まで（古いものから捨てる）。GPU の絵も、描き直したら送り直す（glInvalidate）
+const ART_MAX = 1600;
+const ART_FPS = 15;
+const ART_PROBE = [0.13, 1.71, 3.37, 5.9];
+const artCache = { map: null, T: 0, m: new Map(), probe: null };
+export function tileArt(map, T, x, y, deco, time, fn, slot = 'a') {
+  if (typeof document === 'undefined') return paintTile(T, x, y, (gs) => fn(gs, time), slot);
+  if (artCache.map !== map || artCache.T !== T) Object.assign(artCache, { map, T, m: new Map() });
+  const key = `${slot}:${x},${y}:${deco}:${map.terrain ?? ''}`;
+  const m = artCache.m;
+  let e = m.get(key);
+  const paint = (c, t) => {
+    const g = c.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, T, T);
+    g.globalAlpha = 1;
+    g.setTransform(1, 0, 0, 1, -x * T, -y * T);
+    fn(g, t);
+  };
+  if (!e) {
+    const c = document.createElement('canvas');
+    c.width = T; c.height = T;
+    paint(c, ART_PROBE[0]);
+    const base = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, T, T).data;
+    if (!artCache.probe || artCache.probe.width !== T) { artCache.probe = document.createElement('canvas'); artCache.probe.width = T; artCache.probe.height = T; artCache.probe.getContext('2d', { willReadFrequently: true }); }
+    let anim = false;
+    for (let k = 1; k < ART_PROBE.length && !anim; k++) {
+      paint(artCache.probe, ART_PROBE[k]);
+      const d = artCache.probe.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, T, T).data;
+      for (let i = 0; i < d.length; i++) if (d[i] !== base[i]) { anim = true; break; }
+    }
+    e = { c, anim, q: -1 };
+    if (m.size >= ART_MAX) m.delete(m.keys().next().value);
+  } else m.delete(key);
+  m.set(key, e);   // 使ったものを、いちばん新しく
+  if (e.anim) {
+    const q = Math.floor(time * ART_FPS);
+    if (q !== e.q) { paint(e.c, time); e.q = q; glInvalidate(e.c); }
+  }
+  return e.c;
 }
 
 // 家具の高さ（マスに対する割合）と、手前の面の色
@@ -216,15 +260,15 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
     if (xx < 0 || yy < 0 || xx >= map.w || yy >= map.h) return true;
     return map.tiles[yy * map.w + xx] === TILE.WALL && !FURN[map.deco[yy * map.w + xx]];
   };
-  // 2026-12-04：建物・部屋の壁は、GPU が使えれば GPU にためる（ui/glScene.js）。絵は毎フレーム描くので、いまの中身を写して（glSnap）
+  // 2026-12-04：建物・部屋の壁は、GPU が使えれば GPU にためる（ui/glScene.js）。絵はマスごとに覚えたもの（tileArt）
   if (!FURN[deco] && glSceneActive()) {
     const indoor = districtIndoor(terrain);
     const H = indoor ? WH * 0.85 : WH;
     const southOpen = !wallAt(0, 1);
-    const faceImg = southOpen ? glSnap(paintTile(T, x, y, (gs) => {
+    const faceImg = southOpen ? (tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => {
       if (!drawDistrictWall(gs, T, x, y, inside ? deco : 0, true, terrain, time)) view.drawCityWall(gs, x, y, true, time);
     }, 'face')) : null;
-    const cap = glSnap(paintTile(T, x, y, (gs) => (indoor ? drawDistrictCeiling(gs, T, x, y, terrain, false) : view.drawRooftop(gs, x, y, false, time)), 'cap'));
+    const cap = (tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => (indoor ? drawDistrictCeiling(gs, T, x, y, terrain, false) : view.drawRooftop(gs, x, y, false, time)), 'cap'));
     const tint = dim ? [0.5, 0.5, 0.5] : [1, 1, 1];
     if (cap && (!southOpen || faceImg) && drawBoxGL(P, x0, y0, T, H, { cap, face: faceImg, sideColor: indoor ? '#120a18' : '#1c1428', showW: !wallAt(-1, 0), showE: !wallAt(1, 0), showS: southOpen, stories: indoor ? 1 : 2 }, { alpha, tint })) {
       if (!indoor && southOpen) {
@@ -245,11 +289,11 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
     const sameAt = (dx, dy) => map.decoAt?.(x + dx, y + dy) === deco && map.tileAt(x + dx, y + dy) === TILE.WALL;
     if (deco === DECO.SHACK_WALL) {
       // 小屋の壁：トタン屋根の上面と、板の壁
-      const face = paintTile(T, x, y, (gs) => drawDistrictWall(gs, T, x, y, deco, true, terrain, time), 'face');
-      const capRoof = paintTile(T, x, y, (gs) => drawDistrictWall(gs, T, x, y, deco, false, terrain, time), 'cap');
+      const face = tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => drawDistrictWall(gs, T, x, y, deco, true, terrain, time), 'face');
+      const capRoof = tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => drawDistrictWall(gs, T, x, y, deco, false, terrain, time), 'cap');
       drawBox(g, P, x0, y0, T, H, { cap: capRoof, face, sideColor: '#3e3024', showW: !sameAt(-1, 0), showE: !sameAt(1, 0), showS: !sameAt(0, 1) });
     } else {
-      const cap = paintTile(T, x, y, (gs) => drawDistrictWall(gs, T, x, y, deco, false, terrain, time), 'cap');
+      const cap = tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => drawDistrictWall(gs, T, x, y, deco, false, terrain, time), 'cap');
       drawBox(g, P, x0, y0, T, H, { cap, faceColor: F.face, sideColor: F.face, showW: true, showE: true, showS: true, inset: deco === DECO.BARREL ? 8 : deco === DECO.FOUNTAIN ? 0 : 2 });
       if (deco === DECO.STALL) {
         // 屋台：しま模様の日よけ。奥の高い所から、手前へ斜めに張り出す（布の面）。手前のふちは、波形のたれ
@@ -287,10 +331,10 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
   const indoor = districtIndoor(terrain);
   const H = indoor ? WH * 0.85 : WH;
   const southOpen = !wallAt(0, 1);
-  const faceImg = southOpen ? paintTile(T, x, y, (gs) => {
+  const faceImg = southOpen ? tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => {
     if (!drawDistrictWall(gs, T, x, y, inside ? deco : 0, true, terrain, time)) view.drawCityWall(gs, x, y, true, time);
   }, 'face') : null;
-  const cap = paintTile(T, x, y, (gs) => (indoor ? drawDistrictCeiling(gs, T, x, y, terrain, false) : view.drawRooftop(gs, x, y, false, time)), 'cap');
+  const cap = tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => (indoor ? drawDistrictCeiling(gs, T, x, y, terrain, false) : view.drawRooftop(gs, x, y, false, time)), 'cap');
   drawBox(g, P, x0, y0, T, H, { cap, face: faceImg, sideColor: indoor ? '#120a18' : '#1c1428', showW: !wallAt(-1, 0), showE: !wallAt(1, 0), showS: southOpen, stories: indoor ? 1 : 2 });
   if (!indoor && southOpen) {
     // 屋上のふち（手すりの光）

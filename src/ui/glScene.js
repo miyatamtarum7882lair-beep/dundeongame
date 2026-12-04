@@ -38,7 +38,8 @@ void main() {
   outColor = t * vec4(vCol.rgb * vCol.a, vCol.a);
 }`;
 
-const ATLAS = 2048;
+let AW = 4096;   // アトラスの幅（2026-12-04：繁華街の建物の絵を覚えるので、広げた。GPU が 4096 に足りなければ 2048）
+const AH = 2048;
 const DYN = 512;   // アトラスの下の 512 行：毎フレーム描き直す絵（使い回しのキャンバス）を、そのつど写す所
 const FLOATS = 13;   // 1 点：x, y, w, u, v, rx, ry, rw, rh, r, g, b, a
 const MAX_VERTS = 6 * 8192;
@@ -49,7 +50,7 @@ const S = {
   batches: [],      // { mode, start, count }
   rects: new Map(), // 絵 → アトラスの場所
   shelf: { x: 1, y: 1, h: 0 },
-  dyn: { x: 1, y: ATLAS - DYN + 1, h: 0 },
+  dyn: { x: 1, y: AH - DYN + 1, h: 0 },
   white: null,
   active: false, g: null, lw: 0, lh: 0, W: 0, H: 0, flushes: 0
 };
@@ -88,7 +89,8 @@ function init() {
     attr('aCol', 4, 9);
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, ATLAS, ATLAS);
+    if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < AW) AW = 2048;
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, AW, AH);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -137,10 +139,10 @@ function rectOf(img) {
   if (r) return r;
   dirty.delete(img);
   const w = img.width, h = img.height;
-  if (w + 2 > ATLAS || h + 2 > ATLAS - DYN || !w || !h) return null;
+  if (w + 2 > AW || h + 2 > AH - DYN || !w || !h) return null;
   const sh = S.shelf;
-  if (sh.x + w + 1 > ATLAS) { sh.x = 1; sh.y += sh.h + 2; sh.h = 0; }
-  if (sh.y + h + 1 > ATLAS - DYN) {
+  if (sh.x + w + 1 > AW) { sh.x = 1; sh.y += sh.h + 2; sh.h = 0; }
+  if (sh.y + h + 1 > AH - DYN) {
     // いっぱい：ためたものを描いてから、アトラスを空にする
     if (S.active && S.n) flush(S.g);
     resetAtlas();
@@ -174,12 +176,12 @@ function pushVert(p, u, v, r, c) {
 export function glSnap(img) {
   if (!S.active || !img) return null;
   const w = img.width, h = img.height;
-  if (!w || !h || w + 2 > ATLAS || h + 2 > DYN) return null;
+  if (!w || !h || w + 2 > AW || h + 2 > DYN) return null;
   const d = S.dyn;
-  if (d.x + w + 1 > ATLAS) { d.x = 1; d.y += d.h + 2; d.h = 0; }
-  if (d.y + h + 1 > ATLAS) {
+  if (d.x + w + 1 > AW) { d.x = 1; d.y += d.h + 2; d.h = 0; }
+  if (d.y + h + 1 > AH) {
     if (S.n) flush(S.g);   // ためた面が、写した絵を使い終わってから、また頭から
-    S.dyn = { x: 1, y: ATLAS - DYN + 1, h: 0 };
+    S.dyn = { x: 1, y: AH - DYN + 1, h: 0 };
     return glSnap(img);
   }
   const { gl } = S;
@@ -209,7 +211,7 @@ export function glSceneBegin(g, lw, lh) {
   gl.viewport(0, 0, W, H);
   gl.useProgram(S.prog);
   gl.uniform2f(S.loc.uView, lw, lh);
-  Object.assign(S, { active: true, g, lw, lh, W, H, n: 0, batches: [], flushes: 0, dyn: { x: 1, y: ATLAS - DYN + 1, h: 0 } });
+  Object.assign(S, { active: true, g, lw, lh, W, H, n: 0, batches: [], flushes: 0, dyn: { x: 1, y: AH - DYN + 1, h: 0 } });
   return true;
 }
 
