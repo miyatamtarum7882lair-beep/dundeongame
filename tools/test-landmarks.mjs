@@ -10,7 +10,7 @@ import { climbOk, standTop } from '../src/dungeon/levels.js';
 const WANT = B.relief.structures.landmark;
 for (const [st, kind] of Object.entries(WANT)) {
   let found = 0;
-  for (let k = 0; k < 8; k++) {
+  for (let k = 0; k < 14; k++) {   // 繁華街は 6 割ほど：8 回では、ときどき 3 つに届かなかった（2026-12-04）
     const save = createDefaultSave();
     save.currentRun.stageId = st;
     const exp = new Exploration(B, save);
@@ -46,6 +46,6 @@ for (const [st, kind] of Object.entries(WANT)) {
     }
     assert.equal(top, lm.top, `${st} ${kind}：いちばん高い所（${lm.top} 段）まで上れる（着いたのは ${top} 段）`);
   }
-  assert.ok(found >= 3, `${st}：名所が出る（${found}/8）`);
+  assert.ok(found >= 3, `${st}：名所が出る（${found}/14）`);
 }
 console.log('landmarks: ok');

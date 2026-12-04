@@ -28,12 +28,12 @@ function setup({ floor = 2, level = 3000 } = {}) {
   return { save, exp, c: exp.combat, hero: exp.hero };
 }
 
-/** 主人公のまわりが開けた所（8 マスとも歩ける）に、主人公を置く */
+/** 主人公のまわりが開けた所（8 マスとも歩ける・同じ高さ。2026-12-04：名所の段差の前だと、歩けないことがあった）に、主人公を置く */
 function openSpot(t) {
   const m = t.exp.map;
   for (let y = 2; y < m.h - 2; y++) for (let x = 2; x < m.w - 2; x++) {
     let ok = true;
-    for (let dy = -2; dy <= 2 && ok; dy++) for (let dx = -2; dx <= 3 && ok; dx++) if (Math.abs(dy) <= (dx === 3 ? 0 : 2)) if (!m.isWalkable(x + dx, y + dy) || (t.exp.unitAt(x + dx, y + dy) && t.exp.unitAt(x + dx, y + dy) !== t.hero)) ok = false;
+    for (let dy = -2; dy <= 2 && ok; dy++) for (let dx = -2; dx <= 3 && ok; dx++) if (Math.abs(dy) <= (dx === 3 ? 0 : 2)) if (!m.isWalkable(x + dx, y + dy) || (m.heightAt?.(x + dx, y + dy) ?? 0) !== (m.heightAt?.(x, y) ?? 0) || (t.exp.unitAt(x + dx, y + dy) && t.exp.unitAt(x + dx, y + dy) !== t.hero)) ok = false;
     if (ok) { t.hero.moveTo(x, y); return { x, y }; }
   }
   throw new Error('開けた所がない');

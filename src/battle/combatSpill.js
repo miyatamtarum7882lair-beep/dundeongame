@@ -1327,7 +1327,7 @@ export const spillMethods = {
     const range = (thief ? C.thief : self ? C.self : flag(this, 'gather') ? C.othersUp : C.others) + reach + br.range;
     const chance = Math.min(0.95, (thief ? C.thiefChance : self ? C.selfChance : flag(this, 'gather') ? C.chanceUp : C.chance) * br.mul);
     if (dist <= 1 && !thief) return false;   // 主人公の隣にいる子は、まず主人公（あしうら小悪魔も。シーフだけは、こぼれが先）
-    const t = list.filter((s) => chebyshev(s.x, s.y, e.tx, e.ty) <= range)
+    const t = list.filter((s) => (s.x !== e.tx || s.y !== e.ty) && chebyshev(s.x, s.y, e.tx, e.ty) <= range)   // 足もとの雫は目標にしない（2026-12-04：着いているので動けず、番を空費していた）
       .sort((a, b) => (b.kind !== 'exp' && b.kind !== 'npc') - (a.kind !== 'exp' && a.kind !== 'npc') || chebyshev(a.x, a.y, e.tx, e.ty) - chebyshev(b.x, b.y, e.tx, e.ty))[0];   // スキル・ノードを先に
     if (!t || Math.random() >= chance) return false;
     const moved = evStepTo(this, e, t);
@@ -1356,7 +1356,7 @@ export const spillMethods = {
     const range = (thief ? C.thief : self ? C.self : flag(this, 'gather') ? C.othersUp : C.others) + reach;
     const chance = thief ? C.thiefChance : self ? C.selfChance : flag(this, 'gather') ? C.chanceUp : C.chance;
     if (dist <= 1 && !thief) return null;
-    const t = list.filter((s) => chebyshev(s.x, s.y, e.tx, e.ty) <= range)
+    const t = list.filter((s) => (s.x !== e.tx || s.y !== e.ty) && chebyshev(s.x, s.y, e.tx, e.ty) <= range)   // 足もとの雫は目標にしない（2026-12-04：着いているので動けず、番を空費していた）
       .sort((a, b) => (this.spiteDenyKey?.(a) ?? 0) - (this.spiteDenyKey?.(b) ?? 0) || (b.kind !== 'exp' && b.kind !== 'npc') - (a.kind !== 'exp' && a.kind !== 'npc') || chebyshev(a.x, a.y, e.tx, e.ty) - chebyshev(b.x, b.y, e.tx, e.ty))[0];
     if (!t || Math.random() >= Math.max(chance, (this.spiteDenyKey?.(t) ?? 1) === 0 ? this.B.spite?.denyChance ?? 0 : 0)) return null;   // 主人公が拾いに来ている雫は、横取りしに行きやすい（2026-11-30）
     return { x: t.x, y: t.y };
@@ -1366,7 +1366,7 @@ export const spillMethods = {
   spillPickAct(e, tile) {
     const list = this.spills();
     const t = list.find((s) => s.x === tile.x && s.y === tile.y)
-      ?? list.filter((s) => chebyshev(s.x, s.y, e.tx, e.ty) <= 3).sort((a, b) => chebyshev(a.x, a.y, e.tx, e.ty) - chebyshev(b.x, b.y, e.tx, e.ty))[0];
+      ?? list.filter((s) => (s.x !== e.tx || s.y !== e.ty) && chebyshev(s.x, s.y, e.tx, e.ty) <= 3).sort((a, b) => chebyshev(a.x, a.y, e.tx, e.ty) - chebyshev(b.x, b.y, e.tx, e.ty))[0];
     if (!t) return false;
     const moved = evStepTo(this, e, t);
     if (moved) { e.fromX = e.tx; e.fromY = e.ty; this.actedThisTurn = true; this.spillPickTurn(); }

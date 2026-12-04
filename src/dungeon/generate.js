@@ -531,7 +531,14 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   //   2026-12-03：大きな立体構造（大階段・中二階・梯子のロフト など。terrainRelief.js）を、部屋の置き物より先に置く（置き物は、その場所を避ける）
   const RL0 = B.relief;
   const lastMansion = D.layout === 'mansion' && floor >= D.floorsPerDungeon;
+  // 2026-12-04：部屋の種類が決まった階（大浴場・礼拝堂など）では、その部屋らしい仕掛け（湯船・回廊・高台）が入る大きな四角い部屋を、1 つ立体構造から外しておく
+  //   （名所・大きな立体構造が大きな部屋を先に取ると、湯船の無い大浴場の階になっていた）
+  const keepRoom = D.layout === 'mansion' && terrain && terrain !== 'boss'
+    ? [...rooms].filter((r) => r !== startRoom && (r.shape ?? 'rect') === 'rect' && !r.structure && r.w >= 7 && r.h >= 7).sort((a, b) => (b.w >= 9 && b.h >= 8) - (a.w >= 9 && a.h >= 8) || b.w * b.h - a.w * a.h)[0] ?? null
+    : null;
+  if (keepRoom) keepRoom.structure = 'keep';
   const preRelief = D.layout === 'mansion' && RL0 && !lastMansion ? addRelief({ w, h, tiles, deco, rooms, start, stairs: null, rnd, ri, R: RL0, stageId: 'mansion', onlyStructures: true }) : null;
+  if (keepRoom?.structure === 'keep') keepRoom.structure = null;
   const mansion = D.layout === 'mansion' ? buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing: mansionWingOf(floor, D.floorsPerDungeon, rnd), last: floor >= D.floorsPerDungeon, theme: terrain, reserved: preRelief?.used ?? null }) : null;
   if (mansion && preRelief?.height) {   // 高さを重ねる（屋敷の回廊・高台・湯船と、大きな立体構造は重ならない）
     const hm = mansion.height ?? new Int8Array(w * h);

@@ -94,8 +94,9 @@ function ledgeOf(map) {
   let it;
   try { it = t.c.mansionPushIntent(e, 1); } finally { Math.random = r; }
   assert.equal(it?.kind, 'push', '突き落とす予告');
+  const h0 = t.map.heightAt(t.hero.tx, t.hero.ty);   // 立体構造の上（高さ 2 以上）のこともある（2026-12-04）
   t.c.tacticAct(e, 1);
-  assert.ok(t.map.heightAt(t.hero.tx, t.hero.ty) < 1, '下へ突き落とされた');
+  assert.ok(t.map.heightAt(t.hero.tx, t.hero.ty) < h0, `下へ突き落とされた（${h0} → ${t.map.heightAt(t.hero.tx, t.hero.ty)}）`);
   assert.ok(t.c.conditions.has('charmed'), '落ちて、動けない');
 }
 // ---- 湯船の中は、湯気で見えにくい ----

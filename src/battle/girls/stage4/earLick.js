@@ -324,7 +324,6 @@ function lickTick(c, e, onTick, cur) {
   if (soft >= (K.limpAt ?? 30) && cur.n % 4 === 0) c.handleEvents?.(c.conditions.addStatus('limp', 1), e, null);
   if (!cur.both && !fixedEar(cur.species) && soft >= (L.bothAt ?? 50)) lickBoth(c, e, cur);
   onTick?.(c, e, L);
-  if (c.limitOn?.() && Math.random() < (L.limitSpill ?? 0.2)) c.spillFrom?.(e, 1, { noCallout: true, log: '耳をなめられて、経験値がこぼれた' });
   if (Math.random() < 0.14) say(c, e, soft >= 100 ? 'lickDeep' : 'lick');
   // 耳イキ：耳とろけ 100 で、我慢が尽きた（尽きると、まず限界に入る）。
   //   2026-12-02：限界のあいだは、絶頂ゲージが底まで来たときだけ・1 つの階で 1 回まで（前は限界に入ると、すぐ耳で果てて、多すぎた）
@@ -334,6 +333,8 @@ function lickTick(c, e, onTick, cur) {
     if (c.limitOn?.()) runE.bmEarClimaxFloor = runE.floor;
     earClimax(c, e);
   }
+  // こぼれは、耳イキの判定のあと（2026-12-04：こぼれると我慢の最大値が下がって底も下がり、その回の耳イキが飛ばされていた）
+  if (c.limitOn?.() && Math.random() < (L.limitSpill ?? 0.2)) c.spillFrom?.(e, 1, { noCallout: true, log: '耳をなめられて、経験値がこぼれた' });
 }
 
 /**

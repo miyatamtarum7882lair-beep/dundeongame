@@ -118,9 +118,13 @@ assert.ok(grassMax <= 30, `草原の草むらは小さく、少しだけ（最�
     const exp = new Exploration(B, save);
     exp.startFloor(2);
     if (!exp.map.deadEnds.length) continue;
-    const thieves = exp.units.filter((u) => u.kind === 'enemy' && u.speciesId === 'hipThief');
+    const thieves = exp.units.filter((u) => u.kind === 'enemy' && u.speciesId === 'hipThief' && !u.teaSeat);   // お茶会の席の子は、座って待つ（2026-12-04）
     const lurk = thieves.filter((u) => u.lurking);
     if (!thieves.length) continue;
+    // 待ち伏せできる行き止まり（入口から enemyMinDistance 以上・ほかの子がいない）が無い階は、確かめない（2026-12-04：ときどき落ちていた）
+    const dist = bfsDistances(exp.map.w, exp.map.h, exp.walk, exp.hero.tx, exp.hero.ty);
+    const free = exp.map.deadEnds.filter((d) => dist[d.y * exp.map.w + d.x] >= (exp.dcfg.enemyMinDistance ?? 6) && !exp.units.some((u) => u.tx === d.x && u.ty === d.y && u.speciesId !== 'hipThief'));
+    if (!free.length) continue;
     assert.ok(lurk.length >= 1, '行き止まりで待ち伏せ');
     for (const u of lurk) assert.ok(exp.map.deadEnds.some((d) => d.x === u.tx && d.y === u.ty), '行き止まりの奥にいる');
     checked += 1;
