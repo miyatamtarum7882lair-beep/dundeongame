@@ -10,6 +10,7 @@ const deepened = new Map();   // デバフID → 深まった時刻（clock.time
 // 永続デバフが深まったことを、欄の演出で知らせる
 export function markDebuffDeepen(id, time) {
   deepened.set(id, time);
+  panelVer += 1;
 }
 
 // その瞬間に効いた（吸われた瞬間など）：一瞬強く光る。続けて効いているあいだは、光りっぱなし
@@ -19,7 +20,9 @@ export function markDebuffFire(id, time) {
   const last = fired.get(id);
   if (last != null && time - last < 0.35) return;   // 毎フレーム来ても、光り直すのは少し間をあけて
   fired.set(id, time);
+  panelVer += 1;
 }
+let panelVer = 0;   // 演出の印が変わった回数（覚えた欄の絵を、すぐ描き直す）
 
 function parseHex(hex) {
   const n = Number.parseInt(hex.slice(1), 16);
@@ -424,4 +427,53 @@ export function drawDebuffPanel(g, persistent, B, { top = 24, time = 0, animate 
 export function debuffPanelWidth(B) {
   const c = B.debuffPanel;
   return c.perRow * c.iconSize + (c.perRow - 1) * c.iconGap;
+}
+
+/**
+ * 永続デバフの欄を、覚えた絵で（2026-12-04：軽くする）。
+ *   前は、毎フレーム、アイコンを 1 つずつ描き直していた（JS の時間の 4% ほど）。いまは欄をまるごと別の絵に描いておき、
+ *   中身（デバフ・発動中・深まった／効いた印・位置・大きさ）が変わったときはすぐ、動き（脈打つ光など）のぶんは 1 秒に PANEL_FPS 回だけ描き直す。
+ *   毎フレームは、その絵を 1 回貼るだけ。返す当たり判定は drawDebuffPanel と同じ
+ */
+const PANEL_FPS = 15;
+const PANEL_MARGIN = 32;   // アイコンの光が、欄の外へはみ出すぶん
+const panelCache = { cv: null, sig: '', q: -1, hits: [] };
+export function drawDebuffPanelCached(g, persistent, B, opts = {}) {
+  const { top = 24, time = 0, animate = true, active = null } = opts;
+  if (typeof document === 'undefined' || typeof g.getTransform !== 'function') return drawDebuffPanel(g, persistent, B, opts);
+  const items = collectDebuffs(persistent, B);
+  if (items.length === 0) return [];
+  const cfg = B.debuffPanel;
+  const rows = Math.ceil(items.length / cfg.perRow);
+  const right = B.render.logicalWidth - 16;
+  const x0 = right - debuffPanelWidth(B) - PANEL_MARGIN;
+  const y0 = top - PANEL_MARGIN;
+  const x1 = right + PANEL_MARGIN;
+  const y1 = top + rows * (cfg.iconSize + cfg.iconGap) + PANEL_MARGIN;
+  const m = g.getTransform();
+  if (m.b || m.c) return drawDebuffPanel(g, persistent, B, opts);   // 回っている・傾いている（ふつうは無い）
+  const dx = Math.floor(m.a * x0 + m.e);
+  const dy = Math.floor(m.d * y0 + m.f);
+  const W = Math.ceil(m.a * (x1 - x0)) + 2;
+  const H = Math.ceil(m.d * (y1 - y0)) + 2;
+  const sig = [JSON.stringify(items), active ? [...active].sort().join(',') : '', panelVer, animate, top, m.a, m.d, m.e, m.f].join('|');
+  const q = animate ? Math.floor(time * PANEL_FPS) : 0;
+  const C = panelCache;
+  if (!C.cv) C.cv = document.createElement('canvas');
+  if (C.cv.width !== W || C.cv.height !== H || sig !== C.sig || q !== C.q) {
+    if (C.cv.width !== W || C.cv.height !== H) { C.cv.width = W; C.cv.height = H; }
+    const og = C.cv.getContext('2d');
+    og.setTransform(1, 0, 0, 1, 0, 0);
+    og.clearRect(0, 0, W, H);
+    og.setTransform(m.a, 0, 0, m.d, m.e - dx, m.f - dy);
+    og.imageSmoothingEnabled = g.imageSmoothingEnabled;
+    C.hits = drawDebuffPanel(og, persistent, B, opts);
+    C.sig = sig;
+    C.q = q;
+  }
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.drawImage(C.cv, dx, dy);
+  g.restore();
+  return C.hits;
 }

@@ -85,7 +85,7 @@ import { getSpriteSheet, setLookProvider } from './ui/spriteSheet.js';
 import { drawPartyPanel } from './ui/partyPanel.js';
 import { DensityGauge } from './ui/densityGauge.js';
 import { STAGES, stageOf, STAGES_BY_ID, stageUnlocked } from './data/stages.js';
-import { drawDebuffPanel, markDebuffDeepen, markDebuffFire, debuffPanelWidth, collectDebuffs } from './ui/debuffPanel.js';
+import { drawDebuffPanel, drawDebuffPanelCached, markDebuffDeepen, markDebuffFire, debuffPanelWidth, collectDebuffs } from './ui/debuffPanel.js';
 import { buildStatusEntries, drawStatusPanel, drawStatusTooltip } from './ui/statusPanel.js';
 import { SkillHud } from './ui/skillHud.js';
 import { EnemyChoiceView } from './ui/enemyChoiceView.js';
@@ -2481,7 +2481,7 @@ function render() {
     const debuffTop = save.settings.showMinimap ? minimapBottom : 24;
     const hk = hudScaleOf(save);
     statusHud.debuffTop = debuffTop;
-    withHudScale(gHires, hk, B.render.logicalWidth - 16, debuffTop, () => statusHud.debuffHits = drawDebuffPanel(gHires, save.persistent, B, {
+    withHudScale(gHires, hk, B.render.logicalWidth - 16, debuffTop, () => statusHud.debuffHits = drawDebuffPanelCached(gHires, save.persistent, B, {
       time: clock.time,
       top: debuffTop,
       animate: save.settings.flashback !== 'reduced',

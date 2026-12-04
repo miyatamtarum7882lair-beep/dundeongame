@@ -822,7 +822,19 @@ export class DungeonView {
   // ドット層（gPixel）に描く。shake は BattleFx の画面の揺れ
 
   /** 立体（ステージ 1）の床 1 マス：鉄格子・手すりの下にも床を描く（向こうが見える） */
-  floor3d(g, map, x, y, time, persp3d = false) {
+  /** 覚えた床の絵の印：マスとまわり 8 マスの中身（壁が崩れた などで、影が変わったら描き直す） */
+  floorSig(map, x, y) {
+    let h = map.tiles[y * map.w + x] * 1000 + map.deco[y * map.w + x];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const xx = x + dx, yy = y + dy;
+      const v = xx < 0 || yy < 0 || xx >= map.w || yy >= map.h ? 7 : map.tiles[yy * map.w + xx] * 100 + map.deco[yy * map.w + xx];
+      h = (h * 31 + v) | 0;
+    }
+    return h;
+  }
+
+  floor3d(g, map, x, y, time, persp3d = false, withDim = true) {
     const T = this.B.tile.size;
     const i = y * map.w + x;
     const t = map.tiles[i];
@@ -836,7 +848,7 @@ export class DungeonView {
     else if (dk === DECO.BOOKS) this.drawBooks(g, x, y);
     drawFloorOcclusion(g, map, x, y, T);
     if (!persp3d || !hasLevels(map)) drawBalconyDrop(g, map, x, y, T);   // 回廊の縁の段と影（遠近では、立体の段で）
-    if (!map.visible[i]) this.dim(g, x, y, false);
+    if (withDim && !map.visible[i]) this.dim(g, x, y, false);
   }
 
   /** キャラの体：オーラ・絵（透明化・残像・小さくされた主人公）・胸元の光。v.x, v.y は足もと（いまの座標） */
@@ -1004,12 +1016,27 @@ export class DungeonView {
         if (!map.explored[i]) continue;
         if (brothel) {
           if (map.tiles[i] === TILE.WALL) continue;
-          this.drawBrothelFloor(gf, x, y, map.tiles[i] === TILE.STAIRS);
-          drawFloorOcclusion(gf, map, x, y, T);
+          // 2026-12-04：動かない床は、覚えた絵を貼る（屋敷と同じ tileSlot。前は毎フレーム描き直していた）
+          const e = this.tileSlot(map, 'b' + i, this.floorSig(map, x, y), x, y, (cg) => { this.drawBrothelFloor(cg, x, y, map.tiles[i] === TILE.STAIRS); drawFloorOcclusion(cg, map, x, y, T); });
+          if (e) gf.drawImage(e.img, e.sx, e.sy, T, T, x * T, y * T, T, T);
+          else { this.drawBrothelFloor(gf, x, y, map.tiles[i] === TILE.STAIRS); drawFloorOcclusion(gf, map, x, y, T); }
           if (!map.visible[i]) this.dim(gf, x, y, false);
           continue;
         }
         if (map.tiles[i] === TILE.WALL && map.deco[i] === DECO.WATER) { drawPoolTile(gf, map, x, y, T, time, { dim: !map.visible[i] }); continue; }
+        // 2026-12-04：動かない床（敷石・回廊・段の影）は、覚えた絵を貼る。下り階段（光がゆれる）・湯気・壁の下は、これまでどおり毎フレーム
+        const t0 = map.tiles[i];
+        const d0 = map.deco[i];
+        const still = t0 !== TILE.STAIRS && t0 !== TILE.WALL && d0 !== DECO.STEAM;
+        const e = still ? this.tileSlot(map, 'd' + i, this.floorSig(map, x, y), x, y, (cg) => {
+          this.floor3d(cg, map, x, y, time, true, false);
+          if (hasLevels(map)) { shadeUnder(cg, map, x, y, T); levelShade(cg, map, x, y, T); }
+        }) : null;
+        if (e) {
+          gf.drawImage(e.img, e.sx, e.sy, T, T, x * T, y * T, T, T);
+          if (!map.visible[i]) this.dim(gf, x, y, false);
+          continue;
+        }
         this.floor3d(gf, map, x, y, time, true);
         if (hasLevels(map)) { shadeUnder(gf, map, x, y, T); levelShade(gf, map, x, y, T); }   // 高い所・段の下（上は立体で）・となりの高い所の影（2026-12-03）
       }
