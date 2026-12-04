@@ -18,7 +18,14 @@ Object.assign(BUFFS, {
   // 仲間（2026-12-03。battle/combatCompanion.js）
   priestWard: { label: '僧侶の加護', desc: '吸われる量が減る', mult: { drainTaken: B.companions?.priest?.drainMul ?? 0.8 } },
   mageMight: { label: '力の魔法', desc: '与えるダメージが上がる', mult: { damage: B.companions?.mage?.damageMul ?? 1.25 } },
-  monkGuts: { label: '気合い', desc: '拘束を振りほどきやすくなる', mult: { escapeNeed: B.companions?.monk?.escapeMul ?? 0.7 } }   // 武闘家ちゃん（2026-12-04）
+  monkGuts: { label: '気合い', desc: '拘束を振りほどきやすくなる', mult: { escapeNeed: B.companions?.monk?.escapeMul ?? 0.7 } },   // 武闘家ちゃん（2026-12-04）
+  // 穢れで変わる技（2026-12-05。balance.companions.castTiers）：甘い・堕ちかけ
+  priestWardSweet: { label: 'ぬくもりの加護', desc: '吸われる量が減る（抱きしめられながら）', mult: { drainTaken: B.companions?.castTiers?.priest?.sweet?.drainMul ?? 0.72 } },
+  priestWardLewd: { label: '甘い加護', desc: '吸われる量が減る（甘くささやかれながら）', mult: { drainTaken: B.companions?.castTiers?.priest?.lewd?.drainMul ?? 0.65 } },
+  mageMightSweet: { label: '熱の魔法', desc: '与えるダメージが上がる（からだが熱い）', mult: { damage: B.companions?.castTiers?.mage?.sweet?.damageMul ?? 1.35 } },
+  mageMightLewd: { label: '口移しの魔力', desc: '与えるダメージが大きく上がる（唇から流しこまれた）', mult: { damage: B.companions?.castTiers?.mage?.lewd?.damageMul ?? 1.5 } },
+  monkGutsSweet: { label: 'ぎゅっと気合い', desc: '拘束をもっと振りほどきやすくなる', mult: { escapeNeed: B.companions?.castTiers?.monk?.sweet?.escapeMul ?? 0.6 } },
+  monkGutsLewd: { label: 'とろける気合い', desc: '拘束をずっと振りほどきやすくなる（からだを押しつけられながら）', mult: { escapeNeed: B.companions?.castTiers?.monk?.lewd?.escapeMul ?? 0.5 } }
 });
 
 export class BuffManager {

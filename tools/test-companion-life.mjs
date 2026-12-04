@@ -205,7 +205,7 @@ function besideHero(t, a) {
   assert.equal(e.speciesId, 'fallenMonk');
   const m = t.c.fallenMistress(e);
   assert.ok(m && m.fallenMistressOf === 'monk', '主のサキュバスが、この階にいる');
-  assert.equal(m.speciesId, 'traineeSuccubus', '武闘家ちゃんのご主人さまは、見習いサキュバス（稽古の相性）');
+  assert.ok(B.companions.fallen.mistressOf.monk.includes(m.speciesId), '武闘家ちゃんのご主人さまは、相性のいい子');
   // 吸っただけでは、まだ行かない（少し）
   t.c.companionFallenFed(e, 1);
   assert.equal(t.c.fallenTributeReady(e), false, '少しなら、まだ責める');
@@ -227,7 +227,8 @@ function besideHero(t, a) {
   assert.equal(w.offers, 1, '献上した');
   assert.equal(e.tribute, 0);
   assert.ok(m.girlBoost > boost0, '主が強くなった');
-  assert.equal(m.trnPromoted, 1, '稽古をつけて、一人前に進級させた');
+  assert.equal(m.trnPromoted, 1, '稽古をつけて、進級させた');
+  assert.equal(t.p.companions.monk.mistress, m.speciesId, 'いまのご主人さま');
   assert.ok(w.pts.tribute > 0 && w.pts.power > 0, '堕ちた子のウェブに点');
   const open1 = fallenWebOpen(t.p.companions.monk, 'fallenMonk', B);
   assert.ok(open1.some((x) => x.branch === 'tribute') && open1.some((x) => x.branch === 'power'), '1 段目が開いた');
@@ -248,7 +249,19 @@ function besideHero(t, a) {
 }
 // ---- 組み合わせ：僧侶ちゃん → 爆乳サキュバス（加護を分ける）・魔法使いちゃん → ウィッチサキュバス（術式） ----
 {
-  for (const [id, sp, check] of [['priest', 'secretarySucc', (m) => (m.absorbed ?? []).includes('blessing')], ['mage', 'witchSuccubus', (m) => m.mageLearned]]) {
+  // 候補：どのステージにも 1 人以上（ユニーク・ボスは入れない）
+  const { ENEMIES_BY_ID } = await import('../src/data/enemies.js');
+  for (const [id, list] of Object.entries(B.companions.fallen.mistressOf)) {
+    for (const sp of list) assert.ok(ENEMIES_BY_ID[sp] && !ENEMIES_BY_ID[sp].unique && !ENEMIES_BY_ID[sp].boss && !ENEMIES_BY_ID[sp].npcOnly, `${id} のご主人さま ${sp}`);
+    for (const stage of [1, 2, 3, 4]) assert.ok(list.some((sp) => ENEMIES_BY_ID[sp].stage === stage), `${id}：ステージ ${stage} にも、ご主人さま`);
+  }
+  {
+    const t = setup([], { floor: 2 });   // 繁華街（ステージ 3）の階
+    const st = (u) => ENEMIES_BY_ID[u.speciesId]?.stage;
+    const top = Object.entries(t.exp.units.filter((u) => u.kind === 'enemy').reduce((a, u) => ({ ...a, [st(u)]: (a[st(u)] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1])[0]?.[0];
+    for (let i = 0; i < 8; i++) assert.equal(String(ENEMIES_BY_ID[t.c.fallenMistressSpecies('mage')].stage), top, 'その階の子と同じステージのご主人さまを呼ぶ');
+  }
+  for (const [id, sp, check] of [['priest', null, (m) => (m.absorbed ?? []).includes('blessing')], ['mage', null, (m) => m.mageLearned]]) {
     const t = setup([], { floor: 2 });
     Object.assign(t.p.companions[id], { lost: true, fallen: true, join: false });
     t.exp.units = t.exp.units.filter((u) => u.kind !== 'enemy');
@@ -258,7 +271,7 @@ function besideHero(t, a) {
     try { es = t.c.companionFallenFloor(); } finally { Math.random = r; }
     const e = noRite(t, es[0]);
     const m = t.c.fallenMistress(e);
-    assert.equal(m?.speciesId, sp, `${id} のご主人さま`);
+    assert.ok(B.companions.fallen.mistressOf[id].includes(m?.speciesId), `${id} のご主人さま`);
     t.c.fallenOffer(e, m);
     assert.ok(check(m), `${id}：組み合わせの献上`);
   }

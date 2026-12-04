@@ -273,16 +273,32 @@ export const BATTLE = {
     //   meetRange マスで見つける（我慢 -meetMp）・rememberSec 秒ごとに昔を思い出して責める（rememberRange マス以内か、拘束中）・lureRange マスの仲間を誘う（穢れ +lureKegare）・仲間を狙う ×huntMul
     //   献上（2026-12-05。battle/combatFallenTribute.js・data/fallenWebs.js）：主人公から吸った経験値を、サキュバスに捧げに行く
     //     拘束が終わったとき、または吸った量が tributeLv レベルぶん（その時の主人公の必要経験値 ×）を超えたら、献上しに行く（叩いて倒せば、献上されずに散る）
-    //     捧げる先：その仲間と相性のいい「ご主人さま」（mistressOf。その階にいればその子、いなければ呼ぶ：mistressDist マス先・1 つの階で summonMax 回まで）
-    //       僧侶ちゃん → 爆乳サキュバス（胸どうし。反転した加護を分け与え、癒やし合う）・魔法使いちゃん → ウィッチサキュバス（術式を覚えさせる）・
-    //       武闘家ちゃん → 見習いサキュバス（稽古をつけて、一人前に進級させる）。pairBoost：その組み合わせの献上の上乗せ
+    //     捧げる先：その仲間と相性のいい「ご主人さま」（mistressOf。どのステージにも 1 人以上。2026-12-05）
+    //       その階にいる候補 → いなければ、その階の子と同じステージの候補を呼ぶ（mistressDist マス先・1 つの階で summonMax 回まで）
+    //       僧侶ちゃん（祈り・胸）：反転した加護を分け与える／魔法使いちゃん（魔法・太もも）：術式を覚えさせる／武闘家ちゃん（稽古・くっつき）：稽古をつけて、進級させる
+    //       pairBoost：ご主人さまへの献上の上乗せ
     //     受けた子：吸う量 ×(1+offerBoost)・HP offerHeal 回復・ウェブ mistressWeb。堕ちた子：ウェブ +webPts（献上の枝と、遅れている枝）。段は webNeed ずつ
     //     ノード：kissBoost・callBoost・powerBoost・prayer*・curse*・dash*・callMp・nearDist・coreMul・selfBoost（完全な堕落：献上ぶん、自分が強くなる）
     fallen: { minFloor: 2, floorChance: 0.3, perRun: 1, minDist: 8, maxDist: 20, hpMul: 1.3, levelMul: 1.15, meetRange: 7, meetMp: 0.05, rememberFirstSec: 4, rememberSec: 9, rememberRange: 4, lureRange: 3, lureKegare: 2, huntMul: 1.6,
-      tributeLv: 0.25, mistressOf: { priest: 'secretarySucc', mage: 'witchSuccubus', monk: 'traineeSuccubus' }, mistressDist: [6, 14], summonMax: 2, pairBoost: 0.1,
+      tributeLv: 0.25, mistressOf: {
+        priest: ['fallenSister', 'bustOnee', 'pamperOnee', 'maskedNun', 'secretarySucc'],   // 堕ちたシスター・おっぱいお姉さん・ひとりじめのお姉さん・マスクのシスター・爆乳サキュバス
+        mage: ['pinkBreathImp', 'thighBunny', 'witchSuccubus', 'shrinkWitch', 'brattyMaid'],   // 桃色吐息小悪魔・むちももバニー・ウィッチサキュバス・小さくする魔女・生意気なネコメイド
+        monk: ['fallenDancer', 'traineeSuccubus', 'clingBunny', 'tamer']   // 堕ちた踊り子・見習いサキュバス・くっつきバニー・なつかせ上手のトレーナー
+      }, mistressDist: [6, 14], summonMax: 2, pairBoost: 0.1,
       offerBoost: 0.1, offerHeal: 0.5, mistressWeb: { charm: 2, cruel: 3, tease: 2 }, webPts: 2, webNeed: [2, 3, 4, 5],
       kissBoost: 1.15, callBoost: 1.2, powerBoost: 1.15, prayerRange: 4, prayerMp: 0.02, curseEvery: 4, curseRange: 5, curseMp: 0.03, dashRange: 4, dashSteps: 2,
       callMp: 0.02, nearDist: [3, 6], coreMul: 1.3, selfBoost: 0.1 },
+    // 仲間の技の段（2026-12-05。battle/combatCompanion.companionCast）：穢れ sweetAt から「甘い」・lewdAt から「堕ちかけ」の技になる
+    //   効果は強くなるが、主人公にふれてかける（mp：主人公の我慢。+ は戻る・- は削れる。最大の割合）・その子の穢れ +kegare・lureRange マスの女の子が見ていて寄ってくる
+    //   whisper 堕ちかけの囁き：穢れ at 以上の仲間は、主人公が捕まっているあいだ every ターンごと、range マス以内で、主人公の気持ちを代わりに囁く
+    //     我慢 -mp・吸っている子の吸う量 ×boost（1 つの拘束で maxPerBind 回まで）・その子の穢れ +kegare
+    castTiers: {
+      sweetAt: 40, lewdAt: 80, lureRange: 6,
+      priest: { sweet: { drainMul: 0.72, mp: 0.03, kegare: 1 }, lewd: { drainMul: 0.65, mp: -0.04, kegare: 2 } },
+      mage: { sweet: { damageMul: 1.35, mp: -0.02, kegare: 1 }, lewd: { damageMul: 1.5, mp: -0.05, kegare: 2 } },
+      monk: { sweet: { escapeMul: 0.6, mp: 0.02, kegare: 1 }, lewd: { escapeMul: 0.5, mp: -0.04, kegare: 2 } },
+      whisper: { at: 60, every: 4, range: 3, mp: 0.03, boost: 1.05, maxPerBind: 3, kegare: 1 }
+    },
     // 仲間のイベント（2026-12-05。battle/combatCompanionEvents.js・ui/companionView.js）
     //   camp 野営の夜：minFloor 階から chance で、焚き火が 1 つ（perRun 回まで。主人公から dist マス）。enemyRange マス以内に女の子が見えていると休めない
     //     休む：我慢 +mp（最大の割合）。穢れ touchAt 以上の子は、眠った主人公にふれてくる（その子の穢れ +touchKegare・戻る我慢 ×touchMpMul）

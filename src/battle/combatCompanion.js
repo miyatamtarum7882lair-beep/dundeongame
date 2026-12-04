@@ -15,6 +15,7 @@
 import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
 import { COMPANIONS, COMPANION_IDS, kegareStage, BULLY_LINES, WITCH_LINES, RESCUE_LINES, FALLEN_OF } from '../data/companions.js';
 import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
+import { CAST_LINES } from '../data/dialogue/companionEvents.js';
 import { hasCharmAttr } from '../data/charmAttrs.js';
 import { fallenWebHas } from '../data/fallenWebs.js';
 
@@ -154,7 +155,8 @@ export const companionMethods = {
     if (st.rescue || s.status === 'RESCUE') { st.wasBound = false; this.companionRescued(a); }   // 救出の階：さらった子が放した
     else if (st.wasBound) { st.wasBound = false; this.companionSay(a, 'freed'); }
     if (st.stun > 0) { st.stun -= 1; return; }
-    if (this.companionClingCheck?.(a)) return;   // 再会の罠（2026-12-05。combatCompanionEvents.js）：からだが勝手に、勇者さまを抱きとめる
+    if (this.companionClingCheck?.(a)) return;
+    if (this.companionWhisper?.(a)) return;   // 堕ちかけの囁き（2026-12-05）：捕まった勇者さまの気持ちを、代わりに囁く（助けない）   // 再会の罠（2026-12-05。combatCompanionEvents.js）：からだが勝手に、勇者さまを抱きとめる
     // 取り戻したあと（2026-12-03）：とろけていて、1 番おきにしか歩けない・加護も魔法もかけられない
     if ((s.weakUntil ?? -1) > turn) {
       if (turn % 2 === 0) { if (chebyshev(a.tx, a.ty, hero.tx, hero.ty) > 1) ex.stepTowardUnit(a, hero); }
@@ -200,18 +202,25 @@ export const companionMethods = {
     const P = CB(this)[id] ?? {};
     const hero = this.exp.hero;
     if (id === 'mage' && this.mageHijack?.(a)) return;   // 近くの魔女に横取りされた（2026-12-03）
-    this.buffs.add(C.buff, P.buffTurns ?? 6);
+    const tier = this.companionCastTier?.(id) ?? 'pure';   // 穢れで、技が甘く・堕ちかけに（2026-12-05）
+    const buffId = this.companionCastBuffId?.(id, tier) ?? C.buff;
+    this.buffs.items = this.buffs.items.filter((b) => b.id === buffId || !b.id.startsWith(C.buff));   // 段が変わったら、前の段の技は消える
+    this.buffs.add(buffId, P.buffTurns ?? 6);
     const d = this.nextDelay?.() ?? 0;
     const hb = this.body(hero);
     const ab = this.body(a);
     this.emit('anim', { unit: a, tag: 'cast', delay: d });
     this.fx({ type: 'flow', delay: d + 0.1, from: { x: ab.x, y: ab.y - 30 }, to: { x: hb.x, y: hb.y - 30 }, shapes: ['star', 'heart'], colors: [C.ring, '#ffffff', C.color], count: 14, size: [4, 8], life: 0.5, arc: 30, glow: true });
     this.fx({ type: 'ring', delay: d + 0.45, x: hb.x, y: hb.y - 10, r: 56, squash: 0.55, color: C.ring, width: 4, alpha: 0.9, life: 0.7 });
-    this.fx({ type: 'damage', delay: d + 0.55, x: hb.x, y: this.head(hero).y - 26, text: BUFFS[C.buff]?.label ?? C.role, style: 'heal' });
+    this.fx({ type: 'damage', delay: d + 0.55, x: hb.x, y: this.head(hero).y - 26, text: BUFFS[buffId]?.label ?? C.role, style: tier === 'pure' ? 'heal' : 'heart' });
     this.emit('se', { id: 'priestCast', tx: a.tx, ty: a.ty, delay: d + 0.2, ally: true });
     this.emit('se', { id: 'buffGain', delay: d + 0.6 });
-    this.companionSay(a, 'buff');
-    this.emit('log', 'girlNote', { text: `${C.name}：${C.role}（${P.buffTurns ?? 6} ターン）` });
+    const touch = this.companionCastTouch?.(a, tier, d);
+    const tl = tier === 'pure' ? null : pick(CAST_LINES[id]?.[tier]);
+    if (tl) this.speak(a, tl, { bubble: this.exp.map.isVisible(a.tx, a.ty) });
+    else this.companionSay(a, 'buff');
+    this.emit('log', 'girlNote', { text: tier === 'pure' ? `${C.name}：${C.role}（${P.buffTurns ?? 6} ターン）`
+      : `${C.name}：${BUFFS[buffId]?.label}（${BUFFS[buffId]?.desc}・${P.buffTurns ?? 6} ターン）${touch?.got ? `・我慢 ${touch.got > 0 ? '+' : ''}${touch.got}` : ''}${touch?.seen ? `・見ていた女の子 ${touch.seen} 人が寄ってくる` : ''}` });
     this.emit('persist');
   },
 
@@ -831,12 +840,12 @@ export const companionMethods = {
 
   /** 10 加護を穢す：僧侶ちゃんの加護のなかで、果てた（companionTick の「果てた」から） */
   companionWardDefiled() {
-    if (!this.buffs?.items?.some((b) => b.id === 'priestWard')) return false;
+    if (!this.buffs?.items?.some((b) => b.id.startsWith('priestWard'))) return false;
     const s = this.companionState()?.priest;
     const a = s?.status === 'ACTIVE' ? this.companionUnit('priest') : null;
     if (!a) return false;
     const K = CB(this).guilt ?? {};
-    this.buffs.items = this.buffs.items.filter((b) => b.id !== 'priestWard');
+    this.buffs.items = this.buffs.items.filter((b) => !b.id.startsWith('priestWard'));
     const hero = this.exp.hero;
     const hb = this.body(hero);
     this.fx({ type: 'callout', delay: 1.2, x: hb.x, y: this.head(hero).y - 150, text: '僧侶ちゃんの加護を……穢してしまった', color: '#ffe9a8', size: 22, life: 2.4, wobble: 0.04 });

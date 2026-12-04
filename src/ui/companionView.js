@@ -601,6 +601,7 @@ function fallenWebPanel(B, st, fid, C) {
   const w = st.fallenWeb ?? { pts: {}, offers: 0 };
   const need = B.companions?.fallen?.webNeed ?? [2, 3, 4, 5];
   box.append(el('div', `――あちら側で、育ったもの（献上 ${w.offers ?? 0} 回）`, { fontSize: '13px', color: '#ff9fd0', textAlign: 'center' }));
+  if (st.mistress && ENEMIES_BY_ID[st.mistress]) box.append(el('div', `いまのご主人さま：${ENEMIES_BY_ID[st.mistress].name}`, { fontSize: '12px', color: '#ffd6ec', textAlign: 'center' }));
   if (!(w.offers > 0)) box.append(el('div', `まだ、何も捧げていない。……${C.name}が勇者さまから吸うと、それを、ご主人さまに献上しに行く`, { fontSize: '12px', color: '#9a8aa0', textAlign: 'center' }));
   const cols = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' });
   for (const b of FALLEN_WEB_BRANCHES) {

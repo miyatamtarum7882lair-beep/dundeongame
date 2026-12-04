@@ -139,4 +139,68 @@ for (const answer of ['accept', 'resist']) {
   assert.deepEqual(out.chat, { speaker: 'mage', listener: 'priest' }, '穢れの濃い子が、話し手');
   assert.equal(t.p.companions.priest.confessReady, true, '告解できる');
 }
+// ---- 技の段：穢れで、甘い・堕ちかけの技になる（ふれながら・見ていた子が寄ってくる）・堕ちかけの囁き ----
+{
+  const { BUFFS } = await import('../src/battle/buffs.js');
+  const { CAST_LINES } = await import('../src/data/dialogue/companionEvents.js');
+  for (const id of COMPANION_IDS) for (const k of ['sweet', 'lewd', 'whisper']) assert.ok(CAST_LINES[id][k].length, `${id} 技の台詞 ${k}`);
+  const T = B.companions.castTiers;
+  for (const [kg, tier] of [[0, 'pure'], [T.sweetAt, 'sweet'], [T.lewdAt, 'lewd']]) {
+    const t = setup(['priest', 'mage', 'monk']);
+    t.exp.units = t.exp.units.filter((u) => u.kind !== 'enemy');
+    for (const id of COMPANION_IDS) t.p.companions[id].kegare = kg;
+    const sp = t.exp.freeNear(t.hero.tx, t.hero.ty);
+    const g = t.exp.spawnEnemy('nekoMaid', sp.x, sp.y, 30);
+    for (const id of COMPANION_IDS) {
+      assert.equal(t.c.companionCastTier(id), tier);
+      t.c.hs.mp = 500;
+      const a = unitOf(t, id);
+      t.c.companionCast(a);
+      const bid = t.c.companionCastBuffId(id, tier);
+      assert.ok(BUFFS[bid], `${bid} がある`);
+      assert.ok(t.c.buffs.items.some((b) => b.id === bid), `${id} ${tier} の技`);
+      if (tier === 'pure') assert.equal(t.c.hs.mp, 500, 'ふつうの技は、我慢にさわらない');
+      else {
+        assert.ok(t.p.companions[id].kegare > kg, `${id} ふれて、穢れた`);
+        const R = T[id][tier];
+        assert.ok(R.mp > 0 ? t.c.hs.mp > 500 : t.c.hs.mp < 500, `${id} ${tier} 我慢の増減`);
+      }
+      t.p.companions[id].kegare = kg;
+    }
+    assert.equal(Boolean(g.lured), tier !== 'pure', '見ていた女の子が寄ってくる');
+    // 段が変わると、前の段は消える（重ならない）
+    t.p.companions.priest.kegare = T.lewdAt;
+    t.c.companionCast(unitOf(t, 'priest'));
+    assert.equal(t.c.buffs.items.filter((b) => b.id.startsWith('priestWard')).length, 1, '加護は 1 つだけ');
+  }
+  // 加護を穢す：甘い加護でも
+  {
+    const t = setup(['priest']);
+    t.c.buffs.add('priestWardLewd', 6);
+    assert.ok(t.c.companionWardDefiled(), '甘い加護も、穢せる');
+    assert.ok(!t.c.buffs.items.some((b) => b.id.startsWith('priestWard')));
+  }
+  // 堕ちかけの囁き：勇者さまが捕まっているあいだ
+  {
+    const t = setup(['mage']);
+    t.exp.units = t.exp.units.filter((u) => u.kind !== 'enemy');
+    const a = unitOf(t, 'mage');
+    const sp = t.exp.freeNear(t.hero.tx, t.hero.ty);
+    const g = t.exp.spawnEnemy('nekoMaid', sp.x, sp.y, 30);
+    t.c.bound = { binders: [{ unit: g }] };
+    const near = t.exp.freeNear(t.hero.tx, t.hero.ty);
+    a.moveTo(near.x, near.y);
+    t.p.companions.mage.kegare = T.whisper.at - 1;
+    assert.equal(t.c.companionWhisper(a), false, '穢れが薄いと、囁かない');
+    t.p.companions.mage.kegare = T.whisper.at;
+    t.c.hs.mp = 500;
+    assert.ok(t.c.companionWhisper(a), '囁いた');
+    assert.ok(t.c.hs.mp < 500, '我慢が削れる');
+    assert.ok(g.girlBoost > 1, '吸っている子が、強くなる');
+    assert.ok(t.p.companions.mage.kegare > T.whisper.at, '囁いた子の穢れ');
+    assert.equal(t.c.companionWhisper(a), false, 'すぐには、もう一度囁かない');
+    t.c.bound = null;
+    assert.equal(t.c.companionWhisper(a), false, '捕まっていなければ、囁かない');
+  }
+}
 console.log('companion events: ok');

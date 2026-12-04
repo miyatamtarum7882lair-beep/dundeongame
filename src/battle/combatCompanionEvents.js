@@ -4,15 +4,17 @@
 //   4 再会の罠：救出した子の穢れが濃いと、からだが勝手に勇者さまを抱きとめる（さらった子の教えこみ）。そのあいだに、女の子が寄ってくる
 //   6 献上を見せつけられる：堕ちた仲間が、主のサキュバスに、勇者さまの経験値を捧げている。止めに入る（ふたりがかり）か、目が離せない（見ているだけで吸われ、捧げられる）
 //   （10 仲間どうしの会話・13 告解は、拠点の画面：ui/companionView.js）
+//   技の段：穢れで、加護・魔法・気合いが「ふれながら（甘い）」「堕ちかけ」に変わる。捕まった勇者さまの気持ちを、堕ちかけの子が代わりに囁く（balance.companions.castTiers）
 import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
 import { COMPANIONS, COMPANION_IDS } from '../data/companions.js';
 import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
-import { CAMP_LINES, RAIDER_LINES, CLING_LINES, CLING_CAPTOR_LINES, RITE_LINES, RITE_WATCHER_LINES } from '../data/dialogue/companionEvents.js';
+import { CAMP_LINES, RAIDER_LINES, CLING_LINES, CLING_CAPTOR_LINES, RITE_LINES, RITE_WATCHER_LINES, CAST_LINES, CAST_WATCH_LINES } from '../data/dialogue/companionEvents.js';
 import { MISTRESS_LINES } from '../data/dialogue/fallenCompanions.js';
 import { expNeeded } from './damage.js';
 
 const EV = (c) => c.B.companions?.events ?? {};
 const pick = (a) => a?.[Math.floor(Math.random() * (a?.length ?? 0))];
+const BUFF_WORD = { priest: '加護', mage: '魔法', monk: '気合い' };
 const tierOf = (k) => (k >= 60 ? 'lewd' : k >= 30 ? 'mid' : 'pure');
 
 export const companionEventMethods = {
@@ -20,6 +22,88 @@ export const companionEventMethods = {
   companionsAwake() {
     return COMPANION_IDS.map((id) => (this.companionState()?.[id]?.status === 'ACTIVE' ? this.companionUnit(id) : null))
       .filter((a) => a && !a.adv.binders.length);
+  },
+
+  // ================= 技の段（2026-12-05）：穢れで、技が甘く・堕ちかけに =================
+  /** 'pure' | 'sweet' | 'lewd' */
+  companionCastTier(id) {
+    const T = this.B.companions?.castTiers ?? {};
+    const k = this.companionKegareOf(id);
+    return k >= (T.lewdAt ?? 80) ? 'lewd' : k >= (T.sweetAt ?? 40) ? 'sweet' : 'pure';
+  },
+  /** その段の技のバフ id（priestWard → priestWardSweet / priestWardLewd） */
+  companionCastBuffId(id, tier = this.companionCastTier(id)) {
+    const base = COMPANIONS[id]?.buff;
+    return tier === 'pure' ? base : `${base}${tier === 'sweet' ? 'Sweet' : 'Lewd'}`;
+  },
+  /** 甘い・堕ちかけの技：勇者さまにふれてかける。我慢が少し戻る／削れる・その子の穢れ・見ていた女の子が寄ってくる。companionCast から（fx の遅れ d） */
+  companionCastTouch(a, tier, d = 0) {
+    if (tier === 'pure') return null;
+    const ex = this.exp;
+    const hero = ex.hero;
+    const id = a.adv.companion;
+    const C = COMPANIONS[id];
+    const T = this.B.companions?.castTiers ?? {};
+    const R = T[id]?.[tier] ?? {};
+    // ふれる距離まで、寄ってくる（主人公は動かない）
+    if (chebyshev(a.tx, a.ty, hero.tx, hero.ty) > 1) ex.stepTowardUnit?.(a, hero);
+    a.setDir?.(Math.sign(hero.tx - a.tx), Math.sign(hero.ty - a.ty));
+    this.emit('anim', { unit: a, tag: 'skinship', delay: d });
+    const mpd = Math.round(this.hs.maxMp * Math.abs(R.mp ?? 0)) * Math.sign(R.mp ?? 0);
+    const got = mpd > 0 ? Math.min(mpd, this.hs.maxMp - this.hs.mp) : -Math.min(-mpd, this.hs.mp);
+    this.hs.mp += got;
+    const vis = ex.map.isVisible(a.tx, a.ty);
+    if (vis) {
+      const ab = this.body(a);
+      const hb = this.body(hero);
+      const mid = { x: (ab.x + hb.x) / 2, y: (ab.y + hb.y) / 2 - 52 };
+      const shapes = id === 'mage' && tier === 'lewd' ? ['lips', 'heart'] : tier === 'lewd' ? ['heart', 'heartLine'] : ['heart', 'petal'];
+      this.fx({ type: 'burst', delay: d + 0.25, x: mid.x, y: mid.y, shapes, colors: [C.ring, '#ff7ab8', '#ffd6ec', '#ffffff'], count: tier === 'lewd' ? 18 : 12, speed: [40, 120], size: [3, 8], life: 0.9, gravity: -50 });
+      if (got) this.fx({ type: 'damage', delay: d + 0.7, x: hb.x + 30, y: this.head(hero).y - 6, text: `我慢 ${got > 0 ? '+' : '-'}${Math.abs(got)}`, style: got > 0 ? 'heal' : 'mp' });
+      this.emit('se', { id: tier === 'lewd' && id === 'mage' ? 'kissAir' : 'heartPop', delay: d + 0.2, tx: a.tx, ty: a.ty, gain: 0.8 });
+    }
+    this.companionKegareAdd(id, R.kegare ?? 1, tier === 'lewd' ? `${BUFF_WORD[id]}を、甘くかけた` : `ふれながら、${BUFF_WORD[id]}をかけた`);
+    // 見ていた女の子：見せつけられて、寄ってくる
+    const seen = ex.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.decoyOf && !u.boss && !u.riteHold && chebyshev(u.tx, u.ty, a.tx, a.ty) <= (T.lureRange ?? 6) && ex.map.isVisible(u.tx, u.ty));
+    for (const u of seen) u.lured = true;
+    if (seen.length) {
+      const w = seen[0];
+      this.later(d + 1.6, () => { if (ex.units.includes(w)) this.speak(w, pick(CAST_WATCH_LINES)); });
+    }
+    return { got, seen: seen.length };
+  },
+  /** 堕ちかけの囁き：勇者さまが捕まっているとき、そばの穢れの濃い子が、勇者さまの気持ちを代わりに囁く（companionTurn から。囁いたら true） */
+  companionWhisper(a) {
+    const W = this.B.companions?.castTiers?.whisper ?? {};
+    const bound = this.bound;
+    const ex = this.exp;
+    const hero = ex.hero;
+    const id = a?.adv?.companion;
+    if (!bound || !id || this.defeated || this.companionKegareOf(id) < (W.at ?? 60)) return false;
+    if (chebyshev(a.tx, a.ty, hero.tx, hero.ty) > (W.range ?? 3)) return false;
+    const s = this.companionState()?.[id];
+    const turn = ex.turnCount ?? 0;
+    if (!s || turn - (s.whisperT ?? -99) < (W.every ?? 4) || (bound.whispers ?? 0) >= (W.maxPerBind ?? 3)) return false;
+    s.whisperT = turn;
+    bound.whispers = (bound.whispers ?? 0) + 1;
+    const cut = Math.min(this.hs.mp, Math.round(this.hs.maxMp * (W.mp ?? 0.03)));
+    this.hs.mp -= cut;
+    const binders = (bound.binders ?? []).map((b) => b.unit).filter((u) => u && u.hp > 0);
+    for (const u of binders) u.girlBoost = (u.girlBoost ?? 1) * (W.boost ?? 1.05);
+    a.setDir?.(Math.sign(hero.tx - a.tx), Math.sign(hero.ty - a.ty));
+    this.emit('anim', { unit: a, tag: 'gesture_lewd' });
+    const line = pick(CAST_LINES[id]?.whisper);
+    if (line) this.speak(a, line, { bubble: ex.map.isVisible(a.tx, a.ty) });
+    if (ex.map.isVisible(a.tx, a.ty)) {
+      const ab = this.body(a);
+      const hb = this.body(hero);
+      this.fx({ type: 'flow', delay: 0.2, from: { x: ab.x, y: ab.y - 44 }, to: { x: ab.x + (hb.x - ab.x) * 0.6, y: ab.y - 54 + (hb.y - ab.y) * 0.6 }, shapes: ['heartLine', 'heart'], colors: [COMPANIONS[id].ring, '#ff7ab8', '#ffd6ec'], count: 7, size: [3, 6], life: 0.9, arc: 16 });
+      if (cut > 0) this.fx({ type: 'damage', delay: 0.6, x: hb.x + 30, y: this.head(hero).y - 6, text: `我慢 -${cut}`, style: 'mp' });
+      this.emit('se', { id: 'heartPop', delay: 0.15, tx: a.tx, ty: a.ty, gain: 0.5 });
+    }
+    this.companionKegareAdd(id, W.kegare ?? 1, '捕まった勇者さまの気持ちを、代わりに囁いた');
+    this.emit('log', 'girlNote', { text: `${COMPANIONS[id].name}が、勇者さまの気持ちを代わりに囁いた${cut > 0 ? `（我慢 -${cut}` : '（'}・吸っている子の吸う量 ×${(W.boost ?? 1.05).toFixed(2)}）` });
+    return true;
   },
   companionKegareOf(id) {
     return this.p.companions?.[id]?.kegare ?? 0;

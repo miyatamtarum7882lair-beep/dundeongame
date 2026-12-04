@@ -10,6 +10,7 @@ import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
 import { MISTRESS_LINES } from '../data/dialogue/fallenCompanions.js';
 import { FALLEN_WEBS, fallenWebState, fallenWebOpen, fallenWebHas, fallenWebAdd } from '../data/fallenWebs.js';
 import { expNeeded } from './damage.js';
+import { ENEMIES_BY_ID } from '../data/enemies.js';
 
 const FB = (c) => c.B.companions?.fallen ?? {};
 const pick = (a) => a?.[Math.floor(Math.random() * (a?.length ?? 0))];
@@ -63,18 +64,31 @@ export const fallenTributeMethods = {
     return e.tribute >= expNeeded(hs.level ?? 1, this.B) * (FB(this).tributeLv ?? 0.25);
   },
 
-  /** その仲間の「ご主人さま」の種族（相性のいい子。balance.companions.fallen.mistressOf） */
-  fallenMistressSpecies(id) {
-    return FB(this).mistressOf?.[id] ?? 'secretarySucc';
+  /** その仲間の「ご主人さま」の候補（相性のいい子。どのステージにも 1 人以上。balance.companions.fallen.mistressOf） */
+  fallenMistressList(id) {
+    const v = FB(this).mistressOf?.[id];
+    return (Array.isArray(v) ? v : v ? [v] : ['secretarySucc']).filter((sp) => ENEMIES_BY_ID[sp]);
   },
-  /** 献上を受ける子：呼ばれた主 → その階にいる、同じ種族の子（いちばん近い子） */
+  /** 呼ぶご主人さま：その階の子と同じステージの候補（いなければ、候補のどれか） */
+  fallenMistressSpecies(id) {
+    const list = this.fallenMistressList(id);
+    const count = {};
+    for (const u of this.exp?.units ?? []) {
+      const st = u.kind === 'enemy' && !u.fallenCompanion ? ENEMIES_BY_ID[u.speciesId]?.stage : null;
+      if (st != null && st < 99) count[st] = (count[st] ?? 0) + 1;
+    }
+    const top = Object.entries(count).sort((a, b) => b[1] - a[1])[0]?.[0];
+    const here = list.filter((sp) => String(ENEMIES_BY_ID[sp].stage) === top);
+    return pick(here.length ? here : list);
+  },
+  /** 献上を受ける子：呼ばれた主 → その階にいる、候補の子（いちばん近い子） */
   fallenMistress(e) {
     const ex = this.exp;
     const ok = (u) => u.kind === 'enemy' && u.hp > 0 && u !== e && !u.fallenCompanion && !u.decoyOf;
     const own = ex.units.find((u) => ok(u) && u.fallenMistressOf === e.fallenCompanion);
     if (own) return own;
-    const sp = this.fallenMistressSpecies(e.fallenCompanion);
-    const m = ex.units.filter((u) => ok(u) && u.speciesId === sp)
+    const list = this.fallenMistressList(e.fallenCompanion);
+    const m = ex.units.filter((u) => ok(u) && list.includes(u.speciesId))
       .sort((a, b) => chebyshev(a.tx, a.ty, e.tx, e.ty) - chebyshev(b.tx, b.ty, e.tx, e.ty))[0] ?? null;
     if (m) m.fallenMistressOf = e.fallenCompanion;
     return m;
@@ -181,6 +195,7 @@ export const fallenTributeMethods = {
       const mw = Object.fromEntries(Object.entries(F.mistressWeb ?? {}).map(([k, v]) => [k, v * dbl]));
       this.treeGain?.(m, mw, m);
       if (this.fallenHas(e, 'callMistress')) { m.lured = true; m.girlBoost *= F.callBoost ?? 1.2; }
+      pc.mistress = m.speciesId;   // いまのご主人さま（形見の画面に出る）
       const pair = this.fallenPairOffer(e, m, dbl);   // 組み合わせの力（相性のいいご主人さま）
       notes.push(`${m.name}の吸う量 ×${m.girlBoost.toFixed(2)}`);
       if (pair) notes.push(pair);
@@ -229,15 +244,15 @@ export const fallenTributeMethods = {
   },
 
   /**
-   * 組み合わせの献上（2026-12-05）：その仲間と相性のいいご主人さまにだけ起きること。説明の文を返す
-   *   僧侶ちゃん → 爆乳サキュバス：反転した加護を分け与える（まわりの子を癒やす力・全快）
-   *   魔法使いちゃん → ウィッチサキュバス：術式を覚えさせる（魔法を唱えやすく・強く。はじめの 1 回）
-   *   武闘家ちゃん → 見習いサキュバス：稽古をつけて、一人前に進級させる（献上のたびに、もっと上へ）
+   * 組み合わせの献上（2026-12-05）：その仲間と相性のいいご主人さま（mistressOf の候補）にだけ起きること。説明の文を返す
+   *   僧侶ちゃん：反転した加護を分け与える（まわりの子を癒やす力・全快）
+   *   魔法使いちゃん：術式を覚えさせる（魔法を唱えやすく・強く。はじめの 1 回）
+   *   武闘家ちゃん：稽古をつけて、進級させる（献上のたびに、もっと上へ。見習いサキュバスは「一人前」に）
    */
   fallenPairOffer(e, m, dbl = 1) {
     const F = FB(this);
     const id = e.fallenCompanion;
-    if (m.speciesId !== this.fallenMistressSpecies(id)) return null;
+    if (!this.fallenMistressList(id).includes(m.speciesId)) return null;
     const ex = this.exp;
     const vis = ex.map.isVisible(m.tx, m.ty);
     const mb = this.body(m);
@@ -264,7 +279,7 @@ export const fallenTributeMethods = {
       m.trnPromoted = (m.trnPromoted ?? 0) + 1;
       m.girlBoost *= 1 + (F.pairBoost ?? 0.1) * dbl;
       if (m.speciesId === 'traineeSuccubus') m.name = m.trnPromoted >= 2 ? 'もっと上のサキュバス' : '一人前のサキュバス';
-      text = m.trnPromoted >= 2 ? `稽古をつけた：${m.name}は、もっと上へ` : `稽古をつけた：${m.name}は、一人前に進級した`;
+      text = m.trnPromoted >= 2 ? `稽古をつけた：${m.name}は、もっと上へ` : `稽古をつけた：${m.name}は、ひと回り強くなった`;
       say = 'よーし、稽古の成果だね！ ご主人さま、一人前だよ♡';
       if (vis) this.fx({ type: 'burst', delay: 0.8, x: mb.x, y: mb.y - 40, shapes: ['star', 'heart'], colors: ['#ff5577', '#ffd36b', '#ffffff'], count: 16, speed: [40, 140], size: [3, 7], life: 0.9, gravity: -40 });
     }
