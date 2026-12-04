@@ -36,7 +36,8 @@ assert.deepEqual(B.bodyMark.skipAttrs, ['bust', 'hip'], '胸・尻の痕は残�
   const seen = new Set();
   let floors = 0;
   for (const st of ['dungeon', 'meadow', 'district', 'brothel']) {
-    for (let f = 1; f <= 6; f++) {
+    for (let k = 0; k < 12; k++) {   // 1〜6 階を 2 回ずつ（2026-12-04：名所が場所を取るようになり、24 階では、ときどき線を割った）
+      const f = 1 + (k % 6);
       const save = createDefaultSave();
       save.currentRun.stageId = st;
       const exp = new Exploration(B, save);
@@ -51,7 +52,7 @@ assert.deepEqual(B.bodyMark.skipAttrs, ['bust', 'hip'], '胸・尻の痕は残�
       if (L.length) floors += 1;
     }
   }
-  assert.ok(floors >= 8, `祭壇のある階（${floors}/24）`);
+  assert.ok(floors >= 14, `祭壇のある階（${floors}/48）`);
   assert.ok(seen.size >= 4, `いろいろな部位（${[...seen].join(',')}）`);
 }
 

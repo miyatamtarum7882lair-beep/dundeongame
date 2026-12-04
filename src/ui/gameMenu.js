@@ -27,6 +27,7 @@ import { FALL_BLESSINGS, FALL_EXCHANGE, exchangeText, doExchange, fallLevel, fal
 import { CORRUPTION, corruptionState, bestFallLevel } from '../data/corruption.js';
 import { PINK, el, button, card, rowGrid, fitPanel, uiScaleOf, UI_SCALES, UI_SCALE_NAMES } from './uiKit.js';
 import { weakTo, weakStageTo, addWeakness } from '../battle/weakness.js';
+import { exportSaveText, importSaveText, replaceSave } from '../core/storage.js';
 
 
 
@@ -597,6 +598,57 @@ export function openGameMenu(o) {
       frow(label, c);
     }
     body.append(fx);
+
+    // セーブデータ（2026-12-04）：ファイルに書き出す・読み込む（長く遊んだデータの控え）
+    const sv = card('セーブデータ');
+    sv.append(el('div', 'セーブはこのブラウザ（アプリ）の中に 1 つだけあります。ときどきファイルに書き出しておくと、消えたり壊れたりしても戻せます。', { fontSize: '13px', color: '#cbbbd0', marginBottom: '8px' }));
+    const svMsg = el('div', '', { fontSize: '13px', marginTop: '8px', minHeight: '18px' });
+    const svRow = el('div', '', { display: 'flex', gap: '10px', flexWrap: 'wrap' });
+    svRow.append(button('ファイルに書き出す', () => {
+      try {
+        const blob = new Blob([exportSaveText(save)], { type: 'application/json' });
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const a = el('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `mdungeon-save-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        svMsg.style.color = '#9fe3ff';
+        svMsg.textContent = `書き出しました（${a.download}）`;
+      } catch (e) {
+        svMsg.style.color = '#ff8fa8';
+        svMsg.textContent = `書き出せませんでした：${e.message}`;
+      }
+    }));
+    const file = el('input');
+    file.type = 'file';
+    file.accept = '.json,application/json';
+    file.style.display = 'none';
+    file.addEventListener('change', async () => {
+      const f = file.files?.[0];
+      file.value = '';
+      if (!f) return;
+      try {
+        const next = importSaveText(await f.text());
+        const runs = next.persistent?.runCount ?? 0;
+        if (!window.confirm(`「${f.name}」を読み込みます。
+今のセーブは、このファイルの中身で上書きされます（元に戻せません）。
+
+読み込むと、ゲームが最初から読み込み直されます。よろしいですか？
+（ファイルの記録：冒険 ${runs} 回）`)) return;
+        replaceSave(next);
+        location.reload();
+      } catch (e) {
+        svMsg.style.color = '#ff8fa8';
+        svMsg.textContent = `読み込めませんでした：${e.message}`;
+      }
+    });
+    svRow.append(button('ファイルから読み込む', () => file.click()), file);
+    sv.append(svRow, svMsg);
+    body.append(sv);
 
     // デバッグ：所持金・アイテム・装備を自由に変更（開いたまま操作できるよう、折りたたみ）
     const dbg = card('');

@@ -46,7 +46,6 @@ import { openDreamView } from './ui/dreamView.js';
 import { openStageClearView } from './ui/stageClearView.js';
 import { themeOf } from './data/enemyThemes.js';
 import { applyDream } from './battle/dream.js';
-import { isKissBind } from './data/kissSounds.js';
 import { bindSideOf } from './ui/boundCharmMath.js';
 import { EventState } from './core/eventState.js';
 import { TimeMode } from './core/timeMode.js';
@@ -99,7 +98,6 @@ import { BASE_PROPS, EXTRA_PROPS } from './dungeon/baseMap.js';
 import { drawIntentBadges } from './ui/intentBadges.js';
 import { drawGimmicks } from './ui/gimmickView.js';
 import { drawSignature } from './ui/signatureView.js';
-import { SE_LAYERS, SE_LAYER_NEAR } from './data/seLayers.js';
 import { CorruptionCrest } from './ui/corruptionCrest.js';
 import { DefeatRecapView } from './ui/defeatRecapView.js';
 import { openWebMap } from './ui/webMapView.js';
@@ -116,7 +114,7 @@ import { CONDITIONS } from './data/conditioning.js';
 import { hasBlessing } from './data/fallBlessings.js';
 import { ITEMS, ITEM_IDS, BASE_UPGRADES } from './data/shopCatalog.js';
 import { heroStartLevel } from './battle/heroBonus.js';
-import { lickDeep, isStereo } from './battle/girls/stage4/earLick.js';   // 遠隔耳舐めの継続の段（音）
+import { installGameAudio } from './ui/gameAudio.js';
 import {
   getMarkScore, markTier, MARK_TIER_NAMES
 } from './battle/learning.js';
@@ -290,39 +288,6 @@ function updateGazeAndTouch(dt) {
   }
 }
 
-// ---- 拘束中のキス：左右から、耳元のキスの音を流し続ける（13 分の録音を、ランダムな位置から）----
-function updateKissBindStreams() {
-  let right = 0;
-  let left = 0;
-  let center = 0;
-  const bound = combat.bound;
-  if (bound && !clock.paused && !combat.defeated) {
-    const hero = exploration.hero;
-    for (const b of bound.binders) {
-      if (!isKissBind(b.skillId)) continue;
-      const side = bindSideOf(b.unit.tx - hero.tx, b.unit.ty - hero.ty, hero.dir);
-      if (side === 'right') right = 1;
-      else if (side === 'left') left = 1;
-      else center = 1;   // 正面・背後は、くちゅくちゅ（ループ）
-    }
-  }
-  // ネコメイドの遠隔耳舐め魔法（2026-12-02。girls/stage4/earLick.js）：なめられている耳から、口の拘束と同じ録音
-  //   2026-12-03：双子は 2 人で片耳ずつ（combat.bmLick2）。両耳そろうと、真ん中の「くちゅくちゅ」も少し重なる
-  if (!clock.paused && !combat.defeated && (combat.bmLick?.phase === 'lick' || combat.bmLick2?.phase === 'lick')) {
-    for (const L of [combat.bmLick, combat.bmLick2]) {
-      if (L?.phase !== 'lick') continue;
-      if (L.both || L.side === 'R') right = 1;
-      if (L.both || L.side === 'L') left = 1;
-    }
-    if (isStereo(combat)) center = Math.max(center, 0.35);
-    const d = lickDeep(combat);   // 2026-12-03：継続の段 3 から、真ん中の「くちゅくちゅ」も重なる（段ほど大きく）
-    if (d >= 3) center = Math.max(center, 0.3 * (d - 2));
-  }
-  const level = B.audio.kissBindGain;
-  audio.setStream('kissBindRight', 'assets/stream/kissBindRight.mp3', right * level);
-  audio.setStream('kissBindLeft', 'assets/stream/kissBindLeft.mp3', left * level);
-  audio.setStream('kissBindCenter', 'assets/stream/kissBindCenter.mp3', center * level);
-}
 
 // 敵を調べる（右クリック・V キー）。開いている間はゲームの時間を止める
 let inspectOpen = false;
@@ -640,16 +605,6 @@ function spatialAudioOptions(tx, ty) {
   return spatialFor(dx, dy, hero.dir, B.spatial);   // 2026-12-02：距離と耳元（横の隣は、耳のすぐそばで）
 }
 
-// ---- 重ねたキスの音（2026-11-28。素材は assets/se/kissLayer01〜13・lipSmack。出典は assets/CREDITS.md）----
-//   ランダムに選んだキスの音 3 つを 0・145・310 ミリ秒で鳴らし、190 ミリ秒にリップスマックを重ねる。
-//   連続キス（double）は、さらに 2 つ（420・610 ミリ秒）。再生速度は、毎回ゆらぐ（audio.playSE のピッチのゆらぎ）
-const KISS_LAYER_IDS = Array.from({ length: 13 }, (_, i) => `kissLayer${String(i + 1).padStart(2, '0')}`);
-function playKissLayer({ pan = 0, vertical = 0, behind = false, gain = 1, double = false, dry = false, clear = false, dist = null, near = 0 }) {
-  const ids = [...KISS_LAYER_IDS].sort(() => Math.random() - 0.5);
-  const at = [0, 0.145, 0.31, ...(double ? [0.42, 0.61] : [])];
-  at.forEach((t, i) => later(t, () => audio.playSE(ids[i], { pan, vertical, behind, dry, clear, dist, near, gain: gain * (0.8 + Math.random() * 0.35) })));
-  later(0.19, () => audio.playSE('lipSmack', { pan, vertical, behind, dry, clear, dist, near, gain: gain * 0.85 }));
-}
 // 吸った数字（drain：吸った子）：その子のチャームポイントの絵が出ていれば、ドット絵（主人公の頭の上）ではなく、絵の上に（2026-11-23）
 //   絵は数字より少し遅れて出ることがあるので、数字が出る瞬間に場所を決める
 combat.on('fx', (e) => {
@@ -716,28 +671,8 @@ combat.on('anim', ({ unit, tag, delay = 0 }) =>
     view.bounce?.(/^(skill|charm|bind|beg)/.test(tag) ? 1 : /^(attack|hit|bound)/.test(tag) ? 0.7 : 0.4);   // 胸・お尻がはずむ（2026-11-30）
   })
 );
-//   ear（2026-11-29）：'L'・'R'。耳元で、その耳からだけ（真横に振り切り・響きなし・こもらせない）。左右から当たった遠距離攻撃 など
-combat.on('se', ({ id, tx, ty, pan = null, ear = null, delay = 0, behind = false, gain = 1, ally = false, params = {}, exact = false, clear = false, layered = false }) =>
-  later(delay, () => {
-    const earAt = ear ? { pan: ear === 'R' ? 1 : -1, vertical: 0, behind: false, dry: true, clear: true, dist: 1, near: 1 } : null;   // 耳元（2026-12-02：立体定位の near）
-    if (id === 'kissLayer') {   // 重ねたキスの音。pan があれば、その耳の側から（耳拘束）
-      const at = earAt ?? (pan != null ? { pan, vertical: 0, behind: false } : spatialAudioOptions(tx, ty));
-      playKissLayer({ ...at, gain, double: Boolean(params?.double) });
-      return;
-    }
-    if (!layered) playSeLayers(id, earAt ? undefined : tx, earAt ? undefined : ty, gain, params);   // 演出の強化：大事な音に、音と揺れ・光を重ねる（data/seLayers.js）
-    const position = earAt ?? (pan != null ? { pan, vertical: 0, behind: false } : spatialAudioOptions(tx, ty));   // pan：その耳の側から（遠距離攻撃の残響 など）
-    audio.playSE(id, {
-      ...position,
-      gain,
-      ally,
-      params,
-      exact,
-      clear: clear || Boolean(earAt),
-      behind: behind || position.behind
-    });
-  })
-);
+// 効果音・キスの音・録音の受け口（ui/gameAudio.js）
+const { updateKissBindStreams } = installGameAudio({ B, combat, exploration, audio, clock, later, spatialAudioOptions, charmStrikeActive: () => charmStrike.active, fxHandle: (e) => battleFx.handle(e) });
 combat.on('log', (kind, params) => floatLog.pushKind(kind, params));
 // 拘束中、ドレインパルスごとに、その子の絵の上へ「-N EXP」
 // 見せつけの誘い：その子の一枚絵が浮かび、見せつけた部位が「触って？」と手招きする
@@ -896,22 +831,6 @@ combat.on('bindDrainPopup', ({ unit, exp, mp, pressing, soft }) => {
   boundCharm.suck(unit, soft ?? 0.5);   // 柔らかさで変わる、吸い上げの波形
   effects.softEdgeOnPulse(soft ?? 0, combat.theme(unit));
 });
-// ---- キス攻撃の録音（キス・バキューム）。技が終わったらフェードで止める ----
-const kissHandles = new Map();
-combat.on('kissSound', ({ phase, perf, kind, unit }) => {
-  if (phase === 'start') {
-    const pos = spatialAudioOptions(unit.tx, unit.ty);
-    const handle = kind === 'vacuum'
-      ? audio.playHandle('vacuumSample', { pan: pos.pan, near: pos.near ?? 0, vertical: pos.vertical ?? 0, dist: pos.dist ?? null, gain: 1, offset: 'random', loop: true, fadeIn: 0.25 })
-      : audio.playHandle('kissSample', { pan: pos.pan, near: pos.near ?? 0, vertical: pos.vertical ?? 0, dist: pos.dist ?? null, gain: 1, offset: 0 });
-    if (handle) kissHandles.set(perf, { handle, kind });
-    return;
-  }
-  const cur = kissHandles.get(perf);
-  if (!cur) return;
-  kissHandles.delete(perf);
-  cur.handle.fade(cur.kind === 'vacuum' ? B.audio.vacuumFadeSec : 0.8);
-});
 // 耳拘束（combatEarLock.js）：キスのたびに、画面のその耳の側へキスマーク。キス小悪魔のバキュームは、吸い付いている間ずっと録音が鳴る
 combat.on('earKissMark', ({ side }) => {
   const W = B.render.logicalWidth;
@@ -937,33 +856,9 @@ combat.on('bodyMark', ({ attr, power = 1, motion, n = 1 }) => {
   }
 });
 combat.on('screenKissMark', ({ n = 1, scale = 1 }) => { if (atBase()) return; for (let i = 0; i < n; i++) kissMarks.stamp({ scale }); });   // 拠点では押さない（遅れて届いたもの）   // scale：正面からの遠距離攻撃は大きい
-const earVacuumHandles = new Map();
-combat.on('earLockSound', ({ phase, id, side, pan = null }) => {
-  if (phase === 'start') {
-    const h = audio.playHandle('vacuumSample', { pan: pan ?? (side === 'R' ? 1 : -1), near: 1, dist: 1, gain: 1, offset: 'random', loop: true, fadeIn: 0.25 });   // 耳に吸い付いている：耳元（2026-12-02）
-    if (h) earVacuumHandles.set(id, h);
-    return;
-  }
-  const h = earVacuumHandles.get(id);
-  if (phase === 'pan') { h?.setPan?.(pan ?? 0); return; }   // 向きを変えた：録音の左右も動く
-  if (h) { earVacuumHandles.delete(id); h.fade(B.audio.vacuumFadeSec); }
-});
 combat.on('drainPulse', ({ strength = 1, delay = 0 }) =>
   later(delay, () => drainFx.pulse(strength))
 );
-// 演出の強化：大事な音に、別の音を重ね、画面を揺らし・光らせる（data/seLayers.js）
-function playSeLayers(id, tx, ty, gain, params) {
-  const L = SE_LAYERS[id];
-  if (!L) return;
-  for (const [lid, lg, ld] of L.layers ?? []) combat.emit('se', { id: lid, tx, ty, gain: gain * lg, delay: ld, params, layered: true });
-  const hero = exploration.hero;
-  const near = tx == null || !hero || Math.max(Math.abs(tx - hero.tx), Math.abs(ty - hero.ty)) <= SE_LAYER_NEAR;
-  if (!near) return;
-  // チャームポイントで直接責められているあいだは、衝撃を小さく（2026-11-28。ハートとやわらかさで見せる）
-  const softK = charmStrike.active ? 0.3 : 1;
-  if (L.shake) battleFx.handle({ type: 'shake', power: L.shake * Math.min(1.5, gain) * softK });
-  if (L.flash) battleFx.handle({ type: 'flash', color: L.flash[0], alpha: L.flash[1] * softK, life: 0.3 });
-}
 // 敵が吸い取った経験値のポップアップ。続けざまのヒットは短い間まとめて1つにする。
 // 量が多いほど大きく、濃いピンクになる（基準は主人公の今のレベルの必要EXP）
 const pendingExpPopups = new Map();

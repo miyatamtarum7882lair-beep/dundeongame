@@ -670,6 +670,12 @@ const TOP_KINDS = new Set(['damage', 'callout', 'bubble', 'expGain']);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const range = (v, lo, hi) => (Array.isArray(v) ? rand(v[0], v[1]) : (v ?? rand(lo, hi)));
 const MAX_ITEMS = 240;
+// 粒の予算（2026-12-04）：画面に生きている粒（burst・swirl・flow・particles など）がこれに近づくと、新しい演出の粒を減らす（重く・見づらくならないように）
+//   budgetFrom 割を越えたら減らし始め、上限で minMul 倍まで。消すのではなく、新しい分を控えめに（音の重なりの抑えと同じ考え）
+const PARTICLE_BUDGET = { max: 2400, from: 0.55, minMul: 0.2 };
+// 上限を越えたとき、先に消してよい飾り（数字・ふきだし・予告は残す）
+const EVICT_FIRST = new Set(['motes', 'particles', 'swirl', 'flow', 'cloud', 'ring', 'sparkle', 'impact', 'speedLines', 'breath', 'fog', 'flash', 'glyph', 'beam', 'slash']);
+const partsOf = (it) => (Array.isArray(it.parts) ? it.parts.length : 0);
 // 一度に出ている文字・吹き出しの上限（2026-12-02。被りすぎて主人公が見えなくならないように）
 const CROWD = { callouts: 5, bubbles: 3 };
 
@@ -699,12 +705,32 @@ export class BattleFx {
 
   // 粒子の数。演出を控えめにする設定では減らす
   n(count) {
-    return Math.max(1, Math.round((count ?? 8) * (this.reduced ? 0.4 : 1)));
+    return Math.max(1, Math.round((count ?? 8) * (this.reduced ? 0.4 : 1) * this.budgetMul()));
+  }
+
+  /** 生きている粒の数（items の parts の合計。push・update で数え直す） */
+  liveParts() {
+    return this.partCount ?? 0;
+  }
+
+  /** 粒の予算からの倍率：混んでいるほど、新しい演出の粒を減らす（1 〜 minMul） */
+  budgetMul() {
+    const P = PARTICLE_BUDGET;
+    const live = this.liveParts();
+    const from = P.max * P.from;
+    if (live <= from) return 1;
+    return Math.max(P.minMul, 1 - (1 - P.minMul) * Math.min(1, (live - from) / (P.max - from)));
   }
 
   push(item) {
-    if (this.items.length >= MAX_ITEMS) this.items.shift();
+    if (this.items.length >= MAX_ITEMS) {
+      // 上限：いちばん古い飾りから消す（数字・ふきだし・予告は、なるべく残す）
+      const k = this.items.findIndex((it) => EVICT_FIRST.has(it.kind));
+      const [gone] = this.items.splice(k >= 0 ? k : 0, 1);
+      this.partCount = Math.max(0, (this.partCount ?? 0) - partsOf(gone));
+    }
     this.items.push(item);
+    this.partCount = (this.partCount ?? 0) + partsOf(item);
   }
 
   // ワールド座標 → 画面の論理座標
@@ -1064,6 +1090,7 @@ export class BattleFx {
 
     for (const it of this.items) it.age += dtSec;
     this.items = this.items.filter((it) => it.age < it.life);
+    this.partCount = this.items.reduce((a, it) => a + partsOf(it), 0);   // 粒の予算（budgetMul）
     for (const w of this.washes) w.age += dtSec;
     this.washes = this.washes.filter((w) => w.age < w.life);
     for (const it of this.screen) it.age += dtSec;

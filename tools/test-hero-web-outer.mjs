@@ -98,6 +98,7 @@ const put = (t, id, dx, dy = 0) => { const q = t.exp.freeNear(t.hero.tx + dx, t.
   assert.equal(t.p.rareEquip, null, '持っていたものも、外れる');
   const laps0 = lapsDone(t.p, 'nekoMaid', B);
   const g = put(t, 'nekoMaid', -1);
+  t.c.spillMouthPass = () => null;   // 口移し（そばの子へ渡す。確率）は外す：拾った子が、そのまま飲む（2026-12-04：ときどき落ちていた）
   t.c.spillPick(g, s);
   assert.equal(lapsDone(t.p, 'nekoMaid', B), laps0 + 1, '拾った子のウェブが 1 周分進んだ');
   assert.equal(t.p.rareSkills.rareBlade, false, 'もう戻らない（ウェブで開き直す）');

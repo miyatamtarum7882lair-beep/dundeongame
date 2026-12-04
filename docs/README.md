@@ -1,0 +1,83 @@
+# docs の目次（2026-12-04）
+
+設計メモの一覧です。「日付」はそのメモを最後に更新した日（git）。
+数値は、どのメモでも `balance.js の ◯◯`（`B.◯◯`）と書いてあります。2026-12-04 から、中身は `src/data/balance/*.js` に分かれています（`B` の使い方は同じ）。
+
+## いまの方針
+
+| メモ | 中身 | 日付 |
+|---|---|---|
+| [rework-plan.md](rework-plan.md) | 作り直しの方針（敵の女の子・ドット絵・スキルウェブ・RP）。新しいチャットへの引き継ぎ | 2026-12-01 |
+| [webgl-plan.md](webgl-plan.md) | 描画を WebGL へ移す計画（絵は Canvas 2D、遠近の貼り付けだけ GPU） | 2026-12-04 |
+
+## 実装済みのしくみ（コード・数値・テストの場所つき）
+
+### 戦闘・責め
+| メモ | 中身 | 日付 |
+|---|---|---|
+| [limit.md](limit.md) | 我慢の二重底「限界」 | 2026-12-01 |
+| [burst.md](burst.md) | 暴発と、絶頂の溜め | 2026-11-20 |
+| [harvest.md](harvest.md) | 最後まで搾り取る（倒れたあとの収穫） | 2026-11-30 |
+| [spill.md](spill.md) | まき散らし（踏みこぼし・こぼれ技） | 2026-11-30 |
+| [ear-lock.md](ear-lock.md) | 耳拘束 | 2026-11-28 |
+| [pair-rub.md](pair-rub.md) | こすり合わせ | 2026-11-29 |
+| [direction.md](direction.md) | 攻撃の向き | 2026-11-29 |
+| [shots.md](shots.md) | リアルタイムの遠距離攻撃・沼・結界のウェブ | 2026-12-01 |
+| [skill-kinds.md](skill-kinds.md) | 技の種類 | 2026-12-01 |
+| [escalation.md](escalation.md) | 子ごとの技のテコ入れ（第 3 段） | 2026-11-30 |
+| [enemy-scheme.md](enemy-scheme.md) | 敵の意地悪な作戦 | 2026-11-29 |
+| [tactics.md](tactics.md) | 新しい手（戦術） | 2026-11-30 |
+| [sense-share.md](sense-share.md) | NPC との感覚共有 | 2026-11-30 |
+| [threat.md](threat.md) | 緊迫感（画面の外の気配） | 2026-11-30 |
+| [traps.md](traps.md) | 床のトラップ | 2026-11-19 |
+| [ai-conflicts.md](ai-conflicts.md) | 敵の行動 AI の競合と、行動予告の確かめ | 2026-11-30 |
+
+### 成長・デバフ
+| メモ | 中身 | 日付 |
+|---|---|---|
+| [skill-web.md](skill-web.md) | スキルウェブ（スキルツリー・目覚めをまとめたもの） | 2026-11-29 |
+| [debuffs.md](debuffs.md) | 永続デバフと状態異常（3 つの層） | 2026-11-24 |
+
+### 世界・見た目・音
+| メモ | 中身 | 日付 |
+|---|---|---|
+| [areas.md](areas.md) | 世界の作り込み（第 4 段） | 2026-11-30 |
+| [map-look.md](map-look.md) | マップの見た目 | 2026-11-29 |
+| [se-master.md](se-master.md) | 効果音の仕上げ（すべての SE が通る段） | 2026-11-29 |
+| [sprite-prompts.md](sprite-prompts.md) | ドット絵の依頼文（プレイヤー・仲間） | 2026-12-03 |
+
+## 案（確認用・まだ実装していないもの）
+
+一部は、あとで実装に移っています（実装したものは、上の「実装済み」のメモに書いてあります）。
+
+| メモ | 中身 | 日付 |
+|---|---|---|
+| [new-systems-1201.md](new-systems-1201.md) | 戦闘のしくみを変える新しいシステム案 | 2026-12-01 |
+| [new-ideas-1130.md](new-ideas-1130.md) | 新しいアイデア集（3・4・8・14・47 は [tactics.md](tactics.md) で実装済み） | 2026-11-30 |
+| [girl-web-escalation.md](girl-web-escalation.md) | 女の子の技のテコ入れ：設計案 | 2026-11-30 |
+| [hame-ideas.md](hame-ideas.md) | ハメの追加案 | 2026-11-30 |
+| [sense-share-ideas.md](sense-share-ideas.md) | 感覚共有のアイデア集 | 2026-11-30 |
+
+## 古い記録（いまの作りとは違うところがある）
+
+| メモ | 中身 | 日付 |
+|---|---|---|
+| [skill-revamp-plan.md](skill-revamp-plan.md) | 技の刷新案（作り直しより前） | 2026-11-12 |
+| [fixes-1130.md](fixes-1130.md) | 2026-11-30 第 1 段の直しの記録 | 2026-11-30 |
+
+## フォルダ
+
+| フォルダ | 中身 |
+|---|---|
+| [girls/](girls/) | 女の子ごとのキャラ設計書（`<子のID>.md`） |
+| [stage1/](stage1/)・[stage2/](stage2/)・[stage3/](stage3/)・[stage4/](stage4/) | ステージごとの設計 |
+| [new-stage4/](new-stage4/) | ステージ 4（屋敷）の作り直しの設計 |
+
+## 確かめる道具
+
+| コマンド | 中身 |
+|---|---|
+| `npm run test:logic` | ロジックのテスト（`tools/run-tests.mjs`。`tools/test-*.mjs` をすべて） |
+| `npm run smoke` | 実際のゲームをブラウザで起動して、タイトル → 拠点 → 設定 → 全ステージを歩き、エラーが無いか確かめる（`tools/smoke-browser.mjs`。画面は `tools/out/smoke/`） |
+| `npm run sim` | バランスのシミュレーター（`tools/simulate.mjs`。既定は Lv5000） |
+| `node tools/check-free-names.mjs <ファイル>` | `main.js` から切り出したファイルが、`main.js` の変数を渡し忘れていないか |

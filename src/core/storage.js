@@ -222,7 +222,10 @@ export function loadSave() {
   }
 }
 
+let saveLocked = false;   // 読み込んだセーブに差し替えたあとは、このページでは保存しない（再読み込みで反映。閉じるときの保存で上書きしないように）
+
 export function saveNow(save) {
+  if (saveLocked) return false;
   try {
     // 回想部屋の模擬戦中は、始める前の状態を保存しておく（模擬戦の結果は残さない）
     if (save.sandboxBackup) {
@@ -275,11 +278,24 @@ export function freshDreamHero(save) {
   return save.currentRun.hero;
 }
 
-// バックアップ用
+// バックアップ用（2026-12-04：設定の「セーブデータ」から、ファイルに書き出す・読み込む）
 export function exportSaveText(save) {
-  return JSON.stringify(save, null, 2);
+  // 回想部屋の模擬戦中は、始める前の状態（保存されるのと同じもの）を書き出す
+  const data = save.sandboxBackup ? JSON.parse(save.sandboxBackup) : save;
+  return JSON.stringify(data, null, 2);
 }
 
+/** ファイルの中身を、今の版のセーブにする。セーブでなければ、理由つきで投げる */
 export function importSaveText(text) {
-  return deepMerge(saveSchema, migrate(JSON.parse(text)));
+  let data;
+  try { data = JSON.parse(text); } catch { throw new Error('セーブデータのファイルではありません（読めない形式）'); }
+  if (!isPlainObject(data) || !isPlainObject(data.persistent) || !isPlainObject(data.currentRun)) throw new Error('セーブデータのファイルではありません（中身が違う）');
+  return deepMerge(saveSchema, migrate(data));
+}
+
+/** 読み込んだセーブに差し替える（このあと、ページを読み込み直す）。このページでは、もう保存しない */
+export function replaceSave(next) {
+  localStorage.setItem(SAVE_KEY, JSON.stringify(next));
+  saveCharmPointsNow(next.persistent?.charmPoints ?? {});
+  saveLocked = true;
 }
