@@ -3,3 +3,5 @@ dist
 .env*
 !.env.example
 release
+# スプライトの元絵（npm run sprite の入力）。2026-12-04 から git では記録しない（手元・OneDrive にだけ置く）
+work/

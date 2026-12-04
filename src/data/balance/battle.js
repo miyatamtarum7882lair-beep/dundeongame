@@ -1,0 +1,753 @@
+// File: src/data/balance/battle.js
+// balance.js の一部（2026-12-04 に分けた）：戦闘（拘束・絶頂・技・連携など）。すべての暫定値は B に集まる（data/balance.js が組み立てて凍らせる）
+import { STAGE1B_SKILL_NUMS } from '../stage1Girls.js';
+import { STAGE2_SKILL_NUMS } from '../stage2Girls.js';
+import { STAGE3_SKILL_NUMS } from '../stage3Girls.js';
+import { STAGE4_SKILL_NUMS } from '../stage4Girls.js';
+
+export const BATTLE = {
+  // ---- 戦闘 ----
+  battle: {
+    levelDiffRate: 0.06,
+    guardMul: 0.5,
+    guardEvade: 0.15,          // 防御中の、回避できる技への回避率の上乗せ
+    beatSec: 0.2,
+    baseWeights: { move: 3, attack: 3, bind: 2, special: 1, idle: 0.6 },   // idle: 何もしない（様子見）
+    comboChance: 0.75,         // 連携技を次の行動で使う確率
+    meleeSpecialMul: 2.5,      // 隣でしか使えない必殺技は、隣にいるとき、これだけ選ばれやすい
+    idleTalkChance: 0.4,       // 敵が様子見したとき、台詞を言う確率
+    // 夢の中の勇者：1 レベルは need + needPerLevel ×（レベル - 1）の経験値（Lv1000 で約 4 万・Lv5000 で約 20 万）。一度に 1 万、2 万と吸われる重さ。
+    //   feel：釣り合いの単位。吸われる量・倒したときの経験値・敵の育ち方は、この小さな単位で調整してあり、
+    //   「本物の必要経験値 ÷ feel の必要経験値」倍（damage.js の expScale）に換算して、主人公の経験値に効かせる。
+    //   吸われて下がるほど 1 レベルが軽くなり、坂を転げ落ちるように下がっていく。ref は、演出と種族の伸びの基準にする「feel 単位のひとかたまり」
+    exp: { base: 12, perEnemyLevel: 6, need: 45, needPerLevel: 40, ref: 300, feel: { need: 12, needPerLevel: 0.1 } },
+    levelUp: { hp: 1, mp: 1, healRate: 0.1 },   // レベルは「勇者の力の残り」。最大MPはレベル 1 ごとに +1（100 ごとに +100。吸われて下がると減る）。最大HPは増えない（healRate は、上がったとき 1 回だけ）
+    nonBindPowerMul: 1.5,   // 拘束技以外（通常・特殊）の技の威力
+    mpZeroCapture: true,    // 拘束技以外で MP が 0 になると、その子に拘束されて絶頂する
+    heroLevelMax: 9999,     // 主人公のレベルの上限
+    drainPerEnemyLevel: 0.012, // 敵のレベル 1 ごとに、ドレインの基礎値が +1.2%（Lv51 で ×1.6）
+    drainLevelMulMax: 3.0,     // 上限（Lv168 あたりで ×3）
+    // 2026-12-03：我慢の削り方を、なだらかに（経験値のドレインは上のまま）。mpLevelCurve：敵のレベルの伸び（drainLevel.enemyLevelMpMul）・
+    //   mpWebSoft：スキルウェブの伸び（×m → 1 + ln(m)·mpWebSoft。drainLevel.softWebMul）
+    mpLevelCurve: { max: 3.0, scale: 260 },
+    mpWebSoft: 1.0,
+    // 2026-11-27：MP は「我慢」になった（画面の言葉だけ。コードとセーブの名前は mp のまま）。我慢は削られるだけで、敵には渡らない
+    //   （敵が育つのは、吸った経験値の分だけ）。経験値を吸う技（expRate）は、経験値を直接吸う
+    mpDrainBase: 140,       // MP の吸収の基礎値（300 → 180 → 140：拘束の外でも、技で MP が尽きると果てるので、さらに緩やかに）。吸われる MP は「この値 × 各技の割合」（主人公の最大MP・レベルには比例しない）
+    drainPulseMaxLevels: 2,    // 1 回の吸い上げ（パルス）で失うのは、レベル 2 段ぶんの経験値まで（絶頂の外。combatClimax.drainHeroExp）
+    expDrainOutsideMul: 0.4,   // 絶頂の外で吸われる経験値の倍率（絶頂の外は抑えめ。絶頂でまとめて吸われる）
+    // 間隔のあるパルス（拘束のリズム・技で果てるシーン）は、間隔に応じて上限が変わる：4 段 × 間隔 ÷ drainPulseRefSec
+    drainPulseRefSec: 1.8,
+    drainPulseLevelsRange: [1, 12],   // 間隔に応じた上限の、いちばん少ない・多い段数
+    drainPulseFocusMul: 3,            // 経験値ドレインが主体の技（経験値を吸う割合が MP より多い）は、絶頂の外でも上限 ×3
+    drainPulseClimaxMul: 30,          // 絶頂の最中は、上限を 30 倍に（たくさん吸われる。絶頂の外の上限を下げた分）
+    drainPulseClimaxMax: 150,         // 絶頂の最中の上限（1 回で 150 段まで）
+    // ドレインの上限は、冒険を始めたレベルに比例（2026-11-20）：上の段数は、始めたレベルが refLevel のときの値。
+    //   始めたレベル ÷ refLevel 倍（minMul〜maxMul）。Lv1000 なら 0.2 倍（絶頂の最中 30 段まで）、Lv9999 なら 約 2 倍（約 300 段まで）。どれだけ少なくても 1 段
+    drainCapByStartLevel: { refLevel: 5000, minMul: 0.01, maxMul: 2 },
+    expDrainBase: 100,      // 経験値の吸収の基礎値。吸われる量は「この値 × 各技の割合 × 重なる堕落の倍率」（レベルによる換算はしない）
+    regenRate: 0.01,
+    hpToMpRate: 0.6,
+    climaxHpMul: 0.3,     // 絶頂中の打撃で減る HP の倍率（緩やかに）        // 絶頂以外の打撃は HP を減らさず、最大HP比 × この率 の MP を奪う
+    touch: { mpRate: 0.08, expRate: 0.05 }
+  },
+  enemy: {
+    // 敵の HP：hpBase ×（1 + 階ごとの増え幅 ×（階 − 1））。増え幅はステージごと（dungeon.hpPerFloor。階の少ないステージほど大きい）。
+    //   レベルでは増えない（主人公の攻撃力は weapons.*.attack。攻撃力 55 なら、HP 120 の子は 3 回で倒れる）
+    hpBase: 100,
+    levelUpHeal: 0.03,        // 吸って育ったとき、1 レベルごとに最大 HP のこれだけ回復（最大 HP は増えない）。2026-11-21：0.05 → 0.03
+    levelUpHealCap: 0.12,
+    levelPopupStep: 100,      // 女の子のレベルが上がったポップアップ・音は、この区切り（Lv100・200・……）を越えたときだけ     // 1 回の育ちで回復するのは、最大 HP のこれだけまで（一気に何十レベルも上がっても、全快しない）
+    expBase: 30,
+    expPerLevel: 12,
+    absorbExpMultiplier: 2,
+    climaxHealRate: 0.5,      // 主人公が絶頂したとき、絶頂させた子が最大 HP のこれだけ回復
+    specialUnlockDrain: 50
+  },
+  // 技の数値
+  skills: {
+    normalAttack: { hpRate: 0.11, range: 1 },
+    kissAttack: { hpRate: 0.10, mpRate: 0.05, range: 1 },
+    pafuAttack: { hpRate: 0.12, mpRate: 0.04, range: 1 },
+    hipAttack: { hpRate: 0.14, range: 1 },
+    footRubAttack: { hpRate: 0.09, mpRate: 0.04, range: 1 },
+    levelDrainKiss: { mpRate: 0.12, range: 1 },
+    onechanPafu: { mpRate: 0.12, range: 1 },
+    backRub: { mpRate: 0.12, range: 1 },
+    footRub: { mpRate: 0.10, range: 1 },
+    footStomp: { mpRate: 0.10, hpRate: 0.04, range: 1 },
+    blowKiss: { mpRate: 0.08, range: 4, allyCharm: 8 },
+    pinkBreath: { mpRate: 0.06, hpRate: 0.03, range: 1, allyCharm: 12 },
+    deepDrainKiss: { mpRate: 0.18, range: 4, windup: true },
+    foxPounce: { hpRate: 0.16, mpRate: 0.08, range: 3, windup: true },
+    sexyPose: { mpRate: 0.04, range: 3, allyCharm: 10, windup: true },
+    drainBerochu: { expRate: 0.05, range: 1, windup: true, allyCharm: 18 },
+    // ---- シーフちゃん（docs/girls/thiefChan.md）----
+    thiefPick: { hpRate: 0.08, mpRate: 0.06, range: 1 },                     // スリ
+    thiefBackHold: { mpRate: 0.12, range: 1 },                               // 背面ホールド
+    thiefSpillHold: { mpRate: 0.1, range: 1 },                               // 背後から抜き取る（こぼれ拘束）
+    thiefKiss: { mpRate: 0.09, range: 3, evade: 0.25, allyCharm: 10 },       // 心盗みの投げキッス
+    thiefPeek: { mpRate: 0.07, range: 3, evade: 0.2, allyCharm: 14 },        // 谷間のお宝ちらり見せ
+    thiefShadow: { mpRate: 0.08, range: 4, evade: 0.1, backBonus: 1.3 },     // 忍び足の背後取り（ツリー）
+    thiefSig: { mpRate: 0.16, range: 1, evade: 0.15, allyCharm: 12 },        // 胸の目隠しスリ（看板の技）
+    thiefUltHold: { mpRate: 0.3, range: 1 },                                 // 全搾りの背面ホールド（最上位技）
+    thiefUltHeart: { mpRate: 0.34, expRate: 0.04, range: 5, windup: true, evade: 0.1, allyCharm: 30 },   // 大怪盗のハート泥棒（最上位技）
+    // ---- キス小悪魔（docs/girls/kissDevil.md）----
+    kissPeck: { hpRate: 0.06, mpRate: 0.06, range: 1 },                                  // ちゅっ
+    kissHug: { mpRate: 0.12, range: 1 },                                                  // 抱きしめキス
+    kissTriple: { mpRate: 0.1, range: 4, evade: 0.35, allyCharm: 8 },                     // 投げキッス三連射（横によければ避けられる）
+    kissHoming: { mpRate: 0.08, range: 6, evade: 0.1, allyCharm: 8 },                     // どこまでも追いかけキス（ツリー）
+    kissVacuum: { mpRate: 0.26, expRate: 0.03, range: 1 },                                // 深吸いバキュームキス（動けない主人公にだけ）
+    kissRain: { range: 5 },                                                               // 降りそそぐキスの雨（看板の攻め）
+    kissAsk: { mpRate: 0.1, range: 3, evade: 0.2, allyCharm: 16 },                        // 「キスしてほしい？」（ツリー・誘い）
+    kissPrison: { mpRate: 0.18, range: 4, windup: true, evade: 0.1, allyCharm: 24 },      // 閉じこめる、くちびるの檻（最上位技）
+    kissSoul: { mpRate: 0.5, expRate: 0.06, range: 1 },                                  // 魂まで吸うバキュームキス（最上位技）
+    kissStorm: { range: 5 },                                                              // キスの大嵐（最上位技）
+    // ---- ももちゃん（docs/girls/peachGal.md）----
+    peachRub: { hpRate: 0.05, mpRate: 0.07, range: 1 },                                   // すりすり
+    peachCushion: { mpRate: 0.12, range: 1 },                                             // ももクッション
+    peachSwing: { mpRate: 0.08, range: 3, evade: 0.25, allyCharm: 14 },                   // ももふりふりアピール
+    peachMist: { range: 3 },                                                              // 甘い残り香ばらまき（ツリー）
+    peachBeg: { mpRate: 0.1, range: 3, evade: 0.1, allyCharm: 18 },                       // 負けちゃお♡のおねだり（誘い）
+    peachHurricane: { range: 4 },                                                         // ももの香りの大旋風（看板の攻め）
+    peachDive: { mpRate: 0.36, expRate: 0.04, range: 3, windup: true, evade: 0.1, allyCharm: 24 },   // だいすき全力ダイブ（最上位技）
+    peachTempest: { range: 5 },                                                           // ももの香りの大嵐（最上位技）
+    peachTogether: { mpRate: 0.5, expRate: 0.06, range: 3, windup: true, evade: 0.05, allyCharm: 30 }, // ふたりで負けよ♡のおねだり（最上位技）
+    // ---- メイドさん（docs/girls/jitoMaid.md）----
+    maidStepOn: { hpRate: 0.07, mpRate: 0.06, range: 1 },                                  // お足元の確認
+    maidKnee: { mpRate: 0.12, range: 1 },                                                   // 膝ぐりぐり
+    maidReport: { mpRate: 0.06, range: 4, evade: 0.2 },                                     // 弱点の観察記録、読み上げ
+    maidZone: { mpRate: 0.08, range: 3, evade: 0.25, allyCharm: 14 },                       // ちらり絶対領域
+    maidTrip: { mpRate: 0.07, hpRate: 0.04, range: 3, evade: 0.15 },                        // 先回りの足払い（ツリー）
+    maidSig: { range: 5 },                                                                  // 本日の弱点（看板の攻め）
+    maidDeclare: { range: 4 },                                                              // 「あと 3 回で、果てます」（観察 4 から）
+    maidUltLeg: { mpRate: 0.34, expRate: 0.04, range: 4, windup: true, evade: 0.1, allyCharm: 30 },   // 脚組みかえの見せつけ（最上位技）
+    maidUltKnee: { mpRate: 0.3, range: 1 },                                                 // 全力の膝ぐりぐりご奉仕（最上位技・拘束）
+    maidUltReport: { range: 5 },                                                            // 二重予告の本日の弱点（最上位技）
+    // ---- 甘やかしお姉さん（docs/girls/sweetOnee.md）----
+    sweetPat: { hpRate: 0.03, mpRate: 0.03, range: 1 },                                     // なでなで（吸う量はとても少ない）
+    sweetHold: { mpRate: 0.1, range: 1 },                                                   // 恋人つなぎ
+    sweetBeckon: { mpRate: 0.04, range: 3, evade: 0.2, allyCharm: 10 },                     // おいでおいでの手招き
+    sweetHeart: { mpRate: 0.06, range: 4, evade: 0.25, allyCharm: 14 },                     // 指先ハートの贈りもの
+    sweetDrain: { mpRate: 0.4, expRate: 0.05, range: 1 },                                   // とろとろ甘やかしドレイン（安心 80 から）
+    sweetRest: { mpRate: 0.06, range: 3, evade: 0.1, allyCharm: 18 },                       // 「もう、休みましょう？」（誘い）
+    sweetSig: { range: 4 },                                                                 // よしよしの子守唄（看板の攻め）
+    sweetSpot: { range: 3 },                                                                // 偽の休憩所（ツリー）
+    sweetUltPat: { mpRate: 0.3, range: 3, windup: true, evade: 0.1, allyCharm: 30 },        // 極上の手のなでなで（最上位技）
+    sweetUltHug: { mpRate: 0.62, expRate: 0.07, range: 1 },                                 // ぜんぶ受けとめる抱擁（最上位技）
+    sweetUltLull: { range: 5 },                                                             // 二重のよしよし子守唄（最上位技）
+    // 子ごとの技の数値は、作り直し（docs/rework-plan.md）で外した。新しい子の技は、ここに足す
+    // evade: 基本の回避率 / backBonus: 背後からだと吸収が増える / bonusWhen: 主人公がその状態だと吸収が増える
+    ...STAGE1B_SKILL_NUMS,   // ステージ 1 の後半の 5 人（data/stage1Girls.js）
+    ...STAGE2_SKILL_NUMS,    // ステージ 2 の 10 人（data/stage2Girls.js）
+    ...STAGE3_SKILL_NUMS,    // ステージ 3 の 15 人（data/stage3Girls.js）
+    ...STAGE4_SKILL_NUMS,    // ステージ 4 の 16 人（data/stage4Girls.js）
+  },
+  // 最上位技：上位技が「改」になり、その子のレベルが minLevel 以上で使ってくる
+  ultimate: {
+    minLevel: 50,
+    advancedEvolveUses: 3,  // 上位技は、これだけ使うと「改」になる
+    weightMul: 1.6,         // 使える技の中で、選ばれやすさ
+    cooldownTurns: 7,       // 同じ子が次に使えるまで
+    charmTurns: 3,          // 受けたあと「魅了」
+    bindChance: 0.8,        // 受けたあと、そのまま抱きつかれて拘束される確率
+    bindDrainMul: 2.2,      // そのあとの拘束で吸われる量
+    condGain: 3,            // 受けたあと、その子の蓄積デバフがどっと溜まる
+    resistDrop: 2           // 受けたあと、その部位の耐性が下がる（永続）
+  },
+  // 後半10体の専用の仕組み（enemyTraits.js）
+  traits: {
+    gazeMax: 3,                 // むちむち小悪魔：視線ロックがこの値で動けなくなる（その隙にヒップアタック。rework.curvy）
+    sweetDeal: { mp: 0.35, hp: 0.2, resistDrop: 1, grow: 80 },
+  },
+  // 追加18体の、敵ごとの記憶（enemyMemory.js）と専用の仕組み
+  memory: {
+    max: 5,
+    kamoDrainMul: 1.25,
+    acceptGrowExp: 60,          // 自分から受け入れたとき、その子が得る経験値（ご褒美の罠・過保護の罠など）
+    maidChorusMul: 1.35,        // メイドが2人以上で拘束すると、声をそろえて吸い上げる
+  },
+  // ずるっこ悪魔ちゃんの罠：仕掛ける範囲・消えるまでのターン数・踏んだときの蓄積
+  traps: { radius: 2, lifeTurns: 15, condGain: 1.5, max: 8 },
+  // カウントダウンの中断（「集中して中断する」を選んだとき）
+  interrupt: { base: 0.6, perLevel: 0.02, min: 0.2, max: 0.9 },
+  // 技の進化（v5）。進化した技の威力と、蓄積デバフの増え方
+  skillEvolution: { powerMul: 1.3, condMul: 1.5 },
+  // 主人公の蓄積デバフ（v4）。値はすべて仮
+  conditioning: {
+    max: 8,
+    warnAt: 3,
+    onsetAt: 5,
+    dangerAt: 7,
+    decayEveryTurns: 8,       // 発生源の敵が近くにいないと、このターン数ごとに1減る
+    floorCarry: 0,            // 次の階へ持ち越す割合（0：階が変わると、ゲージは永続段階の下限まで戻る）
+    permanentOnsets: 2,       // 別の機会での発症がこの回数で、永続段階が1つ進む（付きやすく）
+    climaxOnset: true,        // 絶頂させられると、拘束役の蓄積デバフに発症が1回刻まれる（その階で1回）
+    maxStage: 5,              // V は最終段階（その子ならではの名前と、虜の刻印の効果）
+    stageGainMul: 0.2,        // 永続段階1つごとの、ゲージの増え方の上乗せ
+    stageFloor: 1,            // 永続段階1つごとの、ゲージの下限
+    recoveryNeed: [4, 6, 8, 10, 14],  // 段階 I〜V を1つ下げるのに必要な対抗行動の回数
+    // 永続段階 V（虜の刻印）：その子が見えている間、毎ターン MP がその子へ流れ込み（その子が育つ）、見せつけが来やすい
+    stage5: { mpLeakRate: 0.03, showOffMul: 2.0 },
+    nearRange: 4,
+    bindHitGain: 1.5,         // 拘束攻撃を受けるたびに、その子専用の蓄積デバフが増える量
+    bindGainPerSec: 0.2,      // 拘束で吸われている間、その子専用の蓄積デバフが1秒ごとに増える量
+    climaxGainMul: 4,         // 絶頂中（1秒ごと）は、その子専用の蓄積デバフがこの倍率で多めに溜まる（元 2）
+    climaxStartGain: 2.5      // 絶頂した瞬間、拘束役それぞれの専用の蓄積デバフがこれだけ溜まる
+  },
+  // 力比べ（ピンク髪きつねちゃん）
+  contest: { base: 0.55, perLevel: 0.02, offBalancePenalty: 0.15, perGauge: 0.03, min: 0.15, max: 0.85 },
+  // 同じチャームポイントで重ねて拘束されているとき、ほかの部位の子の吸う量にも、その強化のこれだけが乗る
+  charmTierOthers: { drainShare: 0.6 },
+  debuffPanel: {
+    // アイコン（右上の永続デバフ・右下の状態アイコン、どちらも同じ大きさ・同じ幅）
+    iconSize: 28,
+    iconGap: 3,
+    perRow: 10,           // 1 行の数（多ければ、永続デバフは下へ・状態アイコンは上へ行を足す）
+    gap: 4,
+    maxRows: Infinity,    // 出す数の上限は無し（入りきらないときは縮めて全部出す）
+  },
+  weapons: {
+    // ステージに入る前に 1 本選ぶ（冒険の中では持ち替えない）。剣のほかは、雪辱ポイントで開放する（data/weapons.js）
+    //   attack：1 回の攻撃力（rollMin〜100% で入る）。敵の HP は enemy.hpBase（100）×階の増え幅
+    //   comboRate：攻撃が当たったとき、もう一度自分のターンになる確率（チャームポイントに触れてしまったら止まる。拳は止まらない）
+    sword: { name: '剣', attack: 35, comboRate: 0.10, chainMul: 0.15 },                  // 正面と斜め前の 3 マス。連撃が続くほど、一撃ごとに +chainMul
+    fist: { name: '拳', attack: 55, comboRate: 0.50 },                // 正面の 1 マス。触れてしまうとダメージは無いが、連撃は止まらない（さわり率は touch・data/touchTiers.js）
+    spear: { name: '槍', attack: 33, comboRate: 0.08, farMul: 1.2, pushChance: 0.5 },    // 前 3 マス ＋ 正面 2 マス先。2 マス先は ×farMul、pushChance で 1 マス押し返す
+    bow: { name: '弓', attack: 30, comboRate: 0.12, range: 6, nearMul: 0.6, farFrom: 3, farMul: 1.2 },   // 向いている方向の直線、いちばん手前の 1 体。隣は ×nearMul、farFrom マス以上は ×farMul
+    staff: { name: '杖', attack: 30, comboRate: 0.05, range: 4, splashMul: 0.5 },        // 向いている方向の直線、最初の 1 体で弾け、まわりにも ×splashMul。1 発ごとに最大MPの mpCost を使う。触れない
+    plusAttack: 4,       // 武器の +1 ごとに、攻撃力 +plusAttack（砥石で上がる）
+    rollMin: 0.85        // 1 回のダメージは、攻撃力のこの割合〜100%
+  },
+  // 階に長くいると：warnTurn で「これ以上いると危ない」と知らせ、階段の場所が分かる（explore.revealStairsTurns）。
+  //   それまで援軍は calmMul 倍の間隔（かなり抑える）。surgeTurn からは surgeMul 倍の間隔で、maxEnemies も +surgeMaxAdd
+  //   bigTurn で、階段からエリートの大物が追ってくる（主人公の居場所を知っている）
+  // 2026-12-04：援軍の間隔を 1.5 倍にしたので、長居したあとの surgeMul は 0.3 → 0.2（長居の速さは、前と同じ）
+  floorPressure: { warnTurn: 160, surgeTurn: 180, calmMul: 3, surgeMul: 0.2, surgeMaxAdd: 6, bigTurn: 220, bigLevelAdd: 10 },
+  // 敵を段階的に出す（2026-12-04。dungeon/floorWaves.js）：階の始めは、ふつうの子の holdRate（主人公から遠い子から）と強敵を待たせる（minStart 人は最初からいる）。
+  //   every ターンごとに perWave 人ずつ、見えない所から入ってくる（minPathDist 歩より遠く）。強敵は strongAfter ターンから、1 回に 1 人。
+  //   拘束・絶頂・余韻のあいだは来ない。待っている子がいるあいだは、援軍（reinforce）は来ない。ステージごとに balance.stages[id].floorWaves で上書き
+  // 2026-12-04：湧くまでを長く（前は every 14・strongAfter 45）
+  floorWaves: { enabled: true, holdRate: 0.4, minStart: 3, every: 22, perWave: 2, strongAfter: 70, holdStrong: true, minPathDist: 9 },
+  // その階でいちばん経験値を吸った子は、階段を降りても匂いを追ってくる（delayTurns ターン後、来た階段から。レベル +levelAdd）。
+  //   minDrain：これ以上吸っていないと追ってこない（呪い「見張られの首輪」なら必ず・早く）
+  pursuer: { minDrain: 1, delayTurns: 14, collarDelay: 5, levelAdd: 4 },
+  // 祭壇：ときどき部屋に置いてある。調べる（上に乗る）と、その階の全域が見える（代償は無し）
+  altar: { chance: 0.4 },
+  // 同行する仲間（2026-12-03。battle/combatCompanion.js・data/companions.js）：僧侶ちゃん・魔法使いちゃん
+  //   drainSec：捕まってから吸い尽くされる（さらわれる）までの秒・rescueDrainSec：救出の階で、吸い尽くされるまでの秒
+  //   rescueMinDist〜rescueMaxDist：救出の階で、さらった子がいる所（主人公から何歩）・shockMp：さらわれた瞬間に削られる我慢（最大の割合）
+  //   warnEvery：女の子が近いと知らせる間隔（ターン）・dodgeStep：となりの女の子から、主人公の反対側へよける確率
+  //   priest：every ターンごとに、range マス以内なら守りの加護（buffTurns ターン、吸われる量 ×drainMul）
+  //   mage：every ターンごとに、力の魔法（buffTurns ターン、与えるダメージ ×damageMul）
+  companions: {
+    // 2026-12-03：仲間のレベル（startLevel から。果てるたびに climax.levelLoss 下がり、1 でさらわれる。救出したら rescueLevel まで持ち直す）
+    //   climax：spill まき散らす雫・kegare 穢れ・webPts 果てさせた子のウェブ・heroMp 見ていた主人公の我慢（最大の割合）
+    startLevel: 3000, rescueLevel: 1000,
+    // 救出の階（2026-12-03）：ritualTurns ターンごとに果てさせられる・guards 見張りの数（guardWake マスまで近づくと動く）・clueEvery ターンごとに声の手がかり・
+    //   取り戻したあと weakTurns ターンとろけている（1 番おきにしか歩けない・加護も魔法もなし・狙われやすさ ×weakHuntMul）・heroMp 我慢が戻る・kegareRelief 穢れが薄れる
+    rescue: { ritualTurns: 50, guards: 2, guardWake: 4, clueEvery: 3, weakTurns: 6, weakHuntMul: 2, heroMp: 0.1, kegareRelief: 5 },
+    // 魔女と魔法使いちゃん（2026-12-03）：species 魔女の子。魔女の側に大きな得
+    //   共鳴（resRange マス以内・捕まえている）：魔法を唱える確率 ×resMagicMul・射程 +resRange2・間をとばす resCdSkip・技の威力 ×resPower
+    //   横取り：力の魔法を、hijackRange マス以内の魔女に hijackChance（＋穢れ）で奪われる（魔女 ×hijackBoost、hijackMax 回まで）
+    //   捕まえて：狙う ×huntMul・吸う ×drainMul・毎ターン傷が siphonHeal 癒え、技が +siphonPer ずつ強くなる（siphonMax まで）
+    //   合わせ魔法：jointEvery ターンごと（予告のあと。jointRange マス）・我慢 jointRate・見とれ jointCharm ターン・小さくされる jointShrink ターン
+    //   術式を覚えた（魔法使いちゃんを果てさせた）：×learnBoost・HP ×learnTough・どの魔法も使え、唱える確率 ×learnMagicMul・間をとばす learnCdSkip
+    witch: { species: ['witchSuccubus', 'shrinkWitch', 'glassSaint'], resRange: 5, resMagicMul: 2, resRange2: 2, resCdSkip: 0.35, resPower: 1.3,
+      hijackChance: 0.6, hijackRange: 5, hijackBoost: 1.3, hijackMax: 3, hijackKegare: 3,
+      huntMul: 2.5, drainMul: 1.8, siphonHeal: 0.05, siphonPer: 0.05, siphonMax: 1.6,
+      jointEvery: 3, jointRange: 8, jointRate: 0.2, jointCharm: 2, jointShrink: 3, jointKegare: 3,
+      learnBoost: 1.4, learnTough: 1.3, learnMagicMul: 1.6, learnCdSkip: 0.6 },
+    // climaxTurns（2026-12-03）：捕まっているあいだ、このターン数ごとに果てさせられる（時間ではなくターン。魔女・✿の子・穢れで速まる）
+    climaxTurns: 50,
+    climax: { levelLoss: 1000, spill: 6, kegare: 10, webPts: { charm: 2, cruel: 2, tease: 2 }, heroMp: 0.03 },
+    drainSec: 35, rescueDrainSec: 80, rescueMinDist: 10, rescueMaxDist: 24, shockMp: 0.1, warnEvery: 10, dodgeStep: 0.5,
+    priest: { every: 12, range: 3, buffTurns: 6, drainMul: 0.8 },
+    mage: { every: 11, range: 3, buffTurns: 5, damageMul: 1.25 },
+    // 穢れ（0〜100）：perBind 捕まって吸い尽くされる寸前まで吸われたぶん（吸われた割合を掛ける）・abduct さらわれた・watchClimax 主人公が果てるのを見た・
+    //   restFade 拠点に戻るたびに薄れる・cleanse 僧侶ちゃんが清める量。濃さ k（0〜1）で：drainCut 吸い尽くされるまでが短く（×(1-drainCut·k)）・
+    //   everyAdd 加護・魔法の間が延びる（+everyAdd·k ターン）・dazeAt 以上で、近くの女の子に dazeChance で見とれて立ち止まる
+    kegare: { perBind: 14, abduct: 20, watchClimax: 3, offer: 12, ring: 6, restFade: 4, cleanse: 40, drainCut: 0.45, everyAdd: 4, dazeAt: 0.8, dazeChance: 0.3 },
+    // 喘ぎ（捕まって吸われているあいだ）：slowSec〜fastSec 秒ごと（吸われるほど速く）・gain 声と息の大きさ
+    moan: { slowSec: 3.0, fastSec: 1.0, gain: 0.8 },
+    // 女の子の AI：base 仲間を狙う確率・heroBoundMul 主人公が捕まっている・strayMul はぐれている（2 マス以上）・kegareMul 穢れ・roleMul 拾い屋/くせ者/焦らし役・
+    //   sharedMul もう狙っている子がいる／dragChance・dragMax 引き離し（敵の番ごと・最大マス）／blockers・blockRange 通せんぼ（人数・主人公から何マス以内の子）
+    //   destRange・destChance・destMax：捧げ先（泉・大釜・その子の部位の祭壇）が destRange マス以内なら、そちらへ連れていく（最大 destMax マス）。
+    //   着くと offerDrainMul（吸い尽くされるまで ×）・offerCauldron（大釜が満ちる割合）
+    // 背徳感（2026-12-03）：seeRange マス以内の仲間に誘いを受けるのを見られると、穢れ sawTemptKegare・我慢 -sawTemptMp（最大の割合・見ていた人数ぶん）。
+    //   showOffChance 拘束中、仲間に見せつける（見せつけられた仲間の穢れ watchedKegare）・callFirstSec / callEverySec 拘束中、仲間が遠くから呼ぶ間・
+    //   bothBoundMul 主人公と同時に吸われている仲間の速さ・wardKegare / wardPenaltyTurns 加護のなかで果てた（僧侶ちゃんの穢れ・加護をかけられないターン）
+    guilt: { seeRange: 7, sawTemptKegare: 2, sawTemptMp: 0.04, showOffChance: 0.75, watchedKegare: 2, callFirstSec: 2.5, callEverySec: 7, bothBoundMul: 1.15, wardKegare: 6, wardPenaltyTurns: 6 },
+    // 仲間が捕まった瞬間、主人公の range マス以内の子が chance で誘う。受けると acceptTurns（答えないと timeoutTurns）動けず、仲間は drainMul・穢れ kegare
+    lure: { chance: 0.6, range: 2, acceptTurns: 2, timeoutTurns: 1, drainMul: 0.75, kegare: 3 },
+    // 女の子の弱いところを知っている子（✿）：仲間がいる階に floorChance で 1 人。仲間を狙う ×huntMul・吸う速さ ×drainMul・放したあとの穢れ ×kegareMul・力を早く奪う
+    lover: { floorChance: 0.6, huntMul: 2.5, drainMul: 1.6, kegareMul: 1.5 },
+    ai: { base: 0.3, heroBoundMul: 2.2, strayMul: 1.6, kegareMul: 1, roleMul: 1.4, sharedMul: 0.5, dragChance: 0.55, dragMax: 5, blockers: 2, blockRange: 6,
+      destRange: 12, destChance: 0.8, destMax: 12, offerDrainMul: 0.6, offerCauldron: 0.25 }
+  },
+  // 負けのきっかけ（2026-12-03。battle/combatLossEvents.js）
+  //   dive 高台から飛び降りる：reach（狙撃台の子は perchReach）+ 段の高さ マス以内・chance（狙撃台の子 ×perchMul・限界 ×limitMul）・mpRate（1 段ごと +risePer）・pinTurns・spill・cdTurns
+  //   ring ハーレムの輪：callAt 人がとなりにいて、すきまが maxGaps 以下なら、callRange マス以内の子が埋めに来る。minGirls 人以上で閉じる（壁・段差が tightWalls 以上の狭い所は minTight 人）。
+  //        turns ターンで囲まれ絶頂。輪の中は毎ターン tickRate（tickGirls 人まで）・限界の外の絶頂は finaleRate（1 人ずつ）＋ 我慢の最大の finaleMelt と spill（2 回で限界へ）
+  //   sos 偽の SOS：階ごとに floorChance で仕掛ける（その階に来てから minTurn〜minTurn+spread 番のどこかで。1 階に 1 回まで）。印は minDist〜maxDist 歩先（見えない所）・仲間 crew 人・ttl 番で消える。
+  //        springDist マスまで来ると飛び出す（lungeSteps 歩迫る・pinTurns・mpRate）
+  lossEvents: {
+    dive: { reach: 1, perchReach: 3, chance: 0.4, perchMul: 1.6, limitMul: 1.4, mpRate: 0.12, risePer: 0.35, pinTurns: 1, spill: 1, cdTurns: 6 },
+    ring: { callAt: 1, maxGaps: 5, callRange: 7, minGirls: 3, tightWalls: 6, minTight: 2, turns: 2, tickRate: 0.02, tickGirls: 4, finaleRate: 0.18, finaleMelt: 0.5, spill: 2 },
+    sos: { rescueChance: 0.8, rescueMinTurn: 3, floorChance: 0.45, minTurn: 6, spread: 20, minDist: 7, maxDist: 16, crew: 2, ttl: 24, callEvery: 3, springDist: 3, lungeSteps: 3, pinTurns: 1, mpRate: 0.06 }
+  },
+  // 部位の祭壇（2026-12-03。battle/combatPartAltar.js・exploration.placePartAltars）：おっぱい・足・お尻・唇・おてて。運ばれる先
+  //   chance：階に置く確率・max：数（その階の子の部位から選ぶ）／carryChance：運ぶ予告の確率・ownPrefer：自分の部位の祭壇を選ぶ割合
+  //   beats・gapSec：責められる回数と間・pourDrops：1 回ごとに祭壇へ捧げる経験値（こぼれ何つぶん）・finalDrops：最後に捧げる分
+  //   weakPct：刻まれる「◯◯に弱い」の %・boost：その部位の子が強くなる倍率（1 人 1 回）・offerPts：捧げるたびに、その部位の子のウェブ
+  //   2026-12-04：大きく（前は beats 3・finalDrops 3・weakPct 6・boost 1.15）。nearCarry：祭壇の近く（range マス以内）では運ばれやすい
+  partAltar: { chance: 0.75, max: 2, carryChance: 0.3, ownPrefer: 0.7, beats: 5, gapSec: 0.9, pourDrops: 2, finalDrops: 5, weakPct: 10, boost: 1.2, offerPts: { charm: 2, cruel: 2, tease: 2 }, nearCarry: { range: 5, chance: 0.7 } },
+  // スキルウェブの中央「完全体の力」（2026-12-01。battle/combatWebCore.js・data/webCores.js）
+  //   trophy：果てた回数を数えるだけ（吸う量は burst.habit の負けぐせ）／nickname：当たると chance で呼び名・同じ系統の子の吸う量 ×mul（その階のあいだ）
+  //   audience：range マス以内の子が steps 歩寄って見物・1 人ごとに吸う量 +per（max まで）・見ていた子のウェブ +web
+  //   harvest：吸われると chance で、もう spill つぶんこぼれ、allyRange マス以内の子が拾う／charmMark：チャームポイントの技で chance、その部位に弱く +pct
+  //   tribute：捕まっているあいだ、毎秒お金の perSec・果てると climax／afterglow：果てたまわり range マスのこぼれを拾う・濃さ +density
+  webCore: {
+    nickname: { chance: 0.35, mul: 1.15 }, audience: { range: 8, steps: 2, per: 0.08, max: 0.4, web: 3 },
+    harvest: { chance: 0.5, spill: 1, allyRange: 3 }, charmMark: { chance: 0.5, pct: 1.5 }, tribute: { perSec: 0.02, climax: 0.2 }, afterglow: { range: 4, density: 60 }
+  },
+  // 屋敷の高さ（2026-12-01。dungeon/mansionRooms.js の addElevation・battle/combatMansion.js の突き落とし）
+  //   highSee：回廊・高台から見渡せる +マス／lowSee：湯船の中で見えるマス／perchChance：回廊にいる子が上から撃つ子になる確率・perchSpawn：回廊の場所に、上から撃つ子が増える確率
+  //   push：突き落とし（高い所の縁にいると、となりの子が chance で予告。次の番、低い所へ dist マス突き落とす。pinTurns 動けない・spill つぶんこぼれる・cdTurns 休む）
+  // ワープ（2026-12-02。battle/combatDomain.js）：遠くから飛ばされるのは理不尽なので
+  //   keepRange：飛ばす番に、その子が主人公から keepRange マスより離れていたら届かない（予告のあいだに離れれば、逃げられる）
+  //   maxDist：飛ばされるのは、主人公から maxDist マスまで（それより遠い印は、その方向へ maxDist マスまで）
+  warp: { keepRange: 4, maxDist: 5, fxSec: 0.9 },   // fxSec（2026-12-04）：ワープの見た目の長さ（光に溶けて消える → 現れる。combatDomain.warpVisual）
+  // 狩り場の起伏（2026-12-02。dungeon/terrainRelief.js）：屋敷のほかの階の、高台・窪地・挟み撃ちの通路
+  //   stages：足すステージ／daisMaxW・daisMaxH：高台の大きさ／structures：大きな立体構造（2026-12-03）／ambush*：挟み撃ちの通路（minLen マス以上のまっすぐな通路）
+  //   sniper：高台の狙撃（台の手前のふちに、上から撃つ子 min〜max 人。chance：その高台に置く確率。powerMul・rangeAdd：上から撃つと強い・遠くまで届く）
+  //   ambush：まん中まで来ると、両端に 1 人ずつ現れる（tell：この距離まで近づくと、奥で影がちらつく）
+  relief: {
+    stages: ['dungeon', 'meadow', 'district', 'brothel'],
+    daisMaxW: 7, daisMaxH: 4,
+    // 2026-12-03：大きな立体構造（dungeon/terrainRelief.js）。chance：階に置く確率・min〜max：数・weights：種類ごとの出やすさ（ステージごと）
+    //   2026-12-03：高低差をかなり大きく（1 階ぶん＝ 4 段）。imperial 大階段（踊り場と回廊）・loft 梯子のロフトを足し、数も増やした。mansion：屋敷（部屋の置き物より先に置く）
+    structures: {
+      // 2026-12-04：ステージごとの名所（その階に 1 つ。terrainRelief.js の BUILD・ui/landmarks3d.js の飾り）
+      landmark: { dungeon: 'tower', meadow: 'cliff', district: 'neonDeck', brothel: 'showStage', mansion: 'canopy' },
+      landmarkChance: 1,
+      chance: { dungeon: 1, meadow: 1, district: 0.95, brothel: 0.95, mansion: 1 },
+      min: { dungeon: 3, meadow: 3, district: 2, brothel: 3, mansion: 4 },
+      max: { dungeon: 5, meadow: 5, district: 4, brothel: 4, mansion: 7 },
+      weights: {
+        dungeon: { dais: 1, terrace: 1.2, arena: 1.2, ziggurat: 1, mezzanine: 1.2, bridge: 1, imperial: 1, loft: 1 },
+        meadow: { dais: 0.8, terrace: 1.5, arena: 1, ziggurat: 1.6, mezzanine: 0.4, bridge: 0.8, imperial: 0.3, loft: 0.8 },
+        district: { dais: 1, terrace: 1.2, arena: 0.8, ziggurat: 0.6, mezzanine: 1.4, bridge: 1.3, imperial: 0.8, loft: 1.2 },
+        brothel: { dais: 1.2, terrace: 1, arena: 1.2, ziggurat: 0.6, mezzanine: 1.5, bridge: 1, imperial: 1.2, loft: 1 },
+        mansion: { dais: 0.8, terrace: 0.9, arena: 0.5, ziggurat: 0.3, mezzanine: 1.6, bridge: 1.3, imperial: 2.2, loft: 1.4 }
+      }
+    },
+    // 2026-12-02：天井の高い広間（まわりの壁が高い・シャンデリア）。ステージごとの出やすさ（丘は、2026-12-03 から structures の ziggurat に）
+    tall: { dungeon: 0.6, meadow: 0, district: 0.3, brothel: 0.6, minW: 7, minH: 6, wallMul: 1.4 },   // 2026-12-03：ふつうの壁が高くなったので 1.9 → 1.4（カメラの高さを越えない）
+    // 地下室（2026-12-02）：同じ階の中の、2 段低い部屋（出入りは入口の段から）。捧げの泉は、地下室があれば必ずそこに
+    //   2026-12-02 作り直し：部屋のふちから 1 マス幅の下り階段（stairLen マス）→ depth 段低い地下室。奥に牢（はじめは空）。viewAt：この高さより下で、上の階が透ける
+    basement: { dungeon: 0.55, meadow: 0, district: 0.4, brothel: 0.5, mansion: 0.35, depth: 6, stairLen: 3, viewAt: -2,
+      view: { height: 215, dist: 290, focal: 830, ahead: 7, targetY: 0.64 } },   // 2026-12-03：地下室のカメラ（近く・低く。閉じこめられた感じ）   // mansion：屋敷にも（パンストのお姉さんがいる階は、必ず掘ってみる）
+    ambushChance: 0.6, ambushMax: 2, ambushMinLen: 7,
+    sniper: { chance: 0.75, min: 1, max: 2, powerMul: 1.25, rangeAdd: 2 },
+    ambush: { tell: 7, lines: ['はい、通せんぼ♡', 'うしろも、ふさいだよ？', 'ふたりで、はさんであげる♡', 'どっちに逃げる？ ……どっちもだめ♡'] }
+  },
+  // 地下室の牢（2026-12-02。battle/combatCellar.js）：lockTurns ターンで扉がひらく・barHits 回の体当たりで格子が壊れる
+  //   rubMpRate・rubSpill：格子ごしの足の裏（パンストのお姉さん）／watchMpRate・watchers：見物する子／homeMul：地下室にいる番人の技の強さ
+  // 女の子の魔法（2026-12-02。battle/combatMagic.js）：species（使う子）・chance・range・cdTurns
+  //   doll（身代わり人形）：hp（体当たりで壊れるまで）・maxTurns・mpRate（撫でられるたび）・spillChance
+  //   shrink（ちいさくなあれ）：speed（弾の速さ）・shrinkTurns／ritual（堕落の儀式）：chantTurns・weakPct（その子の部位の弱さ）・allPct（囲まれると弱い）
+  magic: {
+    doll: { species: ['maskedNun', 'witchSuccubus', 'glassSaint'], chance: 0.2, range: 5, cdTurns: 14, hp: 2, maxTurns: 20, mpRate: 0.03, spillChance: 0.2 },
+    shrink: { species: ['smugAngel', 'witchSuccubus', 'milkMama'], chance: 0.25, range: 6, cdTurns: 10, speed: 4, shrinkTurns: 5 },
+    ritual: { species: ['oldFox', 'glassSaint', 'maskedNun'], chance: 0.15, range: 7, cdTurns: 30, chantTurns: 5, weakPct: 5, allPct: 2 }
+  },
+  // 女の子の AI（2026-12-02。battle/combatBrain.js・data/girlBrains.js）：収穫を最大にする立ち回り。行動の重みに掛ける
+  //   限界の前：lowMp より我慢が少ないと拘束 ×lowMpBind（くせ pounce は ×pounce）・early は我慢が多いうちから ×early・こぼれ技 ×spill
+  //     ripe：濃さが熟したら拘束・大技 ×ripeMul／熟すまで拘束 ×unripeBind。tease：teaseUntil まで誘い ×teaseTempt・拘束 ×teaseBind
+  //   limit（収穫の時間）：熟すまで拘束 ×bindEarly・熟したら ×bindRipe（熟す濃さは子ごと limitBindAt）・こぼれ技 ×spill（feeder はさらに ×feeder）・
+  //     遠距離 ×ranged・多段 ×multi・通常攻撃 ×attack・様子見 ×idle・誘い ×tempt・雫を拾いに行く ×seek
+  //   まわり：ほかの子が拘束を予告していれば、拘束役でない子の拘束 ×otherBinding（2 人以上なら、みんな ×manyBinding）・crowd は張り付きに加わる ×crowd
+  //   denySeek：主人公が拾い戻せる所に雫があると、拾いに行きやすさ ×／minMul：これより小さくはしない（ほかのしくみの決まりを壊さない）
+  brain: {
+    enabled: true, lowMp: 0.3, lowMpBind: 1.35, pounce: 2.5, early: 1.5, spill: 1.15, ripeAt: 1200, ripeMul: 1.8, unripeBind: 0.6,
+    teaseUntil: 800, teaseTempt: 1.6, teaseBind: 0.65, otherBinding: 0.6, manyBinding: 0.5, crowd: 1.5, denySeek: 1.4, minMul: 0.05,
+    limit: { bindEarly: 0.3, bindRipe: 2.6, spill: 2.2, feeder: 1.5, ranged: 1.4, multi: 1.4, attack: 1.3, idle: 0.3, tempt: 0.8, seek: 1.8 }
+  },
+  // NPC を守る（2026-12-02。battle/combatNpcAbsorb.js）
+  //   phases：拘束の段階（吸われた割合）。越えるたび演出が激しくなり、吸っている子のウェブに phaseWeb
+  //   pulseWeb：吸い上げのたび、吸っている子のウェブに（二人目からは joinMul 倍）
+  //   吸収：絞り切ったあと turns ターン。その子を breakHits 回叩くと止まり、冒険者は rescueVigor まで持ち直す（stunAfterStop ターンふらつく。その子は stunGirl ターン）
+  //     1 ターンごと：その子のレベル + 冒険者のレベル × levelPerTurn・ウェブ turnWeb・こぼれ spillPerTurn
+  //   perfect（完全体）：levelMul・hpMul・powerMul（吸う力）・skillMul（部位の技）・web（ウェブにまとめて）・webMul（そのあとの伸び）・againMul（2 回目からの web）
+  //   link（感覚共有でつながった冒険者の吸収）：毎ターン mpRate・weakPct（その部位）・heroSpill／吸収しきられると finalMpRate・finalWeak・finalEar・finalSpill
+  npcAbsorb: {
+    phases: [0.25, 0.5, 0.75, 0.92],
+    phaseWeb: { charm: 2, cruel: 3, tease: 2 },
+    pulseWeb: { charm: 0.3, cruel: 0.5, tease: 0.3 },
+    turns: 10, breakHits: 3, rescueVigor: 0.2, stunAfterStop: 1, stunGirl: 1,
+    levelPerTurn: 0.02, turnWeb: { charm: 2, cruel: 2, tease: 2 }, spillPerTurn: 2,
+    perfect: { levelMul: 1.5, hpMul: 1.6, powerMul: 1.4, skillMul: 1.5, web: { charm: 30, cruel: 30, tease: 30 }, webMul: 2.5, againMul: 0.5 },
+    link: { mpRate: 0.025, weakPct: 1, heroSpill: 1, finalMpRate: 0.15, finalWeak: 6, finalEar: 3, finalSpill: 3 }
+  },
+  cellar: { lockTurns: 8, barHits: 3, rubMpRate: 0.04, rubSpill: 0.35, watchMpRate: 0.015, watchers: 3, homeMul: 1.4 },
+  mansionHeight: { highSee: 3, lowSee: 2, perchChance: 0.6, perchSpawn: 0.25, perchMax: 3, push: { chance: 0.35, dist: 2, pinTurns: 1, spill: 1, cdTurns: 6 } },
+  // 運ばれる先（2026-12-01。battle/combatCarryDest.js）：運べる子は、その階にある先へ運ぶ。prefer：子ごとの好きな行き先（無ければ、近い先）
+  //   chance：大釜の予告の確率（泉は fountain.carryChance）／stepSec・maxSec：運ぶ速さ（距離の上限は無し。長い道のりは maxSec 秒に収まるよう速く。2026-12-01）
+  //   cauldron：魔女の大釜（shrinkTurns・rolls くじの回数・spill）
+  carryDest: {
+    // 2026-12-04：運ばれた先の刻印（data/weaknesses.js の fountainMark・cauldronMark・altarMark。一度だけ・永続）と、2 回目からの深まり
+    //   markCarry：刻印があると、その先へ運ばれる確率の倍率／again：その冒険で同じ先へ運ばれた回数 1 回ごとの、捧げる量の上乗せ（0.35 なら +35%）
+    //   againMax：上乗せの上限（倍率）
+    markCarry: 1.5, again: 0.35, againMax: 3,
+    chance: 0.3, stepSec: 0.28, maxSec: 4,   // 2026-12-01：距離の上限（seek・steps）は無し。長い道のりは、全体が maxSec 秒に収まるよう速く歩く
+    prefer: { milkMama: 'cauldron', oldFox: 'cauldron', bustFox: 'fountain', peonyFox: 'fountain' },
+    // 2026-12-02：pourDrops：材料のたびに大釜へ溶かす経験値（こぼれ何つぶん）・finalDrops：できあがりで溶かす分（床にはこぼさない）
+    //   summonDrops：大釜に溜まった経験値がこれだけ（こぼれ何つぶん）になると、研究室の真ん中の魔法陣から召喚（species から。levelAdd・boost・エリートの能力 traits）
+    //   2026-12-04：大きく（前は rolls 3・finalDrops 4・summonDrops 16）
+    cauldron: { shrinkTurns: 6, rolls: 4, pourDrops: 2, finalDrops: 6, summonDrops: 12, summon: { species: ['glassSaint', 'headMaid', 'oldFox', 'milkMama', 'smugAngel'], levelAdd: 8, boost: 1.3, traits: 2 } }
+  },
+  // ドレインスライムの呪文（2026-12-01。battle/combatDrainSlime.js）：魔女（casters）が、主人公の体内にスライムを植えつける
+  //   chance・range・cdTurns：唱える／turns：大噴出までのターン／expPerTurn：毎ターン吸う経験値（こぼれ 1 つぶんの割合）／everyStat・stat：能力を吸う間と量
+  //   大噴出：burstDrops（特大のスライムの数）・burstSpill（さらにまき散らす つぶん。技能・ノードも）・burstPinned・burstBoost（女の子が強くなる）・burstDensity・burstWeak（こぼし癖）
+  drainSlime: {
+    // casters の glassSaint：ドレインスライムの魔女（2026-12-01。casterChance でよく唱える）
+    casters: ['witchSuccubus', 'glassSaint'], casterChance: { glassSaint: 0.5 }, chance: 0.25, range: 4, cdTurns: 12, turns: 100, expPerTurn: 0.4, everyStat: 10,
+    stat: { rp: { rate: 0.08, min: 10 }, mpMax: { rate: 0.08, min: 1 }, guard: { rate: 0.12, min: 1 }, resist: { flat: 6 } },
+    chargeSec: 2.4,   // ため（2026-12-01）：噴き出す前のひと呼吸（秒。そのあいだ動けない。あと 2・1 ターンで予告）
+    burstDrops: 14, burstSpill: 8, burstPinned: 3, burstBoost: 1.2, burstDensity: 400, burstWeak: 30,
+    // 育つのが早まる（2026-12-01）：技で吸われる hit・果てる climax・誘いに乗る／おねだり accept で、残りのターンが減る。魔女の near マス以内なら毎ターン nearCaster
+    feed: { hit: 1, climax: 15, accept: 5, nearCaster: 1, near: 3 },
+    // 2026-12-02：スライムで果てる。限界のあいだ、お腹のスライムが毎ターンうごめいて、絶頂ゲージを limitRate（最大の割合）削る。
+    //   拘束の外の底（limitFloor）まで来たら、スライムだけで果てる（cdTurns ターンに 1 回まで。植えつけた魔女がいれば、その子のシーン）
+    climax: { limitRate: 0.07, cdTurns: 15 }
+  },
+  // 罠の作り直し（2026-12-01。battle/combatTrapHarvest.js）：かかったら、そのまま収穫される
+  //   cageSec：ハートの檻（リアルタイムの秒）／cageShotEvery・cageAimSec・cageShotDist・cageShotSpeed：檻の弾
+  //   pitTurns・pitSpill：蜜壺の穴／chainSeek・chainTurns：引き寄せの鎖／alarmSummon・summonN：呼ばれる人数／slickTurns：ぬるぬるの道
+  //   diveDrainMul：おっぱいダイブの拘束の吸う量
+  //   statue（口づけの像）：chance・max（階ごと）・range（まっすぐ何マス）・every・aimSec・speed・hp（叩いて壊れるまで）・powerMul・buffRange・lure・ownerRange
+  trapHarvest: {
+    cageSec: 10, cageShotEvery: 0.9, cageAimSec: 0.45, cageShotDist: 3.5, cageShotSpeed: 9,
+    pitTurns: 3, pitSpill: 1, chainSeek: 12, chainTurns: 6, alarmSummon: 2, summonN: 2, slickTurns: 10, diveDrainMul: 1.3,
+    // 2026-12-02 強化（chance・every・aimSec は前のまま）：range 4→6・hp 3→5・powerMul 1.2→1.35・buffRange 5→6
+    //   口づけの痕（その階だけ）：当たるたび +1（markMax まで）。痕 1 つで、像の投げキッス +markMul・まわりの子の技 +powerPerMark
+    //   weakPct：当たるたび「唇に弱い」+%（1 つの階で weakFloorMax 回まで）／call：当たると、近くの子 call 人が寄ってくる
+    //   retortMpRate：叩くと、ひびのたびに口づけを返される（痕も +1）／fullSpill：痕がいっぱいで、限界のあいだに当たるとこぼれる
+    //   breakClear：壊すと、痕がこれだけ薄れる
+    statue: { chance: 0.5, max: 2, range: 6, every: 2.4, aimSec: 0.6, speed: 5, hp: 5, powerMul: 1.35, buffRange: 6, lure: 2, ownerRange: 10,
+      markMax: 6, markMul: 0.3, powerPerMark: 0.05, weakPct: 1, weakFloorMax: 4, call: 1, retortMpRate: 0.05, fullSpill: 1, breakClear: 2 }
+  },
+  // 捧げの泉（2026-12-01。battle/combatFountain.js）：女の子に捧げるための泉。主人公には損しかない
+  //   chance：その階にある確率（ボスの階・模擬戦には無い）／pull：雫が這い寄ってくる範囲（マス）
+  //   nearDrip・onDrip：となり・泉の中に立つと、毎ターン泉へしたたる つぶん／onMpRate：泉の中で削られる我慢（最大の割合）
+  //   offerPts：捧げられた重さ 1 あたり、その階の女の子みんなのウェブに入る点（経験値の雫は大きさ、能力は statMul、スキル・ノードは pieceMul）
+  //   carriers：泉へ運べる子（girlTactics.carry.species に足す）／carryChance・stepSec・maxSec（距離の上限は無し。2026-12-01）・cdTurns
+  //   squeeze：泉の絞り。pulses 拍・gap 秒おき。拍ごとに drops つぶん・我慢 mpRate。最後の拍で能力（stat の量）
+  fountain: {
+    // 2026-12-02：となりにいても、自動では捧げない（nearDrip は使わない）。主人公は泉に入れない（ぶつかると叩く。hp 回で壊れる）
+    //   nearCarry：泉の近く（range マス以内）では、運ばれやすい（近いほど chance に近づく）。anyGirl マス以内なら、どの子でも運ぶ
+    chance: 0.5, pull: 3, nearDrip: 0, onDrip: 2, onMpRate: 0.03, hp: 4, lure: 3,
+    nearCarry: { range: 6, chance: 0.85, anyGirl: 3 },
+    offerPts: { charm: 1, cruel: 1, tease: 1 }, statMul: 4, pieceMul: 6,
+    carriers: ['milkMama', 'bustFox', 'peonyFox', 'oldFox', 'headMaid', 'hoseOnee', 'tamer'], carryChance: 0.3, stepSec: 0.28, maxSec: 4, cdTurns: 8,   // 2026-12-01：距離の上限は無し
+    // 2026-12-01：大きく（前は 4 拍・2 つぶん・最後だけ能力）。statPulses：能力も絞る拍・piece：最後に技能かノードも・boost：泉が満ちると、その階の子が強くなる・density・soakTurns（ずぶ濡れ）
+    //   2026-12-04：大きく（前は pulses 6・drops 3・boost 1.1）。markDrip：刻印「泉の捧げ癖」があると、泉の markRange マス以内で毎ターンしたたる つぶん
+    markDrip: 1, markRange: 2,
+    squeeze: { pulses: 8, gap: 0.55, drops: 4, mpRate: 0.08, statPulses: [2, 5, 7], piece: true, boost: 1.15, density: 150, soakTurns: 4, stat: { rp: { rate: 0.12, min: 20 }, mpMax: { rate: 0.15, min: 1 }, guard: { rate: 0.2, min: 1 }, resist: { flat: 10 } } }
+  },
+  // レリック（data/relics.js・battle/relicSystem.js。2026-11-24）：宝箱（chestChance で 1 階に 1 つ）を開けると、offer 個から 1 つ選ぶ
+  //   cursedChance：候補に呪い（代償つき）が 1 つ混ざる確率。trinketMax・cursedMax：同じ物を重ねられる数（技能のものは、その max）
+  //   rpEach・rpCursed：拠点に戻ったとき、1 つが何ポイントになるか。chestLuckPer：拠点の強化「宝探しの勘」1 段ごとの chestChance +
+  relics: { chestChance: 0.6, offer: 3, cursedChance: 0.3, trinketMax: 2, cursedMax: 1, rpEach: 20, rpCursed: 30, chestLuckPer: 0.1 },
+  // 夢魔の夢：拠点に戻るたびに、勇者のレベルは startLevel に戻る。HP 0 か Lv1 で、夢の中で一生を過ごす（敗北）
+  //   雪辱ポイントの「勇者の力の解放」1 段ごとに、levelPerUnlock 上がる
+  heroDream: { startLevel: 1000, levelPerUnlock: 100 },
+  // 床に落ちている物：お金（拾うと所持金）と、ときどき装備（調べると、すぐ装備するか選べる）
+  pickups: {
+    gold: { min: 3, max: 5, base: 8, perFloor: 4, spread: 0.5 },   // 1 つの山 = (base + perFloor×階) × (1 ± spread)
+    equipChance: 0.4,          // 1 階に装備が 1 つ落ちている確率
+    shares: { whetstone: 0.25, weapon: 0.35, armor: 0.4 },   // そのうち砥石（いまの武器 +1〜+2）・武器・防具の割合
+    plusChance: [0.6, 0.3, 0.1], // 武器の +0 / +1 / +2
+    goldPerRp: 5               // 冒険が終わったら、余ったお金 goldPerRp G ごとに雪辱ポイント 1
+  },
+  damage: { minRate: 0.08, maxRate: 0.34 },
+  resist: { floor: -999, escapeFloor: -80 },    // floor：耐性の下限。escapeFloor：脱出のクリック数に効くのはここまで。floorMin は記憶の祭壇での緩和後
+  escape: {
+    maxMul: 1.5,   // 2026-11-24：状態異常・デバフで増える、抜け出すのに要る回数は、+50% まで
+    baseClicks: 6,            // 拘束からの脱出に必要なクリック数（少なめ）
+    debuffDamp: 0.35,         // デバフ・記憶などで増える分を、この割合に弱める（1 で元どおり）
+    uniteCoef: [1.0, 1.6, 2.2, 2.8, 3.4],
+    backCoef: 1.25,
+    minClicks: 4,
+    maxClicks: 14,
+  },
+  bound: {
+    // 抜け出した直後：脱出の連打（クリック・Enter）が、移動に化けないよう捨てる。連打が止まって idleSec たつまで（最初は少なくとも sec）
+    releaseGuard: { sec: 0.6, idleSec: 0.35 },
+    // 壁際の拘束：上下左右のうち壁に面している方向ごとに、吸う量 +perSide（囲める子が少ないぶん。抜け出しのクリック数は変えない）
+    wall: { perSide: 0.4, maxMul: 2.4 },
+    tickSec: 2,               // 拘束中の1ターン（状態異常・バフの経過）
+    moveSec: 0.5,             // 拘束中、まわりの敵が動く間隔（拘束に加わりやすくする）
+    pulseSec: 1.2,            // ドレインパルスの基本間隔（拘束役ごとのリズムは bindPatterns.js）
+    escalatePerSec: 0.05,     // 拘束が長引くほど、吸われる量が増えていく（1秒ごと +5%）
+    escalateMax: 3.0,         // 最大でこの倍率まで（絶頂中も続く）
+    joinSkillChance: 0.6,     // 追加で拘束に加わる子が、その子の拘束技として使ってくる確率
+    joinSightMargin: 3,       // 拘束中に寄ってくるのは、見えている範囲から このマス数 以内にいる敵だけ
+    joinSkillMul: 1.5,        // そのときの、最初の吸い上げの大きさ
+    firstPulseDelaySec: 0.6,  // 拘束成立から最初のパルスまで
+    mpPerSec: 5.6,   // 拘束中は少し控えめ（元 7）
+    expBase: 200,
+    absorbCap: 3.0,
+    backAbsorb: 1.6,          // 背後から拘束されると、吸われる量が多い
+    backSurrenderGain: 0.10,
+    maxBinders: 5,
+    escapeRecoverMp: 8,
+    idleSurrenderSec: 2,
+    uniteChance: 0.35,
+    unitePushback: 0.25,
+    surrenderPerIdleSec: 0.05,
+    expShareRate: 1.0,
+    expDrainPerSec: 0.016,   // 拘束中は少し控えめ（元 0.02）   // 毎秒、経験値の基礎値（battle.expDrainBase）のこの割合を失う（各種倍率が掛かる）
+    expDrainMinLevel: 1     // ラン中のレベルの下限（仮置き）
+  },
+  climax: {
+    // 旧設計との互換用。新コントローラの導入後も使用箇所確認までは維持する。
+    drainSec: 5,
+    chargeSec: 3,           // 絶頂の溜め（2026-11-20）：「やばい、くる……」の 3 秒（鼓動・画面の縁・震え・吸い寄せられるハート → 白い光）
+    drainMul: 1.5,
+    maxSec: 15,
+    extendPerClimaxSec: 2,
+    afterglowTurns: 10,
+    afterglowMinTurns: 3,
+    afterglowReducePerClimax: 1,
+    afterglowDrainRate: 0.1,     // 余韻中に吸われる MP の倍率（技も、見とれ・匂い・漏れなども。combat.afterglowCut）
+    afterglowShield: true,       // 2026-12-04：余韻の守り。余韻のあいだは拘束されず、我慢・経験値を吸われず、こぼれない（実質無敵。combat.afterglowShield）
+    // 連続絶頂：解放されてから chainTurns ターン以内にまた絶頂すると、連続絶頂 ×N（豪華な演出）
+    //   ボーナス：その絶頂で吸われる量 ×(1 + chainDrainPer×(N−1))（上限 chainDrainCap）・拘束していた子のレベル +chainLevelPer×(N−1)
+    chainTurns: 12, chainDrainPer: 0.35, chainDrainCap: 3, chainLevelPer: 3,
+    afterglowPerFall: 1,          // 堕ち度 1 段ごとに、余韻のターン数 -1（最低 afterglowFallMin）
+    afterglowFallMin: 1,
+    drainMultStart: 5.5,      // 絶頂中のドレイン倍率（強め。拘束中の毎秒ドレインが 0.8 倍になった分も込み）
+    drainMultEnd: 11,
+    tickSec: 1,
+    startHpLossRate: 0.12,    // 絶頂の始まりに減る HP（最大HP比。緩やかに）
+    extendPerBinderSec: 5,
+    extendMaxPerClimaxSec: 5,
+    extraBinderDrainMult: 0.5,
+    // 絶頂の瞬間の、まとめての吸い上げ（経験値の基礎値 battle.expDrainBase に対する割合）
+    startDrain: { expRate: 0.9, perBinder: 0.35, perCount: 0.15, countCap: 1.0, shareMul: 1.2 }
+  },
+  // 敵どうしの絆（チャームポイントのこすり合わせ）。時間はリアルタイムの秒
+  pairBond: {
+    // こすり合わせの表示にカーソルを合わせ続けると、拡大して見とれる（pairBondView・pairBond.gazeTick）
+    gaze: {
+      addSec: 10,             // はじめて見とれたとき、こすり合わせが +10 秒長くなる（そのぶん長く見せつけられる）
+      mpPerSec: 0.015,        // 見とれている間、最大MPのこれだけが毎秒抜けて、二人へ（穏やかに）
+      expPerSec: 0.08,        // 見とれている間、経験値も抜ける（経験値の基礎値 battle.expDrainBase の割合）
+      speedBonus: 0,          // こすり合わせの進み方（長くなるので、速めない）
+      drainMul: 1.5,          // 見せつけの吸収 +150%
+      condPerSec: 1.2,        // 二人の蓄積デバフ
+      powerPerSec: 0.02,      // 見とれているほど、完遂したときの二人の強化が大きくなる（1秒ごと +2%）
+      // 見とれている隙に、ほかの子どうしが寄っていって、こすり合わせを始める
+      lureFirstSec: 1.5,      // 見とれてから、最初に動き出すまで
+      lureEverySec: 1.2,      // 1歩ずつ寄る間隔
+      lureRetrySec: 1.0,      // 誰も動けなかったとき、また探すまで
+      lureMinK: 0.5,          // これくらい深く見とれていると
+      lureDist: 6,            // この距離までの二人が寄っていく
+      lureMaxActive: 3,       // 見とれている間は、こすり合わせがここまで同時に起きる
+      densityPerSec: 8,       // 見とれている間、経験値が濃くなる（1秒ごと。MP に関係なく）
+      densityPerPulse: 12,    // こすり合わせの「ぐっ」のたびに、見とれている深さぶん濃くなる
+      // 見とれて延びた秒数（ふつうの長さを超えたぶん）は「見せつけの延長」：beatSec ごとに、二人がぐんぐん強くなる
+      overtime: { beatSec: 2, levelPerBeat: 6, hpMulPerBeat: 1.12, powerPerBeat: 0.12, maxBeats: 8 }
+    },
+    view: { scale: 1.9, artAlpha: 0.72, zoomStartSec: 4.0, zoomFullSec: 5.2, zoomMax: 2.8, gazeStartSec: 5.0 },   // 2026-11-29：通りがかりにカーソルが乗っても、移動・攻撃のじゃまにならないよう、拡大は 4 秒・見とれは 5 秒から   // 表示の大きさ・絵の透け具合・見とれるまで
+    // 組み合わせの二人（data/girlCombos.js）のこすり合わせ（2026-11-29）：始めやすさ・速さ・部位の効果・完遂の強さの倍率
+    comboRub: { startMul: 3, speedMul: 1.5, mpMul: 1.6, expMul: 1.6, condMul: 1.5, levelMul: 2, uniteMul: 1.4, weakChanceMul: 1.5, watchMul: 1.5, powerMul: 1.3 },
+    // 二人の間（2026-11-29。battle/combatSandwich.js）：主人公から markRange マス以内で、二人の両方の隣に「間に入る♡」の印。踏むとイベント（果てない）
+    //   beats 拍（beatSec 秒ごと）挟まれる：我慢 -mpPerBeat（最大値の mpKeep より下がらない）・濃さ +densityPerBeat・こすり合わせ +rubSecPerBeat 秒
+    //   終わり：完遂。二人は Lv+levelGain・強さ ×powerMul（組み合わせの二人は ×comboMul）・部位の一時状態 statusTurns ターン・「◯◯に弱い」+weakPct・「誘惑に弱い」+temptPct
+    sandwich: { markRange: 6, beats: 6, beatSec: 0.75, mpPerBeat: 0.03, mpKeep: 0.15, densityPerBeat: 10, rubSecPerBeat: 3, levelGain: 12, powerMul: 1.4, comboMul: 1.6, statusTurns: 2, weakPct: 8, temptPct: 6 },
+    durationSec: 20,          // 絆が結ばれるまで（上限 20 秒）
+    stages: [7, 14],         // 能力上昇 → 負け癖の共有・部位の技の強化
+    startChance: 0.3,         // 主人公の1ターンごと、隣り合った二人が始める確率（見えている二人だけ）
+    bindStartChance: 0.16,    // 拘束中（1秒あたり）
+    sameSpeciesMul: 3.0,      // 同じ子どうし（同じ種族）は、とても始めやすい
+    relatedMul: 1.3,          // 関連のある二人（enemyGroups.js）は少し始めやすい
+    sameAttrMul: 1.15,        // 違う子でも、同じ部位どうしなら少し始めやすい
+    otherMul: 0.6,            // それ以外の組み合わせは、少し起こりにくい
+    watchCondGain: 0.5,       // 見せつけられている間、二人の蓄積デバフが1回ごと（4秒ごと）に増える量
+    watchStatusChance: 0.25,  // 段階1以降、目移り（目が離せない）になる確率
+    maxActive: 2,
+    crowdRef: 5,              // 敵がこの数より多いと、こすり合わせが起こりにくくなる（人数の比の crowdPow 乗）
+    crowdPow: 2,
+    startCooldownSec: 12,     // ひと組が始まったら、この秒数は新しい組が始まらない（大広間の宴は除く）
+    backgroundStartScale: 0.2,
+    maxMembers: 4,            // こすり合わせに加われるのは、4人まで（隣にいる子が加わってくる）
+    joinChance: 0.35,         // 1回（主人公の1ターン／裏では1秒ごと）に、隣の子が加わってくる確率
+    joinSameAttrMul: 2.0,     // 同じチャームポイントの子は、加わりやすい
+    memberDrainPer: 0.35,     // 1人増えるごとに、見ているだけで吸われる量 +35%
+    memberSpeedPer: 0.15,     // 1人増えるごとに、絆の進む速さ +15%
+    sameAttrBonus: 0.3,       // 同じチャームポイントどうし：部位の効果が、同じ部位の人数ぶん強くなる（2人で +30%、4人で +90%）   // 主人公のターンを待たずに、1秒ごとに裏で始まる確率の倍率
+    range: 12,                // 主人公からこの距離までの敵だけ（見せるため）
+    pulseSec: 4,              // 4 秒ごとに、ぐっと深まる（音・声・見せつけ）
+    levelGain: 4,
+    powerMul: 1.4,
+    skillMul: 1.8,
+    completePowerMul: 2.0,   // 完遂した二人の強さ（拘束で吸う量など）
+    completeHeal: 0.4,        // 完遂したとき、組のみんなの HP がこれだけ回復（最大HP比。少なめ）
+    completeLevelGain: 6,     // 完遂したとき、組のみんなのレベル
+    completeFeverTurns: 12,   // 完遂したあと、この敵ターンのあいだ、二人の吸う量がさらに上がる（余韻の高揚）
+    completeFeverMul: 1.35,
+    twinMul: 1.5,             // 同じ子どうしは、能力上昇・見せつけの吸収がこの倍率で強い
+    twinSpeedMul: 1.25,       // 同じ子どうしは、早く絆が結ばれる
+    // 見せつけの吸収：見えている間、4 秒ごとに見ているだけで吸われる（二人へ流れ込む）
+    watchMpRate: 0.025,
+    watchExpRate: 0.05,
+    heatRange: 4,             // 熱の伝染：このマス以内の敵も火照って、主人公のもとへ寄ってくる
+    twinResonancePerBond: 0.05, // 双子の共鳴：同じ子どうしで絆を結ぶたび、その種族の吸収 +5%（永続・最大5回）
+    twinResonanceMax: 5,
+    familiarSpeedPerBond: 0.25,   // 前に絆を結んだ二人は早い
+    familiarSpeedCap: 1.0,
+    weakShareChance: 0.6,     // 4 秒ごとの押し付けで、主人公の弱点を教え合う確率
+    weakShareMax: 5,          // 部位ごとに覚えられる段数
+    weakShareMul: 0.08,       // 教え合った弱点の部位を責める技が、1段ごとにこれだけ強くなる
+    // こすり合わせる部位ごとの効果（同じ部位どうしは満額、違う部位どうしは両方を半分ずつ）
+    //   mp/exp 見ているだけで吸われる量  cond 蓄積デバフ  speed 絆の進む速さ  heat 熱が伝わる範囲（マス）
+    //   levelGain 能力上昇のレベル  weakChance/weakSteps 弱点を教え合う確率・1回で覚える段  watch 目が離せなくなる確率  unite 完遂後の連携の強さ
+    attrEffects: {
+      mouth: { exp: 1.6, cond: 1.4, label: 'キス：見ているだけで経験値を吸われる・蓄積デバフが溜まる', short: 'キス：経験値吸収・デバフ↑' },
+      bust: { mp: 1.7, watch: 2.0, label: '胸：見ているだけで我慢を削られる・目が離せなくなる', short: '胸：我慢を削る・目が離せない' },
+      hip: { heat: 2, levelGain: 1.5, label: 'お尻：まわりの子まで火照る・能力上昇が大きい', short: 'お尻：火照り・能力↑' },
+      foot: { speed: 1.35, unite: 1.2, label: '脚：絆が早く結ばれる・連携が強くなる', short: '脚：絆が早い・連携↑' },
+      hand: { weakChance: 1.5, weakSteps: 2, cond: 1.2, label: '恋人つなぎ：弱点を深く教え合う', short: '恋人つなぎ：弱点を教え合う' }
+    }
+  },
+  // ユナイト攻撃（絆を結んだ二人の連携）
+  // 特別な階（data/floorThemes.js・battle/combatFloor.js）。chanceByFloor：何階目に、どれくらいの確率でなるか。weights：種類の出やすさ
+  floorThemes: {
+    enabled: true,
+    chanceByFloor: [0.25, 0.45, 0.5],
+    weights: { kissRain: 1.2, maidManor: 1, bunnyCasino: 1, comboTrial: 1, edgeCorridor: 1, darkness: 1, attrFloor: 1, bigHall: 1, lureFloor: 1, backCorridor: 1, dojo: 1, teaParty: 1.5, harvestFest: 1.5, duskRoses: 1.5 },
+    themes: {
+      maidManor: { comboMul: 2.5, chiefLevel: 6, chiefHpMul: 1.8, dungeon: { enemiesPerFloor: { min: 5, max: 7, perFloor: 1 }, packSize: { min: 2, max: 3 } } },
+      kissRain: { shotEveryMul: 0.85 },   // 投げキッスの雨（2026-11-29）：遠距離攻撃の間隔 ×shotEveryMul
+      bunnyCasino: {
+        specialTiles: { kind: 'roulette', count: 9 }, rpJackpot: 25, rpSmall: 8, densityMin: 40, densityPct: 0.5, healMp: 0.3,
+        outcomes: [{ id: 'jackpot', w: 0.12 }, { id: 'small', w: 0.25 }, { id: 'density', w: 0.2 }, { id: 'heal', w: 0.15 }, { id: 'rush', w: 0.16 }, { id: 'charm', w: 0.12 }]
+      },
+      comboTrial: { comboMul: 3, codexRp: 15, dungeon: { packSize: { min: 2, max: 2 }, enemiesPerFloor: { min: 4, max: 6, perFloor: 2 } } },
+      edgeCorridor: { edgeSecMul: 2, exitEdgeHabit: 1 },
+      darkness: { fovRadius: 3, smellBase: 3, smellPerDensity: 0.012, smellMax: 14 },
+      attrFloor: { resistDrop: 30, exitRecover: 4 },
+      bigHall: { layout: 'hall', hallW: 40, hallH: 26, rubMul: 3, rubMaxActiveAdd: 2, dungeon: { enemiesPerFloor: { min: 7, max: 9, perFloor: 1 }, packSize: { min: 2, max: 3 }, enemyMinDistance: 6 } },
+      lureFloor: { specialTiles: { kind: 'lureMark', count: 10 }, rpPerMark: 6, rushRange: 8 },
+      backCorridor: {
+        layout: 'corridor', backMul: 2, backPowerMul: 1.2, followChance: 0.25,   // followChance：後ろからついてくる子の割合
+        dungeon: { rooms: { min: 9, max: 12, attempts: 160, minSize: 3, maxSize: 5 }, halls: { min: 0, max: 0, minW: 13, maxW: 17, minH: 9, maxH: 12 }, corridorWidth: { min: 1, max: 2 }, extraCorridorRate: 0.2 }
+      },
+      dojo: { seniorLevel: 6, teachEveryTurns: 3, teachLevel: 1, teachRange: 2, dungeon: { packSize: { min: 2, max: 2 } } },
+      // ---- ステージ 2 だけ（battle/combatMeadowFloors.js）----
+      // 姫のお茶会：favor：出やすさの倍率／階段から stairsDist マスに席。seats 人（1 人目は主：姫の分身。Lv +hostLevel・硬さ hostHpMul）。
+      //   席の子は、主人公が席から wakeR マス以内に来るまで座っている。席から teaR マス以内にいると、毎ターン、席のそば（3 マス）の子みんなに
+      //   レベル × teaLevelRate 段ぶんずつ吸われる（お茶うけ）。teaPoints：吸った子のウェブに入る点
+      teaParty: { favor: { princess: 4, nekoMaid: 2 }, stairsDist: [3, 7], seats: 3, hostLevel: 6, hostHpMul: 1.6, wakeR: 2, teaR: 2, teaLevelRate: 0.004,
+        teaPoints: { charm: 0.2, tease: 0.2 } },
+      // 収穫祭：いちばん搾った子が女王（吸う量 ×crownMul）。bellEvery ターンごとに鐘（bellR マス以内の子が集まる）。
+      //   階を出るとき、女王のウェブに winPoints。女王は次の階まで追ってくる
+      harvestFest: { crownMul: 1.25, bellEvery: 12, bellR: 14, taunt: 0.6, winPoints: { charm: 3, cruel: 3, tease: 3 } },
+      // 夕暮れの野ばら：turns ターンで日が沈む（視界がふだん → minFov）。匂い：smellBase + 濃さ × smellPerDensity マス（最大 smellMax。日が沈むほど遠く）。
+      //   花を踏んだときの濃さ ×(1 + roseMul × 日の傾き)
+      duskRoses: { turns: 60, minFov: 3, smellBase: 2, smellPerDensity: 0.01, smellMax: 12, roseMul: 2 }
+    }
+  },
+  // 組み合わせ技（battle/combatCombo.js・data/comboSkills.js）：ユナイト攻撃の代わり。必殺技と同じくらいの演出と効果
+  //   連撃：一撃ごとに MP（mpDrainBase × mpRate ÷ 回数）と経験値（expRate ÷ 回数）を吸い、必殺技と同じく経験値を濃くする（×densityMul）
+  //   種類の強さ：固有 uniqueMul・まとまり groupMul・汎用 genericMul
+  //   連携拘束：chantEverySec ごとに「せーの♡」で二人そろって吸う（chantMpRate・chantExpRate）。濃さ +chantDensity（焦らしの間は ×chantEdgeDensityMul で、吸わない）
+  // 連携行動の段取り（battle/combatDuo.js・data/duoPlays.js）。成功させられると永続デバフが 1 段（最大 maxStage）
+  //   その部位の子に吸われる量 +attrPer × 段（いちばん重いもの）／同じ段取りの連携は、さらに +samePer × 段
+  duo: { maxStage: 5, attrPer: 0.06, samePer: 0.2 },
+  combo: {
+    stageSec: 6.5,
+    firstHitSec: 1.4,
+    spreadSec: 2.8,
+    minHits: 6,
+    joinHits: 4,
+    joinSpreadSec: 1.4,
+    bindDelaySec: 1.3,
+    mpRate: 0.5,
+    expRate: 0.8,
+    densityMul: 1.5,
+    condMul: 1.5,
+    uniqueMul: 1.4,
+    groupMul: 1.15,
+    genericMul: 1.0,
+    bindDrainMul: 1.25,
+    chantFirstSec: 1.5,
+    chantEverySec: 3.0,
+    chantMpRate: 0.09,
+    chantExpRate: 0.12,
+    chantDensity: 14,
+    chantEdgeDensityMul: 1.8,
+    // 行動予告：組み合わせ技の印（自分から乗ると ×lureMul で食らい、その二人は組み合わせ技を出しやすくなる）
+    intentChance: 0.18,
+    intentMaxDist: 2,
+    intentPartnerRange: 3,
+    lureMul: 1.8,
+    uniqueChance: 0.35       // 絆もまとまりも無い、固有の二人が連携する確率
+  },
+  // 女の子の組み合わせ（2026-11-28。data/girlCombos.js・battle/combatGirlCombo.js）
+  //   power：女の子の組の技の強さ（汎用の組み合わせ技より強い）／trioMul：3 人組はさらに／trioChance：3 人とも近いとき、3 人組を選ぶ確率
+  //   weakMul：組の技でつく「◯◯に弱い」の倍率／comboWeakPct：専用イベントで果てるたびの「組み合わせ技に弱い」
+  //   markPer・markMax：その組の癖（段ごとに、その組の技 +markPer）／shrinkSpillMul：小さいあいだ、まき散らしが ×
+  //   jealous：嫉妬（叩かれるたびに相方が ×jealousMul。jealousMax 回まで）
+  //   ai：組の動き方。range マス以内で、相方が mateRange マス以内にいるとき chance で。keepAway：下がって待つ距離／ambushRange：待ち伏せが飛び出す距離
+  //   invite：組の相方を連れてくる（片方が湧いたとき。ステージは問わない）。maxPerFloor：1 つの階で連れてくる数
+  girlCombo: {
+    power: 1.25, trioMul: 1.2, trioChance: 0.6,
+    weakMul: 1, comboWeakPct: 10, markPer: 0.2, markMax: 5,
+    shrinkSpillMul: 2, shrinkStrikeChanceMul: 2, shrinkPieceChance: 0.3,
+    jealousMul: 1.15, jealousMax: 3,
+    ai: { chance: 0.75, range: 9, mateRange: 10, keepAway: 3, ambushRange: 3 },
+    invite: { maxPerFloor: 2, sisterChance: 0.9, pairChance: 0.65, trioChance: 0.55 },   // 2026-11-30：pairChance・trioChance（組の相方・3 人組の残りの二人を連れてくる確率。前は 0.35・0.2 で、相方がいないことが多かった）   // sisterChance：姉妹（data/lineages.js の SISTERS）は、片方が湧くと、もう片方もこの確率で一緒に（組の数には入らない）
+    // 狭い場所（2026-11-29）：主人公のまわり 8 マスのうち、歩ける床が openMax 以下なら「狭い」。
+    //   相方は partnerRange マス以内なら組める（列の後ろからでも）・予告 ×intentMul・始まると相方が主人公のそばへすべりこむ・待つ型の動き方をやめて詰める
+    narrow: { openMax: 3, partnerRange: 5, intentMul: 2.5 },
+    // 組の絆（2026-11-28）：その組の組み合わせ技を受けるほど深まる（拠点に戻っても残る。敵のデータを消すと消える）。
+    //   need：段 1〜5 に要る点／gain：決まった（finish）・専用イベントで果てた（event）ときの点
+    //   段の効果：1 技 ×power1／2 相方を連れてくる +inviteAdd／3 構えやすい ×intentMul／4 効果が強い ×fxMul（ターン・結界の硬さ +fxAdd）／5 絆の極み：果てない組も果てる・交代搾りは 2 回・技 ×power5
+    bond: { need: [6, 16, 32, 60, 100], gain: { finish: 2, event: 8 }, power1: 1.1, inviteAdd: 0.15, intentMul: 1.5, fxMul: 1.5, fxAdd: 2, power5: 1.25 },
+    // 子のスキルウェブとのつながり：組み合わせ技が決まると、組の子のウェブが webPts.finish、専用イベントで果てると webPts.event 進む。
+    //   組の子のウェブが育っているほど（中央が開いている・周回を回り終えた数ごとに）、組の技 +webPer
+    webPts: { finish: 3, event: 10 }, webPer: 0.05
+  },
+  unite: {
+    chance: 0.45,
+    partnerRange: 2,          // 相方が主人公からこの距離にいれば
+    cooldownTurns: 6,
+    mpRate: 0.22,
+    expRate: 0.35,
+    condGain: 1.2,
+    bindDrainMul: 1.3,
+    groupChance: 0.2,         // 絆が無くても、同じまとまりの仲間と連携する確率
+    // 種類ごとの倍率（mp / exp / cond / bindDrain / surrender / noBind / bindDelay）
+    effects: {
+      chorus: { mp: 1.3, bindDrain: 1.2 },
+      rush: { mp: 1.1, surrender: 0.1 },
+      whisper: { mp: 1.0, cond: 1.6 },
+      doubleDrain: { mp: 1.2, exp: 2.2 },
+      judgment: { mp: 1.6, bindDelay: 2.0 },
+      command: { mp: 1.0, surrender: 0.3 },
+      capture: { mp: 1.0, surrender: 0.25, bindDrain: 1.2 },
+      lullaby: { mp: 1.1, surrender: 0.2 },
+      gaze: { mp: 1.0, cond: 1.4 },
+      kiss: { mp: 1.3 },
+      pafu: { mp: 1.2, surrender: 0.15 },
+      hipPress: { mp: 1.2 },
+      legLock: { mp: 1.1, surrender: 0.15 },
+      hand: { mp: 0.9, exp: 1.8 },
+      sandwich: { mp: 1.2, bindDrain: 1.15 }
+    }
+  }
+};

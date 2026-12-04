@@ -1,0 +1,76 @@
+// File: src/data/balance/view.js
+// balance.js の一部（2026-12-04 に分けた）：描画・時間と状態（render・ui・decision など）。すべての暫定値は B に集まる（data/balance.js が組み立てて凍らせる）
+
+export const VIEW = {
+  // ---- 描画 ----
+  render: { logicalWidth: 1280, logicalHeight: 720, tilt: 0.78,
+    // 遠近の見下ろし（2026-12-02。ui/perspective.js）：カメラは主人公の南（手前）の上。height 高さ・dist 後ろへの距離・focal 寄り・targetY 主人公が来る画面の高さ（割合）
+    //   ahead / behind：描く奥行き（マス）・wallH：壁の高さ（ワールドの量）。いまはステージ 1・拠点だけ（ほかは tilt）
+    persp: { on: true, webgl: true, height: 300, dist: 400, focal: 760, targetY: 0.68, ahead: 11, behind: 3, wallH: 176, mansionWallH: 184, brothelWallH: 184 } },   // 2026-12-03：壁・障害物を高く（奥が見えにくい）   // tilt：半 3D の傾き（ワールドの縦の縮み。1 で真上から。ui/viewZoom.js。2026-12-02）
+  hires: { maxDpr: 2 },                    // 高解像度層の倍率の上限
+  tile: { size: 64, spriteW: 64, spriteH: 96, anchorX: 32, anchorY: 96},
+  portrait: {
+    maxSide: 4096,                              // 一枚絵の長辺の上限。これ以下は元ファイルのまま保存
+    jpegQuality: 0.95,                          // 上限を超えた JPEG を縮小するときの品質
+    exts: ['png', 'jpg', 'jpeg', 'webp']        // 標準の絵を探す拡張子の順番
+  },
+  charm: {
+    zoomMin: 1,
+    zoomMax: 5,
+    zoomStep: 0.05,
+    defaultZoom: 2,
+    centerTransparency: 0.4,
+    innerRatio: 0.68,      // 中心（はっきり見える範囲）の広さ。0〜1
+    edgeSharpness: 1.8,    // 大きいほど、中心の外ですぐ消える
+    sizePx: 590,           // 拘束中のチャームポイントの絵の大きさ（設定の「表示の大きさ」を掛ける。少し小さめ）
+    sizeMul: 1.12,         // 表示の大きさの初期値
+    offsetPx: 210,
+    sideOffsetPx: 380,     // 左右から拘束されたときの絵の位置（外側へ）
+    anchorX: 640,
+    anchorY: 360,
+    outputPx: 512,         // 絵の解像度（大きく出してもぼやけないように）
+    fadeInSec: 0.35
+  },
+  drainFx: {
+    edge: {
+      periodSec: 2.6,
+      lowMpStart: 0.5,
+      lowMpAlpha: 0.16,
+      membraneAlpha: 0.10,
+      membraneRiseSec: 0.12,
+      membraneDecaySec: 0.9,
+      capAlpha: 0.22,
+      climaxAlpha: 0.20,
+      climaxCapAlpha: 0.42,
+      threatAlpha: 0.16,   // 危険度（2026-11-29）：ふちの濃さの上乗せ（ふちの上限 capAlpha は同じ）
+      color: [255, 95, 170]
+    },
+    flow: {
+      perSec: 7,
+      climaxExtraPerSec: 14,
+      reachPx: 190,
+      lifeSec: 0.9,
+      wobblePx: 18,
+      maxParticles: 140
+    },
+    climax: {
+      orbitCount: 16,
+      orbitRadiusPx: 70,
+      orbitSpeed: 1.6,
+      burstPerSec: 3,
+      burstExtraPerSec: 7,
+      burstReachPx: 170
+    },
+    heartbeat: {
+      startRatio: 0.35,
+      bpmMin: 60,
+      bpmMax: 100,
+      climaxBpm: 120
+    }
+  },
+  ui: { fontFamily: '"Noto Sans JP", "Yu Gothic UI", "Hiragino Sans", "Meiryo", sans-serif' },
+
+  // ---- 時間・状態 ----
+  decision: { baseSec: 8, speedMin: 0.5, speedMax: 2.0 },   // speed は制限時間の減る速さ
+  watchdog: { eventLockSec: 90 }
+};

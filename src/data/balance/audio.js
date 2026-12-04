@@ -1,0 +1,51 @@
+// File: src/data/balance/audio.js
+// balance.js の一部（2026-12-04 に分けた）：音。すべての暫定値は B に集まる（data/balance.js が組み立てて凍らせる）
+
+export const AUDIO = {
+  // ---- 音 ----
+  audio: {
+    maxVoices: 28,   // 2026-11-29：16 → 28（重なる SE が多く、古い音が途中で切れていた）
+    // 2026-11-29（まき散らしなどで、音がぶつぶつになる）：
+    //   sameMax：同じ音が同時に鳴る数の上限（SE_TABLE の maxSame で個別に）／sameSkipSec：同じ音が 2 つ以上鳴っていて、この秒数のうちにまた来たら、鳴らさない
+    //   duckFrom：鳴っている数がこれをこえると、新しい音を √(duckFrom / 数) 倍に／maxSources：鳴っている音の部品（発振器・ノイズ）の合計の上限
+    //   上限をこえたときに止めるのは、いちばん早く鳴り終わる音（古い順ではない）
+    sameMax: 3, sameSkipSec: 0.06, duckFrom: 10, maxSources: 600,   // 2026-12-02：400 → 600（本物の録音の粒を使う音は、部品が多い）
+    // 余韻の静けさ（2026-11-30。audio.setCalm）：BGM を gain 倍まで小さく・hz より高い音を落とす。sec 秒かけて
+    calm: { gain: 0.45, hz: 1400, sec: 1.2 },
+    // 効果音の仕上げ（2026-11-29。core/seMaster.js）：すべての SE を、ひとつの段でまとめる。enabled: false で、前の鳴り方に戻る
+    //   reverbSend：ふつうの音の響きへの送り／reverbClear：耳元の音（乾いて近く）／behindReverbMul：背後の音（遠く）
+    //   exciter：低音の倍音（小さなスピーカー向け）／drive：ゆるい飽和／shelfHighDb・mudCutDb：つや・濁り／comp・limiter：まとめる・割れない
+    //   gainJitter：毎回の大きさの揺らぎ／dupWindowSec・dupGainMul：同じ音が同時に重なったら、あとの音を小さく／noiseCorr：ノイズの左右の似かた
+    fx: { enabled: true, reverbSend: 0.14, reverbClear: 0.05, behindReverbMul: 1.8, reverbSec: 1.6, reverbDamp: 0.55, reverbReturn: 0.9,
+      exciter: 0.3, drive: 1.4, shelfHighDb: 1.5, mudCutDb: -1.5, lowCutHz: 35, makeup: 1.1,
+      comp: { threshold: -18, knee: 12, ratio: 3, attack: 0.004, release: 0.24 }, limiter: { threshold: -3, ratio: 20, attack: 0.001, release: 0.15 },   // 2026-11-29：release を長く（重なったとき、ざらつかない）
+      gainJitter: 0.06, dupWindowSec: 0.035, dupGainMul: 0.55, noiseCorr: 0.7 },
+    muffleMinHz: 650,         // 両耳をふさがれたときに、周りの音がここまでこもる
+    pitchJitter: 0.06,
+    allyGain: 0.7,
+    fileExts: ['ogg', 'mp3', 'wav'],
+    kissBindGain: 2.6,      // 拘束中のキスの録音（大きめ）
+    kissSeMul: 1.8,         // キスの効果音（合成音・録音）全般の音量倍率
+    muffleEnabled: false,    // 両耳ふさぎなどで周りの音をこもらせるか（こもらせない）       // 拘束中の左右のキスの録音の音量
+    vacuumFadeSec: 1.4,      // バキュームの録音を、技の終わりにフェードで止める秒数
+    squishIntervalSec: 0.12  // 「ぐにっ」が重なりすぎない間隔
+  },
+  spatial: {
+    panStrength: 0.9,
+    behindDot: -0.4,
+    behindLowpassHz: 2200,
+    verticalPitch: 0.04,
+    // 2026-12-02：立体定位（core/spatial3d.js・spatialPan.spatialFor）。enabled: false で、前の左右の音量差だけに戻る
+    //   itdSec：両耳の時間差の最大／shadowHz：真横の音の、遠い耳に届く高さの上限（頭の影）／farGain：真横の音の、遠い耳の大きさ／nearEarGain：近い耳を少し大きく
+    //   behindHz：真後ろの音のこもり／notchDb：背後の耳の形のくぼみ（8 kHz）／distK・distMin：距離での小ささ／airHzFar・airTiles：遠いほど高い音が消える
+    //   reverbPerTile：遠いほど響く／width：真ん中の音に残す広がり
+    //   near（耳元）：farCut（反対の耳をどれだけ消すか）・farHz（反対の耳に届く高さ）・nearBoost（近い耳を大きく）・lowDb/lowHz（近接効果の低音）・highDb/highHz（息の細部）・dry（響きを消す）
+    //   nearBy：耳元の度合い（斜めの隣・前後の隣・2 マス横）
+    ear3d: {
+      enabled: true, itdSec: 0.00066, shadowHz: 1700, farGain: 0.5, nearEarGain: 0.18, behindHz: 3400, notchDb: -7,
+      distK: 0.11, distMin: 0.42, airHzFar: 5200, airTiles: 12, reverbPerTile: 0.1, width: 0.32,
+      near: { farCut: 0.9, farHz: 650, nearBoost: 0.35, lowDb: 5, lowHz: 230, highDb: 4.5, highHz: 5200, dry: 0.92 },
+      nearBy: { nearDiag: 0.55, nearFront: 0.3, nearTwo: 0.22 }
+    }
+  }
+};
