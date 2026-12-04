@@ -94,7 +94,6 @@ import { hudScaleOf, withHudScale, fitPanel, uiScaleOf } from './ui/uiKit.js';
 import { openWeaponRackView } from './ui/weaponRackView.js';
 import { openHeroTrainView } from './ui/heroTrainView.js';
 import { createOffscreenCues } from './ui/offscreenCues.js';
-import { BASE_PROPS, EXTRA_PROPS } from './dungeon/baseMap.js';
 import { drawIntentBadges } from './ui/intentBadges.js';
 import { drawGimmicks } from './ui/gimmickView.js';
 import { drawSignature } from './ui/signatureView.js';
@@ -115,6 +114,7 @@ import { hasBlessing } from './data/fallBlessings.js';
 import { ITEMS, ITEM_IDS, BASE_UPGRADES } from './data/shopCatalog.js';
 import { heroStartLevel } from './battle/heroBonus.js';
 import { installGameAudio } from './ui/gameAudio.js';
+import { createMainOverlays } from './ui/mainOverlays.js';
 import {
   getMarkScore, markTier, MARK_TIER_NAMES
 } from './battle/learning.js';
@@ -575,20 +575,6 @@ const heartbeat = new Heartbeat({
   onBeat: ({ k }) => audio.playSE('lowMpHeartbeat', { gain: 0.6 + 0.4 * k })
 });
 /** 包囲（2026-11-30）：まわりから、暗い桃色の影が迫り、見える範囲が狭くなる（k：0〜1） */
-function drawSurroundVignette(g, k) {
-  const W = B.render.logicalWidth;
-  const H = B.render.logicalHeight;
-  const t = clock.time;
-  const r0 = H * (0.42 - 0.1 * k);
-  const grad = g.createRadialGradient(W / 2, H / 2, r0, W / 2, H / 2, H * 0.8);
-  grad.addColorStop(0, 'rgba(30, 0, 22, 0)');
-  grad.addColorStop(0.55, `rgba(60, 0, 40, ${(0.45 * k).toFixed(3)})`);
-  grad.addColorStop(1, `rgba(20, 0, 16, ${(0.85 * k * (0.92 + 0.08 * Math.sin(t * 3))).toFixed(3)})`);
-  g.save();
-  g.fillStyle = grad;
-  g.fillRect(0, 0, W, H);
-  g.restore();
-}
 
 function spatialAudioOptions(tx, ty) {
   if (!Number.isFinite(tx) || !Number.isFinite(ty)) {
@@ -767,49 +753,6 @@ combat.on('spillBindBurst', ({ n = 1 }) => boundCharm.spillBurst(n));   // こ�
 // 経験値の濃さ（画面の左側。上限なし）
 const densityGauge = new DensityGauge(B);
 combat.on('expDensity', (ev) => densityGauge.onChange(ev));
-// 焦らし：経験値の凝縮ゲージ（拘束中の画面下）
-let edgeGauge = null;
-combat.on('edgeState', (st) => { edgeGauge = { ...st, at: clock.time }; });
-function drawEdgeGauge(g) {
-  if (!edgeGauge || !combat.bound) return;
-  const age = clock.time - edgeGauge.at;
-  if (age > (edgeGauge.phase === 'cue' ? 1.6 : 0.5)) return;
-  const { logicalWidth: W, logicalHeight: H } = B.render;
-  const w = 340;
-  const h = 30;
-  const x = W / 2 - w / 2;
-  const y = H - 146;
-  const k = Math.min(1, edgeGauge.condense / B.scent.condenseMax);
-  const cue = edgeGauge.phase === 'cue';
-  g.save();
-  g.globalAlpha = cue ? Math.max(0, 1 - age / 1.6) : 1;
-  g.fillStyle = 'rgba(24, 6, 22, 0.85)';
-  g.strokeStyle = cue ? '#ff2d86' : '#ffd36b';
-  g.lineWidth = 2;
-  g.beginPath();
-  g.roundRect(x, y, w, h, 15);
-  g.fill();
-  g.stroke();
-  const grad = g.createLinearGradient(x, 0, x + w, 0);
-  grad.addColorStop(0, '#ffd36b');
-  grad.addColorStop(1, '#ff2d86');
-  g.fillStyle = grad;
-  g.globalAlpha *= 0.55 + 0.15 * Math.sin(clock.time * 6);
-  g.beginPath();
-  g.roundRect(x + 3, y + 3, (w - 6) * k, h - 6, 12);
-  g.fill();
-  g.globalAlpha = cue ? Math.max(0, 1 - age / 1.6) : 1;
-  g.font = `bold 15px ${B.ui.fontFamily}`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.lineWidth = 3;
-  g.strokeStyle = 'rgba(0,0,0,0.85)';
-  const text = cue ? `せーの♡　凝縮 ×${(1 + edgeGauge.condense).toFixed(1)} を一気に` : `焦らし中♡${edgeGauge.taste ? `（${edgeGauge.taste}）` : ''}　経験値凝縮 ×${(1 + edgeGauge.condense).toFixed(1)}`;
-  g.strokeText(text, W / 2, y + h / 2 + 1);
-  g.fillStyle = '#fff3fa';
-  g.fillText(text, W / 2, y + h / 2 + 1);
-  g.restore();
-}
 // 拘束中に使われた技：その子のチャームポイントの絵の上に出す
 combat.on('boundSkillShow', ({ unit, title, sub, color, kind }) => {
   boundCharm.addSkillShow(unit, { title, sub, color, kind }, B.ui.fontFamily);
@@ -1747,56 +1690,6 @@ exploration.on('baseInteract', (u) => {
   }
 });
 
-// 拠点の名札：置き物の名前（いつも）・立ち姿の名前（近くにいるときだけ）・操作の案内
-function drawBaseLabels(g) {
-  if (!exploration.base || titleActive) return;
-  const hero = exploration.hero;
-  const facing = exploration.baseFacing();
-  g.save();
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.lineJoin = 'round';
-  for (const u of exploration.units) {
-    if (u.kind !== 'prop' && u.kind !== 'statue' && u.kind !== 'buddy') continue;
-    if (u.kind === 'statue' && u !== facing) continue;   // 立ち姿の名前は、向いている子だけ
-    // 足もとから、画面で何ピクセル上か（遠近では、奥ほど小さく。2026-12-02）
-    const above = u.kind === 'statue' || u.kind === 'buddy' ? 118 : u.prop?.kind === 'door' ? 134 : 110;
-    const T0 = B.tile.size;
-    const fw = combat.spot(u.tx, u.ty);   // 足もと（高い床・段の上なら、その上。2026-12-03）
-    const fp = battleFx.toScreen(fw.x, fw.y);
-    const pt = { x: fp.x, y: fp.y - above * viewZoom.scaleAt(battleFx.toScreenRaw(fw.x, fw.y)) * viewZoom.k };
-    const isFacing = u === facing;
-    let name = u.name;
-    let color = '#ffe3f2';
-    if (u.kind === 'buddy') {   // 仲間（2026-12-03）：同行するかどうか
-      const C = COMPANIONS[u.speciesId];
-      name = `${u.name}${save.persistent.companions?.[u.speciesId]?.join ? '（同行する）' : ''}`;
-      color = C?.color ?? color;
-    } else if (u.prop?.kind === 'door') {
-      const s = STAGES_BY_ID[u.prop.stageId];
-      const open = s && stageUnlocked(save.persistent, s.id) && !s.planned;
-      name = `ステージ${s?.no ?? ''}　${s?.name ?? ''}`;
-      color = open ? s.color : '#9a8aa0';
-    } else if (u.prop?.kind === 'levelPotion' && (save.persistent.heroPowerDrained ?? 0) > 0) {
-      name = `${u.name}（吸われた力 ${save.persistent.heroPowerDrained} 段）`;
-      color = '#ffe066';
-    }
-    g.font = `bold ${isFacing ? 15 : 13}px ${B.ui.fontFamily}`;
-    g.lineWidth = 4;
-    g.strokeStyle = 'rgba(20, 8, 24, 0.9)';
-    g.fillStyle = isFacing ? '#ffffff' : color;
-    g.strokeText(name, pt.x, pt.y);
-    g.fillText(name, pt.x, pt.y);
-    if (isFacing) {
-      const hint = u.kind === 'buddy' ? (u.speciesId === 'priest' ? 'E：話す（デバフを清める・レベルを戻す・同行）' : 'E：話す（この夢の Q&A・同行）') : u.kind === 'statue' ? (hasCharmSetup(save.persistent, u.speciesId) ? 'E：敵図鑑（負けた階・スキルツリー）' : 'E：キャラ設定（一枚絵・チャームポイント・見た目）') : `E：${BASE_PROPS[u.prop?.kind]?.hint ?? EXTRA_PROPS[u.prop?.kind]?.hint ?? (u.prop?.kind === 'door' ? '扉を開ける' : '調べる')}`;
-      g.font = `12px ${B.ui.fontFamily}`;
-      g.fillStyle = '#ffd36b';
-      g.strokeText(hint, pt.x, pt.y + 17);
-      g.fillText(hint, pt.x, pt.y + 17);
-    }
-  }
-  g.restore();
-}
 
 // ---- 敗北のあと：回想 → 夢 → 拠点 ----
 let pendingAfterDefeat = null;   // { raceId }
@@ -2199,20 +2092,10 @@ function announceLearning(events) {
 const debugKeys = createDebugKeys({ B, save, combat, exploration, floatLog, audio, timeMode, eventState, clock, announceLearning });
 
 // ---- 描画 ----
+// 画面の重ね描き（ui/mainOverlays.js）：焦らしのゲージ・広間の霧・名札・包囲の暗がり など
+const { drawEdgeGauge, drawHallMist, drawNpcLabels, drawSurroundVignette, drawRubGazeVeil, drawBaseLabels } = createMainOverlays({ B, combat, exploration, clock, save, battleFx, isTitle: () => titleActive });
 let bgmLayerTimer = 0;
 let rubGaze = null;   // こすり合わせに見とれている { pair, k, sec }
-// 見とれている：画面の縁が桃色に霞み、ほかが少し暗くなる
-function drawRubGazeVeil(g, k) {
-  const { logicalWidth: W, logicalHeight: H } = B.render;
-  const a = 0.15 + 0.3 * k;
-  g.save();
-  const grad = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.7);
-  grad.addColorStop(0, 'rgba(255, 79, 163, 0)');
-  grad.addColorStop(1, `rgba(255, 79, 163, ${a.toFixed(3)})`);
-  g.fillStyle = grad;
-  g.fillRect(0, 0, W, H);
-  g.restore();
-}
 function logRect() {
   const { logicalWidth: w, logicalHeight: h } = B.render;
   return { x: 0, y: 0, w, h };
@@ -2279,60 +2162,7 @@ function hudButtonAt(x, y) {
   return false;
 }
 
-// 行商ちゃんの名札（ぶつかると店が開く）
-function drawNpcLabels(g) {
-  const m = exploration.merchant;
-  if (!m || !exploration.units.includes(m) || !exploration.map.isVisible(m.tx, m.ty)) return;
-  const p = battleFx.toScreen(combat.body(m).x, combat.head(m).y - 18);
-  g.save();
-  g.font = `bold 14px ${B.ui.fontFamily}`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.lineJoin = 'round';
-  g.lineWidth = 4;
-  g.strokeStyle = 'rgba(40, 10, 20, 0.9)';
-  g.fillStyle = '#ffd36b';
-  const bob = Math.sin(clock.time * 3) * 2;
-  g.strokeText('♡ 行商ちゃんの店', p.x, p.y + bob);
-  g.fillText('♡ 行商ちゃんの店', p.x, p.y + bob);
-  g.restore();
-}
 
-// まだ入っていない大広間から、桃色の霧が漏れて見える
-function drawHallMist(g) {
-  const halls = exploration.halls ?? [];
-  if (!halls.length) return;
-  const T = B.tile.size;
-  const t = clock.time;
-  g.save();
-  for (const hall of halls) {
-    if (hall.sprung) continue;
-    let seen = false;
-    for (let y = hall.y; y < hall.y + hall.h && !seen; y += 2) {
-      for (let x = hall.x; x < hall.x + hall.w; x += 2) {
-        if (exploration.map.isVisible(x, y)) {
-          seen = true;
-          break;
-        }
-      }
-    }
-    if (!seen) continue;
-    for (let i = 0; i < 9; i++) {
-      const fx = hall.x + hall.w * (0.15 + 0.7 * ((i * 0.37 + Math.sin(t * 0.13 + i) * 0.08 + 1) % 1));
-      const fy = hall.y + hall.h * (0.2 + 0.6 * ((i * 0.61 + Math.cos(t * 0.11 + i * 1.7) * 0.08 + 1) % 1));
-      const p = battleFx.toScreen(fx * T, fy * T);
-      const r = T * (1.6 + 0.6 * Math.sin(t * 0.7 + i));
-      const grad = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-      grad.addColorStop(0, `rgba(255, 140, 200, ${(0.16 + 0.06 * Math.sin(t * 1.3 + i)).toFixed(3)})`);
-      grad.addColorStop(1, 'rgba(255, 140, 200, 0)');
-      g.fillStyle = grad;
-      g.beginPath();
-      g.arc(p.x, p.y, r, 0, Math.PI * 2);
-      g.fill();
-    }
-  }
-  g.restore();
-}
 
 // 右下の状態アイコン（当たり判定）
 const statusHud = { hits: [], debuffHits: [], k: 1, debuffTop: 24 };
