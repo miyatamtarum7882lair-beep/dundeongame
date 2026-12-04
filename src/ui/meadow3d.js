@@ -5,6 +5,9 @@
 //   森：壁のマス（と、マップの外）に木が立つ。見たマスの近くだけ（まだ見ていない奥は、闇）
 import { TILE, DECO } from '../dungeon/generate.js';
 import { tileHash } from './mapRealism.js';
+import { glQuad, glSceneActive } from './glScene.js';
+// 2026-12-04：木・生け垣・草むらは、GPU が使えれば GPU にためる（ui/glScene.js）。見えていない所は、色を暗く掛けて
+const R = (x, y, w, h) => [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];   // 画面にまっすぐな四角（GPU）
 
 const canMake = () => typeof document !== 'undefined';
 const cache = new Map();
@@ -427,6 +430,16 @@ export function drawTreePersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false,
   const k = q.s * (0.85 + 0.35 * h);
   const img = treeSprite(kind);
   const sway = Math.sin(time * 0.9 + x * 0.7 + y * 0.4) * 1.5 * k;
+  if (glSceneActive()) {
+    const W = TREE_W * k;
+    const H = TREE_H * k;
+    const split = 118;
+    const t = dim ? 0.55 : 1;
+    const c = [t, t, t, alpha];
+    glQuad(img, ...R(q.x - W / 2, q.y - H + split * k, W, (TREE_H - split) * k), 0, split, TREE_W, TREE_H, c);
+    glQuad(img, ...R(q.x - W / 2 + sway, q.y - H, W, split * k), 0, 0, TREE_W, split, c);
+    return;
+  }
   g.save();
   if (alpha < 1) g.globalAlpha = alpha;
   // 幹は動かず、梢だけ少しゆれる（上下 2 つに分けて描く）
@@ -492,6 +505,20 @@ export function drawHedgePersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false
   const x1 = x0 + T;
   const y1 = y0 + T - 12;
   const hedge = (dx, dy) => map.decoAt?.(x + dx, y + dy) === DECO.HEDGE && map.tileAt(x + dx, y + dy) === TILE.WALL;
+  if (glSceneActive()) {
+    const t = dim ? 0.6 : 1;
+    const sideC = [(0x24 / 255) * t, (0x56 / 255) * t, (0x24 / 255) * t, alpha];
+    const side = (sx) => glQuad(null, P.ground(sx, y0, H), P.ground(sx, y1, H), P.ground(sx, y1, 0), P.ground(sx, y0, 0), 0, 0, 0, 0, sideC);
+    if (!hedge(-1, 0) && P.tx < x0) side(x0);
+    if (!hedge(1, 0) && P.tx > x1) side(x1);
+    glQuad(hedgeTop(T), P.ground(x0, y0, H), P.ground(x1, y0, H), P.ground(x1, y1, H), P.ground(x0, y1, H), 0, 0, T, T, [t, t, t, alpha]);
+    if (!hedge(0, 1)) {
+      const tl = P.ground(x0, y1, H);
+      const br = P.ground(x1, y1, 0);
+      glQuad(hedgeFace(T), ...R(tl.x, tl.y, br.x - tl.x, br.y - tl.y), 0, 0, T, 40, [t, t, t, alpha]);
+    }
+    return;
+  }
   g.save();
   if (alpha < 1) g.globalAlpha = alpha;
   const side = (sx) => {
@@ -545,6 +572,7 @@ export function drawGrassPersp(g, x, y, T, P, cam, front, time) {
     const sway = Math.sin(time * 1.3 + x + k) * 2 * q.s;
     const w = 72 * 0.62 * q.s;
     const h = 40 * 0.9 * q.s;
+    if (glSceneActive() && glQuad(img, ...R(q.x - w / 2 + sway, q.y - h, w, h), 0, 0, 72, 40, [1, 1, 1, 1])) continue;
     g.drawImage(img, q.x - w / 2 + sway, q.y - h, w, h);
   }
 }

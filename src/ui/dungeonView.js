@@ -1090,7 +1090,7 @@ export class DungeonView {
 
     // 3. 奥の行から手前の行へ：壁（カメラから遠い列から）→ キャラ
     // 2026-12-04：ダンジョン・大娼館の壁は GPU にためて描く（ui/glScene.js）。2D で何か描く行の前でだけ、ためた壁を画面へ貼る（glFlush）
-    const glWalls = !meadow && persp.useGL && glSceneBegin(g, lw, lh);
+    const glWalls = persp.useGL && glSceneBegin(g, lw, lh);
     const gm = glWalls ? glLazy2D(g) : g;   // 2D で描くときに、ためた面を自動で先に貼る（段・置き物・キャラ）   // 屋敷：2D の置き物・キャラを描くときに、ためた壁を自動で先に貼る
     const rows2d = new Set(rows.keys());
     if (glWalls) {
@@ -1100,7 +1100,7 @@ export class DungeonView {
     }
     const glFlush = () => { if (glWalls) glSceneFlush(g); };
     for (let y = ya; y <= yb + 1; y++) {
-      if (meadow) { this.levelsRowPersp(g, map, exp, y, xa, xb, camX, camYt, time, 'meadow'); this.meadowRowPersp(g, map, exp, y, xa, xb, rows.get(y), cam, time, camX, camY, wallAlpha); continue; }   // 高台・窪地（2026-12-02）
+      if (meadow) { this.levelsRowPersp(gm, map, exp, y, xa, xb, camX, camYt, time, 'meadow'); this.meadowRowPersp(gm, map, exp, y, xa, xb, rows.get(y), cam, time, camX, camY, wallAlpha); continue; }   // 高台・窪地（2026-12-02）
       if (city) { this.levelsRowPersp(gm, map, exp, y, xa, xb, camX, camYt, time, 'city', cityT); this.cityRowPersp(gm, map, exp, y, xa, xb, rows.get(y), cam, time, camX, camY, wallAlpha, cityT); continue; }
       if (mansion) {
         // 屋敷：壁・置き物（カメラから遠い列から）→ こぼれ・キャラ
