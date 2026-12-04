@@ -3623,6 +3623,7 @@ export function layoutOverlays(overlays, B) {
       ly -= (box.y1 + ly) - hit.y0 + 2;                 // 重なった札の上へ
     }
     o.ly = ly;
-    placed.push({ x0: box.x0, x1: box.x1, y0: box.y0 + ly, y1: box.y1 + ly });
+    o.box = { x0: box.x0, x1: box.x1, y0: box.y0 + ly, y1: box.y1 + ly };   // 文字の並べ直しで、よける相手（battleFx.layoutText。2026-12-04）
+    placed.push(o.box);
   }
 }

@@ -132,4 +132,26 @@ function dragToAltar(t) {
   assert.equal(tac, null, '近づかなければ、捧げられない');
   assert.equal(t.c.npcRiteMarks().length, 0, '飢えは、時間でおさまる');
 }
+// ---- 飢えた祭壇へ踏みこむ前に、いちど止まる（もう一度で進む）・危ないマスが分かる ----
+{
+  const t = setup();
+  dragToAltar(t);
+  t.c.carryDestAct = () => 1;
+  t.hero.moveTo(t.s.x - 1, t.s.y);
+  for (let i = 0; i < R.turns; i++) t.c.npcRiteTurn();
+  const al = t.exp.partAltars[0];
+  assert.equal(t.c.riteDangerAt(al.x - 1, al.y)?.kind, 'hunger', '祭壇のとなりは危ない');
+  assert.equal(t.c.riteDangerAt(al.x - 3, al.y), null, '離れれば危なくない');
+  // 祭壇の 2 マス手前に立って、1 歩踏みこむ
+  const from = { x: al.x - 2, y: al.y };
+  for (const u of [...t.exp.units]) if (u !== t.hero && Math.abs(u.tx - al.x) <= 2 && Math.abs(u.ty - al.y) <= 1) t.exp.removeUnit(u);
+  t.hero.moveTo(from.x, from.y);
+  t.exp.refresh();
+  const turn0 = t.exp.turnCount ?? 0;
+  assert.equal(t.c.riteStepGuard(from.x + 1, from.y), 'block', 'はじめの 1 歩は止まる');
+  assert.deepEqual([t.hero.tx, t.hero.ty], [from.x, from.y], '動いていない');
+  assert.equal(t.exp.turnCount ?? 0, turn0, 'ターンも進まない');
+  assert.equal(t.c.riteStepGuard(from.x + 1, from.y), null, '同じマスへ、もう一度で進める');
+  assert.equal(t.c.riteStepGuard(from.x, from.y - 1), null, '危なくないマスは止めない');
+}
 console.log('npc rite: ok');

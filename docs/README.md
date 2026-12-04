@@ -79,6 +79,6 @@
 | コマンド | 中身 |
 |---|---|
 | `npm run test:logic` | ロジックのテスト（`tools/run-tests.mjs`。`tools/test-*.mjs` をすべて） |
-| `npm run smoke` | 実際のゲームをブラウザで起動して、タイトル → 拠点 → 設定 → 全ステージを歩き、エラーが無いか確かめる（`tools/smoke-browser.mjs`。画面は `tools/out/smoke/`） |
+| `npm run smoke` | 実際のゲームをブラウザで起動して、タイトル → 拠点 → 設定 → 全ステージを歩き、エラーが無いか確かめる（`tools/smoke-browser.mjs`。画面は `tools/out/smoke/`）。動きの重さ（fps・1 コマの処理の時間）も測って `tools/out/smoke/perf.json` に書く（`--max-ms 50` を越えたら失敗） |
 | `npm run sim` | バランスのシミュレーター（`tools/simulate.mjs`。既定は Lv5000） |
 | `node tools/check-free-names.mjs <ファイル>` | `main.js` から切り出したファイルが、`main.js` の変数を渡し忘れていないか |

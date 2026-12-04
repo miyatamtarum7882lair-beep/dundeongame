@@ -30,6 +30,26 @@ export function drawRiteMarks(g, exp, camX, camY, lw, lh, T, time, proj = null) 
     g.shadowColor = color;
     g.shadowBlur = 8 + 8 * beat;
     if (inside) {
+      // 危ない範囲（2026-12-04）：飢えた祭壇は入ると捧げられるマス（赤く塗る）・儀式は終わる瞬間にいると捧げられるマス（点線）。マスの大きさのまま
+      if (m.r > 0) {
+        const pt = (tx, ty) => proj?.({ tx, ty }) ?? viewZoom.apply({ x: tx * T + T / 2 - camX, y: ty * T + T / 2 - camY });
+        const L = pt(m.x - m.r - 0.5, m.y);
+        const R = pt(m.x + m.r + 0.5, m.y);
+        const U = pt(m.x, m.y - m.r - 0.5);
+        const D = pt(m.x, m.y + m.r + 0.5);
+        const rx = Math.max(10, (R.x - L.x) / 2);
+        const ry = Math.max(6, (D.y - U.y) / 2);
+        g.save();
+        g.beginPath();
+        g.ellipse((L.x + R.x) / 2, (U.y + D.y) / 2, rx, ry, 0, 0, Math.PI * 2);
+        if (m.phase === 'hunger') { g.globalAlpha = 0.16 + 0.12 * beat; g.fillStyle = color; g.fill(); }
+        g.globalAlpha = 0.5 + 0.3 * beat;
+        g.strokeStyle = color;
+        g.lineWidth = 2.5;
+        if (m.phase === 'rite') { g.setLineDash([8, 7]); g.lineDashOffset = -time * 20; }
+        g.stroke();
+        g.restore();
+      }
       g.translate(sp.x, sp.y);
       g.scale(1, 0.5);   // 床に寝かせた輪
       g.strokeStyle = color;
@@ -134,4 +154,30 @@ export function drawRiteMinimap(g, exp, x0, y0, s, t) {
     }
     g.restore();
   }
+}
+
+/** カーソルを合わせたマスが危ないとき、そばに一言（2026-12-04）。tile：combat.pointerTile／p：カーソルの画面の座標 */
+export function drawRiteHover(g, combat, tile, p, B) {
+  const font = B.ui.fontFamily;
+  if (!tile || !p) return;
+  const d = combat.riteDangerAt?.(tile.tx, tile.ty);
+  if (!d) return;
+  const text = d.kind === 'hunger' ? `♥ 入ると捧げられる（飢えた${d.label}・あと ${d.left} ターン）` : `♥ 儀式が終わる瞬間にここにいると、捧げられる（あと ${d.left} ターン）`;
+  g.save();
+  g.font = `700 13px ${font}`;
+  const w = g.measureText(text).width + 20;
+  const x = Math.max(4, Math.min(B.render.logicalWidth - w - 4, p.x + 16));
+  const y = p.y + 22;
+  g.fillStyle = 'rgba(40, 0, 16, 0.88)';
+  g.strokeStyle = d.kind === 'hunger' ? '#ff2d6a' : '#ff7ab8';
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.rect(x, y - 13, w, 26);
+  g.fill();
+  g.stroke();
+  g.fillStyle = '#ffe3f2';
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  g.fillText(text, x + 10, y);
+  g.restore();
 }

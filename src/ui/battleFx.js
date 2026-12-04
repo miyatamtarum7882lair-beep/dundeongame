@@ -906,6 +906,7 @@ export class BattleFx {
         const w = Math.min(e.maxW ?? 360, String(e.text ?? '').length * size) + 26;
         // 2026-12-02：同じ子（ほぼ同じ場所）の前の吹き出しは、すぐ消す。多すぎるときは古いものから
         const liveB = this.items.filter((it) => it.kind === 'bubble' && it.age < it.life * 0.85);
+        if (liveB.some((it) => it.text === e.text && it.age < it.life * 0.6)) break;   // 同じ台詞が、まだ出ている（2026-12-04）
         for (const it of liveB) if (Math.abs(it.x - e.x) < 12 && Math.abs(it.y0 - e.y) < 12) it.life = Math.min(it.life, it.age + 0.15);
         const keepB = liveB.filter((it) => it.life > it.age + 0.2);
         if (keepB.length >= CROWD.bubbles) keepB.sort((a, b) => b.age - a.age).slice(0, keepB.length - CROWD.bubbles + 1).forEach((it) => { it.life = Math.min(it.life, it.age + 0.25); });
@@ -1187,12 +1188,16 @@ export class BattleFx {
       }
     }
     // 文字（数字・吹き出し）は、半 3D の傾きの縮みを打ち消して、まっすぐ（2026-12-02）
-    if (part !== 'fx') for (const it of this.items) {
-      if (!TOP_KINDS.has(it.kind)) continue;
-      g.save();
-      viewZoom.upright(g, it.x ?? 0, it.y ?? 0);
-      DRAWERS[it.kind](g, it, it.age / it.life);
-      g.restore();
+    if (part !== 'fx') {
+      this.layoutText();   // 2026-12-04：重ならないように並べ直す
+      for (const it of this.items) {
+        if (!TOP_KINDS.has(it.kind)) continue;
+        const q = it.layDy || it.layDim < 1 ? { ...it, y: it.y + (it.layDy ?? 0) / (it.layK ?? 1), dim: Math.min(it.dim ?? 1, it.layDim ?? 1) } : it;
+        g.save();
+        viewZoom.upright(g, q.x ?? 0, q.y ?? 0);
+        DRAWERS[it.kind](g, q, it.age / it.life);
+        g.restore();
+      }
     }
     g.restore();
   }
@@ -1238,19 +1243,69 @@ export class BattleFx {
     if (part !== 'fx') {
       // 主人公の体に重なる文字・吹き出しは、薄く（2026-12-02。主人公が見えなくならないように）
       const hr = this.heroRect();
+      this.layoutText();   // 2026-12-04：重ならないように並べ直す
       for (const it of this.items) {
         if (!TOP_KINDS.has(it.kind)) continue;
         const q = proj(it);
+        if (it.layDy) q.y += it.layDy;
         if (hr && (it.kind === 'callout' || it.kind === 'bubble')) {
           const hw = (it.kind === 'bubble' ? it.w : it.w ?? 120) / 2;
           const yy = it.kind === 'callout' ? q.y - it.rise * Math.min(1, it.age / Math.max(0.01, it.life)) : q.y - 30;
           const over = q.x + hw > hr.x0 && q.x - hw < hr.x1 && yy + 8 > hr.y0 && yy - 8 < hr.y1;
-          q.dim = over ? 0.35 : 1;
+          q.dim = Math.min(over ? 0.35 : 1, it.layDim ?? 1);
         }
         DRAWERS[it.kind](g, q, it.age / it.life);
       }
     }
     g.restore();
+  }
+
+  /**
+   * 文字の並べ直し（2026-12-04）：大きな文字（callout）と吹き出し（bubble）を、画面の上で重ならないように毎フレーム並べる
+   *   ・古いものから順に置き、あとから出たものが、重なった相手（文字・吹き出し・敵の名札）の上へよける（上が詰まっていれば下へ）
+   *   ・位置は、すっと移る（layDy を少しずつ寄せる）
+   *   ・女の子の体に重なる文字は薄く（layDim）。女の子のドット絵を隠さない
+   *   getObstacles（main.js）：{ labels: [{x0,x1,y0,y1}]（名札・HP・予告の札）, girls: [{ x, y, s }]（足もとの画面の座標） }
+   */
+  layoutText() {
+    const items = this.items.filter((it) => it.kind === 'callout' || it.kind === 'bubble');
+    if (!items.length) return;
+    const ob = this.getObstacles?.() ?? {};
+    const persp = viewZoom.persp.on;
+    const placed = (ob.labels ?? []).filter(Boolean).map((b) => ({ ...b }));
+    const bodies = (ob.girls ?? []).map((o) => { const sc = o.s ?? 1; return { x0: o.x - 26 * sc, x1: o.x + 26 * sc, y0: o.y - 84 * sc, y1: o.y - 6 }; });
+    const top = 100;   // これより上は HUD（左上のレベル・経験値、上のまん中の帯）
+    const lh = this.B.render.logicalHeight;
+    const hits = (r, dy) => placed.find((p) => r.x0 < p.x1 && r.x1 > p.x0 && r.y0 + dy < p.y1 && r.y1 + dy > p.y0);
+    items.sort((a, b) => b.age - a.age);
+    for (const it of items) {
+      const p = this.toScreen(it.x, it.y);
+      const k = persp ? 1 : Math.max(0.3, (this.toScreen(it.x + 100, it.y).x - p.x) / 100);
+      let r;
+      if (it.kind === 'callout') {
+        const cy = p.y - it.rise * k * easeOut(it.age / it.life);
+        const hw = (it.w ?? 120) * 0.5 * Math.min(1.1, k);
+        const hh = it.size * 0.6 * Math.min(1.1, k);
+        r = { x0: p.x - hw, x1: p.x + hw, y0: cy - hh, y1: cy + hh };
+      } else {
+        const hw = it.w * 0.5 * Math.min(1.1, k);
+        r = { x0: p.x - hw, x1: p.x + hw, y0: p.y - 46 * k, y1: p.y - 12 * k };
+      }
+      // よける：上へ。上が HUD にかかるなら、下へ
+      let dy = 0;
+      for (let g = 0; g < 10; g++) { const h = hits(r, dy); if (!h) break; dy = h.y0 - r.y1 - 3; }
+      if (r.y0 + dy < top) {
+        dy = 0;
+        for (let g = 0; g < 10; g++) { const h = hits(r, dy); if (!h) break; dy = h.y1 - r.y0 + 3; }
+        if (r.y1 + dy > lh - 8) dy = 0;
+      }
+      it.layDy = it.layDy == null || it.age < 0.05 ? dy : it.layDy + (dy - it.layDy) * 0.22;
+      if (Math.abs(it.layDy - dy) < 0.5) it.layDy = dy;
+      it.layK = k;
+      const rr = { x0: r.x0, x1: r.x1, y0: r.y0 + it.layDy, y1: r.y1 + it.layDy };
+      placed.push(rr);
+      it.layDim = bodies.some((b) => rr.x0 < b.x1 && rr.x1 > b.x0 && rr.y0 < b.y1 && rr.y1 > b.y0) ? 0.45 : 1;
+    }
   }
 
   /** 主人公の体の、画面の四角（getHero：main.js が渡す。ワールドの足もと・頭） */

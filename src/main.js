@@ -67,6 +67,7 @@ import { BoundCharmView } from './ui/boundCharmView.js';
 import { createCharmArt } from './ui/charmArt.js';
 import { createNpcTurnBanner } from './ui/npcTurnBanner.js';
 import { createSpriteClear } from './ui/spriteClear.js';
+import { drawRiteHover } from './ui/npcRiteMarks.js';
 import { getGirlLook } from './data/girlLooks.js';
 import { HeartFx, loadHeartOverrides } from './ui/heartFx.js';
 import { KissMarkLayer, loadKissmarkOverrides } from './ui/kissmark.js';
@@ -2090,6 +2091,10 @@ function syncLimitView() {
 // 女の子のドット絵を、煙・霧・技の演出で隠さない（2026-12-04。ui/spriteClear.js）
 const spriteClear = createSpriteClear();
 const girlSpots = () => dungeonView.overlays.filter((o) => o.unit.hp > 0 && !o.unit.hiding);
+// 大きな文字・吹き出しがよける相手（battleFx.layoutText。2026-12-04）：敵の名札・HP・予告の札と、女の子の体
+//   捕まった NPC・こすり合わせの頭上の表示も（円 → 四角）
+const hitBox = (h) => ({ x0: h.x - h.r, x1: h.x + h.r, y0: h.y - h.r, y1: h.y + h.r });
+battleFx.getObstacles = () => (titleActive ? {} : { labels: [...dungeonView.overlays.map((o) => o.box), ...npcView.hits.map(hitBox), ...pairView.hits.map(hitBox)], girls: girlSpots() });
 function render() {
   syncLimitView();
   const { gPixel, gHires } = beginFrame(layers, B);
@@ -2158,6 +2163,7 @@ function render() {
   world.drawDreamFog(gHires);   // 夢の霧（視界を奪う技）
   effects.drawAttackTiles(gHires);
   effects.drawPointerTile(gHires);
+  if (!titleActive) drawRiteHover(gHires, combat, combat.pointerTile, input.pointer.overCanvas ? input.pointer : null, B);   // 危ないマス（捧げの場。2026-12-04）
   charmTouch.draw(gHires, (u) => combat.theme(u), (attr) => ATTRS[attr]?.label ?? '', B.ui.fontFamily);
   charmBurn.draw(gHires);   // 目に焼き付いたチャームポイント（見せつけ返し）
   for (const v of Object.values(charmDocks)) v.draw(gHires);   // 焼き付いた胸・見物しているむちむちギャル
@@ -2412,8 +2418,13 @@ function updateFastForward() {
   ffBadge.style.display = on ? 'block' : 'none';
 }
 
+// 動きの重さの記録（2026-12-04。tools/smoke-browser.mjs が読む）：1 コマの処理の時間（work）と、コマの間（gap）。直近 600 コマ
+const perf = { work: new Float32Array(600), gap: new Float32Array(600), n: 0, last: 0 };
 function loop(nowMs) {
   requestAnimationFrame(loop);
+  const perfT0 = performance.now();
+  if (perf.last) perf.gap[perf.n % 600] = perfT0 - perf.last;
+  perf.last = perfT0;
   updateFastForward();
   const dt = clock.tick(nowMs);
   debugHud.update(clock.realDtSec);
@@ -2513,12 +2524,14 @@ function loop(nowMs) {
   floatLog.update(dt);
   effects.updateBlackout(dt);
   render();
+  perf.work[perf.n % 600] = performance.now() - perfT0;
+  perf.n += 1;
 }
 requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, dungeonView, spriteClear, clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y) => effects.tileAtPointer(x, y), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, recapView, openHeroWeb, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { B, save, dungeonView, spriteClear, perf, clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y) => effects.tileAtPointer(x, y), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, recapView, openHeroWeb, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
   window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }

@@ -1967,6 +1967,11 @@ export class Exploration extends Emitter {
     }
     if (!canStep(this.walk, hero.tx, hero.ty, dx, dy)) return false;   // 壁。ターンは進まない
     if (this.heightBlock(hero.tx, hero.ty, hero.tx + dx, hero.ty + dy)) return false;   // 段差（2026-12-01）：上るのは段からだけ。ターンは進まない
+    // 飢えた祭壇（2026-12-04。combatNpcRite.js）：踏みこむ前に、いちど止めて知らせる（もう一度で進む）。ターンは進まない
+    if (!this.unitAt(hero.tx + dx, hero.ty + dy) && this.combat.riteStepGuard?.(hero.tx + dx, hero.ty + dy)) {
+      if (this.travel) this.stopTravel('捧げの場');
+      return false;
+    }
     // 踏みしだきの躾け：足がもつれて転ぶ（ターンを使う）
     if (!this.unitAt(hero.tx + dx, hero.ty + dy) && this.combat.stumbleCheck()) return this.doWait();
     // 付けられ物（2026-12-01。combatGear.js）：首輪とリード（離れられない）・太もものガーター（足がもつれる）

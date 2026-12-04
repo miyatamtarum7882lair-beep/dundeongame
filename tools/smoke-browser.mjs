@@ -6,6 +6,8 @@
 //   4. そのあいだのエラー（例外・console.error）を集めて、あれば失敗。画面を tools/out/smoke/ に撮る
 //   ブラウザの場所：環境変数 SMOKE_BROWSER（無ければ、Edge・Chrome のふつうの場所を探す）
 //   引数：--stages dungeon,meadow（既定は全ステージ）・--steps 40（1 ステージで歩く数）・--keep（ブラウザを閉じない）・--self-check（わざと例外を起こして、拾えるか確かめる）
+//     --max-ms 50（1 コマの処理の時間の上限。遅いコマ 5% の速さがこれを越えたら失敗）
+//   5. 動きの重さ（2026-12-04）：拠点・ステージごと・演出の多い場面で、1 コマの処理の時間（main.js の perf）とコマの速さを測り、tools/out/smoke/perf.json に書く
 import { spawn, spawnSync } from 'node:child_process';
 import net from 'node:net';
 import fs from 'node:fs';
@@ -18,6 +20,7 @@ const OUT = path.join(ROOT, 'tools', 'out', 'smoke');
 const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i >= 0 ? process.argv[i + 1] : def; };
 const STAGES = arg('stages', 'dungeon,meadow,district,mansion,brothel').split(',').filter(Boolean);
 const STEPS = Number(arg('steps', 40));
+const MAX_MS = Number(arg('max-ms', 50));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** 空いているポート（前の回のブラウザ・サーバーが残っていても、ぶつからない） */
 const freePort = () => new Promise((resolve) => { const srv = net.createServer(); srv.listen(0, '127.0.0.1', () => { const { port } = srv.address(); srv.close(() => resolve(port)); }); });
@@ -130,6 +133,22 @@ async function main() {
       fs.writeFileSync(path.join(OUT, `${name}.png`), Buffer.from(r.data, 'base64'));
     };
     const step = (label) => console.log(`  ${label}${errors.length ? `（エラー ${errors.length}）` : ''}`);
+    // 動きの重さ（2026-12-04）：sec 秒のあいだのコマを読む。work：1 コマの処理（ミリ秒）・fps：コマの速さ
+    const perfLog = [];
+    const measurePerf = async (label, sec = 2.5) => {
+      const n0 = await evalJs('window.__game?.perf?.n ?? 0');
+      await sleep(sec * 1000);
+      const r = await evalJs(`(() => { const p = window.__game?.perf; if (!p) return null; const k = Math.min(600, p.n - ${n0}); const w = [], gp = [];
+        for (let i = 1; i <= k; i++) { const j = (p.n - i) % 600; w.push(p.work[j]); gp.push(p.gap[j]); } return { w, gp }; })()`);
+      if (!r || !r.w.length) return null;
+      const sorted = [...r.w].sort((a, b) => a - b);
+      const avg = (a) => a.reduce((t, v) => t + v, 0) / a.length;
+      const res = { label, frames: r.w.length, fps: Math.round(1000 / Math.max(1, avg(r.gp))), workAvg: +avg(r.w).toFixed(1), workP95: +sorted[Math.floor(sorted.length * 0.95)].toFixed(1), workMax: +sorted.at(-1).toFixed(1) };
+      perfLog.push(res);
+      step(`重さ（${label}）：${res.fps} fps・1 コマ 平均 ${res.workAvg} ms・遅いコマ ${res.workP95} ms・最大 ${res.workMax} ms`);
+      if (res.workP95 > MAX_MS) errors.push(`重い（${label}）：遅いコマ 5% が ${res.workP95} ms（上限 ${MAX_MS} ms）`);
+      return res;
+    };
 
     // 3. タイトル
     await c.send('Page.navigate', { url: `http://localhost:${VITE_PORT}/` });
@@ -143,6 +162,7 @@ async function main() {
     if (!clicked) throw new Error('「冒険を始める」が無い');
     await sleep(1500);
     await shot('1-base');
+    await measurePerf('拠点');
     step('拠点');
     // 設定（セーブデータの欄まで開いて撮る）→ 閉じる
     await evalJs(`(() => { window.__game.openMenu('settings'); return true; })()`);
@@ -178,6 +198,7 @@ async function main() {
       })()`);
       await sleep(1200);
       await shot(`${2 + k}-${st}`);
+      await measurePerf(st);
       step(`${st}：${walked} 歩`);
       // 出てきた画面（選択・回想など）を閉じる
       await evalJs(`(() => { const g = window.__game; if (g.recapView?.active?.()) g.recapView.clear(); return true; })()`);
@@ -212,6 +233,10 @@ async function main() {
       await evalJs(`(() => { const g = window.__game; const c = g.combat; const a = g.exploration.units.find((u) => u.adv?.rite); if (a) { const r = a.adv.rite; c.npcRiteBegin(r.by, a, r.dest); c.npcRiteTurn(); } return true; })()`);
       await sleep(1500);
       await shot('7-rite-ritual');
+      // 儀式を終わらせて、飢えた祭壇（入ると捧げられる範囲）を撮る。主人公が近ければ、そのまま捧げられる場面になる
+      await evalJs(`(() => { const g = window.__game; const a = g.exploration.units.find((u) => u.adv?.rite?.phase === 'rite'); if (a) { a.adv.rite.left = 1; g.combat.npcRiteTurn(); } return true; })()`);
+      await sleep(2500);
+      await shot('7-rite-hunger');
       step('捧げの儀式');
       // 女の子のドット絵が、煙・技の演出で隠れない（2026-12-04。ui/spriteClear.js）：濃い煙を女の子にかぶせて撮り、体のところの演出の層の濃さを比べる
       //   煙の前にも測る（吹き出し・名札が重なっている所は、比べられないので飛ばす）
@@ -239,6 +264,7 @@ async function main() {
         return true; })()`);
       await sleep(900);
       await shot('8-fx-over-girl');
+      await measurePerf('演出の多い場面', 1.5);
       const fxA = base == null ? null : await evalJs(`(async () => {
         const g = window.__game;
         await window.__frame(); const on = window.__fxAlpha();
@@ -249,6 +275,7 @@ async function main() {
       step(`演出の層の濃さ（女の子の体）：煙の前 ${base ?? '-'}・抜く ${fxA?.on ?? '-'}・抜かない ${fxA?.off ?? '-'}${base >= 0.3 ? '（吹き出しなどが重なっていて、比べない）' : ''}`);
       step('演出の下の女の子');
     }
+    if (perfLog.length) fs.writeFileSync(path.join(OUT, 'perf.json'), JSON.stringify({ at: new Date().toISOString(), maxMs: MAX_MS, results: perfLog }, null, 2));
     if (process.argv.includes('--keep')) { console.log('  --keep：ブラウザを開いたまま（Ctrl+C で終わる）'); await new Promise(() => {}); }
     c.close();
   } catch (e) {

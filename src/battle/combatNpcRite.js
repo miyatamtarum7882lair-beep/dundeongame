@@ -291,10 +291,40 @@ export const npcRiteMethods = {
       const r = a.adv?.rite;
       if (!r || !a.adv.binders.length) continue;
       const L = this.riteLook(r.dest);
-      out.push({ x: r.dest.x, y: r.dest.y, phase: r.phase, left: r.left, total: r.total, label: L.label, color: L.color, name: a.name });
+      out.push({ x: r.dest.x, y: r.dest.y, phase: r.phase, left: r.left, total: r.total, label: L.label, color: L.color, name: a.name, r: r.phase === 'rite' ? NR(this).lateRange ?? 2 : 0 });
     }
-    if (this.riteHunger?.map === ex.map) for (const h of this.riteHunger.list) { const L = this.riteLook(h); out.push({ x: h.x, y: h.y, phase: 'hunger', left: h.left, total: h.total, label: L.label, color: L.color, name: '' }); }
+    if (this.riteHunger?.map === ex.map) for (const h of this.riteHunger.list) { const L = this.riteLook(h); out.push({ x: h.x, y: h.y, phase: 'hunger', left: h.left, total: h.total, label: L.label, color: L.color, name: '', r: NR(this).snareRange ?? 1 }); }
     return out;
+  },
+
+  /** そのマスが危ないか（2026-12-04）：hunger＝入ると捧げられる／rite＝儀式が終わる瞬間にいると捧げられる。無ければ null */
+  riteDangerAt(x, y) {
+    const C = NR(this);
+    if (this.riteHunger?.map === this.exp?.map) for (const h of this.riteHunger.list) if (chebyshev(x, y, h.x, h.y) <= (C.snareRange ?? 1)) return { kind: 'hunger', label: this.riteLook(h).label, left: h.left };
+    for (const a of this.exp?.units ?? []) {
+      const r = a.adv?.rite;
+      if (r?.phase === 'rite' && a.adv.binders.length && chebyshev(x, y, r.dest.x, r.dest.y) <= (C.lateRange ?? 2)) return { kind: 'rite', label: this.riteLook(r.dest).label, left: r.left };
+    }
+    return null;
+  },
+
+  /**
+   * 飢えた祭壇へ踏みこむ前の確かめ（exploration.doMove から。2026-12-04）：はじめの 1 回は止めて知らせる。同じマスへもう一度で、進む。
+   *   歩いて向かっている途中（travel）は、手前で止まる。もう中にいるなら、止めない。止めたら 'block'
+   */
+  riteStepGuard(x, y) {
+    const d = this.riteDangerAt(x, y);
+    const hero = this.exp.hero;
+    if (d?.kind !== 'hunger' || this.riteDangerAt(hero.tx, hero.ty)?.kind === 'hunger') { this.riteConfirm = null; return null; }
+    const key = `${x},${y}`;
+    if (this.riteConfirm === key) { this.riteConfirm = null; return null; }
+    this.riteConfirm = key;
+    const hb = this.body(hero);
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: `その先は、飢えた${d.label}――入ると捧げられる`, color: '#ff2d6a', size: 18, life: 1.8, rise: 6 });
+    this.fx({ type: 'callout', delay: 0.15, x: hb.x, y: this.head(hero).y - 34, text: 'もう一度で、進む', color: '#ffd6ec', size: 14, life: 1.6, rise: 4 });
+    this.emit('se', { id: 'npcRiteBell', tx: x, ty: y, gain: 0.45, params: { k: 0.6 } });
+    this.emit('log', 'girlNote', { text: `その先は、飢えた${d.label}（あと ${d.left} ターン）。入ると、主人公が捧げられる。進むなら、もう一度` });
+    return 'block';
   },
 
   /** いま捕まっている NPC の様子（ui/npcTurnBanner.js）：[{ unit, name, prog, sec, turns, rite }] */
