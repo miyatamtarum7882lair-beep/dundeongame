@@ -207,7 +207,7 @@ export const bindPulseMethods = {
     const mult = bound.climaxMult ?? B.climax.drainMultStart;
     const n = bound.binders.length;
     const speed = bound.pressing ? B.selfPress.pulseRateMul : 1;
-    for (const b of [...bound.binders]) {
+    for (const [bi, b] of [...bound.binders].entries()) {
       const P = this.binderPattern(b);
       b.pulseTimer = (b.pulseTimer ?? 0) + dtSec * speed;
       if (b.pulseTimer < P.everySec) continue;
@@ -230,6 +230,7 @@ export const bindPulseMethods = {
       this.bindPatternFx(b, P, b.pulseCount % every === 0);
       if (bound.pressing) this.selfPressPulseFx(b);
       this.emit('bindDrainPopup', { unit: u, exp: shownExp, mp: 0, pattern: P.id, climax: true, pressing: bound.pressing, soft: P.soft });
+      this.climaxDrainHit?.(u, b.attr, res, { idx: bi });   // 2026-12-04：部位・その子ごとの、直接吸われる演出と、デバフ・能力のドレイン（combatClimaxDrain.js）
       this.spillClimaxPulse?.(u);   // まき散らしの技を受けたあと：吸われるのに合わせて、まき散らす
       this.emit('drainPulse', { strength: Math.min(1, 0.4 + P.everySec / 3) });
       if (!this.bound) return;

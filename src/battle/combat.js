@@ -97,6 +97,7 @@ import { lossEventMethods } from './combatLossEvents.js';
 import { companionMethods } from './combatCompanion.js';
 import { companionTheme } from '../data/companions.js';
 import { carryDestMethods } from './combatCarryDest.js';
+import { climaxDrainMethods } from './combatClimaxDrain.js';
 import { webCoreMethods } from './combatWebCore.js';
 import { directionMethods } from './combatDirection.js';
 import { hasBlessing } from '../data/fallBlessings.js';
@@ -267,8 +268,10 @@ export class Combat extends Emitter {
   //   前は、高さを主人公の足もとの縮みで北へずらすだけで、台の上・主人公から離れた所では、体からずれていた
   upAt(u, up) {
     const T = this.B.tile.size;
-    const x = u.tx * T + T / 2;
-    const y = (u.ty + 1) * T;
+    // 2026-12-04：滑っている・運ばれている（glide）・ワープの途中（warpFx）は、見た目の位置に（光・札が、体より先に着いた先へ飛ばないように）
+    const r = (u.glide || u.warpFx) && u.renderTile ? u.renderTile(1) : null;
+    const x = (r ? r.x : u.tx) * T + T / 2;
+    const y = ((r ? r.y : u.ty) + 1) * T;
     const lift = this.liftOf(u);
     return this.viewPoint?.(x, y, lift, up) ?? { x, y: y - (up + lift) / (this.viewTilt?.() ?? this.B.render?.tilt ?? 1) };
   }
@@ -543,6 +546,7 @@ mixin(Combat,
   lossEventMethods,
   companionMethods,
   carryDestMethods,
+  climaxDrainMethods,
   webCoreMethods,
   heroMethods,
   sandwichMethods,

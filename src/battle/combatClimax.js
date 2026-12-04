@@ -705,6 +705,9 @@ export const climaxMethods = {
       this.fx({ type: 'flow', delay: 0.2 + i * 0.12, from: { x: hb.x, y: hb.y - 20 }, to: { x: eb.x, y: this.head(unit).y + 20 },
         shapes: ['heart', 'dot', 'heart'], colors: ['#b85cff', th.main, '#ffd6ec'], count: 26, size: [5, 10], life: 0.9, spread: 26, glow: true });
       this.fx({ type: 'ring', delay: 0.9 + i * 0.12, x: eb.x, y: eb.y, r: 70, color: th.main, width: 6, alpha: 0.8, life: 0.5 });
+      // 2026-12-04：絶頂の瞬間の大きな吸い上げも、部位・その子ごとの直接吸われる演出（デバフ・能力も。combatClimaxDrain.js）
+      const b0 = binders[i];
+      this.climaxDrainHit?.(unit, b0.attr ?? this.solo?.attrs?.[i] ?? this.attrOf(unit.speciesId), { ...res, levelsLost: Math.max(3, res.levelsLost ?? 0) }, { idx: i, loss: i === 0 || Boolean(bound) });
     }
     this.fx({ type: 'wash', color: '#9b3dff', alpha: 0.28, mode: 'full', life: 1.3, inSec: 0.15 });
     this.fx({ type: 'burst', delay: 0.1, x: hb.x, y: hy, shapes: ['heart', 'heartLine', 'dot'], colors: ['#b85cff', '#ff4fa3', '#ffd6ec'],

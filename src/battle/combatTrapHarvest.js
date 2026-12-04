@@ -256,16 +256,19 @@ export const trapHarvestMethods = {
         const best = girls.map((g) => ({ g, n: girls.filter((o) => chebyshev(o.tx, o.ty, g.tx, g.ty) <= 3).length })).sort((a, b) => b.n - a.n)[0]?.g;
         const cell = best ? pick(this.freeTilesAround(best.tx, best.ty, 1, 1, true) ?? []) : null;
         if (!cell) return false;
+        const from = this.body(hero);
+        const fx0 = hero.tx;
+        const fy0 = hero.ty;
         hero.moveTo(cell.x, cell.y);
         hero.fromX = cell.x;
         hero.fromY = cell.y;
         for (const g of girls) if (chebyshev(g.tx, g.ty, cell.x, cell.y) <= 4) g.lured = true;
         status('gazeLocked', 1);
         this.exp.refresh?.();
-        this.exp.camera?.snap?.(this.exp.heroFeet(), this.exp.map);
-        this.trapCaughtFx(def, '女の子たちの、ど真ん中に飛ばされた……');
+        const D = this.warpVisual?.(hero, fx0, fy0, from, { color: def.color }) ?? 0;   // 2026-12-04：光に溶けて、女の子たちの真ん中に現れる
+        this.later(D * 0.5, () => this.trapCaughtFx(def, '女の子たちの、ど真ん中に飛ばされた……'));
         this.emit('se', { id: 'heroWarp', gain: 0.9 });
-        this.later(0.6, () => { if (this.exp.units.includes(best)) this.speak(best, 'みんなー♡ ……ごちそうが、飛んできたよ'); });
+        this.later(D * 0.5 + 0.4, () => { if (this.exp.units.includes(best)) this.speak(best, 'みんなー♡ ……ごちそうが、飛んできたよ'); });
         return true;
       }
       case 'summonCircle': {

@@ -533,19 +533,22 @@ export const mansionMethods = {
     if (!to || ex.unitAt(to.x, to.y)) return;
     const from = this.body(hero);
     this.fx({ type: 'burst', x: from.x, y: from.y - 20, shapes: ['petal', 'star'], colors: ['#ff6a4a', '#ffd36b', '#ffffff'], count: 18, speed: [50, 140], size: [3, 7], life: 0.7 });
+    const fx0 = hero.tx;
+    const fy0 = hero.ty;
     hero.moveTo(to.x, to.y);
     hero.fromX = to.x;
     hero.fromY = to.y;
     ex.refresh?.();
-    ex.camera?.snap?.(ex.heroFeet(), ex.map);
-    const hb = this.body(hero);
-    this.fx({ type: 'ring', x: hb.x, y: hb.y + 10, r: 70, squash: 0.5, color: '#ff6a4a', width: 5, alpha: 0.9, life: 0.8 });
+    const D = this.warpVisual?.(hero, fx0, fy0, from, { color: '#ff6a4a' }) ?? 0;   // 2026-12-04：鳥居の光に溶けて、別の鳥居から現れる
     this.emit('se', { id: tricked ? 'foxTrick' : 'heroWarp', gain: 0.9 });
-    if (tricked) {
-      tricked.lured = true;
-      this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 110, text: `鳥居で、化かされた……（${tricked.name}のそば）`, color: '#ffb36b', size: 22, life: 2.0, wobble: 0.05 });
-      this.later(0.5, () => { if (ex.units.includes(tricked)) this.speak(tricked, 'こんこん♡ ……鳥居は、わらわの通り道じゃ'); });
-    } else this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 100, text: '鳥居をくぐって……別の鳥居へ', color: '#ffb36b', size: 19, life: 1.6 });
+    if (tricked) tricked.lured = true;
+    this.later(D * 0.5, () => {
+      const hb = this.body(hero);
+      if (tricked) {
+        this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 110, text: `鳥居で、化かされた……（${tricked.name}のそば）`, color: '#ffb36b', size: 22, life: 2.0, wobble: 0.05 });
+        this.later(0.5, () => { if (ex.units.includes(tricked)) this.speak(tricked, 'こんこん♡ ……鳥居は、わらわの通り道じゃ'); });
+      } else this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 100, text: '鳥居をくぐって……別の鳥居へ', color: '#ffb36b', size: 19, life: 1.6 });
+    });
   },
 
   // ---- 客室：ベッド ----

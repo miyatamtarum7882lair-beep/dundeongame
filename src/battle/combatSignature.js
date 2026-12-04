@@ -765,17 +765,32 @@ export const signatureMethods = {
     if (slick && (dx || dy)) {
       let n = 0;
       let bump = null;
+      const x0 = hero.tx;
+      const y0 = hero.ty;
+      const path = [];
       while (n < T.slick.maxSlide) {
         const nx = hero.tx + dx;
         const ny = hero.ty + dy;
         const u = this.exp.unitAt(nx, ny);
         if (u && u.kind === 'enemy') { bump = u; break; }
         if (!this.sigFree(nx, ny)) break;
-        const from = this.body(hero);
+        path.push(this.body(hero));
         hero.moveTo(nx, ny);
         hero.fromX = nx; hero.fromY = ny;
-        this.fx({ type: 'flow', from, to: this.body(hero), shapes: ['bubble', 'dot'], colors: ['#9fe3ff', '#ffffff', slick.color], count: 8, life: 0.3, spanSec: 0.12, arc: 0, size: [3, 6] });
         n += 1;
+      }
+      // 2026-12-04：一瞬で移らず、床の上をすうっと滑っていく（はじめ速く、だんだん遅く。体は後ろへ傾く。dungeon/unit.js の glide・ui/dungeonView.js）
+      if (n) {
+        const dur = (T.slick.slideSec ?? 0.09) * n + 0.14;
+        hero.glide = { fx: x0, fy: y0, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur, ease: 'out', slide: { dx, dy } };
+        this.exp.turnLockSec = Math.max(this.exp.turnLockSec ?? 0, dur * 0.8);
+        path.push(this.body(hero));
+        for (let i = 0; i + 1 < path.length; i++) {
+          // 通ったマスに、しぶき（滑るのに合わせて、順に）
+          const k = 1 - Math.sqrt(1 - (i + 1) / n);
+          this.later(dur * k, () => this.fx({ type: 'burst', x: path[i].x, y: path[i].y + 30, shapes: ['bubble', 'dot'], colors: ['#9fe3ff', '#ffffff', slick.color], count: 7, speed: [30, 90], size: [3, 6], life: 0.45, gravity: 120 }));
+        }
+        this.fx({ type: 'flow', from: path[0], to: path[path.length - 1], shapes: ['bubble', 'dot'], colors: ['#9fe3ff', '#ffffff', slick.color], count: 10, life: dur, spanSec: dur * 0.6, arc: 0, size: [3, 6] });
       }
       if (n || bump) {
         const hb = this.body(hero);

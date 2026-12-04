@@ -402,7 +402,7 @@ export const B = deepFreeze(withStage1Rework({
   // ワープ（2026-12-02。battle/combatDomain.js）：遠くから飛ばされるのは理不尽なので
   //   keepRange：飛ばす番に、その子が主人公から keepRange マスより離れていたら届かない（予告のあいだに離れれば、逃げられる）
   //   maxDist：飛ばされるのは、主人公から maxDist マスまで（それより遠い印は、その方向へ maxDist マスまで）
-  warp: { keepRange: 4, maxDist: 5 },
+  warp: { keepRange: 4, maxDist: 5, fxSec: 0.9 },   // fxSec（2026-12-04）：ワープの見た目の長さ（光に溶けて消える → 現れる。combatDomain.warpVisual）
   // 狩り場の起伏（2026-12-02。dungeon/terrainRelief.js）：屋敷のほかの階の、高台・窪地・挟み撃ちの通路
   //   stages：足すステージ／daisMaxW・daisMaxH：高台の大きさ／structures：大きな立体構造（2026-12-03）／ambush*：挟み撃ちの通路（minLen マス以上のまっすぐな通路）
   //   sniper：高台の狙撃（台の手前のふちに、上から撃つ子 min〜max 人。chance：その高台に置く確率。powerMul・rangeAdd：上から撃つと強い・遠くまで届く）
@@ -1261,7 +1261,7 @@ export const B = deepFreeze(withStage1Rework({
     },
     // B 地形を変える
     terrain: {
-      slick: { turns: 8, n: 7, r: 2, maxSlide: 3, bumpMpRate: 0.1 },          // ぬるぬる床：踏むと、その向きへ滑る（最大 maxSlide マス）。滑った先に女の子がいたら、胸に飛びこむ
+      slick: { turns: 8, n: 7, r: 2, maxSlide: 3, bumpMpRate: 0.1, slideSec: 0.09 },          // ぬるぬる床：踏むと、その向きへ滑る（最大 maxSlide マス）。滑った先に女の子がいたら、胸に飛びこむ
       scent: { turns: 6, r: 1, mpRate: 0.05, temptChance: 0.3, temptTurns: 2 }, // 甘い香りの霧：毎ターン 1 マス主人公へ漂う。中にいると吸われ、誘惑される
       sofa: { turns: 14, n: 1, mpRate: 0.12, pinTurns: 1, rearm: 3 },         // 家具（ソファ・ベッド・膝枕）：踏むと座りこんで動けない
       light: { turns: 6, r: 1, mpRate: 0.05, gazeTurns: 1, speed: 1 },        // スポットライト：毎ターン主人公へ寄ってくる。中にいると見とれる
@@ -1822,6 +1822,10 @@ export const B = deepFreeze(withStage1Rework({
   //   final：最後のドレインで吸う量（いまの量 × rate。最低 min。耐性は flat）／norm：身体検査で「多い」を比べる、ふつうの量
   //   inspect：身体検査（everyTurns ターンごと・range マス以内のこぼせる子）
   //   squeeze：搾り出し（chance で構える・range マスまで届く・使ったら cdTurns 休む・能力を drops 種類 × amount、スキル・ノードを pieces こ。何も無ければ emptyTurns の骨抜きと弱点むき出し・こぼれ癖 +emptyHabit）
+  // 絶頂のドレイン 1 回ごと（2026-12-04。battle/combatClimaxDrain.js）：直接吸われる演出と、デバフ・能力のドレイン（数値は仮）
+  //   weakPct：吸われるたびに、その部位の「◯◯に弱い」が +weakPct%／statPerPulse：能力のドレインが貯まる量（1 を越えた回に吸う）・stat：1 回に吸う量（harvest.final と同じ形）
+  //   kissMarkEvery：口で吸われると、この回数ごとに画面にキスマーク
+  climaxDrain: { weakPct: 0.3, statPerPulse: 0.34, stat: { rp: { rate: 0.02, min: 3 }, mpMax: { rate: 0, min: 1 }, guard: { rate: 0, min: 1 }, resist: { flat: 2 } }, kissMarkEvery: 3 },
   harvest: {
     lowRate: 0.05,
     taste: { thief: 'rp', idol: 'rp', succubus: 'mpMax', onee: 'mpMax', imp: 'guard', gal: 'guard', bunny: 'guard', maid: 'resist', fallen: 'resist' },

@@ -99,7 +99,30 @@ export const domainMethods = {
     return true;
   },
 
-  /** 主人公を、すぐに to（の近く）へ飛ばす。飛べたら true */
+  /**
+   * ワープの見た目（2026-12-04）：一瞬で移るのではなく、元のマスで桃色の光の柱に溶けて消え、着いたマスの光の柱から現れる。
+   *   u はもう着いたマスにいる（しくみは、すぐ）。見た目だけ dur 秒かけて（unit.warpFx。dungeon/unit.js・ui/dungeonView.js）。主人公なら、そのあいだ入力を止める
+   *   fx, fy：元のマス・from：元の体の位置（this.body。動かす前に取る）
+   */
+  warpVisual(u, fx, fy, from, { color = '#ff9fd0', dur = null } = {}) {
+    const D = dur ?? this.B.warp?.fxSec ?? 0.9;
+    u.warpFx = { fx, fy, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: D, color };
+    if (u === this.exp?.hero) this.exp.turnLockSec = Math.max(this.exp.turnLockSec ?? 0, D * 0.85);
+    // 消える：足もとの輪・昇っていくハート
+    this.fx({ type: 'ring', x: from.x, y: from.y + 22, r: 60, squash: 0.45, color, width: 5, alpha: 0.9, life: D * 0.5 });
+    this.fx({ type: 'burst', x: from.x, y: from.y - 10, shapes: ['heart', 'star', 'heartLine'], colors: [color, '#ffffff', '#ffd6ec'], count: 18, speed: [30, 110], size: [4, 8], life: D * 0.6, gravity: -90, glow: true });
+    // 現れる：着いたマスに、光の輪とハート（見た目が着いたマスへ移るころ）
+    this.later(D * 0.5, () => {
+      if (u === this.exp?.hero && this.exp.camera?.snap && this.exp.heroFeet) this.exp.camera.snap(this.exp.heroFeet(), this.exp.map);   // 消えているあいだに、カメラを着いた先へ
+      const to = this.body(u);
+      this.fx({ type: 'flow', from, to, shapes: ['heart', 'heartLine'], colors: [color, '#ffffff'], count: 10, size: [4, 7], life: 0.3, glow: true });
+      this.fx({ type: 'ring', x: to.x, y: to.y + 22, r: 70, squash: 0.45, color, width: 6, alpha: 0.95, life: 0.7 });
+      this.fx({ type: 'burst', x: to.x, y: to.y - 20, shapes: ['heart', 'star'], colors: [color, '#ffffff'], count: 16, speed: [50, 140], size: [4, 7], life: 0.6, glow: true });
+    });
+    return D;
+  },
+
+  /** 主人公を to（の近く）へ飛ばす（しくみは、すぐ。見た目は warpVisual で）。飛べたら true */
   warpHero(to, { label = 'ワープ', color = '#ff9fd0', by = null } = {}) {
     const hero = this.exp?.hero;
     if (!hero || !to || this.bound || this.solo || this.defeated) return false;
@@ -107,15 +130,15 @@ export const domainMethods = {
     const spot = free(to.x, to.y) ? to : this.freeTilesAround?.(to.x, to.y, 1, 2, true)?.find((t) => free(t.x, t.y));
     if (!spot) return false;
     const from = this.body(hero);
-    this.fx({ type: 'burst', x: from.x, y: from.y - 24, shapes: ['heart', 'star'], colors: [color, '#ffffff'], count: 14, speed: [40, 120], size: [4, 7], life: 0.5, glow: true });
+    const fx0 = hero.tx;
+    const fy0 = hero.ty;
     hero.moveTo(spot.x, spot.y);
     hero.fromX = spot.x;
     hero.fromY = spot.y;
     if (by) hero.setDir(Math.sign(by.tx - hero.tx), Math.sign(by.ty - hero.ty));
     this.exp.refresh?.();
-    const to2 = this.body(hero);
-    this.fx({ type: 'flow', from, to: to2, shapes: ['heart', 'heartLine'], colors: [color, '#ffffff'], count: 12, size: [4, 7], life: 0.4, glow: true });
-    this.fx({ type: 'callout', x: to2.x, y: this.head(hero).y - 70, text: `${label}で、飛ばされた`, color, size: 17, life: 1.4 });
+    const D = this.warpVisual(hero, fx0, fy0, from, { color });
+    this.later(D * 0.5, () => this.fx({ type: 'callout', x: this.body(hero).x, y: this.head(hero).y - 70, text: `${label}で、飛ばされた`, color, size: 17, life: 1.4 }));
     this.emit('se', { id: 'heroWarp', gain: 0.7 });
     this.emit('log', 'girlNote', { text: `${label}で、飛ばされた` });
     this.exp.checkPickup?.(hero.tx, hero.ty);

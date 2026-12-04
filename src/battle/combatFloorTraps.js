@@ -192,14 +192,16 @@ export const floorTrapMethods = {
         const g = girls.length ? pickOf(girls) : null;
         const cell = g ? pickOf(this.freeTilesAround(g.tx, g.ty, 1, 1, true)) : null;
         if (!cell) { status('dreamFog', T.fogTurns); break; }
+        const from = this.body(hero);
+        const fx0 = hero.tx;
+        const fy0 = hero.ty;
         hero.moveTo(cell.x, cell.y);
         hero.fromX = cell.x;
         hero.fromY = cell.y;
         g.lured = true;
         this.exp.refresh?.();
-        this.exp.camera?.snap?.(this.exp.heroFeet(), this.exp.map);
-        this.fx({ type: 'ring', x: this.body(hero).x, y: this.body(hero).y, r: 70, color: def.color, width: 6, alpha: 0.9, life: 0.8 });
-        this.later(0.6, () => { if (this.exp.units.includes(g)) this.speak(g, 'あら……自分から来てくれたの？♡'); });
+        const D = this.warpVisual?.(hero, fx0, fy0, from, { color: def.color }) ?? 0;   // 2026-12-04：光に溶けて、女の子のそばに現れる
+        this.later(D * 0.5 + 0.4, () => { if (this.exp.units.includes(g)) this.speak(g, 'あら……自分から来てくれたの？♡'); });
         break;
       }
       case 'mimicChest': {

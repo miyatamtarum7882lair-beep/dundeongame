@@ -216,6 +216,7 @@ export const soloMethods = {
         if (!(res.lost > 0)) return;
         // 経験値のポップアップは、吸った子の一枚絵の上に（連携技なら、二人で分けて）
         for (const u of units) this.emit('soloDrainPopup', { unit: u, amount: Math.round(res.lost / units.length) });
+        units.forEach((u, k) => this.climaxDrainHit?.(u, s.attrs?.[k] ?? this.attrOf(u.speciesId), res, { idx: k, loss: k === 0 }));   // 2026-12-04：直接吸われる演出（デバフ・能力は、1 回に 1 つ。combatClimaxDrain.js）
         if (s.offer) this.carryOfferPulse?.(s.offer, res);   // 運ばれた先で果てた：泉・大釜に捧げる（2026-12-02。combatCarryDest.js）
         else for (const u of units) if (res.units > 0) this.gainDrainExperience(u, (res.units * S.shareMul) / units.length);
         this.emit('soloPulse', { progress, lost: res.lost, levelsLost: res.levelsLost });

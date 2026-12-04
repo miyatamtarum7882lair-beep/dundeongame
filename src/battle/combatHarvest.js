@@ -60,14 +60,15 @@ export const harvestMethods = {
   },
 
   /** 主人公から直接、その子が吸う（床にはこぼれない。戻らない）。吸った量 */
-  harvestTake(u, kind, attr, amt) {
+  //   quiet（2026-12-04。絶頂のドレインごと）：ログは流さない（ポップアップだけ）・delay：ポップアップの遅れ
+  harvestTake(u, kind, attr, amt, { quiet = false, delay = 0.25 } = {}) {
     const p = this.p;
     if (!(amt > 0)) return 0;
     const T = this.B.heroTrain ?? {};
-    if (kind === 'rp') { p.rp = Math.max(0, (p.rp ?? 0) - amt); this.lossPopup?.('rp', amt); }
-    else if (kind === 'mpMax') { setTrainLv(p, 'maxMp', trainLv(p, 'maxMp') - amt); this.eco?.applyBaseStats?.(); this.lossPopup?.('maxMp', amt * (T.maxMp?.per ?? 1)); }
-    else if (kind === 'guard') { setTrainLv(p, `guard.${attr}`, trainLv(p, `guard.${attr}`) - amt); this.lossPopup?.('guard', amt * (T.guard?.per ?? 1), { attr }); }
-    else if (kind === 'resist') { p.resistances[attr] = (p.resistances[attr] ?? 0) - amt; this.lossPopup?.('resist', amt, { attr }); }
+    if (kind === 'rp') { p.rp = Math.max(0, (p.rp ?? 0) - amt); this.lossPopup?.('rp', amt, { delay }); }
+    else if (kind === 'mpMax') { setTrainLv(p, 'maxMp', trainLv(p, 'maxMp') - amt); this.eco?.applyBaseStats?.(); this.lossPopup?.('maxMp', amt * (T.maxMp?.per ?? 1), { delay }); }
+    else if (kind === 'guard') { setTrainLv(p, `guard.${attr}`, trainLv(p, `guard.${attr}`) - amt); this.lossPopup?.('guard', amt * (T.guard?.per ?? 1), { attr, delay }); }
+    else if (kind === 'resist') { p.resistances[attr] = (p.resistances[attr] ?? 0) - amt; this.lossPopup?.('resist', amt, { attr, delay }); }
     else return 0;
     // 吸った子が育つ（こぼれた能力を拾ったときと同じ考え）
     const R = this.B.girls.soleImp.spill.stat?.[kind === 'resist' ? 'guard' : kind] ?? {};
@@ -75,7 +76,7 @@ export const harvestMethods = {
     const hero = this.exp.hero;
     const hb = this.body(hero);
     if (u && this.exp.units.includes(u)) this.fx({ type: 'flow', delay: 0.3, from: { x: hb.x, y: hb.y - 20 }, to: { x: this.body(u).x, y: this.head(u).y + 20 }, shapes: ['star', 'heart', 'dot'], colors: ['#d6dcef', '#c9a0ff', this.theme(u).main], count: 18, size: [4, 9], life: 0.8, spread: 24, glow: true });
-    this.emit('log', 'girlNote', { text: `${u?.name ?? '女の子'}に、${this.harvestLabel(kind, attr)}を吸われた（-${amt}${kind === 'guard' ? ' 段' : ''}。戻らない）` });
+    if (!quiet) this.emit('log', 'girlNote', { text: `${u?.name ?? '女の子'}に、${this.harvestLabel(kind, attr)}を吸われた（-${amt}${kind === 'guard' ? ' 段' : ''}。戻らない）` });
     this.emit('persist');
     return amt;
   },

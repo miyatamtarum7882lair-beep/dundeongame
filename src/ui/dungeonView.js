@@ -1891,10 +1891,35 @@ export class DungeonView {
       const v = this.viewFor(d.unit);
       v.x = q.x;
       v.y = q.y;
-      g.save();
-      g.translate(q.x, q.y); g.scale(q.s, q.s); g.translate(-q.x, -q.y);
-      this.drawUnitBody(g, d, v, exp, time);
-      g.restore();
+      // 2026-12-04：ワープ（光に溶けて消える → 光から現れる）・滑る床（体が後ろへ傾く）の見た目
+      const wf = d.unit.warpFx;
+      const nowS = (globalThis.performance?.now?.() ?? Date.now()) / 1000;
+      const wk = wf ? (nowS - wf.at) / wf.dur : -1;
+      const gl = d.unit.glide?.slide ? d.unit.glide : null;
+      const sk = gl ? (nowS - gl.at) / gl.dur : -1;
+      if (wk >= 0 && wk < 1) {
+        // 0〜0.45：細く・薄く・浮きあがって消える／0.45〜0.55：いない／0.55〜1：光の柱の中から、細い姿が戻る
+        const m = wk < 0.5 ? Math.min(1, wk / 0.45) : Math.min(1, (1 - wk) / 0.45);
+        drawWarpColumn(g, q, wf.color ?? '#ff9fd0', m, time);
+        if (m < 1) {
+          g.save();
+          g.globalAlpha *= Math.max(0, 1 - m);
+          g.translate(q.x, q.y); g.scale(q.s * Math.max(0.02, 1 - m * m), q.s * (1 + 0.35 * m)); g.translate(-q.x, -q.y - 26 * m);
+          this.drawUnitBody(g, d, v, exp, time);
+          g.restore();
+        }
+      } else {
+        g.save();
+        g.translate(q.x, q.y); g.scale(q.s, q.s);
+        if (sk >= 0 && sk < 1) {
+          const lean = (1 - sk) * (1 - sk);   // 速いうちほど、大きく傾く
+          g.rotate(-Math.sign(gl.slide.dx) * 0.28 * lean);
+          if (gl.slide.dy && !gl.slide.dx) g.scale(1 + 0.06 * lean, 1 - 0.08 * lean);   // 縦に滑る：少し沈みこむ
+        }
+        g.translate(-q.x, -q.y);
+        this.drawUnitBody(g, d, v, exp, time);
+        g.restore();
+      }
       const o = lift ? viewZoom.zoomOnly(q) : viewZoom.apply({ x: d.feet.x - camX, y: d.feet.y - camY });   // 高い床の上：名札も持ち上げる
       if (d.unit.kind === 'enemy' && !d.unit.cloaked) this.overlays.push({ unit: d.unit, x: o.x, y: o.y });
       else if (d.unit.kind === 'adventurer') this.advOverlays.push({ unit: d.unit, x: o.x, y: o.y });
@@ -2293,6 +2318,57 @@ function shadeUnder(gf, map, x, y, T) {
  * シャンデリアの場所（2026-12-03。マップごとに 1 度だけ）：天井の高い広間（map.halls）と、ある程度広い部屋（map.rooms）のまん中。
  *   H(WH)：吊る高さ（壁の高さから。カメラの高さを越えない）
  */
+/**
+ * ワープの光の柱（2026-12-04）：足もと q から立ちのぼる桃色の光。m：0〜1（1 で、いちばん強い＝姿が消えきったとき）
+ *   ゆっくり流れる帯と、昇るハート。点滅はさせない
+ */
+function drawWarpColumn(g, q, color, m, time) {
+  if (m <= 0.01) return;
+  const s = q.s;
+  const H = 230 * s;
+  const W = (26 + 30 * m) * s;
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  const n = parseInt(String(color).slice(1, 7), 16);
+  const rgb = `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
+  // 床の輪
+  const fl = g.createRadialGradient(q.x, q.y, 2, q.x, q.y, W * 2);
+  fl.addColorStop(0, `rgba(${rgb},${0.55 * m})`);
+  fl.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = fl;
+  g.beginPath(); g.ellipse(q.x, q.y, W * 2, W * 0.7, 0, 0, Math.PI * 2); g.fill();
+  // 柱（横に、まん中が明るい）
+  const col = g.createLinearGradient(q.x - W, 0, q.x + W, 0);
+  col.addColorStop(0, `rgba(${rgb},0)`);
+  col.addColorStop(0.35, `rgba(${rgb},${0.45 * m})`);
+  col.addColorStop(0.5, `rgba(255,245,252,${0.75 * m})`);
+  col.addColorStop(0.65, `rgba(${rgb},${0.45 * m})`);
+  col.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = col;
+  g.fillRect(q.x - W, q.y - H, W * 2, H);
+  // 上へ流れる帯
+  for (let k = 0; k < 3; k++) {
+    const u = (time * 0.8 + k / 3) % 1;
+    const y = q.y - u * H;
+    g.fillStyle = `rgba(255,240,250,${0.35 * m * (1 - u)})`;
+    g.beginPath(); g.ellipse(q.x, y, W * 0.9, W * 0.22, 0, 0, Math.PI * 2); g.fill();
+  }
+  // 昇るハート
+  g.fillStyle = `rgba(255,190,225,${0.85 * m})`;
+  for (let k = 0; k < 5; k++) {
+    const u = (time * 0.6 + k / 5) % 1;
+    const hx = q.x + Math.sin(time * 2 + k * 1.9) * W * 0.6;
+    const hy = q.y - u * H * 0.9;
+    const r = (3 + 3 * (1 - u)) * s;
+    g.beginPath();
+    g.moveTo(hx, hy + r);
+    g.bezierCurveTo(hx - r * 1.3, hy, hx - r * 0.7, hy - r, hx, hy - r * 0.35);
+    g.bezierCurveTo(hx + r * 0.7, hy - r, hx + r * 1.3, hy, hx, hy + r);
+    g.fill();
+  }
+  g.restore();
+}
+
 const chandelierCache = new WeakMap();
 function chandeliersOf(map) {
   let list = chandelierCache.get(map);

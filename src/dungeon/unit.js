@@ -46,16 +46,25 @@ export class Unit {
     this.tx = x;
     this.ty = y;
     this.walkLinger = 0.1;
+    this.warpFx = null;   // ワープの見た目（2026-12-04）も、ふつうに動いたら消す
     this.glide = null;   // ゆっくり歩く見た目は、動くたびに消す（拾いに来る子は、動いたあとで付け直す。2026-11-29）
   }
 
   // p: 0〜1。移動の途中の位置（マス座標、小数）
   //   glide（2026-11-29。こぼれ拘束で拾いに来る子）：{ fx, fy, at, dur }。全体の補間とは別に、dur 秒かけて、ゆっくり歩く
+  //   glide.ease（2026-12-04）：'out' は、はじめ速く・だんだん遅く（滑る床）
+  //   warpFx（2026-12-04。ワープ）：{ fx, fy, at, dur }。前半は元のマス（光に溶けて消える）・後半は着いたマス（光から現れる）。見た目は ui/dungeonView.js
   renderTile(p) {
+    const w = this.warpFx;
+    if (w) {
+      const k = ((globalThis.performance?.now?.() ?? Date.now()) / 1000 - w.at) / w.dur;
+      if (k >= 0 && k < 0.5) return { x: w.fx, y: w.fy };
+      if (k >= 1 || k < 0) this.warpFx = null;
+    }
     const g = this.glide;
     if (g) {
       const k = ((globalThis.performance?.now?.() ?? Date.now()) / 1000 - g.at) / g.dur;
-      if (k < 1 && k >= 0) { const e = k * k * (3 - 2 * k); return { x: lerp(g.fx, this.tx, e), y: lerp(g.fy, this.ty, e) }; }
+      if (k < 1 && k >= 0) { const e = g.ease === 'out' ? 1 - (1 - k) * (1 - k) : k * k * (3 - 2 * k); return { x: lerp(g.fx, this.tx, e), y: lerp(g.fy, this.ty, e) }; }
       this.glide = null;
       // 2026-12-01：ゆっくり歩き終えたら、いまのマスに留める（ターンの外の移動のあと、見た目の進み具合が巻き戻ると「前のマス」へ戻って見えた。運ばれたあとなど）
       this.fromX = this.tx;

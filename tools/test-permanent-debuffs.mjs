@@ -97,7 +97,9 @@ function setup() {
   t.c.hs.mp = 0;
   assert.ok(t.c.climax.tryStart({ bound: true, mp: 0 }));
   assert.equal(t.c.climaxKind.kind, 'bind');
-  assert.deepEqual(t.save.persistent.weak, { hip: 7 }, 'お尻の子に拘束されて果てた：お尻に弱い +7%');
+  // 2026-12-04：絶頂のドレインごとにも、その部位の弱さが少し（balance.climaxDrain.weakPct。テストでは later がすぐ動くので、絶頂の瞬間の吸い上げの分が乗る）
+  assert.deepEqual(Object.keys(t.save.persistent.weak), ['hip'], 'お尻の子に拘束されて果てた：お尻だけ');
+  assert.ok(t.save.persistent.weak.hip >= 7 && t.save.persistent.weak.hip <= 7 + B.climaxDrain.weakPct * 3 + 1e-9, `お尻に弱い +7%（と、吸われた分 ${t.save.persistent.weak.hip}）`);
   assert.ok(!t.logs.some((l) => l.kind === 'weaknessUp'), '溜めのあいだは、まだ見せない');
   t.c.climax.update(B.climax.chargeSec + 0.1);   // 弾けた瞬間に
   assert.ok(t.logs.some((l) => l.kind === 'weaknessUp'));
@@ -114,8 +116,10 @@ function setup() {
   assert.equal(t.c.climaxKind.kind, 'bind', '二人なら、果て方は「拘束で果てる」');
   const w = t.save.persistent.weak;
   assert.equal(w.crowd, 7);
-  assert.equal(w.mouth, 7);
-  assert.equal(w.foot, 7);
+  // 部位は +7% と、絶頂の吸い上げの分（balance.climaxDrain.weakPct）
+  const near7 = (v) => v >= 7 && v <= 7 + B.climaxDrain.weakPct * 3 + 1e-9;
+  assert.ok(near7(w.mouth), `唇に弱い ${w.mouth}`);
+  assert.ok(near7(w.foot), `足に弱い ${w.foot}`);
 }
 {
   // 吸われる量：部位の弱さ・場面の弱さ・すべてのドレイン

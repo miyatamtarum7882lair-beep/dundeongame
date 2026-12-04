@@ -142,6 +142,7 @@ export const squeezeMethods = {
     this.emit('se', { id: SKILL_DEFS[sid]?.se ?? 'temptPrelude', tx: u.tx, ty: u.ty, params: { variant: `${u.speciesId}:${sid}` } });
     this.emit('drainPulse', { strength: 1 });
     this.emit('bindDrainPopup', { unit: u, exp: res.lost, mp: 0, pattern: 'squeeze', climax: during, pressing: bound.pressing, soft: softV ?? 0.5 });
+    if (this.climax.isClimax()) this.climaxDrainHit?.(u, b.attr, res);   // 2026-12-04：絶頂中の搾り取りも（combatClimaxDrain.js）
     this.speak(u, pick(during ? DURING_LINES : STRIKE_LINES));
     if (sid) recordSkillSeen(p, u.speciesId, sid);
     this.emit('log', 'squeezeStrike', { name: u.name, skill: title, exp: res.lost });

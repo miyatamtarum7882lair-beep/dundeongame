@@ -217,13 +217,14 @@ export const girlComboMethods = {
             const cell = this.freeTilesAround(u.tx, u.ty, 1, 1, true)?.sort((p, q) => chebyshev(p.x, p.y, hero.tx, hero.ty) - chebyshev(q.x, q.y, hero.tx, hero.ty))[0];
             if (!cell) return;
             const from = this.body(hero);
+            const fx0 = hero.tx;
+            const fy0 = hero.ty;
             hero.moveTo(cell.x, cell.y);
             hero.fromX = cell.x;
             hero.fromY = cell.y;
             this.exp.refresh?.();
-            this.exp.camera?.snap?.(this.exp.heroFeet(), this.exp.map);
-            this.fx({ type: 'flow', from, to: this.body(hero), shapes: ['heart', 'star'], colors: [this.theme(u).main, '#ffffff'], count: 14, size: [4, 8], life: 0.4, glow: true });
-            this.fx({ type: 'callout', x: this.body(hero).x, y: this.head(hero).y - 100, text: `${u.name}のそばへ、連れていかれた`, color: this.theme(u).main, size: 18, life: 1.6 });
+            const D = this.warpVisual?.(hero, fx0, fy0, from, { color: this.theme(u).main }) ?? 0;   // 2026-12-04：光に溶けて、その子のそばに現れる
+            this.later(D * 0.5, () => this.fx({ type: 'callout', x: this.body(hero).x, y: this.head(hero).y - 100, text: `${u.name}のそばへ、連れていかれた`, color: this.theme(u).main, size: 18, life: 1.6 }));
             this.emit('se', { id: 'heroWarp', gain: 0.8 });
           }
         });
