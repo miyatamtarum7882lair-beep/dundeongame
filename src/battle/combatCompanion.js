@@ -16,6 +16,7 @@ import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
 import { COMPANIONS, COMPANION_IDS, kegareStage, BULLY_LINES, WITCH_LINES, RESCUE_LINES, FALLEN_OF } from '../data/companions.js';
 import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
 import { hasCharmAttr } from '../data/charmAttrs.js';
+import { fallenWebHas } from '../data/fallenWebs.js';
 
 // 仲間から奪う力（2026-12-03）：吸われた割合 50% で 1 つめ・92% で 2 つめ。ability は冒険者から奪う能力と同じしくみ（hasAbility）
 const COMPANION_POWERS = {
@@ -1359,10 +1360,12 @@ export const companionMethods = {
       const map = ex.map;
       const hero = ex.hero;
       const dist = bfsDistances(map.w, map.h, (x, y) => ex.walk(x, y), hero.tx, hero.ty);
+      const near = fallenWebHas(pc, FALLEN_OF[id], 'nearSpawn', this.B);   // 思い出の場所（2026-12-05）：主人公のすぐ近く
+      const [lo, hi] = near ? (F.nearDist ?? [3, 6]) : [F.minDist ?? 8, F.maxDist ?? 20];
       const cands = [];
       for (let y = 1; y < map.h - 1; y++) for (let x = 1; x < map.w - 1; x++) {
         const d = dist[y * map.w + x];
-        if (d >= (F.minDist ?? 8) && d <= (F.maxDist ?? 20) && ex.walk(x, y) && !ex.unitAt(x, y)) cands.push({ x, y });
+        if (d >= lo && d <= hi && ex.walk(x, y) && !ex.unitAt(x, y)) cands.push({ x, y });
       }
       const spot = pick(cands);
       const lv = Math.max(0, ...ex.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.boss).map((u) => u.level ?? 0));   // その階の子と同じくらいの強さ（いなければ、ふつうの決め方）
@@ -1373,6 +1376,8 @@ export const companionMethods = {
       e.lured = true;   // 勇者の居場所は、知っている
       e.maxHp = Math.round(e.maxHp * (F.hpMul ?? 1.3));
       e.hp = e.maxHp;
+      this.fallenWebApply?.(e);   // 献上で育ったウェブ（2026-12-05。combatFallenTribute.js）
+      if (!this.fallenMistress?.(e)) this.fallenSummonMistress?.(e, { quiet: true });   // 献上を受ける主のサキュバス
       out.push(e);
       const C = COMPANIONS[id];
       this.later(0.8, () => {
@@ -1418,7 +1423,7 @@ export const companionMethods = {
           this.later(1.6, () => { if (ex.units.includes(a)) { this.emit('anim', { unit: a, tag: 'panic' }); this.companionSay(a, 'fallenSeen'); } });
         }
         // 主人公の心：見てしまった（我慢が少し揺らぐ）
-        const cut = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (F.meetMp ?? 0.05)));
+        const cut = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (F.meetMp ?? 0.05) * (this.fallenHas?.(e, 'meetMul') ? 2 : 1)));
         if (cut > 0) { this.hs.mp -= cut; const hb = this.body(hero); this.fx({ type: 'damage', delay: 0.8, x: hb.x, y: this.head(hero).y - 30, text: `我慢 -${cut}`, style: 'mp' }); }
         this.emit('log', 'girlNote', { text: `${C.name}が、そこにいた……すっかり、淫魔の姿になって。昔のことを覚えたまま、責めてくる（我慢 -${cut}）` });
         continue;
@@ -1432,8 +1437,11 @@ export const companionMethods = {
         .find((a) => a && !a.adv.binders.length && chebyshev(a.tx, a.ty, e.tx, e.ty) <= (F.lureRange ?? 3));
       if (mate && Math.random() < 0.5) {
         this.speak(e, pick(D.toCompanion));
-        this.companionKegareAdd(mate.adv.companion, F.lureKegare ?? 2, `堕ちた${C.name}に、誘われた`);
-      } else if (d <= (F.rememberRange ?? 4) || this.bound?.binders?.some((b) => b.unit === e)) this.speak(e, pick(D.remember));
+        this.companionKegareAdd(mate.adv.companion, (F.lureKegare ?? 2) * (this.fallenHas?.(e, 'lureMul') ? 2 : 1), `堕ちた${C.name}に、誘われた`);
+      } else if (d <= (F.rememberRange ?? 4) || this.bound?.binders?.some((b) => b.unit === e)) {
+        this.speak(e, pick(D.remember));
+        if (this.fallenHas?.(e, 'callName')) this.fallenMpCut?.(F.callMp ?? 0.02, e);   // 昔の呼び方（2026-12-05）
+      }
     }
   },
 
@@ -1444,6 +1452,7 @@ export const companionMethods = {
     if (line) this.speak(e, line);
     const pc = this.p.companions?.[e.fallenCompanion];
     if (pc) pc.fallenBeaten = (pc.fallenBeaten ?? 0) + 1;
+    this.fallenTributeLost?.(e);   // 抱えていた献上ぶんは、散る（2026-12-05）
     this.emit('log', 'girlNote', { text: `${e.name}は、消えていった……また、会いに来る` });
   },
 };

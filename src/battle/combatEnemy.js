@@ -336,7 +336,7 @@ export const enemyMethods = {
       if (plan.partners.has(e.id)) continue;   // ほかの子の連携に入っている（あとで「連携待ち」）
       // 2026-11-30：耳に吸い付いている子・封印の印で封じられた子は、技を予告しない（実際に、技を使わない）
       if (this.earLockActs?.(e)) { e.intent = { kind: 'idle', label: '耳に吸いついている', sub: '耳元から離れない（この番は、ほかのことをしない）' }; e.planned = true; continue; }
-      { const st = this.girlStateIntent?.(e); if (st) { e.intent = st; e.planned = true; continue; } }   // イベント・持ち逃げの最中（2026-11-30）
+      { const st = this.girlStateIntent?.(e) ?? this.companionFallenIntent?.(e); if (st) { e.intent = st; e.planned = true; continue; } }   // イベント・持ち逃げの最中（2026-11-30）
       if (e.sealTurns > 0) { e.intent = { kind: 'move', label: '封じられている', sub: '技も拘束も使えず、ついてくるだけ' }; e.planned = true; continue; }
       // 冒険者を狙う（吸っている最中なら、吸い続ける）。構えている技があれば、そちらが先
       const prey = e.pendingSkill ? null : this.adventurerTargetOf(e);

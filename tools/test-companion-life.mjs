@@ -11,6 +11,7 @@ import { ENEMY_DIALOGUE } from '../src/data/enemyDialogue.js';
 import { COMPANIONS, AFTER_RUN_KEYS, FALLEN_OF } from '../src/data/companions.js';
 import { getGirlLook, setGirlLook, hairStylesFor } from '../src/data/girlLooks.js';
 import { BUFFS } from '../src/battle/buffs.js';
+import { FALLEN_WEBS, fallenWebOpen, fallenWebAdd, fallenStageOf } from '../src/data/fallenWebs.js';
 
 function setup(join = ['monk'], { floor = 1 } = {}) {
   const save = createDefaultSave();
@@ -182,5 +183,85 @@ function besideHero(t, a) {
   }
   setGirlLook(p, 'monk', { style: 'b', hairColor: '#2c2833' });
   assert.deepEqual(getGirlLook(p, 'fallenMonk'), { style: 'b', hairColor: '#2c2833' }, '堕ちても、同じ見た目');
+}
+
+// ---- 献上（2026-12-05）：吸う → 主のサキュバスへ歩く → 献上 → 主が強くなり、堕ちた子のウェブが開いて、力がつく ----
+{
+  for (const fid of Object.values(FALLEN_OF)) {
+    const W = FALLEN_WEBS[fid];
+    assert.ok(W && ['tribute', 'power', 'memory'].every((b) => W[b].length === 4) && W.core, `${fid} のウェブ`);
+  }
+  assert.equal(fallenStageOf(5, [2, 3, 4, 5]), 2, '段は点の累計');
+  const t = setup(['priest'], { floor: 2 });
+  Object.assign(t.p.companions.monk, { lost: true, fallen: true, join: false });
+  t.exp.units = t.exp.units.filter((u) => u.kind !== 'enemy');
+  const r = Math.random;
+  let es;
+  Math.random = () => 0;
+  try { es = t.c.companionFallenFloor(); } finally { Math.random = r; }
+  const e = es[0];
+  assert.equal(e.speciesId, 'fallenMonk');
+  const m = t.c.fallenMistress(e);
+  assert.ok(m && m.fallenMistressOf === 'monk', '主のサキュバスが、この階にいる');
+  assert.ok(B.companions.fallen.mistressSpecies.includes(m.speciesId));
+  // 吸っただけでは、まだ行かない（少し）
+  t.c.companionFallenFed(e, 1);
+  assert.equal(t.c.fallenTributeReady(e), false, '少しなら、まだ責める');
+  // 拘束で吸った → 拘束が終わると、献上しに行く
+  t.c.bound = { binders: [{ unit: e }] };
+  t.c.companionFallenFed(e, 500);
+  assert.equal(t.c.fallenTributeReady(e), false, '吸っている最中は、行かない');
+  t.c.bound = null;
+  assert.ok(t.c.fallenTributeReady(e), '拘束が終わったら、献上しに行く');
+  const boost0 = m.girlBoost ?? 1;
+  const d0 = Math.max(Math.abs(e.tx - m.tx), Math.abs(e.ty - m.ty));
+  assert.ok(t.c.companionFallenAct(e), 'この番は、献上しに行く');
+  assert.ok(e.carrying || (t.p.companions.monk.fallenWeb?.offers ?? 0) > 0, '向かっている');
+  assert.equal(t.c.companionFallenIntent(e)?.label?.includes('献上'), e.carrying, '予告の札');
+  if (e.carrying) assert.ok(Math.max(Math.abs(e.tx - m.tx), Math.abs(e.ty - m.ty)) < d0, '主に近づいた');
+  for (let i = 0; i < 60 && e.carrying; i++) t.c.companionFallenAct(e);
+  const w = t.p.companions.monk.fallenWeb;
+  assert.equal(w.offers, 1, '献上した');
+  assert.equal(e.tribute, 0);
+  assert.ok(m.girlBoost > boost0, '主が強くなった');
+  assert.ok(w.pts.tribute > 0 && w.pts.power > 0, '堕ちた子のウェブに点');
+  const open1 = fallenWebOpen(t.p.companions.monk, 'fallenMonk', B);
+  assert.ok(open1.some((x) => x.branch === 'tribute') && open1.some((x) => x.branch === 'power'), '1 段目が開いた');
+  assert.ok((e.absorbed ?? []).includes('evasive'), '開いた力が、その場でつく（軽い身のこなし）');
+  // 倒すと、抱えていた分は散る（ウェブは残る）
+  t.c.companionFallenFed(e, 10 ** 9);
+  e.tributeBind = true;
+  t.c.killEnemy(e, 0);
+  assert.equal(e.tribute, 0, '献上されずに散った');
+  assert.equal(t.p.companions.monk.fallenWeb.offers, 1, 'ウェブは残る');
+  // 次に出てきたときは、育った力を持っている
+  const t2 = setup([], { floor: 2 });
+  t2.p.companions.monk = t.p.companions.monk;
+  t2.exp.units = t2.exp.units.filter((u) => u.kind !== 'enemy');
+  Math.random = () => 0;
+  try { es = t2.c.companionFallenFloor(); } finally { Math.random = r; }
+  assert.ok((es[0].absorbed ?? []).includes('evasive'), '次の冒険でも、育った力');
+}
+// ---- 完全な堕落：献上は、運ばずに自分の中へ ----
+{
+  const t = setup([], { floor: 2 });
+  const pc = Object.assign(t.p.companions.mage, { lost: true, fallen: true, join: false });
+  const opened = fallenWebAdd(pc, 'fallenMage', { tribute: 99, power: 99, memory: 99 }, B);
+  assert.ok(opened.some((x) => x.branch === 'core'), '3 本とも伸びきると、中央');
+  t.exp.units = t.exp.units.filter((u) => u.kind !== 'enemy');
+  const r = Math.random;
+  let es;
+  Math.random = () => 0;
+  try { es = t.c.companionFallenFloor(); } finally { Math.random = r; }
+  const e = es[0];
+  assert.ok((e.absorbed ?? []).includes('longReach') && (e.absorbed ?? []).includes('vigorous'), '奪われた魔力');
+  const b0 = e.girlBoost;
+  e.tribute = 1000;
+  e.tributeBind = true;
+  const pos = [e.tx, e.ty];
+  assert.ok(t.c.companionFallenAct(e));
+  assert.deepEqual([e.tx, e.ty], pos, '運ばない');
+  assert.ok(e.girlBoost > b0, '自分が強くなる');
+  assert.equal(pc.fallenWeb.offers, 1);
 }
 console.log('companion life: ok');

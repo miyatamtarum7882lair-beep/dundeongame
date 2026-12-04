@@ -271,7 +271,16 @@ export const BATTLE = {
     gesture: { every: 6, chance: 0.3, lewdAt: 40, gazeRange: 6, lineChance: 0.4 },
     // 堕ちた仲間（2026-12-04）：さらわれて戻らなかった子が、あとの冒険の minFloor 階から floorChance で出る（1 回の冒険で perRun 回まで。主人公から minDist〜maxDist 歩）。HP ×hpMul・レベルはその階の子のいちばん上 ×levelMul・
     //   meetRange マスで見つける（我慢 -meetMp）・rememberSec 秒ごとに昔を思い出して責める（rememberRange マス以内か、拘束中）・lureRange マスの仲間を誘う（穢れ +lureKegare）・仲間を狙う ×huntMul
-    fallen: { minFloor: 2, floorChance: 0.3, perRun: 1, minDist: 8, maxDist: 20, hpMul: 1.3, levelMul: 1.15, meetRange: 7, meetMp: 0.05, rememberFirstSec: 4, rememberSec: 9, rememberRange: 4, lureRange: 3, lureKegare: 2, huntMul: 1.6 },
+    //   献上（2026-12-05。battle/combatFallenTribute.js・data/fallenWebs.js）：主人公から吸った経験値を、サキュバスに捧げに行く
+    //     拘束が終わったとき、または吸った量が tributeLv レベルぶん（その時の主人公の必要経験値 ×）を超えたら、献上しに行く（叩いて倒せば、献上されずに散る）
+    //     捧げる先：その階のサキュバス（mistressSpecies）。いなければ、主のサキュバスを呼ぶ（mistressDist マス先・1 つの階で summonMax 回まで）
+    //     受けた子：吸う量 ×(1+offerBoost)・HP offerHeal 回復・ウェブ mistressWeb。堕ちた子：ウェブ +webPts（献上の枝と、遅れている枝）。段は webNeed ずつ
+    //     ノード：kissBoost・callBoost・powerBoost・prayer*・curse*・dash*・callMp・nearDist・coreMul・selfBoost（完全な堕落：献上ぶん、自分が強くなる）
+    fallen: { minFloor: 2, floorChance: 0.3, perRun: 1, minDist: 8, maxDist: 20, hpMul: 1.3, levelMul: 1.15, meetRange: 7, meetMp: 0.05, rememberFirstSec: 4, rememberSec: 9, rememberRange: 4, lureRange: 3, lureKegare: 2, huntMul: 1.6,
+      tributeLv: 0.25, mistressSpecies: ['secretarySucc', 'witchSuccubus', 'traineeSuccubus'], mistressDist: [6, 14], summonMax: 2,
+      offerBoost: 0.1, offerHeal: 0.5, mistressWeb: { charm: 2, cruel: 3, tease: 2 }, webPts: 2, webNeed: [2, 3, 4, 5],
+      kissBoost: 1.15, callBoost: 1.2, powerBoost: 1.15, prayerRange: 4, prayerMp: 0.02, curseEvery: 4, curseRange: 5, curseMp: 0.03, dashRange: 4, dashSteps: 2,
+      callMp: 0.02, nearDist: [3, 6], coreMul: 1.3, selfBoost: 0.1 },
     // 穢れ（0〜100）：perBind 捕まって吸い尽くされる寸前まで吸われたぶん（吸われた割合を掛ける）・abduct さらわれた・watchClimax 主人公が果てるのを見た・
     //   restFade 拠点に戻るたびに薄れる・cleanse 僧侶ちゃんが清める量。濃さ k（0〜1）で：drainCut 吸い尽くされるまでが短く（×(1-drainCut·k)）・
     //   everyAdd 加護・魔法の間が延びる（+everyAdd·k ターン）・dazeAt 以上で、近くの女の子に dazeChance で見とれて立ち止まる

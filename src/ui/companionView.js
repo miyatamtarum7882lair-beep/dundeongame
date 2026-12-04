@@ -4,7 +4,8 @@
 //   魔法使いちゃん：Q&A（ゲームの仕組み）・同行のお願い
 //   2026-12-04：話しかけた画面を作り直し（立ち絵・選べることの札・台詞の窓。台詞は左から右へ文字送り）
 //   ふたりとも、サキュバスの夢についていくのは気が進まない。……でも、勇者のお願いなら、承諾する（主人公は話さない。選ぶだけ）
-import { COMPANIONS, COMPANION_IDS, kegareStage, AFTER_RUN_KEYS, COMPANION_MEMENTOS } from '../data/companions.js';
+import { COMPANIONS, COMPANION_IDS, kegareStage, AFTER_RUN_KEYS, COMPANION_MEMENTOS, FALLEN_OF } from '../data/companions.js';
+import { FALLEN_WEBS, FALLEN_WEB_BRANCHES, fallenStageOf } from '../data/fallenWebs.js';
 import { getGirlLook, setGirlLook, hairStylesFor } from '../data/girlLooks.js';
 import { HAIR_COLOR_PRESETS } from './hairTint.js';
 import { WEAKNESSES } from '../data/weaknesses.js';
@@ -405,7 +406,7 @@ export function openMementoView({ B, save, id, playSE = () => {}, onClose = null
     position: 'fixed', inset: '0', zIndex: '940', display: 'grid', placeItems: 'center', fontFamily: B.ui.fontFamily, color: '#fff', cursor: 'pointer',
     background: `radial-gradient(ellipse at center, ${C.ring}22, rgba(8, 5, 12, 0.94) 70%)`, backdropFilter: 'blur(5px)'
   });
-  const panel = el('div', '', { display: 'flex', flexDirection: 'column', gap: '14px', alignItems: 'center', width: 'min(640px, 92vw)', padding: '26px 30px', borderRadius: '20px',
+  const panel = el('div', '', { display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center', width: 'min(820px, 94vw)', maxHeight: '94vh', overflowY: 'auto', padding: '22px 28px', borderRadius: '20px',
     background: 'linear-gradient(180deg, rgba(38,14,46,.94), rgba(16,6,22,.97))', border: `2px solid ${C.ring}66`, boxShadow: `0 0 30px ${C.ring}22` });
   const face = faceOf(id, 96);
   face.style.filter = 'grayscale(0.85) brightness(0.8)';
@@ -419,6 +420,7 @@ export function openMementoView({ B, save, id, playSE = () => {}, onClose = null
     text,
     el('div', st.lostBy ? `${st.lostBy}に、夢の奥へ連れ去られた。……いまは、あちら側にいる` : '夢の奥へ連れ去られた。……いまは、あちら側にいる', { fontSize: '13px', color: '#ff9fd0' }),
     el('div', (st.fallenMet ?? 0) > 0 ? `夢の中で、${st.fallenMet} 回、会った。${(st.fallenBeaten ?? 0) > 0 ? `${st.fallenBeaten} 回、退けた。` : ''}` : '夢の中で、また会うことになるかもしれない', { fontSize: '12px', color: '#9a8aa0' }),
+    fallenWebPanel(B, st, FALLEN_OF[id], C),
     el('div', 'クリック・Esc で閉じる', { fontSize: '12px', color: '#9a8aa0', marginTop: '4px' })
   );
   root.append(panel);
@@ -438,6 +440,36 @@ export function openMementoView({ B, save, id, playSE = () => {}, onClose = null
   window.addEventListener('keydown', onKey, true);
   document.body.append(root);
   return { root, close: () => { done = true; window.removeEventListener('keydown', onKey, true); root.remove(); onClose?.(); } };
+}
+
+/** 堕ちた子のウェブ（2026-12-05。data/fallenWebs.js）：献上で開いたノード。開いていないノードは名前だけ、うすく */
+function fallenWebPanel(B, st, fid, C) {
+  const def = FALLEN_WEBS[fid];
+  const box = el('div', '', { width: '100%', display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px', paddingTop: '10px', borderTop: '1px solid rgba(255,255,255,.1)' });
+  if (!def) return box;
+  const w = st.fallenWeb ?? { pts: {}, offers: 0 };
+  const need = B.companions?.fallen?.webNeed ?? [2, 3, 4, 5];
+  box.append(el('div', `――あちら側で、育ったもの（献上 ${w.offers ?? 0} 回）`, { fontSize: '13px', color: '#ff9fd0', textAlign: 'center' }));
+  if (!(w.offers > 0)) box.append(el('div', `まだ、何も捧げていない。……${C.name}が勇者さまから吸うと、それを、ご主人さまに献上しに行く`, { fontSize: '12px', color: '#9a8aa0', textAlign: 'center' }));
+  const cols = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' });
+  for (const b of FALLEN_WEB_BRANCHES) {
+    const pts = w.pts?.[b] ?? 0;
+    const open = fallenStageOf(pts, need);
+    const col = el('div', '', { display: 'flex', flexDirection: 'column', gap: '5px' });
+    col.append(el('div', `${def.labels[b]}（${open}/${def[b].length}）`, { fontSize: '13px', fontWeight: 'bold', color: C.ring, textAlign: 'center' }));
+    def[b].forEach((n, i) => {
+      const on = i < open;
+      const card = el('div', '', { padding: '5px 8px', borderRadius: '8px', border: `1px solid ${on ? '#ff4fa3' : 'rgba(255,255,255,.1)'}`, background: on ? 'rgba(255,79,163,.14)' : 'rgba(255,255,255,.03)', opacity: on ? '1' : '0.45' });
+      card.append(el('div', `${on ? '♥' : '♡'} ${n.name}`, { fontSize: '13px', color: on ? '#ffd6ec' : '#c8b8d0' }), el('div', n.desc, { fontSize: '11px', color: '#b8a8c0', lineHeight: '1.4' }));
+      col.append(card);
+    });
+    cols.append(col);
+  }
+  box.append(cols);
+  const core = el('div', '', { padding: '6px 10px', borderRadius: '10px', textAlign: 'center', border: `1px solid ${w.core ? '#ffd36b' : 'rgba(255,255,255,.1)'}`, opacity: w.core ? '1' : '0.45', background: w.core ? 'rgba(255,211,107,.12)' : 'transparent' });
+  core.append(el('div', `${w.core ? '★' : '☆'} ${def.core.name}`, { fontSize: '14px', color: w.core ? '#ffd36b' : '#c8b8d0' }), el('div', def.core.desc, { fontSize: '11px', color: '#b8a8c0' }));
+  box.append(core);
+  return box;
 }
 
 /** 立ち絵の穢れ（main.js がセーブを見て決める） */

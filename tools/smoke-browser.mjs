@@ -197,6 +197,7 @@ async function main() {
       if (!(await interact(`(u) => u.prop?.kind === 'memento'`))) errors.push('拠点に空いた場所が無い');
       await sleep(2500);
       if (!(await evalJs(`[...document.querySelectorAll('div')].some((d) => d.textContent.includes('最後のことば'))`))) errors.push('空いた場所を調べても、最後のことばの画面が出ない');
+      if (!(await evalJs(`[...document.querySelectorAll('div')].some((d) => d.textContent.startsWith('――あちら側で、育ったもの'))`))) errors.push('空いた場所に、堕ちた子のウェブが出ない');
       await shot('1-memento');
       await evalJs(esc);   // 文字送りが終わっていれば、1 回で閉じる
       await sleep(400);
@@ -220,6 +221,21 @@ async function main() {
       if (!fallen) errors.push('堕ちた武闘家ちゃんを見つけられない');
       await sleep(800);
       await shot('1-fallen-meet');
+      // 献上（2026-12-05）：吸った分を、主のサキュバスへ運んで捧げる
+      const offered = await evalJs(`(async () => {
+        const g = window.__game; const c = g.combat; const e = g.exploration.units.find((u) => u.fallenCompanion === 'monk');
+        if (!e) return 'no fallen';
+        const m = c.fallenMistress(e) ?? c.fallenSummonMistress(e);
+        if (!m) return 'no mistress';
+        const p = g.exploration.freeNear(m.tx, m.ty);
+        if (p) e.moveTo(p.x, p.y);
+        e.tribute = 5000; e.tributeBind = true;
+        for (let i = 0; i < 30 && (g.save.persistent.companions.monk.fallenWeb?.offers ?? 0) === 0; i++) { c.companionFallenAct(e); await new Promise((r) => setTimeout(r, 30)); }
+        return (g.save.persistent.companions.monk.fallenWeb?.offers ?? 0) > 0 ? 'ok' : 'not offered';
+      })()`);
+      if (offered !== 'ok') errors.push('堕ちた武闘家ちゃんが献上しない（' + offered + '）');
+      await sleep(1800);
+      await shot('1-fallen-offer');
       step('仲間：話す・見た目・空いた場所・堕ちた子の立ち姿・堕ちた子');
       await evalJs(`(() => { const g = window.__game; g.debug('restoreCompanions'); g.showBaseCamp(); return true; })()`);
       await sleep(1000);
