@@ -4,6 +4,7 @@
 //         元の絵は work/<絵のID>/<髪型ID>/。npm run sprite -- build <絵のID> で作る
 //   髪の色：シートの緑の髪を、ゲームの中で塗り替える（src/ui/hairTint.js）
 //   どちらも、プレイヤーがキャラ設定画面で子ごとに選ぶ（persistent.girlLooks[子のID] = { style, hairColor }）
+import { COMPANION_DESIGNS, COMPANION_HAIR_DEFAULT } from './companionDesigns.js';
 
 // art：ほかの子の絵を借りる（絵が届くまで）。styles：髪型（最初が初期値）
 export const GIRL_LOOKS = {
@@ -155,6 +156,20 @@ Object.assign(GIRL_NAMES, {
   bustFox: 'もみくちゃの狐', peonyFox: '牡丹の狐', oldFox: '千年の狐'
 });
 
+// 仲間と、堕ちた仲間（2026-12-04。src/data/companionDesigns.js）：髪型 2 つ・髪の色。堕ちた子は、元の仲間の見た目（髪型・髪の色）をそのまま使う
+//   DEFAULT_HAIR：髪の色を選んでいないときの色（髪は緑で描いてあるので、ゲームで塗り替える）
+const COMPANION_STYLES = Object.fromEntries(['priest', 'mage', 'monk'].map((id) => [id, ['a', 'b'].map((k) => ({ id: k, label: COMPANION_DESIGNS[id].hair[k].label }))]));
+export const LOOK_ALIAS = { fallenPriest: 'priest', fallenMage: 'mage', fallenMonk: 'monk' };
+export const DEFAULT_HAIR = COMPANION_HAIR_DEFAULT;
+for (const [id, styles] of Object.entries(COMPANION_STYLES)) GIRL_LOOKS[id] = { styles, companion: true };
+for (const [id, base] of Object.entries(LOOK_ALIAS)) GIRL_LOOKS[id] = { styles: COMPANION_STYLES[base], companion: true };
+Object.assign(GIRL_NAMES, { priest: '僧侶ちゃん', mage: '魔法使いちゃん', monk: '武闘家ちゃん', fallenPriest: '堕ちた僧侶ちゃん', fallenMage: '堕ちた魔法使いちゃん', fallenMonk: '堕ちた武闘家ちゃん' });
+
+/** 仲間・堕ちた仲間か（髪型のシートが無ければ、前のシート（髪型なし）や仮の絵で出す） */
+export function isCompanionArt(id) {
+  return Boolean(GIRL_LOOKS[id]?.companion);
+}
+
 /** 絵のID（ほかの子の絵を借りていれば、その子） */
 export function artIdOf(girlId) {
   return GIRL_LOOKS[girlId]?.art ?? girlId;
@@ -180,10 +195,11 @@ export function sheetIdFor(girlId, styleId = null) {
 
 /** プレイヤーが選んだ見た目 { style, hairColor }（hairColor が null なら元の色） */
 export function getGirlLook(persistent, girlId) {
-  const saved = persistent?.girlLooks?.[girlId] ?? {};
+  const lookId = LOOK_ALIAS[girlId] ?? girlId;   // 堕ちた仲間は、元の仲間の見た目
+  const saved = persistent?.girlLooks?.[lookId] ?? {};
   const styles = hairStylesFor(girlId);
   const style = styles.some((s) => s.id === saved.style) ? saved.style : (GIRL_LOOKS[girlId]?.defaultStyle ?? styles[0]?.id ?? null);
-  const hairColor = typeof saved.hairColor === 'string' && /^#[0-9a-f]{6}$/i.test(saved.hairColor) ? saved.hairColor.toLowerCase() : null;
+  const hairColor = typeof saved.hairColor === 'string' && /^#[0-9a-f]{6}$/i.test(saved.hairColor) ? saved.hairColor.toLowerCase() : (DEFAULT_HAIR[lookId] ?? null);
   return { style, hairColor };
 }
 
@@ -191,6 +207,6 @@ export function getGirlLook(persistent, girlId) {
 export function setGirlLook(persistent, girlId, patch) {
   persistent.girlLooks ??= {};
   const next = { ...getGirlLook(persistent, girlId), ...patch };
-  persistent.girlLooks[girlId] = { style: next.style, hairColor: next.hairColor ?? null };
+  persistent.girlLooks[LOOK_ALIAS[girlId] ?? girlId] = { style: next.style, hairColor: next.hairColor ?? null };
   return getGirlLook(persistent, girlId);
 }

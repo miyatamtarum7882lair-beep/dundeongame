@@ -88,7 +88,7 @@ export const saveSchema = {
     baseUpgrades: {},  // v14 拠点の強化 id → 段階
     heroPowerDrained: 0,       // v15 敵に吸われた「勇者の力の解放」の段（拠点の僧侶ちゃんに戻してもらえる）
     // 同行する仲間（2026-12-03。battle/combatCompanion.js）：join 次の冒険に連れていく・lost さらわれて戻らなかった（もう、いない）・purifyReady 僧侶ちゃんのお祈り
-    companions: { priest: { join: false, lost: false, purifyReady: true, kegare: 0 }, mage: { join: false, lost: false, kegare: 0 } },   // kegare：穢れ（0〜100）
+    companions: { priest: { join: false, lost: false, purifyReady: true, kegare: 0 }, mage: { join: false, lost: false, kegare: 0 }, monk: { join: false, lost: false, kegare: 0 } },   // monk：武闘家ちゃん（2026-12-04）   // kegare：穢れ（0〜100）
     selectedWeapon: 'sword',   // v15 次の冒険に持っていく武器（data/weapons.js。剣のほかは拠点の強化で開放）
     tacticWeights: {
       whisper: 1.0, tradeOffer: 1.0, pickpocket: 1.0,

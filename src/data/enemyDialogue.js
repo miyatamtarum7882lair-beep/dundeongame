@@ -38,6 +38,7 @@ ENEMY_DIALOGUE.plumpGal = PLUMP_DIALOGUE;
 import { NEKO_DIALOGUE, SOLE_DIALOGUE, BUNNY_DIALOGUE, TRN_DIALOGUE, BO_DIALOGUE, HO_DIALOGUE, HTH_DIALOGUE, IDOL_DIALOGUE, TB_DIALOGUE, HIME_DIALOGUE } from './dialogue/stage2.js';
 import { STAGE3_DIALOGUE } from './dialogue/stage3.js';
 import { STAGE4_DIALOGUE } from './dialogue/stage4.js';
+import { FALLEN_DIALOGUE } from './dialogue/fallenCompanions.js';
 Object.assign(ENEMY_DIALOGUE, {
   nekoMaid: NEKO_DIALOGUE, soleImp: SOLE_DIALOGUE, sexyBunny: BUNNY_DIALOGUE, traineeSuccubus: TRN_DIALOGUE, bustOnee: BO_DIALOGUE,
   hipOnee: HO_DIALOGUE, hipThief: HTH_DIALOGUE, nigiIdol: IDOL_DIALOGUE, thighBunny: TB_DIALOGUE, princess: HIME_DIALOGUE
@@ -46,6 +47,7 @@ Object.assign(ENEMY_DIALOGUE, {
 // ステージ 3（data/dialogue/stage3.js）
 Object.assign(ENEMY_DIALOGUE, STAGE3_DIALOGUE);
 Object.assign(ENEMY_DIALOGUE, STAGE4_DIALOGUE);   // ステージ 4（2026-12-01）
+Object.assign(ENEMY_DIALOGUE, FALLEN_DIALOGUE);   // 堕ちた仲間（2026-12-04）
 
 const GENERIC_SPEECH = {
   mouth: 'こちらを向いて。',

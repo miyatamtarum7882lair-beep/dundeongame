@@ -13,6 +13,8 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { MOTIONS_BY_ID, motionsFor, SPRITE_SOURCES } from '../src/data/motions.js';
 import { DESIGNS, canvasSpec, FEET_LINE_PCT } from '../src/data/characterDesigns.js';
+import { COMPANION_DESIGNS } from '../src/data/companionDesigns.js';
+import { companionPrompt } from './companion-prompts.mjs';
 
 const FRAME_W = 64;
 const FRAME_H = 96;
@@ -678,6 +680,13 @@ function list(id) {
 
 // ---- ChatGPT に貼る依頼文 ----
 function printPrompt(id, motionId) {
+  // 仲間・堕ちた仲間は、敵の女の子と同じ形の依頼文（tools/companion-prompts.mjs）
+  if (COMPANION_DESIGNS[id]) {
+    console.log(companionPrompt(id, motionId));
+    console.log(`
+→ できた画像は ${workDir(id)}/a/${motionId}.png として保存してください（2 つ目の髪型は docs/girls/prompts/companions/${id}.md）`);
+    return;
+  }
   const m = getMotion(motionId);
   const design = DESIGNS[id];
   const spec = canvasSpec(m.draw);

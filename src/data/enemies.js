@@ -137,3 +137,21 @@ ENEMIES.push(
 );
 
 export const ENEMIES_BY_ID = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));
+
+// ---- 堕ちた仲間（2026-12-04。data/companions.js の FALLEN_OF・台詞は data/dialogue/fallenCompanions.js）----
+//   さらわれて戻らなかった仲間が、あとの冒険で女の子として出てくる（battle/combatCompanion.js の companionFallenFloor）。ふだんの出現には入らない（npcOnly）
+//   技は、似た子から借りる（kitOf：その子のしくみ・技の表）。見た目（ドット絵・髪型・髪の色）は、元の仲間と同じ。一枚絵は、拠点の立ち姿から設定できる
+const FALLEN = (id, name, fallenOf, kitOf, attr, sourceAttrs) => {
+  const k = ENEMIES_BY_ID[kitOf];
+  return { id, name, attr, sourceAttrs, stage: 99, npcOnly: true, fallenOf, kitOf, normalSkill: k.normalSkill, bindSkills: [...k.bindSkills], skills: [...k.skills], advancedSkill: null, choiceSkill: k.choiceSkill };
+};
+for (const e of [
+  FALLEN('fallenPriest', '堕ちた僧侶ちゃん', 'priest', 'bustOnee', 'bust', ['bust', 'mouth']),
+  FALLEN('fallenMage', '堕ちた魔法使いちゃん', 'mage', 'thighBunny', 'foot', ['foot', 'hip']),
+  FALLEN('fallenMonk', '堕ちた武闘家ちゃん', 'monk', 'plumpGal', 'bust', ['bust', 'foot'])
+]) { ENEMIES.push(e); ENEMIES_BY_ID[e.id] = e; }
+
+/** 技・しくみの持ち主（借りている子は、借りた先） */
+export function kitIdOf(speciesId) {
+  return ENEMIES_BY_ID[speciesId]?.kitOf ?? speciesId;
+}

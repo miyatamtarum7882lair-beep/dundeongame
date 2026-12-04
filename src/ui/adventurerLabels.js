@@ -3,6 +3,53 @@
 // 捕まっているときは「捕まっている！」、吸い尽くされたら「空っぽ」。
 import { clamp01 } from '../core/util.js';
 import { COMPANIONS, kegareStage } from '../data/companions.js';
+import { viewZoom } from './viewZoom.js';
+
+/** 見られている目（2026-12-04）：主人公が捕まっている・果てているのを、仲間が見ている。仲間の頭の上に（主人公の上には出さない） */
+function drawWatchEye(g, x, y, color, time) {
+  const open = 0.55 + 0.45 * Math.abs(Math.sin(time * 1.3));   // ゆっくり、まばたき
+  const w = 15;
+  const h = 8 * open;
+  g.save();
+  g.globalAlpha = 0.92;
+  g.fillStyle = 'rgba(30, 8, 28, 0.78)';
+  g.beginPath();
+  g.ellipse(x, y, w + 5, 12, 0, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = color;
+  g.lineWidth = 2;
+  g.stroke();
+  g.fillStyle = '#fff6fb';
+  g.beginPath();
+  g.moveTo(x - w, y);
+  g.quadraticCurveTo(x, y - h * 1.6, x + w, y);
+  g.quadraticCurveTo(x, y + h * 1.6, x - w, y);
+  g.fill();
+  g.fillStyle = '#ff4fa3';
+  g.beginPath();
+  g.arc(x, y, Math.max(1.5, 4.5 * open), 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#2a0d24';
+  g.beginPath();
+  g.arc(x, y, Math.max(1, 2 * open), 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+}
+
+/** 穢れの見た目（2026-12-04）：染まりかけから、ピンクの小さなハートが、ふわっと立ちのぼる */
+function drawKegareHearts(g, x, y, k, color, time, seed) {
+  const n = k >= 80 ? 4 : k >= 60 ? 3 : 2;
+  g.save();
+  g.font = 'bold 12px sans-serif';
+  g.textAlign = 'center';
+  for (let i = 0; i < n; i++) {
+    const p = (time * 0.35 + i / n + seed * 0.13) % 1;
+    g.globalAlpha = Math.sin(p * Math.PI) * (k >= 80 ? 0.85 : 0.6);
+    g.fillStyle = i % 2 ? '#ff9fd0' : color;
+    g.fillText('♥', x + Math.sin((p + i) * 6.3) * 14 + (i - (n - 1) / 2) * 10, y - 40 - p * 60);
+  }
+  g.restore();
+}
 
 // view.advOverlays は DungeonView.draw が作る（各冒険者の足元の画面座標）
 export function drawAdventurerLabels(g, view, B, time = 0) {
@@ -24,9 +71,12 @@ export function drawAdventurerLabels(g, view, B, time = 0) {
     const caught = st.binders.length > 0 && !(st.down > 0);
     const comp = st.companion ? COMPANIONS[st.companion] : null;   // 仲間（2026-12-03）：敵と見分けがつくよう、その子の色の名札と、足もとの輪
     if (comp) {
+      const kv = view.kegareOf?.(st.companion) ?? 0;
+      if (kv >= 40 && !caught) drawKegareHearts(g, o.x, o.y, kv, kegareStage(kv).color, time, u.id ?? 0);
+      if (view.watchingOf?.(u)) drawWatchEye(g, o.x, o.y - 128 * viewZoom.k, comp.ring, time);
       g.save();
       g.globalAlpha = 0.75 + 0.2 * Math.sin(time * 3);
-      g.strokeStyle = caught ? '#ff4fa3' : comp.ring;
+      g.strokeStyle = caught ? '#ff4fa3' : kv >= 60 ? kegareStage(kv).color : comp.ring;
       g.lineWidth = 3;
       g.beginPath();
       g.ellipse(o.x, o.y - 6, 26, 9, 0, 0, Math.PI * 2);

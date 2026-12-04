@@ -429,12 +429,73 @@ const DRAW = {
   }
 };
 
+/**
+ * 空いた場所（2026-12-04）：さらわれて戻らなかった仲間の、残していった物。色の抜けた、うす暗い光
+ *   僧侶ちゃん：祈りの台と白いヘッドドレス・魔法使いちゃん：積まれた本と魔女の帽子・武闘家ちゃん：稽古の杭と、金の髪飾り
+ */
+function drawMemento(g, x, y, id, t) {
+  glow(g, x, y - 30, 40, '#c9a6ff', 0.14 + 0.06 * Math.sin(t * 1.2));
+  shadow(g, x, y, 20);
+  if (id === 'priest') {
+    box(g, x - 16, y - 34, 32, 32, '#4a4050', '#9a8aa0', 4);   // 祈りの台
+    box(g, x - 20, y - 40, 40, 8, '#5a5060', '#b0a0b8', 3);
+    g.fillStyle = '#e8e4ee';   // フリルのヘッドドレス（小さな金の十字）
+    for (let i = -2; i <= 2; i++) { g.beginPath(); g.arc(x + i * 5, y - 44, 3.4, Math.PI, 0); g.fill(); }
+    g.fillRect(x - 12, y - 44, 24, 4);
+    g.strokeStyle = '#c9a65a';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(x, y - 54); g.lineTo(x, y - 45);
+    g.moveTo(x - 3.5, y - 51); g.lineTo(x + 3.5, y - 51);
+    g.stroke();
+  } else if (id === 'mage') {
+    const books = [['#3a3a6a', 0], ['#5a3a7a', -2], ['#2e3a7a', 3], ['#4a3060', -1]];
+    books.forEach(([c, dx], i) => box(g, x - 18 + dx, y - 10 - i * 9, 36, 8, c, '#8a80b0', 2));
+    g.fillStyle = '#2a2430';   // つばの広い魔女の帽子（赤い宝石）
+    g.beginPath();
+    g.ellipse(x, y - 46, 26, 6, 0, 0, Math.PI * 2);
+    g.fill();
+    g.beginPath();
+    g.moveTo(x - 10, y - 47);
+    g.quadraticCurveTo(x - 4, y - 66, x + 9, y - 70);
+    g.quadraticCurveTo(x + 4, y - 60, x + 10, y - 47);
+    g.closePath();
+    g.fill();
+    g.fillStyle = '#8a8490';
+    g.fillRect(x - 10, y - 51, 20, 4);
+    g.fillStyle = '#d83a4a';
+    g.beginPath();
+    g.moveTo(x, y - 53); g.lineTo(x + 2.5, y - 49); g.lineTo(x, y - 45); g.lineTo(x - 2.5, y - 49);
+    g.closePath();
+    g.fill();
+  } else {
+    box(g, x - 5, y - 58, 10, 56, '#6a4a30', '#a08060', 3);   // 稽古の杭
+    box(g, x - 12, y - 46, 24, 6, '#7a5a40', '#a08060', 2);
+    g.fillStyle = '#e8c36a';   // 落ちた金の髪飾り
+    g.strokeStyle = '#8a6a2a';
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(x + 8, y - 4); g.lineTo(x + 26, y - 4); g.lineTo(x + 24, y - 9); g.lineTo(x + 19, y - 7 + Math.sin(t) * 0.3); g.lineTo(x + 17, y - 11); g.lineTo(x + 15, y - 7); g.lineTo(x + 10, y - 9);
+    g.closePath();
+    g.fill();
+    g.stroke();
+  }
+  // 小さな、色の抜けたハート
+  g.globalAlpha = 0.35 + 0.25 * Math.sin(t * 1.5);
+  g.fillStyle = '#c9a6ff';
+  g.font = 'bold 14px sans-serif';
+  g.textAlign = 'center';
+  g.fillText('♡', x, y - 72 - 3 * Math.sin(t));
+  g.globalAlpha = 1;
+}
+
 /** 置き物を描く（dungeonView から。x, y は足元のワールド座標） */
 export function drawBaseProp(g, unit, x, y, persistent, t) {
   const p = unit.prop;
   if (!p) return;
   g.save();
   if (p.kind === 'door') drawDoor(g, x, y, p, persistent, t);
+  else if (p.kind === 'memento') drawMemento(g, x, y, p.id, t);
   else DRAW[p.kind]?.(g, x, y, t);
   g.restore();
 }

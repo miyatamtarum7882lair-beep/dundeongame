@@ -30,6 +30,7 @@ export class SpriteActor {
     this.jiggleK = 0;
     this.jiggleBand = [0.33, 0.42, 0.5];
     this.jig = null;
+    this.idleTag = 'idle';     // 止まっているときの絵（2026-12-04：仲間の穢れで idle_k2・idle_k4 に。絵が無ければ idle）
   }
 
   /** はずむ（技・誘い・当たったとき。power 0〜1） */
@@ -112,7 +113,7 @@ export class SpriteActor {
     const tags = sheet.meta.tags;
     if (this.facing === 'up' && tags.walk_up) return tags.walk_up.from;
     if ((this.facing === 'left' || this.facing === 'right') && tags.walk_side) return tags.walk_side.from;
-    return pickFrame(sheet, 'idle', this.time);
+    return pickFrame(sheet, tags[this.idleTag] ? this.idleTag : 'idle', this.time);
   }
 
   currentTag() {

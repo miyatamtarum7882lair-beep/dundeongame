@@ -25,14 +25,22 @@ for (const k of Object.keys(BASE_PROPS)) assert.ok(exp.units.some((u) => u.prop?
 // 仲間（2026-12-03）：僧侶ちゃん・魔法使いちゃん（案内猫・レベルもどし薬の代わり）。話しかけられる
 {
   const buddies = exp.units.filter((u) => u.kind === 'buddy').map((u) => u.speciesId).sort();
-  assert.deepEqual(buddies, ['mage', 'priest'], '僧侶ちゃんと魔法使いちゃん');
+  assert.deepEqual(buddies, ['mage', 'monk', 'priest'], '僧侶ちゃん・魔法使いちゃん・武闘家ちゃん（2026-12-04）');
   assert.ok(!exp.units.some((u) => u.prop?.kind === 'guideCat' || u.prop?.kind === 'levelPotion'), '案内猫・レベルもどし薬は、もういない');
   const s3 = createDefaultSave();
   s3.persistent.companions.mage.lost = true;
   freshDreamHero(s3);
   const e3 = new Exploration(B, s3);
   e3.startBase();
-  assert.deepEqual(e3.units.filter((u) => u.kind === 'buddy').map((u) => u.speciesId), ['priest'], 'さらわれて戻らなかった子は、もういない');
+  assert.deepEqual(e3.units.filter((u) => u.kind === 'buddy').map((u) => u.speciesId).sort(), ['monk', 'priest'], 'さらわれて戻らなかった子は、もういない');
+  assert.ok(e3.units.some((u) => u.prop?.kind === 'memento' && u.prop.id === 'mage'), '空いた場所（残していった物）がある（2026-12-04）');
+  assert.ok(!e3.units.some((u) => u.kind === 'statue' && u.speciesId === 'fallenMage'), '堕ちていなければ、堕ちた子の立ち姿は無い');
+  const s5 = createDefaultSave();
+  Object.assign(s5.persistent.companions.mage, { lost: true, fallen: true });
+  freshDreamHero(s5);
+  const e5 = new Exploration(B, s5);
+  e5.startBase();
+  assert.ok(e5.units.some((u) => u.kind === 'statue' && u.speciesId === 'fallenMage'), '堕ちた子の立ち姿（一枚絵・チャームポイントを設定できる）');
   assert.ok(!e3.units.some((u) => u.prop?.kind === 'levelPotion'), '僧侶ちゃんがいれば、レベルもどし薬は無い');
   const s4 = createDefaultSave();
   s4.persistent.companions.priest.lost = true;
@@ -42,7 +50,7 @@ for (const k of Object.keys(BASE_PROPS)) assert.ok(exp.units.some((u) => u.prop?
   assert.ok(e4.units.some((u) => u.prop?.kind === 'levelPotion'), '僧侶ちゃんがいなくなったら、レベルもどし薬が戻ってくる');
 }
 const statues = exp.units.filter((u) => u.kind === 'statue');
-assert.equal(statues.length, ENEMIES.length, '全キャラの立ち姿');
+assert.equal(statues.length, ENEMIES.filter((e) => !e.fallenOf).length, '全キャラの立ち姿（堕ちた仲間は、堕ちてから）');
 assert.ok(statues.every((s) => s.ty > exp.units.find((u) => u.prop?.kind === 'bookshelf').ty), '立ち姿は下側');
 // 5 人ずつのまとまり：まとまりの中は隣り合い、まとまりのあいだは 1 マス空く
 {

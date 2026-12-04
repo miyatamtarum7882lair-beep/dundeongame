@@ -4,7 +4,9 @@
 //   魔法使いちゃん：Q&A（ゲームの仕組み）・同行のお願い
 //   2026-12-04：話しかけた画面を作り直し（立ち絵・選べることの札・台詞の窓。台詞は左から右へ文字送り）
 //   ふたりとも、サキュバスの夢についていくのは気が進まない。……でも、勇者のお願いなら、承諾する（主人公は話さない。選ぶだけ）
-import { COMPANIONS, COMPANION_IDS, kegareStage } from '../data/companions.js';
+import { COMPANIONS, COMPANION_IDS, kegareStage, AFTER_RUN_KEYS, COMPANION_MEMENTOS } from '../data/companions.js';
+import { getGirlLook, setGirlLook, hairStylesFor } from '../data/girlLooks.js';
+import { HAIR_COLOR_PRESETS } from './hairTint.js';
 import { WEAKNESSES } from '../data/weaknesses.js';
 import { guideTopics } from './guideCatView.js';
 import { getSpriteSheet, pickFrame, drawFrame } from './spriteSheet.js';
@@ -65,9 +67,9 @@ export function mageTopics(B) {
 /** 立ち絵（ドット絵の待機を 4 倍で。ゆっくり上下に浮かぶ）。stop() で止める */
 function figureOf(id, scale = 4) {
   const C = COMPANIONS[id];
-  const sheet = getSpriteSheet(C.spriteId);
-  const fw = sheet?.meta?.frameW ?? 64;
-  const fh = sheet?.meta?.frameH ?? 96;
+  const sheet0 = getSpriteSheet(C.spriteId);
+  const fw = sheet0?.meta?.frameW ?? 64;
+  const fh = sheet0?.meta?.frameH ?? 96;
   const cv = document.createElement('canvas');
   cv.width = fw * scale;
   cv.height = fh * scale;
@@ -78,10 +80,13 @@ function figureOf(id, scale = 4) {
   const t0 = performance.now();
   const draw = () => {
     g.clearRect(0, 0, cv.width, cv.height);
+    const sheet = getSpriteSheet(C.spriteId);   // 見た目を変えたら、すぐ替わる（2026-12-04）
     if (sheet) {
       g.save();
       g.scale(scale, scale);
-      drawFrame(g, sheet, pickFrame(sheet, 'idle', (performance.now() - t0) / 1000), fw / 2, fh);
+      const k = figureOf.kegareOf?.(id) ?? 0;   // 穢れで、待機の絵が乱れる（絵があれば）
+      const tag = k >= 80 && sheet.meta.tags.idle_k4 ? 'idle_k4' : k >= 40 && sheet.meta.tags.idle_k2 ? 'idle_k2' : 'idle';
+      drawFrame(g, sheet, pickFrame(sheet, tag, (performance.now() - t0) / 1000), fw / 2, fh);
       g.restore();
     } else {
       g.fillStyle = C.color;
@@ -190,6 +195,8 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
       add('↺', 'レベルを戻してもらう', li?.drained > 0 ? `吸われた力を呼び戻す：開始レベル Lv${li.before} → Lv${li.after}` : 'いまは、吸われた力は無い', () => doLevel(), { color: '#9fe3ff', disabled: !levelBack });
     }
     if (id === 'mage') add('？', 'この夢のことを聞く', 'ゲームの仕組みを、魔法使いちゃんが教えてくれる（Q&A）', () => showQA(), { color: '#b9a2ff' });
+    if (id === 'monk') add('✊', 'いっしょに稽古する', '武闘家ちゃんと、軽く手合わせ（気分転換。何も変わらない）', () => { playSE('heartPop'); speak(pick(['えへへ、いい汗かいたね！ ……はい、タオル', 'ほら、もっと腰を落として！ ……えいっ', 'やったぁ、一本！ ……くっついたまま、はなれないもんね']), '武闘家ちゃんは、楽しそうだ'); }, { color: '#ff8a2a' });
+    if (hairStylesFor(id).length) add('✂', '見た目を変える', '髪型・髪の色（夢の奥で堕ちても、同じ見た目のまま）', () => showLooks(), { color: '#ffd6ec' });
     if (st.join) add('⌂', '今回は、待っていてもらう', '次の冒険には連れていかない', () => { st.join = false; playSE('tick'); say('stay'); onChange?.(); render(); }, { color: '#d8c8e0' });
     else add('♥', 'いっしょに来てほしいと頼む', '攻撃には加わらないが、支えてくれる。守りきれないと、さらわれる', () => askJoin(), { color: '#ff6fb8', primary: true });
   }
@@ -259,6 +266,22 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
     render();
   }
 
+  function showLooks() {
+    acts.textContent = '';
+    sub.textContent = '';
+    menuHead.textContent = '― 見た目（髪型・髪の色）';
+    const look = getGirlLook(p, id);
+    let d = 0;
+    for (const sty of hairStylesFor(id)) {
+      sub.append(choiceCard(look.style === sty.id ? '●' : '○', `髪型：${sty.label}`, look.style === sty.id ? 'いまの髪型' : '', () => { setGirlLook(p, id, { style: sty.id }); playSE('tick'); onChange?.(); showLooks(); }, { color: '#ffd6ec', delay: (d += 0.03), primary: look.style === sty.id }));
+    }
+    for (const c of HAIR_COLOR_PRESETS.filter((x) => x.hex)) {
+      sub.append(choiceCard('■', `髪の色：${c.label}`, look.hairColor === c.hex ? 'いまの色' : '', () => { setGirlLook(p, id, { hairColor: c.hex }); playSE('tick'); onChange?.(); showLooks(); }, { color: c.hex, delay: (d += 0.02), primary: look.hairColor === c.hex }));
+    }
+    sub.append(choiceCard('↺', '髪の色：はじめの色', '', () => { setGirlLook(p, id, { hairColor: null }); if (p.girlLooks?.[id]) p.girlLooks[id].hairColor = null; playSE('tick'); onChange?.(); showLooks(); }, { color: '#d8c8e0', delay: (d += 0.02) }));
+    sub.append(choiceCard('←', 'もどる', '', () => { say('greet'); render(); }, { color: '#d8c8e0', delay: (d += 0.03) }));
+  }
+
   function showQA() {
     const topics = mageTopics(B);
     say('qaIntro');
@@ -276,7 +299,14 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
     sub.append(choiceCard('←', 'もどる', '', () => { say('greet'); render(); }, { color: '#d8c8e0', delay: (d += 0.03) }));
   }
 
-  say('greet');
+  // 帰ってからの会話（2026-12-04）：その冒険で見たこと・されたことを、はじめに 1 回だけ
+  const memo = st.memo;
+  if (memo) {
+    const key = AFTER_RUN_KEYS.find(([k]) => (memo[k] ?? 0) > 0)?.[1] ?? 'afterCalm';
+    say(key);
+    st.memo = null;
+    onChange?.();
+  } else say('greet');
   render();
   let done = false;
   const finish = () => {
@@ -361,4 +391,56 @@ export function openStageConfirm({ B, save, stage, onGo, onCancel = null, onChan
   window.addEventListener('keydown', onKey, true);
   document.body.append(root);
   return { root, close: () => finish(false) };
+}
+
+/**
+ * 拠点の空いた場所（2026-12-04）：さらわれて戻らなかった子の、残していった物。調べると、最後のことば
+ * @param {{ B, save, id, playSE?, onClose? }} o
+ */
+export function openMementoView({ B, save, id, playSE = () => {}, onClose = null }) {
+  const C = COMPANIONS[id];
+  const M = COMPANION_MEMENTOS[id];
+  const st = save.persistent.companions?.[id] ?? {};
+  const root = el('div', '', {
+    position: 'fixed', inset: '0', zIndex: '940', display: 'grid', placeItems: 'center', fontFamily: B.ui.fontFamily, color: '#fff', cursor: 'pointer',
+    background: `radial-gradient(ellipse at center, ${C.ring}22, rgba(8, 5, 12, 0.94) 70%)`, backdropFilter: 'blur(5px)'
+  });
+  const panel = el('div', '', { display: 'flex', flexDirection: 'column', gap: '14px', alignItems: 'center', width: 'min(640px, 92vw)', padding: '26px 30px', borderRadius: '20px',
+    background: 'linear-gradient(180deg, rgba(38,14,46,.94), rgba(16,6,22,.97))', border: `2px solid ${C.ring}66`, boxShadow: `0 0 30px ${C.ring}22` });
+  const face = faceOf(id, 96);
+  face.style.filter = 'grayscale(0.85) brightness(0.8)';
+  face.style.opacity = '0.75';
+  const text = el('div', '', { fontSize: '19px', lineHeight: '1.9', color: '#fff6fb', minHeight: '3.6em', textAlign: 'center' });
+  panel.append(
+    el('div', M?.name ?? C.name, { fontSize: '20px', fontWeight: 'bold', color: C.ring, letterSpacing: '.08em' }),
+    face,
+    el('div', M?.desc ?? '', { fontSize: '14px', color: '#d8c8e0', textAlign: 'center' }),
+    el('div', `――${C.name}の、最後のことば`, { fontSize: '13px', color: '#c9a6ff', marginTop: '6px' }),
+    text,
+    el('div', st.lostBy ? `${st.lostBy}に、夢の奥へ連れ去られた。……いまは、あちら側にいる` : '夢の奥へ連れ去られた。……いまは、あちら側にいる', { fontSize: '13px', color: '#ff9fd0' }),
+    el('div', (st.fallenMet ?? 0) > 0 ? `夢の中で、${st.fallenMet} 回、会った。${(st.fallenBeaten ?? 0) > 0 ? `${st.fallenBeaten} 回、退けた。` : ''}` : '夢の中で、また会うことになるかもしれない', { fontSize: '12px', color: '#9a8aa0' }),
+    el('div', 'クリック・Esc で閉じる', { fontSize: '12px', color: '#9a8aa0', marginTop: '4px' })
+  );
+  root.append(panel);
+  playSE('fallSting');
+  const tw = typewriter(text, `「${st.lastWords ?? '……'}」`, {});
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    if (tw?.skip()) return;
+    done = true;
+    window.removeEventListener('keydown', onKey, true);
+    root.remove();
+    onClose?.();
+  };
+  const onKey = (ev) => { if (['Escape', 'Enter', 'Space', 'KeyE'].includes(ev.code)) { ev.preventDefault(); ev.stopPropagation(); finish(); } };
+  root.addEventListener('click', finish);
+  window.addEventListener('keydown', onKey, true);
+  document.body.append(root);
+  return { root, close: () => { done = true; window.removeEventListener('keydown', onKey, true); root.remove(); onClose?.(); } };
+}
+
+/** 立ち絵の穢れ（main.js がセーブを見て決める） */
+export function setCompanionKegareOf(fn) {
+  figureOf.kegareOf = fn;
 }

@@ -159,6 +159,28 @@ export const DEBUG_ACTIONS = [
     }
   },
   {
+    // 2026-12-04：仲間が、さらわれて戻らなかったことにする（拠点の空いた場所・堕ちた仲間・立ち姿の一枚絵を確かめる）。拠点に戻ると反映
+    id: 'fallCompanions', group: 'all', label: '仲間を全員、堕ちたことにする',
+    run(save) {
+      const p = save.persistent;
+      p.companions ??= {};
+      for (const id of ['priest', 'mage', 'monk']) {
+        const st = (p.companions[id] ??= { join: false, lost: false });
+        Object.assign(st, { lost: true, join: false, fallen: true, lastWords: st.lastWords ?? '……ゆうしゃ、さま……たすけ……っ', lostBy: st.lostBy ?? '女の子' });
+      }
+      return '仲間を全員、堕ちたことにした（拠点に戻ると、空いた場所・堕ちた子の立ち姿が出る。冒険の 2 階から、堕ちた子が出てくる）';
+    }
+  },
+  {
+    id: 'restoreCompanions', group: 'all', label: '仲間を全員、拠点に戻す（穢れも消す）',
+    run(save) {
+      const p = save.persistent;
+      p.companions ??= {};
+      for (const id of ['priest', 'mage', 'monk']) p.companions[id] = { join: false, lost: false, kegare: 0 };
+      return '仲間を全員、拠点に戻した（穢れ 0。拠点に戻ると反映）';
+    }
+  },
+  {
     id: 'unlockCodexAll', group: 'all', label: '図鑑に全敵を登録',
     run(save) {
       for (const def of ENEMIES) unlockEntry(save.persistent, def);

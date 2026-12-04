@@ -28,6 +28,7 @@
 //     skillGate(e, skillId, flags)  技の直前。false なら、その技はやめる（useSkill）
 //   たまっていくもの（meter）：save.currentRun.girlMeters（画面の表示は data/girlMeters.js）
 import { GIRL_KITS } from './girls/index.js';
+import { kitIdOf } from '../data/enemies.js';
 import { earLickRealtime, lickAttackMul } from './girls/stage4/earLick.js';
 import { STAGE1_WEB_MILESTONES } from '../data/stage1Rework.js';
 import { treeEffects, webSkillMul } from './skillTree.js';
@@ -35,7 +36,7 @@ import { SKILL_DEFS } from '../data/skills.js';
 
 export const girlMethods = {
   girlKitOf(e) {
-    return e?.kind === 'enemy' ? GIRL_KITS[e.speciesId] ?? null : null;
+    return e?.kind === 'enemy' ? GIRL_KITS[kitIdOf(e.speciesId)] ?? null : null;   // 技を借りている子（堕ちた仲間。2026-12-04）は、借りた先のしくみ
   },
 
   /** その子の kit の name を呼ぶ（無ければ undefined） */
@@ -51,7 +52,8 @@ export const girlMethods = {
     for (const u of this.exp?.units ?? []) {
       if (u.kind !== 'enemy' || seen.has(u.speciesId)) continue;
       seen.add(u.speciesId);
-      if (GIRL_KITS[u.speciesId]) out.push(GIRL_KITS[u.speciesId]);
+      const kit = GIRL_KITS[kitIdOf(u.speciesId)];
+      if (kit && !out.includes(kit)) out.push(kit);
     }
     return out;
   },

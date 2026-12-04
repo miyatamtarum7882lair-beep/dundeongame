@@ -5,7 +5,7 @@
 //   3. タイトル → 「冒険を始める」→ 拠点 → ステージごとに入って、主人公を数十歩動かす（敵の番・戦闘・演出が回る）
 //   4. そのあいだのエラー（例外・console.error）を集めて、あれば失敗。画面を tools/out/smoke/ に撮る
 //   ブラウザの場所：環境変数 SMOKE_BROWSER（無ければ、Edge・Chrome のふつうの場所を探す）
-//   引数：--stages dungeon,meadow（既定は全ステージ）・--steps 40（1 ステージで歩く数）・--keep（ブラウザを閉じない）・--self-check（わざと例外を起こして、拾えるか確かめる）
+//   引数：--no-companions（仲間の場面を飛ばす）・--stages dungeon,meadow（既定は全ステージ）・--steps 40（1 ステージで歩く数）・--keep（ブラウザを閉じない）・--self-check（わざと例外を起こして、拾えるか確かめる）
 //     --max-ms 50（1 コマの処理の時間の上限。遅いコマ 5% の速さがこれを越えたら失敗）
 //   5. 動きの重さ（2026-12-04）：拠点・ステージごと・演出の多い場面で、1 コマの処理の時間（main.js の perf）とコマの速さを測り、tools/out/smoke/perf.json に書く
 import { spawn, spawnSync } from 'node:child_process';
@@ -180,6 +180,50 @@ async function main() {
     await evalJs(`(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return true; })()`);
     await sleep(400);
     step('チャームポイントの編集');
+    // 仲間（2026-12-04）：武闘家ちゃんに話しかける → 見た目 → 閉じる。堕ちたことにして、拠点の空いた場所・堕ちた子の立ち姿（一枚絵の設定）・堕ちた子が出てくる場面
+    if (!process.argv.includes('--no-companions')) {
+      const esc = `(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); return true; })()`;   // 実際のキーと同じく body から（window に直接送ると、画面を閉じたあとゲームにも届いてポーズになる）
+      const interact = (pred) => evalJs(`(() => { const ex = window.__game.exploration; const u = ex.units.find(${pred}); if (u) ex.emit('baseInteract', u); return Boolean(u); })()`);
+      if (!(await interact(`(u) => u.kind === 'buddy' && u.speciesId === 'monk'`))) errors.push('拠点に武闘家ちゃんがいない');
+      await sleep(900);
+      await shot('1-monk-talk');
+      await evalJs(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('見た目を変える')); b?.click(); return Boolean(b); })()`).then((ok) => { if (!ok) errors.push('武闘家ちゃんの「見た目を変える」が無い'); });
+      await sleep(600);
+      await shot('1-monk-looks');
+      await evalJs(esc);
+      await sleep(400);
+      await evalJs(`(() => { const g = window.__game; g.debug('fallCompanions'); g.showBaseCamp(); return true; })()`);
+      await sleep(1200);
+      if (!(await interact(`(u) => u.prop?.kind === 'memento'`))) errors.push('拠点に空いた場所が無い');
+      await sleep(2500);
+      if (!(await evalJs(`[...document.querySelectorAll('div')].some((d) => d.textContent.includes('最後のことば'))`))) errors.push('空いた場所を調べても、最後のことばの画面が出ない');
+      await shot('1-memento');
+      await evalJs(esc);   // 文字送りが終わっていれば、1 回で閉じる
+      await sleep(400);
+      if (!(await interact(`(u) => u.kind === 'statue' && u.speciesId === 'fallenMonk'`))) errors.push('堕ちた武闘家ちゃんの立ち姿が無い');
+      await sleep(1200);
+      if (!(await evalJs(`[...document.querySelectorAll('div')].some((d) => d.textContent.startsWith('キャラ設定（一枚絵'))`))) errors.push('堕ちた子の立ち姿から、一枚絵の設定が開かない');
+      await shot('1-fallen-charm');
+      await evalJs(esc);
+      await sleep(400);
+      await evalJs(`(() => { const g = window.__game; g.save.currentRun.hero.level = Math.max(g.save.currentRun.hero.level ?? 1, 300); g.enterStage('dungeon'); return true; })()`);
+      await sleep(1500);
+      const fallen = await evalJs(`(async () => {
+        const g = window.__game; const ex = g.exploration; const c = g.combat; const h = ex.hero;
+        const p = ex.freeNear(h.tx + 2, h.ty) ?? ex.freeNear(h.tx, h.ty);
+        const e = p ? ex.spawnEnemy('fallenMonk', p.x, p.y) : null;
+        if (!e) return false;
+        e.fallenCompanion = 'monk';
+        for (let i = 0; i < 40; i++) { c.companionFallenTick(0.25); await new Promise((r) => setTimeout(r, 25)); }
+        return Boolean(e.fallenMet);
+      })()`);
+      if (!fallen) errors.push('堕ちた武闘家ちゃんを見つけられない');
+      await sleep(800);
+      await shot('1-fallen-meet');
+      step('仲間：話す・見た目・空いた場所・堕ちた子の立ち姿・堕ちた子');
+      await evalJs(`(() => { const g = window.__game; g.debug('restoreCompanions'); g.showBaseCamp(); return true; })()`);
+      await sleep(1000);
+    }
     // 4. ステージごと
     for (const [k, st] of STAGES.entries()) {
       await evalJs(`(() => { const g = window.__game; g.save.currentRun.hero.level = Math.max(g.save.currentRun.hero.level ?? 1, 300); g.enterStage('${st}'); return true; })()`);

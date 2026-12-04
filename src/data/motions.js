@@ -60,6 +60,20 @@ export const MOTIONS = [
   { id: 'skill_signature', label: '必殺技', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2'], fps: 6, loop: false, optional: true,
     poses: ['必殺技の構え', '必殺技の発動'] },
 
+  // 2026-12-04：仲間の穢れ（data/companions.js）。穢れが溜まると、待機の絵がこちらに替わる。ポーズは子ごと（companionDesigns.js の poses）
+  { id: 'idle_k2', label: '待機（穢れ・中）', dir: '正面（下向き）', draw: 1, layout: ['d1', '=1'], fps: 2, loop: true, optional: true,
+    poses: ['まっすぐ立って、こちらを向く。頬が赤く、少し息が上がっている。服が少し乱れている（襟元が少しゆるむ・裾が少しよれる程度。肌は見せない）'] },
+  { id: 'idle_k4', label: '待機（穢れ・強）', dir: '正面（下向き）', draw: 1, layout: ['d1', '=1'], fps: 2, loop: true, optional: true,
+    poses: ['立ったまま、内股で、両手を胸の前で握る。顔は真っ赤で、とろんとした目でこちらを見つめる。瞳にピンクのハートのハイライト。服は乱れているが、肌は見せない'] },
+  // 2026-12-04：止まっているときの、しぐさ（穢れが少ないとき＝pure、多いとき＝lewd）。ポーズは子ごと（companionDesigns.js）
+  { id: 'gesture_pure', label: 'しぐさ（清い）', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2', '=2', '=1'], fps: 3, loop: false, optional: true,
+    poses: ['しぐさの1コマ目', 'しぐさの2コマ目'] },
+  { id: 'gesture_lewd', label: 'しぐさ（穢れ）', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2', '=2', '=1'], fps: 3, loop: false, optional: true,
+    poses: ['しぐさの1コマ目', 'しぐさの2コマ目'] },
+  // 2026-12-04：武闘家ちゃんのスキンシップ（主人公のとなりで、右向き）
+  { id: 'skinship', label: 'スキンシップ', dir: '右向き', draw: 2, layout: ['d1', 'd2'], fps: 4, loop: false, optional: true,
+    poses: ['横向きで、右にいる人の腕に、笑顔で両腕を回して抱きつく', '横向きで、右にいる人の肩を、片手でばしっと叩いて、歯を見せて笑う'] },
+
   { id: 'bound', label: '拘束された姿（主人公）', dir: '正面（下向き）', draw: 1, layout: ['d1'], fps: 6, loop: true, optional: true,
     poses: ['体を縮めて動けず、顔を赤らめてうつむく'] },
   { id: 'down', label: '倒れ（敗北）', dir: '正面（下向き）', draw: 1, layout: ['d1'], fps: 6, loop: false, optional: true,
@@ -82,7 +96,12 @@ export const CHARACTER_MOTIONS = {
            'cast', 'bound', 'down'],
   mage: ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit', 'panic', 'trance', 'flee',
          'cast', 'bound', 'down'],
+  // 2026-12-04：3 人目の仲間・武闘家ちゃん
+  monk: ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit', 'panic', 'trance', 'flee',
+         'cast', 'bound', 'down', 'skinship'],
 };
+// 2026-12-04：仲間の穢れの待機・しぐさ（なくても動く。絵があれば使う）
+for (const id of ['priest', 'mage', 'monk']) CHARACTER_MOTIONS[id].push('idle_k2', 'idle_k4', 'gesture_pure', 'gesture_lewd');
 
 // 冒険者（味方の NPC。data/adventurers.js）。男は捕まって吸われる姿（bound）と、吸い尽くされた姿（down）まで
 const NPC_MAN_MOTIONS = ['idle', 'walk_down', 'walk_up', 'walk_side', 'attack_down', 'attack_side', 'hit', 'trance', 'bound', 'down'];
@@ -111,7 +130,9 @@ for (const id of ['thiefChan', 'kissDevil', 'peachGal', 'jitoMaid', 'sweetOnee',
   'pamperOnee', 'shrinkWitch', 'gooGirl', 'clingBunny', 'casinoBunny',
   // ステージ 4
   'headMaid', 'brattyMaid', 'wetMaid', 'skirtMaid', 'maskedNun', 'glassSaint', 'tamer', 'hoseOnee', 'milkMama', 'secretarySucc',
-  'latexDoll', 'smugAngel', 'veilDancer', 'bustFox', 'peonyFox', 'oldFox']) CHARACTER_MOTIONS[id] = GIRL_MOTIONS;
+  'latexDoll', 'smugAngel', 'veilDancer', 'bustFox', 'peonyFox', 'oldFox',
+  // 2026-12-04：さらわれて堕ちた仲間（あとの周回で、敵として出る）
+  'fallenPriest', 'fallenMage', 'fallenMonk']) CHARACTER_MOTIONS[id] = GIRL_MOTIONS;
 
 export const DEFAULT_MOTIONS = ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit',
                                 'skill_blowKiss', 'skill_pinkBreath', 'skill_sexyPose',

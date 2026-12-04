@@ -264,6 +264,14 @@ export const BATTLE = {
     drainSec: 35, rescueDrainSec: 80, rescueMinDist: 10, rescueMaxDist: 24, shockMp: 0.1, warnEvery: 10, dodgeStep: 0.5,
     priest: { every: 12, range: 3, buffTurns: 6, drainMul: 0.8 },
     mage: { every: 11, range: 3, buffTurns: 5, damageMul: 1.25 },
+    // 武闘家ちゃん（2026-12-04）：気合い（振りほどきに要る回数 ×escapeMul）。スキンシップ：skinEvery ターンごとに skinChance で、となりの主人公にくっつく（我慢 +skinMp・最大の割合）。
+    //   jealousRange マス以内の女の子に見られると、jealousTurns ターン、武闘家ちゃんが狙われやすい（×jealousHuntMul）
+    monk: { every: 10, range: 3, buffTurns: 6, escapeMul: 0.7, skinEvery: 9, skinChance: 0.35, skinMp: 0.03, jealousRange: 6, jealousTurns: 8, jealousHuntMul: 1.8 },
+    // 止まっているときのしぐさ（2026-12-04）：every ターンごとに chance。穢れ lewdAt 以上で、女の子（gazeRange マス以内）や主人公を見つめる。lineChance でひとこと
+    gesture: { every: 6, chance: 0.3, lewdAt: 40, gazeRange: 6, lineChance: 0.4 },
+    // 堕ちた仲間（2026-12-04）：さらわれて戻らなかった子が、あとの冒険の minFloor 階から floorChance で出る（1 回の冒険で perRun 回まで。主人公から minDist〜maxDist 歩）。HP ×hpMul・レベルはその階の子のいちばん上 ×levelMul・
+    //   meetRange マスで見つける（我慢 -meetMp）・rememberSec 秒ごとに昔を思い出して責める（rememberRange マス以内か、拘束中）・lureRange マスの仲間を誘う（穢れ +lureKegare）・仲間を狙う ×huntMul
+    fallen: { minFloor: 2, floorChance: 0.3, perRun: 1, minDist: 8, maxDist: 20, hpMul: 1.3, levelMul: 1.15, meetRange: 7, meetMp: 0.05, rememberFirstSec: 4, rememberSec: 9, rememberRange: 4, lureRange: 3, lureKegare: 2, huntMul: 1.6 },
     // 穢れ（0〜100）：perBind 捕まって吸い尽くされる寸前まで吸われたぶん（吸われた割合を掛ける）・abduct さらわれた・watchClimax 主人公が果てるのを見た・
     //   restFade 拠点に戻るたびに薄れる・cleanse 僧侶ちゃんが清める量。濃さ k（0〜1）で：drainCut 吸い尽くされるまでが短く（×(1-drainCut·k)）・
     //   everyAdd 加護・魔法の間が延びる（+everyAdd·k ターン）・dazeAt 以上で、近くの女の子に dazeChance で見とれて立ち止まる

@@ -394,6 +394,7 @@ export const heroMethods = {
     this.fx({ type: 'poof', delay: d, x: b.x, y: b.y });
     this.emit('log', 'enemyDown', { name: enemy.name, exp });
     this.uniqueOnKill?.(enemy);   // ユニーク：雪辱ポイント（combatUnique.js）
+    this.companionFallenKilled?.(enemy);   // 堕ちた仲間（2026-12-04）：また会いに来る
     this.exp.removeUnit(enemy);
     // 技能「勝利の一息」：倒すたびに MP が戻る
     const heal = Math.min(hs.maxMp - hs.mp, Math.round(hs.maxMp * killHealRate(this.save, B) * pamperHealMul(this)));   // ひとりじめのお姉さんの依存

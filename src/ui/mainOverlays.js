@@ -112,7 +112,7 @@ export function createMainOverlays({ B, combat, exploration, clock, save, battle
       g.strokeText(name, pt.x, pt.y);
       g.fillText(name, pt.x, pt.y);
       if (isFacing) {
-        const hint = u.kind === 'buddy' ? (u.speciesId === 'priest' ? 'E：話す（デバフを清める・レベルを戻す・同行）' : 'E：話す（この夢の Q&A・同行）') : u.kind === 'statue' ? (hasCharmSetup(save.persistent, u.speciesId) ? 'E：敵図鑑（負けた階・スキルツリー）' : 'E：キャラ設定（一枚絵・チャームポイント・見た目）') : `E：${BASE_PROPS[u.prop?.kind]?.hint ?? EXTRA_PROPS[u.prop?.kind]?.hint ?? (u.prop?.kind === 'door' ? '扉を開ける' : '調べる')}`;
+        const hint = u.kind === 'buddy' ? (u.speciesId === 'priest' ? 'E：話す（デバフを清める・レベルを戻す・同行・見た目）' : u.speciesId === 'mage' ? 'E：話す（この夢の Q&A・同行・見た目）' : 'E：話す（稽古・同行・見た目）') : u.kind === 'statue' ? (hasCharmSetup(save.persistent, u.speciesId) ? 'E：敵図鑑（負けた階・スキルツリー）' : 'E：キャラ設定（一枚絵・チャームポイント・見た目）') : `E：${BASE_PROPS[u.prop?.kind]?.hint ?? EXTRA_PROPS[u.prop?.kind]?.hint ?? (u.prop?.kind === 'door' ? '扉を開ける' : '調べる')}`;
         g.font = `12px ${B.ui.fontFamily}`;
         g.fillStyle = '#ffd36b';
         g.strokeText(hint, pt.x, pt.y + 17);

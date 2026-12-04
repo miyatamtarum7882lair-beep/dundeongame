@@ -16,7 +16,7 @@ import { openPickupView } from './ui/pickupView.js';
 import { snapshot, withChange, compareBox, gearResist, statusTable } from './ui/heroStatus.js';
 import { openStatusView } from './ui/statusView.js';
 import { openGuideCatView } from './ui/guideCatView.js';
-import { openCompanionTalk, openStageConfirm } from './ui/companionView.js';
+import { openCompanionTalk, openStageConfirm, openMementoView, setCompanionKegareOf } from './ui/companionView.js';
 import { COMPANIONS, COMPANION_IDS } from './data/companions.js';
 import { WEAPON_ITEMS, ARMORS, makeWeaponItem, makeArmor } from './data/equipment.js';
 import { createHudSlots } from './ui/hudSlots.js';
@@ -139,8 +139,10 @@ const debugHud = new DebugHud();
 const exploration = new Exploration(B, save);
 const dungeonView = new DungeonView(B);
 dungeonView.kegareOf = (id) => save.persistent.companions?.[id]?.kegare ?? 0;   // 仲間の穢れ（名札。2026-12-03）
+dungeonView.watchingOf = (u) => Boolean(combat.companionWatchingHero?.(u));   // 見られている目（2026-12-04）
+setCompanionKegareOf((id) => save.persistent.companions?.[id]?.kegare ?? 0);   // 話しかけた画面の立ち絵も、穢れで乱れる
 // 全キャラのドット絵を読み込む（読んでいないキャラは色の四角で仮表示される）
-dungeonView.preload(['hero', 'priest', 'mage', 'gyousyoumaid', ...ENEMIES.map((enemy) => enemy.id), ...ADVENTURERS.map((a) => a.id)]);
+dungeonView.preload(['hero', 'priest', 'mage', 'monk', 'gyousyoumaid', ...ENEMIES.map((enemy) => enemy.id), ...ADVENTURERS.map((a) => a.id)]);
 
 // ---- 演出 ----
 initPortraitLoader(B);
@@ -605,7 +607,8 @@ combat.on('enemyChoiceStart', (info) => {
 });
 combat.on('enemyChoiceEnd', () => enemyChoiceView.clear());
 // 絵が無いモーションは、近い絵で代わりに見せる（冒険者の女の子は、捕まった姿・倒れた姿を、命乞いの姿で）
-const ANIM_FALLBACK = { bound: ['beg', 'hit'], down: ['beg', 'hit'], trance: ['idle'] };
+const ANIM_FALLBACK = { bound: ['beg', 'hit'], down: ['beg', 'hit'], trance: ['idle'], skinship: ['cast'], gesture_lewd: ['trance'] };
+const SKIP_MISSING = new Set(['gesture_pure', 'gesture_lewd', 'skinship']);   // しぐさ（2026-12-04）：絵も代わりも無ければ、何もしない（仮の跳ねる動きを出さない）
 const LOOP_TAGS = new Set(['bound', 'bind_down', 'bind_side', 'down']);
 combat.on('anim', ({ unit, tag, delay = 0 }) =>
   later(delay, () => {
@@ -616,6 +619,7 @@ combat.on('anim', ({ unit, tag, delay = 0 }) =>
     }
     const tags = getSpriteSheet(unit.spriteId)?.meta.tags;
     const shown = tags && !tags[tag] ? (ANIM_FALLBACK[tag] ?? []).find((t) => tags[t]) ?? tag : tag;
+    if (SKIP_MISSING.has(tag) && !tags?.[shown]) return;
     // 拘束の姿は続ける（代わりの絵でも）。倒れた姿を続けるのは、冒険者だけ（主人公の敗北の姿は、今までどおり）
     const loop = LOOP_TAGS.has(tag) && (tag !== 'down' || unit.kind === 'adventurer');
     view.play(shown, { once: !loop });
@@ -1547,6 +1551,7 @@ exploration.on('baseInteract', (u) => {
     return;
   }
   if (u.kind === 'buddy') { openCompanionTalkAt(u.speciesId); return; }   // 僧侶ちゃん・魔法使いちゃん（2026-12-03）
+  if (u.prop?.kind === 'memento') { openBaseOverlay('memento', (done) => openMementoView({ B, save, id: u.prop.id, playSE: (x) => audio.playSE(x), onClose: done })); return; }   // 空いた場所（2026-12-04）
   const p = u.prop;
   switch (p?.kind) {
     case 'door': {

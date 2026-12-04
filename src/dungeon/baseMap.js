@@ -25,7 +25,8 @@ export const BASE_PROPS = {
 
 // 2026-12-03：ふだんは置かない置き物（僧侶ちゃんがいなくなったら、代わりにレベルもどし薬が戻ってくる）
 export const EXTRA_PROPS = {
-  levelPotion: { name: 'レベルもどし薬', hint: '吸われた開始レベルを戻す（僧侶ちゃんの代わり）' }
+  levelPotion: { name: 'レベルもどし薬', hint: '吸われた開始レベルを戻す（僧侶ちゃんの代わり）' },
+  memento: { name: '空いた場所', hint: '調べる（残していった物・最後のことば）' }   // 2026-12-04：さらわれて戻らなかった子の場所
 };
 
 const GROUP = 5;         // 立ち姿の 1 まとまりの人数
@@ -66,6 +67,7 @@ export function generateBaseMap(statueIds, stages) {
   place('exitPath', 16, 5);
   props.push({ x: 11, y: TOP + 3, kind: 'companion', id: 'priest' });   // はじめの位置のすぐ横（ui/companionView.js）
   props.push({ x: 7, y: TOP + 3, kind: 'companion', id: 'mage' });
+  props.push({ x: 16, y: TOP + 3, kind: 'companion', id: 'monk' });   // 武闘家ちゃん（2026-12-04）
   place('debugArmory', 14, 3);
   place('webAltar', 4, 3);
   place('trainPillar', 14, 5);   // 鍛錬の柱（2026-11-29。ui/heroTrainView.js）

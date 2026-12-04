@@ -3,11 +3,15 @@
 // シートは npm run sprite が出力する PNG（透過・24色）。JPG は透過を持てないため使えない。
 // 作り直しの女の子（data/girlLooks.js）は、子のIDで呼ぶと、プレイヤーが選んだ髪型のシートを、選んだ髪の色で返す
 import { ENEMIES_BY_ID } from '../data/enemies.js';
-import { hasLooks, hairStylesFor, sheetIdFor } from '../data/girlLooks.js';
+import { hasLooks, hairStylesFor, sheetIdFor, isCompanionArt } from '../data/girlLooks.js';
 import { tintedSheet, robeTintedSheet } from './hairTint.js';
 
 // ドット絵がまだ無いキャラの、仮の見た目（2026-12-03）：from の絵の、白い服を tint の色に
-const STANDINS = { mage: { from: 'priest', tint: '#7d5cd6' } };
+//   2026-12-04：武闘家ちゃん（僧侶ちゃんの絵を橙に）・堕ちた仲間（僧侶ちゃんの白い服を、黒っぽいピンク・紫に。服が白い絵からでないと染まらない）
+const STANDINS = {
+  mage: { from: 'priest', tint: '#7d5cd6' }, monk: { from: 'priest', tint: '#ff8a2a' },
+  fallenPriest: { from: 'priest', tint: '#6a1848' }, fallenMage: { from: 'priest', tint: '#4a1460' }, fallenMonk: { from: 'priest', tint: '#7a1838' }
+};
 
 const sheets = new Map();   // シートID → { image, meta } または null（見つからなかった）
 
@@ -60,6 +64,7 @@ async function readSheet(id, bust = false) {
 export async function loadSpriteSheet(id, { force = false } = {}) {
   if (hasLooks(id)) {
     await Promise.all(hairStylesFor(id).map((s) => loadSheetById(sheetIdFor(id, s.id), force)));
+    if (isCompanionArt(id) && !hairStylesFor(id).some((s) => sheets.get(sheetIdFor(id, s.id)))) await loadSheetById(id, force);   // 髪型の絵がまだ無い仲間：前の絵（髪型なし）
     return getSpriteSheet(id);
   }
   return loadSheetById(id, force);
@@ -80,7 +85,12 @@ async function loadSheetById(id, force) {
 export function getSpriteSheet(id) {
   if (hasLooks(id)) {
     const look = lookProvider(id) ?? {};
-    return tintedSheet(sheets.get(sheetIdFor(id, look.style)) ?? null, look.hairColor ?? null);
+    const styled = sheets.get(sheetIdFor(id, look.style)) ?? null;
+    if (styled || !isCompanionArt(id)) return tintedSheet(styled, look.hairColor ?? null);
+    // 仲間（2026-12-04）：髪型の絵がまだ無い。前の絵（髪型なし）か、仮の絵
+    const own = sheets.get(id) ?? null;
+    if (own) return tintedSheet(own, look.hairColor ?? null);
+    return STANDINS[id] ? robeTintedSheet(getSpriteSheet(STANDINS[id].from), STANDINS[id].tint) : null;
   }
   const own = sheets.get(id) ?? null;
   if (!own && STANDINS[id]) return robeTintedSheet(sheets.get(STANDINS[id].from) ?? null, STANDINS[id].tint);

@@ -143,6 +143,8 @@ export class DungeonView {
       const v = this.viewFor(u);
       v.moving = u.walkLinger > 0;
       v.face(u.dir.dx, u.dir.dy);
+      const cid = u.adv?.companion ?? (u.kind === 'buddy' ? u.speciesId : null);   // 仲間の穢れ（2026-12-04）：濃いほど、待機の絵が乱れる
+      if (cid) { const k = this.kegareOf?.(cid) ?? 0; v.idleTag = k >= 80 ? 'idle_k4' : k >= 40 ? 'idle_k2' : 'idle'; }
       v.update(dtSec);
     }
   }

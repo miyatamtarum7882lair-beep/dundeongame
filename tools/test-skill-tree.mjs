@@ -136,7 +136,7 @@ console.log('skill tree / climax kinds: ok');
   const L = await import('../src/data/lineages.js');
   const { WEB_SLOTS, LINEAGES, lineageOf, lineageMates, lineageSize, formationSize, LINEAGE_CORES } = L;
   const { ENEMIES } = await import('../src/data/enemies.js');
-  for (const e of ENEMIES) assert.ok(lineageOf(e.id), `${e.id} に系統がある`);
+  for (const e of ENEMIES.filter((x) => !x.npcOnly)) assert.ok(lineageOf(e.id), `${e.id} に系統がある`);   // 堕ちた仲間（npcOnly。2026-12-04）は、系統を持たない
   assert.equal(WEB_SLOTS.filter((s) => s.id).length, ENEMIES.filter((e) => lineageOf(e.id)).length, 'いる子は、みんな席がある');
   assert.equal(new Set(WEB_SLOTS.filter((s) => s.id).map((s) => s.id)).size, WEB_SLOTS.filter((s) => s.id).length, '同じ子が 2 つの系統にいない');
   assert.equal(WEB_SLOTS.filter((s) => s.role === 'final').length, 1, '最終ボスの空き席は、サキュバスに 1 つ');

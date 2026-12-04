@@ -43,12 +43,12 @@ function pleasedHum(rig, { start = 0, gain = 0.03, chance = 0.4, shape = 'n' } =
 
 export const VISCERAL_SYNTH = {
   // ---- 仲間（僧侶ちゃん・魔法使いちゃん）が捕まって吸われている（2026-12-03）：息と、小さな声 ----
-  //   params：k 吸われた割合（0〜1。上がるほど速く・高く・大きく）・voice 'priest'（やわらかく低め）| 'mage'（高めで、とがった）・kind 'pant' 息づかい | 'moan' 声 | 'gasp' 息をのむ
+  //   params：k 吸われた割合（0〜1。上がるほど速く・高く・大きく）・voice 'priest'（やわらかく低め）| 'mage'（高めで、とがった）| 'monk'（明るく、まんなか）・kind 'pant' 息づかい | 'moan' 声 | 'gasp' 息をのむ
   companionMoan(rig) {
     const k = clamp01(rig.params?.k ?? 0);
     const mage = rig.params?.voice === 'mage';
     const kind = rig.params?.kind ?? 'pant';
-    const base = (mage ? 360 : 305) * (1 + 0.16 * k) * jit(1, 0.04);
+    const base = (mage ? 360 : rig.params?.voice === 'monk' ? 335 : 305) * (1 + 0.16 * k) * jit(1, 0.04);   // 武闘家ちゃん（2026-12-04）：明るく、まんなか
     if (kind === 'gasp') {
       breath(rig, { dur: 0.16, gain: 0.07 + 0.03 * k, inhale: true, mouth: 0.7 });
       hum(rig, { start: 0.14, dur: 0.22 + 0.12 * k, f: base * 1.18, bend: 0.86, gain: 0.05 + 0.03 * k, shape: 'a', breathy: 0.8 });

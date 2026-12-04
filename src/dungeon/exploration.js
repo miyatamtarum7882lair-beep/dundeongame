@@ -23,7 +23,7 @@ import { EnemyPhase } from '../battle/enemyPhase.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { generateFloor, generateArena, speciesPicker, TILE, DECO } from './generate.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
-import { COMPANIONS } from '../data/companions.js';
+import { COMPANIONS, COMPANION_MEMENTOS } from '../data/companions.js';
 import { EXTRA_PROPS } from './baseMap.js';
 import { ALTAR_ATTRS } from '../battle/combatPartAltar.js';
 import { isShooter } from '../data/girlShots.js';
@@ -280,7 +280,8 @@ export class Exploration extends Emitter {
     this.pendingDetour = null;
     this.travel = null;
     this.buffer = null;
-    const gen = generateBaseMap(ENEMIES.map((e) => e.id), STAGES);
+    const fallenOk = (e) => !e.fallenOf || this.save.persistent.companions?.[e.fallenOf]?.fallen;   // 堕ちた仲間の立ち姿は、堕ちてから（2026-12-04。一枚絵・チャームポイントを設定できる）
+    const gen = generateBaseMap(ENEMIES.filter(fallenOk).map((e) => e.id), STAGES);
     gen.dcfg = { ...this.B.dungeon, fovRadius: 99, roomLit: true, layout: null };
     this.map = new FloorMap(gen);
     this.map.explored.fill(1);   // 拠点は、はじめから全部見えている
@@ -296,7 +297,11 @@ export class Exploration extends Emitter {
         const C = COMPANIONS[p.id];
         if (!C) continue;
         if (this.save.persistent.companions?.[p.id]?.lost) {   // さらわれて戻らなかった：もういない。僧侶ちゃんの代わりに、レベルもどし薬が戻ってくる（2026-12-03）
-          if (p.id === 'priest') { const q = { x: p.x, y: p.y, kind: 'levelPotion' }; const u = this.spawn({ kind: 'prop', speciesId: 'levelPotion', name: EXTRA_PROPS.levelPotion.name, spriteId: null, color: '#ffd36b' }, p.x, p.y); u.prop = q; }
+          if (p.id === 'priest') { const q = { x: p.x + 1, y: p.y, kind: 'levelPotion' }; const u = this.spawn({ kind: 'prop', speciesId: 'levelPotion', name: EXTRA_PROPS.levelPotion.name, spriteId: null, color: '#ffd36b' }, q.x, q.y); u.prop = q; }
+          // 空いた場所（2026-12-04）：残していった物。調べると、最後のことば
+          const m = { x: p.x, y: p.y, kind: 'memento', id: p.id };
+          const mu = this.spawn({ kind: 'prop', speciesId: 'memento', name: COMPANION_MEMENTOS[p.id]?.name ?? EXTRA_PROPS.memento.name, spriteId: null, color: C.ring }, p.x, p.y);
+          mu.prop = m;
           continue;
         }
         const u = this.spawn({ kind: 'buddy', speciesId: p.id, name: C.name, spriteId: C.spriteId, color: C.color }, p.x, p.y);
@@ -471,7 +476,7 @@ export class Exploration extends Emitter {
     if (!def) return null;
     if (save.persistent?.debugSettings?.noEnemies && !this.arena) return null;   // デバッグの立て札「敵を出現させない」（2026-12-03）
     const SCx = stageCfg(B, save.currentRun.stageId);
-    const level = levelOverride ?? enemyLevel(def.id, save.currentRun.floor, save.persistent, B) + (SCx.enemyLevelAdd ?? 0) + (this.night?.fallen ? SCx.night?.levelAdd ?? 0 : 0);   // 先のステージほど強い。繁華街の夜は、さらに
+    const level = levelOverride ?? enemyLevel(def.kitOf ?? def.id, save.currentRun.floor, save.persistent, B) + (SCx.enemyLevelAdd ?? 0) + (this.night?.fallen ? SCx.night?.levelAdd ?? 0 : 0);   // 先のステージほど強い。繁華街の夜は、さらに
     const enemy = this.spawn(
       {
         kind: 'enemy', speciesId: def.id, name: def.name, spriteId: def.id,

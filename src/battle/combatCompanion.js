@@ -13,7 +13,8 @@
 //     通せんぼ（仲間が捕まっていると、手の空いた子が、主人公と仲間のあいだをふさぐ）
 //   状態：save.currentRun.companions[id] = { status: 'ACTIVE' | 'ABDUCTED' | 'RESCUE' | 'LOST', buffT, by, level, ... }
 import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
-import { COMPANIONS, COMPANION_IDS, kegareStage, BULLY_LINES, WITCH_LINES, RESCUE_LINES } from '../data/companions.js';
+import { COMPANIONS, COMPANION_IDS, kegareStage, BULLY_LINES, WITCH_LINES, RESCUE_LINES, FALLEN_OF } from '../data/companions.js';
+import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
 import { hasCharmAttr } from '../data/charmAttrs.js';
 
 // 仲間から奪う力（2026-12-03）：吸われた割合 50% で 1 つめ・92% で 2 つめ。ability は冒険者から奪う能力と同じしくみ（hasAbility）
@@ -25,6 +26,10 @@ const COMPANION_POWERS = {
   mage: [
     { name: '奪った魔力・遠間', ability: 'longReach', desc: '離れたところから使う技が、さらに遠くまで届く' },
     { name: '奪った魔力', boost: 1.25, desc: '技がすべて強くなる（×1.25）' }
+  ],
+  monk: [
+    { name: '奪った鍛錬', tough: 1.3, desc: '鍛えたからだを奪って、打たれ強くなる（HP ×1.3）' },
+    { name: '奪った気合い', boost: 1.2, desc: '技がすべて強くなる（×1.2）' }
   ]
 };
 import { brainOf } from '../data/girlBrains.js';
@@ -53,6 +58,8 @@ export const companionMethods = {
     const id = a?.adv?.companion;
     const line = id && this.companionLine(id, key);
     if (!line) return;
+    const s = this.companionState()?.[id];
+    if (s) s.lastLine = line;   // 最後のことば（2026-12-04：戻らなかったら、拠点の空いた場所に残る）
     this.speak(a, line, { bubble: this.exp.map.isVisible(a.tx, a.ty) });
   },
 
@@ -74,7 +81,9 @@ export const companionMethods = {
   companionFloorStart() {
     const cs = this.companionState();
     const ex = this.exp;
-    if (!cs || ex.arena || ex.base) return;
+    if (ex.arena || ex.base) return;
+    this.companionFallenFloor?.();   // 堕ちた仲間が、この階にいるか（2026-12-04）
+    if (!cs) return;
     const hero = ex.hero;
     for (const id of COMPANION_IDS) {
       const s = cs[id];
@@ -177,8 +186,9 @@ export const companionMethods = {
       const D8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
       const far = (x, y) => Math.min(...adj.map((u) => chebyshev(u.tx, u.ty, x, y)));
       const c = D8.map(([dx, dy]) => ({ x: a.tx + dx, y: a.ty + dy })).filter((p) => ex.walk(p.x, p.y) && !ex.unitAt(p.x, p.y) && chebyshev(p.x, p.y, hero.tx, hero.ty) === 1 && far(p.x, p.y) > far(a.tx, a.ty))[0];
-      if (c) { a.moveTo(c.x, c.y); ex.emit('unitStep', a); }
+      if (c) { a.moveTo(c.x, c.y); ex.emit('unitStep', a); return; }
     }
+    this.companionIdleTurn(a);   // となりで止まっている：しぐさ・スキンシップ（2026-12-04）
   },
 
   /** 加護・魔法：主人公にバフ（攻撃には加わらない） */
@@ -205,6 +215,7 @@ export const companionMethods = {
 
   /** リアルタイム（adventurerUpdate のおわり）：主人公が捕まった・限界・果てた を見て、声をあげる */
   companionTick(dt = 0) {
+    this.companionFallenTick?.(dt);   // 堕ちた仲間（2026-12-04）：見つけた・昔を思い出しながら責める
     const cs = this.companionState();
     if (!cs) return;
     this.companionGuiltTick?.(dt);   // 見せつけ・遠くから呼ぶ・ふたりの声（2026-12-03）
@@ -213,12 +224,13 @@ export const companionMethods = {
       const a = s?.status === 'ACTIVE' ? this.companionUnit(id) : null;
       if (!a || a.adv.binders.length || !this.exp.map.isVisible(a.tx, a.ty)) continue;
       if (this.bound && this.companionSeenBound?.[id] !== this.bound) { (this.companionSeenBound ??= {})[id] = this.bound;   // 2026-12-03：セーブに入れない（拘束はユニットを指していて、保存できない）
+        this.companionMemo(id, 'boundSeen');
         this.emit('anim', { unit: a, tag: 'panic' }); if (Math.random() < 0.8) this.later(0.6 + Math.random() * 0.6, () => this.companionSay(a, 'heroBound')); }   // あわてる（動揺の絵）
       const lim = Boolean(this.limitOn?.());
       if (lim && !s.seenLimit) { s.seenLimit = true; this.later(0.4, () => this.companionSay(a, 'heroLimit')); }
       if (!lim) s.seenLimit = false;
       const cl = Boolean(this.climax?.isClimax?.());
-      if (cl && !s.seenClimax) { s.seenClimax = true; if (id === 'priest') this.companionWardDefiled(); this.later(1.0 + Math.random(), () => this.companionSay(a, 'heroClimax')); this.companionKegareAdd(id, CB(this).kegare?.watchClimax ?? 3, '果てるところを、見てしまった'); }
+      if (cl && !s.seenClimax) { s.seenClimax = true; this.companionMemo(id, 'climaxSeen'); if (id === 'priest') this.companionWardDefiled(); this.later(1.0 + Math.random(), () => this.companionSay(a, 'heroClimax')); this.companionKegareAdd(id, CB(this).kegare?.watchClimax ?? 3, '果てるところを、見てしまった'); }
       if (!cl) s.seenClimax = false;
     }
   },
@@ -333,6 +345,7 @@ export const companionMethods = {
     const id = a.adv.companion;
     const C = COMPANIONS[id];
     const s = this.companionState()?.[id];
+    this.companionMemo(id, 'rescued');
     if (s) { s.status = 'ACTIVE'; s.buffT = 0; s.level = Math.max(s.level ?? 1, CB(this).rescueLevel ?? 1000); a.adv.level0 = s.level; }   // 取り戻したら、少し持ち直す（2026-12-03）
     a.adv.rescue = false;
     a.adv.vigor = Math.max(a.adv.vigor, 0.3);
@@ -388,7 +401,10 @@ export const companionMethods = {
       p.companions[id] ??= { join: false, lost: false };
       if (!s) continue;
       out.went.push(id);
-      if (s.status !== 'ACTIVE') { p.companions[id].lost = true; p.companions[id].join = false; out.lost.push(id); }
+      if (s.status !== 'ACTIVE') {
+        Object.assign(p.companions[id], { lost: true, join: false, fallen: true, lastWords: s.lastLine ?? pick(COMPANIONS[id].lines.abducted) ?? null, lostBy: s.byName ?? null, memo: null });   // 戻らなかった：夢の奥で堕ちて、あとの冒険に出てくる（2026-12-04）
+        out.lost.push(id);
+      } else p.companions[id].memo = { ...(s.memo ?? {}) };   // 帰ってからの会話（2026-12-04）：この冒険で見たこと・されたこと（話しかけると、消える）
     }
     if (p.companions.priest) p.companions.priest.purifyReady = true;   // 冒険から戻ると、お祈りの力が戻る
     for (const id of COMPANION_IDS) if (p.companions[id] && !p.companions[id].lost) p.companions[id].kegare = Math.max(0, (p.companions[id].kegare ?? 0) - (CB(this).kegare?.restFade ?? 4));   // 拠点で休むと、少しだけ薄れる
@@ -497,6 +513,8 @@ export const companionMethods = {
     const s = this.companionState()?.[a.adv.companion];
     if ((s?.weakUntil ?? -1) > (this.exp.turnCount ?? 0)) c *= (CB(this).rescue?.weakHuntMul ?? 2);   // 取り戻したばかりで、とろけている
     if (a.adv.companion === 'mage' && this.isWitch(e)) c *= (CB(this).witch?.huntMul ?? 2) * (e.resonated ? 1.3 : 1);   // 魔女は、魔法使いちゃんが好き（共鳴したら、なおさら）
+    if ((s?.jealousUntil ?? -1) > (this.exp.turnCount ?? 0)) c *= CB(this).monk?.jealousHuntMul ?? 1.8;   // スキンシップを見せつけた：やきもち（2026-12-04）
+    if (e.fallenCompanion) c *= CB(this).fallen?.huntMul ?? 1.6;   // 堕ちた仲間は、いまの仲間も、こっちへ誘う
     return Math.min(0.9, c);
   },
 
@@ -650,6 +668,7 @@ export const companionMethods = {
     const C = COMPANIONS[cid];
     const st = a.adv;
     st.offered = true;
+    this.companionMemo(cid, 'offered');
     this.npcRiteBegin?.(e, a, dest);   // 捧げの儀式（2026-12-04。combatNpcRite.js）：あと何ターンで、さらわれる
     st.drainSec = Math.max(8, (st.drainSec ?? 35) * (A.offerDrainMul ?? 0.6));
     this.companionKegareAdd(cid, CB(this).kegare?.offer ?? 12, `${dest.kind === 'altar' ? this.altarLook?.(dest.attr)?.label ?? '祭壇' : dest.kind === 'fountain' ? '捧げの泉' : '魔女の大釜'}に捧げられた`);
@@ -714,6 +733,7 @@ export const companionMethods = {
         if (!this.exp.units.includes(a)) return;
         this.emit('anim', { unit: a, tag: Math.random() < 0.5 ? 'panic' : 'trance' });
         this.companionSay(a, 'sawTempt');
+        this.companionMemo(a.adv.companion, 'tempt');
         this.companionKegareAdd(a.adv.companion, K.sawTemptKegare ?? 2, '誘いに乗るところを、見てしまった');
       });
     });
@@ -890,6 +910,7 @@ export const companionMethods = {
     s.level = after;
     st.level0 = after;
     s.climaxes = (s.climaxes ?? 0) + 1;
+    this.companionMemo(id, 'selfClimax');
     const vis = ex.map.isVisible(a.tx, a.ty);
     const ab = this.body(a);
     const th = this.theme(e);
@@ -1231,6 +1252,198 @@ export const companionMethods = {
     });
     this.emit('se', { id: 'companionMoan', tx: a.tx, ty: a.ty, gain: 0.9, params: { k: 0.7, voice: 'mage', kind: 'gasp' } });
     this.companionKegareAdd('mage', W.jointKegare ?? 2, '魔力を、合わせ魔法に使われた');
-  }
+  },
 
+  // ================= 2026-12-04：仲間の日々（帰ってからの会話の種・しぐさ・スキンシップ・見ている目） =================
+  /** この冒険で、仲間が見たこと・されたこと（companionsSettle が、拠点での会話に残す） */
+  companionMemo(id, key, n = 1) {
+    const s = this.companionState()?.[id];
+    if (!s) return;
+    s.memo ??= {};
+    s.memo[key] = (s.memo[key] ?? 0) + n;
+  },
+
+  /** 主人公が捕まっている・果てているのを、この仲間が見ている（頭の上に目の印。ui/adventurerLabels.js） */
+  companionWatchingHero(a) {
+    const id = a?.adv?.companion;
+    const s = id && this.companionState()?.[id];
+    if (!s || s.status !== 'ACTIVE' || a.adv.binders.length || !this.exp?.hero) return false;
+    if (!this.bound && !this.climax?.isClimax?.()) return false;
+    const hero = this.exp.hero;
+    return this.exp.map.isVisible(a.tx, a.ty) && chebyshev(a.tx, a.ty, hero.tx, hero.ty) <= (CB(this).guilt?.seeRange ?? 7);
+  },
+
+  /** となりで止まっている（companionTurn から）：ときどき、しぐさ。穢れが濃いと、女の子や主人公を見つめる。武闘家ちゃんは、くっついてくる */
+  companionIdleTurn(a) {
+    const ex = this.exp;
+    const hero = ex.hero;
+    const id = a.adv.companion;
+    const s = this.companionState()?.[id];
+    if (!s || this.bound || this.defeated) return;
+    const turn = ex.turnCount ?? 0;
+    const G = CB(this).gesture ?? {};
+    if (id === 'monk') {
+      const M = CB(this).monk ?? {};
+      if (turn - (s.skinT ?? -99) >= (M.skinEvery ?? 9) && Math.random() < (M.skinChance ?? 0.35) && chebyshev(a.tx, a.ty, hero.tx, hero.ty) === 1) {
+        s.skinT = turn;
+        this.companionSkinship(a);
+        return;
+      }
+    }
+    if (turn - (s.gestT ?? -99) < (G.every ?? 6) || Math.random() >= (G.chance ?? 0.3)) return;
+    s.gestT = turn;
+    const kg = this.companionKegare(id);
+    const lewd = kg >= (G.lewdAt ?? 40);
+    let target = null;
+    if (lewd) {
+      const girls = ex.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.decoyOf && chebyshev(u.tx, u.ty, a.tx, a.ty) <= (G.gazeRange ?? 6) && ex.map.isVisible(u.tx, u.ty));
+      target = girls.length && Math.random() < 0.6 ? girls[0] : hero;   // 女の子に見とれる・主人公を熱っぽく見つめる
+    }
+    if (target) a.setDir?.(Math.sign(target.tx - a.tx), Math.sign(target.ty - a.ty));
+    else a.setDir?.(0, 1);
+    this.emit('anim', { unit: a, tag: lewd ? 'gesture_lewd' : 'gesture_pure' });
+    if (!ex.map.isVisible(a.tx, a.ty)) return;
+    if (Math.random() < (G.lineChance ?? 0.4)) this.companionSay(a, lewd ? 'gestureLewd' : 'gesturePure');
+    if (lewd && target) {   // 見つめる先へ、小さなハート（主人公には重ねない：手前で消える）
+      const ab = this.body(a);
+      const tb = this.body(target);
+      const C = COMPANIONS[id];
+      this.fx({ type: 'flow', from: { x: ab.x, y: ab.y - 40 }, to: { x: ab.x + (tb.x - ab.x) * 0.55, y: ab.y - 50 + (tb.y - ab.y) * 0.55 }, shapes: ['heart'], colors: [kegareStage(kg).color, C.ring, '#ffffff'], count: kg >= 80 ? 8 : 5, size: [3, 6], life: 0.8, arc: 20 });
+    }
+  },
+
+  /** 武闘家ちゃんのスキンシップ：主人公にくっつく（我慢が少し戻る）。見ていた女の子は、やきもちを焼いて、武闘家ちゃんを狙う */
+  companionSkinship(a) {
+    const ex = this.exp;
+    const hero = ex.hero;
+    const M = CB(this).monk ?? {};
+    const s = this.companionState()?.monk;
+    const C = COMPANIONS.monk;
+    a.setDir?.(Math.sign(hero.tx - a.tx), Math.sign(hero.ty - a.ty));
+    this.emit('anim', { unit: a, tag: 'skinship' });
+    const heal = Math.min(this.hs.maxMp - this.hs.mp, Math.round(this.hs.maxMp * (M.skinMp ?? 0.03)));
+    const vis = ex.map.isVisible(a.tx, a.ty);
+    if (heal > 0) this.hs.mp += heal;
+    if (vis) {
+      const ab = this.body(a);
+      const hb = this.body(hero);
+      this.fx({ type: 'burst', delay: 0.2, x: (ab.x + hb.x) / 2, y: (ab.y + hb.y) / 2 - 50, shapes: ['heart', 'star'], colors: [C.ring, '#ffd6ec', '#ffffff'], count: 12, speed: [40, 120], size: [3, 7], life: 0.8, gravity: -50 });
+      if (heal > 0) this.fx({ type: 'damage', delay: 0.4, x: hb.x, y: this.head(hero).y - 26, text: `我慢 +${heal}`, style: 'heal' });
+      this.emit('se', { id: 'heartPop', delay: 0.15, tx: a.tx, ty: a.ty, gain: 0.7 });
+      this.companionSay(a, 'skinship');
+    }
+    this.emit('log', 'girlNote', { text: `${C.name}が、くっついてきた${heal > 0 ? `（我慢 +${heal}）` : ''}` });
+    const seen = ex.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.decoyOf && !u.boss && chebyshev(u.tx, u.ty, a.tx, a.ty) <= (M.jealousRange ?? 6) && ex.map.isVisible(u.tx, u.ty));
+    if (!seen.length || !s) return;
+    s.jealousUntil = (ex.turnCount ?? 0) + (M.jealousTurns ?? 8);   // やきもち：しばらく、武闘家ちゃんが狙われやすい
+    const e = seen[0];
+    this.later(1.0, () => { if (ex.units.includes(e)) this.speak(e, pick(BULLY_LINES.jealous)); });
+    this.later(1.9, () => { if (ex.units.includes(a)) this.companionSay(a, 'jealous'); });
+    this.emit('log', 'girlNote', { text: `${e.name}に、見られていた……やきもちを焼かれて、しばらく${C.name}が狙われやすい` });
+  },
+
+  // ================= 2026-12-04：堕ちた仲間（さらわれて戻らなかった子が、あとの冒険に出てくる） =================
+  /** 階の始まり：堕ちた子が、この階にいるか（1 回の冒険で perRun 回まで） */
+  companionFallenFloor() {
+    const F = CB(this).fallen ?? {};
+    const ex = this.exp;
+    const run = this.save.currentRun;
+    const floor = run.floor ?? 1;
+    const out = [];
+    if (floor < (F.minFloor ?? 2) || !ex.hero) return out;
+    for (const id of COMPANION_IDS) {
+      const pc = this.p.companions?.[id];
+      if (!pc?.fallen || !pc.lost) continue;
+      run.fallenSeen ??= {};
+      if ((run.fallenSeen[id] ?? 0) >= (F.perRun ?? 1) || Math.random() >= (F.floorChance ?? 0.3)) continue;
+      const map = ex.map;
+      const hero = ex.hero;
+      const dist = bfsDistances(map.w, map.h, (x, y) => ex.walk(x, y), hero.tx, hero.ty);
+      const cands = [];
+      for (let y = 1; y < map.h - 1; y++) for (let x = 1; x < map.w - 1; x++) {
+        const d = dist[y * map.w + x];
+        if (d >= (F.minDist ?? 8) && d <= (F.maxDist ?? 20) && ex.walk(x, y) && !ex.unitAt(x, y)) cands.push({ x, y });
+      }
+      const spot = pick(cands);
+      const lv = Math.max(0, ...ex.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.boss).map((u) => u.level ?? 0));   // その階の子と同じくらいの強さ（いなければ、ふつうの決め方）
+      const e = spot ? ex.spawnEnemy(FALLEN_OF[id], spot.x, spot.y, lv > 0 ? Math.round(lv * (F.levelMul ?? 1.15)) : null) : null;
+      if (!e) continue;
+      run.fallenSeen[id] = (run.fallenSeen[id] ?? 0) + 1;
+      e.fallenCompanion = id;
+      e.lured = true;   // 勇者の居場所は、知っている
+      e.maxHp = Math.round(e.maxHp * (F.hpMul ?? 1.3));
+      e.hp = e.maxHp;
+      out.push(e);
+      const C = COMPANIONS[id];
+      this.later(0.8, () => {
+        const hb = this.body(hero);
+        this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 140, text: '……聞き覚えのある声が、する', color: C.ring, size: 22, life: 2.6, wobble: 0.04 });
+        this.emit('se', { id: 'mimicCall', tx: e.tx, ty: e.ty, gain: 0.8 });
+      });
+      this.emit('log', 'girlNote', { text: `この階のどこかに、${C.name}の気配がする……（夢の奥で堕ちた${C.name}が、女の子として出てくる。倒しても、また会いに来る）` });
+    }
+    return out;
+  },
+
+  /** リアルタイム（companionTick から）：見つけた・責めながら昔を思い出す・いまの仲間を誘う */
+  companionFallenTick(dt) {
+    const F = CB(this).fallen ?? {};
+    const ex = this.exp;
+    const hero = ex?.hero;
+    if (!hero || !(dt > 0)) return;
+    for (const e of ex.units) {
+      if (!e.fallenCompanion || e.hp <= 0) continue;
+      const D = ENEMY_DIALOGUE[e.speciesId]?.sys ?? {};
+      const id = e.fallenCompanion;
+      const C = COMPANIONS[id];
+      const vis = ex.map.isVisible(e.tx, e.ty);
+      const d = chebyshev(e.tx, e.ty, hero.tx, hero.ty);
+      if (!e.fallenMet) {
+        if (!vis || d > (F.meetRange ?? 7)) continue;
+        e.fallenMet = true;
+        e.fallenT = F.rememberFirstSec ?? 4;
+        const pc = this.p.companions?.[id];
+        if (pc) pc.fallenMet = (pc.fallenMet ?? 0) + 1;
+        const eb = this.body(e);
+        this.speak(e, pick(D.meet));
+        this.fx({ type: 'callout', delay: 0.3, x: eb.x, y: this.head(e).y - 90, text: `${C.name}……？`, color: C.ring, size: 24, life: 2.4, wobble: 0.05 });
+        this.fx({ type: 'swirl', x: eb.x, y: eb.y - 30, shapes: ['heart'], colors: ['#ff4fa3', C.ring, '#2a0d24'], count: 16, r0: 70, r1: 8, turns: 1.2, life: 1.0, size: [4, 8] });
+        this.emit('se', { id: 'warning', gain: 0.7 });
+        // いまの仲間：昔の仲間の、変わり果てた姿を見る
+        for (const cid of COMPANION_IDS) {
+          if (this.companionState()?.[cid]?.status !== 'ACTIVE') continue;
+          const a = this.companionUnit(cid);
+          if (!a) continue;
+          this.companionMemo(cid, 'fallenMet');
+          this.later(1.6, () => { if (ex.units.includes(a)) { this.emit('anim', { unit: a, tag: 'panic' }); this.companionSay(a, 'fallenSeen'); } });
+        }
+        // 主人公の心：見てしまった（我慢が少し揺らぐ）
+        const cut = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (F.meetMp ?? 0.05)));
+        if (cut > 0) { this.hs.mp -= cut; const hb = this.body(hero); this.fx({ type: 'damage', delay: 0.8, x: hb.x, y: this.head(hero).y - 30, text: `我慢 -${cut}`, style: 'mp' }); }
+        this.emit('log', 'girlNote', { text: `${C.name}が、そこにいた……すっかり、淫魔の姿になって。昔のことを覚えたまま、責めてくる（我慢 -${cut}）` });
+        continue;
+      }
+      if (!vis) continue;
+      e.fallenT = (e.fallenT ?? 0) - dt;
+      if (e.fallenT > 0) continue;
+      e.fallenT = (F.rememberSec ?? 9) * (0.7 + 0.6 * Math.random());
+      // いまの仲間が近くにいれば、誘う（穢れ）。でなければ、昔を思い出しながら、勇者に
+      const mate = COMPANION_IDS.map((cid) => (this.companionState()?.[cid]?.status === 'ACTIVE' ? this.companionUnit(cid) : null))
+        .find((a) => a && !a.adv.binders.length && chebyshev(a.tx, a.ty, e.tx, e.ty) <= (F.lureRange ?? 3));
+      if (mate && Math.random() < 0.5) {
+        this.speak(e, pick(D.toCompanion));
+        this.companionKegareAdd(mate.adv.companion, F.lureKegare ?? 2, `堕ちた${C.name}に、誘われた`);
+      } else if (d <= (F.rememberRange ?? 4) || this.bound?.binders?.some((b) => b.unit === e)) this.speak(e, pick(D.remember));
+    }
+  },
+
+  /** 堕ちた仲間を倒した（killEnemy から）：消えるが、また会いに来る */
+  companionFallenKilled(e) {
+    if (!e?.fallenCompanion) return;
+    const line = ENEMY_DIALOGUE[e.speciesId]?.sys?.killed;
+    if (line) this.speak(e, line);
+    const pc = this.p.companions?.[e.fallenCompanion];
+    if (pc) pc.fallenBeaten = (pc.fallenBeaten ?? 0) + 1;
+    this.emit('log', 'girlNote', { text: `${e.name}は、消えていった……また、会いに来る` });
+  },
 };

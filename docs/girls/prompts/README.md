@@ -63,3 +63,9 @@
 - [なつかせ上手のトレーナー（tamer）](stage4/tamer.md)
 - [ヴェールの踊り子（veilDancer）](stage4/veilDancer.md)
 - [濡れたメイド（wetMaid）](stage4/wetMaid.md)
+
+## 仲間と、堕ちた仲間：[companions/](companions/)
+
+- [僧侶ちゃん（priest）](companions/priest.md)・[魔法使いちゃん（mage）](companions/mage.md)・[武闘家ちゃん（monk）](companions/monk.md)
+- [堕ちた僧侶ちゃん（fallenPriest）](companions/fallenPriest.md)・[堕ちた魔法使いちゃん（fallenMage）](companions/fallenMage.md)・[堕ちた武闘家ちゃん（fallenMonk）](companions/fallenMonk.md)
+- `node tools/companion-prompts.mjs` で作り直せる（見た目は `src/data/companionDesigns.js`）
