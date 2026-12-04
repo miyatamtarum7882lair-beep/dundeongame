@@ -3,6 +3,7 @@
 //   ふたりとも、サキュバスに弱く、夢の中へついていくのは気が進まない。……でも、勇者のお願いなら、ことわれない。
 //   この夢を脱出するために、いっしょに攻略している。守りきれなければ、さらわれる（次の階で救出。助けられなければ、拠点に戻ったとき、もういない）
 //   主人公は話さない（台詞は、ふたりだけ）
+import { RITE_LINES } from './dialogue/companionEvents.js';
 export const COMPANIONS = {
   priest: {
     id: 'priest', name: '僧侶ちゃん', spriteId: 'priest', color: '#ffe9a8', ring: '#ffd36b', glow: '#fff6d6',
@@ -267,6 +268,19 @@ export const BULLY_LINES = {
   // 仲間が捕まった瞬間の誘い（2026-12-03）
   lure: ['あの子、捕まっちゃったね♡ ……でも、いまはわたしを見て？', '助けに行くの？ ……ねえ、こっちのほうが、気持ちいいよ？', 'あの子のことは忘れて……ね？']
 };
+
+/** 献上を見せつけられる（combatChoice の選択肢。skillId 'fallenRite'。2026-12-05） */
+export function fallenRiteChoice(name) {
+  return {
+    skillId: 'fallenRite',
+    intro: RITE_LINES.intro[Math.floor(Math.random() * RITE_LINES.intro.length)],
+    acceptLabel: '……目が離せない',
+    resistLabel: `止めに入る（${name}と、ふたりがかり）`,
+    acceptLine: 'ふふ……見ていてね。あなたのぜんぶが、わたしのものになるところ♡',
+    resistLine: 'あら……邪魔するの？ いいわ、ふたりで、可愛がってあげる',
+    timeoutLine: '動けないのね。……それが、答えよね♡'
+  };
+}
 
 /** 仲間が捕まった瞬間の誘い（combatChoice の選択肢。skillId 'companionLure'） */
 export function companionLureChoice(name) {

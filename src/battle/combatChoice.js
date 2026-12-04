@@ -8,7 +8,7 @@ import { normalizeStage } from './skillStage.js';
 import { choiceFor, sceneLineFor } from '../data/enemyDialogue.js';
 import { CONDITIONS, STATUSES } from '../data/conditioning.js';
 import { recordChoice } from './skillEvolution.js';
-import { companionLureChoice } from '../data/companions.js';
+import { companionLureChoice, fallenRiteChoice } from '../data/companions.js';
 import { expScale } from './damage.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 
@@ -26,6 +26,11 @@ export const choiceMethods = {
       const L = B.companions?.lure ?? {};
       const name = this.companionLurePending?.name ?? '仲間';
       return { skill: `${name}が捕まった瞬間の、誘い`, resist: `振り払って、${name}を助けに向かう`, accept: `見とれて ${L.acceptTurns ?? 2} ターン動けない。そのあいだ、${name}は早く吸われ、穢れる`, deliberate: null, timeout: `答えないと、見とれたことになる（${L.timeoutTurns ?? 1} ターン）` };
+    }
+    if (skillId === 'fallenRite') {   // 献上を見せつけられる（2026-12-05。combatCompanionEvents.js）
+      const R = B.companions?.events?.rite ?? {};
+      const name = this.fallenRitePending?.name ?? '仲間';
+      return { skill: `堕ちた${name}の、献上の儀式`, resist: `止めに入る：${enemy.name}と堕ちた${name}が、ふたりがかりで捕まえに来る`, accept: `見ているあいだ（${R.watchTurns ?? 3} ターン動けない）、経験値と我慢が吸われ、そのまま献上される。ふたりとも強くなる`, deliberate: null, timeout: '答えないと、見ていたことになる' };
     }
     const def = SKILL_DEFS[skillId] ?? {};
     const n = B.skills[skillId] ?? {};
@@ -78,7 +83,8 @@ export const choiceMethods = {
   /** 選択肢を出す技か（B.temptation.choiceSkills に入っている誘いだけ。ほかは、ふつうの技として当たる） */
   activeChoiceFor(speciesId, skillId) {
     if (skillId === 'releaseAsk') return releaseChoiceOf(speciesId);   // 出しきりの誘い（data/burstRelease.js）
-    if (skillId === 'companionLure') return this.companionLurePending ? companionLureChoice(this.companionLurePending.name) : null;   // 仲間が捕まった瞬間の誘い（2026-12-03。combatCompanion.js）
+    if (skillId === 'companionLure') return this.companionLurePending ? companionLureChoice(this.companionLurePending.name) : null;
+    if (skillId === 'fallenRite') return this.fallenRitePending ? fallenRiteChoice(this.fallenRitePending.name) : null;   // 献上を見せつけられる（2026-12-05）   // 仲間が捕まった瞬間の誘い（2026-12-03。combatCompanion.js）
     const list = this.B.temptation.choiceSkills;
     if (list && !list.includes(skillId)) return null;
     return choiceFor(speciesId, skillId);

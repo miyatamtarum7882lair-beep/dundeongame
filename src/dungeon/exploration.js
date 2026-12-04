@@ -236,6 +236,7 @@ export class Exploration extends Emitter {
     if (!arena && relicEff(save).stairsAtStart) this.revealStairs(null);   // 呪い「見張られの首輪」：階段がすぐ分かる
     this.combat.floorStart(theme);
     if (!arena) this.combat.companionFloorStart?.();   // 同行する仲間（2026-12-03）：そばに出る・さらわれた子の救出
+    if (!arena) this.combat.campSetup?.();   // 野営の焚き火（2026-12-05。combatCompanionEvents.js）
     this.combat.mansionFloorStart?.();   // 夢見の屋敷：この階の棟と部屋
     if (!arena) this.combat.drainSlimeFloor?.();   // 体内のスライム：植えつけた魔女が、次の階にも来る（2026-12-01）
     this.traps = [];   // ずるっこ悪魔ちゃんの罠 { x, y, species, turns, color }
@@ -2017,6 +2018,16 @@ export class Exploration extends Emitter {
       this.beginTurn();
       hero.setDir(dx, dy);
       this.combat.hitDoll(other);
+      this.endHeroAction(null);
+      return true;
+    }
+    // 野営の焚き火で休む（2026-12-05。combatCompanionEvents.js）：女の子の気配がなければ
+    if (other && other.kind === 'prop' && other.prop?.camp) {
+      if (this.travel) this.stopTravel('焚き火');
+      if (!this.combat.campCanRest?.()) return false;
+      this.beginTurn();
+      hero.setDir(dx, dy);
+      this.combat.campRest(other);
       this.endHeroAction(null);
       return true;
     }

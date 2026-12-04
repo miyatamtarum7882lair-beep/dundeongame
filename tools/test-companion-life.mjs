@@ -27,6 +27,8 @@ function setup(join = ['monk'], { floor = 1 } = {}) {
   return { save, exp, c, hero: exp.hero, run: save.currentRun, p: save.persistent };
 }
 const unitOf = (t, id) => t.exp.units.find((u) => u.adv?.companion === id);
+/** 献上の儀式（くじ 0 だと必ず始まる）を外す */
+const noRite = (t, e) => { if (e?.fallenRite) { t.c.fallenRiteEnd(e); e.fallenRite = null; } e.lured = true; return e; };
 /** 主人公のとなりの、空いた歩けるマスへ */
 function besideHero(t, a) {
   const h = t.hero;
@@ -154,7 +156,7 @@ function besideHero(t, a) {
   Math.random = () => 0;
   try { es = t.c.companionFallenFloor(); } finally { Math.random = r; }
   assert.equal(es.length, 1, '堕ちた魔法使いちゃんが出た');
-  const e = es[0];
+  const e = noRite(t, es[0]);
   assert.equal(e.speciesId, 'fallenMage');
   assert.equal(e.fallenCompanion, 'mage');
   assert.equal(t.c.companionFallenFloor().length, 0, '1 回の冒険で 1 回まで');
@@ -199,11 +201,11 @@ function besideHero(t, a) {
   let es;
   Math.random = () => 0;
   try { es = t.c.companionFallenFloor(); } finally { Math.random = r; }
-  const e = es[0];
+  const e = noRite(t, es[0]);
   assert.equal(e.speciesId, 'fallenMonk');
   const m = t.c.fallenMistress(e);
   assert.ok(m && m.fallenMistressOf === 'monk', '主のサキュバスが、この階にいる');
-  assert.ok(B.companions.fallen.mistressSpecies.includes(m.speciesId));
+  assert.equal(m.speciesId, 'traineeSuccubus', '武闘家ちゃんのご主人さまは、見習いサキュバス（稽古の相性）');
   // 吸っただけでは、まだ行かない（少し）
   t.c.companionFallenFed(e, 1);
   assert.equal(t.c.fallenTributeReady(e), false, '少しなら、まだ責める');
@@ -213,17 +215,19 @@ function besideHero(t, a) {
   assert.equal(t.c.fallenTributeReady(e), false, '吸っている最中は、行かない');
   t.c.bound = null;
   assert.ok(t.c.fallenTributeReady(e), '拘束が終わったら、献上しに行く');
+  { const sp = t.exp.freeNear(t.hero.tx, t.hero.ty); e.moveTo(sp.x, sp.y); }   // 主から離れたところで（儀式の準備で、となりに置かれていることがある）
   const boost0 = m.girlBoost ?? 1;
-  const d0 = Math.max(Math.abs(e.tx - m.tx), Math.abs(e.ty - m.ty));
+  const p0 = [e.tx, e.ty];
   assert.ok(t.c.companionFallenAct(e), 'この番は、献上しに行く');
   assert.ok(e.carrying || (t.p.companions.monk.fallenWeb?.offers ?? 0) > 0, '向かっている');
-  assert.equal(t.c.companionFallenIntent(e)?.label?.includes('献上'), e.carrying, '予告の札');
-  if (e.carrying) assert.ok(Math.max(Math.abs(e.tx - m.tx), Math.abs(e.ty - m.ty)) < d0, '主に近づいた');
+  assert.equal(Boolean(t.c.companionFallenIntent(e)?.label?.includes('献上')), Boolean(e.carrying), '予告の札');
+  if (e.carrying) assert.notDeepEqual([e.tx, e.ty], p0, '主のもとへ歩いた');
   for (let i = 0; i < 60 && e.carrying; i++) t.c.companionFallenAct(e);
   const w = t.p.companions.monk.fallenWeb;
   assert.equal(w.offers, 1, '献上した');
   assert.equal(e.tribute, 0);
   assert.ok(m.girlBoost > boost0, '主が強くなった');
+  assert.equal(m.trnPromoted, 1, '稽古をつけて、一人前に進級させた');
   assert.ok(w.pts.tribute > 0 && w.pts.power > 0, '堕ちた子のウェブに点');
   const open1 = fallenWebOpen(t.p.companions.monk, 'fallenMonk', B);
   assert.ok(open1.some((x) => x.branch === 'tribute') && open1.some((x) => x.branch === 'power'), '1 段目が開いた');
@@ -242,6 +246,23 @@ function besideHero(t, a) {
   try { es = t2.c.companionFallenFloor(); } finally { Math.random = r; }
   assert.ok((es[0].absorbed ?? []).includes('evasive'), '次の冒険でも、育った力');
 }
+// ---- 組み合わせ：僧侶ちゃん → 爆乳サキュバス（加護を分ける）・魔法使いちゃん → ウィッチサキュバス（術式） ----
+{
+  for (const [id, sp, check] of [['priest', 'secretarySucc', (m) => (m.absorbed ?? []).includes('blessing')], ['mage', 'witchSuccubus', (m) => m.mageLearned]]) {
+    const t = setup([], { floor: 2 });
+    Object.assign(t.p.companions[id], { lost: true, fallen: true, join: false });
+    t.exp.units = t.exp.units.filter((u) => u.kind !== 'enemy');
+    const r = Math.random;
+    let es;
+    Math.random = () => 0;
+    try { es = t.c.companionFallenFloor(); } finally { Math.random = r; }
+    const e = noRite(t, es[0]);
+    const m = t.c.fallenMistress(e);
+    assert.equal(m?.speciesId, sp, `${id} のご主人さま`);
+    t.c.fallenOffer(e, m);
+    assert.ok(check(m), `${id}：組み合わせの献上`);
+  }
+}
 // ---- 完全な堕落：献上は、運ばずに自分の中へ ----
 {
   const t = setup([], { floor: 2 });
@@ -253,7 +274,7 @@ function besideHero(t, a) {
   let es;
   Math.random = () => 0;
   try { es = t.c.companionFallenFloor(); } finally { Math.random = r; }
-  const e = es[0];
+  const e = noRite(t, es[0]);
   assert.ok((e.absorbed ?? []).includes('longReach') && (e.absorbed ?? []).includes('vigorous'), '奪われた魔力');
   const b0 = e.girlBoost;
   e.tribute = 1000;

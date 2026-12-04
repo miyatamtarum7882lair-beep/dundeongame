@@ -21,7 +21,8 @@ const HIME = '#ffd36b';
 export const STAGE2_STAGES = {
   // ---- どの子も：暴発のあとの、出しきりの誘い（combatRelease.js。選択肢だけ） ----
   releaseAsk: { name: '出しきりの誘い' },
-  companionLure: { name: '……いまは、わたしを見て' },   // 仲間が捕まった瞬間の誘い（2026-12-03）
+  companionLure: { name: '……いまは、わたしを見て' },
+  fallenRite: { name: '献上の儀式' },   // 堕ちた仲間の献上を見せつけられる（2026-12-05）   // 仲間が捕まった瞬間の誘い（2026-12-03）
   // ---- ねこみみメイド ----
   nekoPunch: { name: 'ねこパンチ', ...t(['にゃっ♡', 'えいっ、にゃ♡', 'ねこぱーんち♡'], NEKO) },
   nekoRub: { name: 'すりすり', ...bind({ text: 'ごしゅじん、あったかいにゃ〜♡', shapes: ['heart'] }) },

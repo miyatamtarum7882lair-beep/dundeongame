@@ -258,7 +258,8 @@ export const DISPLAY = {
     //   子ごとの誘いの技は、作り直し（docs/rework-plan.md）で外した。新しい子の分をここに足す
     choiceSkills: [
       'releaseAsk',          // 暴発のあと：出しきりの誘い（combatRelease.js。どの子も）
-      'companionLure',       // 仲間が捕まった瞬間の誘い（2026-12-03。combatCompanion.js。どの子も）
+      'companionLure',
+      'fallenRite',          // 献上を見せつけられる（2026-12-05。combatCompanionEvents.js。主のサキュバスが）       // 仲間が捕まった瞬間の誘い（2026-12-03。combatCompanion.js。どの子も）
       'hthHame',             // お尻シーフ：イベント「お尻を追いかけて」の「許して～♡」
       'soleSalon',           // あしうら小悪魔：イベント「お花畑のあしうら按摩屋さん」の「寝ころんで？」
       'bunnyShow',           // セクシーバニー：イベント「ショータイム」の「お席へどうぞ」

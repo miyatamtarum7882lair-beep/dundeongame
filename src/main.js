@@ -16,7 +16,7 @@ import { openPickupView } from './ui/pickupView.js';
 import { snapshot, withChange, compareBox, gearResist, statusTable } from './ui/heroStatus.js';
 import { openStatusView } from './ui/statusView.js';
 import { openGuideCatView } from './ui/guideCatView.js';
-import { openCompanionTalk, openStageConfirm, openMementoView, setCompanionKegareOf } from './ui/companionView.js';
+import { openCompanionTalk, openStageConfirm, openMementoView, openCompanionChat, setCompanionKegareOf } from './ui/companionView.js';
 import { COMPANIONS, COMPANION_IDS } from './data/companions.js';
 import { WEAPON_ITEMS, ARMORS, makeWeaponItem, makeArmor } from './data/equipment.js';
 import { createHudSlots } from './ui/hudSlots.js';
@@ -1317,6 +1317,8 @@ function companionsWelcome(settle) {
   const lost = settle?.lost ?? [];
   const here = exploration.units.filter((u) => u.kind === 'buddy');
   for (const id of lost) floatLog.push({ text: `${COMPANIONS[id].name}は……戻ってこなかった。夢の奥に、連れ去られたまま`, color: '#c9a6ff', mark: '◇', importance: 'major' });
+  const ch = settle?.chat;   // 仲間どうしの会話（2026-12-05）
+  if (ch) floatLog.push({ text: `${COMPANIONS[ch.speaker].name}と${COMPANIONS[ch.listener].name}が、ひそひそ話している……（どちらかに話しかけると、立ち聞きしてしまう）`, color: '#c9a6ff', mark: '♡', importance: 'major' });
   let t = 1.2;
   if (lost.length) {
     for (const u of here) { const line = combat.companionLine?.(u.speciesId, 'partnerLost'); if (line) { later(t, () => combat.speak(u, line)); t += 2.2; } }
@@ -1330,6 +1332,20 @@ function companionsWelcome(settle) {
 function openCompanionTalkAt(id) {
   audio.playSE('heartPop');
   const p = save.persistent;
+  // 仲間どうしの会話（2026-12-05）：ひそひそ話していたら、まず立ち聞きしてしまう
+  const ch = p.companionChat;
+  if (ch && [ch.speaker, ch.listener].includes(id) && !p.companions?.[ch.speaker]?.lost && !p.companions?.[ch.listener]?.lost) {
+    p.companionChat = null;
+    openBaseOverlay('companionChat', (done) => openCompanionChat({
+      B, save, speaker: ch.speaker, listener: ch.listener, playSE: (x) => audio.playSE(x),
+      onClose: (r) => {
+        if (r) floatLog.push({ text: `${COMPANIONS[ch.listener].name}の穢れが、うつった（${Math.round(r.before)} → ${Math.round(r.after)}）`, color: '#ff9fd0', mark: '♡', importance: 'major' });
+        scheduleSave(save);
+        done();
+      }
+    }));
+    return;
+  }
   const levelInfo = () => {
     const n = p.heroPowerDrained ?? 0;
     const before = heroStartLevel(p, B);
@@ -1356,6 +1372,7 @@ function openCompanionTalkAt(id) {
       floatLog.push({ text: `僧侶ちゃんが、${cid === 'priest' ? '自分' : COMPANIONS[cid].name}の穢れを清めた（${Math.round(before)} → ${Math.round(st.kegare)}）`, color: 'gold', mark: '✧', importance: 'major' });
       return { before, after: st.kegare };
     } : null,
+    confess: id === 'priest' ? () => { combat.debuffEpoch = (combat.debuffEpoch ?? 0) + 1; } : null,   // 告解（2026-12-05）：弱さが変わった
     levelInfo: id === 'priest' ? levelInfo : null,
     levelBack: id === 'priest' ? () => { const info = levelInfo(); drinkLevelPotion(); return info; } : null,
     onChange: () => scheduleSave(save),

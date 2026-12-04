@@ -237,8 +237,32 @@ async function main() {
       await sleep(1800);
       await shot('1-fallen-offer');
       step('仲間：話す・見た目・空いた場所・堕ちた子の立ち姿・堕ちた子');
+      // 野営（2026-12-05）：焚き火で休む（仲間は、まだ堕ちたままなので、いまは主人公だけ）
+      const camped = await evalJs(`(() => {
+        const g = window.__game; const ex = g.exploration; const c = g.combat; const h = ex.hero;
+        ex.units = ex.units.filter((u) => u.kind !== 'enemy');
+        const p = ex.freeNear(h.tx, h.ty); if (!p) return 'no spot';
+        const u = ex.spawn({ kind: 'prop', speciesId: 'camp', name: '野営の焚き火', spriteId: null, color: '#ffb36b' }, p.x, p.y);
+        u.prop = { kind: 'camp', camp: true, x: p.x, y: p.y };
+        if (!c.campCanRest()) return 'cannot rest';
+        c.campRest(u);
+        return ex.units.includes(u) ? 'still there' : 'ok';
+      })()`);
+      if (camped !== 'ok') errors.push('焚き火で休めない（' + camped + '）');
+      await sleep(1500);
+      await shot('1-camp');
       await evalJs(`(() => { const g = window.__game; g.debug('restoreCompanions'); g.showBaseCamp(); return true; })()`);
       await sleep(1000);
+      // 仲間どうしの会話（2026-12-05）：話しかけると、立ち聞きしてしまう
+      await evalJs(`(() => { const p = window.__game.save.persistent; p.companions.mage.kegare = 60; p.companionChat = { speaker: 'mage', listener: 'priest' }; return true; })()`);
+      if (!(await interact(`(u) => u.kind === 'buddy' && u.speciesId === 'priest'`))) errors.push('拠点に僧侶ちゃんがいない');
+      await sleep(900);
+      if (!(await evalJs(`[...document.querySelectorAll('div')].some((d) => d.textContent.startsWith('……ふたりが、ひそひそ話している'))`))) errors.push('仲間どうしの会話が出ない');
+      await shot('1-chat');
+      for (let i = 0; i < 24; i++) { await evalJs(`(() => { const r = [...document.querySelectorAll('div')].find((d) => d.style.position === 'fixed' && (d.textContent.includes('ひそひそ話している（立ち聞き') || d.textContent.includes('……気づかれた'))); r?.click(); return Boolean(r); })()`); await sleep(120); }
+      await sleep(400);
+      if (await evalJs(`[...document.querySelectorAll('div')].some((d) => d.style.position === 'fixed' && d.textContent.includes('……気づかれた'))`)) errors.push('仲間どうしの会話が閉じない');
+      await evalJs(`(() => { const p = window.__game.save.persistent; p.companions.priest.kegare = 0; p.companions.mage.kegare = 0; p.companionChat = null; return true; })()`);
     }
     // 4. ステージごと
     for (const [k, st] of STAGES.entries()) {

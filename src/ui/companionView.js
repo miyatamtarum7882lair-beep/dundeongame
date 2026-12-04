@@ -6,6 +6,9 @@
 //   ふたりとも、サキュバスの夢についていくのは気が進まない。……でも、勇者のお願いなら、承諾する（主人公は話さない。選ぶだけ）
 import { COMPANIONS, COMPANION_IDS, kegareStage, AFTER_RUN_KEYS, COMPANION_MEMENTOS, FALLEN_OF } from '../data/companions.js';
 import { FALLEN_WEBS, FALLEN_WEB_BRANCHES, fallenStageOf } from '../data/fallenWebs.js';
+import { CONFESS_LINES, CHAT_TALKS, CHAT_NOTICED } from '../data/dialogue/companionEvents.js';
+import { ENEMIES_BY_ID } from '../data/enemies.js';
+const ENEMY_ATTR = (sid) => ENEMIES_BY_ID[sid]?.attr ?? null;
 import { getGirlLook, setGirlLook, hairStylesFor } from '../data/girlLooks.js';
 import { HAIR_COLOR_PRESETS } from './hairTint.js';
 import { WEAKNESSES } from '../data/weaknesses.js';
@@ -130,7 +133,7 @@ function choiceCard(icon, title, desc, onClick, { color = '#ffb9dc', disabled = 
  * 話しかけた画面（2026-12-04：作り直し。左に立ち絵・右に選べること・下に台詞の窓。台詞は左から右へ文字送り）
  * @param {{ B, save, id, playSE?, purify?: (weakId) => object, levelBack?: () => object, levelInfo?: () => { drained:number, before:number, after:number }, onChange?, onClose? }} o
  */
-export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = null, cleanse = null, levelBack = null, levelInfo = null, onChange = null, onClose = null }) {
+export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = null, cleanse = null, levelBack = null, levelInfo = null, confess = null, onChange = null, onClose = null }) {
   const C = COMPANIONS[id];
   const p = save.persistent;
   p.companions ??= {};
@@ -193,6 +196,8 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
       const tired = st.purifyReady === false;
       add('✚', 'デバフ・穢れを清めてもらう', tired ? 'お祈りの力が戻っていない（冒険から戻ると、またお願いできる）' : '「◯◯に弱い」か、仲間の穢れを、ひとつ消してもらう', () => showPurify(), { color: '#ffd36b', disabled: !purify });
       const li = levelInfo?.();
+      const cr = st.confessReady !== false;
+      add('✟', '告解する', cr ? 'この冒険で受けた負けを、僧侶ちゃんが読み上げる（勇者さまは、うなずくだけ）。いちばん強い弱さが薄れ、僧侶ちゃんが代わりに背負う' : '冒険から戻ると、また告解できる', () => showConfess(), { color: '#c9a6ff', disabled: !cr });
       add('↺', 'レベルを戻してもらう', li?.drained > 0 ? `吸われた力を呼び戻す：開始レベル Lv${li.before} → Lv${li.after}` : 'いまは、吸われた力は無い', () => doLevel(), { color: '#9fe3ff', disabled: !levelBack });
     }
     if (id === 'mage') add('？', 'この夢のことを聞く', 'ゲームの仕組みを、魔法使いちゃんが教えてくれる（Q&A）', () => showQA(), { color: '#b9a2ff' });
@@ -256,6 +261,78 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
       }, { color: '#ff9fd0', delay: (d += 0.04) }));
     }
     sub.append(choiceCard('←', 'もどる', '', () => { say('greet'); render(); }, { color: '#d8c8e0', delay: (d += 0.04) }));
+  }
+
+  // 13 告解（2026-12-05）：この冒険の負けを、僧侶ちゃんが読み上げる。勇者さまは話さず、うなずくだけ。穢れの濃い僧侶ちゃんは、くわしく聞きたがる
+  function showConfess() {
+    const E = B.companions?.events?.confess ?? {};
+    const L = CONFESS_LINES;
+    const run = save.currentRun ?? {};
+    const girls = Object.entries(run.lossLedger?.girls ?? {}).map(([sid, g]) => ({ sid, ...g })).filter((g) => g.exp > 0 || g.climaxes > 0).sort((a, b) => b.exp - a.exp);
+    const accepts = Object.values(run.temptMemory ?? {}).reduce((n, m) => n + (m?.accept ?? 0), 0);
+    acts.textContent = '';
+    sub.textContent = '';
+    menuHead.textContent = '― 告解';
+    if (!girls.length && !accepts) { speak(pick(L.none)); sub.append(choiceCard('←', 'もどる', '', () => { say('greet'); render(); }, { color: '#d8c8e0' })); return; }
+    const tier = () => ((st.kegare ?? 0) >= 60 ? 'lewd' : (st.kegare ?? 0) >= 30 ? 'mid' : 'pure');
+    const fill = (t, g) => t.replaceAll('{girl}', g?.name ?? 'あの子').replaceAll('{n}', String(g?.climaxes ?? 0)).replaceAll('{exp}', Math.round(g?.exp ?? 0).toLocaleString('ja-JP'));
+    const steps = [pick(L.intro)];
+    for (const g of girls.slice(0, 3)) {
+      if (g.climaxes > 0) steps.push(fill(pick(L.climax), g));
+      if (g.exp > 0) steps.push(fill(pick(L.exp), g));
+    }
+    if (accepts > 0) steps.push(pick(L.accept));
+    const climaxes = girls.reduce((n, g) => n + (g.climaxes ?? 0), 0);
+    let i = 0;
+    const next = () => {
+      sub.textContent = '';
+      if (i < steps.length) {
+        const line = steps[i];
+        speak(line, i > 0 ? pick(L.react[tier()]) : '');
+        i += 1;
+        sub.append(choiceCard('…', '……うなずく', i === 1 ? '勇者さまは、何も言わない' : '', () => { playSE('tick'); next(); }, { color: '#c9a6ff', primary: true }));
+        return;
+      }
+      if ((st.kegare ?? 0) >= (E.detailAt ?? 50) && girls[0]) return askDetail();
+      absolve();
+    };
+    const askDetail = () => {
+      const g = girls[0];
+      speak(fill(L.detailAsk, g));
+      sub.append(
+        choiceCard('♡', '……うなずく（思い出して、話してしまう）', `僧侶ちゃんの穢れ +${E.detailKegare ?? 5}・${WEAKNESSES[ENEMY_ATTR(g.sid)]?.label ?? 'その子の部位への弱さ'} +${E.detailWeak ?? 2}%`, () => {
+          playSE('heartPop');
+          st.kegare = Math.min(100, (st.kegare ?? 0) + (E.detailKegare ?? 5));
+          const w = ENEMY_ATTR(g.sid);
+          if (WEAKNESSES[w]) { p.weak ??= {}; p.weak[w] = Math.round(((p.weak[w] ?? 0) + (E.detailWeak ?? 2)) * 100) / 100; }
+          confess?.({ detail: true });
+          speak(pick(L.detailYes), `思い出してしまった……（${WEAKNESSES[w]?.label ?? '弱さ'}が深まった）`);
+          sub.textContent = '';
+          sub.append(choiceCard('…', '……うなずく', '', () => absolve(), { color: '#c9a6ff', primary: true }));
+        }, { color: '#ff6fb8' }),
+        choiceCard('…', '首を振る', '', () => { speak(pick(L.detailNo)); sub.textContent = ''; sub.append(choiceCard('…', '……うなずく', '', () => absolve(), { color: '#c9a6ff', primary: true })); }, { color: '#d8c8e0', delay: 0.05 })
+      );
+    };
+    const absolve = () => {
+      sub.textContent = '';
+      const top = Object.entries(p.weak ?? {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])[0];
+      let extra = '';
+      if (top) {
+        const [wid, v] = top;
+        const after = Math.round(v * (1 - (E.cut ?? 0.5)) * 100) / 100;
+        if (after > 0.01) p.weak[wid] = after; else delete p.weak[wid];
+        extra = `「${WEAKNESSES[wid]?.label ?? wid}」${Math.round(v)}% → ${Math.round(after)}%`;
+      }
+      const add = (E.kegare ?? 6) + climaxes * (E.perClimax ?? 0.5);
+      st.kegare = Math.min(100, (st.kegare ?? 0) + add);
+      st.confessReady = false;
+      confess?.({ absolved: true });
+      playSE('holyChime');
+      speak(pick(L.absolve), `${extra ? extra + '・' : ''}僧侶ちゃんの穢れ +${Math.round(add)}（勇者さまの罪を、代わりに背負った）`);
+      onChange?.();
+      sub.append(choiceCard('←', 'もどる', '', () => render(), { color: '#d8c8e0' }));
+    };
+    next();
   }
 
   function doLevel() {
@@ -440,6 +517,80 @@ export function openMementoView({ B, save, id, playSE = () => {}, onClose = null
   window.addEventListener('keydown', onKey, true);
   document.body.append(root);
   return { root, close: () => { done = true; window.removeEventListener('keydown', onKey, true); root.remove(); onClose?.(); } };
+}
+
+/**
+ * 10 仲間どうしの会話（2026-12-05）：話しかけようとしたら、ふたりがひそひそ話していた。立ち聞きしてしまう
+ *   話し手（穢れの濃い子）が、聞き手に、女の子の話をする。最後に気づかれる。穢れが、うつる
+ * @param {{ B, save, speaker:string, listener:string, playSE?, onClose? }} o
+ */
+export function openCompanionChat({ B, save, speaker, listener, playSE = () => {}, onClose = null }) {
+  const E = B.companions?.events?.chat ?? {};
+  const p = save.persistent;
+  const S = COMPANIONS[speaker];
+  const Lc = COMPANIONS[listener];
+  const ls = p.companions?.[listener] ?? {};
+  const ks = p.companions?.[speaker]?.kegare ?? 0;
+  const girl = Object.values(save.currentRun?.lossLedger?.girls ?? {}).sort((x, y) => (y.exp ?? 0) - (x.exp ?? 0))[0]?.name ?? 'あの子';
+  const fill = (t) => t.replaceAll('{girl}', girl).replaceAll('{s}', S.name).replaceAll('{l}', Lc.name);
+  const talk = pick(CHAT_TALKS[speaker] ?? []) ?? [];
+  const lines = [...talk.map(([w, t]) => ({ who: w === 's' ? speaker : listener, text: fill(t) })), { who: listener, text: pick(CHAT_NOTICED[listener]), noticed: true }, { who: speaker, text: pick(CHAT_NOTICED[speaker]), noticed: true }];
+  const root = el('div', '', {
+    position: 'fixed', inset: '0', zIndex: '940', fontFamily: B.ui.fontFamily, color: '#fff', cursor: 'pointer',
+    background: `radial-gradient(ellipse at 30% 40%, ${S.ring}22, transparent 50%), radial-gradient(ellipse at 70% 40%, ${Lc.ring}22, transparent 50%), rgba(8,5,12,.9)`, backdropFilter: 'blur(5px)'
+  });
+  const head = el('div', '……ふたりが、ひそひそ話している（立ち聞きしてしまった）', { position: 'absolute', top: '5vh', left: '0', right: '0', textAlign: 'center', fontSize: '15px', color: '#c9a6ff' });
+  const faces = el('div', '', { position: 'absolute', top: '12vh', left: '0', right: '0', display: 'flex', justifyContent: 'center', gap: '18vw' });
+  const fS = figureOf(speaker);
+  const fL = figureOf(listener);
+  faces.append(fS.node, fL.node);
+  const win = el('div', '', { position: 'absolute', left: '6vw', right: '6vw', bottom: '5vh', minHeight: '18vh', padding: '26px 32px 20px', borderRadius: '20px', boxSizing: 'border-box',
+    background: 'linear-gradient(180deg, rgba(38,14,46,.94), rgba(16,6,22,.97))', border: '2px solid #c9a6ff88' });
+  const tag = el('div', '', { position: 'absolute', left: '26px', top: '-18px', padding: '5px 18px', borderRadius: '12px', fontSize: '18px', fontWeight: 'bold', color: '#2a0d24' });
+  const text = el('div', '', { fontSize: '19px', lineHeight: '1.85', color: '#fff6fb', minHeight: '3.4em' });
+  const note = el('div', '', { fontSize: '13px', color: '#ffd6ec', marginTop: '6px', minHeight: '1.2em' });
+  win.append(tag, text, note);
+  root.append(head, faces, win);
+  document.body.append(root);
+  playSE('heartPop');
+  let i = 0;
+  let tw = null;
+  let done = false;
+  let applied = null;
+  const show = () => {
+    const ln = lines[i];
+    const C = COMPANIONS[ln.who];
+    tag.textContent = C.name;
+    tag.style.background = `linear-gradient(180deg, ${C.glow ?? '#fff'}, ${C.ring})`;
+    fS.node.style.opacity = ln.who === speaker ? '1' : '0.55';
+    fL.node.style.opacity = ln.who === listener ? '1' : '0.55';
+    if (ln.noticed && !applied) {
+      head.textContent = '……気づかれた';
+      // 穢れが、うつる
+      const before = ls.kegare ?? 0;
+      const add = Math.max(E.min ?? 2, Math.round(Math.max(0, ks - before) * (E.spread ?? 0.3)));
+      ls.kegare = Math.min(100, before + add);
+      applied = { before, after: ls.kegare };
+      playSE('fallSting');
+    }
+    tw = typewriter(text, `「${ln.text ?? '……'}」`, { onDone: () => { if (applied && i === lines.length - 1) note.textContent = `${Lc.name}の穢れ ${Math.round(applied.before)} → ${Math.round(applied.after)}（${S.name}から、うつった）`; } });
+  };
+  const finish = () => {
+    if (done) return;
+    if (tw?.skip()) return;
+    if (i < lines.length - 1) { i += 1; show(); return; }
+    done = true;
+    fS.stop();
+    fL.stop();
+    window.removeEventListener('keydown', onKey, true);
+    root.remove();
+    onClose?.(applied);
+  };
+  const onKey = (ev) => { if (['Escape', 'Enter', 'Space', 'KeyE'].includes(ev.code)) { ev.preventDefault(); ev.stopPropagation(); finish(); } };
+  root.addEventListener('click', finish);
+  window.addEventListener('keydown', onKey, true);
+  show();
+  return { root, close: () => { done = true; fS.stop(); fL.stop(); window.removeEventListener('keydown', onKey, true); root.remove(); onClose?.(applied); } };
 }
 
 /** 堕ちた子のウェブ（2026-12-05。data/fallenWebs.js）：献上で開いたノード。開いていないノードは名前だけ、うすく */

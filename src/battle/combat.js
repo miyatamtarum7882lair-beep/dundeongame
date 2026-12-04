@@ -97,6 +97,7 @@ import { partAltarMethods } from './combatPartAltar.js';
 import { lossEventMethods } from './combatLossEvents.js';
 import { companionMethods } from './combatCompanion.js';
 import { fallenTributeMethods } from './combatFallenTribute.js';
+import { companionEventMethods } from './combatCompanionEvents.js';
 import { companionTheme } from '../data/companions.js';
 import { carryDestMethods } from './combatCarryDest.js';
 import { lossLedgerMethods } from './combatLossLedger.js';
@@ -550,6 +551,7 @@ mixin(Combat,
   lossEventMethods,
   companionMethods,
   fallenTributeMethods,
+  companionEventMethods,
   carryDestMethods,
   climaxDrainMethods,
   lossLedgerMethods,

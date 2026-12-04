@@ -154,6 +154,7 @@ export const companionMethods = {
     if (st.rescue || s.status === 'RESCUE') { st.wasBound = false; this.companionRescued(a); }   // 救出の階：さらった子が放した
     else if (st.wasBound) { st.wasBound = false; this.companionSay(a, 'freed'); }
     if (st.stun > 0) { st.stun -= 1; return; }
+    if (this.companionClingCheck?.(a)) return;   // 再会の罠（2026-12-05。combatCompanionEvents.js）：からだが勝手に、勇者さまを抱きとめる
     // 取り戻したあと（2026-12-03）：とろけていて、1 番おきにしか歩けない・加護も魔法もかけられない
     if ((s.weakUntil ?? -1) > turn) {
       if (turn % 2 === 0) { if (chebyshev(a.tx, a.ty, hero.tx, hero.ty) > 1) ex.stepTowardUnit(a, hero); }
@@ -373,6 +374,7 @@ export const companionMethods = {
     this.fx({ type: 'burst', x: ab.x, y: ab.y - 20, shapes: ['star', 'heart'], colors: [C.ring, '#ffffff', C.color], count: 26, speed: [80, 200], size: [4, 9], life: 1.0, gravity: -60, glow: true });
     this.emit('se', { id: 'holyChime', gain: 0.9 });
     this.companionSay(a, 'rescued');
+    this.companionClingArm?.(id);   // 穢れが濃いと、からだに教えこみが残っている（2026-12-05）
     this.emit('log', 'girlNote', { text: `${C.name}を、取り戻した（また、いっしょに来てくれる）` });
     this.emit('persist');
   },
@@ -407,7 +409,17 @@ export const companionMethods = {
         out.lost.push(id);
       } else p.companions[id].memo = { ...(s.memo ?? {}) };   // 帰ってからの会話（2026-12-04）：この冒険で見たこと・されたこと（話しかけると、消える）
     }
-    if (p.companions.priest) p.companions.priest.purifyReady = true;   // 冒険から戻ると、お祈りの力が戻る
+    if (p.companions.priest) { p.companions.priest.purifyReady = true; p.companions.priest.confessReady = true; }   // 冒険から戻ると、お祈りの力が戻る・また告解できる（2026-12-05）
+    // 仲間どうしの会話（2026-12-05。ui/companionView.openCompanionChat）：2 人以上いると、穢れの濃い子が、もう一人に話している
+    {
+      const here = COMPANION_IDS.filter((id) => p.companions[id] && !p.companions[id].lost);
+      p.companionChat = null;
+      if (here.length >= 2 && Math.random() < (CB(this).events?.chat?.chance ?? 0.6)) {
+        const sorted = [...here].sort((a, b) => (p.companions[b].kegare ?? 0) - (p.companions[a].kegare ?? 0));
+        p.companionChat = { speaker: sorted[0], listener: sorted[1 + Math.floor(Math.random() * (sorted.length - 1))] };
+        out.chat = p.companionChat;
+      }
+    }
     for (const id of COMPANION_IDS) if (p.companions[id] && !p.companions[id].lost) p.companions[id].kegare = Math.max(0, (p.companions[id].kegare ?? 0) - (CB(this).kegare?.restFade ?? 4));   // 拠点で休むと、少しだけ薄れる
     run.companions = null;
     run.companionsRan = false;
@@ -1378,6 +1390,7 @@ export const companionMethods = {
       e.hp = e.maxHp;
       this.fallenWebApply?.(e);   // 献上で育ったウェブ（2026-12-05。combatFallenTribute.js）
       if (!this.fallenMistress?.(e)) this.fallenSummonMistress?.(e, { quiet: true });   // 献上を受ける主のサキュバス
+      this.fallenRiteSetup?.(e);   // 献上の儀式を見せつける（2026-12-05。combatCompanionEvents.js）
       out.push(e);
       const C = COMPANIONS[id];
       this.later(0.8, () => {
@@ -1403,6 +1416,7 @@ export const companionMethods = {
       const C = COMPANIONS[id];
       const vis = ex.map.isVisible(e.tx, e.ty);
       const d = chebyshev(e.tx, e.ty, hero.tx, hero.ty);
+      if (this.fallenRiteTick?.(e, vis, d)) continue;   // 献上の儀式（2026-12-05）
       if (!e.fallenMet) {
         if (!vis || d > (F.meetRange ?? 7)) continue;
         e.fallenMet = true;

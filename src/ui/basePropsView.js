@@ -214,6 +214,29 @@ const DRAW = {
     }
     g.restore();
   },
+  // 野営の焚き火（2026-12-05。battle/combatCompanionEvents.js）：薪と、揺れる火と、敷き布
+  camp(g, x, y, t) {
+    glow(g, x, y - 20, 70, '#ffb36b', 0.3 + 0.08 * Math.sin(t * 7) + 0.05 * Math.sin(t * 13));
+    box(g, x - 34, y - 6, 22, 9, '#5a3a5a', '#a07aa0', 3);   // 敷き布
+    box(g, x + 12, y - 6, 22, 9, '#5a3a5a', '#a07aa0', 3);
+    g.strokeStyle = '#6a4a30';
+    g.lineWidth = 5;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(x - 12, y - 2); g.lineTo(x + 12, y - 10);
+    g.moveTo(x + 12, y - 2); g.lineTo(x - 12, y - 10);
+    g.stroke();
+    for (const [c, s, k] of [['#ff7a3a', 1, 0], ['#ffb36b', 0.7, 1.7], ['#fff0c0', 0.4, 3.1]]) {
+      const f = 1 + 0.12 * Math.sin(t * 9 + k);
+      g.fillStyle = c;
+      g.beginPath();
+      g.moveTo(x - 10 * s, y - 8);
+      g.quadraticCurveTo(x - 9 * s, y - 24 * s * f, x + Math.sin(t * 5 + k) * 3, y - 8 - 30 * s * f);
+      g.quadraticCurveTo(x + 9 * s, y - 24 * s * f, x + 10 * s, y - 8);
+      g.closePath();
+      g.fill();
+    }
+  },
   levelPotion(g, x, y, t) {
     glow(g, x, y - 36, 44, '#ffd36b', 0.28 + 0.1 * Math.sin(t * 3));
     shadow(g, x, y, 20);

@@ -273,14 +273,33 @@ export const BATTLE = {
     //   meetRange マスで見つける（我慢 -meetMp）・rememberSec 秒ごとに昔を思い出して責める（rememberRange マス以内か、拘束中）・lureRange マスの仲間を誘う（穢れ +lureKegare）・仲間を狙う ×huntMul
     //   献上（2026-12-05。battle/combatFallenTribute.js・data/fallenWebs.js）：主人公から吸った経験値を、サキュバスに捧げに行く
     //     拘束が終わったとき、または吸った量が tributeLv レベルぶん（その時の主人公の必要経験値 ×）を超えたら、献上しに行く（叩いて倒せば、献上されずに散る）
-    //     捧げる先：その階のサキュバス（mistressSpecies）。いなければ、主のサキュバスを呼ぶ（mistressDist マス先・1 つの階で summonMax 回まで）
+    //     捧げる先：その仲間と相性のいい「ご主人さま」（mistressOf。その階にいればその子、いなければ呼ぶ：mistressDist マス先・1 つの階で summonMax 回まで）
+    //       僧侶ちゃん → 爆乳サキュバス（胸どうし。反転した加護を分け与え、癒やし合う）・魔法使いちゃん → ウィッチサキュバス（術式を覚えさせる）・
+    //       武闘家ちゃん → 見習いサキュバス（稽古をつけて、一人前に進級させる）。pairBoost：その組み合わせの献上の上乗せ
     //     受けた子：吸う量 ×(1+offerBoost)・HP offerHeal 回復・ウェブ mistressWeb。堕ちた子：ウェブ +webPts（献上の枝と、遅れている枝）。段は webNeed ずつ
     //     ノード：kissBoost・callBoost・powerBoost・prayer*・curse*・dash*・callMp・nearDist・coreMul・selfBoost（完全な堕落：献上ぶん、自分が強くなる）
     fallen: { minFloor: 2, floorChance: 0.3, perRun: 1, minDist: 8, maxDist: 20, hpMul: 1.3, levelMul: 1.15, meetRange: 7, meetMp: 0.05, rememberFirstSec: 4, rememberSec: 9, rememberRange: 4, lureRange: 3, lureKegare: 2, huntMul: 1.6,
-      tributeLv: 0.25, mistressSpecies: ['secretarySucc', 'witchSuccubus', 'traineeSuccubus'], mistressDist: [6, 14], summonMax: 2,
+      tributeLv: 0.25, mistressOf: { priest: 'secretarySucc', mage: 'witchSuccubus', monk: 'traineeSuccubus' }, mistressDist: [6, 14], summonMax: 2, pairBoost: 0.1,
       offerBoost: 0.1, offerHeal: 0.5, mistressWeb: { charm: 2, cruel: 3, tease: 2 }, webPts: 2, webNeed: [2, 3, 4, 5],
       kissBoost: 1.15, callBoost: 1.2, powerBoost: 1.15, prayerRange: 4, prayerMp: 0.02, curseEvery: 4, curseRange: 5, curseMp: 0.03, dashRange: 4, dashSteps: 2,
       callMp: 0.02, nearDist: [3, 6], coreMul: 1.3, selfBoost: 0.1 },
+    // 仲間のイベント（2026-12-05。battle/combatCompanionEvents.js・ui/companionView.js）
+    //   camp 野営の夜：minFloor 階から chance で、焚き火が 1 つ（perRun 回まで。主人公から dist マス）。enemyRange マス以内に女の子が見えていると休めない
+    //     休む：我慢 +mp（最大の割合）。穢れ touchAt 以上の子は、眠った主人公にふれてくる（その子の穢れ +touchKegare・戻る我慢 ×touchMpMul）
+    //     夜の訪問者：raidBase + 穢れの平均 × raidPerKegare で、女の子が眠った仲間を吸いに来る（主人公は sleepTurns ターン起きられない）
+    //   cling 再会の罠：救出した子の穢れが at 以上なら、chance（＋穢れ × perKegare）で、からだが勝手に主人公を抱きとめる（pinTurns・我慢 -mp・穢れ +kegare・近くの子 callRange が寄る）
+    //   rite 献上を見せつけられる：堕ちた子が出る階で chance、主のサキュバスのそばで儀式（range マスで見えると始まる）
+    //     目が離せない：watchTurns 回、見ているだけで経験値 expPct（その時の必要経験値の割合）と我慢 mp が吸われ、そのまま献上される。仲間の穢れ +kegare
+    //     止めに入る：ふたりがかりで捕まりに来る（主 ×interruptBoost）
+    //   chat 仲間どうしの会話（拠点）：2 人以上いると chance。穢れの差の spread（最低 min）が、うつる
+    //   confess 告解（拠点。僧侶ちゃん）：いちばん強い弱さを cut だけ減らす。僧侶ちゃんの穢れ +kegare（＋果てた回数 × perClimax）。くわしく話すと、さらに +detailKegare・その子の部位の弱さ +detailWeak
+    events: {
+      camp: { minFloor: 2, chance: 0.35, perRun: 1, dist: [5, 14], enemyRange: 6, mp: 0.4, touchAt: 50, touchKegare: 3, touchMpMul: 0.6, raidBase: 0.3, raidPerKegare: 0.004, sleepTurns: 2 },
+      cling: { at: 40, chance: 0.3, perKegare: 0.008, pinTurns: 2, mp: 0.08, kegare: 4, callRange: 8 },
+      rite: { chance: 0.5, range: 6, watchTurns: 3, expPct: 0.12, mp: 0.04, kegare: 4, interruptBoost: 1.2 },
+      chat: { chance: 0.6, spread: 0.3, min: 2 },
+      confess: { cut: 0.5, kegare: 6, perClimax: 0.5, detailAt: 50, detailKegare: 5, detailWeak: 2 }
+    },
     // 穢れ（0〜100）：perBind 捕まって吸い尽くされる寸前まで吸われたぶん（吸われた割合を掛ける）・abduct さらわれた・watchClimax 主人公が果てるのを見た・
     //   restFade 拠点に戻るたびに薄れる・cleanse 僧侶ちゃんが清める量。濃さ k（0〜1）で：drainCut 吸い尽くされるまでが短く（×(1-drainCut·k)）・
     //   everyAdd 加護・魔法の間が延びる（+everyAdd·k ターン）・dazeAt 以上で、近くの女の子に dazeChance で見とれて立ち止まる

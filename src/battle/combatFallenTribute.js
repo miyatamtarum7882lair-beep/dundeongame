@@ -63,15 +63,21 @@ export const fallenTributeMethods = {
     return e.tribute >= expNeeded(hs.level ?? 1, this.B) * (FB(this).tributeLv ?? 0.25);
   },
 
-  /** 献上を受ける子：自分の主 → その階のサキュバス（いちばん近い子） */
+  /** その仲間の「ご主人さま」の種族（相性のいい子。balance.companions.fallen.mistressOf） */
+  fallenMistressSpecies(id) {
+    return FB(this).mistressOf?.[id] ?? 'secretarySucc';
+  },
+  /** 献上を受ける子：呼ばれた主 → その階にいる、同じ種族の子（いちばん近い子） */
   fallenMistress(e) {
     const ex = this.exp;
     const ok = (u) => u.kind === 'enemy' && u.hp > 0 && u !== e && !u.fallenCompanion && !u.decoyOf;
     const own = ex.units.find((u) => ok(u) && u.fallenMistressOf === e.fallenCompanion);
     if (own) return own;
-    const list = FB(this).mistressSpecies ?? [];
-    return ex.units.filter((u) => ok(u) && (list.includes(u.speciesId) || /succ/i.test(u.speciesId)))
+    const sp = this.fallenMistressSpecies(e.fallenCompanion);
+    const m = ex.units.filter((u) => ok(u) && u.speciesId === sp)
       .sort((a, b) => chebyshev(a.tx, a.ty, e.tx, e.ty) - chebyshev(b.tx, b.ty, e.tx, e.ty))[0] ?? null;
+    if (m) m.fallenMistressOf = e.fallenCompanion;
+    return m;
   },
 
   /** 主のサキュバスを呼ぶ（その子から mistressDist マス先。1 つの階で summonMax 回まで） */
@@ -83,8 +89,7 @@ export const fallenTributeMethods = {
     const key = this.floorKey?.() ?? ex.turnCount;
     if (e.summonKey !== key) { e.summonKey = key; e.summons = 0; }
     if ((e.summons ?? 0) >= (F.summonMax ?? 2)) return null;
-    const list = F.mistressSpecies ?? ['secretarySucc'];
-    pc.mistress = list.includes(pc.mistress) ? pc.mistress : pick(list);
+    pc.mistress = this.fallenMistressSpecies(e.fallenCompanion);
     const [lo, hi] = F.mistressDist ?? [6, 14];
     const dist = bfsDistances(ex.map.w, ex.map.h, (x, y) => ex.walk(x, y), e.tx, e.ty);
     const cands = [];
@@ -109,6 +114,7 @@ export const fallenTributeMethods = {
 
   /** 予告の札：献上しに行くところ */
   companionFallenIntent(e) {
+    if (e?.riteHold) return this.riteIntent?.(e) ?? null;
     if (!e?.carrying || !e.fallenCompanion) return null;
     const m = e.carryTo && this.exp.units.includes(e.carryTo) ? e.carryTo : null;
     return { kind: 'move', label: m ? `${m.name}に献上しに行く` : '献上しに行く', sub: `吸った経験値（${fmt(e.tribute ?? 0)}）を捧げに行く。叩いて倒せば、献上されずに散る` };
@@ -118,6 +124,7 @@ export const fallenTributeMethods = {
    * その子の番（exploration.actEnemy から）：奪った力・献上しに行く。この番を使ったら true
    */
   companionFallenAct(e, boundPhase = false) {
+    if (e?.riteHold) return true;   // 献上の儀式の最中（2026-12-05。combatCompanionEvents.js）：勇者さまが来るまで、捧げ続けている
     if (!e?.fallenCompanion || e.hp <= 0) return false;
     if (this.bound?.binders?.some((b) => b.unit === e)) return false;
     this.fallenPowerTurn(e, boundPhase);
@@ -174,7 +181,9 @@ export const fallenTributeMethods = {
       const mw = Object.fromEntries(Object.entries(F.mistressWeb ?? {}).map(([k, v]) => [k, v * dbl]));
       this.treeGain?.(m, mw, m);
       if (this.fallenHas(e, 'callMistress')) { m.lured = true; m.girlBoost *= F.callBoost ?? 1.2; }
+      const pair = this.fallenPairOffer(e, m, dbl);   // 組み合わせの力（相性のいいご主人さま）
       notes.push(`${m.name}の吸う量 ×${m.girlBoost.toFixed(2)}`);
+      if (pair) notes.push(pair);
     }
     if (this.fallenHas(e, 'kiss')) {
       e.hp = e.maxHp;
@@ -217,6 +226,53 @@ export const fallenTributeMethods = {
     const where = seen ? '' : '（どこかで、甘い声がした）';
     this.emit('log', 'girlNote', { text: `${where}堕ちた${C.name}が、勇者さまから吸った経験値 ${fmt(amount)} を、${self ? '自分の中へ取りこんだ' : `${m.name}に献上した`}……（${notes.join('・')}）` });
     for (const x of opened) this.emit('log', 'girlNote', { text: `堕ちた${C.name}は、見返りに力をもらった：${x.branch === 'core' ? '★' : ''}「${x.node.name}」${x.node.desc}` });
+  },
+
+  /**
+   * 組み合わせの献上（2026-12-05）：その仲間と相性のいいご主人さまにだけ起きること。説明の文を返す
+   *   僧侶ちゃん → 爆乳サキュバス：反転した加護を分け与える（まわりの子を癒やす力・全快）
+   *   魔法使いちゃん → ウィッチサキュバス：術式を覚えさせる（魔法を唱えやすく・強く。はじめの 1 回）
+   *   武闘家ちゃん → 見習いサキュバス：稽古をつけて、一人前に進級させる（献上のたびに、もっと上へ）
+   */
+  fallenPairOffer(e, m, dbl = 1) {
+    const F = FB(this);
+    const id = e.fallenCompanion;
+    if (m.speciesId !== this.fallenMistressSpecies(id)) return null;
+    const ex = this.exp;
+    const vis = ex.map.isVisible(m.tx, m.ty);
+    const mb = this.body(m);
+    m.girlBoost = (m.girlBoost ?? 1) * (1 + (F.pairBoost ?? 0.1) * dbl);
+    let text = null;
+    let say = null;
+    if (id === 'priest') {
+      if (!(m.absorbed ?? []).includes('blessing')) m.absorbed = [...(m.absorbed ?? []), 'blessing'];
+      m.hp = m.maxHp;
+      text = `反転した加護を分け与えた：${m.name}も、まわりの子を癒やす`;
+      say = 'ご主人さまにも……わたしの加護を♡ ずっと、倒れないでくださいね';
+      if (vis) this.fx({ type: 'burst', delay: 0.9, x: mb.x, y: mb.y - 40, shapes: ['fluff', 'heart'], colors: ['#ffffff', '#ffd36b', '#ff4fa3'], count: 16, speed: [30, 110], size: [4, 8], life: 1.0, gravity: -50 });
+    } else if (id === 'mage') {
+      if (!m.mageLearned) {
+        m.mageLearned = true;
+        const W = this.B.companions?.witch ?? {};
+        m.girlBoost *= W.learnBoost ?? 1.4;
+        m.toughMul = (m.toughMul ?? 1) / (W.learnTough ?? 1.3);
+        text = `術式を、ぜんぶ教えた：${m.name}は、どの魔法も唱えやすく、強くなった`;
+        say = 'わたしの術式……ぜんぶ、あげる。あの人を、もっと溶かして♡';
+      } else text = `術式を磨いた：${m.name}の魔法が、もっと強く`;
+      if (vis) this.fx({ type: 'glyph', delay: 0.8, x: mb.x, y: mb.y + 30, style: 'star', color: '#9b7bff', sub: '#ff4fa3', r: 100, life: 1.8, spin: 1.4 });
+    } else if (id === 'monk') {
+      m.trnPromoted = (m.trnPromoted ?? 0) + 1;
+      m.girlBoost *= 1 + (F.pairBoost ?? 0.1) * dbl;
+      if (m.speciesId === 'traineeSuccubus') m.name = m.trnPromoted >= 2 ? 'もっと上のサキュバス' : '一人前のサキュバス';
+      text = m.trnPromoted >= 2 ? `稽古をつけた：${m.name}は、もっと上へ` : `稽古をつけた：${m.name}は、一人前に進級した`;
+      say = 'よーし、稽古の成果だね！ ご主人さま、一人前だよ♡';
+      if (vis) this.fx({ type: 'burst', delay: 0.8, x: mb.x, y: mb.y - 40, shapes: ['star', 'heart'], colors: ['#ff5577', '#ffd36b', '#ffffff'], count: 16, speed: [40, 140], size: [3, 7], life: 0.9, gravity: -40 });
+    }
+    if (vis && text) {
+      this.fx({ type: 'callout', delay: 1.0, x: mb.x, y: this.head(m).y - 100, text: text.split('：')[0], color: COMPANIONS[id].ring, size: 18, life: 2.0, rise: 10 });
+      if (say) this.later(2.6, () => { if (ex.units.includes(e)) this.speak(e, say); });
+    }
+    return text;
   },
 
   /** 倒された（companionFallenKilled から）：抱えていた献上ぶんは、散る */
