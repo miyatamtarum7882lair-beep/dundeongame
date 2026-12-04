@@ -43,7 +43,14 @@ export const WEAKNESSES = {
     desc: '踏みこぼしで、こぼれる経験値が 1 つ多い。スキル・ノードもこぼれやすい（×2）。踏みこぼしの技を受けると、必ずこぼれる', noDrain: true },
   // もみくちゃの狐の即死技「神隠しもみくちゃ」で付く（2026-12-03）：囲まれると、ひどく弱い
   foxHidden: { kind: 'foxHidden', label: '神隠し癖', icon: '狐', color: '#ff5fae', special: true, fixedPct: 60, from: 'もみくちゃの狐「神隠しもみくちゃ」',
-    desc: 'となりに女の子が 2 人以上いると、吸われる量（4 人なら、その倍）' }
+    desc: 'となりに女の子が 2 人以上いると、吸われる量（4 人なら、その倍）' },
+  // 運ばれた先の刻印（2026-12-04。battle/combatCarryDest.js）：はじめて運ばれた先で刻まれる。そこへ、また連れていかれやすくなり、着いた先は、もっとひどい
+  fountainMark: { kind: 'fountainMark', label: '泉の捧げ癖', icon: '泉', color: '#ff7ab8', special: true, fixedPct: 50, from: '捧げの泉', noDrain: true,
+    desc: '泉へ運ばれやすい（×1.5）。泉の 2 マス以内にいると、毎ターン経験値が泉へしたたる。泉の絞りが 2 回多い' },
+  cauldronMark: { kind: 'cauldronMark', label: '大釜の味を覚えた体', icon: '釜', color: '#9b6bff', special: true, fixedPct: 50, from: '魔女の大釜', noDrain: true,
+    desc: '大釜へ運ばれやすい（×1.5）。材料がひとつ多く入れられ、小さくされる時間が倍。大釜が満ちるのが早い（×0.7）' },
+  altarMark: { kind: 'altarMark', label: '祭壇の寝床癖', icon: '壇', color: '#ff4fa3', special: true, fixedPct: 50, from: '部位の祭壇', noDrain: true,
+    desc: '祭壇へ運ばれやすい（×1.5）。祭壇の責めが 2 回多く、祭壇で刻まれる弱さが倍' }
 };
 
 export const ATTR_WEAKNESS = { bust: 'bust', mouth: 'mouth', hip: 'hip', foot: 'foot', hand: 'hand' };

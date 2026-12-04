@@ -128,6 +128,9 @@ function makeParticles(n, speedLo, speedHi, sizeLo, sizeHi, colors, base = 0, sp
 }
 
 // ---- 描画（it.age は経過秒、t は 0〜1 の進み具合）----
+/** 数字が重なったときの、ずらす先（左右・上へ、交互に） */
+const DAMAGE_SLOTS = [[0, 0], [-74, -20], [74, -20], [-38, -50], [38, -50], [-112, -46], [112, -46], [0, -80], [-76, -84], [76, -84]];
+
 function drawDamage(g, it, t) {
   const rise = (it.icon && it.big ? 20 : 48) * (1 - Math.pow(1 - t, 2));   // 失った能力（アイコンつき）は、あまり昇らない（並んだものが重ならないように。2026-12-02）
   const pop = t < 0.12 ? 0.6 + (t / 0.12) * 0.6 : 1.2 - 0.2 * clamp01((t - 0.12) / 0.1);
@@ -722,14 +725,20 @@ export class BattleFx {
   fire(e) {
     const c = this.cfg;
     switch (e.type) {
-      case 'damage':
+      case 'damage': {
+        // 2026-12-04：たくさん吸われて数字が重なると読めないので、近くにまだ残っている数字があれば、空いている場所へばらす
+        const used = new Set(this.items.filter((it) => it.kind === 'damage' && it.age < it.life * 0.75 && Math.abs(it.x0 - e.x) < 80 && Math.abs(it.y0 - e.y) < 60).map((it) => it.slot));
+        let slot = 0;
+        while (used.has(slot)) slot += 1;
+        const [ox, oy] = slot < DAMAGE_SLOTS.length ? DAMAGE_SLOTS[slot] : [rand(-120, 120), rand(-110, -30)];
         this.push({
-          kind: 'damage', x: e.x, y: e.y, dx: rand(-8, 8), text: this.limitLabel && typeof e.text === 'string' ? e.text.replace(/^我慢/, '絶頂ゲージ') : e.text,   // 限界：我慢は絶頂ゲージ（2026-12-01）
+          kind: 'damage', x: e.x + ox, y: e.y + oy, x0: e.x, y0: e.y, slot, dx: rand(-8, 8), text: this.limitLabel && typeof e.text === 'string' ? e.text.replace(/^我慢/, '絶頂ゲージ') : e.text,   // 限界：我慢は絶頂ゲージ（2026-12-01）
           color: STYLE_COLORS[e.style] ?? e.color ?? '#ffffff',
           icon: e.icon ?? STYLE_ICON[e.style] ?? null, attr: e.attr ?? null, big: Boolean(e.big),   // 失った能力のアイコン（2026-11-30）
           font: `bold ${e.big ? 30 : 24}px ${this.fontFamily}`, age: 0, life: e.slow ? 1.7 : e.icon || STYLE_ICON[e.style] === 'maxMp' || e.style === 'guard' || e.style === 'resist' || e.style === 'rp' ? 1.4 : 0.95   // slow：ゆっくり押し当てる子の、じわっと残る数字
         });
         break;
+      }
       case 'slash': {
         const len = Math.hypot(e.dx, e.dy) || 1;
         this.push({

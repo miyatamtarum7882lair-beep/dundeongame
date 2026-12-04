@@ -210,7 +210,7 @@ export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last 
         break;
       }
       case 'chapel': {
-        // 礼拝堂：長椅子の列（見える）・奥に告解室・床にステンドグラスの光
+        // 礼拝堂：長椅子の列（見える）・床にステンドグラスの光
         tryRoom(w, h, tiles, deco, (set) => {
           // 2026-12-03：回廊のつく広い礼拝堂（addElevation）では、手すりの列（奥から 3 列目）をあけて、その下から（長椅子が手すりに食いこんでいた）
           const y0 = r.w >= 9 && r.h >= 8 ? r.y + 4 : r.y + 2;
@@ -222,8 +222,7 @@ export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last 
           const ay = (r.w >= 9 && r.h >= 8 ? r.y + 4 : r.y + 2) - 1;
           if (r.h >= 5 && free(c.x, ay) && deco[ay * w + c.x] === DECO.NONE) tryRoom(w, h, tiles, deco, (set) => { set(c.x, ay, TILE.WALL, DECO.ALTAR); return true; });
         }
-        const cf = { x: r.x + r.w - 2, y: r.y + 1 };
-        if (free(cf.x, cf.y)) deco[cf.y * w + cf.x] = DECO.CONFESS;
+        // 2026-12-04：告解室は置かない（高さが不自然に高かった）
         for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (free(x, y) && deco[y * w + x] === DECO.NONE && (x + y * 3) % 5 === 0) deco[y * w + x] = DECO.GLASS;
         break;
       }

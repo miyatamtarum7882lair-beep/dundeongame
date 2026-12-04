@@ -200,6 +200,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
   /**
    * 捧げの泉（2026-12-01 に作り直し。battle/combatFountain.js）：ハートの形の石の水盤・水晶のハートの像から落ちる 4 本の水・波紋・花びら・足もとの霧。
    *   捧げもの（offered）が多いほど、水の色が濃く、金の光の粒が増え、やわらかな光の柱が立つ。点滅はさせない（どれも、ゆっくり動く）
+   *   2026-12-04：豪華に。床の紋の輪・大きな下の池（中の水盤から、水が幕になって落ちる）・四本のハートの灯り・翼と後光のついた水晶のハート
    */
   function drawFountain(g) {
     const f = exploration.fountain;
@@ -220,8 +221,8 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     // 2026-12-02：泉のすぐ手前（1 マス南）に立つ子・主人公も、透けて見えるように（泉は上の層に描くので）
     // 2026-12-02：主人公が泉の手前（3 マス以内）にいると透ける（地下室の泉は、沈めて描くので、手前の主人公に重なる）
     const hero = exploration.hero;
-    const heroFront = hero && hero.ty > f.y && hero.ty - f.y <= (f.basement ? 3 : 1) && Math.abs(hero.tx - f.x) <= 1;
-    const inside = exploration.unitAt?.(f.x, f.y) || heroFront || [-1, 0, 1].some((dx) => exploration.unitAt?.(f.x + dx, f.y + 1));
+    const heroFront = hero && hero.ty >= f.y && hero.ty - f.y <= 3 && Math.abs(hero.tx - f.x) <= 2;   // 2026-12-04：泉が大きくなったので、まわり 2 マス
+    const inside = exploration.unitAt?.(f.x, f.y) || heroFront || [-2, -1, 0, 1, 2].some((dx) => [0, 1, 2].some((dy) => exploration.unitAt?.(f.x + dx, f.y + dy)));
     const A = (vis ? 1 : 0.45) * (inside ? 0.4 : 1);
     const RX = 70;   // 水盤の横の半径（タイルより大きく。2026-12-01）
     const RY = 34;
@@ -237,12 +238,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     };
     g.save();
     depthAt(g, g.getTransform(), c, f.x * T + T / 2, f.y * T + T / 2 + 8);   // 奥行きの大きさ（2026-12-02）
-    if (f.basement && viewZoom.persp?.on) {   // 地下室の床（2 段低い）に置く
-      const P = viewZoom.persp;
-      const r = battleFx.toScreenRaw(f.x * T + T / 2, f.y * T + T / 2 + 8);
-      const dy = P.ground(r.x, r.y, (exploration.map.heightAt?.(f.x, f.y) ?? 0) * (B.render.persp?.stepH ?? 30)).y - P.ground(r.x, r.y, 0).y;   // 地下室の床の高さ（levels.liftAt と同じ）
-      g.translate(0, dy / Math.max(0.01, depthS(f.x * T + T / 2, f.y * T + T / 2 + 8)));
-    }
+    // 2026-12-04：地下室の泉は、liftXY（床の高さ）だけで地下の床に置く。前は、ここでもう一度沈めていて、2 倍下（画面の下の端）に出ていた
     g.globalAlpha = A;
     // ---- 足もとの光と霧 ----
     const glow = g.createRadialGradient(c.x, c.y, 6, c.x, c.y, RX * 1.6 + 20 * k);
@@ -264,6 +260,114 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       g.ellipse(mx, my, 34, 16, 0, 0, Math.PI * 2);
       g.fill();
     }
+    // ---- 床の紋の輪（ゆっくり回る） ----
+    g.save();
+    g.translate(c.x, c.y + 14);
+    g.scale(1, 0.42);
+    g.strokeStyle = `rgba(255, 140, 200, ${0.45 + 0.2 * k})`;
+    g.lineWidth = 3;
+    g.beginPath(); g.arc(0, 0, RX * 1.95, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = 'rgba(255, 214, 120, 0.5)';
+    g.lineWidth = 1.5;
+    g.beginPath(); g.arc(0, 0, RX * 1.78, 0, Math.PI * 2); g.stroke();
+    g.rotate(-t * 0.1);
+    g.font = `bold 16px ${B.ui.fontFamily}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      g.fillStyle = i % 2 ? 'rgba(255, 255, 255, 0.8)' : 'rgba(255, 111, 176, 0.85)';
+      g.fillText('♥', Math.cos(a) * RX * 1.87, Math.sin(a) * RX * 1.87);
+    }
+    g.restore();
+    // ---- ハートの灯り（奥の二本） ----
+    const lamp = (px, py) => {
+      g.fillStyle = 'rgba(60, 10, 40, 0.35)';
+      g.beginPath(); g.ellipse(px, py + 2, 10, 4, 0, 0, Math.PI * 2); g.fill();
+      const sh = g.createLinearGradient(px - 4, 0, px + 4, 0);
+      sh.addColorStop(0, '#b98aa3');
+      sh.addColorStop(0.5, '#fff0f7');
+      sh.addColorStop(1, '#9a6b85');
+      g.fillStyle = sh;
+      g.fillRect(px - 3.5, py - 66, 7, 66);
+      g.fillStyle = '#e8b84f';
+      g.fillRect(px - 6, py - 4, 12, 4);
+      g.fillRect(px - 5, py - 40, 10, 2.5);
+      g.fillRect(px - 7, py - 68, 14, 3);
+      const br = 0.8 + 0.2 * Math.sin(t * 1.4 + px * 0.07);
+      const lg = g.createRadialGradient(px, py - 78, 1, px, py - 78, 28);
+      lg.addColorStop(0, `rgba(255, 140, 200, ${0.55 * br})`);
+      lg.addColorStop(1, 'rgba(255, 140, 200, 0)');
+      g.fillStyle = lg;
+      g.fillRect(px - 28, py - 106, 56, 56);
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = `bold 18px ${B.ui.fontFamily}`;
+      g.fillStyle = '#ffe3f0';
+      g.fillText('♥', px, py - 77);
+      g.font = `bold 12px ${B.ui.fontFamily}`;
+      g.fillStyle = '#ff4fa3';
+      g.fillText('♥', px, py - 77);
+    };
+    lamp(c.x - RX * 1.42, c.y - RY * 0.5);
+    lamp(c.x + RX * 1.42, c.y - RY * 0.5);
+    // ---- 下の池：大きなハートの石の池（中の水盤から落ちた水を受ける） ----
+    const ORX = RX * 1.45;
+    const ORY = RY * 1.45;
+    const oy = c.y + 14;
+    g.fillStyle = '#2f1729';
+    heart(c.x, oy + 9, ORX, ORY);
+    g.fill();
+    const orim = g.createLinearGradient(c.x, oy - ORY, c.x, oy + ORY);
+    orim.addColorStop(0, '#f0cfe0');
+    orim.addColorStop(0.55, '#c08fa9');
+    orim.addColorStop(1, '#7f5068');
+    g.fillStyle = orim;
+    heart(c.x, oy, ORX, ORY);
+    g.fill();
+    g.strokeStyle = `rgba(255, 214, 120, ${0.8 + 0.15 * k})`;
+    g.lineWidth = 2.5;
+    heart(c.x, oy, ORX - 3, ORY - 2);
+    g.stroke();
+    const owater = g.createRadialGradient(c.x, oy, 6, c.x, oy, ORX);
+    owater.addColorStop(0, `rgba(255, ${Math.round(170 - 50 * k)}, 215, 0.92)`);
+    owater.addColorStop(1, `rgba(${Math.round(150 + 40 * k)}, 25, 100, 0.95)`);
+    g.fillStyle = owater;
+    heart(c.x, oy - 1, ORX - 10, ORY - 8);
+    g.fill();
+    // 下の池の波紋と、浮かぶ花びら
+    g.save();
+    heart(c.x, oy - 1, ORX - 10, ORY - 8);
+    g.clip();
+    for (let i = 0; i < 6; i++) {
+      const u = (t * 0.35 + i / 6) % 1;
+      const rx0 = c.x + (i % 3 - 1) * RX * 0.75;
+      const ry0 = oy + RY * 0.55 + (i % 2) * 4;
+      g.strokeStyle = `rgba(255, 235, 245, ${0.5 * (1 - u)})`;
+      g.lineWidth = 1.2;
+      g.beginPath(); g.ellipse(rx0, ry0, 4 + 22 * u, 2 + 8 * u, 0, 0, Math.PI * 2); g.stroke();
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = -t * 0.08 + i * 0.79;
+      g.fillStyle = i % 2 ? 'rgba(255, 190, 220, 0.9)' : 'rgba(255, 110, 170, 0.9)';
+      g.beginPath();
+      g.ellipse(c.x + Math.cos(a) * ORX * 0.75, oy + Math.sin(a) * ORY * 0.55, 3.4, 1.9, a, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+    // 下の池のふちの宝石
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + 0.13;
+      g.fillStyle = i % 3 === 0 ? '#ffffff' : i % 2 ? '#ff6fb0' : '#ffd36b';
+      g.beginPath();
+      g.arc(c.x + Math.cos(a) * (ORX - 5) * 0.88, oy + Math.sin(a) * (ORY - 4) * 0.82 + 2, 2.6, 0, Math.PI * 2);
+      g.fill();
+    }
+    // 中の水盤の台（下の池から立ち上がる）
+    g.fillStyle = '#9a6b85';
+    g.fillRect(c.x - RX * 0.42, c.y + 4, RX * 0.84, 14);
+    g.fillStyle = '#e8b84f';
+    g.fillRect(c.x - RX * 0.44, c.y + 14, RX * 0.88, 2.5);
     // ---- 水盤：手前の側面（厚み）→ 上面のふち → 水面 ----
     g.fillStyle = '#3a1f34';
     heart(c.x, c.y + 8, RX, RY);
@@ -327,6 +431,21 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       g.fill();
     }
     g.restore();
+    // ---- 水の幕：中の水盤のふちから、下の池へ落ちる ----
+    for (let i = 0; i < 7; i++) {
+      const u0 = -0.75 + (i / 6) * 1.5;
+      const x0 = c.x + u0 * RX * 0.92;
+      const y0 = c.y + RY * (0.62 - 0.32 * Math.abs(u0)) + 4;
+      const len = 14 + 6 * (1 - Math.abs(u0));
+      const wg = g.createLinearGradient(0, y0, 0, y0 + len);
+      wg.addColorStop(0, 'rgba(255, 230, 244, 0.75)');
+      wg.addColorStop(1, 'rgba(255, 180, 220, 0.15)');
+      g.fillStyle = wg;
+      g.fillRect(x0 - 3.5, y0, 7, len);
+      const fu = (t * 1.3 + i * 0.37) % 1;
+      g.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      g.beginPath(); g.arc(x0 + Math.sin(i) * 1.5, y0 + fu * len, 1.4, 0, Math.PI * 2); g.fill();
+    }
     // ---- 中央の像：台座・受け皿・水晶のハート ----
     const top = c.y - 46 + Math.sin(t * 1.1) * 1.2;
     // 台座（柱）
@@ -391,6 +510,30 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     }
     // 水晶のハート（ゆっくり回る光）
     const hy = top - 6;
+    // 翼（2026-12-04）：白から桃色の羽が三枚ずつ。ゆっくり羽ばたく
+    for (const dir of [-1, 1]) {
+      const flap = Math.sin(t * 1.2) * 0.08;
+      for (let j = 0; j < 3; j++) {
+        g.save();
+        g.translate(c.x + dir * 8, hy - 2);
+        g.rotate(dir * (-0.5 - 0.35 * j + flap));
+        const fg = g.createLinearGradient(0, 0, dir * 26, 0);
+        fg.addColorStop(0, '#ffffff');
+        fg.addColorStop(1, j === 2 ? '#ff9fd0' : '#ffd6ec');
+        g.fillStyle = fg;
+        g.beginPath();
+        g.ellipse(dir * (14 - 2 * j), 0, 15 - 2 * j, 4.2, 0, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = 'rgba(255, 214, 120, 0.6)';
+        g.lineWidth = 0.8;
+        g.stroke();
+        g.restore();
+      }
+    }
+    // 後光
+    g.strokeStyle = 'rgba(255, 214, 120, 0.9)';
+    g.lineWidth = 2;
+    g.beginPath(); g.ellipse(c.x, hy - 17 + Math.sin(t * 0.9) * 0.8, 11, 3.4, 0, 0, Math.PI * 2); g.stroke();
     g.shadowColor = '#ff7ab8';
     g.shadowBlur = 12 + 10 * k;
     const hg = g.createLinearGradient(c.x - 10, hy - 10, c.x + 10, hy + 10);
@@ -430,6 +573,10 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       g.fillText('♥', c.x + Math.sin(i * 2.3 + t * 0.7) * RX * 0.5, c.y - 6 - 50 * u);
     }
     g.globalAlpha = A;
+    // 手前のハートの灯り（2026-12-04）
+    lamp(c.x - RX * 1.5, c.y + RY * 1.75);
+    lamp(c.x + RX * 1.5, c.y + RY * 1.75);
+    g.globalAlpha = A;
     // ひび（2026-12-02：叩くたびに増える）
     const cracks = Math.max(0, (B.fountain?.hp ?? 4) - (f.hp ?? B.fountain?.hp ?? 4));
     if (cracks > 0) {
@@ -452,17 +599,20 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       g.font = `bold 12px ${B.ui.fontFamily}`;
       g.lineWidth = 3;
       g.strokeStyle = 'rgba(60, 0, 40, 0.8)';
-      g.strokeText(cracks > 0 ? `捧げの泉（あと ${f.hp}）` : '捧げの泉', c.x, c.y + RY + 16);
+      g.strokeText(cracks > 0 ? `捧げの泉（あと ${f.hp}）` : '捧げの泉', c.x, c.y + RY * 1.45 + 26);
       g.fillStyle = '#ffd6ec';
-      g.fillText(cracks > 0 ? `捧げの泉（あと ${f.hp}）` : '捧げの泉', c.x, c.y + RY + 16);
+      g.fillText(cracks > 0 ? `捧げの泉（あと ${f.hp}）` : '捧げの泉', c.x, c.y + RY * 1.45 + 26);
     }
     g.restore();
   }
 
 
   /**
-   * 部位の祭壇（2026-12-03。battle/combatPartAltar.js）：低い桃色の石の台・その部位の紋（浮かぶ）・やわらかな光の柱・名札。
-   *   捧げもの（offered）が多いほど、光が濃い。台の上やすぐ手前に誰かいると、透ける（主人公を隠さない）。点滅はさせない
+   * 部位の祭壇（2026-12-03。battle/combatPartAltar.js）。2026-12-04：大きく、豪華に作り直し。
+   *   床に回る紋の輪・三段の桃色の大理石の台（金の縁・宝石）・台の上のビロードの寝床（レースとハートの枕）・
+   *   四本の柱（ハートの灯り）と、奥の柱のあいだの絹の幕・段の上の蝋燭・浮かぶ大きな紋（金の後光）・リボンの名札。
+   *   捧げもの（offered）が多いほど、光が濃い。そばに誰かいると全体が透け、真上の幕・紋・光の柱は描かない（主人公を隠さない）。
+   *   点滅はさせない（どれも、ゆっくり動く）
    */
   function drawPartAltars(g) {
     const list = exploration.partAltars ?? [];
@@ -470,6 +620,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     const T = B.tile.size;
     const t = clock.time;
     const map = exploration.map;
+    const m0 = g.getTransform();
     for (const a of list) {
       if (!map.explored[a.y * map.w + a.x]) continue;
       if (!map.isVisible(a.x, a.y) || viewZoom.hiddenAt?.(a.x, a.y)) continue;
@@ -480,81 +631,287 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       }
       const L = combat.altarLook?.(a.attr);
       if (!L) continue;
-      const col = L.color;
-      const c = battleFx.toScreen(...liftXY(a.x, a.y, a.x * T + T / 2, a.y * T + T / 2 + 12));
-      const busy = exploration.unitAt?.(a.x, a.y) || [-1, 0, 1].some((dx) => exploration.unitAt?.(a.x + dx, a.y + 1));
-      const A = busy ? 0.38 : 1;
-      const k = Math.min(1, (a.offered ?? 0) / 12);
-      const RX = 34;
-      const RY = 13;
+      const wx = a.x * T + T / 2;
+      const wy = a.y * T + T / 2 + 12;
+      const c = battleFx.toScreen(...liftXY(a.x, a.y, wx, wy));
+      let busy = false;
+      for (let dy = -2; dy <= 1 && !busy; dy++) for (let dx = -1; dx <= 1; dx++) if (exploration.unitAt?.(a.x + dx, a.y + dy)) { busy = true; break; }
+      const hero = exploration.hero;
+      if (hero && hero.ty > a.y && hero.ty - a.y <= 3 && Math.abs(hero.tx - a.x) <= 1) busy = true;   // 手前に主人公（名札・台が、頭にかかる）
       g.save();
-      // 足もとの光
-      const glow = g.createRadialGradient(c.x, c.y, 4, c.x, c.y, RX * 2.2);
-      glow.addColorStop(0, hexA(col, (0.28 + 0.2 * k) * A));
-      glow.addColorStop(1, hexA(col, 0));
-      g.fillStyle = glow;
-      g.beginPath();
-      g.ellipse(c.x, c.y, RX * 2.2, RY * 2.4, 0, 0, Math.PI * 2);
-      g.fill();
-      g.globalAlpha = A;
-      // 台（二段の、桃色の石）
-      const slab = (y, rx, ry, top, side) => {
-        g.fillStyle = side;
-        g.beginPath();
-        g.ellipse(c.x, y + 7, rx, ry, 0, 0, Math.PI);
-        g.lineTo(c.x - rx, y);
-        g.ellipse(c.x, y, rx, ry, 0, Math.PI, 0, true);
-        g.closePath();
-        g.fill();
-        g.fillStyle = top;
-        g.beginPath();
-        g.ellipse(c.x, y, rx, ry, 0, 0, Math.PI * 2);
-        g.fill();
-        g.strokeStyle = 'rgba(120, 40, 80, 0.55)';
-        g.lineWidth = 1.5;
-        g.stroke();
-      };
-      slab(c.y, RX, RY, '#f6dbe7', '#c995ad');
-      slab(c.y - 8, RX * 0.74, RY * 0.74, '#fff0f6', '#dcaec2');
-      // 台の上の、その部位の色の輪（ゆっくり回る点）
-      g.strokeStyle = hexA(col, 0.85);
-      g.lineWidth = 2;
-      g.beginPath();
-      g.ellipse(c.x, c.y - 8, RX * 0.55, RY * 0.5, 0, 0, Math.PI * 2);
-      g.stroke();
-      for (let i = 0; i < 6; i++) {
-        const ang = t * 0.5 + (i / 6) * Math.PI * 2;
-        g.fillStyle = i % 2 ? '#ffffff' : col;
-        g.font = `bold 8px ${B.ui.fontFamily}`;
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillText('♥', c.x + Math.cos(ang) * RX * 0.88, c.y + 2 + Math.sin(ang) * RY * 0.95);
-      }
-      // 光の柱（捧げものが多いほど濃い）
-      const ch = 70 + 30 * k;
-      const col2 = g.createLinearGradient(0, c.y - 10, 0, c.y - 10 - ch);
-      col2.addColorStop(0, hexA(col, (0.22 + 0.25 * k) * A));
-      col2.addColorStop(1, hexA(col, 0));
-      g.fillStyle = col2;
-      g.fillRect(c.x - 14, c.y - 10 - ch, 28, ch);
-      // 浮かぶ紋
-      const gy = c.y - 46 + Math.sin(t * 1.3 + a.x) * 3;
-      g.shadowColor = col;
-      g.shadowBlur = 12 + 10 * k;
-      drawAltarGlyph(g, L.glyph, c.x, gy, 15, col);
-      g.shadowBlur = 0;
-      // 名札
-      g.globalAlpha = 0.92 * A;
-      g.font = `bold 12px ${B.ui.fontFamily}`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.lineWidth = 3;
-      g.strokeStyle = 'rgba(60, 0, 40, 0.8)';
-      g.strokeText(L.label, c.x, c.y + RY + 16);
-      g.fillStyle = '#ffd6ec';
-      g.fillText(L.label, c.x, c.y + RY + 16);
+      depthAt(g, m0, c, wx, wy);
+      drawAltarBody(g, c.x, c.y, t, L, Math.min(1, (a.offered ?? 0) / 12), busy, a);
       g.restore();
     }
+    g.setTransform(m0);
+  }
+
+  /** 祭壇の本体（中心 (x, y)・k：捧げものの多さ・busy：そばに誰かいる） */
+  function drawAltarBody(g, x, y, t, L, k, busy, a) {
+    const col = L.color;
+    const A = busy ? 0.35 : 1;
+    const RX = 64;
+    const RY = 25;
+    const TAU = Math.PI * 2;
+    // ---- 足もとの光 ----
+    const glow = g.createRadialGradient(x, y, 6, x, y, RX * 2.4);
+    glow.addColorStop(0, hexA(col, (0.34 + 0.25 * k) * A));
+    glow.addColorStop(1, hexA(col, 0));
+    g.fillStyle = glow;
+    g.beginPath();
+    g.ellipse(x, y + 4, RX * 2.4, RY * 2.6, 0, 0, TAU);
+    g.fill();
+    g.globalAlpha = A;
+    // ---- 床の紋の輪（ゆっくり回る） ----
+    g.save();
+    g.translate(x, y + 8);
+    g.scale(1, RY / RX);
+    g.strokeStyle = hexA(col, 0.6);
+    g.lineWidth = 2.5;
+    g.beginPath(); g.arc(0, 0, RX * 1.6, 0, TAU); g.stroke();
+    g.strokeStyle = 'rgba(255, 214, 120, 0.5)';
+    g.lineWidth = 1.5;
+    g.beginPath(); g.arc(0, 0, RX * 1.36, 0, TAU); g.stroke();
+    g.rotate(t * 0.12);
+    for (let i = 0; i < 24; i++) {
+      const ang = (i / 24) * TAU;
+      g.strokeStyle = i % 2 ? 'rgba(255, 214, 120, 0.55)' : hexA(col, 0.55);
+      g.beginPath();
+      g.moveTo(Math.cos(ang) * RX * 1.38, Math.sin(ang) * RX * 1.38);
+      g.lineTo(Math.cos(ang) * RX * (i % 2 ? 1.5 : 1.58), Math.sin(ang) * RX * (i % 2 ? 1.5 : 1.58));
+      g.stroke();
+    }
+    g.font = `bold 15px ${B.ui.fontFamily}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * TAU + 0.2;
+      g.fillStyle = i % 2 ? '#ffffff' : col;
+      g.fillText('♥', Math.cos(ang) * RX * 1.48, Math.sin(ang) * RX * 1.48);
+    }
+    g.restore();
+    // ---- 柱（ハートの灯り） ----
+    const PH = 104;
+    const pillar = (px, py) => {
+      g.fillStyle = 'rgba(60, 10, 40, 0.35)';
+      g.beginPath(); g.ellipse(px, py + 3, 13, 5, 0, 0, TAU); g.fill();
+      g.fillStyle = '#d9a9c2';
+      g.beginPath(); g.ellipse(px, py, 11, 4.5, 0, 0, TAU); g.fill();
+      g.fillRect(px - 11, py - 7, 22, 7);
+      g.fillStyle = '#f3d3e2';
+      g.beginPath(); g.ellipse(px, py - 7, 11, 4.5, 0, 0, TAU); g.fill();
+      const sh = g.createLinearGradient(px - 7, 0, px + 7, 0);
+      sh.addColorStop(0, '#c48fab');
+      sh.addColorStop(0.45, '#fff1f7');
+      sh.addColorStop(1, '#a8708e');
+      g.fillStyle = sh;
+      g.fillRect(px - 6.5, py - PH + 10, 13, PH - 17);
+      g.strokeStyle = 'rgba(160, 90, 125, 0.45)';
+      g.lineWidth = 1;
+      for (const fx of [-3, 0, 3]) { g.beginPath(); g.moveTo(px + fx, py - PH + 12); g.lineTo(px + fx, py - 9); g.stroke(); }
+      g.fillStyle = '#e8b84f';   // 金の輪
+      for (const yy of [py - 22, py - PH * 0.55, py - PH + 14]) g.fillRect(px - 7.5, yy, 15, 3);
+      g.fillStyle = '#f3d3e2';   // 柱頭
+      g.beginPath(); g.ellipse(px, py - PH + 10, 12, 4.5, 0, 0, TAU); g.fill();
+      g.fillStyle = '#e8b84f';
+      g.beginPath(); g.ellipse(px, py - PH + 7, 10, 3.6, 0, 0, TAU); g.fill();
+      // ハートの灯り（やわらかく息づく）
+      const ly = py - PH - 4;
+      const br = 0.8 + 0.2 * Math.sin(t * 1.6 + px * 0.05);
+      const lg = g.createRadialGradient(px, ly, 1, px, ly, 26);
+      lg.addColorStop(0, hexA(col, 0.55 * br));
+      lg.addColorStop(1, hexA(col, 0));
+      g.fillStyle = lg;
+      g.fillRect(px - 26, ly - 26, 52, 52);
+      g.fillStyle = '#ffe3f0';
+      g.font = `bold 16px ${B.ui.fontFamily}`;
+      g.fillText('♥', px, ly + 1);
+      g.fillStyle = col;
+      g.font = `bold 11px ${B.ui.fontFamily}`;
+      g.fillText('♥', px, ly + 1);
+    };
+    const back = [[x - RX * 0.82, y - RY * 0.62], [x + RX * 0.82, y - RY * 0.62]];
+    const front = [[x - RX * 0.98, y + RY * 0.62], [x + RX * 0.98, y + RY * 0.62]];
+    for (const [px, py] of back) pillar(px, py);
+    // ---- 奥の柱のあいだの、絹の幕（真上は、誰かいるときは描かない） ----
+    if (!busy) {
+      const [l, r] = back;
+      const top = l[1] - PH + 12;
+      const sway = Math.sin(t * 0.7) * 3;
+      const silk = g.createLinearGradient(0, top, 0, top + 40);
+      silk.addColorStop(0, hexA(col, 0.75));
+      silk.addColorStop(1, 'rgba(255, 220, 238, 0.55)');
+      g.fillStyle = silk;
+      g.beginPath();
+      g.moveTo(l[0], top);
+      g.quadraticCurveTo(x, top + 34 + sway, r[0], top);
+      g.lineTo(r[0], top + 8);
+      g.quadraticCurveTo(x, top + 46 + sway, l[0], top + 8);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = 'rgba(255, 214, 120, 0.9)';
+      g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(l[0], top + 8); g.quadraticCurveTo(x, top + 46 + sway, r[0], top + 8); g.stroke();
+      g.fillStyle = '#ffd36b';
+      g.beginPath(); g.arc(x, top + 27 + sway, 3, 0, TAU); g.fill();
+    }
+    // 柱から垂れる幕（外側へ）
+    for (const [px, py] of back) {
+      const dir = px < x ? -1 : 1;
+      const top = py - PH + 12;
+      const sw = Math.sin(t * 0.8 + px) * 2.5;
+      g.fillStyle = hexA(col, 0.5);
+      g.beginPath();
+      g.moveTo(px, top);
+      g.quadraticCurveTo(px + dir * 22 + sw, top + 40, px + dir * 14 + sw, top + 82);
+      g.lineTo(px + dir * 4, top + 78);
+      g.quadraticCurveTo(px + dir * 8, top + 36, px, top + 8);
+      g.closePath();
+      g.fill();
+    }
+    // ---- 三段の台 ----
+    const slab = (cy, rx, ry, h, top, side) => {
+      const sg = g.createLinearGradient(x - rx, 0, x + rx, 0);
+      sg.addColorStop(0, side);
+      sg.addColorStop(0.45, top);
+      sg.addColorStop(1, side);
+      g.fillStyle = sg;
+      g.beginPath();
+      g.ellipse(x, cy + h, rx, ry, 0, 0, Math.PI);
+      g.lineTo(x - rx, cy);
+      g.ellipse(x, cy, rx, ry, 0, Math.PI, 0, true);
+      g.closePath();
+      g.fill();
+      g.fillStyle = top;
+      g.beginPath(); g.ellipse(x, cy, rx, ry, 0, 0, TAU); g.fill();
+      g.strokeStyle = 'rgba(232, 184, 79, 0.95)';   // 金の縁
+      g.lineWidth = 2;
+      g.beginPath(); g.ellipse(x, cy, rx - 1, ry - 1, 0, 0, TAU); g.stroke();
+      g.beginPath(); g.ellipse(x, cy + h - 1.5, rx - 0.5, ry, 0, 0.04 * Math.PI, 0.96 * Math.PI); g.stroke();
+    };
+    slab(y - 2, RX, RY, 13, '#f6dbe7', '#b97f9c');
+    // 一段目の前の宝石
+    for (let i = 0; i < 7; i++) {
+      const ang = 0.15 * Math.PI + (i / 6) * 0.7 * Math.PI;
+      g.fillStyle = i % 2 ? '#ffd36b' : col;
+      g.beginPath(); g.arc(x + Math.cos(ang) * RX * 0.99, y - 2 + 7 + Math.sin(ang) * RY, 2.4, 0, TAU); g.fill();
+    }
+    slab(y - 14, RX * 0.8, RY * 0.8, 12, '#fbe6ef', '#c992ad');
+    slab(y - 25, RX * 0.62, RY * 0.62, 10, '#fff2f7', '#d8a7bf');
+    // 段の上の、ばらの花びら（動かない）
+    for (let i = 0; i < 9; i++) {
+      const ang = 0.1 * Math.PI + ((i * 0.37) % 1) * 0.8 * Math.PI;
+      const rr = i % 2 ? 0.88 : 0.72;
+      g.fillStyle = i % 3 ? 'rgba(255, 120, 175, 0.9)' : 'rgba(255, 200, 225, 0.9)';
+      g.beginPath(); g.ellipse(x + Math.cos(ang) * RX * rr, y - 2 + Math.sin(ang) * RY * rr * 0.9, 3.2, 1.8, ang, 0, TAU); g.fill();
+    }
+    // ---- 蝋燭（一段目の上の前側） ----
+    for (let i = 0; i < 6; i++) {
+      const ang = 0.1 * Math.PI + (i / 5) * 0.8 * Math.PI;
+      const px = x + Math.cos(ang) * RX * 0.9;
+      const py = y - 2 + Math.sin(ang) * RY * 0.86;
+      const ch = 9 + (i % 3) * 3;
+      g.fillStyle = '#fff4e6';
+      g.fillRect(px - 2, py - ch, 4, ch);
+      g.fillStyle = 'rgba(200, 150, 120, 0.6)';
+      g.fillRect(px + 1, py - ch, 1, ch);
+      const fl = 1 + 0.12 * Math.sin(t * 5 + i * 1.7);
+      const fg = g.createRadialGradient(px, py - ch - 4, 0, px, py - ch - 4, 10);
+      fg.addColorStop(0, 'rgba(255, 200, 150, 0.55)');
+      fg.addColorStop(1, 'rgba(255, 160, 200, 0)');
+      g.fillStyle = fg;
+      g.fillRect(px - 10, py - ch - 14, 20, 20);
+      g.fillStyle = '#ffd59a';
+      g.beginPath();
+      g.moveTo(px, py - ch - 8 * fl);
+      g.quadraticCurveTo(px + 3, py - ch - 2, px, py - ch);
+      g.quadraticCurveTo(px - 3, py - ch - 2, px, py - ch - 8 * fl);
+      g.fill();
+    }
+    // ---- 寝床：ビロードの敷物・レースの縁・ハートの枕 ----
+    const by = y - 27;
+    const bx = RX * 0.5;
+    const bry = RY * 0.5;
+    g.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    for (let i = 0; i < 18; i++) {
+      const ang = (i / 18) * TAU;
+      g.beginPath(); g.arc(x + Math.cos(ang) * (bx + 2), by + Math.sin(ang) * (bry + 1), 2.6, 0, TAU); g.fill();
+    }
+    const vel = g.createRadialGradient(x - 6, by - 3, 2, x, by, bx);
+    vel.addColorStop(0, hexA(col, 0.95));
+    vel.addColorStop(1, '#7a1f4f');
+    g.fillStyle = vel;
+    g.beginPath(); g.ellipse(x, by, bx, bry, 0, 0, TAU); g.fill();
+    g.strokeStyle = 'rgba(255, 214, 120, 0.85)';
+    g.lineWidth = 1.2;
+    g.beginPath(); g.ellipse(x, by, bx - 4, bry - 2.5, 0, 0, TAU); g.stroke();
+    g.fillStyle = '#ffd6ec';   // ハートの枕（奥）
+    g.font = `bold 18px ${B.ui.fontFamily}`;
+    g.fillText('♥', x, by - bry + 2);
+    // ---- 手前の柱 ----
+    for (const [px, py] of front) pillar(px, py);
+    // ---- 光の柱・後光・浮かぶ紋（誰かいるときは描かない） ----
+    if (!busy) {
+      const ch = 130 + 40 * k;
+      const beam = g.createLinearGradient(0, by, 0, by - ch);
+      beam.addColorStop(0, hexA(col, 0.3 + 0.25 * k));
+      beam.addColorStop(1, hexA(col, 0));
+      g.fillStyle = beam;
+      g.fillRect(x - 22, by - ch, 44, ch);
+      const gy = y - 132 + Math.sin(t * 1.1 + a.x) * 3;
+      g.save();
+      g.translate(x, gy);
+      g.rotate(t * 0.25);
+      g.strokeStyle = 'rgba(255, 214, 120, 0.55)';
+      g.lineWidth = 2;
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 16) * TAU;
+        g.beginPath();
+        g.moveTo(Math.cos(ang) * 34, Math.sin(ang) * 34);
+        g.lineTo(Math.cos(ang) * (i % 2 ? 42 : 50), Math.sin(ang) * (i % 2 ? 42 : 50));
+        g.stroke();
+      }
+      g.restore();
+      g.strokeStyle = 'rgba(255, 214, 120, 0.9)';
+      g.lineWidth = 2.5;
+      g.beginPath(); g.arc(x, gy, 32, 0, TAU); g.stroke();
+      g.strokeStyle = hexA(col, 0.8);
+      g.lineWidth = 1.2;
+      g.beginPath(); g.arc(x, gy, 28, 0, TAU); g.stroke();
+      g.shadowColor = col;
+      g.shadowBlur = 16 + 12 * k;
+      drawAltarGlyph(g, L.glyph, x, gy, 20, col);
+      g.shadowBlur = 0;
+      // まわりを回る光の粒（捧げものが多いほど多い）
+      const n = 4 + Math.round(8 * k);
+      for (let i = 0; i < n; i++) {
+        const ang = t * 0.7 + (i / n) * TAU;
+        g.fillStyle = i % 2 ? 'rgba(255, 220, 140, 0.9)' : 'rgba(255, 255, 255, 0.85)';
+        g.beginPath(); g.arc(x + Math.cos(ang) * 44, gy + Math.sin(ang) * 14, 1.8, 0, TAU); g.fill();
+      }
+    }
+    // ---- リボンの名札 ----
+    g.globalAlpha = 0.95 * A;
+    g.font = `bold 13px ${B.ui.fontFamily}`;
+    const label = (a.offered ?? 0) > 0 ? `${L.label}（捧げもの ${a.offered}）` : L.label;
+    const w = g.measureText(label).width + 26;
+    const ny = y + RY + 24;
+    g.fillStyle = hexA(col, 0.9);
+    g.beginPath();
+    g.moveTo(x - w / 2 - 10, ny - 9); g.lineTo(x - w / 2, ny - 9); g.lineTo(x - w / 2, ny + 9); g.lineTo(x - w / 2 - 10, ny + 9); g.lineTo(x - w / 2 - 5, ny);
+    g.closePath(); g.fill();
+    g.beginPath();
+    g.moveTo(x + w / 2 + 10, ny - 9); g.lineTo(x + w / 2, ny - 9); g.lineTo(x + w / 2, ny + 9); g.lineTo(x + w / 2 + 10, ny + 9); g.lineTo(x + w / 2 + 5, ny);
+    g.closePath(); g.fill();
+    g.fillStyle = 'rgba(60, 0, 40, 0.88)';
+    g.beginPath(); g.roundRect(x - w / 2, ny - 10, w, 20, 6); g.fill();
+    g.strokeStyle = 'rgba(255, 214, 120, 0.9)';
+    g.lineWidth = 1.5;
+    g.stroke();
+    g.fillStyle = '#ffe3f0';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(label, x, ny + 1);
   }
 
   /** 祭壇の紋：その部位の、記号の形（線と面だけ） */
@@ -858,7 +1215,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       for (let i = 0; i < n; i++) {
         const u = (t * (0.4 + 0.3 * k) + i / n) % 1;
         const bx = c.x + Math.sin(i * 2.3 + t * 1.3) * 12;
-        const by = c.y - 6 - 46 * u;
+        const by = c.y - 56 - 46 * u;
         g.fillStyle = i % 3 === 0 ? 'rgba(255, 159, 208, 0.75)' : 'rgba(201, 166, 255, 0.75)';
         g.beginPath();
         g.arc(bx, by, (2 + 2 * k) * Math.sin(Math.PI * u) + 0.5, 0, Math.PI * 2);
@@ -867,7 +1224,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       // 水位のゲージ（大釜の上）
       const w = 46;
       const x = c.x - w / 2;
-      const y = c.y - 62;
+      const y = c.y - 104;
       g.fillStyle = 'rgba(20, 8, 30, 0.75)';
       g.beginPath();
       g.roundRect(x - 2, y - 2, w + 4, 9, 4);

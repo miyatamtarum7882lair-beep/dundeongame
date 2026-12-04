@@ -7,14 +7,20 @@
 //   2026-12-02：運ぶ演出を大きく（抱え上げ・行き先の印と道すじ・運ばれながらしたたる雫・着いた瞬間）。
 //     限界のあいだに運ばれると、着いた先の場面のあと、そのまま果てさせられる（果てた経験値は、泉・大釜に捧げられる）
 //   2026-12-03：altar：部位の祭壇（combatPartAltar.js）。その部位の子は、自分の部位の祭壇へ運ぶ（運び手でなくても）
+//   2026-12-04：「あそこには行きたくない」場所に。着いた先は儀式（鐘・紋・題）。はじめて運ばれた先では、永続の刻印（泉の捧げ癖・大釜の味を覚えた体・祭壇の寝床癖）が刻まれ、そこへ運ばれやすく、着いた先がもっとひどくなる。
+//     同じ冒険で 2 回目からは、捧げる量が増えていく（carryDest.again）
 import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
 import { DECO } from '../dungeon/generate.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { hasCharmAttr } from '../data/charmAttrs.js';
+import { WEAKNESSES } from '../data/weaknesses.js';
+import { weakPct } from './weakness.js';
 
 const D = (c) => c.B.carryDest ?? {};
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const DIRS8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+/** 運ばれた先の刻印（data/weaknesses.js） */
+const MARK = { fountain: 'fountainMark', cauldron: 'cauldronMark', altar: 'altarMark' };
 const LOOK = {
   fountain: { color: '#ff7ab8', label: '捧げの泉', lines: ['泉まで、連れてってあげる♡', 'あそこで、ぜーんぶ絞ってあげる♡ ……暴れないで？', '泉に、ご奉仕しよっか♡'] },
   cauldron: { label: '魔女の大釜', color: '#9b6bff', ready: '「お薬の時間よ♡」抱え上げる構え', sub: '次の番、魔女の大釜まで運ばれ、湯気で体を変えられる（くじを続けて引かされ、小さくされて、こぼれる）',
@@ -81,7 +87,7 @@ export const carryDestMethods = {
     const spot = this.carryDestFor(e);
     if (!spot) return null;
     if (spot.dest === 'fountain') return this.fountainCarryIntent?.(e, dist) ?? null;
-    if (Math.random() >= (spot.dest === 'altar' ? this.B.partAltar?.carryChance ?? 0.3 : D(this).chance ?? 0.3)) return null;
+    if (Math.random() >= this.carryDestChance(spot)) return null;
     const L = this.destLook(spot);
     e.tactic = { kind: 'carry', dest: spot.dest, attr: spot.attr, target: spot.target, at: (this.exp.turnCount ?? 0) + 1 };
     this.carryMarkDest(spot.dest, this.carryDestPoint(spot.dest, spot), { life: 2.4, look: L });   // 行き先の印（2026-12-02）
@@ -89,6 +95,94 @@ export const carryDestMethods = {
     this.fx({ type: 'callout', delay: 0.2, x: b.x, y: this.head(e).y - 50, text: L.ready, color: L.color, size: 18, life: 1.8, rise: 6 });
     this.emit('se', { id: 'warning', tx: e.tx, ty: e.ty, gain: 0.7 });
     return { kind: 'carry', sub: L.sub };
+  },
+
+  /** 運ぶ予告の確率（2026-12-04：祭壇の近くでは運ばれやすい。刻印があると、その先へ運ばれやすい） */
+  carryDestChance(spot) {
+    let p = D(this).chance ?? 0.3;
+    if (spot.dest === 'altar') {
+      const A = this.B.partAltar ?? {};
+      const NC = A.nearCarry ?? {};
+      const hero = this.exp.hero;
+      const at = spot.at ?? spot.target;
+      const d = chebyshev(at.x, at.y, hero.tx, hero.ty);
+      const near = NC.range ? Math.max(0, 1 - (d - 1) / NC.range) : 0;
+      const base = A.carryChance ?? 0.3;
+      p = Math.max(base, base + ((NC.chance ?? base) - base) * near);
+    }
+    return Math.min(0.95, p * this.carryChanceMul(spot.dest));
+  },
+
+  // ---------------- 運ばれた先の儀式：共通（2026-12-04） ----------------
+  /** その先の刻印があるか */
+  carryMarked(dest) {
+    const id = MARK[dest];
+    return Boolean(id && weakPct(this.p, id) > 0);
+  },
+
+  /** 刻印で、その先へ運ばれやすくなる倍率 */
+  carryChanceMul(dest) {
+    return this.carryMarked(dest) ? D(this).markCarry ?? 1.5 : 1;
+  },
+
+  /** この冒険で、その先へ運ばれた回数を数える（前の回数を返す） */
+  carryVisit(dest) {
+    const run = this.save.currentRun;
+    const v = (run.carryVisits ??= {});
+    const n = v[dest] ?? 0;
+    v[dest] = n + 1;
+    return n;
+  },
+
+  /** 2 回目からの、捧げる量の倍率 */
+  carryAgainMul(n) {
+    return Math.min(D(this).againMax ?? 3, 1 + (D(this).again ?? 0.35) * Math.max(0, n));
+  },
+
+  /**
+   * 儀式のはじまり：低い鐘・足もとの大きな紋・左右の光の柱・題。2 回目からは「前より深く」、刻印があれば、うずく
+   *   at：その先の画面の点（泉の水面・大釜の口・祭壇の上）
+   */
+  carryRiteOpen(dest, at, look, n, title) {
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const hy = this.head(hero).y;
+    const col = look?.color ?? '#ff9fd0';
+    this.emit('se', { id: 'riteToll', gain: 1 });
+    if (at) {
+      this.fx({ type: 'glyph', x: at.x, y: at.y + 40, style: 'heart', color: col, sub: '#ffd36b', r: 150, life: 3.4, spin: 1.4 });
+      for (let k = 0; k < 4; k++) this.fx({ type: 'ring', delay: 0.12 * k, x: at.x, y: at.y + 24, r: 70 + 46 * k, squash: 0.45, color: k % 2 ? '#ffd36b' : col, width: 6 - k, alpha: 0.9, life: 1.3 });
+      for (const dx of [-110, 110]) {
+        this.fx({ type: 'beam', delay: 0.25, from: { x: at.x + dx, y: at.y + 34 }, to: { x: at.x + dx, y: at.y - 260 }, color: col, width: 14, life: 1.8 });
+        this.fx({ type: 'beam', delay: 0.3, from: { x: at.x + dx, y: at.y + 34 }, to: { x: at.x + dx, y: at.y - 260 }, color: '#ffffff', width: 4, life: 1.6 });
+      }
+      this.fx({ type: 'burst', delay: 0.3, x: at.x, y: at.y - 200, shapes: ['heart', 'heartLine'], colors: [col, '#ffd6ec', '#ffffff'], count: 30, speed: [20, 70], size: [4, 9], life: 2.2, gravity: 70, glow: true });   // ハートの雨
+    }
+    this.fx({ type: 'wash', color: col, alpha: 0.28, mode: 'edge', life: 2.6, inSec: 0.3 });
+    this.fx({ type: 'callout', delay: 0.1, x: hb.x, y: hy - 196, text: title, color: '#ffd36b', size: 24, life: 2.8, wobble: 0.03 });
+    // 2026-12-04：文字が重ならないよう、何回目か・刻印は 1 行にまとめる
+    const sub = [n > 0 ? `${n + 1} 回目……前より深く（×${this.carryAgainMul(n).toFixed(2)}）` : '', this.carryMarked(dest) ? `刻印「${WEAKNESSES[MARK[dest]].label}」がうずく` : ''].filter(Boolean).join('・');
+    if (sub) this.fx({ type: 'callout', delay: 0.8, x: hb.x, y: hy - 228, text: sub, color: '#ff2d86', size: 17, life: 2.6 });
+  },
+
+  /** 刻印：はじめて運ばれた先で、永続の刻印が刻まれる（もう刻まれていれば、何もしない） */
+  carryBrand(dest, at = null, delay = 0.8) {
+    const id = MARK[dest];
+    if (!id || this.carryMarked(dest)) return false;
+    this.later(delay, () => {
+      if (this.defeated) return;
+      const W = WEAKNESSES[id];
+      this.emit('se', { id: 'riteBrand', gain: 1 });
+      if (at) {
+        this.fx({ type: 'glyph', x: at.x, y: at.y + 30, style: 'heart', color: W.color, sub: '#ffd36b', r: 120, life: 1.8, spin: 4 });
+        this.fx({ type: 'beam', from: { x: at.x, y: at.y + 20 }, to: { x: at.x, y: at.y - 300 }, color: '#ffd36b', width: 22, life: 1.2 });
+      }
+      const hb = this.body(this.exp.hero);
+      this.fx({ type: 'flow', from: at ?? hb, to: { x: hb.x, y: hb.y - 30 }, shapes: ['heart', 'star'], colors: [W.color, '#ffd36b', '#ffffff'], count: 24, size: [4, 9], life: 0.7, arc: 70, glow: true });
+      this.gainWeakness?.(id, W.fixedPct, { delay: 0.5 });
+      this.emit('log', 'girlNote', { text: `刻印「${W.label}」が刻まれた：${W.desc}` });
+    });
+    return true;
   },
 
   /** 行き先の見た目（泉・大釜・部位の祭壇） */
@@ -224,21 +318,28 @@ export const carryDestMethods = {
     const T = this.B.tile.size;
     const cp = this.spot(spot.at.x, spot.at.y);
     const turn = ex.turnCount ?? 0;
-    const rolls = C.rolls ?? 3;
+    // 2026-12-04：2 回目から深く・刻印で材料がひとつ多く、小さくされる時間が倍
+    const visit = this.carryVisit('cauldron');
+    const esc = this.carryAgainMul(visit);
+    const marked = this.carryMarked('cauldron');
+    const rolls = (C.rolls ?? 3) + (marked ? 1 : 0);
+    const shrinkT = (C.shrinkTurns ?? 6) * (marked ? 2 : 1);
     const gap = C.gapSec ?? 1.1;
     const total = 1.0 + gap * rolls + 1.2;
     const alive = () => !this.defeated && ex.units.includes(e);
     const say = (list) => { if (alive()) this.speak(e, pick(list)); };
     const hb = () => this.body(hero);
     const hy = () => this.head(hero).y;
-    run.shrinkUntil = Math.max(run.shrinkUntil ?? -1, turn + (C.shrinkTurns ?? 6));
+    run.shrinkUntil = Math.max(run.shrinkUntil ?? -1, turn + shrinkT);
     this.handleEvents(this.conditions.addStatus('pinned', 1), e, null);
     ex.holdBusy(total);   // 場面のあいだは、動けない（みんなを、いまのマスに留めて）
+    this.carryRiteOpen('cauldron', this.carryDestPoint('cauldron', spot), LOOK.cauldron, visit, '― 大釜の調合 ―　煮込まれて、溶かされる');
+    for (let k = 0; k * gap < total; k++) this.emit('se', { id: 'cauldronBoil', delay: 0.4 + gap * k, gain: 0.6 + 0.1 * Math.min(4, k) });
     // ①ぽちゃん
     this.fx({ type: 'ring', x: cp.x, y: cp.y - 10, r: 70, squash: 0.45, color: '#c9a6ff', width: 5, alpha: 0.9, life: 0.6 });
     this.fx({ type: 'burst', x: cp.x, y: cp.y - 20, shapes: ['bubble', 'dot'], colors: ['#9b6bff', '#c9a6ff', '#ffffff'], count: 26, speed: [80, 200], size: [4, 9], life: 0.8, gravity: 240 });
     this.fx({ type: 'callout', x: hb().x, y: hy() - 150, text: 'ぽちゃん……魔女の大釜に、浸けられた', color: '#c9a6ff', size: 28, life: 2.2, wobble: 0.04 });
-    this.fx({ type: 'callout', delay: 0.45, x: hb().x, y: hy() - 116, text: `材料を ${rolls} つ入れられて、体を変えられる（小さくされて ${C.shrinkTurns ?? 6} ターン）`, color: '#e8d8ff', size: 16, life: 2.6 });
+    this.fx({ type: 'callout', delay: 0.45, x: hb().x, y: hy() - 116, text: `材料を ${rolls} つ入れられて、体を変えられる（小さくされて ${shrinkT} ターン）`, color: '#e8d8ff', size: 16, life: 2.6 });
     this.emit('se', { id: 'slimePlant', gain: 0.9 });
     this.emit('se', { id: 'shrinkDown', delay: 0.4, gain: 0.9 });
     this.later(0.3, () => say(['はい、肩までつかって♡', 'あったかいでしょう？ ……お薬のお風呂よ', 'じっとしてて。……煮えるまで♡']));
@@ -251,7 +352,7 @@ export const carryDestMethods = {
     }
     // ②材料
     const ING = [
-      { name: 'ちいさくなる茸', color: '#ffb36b', text: 'ちぢんでいく……', fn: () => { run.shrinkUntil = Math.max(run.shrinkUntil ?? -1, turn + (C.shrinkTurns ?? 6) + 2); } },
+      { name: 'ちいさくなる茸', color: '#ffb36b', text: 'ちぢんでいく……', fn: () => { run.shrinkUntil = Math.max(run.shrinkUntil ?? -1, turn + shrinkT + 2); } },
       { name: '惚れ薬', color: '#ff4fa3', text: 'くらっ……彼女から、目が離せない', fn: () => this.handleEvents(this.conditions.addStatus('charmed', 1), e, null) },
       { name: '弱点の見える露', color: '#ff3fa0', text: '弱いところが、透けて見える……', fn: () => this.handleEvents(this.conditions.addStatus('weakExposed', 4), e, null) },
       { name: '我慢ほどきの粉', color: '#c9a6ff', text: '我慢が、ほどけていく……', fn: () => this.handleEvents(this.conditions.addStatus('manaLeak', 4), e, null) },
@@ -275,7 +376,7 @@ export const carryDestMethods = {
           this.emit('se', { id: 'shrinkDown', delay: 0.4, gain: 0.6 });
           this.later(0.4, () => { if (!this.defeated) g.fn(); });
           // 2026-12-02：材料といっしょに、経験値が大釜へ溶かされる（捧げもの）
-          this.later(0.6, () => { if (!this.defeated) this.cauldronPour(e, spot, C.pourDrops ?? 2); });
+          this.later(0.6, () => { if (!this.defeated) this.cauldronPour(e, spot, (C.pourDrops ?? 2) * esc); });
         });
         if (i === 0) this.later(0.5, () => say(['まずは、これ♡', 'ひとつめ……どこが変わるかしら♡']));
         else if (i === rolls - 1) this.later(0.5, () => say(['仕上げに、これ♡', '最後のひとつまみ……♡']));
@@ -289,11 +390,17 @@ export const carryDestMethods = {
       this.fx({ type: 'wash', color: '#9b6bff', alpha: 0.22, mode: 'edge', life: 1.6, inSec: 0.15 });
       this.fx({ type: 'callout', x: h.x, y: hy() - 150, text: 'ぐつぐつ……できあがり♡', color: '#ff9fd0', size: 30, life: 2.0, wobble: 0.05 });
       this.emit('se', { id: 'heartBurst', gain: 0.9 });
-      this.cauldronPour(e, spot, C.finalDrops ?? 4, { final: true });   // 2026-12-02：とろけた経験値は、ぜんぶ大釜へ（床にはこぼさない）
+      this.cauldronBrand?.(spot, cp);
+      this.cauldronPour(e, spot, (C.finalDrops ?? 4) * esc, { final: true });   // 2026-12-02：とろけた経験値は、ぜんぶ大釜へ（床にはこぼさない）
       this.later(0.5, () => say(['あら、ずいぶん素直な体になったわね♡', 'よく煮えました♡ ……大釜が、あなたの味でいっぱい', 'ちいさくて、とろとろ。……かわいい♡']));
       if (limit) this.later(1.3, () => this.carryLimitClimax(e, 'cauldron', spot));   // 限界：そのまま、大釜のそばで果てさせられる
     });
-    this.emit('log', 'girlNote', { text: `${e.name}に、魔女の大釜まで運ばれて、浸けられた（小さくされ、材料を ${rolls} つ入れられて体を変えられ、経験値を大釜に溶かされた）` });
+    this.emit('log', 'girlNote', { text: `${visit ? `${visit + 1} 回目。` : ''}${e.name}に、魔女の大釜まで運ばれて、浸けられた（小さくされ、材料を ${rolls} つ入れられて体を変えられ、経験値を大釜に溶かされた）` });
+  },
+
+  /** 大釜の刻印（できあがりのとき） */
+  cauldronBrand(spot, cp) {
+    return this.carryBrand('cauldron', cp, 0.9);
   },
 
   // ---------------- 行き先の印・捧げもの（2026-12-02） ----------------
@@ -330,7 +437,7 @@ export const carryDestMethods = {
     const at = spot.at ?? spot;
     const key = `${at.x},${at.y}`;
     const C = D(this).cauldron ?? {};
-    const need = Math.max(1, Math.round(this.expForLevels(this.spillLevels()) * (C.summonDrops ?? 16)));
+    const need = Math.max(1, Math.round(this.expForLevels(this.spillLevels()) * (C.summonDrops ?? 16) * (this.carryMarked('cauldron') ? 0.7 : 1)));   // 2026-12-04：刻印で、満ちるのが早い
     const pot = (run.cauldronPots.pots[key] ??= { x: at.x, y: at.y, exp: 0, need });
     pot.need = need;
     return pot;

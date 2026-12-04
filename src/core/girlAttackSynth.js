@@ -467,6 +467,31 @@ export const GIRL_ATTACK_SYNTH = {
     bubble(rig, { start: 0.42, f: 220, rise: 2.4, gain: 0.14 });
     slosh(rig, { start: 0.42, dur: 0.3, count: 10 + Math.round(8 * p), lo: 300, hi: 1800, gain: 0.06, dense: 0.6 });
   },
+  // ---- 運ばれた先の儀式（2026-12-04） ----
+  // 儀式のはじまり：低く甘い鐘が、ゆっくり 2 つ。下がっていく和音と、どくん、どくん（逃げられない場所に着いた）
+  riteToll(rig) {
+    [[392, 0], [330, 0.55]].forEach(([f, s]) => {
+      chime(rig, { f, start: s, dur: 2.2, gain: 0.09, bright: 0.7 });
+      tone(rig, { type: 'sine', f0: f / 2, f1: f / 2 * 0.99, start: s, dur: 1.8, gain: 0.07, attack: 0.01 });
+    });
+    [523, 466, 392].forEach((f, i) => vib(rig, { type: 'triangle', f0: f, start: 0.2 + 0.15 * i, dur: 1.6, gain: 0.025, attack: 0.4, vibHz: 4.5, vibDepth: 6, release: 0.8 }));
+    heartbeat(rig, { start: 1.2, gain: 0.32 });
+    heartbeat(rig, { start: 1.62, gain: 0.26 });
+  },
+  // 大釜が煮える：ごぼっ、ごぼごぼ……重く、粘る泡
+  cauldronBoil(rig) {
+    noise(rig, { filter: 'lowpass', f0: 180, f1: 320, q: 1.2, dur: 0.9, gain: 0.09, attack: 0.25 });
+    for (let i = 0; i < 9; i++) bubble(rig, { start: 0.05 + 0.09 * i + 0.04 * Math.random(), f: jit(160 + 60 * (i % 4), 0.25), rise: 2.6, gain: 0.09 });
+    slosh(rig, { start: 0.2, dur: 0.6, count: 10, lo: 180, hi: 900, gain: 0.05, dense: 0.7 });
+  },
+  // 刻印：じゅっ……と焼きつくような甘い光。上がっていく鈴と、深い鼓動（もう消えない）
+  riteBrand(rig) {
+    noise(rig, { filter: 'highpass', f0: 3000, f1: 5200, q: 0.7, dur: 0.5, gain: 0.05, attack: 0.02 });
+    noise(rig, { filter: 'bandpass', f0: 900, f1: 400, q: 1.4, dur: 0.6, gain: 0.06, attack: 0.05 });
+    [784, 988, 1175, 1568].forEach((f, i) => chime(rig, { f, start: 0.12 + 0.11 * i, dur: 1.4, gain: 0.045, bright: 1.3 }));
+    heartbeat(rig, { start: 0.7, gain: 0.45 });
+    heartbeat(rig, { start: 1.1, gain: 0.35 });
+  },
   // 雫が這う：ずるっ、にちゃ
   slimeCrawl(rig) {
     noise(rig, { filter: 'bandpass', f0: jit(400), f1: jit(700), q: 3, dur: 0.22, gain: 0.07, attack: 0.08 });

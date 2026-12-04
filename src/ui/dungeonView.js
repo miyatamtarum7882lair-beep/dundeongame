@@ -31,6 +31,7 @@ import { GCLOCK_FACE_H } from './clock3d.js';
 import { kitchenRoomAt, kitchenStoveAt, drawCounterPersp, COUNTER_H } from './kitchen3d.js';
 import { drawBrothelWallPersp, drawRoomDoorPersp } from './brothel3d.js';
 import { drawStairPersp, drawPitPersp, shadeBoxPersp, drawLadderPersp, paintLevelShade } from './levels3d.js';
+import { drawLandmarksRow } from './landmarks3d.js';
 import { drawKissStatuePersp } from './statue3d.js';
 import { drawHeroDollPersp, drawRitualCircle } from './magic3d.js';
 import { hasLevels, levelAt, levelH, stairAt, liftAt, standTop, climbOk } from '../dungeon/levels.js';
@@ -1126,9 +1127,10 @@ export class DungeonView {
       for (const hl of chandeliersOf(map)) rows2d.add(hl.cy);
     }
     const glFlush = () => { if (glWalls) glSceneFlush(g); };
+    const lmRow = (gg, y) => { if (map.landmarks?.length) drawLandmarksRow(gg, persp, map, y, camX, camYt, T, levelH(map, PC), time, this.heroPos); };   // ステージの名所の飾り（2026-12-04。ui/landmarks3d.js）
     for (let y = ya; y <= yb + 1; y++) {
-      if (meadow) { this.levelsRowPersp(gm, map, exp, y, xa, xb, camX, camYt, time, 'meadow'); this.meadowRowPersp(gm, map, exp, y, xa, xb, rows.get(y), cam, time, camX, camY, wallAlpha); continue; }   // 高台・窪地（2026-12-02）
-      if (city) { this.levelsRowPersp(gm, map, exp, y, xa, xb, camX, camYt, time, 'city', cityT); this.cityRowPersp(gm, map, exp, y, xa, xb, rows.get(y), cam, time, camX, camY, wallAlpha, cityT); continue; }
+      if (meadow) { this.levelsRowPersp(gm, map, exp, y, xa, xb, camX, camYt, time, 'meadow'); lmRow(gm, y); this.meadowRowPersp(gm, map, exp, y, xa, xb, rows.get(y), cam, time, camX, camY, wallAlpha); continue; }   // 高台・窪地（2026-12-02）
+      if (city) { this.levelsRowPersp(gm, map, exp, y, xa, xb, camX, camYt, time, 'city', cityT); lmRow(gm, y); this.cityRowPersp(gm, map, exp, y, xa, xb, rows.get(y), cam, time, camX, camY, wallAlpha, cityT); continue; }
       if (mansion) {
         // 屋敷：壁・置き物（カメラから遠い列から）→ こぼれ・キャラ
         // 高い床（回廊・高台。2026-12-02）：一段上がった床の箱。手前と横（低い側）に段の面
@@ -1158,6 +1160,7 @@ export class DungeonView {
           if (map.deco[i] === DECO.TABLE) { this.teaTablePersp(gm, map, x, y, cam, time, wallAlpha(i), !map.visible[i]); continue; }
           drawMansionPersp(this, gm, map, exp, x, y, T, persp, cam, { time, alpha: wallAlpha(i), dim: !map.visible[i], WH: PC.mansionWallH ?? 120, base: levelAt(map, x, y) > 0 ? levelH(map, PC) : 0 });
         }
+        lmRow(gm, y);
         this.unitsPersp(gm, exp, rows.get(y), camX, camY, time, y);
         this.chandelierPersp(gm, map, y, camX, camYt, time, PC.mansionWallH ?? 184);   // 部屋のシャンデリア（2026-12-03）
         continue;
@@ -1192,6 +1195,7 @@ export class DungeonView {
           if (y < map.h && map.explored[i] && map.tiles[i] !== TILE.WALL && map.deco[i] === DECO.ROOMDOOR) glFlush(), drawRoomDoorPersp(g, x, y, T, persp, cam, { alpha: wallAlpha(i), dim: !map.visible[i] });
         }
       }
+      lmRow(gm, y);
       if (rows2d.has(y)) glFlush();
       this.unitsPersp(g, exp, rows.get(y), camX, camY, time, y);
       this.chandelierPersp(g, map, y, camX, camYt, time, WH);   // 天井の高い広間のシャンデリア（2026-12-02）

@@ -353,6 +353,12 @@ export const trapHarvestMethods = {
     const dy = hero.ty - s.ty;
     const d = Math.max(Math.abs(dx), Math.abs(dy));
     if (d < 1 || d > (S.range ?? 4)) return false;
+    // 2026-12-04：肖像画は、絵の向いている正面（南）の扇（左右 45 度）だけ。横や後ろからは撃たれない
+    if (s.prop?.portrait) {
+      if (dy < 1 || Math.abs(dx) > dy) return false;
+      for (let i = 1; i < d; i++) if (!this.exp.map.isWalkable(s.tx + Math.round((dx * i) / d), s.ty + Math.round((dy * i) / d))) return false;
+      return this.exp.map.isVisible?.(s.tx, s.ty) ?? true;
+    }
     if (dx && dy && Math.abs(dx) !== Math.abs(dy)) return false;
     const sx = Math.sign(dx);
     const sy = Math.sign(dy);
@@ -412,6 +418,7 @@ export const trapHarvestMethods = {
   statueKissHit(e, s) {
     const S = H(this).statue ?? {};
     const n = this.addStatueMark(s);
+    this.emit('screenKissMark', { n: n >= (S.markMax ?? 6) ? 2 : 1, scale: 1.6 });   // 2026-12-04：画面に、キスマーク
     const hero = this.exp.hero;
     const hb = this.body(hero);
     this.fx({ type: 'ring', ...this.feetAt(hero), r: 46 + 6 * n, squash: 0.45, color: '#ff4f7a', width: 4, alpha: 0.85, life: 0.8 });

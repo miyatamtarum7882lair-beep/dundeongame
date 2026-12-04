@@ -307,11 +307,13 @@ export const B = deepFreeze(withStage1Rework({
   // 階に長くいると：warnTurn で「これ以上いると危ない」と知らせ、階段の場所が分かる（explore.revealStairsTurns）。
   //   それまで援軍は calmMul 倍の間隔（かなり抑える）。surgeTurn からは surgeMul 倍の間隔で、maxEnemies も +surgeMaxAdd
   //   bigTurn で、階段からエリートの大物が追ってくる（主人公の居場所を知っている）
-  floorPressure: { warnTurn: 160, surgeTurn: 180, calmMul: 3, surgeMul: 0.3, surgeMaxAdd: 6, bigTurn: 220, bigLevelAdd: 10 },
+  // 2026-12-04：援軍の間隔を 1.5 倍にしたので、長居したあとの surgeMul は 0.3 → 0.2（長居の速さは、前と同じ）
+  floorPressure: { warnTurn: 160, surgeTurn: 180, calmMul: 3, surgeMul: 0.2, surgeMaxAdd: 6, bigTurn: 220, bigLevelAdd: 10 },
   // 敵を段階的に出す（2026-12-04。dungeon/floorWaves.js）：階の始めは、ふつうの子の holdRate（主人公から遠い子から）と強敵を待たせる（minStart 人は最初からいる）。
   //   every ターンごとに perWave 人ずつ、見えない所から入ってくる（minPathDist 歩より遠く）。強敵は strongAfter ターンから、1 回に 1 人。
   //   拘束・絶頂・余韻のあいだは来ない。待っている子がいるあいだは、援軍（reinforce）は来ない。ステージごとに balance.stages[id].floorWaves で上書き
-  floorWaves: { enabled: true, holdRate: 0.4, minStart: 3, every: 14, perWave: 2, strongAfter: 45, holdStrong: true, minPathDist: 9 },
+  // 2026-12-04：湧くまでを長く（前は every 14・strongAfter 45）
+  floorWaves: { enabled: true, holdRate: 0.4, minStart: 3, every: 22, perWave: 2, strongAfter: 70, holdStrong: true, minPathDist: 9 },
   // その階でいちばん経験値を吸った子は、階段を降りても匂いを追ってくる（delayTurns ターン後、来た階段から。レベル +levelAdd）。
   //   minDrain：これ以上吸っていないと追ってこない（呪い「見張られの首輪」なら必ず・早く）
   pursuer: { minDrain: 1, delayTurns: 14, collarDelay: 5, levelAdd: 4 },
@@ -383,7 +385,8 @@ export const B = deepFreeze(withStage1Rework({
   //   chance：階に置く確率・max：数（その階の子の部位から選ぶ）／carryChance：運ぶ予告の確率・ownPrefer：自分の部位の祭壇を選ぶ割合
   //   beats・gapSec：責められる回数と間・pourDrops：1 回ごとに祭壇へ捧げる経験値（こぼれ何つぶん）・finalDrops：最後に捧げる分
   //   weakPct：刻まれる「◯◯に弱い」の %・boost：その部位の子が強くなる倍率（1 人 1 回）・offerPts：捧げるたびに、その部位の子のウェブ
-  partAltar: { chance: 0.75, max: 2, carryChance: 0.3, ownPrefer: 0.7, beats: 3, gapSec: 1.0, pourDrops: 2, finalDrops: 3, weakPct: 6, boost: 1.15, offerPts: { charm: 1, cruel: 1, tease: 1 } },
+  //   2026-12-04：大きく（前は beats 3・finalDrops 3・weakPct 6・boost 1.15）。nearCarry：祭壇の近く（range マス以内）では運ばれやすい
+  partAltar: { chance: 0.75, max: 2, carryChance: 0.3, ownPrefer: 0.7, beats: 5, gapSec: 0.9, pourDrops: 2, finalDrops: 5, weakPct: 10, boost: 1.2, offerPts: { charm: 2, cruel: 2, tease: 2 }, nearCarry: { range: 5, chance: 0.7 } },
   // スキルウェブの中央「完全体の力」（2026-12-01。battle/combatWebCore.js・data/webCores.js）
   //   trophy：果てた回数を数えるだけ（吸う量は burst.habit の負けぐせ）／nickname：当たると chance で呼び名・同じ系統の子の吸う量 ×mul（その階のあいだ）
   //   audience：range マス以内の子が steps 歩寄って見物・1 人ごとに吸う量 +per（max まで）・見ていた子のウェブ +web
@@ -410,6 +413,9 @@ export const B = deepFreeze(withStage1Rework({
     // 2026-12-03：大きな立体構造（dungeon/terrainRelief.js）。chance：階に置く確率・min〜max：数・weights：種類ごとの出やすさ（ステージごと）
     //   2026-12-03：高低差をかなり大きく（1 階ぶん＝ 4 段）。imperial 大階段（踊り場と回廊）・loft 梯子のロフトを足し、数も増やした。mansion：屋敷（部屋の置き物より先に置く）
     structures: {
+      // 2026-12-04：ステージごとの名所（その階に 1 つ。terrainRelief.js の BUILD・ui/landmarks3d.js の飾り）
+      landmark: { dungeon: 'tower', meadow: 'cliff', district: 'neonDeck', brothel: 'showStage', mansion: 'canopy' },
+      landmarkChance: 1,
       chance: { dungeon: 1, meadow: 1, district: 0.95, brothel: 0.95, mansion: 1 },
       min: { dungeon: 3, meadow: 3, district: 2, brothel: 3, mansion: 4 },
       max: { dungeon: 5, meadow: 5, district: 4, brothel: 4, mansion: 7 },
@@ -475,11 +481,16 @@ export const B = deepFreeze(withStage1Rework({
   //   chance：大釜の予告の確率（泉は fountain.carryChance）／stepSec・maxSec：運ぶ速さ（距離の上限は無し。長い道のりは maxSec 秒に収まるよう速く。2026-12-01）
   //   cauldron：魔女の大釜（shrinkTurns・rolls くじの回数・spill）
   carryDest: {
+    // 2026-12-04：運ばれた先の刻印（data/weaknesses.js の fountainMark・cauldronMark・altarMark。一度だけ・永続）と、2 回目からの深まり
+    //   markCarry：刻印があると、その先へ運ばれる確率の倍率／again：その冒険で同じ先へ運ばれた回数 1 回ごとの、捧げる量の上乗せ（0.35 なら +35%）
+    //   againMax：上乗せの上限（倍率）
+    markCarry: 1.5, again: 0.35, againMax: 3,
     chance: 0.3, stepSec: 0.28, maxSec: 4,   // 2026-12-01：距離の上限（seek・steps）は無し。長い道のりは、全体が maxSec 秒に収まるよう速く歩く
     prefer: { milkMama: 'cauldron', oldFox: 'cauldron', bustFox: 'fountain', peonyFox: 'fountain' },
     // 2026-12-02：pourDrops：材料のたびに大釜へ溶かす経験値（こぼれ何つぶん）・finalDrops：できあがりで溶かす分（床にはこぼさない）
     //   summonDrops：大釜に溜まった経験値がこれだけ（こぼれ何つぶん）になると、研究室の真ん中の魔法陣から召喚（species から。levelAdd・boost・エリートの能力 traits）
-    cauldron: { shrinkTurns: 6, rolls: 3, pourDrops: 2, finalDrops: 4, summonDrops: 16, summon: { species: ['glassSaint', 'headMaid', 'oldFox', 'milkMama', 'smugAngel'], levelAdd: 8, boost: 1.3, traits: 2 } }
+    //   2026-12-04：大きく（前は rolls 3・finalDrops 4・summonDrops 16）
+    cauldron: { shrinkTurns: 6, rolls: 4, pourDrops: 2, finalDrops: 6, summonDrops: 12, summon: { species: ['glassSaint', 'headMaid', 'oldFox', 'milkMama', 'smugAngel'], levelAdd: 8, boost: 1.3, traits: 2 } }
   },
   // ドレインスライムの呪文（2026-12-01。battle/combatDrainSlime.js）：魔女（casters）が、主人公の体内にスライムを植えつける
   //   chance・range・cdTurns：唱える／turns：大噴出までのターン／expPerTurn：毎ターン吸う経験値（こぼれ 1 つぶんの割合）／everyStat・stat：能力を吸う間と量
@@ -526,7 +537,9 @@ export const B = deepFreeze(withStage1Rework({
     offerPts: { charm: 1, cruel: 1, tease: 1 }, statMul: 4, pieceMul: 6,
     carriers: ['milkMama', 'bustFox', 'peonyFox', 'oldFox', 'headMaid', 'hoseOnee', 'tamer'], carryChance: 0.3, stepSec: 0.28, maxSec: 4, cdTurns: 8,   // 2026-12-01：距離の上限は無し
     // 2026-12-01：大きく（前は 4 拍・2 つぶん・最後だけ能力）。statPulses：能力も絞る拍・piece：最後に技能かノードも・boost：泉が満ちると、その階の子が強くなる・density・soakTurns（ずぶ濡れ）
-    squeeze: { pulses: 6, gap: 0.6, drops: 3, mpRate: 0.08, statPulses: [2, 5], piece: true, boost: 1.1, density: 150, soakTurns: 4, stat: { rp: { rate: 0.12, min: 20 }, mpMax: { rate: 0.15, min: 1 }, guard: { rate: 0.2, min: 1 }, resist: { flat: 10 } } }
+    //   2026-12-04：大きく（前は pulses 6・drops 3・boost 1.1）。markDrip：刻印「泉の捧げ癖」があると、泉の markRange マス以内で毎ターンしたたる つぶん
+    markDrip: 1, markRange: 2,
+    squeeze: { pulses: 8, gap: 0.55, drops: 4, mpRate: 0.08, statPulses: [2, 5, 7], piece: true, boost: 1.15, density: 150, soakTurns: 4, stat: { rp: { rate: 0.12, min: 20 }, mpMax: { rate: 0.15, min: 1 }, guard: { rate: 0.2, min: 1 }, resist: { flat: 10 } } }
   },
   // レリック（data/relics.js・battle/relicSystem.js。2026-11-24）：宝箱（chestChance で 1 階に 1 つ）を開けると、offer 個から 1 つ選ぶ
   //   cursedChance：候補に呪い（代償つき）が 1 つ混ざる確率。trinketMax・cursedMax：同じ物を重ねられる数（技能のものは、その max）
@@ -2140,7 +2153,7 @@ export const B = deepFreeze(withStage1Rework({
         treeScatter: 0.03,       // 野原の中に、ぽつんと立つ木
         enemiesPerFloor: { min: 4, max: 6, perFloor: 0.5 },
         packSize: { min: 1, max: 3 },
-        reinforce: { everyTurns: 26, maxEnemies: 8, minPathDist: 10 },
+        reinforce: { everyTurns: 39, maxEnemies: 8, minPathDist: 10 },
         aggroRange: 14           // 見通しがいいので、遠くからでも気づかれる
       },
       // 草むら：奥は seeRange マス以内に来ないと見えない（隠れている敵も）。主人公が入っていると、敵が気づく距離が hideAggro まで縮む
@@ -2221,7 +2234,7 @@ export const B = deepFreeze(withStage1Rework({
         roomLit: true,
         enemiesPerFloor: { min: 6, max: 8, perFloor: 0.25 },
         packSize: { min: 2, max: 3 },
-        reinforce: { everyTurns: 12, maxEnemies: 12, minPathDist: 9 },
+        reinforce: { everyTurns: 18, maxEnemies: 12, minPathDist: 9 },
         aggroRange: 12
       },
       // 街区（districtTerrains.js）：階段で 2 枚の札から選ぶ（1 階はくじ）。dungeon：その街区だけの地形・視界の上書き
@@ -2270,7 +2283,7 @@ export const B = deepFreeze(withStage1Rework({
         key: { weight: 1, nightTurns: 100, label: '鍵を持つ子', icon: '🔑', desc: 'どこかの子が、出口の鍵を持っている。その子を倒すと、出口が開く' },
         lamp: { weight: 1, nightTurns: 80, label: '遠くの灯り', icon: '✦', desc: '出口は、はじめから見えている。ただし、いちばん遠く' }
       },
-      night: { turns: 50, levelAdd: 6, reinforceEvery: 8 },
+      night: { turns: 50, levelAdd: 6, reinforceEvery: 12 },
       // 賭けのイベント（マップ上。1 つの階に perFloor 個、種類は重ならない）。近づくと、得るものと危険が出る
       gambles: {
         perFloor: [1, 2], minDist: 10, apart: 10, noticeRange: 3,
@@ -2305,7 +2318,7 @@ export const B = deepFreeze(withStage1Rework({
       // 2026-12-04：屋敷は広いので、階段の場所が早く分かる（revealStairsTurns。ほかのステージは explore.revealStairsTurns）・長居の締めつけ（警告・敵がよく湧く・大物）が遅い（pressureMul 倍のターン）
       //   段階的に出す（floorWaves）：強敵が入ってくるのも遅い
       revealStairsTurns: 50, pressureMul: 1.6,
-      floorWaves: { every: 16, strongAfter: 110 },
+      floorWaves: { every: 24, strongAfter: 150 },   // 2026-12-04：前は every 16・strongAfter 110
       // 部屋のしくみ（battle/combatMansion.js）
       //   noboseMax：のぼせの満タン（大浴場の湯気の 1 歩で +1。湯気の外で 1 ターン noboseCool 下がる）・noboseTurns：湯あたりで動けない・noboseLure：気づく子
       //   runeCool：魔法陣が効くまでの間・runeShrink：小さくなるターン・runeDensity：経験値の濃さ／toriiFoxChance：鳥居で狐のそばへ化かされる
@@ -2363,7 +2376,7 @@ export const B = deepFreeze(withStage1Rework({
         extraCorridorRate: 0.35,
         enemiesPerFloor: { min: 7, max: 9, perFloor: 0.4 },   // 部屋が多いので、大娼館より少し多め（2026-12-03：広くなったぶん +2）
         packSize: { min: 1, max: 2 },
-        reinforce: { everyTurns: 26, maxEnemies: 10, minPathDist: 10 },
+        reinforce: { everyTurns: 39, maxEnemies: 10, minPathDist: 10 },
         aggroRange: 9
       }
     },
@@ -2388,7 +2401,7 @@ export const B = deepFreeze(withStage1Rework({
         extraCorridorRate: 0.35,
         enemiesPerFloor: { min: 4, max: 6, perFloor: 0.3 },
         packSize: { min: 1, max: 2 },
-        reinforce: { everyTurns: 24, maxEnemies: 10, minPathDist: 10 },
+        reinforce: { everyTurns: 36, maxEnemies: 10, minPathDist: 10 },
         aggroRange: 10
       },
       climaxFee: 0.25,           // お代：果てるたびに、持っているお金のこれだけ
@@ -2428,7 +2441,7 @@ export const B = deepFreeze(withStage1Rework({
     relatedPackChance: 0.4,           // 群れの仲間が、頭と関連のある敵（enemyGroups.js）になる確率
     packRadius: 2,
     // 時間がたつと、見えない所から敵が増える（maxEnemies まで）
-    reinforce: { everyTurns: 30, maxEnemies: 7, minPathDist: 10 },
+    reinforce: { everyTurns: 45, maxEnemies: 7, minPathDist: 10 },
     // 拘束されると、声を聞きつけた敵が見えない所から来る。bindAggroRange 以内の敵も気づいて寄ってくる
     bindCall: { chance: 0.25, min: 1, max: 1, cooldownTurns: 40, minPathDist: 5, maxPathDist: 12 },   // 拘束の声を聞きつけて来る子（chance で 1 人。来たら cooldownTurns は来ない）
     bindAggroRange: 18,

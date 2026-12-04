@@ -13,37 +13,42 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 /** 部位ごとの見た目・言葉・音 */
 export const ALTAR_LOOK = {
   bust: {
-    label: 'おっぱいの祭壇', color: '#ff7bb5', glyph: 'bust', se: ['pafuDrain', 'bustRub'],
+    label: 'おっぱいの祭壇', color: '#ff7bb5', glyph: 'bust', se: ['pafuDrain', 'bustRub'], motion: 'smother',
+    beatLines: ['ほら、祭壇の上で、もっと沈んで♡', 'みんなに見られながら埋もれるの、どんな気分？', '息、苦しい？ ……でも、離れたくないって顔♡'],
     ready: '「おっぱいの祭壇へ、行こっか♡」抱え上げる構え', laid: 'おっぱいの祭壇に、寝かされた',
-    beats: ['むにゅう……顔ごと、谷間に沈められる', 'ぎゅうっ……左右から、挟みつぶされる', 'たぷん、たぷん……息まで、おっぱいの匂い'],
+    beats: ['むにゅう……顔ごと、谷間に沈められる', 'ぎゅうっ……左右から、挟みつぶされる', 'たぷん、たぷん……息まで、おっぱいの匂い', 'ぎゅむっ……谷間の奥で、経験値がしぼられる', 'ふにゅ……沈んだまま、捧げさせられる'],
     lines: ['ここはね、おっぱいに負けた人の祭壇なの♡', 'ほーら、祭壇の上で、いっぱい埋もれよ？', 'おっぱいに、捧げものしましょうね♡'],
     done: ['祭壇が、あなたの味でいっぱい♡ ……おっぱい、もっと好きになったね？', 'もう、おっぱい見ただけで、こぼれちゃう体♡']
   },
   foot: {
-    label: '足の祭壇', color: '#3fc9c0', glyph: 'foot', se: ['soleStep', 'thighSquish'],
+    label: '足の祭壇', color: '#3fc9c0', glyph: 'foot', se: ['soleStep', 'thighSquish'], motion: 'press',
+    beatLines: ['踏まれて、こぼして……ほんと、なさけない♡', 'もっと踏んでほしいんでしょ？ 祭壇の上だもん♡', 'ほら、足の裏に、ありがとうは？'],
     ready: '「足の祭壇まで、運んであげる♡」抱え上げる構え', laid: '足の祭壇に、寝かされた',
-    beats: ['ぐりっ……足の裏で、踏みしめられる', 'すりすり……つま先で、なぞられる', 'むぎゅ……太ももで、きつく挟まれる'],
+    beats: ['ぐりっ……足の裏で、踏みしめられる', 'すりすり……つま先で、なぞられる', 'むぎゅ……太ももで、きつく挟まれる', 'ぐい……かかとで、ねじこまれる', 'ぺたん……顔の上に、足の裏'],
     lines: ['足に負ける人は、ここで踏まれるの♡', '祭壇の上なら、いくら踏んでもいいんだって♡', 'はい、足もとに捧げて？'],
     done: ['足の祭壇、ごちそうさま♡ ……踏まれるの、癖になったでしょ', 'もう、足音だけで、とろけちゃうね♡']
   },
   hip: {
-    label: 'お尻の祭壇', color: '#a35cff', glyph: 'hip', se: ['hipBounce', 'bindHeavy'],
+    label: 'お尻の祭壇', color: '#a35cff', glyph: 'hip', se: ['hipBounce', 'bindHeavy'], motion: 'grind',
+    beatLines: ['重い？ ……ふふ、下になるのが似合ってる♡', 'お尻の下で、捧げものしようね♡', '動けないでしょ？ 祭壇の上なんだから♡'],
     ready: '「お尻の祭壇へ、ご招待♡」抱え上げる構え', laid: 'お尻の祭壇に、寝かされた',
-    beats: ['どすん……お尻で、乗っかられる', 'ぐり、ぐり……重みで、押しつぶされる', 'ぷるん……顔の上で、揺らされる'],
+    beats: ['どすん……お尻で、乗っかられる', 'ぐり、ぐり……重みで、押しつぶされる', 'ぷるん……顔の上で、揺らされる', 'ずしっ……体ごと、敷きつぶされる', 'すりすり……お尻で、こね回される'],
     lines: ['お尻の祭壇はね、敷かれる人のためのものなの♡', 'ちゃんと下になって？ ……祭壇なんだから', 'お尻に、ぜんぶ捧げようね♡'],
     done: ['お尻の祭壇、いっぱいになった♡ ……敷かれるのが、似合う体', 'もう、座られただけで、こぼれちゃうね♡']
   },
   mouth: {
-    label: '唇の祭壇', color: '#e0314f', glyph: 'mouth', se: ['deepDrainKiss', 'kissAir'],
+    label: '唇の祭壇', color: '#e0314f', glyph: 'mouth', se: ['deepDrainKiss', 'kissAir'], motion: 'suck',
+    beatLines: ['んー……っ、ぷは♡ まだ、吸えるね', 'みんなの前で、こんなに深いキス……恥ずかしいね♡', '唇、離さないよ？ ……祭壇が満ちるまで'],
     ready: '「唇の祭壇で、ちゅーしよ♡」抱え上げる構え', laid: '唇の祭壇に、寝かされた',
-    beats: ['ちゅう……っ、深く、吸いつかれる', 'ちゅ、ちゅ、ちゅ……顔じゅうに、口づけ', 'んむ……息ごと、吸い出される'],
+    beats: ['ちゅう……っ、深く、吸いつかれる', 'ちゅ、ちゅ、ちゅ……顔じゅうに、口づけ', 'んむ……息ごと、吸い出される', 'ちゅるっ……舌まで、からめとられる', 'ちゅうう……経験値ごと、吸い上げられる'],
     lines: ['唇の祭壇……キスに負けた人の、捧げ場所♡', '祭壇の上で、いちばん深いキス、しよ？', '唇に、ぜんぶ吸わせて♡'],
     done: ['唇の祭壇、ごちそうさま♡ ……もう、キスなしじゃいられないね', 'ほら、唇を見ただけで、こぼれそう♡']
   },
   hand: {
-    label: 'おてての祭壇', color: '#ff8a6b', glyph: 'hand', se: ['pamperPat', 'bustRub'],
+    label: 'おてての祭壇', color: '#ff8a6b', glyph: 'hand', se: ['pamperPat', 'bustRub'], motion: 'caress',
+    beatLines: ['いい子いい子♡ ……ほら、またこぼれた', 'おててだけで、こんなにされちゃうんだ♡', 'みんな見てるよ？ 甘やかされて、とろけてるとこ♡'],
     ready: '「おてての祭壇で、いい子いい子♡」抱え上げる構え', laid: 'おてての祭壇に、寝かされた',
-    beats: ['なでなで……頭から、とろかされる', 'しこ、しこ……やさしく、しごかれる', 'きゅっ……指で、つかまえられる'],
+    beats: ['なでなで……頭から、とろかされる', 'しこ、しこ……やさしく、しごかれる', 'きゅっ……指で、つかまえられる', 'しこしこしこ……速く、やさしく', 'なでなで……逃げる気まで、撫で消される'],
     lines: ['おてての祭壇はね、甘やかされたい人のための場所♡', 'はーい、祭壇の上で、いい子にしてようね♡', 'おててに、ぜんぶ預けて？'],
     done: ['おてての祭壇、いっぱい♡ ……撫でられるだけで、出ちゃう体', 'いい子いい子♡ ……もう、手のひらから逃げられないね']
   }
@@ -89,7 +94,12 @@ export const partAltarMethods = {
     const ex = this.exp;
     const hero = ex.hero;
     const ap = this.carryDestPoint('altar', spot);
-    const beats = C.beats ?? 3;
+    // 2026-12-04：2 回目から深く・刻印で 2 回多く、刻まれる弱さが倍。その子の部位の一枚絵が迫る
+    const visit = this.carryVisit?.('altar') ?? 0;
+    const esc = this.carryAgainMul?.(visit) ?? 1;
+    const marked = this.carryMarked?.('altar');
+    const beats = (C.beats ?? 3) + (marked ? 2 : 0);
+    const weak = (C.weakPct ?? 6) * (marked ? 2 : 1);
     const gap = C.gapSec ?? 1.0;
     const total = 0.9 + gap * beats + 1.2;
     const alive = () => !this.defeated && ex.units.includes(e);
@@ -102,8 +112,10 @@ export const partAltarMethods = {
     this.fx({ type: 'glyph', x: ap.x, y: ap.y + 34, style: 'heart', color: L.color, sub: '#ffd6ec', r: 96, life: total, spin: 1.2 });
     this.fx({ type: 'ring', x: ap.x, y: ap.y + 20, r: 80, squash: 0.45, color: L.color, width: 5, alpha: 0.9, life: 0.7 });
     this.fx({ type: 'callout', x: hb().x, y: hy() - 150, text: L.laid, color: L.color, size: 28, life: 2.0, wobble: 0.04 });
-    this.fx({ type: 'callout', delay: 0.45, x: hb().x, y: hy() - 116, text: `${beats} 回、責められて、経験値を祭壇に捧げられる（「${this.attrWeakLabel(spot.attr)}」が刻まれる）`, color: '#ffd6ec', size: 16, life: 2.4 });
+    this.fx({ type: 'callout', delay: 0.45, x: hb().x, y: hy() - 116, text: `${beats} 回、責められて、経験値を祭壇に捧げられる（「${this.attrWeakLabel(spot.attr)}」+${weak}% が刻まれる）`, color: '#ffd6ec', size: 16, life: 2.4 });
     this.emit('se', { id: 'bindHeavy', gain: 0.8 });
+    this.carryRiteOpen?.('altar', ap, L, visit, `― ${L.label}の儀 ―　寝かされて、捧げさせられる`);
+    this.charmStrike?.(e, spot.attr, { beats, gapSec: gap, size: 480, firstBeat: 0.9, power: 3, motion: L.motion ?? 'press', press: 0.25, sound: false });
     this.later(0.3, () => say(L.lines));
     // ②責め：beats 回
     for (let i = 0; i < beats; i++) {
@@ -118,7 +130,10 @@ export const partAltarMethods = {
         this.emit('se', { id: L.se[i % L.se.length], tx: hero.tx, ty: hero.ty, gain: 0.95 });
         if (spot.attr === 'mouth') this.emit('screenKissMark', { n: 1 });
         else this.emit('bodyMark', { attr: spot.attr, power: 2, motion: 'press', n: 1 });   // 胸・尻の痕は、出さない（main の bodyMark）
-        this.later(0.3, () => { if (!this.defeated) this.altarPour(e, spot, C.pourDrops ?? 2); });
+        this.fx({ type: 'flow', delay: 0.15, from: { x: h.x, y: h.y - 30 }, to: { x: ap.x, y: ap.y - 60 }, shapes: ['heart', 'drop'], colors: [L.color, '#9fe3ff', '#ffffff'], count: 10 + 2 * i, size: [4, 8], life: 0.45, arc: 50, glow: true });
+        this.fx({ type: 'glyph', x: ap.x, y: ap.y + 30, style: 'heart', color: L.color, sub: '#ffffff', r: 70 + 12 * i, life: 0.7, spin: 3 });
+        if (i % 2 === 1) say(L.beatLines ?? L.lines);
+        this.later(0.3, () => { if (!this.defeated) this.altarPour(e, spot, (C.pourDrops ?? 2) * esc); });
       });
     }
     // ③捧げ終わり：弱さが刻まれ、その部位の子が強くなる
@@ -129,13 +144,14 @@ export const partAltarMethods = {
       this.fx({ type: 'burst', x: ap.x, y: ap.y - 40, shapes: ['heart', 'star'], colors: [L.color, '#ffffff', '#ffd6ec'], count: 36, speed: [100, 260], size: [4, 11], life: 1.1, gravity: -40, glow: true });
       this.fx({ type: 'callout', x: h.x, y: hy() - 150, text: `${L.label}が、満ちていく……`, color: L.color, size: 28, life: 2.0, wobble: 0.05 });
       this.emit('se', { id: 'heartBurst', gain: 0.9 });
-      this.altarPour(e, spot, C.finalDrops ?? 3, { final: true });
-      this.gainWeakness?.(spot.attr, C.weakPct ?? 6, { delay: 0.5 });
+      this.altarPour(e, spot, (C.finalDrops ?? 3) * esc, { final: true });
+      this.gainWeakness?.(spot.attr, weak, { delay: 0.5 });
+      this.carryBrand?.('altar', ap, 1.0);   // はじめてなら、刻印
       this.altarBless(spot, e);
       this.later(0.5, () => say(L.done));
       if (limit) this.later(1.3, () => this.carryLimitClimax(e, 'altar', spot));
     });
-    this.emit('log', 'girlNote', { text: `${e.name}に、${L.label}まで運ばれて、寝かされた（${beats} 回責められ、経験値を祭壇に捧げられ、「${this.attrWeakLabel(spot.attr)}」が刻まれた）` });
+    this.emit('log', 'girlNote', { text: `${visit ? `${visit + 1} 回目。` : ''}${e.name}に、${L.label}まで運ばれて、寝かされた（${beats} 回責められ、経験値を祭壇に捧げられ、「${this.attrWeakLabel(spot.attr)}」+${weak}% が刻まれた）` });
   },
 
   /** 「◯◯に弱い」の名前 */

@@ -241,7 +241,7 @@ export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0,
     // 構えている（投げキッスの前）：片目をつむって、手のひらを差し出す。額のまわりが桃色に光る
     const pu = exp?.mansion?.portraitUnits?.find((u) => u.tx === x && u.ty === y);
     const kiss = pu?.prop?.aim != null;
-    const art = portraitArt(kiss);
+    const art = portraitArt(kiss, pu?.prop?.girl ?? null);   // 2026-12-04：口がチャームポイントの子の肖像
     if (art) {
       const fy = (y + 1) * T - cam.y + 0.5;
       const ax = x * T - cam.x + 10;

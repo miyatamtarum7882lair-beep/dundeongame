@@ -131,6 +131,17 @@ export const fountainMethods = {
     const hero = ex.hero;
     if (this.bound || f.squeezing) return;
     const d = chebyshev(hero.tx, hero.ty, f.x, f.y);
+    // 2026-12-04：刻印「泉の捧げ癖」があると、泉の近く（markRange マス以内）にいるだけで、したたる
+    if (d > 0 && d <= (C.markRange ?? 2) && (C.markDrip ?? 0) > 0 && this.carryMarked?.('fountain')) {
+      if (!f.markWarned) {
+        f.markWarned = true;
+        const hb0 = this.body(hero);
+        this.fx({ type: 'callout', x: hb0.x, y: this.head(hero).y - 96, text: '刻印がうずく……泉に近づいただけで、体からしたたる', color: '#ff7ab8', size: 17, life: 2.0 });
+      }
+      this.fountainDrain(null, C.markDrip, { quiet: true });
+      this.emit('se', { id: 'fountainDrip', gain: 0.7 });
+      return;
+    }
     if (d > 0) { f.warned = false; return; }   // 2026-12-02：となりにいるだけでは、捧げない（泉の中に入ったときだけ）
     const on = d === 0;
     const n = on ? C.onDrip ?? 2 : C.nearDrip ?? 1;
@@ -219,7 +230,7 @@ export const fountainMethods = {
     const NC = C.nearCarry ?? {};
     const near = NC.range ? Math.max(0, 1 - (d - 1) / NC.range) : 0;
     const chance = (C.carryChance ?? 0.3) + ((NC.chance ?? 0) - (C.carryChance ?? 0.3)) * near;
-    if (d < 1 || d > (C.seek ?? Infinity) || Math.random() >= Math.max(C.carryChance ?? 0.3, chance)) return null;
+    if (d < 1 || d > (C.seek ?? Infinity) || Math.random() >= Math.min(0.95, Math.max(C.carryChance ?? 0.3, chance) * (this.carryChanceMul?.('fountain') ?? 1))) return null;
     if ((this.carryWalkDist?.({ x: f.x, y: f.y }) ?? 0) > (C.steps ?? Infinity) + 1) return null;   // 2026-12-01：距離の上限は無し（道のつながった泉なら、どこからでも）
     e.tactic = { kind: 'carry', fountain: true, at: (this.exp.turnCount ?? 0) + 1 };
     this.carryMarkDest?.('fountain', this.fountainPoint(), { life: 2.4 });   // 行き先の印（2026-12-02）
@@ -260,7 +271,11 @@ export const fountainMethods = {
     if (!f || f.squeezing || this.defeated) return;
     const ex = this.exp;
     const hero = ex.hero;
-    const pulses = S.pulses ?? 6;
+    // 2026-12-04：2 回目から深く（drops が増える）・刻印で 2 回多く
+    const visit = this.carryVisit?.('fountain') ?? 0;
+    const marked = this.carryMarked?.('fountain');
+    const pulses = (S.pulses ?? 6) + (marked ? 2 : 0);
+    const drops = Math.round((S.drops ?? 3) * (this.carryAgainMul?.(visit) ?? 1));
     const gap = S.gap ?? 0.6;
     f.squeezing = true;
     this.later(1.2 + gap * pulses, () => { f.squeezing = false; });   // 途中で終わっても（倒した・果てた）、戻す
@@ -277,6 +292,7 @@ export const fountainMethods = {
     this.fx({ type: 'callout', x: hb.x, y: hy - 160, text: '捧げの泉に、沈められた――', color: '#ffd6ec', size: 34, life: 2.4, wobble: 0.04 });
     this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: hy - 120, text: '泉の中で、ぜんぶ絞られる（経験値・能力・技能……すべて泉へ）', color: '#ff9fd0', size: 18, life: 2.6 });
     this.emit('se', { id: 'fountainPlunge', gain: 1.2 });
+    this.carryRiteOpen?.('fountain', at, { color: '#ff7ab8', label: '捧げの泉' }, visit, '― 捧げの儀 ―　泉の中で、ぜんぶ絞られる');
     this.emit('anim', { unit: e, tag: 'skill_signature' });
     this.charmStrike?.(e, 'bust', { beats: pulses, gapSec: gap, size: 500, firstBeat: 0.5, power: 3, motion: 'smother', press: 0.25, sound: false });
     // 階の女の子みんなが、泉のまわりに集まって見ている（気づく）
@@ -295,10 +311,10 @@ export const fountainMethods = {
         this.fx({ type: 'beam', from: { x: at.x, y: at.y }, to: { x: at.x, y: at.y - 120 - 30 * i }, color: '#ffd6ec', width: 10 + 2 * i, life: 0.4 });
         this.fx({ type: 'callout', delay: 0.1, x: hb.x + (i % 2 ? 60 : -60), y: hy - 60 - 8 * i, text: pick(['ぎゅうっ♡', 'ざぶん', 'しぼって♡', '一滴残らず', 'ごぽっ', '泉へ♡']), color: th.main, size: 22 + 2 * i, life: 0.9, rise: 12 });
         const stat = (S.statPulses ?? [2, 5]).includes(i);
-        total += this.fountainDrain(e, S.drops ?? 3, { quiet: true, stat, delay: 0.3 });
+        total += this.fountainDrain(e, drops, { quiet: true, stat, delay: 0.3 });
         // 2026-12-02：捧げられている描写（主人公から泉へ、経験値の雫がまっすぐ流れこむ・泉のそばに、捧げものの数）
         this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 30 }, to: at, shapes: ['dot', 'drop', 'heart'], colors: ['#9fe3ff', '#ff7ab8', '#ffffff'], count: 10 + 2 * i, size: [4, 8], life: 0.4, arc: 50, glow: true });
-        this.fx({ type: 'callout', delay: 0.45, x: at.x + 70, y: at.y - 40 - 6 * i, text: `捧げもの +${S.drops ?? 3}（ぜんぶで ${Math.round(total)}）`, color: '#ffd6ec', size: 14 + i, life: 0.9, rise: 8 });
+        this.fx({ type: 'callout', delay: 0.45, x: at.x + 70, y: at.y - 40 - 6 * i, text: `捧げもの +${drops}（ぜんぶで ${Math.round(total)}）`, color: '#ffd6ec', size: 14 + i, life: 0.9, rise: 8 });
         if (i === 0) this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: hy - 90, text: 'あなたの経験値が、泉に捧げられていく……', color: '#ff9fd0', size: 17, life: 2.2 });
         if (last && S.piece) {
           // 最後の拍：技能か、ウェブのノードも、ひとつ泉へ
@@ -321,6 +337,7 @@ export const fountainMethods = {
             this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: hy - 80, text: `ずぶ濡れ……我慢がゆるむ（${S.soakTurns ?? 4} ターン）`, color: '#9fdcff', size: 17, life: 2.4 });
             this.emit('se', { id: 'fountainOffer', gain: 1.2 });
             ex.refresh?.();
+            this.carryBrand?.('fountain', at, 0.6);   // 2026-12-04：はじめてなら、刻印
             if (limit) this.later(1.0, () => this.carryLimitClimax?.(e, 'fountain'));   // 限界：そのまま、泉で果てさせられる（2026-12-02）
           });
         }

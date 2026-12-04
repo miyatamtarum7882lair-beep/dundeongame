@@ -27,6 +27,7 @@ import { MANSION_ROOMS, MANSION_WINGS } from '../data/mansionRooms.js';
 import { GIRL_COMBOS } from '../data/girlCombos.js';
 import { STAGES_BY_ID } from '../data/stages.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { charmAttrsOf } from '../data/charmAttrs.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 
 const R = (c) => c.B.stages?.mansion?.rooms ?? {};
@@ -61,7 +62,11 @@ export const mansionMethods = {
     const list = this.terrain();
     for (const c of m.cream ?? []) list.push({ kind: 'slick', owner: null, x: c.x, y: c.y, turns: 99999, born: this.exp.turnCount ?? 0, label: 'クリームの床', color: '#fff3e0', ready: 0 });
     // 肖像画：口づけの像と同じしくみ（壊せない）
-    m.portraitUnits = (m.portraits ?? []).map((p) => ({ tx: p.x, ty: p.y, kind: 'portrait', prop: { kissStatue: true, portrait: true, hp: Infinity, t: Math.random() * 2, aim: null } }));
+    // 2026-12-04：肖像画に描かれているのは、口がチャームポイントの子（その階にいる子を先に。いなければ、ほかの口の子から）
+    const mouthOf = (id) => charmAttrsOf(id)[0] === 'mouth';
+    const here = [...new Set(this.exp.units.filter((u) => u.kind === 'enemy' && mouthOf(u.speciesId)).map((u) => u.speciesId))];
+    const pool = (here.length ? here : Object.keys(ENEMIES_BY_ID).filter(mouthOf)).sort(() => Math.random() - 0.5);
+    m.portraitUnits = (m.portraits ?? []).map((p, i) => ({ tx: p.x, ty: p.y, kind: 'portrait', prop: { kissStatue: true, portrait: true, girl: pool.length ? pool[i % pool.length] : null, hp: Infinity, t: Math.random() * 2, aim: null } }));
     // お仕置き部屋の罠
     for (const t of m.traps ?? []) if (!(this.exp.floorTraps ?? []).some((q) => q.x === t.x && q.y === t.y)) (this.exp.floorTraps ??= []).push({ x: t.x, y: t.y, id: t.id, revealed: false });
     m.cellReady = {};

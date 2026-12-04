@@ -92,4 +92,38 @@ for (const [sp, attr] of [['bustSuccubus', 'bust'], ['peachGal', 'hip'], ['kissD
   const r = Math.random; Math.random = () => 0;
   try { assert.ok(!t.c.carryDestIntent(e, 1), '自分の部位でない祭壇へは運ばない'); } finally { Math.random = r; }
 }
+// ---- 2026-12-04：はじめて運ばれた祭壇で、刻印「祭壇の寝床癖」。刻印があると、責めが 2 回多く、刻まれる弱さが倍。2 回目からは、捧げる量が増える ----
+{
+  const t = setup();
+  delete t.save.persistent.weak?.altarMark;
+  t.exp.partAltars = [{ x: t.hero.tx + 1, y: t.hero.ty, attr: 'bust', offered: 0 }];
+  const e = t.exp.spawnEnemy('bustSuccubus', t.hero.tx - 1, t.hero.ty, 30);
+  const pours = [];
+  const p0 = t.c.altarPour.bind(t.c);
+  t.c.altarPour = (u, sp, d, o) => { pours.push(d); return p0(u, sp, d, o); };
+  const spot = t.c.altarSpots()[0];
+  const w0 = weakPct(t.save.persistent, 'bust');
+  t.c.altarRite(e, spot);
+  assert.ok(weakPct(t.save.persistent, 'altarMark') > 0, 'はじめての祭壇で、刻印');
+  assert.equal(pours.length, B.partAltar.beats + 1, '1 回目：beats 回と、最後');
+  assert.equal(weakPct(t.save.persistent, 'bust') - w0, B.partAltar.weakPct, '1 回目の弱さ');
+  pours.length = 0;
+  const w1 = weakPct(t.save.persistent, 'bust');
+  t.c.altarRite(e, spot);
+  assert.equal(pours.length, B.partAltar.beats + 3, '刻印：責めが 2 回多い');
+  assert.ok(Math.abs(pours[0] - B.partAltar.pourDrops * (1 + B.carryDest.again)) < 1e-9, '2 回目：捧げる量が増える');
+  assert.equal(weakPct(t.save.persistent, 'bust') - w1, B.partAltar.weakPct * 2, '刻印：刻まれる弱さが倍');
+  assert.equal(t.run.carryVisits.altar, 2);
+}
+// ---- 刻印があると、その先へ運ばれやすい・祭壇の近くでは運ばれやすい ----
+{
+  const t = setup();
+  t.exp.partAltars = [{ x: t.hero.tx + 1, y: t.hero.ty, attr: 'bust', offered: 0 }];
+  const spot = t.c.altarSpots()[0];
+  delete t.save.persistent.weak?.altarMark;
+  const near = t.c.carryDestChance(spot);
+  assert.ok(near > B.partAltar.carryChance, `祭壇のそばでは運ばれやすい（${near}）`);
+  t.save.persistent.weak.altarMark = 50;
+  assert.ok(t.c.carryDestChance(spot) > near, '刻印で、もっと運ばれやすい');
+}
 console.log('part-altar: ok');

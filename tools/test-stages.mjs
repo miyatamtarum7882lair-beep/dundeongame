@@ -43,7 +43,7 @@ for (let seed = 1; seed <= 12; seed++) {
 // ダンジョンは今までどおり（飾りなし）
 {
   const g = generateFloor(5, 1, B);
-  assert.ok(g.deco.every((v) => v === DECO.NONE || v === DECO.STEPS || v === DECO.BARS), '飾りなし（狩り場の起伏の段・地下室の牢の格子だけ。2026-12-02）');
+  assert.ok(g.deco.every((v) => v === DECO.NONE || v === DECO.STEPS || v === DECO.BARS || v === DECO.LADDER), '飾りなし（狩り場の起伏の段・梯子・地下室の牢の格子だけ。2026-12-02）');
   assert.ok(g.rooms.length >= B.dungeon.rooms.min);
 }
 

@@ -1,0 +1,51 @@
+// File: tools/test-landmarks.mjs
+// 2026-12-04：ステージごとの名所（dungeon/terrainRelief.js の tower・cliff・neonDeck・showStage・canopy）
+//   そのステージにだけ出る・いちばん高い所まで、歩いて（段を上って）行ける・まわりの床から入れる
+import assert from 'node:assert/strict';
+import { B } from '../src/data/balance.js';
+import { createDefaultSave } from '../src/data/saveSchema.js';
+import { Exploration } from '../src/dungeon/exploration.js';
+import { climbOk, standTop } from '../src/dungeon/levels.js';
+
+const WANT = B.relief.structures.landmark;
+for (const [st, kind] of Object.entries(WANT)) {
+  let found = 0;
+  for (let k = 0; k < 8; k++) {
+    const save = createDefaultSave();
+    save.currentRun.stageId = st;
+    const exp = new Exploration(B, save);
+    exp.startFloor(2 + (k % 3));
+    const map = exp.map;
+    const lms = map.landmarks ?? [];
+    assert.ok(lms.length <= 1, `${st}：名所は 1 つまで`);
+    for (const s of exp.structures ?? []) if (s.landmark) assert.equal(s.kind, kind, `${st} の名所は ${kind}`);
+    for (const s of exp.structures ?? []) if (!s.landmark) assert.ok(!Object.values(WANT).includes(s.kind), `${st}：ほかのステージの名所は出ない（${s.kind}）`);
+    const lm = (exp.structures ?? []).find((s) => s.landmark);
+    if (!lm) continue;
+    found += 1;
+    // まわりの床（高さ 0）から、climbOk でたどって、いちばん高い所に着ける
+    const W = map.w;
+    const inBox = (x, y) => x >= lm.x - 1 && y >= lm.y - 1 && x <= lm.x + lm.w && y <= lm.y + lm.h;
+    const seen = new Uint8Array(W * map.h);
+    const q = [];
+    for (let y = lm.y - 1; y <= lm.y + lm.h; y++) for (let x = lm.x - 1; x <= lm.x + lm.w; x++) {
+      if ((x === lm.x - 1 || y === lm.y - 1 || x === lm.x + lm.w || y === lm.y + lm.h) && map.isWalkable(x, y) && standTop(map, x, y) === 0) { seen[y * W + x] = 1; q.push([x, y]); }
+    }
+    assert.ok(q.length, `${st} ${kind}：まわりに床がある`);
+    let top = 0;
+    while (q.length) {
+      const [x, y] = q.pop();
+      top = Math.max(top, standTop(map, x, y));
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (!inBox(nx, ny) || seen[ny * W + nx] || !map.isWalkable(nx, ny) || !climbOk(map, x, y, nx, ny)) continue;
+        seen[ny * W + nx] = 1;
+        q.push([nx, ny]);
+      }
+    }
+    assert.equal(top, lm.top, `${st} ${kind}：いちばん高い所（${lm.top} 段）まで上れる（着いたのは ${top} 段）`);
+  }
+  assert.ok(found >= 3, `${st}：名所が出る（${found}/8）`);
+}
+console.log('landmarks: ok');

@@ -4,6 +4,7 @@
 //   廊下は寄せ木。壁は、壁紙（深い葡萄色に、細い縦縞）と腰板
 import { TILE, DECO } from '../dungeon/generate.js';
 import { MANSION_ROOMS, MANSION_CORRIDOR } from '../data/mansionRooms.js';
+import { getSpriteSheet, loadSpriteSheet } from './spriteSheet.js';
 import { drawShrineFloor } from './shrine3d.js';
 import { drawLibraryFloor, drawDeskFlat } from './library3d.js';
 import { drawBathFloor } from './bath3d.js';
@@ -347,8 +348,18 @@ function drawProp(g, map, x, y, T, d, time, face, noBg = false) {
  *   絵は 60×80 の箱に、2 倍の細かさで一度だけ描いて取っておく（portraitArt）
  */
 const portraitCache = new Map();
-export function portraitArt(kiss = false) {
-  const key = kiss ? 'kiss' : 'idle';
+const portraitAsked = new Set();
+/**
+ * 肖像画の絵（60×80 の額縁）。girl：描かれている子（口がチャームポイントの子。2026-12-04）。
+ *   その子のドット絵が読めていれば、額縁の中に胸から上を描く。まだなら読みに行き、そのあいだは、いままでの貴婦人の絵
+ */
+export function portraitArt(kiss = false, girl = null) {
+  let sheet = null;
+  if (girl && typeof document !== 'undefined') {
+    sheet = getSpriteSheet(girl);
+    if (!sheet && !portraitAsked.has(girl)) { portraitAsked.add(girl); loadSpriteSheet(girl).catch(() => {}); }
+  }
+  const key = `${kiss ? 'kiss' : 'idle'}:${sheet ? girl : ''}`;
   let c = portraitCache.get(key);
   if (c || typeof document === 'undefined') return c ?? null;
   c = document.createElement('canvas');
@@ -357,9 +368,56 @@ export function portraitArt(kiss = false) {
   c.height = 80 * K;
   const g = c.getContext('2d');
   g.scale(K, K);
-  paintPortrait(g, kiss);
+  if (sheet) paintGirlPortrait(g, kiss, sheet); else paintPortrait(g, kiss);
   portraitCache.set(key, c);
   return c;
+}
+
+/** 口の子の肖像（2026-12-04）：金の額縁・桃色の幕・その子のドット絵（胸から上）。構えると、唇とハート */
+function paintGirlPortrait(g, kiss, sheet) {
+  g.fillStyle = '#7a5418'; g.fillRect(0, 0, 60, 80);
+  const fr = g.createLinearGradient(0, 0, 60, 80);
+  fr.addColorStop(0, '#ffe7a0'); fr.addColorStop(0.5, '#c9a24a'); fr.addColorStop(1, '#8a6420');
+  g.fillStyle = fr; g.fillRect(1, 1, 58, 78);
+  g.fillStyle = '#6a4614'; g.fillRect(5, 5, 50, 70);
+  const bg = g.createRadialGradient(30, 28, 2, 30, 40, 44);
+  bg.addColorStop(0, kiss ? '#c23a7a' : '#8a2a5e'); bg.addColorStop(0.6, '#4a1238'); bg.addColorStop(1, '#22081a');
+  g.fillStyle = bg; g.fillRect(6, 6, 48, 68);
+  g.save();
+  g.beginPath(); g.rect(6, 6, 48, 68); g.clip();
+  // 幕のひだ
+  g.fillStyle = 'rgba(255,120,180,0.12)';
+  for (let i = 0; i < 6; i++) g.fillRect(7 + i * 8, 6, 3, 68);
+  // その子（胸から上を、1.2 倍で）
+  const { frameW, frameH } = sheet.meta;
+  const f0 = sheet.meta.tags.idle?.from ?? 0;
+  const sw = Math.round(frameW * 0.625);
+  const sh = Math.round(frameH * 0.52);
+  const sx = f0 * frameW + Math.round((frameW - sw) / 2);
+  const sy = Math.round(frameH * 0.04);
+  g.imageSmoothingEnabled = false;
+  g.drawImage(sheet.image, sx, sy, sw, sh, 30 - sw * 0.6, 8, sw * 1.2, sh * 1.2);
+  g.imageSmoothingEnabled = true;
+  // 下のほうを、幕の色に溶かす
+  const fade = g.createLinearGradient(0, 56, 0, 74);
+  fade.addColorStop(0, 'rgba(34,8,26,0)'); fade.addColorStop(1, 'rgba(34,8,26,0.85)');
+  g.fillStyle = fade; g.fillRect(6, 56, 48, 18);
+  if (kiss) {
+    // 構え：口もとから、唇とハート
+    g.fillStyle = 'rgba(255,79,122,0.95)';
+    g.beginPath();
+    g.moveTo(40, 30); g.bezierCurveTo(42, 27, 45, 27.5, 46, 29); g.bezierCurveTo(47, 27.5, 50, 27, 52, 30);
+    g.bezierCurveTo(49, 34, 43, 34, 40, 30); g.fill();
+    g.fillStyle = '#ffe0ea';
+    g.font = 'bold 6px sans-serif';
+    g.fillText('♥', 42, 22); g.fillText('♥', 48, 40);
+  }
+  g.restore();
+  // 額縁の下の、唇の紋章
+  g.fillStyle = '#ffd36b';
+  g.beginPath(); g.ellipse(30, 77.2, 5, 2.2, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#e0314f';
+  g.beginPath(); g.ellipse(30, 77.2, 3, 1.2, 0, 0, Math.PI * 2); g.fill();
 }
 
 function paintPortrait(g, kiss) {

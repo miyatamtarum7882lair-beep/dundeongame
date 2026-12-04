@@ -15,6 +15,7 @@ function setup() {
   exp.map.isVisible = () => true;
   exp.units = exp.units.filter((u) => u.kind === 'hero');
   exp.fountain = null;
+  exp.partAltars = [];   // 2026-12-04：部位の祭壇は、いったん消す（くじで置かれると、行き先が祭壇になって、たまに落ちていた）
   exp.combat.later = (_s, fn) => fn();
   // 置き物は、いったんぜんぶ消して、主人公のそばに 1 つだけ置く
   for (let k = 0; k < exp.map.deco.length; k++) if (exp.map.deco[k] === DECO.CAULDRON) exp.map.deco[k] = DECO.NONE;
@@ -134,3 +135,42 @@ console.log('carry dest: ok');
   assert.ok(t.c.solo?.offer?.dest === 'fountain' || t.c.climax.isClimax(), '泉で、果てさせられた');
 }
 console.log('carry dest 2026-12-02: ok');
+
+// ---- 2026-12-04：大釜の刻印「大釜の味を覚えた体」：材料がひとつ多い・小さくされる時間が倍・満ちるのが早い。2 回目からは深く ----
+{
+  const t = setup();
+  delete t.save.persistent.weak?.cauldronMark;
+  place(t, DECO.CAULDRON, -4);
+  const spot = t.c.carryDestSpots('cauldron')[0];
+  const e = t.exp.spawnEnemy('milkMama', t.hero.tx + 1, t.hero.ty, 30);
+  const need0 = t.c.cauldronPot(spot).need;
+  const pours = [];
+  const p0 = t.c.cauldronPour.bind(t.c);
+  t.c.cauldronPour = (u, sp, d, o) => { pours.push(d); return p0(u, sp, d, o); };
+  t.c.cauldronBrew(e, spot);
+  assert.ok((t.save.persistent.weak?.cauldronMark ?? 0) > 0, 'はじめての大釜で、刻印');
+  assert.equal(pours.length, B.carryDest.cauldron.rolls + 1, '1 回目：材料と、できあがり');
+  pours.length = 0;
+  t.c.cauldronBrew(e, spot);
+  assert.equal(pours.length, B.carryDest.cauldron.rolls + 2, '刻印：材料がひとつ多い');
+  assert.ok(pours[0] > B.carryDest.cauldron.pourDrops, '2 回目：深く');
+  assert.ok(t.c.cauldronPot(spot).need < need0, '刻印：大釜が満ちるのが早い');
+}
+console.log('carry dest 2026-12-04: ok');
+
+// ---- 2026-12-04：泉の刻印「泉の捧げ癖」：泉の近く（markRange マス以内）にいるだけで、したたる ----
+{
+  const t = setup();
+  t.save.persistent.weak = { ...(t.save.persistent.weak ?? {}) };
+  delete t.save.persistent.weak.fountainMark;
+  t.exp.fountain = { x: t.hero.tx + 2, y: t.hero.ty, offered: 0 };
+  t.c.fountainTurn();
+  assert.equal(t.exp.fountain.offered, 0, '刻印が無ければ、近くにいるだけでは、したたらない');
+  t.save.persistent.weak.fountainMark = 50;
+  t.c.fountainTurn();
+  assert.ok(t.exp.fountain.offered > 0, '刻印：泉の近くにいるだけで、したたる');
+  t.exp.fountain = { x: t.hero.tx + 4, y: t.hero.ty, offered: 0 };
+  t.c.fountainTurn();
+  assert.equal(t.exp.fountain.offered, 0, '遠ければ、したたらない');
+}
+console.log('carry dest fountain mark: ok');
