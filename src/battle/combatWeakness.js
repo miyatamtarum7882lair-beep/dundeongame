@@ -95,6 +95,7 @@ export const weaknessMethods = {
     if (!WEAKNESSES[id]?.special) pct *= heroWeakGainMul(this.p, this.B);   // 勇者のウェブの外周「弱さの壁」（専用デバフは決まった値）
     const ev = addWeakness(this.p, this.B, id, pct);
     if (!ev) return null;
+    this.ledgerWeak?.(id, ev.after - ev.before);   // 奪われたものの台帳
     const def = WEAKNESSES[id];
     this.debuffEpoch = (this.debuffEpoch ?? 0) + 1;
     if (ev.special) {   // イベントの専用デバフ：刻まれる（大きく・金の縁）
@@ -160,12 +161,13 @@ export const weaknessMethods = {
    * 失った能力を、アイコンつきでポップアップ（2026-11-30。ui/battleFx の damage・STYLE_ICON）
    *   kind：'maxMp'（我慢の最大値）・'guard'（部位への抵抗。attr）・'resist'（耐性。attr）・'rp'（雪辱ポイント）・'mp'・'exp'
    */
-  lossPopup(kind, amount, { attr = null, delay = 0.25, unit = null } = {}) {
+  lossPopup(kind, amount, { attr = null, delay = 0.25, unit = null, by = null } = {}) {
     const hero = this.exp?.hero;
     if (!hero || !(amount > 0)) return;
     const hb = this.body(unit ?? hero);
     const label = { maxMp: '我慢の最大値', guard: `${attr ? (ATTR_LABEL[attr] ?? attr) : ''}への抵抗`, resist: `${attr ? (ATTR_LABEL[attr] ?? attr) : ''}の耐性`, rp: '雪辱ポイント', mp: '我慢', exp: 'EXP' }[kind] ?? kind;
     const unitTxt = kind === 'guard' ? '%' : '';
+    if (kind !== 'mp' && kind !== 'exp') this.ledgerStat?.(label, Math.round(amount), unitTxt, by);   // 奪われたものの台帳（2026-12-04。combatLossLedger.js）
     this.lossSeq = ((this.lossSeq ?? 0) + 1) % 4;
     this.fx({ type: 'damage', delay: delay + 0.14 * this.lossSeq, x: hb.x + 46, y: this.head(unit ?? hero).y - 6 - 74 * this.lossSeq, text: `${label} -${Math.round(amount)}${unitTxt}`, style: kind, attr, big: true });
   },

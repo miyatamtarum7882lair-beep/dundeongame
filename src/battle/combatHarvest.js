@@ -65,10 +65,10 @@ export const harvestMethods = {
     const p = this.p;
     if (!(amt > 0)) return 0;
     const T = this.B.heroTrain ?? {};
-    if (kind === 'rp') { p.rp = Math.max(0, (p.rp ?? 0) - amt); this.lossPopup?.('rp', amt, { delay }); }
-    else if (kind === 'mpMax') { setTrainLv(p, 'maxMp', trainLv(p, 'maxMp') - amt); this.eco?.applyBaseStats?.(); this.lossPopup?.('maxMp', amt * (T.maxMp?.per ?? 1), { delay }); }
-    else if (kind === 'guard') { setTrainLv(p, `guard.${attr}`, trainLv(p, `guard.${attr}`) - amt); this.lossPopup?.('guard', amt * (T.guard?.per ?? 1), { attr, delay }); }
-    else if (kind === 'resist') { p.resistances[attr] = (p.resistances[attr] ?? 0) - amt; this.lossPopup?.('resist', amt, { attr, delay }); }
+    if (kind === 'rp') { p.rp = Math.max(0, (p.rp ?? 0) - amt); this.lossPopup?.('rp', amt, { delay, by: u }); }
+    else if (kind === 'mpMax') { setTrainLv(p, 'maxMp', trainLv(p, 'maxMp') - amt); this.eco?.applyBaseStats?.(); this.lossPopup?.('maxMp', amt * (T.maxMp?.per ?? 1), { delay, by: u }); }
+    else if (kind === 'guard') { setTrainLv(p, `guard.${attr}`, trainLv(p, `guard.${attr}`) - amt); this.lossPopup?.('guard', amt * (T.guard?.per ?? 1), { attr, delay, by: u }); }
+    else if (kind === 'resist') { p.resistances[attr] = (p.resistances[attr] ?? 0) - amt; this.lossPopup?.('resist', amt, { attr, delay, by: u }); }
     else return 0;
     // 吸った子が育つ（こぼれた能力を拾ったときと同じ考え）
     const R = this.B.girls.soleImp.spill.stat?.[kind === 'resist' ? 'guard' : kind] ?? {};

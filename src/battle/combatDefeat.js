@@ -42,6 +42,7 @@ export const defeatMethods = {
       harvest: this.harvest ? { ...this.harvest } : null,
       rpGain: this.lastRpGain ?? 0,
       companions: this.defeatCompanionLosses(),   // さらわれた仲間（2026-12-04）
+      ledger: this.ledgerSummary?.() ?? null,   // 奪われたものの明細（2026-12-04。回想の 2 枚目）
       hints
     };
   },

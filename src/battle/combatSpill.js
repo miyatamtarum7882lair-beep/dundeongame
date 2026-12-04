@@ -1179,6 +1179,7 @@ export const spillMethods = {
     // こぼれ拘束のあいだに拾った：拘束している子のしくみ（とろけバニー：とろけの宴で強くなる）
     if (this.bound?.spill) { const by = this.bound.binders.find((b) => b.unit.id === this.bound.spill.by)?.unit; if (by) this.girlHook('spillFeast', by, u, s); }
     if (s.kind === 'exp') {
+      this.ledgerExp?.(u, s.exp);   // 奪われたものの台帳：こぼれを拾われた（主人公の EXP の量）
       this.gainDrainExperience(u, s.units * mul, { fromHero: false, shown: Math.round(s.exp * mul) });
       this.treeGain(u, scalePts(C.pick.points, mul), u);
       if (!this.spillGulpQuiet) this.fx({ type: 'callout', x: to.x, y: this.head(u).y - 40, text: isThief(u) ? 'いただき〜♡' : self ? 'こぼれた分、いただき♡' : 'ひろった♡', color: th.main, size: 16, life: 1.2 });   // 倒れたあとの回収では、何粒かに 1 回
@@ -1188,6 +1189,7 @@ export const spillMethods = {
       this.spillForget(s);
       const R = C.stat?.[s.kind] ?? {};
       const shown = s.name.replace(/ -/, ' ');
+      this.ledgerItem?.(u, s.name);
       this.gainDrainExperience(u, this.B.rpDrain.expPerLevel * Math.min(R.expMax ?? 4, s.amt / (R.expPer ?? 20)) * mul, { fromHero: false });
       this.treeGain(u, scalePts(C.pick.points, (R.webMul ?? 3) * mul), u);
       this.fx({ type: 'callout', x: to.x, y: this.head(u).y - 50, text: `${shown}を、拾われた……`, color: L.color, size: 20, life: 2.2, wobble: 0.08 });
@@ -1195,10 +1197,12 @@ export const spillMethods = {
       this.emit('log', 'girlNote', { text: `${u.name}が、こぼれた${shown}を拾った（もう戻らない。${u.name}が育つ）` });
       this.emit('persist');
     } else if (s.kind === 'rare') {
+      this.ledgerItem?.(u, `「${s.name}」`);
       this.spillForget(s);   // 拾われた：もう戻らない（ウェブで開き直す）
       this.spillRareTaken(u, s);
       this.girlSocketTake(u, s);   // 奪った力の枠に宿る（2026-11-29）
     } else {
+      this.ledgerItem?.(u, `「${s.name}」`);
       this.spillForget(s);   // 拾われた：もう戻らない
       this.girlSocketTake(u, s);   // 奪った力の枠に宿る（2026-11-29）
       this.gainDrainExperience(u, this.B.rpDrain.expPerLevel * mul, { fromHero: false });

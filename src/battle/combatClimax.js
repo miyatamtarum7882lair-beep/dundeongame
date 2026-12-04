@@ -354,6 +354,7 @@ export const climaxMethods = {
       // 焦らしの腕前：焦らしてから絶頂させると、上手くなる
       if (this.bound?.edged) for (const { unit } of this.bound.binders) this.edgeGain(unit, this.B.edgeMastery.climaxXp);
       this.runStats().climaxes += 1;
+      this.ledgerClimax?.([...(this.bound?.binders ?? []).map((b) => b.unit), ...(this.solo?.units ?? [])]);   // 奪われたものの台帳：果てさせた子
       this.climaxChainStart();   // 連続絶頂ボーナス
       this.brothelClimaxFee?.();   // 大娼館：お代
       const lead = this.bound?.binders[0]?.unit;   // 技で果てたシーンでは、台詞は画面が見せる

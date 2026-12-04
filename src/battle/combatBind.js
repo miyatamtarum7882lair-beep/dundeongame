@@ -549,6 +549,7 @@ export const bindMethods = {
     // 吸われた経験値の行き先（種族ごとの累計。図鑑・オーラ）
     // 分けてもらった分（絶頂のあとのこすり合わせ）は、吸った累計には数えない
     if (!shared && !npc) enemy.floorDrained = (enemy.floorDrained ?? 0) + amount;
+    if (!shared && !npc && fromHero) this.ledgerExp?.(enemy, amount);   // 奪われたものの台帳（2026-12-04）
     if (!shared && !npc) this.aftermathTrack?.(enemy, amount);   // 絶頂のあと、いちばん吸った子に力が移る   // この階で吸った量（いちばん吸った子は、次の階まで追ってくる）
     if (!shared) {
       this.p.drainedBy ??= {};

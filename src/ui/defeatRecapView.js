@@ -2,12 +2,21 @@
 // 敗北の回想。負けた直後に、勝った敵の一枚絵・勝ち誇った台詞・このランで奪われたもの・さらわれた仲間・次へのヒントを見せる。
 // 表示中はゲームの時計を止める。クリックか Enter / Space で閉じる（出てから少しの間は閉じない）。
 // 2026-12-04：ゲームオーバーの選択肢（悔しさを刻む など）は、やめた。さらわれた仲間（info.companions）を、札で出す
+// 2026-12-04：2 枚目「奪われたもの」（info.ledger。battle/combatLossLedger.js）：この冒険で、誰に・何を奪われたか。いちばん奪った子の絵を大きく
 const el = (tag, text = '') => {
   const node = document.createElement(tag);
   if (text) node.textContent = text;
   return node;
 };
 const style = (node, values) => Object.assign(node.style, values);
+
+/** いちばん奪った子のひとこと（主人公の気持ちを、その子が代わりに言う） */
+function pickLine(share) {
+  const big = ['ほとんど、わたしの中だね♡ ……ねえ、悔しい？ 悔しいのに、気持ちよかったんでしょ♡', 'あなたが積み上げたもの、ぜーんぶ、わたしが飲んじゃった♡', '負けるたびに、わたしが強くなるの。……また来てね？ 吸いに行ってあげる♡'];
+  const mid = ['わたしがいちばん、いっぱい吸ったんだって♡ ……覚えておいてね', 'ほかの子にも分けてあげたけど、いちばんおいしいところは、わたし♡', '我慢してる顔、ずっと見てたよ。……全然、我慢できてなかったけど♡'];
+  const pool = share >= 0.5 ? big : mid;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
 
 export class DefeatRecapView {
   constructor({ fontFamily, loadPortrait, onClose, minShowSec = 1.2 }) {
@@ -141,7 +150,7 @@ export class DefeatRecapView {
     document.body.append(root);
     root.addEventListener('click', () => this.tryClose());
 
-    const entry = { root, age: 0, next };
+    const entry = { root, age: 0, next, info, page: 1 };
     this.current = entry;
     requestAnimationFrame(() => {
       root.style.opacity = '1';
@@ -168,8 +177,130 @@ export class DefeatRecapView {
   tryClose() {
     const entry = this.current;
     if (!entry || entry.age < this.minShowSec) return;
+    if (entry.page === 1 && entry.info?.ledger?.girls?.length) { this.showLedger(entry.info); return; }
     this.clear();
     this.onClose();
+  }
+
+  /** 2 枚目：奪われたもの（誰に・何を） */
+  showLedger(info) {
+    const L = info.ledger;
+    this.clear();
+    const top = L.girls[0];
+    const col = top?.color ?? '#ff4fa3';
+    const root = el('div');
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-label', '奪われたもの');
+    style(root, {
+      position: 'fixed', inset: '0', zIndex: '720', overflow: 'hidden', cursor: 'pointer',
+      fontFamily: this.fontFamily, color: '#fff',
+      background: 'radial-gradient(ellipse at 72% 45%, rgba(110, 12, 70, .93), rgba(14, 2, 16, .97))',
+      opacity: '0', transition: 'opacity .5s ease'
+    });
+    const portrait = el('div');
+    style(portrait, {
+      position: 'absolute', right: '0', top: '0', bottom: '0', width: '55%',
+      backgroundSize: 'cover', backgroundPosition: 'center 20%',
+      maskImage: 'linear-gradient(to right, transparent 0%, #000 40%)', WebkitMaskImage: 'linear-gradient(to right, transparent 0%, #000 40%)',
+      transform: 'scale(1.06)', transition: 'transform 6s ease-out', opacity: '.9'
+    });
+    const panel = el('section');
+    style(panel, {
+      position: 'absolute', left: 'clamp(16px, 5vw, 64px)', top: '50%', transform: 'translateY(-50%)',
+      width: 'min(600px, 90vw)', maxHeight: '92vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px'
+    });
+    const title = el('div', '♥ 奪われたもの');
+    style(title, { fontSize: 'clamp(30px, 5vw, 52px)', fontWeight: '900', letterSpacing: '.12em', color: '#ff9fd0', textShadow: '0 0 20px #ff4fa3, 0 3px 0 rgba(40, 0, 25, .9)' });
+    const sub = el('div', 'この冒険で、誰に、何を差し出したか');
+    style(sub, { fontSize: '15px', color: '#ffd6ec' });
+    panel.append(title, sub);
+    if (top && L.total > 0) {
+      const head = el('div', `いちばん多く奪ったのは、${top.name}（吸われた経験値の ${Math.round(top.share * 100)}%）`);
+      style(head, { fontSize: '17px', fontWeight: 'bold', color: col, textShadow: `0 0 12px ${col}88` });
+      const line = el('p', `「${pickLine(top.share)}」`);
+      style(line, { margin: '0', padding: '10px 16px', borderRadius: '14px', fontSize: 'clamp(16px, 2.2vw, 21px)', fontWeight: 'bold', lineHeight: '1.5', background: 'rgba(30, 6, 30, .75)', border: `2px solid ${col}`, boxShadow: `0 0 18px ${col}55` });
+      panel.append(head, line);
+    }
+    // 女の子ごと（多い順に 6 人。残りはまとめる）
+    const list = el('div');
+    style(list, { display: 'flex', flexDirection: 'column', gap: '6px', padding: '10px 12px', borderRadius: '14px', background: 'rgba(30, 6, 30, .72)', border: '1px solid #ff9fd066' });
+    const chip = (text, color) => {
+      const c = el('span', text);
+      style(c, { display: 'inline-block', margin: '2px 6px 0 0', padding: '1px 8px', borderRadius: '999px', fontSize: '12px', color, border: `1px solid ${color}88`, background: `${color}18` });
+      return c;
+    };
+    const shown = L.girls.slice(0, 6);
+    for (const g of shown) {
+      const r = el('div');
+      style(r, { padding: '6px 8px', borderRadius: '10px', borderLeft: `3px solid ${g.color}`, background: 'linear-gradient(90deg, rgba(255, 79, 163, .12), rgba(255, 79, 163, 0))' });
+      const line1 = el('div');
+      style(line1, { display: 'flex', alignItems: 'baseline', gap: '10px', flexWrap: 'wrap' });
+      const n = el('span', g.name);
+      style(n, { fontWeight: 'bold', fontSize: '16px', color: g.color });
+      const ex = el('span', g.exp > 0 ? `EXP ${g.exp.toLocaleString()}` : '');
+      style(ex, { fontSize: '14px', color: '#e0c4ff', fontWeight: 'bold' });
+      const cl = el('span', g.climaxes > 0 ? `果てさせられた ${g.climaxes} 回` : '');
+      style(cl, { fontSize: '13px', color: '#ff9fd0' });
+      line1.append(n, ex, cl);
+      r.append(line1);
+      if (g.exp > 0 && L.total > 0) {
+        const bar = el('div');
+        style(bar, { height: '6px', marginTop: '4px', borderRadius: '3px', background: 'rgba(255, 255, 255, .08)', overflow: 'hidden' });
+        const fill = el('div');
+        style(fill, { height: '100%', width: `${Math.max(2, Math.round(g.share * 100))}%`, background: `linear-gradient(90deg, ${g.color}, #ffd6ec)`, boxShadow: `0 0 8px ${g.color}` });
+        bar.append(fill);
+        r.append(bar);
+      }
+      const chips = el('div');
+      for (const x of g.stats ?? []) chips.append(chip(`${x.label} -${x.amt}${x.unit}`, '#9fe3ff'));
+      for (const it of g.items ?? []) chips.append(chip(it, '#ffd36b'));
+      if (chips.childNodes.length) r.append(chips);
+      list.append(r);
+    }
+    if (L.girls.length > shown.length) {
+      const rest = L.girls.slice(shown.length);
+      const more = el('div', `ほか ${rest.length} 人に、EXP ${rest.reduce((a, g) => a + g.exp, 0).toLocaleString()}`);
+      style(more, { fontSize: '13px', color: '#d9b3ce', paddingLeft: '8px' });
+      list.append(more);
+    }
+    panel.append(list);
+    // 刻まれた弱さ・失った能力（この冒険の合計）
+    if (L.weak.length || L.stats.length) {
+      const box = el('div');
+      style(box, { padding: '8px 12px 10px', borderRadius: '14px', background: 'rgba(30, 6, 30, .72)', border: '1px solid #ff4fa366' });
+      if (L.weak.length) {
+        const h = el('div', '♥ 刻まれた弱さ（この冒険で）');
+        style(h, { fontSize: '13px', fontWeight: 'bold', color: '#ff4fa3', margin: '2px 0 2px' });
+        const w = el('div');
+        for (const x of L.weak.slice(0, 10)) w.append(chip(`${x.label} +${Math.round(x.pct * 10) / 10}%`, x.color));
+        box.append(h, w);
+      }
+      if (L.stats.length) {
+        const h = el('div', '◇ 失った能力（戻らない）');
+        style(h, { fontSize: '13px', fontWeight: 'bold', color: '#9fe3ff', margin: '8px 0 2px' });
+        const w = el('div');
+        for (const x of L.stats) w.append(chip(`${x.label} -${x.amt}${x.unit ?? ''}`, '#9fe3ff'));
+        box.append(h, w);
+      }
+      panel.append(box);
+    }
+    const next = el('div', 'クリック / Enter で続ける');
+    style(next, { marginTop: '2px', fontSize: '13px', color: '#d9b3ce', opacity: '0', transition: 'opacity .5s ease' });
+    panel.append(next);
+    root.append(portrait, panel);
+    document.body.append(root);
+    root.addEventListener('click', () => this.tryClose());
+    const entry = { root, age: 0, next, info, page: 2 };
+    this.current = entry;
+    requestAnimationFrame(() => { root.style.opacity = '1'; portrait.style.transform = 'scale(1)'; });
+    if (top) void this.loadPortrait(top.id).then((img) => {
+      if (this.current !== entry || !img) return;
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      c.getContext('2d').drawImage(img, 0, 0);
+      portrait.style.backgroundImage = `url(${c.toDataURL('image/jpeg', 0.9)})`;
+    }).catch(() => {});
   }
 
   clear() {

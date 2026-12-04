@@ -97,6 +97,7 @@ import { lossEventMethods } from './combatLossEvents.js';
 import { companionMethods } from './combatCompanion.js';
 import { companionTheme } from '../data/companions.js';
 import { carryDestMethods } from './combatCarryDest.js';
+import { lossLedgerMethods } from './combatLossLedger.js';
 import { climaxDrainMethods } from './combatClimaxDrain.js';
 import { webCoreMethods } from './combatWebCore.js';
 import { directionMethods } from './combatDirection.js';
@@ -547,6 +548,7 @@ mixin(Combat,
   companionMethods,
   carryDestMethods,
   climaxDrainMethods,
+  lossLedgerMethods,
   webCoreMethods,
   heroMethods,
   sandwichMethods,
