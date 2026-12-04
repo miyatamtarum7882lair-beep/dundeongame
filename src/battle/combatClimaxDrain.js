@@ -14,12 +14,12 @@ import { WEAKNESSES } from '../data/weaknesses.js';
 
 /** 部位ごとの動き：shapes（粒）・words（擬音）・part（その子の体の高さ。0 足もと 〜 1 頭）・heroPart（主人公の、吸われる所） */
 const CHARM = {
-  mouth: { shapes: ['lips', 'heart', 'drop'], words: ['ちゅるるっ♡', 'じゅぞぞっ', 'ちゅぱっ♡', 'んむぅ……♡', 'ずずっ', 'ちゅうぅ♡'], part: 0.92, heroPart: 0.92, motion: 'suck' },
-  bust: { shapes: ['heart', 'bubble', 'fluff'], words: ['むにゅうっ♡', 'ぎゅむぅ', 'たぷんっ', 'ぱふぱふ♡', 'うずもれて……', 'しぼってあげる♡'], part: 0.66, heroPart: 0.78, motion: 'smother' },
-  hip: { shapes: ['peach', 'heart', 'heartLine'], words: ['どすんっ♡', 'ずぷっ', 'ぱんっ♡', 'ぐりぐりっ', 'のしっ', 'おしりで、ぜんぶ♡'], part: 0.42, heroPart: 0.45, motion: 'pound' },
-  foot: { shapes: ['sole', 'heart', 'drop'], words: ['ぐりぐり♡', 'すりすり', 'ぎゅうっ', 'ふみふみ♡', 'ほら、足で♡', 'にじにじ'], part: 0.05, heroPart: 0.4, motion: 'grind' },
-  hand: { shapes: ['hand', 'heart', 'dot'], words: ['しこしこ♡', 'きゅっきゅっ', 'にぎにぎ', 'しぼって♡', 'さきっぽまで♡', 'しゅっしゅっ'], part: 0.55, heroPart: 0.45, motion: 'milk' },
-  all: { shapes: ['heart', 'star', 'heartLine'], words: ['じゅるるっ♡', 'ぜんぶ、ちょうだい♡', 'ごくっ'], part: 0.6, heroPart: 0.6, motion: 'suck' }
+  mouth: { shapes: ['lips', 'heart', 'drop'], words: ['ちゅるるっ♡', 'じゅぞぞっ', 'ちゅぱっ♡', 'んむぅ……♡', 'ずずっ', 'ちゅうぅ♡'], part: 0.92, heroPart: 0.92, motion: 'suck', se: 'climaxDrainSuck' },
+  bust: { shapes: ['heart', 'bubble', 'fluff'], words: ['むにゅうっ♡', 'ぎゅむぅ', 'たぷんっ', 'ぱふぱふ♡', 'うずもれて……', 'しぼってあげる♡'], part: 0.66, heroPart: 0.78, motion: 'smother', se: 'climaxDrainSmother' },
+  hip: { shapes: ['peach', 'heart', 'heartLine'], words: ['どすんっ♡', 'ずぷっ', 'ぱんっ♡', 'ぐりぐりっ', 'のしっ', 'おしりで、ぜんぶ♡'], part: 0.42, heroPart: 0.45, motion: 'pound', se: 'climaxDrainPound' },
+  foot: { shapes: ['sole', 'heart', 'drop'], words: ['ぐりぐり♡', 'すりすり', 'ぎゅうっ', 'ふみふみ♡', 'ほら、足で♡', 'にじにじ'], part: 0.05, heroPart: 0.4, motion: 'grind', se: 'climaxDrainGrind' },
+  hand: { shapes: ['hand', 'heart', 'dot'], words: ['しこしこ♡', 'きゅっきゅっ', 'にぎにぎ', 'しぼって♡', 'さきっぽまで♡', 'しゅっしゅっ'], part: 0.55, heroPart: 0.45, motion: 'milk', se: 'climaxDrainMilk' },
+  all: { shapes: ['heart', 'star', 'heartLine'], words: ['じゅるるっ♡', 'ぜんぶ、ちょうだい♡', 'ごくっ'], part: 0.6, heroPart: 0.6, motion: 'suck', se: 'climaxDrainSuck' }
 };
 /** 系統ごとに、粒の形を 1 つ足す（女の子ごとに見た目が変わる） */
 const LINEAGE_SHAPE = { thief: 'coin', imp: 'fang', maid: 'ribbon', succubus: 'bat', gal: 'star', onee: 'rose', fallen: 'cross', idol: 'note', bunny: 'card', monster: 'flame' };
@@ -38,6 +38,7 @@ export const climaxDrainMethods = {
       ...c,
       shapes: own?.shapes ?? (lin ? [...c.shapes, lin] : c.shapes),
       words: own?.words ?? c.words,
+      se: own?.se ?? c.se,
       main: th.main,
       accent: th.accent ?? th.sub ?? '#ffd6ec'
     };
@@ -101,6 +102,8 @@ export const climaxDrainMethods = {
       default:
         break;
     }
+    // 音：部位ごとの当たり → 吸い出される流れ → その子が飲みこむ（その子の位置から）
+    if (st.se) this.emit('se', { id: st.se, tx: u.tx, ty: u.ty, delay: d, gain: 0.8 + 0.3 * big, params: { big } });
     this.emit('anim', { unit: hero, tag: 'hit' });
     if (n % 2 === 1 || big >= 1) {
       this.fx({ type: 'callout', delay: d + 0.05, x: to.x + (Math.random() - 0.5) * 50, y: ey - 30 - Math.random() * 20, text: pick(st.words), color: st.main, size: 20 + 8 * big, life: 0.85, rise: 14, wobble: 0.1 });
@@ -118,11 +121,33 @@ export const climaxDrainMethods = {
     if (!id || !(C.weakPct > 0)) return null;
     const ev = this.gainWeakness?.(id, C.weakPct, { quiet: true });
     if (!ev) return null;
-    const def = WEAKNESSES[id];
-    const hero = this.exp.hero;
-    const hb = this.body(hero);
-    this.fx({ type: 'damage', delay: d + 0.18, x: hb.x - 56, y: this.head(hero).y - 20, text: `${def.label} +${round1(ev.after - ev.before)}%（${round1(ev.after)}%）`, color: def.color, style: 'weakGain' });
+    // 同じ瞬間（mergeSec のうち）に何人も吸ったら、部位ごとに 1 行へまとめる（数字が重なって読めなくならないように）
+    const now = Date.now();
+    const bag = this.climaxPopBag && now - this.climaxPopBag.at < 2000 ? this.climaxPopBag : (this.climaxPopBag = { at: now, items: {}, open: false });
+    const it = (bag.items[id] ??= { gain: 0, after: 0, n: 0 });
+    it.gain += ev.after - ev.before;
+    it.after = ev.after;
+    it.n += 1;
+    if (!bag.open) {
+      bag.open = true;
+      bag.at = now;
+      this.later(C.popupMergeSec ?? 0.2, () => this.climaxDrainFlush(bag, d));
+    }
     return ev;
+  },
+
+  /** まとめた弱さのポップアップを出す（部位ごとに 1 行・縦に並べる） */
+  climaxDrainFlush(bag, d = 0) {
+    if (this.climaxPopBag === bag) this.climaxPopBag = null;
+    const hero = this.exp?.hero;
+    if (!hero) return;
+    const hb = this.body(hero);
+    const hy = this.head(hero).y;
+    Object.entries(bag.items).forEach(([id, it], k) => {
+      const def = WEAKNESSES[id];
+      const times = it.n > 1 ? ` ×${it.n}` : '';
+      this.fx({ type: 'damage', delay: d + 0.18 + 0.1 * k, x: hb.x - 56, y: hy - 20 - 34 * k, text: `${def.label} +${round1(it.gain)}%${times}（${round1(it.after)}%）`, color: def.color, style: 'weakGain' });
+    });
   },
 
   /** 能力：statPerPulse ずつ貯まり、1 を越えたら、その子が好きな能力を少し吸う（戻らない。ポップアップは harvestTake の lossPopup） */

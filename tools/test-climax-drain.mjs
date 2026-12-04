@@ -56,4 +56,33 @@ for (const a of ['bust', 'hip', 'foot', 'hand']) {
   assert.ok(st.words.length && st.shapes.length, a);
 }
 assert.notEqual(c.climaxDrainStyle(e, 'hip').motion, c.climaxDrainStyle(e, 'mouth').motion);
+
+// 音：部位ごとに違う SE を、その子の位置から（合成音があり、表にもある）
+const { SE_TABLE } = await import('../src/data/seTable.js');
+const { VISCERAL_SYNTH } = await import('../src/core/visceralSynth.js');
+const ses = new Set();
+for (const a of ['mouth', 'bust', 'hip', 'foot', 'hand', 'all']) {
+  const id = c.climaxDrainStyle(e, a).se;
+  assert.ok(SE_TABLE[id] && typeof VISCERAL_SYNTH[SE_TABLE[id].synth] === 'function', `${a} の音 ${id}`);
+  ses.add(id);
+}
+assert.equal(ses.size, 5, '口・胸・尻・足・手で、5 つの音');
+const heard = [];
+c.on('se', (o) => heard.push(o));
+c.climaxDrainHit(e, 'foot', { lost: 500, levelsLost: 2 });
+assert.ok(heard.some((o) => o.id === 'climaxDrainGrind' && o.tx === e.tx), '足で吸われた音が、その子の位置から鳴る');
+
+// まとめ表示：同じ瞬間に何人も吸ったら、部位ごとに 1 行
+const queued = [];
+c.later = (_s, fn) => queued.push(fn);
+const m0 = fxs.length;
+c.climaxDrainHit(e, 'mouth', { lost: 500, levelsLost: 1 }, { idx: 0 });
+c.climaxDrainHit(e, 'mouth', { lost: 500, levelsLost: 1 }, { idx: 1 });
+c.climaxDrainHit(e, 'mouth', { lost: 500, levelsLost: 1 }, { idx: 2 });
+const weakPops = () => fxs.slice(m0).filter((o) => o.type === 'damage' && /唇に弱い/.test(o.text ?? ''));
+assert.equal(weakPops().length, 0, 'まとめる間は、まだ出さない');
+queued.splice(0).forEach((fn) => fn());
+assert.equal(weakPops().length, 1, '1 行にまとまる');
+assert.ok(/×3/.test(weakPops()[0].text), weakPops()[0].text);
+c.later = (_s, fn) => fn();
 console.log('climax drain: ok');

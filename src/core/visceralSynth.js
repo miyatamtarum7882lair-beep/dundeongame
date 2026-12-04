@@ -210,6 +210,70 @@ export const VISCERAL_SYNTH = {
   }
 };
 
+// ---- 絶頂のドレイン 1 回ごと（2026-12-04。battle/combatClimaxDrain.js）：部位ごとの「当たり」→ 経験値が吸い出される流れ → その子が飲みこむ ----
+//   params：big（0〜1。吸われた多さ。大きいほど長く・重く）
+/** 吸い出される流れ：主人公から抜けていく、引っぱられる湿った吸い上げ（帯域が上がっていく） */
+function drainFlow(rig, { start = 0, dur = 0.3, g = 1 } = {}) {
+  noise(rig, { filter: 'bandpass', f0: jit(320), f1: jit(1500), q: 3.5, start, dur, gain: 0.12 * g, attack: dur * 0.5 });
+  grains(rig, { src: 'suck', at: 'active', start, dur, count: 2, len: [0.08, 0.13], rate: [0.62, 0.8], gain: 0.07 * g });
+  slosh(rig, { start: start + dur * 0.3, dur: dur * 0.7, count: 3, lo: 300, hi: 900, gain: 0.04 * g, dense: 0.5 });
+}
+const drainBig = (rig) => clamp01(rig.params?.big ?? 0.5);
+
+Object.assign(VISCERAL_SYNTH, {
+  // 口：じゅるるっと吸い上げ → ちゅぽっと離す → ごくっ
+  climaxDrainSuck(rig) {
+    const b = drainBig(rig);
+    const L = 0.26 + 0.22 * b;
+    if (!suckReal(rig, { dur: L, gain: 0.11 + 0.04 * b, s: 0.8, pitch: 1.05 })) noise(rig, { filter: 'bandpass', f0: 600, f1: 1700, q: 6, dur: L, gain: 0.12, attack: L * 0.6 });
+    drainFlow(rig, { start: 0.04, dur: L, g: 0.8 });
+    grains(rig, { src: 'smack', start: L, dur: 0.005, count: 1, len: [0.05, 0.08], rate: [0.9, 1.05], gain: 0.2, filter: 'bandpass', f: 1500, q: 0.8 });   // ちゅぽっ
+    gulpReal(rig, { start: L + 0.08, g: 0.75 + 0.25 * b, k: b });
+    pleasedHum(rig, { start: L + 0.4, gain: 0.022, chance: 0.35 });
+  },
+  // 胸：むにゅうっと沈める → 谷間の粘り → 搾り出される流れ
+  climaxDrainSmother(rig) {
+    const b = drainBig(rig);
+    munyu(rig, 0.5 + 0.5 * b);
+    fleshSquelch(rig, { start: 0.1, dur: 0.3, s: 0.9, gain: 0.14 + 0.04 * b, pitch: 0.8 });
+    drainFlow(rig, { start: 0.18, dur: 0.3 + 0.15 * b, g: 0.85 });
+    gulpReal(rig, { start: 0.5 + 0.12 * b, g: 0.6 + 0.2 * b, k: 0.4 + 0.4 * b });
+  },
+  // 尻：どすんっと打ちつけ → 弾む肉 → 押し出される流れ → 鼓動
+  climaxDrainPound(rig) {
+    const b = drainBig(rig);
+    dosun(rig, 0.5 + 0.5 * b);
+    skinHit(rig, { start: 0.2, gain: 0.18 + 0.08 * b, body: 1.2, bright: 0.9 });   // ぱんっ（跳ね返り）
+    fleshSquelch(rig, { start: 0.05, dur: 0.22, s: 0.8, gain: 0.13, pitch: 0.7 });
+    drainFlow(rig, { start: 0.14, dur: 0.28 + 0.12 * b, g: 0.9 });
+    heartbeat(rig, { start: 0.42, gain: 0.3 + 0.2 * b });
+  },
+  // 足：ぎゅうっと踏む → ぐりぐり擦りつけ → 床へ搾り出される
+  climaxDrainGrind(rig) {
+    const b = drainBig(rig);
+    gyuu(rig, 0.5 + 0.5 * b);
+    const n = 3 + Math.round(2 * b);
+    for (let i = 0; i < n; i++) {
+      const t = 0.08 + i * 0.09;
+      noise(rig, { filter: 'bandpass', f0: jit(700), f1: jit(420), q: 2.2, start: t, dur: 0.07, gain: 0.07 + 0.02 * b, attack: 0.02 });   // すり、すり
+      if (i % 2) fleshSquelch(rig, { start: t, dur: 0.08, s: 0.5, gain: 0.08, pitch: 0.75 });
+    }
+    drainFlow(rig, { start: 0.12, dur: 0.3 + 0.1 * b, g: 0.75 });
+    wetBits(rig, { start: 0.1 + n * 0.09, dur: 0.14, count: 5, lo: 400, hi: 1500, gain: 0.07 });   // ぴゅっ（床へ）
+  },
+  // 手：しこしこ（だんだん速く）→ さきっぽまで扱き上げる → ぴゅっ
+  climaxDrainMilk(rig) {
+    const b = drainBig(rig);
+    const n = 3 + Math.round(2 * b);
+    let t = 0;
+    for (let i = 0; i < n; i++) { shikoLite(rig, t, 0.09 + 0.02 * b); t += Math.max(0.06, 0.13 - 0.015 * i); }
+    drainFlow(rig, { start: t * 0.5, dur: t * 0.6 + 0.12, g: 0.85 });
+    noise(rig, { filter: 'bandpass', f0: 900, f1: 2600, q: 4, start: t, dur: 0.08, gain: 0.12 + 0.04 * b, attack: 0.004 });   // ぴゅっ
+    wetBits(rig, { start: t + 0.02, dur: 0.14, count: 5, lo: 700, hi: 2400, gain: 0.07 });
+    pleasedHum(rig, { start: t + 0.2, gain: 0.02, chance: 0.3 });
+  }
+});
+
 // 手：しこっ（短く）
 function shikoLite(rig, start, gain) {
   noise(rig, { filter: 'bandpass', f0: jit(1300), f1: jit(2400), q: 2.2, start, dur: 0.07, gain: gain * 0.9, attack: 0.02 });

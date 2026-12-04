@@ -40,6 +40,12 @@ export const SE_TABLE = {
   // 演出の強化（enemySynth.js）。大量に吸われる・重い衝撃・吸い上げのうねり
   megaDrain: { synth: 'megaDrain', gain: 1.1, spatial: false },
   drainGulp: { synth: 'drainGulp', gain: 0.95, spatial: false },
+  // 絶頂のドレイン 1 回ごと（2026-12-04。battle/combatClimaxDrain.js）：部位ごとの当たり → 吸い出される流れ → 飲みこむ
+  climaxDrainSuck: { synth: 'climaxDrainSuck', gain: 0.95, spatial: true },
+  climaxDrainSmother: { synth: 'climaxDrainSmother', gain: 0.95, spatial: true },
+  climaxDrainPound: { synth: 'climaxDrainPound', gain: 0.9, spatial: true },
+  climaxDrainGrind: { synth: 'climaxDrainGrind', gain: 0.95, spatial: true },
+  climaxDrainMilk: { synth: 'climaxDrainMilk', gain: 0.95, spatial: true },
   impactBoom: { synth: 'impactBoom', gain: 0.85, spatial: true },
   suctionSwell: { synth: 'suctionSwell', gain: 0.7, spatial: true },
   sparkleFall: { synth: 'sparkleFall', gain: 0.7, spatial: false },
