@@ -176,6 +176,19 @@ export const companionMethods = {
     const near = ex.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.decoyOf && chebyshev(u.tx, u.ty, a.tx, a.ty) <= 3 && ex.map.isVisible(u.tx, u.ty));
     if (near.length && turn - (s.warnTurn ?? -99) >= (B.warnEvery ?? 10)) { s.warnTurn = turn; this.companionSay(a, 'warn'); }
     if (a === skip) return;   // 主人公と入れ替わった
+    // 純白のサキュバスに清められた仲間（2026-12-05。battle/girls/stage5/）：彼女を「聖女さま」と慕って、ときどき、そばへ寄っていく（主人公から、はぐれる）
+    const saint = s.saintOf ? ex.units.find((u) => u.kind === 'enemy' && u.hp > 0 && u.speciesId === s.saintOf && chebyshev(u.tx, u.ty, a.tx, a.ty) <= 8) : null;
+    if (saint && Math.random() < (B.saintPull ?? 0.3)) {
+      if (chebyshev(saint.tx, saint.ty, a.tx, a.ty) > 1) ex.stepTowardUnit(a, saint);
+      this.emit('anim', { unit: a, tag: 'trance' });
+      if (turn - (s.saintTurn ?? -99) >= 8) {
+        s.saintTurn = turn;
+        const b = this.body(a);
+        this.fx({ type: 'callout', x: b.x, y: this.head(a).y - 30, text: '聖女さま……♡', color: '#f0f0ff', size: 15, life: 1.6, rise: 6 });
+        this.emit('log', 'girlNote', { text: `${a.name}が、勇者さまのそばを離れて、${saint.name}のほうへ寄っていく……` });
+      }
+      return;
+    }
     // 堕ちかけ（穢れ 80〜）：近くの女の子に見とれて、立ち止まる（主人公から、はぐれる）
     if (kg >= (CB(this).kegare?.dazeAt ?? 0.8) && near.length && Math.random() < (CB(this).kegare?.dazeChance ?? 0.3)) {
       this.emit('anim', { unit: a, tag: 'trance' });

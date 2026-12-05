@@ -225,6 +225,34 @@ function setup() {
   K.seniorWitch.killed.call(t.c, w);
   assert.ok(!t.run.skillTaken.flash && t.c.skillWait('flash') === 0, '倒すと戻る');
 }
+// ---- 爪の大悪魔：玉座（中は歩くのに 2 ターン）・献上で HP が育つ・玉座の前では足裏で削る ----
+{
+  const t = setup();
+  const f = t.exp.spawnEnemy('clawFiend', t.hero.tx + 1, t.hero.ty, 30);
+  const other = t.exp.spawnEnemy('queenSucc', t.hero.tx - 2, t.hero.ty, 30);
+  K.clawFiend.turnEnd.call(t.c);
+  assert.ok(t.c.heroDomain('throne'), '玉座の領域');
+  assert.ok(t.c.domainSlow(t.hero.tx, t.hero.ty), '玉座の中は、足が鈍る');
+  const mp0 = t.c.hs.mp;
+  K.clawFiend.turnEnd.call(t.c);
+  assert.ok(t.c.hs.mp < mp0, '玉座の前で、足裏の下賜');
+  const hp0 = f.maxHp;
+  K.clawFiend.otherHit.call(t.c, other, { skillId: 'qsHeel' });
+  assert.ok(f.maxHp > hp0 && t.c.meter('clawFiend.tribute') === 1, '献上で、HP が育つ');
+}
+// ---- 雨宿りのお姉さん：傘から出ると、濡れる（濃さが上がる） ----
+{
+  const t = setup();
+  const r = t.exp.spawnEnemy('rainOnee', t.hero.tx + 2, t.hero.ty, 30);
+  t.c.domainPlace(r, 'umbrella', { r: 1, turns: 8, label: '傘', at: { x: t.hero.tx, y: t.hero.ty }, attr: 'bust' });
+  K.rainOnee.heroStep.call(t.c, t.hero.tx, t.hero.ty);
+  assert.ok(t.run.roUnder, '傘の下');
+  K.rainOnee.heroStep.call(t.c, t.hero.tx - 3, t.hero.ty);
+  assert.equal(t.run.roWet, 3, '外へ出て、濡れた');
+  const d0 = t.c.expDensity();
+  K.rainOnee.turnEnd.call(t.c);
+  assert.ok(t.c.expDensity() > d0 && t.run.roWet === 2, '濡れているあいだ、濃くなる');
+}
 // ---- いじめっ子：果てるとあだ名（次の冒険でも覚えている）。あだ名の分、強く吸う ----
 {
   const t = setup();

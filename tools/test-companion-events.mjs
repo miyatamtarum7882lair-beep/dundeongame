@@ -80,8 +80,10 @@ assert.ok(CONFESS_LINES.detailAsk.includes('{girl}'));
   const r = Math.random;
   Math.random = () => 0;
   try { assert.ok(t.c.companionClingArm('monk'), '教えこみが残っていた'); } finally { Math.random = r; }
-  const sp = t.exp.freeNear(t.hero.tx, t.hero.ty);
-  a.moveTo(sp.x, sp.y);
+  // 勇者さまのすぐとなり（freeNear は 2 マス先を返すことがある）
+  const adj = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]].map(([dx, dy]) => ({ x: t.hero.tx + dx, y: t.hero.ty + dy })).find((p) => (p.x === a.tx && p.y === a.ty) || (t.exp.walk(p.x, p.y) && !t.exp.unitAt(p.x, p.y)));
+  assert.ok(adj, 'となりに空きがある');
+  a.moveTo(adj.x, adj.y);
   const mp0 = t.c.hs.mp;
   assert.ok(t.c.companionClingCheck(a), 'この番は、抱きとめる');
   assert.ok(pinned(t), '動けない');
@@ -206,5 +208,29 @@ for (const answer of ['accept', 'resist']) {
     t.c.bound = null;
     assert.equal(t.c.companionWhisper(a), false, '捕まっていなければ、囁かない');
   }
+}
+// ---- 純白のサキュバスの「迷える子へ」：清められた仲間は、彼女を慕って、そばへ寄っていく（2026-12-05） ----
+{
+  const t = setup(['priest']);
+  const a = unitOf(t, 'priest');
+  assert.ok(a, '僧侶ちゃんがいる');
+  t.p.companions.priest.kegare = 30;
+  t.exp.units = t.exp.units.filter((u) => u.kind !== 'enemy');
+  // 歩いて行ける、3〜5 マス先の空きマス（壁の向こうに置かない）
+  let sp = null;
+  { const seen = new Set([a.tx + ',' + a.ty]); let q = [{ x: a.tx, y: a.ty, d: 0 }];
+    while (q.length && !sp) { const n = []; for (const p of q) for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) { const x = p.x + dx, y = p.y + dy, k = x + ',' + y; if (seen.has(k) || !t.exp.walk(x, y)) continue; seen.add(k); if (t.exp.unitAt(x, y)) continue; const c = { x, y, d: p.d + 1 }; if (c.d >= 3 && Math.max(Math.abs(x - a.tx), Math.abs(y - a.ty)) >= 3 && !sp) sp = c; n.push(c); } q = n; } }
+  assert.ok(sp, '歩いて行ける空きマスがある');
+  const w = t.exp.spawnEnemy('whiteSucc', sp.x, sp.y, 30);
+  t.c.girlHook('skillHit', w, { skillId: 'wsLamb' });
+  assert.equal(t.p.companions.priest.kegare, 20, '穢れが清められた');
+  assert.equal(t.run.companions.priest.saintOf, 'whiteSucc', '彼女を慕う');
+  t.run.companions.priest.buffT = -99;   // 加護をかける番と重ならないように
+  const d0 = Math.max(Math.abs(a.tx - w.tx), Math.abs(a.ty - w.ty));
+  const r = Math.random;
+  Math.random = () => 0;
+  try { t.c.companionTurn(a); } finally { Math.random = r; }
+  const d1 = Math.max(Math.abs(a.tx - w.tx), Math.abs(a.ty - w.ty));
+  assert.ok(d1 < d0 || d0 <= 1, `聖女さまのほうへ寄っていく（${d0}→${d1}・仲間(${a.tx},${a.ty})・聖女(${w.tx},${w.ty})・主人公(${t.hero.tx},${t.hero.ty})）`);
 }
 console.log('companion events: ok');

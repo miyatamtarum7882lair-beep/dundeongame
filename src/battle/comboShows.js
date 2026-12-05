@@ -400,3 +400,52 @@ export const COMBO_SHOWS = {
   }
 };
 
+/**
+ * 淫魔城（最後のステージ）の組の演出（2026-12-05）。動きの型の上に、組ならではの形・色・ことば・音を重ねる
+ *   o：{ style, ring: [形], ringColors, start: 構えのことば, hit: [[形], [色]] の交互, se: [音, 音], finish: 決めのことば, color }
+ */
+function castleShow(o) {
+  return {
+    style: o.style,
+    start(c) {
+      orbit(c, o.ring, o.ringColors, { r0: o.r0 ?? 130 });
+      callout(c, o.start, o.color);
+    },
+    hit(c, combo, i) {
+      const hb = c.body(c.exp.hero);
+      const [shapes, colors] = o.hit[i % o.hit.length];
+      c.fx({ type: 'burst', x: hb.x, y: hb.y - 40, shapes, colors, count: 12, speed: [50, 140], size: [4, 8], life: 0.7, gravity: o.gravity ?? 60 });
+      c.emit('se', { id: o.se[i % o.se.length], gain: 0.7 });
+    },
+    finish(c) { callout(c, o.finish, o.color, { size: 28 }); }
+  };
+}
+
+Object.assign(COMBO_SHOWS, {
+  // 玉座の足置き：爪で玉座の前へ引き、女王が踏む（金と黒、ヒールの音）
+  throneFootrest: castleShow({ style: 'tether', ring: ['star', 'heart'], ringColors: ['#ffd36b', '#8020a0', '#c02060'], start: '玉座の前へ……跪いて', hit: [[['heart'], ['#c02060', '#ff9fd0']], [['star'], ['#ffd36b', '#8020a0']]], se: ['soleStep', 'royalBell'], finish: '二人の足の下', color: '#c02060' }),
+  // 桃と紫の添い寝：右と左から、月と羽（ゆっくり回る）
+  hornBedtime: castleShow({ style: 'waltz', ring: ['moon', 'heart'], ringColors: ['#ff9fd0', '#b080ff', '#ffe6f6'], start: '右から、左から……おやすみ', hit: [[['heart'], ['#ff9fd0', '#ffd6ec']], [['moon'], ['#b080ff', '#e0d0ff']]], se: ['pamperPat', 'pafuBounce'], finish: 'すやすや……ぴゅっ', color: '#d090ff', gravity: 20 }),
+  // 補習の実演：黒板の白い星と、失敗魔法の紫の光
+  remedialDemo: castleShow({ style: 'spiral', ring: ['star', 'card'], ringColors: ['#ffffff', '#8a2040', '#b080ff'], start: 'では、実演します', hit: [[['star'], ['#ffffff', '#ffd36b']], [['heart'], ['#b080ff', '#ff9fd0']]], se: ['smugBuzz', 'shrinkDown'], finish: 'よく覚えましたね？', color: '#8a2040' }),
+  // 淫紋と見せなめ：どくんと脈打つ淫紋（桃色の輪）と、唇
+  crestTongue: castleShow({ style: 'heartbeat', ring: ['lips', 'heart'], ringColors: ['#ff40a0', '#ff9fd0', '#ffffff'], start: '見てて……想像して', hit: [[['heart'], ['#ff40a0', '#ffd6ec']], [['lips'], ['#ff4f7a', '#ff9fd0']]], se: ['heartPop', 'domainSway'], finish: '淫紋まで、光っちゃった', color: '#ff40a0' }),
+  // 施しと清め：白い羽と金の光が咲く
+  almsCleansing: castleShow({ style: 'bloom', ring: ['cross', 'heart'], ringColors: ['#ffffff', '#ffe6a0', '#c0c0ff'], start: '楽になって……清めてあげる', hit: [[['heart'], ['#ffe6a0', '#ffffff']], [['cross'], ['#c0c0ff', '#ffffff']]], se: ['pamperPat', 'royalBell'], finish: 'ちゃんと、いただきました', color: '#e0e0ff', gravity: 10 }),
+  // 略奪と上納：金貨と首輪の鈴
+  lootTribute: castleShow({ style: 'relay', ring: ['star', 'heart'], ringColors: ['#ffd36b', '#a02040', '#ff9fd0'], start: 'いただき♡ ……おすわり', hit: [[['star'], ['#ffd36b', '#fff0b0']], [['heart'], ['#a02040', '#ff9fd0']]], se: ['coinTribute', 'leashTug'], finish: 'ぜんぶ、あたいたちのもの', color: '#ffd36b', gravity: 200 }),
+  // ないしょの雨宿り：雨粒と、しーっの唇
+  secretShelter: castleShow({ style: 'rain', ring: ['drop', 'lips'], ringColors: ['#a0c0ff', '#ffb040', '#ffffff'], start: 'しーっ……傘の中で', hit: [[['drop'], ['#a0c0ff', '#ffffff']], [['lips'], ['#ffb040', '#ff9fd0']]], se: ['wetSplash', 'heartPop'], finish: 'ないしょ……ぴゅっ', color: '#a0c0ff', gravity: 240 }),
+  // 香りの順番待ち：甘い香りの泡と、ずっしりのハート
+  scentQueue: castleShow({ style: 'relay', ring: ['bubble', 'heart'], ringColors: ['#ffb0d0', '#c0c8e0', '#ffffff'], start: '次の方、どうぞ♡', hit: [[['bubble'], ['#ffb0d0', '#ffffff']], [['heart'], ['#c0c8e0', '#ff9fd0']]], se: ['bodyUnder', 'pafuBounce'], finish: '本日の主役でした♡', color: '#ffb0d0', gravity: 20 }),
+  // 鈴の満員電車：鈴の音と、押しくらのハート
+  bellRush: castleShow({ style: 'spiral', ring: ['star', 'heart'], ringColors: ['#ffd040', '#ff9fc8', '#ffffff'], start: 'ちりん♡ ……満員です', hit: [[['star'], ['#ffd040', '#fff0b0']], [['heart'], ['#ff9fc8', '#ffd6ec']]], se: ['royalBell', 'pafuBounce'], finish: '降りられないね', color: '#ffd040' }),
+  // まねっこの宝物庫：こぼれた光が、巣へ吸いこまれる
+  hoardCopy: castleShow({ style: 'tether', ring: ['star', 'heart'], ringColors: ['#ff9a60', '#40a0ff', '#ffd36b'], start: 'ぜんぶ、置いていけ', hit: [[['star'], ['#ff9a60', '#ffd36b']], [['heart'], ['#40a0ff', '#c0e0ff']]], se: ['heartPop', 'smugBuzz'], finish: 'ぜんぶ、宝物庫へ', color: '#ff9a60' }),
+  // 堕ちた聖堂の祈り：十字と、白と桃の光がゆっくり咲く
+  fallenChapel: castleShow({ style: 'bloom', ring: ['cross', 'heart'], ringColors: ['#ffe6a0', '#ff9fd0', '#ffffff'], start: '祈りましょう……三人で', hit: [[['cross'], ['#ffe6a0', '#ffffff']], [['heart'], ['#ff9fd0', '#ffd6ec']]], se: ['royalBell', 'pamperPat'], finish: 'アーメン……♡', color: '#ffe6a0', gravity: 10 }),
+  // 城の主たちの宴：玉座へ運び、三人で踏む
+  castleLords: castleShow({ style: 'tether', ring: ['heart', 'star'], ringColors: ['#8020a0', '#c02060', '#ffd36b'], start: '宴の主役……玉座の前へ', hit: [[['heart'], ['#c02060', '#ff9fd0']], [['star'], ['#8020a0', '#ffd36b']]], se: ['soleStep', 'royalBell'], finish: '三人の下……献上♡', color: '#8020a0' }),
+  // 放課後の居残り：白い星（黒板）と、反省文の札
+  afterSchool: castleShow({ style: 'pincer', ring: ['card', 'star'], ringColors: ['#a0a0c0', '#8a2040', '#ffffff'], start: '居残りです', hit: [[['card'], ['#a0a0c0', '#ffffff']], [['star'], ['#8a2040', '#ffd36b']]], se: ['smugBuzz', 'shrinkDown'], finish: 'また明日も、残りなさい', color: '#a0a0c0' })
+});

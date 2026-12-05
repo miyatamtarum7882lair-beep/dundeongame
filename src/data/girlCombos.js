@@ -1134,6 +1134,189 @@ export const GIRL_COMBOS = [
     finish: '千年と、いまの、ふたりぶんのよしよし……もう、起きなくていいよ♡',
     chant: ['よしよし♡', 'ぽんぽん♡', 'ねんね♡'],
     fx: [{ do: 'under', who: 0, part: 'bust', turns: 2 }, M('sweetOnee.relief', 30), W('bust'), W('afterglow', 7), ST('dependent', 3)]
+  }),
+  // ================= 淫魔城（最後のステージ）の組（2026-12-05。docs/final-girls/combos.md）。show：組ごとの固有の演出（battle/comboShows.js） =================
+  //   その子のしくみ（たまっていくもの・付けられ物・領域）を、二人・三人で重ねる。いじめっ子は、主人公専門なので組に入らない（取り巻きを作らない）
+  P({
+    id: 'throneFootrest', members: ['clawFiend', 'queenSucc'], name: '玉座の足置き', attr: 'foot', shapes: ['heart', 'star'], show: 'throneFootrest',
+    ai: 'guard', climax: true, syn: ['guard', 'power'],
+    intro: ['持ってまいれ。……ほう、女王が連れてきたか', '跪きなさい。……玉座の前よ'],
+    texts: ['跪きなさい', '踏むわよ♡', '献上品じゃ', 'もっと低く', 'ふふ、よく肥えておる', '足置きの分際で♡', '顔を上げなさい'],
+    finish: '玉座の前で、二人の足の下……似合っているわ♡',
+    chant: ['跪け', '踏むわよ♡', '献上じゃ'],
+    fx: [{ at: 'start', do: 'meter', key: 'queenSucc.obey', n: 2, max: 9 }, { do: 'meter', key: 'clawFiend.tribute', n: 6, max: 40 }, W('foot'), ST('footTamed', 3)],
+    mark: '玉座の足置き癖',
+    event: {
+      title: '二人の足の下で',
+      see: '「爪で掴んで、玉座の前へ。……さあ女王、好きに踏むがよい」',
+      tease: ['爪の大悪魔の足の裏が、頭の上に、退屈そうに乗せられる', '女王さまのヒールが、胸の上で、ゆっくり円を描く', '「献上品の顔、よく見えるわ。……我慢してるつもり？」'],
+      peak: '「「はい、献上♡」」',
+      after: '「明日も、玉座の前に這ってきなさい」',
+      fx: [W('foot', 21), { do: 'web', who: 0, points: 3 }]
+    }
+  }),
+  P({
+    id: 'hornBedtime', members: ['peachHorn', 'violetHorn'], name: '桃と紫の添い寝', attr: 'bust', shapes: ['heart', 'moon'], show: 'hornBedtime',
+    ai: 'pincer', climax: true, syn: ['soft', 'pincer'],
+    intro: ['おねむの時間だよ♡ ……ベッド、こっち', 'おねえちゃんと、わたしの間にどうぞ'],
+    texts: ['よしよし♡', 'ぎゅー♡', '右も♡', '左も♡', 'とろーん♡', 'おやすみ♡', 'まだ起きてる？'],
+    finish: '二人の間で、すやすや……そのまま、ぜんぶ出しちゃったね♡',
+    chant: ['よしよし♡', 'ぎゅー♡', 'おやすみ♡'],
+    fx: [{ at: 'start', do: 'status', id: 'dreamFog', turns: 2 }, { at: 'hit', do: 'spill', n: 1, chance: 0.35 }, W('bust'), ST('limp', 3)],
+    mark: '姉妹の添い寝癖',
+    event: {
+      title: '桃と紫のあいだで',
+      see: '「ベッドへ運んで……右からと、左から。ね、おねえちゃん」',
+      tease: ['桃角の子の胸に、顔ごと沈められる', '紫角の子の手が、背中から、ゆっくりなでおろす', '「眠いの？ ……寝ていいよ。そのまま、出していいから」'],
+      peak: '「「おやすみ……ぴゅっ♡」」',
+      after: '「また、二人で寝かしつけてあげる」',
+      fx: [{ do: 'spill', n: 3 }, W('bust', 21)]
+    }
+  }),
+  P({
+    id: 'remedialDemo', members: ['seniorWitch', 'dropoutMage'], name: '補習の実演', attr: 'bust', shapes: ['star', 'heart'], show: 'remedialDemo',
+    ai: 'guard', climax: false, syn: ['guard', 'mend'],
+    intro: ['では、実演します。……落ちこぼれさん、よく見ていて', 'は、はいっ！ 先輩の、お手本……！'],
+    texts: ['ここが弱点です', 'はい、ここ♡', '失敗しました……！', 'ちっちゃく……なっちゃった', 'よく見て', '復習です♡', 'もう一回♡'],
+    finish: '実演、おしまい。……落ちこぼれさん、ちゃんと覚えましたね？',
+    chant: ['ここです♡', 'えいっ！', 'はい、復習'],
+    fx: [{ at: 'start', do: 'shrink', turns: 4 }, { do: 'web', who: 1, points: 3 }, W('bust'), W('hand', 7), ST('weakExposed', 3)]
+  }),
+  P({
+    id: 'crestTongue', members: ['crestGal', 'lickOnee'], name: '淫紋と見せなめ', attr: 'mouth', shapes: ['lips', 'heart'], show: 'crestTongue',
+    ai: 'bait', climax: true, syn: ['gaze', 'breath'],
+    intro: ['ね、お腹の淫紋、見て？ ……光ってるでしょ', '見てて。……ほら、ここ、なめたら、どうなると思う？'],
+    texts: ['れろ……♡', '光った♡', '想像した？', 'どくん♡', 'もっと見て', 'れろれろ♡', 'また光った♡'],
+    finish: '想像だけで、淫紋まで光っちゃった♡',
+    chant: ['れろ♡', 'どくん♡', '光った♡'],
+    fx: [{ do: 'gear', who: 0, id: 'lewdCrest' }, { do: 'meter', key: 'lickOnee.imagine', n: 6, max: 20 }, { do: 'density', n: 40 }, W('mouth'), W('gaze', 7)],
+    mark: '淫紋の見せなめ癖',
+    event: {
+      title: '光る淫紋と、見せなめ',
+      see: '「淫紋に、なめるとこ見せてあげる。……想像して？」',
+      tease: ['ギャルのお腹の淫紋が、どくん、どくんと桃色に脈打つ', 'お姉さんの舌が、目の前で、ゆっくり何かをなぞる', '「ね、いま何を想像した？ ……淫紋、正直だよ」'],
+      peak: '「「見てただけで……出ちゃった♡」」',
+      after: '「次は、もっと近くで見せてあげる」',
+      fx: [W('mouth', 21), { do: 'spill', n: 2 }]
+    }
+  }),
+  P({
+    id: 'almsCleansing', members: ['fallingAngel', 'whiteSucc'], name: '施しと清め', attr: 'bust', shapes: ['heart', 'cross'], show: 'almsCleansing',
+    ai: 'guard', climax: false, syn: ['mend', 'soft'],
+    intro: ['疲れたでしょう？ ……少し、わけてあげる', 'その弱さ、清めてさしあげます♡'],
+    texts: ['はい、施し♡', '清めます', '楽になった？', 'そのぶん、借りね', '白く……', 'いただきます♡', 'もう少し、清めましょう'],
+    finish: '楽になったでしょう？ ……借りと、器のぶん、ちゃんといただきました',
+    chant: ['施し♡', '清め♡', 'いただきます'],
+    fx: [{ do: 'meter', key: 'whiteSucc.vessel', n: 10, max: 30 }, { do: 'web', who: 0, points: 2 }, W('tempt'), ST('weakExposed', 3)]
+  }),
+  P({
+    id: 'lootTribute', members: ['pirate', 'collarImp'], name: '略奪と上納', attr: 'hand', shapes: ['star', 'heart'], show: 'lootTribute',
+    ai: 'wave', climax: false, syn: ['hunt', 'taste'],
+    intro: ['いただき♡ ……積み荷、ちょうだい', '首輪、つけよっか。……上納、よろしくね♡'],
+    texts: ['いただき♡', 'チャリン♡', '首輪♡', 'もう一枚', 'おすわり♡', 'ぜんぶ、あたいの', '稼いでね♡'],
+    finish: 'お財布も首輪も、もう、あたいたちのもの♡',
+    chant: ['いただき♡', 'チャリン♡', 'おすわり♡'],
+    fx: [{ do: 'steal', goldPct: 0.12 }, { do: 'gear', who: 1, id: 'petCollar' }, W('hand'), ST('handLed', 3)]
+  }),
+  P({
+    id: 'secretShelter', members: ['hushCat', 'rainOnee'], name: 'ないしょの雨宿り', attr: 'mouth', shapes: ['drop', 'heart'], show: 'secretShelter',
+    ai: 'ambush', climax: true, syn: ['soak', 'breath'],
+    intro: ['しーっ……みんなには、ないしょ', '雨、やまないね。……入っていきなよ'],
+    texts: ['しーっ♡', 'ぽつ、ぽつ', 'ぺろっ♡', '聞こえちゃうよ', '傘の中、せまいね', 'ないしょ♡', '行かないで'],
+    finish: '雨の音で、みんなには聞こえなかったね……ないしょ♡',
+    chant: ['しーっ♡', 'ぽつぽつ', 'ないしょ♡'],
+    fx: [{ at: 'start', do: 'cage', hp: 3, turns: 6, drain: 0.03 }, { do: 'blind', turns: 2 }, W('mouth'), ST('dreamFog', 2)],
+    mark: 'ないしょの雨宿り癖',
+    event: {
+      title: '傘の下の、ないしょ',
+      see: '「傘の中なら、仲間からも見えないよ。……しーっ」',
+      tease: ['雨音にまぎれて、猫娘のざらざらの舌が、耳をなぞる', 'お姉さんのセーターの胸に、濡れた顔を押しつけられる', '「声、出したら、みんなに聞こえちゃうね♡」'],
+      peak: '「「しーっ……ぴゅっ♡」」',
+      after: '「また雨の日に、ないしょで、ね」',
+      fx: [W('mouth', 21), { do: 'spill', n: 2 }]
+    }
+  }),
+  P({
+    id: 'scentQueue', members: ['squatBunny', 'scentBunny'], name: '香りの順番待ち', attr: 'hip', shapes: ['heart', 'bubble'], show: 'scentQueue',
+    ai: 'guard', climax: true, syn: ['soft', 'breath'],
+    intro: ['はい、次の方どうぞ♡ ……お席は、わたくしの下', '残り香、たっぷり吸ってから、並んでね'],
+    texts: ['次の方♡', 'すーっ……', 'ずっしり♡', 'いい匂い？', '順番です', 'もう一周♡', 'まだ並んでますよ'],
+    finish: 'お尻の下で、香りに溺れて……お客さま、本日の主役でした♡',
+    chant: ['次の方♡', 'すーっ♡', 'ずっしり♡'],
+    fx: [{ at: 'start', do: 'under', who: 0, part: 'hip', turns: 3 }, { do: 'density', n: 60 }, { at: 'hit', do: 'spill', n: 1, chance: 0.4 }, W('hip'), ST('limp', 3)],
+    mark: '順番待ちの香り癖',
+    event: {
+      title: '香りの中の順番待ち',
+      see: '「香りでとろとろにしてから……お尻の下で、順番に」',
+      tease: ['香りのバニーの残り香が、鼻の奥まで甘く満ちる', 'しゃがんだお尻が、ゆっくり体重をかけてくる', '「次の方、どうぞ♡ ……まだ、ずーっと並んでますよ」'],
+      peak: '「「はい、お次……ぴゅっ♡」」',
+      after: '「明日も、列の先頭でお待ちしてます」',
+      fx: [{ do: 'spill', n: 3 }, W('hip', 21)]
+    }
+  }),
+  P({
+    id: 'bellRush', members: ['bellGirl', 'crowdOnee'], name: '鈴の満員電車', attr: 'hip', shapes: ['star', 'heart'], show: 'bellRush',
+    ai: 'herd', climax: false, syn: ['hunt', 'pincer'],
+    intro: ['ちりん♡ ……鈴、つけてあげる', 'ごめんね、満員なの。……押さないで？'],
+    texts: ['ちりん♡', 'むぎゅっ', '押さないで♡', 'どこにいても、聞こえるよ', 'ぎゅうぎゅう', 'ちりりん♡', '降りられないね'],
+    finish: '鈴の音で、みんな集まってきちゃった♡ ……満員だね',
+    chant: ['ちりん♡', 'むぎゅっ', 'ぎゅうぎゅう'],
+    fx: [{ do: 'gear', who: 0, id: 'bellCollar' }, { do: 'meter', key: 'bellGirl.bell', n: 1, max: 3 }, { do: 'lure', who: 1 }, W('crowd'), W('hip', 7)]
+  }),
+  P({
+    id: 'hoardCopy', members: ['dragonMiko', 'copyImp'], name: 'まねっこの宝物庫', attr: 'bust', shapes: ['star', 'heart'], show: 'hoardCopy',
+    ai: 'bait', climax: false, syn: ['taste', 'power'],
+    intro: ['宝物庫へ、ようこそ。……ぜんぶ、置いていけ', 'おにいちゃんの技、まねっこしちゃお♡'],
+    texts: ['いただくぞ', 'まねっこ♡', 'こぼれた', '拾っとくね♡', '宝物じゃ', 'もう一回♡', 'ぜんぶ、巣へ'],
+    finish: 'こぼれたものは、ぜんぶ宝物庫へ。……まねっこの子も、よく働いた',
+    chant: ['いただくぞ', 'まねっこ♡', '宝物じゃ'],
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.5 }, { do: 'pick', range: 4 }, { do: 'copy', from: 0, to: 1 }, { do: 'meter', key: 'dragonMiko.hoard', n: 5, max: 30 }, W('bust'), ST('gazeLocked', 2)]
+  }),
+  // ---- 3 人組 ----
+  P({
+    id: 'fallenChapel', members: ['pinkSaint', 'whiteSucc', 'fallingAngel'], name: '堕ちた聖堂の祈り', attr: 'bust', shapes: ['cross', 'heart'], show: 'fallenChapel',
+    ai: 'guard', climax: true, syn: ['mend', 'revive'],
+    intro: ['祈りましょう。……あなたの負けを、数えながら', 'わたくしが、清めて', 'わたしが、施してあげる'],
+    texts: ['祈りを♡', '清めます', '施し♡', 'あと、ひとつ', '白く……', '数えましょう', '懺悔して？'],
+    finish: '祈りは、届きました。……あなたの負けは、ぜんぶ記録しましたよ',
+    chant: ['祈りを', '清め♡', '施し♡'],
+    fx: [{ at: 'start', do: 'status', id: 'dreamFog', turns: 2 }, { do: 'meter', key: 'whiteSucc.vessel', n: 10, max: 30 }, { do: 'web', who: 0, points: 4 }, W('bust'), W('tempt', 7), ST('weakExposed', 3)],
+    mark: '堕ちた聖堂の祈り癖',
+    event: {
+      title: '三人の祈りの中で',
+      see: '「ひざまずいて。……三人で、あなたのために祈ります」',
+      tease: ['桃色の聖女が、胸に抱いて、負けた数を耳元で数えあげる', '純白のサキュバスの羽が、背中から、白く包みこむ', '堕ちかけの天使が、額に口づけて「楽になって」とささやく'],
+      peak: '「「「アーメン……♡」」」',
+      after: '「また、祈りに来てくださいね。何度でも」',
+      fx: [W('bust', 21), { do: 'spill', n: 3, web: true }]
+    }
+  }),
+  P({
+    id: 'castleLords', members: ['clawFiend', 'queenSucc', 'violetHorn'], name: '城の主たちの宴', attr: 'foot', shapes: ['heart', 'star'], show: 'castleLords',
+    ai: 'guard', climax: true, syn: ['guard', 'power'],
+    intro: ['皆の者、見ておれ', '跪きなさい。……宴の主役よ', 'ふふ、わたしは、上から見てるね'],
+    texts: ['献上じゃ', '踏むわよ♡', '見てるよ', 'もっと低く', 'いい顔♡', '宴の主役♡', 'まだ足りぬ'],
+    finish: '宴の主役は、玉座の前で、三人の下……ふふ、よく似合う',
+    chant: ['献上じゃ', '跪け♡', '見てるよ'],
+    fx: [{ at: 'start', do: 'carry', to: 'partner', who: 0 }, { do: 'meter', key: 'clawFiend.tribute', n: 8, max: 40 }, { do: 'meter', key: 'queenSucc.obey', n: 2, max: 9 }, W('foot'), ST('footTamed', 3)],
+    mark: '城の宴の足置き癖',
+    event: {
+      title: '玉座の宴',
+      see: '「玉座の前へ連れて参れ。……今宵の宴の、主役じゃ」',
+      tease: ['爪の大悪魔が玉座から足を伸ばし、足の裏で顔を撫でる', '女王さまのヒールが、背中の上で拍子をとる', '紫角のサキュバスが上からのぞきこみ「ほら、みんな見てるよ」とささやく'],
+      peak: '「「「献上♡」」」',
+      after: '「次の宴にも、這ってくるがよい」',
+      fx: [W('foot', 21), { do: 'web', who: 0, points: 4 }]
+    }
+  }),
+  P({
+    id: 'afterSchool', members: ['seniorWitch', 'prefect', 'dropoutMage'], name: '放課後の居残り', attr: 'hand', shapes: ['card', 'star'], show: 'afterSchool',
+    ai: 'herd', climax: false, syn: ['hunt', 'guard'],
+    intro: ['では、居残りの授業を始めます', '違反、三つ。……残りなさい', 'せ、先輩！ 今日こそ、失敗しません……！'],
+    texts: ['はい、ここ', '違反♡', '失敗しました……！', '記録しました', '復習です', 'ちっちゃく……', 'まだ終わりませんよ'],
+    finish: '居残り、おしまい。……明日も、残ってもらいますね',
+    chant: ['復習です', '違反♡', 'えいっ！'],
+    fx: [{ at: 'start', do: 'cage', hp: 5, turns: 8, drain: 0.02 }, { do: 'meter', key: 'prefect.violation', n: 1, max: 9 }, { do: 'web', who: 2, points: 3 }, W('hand'), W('tempt', 7), ST('handLed', 3)]
   })
 ];
 

@@ -284,6 +284,22 @@ async function main() {
       await shot(`${2 + k}-${st}`);
       await measurePerf(st);
       step(`${st}：${walked} 歩`);
+      // 淫魔城（2026-12-05）：最後のステージの子を、主人公のまわりに並べて撮る（ドット絵の確認）。--lineup a・b で髪型
+      if (st === 'brothel') {
+        const n = await evalJs(`(() => {
+          const g = window.__game; const ex = g.exploration; const h = ex.hero;
+          if (g.combat.defeated) return 0;
+          ex.units = ex.units.filter((u) => u.kind !== 'enemy');
+          const ids = ['queenSucc', 'dragonMiko', 'crestGal', 'whiteSucc', 'clawFiend', 'pirate', 'bully', 'pinkSaint'];
+          let n = 0;
+          for (const id of ids) { const c = ex.freeNear(h.tx + (n % 4) - 1, h.ty + (n < 4 ? -2 : 2)); if (!c) continue; const u = ex.spawnEnemy(id, c.x, c.y, 30); if (u) { u.noticed = false; u.lured = false; n++; } }
+          ex.refresh?.();
+          return n;
+        })()`);
+        await sleep(1500);
+        await shot(`${2 + k}-${st}-lineup`);
+        step(`${st}：最後のステージの子を ${n} 人並べた`);
+      }
       // 出てきた画面（選択・回想など）を閉じる
       await evalJs(`(() => { const g = window.__game; if (g.recapView?.active?.()) g.recapView.clear(); return true; })()`);
     }

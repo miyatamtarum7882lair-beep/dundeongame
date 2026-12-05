@@ -51,9 +51,9 @@ export const domainMethods = {
     this.girlHook?.('domainTurn', owner, t, inside && !busy);
   },
 
-  /** 舞台の領域：そのマスへ歩くと、2 ターンかかる（exploration.doMove から） */
+  /** 舞台の領域・爪の大悪魔の玉座（2026-12-05）：そのマスへ歩くと、2 ターンかかる（exploration.doMove から） */
   domainSlow(x, y) {
-    return this.domainsAt(x, y, 'stage').length > 0;
+    return this.domainsAt(x, y, 'stage').length > 0 || this.domainsAt(x, y, 'throne').length > 0;
   },
 
   /** 歩きが遅くなった（舞台の領域）：見せる */

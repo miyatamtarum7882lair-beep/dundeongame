@@ -8,6 +8,7 @@ import { GIRL_COMBOS } from '../src/data/girlCombos.js';
 import { COMBO_SHOWS } from '../src/battle/comboShows.js';
 import { COMBO_STYLES, comboStyleOf, STYLE_IDS } from '../src/battle/comboStyles.js';
 import { stageRoster } from '../src/data/stages.js';
+import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 
 function setup() {
   const save = createDefaultSave();
@@ -28,7 +29,7 @@ function setup() {
   return { save, exp, c: exp.combat, hero: exp.hero, run: save.currentRun };
 }
 const SPOTS = [[1, 0], [-1, 0], [0, 1]];
-const mine = GIRL_COMBOS.filter((c) => c.show);
+const mine = GIRL_COMBOS.filter((c) => c.show && c.members.every((m) => ENEMIES_BY_ID[m]?.stage !== 5));   // 2026-12-05：淫魔城の組は tools/test-castle-combos.mjs
 
 // ---- データ：屋敷の 16 人は、みな組がある。組ごとに固有の演出 ----
 assert.equal(mine.length, 24);   // 2026-12-04：ゲストとの組 12 を足した

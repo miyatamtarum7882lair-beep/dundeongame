@@ -443,7 +443,11 @@ export const whiteSuccKit = {
     if (pl.skillId === 'wsLamb') {
       for (const id of ['priest', 'mage', 'monk']) {
         const st = this.p.companions?.[id];
-        if (st?.join && (st.kegare ?? 0) > 0) { st.kegare = Math.max(0, st.kegare - 10); st.saintOf = WS; }
+        if (st?.join && (st.kegare ?? 0) > 0) {
+          st.kegare = Math.max(0, st.kegare - 10);
+          const rs = this.companionState?.()?.[id];
+          if (rs) rs.saintOf = WS;   // この冒険のあいだ、彼女を慕う（combatCompanion.companionTurn）
+        }
       }
       log(this, '純白のサキュバスが、仲間を清めた……仲間は、彼女を「聖女さま」と呼びはじめた');
     }
@@ -607,13 +611,20 @@ export const clawFiendKit = {
   turnEnd() {
     for (const e of alive(this, CF)) {
       if (!this.terrain().some((t) => t.kind === 'domain' && t.owner === e.id)) this.domainPlace(e, 'throne', { r: cfg(this, CF).throneR ?? 3, turns: 999, label: '玉座', at: { x: e.tx, y: e.ty }, attr: 'bust' });
+      // 足裏の下賜：玉座の前（となり）にいると、足の裏を押しつけて我慢を削る（拘束中は gimmickDrain が何もしない）
+      if (distTo(this, e) === 1) this.gimmickDrain(e, cfg(this, CF).soleMp ?? 0.03, 'foot', '足裏の下賜', { noFinish: true, quiet: true });
     }
   },
-  /** ほかの子が吸った：その半分が、献上される */
+  /** ほかの子が吸った：その半分が、献上される。献上が積もるほど、彼女の HP も上がる */
   otherHit(e) {
     if (!alive(this, CF).length || !e || e.speciesId === CF) return;
     addMeter(this, TRIB, 1, { max: 40, label: '献上', color: '#8020a0', popupAt: 3 });
     const f = alive(this, CF)[0];
+    if (f && this.meter(TRIB) < 40) {
+      const add = Math.max(1, Math.round(f.maxHp * (cfg(this, CF).tributeHp ?? 0.02)));
+      f.maxHp += add;
+      f.hp += add;
+    }
     if (f && Math.random() < 0.25) {
       this.fx({ type: 'flow', from: this.body(e), to: this.body(f), shapes: ['heart', 'drop'], colors: ['#ff4fa3', '#8020a0'], count: 8, size: [3, 6], life: 0.7 });
       if (Math.random() < 0.3) say(this, f, 'tribute');
@@ -676,7 +687,24 @@ export const rainOneeKit = {
     if (d.domain !== 'umbrella' || !inside) return;
     this.gimmickDrain(e, 0.02, 'bust', '傘の下', { noFinish: true, quiet: true });
   },
-  shotHit(e) { if (!this.heroDomain?.('umbrella')) this.spillFrom?.(e, 1, { near: true, noCallout: true, log: 'ハートの雨だれで、経験値がこぼれた' }); say(this, e, 'rain'); }
+  shotHit(e) { if (!this.heroDomain?.('umbrella')) this.spillFrom?.(e, 1, { near: true, noCallout: true, log: 'ハートの雨だれで、経験値がこぼれた' }); say(this, e, 'rain'); },
+  /** 傘から出た：濡れる（経験値の濃さ +・wetTurns ターン、毎ターン少しずつ） */
+  heroStep(x, y) {
+    if (!alive(this, RO).length) return;
+    const run = this.save.currentRun;
+    const inside = Boolean(this.domainsAt?.(x, y, 'umbrella')?.length);
+    if (run.roUnder && !inside) {
+      run.roWet = cfg(this, RO).wetTurns ?? 3;
+      note(this, '傘の外は、雨……濡れていく', '#a0c0ff');
+    }
+    run.roUnder = inside;
+  },
+  turnEnd() {
+    const run = this.save.currentRun;
+    if (!(run.roWet > 0)) return;
+    run.roWet -= 1;
+    if (alive(this, RO).length) this.addDensity?.(cfg(this, RO).wetDensity ?? 12);
+  }
 };
 
 // ---------------- 18 女海賊：略奪と積み荷 ----------------
