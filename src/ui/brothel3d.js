@@ -87,6 +87,114 @@ function wallpaper(T, v) {
     g.fillRect(0, 0, T, 4);
   });
 }
+/** 葉の層（生け垣・蔦）：n 枚の葉を、まだらに。r：葉の大きさ */
+function leafLayer(g, w, h, v, n, cols, r, seed) {
+  for (let k = 0; k < n; k++) {
+    const lx = tileHash(k, v, seed) * w;
+    const ly = tileHash(v, k, seed + 1) * h;
+    g.fillStyle = cols[k % cols.length];
+    g.beginPath(); g.ellipse(lx, ly, r + tileHash(k, 7, seed + 2) * 2, r * 0.7, tileHash(k, 9, seed + 3) * Math.PI, 0, Math.PI * 2); g.fill();
+  }
+}
+
+/** 生け垣の上面（2026-12-06：紫の石ではなく、こんもりした葉） */
+function hedgeCap(T) {
+  return cached(`bHedgeCap:${T}`, T, T, (g) => {
+    g.fillStyle = '#1f4a24';
+    g.fillRect(0, 0, T, T);
+    leafLayer(g, T, T, 1, 70, ['#24562a', '#2f6a34', '#1a4020'], 4, 3321);
+    leafLayer(g, T, T, 2, 36, ['#4f9a4a', '#5fae52', '#3e8a40'], 4, 3322);
+    for (let k = 0; k < 2; k++) {
+      g.fillStyle = k ? '#ffd6ec' : '#ff5f9e';
+      g.beginPath(); g.arc(8 + tileHash(k, 1, 3323) * (T - 16), 8 + tileHash(k, 2, 3324) * (T - 16), 3, 0, Math.PI * 2); g.fill();
+    }
+  });
+}
+
+/**
+ * 蔦の格子（2026-12-06：城門前の生け垣のすき間）。壁と同じ高さの、木の格子に蔦が這ったついたて。
+ *   葉のすき間（透明）から、向こうが見える。上のふちは、葉がこぼれて不ぞろい
+ */
+const IVY_H = 152;
+function ivyScreen(T, v) {
+  return cached(`bIvy:${T}:${v}`, T, IVY_H, (g) => {
+    const H = IVY_H;
+    // 木の格子（ななめに交差）
+    g.strokeStyle = '#4a3020';
+    g.lineWidth = 2;
+    for (let d = -H; d < T + H; d += 14) {
+      g.beginPath(); g.moveTo(d, 6); g.lineTo(d + H, H + 6); g.stroke();
+      g.beginPath(); g.moveTo(d + H, 6); g.lineTo(d, H + 6); g.stroke();
+    }
+    g.strokeStyle = 'rgba(255,220,180,0.18)';
+    g.lineWidth = 1;
+    for (let d = -H; d < T + H; d += 14) { g.beginPath(); g.moveTo(d + 1, 6); g.lineTo(d + H + 1, H + 6); g.stroke(); }
+    // 両はしの柱と、上の横木
+    g.fillStyle = '#3a2418';
+    g.fillRect(0, 4, 3, H); g.fillRect(T - 3, 4, 3, H);
+    g.fillRect(0, 8, T, 3);
+    // 這う蔦（つる）
+    g.strokeStyle = '#2a4a22';
+    g.lineWidth = 1.5;
+    for (let k = 0; k < 3; k++) {
+      g.beginPath();
+      let x = tileHash(k, v, 3331) * T;
+      g.moveTo(x, H);
+      for (let y = H; y > 0; y -= 8) { x += (tileHash(k, y, 3332 + v) - 0.5) * 8; g.lineTo(Math.max(1, Math.min(T - 1, x)), y); }
+      g.stroke();
+    }
+    // 葉のかたまり：下ほど密に、上ほどまばら（すき間から奥が見える）
+    for (let k = 0; k < 150; k++) {
+      const ly = Math.pow(tileHash(v, k, 3334), 0.75) * H;
+      const lx = tileHash(k, v, 3335) * T;
+      if (tileHash(Math.floor(lx / 9), Math.floor(ly / 9), 3336 + v) < 0.42) continue;   // 穴（ここは透ける）
+      g.fillStyle = ['#1d4a22', '#2f6a34', '#3e8a40', '#4f9a4a'][k % 4];
+      g.beginPath(); g.ellipse(lx, ly, 3 + tileHash(k, 1, 3337) * 2.5, 2.2, tileHash(k, 2, 3338) * Math.PI, 0, Math.PI * 2); g.fill();
+    }
+    for (let k = 0; k < 3; k++) {   // ばら
+      const rx = 5 + tileHash(k, v, 3339) * (T - 10);
+      const ry = 16 + tileHash(v, k, 3340) * (H - 40);
+      g.fillStyle = k === 1 ? '#ffd6ec' : '#ff5f9e';
+      g.beginPath(); g.arc(rx, ry, 3, 0, Math.PI * 2); g.fill();
+    }
+    // 下は、根もとの暗さ
+    const gr = g.createLinearGradient(0, H, 0, H - 40);
+    gr.addColorStop(0, 'rgba(0,12,0,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = gr;
+    g.fillRect(0, 0, T, H);
+    g.globalCompositeOperation = 'source-over';
+  });
+}
+
+/** 蔦の格子 1 マス（城門前の生け垣のすき間。2026-12-06）：マスのまん中に立つ、透けるついたて。根もとに土の帯 */
+export function drawIvyScreenPersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false, WH = 184 } = {}) {
+  if (!canMake()) return;
+  glSceneFlush(g);
+  const v = Math.floor(tileHash(x, y, 33) * 4);
+  const x0 = x * T - cam.x;
+  const yc = y * T + T / 2 - cam.y;
+  const tl = P.ground(x0, yc, WH);
+  const br = P.ground(x0 + T, yc, 0);
+  g.save();
+  if (alpha < 1) g.globalAlpha = alpha;
+  // 根もとの土と、低い植えこみ
+  const soil = [P.ground(x0, yc - 6, 0), P.ground(x0 + T, yc - 6, 0), P.ground(x0 + T, yc + 6, 0), P.ground(x0, yc + 6, 0)];
+  g.fillStyle = '#2a1c14';
+  g.beginPath(); g.moveTo(soil[0].x, soil[0].y); for (const q of soil.slice(1)) g.lineTo(q.x, q.y); g.closePath(); g.fill();
+  g.imageSmoothingEnabled = true;
+  g.drawImage(ivyScreen(T, v), tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+  if (dim) {   // 見えていない：葉の形のまま、暗く
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = 'rgba(0,0,0,0.5)';
+    g.fillRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+  }
+  g.restore();
+}
+
+/** 吹き抜けの下の部屋の壁の絵（2026-12-06。ui/dungeonView.castleVoidPersp）：部屋の種類の壁 */
+export function castleFaceImg(T, v, style) { return canMake() ? roomWall(T, v, style) : null; }
+
 /**
  * 部屋ごとの壁（2026-12-05。ui/castleView.castleWallStyle）：style ごとの手前の面。stone・banner はいつもの石積み
  *   velvet 寝室の垂れ布・curtain 嬌声の寝所（布の向こうの影）・tile 浴場のタイル・gold 宝物庫・cell 地下牢（鉄の輪と鎖）
@@ -149,24 +257,24 @@ function roomWall(T, v, style) {
         break;
       }
       case 'hedge': {
-        // 城門前の生け垣（2026-12-05）：濃い緑の葉の壁に、桃色のばら
-        g.fillStyle = '#1e4a24';
+        // 城門前の生け垣（2026-12-05。2026-12-06：葉を重ねて、奥ほど暗く・手前の葉に光。ばらと、這う蔦）
+        const base = g.createLinearGradient(0, 0, 0, H);
+        base.addColorStop(0, '#2a5a2c'); base.addColorStop(1, '#10281a');
+        g.fillStyle = base;
         g.fillRect(0, 0, T, H);
-        for (let k = 0; k < 60; k++) {
-          const lx = Math.floor(tileHash(k, v, 3301) * T);
-          const ly = Math.floor(tileHash(v, k, 3302) * (H - 6));
-          g.fillStyle = k % 3 === 0 ? '#2f6a34' : k % 3 === 1 ? '#173c1c' : '#3e7e40';
-          g.beginPath(); g.ellipse(lx, ly, 4, 3, (k % 5) * 0.6, 0, Math.PI * 2); g.fill();
-        }
-        for (let k = 0; k < 3; k++) {   // ばら
+        leafLayer(g, T, H, v, 90, ['#173c1c', '#1d4a22', '#24562a'], 3, 3311);   // 奥の葉
+        leafLayer(g, T, H, v, 70, ['#2f6a34', '#3a7a3c', '#2a6030'], 4, 3312);   // 中の葉
+        leafLayer(g, T, H, v, 34, ['#4f9a4a', '#5fae52', '#3e8a40'], 4, 3313);   // 手前の葉（光が当たる）
+        for (let k = 0; k < 4; k++) {   // ばら
           const rx = 6 + Math.floor(tileHash(k, v, 3303) * (T - 12));
           const ry = 10 + Math.floor(tileHash(v, k, 3304) * (H - 30));
           g.fillStyle = k === 1 ? '#ffd6ec' : '#ff5f9e';
-          g.beginPath(); g.arc(rx, ry, 3, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.arc(rx, ry, 3.2, 0, Math.PI * 2); g.fill();
           g.fillStyle = 'rgba(120,0,40,0.5)'; g.fillRect(rx - 1, ry - 1, 2, 2);
+          g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(rx - 2, ry - 2, 1, 1);
         }
         const gr = g.createLinearGradient(0, H, 0, 0);
-        gr.addColorStop(0, 'rgba(0,0,0,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0.05)');
+        gr.addColorStop(0, 'rgba(0,10,0,0.45)'); gr.addColorStop(0.5, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(255,255,230,0.08)');
         g.fillStyle = gr;
         g.fillRect(0, 0, T, H);
         break;
@@ -350,7 +458,7 @@ export function drawBrothelWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha 
   if (!canMake()) return;
   const v = Math.floor(tileHash(x, y, 31) * 6);
   // 2026-12-04：GPU が使えれば、壁は GPU にためる（ui/glScene.js）。鏡は 2D のまま（ためた壁を貼ってから、上に）
-  const opts = { time, alpha, dim, WH, faceImg: roomWall(T, v, style), capImg: style === 'flesh' || style === 'womb' ? fleshCap(T) : capTop(T) };   // 部屋ごとの壁（2026-12-05）
+  const opts = { time, alpha, dim, WH, faceImg: roomWall(T, v, style), capImg: style === 'flesh' || style === 'womb' ? fleshCap(T) : style === 'hedge' ? hedgeCap(T) : capTop(T) };   // 生け垣の上は、葉（2026-12-06）   // 部屋ごとの壁（2026-12-05）
   if (!(glSceneActive() && drawWallGL(map, x, y, T, P, cam, opts))) drawWallPersp(g, map, x, y, T, P, cam, opts);
   const mirror = map.decoAt?.(x, y) === DECO.MIRROR;
   if (!mirror || map.tileAt(x, y + 1) === TILE.WALL) return;

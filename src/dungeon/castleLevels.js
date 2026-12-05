@@ -86,7 +86,7 @@ export const castleLevelMethods = {
     const L = this.castleLv;
     if (!L || L.level !== 'upper') return null;
     const snap = this.castleCache?.[this.save.currentRun.floor - 1];
-    return snap ? { map: snap.f.map, units: snap.units } : null;
+    return snap ? { map: snap.f.map, units: snap.units, castle: snap.f.brothel?.castle ?? null } : null;
   },
 
   /** 主人公の 1 手ごと（beginTurn から）：上の階にいるあいだも、下の階の子は動く。主人公の真下に寄ってきて、見上げて待つ */
