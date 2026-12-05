@@ -6,3 +6,7 @@ release
 # スプライトの元絵（npm run sprite の入力）。2026-12-04 から git では記録しない（手元・OneDrive にだけ置く）
 work/
 tools/out/
+
+# 拘束・耳舐めの録音（2026-12-06。元は おんせい/）。手元にだけ置く（git には入れない）
+public/assets/stream/voice/
+おんせい/

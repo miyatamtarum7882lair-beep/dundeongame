@@ -664,18 +664,23 @@ export class AudioEngine {
   /**
    * 長い録音を流し続ける（13 分ある拘束中のキスの音など）。全部は読み込まず、少しずつ再生する。
    * level: 0 で止める（フェード）。始めるたびにランダムな位置から。左右はファイル側で決まっているので、定位はしない
+   *   left・right（2026-12-06）：左右のチャンネルを、別々の大きさで（0〜1）。耳元の録音は「左の耳元の子」「右の耳元の子」が
+   *   それぞれのチャンネルに入っているので、右にいる子の声だけなら right だけを鳴らす（右の音は右の耳のまま）
    */
-  setStream(id, url, level, { fadeSec = 0.5 } = {}) {
+  setStream(id, url, level, { fadeSec = 0.5, left = 1, right = 1 } = {}) {
     if (!this.ctx) return;
     const { ctx } = this;
     let s = this.streams.get(id);
+    const ramp = (param, v) => {
+      const t = ctx.currentTime;
+      param.cancelScheduledValues(t);
+      param.setValueAtTime(param.value, t);
+      param.linearRampToValueAtTime(v, t + fadeSec);
+    };
     if (level <= 0) {
       if (s && s.level > 0) {
         s.level = 0;
-        const t = ctx.currentTime;
-        s.gain.gain.cancelScheduledValues(t);
-        s.gain.gain.setValueAtTime(s.gain.gain.value, t);
-        s.gain.gain.linearRampToValueAtTime(0, t + fadeSec);
+        ramp(s.gain.gain, 0);
         const el = s.el;
         s.pauseTimer = window.setTimeout(() => { if (s.level <= 0) el.pause(); }, (fadeSec + 0.1) * 1000);
       }
@@ -687,14 +692,30 @@ export class AudioEngine {
       el.loop = true;
       el.preload = 'auto';
       const node = ctx.createMediaElementSource(el);
+      // 左右のチャンネルを分けて、それぞれの大きさで、もとの耳へ戻す
+      const up = ctx.createGain();   // モノラルの録音は、ここで左右の両方へ広げる（そのまま分けると左だけになる）
+      up.channelCount = 2;
+      up.channelCountMode = 'explicit';
+      up.channelInterpretation = 'speakers';
+      const split = ctx.createChannelSplitter(2);
+      const merge = ctx.createChannelMerger(2);
+      const chL = ctx.createGain();
+      const chR = ctx.createGain();
+      chL.gain.value = left;
+      chR.gain.value = right;
+      node.connect(up);
+      up.connect(split);
+      split.connect(chL, 0);
+      split.connect(chR, 1);
+      chL.connect(merge, 0, 0);
+      chR.connect(merge, 0, 1);
       const gain = ctx.createGain();
       gain.gain.value = 0;
-      node.connect(gain);
+      merge.connect(gain);
       gain.connect(this.clearBus);   // キスの音は、こもらせない
-      s = { el, node, gain, level: 0 };
+      s = { el, node, gain, chL, chR, left, right, level: 0 };
       this.streams.set(id, s);
     }
-    const t = ctx.currentTime;
     if (s.level <= 0) {
       window.clearTimeout(s.pauseTimer);
       const el = s.el;
@@ -705,11 +726,9 @@ export class AudioEngine {
       if (el.readyState >= 1) begin();
       else el.addEventListener('loadedmetadata', begin, { once: true });
     }
-    if (Math.abs(s.level - level) > 0.001) {
-      s.gain.gain.cancelScheduledValues(t);
-      s.gain.gain.setValueAtTime(s.gain.gain.value, t);
-      s.gain.gain.linearRampToValueAtTime(level, t + fadeSec);
-    }
+    if (Math.abs(s.left - left) > 0.001) { ramp(s.chL.gain, left); s.left = left; }
+    if (Math.abs(s.right - right) > 0.001) { ramp(s.chR.gain, right); s.right = right; }
+    if (Math.abs(s.level - level) > 0.001) ramp(s.gain.gain, level);
     s.level = level;
   }
 

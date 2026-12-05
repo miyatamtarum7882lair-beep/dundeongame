@@ -25,6 +25,9 @@ export const AUDIO = {
     allyGain: 0.7,
     fileExts: ['ogg', 'mp3', 'wav'],
     kissBindGain: 2.6,      // 拘束中のキスの録音（大きめ）
+    // 2026-12-06：耳舐め魔法・耳拘束の録音と、拘束中のボイス（assets/stream/voice/）。どれも左右の耳元に 1 人ずつの録音で、その側に子がいるチャンネルだけ鳴らす
+    earLickGain: 2.4, earKissGain: 2.2,
+    bindVoice: { gain: 1.7, fadeSec: 1.2, moanBelow: 0.4, centerMul: 0.6 },   // moanBelow：我慢がこの割合より下で、あえぎ。centerMul：正面・背後の子は、左右とも、この大きさ
     kissSeMul: 1.8,         // キスの効果音（合成音・録音）全般の音量倍率
     muffleEnabled: false,    // 両耳ふさぎなどで周りの音をこもらせるか（こもらせない）       // 拘束中の左右のキスの録音の音量
     vacuumFadeSec: 1.4,      // バキュームの録音を、技の終わりにフェードで止める秒数

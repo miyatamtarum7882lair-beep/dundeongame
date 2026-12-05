@@ -1,6 +1,7 @@
 // File: src/ui/gameAudio.js
 // main.js から切り出した音の受け口（2026-12-04）：効果音（combat の 'se'）・重ねたキスの音・演出の重ね音（data/seLayers.js）・
 //   キス攻撃の録音（kissSound）・耳拘束のバキューム（earLockSound）・拘束中のキスの環境音（updateKissBindStreams。毎フレーム main.js のループから）
+//   2026-12-06：耳舐め魔法・耳拘束の耳舐め／耳キスの録音、拘束中のボイス（assets/stream/voice/。git には入れない）
 //   main.js の変数には触らず、渡されたものだけを使う（installGameAudio の引数）
 import { isKissBind } from '../data/kissSounds.js';
 import { bindSideOf } from './boundCharmMath.js';
@@ -22,6 +23,7 @@ import { lickDeep, isStereo } from '../battle/girls/stage4/earLick.js';
  */
 export function installGameAudio({ B, combat, exploration, audio, clock, later, spatialAudioOptions, charmStrikeActive, fxHandle }) {
   // ---- 拘束中のキス：左右から、耳元のキスの音を流し続ける（13 分の録音を、ランダムな位置から）----
+  let earKissFile = null;   // いま流している耳キスの録音
   function updateKissBindStreams() {
     let right = 0;
     let left = 0;
@@ -39,16 +41,53 @@ export function installGameAudio({ B, combat, exploration, audio, clock, later, 
     }
     // ネコメイドの遠隔耳舐め魔法（2026-12-02。girls/stage4/earLick.js）：なめられている耳から、口の拘束と同じ録音
     //   2026-12-03：双子は 2 人で片耳ずつ（combat.bmLick2）。両耳そろうと、真ん中の「くちゅくちゅ」も少し重なる
-    if (!clock.paused && !combat.defeated && (combat.bmLick?.phase === 'lick' || combat.bmLick2?.phase === 'lick')) {
+    //   2026-12-06：なめている耳の側の子の、耳舐めの録音（assets/stream/voice/earLick.wav の、その側のチャンネル）
+    const lick = { L: 0, R: 0 };
+    const earKiss = { L: 0, R: 0 };
+    const live = !clock.paused && !combat.defeated;
+    if (live && (combat.bmLick?.phase === 'lick' || combat.bmLick2?.phase === 'lick')) {
       for (const L of [combat.bmLick, combat.bmLick2]) {
         if (L?.phase !== 'lick') continue;
-        if (L.both || L.side === 'R') right = 1;
-        if (L.both || L.side === 'L') left = 1;
+        if (L.both || L.side === 'R') lick.R = 1;
+        if (L.both || L.side === 'L') lick.L = 1;
       }
       if (isStereo(combat)) center = Math.max(center, 0.35);
       const d = lickDeep(combat);   // 2026-12-03：継続の段 3 から、真ん中の「くちゅくちゅ」も重なる（段ほど大きく）
       if (d >= 3) center = Math.max(center, 0.3 * (d - 2));
     }
+    // 耳拘束（combatEarLock）：なめる子は耳舐め、キスする子は耳キスの録音を、その耳から（バキュームは、これまでどおり earLockSound）
+    if (live) for (const lock of combat.earLocks?.() ?? []) {
+      if (lock.style === 'vacuum' || (lock.side !== 'L' && lock.side !== 'R')) continue;
+      if (lock.style === 'lick') lick[lock.side] = 1;
+      else earKiss[lock.side] = 1;
+    }
+    // 録音（assets/stream/voice/）は、どれも「左の耳元の子」と「右の耳元の子」の 2 人。左チャンネル＝左の子、右チャンネル＝右の子（2026-12-06）
+    //   → その側に子がいるときだけ、その側のチャンネルを鳴らす（右だけなら、右の子の声だけが右の耳に）。両側なら、録音どおり 2 人
+    const A = B.audio;
+    const on = (o) => (o.L || o.R ? 1 : 0);
+    audio.setStream('earLick', 'assets/stream/voice/earLick.wav', on(lick) * A.earLickGain, { left: lick.L, right: lick.R });
+    if (!on(earKiss)) earKissFile = null;
+    else earKissFile ??= Math.random() < 0.5 ? 'earKiss1' : 'earKiss2';   // 耳キスの録音は 2 つ。キスが始まるたびに、どちらか
+    for (const f of ['earKiss1', 'earKiss2']) audio.setStream(f, `assets/stream/voice/${f}.wav`, earKissFile === f ? A.earKissGain : 0, { left: earKiss.L, right: earKiss.R });
+    // 拘束中のボイス（2026-12-06）：はじめは「我慢」と誘惑 → 我慢が減ると、あえぎ → 限界・絶頂で、フィニッシュ
+    //   拘束している子が右にいれば右の子の声、左なら左の子の声。正面・背後の子は、両方を少し小さく
+    const V = A.bindVoice;
+    let voice = null;
+    const vs = { L: 0, R: 0 };
+    if (live && bound) {
+      const hero = exploration.hero;
+      for (const b of bound.binders) {
+        const side = bindSideOf(b.unit.tx - hero.tx, b.unit.ty - hero.ty, hero.dir);
+        if (side === 'right') vs.R = 1;
+        else if (side === 'left') vs.L = 1;
+        else { vs.L = Math.max(vs.L, V.centerMul); vs.R = Math.max(vs.R, V.centerMul); }
+      }
+      const hs = combat.hs;
+      if (combat.limitOn?.() || combat.climax?.isClimax?.()) voice = 'finish';
+      else if (hs && hs.maxMp > 0 && hs.mp / hs.maxMp < V.moanBelow) voice = 'moan';
+      else voice = 'tempt';
+    }
+    for (const id of ['tempt', 'moan', 'finish']) audio.setStream(`bindVoice_${id}`, `assets/stream/voice/bind_${id}.mp3`, voice === id ? V.gain : 0, { fadeSec: V.fadeSec, left: vs.L, right: vs.R });
     const level = B.audio.kissBindGain;
     audio.setStream('kissBindRight', 'assets/stream/kissBindRight.mp3', right * level);
     audio.setStream('kissBindLeft', 'assets/stream/kissBindLeft.mp3', left * level);
