@@ -88,6 +88,7 @@ import { fountainMethods } from './combatFountain.js';
 import { trapHarvestMethods } from './combatTrapHarvest.js';
 import { mansionMethods } from './combatMansion.js';
 import { castleMethods } from './combatCastle.js';
+import { tetherMethods } from './combatTether.js';
 import { drainSlimeMethods } from './combatDrainSlime.js';
 import { cellarMethods } from './combatCellar.js';
 import { magicMethods } from './combatMagic.js';
@@ -402,6 +403,14 @@ export class Combat extends Emitter {
     this.emit('log', 'enemySpeak', { name: e.name, line });
   }
 
+  /** 技の最中の台詞：画面の下の字幕で（頭上の吹き出しは出さない。2026-12-05）。ログにも残す */
+  skillSay(e, line, holdSec = 2.6) {
+    if (!line || !e) return;
+    line = this.girlHook?.('voice', e, line) ?? line;
+    this.emit('skillLine', { name: e.name, line, color: this.theme(e).main, holdSec });
+    this.emit('log', 'enemySpeak', { name: e.name, line });
+  }
+
   // ランの中の記録（敗北の回想に使う）
   runStats() {
     const run = this.save.currentRun;
@@ -543,6 +552,7 @@ mixin(Combat,
   trapHarvestMethods,
   mansionMethods,
   castleMethods,
+  tetherMethods,
   drainSlimeMethods,
   cellarMethods,
   magicMethods,

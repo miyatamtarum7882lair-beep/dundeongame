@@ -75,6 +75,14 @@ export function speechFor(speciesId, attr, skillId = null) {
   return pickLine(use) ?? entry?.speech ?? GENERIC_SPEECH[attr] ?? GENERIC_SPEECH.all;
 }
 
+/** 長い技のまん中のひとこと（2026-12-05）：その技の台詞のうち、最初に言ったのと別のもの。無ければ、その子の mid（技の最中の言葉責め） */
+export function midLineFor(speciesId, skillId, said = null) {
+  const entry = ENEMY_DIALOGUE[speciesId];
+  const use = skillId ? entry?.skillLines?.[skillId]?.use : null;
+  const list = [...(Array.isArray(use) ? use : use ? [use] : []), ...(entry?.lines?.mid ?? [])].filter((l) => l && l !== said);
+  return list.length ? list[Math.floor(Math.random() * list.length)] : null;
+}
+
 export function windupLineFor(speciesId, skillId) {
   return pickLine(ENEMY_DIALOGUE[speciesId]?.skillLines?.[skillId]?.windup) ?? null;
 }

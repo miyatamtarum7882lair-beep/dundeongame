@@ -253,6 +253,7 @@ export const heroMethods = {
   heroAttackDir(dx, dy) {
     const { B } = this;
     this.densityAction?.('attack');   // 攻撃すると、経験値の濃さが少し抜ける（2026-11-23）
+    this.tetherFire?.('attack');   // 紐付け：剣を振るたびに、あの子の声（2026-12-05）
     const weapon = this.heroWeaponId();
     const hero = this.exp.hero;
     const chain = this.comboChain ?? 0;

@@ -17,7 +17,7 @@ import { rollRate, expNeeded as expNeededAt } from './damage.js';
 import { normalizeStage, cuesFor } from './skillStage.js';
 import { STAGE_FX } from './stageFx.js';
 import { SKILL_STAGES } from '../data/skillStages.js';
-import { speechFor, windupLineFor, sceneLineFor, familiarLineFor } from '../data/enemyDialogue.js';
+import { midLineFor, speechFor, windupLineFor, sceneLineFor, familiarLineFor } from '../data/enemyDialogue.js';
 import { FLASHBACK_STRONG } from '../data/flashbackRules.js';
 import { CONDITIONS, STATUSES, PERMANENT_STAGE_NAMES, STAGE5_NAMES, condStageLabel } from '../data/conditioning.js';
 import { isEvolved, recordEvoProgress } from './skillEvolution.js';
@@ -843,8 +843,11 @@ export const enemyMethods = {
         times: strike.at.map((t) => t - strike.at[0]), bloom: strike.bloom, charge: strike.charge, power: strike.power ?? 1, press: strike.sink ?? 0, slam: strike.style === 'slam' ? strike.raise : 0, motion: strike.motion ?? 'pop' });
       this.girlHook?.('strikeStart', e, perf);   // その子のしくみ（時間稼ぎ・「このままでいいの？」）
     }
-    if (def.category === 'special' && !ctx?.choiceResolved) {
-      this.speak(e, speechFor(e.speciesId, attr, skillId));
+    // 技の最中の台詞：画面の下の字幕で（2026-12-05。前は、特別な技だけ頭上の吹き出し）
+    if (!ctx?.choiceResolved && !perf.payload.blocked) {
+      const line = speechFor(e.speciesId, attr, skillId);
+      perf.payload.saidLine = line;
+      this.skillSay(e, line, stage.flashSec + stage.durationSec * (stage.hits.count >= 3 ? 0.5 : 1) + 0.6);
     }
     const fin = perf.payload.lureStyle;
     if (this.shouldBanner(def, SKILL_STAGES[skillId]) || fin) {
@@ -877,6 +880,12 @@ export const enemyMethods = {
   stageHitBody(perf, index) {
     const pl = perf.payload;
     if (pl.windupOnly || pl.prelude) return;
+    // 長い技：まん中の拍で、もうひとこと（字幕。その技の台詞がほかにもあれば）
+    if (pl.saidLine && !pl.saidMid && perf.stage.hits.count >= 3 && index === Math.floor(perf.stage.hits.count / 2)) {
+      pl.saidMid = true;
+      const more = midLineFor(pl.e.speciesId, pl.skillId, pl.saidLine);
+      if (more) this.skillSay(pl.e, more, perf.stage.durationSec * 0.5 + 0.6);
+    }
     const { B, hs } = this;
     const { e, skillId, def, nums, attr, skillName } = pl;
     const { stage } = perf;
@@ -1041,6 +1050,7 @@ export const enemyMethods = {
     if (total.hp > 0) this.emit('log', 'heroDamaged', { name: e.name, skill: skillName, amount: total.hp });
     if (total.mp > 0) this.emit('log', 'heroDrained', { name: e.name, skill: skillName, amount: total.mp });
     if (total.exp > 0) this.emit('log', 'heroExpDrained', { name: e.name, skill: skillName, amount: total.exp });
+    if (!cancelled && !pl.blocked && (total.mp > 0 || total.exp > 0)) this.tetherTry?.(e);   // 紐付け（2026-12-05。combatTether.js）
 
     if (perf.stage.hits.count > 1 && !perf.stage.hitNumbers) {
       if (total.mp > 0) this.fx({ type: 'damage', x: hb.x, y: headY - 26, text: `我慢 -${total.mp}`, style: 'mp', big: true, drain: pl.noCharm ? null : e.id });

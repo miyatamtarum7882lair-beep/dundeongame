@@ -383,6 +383,7 @@ combat.on('skillName', (info) => {
   if (info.ultimate && info.raceId2) void loadEnemyPortrait(info.raceId2).then((img) => skillHud.setPortrait(info.raceId2, img)).catch(() => {});   // 組み合わせ技：二人目
 });
 combat.on('skillFlash', (info) => skillHud.flash(info));
+combat.on('skillLine', (info) => skillHud.say(info));   // 技の最中の台詞：画面の下に字幕（2026-12-05）
 // 永続デバフが効いた瞬間（吸われた瞬間など）：欄のアイコンが光る
 combat.on('debuffFire', ({ id }) => markDebuffFire(id, clock.time));
 // 特別な階に入った：名前と説明を、帯で
@@ -2222,9 +2223,10 @@ function render() {
   offscreenCues.draw(gHires);   // 画面の外の気配（2026-11-29。左上・右上の HUD に隠れないように、その上）
   npcTurnBanner.draw(gHires);   // NPC が捕まっている：あなたの番（2026-12-04）
   skillHud.drawBanner(gHires);
+  if (!soloView.active()) skillHud.drawSubtitle(gHires);   // 技の最中の台詞（2026-12-05）
   effects.drawTurnBanner(gHires);
   flashbackFx.drawOverlay(gHires);
-  if (!soloView.active()) floatLog.draw(gHires, logRect());   // その子のシーンの間は、台詞と重ならないように隠す
+  if (!soloView.active() && !skillHud.subtitleActive()) floatLog.draw(gHires, logRect());   // 字幕の間も、重ならないように   // その子のシーンの間は、台詞と重ならないように隠す
   // 状態アイコンにカーソルを合わせたら、名前と状態
   {
     const p = input.pointer;

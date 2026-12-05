@@ -173,6 +173,7 @@ export const skillMethods = {
     this.fx({ type: 'callout', x: hb.x, y: hy - 56, text: `${s.icon} ${s.name}`, color: s.color ?? '#ffe066', size: 22, life: 1.1, wobble: 0.05 });
     this[`skill_${id}`]?.(s, hero, hb, hy);
     this.emit('log', 'skillUse', { name: s.name, cd: run.skillCd[id] });
+    this.tetherFire?.('skill');   // 紐付け：技を使うたびに、あの子の声（2026-12-05）
     if (s.weapon) this.techUsed(id);
     this.emit('persist');
     return null;

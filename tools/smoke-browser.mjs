@@ -323,6 +323,18 @@ async function main() {
         await sleep(1500);
         await shot(`${2 + k}-${st}-lineup`);
         step(`${st}：最後のステージの子を ${n} 人並べた`);
+        // 技の最中の台詞の字幕・紐付け（2026-12-05）
+        const said = await evalJs(`(() => {
+          const g = window.__game; const c = g.combat; const ex = g.exploration;
+          const e = ex.units.find((u) => u.kind === 'enemy' && u.speciesId === 'crestGal') ?? ex.units.find((u) => u.kind === 'enemy');
+          if (!e) return 'no girl';
+          c.tetherApply(e);
+          return c.tethers().length;
+        })()`);
+        await sleep(700);
+        await shot(`${2 + k}-${st}-subtitle`);
+        if (!(said >= 1)) errors.push('紐付けられない（' + said + '）');
+        step(`${st}：字幕・紐付け（${said}）`);
         // 淫魔城の部屋（2026-12-05。ui/castleView.js）：生々しい階（肉の深層・搾りの工房）と、学び舎の顔の部屋を撮る
         for (const V of ['corridor', 'mirrorHall', 'bathhouse', 'counter', 'captives', 'incense', 'academy', 'fleshDepths', 'milkery']) {
           const where = await evalJs(`(() => {

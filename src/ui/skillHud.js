@@ -35,12 +35,27 @@ export class SkillHud {
     this.banner = nextBanner(this.banner, info);
   }
 
+  /** 技の最中の台詞（画面の下の字幕。2026-12-05）。name：話す子・line：台詞・color：その子の色 */
+  say({ name, line, color = '#ff8fc0', holdSec = 2.6 }) {
+    if (!line) return;
+    this.sub = { name, line, color, holdSec: Math.max(1.4, holdSec), age: 0 };
+  }
+
+  /** 字幕が出ているか（ログを隠す） */
+  subtitleActive() {
+    return Boolean(this.sub);
+  }
+
   // color があれば、属性の色より優先する（敵のテーマ色）
   flash({ x, y, attr, color = null, sec }) {
     this.flashState = { x, y, attr, color, sec, age: 0 };
   }
 
   update(dtSec) {
+    if (this.sub) {
+      this.sub.age += dtSec;
+      if (this.sub.age >= this.sub.holdSec + 0.35) this.sub = null;
+    }
     if (this.banner) {
       this.banner.age += dtSec;
       if (this.banner.age >= this.banner.holdSec + this.cfg.banner.fadeOutSec) this.banner = null;
@@ -272,6 +287,67 @@ export class SkillHud {
     const titleY = y + h - 10 - c.fontPx / 2;
     g.strokeText(b.title, cx, titleY);
     g.fillText(b.title, cx, titleY);
+    g.restore();
+  }
+
+  /** 技の最中の台詞：画面の下に、その子の名前と台詞（主人公にかからない高さ。長い台詞は 2 行） */
+  drawSubtitle(g) {
+    const t = this.sub;
+    if (!t) return;
+    const fin = 0.15;
+    const a = t.age < fin ? t.age / fin : t.age > t.holdSec ? Math.max(0, 1 - (t.age - t.holdSec) / 0.35) : 1;
+    if (a <= 0.003) return;
+    const { logicalWidth: lw, logicalHeight: lh } = this.render;
+    const font = (px, bold = true) => `${bold ? 'bold ' : ''}${px}px ${this.fontFamily}`;
+    g.save();
+    g.globalAlpha = a;
+    g.font = font(22);
+    // 折り返し（全角で 30 字ほど）
+    const maxW = 820;
+    const lines = [];
+    let cur = '';
+    for (const ch of [...`「${t.line}」`]) {
+      if (g.measureText(cur + ch).width > maxW && cur) { lines.push(cur); cur = ch; } else cur += ch;
+    }
+    if (cur) lines.push(cur);
+    const shown = lines.slice(0, 2);
+    const w = Math.min(maxW + 80, Math.max(420, Math.max(...shown.map((l) => g.measureText(l).width)) + 80));
+    const h = 34 + shown.length * 30;
+    const x = Math.round(lw / 2 - w / 2);
+    const y = Math.round(lh - h - 18 + (t.age < fin ? (1 - t.age / fin) * 8 : 0));
+    const [r, gg, b] = hexRgb(t.color.length === 7 ? t.color : '#ff8fc0');
+    const bg = g.createLinearGradient(0, y, 0, y + h);
+    bg.addColorStop(0, 'rgba(26, 8, 30, 0.86)');
+    bg.addColorStop(1, 'rgba(12, 4, 16, 0.9)');
+    g.fillStyle = bg;
+    g.beginPath();
+    g.roundRect?.(x, y, w, h, 14) ?? g.rect(x, y, w, h);
+    g.fill();
+    g.strokeStyle = `rgba(${r}, ${gg}, ${b}, 0.85)`;
+    g.lineWidth = 2;
+    g.stroke();
+    // 名前の札（左上）とハート
+    g.font = font(15);
+    const nw = g.measureText(t.name).width + 34;
+    g.fillStyle = `rgba(${r}, ${gg}, ${b}, 0.95)`;
+    g.beginPath();
+    g.roundRect?.(x + 18, y - 12, nw, 24, 12) ?? g.rect(x + 18, y - 12, nw, 24);
+    g.fill();
+    g.fillStyle = '#1a0614';
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    g.fillText(`♥ ${t.name}`, x + 28, y);
+    // 台詞
+    g.font = font(22);
+    g.textAlign = 'center';
+    g.lineWidth = 4;
+    g.strokeStyle = 'rgba(20, 0, 14, 0.9)';
+    shown.forEach((l, i) => {
+      const ly = y + 30 + i * 30;
+      g.strokeText(l, lw / 2, ly);
+      g.fillStyle = '#ffeef7';
+      g.fillText(l, lw / 2, ly);
+    });
     g.restore();
   }
 }
