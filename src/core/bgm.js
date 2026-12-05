@@ -123,19 +123,20 @@ const SONGS = {
     pad: { type: 'triangle', cutoff: 900, gain: 0.022, choir: true }, echo: { time: 1.2, fb: 0.32, wet: 0.35 }
   },
 
-  // ステージ 5：大娼館 桃源楼。東洋の五音音階。琴の旋律（長い音はトレモロ）・手太鼓と木魚・ときどき銅鑼
+  // ステージ 5：淫魔城（2026-12-05：大娼館からリワーク。中の名前は brothel のまま）。ニ短調のゆっくりしたワルツ（ズン・チャッ・チャ）。
+  //   バイオリンの旋律・はじく音の刻み・聖歌隊のパッド。妖しく、重たく
   brothel: {
-    meter: 4, bpm: { explore: 72, bound: 100 },
+    meter: 3, bpm: { explore: 66, bound: 96 },
     chords: [
-      ch(37, [61, 65, 68, 72, 75]), ch(34, [58, 61, 65, 68, 73]), ch(30, [54, 58, 61, 65, 70]), ch(32, [56, 60, 63, 66, 70]),
-      ch(37, [61, 65, 68, 72, 75]), ch(34, [58, 61, 65, 68, 73]), ch(30, [54, 58, 61, 65, 70]), ch(32, [56, 60, 63, 68, 72])
+      ch(26, [57, 62, 65, 69]), ch(34, [58, 62, 65, 70]), ch(31, [58, 62, 67, 70]), ch(33, [57, 61, 64, 67]),
+      ch(26, [57, 62, 65, 69]), ch(29, [57, 60, 65, 69]), ch(31, [55, 58, 62, 67]), ch(33, [57, 61, 64, 69])
     ],
-    melody: 'Ab5:2 F5 Eb5 Db5:2 Eb5:2  F5:3 Ab5 Bb5:2 Ab5:2  Bb5:2 Ab5:2 F5:2 Eb5:2  Eb5:6 r:2  Db6:2 Bb5 Ab5 F5:2 Ab5:2  Bb5:3 Ab5 F5:2 Db5:2  Eb5:2 F5:2 Ab5:2 Bb5 Ab5  F5:4 Eb5:2 Db5:2',
-    lead: 'koto', leadGain: 0.085,
-    arp: { inst: 'koto', every: 4, gain: 0.014, up: -12 },
-    bass: { pattern: [[0, 'r', 4], [6, 'f', 2]], gain: 0.06 },
-    drums: { tom: [0, 3, 6], block: [4], gong: 8 },
-    pad: { type: 'sine', cutoff: 1400, gain: 0.02 }, echo: { time: 1, fb: 0.3, wet: 0.3 }
+    melody: 'A5:3 F5 D5 F5  Bb5:2 A5 G5 F5:2  G5:3 Bb5 D6 Bb5  A5:4 C#6:2  D6:3 C6 Bb5 A5  C6:2 A5 F5 A5:2  Bb5:2 G5 D5 G5 Bb5  A5:4 r:2',
+    lead: 'violin', leadGain: 0.07,
+    comp: { inst: 'pluck', steps: [2, 4], gain: 0.026 },
+    bass: { pattern: [[0, 'r', 2]], gain: 0.075 },
+    drums: { kick: [0] },
+    pad: { type: 'triangle', cutoff: 1000, gain: 0.02, choir: true }, echo: { time: 1.2, fb: 0.32, wet: 0.35 }
   }
 };
 

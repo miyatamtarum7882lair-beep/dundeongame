@@ -508,17 +508,17 @@ export const LOG_KINDS = {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: '残っていた経験値の濃さ {density} を、最後にぜんぶ搾り出された（EXP -{amount}）'
   },
-  // 大娼館
+  // 淫魔城（2026-12-05：大娼館からリワーク。中の名前は brothel のまま）
   brothelFloor: { mark: '♛', color: 'pink', importance: 'major', se: null, text: '「{name}」――{desc}' },
-  doorVacant: { mark: '◇', color: 'cyan', importance: 'minor', se: null, text: '空室だった' },
-  doorBusy: { mark: '!', color: 'pink', importance: 'major', se: null, text: '接客中の部屋を開けてしまった。{name}たちに気づかれた' },
-  doorNominate: { mark: '♥', color: 'pink', importance: 'major', se: null, text: '「指名待ち」の扉を開けてしまった……{name}に見とれて、動けない' },
-  bellRung: { mark: '♪', color: 'gold', importance: 'major', se: null, text: '呼び鈴を鳴らした。ボーイさんのお世話：我慢 +{mp}・チップ {gold}G・階段の場所（{count} 人が気づいた）' },
-  mirrorCracked: { mark: '…', color: 'cyan', importance: 'minor', se: null, text: '鏡にひびが入った（もう一度で割れる。弁償 {fee}G）' },
-  mirrorBroken: { mark: '✦', color: 'cyan', importance: 'major', se: null, text: '鏡を割った。もう技は跳ね返らない（弁償 {fee}G）' },
-  grandMirrorBroken: { mark: '✦', color: 'cyan', importance: 'major', se: null, text: '大きな姿見を割った。この階の鏡がぜんぶ曇った（弁償 {fee}G）' },
+  doorVacant: { mark: '◇', color: 'cyan', importance: 'minor', se: null, text: '空き部屋だった' },
+  doorBusy: { mark: '!', color: 'pink', importance: 'major', se: null, text: '「お楽しみ中」の寝室を開けてしまった。{name}たちに気づかれた' },
+  doorNominate: { mark: '♥', color: 'pink', importance: 'major', se: null, text: '「お待ちかね」の扉を開けてしまった……{name}に見とれて、動けない' },
+  bellRung: { mark: '♪', color: 'gold', importance: 'major', se: null, text: '召使いの鈴を鳴らした。小悪魔の召使いのお世話：我慢 +{mp}・チップ {gold}G・階段の場所（{count} 人が気づいた）' },
+  mirrorCracked: { mark: '…', color: 'cyan', importance: 'minor', se: null, text: '魔鏡にひびが入った（もう一度で割れる。弁償 {fee}G）' },
+  mirrorBroken: { mark: '✦', color: 'cyan', importance: 'major', se: null, text: '魔鏡を割った。もう技は跳ね返らない（弁償 {fee}G）' },
+  grandMirrorBroken: { mark: '✦', color: 'cyan', importance: 'major', se: null, text: '大きな魔鏡を割った。この階の鏡がぜんぶ曇った（弁償 {fee}G）' },
   barrierMirrored: { mark: '▦', color: 'purple', importance: 'major', se: null, text: '結界が鏡に映って、{count} マス増えた（その鏡を割れば消える）' },
-  climaxFee: { mark: '¥', color: 'pink', importance: 'major', se: null, text: 'お代として {amount}G を取られた' },
+  climaxFee: { mark: '¥', color: 'pink', importance: 'major', se: null, text: '城への貢ぎ物として {amount}G を差し出させられた' },
   // 強敵・第6弾（battle/combatWave10.js）
   note: { mark: '♥', color: 'pink', importance: 'major', se: null, text: '{text}' },
   noteMinor: { mark: '・', color: 'cyan', importance: 'minor', se: null, text: '{text}' },

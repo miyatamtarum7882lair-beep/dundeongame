@@ -143,7 +143,17 @@ function buildBrothel({ w, h, tiles, deco, rooms, start, stairs, enemySpawns, ce
       taken.add(y * w + x);
     }
   }
-  return { variant: V.id, doors, kinds, bells, zones, greeters, grandMirror };
+  // 城の主の間（いちばん上の階。2026-12-05）：大広間の、始まりから遠いほうの端のまん中に玉座（ボスの場所）
+  let throne = null;
+  if (V.throne && hall) {
+    const sy = start.y < hall.y + hall.h / 2 ? hall.y + hall.h - 2 : hall.y + 1;
+    const tx = hall.x + Math.floor(hall.w / 2);
+    if (isFloor(tx, sy) && !isStairs(tx, sy) && !isStart(tx, sy)) {
+      for (let i = enemySpawns.length - 1; i >= 0; i--) if (Math.abs(enemySpawns[i].x - tx) <= 1 && Math.abs(enemySpawns[i].y - sy) <= 1) enemySpawns.splice(i, 1);
+      throne = { x: tx, y: sy };
+    }
+  }
+  return { variant: V.id, doors, kinds, bells, zones, greeters, grandMirror, throne };
 }
 
 /**
@@ -681,7 +691,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   const stairMeta = relief?.stairMeta ?? preRelief?.stairMeta ?? null;
   return { w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, district: district1, mansion, brothel, height: relief?.height ?? mansion?.height ?? null, relief, stairMeta: stairMeta?.size ? stairMeta : null,
     terrain, cells: [...prisonCells, ...(relief?.basement?.cells ?? [])],   // 地下室の牢も（2026-12-02）
-     goldSpots: prisonCells.filter((c) => c.open).map((c) => c.inside[0]), deadEnds: deadEnds.map((d) => ({ ...d.end, mouth: d.mouth ?? null })), bridges, bossSpot: bossGarden?.bossSpot ?? mansion?.throne ?? null, boss: Boolean(bossGarden),
+     goldSpots: prisonCells.filter((c) => c.open).map((c) => c.inside[0]), deadEnds: deadEnds.map((d) => ({ ...d.end, mouth: d.mouth ?? null })), bridges, bossSpot: bossGarden?.bossSpot ?? mansion?.throne ?? brothel?.throne ?? null, boss: Boolean(bossGarden),
     atrium: bossGarden?.perch ? { perch: bossGarden.perch, ground: bossGarden.ground, steps: bossGarden.steps } : null };
 }
 

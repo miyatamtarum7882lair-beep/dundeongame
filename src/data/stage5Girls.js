@@ -1,5 +1,5 @@
 // File: src/data/stage5Girls.js
-// 最後のステージ（大娼館 桃源楼）の 23 人（2026-12-05。docs/final-girls/design.md）の、技の表。
+// 最後のステージ（淫魔城。2026-12-05：大娼館 桃源楼からリワーク）の 23 人（2026-12-05。docs/final-girls/design.md）の、技の表。
 //   書き方はステージ 4（data/stage4Girls.js）と同じ。この表から、技の定義・数値・演出（stages/stage5.js）・台詞（dialogue/stage5.js）・ウェブ（girlWebs6.js）を作る。
 //   しくみの数値は STAGE5_GIRL_CFG（balance の girls）。しくみは battle/girls/stage5/
 //

@@ -1,4 +1,4 @@
-// ステージ4：大娼館 桃源楼（7 階建て。1 階はロビー、2〜7 階は 10 種類から）。夢魔の寝室はステージ5
+// 最後のステージ：淫魔城（2026-12-05：大娼館 桃源楼からリワーク。中の名前は brothel のまま）。7 層。1 階は城門、2〜6 階は 10 種類から、7 階は城の主の間
 //   個室の扉の札・鏡張りの壁（技が跳ね返る／結界が映る／割ると弁償）・呼び鈴・お代・お出迎え・格子見世・囚われの客・指名ナンバーワン
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
@@ -7,13 +7,14 @@ import { Exploration } from '../src/dungeon/exploration.js';
 import { generateFloor, TILE, DECO } from '../src/dungeon/generate.js';
 import { bfsDistances } from '../src/dungeon/gridMath.js';
 import { STAGES_BY_ID, stageUnlocked } from '../src/data/stages.js';
-import { BROTHEL_FLOORS, BROTHEL_LOBBY, BROTHEL_BY_ID, rollBrothelOrder, brothelFloorOf } from '../src/data/brothelFloors.js';
+import { BROTHEL_FLOORS, BROTHEL_LOBBY, BROTHEL_THRONE, BROTHEL_BY_ID, rollBrothelOrder, brothelFloorOf } from '../src/data/brothelFloors.js';
 import { reflectArea } from '../src/battle/combatIntents.js';
 import { SKILL_DEFS } from '../src/data/skills.js';
 
 // ---- 並びと解放 ----
 assert.equal(STAGES_BY_ID.mansion.no, 4);   // 2026-12-01：屋敷が 4、大娼館が 5（夢魔の寝室は消した）
 assert.equal(STAGES_BY_ID.brothel.no, 5);
+assert.equal(STAGES_BY_ID.brothel.name, '淫魔城', '2026-12-05：大娼館から淫魔城へ');
 assert.equal(STAGES_BY_ID.boudoir, undefined);
 assert.equal(B.stages.brothel.dungeon.floorsPerDungeon, 7, '7 階建て');
 assert.ok(stageUnlocked({ stageClears: { district: 1 }, debugSettings: {} }, 'mansion'));
@@ -30,7 +31,8 @@ for (let i = 0; i < 20; i++) {
   assert.equal(new Set(order).size, 6, '同じ階は二度出ない');
   const run = { brothelOrder: order };
   assert.equal(brothelFloorOf(run, 1).id, 'lobby', '1 階はロビー');
-  for (let f = 2; f <= 7; f++) assert.equal(brothelFloorOf(run, f).id, order[f - 2]);
+  for (let f = 2; f <= 6; f++) assert.equal(brothelFloorOf(run, f).id, order[f - 2]);
+  assert.equal(brothelFloorOf(run, 7).id, 'throne', '7 階は、城の主の間');
 }
 
 // ---- 地形：どの階でも、全部つながっていて、扉・鏡・呼び鈴がある ----
@@ -98,7 +100,7 @@ const has = (log, kind) => log.some((l) => l.kind === kind);
 // ---- ロビー：行商ちゃん（売店）と、お出迎えの列 ----
 {
   const t = setup('lobby');
-  assert.equal(t.save.currentRun.brothelFloorName, 'お出迎えのロビー');
+  assert.equal(t.save.currentRun.brothelFloorName, '城門の大広間');
   assert.ok(t.exp.merchant, 'ロビーには行商ちゃん');
   const greeters = t.exp.units.filter((u) => u.greeter);
   assert.ok(greeters.length >= 3, 'お出迎えの列');
@@ -235,3 +237,22 @@ const has = (log, kind) => log.some((l) => l.kind === kind);
 void BROTHEL_BY_ID;
 
 console.log('brothel: ok');
+
+// ---- 城の主の間（7 階）：玉座にボス（ピンクの聖女）。扉・鈴は無い ----
+{
+  for (let i = 0; i < 4; i++) {
+    const save = createDefaultSave();
+    save.currentRun.stageId = 'brothel';
+    save.currentRun.floor = 7;
+    Object.assign(save.currentRun.hero, { level: 1000, hpLevel: 1000, mp: 800, maxMp: 800 });
+    const exp = new Exploration(B, save);
+    exp.startFloor(7);
+    assert.equal(save.currentRun.brothelFloorName, BROTHEL_THRONE.name, '城の主の間');
+    assert.equal(exp.brothel?.doors?.length ?? 0, 0, '扉は無い');
+    const boss = exp.units.find((u) => u.kind === 'enemy' && u.boss);
+    assert.equal(boss?.speciesId, 'pinkSaint', 'ボスはピンクの聖女');
+    assert.ok(exp.map.bossSpot, '玉座がある');
+    assert.deepEqual({ x: boss.tx, y: boss.ty }, exp.map.bossSpot, '玉座に座っている');
+  }
+}
+console.log('castle throne: ok');

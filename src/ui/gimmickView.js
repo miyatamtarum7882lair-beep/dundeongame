@@ -302,7 +302,7 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
   const br = exp.brothel;
   if (br) {
     const shown = new Set();
-    const TAG = { vacant: ['空室', '#bcd6ff'], busy: ['接客中', '#ff9fd0'], nominate: ['指名待ち♡', '#ff4f9a'] };
+    const TAG = { vacant: ['空き部屋', '#bcd6ff'], busy: ['お楽しみ中', '#ff9fd0'], nominate: ['お待ちかね♡', '#ff4f9a'] };
     for (const d of br.doors) {
       if (d.opened || d.kind === 'lattice' || shown.has(d.room) || !map.explored[d.y * map.w + d.x]) continue;
       shown.add(d.room);

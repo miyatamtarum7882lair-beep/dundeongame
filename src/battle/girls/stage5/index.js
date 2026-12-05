@@ -560,8 +560,11 @@ function violate(c, why) {
 }
 export const prefectKit = {
   id: PR,
-  heroStep() {
+  heroStep(x, y) {
     const run = this.save.currentRun;
+    // 階段へ向かう（階段の 2 マス以内に入った）：その階で 1 回
+    const st = this.exp.map?.stairs;
+    if (st && chebyshev(x, y, st.x, st.y) <= 2 && run.prStairsFloor !== run.floor) { run.prStairsFloor = run.floor; violate(this, '勝手に帰ろうとした'); }
     run.prStepTurn = turnOf(this);
     run.prSteps = (run.prSteps ?? 0) + 1;
     if (run.prSteps >= 3) { run.prSteps = 0; violate(this, '廊下を走った'); }
@@ -572,6 +575,8 @@ export const prefectKit = {
     if (run.prStepTurn !== turnOf(this)) run.prSteps = 0;
   },
   damaged() { violate(this, '女の子を叩いた'); },
+  /** ほかの子を叩いても、違反（見ていれば） */
+  otherDamaged(e) { if (!isShade(e)) violate(this, '女の子を叩いた'); },
   bindEnd(e, b, why) { if (why === 'escape') violate(this, '振りほどいた'); },
   skillHit(e, pl) {
     if (pl.skillId === 'prEscort') this.pullHeroToward?.(e, 2);
@@ -707,8 +712,30 @@ function giveBack(c, k = Infinity) {
   c.setMeter(CARGO, list.length);
   return out.length;
 }
+/** 積み荷があると、階段へ逃げる。階段に着いたら、積み荷ごと次の階へ（次の階で、追ってくる子として出る） */
+function pirateFlee(c, e) {
+  const run = c.save.currentRun;
+  if (!(run.pirateCargo?.length) || c.defeated || c.climax?.isClimax?.()) return false;
+  if (c.bound?.binders?.some((b) => b.unit === e)) return false;   // 自分が拘束しているあいだは、逃げない
+  const st = c.exp.map?.stairs;
+  if (!st || c.exp.arena) return false;
+  if (chebyshev(e.tx, e.ty, st.x, st.y) <= 1) {
+    c.exp.fledPursuer = { speciesId: e.speciesId, level: e.level, name: e.name, drained: Math.round(e.floorDrained ?? 0), elite: e.elite ? [...(e.elite.traits ?? [])] : null };
+    say(c, e, 'flee');
+    log(c, `${e.name}が、積み荷（${run.pirateCargo.length}）ごと階段を降りていった……次の階で、追ってくる`);
+    if (c.exp.map.isVisible(e.tx, e.ty)) c.fx({ type: 'burst', ...c.spot(e.tx, e.ty), shapes: ['heart', 'dot'], colors: ['#a02040', '#ffd36b'], count: 10, speed: [30, 70], size: [3, 5], life: 0.6, gravity: 40 });
+    c.exp.removeUnit(e);
+    return true;
+  }
+  // 遠くにいるうちは、主人公から盗むほうを優先（積み荷が 2 つからは、まっすぐ逃げる）
+  if (run.pirateCargo.length < 2 && distTo(c, e) <= 2 && Math.random() < 0.5) return false;
+  return c.exp.stepTowardUnit(e, { tx: st.x, ty: st.y });
+}
 export const pirateKit = {
   id: PI,
+  act(e) { return pirateFlee(this, e); },
+  /** 積み荷があるうちは、階を移っても追ってくる */
+  turnEnd() { if (this.save.currentRun.pirateCargo?.length) for (const e of alive(this, PI)) e.forcePursue = true; },
   skillHit(e, pl) {
     if (pl.skillId === 'piLoot') loot(this, e, 1);
     if (pl.skillId === 'piBig') loot(this, e, 3);

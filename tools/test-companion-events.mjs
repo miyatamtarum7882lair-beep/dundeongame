@@ -34,12 +34,16 @@ assert.ok(CONFESS_LINES.detailAsk.includes('{girl}'));
 
 // ---- 1 野営の夜：焚き火が出る・休むと我慢が戻る・穢れの濃い子はふれてくる・夜の訪問者 ----
 {
-  const t = setup(['priest', 'mage']);
-  t.exp.units = t.exp.units.filter((u) => u.kind !== 'enemy' && !(u.kind === 'prop' && u.prop?.camp));
-  const r = Math.random;
+  // 2026-12-05：地図はくじなので、主人公のまわり（5〜14 歩）に開けた床が無い地図もある。そのときは地図を作り直す
+  let t;
   let u;
-  Math.random = () => 0;
-  try { u = t.c.campSetup(); } finally { Math.random = r; }
+  const r = Math.random;
+  for (let k = 0; k < 8 && !u; k++) {
+    t = setup(['priest', 'mage']);
+    t.exp.units = t.exp.units.filter((x) => x.kind !== 'enemy' && !(x.kind === 'prop' && x.prop?.camp));
+    Math.random = () => 0;
+    try { u = t.c.campSetup(); } finally { Math.random = r; }
+  }
   assert.ok(u?.prop?.camp, '焚き火が出た');
   // 女の子が見えていると、休めない
   const sp = t.exp.freeNear(t.hero.tx, t.hero.ty);

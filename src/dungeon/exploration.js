@@ -127,8 +127,9 @@ export class Exploration extends Emitter {
     if (theme && stageCfg(B, run.stageId)?.bossMap && floor >= (stageDungeon(B, run.stageId).floorsPerDungeon ?? Infinity)) theme = null;
     // 繁華街の最後の階（カジノの館）も、特別な階にはしない（2026-11-28）
     if (theme && run.stageId === 'district' && floor >= (stageDungeon(B, run.stageId).floorsPerDungeon ?? Infinity)) theme = null;
-    // 大娼館：7 階建て。1 階はロビー、2〜7 階は 10 種類から重ならないように（data/brothelFloors.js）
+    // 淫魔城（2026-12-05：大娼館からリワーク）：7 層。1 階は城門、2〜6 階は 10 種類から重ならないように、7 階は城の主の間（data/brothelFloors.js）
     const brothelOn = !arena && stageDungeon(B, run.stageId).layout === 'brothel';
+    if (brothelOn) run.brothelTop = stageDungeon(B, run.stageId).floorsPerDungeon ?? 7;
     if (brothelOn && (floor <= 1 || !run.brothelOrder)) run.brothelOrder = rollBrothelOrder(Math.random, (stageDungeon(B, run.stageId).floorsPerDungeon ?? 7) - 1);
     const variant = brothelOn ? brothelFloorOf(run, floor) : null;
     if (variant) theme = null;
@@ -278,6 +279,7 @@ export class Exploration extends Emitter {
     this.floorDetour = null;
     this.floorBoost = {};
     this.pendingPursuer = null;
+    this.fledPursuer = null;      // 先に階段を降りていった子（積み荷を持った女海賊）
     this.pendingDetour = null;
     this.travel = null;
     this.buffer = null;
@@ -890,7 +892,7 @@ export class Exploration extends Emitter {
     };
     // 格子見世：扉の代わりに、壊せる格子。中の子は、格子が壊れるまで出てこない
     for (const d of G.doors.filter((x) => x.kind === 'lattice')) {
-      c.barriers().push({ x: d.x, y: d.y, turns: 99999, hp: 3, maxHp: 3, owner: null, color: '#ff4f9a', sub: '#ffd6ec', label: '格子', latticeRoom: d.room });
+      c.barriers().push({ x: d.x, y: d.y, turns: 99999, hp: 3, maxHp: 3, owner: null, color: '#ff4f9a', sub: '#ffd6ec', label: '魔力の檻', latticeRoom: d.room });
     }
     for (const [idx, kind] of Object.entries(G.kinds)) {
       if (kind === 'lattice') for (const u of inside(+idx)) { u.caged = true; u.cageRoom = +idx; }
@@ -898,7 +900,7 @@ export class Exploration extends Emitter {
     // 館の場（湯けむり・お香）
     for (const z of G.zones) {
       c.hazards().push({ kind: 'zone', zone: z.zone, cx: z.x, cy: z.y, r: z.r, turns: 99999, follow: false, owner: null,
-        color: z.zone === 'wet' ? '#9fe3ff' : '#ff8fc0', sub: '#ffffff', label: z.zone === 'wet' ? '湯けむり' : 'お香', attr: null });
+        color: z.zone === 'wet' ? '#9fe3ff' : '#ff8fc0', sub: '#ffffff', label: z.zone === 'wet' ? '湯けむり' : '魔香', attr: null });
     }
     // お出迎えの列（ロビー）
     for (const g of G.greeters) {
@@ -992,7 +994,7 @@ export class Exploration extends Emitter {
       }
       c.fx({ type: 'impact', x: p.x, y: p.y - 20, size: 60, color: '#e8e0ff' });
       c.fx({ type: 'burst', x: p.x, y: p.y - 30, shapes: ['star', 'dot', 'heartLine'], colors: ['#ffffff', '#c9b8ff', '#ffd6ec'], count: grand ? 40 : 24, speed: [100, 280], size: [3, 8], life: 0.8, gravity: 260 });
-      c.fx({ type: 'callout', x: p.x, y: p.y - 80, text: grand ? 'パリーン！ ……館じゅうの鏡が曇った' : 'パリーン！ 鏡が曇った', color: '#e8e0ff', size: 22 });
+      c.fx({ type: 'callout', x: p.x, y: p.y - 80, text: grand ? 'パリーン！ ……この階の魔鏡が、ぜんぶ曇った' : 'パリーン！ 魔鏡が曇った', color: '#e8e0ff', size: 22 });
       c.emit('log', grand ? 'grandMirrorBroken' : 'mirrorBroken', { fee: paid, short });
     }
     c.actedThisTurn = true;
@@ -1021,7 +1023,7 @@ export class Exploration extends Emitter {
     const hy = c.head(this.hero).y;
     const S = stageCfg(this.B, this.save.currentRun.stageId);
     if (d.kind === 'vacant' || !inside.length) {
-      c.fx({ type: 'callout', x: hb.x, y: hy - 60, text: '空室', color: '#bcd6ff', size: 20 });
+      c.fx({ type: 'callout', x: hb.x, y: hy - 60, text: '空き部屋', color: '#bcd6ff', size: 20 });
       c.emit('log', 'doorVacant', {});
       return true;
     }
@@ -1031,7 +1033,7 @@ export class Exploration extends Emitter {
       c.handleEvents(c.conditions.addStatus('charmed', 1), inside[0], null);
       c.addDensity?.(S.nominateDensity ?? 30);
       c.fx({ type: 'wash', color: '#ff4f9a', alpha: 0.25, mode: 'full', life: 1.0 });
-      c.fx({ type: 'callout', x: hb.x, y: hy - 60, text: '指名してしまった……♡', color: '#ff4f9a', size: 24, wobble: 0.1 });
+      c.fx({ type: 'callout', x: hb.x, y: hy - 60, text: 'お待ちかねだった……♡', color: '#ff4f9a', size: 24, wobble: 0.1 });
       c.later(0.3, () => c.speak(inside[0], 'いらっしゃいませ♡ ご指名、ありがとうございます……♡'));
       c.emit('log', 'doorNominate', { name: inside[0].name });
     } else {
@@ -1069,7 +1071,7 @@ export class Exploration extends Emitter {
     c.emit('se', { id: 'holyChime', tx: x, ty: y });
     c.fx({ type: 'ring', x: hb.x, y: hb.y - 20, r: 120, color: '#ffd36b', width: 5, alpha: 0.8, life: 0.9 });
     if (mp > 0) c.fx({ type: 'damage', delay: 0.2, x: hb.x, y: c.head(this.hero).y - 20, text: `我慢 +${mp}`, style: 'heal' });
-    c.fx({ type: 'callout', x: hb.x, y: c.head(this.hero).y - 80, text: `チリーン♪ ボーイさんのお世話（${heard} 人が気づいた）`, color: '#ffd36b', size: 20, life: 1.8 });
+    c.fx({ type: 'callout', x: hb.x, y: c.head(this.hero).y - 80, text: `チリーン♪ 召使いの小悪魔がお世話（${heard} 人が気づいた）`, color: '#ffd36b', size: 20, life: 1.8 });
     c.emit('log', 'bellRung', { count: heard, mp, gold: tip });
     return true;
   }
@@ -1372,6 +1374,11 @@ export class Exploration extends Emitter {
     // 2026-12-05：鈴をつけた鈴の子・積み荷のある女海賊は、かならず追ってくる（battle/girls/stage5/ の forcePursue）
     const forced = this.units.find((u) => u.kind === 'enemy' && u.hp > 0 && u.forcePursue && !u.shadeOf);
     if (forced) best = { u: forced, d: Math.max(P.minDrain ?? 0, forced.floorDrained ?? 0) };
+    if (!forced && this.fledPursuer && ENEMIES_BY_ID[this.fledPursuer.speciesId]) {   // 先に階段を降りていった子（積み荷を持った女海賊）
+      this.save.currentRun.pursuer = { ...this.fledPursuer, drained: Math.max(P.minDrain ?? 0, this.fledPursuer.drained ?? 0) };
+      this.fledPursuer = null;
+      return;
+    }
     const run = this.save.currentRun;
     run.pursuer = best && (best.d >= P.minDrain || always)
       ? { speciesId: best.u.speciesId, level: best.u.level, name: best.u.name, drained: Math.round(best.d), elite: best.u.elite ? [...(best.u.elite.traits ?? [best.u.elite.trait])] : null }

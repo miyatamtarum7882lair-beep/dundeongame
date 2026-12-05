@@ -167,6 +167,18 @@ function setup() {
   t.exp.turnCount += 1; K.prefect.turnEnd.call(t.c);
   assert.equal(t.run.prSteps, 0, '止まったら、走ったことにならない');
 }
+// ---- 風紀委員長：ほかの子を叩いても違反。階段へ向かうのも違反（その階で 1 回） ----
+{
+  const t = setup();
+  t.exp.spawnEnemy('prefect', t.hero.tx + 3, t.hero.ty, 30);
+  const other = t.exp.spawnEnemy('queenSucc', t.hero.tx + 1, t.hero.ty, 30);
+  t.c.onEnemyDamaged(other, 5);
+  assert.equal(t.c.meter('prefect.violation'), 1, 'ほかの子を叩いた');
+  t.exp.map.stairs = { x: t.hero.tx, y: t.hero.ty + 1 };
+  K.prefect.heroStep.call(t.c, t.hero.tx, t.hero.ty);
+  K.prefect.heroStep.call(t.c, t.hero.tx, t.hero.ty);
+  assert.equal(t.c.meter('prefect.violation'), 2, '階段へ向かった（1 回だけ）');
+}
 // ---- 女海賊：奪って積み荷に。身代金で 1 つ返す。倒すと、ぜんぶ戻る ----
 {
   const t = setup();
@@ -180,6 +192,22 @@ function setup() {
   assert.equal(t.c.meter('pirate.cargo'), 2, '身代金で 1 つ');
   K.pirate.killed.call(t.c, e);
   assert.equal(t.c.meter('pirate.cargo'), 0, '倒すと、ぜんぶ戻る');
+}
+// ---- 女海賊：積み荷があると階段へ逃げ、着いたら次の階へ持ち去る（次の階で追ってくる） ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('pirate', t.hero.tx + 4, t.hero.ty, 30);
+  t.exp.map.stairs = { x: t.hero.tx + 4, y: t.hero.ty + 3 };
+  assert.ok(!K.pirate.act.call(t.c, e), '積み荷が無ければ、逃げない');
+  t.run.pirateCargo = [{ gold: 50 }, { gold: 50 }];
+  const d0 = Math.max(Math.abs(e.tx - t.exp.map.stairs.x), Math.abs(e.ty - t.exp.map.stairs.y));
+  assert.ok(K.pirate.act.call(t.c, e), '階段へ向かう');
+  assert.ok(Math.max(Math.abs(e.tx - t.exp.map.stairs.x), Math.abs(e.ty - t.exp.map.stairs.y)) < d0, '階段に近づいた');
+  for (let i = 0; i < 6 && t.exp.units.includes(e); i++) K.pirate.act.call(t.c, e);
+  assert.ok(!t.exp.units.includes(e), '階段から降りていった');
+  t.exp.rememberPursuer();
+  assert.equal(t.run.pursuer?.speciesId, 'pirate', '次の階で、追ってくる');
+  assert.equal(t.run.pirateCargo.length, 2, '積み荷は持ったまま');
 }
 // ---- いじめっ子：果てるとあだ名（次の冒険でも覚えている）。あだ名の分、強く吸う ----
 {

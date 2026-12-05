@@ -258,8 +258,8 @@ export const gimmickMethods = {
     if (fee <= 0) return 0;
     run.gold -= fee;
     const hb = this.body(this.exp.hero);
-    this.fx({ type: 'damage', delay: 0.6, x: hb.x, y: this.head(this.exp.hero).y - 60, text: `お代 -${fee}G`, style: 'mp', big: true });
-    this.later(0.8, () => this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 100, text: 'お代は、いただきますね♡', color: '#ff6fae', size: 22 }));
+    this.fx({ type: 'damage', delay: 0.6, x: hb.x, y: this.head(this.exp.hero).y - 60, text: `貢ぎ物 -${fee}G`, style: 'mp', big: true });
+    this.later(0.8, () => this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 100, text: '城への貢ぎ物、いただきますね♡', color: '#ff6fae', size: 22 }));
     this.emit('log', 'climaxFee', { amount: fee });
     return fee;
   },

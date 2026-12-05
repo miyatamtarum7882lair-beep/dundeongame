@@ -10,6 +10,7 @@ import { treeComplete } from '../battle/skillTree.js';
 import { drawFloorTexture, drawWallShadow, drawLighting, drawLightMap, tileHash } from './mapRealism.js';
 import { SHOTS, shotDef } from '../data/girlShots.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { LINEAGES, lineageOf } from '../data/lineages.js';
 import { viewZoom } from './viewZoom.js';
 import { drawRiteMarks } from './npcRiteMarks.js';
 import { persp } from './perspective.js';
@@ -201,16 +202,23 @@ export class DungeonView {
     }
   }
 
-  /** 大娼館の床：深い紅の絨毯に、金の菱形の模様 */
+  /** 淫魔城の床（2026-12-05：大娼館からリワーク）：紫がかった石畳。ところどころ、金の菱形の象嵌 */
   drawBrothelFloor(g, x, y, stairs) {
     const T = this.B.tile.size;
     const px = x * T;
     const py = y * T;
-    g.fillStyle = (x + y) % 2 === 0 ? '#4a1030' : '#420d2b';
+    const h0 = tileHash(x, y, 2201);
+    g.fillStyle = h0 < 0.33 ? '#2e1c36' : h0 < 0.66 ? '#2a1932' : '#33203c';
     g.fillRect(px, py, T, T);
-    // 金の菱形（4 マスで 1 つの模様）
-    if ((x + y) % 2 === 0) {
-      g.fillStyle = 'rgba(255, 211, 107, 0.22)';
+    // 石畳の目地（1 マスを 2 枚に。段ごとにずらす）
+    g.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    g.fillRect(px, py, T, 1);
+    g.fillRect(px + (y % 2 ? T / 2 : 0), py, 1, T);
+    g.fillStyle = 'rgba(220, 170, 255, 0.05)';
+    g.fillRect(px, py + 1, T, 1);
+    // 金の菱形の象嵌（ところどころ）
+    if ((x + y) % 4 === 0) {
+      g.fillStyle = 'rgba(255, 143, 192, 0.18)';
       const cx = px + T / 2;
       const cy = py + T / 2;
       g.beginPath();
@@ -866,7 +874,7 @@ export class DungeonView {
     const complete = d.unit.kind === 'enemy' && !d.unit.cloaked && treeComplete(exp.save?.persistent, d.unit.speciesId);   // スキルウェブの中央まで開いた子
     if (complete) drawCompleteAura(g, fx, fy, B.tile.spriteH, time, d.unit.id, false);
     if (d.unit.kind === 'enemy' && d.unit.perfect && !d.unit.cloaked) drawPerfectAura(g, fx, fy, B.tile.spriteH, time, d.unit.id);   // 冒険者を吸収しきった完全体（2026-12-02）
-    if (elite) drawEliteAura(g, fx, fy, B.tile.spriteH, time, d.unit.id, false);
+    if (elite) drawEliteAura(g, fx, fy, B.tile.spriteH, time, d.unit.id, false, eliteTint(d.unit));
     // 強敵の分身：残像（ghost）は半透明
     if (d.unit.cloaked) {
       // 透明化（シーフちゃんの「ないしょの透明化」）：ほとんど見えない。空気のゆらぎだけ
@@ -918,7 +926,7 @@ export class DungeonView {
       if (lm > 0) drawLipMarks(g, fx, fy, lm, time);   // 口づけの像の痕（2026-12-02）
     }
     if (d.unit.kind === 'enemy' && !d.unit.cloaked) drawGirlGlow(g, d.unit, fx, fy, exp.save?.currentRun, time, B);   // 胸元の金庫 など
-    if (elite) drawEliteAura(g, fx, fy, B.tile.spriteH, time, d.unit.id, true);
+    if (elite) drawEliteAura(g, fx, fy, B.tile.spriteH, time, d.unit.id, true, eliteTint(d.unit));
     if (complete) drawCompleteAura(g, fx, fy, B.tile.spriteH, time, d.unit.id, true);
 
   }
@@ -948,7 +956,7 @@ export class DungeonView {
     const cityT = city ? map.terrain : null;
     const outdoorCity = city && !districtIndoor(cityT);
     const mansion = map.dcfg?.layout === 'mansion' && Boolean(exp.mansion);   // 夢見の屋敷（2026-12-02。ui/mansion3d.js）
-    const brothel = map.dcfg?.layout === 'brothel';   // 大娼館（2026-12-02。ui/brothel3d.js）：壁紙の壁・鏡・個室の扉
+    const brothel = map.dcfg?.layout === 'brothel';   // 淫魔城（2026-12-05。もとは大娼館。ui/brothel3d.js）：石の壁・魔鏡・寝室の扉
     const grand = exp.brothel?.grandMirror ?? null;
     this.overlays = [];
     this.advOverlays = [];
@@ -2022,7 +2030,7 @@ export class DungeonView {
     const dimKind = city ? 'city' : meadow;
     const cityT = city ? map.terrain : null;   // 繁華街の街区（districtTerrains.js）
     const indoor = city && districtIndoor(cityT);
-    const texKind = city ? 'city' : meadow ? 'grass' : brothel || mansion ? 'carpet' : 'stone';   // 床の質感の種類
+    const texKind = city ? 'city' : meadow ? 'grass' : mansion ? 'carpet' : 'stone';   // 淫魔城（brothel）は石畳   // 床の質感の種類
     const d3 = !city && !meadow && !brothel && !mansion;   // ステージ 1・拠点：立体で描く（2026-12-02。ui/dungeon3d.js）
     // 草原：歩けない所・まだ見ていない所・地図の外は、深い森の梢（黒くしない）。繁華街は、街の屋根
     if (meadow || city) {
@@ -3560,7 +3568,17 @@ function drawCompleteAura(g, x, y, h, time, seed, front) {
   g.restore();
 }
 
-function drawEliteAura(g, x, y, h, time, seed, front) {
+/** 生まれつきのエリート（最後のステージ。全員にオーラがある）は、系統の色のオーラ（docs/final-girls/design.md 1 章）。ほかは null（金色） */
+function eliteTint(u) {
+  if (!u.elite?.native) return null;
+  const m = /^#([0-9a-f]{6})$/i.exec(LINEAGES[lineageOf(u.speciesId)]?.color ?? '');
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255, hex: '#' + m[1] };
+}
+
+function drawEliteAura(g, x, y, h, time, seed, front, tint = null) {
+  const rgba = (a) => (tint ? `rgba(${tint.r}, ${tint.g}, ${tint.b}, ${a})` : null);
   g.save();
   const beat = 0.5 + 0.5 * Math.sin(time * 3.2 + seed);
   if (!front) {
@@ -3568,7 +3586,7 @@ function drawEliteAura(g, x, y, h, time, seed, front) {
     g.save();
     g.translate(x, y - 2);
     g.scale(1, 0.36);
-    g.strokeStyle = `rgba(255, 211, 107, ${(0.55 + 0.35 * beat).toFixed(3)})`;
+    g.strokeStyle = rgba((0.55 + 0.35 * beat).toFixed(3)) ?? `rgba(255, 211, 107, ${(0.55 + 0.35 * beat).toFixed(3)})`;
     g.lineWidth = 3;
     g.beginPath();
     g.arc(0, 0, 26 + 4 * beat, 0, Math.PI * 2);
@@ -3578,8 +3596,8 @@ function drawEliteAura(g, x, y, h, time, seed, front) {
     for (let i = 0; i < 2; i++) {
       const w = (i ? 24 : 34) + 3 * beat;
       const grad = g.createLinearGradient(0, y, 0, y - h * (1.15 + 0.1 * beat));
-      grad.addColorStop(0, i ? 'rgba(255, 120, 200, 0.7)' : 'rgba(255, 211, 107, 0.7)');
-      grad.addColorStop(0.6, i ? 'rgba(255, 79, 163, 0.32)' : 'rgba(255, 190, 90, 0.3)');
+      grad.addColorStop(0, i ? 'rgba(255, 120, 200, 0.7)' : rgba(0.7) ?? 'rgba(255, 211, 107, 0.7)');
+      grad.addColorStop(0.6, i ? 'rgba(255, 79, 163, 0.32)' : rgba(0.3) ?? 'rgba(255, 190, 90, 0.3)');
       grad.addColorStop(1, 'rgba(255, 79, 163, 0)');
       g.fillStyle = grad;
       g.beginPath();
@@ -3593,7 +3611,7 @@ function drawEliteAura(g, x, y, h, time, seed, front) {
       const px = x + Math.sin(i * 2.1 + time * 2.4) * (12 + 10 * (1 - ph));
       const py = y - 4 - ph * h * 1.1;
       g.globalAlpha = (1 - ph) * 0.85;
-      g.fillStyle = i % 3 ? '#ffd36b' : '#ff7ac0';
+      g.fillStyle = i % 3 ? tint?.hex ?? '#ffd36b' : '#ff7ac0';
       const s = i % 3 ? 2 : 3;
       g.fillRect(Math.round(px), Math.round(py), s, s);
     }

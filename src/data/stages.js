@@ -30,8 +30,8 @@ export const STAGES = [
     unlockAfter: 'district'
   },
   {
-    id: 'brothel', no: 5, name: '大娼館 桃源楼', short: '娼館',
-    desc: '7 階建ての大娼館。個室の扉の札を見て、開けるか回り道するか。鏡張りの壁は技を跳ね返し、結界を映す。果てるたびに、お代を取られる',
+    id: 'brothel', no: 5, name: '淫魔城', short: '淫魔城',
+    desc: '淫魔たちの住む城。上へ登るほど、城の主に近づく。寝室の扉の札を見て、開けるか回り道するか。魔鏡は技を跳ね返し、結界を映す。果てるたびに、城へ貢がされる',
     color: '#ff6fae', bg: '#14060e',
     unlockAfter: 'mansion'
   }

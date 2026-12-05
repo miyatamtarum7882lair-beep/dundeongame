@@ -18,6 +18,7 @@
 //     voice(e, line)                台詞の言い換え（speak）
 //     turnEnd()                     主人公のターンの終わり（その子が階にいるとき、1 回）
 //     otherHit(e, pl)               ほかの子の技が当たった（その子が階にいるとき）
+//     otherDamaged(e, dmg)          ほかの子が主人公に叩かれた（その子が階にいるとき。風紀委員長の違反 など）
 //     climaxStart(units)            主人公が絶頂した（その子が階にいるとき）
 //     strikePop(e, k)               その子の予告が弾けた（当たっても外れても）
 //     setupCast(e, skillId, ok)     その子が仕掛けの技（予告・地形・見せつけ）を使った（castSetup）
@@ -115,6 +116,11 @@ export const girlMethods = {
   /** ほかの子の技が当たった：その場にいる子の otherHit（自分の技は除く） */
   girlOtherHit(e, pl) {
     for (const kit of this.girlKitsHere()) if (kit.id !== e?.speciesId) kit.otherHit?.call(this, e, pl);
+  },
+
+  /** ほかの子が叩かれた：その場にいる子の otherDamaged（叩かれた子のしくみは除く） */
+  girlOtherDamaged(e, dmg) {
+    for (const kit of this.girlKitsHere()) if (kit.id !== e?.speciesId) kit.otherDamaged?.call(this, e, dmg);
   },
 
   /** ほかの子の行動の重み（その場にいる子の allyWeights。自分は除く） */
