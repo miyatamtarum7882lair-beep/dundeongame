@@ -157,14 +157,9 @@ Object.assign(GIRL_NAMES, {
   bustFox: 'もみくちゃの狐', peonyFox: '牡丹の狐', oldFox: '千年の狐'
 });
 
-// 最後のステージの 23 人（2026-12-05。docs/girls/prompts/final/<ID>.md）。髪型は依頼文の a・b。
-//   絵が届くまで、似た子の絵を借りる（FINAL_ART）。絵が届いたら（npm run sprite -- build <ID>）、その子の行を FINAL_ART から消す
-const FINAL_ART = {
-  queenSucc: 'secretarySucc', hushCat: 'brattyMaid', dragonMiko: 'bustFox', lickOnee: 'hoseOnee', dropoutMage: 'shrinkWitch', crestGal: 'tamer',
-  fallingAngel: 'smugAngel', scentBunny: 'casinoBunny', squatBunny: 'bigHipBunny', whiteSucc: 'bustSuccubus', bellGirl: 'nigiIdol', crowdOnee: 'hipOnee',
-  copyImp: 'soleImp', prefect: 'headMaid', clawFiend: 'oldFox', collarImp: 'kissDevil', rainOnee: 'sweetOnee', pirate: 'thiefChan',
-  seniorWitch: 'witchSuccubus', bully: 'peachGal', peachHorn: 'traineeSuccubus', violetHorn: 'pamperOnee', pinkSaint: 'glassSaint'
-};
+// 最後のステージの 23 人（2026-12-05。docs/girls/prompts/final/<ID>.md）。髪型は依頼文の a・b（work/<ID>/a・b）。2026-12-05 に絵が届いた。
+//   FINAL_ART：絵が無い子に、似た子の絵を貸す（いまは全員そろったので空）
+const FINAL_ART = {};
 for (const [id, d] of Object.entries(FINAL_DESIGNS)) {
   GIRL_LOOKS[id] = FINAL_ART[id] ? { art: FINAL_ART[id] } : { styles: ['a', 'b'].map((k) => ({ id: k, label: d.hair[k].label })) };
   GIRL_NAMES[id] = d.name;

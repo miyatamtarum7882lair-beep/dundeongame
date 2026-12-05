@@ -42,10 +42,10 @@ const K = GIRL_KITS;
       assert.ok(SKILL_STAGES[sid]?.name, `${id}：演出 ${sid}`);
       assert.ok(B.skills[sid], `${id}：数値 ${sid}`);
     }
-    // 絵が届くまで、似た子の絵を借りる（借りた絵は、ちゃんとある）
-    const art = artIdOf(id);
-    const style = hairStylesFor(id)[0]?.id;
-    assert.ok(style && existsSync(`public/assets/sprites/${art}.${style}.png`), `${id}：絵（${art}.${style}）`);
+    // 2026-12-05：自分の絵（髪型 a・b の 2 枚）が届いた。もう借りていない
+    assert.equal(artIdOf(id), id, `${id}：自分の絵`);
+    assert.deepEqual(hairStylesFor(id).map((x) => x.id), ['a', 'b'], `${id}：髪型 a・b`);
+    for (const st of ['a', 'b']) for (const ext of ['png', 'json']) assert.ok(existsSync(`public/assets/sprites/${id}.${st}.${ext}`), `${id}：絵（${id}.${st}.${ext}）`);
   }
   // 系統：学園（新）と、最終ボス
   assert.equal(LINEAGES.school.boss, 'seniorWitch', '学園の系統のボスは、上級生');
