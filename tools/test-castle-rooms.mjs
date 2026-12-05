@@ -306,6 +306,13 @@ const { VISCERAL_SYNTH } = await import('../src/core/visceralSynth.js');
   for (let i = 0; i < 40; i++) t.c.castleAmbientTick(0.25);
   assert.ok(heard.includes('ambBath'), '浴場の環境音');
 }
+// ---- 地下牢の階には、かならず地下室（2026-12-05：部屋が密で、半分ほど掘れていなかった） ----
+for (let k = 0; k < 12; k++) {
+  const t = setup('captives');
+  assert.ok(t.exp.cellar, '地下牢の階：地下室がある');
+  const m = t.exp.map;
+  assert.ok((t.exp.cellar.tiles ?? []).some((q) => m.heightAt(q.x, q.y) <= -t.exp.cellar.depth && m.isWalkable(q.x, q.y)), '地下室の底まで下りられる');
+}
 // ---- 2 階からは、階段で 2 種類のマップから選ぶ（2026-12-05） ----
 {
   const RAW = new Set(BROTHEL_FLOORS.filter((f) => f.raw).map((f) => f.id));

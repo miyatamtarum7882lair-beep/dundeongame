@@ -112,7 +112,15 @@ export function drawCastleFloor(g, T, castle, map, x, y, stairs) {
   const id = r?.id ?? null;
   const [a, b] = r?.floor ?? ['#2e1c36', '#2a1932'];
   const line = r?.line ?? '#ff8fc0';
-  switch (id) {
+  // 地下室（部屋の外の、地面より低いマス。2026-12-05）：暗い部屋の床だと見えないので、少し明るい冷たい石畳
+  const i = y * map.w + x;
+  const cellar = !(castle.kindMap?.[i]) && (map.height?.[i] ?? 0) < 0;
+  if (cellar) {
+    stone(g, px, py, T, x, y, '#4a4252', '#443c4c', '#b8a2d8');
+    if (tileHash(x, y, 2711) < 0.18) { g.fillStyle = 'rgba(159,208,255,0.12)'; g.beginPath(); g.ellipse(px + T * 0.5, py + T * 0.6, T * 0.28, T * 0.09, 0, 0, Math.PI * 2); g.fill(); }   // しずくの水たまり
+  }
+  switch (cellar ? 'cellar' : id) {
+    case 'cellar': break;
     case 'flesh': flesh(g, px, py, T, x, y, '#7a2a3e', '#73283a'); break;
     case 'womb': flesh(g, px, py, T, x, y, a, b, true); break;
     case 'bedchamber': case 'wardrobe': carpet(g, px, py, T, x, y, a, b, line, 'heart'); break;
