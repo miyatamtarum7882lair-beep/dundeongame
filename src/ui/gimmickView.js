@@ -47,6 +47,7 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
     for (let y = z.cy - z.r; y <= z.cy + z.r; y++) {
       for (let x = z.cx - z.r; x <= z.cx + z.r; x++) {
         if (!vis(x, y) || !map.isWalkable(x, y)) continue;
+        if (map.heightAt?.(x, y)) continue;   // 窪地・高台のマスは塗らない（地面の高さに浮いて見えた。2026-12-05）
         const p = tl(x, y);
         g.globalAlpha = 0.6 + 0.4 * beat;
         g.fillStyle = L.fill;

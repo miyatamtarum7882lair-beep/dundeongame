@@ -1201,8 +1201,9 @@ export class DungeonView {
         const dim = !map.visible[i];
         if (cellarK > 0.98 && !(map.height && map.height[i] < 0)) continue;   // 地下室にいる：上の階の壁は描かない
         const tallK = map.tallMask?.[i] ? this.B.relief?.tall?.wallMul ?? 1.9 : 1;   // 天井の高い広間（2026-12-02）
-        if (brothel && this._castle && (castlePropAt(map, x, y) || dk === DECO.WATER)) { glFlush(); if (drawCastlePropPersp(this, g, map, x, y, T, persp, cam, { time, alpha: wallAlpha(i), dim, WH: PC.brothelWallH ?? 184 })) continue; }   // 淫魔城の置き物（2026-12-05。ui/castle3d.js）
-        if (brothel) { drawBrothelWallPersp(g, map, x, y, T, persp, cam, { time, alpha: wallAlpha(i), dim, WH: (PC.brothelWallH ?? 120) * tallK, grand: Boolean(grand && grand.x === x && grand.y === y), style: castleWallStyle(this._castle, map, x, y) }); continue; }
+        const under = Boolean(map.height && map.height[i] < 0);   // 地下室・窪地の中の格子・仕切り（2026-12-05：淫魔城でも、地下の高さに描く。前は地上に城の壁として立っていた）
+        if (brothel && !under && this._castle && (castlePropAt(map, x, y) || dk === DECO.WATER)) { glFlush(); if (drawCastlePropPersp(this, g, map, x, y, T, persp, cam, { time, alpha: wallAlpha(i), dim, WH: PC.brothelWallH ?? 184 })) continue; }   // 淫魔城の置き物（2026-12-05。ui/castle3d.js）
+        if (brothel && !under) { drawBrothelWallPersp(g, map, x, y, T, persp, cam, { time, alpha: wallAlpha(i), dim, WH: (PC.brothelWallH ?? 120) * tallK, grand: Boolean(grand && grand.x === x && grand.y === y), style: castleWallStyle(this._castle, map, x, y) }); continue; }
         const wb = map.height && map.height[i] < 0 ? map.height[i] * levelH(map, PC) : 0;   // 地下室の中の格子・仕切り
         if (glWalls && dk !== DECO.BARS && !wb && dk !== DECO.RAIL && drawWallGL(map, x, y, T, persp, cam, { time, dim, shelf: dk === DECO.SHELF, alpha: wallAlpha(i), WH: WH * tallK })) continue;
         glFlush();

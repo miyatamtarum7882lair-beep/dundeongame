@@ -288,6 +288,27 @@ async function main() {
       await measurePerf(st);
       step(`${st}：${walked} 歩`);
       // 淫魔城（2026-12-05）：最後のステージの子を、主人公のまわりに並べて撮る（ドット絵の確認）。--lineup a・b で髪型
+      // 比べる用（--depth）：すり鉢の底・地下室の中（どのステージでも。2026-12-05）
+      if (process.argv.includes('--depth') && st !== 'brothel') for (const tag of ['pit', 'cellar']) {
+        let info = null;
+        for (let tries = 0; tries < 10 && !info; tries++) {
+          info = await evalJs(`(() => {
+            const g = window.__game; const ex = g.exploration; const m = ex.map;
+            if (g.combat.defeated) return 'defeated';
+            if (${tries} > 0) ex.startFloor(Math.min(2 + (${tries} % 3), 4));
+            ex.units = ex.units.filter((u) => u.kind !== 'enemy');
+            let c = null;
+            if ('${tag}' === 'pit') { const a = (ex.structures ?? []).find((q) => q.kind === 'arena'); if (a) c = (a.room ? null : null) ?? (() => { for (let y = a.y; y < a.y + a.h; y++) for (let x = a.x; x < a.x + a.w; x++) if (m.heightAt(x, y) <= -4 && m.isWalkable(x, y)) return { x, y }; return null; })(); }
+            else if (ex.cellar) c = (ex.cellar.tiles ?? []).find((q) => m.heightAt(q.x, q.y) <= -ex.cellar.depth && m.isWalkable(q.x, q.y)) ?? null;
+            if (!c) return null;
+            ex.hero.moveTo(c.x, c.y); ex.hero.fromX = c.x; ex.hero.fromY = c.y; ex.refresh?.();
+            return c.x + ',' + c.y + ' h=' + m.heightAt(c.x, c.y);
+          })()`);
+        }
+        await sleep(2500);
+        await shot(`${2 + k}-${st}-depth-${tag}`);
+        step(`${st}：${tag}（${info}）`);
+      }
       if (st === 'brothel') {
         const n = await evalJs(`(() => {
           const g = window.__game; const ex = g.exploration; const h = ex.hero;
@@ -323,6 +344,35 @@ async function main() {
           await sleep(1800);
           await shot(`${2 + k}-${st}-room-${V}`);
           step(`${st}：${V}（${where}）`);
+        }
+        // 淫魔城の描画（2026-12-05）：魔鏡の壁の前・すり鉢の底・地下室の中
+        for (const [tag, V] of [['mirror', 'mirrorHall'], ['pit', 'bathhouse'], ['cellar', 'captives']]) {
+          let info = null;
+          for (let tries = 0; tries < 16 && !info; tries++) {
+            info = await evalJs(`(() => {
+              const g = window.__game; const ex = g.exploration; const run = g.save.currentRun; const m = ex.map;
+              if (g.combat.defeated) return 'defeated';
+              run.brothelOrder = ['${V}', 'corridor', 'counter', 'incense', 'milkery', 'fleshDepths']; if ('${tag}' === 'cellar' && ${tries} === 0) run.seed = 4242; else if (${tries} > 0) run.seed = (run.seed + 7919 * ${tries}) >>> 0;   // 同じ種だと、同じ階しか出ない
+              ex.startFloor(2);
+              ex.units = ex.units.filter((u) => u.kind !== 'enemy');
+              let c = null;
+              if ('${tag}' === 'mirror') {
+                for (let y = 2; y < m.h - 2 && !c; y++) for (let x = 2; x < m.w - 2 && !c; x++) if (m.deco[(y - 1) * m.w + x] === 8 /*MIRROR*/ && m.deco[(y - 1) * m.w + x - 1] === 8 && m.isWalkable(x, y) && m.isWalkable(x, y + 1) && !m.heightAt(x, y)) c = { x, y: y + 1 };
+              } else if ('${tag}' === 'pit') {
+                const a = (ex.structures ?? []).find((q) => q.kind === 'arena');
+                if (a) for (let y = a.y; y < a.y + a.h && !c; y++) for (let x = a.x; x < a.x + a.w && !c; x++) if (m.heightAt(x, y) <= -4 && m.isWalkable(x, y)) c = { x, y };
+              } else if (ex.cellar) {
+                c = (ex.cellar.tiles ?? []).find((q) => m.heightAt(q.x, q.y) <= -ex.cellar.depth && m.isWalkable(q.x, q.y)) ?? null;
+              }
+              if (!c || !m.isWalkable(c.x, c.y)) return ${tries} === 15 ? 'none cellar=' + Boolean(ex.cellar) + ' v=' + ex.brothelVariant?.id + ' seed=' + run.seed + ' floor=' + run.floor : null;
+              ex.hero.moveTo(c.x, c.y); ex.hero.fromX = c.x; ex.hero.fromY = c.y;
+              ex.refresh?.();
+              return c.x + ',' + c.y + ' h=' + m.heightAt(c.x, c.y);
+            })()`);
+          }
+          await sleep(3500);
+          await shot(`${2 + k}-${st}-draw-${tag}`);
+          step(`${st}：描画 ${tag}（${info}）`);
         }
         // 2 階からは、階段で 2 種類のマップから選ぶ（2026-12-05）：選ぶ画面を撮って、2 つめを選ぶ
         const pickInfo = await evalJs(`(() => {

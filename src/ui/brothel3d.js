@@ -333,48 +333,53 @@ export function drawBrothelWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha 
   if (!mirror || map.tileAt(x, y + 1) === TILE.WALL) return;
   glSceneFlush(g);
   // 鏡：手前の面に、金の枠。大きな姿見は、壁より背が高い
+  //   2026-12-05：壁の面に合わせた四隅で描く（前は、上の左と下の右を結んだ四角で、壁の面からずれて傾いて見えた）
   const x0 = x * T - cam.x;
   const yF = (y + 1) * T - cam.y + 0.5;
   const top = grand ? WH * 1.35 : WH * 0.86;
   const bot = grand ? 2 : WH * 0.18;
-  const a = P.ground(x0 + 6, yF, top);
-  const b = P.ground(x0 + T - 6, yF, bot);
+  const quad = (l, r, hT, hB) => [P.ground(x0 + l, yF, hT), P.ground(x0 + r, yF, hT), P.ground(x0 + r, yF, hB), P.ground(x0 + l, yF, hB)];
+  const path = (q) => { g.beginPath(); g.moveTo(q[0].x, q[0].y); for (let i = 1; i < 4; i++) g.lineTo(q[i].x, q[i].y); g.closePath(); };
+  const outer = quad(6, T - 6, top, bot);
+  const inner = quad(10, T - 10, top - 4, bot + 4);
   g.save();
   if (alpha < 1) g.globalAlpha = alpha;
   g.fillStyle = '#ffd36b';
-  g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
-  const ix = a.x + 4 * a.s;
-  const iy = a.y + 4 * a.s;
-  const iw = b.x - a.x - 8 * a.s;
-  const ih = b.y - a.y - 8 * a.s;
-  const gr = g.createLinearGradient(ix, iy, ix, iy + ih);
+  path(outer);
+  g.fill();
+  const iy = Math.min(inner[0].y, inner[1].y);
+  const ih = Math.max(inner[2].y, inner[3].y) - iy;
+  const ix = Math.min(inner[0].x, inner[3].x);
+  const iw = Math.max(inner[1].x, inner[2].x) - ix;
+  const gr = g.createLinearGradient(0, iy, 0, iy + ih);
   gr.addColorStop(0, '#ffe6f3');
   gr.addColorStop(0.5, '#c9b8ff');
   gr.addColorStop(1, '#8f7fd8');
   g.fillStyle = gr;
-  g.fillRect(ix, iy, iw, ih);
+  path(inner);
+  g.fill();
   // 光の筋（ゆっくり流れる）
   const k = ((time * 0.35 + tileHash(x, y, 3)) % 1.6) - 0.3;
+  const s0 = outer[0].s;
   g.save();
-  g.beginPath();
-  g.rect(ix, iy, iw, ih);
+  path(inner);
   g.clip();
   g.fillStyle = 'rgba(255,255,255,0.45)';
   const lx = ix + k * iw * 1.4;
   g.beginPath();
-  g.moveTo(lx, iy); g.lineTo(lx + 8 * a.s, iy); g.lineTo(lx - 12 * a.s, iy + ih); g.lineTo(lx - 20 * a.s, iy + ih);
+  g.moveTo(lx, iy); g.lineTo(lx + 8 * s0, iy); g.lineTo(lx - 12 * s0, iy + ih); g.lineTo(lx - 20 * s0, iy + ih);
   g.closePath();
   g.fill();
   g.restore();
   if (grand) {
-    const hx = (a.x + b.x) / 2;
-    const s = a.s;
+    const hx = (outer[0].x + outer[1].x) / 2;
+    const hy = Math.min(outer[0].y, outer[1].y);
     g.fillStyle = '#ff4f9a';
-    g.fillRect(hx - 6 * s, a.y - 10 * s, 5 * s, 5 * s);
-    g.fillRect(hx + 1 * s, a.y - 10 * s, 5 * s, 5 * s);
-    g.fillRect(hx - 4 * s, a.y - 5 * s, 8 * s, 4 * s);
+    g.fillRect(hx - 6 * s0, hy - 10 * s0, 5 * s0, 5 * s0);
+    g.fillRect(hx + 1 * s0, hy - 10 * s0, 5 * s0, 5 * s0);
+    g.fillRect(hx - 4 * s0, hy - 5 * s0, 8 * s0, 4 * s0);
   }
-  if (dim) { g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y); }
+  if (dim) { g.fillStyle = 'rgba(0,0,0,0.5)'; path(outer); g.fill(); }
   g.restore();
 }
 
