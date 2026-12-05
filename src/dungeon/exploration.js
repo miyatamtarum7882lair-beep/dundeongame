@@ -244,7 +244,8 @@ export class Exploration extends Emitter {
     if (!arena) this.combat.drainSlimeFloor?.();   // 体内のスライム：植えつけた魔女が、次の階にも来る（2026-12-01）
     this.traps = [];   // ずるっこ悪魔ちゃんの罠 { x, y, species, turns, color }
     // 大広間：桃色の霧が漏れていて、入ると甘い香りで MP が回復する代わりに、敵に囲まれる
-    this.halls = (gen.rooms ?? []).filter((r) => r.hall).map((r) => {
+    //   2026-12-05：ステージ 1（桃色の地下迷宮）だけ
+    this.halls = ((this.save.currentRun?.stageId ?? 'dungeon') === 'dungeon' ? gen.rooms ?? [] : []).filter((r) => r.hall).map((r) => {
       // 階の始まりが大広間の中なら、その広間では待ち伏せしない
       const startsInside = gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h;
       return { ...r, sprung: startsInside, noticed: startsInside };

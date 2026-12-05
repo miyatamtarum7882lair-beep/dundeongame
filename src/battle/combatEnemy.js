@@ -843,6 +843,9 @@ export const enemyMethods = {
         times: strike.at.map((t) => t - strike.at[0]), bloom: strike.bloom, charge: strike.charge, power: strike.power ?? 1, press: strike.sink ?? 0, slam: strike.style === 'slam' ? strike.raise : 0, motion: strike.motion ?? 'pop' });
       this.girlHook?.('strikeStart', e, perf);   // その子のしくみ（時間稼ぎ・「このままでいいの？」）
     }
+    // 強いドレインの前：その子の一枚絵と、台詞（2026-12-05。combatDrainScene.js）。帯は技と同じ key なので、技の帯はこれをのばすだけ
+    const dScene = !perf.payload.blocked ? this.drainSceneFor?.(e, skillId) : null;
+    if (dScene) this.drainScene(e, dScene, { key: skillId });
     // 技の最中の台詞：画面の下の字幕で（2026-12-05。前は、特別な技だけ頭上の吹き出し）
     if (!ctx?.choiceResolved && !perf.payload.blocked) {
       const line = speechFor(e.speciesId, attr, skillId);

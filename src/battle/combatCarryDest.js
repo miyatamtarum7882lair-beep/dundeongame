@@ -15,6 +15,7 @@ import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { hasCharmAttr } from '../data/charmAttrs.js';
 import { WEAKNESSES } from '../data/weaknesses.js';
 import { weakPct } from './weakness.js';
+import { DRAIN_SCENE } from '../data/drainScenes.js';
 
 const D = (c) => c.B.carryDest ?? {};
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -212,7 +213,7 @@ export const carryDestMethods = {
   },
 
   /** 主人公を抱えて、target まで運ぶ（1 マスずつ。女の子がそばについて歩く）。着いたら arrive */
-  carryHeroTo(e, target, { label = '', color = '#ff9fd0', arrive = null, dest = null, destAt = null, limit = false, look = null } = {}) {
+  carryHeroTo(e, target, { label = '', color = '#ff9fd0', arrive = null, dest = null, destAt = null, limit = false, look = null, scene = dest } = {}) {
     const C = D(this);
     const ex = this.exp;
     const hero = ex.hero;
@@ -269,7 +270,13 @@ export const carryDestMethods = {
         this.fx({ type: 'ring', x: destAt.x, y: destAt.y + 8, r: 90, squash: 0.5, color, width: 5, alpha: 0.9, life: 0.7 });
         this.fx({ type: 'burst', x: destAt.x, y: destAt.y - 20, shapes: ['heart', 'bubble'], colors: [color, '#ffffff'], count: 18, speed: [60, 160], size: [4, 9], life: 0.8, gravity: 120, glow: true });
       }
-      if (ok) arrive?.();
+      // 着いた（2026-12-05）：運んだ子の一枚絵と台詞。言い終わるまで待ってから、責めが始まる（data/drainScenes.js）
+      const cs = ok && ex.units.includes(e) ? this.carrySceneFor?.(scene) : null;
+      if (cs && this.drainScene(e, cs, { key: `carry:${scene}` })) {
+        const wait = DRAIN_SCENE.carryWait;
+        ex.holdBusy(wait + 0.2);
+        this.later(wait, () => { if (!this.defeated && !this.bound) arrive?.(); });
+      } else if (ok) arrive?.();
     };
     if (!path.length) { done(); return 0; }
     ex.holdBusy(step * path.length + 0.2);

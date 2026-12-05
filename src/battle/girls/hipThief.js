@@ -60,6 +60,7 @@ export function swapWithHero(c, e) {
   if (flag(c, 'swap')) c.handleEvents(c.conditions.addStatus('offBalance', 1), e, null);
   if (flag(c, 'trick')) c.replantFloorTraps?.(1);   // 盗賊の手口（ウェブ）
   e.hthSwapReady = turn(c) + cfg(c).swapCooldown;
+  e.hthSwapAt = turn(c);   // 入れ替えたあとの壁ぎわの技に、一枚絵と台詞（2026-12-05。data/drainScenes.js）
   return true;
 }
 

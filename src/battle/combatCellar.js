@@ -73,7 +73,7 @@ export const cellarMethods = {
     this.speak(e, pick(LINES.carry));
     const T = this.B.tile.size;
     const destAt = { x: cell.inside[0].x * T + T / 2, y: cell.inside[0].y * T + T / 2 };
-    return this.carryHeroTo(e, front, { label: '地下室の牢へ', color: '#ff6fa8', destAt, limit: false, arrive: () => this.cellLock(e, cell) });
+    return this.carryHeroTo(e, front, { label: '地下室の牢へ', color: '#ff6fa8', destAt, limit: false, scene: 'cellar', arrive: () => this.cellLock(e, cell) });
   },
 
   /** 牢に放りこむ・鍵をかける */

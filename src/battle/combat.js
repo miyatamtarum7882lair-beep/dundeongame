@@ -90,6 +90,7 @@ import { mansionMethods } from './combatMansion.js';
 import { castleMethods } from './combatCastle.js';
 import { tetherMethods } from './combatTether.js';
 import { teaseMethods } from './combatTease.js';
+import { drainSceneMethods } from './combatDrainScene.js';
 import { drainSlimeMethods } from './combatDrainSlime.js';
 import { cellarMethods } from './combatCellar.js';
 import { magicMethods } from './combatMagic.js';
@@ -405,10 +406,11 @@ export class Combat extends Emitter {
   }
 
   /** 技の最中の台詞：画面の下の字幕で（頭上の吹き出しは出さない。2026-12-05）。ログにも残す */
-  skillSay(e, line, holdSec = 2.6) {
+  skillSay(e, line, holdSec = 2.6, { scene = false } = {}) {
     if (!line || !e) return;
     line = this.girlHook?.('voice', e, line) ?? line;
-    this.emit('skillLine', { name: e.name, line, color: this.theme(e).main, holdSec });
+    // 強いドレインの前の場面の台詞のあいだは、ほかの字幕を控える（ログには残す。2026-12-05。combatDrainScene.js）
+    if (scene || !this.sceneSaying?.()) this.emit('skillLine', { name: e.name, line, color: this.theme(e).main, holdSec });
     this.emit('log', 'enemySpeak', { name: e.name, line });
   }
 
@@ -556,6 +558,7 @@ mixin(Combat,
   castleMethods,
   tetherMethods,
   teaseMethods,
+  drainSceneMethods,
   drainSlimeMethods,
   cellarMethods,
   magicMethods,
