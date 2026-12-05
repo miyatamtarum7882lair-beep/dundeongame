@@ -3,6 +3,7 @@
 //   ステージ 2（2026-11-23）：先に、次の階の地形を 2 つの候補から選ぶ（4 つの地形から、くじで 2 つ）。そのあと寄り道
 import { DETOURS_BY_ID } from '../data/detours.js';
 import { stageCfg } from '../data/stages.js';
+import { BROTHEL_BY_ID, BROTHEL_ICONS } from '../data/brothelFloors.js';
 
 function el(tag, text = '', style = {}) {
   const node = document.createElement(tag);
@@ -24,7 +25,10 @@ export function openDetourView({ B, options, floor, terrains = [], exits = null,
   root.append(panel);
   let terrain = null;
   let step = terrains.length ? 'terrain' : 'detour';
-  const TS = stageCfg(B, stageId)?.terrains ?? {};
+  const TS = { ...(stageCfg(B, stageId)?.terrains ?? {}) };
+  // 淫魔城（2026-12-05）：候補は、次の階のマップ（data/brothelFloors.js）
+  const castle = stageId === 'brothel';
+  if (castle) for (const id of terrains) { const F = BROTHEL_BY_ID[id]; if (F) TS[id] = { label: F.name, desc: F.desc, color: F.color, icon: BROTHEL_ICONS[id] ?? '♥', raw: F.raw }; }
   const XS = stageCfg(B, stageId)?.exits ?? {};
   const card = (color, onClick) => {
     const c = el('button', '', {
@@ -50,7 +54,7 @@ export function openDetourView({ B, options, floor, terrains = [], exits = null,
   const showTerrain = () => {
     panel.append(
       el('div', `✿ 次の階 ✿`, { fontSize: '30px', fontWeight: 'bold', color: '#ffd6ec', textShadow: '0 0 16px rgba(255,111,181,.6)' }),
-      el('div', `${floor} 階は、どちらの道へ？`, { fontSize: '15px', color: '#ffe3f2' })
+      el('div', castle ? `${floor} 階は、どちらの間へ？` : `${floor} 階は、どちらの道へ？`, { fontSize: '15px', color: '#ffe3f2' })
     );
     const row = el('div', '', { display: 'grid', gridTemplateColumns: `repeat(${terrains.length}, minmax(220px, 280px))`, gap: '16px' });
     panel.append(row);
@@ -63,6 +67,7 @@ export function openDetourView({ B, options, floor, terrains = [], exits = null,
         el('div', t.label, { fontSize: '22px', fontWeight: 'bold', color: t.color }),
         el('div', t.desc, { fontSize: '14px', color: '#ffe3f2', lineHeight: '1.5' })
       );
+      if (t.raw) c.append(el('div', '♥ 生々しい階：城そのものが、搾ってくる', { fontSize: '13px', color: '#ff6f9a', fontWeight: 'bold' }));
       const X = exits?.[id] ? XS[exits[id]] : null;
       if (X) c.append(el('div', `出口：${X.icon} ${X.label}`, { fontSize: '15px', fontWeight: 'bold', color: '#ffd36b', marginTop: '4px' }), el('div', X.desc, { fontSize: '13px', color: '#ffe9b0', lineHeight: '1.5' }));
       row.append(c);

@@ -6,7 +6,7 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { TILE } from '../src/dungeon/generate.js';
-import { BROTHEL_FLOORS, BROTHEL_BY_ID } from '../src/data/brothelFloors.js';
+import { BROTHEL_FLOORS, BROTHEL_BY_ID, rollBrothelOrder, brothelChoices, chooseBrothelFloor } from '../src/data/brothelFloors.js';
 import { CASTLE_ROOMS, CASTLE_WINGS, CASTLE_FAVORITES, CASTLE_COMBOS, CASTLE_ROOM_COMBO } from '../src/data/castleRooms.js';
 import { GIRL_COMBOS } from '../src/data/girlCombos.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
@@ -305,5 +305,39 @@ const { VISCERAL_SYNTH } = await import('../src/core/visceralSynth.js');
   t.c.on?.('se', (e) => heard.push(e.id));
   for (let i = 0; i < 40; i++) t.c.castleAmbientTick(0.25);
   assert.ok(heard.includes('ambBath'), '浴場の環境音');
+}
+// ---- 2 階からは、階段で 2 種類のマップから選ぶ（2026-12-05） ----
+{
+  const RAW = new Set(BROTHEL_FLOORS.filter((f) => f.raw).map((f) => f.id));
+  for (let k = 0; k < 200; k++) {
+    const run = { brothelTop: 7, brothelOrder: rollBrothelOrder(Math.random, 6) };
+    for (let floor = 2; floor <= 6; floor++) {
+      const ch = brothelChoices(run, floor);
+      assert.equal(ch.length, 2, `${floor} 階：2 種類`);
+      assert.ok(ch.includes(run.brothelOrder[floor - 2]), '決まっていた階が候補にある');
+      assert.ok(!ch.some((id) => run.brothelOrder.slice(0, floor - 2).includes(id)), '通った階は出ない');
+      if (floor < 4) assert.ok(!ch.some((id) => RAW.has(id)), '生々しい階は 4 階から');
+      const pick = ch[Math.floor(Math.random() * 2)];
+      chooseBrothelFloor(run, floor, pick);
+      assert.equal(run.brothelOrder[floor - 2], pick, '選んだ階になる');
+      assert.equal(new Set(run.brothelOrder).size, run.brothelOrder.length, '並びは重ならない');
+    }
+    assert.deepEqual(brothelChoices(run, 1), [], '1 階は選ばない');
+    assert.deepEqual(brothelChoices(run, 7), [], '主の間は選ばない');
+  }
+  // 階段：選ぶ画面に 2 つ出て、選んだマップの階になる
+  const save = createDefaultSave();
+  save.currentRun.stageId = 'brothel';
+  const exp = new Exploration(B, save);
+  exp.startFloor(1);
+  let asked = null;
+  exp.on('detour', (o) => { asked = o; });
+  exp.descend();
+  assert.equal(asked?.terrains?.length, 2, '階段：2 種類のマップ');
+  const want = asked.terrains[1];
+  exp.resolveDetour(asked.options[0], want);
+  assert.equal(save.currentRun.floor, 2);
+  assert.equal(exp.brothelVariant?.id, want, '選んだマップの階');
+  assert.equal(exp.brothel?.castle?.theme, CASTLE_WINGS[want].theme, 'そのマップの部屋');
 }
 console.log('castle rooms: ok', BROTHEL_BY_ID.fleshDepths.name);

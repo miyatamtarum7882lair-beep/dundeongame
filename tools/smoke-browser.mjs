@@ -324,6 +324,22 @@ async function main() {
           await shot(`${2 + k}-${st}-room-${V}`);
           step(`${st}：${V}（${where}）`);
         }
+        // 2 階からは、階段で 2 種類のマップから選ぶ（2026-12-05）：選ぶ画面を撮って、2 つめを選ぶ
+        const pickInfo = await evalJs(`(() => {
+          const g = window.__game; const ex = g.exploration;
+          if (g.combat.defeated) return null;
+          ex.descend();
+          return ex.pendingDetour ? ex.pendingDetour.floor + '：' + (ex.pendingDetour.terrains ?? []).join('/') : 'no choice';
+        })()`);
+        await sleep(600);
+        await shot(`${2 + k}-${st}-map-choice`);
+        const key = (n) => `(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '${n}', bubbles: true })); return true; })()`;
+        await evalJs(key(2));
+        await sleep(300);
+        await evalJs(key(1));
+        await sleep(1500);
+        const got = await evalJs(`(() => { const ex = window.__game.exploration; return ex.save.currentRun.floor + '：' + (ex.brothelVariant?.id ?? '-') + (ex.pendingDetour ? '（まだ選んでいる）' : ''); })()`);
+        step(`${st}：マップを選ぶ ${pickInfo} → ${got}`);
       }
       // 出てきた画面（選択・回想など）を閉じる
       await evalJs(`(() => { const g = window.__game; if (g.recapView?.active?.()) g.recapView.clear(); return true; })()`);

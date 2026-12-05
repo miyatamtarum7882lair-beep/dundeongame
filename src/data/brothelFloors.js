@@ -120,3 +120,36 @@ export function brothelFloorOf(run, floor) {
   if (floor >= (run?.brothelTop ?? 7)) return BROTHEL_THRONE;
   return BROTHEL_BY_ID[run?.brothelOrder?.[floor - 2]] ?? BROTHEL_FLOORS[(floor - 2) % BROTHEL_FLOORS.length];
 }
+
+/** 選ぶ画面の札の絵（2026-12-05） */
+export const BROTHEL_ICONS = { corridor: '🛏', mirrorHall: '🪞', bathhouse: '♨', counter: '💰', captives: '⛓', incense: '🕯', academy: '📖', fleshDepths: '❤', milkery: '🍼' };
+
+/**
+ * 2 階からは、階段で 2 種類のマップから選ぶ（2026-12-05）。floor：次の階
+ *   候補：決まっていた階（brothelOrder）と、この冒険でまだ通っていないもう 1 つ。生々しい階は 4 階から。主の間のすぐ下は、生々しい階を優先
+ *   選べないとき（2 階より下・主の間・ほかに無い）は空
+ */
+export function brothelChoices(run, floor, rnd = Math.random) {
+  const top = run?.brothelTop ?? 7;
+  if (!run?.brothelOrder || floor < 2 || floor >= top) return [];
+  const i = floor - 2;
+  const def = run.brothelOrder[i];
+  const used = new Set(run.brothelOrder.slice(0, i));
+  const pool = BROTHEL_FLOORS.filter((f) => f.id !== def && !used.has(f.id) && (floor >= 4 || !f.raw));
+  const raw = pool.filter((f) => f.raw);
+  const cand = floor === top - 1 && raw.length ? raw : pool;
+  if (!cand.length) return [];
+  const alt = cand[Math.floor(rnd() * cand.length)].id;
+  return rnd() < 0.5 ? [def, alt] : [alt, def];
+}
+
+/** 選んだ階を、その階に（並びの後ろにあれば入れ替える。重ならない） */
+export function chooseBrothelFloor(run, floor, id) {
+  const order = run?.brothelOrder;
+  if (!order || !BROTHEL_BY_ID[id] || floor < 2) return;
+  const i = floor - 2;
+  const j = order.indexOf(id);
+  if (j === i) return;
+  if (j > i) [order[i], order[j]] = [order[j], order[i]];
+  else order[i] = id;
+}

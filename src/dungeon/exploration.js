@@ -28,7 +28,7 @@ import { EXTRA_PROPS } from './baseMap.js';
 import { ALTAR_ATTRS } from '../battle/combatPartAltar.js';
 import { isShooter } from '../data/girlShots.js';
 import { stairAt, climbOk, ladderAt } from './levels.js';
-import { rollBrothelOrder, brothelFloorOf } from '../data/brothelFloors.js';
+import { rollBrothelOrder, brothelFloorOf, brothelChoices, chooseBrothelFloor } from '../data/brothelFloors.js';
 import { FloorMap } from './floorMap.js';
 import { Unit } from './unit.js';
 import { Camera } from './camera.js';
@@ -387,6 +387,7 @@ export class Exploration extends Emitter {
    *   最後の階（ボスの庭園）・地形の無いステージは、選ばない（空の配列）
    */
   terrainOptions(nextFloor) {
+    if (this.dcfg.layout === 'brothel') return brothelChoices(this.save.currentRun, nextFloor);   // 淫魔城：2 階からは、2 種類のマップから選ぶ（2026-12-05）
     const SC = stageCfg(this.B, this.save.currentRun.stageId);
     if (!SC?.terrains || (this.dcfg.layout && !['meadow', 'district', 'mansion'].includes(this.dcfg.layout))) return [];   // 2026-12-01：屋敷も   // 草原・繁華街と、部屋と通路の迷宮（ステージ 1）
     if ((SC.bossMap || this.dcfg.layout === 'district' || this.dcfg.layout === 'mansion') && nextFloor >= (this.dcfg.floorsPerDungeon ?? Infinity)) return [];   // 屋敷：主の間   // 最後の階（ボスの庭園・カジノの館）
@@ -401,6 +402,12 @@ export class Exploration extends Emitter {
     const run = this.save.currentRun;
     run.nextTerrain = pend.terrains?.length ? (pend.terrains.includes(terrain) ? terrain : pend.terrains[0]) : null;
     run.nextExit = pend.exits?.[run.nextTerrain] ?? null;   // 繁華街：札に書いてあった出口の条件
+    if (this.dcfg.layout === 'brothel') {
+      // 淫魔城：選んだマップを次の階に（地形ではない）
+      if (run.nextTerrain) chooseBrothelFloor(run, pend.floor, run.nextTerrain);
+      run.nextTerrain = null;
+      run.nextExit = null;
+    }
     const D = this.B.detour;
     if (!pend.options.includes(id)) id = null;
     run.detour = id;
