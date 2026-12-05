@@ -6,7 +6,7 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { TILE } from '../src/dungeon/generate.js';
-import { BROTHEL_FLOORS, BROTHEL_BY_ID, rollBrothelOrder, brothelChoices, chooseBrothelFloor } from '../src/data/brothelFloors.js';
+import { BROTHEL_FLOORS, BROTHEL_BY_ID, CASTLE_FLOOR_ORDER, brothelChoices } from '../src/data/brothelFloors.js';
 import { CASTLE_ROOMS, CASTLE_WINGS, CASTLE_FAVORITES, CASTLE_COMBOS, CASTLE_ROOM_COMBO } from '../src/data/castleRooms.js';
 import { GIRL_COMBOS } from '../src/data/girlCombos.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
@@ -16,9 +16,9 @@ import { SE_TABLE } from '../src/data/seTable.js';
 import { DECO } from '../src/dungeon/generate.js';
 
 // ---- データ ----
-assert.equal(CASTLE_ROOMS.length, 16, '部屋は 16 種類');
+assert.equal(CASTLE_ROOMS.length, 17, '部屋は 17 種類（2026-12-05：城門前の庭）');
 assert.deepEqual(CASTLE_ROOMS.filter((r) => r.raw).map((r) => r.id), ['flesh', 'womb', 'milking', 'moan'], '生々しい部屋は 4 種類');
-for (const V of ['lobby', ...BROTHEL_FLOORS.map((f) => f.id), 'throne']) {
+for (const V of CASTLE_FLOOR_ORDER.map((f) => f.id)) {
   const W = CASTLE_WINGS[V];
   assert.ok(W, `${V}：棟がある`);
   for (const id of [W.must, W.start, W.theme, ...Object.keys(W.rooms ?? {})].filter(Boolean)) assert.ok(CASTLE_ROOMS.some((r) => r.id === id), `${V}：${id} は部屋の種類`);
@@ -31,14 +31,17 @@ for (const [room, list] of Object.entries(CASTLE_COMBOS)) {
 }
 assert.ok(FORCED_GEAR.pageCostume, '小姓の衣装（付けられ物）');
 
-function setup(variantId, { floor = 2 } = {}) {
+function setup(variantId) {
   const save = createDefaultSave();
+  const floor = CASTLE_FLOOR_ORDER.findIndex((q) => q.id === variantId) + 1;
+  assert.ok(floor > 0, variantId);
   save.currentRun.stageId = 'brothel';
   save.currentRun.gold = 500;
-  save.currentRun.brothelOrder = [variantId, ...BROTHEL_FLOORS.map((f) => f.id).filter((id) => id !== variantId)].slice(0, 6);
+  save.currentRun.floor = floor;
+  save.currentRun.brothelTop = 10;
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 100000, maxMp: 100000 });
   const exp = new Exploration(B, save);
-  exp.startFloor(variantId === 'lobby' ? 1 : floor);
+  exp.startFloor(floor);
   exp.combat.later = (_s, fn) => fn();
   exp.map.isVisible = () => true;
   return { save, run: save.currentRun, exp, c: exp.combat, hero: exp.hero };
@@ -47,23 +50,26 @@ const pinned = (t) => t.c.conditions.has?.('pinned') ?? Boolean(t.c.conditions.s
 const clearStatus = (t) => { for (const id of ['pinned', 'weakExposed', 'charmed']) t.c.conditions.remove?.(id); };
 const kindsOf = (t) => new Set(t.c.castle().rooms.map((r) => r.kind));
 
-// ---- 1 階：いろいろな部屋がまざる（生々しい部屋は出ない）。2〜6 階：その種類だけの階（廊下も） ----
-assert.equal(BROTHEL_FLOORS.length, 9, '2〜6 階は 9 種類');
-for (const f of BROTHEL_FLOORS) assert.ok(CASTLE_WINGS[f.id]?.theme, `${f.id}：その種類だけの階`);
-assert.equal(new Set(BROTHEL_FLOORS.map((f) => CASTLE_WINGS[f.id].theme)).size, 9, '9 種類とも、ちがう部屋');
+// ---- 城門前：庭だけ。まざった階（使用人の区画・楽士の桟敷・見下ろしの桟敷）：いろいろな部屋。ほか：その種類だけの階（廊下も） ----
+assert.equal(BROTHEL_FLOORS.length, 8, '2〜9 階は 8 枚');
 {
-  const seen = new Set();
-  for (let i = 0; i < 6; i++) {
-    const t = setup('lobby');
-    const ks = kindsOf(t);
-    assert.ok(ks.has('gate'), '1 階：城門の広間');
-    for (const k of ks) seen.add(k);
-    assert.ok(![...ks].some((k) => CASTLE_ROOMS.find((r) => r.id === k).raw), '1 階に、生々しい部屋は出ない');
-    assert.equal(t.c.castle().theme, null, '1 階は、まざった階');
-  }
-  assert.ok(seen.size >= 4, `1 階は、いろいろな部屋（${[...seen].join('・')}）`);
+  const t = setup('gate');
+  assert.deepEqual([...kindsOf(t)], ['garden'], '城門前は、庭');
 }
-for (const V of BROTHEL_FLOORS.map((f) => f.id)) {
+for (const V of ['servants', 'gallery', 'overlook']) {
+  const seen = new Set();
+  const W = CASTLE_WINGS[V];
+  for (let i = 0; i < 4; i++) {
+    const t = setup(V);
+    const ks = kindsOf(t);
+    assert.ok(ks.has(W.must), `${V}：顔の部屋（${W.must}）`);
+    for (const k of ks) seen.add(k);
+    if (W.noRaw) assert.ok(![...ks].some((k) => CASTLE_ROOMS.find((r) => r.id === k).raw), `${V}：生々しい部屋は出ない`);
+    assert.equal(t.c.castle().theme, null, `${V}：まざった階`);
+  }
+  assert.ok(seen.size >= 3, `${V}：いろいろな部屋（${[...seen].join('・')}）`);
+}
+for (const V of ['academy', 'greatHall', 'milkery', 'corridor', 'mirrorHall']) {
   const t = setup(V);
   const cs = t.c.castle();
   const W = CASTLE_WINGS[V];
@@ -77,28 +83,25 @@ for (const V of BROTHEL_FLOORS.map((f) => f.id)) {
   for (const m of cs.marks) assert.equal(t.exp.map.tileAt(m.x, m.y), TILE.FLOOR, `${V}：印は床の上`);
   for (const m of cs.marks) assert.ok(!(m.x === t.hero.tx && m.y === t.hero.ty), `${V}：印は始まりのマスに置かない`);
 }
-// 城の主の間（7 階）も、部屋の種類がつく（謁見の間）
+// 城の主の間（10 階）も、部屋の種類がつく（謁見の間）
 {
-  const t = setup('corridor', { floor: 7 });
+  const t = setup('throne');
   assert.equal(t.run.brothelFloorName, '城の主の間');
   assert.ok(kindsOf(t).has('audience'), '城の主の間は、謁見の間');
 }
-// 生々しい階：肉の深層は、肉の回廊と胎内。廊下も肉
+// 搾精場：搾りの間と嬌声の寝所。搾りの台
 {
-  const t = setup('fleshDepths');
-  assert.ok(kindsOf(t).has('womb'), '肉の深層：胎内');
-  assert.equal(t.c.castle().corridor, 'flesh', '廊下も、肉');
-  assert.ok(t.c.castle().marks.some((m) => m.id === 'core'), '胎内の芯');
   const t2 = setup('milkery');
-  assert.ok(kindsOf(t2).has('milking'), '搾りの工房：搾りの間');
+  assert.ok(kindsOf(t2).has('milking'), '搾精場：搾りの間');
   assert.ok(t2.c.castle().marks.some((m) => m.id === 'pump'), '搾りの台');
 }
 
 // ---- 部屋のしくみ ----
 // 印のある階を探す（くじなので、何度か作り直す）
-function withMark(V, id, tries = 12, floor = 2) {
+function withMark(V, id, tries = 12) {
+  const list = Array.isArray(V) ? V : [V];
   for (let i = 0; i < tries; i++) {
-    const t = setup(V, { floor });
+    const t = setup(list[i % list.length]);
     const m = t.c.castle().marks.find((q) => q.id === id);
     if (m) {
       t.exp.units = t.exp.units.filter((u) => u.kind !== 'enemy');
@@ -125,7 +128,7 @@ const girlNear = (t, x, y, id = 'queenSucc') => {
 }
 // 謁見の間：見られていると、ひざまずかされる（1 つの階で 1 回）
 {
-  const { t, m } = withMark('corridor', 'carpet', 6, 7);   // 城の主の間：謁見の間
+  const { t, m } = withMark(['throne', 'gallery'], 'carpet', 8);   // 謁見の間（城の主の間・楽士の桟敷）
   t.c.castleStep(m.x, m.y);
   assert.ok(!pinned(t), '誰も見ていなければ、ひざまずかない');
   girlNear(t, m.x, m.y);
@@ -135,7 +138,7 @@ const girlNear = (t, x, y, id = 'queenSucc') => {
 }
 // 宝物庫：金貨を拾う・番に気づかれる
 {
-  const { t, m } = withMark('counter', 'coins');
+  const { t, m } = withMark(['servants', 'gallery'], 'coins', 80);   // 宝物庫は、まざった階に出る
   const g0 = t.run.gold;
   const u = girlNear(t, m.x, m.y);
   u.lured = false;
@@ -146,7 +149,7 @@ const girlNear = (t, x, y, id = 'queenSucc') => {
 }
 // 地下牢：隠れた枷
 {
-  const { t, m } = withMark('captives', 'shackle');
+  const { t, m } = withMark(['servants', 'gallery', 'overlook'], 'shackle', 80);   // 地下牢の部屋は、まざった階に出る
   assert.ok(m.hidden, '枷は隠れている');
   t.c.castleStep(m.x, m.y);
   assert.ok(pinned(t), '枷につながれた');
@@ -162,17 +165,12 @@ const girlNear = (t, x, y, id = 'queenSucc') => {
 }
 // 衣装室：小姓の衣装
 {
-  const { t, m } = withMark('lobby', 'dress', 40);   // 衣装室は、1 階にまざる
+  const { t, m } = withMark('servants', 'dress', 40);   // 衣装室は、使用人の区画の顔の部屋
   girlNear(t, m.x, m.y, 'crestGal');
   t.c.castleStep(m.x, m.y);
   assert.ok((t.run.relics ?? []).some((r) => r.id === 'pageCostume'), '小姓の衣装を着せられた');
 }
-// 胎内の芯：1 つの階で 1 回
-{
-  const { t, m } = withMark('fleshDepths', 'core');
-  t.c.castleStep(m.x, m.y);
-  assert.ok(t.run.castleCore, '芯に触れた');
-}
+// （2026-12-05 作り直し：肉の深層の階は無くなった。胎内・肉の回廊の部屋は、見下ろしの桟敷にまざることがある）
 // 搾りの台：つながれて、毎ターン経験値を搾られる・城の蓄え
 {
   const { t, m } = withMark('milkery', 'pump');
@@ -187,27 +185,6 @@ const girlNear = (t, x, y, id = 'queenSucc') => {
   t.hero.moveTo(m.x + 1, m.y);
   t.c.castleTurn();
   assert.equal(t.run.castleTank, tank, '台から離れたら、搾られない');
-}
-// 肉の回廊：肉の壁のとなりで、濃くなる（我慢は削れない。2026-12-05）
-{
-  const t = setup('fleshDepths');
-  t.exp.units = t.exp.units.filter((u) => u.kind !== 'enemy');
-  const cs = t.c.castle();
-  const w = t.exp.map.w;
-  let spot = null;
-  for (let i = 0; i < cs.kindMap.length && !spot; i++) {
-    const x = i % w;
-    const y = Math.floor(i / w);
-    if (t.exp.map.tileAt(x, y) !== TILE.FLOOR || t.c.castleMarkAt(x, y)) continue;
-    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => t.exp.map.tileAt(x + dx, y + dy) === TILE.WALL) && (cs.kindMap[i] === 0 || CASTLE_ROOMS[cs.kindMap[i] - 1].id === 'flesh')) spot = { x, y };
-  }
-  assert.ok(spot, '肉の壁のとなり');
-  t.hero.moveTo(spot.x, spot.y);
-  t.c.hs.mp = 50000;
-  const d0 = t.run.expDensity ?? 0;
-  for (let i = 0; i < 5; i++) t.c.castleTurn();
-  assert.equal(t.c.hs.mp, 50000, '肉の壁のそばにいても、我慢は減り続けない');
-  assert.ok((t.run.expDensity ?? 0) > d0, '肉の壁に揉まれて、濃くなる');
 }
 // 嬌声の寝所：声に聞き入る（くじ 0 で必ず）
 {
@@ -264,13 +241,12 @@ const { VISCERAL_SYNTH } = await import('../src/core/visceralSynth.js');
 {
   // 音：どのマップにも環境音と足音があり、SE の表と音の作りがある
   const ids = new Set(['fleshPulse', 'wombThrob', 'pumpSuck', 'moanRoom', CASTLE_MIXED_SOUND.ambient.se, CASTLE_MIXED_SOUND.step]);
-  for (const f of BROTHEL_FLOORS) {
-    const M = CASTLE_MAPS[CASTLE_WINGS[f.id].theme];
-    assert.ok(M?.relief && M.pal && M.ambient?.se && M.step, `${f.id}：マップの作り`);
+  for (const [k, M] of Object.entries(CASTLE_MAPS)) {
+    assert.ok(M?.relief && M.pal && M.ambient?.se && M.step, `${k}：マップの作り`);
     ids.add(M.ambient.se); ids.add(M.step);
   }
+  for (const f of CASTLE_FLOOR_ORDER) { const th = CASTLE_WINGS[f.id].theme; if (th) assert.ok(CASTLE_MAPS[th], `${f.id}：マップの作り（${th}）`); }
   for (const id of ids) assert.ok(SE_TABLE[id] && typeof VISCERAL_SYNTH[SE_TABLE[id].synth] === 'function', `音 ${id} が鳴る`);
-  assert.equal(new Set(BROTHEL_FLOORS.map((f) => CASTLE_MAPS[CASTLE_WINGS[f.id].theme].ambient.se)).size, 9, '環境音は 9 マップとも、ちがう');
   // 音の作りが、偽の音の部品で最後まで動く（例外を出さない）
   const node = () => new Proxy(function () {}, { get: (_t, k) => (k === 'value' ? 0 : node()), apply: () => node(), set: () => true });
   const ctx = node();
@@ -279,7 +255,7 @@ const { VISCERAL_SYNTH } = await import('../src/core/visceralSynth.js');
 {
   const count = (t, d) => { let n = 0; for (let i = 0; i < t.exp.map.deco.length; i++) if (t.exp.map.deco[i] === DECO[d]) n += 1; return n; };
   const tally = {};
-  for (const f of BROTHEL_FLOORS) {
+  for (const f of CASTLE_FLOOR_ORDER.filter((q) => CASTLE_WINGS[q.id].theme)) {
     const M = CASTLE_MAPS[CASTLE_WINGS[f.id].theme];
     const got = { structs: 0, props: {}, carve: 0 };
     for (let i = 0; i < 3; i++) {
@@ -298,43 +274,19 @@ const { VISCERAL_SYNTH } = await import('../src/core/visceralSynth.js');
     for (const [d, n] of Object.entries(got.props)) assert.ok(n > 0, `${f.id}：置き物 ${d} が置かれる`);
     if (M.carve) assert.ok(got.carve > 0, `${f.id}：地形 ${M.carve}`);
   }
-  // 高低差：9 マップのほとんどに、立体構造が出る
+  // 高低差：その種類だけの階のほとんどに、立体構造が出る
   const withStructs = Object.values(tally).filter((g) => g.structs > 0).length;
-  assert.ok(withStructs >= 7, `立体構造のある階 ${withStructs}/9`);
+  assert.ok(withStructs >= Object.keys(tally).length - 2, `立体構造のある階 ${withStructs}/${Object.keys(tally).length}`);
   // 環境音：数秒おきに、その階の音が鳴る
-  const t = setup('bathhouse');
+  const t = setup('milkery');
   const heard = [];
   t.c.on?.('se', (e) => heard.push(e.id));
   for (let i = 0; i < 40; i++) t.c.castleAmbientTick(0.25);
-  assert.ok(heard.includes('ambBath'), '浴場の環境音');
+  assert.ok(heard.includes('ambMilking'), '搾精場の環境音');
 }
-// ---- 地下牢の階には、かならず地下室（2026-12-05：部屋が密で、半分ほど掘れていなかった） ----
-for (let k = 0; k < 12; k++) {
-  const t = setup('captives');
-  assert.ok(t.exp.cellar, '地下牢の階：地下室がある');
-  const m = t.exp.map;
-  assert.ok((t.exp.cellar.tiles ?? []).some((q) => m.heightAt(q.x, q.y) <= -t.exp.cellar.depth && m.isWalkable(q.x, q.y)), '地下室の底まで下りられる');
-}
-// ---- 2 階からは、階段で 2 種類のマップから選ぶ（2026-12-05） ----
+// ---- 2026-12-05 作り直し：階段で階を選ぶことは無い（大階段 2 つ） ----
 {
-  const RAW = new Set(BROTHEL_FLOORS.filter((f) => f.raw).map((f) => f.id));
-  for (let k = 0; k < 200; k++) {
-    const run = { brothelTop: 7, brothelOrder: rollBrothelOrder(Math.random, 6) };
-    for (let floor = 2; floor <= 6; floor++) {
-      const ch = brothelChoices(run, floor);
-      assert.equal(ch.length, 2, `${floor} 階：2 種類`);
-      assert.ok(ch.includes(run.brothelOrder[floor - 2]), '決まっていた階が候補にある');
-      assert.ok(!ch.some((id) => run.brothelOrder.slice(0, floor - 2).includes(id)), '通った階は出ない');
-      if (floor < 4) assert.ok(!ch.some((id) => RAW.has(id)), '生々しい階は 4 階から');
-      const pick = ch[Math.floor(Math.random() * 2)];
-      chooseBrothelFloor(run, floor, pick);
-      assert.equal(run.brothelOrder[floor - 2], pick, '選んだ階になる');
-      assert.equal(new Set(run.brothelOrder).size, run.brothelOrder.length, '並びは重ならない');
-    }
-    assert.deepEqual(brothelChoices(run, 1), [], '1 階は選ばない');
-    assert.deepEqual(brothelChoices(run, 7), [], '主の間は選ばない');
-  }
-  // 階段：選ぶ画面に 2 つ出て、選んだマップの階になる
+  for (let floor = 1; floor <= 10; floor++) assert.deepEqual(brothelChoices({ brothelTop: 10 }, floor), [], '選ばない');
   const save = createDefaultSave();
   save.currentRun.stageId = 'brothel';
   const exp = new Exploration(B, save);
@@ -342,11 +294,6 @@ for (let k = 0; k < 12; k++) {
   let asked = null;
   exp.on('detour', (o) => { asked = o; });
   exp.descend();
-  assert.equal(asked?.terrains?.length, 2, '階段：2 種類のマップ');
-  const want = asked.terrains[1];
-  exp.resolveDetour(asked.options[0], want);
-  assert.equal(save.currentRun.floor, 2);
-  assert.equal(exp.brothelVariant?.id, want, '選んだマップの階');
-  assert.equal(exp.brothel?.castle?.theme, CASTLE_WINGS[want].theme, 'そのマップの部屋');
+  assert.ok(!asked || !(asked.terrains?.length), '城門前の階段：マップは選ばない');
 }
-console.log('castle rooms: ok', BROTHEL_BY_ID.fleshDepths.name);
+console.log('castle rooms: ok', BROTHEL_BY_ID.milkery.name);

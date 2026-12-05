@@ -8,6 +8,7 @@ import { viewZoom } from './viewZoom.js';
 import { drawDensityAura, densityTierOf } from './densityAura.js';
 import { ATTRS } from '../data/enemies.js';
 import { markStacks } from '../battle/defeatMarks.js';
+import { stairsVerb } from '../data/stages.js';
 
 export function createScreenEffects({ B, save, combat, exploration, battleFx, clock, input, boundCharm, isTitle, canExplore, getEmblem, clearEmblem, getBindFormation }) {
   // ---- 敗北の暗転：倒れたらだんだん暗くなり、吸い尽くされたあと真っ暗になってから回想へ ----
@@ -706,7 +707,7 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     const d = Math.max(Math.abs(tile.tx - hero.tx), Math.abs(tile.ty - hero.ty));
     let label = '';
     let color = '#ffd6ec';
-    if (self) label = exploration.onStairs ? '階段を降りる' : '足踏み';
+    if (self) label = exploration.onStairs ? `階段を${stairsVerb(save.currentRun?.stageId)}` : '足踏み';
     else if (unit?.kind === 'enemy') {
       label = combat.gaze.locked && combat.gaze.target === unit ? '目が離せない……' : `${d === 1 ? '攻撃' : '近づく'}（Shift＋右クリックで調べる）`;
       color = PINK_HOVER;

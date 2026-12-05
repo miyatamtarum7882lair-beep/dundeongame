@@ -32,7 +32,7 @@ export const STAGES = [
   },
   {
     id: 'brothel', no: 5, name: '淫魔城', short: '淫魔城',
-    desc: '淫魔たちの住む城。上へ登るほど、城の主に近づく。寝室の扉の札を見て、開けるか回り道するか。魔鏡は技を跳ね返し、結界を映す。果てるたびに、城へ貢がされる',
+    desc: '淫魔たちの住む城。6 つの階層を、上へ上へと登っていく。階層は下の階と上の階の 2 枚。西と東の大階段には、見張りが 1 人ずつ。上の階の吹き抜けや落とし穴から落ちれば、下からやり直し。いちばん上で、城の主が待っている',
     color: '#ff6fae', bg: '#14060e',
     unlockAfter: 'mansion'
   }
@@ -169,4 +169,14 @@ export function favoredSpecies(B, stageId) {
 /** そのステージの数値（なければ空） */
 export function stageCfg(B, id) {
   return B.stages?.[id] ?? {};
+}
+
+/** 階段で上へ進むステージか（2026-12-05：淫魔城は、上の階へ上っていく。城の主は最上階） */
+export function stairsGoUp(id) {
+  return id === 'brothel';
+}
+
+/** 階段の動詞：上る / 降りる */
+export function stairsVerb(id) {
+  return stairsGoUp(id) ? '上る' : '降りる';
 }

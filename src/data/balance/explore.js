@@ -261,10 +261,10 @@ export const EXPLORE = {
       strong: { minFloor: 1, maxPerFloor: 2, guarantee: [], guaranteeChance: 0.5 },
       dungeon: {
         layout: 'brothel',
-        width: 62,
-        height: 44,
-        floorsPerDungeon: 7,
-        hpPerFloor: 0.18,
+        width: 72,         // 2026-12-05 作り直し：広い城（上の階と下の階は、同じ大きさ。落ちた所の真下へ）
+        height: 52,
+        floorsPerDungeon: 10,   // 6 階層・10 枚（data/brothelFloors.js の CASTLE_FLOOR_ORDER）
+        hpPerFloor: 0.12,
         fovRadius: 7,
         corridorWidth: { min: 2, max: 3 },
         extraCorridorRate: 0.35,

@@ -24,14 +24,16 @@ export const CASTLE_ROOMS = [
   { id: 'flesh', label: '肉の回廊', floor: ['#7a2a3e', '#73283a'], line: '#ff6f9a', wall: 'flesh', raw: true },
   { id: 'womb', label: '淫魔の胎内', floor: ['#8a2048', '#821e44'], line: '#ff4f8a', wall: 'womb', raw: true },
   { id: 'milking', label: '搾りの間', floor: ['#3a2a30', '#36272d'], line: '#ffb3d9', wall: 'tank', raw: true },
-  { id: 'moan', label: '嬌声の寝所', floor: ['#4a1830', '#45162d'], line: '#ff5fa0', wall: 'curtain', raw: true }
+  { id: 'moan', label: '嬌声の寝所', floor: ['#4a1830', '#45162d'], line: '#ff5fa0', wall: 'curtain', raw: true },
+  // 2026-12-05（作り直し）：城門前の庭（外。芝と花壇。壁は生け垣）
+  { id: 'garden', label: '城門前の庭', floor: ['#2e5a32', '#2a5430'], line: '#ff9fd0', wall: 'hedge' }
 ];
 export const CASTLE_ROOM_BY_ID = Object.fromEntries(CASTLE_ROOMS.map((r, i) => [r.id, { ...r, index: i + 1 }]));
 
 /** どの棟にも出る部屋の重み（base）と、1 つの階の上限（max）。棟の部屋（rooms）は、重み ×wingMul */
 export const CASTLE_MIX = {
-  base: { gate: 0, bedchamber: 1.2, mirror: 0.8, audience: 0.7, bath: 0.7, wardrobe: 0.8, banquet: 0.8, treasury: 0.6, dungeon: 0.7, incense: 0.7, classroom: 0.7, chapel: 0.5, flesh: 0.35, womb: 0.2, milking: 0.25, moan: 0.35 },
-  max: { gate: 1, audience: 1, bath: 1, treasury: 1, chapel: 1, womb: 1, milking: 2 },
+  base: { gate: 0, bedchamber: 1.2, mirror: 0.8, audience: 0.7, bath: 0.7, wardrobe: 0.8, banquet: 0.8, treasury: 0.6, dungeon: 0.7, incense: 0.7, classroom: 0.7, chapel: 0.5, flesh: 0.35, womb: 0.2, milking: 0.25, moan: 0.35, garden: 0 },
+  max: { garden: 0, gate: 1, audience: 1, bath: 1, treasury: 1, chapel: 1, womb: 1, milking: 2 },
   wingMul: 3
 };
 
@@ -51,7 +53,13 @@ export const CASTLE_WINGS = {
   academy: { theme: 'classroom' },
   fleshDepths: { theme: 'flesh', must: 'womb' },
   milkery: { theme: 'milking', must: 'moan' },   // 顔の部屋は、嬌声の寝所（搾られている声が、いちばん大きな部屋から）
-  throne: { must: 'audience', start: 'chapel', noRaw: true, rooms: { chapel: 1, bedchamber: 1, mirror: 1 } }
+  throne: { must: 'audience', start: 'chapel', noRaw: true, rooms: { chapel: 1, bedchamber: 1, mirror: 1 } },
+  // 2026-12-05（作り直し。data/brothelFloors.js の CASTLE_TIERS）
+  gate: { theme: 'garden' },                                                                                   // 第 1 階層：城門前（庭）
+  servants: { must: 'wardrobe', start: 'wardrobe', noRaw: true, rooms: { wardrobe: 2, banquet: 2, bath: 1, bedchamber: 1 } },   // 第 2 階層・下：使用人の区画（詰所・厨房・洗濯場）
+  greatHall: { theme: 'banquet' },                                                                             // 第 3 階層・下：大広間（宴）
+  gallery: { must: 'audience', start: 'chapel', noRaw: true, rooms: { chapel: 2, audience: 1, mirror: 1 } },  // 第 3 階層・上：楽士の桟敷
+  overlook: { must: 'moan', start: 'incense', rooms: { incense: 2, moan: 2, bedchamber: 1 } }                  // 第 4 階層・上：見下ろしの桟敷
 };
 
 /** 部屋が得意な子：その部屋にいる子の一部が、この子たちに入れ替わる（CASTLE_FAV_CHANCE。ボス・ユニークは入れ替えない） */
@@ -61,7 +69,8 @@ export const CASTLE_FAVORITES = {
   banquet: ['bellGirl', 'crowdOnee'], treasury: ['pirate', 'dragonMiko'], dungeon: ['collarImp', 'clawFiend'],
   incense: ['scentBunny', 'hushCat'], classroom: ['seniorWitch', 'prefect', 'dropoutMage'], chapel: ['whiteSucc', 'fallingAngel'],
   flesh: ['lickOnee', 'crestGal', 'violetHorn'], womb: ['peachHorn', 'violetHorn', 'whiteSucc'],
-  milking: ['squatBunny', 'collarImp', 'clawFiend'], moan: ['crowdOnee', 'crestGal', 'hushCat']
+  milking: ['squatBunny', 'collarImp', 'clawFiend'], moan: ['crowdOnee', 'crestGal', 'hushCat'],
+  garden: ['bellGirl', 'scentBunny']
 };
 export const CASTLE_FAV_CHANCE = 0.45;
 
@@ -70,7 +79,7 @@ export const CASTLE_COMBOS = {
   audience: ['throneFootrest', 'castleLords'], bedchamber: ['hornBedtime', 'crestTongue'], classroom: ['remedialDemo', 'afterSchool'],
   chapel: ['almsCleansing', 'fallenChapel'], treasury: ['lootTribute', 'hoardCopy'], dungeon: ['lootTribute'], bath: ['secretShelter'],
   incense: ['scentQueue'], wardrobe: ['scentQueue'], banquet: ['bellRush'], mirror: ['hoardCopy'],
-  flesh: ['crestTongue', 'scentQueue'], womb: ['hornBedtime', 'fallenChapel'], milking: ['lootTribute', 'throneFootrest'], moan: ['crestTongue', 'bellRush']
+  flesh: ['crestTongue', 'scentQueue'], womb: ['hornBedtime', 'fallenChapel'], milking: ['lootTribute', 'throneFootrest'], moan: ['crestTongue', 'bellRush'], garden: []
 };
 // ゲストとの組（2026-12-05。data/stageGuests.js）：城に召し上げられた子 ＋ 城の子
 for (const [room, id] of [['dungeon', 'collarHandover'], ['milking', 'collarHandover'], ['chapel', 'veiledConfession'], ['womb', 'veiledConfession'], ['classroom', 'shrinkLesson']]) CASTLE_COMBOS[room].push(id);
@@ -94,6 +103,7 @@ export const CASTLE_ROOM_COMBO = {
   flesh: { text: '肉の壁に、押しこまれる', log: '脈打つ肉の壁に、からだごと埋められた', fx: [{ do: 'status', id: 'pinned', turns: 1 }, { do: 'density', n: 40 }] },
   womb: { text: '城の胎内で、溶かされる', log: '胎内の熱で、経験値がどろどろに濃くなった', fx: [{ do: 'density', n: 70 }, { do: 'weak', id: 'afterglow', pct: 6 }] },
   milking: { text: '搾りの台に、つながれる', log: '搾りの台につながれて、城の蓄えにされた', fx: [{ do: 'status', id: 'pinned', turns: 2 }, { do: 'density', n: 30 }] },
+  garden: { text: '花壇の上に、押したおされる', log: '城門前の花壇で、花の香りごと押したおされた', fx: [{ do: 'status', id: 'charmed', turns: 2 }, { do: 'density', n: 15 }] },
   moan: { text: '嬌声に、かき消される', log: 'まわりの声にまぎれて、自分の声も、もう分からない', fx: [{ do: 'status', id: 'charmed', turns: 2 }, { do: 'density', n: 30 }] }
 };
 

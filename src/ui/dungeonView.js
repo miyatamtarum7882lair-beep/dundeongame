@@ -32,7 +32,8 @@ import { runeCenterAt, CAULDRON_H } from './lab3d.js';
 import { GCLOCK_FACE_H } from './clock3d.js';
 import { kitchenRoomAt, kitchenStoveAt, drawCounterPersp, COUNTER_H } from './kitchen3d.js';
 import { drawBrothelWallPersp, drawRoomDoorPersp } from './brothel3d.js';
-import { drawCastleFloor, drawCastleFloorAnim, castleWallStyle } from './castleView.js';
+import { drawCastleFloor, drawCastleFloorAnim, castleWallStyle, drawStairsUp, drawVoidTile, drawPitTile } from './castleView.js';
+import { castlePitSet, castleBelowUnits } from '../dungeon/castleLevels.js';
 import { castlePropAt, drawCastlePropPersp } from './castle3d.js';
 import { CASTLE_MAPS } from '../data/castleMaps.js';
 import { drawStairPersp, drawPitPersp, shadeBoxPersp, drawLadderPersp, paintLevelShade } from './levels3d.js';
@@ -205,6 +206,13 @@ export class DungeonView {
     }
   }
 
+  /** 淫魔城の上の階（2026-12-05）：見えている落とし穴と、吹き抜けの下（下の階）の子 */
+  castleLevelFrame(exp, map, brothel) {
+    this._pits = brothel ? castlePitSet(exp) : null;
+    const below = brothel ? castleBelowUnits(exp) : [];
+    this._below = below.length ? new Map(below.map((u) => [u.y * map.w + u.x, u])) : null;
+  }
+
   /** 淫魔城の床（2026-12-05：大娼館からリワーク）：紫がかった石畳。ところどころ、金の菱形の象嵌 */
   drawBrothelFloor(g, x, y, stairs) {
     const T = this.B.tile.size;
@@ -235,11 +243,7 @@ export class DungeonView {
     }
     g.fillStyle = 'rgba(255, 143, 192, 0.08)';
     g.fillRect(px, py, T, 2);
-    if (!stairs) return;
-    for (let i = 0; i < STAIR_SHADES.length; i++) {
-      g.fillStyle = STAIR_SHADES[i];
-      g.fillRect(px + 8 + i * 3, py + 8 + i * 13, T - 16 - i * 6, 9);
-    }
+    if (stairs) drawStairsUp(g, T, px, py);   // 淫魔城は上へ（2026-12-05）
   }
 
   /** 個室の扉（閉じている）：桃色の両開きの扉と、金の取っ手 */
@@ -964,6 +968,7 @@ export class DungeonView {
     const grand = exp.brothel?.grandMirror ?? null;
     this._castle = brothel ? exp.brothel?.castle ?? null : null;   // 淫魔城の部屋（2026-12-05。ui/castleView.js）
     this._castleMap = map;
+    this.castleLevelFrame(exp, map, brothel);   // 吹き抜け・落とし穴（2026-12-05）
     this.overlays = [];
     this.advOverlays = [];
     // カメラ：主人公の足もとを見る
@@ -1034,6 +1039,7 @@ export class DungeonView {
         if (!map.explored[i]) continue;
         if (brothel) {
           if (map.tiles[i] === TILE.WALL) {
+            if (map.deco[i] === DECO.VOID) { drawVoidTile(gf, map, x, y, T, time, { dim: !map.visible[i], below: this._below?.get(i) ?? null }); continue; }   // 上の階の吹き抜け（2026-12-05）
             if (map.deco[i] === DECO.WATER) { drawPoolTile(gf, map, x, y, T, time, { dim: !map.visible[i] }); continue; }   // 淫魔の浴場の湯船（2026-12-05）
             if (!castlePropAt(map, x, y)) continue;   // 置き物の下の床は描く
           }
@@ -1042,6 +1048,7 @@ export class DungeonView {
           if (e) gf.drawImage(e.img, e.sx, e.sy, T, T, x * T, y * T, T, T);
           else { this.drawBrothelFloor(gf, x, y, map.tiles[i] === TILE.STAIRS); drawFloorOcclusion(gf, map, x, y, T); }
           if (this._castle) drawCastleFloorAnim(gf, T, this._castle, map, x, y, time);   // 胎内の脈・搾りの台・金貨
+          if (this._pits?.has(i)) drawPitTile(gf, x, y, T, time);   // 落とし穴（2026-12-05）
           if (!map.visible[i]) this.dim(gf, x, y, false);
           continue;
         }
@@ -1190,7 +1197,7 @@ export class DungeonView {
       const walls = [];
       for (let x = xa; x <= xb; x++) {
         const i = y * map.w + x;
-        if (y >= map.h || !map.explored[i] || map.tiles[i] !== TILE.WALL || (!map.edge[i] && !(brothel && castlePropAt(map, x, y))) || (map.deco[i] === DECO.WATER && !(brothel && this._castle))) continue;
+        if (y >= map.h || !map.explored[i] || map.tiles[i] !== TILE.WALL || (!map.edge[i] && !(brothel && castlePropAt(map, x, y))) || (map.deco[i] === DECO.WATER && !(brothel && this._castle)) || map.deco[i] === DECO.VOID) continue;
         walls.push(x);
       }
       const camCol = (persp.tx + camX) / T - 0.5;
@@ -1720,6 +1727,7 @@ export class DungeonView {
   }
 
   chandelierPersp(g, map, row, camX, camY, time, WH) {
+    if (this._castle?.theme === 'garden') return;   // 城門前（外の庭）には、シャンデリアは無い（2026-12-05）
     const list = chandeliersOf(map);
     if (!list.length) return;
     const T = this.B.tile.size;
@@ -2039,6 +2047,7 @@ export class DungeonView {
     const grand = exp.brothel?.grandMirror ?? null;
     this._castle = brothel ? exp.brothel?.castle ?? null : null;
     this._castleMap = map;
+    this.castleLevelFrame(exp, map, brothel);
     const meadow = map.stageId === 'meadow';
     const time = performance.now() / 1000;
     const dimKind = city ? 'city' : meadow;
@@ -2082,6 +2091,7 @@ export class DungeonView {
         else if (brothel) {
           this.drawBrothelFloor(g, x, y, t === TILE.STAIRS);
           if (this._castle) drawCastleFloorAnim(g, this.B.tile.size, this._castle, map, x, y, time);
+          if (this._pits?.has(i)) drawPitTile(g, x, y, this.B.tile.size, time);
           if (map.deco[i] === DECO.ROOMDOOR) this.drawRoomDoor(g, x, y);
         }
         else {
@@ -2149,6 +2159,7 @@ export class DungeonView {
       for (let x = x0; x <= x1; x++) {
         const i = y * map.w + x;
         if (y >= map.h || !map.explored[i] || map.tiles[i] !== TILE.WALL || !map.edge[i]) continue;
+        if (map.deco[i] === DECO.VOID) { drawVoidTile(g, map, x, y, T, time, { dim: !map.visible[i], below: this._below?.get(i) ?? null }); continue; }   // 吹き抜け（2026-12-05）
         if (d3) {
           const dk = map.deco[i];
           const dim = !map.visible[i];

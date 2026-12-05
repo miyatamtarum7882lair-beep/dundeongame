@@ -38,6 +38,8 @@ const THEME_INTRO = {
   incense: { line: '甘い煙が、肺の奥まで。……吸うたびに、頭がとろける', se: 'domainSway', fx: { shapes: ['fluff', 'heart'], colors: ['#ff8fc0', '#ffd6ec'], gravity: -40 } },
   classroom: { line: '教室の机が、ずらりと並ぶ。黒板には、今日の実習の題目', se: 'royalBell', fx: { shapes: ['sparkle', 'heart'], colors: ['#b89bff', '#ffffff'] } },
   flesh: { line: '壁も床も、脈打つ桃色の肉。……ぬるりと、足首を舐められた', se: 'fleshPulse', fx: { shapes: ['dot', 'heart'], colors: ['#ff6f9a', '#ffd6e4'], gravity: 60 } },
+  garden: { line: '芝と花壇の向こうに、淫魔の城がそびえている。……門の前で、侍女たちが手をふっている', se: 'heartPop', fx: { shapes: ['heart', 'sparkle'], colors: ['#9fe39f', '#ff8fc0', '#ffffff'] } },
+  banquet: { line: '宴の卓が、ずらりと。……客の淫魔たちが、いっせいにこちらを見た', se: 'royalBell', fx: { shapes: ['sparkle', 'heart'], colors: ['#ffb020', '#ff8fc0', '#ffffff'] } },
   milking: { line: '搾りの台が、並んでいる。あちこちの台から、かすれた声', se: 'pumpSuck', fx: { shapes: ['dot', 'heart'], colors: ['#ffb3d9', '#ffffff'], gravity: 50 } }
 };
 
@@ -119,7 +121,11 @@ export const castleMethods = {
       if (T.line) this.fx({ type: 'callout', delay: 2.3, x: hb.x, y: this.head(hero).y - 82, text: T.line, color: '#ffffff', size: 18, life: 2.6 });
       if (T.fx) this.fx({ type: 'burst', delay: 0.6, x: hb.x, y: hb.y - 40, shapes: T.fx.shapes, colors: T.fx.colors, count: 22, speed: [40, 140], size: [4, 8], life: 1.3, gravity: T.fx.gravity ?? 0 });
       if (T.se) this.emit('se', { id: T.se, delay: 0.5, gain: 0.75 });
-    } else this.emit('log', 'girlNote', { text: `この階の部屋：${kinds.join('・')}` });
+    } else {
+      // まざった階（2026-12-05 作り直し：使用人の区画・楽士の桟敷・見下ろしの桟敷）も、階の名前は大きく
+      if (V) this.fx({ type: 'callout', delay: 1.7, x: hb.x, y: this.head(hero).y - 120, text: `――${V.name}`, color: V.color ?? '#ff8fc0', size: 30, life: 2.8, wobble: 0.03 });
+      this.emit('log', 'girlNote', { text: `この階の部屋：${kinds.join('・')}` });
+    }
     if (V?.raw) {
       this.fx({ type: 'callout', delay: 3.4, x: hb.x, y: this.head(hero).y - 50, text: '……城が、脈打っている', color: '#ff6f9a', size: 20, life: 2.4, wobble: 0.05 });
       this.emit('log', 'girlNote', { text: `${V.name}：壁も床も、生きている。ここで搾られた分は、城の蓄えになる（これまでの蓄え：${fmt(run.castleTank ?? 0)}）` });

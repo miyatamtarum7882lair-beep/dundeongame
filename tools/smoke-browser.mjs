@@ -335,16 +335,16 @@ async function main() {
         await shot(`${2 + k}-${st}-subtitle`);
         if (!(said >= 1)) errors.push('紐付けられない（' + said + '）');
         step(`${st}：字幕・紐付け（${said}）`);
-        // 淫魔城の部屋（2026-12-05。ui/castleView.js）：生々しい階（肉の深層・搾りの工房）と、学び舎の顔の部屋を撮る
-        for (const V of ['corridor', 'mirrorHall', 'bathhouse', 'counter', 'captives', 'incense', 'academy', 'fleshDepths', 'milkery']) {
+        // 淫魔城の 10 枚（2026-12-05 作り直し。data/brothelFloors.js）：どの階も撮る
+        for (const [F, V] of [[1, 'gate'], [2, 'servants'], [3, 'academy'], [4, 'greatHall'], [5, 'gallery'], [6, 'milkery'], [7, 'overlook'], [8, 'corridor'], [9, 'mirrorHall'], [10, 'throne']]) {
           const where = await evalJs(`(() => {
             const g = window.__game; const ex = g.exploration; const run = g.save.currentRun;
             if (g.combat.defeated) return null;
-            run.brothelOrder = ['${V}', 'corridor', 'counter', 'incense', 'captives', 'bathhouse'];
-            ex.startFloor(2);
+            run.floor = ${F}; run.brothelTop = 10;
+            ex.startFloor(${F});
             ex.units = ex.units.filter((u) => u.kind !== 'enemy');
             const cs = ex.brothel?.castle; if (!cs) return 'no castle';
-            const must = { fleshDepths: 'womb', milkery: 'milking' }['${V}'] ?? cs.theme;   // 顔の部屋のそばで撮る
+            const must = { milkery: 'milking' }['${V}'] ?? cs.theme;   // 顔の部屋のそばで撮る
             // 2026-12-05：立体構造（高低差）のある部屋の南側から撮る（置き物と段が写る）。無ければ顔の部屋
             const st0 = (ex.structures ?? []).find((s) => s.room);
             const r = st0?.room ?? cs.rooms.find((q) => q.kind === must) ?? cs.rooms[0];
@@ -358,14 +358,14 @@ async function main() {
           step(`${st}：${V}（${where}）`);
         }
         // 淫魔城の描画（2026-12-05）：魔鏡の壁の前・すり鉢の底・地下室の中
-        for (const [tag, V] of [['mirror', 'mirrorHall'], ['pit', 'bathhouse'], ['cellar', 'captives']]) {
+        for (const [tag, F] of [['mirror', 9], ['pit', 4], ['cellar', 8]]) {
           let info = null;
           for (let tries = 0; tries < 16 && !info; tries++) {
             info = await evalJs(`(() => {
               const g = window.__game; const ex = g.exploration; const run = g.save.currentRun; const m = ex.map;
               if (g.combat.defeated) return 'defeated';
-              run.brothelOrder = ['${V}', 'corridor', 'counter', 'incense', 'milkery', 'fleshDepths']; if ('${tag}' === 'cellar' && ${tries} === 0) run.seed = 4242; else if (${tries} > 0) run.seed = (run.seed + 7919 * ${tries}) >>> 0;   // 同じ種だと、同じ階しか出ない
-              ex.startFloor(2);
+              run.floor = ${F}; run.brothelTop = 10; if ('${tag}' === 'cellar' && ${tries} === 0) run.seed = 4242; else if (${tries} > 0) run.seed = (run.seed + 7919 * ${tries}) >>> 0;   // 同じ種だと、同じ階しか出ない
+              ex.startFloor(${F});
               ex.units = ex.units.filter((u) => u.kind !== 'enemy');
               let c = null;
               if ('${tag}' === 'mirror') {
@@ -386,22 +386,48 @@ async function main() {
           await shot(`${2 + k}-${st}-draw-${tag}`);
           step(`${st}：描画 ${tag}（${info}）`);
         }
-        // 2 階からは、階段で 2 種類のマップから選ぶ（2026-12-05）：選ぶ画面を撮って、2 つめを選ぶ
-        const pickInfo = await evalJs(`(() => {
-          const g = window.__game; const ex = g.exploration;
+        // 2 枚の地図（2026-12-05 作り直し）：下の階の大階段と見張り → 上の階の吹き抜けの縁 → 落とし穴で下の階へ
+        const lv = await evalJs(`(() => {
+          const g = window.__game; const ex = g.exploration; const run = g.save.currentRun;
           if (g.combat.defeated) return null;
-          ex.descend();
-          return ex.pendingDetour ? ex.pendingDetour.floor + '：' + (ex.pendingDetour.terrains ?? []).join('/') : 'no choice';
+          run.floor = 2; run.brothelTop = 10;
+          ex.startFloor(2);
+          const gs = ex.castleLv?.grand; if (!gs) return 'no grand';
+          const w = ex.units.find((u) => u.watchPost && u.watchPost.side === 'west');
+          const s = ex.castleFreeNear(gs[0].x, gs[0].y, (x, y) => !(x === gs[0].x && y === gs[0].y));
+          if (s) { ex.hero.moveTo(s.x, s.y); ex.hero.fromX = s.x; ex.hero.fromY = s.y; }
+          ex.refresh();
+          return 'grand ' + gs.map((q) => q.side + '@' + q.x + ',' + q.y).join(' ') + ' watcher=' + (w?.name ?? '-');
         })()`);
-        await sleep(600);
-        await shot(`${2 + k}-${st}-map-choice`);
-        const key = (n) => `(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '${n}', bubbles: true })); return true; })()`;
-        await evalJs(key(2));
-        await sleep(300);
-        await evalJs(key(1));
-        await sleep(1500);
-        const got = await evalJs(`(() => { const ex = window.__game.exploration; return ex.save.currentRun.floor + '：' + (ex.brothelVariant?.id ?? '-') + (ex.pendingDetour ? '（まだ選んでいる）' : ''); })()`);
-        step(`${st}：マップを選ぶ ${pickInfo} → ${got}`);
+        await sleep(2200);
+        await shot(`${2 + k}-${st}-grand-stairs`);
+        step(`${st}：大階段（${lv}）`);
+        const up = await evalJs(`(() => {
+          const g = window.__game; const ex = g.exploration; const run = g.save.currentRun;
+          if (g.combat.defeated) return null;
+          for (const u of ex.units.filter((q) => q.watchPost)) ex.removeUnit(u);
+          const gs = ex.castleLv.grand[0];
+          ex.hero.moveTo(gs.x, gs.y); ex.hero.fromX = gs.x; ex.hero.fromY = gs.y; ex.refresh();
+          ex.descend();
+          const m = ex.map; let c = null;
+          for (let y = 1; y < m.h - 1 && !c; y++) for (let x = 1; x < m.w - 1 && !c; x++) if (m.isWalkable(x, y) && m.decoAt(x, y - 1) === 78 && m.decoAt(x, y - 2) === 78) c = { x, y };
+          if (c) { ex.hero.moveTo(c.x, c.y); ex.hero.fromX = c.x; ex.hero.fromY = c.y; ex.refresh(); }
+          return 'floor ' + run.floor + ' ' + ex.castleLv?.level + ' edge=' + (c ? c.x + ',' + c.y : '-') + ' pits=' + (ex.castleLv?.pits?.length ?? 0);
+        })()`);
+        await sleep(2200);
+        await shot(`${2 + k}-${st}-atrium`);
+        step(`${st}：上の階の吹き抜け（${up}）`);
+        const fell = await evalJs(`(() => {
+          const g = window.__game; const ex = g.exploration; const run = g.save.currentRun;
+          const p = ex.castleLv?.pits?.[0]; if (!p) return 'no pit';
+          ex.hero.moveTo(p.x, p.y); ex.hero.fromX = p.x; ex.hero.fromY = p.y;
+          ex.castleStepPit(p.x, p.y); ex.busySec = 0; ex.castleTick();
+          return 'floor ' + run.floor + ' ' + ex.castleLv?.level;
+        })()`);
+        await sleep(2500);
+        await shot(`${2 + k}-${st}-fell`);
+        step(`${st}：落とし穴で下の階へ（${fell}）`);
+        if (!String(fell).startsWith('floor 2')) errors.push('落ちても下の階にならない（' + fell + '）');
       }
       // 出てきた画面（選択・回想など）を閉じる
       await evalJs(`(() => { const g = window.__game; if (g.recapView?.active?.()) g.recapView.clear(); return true; })()`);

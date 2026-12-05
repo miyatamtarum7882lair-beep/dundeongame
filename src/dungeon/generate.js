@@ -36,7 +36,7 @@ export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, D
   // 2026-12-03：狐の社（中庭）の石灯籠・桜の木（どちらも壁。向こうが見える）
   LANTERN: 65, SAKURA: 66,
   // BLOOM：社の芝の花（床。見た目だけ。庭園の花壇 FLOWER と違い、踏んでも甘い香りはしない）
-  BLOOM: 67, DESK: 68, ALTAR: 69, GLAMP: 70, ARCH: 71, CANDELA: 72, HARP: 73, TUB: 74, GCLOCK: 75, BUST: 76, HCAGE: 77 };   // HCAGE：お仕置き部屋の、金のハートの鳥籠（壁。見通しは通す。2026-12-03）   // BUST：肖像画の回廊の胸像（壁。見えない。2026-12-03）   // GCLOCK：時計塔の柱時計（壁。見えない。2026-12-03）   // TUB：洗濯場の洗濯桶（壁。見通しは通す。2026-12-03）   // HARP：音楽室の金の竪琴（壁。見通しは通す。2026-12-03）
+  BLOOM: 67, DESK: 68, ALTAR: 69, GLAMP: 70, ARCH: 71, CANDELA: 72, HARP: 73, TUB: 74, GCLOCK: 75, BUST: 76, HCAGE: 77, VOID: 78 };   // VOID：淫魔城の上の階の吹き抜け（壁。見通しは通す。下の階が透けて見える。2026-12-05）   // HCAGE：お仕置き部屋の、金のハートの鳥籠（壁。見通しは通す。2026-12-03）   // BUST：肖像画の回廊の胸像（壁。見えない。2026-12-03）   // GCLOCK：時計塔の柱時計（壁。見えない。2026-12-03）   // TUB：洗濯場の洗濯桶（壁。見通しは通す。2026-12-03）   // HARP：音楽室の金の竪琴（壁。見通しは通す。2026-12-03）
   //   // CANDELA：舞踏室の金の大燭台（壁。見通しは通す。2026-12-03）
   //   // DESK：書庫の読書机（壁。見通しは通す。2026-12-03）／ALTAR：礼拝堂の祭壇（壁。見通しは通す）／GLAMP：庭園の街灯（壁。見通しは通す）／ARCH：庭園の薔薇のアーチ（床。くぐれる）
   //   // SLIME：雨の裏通りの粘液の溜まり場（床。2026-11-30）   // CSTAGE：地下のクラブのステージ（床。2026-11-29）   // 吹き抜けの大広間（ステージ 1 の最後の階）：BALCONY 2 階の回廊（床）／RAIL 手すり（壁・見える）／STEPS 上がる階段（床）   // ステージ 1 の地形（dungeonTerrains.js）：BARS 鉄格子（壁・見える）／STEAM 湯気（床）／SHELF 本棚（壁）／BOOKS 散らばった本（床）   // TABLE：姫のお茶会の席（壁。見通しは通す）   // HEDGE：お花畑の花の生け垣（壁。見通しは通す）   // WATER：川辺の川・庭園の堀（壁。見通しは通す）／BRIDGE：橋   // VEIL：夢魔の寝室の、移り変わる通路（薄絹の道）／MIRROR：大娼館の鏡張りの壁（技が跳ね返る。2 回の体当たりで割れて曇る）／ROOMDOOR：大娼館の個室の扉（閉じていると向こうが見えない）
@@ -350,6 +350,62 @@ export function speciesPicker(floor, B, enemySpawnWeights = {}) {
   };
 }
 
+/**
+ * 淫魔城の上の階の吹き抜け（2026-12-05）：いちばん大きな広間のまん中を、VOID（壁。見通しは通す）に。
+ *   まわり 2 マスは回廊として歩ける。まん中の行は、1 マスの橋（西と東を結ぶ）
+ */
+function carveAtrium({ w, h, tiles, deco, rooms }) {
+  const hall = [...rooms].filter((r) => r.hall).sort((a, b) => b.w * b.h - a.w * a.h)[0]
+    ?? [...rooms].sort((a, b) => b.w * b.h - a.w * a.h)[0];
+  if (!hall || hall.w < 9 || hall.h < 8) return null;
+  hall.atrium = true;
+  hall.structure = 'atrium';   // 立体構造は置かない
+  const x0 = hall.x + 2; const x1 = hall.x + hall.w - 3;
+  const y0 = hall.y + 2; const y1 = hall.y + hall.h - 3;
+  const bridgeY = hall.y + Math.floor(hall.h / 2);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (y === bridgeY) continue;
+    tiles[y * w + x] = TILE.WALL;
+    deco[y * w + x] = DECO.VOID;
+  }
+  return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, bridgeY, hall: { x: hall.x, y: hall.y, w: hall.w, h: hall.h } };
+}
+
+/** 吹き抜けのとなりか */
+export function nearVoid(map, x, y, r = 1) {
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    const xx = x + dx; const yy = y + dy;
+    if (xx < 0 || yy < 0 || xx >= map.w || yy >= map.h) continue;
+    if (map.deco[yy * map.w + xx] === DECO.VOID) return true;
+  }
+  return false;
+}
+
+/** 落とし穴（上の階）：{ x, y, hidden } */
+function placePits({ w, h, tiles, deco, cells, start, stairs, enemySpawns, atrium, height, rnd }) {
+  const taken = new Set(enemySpawns.map((s) => s.y * w + s.x));
+  const ok = (c) => {
+    const k = c.y * w + c.x;
+    if (tiles[k] !== TILE.FLOOR || deco[k] || taken.has(k) || height?.[k]) return false;
+    if (Math.max(Math.abs(c.x - start.x), Math.abs(c.y - start.y)) <= 4) return false;
+    if (Math.max(Math.abs(c.x - stairs.x), Math.abs(c.y - stairs.y)) <= 2) return false;
+    return true;
+  };
+  const ring = atrium ? cells.filter((c) => ok(c) && c.x >= atrium.hall.x && c.x < atrium.hall.x + atrium.hall.w && c.y >= atrium.hall.y && c.y < atrium.hall.y + atrium.hall.h && c.y !== atrium.bridgeY) : [];
+  const rest = cells.filter((c) => ok(c) && !ring.includes(c));
+  const pits = [];
+  const pick = (list, n) => {
+    for (let i = 0; i < n && list.length; i++) {
+      const c = list.splice(Math.floor(rnd() * list.length), 1)[0];
+      if (pits.some((p) => Math.max(Math.abs(p.x - c.x), Math.abs(p.y - c.y)) <= 2)) { i -= 1; continue; }
+      pits.push({ x: c.x, y: c.y, hidden: rnd() < 0.5 });
+    }
+  };
+  pick(ring, 3);
+  pick(rest, 4);
+  return pits;
+}
+
 // theme：特別な階（data/floorThemes.js）。地形・出る子・二人組・特別なマスが変わる
 // stageId：ステージ（data/stages.js）。地形の作り（草原など）・敵の数が変わる
 // variant：大娼館の階（data/brothelFloors.js）。地形の上書きと、扉・鏡・呼び鈴など
@@ -534,12 +590,17 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   }
   // 淫魔城の 2〜6 階（2026-12-05。data/castleMaps.js）：地下牢の階は、鉄格子の牢の列
   const castleMap = variant ? CASTLE_MAPS[CASTLE_WINGS[variant.id]?.theme] ?? null : null;
+  // 淫魔城の上の階（2026-12-05 作り直し）：いちばん大きな広間のまん中を、吹き抜けに（まわり 2 マスは回廊。まん中の行は 1 マスの橋）
+  const castleLevel = variant?.level ?? null;
+  let atrium = null;
+  if (castleLevel === 'upper') atrium = carveAtrium({ w, h, tiles, deco, rooms });
   if (castleMap?.carve === 'prison') prisonCells = buildPrison({ w, h, tiles, deco, rooms, rnd, T: { prison: { roomChance: 0.9, openChance: 0.4, minW: 7, minH: 6 } } }).cells;
 
   // 3. 開始位置と階段
   const walkable = (x, y) => x >= 0 && y >= 0 && x < w && y < h && tiles[y * w + x] !== TILE.WALL;
   // 草原は、つながっている野原の真ん中から始める。繁華街は、交差点から
-  const startRooms = bossGarden ? rooms.filter((r) => r.entrance) : district ? [] : meadow ? rooms.filter((r) => !r.deadEnd && tiles[r.cy * w + r.cx] !== TILE.WALL) : rooms;
+  const startRooms0 = bossGarden ? rooms.filter((r) => r.entrance) : district ? [] : meadow ? rooms.filter((r) => !r.deadEnd && tiles[r.cy * w + r.cx] !== TILE.WALL) : rooms;
+  const startRooms = startRooms0.filter((r) => !r.atrium).length ? startRooms0.filter((r) => !r.atrium) : startRooms0;   // 吹き抜けの広間からは始めない
   // 繁華街：街区が決めた始まりの場所。そのまわり（7×7）を、始まりの部屋とみなす
   const startRoom = district ? { x: dist0.start.x - 3, y: dist0.start.y - 3, w: 7, h: 7 } : startRooms[ri(0, startRooms.length - 1)];
   const start = bossGarden ? { ...bossGarden.start } : district ? { ...dist0.start } : meadow ? { x: startRoom.cx, y: startRoom.cy } : centerOf(startRoom);
@@ -589,13 +650,26 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   const onStructure = (c) => Boolean(preRelief?.used?.[c.y * w + c.x]) || deco[c.y * w + c.x] === DECO.STEPS || deco[c.y * w + c.x] === DECO.LADDER;   // 2026-12-03：出口は、段・梯子・立体構造の上に置かない
   const candidates0 = pool.filter((c) => c.d >= maxD * 0.85 && !onStructure(c));
   const candidates = candidates0.length ? candidates0 : pool.filter((c) => !onStructure(c)).sort((a, b) => b.d - a.d).slice(0, 8);
-  const stairs = bossGarden ? { ...bossGarden.stairs } : candidates[ri(0, candidates.length - 1)];
+  let stairs = bossGarden ? { ...bossGarden.stairs } : candidates[ri(0, candidates.length - 1)];
+  // 淫魔城の下の階（2026-12-05 作り直し）：上り階段の代わりに、西と東のはしに大階段（どちらも上の階へ）
+  let grandStairs = null;
+  if (castleLevel === 'lower') {
+    const okc = pool.filter((c) => !onStructure(c) && c.x > 1 && c.x < w - 2);
+    const west = [...okc].sort((a, b) => a.x - b.x || Math.abs(a.y - h / 2) - Math.abs(b.y - h / 2))[0];
+    const east = [...okc].sort((a, b) => b.x - a.x || Math.abs(a.y - h / 2) - Math.abs(b.y - h / 2))[0];
+    if (west && east && east.x - west.x > w / 3) {
+      grandStairs = [{ x: west.x, y: west.y, side: 'west' }, { x: east.x, y: east.y, side: 'east' }];
+      stairs = west;
+    }
+  }
   tiles[stairs.y * w + stairs.x] = TILE.STAIRS;
   deco[stairs.y * w + stairs.x] = DECO.NONE;
+  for (const g of grandStairs ?? []) { tiles[g.y * w + g.x] = TILE.STAIRS; deco[g.y * w + g.x] = DECO.NONE; }
+  const isGrand = (c) => Boolean(grandStairs?.some((g) => g.x === c.x && g.y === c.y));
 
   // 4. 敵の初期位置（開始位置から離れた、部屋の中）。数体ずつの群れで置く
   const spawnPool = cells.filter(
-    (c) => !c.start && c.d >= D.enemyMinDistance && !(c.x === stairs.x && c.y === stairs.y)
+    (c) => !c.start && c.d >= D.enemyMinDistance && !(c.x === stairs.x && c.y === stairs.y) && !isGrand(c)
   );
   const perFloor = D.enemiesPerFloor;
   const deeper = Math.floor((Math.min(Math.max(1, floor), D.floorsPerDungeon) - 1) * (perFloor.perFloor ?? 0));   // perFloor は小数でもよい（0.5 なら 2 階ごとに +1）
@@ -707,7 +781,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   const relief = RL && mansion && !bossGarden
     ? addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R: RL, stageId: 'mansion', baseHeight: mansion.height, onlyBasement: true, forceBasement: hoseHere, stairMeta: preRelief?.stairMeta ?? null })   // 屋敷：地下室だけ（2026-12-02）。立体構造は、置き物より先に（preRelief）
     : RL && !mansion && !bossGarden && terrain !== 'casino' && (RL.stages ?? []).includes(stageId ?? 'dungeon')
-    ? addRelief({ w, h, tiles, deco, rooms: brothel ? rooms.filter((r, k) => brothel.castle?.reserved?.some((q) => q.x === r.x && q.y === r.y) || !brothel.doors?.some((d) => d.room === k)) : rooms,   /* 淫魔城の 2〜6 階：空けておいた大きな部屋 2 つにも（2026-12-05） */ start, stairs, rnd, ri, R: RL, stageId: stageId ?? 'dungeon', forceBasement: hoseHere }) : null;   // 大娼館の扉のある部屋（個室）には足さない
+    ? addRelief({ w, h, tiles, deco, rooms: brothel ? rooms.filter((r, k) => !r.atrium && (brothel.castle?.reserved?.some((q) => q.x === r.x && q.y === r.y) || !brothel.doors?.some((d) => d.room === k))) : rooms,   /* 淫魔城の 2〜6 階：空けておいた大きな部屋 2 つにも（2026-12-05） */ start, stairs, rnd, ri, R: RL, stageId: stageId ?? 'dungeon', forceBasement: hoseHere }) : null;   // 大娼館の扉のある部屋（個室）には足さない
   if (relief && preRelief) Object.assign(relief, { daises: preRelief.daises, structures: preRelief.structures, hills: preRelief.hills });
   if (brothel?.castle && relief?.height) brothel.castle.marks = brothel.castle.marks.filter((m) => !relief.height[m.y * w + m.x] && deco[m.y * w + m.x] !== DECO.STEPS && deco[m.y * w + m.x] !== DECO.LADDER);   // 淫魔城の印は、高い所・段の上には置かない
   if (brothel?.castle?.theme) castlePropsAfterRelief({ w, h, tiles, deco, castle: brothel.castle, height: relief?.height ?? null, start, stairs, rnd, closed: new Set(prisonCells.filter((c) => !c.open).flatMap((c) => c.inside.map((q) => q.y * w + q.x))) });   // 立体構造の部屋にも置き物（2026-12-05）
@@ -725,7 +799,11 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
     if (best) brothel.castle.marks.push({ x: best.x, y: best.y, id: 'core' });
   }   // 屋敷：狙撃の台など（exploration.setupRelief）
   const stairMeta = relief?.stairMeta ?? preRelief?.stairMeta ?? null;
-  return { w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, district: district1, mansion, brothel, height: relief?.height ?? mansion?.height ?? null, relief, stairMeta: stairMeta?.size ? stairMeta : null,
+  // 大階段のマスは、あとの置き物・扉に上書きされていても、階段に戻す
+  for (const g of grandStairs ?? []) { tiles[g.y * w + g.x] = TILE.STAIRS; deco[g.y * w + g.x] = DECO.NONE; if (relief?.height) relief.height[g.y * w + g.x] = 0; }
+  // 落とし穴（上の階）：吹き抜けのまわりの回廊と、廊下に。半分は隠れている
+  const pits = castleLevel === 'upper' ? placePits({ w, h, tiles, deco, cells, start, stairs, enemySpawns, atrium, height: relief?.height ?? null, rnd }) : [];
+  return { castleLevel, castleAtrium: atrium, pits, grandStairs, w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, district: district1, mansion, brothel, height: relief?.height ?? mansion?.height ?? null, relief, stairMeta: stairMeta?.size ? stairMeta : null,
     terrain, cells: [...prisonCells, ...(relief?.basement?.cells ?? [])],   // 地下室の牢も（2026-12-02）
      goldSpots: prisonCells.filter((c) => c.open).map((c) => c.inside[0]), deadEnds: deadEnds.map((d) => ({ ...d.end, mouth: d.mouth ?? null })), bridges, bossSpot: bossGarden?.bossSpot ?? mansion?.throne ?? brothel?.throne ?? null, boss: Boolean(bossGarden),
     atrium: bossGarden?.perch ? { perch: bossGarden.perch, ground: bossGarden.ground, steps: bossGarden.steps } : null };

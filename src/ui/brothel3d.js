@@ -98,7 +98,7 @@ function roomWall(T, v, style) {
   return cached(`bWall:${style}:${T}:${v}`, T, RISE, (g) => {
     const H = RISE;
     const fleshy = style === 'flesh' || style === 'womb';
-    if (!fleshy) g.drawImage(wallpaper(T, 1), 0, 0);
+    if (!fleshy && style !== 'hedge') g.drawImage(wallpaper(T, 1), 0, 0);
     switch (style) {
       case 'velvet': case 'curtain': {
         const base = style === 'curtain' ? ['#c0306e', '#7a1840'] : ['#7a1a48', '#3e0c26'];
@@ -146,6 +146,29 @@ function roomWall(T, v, style) {
         g.beginPath(); g.moveTo(T / 2, 42);
         for (let k = 1; k <= 6; k++) g.lineTo(T / 2 + Math.sin(k * 1.3 + v) * (3 + k), 42 - k * 6);
         g.stroke();
+        break;
+      }
+      case 'hedge': {
+        // 城門前の生け垣（2026-12-05）：濃い緑の葉の壁に、桃色のばら
+        g.fillStyle = '#1e4a24';
+        g.fillRect(0, 0, T, H);
+        for (let k = 0; k < 60; k++) {
+          const lx = Math.floor(tileHash(k, v, 3301) * T);
+          const ly = Math.floor(tileHash(v, k, 3302) * (H - 6));
+          g.fillStyle = k % 3 === 0 ? '#2f6a34' : k % 3 === 1 ? '#173c1c' : '#3e7e40';
+          g.beginPath(); g.ellipse(lx, ly, 4, 3, (k % 5) * 0.6, 0, Math.PI * 2); g.fill();
+        }
+        for (let k = 0; k < 3; k++) {   // ばら
+          const rx = 6 + Math.floor(tileHash(k, v, 3303) * (T - 12));
+          const ry = 10 + Math.floor(tileHash(v, k, 3304) * (H - 30));
+          g.fillStyle = k === 1 ? '#ffd6ec' : '#ff5f9e';
+          g.beginPath(); g.arc(rx, ry, 3, 0, Math.PI * 2); g.fill();
+          g.fillStyle = 'rgba(120,0,40,0.5)'; g.fillRect(rx - 1, ry - 1, 2, 2);
+        }
+        const gr = g.createLinearGradient(0, H, 0, 0);
+        gr.addColorStop(0, 'rgba(0,0,0,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0.05)');
+        g.fillStyle = gr;
+        g.fillRect(0, 0, T, H);
         break;
       }
       case 'tile': {

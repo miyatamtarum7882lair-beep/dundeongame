@@ -5,7 +5,7 @@
 //   壁：となりの部屋の種類で、壁の絵を変える（castleWallStyle → ui/brothel3d.js の wallpaper）
 import { CASTLE_ROOMS, CASTLE_ROOM_BY_ID } from '../data/castleRooms.js';
 import { tileHash } from './mapRealism.js';
-import { TILE } from '../dungeon/generate.js';
+import { TILE, DECO } from '../dungeon/generate.js';
 
 const roomOf = (castle, w, x, y) => {
   const k = castle?.kindMap?.[y * w + x] ?? 0;
@@ -190,6 +190,29 @@ export function drawCastleFloor(g, T, castle, map, x, y, stairs) {
       if ((x + y) % 3 === 0) { g.globalAlpha = 0.18; g.fillStyle = ['#ff7ac0', '#c98aff', '#ffd36b'][(x * 7 + y) % 3]; g.fillRect(px + 8, py + 8, T - 16, T - 16); g.globalAlpha = 1; }   // ステンドグラスの色の光
       break;
     }
+    case 'garden': {
+      // 城門前の庭（2026-12-05）：芝。ところどころ、花（桃・白）と、敷石の小道
+      g.fillStyle = tileHash(x, y, 2801) < 0.5 ? a : b;
+      g.fillRect(px, py, T, T);
+      for (let k = 0; k < 7; k++) {   // 草の葉先
+        g.fillStyle = k % 2 ? 'rgba(120,200,110,0.35)' : 'rgba(20,60,24,0.35)';
+        g.fillRect(px + Math.floor(tileHash(k, x, 2802 + y) * (T - 3)), py + Math.floor(tileHash(y, k, 2803 + x) * (T - 6)), 2, 5);
+      }
+      const hf = tileHash(x, y, 2804);
+      if (hf < 0.14) {   // 花
+        for (let k = 0; k < 3; k++) {
+          const fx = px + 8 + Math.floor(tileHash(k, y, 2805 + x) * (T - 16));
+          const fy = py + 8 + Math.floor(tileHash(x, k, 2806 + y) * (T - 16));
+          g.fillStyle = k === 1 ? '#fff0f6' : '#ff8fc0';
+          g.fillRect(fx - 2, fy, 5, 2); g.fillRect(fx, fy - 2, 2, 5);
+          g.fillStyle = '#ffd36b'; g.fillRect(fx, fy, 1, 1);
+        }
+      } else if (hf > 0.9) {   // 敷石
+        g.fillStyle = 'rgba(210,200,190,0.55)';
+        g.beginPath(); g.ellipse(px + T / 2, py + T / 2, T * 0.26, T * 0.18, 0, 0, Math.PI * 2); g.fill();
+      }
+      break;
+    }
     case 'mirror': {
       stone(g, px, py, T, x, y, a, b, line);
       g.fillStyle = 'rgba(201,184,255,0.08)';
@@ -200,10 +223,30 @@ export function drawCastleFloor(g, T, castle, map, x, y, stairs) {
   }
   const m = markAt(castle, x, y);
   if (m && !m.hidden) drawMark(g, T, px, py, m, id);
-  if (stairs) {
-    const SH = ['#e6d28f', '#c9b46d', '#a8944f', '#857535'];
-    for (let i = 0; i < SH.length; i++) { g.fillStyle = SH[i]; g.fillRect(px + 8 + i * 3, py + 8 + i * 13, T - 16 - i * 6, 9); }
+  if (stairs) drawStairsUp(g, T, px, py);
+}
+
+/** 上り階段（2026-12-05：淫魔城は上へ進む）：手前（下）が広く暗い段、奥（上）ほど細く明るい段。いちばん上から、桃色の光がさす */
+export function drawStairsUp(g, T, px, py) {
+  const SH = ['#6a5a2c', '#8a783e', '#b09c55', '#d6c27a', '#f2e3a6'];
+  const n = SH.length;
+  const h = (T - 12) / n;
+  for (let i = 0; i < n; i++) {
+    const inset = 4 + i * 2.5;
+    const y = py + T - 6 - (i + 1) * h;
+    g.fillStyle = 'rgba(0,0,0,0.35)';
+    g.fillRect(px + inset, y + h - 2, T - inset * 2, 2);   // 段の影（蹴上げ）
+    g.fillStyle = SH[i];
+    g.fillRect(px + inset, y, T - inset * 2, h - 2);
   }
+  // いちばん上の光と、小さなハート
+  const gr = g.createLinearGradient(0, py, 0, py + T * 0.5);
+  gr.addColorStop(0, 'rgba(255,170,215,0.55)');
+  gr.addColorStop(1, 'rgba(255,170,215,0)');
+  g.fillStyle = gr;
+  g.fillRect(px + 6, py + 2, T - 12, T * 0.5);
+  g.fillStyle = '#ff8fc0';
+  heartPx(g, px + T / 2 - 4, py + 3, 1);
 }
 
 function drawMark(g, T, px, py, m, room) {
@@ -354,4 +397,62 @@ export function drawCastleFloorAnim(g, T, castle, map, x, y, time) {
     }
     if (Math.sin(time * 3 + x * 2) > 0.92) { g.fillStyle = '#ffffff'; g.fillRect(cx + 4, cy - 6, 2, 2); }
   }
+}
+
+/**
+ * 吹き抜け（2026-12-05。淫魔城の上の階）：はるか下に、下の階の床が見える。下から桃色の光。縁は暗い落ちこみと、桃色の手すりの光
+ *   below：真下の階にいる子（{ color }）。小さな影が、うごめいて見える
+ */
+export function drawVoidTile(g, map, x, y, T, time = 0, { dim = false, below = null } = {}) {
+  const px = x * T;
+  const py = y * T;
+  g.fillStyle = '#07030c';
+  g.fillRect(px, py, T, T);
+  const ins = Math.round(T * 0.12);
+  g.fillStyle = (x + y) % 2 ? '#1e1026' : '#1a0d21';   // はるか下の、下の階の石畳
+  g.fillRect(px + ins, py + ins, T - ins * 2, T - ins * 2);
+  g.fillStyle = 'rgba(255,143,192,0.08)';
+  g.fillRect(px + ins, py + ins, T - ins * 2, 1);
+  const a = 0.09 + 0.05 * Math.sin(time * 1.6 + x * 0.7 + y * 0.4);
+  g.fillStyle = `rgba(255,95,176,${a.toFixed(3)})`;
+  g.fillRect(px, py, T, T);
+  if (below) {   // 下の階の子（小さく、ぼんやり）
+    g.save();
+    g.globalAlpha = 0.5;
+    g.fillStyle = below.color ?? '#ff8fc0';
+    g.beginPath(); g.ellipse(px + T / 2, py + T * 0.56, T * 0.11, T * 0.14, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(px + T / 2, py + T * 0.36, T * 0.07, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+  // 縁：となりが床なら、その側に落ちこみの影と、手すりの光
+  const isVoid = (xx, yy) => xx >= 0 && yy >= 0 && xx < map.w && yy < map.h && map.deco[yy * map.w + xx] === DECO.VOID;
+  for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+    if (isVoid(x + dx, y + dy)) continue;
+    const gx = dx === 1 ? px + T : px; const gy = dy === 1 ? py + T : py;
+    const gr = dx ? g.createLinearGradient(gx, 0, gx - dx * T * 0.45, 0) : g.createLinearGradient(0, gy, 0, gy - dy * T * 0.45);
+    gr.addColorStop(0, 'rgba(0,0,0,0.85)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr;
+    g.fillRect(px, py, T, T);
+    g.fillStyle = 'rgba(255,111,174,0.75)';
+    if (dx === 0) g.fillRect(px, dy < 0 ? py : py + T - 2, T, 2);
+    else g.fillRect(dx < 0 ? px : px + T - 2, py, 2, T);
+  }
+  if (dim) { g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(px, py, T, T); }
+}
+
+/** 見えている落とし穴（2026-12-05）：床にあいた暗い穴と、桃色のふち */
+export function drawPitTile(g, x, y, T, time = 0) {
+  const cx = x * T + T / 2;
+  const cy = y * T + T / 2;
+  g.save();
+  const gr = g.createRadialGradient(cx, cy, 2, cx, cy, T * 0.38);
+  gr.addColorStop(0, '#000000'); gr.addColorStop(0.7, '#12040e'); gr.addColorStop(1, 'rgba(255,95,176,0.55)');
+  g.fillStyle = gr;
+  g.beginPath(); g.ellipse(cx, cy, T * 0.38, T * 0.3, 0, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = `rgba(255,111,174,${(0.55 + 0.25 * Math.sin(time * 3 + x)).toFixed(3)})`;
+  g.lineWidth = 2;
+  g.beginPath(); g.ellipse(cx, cy, T * 0.38, T * 0.3, 0, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = 'rgba(255,143,192,0.7)';
+  heartPx(g, cx - 4, cy - 4, 1);
+  g.restore();
 }

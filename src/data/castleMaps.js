@@ -60,6 +60,19 @@ export const CASTLE_MAPS = {
     pal: { face: '#a0344e', side: '#7a2038', edge: '#ffb3c6', stair: { tread: '#c85070', riser: '#8a2a44', side: '#6a1830' }, pitWall: '#6a1830', pitNorth: '#8a2a44' },
     ambient: { se: 'ambFlesh', every: [2.5, 5] }, step: 'stepFlesh'
   },
+  // 2026-12-05（作り直し）：城門前の庭・大広間（宴）
+  garden: {
+    relief: { weights: { terrace: 2, dais: 1 }, landmark: null, min: 1, max: 2, basement: 0, tall: 0 },
+    props: [{ deco: 'HCAGE', per: 1, where: 'corner' }],
+    pal: { face: '#3e6a3a', side: '#2a4e28', edge: '#ffd6ec', stair: { tread: '#c9c0b0', riser: '#8a8070', side: '#5a5448' }, pitWall: '#2a4e28', pitNorth: '#3e6a3a' },
+    ambient: { se: 'ambCastle', every: [9, 15] }, step: 'stepCarpet'
+  },
+  banquet: {
+    relief: { weights: { dais: 2.5, mezzanine: 1.5, imperial: 1 }, landmark: 'showStage', min: 2, max: 3, basement: 0, tall: 0.8 },
+    props: [{ deco: 'CANDELA', per: 2, where: 'corner' }, { deco: 'BUST', per: 1, where: 'wall' }],
+    pal: { face: '#5a2a3a', side: '#401c2a', edge: '#ffb020', stair: { tread: '#b04050', riser: '#702838', side: '#401c2a' }, pitWall: '#401c2a', pitNorth: '#5a2a3a' },
+    ambient: { se: 'ambTreasury', every: [6, 10] }, step: 'stepMarble'
+  },
   milking: {
     relief: { weights: { mezzanine: 3, bridge: 2.5, loft: 1 }, landmark: null, min: 2, max: 4, basement: 0.3, tall: 0.6 },
     props: [{ deco: 'TUB', per: 1, where: 'wall' }, { deco: 'CAULDRON', per: 1, where: 'corner' }],

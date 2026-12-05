@@ -1,4 +1,4 @@
-// 最後のステージ：淫魔城（2026-12-05：大娼館 桃源楼からリワーク。中の名前は brothel のまま）。7 層。1 階は城門、2〜6 階は 10 種類から、7 階は城の主の間
+// 最後のステージ：淫魔城（2026-12-05：大娼館 桃源楼からリワーク。中の名前は brothel のまま）。2026-12-05 作り直し：6 階層・10 枚（tools/test-castle-levels.mjs）
 //   個室の扉の札・鏡張りの壁（技が跳ね返る／結界が映る／割ると弁償）・呼び鈴・お代・お出迎え・格子見世・囚われの客・指名ナンバーワン
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
@@ -7,7 +7,7 @@ import { Exploration } from '../src/dungeon/exploration.js';
 import { generateFloor, TILE, DECO } from '../src/dungeon/generate.js';
 import { bfsDistances } from '../src/dungeon/gridMath.js';
 import { STAGES_BY_ID, stageUnlocked } from '../src/data/stages.js';
-import { BROTHEL_FLOORS, BROTHEL_LOBBY, BROTHEL_THRONE, BROTHEL_BY_ID, rollBrothelOrder, brothelFloorOf } from '../src/data/brothelFloors.js';
+import { BROTHEL_FLOORS, BROTHEL_LOBBY, BROTHEL_THRONE, BROTHEL_BY_ID, CASTLE_FLOOR_ORDER, brothelFloorOf } from '../src/data/brothelFloors.js';
 import { reflectArea } from '../src/battle/combatIntents.js';
 import { SKILL_DEFS } from '../src/data/skills.js';
 
@@ -16,35 +16,25 @@ assert.equal(STAGES_BY_ID.mansion.no, 4);   // 2026-12-01：屋敷が 4、大娼
 assert.equal(STAGES_BY_ID.brothel.no, 5);
 assert.equal(STAGES_BY_ID.brothel.name, '淫魔城', '2026-12-05：大娼館から淫魔城へ');
 assert.equal(STAGES_BY_ID.boudoir, undefined);
-assert.equal(B.stages.brothel.dungeon.floorsPerDungeon, 7, '7 階建て');
+assert.equal(B.stages.brothel.dungeon.floorsPerDungeon, 10, '10 枚（6 階層）');
 assert.ok(stageUnlocked({ stageClears: { district: 1 }, debugSettings: {} }, 'mansion'));
 assert.ok(!stageUnlocked({ stageClears: { district: 1 }, debugSettings: {} }, 'brothel'));
 assert.ok(stageUnlocked({ stageClears: { mansion: 1 }, debugSettings: {} }, 'brothel'));
 
-// ---- 階：10 種類、それぞれ名前。2〜7 階は重ならない ----
-assert.equal(BROTHEL_FLOORS.length, 9, '2026-12-05：2〜6 階は 9 種類から（どの部屋も同じ種類の階）');
-assert.equal(new Set(BROTHEL_FLOORS.map((f) => f.name)).size, 9, '名前はすべて違う');
-assert.deepEqual(BROTHEL_FLOORS.filter((f) => f.raw).map((f) => f.id).sort(), ['fleshDepths', 'milkery'], '生々しい階');
-assert.ok(BROTHEL_FLOORS.every((f) => f.name && f.desc));
-for (let i = 0; i < 20; i++) {
-  const order = rollBrothelOrder(Math.random, 6);
-  assert.equal(order.length, 6);
-  assert.equal(new Set(order).size, 6, '同じ階は二度出ない');
-  const run = { brothelOrder: order };
-  assert.equal(brothelFloorOf(run, 1).id, 'lobby', '1 階はロビー');
-  for (let f = 2; f <= 6; f++) assert.equal(brothelFloorOf(run, f).id, order[f - 2]);
-  assert.equal(brothelFloorOf(run, 7).id, 'throne', '7 階は、城の主の間');
-  assert.ok(BROTHEL_BY_ID[order[4]].raw, '6 階（主の間のすぐ下）は、生々しい階');
-  assert.ok(order.slice(0, 2).every((id) => !BROTHEL_BY_ID[id].raw), '2・3 階には、生々しい階は出ない');
-}
+// ---- 階：決まった並び。それぞれ名前 ----
+assert.equal(BROTHEL_FLOORS.length, 8, '2〜9 階は 8 枚（4 階層 × 下・上）');
+assert.equal(new Set(CASTLE_FLOOR_ORDER.map((f) => f.name)).size, 10, '名前はすべて違う');
+assert.ok(CASTLE_FLOOR_ORDER.every((f) => f.name && f.desc));
+for (let f = 1; f <= 10; f++) assert.equal(brothelFloorOf({ brothelTop: 10 }, f).id, CASTLE_FLOOR_ORDER[f - 1].id);
 
 // ---- 地形：どの階でも、全部つながっていて、扉・鏡・呼び鈴がある ----
 for (const V of [BROTHEL_LOBBY, ...BROTHEL_FLOORS]) {
+  const fl = CASTLE_FLOOR_ORDER.indexOf(V) + 1;
   let doors = 0;
   let mirrors = 0;
   let bells = 0;
   for (let s = 1; s <= 4; s++) {
-    const g = generateFloor(s * 7919, 2, B, {}, {}, null, 'brothel', V);
+    const g = generateFloor(s * 7919, fl, B, {}, {}, null, 'brothel', V);
     const walk = (x, y) => x >= 0 && y >= 0 && x < g.w && y < g.h && g.tiles[y * g.w + x] !== TILE.WALL;
     assert.ok(walk(g.start.x, g.start.y));
     const dist = bfsDistances(g.w, g.h, walk, g.start.x, g.start.y);
@@ -85,14 +75,16 @@ for (const V of [BROTHEL_LOBBY, ...BROTHEL_FLOORS]) {
   assert.ok(stopped.every((t) => t.x <= 8), 'ふつうの壁で止まる');
 }
 
-function setup(variantId, floor = 3) {
+function setup(variantId) {
   const save = createDefaultSave();
+  const floor = CASTLE_FLOOR_ORDER.findIndex((f) => f.id === variantId) + 1;
+  assert.ok(floor > 0, variantId);
   save.currentRun.stageId = 'brothel';
-  save.currentRun.brothelOrder = [variantId, ...BROTHEL_FLOORS.map((f) => f.id).filter((id) => id !== variantId)].slice(0, 6);
+  save.currentRun.floor = floor;
+  save.currentRun.brothelTop = 10;
   Object.assign(save.currentRun.hero, { level: 1000, hpLevel: 1000, mp: 800, maxMp: 800 });
   const exp = new Exploration(B, save);
-  exp.startFloor(variantId === 'lobby' ? 1 : 2);
-  void floor;
+  exp.startFloor(floor);
   exp.combat.on('later', ({ fn }) => fn());
   const logs = [];
   exp.combat.on('log', (kind, p) => logs.push({ kind, p }));
@@ -102,8 +94,8 @@ const has = (log, kind) => log.some((l) => l.kind === kind);
 
 // ---- ロビー：行商ちゃん（売店）と、お出迎えの列 ----
 {
-  const t = setup('lobby');
-  assert.equal(t.save.currentRun.brothelFloorName, '城門の大広間');
+  const t = setup('gate');
+  assert.equal(t.save.currentRun.brothelFloorName, '城門前');
   assert.ok(t.exp.merchant, 'ロビーには行商ちゃん');
   const greeters = t.exp.units.filter((u) => u.greeter);
   assert.ok(greeters.length >= 3, 'お出迎えの列');
@@ -146,7 +138,7 @@ const has = (log, kind) => log.some((l) => l.kind === kind);
 
 // ---- 呼び鈴：子が集まる代わりに、MP 回復・チップ・階段の場所 ----
 {
-  const t = setup('counter');
+  const t = setup('gallery');
   const b = t.exp.brothel.bells[0];
   assert.ok(b);
   t.c.hs.mp = 100;
@@ -157,7 +149,7 @@ const has = (log, kind) => log.some((l) => l.kind === kind);
   assert.ok(t.exp.stairsRevealed, '階段の場所');
   assert.ok(b.used && !t.exp.ringBell(b.x, b.y), '1 回だけ');
   assert.ok(has(t.logs, 'bellRung'));
-  assert.ok(t.exp.merchant, '帳場には行商ちゃん');
+  assert.ok(t.exp.merchant, '楽士の桟敷には行商ちゃん');
 }
 
 // ---- 鏡張りの壁：2 回で割れて曇る。弁償代。足りなければ体で払う ----
@@ -177,7 +169,11 @@ const has = (log, kind) => log.some((l) => l.kind === kind);
   assert.ok(!t.exp.isMirrorPane(x, y), '2 回目で割れて曇る');
   assert.equal(map.tileAt(x, y), TILE.WALL, '壁のまま');
   assert.ok(t.c.hs.mp < mp0, 'お金が無いので、体で払う');
-  // 大きな姿見：割ると、階じゅうの鏡が曇る
+}
+{
+  // 大きな姿見（大広間）：割ると、階じゅうの鏡が曇る
+  const t = setup('greatHall');
+  const map = t.exp.map;
   const gm = t.exp.brothel.grandMirror;
   assert.ok(gm);
   t.save.currentRun.gold = 99999;
@@ -188,32 +184,14 @@ const has = (log, kind) => log.some((l) => l.kind === kind);
   assert.ok(has(t.logs, 'grandMirrorBroken'));
 }
 
-// ---- 格子見世：格子の向こうの子は出てこない。格子を壊すと出てくる ----
-{
-  let t = null;
-  let room = null;
-  for (let i = 0; i < 12 && room == null; i++) {
-    t = setup('captives');   // 2026-12-05：檻の陳列室は、地下牢にまとめた
-    const d = t.exp.brothel.doors.find((x) => x.kind === 'lattice');
-    if (d && t.exp.units.some((u) => u.caged && u.cageRoom === d.room)) room = d.room;
-  }
-  assert.ok(room != null, '格子の部屋に子がいる');
-  const caged = t.exp.units.find((u) => u.caged && u.cageRoom === room);
-  const at = { x: caged.tx, y: caged.ty };
-  t.exp.actEnemy(caged, false);
-  assert.deepEqual({ x: caged.tx, y: caged.ty }, at, '格子の向こうから出てこない');
-  const lat = t.exp.barriers.filter((b) => b.latticeRoom === room);
-  assert.ok(lat.length && lat.every((b) => b.hp === 3));
-  for (let i = 0; i < 3; i++) t.c.hitBarrier(lat[0].x, lat[0].y);
-  assert.ok(!caged.caged && caged.lured, '格子が壊れると出てくる');
-}
+// （2026-12-05 作り直し：格子見世の階は無くなった。しくみ（combatGimmick の格子）は残してある）
 
 // ---- 囚われの客の間：冒険者（NPC）が吸われている ----
 {
   let t = null;
   let n = 0;
   for (let i = 0; i < 8 && !n; i++) {
-    t = setup('captives');
+    t = setup('milkery');   // 搾精場
     n = t.exp.units.filter((u) => u.kind === 'adventurer' && u.adv.binders.length).length;
   }
   assert.ok(n > 0, '捕まっている冒険者がいる');
@@ -221,9 +199,7 @@ const has = (log, kind) => log.some((l) => l.kind === kind);
 
 // ---- 湯殿・香の間：館の場 ----
 {
-  const t = setup('bathhouse');
-  assert.ok(t.exp.hazards.some((h) => h.kind === 'zone' && h.zone === 'wet'));
-  const u = setup('incense');
+  const u = setup('overlook');   // 見下ろしの桟敷：搾った経験値の香り
   assert.ok(u.exp.hazards.some((h) => h.kind === 'zone' && h.zone === 'mist'));
 }
 
@@ -241,15 +217,15 @@ void BROTHEL_BY_ID;
 
 console.log('brothel: ok');
 
-// ---- 城の主の間（7 階）：玉座にボス（ピンクの聖女）。扉・鈴は無い ----
+// ---- 城の主の間（10 階）：玉座にボス（ピンクの聖女）。扉・鈴は無い ----
 {
   for (let i = 0; i < 4; i++) {
     const save = createDefaultSave();
     save.currentRun.stageId = 'brothel';
-    save.currentRun.floor = 7;
+    save.currentRun.floor = 10;
     Object.assign(save.currentRun.hero, { level: 1000, hpLevel: 1000, mp: 800, maxMp: 800 });
     const exp = new Exploration(B, save);
-    exp.startFloor(7);
+    exp.startFloor(10);
     assert.equal(save.currentRun.brothelFloorName, BROTHEL_THRONE.name, '城の主の間');
     assert.equal(exp.brothel?.doors?.length ?? 0, 0, '扉は無い');
     const boss = exp.units.find((u) => u.kind === 'enemy' && u.boss);

@@ -1,8 +1,8 @@
 // File: src/ui/exploreHud.js
 // 探索中の表示（高解像度層）。階数、HP・MP、武器、階の表示、階段の案内。Lv・EXP は levelHud.js
-import { stageOf } from '../data/stages.js';
+import { stageOf, stairsVerb } from '../data/stages.js';
 import { floorThemeLabel } from '../data/floorThemes.js';
-import { brothelFloorOf } from '../data/brothelFloors.js';
+import { brothelFloorOf, castleLevelOf, CASTLE_TIERS } from '../data/brothelFloors.js';
 import { fistTouchRange } from '../battle/heroBonus.js';
 import { clamp01 } from '../core/util.js';
 import { WEAPON_INFO } from '../data/weapons.js';
@@ -115,9 +115,11 @@ export function drawExploreHud(g, exp, B, { shiftY = 0 } = {}) {   // shiftY：�
   // 大娼館：その階の名前（お出迎えのロビー・鏡の大広間 など。data/brothelFloors.js）
   const brothel = run.brothelFloorName ? brothelFloorOf(run, run.floor) : null;
   g.fillStyle = brothel ? brothel.color : theme ? theme.color : '#ffffff';
-  const title = brothel ? `${stage.short}・${brothel.name}　${run.floor}F / ${total}F`
+  const cl = brothel ? castleLevelOf(run, run.floor) : null;
+  const title = brothel ? `${stage.short}・第${cl.tier.no}階層${cl.level === 'lower' ? '（下の階）' : cl.level === 'upper' ? '（上の階）' : ''}　${brothel.name}`
     : theme ? `${theme.name}　${run.floor}F / ${total}F` : `ステージ${stage.no} ${stage.short}　${run.floor}F / ${total}F`;
   text(g, title, 16, 14);
+  if (cl) drawCastleTower(g, B, cl, lw, lh);   // 塔の断面図（2026-12-05）
   // 負けの証の肩書き・関係（2026-11-27）：上のメニューボタンの右隣（階の名前の横・バーの下は、ほかの表示と重なる）
   const heroTi = heroTitle(exp.save.persistent);
   const rel = heroRelations(exp.save.persistent);
@@ -270,7 +272,54 @@ export function drawExploreHud(g, exp, B, { shiftY = 0 } = {}) {   // shiftY：�
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillStyle = '#ffd36b';
-    text(g, isExit ? `E：出口から出る（${stage.short}クリア）` : 'E：階段を降りる', lw / 2, lh * 0.82);
+    text(g, isExit ? `E：出口から出る（${stage.short}クリア）` : `E：階段を${stairsVerb(run.stageId)}`, lw / 2, lh * 0.82);
   }
+  g.restore();
+}
+
+/**
+ * 淫魔城の塔の断面図（2026-12-05 作り直し）：画面の右はし。下から第 1〜6 階層。2 枚の階層は、下の階・上の階に分ける。
+ *   いまいる所が光る。いちばん上で、城の主のハートが脈打つ
+ */
+function drawCastleTower(g, B, cl, lw, lh) {
+  const W = 30;
+  const x = lw - W - 10;
+  const rowH = 30;
+  const n = CASTLE_TIERS.length;
+  const y0 = Math.round(lh * 0.5 - (n * rowH) / 2) + 30;
+  const t = (globalThis.performance?.now?.() ?? 0) / 1000;
+  g.save();
+  g.globalAlpha = 0.85;
+  g.fillStyle = 'rgba(20,6,18,0.7)';
+  g.fillRect(x - 4, y0 - 30, W + 8, n * rowH + 36);
+  for (let i = 0; i < n; i++) {
+    const T = CASTLE_TIERS[i];
+    const yy = y0 + (n - 1 - i) * rowH;   // 下が第 1 階層
+    const here = T.no === cl.tier.no;
+    const two = T.no >= 2 && T.no <= 5;
+    const parts = two ? ['upper', 'lower'] : ['single'];
+    parts.forEach((p, k) => {
+      const ph = (rowH - 4) / parts.length;
+      const py = yy + k * ph;
+      const on = here && cl.level === p;
+      g.fillStyle = on ? T.color : here ? 'rgba(255,143,192,0.35)' : T.no < cl.tier.no ? 'rgba(120,80,110,0.55)' : 'rgba(70,40,70,0.55)';
+      g.fillRect(x, py, W, ph - 1);
+      if (on) { g.strokeStyle = '#ffffff'; g.lineWidth = 1.5; g.strokeRect(x + 0.5, py + 0.5, W - 1, ph - 2); }
+    });
+    g.font = `bold 11px ${B.ui.fontFamily}`;
+    g.textAlign = 'right';
+    g.textBaseline = 'middle';
+    if (here) { g.fillStyle = '#ffffff'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.85)'; g.strokeText(T.name, x - 6, yy + rowH / 2 - 2); g.fillText(T.name, x - 6, yy + rowH / 2 - 2); }
+  }
+  // 城の主のハート
+  const k = 1 + 0.15 * Math.sin(t * 3.2);
+  const hx = x + W / 2;
+  const hy = y0 - 16;
+  g.fillStyle = '#ff5fb0';
+  g.beginPath();
+  g.moveTo(hx, hy + 6 * k);
+  g.bezierCurveTo(hx - 10 * k, hy - 2 * k, hx - 6 * k, hy - 9 * k, hx, hy - 4 * k);
+  g.bezierCurveTo(hx + 6 * k, hy - 9 * k, hx + 10 * k, hy - 2 * k, hx, hy + 6 * k);
+  g.fill();
   g.restore();
 }

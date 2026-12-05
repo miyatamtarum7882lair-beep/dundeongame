@@ -62,7 +62,7 @@ export class MouseHud {
       ['wait', '足踏み', 'Space・自分をクリック'],
       ['guard', '防御', 'G'],
       ['weapon', '攻撃', 'Q：向いている方向へ攻撃（弓・杖は直線の先まで）'],
-      ['interact', '足元', 'E：階段の上なら降りる'],
+      ['interact', '足元', 'E：階段の上なら、上る・降りる'],
       ['log', 'ログ', 'L'],
       ['map', '地図', 'Tab'],
       ['retreat', '拠点へ', 'ダンジョンを出て、拠点へ戻る（2回押し）'],
@@ -101,7 +101,7 @@ export class MouseHud {
 
   refreshToggle() {
     const hot = !this.expanded && (this.hotStairs || this.isPaused);
-    const text = this.expanded ? '▲ 閉じる' : this.isPaused ? '☰ ▶ 一時停止中' : this.hotStairs ? '☰ 階段を降りる ▼' : '☰ ▼';
+    const text = this.expanded ? '▲ 閉じる' : this.isPaused ? '☰ ▶ 一時停止中' : this.hotStairs ? `☰ 階段を${this.stairsVerb ?? '降りる'} ${this.stairsVerb === '上る' ? '▲' : '▼'}` : '☰ ▼';
     if (this.toggle.textContent !== text) this.toggle.textContent = text;
     this.toggle.style.borderColor = hot ? PINK : '#7b4f74';
     this.toggle.style.boxShadow = hot ? `0 0 10px ${PINK}` : 'none';
@@ -113,7 +113,8 @@ export class MouseHud {
   }
 
   /** 毎フレーム：見せる・隠す、ラベルと強調を更新する */
-  update({ visible, weapon, onStairs, paused, bound, base = false }) {
+  update({ visible, weapon, onStairs, paused, bound, base = false, stairsVerb = '降りる' }) {
+    this.stairsVerb = stairsVerb;
     this.root.style.display = visible ? 'block' : 'none';
     if (!visible) return;
     // 拠点：攻撃・防御・足踏み・撤退・あきらめる・ステータス（姿見で見る）は使わない
@@ -129,7 +130,7 @@ export class MouseHud {
       b.style.opacity = off ? '0.45' : '1';
     };
     set('weapon', `${this.B.weapons[weapon]?.name ?? '剣'}で攻撃`, false, bound);
-    set('interact', base ? '調べる' : onStairs ? '階段を降りる' : '足元', onStairs, bound);
+    set('interact', base ? '調べる' : onStairs ? `階段を${stairsVerb}` : '足元', onStairs, bound);
     set('pause', paused ? '▶ 再開' : '⏸', paused);
     for (const id of ['wait', 'guard']) set(id, this.buttons[id].textContent, false, bound);
     this.hotStairs = Boolean(onStairs);

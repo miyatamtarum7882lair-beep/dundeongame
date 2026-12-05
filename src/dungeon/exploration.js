@@ -30,6 +30,7 @@ import { isShooter } from '../data/girlShots.js';
 import { stairAt, climbOk, ladderAt } from './levels.js';
 import { rollBrothelOrder, brothelFloorOf, brothelChoices, chooseBrothelFloor } from '../data/brothelFloors.js';
 import { FloorMap } from './floorMap.js';
+import { castleLevelMethods } from './castleLevels.js';
 import { Unit } from './unit.js';
 import { Camera } from './camera.js';
 import { ACTION_DIRS, DIRS8, canStep, bfsDistances, chebyshev, tileFeet } from './gridMath.js';
@@ -127,7 +128,7 @@ export class Exploration extends Emitter {
     if (theme && stageCfg(B, run.stageId)?.bossMap && floor >= (stageDungeon(B, run.stageId).floorsPerDungeon ?? Infinity)) theme = null;
     // 繁華街の最後の階（カジノの館）も、特別な階にはしない（2026-11-28）
     if (theme && run.stageId === 'district' && floor >= (stageDungeon(B, run.stageId).floorsPerDungeon ?? Infinity)) theme = null;
-    // 淫魔城（2026-12-05：大娼館からリワーク）：7 層。1 階は城門、2〜6 階は 10 種類から重ならないように、7 階は城の主の間（data/brothelFloors.js）
+    // 淫魔城（2026-12-05 作り直し）：6 階層・10 枚の決まった並び（data/brothelFloors.js の CASTLE_FLOOR_ORDER）。2 枚の階層の行き来は dungeon/castleLevels.js
     const brothelOn = !arena && stageDungeon(B, run.stageId).layout === 'brothel';
     if (brothelOn) run.brothelTop = stageDungeon(B, run.stageId).floorsPerDungeon ?? 7;
     if (brothelOn && (floor <= 1 || !run.brothelOrder)) run.brothelOrder = rollBrothelOrder(Math.random, (stageDungeon(B, run.stageId).floorsPerDungeon ?? 7) - 1);
@@ -135,6 +136,7 @@ export class Exploration extends Emitter {
     if (variant) theme = null;
     run.brothelFloorName = variant?.name ?? null;
     this.brothel = null;
+    this.castleLv = null;   // 淫魔城の 2 枚の地図（2026-12-05。castleLevels.js）
     this.brothelVariant = variant;
     if (variant?.goldPiles) this.floorBoost = { ...this.floorBoost, goldMul: Math.max(this.floorBoost.goldMul ?? 1, 1 + variant.goldPiles / 2) };
     if (variant?.equipMul) this.floorBoost = { ...this.floorBoost, equip: true };
@@ -241,6 +243,7 @@ export class Exploration extends Emitter {
     if (!arena) this.combat.campSetup?.();   // 野営の焚き火（2026-12-05。combatCompanionEvents.js）
     this.combat.mansionFloorStart?.();   // 夢見の屋敷：この階の棟と部屋
     if (!arena) this.combat.castleFloorStart?.();   // 淫魔城：この階の部屋（2026-12-05。combatCastle.js）
+    if (!arena && gen.brothel && variant) this.castleLevelSetup(gen, variant);   // 淫魔城：大階段の見張り・落とし穴・城の主の声（2026-12-05 作り直し。ほかの子の配置が済んでから）
     if (!arena) this.combat.drainSlimeFloor?.();   // 体内のスライム：植えつけた魔女が、次の階にも来る（2026-12-01）
     this.traps = [];   // ずるっこ悪魔ちゃんの罠 { x, y, species, turns, color }
     // 大広間：桃色の霧が漏れていて、入ると甘い香りで MP が回復する代わりに、敵に囲まれる
@@ -1670,7 +1673,7 @@ export class Exploration extends Emitter {
 
     const on = this.map.tileAt(h.tx, h.ty) === TILE.STAIRS;
     if (on && !this.onStairs) {
-      this.emit('stairs', { isExit: this.save.currentRun.floor >= this.dcfg.floorsPerDungeon });
+      this.emit('stairs', { isExit: this.save.currentRun.floor >= this.dcfg.floorsPerDungeon, grand: this.castleLv?.level === 'lower' });
     }
     this.onStairs = on;
   }
@@ -1788,6 +1791,7 @@ export class Exploration extends Emitter {
     }
     this.busySec = Math.max(0, this.busySec - dtSec);
     this.bannerSec = Math.max(0, this.bannerSec - dtSec);
+    if (this.castlePending) this.castleTick();   // 淫魔城：落とし穴・吹き抜けの縁から、下の階へ（2026-12-05）
     for (const u of this.units) u.walkLinger = Math.max(0, u.walkLinger - dtSec);
 
     if (this.buffer) {
@@ -1873,6 +1877,7 @@ export class Exploration extends Emitter {
     const pass = (x, y) => {
       if (!this.walk(x, y) || !this.map.explored[y * w + x]) return false;
       if (x === t.tx && y === t.ty) return true;
+      if (this.castleVisiblePit(x, y)) return false;   // 見えている落とし穴は、よけて歩く
       const u = this.unitAt(x, y);
       return !u || u.kind === 'ally' || (u.kind === 'adventurer' && !u.adv.binders.length && !(u.adv.down > 0)) || u === hero;
     };
@@ -2108,6 +2113,7 @@ export class Exploration extends Emitter {
     this.combat.floorStep(nx, ny);   // 特別な階のマス
     this.combat.densityAction?.('move');   // 歩くと、経験値の濃さが少し抜ける（2026-11-23。自然に減るのは、歩く・攻撃するときだけ）
     this.checkPickup(nx, ny);        // 床に落ちている物
+    this.castleStepPit(nx, ny);      // 淫魔城の上の階：落とし穴（2026-12-05）
     this.combat.districtStep?.(nx, ny);   // 繁華街：水たまり
     this.checkGrassAmbush(nx, ny);   // 草原：草むらの待ち伏せ
     if (this.combat.limitOn?.() && !this.combat.bound) this.limitSlowPending = true;   // 限界（2026-12-01）：足がもつれて、1 マスに 2 ターン
@@ -2902,6 +2908,7 @@ export class Exploration extends Emitter {
     if (!boundPhase) this.combat.synergyAct?.(e);   // 相乗効果：追い込み
     this.combat.fallenAbilityTurn(e);   // 堕ちた子の能力（堕天の祝福）
     this.combat.eliteTurn(e);           // エリートの能力（魅惑の香・呼び声）
+    if (!boundPhase && e.watchPost && !this.arena && this.castleWatchTurn(e)) return;   // 淫魔城の大階段の見張り（2026-12-05）
     if (!boundPhase && eliteHas(e, 'stairGuard') && this.map.stairs && !this.arena) {
       // 階段番：主人公が階段に近づくまで、階段のそばで待つ
       const s = this.map.stairs;
@@ -3157,6 +3164,7 @@ export class Exploration extends Emitter {
 
   descend() {
     if (this.pendingDetour) return;   // 寄り道を選んでいる最中
+    if (!this.arena && this.castleClimb()) return;   // 淫魔城の下の階：大階段で、上の階へ（2026-12-05）
     if (!this.arena && this.combat.stairToll?.()) return;   // 階段番のエリート：一度だけ引き止められる
     this.combat.floorExit();   // 特別な階を抜けたご褒美
     if (this.arena) {
@@ -3242,3 +3250,5 @@ export class Exploration extends Emitter {
     if (!waits) finish();
   }
 }
+
+Object.assign(Exploration.prototype, castleLevelMethods);   // 淫魔城の 2 枚の地図（2026-12-05）

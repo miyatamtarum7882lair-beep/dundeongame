@@ -313,6 +313,7 @@ export const climaxMethods = {
     }
     if (name === 'climaxEnd') {
       this.later?.(0.6, () => this.gearClimaxEnd?.());
+      this.later?.(1.0, () => this.exp?.castleClimaxFall?.());   // 淫魔城の上の階：吹き抜けの縁で果てると、落とされる（2026-12-05）
       this.later?.(0.9, () => this.webCoreClimaxEnd?.());   // 完全体の力：戦利品・首輪・貢がせ・余韻の収穫（2026-12-01）   // 付けられ物（2026-12-01）：余韻のあいだに、付けて帰る
       // レアスキル「二度目の目覚め」：1 回の冒険で 1 度だけ、果て終わったとき HP と我慢がすべて戻る（倒れたときは効かない）
       if (!this.defeated && rareOn(this.save, 'rareSecond') && !this.save.currentRun.rareSecondUsed) {

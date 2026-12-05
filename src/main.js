@@ -85,7 +85,7 @@ import { ADVENTURERS } from './data/adventurers.js';
 import { getSpriteSheet, setLookProvider } from './ui/spriteSheet.js';
 import { drawPartyPanel } from './ui/partyPanel.js';
 import { DensityGauge } from './ui/densityGauge.js';
-import { STAGES, stageOf, STAGES_BY_ID, stageUnlocked } from './data/stages.js';
+import { STAGES, stageOf, STAGES_BY_ID, stageUnlocked, stairsVerb } from './data/stages.js';
 import { drawDebuffPanel, drawDebuffPanelCached, markDebuffDeepen, markDebuffFire, debuffPanelWidth, collectDebuffs } from './ui/debuffPanel.js';
 import { buildStatusEntries, drawStatusPanel, drawStatusTooltip } from './ui/statusPanel.js';
 import { SkillHud } from './ui/skillHud.js';
@@ -920,17 +920,17 @@ timeMode.on('boundSecond', () => {
 timeMode.on('boundTick', () => exploration.boundTick());
 timeMode.on('boundMove', () => exploration.boundMove());
 
-exploration.on('floorStart', ({ floor, total }) => {
+exploration.on('floorStart', ({ floor, total, revisit }) => {
   kissMarks.clearNow();
   bodyMarks.clearNow();
-  floatLog.push({ text: `${floor}階（全${total}階）`, color: 'white', mark: '◇' });
+  floatLog.push({ text: `${floor}階（全${total}階）${revisit ? '・もどってきた' : ''}`, color: 'white', mark: '◇' });
   bgm.setBoss(Boolean(exploration.map?.boss));   // ボスの階：ボスの曲（草原：姫の舞踏会のワルツ）
   if (exploration.merchant) floatLog.pushKind('merchantHere', {});
   scheduleSave(save);
 });
-exploration.on('stairs', ({ isExit }) => {
+exploration.on('stairs', ({ isExit, grand }) => {
   floatLog.push({
-    text: isExit ? '出口がある。Eで外へ出る' : '階段がある。Eで降りる',
+    text: isExit ? '出口がある。Eで外へ出る' : grand ? '大階段がある。Eで上の階へ' : `階段がある。Eで${stairsVerb(save.currentRun?.stageId) === '上る' ? '上る' : '降りる'}`,
     color: 'cyan', mark: '◇', key: 'stairs'
   });
 });
@@ -2269,6 +2269,7 @@ function render() {
     base: Boolean(exploration.base),
     weapon: combat.hs.weapon,
     onStairs: exploration.onStairs,
+    stairsVerb: stairsVerb(save.currentRun?.stageId),
     paused: clock.paused,
     bound: Boolean(combat.bound)
   });
