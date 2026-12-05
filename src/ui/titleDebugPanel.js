@@ -1,10 +1,11 @@
 // File: src/ui/titleDebugPanel.js
 // デバッグの立て札（2026-12-03：作り直し。前は出現頻度のスライダー・持ち物・永続デバフ・初期化などを全部並べていて、多すぎた）
-//   必要なものだけ：雪辱ポイント・仲間の連れ戻し・仲間の穢れ・すべてのステージ・この子だけ出す・敵を出現させない
+//   必要なものだけ：雪辱ポイント・仲間の連れ戻し・仲間の穢れ・すべてのステージ・この子だけ出す・敵を出現させない・女の子のスキルウェブ（2026-12-06）
 //   設定は永続側（persistent）に、すぐ書く。持ち物・お金は、メニューのデバッグ欄（ui/inventoryDebug.js）で
 import { ENEMIES } from '../data/enemies.js';
 import { STAGES } from '../data/stages.js';
 import { COMPANIONS, COMPANION_IDS, kegareStage } from '../data/companions.js';
+import { runDebugAction } from '../core/debugTools.js';
 
 const make = (tag, text = '') => {
   const node = document.createElement(tag);
@@ -165,6 +166,18 @@ export function openTitleDebugPanel({ save, B, onClose }) {
   const hint = make('p', 'どちらも次の階から。「この子だけ出す」をふつうに戻すと、出現の調整はすべて消えます');
   Object.assign(hint.style, { margin: '2px 0 0', fontSize: '12px', color: '#cbbbd0' });
   spawnSec.append(hint);
+
+  // ---- 女の子のスキルウェブ（2026-12-06）----
+  const webSec = section(panel, '女の子のスキルウェブ');
+  const webMsg = make('p');
+  Object.assign(webMsg.style, { margin: '4px 0 0', fontSize: '12px', color: '#ffd36b', minHeight: '16px' });
+  const webRun = (id, ask) => () => {
+    if (ask && !window.confirm(ask)) return;
+    webMsg.textContent = runDebugAction(id, save, B).message;
+  };
+  addRow(webSec, 'すべての子', button('スキルウェブをすべて消す', webRun('clearGirlWebsAll', '女の子のスキルウェブを、すべて消しますか？')),
+    button('全員を完全体にする', webRun('perfectGirlsAll', null)));
+  webSec.append(webMsg);
 
   const back = button('保存して戻る', () => onClose?.(changed));
   Object.assign(back.style, { width: '100%', marginTop: '16px', padding: '11px', background: '#713d76', font: `600 15px ${B.ui.fontFamily}` });

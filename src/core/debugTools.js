@@ -4,6 +4,8 @@ import { clamp } from './util.js';
 import { ENEMIES, ENEMIES_BY_ID } from '../data/enemies.js';
 import { ensureCodexEntry } from '../battle/learning.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
+import { SKILL_TREES, BRANCH_IDS } from '../data/skillTrees.js';
+import { treeState } from '../battle/skillTree.js';
 
 const sign = (n) => (n >= 0 ? `+${n}` : String(n));
 
@@ -156,6 +158,23 @@ export const DEBUG_ACTIONS = [
       p.skillTrees = {};
       p.webTrophies = {};
       return `女の子のスキルウェブを全て消した（${n} 人分。いまの階にいる子は、次に出てきたときから）`;
+    }
+  },
+  {
+    // 2026-12-06：スキルウェブのある子を全員、完全体に（3 つのゾーン・ブリッジ・外周まで、1 周目を開ききる。中央の「完全体の力」も使う）
+    id: 'perfectGirlsAll', group: 'all', label: '全ての女の子を完全体にする',
+    run(save, B) {
+      const p = save.persistent;
+      const full = B.skillTree.stageNeed.reduce((a, b) => a + b, 0);
+      let n = 0;
+      for (const id of Object.keys(SKILL_TREES)) {
+        if (!ENEMIES_BY_ID[id]) continue;
+        const st = treeState(p, id);
+        for (const b of BRANCH_IDS) st.pts[b] = Math.max(st.pts[b] ?? 0, full);
+        st.complete = true;
+        n += 1;
+      }
+      return `全ての女の子を完全体にした（${n} 人。いまの階にいる子は、次に出てきたときから）`;
     }
   },
   {
