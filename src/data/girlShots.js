@@ -119,6 +119,58 @@ export const SHOTS = {
     se: { throw: 'heartPop', fly: 'missWhoosh', hit: ['heartBurst', 'pafuBounce'] },
     lines: { throw: ['ほれ', '狐火じゃ'], hit: ['見とれたな、小僧♡'] },
     streak: { need: 3, act: 'snatch', label: '狐の化かし' }
+  },
+  // ---- 最後のステージ（2026-12-05。docs/final-girls/design.md 4-24）：どれもハートと魅了の形 ----
+  dragonMiko: {   // 桃色の竜の息：着いた先のまわりにも当たる。当たるとこぼれる（背後でなくても）
+    label: '桃色の竜の息', kind: 'breath', grow: 'area', growText: '竜の息が、もっと広く吹きわたる', everySec: 5.0, aimSec: 0.9, speedTiles: 1.6, range: 6, mpRate: 0.04, area: 1, attr: 'mouth',
+    heavy: { status: 'limp', turns: 1, rings: 2 },
+    look: { glyph: '●', size: 1.8, color: '#ff7aa8', trail: '#ffd0a0' },
+    se: { throw: 'peachBreath', fly: 'closeBreath', hit: ['supremePeachBreath', 'heartPop'], heavy: 'thud' },
+    lines: { throw: ['ふぅー……♡', 'ほれ、竜の息じゃ'], hit: ['こぼれたのう♡ ……宝が増える'] },
+    streak: { need: 3, act: 'fog', label: '竜の息の霧' }
+  },
+  lickOnee: {   // 見せなめ：舌の音が届く。背を向けても止まらない（音は背中から）
+    label: '見せなめ', kind: 'kiss', grow: 'echo', growText: '舌の音が耳に長く残り、口に弱くなる', everySec: 3.0, aimSec: 0.4, speedTiles: 2.8, range: 6, mpRate: 0.025, area: 0, attr: 'mouth',
+    look: { glyph: '💋', size: 1.0, color: '#ff5fa8', trail: '#a0c0ff' },
+    se: { throw: 'tasteLick', fly: 'kissAir', hit: ['lipSmack', 'chupo'] },
+    lines: { throw: ['ん……ちゅぱ♡', '見てて'], hit: ['いま、想像したでしょ？'] },
+    streak: { need: 3, act: 'earWhisper', label: '耳もとの音' }
+  },
+  crestGal: {   // 淫紋の光：離れていても、紋を光らせて削る
+    label: '淫紋の光', kind: 'heart', grow: 'homing', growText: '紋の光が、追いかけてくる', everySec: 3.6, aimSec: 0.5, speedTiles: 2.6, range: 8, mpRate: 0.03, area: 0, attr: 'bust',
+    look: { glyph: '♥', size: 1.2, color: '#ff3fa0', trail: '#ffd36b' },
+    se: { throw: 'glyphHum', fly: 'missWhoosh', hit: ['heartBurst', 'markLock'] },
+    lines: { throw: ['光れ～♡', 'ほら、紋がうずくでしょ'], hit: ['あ、また光った♡'] },
+    streak: { need: 3, act: 'pull', label: '紋の共鳴' }
+  },
+  bellGirl: {   // 鈴の音の輪：ハートの形の音の輪が広がる
+    label: '鈴の音の輪', kind: 'breath', grow: 'area', growText: '音の輪が、もっと広がる', everySec: 4.0, aimSec: 0.6, speedTiles: 2.0, range: 6, mpRate: 0.028, area: 1, attr: 'bust',
+    look: { glyph: '♥', size: 1.5, color: '#ffd040', trail: '#fff4c0' },
+    se: { throw: 'countBell', fly: 'closeBreath', hit: ['bellAttach', 'heartPop'] },
+    lines: { throw: ['ちりーん♪', 'ほら、聞こえる？'], hit: ['ちりん♪ ……鳴っちゃったね'] },
+    streak: { need: 4, act: 'pull', label: '鈴の呼び声' }
+  },
+  rainOnee: {   // ハートの雨だれ：主人公のマスへ降る
+    label: 'ハートの雨だれ', kind: 'heart', grow: 'volley', growText: '雨だれが、一度にたくさん降ってくる', everySec: 3.0, aimSec: 0.5, speedTiles: 3.0, range: 7, mpRate: 0.026, area: 0, attr: 'bust',
+    look: { glyph: '♥', size: 1.0, color: '#ff8fc0', trail: '#a0c8ff' },
+    se: { throw: 'wetSplash', fly: 'missWhoosh', hit: ['wetPuddle', 'heartPop'] },
+    lines: { throw: ['ぽつ、ぽつ……', '雨、強くなるよ'], hit: ['濡れちゃったね……傘、入る？'] },
+    streak: { need: 4, act: 'fog', label: '雨のとばり' }
+  },
+  peachHorn: {   // 投げキッス
+    label: '甘やかしの投げキッス', kind: 'kiss', grow: 'double', growText: '投げキッスが、2 つつづけて飛んでくる', everySec: 3.2, aimSec: 0.45, speedTiles: 2.6, range: 7, mpRate: 0.03, area: 0, attr: 'mouth',
+    look: { glyph: '💋', size: 1.1, color: '#ff88c0', trail: '#ffe0f0' },
+    se: { throw: 'kittenBlowKiss', fly: 'kissAir', hit: ['kissLayer', 'lipSmack'] },
+    lines: { throw: ['ちゅっ♡ ……届いた？', 'おねえちゃんのキス♡'], hit: ['えらいえらい、受けとめたね♡'] },
+    streak: { need: 3, act: 'pull', label: 'おいでのキス' }
+  },
+  pinkSaint: {   // 祈りの光：ハートの光の玉が、ゆっくり飛ぶ（強いので、予告が長い）
+    label: '祈りの光', kind: 'heart', grow: 'size', growText: '光の玉が大きく・重くなる', everySec: 5.5, aimSec: 1.2, speedTiles: 1.3, range: 8, mpRate: 0.07, area: 0, attr: 'bust',
+    heavy: { status: 'gazeLocked', turns: 1, rings: 3 },
+    look: { glyph: '♥', size: 2.0, color: '#ff70c0', trail: '#fff4fa' },
+    se: { throw: 'holyChime', fly: 'closeBreath', hit: ['heartBurst', 'holyChime'], heavy: 'thud' },
+    lines: { throw: ['光を、あなたに', '祈りましょう'], hit: ['受けとめましたね♡ ……台帳に、書いておきます'] },
+    streak: { need: 3, act: 'pull', label: '告解の呼び声' }
   }
 };
 

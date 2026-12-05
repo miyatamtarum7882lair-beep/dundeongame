@@ -58,7 +58,31 @@ export const ENEMY_THEMES = {
   veilDancer: { main: '#ff8fc0', sub: '#e0b060', glow: '#fff6e6', accent: '#b080e0' },      // ピンク＋金＋紫
   bustFox: { main: '#ff7ab0', sub: '#e8c070', glow: '#fff6e0', accent: '#101010' },         // ピンク＋狐の金
   peonyFox: { main: '#ff6f9f', sub: '#ffb0c8', glow: '#fff0f4', accent: '#e0a030' },        // 牡丹のピンク＋金
-  oldFox: { main: '#ff5f9f', sub: '#d0a030', glow: '#fff6d6', accent: '#2a2028' }           // ピンク＋金＋灰のしっぽ（ユニーク）
+  oldFox: { main: '#ff5f9f', sub: '#d0a030', glow: '#fff6d6', accent: '#2a2028' },          // ピンク＋金＋灰のしっぽ（ユニーク）
+  // 最後のステージ（docs/final-girls/design.md）。どれもピンクが主
+  queenSucc: { main: '#ff3f8f', sub: '#ffd36b', glow: '#ffe3f2', accent: '#0a0a10' },   // ピンク＋金髪＋黒いラテックス
+  hushCat: { main: '#ff7ab8', sub: '#ffc040', glow: '#fff4dc', accent: '#141018' },
+  dragonMiko: { main: '#ff6fa0', sub: '#ff9a60', glow: '#fff0e6', accent: '#f4f0ff' },
+  lickOnee: { main: '#ff5fa8', sub: '#4a80ff', glow: '#e6f0ff', accent: '#c0c0d0' },
+  dropoutMage: { main: '#ff6fb8', sub: '#a050ff', glow: '#f3e6ff', accent: '#ffd36b' },
+  crestGal: { main: '#ff3fa0', sub: '#ffd36b', glow: '#ffe3f2', accent: '#101010' },
+  fallingAngel: { main: '#ff8fc8', sub: '#80d0ff', glow: '#f0faff', accent: '#ffffff' },
+  scentBunny: { main: '#ff4f80', sub: '#e03050', glow: '#ffe6ea', accent: '#101010' },
+  squatBunny: { main: '#ff7ab8', sub: '#c0c8e0', glow: '#f6f8ff', accent: '#101018' },
+  whiteSucc: { main: '#ff9fd0', sub: '#f0f0ff', glow: '#ffffff', accent: '#c0c0e0' },
+  bellGirl: { main: '#ff7ab8', sub: '#ffd040', glow: '#fff8dc', accent: '#ffffff' },
+  crowdOnee: { main: '#ff5f9f', sub: '#5a4060', glow: '#f0e6f0', accent: '#101010' },
+  copyImp: { main: '#ff5fb0', sub: '#40a0ff', glow: '#e6f4ff', accent: '#101018' },
+  prefect: { main: '#ff7ab0', sub: '#a0a0c0', glow: '#f4f4ff', accent: '#203060' },
+  clawFiend: { main: '#ff4f9f', sub: '#8020a0', glow: '#f0dcff', accent: '#ffd36b' },   // ユニーク
+  collarImp: { main: '#ff60b0', sub: '#202020', glow: '#ffe3f2', accent: '#ffd36b' },
+  rainOnee: { main: '#ff8fc0', sub: '#80a0c0', glow: '#eaf2ff', accent: '#303040' },
+  pirate: { main: '#ff3f7f', sub: '#a02040', glow: '#ffe6ee', accent: '#ffd36b' },
+  seniorWitch: { main: '#ff6fa0', sub: '#8a2040', glow: '#fff4e6', accent: '#f0e0c0' },   // 学園のボス
+  bully: { main: '#ff7ab0', sub: '#b07850', glow: '#fff0e6', accent: '#909090' },
+  peachHorn: { main: '#ff88c0', sub: '#ffffff', glow: '#fff0f8', accent: '#ff4f9f' },
+  violetHorn: { main: '#ff5fb0', sub: '#8040c0', glow: '#efe0ff', accent: '#101010' },
+  pinkSaint: { main: '#ff70c0', sub: '#b070ff', glow: '#fff4fa', accent: '#ffffff' }   // 最終ボス
 };
 
 const DEFAULT_THEME = { main: '#ff7ac0', sub: '#d17aff', glow: '#ffe3f2', accent: '#ff3d8b' };

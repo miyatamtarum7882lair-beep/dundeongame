@@ -63,7 +63,9 @@ export function buildWebWorld() {
   const places = groups.flatMap((g) => g.slots.map((s, k) => {
     const n = g.slots.length;
     const seed = s.id ?? `${s.lineage}${s.n}`;
-    const a = ((g.start + (360 / n) * k + (n > 1 ? (seeded(seed, 'ang') - 0.5) * 12 : 0)) * Math.PI) / 180;
+    // 角度のゆらぎ：大きな輪ほど小さく（2026-12-05：13 人の系統で、隣のウェブと近づきすぎた。弧の長さで ±約 95 まで）
+    const jit = 12 * Math.min(1, 900 / Math.max(1, g.r));
+    const a = ((g.start + (360 / n) * k + (n > 1 ? (seeded(seed, 'ang') - 0.5) * jit : 0)) * Math.PI) / 180;
     const r = n > 1 ? g.r + (seeded(seed, 'rad') - 0.5) * 120 : 0;
     return { ...s, seed, x: g.x + Math.cos(a) * r, y: g.y + Math.sin(a) * r };
   }));

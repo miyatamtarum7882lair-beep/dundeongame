@@ -76,7 +76,31 @@ export const SKILL_FX = {
   impRain: { motion: 'whisper', pulse: 'trickle' }, impOcean: { motion: 'whisper', pulse: 'wave', status: { id: 'dreamFog', turns: 2 } }, impRing: { motion: 'whisper', pulse: 'heartbeat' },
   twaBig: { motion: 'whisper', pulse: 'linger' }, twdBig: { motion: 'whisper', pulse: 'trickle' }, twdLick: { motion: 'kiss', pulse: 'trickle' },
   gooLick: { motion: 'kiss', pulse: 'trickle' }, gooBig: { motion: 'suck', pulse: 'longCharge' },
-  pldSuck: { motion: 'suck', pulse: 'trickle' }, pldBig: { motion: 'kiss', pulse: 'linger' }
+  pldSuck: { motion: 'suck', pulse: 'trickle' }, pldBig: { motion: 'kiss', pulse: 'linger' },
+  // ---- 最後のステージ（2026-12-05。data/stage5Girls.js）：その子の看板に合わせて ----
+  qsOrder: { motion: 'whisper', pulse: 'heartbeat' }, qsWhip: { motion: 'charge', pulse: 'double' }, qsLook: { motion: 'sway', pulse: 'linger' }, qsBig: { motion: 'slam', pulse: 'sink', status: { id: 'footTamed', turns: 2 } },
+  hcLick: { motion: 'kiss', pulse: 'trickle' }, hcMimic: { motion: 'whisper', pulse: 'double' }, hcBig: { motion: 'suck', pulse: 'linger' },
+  dmBreath: { motion: 'charge', pulse: 'wave' }, dmCarry: { motion: 'smother', pulse: 'sink' }, dmBig: { motion: 'smother', pulse: 'longCharge', status: { id: 'limp', turns: 2 } },
+  loEar: { motion: 'whisper', pulse: 'linger' }, loCount: { motion: 'kiss', pulse: 'steady' }, loShow: { motion: 'hypno', pulse: 'wave' }, loBig: { motion: 'suck', pulse: 'longCharge' },
+  dpFail: { motion: 'charge', pulse: 'double' }, dpSeal: { motion: 'hypno', pulse: 'heartbeat' }, dpBig: { motion: 'charge', pulse: 'build' },
+  cgTrace: { motion: 'caress', pulse: 'trickle' }, cgGlow: { motion: 'hypno', pulse: 'heartbeat' }, cgBig: { motion: 'charge', pulse: 'longCharge' },
+  faBless: { motion: 'sway', pulse: 'wave' }, faTally: { motion: 'press', pulse: 'linger' }, faBig: { motion: 'smother', pulse: 'sink', status: { id: 'limp', turns: 2 } },
+  sbMelt: { motion: 'smother', pulse: 'trickle' }, sbTrail: { motion: 'whisper', pulse: 'wave' }, sbArms: { motion: 'sway', pulse: 'heartbeat' }, sbBig: { motion: 'smother', pulse: 'linger', status: { id: 'dreamFog', turns: 2 } },
+  sqWeight: { motion: 'smother', pulse: 'sink' }, sqNext: { motion: 'sway', pulse: 'double' }, sqBig: { motion: 'slam', pulse: 'build' },
+  wsLamb: { motion: 'sway', pulse: 'wave' }, wsPure: { motion: 'press', pulse: 'linger' }, wsBig: { motion: 'smother', pulse: 'longCharge' },
+  bgBell: { motion: 'pop', pulse: 'double' }, bgBeat: { motion: 'sway', pulse: 'steady' }, bgBig: { motion: 'sway', pulse: 'build' },
+  coCrowd: { motion: 'sandwich', pulse: 'linger' }, coHerd: { motion: 'press', pulse: 'double' }, coBig: { motion: 'smother', pulse: 'sink' },
+  ciCopy: { motion: 'caress', pulse: 'double' }, ciWeak: { motion: 'grind', pulse: 'trickle' }, ciMirror: { motion: 'sway', pulse: 'wave' }, ciBig: { motion: 'caress', pulse: 'build' }, ciAsk: { motion: 'whisper', pulse: 'heartbeat' },
+  prCheck: { motion: 'caress', pulse: 'trickle' }, prEscort: { motion: 'press', pulse: 'heavy2' }, prNote: { motion: 'whisper', pulse: 'heartbeat' }, prBig: { motion: 'smother', pulse: 'longCharge' },
+  cfClaw: { motion: 'charge', pulse: 'heavy2' }, cfSole: { motion: 'grind', pulse: 'linger' }, cfBig: { motion: 'smother', pulse: 'sink', status: { id: 'limp', turns: 2 } },
+  ckPaw: { motion: 'kiss', pulse: 'trickle' }, ckWalk: { motion: 'press', pulse: 'double' }, ckBig: { motion: 'suck', pulse: 'build' },
+  roRain: { motion: 'pop', pulse: 'trickle' }, roWet: { motion: 'press', pulse: 'linger' }, roBig: { motion: 'smother', pulse: 'linger', status: { id: 'limp', turns: 2 } },
+  piLoot: { motion: 'caress', pulse: 'double' }, piPocket: { motion: 'grind', pulse: 'trickle' }, piShow: { motion: 'sway', pulse: 'heartbeat' }, piBig: { motion: 'charge', pulse: 'build' }, piAsk: { motion: 'whisper', pulse: 'heartbeat' },
+  swLecture: { motion: 'whisper', pulse: 'wave' }, swRemedial: { motion: 'hypno', pulse: 'heartbeat' }, swBig: { motion: 'smother', pulse: 'sink' },
+  byKick: { motion: 'pop', pulse: 'double' }, byNick: { motion: 'whisper', pulse: 'heartbeat' }, byBig: { motion: 'sandwich', pulse: 'linger', status: { id: 'weakExposed', turns: 2 } },
+  phBed: { motion: 'sway', pulse: 'wave' }, phCarry: { motion: 'smother', pulse: 'sink' }, phBig: { motion: 'sandwich', pulse: 'linger', status: { id: 'limp', turns: 2 } },
+  vhFinger: { motion: 'caress', pulse: 'trickle' }, vhPress: { motion: 'smother', pulse: 'sink' }, vhBig: { motion: 'suck', pulse: 'longCharge' },
+  psBless: { motion: 'sway', pulse: 'wave' }, psPray: { motion: 'whisper', pulse: 'linger' }, psConfess: { motion: 'hypno', pulse: 'heartbeat' }, psBig: { motion: 'smother', pulse: 'build', status: { id: 'gazeLocked', turns: 2 } }
 };
 
 const RULES = [

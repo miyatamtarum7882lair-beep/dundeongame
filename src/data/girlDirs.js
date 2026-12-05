@@ -49,7 +49,11 @@ const FAV = {
   shrinkWitch: 'front', meltBunny: 'back', bigHipBunny: 'back', peachGal: 'back', hipOnee: 'back', casinoBunny: 'front',
   // ステージ 4（2026-12-01）
   headMaid: 'front', brattyMaid: 'front', wetMaid: 'side', skirtMaid: 'front', maskedNun: 'back', glassSaint: 'front', tamer: 'back', hoseOnee: 'front',
-  milkMama: 'front', secretarySucc: 'front', latexDoll: 'front', smugAngel: 'side', veilDancer: 'front', bustFox: 'front', peonyFox: 'front', oldFox: 'front'
+  milkMama: 'front', secretarySucc: 'front', latexDoll: 'front', smugAngel: 'side', veilDancer: 'front', bustFox: 'front', peonyFox: 'front', oldFox: 'front',
+  // 最後のステージ（2026-12-05）
+  queenSucc: 'front', hushCat: 'side', dragonMiko: 'front', lickOnee: 'side', dropoutMage: 'front', crestGal: 'front', fallingAngel: 'front', scentBunny: 'front',
+  squatBunny: 'back', whiteSucc: 'front', bellGirl: 'front', crowdOnee: 'back', copyImp: 'side', prefect: 'front', clawFiend: 'front', collarImp: 'side',
+  rainOnee: 'front', pirate: 'side', seniorWitch: 'front', bully: 'front', peachHorn: 'front', violetHorn: 'side', pinkSaint: 'front'
 };
 
 /** その子の得意な向き（front・side・back） */

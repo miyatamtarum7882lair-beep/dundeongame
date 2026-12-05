@@ -493,6 +493,13 @@ export class Exploration extends Emitter {
       enemy.maxHp = Math.round(enemy.maxHp * (B.unique?.hpMul ?? 1));
       enemy.hp = enemy.maxHp;
     }
+    // 生まれつきのエリート（2026-12-05。最後のステージの子。docs/final-girls/design.md 1 章）：決まった能力 + 深い階ほど、くじでもう 1 つ
+    if (def.native?.length && this.combat?.makeElite) {
+      this.combat.makeElite(enemy, def.native);
+      const C = B.elite.traitCount;
+      if (Math.random() < C.third + C.perFloor * ((save.currentRun.floor ?? 1) - 1)) this.combat.addEliteTrait(enemy);
+      enemy.elite.native = true;
+    }
     // ボス（おひめさま）：ふつうは分身として出る。本体は最後の階だけ（placeStageBoss）
     // ボス（分身を出さない子。カジノのバニー）：最後の階の本体。HP ×3
     if (this.spawningBoss && !def.cloneSpawn) {
@@ -1362,6 +1369,9 @@ export class Exploration extends Emitter {
       const d = u.floorDrained ?? 0;
       if (d > (best?.d ?? 0)) best = { u, d };
     }
+    // 2026-12-05：鈴をつけた鈴の子・積み荷のある女海賊は、かならず追ってくる（battle/girls/stage5/ の forcePursue）
+    const forced = this.units.find((u) => u.kind === 'enemy' && u.hp > 0 && u.forcePursue && !u.shadeOf);
+    if (forced) best = { u: forced, d: Math.max(P.minDrain ?? 0, forced.floorDrained ?? 0) };
     const run = this.save.currentRun;
     run.pursuer = best && (best.d >= P.minDrain || always)
       ? { speciesId: best.u.speciesId, level: best.u.level, name: best.u.name, drained: Math.round(best.d), elite: best.u.elite ? [...(best.u.elite.traits ?? [best.u.elite.trait])] : null }

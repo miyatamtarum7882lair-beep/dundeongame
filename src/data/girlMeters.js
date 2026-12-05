@@ -5,6 +5,19 @@
 import { B } from './balance.js';
 
 export const GIRL_METERS = {
+  // ---- 最後のステージ（2026-12-05。battle/girls/stage5/）----
+  'queenSucc.obey': { glyph: '冠', label: '従順', color: '#c02060', max: 5, detail: (n) => `${n}/5${n >= 5 ? '（玉座）' : ''}`, desc: ['女王さまの命令に従った数', '従順ごとに、彼女の吸う量 +10%・足に弱くなる。背くと鞭と負けの証', '5 たまると、足置きの玉座'] },
+  'dragonMiko.hoard': { glyph: '宝', label: '宝物庫', color: '#ff9a60', max: 30, detail: (n) => `${Math.floor(n)}/30`, desc: ['竜娘の巣にしまわれた、こぼれた経験値', '大きいほど、竜娘が強く吸う。倒すと弾けて、床に戻る'] },
+  'lickOnee.imagine': { glyph: '想', label: '想像', color: '#4a80ff', max: 20, detail: (n) => `${Math.floor(n)}/20${n >= 20 ? '（答え合わせ）' : ''}`, desc: ['見せなめで、想像させられた数', '10 ごとに口に弱くなる。耳拘束のあいだは 2 倍でたまる', '20 で「全部、想像どおり」'] },
+  'crestGal.crest': { glyph: '紋', label: '淫紋', color: '#ff40a0', max: 3, detail: (n) => `${n} 段`, desc: ['淫紋の段（誰で果てても育つ）', '拘束のたびに光って、さらに削れ、濃くなる', '3 段で「淫紋の満開」'] },
+  'fallingAngel.debt': { glyph: '借', label: '借り', color: '#80d0ff', max: 9999, detail: (n) => `${Math.floor(n)}`, desc: ['天使・聖女に助けてもらった分の借り', '借りが我慢の最大値の 6 割をこえると、取り立て（堕天）'] },
+  'whiteSucc.vessel': { glyph: '器', label: '白い器', color: '#c0c0ff', max: 30, detail: (n) => `${Math.floor(n)}/30`, desc: ['純白のサキュバスに清めてもらった分', '清めても、器のぶん吸われやすい。満ちると、階じゅうの子に配られる'] },
+  'bellGirl.bell': { glyph: '鈴', label: '鈴', color: '#ffd040', max: 3, detail: (n) => `${n}/3`, desc: ['鈴の子につけられた鈴の数', '鈴の数だけ、音で気づかれる範囲が広い。階段を降りると、鈴の子が追ってくる'] },
+  'prefect.violation': { glyph: '違', label: '違反ノート', color: '#a0a0c0', max: 9, detail: (n) => `${n}`, desc: ['風紀委員長に書かれた違反', '走る・振りほどく・女の子を叩く（見られているとき）', '3 つで居残り（結界と反省文）'] },
+  'clawFiend.tribute': { glyph: '献', label: '献上', color: '#8020a0', max: 40, detail: (n) => `${n}`, desc: ['ほかの子が吸った分から、爪の大悪魔へ献上された量', '献上が積もるほど、大悪魔が強く吸う'] },
+  'collarImp.tribute': { glyph: '納', label: '上納', color: '#ffd36b', max: 999999, detail: (n) => `${Math.floor(n)}`, desc: ['首輪をつけられて、上納されたお金', '倒すと、半分戻る'] },
+  'pirate.cargo': { glyph: '荷', label: '積み荷', color: '#a02040', max: 10, detail: (n) => `${n}`, desc: ['女海賊に奪われた持ち物とお金', '身代金で 1 つ返してもらえる。倒すと、ぜんぶ戻る'] },
+  'bully.nick': { glyph: '名', label: 'あだ名', color: '#b07850', max: 6, detail: (n) => `${n}`, desc: ['いじめっ子につけられたあだ名（次の冒険でも覚えている）', 'あだ名が多いほど、いじめっ子に強く吸われる'] },
   // ---- ステージ 4（2026-12-01。battle/girls/stage4/）----
   'brattyMaid.ear': {
     glyph: '耳', label: '耳とろけ', color: '#ff5fa8', max: 100,

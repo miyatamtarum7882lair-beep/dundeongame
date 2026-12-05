@@ -88,7 +88,31 @@ export const GIRL_BRAINS = {
   veilDancer: { role: 'teaser', quirks: ['tease', 'feeder'], line: '拍に合わせて、見とれさせる' },
   bustFox: { role: 'binder', quirks: ['crowd', 'pounce'], line: '分身でもみくちゃにして、胸で' },
   peonyFox: { role: 'collector', quirks: ['hunter', 'crowd'], line: '分身の行列で、雫を拾い集める' },
-  oldFox: { role: 'trickster', quirks: ['ripe', 'loner'], ripeAt: 1600, line: '化かして、九尾になってから' }
+  oldFox: { role: 'trickster', quirks: ['ripe', 'loner'], ripeAt: 1600, line: '化かして、九尾になってから' },
+  // ---- 最後のステージ（2026-12-05。docs/final-girls/design.md）----
+  queenSucc: { role: 'trickster', quirks: ['tease', 'opportunist'], line: '命令で縛って、従っても背いても証を刻む' },
+  hushCat: { role: 'binder', quirks: ['pounce', 'loner'], line: '仲間の目の届かない所へ、連れ出す' },
+  dragonMiko: { role: 'collector', quirks: ['hunter', 'feeder'], line: '息でこぼして、雫を巣の宝物庫に集める' },
+  lickOnee: { role: 'sniper', quirks: ['tease', 'loner'], line: '離れたまま見せなめて、想像で削る' },
+  dropoutMage: { role: 'trickster', quirks: ['opportunist', 'early'], line: '失敗魔法のくじで、技を奪う' },
+  crestGal: { role: 'sniper', quirks: ['loner', 'tease'], line: '淫紋を刻んだら、遠くから見ている' },
+  fallingAngel: { role: 'support', quirks: ['opportunist', 'crowd'], line: '助けて、借りを作って、取り立てる' },
+  scentBunny: { role: 'teaser', quirks: ['tease', 'crowd'], line: '残り香で濃くして、みんなを呼ぶ' },
+  squatBunny: { role: 'binder', quirks: ['crowd', 'pounce'], line: '座って、列に順番に吸わせる' },
+  whiteSucc: { role: 'trickster', quirks: ['ripe', 'opportunist'], ripeAt: 1300, line: '清めるふりをして、白い器に移す' },
+  bellGirl: { role: 'support', quirks: ['crowd', 'early'], line: '鈴をつけて、音で呼び寄せる' },
+  crowdOnee: { role: 'binder', quirks: ['crowd', 'pounce'], line: '通路を人混みで埋めて、押しつける' },
+  copyImp: { role: 'striker', quirks: ['hunter', 'opportunist'], line: 'いちばん効いた技を、まねして使う' },
+  prefect: { role: 'support', quirks: ['crowd', 'opportunist'], line: '違反を数えて、居残りさせる' },
+  clawFiend: { role: 'trickster', quirks: ['loner', 'ripe'], ripeAt: 1600, line: '玉座から動かず、献上させて、爪で引き寄せる' },
+  collarImp: { role: 'support', quirks: ['tease', 'crowd'], line: '首輪をつけて、ほかの子に貸し出す' },
+  rainOnee: { role: 'collector', quirks: ['feeder', 'loner'], line: '傘で守るふりをして、閉じこめる' },
+  pirate: { role: 'collector', quirks: ['hunter', 'pounce'], line: '奪って、次の階へ持ち去る' },
+  seniorWitch: { role: 'support', quirks: ['crowd', 'ripe'], ripeAt: 1500, line: '授業で、ほかの子を育てる' },
+  bully: { role: 'striker', quirks: ['tease', 'loner'], line: '主人公だけをいじめる。通せんぼして、あだ名で呼ぶ' },
+  peachHorn: { role: 'binder', quirks: ['tease', 'crowd'], line: 'ベッドで甘やかして、溶かす' },
+  violetHorn: { role: 'binder', quirks: ['opportunist', 'crowd'], line: '溶けたところを、吸い上げる' },
+  pinkSaint: { role: 'trickster', quirks: ['ripe', 'crowd'], ripeAt: 1800, line: '冒険で失ったものを、ぜんぶ数え直す' }
 };
 
 /** その子の AI（無ければ、役割の初期値） */

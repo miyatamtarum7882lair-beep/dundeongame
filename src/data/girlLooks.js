@@ -5,6 +5,7 @@
 //   髪の色：シートの緑の髪を、ゲームの中で塗り替える（src/ui/hairTint.js）
 //   どちらも、プレイヤーがキャラ設定画面で子ごとに選ぶ（persistent.girlLooks[子のID] = { style, hairColor }）
 import { COMPANION_DESIGNS, COMPANION_HAIR_DEFAULT } from './companionDesigns.js';
+import { FINAL_DESIGNS } from './finalGirlDesigns.js';
 
 // art：ほかの子の絵を借りる（絵が届くまで）。styles：髪型（最初が初期値）
 export const GIRL_LOOKS = {
@@ -155,6 +156,19 @@ Object.assign(GIRL_NAMES, {
   secretarySucc: '爆乳サキュバス', latexDoll: 'ラバースーツの人形', smugAngel: '小生意気な天使', veilDancer: 'ヴェールの踊り子',
   bustFox: 'もみくちゃの狐', peonyFox: '牡丹の狐', oldFox: '千年の狐'
 });
+
+// 最後のステージの 23 人（2026-12-05。docs/girls/prompts/final/<ID>.md）。髪型は依頼文の a・b。
+//   絵が届くまで、似た子の絵を借りる（FINAL_ART）。絵が届いたら（npm run sprite -- build <ID>）、その子の行を FINAL_ART から消す
+const FINAL_ART = {
+  queenSucc: 'secretarySucc', hushCat: 'brattyMaid', dragonMiko: 'bustFox', lickOnee: 'hoseOnee', dropoutMage: 'shrinkWitch', crestGal: 'tamer',
+  fallingAngel: 'smugAngel', scentBunny: 'casinoBunny', squatBunny: 'bigHipBunny', whiteSucc: 'bustSuccubus', bellGirl: 'nigiIdol', crowdOnee: 'hipOnee',
+  copyImp: 'soleImp', prefect: 'headMaid', clawFiend: 'oldFox', collarImp: 'kissDevil', rainOnee: 'sweetOnee', pirate: 'thiefChan',
+  seniorWitch: 'witchSuccubus', bully: 'peachGal', peachHorn: 'traineeSuccubus', violetHorn: 'pamperOnee', pinkSaint: 'glassSaint'
+};
+for (const [id, d] of Object.entries(FINAL_DESIGNS)) {
+  GIRL_LOOKS[id] = FINAL_ART[id] ? { art: FINAL_ART[id] } : { styles: ['a', 'b'].map((k) => ({ id: k, label: d.hair[k].label })) };
+  GIRL_NAMES[id] = d.name;
+}
 
 // 仲間と、堕ちた仲間（2026-12-04。src/data/companionDesigns.js）：髪型 2 つ・髪の色。堕ちた子は、元の仲間の見た目（髪型・髪の色）をそのまま使う
 //   DEFAULT_HAIR：髪の色を選んでいないときの色（髪は緑で描いてあるので、ゲームで塗り替える）

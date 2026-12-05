@@ -5,6 +5,7 @@
 //   どれがこぼれ技か：あしうら小悪魔（spill.perHit）・押しつぶしでこぼさせる子（spill.by）・ウィッチサキュバスの胸の技
 import { B } from './balance.js';
 import { STAGE4_SPILL_SKILLS, STAGE4_SPILL_BINDS } from './stage4Girls.js';
+import { STAGE5_SPILL_SKILLS, STAGE5_SPILL_BINDS } from './stage5Girls.js';
 
 const WITCH = ['wchHug', 'wchBig', 'wchSpill', 'wchUlt', 'wchCenter'];
 const SP = B.girls.soleImp.spill;
@@ -25,11 +26,13 @@ export const SPILL_BINDS = {
   // 小さくする魔女（2026-11-29）：主人公が小さいときだけ。小さいあいだのこぼれ拘束は、とても強い（spillBind.small）
   shrSpillBind: { line: '小さな体では、こらえられないでしょう？ ……ぜんぶ、こぼしなさい♡' },
   // ステージ 4（2026-12-01。data/stage4Girls.js）
-  ...STAGE4_SPILL_BINDS
+  ...STAGE4_SPILL_BINDS,
+  // 最後のステージ（2026-12-05。data/stage5Girls.js）
+  ...STAGE5_SPILL_BINDS
 };
 export const isSpillBind = (id) => Boolean(SPILL_BINDS[id]);
 
-export const SPILL_SKILLS = new Set([...Object.keys(SP.perHit ?? {}), ...Object.keys(SP.by ?? {}), ...WITCH, ...STAGE4_SPILL_SKILLS, ...Object.keys(SPILL_BINDS)]);
+export const SPILL_SKILLS = new Set([...Object.keys(SP.perHit ?? {}), ...Object.keys(SP.by ?? {}), ...WITCH, ...STAGE4_SPILL_SKILLS, ...STAGE5_SPILL_SKILLS, ...Object.keys(SPILL_BINDS)]);
 
 export function isSpillSkill(id) {
   return SPILL_SKILLS.has(id);

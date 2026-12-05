@@ -4,6 +4,7 @@ import { STAGE1B_GIRL_CFG } from '../stage1Girls.js';
 import { STAGE2_GIRL_CFG } from '../stage2Girls.js';
 import { STAGE3_GIRL_CFG } from '../stage3Girls.js';
 import { STAGE4_GIRL_CFG } from '../stage4Girls.js';
+import { STAGE5_GIRL_CFG } from '../stage5Girls.js';
 
 export const GIRLS = {
   // 敵ごとのスキルツリー（battle/skillTree.js・data/skillTrees.js）。ゲームをまたいで残る
@@ -13,6 +14,7 @@ export const GIRLS = {
     ...STAGE2_GIRL_CFG,    // ステージ 2 の 10 人（data/stage2Girls.js）
     ...STAGE3_GIRL_CFG,    // ステージ 3 の 15 人（data/stage3Girls.js）
     ...STAGE4_GIRL_CFG,    // ステージ 4 の 16 人（data/stage4Girls.js）
+    ...STAGE5_GIRL_CFG,    // 最後のステージの 23 人（data/stage5Girls.js）
     thiefChan: {
       // カモ度（0〜100。その冒険のあいだ）。100 になったら、もう下がらない
       kamo: {

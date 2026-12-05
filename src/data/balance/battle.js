@@ -4,6 +4,7 @@ import { STAGE1B_SKILL_NUMS } from '../stage1Girls.js';
 import { STAGE2_SKILL_NUMS } from '../stage2Girls.js';
 import { STAGE3_SKILL_NUMS } from '../stage3Girls.js';
 import { STAGE4_SKILL_NUMS } from '../stage4Girls.js';
+import { STAGE5_SKILL_NUMS } from '../stage5Girls.js';
 
 export const BATTLE = {
   // ---- 戦闘 ----
@@ -142,6 +143,7 @@ export const BATTLE = {
     ...STAGE2_SKILL_NUMS,    // ステージ 2 の 10 人（data/stage2Girls.js）
     ...STAGE3_SKILL_NUMS,    // ステージ 3 の 15 人（data/stage3Girls.js）
     ...STAGE4_SKILL_NUMS,    // ステージ 4 の 16 人（data/stage4Girls.js）
+    ...STAGE5_SKILL_NUMS,    // 最後のステージの 23 人（data/stage5Girls.js）
   },
   // 最上位技：上位技が「改」になり、その子のレベルが minLevel 以上で使ってくる
   ultimate: {

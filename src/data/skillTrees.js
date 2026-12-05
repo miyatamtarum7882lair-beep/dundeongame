@@ -74,6 +74,7 @@ import { KIWAMI12 } from './kiwami12.js';
 import { WCH_TREE, KB_TREE, HYP_TREE, TWA_TREE, TWD_TREE, MLT_TREE, BH_TREE, PLD_TREE, BK_TREE, LV_TREE, PMP_TREE, SHR_TREE, GOO_TREE, CL_TREE, CAS_TREE } from './girlWebs4.js';
 
 import { STAGE4_TREES } from './girlWebs5.js';
+import { STAGE5_TREES } from './girlWebs6.js';
 
 export const SKILL_TREES = {
   thiefChan: THIEF_TREE,
@@ -102,7 +103,9 @@ export const SKILL_TREES = {
   meltBunny: MLT_TREE, bigHipBunny: BH_TREE, pleadBunny: PLD_TREE, backBunny: BK_TREE, loveBunny: LV_TREE,
   pamperOnee: PMP_TREE, shrinkWitch: SHR_TREE, gooGirl: GOO_TREE, clingBunny: CL_TREE, casinoBunny: CAS_TREE,
   // ステージ 4（data/girlWebs5.js。2026-12-01）
-  ...STAGE4_TREES
+  ...STAGE4_TREES,
+  // 最後のステージ（data/girlWebs6.js。2026-12-05）
+  ...STAGE5_TREES
 };
 // 中央「完全体の力」（2026-12-01。data/webCores.js・battle/combatWebCore.js）：どの子の中央にも、その子だけの力を足す
 for (const [id, core] of Object.entries(WEB_CORES)) {

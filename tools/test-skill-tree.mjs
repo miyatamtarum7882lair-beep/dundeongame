@@ -139,14 +139,15 @@ console.log('skill tree / climax kinds: ok');
   for (const e of ENEMIES.filter((x) => !x.npcOnly)) assert.ok(lineageOf(e.id), `${e.id} に系統がある`);   // 堕ちた仲間（npcOnly。2026-12-04）は、系統を持たない
   assert.equal(WEB_SLOTS.filter((s) => s.id).length, ENEMIES.filter((e) => lineageOf(e.id)).length, 'いる子は、みんな席がある');
   assert.equal(new Set(WEB_SLOTS.filter((s) => s.id).map((s) => s.id)).size, WEB_SLOTS.filter((s) => s.id).length, '同じ子が 2 つの系統にいない');
-  assert.equal(WEB_SLOTS.filter((s) => s.role === 'final').length, 1, '最終ボスの空き席は、サキュバスに 1 つ');
-  assert.equal(WEB_SLOTS.find((s) => s.role === 'final').lineage, 'succubus');
+  assert.equal(WEB_SLOTS.filter((s) => s.role === 'final').length, 0, '2026-12-05：最終ボスの空き席は、桃色の聖女で埋まった');
+  assert.equal(WEB_SLOTS.find((s) => s.role === 'boss' && s.lineage === 'succubus').id, 'pinkSaint', '桃色の聖女は、サキュバスの系統のボス（最終ボス）');
+  assert.equal(WEB_SLOTS.find((s) => s.role === 'boss' && s.lineage === 'school').id, 'seniorWitch', '学園の系統のボスは、魔法学園の上級生');
   assert.equal(WEB_SLOTS.find((s) => s.role === 'boss' && s.lineage === 'idol').id, 'princess');
   assert.equal(WEB_SLOTS.find((s) => s.role === 'boss' && s.lineage === 'maid').id, 'headMaid', 'メイド長は、メイドの系統のボス（2026-12-01：ステージ 4 で入った）');
   assert.equal(WEB_SLOTS.filter((s) => s.lineage === 'monster').at(-1).id, 'oldFox', '魔物娘の系統のボスは、千年の狐');
   const bunny = WEB_SLOTS.filter((s) => s.lineage === 'bunny');
   assert.equal(bunny.at(-1).id, 'casinoBunny', 'ボスは、系統の最後の席');
-  assert.deepEqual(lineageMates('thiefChan'), ['hipThief'], 'シーフ：シーフちゃんとお尻シーフ');
+  assert.deepEqual(lineageMates('thiefChan'), ['hipThief', 'pirate'], 'シーフ：シーフちゃん・お尻シーフ・女海賊（2026-12-05）');
   // 人数から：段の目安・陣形
   for (const lin of Object.keys(LINEAGES)) {
     const n = lineageSize(lin);
@@ -170,7 +171,7 @@ console.log('skill tree / climax kinds: ok');
   LINEAGES.idol.members = LINEAGES.idol.members.filter((id) => id !== 'loveBunny' && id !== 'pleadBunny');
   LINEAGES.thief.members = ['hipThief'];   // 1 人だけの系統
   L.rebuildLineages();
-  assert.equal(lineageSize('bunny'), 10);
+  assert.equal(lineageSize('bunny'), 12);   // 2026-12-05：香りのバニー・しゃがみバニーメイドが入って、もとは 8 人
   assert.equal(WEB_SLOTS.filter((s) => s.lineage === 'bunny').at(-1).id, 'casinoBunny', 'ボスは、足しても最後の席');
   assert.ok(LINEAGE_CORES.bunny.at[0] > at0, '人数が増えると、段の目安も大きく');
   assert.equal(formationSize('bunny'), 8, '陣形は 8 人まで');

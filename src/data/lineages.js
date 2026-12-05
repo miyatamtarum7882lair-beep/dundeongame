@@ -8,17 +8,19 @@
 import { ENEMIES_BY_ID } from './enemies.js';
 
 export const LINEAGES = {
-  thief: { name: 'シーフ', color: '#ffd36b', members: ['thiefChan', 'hipThief'] },
-  imp: { name: '小悪魔', color: '#ff4f9a', members: ['kissDevil', 'pinkBreathImp', 'soleImp', 'twinAngel', 'smugAngel'] },
+  thief: { name: 'シーフ', color: '#ffd36b', members: ['thiefChan', 'hipThief', 'pirate'] },
+  imp: { name: '小悪魔', color: '#ff4f9a', members: ['kissDevil', 'pinkBreathImp', 'soleImp', 'twinAngel', 'smugAngel', 'fallingAngel', 'copyImp', 'collarImp'] },
   maid: { name: 'メイド', color: '#8fa3c8', members: ['jitoMaid', 'nekoMaid', 'twinDevil', 'brattyMaid', 'wetMaid', 'skirtMaid', 'headMaid'], boss: 'headMaid' },
-  succubus: { name: 'サキュバス', color: '#b85cff', members: ['bustSuccubus', 'traineeSuccubus', 'witchSuccubus', 'shrinkWitch', 'gooGirl', 'secretarySucc', 'glassSaint'], planned: [{ role: 'final', label: '最終ボス' }] },
-  gal: { name: 'ギャル', color: '#ff9fc8', members: ['peachGal', 'plumpGal', 'meltBunny', 'clingBunny', 'tamer'] },
-  onee: { name: 'おねえさん', color: '#ffc6dc', members: ['sweetOnee', 'bustOnee', 'hipOnee', 'pamperOnee', 'hoseOnee', 'milkMama'] },
+  succubus: { name: 'サキュバス', color: '#b85cff', members: ['bustSuccubus', 'traineeSuccubus', 'witchSuccubus', 'shrinkWitch', 'gooGirl', 'secretarySucc', 'glassSaint', 'queenSucc', 'whiteSucc', 'peachHorn', 'violetHorn', 'clawFiend', 'pinkSaint'], boss: 'pinkSaint' },   // 2026-12-05：最終ボスの席に、桃色の聖女
+  gal: { name: 'ギャル', color: '#ff9fc8', members: ['peachGal', 'plumpGal', 'meltBunny', 'clingBunny', 'tamer', 'crestGal'] },
+  onee: { name: 'おねえさん', color: '#ffc6dc', members: ['sweetOnee', 'bustOnee', 'hipOnee', 'pamperOnee', 'hoseOnee', 'milkMama', 'lickOnee', 'crowdOnee', 'rainOnee'] },
   fallen: { name: '堕ちた冒険者', color: '#9fe3ff', members: ['fallenSister', 'fallenDancer', 'hypnoSister', 'maskedNun'] },
-  idol: { name: 'アイドル・プリンセス', color: '#ffb36b', members: ['nigiIdol', 'loveBunny', 'pleadBunny', 'veilDancer', 'princess'], boss: 'princess' },
-  bunny: { name: 'バニー', color: '#e6c8ff', members: ['sexyBunny', 'thighBunny', 'kissBunny', 'bigHipBunny', 'backBunny', 'casinoBunny'], boss: 'casinoBunny' },
+  idol: { name: 'アイドル・プリンセス', color: '#ffb36b', members: ['nigiIdol', 'loveBunny', 'pleadBunny', 'veilDancer', 'bellGirl', 'princess'], boss: 'princess' },
+  bunny: { name: 'バニー', color: '#e6c8ff', members: ['sexyBunny', 'thighBunny', 'kissBunny', 'bigHipBunny', 'backBunny', 'scentBunny', 'squatBunny', 'casinoBunny'], boss: 'casinoBunny' },
   // 魔物娘（2026-12-01。ステージ 4 から）：狐の 3 人と、動く人形。千年の狐が系統のボス。ステージ 5 以降の魔物娘も、ここに足す
-  monster: { name: '魔物娘', color: '#e8a060', members: ['latexDoll', 'bustFox', 'peonyFox', 'oldFox'], boss: 'oldFox' }
+  monster: { name: '魔物娘', color: '#e8a060', members: ['latexDoll', 'bustFox', 'peonyFox', 'oldFox', 'hushCat', 'dragonMiko'], boss: 'oldFox' },
+  // 学園（2026-12-05。最後のステージから）：魔導師・委員長・いじめっ子。上級生が系統のボス
+  school: { name: '学園', color: '#c08060', members: ['dropoutMage', 'prefect', 'bully', 'seniorWitch'], boss: 'seniorWitch' }
 };
 export const LINEAGE_IDS = Object.keys(LINEAGES);
 

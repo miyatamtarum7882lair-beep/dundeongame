@@ -69,3 +69,7 @@
 - [僧侶ちゃん（priest）](companions/priest.md)・[魔法使いちゃん（mage）](companions/mage.md)・[武闘家ちゃん（monk）](companions/monk.md)
 - [堕ちた僧侶ちゃん（fallenPriest）](companions/fallenPriest.md)・[堕ちた魔法使いちゃん（fallenMage）](companions/fallenMage.md)・[堕ちた武闘家ちゃん（fallenMonk）](companions/fallenMonk.md)
 - `node tools/companion-prompts.mjs` で作り直せる（見た目は `src/data/companionDesigns.js`）
+
+## 最後のステージの女の子 23 人：[final/](final/README.md)
+
+- 設計書は [../../final-girls/design.md](../../final-girls/design.md)。`node tools/final-girl-prompts.mjs` で作り直せる（見た目は `src/data/finalGirlDesigns.js`）

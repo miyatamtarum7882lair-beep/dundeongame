@@ -1,5 +1,6 @@
 import { stage3Skills } from './stage3Girls.js';
 import { stage4Skills } from './stage4Girls.js';
+import { stage5Skills, STAGE5_TABLE } from './stage5Girls.js';
 // File: src/data/enemies.js
 // 敵ロスター。作り直し（docs/rework-plan.md）で、いままでの 98 人は外した。
 // 新しい子は、キャラ設計書（docs/girls/<子のID>.md）を作ってから一人ずつ足す。いまはステージ 1 の 10 人（うちユニーク 2 人）と、
@@ -134,6 +135,40 @@ ENEMIES.push(
   S4('bustFox', 'もみくちゃの狐', 'bust', ['bust']),
   S4('peonyFox', '牡丹の狐', 'bust', ['bust']),   // 2026-12-01：お尻を外した
   S4('oldFox', '千年の狐', 'bust', ['bust'], { unique: true })
+);
+
+// ---- 最後のステージ（2026-12-05。docs/final-girls/design.md。表は data/stage5Girls.js）----
+//   全員、生まれつきのエリート（native：STAGE5_TABLE の native。dungeon/exploration.js の spawnEnemy）
+const S5 = (id, name, attr, sourceAttrs) => {
+  const s = stage5Skills(id);
+  const t = STAGE5_TABLE[id];
+  return { id, name, attr, sourceAttrs, stage: 5, normalSkill: s.normalSkill, bindSkills: s.bindSkills, skills: s.skills, advancedSkill: null, choiceSkill: s.choiceSkill,
+    native: t.native, ...(t.unique ? { unique: true } : {}), ...(t.boss ? { boss: true } : {}), ...(t.final ? { finalBoss: true } : {}) };
+};
+ENEMIES.push(
+  S5('queenSucc', '女王さまサキュバス', 'foot', ['foot']),
+  S5('hushCat', 'ないしょの猫娘', 'mouth', ['mouth', 'bust']),
+  S5('dragonMiko', 'はだしの竜娘', 'bust', ['bust']),
+  S5('lickOnee', '見せなめのお姉さん', 'mouth', ['mouth']),
+  S5('dropoutMage', '落ちこぼれ魔導師', 'bust', ['bust']),
+  S5('crestGal', '淫紋ギャル', 'bust', ['bust']),
+  S5('fallingAngel', '堕ちかけの天使', 'bust', ['bust']),
+  S5('scentBunny', '香りのバニー', 'bust', ['bust']),
+  S5('squatBunny', 'しゃがみバニーメイド', 'hip', ['hip']),
+  S5('whiteSucc', '純白のサキュバス', 'bust', ['bust']),
+  S5('bellGirl', '鈴の子', 'bust', ['bust']),
+  S5('crowdOnee', '満員のお姉さん', 'hip', ['hip', 'foot']),
+  S5('copyImp', 'まねっこ小悪魔', 'hand', ['hand']),
+  S5('prefect', '風紀委員長', 'hand', ['hand', 'bust']),
+  S5('clawFiend', '爪の大悪魔', 'bust', ['bust', 'foot']),
+  S5('collarImp', '首輪の小悪魔', 'mouth', ['mouth']),
+  S5('rainOnee', '雨宿りのお姉さん', 'bust', ['bust']),
+  S5('pirate', '女海賊', 'hand', ['hand']),
+  S5('seniorWitch', '魔法学園の上級生', 'bust', ['bust']),
+  S5('bully', 'いじめっ子', 'bust', ['bust', 'hand']),
+  S5('peachHorn', '桃角のサキュバス', 'mouth', ['mouth', 'bust']),
+  S5('violetHorn', '紫角のサキュバス', 'bust', ['bust', 'hand']),
+  S5('pinkSaint', '桃色の聖女', 'all', ['mouth', 'bust', 'hand', 'hip', 'foot'])
 );
 
 export const ENEMIES_BY_ID = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));
