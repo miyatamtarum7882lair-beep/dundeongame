@@ -214,9 +214,9 @@ export const STAGE5_TABLE = {
     skills: [
       ['coPass', 'すれ違い', 'hip', 'atk', ['ごめんなさい', '狭くて……♡']],
       ['coPack', '満員の密着', 'hip', 'bind', '動けないわね。……わたしも、動けないの♡'],
-      ['coSqueeze', '押しくら', 'foot', 'bind', 'タイツの脚で、ぎゅっ。……こぼれても、拾えないわね'],
+      ['coSqueeze', '押しくら', 'hip', 'bind', 'お尻で、ぎゅっ。……こぼれても、拾えないわね'],
       ['coCrowd', '人混み', 'hip', 'single', '混んでますね……♡', '人混みに押されて、お尻が押しつけられる……'],
-      ['coHerd', 'こちらへどうぞ', 'foot', 'single', 'こちらへどうぞ', '回りこまれて、通路へ押しやられる……'],
+      ['coHerd', 'こちらへどうぞ', 'hip', 'single', 'こちらへどうぞ', 'お尻で押されて、通路へ押しやられる……'],
       ['coRail', 'つり革', 'hip', 'pose', '次の駅まで、このままね……♡'],
       ['coBig', '満員の輪', 'hip', 'big', 'もう、降りられないわね♡'],
       ['coAsk', '詰めてもらえます？', 'hip', 'ask', 'すみません、もう少し詰めてもらえます？ ……わたしのほうへ'],
@@ -226,36 +226,36 @@ export const STAGE5_TABLE = {
       ['coCenter', 'おねえさんの通勤・降りられない朝', 'hip', 'center', '毎朝、同じ車両で会いましょうね♡ ……ずっと']
     ]
   },
-  // 13 まねっこ小悪魔：いちばん効いた技を、まねして使う
+  // 13 まねっこ小悪魔（2026-12-06 作り直し）：口と胸の小悪魔。胸で見とれさせて、耳舐め魔法と唇で吸う（まねっこのしくみは無くした）
   copyImp: {
-    color: '#40a0ff', sig: 'まねっこ', native: ['gourmet', 'elusive'],
+    color: '#40a0ff', sig: '小悪魔のちゅー', native: ['gourmet', 'elusive'],
     skills: [
-      ['ciPunch', 'まねっこパンチ', 'hand', 'atk', ['えいっ♡', 'まねっこ～']],
-      ['ciHands', 'おてて', 'hand', 'bind', 'おてて、きもちいい？ ……まねっこだよ♡'],
-      ['ciCopy', 'まねっこ', 'hand', 'single', 'いまの、効いてたよね？ ……あたしもやってみよっと', 'さっき効いた技が、そっくりそのまま返ってくる……'],
-      ['ciWeak', 'いちばん弱いところ', 'hand', 'single', 'おにいちゃんの弱いとこ、ここでしょ？', 'いちばん弱いところを狙われて、こぼれる……'],
-      ['ciMirror', '鏡ごっこ', 'hand', 'pose', 'おにいちゃんの真似～♡ ……こうでしょ？'],
-      ['ciBig', 'ぜんぶまねっこ', 'hand', 'big', 'おにいちゃんの弱いの、ぜんぶできるよ♡'],
-      ['ciAsk', 'おにいちゃんの技、教えて？', 'hand', 'ask', 'ねえ、おにいちゃんの技、教えて？ ……やってみせて♡'],
-      ['ciSig', 'まねっこ', 'hand', 'sig'],
-      ['ciAlt', 'おにいちゃんの技', 'hand', 'alt', 'それ、もらっちゃお', '使った技を写し取られて、しばらく使えない……'],
-      ['ciUlt', 'おそろい', 'hand', 'ult', 'おそろいだね♡ ……二人で、ぎゅー'],
-      ['ciCenter', '小悪魔のまねっこ・本物より本物', 'hand', 'center', 'もう、本物よりあたしのほうが上手だよ♡']
+      ['ciPunch', 'ちゅっ', 'mouth', 'atk', ['ちゅっ♡', 'ざこおにいちゃん♡']],
+      ['ciHands', 'ぎゅーっ', 'bust', 'bind', 'ぎゅーってしてあげる♡ ……おにいちゃんの顔、あたしの胸にうずまってるよ？'],
+      ['ciCopy', '耳もとで、ちゅー', 'mouth', 'single', 'おにいちゃん、耳かして？ ……ちゅっ♡', '耳もとに小さな唇が吸いついて、力が抜ける……'],
+      ['ciWeak', '吸いつき', 'mouth', 'single', 'ここ、弱いでしょ？ ……ちゅうちゅうしてあげる', '唇に吸いつかれて、こぼれる……'],
+      ['ciMirror', 'ちらっ', 'bust', 'pose', '見たいの？ ……ちょっとだけだよ♡'],
+      ['ciBig', '小悪魔のおっぱいまくら', 'bust', 'big', 'おにいちゃん、ここ♡ ……おっぱいでぎゅーってしたまま、ちゅーしてあげる'],
+      ['ciAsk', 'ちゅー、してほしい？', 'mouth', 'ask', 'ねえ、ちゅー、してほしい？ ……お願いしたら、してあげる♡'],
+      ['ciSig', '小悪魔のちゅー', 'mouth', 'sig'],
+      ['ciAlt', '投げちゅー', 'mouth', 'alt', 'とどけ～♡ ちゅっ', 'ハートの投げキッスが、まっすぐ飛んでくる……'],
+      ['ciUlt', '胸の中で、ちゅー', 'bust', 'ult', '逃がさないよ♡ ……胸の中で、ずーっとちゅーしてあげる'],
+      ['ciCenter', '小悪魔の魅了・おにいちゃん陥落', 'mouth', 'center', 'もう、あたしのことしか考えられないね♡ ……ざこおにいちゃん']
     ]
   },
   // 14 風紀委員長：違反を数えて、居残りさせる
   prefect: {
     color: '#a0a0c0', sig: '違反ノート', native: ['gaze', 'caller'],
     skills: [
-      ['prGuide', '指導', 'hand', 'atk', ['止まりなさい', '一つ目ね']],
-      ['prReflect', '反省の時間', 'hand', 'bind', '座りなさい。……反省の時間よ'],
-      ['prCheck', '持ち物検査', 'hand', 'single', '持ち物検査です', '手で探られて、こぼれたものを没収される……'],
-      ['prEscort', '連行', 'hand', 'single', '来なさい。……居残りの部屋へ', '腕を取られて、空き教室へ連れていかれる……'],
-      ['prNote', '違反ノート', 'bust', 'pose', '廊下は走らない。……書いておくわね'],
+      ['prGuide', '耳もとの注意', 'mouth', 'atk', ['止まりなさい', '一つ目ね']],
+      ['prReflect', '反省の時間', 'bust', 'bind', '座りなさい。……反省の時間よ。わたしの胸の中で'],
+      ['prCheck', '持ち物検査', 'bust', 'single', '持ち物検査です', '胸を押しつけられながら探られて、こぼれたものを没収される……'],
+      ['prEscort', '連行', 'bust', 'single', '来なさい。……居残りの部屋へ', '腕を胸に抱えこまれて、空き教室へ連れていかれる……'],
+      ['prNote', '違反ノート', 'mouth', 'pose', '廊下は走らない。……書いておくわね（舌を少し出して、うれしそうに）'],
       ['prBig', '停学', 'bust', 'big', 'しばらく、ここから出さないわ'],
-      ['prAsk', '反省文、書きなさい', 'hand', 'ask', '反省文、書きなさい。……わたしの膝の上で'],
-      ['prSig', '違反ノート', 'hand', 'sig'],
-      ['prAlt', '反省文', 'hand', 'alt', '書き終わるまで、技は禁止です', '反省文を書かされて、技が封じられる……'],
+      ['prAsk', '反省文、書きなさい', 'mouth', 'ask', '反省文、書きなさい。……書き終わるまで、耳もとで読み上げてあげる'],
+      ['prSig', '違反ノート', 'mouth', 'sig'],
+      ['prAlt', '反省文', 'mouth', 'alt', '書き終わるまで、技は禁止です', '耳もとで反省文を読み上げられて、技が封じられる……'],
       ['prUlt', '居残り', 'bust', 'ult', '三つたまったわね。……居残りよ'],
       ['prCenter', '学園の規律・卒業まで居残り', 'bust', 'center', '卒業まで、わたしが指導してあげる。……毎日、放課後に']
     ]
@@ -408,13 +408,13 @@ export const STAGE5_TABLE = {
       ['psEmbrace', '抱擁', 'bust', 'bind', 'この冒険で、たくさん失いましたね。……全部、受けとめてあげます'],
       ['psPenance', '懺悔', 'mouth', 'bind', 'お名前を呼びましょう。……ひとりずつ、こぼしてくださいね'],
       ['psBless', '祝福', 'bust', 'single', '楽にしてあげますね♡', '祝福の光で、我慢が戻る。……借りとして'],
-      ['psPray', '祈り', 'hand', 'single', '祈りましょう。……技は、もういりません', '祈りの光に、技が封じられる……'],
+      ['psPray', '祈りの口づけ', 'mouth', 'single', '祈りましょう。……技は、もういりません', '祈りの言葉ごと唇でふさがれて、技が封じられる……'],
       ['psConfess', '告解', 'mouth', 'pose', '全部、数えてあげます。……あなたが失ったもの'],
       ['psBig', '洗礼', 'bust', 'big', 'さあ、最後のお祈りを♡'],
       ['psAsk', '祝福を受けますか', 'bust', 'ask', '祝福を、受けますか？ ……すべて、許してあげます'],
       ['psSig', '総決算', 'bust', 'sig'],
       ['psAlt', '祈りの光', 'bust', 'alt', '光を、あなたに', 'ハートの光の玉が、ゆっくり飛んでくる……'],
-      ['psUlt', '聖堂', 'hip', 'ult', 'ここは聖堂。……すべての弱さが、ここでは倍になります'],
+      ['psUlt', '聖堂', 'bust', 'ult', 'ここは聖堂。……すべての弱さが、ここでは倍になります'],
       ['psCenter', '桃色の聖女・おかえりなさい', 'bust', 'center', 'よく、ここまで失いましたね。……おかえりなさい♡']
     ]
   }
@@ -429,7 +429,7 @@ export const STAGE5_SPILL_BINDS = {
   faHide: { line: '羽の中に、しまっておきますね。……返してほしければ、わたしを倒して？' },
   sqDrop: { line: '腰を落としますね。……こぼれたものは、列の方から順番に' },
   wsWash: { line: '洗い流してさしあげます。……白い雫は、わたくしの器へ' },
-  coSqueeze: { line: 'タイツの脚で、ぎゅっ。……人混みの中じゃ、拾えないわね' },
+  coSqueeze: { line: 'お尻で、ぎゅっ。……人混みの中じゃ、拾えないわね' },
   cfTaste: { line: '味見じゃ。……こぼれたものは、部下が献上しに来る' },
   roStay: { line: '行かないで。……こぼれた分は、雨が傘まで運んでくれるから' },
   swLab: { line: '実習よ。……こぼれたものは、生徒が拾いなさい' },
@@ -494,7 +494,11 @@ const NUMS_OVERRIDE = {
   bgBell: { mpRate: 0.03, range: 3, evade: 0.15 },     // 鈴をつける
   bgCall: { range: 6, evade: 0.05 },
   coHerd: { mpRate: 0.03, range: 3, evade: 0.15 },     // 追い込み
-  ciCopy: { range: 2, evade: 0.15 },
+  // まねっこ小悪魔（2026-12-06）：口と胸の魅力で、ほかの子より強い
+  ciPunch: { hpRate: 0.03, mpRate: 0.06, range: 1 }, ciHands: { mpRate: 0.15, range: 1 },
+  ciCopy: { mpRate: 0.1, range: 2, evade: 0.15 }, ciWeak: { mpRate: 0.1, range: 1 }, ciMirror: { mpRate: 0.07, range: 3, evade: 0.2, allyCharm: 18 },
+  ciBig: { mpRate: 0.6, expRate: 0.06, range: 1 }, ciAlt: { mpRate: 0.08, range: 5, evade: 0.2 }, ciUlt: { mpRate: 0.48, expRate: 0.06, range: 1, windup: true, evade: 0.1, allyCharm: 30 },
+  ciCenter: { mpRate: 0.8, expRate: 0.09, range: 1 },
   prCheck: { range: 1 },
   prEscort: { mpRate: 0.03, range: 1 },                // 連行（運ぶ）
   prNote: { mpRate: 0.02, range: 6, evade: 0.05 },     // 違反ノート（見ている）
@@ -561,7 +565,7 @@ export const STAGE5_GIRL_CFG = {
   whiteSucc: { body: { bust: true }, kit: { cleanseWeak: 7, vesselMax: 30, resistPer: 0.01 } },
   bellGirl: { body: { bust: true }, kit: { bellMax: 3 } },
   crowdOnee: { body: { hip: true, block: true }, kit: { cloneMax: 4, packMul: 1.3 } },
-  copyImp: { kit: { copyTurns: 4, pairMul: 1.2 } },
+  copyImp: { body: { bust: true }, kit: { lickMul: 1.5, gazeMul: 1.4, peekGaze: 2 } },   // lickMul：耳をなめているあいだの口の技・gazeMul：見とれているあいだの口の技・peekGaze：胸の技のあと見とれるターン
   prefect: { body: { bust: true }, kit: { detentionAt: 3, sealTurns: 3, suspendAt: 5, suspendTurns: 8 } },
   clawFiend: { body: { bust: true, bounce: 'front' }, kit: { throneR: 3, tributeHp: 0.02, clawRange: 6, soleMp: 0.03 } },
   collarImp: { kit: { tributePct: 0.02 } },

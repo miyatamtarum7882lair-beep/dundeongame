@@ -440,7 +440,7 @@ Object.assign(COMBO_SHOWS, {
   scentQueue: castleShow({ style: 'relay', ring: ['bubble', 'heart'], ringColors: ['#ffb0d0', '#c0c8e0', '#ffffff'], start: '次の方、どうぞ♡', hit: [[['bubble'], ['#ffb0d0', '#ffffff']], [['heart'], ['#c0c8e0', '#ff9fd0']]], se: ['bodyUnder', 'pafuBounce'], finish: '本日の主役でした♡', color: '#ffb0d0', gravity: 20 }),
   // 鈴の満員電車：鈴の音と、押しくらのハート
   bellRush: castleShow({ style: 'spiral', ring: ['star', 'heart'], ringColors: ['#ffd040', '#ff9fc8', '#ffffff'], start: 'ちりん♡ ……満員です', hit: [[['star'], ['#ffd040', '#fff0b0']], [['heart'], ['#ff9fc8', '#ffd6ec']]], se: ['royalBell', 'pafuBounce'], finish: '降りられないね', color: '#ffd040' }),
-  // まねっこの宝物庫：こぼれた光が、巣へ吸いこまれる
+  // 宝物庫のちゅー（もと まねっこの宝物庫）：こぼれた光が、巣へ吸いこまれる
   hoardCopy: castleShow({ style: 'tether', ring: ['star', 'heart'], ringColors: ['#ff9a60', '#40a0ff', '#ffd36b'], start: 'ぜんぶ、置いていけ', hit: [[['star'], ['#ff9a60', '#ffd36b']], [['heart'], ['#40a0ff', '#c0e0ff']]], se: ['heartPop', 'smugBuzz'], finish: 'ぜんぶ、宝物庫へ', color: '#ff9a60' }),
   // 堕ちた聖堂の祈り：十字と、白と桃の光がゆっくり咲く
   fallenChapel: castleShow({ style: 'bloom', ring: ['cross', 'heart'], ringColors: ['#ffe6a0', '#ff9fd0', '#ffffff'], start: '祈りましょう……三人で', hit: [[['cross'], ['#ffe6a0', '#ffffff']], [['heart'], ['#ff9fd0', '#ffd6ec']]], se: ['royalBell', 'pamperPat'], finish: 'アーメン……♡', color: '#ffe6a0', gravity: 10 }),

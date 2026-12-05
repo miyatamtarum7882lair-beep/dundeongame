@@ -102,7 +102,7 @@ export const GIRL_BRAINS = {
   whiteSucc: { role: 'trickster', quirks: ['ripe', 'opportunist'], ripeAt: 1300, line: '清めるふりをして、白い器に移す' },
   bellGirl: { role: 'support', quirks: ['crowd', 'early'], line: '鈴をつけて、音で呼び寄せる' },
   crowdOnee: { role: 'binder', quirks: ['crowd', 'pounce'], line: '通路を人混みで埋めて、押しつける' },
-  copyImp: { role: 'striker', quirks: ['hunter', 'opportunist'], line: 'いちばん効いた技を、まねして使う' },
+  copyImp: { role: 'striker', quirks: ['hunter', 'opportunist'], line: '胸で見とれさせて、耳と唇で吸う' },
   prefect: { role: 'support', quirks: ['crowd', 'opportunist'], line: '違反を数えて、居残りさせる' },
   clawFiend: { role: 'trickster', quirks: ['loner', 'ripe'], ripeAt: 1600, line: '玉座から動かず、献上させて、爪で引き寄せる' },
   collarImp: { role: 'support', quirks: ['tease', 'crowd'], line: '首輪をつけて、ほかの子に貸し出す' },

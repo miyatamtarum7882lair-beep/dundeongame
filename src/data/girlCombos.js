@@ -1264,13 +1264,13 @@ export const GIRL_COMBOS = [
     fx: [{ do: 'gear', who: 0, id: 'bellCollar' }, { do: 'meter', key: 'bellGirl.bell', n: 1, max: 3 }, { do: 'lure', who: 1 }, W('crowd'), W('hip', 7)]
   }),
   P({
-    id: 'hoardCopy', members: ['dragonMiko', 'copyImp'], name: 'まねっこの宝物庫', attr: 'bust', shapes: ['star', 'heart'], show: 'hoardCopy',
+    id: 'hoardCopy', members: ['dragonMiko', 'copyImp'], name: '宝物庫のちゅー', attr: 'bust', shapes: ['star', 'heart'], show: 'hoardCopy',
     ai: 'bait', climax: false, syn: ['taste', 'power'],
-    intro: ['宝物庫へ、ようこそ。……ぜんぶ、置いていけ', 'おにいちゃんの技、まねっこしちゃお♡'],
-    texts: ['いただくぞ', 'まねっこ♡', 'こぼれた', '拾っとくね♡', '宝物じゃ', 'もう一回♡', 'ぜんぶ、巣へ'],
-    finish: 'こぼれたものは、ぜんぶ宝物庫へ。……まねっこの子も、よく働いた',
-    chant: ['いただくぞ', 'まねっこ♡', '宝物じゃ'],
-    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.5 }, { do: 'pick', range: 4 }, { do: 'copy', from: 0, to: 1 }, { do: 'meter', key: 'dragonMiko.hoard', n: 5, max: 30 }, W('bust'), ST('gazeLocked', 2)]
+    intro: ['宝物庫へ、ようこそ。……ぜんぶ、置いていけ', '宝物庫で、ちゅーしてあげる♡ ……ぜんぶ置いていってね'],
+    texts: ['いただくぞ', 'ちゅっ♡', 'こぼれた', '拾っとくね♡', '宝物じゃ', 'もう一回♡', 'ぜんぶ、巣へ'],
+    finish: 'こぼれたものは、ぜんぶ宝物庫へ。……小悪魔のちゅーも、よく効いた',
+    chant: ['いただくぞ', 'ちゅっ♡', '宝物じゃ'],
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.5 }, { do: 'pick', range: 4 }, { do: 'earLock', who: 1 }, { do: 'meter', key: 'dragonMiko.hoard', n: 5, max: 30 }, W('bust'), ST('gazeLocked', 2)]
   }),
   // ---- 3 人組 ----
   P({

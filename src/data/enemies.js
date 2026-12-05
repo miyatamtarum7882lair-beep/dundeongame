@@ -157,9 +157,9 @@ ENEMIES.push(
   S5('squatBunny', 'しゃがみバニーメイド', 'hip', ['hip']),
   S5('whiteSucc', '純白のサキュバス', 'bust', ['bust']),
   S5('bellGirl', '鈴の子', 'bust', ['bust']),
-  S5('crowdOnee', '満員のお姉さん', 'hip', ['hip', 'foot']),
-  S5('copyImp', 'まねっこ小悪魔', 'hand', ['hand']),
-  S5('prefect', '風紀委員長', 'hand', ['hand', 'bust']),
+  S5('crowdOnee', '満員のお姉さん', 'hip', ['hip']),   // 2026-12-06：お尻だけ
+  S5('copyImp', 'まねっこ小悪魔', 'mouth', ['mouth', 'bust']),   // 2026-12-06：口・胸（まねっこのしくみは無くした）
+  S5('prefect', '風紀委員長', 'mouth', ['mouth', 'bust']),   // 2026-12-06：口・胸
   S5('clawFiend', '爪の大悪魔', 'bust', ['bust', 'foot']),
   S5('collarImp', '首輪の小悪魔', 'mouth', ['mouth']),
   S5('rainOnee', '雨宿りのお姉さん', 'bust', ['bust']),
@@ -168,7 +168,7 @@ ENEMIES.push(
   S5('bully', 'いじめっ子', 'bust', ['bust', 'hand']),
   S5('peachHorn', '桃角のサキュバス', 'mouth', ['mouth', 'bust']),
   S5('violetHorn', '紫角のサキュバス', 'bust', ['bust', 'hand']),
-  S5('pinkSaint', '桃色の聖女', 'all', ['mouth', 'bust', 'hand', 'hip', 'foot'])
+  S5('pinkSaint', '桃色の聖女', 'bust', ['bust', 'mouth'])   // 2026-12-06：胸・口
 );
 
 export const ENEMIES_BY_ID = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));

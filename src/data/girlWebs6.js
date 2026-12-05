@@ -65,9 +65,9 @@ const SPEC = {
   squatBunny: { branchNames: { charm: 'お尻の道', cruel: 'バニーの道', tease: '順番待ちの道' }, favorite: ['bind', 'skill'], st: ['limp', 'footTamed'], kiwami: '特等席の極み', words: ['お尻', 'バニーメイド', '順番待ち'] },
   whiteSucc: { branchNames: { charm: '胸の道', cruel: 'サキュバスの道', tease: '清めの道' }, favorite: ['skill', 'bind'], st: ['weakExposed', 'handLed'], kiwami: '純白の極み', words: ['白い胸', '純白', '清め'] },
   bellGirl: { branchNames: { charm: '胸の道', cruel: 'アイドルの道', tease: '鈴の道' }, favorite: ['skill', 'gaze'], st: ['gazeLocked', 'footTamed'], kiwami: '鈴の極み', words: ['揺れる胸', '鈴の子', '鈴'] },
-  crowdOnee: { branchNames: { charm: 'お尻と脚の道', cruel: 'おねえさんの道', tease: '人混みの道' }, favorite: ['bind', 'skill'], st: ['footTamed', 'limp'], kiwami: '満員の極み', words: ['お尻', 'お姉さん', '人混み'] },
-  copyImp: { branchNames: { charm: '手の道', cruel: '小悪魔の道', tease: 'まねっこの道' }, favorite: ['skill', 'bind'], st: ['handLed', 'weakExposed'], kiwami: 'まねっこの極み', words: ['おてて', '小悪魔', 'まねっこ'] },
-  prefect: { branchNames: { charm: '手と胸の道', cruel: '学園の道', tease: '違反ノートの道' }, favorite: ['bind', 'gaze'], st: ['footTamed', 'handLed'], kiwami: '規律の極み', words: ['指導の手', '委員長', '違反ノート'] },
+  crowdOnee: { branchNames: { charm: 'お尻の道', cruel: 'おねえさんの道', tease: '人混みの道' }, favorite: ['bind', 'skill'], st: ['limp', 'weakExposed'], kiwami: '満員の極み', words: ['お尻', 'お姉さん', '人混み'] },
+  copyImp: { branchNames: { charm: '唇と胸の道', cruel: '小悪魔の道', tease: '魅了の道' }, favorite: ['skill', 'bind'], st: ['gazeLocked', 'weakExposed'], kiwami: '小悪魔の極み', words: ['ちゅー', '小悪魔', '魅了'] },
+  prefect: { branchNames: { charm: '唇と胸の道', cruel: '学園の道', tease: '違反ノートの道' }, favorite: ['bind', 'gaze'], st: ['gazeLocked', 'handLed'], kiwami: '規律の極み', words: ['指導の唇', '委員長', '違反ノート'] },
   clawFiend: { branchNames: { charm: '胸と足の道', cruel: 'サキュバスの道', tease: '献上の道' }, favorite: ['bind', 'skill'], st: ['limp', 'footTamed'], kiwami: '玉座の極み', words: ['爪と胸', '大悪魔', '献上'] },
   collarImp: { branchNames: { charm: '唇の道', cruel: '小悪魔の道', tease: '首輪の道' }, favorite: ['bind', 'skill'], st: ['handLed', 'gazeLocked'], kiwami: '飼い主の極み', words: ['甘噛み', '小悪魔', '首輪'] },
   rainOnee: { branchNames: { charm: '胸の道', cruel: 'おねえさんの道', tease: '雨の道' }, favorite: ['bind', 'gaze'], st: ['limp', 'manaLeak'], kiwami: '雨宿りの極み', words: ['濡れた胸', 'お姉さん', '雨'] },
@@ -76,7 +76,7 @@ const SPEC = {
   bully: { branchNames: { charm: '胸と手の道', cruel: '学園の道', tease: 'いじめの道' }, favorite: ['skill', 'bind'], st: ['weakExposed', 'footTamed'], kiwami: 'いじめの極み', words: ['セーターの胸', 'いじめっ子', 'あだ名'] },
   peachHorn: { branchNames: { charm: '唇と胸の道', cruel: 'サキュバスの道', tease: 'ベッドの道' }, favorite: ['bind', 'gaze'], st: ['limp', 'dreamFog'], kiwami: '甘やかしの極み', words: ['唇と胸', '姉', 'ベッド'] },
   violetHorn: { branchNames: { charm: '胸と手の道', cruel: 'サキュバスの道', tease: '吸い上げの道' }, favorite: ['bind', 'skill'], st: ['handLed', 'manaLeak'], kiwami: '吸い上げの極み', words: ['指先', '妹', '吸い上げ'] },
-  pinkSaint: { branchNames: { charm: '全身の道', cruel: 'サキュバスの道', tease: '台帳の道' }, favorite: ['bind', 'skill'], st: ['gazeLocked', 'limp'], kiwami: '総決算の極み', words: ['全身', '聖女', '台帳'] }
+  pinkSaint: { branchNames: { charm: '胸と唇の道', cruel: 'サキュバスの道', tease: '台帳の道' }, favorite: ['bind', 'skill'], st: ['gazeLocked', 'limp'], kiwami: '総決算の極み', words: ['胸と唇', '聖女', '台帳'] }
 };
 
 // しくみの数値のノード（2026-12-05。battle/girls/stage5/ が読む balance.girls[子].kit）。数値は仮
@@ -92,7 +92,7 @@ const MECH = {
   whiteSucc: [N('深い清め', '清めで和らぐ弱さ +3', cfgAdd('kit.cleanseWeak', 3, { max: 20 })), N('早く満ちる器', '器が満ちるまで -5', cfgAdd('kit.vesselMax', -5, { min: 10 }))],
   bellGirl: [N('もうひとつの鈴', '付けられる鈴 +1', cfgAdd('kit.bellMax', 1, { max: 6 }))],
   crowdOnee: [N('もっと混む', '人混みの分身の上限 +1', cfgAdd('kit.cloneMax', 1, { max: 7 })), N('押しくらまんじゅう', '囲まれたときの吸う量 +10%', cfgAdd('kit.packMul', 0.1, { max: 1.8 }))],
-  copyImp: [N('長い写し', '写し取りの封印が 2 ターン長い', cfgAdd('kit.copyTurns', 2, { max: 10 })), N('ふたりで', '写した子と並んだときの吸う量 +10%', cfgAdd('kit.pairMul', 0.1, { max: 1.8 }))],
+  copyImp: [N('甘い耳なめ', '耳をなめているあいだ、口の技の吸う量 +20%', cfgAdd('kit.lickMul', 0.2, { max: 2.5 })), N('見とれさせ上手', '見とれているあいだ、口の技の吸う量 +15%', cfgAdd('kit.gazeMul', 0.15, { max: 2.2 })), N('長いちらっ', '胸の技のあと、見とれるのが 1 ターン長い', cfgAdd('kit.peekGaze', 1, { max: 5 }))],
   prefect: [N('厳しい校則', '居残りになる違反の数 -1', cfgAdd('kit.detentionAt', -1, { min: 2 })), N('長い反省文', '反省文（封印）が 1 ターン長い', cfgAdd('kit.sealTurns', 1, { max: 6 })), N('長い停学', '停学が 2 ターン長い', cfgAdd('kit.suspendTurns', 2, { max: 14 }))],
   clawFiend: [N('広い玉座', '玉座の広さ +1', cfgAdd('kit.throneR', 1, { max: 5 })), N('長い爪', '爪で引き寄せる距離 +2', cfgAdd('kit.clawRange', 2, { max: 10 }))],
   collarImp: [N('高い上納', 'ほかの子に吸われるたびに取るお金 +1%', cfgAdd('kit.tributePct', 0.01, { max: 0.06 }))],

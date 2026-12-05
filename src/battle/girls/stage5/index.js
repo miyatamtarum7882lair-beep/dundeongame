@@ -6,6 +6,7 @@
 //   主人公は自分では歩かない：運ぶ・引く・ワープは、どれも女の子がする（warpArm・pullHeroToward）
 import { webCfg, addTreePoints } from '../../skillTree.js';
 import { STAGE5_DIALOGUE } from '../../../data/dialogue/stage5.js';
+import { STAGE5_TABLE } from '../../../data/stage5Girls.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { pick, addMeter } from '../common.js';
 import { lineageOf } from '../../../data/lineages.js';
@@ -513,36 +514,28 @@ export const crowdOneeKit = {
   killed(e) { for (const u of crowdOf(this, e)) u.hp = 0; }
 };
 
-// ---------------- 13 まねっこ小悪魔：まねっこ・写し取り ----------------
+// ---------------- 13 まねっこ小悪魔（2026-12-06 作り直し）：口と胸の魅力 ----------------
+//   胸の技（ちらっ・おっぱいまくら・胸の中で、ちゅー）が当たると、見とれる（peekGaze ターン）
+//   口の技は、見とれているあいだ ×gazeMul、この子が耳舐め魔法で耳をなめているあいだ ×lickMul（重なる）
+//   耳舐め魔法（data/earLickers.js の copyImp）で、遠くからも耳を吸う。まねっこ（写し取り）のしくみは無くした
 const CI = 'copyImp';
+const CI_ATTR = (id) => STAGE5_TABLE[CI].skills.find((x) => x[0] === id)?.[2] ?? null;
+const lickingBy = (c, e) => [c.bmLick, c.bmLick2].some((q) => q?.phase === 'lick' && q.owner === e.id);
 export const copyImpKit = {
   id: CI,
-  /** 果てさせた子を覚える（誰で果てても） */
-  climaxStart(units) {
-    const u = (units ?? []).map((x) => x.unit ?? x).find((x) => x?.speciesId && x.speciesId !== CI);
-    if (!u) return;
-    const attr = attrOfGirl(u);
-    this.save.currentRun.ciCopy = { sp: u.speciesId, name: u.name, attr: attr === 'all' ? null : attr };
-  },
   skillHit(e, pl) {
-    const cp = this.save.currentRun.ciCopy;
-    if (pl.skillId === 'ciCopy' && cp) {
-      note(this, `まねっこ：${cp.name}の技`, '#40a0ff', { size: 17 });
-      if (cp.attr) this.gainWeakness?.(cp.attr, 1, { delay: 0.4 });
-      say(this, e, 'copy');
-    }
-    if (pl.skillId === 'ciAlt') this.sealHero?.({ turns: cfg(this, CI).copyTurns ?? 4, by: e, label: '写し取られた', color: '#40a0ff' });
+    if (CI_ATTR(pl.skillId) !== 'bust') return;
+    const turns = cfg(this, CI).peekGaze ?? 2;
+    this.handleEvents(this.conditions.addStatus('gazeLocked', turns), e, null);
+    say(this, e, 'peek');
   },
   drainMul(e, skillId) {
-    const cp = this.save.currentRun.ciCopy;
+    if (CI_ATTR(skillId) !== 'mouth') return 1;
+    const K = cfg(this, CI);
     let k = 1;
-    if (cp && skillId === 'ciCopy') k *= 1.4;
-    if (cp && alive(this, cp.sp).some((u) => chebyshev(u.tx, u.ty, e.tx, e.ty) <= 3)) k *= cfg(this, CI).pairMul ?? 1.2;   // おそろい
+    if (this.conditions?.has?.('gazeLocked')) k *= K.gazeMul ?? 1.4;   // 胸に見とれているところへ、唇
+    if (lickingBy(this, e)) k *= K.lickMul ?? 1.5;   // 耳をなめながら、唇
     return k;
-  },
-  weights(e, actions) {
-    const cp = this.save.currentRun.ciCopy;
-    for (const a of actions) if (a.skillId === 'ciCopy') a.weight = cp ? a.weight * 3 : 0;
   }
 };
 
