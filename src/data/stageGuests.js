@@ -3,9 +3,10 @@
 //   ほかのステージの子が、そのステージに合う理由をもって、まざって出る（全体の balance.dungeon.guestShare ぐらい。data/stages.js の stageGuests）
 //   combos：そのステージの子 ＋ ゲストの組（data/girlCombos.js の guest）。片方が湧くと、相方を連れてきやすい（invite 0.5）
 //   屋敷（ステージ 4）は、部屋ごとのゲスト（data/mansionRooms.js の MANSION_GUESTS・MANSION_COMBOS）。ここはその全員をまとめたもの
-//   淫魔城（ステージ 5）は、部屋の組（data/castleRooms.js の CASTLE_COMBOS）にも入れてある
+//   淫魔城（ステージ 5）は、地図ごとのゲストと看板の組（data/castleCast.js）。ここはその全員をまとめたもの
 //   ボスは来ない
 import { MANSION_GUESTS } from './mansionRooms.js';
+import { CASTLE_ALL_GUESTS } from './castleCast.js';
 
 export const STAGE_GUESTS = {
   // 迷宮：深いところから、下見に来た子（実習の見習い・新人メイド・あしうら、城からの使いの首輪の小悪魔）
@@ -32,10 +33,10 @@ export const STAGE_GUESTS = {
     girls: [...new Set(Object.values(MANSION_GUESTS).flat())],
     combos: []
   },
-  // 淫魔城：城に召し上げられた子（お屋敷のトレーナー・仮面のシスター・ミルクのお姉さん、繁華街の魔女・ひとりじめのお姉さん、迷宮の堕ちたシスター）
+  // 淫魔城：城に召し上げられた子。地図ごとに、その場所に合う子だけが来る（2026-12-05 作り直し。data/castleCast.js）
   brothel: {
     theme: '城に召し上げられた子',
-    girls: ['tamer', 'maskedNun', 'milkMama', 'shrinkWitch', 'pamperOnee', 'fallenSister'],
-    combos: ['collarHandover', 'veiledConfession', 'shrinkLesson']
+    girls: CASTLE_ALL_GUESTS,
+    combos: ['collarHandover', 'veiledConfession', 'shrinkLesson', 'banquetDance', 'milkSqueeze', 'jealousPamper']
   }
 };

@@ -34,7 +34,7 @@ const spawnAt = (t, id, dx, dy) => t.exp.spawnEnemy(id, t.hero.tx + dx, t.hero.t
 
 // ---- データ ----
 {
-  assert.equal(GIRL_PAIRS.length, 81, '2 人組 81（2026-12-01：屋敷の組 10・2026-12-04：屋敷のゲストとの組 12・2026-12-05：淫魔城の組 10・ステージごとのゲストとの組 12 を足した）');
+  assert.equal(GIRL_PAIRS.length, 84, '2 人組 84（2026-12-05 城の地図ごとのゲストとの組 3・2026-12-01：屋敷の組 10・2026-12-04：屋敷のゲストとの組 12・2026-12-05：淫魔城の組 10・ステージごとのゲストとの組 12 を足した）');
   assert.equal(GIRL_TRIOS.length, 17, '3 人組 17（屋敷の組 2・淫魔城の組 3 を足した）');
   assert.equal(COMBOS, GIRL_PAIRS, '2 人組は、固有の組み合わせ技');
   assert.equal(new Set(GIRL_COMBOS.map((c) => c.id)).size, GIRL_COMBOS.length, 'id は重ならない');
@@ -61,7 +61,7 @@ const spawnAt = (t, id, dx, dy) => t.exp.spawnEnemy(id, t.hero.tx + dx, t.hero.t
       assert.ok(c.event?.title && c.event.see && c.event.tease.length >= 3 && c.event.peak && c.event.after && c.mark, `${c.id}：専用イベント`);
     } else assert.equal(c.event, undefined, `${c.id}：果てない組に、イベントは無い`);
   }
-  assert.equal(events, 60, '専用イベント 60（2026-12-04：ゲストとの組で 8・2026-12-05：淫魔城の組で 7・ステージごとのゲストとの組で 6 足した）');
+  assert.equal(events, 62, '専用イベント 62（城の地図ごとのゲストとの組で 2・2026-12-04：ゲストとの組で 8・2026-12-05：淫魔城の組で 7・ステージごとのゲストとの組で 6 足した）');
   assert.ok(GIRL_COMBOS.filter((c) => c.fx.some((f) => f.do === 'spill')).length >= 5, 'まき散らしの組');
   assert.ok(GIRL_PAIRS.some((c) => c.members.some((m) => ENEMIES_BY_ID[m].stage !== ENEMIES_BY_ID[c.members[0]].stage)), 'ステージをまたぐ組');
   assert.deepEqual(SYNERGY_OF.heartDuet, ['pincer', 'breath']);

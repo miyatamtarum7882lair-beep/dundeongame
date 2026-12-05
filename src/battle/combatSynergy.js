@@ -195,7 +195,9 @@ export const enemySynergyMethods = {
     const G = this.B.girlCombo?.invite ?? { maxPerFloor: 1 };
     const enemies = this.exp.units.filter((u) => this.synergyOk(u)).sort(() => Math.random() - 0.5);
     const strongCap = this.exp.strongCfg?.().maxPerFloor ?? 1;
-    const ok = (m) => ENEMIES_BY_ID[m] && !ENEMIES_BY_ID[m].npcOnly && !ENEMIES_BY_ID[m].pair && !ENEMIES_BY_ID[m].twin && !ENEMIES_BY_ID[m].boss;
+    // 淫魔城：その地図で出てよい子だけ（地図ごとの顔ぶれ。data/castleCast.js。ほかのステージの子は、その地図のゲストだけ）
+    const cast = this.exp.castWeights;
+    const ok = (m) => ENEMIES_BY_ID[m] && !ENEMIES_BY_ID[m].npcOnly && !ENEMIES_BY_ID[m].pair && !ENEMIES_BY_ID[m].twin && !ENEMIES_BY_ID[m].boss && (!cast || (cast[m] ?? 0) > 0);
     let groups = 0;
     let n = 0;
     // 姉妹（ささやきの双子など）：片方が湧いていれば、もう片方も、ほとんど必ず一緒に（組の数には入らない）

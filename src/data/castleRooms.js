@@ -82,7 +82,7 @@ export const CASTLE_COMBOS = {
   flesh: ['crestTongue', 'scentQueue'], womb: ['hornBedtime', 'fallenChapel'], milking: ['lootTribute', 'throneFootrest'], moan: ['crestTongue', 'bellRush'], garden: []
 };
 // ゲストとの組（2026-12-05。data/stageGuests.js）：城に召し上げられた子 ＋ 城の子
-for (const [room, id] of [['dungeon', 'collarHandover'], ['milking', 'collarHandover'], ['chapel', 'veiledConfession'], ['womb', 'veiledConfession'], ['classroom', 'shrinkLesson']]) CASTLE_COMBOS[room].push(id);
+for (const [room, id] of [['dungeon', 'collarHandover'], ['milking', 'collarHandover'], ['chapel', 'veiledConfession'], ['womb', 'veiledConfession'], ['classroom', 'shrinkLesson'], ['banquet', 'banquetDance'], ['milking', 'milkSqueeze'], ['bedchamber', 'jealousPamper'], ['womb', 'jealousPamper']]) CASTLE_COMBOS[room].push(id);
 
 /**
  * 部屋の地の利：その組の部屋で組み合わせ技を放つと、技が強くなり（balance.stages.brothel.comboRoom.mul）、部屋のしくみと連動した効果が足される

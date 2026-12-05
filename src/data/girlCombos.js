@@ -1485,8 +1485,55 @@ export const GIRL_COMBOS = [
     finish: '補習、おしまい。……手のひらの上で、よくがんばったわね♡',
     chant: ['ちいさく♡', 'はい、ここ', '復習よ'],
     fx: [{ at: 'start', do: 'shrink', turns: 5 }, { at: 'hit', do: 'spill', n: 1, chance: 0.3 }, W('hand'), ST('weakExposed', 3)]
+  }),
+  // ---- 淫魔城の地図ごとのゲストとの組（2026-12-05 作り直し。data/castleCast.js） ----
+  P({
+    id: 'banquetDance', guest: 'brothel', members: ['bellGirl', 'veilDancer'], name: '宴の余興', attr: 'hip', shapes: ['ribbon', 'star'], show: 'banquetDance',
+    ai: 'herd', climax: false, invite: 0.5, syn: ['gaze', 'hunt'],
+    intro: ['ちりん♡ ……宴の余興、はじまるよ', 'ヴェールの向こう、見ていてね。……目を、はなさないで'],
+    texts: ['ちりん♡', 'ひらり', '見てて♡', 'くるっ', 'ほら、こっち', 'ちりりん♡', '拍手は？'],
+    finish: '余興の主役は、見とれて動けないあなた。……客席のみんな、笑ってるよ♡',
+    chant: ['ちりん♡', 'ひらり', '見てて♡'],
+    fx: [{ do: 'meter', key: 'bellGirl.bell', n: 1, max: 3 }, W('gaze'), W('hip', 7), ST('gazeLocked', 3)]
+  }),
+  P({
+    id: 'milkSqueeze', guest: 'brothel', members: ['milkMama', 'squatBunny'], name: '授乳と搾り', attr: 'bust', shapes: ['drop', 'heart'], show: 'milkSqueeze',
+    ai: 'guard', climax: true, invite: 0.5, syn: ['soft', 'mend'],
+    intro: ['はーい、お乳の時間よ♡ ……吸っていていいからね', '下は、わたくしが搾っておきますね♡ ……ご安心を'],
+    texts: ['ちゅう、ちゅう♡', 'いい子ね', 'ぎゅっ', 'ずっしり♡', '搾れてますよ', 'もっと吸って', 'ぴゅっ♡'],
+    finish: '吸っているあいだに、ぜんぶ搾られちゃった。……お乳と、交換ね♡',
+    chant: ['ちゅう♡', 'ぎゅっ', 'ぴゅっ♡'],
+    fx: [{ at: 'start', do: 'under', who: 1, part: 'hip', turns: 3 }, { at: 'hit', do: 'spill', n: 1, chance: 0.4 }, W('bust'), W('hip', 7), ST('dependent', 3)],
+    mark: '授乳搾りの癖',
+    event: {
+      title: '搾りの台の、ふたり',
+      see: '「お乳を吸わせながら……下は、バニーさんが搾ってあげる」',
+      tease: ['ミルクのお姉さんが、頭を胸に抱きよせる。「はい、ちゅうちゅうして♡」', 'しゃがんだバニーが、ゆっくり腰を落として、下から搾りはじめる', '「吸うたびに、下から出ていくの。……ね、気持ちいいでしょう？」'],
+      peak: '「「はい、搾れた♡」」',
+      after: '「空いた台は、あなたの分。……また、吸いにおいで」',
+      fx: [{ do: 'spill', n: 3 }, W('bust', 21)]
+    }
+  }),
+  P({
+    id: 'jealousPamper', guest: 'brothel', members: ['pamperOnee', 'violetHorn'], name: '甘やかしの取り合い', attr: 'hand', shapes: ['heart', 'moon'], show: 'jealousPamper',
+    ai: 'pincer', climax: true, invite: 0.5, syn: ['pincer', 'soft'],
+    intro: ['この子は、わたしが甘やかすの。……ね？', 'あら、わたしの寝室に来た子よ？ ……返してもらうわ'],
+    texts: ['こっちよ♡', 'わたしの', 'よしよし', 'かぷっ', '取らないで', 'どっちが好き？', 'ふたりで♡'],
+    finish: '取り合いのあいだに、どっちにも甘えて果てちゃった。……ずるい子♡',
+    chant: ['こっちよ♡', 'わたしの', 'ふたりで♡'],
+    fx: [{ at: 'start', do: 'earLock', who: 1 }, W('ear'), W('hand', 7), ST('dependent', 3)],
+    mark: '取り合いの甘え癖',
+    event: {
+      title: '寝室の、取り合い',
+      see: '「甘やかしのお姉さんと、紫の角の淫魔。……どっちに甘えるの？」',
+      tease: ['右から、お姉さんが「よしよし、こっちにおいで」と頭をなでる', '左から、紫の角の淫魔が「その子、わたしのよ」と耳をかむ', '「「どっちが好きなの？ ……言わなくていいわ。顔に、両方って書いてある♡」」'],
+      peak: '「「ふたりのものね♡」」',
+      after: '「次は、どっちの寝室に来る？」',
+      fx: [{ do: 'spill', n: 2 }, W('ear', 21)]
+    }
   })
 ];
+
 
 
 export const COMBO_BY_ID2 = Object.fromEntries(GIRL_COMBOS.map((c) => [c.id, c]));

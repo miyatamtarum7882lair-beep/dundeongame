@@ -267,7 +267,7 @@ export function castleKindOf(castle, w, x, y) {
 // 部屋が得意な子と、部屋の組み合わせ（data/castleRooms.js の CASTLE_FAVORITES・CASTLE_COMBOS。数値は balance.stages.brothel.mix）
 const COMBO_OF = Object.fromEntries(GIRL_COMBOS.map((c) => [c.id, c]));
 const mixOk = (sp, weights) => Boolean(ENEMIES_BY_ID[sp] && !ENEMIES_BY_ID[sp].boss && !ENEMIES_BY_ID[sp].unique && !ENEMIES_BY_ID[sp].npcOnly && !ENEMIES_BY_ID[sp].cloneSpawn && (weights?.[sp] ?? 1) > 0);
-export function castleMix({ enemySpawns, castle, w, rnd, ri, MX = {}, weights = null }) {
+export function castleMix({ enemySpawns, castle, w, rnd, ri, MX = {}, weights = null, signature = [], sigN = 0 }) {
   const roomOf = (s) => castleRoomOf(castle, w, s.x, s.y)?.id ?? null;
   const free = (s) => !s.comboId && !s.role;
   for (const s of enemySpawns) {
@@ -275,12 +275,7 @@ export function castleMix({ enemySpawns, castle, w, rnd, ri, MX = {}, weights = 
     if (free(s) && fav.length && rnd() < (MX.favChance ?? CASTLE_FAV_CHANCE)) s.species = fav[ri(0, fav.length - 1)];
   }
   let made = 0;
-  for (const s of enemySpawns.filter(free).sort(() => rnd() - 0.5)) {
-    if (made >= (MX.comboMax ?? 1)) break;
-    if (!free(s)) continue;
-    const combos = (CASTLE_COMBOS[roomOf(s)] ?? []).map((id) => COMBO_OF[id]).filter((c) => c && c.members.every((sp) => mixOk(sp, weights)));
-    if (!combos.length || rnd() >= (MX.comboChance ?? 0.35)) continue;
-    const c = combos[ri(0, combos.length - 1)];
+  const place = (c, s) => {
     const pack = 950 + made;
     const mates = enemySpawns.filter((o) => o !== s && o.pk != null && o.pk === s.pk && free(o));
     c.members.forEach((sp, i) => {
@@ -289,5 +284,21 @@ export function castleMix({ enemySpawns, castle, w, rnd, ri, MX = {}, weights = 
       else enemySpawns.push({ x: s.x, y: s.y, species: sp, extra: true, comboId: c.id, pack });
     });
     made += 1;
+  };
+  // 看板の組（2026-12-05。data/castleCast.js）：その地図では、そろえられる組のうち sigN 組は必ず
+  const sigOk = (sp) => Boolean(ENEMIES_BY_ID[sp] && !ENEMIES_BY_ID[sp].boss && !ENEMIES_BY_ID[sp].npcOnly && (weights?.[sp] ?? 1) > 0);
+  const sigs = signature.map((id) => COMBO_OF[id]).filter((c) => c && c.members.every(sigOk)).sort(() => rnd() - 0.5);
+  for (const c of sigs.slice(0, sigN)) {
+    const slots = enemySpawns.filter(free);
+    if (!slots.length) break;
+    place(c, slots[ri(0, slots.length - 1)]);
+  }
+  const roomMax = made + (MX.comboMax ?? 1);
+  for (const s of enemySpawns.filter(free).sort(() => rnd() - 0.5)) {
+    if (made >= roomMax) break;
+    if (!free(s)) continue;
+    const combos = (CASTLE_COMBOS[roomOf(s)] ?? []).map((id) => COMBO_OF[id]).filter((c) => c && c.members.every((sp) => mixOk(sp, weights)));
+    if (!combos.length || rnd() >= (MX.comboChance ?? 0.35)) continue;
+    place(combos[ri(0, combos.length - 1)], s);
   }
 }

@@ -3,6 +3,7 @@
 // 複数の敵に囲まれやすいよう、大広間・広めの部屋・幅2〜3マスの通路で作る。敵は数体ずつの群れで置く。
 import { buildMansion } from './mansionRooms.js';
 import { buildCastle, castleMix, castlePropsAfterRelief } from './castleRooms.js';
+import { CASTLE_CAST, CASTLE_CAST_CFG } from '../data/castleCast.js';
 import { CASTLE_MAPS } from '../data/castleMaps.js';
 import { CASTLE_WINGS } from '../data/castleRooms.js';
 import { mansionWingOf, MANSION_ROOMS, MANSION_FAVORITES, MANSION_FAV_CHANCE, MANSION_GUESTS, MANSION_COMBOS } from '../data/mansionRooms.js';
@@ -844,7 +845,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   if (brothel) {
     const tk = new Set([...enemySpawns.map((sp) => sp.y * w + sp.x), ...brothel.bells.map((b) => b.y * w + b.x), ...brothel.zones.map((z) => z.y * w + z.x), ...brothel.greeters.map((g) => g.y * w + g.x), ...(brothel.throne ? [brothel.throne.y * w + brothel.throne.x] : [])]);
     brothel.castle = buildCastle({ w, h, tiles, deco, rooms, start, stairs, rnd, wing: variant.id, taken: tk, closed: new Set(prisonCells.filter((c) => !c.open).flatMap((c) => c.inside.map((q) => q.y * w + q.x))) });
-    if (!variant.throne) castleMix({ enemySpawns, castle: brothel.castle, w, rnd, ri, MX: SC.mix ?? {}, weights: enemySpawnWeights });
+    if (!variant.throne) castleMix({ enemySpawns, castle: brothel.castle, w, rnd, ri, MX: SC.mix ?? {}, weights: enemySpawnWeights, signature: CASTLE_CAST[variant.id]?.combos ?? [], sigN: CASTLE_CAST_CFG.signature });   // 看板の組（data/castleCast.js）
   }
   if (mansion) {
     mansion.torii = mansion.torii.filter((t) => deco[t.y * w + t.x] === DECO.TORII);   // 階段になった鳥居は、なくす

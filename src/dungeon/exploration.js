@@ -37,6 +37,7 @@ import { ACTION_DIRS, DIRS8, canStep, bfsDistances, chebyshev, tileFeet } from '
 import { fallRpMul, hasBlessing } from '../data/fallBlessings.js';
 import { pickFloorTheme, FLOOR_THEMES } from '../data/floorThemes.js';
 import { stageDungeon, stageCfg, spawnWeightsFor, stageRoster } from '../data/stages.js';
+import { castleCastWeights } from '../data/castleCast.js';
 import { pickDetours } from '../data/detours.js';
 import { pickTerrainChoices, pickTerrain } from './meadowTerrains.js';
 import { decayCorruption, corruptionState, CORRUPTION } from '../data/corruption.js';
@@ -143,6 +144,9 @@ export class Exploration extends Emitter {
     if (variant?.equipMul) this.floorBoost = { ...this.floorBoost, equip: true };
     let weights = spawnWeightsFor(save.persistent, B, run.stageId);
     if (variant?.favor) weights = Object.fromEntries(Object.entries(weights).map(([k, v]) => [k, variant.favor.includes(k) ? v * 3 : v]));
+    // 淫魔城：地図ごとの顔ぶれ（2026-12-05。data/castleCast.js）。援軍も同じ顔ぶれから
+    if (variant && brothelOn) weights = castleCastWeights(weights, variant.id, stageRoster(run.stageId));
+    this.castWeights = variant && brothelOn ? weights : null;
     const themeFavor = theme ? B.floorThemes.themes[theme.id]?.favor : null;   // 特別な階の、よく出る子（姫のお茶会：分身・メイド）
     if (themeFavor) weights = Object.fromEntries(Object.entries(weights).map(([k, v]) => [k, v * (themeFavor[k] ?? 1)]));
     this.night = null;
@@ -814,7 +818,7 @@ export class Exploration extends Emitter {
   randomSpecies() {
     const run = this.save.currentRun;
     // 援軍も、設定の出現率（ステージのよく出る子・デバッグのステージごとの頻度を含む）だけで選ぶ
-    const picker = speciesPicker(run.floor, this.B, spawnWeightsFor(this.save.persistent, this.B, run.stageId));
+    const picker = speciesPicker(run.floor, this.B, this.castWeights ?? spawnWeightsFor(this.save.persistent, this.B, run.stageId));
     const here = {};
     for (const u of this.units ?? []) if (u.kind === 'enemy' && u.hp > 0) here[u.speciesId] = (here[u.speciesId] ?? 0) + 1;
     let sp = picker.pickVaried(Math.random, here);   // いま階にいる種族は、出にくい
@@ -834,7 +838,7 @@ export class Exploration extends Emitter {
 
   limitStrongSpawns(spawns, floor) {
     const S = this.strongCfg();
-    const weights = spawnWeightsFor(this.save.persistent, this.B, this.save.currentRun.stageId);
+    const weights = this.castWeights ?? spawnWeightsFor(this.save.persistent, this.B, this.save.currentRun.stageId);
     const picker = speciesPicker(floor, this.B, weights);
     let n = 0;
     for (const s of spawns) {
@@ -2303,6 +2307,7 @@ export class Exploration extends Emitter {
     if (this.onBeginTurn) this.onBeginTurn();
     for (const u of this.units) u.beginTurn();
     this.castleBelowTurn?.();   // 淫魔城の上の階：下の階の子も動く（2026-12-05）
+    this.castleCrossTurn?.();   // 階をまたぐ子：大階段を上って追ってくる・吹き抜けから飛び降りてくる
     this.combat.beginTurn();
   }
 

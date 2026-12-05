@@ -11,23 +11,27 @@
 //   数値は仮
 import { TILE, DECO, nearVoid } from './generate.js';
 import { castleLevelOf } from '../data/brothelFloors.js';
-import { CASTLE_QUEEN, CASTLE_VOICE, CASTLE_FALL_VOICE, WATCH_LINES, WATCH_SPOT_LINES, FALL_LINES } from '../data/castleVoice.js';
+import { CASTLE_QUEEN, CASTLE_VOICE, CASTLE_FALL_VOICE, WATCH_LINES, WATCH_SPOT_LINES, FALL_LINES, CROSS_LINES } from '../data/castleVoice.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { CASTLE_CAST } from '../data/castleCast.js';
 import { chebyshev } from './gridMath.js';
+import { climbOk } from './levels.js';
 
 /** 階ごとに残しておく、探索側の値（Exploration のフィールド）。仲間・主人公は残さない */
 const FLOOR_KEYS = [
   'map', 'pickups', 'floorDetour', 'floorBoost', 'stairsRevealed', 'reinforceTurns', 'night', 'merchant', 'traps', 'specialTiles', 'hiddenTiles',
   'district', 'brothel', 'brothelVariant', 'waveQueue', 'partAltars', 'halls', 'floorWarned', 'floorSurged', 'floorTraps', 'fakeSos', 'bigPursuerCame',
   'ambushes', 'structures', 'prisonCells', 'mansion', 'lastPlannedEnemies', 'fountain', 'floorWasArena', 'floorStartTurn', 'floorStart', 'comboAfters',
-  'cellar', 'stairsForgetUntil', 'castleLv', 'pendingPursuer'
+  'cellar', 'stairsForgetUntil', 'castleLv', 'pendingPursuer', 'castWeights'
 ];
 
 /** 数値は仮 */
 export const CASTLE_LEVEL = {
   watch: { levelAdd: 2, strongLevelAdd: 2, hpMul: 1.4, strongHpMul: 1.8, holdRange: 5, blockRange: 4, tollGap: 3 },
   fall: { mpRate: 0.08, lureRange: 10, climaxChance: 0.7, edge: 1 },
-  below: { stay: 0.35, follow: 0.6, followRange: 12 }   // 上の階にいるあいだの、下の階の子：休む・主人公の真下へ寄る
+  below: { stay: 0.35, follow: 0.6, followRange: 12 },   // 上の階にいるあいだの、下の階の子：休む・主人公の真下へ寄る
+  // 階をまたぐ子（2026-12-05）：下の階の子が大階段を上って追ってくる（climb）・上の階の子が吹き抜けから飛び降りてくる（drop）。perVisit：1 枚の地図で、それぞれ何人まで
+  cross: { climbChance: 0.12, climbRange: 16, maxClimbers: 1, climbGap: 8, stairTurns: 2, dropChance: 0.25, dropRange: 5, dropGap: 10, perVisit: 4 }
 };
 
 const isParty = (u) => u.kind === 'hero' || u.kind === 'ally' || u.kind === 'buddy' || (u.kind === 'adventurer' && u.adv?.companion);
@@ -95,14 +99,15 @@ export const castleLevelMethods = {
     const taken = new Set(below.units.map((u) => u.ty * m.w + u.tx));
     for (const u of below.units) {
       u.beginTurn?.();
-      if (u.kind !== 'enemy' || u.hp <= 0 || u.watchPost || u.boss || Math.random() < C.stay) continue;
+      if (u.kind !== 'enemy' || u.hp <= 0 || u.watchPost || u.boss || u.castleClimb || Math.random() < C.stay) continue;
       let dx = 0; let dy = 0;
       if (chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= C.followRange && Math.random() < C.follow) { dx = Math.sign(hero.tx - u.tx); dy = Math.sign(hero.ty - u.ty); }
       else { dx = Math.floor(Math.random() * 3) - 1; dy = Math.floor(Math.random() * 3) - 1; }
       for (const [sx, sy] of [[dx, dy], [dx, 0], [0, dy]]) {
         if (!sx && !sy) continue;
         const nx = u.tx + sx; const ny = u.ty + sy;
-        if (!m.isWalkable(nx, ny) || taken.has(ny * m.w + nx) || (m.height && m.height[ny * m.w + nx])) continue;
+        const hall = this.castleHallAt(nx, ny);   // 大階段の段・上の踊り場には、上らない（上ってくるのは castleClimbersTurn）
+        if (!m.isWalkable(nx, ny) || taken.has(ny * m.w + nx) || (hall && hall.part !== 'bot') || !climbOk(m, u.tx, u.ty, nx, ny)) continue;
         taken.delete(u.ty * m.w + u.tx);
         u.fromX = u.tx; u.fromY = u.ty;
         u.tx = nx; u.ty = ny;
@@ -114,6 +119,130 @@ export const castleLevelMethods = {
     }
   },
 
+  /** 階をまたぐ子（2026-12-05。beginTurn から）：上の階にいれば、下の階の子が大階段を上ってくる。下の階にいれば、上の階の子が吹き抜けから飛び降りてくる */
+  castleCrossTurn() {
+    const L = this.castleLv;
+    if (!L || this.arena || this.castleSwitching || !L.halls) return;
+    if (L.level === 'upper') this.castleClimbersTurn(L);
+    else if (L.level === 'lower') this.castleDropTurn(L);
+  },
+
+  /** 下の階の地図で、大階段の下の踊り場までの歩数（段の上は通らない。高さのちがう床は climbOk）。地図ごとに覚えておく */
+  castleHallDist(m, sh) {
+    m._hallDist ??= {};
+    if (m._hallDist[sh.side]) return m._hallDist[sh.side];
+    const d = new Int32Array(m.w * m.h).fill(-1);
+    const q = [];
+    for (let x = sh.x0; x <= sh.x1; x++) { const i = sh.yBot * m.w + x; d[i] = 0; q.push(i); }
+    for (let k = 0; k < q.length; k++) {
+      const i = q[k]; const x = i % m.w; const y = (i - x) / m.w;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx; const ny = y + dy; const j = ny * m.w + nx;
+        if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= m.w || ny >= m.h || d[j] >= 0) continue;
+        if (!m.isWalkable(nx, ny) || (nx >= sh.x0 && nx <= sh.x1 && ny >= sh.yTop && ny < sh.yBot) || !climbOk(m, nx, ny, x, y)) continue;   // 段の上は通らない。高い床・低い床は、ふつうに歩ける所だけ
+        d[j] = d[i] + 1; q.push(j);
+      }
+    }
+    return (m._hallDist[sh.side] = d);
+  },
+
+  /** 上の階にいるとき：下の階の子が、気づいて大階段へ向かい、上ってくる */
+  castleClimbersTurn(L) {
+    const below = this.castleBelow();
+    if (!below) return;
+    const X = CASTLE_LEVEL.cross;
+    const m = below.map;
+    const hero = this.hero;
+    const c = this.combat;
+    const alive = below.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.watchPost && !u.boss && u.decoyOf == null);
+    const climbing = alive.filter((u) => u.castleClimb);
+    if (climbing.length < X.maxClimbers && (L.climbed ?? 0) < X.perVisit && this.turnCount - (L.climbAt ?? -99) >= X.climbGap && Math.random() < X.climbChance) {
+      const cand = alive.filter((u) => !u.castleClimb && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= X.climbRange);
+      const u = cand[Math.floor(Math.random() * cand.length)];
+      const sh = u ? [...L.halls].filter((h) => this.castleHallDist(m, h)[u.ty * m.w + u.tx] >= 0)
+        .sort((a, b) => this.castleHallDist(m, a)[u.ty * m.w + u.tx] - this.castleHallDist(m, b)[u.ty * m.w + u.tx])[0] : null;
+      if (u && sh) {
+        u.castleClimb = { side: sh.side, stairs: X.stairTurns };
+        L.climbAt = this.turnCount;
+        climbing.push(u);
+        c.emit?.('log', 'girlNote', { text: `吹き抜けの下で、${u.name}がこちらを見上げた。……${sh.side === 'west' ? '西' : '東'}の大階段のほうへ歩いていく` });
+      }
+    }
+    for (const u of climbing) {
+      const sh = L.halls.find((h) => h.side === u.castleClimb.side);
+      const d = sh ? this.castleHallDist(m, sh) : null;
+      if (!d) { delete u.castleClimb; continue; }
+      const here = d[u.ty * m.w + u.tx];
+      if (here < 0) { delete u.castleClimb; continue; }
+      if (here <= 1) {   // 踊り場に着いた：段を上る（見えないところで、stairTurns 手）
+        if ((u.castleClimb.stairs -= 1) > 0) continue;
+        this.castleClimbArrive(u, sh, below);
+        continue;
+      }
+      // 1 歩ずつ、階段の下へ。ほかの子にふさがれて 2 手つづいたら、すり抜ける（入り口は幅 5 しかない）
+      const squeeze = (u.castleClimb.stuck ?? 0) >= 2;
+      let best = null;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = u.tx + dx; const ny = u.ty + dy; const j = ny * m.w + nx;
+        if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= m.w || ny >= m.h || d[j] < 0 || d[j] >= here) continue;
+        if (!squeeze && below.units.some((o) => o !== u && o.hp > 0 && o.tx === nx && o.ty === ny)) continue;
+        if (!best || d[j] < best.d) best = { x: nx, y: ny, d: d[j] };
+      }
+      if (!best) { u.castleClimb.stuck = (u.castleClimb.stuck ?? 0) + 1; continue; }
+      u.castleClimb.stuck = 0;
+      u.fromX = u.tx; u.fromY = u.ty;
+      u.setDir?.(best.x - u.tx, best.y - u.ty);
+      u.tx = best.x; u.ty = best.y;
+    }
+  },
+
+  /** 下の階の子が、大階段を上りきって、この階に来た */
+  castleClimbArrive(u, sh, below) {
+    const L = this.castleLv;
+    const spot = this.castleFreeNear(sh.cx, sh.yTop, null, true);
+    if (!spot) return;
+    const i = below.units.indexOf(u);
+    if (i >= 0) below.units.splice(i, 1);
+    delete u.castleClimb;
+    u.tx = spot.x; u.ty = spot.y; u.fromX = spot.x; u.fromY = spot.y;
+    u.lured = true;
+    u.castleCrossed = 'climb';
+    this.units.push(u);
+    L.climbed = (L.climbed ?? 0) + 1;
+    const c = this.combat;
+    c.skillSay?.(u, CROSS_LINES.climb[Math.floor(Math.random() * CROSS_LINES.climb.length)], 2.6);
+    c.emit?.('log', 'girlNote', { text: `${u.name}が、${sh.side === 'west' ? '西' : '東'}の大階段を上ってきた。追いかけてきたらしい` });
+    c.emit?.('se', { id: 'soleStep', gain: 0.7 });
+  },
+
+  /** 下の階にいるとき：吹き抜けの真下に立つと、上の階の縁にいる子が、飛び降りてくる（上の階を、もう見てあるときだけ） */
+  castleDropTurn(L) {
+    const X = CASTLE_LEVEL.cross;
+    const run = this.save.currentRun;
+    const up = this.castleCache?.[run.floor + 1];
+    const hero = this.hero;
+    if (!up || up.f.map.decoAt(hero.tx, hero.ty) !== DECO.VOID) return;
+    if ((L.dropped ?? 0) >= X.perVisit || this.turnCount - (L.dropAt ?? -99) < X.dropGap || Math.random() >= X.dropChance) return;
+    const cand = up.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.watchPost && !u.boss && u.decoyOf == null && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= X.dropRange);
+    const u = cand[Math.floor(Math.random() * cand.length)];
+    const spot = u ? this.castleFreeNear(hero.tx, hero.ty) : null;
+    if (!u || !spot) return;
+    up.units.splice(up.units.indexOf(u), 1);
+    u.tx = spot.x; u.ty = spot.y; u.fromX = spot.x; u.fromY = spot.y;
+    u.lured = true;
+    u.castleCrossed = 'drop';
+    u.setDir?.(hero.tx - u.tx, hero.ty - u.ty);
+    this.units.push(u);
+    L.dropped = (L.dropped ?? 0) + 1;
+    L.dropAt = this.turnCount;
+    const c = this.combat;
+    c.skillSay?.(u, CROSS_LINES.drop[Math.floor(Math.random() * CROSS_LINES.drop.length)], 2.6);
+    const b = c.body?.(u);
+    if (b) c.fx?.({ type: 'burst', x: b.x, y: b.y - 10, shapes: ['heart'], colors: ['#ff4fa3', '#ff9fd0', '#ffffff'], count: 18, speed: [40, 150], size: [4, 8], life: 0.9, glow: true });
+    c.emit?.('log', 'girlNote', { text: `真上の吹き抜けから、${u.name}が飛び降りてきた` });
+    c.emit?.('se', { id: 'pafuBounce', gain: 0.8 });
+  },
+
   /** 見張り：大階段ごとに 1 人（階段の下の踊り場）。片方は、もっと強い */
   castleSpawnWatchers(halls) {
     const W = CASTLE_LEVEL.watch;
@@ -122,18 +251,19 @@ export const castleLevelMethods = {
       const g = { x: sh.cx, y: sh.yBot, side: sh.side };
       const spot = this.castleFreeNear(g.x, g.y, null, true);
       if (!spot) return;
-      let sp = null;
-      for (let k = 0; k < 10; k++) { sp = this.randomSpecies(); if (ENEMIES_BY_ID[sp]?.strong && !ENEMIES_BY_ID[sp]?.boss) break; }
+      const strong = i === strongI;
+      // 見張りの子は、地図ごとに決まっている（data/castleCast.js の watchers [ふつう, もっと強い]）
+      let sp = CASTLE_CAST[this.brothelVariant?.id]?.watchers?.[strong ? 1 : 0] ?? null;
+      if (!ENEMIES_BY_ID[sp]) sp = this.randomSpecies();
       if (!sp || ENEMIES_BY_ID[sp]?.boss) return;
       const u = this.spawnEnemy(sp, spot.x, spot.y);
       if (!u) return;
-      const strong = i === strongI;
       u.level += W.levelAdd + (strong ? W.strongLevelAdd : 0);
       this.combat.makeElite?.(u);
       if (strong) this.combat.addEliteTrait?.(u);
       u.maxHp = Math.round(u.maxHp * (strong ? W.strongHpMul : W.hpMul));
       u.hp = u.maxHp;
-      u.name = `見張り・${u.name}`;
+      u.name = `${strong && this.brothelVariant?.vip ? '重臣' : '見張り'}・${u.name}`;   // 寝室の回廊の強いほうは、城の重臣
       u.watchPost = { x: g.x, y: g.y, side: g.side, strong };
       u.setDir?.(0, 1);
     });
