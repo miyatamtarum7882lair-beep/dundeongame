@@ -1317,6 +1317,174 @@ export const GIRL_COMBOS = [
     finish: '居残り、おしまい。……明日も、残ってもらいますね',
     chant: ['復習です', '違反♡', 'えいっ！'],
     fx: [{ at: 'start', do: 'cage', hp: 5, turns: 8, drain: 0.02 }, { do: 'meter', key: 'prefect.violation', n: 1, max: 9 }, { do: 'web', who: 2, points: 3 }, W('hand'), W('tempt', 7), ST('handLed', 3)]
+  }),
+  // ================= ステージごとのゲストとの組（2026-12-05。data/stageGuests.js・docs/final-girls/stage-guests.md） =================
+  //   guest：その組が「ゲストの組」として出るステージ。そのステージの子 ＋ ほかのステージから来た子。invite を高めにして、そろいやすく
+  // ---- 迷宮（ステージ 1）：深いところから、下見に来た子 ----
+  P({
+    id: 'firstPractice', guest: 'dungeon', members: ['bustSuccubus', 'traineeSuccubus'], name: '先輩サキュバスの実習', attr: 'bust', shapes: ['heart', 'star'], show: 'firstPractice',
+    ai: 'guard', climax: true, invite: 0.5, syn: ['guard', 'soft'],
+    intro: ['はい、今日の実習台は、この子よ。……よく見ててね', 'は、はいっ先輩！ ……よろしくお願いします、実習台さん♡'],
+    texts: ['ここよ♡', 'こ、ここですか？', 'むにゅ♡', 'じょうず♡', 'もっと押しつけて', 'えいっ♡', '実習台さん、がんばって'],
+    finish: '実習、合格♡ ……実習台さんのおかげね',
+    chant: ['ここよ♡', 'えいっ♡', 'むにゅ♡'],
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.3 }, { do: 'web', who: 1, points: 2 }, W('bust'), ST('limp', 3)],
+    mark: '実習台の癖',
+    event: {
+      title: '実習台',
+      see: '「胸はね、こうやって、顔ごと包むの。……はい、やってみて」',
+      tease: ['先輩の大きな胸に、顔をうずめられたまま、後輩の手が、ぎこちなく胸をなぞる', '「先輩、この人、ぴくってしました！」「そう、そこが弱いところ。ノートに書いておきなさい」', '「実習台さん、もうちょっとだけ、がまんしててくださいね……合格したいので♡」'],
+      peak: '「「はい、実習、合格♡」」',
+      after: '「次の実習も、あなたにお願いするね」',
+      fx: [{ do: 'spill', n: 2 }, W('bust', 21)]
+    }
+  }),
+  P({
+    id: 'maidTraining', guest: 'dungeon', members: ['jitoMaid', 'nekoMaid'], name: '新人メイドの研修', attr: 'hand', shapes: ['paw', 'heart'], show: 'maidTraining',
+    ai: 'herd', climax: false, invite: 0.5, syn: ['hunt', 'mend'],
+    intro: ['……新人。ご主人さまの、お世話のしかた。見てて', 'はいにゃ、先輩！ ご主人さま、おとなしくしててくださいにゃ♡'],
+    texts: ['……こう', 'こうですかにゃ？', '……ちがう', 'ふきふき♡', 'にゃ♡', '……よし', 'ご主人さま、じっとして'],
+    finish: '……研修、おしまい。ご主人さま、新人に甘いですね',
+    chant: ['……こう', 'にゃ♡', '……よし'],
+    fx: [{ at: 'start', do: 'status', id: 'handLed', turns: 3 }, W('hand'), ST('dependent', 3)]
+  }),
+  P({
+    id: 'collarDelivery', guest: 'dungeon', members: ['kissDevil', 'collarImp'], name: 'お城からの首輪', attr: 'mouth', shapes: ['lips', 'heart'], show: 'collarDelivery',
+    ai: 'bait', climax: true, invite: 0.5, syn: ['breath', 'hunt'],
+    intro: ['ちゅっ♡ ……ねえ、お城から、プレゼントが来てるよ', 'お届けものでーす♡ ……サイズ、ぴったりだと思うよ'],
+    texts: ['ちゅっ♡', 'かちっ♡', 'ほら、つけて', 'ちゅ……♡', '似合う♡', 'お城で待ってるって', 'ぺっと♡'],
+    finish: 'キスしてるあいだに、首輪、ついちゃったね♡ ……お城で待ってるって',
+    chant: ['ちゅっ♡', 'かちっ♡', 'ぺっと♡'],
+    fx: [{ at: 'start', do: 'gear', who: 1, id: 'petCollar' }, W('mouth'), ST('charmed', 2)],
+    mark: '首輪の口づけ癖',
+    event: {
+      title: '首輪の試着',
+      see: '「キスで、気をそらしてるうちに……はい、かちっ♡」',
+      tease: ['小悪魔の唇が、何度も何度も、首すじと唇を行き来する', 'そのあいだに、首のまわりで、冷たい輪が、かちりと閉じる', '「ほら、首輪つけたまま、キスされてる。……お城の子たちに、見せたいなあ」'],
+      peak: '「「はい、お届け、完了♡」」',
+      after: '「首輪、外しちゃだめだよ。……お城で、ちゃんと確かめるから」',
+      fx: [W('mouth', 21), { do: 'web', who: 1, points: 2 }]
+    }
+  }),
+  // ---- 草原（ステージ 2）：野原へ、遊びに来た子 ----
+  P({
+    id: 'meadowNap', guest: 'meadow', members: ['thighBunny', 'clingBunny'], name: '草むらのひざまくら', attr: 'hip', shapes: ['petal', 'heart'], show: 'meadowNap',
+    ai: 'pincer', climax: false, invite: 0.5, syn: ['soft', 'pincer'],
+    intro: ['おひるね、しよ♡ ……ふともも、空いてるよ', 'じゃあ、わたしは横から……ぎゅーってする♡'],
+    texts: ['むちっ♡', 'ぎゅー♡', 'おひるね♡', 'すりすり', 'あったかい♡', 'はなれないよ', 'ねんね♡'],
+    finish: 'ひざまくらと、くっつき……もう、起き上がれないね♡',
+    chant: ['むちっ♡', 'ぎゅー♡', 'ねんね♡'],
+    fx: [{ at: 'start', do: 'status', id: 'dreamFog', turns: 2 }, W('hip'), ST('limp', 3)]
+  }),
+  P({
+    id: 'pastureMilk', guest: 'meadow', members: ['bustOnee', 'milkMama'], name: '牧場のミルクのみ', attr: 'bust', shapes: ['drop', 'heart'], show: 'pastureMilk',
+    ai: 'guard', climax: true, invite: 0.5, syn: ['soft', 'mend'],
+    intro: ['お外で飲むミルクは、おいしいのよ。……ほら、こっち', 'お屋敷から、しぼりたてを持ってきたの。……甘えていいのよ'],
+    texts: ['ごくごく♡', 'むにゅ♡', 'あーん♡', 'よしよし', 'もっと飲んで', 'おかわり♡', 'お日さま、きもちいいね'],
+    finish: '草の上で、ミルクと胸に挟まれて……すっかり、赤ちゃんね♡',
+    chant: ['あーん♡', 'むにゅ♡', 'ごくごく♡'],
+    fx: [{ at: 'start', do: 'shrink', turns: 3 }, W('bust'), ST('dependent', 3)],
+    mark: '牧場のミルク癖',
+    event: {
+      title: '草の上の授乳',
+      see: '「シートを敷いて……はい、お姉さんたちのあいだに、ごろん」',
+      tease: ['ふたつの大きな胸に、右と左から、顔をはさまれる', '「ミルク、こぼれてるわよ。……あらあら、下のほうまで」', '「赤ちゃんは、がまんしなくていいの。……お日さまの下で、ぜんぶ出しちゃいなさい」'],
+      peak: '「「はい、ごくん……♡ じょうずに出せたね」」',
+      after: '「また、ピクニックしましょうね。……今度は、もっと遠くまで」',
+      fx: [{ do: 'spill', n: 2 }, W('bust', 21)]
+    }
+  }),
+  P({
+    id: 'grassSecret', guest: 'meadow', members: ['soleImp', 'hushCat'], name: '草むらのないしょ', attr: 'foot', shapes: ['paw', 'petal'], show: 'grassSecret',
+    ai: 'ambush', climax: false, invite: 0.5, syn: ['hunt', 'breath'],
+    intro: ['しーっ……草むらの中なら、だれにも見えないよ', 'あしのうら、こっち♡ ……ないしょで、ふみふみしてあげる'],
+    texts: ['しーっ♡', 'ふみふみ', 'くちゅ♡', 'ないしょね', 'ぐりぐり♡', '声、がまん', 'にゃ♡'],
+    finish: '草むらの中で、ないしょで……もう、くせになっちゃったね♡',
+    chant: ['しーっ♡', 'ふみふみ', 'ないしょ♡'],
+    fx: [{ at: 'start', do: 'earLock', who: 1 }, W('foot'), W('ear', 7), ST('footTamed', 3)]
+  }),
+  // ---- 繁華街（ステージ 3）：夜の街に、出稼ぎに来た子 ----
+  P({
+    id: 'streetBell', guest: 'district', members: ['kissBunny', 'bellGirl'], name: '客引きの鈴', attr: 'mouth', shapes: ['lips', 'star'], show: 'streetBell',
+    ai: 'bait', climax: true, invite: 0.5, syn: ['breath', 'gaze'],
+    intro: ['ちゅっ♡ ……おにいさん、寄ってって♡', 'ちりんっ♡ ……一名さま、ごあんなーい♡'],
+    texts: ['ちゅっ♡', 'ちりん♡', '寄ってって', 'こっちこっち♡', 'ちりりん♡', 'ちゅ♡', 'ごあんない♡'],
+    finish: 'キスと鈴に引かれて……お店の奥まで、来ちゃったね♡',
+    chant: ['ちゅっ♡', 'ちりん♡', 'ごあんない♡'],
+    fx: [{ at: 'start', do: 'gear', who: 1, id: 'bellCollar' }, { do: 'lure', who: 0 }, W('mouth'), W('tempt', 7), ST('charmed', 2)],
+    mark: '客引きの鈴癖',
+    event: {
+      title: '一名さま、ごあんない',
+      see: '「投げキッスで、足を止めて……鈴で、お店の奥まで♡」',
+      tease: ['ネオンの下で、バニーの投げキッスが、何度も唇に届く', 'ちりん、ちりん……首の鈴が鳴るたびに、足が、勝手にお店のほうへ', '「お代は、経験値でいいよ♡ ……ほら、もう払う準備、できてるね」'],
+      peak: '「「ちりんっ♡ ……お会計でーす♡」」',
+      after: '「また来てね♡ ……鈴の音がしたら、思い出して」',
+      fx: [W('mouth', 21), W('tempt', 14)]
+    }
+  }),
+  P({
+    id: 'pocketPlead', guest: 'district', members: ['pleadBunny', 'pirate'], name: 'おねだりの身ぐるみ', attr: 'hand', shapes: ['heart', 'star'], show: 'pocketPlead',
+    ai: 'pincer', climax: false, invite: 0.5, syn: ['pincer', 'power'],
+    intro: ['ねえ、お願い……ちょっとだけ、ちょうだい？', 'へへっ、そのあいだに……財布は、いただきだよ'],
+    texts: ['お願い♡', 'ちょうだい♡', 'いただき', 'ちゃりん♡', 'もうちょっと', 'へへっ', 'ありがと♡'],
+    finish: 'おねだりに見とれてるあいだに、すっからかん♡',
+    chant: ['お願い♡', 'いただき', 'ちゃりん♡'],
+    fx: [{ do: 'steal', goldPct: 0.15 }, W('hand'), W('tempt', 7), ST('handLed', 3)]
+  }),
+  P({
+    id: 'lastTrain', guest: 'district', members: ['clingBunny', 'crowdOnee'], name: '終電の満員', attr: 'bust', shapes: ['heart', 'dot'], show: 'lastTrain',
+    ai: 'herd', climax: true, invite: 0.5, syn: ['pincer', 'soft'],
+    intro: ['きゃっ……揺れるね。……くっついちゃうけど、いい？', '満員だから、しかたないわよね。……ほら、押されちゃう♡'],
+    texts: ['ぎゅう♡', 'むにゅ', 'ごめんね♡', '揺れるね', '動けないね', 'もっと奥へ', 'ぎゅうぎゅう♡'],
+    finish: '終電の満員で、前も後ろも……降りる駅、過ぎちゃったね♡',
+    chant: ['ぎゅう♡', 'むにゅ', '揺れるね'],
+    fx: [{ at: 'start', do: 'cage', hp: 4, turns: 6, drain: 0.025 }, W('bust'), W('crowd', 7), ST('limp', 3)],
+    mark: '満員の押しつけ癖',
+    event: {
+      title: '降りられない終電',
+      see: '「前から、くっつきバニー。後ろから、満員のお姉さん。……動けないわね」',
+      tease: ['電車が揺れるたびに、前の胸と、後ろの胸に、交互に押しつぶされる', '「声、出しちゃだめよ。……まわり、みんな見てるんだから」', '「つぎの駅まで、がまんできる？ ……あら、もう無理そう」'],
+      peak: '「「はい、終点……♡ 出ちゃったね」」',
+      after: '「明日の終電も、同じ車両でね」',
+      fx: [{ do: 'spill', n: 2 }, W('crowd', 14), W('bust', 14)]
+    }
+  }),
+  // ---- 淫魔城（ステージ 5）：城に召し上げられた子 ----
+  P({
+    id: 'collarHandover', guest: 'brothel', members: ['collarImp', 'tamer'], name: '首輪の引き渡し', attr: 'hand', shapes: ['paw', 'heart'], show: 'collarHandover',
+    ai: 'herd', climax: false, invite: 0.5, syn: ['hunt', 'guard'],
+    intro: ['お屋敷から来たトレーナーさんに、引き渡しまーす♡', 'はい、受け取りました。……しつけは、ここからよ'],
+    texts: ['おすわり', 'かちっ♡', 'お手', 'いい子', 'ぐいっ♡', 'まて', 'よし♡'],
+    finish: '首輪ごと、引き渡されちゃったね。……新しいご主人さまに、ごあいさつ♡',
+    chant: ['おすわり', 'かちっ♡', 'よし♡'],
+    fx: [{ at: 'start', do: 'gear', who: 0, id: 'petCollar' }, W('hand'), ST('footTamed', 3), ST('dependent', 3)]
+  }),
+  P({
+    id: 'veiledConfession', guest: 'brothel', members: ['fallingAngel', 'maskedNun'], name: '仮面の告解', attr: 'mouth', shapes: ['cross', 'heart'], show: 'veiledConfession',
+    ai: 'guard', climax: true, invite: 0.5, syn: ['guard', 'breath'],
+    intro: ['わたし……まだ、堕ちきってないの。……一緒に、祈って？', '……告解なさい。堕ちかけの天使と、ふたりで聞きます'],
+    texts: ['……告白を', 'ゆるして♡', 'ちゅ……', 'もっと話して', '……罪です', 'いっしょに堕ちよ', 'アーメン♡'],
+    finish: '告解のたびに、ふたりで堕ちていく……罪は、ぜんぶ、あなたのせい♡',
+    chant: ['……告白を', 'ゆるして♡', 'アーメン♡'],
+    fx: [{ at: 'start', do: 'earLock', who: 1 }, W('mouth'), W('ear', 7), ST('weakExposed', 3)],
+    mark: '仮面の告解癖',
+    event: {
+      title: '告解室の、ふたり',
+      see: '「格子の向こうに、仮面のシスター。……となりに、堕ちかけの天使」',
+      tease: ['仮面のシスターの唇が、格子ごしに、耳もとで「罪を」とささやく', '堕ちかけの天使が、羽で目をふさぎながら、そっと唇を重ねる', '「告白するたびに、わたしの羽、黒くなるの。……あなたのせいよ？」'],
+      peak: '「「……ゆるします♡」」',
+      after: '「また、告解にいらっしゃい。……罪が、たまったころに」',
+      fx: [W('mouth', 21), W('ear', 14)]
+    }
+  }),
+  P({
+    id: 'shrinkLesson', guest: 'brothel', members: ['seniorWitch', 'shrinkWitch'], name: 'ちいさくする補習', attr: 'hand', shapes: ['star', 'heart'], show: 'shrinkLesson',
+    ai: 'guard', climax: false, invite: 0.5, syn: ['guard', 'mend'],
+    intro: ['今日は、外部の先生に来ていただきました。……ちいさくする魔法です', 'ふふ、よろしくね。……さあ、ちいさくなろうか'],
+    texts: ['ちいさく♡', 'はい、ここ', 'もっと♡', '手のひらサイズ', 'よく見て', '復習よ', 'かわいい♡'],
+    finish: '補習、おしまい。……手のひらの上で、よくがんばったわね♡',
+    chant: ['ちいさく♡', 'はい、ここ', '復習よ'],
+    fx: [{ at: 'start', do: 'shrink', turns: 5 }, { at: 'hit', do: 'spill', n: 1, chance: 0.3 }, W('hand'), ST('weakExposed', 3)]
   })
 ];
 

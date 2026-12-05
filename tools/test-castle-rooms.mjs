@@ -27,7 +27,7 @@ for (const [room, list] of Object.entries(CASTLE_FAVORITES)) for (const id of li
 const COMBO = Object.fromEntries(GIRL_COMBOS.map((c) => [c.id, c]));
 for (const [room, list] of Object.entries(CASTLE_COMBOS)) {
   assert.ok(CASTLE_ROOM_COMBO[room], `${room}：地の利がある`);
-  for (const id of list) assert.ok(COMBO[id]?.members.every((m) => ENEMIES_BY_ID[m]?.stage === 5), `${room}：${id} は淫魔城の組`);
+  for (const id of list) assert.ok(COMBO[id]?.guest === 'brothel' || COMBO[id]?.members.every((m) => ENEMIES_BY_ID[m]?.stage === 5), `${room}：${id} は淫魔城の組（か、城のゲストとの組）`);
 }
 assert.ok(FORCED_GEAR.pageCostume, '小姓の衣装（付けられ物）');
 
@@ -188,7 +188,7 @@ const girlNear = (t, x, y, id = 'queenSucc') => {
   t.c.castleTurn();
   assert.equal(t.run.castleTank, tank, '台から離れたら、搾られない');
 }
-// 肉の回廊：肉の壁のとなりで、我慢が削れる
+// 肉の回廊：肉の壁のとなりで、濃くなる（我慢は削れない。2026-12-05）
 {
   const t = setup('fleshDepths');
   t.exp.units = t.exp.units.filter((u) => u.kind !== 'enemy');
@@ -204,8 +204,10 @@ const girlNear = (t, x, y, id = 'queenSucc') => {
   assert.ok(spot, '肉の壁のとなり');
   t.hero.moveTo(spot.x, spot.y);
   t.c.hs.mp = 50000;
-  t.c.castleTurn();
-  assert.ok(t.c.hs.mp < 50000, '肉の壁に揉まれて、我慢が削れる');
+  const d0 = t.run.expDensity ?? 0;
+  for (let i = 0; i < 5; i++) t.c.castleTurn();
+  assert.equal(t.c.hs.mp, 50000, '肉の壁のそばにいても、我慢は減り続けない');
+  assert.ok((t.run.expDensity ?? 0) > d0, '肉の壁に揉まれて、濃くなる');
 }
 // 嬌声の寝所：声に聞き入る（くじ 0 で必ず）
 {

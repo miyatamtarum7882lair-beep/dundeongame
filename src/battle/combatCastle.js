@@ -366,11 +366,9 @@ export const castleMethods = {
     const hero = ex.hero;
     const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => ex.map.tileAt(hero.tx + dx, hero.ty + dy) === TILE.WALL);
     if (!near) return;
-    const cut = Math.min(this.mpRoom(), this.afterglowCut(Math.round(this.hs.maxMp * (C.fleshMp ?? 0.015))));
-    if (cut > 0) this.hs.mp -= cut;
+    // 2026-12-05：我慢は削らない（いるだけで我慢が減り続けるのをやめた）。壁に揉まれて、経験値が濃くなるだけ
     this.addDensity?.(C.fleshDensity ?? 6);
     const hb = this.body(hero);
-    if (cut > 0) this.fx({ type: 'damage', delay: 0.1, x: hb.x, y: this.head(hero).y - 30, text: `我慢 -${cut}`, style: 'mp' });
     if ((ex.turnCount ?? 0) % 3 === 0) {
       this.fx({ type: 'burst', x: hb.x, y: hb.y - 20, shapes: ['dot', 'heart'], colors: ['#ff6f9a', '#ffd6e4'], count: 8, speed: [20, 60], size: [3, 5], life: 0.7 });
       this.emit('se', { id: 'fleshPulse', gain: 0.5 });

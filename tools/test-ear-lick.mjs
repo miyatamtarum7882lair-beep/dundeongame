@@ -8,6 +8,8 @@ import { charmAttrsOf } from '../src/data/charmAttrs.js';
 import { GIRL_KITS } from '../src/battle/girls/index.js';
 import { weakPct } from '../src/battle/weakness.js';
 import { earLickRealtime, lickDeep } from '../src/battle/girls/stage4/earLick.js';
+import { EAR_LICKERS } from '../src/data/earLickers.js';
+import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 
 const K = GIRL_KITS.brattyMaid;
 const L = B.girls.brattyMaid.kit.lick;
@@ -160,5 +162,17 @@ for (const sp of ['smugAngel', 'kissDevil', 'twinDevil']) {
   // 途切れると、段は 0 から
   long.t.c.bmLick = null;
   assert.equal(lickDeep(long.t.c), 0);
+}
+// 2026-12-05：耳舐め魔法を使う子が増えた。どの子も、詠唱 → なめる → 我慢が削れる。台詞がそろっている
+for (const [id, D] of Object.entries(EAR_LICKERS)) {
+  assert.ok(ENEMIES_BY_ID[id], id + ' がいる');
+  if (id !== 'brattyMaid') for (const k of ['lickCast', 'lick', 'lickMiss', 'lickBreak', 'earClimax']) assert.ok(D.lines?.[k]?.length, id + '：' + k + ' の台詞');
+  const t = setup(id);
+  const cfg = { ...L, ...D.lick };
+  run(t, cfg.recastSec + cfg.aimSec + 0.4);
+  assert.equal(t.c.bmLick?.phase, 'lick', id + '：なめてくる');
+  const mp0 = t.c.hs.mp;
+  run(t, 5);
+  assert.ok(t.c.hs.mp < mp0, id + '：我慢が削れる');
 }
 console.log('ear lick: ok');

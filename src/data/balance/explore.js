@@ -293,7 +293,7 @@ export const EXPLORE = {
         deskDensity: 40, deskLure: 2,                             // 教室の机：座ると、補習（1 ターン動けない）
         altarTurns: 3,                                            // 礼拝堂の祭壇：弱みをさらされる
         bathDensity: 6, incenseDensity: 10,                       // 浴場・魔香の間：いるだけで、経験値が濃くなる（毎ターン）
-        fleshMp: 0.015, fleshDensity: 6, fleshStick: 0.12,        // 肉の回廊：肉の壁のとなりで揉まれる（我慢）・肉の床に足が沈む（確率）
+        fleshDensity: 6, fleshStick: 0.12,        // 肉の回廊：肉の壁のとなりで揉まれる（濃くなる。我慢は削らない 2026-12-05）・肉の床に足が沈む（確率）
         wombDensity: 14, wombBeat: 3, coreDensity: 80, corePct: 6, // 胎内：毎ターン濃くなる・芯に触れると、どろどろに（1 つの階で 1 回）
         pumpTurns: 3, pumpRate: 0.5, pumpMp: 0.04, pumpLure: 3,   // 搾りの台：つながれて、毎ターン経験値を搾られる（城の蓄えになる）
         moanCharm: 0.25, moanDensity: 8, moanEvery: 4             // 嬌声の寝所：まわりの声で、見とれる・濃くなる

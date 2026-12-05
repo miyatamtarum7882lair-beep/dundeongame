@@ -4,6 +4,7 @@
 //   planned: まだ作っていないステージ（拠点では「準備中」と出す）
 import { ENEMIES_BY_ID } from './enemies.js';
 import { weakStageTo } from '../battle/weakness.js';
+import { STAGE_GUESTS } from './stageGuests.js';
 
 export const STAGES = [
   {
@@ -97,13 +98,16 @@ export function stageRoster(stageId) {
 }
 
 /**
- * ほかのエリアから迷いこむ子（2026-11-23）：自分のステージの子がいるステージ（1・2）にだけ。ボスは来ない。
+ * ほかのエリアから迷いこむ子（2026-11-23）：自分のステージの子がいるステージにだけ。ボスは来ない。2026-12-05：ステージごとに決めた子（data/stageGuests.js）
  *   ほかのステージの子で、ステージの番号が違う子
  */
 export function stageGuests(stageId) {
   const no = STAGES_BY_ID[stageId]?.no ?? 1;
   const all = Object.values(ENEMIES_BY_ID);
   if (!all.some((e) => (e.stage ?? 1) === no)) return new Set();
+  // 2026-12-05：ステージごとに決めたゲスト（data/stageGuests.js）。決めていなければ、前のとおり（ステージ 1・2 の子）
+  const set = STAGE_GUESTS[stageId]?.girls;
+  if (set) return new Set(set.filter((id) => ENEMIES_BY_ID[id] && (ENEMIES_BY_ID[id].stage ?? 1) !== no && !ENEMIES_BY_ID[id].boss && !ENEMIES_BY_ID[id].npcOnly));
   return new Set(all.filter((e) => (e.stage ?? 1) !== no && !e.boss && !e.npcOnly && !e.cloneSpawn && (e.stage ?? 1) <= 2).map((e) => e.id));
 }
 

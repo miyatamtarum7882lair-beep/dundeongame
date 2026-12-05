@@ -223,7 +223,9 @@ export const enemySynergyMethods = {
     const tried = new Set();
     for (const e of enemies) {
       if (groups >= G.maxPerFloor) break;
-      for (const E of combosWith(e.speciesId)) {
+      // 2026-12-05：そのステージのゲストとの組（data/stageGuests.js）を先に試す
+      const stageId = this.save.currentRun?.stageId;
+      for (const E of [...combosWith(e.speciesId)].sort((x, y) => (y.guest === stageId) - (x.guest === stageId))) {
         if (groups >= G.maxPerFloor || tried.has(E.id)) continue;
         tried.add(E.id);
         const here = new Set(this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0).map((u) => u.speciesId));

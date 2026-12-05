@@ -89,6 +89,7 @@ import { trapHarvestMethods } from './combatTrapHarvest.js';
 import { mansionMethods } from './combatMansion.js';
 import { castleMethods } from './combatCastle.js';
 import { tetherMethods } from './combatTether.js';
+import { teaseMethods } from './combatTease.js';
 import { drainSlimeMethods } from './combatDrainSlime.js';
 import { cellarMethods } from './combatCellar.js';
 import { magicMethods } from './combatMagic.js';
@@ -503,6 +504,7 @@ export class Combat extends Emitter {
     this.comboTurn?.();     // 女の子の組：ハートの檻・嫉妬・「♥組」の札（combatGirlCombo.js）
     this.girlEach('turnEnd');   // 女の子ごとのしくみ（battle/girls/*.js）
     earLickTurnEnd(this);   // 遠隔耳舐め：耳とろけが戻る（2026-12-03。だれが使っても）
+    this.teaseTurn?.();   // すき・真面目な子・思い出の上書き・約束・おねだり（2026-12-05。combatTease.js）
     this.releaseTurn();   // 暴発のあと：出しきりの誘い・負けぐせのある子の誘い（combatRelease.js）
     this.aftermathTurn();   // 勇者の力の印が、薄れていく（combatAftermath.js）
     this.spillPickTurn();   // 踏みこぼし：女の子が、こぼれ経験値を拾う（combatSpill.js）
@@ -553,6 +555,7 @@ mixin(Combat,
   mansionMethods,
   castleMethods,
   tetherMethods,
+  teaseMethods,
   drainSlimeMethods,
   cellarMethods,
   magicMethods,

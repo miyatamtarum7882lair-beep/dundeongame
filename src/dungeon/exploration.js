@@ -181,6 +181,7 @@ export class Exploration extends Emitter {
         if (s.role) { u.dojoRole = s.role; u.dojoPack = s.pack; }         // 道場の先輩と後輩
       }
       this.combat.synergyInvite?.();   // 組み合わせの相方が、一緒に出てくる（相乗効果）
+      this.combat.teaseFloorStart?.();   // 話してしまった階段で待ちかまえる・飼い主のあいさつ（2026-12-05。combatTease.js）
       this.lastPlannedEnemies = gen.enemySpawns.length;
       this.trimFloorEnemies(gen.enemySpawns.length, gen.brothel ? new Set(gen.brothel.doors.map((d) => d.room)) : null);   // 大娼館：扉のある部屋の子（指名待ち・格子など）は帰さない
       this.floorSpawning = false;   // 相方が増えた分は、ほかの子を減らして、階の敵の数をそろえる
@@ -1302,6 +1303,7 @@ export class Exploration extends Emitter {
     if (rareOn(this.save, 'rareGuide') && !this.stairsRevealed && !this.arena) { this.revealStairs('guide'); return; }
     // 勇者のスキルウェブ「階段の気配」：段ごとに早く分かる
     const n = Math.max(20, Math.round((stageCfg(this.B, this.save.currentRun.stageId)?.revealStairsTurns ?? this.B.explore.revealStairsTurns * this.pressureMul())) - (this.B.explore.stairSensePer ?? 0) * (this.save.persistent.baseUpgrades?.stairSense ?? 0));
+    if ((this.stairsForgetUntil ?? 0) > this.floorTurns()) return;   // 香りで、階段の場所を忘れた（2026-12-05。combatTease.forgetHit）
     if (this.stairsRevealed || this.arena || !n || this.floorTurns() < n) return;
     this.revealStairs(n);
   }

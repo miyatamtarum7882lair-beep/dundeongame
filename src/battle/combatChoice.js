@@ -9,6 +9,7 @@ import { choiceFor, sceneLineFor } from '../data/enemyDialogue.js';
 import { CONDITIONS, STATUSES } from '../data/conditioning.js';
 import { recordChoice } from './skillEvolution.js';
 import { companionLureChoice, fallenRiteChoice } from '../data/companions.js';
+import { PLEDGE, DEAL, KEPT, SELL } from '../data/teaseIdeas.js';
 import { expScale } from './damage.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 
@@ -26,6 +27,19 @@ export const choiceMethods = {
       const L = B.companions?.lure ?? {};
       const name = this.companionLurePending?.name ?? '仲間';
       return { skill: `${name}が捕まった瞬間の、誘い`, resist: `振り払って、${name}を助けに向かう`, accept: `見とれて ${L.acceptTurns ?? 2} ターン動けない。そのあいだ、${name}は早く吸われ、穢れる`, deliberate: null, timeout: `答えないと、見とれたことになる（${L.timeoutTurns ?? 1} ターン）` };
+    }
+    if (skillId === 'keptAsk') {   // 勝っていたのに、負けにいく（2026-12-05。combatTease.js）
+      return { skill: 'あと一撃で倒せる子の、引き止め', resist: 'とどめを刺しにいく（何も起こらない）', accept: `${enemy.name}は元気になり、そのまま果てさせられる。この冒険のあいだ、あの子たちに飼われる（吸われる量 ×${KEPT.keptMul}）`, timeout: '答えないと、負けにいったことになる' };
+    }
+    if (skillId === 'sellAsk') {   // 仲間の居場所を売る（2026-12-05。combatTease.js）
+      return { skill: '話せば、イかせてもらえる', resist: `口をつぐむ：我慢が ${Math.round(SELL.resistMp * 100)}% 削れる`, accept: `ごほうびに果てさせられる。次の階では、${SELL.ambush} 人が階段で待ちかまえる（仲間がいれば、穢れも進む）`, timeout: '答えないと、話したことになる' };
+    }
+    if (skillId === 'pledgeAsk') {   // 二度と倒せなくなる約束（2026-12-05。combatTease.js）
+      return { skill: '果てる前の、確かめ', resist: `こらえる：我慢が ${Math.round(PLEDGE.resistMp * 100)}% 削れる`, accept: `経験値をこぼし、${enemy.name}の種類への攻撃が、ずっと ×${(1 - PLEDGE.per).toFixed(2)} ずつ弱くなる`, timeout: '答えないと、受け入れたことになる' };
+    }
+    if (skillId === 'dealAsk') {   // 寸止め中の、無茶なおねだり（2026-12-05。combatTease.js）
+      const g = this.dealPending?.gold ?? 0;
+      return { skill: '寸止め中の、おねだり', resist: `断る：すねて、我慢が ${Math.round(DEAL.resistMp * 100)}% 削れる`, accept: `${g > 0 ? `${g} G` : '経験値'}を渡す。返ってくるのは、我慢が少しだけ（${enemy.name}は強くなる）`, timeout: '答えないと、渡したことになる' };
     }
     if (skillId === 'fallenRite') {   // 献上を見せつけられる（2026-12-05。combatCompanionEvents.js）
       const R = B.companions?.events?.rite ?? {};
@@ -84,6 +98,10 @@ export const choiceMethods = {
   activeChoiceFor(speciesId, skillId) {
     if (skillId === 'releaseAsk') return releaseChoiceOf(speciesId);   // 出しきりの誘い（data/burstRelease.js）
     if (skillId === 'companionLure') return this.companionLurePending ? companionLureChoice(this.companionLurePending.name) : null;
+    if (skillId === 'keptAsk') return this.keptPending ? { skillId, intro: this.keptPending.intro, acceptLabel: KEPT.acceptLabel, resistLabel: KEPT.resistLabel, acceptLine: KEPT.acceptLine, resistLine: KEPT.resistLine, timeoutLine: KEPT.timeoutLine } : null;   // 2026-12-05
+    if (skillId === 'sellAsk') return this.sellPending ? { skillId, intro: this.sellPending.intro, acceptLabel: SELL.acceptLabel, resistLabel: SELL.resistLabel, acceptLine: SELL.acceptLine, resistLine: SELL.resistLine, timeoutLine: SELL.timeoutLine } : null;
+    if (skillId === 'pledgeAsk') return this.pledgePending ? { skillId, intro: this.pledgePending.intro, acceptLabel: PLEDGE.acceptLabel, resistLabel: PLEDGE.resistLabel, acceptLine: PLEDGE.acceptLine, resistLine: PLEDGE.resistLine, timeoutLine: PLEDGE.timeoutLine } : null;   // 2026-12-05
+    if (skillId === 'dealAsk') return this.dealPending ? { skillId, intro: this.dealPending.intro, acceptLabel: DEAL.acceptLabel, resistLabel: DEAL.resistLabel, acceptLine: DEAL.acceptLine, resistLine: DEAL.resistLine, timeoutLine: DEAL.timeoutLine } : null;
     if (skillId === 'fallenRite') return this.fallenRitePending ? fallenRiteChoice(this.fallenRitePending.name) : null;   // 献上を見せつけられる（2026-12-05）   // 仲間が捕まった瞬間の誘い（2026-12-03。combatCompanion.js）
     const list = this.B.temptation.choiceSkills;
     if (list && !list.includes(skillId)) return null;

@@ -25,6 +25,7 @@ export const heroMethods = {
     this.emit('anim', { unit: hero, tag: 'guard' });
     this.fx({ type: 'ring', x: b.x, y: b.y, r: 52 });
     this.emit('se', { id: 'tick', tx: hero.tx, ty: hero.ty });
+    this.guardTease?.();   // 我慢を見抜かれる・後ろから踏ん張りをほどかれる（2026-12-05。combatTease.js）
   },
 
   /** いま持っている武器（sword / fist / spear / bow / staff） */
@@ -51,7 +52,8 @@ export const heroMethods = {
     // 装飾品：先手の指輪（無傷の子）・狩人の徽章（エリート）・狂戦士の首飾り（MP が 3 割以下）
     const relicMul = (enemy.hp >= enemy.maxHp ? rel.firstStrike : 1) * (enemy.elite ? rel.eliteMul : 1) * (hs.mp <= hs.maxMp * 0.3 ? rel.lowMpAttack : 1)
       * (rareOn(this.save, 'rareBlade') ? B.rareSkills.bladeMul : 1)   // レアスキル「勇者の剣気」
-      * heroAttackUpMul(this.save, B, enemy);   // 勇者のウェブの外周：攻めの心得・レアスキル「先手の極意」
+      * heroAttackUpMul(this.save, B, enemy)
+      * (this.pledgeAttackMul?.(enemy) ?? 1);   // 二度と倒せなくなる約束（2026-12-05。combatTease.js）   // 勇者のウェブの外周：攻めの心得・レアスキル「先手の極意」
     const weak = Math.max(ATTACK_FLOOR, this.conditions.mult('attack'));   // 脱力：攻撃力が下がる（半分より下がらない）
     const power = attackPower(this.save, B) * mul * (1 - cut) * relicMul * weak * (B.weapons.rollMin + (1 - B.weapons.rollMin) * Math.random());
     // 杖は、触れてしまうことが無い
@@ -72,7 +74,8 @@ export const heroMethods = {
     if (girlMod) w10 = { ...(w10 ?? {}), ...girlMod, dodge: Boolean(w10?.dodge || girlMod.dodge), mul: (w10?.mul ?? 1) * (girlMod.mul ?? 1) };   // press（胸で止められた。2026-12-03 生意気なネコメイド）も渡す
     const pressed = Boolean(w10?.press);
     // 冒険者から吸い取った能力：盗賊の身のこなし（ひらりとかわす）・鉄壁（ダメージ半分）
-    const dodged = !touched && (Boolean(w10?.dodge) || pressed || (hasAbility(enemy, 'evasive') && Math.random() < B.fallenAbility.evasive.dodge) || this.eliteDodges(enemy));
+    const pleaded = !touched && !splash && Boolean(this.pleaStop?.(enemy));   // 甘えられて、剣を握る手が止まる（2026-12-05。combatTease.js）
+    const dodged = pleaded || !touched && (Boolean(w10?.dodge) || pressed || (hasAbility(enemy, 'evasive') && Math.random() < B.fallenAbility.evasive.dodge) || this.eliteDodges(enemy));
     // 見せつけ返し：構えている子を正面から叩こうとすると、手が止まる（combatCounter.js）
     const countered = !touched && !dodged && !splash && this.checkCounter(enemy);
     const wall = damageTakenMul(this, enemy) * this.charmBurnMul(enemy) * (countered ? B.counter.damageMul : 1) * (w10?.mul ?? 1);   // エリート・鉄壁・守護・目に焼き付いた子など
@@ -102,7 +105,7 @@ export const heroMethods = {
     this.fx({ type: 'sparks', delay: d + 0.05, x: b.x, y: b.y, color: '#fff0b8', count: weapon === 'fist' ? 10 : 6 });
     const td = weapon === 'bow' || weapon === 'staff' ? d + 0.24 : d + 0.06;
     if (touched) this.fx({ type: 'damage', delay: td, x: b.x, y: this.head(enemy).y, text: 'ふにっ♡', style: 'mp' });
-    else if (dodged) this.fx({ type: 'damage', delay: td, x: b.x, y: this.head(enemy).y, text: pressed ? 'むにゅっ♡' : w10?.kawarimi ? '丸太♡' : 'ひらり♡', style: pressed ? 'mp' : 'heal' });
+    else if (dodged) this.fx({ type: 'damage', delay: td, x: b.x, y: this.head(enemy).y, text: pleaded ? 'お願い♡' : pressed ? 'むにゅっ♡' : w10?.kawarimi ? '丸太♡' : 'ひらり♡', style: pressed ? 'mp' : 'heal' });
     else this.fx({ type: 'damage', delay: td, x: b.x, y: this.head(enemy).y, text: String(dmg), style: 'enemy' });
     if (!splash) {
       const se = { sword: 'slash', spear: 'slash', fist: 'thud', bow: 'bowShot', staff: 'staffShot' }[weapon] ?? 'slash';

@@ -137,7 +137,8 @@ export const girlMethods = {
   },
 
   girlDrainMul(e, skillId, flags) {
-    return (this.girlHook('drainMul', e, skillId, flags) ?? 1) * (this.burstHabitDrainMul?.(e) ?? 1) * this.webDrainMul(e, skillId) * (this.dirDrainMul?.(e) ?? 1);   // 得意な向きから（combatDirection.js）   // 負けぐせ：その子の技で吸われやすい
+    return (this.sukiDrainMul?.(e) ?? 1) * (this.learnedDrainMul?.(e, skillId) ?? 1) * (this.earnestDrainMul?.(e) ?? 1) * (this.keptDrainMul?.(e) ?? 1)   // 飼われている子も（2026-12-05）  // すき・覚えた技・煽られた真面目な子（2026-12-05。combatTease.js）
+      * (this.girlHook('drainMul', e, skillId, flags) ?? 1) * (this.burstHabitDrainMul?.(e) ?? 1) * this.webDrainMul(e, skillId) * (this.dirDrainMul?.(e) ?? 1);   // 得意な向きから（combatDirection.js）   // 負けぐせ：その子の技で吸われやすい
   },
 
   /** スキルウェブの汎用の効果：その技の吸う量（skillMul）・たまっていくものが多いほど（meterDrain） */

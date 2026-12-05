@@ -259,6 +259,10 @@ export const DISPLAY = {
     choiceSkills: [
       'releaseAsk',          // 暴発のあと：出しきりの誘い（combatRelease.js。どの子も）
       'companionLure',
+      'keptAsk',             // 勝っていたのに、負けにいく（2026-12-05。combatTease.js）
+      'sellAsk',             // 仲間の居場所を売る（2026-12-05）
+      'pledgeAsk',           // 二度と倒せなくなる約束（2026-12-05。combatTease.js）
+      'dealAsk',             // 寸止め中の、無茶なおねだり（2026-12-05）
       'fallenRite',          // 献上を見せつけられる（2026-12-05。combatCompanionEvents.js。主のサキュバスが）       // 仲間が捕まった瞬間の誘い（2026-12-03。combatCompanion.js。どの子も）
       'hthHame',             // お尻シーフ：イベント「お尻を追いかけて」の「許して～♡」
       'soleSalon',           // あしうら小悪魔：イベント「お花畑のあしうら按摩屋さん」の「寝ころんで？」

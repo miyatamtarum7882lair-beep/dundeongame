@@ -309,6 +309,7 @@ export const climaxMethods = {
       this.openClimaxPool();   // 絶頂した瞬間の濃さを、溜めにする（いちばん先に）
       this.climaxKindStart();  // 絶頂のしかた・深い絶頂（climaxKind.js）。ツリーの点もここで
       this.girlEach('climaxStart');   // 女の子ごとのしくみ（負けの証 など。battle/girls/stage3/）
+      this.overwriteMark?.();   // 思い出の上書き（2026-12-05。combatTease.js）
     }
     if (name === 'climaxEnd') {
       this.later?.(0.6, () => this.gearClimaxEnd?.());
@@ -385,7 +386,8 @@ export const climaxMethods = {
     } else if (name === 'climaxRelease') {
       // 溜めが明けた：白い光・絶頂の音・大きな揺れ
       this.later(0.05, () => this.flushClimaxHold());   // 白い光のすぐあとに、絶頂のしかた・連続絶頂・刻まれたデバフ
-      this.later(0.05, () => this.climaxReleaseKindFx());   // 「ゼロ」・罠の印・その子のチャームポイントの一瞬
+      this.later(0.05, () => this.climaxReleaseKindFx());
+      this.teaseOnomato?.();   // 擬音の語尾（2026-12-05。combatTease.js）   // 「ゼロ」・罠の印・その子のチャームポイントの一瞬
       const lead = this.climaxBinders()[0]?.unit;
       this.fx({ type: 'wash', color: '#ffffff', alpha: 0.75, mode: 'full', life: 0.7, inSec: 0.02 });
       this.fx({ type: 'wash', delay: 0.15, color: '#ff4fa3', alpha: 0.4, mode: 'full', life: 1.4, inSec: 0.05 });
@@ -731,6 +733,7 @@ export const climaxMethods = {
         if (cid) this.handleEvents(this.conditions.markOnset(cid, `climax:${this.floorKey()}`), unit, null);
       }
     }
+    this.learnedFromClimax?.();   // 果てさせた技が強くなる（2026-12-05。combatTease.js）
     for (const { unit, skillId } of this.climaxBinders()) {
       const raceId = unit.speciesId;
       this.handleEvents(recordEvoProgress(this.p, raceId, skillId, SKILL_DEFS[skillId], 'finish'), unit, skillId);

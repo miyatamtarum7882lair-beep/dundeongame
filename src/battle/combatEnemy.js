@@ -1050,6 +1050,7 @@ export const enemyMethods = {
     if (total.hp > 0) this.emit('log', 'heroDamaged', { name: e.name, skill: skillName, amount: total.hp });
     if (total.mp > 0) this.emit('log', 'heroDrained', { name: e.name, skill: skillName, amount: total.mp });
     if (total.exp > 0) this.emit('log', 'heroExpDrained', { name: e.name, skill: skillName, amount: total.exp });
+    if (!cancelled && !pl.blocked && (total.mp > 0 || total.exp > 0)) { this.sukiHit?.(e); this.forgetHit?.(e); }   // すきの連呼・目的を忘れさせる（2026-12-05。combatTease.js）
     if (!cancelled && !pl.blocked && (total.mp > 0 || total.exp > 0)) this.tetherTry?.(e);   // 紐付け（2026-12-05。combatTether.js）
 
     if (perf.stage.hits.count > 1 && !perf.stage.hitNumbers) {

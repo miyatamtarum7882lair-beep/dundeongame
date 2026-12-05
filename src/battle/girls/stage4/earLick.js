@@ -28,7 +28,7 @@ const ID = 'brattyMaid';
 export const EAR = `${ID}.ear`;
 const SYS = STAGE4_DIALOGUE[ID].sys;
 const linesOf = (e) => (e?.speciesId && e.speciesId !== ID ? EAR_LICKERS[e.speciesId]?.lines ?? {} : SYS);
-const say = (c, e, key) => { const L = linesOf(e)[key]; if (L && c.exp.units.includes(e)) c.speak(e, pick(L)); };
+const say = (c, e, key) => { const L = linesOf(e)[key]; if (L && c.exp.units.includes(e)) (c.skillSay ? c.skillSay(e, pick(L), 2.4) : c.speak(e, pick(L))); };   // 2026-12-05：画面の下の字幕で
 const kitCfg = (c) => webCfg(c.p, ID, c.B)?.kit ?? {};
 /** その子の魔法の数値：ネコメイドの kit.lick ＋ data/earLickers.js ＋ その子のスキルウェブの kit.lick */
 const lickCfg = (c, sp = c.bmLick?.species ?? ID) => {

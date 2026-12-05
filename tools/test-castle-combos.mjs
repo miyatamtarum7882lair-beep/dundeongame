@@ -30,7 +30,7 @@ function setup() {
   return { save, exp, c: exp.combat, hero: exp.hero, run: save.currentRun };
 }
 const SPOTS = [[1, 0], [-1, 0], [0, 1]];
-const mine = GIRL_COMBOS.filter((c) => c.members.some((m) => ENEMIES_BY_ID[m]?.stage === 5));
+const mine = GIRL_COMBOS.filter((c) => !c.guest && c.members.some((m) => ENEMIES_BY_ID[m]?.stage === 5));   // ゲストとの組（2026-12-05）は、test-stage-guests
 
 // ---- データ：いじめっ子のほかの 22 人は、みな組がある。いじめっ子は組に入らない（主人公専門。取り巻きを作らない） ----
 assert.equal(mine.length, 13, '2 人組 10・3 人組 3');

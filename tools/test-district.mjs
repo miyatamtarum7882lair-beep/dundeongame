@@ -342,10 +342,10 @@ function withGamble(kind, terrain = 'plaza') {
 // 出現頻度：デバッグで、ステージごとに変えられる
 {
   const p = createDefaultSave().persistent;
-  p.debugSettings.stageSpawnWeights = { district: { kissDevil: 5, thiefChan: 0 } };
+  p.debugSettings.stageSpawnWeights = { district: { fallenDancer: 5, thiefChan: 0 } };   // 2026-12-05：繁華街のゲスト（data/stageGuests.js）
   const w2 = spawnWeightsFor(p, B, 'district');
-  assert.equal(w2.kissDevil, 5);
+  assert.equal(w2.fallenDancer, 5);
   assert.equal(w2.thiefChan, 0);
-  assert.equal(spawnWeightsFor(p, B, 'dungeon').kissDevil, 1, 'ほかのステージには効かない');
+  assert.equal(spawnWeightsFor(p, B, 'dungeon').fallenDancer, 1, 'ほかのステージには効かない');
 }
 console.log('district: ok');
