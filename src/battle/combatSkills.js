@@ -38,6 +38,7 @@ export const skillMethods = {
 
   /** あと何ターンで使えるか */
   skillWait(id) {
+    if (this.save.currentRun.skillTaken?.[id]) return 99;   // 取り上げられている（魔法学園の上級生の補習。倒すまで戻らない）
     return Math.max(0, this.save.currentRun.skillCd?.[id] ?? 0);
   },
 
@@ -136,6 +137,8 @@ export const skillMethods = {
     if (this.bound || this.defeated) return '今は使えない';
     const sealed = this.heroSealed();
     if (sealed) return `${this.save.currentRun.heroSeal.label}で、スキルが使えない（あと ${sealed} ターン）`;
+    const taken = this.save.currentRun.skillTaken?.[id];
+    if (taken) return `「${s.name}」は、補習で${taken.name}に取り上げられている（倒すと戻る）`;
     const wait = this.skillWait(id);
     if (wait > 0) return `${s.name}は、あと ${wait} ターンで使える`;
     const ws = this.weaponSkillBlocked(id);   // 武器のスキル（combatWeaponSkills.js）

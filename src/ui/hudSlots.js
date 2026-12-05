@@ -130,8 +130,9 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase 
       const x = SLOT.x + i * (size + gap);
       const r = { kind: 'skill', id, x, y: SLOT.y, w: size, h: size, key: i + 1 };
       slots.push(r);
-      const wait = combat.skillWait(id);
-      const sealed = combat.heroSealed?.() ?? 0;
+      const taken = Boolean(save.currentRun.skillTaken?.[id]);   // 補習で取り上げられている（封印と同じ見た目）
+      const wait = taken ? 0 : combat.skillWait(id);
+      const sealed = (combat.heroSealed?.() ?? 0) || (taken ? 1 : 0);
       drawSlot(g, x, SLOT.y, { icon: s.icon, color: s.color ?? '#ffe066', ready: !wait && !sealed, glow: true, wait, cooldown: combat.skillCooldown(id), corner: String(i + 1), hover: hov?.kind === 'skill' && hov.id === id, sealed });
     });
     // アイテム（持っている消耗品）

@@ -209,6 +209,22 @@ function setup() {
   assert.equal(t.run.pursuer?.speciesId, 'pirate', '次の階で、追ってくる');
   assert.equal(t.run.pirateCargo.length, 2, '積み荷は持ったまま');
 }
+// ---- 魔法学園の上級生：補習でスキルを 1 つ取り上げる。階を移っても戻らず、倒すと戻る ----
+{
+  const t = setup();
+  t.run.runSkills = { flash: 1 };
+  t.run.skillSlots = ['flash'];
+  const w = t.exp.spawnEnemy('seniorWitch', t.hero.tx + 2, t.hero.ty, 30);
+  assert.equal(t.c.skillWait('flash'), 0);
+  K.seniorWitch.skillHit.call(t.c, w, { skillId: 'swRemedial' });
+  assert.ok(t.run.skillTaken.flash, '取り上げられた');
+  assert.ok(t.c.skillWait('flash') > 0, '使えない');
+  assert.match(t.c.skillBlocked('flash'), /取り上げ/, '理由');
+  for (let i = 0; i < 20; i++) t.c.skillTick();
+  assert.ok(t.run.skillTaken.flash, '時間では戻らない');
+  K.seniorWitch.killed.call(t.c, w);
+  assert.ok(!t.run.skillTaken.flash && t.c.skillWait('flash') === 0, '倒すと戻る');
+}
 // ---- いじめっ子：果てるとあだ名（次の冒険でも覚えている）。あだ名の分、強く吸う ----
 {
   const t = setup();

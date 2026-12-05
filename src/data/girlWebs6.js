@@ -79,4 +79,34 @@ const SPEC = {
   pinkSaint: { branchNames: { charm: '全身の道', cruel: 'サキュバスの道', tease: '台帳の道' }, favorite: ['bind', 'skill'], st: ['gazeLocked', 'limp'], kiwami: '総決算の極み', words: ['全身', '聖女', '台帳'] }
 };
 
-export const STAGE5_TREES = Object.fromEntries(Object.entries(SPEC).map(([id, spec]) => [id, web(id, spec)]));
+// しくみの数値のノード（2026-12-05。battle/girls/stage5/ が読む balance.girls[子].kit）。数値は仮
+//   1 つ目 → 固有の道の 1 段目、2 つ目 → 固有の道の 3 段目、3 つ目 → 系統の道の 5 段目
+const MECH = {
+  queenSucc: [N('長い命令', '命令が 1 ターン長い', cfgAdd('kit.orderTurns', 1, { max: 4 })), N('従順の味', '従順 1 つごとの吸う量 +3%', cfgAdd('kit.obeyDrain', 0.03, { max: 0.25 })), N('早い玉座', '足置きの玉座に必要な従順 -1', cfgAdd('kit.bigAt', -1, { min: 3 }))],
+  hushCat: [N('ふたりきりの味', '仲間の目が届かないときの吸う量 +20%', cfgAdd('kit.hiddenMul', 0.2, { max: 2.5 })), N('移り香', '戻ったとき、仲間に移る穢れ +2', cfgAdd('kit.kegareBack', 2, { max: 9 })), N('深い秘密', 'ふたりだけの秘密で、仲間に移る穢れ +3', cfgAdd('kit.bigKegare', 3, { max: 15 }))],
+  dragonMiko: [N('広い巣', '巣の広さ +1', cfgAdd('kit.nestR', 1, { max: 4 })), N('宝の重み', '宝物 1 つごとの吸う量 +1%', cfgAdd('kit.hoardDrain', 0.01, { max: 0.06 })), N('巣ごもり', '巣の中の拘束の吸う量 +20%', cfgAdd('kit.nestBindMul', 0.2, { max: 2.5 }))],
+  lickOnee: [N('ありありと', '見せなめ 1 回でたまる想像 +1', cfgAdd('kit.imaginePerShot', 1, { max: 4 })), N('耳元の想像', '耳をふさがれているときの想像のたまり方 +50%', cfgAdd('kit.earMul', 0.5, { max: 4 })), N('口に染みる', '口に弱くなるまでの想像 -2', cfgAdd('kit.weakEvery', -2, { min: 4 }))],
+  dropoutMage: [N('ほどけない封印', '失敗の封印が 1 ターン長い', cfgAdd('kit.sealTurns', 1, { max: 6 })), N('ずっと小さく', '小さくなあれが 1 ターン長い', cfgAdd('kit.shrinkTurns', 1, { max: 6 }))],
+  fallingAngel: [N('すぐの取り立て', '取り立てに来る借りの割合 -10%', cfgAdd('kit.debtAt', -0.1, { min: 0.3 })), N('厳しい取り立て', '取り立てで吸う量 +50%', cfgAdd('kit.collectMul', 0.5, { max: 4 })), N('施し上手', '取り立てまでの施しの回数 -1', cfgAdd('kit.maxGifts', -1, { min: 2 }))],
+  scentBunny: [N('残る香り', '残り香が 2 ターン長い', cfgAdd('kit.trailTurns', 2, { max: 12 })), N('濃い香り', '香りの中の濃さ +4', cfgAdd('kit.densityPerTurn', 4, { max: 24 })), N('香りの誘い', '誘いに乗ったときの吸う量 +25%', cfgAdd('kit.askMul', 0.25, { max: 2.5 }))],
+  whiteSucc: [N('深い清め', '清めで和らぐ弱さ +3', cfgAdd('kit.cleanseWeak', 3, { max: 20 })), N('早く満ちる器', '器が満ちるまで -5', cfgAdd('kit.vesselMax', -5, { min: 10 }))],
+  bellGirl: [N('もうひとつの鈴', '付けられる鈴 +1', cfgAdd('kit.bellMax', 1, { max: 6 }))],
+  crowdOnee: [N('もっと混む', '人混みの分身の上限 +1', cfgAdd('kit.cloneMax', 1, { max: 7 })), N('押しくらまんじゅう', '囲まれたときの吸う量 +10%', cfgAdd('kit.packMul', 0.1, { max: 1.8 }))],
+  copyImp: [N('長い写し', '写し取りの封印が 2 ターン長い', cfgAdd('kit.copyTurns', 2, { max: 10 })), N('ふたりで', '写した子と並んだときの吸う量 +10%', cfgAdd('kit.pairMul', 0.1, { max: 1.8 }))],
+  prefect: [N('厳しい校則', '居残りになる違反の数 -1', cfgAdd('kit.detentionAt', -1, { min: 2 })), N('長い反省文', '反省文（封印）が 1 ターン長い', cfgAdd('kit.sealTurns', 1, { max: 6 })), N('長い停学', '停学が 2 ターン長い', cfgAdd('kit.suspendTurns', 2, { max: 14 }))],
+  clawFiend: [N('広い玉座', '玉座の広さ +1', cfgAdd('kit.throneR', 1, { max: 5 })), N('長い爪', '爪で引き寄せる距離 +2', cfgAdd('kit.clawRange', 2, { max: 10 }))],
+  collarImp: [N('高い上納', 'ほかの子に吸われるたびに取るお金 +1%', cfgAdd('kit.tributePct', 0.01, { max: 0.06 }))],
+  rainOnee: [N('大きな傘', '傘の広さ +1', cfgAdd('kit.umbrellaR', 1, { max: 3 }))],
+  seniorWitch: [N('広い教室', '教室の広さ +1', cfgAdd('kit.classR', 1, { max: 5 })), N('熱心な生徒', '教室の中で見ている子の育ち方 +1', cfgAdd('kit.studentMul', 1, { max: 4 }))],
+  bully: [N('しつこいあだ名', 'あだ名 1 つごとの吸う量 +2%', cfgAdd('kit.nickDrain', 0.02, { max: 0.16 })), N('あだ名だらけ', '覚えておけるあだ名 +2', cfgAdd('kit.nickMax', 2, { max: 12 }))],
+  peachHorn: [N('長いお昼寝', 'ベッドが 3 ターン長く残る', cfgAdd('kit.bedTurns', 3, { max: 20 }))]
+};
+
+export const STAGE5_TREES = Object.fromEntries(Object.entries(SPEC).map(([id, spec]) => {
+  const w = web(id, spec);
+  const m = MECH[id] ?? [];
+  if (m[0]) w.tease[0] = m[0];
+  if (m[1]) w.tease[2] = m[1];
+  if (m[2]) w.cruel[4] = m[2];
+  return [id, w];
+}));

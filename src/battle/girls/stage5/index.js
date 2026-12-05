@@ -11,6 +11,7 @@ import { pick, addMeter } from '../common.js';
 import { lineageOf } from '../../../data/lineages.js';
 import { ENEMIES_BY_ID } from '../../../data/enemies.js';
 import { easeWeakness, weakPct } from '../../weakness.js';
+import { RUN_SKILLS_BY_ID } from '../../../data/runSkills.js';
 
 const PARTS = ['bust', 'hip', 'foot', 'hand', 'mouth'];
 /** 主人公のいちばん弱い部位 */
@@ -764,7 +765,14 @@ export const seniorWitchKit = {
       this.gainWeakness?.(top, 1, { delay: 0.5 });
       note(this, '弱点の講義……いちばん弱いところを、階じゅうに教えられた', '#8a2040');
     }
-    if (pl.skillId === 'swRemedial') { this.sealHero?.({ turns: 4, by: e, label: '補習', color: '#8a2040' }); say(this, e, 'remedial'); }
+    if (pl.skillId === 'swRemedial') remedial(this, e);
+  },
+  /** 倒すと、補習で取り上げたスキルが戻る */
+  killed(e) {
+    const run = this.save.currentRun;
+    const back = Object.entries(run.skillTaken ?? {}).filter(([, t]) => t.by === SW).map(([id]) => id);
+    for (const id of back) delete run.skillTaken[id];
+    if (back.length) log(this, `${e.name}を倒した。補習で取り上げられていたスキル（${back.map((id) => RUN_SKILLS_BY_ID[id]?.name ?? id).join('・')}）が戻った`);
   },
   /** 授業：拘束のあいだ、見ている子（まわり 3 マス）のウェブが育つ（教室の中は 2 倍） */
   bindStart(e) {
@@ -775,6 +783,21 @@ export const seniorWitchKit = {
     if (watchers.length) { addMeter(this, `${SW}.class`, watchers.length, { max: 99, label: '授業', color: '#8a2040', popupAt: 1 }); log(this, `公開授業……見ていた子 ${watchers.length} 人のウェブが育った`); }
   }
 };
+
+/** 補習：主人公のスキルを 1 つ取り上げる（最後に使ったスキル。無ければ持っているうちから）。彼女を倒すまで戻らない（階を移っても）。
+ *   取り上げるスキルが無ければ、反省文の封印（4 ターン） */
+function remedial(c, e) {
+  const run = c.save.currentRun;
+  run.skillTaken ??= {};
+  const owned = (c.skillSlotIds?.() ?? []).filter((id) => RUN_SKILLS_BY_ID[id]?.active && !run.skillTaken[id]);
+  const id = owned.includes(run.lastHeroSkill) ? run.lastHeroSkill : owned[Math.floor(Math.random() * owned.length)];
+  say(c, e, 'remedial');
+  if (!id) { c.sealHero?.({ turns: 4, by: e, label: '補習', color: '#8a2040' }); return; }
+  run.skillTaken[id] = { by: SW, name: e.name };
+  const s = RUN_SKILLS_BY_ID[id];
+  note(c, `補習……「${s.name}」を取り上げられた（倒すまで戻らない）`, '#8a2040');
+  log(c, `${e.name}の補習で、スキル「${s.name}」を取り上げられた。彼女を倒すまで、階を移っても戻らない`);
+}
 
 // ---------------- 20 いじめっ子：主人公専門（あだ名・ひとりじめ・通せんぼ） ----------------
 const BY = 'bully';

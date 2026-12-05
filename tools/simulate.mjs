@@ -262,6 +262,7 @@ function runOnce(save, index) {
 [時間切れ ${index + 1}] 主人公(${h.tx},${h.ty}) 階段(${exp.map.stairs.x},${exp.map.stairs.y}) 道=${JSON.stringify(nextStepToward(exp, exp.map.stairs))} ターン=${exp.turnCount}`);
     { const wk = (exp.specialTiles ?? []).filter((t) => t.kind === "wake"); console.log("  wakeSteps", JSON.stringify(wk.map((t) => [t.x, t.y, nextStepToward(exp, t), nextStepToward(exp, t, true), exp.map.tileAt(t.x, t.y)]))); }
     console.log(`  夢=${JSON.stringify(exp.dream ? { w: exp.dream.wakes, n: exp.dream.need, exit: exp.dream.exit, ph: exp.dream.phase } : null)} しるし=${JSON.stringify((exp.specialTiles ?? []).map((t) => [t.kind, t.x, t.y]))}`);
+    { const st = nextStepToward(exp, exp.map.stairs); if (st) { const tx = h.tx + st.dx, ty = h.ty + st.dy; console.log(`  止めるもの：高さ=${exp.heightBlock(h.tx, h.ty, tx, ty)} 祭壇=${JSON.stringify(combat.riteDangerAt?.(tx, ty) ?? null)} 罠=${combat.trapMoveCheck?.() ?? null} 体=${combat.bodyMoveCheck?.() ?? null} 付けられ物=${combat.gearMoveCheck?.(st.dx, st.dy) ?? null} 女の子=${JSON.stringify(combat.girlMoveCheck?.(st.dx, st.dy) ?? null)}`); } }   // 2026-12-05
     { const st = nextStepToward(exp, exp.map.stairs); if (st) { const tx = h.tx + st.dx, ty = h.ty + st.dy; console.log(`  次のマス=(${tx},${ty}) 歩ける=${exp.map.isWalkable(tx, ty)} だれか=${exp.unitAt(tx, ty)?.name ?? null} 結界=${Boolean(combat.barrierAt?.(tx, ty))} 試し=${exp.doMove(st.dx, st.dy, false)} ターン後=${exp.turnCount} 敵の番=${Boolean(exp.enemyPhase)} phaseBusy=${exp.phaseBusy?.()}`); } }   // 2026-12-01
     if (combat.bound) { const b = combat.bound; console.log(`  拘束の中身=${JSON.stringify({ skills: b.binders.map((x) => x.skillId), spill: b.spill ? { sec: b.spill.sec, by: b.spill.by } : null, limit: combat.limitOn?.(), mp: combat.hs.mp, maxMp: combat.hs.maxMp, esc: b.escapeProgress, need: b.requiredClicks, giveUp: b.giveUp, self: b.selfLocked, sec: b.sec ?? b.elapsed })}`); }   // 2026-12-01
     console.log(`  拘束=${Boolean(combat.bound)} 絶頂=${combat.climax.isClimax()} 選択肢=${Boolean(combat.choice)} おかわり=${Boolean(combat.encore)} 敵の番=${Boolean(exp.enemyPhase)} 敗北中=${Boolean(exp.defeatSeq)} 引き寄せ=${Boolean(combat.rangedPull)}`);
@@ -326,6 +327,8 @@ function botAct(exp) {
     if (reach) goal = reach;
   }
   const step = nextStepToward(exp, goal) ?? (stuck ? null : nextStepToward(exp, goal, true));
+  const blocker = step ? exp.unitAt(hero.tx + step.dx, hero.ty + step.dy) : null;
+  if (blocker && blocker.kind !== 'enemy' && blocker.kind !== 'ally') { exp.buffer = { kind: 'wait', age: 0 }; return; }   // 2026-12-05：階段の上に冒険者（捧げの儀式の途中）など。どくまで待つ
   if (step && (step.dx || step.dy)) {   // 繁華街：出口の場所に着いても、夜までは足踏み
     if (exp.unitAt(hero.tx + step.dx, hero.ty + step.dy)?.kind === 'enemy') bot.triedTurn = exp.turnCount;
     move(step.dx, step.dy);
@@ -378,6 +381,7 @@ function nextStepToward(exp, goal, throughEnemies = false) {
         const ny = cy + dy;
         if (nx < 0 || ny < 0 || nx >= W || ny >= map.h || !exp.walk(nx, ny)) continue;
         if (dx && dy && (!exp.walk(cx + dx, cy) || !exp.walk(cx, cy + dy))) continue;   // 角は切らない
+        if (exp.heightBlock?.(cx, cy, nx, ny)) continue;   // 2026-12-05：段差（高台は段・梯子からしか上れない）。これを見ないと、段差の前で足踏みし続けて時間切れになっていた
         const k = ny * W + nx;
         if (prev.has(k)) continue;
         if (fakes.has(k) && k !== target) continue;   // 夢魔の寝室：偽の出口は避けて通る（出口が灯る前の「出口」は、みな偽物）
