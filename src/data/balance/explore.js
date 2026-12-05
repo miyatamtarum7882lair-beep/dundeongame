@@ -280,7 +280,24 @@ export const EXPLORE = {
       grandMirrorFee: 100,       // 大きな姿見の弁償代（× 階）。割ると、その階の鏡がぜんぶ曇る
       barrierMirrorRange: 3,     // 主人公から鏡まで、このマス以内で張られた結界は、鏡に映ってもう 1 組できる
       // 呼び鈴：鳴らすと近くの子が来る（noise マス）。代わりに、ボーイさんがお世話してくれる：MP 回復・チップ（tip × 階）・階段の場所
-      bell: { noise: 10, mpHeal: 0.15, tip: 20 }
+      bell: { noise: 10, mpHeal: 0.15, tip: 20 },
+      // 部屋の種類（2026-12-05。data/castleRooms.js・battle/combatCastle.js）。数値は仮
+      mix: { favChance: 0.45, comboChance: 0.35, comboMax: 1 },   // 部屋が得意な子・部屋の組（1 つの階で 1 組まで）
+      comboRoom: { mul: 1.25 },                                   // 組の部屋で放つと、技 ×1.25
+      rooms: {
+        bedHeal: 0.08, bedCool: 6, bedLure: 1,                    // 寝室の寝台（夢見の屋敷のベッドと同じ）
+        chairHeal: 0.06, chairCool: 5, chairRange: 6, chairMpRate: 0.08,   // 宴の席（「あーん」）
+        kneelDensity: 20, kneelRange: 6,                          // 謁見の間の絨毯：女の子に見られていると、ひざまずかされる（1 つの階で 1 回）
+        coinGold: 12, coinLure: 3,                                // 宝物庫の金貨（× 階）：拾うと、番の子に気づかれる
+        shackleTurns: 2, shackleLure: 2, shackleDensity: 20,      // 地下牢の隠れた枷
+        deskDensity: 40, deskLure: 2,                             // 教室の机：座ると、補習（1 ターン動けない）
+        altarTurns: 3,                                            // 礼拝堂の祭壇：弱みをさらされる
+        bathDensity: 6, incenseDensity: 10,                       // 浴場・魔香の間：いるだけで、経験値が濃くなる（毎ターン）
+        fleshMp: 0.015, fleshDensity: 6, fleshStick: 0.12,        // 肉の回廊：肉の壁のとなりで揉まれる（我慢）・肉の床に足が沈む（確率）
+        wombDensity: 14, wombBeat: 3, coreDensity: 80, corePct: 6, // 胎内：毎ターン濃くなる・芯に触れると、どろどろに（1 つの階で 1 回）
+        pumpTurns: 3, pumpRate: 0.5, pumpMp: 0.04, pumpLure: 3,   // 搾りの台：つながれて、毎ターン経験値を搾られる（城の蓄えになる）
+        moanCharm: 0.25, moanDensity: 8, moanEvery: 4             // 嬌声の寝所：まわりの声で、見とれる・濃くなる
+      }
     }
   },
   dungeon: {

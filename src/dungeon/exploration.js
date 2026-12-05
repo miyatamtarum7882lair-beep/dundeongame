@@ -239,6 +239,7 @@ export class Exploration extends Emitter {
     if (!arena) this.combat.companionFloorStart?.();   // 同行する仲間（2026-12-03）：そばに出る・さらわれた子の救出
     if (!arena) this.combat.campSetup?.();   // 野営の焚き火（2026-12-05。combatCompanionEvents.js）
     this.combat.mansionFloorStart?.();   // 夢見の屋敷：この階の棟と部屋
+    if (!arena) this.combat.castleFloorStart?.();   // 淫魔城：この階の部屋（2026-12-05。combatCastle.js）
     if (!arena) this.combat.drainSlimeFloor?.();   // 体内のスライム：植えつけた魔女が、次の階にも来る（2026-12-01）
     this.traps = [];   // ずるっこ悪魔ちゃんの罠 { x, y, species, turns, color }
     // 大広間：桃色の霧が漏れていて、入ると甘い香りで MP が回復する代わりに、敵に囲まれる

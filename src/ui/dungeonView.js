@@ -32,6 +32,9 @@ import { runeCenterAt, CAULDRON_H } from './lab3d.js';
 import { GCLOCK_FACE_H } from './clock3d.js';
 import { kitchenRoomAt, kitchenStoveAt, drawCounterPersp, COUNTER_H } from './kitchen3d.js';
 import { drawBrothelWallPersp, drawRoomDoorPersp } from './brothel3d.js';
+import { drawCastleFloor, drawCastleFloorAnim, castleWallStyle } from './castleView.js';
+import { castlePropAt, drawCastlePropPersp } from './castle3d.js';
+import { CASTLE_MAPS } from '../data/castleMaps.js';
 import { drawStairPersp, drawPitPersp, shadeBoxPersp, drawLadderPersp, paintLevelShade } from './levels3d.js';
 import { drawLandmarksRow } from './landmarks3d.js';
 import { drawKissStatuePersp } from './statue3d.js';
@@ -205,6 +208,7 @@ export class DungeonView {
   /** 淫魔城の床（2026-12-05：大娼館からリワーク）：紫がかった石畳。ところどころ、金の菱形の象嵌 */
   drawBrothelFloor(g, x, y, stairs) {
     const T = this.B.tile.size;
+    if (this._castle && this._castleMap) { drawCastleFloor(g, T, this._castle, this._castleMap, x, y, stairs); return; }   // 淫魔城の部屋（2026-12-05。ui/castleView.js）
     const px = x * T;
     const py = y * T;
     const h0 = tileHash(x, y, 2201);
@@ -958,6 +962,8 @@ export class DungeonView {
     const mansion = map.dcfg?.layout === 'mansion' && Boolean(exp.mansion);   // 夢見の屋敷（2026-12-02。ui/mansion3d.js）
     const brothel = map.dcfg?.layout === 'brothel';   // 淫魔城（2026-12-05。もとは大娼館。ui/brothel3d.js）：石の壁・魔鏡・寝室の扉
     const grand = exp.brothel?.grandMirror ?? null;
+    this._castle = brothel ? exp.brothel?.castle ?? null : null;   // 淫魔城の部屋（2026-12-05。ui/castleView.js）
+    this._castleMap = map;
     this.overlays = [];
     this.advOverlays = [];
     // カメラ：主人公の足もとを見る
@@ -1027,11 +1033,15 @@ export class DungeonView {
         const i = y * map.w + x;
         if (!map.explored[i]) continue;
         if (brothel) {
-          if (map.tiles[i] === TILE.WALL) continue;
+          if (map.tiles[i] === TILE.WALL) {
+            if (map.deco[i] === DECO.WATER) { drawPoolTile(gf, map, x, y, T, time, { dim: !map.visible[i] }); continue; }   // 淫魔の浴場の湯船（2026-12-05）
+            if (!castlePropAt(map, x, y)) continue;   // 置き物の下の床は描く
+          }
           // 2026-12-04：動かない床は、覚えた絵を貼る（屋敷と同じ tileSlot。前は毎フレーム描き直していた）
           const e = this.tileSlot(map, 'b' + i, this.floorSig(map, x, y), x, y, (cg) => { this.drawBrothelFloor(cg, x, y, map.tiles[i] === TILE.STAIRS); drawFloorOcclusion(cg, map, x, y, T); });
           if (e) gf.drawImage(e.img, e.sx, e.sy, T, T, x * T, y * T, T, T);
           else { this.drawBrothelFloor(gf, x, y, map.tiles[i] === TILE.STAIRS); drawFloorOcclusion(gf, map, x, y, T); }
+          if (this._castle) drawCastleFloorAnim(gf, T, this._castle, map, x, y, time);   // 胎内の脈・搾りの台・金貨
           if (!map.visible[i]) this.dim(gf, x, y, false);
           continue;
         }
@@ -1180,7 +1190,7 @@ export class DungeonView {
       const walls = [];
       for (let x = xa; x <= xb; x++) {
         const i = y * map.w + x;
-        if (y >= map.h || !map.explored[i] || map.tiles[i] !== TILE.WALL || !map.edge[i] || map.deco[i] === DECO.WATER) continue;
+        if (y >= map.h || !map.explored[i] || map.tiles[i] !== TILE.WALL || (!map.edge[i] && !(brothel && castlePropAt(map, x, y))) || (map.deco[i] === DECO.WATER && !(brothel && this._castle))) continue;
         walls.push(x);
       }
       const camCol = (persp.tx + camX) / T - 0.5;
@@ -1191,7 +1201,8 @@ export class DungeonView {
         const dim = !map.visible[i];
         if (cellarK > 0.98 && !(map.height && map.height[i] < 0)) continue;   // 地下室にいる：上の階の壁は描かない
         const tallK = map.tallMask?.[i] ? this.B.relief?.tall?.wallMul ?? 1.9 : 1;   // 天井の高い広間（2026-12-02）
-        if (brothel) { drawBrothelWallPersp(g, map, x, y, T, persp, cam, { time, alpha: wallAlpha(i), dim, WH: (PC.brothelWallH ?? 120) * tallK, grand: Boolean(grand && grand.x === x && grand.y === y) }); continue; }
+        if (brothel && this._castle && (castlePropAt(map, x, y) || dk === DECO.WATER)) { glFlush(); if (drawCastlePropPersp(this, g, map, x, y, T, persp, cam, { time, alpha: wallAlpha(i), dim, WH: PC.brothelWallH ?? 184 })) continue; }   // 淫魔城の置き物（2026-12-05。ui/castle3d.js）
+        if (brothel) { drawBrothelWallPersp(g, map, x, y, T, persp, cam, { time, alpha: wallAlpha(i), dim, WH: (PC.brothelWallH ?? 120) * tallK, grand: Boolean(grand && grand.x === x && grand.y === y), style: castleWallStyle(this._castle, map, x, y) }); continue; }
         const wb = map.height && map.height[i] < 0 ? map.height[i] * levelH(map, PC) : 0;   // 地下室の中の格子・仕切り
         if (glWalls && dk !== DECO.BARS && !wb && dk !== DECO.RAIL && drawWallGL(map, x, y, T, persp, cam, { time, dim, shelf: dk === DECO.SHELF, alpha: wallAlpha(i), WH: WH * tallK })) continue;
         glFlush();
@@ -1349,7 +1360,7 @@ export class DungeonView {
   levelsRowPersp(g, map, exp, y, xa, xb, camX, camY, time, kind = 'dungeon', cityT = null) {
     if (!hasLevels(map) || y < 0 || y >= map.h) return;
     const mansion = kind === 'mansion';
-    const PAL = RELIEF_PAL[kind] ?? RELIEF_PAL.dungeon;
+    const PAL = (kind === 'brothel' && CASTLE_MAPS[this._castle?.theme]?.pal) || (RELIEF_PAL[kind] ?? RELIEF_PAL.dungeon);   // 淫魔城の 2〜6 階：マップごとの段の色（2026-12-05）
     const T = this.B.tile.size;
     const RH = levelH(map, this.B.render.persp);
     const inside = (x, yy) => x >= 0 && yy >= 0 && x < map.w && yy < map.h;
@@ -2025,6 +2036,8 @@ export class DungeonView {
     const brothel = map.dcfg?.layout === 'brothel';
     const mansion = map.dcfg?.layout === 'mansion' && Boolean(exp.mansion);   // 夢見の屋敷（2026-12-01。ui/mansionView.js）
     const grand = exp.brothel?.grandMirror ?? null;
+    this._castle = brothel ? exp.brothel?.castle ?? null : null;
+    this._castleMap = map;
     const meadow = map.stageId === 'meadow';
     const time = performance.now() / 1000;
     const dimKind = city ? 'city' : meadow;
@@ -2067,6 +2080,7 @@ export class DungeonView {
         else if (meadow) this.drawMeadowFloor(g, x, y, map.deco[i], t === TILE.STAIRS);
         else if (brothel) {
           this.drawBrothelFloor(g, x, y, t === TILE.STAIRS);
+          if (this._castle) drawCastleFloorAnim(g, this.B.tile.size, this._castle, map, x, y, time);
           if (map.deco[i] === DECO.ROOMDOOR) this.drawRoomDoor(g, x, y);
         }
         else {

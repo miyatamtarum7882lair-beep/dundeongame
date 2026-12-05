@@ -323,6 +323,7 @@ export const enemyMethods = {
     this.fountainTurn?.();
     this.trapTurn?.();
     this.mansionTurn?.();
+    this.castleTurn?.();   // 淫魔城の部屋（2026-12-05。combatCastle.js）
     this.cellLockTurn?.();   // 地下室の牢（2026-12-02。combatCellar.js）
     this.dollTurn?.();   // 身代わり人形（2026-12-02。combatMagic.js）
     this.drainSlimeTurn?.();   // 体内のドレインスライム（2026-12-01。combatDrainSlime.js）   // 夢見の屋敷：のぼせが下がる（2026-12-01。combatMansion.js）   // 蜜壺の穴・引き寄せの鎖（2026-12-01。combatTrapHarvest.js）   // 捧げの泉（2026-12-01。combatFountain.js）：雫が這い寄り、捧げられる。そばの主人公から、したたる   // 予告したワープ（2026-12-01。combatDomain.js）   // 大きな胸・お尻（2026-12-01。combatBigBody.js）：はち切れ・圧が抜ける   // 感覚共有（2026-11-30。combatSenseShare.js）：そばにいる・同じ弱さでつながる／離れる・背を向けるとほどける

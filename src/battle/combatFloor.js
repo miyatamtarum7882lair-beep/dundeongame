@@ -123,6 +123,7 @@ export const floorMethods = {
   floorStep(x, y) {
     this.flowerStep(x, y);   // 草原の花畑（屋敷の庭園の花壇も）
     this.mansionStep?.(x, y);   // 夢見の屋敷の部屋（2026-12-01。combatMansion.js）
+    this.castleStep?.(x, y);   // 淫魔城の部屋（2026-12-05。combatCastle.js）
     const tiles = this.exp.specialTiles;
     const tile = tiles?.find((t) => t.x === x && t.y === y);
     if (!tile) return;

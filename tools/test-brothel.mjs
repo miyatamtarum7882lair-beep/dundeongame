@@ -22,8 +22,9 @@ assert.ok(!stageUnlocked({ stageClears: { district: 1 }, debugSettings: {} }, 'b
 assert.ok(stageUnlocked({ stageClears: { mansion: 1 }, debugSettings: {} }, 'brothel'));
 
 // ---- 階：10 種類、それぞれ名前。2〜7 階は重ならない ----
-assert.equal(BROTHEL_FLOORS.length, 10);
-assert.equal(new Set(BROTHEL_FLOORS.map((f) => f.name)).size, 10, '名前はすべて違う');
+assert.equal(BROTHEL_FLOORS.length, 9, '2026-12-05：2〜6 階は 9 種類から（どの部屋も同じ種類の階）');
+assert.equal(new Set(BROTHEL_FLOORS.map((f) => f.name)).size, 9, '名前はすべて違う');
+assert.deepEqual(BROTHEL_FLOORS.filter((f) => f.raw).map((f) => f.id).sort(), ['fleshDepths', 'milkery'], '生々しい階');
 assert.ok(BROTHEL_FLOORS.every((f) => f.name && f.desc));
 for (let i = 0; i < 20; i++) {
   const order = rollBrothelOrder(Math.random, 6);
@@ -33,6 +34,8 @@ for (let i = 0; i < 20; i++) {
   assert.equal(brothelFloorOf(run, 1).id, 'lobby', '1 階はロビー');
   for (let f = 2; f <= 6; f++) assert.equal(brothelFloorOf(run, f).id, order[f - 2]);
   assert.equal(brothelFloorOf(run, 7).id, 'throne', '7 階は、城の主の間');
+  assert.ok(BROTHEL_BY_ID[order[4]].raw, '6 階（主の間のすぐ下）は、生々しい階');
+  assert.ok(order.slice(0, 2).every((id) => !BROTHEL_BY_ID[id].raw), '2・3 階には、生々しい階は出ない');
 }
 
 // ---- 地形：どの階でも、全部つながっていて、扉・鏡・呼び鈴がある ----
@@ -61,10 +64,10 @@ for (const V of [BROTHEL_LOBBY, ...BROTHEL_FLOORS]) {
     }
     if (V.grandMirror) assert.ok(g.brothel.grandMirror, '鏡の大広間には、大きな姿見');
     if (V.greeters) assert.ok(g.brothel.greeters.length >= V.greeters[0] - 1, 'ロビーには、お出迎えの列');
-    if (V.lattice) assert.ok(g.brothel.doors.some((d) => d.kind === 'lattice') || g.brothel.doors.every((d) => d.kind === 'vacant'));
+    if (V.lattice && (V.latticeRate ?? 1) >= 1) assert.ok(g.brothel.doors.some((d) => d.kind === 'lattice') || g.brothel.doors.every((d) => d.kind === 'vacant'));
   }
-  assert.ok(mirrors > 0, `${V.id}: 鏡張りの壁がある`);
-  assert.ok(bells > 0, `${V.id}: 呼び鈴がある`);
+  if (V.mirrorRate > 0) assert.ok(mirrors > 0, `${V.id}: 鏡張りの壁がある`);   // 地下牢・肉の深層には、鏡は無い（2026-12-05）
+  if ((V.bells?.[0] ?? 1) > 0) assert.ok(bells > 0, `${V.id}: 呼び鈴がある`);
   if (V.doorRate >= 0.9) assert.ok(doors > 0, `${V.id}: 扉がある`);
 }
 
@@ -190,7 +193,7 @@ const has = (log, kind) => log.some((l) => l.kind === kind);
   let t = null;
   let room = null;
   for (let i = 0; i < 12 && room == null; i++) {
-    t = setup('lattice');
+    t = setup('captives');   // 2026-12-05：檻の陳列室は、地下牢にまとめた
     const d = t.exp.brothel.doors.find((x) => x.kind === 'lattice');
     if (d && t.exp.units.some((u) => u.caged && u.cageRoom === d.room)) room = d.room;
   }
@@ -226,7 +229,7 @@ const has = (log, kind) => log.some((l) => l.kind === kind);
 
 // ---- お代：果てるたびに、持っているお金の 25% ----
 {
-  const t = setup('banquet');
+  const t = setup('corridor');
   t.save.currentRun.gold = 400;
   t.c.brothelClimaxFee();
   assert.equal(t.save.currentRun.gold, 300);

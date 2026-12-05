@@ -13,6 +13,7 @@ export const FORCED_GEAR = {
   foxMask: { forced: true, cursed: true, name: '狐の面', icon: '◇', desc: '千年の狐にかぶせられた', cost: '千年の狐の分身と本体の見分けがつかない（名前も姿も同じに見える）', eff: { foxMask: true } },
   servantCollar: { forced: true, cursed: true, name: '召使いの首輪', icon: '◉', desc: 'メイド長に付けられた', cost: 'メイド長の言いつけが、いつも 1 つ有効（3 ターンに 1 度、歩くとおしかり）', eff: { servant: true } },
   maidDress: { forced: true, cursed: true, name: 'メイド服', icon: '♣', desc: 'メイドの寮で、着せられた', cost: '削られる我慢 +10%・経験値が濃くなる量 +15%（メイドたちに、新人あつかいでお世話される）', eff: { drainMul: 1.1, densityMul: 1.15 } },
+  pageCostume: { forced: true, cursed: true, name: '小姓の衣装', icon: '♠', desc: '淫魔城の衣装室で、着せられた', cost: '削られる我慢 +10%・経験値が濃くなる量 +15%（城の淫魔たちに、新しい小姓あつかいされる）', eff: { drainMul: 1.1, densityMul: 1.15 } },
   loserCollar: { forced: true, cursed: true, name: '負け犬の首輪', icon: '◎', desc: '完全体の子に、果てさせられて付けられた', cost: '削られる我慢 +10%・永続デバフの効果 +10%', eff: { drainMul: 1.1, debuffMul: 1.1 } },
   // 最後のステージ（2026-12-05。battle/girls/stage5/）
   lewdCrest: { forced: true, cursed: true, name: '淫紋', icon: '♡', desc: '淫紋ギャルに刻まれた', cost: '経験値が濃くなる量 +30%・削られる我慢 +10%。誰で果てても育つ（拘束のたびに光る）', eff: { densityMul: 1.3, drainMul: 1.1 } },

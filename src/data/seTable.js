@@ -314,4 +314,27 @@ export const SE_TABLE = {
   statueKiss: { synth: 'statueKiss', gain: 0.9, spatial: true },   // 口づけの像の投げキッス（2026-12-01）
   statueCrack: { synth: 'statueCrack', gain: 0.9, spatial: true },   // 像にひび（2026-12-01）
   boobDive: { synth: 'boobDive', gain: 1.0, spatial: false },   // おっぱいダイブ（2026-12-01）
+  // 淫魔城（2026-12-05）：生々しい部屋・マップごとの環境音・足音（data/castleMaps.js）
+  fleshPulse: { synth: 'fleshPulse', gain: 0.85, spatial: false },
+  wombThrob: { synth: 'wombThrob', gain: 0.9, spatial: false },
+  pumpSuck: { synth: 'pumpSuck', gain: 0.9, spatial: false },
+  moanRoom: { synth: 'moanRoom', gain: 0.8, spatial: false },
+  ambBedchamber: { synth: 'ambBedchamber', gain: 0.8, spatial: false },
+  ambMirror: { synth: 'ambMirror', gain: 0.8, spatial: false },
+  ambBath: { synth: 'ambBath', gain: 0.8, spatial: false },
+  ambTreasury: { synth: 'ambTreasury', gain: 0.8, spatial: false },
+  ambDungeon: { synth: 'ambDungeon', gain: 0.8, spatial: false },
+  ambIncense: { synth: 'ambIncense', gain: 0.8, spatial: false },
+  ambClassroom: { synth: 'ambClassroom', gain: 0.8, spatial: false },
+  ambFlesh: { synth: 'ambFlesh', gain: 0.8, spatial: false },
+  ambMilking: { synth: 'ambMilking', gain: 0.8, spatial: false },
+  ambCastle: { synth: 'ambCastle', gain: 0.8, spatial: false },
+  stepCarpet: { synth: 'stepCarpet', gain: 0.75, spatial: false },
+  stepMarble: { synth: 'stepMarble', gain: 0.75, spatial: false },
+  stepWet: { synth: 'stepWet', gain: 0.75, spatial: false },
+  stepCoin: { synth: 'stepCoin', gain: 0.75, spatial: false },
+  stepStone: { synth: 'stepStone', gain: 0.75, spatial: false },
+  stepWood: { synth: 'stepWood', gain: 0.75, spatial: false },
+  stepFlesh: { synth: 'stepFlesh', gain: 0.75, spatial: false },
+  stepGrate: { synth: 'stepGrate', gain: 0.75, spatial: false },
 };

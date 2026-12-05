@@ -13,12 +13,15 @@ for (const [st, kind] of Object.entries(WANT)) {
   for (let k = 0; k < 14; k++) {   // 繁華街は 6 割ほど：8 回では、ときどき 3 つに届かなかった（2026-12-04）
     const save = createDefaultSave();
     save.currentRun.stageId = st;
+    if (st === 'brothel') save.currentRun.brothelOrder = ['corridor', 'mirrorHall', 'corridor', 'mirrorHall', 'corridor', 'fleshDepths'];   // 淫魔城：名所があるのは、寝室の回廊（天蓋）・魔鏡の間（舞台）だけ（2026-12-05）
     const exp = new Exploration(B, save);
     exp.startFloor(2 + (k % 3));
     const map = exp.map;
     const lms = map.landmarks ?? [];
     assert.ok(lms.length <= 1, `${st}：名所は 1 つまで`);
-    for (const s of exp.structures ?? []) if (s.landmark) assert.equal(s.kind, kind, `${st} の名所は ${kind}`);
+    // 淫魔城の寝室の回廊は、天蓋の寝台が名所（data/castleMaps.js。2026-12-05）
+    const okKinds = st === 'brothel' ? ['showStage', 'canopy'] : [kind];
+    for (const s of exp.structures ?? []) if (s.landmark) assert.ok(okKinds.includes(s.kind), `${st} の名所は ${okKinds.join('・')}（${s.kind}）`);
     for (const s of exp.structures ?? []) if (!s.landmark) assert.ok(!Object.values(WANT).includes(s.kind), `${st}：ほかのステージの名所は出ない（${s.kind}）`);
     const lm = (exp.structures ?? []).find((s) => s.landmark);
     if (!lm) continue;

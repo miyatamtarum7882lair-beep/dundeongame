@@ -2,6 +2,9 @@
 // 部屋と通路のダンジョン生成。同じ seed と floor なら、必ず同じ階になる。
 // 複数の敵に囲まれやすいよう、大広間・広めの部屋・幅2〜3マスの通路で作る。敵は数体ずつの群れで置く。
 import { buildMansion } from './mansionRooms.js';
+import { buildCastle, castleMix } from './castleRooms.js';
+import { CASTLE_MAPS } from '../data/castleMaps.js';
+import { CASTLE_WINGS } from '../data/castleRooms.js';
 import { mansionWingOf, MANSION_ROOMS, MANSION_FAVORITES, MANSION_FAV_CHANCE, MANSION_GUESTS, MANSION_COMBOS } from '../data/mansionRooms.js';
 import { GIRL_COMBOS } from '../data/girlCombos.js';
 import { mulberry32 } from '../core/util.js';
@@ -78,7 +81,7 @@ function buildBrothel({ w, h, tiles, deco, rooms, start, stairs, enemySpawns, ce
     }
     if (open || !mine.length || mine.some((c) => isStairs(c.x, c.y) || isStart(c.x, c.y))) return;
     const n = enemySpawns.filter((sp) => inRoom(r, sp.x, sp.y)).length;
-    kinds[ri0] = n === 0 ? 'vacant' : V.lattice ? 'lattice' : rnd() < (V.nominate ?? 0.3) ? 'nominate' : 'busy';
+    kinds[ri0] = n === 0 ? 'vacant' : V.lattice && rnd() < (V.latticeRate ?? 1) ? 'lattice' : rnd() < (V.nominate ?? 0.3) ? 'nominate' : 'busy';
     for (const c of mine) {
       doors.push({ x: c.x, y: c.y, room: ri0, kind: kinds[ri0] });
       doorSet.add(c.y * w + c.x);
@@ -529,6 +532,9 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
     else if (terrain === 'bath') buildBath({ w, h, tiles, deco, rooms, rnd, T: TT });
     else if (terrain === 'library') buildLibrary({ w, h, tiles, deco, rooms, rnd, T: TT });
   }
+  // 淫魔城の 2〜6 階（2026-12-05。data/castleMaps.js）：地下牢の階は、鉄格子の牢の列
+  const castleMap = variant ? CASTLE_MAPS[CASTLE_WINGS[variant.id]?.theme] ?? null : null;
+  if (castleMap?.carve === 'prison') prisonCells = buildPrison({ w, h, tiles, deco, rooms, rnd, T: { prison: { roomChance: 0.9, openChance: 0.4, minW: 7, minH: 6 } } }).cells;
 
   // 3. 開始位置と階段
   const walkable = (x, y) => x >= 0 && y >= 0 && x < w && y < h && tiles[y * w + x] !== TILE.WALL;
@@ -668,6 +674,12 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   }
   // 大娼館：扉・鏡張りの壁・呼び鈴など
   const brothel = variant ? buildBrothel({ w, h, tiles, deco, rooms, start, stairs, enemySpawns, cells, rnd, ri, V: variant }) : null;
+  // 淫魔城の部屋（2026-12-05。dungeon/castleRooms.js）：部屋ごとの種類と印。得意な子・部屋の組み合わせ
+  if (brothel) {
+    const tk = new Set([...enemySpawns.map((sp) => sp.y * w + sp.x), ...brothel.bells.map((b) => b.y * w + b.x), ...brothel.zones.map((z) => z.y * w + z.x), ...brothel.greeters.map((g) => g.y * w + g.x), ...(brothel.throne ? [brothel.throne.y * w + brothel.throne.x] : [])]);
+    brothel.castle = buildCastle({ w, h, tiles, deco, rooms, start, stairs, rnd, wing: variant.id, taken: tk, closed: new Set(prisonCells.filter((c) => !c.open).flatMap((c) => c.inside.map((q) => q.y * w + q.x))) });
+    if (!variant.throne) castleMix({ enemySpawns, castle: brothel.castle, w, rnd, ri, MX: SC.mix ?? {}, weights: enemySpawnWeights });
+  }
   if (mansion) {
     mansion.torii = mansion.torii.filter((t) => deco[t.y * w + t.x] === DECO.TORII);   // 階段になった鳥居は、なくす
     if (mansion.torii.length === 1) { const t1 = mansion.torii[0]; deco[t1.y * w + t1.x] = DECO.NONE; mansion.torii = []; }   // 1 つだけ残った鳥居は、飛ぶ先が無いので消す
@@ -681,13 +693,36 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
     mansionMix({ enemySpawns, kindMap: mansion.kindMap, w, rnd, ri, MX: SC.mix ?? {} });
   }
   // 狩り場の起伏（2026-12-02）：高台・窪地・挟み撃ちの通路（屋敷・ボスの階・カジノには足さない）
-  const RL = B.relief;
+  // 淫魔城の 2〜6 階：マップごとの高低差（大きな立体構造の種類・名所・地下室・天井の高い広間）
+  const RLc = castleMap?.relief && B.relief ? (() => {
+    const R0 = B.relief;
+    const C0 = castleMap.relief;
+    const ST = R0.structures ?? {};
+    return { ...R0,
+      structures: { ...ST, weights: { ...ST.weights, brothel: C0.weights ?? ST.weights?.brothel }, landmark: { ...ST.landmark, brothel: C0.landmark ?? null }, min: { ...ST.min, brothel: C0.min ?? ST.min?.brothel }, max: { ...ST.max, brothel: C0.max ?? ST.max?.brothel } },
+      basement: { ...R0.basement, brothel: C0.basement ?? R0.basement?.brothel }, tall: { ...R0.tall, brothel: C0.tall ?? R0.tall?.brothel } };
+  })() : null;
+  const RL = RLc ?? B.relief;
   const hoseHere = enemySpawns.some((s) => s.species === 'hoseOnee');   // 地下室の番人（パンストのお姉さん）がいる階は、地下室を掘ってみる
   const relief = RL && mansion && !bossGarden
     ? addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R: RL, stageId: 'mansion', baseHeight: mansion.height, onlyBasement: true, forceBasement: hoseHere, stairMeta: preRelief?.stairMeta ?? null })   // 屋敷：地下室だけ（2026-12-02）。立体構造は、置き物より先に（preRelief）
     : RL && !mansion && !bossGarden && terrain !== 'casino' && (RL.stages ?? []).includes(stageId ?? 'dungeon')
-    ? addRelief({ w, h, tiles, deco, rooms: brothel ? rooms.filter((r, k) => !brothel.doors?.some((d) => d.room === k)) : rooms, start, stairs, rnd, ri, R: RL, stageId: stageId ?? 'dungeon', forceBasement: hoseHere }) : null;   // 大娼館の扉のある部屋（個室）には足さない
-  if (relief && preRelief) Object.assign(relief, { daises: preRelief.daises, structures: preRelief.structures, hills: preRelief.hills });   // 屋敷：狙撃の台など（exploration.setupRelief）
+    ? addRelief({ w, h, tiles, deco, rooms: brothel ? rooms.filter((r, k) => brothel.castle?.reserved?.some((q) => q.x === r.x && q.y === r.y) || !brothel.doors?.some((d) => d.room === k)) : rooms,   /* 淫魔城の 2〜6 階：空けておいた大きな部屋 2 つにも（2026-12-05） */ start, stairs, rnd, ri, R: RL, stageId: stageId ?? 'dungeon', forceBasement: hoseHere }) : null;   // 大娼館の扉のある部屋（個室）には足さない
+  if (relief && preRelief) Object.assign(relief, { daises: preRelief.daises, structures: preRelief.structures, hills: preRelief.hills });
+  if (brothel?.castle && relief?.height) brothel.castle.marks = brothel.castle.marks.filter((m) => !relief.height[m.y * w + m.x] && deco[m.y * w + m.x] !== DECO.STEPS && deco[m.y * w + m.x] !== DECO.LADDER);   // 淫魔城の印は、高い所・段の上には置かない
+  if (brothel?.castle?.rooms.some((r) => r.kind === 'womb') && !brothel.castle.marks.some((m) => m.id === 'core')) {
+    // 胎内の芯：高台・くぼみに消されたら、胎内の平らな床のまん中寄りに置きなおす
+    const r = brothel.castle.rooms.find((q) => q.kind === 'womb');
+    const cx = r.x + r.w / 2; const cy = r.y + r.h / 2;
+    let best = null;
+    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
+      const k = y * w + x;
+      if (tiles[k] !== TILE.FLOOR || deco[k] || relief?.height?.[k] || (x === start.x && y === start.y)) continue;
+      const d = Math.abs(x - cx) + Math.abs(y - cy);
+      if (!best || d < best.d) best = { x, y, d };
+    }
+    if (best) brothel.castle.marks.push({ x: best.x, y: best.y, id: 'core' });
+  }   // 屋敷：狙撃の台など（exploration.setupRelief）
   const stairMeta = relief?.stairMeta ?? preRelief?.stairMeta ?? null;
   return { w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, district: district1, mansion, brothel, height: relief?.height ?? mansion?.height ?? null, relief, stairMeta: stairMeta?.size ? stairMeta : null,
     terrain, cells: [...prisonCells, ...(relief?.basement?.cells ?? [])],   // 地下室の牢も（2026-12-02）

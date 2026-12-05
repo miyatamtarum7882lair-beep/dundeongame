@@ -271,6 +271,7 @@ export const girlComboMethods = {
   comboRoomBonus(combo) {
     const E = this.comboEntry(combo);
     const m = this.exp?.mansion;
+    if (E && !m?.kindMap && this.castle?.()) return this.castleComboRoom(combo, E);   // 淫魔城の部屋（2026-12-05。combatCastle.js）
     if (!E || !m?.kindMap) return null;
     const w = this.exp.map.w;
     const roomAt = (u) => { const k = u ? m.kindMap[u.ty * w + u.tx] : 0; return k ? MANSION_ROOMS[k - 1]?.id ?? null : null; };

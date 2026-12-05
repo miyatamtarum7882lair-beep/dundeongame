@@ -1005,7 +1005,7 @@ let lastEnemyStep = -Infinity;
 exploration.on('unitStep', (unit) => {
   if (unit.kind === 'hero') {
     stepAlt = !stepAlt;
-    audio.playSE('footstep', { params: { alt: stepAlt } });
+    audio.playSE(combat.castleStepSe?.() ?? 'footstep', { params: { alt: stepAlt } });   // 淫魔城：床ごとの足音（2026-12-05）
     return;
   }
   if (unit.kind !== 'enemy') return;
@@ -2495,6 +2495,7 @@ function loop(nowMs) {
   }
   // 捕まっている冒険者は、リアルタイムで吸われていく（離れていても・主人公が拘束されていても）
   if (!titleActive) combat.adventurerUpdate(dt);
+  if (!titleActive && !clock.paused) combat.castleAmbientTick?.(dt);   // 淫魔城：その階の環境音（2026-12-05）
   npcTurnBanner.update(dt);
   combat.pointerTile = !titleActive && input.pointer.overCanvas && !clock.paused ? effects.tileAtPointer(input.pointer.x, input.pointer.y) : null;   // カーソルの合っているマス（大きなお尻のバニーの「夢中」）
   if (!titleActive) combat.girlRealtime(dt);   // ターンを待たない、女の子ごとのしくみ（むちむちギャルの「このままでいいの？」）

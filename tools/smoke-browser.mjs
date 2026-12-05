@@ -211,7 +211,10 @@ async function main() {
       await sleep(1500);
       const fallen = await evalJs(`(async () => {
         const g = window.__game; const ex = g.exploration; const c = g.combat; const h = ex.hero;
-        const p = ex.freeNear(h.tx + 2, h.ty) ?? ex.freeNear(h.tx, h.ty);
+        // 見えるマスに置く（freeNear は、壁の向こうを返すことがある）
+        let p = null;
+        for (let r = 2; r <= 5 && !p; r++) for (let dy = -r; dy <= r && !p; dy++) for (let dx = -r; dx <= r && !p; dx++) { const x = h.tx + dx, y = h.ty + dy; if (ex.map.isWalkable(x, y) && !ex.unitAt(x, y) && ex.map.isVisible(x, y)) p = { x, y }; }
+        p ??= ex.freeNear(h.tx + 2, h.ty) ?? ex.freeNear(h.tx, h.ty);
         const e = p ? ex.spawnEnemy('fallenMonk', p.x, p.y) : null;
         if (!e) return false;
         e.fallenCompanion = 'monk';
@@ -299,6 +302,26 @@ async function main() {
         await sleep(1500);
         await shot(`${2 + k}-${st}-lineup`);
         step(`${st}：最後のステージの子を ${n} 人並べた`);
+        // 淫魔城の部屋（2026-12-05。ui/castleView.js）：生々しい階（肉の深層・搾りの工房）と、学び舎の顔の部屋を撮る
+        for (const V of ['corridor', 'mirrorHall', 'bathhouse', 'counter', 'captives', 'incense', 'academy', 'fleshDepths', 'milkery']) {
+          const where = await evalJs(`(() => {
+            const g = window.__game; const ex = g.exploration; const run = g.save.currentRun;
+            if (g.combat.defeated) return null;
+            run.brothelOrder = ['${V}', 'corridor', 'counter', 'incense', 'captives', 'bathhouse'];
+            ex.startFloor(2);
+            ex.units = ex.units.filter((u) => u.kind !== 'enemy');
+            const cs = ex.brothel?.castle; if (!cs) return 'no castle';
+            const must = { fleshDepths: 'womb', milkery: 'milking' }['${V}'] ?? cs.theme;   // 顔の部屋のそばで撮る
+            const r = cs.rooms.find((q) => q.kind === must) ?? cs.rooms[0];
+            const c = ex.freeNear(r.x + Math.floor(r.w / 2), r.y + Math.floor(r.h / 2) + 1);
+            if (c) { ex.hero.moveTo(c.x, c.y); ex.hero.fromX = c.x; ex.hero.fromY = c.y; }
+            ex.refresh?.();
+            return r.kind + ' ' + cs.rooms.map((q) => q.kind).join(',');
+          })()`);
+          await sleep(1800);
+          await shot(`${2 + k}-${st}-room-${V}`);
+          step(`${st}：${V}（${where}）`);
+        }
       }
       // 出てきた画面（選択・回想など）を閉じる
       await evalJs(`(() => { const g = window.__game; if (g.recapView?.active?.()) g.recapView.clear(); return true; })()`);

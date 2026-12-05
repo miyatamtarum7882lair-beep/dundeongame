@@ -1,6 +1,6 @@
 // File: src/data/brothelFloors.js
 // 最後のステージ：淫魔城の階（7 層。2026-12-05：大娼館 桃源楼からリワーク。docs/final-girls/castle-design.md）。
-//   1 階はいつも「城門の大広間」、2〜6 階は下の 10 種類から重ならないように選ぶ。7 階（いちばん上）は「城の主の間」（ボスの階）。
+//   1 階はいつも「城門の大広間」（いろいろな部屋がまざる）、2〜6 階は下の 9 種類から重ならないように選ぶ（2026-12-05：どの部屋も同じ種類。入った瞬間に、その階と分かる）。7 階（いちばん上）は「城の主の間」（ボスの階）。
 //   中の名前（brothel・lobby など）は、セーブとテストのため、大娼館のまま。
 //   どの階にも共通：寝室の扉（札：空き部屋・お楽しみ中・お待ちかね）・魔鏡（技が跳ね返る／結界が映る）・召使いの鈴・貢ぎ物
 //   項目
@@ -30,8 +30,8 @@ export const BROTHEL_FLOORS = [
   {
     id: 'corridor', name: '寝室の回廊', color: '#ff9fd0',
     desc: '長い廊下に、淫魔たちの寝室がずらりと並ぶ。扉の札を見て、開けるか回り道するか',
-    dungeon: { rooms: { min: 9, max: 12, attempts: 200, minSize: 5, maxSize: 7 }, halls: { min: 0, max: 0, minW: 13, maxW: 13, minH: 9, maxH: 9 }, corridorWidth: { min: 2, max: 2 } },
-    mirrorRate: 0.15, doorRate: 1, nominate: 0.4, bells: [2, 3]
+    dungeon: { rooms: { min: 9, max: 12, attempts: 200, minSize: 5, maxSize: 7 }, halls: { min: 1, max: 1, minW: 11, maxW: 13, minH: 8, maxH: 9 }, corridorWidth: { min: 2, max: 2 } },   // 大広間：天蓋の寝台の高座（名所）
+    mirrorRate: 0.08, doorRate: 1, nominate: 0.4, bells: [2, 3]
   },
   {
     id: 'mirrorHall', name: '魔鏡の間', color: '#c9b8ff',
@@ -40,48 +40,47 @@ export const BROTHEL_FLOORS = [
     mirrorRate: 0.7, doorRate: 0.5, nominate: 0.3, bells: [1, 2], grandMirror: true
   },
   {
-    id: 'vipSuite', name: '重臣の間', color: '#ffd36b',
-    desc: '城の重臣たちの部屋。結界を張る「城の重臣」が待っている',
-    dungeon: { rooms: { min: 4, max: 5, attempts: 120, minSize: 8, maxSize: 11 }, halls: { min: 0, max: 0, minW: 13, maxW: 13, minH: 9, maxH: 9 } },
-    mirrorRate: 0.35, doorRate: 1, nominate: 0.5, bells: [1, 1], vip: true
-  },
-  {
     id: 'bathhouse', name: '淫魔の浴場', color: '#9fe3ff',
-    desc: '湯けむりの立つ浴場。濡れた床の上では、吸われる量が増える。湯けむりで遠くは見えない',
-    dungeon: { fovRadius: 5 },
-    mirrorRate: 0.25, doorRate: 0.6, nominate: 0.35, bells: [2, 2], zones: { zone: 'wet', n: 4, r: 2 }
-  },
-  {
-    id: 'dressing', name: '衣装室', color: '#ff7ac8',
-    desc: '衣装と小物がしまわれた部屋が並ぶ。装備がよく落ちているが、着替え中の淫魔たちが多い',
-    mirrorRate: 0.4, doorRate: 0.9, nominate: 0.3, bells: [1, 2], equipMul: 2.5, favor: []
-  },
-  {
-    id: 'banquet', name: '宴の大広間', color: '#ffb020',
-    desc: '酒と料理の並ぶ大きな宴会場。女の子がとても多いが、お金もたくさん落ちている',
-    dungeon: { halls: { min: 2, max: 2, minW: 13, maxW: 16, minH: 9, maxH: 11 } },
-    mirrorRate: 0.2, doorRate: 0.4, nominate: 0.3, bells: [2, 2], enemyAdd: 3, goldPiles: 4
+    desc: '湯けむりの立つ浴場。部屋のまん中に湯船、沈んだ湯殿。濡れた床の上では、吸われる量が増える。湯けむりで遠くは見えない',
+    dungeon: { fovRadius: 5, rooms: { min: 5, max: 7, attempts: 160, minSize: 7, maxSize: 10 } },
+    mirrorRate: 0.08, doorRate: 0.6, nominate: 0.35, bells: [2, 2], zones: { zone: 'wet', n: 4, r: 2 }
   },
   {
     id: 'counter', name: '宝物庫', color: '#ffe08a',
-    desc: '城に貢がれたお金が積まれた宝物庫。行商ちゃんが売店を開いている。召使いの鈴が多く、チップも弾む',
-    mirrorRate: 0.2, doorRate: 0.7, nominate: 0.3, bells: [4, 5], merchant: true, bellTipMul: 2
+    desc: '城に貢がれたお金が積まれた宝物庫。金貨の山に登れば、上から見わたせる。結界を張る「城の重臣」が番をしている。行商ちゃんが売店を開いている',
+    dungeon: { rooms: { min: 5, max: 7, attempts: 160, minSize: 7, maxSize: 10 } },
+    mirrorRate: 0.08, doorRate: 0.7, nominate: 0.3, bells: [4, 5], merchant: true, bellTipMul: 2, vip: true
   },
   {
     id: 'captives', name: '地下牢', color: '#9fd0ff',
-    desc: '城に捕らわれた冒険者たちが、牢の寝室で吸われている。助け出せば、お礼をもらえる',
-    mirrorRate: 0.25, doorRate: 1, nominate: 0.2, bells: [2, 2], captives: [2, 3]
+    desc: '城の地下の牢。鉄格子の牢が並び、魔力の檻の中で、淫魔たちが見せつけてくる。捕らわれた冒険者が吸われていて、助け出せば、お礼をもらえる。床には枷が隠れている',
+    dungeon: { fovRadius: 6, rooms: { min: 7, max: 9, attempts: 200, minSize: 7, maxSize: 9 }, corridorWidth: { min: 1, max: 2 } },
+    mirrorRate: 0, doorRate: 1, nominate: 0.2, bells: [1, 2], captives: [2, 3], lattice: true, latticeRate: 0.5, showOffMul: 1.5
   },
   {
     id: 'incense', name: '魔香の間', color: '#ff8fc0',
     desc: '甘い魔香が焚かれた部屋。香りの中にいると、経験値が濃くなっていく。煙で、目の前しか見えない',
     dungeon: { fovRadius: 4 },
-    mirrorRate: 0.3, doorRate: 0.7, nominate: 0.45, bells: [2, 2], zones: { zone: 'mist', n: 3, r: 3 }
+    mirrorRate: 0.08, doorRate: 0.7, nominate: 0.45, bells: [2, 2], zones: { zone: 'mist', n: 3, r: 3 }
+  },
+  // 2026-12-05（部屋の種類。data/castleRooms.js）：魔導の学び舎と、生々しい階（raw：城の上のほうにだけ出る）
+  {
+    id: 'academy', name: '魔導の学び舎', color: '#b89bff',
+    desc: '城の中の、淫魔の学び舎。段々の講義室と、机の列。机に座ると、補習が始まる。先輩・風紀委員・落ちこぼれが、待っている',
+    dungeon: { rooms: { min: 5, max: 7, attempts: 160, minSize: 8, maxSize: 11 } },
+    mirrorRate: 0.05, doorRate: 0.8, nominate: 0.3, bells: [1, 2]
   },
   {
-    id: 'lattice', name: '檻の陳列室', color: '#ff4f9a',
-    desc: '魔力の檻の中で、淫魔たちが自分を見せている。檻は叩けば壊れるが、壊すと中の子が出てくる。見せつけがとても多い',
-    mirrorRate: 0.25, doorRate: 0.9, nominate: 0, bells: [2, 2], lattice: true, showOffMul: 1.8
+    id: 'fleshDepths', name: '肉の深層', color: '#ff5f86', raw: true,
+    desc: '城の奥は、生きている。壁も床も、脈打つ桃色の肉。肉の柱と、肉のくぼみ。壁のそばを歩くと、揉みこまれる。いちばん奥は、城の胎内',
+    dungeon: { fovRadius: 6, rooms: { min: 6, max: 8, attempts: 160, minSize: 7, maxSize: 10 }, corridorWidth: { min: 2, max: 3 } },
+    mirrorRate: 0, doorRate: 0.3, nominate: 0.4, bells: [0, 1]
+  },
+  {
+    id: 'milkery', name: '搾りの工房', color: '#ffb3d9', raw: true,
+    desc: '捕らえた獲物から、経験値を搾り取る工房。搾りの台が並び、頭の上には吊り通路。嬌声が絶えない。搾った分は、城の蓄えになる',
+    dungeon: { rooms: { min: 5, max: 7, attempts: 160, minSize: 8, maxSize: 11 } },
+    mirrorRate: 0.05, doorRate: 0.6, nominate: 0.3, bells: [1, 1], captives: [1, 2]
   }
 ];
 
@@ -95,14 +94,24 @@ export const BROTHEL_THRONE = {
 
 export const BROTHEL_BY_ID = Object.fromEntries([BROTHEL_LOBBY, ...BROTHEL_FLOORS, BROTHEL_THRONE].map((f) => [f.id, f]));
 
-/** その冒険の 2 階からの並び（10 種類から重ならないように選ぶ。いちばん上の階は城の主の間なので、使わない） */
+/**
+ * その冒険の 2 階からの並び（重ならないように選ぶ。いちばん上の階は城の主の間なので、使わない）
+ *   生々しい階（raw）は、4 階より上にだけ出る。主の間のすぐ下の階は、かならず生々しい階（城の奥ほど、生きている。2026-12-05）
+ */
 export function rollBrothelOrder(rnd = Math.random, n = 6) {
-  const ids = BROTHEL_FLOORS.map((f) => f.id);
-  for (let i = ids.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    [ids[i], ids[j]] = [ids[j], ids[i]];
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const raw = shuffle(BROTHEL_FLOORS.filter((f) => f.raw).map((f) => f.id));
+  const plain = shuffle(BROTHEL_FLOORS.filter((f) => !f.raw).map((f) => f.id));
+  const out = new Array(n).fill(null);
+  const top = Math.max(0, n - 2);   // 主の間のすぐ下の階（n = 6 なら 6 階）
+  out[top] = raw.shift() ?? plain.shift();
+  const rest = shuffle([...plain]);
+  const upper = shuffle([...raw, ...rest.splice(0, Math.max(0, top - 2 + 1))]);   // 4 階から上の残り：生々しい階もまざる
+  for (let i = 0; i < n; i++) {
+    if (out[i]) continue;
+    out[i] = i >= 2 ? upper.shift() ?? rest.shift() : rest.shift() ?? upper.shift();
   }
-  return ids.slice(0, n);
+  return out.map((id) => id ?? BROTHEL_FLOORS[0].id);
 }
 
 /** その階の種類（1 階は城門の大広間・いちばん上は城の主の間。run.brothelTop：いちばん上の階。無ければ 7） */

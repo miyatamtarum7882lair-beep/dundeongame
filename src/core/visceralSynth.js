@@ -322,3 +322,163 @@ function shikoLite(rig, start, gain) {
 
 // 使っていない部品の警告を出さないため（ほかの音から使えるように残す）
 export { munyu, chupo, dosun, gyuu, dochu, shiko, skinHit, roomTail, bubble };
+
+// 淫魔城の生々しい部屋（2026-12-05。battle/combatCastle.js）
+Object.assign(VISCERAL_SYNTH, {
+  // 肉の壁が脈打つ：低い鼓動と、むにゅっと押しつぶされる粘り
+  fleshPulse(rig) {
+    heartbeat(rig, { start: 0, gain: 0.32 });
+    munyu(rig, 0.4);
+    grains(rig, { src: 'kiss', start: 0.08, dur: 0.18, count: 3, len: [0.04, 0.07], rate: [0.34, 0.46], gain: 0.16, filter: 'lowpass', f: 700, q: 0.8 });
+  },
+  // 胎内：くぐもった、ゆっくりの鼓動が二つ。水の中のような低いうなり
+  wombThrob(rig) {
+    heartbeat(rig, { start: 0, gain: 0.42 });
+    heartbeat(rig, { start: 0.42, gain: 0.3 });
+    noise(rig, { filter: 'lowpass', f0: 220, f1: 90, q: 0.9, start: 0, dur: 1.0, gain: 0.12, attack: 0.25 });
+    slosh(rig, { start: 0.2, dur: 0.5, count: 5, lo: 120, hi: 420, gain: 0.04, dense: 0.4 });
+  },
+  // 搾りの台：吸い上げる、規則正しい「きゅうう……ぽっ」
+  pumpSuck(rig) {
+    for (let i = 0; i < 3; i++) {
+      const t = i * 0.34;
+      noise(rig, { filter: 'bandpass', f0: 380, f1: 1300, q: 3, start: t, dur: 0.22, gain: 0.12, attack: 0.15 });
+      grains(rig, { src: 'kiss', start: t + 0.2, dur: 0.03, count: 1, len: [0.03, 0.05], rate: [0.5, 0.62], gain: 0.22, filter: 'bandpass', f: 900, q: 0.9 });
+    }
+    tone(rig, { type: 'sine', f0: 70, f1: 55, start: 0, dur: 1.0, gain: 0.06, attack: 0.1 });
+  },
+  // 嬌声の寝所：壁の向こうの、いくつもの小さな声と息（遠く、くぐもって）
+  moanRoom(rig) {
+    for (let i = 0; i < 3; i++) {
+      const f = 280 + 70 * i;
+      hum(rig, { start: i * 0.3 * jit(1, 0.2), dur: 0.5, f: f * jit(1, 0.05), bend: 0.82, gain: 0.03, shape: i % 2 ? 'a' : 'u', breathy: 0.85 });
+      breath(rig, { start: 0.15 + i * 0.32, dur: 0.3, gain: 0.03, mouth: 0.4 });
+    }
+    roomTail(rig, 0.1, 0.03, 0.4);
+  }
+});
+
+// 淫魔城の 2〜6 階、マップごとの環境音と足音（2026-12-05。data/castleMaps.js の ambient・step。battle/combatCastle.castleAmbientTick）
+//   環境音は小さく、遠く。足音は主人公の一歩ごと（params.alt で左右の足）
+const stepAlt = (rig) => (rig.params?.alt ? 1.1 : 1);
+Object.assign(VISCERAL_SYNTH, {
+  // 寝室の回廊：遠くの寝息と、衣ずれ。ときどき、甘いため息
+  ambBedchamber(rig) {
+    breath(rig, { start: 0, dur: 0.9, gain: 0.03, inhale: true, mouth: 0.3 });
+    breath(rig, { start: 1.0, dur: 1.1, gain: 0.03, mouth: 0.25 });
+    noise(rig, { filter: 'bandpass', f0: 2600, f1: 1800, q: 0.8, start: 0.5, dur: 0.6, gain: 0.025, attack: 0.25 });   // 衣ずれ
+    if (Math.random() < 0.4) hum(rig, { start: 1.6, dur: 0.6, f: 330 * jit(1, 0.06), bend: 0.86, gain: 0.022, shape: 'n', breathy: 0.8 });
+  },
+  // 魔鏡の間：澄んだ、ガラスの鳴り（響きが長い）。くすくす笑いが、鏡の奥から
+  ambMirror(rig) {
+    const f = [1568, 1760, 2093, 2349][Math.floor(Math.random() * 4)];
+    chime(rig, { f, start: 0, dur: 1.8, gain: 0.03, bright: 1.2 });
+    chime(rig, { f: f * 1.5, start: 0.35, dur: 1.4, gain: 0.018, bright: 1.2 });
+    if (Math.random() < 0.5) for (let i = 0; i < 3; i++) hum(rig, { start: 0.9 + i * 0.13, dur: 0.1, f: 520 * jit(1, 0.05), bend: 0.94, gain: 0.014, shape: 'a', breathy: 0.9 });
+  },
+  // 淫魔の浴場：ぽたん、と落ちるしずくと、湯のゆらぎ。遠くで、湯をかける音
+  ambBath(rig) {
+    for (let i = 0; i < 2; i++) bubble(rig, { start: i * 0.45 * jit(1, 0.3), f: 1100 * jit(1, 0.2), rise: 2.2, gain: 0.05 });
+    slosh(rig, { start: 0.3, dur: 0.8, count: 6, lo: 200, hi: 900, gain: 0.025, dense: 0.3 });
+    noise(rig, { filter: 'lowpass', f0: 500, f1: 300, q: 0.6, start: 0, dur: 1.4, gain: 0.02, attack: 0.5 });   // 湯けむりのこもり
+  },
+  // 宝物庫：遠くで金貨が崩れる、ちゃりちゃり
+  ambTreasury(rig) {
+    const n = 3 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) tone(rig, { type: 'sine', f0: 3200 * jit(1, 0.12), f1: 3000, start: i * 0.07 * jit(1, 0.4), dur: 0.12, gain: 0.018, attack: 0.002 });
+    noise(rig, { filter: 'highpass', f0: 5000, q: 0.7, start: 0, dur: 0.35, gain: 0.012, attack: 0.01 });
+  },
+  // 地下牢：鎖のきしみと、遠いしずく。低い石のうなり
+  ambDungeon(rig) {
+    for (let i = 0; i < 3; i++) tone(rig, { type: 'square', f0: 1900 * jit(1, 0.1), f1: 1500, start: i * 0.09, dur: 0.05, gain: 0.012, attack: 0.002 });   // ちゃり
+    bubble(rig, { start: 0.6, f: 750, rise: 1.5, gain: 0.04 });
+    noise(rig, { filter: 'lowpass', f0: 160, f1: 110, q: 0.8, start: 0, dur: 1.6, gain: 0.03, attack: 0.6 });
+    if (Math.random() < 0.35) breath(rig, { start: 1.0, dur: 0.6, gain: 0.02, mouth: 0.2 });   // 囚われの誰かの息
+  },
+  // 魔香の間：香炉のぷつぷつと、ふうっと漂う煙。甘い、低い響き
+  ambIncense(rig) {
+    noise(rig, { filter: 'bandpass', f0: 1200, f1: 700, q: 0.7, start: 0, dur: 1.4, gain: 0.03, attack: 0.6 });
+    for (let i = 0; i < 3; i++) bubble(rig, { start: 0.2 + i * 0.22 * jit(1, 0.3), f: 420 * jit(1, 0.2), rise: 1.4, gain: 0.03 });
+    tone(rig, { type: 'sine', f0: 220, f1: 233, start: 0, dur: 1.6, gain: 0.018, attack: 0.6 });
+  },
+  // 魔導の学び舎：白墨のこつこつと、くすくす、ひそひそ
+  ambClassroom(rig) {
+    for (let i = 0; i < 3; i++) noise(rig, { filter: 'bandpass', f0: 3000, f1: 2400, q: 2, start: i * 0.16, dur: 0.04, gain: 0.03, attack: 0.002 });
+    for (let i = 0; i < 4; i++) noise(rig, { filter: 'bandpass', f0: 4200 * jit(1, 0.15), q: 3, start: 0.6 + i * 0.12, dur: 0.07, gain: 0.012, attack: 0.01 });   // ひそひそ
+    if (Math.random() < 0.5) for (let i = 0; i < 2; i++) hum(rig, { start: 1.2 + i * 0.12, dur: 0.09, f: 560 * jit(1, 0.05), bend: 0.95, gain: 0.014, shape: 'a', breathy: 0.9 });
+  },
+  // 肉の深層：城そのものの鼓動と、ぬちゃっと動く肉
+  ambFlesh(rig) {
+    heartbeat(rig, { start: 0, gain: 0.2 });
+    heartbeat(rig, { start: 0.34, gain: 0.14 });
+    grains(rig, { src: 'kiss', start: 0.5, dur: 0.4, count: 3, len: [0.05, 0.09], rate: [0.3, 0.42], gain: 0.09, filter: 'lowpass', f: 600, q: 0.8 });
+    noise(rig, { filter: 'lowpass', f0: 140, f1: 90, q: 0.9, start: 0, dur: 1.2, gain: 0.04, attack: 0.3 });
+  },
+  // 搾りの工房：遠くのポンプの往復と、管を流れる液。小さな声が混じる
+  ambMilking(rig) {
+    for (let i = 0; i < 2; i++) {
+      noise(rig, { filter: 'bandpass', f0: 300, f1: 900, q: 2.5, start: i * 0.55, dur: 0.35, gain: 0.04, attack: 0.25 });
+      grains(rig, { src: 'kiss', start: i * 0.55 + 0.33, dur: 0.03, count: 1, len: [0.03, 0.05], rate: [0.45, 0.55], gain: 0.08, filter: 'bandpass', f: 800, q: 0.9 });
+    }
+    slosh(rig, { start: 0.2, dur: 0.9, count: 5, lo: 150, hi: 500, gain: 0.02, dense: 0.3 });
+    if (Math.random() < 0.4) hum(rig, { start: 1.1, dur: 0.45, f: 300 * jit(1, 0.06), bend: 0.82, gain: 0.018, shape: 'a', breathy: 0.85 });
+  },
+  // 1 階・主の間：広い石の間の、遠い鈴と、遠い笑い
+  ambCastle(rig) {
+    chime(rig, { f: 1319, start: 0, dur: 1.2, gain: 0.02, bright: 0.8 });
+    if (Math.random() < 0.5) for (let i = 0; i < 3; i++) hum(rig, { start: 0.6 + i * 0.12, dur: 0.1, f: 480 * jit(1, 0.05), bend: 0.94, gain: 0.012, shape: 'a', breathy: 0.9 });
+    noise(rig, { filter: 'lowpass', f0: 300, f1: 200, q: 0.6, start: 0, dur: 1.2, gain: 0.015, attack: 0.4 });
+  },
+
+  // 足音：絨毯（ふかっ、とこもる）
+  stepCarpet(rig) {
+    const a = stepAlt(rig);
+    noise(rig, { filter: 'lowpass', f0: 420 * a, f1: 180, q: 0.7, dur: 0.09, gain: 0.2, attack: 0.008 });
+  },
+  // 大理石（こつっ、と響く）
+  stepMarble(rig) {
+    const a = stepAlt(rig);
+    noise(rig, { filter: 'bandpass', f0: 2400 * a, f1: 1400, q: 2.2, dur: 0.05, gain: 0.18, attack: 0.001 });
+    tone(rig, { type: 'triangle', f0: 180 * a, f1: 110, dur: 0.06, gain: 0.08, attack: 0.001 });
+    noise(rig, { filter: 'bandpass', f0: 1800 * a, q: 4, start: 0.06, dur: 0.18, gain: 0.03, attack: 0.02 });   // 響き
+  },
+  // 濡れたタイル（ぴちゃっ）
+  stepWet(rig) {
+    const a = stepAlt(rig);
+    noise(rig, { filter: 'bandpass', f0: 1500 * a, f1: 700, q: 1.4, dur: 0.06, gain: 0.16, attack: 0.002 });
+    slosh(rig, { start: 0.01, dur: 0.08, count: 3, lo: 600, hi: 1800, gain: 0.05, dense: 0.5 });
+  },
+  // 金粉と金貨（しゃりっ、ちゃり）
+  stepCoin(rig) {
+    const a = stepAlt(rig);
+    noise(rig, { filter: 'highpass', f0: 3500 * a, q: 0.8, dur: 0.06, gain: 0.08, attack: 0.002 });
+    tone(rig, { type: 'sine', f0: 3100 * a * jit(1, 0.08), f1: 2900, start: 0.01, dur: 0.08, gain: 0.025, attack: 0.002 });
+    noise(rig, { filter: 'lowpass', f0: 600, f1: 250, q: 0.8, dur: 0.06, gain: 0.1, attack: 0.002 });
+  },
+  // 石畳と藁（ざっ、と冷たい）
+  stepStone(rig) {
+    const a = stepAlt(rig);
+    noise(rig, { filter: 'lowpass', f0: 1100 * a, f1: 350, q: 0.9, dur: 0.07, gain: 0.2, attack: 0.002 });
+    noise(rig, { filter: 'bandpass', f0: 3200, q: 1, start: 0.01, dur: 0.05, gain: 0.04, attack: 0.004 });   // 藁くず
+  },
+  // 板の床（ことっ、と少しきしむ）
+  stepWood(rig) {
+    const a = stepAlt(rig);
+    tone(rig, { type: 'triangle', f0: 240 * a, f1: 150, dur: 0.07, gain: 0.12, attack: 0.002 });
+    noise(rig, { filter: 'bandpass', f0: 900 * a, f1: 600, q: 1.5, dur: 0.06, gain: 0.12, attack: 0.002 });
+    if (Math.random() < 0.15) tone(rig, { type: 'sawtooth', f0: 420, f1: 380, start: 0.05, dur: 0.12, gain: 0.012, attack: 0.03 });   // きしみ
+  },
+  // 肉の床（ぬちゅっ、と沈む）
+  stepFlesh(rig) {
+    const a = stepAlt(rig);
+    noise(rig, { filter: 'lowpass', f0: 380 * a, f1: 150, q: 1.1, dur: 0.1, gain: 0.18, attack: 0.01 });
+    grains(rig, { src: 'kiss', start: 0.02, dur: 0.04, count: 1, len: [0.04, 0.07], rate: [0.38 * a, 0.48 * a], gain: 0.12, filter: 'lowpass', f: 800, q: 0.8 });
+  },
+  // 金属の格子（かんっ、と鳴る）
+  stepGrate(rig) {
+    const a = stepAlt(rig);
+    tone(rig, { type: 'square', f0: 620 * a, f1: 560, dur: 0.05, gain: 0.03, attack: 0.001 });
+    tone(rig, { type: 'sine', f0: 1240 * a, f1: 1180, dur: 0.14, gain: 0.025, attack: 0.001 });
+    noise(rig, { filter: 'bandpass', f0: 2000 * a, q: 1.5, dur: 0.05, gain: 0.1, attack: 0.001 });
+  }
+});
