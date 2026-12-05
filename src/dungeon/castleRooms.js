@@ -213,6 +213,47 @@ function carveCastle({ w, h, tiles, deco, out, start, stairs, rnd, CM, taken, st
   return { seats, reserved };
 }
 
+/**
+ * 立体構造のためにあけておいた部屋（reserved）にも、高低差を足したあとで置き物を置く（2026-12-05）
+ *   平らな床（高さ 0）で、まわり 8 マスも平らで、段・梯子・印のとなりでないマスだけ。つながりは保つ
+ */
+export function castlePropsAfterRelief({ w, h, tiles, deco, castle, height, start, stairs, rnd, closed = null }) {
+  const CM = castle?.theme ? CASTLE_MAPS[castle.theme] : null;
+  if (!CM?.props?.length || !castle.reserved?.length) return 0;
+  const H = (x, y) => height?.[y * w + x] ?? 0;
+  const markAt = new Set(castle.marks.map((m) => m.y * w + m.x));
+  const flat = (x, y) => {
+    if (x <= 0 || y <= 0 || x >= w - 1 || y >= h - 1) return false;
+    const k = y * w + x;
+    if (tiles[k] !== TILE.FLOOR || deco[k] || H(x, y) || markAt.has(k) || closed?.has(k)) return false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const xx = x + dx; const yy = y + dy; const kk = yy * w + xx;
+      if (H(xx, yy) || deco[kk] === DECO.STEPS || deco[kk] === DECO.LADDER || deco[kk] === DECO.ROOMDOOR) return false;
+      if ((xx === start.x && yy === start.y) || (stairs && xx === stairs.x && yy === stairs.y)) return false;
+    }
+    return true;
+  };
+  let made = 0;
+  for (const r of castle.reserved) {
+    for (const P of CM.props) {
+      const d = DECO[P.deco];
+      if (d == null) continue;
+      const spots = [];
+      if (P.where === 'corner') spots.push({ x: r.x, y: r.y }, { x: r.x + r.w - 1, y: r.y }, { x: r.x, y: r.y + r.h - 1 }, { x: r.x + r.w - 1, y: r.y + r.h - 1 });
+      else if (P.where === 'wall') for (let x = r.x + 1; x < r.x + r.w - 1; x++) spots.push({ x, y: r.y });
+      else for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) spots.push({ x, y });
+      spots.sort(() => rnd() - 0.5);
+      let n = 0;
+      for (const q of spots) {
+        if (n >= (P.per ?? 1)) break;
+        if (!flat(q.x, q.y)) continue;
+        if (tryRoomBase(w, h, tiles, deco, (set) => { set(q.x, q.y, TILE.WALL, d); return true; }, closed?.size ? () => closed : null)) { n += 1; made += 1; }
+      }
+    }
+  }
+  return made;
+}
+
 /** そのマスの部屋（CASTLE_ROOMS の項目。廊下なら null） */
 export function castleRoomOf(castle, w, x, y) {
   const k = castle?.kindMap?.[y * w + x] ?? 0;

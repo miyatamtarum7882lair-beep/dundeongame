@@ -2,7 +2,7 @@
 // 部屋と通路のダンジョン生成。同じ seed と floor なら、必ず同じ階になる。
 // 複数の敵に囲まれやすいよう、大広間・広めの部屋・幅2〜3マスの通路で作る。敵は数体ずつの群れで置く。
 import { buildMansion } from './mansionRooms.js';
-import { buildCastle, castleMix } from './castleRooms.js';
+import { buildCastle, castleMix, castlePropsAfterRelief } from './castleRooms.js';
 import { CASTLE_MAPS } from '../data/castleMaps.js';
 import { CASTLE_WINGS } from '../data/castleRooms.js';
 import { mansionWingOf, MANSION_ROOMS, MANSION_FAVORITES, MANSION_FAV_CHANCE, MANSION_GUESTS, MANSION_COMBOS } from '../data/mansionRooms.js';
@@ -710,6 +710,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
     ? addRelief({ w, h, tiles, deco, rooms: brothel ? rooms.filter((r, k) => brothel.castle?.reserved?.some((q) => q.x === r.x && q.y === r.y) || !brothel.doors?.some((d) => d.room === k)) : rooms,   /* 淫魔城の 2〜6 階：空けておいた大きな部屋 2 つにも（2026-12-05） */ start, stairs, rnd, ri, R: RL, stageId: stageId ?? 'dungeon', forceBasement: hoseHere }) : null;   // 大娼館の扉のある部屋（個室）には足さない
   if (relief && preRelief) Object.assign(relief, { daises: preRelief.daises, structures: preRelief.structures, hills: preRelief.hills });
   if (brothel?.castle && relief?.height) brothel.castle.marks = brothel.castle.marks.filter((m) => !relief.height[m.y * w + m.x] && deco[m.y * w + m.x] !== DECO.STEPS && deco[m.y * w + m.x] !== DECO.LADDER);   // 淫魔城の印は、高い所・段の上には置かない
+  if (brothel?.castle?.theme) castlePropsAfterRelief({ w, h, tiles, deco, castle: brothel.castle, height: relief?.height ?? null, start, stairs, rnd, closed: new Set(prisonCells.filter((c) => !c.open).flatMap((c) => c.inside.map((q) => q.y * w + q.x))) });   // 立体構造の部屋にも置き物（2026-12-05）
   if (brothel?.castle?.rooms.some((r) => r.kind === 'womb') && !brothel.castle.marks.some((m) => m.id === 'core')) {
     // 胎内の芯：高台・くぼみに消されたら、胎内の平らな床のまん中寄りに置きなおす
     const r = brothel.castle.rooms.find((q) => q.kind === 'womb');

@@ -312,11 +312,13 @@ async function main() {
             ex.units = ex.units.filter((u) => u.kind !== 'enemy');
             const cs = ex.brothel?.castle; if (!cs) return 'no castle';
             const must = { fleshDepths: 'womb', milkery: 'milking' }['${V}'] ?? cs.theme;   // 顔の部屋のそばで撮る
-            const r = cs.rooms.find((q) => q.kind === must) ?? cs.rooms[0];
-            const c = ex.freeNear(r.x + Math.floor(r.w / 2), r.y + Math.floor(r.h / 2) + 1);
+            // 2026-12-05：立体構造（高低差）のある部屋の南側から撮る（置き物と段が写る）。無ければ顔の部屋
+            const st0 = (ex.structures ?? []).find((s) => s.room);
+            const r = st0?.room ?? cs.rooms.find((q) => q.kind === must) ?? cs.rooms[0];
+            const c = st0 ? ex.freeNear(r.x + Math.floor(r.w / 2), r.y + r.h - 1) : ex.freeNear(r.x + Math.floor(r.w / 2), r.y + Math.floor(r.h / 2) + 1);
             if (c) { ex.hero.moveTo(c.x, c.y); ex.hero.fromX = c.x; ex.hero.fromY = c.y; }
             ex.refresh?.();
-            return r.kind + ' ' + cs.rooms.map((q) => q.kind).join(',');
+            return r.kind + (st0 ? ' [' + st0.kind + ']' : '') + ' ' + cs.rooms.map((q) => q.kind).join(',');
           })()`);
           await sleep(1800);
           await shot(`${2 + k}-${st}-room-${V}`);
