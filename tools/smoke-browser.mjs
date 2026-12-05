@@ -387,46 +387,98 @@ async function main() {
           step(`${st}：描画 ${tag}（${info}）`);
         }
         // 2 枚の地図（2026-12-05 作り直し）：下の階の大階段と見張り → 上の階の吹き抜けの縁 → 落とし穴で下の階へ
+        // 城門前：生け垣のすき間（2026-12-05）
+        const gap = await evalJs(`(() => {
+          const g = window.__game; const ex = g.exploration; const run = g.save.currentRun;
+          if (g.combat.defeated) return null;
+          run.floor = 1; run.brothelTop = 10;
+          ex.startFloor(1);
+          const m = ex.map; let c = null;
+          for (let y = 2; y < m.h - 3 && !c; y++) for (let x = 2; x < m.w - 2 && !c; x++) if (m.decoAt(x, y) === 12 && m.tileAt(x, y) === 0 && m.isWalkable(x, y + 2) && m.isWalkable(x, y + 1) && !ex.unitAt(x, y + 2)) c = { x, y: y + 2 };
+          if (!c) return 'no gap';
+          ex.hero.moveTo(c.x, c.y); ex.hero.fromX = c.x; ex.hero.fromY = c.y; ex.hero.setDir(0, -1); ex.refresh();
+          return 'gap ' + c.x + ',' + (c.y - 2) + ' hedges=' + [...m.deco].filter((d, k) => d === 12 && m.tiles[k] === 0).length;
+        })()`);
+        await sleep(2200);
+        await shot(`${2 + k}-${st}-gate-gap`);
+        step(`${st}：城門前の生け垣のすき間（${gap}）`);
         const lv = await evalJs(`(() => {
           const g = window.__game; const ex = g.exploration; const run = g.save.currentRun;
           if (g.combat.defeated) return null;
           run.floor = 2; run.brothelTop = 10;
           ex.startFloor(2);
-          const gs = ex.castleLv?.grand; if (!gs) return 'no grand';
+          const hs = ex.castleLv?.halls; if (!hs) return 'no halls';
           const w = ex.units.find((u) => u.watchPost && u.watchPost.side === 'west');
-          const s = ex.castleFreeNear(gs[0].x, gs[0].y, (x, y) => !(x === gs[0].x && y === gs[0].y));
-          if (s) { ex.hero.moveTo(s.x, s.y); ex.hero.fromX = s.x; ex.hero.fromY = s.y; }
+          const sh = hs[0];
+          const x = sh.cx - 1;
+          ex.hero.moveTo(x, sh.yBot + 2); ex.hero.fromX = x; ex.hero.fromY = sh.yBot + 2; ex.hero.setDir(0, -1);
           ex.refresh();
-          return 'grand ' + gs.map((q) => q.side + '@' + q.x + ',' + q.y).join(' ') + ' watcher=' + (w?.name ?? '-');
+          return 'halls ' + hs.map((q) => q.side + '@' + q.x0 + '-' + q.x1 + ',' + q.yTop + '-' + q.yBot).join(' ') + ' watcher=' + (w?.name ?? '-');
         })()`);
         await sleep(2200);
         await shot(`${2 + k}-${st}-grand-stairs`);
         step(`${st}：大階段（${lv}）`);
+        // 大階段を歩いて上る（途中・上の近く）→ 上りきると、上の階の同じマス
+        for (const [tag, dy] of [['mid', 5], ['top', 1]]) {
+          const at = await evalJs(`(() => {
+            const g = window.__game; const ex = g.exploration;
+            for (const u of ex.units.filter((q) => q.watchPost)) ex.removeUnit(u);
+            const sh = ex.castleLv.halls[0];
+            const x = sh.cx; const y = sh.yTop + ${dy};
+            ex.hero.moveTo(x, y); ex.hero.fromX = x; ex.hero.fromY = y; ex.hero.setDir(0, -1); ex.refresh();
+            return x + ',' + y + ' h=' + ex.map.heightAt(x, y);
+          })()`);
+          await sleep(2200);
+          await shot(`${2 + k}-${st}-climb-${tag}`);
+          step(`${st}：大階段の${tag}（${at}）`);
+        }
+        const arrived = await evalJs(`(() => {
+          const g = window.__game; const ex = g.exploration; const run = g.save.currentRun;
+          const sh = ex.castleLv.halls[0];
+          const r = ex.doMove(0, -1);
+          return 'moved=' + r;
+        })()`) + ' ' + (await (async () => { await sleep(2500); return evalJs(`(() => { const ex = window.__game.exploration; return 'floor ' + window.__game.save.currentRun.floor + ' ' + ex.castleLv?.level + ' at ' + ex.hero.tx + ',' + ex.hero.ty; })()`); })());
+        await shot(`${2 + k}-${st}-upper-arrive`);
+        step(`${st}：上りきって上の階へ（${arrived}）`);
+        if (!String(arrived).includes('upper')) errors.push('大階段を上りきっても上の階にならない（' + arrived + '）');
+        await evalJs(`(() => {
+          const g = window.__game; const ex = g.exploration;
+          const sh = ex.castleLv.halls[0];
+          ex.hero.moveTo(sh.cx, sh.yTop + 6); ex.hero.fromX = sh.cx; ex.hero.fromY = sh.yTop + 6; ex.hero.setDir(0, 1); ex.refresh();
+          return true;
+        })()`);
+        await sleep(2000);
+        await shot(`${2 + k}-${st}-upper-stairwell`);
+        step(`${st}：上の階から、大階段を下りる途中`);
         const up = await evalJs(`(() => {
           const g = window.__game; const ex = g.exploration; const run = g.save.currentRun;
           if (g.combat.defeated) return null;
-          for (const u of ex.units.filter((q) => q.watchPost)) ex.removeUnit(u);
-          const gs = ex.castleLv.grand[0];
-          ex.hero.moveTo(gs.x, gs.y); ex.hero.fromX = gs.x; ex.hero.fromY = gs.y; ex.refresh();
-          ex.descend();
           const m = ex.map; let c = null;
           for (let y = 1; y < m.h - 1 && !c; y++) for (let x = 1; x < m.w - 1 && !c; x++) if (m.isWalkable(x, y) && m.decoAt(x, y - 1) === 78 && m.decoAt(x, y - 2) === 78) c = { x, y };
-          if (c) { ex.hero.moveTo(c.x, c.y); ex.hero.fromX = c.x; ex.hero.fromY = c.y; ex.refresh(); }
-          return 'floor ' + run.floor + ' ' + ex.castleLv?.level + ' edge=' + (c ? c.x + ',' + c.y : '-') + ' pits=' + (ex.castleLv?.pits?.length ?? 0);
+          { // いちばん大きな吹き抜けの南の回廊から、北を見る。下の階の子を何人か、その部屋に（撮るため）
+            const A = [...(ex.castleLv.atrium ?? [])].sort((p, q) => (q.x1 - q.x0) * (q.y1 - q.y0) - (p.x1 - p.x0) * (p.y1 - p.y0))[0];
+            if (A) {
+              const cx = Math.floor((A.x0 + A.x1) / 2);
+              for (const yy of [A.y1 + 2, A.y1 + 1]) if (m.isWalkable(cx, yy) && !ex.unitAt(cx, yy)) { c = { x: cx, y: yy }; break; }
+              const bl = ex.castleBelow(); const lm = bl?.map;
+              if (bl) bl.units.filter((u) => u.kind === 'enemy').slice(0, 4).forEach((u, k) => { const x = A.x0 + 1 + k * 2, y = A.y0 + 1 + (k % 2); if (lm.isWalkable(x, y)) { u.tx = x; u.ty = y; u.fromX = x; u.fromY = y; } });
+            }
+          }
+          if (c) { ex.hero.moveTo(c.x, c.y); ex.hero.fromX = c.x; ex.hero.fromY = c.y; ex.hero.setDir(0, -1); ex.refresh(); }
+          return 'floor ' + run.floor + ' ' + ex.castleLv?.level + ' edge=' + (c ? c.x + ',' + c.y : '-') + ' atriums=' + (ex.castleLv?.atrium?.length ?? 0) + ' below=' + (ex.castleBelow()?.units.length ?? 0);
         })()`);
         await sleep(2200);
         await shot(`${2 + k}-${st}-atrium`);
         step(`${st}：上の階の吹き抜け（${up}）`);
         const fell = await evalJs(`(() => {
           const g = window.__game; const ex = g.exploration; const run = g.save.currentRun;
-          const p = ex.castleLv?.pits?.[0]; if (!p) return 'no pit';
-          ex.hero.moveTo(p.x, p.y); ex.hero.fromX = p.x; ex.hero.fromY = p.y;
-          ex.castleStepPit(p.x, p.y); ex.busySec = 0; ex.castleTick();
-          return 'floor ' + run.floor + ' ' + ex.castleLv?.level;
+          const vs = JSON.stringify(g.dungeonView._voidStat ?? null);
+          ex.castlePending = { reason: 'push' }; ex.busySec = 0; ex.castleTick();
+          return 'floor ' + run.floor + ' ' + ex.castleLv?.level + ' void=' + vs;
         })()`);
         await sleep(2500);
         await shot(`${2 + k}-${st}-fell`);
-        step(`${st}：落とし穴で下の階へ（${fell}）`);
+        step(`${st}：吹き抜けの縁から押されて下の階へ（${fell}）`);
         if (!String(fell).startsWith('floor 2')) errors.push('落ちても下の階にならない（' + fell + '）');
       }
       // 出てきた画面（選択・回想など）を閉じる

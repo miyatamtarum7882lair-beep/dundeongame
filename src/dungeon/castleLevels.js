@@ -1,10 +1,13 @@
 // File: src/dungeon/castleLevels.js
 // 淫魔城の 2 枚の地図（2026-12-05 作り直し。data/brothelFloors.js・docs/final-girls/castle-rebuild.md）。Exploration に混ぜるメソッド
 //   第 2〜5 階層は、下の階と上の階の 2 枚。
-//     下の階：西と東のはしに大階段（TILE.STAIRS）。それぞれに見張りの強い子が 1 人（倒すまで、通せんぼ）。上ると、上の階の同じあたりへ
-//     上の階：まん中が吹き抜け（DECO.VOID）。落とし穴を踏む・吹き抜けの縁で果てると、真下の階へ落ちる（抱きついた子も一緒に）
-//       奥の階段で、次の階層へ
+//     下の階：西と東のはしに大階段（幅 5・10 段。歩いて上る）。それぞれに見張りの強い子が 1 人（倒すまで、通せんぼ）。
+//       上りきって北の踊り場に立つと、そのまま上の階の同じマスへ。上の階の同じ所には、下りる段（南の踊り場に立つと、下の階の階段の下へ）
+//     上の階（2026-12-05 作り直し 2）：下の階と同じ間取り（壁・柱・大階段がそろう）。中くらい以上の部屋は、みな吹き抜け（DECO.VOID）。
+//       吹き抜けから、下の階の床と、下の階の子が見える。上の階にいるあいだも、下の階の子は動いている（castleBelowTurn）。
+//       吹き抜けの縁で果てると、真下へ落ちる（抱きついた子も一緒に）。奥の階段で、次の階層へ。落とし穴は、やめた
 //   行き来しても、階はそのまま残る（敵・落ちている物・覚えた地図）。次の階層へ進むと、前の階層は忘れる
+//   続きから上の階で始めたときは、先に下の階を作っておく（castlePrebuildBelow）
 //   数値は仮
 import { TILE, DECO, nearVoid } from './generate.js';
 import { castleLevelOf } from '../data/brothelFloors.js';
@@ -24,7 +27,7 @@ const FLOOR_KEYS = [
 export const CASTLE_LEVEL = {
   watch: { levelAdd: 2, strongLevelAdd: 2, hpMul: 1.4, strongHpMul: 1.8, holdRange: 5, blockRange: 4, tollGap: 3 },
   fall: { mpRate: 0.08, lureRange: 10, climaxChance: 0.7, edge: 1 },
-  pits: { revealRange: 1 }
+  below: { stay: 0.35, follow: 0.6, followRange: 12 }   // 上の階にいるあいだの、下の階の子：休む・主人公の真下へ寄る
 };
 
 const isParty = (u) => u.kind === 'hero' || u.kind === 'ally' || u.kind === 'buddy' || (u.kind === 'adventurer' && u.adv?.companion);
@@ -33,22 +36,91 @@ export const castleLevelMethods = {
   /** 階の始め（startFloor から）：大階段の見張り・落とし穴・城の主の声 */
   castleLevelSetup(gen, V) {
     const run = this.save.currentRun;
-    if (!this.castleSwitching) this.castleCache = {};   // 次の階層へ進んだ：前の階層は忘れる
+    if (!this.castleSwitching) {   // 次の階層へ進んだ：前の階層は忘れる（先に作っておいた下の階だけ残す）
+      const pre = this.castlePrebuilt;
+      this.castleCache = pre ? { [pre.floor]: pre.snap } : {};
+      this.castlePrebuilt = null;
+    }
     const lv = castleLevelOf(run, run.floor);
     this.castleLv = {
       level: gen.castleLevel ?? lv.level, tier: lv.tier.no, atrium: gen.castleAtrium ?? null,
-      pits: (gen.pits ?? []).map((p) => ({ ...p })), grand: gen.grandStairs ?? null
+      halls: gen.castleHalls ?? null
     };
-    if (this.castleLv.level === 'lower' && this.castleLv.grand) this.castleSpawnWatchers(this.castleLv.grand);
-    this.castleVoice(V.id);
+    if (this.castleLv.level === 'lower' && this.castleLv.halls) this.castleSpawnWatchers(this.castleLv.halls);
+    if (!this.castlePrebuilding) this.castleVoice(V.id);
   },
 
-  /** 見張り：大階段ごとに 1 人。片方は、もっと強い */
-  castleSpawnWatchers(grand) {
+  /** 上の階を始める前（startFloor から）：下の階がまだ無ければ、先に作ってしまっておく（続きから上の階で始めたとき） */
+  castlePrebuildBelow(floor) {
+    const run = this.save.currentRun;
+    const lower = castleLevelOf(run, floor).level === 'upper' ? floor - 1 : null;
+    if (!lower || this.castleSwitching || this.castleCache?.[lower] || this.castlePrebuilding) return;
+    const emit = this.emit; const cEmit = this.combat.emit; const later = this.combat.later;
+    const keep = { name: run.brothelFloorName, voiced: { ...(run.castleVoiced ?? {}) } };
+    this.castlePrebuilding = true;
+    this.castleSwitching = true;
+    this.emit = () => {}; this.combat.emit = () => {}; this.combat.later = () => {};   // 下の階を作るあいだは、知らせを出さない
+    try {
+      run.floor = lower;
+      this.startFloor(lower);
+      this.castlePrebuilt = { floor: lower, snap: this.castleSnapshot() };
+    } finally {
+      delete this.emit; delete this.combat.emit; delete this.combat.later;
+      if (this.emit !== emit) this.emit = emit;
+      if (this.combat.emit !== cEmit) this.combat.emit = cEmit;
+      if (this.combat.later !== later) this.combat.later = later;
+      this.castlePrebuilding = false;
+      this.castleSwitching = false;
+      run.floor = floor;
+      run.brothelFloorName = keep.name;
+      run.castleVoiced = keep.voiced;
+    }
+  },
+
+  /** 上の階にいるとき、下の階（しまってある地図と子）：{ map, units } */
+  castleBelow() {
+    const L = this.castleLv;
+    if (!L || L.level !== 'upper') return null;
+    const snap = this.castleCache?.[this.save.currentRun.floor - 1];
+    return snap ? { map: snap.f.map, units: snap.units } : null;
+  },
+
+  /** 主人公の 1 手ごと（beginTurn から）：上の階にいるあいだも、下の階の子は動く。主人公の真下に寄ってきて、見上げて待つ */
+  castleBelowTurn() {
+    const below = this.castleBelow();
+    if (!below) return;
+    const C = CASTLE_LEVEL.below;
+    const m = below.map;
+    const hero = this.hero;
+    const taken = new Set(below.units.map((u) => u.ty * m.w + u.tx));
+    for (const u of below.units) {
+      u.beginTurn?.();
+      if (u.kind !== 'enemy' || u.hp <= 0 || u.watchPost || u.boss || Math.random() < C.stay) continue;
+      let dx = 0; let dy = 0;
+      if (chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= C.followRange && Math.random() < C.follow) { dx = Math.sign(hero.tx - u.tx); dy = Math.sign(hero.ty - u.ty); }
+      else { dx = Math.floor(Math.random() * 3) - 1; dy = Math.floor(Math.random() * 3) - 1; }
+      for (const [sx, sy] of [[dx, dy], [dx, 0], [0, dy]]) {
+        if (!sx && !sy) continue;
+        const nx = u.tx + sx; const ny = u.ty + sy;
+        if (!m.isWalkable(nx, ny) || taken.has(ny * m.w + nx) || (m.height && m.height[ny * m.w + nx])) continue;
+        taken.delete(u.ty * m.w + u.tx);
+        u.fromX = u.tx; u.fromY = u.ty;
+        u.tx = nx; u.ty = ny;
+        taken.add(ny * m.w + nx);
+        u.setDir?.(sx, sy);
+        break;
+      }
+      if (!dx && !dy) u.setDir?.(hero.tx - u.tx, hero.ty - u.ty);
+    }
+  },
+
+  /** 見張り：大階段ごとに 1 人（階段の下の踊り場）。片方は、もっと強い */
+  castleSpawnWatchers(halls) {
     const W = CASTLE_LEVEL.watch;
     const strongI = Math.random() < 0.5 ? 0 : 1;
-    grand.forEach((g, i) => {
-      const spot = this.castleFreeNear(g.x, g.y, (x, y) => !(x === g.x && y === g.y));
+    halls.forEach((sh, i) => {
+      const g = { x: sh.cx, y: sh.yBot, side: sh.side };
+      const spot = this.castleFreeNear(g.x, g.y, null, true);
       if (!spot) return;
       let sp = null;
       for (let k = 0; k < 10; k++) { sp = this.randomSpecies(); if (ENEMIES_BY_ID[sp]?.strong && !ENEMIES_BY_ID[sp]?.boss) break; }
@@ -84,52 +156,56 @@ export const castleLevelMethods = {
     return true;
   },
 
-  /** 階段で E（descend から）：淫魔城の下の階なら、大階段で上の階へ。扱ったら true */
+  /** 階段で E（descend から）：淫魔城の下の階には、出口の階段は無い（大階段は歩いて上る）。扱ったら true */
   castleClimb() {
     const L = this.castleLv;
-    if (!L || this.arena || L.level !== 'lower') return false;
-    const hero = this.hero;
-    const g = L.grand?.find((s) => s.x === hero.tx && s.y === hero.ty);
-    if (!g) return true;
-    const W = CASTLE_LEVEL.watch;
-    const watcher = this.units.find((u) => u.kind === 'enemy' && u.hp > 0 && u.watchPost && u.watchPost.x === g.x && u.watchPost.y === g.y
-      && chebyshev(u.tx, u.ty, g.x, g.y) <= W.blockRange);
-    if (watcher) {
-      // 通せんぼ：見張りを倒すまで、上れない（ときどき、引き止めて技を使ってくる）
-      const c = this.combat;
-      c.speak?.(watcher, WATCH_LINES[Math.floor(Math.random() * WATCH_LINES.length)]);
-      c.emit?.('log', 'girlNote', { text: `${watcher.name}が、大階段の前に立ちふさがっている。倒さないと、上れない` });
-      if (!c.bound && !c.defeated && !c.climax?.isClimax?.() && (watcher.watchTollTurn == null || this.turnCount - watcher.watchTollTurn >= W.tollGap)) {
-        watcher.watchTollTurn = this.turnCount;
-        if (chebyshev(watcher.tx, watcher.ty, hero.tx, hero.ty) > 1) c.pullToward?.(watcher, true);
-        watcher.setDir?.(hero.tx - watcher.tx, hero.ty - watcher.ty);
-        const sk = c.finisherSkillOf?.(watcher);
-        if (sk) c.useSkill?.(watcher, sk, { choiceResolved: true });
-      }
-      return true;
+    return Boolean(L && !this.arena && L.level === 'lower');
+  },
+
+  /** 大階段の吹き抜けのマスか：{ sh, part: 'top' | 'bot' | 'flight' } */
+  castleHallAt(x, y) {
+    for (const sh of this.castleLv?.halls ?? []) {
+      if (x < sh.x0 || x > sh.x1 || y < sh.yTop || y > sh.yBot) continue;
+      return { sh, part: y === sh.yTop ? 'top' : y === sh.yBot ? 'bot' : 'flight' };
     }
-    const run = this.save.currentRun;
-    this.combat.emit?.('log', 'girlNote', { text: `${g.side === 'west' ? '西' : '東'}の大階段を上った` });
-    this.castleSwitch(run.floor + 1, { x: g.x, y: g.y }, { how: 'climb' });
+    return null;
+  },
+
+  /** 主人公が大階段の段へ踏み出す前（doMove から）：見張りがいれば、通せんぼ。止めたら true（ターンは進まない） */
+  castleStairGuard(x0, y0, x1, y1) {
+    const L = this.castleLv;
+    if (!L || this.arena || L.level !== 'lower') return false;
+    const to = this.castleHallAt(x1, y1);
+    if (!to || to.part !== 'flight' || this.castleHallAt(x0, y0)?.part === 'flight') return false;
+    const W = CASTLE_LEVEL.watch;
+    const post = { x: to.sh.cx, y: to.sh.yBot };
+    const watcher = this.units.find((u) => u.kind === 'enemy' && u.hp > 0 && u.watchPost && u.watchPost.side === to.sh.side
+      && chebyshev(u.tx, u.ty, post.x, post.y) <= W.blockRange);
+    if (!watcher) return false;
+    // 通せんぼ：見張りを倒すまで、上れない（ときどき、引き止めて技を使ってくる）
+    const c = this.combat;
+    const hero = this.hero;
+    if (this.travel) this.stopTravel?.('見張り');
+    c.speak?.(watcher, WATCH_LINES[Math.floor(Math.random() * WATCH_LINES.length)]);
+    c.emit?.('log', 'girlNote', { text: `${watcher.name}が、大階段の前に立ちふさがっている。倒さないと、上れない` });
+    if (!c.bound && !c.defeated && !c.climax?.isClimax?.() && (watcher.watchTollTurn == null || this.turnCount - watcher.watchTollTurn >= W.tollGap)) {
+      watcher.watchTollTurn = this.turnCount;
+      if (chebyshev(watcher.tx, watcher.ty, hero.tx, hero.ty) > 1) c.pullToward?.(watcher, true);
+      watcher.setDir?.(hero.tx - watcher.tx, hero.ty - watcher.ty);
+      const sk = c.finisherSkillOf?.(watcher);
+      if (sk) c.useSkill?.(watcher, sk, { choiceResolved: true });
+    }
     return true;
   },
 
-  /** 見えている落とし穴か（自動の歩きは避ける） */
-  castleVisiblePit(x, y) {
-    return Boolean(this.castleLv?.pits?.some((p) => p.x === x && p.y === y && !p.hidden));
-  },
-
-  /** 主人公が 1 歩（doMove から）：落とし穴 */
-  castleStepPit(x, y) {
+  /** 主人公が 1 歩（doMove から）：大階段を上りきった／下りきった */
+  castleStepHall(x, y) {
     const L = this.castleLv;
-    if (!L || L.level !== 'upper' || !L.pits?.length) return;
-    const p = L.pits.find((q) => q.x === x && q.y === y);
-    if (!p) return;
-    const was = p.hidden;
-    p.hidden = false;
-    L.pits = L.pits.filter((q) => q !== p);   // 一度落ちた穴は、ふさがる
-    this.combat.emit?.('log', 'girlNote', { text: was ? 'ずるっ……床が抜けた！ 下の階へ落ちていく' : '自分から、穴へ飛びこんだ' });
-    this.castlePending = { reason: 'pit' };
+    if (!L || this.arena) return;
+    const at = this.castleHallAt(x, y);
+    if (!at) return;
+    if (L.level === 'lower' && at.part === 'top') this.castlePending = { reason: 'climb', at: { x, y }, side: at.sh.side };
+    else if (L.level === 'upper' && at.part === 'bot') this.castlePending = { reason: 'down', at: { x, y }, side: at.sh.side };
   },
 
   /** 果て終わったとき（combatClimax の climaxEnd から）：上の階の吹き抜けの縁なら、そばの子に落とされる */
@@ -152,11 +228,24 @@ export const castleLevelMethods = {
     const c = this.combat;
     if (this.busySec > 0 || this.phaseBusy?.() || this.enemyPhase || c.bound || c.choice || c.defeated || this.defeatSeq || c.climax?.isClimax?.()) return;
     this.castlePending = null;
+    if (p.reason === 'climb' || p.reason === 'down') return this.castleWalkStairs(p);
     this.castleFall(p);
   },
 
+  /** 大階段を上りきった（下の階 → 上の階）・下りきった（上の階 → 下の階）。同じマスへ */
+  castleWalkStairs({ reason, at, side }) {
+    const run = this.save.currentRun;
+    const lv = castleLevelOf(run, run.floor);
+    const up = reason === 'climb';
+    if (lv.level !== (up ? 'lower' : 'upper')) return;
+    const c = this.combat;
+    c.emit?.('log', 'girlNote', { text: `${side === 'west' ? '西' : '東'}の大階段を${up ? '上りきった' : '下りきった'}` });
+    this.castleSwitch(lv.pair, at, { how: up ? 'climb' : 'down' });
+    c.fx?.({ type: 'wash', color: '#ffb0dc', alpha: 0.22, mode: 'edge', life: 0.7, inSec: 0.05 });
+  },
+
   /** 真下の階へ落ちる。hug：抱きついた子も一緒に */
-  castleFall({ reason = 'pit', by = null } = {}) {
+  castleFall({ reason = 'push', by = null } = {}) {
     const run = this.save.currentRun;
     const lv = castleLevelOf(run, run.floor);
     if (lv.level !== 'upper' || this.arena) return;
@@ -256,7 +345,7 @@ export const castleLevelMethods = {
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
         const nx = x + dx; const ny = y + dy;
-        if (m.tileAt(nx, ny) !== TILE.FLOOR || this.unitAt(nx, ny) || this.castleVisiblePit(nx, ny) || (m.height && m.height[ny * m.w + nx])) continue;
+        if (m.tileAt(nx, ny) !== TILE.FLOOR || this.unitAt(nx, ny) || (m.height && m.height[ny * m.w + nx])) continue;
         if (ok && !ok(nx, ny)) continue;
         const d = dx * dx + dy * dy;
         if (!best || d < best.d) best = { x: nx, y: ny, d };
@@ -290,18 +379,9 @@ export const castleLevelMethods = {
   }
 };
 
-/** 落とし穴のマスの番号（描画用。見えているものだけ） */
-export function castlePitSet(exp) {
-  const L = exp?.castleLv;
-  if (!L?.pits?.length || !exp.map) return null;
-  return new Set(L.pits.filter((p) => !p.hidden).map((p) => p.y * exp.map.w + p.x));
-}
-
-/** 吹き抜けの下（下の階）の子：描画用 { x, y }[]（しまってある下の階の地図から） */
+/** 吹き抜けの下（下の階）の子：描画用 { x, y }[]（2D の地図用） */
 export function castleBelowUnits(exp) {
-  const L = exp?.castleLv;
-  if (!L || L.level !== 'upper') return [];
-  const below = exp.castleCache?.[exp.save.currentRun.floor - 1];
+  const below = exp?.castleBelow?.();
   return below ? below.units.filter((u) => u.kind === 'enemy' && u.hp > 0).map((u) => ({ x: u.tx, y: u.ty, color: u.color })) : [];
 }
 

@@ -26,7 +26,7 @@
 export const BROTHEL_LOBBY = {
   id: 'gate', name: '城門前', color: '#9fe39f', level: 'single', tier: 1,
   desc: '城の前の庭。芝と花壇と生け垣の迷路。見上げると、淫魔の城がそびえている。侍女たちが、門の前で出迎える',
-  dungeon: { rooms: { min: 7, max: 9, attempts: 200, minSize: 7, maxSize: 11 }, halls: { min: 1, max: 1, minW: 16, maxW: 18, minH: 10, maxH: 12 }, fovRadius: 9 },
+  dungeon: { rooms: { min: 7, max: 9, attempts: 200, minSize: 7, maxSize: 11 }, halls: { min: 1, max: 1, minW: 16, maxW: 18, minH: 10, maxH: 12 }, fovRadius: 14 },   // 城門前は見通しがよい（2026-12-05）
   mirrorRate: 0, doorRate: 0, nominate: 0, bells: [1, 1], greeters: [4, 6], merchant: true
 };
 
@@ -92,6 +92,8 @@ export const BROTHEL_THRONE = {
 
 /** 階の並び（1 階 = 城門前 … 10 階 = 城の主の間） */
 export const CASTLE_FLOOR_ORDER = [BROTHEL_LOBBY, ...BROTHEL_FLOORS, BROTHEL_THRONE];
+// 上の階は、ひとつ前（下の階）の間取りを写す（dungeon/generate.js。2026-12-05 作り直し 2）
+CASTLE_FLOOR_ORDER.forEach((V, i) => { if (V.level === 'upper') V.below = CASTLE_FLOOR_ORDER[i - 1]; });
 
 /** 階層（塔の断面図・階の名前） */
 export const CASTLE_TIERS = [

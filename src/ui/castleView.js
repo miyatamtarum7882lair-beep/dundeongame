@@ -440,19 +440,3 @@ export function drawVoidTile(g, map, x, y, T, time = 0, { dim = false, below = n
   if (dim) { g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(px, py, T, T); }
 }
 
-/** 見えている落とし穴（2026-12-05）：床にあいた暗い穴と、桃色のふち */
-export function drawPitTile(g, x, y, T, time = 0) {
-  const cx = x * T + T / 2;
-  const cy = y * T + T / 2;
-  g.save();
-  const gr = g.createRadialGradient(cx, cy, 2, cx, cy, T * 0.38);
-  gr.addColorStop(0, '#000000'); gr.addColorStop(0.7, '#12040e'); gr.addColorStop(1, 'rgba(255,95,176,0.55)');
-  g.fillStyle = gr;
-  g.beginPath(); g.ellipse(cx, cy, T * 0.38, T * 0.3, 0, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = `rgba(255,111,174,${(0.55 + 0.25 * Math.sin(time * 3 + x)).toFixed(3)})`;
-  g.lineWidth = 2;
-  g.beginPath(); g.ellipse(cx, cy, T * 0.38, T * 0.3, 0, 0, Math.PI * 2); g.stroke();
-  g.fillStyle = 'rgba(255,143,192,0.7)';
-  heartPx(g, cx - 4, cy - 4, 1);
-  g.restore();
-}

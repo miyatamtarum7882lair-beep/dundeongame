@@ -32,8 +32,8 @@ import { runeCenterAt, CAULDRON_H } from './lab3d.js';
 import { GCLOCK_FACE_H } from './clock3d.js';
 import { kitchenRoomAt, kitchenStoveAt, drawCounterPersp, COUNTER_H } from './kitchen3d.js';
 import { drawBrothelWallPersp, drawRoomDoorPersp } from './brothel3d.js';
-import { drawCastleFloor, drawCastleFloorAnim, castleWallStyle, drawStairsUp, drawVoidTile, drawPitTile } from './castleView.js';
-import { castlePitSet, castleBelowUnits } from '../dungeon/castleLevels.js';
+import { drawCastleFloor, drawCastleFloorAnim, castleWallStyle, drawStairsUp, drawVoidTile } from './castleView.js';
+import { castleBelowUnits } from '../dungeon/castleLevels.js';
 import { castlePropAt, drawCastlePropPersp } from './castle3d.js';
 import { CASTLE_MAPS } from '../data/castleMaps.js';
 import { drawStairPersp, drawPitPersp, shadeBoxPersp, drawLadderPersp, paintLevelShade } from './levels3d.js';
@@ -206,11 +206,112 @@ export class DungeonView {
     }
   }
 
-  /** 淫魔城の上の階（2026-12-05）：見えている落とし穴と、吹き抜けの下（下の階）の子 */
+  /** 淫魔城の上の階（2026-12-05）：吹き抜けの下（下の階）の子（2D の地図用） */
   castleLevelFrame(exp, map, brothel) {
-    this._pits = brothel ? castlePitSet(exp) : null;
     const below = brothel ? castleBelowUnits(exp) : [];
     this._below = below.length ? new Map(below.map((u) => [u.y * map.w + u.x, u])) : null;
+  }
+
+  /**
+   * 淫魔城の上の階の吹き抜け（2026-12-05 作り直し 2）：穴の口の中だけに、はるか下（1 階ぶん = 大階段の 10 段）の下の階を描く。
+   *   下の部屋の床（回廊の下まで続く）・奥の壁・柱（上の階の柱と同じ所）・下の階の子（いま動いている）・回廊の床板のふち
+   */
+  castleVoidPersp(g, exp, map, xa, xb, ya, yb, camX, camY, camYt, p, time) {
+    const L = exp.castleLv;
+    this._voidStat = { L: Boolean(L), lv: L?.level, at: L?.atrium?.length ?? 0 };
+    if (!L || L.level !== 'upper' || !L.atrium?.length) return;
+    const T = this.B.tile.size;
+    // 見かけの深さ：ほんとうは 1 階ぶん（大階段の 10 段 = 300）だが、斜め上からのカメラでは、それだと穴の奥の壁しか見えない。
+    //   下の部屋の床と子が見えるよう、浅めに描く（voidDepth。数値は仮）
+    const H = this.B.render.persp.voidDepth ?? 130;
+    const inside = (x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h;
+    const isVoid = (x, y) => inside(x, y) && map.deco[y * map.w + x] === DECO.VOID;
+    const cells = [];
+    for (let y = Math.max(0, ya); y <= Math.min(map.h - 1, yb + 1); y++) for (let x = Math.max(0, xa); x <= Math.min(map.w - 1, xb); x++) {
+      if (isVoid(x, y) && map.explored[y * map.w + x]) cells.push({ x, y });
+    }
+    this._voidStat.cells = cells.length;
+    if (!cells.length) return;
+    const G = (wx, wy, h) => persp.ground(wx - camX, wy - camYt, h);
+    const quad = (pts, col) => { g.beginPath(); g.moveTo(pts[0].x, pts[0].y); for (let k = 1; k < pts.length; k++) g.lineTo(pts[k].x, pts[k].y); g.closePath(); g.fillStyle = col; g.fill(); };
+    g.save();
+    // 穴の口（床の高さ）で切りぬく
+    g.beginPath();
+    for (const c of cells) {
+      const a = G(c.x * T, c.y * T, 0); const b = G(c.x * T + T, c.y * T, 0); const d = G(c.x * T + T, c.y * T + T, 0); const e = G(c.x * T, c.y * T + T, 0);
+      g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(d.x, d.y); g.lineTo(e.x, e.y); g.closePath();
+    }
+    g.clip();
+    const below = exp.castleBelow?.() ?? null;
+    const bm = below?.map ?? null;
+    const lit = (x, y) => map.visible[y * map.w + x];
+    for (const A of L.atrium) {
+      const r = A.room;
+      if (r.x > xb + 1 || r.x + r.w < xa - 1 || r.y > yb + 2 || r.y + r.h < ya - 1) continue;
+      let roomLit = false;
+      for (let y = A.y0; y <= A.y1 && !roomLit; y++) for (let x = A.x0; x <= A.x1; x++) if (isVoid(x, y) && lit(x, y)) { roomLit = true; break; }
+      const shade = roomLit ? 0 : 0.5;
+      // 奥の壁・横の壁（下の部屋のかべ。床から天井＝上の階の床まで）
+      const x0 = r.x * T; const x1 = (r.x + r.w) * T; const y0 = r.y * T; const y1 = (r.y + r.h) * T;
+      quad([G(x0, y0, 0), G(x1, y0, 0), G(x1, y0, -H), G(x0, y0, -H)], '#3c1834');
+      for (let k = 1; k <= 1; k++) quad([G(x0, y0, -H + k * 64), G(x1, y0, -H + k * 64), G(x1, y0, -H + k * 64 - 3), G(x0, y0, -H + k * 64 - 3)], 'rgba(255,211,107,0.25)');
+      if (persp.tx > x0 - camX) quad([G(x0, y0, 0), G(x0, y1, 0), G(x0, y1, -H), G(x0, y0, -H)], '#2e1229');
+      if (persp.tx < x1 - camX) quad([G(x1, y0, 0), G(x1, y1, 0), G(x1, y1, -H), G(x1, y0, -H)], '#2e1229');
+      // 下の部屋の床：市松の大理石。下の階で壁（置き物）のところは、暗く
+      for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
+        const wall = bm ? bm.tileAt(x, y) === TILE.WALL : false;
+        const col = wall ? '#1a0a18' : (x + y) % 2 ? '#7a3a68' : '#5e2a54';
+        quad([G(x * T, y * T, -H), G(x * T + T, y * T, -H), G(x * T + T, y * T + T, -H), G(x * T, y * T + T, -H)], col);
+      }
+      // 吹き抜けの真下は、上からの明かりで、ほんのり桃色
+      quad([G(A.x0 * T, A.y0 * T, -H), G((A.x1 + 1) * T, A.y0 * T, -H), G((A.x1 + 1) * T, (A.y1 + 1) * T, -H), G(A.x0 * T, (A.y1 + 1) * T, -H)], 'rgba(255,120,190,0.16)');
+      // 行ごと：柱（下の床から上の階の床まで）→ 下の階の子
+      const units = (below?.units ?? []).filter((u) => u.kind === 'enemy' && u.hp > 0 && u.tx >= r.x && u.tx < r.x + r.w && u.ty >= r.y && u.ty < r.y + r.h);
+      for (let y = r.y; y < r.y + r.h; y++) {
+        for (const q of r.pillars ?? []) {
+          if (q.y !== y) continue;
+          const px0 = q.x * T; const px1 = px0 + T; const py1 = (q.y + 1) * T;
+          if (persp.tx < px0 - camX) quad([G(px0, q.y * T, 0), G(px0, py1, 0), G(px0, py1, -H), G(px0, q.y * T, -H)], '#3a1632');
+          if (persp.tx > px1 - camX) quad([G(px1, q.y * T, 0), G(px1, py1, 0), G(px1, py1, -H), G(px1, q.y * T, -H)], '#3a1632');
+          quad([G(px0, py1, 0), G(px1, py1, 0), G(px1, py1, -H), G(px0, py1, -H)], '#55204a');
+          quad([G(px0 + 6, py1, 0), G(px0 + 10, py1, 0), G(px0 + 10, py1, -H), G(px0 + 6, py1, -H)], 'rgba(255,211,107,0.35)');
+        }
+        if (!roomLit) continue;
+        for (const u of units) {
+          const rt = u.renderTile(p);
+          if (Math.round(rt.y) !== y) continue;
+          const feet = tileFeet(rt.x, rt.y, T);
+          const q = persp.ground(feet.x - camX, feet.y - camY, -H);
+          const v = this.viewFor(u);
+          v.x = q.x; v.y = q.y;
+          g.save();
+          g.translate(q.x, q.y); g.scale(q.s, q.s); g.translate(-q.x, -q.y);
+          v.draw(g);
+          g.restore();
+        }
+      }
+      if (shade) quad([G(x0, y0, -H), G(x1, y0, -H), G(x1, y1, -H), G(x0, y1, -H)], `rgba(0,0,0,${shade})`);
+    }
+    // 回廊の床板のふち（厚み）と、金の縁どり
+    const SL = 22;
+    for (const c of cells) {
+      const X0 = c.x * T; const X1 = X0 + T; const Y0 = c.y * T; const Y1 = Y0 + T;
+      if (!isVoid(c.x, c.y - 1)) { quad([G(X0, Y0, 0), G(X1, Y0, 0), G(X1, Y0, -SL), G(X0, Y0, -SL)], '#2a0f24'); quad([G(X0, Y0, 0), G(X1, Y0, 0), G(X1, Y0, -3), G(X0, Y0, -3)], '#ffd36b'); }
+      if (!isVoid(c.x - 1, c.y) && persp.tx > X0 - camX) quad([G(X0, Y0, 0), G(X0, Y1, 0), G(X0, Y1, -SL), G(X0, Y0, -SL)], '#240c1f');
+      if (!isVoid(c.x + 1, c.y) && persp.tx < X1 - camX) quad([G(X1, Y0, 0), G(X1, Y1, 0), G(X1, Y1, -SL), G(X1, Y0, -SL)], '#240c1f');
+    }
+    quad([G(-99999, -99999, 0), G(99999, -99999, 0), G(99999, 99999, 0), G(-99999, 99999, 0)], 'rgba(24,0,26,0.16)');   // 下の階は、少し暗く
+    g.restore();
+    // 吹き抜けのまわりの低い手すり（桃色の欄干と金の笠木）
+    const RH = 26;
+    for (const c of cells) {
+      const X0 = c.x * T; const X1 = X0 + T; const Y0 = c.y * T; const Y1 = Y0 + T;
+      const rail = (a, b) => { quad([G(a[0], a[1], 0), G(b[0], b[1], 0), G(b[0], b[1], RH), G(a[0], a[1], RH)], 'rgba(255,143,192,0.22)'); quad([G(a[0], a[1], RH), G(b[0], b[1], RH), G(b[0], b[1], RH - 3), G(a[0], a[1], RH - 3)], '#ffd36b'); };
+      if (!isVoid(c.x, c.y - 1)) rail([X0, Y0], [X1, Y0]);
+      if (!isVoid(c.x, c.y + 1)) rail([X0, Y1], [X1, Y1]);
+      if (!isVoid(c.x - 1, c.y)) rail([X0, Y0], [X0, Y1]);
+      if (!isVoid(c.x + 1, c.y)) rail([X1, Y0], [X1, Y1]);
+    }
   }
 
   /** 淫魔城の床（2026-12-05：大娼館からリワーク）：紫がかった石畳。ところどころ、金の菱形の象嵌 */
@@ -975,10 +1076,10 @@ export class DungeonView {
     const hr = exp.hero ? exp.hero.renderTile(p) : { x: map.w / 2, y: map.h / 2 };
     // 2026-12-02：地下室・下り階段では、カメラも下りる（なめらかに）。cellar：地下室の見え方（上の階を透かす）
     const heroLift = exp.hero && map.height ? liftAt(map, exp.hero.tx, exp.hero.ty, PC) : 0;
-    const camLiftWant = heroLift < 0 ? heroLift : 0;
+    const camLiftWant = heroLift < 0 || map.castleHalls ? heroLift : 0;   // 淫魔城の大階段（2026-12-05）：上るときも、カメラがついて上がる
     this.camLift = this.camLift == null || this.camLiftMap !== map ? camLiftWant : this.camLift + (camLiftWant - this.camLift) * 0.12;
     this.camLiftMap = map;
-    const cellar = exp.hero && map.height ? map.heightAt(exp.hero.tx, exp.hero.ty) <= (this.B.relief?.basement?.viewAt ?? -2) : false;
+    const cellar = exp.hero && map.height && !map.castleHalls ? map.heightAt(exp.hero.tx, exp.hero.ty) <= (this.B.relief?.basement?.viewAt ?? -2) : false;
     this.cellarK = (this.cellarK ?? 0) + ((cellar ? 1 : 0) - (this.cellarK ?? 0)) * 0.15;
     // 見る先を、沈んだ足もとが映る位置へ（カメラの高さは変えない。演出の位置 combat.body と同じ「高さ → 北への量」で）
     // 2026-12-03：地下室では、カメラを近く・低く（閉じこめられた感じ）。奥もあまり見えない。cellarK でなめらかに
@@ -988,7 +1089,8 @@ export class DungeonView {
     const PCv = ck > 0.01 ? { ...PC, height: mix('height', 300), dist: mix('dist', 380), focal: mix('focal', 700), ahead: Math.round(mix('ahead', 12)), targetY: mix('targetY', 0.66) } : PC;
     persp.setup(PCv, lw, lh, hr.x * T + T / 2 - camX, hr.y * T + T * 0.6 - camY, T);
     // 下りた床へ：前は、カメラの高さは変えずに見る先を北へずらしていた。地下室の中（ck）では、カメラごと床まで下りる（近くなる）
-    if (this.camLift < -0.5) persp.setup(PCv, lw, lh, hr.x * T + T / 2 - camX, hr.y * T + T * 0.6 - camY - ((1 - ck) * this.camLift) / Math.max(0.2, persp.heightK()), T, ck * this.camLift);
+    const liftK = map.castleHalls ? 1 : ck;   // 淫魔城の大階段（2026-12-05）：カメラごと、段の高さへ上がる・下がる
+    if (Math.abs(this.camLift) > 0.5) persp.setup(PCv, lw, lh, hr.x * T + T / 2 - camX, hr.y * T + T * 0.6 - camY - ((1 - liftK) * this.camLift) / Math.max(0.2, persp.heightK()), T, liftK * this.camLift);
     this.heroPos = hr;   // 主人公のいる行・列（手前の木を透かす）
     persp.on = true;
     const bd0 = persp.bounds(T);
@@ -1039,7 +1141,7 @@ export class DungeonView {
         if (!map.explored[i]) continue;
         if (brothel) {
           if (map.tiles[i] === TILE.WALL) {
-            if (map.deco[i] === DECO.VOID) { drawVoidTile(gf, map, x, y, T, time, { dim: !map.visible[i], below: this._below?.get(i) ?? null }); continue; }   // 上の階の吹き抜け（2026-12-05）
+            if (map.deco[i] === DECO.VOID) { drawVoidTile(gf, map, x, y, T, time, { dim: !map.visible[i] }); continue; }   // 下の階は、あとで遠近で（castleVoidPersp）   // 上の階の吹き抜け（2026-12-05）
             if (map.deco[i] === DECO.WATER) { drawPoolTile(gf, map, x, y, T, time, { dim: !map.visible[i] }); continue; }   // 淫魔の浴場の湯船（2026-12-05）
             if (!castlePropAt(map, x, y)) continue;   // 置き物の下の床は描く
           }
@@ -1048,7 +1150,6 @@ export class DungeonView {
           if (e) gf.drawImage(e.img, e.sx, e.sy, T, T, x * T, y * T, T, T);
           else { this.drawBrothelFloor(gf, x, y, map.tiles[i] === TILE.STAIRS); drawFloorOcclusion(gf, map, x, y, T); }
           if (this._castle) drawCastleFloorAnim(gf, T, this._castle, map, x, y, time);   // 胎内の脈・搾りの台・金貨
-          if (this._pits?.has(i)) drawPitTile(gf, x, y, T, time);   // 落とし穴（2026-12-05）
           if (!map.visible[i]) this.dim(gf, x, y, false);
           continue;
         }
@@ -1104,6 +1205,8 @@ export class DungeonView {
       g.fillStyle = `rgba(4,0,8,${(0.85 * this.cellarK).toFixed(3)})`;
       g.fillRect(-lw, -lh, lw * 3, lh * 3);
     }
+
+    if (brothel) this.castleVoidPersp(g, exp, map, xa, xb, ya, yb, camX, camY, camYt, p, time);   // 淫魔城の上の階：吹き抜けから、下の階（2026-12-05 作り直し 2）
 
     // 2. キャラを、足もとの行ごとに
     const rows = new Map();
@@ -1210,7 +1313,7 @@ export class DungeonView {
         const tallK = map.tallMask?.[i] ? this.B.relief?.tall?.wallMul ?? 1.9 : 1;   // 天井の高い広間（2026-12-02）
         const under = Boolean(map.height && map.height[i] < 0);   // 地下室・窪地の中の格子・仕切り（2026-12-05：淫魔城でも、地下の高さに描く。前は地上に城の壁として立っていた）
         if (brothel && !under && this._castle && (castlePropAt(map, x, y) || dk === DECO.WATER)) { glFlush(); if (drawCastlePropPersp(this, g, map, x, y, T, persp, cam, { time, alpha: wallAlpha(i), dim, WH: PC.brothelWallH ?? 184 })) continue; }   // 淫魔城の置き物（2026-12-05。ui/castle3d.js）
-        if (brothel && !under) { drawBrothelWallPersp(g, map, x, y, T, persp, cam, { time, alpha: wallAlpha(i), dim, WH: (PC.brothelWallH ?? 120) * tallK, grand: Boolean(grand && grand.x === x && grand.y === y), style: castleWallStyle(this._castle, map, x, y) }); continue; }
+        if (brothel && !under) { drawBrothelWallPersp(g, map, x, y, T, persp, cam, { time, alpha: wallAlpha(i), dim, WH: (PC.brothelWallH ?? 120) * tallK * (dk === DECO.HEDGE ? 0.36 : 1),   /* 城門前の生け垣のすき間：低い */ grand: Boolean(grand && grand.x === x && grand.y === y), style: castleWallStyle(this._castle, map, x, y) }); continue; }
         const wb = map.height && map.height[i] < 0 ? map.height[i] * levelH(map, PC) : 0;   // 地下室の中の格子・仕切り
         if (glWalls && dk !== DECO.BARS && !wb && dk !== DECO.RAIL && drawWallGL(map, x, y, T, persp, cam, { time, dim, shelf: dk === DECO.SHELF, alpha: wallAlpha(i), WH: WH * tallK })) continue;
         glFlush();
@@ -1429,6 +1532,8 @@ export class DungeonView {
   /** 段・高い所・穴の 1 マス（2D） */
   levelCell2D(g, map, exp, x, y, i, camX, camY, kind, mansion, PAL, RH, solid, inside, capOf) {
     const T = this.B.tile.size;
+    const hall = castleHallCell(map, x, y);   // 淫魔城の大階段（2026-12-05）：どの階でも赤い絨毯の段。カメラが段の中まで下りるので、穴の口で切らない
+    if (hall) PAL = RELIEF_PAL.brothel;
     {
       const x0 = x * T - camX;
       const y0 = y * T - camY;
@@ -1436,7 +1541,7 @@ export class DungeonView {
       const st = stairAt(map, x, y);
       if (st && st.bot < 0) {   // 下る段（窪地・地下室への階段）：穴の内側の壁を先に
         const higherS = (dx, dy) => { const nx = x + dx; const ny = y + dy; if (!inside(nx, ny)) return true; return map.tiles[ny * map.w + nx] === TILE.WALL || levelAt(map, nx, ny) > st.bot; };
-        drawPitPersp(g, persp, x0, y0, T, -st.bot * RH, { walls: { n: higherS(0, -1) && !stairAt(map, x, y - 1), w: higherS(-1, 0) && !stairAt(map, x - 1, y), e: higherS(1, 0) && !stairAt(map, x + 1, y) }, dim, wallCol: (mansion && bathRoomAt(exp, x, y) ? RELIEF_PAL.bath : PAL).pitWall, northCol: (mansion && bathRoomAt(exp, x, y) ? RELIEF_PAL.bath : PAL).pitNorth, lipCol: (mansion && bathRoomAt(exp, x, y) ? RELIEF_PAL.bath : PAL).edge, noClip: (this.cellarK ?? 0) > 0.5 });
+        drawPitPersp(g, persp, x0, y0, T, -st.bot * RH, { walls: { n: higherS(0, -1) && !stairAt(map, x, y - 1), w: higherS(-1, 0) && !stairAt(map, x - 1, y), e: higherS(1, 0) && !stairAt(map, x + 1, y) }, dim, wallCol: (mansion && bathRoomAt(exp, x, y) ? RELIEF_PAL.bath : PAL).pitWall, northCol: (mansion && bathRoomAt(exp, x, y) ? RELIEF_PAL.bath : PAL).pitNorth, lipCol: (mansion && bathRoomAt(exp, x, y) ? RELIEF_PAL.bath : PAL).edge, noClip: hall || (this.cellarK ?? 0) > 0.5 });
       }
       if (st?.ladder) {   // 梯子（2026-12-03）：高い台の壁に立てかける。床は、ふつうの床の絵（裏の絵）
         drawLadderPersp(g, persp, x0, y0, T, RH, st, { dim, ...(mansion ? { rail: '#7a3a2a', rung: '#d8a060' } : kind === 'meadow' ? { rail: '#6a4a2a', rung: '#a8804a' } : {}) });
@@ -1444,7 +1549,7 @@ export class DungeonView {
       }
       if (st) {
         const pink = hasBalconyNear(map, x, y);   // 大広間・屋敷の回廊は、桃色の大理石
-        drawStairPersp(g, persp, x0, y0, T, RH, st, { dim, open: { w: !solid(x - 1, y), e: !solid(x + 1, y), s: !solid(x, y + 1) }, noClip: (this.cellarK ?? 0) > 0.5, ...(mansion && shrineRoomAt(exp, x, y) ? RELIEF_PAL.shrine.stair : mansion && bathRoomAt(exp, x, y) ? RELIEF_PAL.bath.stair : pink || mansion ? {} : PAL.stair) });   // 狐の社：石段（2026-12-03）
+        drawStairPersp(g, persp, x0, y0, T, RH, st, { dim, open: { w: !solid(x - 1, y), e: !solid(x + 1, y), s: !solid(x, y + 1) }, noClip: hall || (this.cellarK ?? 0) > 0.5, ...(mansion && shrineRoomAt(exp, x, y) ? RELIEF_PAL.shrine.stair : mansion && bathRoomAt(exp, x, y) ? RELIEF_PAL.bath.stair : pink || mansion ? {} : PAL.stair) });   // 狐の社：石段（2026-12-03）
         return;
       }
       const lv = levelAt(map, x, y);
@@ -1479,12 +1584,13 @@ export class DungeonView {
         const s2 = stairAt(map, nx, ny);
         return s2 ? s2.bot > lv : levelAt(map, nx, ny) > lv || map.tiles[ny * map.w + nx] === TILE.WALL;
       };
-      drawPitPersp(g, persp, x0, y0, T, -lv * RH, { cap: capOf(x), walls: { n: higher(0, -1) && !(map.height[(y - 1) * map.w + x] < 0 && map.tiles[(y - 1) * map.w + x] === TILE.WALL), w: higher(-1, 0), e: higher(1, 0) }, dim, wallCol: PAL.pitWall, northCol: PAL.pitNorth, lipCol: PAL.edge, noClip: (this.cellarK ?? 0) > 0.5 || (inside(x, y + 1) && map.tiles[(y + 1) * map.w + x] !== TILE.WALL && (stairAt(map, x, y + 1) ? stairAt(map, x, y + 1).bot <= lv : levelAt(map, x, y + 1) <= lv)), wallsAlpha: (this.cellarK ?? 0) > 0.5 && this.heroPos && y > Math.round(this.heroPos.y) ? 0.18 : 1 });   // 2026-12-03：南も同じ低さ（縦に続く溝）なら、手前のふちで切らない（前は、細い溝の底が見えず真っ黒）
+      drawPitPersp(g, persp, x0, y0, T, -lv * RH, { cap: capOf(x), walls: { n: higher(0, -1) && !(map.height[(y - 1) * map.w + x] < 0 && map.tiles[(y - 1) * map.w + x] === TILE.WALL), w: higher(-1, 0), e: higher(1, 0) }, dim, wallCol: PAL.pitWall, northCol: PAL.pitNorth, lipCol: PAL.edge, noClip: hall || (this.cellarK ?? 0) > 0.5 || (inside(x, y + 1) && map.tiles[(y + 1) * map.w + x] !== TILE.WALL && (stairAt(map, x, y + 1) ? stairAt(map, x, y + 1).bot <= lv : levelAt(map, x, y + 1) <= lv)), wallsAlpha: (this.cellarK ?? 0) > 0.5 && this.heroPos && y > Math.round(this.heroPos.y) ? 0.18 : 1 });   // 2026-12-03：南も同じ低さ（縦に続く溝）なら、手前のふちで切らない（前は、細い溝の底が見えず真っ黒）
     }
   }
 
   /** 高い所の箱 1 マスを GPU で（描けたら true） */
   raisedBoxGL(map, exp, x, y, camX, camY, kind, PAL, RH, solid, inside, capOf, al) {
+    if (castleHallCell(map, x, y)) PAL = RELIEF_PAL.brothel;
     const T = this.B.tile.size;
     const i = y * map.w + x;
     const lv = levelAt(map, x, y);
@@ -2091,7 +2197,6 @@ export class DungeonView {
         else if (brothel) {
           this.drawBrothelFloor(g, x, y, t === TILE.STAIRS);
           if (this._castle) drawCastleFloorAnim(g, this.B.tile.size, this._castle, map, x, y, time);
-          if (this._pits?.has(i)) drawPitTile(g, x, y, this.B.tile.size, time);
           if (map.deco[i] === DECO.ROOMDOOR) this.drawRoomDoor(g, x, y);
         }
         else {
@@ -2337,6 +2442,10 @@ function drawSenseInvite(g, exp, T, time) {
 
 /** 感覚共有の糸（2026-11-30）：主人公の胸と、つながった冒険者の胸を結ぶ、たわんだ桃色の糸。冒険者から主人公へ、小さなハートが流れてくる */
 /** 高台・段・窪地の色（2026-12-02。ステージごと）：face 手前の面・side 横の面・edge ふちの光・stair 段・pit* 窪地の内側 */
+/** 淫魔城の大階段のマスか（踊り場とまわりの壁も） */
+function castleHallCell(map, x, y) {
+  return Boolean(map.castleHalls?.some((sh) => x >= sh.x0 - 1 && x <= sh.x1 + 1 && y >= sh.yTop - 1 && y <= sh.yBot + 1));
+}
 const RELIEF_PAL = {
   dungeon: { face: '#4a3c5e', side: '#382c4a', edge: '#b8a2d8', stair: { tread: '#9a8ab4', riser: '#5c4c76', side: '#43365a' }, pitWall: '#3e3252', pitNorth: '#54466c' },
   balcony: { face: '#9a5c7e', side: '#7a4766', edge: '#f9dbe8' },

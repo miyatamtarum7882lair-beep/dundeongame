@@ -41,6 +41,7 @@ const FACE_BOT = { r: 44, g: 35, b: 66 };
 export function solidAt(map, x, y) {
   if (map.tileAt(x, y) !== TILE.WALL) return false;
   const d = map.decoAt?.(x, y);
+  if (map.openDeco?.has(d)) return false;   // 淫魔城の置き物・吹き抜け
   return d !== DECO.WATER && d !== DECO.BARS && d !== DECO.RAIL && d !== DECO.TABLE;
 }
 
@@ -355,7 +356,7 @@ export function drawWallBlock(g, map, x, y, T, { time = 0, alpha = 1, dim = fals
   const px = x * T;
   const py = y * T;
   const top = py - RISE;
-  const face = map.tileAt(x, y + 1) !== TILE.WALL;
+  const face = map.openAt ? map.openAt(x, y + 1) : map.tileAt(x, y + 1) !== TILE.WALL;
   const sideOpen = (dx) => !solidAt(map, x + dx, y);
   g.save();
   if (alpha < 1) g.globalAlpha = alpha;
@@ -1077,7 +1078,7 @@ export function drawWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha = 1, di
   const x1 = x0 + T;
   const y0 = y * T - cam.y;
   const y1 = y0 + T;
-  const face = map.tileAt(x, y + 1) !== TILE.WALL;
+  const face = map.openAt ? map.openAt(x, y + 1) : map.tileAt(x, y + 1) !== TILE.WALL;
   const westOpen = !solidAt(map, x - 1, y);
   const eastOpen = !solidAt(map, x + 1, y);
   const showW = westOpen && P.tx < x0;
@@ -1302,7 +1303,7 @@ export function drawWallGL(map, x, y, T, P, cam, { time = 0, alpha = 1, dim = fa
   const x1 = x0 + T;
   const y0 = y * T - cam.y;
   const y1 = y0 + T;
-  const face = map.tileAt(x, y + 1) !== TILE.WALL;
+  const face = map.openAt ? map.openAt(x, y + 1) : map.tileAt(x, y + 1) !== TILE.WALL;
   const westOpen = !solidAt(map, x - 1, y);
   const eastOpen = !solidAt(map, x + 1, y);
   const showW = westOpen && P.tx < x0;

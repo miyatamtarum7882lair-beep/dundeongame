@@ -17,7 +17,7 @@ export class FloorMap {
     this.stageId = gen.stageId ?? null;   // ステージ（data/stages.js）
     this.dcfg = gen.dcfg ?? null;         // そのステージの地形・視界の設定（なければ balance.dungeon）
     this.deco = gen.deco ?? new Uint8Array(this.w * this.h);
-    this.tallMask = gen.relief?.tallMask ?? null;   // 天井の高い広間のまわりの壁（2026-12-02。見た目だけ）
+    this.tallMask = gen.tallMask ?? gen.relief?.tallMask ?? null;   // 天井の高い広間のまわりの壁（2026-12-02。見た目だけ）
     this.halls = gen.relief?.halls ?? [];
     this.landmarks = (gen.relief?.structures ?? []).filter((o) => o.landmark).map((o) => ({ kind: o.kind, x: o.x, y: o.y, w: o.w, h: o.h, ...o.landmark }));   // 2026-12-04：ステージの名所（飾りは ui/landmarks3d.js）
     this.stairMeta = gen.stairMeta ?? gen.relief?.stairMeta ?? null;   // 2026-12-03：作るときに決めた段・梯子の向きと高さ（dungeon/levels.js）
@@ -28,6 +28,8 @@ export class FloorMap {
     this.bossSpot = gen.bossSpot ?? null;    // ボスの庭園：おひめさまの玉座
     this.boss = Boolean(gen.boss);
     this.district = gen.district ?? null;   // 繁華街の街区のしくみの場所（噴水・スポットライト・席・賭けのイベント）
+    this.castleHalls = gen.castleHalls ?? null;   // 淫魔城の大階段（2026-12-05。generate.js の castleStairHallPlan）
+    this.openDeco = gen.openDeco ?? null;   // 淫魔城の置き物・吹き抜け：壁だが、となりの壁からは床に見える（2026-12-05）
     this.explored = new Uint8Array(this.w * this.h);
     this.visible = new Uint8Array(this.w * this.h);
 
@@ -46,7 +48,7 @@ export class FloorMap {
         let near = false;
         for (let dy = -1; dy <= 1 && !near; dy++) {
           for (let dx = -1; dx <= 1; dx++) {
-            if (this.tileAt(x + dx, y + dy) !== TILE.WALL) {
+            if (this.openAt(x + dx, y + dy)) {
               near = true;
               break;
             }
@@ -63,6 +65,13 @@ export class FloorMap {
 
   tileAt(x, y) {
     return this.inBounds(x, y) ? this.tiles[y * this.w + x] : TILE.WALL;
+  }
+
+  /** 床か、床の上に立つ置き物（壁の見た目では、床あつかい） */
+  openAt(x, y) {
+    if (!this.inBounds(x, y)) return false;
+    const i = y * this.w + x;
+    return this.tiles[i] !== TILE.WALL || Boolean(this.openDeco?.has(this.deco[i]));
   }
 
   isWalkable(x, y) {

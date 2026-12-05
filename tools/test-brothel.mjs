@@ -40,7 +40,8 @@ for (const V of [BROTHEL_LOBBY, ...BROTHEL_FLOORS]) {
     const dist = bfsDistances(g.w, g.h, walk, g.start.x, g.start.y);
     const cellIn = new Set((g.cells ?? []).filter((c) => !c.open).flatMap((c) => c.inside.map((p) => p.y * g.w + p.x)));   // 閉じた牢の中（地下室。2026-12-02）
     for (let k = 0; k < g.tiles.length; k++) if (g.tiles[k] !== TILE.WALL && !cellIn.has(k)) assert.ok(dist[k] >= 0, `${V.id}: 床はぜんぶつながっている`);
-    assert.equal(g.tiles[g.stairs.y * g.w + g.stairs.x], TILE.STAIRS);
+    if (V.level === 'lower') assert.ok(g.castleHalls?.length === 2 && !g.tiles.some((t) => t === TILE.STAIRS), '下の階は、出口の階段の代わりに大階段');
+    else assert.equal(g.tiles[g.stairs.y * g.w + g.stairs.x], TILE.STAIRS);
     assert.equal(g.brothel.variant, V.id);
     doors += g.brothel.doors.length;
     bells += g.brothel.bells.length;

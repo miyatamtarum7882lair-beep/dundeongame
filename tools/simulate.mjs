@@ -307,6 +307,13 @@ function botAct(exp) {
   // 階段へ。敵が通路をふさいでいれば、敵を無視した道で進み、ふさいでいる敵を攻撃する
   // 夢魔の寝室：出口が灯るまでは、いちばん近い目覚めのしるしへ
   let goal = exp.map.stairs;
+  // 淫魔城の下の階（2026-12-05）：出口の階段は無い。近いほうの大階段を、上の踊り場まで歩いて上る
+  if (exp.castleLv?.level === 'lower' && exp.castleLv.halls?.length) {
+    const h = exp.hero;
+    const tops = exp.castleLv.halls.map((sh) => ({ x: sh.cx, y: sh.yTop }));
+    tops.sort((a, b) => (Math.abs(a.x - h.tx) + Math.abs(a.y - h.ty)) - (Math.abs(b.x - h.tx) + Math.abs(b.y - h.ty)));
+    goal = tops[0];
+  }
   if (exp.dream && !exp.dream.exit) {
     const h = exp.hero;
     const wakes = (exp.specialTiles ?? []).filter((t) => t.kind === 'wake');

@@ -94,6 +94,7 @@ export class Exploration extends Emitter {
 
   // ---- 階の開始 ----
   startFloor(floor) {
+    if (!this.arena && this.save.currentRun.stageId === 'brothel') this.castlePrebuildBelow(floor);   // 淫魔城の上の階：下の階が無ければ、先に作る（2026-12-05）
     if (!this.base && !this.arena) this.combat.companionLeaveFloor?.();   // 2026-12-03：捕まったままの仲間を置いて階を降りた：さらわれる
     this.base = false;   // 拠点マップを出て、ダンジョンへ
     this.floorStartTurn = this.turnCount;   // この階に来たターン（階段の気配：revealStairsTurns）
@@ -1673,7 +1674,7 @@ export class Exploration extends Emitter {
 
     const on = this.map.tileAt(h.tx, h.ty) === TILE.STAIRS;
     if (on && !this.onStairs) {
-      this.emit('stairs', { isExit: this.save.currentRun.floor >= this.dcfg.floorsPerDungeon, grand: this.castleLv?.level === 'lower' });
+      this.emit('stairs', { isExit: this.save.currentRun.floor >= this.dcfg.floorsPerDungeon, grand: false });
     }
     this.onStairs = on;
   }
@@ -1877,7 +1878,6 @@ export class Exploration extends Emitter {
     const pass = (x, y) => {
       if (!this.walk(x, y) || !this.map.explored[y * w + x]) return false;
       if (x === t.tx && y === t.ty) return true;
-      if (this.castleVisiblePit(x, y)) return false;   // 見えている落とし穴は、よけて歩く
       const u = this.unitAt(x, y);
       return !u || u.kind === 'ally' || (u.kind === 'adventurer' && !u.adv.binders.length && !(u.adv.down > 0)) || u === hero;
     };
@@ -2005,6 +2005,11 @@ export class Exploration extends Emitter {
       return true;
     }
     if (!canStep(this.walk, hero.tx, hero.ty, dx, dy)) return false;   // 壁。ターンは進まない
+    if (this.castleStairGuard?.(hero.tx, hero.ty, hero.tx + dx, hero.ty + dy)) {   // 淫魔城の大階段の見張り（2026-12-05）：引き止められて、ターンが過ぎる
+      this.beginTurn();
+      this.endHeroAction(null);
+      return true;
+    }
     if (this.heightBlock(hero.tx, hero.ty, hero.tx + dx, hero.ty + dy)) return false;   // 段差（2026-12-01）：上るのは段からだけ。ターンは進まない
     // 飢えた祭壇（2026-12-04。combatNpcRite.js）：踏みこむ前に、いちど止めて知らせる（もう一度で進む）。ターンは進まない
     if (!this.unitAt(hero.tx + dx, hero.ty + dy) && this.combat.riteStepGuard?.(hero.tx + dx, hero.ty + dy)) {
@@ -2113,7 +2118,7 @@ export class Exploration extends Emitter {
     this.combat.floorStep(nx, ny);   // 特別な階のマス
     this.combat.densityAction?.('move');   // 歩くと、経験値の濃さが少し抜ける（2026-11-23。自然に減るのは、歩く・攻撃するときだけ）
     this.checkPickup(nx, ny);        // 床に落ちている物
-    this.castleStepPit(nx, ny);      // 淫魔城の上の階：落とし穴（2026-12-05）
+    this.castleStepHall(nx, ny);     // 淫魔城：大階段を上りきる・下りきる
     this.combat.districtStep?.(nx, ny);   // 繁華街：水たまり
     this.checkGrassAmbush(nx, ny);   // 草原：草むらの待ち伏せ
     if (this.combat.limitOn?.() && !this.combat.bound) this.limitSlowPending = true;   // 限界（2026-12-01）：足がもつれて、1 マスに 2 ターン
@@ -2297,6 +2302,7 @@ export class Exploration extends Emitter {
     // 見せつけの誘いが出ているのに、触れずに別の行動をした：断った扱い
     if (this.onBeginTurn) this.onBeginTurn();
     for (const u of this.units) u.beginTurn();
+    this.castleBelowTurn?.();   // 淫魔城の上の階：下の階の子も動く（2026-12-05）
     this.combat.beginTurn();
   }
 
