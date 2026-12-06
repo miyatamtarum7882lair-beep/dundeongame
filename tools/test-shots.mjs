@@ -85,6 +85,7 @@ const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) t.c.sho
   t.c.shotDirFx(e, 'heart');
   assert.equal((t.exp.spills ?? []).length, n0, '限界でなければ、遠距離攻撃ではこぼれない（2026-12-01）');
   t.save.currentRun.limit = { since: 0, budget: 0 };   // 限界
+  t.c.spillOtherOk = () => true;   // 2026-12-06：遠距離攻撃のこぼれは確率（ここでは、こぼれる回を見る）
   t.c.shotDirFx(e, 'heart');
   assert.ok((t.exp.spills ?? []).length > n0, '限界のあいだ：背後からは、まき散らし');
   t.save.currentRun.limit = null;

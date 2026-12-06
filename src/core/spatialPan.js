@@ -8,7 +8,7 @@
  * @param {{panStrength?:number, behindDot?:number}} spatial
  * @returns {{pan:number, vertical:number, behind:boolean}}
  */
-export function spatialFromOffset(dx, dy, dir, { panStrength = 0.9, behindDot = -0.3 } = {}) {
+export function spatialFromOffset(dx, dy, dir, { panStrength = 0.9, behindDot = -0.3, panCurve = 1 } = {}) {
   const dist = Math.hypot(dx, dy);
   if (dist === 0) return { pan: 0, vertical: 0, behind: false };
 
@@ -19,8 +19,10 @@ export function spatialFromOffset(dx, dy, dir, { panStrength = 0.9, behindDot = 
   const unit = (value) => Math.max(-1, Math.min(1, value));
   const vertical = unit(forward / dist);
 
+  // 2026-12-06：panCurve（1 未満）で、少し横にずれただけでも、はっきりその側から（前にいる子の音が、ほぼ真ん中に聞こえていた）
+  const side = unit(right / dist);
   return {
-    pan: unit(right / dist) * panStrength,
+    pan: Math.sign(side) * Math.pow(Math.abs(side), panCurve) * panStrength,
     vertical,
     behind: vertical <= behindDot
   };

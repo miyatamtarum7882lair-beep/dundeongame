@@ -58,4 +58,12 @@ near(at(1, 0, { dx: 0, dy: 1 }).pan, 0.9);   // 下向きでも、画面の右�
   assert.deepEqual(r, { pan: 0, vertical: 0, behind: false });
 }
 
+// 9. 2026-12-06：panCurve。前にいる子（1 マス右・3 マス前）も、はっきり右から
+{
+  const r = spatialFromOffset(1, -3, UP, { ...S, panCurve: 0.5 });
+  assert.ok(r.pan > 0.5, `前の子も、はっきり右から（${r.pan.toFixed(2)}）`);
+  near(spatialFromOffset(1, 0, UP, { ...S, panCurve: 0.5 }).pan, 0.9);
+  near(spatialFromOffset(0, -3, UP, { ...S, panCurve: 0.5 }).pan, 0);
+}
+
 console.log('spatial-pan: all checks passed');

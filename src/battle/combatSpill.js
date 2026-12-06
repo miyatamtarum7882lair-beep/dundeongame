@@ -442,6 +442,9 @@ export const spillMethods = {
   spillSkillDone(e, pl) {
     const K = S(this).spillSkill;
     if (!K || !this.spillSkillOf(e, pl.skillId) || this.bound || this.defeated) return;
+    // 2026-12-06：離れたところから決まったこぼれ技は、ときどきしか、こぼれない（連鎖も数えない）
+    const hero = this.exp.hero;
+    if (hero && chebyshev(e.tx, e.ty, hero.tx, hero.ty) >= 2 && !this.spillOtherOk('rangedSkill')) return;
     const run = this.save.currentRun;
     const before = this.spillChainNow();
     const chain = Math.min(K.maxChain, before + 1);

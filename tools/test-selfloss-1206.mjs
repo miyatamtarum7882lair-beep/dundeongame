@@ -89,6 +89,10 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   let n = 0;
   for (let i = 0; i < 400; i++) if (t.c.spillOtherOk('strike')) n += 1;
   assert.ok(n < 400 * 0.6, `ほかの子の技でのこぼれは、確率で（${n}/400）`);
+  // 2026-12-06（2 回目）：遠距離攻撃でのこぼれは、さらに少なく
+  let r = 0;
+  for (let i = 0; i < 400; i++) if (t.c.spillOtherOk('ranged')) r += 1;
+  assert.ok(r < n && r < 400 * 0.3, `遠距離攻撃でのこぼれは、もっと少なく（${r}/400）`);
   void e;
 }
 

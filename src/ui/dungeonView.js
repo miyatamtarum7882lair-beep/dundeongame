@@ -2187,8 +2187,9 @@ export class DungeonView {
         g.restore();
       }
       const o = lift ? viewZoom.zoomOnly(q) : viewZoom.apply({ x: d.feet.x - camX, y: d.feet.y - camY });   // 高い床の上：名札も持ち上げる
-      if (d.unit.kind === 'enemy' && !d.unit.cloaked) this.overlays.push({ unit: d.unit, x: o.x, y: o.y, s: q.s });   // s：遠近の大きさ（ui/spriteClear.js）
-      else if (d.unit.kind === 'adventurer') this.advOverlays.push({ unit: d.unit, x: o.x, y: o.y });
+      const oh = this.B.tile.spriteH * q.s * (viewZoom.k ?? 1);   // 2026-12-06：画面での背の高さ（遠近で、奥の子は小さい。前は、どの子も同じ高さで札を置いていて、奥の子・手前の子の札がずれていた）
+      if (d.unit.kind === 'enemy' && !d.unit.cloaked) this.overlays.push({ unit: d.unit, x: o.x, y: o.y, s: q.s, h: oh });   // s：遠近の大きさ（ui/spriteClear.js）
+      else if (d.unit.kind === 'adventurer') this.advOverlays.push({ unit: d.unit, x: o.x, y: o.y, s: q.s, h: oh });
     }
   }
 
@@ -2448,7 +2449,7 @@ export class DungeonView {
         this.drawUnitBody(g, d, v, exp, time);
         g.restore();
         if (d.unit.kind === 'enemy' && !d.unit.cloaked) {
-          { const o = viewZoom.apply({ x: d.feet.x - camX, y: d.feet.y - camY }); this.overlays.push({ unit: d.unit, x: o.x, y: o.y }); }
+          { const o = viewZoom.apply({ x: d.feet.x - camX, y: d.feet.y - camY }); this.overlays.push({ unit: d.unit, x: o.x, y: o.y, h: this.B.tile.spriteH * (viewZoom.k ?? 1) }); }
         } else if (d.unit.kind === 'adventurer') {
           { const o = viewZoom.apply({ x: d.feet.x - camX, y: d.feet.y - camY }); this.advOverlays.push({ unit: d.unit, x: o.x, y: o.y }); }
         }
@@ -3894,7 +3895,7 @@ export function layoutOverlays(overlays, B) {
     const intent = Boolean(u.intent) && !(u.intent.kind === 'move' && B.intent?.hideMove) && !u.bonding;
     const nameW = (u.name?.length ?? 4) * 14 + 64;
     const w = Math.max(nameW, intent ? 150 : 0);
-    const bottom = o.y - B.tile.spriteH + 6;           // HP バーの下
+    const bottom = o.y - (o.h ?? B.tile.spriteH) + 6;           // HP バーの下（2026-12-06：その子の画面での背の高さ）
     const stance = Boolean(u.stanceMark || (u.windupMark && u.pendingSkill?.skillId === u.windupMark.skillId));
     const height = (intent ? 74 : 36) + (u.elite ? 16 : 0) + (stance ? 50 : 0);   // 名前と HP（＋予告の札・エリートの印・構えの札）
     const box = { x0: o.x - w / 2, x1: o.x + w / 2, y0: bottom - height, y1: bottom };

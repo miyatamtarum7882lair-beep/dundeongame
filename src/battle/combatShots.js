@@ -199,7 +199,7 @@ export const shotMethods = {
     } else {
       // 前後から：顔いっぱいのキスマークと、背中からのまき散らし
       this.emit('screenKissMark', { n: 2, scale: C.markScale });
-      if (this.limitOn?.()) this.spillFrom?.(e, C.spill, { label: '前と後ろから……挟まれて、こぼれた', log: `挟み撃ち：前と後ろから、そろって当てられて、経験値がこぼれた` });
+      if (this.limitOn?.() && this.spillOtherOk?.('ranged') !== false) this.spillFrom?.(e, C.spill, { label: '前と後ろから……挟まれて、こぼれた', log: `挟み撃ち：前と後ろから、そろって当てられて、経験値がこぼれた` });
       this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hy - 160, text: '前と後ろから……挟み撃ち♡', color: '#ff4fa3', size: 28, life: 2.2, wobble: 0.12 });
       this.later(0.7, () => { if (this.exp.units.includes(e)) this.speak(e, '前も、うしろも……ぜんぶ、わたしたちの♡'); });
       this.emit('log', 'girlNote', { text: `挟み撃ち：${other?.name ?? 'だれか'}と${e.name}に、前と後ろからそろって当てられた（大きなキスマーク・経験値がこぼれた）` });
@@ -336,7 +336,7 @@ export const shotMethods = {
     if (e && Math.random() < 0.3 && D.lines?.hit) this.later(0.3, () => { if (this.exp.units.includes(e)) this.speak(e, pick(D.lines.hit)); });
     const dir = this.shotDirFx(e, D.kind, { seId: D.se.hit[0], color: col, scale: s?.size ?? 1, echo: s?.style === 'echo' ? 1 + (s.grow ?? 0) : 1 });
     // 2026-11-29：正面・横から当たっても、ときどき、こぼれる（背後は、shotDirFx で必ず多く）
-    if (e && dir && dir !== 'back' && !this.defeated && this.limitOn?.() && Math.random() < (S.hitSpillChance ?? 0)) {   // 2026-12-01：こぼれるのは、限界のあいだだけ
+    if (e && dir && dir !== 'back' && !this.defeated && this.limitOn?.() && Math.random() < (S.hitSpillChance ?? 0) && this.spillOtherOk?.('ranged') !== false) {   // 2026-12-01：こぼれるのは、限界のあいだだけ
       this.spillFrom?.(e, S.hitSpill ?? 1, { noCallout: true, log: `${D.label}が当たって、経験値がこぼれた` });
     }
     if (D.heavy && e && !this.defeated) this.shotHeavyHit(e, D, big);   // 一発が重い弾（2026-12-01：秘書の投げキッス）
@@ -443,7 +443,7 @@ export const shotMethods = {
       this.emit('screenKissMark', { n: scale >= 1.5 ? 2 : 1, scale: (S.frontMarkScale ?? 1.8) * scale });   // 育って大きい唇は、さらに大きく・多く
     } else if (dir === 'back') {
       // 背後：まき散らしが多い
-      if (this.limitOn?.()) this.spillFrom?.(e, S.backSpill ?? 2, { noCallout: true, log: `背後から${kind === 'beam' ? '撃たれて' : '当たって'}、経験値がこぼれた` });
+      if (this.limitOn?.() && this.spillOtherOk?.('ranged') !== false) this.spillFrom?.(e, S.backSpill ?? 2, { noCallout: true, log: `背後から${kind === 'beam' ? '撃たれて' : '当たって'}、経験値がこぼれた` });
     } else {
       // 左右：耳に弱い・音がその耳に残る（残響）
       this.gainWeakness('ear', (S.sideEarPct ?? 2) * echo, { delay: 0.6 });
@@ -503,7 +503,7 @@ export const shotMethods = {
     this.fx({ type: 'callout', delay: 0.3, x: hb.x + 60, y: this.head(hero).y - 40, text: `恋わずらい ${'♥'.repeat(Math.min(5, n))}${n > 5 ? `×${n}` : ''}（吸われやすさ +${Math.round((this.shotLoveMul(e) - 1) * 100)}%）`, color: col, size: 13, life: 1.1, rise: 8 });
     // 連続で当たるほど、こぼれやすい
     const streak = e.shotStreak ?? 0;
-    if (streak >= 2 && Math.random() < Math.min(L.spillMax ?? 0.8, (L.spillPer ?? 0.2) * (streak - 1))) {
+    if (streak >= 2 && Math.random() < Math.min(L.spillMax ?? 0.8, (L.spillPer ?? 0.2) * (streak - 1)) && this.spillOtherOk?.('ranged') !== false) {   // 2026-12-06：遠くからの弾のこぼれは、少なめに（spill.other.ranged）
       this.spillFrom?.(e, 1, { near: true, noCallout: true, label: '続けて当たって、こぼれた', log: `${e.name}の弾に続けて当たって、経験値がこぼれた（${streak} 連続）` });
     }
     const status = (id, turns) => this.handleEvents(this.conditions.addStatus(id, turns), e, null);
@@ -567,7 +567,7 @@ export const shotMethods = {
           e.moveTo(p.x, p.y); e.fromX = e.tx; e.fromY = e.ty;
           e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
         }
-        this.spillFrom?.(e, 2, { piece: true, label: '飛びつかれて、こぼれた……', log: `${e.name}に飛びつかれて、こぼれた` });
+        if (this.spillOtherOk?.('ranged') !== false) this.spillFrom?.(e, 2, { piece: true, label: '飛びつかれて、こぼれた……', log: `${e.name}に飛びつかれて、こぼれた` });
         this.speak(e, 'いただき♡ ……よけないんだもん');
         break;
       }
@@ -611,7 +611,7 @@ export const shotMethods = {
       case 'lipsRain':   // 唇の雨：吸われやすい・画面のキスマーク・こぼれる
         this.emit('screenKissMark', { n: 5, scale: 1.4 });
         status('weakExposed', 2);
-        this.spillFrom?.(e, 2, { label: '唇の雨で、こぼれた', log: `${e.name}の唇の雨で、こぼれた` });
+        if (this.spillOtherOk?.('ranged') !== false) this.spillFrom?.(e, 2, { label: '唇の雨で、こぼれた', log: `${e.name}の唇の雨で、こぼれた` });
         this.speak(e, 'ぜんぶ、受け止めてくれたね♡ ……ごほうびの、唇の雨');
         break;
       default: break;

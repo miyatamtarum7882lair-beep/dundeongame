@@ -12,8 +12,8 @@ import { clamp } from './util.js';
 
 /** 定位の数値（純粋な計算。テストしやすいように分けた） */
 export function earParams(pos = {}, cfg = {}) {
-  const C = { itdSec: 0.00066, shadowHz: 1700, farGain: 0.5, nearEarGain: 0.18, behindHz: 3400, notchDb: -7, distK: 0.11, distMin: 0.42, airHzNear: 20000, airHzFar: 5200, airTiles: 12,
-    reverbPerTile: 0.1, width: 0.32, ...cfg };
+  const C = { itdSec: 0.00066, shadowHz: 1700, farGain: 0.12, nearEarGain: 0.18, behindHz: 3400, notchDb: -7, distK: 0.11, distMin: 0.42, airHzNear: 20000, airHzFar: 5200, airTiles: 12,
+    reverbPerTile: 0.1, width: 0.1, ...cfg };
   const N = { farCut: 0.9, farHz: 650, nearBoost: 0.4, lowDb: 6.5, lowHz: 230, highDb: 4.5, highHz: 5200, dry: 0.92, ...(cfg.near ?? {}) };
   const pan = clamp(pos.pan ?? 0, -1, 1);
   const near = clamp(pos.near ?? 0, 0, 1);

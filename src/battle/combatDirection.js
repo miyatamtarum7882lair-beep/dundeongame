@@ -53,7 +53,7 @@ export const directionMethods = {
       case 'mp': this.gimmickDrain(e, (C.mpRate ?? 0.015) * pow, attr, row.label, { noFinish: true }); break;
       case 'weak': this.gainWeakness(row.id, Math.round((C.weakPct ?? 2) * pow), { delay: 0.7 }); break;
       case 'status': this.handleEvents(this.conditions.addStatus(row.id, row.turns + (fav ? 1 : 0)), e, null); break;
-      case 'spill': this.spillFrom?.(e, Math.round((C.spill ?? 1) * pow), { label: row.label, log: `${e.name}に${DIR_LABEL[dir]}から当てられて、経験値がこぼれた` }); break;
+      case 'spill': if (this.spillOtherOk?.('dir') === false) break; this.spillFrom?.(e, Math.round((C.spill ?? 1) * pow), { label: row.label, log: `${e.name}に${DIR_LABEL[dir]}から当てられて、経験値がこぼれた` }); break;
       case 'bind': this.save.currentRun.dirBind = { until: (this.exp.turnCount ?? 0) + 1, mul: (C.bindMul ?? 1.6) * (fav ? 1.25 : 1) }; break;
       default: return null;
     }

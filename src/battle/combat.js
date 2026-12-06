@@ -386,8 +386,10 @@ export class Combat extends Emitter {
   }
 
   // 敵の台詞を、吹き出しとログに出す
-  speak(e, line, { bubble = true } = {}) {
+  speak(e, line, { bubble = null } = {}) {
     if (!line) return;
+    // 2026-12-06：見えていない子（画面の外・暗がり）の吹き出しは出さない（前は、画面のはしに寄せられて、だれの台詞か分からない所に出ていた）。ログには残す
+    if (bubble == null) bubble = !this.exp?.map?.isVisible || !e || e.tx == null || this.exp.map.isVisible(e.tx, e.ty);
     line = this.girlHook?.('voice', e, line) ?? line;   // 女の子ごとの言い換え（カモくん など）
     const head = this.head(e);
     if (bubble) {

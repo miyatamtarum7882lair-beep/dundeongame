@@ -35,6 +35,7 @@ export const AUDIO = {
   },
   spatial: {
     panStrength: 0.9,
+    panCurve: 0.5,      // 2026-12-06：左右の度合いのカーブ（1：そのまま。小さいほど、少しの横ずれでも、はっきり片側から）
     behindDot: -0.4,
     behindLowpassHz: 2200,
     verticalPitch: 0.04,
@@ -45,8 +46,8 @@ export const AUDIO = {
     //   near（耳元）：farCut（反対の耳をどれだけ消すか）・farHz（反対の耳に届く高さ）・nearBoost（近い耳を大きく）・lowDb/lowHz（近接効果の低音）・highDb/highHz（息の細部）・dry（響きを消す）
     //   nearBy：耳元の度合い（斜めの隣・前後の隣・2 マス横）
     ear3d: {
-      enabled: true, itdSec: 0.00066, shadowHz: 1700, farGain: 0.5, nearEarGain: 0.18, behindHz: 3400, notchDb: -7,
-      distK: 0.11, distMin: 0.42, airHzFar: 5200, airTiles: 12, reverbPerTile: 0.1, width: 0.32,
+      enabled: true, itdSec: 0.00066, shadowHz: 1700, farGain: 0.12, nearEarGain: 0.18, behindHz: 3400, notchDb: -7,
+      distK: 0.11, distMin: 0.42, airHzFar: 5200, airTiles: 12, reverbPerTile: 0.1, width: 0.1,
       near: { farCut: 0.9, farHz: 650, nearBoost: 0.35, lowDb: 5, lowHz: 230, highDb: 4.5, highHz: 5200, dry: 0.92 },
       nearBy: { nearDiag: 0.55, nearFront: 0.3, nearTwo: 0.22 }
     }

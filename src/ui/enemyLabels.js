@@ -68,7 +68,7 @@ export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null,
     const attr = ATTRS[def.attr];
     const style = TIER_STYLE[markTier(getMarkScore(persistent, u.speciesId), B)];
     const ly = o.ly ?? 0;                     // ほかの子の札と重ならないよう、上へずらした分（dungeonView.layoutOverlays）
-    const top = o.y - B.tile.spriteH - 6 + ly;
+    const top = o.y - (o.h ?? B.tile.spriteH) - 6 + ly;
     if (ly < -4) {
       // ずれた札から、その子の頭まで細い線
       g.save();
@@ -77,7 +77,7 @@ export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null,
       g.setLineDash([3, 3]);
       g.beginPath();
       g.moveTo(o.x, top + 8);
-      g.lineTo(o.x, o.y - B.tile.spriteH + 4);
+      g.lineTo(o.x, o.y - (o.h ?? B.tile.spriteH) + 4);
       g.stroke();
       g.restore();
     }
@@ -195,9 +195,9 @@ export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null,
       g.textAlign = 'left';
     }
 
-    // エリート個体：名前の上に、金の印と能力
+    // エリート個体：名前の上に、金の印。能力は、カーソルを合わせた子だけ（2026-12-06：いつも出すと、札が長くて重なっていた）
     if (u.elite) {
-      const tag = `★ エリート・${(u.elite.traits ?? [u.elite.trait]).map((id) => B.elite?.traits?.[id]?.name ?? '').join('・')}`;
+      const tag = view.hoverUnit === u ? `★ エリート・${(u.elite.traits ?? [u.elite.trait]).map((id) => B.elite?.traits?.[id]?.name ?? '').join('・')}` : '★ エリート';
       g.font = `bold 12px ${B.ui.fontFamily}`;
       g.textAlign = 'center';
       g.strokeStyle = 'rgba(70, 30, 0, 0.95)';

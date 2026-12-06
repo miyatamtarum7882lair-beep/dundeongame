@@ -351,7 +351,9 @@ combat.viewPoint = (wx, wy, h, up = 0) => {
   const raw = battleFx.toScreenRaw(wx, wy);
   const q = P.ground(raw.x, raw.y, h);
   if (q.z <= 1) return null;
-  const g = P.fromScreen(q.x, q.y - up * q.s);
+  // 2026-12-06：遠くの子の頭の上が、地平線より上になると床の点が無く、傾きの式に落ちて、文字が体から大きくずれていた。地平線の少し下で止める
+  const horizon = P.SY - (P.F * P.b) / Math.max(1e-6, P.a);
+  const g = P.fromScreen(q.x, Math.max(horizon + 3, q.y - up * q.s));
   return g ? { x: wx + g.x - raw.x, y: wy + g.y - raw.y } : null;
 };
 // 主人公の体の位置（文字・吹き出しが重なったら薄くする。2026-12-02）
@@ -2500,7 +2502,8 @@ function loop(nowMs) {
   if (!titleActive) combat.adventurerUpdate(dt);
   if (!titleActive && !clock.paused) combat.castleAmbientTick?.(dt);   // 淫魔城：その階の環境音（2026-12-05）
   npcTurnBanner.update(dt);
-  combat.pointerTile = !titleActive && input.pointer.overCanvas && !clock.paused ? effects.tileAtPointer(input.pointer.x, input.pointer.y) : null;   // カーソルの合っているマス（大きなお尻のバニーの「夢中」）
+  combat.pointerTile = !titleActive && input.pointer.overCanvas && !clock.paused ? effects.tileAtPointer(input.pointer.x, input.pointer.y) : null;
+  dungeonView.hoverUnit = combat.pointerTile ? exploration.unitAt(combat.pointerTile.tx, combat.pointerTile.ty) : null;   // カーソルを合わせた子（エリートの能力を出す。2026-12-06）   // カーソルの合っているマス（大きなお尻のバニーの「夢中」）
   if (!titleActive) combat.girlRealtime(dt);   // ターンを待たない、女の子ごとのしくみ（むちむちギャルの「このままでいいの？」）
   combat.flashback.update(dt);
   enemyChoiceView.update(dt);

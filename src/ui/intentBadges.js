@@ -158,7 +158,7 @@ function drawStanceCards(g, view, B, time, scale) {
     const m = u.stanceMark ?? (u.windupMark && u.pendingSkill?.skillId === u.windupMark.skillId ? u.windupMark : null);
     if (!m || u.hp <= 0) continue;
     const beat = 0.5 + 0.5 * Math.sin(time * (m.warn ? 9 : 4) + u.id);
-    const cy = o.y - B.tile.spriteH - 50 + (o.ly ?? 0) - (u.elite ? 16 : 0) - (u.intent ? 44 : 0) - 30;
+    const cy = o.y - (o.h ?? B.tile.spriteH) - 50 + (o.ly ?? 0) - (u.elite ? 16 : 0) - (u.intent ? 44 : 0) - 30;
     const warnCol = '#ff3d6e';
     const col = m.warn ? warnCol : m.color;
     const line1 = m.title;
@@ -226,7 +226,7 @@ function drawCounterMarks(g, view, B, time, scale) {
     const u = o.unit;
     if (!u.counterReady || u.hp <= 0 || u.bonding) continue;
     const cx = o.x;
-    const cy = o.y - B.tile.spriteH - 50 + (o.ly ?? 0) - (u.elite ? 16 : 0) - (u.intent ? 44 : 0);   // 構えた子は予告を出さないので、ふだんは予告の札の位置
+    const cy = o.y - (o.h ?? B.tile.spriteH) - 50 + (o.ly ?? 0) - (u.elite ? 16 : 0) - (u.intent ? 44 : 0);   // 構えた子は予告を出さないので、ふだんは予告の札の位置
     const beat = 0.5 + 0.5 * Math.sin(time * 5 + u.id);
     g.save();
     g.translate(cx, cy);
@@ -281,7 +281,7 @@ function drawTimedMark(g, o, u, B, time, scale) {
   g.restore();
   // 頭上の札
   const cx = o.x;
-  const cy = o.y - B.tile.spriteH - 50 + (o.ly ?? 0) - (u.elite ? 16 : 0) - (u.intent ? 44 : 0) - (u.counterReady ? 26 : 0);
+  const cy = o.y - (o.h ?? B.tile.spriteH) - 50 + (o.ly ?? 0) - (u.elite ? 16 : 0) - (u.intent ? 44 : 0) - (u.counterReady ? 26 : 0);
   g.save();
   g.translate(cx, cy);
   g.scale(scale, scale);
@@ -302,7 +302,7 @@ function drawTimedMark(g, o, u, B, time, scale) {
 
 // 貸し付け：頭上に「貸し MP N あと N ターン」
 function drawLoanMark(g, o, u, B, scale) {
-  const cy = o.y - B.tile.spriteH - 50 + (o.ly ?? 0) - (u.elite ? 16 : 0) - (u.intent ? 44 : 0) - (u.counterReady ? 26 : 0) - (u.timed ? 26 : 0);
+  const cy = o.y - (o.h ?? B.tile.spriteH) - 50 + (o.ly ?? 0) - (u.elite ? 16 : 0) - (u.intent ? 44 : 0) - (u.counterReady ? 26 : 0) - (u.timed ? 26 : 0);
   g.save();
   g.translate(o.x, cy);
   g.scale(scale, scale);
@@ -429,7 +429,7 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
     const text = it.pending ? `${base}（構え）` : base;
     if (it.mark) drawLureMark(g, o, u, it, B, time, scale);
     const cx = o.x;
-    const cy = o.y - B.tile.spriteH - 50 + (o.ly ?? 0) - (u.elite ? 16 : 0);   // 名前の札と一緒に、重ならないようにずらす
+    const cy = o.y - (o.h ?? B.tile.spriteH) - 50 + (o.ly ?? 0) - (u.elite ? 16 : 0);   // 名前の札と一緒に、重ならないようにずらす
     g.save();
     g.translate(cx, cy);
     g.scale(k, k);
