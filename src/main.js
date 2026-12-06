@@ -2502,8 +2502,8 @@ function loop(nowMs) {
   if (!titleActive) combat.adventurerUpdate(dt);
   if (!titleActive && !clock.paused) combat.castleAmbientTick?.(dt);   // 淫魔城：その階の環境音（2026-12-05）
   npcTurnBanner.update(dt);
-  combat.pointerTile = !titleActive && input.pointer.overCanvas && !clock.paused ? effects.tileAtPointer(input.pointer.x, input.pointer.y) : null;
-  dungeonView.hoverUnit = combat.pointerTile ? exploration.unitAt(combat.pointerTile.tx, combat.pointerTile.ty) : null;   // カーソルを合わせた子（エリートの能力を出す。2026-12-06）   // カーソルの合っているマス（大きなお尻のバニーの「夢中」）
+  combat.pointerTile = !titleActive && input.pointer.overCanvas && !clock.paused ? effects.tileAtPointer(input.pointer.x, input.pointer.y) : null;   // カーソルの合っているマス（大きなお尻のバニーの「夢中」）
+  dungeonView.hoverUnit = combat.pointerTile ? exploration.unitAt(combat.pointerTile.tx, combat.pointerTile.ty) : null;   // カーソルを合わせた子（エリートの能力を出す。2026-12-06）
   if (!titleActive) combat.girlRealtime(dt);   // ターンを待たない、女の子ごとのしくみ（むちむちギャルの「このままでいいの？」）
   combat.flashback.update(dt);
   enemyChoiceView.update(dt);

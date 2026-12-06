@@ -2451,7 +2451,7 @@ export class DungeonView {
         if (d.unit.kind === 'enemy' && !d.unit.cloaked) {
           { const o = viewZoom.apply({ x: d.feet.x - camX, y: d.feet.y - camY }); this.overlays.push({ unit: d.unit, x: o.x, y: o.y, h: this.B.tile.spriteH * (viewZoom.k ?? 1) }); }
         } else if (d.unit.kind === 'adventurer') {
-          { const o = viewZoom.apply({ x: d.feet.x - camX, y: d.feet.y - camY }); this.advOverlays.push({ unit: d.unit, x: o.x, y: o.y }); }
+          { const o = viewZoom.apply({ x: d.feet.x - camX, y: d.feet.y - camY }); this.advOverlays.push({ unit: d.unit, x: o.x, y: o.y, h: this.B.tile.spriteH * (viewZoom.k ?? 1) }); }
         }
       }
       grassFront();

@@ -166,7 +166,7 @@ for (const id of GIRLS) {
   const treeSkills = await run(`${G}
     const { SKILL_TREES } = await import('/src/data/skillTrees.js');
     const t = SKILL_TREES['${id}'];
-    return ['charm', 'cruel', 'tease'].flatMap((b) => t[b]).flatMap((x) => x.effects).filter((x) => x.kind === 'skill').map((x) => x.id);`);
+    return ['charm', 'cruel', 'tease'].flatMap((b) => t?.[b] ?? []).flatMap((x) => x.effects).filter((x) => x.kind === 'skill').map((x) => x.id);`);
   for (const sid of treeSkills ?? []) {
     await run(`${G}
       const { SKILL_DEFS } = await import('/src/data/skills.js');
