@@ -56,7 +56,8 @@ const L = B.limit;
   const d0 = t.c.expDensity?.() ?? 0;
   const s0 = t.c.spills().length;
   const mp0 = t.c.hs.mp;
-  withRandom(0.5, () => t.c.useSkill(e, 'kissVacuum', {}));
+  t.c.spillOtherOk = () => true;   // 2026-12-06：こぼれ技以外のこぼれは確率（spill.other.limit）。ここでは、通ったことにする
+  withRandom(0.5, () => t.c.useSkill(e, 'kissVacuum', {}));   // 2026-12-06：こぼれ技以外のこぼれは確率（spill.other.limit）
   play(t.c);
   assert.ok(mp0 - t.c.hs.mp <= Math.round(max * L.skillCap) + 1, `技 1 回で 5% まで（${mp0 - t.c.hs.mp}）`);
   assert.ok(t.c.spills().length > s0, 'どんな技でも、こぼれる');

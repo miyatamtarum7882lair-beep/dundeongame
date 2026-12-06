@@ -255,9 +255,14 @@ export const STAGE2_GIRL_CFG = {
       //   こぼれ技で果てると、絶頂のドレインのたびに climaxN つぶん（必ず・能力は climaxPiece）。連鎖のぶん +climaxPerChain
       //   連鎖：chainTurns ターン以内に、またこぼれ技が決まると +1（maxChain まで）。連鎖ごとに：こぼれ +1・能力 +piecePer・その子の吸う量 ×boostPer・
       //     こぼれ技を選びやすい（×1 + weightPer × 連鎖）・その技の部位に「◯◯に弱い」+weakPer%。exposeAt 連鎖で「吸われやすい」、habitAt 連鎖で専用デバフ「こぼれ癖」
-      spillSkill: { mpCap: 0.03, base: 1, pieceChance: 0.15, climaxN: 3, climaxPiece: 0.15, climaxPerChain: 1,
+      // 2026-12-06：こぼれ技以外のこぼれ（ほかの子の技・組み合わせ技・絶頂のまき散らし・粘液・技の作り替え・限界）は、確率を other 倍に（こぼれは、こぼれ技の見せ場に）
+      other: { strike: 0.35, combo: 0.3, climax: 0.35, area: 0.4, skillFx: 0.4, girlCombo: 0.5, limit: 0.5 },
+      spillSkill: { mpCap: 0.03, base: 1, pieceChance: 0.15, climaxN: 3, climaxPiece: 0.15, climaxPerChain: 2,
         chainTurns: 7, maxChain: 6,   // 2026-11-29：4 → 7（4 ターンでは、次のこぼれ技に間に合わないことがほとんどだった）。こぼれるたびに、猶予は戻る
-        piecePer: 0.1, boostPer: 1.05, weightPer: 0.8, weakPer: 4, exposeAt: 3, exposeTurns: 3, habitAt: 5 },
+        piecePer: 0.15, boostPer: 1.08, weightPer: 0.8, weakPer: 4, exposeAt: 3, exposeTurns: 3, habitAt: 5,
+        // 2026-12-06：こぼれ技が決まると、その子は次の番も同じ技を続けて使う（連鎖 n のときの確率 repeat[n-1]。最後の値より先は、その値）。
+        //   連鎖のボーナス：こぼれる量 +perChain × (連鎖-1)・その子のウェブ +webPts × (連鎖-1)（3 つのゾーンに）
+        repeat: [1, 0.85, 0.7, 0.55, 0.4], perChain: 2, webPts: 2 },
       // こぼれ拘束（2026-11-29。data/spillSkills.js の SPILL_BINDS）：果てない拘束（我慢は ×mpMul しか削れず、最大値の mpKeep より下がらない。経験値は吸わない）。
       //   everySec 秒ごとに、こぼれる（1 + 経過 growSec 秒ごとに +1。nMax まで）。能力は pieceChance（1 回ごと +piecePerTick）
       //   web（黒い粘液の子）：webChance でノードも（1 回の拘束で webMax まで）。maxSec 秒で、満足して離す。拘束に加わっていない子は、seekRange マスの雫を拾いに来る

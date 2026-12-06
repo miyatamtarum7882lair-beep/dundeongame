@@ -1,9 +1,9 @@
-// 堕ち度（その冒険だけ。絶頂で +1）・焦らしでは果てない・技で果てさせた子の育ち・最後のドレインの射精音・拘束の声・永続デバフの消去
+// 堕ち度（その冒険だけ。2026-12-06：自分から負けに向かうと上がる。絶頂では上がらない）・焦らしでは果てない・技で果てさせた子の育ち・最後のドレインの射精音・拘束の声・永続デバフの消去
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave, wipePermanentDebuffs } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { fallLevelOf, resetFall } from '../src/data/corruption.js';
+import { fallLevelOf, resetFall, CORRUPTION, corruptionState } from '../src/data/corruption.js';
 import { collectDebuffs } from '../src/ui/debuffPanel.js';
 
 function setup({ arena = true } = {}) {
@@ -24,7 +24,7 @@ function setup({ arena = true } = {}) {
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
 const finish = (c) => { for (let i = 0; i < 400 && c.director.busy(); i++) c.director.update(0.1); };
 
-// 絶頂するたびに堕ち度 +1。HP の減りは段ごとに増え、堕ち度 5 で絶頂すると、ちょうど HP 0
+// 自分から負けに向かうと堕ち度の点がたまり、境で +1（絶頂では上がらない）。HP の減りは段ごとに増え、堕ち度 5 で絶頂すると、ちょうど HP 0
 {
   const t = setup();
   const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 1, t.hero.ty, 5);
@@ -38,7 +38,14 @@ const finish = (c) => { for (let i = 0; i < 400 && c.director.busy(); i++) c.dir
     hs.mp = 0;
     assert.ok(t.c.climax.tryStart({ bound: true, mp: 0 }), `${k + 1} 回目の絶頂`);
     losses.push(hp0 - hs.hp);
-    assert.equal(fallLevelOf(t.save.persistent), k + 1, '絶頂で 1 段深くなる');
+    assert.equal(fallLevelOf(t.save.persistent), k, '絶頂では、上がらない');
+    const need = CORRUPTION.pts[k + 1] - CORRUPTION.pts[k];
+    t.save.persistent.runFallPts = CORRUPTION.pts[k];
+    t.c.selfLoss(need - 0.5, 'choice');
+    assert.equal(fallLevelOf(t.save.persistent), k, 'まだ境の手前');
+    assert.ok(corruptionState(t.save.persistent).fill > 0.5, 'ハートが満ちていく');
+    t.c.fallSting(0.5);   // 自分から負けに向かった（0.5 × selfPts）
+    assert.equal(fallLevelOf(t.save.persistent), k + 1, '自分から負けに向かって、1 段深くなる');
     assert.ok(!t.c.defeated, 'まだ倒れない');
     t.c.bound = null;
   }

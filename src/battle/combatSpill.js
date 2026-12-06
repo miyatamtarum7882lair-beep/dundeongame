@@ -54,6 +54,31 @@ const SPILL_TALK = {
     '目の前で拾われるの、くやしいね♡ ……でも、離してあげない'
   ]
 };
+// こぼれ技の連続（2026-12-06）：続けて使うと決めたとき（announce）・連鎖が伸びたとき（chain2・chain3・chain4：4 以上）。主人公の気持ちを、女の子が代弁する
+const SPILL_REPEAT_TALK = {
+  announce: [
+    'まだ出るよね？ ……もう一回♡',
+    'こぼれるの、止まらないんだ？ じゃあ、続けてあげる♡',
+    '逃げないの？ ……ふふ、もう一回してほしいんだ',
+    'ほら、またこぼれる準備、できてる顔♡'
+  ],
+  chain2: [
+    '二回目なのに、さっきよりたくさん♡',
+    'また、こぼしちゃったね♡ ……もう、くせになってる？',
+    '拾われるの分かってるのに、止められないんだね♡'
+  ],
+  chain3: [
+    '三回目♡ ……出すたびに、気持ちよくなってるでしょ',
+    'ねえ、自分から差し出してるみたい♡',
+    'こぼれるたびに、腰が抜けていく顔……かわいい♡'
+  ],
+  chain4: [
+    'もう止まらないね♡ ……ぜんぶ、こぼしちゃお',
+    '経験値、床いっぱい♡ ……みんなで拾ってあげる',
+    'こぼすために、ここに来たみたい♡ ……ほら、もう一回'
+  ]
+};
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const pickNew = (list, last) => { const c = list.filter((x) => x !== last); return c[Math.floor(Math.random() * c.length)] ?? list[0]; };
 const S = (c) => c.B.girls.soleImp.spill;
 const nowSec = () => (globalThis.performance?.now?.() ?? Date.now()) / 1000;
@@ -93,6 +118,12 @@ export function ownedHeroNodes(p) {
 }
 
 export const spillMethods = {
+  /** こぼれ技以外のこぼれ（2026-12-06）：その種類の確率に通ったか（balance の spill.other） */
+  spillOtherOk(kind) {
+    const k = S(this).other?.[kind];
+    return k == null || Math.random() < k;
+  },
+
   spills() {
     this.exp.spills ??= [];
     return this.exp.spills;
@@ -391,7 +422,7 @@ export const spillMethods = {
       const piece = Math.random() < (K.climaxPiece ?? 0) + (K.piecePer ?? 0) * Math.max(0, chain - 1);
       return this.spillFrom(u, (K.climaxN ?? 3) + (K.climaxPerChain ?? 0) * Math.max(0, chain - 1), { quiet: true, piece });
     }
-    if (Math.random() >= (C.chance ?? 1)) return 0;
+    if (Math.random() >= (C.chance ?? 1) || !this.spillOtherOk('climax')) return 0;
     const piece = Math.random() < (C.pieceChance ?? 0);
     return this.spillFrom(u, C.n ?? 1, { quiet: true, piece });
   },
@@ -417,13 +448,14 @@ export const spillMethods = {
     run.spillChain = { n: chain, turn: this.exp.turnCount ?? 0, by: e.id };
     const extra = chain - 1;
     const already = (this.spillSerial ?? 0) > (pl.spillSerial0 ?? 0);
-    const n = (already ? 0 : K.base) + extra + this.spillWebAdd(e);   // ウェブの外周「こぼし上手」：+1 つぶん
+    const n = (already ? 0 : K.base) + extra * (K.perChain ?? 1) + this.spillWebAdd(e);   // ウェブの外周「こぼし上手」：+1 つぶん。連鎖のボーナス（2026-12-06：連鎖ごとに +perChain）
     const piece = Math.random() < (K.pieceChance ?? 0) + (K.piecePer ?? 0) * extra;
     this.spillSkillNow = pl.skillId;
     if (n > 0 || piece) this.spillFrom(e, Math.max(1, n), { piece, label: chain >= 2 ? `こぼれ連鎖 ×${chain}……止まらない` : 'こぼれた……', log: `${e.name}の「${this.skillLabel?.(pl.skillId, e) ?? pl.skillId}」で、経験値がこぼれた${chain >= 2 ? `（こぼれ連鎖 ×${chain}）` : ''}` });
     else if (run.spillPrime) run.spillPrime.skill = pl.skillId;
     this.spillSkillNow = null;
     if (run.spillPrime) run.spillPrime.skill = pl.skillId;
+    this.spillRepeatPlan(e, pl.skillId, chain);   // 2026-12-06：次の番も、続けて
     if (chain < 2) {
       const hb0 = this.body(this.exp.hero);
       this.fx({ type: 'callout', delay: 0.5, x: hb0.x, y: this.head(this.exp.hero).y - 150, text: `こぼれ連鎖 ×1……${K.chainTurns} ターンのうちに、またこぼれると ×2`, color: '#ff9fd0', size: 16, life: 1.8 });
@@ -439,7 +471,25 @@ export const spillMethods = {
     const hb = this.body(this.exp.hero);
     this.emit('se', { id: 'spillChain', delay: 0.2, gain: 0.8, params: { n: chain } });   // こぼれ連鎖が伸びた（2026-11-29）
     this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: this.head(this.exp.hero).y - 185, text: `こぼれ連鎖 ×${chain}`, color: '#ff7ab8', size: 26 + 3 * chain, life: 1.8, wobble: 0.1 });
-    if (chain >= 3) this.speak(e, chain >= K.habitAt ? 'もう、こぼすのが癖になっちゃったね♡' : 'またこぼれた♡ ……ねえ、止められないの？');
+    if (K.webPts > 0) this.treeGain?.(e, { charm: K.webPts * extra, cruel: K.webPts * extra, tease: K.webPts * extra }, e);   // 連鎖のボーナス：その子が育つ（2026-12-06）
+    this.later(0.7, () => { if (this.exp.units.includes(e)) this.speak(e, chain >= K.habitAt ? 'もう、こぼすのが癖になっちゃったね♡' : pick(SPILL_REPEAT_TALK[chain >= 4 ? 'chain4' : chain === 3 ? 'chain3' : 'chain2'])); });
+  },
+
+  /**
+   * こぼれ技の連続（2026-12-06）：決まったら、その子は次の番も同じ技を続けて使う（確率は連鎖が伸びるほど下がる。balance の spillSkill.repeat）。
+   *   決めたら、頭上に「もう一回♡」と台詞。次の番の行動選び（spillChainWeights）で、その技だけを選ぶ
+   */
+  spillRepeatPlan(e, skillId, chain) {
+    const K = S(this).spillSkill;
+    const R = K?.repeat;
+    if (!R?.length || !e || chain >= (K.maxChain ?? 6)) { if (e) e.spillRepeat = null; return; }
+    const chance = R[Math.min(R.length - 1, chain - 1)] ?? 0;
+    if (Math.random() >= chance) { e.spillRepeat = null; return; }
+    e.spillRepeat = { skillId, turn: this.exp.turnCount ?? 0, chain };
+    const b = this.body(e);
+    this.fx({ type: 'callout', delay: 1.0, x: b.x, y: this.head(e).y - 60, text: `もう一回♡（こぼれ連鎖 ×${chain + 1} を狙っている）`, color: '#ff7ab8', size: 17, life: 1.8, rise: 6 });
+    this.later(1.3, () => { if (this.exp.units.includes(e)) this.speak(e, pick(SPILL_REPEAT_TALK.announce)); });
+    this.emit('log', 'girlNote', { text: `${e.name}は、次の番も「${this.skillLabel?.(skillId, e) ?? skillId}」を続けて使うつもりだ（決まると、こぼれ連鎖 ×${chain + 1}。こぼれる量も、その子の育ちも大きくなる）` });
   },
 
   // ---------------- 組み合わせ技のまき散らし（2026-11-29。combatCombo.comboHit・comboFinish から。spill.combo） ----------------
@@ -468,7 +518,7 @@ export const spillMethods = {
     const spillers = units.filter((x) => this.spillerOf(x)).length;
     const own = this.comboOwnSpill(combo);
     const chance = (own ? 0 : K.hitChance) + K.spillerHit * spillers;
-    if (!(chance > 0) || Math.random() >= chance) return 0;
+    if (!(chance > 0) || Math.random() >= chance * (S(this).other?.combo ?? 1)) return 0;
     return this.spillFrom(u, 1, { noCallout: i > 0, label: `${combo.def?.name ?? '組み合わせ技'}……こぼれた`, log: `${units.map((x) => x.name).join('と')}の組み合わせ技で、経験値がこぼれた` });
   },
 
@@ -481,7 +531,7 @@ export const spillMethods = {
     if (!K || this.defeated) return 0;
     const units = [combo.a, combo.b, combo.c].filter((x) => x && this.exp.units.includes(x));
     const spillers = units.filter((x) => this.spillerOf(x));
-    let n = (this.comboOwnSpill(combo) ? 0 : K.finishN) + K.spillerFinish * spillers.length;
+    let n = (this.comboOwnSpill(combo) || !this.spillOtherOk('combo') ? 0 : K.finishN) + K.spillerFinish * spillers.length;
     for (const x of spillers) n += this.spillWebAdd(x);
     if (n <= 0) return 0;
     const lead = spillers[0] ?? units[0];
@@ -761,7 +811,20 @@ export const spillMethods = {
   spillChainWeights(e, actions) {
     const K = S(this).spillSkill;
     const chain = this.spillChainNow();
-    if (!K || chain <= 0) return;
+    if (!K) return;
+    // 続けて使うと決めた子（2026-12-06。spillRepeatPlan）：その技が届くなら、その技だけ（1 回きり）
+    const R = e.spillRepeat;
+    if (R) {
+      e.spillRepeat = null;
+      const hit = (this.exp.turnCount ?? 0) - R.turn <= 2 ? actions.find((a) => a.skillId === R.skillId) : null;
+      if (hit) {
+        const total = actions.reduce((s, a) => s + (a.weight > 0 ? a.weight : 0), 0);
+        for (const a of actions) if (a !== hit) a.weight = 0;
+        hit.weight = Math.max(1, total);
+        return;
+      }
+    }
+    if (chain <= 0) return;
     for (const a of actions) if (a.skillId && this.spillSkillOf(e, a.skillId)) a.weight *= 1 + (K.weightPer ?? 0) * chain;
   },
 
@@ -822,7 +885,7 @@ export const spillMethods = {
     const [n, chance, label] = row;
     const habit = weakPct(this.p, 'spillHabit') > 0;
     const tiny = this.shrunk?.() ?? false;   // 小さくされているあいだ：こぼれやすい（たくさんこぼれるのは spillFrom）
-    if (!habit && Math.random() >= chance * (tiny ? this.B.girlCombo?.shrinkStrikeChanceMul ?? 1 : 1)) return 0;
+    if (Math.random() >= Math.min(1, chance * (habit ? 2 : 1)) * (tiny ? this.B.girlCombo?.shrinkStrikeChanceMul ?? 1 : 1) * (S(this).other?.strike ?? 1)) return 0;   // 2026-12-06：こぼれ癖でも、必ずではなく ×2
     return this.spillFrom(e, n + (habit ? 1 : 0) + this.spillWebAdd(e), { label, log: `${e.name}に押しつぶされて、経験値がまわりにまき散らされた（踏めば拾い戻せる。女の子に拾われると、その子が育つ）` });
   },
 

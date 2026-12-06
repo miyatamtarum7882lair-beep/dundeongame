@@ -488,6 +488,19 @@ export const companionMethods = {
     const speed = (this.companionDrainMul?.(a) ?? 1) / Math.max(0.3, 1 - (CB(this).kegare?.drainCut ?? 0.45) * k);
     st.heldTurns = (st.heldTurns ?? 0) + speed;
     st.heldSpeed = speed;   // あと何ターンか（ui/npcTurnBanner.js）
+    // 2026-12-06：捕まっているあいだ、毎ターン少しずつレベルが吸われる（前は果てるまで減らず、減っていないように見えた）。捧げの儀式の最中は ×riteMul
+    const K = CB(this).climax ?? {};
+    const id = st.companion;
+    const s = this.companionState()?.[id];
+    if (s && (K.turnLevel ?? 0) > 0) {
+      const before = this.companionLevel(id);
+      const drop = Math.min(before - 2, Math.round(K.turnLevel * speed * (st.rite?.phase === 'rite' ? K.riteMul ?? 2 : 1)));
+      if (drop > 0) {
+        s.level = before - drop;
+        st.level0 = s.level;
+        if (this.exp.map.isVisible(a.tx, a.ty)) this.fx({ type: 'damage', x: this.body(a).x, y: this.head(a).y - 40, text: `Lv -${drop}`, style: 'mp' });
+      }
+    }
     if (st.heldTurns >= this.companionClimaxTurns()) {
       st.heldTurns = 0;
       this.companionClimax(a, e);
@@ -767,7 +780,7 @@ export const companionMethods = {
       this.later(0.9 + 0.7 * i, () => {
         if (!this.exp.units.includes(a)) return;
         this.emit('anim', { unit: a, tag: Math.random() < 0.5 ? 'panic' : 'trance' });
-        this.companionSay(a, 'sawTempt');
+        if (a.adv.selfLossTurn !== (this.exp.turnCount ?? 0)) this.companionSay(a, 'sawTempt');   // 同じ番に、もう声をあげていれば言わない（2026-12-06：companionSawSelfLoss）
         this.companionMemo(a.adv.companion, 'tempt');
         this.companionKegareAdd(a.adv.companion, K.sawTemptKegare ?? 2, '誘いに乗るところを、見てしまった');
       });
@@ -781,6 +794,48 @@ export const companionMethods = {
       });
     }
     this.emit('log', 'girlNote', { text: `${list.map((a) => a.name).join('と')}の目の前で、${enemy.name}の誘いに${answer === 'timeout' ? '答えられなかった' : '乗ってしまった'}……（見られた恥ずかしさで、我慢 -${cut}）` });
+  },
+
+  /**
+   * 主人公が、自分から負けに向かうのを見た（2026-12-06。combatClimax.selfLoss から）：見ている仲間が声をあげる（いつも。前は誘いに乗ったときだけ）。
+   *   kind：statue（像の投げキッスをよけない）・sandwich（こすり合わせの間に入った）・giveUp（身を任せた）・そのほか。
+   *   何度も見ていると、あきれた・悲しい声（selfLossAgain）。見られた恥ずかしさで、我慢が少し削れる。仲間も、少し穢れる
+   */
+  companionSawSelfLoss(kind = 'choice', pts = 1) {
+    const K = CB(this).selfLoss ?? {};
+    const list = this.companionsWatching(K.seeRange ?? 11);
+    if (!list.length) return 0;
+    const run = this.save.currentRun;
+    const turn = this.exp.turnCount ?? 0;
+    const key = kind === 'statue' ? 'selfLossStatue' : kind === 'sandwich' ? 'selfLossSandwich' : kind === 'giveUp' ? 'selfLossGiveUp' : 'selfLoss';
+    // 話すのは、まだこの番に話していない子（ふだんは 1 人。重いとき・何度目かは、ふたりとも）
+    const fresh = list.filter((a) => a.adv.selfLossTurn !== turn);
+    if (!fresh.length) return 0;
+    run.selfLossSeen ??= {};
+    const both = kind === 'giveUp' || kind === 'sandwich' || pts >= (K.bothAt ?? 2);
+    const talkers = both ? fresh : [fresh[(run.selfLossRot = ((run.selfLossRot ?? 0) + 1)) % fresh.length]];
+    const hero = this.exp.hero;
+    talkers.forEach((a, i) => {
+      const id = a.adv.companion;
+      a.adv.selfLossTurn = turn;
+      const n = (run.selfLossSeen[id] = (run.selfLossSeen[id] ?? 0) + 1);
+      this.later(0.6 + 0.8 * i, () => {
+        if (!this.exp.units.includes(a)) return;
+        a.setDir?.(hero.tx - a.tx, hero.ty - a.ty);
+        this.emit('anim', { unit: a, tag: Math.random() < 0.6 ? 'panic' : 'trance' });
+        const again = n >= (K.againFrom ?? 3) && Math.random() < (K.againChance ?? 0.45);
+        this.companionSay(a, again ? 'selfLossAgain' : key);
+        this.companionMemo(id, 'selfLoss');
+        this.companionKegareAdd(id, K.kegare ?? 1, '主人公が自分から負けに向かうのを、見てしまった');
+      });
+    });
+    const cut = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (K.mp ?? 0.02) * talkers.length));
+    if (cut > 0) {
+      this.hs.mp -= cut;
+      const hb = this.body(hero);
+      this.fx({ type: 'damage', delay: 1.0, x: hb.x, y: this.head(hero).y - 30, text: `見られていた……我慢 -${cut}`, style: 'mp' });
+    }
+    return talkers.length;
   },
 
   /** 仲間の吸われる速さ（adventurerUpdate から）：女の子の弱いところを知っている子・主人公と同時に吸われている */
@@ -931,7 +986,7 @@ export const companionMethods = {
    * 吸い尽くされた（adventurerEmptied から）：果てる。レベルが levelLoss 下がり、まわりに雫をまき散らす。
    *   レベルが 1 になったら、吸っていた子にさらわれる（救出の階なら、もう戻らない）。まだ残っていれば、そのまま吸われ続ける（はじめから）
    */
-  companionClimax(a, e) {
+  companionClimax(a, e, { loss = null, rite = false } = {}) {
     const K = CB(this).climax ?? {};
     const ex = this.exp;
     const id = a.adv.companion;
@@ -941,7 +996,7 @@ export const companionMethods = {
     const st = a.adv;
     if (st.abducting) return true;   // もう連れ去られるところ（2026-12-03：同じ絶頂を、毎フレーム繰り返さない）
     const before = this.companionLevel(id);
-    const after = Math.max(1, before - (K.levelLoss ?? 1000));
+    const after = Math.max(1, before - (loss ?? K.levelLoss ?? 1000));   // 捧げの絶頂（2026-12-06：儀式の終わり）は loss
     s.level = after;
     st.level0 = after;
     s.climaxes = (s.climaxes ?? 0) + 1;
@@ -962,7 +1017,7 @@ export const companionMethods = {
       for (let k = 0; k < 4; k++) this.fx({ type: 'ring', delay: 0.1 * k, x: ab.x, y: ab.y - 20, r: 60 + 40 * k, squash: 0.6, color: k % 2 ? '#ffffff' : C.ring, width: 6 - k, alpha: 0.9, life: 0.7 });
       this.fx({ type: 'burst', x: ab.x, y: ab.y - 30, shapes: ['heart', 'heartLine', 'drop', 'star'], colors: [C.ring, '#ff9fd0', '#ffffff', '#9fe3ff'], count: 46, speed: [120, 320], size: [4, 11], life: 1.2, gravity: 160, glow: true });
       this.fx({ type: 'glyph', x: ab.x, y: ab.y + 30, style: 'heart', color: '#ff4fa3', sub: C.ring, r: 90, life: 1.6, spin: 2.4 });
-      this.fx({ type: 'callout', x: ab.x, y: this.head(a).y - 120, text: `${C.name}……絶頂――`, color: '#ff2d86', size: 28, life: 2.4, wobble: 0.07 });
+      this.fx({ type: 'callout', x: ab.x, y: this.head(a).y - 120, text: rite ? `${C.name}……捧げの絶頂――` : `${C.name}……絶頂――`, color: '#ff2d86', size: 28, life: 2.4, wobble: 0.07 });
       this.fx({ type: 'damage', delay: 0.5, x: ab.x, y: this.head(a).y - 70, text: `Lv${before} → Lv${after}`, style: 'mp' });
       this.later(0.6, () => { if (ex.units.includes(a)) this.speak(a, pick(C.lines.climax ?? C.lines.plea)); });
       this.later(1.4, () => { if (ex.units.includes(e)) this.speak(e, pick(BULLY_LINES.climax ?? BULLY_LINES.kegare)); });
@@ -989,7 +1044,7 @@ export const companionMethods = {
       });
       this.emit('log', 'girlNote', { text: `${e.name}が、魔法使いちゃんの術式を覚えた（ずっと強く、打たれ強くなり、身代わり人形・ちいさくなあれ・堕落の儀式のすべてを、よく唱えるようになった）` });
     }
-    this.emit('log', 'girlNote', { text: `${C.name}が、${e.name}に果てさせられた（Lv${before} → Lv${after}・まわりに雫がこぼれた）${after <= 1 ? '……もう、力が残っていない' : ''}` });
+    this.emit('log', 'girlNote', { text: `${C.name}が、${e.name}に${rite ? '捧げの儀式で' : ''}果てさせられた（Lv${before} → Lv${after}・まわりに雫がこぼれた）${after <= 1 ? '……もう、力が残っていない。さらわれる' : `。Lv1 になると、さらわれる`}` });
     // 仲間が果てるのを見た主人公も、少し我慢が溶ける
     const cut = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (K.heroMp ?? 0.03)));
     if (cut > 0 && vis) { this.hs.mp -= cut; const hb = this.body(ex.hero); this.fx({ type: 'damage', delay: 0.8, x: hb.x, y: this.head(ex.hero).y - 30, text: `我慢 -${cut}`, style: 'mp' }); }

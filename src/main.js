@@ -1451,7 +1451,7 @@ function enterStage(stageId = 'dungeon') {
   save.persistent.equipment.armor = null;
   applyDebugLoadout();
   save.currentRun.hero.mp = save.currentRun.hero.maxMp;
-  resetFall(save.persistent);   // 堕ち度は、ダンジョンに入るたびに 0（絶頂するたびに上がる）
+  resetFall(save.persistent);   // 堕ち度は、ダンジョンに入るたびに 0（自分から負けに向かうたびに上がる。2026-12-06）
   refreshCorruption();
   save.currentRun.entryHero = { level: h0.level, exp: h0.exp, hpLevel: h0.hpLevel, maxHp: h0.maxHp, maxMp: h0.maxMp - (h0.tempMaxMp ?? 0) };
   // 堕ち度の恩恵「堕落の祝福」：入るたびに、アイテムを1つ

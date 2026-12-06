@@ -3,7 +3,7 @@
 //   ① 連れていく（drag）：冒険者を捕まえた子は chance で、近くの祭壇・泉へ向かう（敵の番ごとに引きずる。仲間は companionDrag が同じ道を使う）
 //      行き先は、連れていかれはじめた瞬間から地図とミニマップに印が出る（ui/npcRiteMarks.js）。デメリットが大きいかわりに、場所は分かる
 //   ② 儀式（rite）：着くと turns ターンの儀式。そのあいだは吸われ方が速い（drainMul）。吸っている子を叩いて放させれば、儀式は途切れる
-//   ③ 捧げられた（complete）：冒険者はその場で吸収され（その子は完全体）、仲間はさらわれる。階の子みんなのウェブが大きく進み、
+//   ③ 捧げられた（complete）：冒険者はその場で吸収され（その子は完全体）、仲間は「捧げの絶頂」（Lv −companionLoss。Lv1 になったら、さらわれる。2026-12-06）。階の子みんなのウェブが大きく進み、
 //      主人公にもその部位の弱さが刻まれ、我慢が削られる。
 //   ④ 飢えた祭壇（hunger）：捧げ終わった場所は、hungerTurns ターンのあいだ次の捧げものを待っている。
 //      儀式が終わった瞬間にそばにいた（間に合わなかった）・あとから近づくと、主人公がその場所で捧げられる（combatCarryDest.carryDestAct）
@@ -58,11 +58,18 @@ export const npcRiteMethods = {
   },
 
   /** 連れていかれはじめた：地図に印・知らせ */
+  /** 儀式のターン数（仲間は短い。2026-12-06） */
+  riteTurnsFor(a) {
+    const C = NR(this);
+    return a.adv?.companion ? C.companionTurns ?? 12 : C.turns ?? 6;
+  },
+
   npcRiteMark(e, a, dest) {
     const st = a.adv;
-    st.rite = { phase: 'drag', dest, by: e, left: 0, total: NR(this).turns ?? 6 };
+    st.rite = { phase: 'drag', dest, by: e, left: 0, total: this.riteTurnsFor(a) };
     const L = this.riteLook(dest);
-    this.emit('log', 'girlNote', { text: `${e.name}が、${a.name}を${L.label}へ連れていこうとしている……着くと捧げの儀式（${st.rite.total} ターン）。捧げられると、女の子たちが大きく育ち、主人公にも弱さが刻まれる。行き先は地図に印（${e.name}を叩けば放す）` });
+    const what = st.companion ? `捧げられると、${a.name}は「捧げの絶頂」でレベルが ${NR(this).companionLoss ?? 1500} 下がり（Lv1 になると、さらわれる）、女の子たちが大きく育つ` : '捧げられると、女の子たちが大きく育ち、主人公にも弱さが刻まれる';
+    this.emit('log', 'girlNote', { text: `${e.name}が、${a.name}を${L.label}へ連れていこうとしている……着くと捧げの儀式（${st.rite.total} ターン）。${what}。行き先は地図に印（${e.name}を叩けば放す）` });
     this.emit('se', { id: 'npcRiteBell', tx: dest.x, ty: dest.y, gain: 0.55, params: { k: 0 } });
     if (!this.exp.map.isVisible(a.tx, a.ty)) return;
     const ab = this.body(a);
@@ -120,9 +127,10 @@ export const npcRiteMethods = {
     const C = NR(this);
     const st = a.adv;
     if (st.rite?.phase === 'rite') return;
-    st.rite = { phase: 'rite', dest, by: e, left: C.turns ?? 6, total: C.turns ?? 6 };
+    const n = this.riteTurnsFor(a);
+    st.rite = { phase: 'rite', dest, by: e, left: n, total: n };
     const L = this.riteLook(dest);
-    this.emit('log', 'girlNote', { text: `捧げの儀式：${a.name}が、${L.label}で捧げられはじめた（あと ${st.rite.left} ターン。${e.name}を叩いて放させれば止まる。間に合わずにそばにいると、主人公が次の捧げものに）` });
+    this.emit('log', 'girlNote', { text: `捧げの儀式：${a.name}が、${L.label}で捧げられはじめた（あと ${st.rite.left} ターン。${st.companion ? `そのあいだ、レベルが速く吸われる。終わると「捧げの絶頂」で Lv −${C.companionLoss ?? 1500}（Lv1 でさらわれる）。` : ''}${e.name}を叩いて放させれば止まる。間に合わずにそばにいると、主人公が次の捧げものに）` });
     this.emit('se', { id: 'npcRiteBell', tx: dest.x, ty: dest.y, gain: 0.9, params: { k: 0.3 } });
     this.emit('se', { id: 'warning', gain: 0.5 });
     if (!this.exp.map.isVisible(dest.x, dest.y)) return;
@@ -132,6 +140,7 @@ export const npcRiteMethods = {
     for (let k = 0; k < 3; k++) this.fx({ type: 'ring', delay: 0.12 * k, x: dp.x, y: dp.y + 10, r: 60 + 30 * k, squash: 0.45, color: k % 2 ? '#ffffff' : L.color, width: 4, alpha: 0.85, life: 0.7 });
     this.fx({ type: 'beam', from: { x: ab.x, y: ab.y - 30 }, to: dp, color: L.color, width: 8, life: 1.0 });
     this.fx({ type: 'callout', x: ab.x, y: this.head(a).y - 130, text: `捧げの儀式――あと ${st.rite.left} ターン！`, color: '#ff2d6a', size: 24, life: 2.4, wobble: 0.06 });
+    if (st.companion) this.fx({ type: 'callout', delay: 0.35, x: ab.x, y: this.head(a).y - 100, text: `終わると、捧げの絶頂（Lv −${C.companionLoss ?? 1500}）`, color: '#ffd6ec', size: 16, life: 2.4, rise: 4 });
     this.later(0.7, () => { if (this.exp.units.includes(e)) this.speak(e, pick(LINES.rite)); });
   },
 
@@ -169,7 +178,7 @@ export const npcRiteMethods = {
         const L = this.riteLook(r.dest);
         this.fx({ type: 'ring', x: dp.x, y: dp.y + 10, r: 50 + 50 * k, squash: 0.45, color: L.color, width: 3 + 3 * k, alpha: 0.8, life: 0.6 });
         this.fx({ type: 'flow', from: { x: this.body(a).x, y: this.body(a).y - 30 }, to: dp, shapes: ['heart', 'drop', 'dot'], colors: [L.color, '#9fe3ff', '#ffffff'], count: 6 + Math.round(10 * k), size: [3, 7], life: 0.5, arc: 40, glow: true });
-        if (call) this.fx({ type: 'callout', x: dp.x, y: dp.y - 70, text: r.left > 0 ? `捧げまで あと ${r.left}` : '捧げられる――', color: r.left <= 2 ? '#ff2d6a' : '#ffd6ec', size: 16 + 4 * k, life: 1.1, rise: 10 });
+        if (call) this.fx({ type: 'callout', x: dp.x, y: dp.y - 70, text: r.left > 0 ? `${a.adv.companion ? '捧げの絶頂まで' : '捧げまで'} あと ${r.left}` : '捧げられる――', color: r.left <= 2 ? '#ff2d6a' : '#ffd6ec', size: 16 + 4 * k, life: 1.1, rise: 10 });
       }
       if (r.left <= 0) this.npcRiteComplete(a, e);
     }
@@ -211,8 +220,8 @@ export const npcRiteMethods = {
       this.fx({ type: 'callout', delay: 0.3, x: dp.x, y: dp.y - 110, text: `${a.name}が、捧げられた……`, color: '#ff2d6a', size: 26, life: 2.6, wobble: 0.06 });
       this.later(1.2, () => { if (ex.units.includes(e)) this.speak(e, pick(LINES.done)); });
     }
-    // 捕まっていた子：冒険者はその場で吸収（その子は完全体）・仲間はさらわれる
-    if (st.companion) this.companionAbducted?.(a, e);
+    // 捕まっていた子：冒険者はその場で吸収（その子は完全体）・仲間は捧げの絶頂（2026-12-06：前は、レベルに関係なく、すぐさらわれていた。Lv1 になったら、さらわれる）
+    if (st.companion) { st.heldTurns = 0; this.companionClimax?.(a, e, { loss: C.companionLoss ?? 1500, rite: true }); }
     else {
       for (const b of st.binders) if (b !== e && b.npcHold === a) { b.npcHold = null; if (ex.units.includes(b)) this.emit('anim', { unit: b, tag: 'stop' }); }
       st.binders = [];
@@ -341,7 +350,7 @@ export const npcRiteMethods = {
         const elapsedLeft = Math.max(0, (st.drainSec ?? 50) - (st.elapsed ?? 0));
         sec = Math.max(1, Math.ceil(elapsedLeft / Math.max(0.2, st.drainMulNow ?? 1)));
       }
-      out.push({ unit: a, name: a.name, prog, sec, turns, rite: st.rite ? { phase: st.rite.phase, left: st.rite.left, label: this.riteLook(st.rite.dest).label } : null, by: st.binders[0]?.name ?? '' });
+      out.push({ unit: a, name: a.name, prog, sec, turns, lv: st.companion ? this.companionLevel?.(st.companion) ?? null : null, riteLoss: st.companion ? NR(this).companionLoss ?? 1500 : null, rite: st.rite ? { phase: st.rite.phase, left: st.rite.left, label: this.riteLook(st.rite.dest).label } : null, by: st.binders[0]?.name ?? '' });
     }
     return out;
   }

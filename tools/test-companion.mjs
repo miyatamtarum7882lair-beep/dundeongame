@@ -385,16 +385,19 @@ const near1 = (t, id) => { const a = unitOf(t, id); const p = t.exp.freeNear(t.h
   for (let i = 0; i < 200; i++) t.c.adventurerUpdate(0.5);   // 時間だけでは、果てない（2026-12-03：ターンで）
   assert.equal(t.c.companionLevel('priest'), 3000, '時間では果てない');
   for (let i = 0; i < B.companions.climaxTurns - 1; i++) heldStep(t, a);
-  assert.equal(t.c.companionLevel('priest'), 3000, `${B.companions.climaxTurns - 1} ターンでは、まだ`);
+  const lvHeld = t.c.companionLevel('priest');
+  assert.ok(lvHeld < 3000 && lvHeld > 2000, `捕まっているあいだ、毎ターン少しずつ吸われる（2026-12-06。${lvHeld}）`);
+  assert.equal(t.run.companions.priest.climaxes ?? 0, 0, `${B.companions.climaxTurns - 1} ターンでは、まだ果てない`);
   heldStep(t, a);
-  assert.equal(t.c.companionLevel('priest'), 2000, `${B.companions.climaxTurns} ターンで 1 回果てて、Lv2000`);
+  assert.equal(t.run.companions.priest.climaxes, 1, `${B.companions.climaxTurns} ターンで 1 回果てる`);
+  assert.ok(t.c.companionLevel('priest') <= lvHeld - 1000, `果てると Lv −1000（${t.c.companionLevel('priest')}）`);
   assert.ok(t.c.spills().length > spills0, 'まわりに雫をまき散らす');
   assert.equal(t.run.companions.priest.status, 'ACTIVE', 'まだ、さらわれない');
   assert.ok(a.adv.binders.length && a.adv.vigor === 1, 'そのまま、はじめから吸われ続ける');
   drainOut(t, a);
   assert.equal(t.run.companions.priest.level, 1, `Lv1 まで果てさせられた（${JSON.stringify({ lv: t.run.companions.priest.level, st: t.run.companions.priest.status, b: a.adv.binders.length, here: t.exp.units.includes(a), v: a.adv.vigor })}）`);
   assert.equal(t.run.companions.priest.status, 'ABDUCTED', 'Lv1 で、さらわれた');
-  assert.equal(t.run.companions.priest.climaxes, 3);
+  assert.ok(t.run.companions.priest.climaxes >= 2 && t.run.companions.priest.climaxes <= 3);
 }
 // ---- 我慢の削り方：レベル・ウェブの伸びが、なだらか（2026-12-03） ----
 {

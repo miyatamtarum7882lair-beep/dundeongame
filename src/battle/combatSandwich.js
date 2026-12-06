@@ -96,6 +96,7 @@ export const sandwichMethods = {
     this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: hy - 152, text: E ? `組み合わせ「${E.name}」の、真ん中に……` : `${rubLabelOf(pair.attrs)}の、真ん中に……`, color: ta.main, size: 20, life: 2.4 });
     this.fx({ type: 'swirl', x: hb.x, y: hb.y - 30, shapes: E?.shapes ?? ['heart', 'heartLine'], colors: [ta.main, tb.main, '#ffd6ec'], count: 32, r0: 150, r1: 12, turns: 1.4, life: 1.2, size: [6, 11], glow: true });
     this.emit('se', { id: 'pairStart', tx: hero.tx, ty: hero.ty, gain: 1.2 });
+    this.fallSting?.(1, 'sandwich');   // 自分から間に入った（2026-12-06。堕ち度・仲間の声）
     this.later(0.4, () => this.speak(a, E?.intro?.[0] ?? LINES.in[0]));
     this.later(1.0, () => this.speak(b, E?.intro?.[1] ?? LINES.in[1]));
     this.emit('log', 'girlNote', { text: `自分から、${a.name}と${b.name}のこすり合わせの間に入った……「プレイヤーを挟んでこすり合わせ」${E ? `（組み合わせ「${E.name}」）` : ''}` });

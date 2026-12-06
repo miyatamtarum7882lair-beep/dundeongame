@@ -253,12 +253,13 @@ export const ECONOMY = {
   },
   // 堕ちるほど得るもの（fallBlessings.js）。堕ち度の段階 0〜5
   fall: {
-    // 堕ち度（data/corruption.js）：ダンジョンに入るたびに 0、絶頂するたびに +1（上限 5）。段ごとに：
+    // 堕ち度（data/corruption.js）：ダンジョンに入るたびに 0、自分から負けに向かうたびに点がたまって上がる（上限 5。2026-12-06：絶頂では上がらない）。段ごとに：
     //   drainPerLevel：吸われる量（経験値・MP）+ / capPerLevel：一度に吸われる上限（段数）+
     //   climaxHp：絶頂で減る HP（最大HP比。堕ち度 0〜5）。HP が 0 になったら敗北
     drainPerLevel: 0.3,
     mpPerLevel: 0.15,
     capPerLevel: 0.4,
+    selfPts: 2,             // 2026-12-06：自分から負けに向かったときの堕ち度の点（fallSting の k × これ。境は data/corruption.js の CORRUPTION.pts）
     climaxHp: [0.08, 0.11, 0.14, 0.17, 0.2, 0.23],   // 8% から 3% ずつ増える（堕ち度 5 は 23%）
     rpPerLevel: 0.15,       // 雪辱ポイント：段階ごとに +15%（堕落で +75%）
     breathMpRate: 0.05,     // 甘い呼吸：誘いに乗ると、最大MPのこれだけ戻る

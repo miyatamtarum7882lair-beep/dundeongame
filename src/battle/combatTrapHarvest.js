@@ -421,6 +421,16 @@ export const trapHarvestMethods = {
   statueKissHit(e, s) {
     const S = H(this).statue ?? {};
     const n = this.addStatueMark(s);
+    // 2026-12-06：落ちる先が見えているのに、よけない（続けて当たる）：自分から負けに向かった（堕ち度・仲間の声）
+    const run = this.save?.currentRun;
+    if (run) {
+      run.statueStay = (run.statueStay ?? 0) + 1;
+      if (run.statueStay >= (S.stayFrom ?? 2)) {
+        this.selfLoss?.((this.B.fall?.selfPts ?? 2) * (S.stayK ?? 0.5), 'statue');
+        const hb0 = this.body(this.exp.hero);
+        if (run.statueStay === (S.stayFrom ?? 2)) this.fx({ type: 'callout', delay: 0.5, x: hb0.x, y: this.head(this.exp.hero).y - 96, text: '（よけられたのに……また、受けてしまった）', color: '#ff9fd0', size: 15, life: 1.6, rise: 6 });
+      }
+    }
     this.emit('screenKissMark', { n: n >= (S.markMax ?? 6) ? 2 : 1, scale: 1.6 });   // 2026-12-04：画面に、キスマーク
     const hero = this.exp.hero;
     const hb = this.body(hero);

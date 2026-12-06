@@ -552,19 +552,37 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
 
 
   // マウスの位置（論理座標）→ マス。キャラの絵（足元より上）を押しても、そのキャラのマスにする
+  // 2026-12-06：カーソルの下の子の選び方を直した。前は、絵の枠に入った子のうち、いちばん手前の子を選んでいたので、
+  //   奥の子を指していても、手前の子・置き物の枠に吸われていた。いまは：
+  //   ・選べるのは、女の子・行商ちゃん・冒険者・仲間だけ（置き物・像は、絵の枠では選ばない。そのマスを指せば選べる）
+  //   ・枠は細め（からだの幅）。枠に入った子のうち、からだの中心にいちばん近い子（手前かどうかは問わない）
+  //   ・指しているマスにいる子は、少し有利（足もとを指していれば、その子）
   function tileAtPointer(x, y) {
     const T = B.tile.size;
+    const ground = groundTileAt(x, y);
     let best = null;
     for (const u of exploration.units) {
       if (u === exploration.hero || !exploration.map.isVisible(u.tx, u.ty)) continue;
+      if (u.kind !== 'enemy' && u.kind !== 'npc' && u.kind !== 'adventurer') continue;
       const fw = combat.feetAt(u);   // 足もと（高い床・段の上なら、その上。2026-12-03：前は、台の上の子を押しても当たらなかった）
       const f = battleFx.toScreen(fw.x, fw.y);
       const sc = viewZoom.scaleAt(battleFx.toScreenRaw(fw.x, fw.y)) * viewZoom.k;   // 遠近：奥ほど小さい（2026-12-02）
-      if (x >= f.x - T * 0.4 * sc && x <= f.x + T * 0.4 * sc && y >= f.y - B.tile.spriteH * 0.9 * sc && y <= f.y) {
-        if (!best || f.y > best.fy) best = { tx: u.tx, ty: u.ty, fy: f.y };
-      }
+      const hw = T * 0.3 * sc;
+      const hh = B.tile.spriteH * 0.85 * sc;
+      if (x < f.x - hw || x > f.x + hw || y < f.y - hh || y > f.y + 6 * sc) continue;
+      const nx = (x - f.x) / hw;
+      const ny = (y - (f.y - hh * 0.5)) / (hh * 0.5);
+      let d = nx * nx + ny * ny;
+      if (ground && ground.tx === u.tx && ground.ty === u.ty) d *= 0.5;
+      if (!best || d < best.d) best = { tx: u.tx, ty: u.ty, d };
     }
-    if (best) return best;
+    if (best) return { tx: best.tx, ty: best.ty };
+    return ground;
+  }
+
+  /** カーソルの下の床のマス（人は見ない） */
+  function groundTileAt(x, y) {
+    const T = B.tile.size;
     const o = battleFx.toScreenRaw(0, 0);   // 限界の寄り（2026-12-01）：寄った画面 → 寄っていない画面へ戻してから
     if (viewZoom.persp.on && viewZoom.pickTile) {   // 2026-12-03：高い床・段の上も、その高さで選ぶ（dungeonView.pickTile）
       const t = viewZoom.pickTile(x, y);
@@ -709,9 +727,10 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     let color = '#ffd6ec';
     if (self) label = exploration.onStairs ? `階段を${stairsVerb(save.currentRun?.stageId)}` : '足踏み';
     else if (unit?.kind === 'enemy') {
-      label = combat.gaze.locked && combat.gaze.target === unit ? '目が離せない……' : `${d === 1 ? '攻撃' : '近づく'}（Shift＋右クリックで調べる）`;
+      label = combat.gaze.locked && combat.gaze.target === unit ? '目が離せない……' : `${unit.name}に${d === 1 ? '攻撃' : '近づく'}`;   // 2026-12-06：だれを選んでいるか、名前で
       color = PINK_HOVER;
       drawGazeRing(g, unit);
+      drawTargetMark(g, unit);
     }
     else if (unit?.kind === 'npc') { label = d === 1 ? '話す' : '近づく'; color = '#ffd36b'; }
     else if (exploration.travel && exploration.travel.tx === tile.tx && exploration.travel.ty === tile.ty) label = '移動中';
@@ -755,6 +774,51 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     else viewZoom.groundEnd(g0, g);
   }
   const PINK_HOVER = '#ff4fa3';
+
+  /**
+   * 選んでいる子の印（2026-12-06）：足もとの楕円・頭の上の下向きの矢じりと名前。手前に人や置き物がいても、だれを選んでいるか分かるように
+   *   絵の上に描く（足もとの楕円も、ほかの子の絵の上に出る）
+   */
+  function drawTargetMark(g, unit) {
+    const th = combat.theme(unit);
+    const fw = combat.feetAt(unit);
+    const f = battleFx.toScreen(fw.x, fw.y);
+    const sc = viewZoom.scaleAt(battleFx.toScreenRaw(fw.x, fw.y)) * viewZoom.k;
+    const h = battleFx.toScreen(combat.body(unit).x, combat.head(unit).y - 46);
+    const beat = 0.5 + 0.5 * Math.sin(clock.time * 6);
+    const T = B.tile.size;
+    g.save();
+    // 足もとの楕円
+    g.lineWidth = 3;
+    g.strokeStyle = 'rgba(30, 0, 20, 0.6)';
+    g.beginPath(); g.ellipse(f.x, f.y - 2 * sc, T * 0.42 * sc + 2, T * 0.15 * sc + 2, 0, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = th.main;
+    g.shadowColor = th.main;
+    g.shadowBlur = 8 + 6 * beat;
+    g.setLineDash([8, 5]);
+    g.lineDashOffset = -clock.time * 20;
+    g.beginPath(); g.ellipse(f.x, f.y - 2 * sc, T * 0.42 * sc, T * 0.15 * sc, 0, 0, Math.PI * 2); g.stroke();
+    g.setLineDash([]);
+    // 頭の上の矢じり（上下にゆれる）
+    const ay = h.y - 4 * beat;
+    g.fillStyle = th.main;
+    g.strokeStyle = 'rgba(40, 0, 25, 0.9)';
+    g.lineWidth = 2;
+    g.beginPath(); g.moveTo(h.x - 9, ay - 10); g.lineTo(h.x + 9, ay - 10); g.lineTo(h.x, ay + 2); g.closePath();
+    g.stroke(); g.fill();
+    // 名前
+    g.shadowBlur = 0;
+    g.font = `bold 13px ${B.ui.fontFamily}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'bottom';
+    g.lineJoin = 'round';
+    g.lineWidth = 4;
+    g.strokeStyle = 'rgba(40, 0, 25, 0.9)';
+    g.strokeText(unit.name, h.x, ay - 13);
+    g.fillStyle = '#ffe3f2';
+    g.fillText(unit.name, h.x, ay - 13);
+    g.restore();
+  }
 
   // 見つめている敵の頭上に、溜まっていく輪（満ちると「目が離せない」）
   function drawGazeRing(g, unit) {

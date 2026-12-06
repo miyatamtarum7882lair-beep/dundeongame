@@ -145,7 +145,7 @@ export const areaMethods = {
       if (mp > 0) { this.hs.mp -= mp; this.fx({ type: 'damage', x: hb.x, y: this.head(hero).y - 20, text: `我慢 -${mp}`, style: 'mp' }); }
       this.fx({ type: 'burst', x: hb.x, y: hb.y - 4, shapes: ['bubble', 'dot'], colors: ['#ff4fa3', '#3a1236'], count: 8, speed: [20, 60], size: [3, 6], life: 0.7, gravity: -40 });
       this.emit('se', { id: 'spillSplat', gain: 0.5, params: { size: 2 } });
-      if (Math.random() < R.spillChance) this.spillFrom(null, 1, { label: '粘液に吸われて、こぼれた……', log: '粘液の溜まり場に吸われて、経験値がこぼれた' });
+      if (Math.random() < R.spillChance && this.spillOtherOk?.('area') !== false) this.spillFrom(null, 1, { label: '粘液に吸われて、こぼれた……', log: '粘液の溜まり場に吸われて、経験値がこぼれた' });
     }
     for (const p of d.info?.rain?.pools ?? []) {
       if (p.spawned || chebyshev(p.x, p.y, hero.tx, hero.ty) > R.spawnRange || !this.exp.map.isVisible(p.x, p.y)) continue;

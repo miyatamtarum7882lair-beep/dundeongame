@@ -168,7 +168,7 @@ export const limitMethods = {
     const e = pl?.e;
     if (!this.limitOn() || !e || e.kind !== 'enemy' || pl.blocked || this.defeated) return;
     this.addDensity?.(C.density);
-    this.spillFrom?.(e, C.spill, { label: '限界……こぼれた', log: `限界：${e.name}の技で、経験値がこぼれた` });
+    if (this.spillOtherOk?.('limit') !== false) this.spillFrom?.(e, C.spill, { label: '限界……こぼれた', log: `限界：${e.name}の技で、経験値がこぼれた` });
     this.limitHoldLine(e);
   },
 

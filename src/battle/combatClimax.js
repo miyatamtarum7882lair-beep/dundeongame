@@ -14,7 +14,7 @@ import { recordEvoProgress } from './skillEvolution.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { conditionOfRace } from './economy.js';
 import { enemyLevelDrainMul as lvMul, unitsLevelDrainMul, enemyLevelMpMul as mpLvMul } from './drainLevel.js';
-import { corruptionState, fallLevelOf, raiseFall, CORRUPTION } from '../data/corruption.js';
+import { corruptionState, fallLevelOf, addFallPts, CORRUPTION } from '../data/corruption.js';
 import { SO_CRIT, ENCORE_AFTER, ENCORE_INVITE, SHOW_OFF_LINES } from './combatShared.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 import { rareOn } from './rareSkill.js';
@@ -347,12 +347,7 @@ export const climaxMethods = {
     if (name === 'climaxStart') {
       this.onFinish();
       this.p.stats.climaxCount = (this.p.stats.climaxCount ?? 0) + 1;
-      // 堕ち度：絶頂するたびに 1 段深くなる（HP の減りは、上がる前の段で決まっている）
-      if (raiseFall(this.p) > 0) {
-        const lv = fallLevelOf(this.p);
-        this.emit('fallUp', { level: lv, name: CORRUPTION.names[lv] });
-        this.climaxMark(`堕ち度 ${lv}「${CORRUPTION.names[lv]}」`, '#c2006b');
-      }
+      // 堕ち度（2026-12-06）：絶頂では上がらない。自分から負けに向かったときだけ（selfLoss）
       // 焦らしの腕前：焦らしてから絶頂させると、上手くなる
       if (this.bound?.edged) for (const { unit } of this.bound.binders) this.edgeGain(unit, this.B.edgeMastery.climaxXp);
       this.runStats().climaxes += 1;
@@ -979,9 +974,31 @@ export const climaxMethods = {
   },
 
   // 自分から敗北に向かう選択をしたときの、堕ちていく音。堕ち度が高いほど深く長い
-  fallSting(k = 0.5) {
+  //   2026-12-06：堕ち度の点もたまる（k × balance.fall.selfPts。kind：仲間の反応の種類）
+  fallSting(k = 0.5, kind = 'choice') {
     const mood = corruptionState(this.p).mood;
     this.emit('se', { id: 'fallSting', gain: 0.8 + 0.4 * k, params: { k: Math.min(1, k * 0.6 + mood * 0.6) } });
+    this.selfLoss(k * (this.B.fall?.selfPts ?? 2), kind);
+  },
+
+  /**
+   * 自分から負けに向かった（2026-12-06）：堕ち度の点がたまる（境を越えると 1 段）。見ている仲間が、声をあげる。
+   *   kind：choice（誘い・おねだりに乗った）・statue（像の投げキッスをよけない）・sandwich（こすり合わせの間に入った）・giveUp など
+   */
+  selfLoss(pts, kind = 'choice') {
+    if (!(pts > 0) || this.defeated) return 0;
+    const up = addFallPts(this.p, pts);
+    if (up > 0) {
+      const lv = fallLevelOf(this.p);
+      this.emit('fallUp', { level: lv, name: CORRUPTION.names[lv] });
+      const hero = this.exp.hero;
+      const hb = this.body(hero);
+      if (!this.climaxMark?.(`堕ち度 ${lv}「${CORRUPTION.names[lv]}」`, '#c2006b')) this.fx({ type: 'callout', delay: 0.6, x: hb.x, y: this.head(hero).y - 120, text: `堕ち度 ${lv}「${CORRUPTION.names[lv]}」……自分から、堕ちていく`, color: '#c2006b', size: 20, life: 2.2, rise: 6 });
+      this.emit('log', 'girlNote', { text: `堕ち度が ${lv}「${CORRUPTION.names[lv]}」に上がった（自分から負けに向かったぶん。吸われる量・絶頂で減る HP が増える）` });
+    }
+    this.companionSawSelfLoss?.(kind, pts);
+    this.emit('persist');
+    return up;
   },
 
   // MP が尽きたところを、その子に抱きすくめられる（拘束 → 絶頂）

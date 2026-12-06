@@ -141,6 +141,7 @@ export const girlComboMethods = {
       }
       case 'spill': {
         if (f.chance != null && Math.random() >= f.chance) break;
+        if (this.spillOtherOk?.('girlCombo') === false) break;   // 2026-12-06：こぼれ技以外のこぼれは、少なめに
         const n = f.n;   // 小さいあいだの ×2 は spillFrom
         this.spillFrom(who(i % units.length), n, { piece: Boolean(f.piece), web: Boolean(f.web), label: `${combo.def?.name ?? '組み合わせ技'}……こぼれた`, log: `${units.map((u) => u.name).join('と')}の組み合わせ技で、経験値がまわりにまき散らされた` });
         break;

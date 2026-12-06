@@ -34,6 +34,7 @@ export const giveUpMethods = {
     const hero = this.exp.hero;
     hs.hp = 1;
     shiftCorruption(this.p, CORRUPTION.max);   // 身を任せた：堕ちきる（この拘束の絶頂で、ちょうど HP 0。bound.giveUp）
+    this.companionSawSelfLoss?.('giveUp', 10);   // 2026-12-06：仲間が見ている
     this.emit('persist');
     hs.mp = Math.min(hs.mp, Math.max(1, Math.round(hs.maxMp * G.mpKeep)));   // すぐに焦らしへ
     this.clearChoice?.();

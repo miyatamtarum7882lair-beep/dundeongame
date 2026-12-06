@@ -261,8 +261,12 @@ export const BATTLE = {
       jointEvery: 3, jointRange: 8, jointRate: 0.2, jointCharm: 2, jointShrink: 3, jointKegare: 3,
       learnBoost: 1.4, learnTough: 1.3, learnMagicMul: 1.6, learnCdSkip: 0.6 },
     // climaxTurns（2026-12-03）：捕まっているあいだ、このターン数ごとに果てさせられる（時間ではなくターン。魔女・✿の子・穢れで速まる）
-    climaxTurns: 50,
-    climax: { levelLoss: 1000, spill: 6, kegare: 10, webPts: { charm: 2, cruel: 2, tease: 2 }, heroMp: 0.03 },
+    climaxTurns: 30,   // 2026-12-06：50 → 30（捕まっても、なかなか果てず、レベルが減らないように見えていた）
+    // 2026-12-06：主人公が自分から負けに向かうのを見た（combatCompanion.companionSawSelfLoss）：seeRange マス以内の仲間が声をあげる。
+    //   bothAt 点以上（こすり合わせの間・身を任せる）は、ふたりとも。againFrom 回目からは againChance で、あきれた声。仲間の穢れ +kegare・主人公の我慢 -mp（1 人ごと）
+    selfLoss: { seeRange: 11, bothAt: 2, againFrom: 3, againChance: 0.45, kegare: 1, mp: 0.02 },
+    // turnLevel（2026-12-06）：捕まっているあいだ、毎ターン吸われるレベル（捧げの儀式の最中は ×riteMul）
+    climax: { levelLoss: 1000, turnLevel: 25, riteMul: 2, spill: 6, kegare: 10, webPts: { charm: 2, cruel: 2, tease: 2 }, heroMp: 0.03 },
     drainSec: 35, rescueDrainSec: 80, rescueMinDist: 10, rescueMaxDist: 24, shockMp: 0.1, warnEvery: 10, dodgeStep: 0.5,
     priest: { every: 12, range: 3, buffTurns: 6, drainMul: 0.8 },
     mage: { every: 11, range: 3, buffTurns: 5, damageMul: 1.25 },
@@ -435,7 +439,8 @@ export const BATTLE = {
   //   捧げられた：web（階の子みんなのウェブ）・heroWeak（主人公の、その部位の弱さ %）・heroMp（我慢の削れ。最大の割合）
   //   飢えた祭壇：hungerTurns ターン。lateRange（儀式が終わった瞬間に、このマス以内にいた）・snareRange（あとから近づいた）で、主人公が捧げられる
   //     snareGirlRange：捧げる子を探す範囲（主人公から）
-  npcRite: { chance: 0.55, destRange: 18, dragChance: 0.85, turns: 50, drainMul: 1.3, holdProg: 0.95, callEvery: 5, web: { charm: 6, cruel: 6, tease: 6 }, heroWeak: 6, heroMp: 0.12, hungerTurns: 12, lateRange: 2, snareRange: 1, snareGirlRange: 8 },
+  // 2026-12-06：仲間の儀式は companionTurns ターン。終わると捧げの絶頂（Lv −companionLoss。Lv1 になったら、さらわれる）
+  npcRite: { companionTurns: 12, companionLoss: 1500, chance: 0.55, destRange: 18, dragChance: 0.85, turns: 50, drainMul: 1.3, holdProg: 0.95, callEvery: 5, web: { charm: 6, cruel: 6, tease: 6 }, heroWeak: 6, heroMp: 0.12, hungerTurns: 12, lateRange: 2, snareRange: 1, snareGirlRange: 8 },
   // NPC を守る（2026-12-02。battle/combatNpcAbsorb.js）
   //   phases：拘束の段階（吸われた割合）。越えるたび演出が激しくなり、吸っている子のウェブに phaseWeb
   //   pulseWeb：吸い上げのたび、吸っている子のウェブに（二人目からは joinMul 倍）
@@ -497,7 +502,8 @@ export const BATTLE = {
     //   weakPct：当たるたび「唇に弱い」+%（1 つの階で weakFloorMax 回まで）／call：当たると、近くの子 call 人が寄ってくる
     //   retortMpRate：叩くと、ひびのたびに口づけを返される（痕も +1）／fullSpill：痕がいっぱいで、限界のあいだに当たるとこぼれる
     //   breakClear：壊すと、痕がこれだけ薄れる
-    statue: { chance: 0.5, max: 2, range: 6, every: 2.4, aimSec: 0.6, speed: 5, hp: 5, powerMul: 1.35, buffRange: 6, lure: 2, ownerRange: 10,
+    statue: { stayFrom: 2, stayK: 0.5,   // 2026-12-06：続けて stayFrom 回よけずに当たると、そのたび堕ち度の点（selfPts × stayK）
+      chance: 0.5, max: 2, range: 6, every: 2.4, aimSec: 0.6, speed: 5, hp: 5, powerMul: 1.35, buffRange: 6, lure: 2, ownerRange: 10,
       markMax: 6, markMul: 0.3, powerPerMark: 0.05, weakPct: 1, weakFloorMax: 4, call: 1, retortMpRate: 0.05, fullSpill: 1, breakClear: 2 }
   },
   // 捧げの泉（2026-12-01。battle/combatFountain.js）：女の子に捧げるための泉。主人公には損しかない

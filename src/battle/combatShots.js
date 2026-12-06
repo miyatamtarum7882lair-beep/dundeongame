@@ -282,6 +282,7 @@ export const shotMethods = {
     const D = shotDef(s.sp);
     const T = this.B.tile.size;
     if (!calm && !held) this.shotStreakMiss(this.exp.units.find((u) => u.id === s.owner) ?? null);   // 連続ヒットが切れる（2026-12-01）
+    if (s.sp === 'statueKiss' && !blocked && this.save?.currentRun) this.save.currentRun.statueStay = 0;   // 像の投げキッスを、よけた（2026-12-06。堕ち度）
     if (!this.exp.map.isVisible(s.tx, s.ty)) return;
     if (blocked) {   // 障害物で、はじけて消える（さえぎった側へ、半マス寄せて）
       const bx = (s.tx + (s.blockAt.x - s.tx) * 0.5) * T + T / 2;

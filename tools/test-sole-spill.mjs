@@ -727,7 +727,7 @@ for (const how of ['selfLocked', 'giveUp']) {
   let burst = 0;
   u.c.on('log', (k, p) => { if (k === 'girlNote' && /組み合わせ技の決め/.test(p.text)) burst = Number(p.text.match(/(\d+) つぶん/)?.[1] ?? 0); });
   withRandom(0.99, () => u.c.spillComboFinish(combo2));
-  assert.ok(burst >= (u.c.comboOwnSpill(combo2) ? 0 : K.finishN) + K.spillerFinish, `決め：こぼせる子のぶん多い（${burst}）`);
+  assert.ok(burst >= K.spillerFinish, `決め：こぼせる子のぶん多い（${burst}）`);   // 2026-12-06：こぼせる子のいない分（finishN）は確率（spill.other.combo）
   assert.ok(u.c.spillChainNow() > chain0, 'こぼれ連鎖に数える');
   // データに「こぼす」効果がある組（踏みこぼしの媚薬）：決めのぶんは、こぼせる子の上乗せだけ（二重にならない）
   const w = setup();
