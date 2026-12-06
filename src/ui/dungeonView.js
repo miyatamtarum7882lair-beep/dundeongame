@@ -1364,7 +1364,16 @@ export class DungeonView {
     this.wallFade ??= new Map();
     if (this.wallFadeMap !== map) { this.wallFade.clear(); this.wallFadeMap = map; }
     const cellarK = this.cellarK ?? 0;
-    const wallAlpha = (i) => {
+    // 2026-12-06：遠くの端の数行は、立つもの（壁・木・建物・キャラ・飾り）を薄く。描くはんいの端で、一気に現れないように（奥から霞の中に浮かぶ）
+    //   見る先から奥へ何マスか（主人公の歩きに合わせて、なめらかに変わる）。端（far）で 0、端から farFade 行手前で 1
+    const FF = PC.farFade ?? 3;
+    const farFade = (y) => {
+      const d = (persp.ty - (y * T + T / 2 - camYt)) / T;
+      return Math.max(0, Math.min(1, (persp.far + 0.5 - d) / FF));
+    };
+    this._farFade = farFade;
+    const wallAlpha = (i) => wallAlpha0(i) * farFade(Math.floor(i / map.w));
+    const wallAlpha0 = (i) => {
       if (cellarK > 0.02 && !(map.height && map.height[i] < 0)) return Math.max(0, 1 - cellarK);   // 地下室：上の階の壁は透ける（2026-12-02。下りきると見えない）
       const target = near.has(i) ? 0.28 : 1;
       let al = this.wallFade.get(i) ?? 1;
@@ -1386,8 +1395,13 @@ export class DungeonView {
     }
     const glFlush = () => { if (glWalls) glSceneFlush(g); };
     const lmRow = (gg, y) => {
+      const ff = farFade(y);
+      if (ff <= 0) return;
+      gg.save();
+      gg.globalAlpha *= ff;
       if (map.landmarks?.length) drawLandmarksRow(gg, persp, map, y, camX, camYt, T, levelH(map, PC), time, this.heroPos);
       if (map.camp) drawCampRow(gg, persp, map, y, camX, camYt, T, time, this.heroPos);   // 拠点の野営地・魔法陣（2026-12-06。ui/camp3d.js）
+      gg.restore();
     };   // ステージの名所の飾り（2026-12-04。ui/landmarks3d.js）
     for (let y = ya; y <= yb + 1; y++) {
       if (meadow) { this.levelsRowPersp(gm, map, exp, y, xa, xb, camX, camYt, time, 'meadow'); lmRow(gm, y); this.meadowRowPersp(gm, map, exp, y, xa, xb, rows.get(y), cam, time, camX, camY, wallAlpha); continue; }   // 高台・窪地（2026-12-02）
@@ -1651,7 +1665,7 @@ export class DungeonView {
     for (const x of xs) {
       const i = y * map.w + x;
       const top0 = stairAt(map, x, y)?.top ?? levelAt(map, x, y);
-      const al = ghostRow && top0 > heroLv ? 0.22 : fadeFront(x, top0) ? 0.32 : 1;   // 主人公より高いものだけ
+      const al = (ghostRow && top0 > heroLv ? 0.22 : fadeFront(x, top0) ? 0.32 : 1) * (this._farFade?.(y) ?? 1);   // 主人公より高いものだけ。遠くの端は薄く（2026-12-06）
       if (onGpu && !stairAt(map, x, y) && levelAt(map, x, y) > 0 && this.raisedBoxGL(map, exp, x, y, camX, camY, kind, PAL, RH, solid, inside, capOf, al)) continue;
       g.save();
       g.globalAlpha = al;
@@ -2110,7 +2124,17 @@ export class DungeonView {
   }
 
   /** 遠近：その行のキャラ・置き物を描く（奥から手前へ）。名札の位置も集める */
+  /** その行のキャラ（2026-12-06：遠くの端の行は、薄く。drawPersp の farFade） */
   unitsPersp(g, exp, list, camX, camY, time, row = null) {
+    const ff = row != null ? this._farFade?.(row) ?? 1 : 1;
+    if (ff >= 1) return this.unitsPersp0(g, exp, list, camX, camY, time, row);
+    if (ff <= 0) return undefined;
+    g.save();
+    g.globalAlpha *= ff;
+    try { return this.unitsPersp0(g, exp, list, camX, camY, time, row); } finally { g.restore(); }
+  }
+
+  unitsPersp0(g, exp, list, camX, camY, time, row = null) {
     const camYt = camY - (persp.tileShift ?? 0);   // マスの絵のカメラ（2026-12-03：こぼれ・影は、マスの真ん中に）
     if (row != null) this.spillBodiesPersp(g, exp, row, camX, camYt, time);
     if (row != null) this.ambushShadowsPersp(g, exp, row, camX, camYt, time);   // 挟み撃ちの通路の予告（2026-12-02）
@@ -2218,7 +2242,7 @@ export class DungeonView {
     const hp = this.heroPos ?? { x: 0, y: -999 };
     for (const t of things) {
       const i = y * map.w + t.x;
-      let alpha = inside(t.x) ? wallAlpha(i) : 1;
+      let alpha = inside(t.x) ? wallAlpha(i) : this._farFade?.(y) ?? 1;
       if (t.kind === 'tree' && y > hp.y + 0.2) alpha = Math.min(alpha, Math.abs(t.x - hp.x) <= 3.5 ? 0.16 : 0.32);
       const dim = !inside(t.x) || !map.visible[i];
       if (t.kind === 'hedge') drawHedgePersp(g, map, t.x, y, T, persp, cam, { alpha, dim });
@@ -2245,7 +2269,7 @@ export class DungeonView {
     const WH = this.B.render.persp?.cityWallH ?? 128;
     for (const x of xs) {
       const i = y * map.w + x;
-      let alpha = inside(x) ? wallAlpha(i) : 1;
+      let alpha = inside(x) ? wallAlpha(i) : this._farFade?.(y) ?? 1;
       if (y > hp.y + 0.2 && !districtIndoor(terrain)) alpha = Math.min(alpha, Math.abs(x - hp.x) <= 3.5 ? 0.22 : 0.45);   // 主人公より手前の建物は透ける
       drawDistrictPersp(this, g, map, x, y, T, persp, cam, { time, alpha, dim: !inside(x) || !map.visible[i], terrain, WH });
     }

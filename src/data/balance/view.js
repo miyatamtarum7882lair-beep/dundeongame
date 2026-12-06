@@ -6,7 +6,7 @@ export const VIEW = {
   render: { logicalWidth: 1280, logicalHeight: 720, tilt: 0.78,
     // 遠近の見下ろし（2026-12-02。ui/perspective.js）：カメラは主人公の南（手前）の上。height 高さ・dist 後ろへの距離・focal 寄り・targetY 主人公が来る画面の高さ（割合）
     //   ahead / behind：描く奥行き（マス）・wallH：壁の高さ（ワールドの量）。いまはステージ 1・拠点だけ（ほかは tilt）
-    persp: { on: true, webgl: true, height: 300, dist: 400, focal: 760, targetY: 0.68, ahead: 11, behind: 3, wallH: 176, mansionWallH: 184, brothelWallH: 184 } },   // 2026-12-03：壁・障害物を高く（奥が見えにくい）   // tilt：半 3D の傾き（ワールドの縦の縮み。1 で真上から。ui/viewZoom.js。2026-12-02）
+    persp: { on: true, webgl: true, height: 300, dist: 400, focal: 760, targetY: 0.68, ahead: 11, behind: 3, farFade: 3, wallH: 176, mansionWallH: 184, brothelWallH: 184 } },   // 2026-12-03：壁・障害物を高く（奥が見えにくい）   // tilt：半 3D の傾き（ワールドの縦の縮み。1 で真上から。ui/viewZoom.js。2026-12-02）
   hires: { maxDpr: 2 },                    // 高解像度層の倍率の上限
   tile: { size: 64, spriteW: 64, spriteH: 96, anchorX: 32, anchorY: 96},
   portrait: {
