@@ -84,7 +84,7 @@ export function createMainOverlays({ B, combat, exploration, clock, save, battle
       if (u.kind !== 'prop' && u.kind !== 'statue' && u.kind !== 'buddy') continue;
       if (u.kind === 'statue' && u !== facing) continue;   // 立ち姿の名前は、向いている子だけ
       // 足もとから、画面で何ピクセル上か（遠近では、奥ほど小さく。2026-12-02）
-      const above = u.kind === 'statue' || u.kind === 'buddy' ? 118 : u.prop?.kind === 'door' ? 134 : 110;
+      const above = u.kind === 'statue' || u.kind === 'buddy' ? 104 : u.prop?.kind === 'door' ? (u.prop.camp ? 136 : 134) : 110;   // 2026-12-06：仲間・立ち姿は、頭のすぐ上（手前の子で、名札が浮きすぎていた）
       const T0 = B.tile.size;
       const fw = combat.spot(u.tx, u.ty);   // 足もと（高い床・段の上なら、その上。2026-12-03）
       const fp = battleFx.toScreen(fw.x, fw.y);
@@ -112,11 +112,31 @@ export function createMainOverlays({ B, combat, exploration, clock, save, battle
       g.strokeText(name, pt.x, pt.y);
       g.fillText(name, pt.x, pt.y);
       if (isFacing) {
-        const hint = u.kind === 'buddy' ? (u.speciesId === 'priest' ? 'E：話す（デバフを清める・レベルを戻す・同行・見た目）' : u.speciesId === 'mage' ? 'E：話す（この夢の Q&A・同行・見た目）' : 'E：話す（稽古・同行・見た目）') : u.kind === 'statue' ? (hasCharmSetup(save.persistent, u.speciesId) ? 'E：敵図鑑（負けた階・スキルツリー）' : 'E：キャラ設定（一枚絵・チャームポイント・見た目）') : `E：${BASE_PROPS[u.prop?.kind]?.hint ?? EXTRA_PROPS[u.prop?.kind]?.hint ?? (u.prop?.kind === 'door' ? '扉を開ける' : '調べる')}`;
+        const hint = u.kind === 'buddy' ? (u.speciesId === 'priest' ? 'E：話す（デバフを清める・レベルを戻す・同行・見た目）' : u.speciesId === 'mage' ? 'E：話す（この夢の Q&A・同行・見た目）' : 'E：話す（稽古・同行・見た目）') : u.kind === 'statue' ? (hasCharmSetup(save.persistent, u.speciesId) ? 'E：敵図鑑（負けた階・スキルツリー）' : 'E：キャラ設定（一枚絵・チャームポイント・見た目）') : `E：${BASE_PROPS[u.prop?.kind]?.hint ?? EXTRA_PROPS[u.prop?.kind]?.hint ?? (u.prop?.kind === 'door' ? (u.prop.camp ? '門をくぐる' : '扉を開ける') : '調べる')}`;
         g.font = `12px ${B.ui.fontFamily}`;
         g.fillStyle = '#ffd36b';
         g.strokeText(hint, pt.x, pt.y + 17);
         g.fillText(hint, pt.x, pt.y + 17);
+      }
+    }
+    // 魔法陣（2026-12-06）：行き先の名前。となりにいると、案内も
+    for (const c of exploration.map?.camp?.circles ?? []) {
+      const fw = combat.spot(c.x, c.y);
+      const fp = battleFx.toScreen(fw.x, fw.y);
+      const pt = { x: fp.x, y: fp.y - 52 * viewZoom.scaleAt(battleFx.toScreenRaw(fw.x, fw.y)) * viewZoom.k };
+      const near = hero && Math.max(Math.abs(hero.tx - c.x), Math.abs(hero.ty - c.y)) <= 1;
+      const name = c.to === 'gallery' ? '魔法陣：面影の間（キャラ設定）へ' : '魔法陣：野営地へ';
+      g.font = `bold ${near ? 15 : 13}px ${B.ui.fontFamily}`;
+      g.lineWidth = 4;
+      g.strokeStyle = 'rgba(20, 8, 24, 0.9)';
+      g.fillStyle = near ? '#ffffff' : '#ff9fd0';
+      g.strokeText(name, pt.x, pt.y);
+      g.fillText(name, pt.x, pt.y);
+      if (near) {
+        g.font = `12px ${B.ui.fontFamily}`;
+        g.fillStyle = '#ffd36b';
+        g.strokeText('乗ると、移る', pt.x, pt.y + 17);
+        g.fillText('乗ると、移る', pt.x, pt.y + 17);
       }
     }
     g.restore();

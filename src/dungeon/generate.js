@@ -37,7 +37,7 @@ export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, D
   // 2026-12-03：狐の社（中庭）の石灯籠・桜の木（どちらも壁。向こうが見える）
   LANTERN: 65, SAKURA: 66,
   // BLOOM：社の芝の花（床。見た目だけ。庭園の花壇 FLOWER と違い、踏んでも甘い香りはしない）
-  BLOOM: 67, DESK: 68, ALTAR: 69, GLAMP: 70, ARCH: 71, CANDELA: 72, HARP: 73, TUB: 74, GCLOCK: 75, BUST: 76, HCAGE: 77, VOID: 78 };   // VOID：淫魔城の上の階の吹き抜け（壁。見通しは通す。下の階が透けて見える。2026-12-05）   // HCAGE：お仕置き部屋の、金のハートの鳥籠（壁。見通しは通す。2026-12-03）   // BUST：肖像画の回廊の胸像（壁。見えない。2026-12-03）   // GCLOCK：時計塔の柱時計（壁。見えない。2026-12-03）   // TUB：洗濯場の洗濯桶（壁。見通しは通す。2026-12-03）   // HARP：音楽室の金の竪琴（壁。見通しは通す。2026-12-03）
+  BLOOM: 67, DESK: 68, ALTAR: 69, GLAMP: 70, ARCH: 71, CANDELA: 72, HARP: 73, TUB: 74, GCLOCK: 75, BUST: 76, HCAGE: 77, VOID: 78, CAMP: 79 };   // CAMP：拠点の野営地のテント・荷車・焚き火など（壁。見た目は ui/camp3d.js。2026-12-06）   // VOID：淫魔城の上の階の吹き抜け（壁。見通しは通す。下の階が透けて見える。2026-12-05）   // HCAGE：お仕置き部屋の、金のハートの鳥籠（壁。見通しは通す。2026-12-03）   // BUST：肖像画の回廊の胸像（壁。見えない。2026-12-03）   // GCLOCK：時計塔の柱時計（壁。見えない。2026-12-03）   // TUB：洗濯場の洗濯桶（壁。見通しは通す。2026-12-03）   // HARP：音楽室の金の竪琴（壁。見通しは通す。2026-12-03）
 /** 淫魔城：床の上に立つ置き物と吹き抜け。となりの壁は、床に面した壁として描く（角に置き物があっても黒くならない。2026-12-05） */
 export const CASTLE_OPEN_DECO = new Set([DECO.HEDGE, DECO.CANDELA, DECO.WARDROBE, DECO.BUST, DECO.HCAGE, DECO.CAULDRON, DECO.TUB, DECO.DESK, DECO.SHELF, DECO.BARS, DECO.VOID]);
   //   // CANDELA：舞踏室の金の大燭台（壁。見通しは通す。2026-12-03）

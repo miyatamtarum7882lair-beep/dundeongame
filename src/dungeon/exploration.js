@@ -14,7 +14,7 @@ import { onDungeonClear, recordEncounter } from '../battle/learning.js';
 import { enemyLevel } from '../battle/enemyStats.js';
 import { relicEff, floorHpMul } from '../battle/heroBonus.js';
 import { relicRpValue } from '../battle/relicSystem.js';
-import { generateBaseMap, BASE_PROPS } from './baseMap.js';
+import { generateBaseMap, BASE_PROPS, arrivalSpot } from './baseMap.js';
 import { ENEMIES } from '../data/enemies.js';
 import { makeClone, makeBoss } from '../battle/girls/princess.js';
 import { STAGES } from '../data/stages.js';
@@ -272,8 +272,12 @@ export class Exploration extends Emitter {
   }
 
   // ---- 拠点マップ（夢の入り口）。敵はいない。置き物・扉・立ち姿を調べる（ぶつかる・E）----
-  startBase() {
+  /**
+   * 拠点（2026-12-06：野営地と面影の間の 2 つの部屋）。room：'camp' | 'gallery'。arrive：魔法陣で着いた（魔法陣のとなりから）
+   */
+  startBase(room = 'camp', { arrive = false } = {}) {
     this.base = true;
+    this.baseRoom = room;
     // 2026-12-02：拠点では、限界は解除（我慢のゲージは、もとに戻す）
     if (this.save.currentRun?.limit) {
       this.save.currentRun.limit = null;
@@ -295,7 +299,14 @@ export class Exploration extends Emitter {
     this.travel = null;
     this.buffer = null;
     const fallenOk = (e) => !e.fallenOf || this.save.persistent.companions?.[e.fallenOf]?.fallen;   // 堕ちた仲間の立ち姿は、堕ちてから（2026-12-04。一枚絵・チャームポイントを設定できる）
-    const gen = generateBaseMap(ENEMIES.filter(fallenOk).map((e) => e.id), STAGES);
+    const gen = generateBaseMap(ENEMIES.filter(fallenOk).map((e) => e.id), STAGES, room);
+    if (arrive) gen.start = arrivalSpot(gen);
+    // 仲間の立つ場所（2026-12-06）：拠点に戻るたびに選び直す。面影の間から野営地へ戻ったときは、そのまま
+    if (room === 'camp') {
+      const memo = arrive ? this.campBuddyMemo : null;
+      for (const p of gen.props) if (p.kind === 'companion' && memo?.[p.id]) Object.assign(p, memo[p.id]);
+      this.campBuddyMemo = Object.fromEntries(gen.props.filter((p) => p.kind === 'companion').map((p) => [p.id, { x: p.x, y: p.y, dir: p.dir, spot: p.spot }]));
+    }
     gen.dcfg = { ...this.B.dungeon, fovRadius: 99, roomLit: true, layout: null };
     this.map = new FloorMap(gen);
     this.map.explored.fill(1);   // 拠点は、はじめから全部見えている
@@ -305,12 +316,13 @@ export class Exploration extends Emitter {
     this.units = [];
     this.combat.resetFloor();
     this.hero = this.spawn({ kind: 'hero', speciesId: 'hero', name: '主人公', spriteId: 'hero', color: '#4da3ff' }, gen.start.x, gen.start.y);
-    this.hero.setDir(0, -1);
+    this.hero.setDir(0, room === 'gallery' ? 1 : -1);   // 面影の間：立ち姿のほう（下）を向く
     for (const p of gen.props) {
       if (p.kind === 'companion') {   // 仲間（2026-12-03）：さらわれて戻らなかった子は、もういない
         const C = COMPANIONS[p.id];
         if (!C) continue;
         if (this.save.persistent.companions?.[p.id]?.lost) {   // さらわれて戻らなかった：もういない。僧侶ちゃんの代わりに、レベルもどし薬が戻ってくる（2026-12-03）
+          if (p.tent) { p.x = p.tent.x; p.y = p.tent.y; }   // 野営地（2026-12-06）：空いた場所は、その子のテントの前
           if (p.id === 'priest') { const q = { x: p.x + 1, y: p.y, kind: 'levelPotion' }; const u = this.spawn({ kind: 'prop', speciesId: 'levelPotion', name: EXTRA_PROPS.levelPotion.name, spriteId: null, color: '#ffd36b' }, q.x, q.y); u.prop = q; }
           // 空いた場所（2026-12-04）：残していった物。調べると、最後のことば
           const m = { x: p.x, y: p.y, kind: 'memento', id: p.id };
@@ -319,10 +331,11 @@ export class Exploration extends Emitter {
           continue;
         }
         const u = this.spawn({ kind: 'buddy', speciesId: p.id, name: C.name, spriteId: C.spriteId, color: C.color }, p.x, p.y);
-        u.setDir(0, 1);
+        u.setDir(...(p.dir ?? [0, 1]));   // 野営地（2026-12-06）：焚き火のそばなら火のほうを向く など
+        u.baseSpot = p.spot ?? null;
         continue;
       }
-      const name = p.kind === 'door' ? `扉：${STAGES.find((s) => s.id === p.stageId)?.name ?? ''}` : BASE_PROPS[p.kind]?.name ?? p.kind;
+      const name = p.kind === 'door' ? `${p.camp ? '夢の門' : '扉'}：${STAGES.find((s) => s.id === p.stageId)?.name ?? ''}` : BASE_PROPS[p.kind]?.name ?? p.kind;
       const u = this.spawn({ kind: 'prop', speciesId: p.kind, name, spriteId: null, color: '#ffd36b' }, p.x, p.y);
       u.prop = p;
     }
@@ -366,6 +379,9 @@ export class Exploration extends Emitter {
     this.refresh();
     this.busyTotal = this.B.explore.moveSec;
     this.busySec = this.busyTotal;
+    // 2026-12-06：魔法陣に乗った：もう一方の部屋へ（main.js の baseWarp）
+    const circle = this.map.camp?.circles?.find((c) => c.x === nx && c.y === ny);
+    if (circle) { this.travel = null; this.emit('baseWarp', { to: circle.to, from: this.baseRoom }); }
     return true;
   }
 

@@ -216,7 +216,7 @@ export function treeAt(map, x, y) {
   if (inside) {
     if (map.tiles[y * map.w + x] !== TILE.WALL) return false;
     const d = map.deco[y * map.w + x];
-    if (d === DECO.WATER || d === DECO.HEDGE || d === DECO.TABLE) return false;
+    if (d === DECO.WATER || d === DECO.HEDGE || d === DECO.TABLE || d === DECO.CAMP) return false;   // CAMP：拠点の野営地のテントなど（2026-12-06）
     // 森の奥（床にとなり合わない壁）は、ところどころ間を空ける（木が詰まりすぎないように）
     if (!map.edge[y * map.w + x] && tileHash(x, y, 63) < 0.4) return false;
     if (map.explored[y * map.w + x]) return true;
@@ -238,6 +238,7 @@ export function drawMeadowGround(g, map, x, y, T, time) {
   if (!inside || map.tiles[i] === TILE.WALL) {
     const d = inside ? map.deco[i] : 0;
     if (inside && d === DECO.WATER) { drawWater(g, map, x, y, T, time); return; }
+    if (inside && d === DECO.CAMP) { g.drawImage(grassTile(T, v), x * T, y * T); return; }   // 野営地のテント・焚き火の下（2026-12-06）：ふつうの芝
     if (!inside || !map.explored[i]) { if (!treeAt(map, x, y)) { unknownGround(g, x, y, T, v); return; } }   // 2026-12-02：黒く抜かず、霧の草地
     g.drawImage(grassTile(T, v, 1), x * T, y * T);   // 森の地面
     if (treeAt(map, x, y)) {

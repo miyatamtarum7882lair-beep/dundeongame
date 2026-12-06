@@ -162,6 +162,26 @@ async function main() {
     if (!clicked) throw new Error('「冒険を始める」が無い');
     await sleep(1500);
     await shot('1-base');
+    // 2026-12-06：野営地の別の場所（テント・焚き火・荷車・魔法陣）も撮る
+    for (const [name, x, y] of [['1-camp-tents', 18, 12], ['1-camp-west', 5, 12], ['1-camp-circle', 9, 17]]) {
+      await evalJs(`(() => { const ex = window.__game.exploration; const h = ex.hero; h.moveTo(${x}, ${y}); h.fromX = ${x}; h.fromY = ${y}; ex.refresh(); ex.camera.snap(ex.heroFeet(), ex.map); return true; })()`);
+      await sleep(700);
+      await shot(name);
+    }
+    // 魔法陣に乗ると、面影の間へ（main.js の baseWarp）。面影の間の魔法陣で、野営地へ戻る
+    {
+      const stepOn = `(() => { const ex = window.__game.exploration; const c = ex.map.camp.circles[0]; const h = ex.hero; h.moveTo(c.x + 1, c.y); h.fromX = h.tx; h.fromY = h.ty; ex.busySec = 0; ex.doMove(-1, 0, false); return ex.baseRoom; })()`;
+      await evalJs(stepOn);
+      await sleep(1200);
+      if ((await evalJs(`window.__game.exploration.baseRoom`)) !== 'gallery') errors.push('野営地の魔法陣に乗っても、面影の間へ移らない');
+      await shot('1-warp-gallery');
+      await evalJs(stepOn);
+      await sleep(1200);
+      if ((await evalJs(`window.__game.exploration.baseRoom`)) !== 'camp') errors.push('面影の間の魔法陣に乗っても、野営地へ戻らない');
+      step('魔法陣（野営地 ↔ 面影の間）');
+    }
+    await evalJs(`(() => { window.__game.showBaseCamp(); return true; })()`);
+    await sleep(600);
     await measurePerf('拠点');
     step('拠点');
     // 設定（セーブデータの欄まで開いて撮る）→ 閉じる
@@ -201,6 +221,10 @@ async function main() {
       await shot('1-memento');
       await evalJs(esc);   // 文字送りが終わっていれば、1 回で閉じる
       await sleep(400);
+      // 2026-12-06：立ち姿は、面影の間（野営地の魔法陣から）
+      await evalJs(`(() => { window.__game.exploration.startBase('gallery', { arrive: true }); return true; })()`);
+      await sleep(1200);
+      await shot('1-gallery');
       if (!(await interact(`(u) => u.kind === 'statue' && u.speciesId === 'fallenMonk'`))) errors.push('堕ちた武闘家ちゃんの立ち姿が無い');
       await sleep(1200);
       if (!(await evalJs(`[...document.querySelectorAll('div')].some((d) => d.textContent.startsWith('キャラ設定（一枚絵'))`))) errors.push('堕ちた子の立ち姿から、一枚絵の設定が開かない');

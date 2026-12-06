@@ -1,6 +1,7 @@
 // File: src/ui/dungeonView.js
 // ダンジョンの描画（ドット層）。床 → 壁とキャラ（奥の行から手前の行へ）の順に描く。
 import { drawBaseProp, drawStatuePedestal } from './basePropsView.js';
+import { drawCampRow } from './camp3d.js';
 import { zoneTiles } from '../battle/girls/girlEvent.js';
 import { SpriteActor } from './spriteActor.js';
 import { loadSpriteSheet } from './spriteSheet.js';
@@ -1178,7 +1179,7 @@ export class DungeonView {
     const p = exp.progress();
     const time = performance.now() / 1000;
     const WH = PC.wallH ?? 110;
-    const meadow = map.stageId === 'meadow';   // 草原（2026-12-02。ui/meadow3d.js）：木・生け垣・草むら・川
+    const meadow = map.stageId === 'meadow' || map.look === 'camp';   // 草原（2026-12-02。ui/meadow3d.js）：木・生け垣・草むら・川。拠点の野営地も（2026-12-06）
     const city = map.dcfg?.layout === 'district';   // 繁華街（2026-12-02。ui/district3d.js）：建物・家具
     const cityT = city ? map.terrain : null;
     const outdoorCity = city && !districtIndoor(cityT);
@@ -1384,7 +1385,10 @@ export class DungeonView {
       for (const hl of chandeliersOf(map)) rows2d.add(hl.cy);
     }
     const glFlush = () => { if (glWalls) glSceneFlush(g); };
-    const lmRow = (gg, y) => { if (map.landmarks?.length) drawLandmarksRow(gg, persp, map, y, camX, camYt, T, levelH(map, PC), time, this.heroPos); };   // ステージの名所の飾り（2026-12-04。ui/landmarks3d.js）
+    const lmRow = (gg, y) => {
+      if (map.landmarks?.length) drawLandmarksRow(gg, persp, map, y, camX, camYt, T, levelH(map, PC), time, this.heroPos);
+      if (map.camp) drawCampRow(gg, persp, map, y, camX, camYt, T, time, this.heroPos);   // 拠点の野営地・魔法陣（2026-12-06。ui/camp3d.js）
+    };   // ステージの名所の飾り（2026-12-04。ui/landmarks3d.js）
     for (let y = ya; y <= yb + 1; y++) {
       if (meadow) { this.levelsRowPersp(gm, map, exp, y, xa, xb, camX, camYt, time, 'meadow'); lmRow(gm, y); this.meadowRowPersp(gm, map, exp, y, xa, xb, rows.get(y), cam, time, camX, camY, wallAlpha); continue; }   // 高台・窪地（2026-12-02）
       if (city) { this.levelsRowPersp(gm, map, exp, y, xa, xb, camX, camYt, time, 'city', cityT); lmRow(gm, y); this.cityRowPersp(gm, map, exp, y, xa, xb, rows.get(y), cam, time, camX, camY, wallAlpha, cityT); continue; }
@@ -2282,7 +2286,7 @@ export class DungeonView {
     this._castle = brothel ? exp.brothel?.castle ?? null : null;
     this._castleMap = map;
     this.castleLevelFrame(exp, map, brothel);
-    const meadow = map.stageId === 'meadow';
+    const meadow = map.stageId === 'meadow' || map.look === 'camp';
     const time = performance.now() / 1000;
     const dimKind = city ? 'city' : meadow;
     const cityT = city ? map.terrain : null;   // 繁華街の街区（districtTerrains.js）

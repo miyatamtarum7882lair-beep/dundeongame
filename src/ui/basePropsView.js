@@ -30,6 +30,85 @@ function box(g, x, y, w, h, fill, stroke, r = 6) {
   g.stroke();
 }
 
+/**
+ * 夢の門（2026-12-06。野営地）：森のはずれに立つ、古い石のアーチ。中に、ステージの色の夢が渦を巻く。入れない門は、蔦にふさがれて錠前
+ */
+function drawGate(g, x, y, prop, persistent, t) {
+  const s = STAGES_BY_ID[prop.stageId];
+  const open = s && stageUnlocked(persistent, s.id) && !s.planned;
+  const c = s?.color ?? '#ff9dcc';
+  const w = 66;
+  const h = 118;
+  const top = y - h;
+  if (open) glow(g, x, y - 56, 80, c, 0.24 + 0.06 * Math.sin(t * 1.5 + x));
+  shadow(g, x, y, 40);
+  g.save();
+  // 石の柱と、アーチ（積んだ石）
+  const stone = (sx, sy, sw, sh, k) => { g.fillStyle = k % 2 ? '#7c7088' : '#8e8298'; g.fillRect(sx, sy, sw, sh); g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(sx, sy, sw, 2); g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(sx, sy + sh - 2, sw, 2); };
+  for (let i = 0; i < 5; i++) { stone(x - w / 2, y - 16 - i * 16, 14, 16, i); stone(x + w / 2 - 14, y - 16 - i * 16, 14, 16, i + 1); }
+  const ar = w / 2;
+  for (let i = 0; i < 9; i++) {
+    const a0 = Math.PI + (i / 9) * Math.PI;
+    const a1 = Math.PI + ((i + 1) / 9) * Math.PI;
+    const cy = top + ar;
+    g.fillStyle = i % 2 ? '#7c7088' : '#8e8298';
+    g.beginPath();
+    g.moveTo(x + Math.cos(a0) * ar, cy + Math.sin(a0) * ar);
+    g.lineTo(x + Math.cos(a1) * ar, cy + Math.sin(a1) * ar);
+    g.lineTo(x + Math.cos(a1) * (ar - 14), cy + Math.sin(a1) * (ar - 14));
+    g.lineTo(x + Math.cos(a0) * (ar - 14), cy + Math.sin(a0) * (ar - 14));
+    g.closePath();
+    g.fill();
+  }
+  // 中：入れる門は、ステージの色の夢がゆっくり渦を巻く。入れない門は、暗く、蔦にふさがれる
+  g.beginPath();
+  g.moveTo(x - ar + 14, y);
+  g.lineTo(x - ar + 14, top + ar);
+  g.arc(x, top + ar, ar - 14, Math.PI, 0);
+  g.lineTo(x + ar - 14, y);
+  g.closePath();
+  g.save();
+  g.clip();
+  const inner = g.createLinearGradient(x, top, x, y);
+  inner.addColorStop(0, open ? `${c}dd` : '#2a2430');
+  inner.addColorStop(1, open ? '#2a0c2a' : '#18141c');
+  g.fillStyle = inner;
+  g.fillRect(x - ar, top, w, h);
+  if (open) {
+    g.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 3; k++) {
+      g.strokeStyle = `rgba(255,220,240,${0.22 - k * 0.05})`;
+      g.lineWidth = 3;
+      g.beginPath();
+      for (let i = 0; i <= 40; i++) { const a = i * 0.32 + t * 0.6 + k * 2.1; const r = 2 + i * 0.75; const px = x + Math.cos(a) * r; const py = y - 46 + Math.sin(a) * r * 1.3; i ? g.lineTo(px, py) : g.moveTo(px, py); }
+      g.stroke();
+    }
+    g.globalCompositeOperation = 'source-over';
+  } else {
+    g.strokeStyle = '#3e6a3a';
+    g.lineWidth = 3;
+    for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(x - ar + 14 + k * 9, y); g.bezierCurveTo(x - 10 + k * 6, y - 40, x + 20 - k * 8, y - 60, x - ar + 20 + k * 10, top + 20); g.stroke(); }
+  }
+  g.restore();
+  // 柱にからむ蔦と、桃色の小さな花
+  g.fillStyle = '#3e6a3a';
+  for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(x - w / 2 + 6 + (i % 2) * 4, y - 12 - i * 14, 5, 3, 0.6, 0, Math.PI * 2); g.fill(); g.beginPath(); g.ellipse(x + w / 2 - 6 - (i % 2) * 4, y - 20 - i * 13, 5, 3, -0.6, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = '#ff9fd0';
+  for (const [fx, fy] of [[-w / 2 + 9, -40], [w / 2 - 8, -64], [-w / 2 + 5, -78], [w / 2 - 10, -28]]) { g.beginPath(); g.arc(x + fx, y + fy, 2.5, 0, Math.PI * 2); g.fill(); }
+  g.font = 'bold 22px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  if (open) {
+    g.fillStyle = '#ffffff';
+    g.globalAlpha = 0.75 + 0.2 * Math.sin(t * 1.6 + x);
+    g.fillText('♥', x, y - 46);
+  } else {
+    g.fillStyle = '#c8b8d0';
+    g.fillText('🔒', x, y - 46);
+  }
+  g.restore();
+}
+
 /** 扉：ステージの色の、丸いアーチ。入れないステージは錠前 */
 function drawDoor(g, x, y, prop, persistent, t) {
   const s = STAGES_BY_ID[prop.stageId];
@@ -517,7 +596,7 @@ export function drawBaseProp(g, unit, x, y, persistent, t) {
   const p = unit.prop;
   if (!p) return;
   g.save();
-  if (p.kind === 'door') drawDoor(g, x, y, p, persistent, t);
+  if (p.kind === 'door') (p.camp ? drawGate : drawDoor)(g, x, y, p, persistent, t);
   else if (p.kind === 'memento') drawMemento(g, x, y, p.id, t);
   else DRAW[p.kind]?.(g, x, y, t);
   g.restore();

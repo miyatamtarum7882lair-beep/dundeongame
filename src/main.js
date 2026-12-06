@@ -1415,7 +1415,7 @@ function showBaseCamp() {
   clearNormalDebuffs();
   scheduleSave(save);
   companionsWelcome(settle);
-  floatLog.push({ text: '夢の入り口（拠点）：歩いて、置き物にぶつかる（E）と調べられる。上の扉からステージへ', color: 'gold', mark: '✦', importance: 'major' });
+  floatLog.push({ text: '夢の入り口（野営地）：歩いて、置き物にぶつかる（E）と調べられる。北の夢の門からステージへ。南西の魔法陣から、面影の間（キャラ設定）へ', color: 'gold', mark: '✦', importance: 'major' });
 }
 
 /** ステージに入る（拠点の扉から） */
@@ -1562,6 +1562,21 @@ function drinkLevelPotion() {
   floatLog.push({ text: `レベルもどし薬を飲んだ。吸われていた力が戻った（開始レベル Lv${before} → Lv${after}）`, color: 'gold', mark: '▲', importance: 'major' });
   scheduleSave(save);
 }
+
+// 2026-12-06：拠点の魔法陣（野営地 ↔ 面影の間）。光に包まれて、もう一方の部屋の魔法陣のとなりへ
+exploration.on('baseWarp', ({ to }) => {
+  if (!exploration.base) return;
+  audio.playSE('heroWarp', { gain: 0.8 });
+  const hb0 = combat.body(exploration.hero);
+  combat.fx({ type: 'ring', x: hb0.x, y: hb0.y - 10, r: 90, color: '#ff9fd0', width: 6, alpha: 0.9, life: 0.5 });
+  later(0.3, () => {
+    if (!exploration.base) return;
+    exploration.startBase(to, { arrive: true });
+    const hb = combat.body(exploration.hero);
+    combat.fx({ type: 'burst', x: hb.x, y: hb.y - 30, shapes: ['heart', 'dot'], colors: ['#ff9fd0', '#ffffff', '#ffd0e6'], count: 22, speed: [60, 180], size: [4, 8], life: 0.9, gravity: -40, glow: true });
+    floatLog.push({ text: to === 'gallery' ? '面影の間：夢で出会った子たちの面影が並ぶ。前に立って調べると、キャラ設定（一枚絵・チャームポイント・見た目）。魔法陣から、野営地へ戻れる' : '野営地に戻った', color: 'gold', mark: '✦' });
+  });
+});
 
 exploration.on('baseInteract', (u) => {
   if (!exploration.base || clock.paused) return;
