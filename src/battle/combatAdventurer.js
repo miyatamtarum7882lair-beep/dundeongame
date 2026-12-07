@@ -156,6 +156,7 @@ export const adventurerMethods = {
     if (!(dt > 0) || this.defeated) return;
     const R = this.B.adventurer;
     if (!R) return;
+    this.schemeShowTick?.(dt);   // 見せつけ（2026-12-07。combatPlot.js）：主人公の経験値が、もう一人へ流れる
     for (const a of this.adventurers()) {
       const st = a.adv;
       if (!st || st.down > 0 || !st.binders.length) continue;
@@ -170,6 +171,7 @@ export const adventurerMethods = {
       });
       if (!st.binders.length) {
         this.emit('anim', { unit: a, tag: 'stop' });
+        st.schemeShow = null;   // 見せつけ（2026-12-07）：放されたら終わり
         continue;
       }
       this.adventurerSwarm(a, dt);   // その冒険者を狙っている子は、ターンを待たずに群がってくる
@@ -182,6 +184,7 @@ export const adventurerMethods = {
       if (st.guarantor && !(st.watchK > 0)) mul *= this.B.spite?.guarantor?.slowMul ?? 0.5;   // 保証人（2026-12-01）：すぐには吸い尽くさず、じっくりいたぶる（見入られているあいだは、見せつけて速く）
       mul *= this.stallMul?.() ?? 1;   // 時間稼ぎ：むちむちギャルに責められているあいだ、速く吸われる
       if (st.companion) mul *= this.companionDrainMul?.(a) ?? 1;
+      else { if (st.schemeShow) mul *= this.schemeCfg?.()?.show?.drainMul ?? 1; mul *= this.schemeNpcPairMul?.(a) ?? 1; }   // 連携の企み（2026-12-07。combatPlot.js）：見せつけ・組み合わせの二人で同じ子を
       if (st.rite?.phase === 'rite') mul *= this.B.npcRite?.drainMul ?? 1;   // 捧げの儀式の最中（2026-12-04）
       st.drainMulNow = mul;   // 残り秒の見積もり（ui/npcTurnBanner.js）   // 仲間：女の子の弱いところを知っている子・主人公と同時に（2026-12-03）
       // だんだん激しくなる：吸われた割合は（経った時間 / drainSec）^ escalatePow。はじめは少しずつ、終わりほど一気に

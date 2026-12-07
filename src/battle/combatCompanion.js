@@ -155,6 +155,7 @@ export const companionMethods = {
     if (st.rescue || s.status === 'RESCUE') { st.wasBound = false; this.companionRescued(a); }   // 救出の階：さらった子が放した
     else if (st.wasBound) { st.wasBound = false; this.companionSay(a, 'freed'); }
     if (st.stun > 0) { st.stun -= 1; return; }
+    if (this.companionHypnoTurn?.(a)) return;   // 催眠の鐘（2026-12-07。combatPlot.js）：数ターン、女の子の側
     if (this.companionClingCheck?.(a)) return;
     if (this.companionWhisper?.(a)) return;   // 堕ちかけの囁き（2026-12-05）：捕まった勇者さまの気持ちを、代わりに囁く（助けない）   // 再会の罠（2026-12-05。combatCompanionEvents.js）：からだが勝手に、勇者さまを抱きとめる
     // 取り戻したあと（2026-12-03）：とろけていて、1 番おきにしか歩けない・加護も魔法もかけられない
@@ -845,6 +846,8 @@ export const companionMethods = {
     if (a.adv.binders.some((b) => b.girlLover)) { m *= K.lover?.drainMul ?? 1.6; a.adv.loverTouched = true; }
     if (this.bound) m *= K.guilt?.bothBoundMul ?? 1.15;
     if (a.adv.companion === 'mage' && a.adv.binders.some((b) => this.isWitch(b))) m *= K.witch?.drainMul ?? 1.4;   // 魔女の魔力が、混ざる
+    if (a.adv.schemeShow) m *= this.schemeCfg?.()?.show?.drainMul ?? 1;   // 見せつけ（2026-12-07。combatPlot.js）
+    m *= this.schemeNpcPairMul?.(a) ?? 1;   // 組み合わせの二人で同じ子を
     return m;
   },
 

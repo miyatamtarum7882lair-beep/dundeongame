@@ -54,7 +54,7 @@ export const comboMethods = {
    * 組み合わせ技。joined：拘束中に相方が加わったとき（連撃は短く、そのまま連携拘束になる）
    * @returns {number} 演出の長さ（秒）
    */
-  comboAttack(a0, b0, { joined = false, lure = false, third = null } = {}) {
+  comboAttack(a0, b0, { joined = false, lure = false, third = null, boost = 1, boostTag = null } = {}) {
     const { B } = this;
     const C = B.combo;
     const combo = this.comboOf(a0, b0, third);
@@ -72,6 +72,8 @@ export const comboMethods = {
         combo.tag = '♥ 連携行動 ♥';
       }
     }
+    if (boost !== 1) combo.mul *= boost;   // 連携の企み（2026-12-07。combatPlot.js）：追い込んだぶん、強い
+    if (boostTag) combo.tag = boostTag;
     const { def, a, b } = combo;
     // 二人（3 人組なら三人）とも、この敵の番では、もう自分の行動をしない
     for (const u of [a, b, combo.c].filter(Boolean)) {

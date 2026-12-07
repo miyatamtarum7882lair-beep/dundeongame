@@ -2040,7 +2040,7 @@ export class Exploration extends Emitter {
     if (!this.unitAt(hero.tx + dx, hero.ty + dy) && this.combat.stumbleCheck()) return this.doWait();
     // 付けられ物（2026-12-01。combatGear.js）：首輪とリード（離れられない）・太もものガーター（足がもつれる）
     if (!this.unitAt(hero.tx + dx, hero.ty + dy)) {
-      const gear = this.combat.trapMoveCheck?.() ?? this.combat.bodyMoveCheck?.() ?? this.combat.gearMoveCheck?.(dx, dy) ?? null;   // ハートの檻（2026-12-01）   // 下敷き（2026-12-01）・付けられ物
+      const gear = this.combat.schemeMoveCheck?.() ?? this.combat.trapMoveCheck?.() ?? this.combat.bodyMoveCheck?.() ?? this.combat.gearMoveCheck?.(dx, dy) ?? null;   // ハートの檻（2026-12-01）   // 下敷き（2026-12-01）・付けられ物
       if (gear === 'wait') return this.doWait();
       if (gear === 'block') return false;
     }
@@ -2890,6 +2890,7 @@ export class Exploration extends Emitter {
     //   冒険者から離れてしまい、捕まえた次の番に拘束が解けていた）
     if (e.npcHold && this.huntAdventurer(e, boundPhase)) return;
     if (!boundPhase && this.combat.fakeSosHold?.(e)) return;   // 偽の SOS：印のまわりに隠れて、待っている（2026-12-03）
+    if (!boundPhase && this.combat.schemeAct?.(e)) return;   // 連携の企み（呼ぶ・作戦会議・追い込み。2026-12-07）
     if (!boundPhase && this.combat.rescueGuardHold?.(e)) return;   // 救出の見張り：主人公が近づくまで、持ち場に（2026-12-03）
     if (this.combat.companionFallenAct?.(e, boundPhase)) return;   // 堕ちた仲間：献上しに行く・奪った力（2026-12-05。combatFallenTribute.js）
     if (this.combat.girlOtherAct?.(e)) return;   // ほかの子のしくみ（2026-12-01：同期した人形のもとへ寄って、いちゃいちゃ）

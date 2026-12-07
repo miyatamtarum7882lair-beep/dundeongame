@@ -407,6 +407,7 @@ export const girlComboMethods = {
     const ex = this.exp;
     const hero = ex?.hero;
     if (!hero) return;
+    this.schemeTurn?.();   // 連携の企み（2026-12-07。combatPlot.js）
     // ハートの檻：檻の中（結界が残っていて、主人公が檻の真ん中）にいるあいだ
     const cg = ex.comboCage;
     if (cg) {
@@ -436,6 +437,7 @@ export const girlComboMethods = {
     }
     this.comboAfterTurn?.();   // 組み合わせ技の余韻のイベント（2026-12-04。combatComboScene.js）
     this.comboTags();
+    this.schemeTags?.();
   },
 
   /** 頭の上の「♥組」の札：その階に、組の相方がいる子（2026-12-01：相方は、生きていて・眠っていない子だけ。表示のたびにも確かめる：comboTagLive） */

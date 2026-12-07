@@ -409,7 +409,7 @@ export const gimmickMethods = {
 
   /** 敵が倒れた（killEnemy の最後）：分身・結界・場を片づけ、双子は起こしあう */
   gimmickOnKill(enemy) {
-    this.exp.barriers = this.barriers().filter((b) => !(b.owner === enemy.id && b.untilOwnerDies));
+    this.exp.barriers = this.barriers().filter((b) => !((b.owner === enemy.id || b.owners?.includes(enemy.id)) && b.untilOwnerDies));
     this.exp.hazards = this.hazards().filter((h) => !(h.owner === enemy.id && (h.follow || h.kind === 'zone')));
     this.synergyOnKill?.(enemy);   // 相乗効果：仇討ち・支えあい
     this.sigOnKill?.(enemy);   // 看板の攻め：その子の予告・地形・宣言を片づける
@@ -441,7 +441,7 @@ export const gimmickMethods = {
       }
     }
     for (const b of bs) b.turns -= 1;
-    this.exp.barriers = bs.filter((b) => b.turns > 0 && (!b.untilOwnerDies || alive(b.owner)));
+    this.exp.barriers = bs.filter((b) => b.turns > 0 && (!b.untilOwnerDies || (alive(b.owner) && (!b.owners || b.owners.every(alive)))));
     // 場・罠・投げキッス
     const keep = [];
     for (const h of this.hazards()) {

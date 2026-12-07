@@ -82,6 +82,7 @@ if (CROWD > 1) {
 const DT = 1 / 20;
 const CLIMAX_TALLY = { kinds: {}, deep: 0, densities: [], stages: 0, complete: 0 };
 const GIRL_TALLY = { skills: {}, notes: {}, meters: {} };   // --only のとき：技の回数・しくみの記録・冒険の終わりの、たまっていくもの   // 絶頂のしかた（battle/climaxKind.js）の集計
+const PLOT_TALLY = {};   // 組み合わせの企み（2026-12-07。battle/combatPlot.js）：呼ぶ・相談・崩した・決まった
 
 // ---- 乱数（種を固定できる） ----
 function mulberry32(a) {
@@ -137,6 +138,12 @@ function runOnce(save, index) {
     CLIMAX_TALLY.kinds[kind] = (CLIMAX_TALLY.kinds[kind] ?? 0) + 1;
     if (deep) CLIMAX_TALLY.deep += 1;
     CLIMAX_TALLY.densities.push(combat.expDensity());
+  });
+  combat.on('plotEnd', ({ kind, why, phase } = {}) => { const k = `${kind}:${phase === 'plan' ? '予告中' : '実行'}:${why}`; PLOT_TALLY[k] = (PLOT_TALLY[k] ?? 0) + 1; });
+  combat.on('log', (kind, p) => {   // 企み（2026-12-07）
+    const t = kind === 'girlNote' ? String(p?.text ?? '') : '';
+    const k = /を呼んでいる/.test(t) ? '呼ぶ' : /駆けつけた/.test(t) ? '駆けつけた' : /ひそひそ相談/.test(t) ? '相談' : /を崩した/.test(t) ? '崩した' : /足を払われ/.test(t) ? '転ばせ' : /に囲まれた。ハートの檻/.test(t) ? '檻' : /催眠の鐘/.test(t) ? '鐘' : null;
+    if (k) PLOT_TALLY[k] = (PLOT_TALLY[k] ?? 0) + 1;
   });
   combat.on('boundEnd', ({ escaped } = {}) => { if (escaped) stat.escapes += 1; });
   if (ONLY) {
@@ -544,6 +551,7 @@ if (ONLY) {
   for (const [k, list] of Object.entries(GIRL_TALLY.meters)) console.log(`冒険の終わりの ${k}：平均 ${(list.reduce((a, b) => a + b, 0) / list.length).toFixed(1)}・最大 ${Math.max(...list)}（${list.length} 回）`);
   for (const [t, n] of Object.entries(GIRL_TALLY.notes)) console.log(`${t}：${n} 回`);
 }
+if (Object.keys(PLOT_TALLY).length) console.log(`組み合わせの企み：${Object.entries(PLOT_TALLY).map(([k, n]) => `${k} ${n}`).join("・")}`);
 if (JSON_OUT) {
   fs.writeFileSync(String(JSON_OUT), JSON.stringify(stats, null, 2));
   console.log(`1回ごとの結果：${JSON_OUT}`);

@@ -1,5 +1,6 @@
 // File: src/ui/dungeonView.js
 // ダンジョンの描画（ドット層）。床 → 壁とキャラ（奥の行から手前の行へ）の順に描く。
+import { B } from '../data/balance.js';
 import { drawBaseProp, drawStatuePedestal } from './basePropsView.js';
 import { drawCampRow } from './camp3d.js';
 import { zoneTiles } from '../battle/girls/girlEvent.js';
@@ -1488,7 +1489,10 @@ export class DungeonView {
     if (!meadow && !city && !mansion && cellarK < 0.5) drawTorchGlowPersp(g, map, xa, xb, ya, yb, T, persp, cam, time, WH);   // 地下室では、上の階の燭台は見えない
     // 飛んでいる弾・投げキッス：宙の高さに、奥ほど小さく（壁より手前に描く）
     {
-      const place = (wx, wy, h) => persp.ground(wx - camX, wy - camYt, h);   // マスの真ん中から（2026-12-03：マスの絵と同じカメラ）
+      // 2026-12-07：カメラの近く（主人公より手前）を通る弾は、奥行きの拡大が際限なく大きくなり、画面を覆って見えなくなっていた。
+      //   大きさは、主人公の所の何倍まで（balance.render.shotScaleMax）
+      const sMax = persp.ground(hr.x * T + T / 2 - camX, hr.y * T + T / 2 - camYt, AIR_H).s * (this.B.render.shotScaleMax ?? 1.4);
+      const place = (wx, wy, h) => { const q = persp.ground(wx - camX, wy - camYt, h); if (q.s > sMax) q.s = sMax; return q; };   // マスの真ん中から（2026-12-03：マスの絵と同じカメラ）
       const liftOf = hasLevels(map) ? (x, y) => liftAt(map, x, y, this.B.render.persp) : null;   // 高台から撃つ・高台へ撃つ（2026-12-03）
       drawKisses(g, exp, T, time, 'air', place, liftOf);
       drawShots(g, exp, T, time, 'air', place, liftOf);
@@ -2867,7 +2871,7 @@ function drawShots(g, exp, T, time, part = 'all', place = flatPlace, liftOf = nu
   for (const s of list) {
     const D = shotDef(s.sp);
     if (!D) continue;
-    const L = { ...D.look, size: (D.look.size ?? 1) * (s.size ?? 1) };   // 育って大きくなった弾
+    const L = { ...D.look, size: Math.min(B.render.shotSizeMax ?? 3, (D.look.size ?? 1) * (s.size ?? 1)) };   // 育って大きくなった弾（2026-12-07：大きくなりすぎない）
     const u = Math.min(1, s.t / Math.max(0.01, s.dur));
     const arc = D.kind === 'beam' ? 0 : D.kind === 'breath' ? 0.25 : 0.8;
     const l0 = liftOf ? liftOf(s.fx, s.fy) : 0;

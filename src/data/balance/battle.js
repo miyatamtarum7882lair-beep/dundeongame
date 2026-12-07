@@ -789,7 +789,24 @@ export const BATTLE = {
     bond: { need: [6, 16, 32, 60, 100], gain: { finish: 2, event: 8 }, power1: 1.1, inviteAdd: 0.15, intentMul: 1.5, fxMul: 1.5, fxAdd: 2, power5: 1.25 },
     // 子のスキルウェブとのつながり：組み合わせ技が決まると、組の子のウェブが webPts.finish、専用イベントで果てると webPts.event 進む。
     //   組の子のウェブが育っているほど（中央が開いている・周回を回り終えた数ごとに）、組の技 +webPer
-    webPts: { finish: 3, event: 10 }, webPer: 0.05
+    webPts: { finish: 3, event: 10 }, webPer: 0.05,
+    // 企み（2026-12-07。battle/combatPlot.js・data/comboSchemes.js）。数値は仮
+    //   呼び寄せ：主人公を見つけた子が、遠く（callFar マスより先）にいる相方・この階にいない相方を callChance で呼ぶ。callTurns 番呼び続け、そのあいだに叩かれると途切れる。
+    //     この階にいない相方は、callSpawnChance で、同じステージの子なら駆けつける（spawnMax 人まで）
+    //   相談：組の子が planRange マス以内にそろい、主人公が heroRange マス以内に見えていると、planChance で企みを立てる。planTurns ターンの予告のあと動きだす。
+    //     予告のあいだに組の子を breakHits 回叩くと崩れる。企みのあと cooldownTurns は、次の企みを立てない（同じ組は、その階で 1 回だけ）
+    //   runTurns：動きだしてから、この番数のうちに決まらなければ、あきらめる。動きだしたら、組の子は 1 番に rushSteps 歩、駆け寄る
+    scheme: {
+      callChance: 0.35, callTurns: 2, callFar: 6, callSpawnChance: 0.6, spawnMax: 2,
+      planChance: 0.5, planRange: 3, heroRange: 8, planTurns: 3, breakHits: 2, cooldownTurns: 10, runTurns: 6, rushSteps: 2,
+      showChance: 0.6, herdChance: 0.6,
+      deadEnd: { boost: 1.5, freeMax: 1 },                        // 行き止まり：主人公のまわりの空いた床が freeMax 以下で、組の子が隣にいれば。組み合わせ技 ×boost
+      trip: { downTurns: 3, drainMul: 1.5, sitterSteps: 2 },       // 転ばせて座る：倒れて downTurns 番動けない。座りに来る子は 1 番に sitterSteps 歩
+      cage: { r: 2, hp: 99, turns: 12, drain: 0.05 },              // 3 人のハートの檻：半径 r の輪。誰か 1 人が倒れるまで消えない（turns で消える）。中にいると毎ターン drain
+      show: { drainMul: 1.8, leakSec: 2.5, leakRate: 0.04, range: 5 },   // 見せつけ：組の子から range マス以内の冒険者・仲間を狙う。捕まった仲間・冒険者は ×drainMul で吸われる。主人公が捕まっているあいだ、leakSec ごとに主人公の経験値（leakRate）が、仲間を責める子へ流れる
+      bell: { turns: 4, drain: 0.04, kegare: 6 },                  // 催眠の鐘：仲間が turns 番、敵に回る（隣で我慢を吸う）。終わると穢れ +kegare
+      npcPair: { mul: 1.8 }                                        // 組の二人で同じ冒険者・仲間を吸うと ×mul
+    }
   },
   unite: {
     chance: 0.45,
