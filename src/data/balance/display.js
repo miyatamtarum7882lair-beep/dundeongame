@@ -191,6 +191,9 @@ export const DISPLAY = {
     },
     bound: { strapAlpha: 0.28, pulseAlpha: 0.2 }
   },
+  // 拘束中・絶頂中は、あの子の顔を見せる（2026-12-08）：拘束している子（絶頂中はみんな）の名札を消す。
+  //   小さな数字のポップアップ（dropStyles。big のものは残す）も出さない。数はログ・HUD・回想で分かる
+  bindQuiet: { enabled: true, hideBinderLabels: true, hideAllInClimax: true, dropStyles: ['exp', 'weakGain', 'mp'] },
   flashbackFx: {
     minGapSec: 2.2,
     erectTurns: 3,
@@ -263,6 +266,8 @@ export const DISPLAY = {
       'sellAsk',             // 仲間の居場所を売る（2026-12-05）
       'pledgeAsk',           // 二度と倒せなくなる約束（2026-12-05。combatTease.js）
       'dealAsk',             // 寸止め中の、無茶なおねだり（2026-12-05）
+      'surrenderAsk',        // 降参のふり（2026-12-07。combatHunt.js）
+      'hungryAsk',           // お腹を空かせた子（2026-12-07）
       'fallenRite',          // 献上を見せつけられる（2026-12-05。combatCompanionEvents.js。主のサキュバスが）       // 仲間が捕まった瞬間の誘い（2026-12-03。combatCompanion.js。どの子も）
       'hthHame',             // お尻シーフ：イベント「お尻を追いかけて」の「許して～♡」
       'soleSalon',           // あしうら小悪魔：イベント「お花畑のあしうら按摩屋さん」の「寝ころんで？」

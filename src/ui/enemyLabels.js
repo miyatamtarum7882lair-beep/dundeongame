@@ -55,7 +55,7 @@ const TIER_STYLE = {
 // view.overlays は DungeonView.draw が作る（各敵の足元の画面座標）
 // hitsOf(u)：その子を倒すまでの、いまの武器での目安の回数（頭上に「あと◯発」）
 // touchOf(u)：拳のとき、その子のチャームポイントに触れてしまう確率（頭上に「さわり◯%」）
-export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null, touchOf = null, dirOf = null, bodyOf = null, comboOf = null) {   // comboOf：「♥組」の札（相方が、いまもいるときだけ。2026-12-01）   // bodyOf：胸・お尻の大きさ（combat.bodyTagOf。2026-12-01）   // dirOf：得意な向き（combat.dirTagOf）
+export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null, touchOf = null, dirOf = null, bodyOf = null, comboOf = null, skipOf = null) {   // skipOf：名札を出さない子（拘束中・絶頂中。2026-12-08）   // comboOf：「♥組」の札（相方が、いまもいるときだけ。2026-12-01）   // bodyOf：胸・お尻の大きさ（combat.bodyTagOf。2026-12-01）   // dirOf：得意な向き（combat.dirTagOf）
   g.save();
   g.textAlign = 'left';
   g.textBaseline = 'alphabetic';
@@ -64,6 +64,7 @@ export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null,
 
   for (const o of view.overlays) {
     const u = o.unit;
+    if (skipOf?.(u)) continue;
     const def = ENEMIES_BY_ID[u.speciesId];
     const attr = ATTRS[def.attr];
     const style = TIER_STYLE[markTier(getMarkScore(persistent, u.speciesId), B)];

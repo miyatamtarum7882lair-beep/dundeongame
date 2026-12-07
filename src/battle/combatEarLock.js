@@ -129,6 +129,7 @@ export const earLockMethods = {
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const th = this.theme(e);
+    this.emit('se', { id: 'girlClaim', gain: 0.9, params: { k: 0.6 } });   // 2026-12-07：音の足りなかった場面
     this.fx({ type: 'callout', x: hb.x + 70 * this.earScreenSide(side, e), y: this.head(hero).y - 70, text: `${SIDE_NAME[side]}に、吸い付かれた……`, color: th.main, size: 20, life: 2.0, wobble: 0.06, drain: e.id });
     this.fx({ type: 'wash', color: th.main, alpha: 0.2, mode: 'edge', life: 1.0, inSec: 0.05 });
     this.emit('log', 'girlNote', { text: `${e.name}が${SIDE_NAME[side]}に吸い付いた（離れない。${SIDE_NAME[side]}の側へ ${C.shake} 回振り向くと、振りほどける）` });

@@ -3,6 +3,8 @@
 // 表示中はゲームの時計を止める。クリックか Enter / Space で閉じる（出てから少しの間は閉じない）。
 // 2026-12-04：ゲームオーバーの選択肢（悔しさを刻む など）は、やめた。さらわれた仲間（info.companions）を、札で出す
 // 2026-12-04：2 枚目「奪われたもの」（info.ledger。battle/combatLossLedger.js）：この冒険で、誰に・何を奪われたか。いちばん奪った子の絵を大きく
+import { isSpriteArt } from './girlArt.js';
+
 const el = (tag, text = '') => {
   const node = document.createElement(tag);
   if (text) node.textContent = text;
@@ -15,6 +17,38 @@ function pickLine(share) {
   const big = ['ほとんど、わたしの中だね♡ ……ねえ、悔しい？ 悔しいのに、気持ちよかったんでしょ♡', 'あなたが積み上げたもの、ぜーんぶ、わたしが飲んじゃった♡', '負けるたびに、わたしが強くなるの。……また来てね？ 吸いに行ってあげる♡'];
   const mid = ['わたしがいちばん、いっぱい吸ったんだって♡ ……覚えておいてね', 'ほかの子にも分けてあげたけど、いちばんおいしいところは、わたし♡', '我慢してる顔、ずっと見てたよ。……全然、我慢できてなかったけど♡'];
   const pool = share >= 0.5 ? big : mid;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+/**
+ * 絵を背景に貼る。一枚絵は画面いっぱいに。ドット絵（ui/girlArt.js。一枚絵の無い子）は、ぼかさず・引き伸ばさず、
+ * 足元から立たせて、後ろに桃色の光（2026-12-08：前は一枚絵が無いと、右半分が空っぽだった）
+ */
+function paintPortrait(node, img, color) {
+  // ImageBitmap にも対応するため、いったん canvas に描いてから背景にする
+  const c = document.createElement('canvas');
+  c.width = img.width;
+  c.height = img.height;
+  c.getContext('2d').drawImage(img, 0, 0);
+  if (!isSpriteArt(img)) {
+    node.style.backgroundImage = `url(${c.toDataURL('image/jpeg', 0.9)})`;
+    return;
+  }
+  style(node, {
+    backgroundImage: `url(${c.toDataURL('image/png')}), radial-gradient(ellipse 38% 46% at 55% 62%, ${color}55, transparent 70%)`,
+    backgroundSize: 'auto 84%, 100% 100%', backgroundPosition: '55% 88%, center', backgroundRepeat: 'no-repeat',
+    imageRendering: 'pixelated', filter: `drop-shadow(0 0 18px ${color}aa) saturate(1.1)`
+  });
+}
+
+/** 「次は…」を、勝った子が言う（2026-12-08）。自分から委ねた・迷って逃げた・ふつう で変える */
+const NEXT_LINES = {
+  yielded: ['自分から来たこと、ちゃんと覚えておいてね♡ ……次も、そうしてくれるよね？', '迷ってたくせに、最後は自分から……♡ その顔、また見せて？', '「負けたくない」って顔のまま、来ちゃうんだもん♡ 次も、待ってる'],
+  backed: ['一回は逃げたのに、結局こうなるんだね♡ 次は、迷わないで来て？', '引き返したとき、ちょっと残念そうな顔してたよ？♡ 次は、逃げないでね', '逃げても、ちゃんとつかまえてあげる♡ ……だから次は、迷わなくていいよ'],
+  plain: ['次は、負けたくないって言いながら来てね？ ……その顔が、いちばん好き♡', 'また来るよね？ 来ないって言っても、夢で迎えに行くから♡', '次は、もっと上手に負けさせてあげる♡']
+};
+export function nextLineFor(info) {
+  const pool = info.yielded > 0 ? NEXT_LINES.yielded : info.yieldBacked > 0 ? NEXT_LINES.backed : NEXT_LINES.plain;
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
@@ -111,6 +145,7 @@ export class DefeatRecapView {
       for (const text of hv.debuffs) row('刻まれた癖', text, '#ff4fa3');
       if (hv.gold > 0) row('貢がされたお金', `${hv.gold.toLocaleString()} G`, '#ffd36b');
     }
+    if (info.yielded > 0) row('自分から委ねた', `${info.yielded} 回${info.yieldBacked > 0 ? `（そのまえに ${info.yieldBacked} 回、迷って逃げた）` : ''}`, '#ff4fa3');
     if (info.rpGain > 0) row('雪辱ポイント', `+${info.rpGain}（拠点で使える）`, '#9fe3ff');
     lost.append(stats);
 
@@ -141,8 +176,15 @@ export class DefeatRecapView {
       padding: '10px 14px', borderRadius: '12px', background: 'rgba(255, 255, 255, .06)',
       border: '1px solid rgba(255, 190, 225, .35)', fontSize: '14px', lineHeight: '1.6', color: '#ffe3f2'
     });
-    hints.append(el('div', '次は…'));
-    for (const h of info.hints) hints.append(el('div', `♡ ${h}`));
+    // 次は…：勝った子の声で。攻略のヒントは、その下に小さく（2026-12-08）
+    const said = el('div', `${info.name}「${info.nextLine ?? nextLineFor(info)}」`);
+    style(said, { fontWeight: 'bold', color: theme.glow ?? '#ffd6ec', fontSize: '15px' });
+    hints.append(said);
+    for (const h of info.hints ?? []) {
+      const t = el('div', `♡ ${h}`);
+      style(t, { fontSize: '12px', color: '#d9b3ce', marginTop: '2px' });
+      hints.append(t);
+    }
     const next = el('div', 'クリック / Enter で続ける');
     style(next, { marginTop: '4px', fontSize: '13px', color: '#d9b3ce', opacity: '0', transition: 'opacity .5s ease' });
     panel.append(title, who, line, lost, ...(taken ? [taken] : []), hints, next);
@@ -158,12 +200,7 @@ export class DefeatRecapView {
     });
     void this.loadPortrait(info.raceId).then((img) => {
       if (this.current !== entry || !img) return;
-      // ImageBitmap にも対応するため、いったん canvas に描いてから背景にする
-      const c = document.createElement('canvas');
-      c.width = img.width;
-      c.height = img.height;
-      c.getContext('2d').drawImage(img, 0, 0);
-      portrait.style.backgroundImage = `url(${c.toDataURL('image/jpeg', 0.9)})`;
+      paintPortrait(portrait, img, theme.main);
     }).catch(() => {});
   }
 
@@ -295,11 +332,7 @@ export class DefeatRecapView {
     requestAnimationFrame(() => { root.style.opacity = '1'; portrait.style.transform = 'scale(1)'; });
     if (top) void this.loadPortrait(top.id).then((img) => {
       if (this.current !== entry || !img) return;
-      const c = document.createElement('canvas');
-      c.width = img.width;
-      c.height = img.height;
-      c.getContext('2d').drawImage(img, 0, 0);
-      portrait.style.backgroundImage = `url(${c.toDataURL('image/jpeg', 0.9)})`;
+      paintPortrait(portrait, img, col);
     }).catch(() => {});
   }
 

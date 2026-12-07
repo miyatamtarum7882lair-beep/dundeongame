@@ -68,6 +68,8 @@ import { districtMethods } from './combatDistrict.js';
 import { girlComboMethods } from './combatGirlCombo.js';
 import { comboSceneMethods } from './combatComboScene.js';
 import { plotMethods } from './combatPlot.js';
+import { huntMethods } from './combatHunt.js';
+import { yieldMethods } from './combatYield.js';
 import { enemySynergyMethods } from './combatSynergy.js';
 import { weaknessMethods } from './combatWeakness.js';
 import { sandwichMethods } from './combatSandwich.js';
@@ -507,6 +509,8 @@ export class Combat extends Emitter {
     }
     this.handleEvents(this.conditions.tickTurn(near), null, null);
     this.floorTurn();   // 特別な階（暗闇の匂い・道場の教え）
+    this.yieldHintTurn?.();   // 身を委ねる：はじめて隣に来たとき、やり方を見せる（2026-12-08。combatYield.js）
+    this.huntTurn?.();   // 誘惑して狩る：抑制の香・看病・降参のふり・約束のお守り（2026-12-07。combatHunt.js）
     this.terrainTurn?.();   // ステージ 1 の地形（牢の格子の手）
     this.comboTurn?.();     // 女の子の組：ハートの檻・嫉妬・「♥組」の札（combatGirlCombo.js）
     this.girlEach('turnEnd');   // 女の子ごとのしくみ（battle/girls/*.js）
@@ -632,5 +636,7 @@ mixin(Combat,
   districtMethods,
   girlComboMethods,
   comboSceneMethods,
-  plotMethods
+  plotMethods,
+  huntMethods,
+  yieldMethods
 );

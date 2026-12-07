@@ -124,6 +124,8 @@ export const adventurerMethods = {
       else this.emit('se', { id: 'warning', gain: 0.45 });   // 見えていない所で捕まった（画面のふちに印。ui/dungeonView.drawNpcSos）
       if (st.companion) {   // 仲間（2026-12-03）：捕まえた子が、いじめる・主人公のそばの子が誘ってくる
         this.companionSay?.(a, 'caught');
+        st.perilBrink = false;
+        this.companionPerilSe?.(a, 'caught', 0.35 + 0.4 * ((this.companionKegare?.(st.companion) ?? 0) / 100), { by: e });   // 仲間の危機（2026-12-07）：見えていなくても、呼ぶ声が届く
         this.later(0.8, () => { if (st.companion === 'mage' && this.isWitch?.(e)) this.speak(e, WITCH_LINES.bind[Math.floor(Math.random() * WITCH_LINES.bind.length)]); else this.companionBully?.(e, a, e.girlLover ? 'lover' : 'bind'); });
         this.later(1.4, () => { if (a.adv.binders.length) this.companionLureOffer?.(a, e); });
       }

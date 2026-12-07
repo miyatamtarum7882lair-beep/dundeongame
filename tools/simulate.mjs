@@ -83,6 +83,7 @@ if (CROWD > 1) {
 const DT = 1 / 20;
 const CLIMAX_TALLY = { kinds: {}, deep: 0, densities: [], stages: 0, complete: 0 };
 const GIRL_TALLY = { skills: {}, notes: {}, meters: {} };   // --only のとき：技の回数・しくみの記録・冒険の終わりの、たまっていくもの   // 絶頂のしかた（battle/climaxKind.js）の集計
+const HUNT_TALLY = {};   // 誘惑して狩る（2026-12-07。battle/combatHunt.js）
 const PLOT_TALLY = {};   // 組み合わせの企み（2026-12-07。battle/combatPlot.js）：呼ぶ・相談・崩した・決まった
 
 // ---- 乱数（種を固定できる） ----
@@ -141,6 +142,7 @@ function runOnce(save, index) {
     CLIMAX_TALLY.densities.push(combat.expDensity());
   });
   if (args.includes('--no-plots')) combat.schemeCfg = () => null;   // 企みを止める（2026-12-07）
+  combat.on('huntEvent', ({ k } = {}) => { HUNT_TALLY[k] = (HUNT_TALLY[k] ?? 0) + 1; });
   combat.on('plotEnd', ({ kind, why, phase } = {}) => { const k = `${kind}:${phase === 'plan' ? '予告中' : '実行'}:${why}`; PLOT_TALLY[k] = (PLOT_TALLY[k] ?? 0) + 1; });
   combat.on('log', (kind, p) => {   // 企み（2026-12-07）
     const t = kind === 'girlNote' ? String(p?.text ?? '') : '';
@@ -553,6 +555,7 @@ if (ONLY) {
   for (const [k, list] of Object.entries(GIRL_TALLY.meters)) console.log(`冒険の終わりの ${k}：平均 ${(list.reduce((a, b) => a + b, 0) / list.length).toFixed(1)}・最大 ${Math.max(...list)}（${list.length} 回）`);
   for (const [t, n] of Object.entries(GIRL_TALLY.notes)) console.log(`${t}：${n} 回`);
 }
+if (Object.keys(HUNT_TALLY).length) console.log(`誘惑して狩る：${Object.entries(HUNT_TALLY).map(([k, n]) => `${k} ${n}`).join("・")}`);
 if (Object.keys(PLOT_TALLY).length) console.log(`組み合わせの企み：${Object.entries(PLOT_TALLY).map(([k, n]) => `${k} ${n}`).join("・")}`);
 if (JSON_OUT) {
   fs.writeFileSync(String(JSON_OUT), JSON.stringify(stats, null, 2));

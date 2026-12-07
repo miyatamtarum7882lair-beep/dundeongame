@@ -363,6 +363,7 @@ export const comboMethods = {
     const hy = this.head(hero).y;
     this.addLure(e, 'combo');
     this.addLure(p, 'combo');
+    this.emit('se', { id: 'girlClaim', gain: 0.9, params: { k: 0.7 } });   // 2026-12-07：音の足りなかった場面
     this.fx({ type: 'wash', color: '#ffd36b', alpha: 0.22, life: 1.4, inSec: 0.15 });
     this.fx({ type: 'ring', x: hb.x, y: hb.y, r: 170, color: '#ffd36b', width: 7, alpha: 0.9, life: 0.9 });
     this.fx({ type: 'callout', delay: 0.1, x: hb.x, y: hy - 165, text: `自分から、二人の間に……♡　威力 ×${C.lureMul}`, color: '#ffd36b', size: 26, life: 2.2, wobble: 0.1 });

@@ -403,6 +403,7 @@ export const escalationMethods = {
       if (e && !this.bound) {
         const hb = this.body(hero);
         if (hero.tx !== P.x || hero.ty !== P.y) {
+          this.emit('se', { id: 'girlMock', gain: 0.75, params: { k: 0.4 } });   // 2026-12-07：音の足りなかった場面
           this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 90, text: '約束を、やぶった……', color: '#ff4fa3', size: 22, life: 1.8, wobble: 0.08 });
           const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(this.hs.maxMp * G.promise.brokeMpRate)));
           if (mp > 0) { this.hs.mp -= mp; this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: this.head(hero).y - 20, text: `我慢 -${mp}`, style: 'mp', big: true }); }

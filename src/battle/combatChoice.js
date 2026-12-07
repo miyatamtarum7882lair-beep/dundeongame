@@ -10,6 +10,7 @@ import { CONDITIONS, STATUSES } from '../data/conditioning.js';
 import { recordChoice } from './skillEvolution.js';
 import { companionLureChoice, fallenRiteChoice } from '../data/companions.js';
 import { PLEDGE, DEAL, KEPT, SELL } from '../data/teaseIdeas.js';
+import { SURRENDER, HUNGRY } from '../data/huntTricks.js';
 import { expScale } from './damage.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 
@@ -27,6 +28,14 @@ export const choiceMethods = {
       const L = B.companions?.lure ?? {};
       const name = this.companionLurePending?.name ?? '仲間';
       return { skill: `${name}が捕まった瞬間の、誘い`, resist: `振り払って、${name}を助けに向かう`, accept: `見とれて ${L.acceptTurns ?? 2} ターン動けない。そのあいだ、${name}は早く吸われ、穢れる`, deliberate: null, timeout: `答えないと、見とれたことになる（${L.timeoutTurns ?? 1} ターン）` };
+    }
+    if (skillId === 'surrenderAsk') {   // 降参のふり（2026-12-07。combatHunt.js）
+      const H = B.huntTricks?.surrender ?? {};
+      return { skill: '追いつめた子の、降参', resist: 'とどめを刺す（何も起こらない）', accept: `見逃して近づくと、抱きつかれてそのまま吸われる（×${H.drainMul ?? 1}）。自分から油断した：堕ち度が上がる`, timeout: '答えないと、見逃したことになる' };
+    }
+    if (skillId === 'hungryAsk') {   // お腹を空かせた子（2026-12-07。combatHunt.js）
+      const H = B.huntTricks?.hungry ?? {};
+      return { skill: 'お腹を空かせた子の、おねだり', resist: `断る（ついてきて、${H.asks ?? 3} 回までねだってくる）`, accept: `経験値を分ける。${enemy.name}は目覚めて、強い狩人になる（Lv +${H.awakeLevels ?? 0}）。堕ち度が上がる`, timeout: '答えないと、分けたことになる' };
     }
     if (skillId === 'keptAsk') {   // 勝っていたのに、負けにいく（2026-12-05。combatTease.js）
       return { skill: 'あと一撃で倒せる子の、引き止め', resist: 'とどめを刺しにいく（何も起こらない）', accept: `${enemy.name}は元気になり、そのまま果てさせられる。この冒険のあいだ、あの子たちに飼われる（吸われる量 ×${KEPT.keptMul}）`, timeout: '答えないと、負けにいったことになる' };
@@ -98,6 +107,8 @@ export const choiceMethods = {
   activeChoiceFor(speciesId, skillId) {
     if (skillId === 'releaseAsk') return releaseChoiceOf(speciesId);   // 出しきりの誘い（data/burstRelease.js）
     if (skillId === 'companionLure') return this.companionLurePending ? companionLureChoice(this.companionLurePending.name) : null;
+    if (skillId === 'surrenderAsk') return this.surrenderPending ? { skillId, intro: this.surrenderPending.intro, acceptLabel: SURRENDER.acceptLabel, resistLabel: SURRENDER.resistLabel, acceptLine: SURRENDER.acceptLine, resistLine: SURRENDER.resistLine, timeoutLine: SURRENDER.timeoutLine } : null;   // 2026-12-07
+    if (skillId === 'hungryAsk') return this.hungryPending ? { skillId, intro: this.hungryPending.intro, acceptLabel: HUNGRY.acceptLabel, resistLabel: HUNGRY.resistLabel, acceptLine: HUNGRY.acceptLine, resistLine: HUNGRY.resistLine, timeoutLine: HUNGRY.timeoutLine } : null;
     if (skillId === 'keptAsk') return this.keptPending ? { skillId, intro: this.keptPending.intro, acceptLabel: KEPT.acceptLabel, resistLabel: KEPT.resistLabel, acceptLine: KEPT.acceptLine, resistLine: KEPT.resistLine, timeoutLine: KEPT.timeoutLine } : null;   // 2026-12-05
     if (skillId === 'sellAsk') return this.sellPending ? { skillId, intro: this.sellPending.intro, acceptLabel: SELL.acceptLabel, resistLabel: SELL.resistLabel, acceptLine: SELL.acceptLine, resistLine: SELL.resistLine, timeoutLine: SELL.timeoutLine } : null;
     if (skillId === 'pledgeAsk') return this.pledgePending ? { skillId, intro: this.pledgePending.intro, acceptLabel: PLEDGE.acceptLabel, resistLabel: PLEDGE.resistLabel, acceptLine: PLEDGE.acceptLine, resistLine: PLEDGE.resistLine, timeoutLine: PLEDGE.timeoutLine } : null;   // 2026-12-05
@@ -270,6 +281,7 @@ export const choiceMethods = {
     if (answer === 'resist') this.temptStreak = null;
     else if (answer === 'timeout') this.p.stats.timeoutCount = (this.p.stats.timeoutCount ?? 0) + 1;
     this.rememberTempt(enemy, answer);
+    this.promiseOnChoice?.(enemy, answer);   // 約束のお守り（2026-12-07。combatHunt.js）：断れば支え、乗れば砕ける
     this.girlHook('choice', enemy, skillId, answer);   // 女の子ごとのしくみ
     if (answer === 'resist' && def?.cond) {
       this.handleEvents(this.conditions.recordResist(def.cond.id), enemy, skillId);
@@ -375,6 +387,7 @@ export const choiceMethods = {
       if (!bindId) return;
       const hb = this.body(hero);
       this.speak(e, timeout ? 'ずっと見とれてたね♡ ……ほら、つかまえた' : '自分から来てくれたんだ♡ ……ぎゅーっ♡');
+      this.emit('se', { id: 'girlClaim', gain: 0.9, params: { k: 0.6 } });   // 2026-12-07：音の足りなかった場面
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 70, text: '自分から、飛び込んだ……♡', color: th.main, size: 30, wobble: 0.08, life: 1.8 });
       this.fx({ type: 'burst', x: hb.x, y: hb.y - 10, shapes: ['heart', 'heart', 'heartLine'], colors: [th.main, th.glow, '#ff2d86'], count: 30, speed: [120, 300], size: [7, 13], life: 1.0, glow: true });
       this.fx({ type: 'flash', color: th.main, alpha: 0.35 });
@@ -539,6 +552,7 @@ export const choiceMethods = {
     if (this.climax.blocksBinding()) this.climax.afterglowLeft = 0;   // 余韻の守りも、誘惑に溶かされる
     const th = this.theme(e);
     const hb = this.body(hero);
+    this.emit('se', { id: 'girlClaim', gain: 0.9, params: { k: 0.7 } });   // 2026-12-07：音の足りなかった場面
     this.fx({ type: 'wash', color: th.main, alpha: 0.4, mode: 'full', life: 1.1, inSec: 0.1 });
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 100, text: opts.text ?? '誘惑に乗り続けて……そのまま、抱かれてしまった♡', color: th.main, size: 24, life: 1.8, rise: 12 });
     this.speak(e, opts.line ?? 'ふふ……3回も乗ってくれたね♡ もう、自分から来てるのと同じだよ？');

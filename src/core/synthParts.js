@@ -10,6 +10,7 @@ export function tone(rig, { type = 'sine', f0, f1 = f0, start = 0, dur, gain = 0
   const t = t0 + start;
   const osc = ctx.createOscillator();
   const g = ctx.createGain();
+  g.gain.value = 0;   // 2026-12-07：始まる前は無音（初期値 1 のままだと、鳴り始めの 1 サンプルが素通りして、プチッと鳴っていた）
   osc.type = type;
   osc.frequency.setValueAtTime(f0 * rate, t);
   if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(f1 * rate, t + dur);
@@ -35,6 +36,7 @@ export function noise(rig, { filter = 'bandpass', f0 = 1000, f1 = f0, q = 1, sta
   filt.frequency.setValueAtTime(f0 * rate, t);
   if (f1 !== f0) filt.frequency.exponentialRampToValueAtTime(f1 * rate, t + dur);
   const g = ctx.createGain();
+  g.gain.value = 0;   // 2026-12-07：始まる前は無音（初期値 1 のままだと、鳴り始めの 1 サンプルが素通りして、プチッと鳴っていた）
   g.gain.setValueAtTime(0.0001, t);
   g.gain.linearRampToValueAtTime(gain, t + Math.min(attack, dur * 0.5));
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -55,6 +57,7 @@ export function vib(rig, {
   const lfo = ctx.createOscillator();
   const lfoGain = ctx.createGain();
   const g = ctx.createGain();
+  g.gain.value = 0;   // 2026-12-07：始まる前は無音（初期値 1 のままだと、鳴り始めの 1 サンプルが素通りして、プチッと鳴っていた）
   osc.type = type;
   osc.frequency.setValueAtTime(f0 * rate, t);
   if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(f1 * rate, t + dur);
@@ -149,6 +152,7 @@ export function bubble(rig, { start = 0, f = 900, rise = 1.8, dur = null, gain =
   osc.frequency.setValueAtTime(f * rate, t);
   osc.frequency.exponentialRampToValueAtTime(f * rise * rate, t + d);
   const g = ctx.createGain();
+  g.gain.value = 0;   // 2026-12-07：始まる前は無音（初期値 1 のままだと、鳴り始めの 1 サンプルが素通りして、プチッと鳴っていた）
   g.gain.setValueAtTime(0.0001, t);
   g.gain.linearRampToValueAtTime(gain, t + 0.0015);
   g.gain.exponentialRampToValueAtTime(0.0001, t + d);
@@ -235,6 +239,7 @@ export function hum(rig, { start = 0, dur = 0.35, f = 230, bend = 0.92, gain = 0
   lfo.connect(lfoG).connect(osc.frequency);
   const FORM = { n: [[260, 6, 1], [2300, 9, 0.12]], u: [[330, 6, 1], [800, 8, 0.35], [2400, 9, 0.08]], a: [[720, 5, 1], [1150, 6, 0.6], [2700, 8, 0.15]] }[shape] ?? [[260, 6, 1]];
   const g = ctx.createGain();
+  g.gain.value = 0;   // 2026-12-07：始まる前は無音（初期値 1 のままだと、鳴り始めの 1 サンプルが素通りして、プチッと鳴っていた）
   g.gain.setValueAtTime(0.0001, t);
   g.gain.linearRampToValueAtTime(gain, t + Math.min(0.06, dur * 0.25));
   g.gain.setValueAtTime(gain, t + dur * 0.55);

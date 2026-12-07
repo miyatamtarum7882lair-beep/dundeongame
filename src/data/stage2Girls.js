@@ -54,6 +54,8 @@ export const STAGE2_SKILL_DEFS = {
   keptAsk: { ...ask('all'), eventOnly: true },    // 勝っていたのに、負けにいく（選択肢だけ。2026-12-05）
   sellAsk: { ...ask('all'), eventOnly: true },    // 仲間の居場所を売る（選択肢だけ。2026-12-05）
   pledgeAsk: { ...ask('all'), eventOnly: true },   // 二度と倒せなくなる約束（選択肢だけ。2026-12-05。combatTease.js）
+  surrenderAsk: { ...ask('all'), eventOnly: true },   // 降参のふり（選択肢だけ。2026-12-07。combatHunt.js）
+  hungryAsk: { ...ask('all'), eventOnly: true },      // お腹を空かせた子（選択肢だけ。2026-12-07）
   dealAsk: { ...ask('all'), eventOnly: true },     // 寸止め中の、無茶なおねだり（選択肢だけ。2026-12-05）   // 献上を見せつけられる（選択肢だけ。2026-12-05。combatCompanionEvents.js）   // 仲間が捕まった瞬間の誘い（選択肢だけ。どの子も。2026-12-03。combatCompanion.js）   // 暴発のあと：出しきりの誘い（選択肢だけ。どの子も。combatRelease.js）
   soleCourse1: { ...big('foot', 'heelStep'), eventOnly: true },
   soleCourse2: { ...big('foot', 'footPress'), eventOnly: true },
@@ -187,7 +189,7 @@ const RAW_NUMS = {
   soleTap: atk(), soleClamp: bind(), soleSpillBind: bind(), soleTrip: { mpRate: 0.03, range: 2, evade: 0.25 }, soleShow: ranged(0.05, 3, 14),
   soleNyukko: bigN(0.46), soleAsk: askN(), soleSig: { range: 4 }, soleTickle: { mpRate: 0.08, range: 1 },
   soleUltMassage: ultN(0.36), soleUltCenter: center(),
-  soleSalon: askN(), releaseAsk: askN(), companionLure: askN(), fallenRite: askN(), keptAsk: askN(), sellAsk: askN(), pledgeAsk: askN(), dealAsk: askN(), soleCourse1: { mpRate: 0.2, expRate: 0.06, range: 1 }, soleCourse2: { mpRate: 0.3, expRate: 0.08, range: 1 }, soleCourse3: { mpRate: 0.6, expRate: 0.14, range: 1 },
+  soleSalon: askN(), releaseAsk: askN(), companionLure: askN(), fallenRite: askN(), keptAsk: askN(), sellAsk: askN(), pledgeAsk: askN(), dealAsk: askN(), surrenderAsk: askN(), hungryAsk: askN(), soleCourse1: { mpRate: 0.2, expRate: 0.06, range: 1 }, soleCourse2: { mpRate: 0.3, expRate: 0.08, range: 1 }, soleCourse3: { mpRate: 0.6, expRate: 0.14, range: 1 },
 
   bunnyBow: atk(0.045), bunnyEscort: bind(0.11), bunnyBeam: { range: 7 }, bunnyPull: { range: 3 },
   bunnyZero: bigN(0.48), bunnyAsk: askN(), bunnySig: { range: 4 }, bunnyWide: { range: 5 }, bunnyUltFull: ultN(0.36), bunnyUltCenter: center(),

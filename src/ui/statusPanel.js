@@ -47,8 +47,8 @@ export function buildStatusEntries({
       kind: 'buff',
       label: buff.label,
       icon: buff.icon ?? BUFF_ICONS[buff.id] ?? 'star',
-      detail: String(buff.turnsLeft),
-      ratio: clamp01(buff.turnsLeft / Math.max(1, buffTurns)),
+      detail: buff.turnsLeft == null ? 'この冒険' : String(buff.turnsLeft),   // ターンで減らないもの（約束のお守り。2026-12-07）
+      ratio: buff.turnsLeft == null ? null : clamp01(buff.turnsLeft / Math.max(1, buffTurns)),
       color: '#9bffb8'
     });
   }

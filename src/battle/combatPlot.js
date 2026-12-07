@@ -627,6 +627,7 @@ export const plotMethods = {
     this.startBound(e, skill, true, { answer: 'unite', drainMul: 1.2 });
     if (this.bound) this.bound.schemeShow = { targetId: T.id, leadId: T.adv?.schemeShow?.leadId ?? null, t: 0 };
     const hb = this.body(hero);
+    this.emit('se', { id: 'girlClaim', gain: 0.85, params: { k: 0.6 } });   // 2026-12-07：音の足りなかった場面
     this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(hero).y - 140, text: `押さえつけられて、${T.name}が吸われるのを、見せつけられる……`, color: this.theme(e).main, size: 20, life: 2.4 });
     return true;
   },

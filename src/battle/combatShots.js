@@ -84,7 +84,7 @@ export const shotMethods = {
     const active = [];
     for (const e of this.exp.units) {
       const D = e.kind === 'enemy' && e.hp > 0 ? SHOTS[e.speciesId] : null;
-      if (!D || e.bonding || e.dormant || e.seated || e.caged) continue;
+      if (!D || e.bonding || e.dormant || e.seated || e.caged || this.huntQuiet?.(e)) continue;
       if (!this.exp.map.isVisible(e.tx, e.ty) || chebyshev(e.tx, e.ty, hero.tx, hero.ty) > D.range + (e.sniper && e.perch ? this.B.relief?.sniper?.rangeAdd ?? 0 : 0)) { e.shotTimer = 0; e.shotAim = null; continue; }   // 高台の狙撃：遠くまで届く
       active.push([e, D]);
     }

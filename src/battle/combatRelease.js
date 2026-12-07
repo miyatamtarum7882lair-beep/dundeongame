@@ -26,6 +26,7 @@ export const releaseMethods = {
     const n = Math.min(H.max, this.burstHabitOf(u.speciesId) + 1);
     this.p.burstHabit[u.speciesId] = n;
     const hb = this.body(this.exp.hero);
+    this.emit('se', { id: 'girlMock', gain: 0.95, params: { k: 0.9 } });   // 2026-12-07：音の足りなかった場面
     this.fx({ type: 'callout', delay: 1.1, x: hb.x, y: this.head(this.exp.hero).y - 130, text: `負けぐせ ${'♥'.repeat(n)}${'♡'.repeat(Math.max(0, H.max - n))}`, color: '#ff4fa3', size: 22, life: 2.2, wobble: 0.06 });
     this.emit('log', 'girlNote', { text: `${u.name}への負けぐせが、ついてしまった（${n}/${H.max}）……${u.name}の前では、出ちゃいやすい` });
     return n;

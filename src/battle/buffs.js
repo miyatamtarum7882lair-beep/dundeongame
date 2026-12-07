@@ -24,6 +24,9 @@ Object.assign(BUFFS, {
   priestWardLewd: { label: '甘い加護', desc: '吸われる量が減る（甘くささやかれながら）', mult: { drainTaken: B.companions?.castTiers?.priest?.lewd?.drainMul ?? 0.65 } },
   mageMightSweet: { label: '熱の魔法', desc: '与えるダメージが上がる（からだが熱い）', mult: { damage: B.companions?.castTiers?.mage?.sweet?.damageMul ?? 1.35 } },
   mageMightLewd: { label: '口移しの魔力', desc: '与えるダメージが大きく上がる（唇から流しこまれた）', mult: { damage: B.companions?.castTiers?.mage?.lewd?.damageMul ?? 1.5 } },
+  // 誘惑して狩る（2026-12-07。combatHunt.js）。keep：ターンで減らない（約束のお守り）
+  huntIncense: { label: '抑制の香', desc: '女の子が怖がって逃げる・吸われる量が減る', mult: { drainTaken: B.floorThemes?.themes?.huntedNight?.incenseDrain ?? 0.7 } },
+  promiseWard: { label: '約束のお守り', desc: '誘いを断ると、我慢が少し戻る。誘いに乗ると砕ける', mult: {} },
   monkGutsSweet: { label: 'ぎゅっと気合い', desc: '拘束をもっと振りほどきやすくなる', mult: { escapeNeed: B.companions?.castTiers?.monk?.sweet?.escapeMul ?? 0.6 } },
   monkGutsLewd: { label: 'とろける気合い', desc: '拘束をずっと振りほどきやすくなる（からだを押しつけられながら）', mult: { escapeNeed: B.companions?.castTiers?.monk?.lewd?.escapeMul ?? 0.5 } }
 });
@@ -49,7 +52,7 @@ export class BuffManager {
   /** 1ターン経過。失効したバフのIDを返す。 */
   tick() {
     const expired = [];
-    for (const b of this.items) b.turnsLeft -= 1;
+    for (const b of this.items) if (!b.keep) b.turnsLeft -= 1;
     this.items = this.items.filter((b) => {
       if (b.turnsLeft > 0) return true;
       expired.push(b.id);
@@ -77,7 +80,7 @@ export class BuffManager {
       id: b.id,
       label: BUFFS[b.id].label,
       desc: BUFFS[b.id].desc,
-      turnsLeft: b.turnsLeft,
+      turnsLeft: b.keep ? null : b.turnsLeft,
     }));
   }
 
@@ -88,7 +91,7 @@ export class BuffManager {
   restore(list = []) {
     this.items = list
       .filter((b) => BUFFS[b.id] && b.turnsLeft > 0)
-      .map((b) => (b.mult ? { id: b.id, turnsLeft: Math.floor(b.turnsLeft), mult: { ...b.mult } } : { id: b.id, turnsLeft: Math.floor(b.turnsLeft) }));
+      .map((b) => ({ id: b.id, turnsLeft: Math.floor(b.turnsLeft), ...(b.mult ? { mult: { ...b.mult } } : {}), ...(b.keep ? { keep: true } : {}) }));
   }
 
   remove(id) {

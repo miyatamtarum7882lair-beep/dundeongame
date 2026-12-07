@@ -155,6 +155,7 @@ export const fallenTributeMethods = {
       if (ex.map.isVisible(e.tx, e.ty)) {
         const eb = this.body(e);
         this.speak(e, pick(ENEMY_DIALOGUE[e.speciesId]?.sys?.carry));
+        this.emit('se', { id: 'companionPeril', gain: 0.85, params: { k: 0.6 } });   // 2026-12-07：音の足りなかった場面
         this.fx({ type: 'callout', x: eb.x, y: this.head(e).y - 70, text: '献上しに行く♡', color: '#ff7ab8', size: 20, life: 1.8, wobble: 0.05 });
         this.fx({ type: 'burst', x: eb.x, y: eb.y - 30, shapes: ['heart'], colors: ['#ff4fa3', '#ffd6ec', C.ring], count: 10, speed: [30, 90], size: [3, 7], life: 0.9, gravity: -60 });
       }

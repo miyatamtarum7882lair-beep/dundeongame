@@ -64,6 +64,7 @@ function sputter(rig, { start = 0, dur = 0.4, f0 = 95, f1 = 60, gain = 0.3, flut
   depth.gain.value = 0.5;
   const bias = ctx.createConstantSource ? ctx.createConstantSource() : null;
   const env = ctx.createGain();
+  env.gain.value = 0;   // 2026-12-07：始まる前は無音（プチッを防ぐ）
   env.gain.setValueAtTime(0.0001, t);
   env.gain.linearRampToValueAtTime(gain, t + 0.03);
   env.gain.setValueAtTime(gain, t + dur * 0.6);

@@ -76,6 +76,11 @@ export const FLOOR_THEMES = {
   duskRoses: {
     name: '夕暮れの野ばら', color: '#ff9a6b', stages: ['meadow'],
     desc: 'だんだん日が暮れて、見える範囲が狭くなる。濃いほど匂いで見つかり、野ばらの香りも濃くなっていく'
+  },
+  // ---- 誘惑して狩る（2026-12-07。battle/combatHunt.js）----
+  huntedNight: {
+    name: '狩人が狩られる夜', color: '#c58bff',
+    desc: '抑制の香が効いているあいだ、女の子は怖がって逃げる。逃げた先には、通りすがりの誰かが仕掛けた罠。香が切れると、みんな振り返る'
   }
 };
 

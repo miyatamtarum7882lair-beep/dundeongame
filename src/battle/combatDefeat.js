@@ -43,6 +43,8 @@ export const defeatMethods = {
       rpGain: this.lastRpGain ?? 0,
       companions: this.defeatCompanionLosses(),   // さらわれた仲間（2026-12-04）
       ledger: this.ledgerSummary?.() ?? null,   // 奪われたものの明細（2026-12-04。回想の 2 枚目）
+      yielded: this.save.currentRun.yielded ?? 0,           // 自分から身を委ねた回数（2026-12-08。combatYield.js）
+      yieldBacked: this.save.currentRun.yieldBackedTotal ?? 0,   // 迷って引き返した回数
       hints
     };
   },

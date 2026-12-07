@@ -286,6 +286,7 @@ export const companionMethods = {
     this.fx({ type: 'wash', color: '#ff2d6a', alpha: 0.2, mode: 'edge', life: 1.6, inSec: 0.1 });
     this.emit('se', { id: 'warning', gain: 1 });
     this.emit('se', { id: 'deepDrainKiss', delay: 0.3, tx: e.tx, ty: e.ty, gain: 0.8 });
+    this.companionPerilSe(a, 'taken', 1, { delay: 0.1, by: e });   // 仲間の危機（2026-12-07）：連れ去られる声
     if (ex.units.includes(e)) this.later(0.5, () => this.speak(e, pick(final
       ? ['この子は、もうわたしのもの♡ ……さよなら、勇者さま', 'ごちそうさま♡ ……この子、夢の奥で、ずっと可愛がってあげる']
       : ['この子、もらっていくね♡ ……返してほしかったら、追いかけてきて？', 'ふふ、いい子……おうちに連れて帰っちゃお♡', '取り返しに来てね？ ……来られたら、だけど♡'])));
@@ -508,6 +509,37 @@ export const companionMethods = {
     }
   },
 
+  /**
+   * 仲間の危機の音（2026-12-07。core/girlMotifSynth.companionPeril）：kind 'caught' | 'pulse' | 'brink' | 'fall' | 'taken'。
+   *   遠くにいても maxDist マスより遠くには聞こえない（向きはそのまま）。吸っている子の「ちゅるっ」も重ねる
+   */
+  companionPerilSe(a, kind, k, { delay = 0, by = null } = {}) {
+    const PR = this.B.audio?.companionPeril ?? {};
+    const voice = a?.adv?.companion;
+    this.emit('se', { id: 'companionPeril', delay, tx: a.tx, ty: a.ty, gain: PR.gain ?? 1, params: { k, voice, kind }, maxDist: PR.maxDist ?? 3 });
+    const e = by ?? a.adv?.binders?.[0];
+    if (e && (kind === 'pulse' || kind === 'brink')) this.emit('se', { id: 'companionSlurp', delay: delay + 0.25, tx: e.tx, ty: e.ty, gain: 0.8 + 0.4 * k, params: { k }, maxDist: (PR.maxDist ?? 3) + 1 });
+  },
+
+  /** 吸われ続けているあいだ（companionBoundTick から。リアルタイム）：深くなるほど、短い間隔で警報。果てる寸前に一度、強く */
+  companionPerilTick(a, p, dt) {
+    const PR = this.B.audio?.companionPeril ?? {};
+    const st = a.adv;
+    if (p < (PR.from ?? 0.45) || st.rescue) { st.perilT = 0; return; }
+    if (p >= (PR.brinkAt ?? 0.8) && !st.perilBrink) {
+      st.perilBrink = true;
+      st.perilT = PR.everySec ?? 3.4;
+      this.companionPerilSe(a, 'brink', p);
+      return;
+    }
+    st.perilT = (st.perilT ?? 0) - dt;
+    if (st.perilT > 0) return;
+    const from = PR.from ?? 0.45;
+    const u = Math.min(1, (p - from) / Math.max(0.01, 1 - from));
+    st.perilT = (PR.everySec ?? 3.4) - ((PR.everySec ?? 3.4) - (PR.minSec ?? 1.6)) * u;
+    this.companionPerilSe(a, 'pulse', p);
+  },
+
   /** 果てさせられるまでのターン数 */
   companionClimaxTurns() {
     return Math.max(1, CB(this).climaxTurns ?? 50);
@@ -526,13 +558,16 @@ export const companionMethods = {
     st.peakProg = Math.max(st.peakProg ?? 0, prog);
     const kg = this.companionKegare(id) / 100;
     const p = Math.min(1, prog + 0.3 * kg);   // 穢れが濃いほど、先の段へ
+    this.companionPerilTick(a, p, dt);   // 仲間の危機の音（2026-12-07）
     st.moanT = (st.moanT ?? 0.6) - dt;
     if (st.moanT > 0) return;
     const M = CB(this).moan ?? {};
     st.moanT = ((M.slowSec ?? 3.0) - ((M.slowSec ?? 3.0) - (M.fastSec ?? 1.0)) * p) * (0.8 + 0.4 * Math.random());
     const stage = Math.min(3, Math.floor(p * 4));
     const kind = stage === 0 ? (Math.random() < 0.7 ? 'pant' : 'moan') : Math.random() < 0.35 + 0.15 * stage ? 'moan' : 'pant';
-    this.emit('se', { id: 'companionMoan', tx: a.tx, ty: a.ty, gain: (M.gain ?? 0.8) * (0.7 + 0.5 * p), params: { k: p, voice: id, kind } });
+    const PR = this.B.audio?.companionPeril ?? {};
+    const peril = p >= (PR.from ?? 0.45);
+    this.emit('se', { id: 'companionMoan', tx: a.tx, ty: a.ty, gain: (M.gain ?? 0.8) * (0.7 + 0.5 * p) * (peril ? 1 + (PR.moanBoost ?? 0.9) * p : 1), params: { k: p, voice: id, kind }, maxDist: peril ? PR.maxDist ?? 3 : null });   // 危機：大きく・遠くても聞こえる（2026-12-07）
     if (!this.exp.map.isVisible(a.tx, a.ty)) return;
     const witched = id === 'mage' && st.binders.some((b) => this.isWitch(b)) && Math.random() < 0.4;
     const text = st.rescue && Math.random() < 0.35 ? pick(C.lines.ritualMoan) : witched ? pick(C.lines.witchBound) : pick(C.moan?.[stage]);
@@ -919,6 +954,7 @@ export const companionMethods = {
     this.buffs.items = this.buffs.items.filter((b) => !b.id.startsWith('priestWard'));
     const hero = this.exp.hero;
     const hb = this.body(hero);
+    this.emit('se', { id: 'companionPeril', gain: 0.9, params: { k: 0.6 } });   // 2026-12-07：音の足りなかった場面
     this.fx({ type: 'callout', delay: 1.2, x: hb.x, y: this.head(hero).y - 150, text: '僧侶ちゃんの加護を……穢してしまった', color: '#ffe9a8', size: 22, life: 2.4, wobble: 0.04 });
     this.fx({ type: 'ring', delay: 1.2, x: hb.x, y: hb.y - 10, r: 90, squash: 0.55, color: '#ff9fd0', width: 5, alpha: 0.9, life: 0.8 });
     this.later(2.0, () => { if (this.exp.units.includes(a)) { this.emit('anim', { unit: a, tag: 'panic' }); this.companionSay(a, 'wardDefiled'); } });
@@ -1014,6 +1050,8 @@ export const companionMethods = {
     this.emit('se', { id: 'climaxPulse', delay: 0.15, tx: a.tx, ty: a.ty, gain: 0.95 });
     this.emit('se', { id: 'companionMoan', delay: 0.5, tx: a.tx, ty: a.ty, gain: 1.1, params: { k: 1, voice: id, kind: 'moan' } });
     this.emit('se', { id: 'lowMpHeartbeat', delay: 0.4, gain: 0.8 });
+    this.companionPerilSe(a, 'fall', 1, { delay: 0.3, by: e });   // 仲間の危機（2026-12-07）：果てた。遠くても聞こえる
+    st.perilBrink = false;
     if (vis) {
       this.fx({ type: 'wash', color: C.ring, alpha: 0.2, mode: 'edge', life: 1.6, inSec: 0.05 });
       this.fx({ type: 'wash', delay: 0.3, color: '#ff4fa3', alpha: 0.16, mode: 'edge', life: 1.4, inSec: 0.1 });

@@ -21,6 +21,7 @@ export const comboSceneMethods = {
     const S = this.comboScene(combo);
     if (!S) return;
     combo.scene = { n: S.counter?.start ?? 0, a: 0, b: 0 };
+    this.emit('se', { id: 'girlClaim', gain: 1, params: { k: 0.8 } });   // 2026-12-07：音の足りなかった場面
     if (S.edge) this.fx({ type: 'wash', color: S.edge, alpha: 0.18, mode: 'edge', life: 2.6, inSec: 0.4 });
   },
 

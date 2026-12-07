@@ -170,6 +170,7 @@ export const scentMethods = {
     }
     if (joined) {
       const hb = this.body(hero);
+      this.emit('se', { id: 'girlClaim', gain: 0.8, params: { k: 0.5 } });   // 2026-12-07：音の足りなかった場面
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: `目配せして、そろって……♡（${joined + 1}人）`, color: '#ff2d86', size: 24, life: 1.6, wobble: 0.08 });
       this.emit('log', 'packJoin', { n: joined + 1 });
     }

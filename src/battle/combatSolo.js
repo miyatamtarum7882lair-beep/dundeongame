@@ -250,6 +250,7 @@ export const soloMethods = {
     this.emit('log', 'condensedEscape', {});
     const hero = this.exp.hero;
     const hb = this.body(hero);
+    this.emit('se', { id: 'girlMock', gain: 0.8, params: { k: 0.5 } });   // 2026-12-07：音の足りなかった場面
     this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: this.head(hero).y - 100, text: '焦らされたまま、溜まっている……', color: '#ff2d86', size: 22, life: 2.0, rise: 10 });
   },
 

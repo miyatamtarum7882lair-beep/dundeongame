@@ -313,6 +313,7 @@ export const climaxMethods = {
     }
     if (name === 'climaxEnd') {
       this.later?.(0.6, () => this.gearClimaxEnd?.());
+      this.later?.(1.6, () => this.nurseOnClimaxEnd?.());   // 介抱の罠（2026-12-07。combatHunt.js）
       this.later?.(1.0, () => this.exp?.castleClimaxFall?.());   // 淫魔城の上の階：吹き抜けの縁で果てると、落とされる（2026-12-05）
       this.later?.(0.9, () => this.webCoreClimaxEnd?.());   // 完全体の力：戦利品・首輪・貢がせ・余韻の収穫（2026-12-01）   // 付けられ物（2026-12-01）：余韻のあいだに、付けて帰る
       // レアスキル「二度目の目覚め」：1 回の冒険で 1 度だけ、果て終わったとき HP と我慢がすべて戻る（倒れたときは効かない）
@@ -856,6 +857,7 @@ export const climaxMethods = {
       p.stats.encoreCount = (p.stats.encoreCount ?? 0) + 1;
     }
     this.fallSting(answer === 'accept' ? 1 : 0.7);
+    this.emit('se', { id: 'girlMock', gain: 0.9, params: { k: 0.7 } });   // 2026-12-07：音の足りなかった場面
     this.fx({ type: 'wash', color: th.main, alpha: 0.4, mode: 'full', life: 1.4, inSec: 0.1 });
     this.fx({ type: 'callout', x: hb.x, y: hy - 120, text: answer === 'accept' ? '（自分から……もう一回……♡）' : '（答えられないまま、また……）', color: '#ff2d86', size: 26, life: 1.8, rise: 10 });
     this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 10 }, to: this.head(u), shapes: ['heart', 'heart', 'heartLine'], colors: ['#ff2d86', th.main, '#ffd6ec'], count: 26, size: [5, 10], life: 0.8, glow: true });

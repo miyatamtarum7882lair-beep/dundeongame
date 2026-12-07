@@ -120,9 +120,18 @@ export function installGameAudio({ B, combat, exploration, audio, clock, later, 
   }
 
   //   ear（2026-11-29）：'L'・'R'。耳元で、その耳からだけ（真横に振り切り・響きなし・こもらせない）。左右から当たった遠距離攻撃 など
-  combat.on('se', ({ id, tx, ty, pan = null, ear = null, delay = 0, behind = false, gain = 1, ally = false, params = {}, exact = false, clear = false, layered = false }) =>
+  //   maxDist（2026-12-07）：遠くても、このマスより遠くには聞こえない（向きはそのまま。危機の仲間の声など、聞き逃させない音）
+  // 合図の音（2026-12-07）：続けて鳴らない最短の間（捕まった合図が、重ねて何度も鳴ると、形が崩れて覚えられない）
+  const MIN_GAP = { girlClaim: 0.9, girlMock: 0.7, companionPeril: 0.8 };
+  const lastAt = new Map();
+  combat.on('se', ({ id, tx, ty, pan = null, ear = null, delay = 0, behind = false, gain = 1, ally = false, params = {}, exact = false, clear = false, layered = false, maxDist = null }) =>
     later(delay, () => {
       const earAt = ear ? { pan: ear === 'R' ? 1 : -1, vertical: 0, behind: false, dry: true, clear: true, dist: 1, near: 1 } : null;   // 耳元（2026-12-02：立体定位の near）
+      if (MIN_GAP[id]) {
+        const now = performance.now() / 1000;
+        if (now - (lastAt.get(id) ?? -99) < MIN_GAP[id]) return;
+        lastAt.set(id, now);
+      }
       if (id === 'kissLayer') {   // 重ねたキスの音。pan があれば、その耳の側から（耳拘束）
         const at = earAt ?? (pan != null ? { pan, vertical: 0, behind: false } : spatialAudioOptions(tx, ty));
         playKissLayer({ ...at, gain, double: Boolean(params?.double) });
@@ -130,6 +139,7 @@ export function installGameAudio({ B, combat, exploration, audio, clock, later, 
       }
       if (!layered) playSeLayers(id, earAt ? undefined : tx, earAt ? undefined : ty, gain, params);   // 演出の強化：大事な音に、音と揺れ・光を重ねる（data/seLayers.js）
       const position = earAt ?? (pan != null ? { pan, vertical: 0, behind: false } : spatialAudioOptions(tx, ty));   // pan：その耳の側から（遠距離攻撃の残響 など）
+      if (maxDist != null && position.dist != null && position.dist > maxDist) position.dist = maxDist;
       audio.playSE(id, {
         ...position,
         gain,

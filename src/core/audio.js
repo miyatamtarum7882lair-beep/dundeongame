@@ -8,6 +8,7 @@ import { tone, noise, vib, chime, heartbeat } from './synthParts.js';
 import { ENEMY_SYNTH } from './enemySynth.js';
 import { GIRL_ATTACK_SYNTH } from './girlAttackSynth.js';
 import { VISCERAL_SYNTH } from './visceralSynth.js';
+import { GIRL_MOTIF_SYNTH } from './girlMotifSynth.js';
 import { KISS_SE } from '../data/kissSounds.js';
 import { buildSeMaster, makeStereoNoise } from './seMaster.js';
 import { buildGrainBank } from './grainBank.js';
@@ -222,6 +223,7 @@ export const SYNTH = {
     const thump = (at, f0, f1, peak, dur) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
+      gain.gain.value = 0;   // 2026-12-07：始まる前は無音（プチッを防ぐ）
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(f0 * rate, t0 + at);
       osc.frequency.exponentialRampToValueAtTime(f1 * rate, t0 + at + dur);
@@ -263,7 +265,8 @@ export const SYNTH = {
   },
   ...ENEMY_SYNTH,
   ...GIRL_ATTACK_SYNTH,   // 女の子の攻撃の音（2026-12-01 作り直し。同じ名前は、こちらが勝つ）
-  ...VISCERAL_SYNTH       // 2026-12-02：生々しい音（本物の録音の粒・喉・息。core/visceralSynth.js）
+  ...VISCERAL_SYNTH,      // 2026-12-02：生々しい音（本物の録音の粒・喉・息。core/visceralSynth.js）
+  ...GIRL_MOTIF_SYNTH     // 2026-12-07：耳に刻まれる合図（捕まえた・笑い）・仲間の危機・誘惑して狩る（core/girlMotifSynth.js）
 };
 
 function createNoiseBuffer(ctx) {

@@ -259,6 +259,7 @@ export const gimmickMethods = {
     run.gold -= fee;
     const hb = this.body(this.exp.hero);
     this.fx({ type: 'damage', delay: 0.6, x: hb.x, y: this.head(this.exp.hero).y - 60, text: `貢ぎ物 -${fee}G`, style: 'mp', big: true });
+    this.emit('se', { id: 'girlMock', gain: 0.85, params: { k: 0.7 } });   // 2026-12-07：音の足りなかった場面
     this.later(0.8, () => this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 100, text: '城への貢ぎ物、いただきますね♡', color: '#ff6fae', size: 22 }));
     this.emit('log', 'climaxFee', { amount: fee });
     return fee;

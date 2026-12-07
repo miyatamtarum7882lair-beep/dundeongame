@@ -350,6 +350,7 @@ export const lureMethods = {
     const th = this.theme(e);
     this.addLure(e, 'back');
     this.speak(e, pick(BACK_LINES));
+    this.emit('se', { id: 'girlClaim', gain: 0.85, params: { k: 0.6 } });   // 2026-12-07：音の足りなかった場面
     this.fx({ type: 'wash', color: '#ff7ac8', alpha: 0.2, life: 1.3, inSec: 0.15 });
     this.fx({ type: 'shake', power: 1.0 });
     this.fx({ type: 'hearts', x: hb.x, y: hy, count: 22, size: 1.3 });

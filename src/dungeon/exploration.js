@@ -249,6 +249,7 @@ export class Exploration extends Emitter {
     this.combat.mansionFloorStart?.();   // 夢見の屋敷：この階の棟と部屋
     if (!arena) this.combat.castleFloorStart?.();   // 淫魔城：この階の部屋（2026-12-05。combatCastle.js）
     if (!arena && gen.brothel && variant) this.castleLevelSetup(gen, variant);   // 淫魔城：大階段の見張り・落とし穴・城の主の声（2026-12-05 作り直し。ほかの子の配置が済んでから）
+    if (!arena) this.combat.huntFloorLate?.();   // お腹を空かせた子・約束のお守り（2026-12-07。combatHunt.js。役目と仲間がそろってから）
     if (!arena) this.combat.drainSlimeFloor?.();   // 体内のスライム：植えつけた魔女が、次の階にも来る（2026-12-01）
     this.traps = [];   // ずるっこ悪魔ちゃんの罠 { x, y, species, turns, color }
     // 大広間：桃色の霧が漏れていて、入ると甘い香りで MP が回復する代わりに、敵に囲まれる
@@ -1822,6 +1823,17 @@ export class Exploration extends Emitter {
 
     const held = this.heldVector(input);
     this.holdSec = enabled && (held.dx || held.dy) ? this.holdSec + dtSec : 0;
+    // 身を委ねる迷いの最中（2026-12-08。combatYield.js）：動く・攻撃・待つ などを押したら、引き返す。押さなければ、そのまま委ねる
+    if (this.combat.yielding) {
+      const moved = enabled && Boolean(held.dx || held.dy || (this.buffer && this.buffer.kind !== 'interact') || this.travel);
+      this.buffer = null;
+      this.travel = null;
+      if (this.combat.yieldTick(dtSec, moved)) {
+        this.holdSec = 0;
+        this.camera.update(dtSec, this.heroFeet(), this.map);
+        return;
+      }
+    }
 
     if (enabled && this.busySec <= 0) this.tryAct(held);
     this.camera.update(dtSec, this.heroFeet(), this.map);
@@ -2040,7 +2052,7 @@ export class Exploration extends Emitter {
     if (!this.unitAt(hero.tx + dx, hero.ty + dy) && this.combat.stumbleCheck()) return this.doWait();
     // 付けられ物（2026-12-01。combatGear.js）：首輪とリード（離れられない）・太もものガーター（足がもつれる）
     if (!this.unitAt(hero.tx + dx, hero.ty + dy)) {
-      const gear = this.combat.schemeMoveCheck?.() ?? this.combat.trapMoveCheck?.() ?? this.combat.bodyMoveCheck?.() ?? this.combat.gearMoveCheck?.(dx, dy) ?? null;   // ハートの檻（2026-12-01）   // 下敷き（2026-12-01）・付けられ物
+      const gear = this.combat.nurseMoveCheck?.() ?? this.combat.schemeMoveCheck?.() ?? this.combat.trapMoveCheck?.() ?? this.combat.bodyMoveCheck?.() ?? this.combat.gearMoveCheck?.(dx, dy) ?? null;   // ハートの檻（2026-12-01）   // 下敷き（2026-12-01）・付けられ物
       if (gear === 'wait') return this.doWait();
       if (gear === 'block') return false;
     }
@@ -2288,7 +2300,7 @@ export class Exploration extends Emitter {
       return true;
     }
     if (this.onStairs) this.descend();
-    else this.emit('nothing');
+    else if (!this.combat.yieldStartNear?.()) this.emit('nothing');   // 隣の子に、身を委ねる（2026-12-08。combatYield.js）
     return true;
   }
 
@@ -2890,6 +2902,7 @@ export class Exploration extends Emitter {
     //   冒険者から離れてしまい、捕まえた次の番に拘束が解けていた）
     if (e.npcHold && this.huntAdventurer(e, boundPhase)) return;
     if (!boundPhase && this.combat.fakeSosHold?.(e)) return;   // 偽の SOS：印のまわりに隠れて、待っている（2026-12-03）
+    if (!boundPhase && this.combat.huntAct?.(e)) return;   // 誘惑して狩る：逃げる子・看病している子・お腹を空かせた子（2026-12-07。combatHunt.js）
     if (!boundPhase && this.combat.schemeAct?.(e)) return;   // 連携の企み（呼ぶ・作戦会議・追い込み。2026-12-07）
     if (!boundPhase && this.combat.rescueGuardHold?.(e)) return;   // 救出の見張り：主人公が近づくまで、持ち場に（2026-12-03）
     if (this.combat.companionFallenAct?.(e, boundPhase)) return;   // 堕ちた仲間：献上しに行く・奪った力（2026-12-05。combatFallenTribute.js）

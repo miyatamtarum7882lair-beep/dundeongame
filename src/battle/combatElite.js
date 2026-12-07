@@ -343,6 +343,7 @@ export const eliteMethods = {
     if (eliteHas(e, 'veil') && !e.elite.veilUsed) {
       e.elite.veilUsed = true;
       const b = this.body(e);
+      this.emit('se', { id: 'girlMock', gain: 0.7, params: { k: 0.2 } });   // 2026-12-07：音の足りなかった場面
       this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 34, text: 'ふわっ……♡ 残念', color: '#ffd36b', size: 20, life: 1.2 });
       this.fx({ type: 'ring', x: b.x, y: b.y - 20, r: 50, color: '#ffe9b0', width: 4, fill: true, alpha: 0.4, life: 0.5 });
       return true;

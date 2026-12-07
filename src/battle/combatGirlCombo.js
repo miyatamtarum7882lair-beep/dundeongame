@@ -329,6 +329,7 @@ export const girlComboMethods = {
     this.exp.comboCage = { owners: units.map((u) => u.id), drain: f.drain, x: hero.tx, y: hero.ty, r: R, name: combo.def?.name };
     const hb = this.body(hero);
     this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 90 * R, color: this.theme(units[0]).main, width: 8, alpha: 0.95, life: 1.0 });
+    this.emit('se', { id: 'girlClaim', gain: 0.9, params: { k: 0.7 } });   // 2026-12-07：音の足りなかった場面
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 140, text: `ハートの檻（${n} マス・硬さ ${f.hp}）……中にいるあいだ、毎ターン吸われる`, color: this.theme(units[0]).main, size: 20, life: 2.0 });
   },
 
@@ -396,6 +397,7 @@ export const girlComboMethods = {
       this.escapeInvulnTurns = 0;
       this.speak(next, 'はい、交代♡ ……逃がさないわよ');
       const hb = this.body(hero);
+      this.emit('se', { id: 'girlMock', gain: 0.75, params: { k: 0.4 } });   // 2026-12-07：音の足りなかった場面
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 140, text: '交代搾り……抜けた瞬間、すぐに捕まった', color: this.theme(next).main, size: 22, life: 1.8, wobble: 0.06 });
       this.startBound(next, skill, true, { answer: 'unite', drainMul: this.B.unite.bindDrainMul });
       if (this.bound) this.bound.combo = { ...cb, relayed: (cb.relayed ?? 0) + 1, chantT: this.B.combo.chantFirstSec, count: 0 };
@@ -509,6 +511,7 @@ export const girlComboMethods = {
     u.tx = c.x; u.ty = c.y; u.fromX = c.x; u.fromY = c.y;
     u.setDir?.(hero.tx - u.tx, hero.ty - u.ty);
     const hb = this.body(hero);
+    this.emit('se', { id: 'girlClaim', gain: 0.85, params: { k: 0.6 } });   // 2026-12-07：音の足りなかった場面
     this.fx?.({ type: 'callout', delay: 0.05, x: hb.x, y: this.head(hero).y - 140, text: c.back > 0 ? '後ろから、すべりこんで……♡' : 'すきまから、もう一人……♡', color: '#ff9fd0', size: 20, life: 1.4 });
     if (lead && Math.random() < 0.5) this.later?.(0.3, () => { if (ex.units.includes(u)) this.speak(u, 'せまいから、逃げられないね♡'); });
     return true;

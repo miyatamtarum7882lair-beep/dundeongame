@@ -337,4 +337,18 @@ export const SE_TABLE = {
   stepWood: { synth: 'stepWood', gain: 0.75, spatial: false },
   stepFlesh: { synth: 'stepFlesh', gain: 0.75, spatial: false },
   stepGrate: { synth: 'stepGrate', gain: 0.75, spatial: false },
+  // 2026-12-07：耳に刻まれる合図・仲間の危機・誘惑して狩る（core/girlMotifSynth.js）
+  grow: { synth: 'grow', gain: 0.9, spatial: true },                           // 敵が強くなった（仲間の力を奪った など。前は表に無く、鳴っていなかった）
+  girlClaim: { synth: 'girlClaim', gain: 1.0, spatial: true, maxSame: 1 },     // 「捕まえた♡」の合図（いつも同じ形）
+  girlMock: { synth: 'girlMock', gain: 0.95, spatial: true, maxSame: 2 },      // くすくす（自分から負けた・しくじった）
+  incenseHuff: { synth: 'incenseHuff', gain: 0.9, spatial: false },            // 抑制の香
+  snareSnap: { synth: 'snareSnap', gain: 1.0, spatial: false },                // 通りすがりの罠
+  huntTurnback: { synth: 'huntTurnback', gain: 1.0, spatial: false },          // 香が切れた
+  girlLie: { synth: 'girlLie', gain: 1.0, spatial: true },                     // 降参のふり：抱きついて、あはっ
+  nurseCoo: { synth: 'nurseCoo', gain: 0.9, spatial: true },                   // 看病
+  hungryAwake: { synth: 'hungryAwake', gain: 1.0, spatial: true },             // お腹を空かせた子が目覚める
+  promiseGive: { synth: 'promiseGive', gain: 0.85, spatial: false },           // 約束のお守り
+  promiseShatter: { synth: 'promiseShatter', gain: 1.0, spatial: false },      // 約束が砕ける
+  companionPeril: { synth: 'companionPeril', gain: 1.0, spatial: true, maxSame: 2, clear: true },   // 仲間の危機（こもらせない）
+  companionSlurp: { synth: 'companionSlurp', gain: 0.9, spatial: true, maxSame: 2 }                 // 仲間を吸う子の、ちゅるっ
 };

@@ -265,6 +265,7 @@ export const bindPulseMethods = {
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const label = w.sides >= 3 ? '行き止まり' : w.sides === 2 ? '壁の隅' : '壁際';
+    this.emit('se', { id: 'girlClaim', gain: 0.9, params: { k: 0.6 } });   // 2026-12-07：音の足りなかった場面
     this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: this.head(hero).y - 120, text: `${label}で、逃げ場がない……♡　吸われる量 ×${w.mul.toFixed(2)}`, color: '#ff7ac8', size: 20, life: 2.0, wobble: 0.06 });
     this.fx({ type: 'wash', delay: 0.5, color: '#ff4fa3', alpha: 0.1, mode: 'edge', life: 1.4, inSec: 0.2 });
     this.later(0.9, () => { if (this.bound) this.speak(e, w.sides >= 2 ? 'ふふ、壁に追い詰めちゃった♡ ……ここなら、ひとりで独り占め' : '壁があると、ぎゅーって押し付けやすいね♡'); });

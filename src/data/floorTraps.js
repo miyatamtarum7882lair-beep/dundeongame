@@ -29,9 +29,12 @@ export const FLOOR_TRAPS = {
   summonCircle: { event: true, label: '召喚陣', icon: '陣', color: '#ff4fa3', text: '召喚陣が光った……どこかに、女の子が呼ばれた' },
   warp: { event: true, label: '誘いの転移陣', icon: '転', color: '#c58bff', text: '足もとが光って……気づくと、女の子のすぐそばに' },
   mimicChest: { event: true, label: '怪しい宝箱', icon: '箱', color: '#ffd36b', text: '宝箱を開けたら……中から女の子が！' },
-  lostGirl: { event: true, label: '迷子の女の子', icon: '迷', color: '#ff9fd0', text: '物陰から、女の子が飛びついてきた' }
+  lostGirl: { event: true, label: '迷子の女の子', icon: '迷', color: '#ff9fd0', text: '物陰から、女の子が飛びついてきた' },
+
+  // ---- 特別な階だけ（ふつうの階には出ない。special） ----
+  snare: { special: true, label: '通りすがりの罠', icon: '縄', color: '#c58bff', text: '足もとの縄が跳ね上がった……通りすがりの誰かが仕掛けた罠だ' }   // 狩人が狩られる夜（2026-12-07。combatHunt.js）
 };
 
-export const FLOOR_TRAP_IDS = Object.keys(FLOOR_TRAPS);
+export const FLOOR_TRAP_IDS = Object.keys(FLOOR_TRAPS).filter((id) => !FLOOR_TRAPS[id].special);
 export const GOOD_TRAP_IDS = FLOOR_TRAP_IDS.filter((id) => FLOOR_TRAPS[id].good);
 export const BAD_TRAP_IDS = FLOOR_TRAP_IDS.filter((id) => !FLOOR_TRAPS[id].good);

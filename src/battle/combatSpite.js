@@ -103,6 +103,7 @@ export const spiteMethods = {
       this.herdSaidKey = key;
       const g = girls[0];
       const hb = this.body(hero);
+      this.emit('se', { id: 'girlMock', gain: 0.7, params: { k: 0.3 } });   // 2026-12-07：音の足りなかった場面
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: '追い込まれている……', color: '#ff9fd0', size: 20, life: 1.8 });
       this.later(0.3, () => { if (this.exp.units.includes(g)) this.speak(g, pick(HERD_LINES)); });
       this.emit('log', 'girlNote', { text: '女の子たちが、逃げ場の無いほうへ追い込もうとしている（反対側へ回り込んでくる）' });

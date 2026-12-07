@@ -168,6 +168,7 @@ export const floorTrapMethods = {
         if (n) this.emit('log', 'girlNote', { text: `鈴の音で、${n} 人の女の子に居場所を知られた` });
         break;
       }
+      case 'snare': this.huntSnareTrigger?.(t); break;   // 通りすがりの罠（狩人が狩られる夜。combatHunt.js）
       case 'pitfall': status('pinned', T.pitTurns); this.lureNearest(2); break;
       case 'heartShackle': status('pinned', 1); this.callNearest(T.shackleSteps); break;
       case 'mirrorHall': status('weakExposed', T.exposeTurns); break;

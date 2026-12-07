@@ -228,6 +228,7 @@ export const companionEventMethods = {
     this.later(t + 2.0, () => { if (ex.units.includes(a)) this.speak(a, pick(CAMP_LINES[id]?.raided)); });
     this.later(t + 2.4, () => {
       const hb = this.body(hero);
+      this.emit('se', { id: 'companionPeril', gain: 1, params: { k: 0.7 } });   // 2026-12-07：音の足りなかった場面
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 130, text: `夜中……となりで、${C.name}が……`, color: C.ring, size: 22, life: 2.6, wobble: 0.05 });
     });
     this.emit('log', 'girlNote', { text: `夜中、${raider.name}が忍び寄って、となりで眠る${C.name}を吸いはじめた……勇者さまは、眠っていて起きられない（${E.sleepTurns ?? 2} ターン）` });
@@ -361,6 +362,7 @@ export const companionEventMethods = {
     const turns = E.watchTurns ?? 3;
     this.handleEvents(this.conditions.addStatus('pinned', turns), m, null);
     const hb = this.body(hero);
+    this.emit('se', { id: 'companionPeril', gain: 1, params: { k: 0.9 } });   // 2026-12-07：音の足りなかった場面
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 130, text: `目が、離せない……（${turns} ターン）`, color: '#ff7ab8', size: 21, life: 2.4, wobble: 0.04 });
     for (let i = 0; i < turns; i++) {
       this.later(0.9 + i * 1.7, () => {

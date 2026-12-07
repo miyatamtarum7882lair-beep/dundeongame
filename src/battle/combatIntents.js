@@ -297,6 +297,7 @@ export const intentPlusMethods = {
       }
       const th = this.theme(e);
       this.fx({ type: 'flow', from, to: this.body(e), shape: 'streak', colors: [th.main, th.glow], count: 18, life: 0.25, spanSec: 0.12, arc: 0, wobble: 10, size: [8, 14], glow: true });
+      this.emit('se', { id: 'missWhoosh', gain: 0.9 });   // 2026-12-07：音の足りなかった場面
       this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 30, text: 'きゃっ……！？', color: th.main, size: 22, life: 1.2 });
       e.stunTurns = Math.max(e.stunTurns ?? 0, this.B.intentPlus.chargeLine.whiffStun);
       this.emit('log', 'chargeWhiff', { name: e.name, skill: this.skillLabel(skillId, e) });

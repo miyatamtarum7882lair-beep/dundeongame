@@ -75,6 +75,7 @@ export function grains(rig, { src = 'kiss', at = 'onset', start = 0, dur = 0.1, 
     srcNode.buffer = a.buffer;
     srcNode.playbackRate.value = pr;
     const g = ctx.createGain();
+    g.gain.value = 0;   // 2026-12-07：始まる前は無音（プチッを防ぐ）
     const peak = gain * (0.7 + 0.5 * Math.random()) / Math.max(0.2, a.peak * 3);   // 録音の大きさをそろえる
     const atk = Math.min(0.004, L * 0.15);
     g.gain.setValueAtTime(0, t);

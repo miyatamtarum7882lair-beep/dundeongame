@@ -562,6 +562,7 @@ export const spillMethods = {
     const boost = (bound.spill.boost = this.spillBindBoost(e));
     if (boost.k >= 0.3) this.fx({ type: 'callout', delay: 0.9, x: hb.x, y: this.head(hero).y - 120, text: `ウェブで強くなったこぼれ拘束（${boost.laps ? `${boost.laps} 周・` : ''}こぼれる量 +${boost.webN}）`, color: this.theme(e).main, size: 17, life: 2.2 });
     if (boost.wall) {
+      this.emit('se', { id: 'girlClaim', gain: 0.9, params: { k: 0.7 } });   // 2026-12-07：音の足りなかった場面
       this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: this.head(hero).y - 185, text: '壁に押しつけられて……逃げ場もなく、こぼれていく', color: '#ff4fa3', size: 24, life: 2.4, wobble: 0.1 });
       this.fx({ type: 'shake', delay: 0.5, power: 1.2 });
       this.fx({ type: 'wash', delay: 0.5, color: '#ff4fa3', alpha: 0.25, mode: 'edge', life: 1.4, inSec: 0.05 });
@@ -617,6 +618,7 @@ export const spillMethods = {
     if (small && !sp.smallSeen) {
       sp.smallSeen = true;
       const hb = this.body(this.exp.hero);
+      this.emit('se', { id: 'girlClaim', gain: 0.9, params: { k: 0.8 } });   // 2026-12-07：音の足りなかった場面
       this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: this.head(this.exp.hero).y - 175, text: '小さな体じゃ、こらえられない……ぜんぶ、こぼれていく', color: '#b48cff', size: 24, life: 2.4, wobble: 0.1 });
       this.fx({ type: 'wash', color: '#b48cff', alpha: 0.22, mode: 'edge', life: 1.6, inSec: 0.1 });
       this.fx({ type: 'shake', power: 1 });
@@ -844,6 +846,7 @@ export const spillMethods = {
     const ticks = Math.ceil(pool.length / H.perTick);
     const hero = this.exp.hero;
     const hb = this.body(hero);
+    this.emit('se', { id: 'girlMock', gain: 0.85, params: { k: 0.6 } });   // 2026-12-07：音の足りなかった場面
     this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(hero).y - 160, text: `まき散らした経験値を、${girls.length} 人が回収していく……`, color: '#ff7ab8', size: 22, life: 2.4, wobble: 0.05 });
     this.emit('log', 'girlNote', { text: `倒れたまわりで、まき散らした経験値（${pool.length} つ）を、${girls.map((u) => u.name).join('・')}が回収していく……` });
     let k = 0;

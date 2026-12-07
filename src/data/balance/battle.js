@@ -693,11 +693,28 @@ export const BATTLE = {
     }
   },
   // ユナイト攻撃（絆を結んだ二人の連携）
+  // 誘惑して狩る（2026-12-07。data/huntTricks.js・battle/combatHunt.js）。数値は仮
+  //   surrender（降参のふり）：HP が hpAt 以下で、逃げ場のない子（狩人が狩られる夜の、逃げている子は HP に関係なく）が chance で降参する（1 人 1 回・1 つの階で perFloor 回）。
+  //     見逃すと、抱きつかれる（吸われる量 ×drainMul）。堕ち度 fall
+  //   nurse（介抱の罠）：果て終わったとき chance で、range マス以内の子が看病に来る（1 つの階で 1 回）。休むたびに 我慢 +mpHeal・HP +hpHeal・堕ち度 fall。maxTurns 休むと、お礼に捕まる
+  //   hungry（お腹を空かせた子）：階の始めに chance で 1 人。HP ×hpMul・攻撃しない。隣で askEvery ターンごとにねだる（asks 回まで）。
+  //     分けると 経験値（その階の必要経験値の expPct）を渡し、その子は Lv +awakeLevels・強さ ×awakeBoost の狩人になる。堕ち度 fall
+  //   promise（約束のお守り）：仲間がいれば、冒険の最初の階でくれる（1 回の冒険で 1 回）。断るたびに 我慢 +resistMp。乗ると砕けて、仲間の穢れ +kegare・堕ち度 fall
+  // 身を委ねる（2026-12-08。battle/combatYield.js）：隣の子に E。hesitateSec 秒（実時間）迷って、動かなければ委ねる（拘束・誘惑に乗ったのと同じ代償）。
+  //   2 回目からの迷いは againMul 倍の短さ。委ねると 堕ち度 +（fallExtra ＋ perBack × このランで引き返した回数（backCap まで））× fall.selfPts。
+  //   引き返すと 我慢 -最大の backMp
+  yieldTo: { enabled: true, hesitateSec: 2.4, againMul: 0.8, fallExtra: 0.5, perBack: 0.5, backCap: 4, backMp: 0.03 },
+  huntTricks: {
+    surrender: { hpAt: 0.35, chance: 0.4, perFloor: 2, drainMul: 1.4, fall: 0.8 },
+    nurse: { chance: 0.35, range: 6, mpHeal: 0.06, hpHeal: 0.04, fall: 0.25, maxTurns: 5, drainMul: 1.3 },
+    hungry: { chance: 0.3, hpMul: 0.5, askEvery: 4, asks: 3, expPct: 0.12, awakeLevels: 8, awakeBoost: 1.35, fall: 0.7 },
+    promise: { resistMp: 0.04, kegare: 25, fall: 1.2 }
+  },
   // 特別な階（data/floorThemes.js・battle/combatFloor.js）。chanceByFloor：何階目に、どれくらいの確率でなるか。weights：種類の出やすさ
   floorThemes: {
     enabled: true,
     chanceByFloor: [0.25, 0.45, 0.5],
-    weights: { kissRain: 1.2, maidManor: 1, bunnyCasino: 1, comboTrial: 1, edgeCorridor: 1, darkness: 1, attrFloor: 1, bigHall: 1, lureFloor: 1, backCorridor: 1, dojo: 1, teaParty: 1.5, harvestFest: 1.5, duskRoses: 1.5 },
+    weights: { kissRain: 1.2, maidManor: 1, bunnyCasino: 1, comboTrial: 1, edgeCorridor: 1, darkness: 1, attrFloor: 1, bigHall: 1, lureFloor: 1, backCorridor: 1, dojo: 1, teaParty: 1.5, harvestFest: 1.5, duskRoses: 1.5, huntedNight: 1.2 },
     themes: {
       maidManor: { comboMul: 2.5, chiefLevel: 6, chiefHpMul: 1.8, dungeon: { enemiesPerFloor: { min: 5, max: 7, perFloor: 1 }, packSize: { min: 2, max: 3 } } },
       kissRain: { shotEveryMul: 0.85 },   // 投げキッスの雨（2026-11-29）：遠距離攻撃の間隔 ×shotEveryMul
@@ -727,7 +744,10 @@ export const BATTLE = {
       harvestFest: { crownMul: 1.25, bellEvery: 12, bellR: 14, taunt: 0.6, winPoints: { charm: 3, cruel: 3, tease: 3 } },
       // 夕暮れの野ばら：turns ターンで日が沈む（視界がふだん → minFov）。匂い：smellBase + 濃さ × smellPerDensity マス（最大 smellMax。日が沈むほど遠く）。
       //   花を踏んだときの濃さ ×(1 + roseMul × 日の傾き)
-      duskRoses: { turns: 60, minFov: 3, smellBase: 2, smellPerDensity: 0.01, smellMax: 12, roseMul: 2 }
+      duskRoses: { turns: 60, minFov: 3, smellBase: 2, smellPerDensity: 0.01, smellMax: 12, roseMul: 2 },
+      // 狩人が狩られる夜（2026-12-07。battle/combatHunt.js）：抑制の香 incenseTurns ターン（吸われる量 ×incenseDrain）。逃げる子は fleeRange マス以内なら逃げ、主人公が lureRange マス以内に追ってくると罠のほうへ誘う。
+      //   罠（通りすがりの罠）snares 個：踏むと snareTurns ターン動けず、callRange マス以内の子が仕返しに来る。香が切れると、みんな振り返って強くなる（×expireBoost）
+      huntedNight: { incenseTurns: 30, incenseDrain: 0.7, fleeRange: 6, lureRange: 4, snares: 6, snareTurns: 4, callRange: 10, expireBoost: 1.2, revealRange: 1 }
     }
   },
   // 組み合わせ技（battle/combatCombo.js・data/comboSkills.js）：ユナイト攻撃の代わり。必殺技と同じくらいの演出と効果

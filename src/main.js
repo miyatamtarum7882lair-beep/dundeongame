@@ -43,6 +43,7 @@ import { EncoreShowView } from './ui/encoreShowView.js';
 import { openEnemyInspect } from './ui/enemyInspect.js';
 import { getSoftness, softHearts, softnessTier } from './battle/softness.js';
 import { openDreamView } from './ui/dreamView.js';
+import { withSpriteFallback } from './ui/girlArt.js';
 import { openStageClearView } from './ui/stageClearView.js';
 import { themeOf } from './data/enemyThemes.js';
 import { applyDream } from './battle/dream.js';
@@ -534,7 +535,7 @@ function refreshCorruption() {
 // 敗北の回想。表示中はゲームの時計を止める
 const recapView = new DefeatRecapView({
   fontFamily: B.ui.fontFamily,
-  loadPortrait: loadEnemyPortrait,
+  loadPortrait: withSpriteFallback(loadEnemyPortrait),   // 一枚絵が無い子は、ドット絵で（2026-12-08）
   onClose: () => {
     clock.resume('recap');
     effects.liftBlackout();   // 回想を閉じたら、暗転が明ける
@@ -565,6 +566,7 @@ function spatialAudioOptions(tx, ty) {
 // 吸った数字（drain：吸った子）：その子のチャームポイントの絵が出ていれば、ドット絵（主人公の頭の上）ではなく、絵の上に（2026-11-23）
 //   絵は数字より少し遅れて出ることがあるので、数字が出る瞬間に場所を決める
 combat.on('fx', (e) => {
+  if (bindQuietDrops(e)) return;   // 拘束中・絶頂中の小さな数字（2026-12-08）
   if (e.type === 'damage' && e.drain != null) {
     later(e.delay ?? 0, () => {
       const p = charmAnchorWorld(e.drain, String(e.text ?? '').startsWith('EXP'));
@@ -1437,6 +1439,11 @@ function enterStage(stageId = 'dungeon') {
   const h0 = save.currentRun.hero;
   // その冒険だけのもの（技能・スキルの枠とクールダウン・寄り道・誘いの記憶・装身具・追ってくる子）は、入るたびに最初から。スキルは入ったあとで、また 1 つ手に入る
   save.currentRun.kills = 0;
+  // 身を委ねる（2026-12-08）：このランで委ねた・迷って引き返した回数
+  save.currentRun.yielded = 0;
+  save.currentRun.yieldBacked = 0;
+  save.currentRun.yieldBackedTotal = 0;
+  save.currentRun.yieldHinted = false;
   save.currentRun.runSkills = {};
   save.currentRun.runSkillOffer = null;
   save.currentRun.runSkillOfferTitle = null;
@@ -1639,6 +1646,27 @@ exploration.on('baseInteract', (u) => {
 
 // ---- 敗北のあと：回想 → 夢 → 拠点 ----
 let pendingAfterDefeat = null;   // { raceId }
+// ---- 拘束中・絶頂中は、あの子の顔を見せる（2026-12-08。balance/display.js bindQuiet）----
+//   拘束している子（絶頂中はみんな）の名札を消し、小さな数字のポップアップを出さない
+function bindQuietMode() {
+  const Q = B.bindQuiet;
+  if (!Q?.enabled || titleActive) return null;
+  if (combat.climax?.isClimax?.()) return 'climax';
+  if (combat.bound) return 'bound';
+  return null;
+}
+function bindQuietHidesLabel(u) {
+  const mode = bindQuietMode();
+  if (!mode) return false;
+  const Q = B.bindQuiet;
+  if (mode === 'climax' && Q.hideAllInClimax) return true;
+  return Boolean(Q.hideBinderLabels && combat.bound?.binders?.some((b) => b.unit === u));
+}
+function bindQuietDrops(e) {
+  if (e?.type !== 'damage' || e.big || !bindQuietMode()) return false;
+  return (B.bindQuiet.dropStyles ?? []).includes(e.style);
+}
+
 function showDefeatDream() {
   const after = pendingAfterDefeat;
   pendingAfterDefeat = null;
@@ -1652,7 +1680,7 @@ function showDefeatDream() {
   openDreamView({
     name: ENEMIES_BY_ID[raceId].name,
     theme: themeOf(raceId),
-    portrait: loadEnemyPortrait(raceId),
+    portrait: withSpriteFallback(loadEnemyPortrait)(raceId),   // 一枚絵が無い子は、ドット絵で（2026-12-08）
     fontFamily: B.ui.fontFamily,
     playSe: (id) => audio.playSE(id),
     onChoose: (choice) => {
@@ -2154,7 +2182,7 @@ function render() {
   world.drawPickups(gHires);
   world.drawFloorTraps(gHires);   // 見えている床のトラップ（罠見の水晶）
   drainFx.drawEdge(gHires);
-  drawEnemyLabels(gHires, dungeonView, save.persistent, B, clock.time, (u) => combat.hitsToKill(u), (u) => combat.touchRateFor(u), (u) => combat.dirTagOf?.(u), (u) => combat.bodyTagOf?.(u), (u) => combat.comboTagLive?.(u) ?? null);
+  drawEnemyLabels(gHires, dungeonView, save.persistent, B, clock.time, (u) => combat.hitsToKill(u), (u) => combat.touchRateFor(u), (u) => combat.dirTagOf?.(u), (u) => combat.bodyTagOf?.(u), (u) => combat.comboTagLive?.(u) ?? null, bindQuietHidesLabel);
   drawAdventurerLabels(gHires, dungeonView, B, clock.time);
   // 永続デバフの欄は、見せつけ・こすり合わせ・一枚絵より後ろ（それらを隠さない）
   {

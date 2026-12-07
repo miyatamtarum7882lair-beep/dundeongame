@@ -172,6 +172,7 @@ export const teaseMethods = {
     if (res?.lost > 0) this.gainDrainExperience(host, res.lost);
     const hb = this.body(this.exp.hero);
     const mul = Math.max(PLEDGE.floor, 1 - PLEDGE.per * this.p.pledges[host.speciesId]);
+    this.emit('se', { id: 'girlMock', gain: 0.85, params: { k: 0.6 } });   // 2026-12-07：音の足りなかった場面
     this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(this.exp.hero).y - 120, text: `約束：${ENEMIES_BY_ID[host.speciesId]?.name ?? host.name}への攻撃 ×${mul.toFixed(2)}（ずっと）`, color: '#ff4fa3', size: 20, life: 2.6 });
     this.emit('log', 'girlNote', { text: `${host.name}と約束してしまった。もう、あの子たちを、まともに叩けない（攻撃 ×${mul.toFixed(2)}）` });
     this.emit('persist');
@@ -345,6 +346,7 @@ export const teaseMethods = {
     host.hp = host.maxHp;   // 元気になる
     this.skillSay(host, answer === 'timeout' ? KEPT.timeoutLine : KEPT.acceptLine, 3);
     const hb = this.body(this.exp.hero);
+    this.emit('se', { id: 'girlMock', gain: 0.9, params: { k: 0.8 } });   // 2026-12-07：音の足りなかった場面
     this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(this.exp.hero).y - 120, text: `自分から、負けにいった……（${host.name}に飼われる）`, color: this.theme(host).main, size: 20, life: 2.6 });
     this.emit('log', 'girlNote', { text: `本当は勝っていたのに、自分から${host.name}に負けにいった。この冒険のあいだ、あの子たちに飼われる（吸われる量 ×${KEPT.keptMul}）` });
     this.later?.(0.6, () => {

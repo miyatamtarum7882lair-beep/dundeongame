@@ -1,6 +1,7 @@
 // File: src/ui/dreamView.js
 // 敗北後の夢（画面）。甘い霧の中に、負かした子の一枚絵と台詞。三択を選ぶと返事をして、目が覚める。
 import { DREAM_CHOICES, DREAM_INTRO } from '../battle/dream.js';
+import { isSpriteArt } from './girlArt.js';
 
 const PINK = '#ff4fa3';
 
@@ -54,8 +55,20 @@ export function openDreamView(o) {
     const g = art.getContext('2d');
     const iw = img.naturalWidth || img.width;
     const ih = img.naturalHeight || img.height;
-    const s = Math.max(300 / iw, 420 / ih);
-    g.drawImage(img, (300 - iw * s) / 2, 0, iw * s, ih * s);
+    if (isSpriteArt(img)) {
+      // ドット絵（一枚絵の無い子。2026-12-08：前は枠が真っ暗だった）：ぼかさず、足元から立たせて、後ろに光
+      const glow = g.createRadialGradient(150, 250, 20, 150, 250, 220);
+      glow.addColorStop(0, `${o.theme.main}88`);
+      glow.addColorStop(1, 'rgba(32, 8, 24, 0)');
+      g.fillStyle = glow;
+      g.fillRect(0, 0, 300, 420);
+      const s = Math.min(280 / iw, 400 / ih);
+      g.imageSmoothingEnabled = false;
+      g.drawImage(img, (300 - iw * s) / 2, 420 - ih * s - 6, iw * s, ih * s);
+    } else {
+      const s = Math.max(300 / iw, 420 / ih);
+      g.drawImage(img, (300 - iw * s) / 2, 0, iw * s, ih * s);
+    }
     const mist = g.createRadialGradient(150, 210, 60, 150, 210, 260);
     mist.addColorStop(0, 'rgba(255, 180, 220, 0)');
     mist.addColorStop(1, 'rgba(255, 120, 190, 0.45)');
