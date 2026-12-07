@@ -11,7 +11,7 @@ import { comboRateFor, comboMaxFor, touchChanceAdd, killHealRate, heroWeapon, at
 import { TOUCH_GEAR_LINES, attackTag } from './combatShared.js';
 import { canStep, chebyshev } from '../dungeon/gridMath.js';
 import { hasAbility } from './combatAdventurer.js';
-import { heroAttackUpMul } from './heroUps.js';
+import { heroAttackUpMul, heroKeyBladeCrit } from './heroUps.js';
 
 import { rareOn } from './rareSkill.js';
 import { pamperHealMul } from './girls/stage3/pamperOnee.js';
@@ -81,7 +81,8 @@ export const heroMethods = {
     const wall = damageTakenMul(this, enemy) * this.charmBurnMul(enemy) * (countered ? B.counter.damageMul : 1) * (w10?.mul ?? 1);   // エリート・鉄壁・守護・目に焼き付いた子など
     // 肉球ミトン：触れてしまっても、いくらかのダメージは入る（手袋や指絡めで触れたときは入らない）
     const touchHit = touched && !touchGear && weapon === 'fist' ? rel.touchDamage : 0;
-    const dmg = dodged || (touched && !touchHit) ? 0 : Math.max(1, Math.round(power * this.eco.attackMul() * this.buffs.mult('damage') * wall * (this.heroGimmickAttackMul?.() ?? 1) * (touched ? touchHit : 1)));   // スキル「集中」「気合」
+    const crit = !dodged && !touched && heroKeyBladeCrit(p, B);   // 深層の要石「勇者の覚醒」（2026-12-07）
+    const dmg = dodged || (touched && !touchHit) ? 0 : Math.max(1, Math.round((crit ? B.heroWebDeep?.bladeMul ?? 2 : 1) * power * this.eco.attackMul() * this.buffs.mult('damage') * wall * (this.heroGimmickAttackMul?.() ?? 1) * (touched ? touchHit : 1)));   // スキル「集中」「気合」
     enemy.hp = Math.max(0, enemy.hp - dmg);
     this.onEnemyDamaged(enemy, dmg);   // 溜め・呼ぶ・おめかしは、崩れる
     this.bonds.interrupt(enemy);
@@ -106,7 +107,7 @@ export const heroMethods = {
     const td = weapon === 'bow' || weapon === 'staff' ? d + 0.24 : d + 0.06;
     if (touched) this.fx({ type: 'damage', delay: td, x: b.x, y: this.head(enemy).y, text: 'ふにっ♡', style: 'mp' });
     else if (dodged) this.fx({ type: 'damage', delay: td, x: b.x, y: this.head(enemy).y, text: pleaded ? 'お願い♡' : pressed ? 'むにゅっ♡' : w10?.kawarimi ? '丸太♡' : 'ひらり♡', style: pressed ? 'mp' : 'heal' });
-    else this.fx({ type: 'damage', delay: td, x: b.x, y: this.head(enemy).y, text: String(dmg), style: 'enemy' });
+    else this.fx({ type: 'damage', delay: td, x: b.x, y: this.head(enemy).y, text: crit ? `会心 ${dmg}` : String(dmg), style: 'enemy', big: crit });
     if (!splash) {
       const se = { sword: 'slash', spear: 'slash', fist: 'thud', bow: 'bowShot', staff: 'staffShot' }[weapon] ?? 'slash';
       this.emit('se', { id: se, tx: enemy.tx, ty: enemy.ty, delay: d });

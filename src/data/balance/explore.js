@@ -264,13 +264,14 @@ export const EXPLORE = {
         width: 72,         // 2026-12-05 作り直し：広い城（上の階と下の階は、同じ大きさ。落ちた所の真下へ）
         height: 52,
         floorsPerDungeon: 10,   // 6 階層・10 枚（data/brothelFloors.js の CASTLE_FLOOR_ORDER）
-        hpPerFloor: 0.12,
+        hpPerFloor: 0.08,       // 2026-12-06：0.12 → 0.08
+        hpMul: 0.7,             // 2026-12-06：女の子の HP を、ステージ全体で ×0.7
         fovRadius: 7,
         corridorWidth: { min: 2, max: 3 },
         extraCorridorRate: 0.35,
-        enemiesPerFloor: { min: 4, max: 6, perFloor: 0.3 },
+        enemiesPerFloor: { min: 2, max: 4, perFloor: 0.15 },   // 2026-12-06：4〜6（+0.3/階）→ 2〜4（+0.15/階）
         packSize: { min: 1, max: 2 },
-        reinforce: { everyTurns: 36, maxEnemies: 10, minPathDist: 10 },
+        reinforce: { everyTurns: 60, maxEnemies: 6, minPathDist: 10 },   // 2026-12-06：36 ターンごと・10 体まで → 60 ターンごと・6 体まで
         aggroRange: 10
       },
       climaxFee: 0.25,           // お代：果てるたびに、持っているお金のこれだけ
@@ -282,7 +283,7 @@ export const EXPLORE = {
       // 呼び鈴：鳴らすと近くの子が来る（noise マス）。代わりに、ボーイさんがお世話してくれる：MP 回復・チップ（tip × 階）・階段の場所
       bell: { noise: 10, mpHeal: 0.15, tip: 20 },
       // 部屋の種類（2026-12-05。data/castleRooms.js・battle/combatCastle.js）。数値は仮
-      mix: { favChance: 0.45, comboChance: 0.35, comboMax: 1 },   // 部屋が得意な子・部屋の組（1 つの階で 1 組まで）
+      mix: { favChance: 0.45, comboChance: 0.2, comboMax: 1 },   // 部屋が得意な子・部屋の組（1 つの階で 1 組まで。2026-12-06：0.35 → 0.2）
       comboRoom: { mul: 1.25 },                                   // 組の部屋で放つと、技 ×1.25
       rooms: {
         bedHeal: 0.08, bedCool: 6, bedLure: 1,                    // 寝室の寝台（夢見の屋敷のベッドと同じ）

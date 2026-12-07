@@ -107,8 +107,8 @@ export const isThief = (u) => lineageOf(u?.speciesId) === 'thief';
 /** 主人公のスキルウェブの、持っているノード（中央・まれなスキルは除く） */
 export function ownedHeroNodes(p) {
   const out = [];
-  for (const zone of ['charm', 'cruel', 'tease']) for (const kind of ['M', 'm', 'X', 'Y']) {
-    const list = kind === 'X' || kind === 'Y' ? HERO_WEB.outer?.[zone]?.[kind === 'X' ? 'major' : 'minor'] ?? [] : HERO_WEB[zone]?.[kind === 'M' ? 'major' : 'minor'] ?? [];
+  for (const zone of ['charm', 'cruel', 'tease']) for (const kind of ['M', 'm', 'X', 'Y', 'Z', 'W']) {   // Z・W：深層（2026-12-07）
+    const list = kind === 'Z' || kind === 'W' ? HERO_WEB.deep?.[zone]?.[kind === 'Z' ? 'major' : 'minor'] ?? [] : kind === 'X' || kind === 'Y' ? HERO_WEB.outer?.[zone]?.[kind === 'X' ? 'major' : 'minor'] ?? [] : HERO_WEB[zone]?.[kind === 'M' ? 'major' : 'minor'] ?? [];
     for (let i = 0; i < list.length; i++) {
       const id = `${zone}${kind}${i}`;
       if (heroNodeOwned(p, id) && heroNodeDef(id)?.ups) out.push(id);

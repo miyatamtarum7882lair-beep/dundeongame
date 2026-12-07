@@ -31,7 +31,7 @@ export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = ()
   const tip = el('div', '', { position: 'absolute', pointerEvents: 'none', display: 'none', maxWidth: '320px', padding: '8px 10px', borderRadius: '10px', background: 'rgba(18,12,24,.95)', border: '1px solid #9fe3ff88', color: '#fff0f7', fontSize: '12px', lineHeight: '1.5' });
   wrap.append(canvas, tip);
   root.append(wrap);
-  root.append(el('div', '中央の「勇者の力の解放」から、糸をたどって開いていく（開けるノードは金色の輪）。いちばん外の六角形はレアスキル（冒険に持っていけるのは 1 つ。開いたものを押すと持ち替え）。押すと開く・カーソルを合わせると説明・ドラッグで動かす・ホイールで拡大縮小', { padding: '6px 16px', color: '#9c8aa3', fontSize: '12px', borderTop: '1px solid #ffffff14' }));
+  root.append(el('div', '中央の「勇者の力の解放」から、糸をたどって開いていく（開けるノードは金色の輪）。六角形はレアスキル（冒険に持っていけるのは 1 つ。開いたものを押すと持ち替え）。外周の先は深層：八角形の要石と、隣のゾーンへ渡る深層の橋（ひし形）。押すと開く・カーソルを合わせると説明・ドラッグで動かす・ホイールで拡大縮小', { padding: '6px 16px', color: '#9c8aa3', fontSize: '12px', borderTop: '1px solid #ffffff14' }));
   document.body.append(root);
 
   const cam = { x: 0, y: 0, z: 1 };
@@ -41,9 +41,13 @@ export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = ()
   const fit = () => {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
-    cam.z = Math.min(w, h) / 1600;   // 2026-11-29：外周の分、大きく
-    cam.x = w / 2;
-    cam.y = h / 2 + 10;
+    // 2026-12-07：深層の分、ノードの四角に合わせる（ウェブは縦に長い）
+    const ns = layoutFor(HERO_SEED).nodes;
+    const x0 = Math.min(...ns.map((n) => n.x)) - 50, x1 = Math.max(...ns.map((n) => n.x)) + 50;
+    const y0 = Math.min(...ns.map((n) => n.y)) - 50, y1 = Math.max(...ns.map((n) => n.y)) + 50;
+    cam.z = Math.min(w / (x1 - x0), h / (y1 - y0));
+    cam.x = w / 2 - ((x0 + x1) / 2) * cam.z;
+    cam.y = h / 2 - ((y0 + y1) / 2) * cam.z;
   };
 
   function render() {

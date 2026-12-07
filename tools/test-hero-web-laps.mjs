@@ -49,7 +49,7 @@ assert.equal(heroLapNow(p), 2, '2 周目');
   buyAll(p);
   assert.ok(p.baseUpgrades.maxHp > hp0, `最大 HP の段が上限を越えた（${hp0} → ${p.baseUpgrades.maxHp}）`);
   assert.equal(heroNodeLap(p, id), 2);
-  assert.equal(p.baseUpgrades.resistAll, 14, '心の鎧（脱出のクリック数にも効く）は、周で伸ばさない');
+  assert.equal(p.baseUpgrades.resistAll, 20, '心の鎧（脱出のクリック数にも効く）は、周で伸ばさない（深層の「鋼の心」の 20 段のまま）');
   assert.equal(p.baseUpgrades.unlockFist, 1, '武器の開放は 1 のまま（代わりにゾーンの強化）');
   assert.ok(heroLapGain('charmM0').attackUp > 0, '武器の開放の周は、攻めの心得');
 }

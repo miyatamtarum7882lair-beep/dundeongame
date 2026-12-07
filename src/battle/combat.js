@@ -109,6 +109,7 @@ import { climaxDrainMethods } from './combatClimaxDrain.js';
 import { webCoreMethods } from './combatWebCore.js';
 import { directionMethods } from './combatDirection.js';
 import { hasBlessing } from '../data/fallBlessings.js';
+import { heroRegenMul, heroAfterglowAdd } from './heroUps.js';
 
 // 絶頂の溜めのあいだ、取っておいて弾けた瞬間に出すもの（docs/burst.md 4 章）
 const HELD_ON_CHARGE = new Set(['fx', 'se', 'log', 'later', 'debuffDeepen']);
@@ -164,6 +165,7 @@ export class Combat extends Emitter {
       getHp: () => this.hs.hp,
       getMaxHp: () => this.hs.maxHp,
       getFall: () => fallLevelOf(this.save.persistent),   // 堕ち度：深いほど、余韻が短い
+      getAfterglowAdd: () => heroAfterglowAdd(this.save.persistent, this.B),   // 深層の要石「鋼の心」（2026-12-07）
       loseHp: (n) => {
         this.hs.hp = Math.max(0, this.hs.hp - n);   // 減る量は堕ち度で決まる（fallClimaxHpLoss。とろけ肌も、そこで）
       },
@@ -528,9 +530,9 @@ export class Combat extends Emitter {
     }
     if (!threat && hs.hp > 0) {
       if (this.climax.hpRegenScale() > 0) {
-        hs.hp = Math.min(hs.maxHp, hs.hp + Math.max(1, Math.round(hs.maxHp * B.battle.regenRate)));
+        hs.hp = Math.min(hs.maxHp, hs.hp + Math.max(1, Math.round(hs.maxHp * B.battle.regenRate * heroRegenMul(this.p, B))));   // 深層「癒しの息吹」
       }
-      if (!this.limitOn?.()) hs.mp = Math.min(hs.maxMp, hs.mp + Math.max(1, Math.round(hs.maxMp * B.battle.regenRate)));   // 限界のあいだは、自然には戻らない
+      if (!this.limitOn?.()) hs.mp = Math.min(hs.maxMp, hs.mp + Math.max(1, Math.round(hs.maxMp * B.battle.regenRate * heroRegenMul(this.p, B))));   // 限界のあいだは、自然には戻らない
     }
     if (this.escapeInvulnTurns > 0) {
       this.escapeInvulnTurns -= 1;

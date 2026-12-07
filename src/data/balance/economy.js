@@ -241,6 +241,7 @@ export const ECONOMY = {
     firstRate: 1.2,         // 最初の一撃（絶頂の瞬間）で吸われる量（経験値の基礎値 battle.expDrainBase の倍率）
     strikeRate: 0.7,        // 続く一撃
     duringEverySec: 1.4,    // 絶頂の間、技を重ねてくる間隔
+    quietAfterReleaseSec: 1.6,   // 2026-12-07：弾けてから、この秒数は技を重ねない（絶頂の瞬間の演出と重ならないように）
     duringRate: 0.45,       // 絶頂の間の一撃（絶頂の倍率が上がるほど増える）
     shareMul: 1.0,          // 吸った経験値のうち、その子の経験値になる割合
     levelDownSeCdSec: 1.0   // 絶頂中にレベルが下がったときの音（射精音）を、続けて鳴らさない間隔

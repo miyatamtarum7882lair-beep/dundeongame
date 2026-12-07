@@ -107,6 +107,8 @@ export class HeroConditions {
     const def = STATUSES[id];
     if (!def || !(turns > 0)) return [];
     if (this.blockStatus?.(id)) return [];   // スキル「不動の心」
+    const ward = Math.round((this.B.baseUpgradeValues?.statusWard ?? 0) * (this.getSave()?.persistent?.baseUpgrades?.statusWard ?? 0));   // 勇者のウェブの深層「惑わされぬ心」（2026-12-07）
+    if (ward > 0) turns = Math.max(1, turns - ward);
     const run = this.run;
     if ((run.grace[id] ?? 0) > 0) return [];
     const cur = run.statuses.find((s) => s.id === id);

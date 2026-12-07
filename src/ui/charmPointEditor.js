@@ -333,7 +333,9 @@ export function openCharmPointEditor({
     g.imageSmoothingEnabled = false;
     const spriteSheet = currentId ? getSpriteSheet(currentId) : null;   // 選んだ髪型・髪の色で
     if (spriteSheet) {
-      const { frameW, frameH } = spriteSheet.meta;
+      const sc = spriteSheet.meta.scale ?? 1;   // ワールドの大きさ（細かいシートでも 64×96）で倍率を決める
+      const frameW = spriteSheet.meta.frameW / sc;
+      const frameH = spriteSheet.meta.frameH / sc;
       const k = Math.max(1, Math.floor(Math.min((sprite.width - 8) / frameW, (sprite.height - 8) / frameH)));
       const frame = pickFrame(spriteSheet, 'idle', (performance.now() - spriteStart) / 1000);
       g.save();

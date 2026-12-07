@@ -378,7 +378,7 @@ export const climaxMethods = {
       this.flashback?.cancel();
       this.climaxChargeFx();   // 溜め（3 秒）：鼓動が速くなり、画面の縁が脈打ち、体が震え、ハートが吸い寄せられる
       const count = payload.count ?? 1;
-      this.later(this.B.climax.chargeSec, () => this.climaxStartDrain(count));   // 絶頂の瞬間の大きな吸い上げは、溜めが明けてから
+      this.later(this.B.climax.chargeSec + (this.B.climax.startDrainDelaySec ?? 0), () => this.climaxStartDrain(count));   // 2026-12-07：白い光・絶頂のしかたを見せてから   // 絶頂の瞬間の大きな吸い上げは、溜めが明けてから
     } else if (name === 'climaxRelease') {
       // 溜めが明けた：白い光・絶頂の音・大きな揺れ
       this.later(0.05, () => this.flushClimaxHold());   // 白い光のすぐあとに、絶頂のしかた・連続絶頂・刻まれたデバフ
@@ -503,7 +503,7 @@ export const climaxMethods = {
         if (!this.climax.isClimax()) return;
         const hb = this.body(hero);
         const hy = this.head(hero).y;
-        this.fx({ type: 'callout', x: hb.x, y: hy - 128, text: String(n), color: '#9a7bff', size: 64 + 10 * i, wobble: 0.04, life: sec / 3, rise: 0 });
+        this.fx({ type: 'callout', x: hb.x, y: hy - 128, text: String(n), color: '#9a7bff', size: 64 + 10 * i, wobble: 0.04, life: sec / 3, rise: 0, pace: false });
         this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 150 - 35 * i, squash: 0.6, color: '#9a7bff', width: 4 + 2 * i, alpha: 0.85, life: 0.7 });
         this.fx({ type: 'wash', color: '#3a1f55', alpha: 0.16 + 0.08 * i, mode: 'edge', life: 0.8, inSec: 0.05 });
         this.emit('se', { id: 'countBell', gain: 0.7 + 0.15 * i, exact: true });
@@ -535,7 +535,7 @@ export const climaxMethods = {
     const hy = this.head(hero).y;
     const kind = this.climaxKind?.kind;
     if (kind === 'counted') {
-      this.fx({ type: 'callout', x: hb.x, y: hy - 128, text: 'ゼロ', color: '#c9b6ff', size: 84, wobble: 0.08, life: 1.6 });
+      this.fx({ type: 'callout', x: hb.x, y: hy - 128, text: 'ゼロ', color: '#c9b6ff', size: 84, wobble: 0.08, life: 1.6, pace: false });
       this.emit('se', { id: 'countBell', gain: 1.1 });
       const s = this.climaxBy;
       if (s && this.exp.units.includes(s)) this.later(0.2, () => this.speak(s, '……ゼロ。'));

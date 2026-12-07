@@ -99,7 +99,7 @@ const has = (log, kind) => log.some((l) => l.kind === kind);
   assert.equal(t.save.currentRun.brothelFloorName, '城門前');
   assert.ok(t.exp.merchant, 'ロビーには行商ちゃん');
   const greeters = t.exp.units.filter((u) => u.greeter);
-  assert.ok(greeters.length >= 3, 'お出迎えの列');
+  assert.ok(greeters.length >= 2, 'お出迎えの列');   // 2026-12-06：2〜3 人に減らした
   // 前を向いて通ると、見せつけ
   const g = greeters[0];
   t.exp.map.isWalkable = () => true;

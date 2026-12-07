@@ -8,6 +8,7 @@ import { RELICS } from '../data/relics.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
 import { rareChestCandidates, rareEquipped, equipRare } from './rareSkill.js';
 import { hasMark } from './defeatMarks.js';
+import { heroOfferPlus } from './heroUps.js';
 
 export const runSkillMethods = {
   /** 敵を倒した（killEnemy から）。区切りの数に届いたら、技能を選ばせる */
@@ -37,7 +38,7 @@ export const runSkillMethods = {
     };
     take(pool.filter((x) => x.active && !x.weapon));
     take(pool.filter((x) => x.active && x.weapon));
-    while (picks.length < this.B.runSkills.offer && pool.length) picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0].id);
+    while (picks.length < this.B.runSkills.offer + heroOfferPlus(this.save.persistent, this.B, 'skillOffer') && pool.length) picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0].id);
     picks.sort(() => Math.random() - 0.5);
     run.runSkillOffer = picks;
     this.emit('log', 'runSkillOffer', { kills: run.kills });
@@ -133,7 +134,7 @@ export const runSkillMethods = {
   /** 宝箱を開ける：レリックの候補を出す（選び終わるまで run.relicOffer に残る）。title：画面の見出し */
   openChest(title = null) {
     const run = this.save.currentRun;
-    const picks = relicCandidates(run, this.B);
+    const picks = relicCandidates(run, this.B, this.B.relics.offer + heroOfferPlus(this.save.persistent, this.B, 'relicOffer'));   // 深層「宝の目利き」
     const hero = this.exp.hero;
     if (hero) {
       const hb = this.body(hero);

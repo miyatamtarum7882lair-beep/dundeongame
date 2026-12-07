@@ -898,6 +898,12 @@ console.log('tuning settings: ok');
   flush();
   assert.ok(s.combat.climax.isClimax(), '最初の一撃で絶頂');
   assert.ok(s.combat.hs.exp < exp0, '技を食らった瞬間に吸われる');
+  // 2026-12-07：絶頂の溜めのあいだは、技を重ねない（技と絶頂の演出が重ならないように）
+  for (let i = 0; i < 4; i++) { s.combat.boundUpdate(0.5); flush(); }
+  assert.equal(shows.filter((k) => k === 'squeeze').length, 1, '溜めのあいだは、ほかの子も技を出さない');
+  // 弾けてから少したつと、順に重ねてくる
+  s.combat.climax.update(B.climax.chargeSec + B.squeeze.quietAfterReleaseSec + 0.01);
+  flush();
   for (let i = 0; i < 6; i++) { s.combat.boundUpdate(0.5); flush(); }
   const n = s.combat.bound?.binders.length ?? 0;
   assert.ok(shows.filter((k) => k === 'squeeze').length >= Math.min(2, n) + 1, '全員が技を繰り出し、絶頂中も重ねる');

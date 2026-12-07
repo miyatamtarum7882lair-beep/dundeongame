@@ -1,0 +1,210 @@
+// File: tools/sprite-pack.mjs
+// 参考パック（2026-12-07）：新しいモーション・新しい仲間の絵を ChatGPT に頼むとき、毎回そろえて添える見本を、プログラムと今あるドット絵から作る。
+//   npm run sprite -- pack <キャラID> <モーションID> [相手のID]  →  work/<キャラ>/pack/<モーション>/ に（相手：拘束の相手。既定は hero。仲間 priest・NPC npcCleric など）
+//   見本は work/ の元絵から取る（女の子・仲間の元絵は 216×324・2×2 画素で 1 ドット。組み込んだ 64×96 の絵は縮んでくずれているので使わない）。元絵が無いときだけ、組み込んだ絵
+//     prompt.txt            ChatGPT に貼る依頼文（いつもの依頼文 ＋ 添える画像の説明 ＋ プログラムの決まり）
+//     1-self.png            そのキャラの確定済みの絵（立ち姿と、近い向きのコマ）。まだ無ければ work/ の元絵
+//     2-hero.png            主人公の絵（拘束・主人公に向けるモーションのとき）
+//     3-placement.png       ゲームと同じ置き方で、主人公とその子を並べた図（拘束のとき。マス目つき）
+//     4-style.png           絵柄の見本（仲間なら今の仲間、女の子なら 4 面・5 面の子）
+//   どれもドットが見えるように SCALE 倍（最近傍）で拡大する。拘束の絵が組み込み済みなら、3-placement.png がそのまま「はまり具合の確認」になる
+//   ChatGPT はこちらの絵を覚えないので、絵をそろえる手がかりは、毎回添えるこの見本だけ（拘束の描き方は A：その子の絵を主人公の絵の上に重ねる）
+import fs from 'node:fs';
+import path from 'node:path';
+import sharp from 'sharp';
+import { B } from '../src/data/balance.js';
+import { SPRITE_SOURCES } from '../src/data/motions.js';
+
+const SPRITES = path.join('public', 'assets', 'sprites');
+const SCALE = 4;
+const T = B.tile;   // { size: 64, spriteW: 64, spriteH: 96, anchorX: 32, anchorY: 96 }
+const BG = { r: 40, g: 34, b: 48, alpha: 1 };
+// 絵柄の見本（仲間・それ以外）
+const STYLE_REFS = { companion: ['priest', 'mage', 'monk'], girl: ['headMaid', 'bustFox', 'queenSucc'] };
+// 向きの近いコマ（そのモーションを描くときに、いちばん参考になる確定済みのコマ）
+const NEAR = { bind_side: ['walk_side', 'attack_side'], bind_down: ['walk_down', 'attack_down'], attack_side: ['walk_side'], attack_down: ['walk_down'], attack_up: ['walk_up'] };
+// 主人公の絵を添えるモーション（主人公が相手になるもの）と、そのときの主人公のコマ
+const HERO_TAG = { bind_side: 'bound', bind_down: 'bound', attack_side: 'hit', attack_down: 'hit' };
+
+const K = 216 / T.spriteW;   // 元絵（216×324）と、ゲームの 1 コマ（64×96）の比
+const IDLE_H = 92;           // 組み込むとき、立ち姿の高さをこれにそろえる（build-sprite.mjs の IDLE_TARGET_H）
+const workOf = (id) => path.join('work', SPRITE_SOURCES[id] ?? id);
+
+/** 元絵の 1 コマ（マゼンタを抜いて、体のまわりで切る）：{ data, w, h } か null */
+async function sourceFrame(id, tag) {
+  const base = workOf(id);
+  const dirs = [path.join(base, 'a'), base];
+  for (const dir of dirs) for (const name of [`${tag}_1`, tag]) for (const ext of ['png', 'webp', 'jpg']) {
+    const file = path.join(dir, `${name}.${ext}`);
+    if (!fs.existsSync(file)) continue;
+    const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const n = Math.max(1, Math.round(info.width / (info.height * (2 / 3))));   // 横に並んだ絵なら、いちばん左のコマ
+    const fw = Math.floor(info.width / n);
+    let x0 = fw, y0 = info.height, x1 = -1, y1 = -1;
+    const out = Buffer.alloc(fw * info.height * 4);
+    for (let y = 0; y < info.height; y++) for (let x = 0; x < fw; x++) {
+      const i = (y * info.width + x) * 4;
+      const o = (y * fw + x) * 4;
+      const key = Math.hypot(data[i] - 255, data[i + 1], data[i + 2] - 255) < 90;
+      const a = key ? 0 : data[i + 3];
+      out[o] = data[i]; out[o + 1] = data[i + 1]; out[o + 2] = data[i + 2]; out[o + 3] = a;
+      if (a >= 128) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    }
+    if (x1 < 0) continue;
+    const w = x1 - x0 + 1, h = y1 - y0 + 1;
+    const crop = await sharp(out, { raw: { width: fw, height: info.height, channels: 4 } }).extract({ left: x0, top: y0, width: w, height: h }).raw().toBuffer();
+    return { data: crop, w, h, src: file };
+  }
+  return null;
+}
+
+/** そのキャラの並んだ絵（髪型があれば 1 つ目）：{ file, json } か null */
+function sheetOf(id) {
+  const names = fs.existsSync(SPRITES) ? fs.readdirSync(SPRITES) : [];
+  const pick = [`${id}.a.png`, ...names.filter((n) => n.startsWith(`${id}.`) && n.endsWith('.png') && n.split('.').length === 3), `${id}.png`].find((n) => names.includes(n));
+  if (!pick) return null;
+  const json = JSON.parse(fs.readFileSync(path.join(SPRITES, pick.replace(/\.png$/, '.json')), 'utf8'));
+  return { file: path.join(SPRITES, pick), json };
+}
+
+/** 並んだ絵から 1 コマ（{ data, w, h } の RGBA） */
+async function frameOf(sheet, tag, k = 0) {
+  const t = sheet?.json.tags?.[tag];
+  if (!t) return null;
+  const i = Math.min(t.to, t.from + k);
+  const { frameW: w, frameH: h } = sheet.json;
+  const data = await sharp(sheet.file).extract({ left: i * w, top: 0, width: w, height: h }).ensureAlpha().raw().toBuffer();
+  return { data, w, h };
+}
+
+/** 見本の 1 コマ：元絵があれば元絵、無ければ組み込んだ絵 */
+async function refFrame(id, sheet, tag) {
+  return (await sourceFrame(id, tag)) ?? (sheet ? await frameOf(sheet, tag) : null);
+}
+
+/** 大きさをそろえる：立ち姿の高さが IDLE_H × k になるように（最近傍） */
+async function fitFrame(f, idleH, k) {
+  if (!f || !idleH) return f;
+  const s = (IDLE_H * k) / idleH;
+  const w = Math.max(1, Math.round(f.w * s)), h = Math.max(1, Math.round(f.h * s));
+  return { data: await sharp(f.data, { raw: { width: f.w, height: f.h, channels: 4 } }).resize(w, h, { kernel: 'nearest' }).raw().toBuffer(), w, h };
+}
+
+const flop = async (f) => (f ? { ...f, data: await sharp(f.data, { raw: { width: f.w, height: f.h, channels: 4 } }).flop().raw().toBuffer() } : null);
+const png = (f) => sharp(f.data, { raw: { width: f.w, height: f.h, channels: 4 } }).png().toBuffer();
+
+/** コマを横に並べて、拡大して書く */
+async function writeRow(file, frames, gap = 8, scale = SCALE) {
+  frames = frames.filter(Boolean);
+  if (!frames.length) return false;
+  const w = frames.reduce((a, f) => a + f.w + gap, gap);
+  const h = Math.max(...frames.map((f) => f.h)) + gap * 2;
+  let x = gap;
+  const layers = [];
+  for (const f of frames) { layers.push({ input: await png(f), left: x, top: gap + (h - gap * 2 - f.h) }); x += f.w + gap; }
+  const img = await sharp({ create: { width: w, height: h, channels: 4, background: BG } }).composite(layers).png().toBuffer();
+  await sharp(img).resize(w * scale, h * scale, { kernel: 'nearest' }).png().toFile(file);
+  return true;
+}
+
+/** マス目の線（SVG） */
+function gridSvg(w, h, x0, y0) {
+  const lines = [];
+  for (let x = x0 % T.size; x <= w; x += T.size) lines.push(`<line x1="${x}" y1="0" x2="${x}" y2="${h}" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1"/>`);
+  for (let y = y0 % T.size; y <= h; y += T.size) lines.push(`<line x1="0" y1="${y}" x2="${w}" y2="${y}" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1"/>`);
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${lines.join('')}</svg>`);
+}
+
+/**
+ * ゲームと同じ置き方：主人公はマスの真ん中に足もと（anchor）。横の拘束は、その子が左隣のマスから右を向いて。正面の拘束は、その子が 1 つ上（奥）のマスから下を向いて、主人公の後ろに
+ */
+async function writePlacement(file, motionId, hero, girl) {
+  const side = motionId.endsWith('side');
+  const tile = Math.round(T.size * K);
+  const tallest = Math.max(hero?.h ?? 0, girl?.h ?? 0);
+  const w = side ? tile * 3 : tile * 2;
+  const h = tallest + (side ? 0 : tile) + 40;
+  const heroTile = side ? { x: tile * 1.5, y: h - 20 } : { x: tile, y: h - 20 };   // 足もと（画素）
+  const girlFeet = side ? { x: heroTile.x - tile, y: heroTile.y } : { x: heroTile.x, y: heroTile.y - tile };
+  const at = (f, feet) => ({ left: Math.round(feet.x - f.w / 2), top: Math.round(feet.y - f.h) });   // 体の真ん中・足の裏
+  const grid = [];
+  for (let x = (heroTile.x - tile / 2) % tile; x <= w; x += tile) grid.push(`<line x1="${x}" y1="0" x2="${x}" y2="${h}" stroke="#ffffff" stroke-opacity="0.2" stroke-width="2"/>`);
+  for (let y = heroTile.y % tile; y <= h; y += tile) grid.push(`<line x1="0" y1="${y}" x2="${w}" y2="${y}" stroke="#ffffff" stroke-opacity="0.2" stroke-width="2"/>`);
+  const layers = [{ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${grid.join('')}</svg>`), left: 0, top: 0 }];
+  const order = side ? [[girl, girlFeet], [hero, heroTile]] : [[girl, girlFeet], [hero, heroTile]];   // 奥（上のマス）の子が先。横は、主人公が手前
+  for (const [f, feet] of order) if (f) layers.push({ input: await png(f), ...at(f, feet) });
+  await sharp({ create: { width: w, height: h, channels: 4, background: BG } }).composite(layers).png().toFile(file);
+}
+
+/** まだ絵が無いキャラ：work/ の元絵（参考画像）を探す */
+function sourceImages(workDir) {
+  if (!fs.existsSync(workDir)) return [];
+  return fs.readdirSync(workDir).filter((n) => /^(ref|reference|source|元|参考).*\.(png|jpe?g|webp)$/i.test(n) || /^idle\.(png|jpe?g|webp)$/i.test(n)).map((n) => path.join(workDir, n));
+}
+
+/**
+ * 参考パックを作る
+ * @param {{ id: string, motionId: string, workDir: string, prompt: string, companion: boolean, target?: string }} o
+ *   target：拘束の相手（既定 hero。仲間 priest・NPC npcCleric など）
+ */
+export async function buildPack({ id, motionId, workDir, prompt, companion, target = 'hero' }) {
+  const out = path.join(workDir, 'pack', target === 'hero' ? motionId : `${motionId}-${target}`);
+  fs.mkdirSync(out, { recursive: true });
+  for (const n of fs.readdirSync(out)) fs.rmSync(path.join(out, n));
+  const attach = [];
+  const self = sheetOf(id);
+  const near = NEAR[motionId] ?? [];
+  const who = target === 'hero' ? '主人公' : '相手';
+  // 1. そのキャラ（元絵。2×2 画素で 1 ドットなので、2 倍で見せる）
+  const selfIdle = await refFrame(id, self, 'idle');
+  if (selfIdle) {
+    const frames = [selfIdle, ...(await Promise.all(near.map((t) => refFrame(id, self, t)))), await sourceFrame(id, motionId)];
+    const native = Boolean(selfIdle.src);
+    if (await writeRow(path.join(out, '1-self.png'), frames, 16, native ? 2 : SCALE)) attach.push(['1-self.png', `このキャラの確定済みのドット絵（左から 立ち姿${near.length ? '・近い向きのコマ' : ''}${frames.at(-1) ? '・いまの同じモーション' : ''}）。顔・髪・服・配色・ドットの大きさを、これとまったく同じに`]);
+  } else {
+    for (const [i, f] of sourceImages(workDir).entries()) { const n = `1-source-${i + 1}${path.extname(f)}`; fs.copyFileSync(f, path.join(out, n)); attach.push([n, 'このキャラの元絵（参考画像）']); }
+  }
+  // 2・3. 相手（拘束の相手：主人公・仲間・NPC）
+  const tag = HERO_TAG[motionId];
+  const tSheet = sheetOf(target);
+  const tIdle = tag ? await refFrame(target, tSheet, 'idle') : null;
+  if (tag && tIdle) {
+    const tFrame = (await refFrame(target, tSheet, tag)) ?? tIdle;
+    await writeRow(path.join(out, '2-target.png'), [tIdle, tFrame], 8, tIdle.w <= 80 ? SCALE : 2);
+    attach.push(['2-target.png', `${who}のドット絵（立ち姿と、このとき${who}が見せるコマ「${tag}」）。${who}は描かない。大きさを比べるための見本`]);
+    if (motionId.startsWith('bind_')) {
+      // 大きさは、組み込むときと同じ決まり（立ち姿の高さを IDLE_H に）で、元絵の大きさ（× K）にそろえる
+      const girl0 = (await sourceFrame(id, motionId)) ?? (await refFrame(id, self, motionId === 'bind_side' ? 'walk_side' : 'walk_down')) ?? selfIdle;
+      const girl = await fitFrame(girl0, selfIdle?.h, K);
+      const body = await fitFrame(tFrame, tIdle.h, K);
+      await writePlacement(path.join(out, '3-placement.png'), motionId, body, girl);
+      attach.push(['3-placement.png', motionId === 'bind_side'
+        ? `ゲームでの置き方（マス目つき）：左がこのキャラ、右が${who}。このキャラは隣のマスに立ったまま、腕を伸ばして${who}を抱き寄せる。腕・体が${who}に届く位置と、二人の大きさの比を、この図に合わせる`
+        : `ゲームでの置き方（マス目つき）：上（奥）がこのキャラ、下（手前）が${who}。このキャラは 1 マス奥に立ったまま、${who}の後ろから抱き寄せる。腕が${who}の肩・胸に届く位置を、この図に合わせる`]);
+    }
+  }
+  // 4. 絵柄の見本（元絵）
+  const refIds = (companion ? STYLE_REFS.companion : STYLE_REFS.girl).filter((r) => r !== id);
+  const styleFrames = await Promise.all(refIds.map((r) => refFrame(r, sheetOf(r), 'idle')));
+  if (await writeRow(path.join(out, '4-style.png'), styleFrames, 16, 2)) {
+    attach.push(['4-style.png', companion ? '絵柄の見本（今の仲間）。頭身・体つき・線の太さ・塗りの段数・ドットの大きさをそろえる' : '絵柄の見本（ほかの女の子）。頭身・体つき・線の太さ・塗りの段数・ドットの大きさをそろえる']);
+  }
+  const rules = [
+    '■ プログラムの決まり（ずれると、ゲームの中でずれて見えます）',
+    '・ドットの大きさ・頭身は、1-self.png・4-style.png とまったく同じに（ぼかし・なめらかな線・グラデーションは使わない）',
+    '・足の裏は、どのコマも同じ高さ（立ち姿と同じ、画像の下のほうの同じ線）にそろえる',
+    `・隣のマスの子は、立ち姿の高さのおよそ ${Math.round((T.size / IDLE_H) * 100) / 100} 倍ぶん離れて立っている（3-placement.png のマス目 1 つ分）`,
+    '・背景は単色のマゼンタ（#ff00ff）。影・床・文字は描かない',
+    ...(motionId.startsWith('bind_') ? [`・このキャラだけを描く（${who}は描かない。ゲームで、${who}の絵の上に重ねる）`, `・体はマスの中に立ったまま。腕だけを伸ばして、${who}に届かせる`] : [])
+  ];
+  const text = [
+    prompt.trim(),
+    '',
+    '■ 添付する画像（この順に、すべて添付してください）',
+    ...attach.map(([n, d], i) => `${i + 1}. ${n}：${d}`),
+    '',
+    ...rules
+  ].join('\n');
+  fs.writeFileSync(path.join(out, 'prompt.txt'), text, 'utf8');
+  return { out, attach: attach.map(([n]) => n) };
+}

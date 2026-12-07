@@ -324,8 +324,12 @@ export const SYSTEMS = {
     restoreUp: 0.1,        // 呼び戻しの心得：「力を呼び戻す」で戻るレベルの割合 +10%/段
     detourPlus: 1,         // 道しるべ：寄り道の選択肢 +1/段
     // 勇者のウェブの外周（2026-11-29。battle/heroUps.js）：1 段ごと
-    attackUp: 0.06, bindGuard: 0.05, climaxGuard: 0.08, heartWard: 0.08, densityCool: 0.06, spillGuard: 0.12, goldSense: 0.12, rpBonus: 0.08
+    attackUp: 0.06, bindGuard: 0.05, climaxGuard: 0.08, heartWard: 0.08, densityCool: 0.06, spillGuard: 0.12, goldSense: 0.12, rpBonus: 0.08,
+    // 勇者のウェブの深層（2026-12-07。battle/heroUps.js）：1 段ごと
+    eliteHunt: 0.08, skillOffer: 1, relicOffer: 1, statusWard: 1, patienceWard: 0.04, regenUp: 0.25, vialUp: 0.1, dreamDepth: 50, escapeGrace: 1
   },
+  // 深層の要石・橋（2026-12-07。数値は仮）：会心の確率と倍率・余韻の追加ターン・階を降りたときに戻る割合・入ってすぐ捕まらないターン
+  heroWebDeep: { bladeChance: 0.15, bladeMul: 2, heartAfterglow: 1, roadMp: 0.2, mendHp: 0.2, quietTurns: 3 },
   // 勇者のウェブの周回（2026-11-29。battle/heroWeb.js）：ぜんぶ開くと 2 周目、その次が 3 周目（max で打ち止め）。
   //   周のノード：そのノードが上げる段を、1 周目の上げ幅の boost 倍ずつ上乗せ（段の上限は越える）。段で伸びない強化（武器の開放・索敵 など）は、ゾーンの alt。ブリッジは alt ×2
   //   値段：1 周目の値段 × costMul[周 - 1]。rewards[k]：k 周目を回り終えたごほうび（入るときのレベル・攻撃・吸われる我慢）

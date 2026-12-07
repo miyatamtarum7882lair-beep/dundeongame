@@ -1,7 +1,7 @@
 {
   "frameW": 64,
   "frameH": 96,
-  "frameCount": 25,
+  "frameCount": 21,
   "tags": {
     "idle": {
       "from": 0,
@@ -48,12 +48,6 @@
     "skill_sexyPose": {
       "from": 19,
       "to": 20,
-      "fps": 6,
-      "loop": false
-    },
-    "beg": {
-      "from": 21,
-      "to": 24,
       "fps": 6,
       "loop": false
     }

@@ -24,7 +24,7 @@ function rect(fx, it) {
 const overlap = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
 const age = (fx, sec) => { for (const it of fx.items) it.age += sec; };
 
-// ---- 吹き出し 2 つと大きな文字 1 つを、同じ場所に：重ならない ----
+// ---- 吹き出し 2 つと大きな文字 1 つを、同じ場所に：吹き出しは、その子の頭の上のまま（少し透ける）。大きな文字は、吹き出しをよける（2026-12-06） ----
 {
   const fx = make();
   fx.fire({ type: 'bubble', x: 600, y: 400, text: 'ふふ、つかまえた♡' });
@@ -35,16 +35,20 @@ const age = (fx, sec) => { for (const it of fx.items) it.age += sec; };
   for (let i = 0; i < 40; i++) fx.layoutText();
   const its = fx.items.filter((it) => it.kind === 'bubble' || it.kind === 'callout');
   assert.equal(its.length, 3);
-  for (let i = 0; i < its.length; i++) for (let j = i + 1; j < its.length; j++) assert.ok(!overlap(rect(fx, its[i]), rect(fx, its[j])), `${its[i].text} と ${its[j].text} が重ならない`);
+  const bs = its.filter((it) => it.kind === 'bubble');
+  for (const b of bs) { assert.equal(b.layDy, 0, `${b.text} は、上へずれない`); assert.ok(b.layDim < 1 && b.layDim >= 0.6, '少し透ける'); }
+  const co = its.find((it) => it.kind === 'callout');
+  for (const b of bs) assert.ok(!overlap(rect(fx, co), rect(fx, b)), `大きな文字は、${b.text} をよける`);
 }
-// ---- 敵の名札をよける ----
+// ---- 吹き出しは、敵の名札をよけない（その子の頭の上に、少し透けて重なる。2026-12-06） ----
 {
   const label = { x0: 540, x1: 660, y0: 340, y1: 400 };
   const fx = make({ labels: [label] });
   fx.fire({ type: 'bubble', x: 600, y: 420, text: 'もっと近くに来て♡' });
   for (let i = 0; i < 40; i++) fx.layoutText();
   const it = fx.items.find((x) => x.kind === 'bubble');
-  assert.ok(!overlap(rect(fx, it), label), '名札と重ならない');
+  assert.equal(it.layDy, 0, '名札をよけて上へ行かない');
+  assert.ok(it.layDim < 1, '少し透けて、名札も見える');
 }
 // ---- 女の子の体に重なる文字は薄く ----
 {
@@ -67,10 +71,34 @@ const age = (fx, sec) => { for (const it of fx.items) it.age += sec; };
 // ---- 上の HUD にはかからない（上が詰まっていれば下へ） ----
 {
   const fx = make({ labels: [{ x0: 500, x1: 700, y0: 40, y1: 120 }] });
-  fx.fire({ type: 'bubble', x: 600, y: 150, text: '上は、ふさがってる' });
+  fx.fire({ type: 'bubble', x: 600, y: 120, text: '上は、ふさがってる' });
   for (let i = 0; i < 40; i++) fx.layoutText();
   const r = rect(fx, fx.items.find((x) => x.kind === 'bubble'));
   assert.ok(r.y0 >= 100, 'HUD の下');
-  assert.ok(r.y0 >= 120, '名札の下へよけた');
+}
+// ---- 順番待ち（2026-12-07）：同じあたりに大きな文字が一度に来ると（絶頂が弾けた瞬間など）、2 つずつ・間をあけて順に出す ----
+{
+  const fx = make();
+  const words = ['びゅー♡', '〈寸止めの決壊〉', 'イけ♡', '焦らしが上手くなった', 'お尻に弱い +7%', '── 刻まれた ──'];
+  for (const [i, t] of words.entries()) fx.fire({ type: 'callout', x: 600 + 20 * i, y: 300, text: t, size: 24 });
+  const shown = () => fx.items.filter((it) => it.kind === 'callout').length;
+  assert.equal(shown(), 2, '一度に出るのは 2 つまで');
+  assert.equal(fx.calloutWait.length, 4, '残りは順番を待つ');
+  let maxLive = 0;
+  for (let t = 0; t < 4; t += 0.05) { fx.update(0.05); maxLive = Math.max(maxLive, fx.items.filter((it) => it.kind === 'callout' && it.age < it.life * 0.85).length); }
+  assert.equal(fx.calloutWait.length, 0, 'やがて、ぜんぶ出る');
+  assert.ok(maxLive <= 3, `同じあたりに同時に見えるのは 3 つまで（消えかけを除く。${maxLive}）`);
+  // 離れた場所の文字は待たない・pace: false は待たない
+  fx.fire({ type: 'callout', x: 600, y: 300, text: 'A', size: 24 });
+  fx.fire({ type: 'callout', x: 600, y: 300, text: 'B', size: 24 });
+  fx.fire({ type: 'callout', x: 600, y: 300, text: 'C', size: 24 });
+  fx.fire({ type: 'callout', x: 1200, y: 600, text: '遠く', size: 24 });
+  fx.fire({ type: 'callout', x: 600, y: 300, text: '3', size: 60, pace: false });
+  assert.ok(fx.items.some((it) => it.text === '遠く') && fx.items.some((it) => it.text === '3'), '離れた文字・数え上げの数字は、すぐ出る');
+  assert.ok(fx.calloutWait.some((w) => w.e.text === 'C'), '同じあたりの 3 つめは待つ');
+  // 待ちすぎたものは捨てる
+  fx.calloutWait.push({ e: { type: 'callout', x: 600, y: 300, text: '古い', size: 24 }, wait: 99 });
+  fx.update(0.01);
+  assert.ok(!fx.calloutWait.some((w) => w.e.text === '古い'), '待ちすぎたものは出さない');
 }
 console.log('text layout: ok');

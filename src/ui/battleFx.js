@@ -678,6 +678,11 @@ const EVICT_FIRST = new Set(['motes', 'particles', 'swirl', 'flow', 'cloud', 'ri
 const partsOf = (it) => (Array.isArray(it.parts) ? it.parts.length : 0);
 // 一度に出ている文字・吹き出しの上限（2026-12-02。被りすぎて主人公が見えなくならないように）
 const CROWD = { callouts: 5, bubbles: 3 };
+const B_ALPHA = 0.8;
+// 大きな文字の順番待ち（2026-12-07）：同じあたりに、出たばかりの文字が max 個あれば、待って gap 秒ずつ順に出す。
+//   技と絶頂の演出が一度に重ならないように（弾けた瞬間に、絶頂のしかた・擬音・刻まれたもの・技の文字が同時に来る）。
+//   maxWait 秒より長く待ったものは、出さずに捨てる（ログには残っている）。pace: false の文字（数え上げの数字など）は待たない
+const PACE = { fresh: 0.55, max: 2, live: 3, gap: 0.3, maxWait: 4, rx: 320, ry: 240 };   // live：同じあたりに同時に見えている文字の上限   // 吹き出しの濃さ（2026-12-06：少し透かす。よけずに、その子の頭の上に重ねて出すので）
 
 export class BattleFx {
   // hearts: HeartFx / kissMarks: KissMarkLayer / getCam: () => { x, y } / getSettings: () => settings
@@ -691,6 +696,8 @@ export class BattleFx {
     this.getSettings = getSettings;
     this.items = [];
     this.pending = [];
+    this.calloutWait = [];   // 順番待ちの大きな文字（PACE）
+    this.paceGap = 0;
     this.shake = null;
     this.tint = null;
     this.sinceTint = Infinity;
@@ -875,6 +882,12 @@ export class BattleFx {
         const size = e.size ?? 30;
         const live = this.items.filter((it) => it.kind === 'callout' && it.age < it.life * 0.8);
         if (live.some((it) => it.text === e.text && it.age < it.life * 0.6)) break;
+        if (this.calloutWait.some((w) => w.e.text === e.text)) break;
+        // 2026-12-07：同じあたりが混んでいれば、順番を待つ（PACE）
+        if (e.pace !== false && !e.paced && (this.calloutCrowd(e) >= PACE.max || this.calloutWait.some((w) => this.near(w.e, e)))) {
+          this.calloutWait.push({ e, wait: 0 });
+          break;
+        }
         const w = String(e.text ?? '').length * size * 0.95;
         let y = e.y;
         for (let guard = 0; guard < 5; guard++) {
@@ -910,13 +923,8 @@ export class BattleFx {
         for (const it of liveB) if (Math.abs(it.x - e.x) < 12 && Math.abs(it.y0 - e.y) < 12) it.life = Math.min(it.life, it.age + 0.15);
         const keepB = liveB.filter((it) => it.life > it.age + 0.2);
         if (keepB.length >= CROWD.bubbles) keepB.sort((a, b) => b.age - a.age).slice(0, keepB.length - CROWD.bubbles + 1).forEach((it) => { it.life = Math.min(it.life, it.age + 0.25); });
-        let y = e.y;
-        for (let guard = 0; guard < 6; guard++) {
-          const hit = this.items.find((it) => it.kind === 'bubble' && it.age < it.life * 0.85
-            && Math.abs(it.x - e.x) < (w + it.w) / 2 && Math.abs(it.y - y) < 40);
-          if (!hit) break;
-          y = hit.y - 42;
-        }
+        // 2026-12-06：ほかの吹き出しと重なっても、上へずらさない（キャラが多いと、上へ行き過ぎて、だれの台詞か分からなかった）。少し透かして、その子の頭の上に
+        const y = e.y;
         this.push({
           kind: 'bubble', x: e.x, y, y0: e.y, text: e.text, color: e.color ?? '#ff7ac0', w,
           font: `bold ${size}px ${this.fontFamily}`, maxW: e.maxW ?? 360, age: 0, life: e.life ?? Math.max(2.2, String(e.text ?? '').length / BUBBLE_CPS + 2.4)   // 文字送りのぶん、長く残す（2026-11-30）
@@ -1082,12 +1090,37 @@ export class BattleFx {
   }
 
   // dtSec は共通タイマーの値（ポーズ中は 0）
+  /** 同じあたり（PACE.rx・ry）か */
+  near(a, b) {
+    return Math.abs((a.x ?? 0) - (b.x ?? 0)) < PACE.rx && Math.abs((a.y ?? 0) - (b.y ?? 0)) < PACE.ry;
+  }
+
+  /** 同じあたりに、出たばかりの大きな文字がいくつあるか */
+  calloutCrowd(e) {
+    const near = this.items.filter((it) => it.kind === 'callout' && it.age < it.life * 0.85 && this.near(it, e));
+    return near.length >= PACE.live ? Infinity : near.filter((it) => it.age < PACE.fresh).length;
+  }
+
+  /** 順番待ちの文字を、空いたら古いものから 1 つずつ出す（gap 秒あけて）。待ちすぎたものは捨てる */
+  updatePace(dtSec) {
+    this.paceGap = Math.max(0, this.paceGap - dtSec);
+    for (const w of this.calloutWait) w.wait += dtSec;
+    this.calloutWait = this.calloutWait.filter((w) => w.wait <= PACE.maxWait);
+    if (this.paceGap > 0) return;
+    const i = this.calloutWait.findIndex((w) => this.calloutCrowd(w.e) < PACE.max);
+    if (i < 0) return;
+    const [w] = this.calloutWait.splice(i, 1);
+    this.paceGap = PACE.gap;
+    this.fire({ ...w.e, paced: true });
+  }
+
   update(dtSec) {
     const c = this.cfg;
     for (const p of this.pending) p.t -= dtSec;
     const ready = this.pending.filter((p) => p.t <= 0);
     this.pending = this.pending.filter((p) => p.t > 0);
     for (const p of ready) p.fn();
+    this.updatePace(dtSec);
 
     for (const it of this.items) it.age += dtSec;
     this.items = this.items.filter((it) => it.age < it.life);
@@ -1290,6 +1323,12 @@ export class BattleFx {
       } else {
         const hw = it.w * 0.5 * Math.min(1.1, k);
         r = { x0: p.x - hw, x1: p.x + hw, y0: p.y - 46 * k, y1: p.y - 12 * k };
+        // 2026-12-06：吹き出しは、よけない（その子の頭の上のまま）。少し透かして、重なった名札・ほかの吹き出しも見えるように
+        it.layDy = r.y0 < top ? top - r.y0 : 0;   // 上の HUD にかかるときだけ、下へ
+        it.layK = k;
+        placed.push({ ...r, y0: r.y0 + it.layDy, y1: r.y1 + it.layDy });
+        it.layDim = B_ALPHA;
+        continue;
       }
       // よける：上へ。上が HUD にかかるなら、下へ
       let dy = 0;

@@ -178,7 +178,8 @@ export function heroStartLevel(persistent, B) {
 export function heroDreamLevel(persistent, B, lvl = persistent?.baseUpgrades?.heroPower ?? 0) {
   const D = B.heroDream;
   const lapAdd = lapRewardOf(persistent, B)?.startLevel ?? 0;   // 勇者のウェブの周のごほうび（2026-11-29）
-  return Math.min(B.battle.heroLevelMax ?? 9999, D.startLevel + D.levelPerUnlock * lvl + lapAdd);
+  const deep = (B.baseUpgradeValues?.dreamDepth ?? 0) * (persistent?.baseUpgrades?.dreamDepth ?? 0);   // 深層「夢の深み」（2026-12-07）
+  return Math.min(B.battle.heroLevelMax ?? 9999, D.startLevel + D.levelPerUnlock * lvl + lapAdd + deep);
 }
 
 /** 倒したときの経験値の倍率 */
@@ -191,7 +192,8 @@ export function expGainMul(save, B) {
 export function drainTakenMul(save, B) {
   const { rs, V } = parts(save, B);
   const fall = Math.max(0, Math.min(5, save.persistent?.runFall ?? 0));   // 堕ち度：深いほど、多く吸われる
-  return Math.max(0.2, (1 - lv(rs, 'drainGuard') * V.drainGuard) * relicEff(save).drainMul * (lapRewardOf(save.persistent, B)?.drainMul ?? 1)) * (1 + (B.fall?.mpPerLevel ?? 0) * fall);
+  const ward = Math.max(0.5, 1 - (B.baseUpgradeValues?.patienceWard ?? 0) * lv(save.persistent?.baseUpgrades ?? {}, 'patienceWard'));   // 深層「我慢の耐え」（2026-12-07）
+  return Math.max(0.2, (1 - lv(rs, 'drainGuard') * V.drainGuard) * relicEff(save).drainMul * (lapRewardOf(save.persistent, B)?.drainMul ?? 1) * ward) * (1 + (B.fall?.mpPerLevel ?? 0) * fall);
 }
 
 /** 経験値が濃くなる量の倍率 */
@@ -212,7 +214,7 @@ export function killHealRate(save, B) {
   return lv(rs, 'killHeal') * V.killHeal + relicEff(save).killHeal;   // 癒しの耳飾り・血の聖杯
 }
 
-/** 敵の HP（その階）：hpBase ×（1 + 増え幅 ×（階 − 1）） */
+/** 敵の HP（その階）：hpBase ×（1 + 増え幅 ×（階 − 1））× ステージの倍率 hpMul（2026-12-06） */
 export function floorHpMul(dcfg, floor) {
-  return 1 + (dcfg?.hpPerFloor ?? 0.2) * Math.max(0, (floor ?? 1) - 1);
+  return (1 + (dcfg?.hpPerFloor ?? 0.2) * Math.max(0, (floor ?? 1) - 1)) * (dcfg?.hpMul ?? 1);
 }

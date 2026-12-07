@@ -21,8 +21,11 @@ export function heroNodeDef(id) {
   if (id === 'c') return HERO_WEB.center;
   if (id.startsWith('r:')) return RARE_SKILLS[id.slice(2)] ?? null;
   if (id.startsWith('b:')) return HERO_WEB.bridges[id.slice(2)] ?? null;
-  const m = /^(charm|cruel|tease)(M|m|X|Y)(\d)$/.exec(id);
+  const m = /^(charm|cruel|tease)(M|m|X|Y|Z|W|V)(\d)$/.exec(id);
   if (!m) return null;
+  // 深層（2026-12-07）：Z 大きなノード（Z5 は要石）・W 小さなノード・V 深層の橋
+  if (m[2] === 'V') return m[3] === '0' ? HERO_WEB.deepBridges?.[m[1]] ?? null : null;
+  if (m[2] === 'Z' || m[2] === 'W') return HERO_WEB.deep?.[m[1]]?.[m[2] === 'Z' ? 'major' : 'minor']?.[Number(m[3])] ?? null;
   // 外周（2026-11-29）：X 大きなノード・Y 小さなノード
   if (m[2] === 'X' || m[2] === 'Y') return HERO_WEB.outer?.[m[1]]?.[m[2] === 'X' ? 'major' : 'minor']?.[Number(m[3])] ?? null;
   return HERO_WEB[m[1]]?.[m[2] === 'M' ? 'major' : 'minor']?.[Number(m[3])] ?? null;
@@ -44,7 +47,8 @@ export function heroNodeOwned(p, id) {
 //   いまの周 = 回り終えた数 + 1（max まで）。周のノードを開けるのは、その周で開いたノード（または中央）と糸でつながったとき
 const LW = () => B.heroWebLaps;
 // 周で伸ばす強化（段の数がそのまま効き目になるもの）。心の鎧は脱出のクリック数にも効くので、伸ばさない（「脱出のクリック数は変えない」）
-const LAP_SCALE = new Set(['maxMp', 'maxHp', 'expBonus', 'attackUp', 'bindGuard', 'climaxGuard', 'heartWard', 'densityCool', 'spillGuard', 'goldSense', 'rpBonus', 'merchantDiscount', 'merchantLuck', 'pickupLuck', 'chestLuck', 'restoreUp']);
+const LAP_SCALE = new Set(['maxMp', 'maxHp', 'expBonus', 'attackUp', 'bindGuard', 'climaxGuard', 'heartWard', 'densityCool', 'spillGuard', 'goldSense', 'rpBonus', 'merchantDiscount', 'merchantLuck', 'pickupLuck', 'chestLuck', 'restoreUp',
+  'eliteHunt', 'patienceWard', 'regenUp', 'vialUp', 'dreamDepth']);   // 深層（2026-12-07）
 const lapNodeIds = () => layoutFor(HERO_SEED).nodes.map((n) => n.id).filter((id) => id !== 'c' && !id.startsWith('r:'));
 const zoneOf = (id) => (id.startsWith('b:') ? id.slice(2) : /^(charm|cruel|tease)/.exec(id)?.[1] ?? null);
 
@@ -100,7 +104,9 @@ export function heroLapDesc(id) {
   const words = { maxMp: (n) => `我慢の最大値 +${V.maxMp * n}`, maxHp: (n) => `最大 HP +${V.maxHp * n}`, expBonus: (n) => `倒したときの経験値 +${pct(V.expBonus * n)}`,
     attackUp: (n) => `攻撃のダメージ +${pct(V.attackUp * n)}`, bindGuard: (n) => `拘束中に吸われる経験値 -${pct(V.bindGuard * n)}`, climaxGuard: (n) => `絶頂で失う HP -${pct(V.climaxGuard * n)}`,
     heartWard: (n) => `永続デバフの溜まり方 -${pct(V.heartWard * n)}`, densityCool: (n) => `濃くなり方 -${pct(V.densityCool * n)}`, spillGuard: (n) => `こぼれない確率 +${pct(V.spillGuard * n)}`,
-    goldSense: (n) => `拾うお金 +${pct(V.goldSense * n)}`, rpBonus: (n) => `雪辱ポイント +${pct(V.rpBonus * n)}` };
+    goldSense: (n) => `拾うお金 +${pct(V.goldSense * n)}`, rpBonus: (n) => `雪辱ポイント +${pct(V.rpBonus * n)}`,
+    eliteHunt: (n) => `エリート・強敵へのダメージ +${pct(V.eliteHunt * n)}`, patienceWard: (n) => `吸われる我慢 -${pct(V.patienceWard * n)}`, regenUp: (n) => `自然に戻る HP・我慢 +${pct(V.regenUp * n)}`,
+    vialUp: (n) => `小瓶で戻る我慢 +${pct(V.vialUp * n)}`, dreamDepth: (n) => `入るときのレベル +${V.dreamDepth * n}` };
   return Object.entries(heroLapGain(id)).map(([up, n]) => words[up]?.(n) ?? `${BASE_UPGRADES[up]?.name ?? up} +${n} 段`).join('・');
 }
 function heroLapBase(id) {
@@ -232,13 +238,16 @@ export function heroWebView(p) {
     const minors = HERO_WEB[z].minor.map((n, i) => ({ ...n, effects: [], got: got(`${z}m${i}`) }));
     const outers = (HERO_WEB.outer?.[z]?.major ?? []).map((n, i) => ({ ...n, effects: [], got: got(`${z}X${i}`) }));
     const outerMinors = (HERO_WEB.outer?.[z]?.minor ?? []).map((n, i) => ({ ...n, effects: [], got: got(`${z}Y${i}`) }));
-    return { id: z, label: null, nodes, minors, outers, outerMinors, zoneStage: nodes.filter((n) => n.got).length };
+    const deeps = (HERO_WEB.deep?.[z]?.major ?? []).map((n, i) => ({ ...n, effects: [], got: got(`${z}Z${i}`) }));   // 深層（2026-12-07）
+    const deepMinors = (HERO_WEB.deep?.[z]?.minor ?? []).map((n, i) => ({ ...n, effects: [], got: got(`${z}W${i}`) }));
+    return { id: z, label: null, nodes, minors, outers, outerMinors, deeps, deepMinors, zoneStage: nodes.filter((n) => n.got).length };
   });
+  const deepBridges = ['charm', 'cruel', 'tease'].map((z) => ({ id: z, node: { ...HERO_WEB.deepBridges[z], effects: [] }, got: got(`${z}V0`) }));
   const bridges = BRIDGES.map((br) => ({ ...br, node: { ...HERO_WEB.bridges[br.id], effects: [] }, open: got(`b:${br.id}`) }));
   const lv = lvOf(p, HERO_WEB.center.up);
   const max = LW()?.max ?? 1;
   return {
-    branches, bridges,
+    branches, bridges, deepBridges,
     lap, lapsDone: done, lapMax: max,
     ...(done >= 1 ? { lapColor: LAP_COLORS[Math.min(done, LAP_COLORS.length - 1)], lapPrevColor: LAP_COLORS[Math.min(done - 1, LAP_COLORS.length - 1)] } : {}),
     complete: lv > 0,

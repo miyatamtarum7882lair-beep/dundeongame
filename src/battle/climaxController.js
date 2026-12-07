@@ -59,8 +59,10 @@ export class ClimaxController {
     getBinderCount = () => 1,
     hpLossFor = null,   // 絶頂で減る HP を決める（無ければ startHpLossRate）
     getFall = null,     // 堕ち度（深いほど、余韻が短い）
+    getAfterglowAdd = null,   // 余韻の追加ターン（勇者のウェブの深層「鋼の心」。暴発の決まった余韻には足さない）
   }) {
     this.getFall = getFall;
+    this.getAfterglowAdd = getAfterglowAdd;
     this.getCount = getCount;
     this.setCount = setCount;
     this.emit = emit;
@@ -239,7 +241,7 @@ export class ClimaxController {
     const base = Math.max(B.climax.afterglowFallMin, afterglowTurnsFor(before) - B.climax.afterglowPerFall * fall);
     const fixed = this.afterglowFixed;
     this.afterglowFixed = null;
-    const turns = fixed != null ? fixed : mul === 1 ? base : Math.max(1, Math.round(base * mul));   // 暴発：余韻は 2 ターン
+    const turns = fixed != null ? fixed : (mul === 1 ? base : Math.max(1, Math.round(base * mul))) + (this.getAfterglowAdd?.() ?? 0);   // 暴発：余韻は 2 ターン
     this.phase = 'none';
     this.setCount(before + 1);
     this.afterglowLeft = turns;

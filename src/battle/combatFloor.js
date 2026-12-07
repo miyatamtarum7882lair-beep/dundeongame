@@ -17,6 +17,7 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { DECO } from '../dungeon/generate.js';
 import { enemyLevelUp } from './enemyStats.js';
 import { easeWeakness } from './weakness.js';
+import { heroFloorGifts } from './heroUps.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const ATTR_LABEL = { mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' };
@@ -37,6 +38,18 @@ export const floorMethods = {
     return t?.id === 'attrFloor' && t.attr === attr ? this.floorCfg().resistDrop ?? 0 : 0;
   },
 
+  /** 勇者のウェブの深層（2026-12-07）：階を降りたとき、我慢・HP が戻る（2 階から）。入ってすぐは捕まらない */
+  deepFloorGifts() {
+    const g = heroFloorGifts(this.p, this.B);
+    const hs = this.hs;
+    const floor = this.save.currentRun.floor ?? 1;
+    const got = [];
+    if (floor > 1 && g.mp > 0 && !this.limitOn?.() && hs.mp < hs.maxMp) { const n = Math.min(hs.maxMp - hs.mp, Math.round(hs.maxMp * g.mp)); hs.mp += n; if (n > 0) got.push(`我慢 +${n}`); }
+    if (floor > 1 && g.hp > 0 && hs.hp < hs.maxHp) { const n = Math.min(hs.maxHp - hs.hp, Math.round(hs.maxHp * g.hp)); hs.hp += n; if (n > 0) got.push(`HP +${n}`); }
+    if (g.quiet > 0) { this.escapeInvulnTurns = Math.max(this.escapeInvulnTurns ?? 0, g.quiet); got.push(`${g.quiet} ターン捕まらない`); }
+    if (got.length) this.emit('log', 'note', { text: `勇者のウェブの深層：${got.join('・')}` });
+  },
+
   // 階に入った（exploration.startFloor から。敵を置いたあと）
   floorStart(theme) {
     this.earLockFloorStart?.();   // 耳拘束：階を移ると、ほどける
@@ -46,6 +59,7 @@ export const floorMethods = {
     this.stage3FloorStart?.();  // ステージ 3：吸い込まれたノードの行方・縮みぐせ（combatWeakness.js）
     this.syncMarkMp?.();        // 負けの証「媚薬漬け」：我慢の最大値
     const run = this.save.currentRun;
+    this.deepFloorGifts();      // 勇者のウェブの深層：旅の極意・階の癒し・静かな足取り（2026-12-07）
     run.floorTheme = theme ?? null;
     run.floorMarkRp = 0;
     this.meadowFloorStart?.(theme);   // ステージ 2 だけの特別な階（お茶会・収穫祭・夕暮れ）

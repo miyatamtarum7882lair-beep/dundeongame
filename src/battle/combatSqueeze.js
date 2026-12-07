@@ -73,14 +73,15 @@ export const squeezeMethods = {
     }
     if (sq.phase === 'strike') {
       // 全員が順に技を繰り出す。最初の一撃で絶頂する
-      while (sq.idx < sq.order.length && sq.t >= sq.idx * Q.strikeGapSec) {
+      //   2026-12-07：絶頂の溜めが始まったら、残りの子は待つ（技と絶頂の演出が重ならないように。弾けたあとで、順に重ねてくる）
+      while (sq.idx < sq.order.length && sq.t >= sq.idx * Q.strikeGapSec && !this.climax.isClimax()) {
         const b = sq.order[sq.idx];
         sq.idx += 1;
         if (!this.bound || !this.bound.binders.includes(b)) continue;
-        this.squeezeStrike(b, { first: !this.climax.isClimax() });
+        this.squeezeStrike(b, { first: true });
         if (!this.bound) return true;
       }
-      if (sq.idx < sq.order.length) return !this.climax.isClimax();
+      if (sq.idx < sq.order.length && !this.climax.isClimax()) return true;
       sq.phase = 'climax';
       sq.nextDuring = Q.duringEverySec;
       if (!this.climax.isClimax()) this.climax.tryStart({ bound: true, mp: this.hs.mp });
@@ -91,6 +92,8 @@ export const squeezeMethods = {
       bound.squeeze = null;
       return false;
     }
+    // 2026-12-07：溜めのあいだ・最後の溜めと絞りのあいだ・弾けた直後は、技を重ねない（絶頂の演出を、ひとつずつ見せる）
+    if (!this.squeezeDuringOk()) return false;
     sq.nextDuring -= dtSec;
     if (sq.nextDuring <= 0 && bound.binders.length) {
       sq.nextDuring += Q.duringEverySec;
@@ -99,6 +102,13 @@ export const squeezeMethods = {
       this.squeezeStrike(b, { during: true });
     }
     return false;
+  },
+
+  /** 絶頂の最中に、技を重ねてよいか：弾けてから quietAfterReleaseSec 秒たって、時間が止まっていない（2026-12-07） */
+  squeezeDuringOk() {
+    const c = this.climax;
+    if (c.phase !== 'climax' || c.frozen) return false;
+    return (c.elapsed ?? 0) >= (this.B.squeeze.quietAfterReleaseSec ?? 0);
   },
 
   // その子が繰り出す技（経験値を吸う特殊技 → 拘束技 → 通常技）

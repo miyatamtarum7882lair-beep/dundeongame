@@ -395,8 +395,9 @@ function paintGirlPortrait(g, kiss, sheet) {
   const sh = Math.round(frameH * 0.52);
   const sx = f0 * frameW + Math.round((frameW - sw) / 2);
   const sy = Math.round(frameH * 0.04);
-  g.imageSmoothingEnabled = false;
-  g.drawImage(sheet.image, sx, sy, sw, sh, 30 - sw * 0.6, 8, sw * 1.2, sh * 1.2);
+  const k = 1.2 / (sheet.meta.scale ?? 1);   // 細かいシート（scale > 1）は、64×96 のときと同じ大きさに
+  g.imageSmoothingEnabled = k < 1;
+  g.drawImage(sheet.image, sx, sy, sw, sh, 30 - sw * k / 2, 8, sw * k, sh * k);
   g.imageSmoothingEnabled = true;
   // 下のほうを、幕の色に溶かす
   const fade = g.createLinearGradient(0, 56, 0, 74);

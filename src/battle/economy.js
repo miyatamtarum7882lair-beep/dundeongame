@@ -23,7 +23,7 @@ import { collectDebuffs } from '../ui/debuffPanel.js';
 import { easePermanentDebuff, listPermanentDebuffs } from './permanentDebuffs.js';
 import { RUN_SKILLS_BY_ID, runSkillCandidates, slotOpenFor, runSkillDesc, skillLevelDiff } from '../data/runSkills.js';
 import { pamperHealMul } from './girls/stage3/pamperOnee.js';
-import { heroGoldMul } from './heroUps.js';
+import { heroGoldMul, heroVialMul } from './heroUps.js';
 
 export function ensureEconomy(p) {
   p.equipment ??= {};
@@ -267,7 +267,7 @@ export class Economy {
       if (this.run.heroStatus) this.run.heroStatus.statuses = [];
       message = '体にまとわりつく誘惑が、すっと消えた';
     } else if (id === 'manaVial') {
-      const n = Math.min(hs.maxMp - hs.mp, Math.round(hs.maxMp * E.manaVialRate * pamperHealMul(c)));   // ひとりじめのお姉さんの依存
+      const n = Math.min(hs.maxMp - hs.mp, Math.round(hs.maxMp * E.manaVialRate * pamperHealMul(c) * heroVialMul(this.combat.save.persistent, this.B)));   // 深層「小瓶の心得」   // ひとりじめのお姉さんの依存
       hs.mp += n;
       c.fx({ type: 'damage', x: hb.x, y: hy - 20, text: `我慢 +${n}`, style: 'heal' });
       message = `我慢が ${n} 回復した`;

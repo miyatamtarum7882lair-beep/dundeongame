@@ -72,8 +72,8 @@ export function mageTopics(B) {
 function figureOf(id, scale = 4) {
   const C = COMPANIONS[id];
   const sheet0 = getSpriteSheet(C.spriteId);
-  const fw = sheet0?.meta?.frameW ?? 64;
-  const fh = sheet0?.meta?.frameH ?? 96;
+  const fw = (sheet0?.meta?.frameW ?? 64) / (sheet0?.meta?.scale ?? 1);   // ワールドの大きさ（細かいシートでも 64×96）
+  const fh = (sheet0?.meta?.frameH ?? 96) / (sheet0?.meta?.scale ?? 1);
   const cv = document.createElement('canvas');
   cv.width = fw * scale;
   cv.height = fh * scale;

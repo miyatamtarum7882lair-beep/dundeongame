@@ -2,6 +2,7 @@
 // 使い方:
 //   npm run sprite -- list kitten              必要なファイルと、置いてあるかどうかを表示
 //   npm run sprite -- prompt kitten walk_side  ChatGPT に貼る依頼文を表示
+//   npm run sprite -- pack kitten bind_side    参考パック（依頼文 ＋ 添える見本の画像）を work/kitten/pack/bind_side/ に作る（tools/sprite-pack.mjs）
 //   npm run sprite -- build kitten             work/kitten/ の画像から public/assets/sprites/kitten.png と kitten.json を作る
 //   npm run sprite -- watch kitten             work/kitten/ を監視し、画像を入れるたびに自動で作り直す
 //   髪型ごとの絵（作り直しの女の子）: work/<キャラID>/<髪型ID>/ に置くと、髪型ごとに
@@ -15,12 +16,31 @@ import { MOTIONS_BY_ID, motionsFor, SPRITE_SOURCES } from '../src/data/motions.j
 import { DESIGNS, canvasSpec, FEET_LINE_PCT } from '../src/data/characterDesigns.js';
 import { COMPANION_DESIGNS } from '../src/data/companionDesigns.js';
 import { companionPrompt } from './companion-prompts.mjs';
+import { buildPack } from './sprite-pack.mjs';
 
-const FRAME_W = 64;
-const FRAME_H = 96;
-const FEET_TARGET = (FRAME_W - 1) / 2;   // 足元の中心を合わせるx座標
-const IDLE_TARGET_H = 92;   // idle の高さ。手を上げるポーズでも収まるよう、少し余白を残す
-const IDLE_MAX_W = 60;
+// ゲームの中の大きさ（ワールドの単位）。シートは、これを RES 倍した大きさで出す（2026-12-07）
+//   元絵（216×324 前後）を 64×96 まで縮めるとドット絵が潰れるため、細かいまま残し、ゲームが描くときに 64×96 の枠へ縮める。
+//   JSON の scale = RES（ゲームは frameW / scale で描く）。64×96 で描いた絵（主人公・NPC）は RES = 1 のまま
+const BASE_W = 64;
+const BASE_H = 96;
+const BASE_IDLE_H = 92;   // idle の高さ。手を上げるポーズでも収まるよう、少し余白を残す
+const BASE_IDLE_W = 60;
+const HI_RES = 2;         // 1 画素で描かれた元絵の倍率（idle 184 画素）
+let RES = 1;
+let FRAME_W = BASE_W;
+let FRAME_H = BASE_H;
+let FEET_TARGET = (FRAME_W - 1) / 2;   // 足元の中心を合わせるx座標
+let IDLE_TARGET_H = BASE_IDLE_H;
+let IDLE_MAX_W = BASE_IDLE_W;
+let DOT = 1;              // 元絵の 1 ドットの画素数（2 なら、ちょうど 1/2 に最近傍で縮めてドットを崩さない）
+function setRes(r) {
+  RES = r;
+  FRAME_W = Math.round(BASE_W * r);
+  FRAME_H = Math.round(BASE_H * r);
+  FEET_TARGET = (FRAME_W - 1) / 2;
+  IDLE_TARGET_H = BASE_IDLE_H * r;
+  IDLE_MAX_W = BASE_IDLE_W * r;
+}
 const MAX_COLORS = 24;
 const KEY_DISTANCE = 90;    // マゼンタとの色の距離がこれ未満なら背景とみなす
 const ALPHA_CUT = 128;      // 縮小後の半透明をはっきり分ける境目
@@ -42,7 +62,7 @@ const PER_FRAME_NORMALIZE = new Set(['skill_blowKiss', 'skill_pinkBreath', 'skil
 const PER_FRAME_RANGE = [0.8, 1.4];
 const SIZE_TOLERANCE = 0.15;   // idle との高さの差がこの割合を超えたら警告
 const IMAGE_EXTS = ['png', 'webp', 'jpg', 'jpeg'];
-const COMMANDS = ['list', 'prompt', 'build', 'watch'];
+const COMMANDS = ['list', 'prompt', 'build', 'watch', 'pack'];
 
 const args = process.argv.slice(2);
 const command = COMMANDS.includes(args[0]) ? args.shift() : 'build';
@@ -269,6 +289,34 @@ function splitRanges(raw, count, label) {
   return fitGroups(groups, counts, count);
 }
 
+// 元絵の 1 ドットの画素数（2026-12-07）。同じ色の横・縦の並びの長さが、ほぼすべて d の倍数なら d
+function dotSize(frame) {
+  const { buf, width: w, height: h } = frame;
+  const px = (x, y) => {
+    const i = (y * w + x) * 4;
+    return buf[i + 3] === 0 ? -1 : (buf[i] << 16) | (buf[i + 1] << 8) | buf[i + 2];
+  };
+  const runs = [];
+  const scan = (n, m, at) => {
+    for (let a = 0; a < n; a++) {
+      let len = 0;
+      let prev = null;
+      for (let b = 0; b <= m; b++) {
+        const c = b < m ? at(a, b) : null;
+        if (c === prev) { len++; continue; }
+        if (prev !== null && prev !== -1) runs.push(len);
+        prev = c;
+        len = 1;
+      }
+    }
+  };
+  scan(h, w, (y, x) => px(x, y));
+  scan(w, h, (x, y) => px(x, y));
+  if (runs.length < 50) return 1;
+  for (const d of [3, 2]) if (runs.filter((r) => r % d === 0).length / runs.length >= 0.8) return d;
+  return 1;
+}
+
 // ---- コマの加工 ----
 function calcFeetX(data, w, h) {
   const rows = Math.max(1, Math.round(h * FEET_ROWS_RATIO));
@@ -323,8 +371,9 @@ async function scaleFrame(source, scale) {
   for (let attempt = 0; attempt < 12; attempt++) {
     const w = Math.max(1, Math.round(frame.width * size));
     const h = Math.max(1, Math.round(frame.height * size));
+    const exact = DOT > 1 && Math.abs(size * DOT - 1) < 1e-6;   // ちょうど 1 ドット = 1 画素：最近傍でドットを崩さない
     const data = await sharp(frame.buf, { raw: { width: frame.width, height: frame.height, channels: 4 } })
-      .resize(w, h, { kernel: 'lanczos3' })
+      .resize(w, h, { kernel: exact ? 'nearest' : 'lanczos3' })
       .raw()
       .toBuffer();
     cutAlpha(data);
@@ -471,6 +520,8 @@ async function collectFinalFrames(dir, motionIds) {
 // dir の絵から、public/assets/sprites/<outId>.png / .json を作る。モーションの一覧は id（キャラID）で決まる
 async function buildOne(id, dir, outId) {
   const motionIds = ['idle', ...motionsFor(id).filter((m) => m !== 'idle')];
+  setRes(1);
+  DOT = 1;
   if (await isPixelFinal(dir)) {
     console.log(`  ${dir}: 64×96 の絵をそのまま使います`);
     const { frames, tags, missing } = await collectFinalFrames(dir, motionIds);
@@ -508,6 +559,14 @@ async function buildOne(id, dir, outId) {
   if (!idleRaw && idleOverride?.kind !== 'final') {
     throw new Error(`idle の画像がありません（縮尺の基準です）。${dir}/idle.png を置いてください`);
   }
+  // 解像度：2 画素ドットの元絵は「ちょうど 1/2」になる倍率、1 画素の元絵は HI_RES 倍（2026-12-07）
+  DOT = idleRaw ? dotSize(idleRaw) : 1;
+  if (!idleRaw) setRes(1);
+  else if (DOT > 1) {
+    const r = Math.max(idleRaw.height / DOT / BASE_IDLE_H, idleRaw.width / DOT / BASE_IDLE_W);
+    setRes(r);
+  } else setRes(HI_RES);
+  console.log(`  ${dir}: 元絵の 1 ドット ${DOT} 画素 → シートは ${FRAME_W}×${FRAME_H}（ゲームでは 64×96 に縮めて描く）`);
   const baseScale = idleRaw ? Math.min(IDLE_TARGET_H / idleRaw.height, IDLE_MAX_W / idleRaw.width) : 1;
   const normalizeScale = (mid) => {
     if (!idleRaw || !AUTO_NORMALIZE.has(mid)) return 1;
@@ -622,7 +681,7 @@ async function writeSheet(dir, id, frames, tags, missing) {
     .toFile(path.join(outDir, `${id}.png`));
   fs.writeFileSync(
     path.join(outDir, `${id}.json`),
-    JSON.stringify({ frameW: FRAME_W, frameH: FRAME_H, frameCount: frames.length, tags }, null, 2)
+    JSON.stringify({ frameW: FRAME_W, frameH: FRAME_H, ...(RES !== 1 ? { scale: FRAME_H / BASE_H } : {}), frameCount: frames.length, tags }, null, 2)
   );
 
   console.log(`出力しました: ${outDir}/${id}.png / ${id}.json（${frames.length}コマ、${sheetW}×${FRAME_H}）`);
@@ -785,13 +844,23 @@ async function watch(id) {
 
 async function main() {
   if (!characterId) {
-    console.error('使い方: npm run sprite -- <list|prompt|build|watch> <キャラID> [モーションID]');
+    console.error('使い方: npm run sprite -- <list|prompt|build|watch|pack> <キャラID> [モーションID]');
     process.exit(1);
   }
   if (command === 'list') list(characterId);
   else if (command === 'prompt') {
     if (!motionArg) throw new Error('モーションIDを指定してください（例: npm run sprite -- prompt kitten walk_side）');
     printPrompt(characterId, motionArg);
+  } else if (command === 'pack') {
+    if (!motionArg) throw new Error('モーションIDを指定してください（例: npm run sprite -- pack kitten bind_side）');
+    // いつもの依頼文を受け取って、添える見本の説明とプログラムの決まりを足す
+    const lines = [];
+    const log0 = console.log;
+    console.log = (...a) => lines.push(a.join(' '));
+    try { printPrompt(characterId, motionArg); } finally { console.log = log0; }
+    const r = await buildPack({ id: characterId, motionId: motionArg, workDir: workDir(characterId), prompt: lines.join('\n'), companion: Boolean(COMPANION_DESIGNS[characterId]), target: args[2] ?? 'hero' });   // 3 つ目：拘束の相手（priest・npcCleric など）
+    console.log(`参考パックを作りました：${r.out}`);
+    console.log(`  prompt.txt を ChatGPT に貼り、次の画像をこの順に添付してください：${r.attach.join('・')}`);
   } else if (command === 'watch') await watch(characterId);
   else await build(characterId);
 }

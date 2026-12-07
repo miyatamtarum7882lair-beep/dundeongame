@@ -347,6 +347,10 @@ async function main() {
         await sleep(1500);
         await shot(`${2 + k}-${st}-lineup`);
         step(`${st}：最後のステージの子を ${n} 人並べた`);
+        // 2026-12-06：キャラが多いときの吹き出し（上へずらさず、その子の頭の上に、少し透けて）
+        await evalJs(`(() => { const g = window.__game; const ex = g.exploration; ex.units.filter((u) => u.kind === 'enemy').slice(0, 5).forEach((u, i) => g.combat.speak(u, ['ふふ、こっち見て♡', 'つかまえちゃうよ？', 'もう逃げられないね♡', 'ねえ、勇者さま……', 'ぜんぶ、ちょうだい♡'][i], { bubble: true })); return true; })()`);
+        await sleep(900);
+        await shot(`${2 + k}-${st}-bubbles`);
         // 技の最中の台詞の字幕・紐付け（2026-12-05）
         const said = await evalJs(`(() => {
           const g = window.__game; const c = g.combat; const ex = g.exploration;

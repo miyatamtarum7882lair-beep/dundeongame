@@ -1,6 +1,7 @@
 {
-  "frameW": 64,
-  "frameH": 96,
+  "frameW": 105,
+  "frameH": 157,
+  "scale": 1.6354166666666667,
   "frameCount": 27,
   "tags": {
     "idle": {

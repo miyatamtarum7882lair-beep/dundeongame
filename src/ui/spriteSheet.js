@@ -116,29 +116,35 @@ export function pickFrameOnce(sheet, tag, elapsedSec, fps = null) {
 }
 
 // 足元の中心 (feetX, feetY) に描く。flip: true で左右反転（左向き）
+//   細かいシート（2026-12-07。JSON の scale > 1）は、ワールドでは frameW / scale × frameH / scale（64×96）の大きさで描く。
+//   縮めて描くときは補間を入れる（最近傍だと、細い線が抜け落ちる）
+export function spriteScale(sheet) {
+  return sheet?.meta?.scale ?? 1;
+}
+
 export function drawFrame(g, sheet, frame, feetX, feetY, { flip = false, jiggle = null } = {}) {
   const { frameW, frameH } = sheet.meta;
-  const top = feetY - frameH;
+  const s = spriteScale(sheet);
+  const W = frameW / s;
+  const H = frameH / s;
+  const top = feetY - H;
+  g.save();
+  if (s !== 1) {
+    const m = g.getTransform();
+    const screen = Math.hypot(m.a, m.b) / s;   // シート 1 画素が画面で何画素になるか
+    if (screen < 1) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; }
+  }
+  if (flip) { g.translate(feetX, 0); g.scale(-1, 1); }
+  const x0 = flip ? -W / 2 : feetX - W / 2;
+  const sx = frame * frameW;
   // 揺れ（2026-11-30）：jiggle = { d（px）, band: [上, 真ん中, 下]（絵の高さの割合） }。帯の真ん中の線を d だけ上下させて、上下の帯を伸び縮みさせる（すき間はできない）
   if (jiggle && Math.abs(jiggle.d) > 0.05) {
     const [a, m, b] = jiggle.band.map((k) => Math.round(frameH * k));
-    const d = Math.max(-(m - a) + 1, Math.min(b - m - 1, jiggle.d));
-    const sx = frame * frameW;
+    const d = Math.max(-(m - a) + 1, Math.min(b - m - 1, jiggle.d * s));   // シートの画素で
     const segs = [[0, a, 0, a], [a, m - a, a, m - a + d], [m, b - m, m + d, b - m - d], [b, frameH - b, b, frameH - b]];
-    g.save();
-    if (flip) { g.translate(feetX, 0); g.scale(-1, 1); }
-    const x0 = flip ? -frameW / 2 : feetX - frameW / 2;
-    for (const [sy, sh, dy, dh] of segs) if (sh > 0 && dh > 0) g.drawImage(sheet.image, sx, sy, frameW, sh, x0, top + dy, frameW, dh);
-    g.restore();
-    return;
-  }
-  g.save();
-  if (flip) {
-    g.translate(feetX, 0);
-    g.scale(-1, 1);
-    g.drawImage(sheet.image, frame * frameW, 0, frameW, frameH, -frameW / 2, top, frameW, frameH);
+    for (const [sy, sh, dy, dh] of segs) if (sh > 0 && dh > 0) g.drawImage(sheet.image, sx, sy, frameW, sh, x0, top + dy / s, W, dh / s);
   } else {
-    g.drawImage(sheet.image, frame * frameW, 0, frameW, frameH, feetX - frameW / 2, top, frameW, frameH);
+    g.drawImage(sheet.image, sx, 0, frameW, frameH, x0, top, W, H);
   }
   g.restore();
 }

@@ -28,7 +28,7 @@ export const BROTHEL_LOBBY = {
   id: 'gate', name: '城門前', color: '#9fe39f', level: 'single', tier: 1,
   desc: '城の前の庭。芝と花壇と生け垣の迷路。見上げると、淫魔の城がそびえている。侍女たちが、門の前で出迎える',
   dungeon: { rooms: { min: 7, max: 9, attempts: 200, minSize: 7, maxSize: 11 }, halls: { min: 1, max: 1, minW: 16, maxW: 18, minH: 10, maxH: 12 }, fovRadius: 14 },   // 城門前は見通しがよい（2026-12-05）
-  mirrorRate: 0, doorRate: 0, nominate: 0, bells: [1, 1], greeters: [4, 6], merchant: true
+  mirrorRate: 0, doorRate: 0, nominate: 0, bells: [1, 1], greeters: [2, 3], merchant: true
 };
 
 /** 第 2〜5 階層（下の階・上の階） */

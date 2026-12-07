@@ -65,6 +65,10 @@ const GIRL_BASE = (() => {
 const RARE_R = 470;
 const OUTER_R = [400, 480, 560, 640];
 const OUTER_RARE_R = 730;
+const DEEP_R = [770, 850, 930, 1010, 1090, 1185];   // 深層（2026-12-07）
+const DEEP_OFF = -18;
+const DEEP_MINOR_OFF = -31;
+const DEEP_BRIDGE_R = 990;
 const HERO_BASE = (() => {
   const nodes = [...BASE.nodes];
   const edges = [...BASE.edges];
@@ -81,6 +85,20 @@ const HERO_BASE = (() => {
       nodes.push({ id: `r:${id}`, kind: 'rare', rare: id, outer: z, deg: DIR[z] + off, r: OUTER_RARE_R });
       edges.push([`${z}X${OUTER_R.length - 1}`, `r:${id}`]);
     });
+  }
+  // 2026-12-07：深層。外周のいちばん外（X3）の先、少し前のゾーン寄り（DEEP_OFF）に大きなノード Z0〜Z5（Z5 は要石）、
+  //   さらに外側（DEEP_MINOR_OFF）に小さなノード W0〜W5。隣のゾーンとの間に、深層の橋 V0（z の Y3 と、隣のゾーンの W2 を結ぶ）
+  for (const z of Object.keys(DIR)) {
+    DEEP_R.forEach((r, i) => {
+      nodes.push({ id: `${z}Z${i}`, kind: i === DEEP_R.length - 1 ? 'deepKey' : 'deep', zone: z, i, deg: DIR[z] + DEEP_OFF, r });
+      nodes.push({ id: `${z}W${i}`, kind: 'deepMinor', zone: z, i, deg: DIR[z] + DEEP_MINOR_OFF, r: r + 25 });
+      edges.push([i ? `${z}Z${i - 1}` : `${z}X${OUTER_R.length - 1}`, `${z}Z${i}`], [`${z}Z${i}`, `${z}W${i}`]);
+      if (i) edges.push([`${z}W${i - 1}`, `${z}W${i}`]);
+    });
+  }
+  for (const z of Object.keys(DIR)) {
+    nodes.push({ id: `${z}V0`, kind: 'deepBridge', zone: z, a: z, b: NEXT[z], i: 0, deg: DIR[z] + 55, r: DEEP_BRIDGE_R });
+    edges.push([`${z}Y${OUTER_R.length - 1}`, `${z}V0`], [`${NEXT[z]}W2`, `${z}V0`]);
   }
   for (const br of BRIDGES) {
     const ids = Object.keys(RARE_SKILLS).filter((id) => RARE_SKILLS[id].bridge === br.id);
@@ -102,11 +120,11 @@ export function layoutFor(seed = '') {
   const base = seed === HERO_LAYOUT_SEED ? HERO_BASE : GIRL_BASE;
   const nodes = base.nodes.map((n, k) => {
     if (n.kind === 'center') return { ...n, x: 0, y: 0 };
-    const dd = (seeded(seed, `d${k}`) - 0.5) * (n.kind === 'minor' || n.kind === 'outerMinor' ? 16 : n.kind === 'outer' ? 6 : 10);
-    const dr = (seeded(seed, `r${k}`) - 0.5) * (n.kind === 'bridge' || n.kind === 'rare' ? 40 : 26);
+    const dd = (seeded(seed, `d${k}`) - 0.5) * (n.kind === 'minor' || n.kind === 'outerMinor' ? 16 : n.kind === 'outer' ? 6 : n.kind === 'deep' || n.kind === 'deepMinor' || n.kind === 'deepKey' ? 3 : 10);
+    const dr = (seeded(seed, `r${k}`) - 0.5) * (n.kind === 'bridge' || n.kind === 'rare' || n.kind === 'deepBridge' ? 40 : n.kind.startsWith('deep') ? 14 : 26);
     return { ...n, ...at(n.deg + rot + dd, n.r + dr) };
   });
-  const out = { nodes, edges: base.edges, byId: Object.fromEntries(nodes.map((n) => [n.id, n])), radius: base === HERO_BASE ? 770 : 455 };
+  const out = { nodes, edges: base.edges, byId: Object.fromEntries(nodes.map((n) => [n.id, n])), radius: base === HERO_BASE ? 1250 : 455 };
   cache.set(seed, out);
   return out;
 }
@@ -115,7 +133,7 @@ export function layoutFor(seed = '') {
 export function iconKindOf(n, node) {
   if (node?.icon) return node.icon;   // ノードの中身で決めてある（プレイヤーのウェブなど）
   if (n.kind === 'center') return 'core';
-  if (n.kind === 'minor' || n.kind === 'outerMinor') return 'stat';
+  if (n.kind === 'minor' || n.kind === 'outerMinor' || n.kind === 'deepMinor') return 'stat';
   const eff = node?.effects ?? [];
   const sk = eff.find((e) => e.kind === 'skill');
   if (sk) return SKILL_DEFS[sk.id]?.ultimate ? 'ult' : 'skill';
@@ -138,6 +156,11 @@ export function webNodeInfo(view, id, seed = '') {
   else if (n.kind === 'socket') {
     const s = view?.sockets?.[['charm', 'cruel', 'tease'].indexOf(n.zone)] ?? null;
     out = { ...n, got: Boolean(s?.got), node: s ?? { name: '空いた枠', desc: '主人公からこぼれた能力を、この子が拾うと、ここに宿る', icon: 'stat' }, color: '#7ff0ff', head: '奪った力の枠' };
+  } else if (n.kind === 'deepBridge') {
+    const br = view?.deepBridges?.find((x) => x.id === n.zone);
+    const la = view?.zoneLabels?.[n.a] ?? ZONES[n.a].label;
+    const lb = view?.zoneLabels?.[n.b] ?? ZONES[n.b].label;
+    out = { ...n, got: Boolean(br?.got), node: br?.node ?? null, color: '#ffd36b', head: `深層の橋（${la} × ${lb}）` };
   } else if (n.kind === 'bridge') {
     const br = view?.bridges?.find((x) => x.id === n.bridge);
     const la = view?.zoneLabels?.[n.a] ?? ZONES[n.a].label;
@@ -145,11 +168,11 @@ export function webNodeInfo(view, id, seed = '') {
     out = { ...n, got: Boolean(br?.open), node: br?.node ?? null, color: '#ffd36b', head: `ブリッジ（${la} × ${lb}）` };
   } else {
     const b = view?.branches?.find((x) => x.id === n.zone);
-    const list = n.kind === 'major' ? b?.nodes : n.kind === 'outer' ? b?.outers : n.kind === 'outerMinor' ? b?.outerMinors : b?.minors;
+    const list = n.kind === 'major' ? b?.nodes : n.kind === 'outer' ? b?.outers : n.kind === 'outerMinor' ? b?.outerMinors : n.kind === 'deep' || n.kind === 'deepKey' ? b?.deeps : n.kind === 'deepMinor' ? b?.deepMinors : b?.minors;
     const item = list?.[n.i] ?? null;
     const zl = view?.zoneLabels?.[n.zone] ?? ZONES[n.zone].label;   // プレイヤーのウェブは、ゾーンの名前と色が違う
     const zoneName = b?.label ? `${zl}・${b.label}` : zl;
-    const head = n.kind === 'major' ? ` ${n.i + 1}` : n.kind === 'outer' ? `・外周 ${n.i + 1}` : n.kind === 'outerMinor' ? '・外周（小）' : '（小）';
+    const head = n.kind === 'major' ? ` ${n.i + 1}` : n.kind === 'outer' ? `・外周 ${n.i + 1}` : n.kind === 'outerMinor' ? '・外周（小）' : n.kind === 'deepKey' ? '・深層の要石' : n.kind === 'deep' ? `・深層 ${n.i + 1}` : n.kind === 'deepMinor' ? '・深層（小）' : '（小）';
     out = { ...n, got: Boolean(item?.got), node: item, color: view?.zoneColors?.[n.zone] ?? ZONES[n.zone].color, head: `${zoneName}${head}` };
   }
   out.icon = iconKindOf(n, out.node);
@@ -199,7 +222,7 @@ export function drawIcon(g, kind, x, y, r, col) {
 
 /** ノードの大きさ（ウェブの座標） */
 export function nodeRadius(kind) {
-  return kind === 'center' ? 32 : kind === 'bridge' || kind === 'rare' ? 27 : kind === 'major' || kind === 'outer' ? 23 : kind === 'socket' ? 19 : 14;
+  return kind === 'center' ? 32 : kind === 'deepKey' ? 31 : kind === 'bridge' || kind === 'rare' || kind === 'deepBridge' ? 27 : kind === 'major' || kind === 'outer' || kind === 'deep' ? 23 : kind === 'socket' ? 19 : 14;
 }
 
 /**
@@ -236,7 +259,7 @@ export function drawWeb(g, view, { x, y, scale = 1, ghost = false, seed = '', ho
     g.save();
     if (got) { g.shadowColor = RED; g.shadowBlur = 14 * scale; }
     g.beginPath();
-    if (n.kind === 'bridge') { g.moveTo(p.x, p.y - r); g.lineTo(p.x + r, p.y); g.lineTo(p.x, p.y + r); g.lineTo(p.x - r, p.y); g.closePath(); } else if (n.kind === 'rare' || n.kind === 'socket') { for (let k = 0; k < 6; k++) { const a = (k * Math.PI) / 3 - Math.PI / 2; if (k) g.lineTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); else g.moveTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); } g.closePath(); } else g.arc(p.x, p.y, r, 0, Math.PI * 2);
+    if (n.kind === 'bridge' || n.kind === 'deepBridge') { g.moveTo(p.x, p.y - r); g.lineTo(p.x + r, p.y); g.lineTo(p.x, p.y + r); g.lineTo(p.x - r, p.y); g.closePath(); } else if (n.kind === 'deepKey') { for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4 + Math.PI / 8; if (k) g.lineTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); else g.moveTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); } g.closePath(); } else if (n.kind === 'rare' || n.kind === 'socket') { for (let k = 0; k < 6; k++) { const a = (k * Math.PI) / 3 - Math.PI / 2; if (k) g.lineTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); else g.moveTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); } g.closePath(); } else g.arc(p.x, p.y, r, 0, Math.PI * 2);
     g.fillStyle = ghost ? 'rgba(40,32,48,0.45)' : got ? '#3a0d1c' : '#1b1521';
     g.fill();
     g.shadowBlur = 0;
