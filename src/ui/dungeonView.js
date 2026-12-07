@@ -121,6 +121,12 @@ export class DungeonView {
     return Promise.all(ids.map((id) => loadSpriteSheet(id)));
   }
 
+  /** 横から拘束している子は、同じ行の相手より手前に描く（2026-12-07。絵を相手に重ねる） */
+  bindFront(unit) {
+    const tag = this.views.get(unit?.id)?.action?.tag;
+    return tag === 'bind_side' || tag === 'bind_up' ? 0.5 : 0;
+  }
+
   viewFor(unit) {
     let v = this.views.get(unit.id);
     if (!v) {
@@ -2139,7 +2145,7 @@ export class DungeonView {
     if (row != null) this.spillBodiesPersp(g, exp, row, camX, camYt, time);
     if (row != null) this.ambushShadowsPersp(g, exp, row, camX, camYt, time);   // 挟み撃ちの通路の予告（2026-12-02）
     if (!list) return;
-    list.sort((a2, b2) => a2.feet.y - b2.feet.y);
+    list.sort((a2, b2) => a2.feet.y + this.bindFront(a2.unit) - (b2.feet.y + this.bindFront(b2.unit)));
     const map = exp.map;
     const PCq = this.B.render.persp;
     for (const d of list) {
@@ -2460,7 +2466,7 @@ export class DungeonView {
         grassFront();
         continue;
       }
-      list.sort((a, b) => a.feet.y - b.feet.y);
+      list.sort((a, b) => a.feet.y + this.bindFront(a.unit) - (b.feet.y + this.bindFront(b.unit)));
       for (const d of list) {
         if (d.unit.kind === 'prop') {
           g.save();

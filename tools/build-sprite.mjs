@@ -784,7 +784,10 @@ function printPrompt(id, motionId) {
     '- グリッド線・マス目・枠・区切り線・番号・ラベルは描かない。スプライトシートや表の形にしない。',
     '',
     '【絵柄】',
-    '- ドット絵。ドットの大きさは画像全体で均一で、ひとつひとつがはっきり見える粗さ（身長に縦約96個のドットが並ぶ程度）。',
+    // 2026-12-07：シートは元絵の細かさのまま組み込む（64×96 まで縮めない）ので、ドットの粗さは、確定済みの絵に合わせる
+    isIdle
+      ? '- ドット絵。ドットの大きさは画像全体で均一で、ひとつひとつがはっきり見える粗さ（身長に縦約180個のドットが並ぶ程度）。'
+      : '- ドット絵。ドットの大きさは画像全体で均一で、添付の確定済みの立ち姿のドット絵と同じ粗さ。',
     '- アンチエイリアス・ぼかし・グラデーション・半透明は使わない。輪郭は暗い色の1ドットの線。',
     '- 色は24色以内。配色は添付と同じ。',
     '',
@@ -806,8 +809,10 @@ function printPrompt(id, motionId) {
   }
 
   console.log(L.join('\n'));
-  console.log(`\n→ できた画像は ${workDir(id)}/${motionId}.png として保存してください`);
-  console.log(isIdle ? '→ 添付: 参考画像のみ' : `→ 添付: 参考画像 と ${workDir(id)}/idle.png`);
+  const styles = hairStyleDirs(id);   // 髪型ごとのフォルダ（a・b など）があれば、そこへ
+  const dir = styles.length ? `${workDir(id)}/${styles[0]}` : workDir(id);
+  console.log(`\n→ できた画像は ${dir}/${motionId}.png として保存してください${styles.length > 1 ? `（髪型ごとに：${styles.map((d) => `${workDir(id)}/${d}/`).join('・')}）` : ''}`);
+  console.log(isIdle ? '→ 添付: 参考画像のみ' : `→ 添付: 参考画像 と ${dir}/idle.png`);
 }
 
 // ---- 監視 ----

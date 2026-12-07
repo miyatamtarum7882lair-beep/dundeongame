@@ -612,7 +612,7 @@ combat.on('enemyChoiceEnd', () => enemyChoiceView.clear());
 // 絵が無いモーションは、近い絵で代わりに見せる（冒険者の女の子は、捕まった姿・倒れた姿を、命乞いの姿で）
 const ANIM_FALLBACK = { bound: ['beg', 'hit'], down: ['beg', 'hit'], trance: ['idle'], skinship: ['cast'], gesture_lewd: ['trance'] };
 const SKIP_MISSING = new Set(['gesture_pure', 'gesture_lewd', 'skinship']);   // しぐさ（2026-12-04）：絵も代わりも無ければ、何もしない（仮の跳ねる動きを出さない）
-const LOOP_TAGS = new Set(['bound', 'bind_down', 'bind_side', 'down']);
+const LOOP_TAGS = new Set(['bound', 'bind_down', 'bind_side', 'bind_up', 'down']);
 combat.on('anim', ({ unit, tag, delay = 0 }) =>
   later(delay, () => {
     const view = dungeonView.viewFor(unit);

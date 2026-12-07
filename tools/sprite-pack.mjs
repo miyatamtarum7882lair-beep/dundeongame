@@ -13,7 +13,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { B } from '../src/data/balance.js';
-import { SPRITE_SOURCES } from '../src/data/motions.js';
+import { SPRITE_SOURCES, BIND_POSES } from '../src/data/motions.js';
+import { ENEMIES_BY_ID } from '../src/data/enemies.js';
+import { SKILL_DEFS } from '../src/data/skills.js';
 
 const SPRITES = path.join('public', 'assets', 'sprites');
 const SCALE = 4;
@@ -22,9 +24,9 @@ const BG = { r: 40, g: 34, b: 48, alpha: 1 };
 // 絵柄の見本（仲間・それ以外）
 const STYLE_REFS = { companion: ['priest', 'mage', 'monk'], girl: ['headMaid', 'bustFox', 'queenSucc'] };
 // 向きの近いコマ（そのモーションを描くときに、いちばん参考になる確定済みのコマ）
-const NEAR = { bind_side: ['walk_side', 'attack_side'], bind_down: ['walk_down', 'attack_down'], attack_side: ['walk_side'], attack_down: ['walk_down'], attack_up: ['walk_up'] };
+const NEAR = { bind_side: ['walk_side', 'attack_side'], bind_down: ['walk_down', 'attack_down'], bind_up: ['walk_up'], attack_side: ['walk_side'], attack_down: ['walk_down'], attack_up: ['walk_up'] };
 // 主人公の絵を添えるモーション（主人公が相手になるもの）と、そのときの主人公のコマ
-const HERO_TAG = { bind_side: 'bound', bind_down: 'bound', attack_side: 'hit', attack_down: 'hit' };
+const HERO_TAG = { bind_side: 'bound', bind_down: 'bound', bind_up: 'bound', attack_side: 'hit', attack_down: 'hit' };
 
 const K = 216 / T.spriteW;   // 元絵（216×324）と、ゲームの 1 コマ（64×96）の比
 const IDLE_H = 92;           // 組み込むとき、立ち姿の高さをこれにそろえる（build-sprite.mjs の IDLE_TARGET_H）
@@ -120,18 +122,21 @@ function gridSvg(w, h, x0, y0) {
  */
 async function writePlacement(file, motionId, hero, girl) {
   const side = motionId.endsWith('side');
+  const up = motionId === 'bind_up';
   const tile = Math.round(T.size * K);
+  const pull = (B.render.bindPull?.[motionId] ?? 0) * tile;   // ゲームは、拘束の絵を相手のほうへこれだけ寄せて描く（ui/spriteActor.js）
   const tallest = Math.max(hero?.h ?? 0, girl?.h ?? 0);
   const w = side ? tile * 3 : tile * 2;
   const h = tallest + (side ? 0 : tile) + 40;
-  const heroTile = side ? { x: tile * 1.5, y: h - 20 } : { x: tile, y: h - 20 };   // 足もと（画素）
-  const girlFeet = side ? { x: heroTile.x - tile, y: heroTile.y } : { x: heroTile.x, y: heroTile.y - tile };
+  const heroTile = side ? { x: tile * 1.5, y: h - 20 } : { x: tile, y: up ? h - 20 - tile : h - 20 };   // 足もと（画素）
+  const girlFeet = side ? { x: heroTile.x - tile + pull, y: heroTile.y } : { x: heroTile.x, y: up ? heroTile.y + tile - pull : heroTile.y - tile + pull };
   const at = (f, feet) => ({ left: Math.round(feet.x - f.w / 2), top: Math.round(feet.y - f.h) });   // 体の真ん中・足の裏
   const grid = [];
   for (let x = (heroTile.x - tile / 2) % tile; x <= w; x += tile) grid.push(`<line x1="${x}" y1="0" x2="${x}" y2="${h}" stroke="#ffffff" stroke-opacity="0.2" stroke-width="2"/>`);
   for (let y = heroTile.y % tile; y <= h; y += tile) grid.push(`<line x1="0" y1="${y}" x2="${w}" y2="${y}" stroke="#ffffff" stroke-opacity="0.2" stroke-width="2"/>`);
   const layers = [{ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${grid.join('')}</svg>`), left: 0, top: 0 }];
-  const order = side ? [[girl, girlFeet], [hero, heroTile]] : [[girl, girlFeet], [hero, heroTile]];   // 奥（上のマス）の子が先。横は、主人公が手前
+  // 重ね順（ゲームと同じ）：横・手前からは、この子が相手の上に重なる。奥からは、相手の後ろ
+  const order = motionId === 'bind_down' ? [[girl, girlFeet], [hero, heroTile]] : [[hero, heroTile], [girl, girlFeet]];
   for (const [f, feet] of order) if (f) layers.push({ input: await png(f), ...at(f, feet) });
   await sharp({ create: { width: w, height: h, channels: 4, background: BG } }).composite(layers).png().toFile(file);
 }
@@ -174,13 +179,15 @@ export async function buildPack({ id, motionId, workDir, prompt, companion, targ
     attach.push(['2-target.png', `${who}のドット絵（立ち姿と、このとき${who}が見せるコマ「${tag}」）。${who}は描かない。大きさを比べるための見本`]);
     if (motionId.startsWith('bind_')) {
       // 大きさは、組み込むときと同じ決まり（立ち姿の高さを IDLE_H に）で、元絵の大きさ（× K）にそろえる
-      const girl0 = (await sourceFrame(id, motionId)) ?? (await refFrame(id, self, motionId === 'bind_side' ? 'walk_side' : 'walk_down')) ?? selfIdle;
+      const girl0 = (await sourceFrame(id, motionId)) ?? (await refFrame(id, self, { bind_side: 'walk_side', bind_up: 'walk_up' }[motionId] ?? 'walk_down')) ?? selfIdle;
       const girl = await fitFrame(girl0, selfIdle?.h, K);
       const body = await fitFrame(tFrame, tIdle.h, K);
       await writePlacement(path.join(out, '3-placement.png'), motionId, body, girl);
-      attach.push(['3-placement.png', motionId === 'bind_side'
-        ? `ゲームでの置き方（マス目つき）：左がこのキャラ、右が${who}。このキャラは隣のマスに立ったまま、腕を伸ばして${who}を抱き寄せる。腕・体が${who}に届く位置と、二人の大きさの比を、この図に合わせる`
-        : `ゲームでの置き方（マス目つき）：上（奥）がこのキャラ、下（手前）が${who}。このキャラは 1 マス奥に立ったまま、${who}の後ろから抱き寄せる。腕が${who}の肩・胸に届く位置を、この図に合わせる`]);
+      attach.push(['3-placement.png', {
+        bind_side: `ゲームでの置き方（マス目つき）：左がこのキャラ、右が${who}。この位置（${who}に半マスほど寄った所）で、${who}を抱き寄せる。このキャラは${who}の手前に重なって描かれる。体が${who}に触れる位置と、二人の大きさの比を、この図に合わせる`,
+        bind_down: `ゲームでの置き方（マス目つき）：奥がこのキャラ、手前が${who}。このキャラは${who}の後ろに描かれる（${who}に隠れる所は見えない）。${who}の肩の上から顔・腕が見えるように`,
+        bind_up: `ゲームでの置き方（マス目つき）：手前がこのキャラ（背中を見せる）、奥が${who}。このキャラは${who}の手前に重なって描かれる。${who}の顔が、このキャラの肩の上に見えるように`
+      }[motionId] ?? '']);
     }
   }
   // 4. 絵柄の見本（元絵）
@@ -193,12 +200,18 @@ export async function buildPack({ id, motionId, workDir, prompt, companion, targ
     '■ プログラムの決まり（ずれると、ゲームの中でずれて見えます）',
     '・ドットの大きさ・頭身は、1-self.png・4-style.png とまったく同じに（ぼかし・なめらかな線・グラデーションは使わない）',
     '・足の裏は、どのコマも同じ高さ（立ち姿と同じ、画像の下のほうの同じ線）にそろえる',
-    `・隣のマスの子は、立ち姿の高さのおよそ ${Math.round((T.size / IDLE_H) * 100) / 100} 倍ぶん離れて立っている（3-placement.png のマス目 1 つ分）`,
+    motionId.startsWith('bind_')
+      ? `・相手との距離・重なり方は、3-placement.png のとおり（マス目 1 つ分は、立ち姿の高さのおよそ ${Math.round((T.size / IDLE_H) * 100) / 100} 倍）`
+      : `・隣のマスの子は、立ち姿の高さのおよそ ${Math.round((T.size / IDLE_H) * 100) / 100} 倍ぶん離れて立っている（3-placement.png のマス目 1 つ分）`,
     '・背景は単色のマゼンタ（#ff00ff）。影・床・文字は描かない',
-    ...(motionId.startsWith('bind_') ? [`・このキャラだけを描く（${who}は描かない。ゲームで、${who}の絵の上に重ねる）`, `・体はマスの中に立ったまま。腕だけを伸ばして、${who}に届かせる`] : [])
+    ...(motionId.startsWith('bind_') ? [`・このキャラだけを描く（${who}は描かない。ゲームで、${who}の絵に重ねる）`, `・3-placement.png の位置に立って、${who}に体を寄せる（ゲームが、この子の絵を${who}のほうへ寄せて描く）`] : [])
   ];
+  // 拘束のポーズ：その子の拘束技の部位（胸・口・尻・足・手）で変える（data/motions.js の BIND_POSES）
+  const attr = SKILL_DEFS[ENEMIES_BY_ID[id]?.bindSkills?.[0]]?.attr;
+  const poses = motionId.startsWith('bind_') ? BIND_POSES[attr]?.[motionId] : null;
   const text = [
     prompt.trim(),
+    ...(poses ? ['', `■ この子のポーズ（拘束技の部位：${{ bust: '胸', mouth: '口', hip: 'お尻', foot: '足', hand: '手' }[attr]}。上のモーションの説明より、こちらを優先）`, ...poses.map((p, i) => `${i + 1}コマ目：${p}`)] : []),
     '',
     '■ 添付する画像（この順に、すべて添付してください）',
     ...attach.map(([n, d], i) => `${i + 1}. ${n}：${d}`),

@@ -7,6 +7,7 @@
 //   見入る：吸われている冒険者にカーソルを合わせ続けると、吸われる速さが上がり、MP が抜けて経験値が濃くなる。
 //   堕ちた子（元・冒険者。enemies.js の npcOnly）は、冒険者をよく狙い、速く吸う。
 // 冒険者の状態は unit.adv：{ def, vigor（0〜1）, level0, binders[], down, stun, met, watchSec, ... }
+import { bindTag } from './combatShared.js';
 import { GUARANTOR_TEASE } from './combatSpite.js';
 import { WITCH_LINES } from '../data/companions.js';
 import { eventHostOf } from './girls/girlEvent.js';
@@ -100,8 +101,7 @@ export const adventurerMethods = {
     e.npcAttr = bindAttr && bindAttr !== 'all' ? bindAttr : this.attrOf(e.speciesId, 'bust');
     e.setDir(a.tx - e.tx, a.ty - e.ty);
     a.setDir(e.tx - a.tx, e.ty - a.ty);
-    const side = a.tx !== e.tx;
-    this.emit('anim', { unit: e, tag: side ? 'bind_side' : 'bind_down' });
+    this.emit('anim', { unit: e, tag: bindTag(a.tx - e.tx, a.ty - e.ty) });
     this.emit('anim', { unit: a, tag: 'bound' });
     const th = this.theme(e);
     const ab = this.body(a);

@@ -81,8 +81,31 @@ export const MOTIONS = [
   { id: 'bind_down', label: '拘束中の敵（正面）', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2'], fps: 3, loop: true, optional: true,
     poses: ['両腕を前に伸ばして相手を抱き寄せる', 'さらに引き寄せて、顔を近づけて微笑む'] },
   { id: 'bind_side', label: '拘束中の敵（横）', dir: '右向き', draw: 2, layout: ['d1', 'd2'], fps: 3, loop: true, optional: true,
-    poses: ['横向きで、両腕を前に伸ばして相手を抱き寄せる', '横向きで、さらに引き寄せて微笑む'] }
+    poses: ['横向きで、両腕を前に伸ばして相手を抱き寄せる', '横向きで、さらに引き寄せて微笑む'] },
+  // 2026-12-07：相手が奥（上のマス）にいるとき。手前から、背中を見せて相手に抱きつく（相手の顔が、この子の肩の上に見える）
+  { id: 'bind_up', label: '拘束中の敵（背面）', dir: '背面（上向き）', draw: 2, layout: ['d1', 'd2'], fps: 3, loop: true, optional: true,
+    poses: ['背中を見せて、両腕を相手の首に回して抱きつく', 'さらに体を押し付けて、顔を相手に寄せる'] }
 ];
+
+// 拘束の絵の、部位ごとのポーズ（2026-12-07。拘束技の部位 attr。tools/sprite-pack.mjs が依頼文に使う）。
+//   ゲームでは、この子の絵を相手のほうへ寄せて、相手の絵の上に重ねる（balance.render.bindPull）
+export const BIND_POSES = {
+  bust: { bind_side: ['相手を正面から抱き寄せ、胸の谷間に相手の顔を埋めさせる', 'さらにぎゅっと抱きしめ、胸を押し付けて見下ろして微笑む'],
+          bind_down: ['相手の後ろから抱きつき、胸を相手の後頭部に乗せる', 'さらに抱きしめて、胸で相手の頭を挟む'],
+          bind_up: ['背中を見せて相手を抱きしめ、胸に相手の顔を埋めさせる', 'さらに体を押し付ける'] },
+  mouth: { bind_side: ['相手の首に腕を回して、唇を重ねる', 'さらに深く口づけて、うっとりと目を細める'],
+           bind_down: ['相手の後ろから抱きつき、耳元に唇を寄せる', '耳たぶを甘噛みして、ささやく'],
+           bind_up: ['背中を見せて相手の首に腕を回し、背伸びして口づける', 'さらに深く口づける'] },
+  hip: { bind_side: ['相手に背を向けて、お尻を相手の腰に押し付ける', 'さらに腰をくねらせて、振り返って見上げる'],
+         bind_down: ['相手の後ろから、腰を押し付けて抱きつく', 'さらに腰を揺らす'],
+         bind_up: ['相手に背中を向けたまま、お尻を相手に押し付ける', '腰を回して、こすり付ける'] },
+  foot: { bind_side: ['片脚を相手の脚に絡めて、抱き寄せる', '太ももで相手の脚を挟み、締め付ける'],
+          bind_down: ['相手の後ろから、脚を相手の脚に絡めて抱きつく', '太ももで締め付ける'],
+          bind_up: ['背中を見せて、片脚を相手の腰に絡める', '脚で引き寄せる'] },
+  hand: { bind_side: ['両手で相手の手を包み込み、指を絡めて引き寄せる', '片手で相手の頬をなでて微笑む'],
+          bind_down: ['相手の後ろから、両手で相手の胸元をなでる', '両手で相手の体をまさぐる'],
+          bind_up: ['背中を見せて、両手を相手の首の後ろに回す', '両手で相手の頬を包む'] }
+};
 
 export const MOTIONS_BY_ID = Object.fromEntries(MOTIONS.map((m) => [m.id, m]));
 
@@ -122,7 +145,8 @@ for (const id of Object.keys(SPRITE_SOURCES)) CHARACTER_MOTIONS[id] = NPC_MAN_MO
 
 // 作り直しの女の子（docs/rework-plan.md 3-4）。絵は髪型ごとに work/<キャラID>/<髪型ID>/ に置く
 export const GIRL_MOTIONS = ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit', 'attack_down', 'attack_side',
-                             'charm', 'beg', 'down', 'skill_signature'];
+                             'charm', 'beg', 'down', 'skill_signature',
+                             'bind_side', 'bind_down', 'bind_up'];   // 2026-12-07：拘束（無くても動く。絵が届いたら使う）
 for (const id of ['thiefChan', 'kissDevil', 'peachGal', 'jitoMaid', 'sweetOnee', 'fallenSister', 'fallenDancer', 'pinkBreathImp', 'bustSuccubus', 'plumpGal',
   'nekoMaid', 'soleImp', 'sexyBunny', 'traineeSuccubus', 'bustOnee', 'hipOnee', 'hipThief', 'nigiIdol', 'thighBunny', 'princess',
   // ステージ 3
@@ -139,7 +163,7 @@ for (const id of ['thiefChan', 'kissDevil', 'peachGal', 'jitoMaid', 'sweetOnee',
 
 export const DEFAULT_MOTIONS = ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit',
                                 'skill_blowKiss', 'skill_pinkBreath', 'skill_sexyPose',
-                                'beg', 'bind_down', 'bind_side'];
+                                'beg', 'bind_down', 'bind_side', 'bind_up'];
 
 export function motionsFor(characterId) {
   return CHARACTER_MOTIONS[characterId] ?? DEFAULT_MOTIONS;

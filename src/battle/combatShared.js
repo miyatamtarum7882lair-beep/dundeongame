@@ -50,7 +50,8 @@ export function attackTag(dx, dy) {
   return dy > 0 ? 'attack_down' : 'attack_up';
 }
 export function bindTag(dx, dy) {
-  return Math.abs(dx) >= Math.abs(dy) ? 'bind_side' : 'bind_down';
+  // 2026-12-07：相手が奥（上のマス）なら、手前から背中を向けて抱きつく bind_up
+  return Math.abs(dx) >= Math.abs(dy) ? 'bind_side' : dy < 0 ? 'bind_up' : 'bind_down';
 }
 
 // 拘束中に、自分から触れてしまったときの声（回数で甘くなる）

@@ -8,6 +8,8 @@ const HOLD_SEC = 0.25;      // 1回再生のモーションが、最後のコマ
 const MISSING_SEC = 0.45;   // 絵が未作成のモーションを、仮の動きで見せる時間
 const ATTACK_MISSING_SEC = 0.28;
 const SIDE_TAGS = /_side$|^flee$/;   // 右向きで描いてあり、左向きでは反転するモーション
+// 拘束の絵を、相手のほうへ寄せる量（マスの割合。2026-12-07）。絵は、この位置で相手を抱き寄せるように描く（tools/sprite-pack.mjs の置き方の図）
+export const BIND_PULL = B.render.bindPull;
 const FACINGS = ['down', 'left', 'up', 'right'];
 const SLASH_DIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
@@ -156,6 +158,13 @@ export class SpriteActor {
     if (a && !a.missing) {
       frame = a.loop ? pickFrame(sheet, a.tag, a.elapsed) : pickFrameOnce(sheet, a.tag, a.elapsed);
       flip = SIDE_TAGS.test(a.tag) && faceFlip;
+      // 拘束の絵（2026-12-07）：相手のほうへ寄せて描く（隣のマスに立ったままだと、抱き寄せが届かない）。寄り切るまで少しかけて
+      const pull = BIND_PULL[a.tag];
+      if (pull) {
+        const k = Math.min(1, a.elapsed / 0.25) * pull * B.tile.size;
+        if (a.tag === 'bind_side') offX = Math.round(faceFlip ? -k : k);
+        else offY = Math.round(a.tag === 'bind_up' ? -k : k);
+      }
     } else if (a) {
       // 未作成のモーションの仮の動き。被弾は横に揺れ、攻撃・技・拘束は前へ踏み込む
       frame = this.standingFrame(sheet);

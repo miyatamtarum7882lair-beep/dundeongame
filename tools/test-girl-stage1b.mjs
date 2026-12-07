@@ -74,7 +74,7 @@ for (const id of NEW) {
   assert.equal(tree.favorite.length, 2);
   assert.ok(ENEMY_THEMES[id], `${id}：テーマ色`);
   assert.ok(lineageOf(id), `${id}：系統`);
-  assert.equal(motionsFor(id).length, 11);
+  assert.equal(motionsFor(id).length, 14);   // 2026-12-07：拘束（横・正面・背面）を足した
   assert.ok(sheetIdFor(id).includes('.'), `${id}：絵（届くまでは借りる）`);
 }
 assert.equal(lineageOf('fallenSister'), 'fallen');

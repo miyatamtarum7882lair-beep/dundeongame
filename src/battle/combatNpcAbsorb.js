@@ -6,6 +6,7 @@
 //   完全体（npcPerfect）：レベル・HP・吸う力が大きく上がり、スキルウェブに大きく点が入る。そのあとも、その子のウェブの伸びは webMul 倍。
 //   感覚共有（combatSenseShare.js）とのかねあい：つながっている冒険者が吸収されるあいだ、つながりはほどけない。
 //     吸収のたびに、主人公の我慢が減り・その部位に弱くなり・こぼれる。吸収しきられると、感覚ごと持っていかれる（大きく弱くなる）。
+import { bindTag } from './combatShared.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { enemyLevelUp } from './enemyStats.js';
 import { advRank } from '../data/adventurers.js';
@@ -105,7 +106,7 @@ export const npcAbsorbMethods = {
     st.down = 1;   // 倒れている（吸収のあいだは、数え下げない。adventurersAct）
     e.npcHold = a;
     e.npcAbsorb = a;
-    this.emit('anim', { unit: e, tag: a.tx !== e.tx ? 'bind_side' : 'bind_down' });
+    this.emit('anim', { unit: e, tag: bindTag(a.tx - e.tx, a.ty - e.ty) });
     this.emit('log', 'girlNote', { text: `吸収：${e.name}が、絞り切った${a.name}を ${A.turns} ターンかけて吸収しはじめた。吸収しきると、${e.name}は「完全体」になる。止めるには、${e.name}を ${A.breakHits} 回叩く` });
     if (!this.exp.map.isVisible(a.tx, a.ty)) { this.emit('se', { id: 'warning', gain: 0.6 }); return true; }
     const th = this.theme(e);
