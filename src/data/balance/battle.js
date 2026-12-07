@@ -795,11 +795,12 @@ export const BATTLE = {
     //     この階にいない相方は、callSpawnChance で、同じステージの子なら駆けつける（spawnMax 人まで）
     //   相談：組の子が planRange マス以内にそろい、主人公が heroRange マス以内に見えていると、planChance で企みを立てる。planTurns ターンの予告のあと動きだす。
     //     予告のあいだに組の子を breakHits 回叩くと崩れる。企みのあと cooldownTurns は、次の企みを立てない（同じ組は、その階で 1 回だけ）
+    //   見せ方：足の子の組は tripChance で転ばせ・屋敷と城の子は stageChance で、お部屋に閉じこめ／踊り場へ追いこみ（data/comboSchemes.js の STAGE_SCHEME）
     //   runTurns：動きだしてから、この番数のうちに決まらなければ、あきらめる。動きだしたら、組の子は 1 番に rushSteps 歩、駆け寄る
     scheme: {
       callChance: 0.35, callTurns: 2, callFar: 6, callSpawnChance: 0.6, spawnMax: 2,
       planChance: 0.5, planRange: 3, heroRange: 8, planTurns: 3, breakHits: 2, cooldownTurns: 10, runTurns: 6, rushSteps: 2,
-      showChance: 0.6, herdChance: 0.6,
+      showChance: 0.6, herdChance: 0.6, tripChance: 0.6, stageChance: 0.6,
       deadEnd: { boost: 1.5, freeMax: 1 },                        // 行き止まり：主人公のまわりの空いた床が freeMax 以下で、組の子が隣にいれば。組み合わせ技 ×boost
       trip: { downTurns: 3, drainMul: 1.5, sitterSteps: 2 },       // 転ばせて座る：倒れて downTurns 番動けない。座りに来る子は 1 番に sitterSteps 歩
       cage: { r: 2, hp: 99, turns: 12, drain: 0.05 },              // 3 人のハートの檻：半径 r の輪。誰か 1 人が倒れるまで消えない（turns で消える）。中にいると毎ターン drain

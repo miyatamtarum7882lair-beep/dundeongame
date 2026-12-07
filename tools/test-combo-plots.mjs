@@ -238,6 +238,56 @@ const plotOf = (t) => t.exp.scheme;
   assert.ok(t.c.companionKegare('priest') > kg0, '勇者さまを責めてしまった：穢れ');
 }
 
+// ---- 見せ方の違い（2026-12-07）：屋敷の子はお部屋に閉じこめ（二人でも檻）・足と胸の組は、のしかかる ----
+{
+  const t = setup();
+  const a = at(t, COMBO_BY_ID2.wetThighCage.members[0], 3, 0);
+  const b = at(t, COMBO_BY_ID2.wetThighCage.members[1], 3, 1);
+  t.c.schemeStart(COMBO_BY_ID2.wetThighCage, [a, b]);
+  const s = plotOf(t);
+  assert.equal(s.kind, 'cage');
+  assert.equal(s.text, 'room');
+  assert.equal(s.label, SCHEMES.room.label, 'お部屋に閉じこめ');
+  s.left = 1; t.c.schemeTurn();
+  assert.ok(t.c.barriers().some((b) => b.schemeCage), '二人でも、閉じこめる');
+  t.c.gimmickOnKill(Object.assign(a, { hp: 0 }));
+  assert.equal(t.c.barriers().filter((b) => b.schemeCage).length, 0, '1 人倒せば、出られる');
+}
+{
+  const t = setup();
+  const [m0, m1] = COMBO_BY_ID2.throneFootrest.members;
+  const u0 = at(t, m0, 1, 0);
+  const u1 = at(t, m1, 0, 2);
+  t.c.schemeStart(COMBO_BY_ID2.throneFootrest, [u0, u1]);
+  const s = plotOf(t);
+  assert.equal(s.kind, 'trip');
+  assert.equal(s.text, 'tripBust');
+  let said = [];
+  t.c.speak = (_u, line) => said.push(line);
+  s.left = 1; t.c.schemeTurn();
+  const foot = t.exp.units.find((u) => u.id === s.ids[0]);
+  foot.tx = t.hero.tx + 1; foot.ty = t.hero.ty;
+  t.c.schemeAct(foot);
+  assert.ok(s.trip, '倒れた');
+  t.c.schemeAct(t.exp.units.find((u) => u.id === s.ids[1]));
+  assert.ok(said.includes(SCHEMES.tripBust.sit), `胸でのしかかる台詞（${said.join(' / ')}）`);
+}
+// 城の子：踊り場へ追いこむ（行き止まりのしくみ。カットインの札も見せ方の名前）
+{
+  const t = setup();
+  const [m0, m1] = COMBO_BY_ID2.bellRush.members;
+  const u0 = at(t, m0, 1, 0);
+  const u1 = at(t, m1, -1, 0);
+  t.c.schemeStart(COMBO_BY_ID2.bellRush, [u0, u1]);
+  assert.equal(plotOf(t).kind, 'deadEnd');
+  plotOf(t).left = 1; t.c.schemeTurn();
+  let fired = null;
+  t.c.comboAttack = (_x, _y, o) => { fired = o; };
+  t.c.stage = { canStart: () => true, begin: () => {} };
+  t.c.schemeAct(u0);
+  assert.equal(fired?.boostTag, `♥ ${SCHEMES.stairs.label} ♥`, '二人に挟まれて、踊り場の隅');
+}
+
 // ---- C 組の二人で、同じ冒険者を：速い ----
 {
   const t = setup();

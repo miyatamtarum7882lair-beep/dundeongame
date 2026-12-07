@@ -613,7 +613,7 @@ combat.on('enemyChoiceEnd', () => enemyChoiceView.clear());
 const ANIM_FALLBACK = { bound: ['beg', 'hit'], down: ['beg', 'hit'], trance: ['idle'], skinship: ['cast'], gesture_lewd: ['trance'] };
 const SKIP_MISSING = new Set(['gesture_pure', 'gesture_lewd', 'skinship']);   // しぐさ（2026-12-04）：絵も代わりも無ければ、何もしない（仮の跳ねる動きを出さない）
 const LOOP_TAGS = new Set(['bound', 'bind_down', 'bind_side', 'bind_up', 'down']);
-combat.on('anim', ({ unit, tag, delay = 0 }) =>
+combat.on('anim', ({ unit, tag, delay = 0, hold = false }) =>
   later(delay, () => {
     const view = dungeonView.viewFor(unit);
     if (tag === 'stop') {   // 続けていたモーション（拘束の姿など）をやめる
@@ -624,7 +624,7 @@ combat.on('anim', ({ unit, tag, delay = 0 }) =>
     const shown = tags && !tags[tag] ? (ANIM_FALLBACK[tag] ?? []).find((t) => tags[t]) ?? tag : tag;
     if (SKIP_MISSING.has(tag) && !tags?.[shown]) return;
     // 拘束の姿は続ける（代わりの絵でも）。倒れた姿を続けるのは、冒険者だけ（主人公の敗北の姿は、今までどおり）
-    const loop = LOOP_TAGS.has(tag) && (tag !== 'down' || unit.kind === 'adventurer');
+    const loop = LOOP_TAGS.has(tag) && (tag !== 'down' || unit.kind === 'adventurer' || hold);   // hold（2026-12-07）：転ばされた主人公は、倒れたまま
     view.play(shown, { once: !loop });
     if (loop && view.action) view.action.loop = true;
     view.bounce?.(/^(skill|charm|bind|beg)/.test(tag) ? 1 : /^(attack|hit|bound)/.test(tag) ? 0.7 : 0.4);   // 胸・お尻がはずむ（2026-11-30）

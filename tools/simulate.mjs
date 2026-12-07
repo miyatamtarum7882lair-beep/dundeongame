@@ -16,6 +16,7 @@
 //   npm run sim -- --rares            … レアスキルをすべて開いた状態で始める（金の宝箱から出る）
 //   npm run sim -- --web-lap 3        … すべての子のスキルウェブを、その周まで回り終えた状態で始める（0〜3。2026-11-28 の周回を確かめる）
 //   npm run sim -- --no-bound-move    … 拘束中に、まわりの子が動かない（2026-11-27 より前のシミュレーターと同じ。比べるとき用）
+//   npm run sim -- --no-plots         … 組み合わせの企み（battle/combatPlot.js）を止める（2026-12-07。企みのあり・なしを比べる）
 //
 // ボットの動き：階段までの道を地図から計算して1歩ずつ進み、隣に敵がいれば攻撃する。おかわりの誘いは断る。
 // 演出の待ち（later）は、ゲームと同じくゲーム内の時間で待つ。
@@ -139,10 +140,11 @@ function runOnce(save, index) {
     if (deep) CLIMAX_TALLY.deep += 1;
     CLIMAX_TALLY.densities.push(combat.expDensity());
   });
+  if (args.includes('--no-plots')) combat.schemeCfg = () => null;   // 企みを止める（2026-12-07）
   combat.on('plotEnd', ({ kind, why, phase } = {}) => { const k = `${kind}:${phase === 'plan' ? '予告中' : '実行'}:${why}`; PLOT_TALLY[k] = (PLOT_TALLY[k] ?? 0) + 1; });
   combat.on('log', (kind, p) => {   // 企み（2026-12-07）
     const t = kind === 'girlNote' ? String(p?.text ?? '') : '';
-    const k = /を呼んでいる/.test(t) ? '呼ぶ' : /駆けつけた/.test(t) ? '駆けつけた' : /ひそひそ相談/.test(t) ? '相談' : /を崩した/.test(t) ? '崩した' : /足を払われ/.test(t) ? '転ばせ' : /に囲まれた。ハートの檻/.test(t) ? '檻' : /催眠の鐘/.test(t) ? '鐘' : null;
+    const k = /番のうちに叩けば、途切れる/.test(t) ? '呼ぶ' : /駆けつけた/.test(t) ? '駆けつけた' : /ひそひそ相談/.test(t) ? '相談' : /を崩した/.test(t) ? '崩した' : /足を払われ/.test(t) ? '転ばせ' : /に囲まれた。/.test(t) ? '檻' : /^催眠の鐘：/.test(t) ? '鐘' : null;
     if (k) PLOT_TALLY[k] = (PLOT_TALLY[k] ?? 0) + 1;
   });
   combat.on('boundEnd', ({ escaped } = {}) => { if (escaped) stat.escapes += 1; });

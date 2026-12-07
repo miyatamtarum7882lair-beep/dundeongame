@@ -9,7 +9,7 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { combosWith, COMBO_BY_ID2 } from '../data/girlCombos.js';
-import { SCHEME_OF, SCHEMES, CALL_LINES, ARRIVE_LINES, CALL_BROKEN, PLAN_BROKEN, BELL_LINES } from '../data/comboSchemes.js';
+import { SCHEME_OF, SCHEMES, STAGE_SCHEME, TRIP_BY_ATTR, CALL_LINES, ARRIVE_LINES, CALL_BROKEN, PLAN_BROKEN, BELL_LINES } from '../data/comboSchemes.js';
 
 const alive = (c, u) => u && u.kind === 'enemy' && u.hp > 0 && c.exp.units.includes(u);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -127,7 +127,7 @@ export const plotMethods = {
     this.emit('se', { id: 'heartPop', tx: mate.tx, ty: mate.ty });
     this.later(0.4, () => { if (ex.units.includes(mate)) this.speak(mate, pick(ARRIVE_LINES)); });
     this.emit('log', 'girlNote', { text: `${e.name}に呼ばれて、${mate.name}が駆けつけた` });
-    this.later(1.0, () => { if (!ex.scheme && alive(this, e) && alive(this, mate)) this.schemeStart(c.E, [e, mate]); });
+    this.later(1.8, () => { if (!ex.scheme && alive(this, e) && alive(this, mate)) this.schemeStart(c.E, [e, mate]); });   // 駆けつけた札が消えてから
     return true;
   },
 
@@ -160,7 +160,7 @@ export const plotMethods = {
       const adj = units.filter((u) => chebyshev(u.tx, u.ty, ex.hero.tx, ex.hero.ty) <= 1);
       if (this.schemeCornered() || adj.length >= 2) {   // 壁ぎわに追いこんだ・二人に挟まれた
         const lead = units.find((u) => chebyshev(u.tx, u.ty, ex.hero.tx, ex.hero.ty) <= 1);
-        if (lead) { this.schemeFire(s, lead, { boost: S.deadEnd.boost, tag: '♥ 行き止まり ♥', word: SCHEMES.deadEnd.cornered }); return; }
+        if (lead) { this.schemeFire(s, lead, { boost: S.deadEnd.boost, tag: `♥ ${s.label} ♥`, word: this.schemeText(s, 'cornered') }); return; }
       }
     }
     if (s.runLeft <= 0 && !s.trip) {
@@ -192,20 +192,33 @@ export const plotMethods = {
     this.schemeStart(cands[0].E, cands[0].units);
   },
 
-  /** その組の企み（組ごとに決まったもの ＞ 3 人組の檻 ＞ 足と尻なら転ばせる ＞ 仲間がいれば見せつけ ＞ 追い込み ＞ 組み合わせ技） */
+  /** その組の企み（見せ方のキー。SCHEMES[key].base が動き方）
+   *  組ごとに決まったもの ＞ 3 人組の檻 ＞ 足の子の組は転ばせる ＞ 冒険者がいれば見せつけ（胸と口の組は「目の前で」）＞ ステージの見せ方（屋敷：お部屋・城：踊り場）＞ 追い込み ＞ 組み合わせ技 */
   schemeKindFor(E, units) {
     const S = this.schemeCfg();
+    const base = (k) => SCHEMES[k]?.base ?? k;
     const fixed = SCHEME_OF[E.id];
-    if (fixed === 'bell' && this.schemeCompanion()) return 'bell';
-    if (fixed === 'show' && this.schemeShowTarget(units)) return 'show';
-    if (fixed === 'cage' && units.length >= 3) return 'cage';
-    if (fixed === 'trip' || fixed === 'deadEnd') return fixed;
+    const fb = base(fixed);
+    if (fb === 'bell') { if (this.schemeCompanion()) return fixed; }
+    else if (fb === 'show') { if (this.schemeShowTarget(units)) return fixed; }
+    else if (fb === 'cage') { if (units.length >= 3 || fixed !== 'cage') return fixed; }   // お部屋は二人でも
+    else if (fb === 'trip' || fb === 'deadEnd') return fixed;
     if (units.length >= 3) return 'cage';
     const attrs = units.map(bindAttrOf);
-    if (attrs.includes('foot') && attrs.includes('hip')) return 'trip';
-    if (this.schemeShowTarget(units) && Math.random() < S.showChance) return 'show';
+    const other = attrs.find((a) => a !== 'foot');
+    if (attrs.includes('foot') && other && (other === 'hip' || Math.random() < (S.tripChance ?? 0.6))) return TRIP_BY_ATTR[other] ?? 'trip';
+    const target = this.schemeShowTarget(units);
+    if (target && attrs.includes('bust') && attrs.includes('mouth') && Math.random() < S.showChance) return 'showOff';
+    if (target && Math.random() < S.showChance) return 'show';
+    const st = STAGE_SCHEME[ENEMIES_BY_ID[E.members[0]]?.stage];
+    if (st && Math.random() < (S.stageChance ?? 0.6)) return st;
     if ((E.ai === 'herd' || E.ai === 'pincer') && Math.random() < S.herdChance) return 'deadEnd';
     return 'strike';
+  },
+
+  /** 企みの札と台詞（見せ方のキーの台詞 ＞ 動き方の台詞） */
+  schemeText(s, key) {
+    return SCHEMES[s.text]?.[key] ?? SCHEMES[s.kind]?.[key] ?? null;
   },
 
   /** 企みを立てる：ひそひそ相談・頭上の札・予告 */
@@ -213,13 +226,14 @@ export const plotMethods = {
     const S = this.schemeCfg();
     const ex = this.exp;
     if (ex.scheme || this.schemeBusy()) return;
-    const kind = this.schemeKindFor(E, units);
-    const D = SCHEMES[kind];
+    const text = this.schemeKindFor(E, units);
+    const kind = SCHEMES[text]?.base ?? text;
+    const D = SCHEMES[text];
     // 足と尻（転ばせる）は、足の子が先導・尻の子が座る。並びを入れかえる
     if (kind === 'trip') units = [...units].sort((a, b) => (bindAttrOf(a) === 'foot' ? -1 : 0) - (bindAttrOf(b) === 'foot' ? -1 : 0));
     // 見せつけは、冒険者を吸える子が先導（むちむちギャルは冒険者を吸わない：押さえる側）
     if (kind === 'show') units = [...units].sort((a, b) => (this.girlNoNpc?.(a) ? 1 : 0) - (this.girlNoNpc?.(b) ? 1 : 0));
-    const s = { id: E.id, name: E.name, kind, label: D.label ?? E.name, ids: units.map((u) => u.id), hp: {}, hits: 0, phase: 'plan', left: S.planTurns, runLeft: 0 };
+    const s = { id: E.id, name: E.name, kind, text, label: D.label ?? E.name, ids: units.map((u) => u.id), hp: {}, hits: 0, phase: 'plan', left: S.planTurns, runLeft: 0 };
     for (const u of units) { s.hp[u.id] = u.hp; this.schemeClearIntent(u); }
     if (kind === 'show') s.targetId = this.schemeShowTarget(units)?.id ?? null;
     ex.scheme = s;
@@ -251,7 +265,8 @@ export const plotMethods = {
     this.emit('se', { id: 'warning', gain: 0.7 });
     if (s.kind === 'cage') return this.schemeCage(s, units);
     if (s.kind === 'bell') return this.schemeBell(s, units);
-    if (SCHEMES[s.kind]?.go) this.later(0.3, () => { if (alive(this, units[0])) this.speak(units[0], SCHEMES[s.kind].go); });
+    const go = this.schemeText(s, 'go');
+    if (go && s.kind !== 'trip') this.later(0.3, () => { if (alive(this, units[0])) this.speak(units[0], go); });
     return undefined;
   },
 
@@ -364,7 +379,7 @@ export const plotMethods = {
     const hero = this.exp.hero;
     const adj = this.schemeUnits(s).filter((u) => chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= 1);
     if (this.schemeCornered() || adj.length >= 2) {   // 壁ぎわに追いこんだ・二人に挟まれた
-      this.schemeFire(s, e, { boost: S.deadEnd.boost, tag: '♥ 行き止まり ♥', word: SCHEMES.deadEnd.cornered });
+      this.schemeFire(s, e, { boost: S.deadEnd.boost, tag: `♥ ${s.label} ♥`, word: this.schemeText(s, 'cornered') });
       return true;
     }
     if (s.runLeft <= 1) { this.schemeFire(s, e, {}); return true; }   // 追い込みきれなかった：隣にいるので、そのまま
@@ -439,10 +454,10 @@ export const plotMethods = {
     const sitter = this.schemeUnits(s).find((u) => u !== lead) ?? null;
     s.trip = { left: T.downTurns, sitterId: sitter?.id ?? null };
     s.runLeft = T.downTurns + 1;
-    this.emit('anim', { unit: hero, tag: 'down' });
+    this.emit('anim', { unit: hero, tag: 'down', hold: true });   // 起き上がるまで、倒れたまま
     const hb = this.body(hero);
     const th = this.theme(lead);
-    this.speak(lead, SCHEMES.trip.go);
+    this.speak(lead, this.schemeText(s, 'go'));
     this.fx({ type: 'burst', x: hb.x, y: hb.y - 6, shapes: ['star', 'heart'], colors: [th.main, '#ffffff'], count: 14, speed: [40, 120], size: [4, 8], life: 0.7 });
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: `足を払われて、倒れた……（起き上がるまで ${T.downTurns} ターン）`, color: th.main, size: 22, life: 2.0, wobble: 0.06 });
     if (sitter) this.fx({ type: 'callout', delay: 0.5, x: this.body(sitter).x, y: this.head(sitter).y - 60, text: '座りに来る……', color: this.theme(sitter).main, size: 16, life: 1.6 });
@@ -484,7 +499,7 @@ export const plotMethods = {
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const th = this.theme(sitter);
-    this.speak(sitter, SCHEMES.trip.sit);
+    this.speak(sitter, this.schemeText(s, 'sit'));
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 130, text: '動けないまま、上に座られた……', color: th.main, size: 24, life: 2.0, wobble: 0.06 });
     this.escapeInvulnTurns = 0;
     sitter.bindImmune = false;
@@ -537,11 +552,11 @@ export const plotMethods = {
     ex.comboCage = { owners, drain: C.drain, x: hero.tx, y: hero.ty, r: R, name: s.label };
     ex.refresh?.();
     const hb = this.body(hero);
-    this.speak(units[0], SCHEMES.cage.go);
+    this.speak(units[0], this.schemeText(s, 'go'));
     this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 90 * R, color: th.main, width: 8, alpha: 0.95, life: 1.2 });
-    this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: this.head(hero).y - 120, text: `三人に囲まれた……ハートの檻（${n} マス）。誰か 1 人を倒すまで、出られない`, color: th.main, size: 20, life: 2.6 });
+    this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: this.head(hero).y - 120, text: `${units.length >= 3 ? '三人' : '二人'}に囲まれた……${s.label}（${n} マス）。誰か 1 人を倒すまで、出られない`, color: th.main, size: 20, life: 2.6 });
     this.emit('se', { id: 'barrierRise', tx: hero.tx, ty: hero.ty, gain: 0.8 });
-    this.emit('log', 'girlNote', { text: `${units.map((u) => u.name).join('・')}に囲まれた。ハートの檻：中にいるあいだ、毎ターン我慢を吸われる。三人の誰か 1 人を倒すまで消えない` });
+    this.emit('log', 'girlNote', { text: `${units.map((u) => u.name).join('・')}に囲まれた。${s.label}：中にいるあいだ、毎ターン我慢を吸われる。${units.length >= 3 ? '三人' : '二人'}の誰か 1 人を倒すまで消えない` });
     s.runLeft = C.turns;
   },
 
@@ -563,6 +578,7 @@ export const plotMethods = {
   /** 見せつけをやめて、ふつうの組み合わせ技に切りかえる（狙う子がいない・捕まえられない） */
   schemeToStrike(e, s) {
     s.kind = 'strike';
+    s.text = 'strike';
     s.label = s.name;
     return this.schemeMemberAct(e, s);
   },
@@ -571,7 +587,7 @@ export const plotMethods = {
   schemeShowAct(e, s, role) {
     const ex = this.exp;
     const hero = ex.hero;
-    const S = SCHEMES.show;
+    const S = { caught: this.schemeText(s, 'caught'), hold: this.schemeText(s, 'hold') };
     let T = ex.units.find((u) => u.id === s.targetId);
     if (!s.caught && (!T || T.adv?.down > 0)) {
       // 狙っていた子がいなくなった：ほかの子を狙う。誰もいなければ、ふつうの組み合わせ技に切りかえる
@@ -651,13 +667,14 @@ export const plotMethods = {
     const lead = units[0];
     if (!a) {
       s.kind = 'strike';
+      s.text = 'strike';
       s.label = s.name;
       return;
     }
     a.adv.hypno = C.turns;
     const ab = this.body(a);
     const th = this.theme(lead);
-    this.speak(lead, SCHEMES.bell.ring);
+    this.speak(lead, this.schemeText(s, 'ring'));
     this.fx({ type: 'ring', x: this.body(lead).x, y: this.head(lead).y, r: 60, color: '#ffe9a8', width: 5, alpha: 0.9, life: 1.2 });
     this.fx({ type: 'ring', delay: 0.3, x: ab.x, y: this.head(a).y, r: 50, color: th.main, width: 4, alpha: 0.9, life: 1.0 });
     this.fx({ type: 'callout', delay: 0.4, x: ab.x, y: this.head(a).y - 70, text: `${a.name}の目から、光が消えた……（${C.turns} 番、敵に回る）`, color: th.main, size: 19, life: 2.4 });
@@ -674,6 +691,11 @@ export const plotMethods = {
     const ex = this.exp;
     const hero = ex.hero;
     st.hypno -= 1;
+    if (st.hypno > 0) {   // 催眠のあいだ：とろんとした姿・頭上に残りの番
+      this.emit('anim', { unit: a, tag: 'trance' });
+      const ab0 = this.body(a);
+      this.fx({ type: 'callout', x: ab0.x, y: this.head(a).y - 40, text: `催眠（あと ${st.hypno}）`, color: '#ffe9a8', size: 14, life: 1.1 });
+    }
     if (chebyshev(a.tx, a.ty, hero.tx, hero.ty) > 1) ex.stepTowardTile(a, hero.tx, hero.ty);
     else if (!this.schemeBusy()) {
       a.setDir?.(hero.tx - a.tx, hero.ty - a.ty);
