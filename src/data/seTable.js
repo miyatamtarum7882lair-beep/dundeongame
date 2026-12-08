@@ -73,6 +73,16 @@ export const SE_TABLE = {
   cursed: { synth: 'cursed', gain: 0.9 },                       // 呪われていた：甘く沈む和音
   floorWarn: { synth: 'floorWarn', gain: 0.9 },                 // 長居の警告：遠くで鳴る、甘い鐘
   thud: { synth: 'thud', gain: 0.9, spatial: true },
+  // 主人公の攻撃（2026-12-08）：振る音（空振りでも）・当たった手応え・会心・かわされた・胸で止められた
+  swingSword: { synth: 'swingSword', gain: 0.8, spatial: true, maxSame: 2 },
+  swingSpear: { synth: 'swingSpear', gain: 0.8, spatial: true, maxSame: 2 },
+  swingFist: { synth: 'swingFist', gain: 0.8, spatial: true, maxSame: 2 },
+  bowLoose: { synth: 'bowLoose', gain: 0.8, spatial: true, maxSame: 2 },
+  staffFizzle: { synth: 'staffFizzle', gain: 0.8, spatial: true, maxSame: 2 },
+  hitCut: { synth: 'hitCut', gain: 0.8, spatial: true, maxSame: 3 },
+  critHit: { synth: 'critHit', gain: 0.9, spatial: true, maxSame: 2 },
+  dodgeFlit: { synth: 'dodgeFlit', gain: 0.85, spatial: true, maxSame: 2 },
+  pressBounce: { synth: 'pressBounce', gain: 0.85, spatial: true, maxSame: 2 },
   warning: { synth: 'warning', gain: 0.65, spatial: true },
   skillFlash: { synth: 'skillFlash', gain: 0.6, spatial: true },
   bind: { synth: 'bind', gain: 0.8, spatial: true },

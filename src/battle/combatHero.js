@@ -9,6 +9,9 @@ import { enemyLevelDrainMul as lvMul, enemyLevelMpMul as mpLvMul } from './drain
 import { damageTakenMul } from './combatElite.js';
 import { comboRateFor, comboMaxFor, touchChanceAdd, killHealRate, heroWeapon, attackPower, weaponRange, staffSplashMul, spearFar, relicEff, fistTouchRate } from './heroBonus.js';
 import { TOUCH_GEAR_LINES, attackTag } from './combatShared.js';
+
+// 武器ごとの、振る音（空振りでも鳴る。2026-12-08）
+const SWING_SE = { sword: 'swingSword', spear: 'swingSpear', fist: 'swingFist', bow: 'bowLoose', staff: 'staffFizzle' };
 import { canStep, chebyshev } from '../dungeon/gridMath.js';
 import { hasAbility } from './combatAdventurer.js';
 import { heroAttackUpMul, heroKeyBladeCrit } from './heroUps.js';
@@ -112,7 +115,14 @@ export const heroMethods = {
       const se = { sword: 'slash', spear: 'slash', fist: 'thud', bow: 'bowShot', staff: 'staffShot' }[weapon] ?? 'slash';
       this.emit('se', { id: se, tx: enemy.tx, ty: enemy.ty, delay: d });
       if (weapon === 'bow' || weapon === 'staff') this.emit('se', { id: 'thud', tx: enemy.tx, ty: enemy.ty, delay: d + 0.22, gain: 0.5 });
+      this.emit('se', { id: SWING_SE[weapon] ?? 'swingSword', tx: hero.tx, ty: hero.ty, delay: Math.max(0, d - 0.04), gain: 0.7 });   // 振る音（2026-12-08）
     }
+    // 手応え（2026-12-08）：会心・ひらり・胸で止められた・刃が入った
+    if (crit) this.emit('se', { id: 'critHit', tx: enemy.tx, ty: enemy.ty, delay: td });
+    else if (pressed) this.emit('se', { id: 'pressBounce', tx: enemy.tx, ty: enemy.ty, delay: td });
+    else if (dodged) this.emit('se', { id: 'dodgeFlit', tx: enemy.tx, ty: enemy.ty, delay: td - 0.04 });
+    else if (!touched && (weapon === 'sword' || weapon === 'spear')) this.emit('se', { id: 'hitCut', tx: enemy.tx, ty: enemy.ty, delay: d + 0.03, gain: splash ? 0.5 : 0.8 });
+
 
     if (enemy.hp > 0 && !touched && !dodged) {
       this.emit('anim', { unit: enemy, tag: 'hit', delay: td });
@@ -313,6 +323,26 @@ export const heroMethods = {
       this.emit('log', 'heroComboStop', {});
     }
     return { hits, combo };
+  },
+
+  /** 空振り（2026-12-08）：誰もいない向きへ振る。ターンは使う。連撃は途切れる */
+  heroSwing(dx, dy) {
+    const weapon = this.heroWeaponId();
+    const hero = this.exp.hero;
+    this.comboChain = 0;
+    this.actedThisTurn = true;
+    const d = this.nextDelay();
+    const far = weapon === 'bow' || weapon === 'staff' || weapon === 'spear' ? 2 : 1;
+    const p = this.spot(hero.tx + dx * far, hero.ty + dy * far, 44);
+    const hb = this.body(hero);
+    this.emit('anim', { unit: hero, tag: attackTag(dx, dy) });
+    if (weapon === 'sword' || weapon === 'spear') this.fx({ type: 'slash', delay: d, x: p.x, y: p.y, dx, dy });
+    else if (weapon === 'fist') this.fx({ type: 'ring', delay: d + 0.03, x: p.x, y: p.y, r: 26, color: '#ffffff', width: 3, alpha: 0.5, life: 0.25 });
+    else {
+      const q = this.spot(hero.tx + dx * 4, hero.ty + dy * 4, 44);
+      this.fx({ type: 'flow', delay: d, from: { x: hb.x, y: hb.y - 24 }, to: { x: q.x, y: q.y - 20 }, shapes: weapon === 'staff' ? ['star', 'heart', 'dot'] : ['dot', 'dot', 'star'], colors: weapon === 'staff' ? ['#d9b8ff', '#ffffff'] : ['#c8f7a8', '#ffffff'], count: 10, size: [2, 5], life: 0.4, spread: 4 });
+    }
+    this.emit('se', { id: SWING_SE[weapon] ?? 'swingSword', tx: hero.tx + dx, ty: hero.ty + dy, delay: d });
   },
 
   // 拳で非拘束の敵を殴ったときの接触ペナルティ（5.3）

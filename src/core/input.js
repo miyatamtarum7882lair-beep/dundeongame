@@ -25,9 +25,9 @@ export class Input {
     this.mapPointer = (x, y) => ({ x, y });
     this.attached = false;
     // 2026-12-08：左クリックの身ぶり（探索中だけ。main.js が gestures を立てる）
-    //   押して、すぐ素早くなぞる＝フリック（その方向へ攻撃）／動かさずに離す＝クリック（移動）／長押し＝攻撃準備（main.js が press.aim を立てる）
+    //   押してなぞる＝フリック（離したとき、その方向へ攻撃。速さは問わない）／動かさずに離す＝クリック（移動）／長押し＝攻撃準備（main.js が press.aim を立てる）
     this.gestures = false;
-    this.gesture = { flickPx: 26, flickMs: 380 };
+    this.gesture = { flickPx: 26 };
     this.press = null;   // { x, y, t, aim }
 
     this.onKeyDown = this.onKeyDown.bind(this);
@@ -110,10 +110,9 @@ export class Input {
     const vx = p.x - pr.x;
     const vy = p.y - pr.y;
     const dist = Math.hypot(vx, vy);
-    const dt = now() - pr.t;
     const G = this.gesture;
     if (pr.aim) this.queue.push({ action: 'aimRelease', shift: false, repeat: false, source: 'pointer', x: p.x, y: p.y, moved: dist >= G.flickPx });
-    else if (dist >= G.flickPx && dt <= G.flickMs) this.queue.push({ action: 'flick', shift: false, repeat: false, source: 'pointer', x: pr.x, y: pr.y, vx, vy });
+    else if (dist >= G.flickPx) this.queue.push({ action: 'flick', shift: false, repeat: false, source: 'pointer', x: pr.x, y: pr.y, vx, vy });
     else for (const action of ['click', 'struggle']) this.queue.push({ action, shift: e.shiftKey, repeat: false, source: 'pointer', x: pr.x, y: pr.y });
   }
 
@@ -129,6 +128,7 @@ export class Input {
     const p = this.mapPointer(e.clientX, e.clientY);
     this.pointer.x = p.x;
     this.pointer.y = p.y;
+    if (this.press) this.press.maxD = Math.max(this.press.maxD ?? 0, Math.hypot(p.x - this.press.x, p.y - this.press.y));   // なぞり始めたか（長押しと分ける）
     // ゲーム画面（キャンバス）の上にいるか。メニューなどの上では見つめない
     this.pointer.overCanvas = typeof HTMLCanvasElement !== 'undefined' && e.target instanceof HTMLCanvasElement;
   }

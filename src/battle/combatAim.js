@@ -93,7 +93,7 @@ export const aimMethods = {
     }
     // 壁の中は塗らない
     out.tiles = out.tiles.filter((t) => ex.map.isWalkable(t.tx, t.ty) || ex.unitAt(t.tx, t.ty));
-    out.why = id ? this.skillBlocked(id) : out.targets.length ? this.attackBlocked() : '向いている方向に、届く敵がいない';
+    out.why = id ? this.skillBlocked(id) : this.attackBlocked();
     return out;
   },
 

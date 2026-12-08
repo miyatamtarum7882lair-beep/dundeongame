@@ -2185,14 +2185,16 @@ export class Exploration extends Emitter {
       if (this.combat.attackTiles(dx, dy).some((t) => this.unitAt(t.tx, t.ty)?.kind === 'enemy')) { this.emit('magicFail', '限界……もう、手が出せない（となりの子に、おねだりするしか）'); return false; }
     }
     const hasTarget = this.combat.attackTiles(dx, dy).some((t) => this.unitAt(t.tx, t.ty)?.kind === 'enemy');
-    if (!hasTarget) {
-      if (aimed) this.emit('magicFail', '向いている方向に、届く敵がいない');
-      return false;
-    }
     const why = this.combat.attackBlocked();
     if (why) {
       this.emit('magicFail', why);
       return false;
+    }
+    if (!hasTarget) {   // 敵がいなくても振れる（空振り。ターンは使う。2026-12-08）
+      this.beginTurn();
+      this.combat.heroSwing(Math.sign(dx), Math.sign(dy));
+      this.endHeroAction(null);
+      return true;
     }
     this.beginTurn();
     const r = this.combat.heroAttackDir(dx, dy);

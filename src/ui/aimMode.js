@@ -155,31 +155,7 @@ export function createAimMode({ B, exploration, combat, battleFx, viewZoom, effe
     const sc0 = viewZoom.scaleAt?.(battleFx.toScreenRaw(combat.feetAt(hero).x, combat.feetAt(hero).y)) * (viewZoom.k ?? 1) || 1;
     ring(g, hs.x, hs.y, sc0, '#ffffff', 3);
     // 向きの矢印
-    if (st.dir) {
-      const len = T * 0.9 * sc0;
-      const n = Math.hypot(st.dir.dx, st.dir.dy * 0.6);
-      const ux = st.dir.dx / n;
-      const uy = (st.dir.dy * 0.6) / n;
-      const x0 = hs.x + ux * T * 0.3 * sc0;
-      const y0 = hs.y - 8 + uy * T * 0.3 * sc0;
-      const x1 = x0 + ux * len;
-      const y1 = y0 + uy * len;
-      g.save();
-      g.strokeStyle = pv?.why ? '#c9c3d9' : col;
-      g.fillStyle = g.strokeStyle;
-      g.lineWidth = 5;
-      g.lineCap = 'round';
-      g.globalAlpha = 0.9;
-      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
-      const ang = Math.atan2(y1 - y0, x1 - x0);
-      g.beginPath();
-      g.moveTo(x1 + Math.cos(ang) * 10, y1 + Math.sin(ang) * 10);
-      g.lineTo(x1 + Math.cos(ang + 2.4) * 12, y1 + Math.sin(ang + 2.4) * 12);
-      g.lineTo(x1 + Math.cos(ang - 2.4) * 12, y1 + Math.sin(ang - 2.4) * 12);
-      g.closePath();
-      g.fill();
-      g.restore();
-    }
+    if (st.dir) arrow(g, hs, sc0, st.dir, pv?.why ? '#c9c3d9' : col);
     // 見えている子みんな：足もとの輪と、名札（重ならないように、上へずらす）
     const targets = new Set(pv?.targets ?? []);
     const chips = [];
@@ -193,7 +169,8 @@ export function createAimMode({ B, exploration, combat, battleFx, viewZoom, effe
       const c = u.kind === 'enemy' ? (hit ? '#ff2d6f' : '#ff9bd0') : u.kind === 'ally' ? '#7dffb0' : u.kind === 'adventurer' ? '#ffe066' : '#bfe6ff';
       ring(g, f.x, f.y, sc, c, hit ? 4 : 2.5, hit ? 0.5 + 0.3 * Math.sin(t * 6) : 0);
       const name = u.kind === 'enemy' ? `${u.name ?? ''} Lv${u.fakeLevel ?? u.level ?? ''}` : (u.name ?? '');
-      chips.push({ u, x: f.x, y: f.y - B.tile.spriteH * 0.92 * sc, name, c, hit, hp: u.kind === 'enemy' && u.maxHp ? u.hp / u.maxHp : null });
+      const info = u.kind === 'enemy' ? chipInfo(u) : '';
+      chips.push({ u, x: f.x, y: f.y - B.tile.spriteH * 0.92 * sc, name, info, c, hit, hp: u.kind === 'enemy' && u.maxHp ? u.hp / u.maxHp : null });
     }
     chips.sort((a, b) => b.y - a.y);
     g.save();
@@ -202,8 +179,13 @@ export function createAimMode({ B, exploration, combat, battleFx, viewZoom, effe
     g.textBaseline = 'middle';
     const placed = [];
     for (const ch of chips) {
-      const w = g.measureText(ch.name).width + 16;
-      const h = ch.hp != null ? 24 : 18;
+      g.font = `bold 13px ${B.ui.fontFamily}`;
+      const nw = g.measureText(ch.name).width;
+      g.font = `bold 11px ${B.ui.fontFamily}`;
+      const iw = ch.info ? g.measureText(ch.info).width : 0;
+      g.font = `bold 13px ${B.ui.fontFamily}`;
+      const w = Math.max(nw, iw) + 16;
+      const h = (ch.hp != null ? 24 : 18) + (ch.info ? 14 : 0);
       let y = ch.y;
       for (let k = 0; k < 12; k++) {
         const hitBox = placed.find((p) => Math.abs(p.x - ch.x) < (p.w + w) / 2 && Math.abs(p.y - y) < (p.h + h) / 2);
@@ -225,12 +207,18 @@ export function createAimMode({ B, exploration, combat, battleFx, viewZoom, effe
       g.lineWidth = ch.hit ? 2.5 : 1.5;
       g.stroke();
       g.fillStyle = '#ffffff';
-      g.fillText(ch.name, ch.x, y - (ch.hp != null ? 3 : 0));
+      const top = y - h / 2;
+      g.fillText(ch.name, ch.x, top + 10);
       if (ch.hp != null) {
         g.fillStyle = 'rgba(255, 255, 255, 0.2)';
-        g.fillRect(ch.x - w / 2 + 6, y + 6, w - 12, 3);
+        g.fillRect(ch.x - w / 2 + 6, top + 18, w - 12, 3);
         g.fillStyle = ch.c;
-        g.fillRect(ch.x - w / 2 + 6, y + 6, (w - 12) * Math.max(0, Math.min(1, ch.hp)), 3);
+        g.fillRect(ch.x - w / 2 + 6, top + 18, (w - 12) * Math.max(0, Math.min(1, ch.hp)), 3);
+      }
+      if (ch.info) {   // あと◯発・さわり◯%（ふだんの名札からは外した。2026-12-08）
+        g.font = `bold 11px ${B.ui.fontFamily}`;
+        g.fillStyle = ch.hit ? '#ffe066' : '#ffd6ec';
+        g.fillText(ch.info, ch.x, top + h - 9);
       }
     }
     g.restore();
@@ -238,7 +226,7 @@ export function createAimMode({ B, exploration, combat, battleFx, viewZoom, effe
     const title = s ? `${s.icon} ${s.name}` : '⚔ 攻撃準備';
     const how = s ? 'クリックで発動（向きはマウス）・同じキーでも発動・右クリック / Esc で取り消し' : '離すと、その向きへ攻撃・主人公の上で離すと取り消し';
     const now = globalThis.performance?.now?.() ?? Date.now();
-    const sub = st.msg && now < st.msgUntil ? st.msg : pv?.why ? `✕ ${pv.why}` : pv ? (pv.self ? '自分にかかる' : pv.all ? `見えている子すべて（${pv.targets.length} 人）` : `当たる子：${pv.targets.length} 人`) : '向きを選んで（マウスを主人公のまわりへ）';
+    const sub = st.msg && now < st.msgUntil ? st.msg : pv?.why ? `✕ ${pv.why}` : pv ? (pv.self ? '自分にかかる' : pv.all ? `見えている子すべて（${pv.targets.length} 人）` : pv.targets.length ? `当たる子：${pv.targets.length} 人` : '空振り（誰もいない）') : '向きを選んで（マウスを主人公のまわりへ）';
     g.save();
     const W = B.render.logicalWidth;
     const bw = 560;
@@ -260,6 +248,98 @@ export function createAimMode({ B, exploration, combat, battleFx, viewZoom, effe
     g.fillStyle = 'rgba(255, 255, 255, 0.7)';
     g.font = `12px ${B.ui.fontFamily}`;
     g.fillText(how, W / 2, by + 55);
+    g.restore();
+  }
+
+  /** 主人公の足もとから、向きの矢印 */
+  function arrow(g, hs, sc0, dir, color) {
+    const T = B.tile.size;
+    const len = T * 0.9 * sc0;
+    const n = Math.hypot(dir.dx, dir.dy * 0.6);
+    const ux = dir.dx / n;
+    const uy = (dir.dy * 0.6) / n;
+    const x0 = hs.x + ux * T * 0.3 * sc0;
+    const y0 = hs.y - 8 + uy * T * 0.3 * sc0;
+    const x1 = x0 + ux * len;
+    const y1 = y0 + uy * len;
+    g.save();
+    g.strokeStyle = color;
+    g.fillStyle = color;
+    g.lineWidth = 5;
+    g.lineCap = 'round';
+    g.globalAlpha = 0.9;
+    g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+    const ang = Math.atan2(y1 - y0, x1 - x0);
+    g.beginPath();
+    g.moveTo(x1 + Math.cos(ang) * 10, y1 + Math.sin(ang) * 10);
+    g.lineTo(x1 + Math.cos(ang + 2.4) * 12, y1 + Math.sin(ang + 2.4) * 12);
+    g.lineTo(x1 + Math.cos(ang - 2.4) * 12, y1 + Math.sin(ang - 2.4) * 12);
+    g.closePath();
+    g.fill();
+    g.restore();
+  }
+
+  /** 攻撃準備の名札の 2 行目：あと何発で倒れるか・拳で触れてしまう確率 */
+  function chipInfo(u) {
+    const parts = [];
+    const hits = combat.hitsToKill?.(u);
+    if (hits > 0) parts.push(`あと${hits}発`);
+    const touch = combat.touchRateFor?.(u);
+    if (touch != null) parts.push(`さわり${Math.round(touch * 100)}%`);
+    return parts.join('・');
+  }
+
+  /** なぞっている最中（攻撃準備の外）：離すと、どこへ攻撃するか。当たるマス・矢印・当たる子の輪（2026-12-08） */
+  function dragDir() {
+    const pr = input.press;
+    if (st.active || !pr || pr.aim || !input.gestures) return null;
+    const p = input.pointer;
+    const vx = p.x - pr.x;
+    const vy = p.y - pr.y;
+    if (Math.hypot(vx, vy) < (A().flickPx ?? 26)) return null;
+    return dir8(vx, vy);
+  }
+
+  function drawDrag(g) {
+    const d = dragDir();
+    if (!d) return;
+    const pr = input.press;
+    const p = input.pointer;
+    const pv = combat.aimPreview(null, d.dx, d.dy);
+    const col = pv.why ? '#c9c3d9' : '#3dff7a';
+    effects.drawTiles(g, pv.tiles, { color: col, fillA: 0.32, lineA: 1, width: 3 });
+    const hero = exploration.hero;
+    const hs = heroScreen();
+    const sc0 = viewZoom.scaleAt?.(battleFx.toScreenRaw(combat.feetAt(hero).x, combat.feetAt(hero).y)) * (viewZoom.k ?? 1) || 1;
+    arrow(g, hs, sc0, d, col);
+    for (const u of pv.targets) {
+      const fw = combat.feetAt(u);
+      const f = battleFx.toScreen(fw.x, fw.y);
+      const sc = viewZoom.scaleAt?.(battleFx.toScreenRaw(fw.x, fw.y)) * (viewZoom.k ?? 1) || 1;
+      ring(g, f.x, f.y, sc, '#ff2d6f', 4, 0.6);
+    }
+    // なぞった線と、指先の札
+    g.save();
+    g.strokeStyle = col;
+    g.globalAlpha = 0.6;
+    g.lineWidth = 2;
+    g.setLineDash([5, 4]);
+    g.beginPath(); g.moveTo(pr.x, pr.y); g.lineTo(p.x, p.y); g.stroke();
+    g.setLineDash([]);
+    const text = pv.why ? `✕ ${pv.why}` : pv.targets.length ? `⚔ 離すと攻撃（${pv.targets.length} 人）` : '⚔ 離すと空振り';
+    g.font = `bold 13px ${B.ui.fontFamily}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const w = g.measureText(text).width + 16;
+    g.globalAlpha = 0.92;
+    g.fillStyle = 'rgba(20, 10, 30, 0.88)';
+    g.beginPath(); g.roundRect(p.x - w / 2, p.y - 36, w, 20, 6); g.fill();
+    g.globalAlpha = 1;
+    g.strokeStyle = col;
+    g.lineWidth = 1.5;
+    g.stroke();
+    g.fillStyle = '#ffffff';
+    g.fillText(text, p.x, p.y - 26);
     g.restore();
   }
 
@@ -286,6 +366,6 @@ export function createAimMode({ B, exploration, combat, battleFx, viewZoom, effe
     fromHold: () => st.fromHold,
     dir: () => st.dir,
     setDir: (d) => { st.dir = d; },
-    enter, exit, update, preview, note, dimPass, draw, dirAtPointer
+    enter, exit, update, preview, note, dimPass, draw, drawDrag, dragDir, dirAtPointer
   };
 }

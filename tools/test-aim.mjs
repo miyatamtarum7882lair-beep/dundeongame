@@ -47,7 +47,7 @@ assert.equal(dir8(0, 0), null);
   assert.equal(pv.why, null);
   const pv2 = t.c.aimPreview(null, -1, 0);
   assert.equal(pv2.targets.length, 0);
-  assert.ok(pv2.why, '届かない向きは、理由');
+  assert.equal(pv2.why, null, '誰もいない向きにも、振れる（空振り）');
   const d0 = { ...t.hero.dir };
   t.c.aimPreview(null, 0, -1);
   assert.deepEqual(t.hero.dir, d0, '見せるだけでは、向きは変わらない');
@@ -86,5 +86,17 @@ assert.equal(dir8(0, 0), null);
   assert.equal(t.exp.buffer?.kind, 'attack', 'フリック：その向きへ攻撃');
   t.exp.handleEvents([{ action: 'skill', skillId: 'whirl', dir: { dx: -1, dy: 0 } }], true);
   assert.deepEqual(t.exp.buffer?.dir, { dx: -1, dy: 0 }, 'スキルは、選んだ向きを持つ');
+}
+// ---- 空振り：敵がいなくても攻撃できる（ターンを使う・振る音） ----
+for (const w of ['sword', 'spear', 'fist', 'bow', 'staff']) {
+  const t = setup(w);
+  const se = [];
+  t.c.on?.('se', (e) => se.push(e.id));
+  const n0 = t.exp.turnCount;
+  const ok = t.exp.doAttack(0, -1, true);
+  assert.equal(ok, true, w + '：空振りできる');
+  assert.ok(t.exp.turnCount > n0 || t.exp.busySec > 0 || t.c.actedThisTurn, w + '：ターンを使う');
+  assert.deepEqual([t.hero.dir.dx, t.hero.dir.dy], [0, -1], w + '：その向きを向く');
+  if (t.c.on) assert.ok(se.some((id) => /^(swing|bowLoose|staffFizzle)/.test(id)), w + '：振る音 ' + se.join(','));
 }
 console.log('test-aim: ok');

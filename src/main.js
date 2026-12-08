@@ -1913,11 +1913,18 @@ function gesturesOk() {
   return !titleActive && !recapView.active() && !soloView.active() && !enemyChoiceView.active() && !exploration.base && (aim.active() || (canExplore() && combat.aimAllowed?.()));
 }
 
+/** 女の子の技の演出の最中（技名の帯・敵の番・動きの残り。字幕は長く残るので見ない）：攻撃準備に入れない（2026-12-08） */
+function girlShowBusy() {
+  return Boolean(skillHud.banner) || exploration.phaseBusy() || (exploration.busySec ?? 0) > 0 || !inputGate.canAct() || soloView.active() || Boolean(combat.encore);
+}
+
 /** 長押しを始めた所が、左上の枠・チャームポイントなどの上でないか */
 function aimStartOk(x, y) {
   const inR = (r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
   return !hud.slotAt(x, y) && !inR(WEAPON_BUTTON) && !charmTouch.contains(x, y) && !combat.encore;
 }
+
+let pendingSkillAim = null;   // 演出の最中に押したスキル（終わったら、攻撃準備へ）
 
 /** 毎フレーム：身ぶりを見るか・長押しで攻撃準備に入る・向きの更新 */
 function aimFrame() {
@@ -1925,18 +1932,21 @@ function aimFrame() {
   const pr = input.press;
   const now = performance.now();
   if (pr && !pr.aim && !aim.active() && now - pr.t >= (B.aim?.holdMs ?? 280)
-    && Math.hypot(input.pointer.x - pr.x, input.pointer.y - pr.y) < (B.aim?.flickPx ?? 26)
-    && canExplore() && inputGate.canAct() && !exploration.phaseBusy() && combat.aimAllowed?.() && aimStartOk(pr.x, pr.y)) {
+    && Math.max(pr.maxD ?? 0, Math.hypot(input.pointer.x - pr.x, input.pointer.y - pr.y)) < (B.aim?.holdSlopPx ?? 10)   // 少しでもなぞり始めたら、長押しにしない
+    && canExplore() && !girlShowBusy() && combat.aimAllowed?.() && aimStartOk(pr.x, pr.y)) {
     pr.aim = true;
     aim.enter(null, true);
     audio.playSE('tick', { gain: 0.6 });
   }
+  if (pendingSkillAim && (aim.active() || now > pendingSkillAim.until)) pendingSkillAim = null;
+  if (pendingSkillAim && canExplore() && !girlShowBusy()) { const ev = pendingSkillAim.ev; pendingSkillAim = null; aimSkillEnter(ev); }
   aim.update();
 }
 
 /** スキルを押した：使える向きがあれば、攻撃準備へ（なければ、理由を出す） */
 function aimSkillEnter(ev) {
   if (!canExplore() || !combat.aimAllowed?.()) return false;
+  if (girlShowBusy()) { pendingSkillAim = { ev, until: performance.now() + 3000 }; return true; }   // 技の演出の最中は入らない：終わったら入る
   const slots = combat.skillSlotIds();
   const id = ev.action === 'skill' ? ev.skillId : slots[ev.action === 'magic' ? 0 : Number(ev.action.slice(5)) - 1];
   if (!id) return true;
@@ -1968,8 +1978,6 @@ function aimEvent(ev, out) {
     if (!aim.fromHold()) return;
     const d = aim.dir();
     if (!d) { aim.exit(); return; }
-    const pv = combat.aimPreview(null, d.dx, d.dy);
-    if (!pv.targets.length) { aim.exit(); floatLog.push({ text: 'その向きには、届く敵がいない', color: 'white', mark: '✦', key: 'magicFail' }); return; }
     fire(d);
     return;
   }
@@ -2218,7 +2226,7 @@ const effects = createScreenEffects({
 
 // 攻撃準備（2026-12-08。ui/aimMode.js）：左クリックの長押し・スキル。時間を止めて、当たる場所とだれがどこにいるかを見せる
 const aim = createAimMode({ B, exploration, combat, battleFx, viewZoom, effects, clock, input });
-Object.assign(input.gesture, { flickPx: B.aim?.flickPx ?? 26, flickMs: B.aim?.flickMs ?? 380 });
+Object.assign(input.gesture, { flickPx: B.aim?.flickPx ?? 26 });
 
 // マップの上に描くもの（ui/worldOverlays.js）
 const world = createWorldOverlays({ B, save, combat, exploration, battleFx, clock, isTitle: () => titleActive });
@@ -2300,7 +2308,7 @@ function render() {
   world.drawPickups(gHires);
   world.drawFloorTraps(gHires);   // 見えている床のトラップ（罠見の水晶）
   drainFx.drawEdge(gHires);
-  aim.dimPass(gHires, (g) => drawEnemyLabels(g, dungeonView, save.persistent, B, clock.time, (u) => combat.hitsToKill(u), (u) => combat.touchRateFor(u), (u) => combat.dirTagOf?.(u), (u) => combat.bodyTagOf?.(u), (u) => combat.comboTagLive?.(u) ?? null, bindQuietHidesLabel));
+  aim.dimPass(gHires, (g) => drawEnemyLabels(g, dungeonView, save.persistent, B, clock.time, null, null, (u) => combat.dirTagOf?.(u), (u) => combat.bodyTagOf?.(u), (u) => combat.comboTagLive?.(u) ?? null, bindQuietHidesLabel));
   aim.dimPass(gHires, (g) => drawAdventurerLabels(g, dungeonView, B, clock.time));
   // 永続デバフの欄は、見せつけ・こすり合わせ・一枚絵より後ろ（それらを隠さない）
   {
@@ -2370,6 +2378,7 @@ function render() {
   bodyMarks.draw(g);   // 体の痕（キスマークの下に）
   kissMarks.draw(g);
   });
+  aim.drawDrag(gHires);   // なぞっている最中：離すと、どこへ攻撃するか
   aim.draw(gHires);   // 攻撃準備：当たるマス・だれがどこにいるか（HUD の下・演出の上）
   if (save.settings.showMinimap) drawMinimap(gHires, exploration, B);
   drawExploreHud(gHires, exploration, B, { shiftY: Math.max(0, hud.bottom + 14 - B.corruptionUi.y) });   // 左上の枠（付けられ物など）が多いと、下へ
@@ -2728,7 +2737,7 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, dungeonView, spriteClear, perf, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y) => effects.tileAtPointer(x, y), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, recapView, openHeroWeb, aim, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { B, save, skillHud, dungeonView, spriteClear, perf, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y) => effects.tileAtPointer(x, y), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, recapView, openHeroWeb, aim, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
   window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }
