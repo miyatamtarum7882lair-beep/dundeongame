@@ -10,6 +10,7 @@ import { lineageMates } from '../data/lineages.js';
 import { ENEMIES } from '../data/enemies.js';
 import { SKILL_TREES } from '../data/skillTrees.js';
 import { noteWebGain } from './defeatChoice.js';
+import { webSnapshot } from '../ui/webProgress.js';
 
 // 伸ばしたい枝を、口にする（主人公は話さない。女の子が言う）
 const WANT_LINES = {
@@ -59,6 +60,8 @@ export const treeMethods = {
 
   /** ウェブに点を足す。この冒険で入った点も覚えておく（ゲームオーバーの「記憶を薄める」で戻すため） */
   webAdd(speciesId, points) {
+    // 2026-12-09：知らせを出す前の、開いていたノード（右上の小さな知らせで、新しく開いた所だけを光らせる）
+    if (SKILL_TREES[speciesId] && !(this.webSnap ??= new Map()).has(speciesId)) this.webSnap.set(speciesId, webSnapshot(this.p, speciesId, this.B));
     const events = addTreePoints(this.p, speciesId, points, this.B);
     if (SKILL_TREES[speciesId]) for (const [zone, n] of Object.entries(points ?? {})) noteWebGain(this.save.currentRun, speciesId, zone, n);
     return events;
@@ -124,7 +127,14 @@ export const treeMethods = {
       major.forEach((ev, k) => this.later(at + 1.0 + 1.4 * k, () => this.showTreeEvent(ev, unit, { se: false })));
       at += 0.7 + (major.length ? 1.4 * major.length : 0);
     }
-    this.emit('se', { id: top >= 3 ? 'webCore' : top === 2 ? 'webBridge' : 'webNode' });
+    // 2026-12-09：ノードだけなら、右上の小さな知らせが 1 つずつ鳴らす（webStep）。ブリッジ・中央は、いつもの重い音
+    if (top >= 2) this.emit('se', { id: top >= 3 ? 'webCore' : 'webBridge' });
+    for (const [sid, items] of groups) {
+      const before = this.webSnap?.get(sid) ?? null;
+      this.webSnap?.delete(sid);
+      const rank = Math.max(...items.map((x) => RANK[x.ev.kind] ?? 1));
+      this.emit('webProgress', { speciesId: sid, before, after: webSnapshot(this.p, sid, this.B), rank, quiet: top >= 2 });
+    }
   },
 
   /** 段・ブリッジがいくつも進んだ：その子の上に 1 つ・ログ 1 行 */

@@ -6,6 +6,8 @@ export const SE_TABLE = {
   webNode: { synth: 'webNode', gain: 1.0, spatial: false },               // スキルウェブ：ノードが開いた（戦闘・拠点の祭壇）
   webBridge: { synth: 'webBridge', gain: 1.0, spatial: false },           // スキルウェブ：ブリッジが開いた
   webCore: { synth: 'webCore', gain: 1.1, spatial: false },               // スキルウェブ：中央が開いた（完全体）
+  webStep: { synth: 'webStep', gain: 0.9, spatial: false },               // スキルウェブ：1 つ進んだ（小さな知らせ・冒険の終わり。params.step で一段ずつ上がる）
+  webRecap: { synth: 'webRecap', gain: 1.0, spatial: false },             // 冒険の終わりの全体図：進んだ分を数え終えた
   enemyLvMilestone: { synth: 'enemyLvMilestone', gain: 0.9, spatial: true },
   npcSuck: { synth: 'npcSuck', gain: 0.9, spatial: true },     // 冒険者が吸われている（リアルタイムに、ちゅう……）
   npcGulp: { synth: 'npcGulp', gain: 1.1, spatial: true },     // 冒険者から、まとめて吸い込まれた（ごくっ）

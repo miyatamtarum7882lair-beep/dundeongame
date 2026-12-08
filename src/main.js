@@ -118,6 +118,9 @@ import { hasBlessing } from './data/fallBlessings.js';
 import { ITEMS, ITEM_IDS, BASE_UPGRADES } from './data/shopCatalog.js';
 import { heroStartLevel } from './battle/heroBonus.js';
 import { installGameAudio } from './ui/gameAudio.js';
+import { webSnapshotAll } from './ui/webProgress.js';
+import { createWebProgressToast } from './ui/webProgressToast.js';
+import { openWebRecap } from './ui/webRecapView.js';
 import { createMainOverlays } from './ui/mainOverlays.js';
 import {
   getMarkScore, markTier, MARK_TIER_NAMES
@@ -342,6 +345,7 @@ eventState.on('watchdog', (owner) => {
 });
 
 const combat = exploration.combat;
+let runEndTitle = null;   // 冒険の終わり方（スキルウェブの全体図の見出し。showWebRecapIfAny）
 combat.viewTilt = () => viewZoom.heightK();   // 足もとからの高さ → ワールドの北への量（傾き・遠近。2026-12-02）
 // 2026-12-03：遠近のとき、床の点 (wx, wy) から高さ h の点が、画面で重なる床の点（ワールド）。
 //   前は、高さを主人公の足もとの縮みで北へずらすだけで、台の上（高さ 120）や主人公から離れた所では、演出が体からずれていた
@@ -852,9 +856,13 @@ combat.on('uniteWhisper', ({ sec }) => {
   later(sec, () => audio.setMuffle(bindFormation?.muffle ?? 0));
 });
 combat.on('learning', (events) => announceLearning(events));
+// スキルウェブが進んだ：右上に、その子のウェブを小さく出して、開いたノードを 1 つずつ光らせる（2026-12-09）
+const webToast = createWebProgressToast({ save, B, playSE: (id, o) => audio.playSE(id, o), fontFamily: B.ui.fontFamily });
+combat.on('webProgress', (info) => webToast.push(info));
 // 台詞の順番を作るための、少し遅れた処理
 combat.on('later', ({ sec, fn }) => later(sec, fn));
 combat.on('defeatRecap', (info) => {
+  if (!exploration.arena && combat.defeated) runEndTitle = 'ゲームオーバー';
   // 敗北のあとは、回想 → 夢 → 拠点（模擬戦の敗北は除く）
   if (!exploration.arena && combat.defeated) pendingAfterDefeat = { raceId: combat.defeated.raceId };
   if (!exploration.arena && combat.defeated) pendingConsole = true;   // 拠点で、仲間が心配して慰めてくれる（2026-12-03）
@@ -1150,6 +1158,7 @@ function retreatToBase() {
 exploration.on('retreat', () => {
   combat.clearChoice?.();
   floatLog.push({ text: '拠点へ戻った', color: 'gold', mark: '▲', importance: 'major' });
+  runEndTitle = '撤退';
   bgm.play('explore');
   showBaseCamp();
 });
@@ -1181,6 +1190,7 @@ exploration.on('dungeonClear', (info) => {
     fontFamily: B.ui.fontFamily, autoSec: 14,
     playSe: (id) => audio.playSE(id),
     onDone: () => {
+      runEndTitle = `${st.name}をクリア`;
       clock.resume('stageClear');
       info.finish?.();
       bgm.play('explore');
@@ -1426,12 +1436,27 @@ function showBaseCamp() {
   clearNormalDebuffs();
   scheduleSave(save);
   companionsWelcome(settle);
+  showWebRecapIfAny();
   floatLog.push({ text: '夢の入り口（野営地）：歩いて、置き物にぶつかる（E）と調べられる。北の夢の門からステージへ。南西の魔法陣から、面影の間（キャラ設定）へ', color: 'gold', mark: '✦', importance: 'major' });
+}
+
+// 冒険の終わり（クリア・撤退・ゲームオーバー）に、スキルウェブの全体図で、この冒険で進んだ分を見せる（2026-12-09。ui/webRecapView.js）
+function showWebRecapIfAny() {
+  const before = save.currentRun.webStart;
+  if (!before || save.sandboxBackup) return;
+  save.currentRun.webStart = null;
+  scheduleSave(save);
+  webToast.clear();
+  const title = runEndTitle ?? '冒険の終わり';
+  runEndTitle = null;
+  clock.pause('webRecap');
+  openWebRecap({ save, B, before, title, playSE: (id, o) => audio.playSE(id, o), fontFamily: B.ui.fontFamily, onClose: () => clock.resume('webRecap') });
 }
 
 /** ステージに入る（拠点の扉から） */
 function enterStage(stageId = 'dungeon') {
   save.currentRun.stageId = stageId;   // ステージ（data/stages.js）
+  save.currentRun.webStart = webSnapshotAll(save.persistent, B);   // この冒険で、スキルウェブがどれだけ進んだか（帰ったときに全体図で見せる）
   bgm.setStage(stageId);               // ステージごとの BGM
   // ダンジョンに入るたびに、敵は Lv1 から（吸った累計・負け癖・記憶などは残る）
   save.persistent.enemyLevels = { ...(save.persistent.dreamEnemyLevels ?? {}) };

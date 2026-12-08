@@ -415,6 +415,24 @@ export const ENEMY_SYNTH = {
     heartbeat(rig, { start: 2.2, gain: 0.8 });
     heartbeat(rig, { start: 2.8, gain: 0.6 });
   },
+  // 2026-12-09：ウェブが 1 つ進んだ（小さな知らせ・冒険の終わりの全体図）。糸を指ではじく「ぴん」と、甘い鈴が一つ。
+  //   params.step：何個目か（0〜）。進むほど、音が一段ずつ上がる（「進んだ」感）。約 0.5 秒
+  webStep(rig) {
+    const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+    const step = Math.max(0, Math.min(SCALE.length - 1, Math.round(rig.params?.step ?? 0)));
+    const f = 392 * 2 ** (SCALE[step] / 12);
+    tone(rig, { type: 'triangle', f0: f * 2, f1: f * 1.98, dur: 0.09, gain: 0.07, attack: 0.002 });   // ぴん（糸）
+    noise(rig, { filter: 'bandpass', f0: f * 3, f1: f * 2, q: 6, dur: 0.05, gain: 0.05, attack: 0.001 });
+    chime(rig, { f, start: 0.01, dur: 0.5, gain: 0.09, bright: 0.8 });
+    tone(rig, { type: 'sine', f0: 120, f1: 70, start: 0.02, dur: 0.12, gain: 0.12, attack: 0.004 });   // とくん（小さく）
+  },
+  // 冒険の終わりの全体図：進んだ分を数え終えた。上へ駆け上がる鈴と、ゆっくりの鼓動（約 1.6 秒）
+  webRecap(rig) {
+    const n = Math.max(1, Math.min(6, Math.round(rig.params?.n ?? 4)));
+    [0, 4, 7, 12, 16, 19].slice(0, n).forEach((st, i) => chime(rig, { f: 330 * 2 ** (st / 12), start: i * 0.07, dur: 1.2, gain: 0.07, bright: 0.7 }));
+    noise(rig, { filter: 'bandpass', f0: 900, f1: 2400, q: 1.2, dur: 0.6, gain: 0.06, attack: 0.3 });
+    heartbeat(rig, { start: 0.5, gain: 0.45 });
+  },
   // チャームポイントで直接：溜め。息を吸い込むように、湿った空気がふくらんでいく（とくん、とくん）
   strikeCharge(rig) {
     const d = Math.max(0.4, Math.min(1.6, rig.params?.sec ?? 0.9));

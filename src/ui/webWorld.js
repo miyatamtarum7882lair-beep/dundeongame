@@ -123,8 +123,9 @@ function nearestNode(place, wx, wy, outerOnly = true) {
 /**
  * ドラッグ・拡大縮小できるウェブの表示を、container の中に作る
  * @param {{ save, B, container: HTMLElement, focusId?: string, zoom?: number, onOpenGirl?: (id) => void, footer?: HTMLElement }} o
+ *   hide：{ 子のID: Set(ノードID) } まだ光らせないノード（冒険の終わりの演出）。overlay(g, { W2S, z, w, h })：上に重ねて描く
  */
-export function createWebViewer({ save, B, container, focusId = null, zoom = null, onOpenGirl = null }) {
+export function createWebViewer({ save, B, container, focusId = null, zoom = null, onOpenGirl = null, hide = null, overlay = null }) {
   const p = save.persistent;
   const canvas = el('canvas', '', { position: 'absolute', inset: '0', width: '100%', height: '100%', cursor: 'grab', display: 'block' });
   const tip = el('div', '', { position: 'absolute', pointerEvents: 'none', display: 'none', maxWidth: '300px', padding: '8px 10px', borderRadius: '10px', background: 'rgba(18,12,24,.95)', border: '1px solid #ff6fb588', color: '#fff0f7', fontSize: '12px', lineHeight: '1.5', zIndex: '2', boxShadow: '0 0 12px rgba(255,79,163,.35)' });
@@ -212,7 +213,7 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
       const pad = 440 * z + 30;
       if (q.x < -pad || q.y < -pad || q.x > w + pad || q.y > h + pad) continue;
       const def = s.id ? ENEMIES_BY_ID[s.id] : null;
-      drawWeb(g, def ? views[s.id] : null, { x: q.x, y: q.y, scale: z, ghost: !def, seed: s.seed, hover: hover?.type === 'node' && hover.place === s ? hover.node : null });
+      drawWeb(g, def ? views[s.id] : null, { x: q.x, y: q.y, scale: z, ghost: !def, seed: s.seed, hover: hover?.type === 'node' && hover.place === s ? hover.node : null, hide: s.id ? hide?.[s.id] ?? null : null });
       const name = def ? def.name : '？？？';
       label(g, name, q.x, q.y - 450 * z, Math.max(10, Math.min(22, 46 * z)), def ? '#fff0f7' : '#6f6178', def ? 0.95 : 0.6);
     }
@@ -250,6 +251,7 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
       if (r >= 4) drawIcon(g, 'lineage', q.x, q.y, r * 0.6, lv.level > 0 ? '#ffd36b' : LINEAGES[lin].color);
       label(g, LINEAGES[lin].name, q.x, q.y + r + Math.max(10, 30 * z), Math.max(10, Math.min(26, 60 * z)), LINEAGES[lin].color, 0.75);
     }
+    overlay?.(g, { W2S, z, w, h });
   }
 
   // ---- カーソルの下にあるもの ----
@@ -341,6 +343,6 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
     render, fitAll: () => { fitAll(); render(); }, focus: (id, z) => { focus(id, z); render(); },
     zoomBy: (k) => zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, k),
     destroy: () => { window.removeEventListener('mouseup', onUp); ro?.disconnect(); },
-    cam
+    cam, W2S, canvas
   };
 }

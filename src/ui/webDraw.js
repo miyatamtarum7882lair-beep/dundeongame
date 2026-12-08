@@ -228,10 +228,12 @@ export function nodeRadius(kind) {
 /**
  * 1 人分のウェブを描く（文字は描かない）。o.x, o.y：中央の位置（画面）。o.scale：大きさ。o.ghost：まだいない子（暗い影）
  * o.seed：形のゆらぎ（子の ID）。o.hover：カーソルの下のノードの ID
+ * o.hide：まだ光らせないノードの ID（Set。進んだ演出で、1 つずつ光らせるため）
  */
-export function drawWeb(g, view, { x, y, scale = 1, ghost = false, seed = '', hover = null } = {}) {
+export function drawWeb(g, view, { x, y, scale = 1, ghost = false, seed = '', hover = null, hide = null } = {}) {
   const L = layoutFor(seed);
   const info = Object.fromEntries(L.nodes.map((n) => [n.id, webNodeInfo(view, n.id, seed)]));
+  if (hide?.size) for (const id of hide) if (info[id]) info[id] = { ...info[id], got: false };
   const P = (n) => ({ x: x + n.x * scale, y: y + n.y * scale });
   const open = (id) => (id === 'c' ? true : info[id]?.got);
   const RED = view?.lapColor ?? '#ff2a3d';   // 開いたノードの色（周回：1 周目 赤・2 周目 桃色・3 周目 金）

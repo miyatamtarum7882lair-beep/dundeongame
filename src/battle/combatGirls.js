@@ -265,6 +265,7 @@ export const girlMethods = {
   /** 拠点に入った（2026-11-29。main.showBaseCamp から）：冒険の中の状態を、すべて消す */
   baseReset() {
     const run = this.save.currentRun;
+    this.webSnap = null;          // ウェブの小さな知らせの、前の開き具合（combatTree.js）
     run.girlMeters = {};          // 女の子のしくみの値（唇の跡・恋心・しつけ・催眠 など）
     run.girlMeterHold = {};
     run.spillPrime = null;
