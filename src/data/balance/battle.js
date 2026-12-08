@@ -359,7 +359,10 @@ export const BATTLE = {
   //   beats・gapSec：責められる回数と間・pourDrops：1 回ごとに祭壇へ捧げる経験値（こぼれ何つぶん）・finalDrops：最後に捧げる分
   //   weakPct：刻まれる「◯◯に弱い」の %・boost：その部位の子が強くなる倍率（1 人 1 回）・offerPts：捧げるたびに、その部位の子のウェブ
   //   2026-12-04：大きく（前は beats 3・finalDrops 3・weakPct 6・boost 1.15）。nearCarry：祭壇の近く（range マス以内）では運ばれやすい
-  partAltar: { chance: 0.75, max: 2, carryChance: 0.3, ownPrefer: 0.7, beats: 5, gapSec: 0.9, pourDrops: 2, finalDrops: 5, weakPct: 10, boost: 1.2, offerPts: { charm: 2, cruel: 2, tease: 2 }, nearCarry: { range: 5, chance: 0.7 } },
+  // 2026-12-08 強化：責め 6 回・捧げる量・刻まれる弱さ・加護を上げ、運ばれやすく。儀式のあとは「祭壇の虜」（吸われる量が増える）。
+  //   aura：捧げものの入った祭壇のそばにいると、我慢が削れる（祭壇の呼び声。捧げものが多いほど強い）
+  partAltar: { chance: 0.75, max: 2, carryChance: 0.4, ownPrefer: 0.7, beats: 6, gapSec: 0.9, pourDrops: 3, finalDrops: 7, weakPct: 14, boost: 1.3, offerPts: { charm: 3, cruel: 3, tease: 3 }, nearCarry: { range: 6, chance: 0.85 },
+    thrallTurns: 8, thrallDrainMul: 1.3, aura: { range: 2, mp: 0.012, perOffer: 0.1, maxMul: 3, calloutEvery: 5 } },
   // スキルウェブの中央「完全体の力」（2026-12-01。battle/combatWebCore.js・data/webCores.js）
   //   trophy：果てた回数を数えるだけ（吸う量は burst.habit の負けぐせ）／nickname：当たると chance で呼び名・同じ系統の子の吸う量 ×mul（その階のあいだ）
   //   audience：range マス以内の子が steps 歩寄って見物・1 人ごとに吸う量 +per（max まで）・見ていた子のウェブ +web

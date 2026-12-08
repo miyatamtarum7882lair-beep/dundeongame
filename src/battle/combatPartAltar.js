@@ -111,9 +111,13 @@ export const partAltarMethods = {
     // ①寝かされる：祭壇の紋様がひらく
     this.fx({ type: 'glyph', x: ap.x, y: ap.y + 34, style: 'heart', color: L.color, sub: '#ffd6ec', r: 96, life: total, spin: 1.2 });
     this.fx({ type: 'ring', x: ap.x, y: ap.y + 20, r: 80, squash: 0.45, color: L.color, width: 5, alpha: 0.9, life: 0.7 });
-    this.fx({ type: 'callout', x: hb().x, y: hy() - 150, text: L.laid, color: L.color, size: 28, life: 2.0, wobble: 0.04 });
-    this.fx({ type: 'callout', delay: 0.45, x: hb().x, y: hy() - 116, text: `${beats} 回、責められて、経験値を祭壇に捧げられる（「${this.attrWeakLabel(spot.attr)}」+${weak}% が刻まれる）`, color: '#ffd6ec', size: 16, life: 2.4 });
-    this.emit('se', { id: 'bindHeavy', gain: 0.8 });
+    this.fx({ type: 'callout', x: hb().x, y: hy() - 156, text: `♥ ${L.laid} ♥`, color: L.color, size: 38, life: 2.4, wobble: 0.05 });
+    this.fx({ type: 'callout', delay: 0.45, x: hb().x, y: hy() - 112, text: `${beats} 回、責められて、経験値を祭壇に捧げられる（「${this.attrWeakLabel(spot.attr)}」+${weak}% が刻まれる）`, color: '#ffd6ec', size: 21, life: 2.6 });
+    // 2026-12-08：寝かされる。花びらとハートが降り、まわりが桃色にかすむ（新しい音：サテンにしずむ・甘い和音・鼓動）
+    this.fx({ type: 'burst', delay: 0.15, x: ap.x, y: ap.y - 220, shapes: ['heart', 'heartLine', 'dot'], colors: [L.color, '#ffd6ec', '#ffffff'], count: 40, speed: [20, 80], size: [5, 11], life: 2.6, gravity: 60, glow: true });
+    this.fx({ type: 'wash', color: '#ff4fa3', alpha: 0.18, mode: 'full', life: 1.6, inSec: 0.25 });
+    this.emit('se', { id: 'altarLay', gain: 1 });
+    this.emit('se', { id: 'bindHeavy', gain: 0.45 });
     this.carryRiteOpen?.('altar', ap, L, visit, `― ${L.label}の儀 ―　寝かされて、捧げさせられる`);
     this.charmStrike?.(e, spot.attr, { beats, gapSec: gap, size: 480, firstBeat: 0.9, power: 3, motion: L.motion ?? 'press', press: 0.25, sound: false });
     this.later(0.3, () => say(L.lines));
@@ -126,7 +130,9 @@ export const partAltarMethods = {
         if (alive()) this.emit('anim', { unit: e, tag: 'attack' });
         this.fx({ type: 'burst', x: h.x, y: h.y - 30, shapes: ['heart', 'heartLine', 'drop'], colors: [L.color, '#ffffff', '#ffd6ec'], count: 18, speed: [50, 150], size: [3, 8], life: 0.8, gravity: -40, glow: true });
         this.fx({ type: 'ring', x: h.x, y: h.y - 20, r: 46 + 10 * i, squash: 0.6, color: L.color, width: 4, alpha: 0.85, life: 0.5 });
-        this.fx({ type: 'callout', x: h.x, y: hy() - 96 - 22 * (i % 2), text: L.beats[i % L.beats.length], color: L.color, size: 19, life: 1.3, wobble: 0.05 });
+        this.fx({ type: 'callout', x: h.x, y: hy() - 96 - 22 * (i % 2), text: L.beats[i % L.beats.length], color: L.color, size: 25, life: 1.4, wobble: 0.05 });
+        this.fx({ type: 'wash', color: L.color, alpha: 0.1 + 0.02 * i, mode: 'edge', life: 0.6, inSec: 0.05 });
+        this.emit('se', { id: 'countHeart', gain: 0.45 + 0.06 * i, delay: 0.2 });
         this.emit('se', { id: L.se[i % L.se.length], tx: hero.tx, ty: hero.ty, gain: 0.95 });
         if (spot.attr === 'mouth') this.emit('screenKissMark', { n: 1 });
         else this.emit('bodyMark', { attr: spot.attr, power: 2, motion: 'press', n: 1 });   // 胸・尻の痕は、出さない（main の bodyMark）
@@ -142,16 +148,62 @@ export const partAltarMethods = {
       const h = hb();
       this.fx({ type: 'beam', from: { x: ap.x, y: ap.y + 14 }, to: { x: ap.x, y: ap.y - 260 }, color: L.color, width: 26, life: 1.4 });
       this.fx({ type: 'burst', x: ap.x, y: ap.y - 40, shapes: ['heart', 'star'], colors: [L.color, '#ffffff', '#ffd6ec'], count: 36, speed: [100, 260], size: [4, 11], life: 1.1, gravity: -40, glow: true });
-      this.fx({ type: 'callout', x: h.x, y: hy() - 150, text: `${L.label}が、満ちていく……`, color: L.color, size: 28, life: 2.0, wobble: 0.05 });
+      this.fx({ type: 'callout', x: h.x, y: hy() - 150, text: `♥ ${L.label}が、満ちていく…… ♥`, color: L.color, size: 36, life: 2.4, wobble: 0.05 });
+      this.fx({ type: 'wash', color: L.color, alpha: 0.3, mode: 'full', life: 1.2, inSec: 0.1 });
       this.emit('se', { id: 'heartBurst', gain: 0.9 });
       this.altarPour(e, spot, (C.finalDrops ?? 3) * esc, { final: true });
       this.gainWeakness?.(spot.attr, weak, { delay: 0.5 });
       this.carryBrand?.('altar', ap, 1.0);   // はじめてなら、刻印
       this.altarBless(spot, e);
+      this.altarThrall(spot);
       this.later(0.5, () => say(L.done));
       if (limit) this.later(1.3, () => this.carryLimitClimax(e, 'altar', spot));
     });
     this.emit('log', 'girlNote', { text: `${visit ? `${visit + 1} 回目。` : ''}${e.name}に、${L.label}まで運ばれて、寝かされた（${beats} 回責められ、経験値を祭壇に捧げられ、「${this.attrWeakLabel(spot.attr)}」+${weak}% が刻まれた）` });
+  },
+
+  /** 祭壇の虜（2026-12-08）：儀式のあと、しばらく吸われる量が増える */
+  altarThrall(spot) {
+    const C = A(this);
+    if (!(C.thrallTurns > 0)) return false;
+    const L = this.altarLook(spot.attr);
+    this.buffs.add('altarThrall', C.thrallTurns);
+    this.save.currentRun.buffs = this.buffs.serialize();
+    const hero = this.exp.hero;
+    this.fx({ type: 'callout', delay: 1.0, x: this.body(hero).x, y: this.head(hero).y - 70, text: `祭壇の虜（${C.thrallTurns} ターン、吸われる量 ×${C.thrallDrainMul}）`, color: L.color, size: 20, life: 2.2 });
+    this.emit('log', 'girlNote', { text: `${L.label}の余韻が抜けない……祭壇の虜（${C.thrallTurns} ターン、吸われる量 ×${C.thrallDrainMul}）` });
+    return true;
+  },
+
+  /**
+   * 祭壇の呼び声（2026-12-08。combat.endTurn から）：捧げものの入った祭壇のそばにいると、我慢が削れる。
+   *   捧げものが多いほど強い。ときどき、祭壇から甘い声
+   */
+  altarTurn() {
+    const U = A(this).aura;
+    const ex = this.exp;
+    if (!U || !ex || ex.arena || this.bound || this.defeated || this.solo) return 0;
+    const hero = ex.hero;
+    const a = this.partAltars().filter((p) => (p.offered ?? 0) > 0 && Math.max(Math.abs(p.x - hero.tx), Math.abs(p.y - hero.ty)) <= (U.range ?? 2))
+      .sort((p, q) => (q.offered ?? 0) - (p.offered ?? 0))[0];
+    if (!a) return 0;
+    const hs = this.hs;
+    const mul = Math.min(U.maxMul ?? 3, 1 + (U.perOffer ?? 0.1) * (a.offered ?? 0));
+    const cut = Math.min(Math.max(0, hs.mp - 1), Math.round(hs.maxMp * (U.mp ?? 0.012) * mul));
+    if (cut <= 0) return 0;
+    hs.mp -= cut;
+    const L = this.altarLook(a.attr);
+    const hb = this.body(hero);
+    this.fx({ type: 'damage', x: hb.x, y: this.head(hero).y - 20, text: `我慢 -${cut}`, style: 'mp' });
+    const ap = this.carryDestPoint('altar', { at: a });
+    if (ap) this.fx({ type: 'flow', from: { x: ap.x, y: ap.y - 120 }, to: { x: hb.x, y: hb.y - 30 }, shapes: ['heart', 'heartLine'], colors: [L.color, '#ffd6ec'], count: 6, size: [3, 6], life: 0.7, arc: 40, glow: true });
+    ex.altarCallN = (ex.altarCallN ?? 0) + 1;
+    if (ex.altarCallN % (U.calloutEvery ?? 5) === 1) {
+      this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 80, text: pick(['（祭壇が、呼んでいる……）', '（あの寝台に、また寝かされたい……？）', '（甘い匂いが、足を止める……）']), color: L.color, size: 18, life: 1.8 });
+      this.emit('se', { id: 'altarCall', tx: a.x, ty: a.y, gain: 0.9 });
+      this.emit('log', 'girlNote', { text: `${L.label}のそばにいると、我慢が削れていく（-${cut}）` });
+    }
+    return cut;
   },
 
   /** 「◯◯に弱い」の名前 */
@@ -176,8 +228,12 @@ export const partAltarMethods = {
     if (altar) altar.offered = (altar.offered ?? 0) + 1;
     const ap = this.carryDestPoint('altar', spot);
     if (from) this.fx({ type: 'flow', from: { x: from.x, y: from.y - 30 }, to: { x: ap.x, y: ap.y - 60 }, shapes: ['dot', 'drop', 'heart'], colors: ['#9fe3ff', L.color, '#ffffff'], count: final ? 22 : 12, size: [4, 8], life: 0.45, arc: 60, glow: true });
-    this.fx({ type: 'callout', delay: 0.45, x: ap.x, y: ap.y - 100, text: `経験値 ${lost} が、${L.label}に捧げられた`, color: L.color, size: final ? 18 : 15, life: 1.4, rise: 8 });
-    this.emit('se', { id: 'spillGulp', delay: 0.4, gain: 0.8, params: { size: final ? 3 : 2, web: false } });
+    // 2026-12-08：大きく（数字は EXP の大きな表示・文字は祭壇の上に）
+    this.fx({ type: 'damage', delay: 0.4, x: ap.x, y: ap.y - 120, text: `-${lost.toLocaleString()} EXP`, style: 'exp', big: true });
+    if (!final) this.fx({ type: 'callout', delay: 0.5, x: ap.x, y: ap.y - 170, text: `♥ ${L.label}に、捧げられた`, color: L.color, size: 24, life: 1.5, rise: 8, wobble: 0.04 });   // 最後は、儀式の「満ちていく」が出る
+    this.fx({ type: 'ring', delay: 0.45, x: ap.x, y: ap.y - 10, r: final ? 110 : 70, squash: 0.5, color: L.color, width: final ? 7 : 4, alpha: 0.9, life: 0.6 });
+    this.emit('se', { id: 'spillGulp', delay: 0.4, gain: 0.7, params: { size: final ? 3 : 2, web: false } });
+    this.emit('se', { id: 'altarOffer', delay: 0.35, gain: final ? 1 : 0.8, params: { final } });
     const seen = new Set();
     for (const u of this.exp.units) {
       if (u.kind !== 'enemy' || u.hp <= 0 || u.decoyOf || seen.has(u.speciesId) || !hasCharmAttr(u.speciesId, spot.attr)) continue;
@@ -204,7 +260,8 @@ export const partAltarMethods = {
     }
     if (n) {
       const ap = this.carryDestPoint('altar', spot);
-      this.fx({ type: 'callout', delay: 0.8, x: ap.x, y: ap.y - 130, text: `${L.label}の加護……${n} 人の子が、強くなった`, color: '#ffd36b', size: 17, life: 2.0 });
+      this.fx({ type: 'callout', delay: 0.8, x: ap.x, y: ap.y - 130, text: `${L.label}の加護……${n} 人の子が、強くなった`, color: '#ffd36b', size: 24, life: 2.4, wobble: 0.04 });
+      this.emit('se', { id: 'altarBless', delay: 0.7, gain: 0.9 });
       if (by && this.exp.units.includes(by)) this.later(1.2, () => { if (this.exp.units.includes(by)) this.speak(by, pick(['ふふ、祭壇が、わたしたちにご褒美くれたよ♡', 'あなたの捧げもので、みんな強くなっちゃった♡'])); });
     }
     return n;

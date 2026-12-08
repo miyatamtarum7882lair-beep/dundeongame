@@ -514,6 +514,7 @@ export class Combat extends Emitter {
     this.handleEvents(this.conditions.tickTurn(near), null, null);
     this.floorTurn();   // 特別な階（暗闇の匂い・道場の教え）
     this.yieldHintTurn?.();   // 身を委ねる：はじめて隣に来たとき、やり方を見せる（2026-12-08。combatYield.js）
+    this.altarTurn?.();   // 祭壇の呼び声：捧げものの入った祭壇のそばで、我慢が削れる（2026-12-08。combatPartAltar.js）
     this.finTurn?.();   // 必殺の溜めの最中：そばの子の誘い（2026-12-08。combatHeroFinisher.js）
     this.huntTurn?.();   // 誘惑して狩る：抑制の香・看病・降参のふり・約束のお守り（2026-12-07。combatHunt.js）
     this.terrainTurn?.();   // ステージ 1 の地形（牢の格子の手）

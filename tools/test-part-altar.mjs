@@ -127,4 +127,24 @@ for (const [sp, attr] of [['bustSuccubus', 'bust'], ['peachGal', 'hip'], ['kissD
   t.save.persistent.weak.altarMark = 50;
   assert.ok(t.c.carryDestChance(spot) > near, '刻印で、もっと運ばれやすい');
 }
+// ---- 2026-12-08：儀式のあとは祭壇の虜・捧げものの入った祭壇のそばで我慢が削れる ----
+{
+  const t = setup();
+  t.exp.partAltars = [{ x: t.hero.tx + 1, y: t.hero.ty, attr: 'bust', offered: 0 }];
+  const e = t.exp.spawnEnemy('bustSuccubus', t.hero.tx - 1, t.hero.ty, 30);
+  const mp0 = t.c.hs.mp;
+  assert.equal(t.c.altarTurn(), 0, '捧げもののない祭壇は、呼ばない');
+  assert.equal(t.c.hs.mp, mp0);
+  const spot = t.c.altarSpots()[0];
+  t.c.altarRite(e, spot);
+  assert.ok(t.c.buffs.has('altarThrall'), '儀式のあと、祭壇の虜');
+  assert.ok(t.c.buffs.mult('drainTaken') >= B.partAltar.thrallDrainMul - 1e-9, '吸われる量が増える');
+  assert.ok(t.exp.partAltars[0].offered > 0);
+  t.c.bound = null; t.c.solo = null;
+  t.c.hs.mp = t.c.hs.maxMp;
+  const cut = t.c.altarTurn();
+  assert.ok(cut > 0 && t.c.hs.mp < t.c.hs.maxMp, `祭壇のそばで、我慢が削れる（${cut}）`);
+  t.hero.moveTo(t.hero.tx + 5, t.hero.ty);
+  if (Math.max(Math.abs(t.exp.partAltars[0].x - t.hero.tx), Math.abs(t.exp.partAltars[0].y - t.hero.ty)) > B.partAltar.aura.range) assert.equal(t.c.altarTurn(), 0, '離れれば、削れない');
+}
 console.log('part-altar: ok');

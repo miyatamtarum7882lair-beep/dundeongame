@@ -304,7 +304,11 @@ export const SE_TABLE = {
   fountainSqueeze: { synth: 'fountainSqueeze', gain: 0.95, spatial: false },   // 泉の絞り（2026-12-01）
   riteToll: { synth: 'riteToll', gain: 1.0, spatial: false },   // 運ばれた先の儀式のはじまり（2026-12-04）
   cauldronBoil: { synth: 'cauldronBoil', gain: 0.9, spatial: false },   // 大釜が煮える（2026-12-04）
-  riteBrand: { synth: 'riteBrand', gain: 1.0, spatial: false },   // 運ばれた先の刻印（2026-12-04）
+  riteBrand: { synth: 'riteBrand', gain: 1.0, spatial: false },
+  altarLay: { synth: 'altarLay', gain: 1.0, spatial: false },     // 祭壇に寝かされた（2026-12-08）
+  altarOffer: { synth: 'altarOffer', gain: 1.0, spatial: false },   // 経験値が祭壇に捧げられた
+  altarBless: { synth: 'altarBless', gain: 0.9, spatial: false },   // 祭壇の加護が広がる
+  altarCall: { synth: 'altarCall', gain: 0.8, spatial: true },      // 祭壇の呼び声（そばにいる）   // 運ばれた先の刻印（2026-12-04）
   slimeCrawl: { synth: 'slimeCrawl', gain: 0.7, spatial: true },   // 雫が泉へ這う（2026-12-01）
   slimePlant: { synth: 'slimePlant', gain: 1.0, spatial: false },   // ドレインスライムを植えつけられた（2026-12-01）
   slimeBurst: { synth: 'slimeBurst', gain: 1.1, spatial: false },   // ドレインスライムの大噴出（2026-12-01）

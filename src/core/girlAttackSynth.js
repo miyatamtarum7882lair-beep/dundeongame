@@ -492,6 +492,40 @@ export const GIRL_ATTACK_SYNTH = {
     heartbeat(rig, { start: 0.7, gain: 0.45 });
     heartbeat(rig, { start: 1.1, gain: 0.35 });
   },
+  // ---- 部位の祭壇（2026-12-08 作り直し） ----
+  // 寝かされる：ふわっと抱き下ろされ、サテンにしずむ（衣ずれ・やわらかい沈み）。甘い女声の和音が広がり、どくん、どくん
+  altarLay(rig) {
+    cloth(rig, { dur: 0.35, gain: 0.07, bright: 1.2, grains: 8 });
+    noise(rig, { filter: 'lowpass', f0: 420, f1: 140, q: 1, start: 0.22, dur: 0.32, gain: 0.16, attack: 0.03 });   // ふかっ
+    tone(rig, { type: 'sine', f0: 110, f1: 70, start: 0.22, dur: 0.3, gain: 0.08, attack: 0.02 });
+    nylon(rig, { start: 0.3, dur: 0.22, gain: 0.04 });
+    [523, 659, 784, 1046].forEach((f, i) => vib(rig, { type: 'triangle', f0: f, start: 0.35 + 0.07 * i, dur: 1.6, gain: 0.022, attack: 0.35, vibHz: 5, vibDepth: 5, release: 0.9 }));   // 甘い和音
+    breathe(rig, { start: 0.5, dur: 0.5, gain: 0.05 });
+    heartbeat(rig, { start: 1.0, gain: 0.34 });
+    heartbeat(rig, { start: 1.42, gain: 0.28 });
+  },
+  // 捧げられる：経験値が、きらきらと吸い上げられて、祭壇にとけこむ（上がる鈴・ちゅるっ・ハートの鈴）。params.final で大きく
+  altarOffer(rig) {
+    const fin = Boolean(rig.params?.final);
+    noise(rig, { filter: 'bandpass', f0: 700, f1: 2600, q: 2.2, dur: 0.35, gain: 0.06, attack: 0.2 });   // 吸い上げ
+    suckReal(rig, { start: 0.05, dur: 0.24, gain: 0.07, s: 0.6, pitch: 1.1 });
+    const notes = fin ? [784, 988, 1175, 1568, 1976] : [988, 1175, 1568];
+    notes.forEach((f, i) => chime(rig, { f, start: 0.22 + 0.07 * i, dur: 0.9, gain: fin ? 0.05 : 0.04, bright: 1.4 }));
+    bubble(rig, { start: 0.25, f: 520, rise: 2.2, gain: 0.07 });
+    if (fin) heartbeat(rig, { start: 0.7, gain: 0.3 });
+  },
+  // 加護：祭壇の甘い光が、まわりの子へ広がる（ひらく和音・きらめき）
+  altarBless(rig) {
+    [392, 494, 587, 784].forEach((f, i) => vib(rig, { type: 'sine', f0: f, start: 0.05 * i, dur: 1.8, gain: 0.03, attack: 0.5, vibHz: 4, vibDepth: 4, release: 1 }));
+    [1568, 1976, 2349, 3136].forEach((f, i) => chime(rig, { f, start: 0.4 + 0.1 * i, dur: 1.1, gain: 0.03, bright: 1.6 }));
+    noise(rig, { filter: 'highpass', f0: 4200, f1: 6000, q: 0.7, start: 0.3, dur: 0.9, gain: 0.025, attack: 0.3 });
+  },
+  // 祭壇の呼び声：そばにいると、遠くから甘い吐息と、低い鈴（呼ばれている）
+  altarCall(rig) {
+    breathe(rig, { dur: 0.6, gain: 0.04 });
+    chime(rig, { f: 659, start: 0.15, dur: 1.4, gain: 0.03, bright: 0.6 });
+    vib(rig, { type: 'triangle', f0: 330, start: 0.1, dur: 1.2, gain: 0.018, attack: 0.4, vibHz: 4.5, vibDepth: 4, release: 0.7 });
+  },
   // 雫が這う：ずるっ、にちゃ
   slimeCrawl(rig) {
     noise(rig, { filter: 'bandpass', f0: jit(400), f1: jit(700), q: 3, dur: 0.22, gain: 0.07, attack: 0.08 });

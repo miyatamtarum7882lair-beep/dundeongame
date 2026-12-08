@@ -28,6 +28,7 @@ Object.assign(BUFFS, {
   huntIncense: { label: '抑制の香', desc: '女の子が怖がって逃げる・吸われる量が減る', mult: { drainTaken: B.floorThemes?.themes?.huntedNight?.incenseDrain ?? 0.7 } },
   promiseWard: { label: '約束のお守り', desc: '誘いを断ると、我慢が少し戻る。誘いに乗ると砕ける', mult: {} },
   // ママのミルク（2026-12-08。combatMilk.js）。label は重なった数で変わる（item.label）
+  altarThrall: { label: '祭壇の虜', desc: '祭壇で捧げさせられた余韻。吸われる量が増える', mult: { drainTaken: B.partAltar?.thrallDrainMul ?? 1.3 } },
   imprint: { label: '刷り込み', desc: '溜めの最中の誘いに乗った。溜めはじめると我慢が削れ、あの子たちは溜めのたびに来る（断ると薄れる）', mult: {} },
   heelMark: { label: 'ヒールの音', desc: 'ヒールの足で果てさせられた。ヒールの足音が聞こえるだけで、我慢が削れる（階を進むと薄れる）', mult: {} },
   mamaScent: { label: 'ママのにおい', desc: 'ママのミルクのにおい。ママのそばを離れると、我慢が少しずつ削れる。満ちると、育てたぶんを収穫される', mult: {} },
