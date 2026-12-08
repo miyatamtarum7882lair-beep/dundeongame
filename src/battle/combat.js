@@ -73,6 +73,7 @@ import { yieldMethods } from './combatYield.js';
 import { milkMethods } from './combatMilk.js';
 import { baitMethods } from './combatBait.js';
 import { heroFinisherMethods } from './combatHeroFinisher.js';
+import { aimMethods } from './combatAim.js';
 import { enemySynergyMethods } from './combatSynergy.js';
 import { weaknessMethods } from './combatWeakness.js';
 import { sandwichMethods } from './combatSandwich.js';
@@ -647,5 +648,6 @@ mixin(Combat,
   yieldMethods,
   milkMethods,
   baitMethods,
-  heroFinisherMethods
+  heroFinisherMethods,
+  aimMethods
 );

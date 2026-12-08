@@ -642,6 +642,42 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     for (const { u, t } of previews) { const pw = combat.spot(t.tx, t.ty); const pb = battleFx.toScreen(pw.x, pw.y); drawAttackPreview(g, u, { x: pb.x - T / 2, y: pb.y - T }, T); }   // 札は、傾いたマスの下に
   }
 
+  /**
+   * マスを塗る（攻撃準備：ui/aimMode.js。2026-12-08）。tiles：[{ tx, ty, a?, w?, color? }]（a：塗りの濃さ・w：縁の太さ）
+   *   地面の傾き・遠近・高い床（drawAttackTiles と同じ）
+   */
+  function drawTiles(g, tiles, { color = '#3dff7a', fillA = 0.2, lineA = 0.8, width = 2, inset = 4 } = {}) {
+    if (!tiles.length) return;
+    const T = B.tile.size;
+    const g0 = g;
+    g = viewZoom.groundBegin(g0, B.render.logicalWidth, B.render.logicalHeight);
+    const lifted = [];
+    const paint = (gg, path, t) => {
+      path();
+      gg.globalAlpha = t.a ?? fillA;
+      gg.fillStyle = t.color ?? color;
+      gg.fill();
+      gg.globalAlpha = t.la ?? lineA;
+      gg.lineWidth = t.w ?? width;
+      gg.strokeStyle = t.color ?? color;
+      gg.stroke();
+    };
+    for (const t of tiles) {
+      const s = battleFx.toScreenRaw(t.tx * T, t.ty * T);
+      const lift = viewZoom.persp.on ? combat.liftOf({ tx: t.tx, ty: t.ty }) : 0;
+      if (lift) { lifted.push({ s, lift, t }); continue; }
+      paint(g, () => { g.beginPath(); g.roundRect(s.x + inset, s.y + inset, T - inset * 2, T - inset * 2, 8); }, t);
+    }
+    g.globalAlpha = 1;
+    viewZoom.groundEnd(g0, g);
+    g = g0;
+    for (const { s, lift, t } of lifted) {
+      g.save();
+      paint(g, () => viewZoom.liftedRectPath(g, s.x + inset, s.y + inset, T - inset * 2, T - inset * 2, lift), t);
+      g.restore();
+    }
+  }
+
   // 攻撃できる子に添える札：「⚔ 予想 120〜150」「♡ さわり 5%」（倒せそうなら「撃破」）
   function drawAttackPreview(g, u, s, T) {
     const pv = combat.damagePreview(u);
@@ -858,5 +894,5 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     return encoreHits;
   }
 
-  return { drawLimitFrame, drawMarkLips, drawTwinOrder, blackout, liftBlackout, updateBlackout, drawBlackout, drawPauseText, drawBoundGauge, drawBindFormation, drawHeroDensityAura, updateDensityMood, drawDrainAuras, drawSameAttrEmblem, softEdgeOnPulse, drawSoftEdge, drawSelfPressVignette, drawEncore, tileAtPointer, drawAttackTiles, drawTurnBanner, drawPointerTile, getEncoreHits };
+  return { drawLimitFrame, drawMarkLips, drawTwinOrder, blackout, liftBlackout, updateBlackout, drawBlackout, drawPauseText, drawBoundGauge, drawBindFormation, drawHeroDensityAura, updateDensityMood, drawDrainAuras, drawSameAttrEmblem, softEdgeOnPulse, drawSoftEdge, drawSelfPressVignette, drawEncore, tileAtPointer, drawAttackTiles, drawTiles, drawTurnBanner, drawPointerTile, getEncoreHits };
 }

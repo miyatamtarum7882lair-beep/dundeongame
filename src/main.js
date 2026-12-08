@@ -20,6 +20,7 @@ import { openCompanionTalk, openStageConfirm, openMementoView, openCompanionChat
 import { COMPANIONS, COMPANION_IDS } from './data/companions.js';
 import { WEAPON_ITEMS, ARMORS, makeWeaponItem, makeArmor } from './data/equipment.js';
 import { createHudSlots } from './ui/hudSlots.js';
+import { createAimMode, dir8 } from './ui/aimMode.js';
 import { createOfferQueue } from './ui/offerQueue.js';
 import { createWorldOverlays } from './ui/worldOverlays.js';
 import { createDebugKeys } from './ui/debugKeys.js';
@@ -1906,6 +1907,95 @@ exploration.on('arenaExit', ({ reason }) => {
   later(reason === 'clear' ? 1.5 : 0.1, () => endRecollection());
 });
 
+// ---- 攻撃準備（2026-12-08。ui/aimMode.js） ----
+/** いま、身ぶり（フリック・長押し）を見るか */
+function gesturesOk() {
+  return !titleActive && !recapView.active() && !soloView.active() && !enemyChoiceView.active() && !exploration.base && (aim.active() || (canExplore() && combat.aimAllowed?.()));
+}
+
+/** 長押しを始めた所が、左上の枠・チャームポイントなどの上でないか */
+function aimStartOk(x, y) {
+  const inR = (r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+  return !hud.slotAt(x, y) && !inR(WEAPON_BUTTON) && !charmTouch.contains(x, y) && !combat.encore;
+}
+
+/** 毎フレーム：身ぶりを見るか・長押しで攻撃準備に入る・向きの更新 */
+function aimFrame() {
+  input.gestures = gesturesOk();
+  const pr = input.press;
+  const now = performance.now();
+  if (pr && !pr.aim && !aim.active() && now - pr.t >= (B.aim?.holdMs ?? 280)
+    && Math.hypot(input.pointer.x - pr.x, input.pointer.y - pr.y) < (B.aim?.flickPx ?? 26)
+    && canExplore() && inputGate.canAct() && !exploration.phaseBusy() && combat.aimAllowed?.() && aimStartOk(pr.x, pr.y)) {
+    pr.aim = true;
+    aim.enter(null, true);
+    audio.playSE('tick', { gain: 0.6 });
+  }
+  aim.update();
+}
+
+/** スキルを押した：使える向きがあれば、攻撃準備へ（なければ、理由を出す） */
+function aimSkillEnter(ev) {
+  if (!canExplore() || !combat.aimAllowed?.()) return false;
+  const slots = combat.skillSlotIds();
+  const id = ev.action === 'skill' ? ev.skillId : slots[ev.action === 'magic' ? 0 : Number(ev.action.slice(5)) - 1];
+  if (!id) return true;
+  const d0 = exploration.hero.dir ?? { dx: 0, dy: 1 };
+  const dirs = [[Math.sign(d0.dx), Math.sign(d0.dy)], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
+  const ok = dirs.some(([dx, dy]) => (dx || dy) && !combat.aimPreview(id, dx, dy).why);
+  if (!ok) {
+    floatLog.push({ text: combat.skillBlocked(id) ?? '今は使えない', color: 'white', mark: '✦', key: 'magicFail' });
+    return true;
+  }
+  aim.enter(id, false);
+  audio.playSE('tick', { gain: 0.6 });
+  return true;
+}
+
+/** 攻撃準備のあいだの入力 */
+function aimEvent(ev, out) {
+  const fire = (d) => {
+    const id = aim.skillId();
+    if (!d) { aim.note('向きを選んで（マウスを主人公のまわりへ）'); return; }
+    const pv = combat.aimPreview(id, d.dx, d.dy);
+    if (id && pv.why) { aim.note(`✕ ${pv.why}`); audio.playSE('tick', { gain: 0.4 }); return; }
+    aim.exit();
+    if (id) out.push({ action: 'skill', skillId: id, dir: d, source: 'pointer' });
+    else out.push({ action: 'attackDir', dx: d.dx, dy: d.dy, source: 'pointer' });
+  };
+  if (ev.action === 'pause' || ev.action === 'look') { aim.exit(); return; }   // Esc・右クリック：取り消し
+  if (ev.action === 'aimRelease') {   // 長押しを離した
+    if (!aim.fromHold()) return;
+    const d = aim.dir();
+    if (!d) { aim.exit(); return; }
+    const pv = combat.aimPreview(null, d.dx, d.dy);
+    if (!pv.targets.length) { aim.exit(); floatLog.push({ text: 'その向きには、届く敵がいない', color: 'white', mark: '✦', key: 'magicFail' }); return; }
+    fire(d);
+    return;
+  }
+  if (aim.fromHold()) return;   // 長押しのあいだは、離すまで待つ
+  if (ev.action === 'click') {
+    const hs = hud.slotAt(ev.x, ev.y);   // 左上の枠：ほかのスキルなら持ち替え、それ以外は何もしない
+    if (hs?.kind === 'skill') { if (hs.id === aim.skillId()) fire(aim.dir()); else { aim.exit(); aimSkillEnter({ action: 'skill', skillId: hs.id }); } return; }
+    if (hs) return;
+    fire(aim.dir());
+    return;
+  }
+  if (ev.action === 'flick') { fire(dir8(ev.vx, ev.vy)); return; }
+  const slots = combat.skillSlotIds();
+  if (ev.action === 'skill' || ev.action === 'magic' || /^skill[1-5]$/.test(ev.action)) {
+    const id = ev.action === 'skill' ? ev.skillId : slots[ev.action === 'magic' ? 0 : Number(ev.action.slice(5)) - 1];
+    if (!id) return;
+    if (id === aim.skillId()) fire(aim.dir());   // 同じスキル：発動
+    else { aim.exit(); aimSkillEnter({ action: 'skill', skillId: id }); }   // ほかのスキル：持ち替え
+    return;
+  }
+  // 方向キー：向きを変える
+  const DIRK = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0], upLeft: [-1, -1], upRight: [1, -1], downLeft: [-1, 1], downRight: [1, 1] };
+  if (DIRK[ev.action]) aim.setDir({ dx: DIRK[ev.action][0], dy: DIRK[ev.action][1] });
+  if (ev.action === 'wait' || ev.action === 'interact') fire(aim.dir());   // Space・E：発動
+}
+
 function canExplore() {
   return !clock.paused && !boundPortraitLoading && timeMode.mode === 'TURN' && eventState.state === 'NONE' && !combat.solo;
 }
@@ -1940,6 +2030,7 @@ function handleInput() {
   }
   const exploreActions = [];
   let clickUsed = false;
+  aimFrame();
   // 迷ったら負け：誘いの前置きの間に、攻撃・移動・待機・スキル（またはマップのクリック）をしたら、その場で振り払う
   const SHRUG_ACTIONS = new Set(['up', 'down', 'left', 'right', 'upLeft', 'upRight', 'downLeft', 'downRight', 'wait', 'guard', 'interact', 'weaponSwitch', 'click', 'skill1', 'skill2', 'skill3', 'skill4', 'skill5', 'finisher']);
   if (combat.choice?.prelude && !clock.paused) {
@@ -1956,10 +2047,25 @@ function handleInput() {
     return;
   }
   for (const ev of [...input.drain(), ...pendingUiActions.splice(0)]) {
+    // 攻撃準備のあいだ（時間が止まっている）：撃つ・取り消す・向きを変える
+    if (aim.active()) {
+      aimEvent(ev, exploreActions);
+      continue;
+    }
     if (ev.action === 'pause') {
       clock.togglePause('esc');
       continue;
     }
+    // フリック（2026-12-08）：その向きへ攻撃。左上のボタンの上からは、なぞらない
+    if (ev.action === 'flick') {
+      if (!clock.paused && timeMode.mode !== 'BOUND' && !hud.slotAt(ev.x, ev.y)) {
+        const d = dir8(ev.vx, ev.vy);
+        if (d) exploreActions.push({ action: 'attackDir', dx: d.dx, dy: d.dy, source: 'pointer' });
+      }
+      continue;
+    }
+    // スキル（2026-12-08）：まず攻撃準備に入って、場所・範囲を見せる（クリックで発動）
+    if (!clock.paused && timeMode.mode !== 'BOUND' && (ev.action === 'skill' || ev.action === 'magic' || /^skill[1-5]$/.test(ev.action)) && aimSkillEnter(ev)) continue;
     if (ev.action === 'log') {
       floatLog.toggleHistory();
       continue;
@@ -2110,6 +2216,10 @@ const effects = createScreenEffects({
   getBindFormation: () => bindFormation
 });
 
+// 攻撃準備（2026-12-08。ui/aimMode.js）：左クリックの長押し・スキル。時間を止めて、当たる場所とだれがどこにいるかを見せる
+const aim = createAimMode({ B, exploration, combat, battleFx, viewZoom, effects, clock, input });
+Object.assign(input.gesture, { flickPx: B.aim?.flickPx ?? 26, flickMs: B.aim?.flickMs ?? 380 });
+
 // マップの上に描くもの（ui/worldOverlays.js）
 const world = createWorldOverlays({ B, save, combat, exploration, battleFx, clock, isTitle: () => titleActive });
 
@@ -2176,20 +2286,22 @@ function render() {
   const { gPixel, gHires } = beginFrame(layers, B);
   battleFx.sway = titleActive ? null : meltSway(combat, clock.time);   // 酔いの揺れ（とろけバニー・負けの証「ほろ酔い癖」）
   dungeonView.draw(gPixel, exploration, battleFx.offset);
-  battleFx.drawTint(gHires);
+  aim.dimPass(gHires, (g) => battleFx.drawTint(g));   // 攻撃準備のあいだは、画面の色付けも薄く
   crest.drawVignette(gHires);
   const girls = titleActive ? [] : girlSpots();
   spriteClear.pass(gHires, exploration.halls?.length ? girls : [], drawHallMist);   // 演出が無いときは、裏の絵を使わない
   world.drawTraps(gHires);
-  drawGimmicks(gHires, exploration, combat, battleFx, B, clock.time, dungeonView.overlays);   // 強敵の仕掛け（結界・場・罠・投げキッス・分身の目印）
-  drawSignature(gHires, exploration, combat, battleFx, B, clock.time, dungeonView.overlays);   // 看板の攻め（新しい予告・地形・絶頂の宣言・暗闇）
+  aim.dimPass(gHires, (g) => {   // 攻撃準備のあいだは薄く（投げキッス・分身・予告など。2026-12-08）
+  drawGimmicks(g, exploration, combat, battleFx, B, clock.time, dungeonView.overlays);   // 強敵の仕掛け（結界・場・罠・投げキッス・分身の目印）
+  drawSignature(g, exploration, combat, battleFx, B, clock.time, dungeonView.overlays);
+  });   // 看板の攻め（新しい予告・地形・絶頂の宣言・暗闇）
   world.drawNightTint(gHires);
   world.drawSpecialTiles(gHires);
   world.drawPickups(gHires);
   world.drawFloorTraps(gHires);   // 見えている床のトラップ（罠見の水晶）
   drainFx.drawEdge(gHires);
-  drawEnemyLabels(gHires, dungeonView, save.persistent, B, clock.time, (u) => combat.hitsToKill(u), (u) => combat.touchRateFor(u), (u) => combat.dirTagOf?.(u), (u) => combat.bodyTagOf?.(u), (u) => combat.comboTagLive?.(u) ?? null, bindQuietHidesLabel);
-  drawAdventurerLabels(gHires, dungeonView, B, clock.time);
+  aim.dimPass(gHires, (g) => drawEnemyLabels(g, dungeonView, save.persistent, B, clock.time, (u) => combat.hitsToKill(u), (u) => combat.touchRateFor(u), (u) => combat.dirTagOf?.(u), (u) => combat.bodyTagOf?.(u), (u) => combat.comboTagLive?.(u) ?? null, bindQuietHidesLabel));
+  aim.dimPass(gHires, (g) => drawAdventurerLabels(g, dungeonView, B, clock.time));
   // 永続デバフの欄は、見せつけ・こすり合わせ・一枚絵より後ろ（それらを隠さない）
   {
     const minimapBottom = 16 + exploration.map.h * B.explore.minimapScale + 24;
@@ -2221,39 +2333,44 @@ function render() {
       }
     ));
   }
-  if (!combat.bound && !combat.defeated && !combat.intentsHidden?.()) drawIntentBadges(gHires, combat.darkTurns > 0 ? { ...dungeonView, overlays: dungeonView.overlays.filter((o) => !combat.intentHiddenFor?.(o.unit)) } : dungeonView, B, clock.time, (u) => (u.intent?.skillId ? combat.skillLabel(u.intent.skillId, u) : ''), hudScaleOf(save));
-  world.drawPairBonds(gHires);
-  world.drawEarLocks(gHires);   // 耳拘束：吸い付いている子の演出
   const pairMarks = (pr) => B.pairBond.stages.map((sec) => sec / combat.bonds.durOf(pr));   // 見とれて長くなった分、印の位置もずれる
-  pairView.draw(gHires, pairAnchor, (u) => combat.theme(u), (pr) => combat.bonds.progress(pr), (pr) => combat.bonds.remainingSec(pr), pairMarks, 'back');
-  if (rubGaze) drawRubGazeVeil(gHires, rubGaze.k);
-  drawNpcLabels(gHires);
-  drawBaseLabels(gHires);   // 拠点の置き物・立ち姿の名札
-  effects.drawDrainAuras(gHires);
-  effects.drawHeroDensityAura(gHires);
-  world.drawDarkness(gHires);
-  world.drawDusk(gHires);   // 夕暮れの野ばら
-  world.drawWarnTiles(gHires);    // 予告のマス（シーフちゃんの背中 など）
-  world.drawHeroBadges(gHires);
-  world.drawGearOwners(gHires);   // 付けられ物を付けた子の印・リードの紐（2026-12-02）   // 主人公の頭の上の札（女の子の内部値）
-  world.drawDreamFog(gHires);   // 夢の霧（視界を奪う技）
-  effects.drawAttackTiles(gHires);
-  effects.drawPointerTile(gHires);
-  if (!titleActive) drawRiteHover(gHires, combat, combat.pointerTile, input.pointer.overCanvas ? input.pointer : null, B);   // 危ないマス（捧げの場。2026-12-04）
-  charmTouch.draw(gHires, (u) => combat.theme(u), (attr) => ATTRS[attr]?.label ?? '', B.ui.fontFamily);
-  charmBurn.draw(gHires);   // 目に焼き付いたチャームポイント（見せつけ返し）
-  for (const v of Object.values(charmDocks)) v.draw(gHires);   // 焼き付いた胸・見物しているむちむちギャル
+  aim.dimPass(gHires, (g) => {   // 攻撃準備のあいだは薄く：予告の札・こすり合わせ・耳拘束・名札・霧（2026-12-08）
+  if (!combat.bound && !combat.defeated && !combat.intentsHidden?.()) drawIntentBadges(g, combat.darkTurns > 0 ? { ...dungeonView, overlays: dungeonView.overlays.filter((o) => !combat.intentHiddenFor?.(o.unit)) } : dungeonView, B, clock.time, (u) => (u.intent?.skillId ? combat.skillLabel(u.intent.skillId, u) : ''), hudScaleOf(save));
+  world.drawPairBonds(g);
+  world.drawEarLocks(g);   // 耳拘束：吸い付いている子の演出
+  pairView.draw(g, pairAnchor, (u) => combat.theme(u), (pr) => combat.bonds.progress(pr), (pr) => combat.bonds.remainingSec(pr), pairMarks, 'back');
+  if (rubGaze) drawRubGazeVeil(g, rubGaze.k);
+  drawNpcLabels(g);
+  drawBaseLabels(g);   // 拠点の置き物・立ち姿の名札
+  effects.drawDrainAuras(g);
+  effects.drawHeroDensityAura(g);
+  world.drawDarkness(g);
+  world.drawDusk(g);   // 夕暮れの野ばら
+  world.drawWarnTiles(g);    // 予告のマス（シーフちゃんの背中 など）
+  world.drawHeroBadges(g);
+  world.drawGearOwners(g);   // 付けられ物を付けた子の印・リードの紐（2026-12-02）   // 主人公の頭の上の札（女の子の内部値）
+  world.drawDreamFog(g);   // 夢の霧（視界を奪う技）
+  });
+  aim.dimPass(gHires, (g) => {   // 攻撃準備のあいだは薄く：演出・チャームポイント・吹き出し・体の痕・キスマーク（2026-12-08）
+  effects.drawAttackTiles(g);
+  effects.drawPointerTile(g);
+  if (!titleActive) drawRiteHover(g, combat, combat.pointerTile, input.pointer.overCanvas ? input.pointer : null, B);   // 危ないマス（捧げの場。2026-12-04）
+  charmTouch.draw(g, (u) => combat.theme(u), (attr) => ATTRS[attr]?.label ?? '', B.ui.fontFamily);
+  charmBurn.draw(g);   // 目に焼き付いたチャームポイント（見せつけ返し）
+  for (const v of Object.values(charmDocks)) v.draw(g);   // 焼き付いた胸・見物しているむちむちギャル
   // 2026-11-24：主人公にかかるハートの演出で、チャームポイントの絵が隠れていた。ハート・火花を先に描き、絵はその上（数字・吹き出しは、さらに上）
-  spriteClear.pass(gHires, battleFx.items.length || heartFx.items.length ? girls : [], (g) => { battleFx.drawWorld(g, 'fx'); heartFx.draw(g); });
-  flashbackFx.drawArt(gHires);   // チャームポイントの一瞬（フラッシュバック）
-  charmStrike.draw(gHires);   // チャームポイントで、直接責められる
-  soloView.draw(gHires);   // 技で果てる「その子のシーン」：一枚絵と台詞（経験値のポップアップは、この上に）
-  battleFx.drawWorld(gHires, 'text');
-  skillHud.drawFlash(gHires);
-  spriteClear.pass(gHires, battleFx.screen?.length ? girls : [], (g) => battleFx.drawScreen(g));
-  if (surroundK > 0.01) drawSurroundVignette(gHires, surroundK);   // 包囲：画面が狭く暗く（2026-11-30。HUD の下）
-  bodyMarks.draw(gHires);   // 体の痕（キスマークの下に）
-  kissMarks.draw(gHires);
+  spriteClear.pass(g, battleFx.items.length || heartFx.items.length ? girls : [], (g) => { battleFx.drawWorld(g, 'fx'); heartFx.draw(g); });
+  flashbackFx.drawArt(g);   // チャームポイントの一瞬（フラッシュバック）
+  charmStrike.draw(g);   // チャームポイントで、直接責められる
+  soloView.draw(g);   // 技で果てる「その子のシーン」：一枚絵と台詞（経験値のポップアップは、この上に）
+  battleFx.drawWorld(g, 'text');
+  skillHud.drawFlash(g);
+  spriteClear.pass(g, battleFx.screen?.length ? girls : [], (g) => battleFx.drawScreen(g));
+  if (surroundK > 0.01) drawSurroundVignette(g, surroundK);   // 包囲：画面が狭く暗く（2026-11-30。HUD の下）
+  bodyMarks.draw(g);   // 体の痕（キスマークの下に）
+  kissMarks.draw(g);
+  });
+  aim.draw(gHires);   // 攻撃準備：当たるマス・だれがどこにいるか（HUD の下・演出の上）
   if (save.settings.showMinimap) drawMinimap(gHires, exploration, B);
   drawExploreHud(gHires, exploration, B, { shiftY: Math.max(0, hud.bottom + 14 - B.corruptionUi.y) });   // 左上の枠（付けられ物など）が多いと、下へ
   // 拘束中と、技名の帯（必殺技など）が出ている間は、レベルをいちばん上に描く（下）。帯や暗幕に隠れないように
@@ -2274,7 +2391,7 @@ function render() {
   offscreenCues.draw(gHires);   // 画面の外の気配（2026-11-29。左上・右上の HUD に隠れないように、その上）
   npcTurnBanner.draw(gHires);   // NPC が捕まっている：あなたの番（2026-12-04）
   skillHud.drawBanner(gHires);
-  if (!soloView.active()) skillHud.drawSubtitle(gHires);   // 技の最中の台詞（2026-12-05）
+  if (!soloView.active() && !aim.active()) skillHud.drawSubtitle(gHires);   // 技の最中の台詞（2026-12-05）
   effects.drawTurnBanner(gHires);
   flashbackFx.drawOverlay(gHires);
   if (!soloView.active() && !skillHud.subtitleActive()) floatLog.draw(gHires, logRect());   // 字幕の間も、重ならないように   // その子のシーンの間は、台詞と重ならないように隠す
@@ -2296,7 +2413,7 @@ function render() {
     if (dh) withHudScale(gHires, k, ax, dy0, () => drawStatusTooltip(gHires, dh, { fontFamily: B.ui.fontFamily, width: B.render.logicalWidth }));
   }
   // 見とれて拡大しているこすり合わせ（チャームポイントとゲージ）は、いちばん前に
-  pairView.draw(gHires, pairAnchor, (u) => combat.theme(u), (pr) => combat.bonds.progress(pr), (pr) => combat.bonds.remainingSec(pr), pairMarks, 'front');
+  aim.dimPass(gHires, (g) => pairView.draw(g, pairAnchor, (u) => combat.theme(u), (pr) => combat.bonds.progress(pr), (pr) => combat.bonds.remainingSec(pr), pairMarks, 'front'));
   if (!skillHud.banner) npcView.draw(gHires, npcAnchor, (u) => combat.theme(u), (a) => combat.adventurerLevel(a));   // 技名の帯の間は出さない
   hud.drawTooltip(gHires);
   debugHud.draw(gHires, debugLines());
@@ -2611,7 +2728,7 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, dungeonView, spriteClear, perf, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y) => effects.tileAtPointer(x, y), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, recapView, openHeroWeb, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { B, save, dungeonView, spriteClear, perf, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y) => effects.tileAtPointer(x, y), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, recapView, openHeroWeb, aim, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
   window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }

@@ -1740,7 +1740,10 @@ export class Exploration extends Emitter {
         // スキル：枠の番号（skill1〜5）か、ID（クリック）。昔の「魔法」キーは枠 1
         const slots = this.combat.skillSlotIds();
         const id = ev.action === 'skill' ? ev.skillId : slots[ev.action === 'magic' ? 0 : Number(ev.action.slice(5)) - 1];
-        if (id) this.buffer = { kind: 'skill', id, age: 0 };
+        if (id) this.buffer = { kind: 'skill', id, age: 0, dir: ev.dir ?? null };   // dir：攻撃準備で選んだ向き（2026-12-08）
+      } else if (ev.action === 'attackDir') {
+        // フリック・攻撃準備（2026-12-08。ui/aimMode.js）：その向きへ攻撃
+        if (ev.dx || ev.dy) this.buffer = { kind: 'attack', dx: ev.dx, dy: ev.dy, age: 0, aimed: true };
       } else if (ev.action === 'finisher') {
         this.buffer = { kind: 'finisher', age: 0 };   // 必殺の溜め（2026-12-08。combatHeroFinisher.js）
       } else if (ev.action === 'item') {
@@ -1860,7 +1863,7 @@ export class Exploration extends Emitter {
       this.buffer = null;
       if (b.kind === 'wait') return this.doWait();
       if (b.kind === 'guard') return this.doGuard();
-      if (b.kind === 'skill') return this.doSkill(b.id);
+      if (b.kind === 'skill') { if (b.dir && (b.dir.dx || b.dir.dy)) this.hero.setDir(b.dir.dx, b.dir.dy); return this.doSkill(b.id); }
       if (b.kind === 'finisher') return this.doFinisher();
       if (b.kind === 'item') return this.doItem(b.id);
       if (b.kind === 'interact') return this.doInteract();
@@ -1887,6 +1890,13 @@ export class Exploration extends Emitter {
       return;
     }
     const d = chebyshev(tx, ty, hero.tx, hero.ty);
+    // 2026-12-08：クリックは移動だけ。隣の敵をクリックしたら、向くだけ（攻撃は、フリックか攻撃準備で）
+    const foe = this.unitAt(tx, ty);
+    if (d === 1 && foe?.kind === 'enemy' && this.map.isVisible(tx, ty)) {
+      hero.setDir(tx - hero.tx, ty - hero.ty);
+      this.emit('magicFail', '攻撃は、その方向へ素早くなぞる（フリック）か、長押しの「攻撃準備」で');
+      return;
+    }
     if (d === 1) {
       this.buffer = { kind: 'move', dx: tx - hero.tx, dy: ty - hero.ty, shift: false, age: this.B.explore.diagonalGraceSec };
       return;

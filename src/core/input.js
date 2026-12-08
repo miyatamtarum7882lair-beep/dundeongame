@@ -5,6 +5,8 @@ const REPEATABLE = new Set([
   'up', 'down', 'left', 'right', 'upLeft', 'upRight', 'downLeft', 'downRight'
 ]);
 
+const now = () => (globalThis.performance?.now?.() ?? Date.now());
+
 function isTypingTarget(target) {
   if (!(target instanceof HTMLElement)) return false;
   return ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable;
@@ -22,6 +24,11 @@ export class Input {
     this.pointer = { x: 0, y: 0 };
     this.mapPointer = (x, y) => ({ x, y });
     this.attached = false;
+    // 2026-12-08：左クリックの身ぶり（探索中だけ。main.js が gestures を立てる）
+    //   押して、すぐ素早くなぞる＝フリック（その方向へ攻撃）／動かさずに離す＝クリック（移動）／長押し＝攻撃準備（main.js が press.aim を立てる）
+    this.gestures = false;
+    this.gesture = { flickPx: 26, flickMs: 380 };
+    this.press = null;   // { x, y, t, aim }
 
     this.onKeyDown = this.onKeyDown.bind(this);
     this.onKeyUp = this.onKeyUp.bind(this);
@@ -96,10 +103,23 @@ export class Input {
 
   onPointerUp(e) {
     if (e.button === 2) this.pointer.rightDown = false;
+    if (e.button !== 0 || !this.press) return;
+    const pr = this.press;
+    this.press = null;
+    const p = this.mapPointer(e.clientX, e.clientY);
+    const vx = p.x - pr.x;
+    const vy = p.y - pr.y;
+    const dist = Math.hypot(vx, vy);
+    const dt = now() - pr.t;
+    const G = this.gesture;
+    if (pr.aim) this.queue.push({ action: 'aimRelease', shift: false, repeat: false, source: 'pointer', x: p.x, y: p.y, moved: dist >= G.flickPx });
+    else if (dist >= G.flickPx && dt <= G.flickMs) this.queue.push({ action: 'flick', shift: false, repeat: false, source: 'pointer', x: pr.x, y: pr.y, vx, vy });
+    else for (const action of ['click', 'struggle']) this.queue.push({ action, shift: e.shiftKey, repeat: false, source: 'pointer', x: pr.x, y: pr.y });
   }
 
   onBlur() {
     this.ctrlHeld = false;
+    this.press = null;
     this.pointer.rightDown = false;
     this.heldCodes.clear();
   }
@@ -132,6 +152,11 @@ export class Input {
     const p = this.mapPointer(e.clientX, e.clientY);
     this.pointer.x = p.x;
     this.pointer.y = p.y;
+    // 身ぶりを見るとき：離したときに、クリック・フリック・攻撃準備のどれかにする
+    if (this.gestures && (typeof HTMLCanvasElement === 'undefined' || e.target instanceof HTMLCanvasElement)) {
+      this.press = { x: p.x, y: p.y, t: now(), aim: false };
+      return;
+    }
     // 左クリックは、決定（click）と脱出連打（struggle）の両方として届く
     for (const action of ['click', 'struggle']) {
       this.queue.push({ action, shift: e.shiftKey, repeat: false, source: 'pointer', x: p.x, y: p.y });
