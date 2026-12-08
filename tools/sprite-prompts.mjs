@@ -86,7 +86,11 @@ function characterLines(id, entry, style) {
     L.push(...(d.extra ?? []).map((x) => `- ${S.fixLook(x)}`), ...d.look.map(S.fixOutfit));
     const emph = d.emphasis ? d.emphasis.map((k) => S.EMPHASIS[k]) : S.emphasisLines(id, ENEMY_BY_ID[id]);
     L.push(...emph);
-    if (PORTRAIT_FACE[id]) L.push(`- 基本の表情（ポーズに表情の指定が無いコマ）: ${PORTRAIT_FACE[id]}眉は困り眉ぎみに下げる。`);
+    if (PORTRAIT_FACE[id]) {
+      const [eyes, mouth, gesture] = PORTRAIT_FACE[id];
+      L.push('- この子だけの表情（ほかの子と同じ笑顔にしない。立ち姿は、ポーズの文より、この顔としぐさを優先する。ほかのコマでも、目と口の形のくせは残す）:',
+        `  ・目: ${eyes}。`, `  ・口: ${mouth}。`, `  ・しぐさ・顔の向き: ${gesture}。`);
+    }
     if (S.MEAN_GIRLS.has(id) || kind === 'castGirl') L.push(S.MEAN_BROWS);
   }
   L.push(`- 描かない物: ${Array.isArray(d.none) ? d.none.join('、') : d.none}`);
