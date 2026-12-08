@@ -12,6 +12,7 @@ import { GUARANTOR_TEASE } from './combatSpite.js';
 import { WITCH_LINES } from '../data/companions.js';
 import { eventHostOf } from './girls/girlEvent.js';
 import { chebyshev } from '../dungeon/gridMath.js';
+import { reachOk } from '../dungeon/levels.js';
 import { conditionOfRace } from './economy.js';
 import { expNeeded } from './damage.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
@@ -333,6 +334,7 @@ export const adventurerMethods = {
       if (this.bound?.binders.some((b) => b.unit === e)) continue;
       const d = chebyshev(e.tx, e.ty, a.tx, a.ty);
       if (d <= 1 && (this.exp.walk?.(a.tx, a.ty) ?? true)) {
+        if (!reachOk(this.exp.map, e.tx, e.ty, a.tx, a.ty)) { e.npcTarget = null; continue; }   // 2026-12-09：高台の上と下からは、捕まえない（あきらめる）
         this.adventurerBind(e, a);
         continue;
       }

@@ -6,7 +6,7 @@ export const VIEW = {
   render: { logicalWidth: 1280, logicalHeight: 720, tilt: 0.78,
     // 遠近の見下ろし（2026-12-02。ui/perspective.js）：カメラは主人公の南（手前）の上。height 高さ・dist 後ろへの距離・focal 寄り・targetY 主人公が来る画面の高さ（割合）
     //   ahead / behind：描く奥行き（マス）・wallH：壁の高さ（ワールドの量）。いまはステージ 1・拠点だけ（ほかは tilt）
-    persp: { on: true, webgl: true, height: 300, dist: 400, focal: 760, targetY: 0.68, ahead: 11, behind: 3, farFade: 3, wallH: 176, mansionWallH: 184, brothelWallH: 184, voidDepth: 210 },   // voidDepth：淫魔城の吹き抜けの見かけの深さ（2026-12-08：152 → 210。下の階が「1 階下」に見えるよう）   // 2026-12-03：壁・障害物を高く（奥が見えにくい）
+    persp: { on: true, webgl: true, height: 300, dist: 400, focal: 760, targetY: 0.68, ahead: 11, behind: 3, farFade: 3, wallH: 176, mansionWallH: 184, brothelWallH: 184, voidDepth: 210, nearScaleMax: 1.25, nearFadeFrom: 1.1, nearFadeAlpha: 0.5 },   // near*（2026-12-09）：高台の上で手前（カメラの近く）に来た子：主人公の足もとの大きさの nearScaleMax 倍まで。nearFadeFrom 倍から、すこし透ける（画面をふさがない）   // voidDepth：淫魔城の吹き抜けの見かけの深さ（2026-12-08：152 → 210。下の階が「1 階下」に見えるよう）   // 2026-12-03：壁・障害物を高く（奥が見えにくい）
     // 拘束の絵を、相手のほうへ寄せる量（マスの割合。2026-12-07。ui/spriteActor.js・tools/sprite-pack.mjs の置き方の図）。
     //   bind_side：横から（相手より手前に描く）／bind_down：奥から（相手の後ろ）／bind_up：手前から（背中を向けて、相手より手前）
     bindPull: { bind_side: 0.45, bind_down: 0.35, bind_up: 0.35 },

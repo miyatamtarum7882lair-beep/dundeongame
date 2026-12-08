@@ -27,7 +27,7 @@ import { COMPANIONS, COMPANION_MEMENTOS } from '../data/companions.js';
 import { EXTRA_PROPS } from './baseMap.js';
 import { ALTAR_ATTRS } from '../battle/combatPartAltar.js';
 import { isShooter } from '../data/girlShots.js';
-import { stairAt, climbOk, ladderAt } from './levels.js';
+import { stairAt, climbOk, ladderAt, reachOk } from './levels.js';
 import { rollBrothelOrder, brothelFloorOf, brothelChoices, chooseBrothelFloor } from '../data/brothelFloors.js';
 import { FloorMap } from './floorMap.js';
 import { castleLevelMethods } from './castleLevels.js';
@@ -2821,6 +2821,7 @@ export class Exploration extends Emitter {
     if (boundPhase && !prey.adv?.companion) return false;
     e.npcTarget = prey;
     if (chebyshev(e.tx, e.ty, prey.tx, prey.ty) <= 1 && canStep(this.walk, e.tx, e.ty, prey.tx - e.tx, prey.ty - e.ty)) {
+      if (!reachOk(this.map, e.tx, e.ty, prey.tx, prey.ty)) { e.npcTarget = null; return false; }   // 2026-12-09：高台の上と下：届かない。ふだんの動きへ
       c.adventurerBind(e, prey);
       return true;
     }

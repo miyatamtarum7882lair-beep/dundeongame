@@ -8,6 +8,9 @@
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { chebyshev } from '../dungeon/gridMath.js';
+import { reachOk, climbOk, levelAt } from '../dungeon/levels.js';
+
+const standOf = (map, u) => levelAt(map, u.tx, u.ty);
 import { sharedGroup, ENEMY_GROUPS } from '../data/enemyGroups.js';
 import { conditionOfRace } from './economy.js';
 import { getMarkScore, markTier, recordMarkEvent } from './learning.js';
@@ -174,7 +177,7 @@ export class PairBonds {
     for (const pair of this.active) {
       const members = membersOf(pair);
       if (members.length >= (this.B.maxMembers ?? 2)) continue;
-      const cand = units.find((u) => members.some((m) => chebyshev(u.tx, u.ty, m.tx, m.ty) === 1));
+      const cand = units.find((u) => members.some((m) => chebyshev(u.tx, u.ty, m.tx, m.ty) === 1 && this.reach(u, m)));
       if (!cand) continue;
       const same = charmAttrsOf(cand.speciesId).includes(pair.attrs[0]) && pair.attrs[0] === pair.attrs[1];
       if (Math.random() < (this.B.joinChance ?? 0) * chanceScale * (same ? this.B.joinSameAttrMul ?? 1 : 1)) return this.join(pair, cand);
@@ -189,7 +192,7 @@ export class PairBonds {
     for (const a of units) {
       for (const b of units) {
         if (a === b || a.id > b.id) continue;
-        if (chebyshev(a.tx, a.ty, b.tx, b.ty) !== 1) continue;
+        if (chebyshev(a.tx, a.ty, b.tx, b.ty) !== 1 || !this.reach(a, b)) continue;   // 2026-12-09：高台の上と下では、こすり合わせない
         if ((a.bondDoneWith ?? []).includes(b.id)) continue;
         cands.push([a, b]);
       }
@@ -338,7 +341,7 @@ export class PairBonds {
         continue;
       }
       // 2026-12-08：二人が離れた（運び技・引きずりなどで、ターンの外に動いた）：そこで終わる（離れたまま「こすり合わせ」が出ていた）
-      if (chebyshev(pair.a.tx, pair.a.ty, pair.b.tx, pair.b.ty) > 2) {
+      if (chebyshev(pair.a.tx, pair.a.ty, pair.b.tx, pair.b.ty) > 2 || !this.reach(pair.a, pair.b, 2)) {   // 2026-12-09：段差で上と下に分かれた（飛び降りた・運ばれた）も
         this.stop(pair, 'apart');
         continue;
       }
@@ -626,6 +629,7 @@ export class PairBonds {
     if (!best) return false;
     const { a, b } = best;
     if (best.d === 1) {
+      if (!this.reach(a, b)) return false;   // 高台の上と下：寄れない
       a.intent = null;
       b.intent = null;
       const pair = this.start(a, b, { mock: true });
@@ -642,6 +646,14 @@ export class PairBonds {
     return moved;
   }
 
+  /** 二人が、高さの上で触れ合えるか（dungeon/levels.js の reachOk）。range：離れていてもよいマス数（離れた組は、間のマスで見ない） */
+  reach(a, b, range = 1) {
+    const map = this.combat.exp?.map;
+    if (!map) return true;
+    if (chebyshev(a.tx, a.ty, b.tx, b.ty) > 1) return range > 1 ? Math.abs(standOf(map, a) - standOf(map, b)) <= 1 : false;
+    return reachOk(map, a.tx, a.ty, b.tx, b.ty);
+  }
+
   // u を target へ1歩近づける（主人公の隣には入らない。nearHero なら隣も通る）
   stepCloser(u, target, nearHero = false) {
     const c = this.combat;
@@ -656,6 +668,7 @@ export class PairBonds {
         const y = u.ty + dy;
         if (!ex.walk(x, y) || ex.unitAt(x, y) || chebyshev(x, y, hero.tx, hero.ty) < (nearHero ? 1 : 2)) continue;
         if (dx && dy && (!ex.walk(u.tx + dx, u.ty) || !ex.walk(u.tx, u.ty + dy))) continue;   // 角を斜めに抜けない
+        if (!climbOk(ex.map, u.tx, u.ty, x, y)) continue;   // 2026-12-09：段差は、段・梯子からしか上れない
         const d = chebyshev(x, y, target.tx, target.ty);
         if (d >= cur) continue;
         if (!best || d < best.d) best = { x, y, d };

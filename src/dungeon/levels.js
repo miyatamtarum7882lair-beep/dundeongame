@@ -113,6 +113,18 @@ export function climbOk(map, x0, y0, x1, y1) {
   return false;
 }
 
+/**
+ * となり合う 2 マスの子どうしが、高さの上で触れ合えるか（2026-12-09）：こすり合わせ・冒険者の拘束・引きずり。
+ *   立てる高さのはば（段なら下〜上）が、1 段以内で重なれば触れ合える。高台の上と下（1 階ぶん）・回廊と下の床は、触れ合えない
+ */
+export function reachOk(map, x0, y0, x1, y1) {
+  if (!hasLevels(map)) return true;
+  const tol = map.height ? 1 : 0;   // 回廊（バルコニー）の 1 は、1 階ぶん
+  const lo = Math.max(standLow(map, x0, y0), standLow(map, x1, y1));
+  const hi = Math.min(standTop(map, x0, y0), standTop(map, x1, y1));
+  return lo - hi <= tol;
+}
+
 /** その上に立つキャラ・こぼれの持ち上がる高さ（ワールドの量。低い所はマイナス） */
 export function liftAt(map, x, y, cfg) {
   if (!hasLevels(map)) return 0;

@@ -9,6 +9,7 @@
 //      儀式が終わった瞬間にそばにいた（間に合わなかった）・あとから近づくと、主人公がその場所で捧げられる（combatCarryDest.carryDestAct）
 //   状態：unit.adv.rite = { phase: 'drag' | 'rite', dest: { kind, x, y, attr, altar, spot }, by, left, total }／this.riteHunger = { map, list }
 import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
+import { climbOk, reachOk } from '../dungeon/levels.js';
 import { hasCharmAttr } from '../data/charmAttrs.js';
 import { ATTR_WEAKNESS } from '../data/weaknesses.js';
 
@@ -92,6 +93,9 @@ export const npcRiteMethods = {
     for (const [ux, uy] of [[e.tx, e.ty], [a.tx, a.ty]]) for (const [dx, dy] of D8) {
       const p = { x: ux + dx, y: uy + dy };
       if (chebyshev(p.x, p.y, e.tx, e.ty) !== 1 || !ex.walk(p.x, p.y) || ex.unitAt(p.x, p.y) || (dist[p.y * ex.map.w + p.x] ?? -1) < 0 || hd(p.x, p.y) <= cur) continue;
+      // 2026-12-09：段差：吸っている子は段・梯子からしか上れない。捕まった子も、あとから同じ所を通れて、離れても触れ合える高さ
+      if (!climbOk(ex.map, e.tx, e.ty, p.x, p.y)) continue;
+      if (chebyshev(p.x, p.y, a.tx, a.ty) > 1 ? !climbOk(ex.map, a.tx, a.ty, e.tx, e.ty) || !reachOk(ex.map, p.x, p.y, e.tx, e.ty) : !reachOk(ex.map, p.x, p.y, a.tx, a.ty)) continue;
       cands.push(p);
     }
     const to = cands.sort((p, q) => hd(q.x, q.y) - hd(p.x, p.y))[0];
