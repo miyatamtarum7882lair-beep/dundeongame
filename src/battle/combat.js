@@ -103,6 +103,7 @@ import { cellarMethods } from './combatCellar.js';
 import { magicMethods } from './combatMagic.js';
 import { npcAbsorbMethods } from './combatNpcAbsorb.js';
 import { npcRiteMethods } from './combatNpcRite.js';
+import { walkMethods } from './combatWalk.js';
 import { brainMethods } from './combatBrain.js';
 import { partAltarMethods } from './combatPartAltar.js';
 import { lossEventMethods } from './combatLossEvents.js';
@@ -580,6 +581,7 @@ mixin(Combat,
   magicMethods,
   npcAbsorbMethods,
   npcRiteMethods,
+  walkMethods,
   brainMethods,
   partAltarMethods,
   lossEventMethods,

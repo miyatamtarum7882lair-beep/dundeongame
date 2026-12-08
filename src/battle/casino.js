@@ -80,7 +80,7 @@ export function punish(c, { attr = null, girlId = null, bet = 1, text = '' } = {
   if (g) {
     g.lured = true;   // 取り立てに来る
     const spot = c.defeatJoinSpot?.(g);
-    if (spot && Math.random() < C.comeChance) { g.moveTo(spot.x, spot.y); g.fromX = spot.x; g.fromY = spot.y; c.exp.refresh?.(); }
+    if (spot && Math.random() < C.comeChance) c.walkUnitTo?.(g, spot.x, spot.y);   // 取り立てに歩いて来る（2026-12-08：前は、パッと隣へ）
     c.speak?.(g, ['ハズレ♡ ……はい、こっちでお支払い', 'あたしの番だね♡', '負けた分、ちゃんともらうね'][Math.floor(Math.random() * 3)]);
   }
   c.emit('log', 'girlNote', { text: `カジノ：${text}負けた……${g ? `${g.name}に` : ''}責められて、我慢 -${lose}` });

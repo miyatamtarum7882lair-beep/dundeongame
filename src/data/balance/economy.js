@@ -558,7 +558,8 @@ export const ECONOMY = {
       heartbeat: { at: [0, 0.24, 1.0, 1.24, 2.0, 2.24] },                                 // とくん、とくん
       wave: { at: [0, 0.6, 1.0, 1.25, 1.45, 1.75, 2.25, 2.95] },                          // ゆっくり → 速く → ゆっくり
       linger: { at: [0, 0.3, 0.7, 1.25, 2.0, 2.95] },                                     // だんだん間があく
-      sink: { at: [0, 1.0, 2.1], bloom: [2], charge: 0.7 }                                // ゆっくり 3 回、最後は溜めて
+      sink: { at: [0, 1.0, 2.1], bloom: [2], charge: 0.7 },                               // ゆっくり 3 回、最後は溜めて
+      chime: { at: [0, 0.16], tailSec: 0.3 }                                              // ちりん、ちりん（2026-12-08：鈴の子の遠くからの技。すばやく 2 回で終わる）
     },
     // 技ごとの型：最上位技 build／経験値を多く吸う大技 heavy2／遠くからの技 double／ほかは技ごとに決まった型（hashPatterns から）
     hashPatterns: ['steady', 'heavy', 'double', 'steady', 'heavy2'],

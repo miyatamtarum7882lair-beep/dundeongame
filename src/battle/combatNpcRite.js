@@ -102,6 +102,7 @@ export const npcRiteMethods = {
     ex.emit('unitStep', e);
     if (chebyshev(e.tx, e.ty, a.tx, a.ty) > 1) { a.moveTo(ex0, ey0); ex.emit('unitStep', a); }   // 引きずられる
     e.setDir?.(a.tx - e.tx, a.ty - e.ty);
+    this.pruneStaleIntents?.();   // 引きずって離れた子の、こすり合わせの予告を消す（2026-12-08）
     return true;
   },
 
@@ -263,18 +264,19 @@ export const npcRiteMethods = {
     const H = this.riteHungerList();
     if (!H.includes(h) || !hero || this.defeated || this.bound || this.solo || (ex.busySec ?? 0) > 0) return false;
     // 捧げる子：捧げた子がいれば、その子。いなければ、近くの子
-    const near = (u) => u.kind === 'enemy' && u.hp > 0 && !u.boss && u.decoyOf == null && !u.npcHold && !u.bonding && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= (NR(this).snareGirlRange ?? 8);
+    // 2026-12-08：仲間・冒険者を捕まえている子は、選ばない（前は、仲間を吸っていた子が、仲間を置いて主人公の隣へ消えて現れていた）
+    const holding = (u) => ex.units.some((a) => a.adv?.binders?.includes(u));
+    const near = (u) => u.kind === 'enemy' && u.hp > 0 && !u.boss && u.decoyOf == null && !u.npcHold && !u.bonding && !holding(u) && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= (NR(this).snareGirlRange ?? 8);
     const e = ex.units.includes(h.by) && near(h.by) ? h.by : ex.units.filter(near).sort((p, q) => chebyshev(p.tx, p.ty, hero.tx, hero.ty) - chebyshev(q.tx, q.ty, hero.tx, hero.ty))[0];
     if (!e) return false;
     H.splice(H.indexOf(h), 1);
-    // 主人公のとなりへ（離れていれば、すっと寄ってくる）
+    // 主人公のとなりへ（離れていれば、歩いて寄ってくる。2026-12-08：前は、煙とともに隣へ現れた）
+    let walk = 0;
     if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) {
       const to = D8.map(([dx, dy]) => ({ x: hero.tx + dx, y: hero.ty + dy })).filter((p) => ex.walk(p.x, p.y) && !ex.unitAt(p.x, p.y)).sort((p, q) => chebyshev(p.x, p.y, e.tx, e.ty) - chebyshev(q.x, q.y, e.tx, e.ty))[0];
       if (!to) return false;
-      this.fx({ type: 'poof', x: this.body(e).x, y: this.body(e).y });
-      e.moveTo(to.x, to.y);
-      e.fromX = to.x;
-      e.fromY = to.y;
+      walk = this.walkUnitTo(e, to.x, to.y, { stepSec: 0.2, maxSec: 1.6 });
+      ex.holdBusy?.(walk + 0.7);
     }
     e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
     const L = this.riteLook(h);
@@ -284,7 +286,7 @@ export const npcRiteMethods = {
     this.emit('log', 'girlNote', { text: `${late ? '間に合わなかった……' : ''}${L.label}は、次の捧げものを待っていた。${e.name}に捕まり、主人公が捧げられる` });
     this.speak(e, pick(LINES.snare));
     const tac = { dest: h.kind, attr: h.attr, target: { x: h.x, y: h.y } };
-    this.later(0.5, () => {
+    this.later(0.5 + walk, () => {
       if (this.defeated || this.bound || !ex.units.includes(e)) return;
       this.carryDestAct?.(e, tac);
     });

@@ -1728,7 +1728,7 @@ export const enemyMethods = {
   strikeTimes(plan) {
     const P = plan.pattern && plan.pattern !== 'steady' ? this.B.charmStrike.patterns[plan.pattern] : null;
     const out = P
-      ? { ...plan, beats: P.at.length, at: [...P.at], bloom: [...(P.bloom ?? [])], charge: P.charge ?? 0 }
+      ? { ...plan, beats: P.at.length, at: [...P.at], bloom: [...(P.bloom ?? [])], charge: P.charge ?? 0, ...(P.tailSec != null ? { tailSec: P.tailSec } : {}) }
       : { ...plan, at: Array.from({ length: Math.max(1, plan.beats) }, (_, i) => i * plan.gapSec), bloom: [], charge: 0 };
     return out;
   },
@@ -1762,7 +1762,7 @@ export const enemyMethods = {
     return {
       ...stage,
       flashSec: 0,
-      durationSec: endSec + CS.tailSec + ((plan.bloom ?? []).includes(count - 1) ? 0.35 : 0),
+      durationSec: endSec + (plan.tailSec ?? CS.tailSec) + ((plan.bloom ?? []).includes(count - 1) ? 0.35 : 0),   // tailSec：型ごとの余韻（2026-12-08：鈴の子の chime は短く）
       hits: { count, startSec, endSec },
       hitAt: at.map((t) => plan.lead + t),
       perHit: { hp: share, mp: share, exp: share },

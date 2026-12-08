@@ -19,6 +19,7 @@ import { pickTerrain, addDeadEnds, buildForest, carveRiver, buildBossGarden, add
 import { buildPrison, buildBath, buildLibrary, buildAtrium } from './dungeonTerrains.js';
 import { buildDistrictTerrain, pickGambleSpots } from './districtTerrains.js';
 import { addRelief } from './terrainRelief.js';
+import { buildCastleLayout, castleHallLink, castleConnect, placeCastleColonnade, castleFloorDecor } from './castleLayout.js';
 
 export const TILE = { WALL: 0, FLOOR: 1, STAIRS: 2 };
 // 地面の飾り（歩けるかどうかは変えない）。草原の小道・草むら・花畑。繁華街の道路・店の床・店の入り口
@@ -394,7 +395,7 @@ export function castleStairHallPlan(w, h, level) {
     { side: 'east', x0: w - 2 - W, x1: w - 3, yTop, yBot, level, cx: w - 2 - W + Math.floor(W / 2) }
   ];
 }
-function carveStairHall({ w, h, tiles, deco, rooms, sh }) {
+function carveStairHall({ w, h, tiles, deco, rooms, sh, grid = null }) {
   const at = (x, y) => y * w + x;
   const pil = new Set(rooms.flatMap((r) => (r.pillars ?? []).map((q) => at(q.x, q.y))));   // 柱は残す
   const fl = (x, y) => { if (x > 0 && y > 0 && x < w - 1 && y < h - 1 && !pil.has(at(x, y))) { tiles[at(x, y)] = TILE.FLOOR; deco[at(x, y)] = DECO.NONE; } };
@@ -408,6 +409,8 @@ function carveStairHall({ w, h, tiles, deco, rooms, sh }) {
   const down = sh.level === 'lower';
   const ey = down ? sh.yBot + 3 : sh.yTop - 3;
   for (let y = Math.min(ey, down ? sh.yBot + 1 : sh.yTop - 1); y <= Math.max(ey, down ? sh.yBot + 1 : sh.yTop - 1); y++) for (let x = sh.x0; x <= sh.x1; x++) fl(x, y);
+  // 2026-12-08：城の棟の間取り（dungeon/castleLayout.js）：踊り場の外から、まっすぐ回廊へ（幅 3）
+  if (grid) { castleHallLink({ w, h, tiles, deco, sh, y: down ? sh.yBot + 1 : sh.yTop - 3 }); return; }
   const target = [...rooms].filter((r) => !r.atrium && !r.blocker)
     .sort((a, b) => Math.hypot(a.x + a.w / 2 - sh.cx, a.y + a.h / 2 - ey) - Math.hypot(b.x + b.w / 2 - sh.cx, b.y + b.h / 2 - ey))[0];
   if (!target) return;
@@ -452,6 +455,7 @@ function placeCastlePillars({ w, tiles, deco, rooms }) {
  * @returns {{ x0, y0, x1, y1, room }[]}
  */
 function carveAtriums({ w, tiles, deco, rooms }) {
+  if (rooms.some((r) => r.castleGrid)) return carveGridAtriums({ w, tiles, deco, rooms });
   const out = [];
   const big = (r) => r.w >= 8 && r.h >= 7;
   const small = rooms.filter((r) => !r.blocker && !r.shape && !big(r) && r.w >= 5 && r.h >= 5);
@@ -474,7 +478,44 @@ function carveAtriums({ w, tiles, deco, rooms }) {
       deco[k] = DECO.VOID;
     }
     r.atrium = true;
+    r.atriumBridge = bridgeX != null || bridgeY != null;   // 橋がまん中を渡る（大シャンデリアは、橋の上に吊る。ui/dungeonView.chandeliersOf）
     r.structure = 'atrium';   // 立体構造は置かない
+    out.push({ x0, y0, x1, y1, bridgeY, bridgeX, room: { x: r.x, y: r.y, w: r.w, h: r.h } });
+  }
+  return out;
+}
+
+/**
+ * 上の階の吹き抜け（2026-12-08 作り直し 3。dungeon/castleLayout.js の間取り）：大きな広間（openAbove）だけ、ふちから 2 マスを回廊に残して、まん中を大きく吹き抜けに。
+ *   小さな部屋は、ふつうの部屋のまま（小さな穴は、やめた）。列柱は吹き抜けの縁に立つ（下の階から通っている）。
+ *   橋：向かい合う 2 辺に出入り口がある広間だけ、その出入り口どうしを結ぶ橋を 1 本（短く渡れるほう。大きな吹き抜けは幅 3）
+ */
+function carveGridAtriums({ w, tiles, deco, rooms }) {
+  const out = [];
+  for (const r of rooms) {
+    if (!r.openAbove) continue;
+    const x0 = r.x + 2; const x1 = r.x + r.w - 3; const y0 = r.y + 2; const y1 = r.y + r.h - 3;
+    if (x1 - x0 < 2 || y1 - y0 < 2) continue;
+    const midX = r.x + Math.floor(r.w / 2); const midY = r.y + Math.floor(r.h / 2);
+    const ns = r.doors?.includes('n') && r.doors?.includes('s');
+    const we = r.doors?.includes('w') && r.doors?.includes('e');
+    const h0 = ((r.x * 73856093) ^ (r.y * 19349663)) >>> 0;
+    const want = (h0 % 100) < 35;   // 3 割ほどの広間に橋（のこりは、まわりの回廊を歩く。吹き抜けを大きく見せる）
+    let bridgeX = null; let bridgeY = null;
+    if (want && (ns || we)) {
+      if (ns && (!we || (y1 - y0) <= (x1 - x0))) bridgeX = midX; else bridgeY = midY;
+    }
+    const bw = () => 0;   // 橋は幅 1（細い渡り廊下。吹き抜けを、ふさがない）
+    const onBridge = (x, y) => (bridgeX != null && Math.abs(x - bridgeX) <= bw(x1 - x0 + 1)) || (bridgeY != null && Math.abs(y - bridgeY) <= bw(y1 - y0 + 1));
+    const pil = new Set((r.pillars ?? []).map((q) => q.y * w + q.x));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const k = y * w + x;
+      if (pil.has(k) || onBridge(x, y)) continue;
+      tiles[k] = TILE.WALL;
+      deco[k] = DECO.VOID;
+    }
+    r.atrium = true;
+    r.structure = 'atrium';
     out.push({ x0, y0, x1, y1, bridgeY, bridgeX, room: { x: r.x, y: r.y, w: r.w, h: r.h } });
   }
   return out;
@@ -599,9 +640,16 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
     deco.set(castleBase.deco);
     rooms.push(...castleBase.rooms.map((r) => ({ ...r })));
   }
-  const hallBlockers = castleBase ? [] : (stairHalls ?? []).map((sh) => ({ x: sh.x0 - 2, y: 0, w: sh.x1 - sh.x0 + 5, h, blocker: true }));   // 西と東のはしの帯には、部屋を置かない（通路が階段の横をかすめないように）
+  // 2026-12-08：下の階（と、上の階が写す間取り）は、城の棟の作り（dungeon/castleLayout.js）。部屋をばらまかない
+  const castleGrid = stairHalls && !castleBase ? buildCastleLayout({ w, h, tiles, deco, rnd, ri, plan: variant.castleLayout ?? null, halls: stairHalls }) : null;
+  if (castleGrid) {
+    rooms.push(...castleGrid.rooms);
+    const big = [...castleGrid.rooms].sort((a, b) => b.w * b.h - a.w * a.h)[0];
+    if (big) big.hall = true;   // いちばん大きな広間（大きな姿見など）
+  }
+  const hallBlockers = castleBase || castleGrid ? [] : (stairHalls ?? []).map((sh) => ({ x: sh.x0 - 2, y: 0, w: sh.x1 - sh.x0 + 5, h, blocker: true }));   // 西と東のはしの帯には、部屋を置かない（通路が階段の横をかすめないように）
   rooms.push(...hallBlockers);
-  const fixedMap = (Boolean(bossGarden) && !meadow) || Boolean(castleBase);   // 決まった形の階（吹き抜けの大広間・淫魔城の上の階）：部屋も通路も足さない
+  const fixedMap = (Boolean(bossGarden) && !meadow) || Boolean(castleBase) || Boolean(castleGrid);   // 決まった形の階（吹き抜けの大広間・淫魔城の上の階）：部屋も通路も足さない
   const halls = TC.layout === 'hall' || meadow || fixedMap ? 0 : ri(D.halls.min, D.halls.max);
   for (let i = 0; i < D.rooms.attempts && rooms.filter((r) => r.hall).length < halls; i++) {
     const rw = ri(D.halls.minW, D.halls.maxW);
@@ -691,9 +739,20 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   const castleMap = variant ? CASTLE_MAPS[CASTLE_WINGS[variant.id]?.theme] ?? null : null;
   // 淫魔城の 2 枚の階（2026-12-05 作り直し 2）：大階段・柱（上下で同じ所）。上の階は、中くらい以上の部屋をみな吹き抜けに
   const castleLevel = variant?.level ?? null;
-  if (stairHalls) for (const sh of stairHalls) carveStairHall({ w, h, tiles, deco, rooms, sh });
-  if (stairHalls && !castleBase) placeCastlePillars({ w, tiles, deco, rooms });
-  if (opts.baseOnly) return { tiles: Uint8Array.from(tiles), deco: Uint8Array.from(deco), rooms: rooms.map((r) => ({ ...r })), stairHalls };
+  const gridMap = Boolean(castleGrid || castleBase?.grid);
+  if (castleBase?.grid && stairHalls) {
+    // 上の階：下の階の大階段から回廊への道（南の踊り場の下）は、上の階には無い（壁にもどす）
+    for (const sh of stairHalls) {
+      const xa = sh.side === 'west' ? sh.x0 - 1 : castleBase.grid.region.x1 + 1;
+      const xb = sh.side === 'west' ? castleBase.grid.region.x0 - 1 : sh.x1 + 1;
+      for (let y = sh.yBot + 1; y <= sh.yBot + 3; y++) for (let x = xa; x <= xb; x++) { tiles[y * w + x] = TILE.WALL; deco[y * w + x] = DECO.NONE; }
+    }
+  }
+  if (stairHalls) for (const sh of stairHalls) carveStairHall({ w, h, tiles, deco, rooms, sh, grid: gridMap });
+  if (castleGrid) castleConnect({ w, h, tiles, deco, rooms: castleGrid.rooms, from: { x: stairHalls[0].cx, y: stairHalls[0].yBot }, openSide: castleGrid.openSide, sideCells: castleGrid.sideCells });
+  if (castleGrid) placeCastleColonnade({ w, tiles, deco, rooms });
+  else if (stairHalls && !castleBase) placeCastlePillars({ w, tiles, deco, rooms });
+  if (opts.baseOnly) return { tiles: Uint8Array.from(tiles), deco: Uint8Array.from(deco), rooms: rooms.map((r) => ({ ...r })), stairHalls, grid: castleGrid ? { region: castleGrid.region, galleries: castleGrid.galleries } : null };
   const atrium = castleLevel === 'upper' ? carveAtriums({ w, tiles, deco, rooms }) : null;
   if (castleMap?.carve === 'prison' && castleLevel !== 'upper') prisonCells = buildPrison({ w, h, tiles, deco, rooms, rnd, T: { prison: { roomChance: 0.9, openChance: 0.4, minW: 7, minH: 6 } } }).cells;
 
@@ -845,6 +904,8 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   if (brothel) {
     const tk = new Set([...enemySpawns.map((sp) => sp.y * w + sp.x), ...brothel.bells.map((b) => b.y * w + b.x), ...brothel.zones.map((z) => z.y * w + z.x), ...brothel.greeters.map((g) => g.y * w + g.x), ...(brothel.throne ? [brothel.throne.y * w + brothel.throne.x] : [])]);
     brothel.castle = buildCastle({ w, h, tiles, deco, rooms, start, stairs, rnd, wing: variant.id, taken: tk, closed: new Set(prisonCells.filter((c) => !c.open).flatMap((c) => c.inside.map((q) => q.y * w + q.x))) });
+    const gals = castleGrid?.galleries ?? castleBase?.grid?.galleries ?? null;
+    if (gals) Object.assign(brothel.castle, castleFloorDecor({ w, h, tiles, deco, rooms, galleries: gals, level: castleLevel }));   // 床の飾り：回廊の絨毯・広間の敷物（2026-12-08）
     if (!variant.throne) castleMix({ enemySpawns, castle: brothel.castle, w, rnd, ri, MX: SC.mix ?? {}, weights: enemySpawnWeights, signature: CASTLE_CAST[variant.id]?.combos ?? [], sigN: CASTLE_CAST_CFG.signature });   // 看板の組（data/castleCast.js）
   }
   if (mansion) {
@@ -875,7 +936,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   const relief = RL && mansion && !bossGarden
     ? addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R: RL, stageId: 'mansion', baseHeight: mansion.height, onlyBasement: true, forceBasement: hoseHere, stairMeta: preRelief?.stairMeta ?? null })   // 屋敷：地下室だけ（2026-12-02）。立体構造は、置き物より先に（preRelief）
     : RL && !mansion && !bossGarden && terrain !== 'casino' && (RL.stages ?? []).includes(stageId ?? 'dungeon')
-    ? addRelief({ w, h, tiles, deco, rooms: brothel ? rooms.filter((r, k) => !r.atrium && (brothel.castle?.reserved?.some((q) => q.x === r.x && q.y === r.y) || !brothel.doors?.some((d) => d.room === k))) : rooms,   /* 淫魔城の 2〜6 階：空けておいた大きな部屋 2 つにも（2026-12-05） */ start, stairs, rnd, ri, R: RL, stageId: stageId ?? 'dungeon', forceBasement: hoseHere }) : null;   // 大娼館の扉のある部屋（個室）には足さない
+    ? addRelief({ w, h, tiles, deco, rooms: brothel ? rooms.filter((r, k) => !r.atrium && !r.openAbove && (brothel.castle?.reserved?.some((q) => q.x === r.x && q.y === r.y) || !brothel.doors?.some((d) => d.room === k))) : rooms,   /* 淫魔城の 2〜6 階：空けておいた大きな部屋 2 つにも（2026-12-05） */ start, stairs, rnd, ri, R: RL, stageId: stageId ?? 'dungeon', forceBasement: hoseHere }) : null;   // 大娼館の扉のある部屋（個室）には足さない
   if (relief && preRelief) Object.assign(relief, { daises: preRelief.daises, structures: preRelief.structures, hills: preRelief.hills });
   if (brothel?.castle && relief?.height) brothel.castle.marks = brothel.castle.marks.filter((m) => !relief.height[m.y * w + m.x] && deco[m.y * w + m.x] !== DECO.STEPS && deco[m.y * w + m.x] !== DECO.LADDER);   // 淫魔城の印は、高い所・段の上には置かない
   if (brothel?.castle?.theme) castlePropsAfterRelief({ w, h, tiles, deco, castle: brothel.castle, height: relief?.height ?? null, start, stairs, rnd, closed: new Set(prisonCells.filter((c) => !c.open).flatMap((c) => c.inside.map((q) => q.y * w + q.x))) });   // 立体構造の部屋にも置き物（2026-12-05）

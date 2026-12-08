@@ -1152,12 +1152,10 @@ export const signatureMethods = {
         if (spot) {
           e.chaseReady = turn + this.B.signature.lure.afterglowDashEvery;
           const from = this.body(e);
-          e.moveTo(spot.x, spot.y);
-          e.fromX = spot.x; e.fromY = spot.y;
+          this.walkUnitTo(e, spot.x, spot.y, { stepSec: 0.07, maxSec: 0.25 });   // 駆け寄る（2026-12-08：前は、パッと移っていた）
           e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
-          this.exp.refresh?.();
           const th = this.theme(e);
-          this.fx({ type: 'flow', from, to: this.body(e), shapes: ['heart', 'dot'], colors: [th.main, '#ffffff'], count: 10, life: 0.3, spanSec: 0.12, arc: 0, size: [4, 8], glow: true });
+          this.fx({ type: 'flow', from, to: this.spot(spot.x, spot.y, 40), shapes: ['heart', 'dot'], colors: [th.main, '#ffffff'], count: 10, life: 0.3, spanSec: 0.12, arc: 0, size: [4, 8], glow: true });
           this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 34, text: 'まだ余韻、残ってるよね……？ もう一回♡', color: this.sigAwake(e) ? AWAKE_GOLD : th.main, size: 18 });
           this.emit('se', { id: 'warning', tx: e.tx, ty: e.ty, gain: 0.7 });
           return true;

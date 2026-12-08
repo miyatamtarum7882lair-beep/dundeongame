@@ -50,6 +50,23 @@ export class Unit {
     this.glide = null;   // ゆっくり歩く見た目は、動くたびに消す（拾いに来る子は、動いたあとで付け直す。2026-11-29）
   }
 
+  /**
+   * 道すじに沿って歩く（2026-12-08）：path は [いまのマス, …, 着くマス]。いる場所は、すぐ着いたマスになり、見た目だけ stepSec 秒ずつ歩く。
+   *   ターンの外で、離れた子が寄ってくるとき（パッと消えて現れない）
+   */
+  walkAlong(path, stepSec = 0.15) {
+    if (!path || path.length < 2) return 0;
+    const last = path[path.length - 1];
+    const prev = path[path.length - 2];
+    this.moveTo(last.x, last.y);
+    this.setDir(last.x - prev.x, last.y - prev.y);
+    this.fromX = last.x;
+    this.fromY = last.y;
+    const dur = stepSec * (path.length - 1);
+    this.glide = { path: path.map((p) => ({ x: p.x, y: p.y })), fx: path[0].x, fy: path[0].y, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur };
+    return dur;
+  }
+
   // p: 0〜1。移動の途中の位置（マス座標、小数）
   //   glide（2026-11-29。こぼれ拘束で拾いに来る子）：{ fx, fy, at, dur }。全体の補間とは別に、dur 秒かけて、ゆっくり歩く
   //   glide.ease（2026-12-04）：'out' は、はじめ速く・だんだん遅く（滑る床）
@@ -64,6 +81,14 @@ export class Unit {
     const g = this.glide;
     if (g) {
       const k = ((globalThis.performance?.now?.() ?? Date.now()) / 1000 - g.at) / g.dur;
+      // 道すじ（2026-12-08。walkAlong）：マスを 1 つずつ、同じ速さで歩く（壁をすり抜けない）
+      if (g.path && k < 1 && k >= 0) {
+        const n = g.path.length - 1;
+        const t = k * n;
+        const i = Math.min(n - 1, Math.floor(t));
+        const a = g.path[i]; const b = g.path[i + 1];
+        return { x: lerp(a.x, b.x, t - i), y: lerp(a.y, b.y, t - i) };
+      }
       if (k < 1 && k >= 0) { const e = g.ease === 'out' ? 1 - (1 - k) * (1 - k) : k * k * (3 - 2 * k); return { x: lerp(g.fx, this.tx, e), y: lerp(g.fy, this.ty, e) }; }
       this.glide = null;
       // 2026-12-01：ゆっくり歩き終えたら、いまのマスに留める（ターンの外の移動のあと、見た目の進み具合が巻き戻ると「前のマス」へ戻って見えた。運ばれたあとなど）

@@ -260,10 +260,11 @@ export const carryDestMethods = {
       if (ex.units.includes(e) && chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) {
         const c = DIRS8.map(([dx, dy]) => ({ x: hero.tx + dx, y: hero.ty + dy })).filter((q) => ex.walk(q.x, q.y) && !ex.unitAt(q.x, q.y))
           .sort((a, b) => chebyshev(a.x, a.y, e.tx, e.ty) - chebyshev(b.x, b.y, e.tx, e.ty))[0];
-        if (c) { e.moveTo(c.x, c.y); e.fromX = c.x; e.fromY = c.y; }
+        if (c) this.walkUnitTo(e, c.x, c.y, { stepSec: 0.12, maxSec: 0.6 });   // 追いついてくる（2026-12-08：前は、パッと隣へ）
       }
       if (ex.units.includes(e)) e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
       ex.refresh?.();
+      this.pruneStaleIntents?.();   // 運んだ子の、こすり合わせの予告（相方は、もう遠く）を消す（2026-12-08）
       const ok = chebyshev(hero.tx, hero.ty, target.x, target.y) <= 1;
       // 着いた（2026-12-02）：行き先の大きな輪・どさっ（文字は、着いた先の場面が出すので、ここでは出さない）
       if (ok && destAt) {

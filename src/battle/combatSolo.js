@@ -86,10 +86,9 @@ export const soloMethods = {
     const spot = this.defeatJoinSpot(u);
     if (!spot) return false;
     const from = this.body(u);
-    u.moveTo(spot.x, spot.y);
-    u.fromX = spot.x; u.fromY = spot.y;
+    this.walkUnitTo(u, spot.x, spot.y, { stepSec: 0.1, maxSec: 0.5 });   // 寄ってくる（2026-12-08：前は、パッと移っていた）
     u.setDir?.(hero.tx - u.tx, hero.ty - u.ty);
-    const to = this.body(u);
+    const to = this.spot(spot.x, spot.y, 44);
     this.fx({ type: 'flow', from: { x: from.x, y: from.y - 20 }, to: { x: to.x, y: to.y - 20 }, shapes: ['heart', 'dot'], colors: [this.theme(u).main, '#ffd6ec'], count: 12, size: [4, 8], life: 0.4, glow: true });
     this.exp.refresh?.();
     return true;

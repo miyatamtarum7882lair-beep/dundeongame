@@ -251,10 +251,11 @@ export const castleMethods = {
     const e = this.castleGirlsNear(x, y, C.chairRange ?? 6).sort((a, b) => chebyshev(a.tx, a.ty, x, y) - chebyshev(b.tx, b.ty, x, y))[0];
     if (!e) return;
     const cell = this.freeTilesAround(x, y, 1, 1, true)?.sort((a, b) => chebyshev(a.x, a.y, e.tx, e.ty) - chebyshev(b.x, b.y, e.tx, e.ty))[0];
-    if (cell && chebyshev(e.tx, e.ty, x, y) > 1) { e.moveTo(cell.x, cell.y); e.fromX = cell.x; e.fromY = cell.y; this.exp.refresh?.(); }
+    const walk = cell && chebyshev(e.tx, e.ty, x, y) > 1 ? this.walkUnitTo(e, cell.x, cell.y) : 0;   // 2026-12-08：歩いて来る（前は、隣へパッと現れた）
     e.setDir?.(x - e.tx, y - e.ty);
     this.handleEvents(this.conditions.addStatus('pinned', 1), e, null);
-    this.later(0.3, () => {
+    if (walk) this.exp.holdBusy?.(walk + 0.4);
+    this.later(0.3 + walk, () => {
       if (!this.exp.units.includes(e)) return;
       this.speak(e, pick(['宴のごちそう♡ はい、あーん', '城の葡萄酒よ。……口移しで、いかが？', 'お客さま、お口が留守ですよ♡ あーん']));
       this.gimmickDrain(e, C.chairMpRate ?? 0.08, 'mouth', 'あーん');

@@ -248,10 +248,15 @@ export class DungeonView {
     const bc = below?.castle ?? null;
     g.save();
     // 穴の口（床の高さ）で切りぬく
+    // 2026-12-08（軽量化）：マスごとではなく、行ごとの、つながった区間で（切りぬきの形が単純になる）
     g.beginPath();
-    for (const c of cells) {
-      const a = G(c.x * T, c.y * T, 0); const b = G(c.x * T + T, c.y * T, 0); const d = G(c.x * T + T, c.y * T + T, 0); const e = G(c.x * T, c.y * T + T, 0);
-      g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(d.x, d.y); g.lineTo(e.x, e.y); g.closePath();
+    for (let k = 0; k < cells.length;) {
+      const c = cells[k]; let e = k;
+      while (e + 1 < cells.length && cells[e + 1].y === c.y && cells[e + 1].x === cells[e].x + 1) e++;
+      const xe = cells[e].x + 1;
+      const p0 = G(c.x * T, c.y * T, 0); const p1 = G(xe * T, c.y * T, 0); const p2 = G(xe * T, c.y * T + T, 0); const p3 = G(c.x * T, c.y * T + T, 0);
+      g.moveTo(p0.x, p0.y); g.lineTo(p1.x, p1.y); g.lineTo(p2.x, p2.y); g.lineTo(p3.x, p3.y); g.closePath();
+      k = e + 1;
     }
     g.clip();
     const lit = (x, y) => map.visible[y * map.w + x];
@@ -270,24 +275,20 @@ export class DungeonView {
         gr.addColorStop(0, 'rgba(14,2,14,0.78)'); gr.addColorStop(0.35, 'rgba(14,2,14,0.3)'); gr.addColorStop(0.85, 'rgba(14,2,14,0.12)'); gr.addColorStop(1, 'rgba(14,2,14,0.45)');
         quad(pts, gr);
       };
-      // 奥の壁（y 一定 → 画面では長方形）
-      for (let x = r.x; x < r.x + r.w; x++) {
-        const tl = G(x * T, y0, 0); const br = G(x * T + T, y0, -H);
-        if (face) { const hh = (br.y - tl.y) / 2; g.drawImage(face, tl.x, tl.y, br.x - tl.x + 0.6, hh + 0.6); g.drawImage(face, tl.x, tl.y + hh, br.x - tl.x + 0.6, hh); }
-        else quad([tl, { x: br.x, y: tl.y }, br, { x: tl.x, y: br.y }], '#3c1834');
-      }
-      wallShade([G(x0, y0, 0), G(x1, y0, 0), G(x1, y0, -H), G(x0, y0, -H)]);
+      // 奥の壁（y 一定 → 画面では長方形）。2026-12-08（軽量化）：部屋ごとに 1 枚の絵（壁の絵を並べ、陰も焼きこむ）にしまって、1 回で貼る
+      const farImg = face ? this.castleAtriumWallImg(bm, face, r, T, 'far') : null;
+      if (farImg) { const tl = G(x0, y0, 0); const br = G(x1, y0, -H); g.drawImage(farImg, tl.x, tl.y, br.x - tl.x + 0.6, br.y - tl.y + 0.6); }
+      else { quad([G(x0, y0, 0), G(x1, y0, 0), G(x1, y0, -H), G(x0, y0, -H)], '#3c1834'); wallShade([G(x0, y0, 0), G(x1, y0, 0), G(x1, y0, -H), G(x0, y0, -H)]); }
       // 横の壁（見える側だけ）
       for (const [wx, show] of [[x0, persp.tx > x0 - camX], [x1, persp.tx < x1 - camX]]) {
         if (!show) continue;
-        if (face) for (let y = r.y; y < r.y + r.h; y++) persp.side(g, face, wx - camX, y * T - camYt, y * T + T - camYt, 0, -H, { reps: 2, n: 2 });
-        else quad([G(wx, y0, 0), G(wx, y1, 0), G(wx, y1, -H), G(wx, y0, -H)], '#2e1229');
-        wallShade([G(wx, y0, 0), G(wx, y1, 0), G(wx, y1, -H), G(wx, y0, -H)]);
-        quad([G(wx, y0, 0), G(wx, y1, 0), G(wx, y1, -H), G(wx, y0, -H)], 'rgba(10,0,14,0.22)');   // 横の壁は、光が当たりにくい
+        const sideImg = face ? this.castleAtriumWallImg(bm, face, r, T, 'side') : null;
+        if (sideImg) persp.side(g, sideImg, wx - camX, y0 - camYt, y1 - camYt, 0, -H, { reps: 1, n: Math.max(4, r.h) });
+        else { quad([G(wx, y0, 0), G(wx, y1, 0), G(wx, y1, -H), G(wx, y0, -H)], '#2e1229'); wallShade([G(wx, y0, 0), G(wx, y1, 0), G(wx, y1, -H), G(wx, y0, -H)]); }
       }
       // 下の部屋の床：下の階の床の絵（陰を焼きこんで、しまっておく）
       const floorImg = this.castleBelowFloorImg(bm, bc, map, r, T);
-      if (floorImg) persp.flat(g, floorImg, 0, 0, floorImg.width, floorImg.height, x0 - camX, y0 - camYt, x1 - camX, y1 - camYt, -H, Math.max(4, r.h * 2));
+      if (floorImg) persp.flat(g, floorImg, 0, 0, floorImg.width, floorImg.height, x0 - camX, y0 - camYt, x1 - camX, y1 - camYt, -H, Math.max(8, r.h * 4), 3);   // 細切れを細かく（深くしたので、ふちのぎざぎざが見えた。2026-12-08）
       else for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) quad([G(x * T, y * T, -H), G(x * T + T, y * T, -H), G(x * T + T, y * T + T, -H), G(x * T, y * T + T, -H)], (x + y) % 2 ? '#7a3a68' : '#5e2a54');
       // 吹き抜けの真下は、上からの明かりで、ほんのり桃色（ゆっくり揺れる）
       {
@@ -370,27 +371,32 @@ export class DungeonView {
       if (!isVoid(c.x + 1, c.y)) rails.push([[X1 + IN, Y0], [X1 + IN, Y1], 'side']);
       if (!isVoid(c.x, c.y + 1)) rails.push([[X0, Y1 + IN], [X1, Y1 + IN], 'near']);
     }
-    const order = { far: 0, side: 1, near: 2 };
-    rails.sort((u, v) => order[u[2]] - order[v[2]] || u[0][1] - v[0][1]);
-    for (const [a, b, kind] of rails) {
-      const band = (h0, h1, col, d = 0) => quad([G(a[0], a[1] + d, h0), G(b[0], b[1] + d, h0), G(b[0], b[1] + d, h1), G(a[0], a[1] + d, h1)], col);
-      const near = kind === 'near';
-      band(5, 0, near ? '#5a2050' : '#4a1a42');   // 台座
-      band(7, 5, '#ffd36b');
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1]); const n = Math.max(2, Math.round(len / 7));
-      for (let k = 0; k < n; k++) {   // 手すり子（壺の形を、太い・細いの 2 段で）
-        const t = (k + 0.5) / n; const ux = a[0] + (b[0] - a[0]) * t; const uy = a[1] + (b[1] - a[1]) * t;
-        const P0 = G(ux, uy, 7); const P1 = G(ux, uy, RH - 4);
-        const w = 2.2 * P0.s;
-        g.fillStyle = near ? '#e88ab8' : '#c46a9a';
-        g.beginPath(); g.moveTo(P0.x - w * 0.8, P0.y); g.lineTo(P0.x + w * 0.8, P0.y);
-        g.quadraticCurveTo(P0.x + w * 1.6, (P0.y * 0.6 + P1.y * 0.4), P1.x + w * 0.6, P1.y); g.lineTo(P1.x - w * 0.6, P1.y);
-        g.quadraticCurveTo(P0.x - w * 1.6, (P0.y * 0.6 + P1.y * 0.4), P0.x - w * 0.8, P0.y); g.fill();
-        g.fillStyle = 'rgba(255,230,245,0.45)'; g.fillRect(P0.x - w * 0.5, P1.y + 2, Math.max(1, w * 0.5), P0.y - P1.y - 4);
+    // 2026-12-08（軽量化）：まっすぐ続く辺は 1 本にまとめ、手すり子は、組（奥・横・手前）ごとに 1 つの形にまとめて塗る
+    const runs = [];
+    {
+      const key = (r) => r[2] + (r[2] === 'side' ? 'x' + r[0][0] : 'y' + r[0][1]);
+      const byKey = new Map();
+      for (const r of rails) { const k = key(r); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(r); }
+      for (const list of byKey.values()) {
+        const side = list[0][2] === 'side';
+        list.sort((u, v) => side ? u[0][1] - v[0][1] : u[0][0] - v[0][0]);
+        let cur = null;
+        for (const r of list) {
+          if (cur && (side ? cur[1][1] === r[0][1] : cur[1][0] === r[0][0])) cur[1] = r[1];
+          else { cur = [r[0].slice(), r[1].slice(), r[2]]; runs.push(cur); }
+        }
       }
-      band(RH, RH - 4, near ? '#d0659c' : '#a84c80');   // 笠木
-      band(RH + 1, RH, '#ffd36b');
-      band(RH - 4, RH - 5, 'rgba(40,0,30,0.5)');
+    }
+    const order = { far: 0, side: 1, near: 2 };
+    runs.sort((u, v) => order[u[2]] - order[v[2]] || u[0][1] - v[0][1]);
+    // 欄干は、1 本ずつ、しまっておいた絵（台座・手すり子・笠木）を貼る。奥・手前の辺は画面で長方形、横の辺は遠近の縦の面
+    for (const [a, b, kind] of runs) {
+      const near = kind === 'near';
+      const nT = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / T));
+      const img = castleRailImg(nT, near, T, RH);
+      if (!img) continue;
+      if (kind === 'side') persp.side(g, img, a[0] - camX, a[1] - camYt, b[1] - camYt, RH + 1, 0, { reps: 1, n: Math.max(2, nT) });
+      else { const tl = G(a[0], a[1], RH + 1); const br = G(b[0], b[1], 0); g.drawImage(img, tl.x, tl.y, br.x - tl.x, br.y - tl.y); }
     }
     // 欄干の角の親柱
     const posts = new Set();
@@ -407,6 +413,91 @@ export class DungeonView {
       quad([{ x: b0.x - 1, y: b1.y }, { x: b1.x + 1, y: b1.y }, { x: b1.x + 1, y: b1.y + 3 }, { x: b0.x - 1, y: b1.y + 3 }], '#ffd36b');
       const tip = G(cx, cy + 4, RH + 12);
       g.fillStyle = '#ff8fc0'; g.beginPath(); g.arc(tip.x, tip.y, 3 * tip.s, 0, Math.PI * 2); g.fill();
+    }
+  }
+
+  /** 吹き抜けの下の部屋の壁の絵（2026-12-08）：壁の絵を横に並べ・縦に 2 段。上（天井の際）ほど暗い陰を焼きこむ。横の壁は、さらに暗く */
+  castleAtriumWallImg(bm, face, r, T, kind) {
+    if (typeof document === 'undefined') return null;
+    this._atriumWallImgs ??= new WeakMap();
+    const key = bm ?? this;
+    let M = this._atriumWallImgs.get(key);
+    if (!M) { M = new Map(); this._atriumWallImgs.set(key, M); }
+    const id = r.x + ',' + r.y + ',' + r.w + ',' + r.h + ',' + kind;
+    if (M.has(id)) return M.get(id);
+    const n = kind === 'far' ? r.w : r.h;
+    const fw = Math.max(8, Math.round(face.width / 2)); const fh = Math.max(8, Math.round(face.height / 2));
+    const c = document.createElement('canvas');
+    c.width = n * fw; c.height = fh * 2;
+    const g = c.getContext('2d');
+    for (let k = 0; k < n; k++) { g.drawImage(face, k * fw, 0, fw, fh); g.drawImage(face, k * fw, fh, fw, fh); }
+    const gr = g.createLinearGradient(0, 0, 0, c.height);
+    gr.addColorStop(0, 'rgba(14,2,14,0.78)'); gr.addColorStop(0.35, 'rgba(14,2,14,0.3)'); gr.addColorStop(0.85, 'rgba(14,2,14,0.12)'); gr.addColorStop(1, 'rgba(14,2,14,0.45)');
+    g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
+    if (kind === 'side') { g.fillStyle = 'rgba(10,0,14,0.22)'; g.fillRect(0, 0, c.width, c.height); }   // 横の壁は、光が当たりにくい
+    M.set(id, c);
+    return c;
+  }
+
+  /**
+   * 淫魔城の下の階の、吹き抜けのある広間（2026-12-08）：上の階の穴から落ちる、桃色がかった光。
+   *   光の柱（少し斜め）・床の光だまり・ゆっくり降りる光の粒。キャラより先に描く（キャラの上には重ねない）
+   */
+  castleSkylightPersp(g, exp, map, xa, xb, ya, yb, camX, camYt, time) {
+    const L = exp.castleLv;
+    if (!L || L.level !== 'lower' || this._castle?.theme === 'garden') return;
+    const T = this.B.tile.size;
+    const G = (wx, wy, h) => persp.ground(wx - camX, wy - camYt, h);
+    const TOP = 560;   // 光の柱の上の高さ（画面の上へ抜ける）
+    const SX = -T * 1.2; const SY = -T * 0.9;   // 光の傾き（北西の高窓から）
+    for (const r of map.rooms ?? []) {
+      if (!r.openAbove) continue;
+      const vx0 = r.x + 2; const vx1 = r.x + r.w - 3; const vy0 = r.y + 2; const vy1 = r.y + r.h - 3;
+      if (vx1 < xa - 6 || vx0 > xb + 6 || vy1 < ya - 4 || vy0 > yb + 3) continue;
+      if (!map.explored[(r.y + (r.h >> 1)) * map.w + r.x + (r.w >> 1)]) continue;
+      const X0 = vx0 * T; const X1 = (vx1 + 1) * T; const Y0 = vy0 * T; const Y1 = (vy1 + 1) * T;
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      // 床の光だまり（穴の形。ふちは、やわらかく）
+      {
+        const a = G(X0, Y0, 0); const b = G(X1, Y0, 0); const c = G(X1, Y1, 0); const d = G(X0, Y1, 0);
+        const m = G((X0 + X1) / 2, (Y0 + Y1) / 2, 0);
+        const rad = Math.max(Math.abs(c.x - d.x), Math.abs(b.x - a.x)) * 0.62;
+        const gr = g.createRadialGradient(m.x, m.y, 0, m.x, m.y, rad);
+        const pulse = 0.13 + 0.02 * Math.sin(time * 0.9 + r.x);
+        gr.addColorStop(0, `rgba(255,170,215,${pulse.toFixed(3)})`); gr.addColorStop(0.7, `rgba(255,150,205,${(pulse * 0.6).toFixed(3)})`); gr.addColorStop(1, 'rgba(255,150,205,0)');
+        g.fillStyle = gr;
+        g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c.x, c.y); g.lineTo(d.x, d.y); g.closePath(); g.fill();
+      }
+      // 光の柱：何本かの帯（上の穴のふち → 床）。ゆっくり明るさが揺れる
+      const bands = Math.max(3, Math.min(7, Math.round((vx1 - vx0 + 1) / 2.5)));
+      for (let k = 0; k < bands; k++) {
+        const u0 = (k + 0.15) / bands; const u1 = (k + 0.85) / bands;
+        const bx0 = X0 + (X1 - X0) * u0; const bx1 = X0 + (X1 - X0) * u1;
+        const al = 0.045 + 0.035 * (0.5 + 0.5 * Math.sin(time * 0.55 + k * 1.9 + r.y));
+        const fy = Y0 + (Y1 - Y0) * (0.25 + 0.5 * ((k * 0.37) % 1));   // 帯の床の奥行き（帯ごとに少しずらす）
+        const p0 = G(bx0 + SX, fy + SY, TOP); const p1 = G(bx1 + SX, fy + SY, TOP);
+        const q1 = G(bx1, fy, 0); const q0 = G(bx0, fy, 0);
+        const gr = g.createLinearGradient(0, Math.min(p0.y, p1.y), 0, Math.max(q0.y, q1.y));
+        gr.addColorStop(0, 'rgba(255,200,230,0)'); gr.addColorStop(0.35, `rgba(255,200,230,${al.toFixed(3)})`); gr.addColorStop(1, `rgba(255,170,215,${(al * 1.4).toFixed(3)})`);
+        g.fillStyle = gr;
+        g.beginPath(); g.moveTo(p0.x, p0.y); g.lineTo(p1.x, p1.y); g.lineTo(q1.x, q1.y); g.lineTo(q0.x, q0.y); g.closePath(); g.fill();
+      }
+      // 光の粒（ゆっくり降りて、消える。ときどきハート）
+      const nMote = Math.min(26, Math.round((vx1 - vx0 + 1) * (vy1 - vy0 + 1) / 6));
+      for (let k = 0; k < nMote; k++) {
+        const h0 = tileHash(r.x + k, r.y, 3101); const h1 = tileHash(r.y, r.x + k, 3102); const h2 = tileHash(k, r.x * 3 + r.y, 3103);
+        const life = 9 + h2 * 6;
+        const t = ((time + h0 * life) % life) / life;   // 0 → 1：上から床へ
+        const hgt = TOP * 0.55 * (1 - t);
+        const wx = X0 + (X1 - X0) * h0 + SX * (hgt / TOP) + Math.sin(time * 0.7 + k) * 6;
+        const wy = Y0 + (Y1 - Y0) * h1 + SY * (hgt / TOP);
+        const q = G(wx, wy, hgt);
+        const fa = Math.sin(t * Math.PI) * 0.55;
+        if (k % 7 === 0) { g.fillStyle = `rgba(255,160,210,${fa.toFixed(2)})`; heartAt(g, q.x, q.y, 3.2 * q.s); }
+        else { g.fillStyle = `rgba(255,235,245,${fa.toFixed(2)})`; g.beginPath(); g.arc(q.x, q.y, Math.max(0.8, 1.5 * q.s), 0, Math.PI * 2); g.fill(); }
+      }
+      g.restore();
     }
   }
 
@@ -1337,6 +1428,7 @@ export class DungeonView {
     }
 
     if (brothel) this.castleVoidPersp(g, exp, map, xa, xb, ya, yb, camX, camY, camYt, p, time);   // 淫魔城の上の階：吹き抜けから、下の階（2026-12-05 作り直し 2）
+    if (brothel) this.castleSkylightPersp(g, exp, map, xa, xb, ya, yb, camX, camYt, time);   // 淫魔城の下の階：吹き抜けから落ちる光（2026-12-08）
 
     // 2. キャラを、足もとの行ごとに
     const rows = new Map();
@@ -1968,11 +2060,21 @@ export class DungeonView {
     }
     for (const ch of chandeliersOf(map)) {
       if (ch.cy < ya - 2 || ch.cy > yb + 2 || ch.cx < xa - 4 || ch.cx > xb + 4 || !map.explored[ch.cy * map.w + ch.cx]) continue;
-      const f = at(ch.cx * T + T / 2, ch.cy * T + T / 2);
-      const R = T * (ch.hall ? 5.2 : 4.2) * f.s * k;
+      const fH = ch.atrium === 'upper' && ch.H(WH) < 0 ? -(this.B.render.persp.voidDepth ?? 152) : 0;   // 吹き抜けの大シャンデリア：下の階の床を照らす（2026-12-08）
+      const f = at(ch.cx * T + T / 2, ch.cy * T + T / 2, fH);
+      const R = T * (ch.big ? 7 : ch.hall ? 5.2 : 4.2) * f.s * k;
       out.push({ x: f.x, y: f.y, r: R, ry: R * 0.55, i: 1, col: '255,190,215', glow: 0.14 });
       const c = at(ch.cx * T + T / 2, ch.cy * T + T / 2, ch.H(WH) * 0.8);
       out.push({ x: c.x, y: c.y, r: R * 0.55, i: 0.85, col: '255,210,230', glow: 0.18 });
+    }
+    // 淫魔城の下の階：吹き抜けの真下は、上からの光で明るい（2026-12-08）
+    if (exp.castleLv?.level === 'lower') for (const r of map.rooms ?? []) {
+      if (!r.openAbove || r.y + r.h < ya - 2 || r.y > yb + 2 || r.x + r.w < xa - 4 || r.x > xb + 4) continue;
+      const a = at((r.x + 2) * T, (r.y + r.h / 2) * T); const b = at((r.x + r.w - 2) * T, (r.y + r.h / 2) * T);
+      const m = at((r.x + r.w / 2) * T, (r.y + r.h / 2) * T);
+      const R = Math.abs(b.x - a.x) * 0.62;
+      const ry = Math.abs(at((r.x + r.w / 2) * T, (r.y + r.h - 2) * T).y - at((r.x + r.w / 2) * T, (r.y + 2) * T).y) * 0.62 + 1;
+      out.push({ x: m.x, y: m.y, r: R, ry: Math.max(ry, R * 0.3), i: 0.8, col: '255,185,220', glow: 0.08 });
     }
     // 主人公の手もと（小さな明かり。足もとが見えるくらい）
     if (exp.hero) {
@@ -1994,11 +2096,19 @@ export class DungeonView {
       const wx = hl.cx * T + T / 2 - camX;
       const wy = hl.cy * T + T / 2 - camY;
       const H = hl.H(WH);
-      const nearHero = hero && Math.abs(hero.x - hl.cx) <= 1.5 && Math.abs(hero.y - hl.cy) <= 2;   // 主人公の真上では、うすく（姿を隠さない）
       const sway = Math.sin(time * 0.7 + hl.cx) * 3;
       const top = persp.ground(wx + sway, wy, H);
-      const floor = persp.ground(wx, wy, 0);
-      const s = top.s;
+      // 主人公と画面で重なるときは、うすく（姿を隠さない。2026-12-08：大シャンデリアは大きいので、画面の重なりで決める）
+      let nearHero = hero && Math.abs(hero.x - hl.cx) <= 1.5 && Math.abs(hero.y - hl.cy) <= 2;
+      if (hero && !nearHero) {
+        const k = hl.big ? 1.75 : 1;
+        const hf = persp.ground(hero.x * T + T / 2 - camX, hero.y * T + T - camY, 0); const hh = persp.ground(hero.x * T + T / 2 - camX, hero.y * T + T - camY, 80);
+        const bx = 56 * top.s * k; const byT = top.y - 30 * top.s * k; const byB = top.y + 50 * top.s * k;
+        nearHero = Math.abs(hf.x - top.x) < bx + 18 * hf.s && hh.y < byB && hf.y > byT;
+      }
+      const floorH = hl.atrium === 'upper' && H < 0 ? -(this.B.render.persp.voidDepth ?? 152) : 0;   // 吹き抜けの大シャンデリア：光は、下の階の床に
+      const floor = persp.ground(wx, wy, floorH);
+      const s = top.s * (hl.big ? 1.75 : 1);   // 大シャンデリア（2026-12-08）
       g.save();
       if (nearHero) g.globalAlpha = 0.4;
       // 床の光
@@ -2012,7 +2122,8 @@ export class DungeonView {
       // 鎖
       g.strokeStyle = 'rgba(201,162,74,0.85)';
       g.lineWidth = Math.max(1, 2 * s);
-      g.beginPath(); g.moveTo(top.x, top.y); g.lineTo(top.x, top.y - 200 * s); g.stroke();
+      g.beginPath(); g.moveTo(top.x, top.y); g.lineTo(top.x, top.y - (hl.big ? 600 : 200) * s); g.stroke();
+      if (hl.big) this.grandChandelierTier(g, top, s, time);
       // 輪（楕円・二重）
       g.strokeStyle = '#e0b85a';
       g.lineWidth = Math.max(1.5, 4 * s);
@@ -2044,6 +2155,35 @@ export class DungeonView {
       g.bezierCurveTo(hx + 5 * s, hy - 6 * s, hx + 8 * s, hy, hx, hy + 6 * s);
       g.fill();
       g.restore();
+    }
+  }
+
+  /** 大シャンデリアの上の段と、ガラスの雫（2026-12-08。吹き抜けに吊るもの）：上に小さな輪・下へ垂れる雫の列（ゆらりと光る） */
+  grandChandelierTier(g, top, s, time) {
+    g.strokeStyle = '#e0b85a';
+    g.lineWidth = Math.max(1, 3 * s);
+    g.beginPath(); g.ellipse(top.x, top.y - 22 * s, 30 * s, 8 * s, 0, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = Math.max(1, 1.2 * s);
+    for (let k = 0; k < 6; k++) {   // 上の輪から、下の輪への吊り金具
+      const a = (k / 6) * Math.PI * 2;
+      g.beginPath(); g.moveTo(top.x + Math.cos(a) * 30 * s, top.y - 22 * s + Math.sin(a) * 8 * s); g.lineTo(top.x + Math.cos(a) * 46 * s, top.y + 10 * s + Math.sin(a) * 12 * s); g.stroke();
+    }
+    for (let k = 0; k < 6; k++) {   // 上の段の灯
+      const a = (k / 6) * Math.PI * 2 + 0.5 + time * 0.1;
+      const cx = top.x + Math.cos(a) * 30 * s; const cy = top.y - 22 * s + Math.sin(a) * 8 * s;
+      g.fillStyle = '#fff0f6'; g.fillRect(cx - 1.2 * s, cy - 6 * s, 2.4 * s, 6 * s);
+      g.fillStyle = 'rgba(255,170,210,0.75)'; g.beginPath(); g.arc(cx, cy - 8 * s, 3.5 * s, 0, Math.PI * 2); g.fill();
+    }
+    for (let k = 0; k < 14; k++) {   // ガラスの雫（下の輪から垂れる）
+      const a = (k / 14) * Math.PI * 2;
+      const cx = top.x + Math.cos(a) * 44 * s; const cy = top.y + 12 * s + Math.sin(a) * 11 * s;
+      const len = (8 + (k % 3) * 5) * s;
+      const tw = 0.45 + 0.4 * Math.max(0, Math.sin(time * 2.3 + k * 1.9));
+      g.strokeStyle = `rgba(255,220,240,${(tw * 0.6).toFixed(2)})`;
+      g.lineWidth = Math.max(1, 0.8 * s);
+      g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx, cy + len); g.stroke();
+      g.fillStyle = `rgba(255,235,250,${tw.toFixed(2)})`;
+      g.beginPath(); g.moveTo(cx, cy + len - 2 * s); g.lineTo(cx + 2 * s, cy + len + 1.5 * s); g.lineTo(cx, cy + len + 5 * s); g.lineTo(cx - 2 * s, cy + len + 1.5 * s); g.closePath(); g.fill();
     }
   }
 
@@ -2688,7 +2828,20 @@ function chandeliersOf(map) {
   if (list) return list;
   list = [];
   for (const hl of map.halls ?? []) list.push({ cx: hl.cx, cy: hl.cy, hall: true, H: (WH) => Math.min(WH * 1.35, 250) });
+  // 淫魔城の吹き抜け（2026-12-08）：上の階の天井から、吹き抜けを貫いて吊る大シャンデリア。
+  //   下の階からは高く（天井の無い広間の、はるか上）、上の階からは、回廊の床より少し下（穴の中に下がっている）に見える
   for (const r of map.rooms ?? []) {
+    if (!r.openAbove) continue;
+    const cx = r.x + Math.floor(r.w / 2);
+    const cy = r.y + Math.floor(r.h / 2);
+    if (cx < 0 || cy < 0 || cx >= map.w || cy >= map.h) continue;
+    if (Math.min(r.w, r.h) - 4 < 4) continue;   // 細い吹き抜けには吊らない（穴が小さく、シャンデリアで埋まる）。下の階は、ふつうのシャンデリア（下の繰り返し）
+    if (r.atrium) list.push({ cx, cy, hall: true, big: true, atrium: 'upper', H: r.atriumBridge ? (WH) => Math.min(WH * 1.2, 220) : () => -26 });
+    else if (map.tiles[cy * map.w + cx] !== TILE.WALL) list.push({ cx, cy, hall: true, big: true, atrium: 'lower', H: (WH) => Math.min(WH * 1.6, 290) });
+  }
+  for (const r of map.rooms ?? []) {
+    if (r.openAbove && Math.min(r.w, r.h) - 4 >= 4) continue;
+    if (r.atrium) continue;   // 上の階の細い吹き抜け：まん中は穴
     if (!(r.w >= 5 && r.h >= 4) || r.mansionKind === 'shrine' || r.mansionKind === 'library' || r.mansionKind === 'bath' || r.mansionKind === 'chapel' || r.mansionKind === 'garden' || r.mansionKind === 'greenhouse' || r.mansionKind === 'music' || r.mansionKind === 'kitchen' || r.mansionKind === 'laundry' || r.mansionKind === 'lab' || r.mansionKind === 'clock' || r.mansionKind === 'dorm' || r.mansionKind === 'punish') continue;   // 狐の社は中庭（空）・書庫はランプ・大浴場は湯の光：シャンデリアは無い（2026-12-03）
     const cx = Math.floor(r.x + r.w / 2);
     const cy = Math.floor(r.y + r.h / 2);
@@ -4021,4 +4174,44 @@ function drawCastleSilhouette(g, lw, top, camX, time) {
   mist.addColorStop(0, 'rgba(255,120,190,0)'); mist.addColorStop(1, 'rgba(255,120,190,0.18)');
   g.fillStyle = mist;
   g.fillRect(0, base - 30, lw, 34);
+}
+
+/** 小さなハート（2026-12-08：吹き抜けの光の粒） */
+function heartAt(g, x, y, r) {
+  g.beginPath();
+  g.moveTo(x, y + r);
+  g.bezierCurveTo(x - r * 1.4, y, x - r * 0.9, y - r * 1.2, x, y - r * 0.4);
+  g.bezierCurveTo(x + r * 0.9, y - r * 1.2, x + r * 1.4, y, x, y + r);
+  g.fill();
+}
+
+/** 吹き抜けの欄干の絵（2026-12-08）：nT マスぶん。高さ 0 → RH+1 を、絵の下 → 上に（2 倍の細かさ）。手すり子は 7 ごと */
+const railImgs = new Map();
+function castleRailImg(nT, near, T, RH) {
+  const key = nT + (near ? 'n' : 'f');
+  if (railImgs.has(key)) return railImgs.get(key);
+  if (typeof document === 'undefined') return null;
+  const K = 2;
+  const c = document.createElement('canvas');
+  c.width = nT * T * K; c.height = (RH + 1) * K;
+  const g = c.getContext('2d');
+  const Y = (h) => (RH + 1 - h) * K;
+  const band = (h0, h1, col) => { g.fillStyle = col; g.fillRect(0, Y(Math.max(h0, h1)), c.width, Math.abs(h1 - h0) * K); };
+  band(5, 0, near ? '#5a2050' : '#4a1a42');   // 台座
+  band(7, 5, '#ffd36b');
+  const n = Math.max(2, Math.round((nT * T) / 7));
+  for (let k = 0; k < n; k++) {   // 手すり子（壺の形）
+    const x = ((k + 0.5) / n) * c.width; const w = 2.2 * K;
+    const y0 = Y(7); const y1 = Y(RH - 4);
+    g.fillStyle = near ? '#e88ab8' : '#c46a9a';
+    g.beginPath(); g.moveTo(x - w * 0.8, y0); g.lineTo(x + w * 0.8, y0);
+    g.quadraticCurveTo(x + w * 1.6, y0 * 0.6 + y1 * 0.4, x + w * 0.6, y1); g.lineTo(x - w * 0.6, y1);
+    g.quadraticCurveTo(x - w * 1.6, y0 * 0.6 + y1 * 0.4, x - w * 0.8, y0); g.fill();
+    g.fillStyle = 'rgba(255,230,245,0.45)'; g.fillRect(x - w * 0.5, y1 + 2, Math.max(1, w * 0.5), y0 - y1 - 4);
+  }
+  band(RH, RH - 4, near ? '#d0659c' : '#a84c80');   // 笠木
+  band(RH + 1, RH, '#ffd36b');
+  band(RH - 4, RH - 5, 'rgba(40,0,30,0.5)');
+  railImgs.set(key, c);
+  return c;
 }

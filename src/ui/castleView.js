@@ -18,6 +18,13 @@ const markAt = (castle, x, y) => castle?.marks?.find((m) => m.x === x && m.y ===
 /** 壁の絵の種類：南（手前）→ 東西 → 北のとなりの床の部屋。廊下だけなら、棟の廊下（肉）か、ふつうの石 */
 export function castleWallStyle(castle, map, x, y) {
   if (!castle) return 'stone';
+  const st = castleWallBase(castle, map, x, y);
+  // 外壁の高窓（2026-12-08。dungeon/castleLayout.castleFloorDecor）：肉の壁・胎内・地下牢・タンクの部屋には、窓は無い
+  if (castle.windows?.has(y * map.w + x) && !NO_WINDOW.has(st)) return 'window';
+  return st;
+}
+const NO_WINDOW = new Set(['flesh', 'womb', 'cell', 'tank', 'hedge']);
+function castleWallBase(castle, map, x, y) {
   for (const [dx, dy] of [[0, 1], [-1, 0], [1, 0], [0, -1]]) {
     const xx = x + dx;
     const yy = y + dy;
@@ -221,9 +228,157 @@ export function drawCastleFloor(g, T, castle, map, x, y, stairs) {
     }
     default: stone(g, px, py, T, x, y, a, b, line); break;
   }
+  // 床の飾り（2026-12-08。dungeon/castleLayout.castleFloorDecor）：広間の敷物・絨毯
+  if (castle.rugs?.length && !cellar) {
+    const rug = castle.rugs.find((q) => x >= q.x0 && x <= q.x1 && y >= q.y0 && y <= q.y1);
+    if (rug) drawRugTile(g, T, px, py, rug, x, y);
+  }
+  const mo = castle.moon?.[i] ?? 0;
+  if (mo && !cellar) drawMoonPatch(g, T, px, py, mo, x, y);
+  const rn = castle.runner?.[i] ?? 0;
+  if (rn && !cellar) drawRunnerTile(g, T, px, py, castle, map, x, y, rn);
   const m = markAt(castle, x, y);
   if (m && !m.hidden) drawMark(g, T, px, py, m, id);
   if (stairs) drawStairsUp(g, T, px, py);
+}
+
+/** 高窓からの月明かり（2026-12-08）：窓の格子の形の、青白い光（窓に近いほど強い） */
+function drawMoonPatch(g, T, px, py, k, x, y) {
+  const a = [0, 0.05, 0.09, 0.13][k];
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  const gr = g.createLinearGradient(0, py, 0, py + T);
+  gr.addColorStop(0, `rgba(170,180,255,${a.toFixed(3)})`); gr.addColorStop(1, `rgba(170,180,255,${(a * 0.65).toFixed(3)})`);
+  g.fillStyle = gr;
+  const sh = (3 - k) * 3;   // 奥ほど、すこし細い（光の台形）
+  g.beginPath(); g.moveTo(px + 8 - sh, py); g.lineTo(px + T - 8 + sh, py); g.lineTo(px + T - 6 + sh + 3, py + T); g.lineTo(px + 6 - sh - 3, py + T); g.closePath(); g.fill();
+  // 格子の影（十字）
+  g.globalCompositeOperation = 'source-over';
+  g.fillStyle = `rgba(20,10,40,${(a * 1.4).toFixed(3)})`;
+  g.fillRect(px + T / 2 - 1, py, 2, T);
+  if (k === 2) g.fillRect(px + 8, py + T / 2 - 1, T - 16, 2);
+  g.restore();
+}
+
+// ---- 敷物・絨毯（2026-12-08） ----
+const RUG_PAL = [
+  { field: '#6e1230', field2: '#801a3a', band: '#2a0612', gold: '#d9a441', motif: '#ff8fc0', light: '#ffd6ec' },   // 深紅と金
+  { field: '#3a1a5e', field2: '#46226e', band: '#16081e', gold: '#cbb8ff', motif: '#ff7ac0', light: '#efe6ff' },   // 紫と銀
+  { field: '#8a2a52', field2: '#9a3660', band: '#30081c', gold: '#ffd36b', motif: '#ffe6a0', light: '#fff0f6' }    // 薔薇と象牙
+];
+const rugArt = new Map();
+function heartPath(g, cx, cy, s) {
+  g.beginPath();
+  g.moveTo(cx, cy + s * 0.9);
+  g.bezierCurveTo(cx - s * 1.3, cy + s * 0.1, cx - s * 0.9, cy - s * 1.1, cx, cy - s * 0.35);
+  g.bezierCurveTo(cx + s * 0.9, cy - s * 1.1, cx + s * 1.3, cy + s * 0.1, cx, cy + s * 0.9);
+  g.closePath();
+}
+/** 敷物 1 枚の絵（敷物ごとに、1 回だけ描いて、しまう） */
+function rugImage(T, rug) {
+  const key = `${rug.x0},${rug.y0},${rug.x1},${rug.y1},${rug.pal},${T}`;
+  let c = rugArt.get(key);
+  if (c) return c;
+  if (typeof document === 'undefined') return null;
+  const W = (rug.x1 - rug.x0 + 1) * T;
+  const H = (rug.y1 - rug.y0 + 1) * T;
+  c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const P = RUG_PAL[rug.pal % RUG_PAL.length];
+  const m = 6;   // 床との、すき間
+  // 外の帯（濃い色）と、金の線
+  g.fillStyle = P.band;
+  g.fillRect(m, m, W - m * 2, H - m * 2);
+  g.strokeStyle = P.gold; g.lineWidth = 2;
+  g.strokeRect(m + 3, m + 3, W - m * 2 - 6, H - m * 2 - 6);
+  // 帯の唐草（小さなハートを、ぐるりと）
+  g.fillStyle = P.motif; g.globalAlpha = 0.55;
+  const bandW = 14;
+  for (let x = m + 18; x < W - m - 12; x += 22) { heartPath(g, x, m + bandW / 2 + 4, 3.5); g.fill(); heartPath(g, x, H - m - bandW / 2 - 4, 3.5); g.fill(); }
+  for (let y = m + 22; y < H - m - 14; y += 22) { heartPath(g, m + bandW / 2 + 4, y, 3.5); g.fill(); heartPath(g, W - m - bandW / 2 - 4, y, 3.5); g.fill(); }
+  g.globalAlpha = 1;
+  // 中の地（ゆるい斜めの格子）
+  const fx = m + bandW + 6; const fy = m + bandW + 6; const fw = W - fx * 2; const fh = H - fy * 2;
+  const gr = g.createRadialGradient(W / 2, H / 2, 4, W / 2, H / 2, Math.max(fw, fh) * 0.7);
+  gr.addColorStop(0, P.field2); gr.addColorStop(1, P.field);
+  g.fillStyle = gr;
+  g.fillRect(fx, fy, fw, fh);
+  g.save();
+  g.beginPath(); g.rect(fx, fy, fw, fh); g.clip();
+  g.strokeStyle = 'rgba(255,214,236,0.08)'; g.lineWidth = 1;
+  for (let k = -fh; k < fw; k += 18) { g.beginPath(); g.moveTo(fx + k, fy); g.lineTo(fx + k + fh, fy + fh); g.stroke(); g.beginPath(); g.moveTo(fx + k + fh, fy); g.lineTo(fx + k, fy + fh); g.stroke(); }
+  g.restore();
+  g.strokeStyle = P.gold; g.lineWidth = 1.5;
+  g.strokeRect(fx, fy, fw, fh);
+  // 四隅の飾り（扇）
+  g.fillStyle = P.gold; g.globalAlpha = 0.6;
+  for (const [cx, cy, a0] of [[fx, fy, 0], [fx + fw, fy, Math.PI / 2], [fx + fw, fy + fh, Math.PI], [fx, fy + fh, Math.PI * 1.5]]) {
+    g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, Math.min(26, fw * 0.18, fh * 0.25), a0, a0 + Math.PI / 2); g.closePath(); g.fill();
+  }
+  g.globalAlpha = 1;
+  // まん中の大きな紋章：ハートの中のハート、まわりに花弁
+  const R = Math.min(fw, fh) * 0.34;
+  if (R > 10) {
+    g.fillStyle = P.band; g.globalAlpha = 0.55;
+    g.beginPath(); g.ellipse(W / 2, H / 2, R * 1.45, R * 1.1, 0, 0, Math.PI * 2); g.fill();
+    g.globalAlpha = 1;
+    g.strokeStyle = P.gold; g.lineWidth = 2;
+    g.beginPath(); g.ellipse(W / 2, H / 2, R * 1.45, R * 1.1, 0, 0, Math.PI * 2); g.stroke();
+    for (let k = 0; k < 8; k++) {   // 花弁
+      const a = (k / 8) * Math.PI * 2;
+      g.fillStyle = k % 2 ? P.motif : P.gold; g.globalAlpha = 0.5;
+      g.beginPath(); g.ellipse(W / 2 + Math.cos(a) * R * 0.95, H / 2 + Math.sin(a) * R * 0.72, R * 0.22, R * 0.1, a, 0, Math.PI * 2); g.fill();
+    }
+    g.globalAlpha = 1;
+    g.fillStyle = P.motif; heartPath(g, W / 2, H / 2 + R * 0.05, R * 0.55); g.fill();
+    g.strokeStyle = P.gold; g.lineWidth = 2; g.stroke();
+    g.fillStyle = P.light; heartPath(g, W / 2, H / 2 + R * 0.05, R * 0.24); g.fill();
+  }
+  // 毛足のまだら（少し）
+  for (let k = 0; k < (W * H) / 400; k++) {
+    g.fillStyle = tileHash(k, rug.x0, 2901 + rug.y0) < 0.5 ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.035)';
+    g.fillRect(Math.floor(tileHash(k, rug.y0, 2902) * W), Math.floor(tileHash(rug.x0, k, 2903) * H), 3, 2);
+  }
+  // ふさ（短い辺）
+  g.fillStyle = P.light; g.globalAlpha = 0.5;
+  for (let y = m + 2; y < H - m - 2; y += 3) { g.fillRect(m - 4, y, 4, 1); g.fillRect(W - m, y, 4, 1); }
+  g.globalAlpha = 1;
+  rugArt.set(key, c);
+  return c;
+}
+function drawRugTile(g, T, px, py, rug, x, y) {
+  const img = rugImage(T, rug);
+  if (!img) return;
+  g.drawImage(img, (x - rug.x0) * T, (y - rug.y0) * T, T, T, px, py, T, T);
+}
+/** 絨毯：1 は回廊のまん中の細い絨毯（向きは、となりの絨毯で決める）。2 は広間の出入り口からの、幅 3 の絨毯 */
+function drawRunnerTile(g, T, px, py, castle, map, x, y, kind) {
+  const R = (dx, dy) => { const xx = x + dx; const yy = y + dy; return xx >= 0 && yy >= 0 && xx < map.w && yy < map.h ? castle.runner[yy * map.w + xx] : 0; };
+  const red = '#7a1430'; const red2 = '#8e1c3c'; const gold = '#d9a441';
+  if (kind === 1) {
+    const hor = R(1, 0) === 1 || R(-1, 0) === 1;
+    const ver = R(0, 1) === 1 || R(0, -1) === 1;
+    const inset = Math.round(T * 0.16);
+    const drawStrip = (h) => {
+      if (h) { g.fillStyle = red; g.fillRect(px, py + inset, T, T - inset * 2); g.fillStyle = gold; g.fillRect(px, py + inset, T, 2); g.fillRect(px, py + T - inset - 2, T, 2); g.fillStyle = red2; g.fillRect(px, py + inset + 5, T, 2); g.fillRect(px, py + T - inset - 7, T, 2); }
+      else { g.fillStyle = red; g.fillRect(px + inset, py, T - inset * 2, T); g.fillStyle = gold; g.fillRect(px + inset, py, 2, T); g.fillRect(px + T - inset - 2, py, 2, T); g.fillStyle = red2; g.fillRect(px + inset + 5, py, 2, T); g.fillRect(px + T - inset - 7, py, 2, T); }
+    };
+    if (hor || !ver) drawStrip(true);
+    if (ver) drawStrip(false);
+    if ((x + y) % 2 === 0) { g.fillStyle = 'rgba(255,159,208,0.35)'; heartPx(g, px + T / 2 - 4, py + T / 2 - 4, 1); }
+    return;
+  }
+  // 幅 3：ふちは金、外側の辺だけ
+  g.fillStyle = red;
+  g.fillRect(px, py, T, T);
+  for (let k = 0; k < 6; k++) { g.fillStyle = tileHash(x * 3 + k, y, 2911) < 0.5 ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.04)'; g.fillRect(px + Math.floor(tileHash(k, x, 2912 + y) * (T - 3)), py + Math.floor(tileHash(y, k, 2913 + x) * (T - 3)), 3, 2); }
+  g.fillStyle = gold;
+  if (R(0, -1) !== 2) g.fillRect(px, py, T, 3);
+  if (R(0, 1) !== 2) g.fillRect(px, py + T - 3, T, 3);
+  if (R(-1, 0) !== 2) g.fillRect(px, py, 3, T);
+  if (R(1, 0) !== 2) g.fillRect(px + T - 3, py, 3, T);
+  if ((x * 3 + y) % 3 === 0) { g.fillStyle = 'rgba(255,214,107,0.4)'; heartPx(g, px + T / 2 - 4, py + T / 2 - 4, 1); }
 }
 
 /** 上り階段（2026-12-05：淫魔城は上へ進む）：手前（下）が広く暗い段、奥（上）ほど細く明るい段。いちばん上から、桃色の光がさす */

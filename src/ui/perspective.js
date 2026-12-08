@@ -148,14 +148,14 @@ export const persp = {
    *   いまは面の外形（4 つの角）で切りぬいてから、細切れを「広いほうの辺」に合わせて描く（はみ出しは切りぬきで消える。すき間は出ない）。
    *   save／restore も、面ごとに 1 回（前は細切れごと）
    */
-  flat(g, src, sx, sy, sw, sh, x0, y0, x1, y1, h, n = 4) {
+  flat(g, src, sx, sy, sw, sh, x0, y0, x1, y1, h, n = 4, minPx = STRIP_MIN_PX) {
     const A = this.ground(x0, y0, h), B = this.ground(x1, y0, h), C = this.ground(x1, y1, h), D = this.ground(x0, y1, h);
     g.save();
     g.beginPath(); g.moveTo(A.x, A.y); g.lineTo(B.x, B.y); g.lineTo(C.x, C.y); g.lineTo(D.x, D.y); g.closePath();
     g.clip();
     const base = g.getTransform();
     // 2026-12-04（軽量化）：画面で小さい面（遠く）は、細切れを減らす（1 本が STRIP_MIN_PX くらいまで）
-    n = Math.max(1, Math.min(n, Math.ceil(Math.max(D.y - A.y, C.y - B.y) / STRIP_MIN_PX)));
+    n = Math.max(1, Math.min(n, Math.ceil(Math.max(D.y - A.y, C.y - B.y) / minPx)));
     const rh = sh / n;
     let a0 = A, a1 = B;
     for (let k = 0; k < n; k++) {

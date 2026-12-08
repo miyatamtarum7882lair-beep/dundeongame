@@ -337,6 +337,11 @@ export class PairBonds {
         this.stop(pair, 'gone');
         continue;
       }
+      // 2026-12-08：二人が離れた（運び技・引きずりなどで、ターンの外に動いた）：そこで終わる（離れたまま「こすり合わせ」が出ていた）
+      if (chebyshev(pair.a.tx, pair.a.ty, pair.b.tx, pair.b.ty) > 2) {
+        this.stop(pair, 'apart');
+        continue;
+      }
       // 加わった子がいなくなった・拘束に加わった：その子だけ抜ける
       if (pair.extra?.length) {
         const left = pair.extra.filter((u) => !c.exp.units.includes(u) || c.bound?.binders.some((b) => b.unit === u));

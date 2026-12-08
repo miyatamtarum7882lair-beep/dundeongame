@@ -330,6 +330,37 @@ function roomWall(T, v, style) {
         else { g.fillStyle = 'rgba(255,159,208,0.7)'; heart(g, 14, 20); heart(g, 34, 30); g.fillStyle = 'rgba(244,236,255,0.6)'; g.fillRect(12, 38, 30, 1); g.fillRect(12, 42, 22, 1); }
         break;
       }
+      case 'window': {
+        // 外壁の高窓（2026-12-08）：夜空と月明かり。アーチの縁は金、両脇に桃色のカーテン
+        const ww = Math.round(T * 0.5); const wx = Math.round(T / 2 - ww / 2); const top = 8; const bot = H - 16;
+        g.fillStyle = '#1b1330'; g.fillRect(wx - 3, top - 2, ww + 6, bot - top + 4);
+        g.save();
+        g.beginPath(); g.moveTo(wx, bot); g.lineTo(wx, top + ww / 2); g.arc(wx + ww / 2, top + ww / 2, ww / 2, Math.PI, 0); g.lineTo(wx + ww, bot); g.closePath();
+        g.clip();
+        const sky = g.createLinearGradient(0, top, 0, bot);
+        sky.addColorStop(0, '#2a2f6e'); sky.addColorStop(0.6, '#3a2a68'); sky.addColorStop(1, '#5a2a6a');
+        g.fillStyle = sky; g.fillRect(wx, top, ww, bot - top);
+        if (v % 2 === 0) { const mg = g.createRadialGradient(wx + ww * 0.65, top + 14, 1, wx + ww * 0.65, top + 14, 12); mg.addColorStop(0, 'rgba(255,250,235,0.95)'); mg.addColorStop(0.35, 'rgba(230,220,255,0.6)'); mg.addColorStop(1, 'rgba(200,190,255,0)'); g.fillStyle = mg; g.fillRect(wx, top, ww, 30); }
+        g.fillStyle = 'rgba(255,255,255,0.8)';
+        for (let k = 0; k < 6; k++) g.fillRect(wx + Math.floor(tileHash(v, k, 3401) * ww), top + 4 + Math.floor(tileHash(k, v, 3402) * (bot - top - 20)), 1, 1);   // 星
+        g.restore();
+        g.fillStyle = '#ffd36b';   // 格子と縁
+        g.fillRect(wx + ww / 2 - 1, top + 4, 2, bot - top - 4);
+        g.fillRect(wx, top + Math.round((bot - top) * 0.55), ww, 2);
+        g.strokeStyle = '#ffd36b'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(wx - 1, bot + 1); g.lineTo(wx - 1, top + ww / 2); g.arc(wx + ww / 2, top + ww / 2, ww / 2 + 1, Math.PI, 0); g.lineTo(wx + ww + 1, bot + 1); g.stroke();
+        g.fillStyle = '#4a1a3e'; g.fillRect(wx - 5, bot, ww + 10, 4);   // 窓台
+        for (const sgn of [-1, 1]) {   // カーテン（たっぷりのひだ。下で、まとめてある）
+          const cx = sgn < 0 ? wx - 2 : wx + ww + 2;
+          const gr = g.createLinearGradient(cx - 6, 0, cx + 6, 0);
+          gr.addColorStop(0, '#7a1840'); gr.addColorStop(0.5, '#d04a86'); gr.addColorStop(1, '#7a1840');
+          g.fillStyle = gr;
+          g.beginPath(); g.moveTo(cx - 6, top - 4); g.lineTo(cx + 6, top - 4); g.quadraticCurveTo(cx + 2 * sgn, (top + bot) / 2, cx + 4, bot - 6); g.lineTo(cx - 4, bot - 6); g.quadraticCurveTo(cx - 2 * sgn, (top + bot) / 2, cx - 6, top - 4); g.fill();
+          g.fillStyle = '#ffd36b'; g.fillRect(cx - 4, bot - 12, 8, 2);
+        }
+        g.fillStyle = '#c0306e'; g.fillRect(wx - 8, top - 6, ww + 16, 4);   // カーテンの竿
+        break;
+      }
       case 'glass': {
         const ww = 18;
         const wx = Math.round(T / 2 - ww / 2);

@@ -37,6 +37,7 @@ export const BROTHEL_FLOORS = [
     id: 'servants', name: '使用人の区画', color: '#ffd6ec', level: 'lower', tier: 2,
     desc: '城の使用人たちの区画。メイドの詰所・厨房・洗濯場。西と東の大階段の上は、学び舎。階段には、見張りが 1 人ずつ',
     dungeon: { rooms: { min: 9, max: 11, attempts: 220, minSize: 6, maxSize: 9 } },
+    castleLayout: { leafMax: [28, 24], leafMin: [9, 7], stop: [0, 0, 0.4, 0.75], galleries: [3, 3, 2] },   // 使用人の区画：大きな広間 2〜3 と、詰所・厨房などの小部屋（2026-12-08。dungeon/castleLayout.js）
     mirrorRate: 0.05, doorRate: 0.7, nominate: 0.35, bells: [3, 4]
   },
   {
@@ -49,6 +50,7 @@ export const BROTHEL_FLOORS = [
     id: 'greatHall', name: '大広間', color: '#ffb020', level: 'lower', tier: 3,
     desc: '城の大広間。宴の卓がならび、客の淫魔たちが見物している。宴の真ん中で、見世物にされる',
     dungeon: { rooms: { min: 6, max: 8, attempts: 200, minSize: 8, maxSize: 12 }, halls: { min: 1, max: 2, minW: 18, maxW: 22, minH: 11, maxH: 13 } },
+    castleLayout: { columns: [{ frac: 0.26, leafMax: [16, 16], leafMin: [8, 7], stop: [0, 0, 0.35, 0.7] }, { frac: 0.48, leafMax: [28, 32], leafMin: [16, 12], stop: [0, 0.2, 0.9] }, { frac: 0.26, leafMax: [16, 16], leafMin: [8, 7], stop: [0, 0, 0.35, 0.7] }] },   // 大広間：まん中に、とても大きな宴の広間
     mirrorRate: 0.1, doorRate: 0.5, nominate: 0.3, bells: [2, 3], grandMirror: true
   },
   {
@@ -61,6 +63,7 @@ export const BROTHEL_FLOORS = [
     id: 'milkery', name: '搾精場', color: '#ffb3d9', level: 'lower', tier: 4, raw: true,
     desc: '捕らえた冒険者たちから、経験値を搾り取る場所。搾りの台がならび、嬌声が絶えない。助け出せば、お礼をもらえる。空いた台は、あなたの分',
     dungeon: { rooms: { min: 7, max: 9, attempts: 200, minSize: 8, maxSize: 11 } },
+    castleLayout: { columns: [{ frac: 0.26, leafMax: [16, 12], leafMin: [8, 7], stop: [0, 0, 0.3, 0.7], galleries: [3, 2] }, { frac: 0.48, leafMax: [26, 24], leafMin: [13, 11], stop: [0, 0.15, 0.8], galleries: [3, 3] }, { frac: 0.26, leafMax: [16, 12], leafMin: [8, 7], stop: [0, 0, 0.3, 0.7], galleries: [3, 2] }] },   // 搾精場：まん中に大きな搾りの広間（吹き抜け）、両翼に、捕まった冒険者が吸われている搾りの個室（2026-12-08）
     mirrorRate: 0.05, doorRate: 0.6, nominate: 0.3, bells: [1, 1], captives: [4, 6]
   },
   {
@@ -73,6 +76,7 @@ export const BROTHEL_FLOORS = [
     id: 'corridor', name: '寝室の回廊', color: '#ff9fd0', level: 'lower', tier: 5,
     desc: '長い廊下に、淫魔たちの寝室がずらりと並ぶ。扉の札を見て、開けるか回り道するか。大階段の見張りは、城の重臣',
     dungeon: { rooms: { min: 11, max: 14, attempts: 260, minSize: 5, maxSize: 7 }, halls: { min: 1, max: 1, minW: 11, maxW: 13, minH: 8, maxH: 9 }, corridorWidth: { min: 2, max: 2 } },
+    castleLayout: { columns: [{ frac: 0.28, leafMax: [17, 8], leafMin: [8, 6], stop: [0, 0, 0, 0.3], galleries: [2] }, { frac: 0.44, leafMax: [24, 26], leafMin: [14, 10], stop: [0, 0.2, 0.85] }, { frac: 0.28, leafMax: [17, 8], leafMin: [8, 6], stop: [0, 0, 0, 0.3], galleries: [2] }] },   // 寝室の回廊：両翼に寝室の列、まん中に大きな広間（上の階は、魔鏡に囲まれた吹き抜け）
     mirrorRate: 0.08, doorRate: 1, nominate: 0.4, bells: [2, 3], vip: true
   },
   {

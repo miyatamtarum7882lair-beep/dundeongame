@@ -110,7 +110,7 @@ export const plotMethods = {
     const spot = ex.freeNear(e.tx, e.ty);
     if (!spot) return false;
     if (mate) {
-      mate.tx = spot.x; mate.ty = spot.y; mate.fromX = spot.x; mate.fromY = spot.y;
+      this.walkUnitTo(mate, spot.x, spot.y, { stepSec: 0.12, maxSec: 1.2 });   // 駆けつける（2026-12-08：前は、隣へパッと現れた）
     } else {
       mate = ex.spawnEnemy(c.mate, spot.x, spot.y, e.level);
       if (!mate) return false;
@@ -537,7 +537,7 @@ export const plotMethods = {
       const c = ring.filter((r) => free(r) && !taken.has(`${r.x},${r.y}`)).sort((p, q) => diff(p) - diff(q))[0];
       if (!c) return;
       taken.add(`${c.x},${c.y}`);
-      u.tx = c.x; u.ty = c.y; u.fromX = c.x; u.fromY = c.y;
+      this.walkUnitTo(u, c.x, c.y, { stepSec: 0.14, maxSec: 0.9 });   // 輪の上へ歩いて立つ（2026-12-08：前は、パッと移っていた）
       u.setDir?.(hero.tx - u.tx, hero.ty - u.ty);
     });
     const list = this.barriers();

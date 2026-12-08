@@ -478,6 +478,11 @@ export const bellGirlKit = {
     if (pl.skillId === 'bgCall' || pl.skillId === 'bgBig' || pl.skillId === 'bgJingle') lure(this, e, 6 + 2 * this.meter(BELL));
   },
   shotHit(e) { if (this.meter(BELL) > 0) lure(this, e, 3 + this.meter(BELL)); },
+  /** 遠くからの技（2026-12-08：演出が長くてうざい）：「ちりん、ちりん」と 2 回すばやく鳴って終わる。溜め・クリティカルの待ちも無し */
+  strikePlan(e, skillId, plan) {
+    if (chebyshev(e.tx, e.ty, hero(this).tx, hero(this).ty) <= 1) return plan;
+    return { ...plan, pattern: 'chime', motion: 'pop', lead: this.B.charmStrike.lead, status: null };
+  },
   /** 鈴が鳴るたび（歩くたび）、彼女が 1 歩近づく */
   heroStep() {
     if (!this.meter(BELL)) return;

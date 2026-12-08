@@ -87,7 +87,7 @@ export const districtMethods = {
           const y = spot.y + dy;
           if (!this.exp.map.isWalkable(x, y)) continue;
           const u = this.exp.unitAt(x, y);
-          if (u && u.kind === 'enemy') { const f = this.exp.freeNear(x + dx * 2, y + dy * 2); u.tx = f.x; u.ty = f.y; u.fromX = f.x; u.fromY = f.y; }
+          if (u && u.kind === 'enemy') { const f = this.exp.freeNear(x + dx * 2, y + dy * 2); this.walkUnitTo(u, f.x, f.y); }   // 封印からよける（2026-12-08：歩いて）
           list.push({ x, y, turns: 99999, hp: K.barrierHp ?? 2, maxHp: K.barrierHp ?? 2, owner: null, color: '#ffd36b', sub: '#ffffff', label: '宝箱の封印', sealChest: true });
         }
       }

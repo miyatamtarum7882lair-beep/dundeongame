@@ -36,7 +36,7 @@ export function buildCastle({ w, h, tiles, deco, rooms, start, stairs, rnd, wing
   const add = (r, kind) => {
     count[kind] = (count[kind] ?? 0) + 1;
     r.castleKind = kind;
-    out.push({ x: r.x, y: r.y, w: r.w, h: r.h, kind, hall: Boolean(r.hall) });
+    out.push({ x: r.x, y: r.y, w: r.w, h: r.h, kind, hall: Boolean(r.hall), open: Boolean(r.openAbove || r.atrium), atrium: Boolean(r.atrium) });   // open：吹き抜け（上の階）か、吹き抜けの下の広間（下の階）。2026-12-08
   };
   if (startRoom) add(startRoom, W.theme ?? W.start ?? 'bedchamber');
   if (mustRoom) add(mustRoom, W.must ?? W.theme);
@@ -150,13 +150,13 @@ function carveCastle({ w, h, tiles, deco, out, start, stairs, rnd, CM, taken, st
   };
   const free = (x, y) => x > 0 && y > 0 && x < w - 1 && y < h - 1 && tiles[y * w + x] === TILE.FLOOR && !deco[y * w + x] && !busy(x, y) && !closed?.has(y * w + x);
   const plainRooms = out.filter((r) => !(startRoom && r.x === startRoom.x && r.y === startRoom.y));
-  const reserved = [...plainRooms].sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 2);
+  const reserved = [...plainRooms].filter((r) => !r.open).sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 2);   // 吹き抜け（の下）の広間は、高低差を置かない
   const isRes = (r) => reserved.includes(r);
   for (const r of plainRooms) {
     if (isRes(r)) continue;
     const cx = r.x + Math.floor(r.w / 2);
     const cy = r.y + Math.floor(r.h / 2);
-    if (CM.carve === 'pool' && r.w >= 7 && r.h >= 7) {
+    if (CM.carve === 'pool' && !r.atrium && r.w >= 7 && r.h >= 7) {
       // 湯船：ふちから 2 マス内側。まわりは歩ける
       tryRoom(w, h, tiles, deco, (set) => {
         for (let y = r.y + 2; y <= r.y + r.h - 3; y++) for (let x = r.x + 2; x <= r.x + r.w - 3; x++) {
@@ -166,7 +166,7 @@ function carveCastle({ w, h, tiles, deco, out, start, stairs, rnd, CM, taken, st
         return true;
       });
     }
-    if (CM.carve === 'pillars') {
+    if (CM.carve === 'pillars' && !r.atrium) {
       // 肉の柱：部屋の中に 2〜4 本（となり合わない）
       const n = 2 + Math.floor(rnd() * 3);
       for (let i = 0, made = 0; i < 20 && made < n; i++) {
@@ -178,7 +178,7 @@ function carveCastle({ w, h, tiles, deco, out, start, stairs, rnd, CM, taken, st
         if (tryRoom(w, h, tiles, deco, (set) => { set(x, y, TILE.WALL, DECO.NONE); return true; })) made += 1;
       }
     }
-    if (CM.carve === 'desks' && r.w >= 6 && r.h >= 5) {
+    if (CM.carve === 'desks' && !r.atrium && r.w >= 6 && r.h >= 5) {
       // 机の列：2 行おき。まん中の列と、両はしは通路
       for (let y = r.y + 1; y <= r.y + r.h - 3; y += 2) {
         const row = [];
@@ -193,6 +193,7 @@ function carveCastle({ w, h, tiles, deco, out, start, stairs, rnd, CM, taken, st
     for (const P of CM.props ?? []) {
       const d = DECO[P.deco];
       if (d == null) continue;
+      if (r.atrium && P.where !== 'corner') continue;   // 上の階の吹き抜けの広間：まわりの回廊をふさがない（角だけ）
       const spots = [];
       if (P.where === 'corner') spots.push({ x: r.x, y: r.y }, { x: r.x + r.w - 1, y: r.y }, { x: r.x, y: r.y + r.h - 1 }, { x: r.x + r.w - 1, y: r.y + r.h - 1 });
       else if (P.where === 'wall') for (let x = r.x + 1; x < r.x + r.w - 1; x++) spots.push({ x, y: r.y });

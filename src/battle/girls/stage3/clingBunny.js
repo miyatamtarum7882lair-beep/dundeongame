@@ -67,7 +67,7 @@ export const clingBunnyKit = {
     if (!e || !hero || this.bound) return;
     if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) {
       const spot = this.defeatJoinSpot?.(e);
-      if (spot) { e.moveTo(spot.x, spot.y); e.fromX = spot.x; e.fromY = spot.y; this.exp.refresh?.(); }
+      if (spot) this.walkUnitTo(e, spot.x, spot.y, { stepSec: 0.12, maxSec: 0.6 });   // 指を絡めたまま、ついて来る（2026-12-08：前は、パッと隣へ）
     }
     this.gimmickDrain(e, cfg(this).perTurnMp, 'hand', '絡めた指');
   },

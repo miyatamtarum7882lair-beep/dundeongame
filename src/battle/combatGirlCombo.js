@@ -508,7 +508,7 @@ export const girlComboMethods = {
     cells.sort((a, b) => b.back - a.back);
     const c = cells[0];
     if (!c) return false;   // 空きが無い：列のまま、後ろから押してくる
-    u.tx = c.x; u.ty = c.y; u.fromX = c.x; u.fromY = c.y;
+    this.walkUnitTo(u, c.x, c.y, { stepSec: 0.1, maxSec: 0.5 });   // すべりこむ（2026-12-08：前は、パッと移っていた）
     u.setDir?.(hero.tx - u.tx, hero.ty - u.ty);
     const hb = this.body(hero);
     this.emit('se', { id: 'girlClaim', gain: 0.85, params: { k: 0.6 } });   // 2026-12-07：音の足りなかった場面
