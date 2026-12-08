@@ -89,8 +89,12 @@ export function drawMinimap(g, exp, B) {
     const seen = map.isVisible(u.tx, u.ty);
     const beat = 0.5 + 0.5 * Math.sin(t * 4 + u.id);
     g.save();
-    g.shadowColor = '#ff4fa3';
-    g.shadowBlur = seen ? 6 : 4 + 6 * beat;
+    // 光（2026-12-08）：文字に shadowBlur をかけると、敵の数だけぼかしが走って重い。下に薄い丸を敷く
+    g.globalAlpha = (seen ? 0.3 : 0.18 + 0.15 * beat);
+    g.fillStyle = '#ff4fa3';
+    g.beginPath();
+    g.arc(cx, cy, s + 4, 0, Math.PI * 2);
+    g.fill();
     g.globalAlpha = seen ? 1 : 0.55 + 0.4 * beat;
     g.fillStyle = seen ? '#ff4fa3' : '#ff9fd0';
     g.font = `bold ${seen ? s + 7 : s + 5}px sans-serif`;
@@ -99,8 +103,6 @@ export function drawMinimap(g, exp, B) {
     g.fillText('♥', cx, cy);
     if (chase) {
       // 追いかけっこの子：橙の大きな輪（見えていなくても、はっきり）
-      g.shadowColor = mark;
-      g.shadowBlur = 8 + 6 * beat;
       g.globalAlpha = 1;
       g.strokeStyle = mark;
       g.lineWidth = 2;
@@ -113,8 +115,6 @@ export function drawMinimap(g, exp, B) {
     }
     if (u.elite) {
       // エリート個体：金の輪と★（見えていなくても、はっきり）
-      g.shadowColor = '#ffd36b';
-      g.shadowBlur = 6 + 4 * beat;
       g.globalAlpha = 1;
       g.strokeStyle = '#ffd36b';
       g.lineWidth = 1.5;
@@ -137,8 +137,6 @@ export function drawMinimap(g, exp, B) {
       const caught = (u.adv?.binders?.length ?? 0) > 0;
       const beat = 0.5 + 0.5 * Math.sin(t * (caught ? 8 : 3) + u.id);
       g.save();
-      g.shadowColor = caught ? '#ff4fa3' : '#9fe3ff';
-      g.shadowBlur = 4 + 4 * beat;
       g.fillStyle = caught ? (beat > 0.5 ? '#ff4fa3' : '#9fe3ff') : '#9fe3ff';
       g.beginPath();
       g.moveTo(cx, cy - s - 2);

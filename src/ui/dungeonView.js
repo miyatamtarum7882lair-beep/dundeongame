@@ -1239,6 +1239,7 @@ export class DungeonView {
     gf.fillStyle = '#000';
     gf.fillRect(0, 0, fc.width, fc.height);
     gf.setTransform(1, 0, 0, 1, -(bd.x0 + camX), -(bd.y0 + camYt));
+    if (garden) gardenFogFill(gf, bd, camX, camYt, T);   // 2026-12-08：城門前の暗い芝は、模様で 1 回に（前は 1 マスずつ 7 回。毎コマ 2500 回ほど塗っていた）
     for (let y = ya; y <= yb; y++) {
       for (let x = xa; x <= xb; x++) {
         if (mansion) {
@@ -1265,7 +1266,7 @@ export class DungeonView {
           continue;
         }
         const i = y * map.w + x;
-        if (garden && !map.explored[i]) { drawGardenFog(gf, x, y, T); continue; }   // 城門前：まだ見ていない所は、暗い芝（黒くしない）
+        if (garden && !map.explored[i]) continue;   // 城門前：まだ見ていない所は、暗い芝（黒くしない）。2026-12-08：先に模様で一度に塗ってある（gardenFogFill）
         if (!map.explored[i]) continue;
         if (brothel) {
           if (map.tiles[i] === TILE.WALL) {
@@ -1299,11 +1300,6 @@ export class DungeonView {
         if (hasLevels(map)) { shadeUnder(gf, map, x, y, T); levelShade(gf, map, x, y, T); }   // 高い所・段の下（上は立体で）・となりの高い所の影（2026-12-03）
       }
     }
-    if (garden) {   // 城門前のマップの外（2026-12-06）：暗い芝で埋める（黒くしない）
-      const gx0 = Math.floor((bd.x0 + camX) / T) - 1; const gx1 = Math.ceil((bd.x1 + camX) / T) + 1;
-      const gy0 = Math.floor((bd.y0 + camYt) / T) - 1; const gy1 = Math.ceil((bd.y1 + camYt) / T) + 1;
-      for (let y = gy0; y <= gy1; y++) for (let x = gx0; x <= gx1; x++) if (x < 0 || y < 0 || x >= map.w || y >= map.h) drawGardenFog(gf, x, y, T);
-    }
     if (!meadow && !city && !mansion) drawTorchPools(gf, map, xa, xb, ya, yb, T, time);
     if ((meadow || city || brothel) && hasLevels(map)) {   // 高台・段の下（上は立体で。2026-12-02）
       for (let y = Math.max(0, ya); y <= Math.min(map.h - 1, yb); y++) for (let x = Math.max(0, xa); x <= Math.min(map.w - 1, xb); x++) { shadeUnder(gf, map, x, y, T); if (map.explored[y * map.w + x]) levelShade(gf, map, x, y, T); }
@@ -1311,7 +1307,7 @@ export class DungeonView {
     if (city) drawDistrictUnder(gf, exp, T, time);   // スポットライト・賭けのイベントの印
     drawAuraZones(gf, exp, T, time);
     drawEventZones(gf, exp, T, time);
-    drawSpills(gf, exp, T, time, 'ground');   // こぼれ：床の水たまりだけ（本体は、立つものとして行ごとに）
+    drawSpills(gf, exp, T, time, 'ground', { xa, xb, ya, yb });   // こぼれ：床の水たまりだけ（本体は、立つものとして行ごとに）。画面の外は描かない（2026-12-08）
     drawSenseInvite(gf, exp, T, time);
     {
       const liftG = hasLevels(map) ? (x, y) => liftAt(map, x, y, this.B.render.persp) : null;   // 高い床の上の印は、宙の層で（2026-12-03）
@@ -1392,7 +1388,7 @@ export class DungeonView {
 
     // 3. 奥の行から手前の行へ：壁（カメラから遠い列から）→ キャラ
     // 2026-12-04：ダンジョン・大娼館の壁は GPU にためて描く（ui/glScene.js）。2D で何か描く行の前でだけ、ためた壁を画面へ貼る（glFlush）
-    const glWalls = persp.useGL && glSceneBegin(g, lw, lh);
+    const glWalls = persp.useGL && !persp.glWallsOff && glSceneBegin(g, lw, lh);   // glWallsOff：確かめ用（壁だけ 2D で。2026-12-08）
     const gm = glWalls ? glLazy2D(g) : g;   // 2D で描くときに、ためた面を自動で先に貼る（段・置き物・キャラ）   // 屋敷：2D の置き物・キャラを描くときに、ためた壁を自動で先に貼る
     const rows2d = new Set(rows.keys());
     if (glWalls) {
@@ -2521,7 +2517,7 @@ export function chaseUnits(exp) {
  *   ふわふわ揺れて光る。見えたことのあるマスだけ
  */
 const SPILL_RGB = { exp: '255,122,184', skill: '255,211,107', node: '127,216,255', rare: '127,240,255', rp: '184,245,216', mpMax: '201,160,255', guard: '255,179,138', resist: '214,220,239', npc: '159,227,255' };
-function drawSpills(g, exp, T, time, part = 'all') {
+function drawSpills(g, exp, T, time, part = 'all', view = null) {
   // 黒い粘液の子の沼（2026-11-29）：黒紫の、ぬらっとした水面。泡がぷくっと上がる
   for (const m of exp.gooSwamp ?? []) {
     if (!exp.map.explored?.[m.y * exp.map.w + m.x]) continue;
@@ -2573,9 +2569,11 @@ function drawSpills(g, exp, T, time, part = 'all') {
   }
   const list = exp.spills ?? [];
   if (!list.length) return;
+  if (part !== 'body') markGooLite(list, exp);   // 床を描くとき（コマのはじめ）に、そのコマの軽く描く雫を決める
   g.save();
   for (const [i, s] of list.entries()) {
     if (!exp.map.explored?.[s.y * exp.map.w + s.x]) continue;
+    if (view && (s.x < view.xa - 2 || s.x > view.xb + 2 || s.y < view.ya - 2 || s.y > view.yb + 2)) continue;
     drawGoo(g, s, T, time, i, part);
     if (s.slime) drawSlimeSpill(g, s, T, time, i, part);   // ドレインスライムの大噴出（2026-12-01）
   }
@@ -3212,7 +3210,19 @@ function drawBellySlime(g, fx, fy, sl, time) {
   g.restore();
 }
 
+// こぼれの雫が多いとき（2026-12-08）：主人公に近い GOO_DETAIL 個だけ、ていねいに（ぼかし・しぶき・泡・垂れる糸）。
+//   それより遠い雫は軽く描く（形・色・つやだけ）。こぼれ技が重なると、雫 1 つで 20〜40 回描いていて、重くなっていた
+const GOO_DETAIL = 8;
+let gooLite = new Set();
+function markGooLite(list, exp) {
+  if (list.length <= GOO_DETAIL) { gooLite = new Set(); return; }
+  const h = exp.hero;
+  const d = (s) => (h ? Math.abs(s.x - h.tx) + Math.abs(s.y - h.ty) : 0);
+  gooLite = new Set([...list].sort((a, b) => d(a) - d(b)).slice(GOO_DETAIL));
+}
+
 function drawGoo(g, s, T, time, i, part = 'all') {
+  const lite = gooLite.has(s);
   const big = s.kind !== 'exp' && s.kind !== 'npc';
   const seed = s.seed ?? i;
   // 2026-11-29：生々しく・1 粒ずつ違う。形（ふくらみの数・かたより・背の高さ）・色（乳白・桃・濃い桃・肌色）・粘り（垂れる糸の数）・まわりのしぶき
@@ -3251,8 +3261,9 @@ function drawGoo(g, s, T, time, i, part = 'all') {
   // 床に広がった水たまり：ふくらみのある、ぬれた形。ふちにつや
   g.fillStyle = `rgba(${deep},0.32)`;
   g.beginPath();
-  for (let k = 0; k <= 20; k++) {
-    const a = (k / 20) * Math.PI * 2;
+  const nPts = lite ? 10 : 20;   // 軽く描く雫は、ふちの点を半分に（2026-12-08）
+  for (let k = 0; k <= nPts; k++) {
+    const a = (k / nPts) * Math.PI * 2;
     const r = pr * (1 + 0.16 * Math.sin(a * lobes + seed) + 0.08 * Math.sin(a * 2 + time * 0.8 + seed));
     const px = cx + Math.cos(a) * r * (1 + skew * Math.cos(a) * 0.4);
     const py = floorY + Math.sin(a) * r * 0.32;
@@ -3264,8 +3275,8 @@ function drawGoo(g, s, T, time, i, part = 'all') {
   g.beginPath();
   g.ellipse(cx - pr * 0.15, floorY - pr * 0.05, pr * 0.7, pr * 0.18, 0, Math.PI * 1.1, Math.PI * 1.75);
   g.stroke();
-  // まわりに飛んだしぶき（小さな粒）
-  const sat = 2 + Math.floor(rnd(10) * 4);
+  // まわりに飛んだしぶき（小さな粒）。軽く描く雫は、なし
+  const sat = lite ? 0 : 2 + Math.floor(rnd(10) * 4);
   for (let k = 0; k < sat; k++) {
     const a = rnd(20 + k) * Math.PI * 2;
     const d = pr * (1.3 + rnd(30 + k) * 0.9) * (0.5 + 0.5 * ease);
@@ -3286,7 +3297,7 @@ function drawGoo(g, s, T, time, i, part = 'all') {
   const sx = (1 - wob * 0.6) * (0.8 + 0.2 * ease);
   const top = floorY - R * 1.5 * sy;
   g.shadowColor = `rgba(${rgb},0.8)`;
-  g.shadowBlur = 6;
+  g.shadowBlur = lite ? 0 : 6;   // ぼかしは重い。遠い雫は、なし
   const grad = g.createRadialGradient(cx - R * 0.3 + skew * R, top + R * 0.5, 2, cx, floorY - R * 0.3, R * 1.5);
   grad.addColorStop(0, 'rgba(255,255,255,0.85)');
   grad.addColorStop(0.3, `rgba(${rgb},0.92)`);
@@ -3316,7 +3327,7 @@ function drawGoo(g, s, T, time, i, part = 'all') {
   g.beginPath();
   g.ellipse(cx, floorY - R * 0.45 * sy, R * 0.75 * sx, R * 0.7 * sy, 0, 0, Math.PI * 2);
   g.fill();
-  const bubbles = Math.floor(rnd(11) * 3);
+  const bubbles = lite ? 0 : Math.floor(rnd(11) * 3);
   for (let k = 0; k < bubbles; k++) {
     const up = (time * (0.15 + rnd(50 + k) * 0.2) + rnd(60 + k)) % 1;
     const bx = cx + (rnd(70 + k) - 0.5) * R * sx;
@@ -3335,7 +3346,7 @@ function drawGoo(g, s, T, time, i, part = 'all') {
   g.fillStyle = 'rgba(255,255,255,0.85)';
   g.fillRect(cx + R * 0.25 * sx, top + R * 0.9 * sy, 2, 2);
   // 垂れる糸：粘り気のぶん（0〜3 本）。本体のわきから、ゆっくり伸びて切れる
-  for (let k = 0; k < Math.max(1, visc) + (huge ? 2 : 0); k++) {   // 特大：糸が多い
+  for (let k = 0; k < (lite ? 0 : Math.max(1, visc) + (huge ? 2 : 0)); k++) {   // 特大：糸が多い。軽く描く雫は、なし
     const drip = (time * (0.4 + rnd(90 + k) * 0.4) + seed + k * 0.37) % 1;
     const side = (k % 2 ? -1 : 1) * (0.45 + rnd(100 + k) * 0.3);
     g.strokeStyle = `rgba(${rgb},${(0.85 * (1 - drip)).toFixed(3)})`;
@@ -3949,6 +3960,25 @@ export function layoutOverlays(overlays, B) {
   }
 }
 /** 城門前の、まだ見ていない所・マップの外（2026-12-06）：黒ではなく、夜の暗い芝（形は出さない） */
+// 城門前の暗い芝（2026-12-08）：8×8 マスの絵を 1 枚作って、模様（パターン）で、床の絵ぜんぶを 1 回で塗る。
+//   マップの外・まだ見ていない所は、その上に何も描かない（見えている所は、ふつうの床がその上に描かれる）
+const gardenFogCache = { T: 0, pat: null, ctx: null };
+function gardenFogFill(g, bd, camX, camY, T) {
+  if (gardenFogCache.T !== T || gardenFogCache.ctx !== g) {
+    const N = 8;
+    const c = document.createElement('canvas');
+    c.width = N * T;
+    c.height = N * T;
+    const cg = c.getContext('2d');
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) drawGardenFog(cg, x, y, T);
+    Object.assign(gardenFogCache, { T, ctx: g, pat: g.createPattern(c, 'repeat') });
+  }
+  g.save();
+  g.fillStyle = gardenFogCache.pat;
+  g.fillRect(bd.x0 + camX, bd.y0 + camY, bd.x1 - bd.x0, bd.y1 - bd.y0);
+  g.restore();
+}
+
 function drawGardenFog(g, x, y, T) {
   const px = x * T; const py = y * T;
   g.fillStyle = tileHash(x, y, 4101) < 0.5 ? '#13261a' : '#11231a';

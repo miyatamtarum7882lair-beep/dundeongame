@@ -16,7 +16,8 @@ export function createSpriteClear() {
     const w = g.canvas.width;
     const h = g.canvas.height;
     if (!cv) {
-      cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
+      // 2026-12-08：ふつうの canvas に（OffscreenCanvas は、毎コマの後始末（FinalizeFrame）が重かった）
+      cv = Object.assign(document.createElement('canvas'), { width: w, height: h });
       g2 = cv.getContext('2d');
     }
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }

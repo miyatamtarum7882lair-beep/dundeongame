@@ -5,7 +5,7 @@
 // レベルが下がると、ゲージが砕けて「LEVEL DOWN」が刻まれる。
 import { clamp01 } from '../core/util.js';
 import { expNeeded } from '../battle/damage.js';
-import { drawShape } from './fxShapes.js';
+import { drawShape, drawShapeAt } from './fxShapes.js';
 
 const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 const easeOut = (t) => 1 - Math.pow(1 - t, 2);
@@ -263,14 +263,15 @@ export class LevelHud {
     g.fillText('EXP', cx - w / 2 - 14, ly + 1);
 
     // 吸い出されていくハート
-    for (const p of this.particles) {
-      if (p.age < 0) continue;
-      const k = p.age / p.life;
+    if (this.particles.length) {
       g.save();
-      g.translate(p.x, p.y);
-      g.rotate(p.spin * p.age);
-      g.globalAlpha = Math.max(0, 1 - k);
-      drawShape(g, p.shape, p.size * (1 - 0.3 * k), p.color);
+      const m = g.getTransform();
+      for (const p of this.particles) {
+        if (p.age < 0) continue;
+        const k = p.age / p.life;
+        g.globalAlpha = Math.max(0, 1 - k);
+        drawShapeAt(g, m, p.shape, p.x, p.y, p.spin * p.age, p.size * (1 - 0.3 * k), p.color);
+      }
       g.restore();
     }
     // -EXP の数字

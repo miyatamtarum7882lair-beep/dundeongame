@@ -95,13 +95,31 @@ export const persp = {
    * 真上から描いた床の絵（src：ox, oy が左上の、寄っていない画面の座標。k：絵の 1 ピクセルの細かさ）を、遠近で画面に貼る。
    *   奥の端（far）から手前の端まで、画面の 1 行ずつ。2026-12-04：WebGL2 が使えれば、GPU で 1 回（ui/glGround.js。同じ式を 1 ピクセルごとに）
    */
-  projectGround(g, src, ox, oy, k, lw, lh, { fade = null } = {}) {
+  projectGround(g, src, ox, oy, k, lw, lh, { fade = null, overlay = false } = {}) {
     const top = this.ground(this.tx, this.ty - this.far * this.T).y;
     const yStart = Math.max(0, Math.floor(top));
-    const onGpu = this.useGL && glProjectGround(this, g, src, ox, oy, k, lw, lh);   // 2026-12-04：GPU で 1 回（ui/glGround.js）
-    for (let sy = onGpu ? lh : yStart; sy < lh; sy++) {
+    // 2026-12-04：GPU で 1 回（ui/glGround.js）。
+    // 2026-12-08：あとから重ねる地面の印（overlay：技の予告・仕掛け など。viewZoom.groundEnd）は、2D で。
+    //   GPU へ送ると、そのコマでそれまでに描いたもの全部が描き終わるのを待つ（同期）。演出が重なる場面で 1 回 5〜10ms 止まっていた。
+    //   床（コマのはじめ）は、待つものが少ないので GPU のまま
+    const onGpu = this.useGL && (!overlay || this.glOverlay) && glProjectGround(this, g, src, ox, oy, k, lw, lh);
+    // 2D：画面の 1 行ずつ。
+    // 重ねる印（overlay）は、帯の幅を変える（2026-12-08）：手前ほど遠近の伸びが小さいので、太い帯で貼っても、ふちのずれは 1 ピクセル以内。
+    //   奥は 2 行ずつ、手前は最大 32 行ずつ。貼る回数が 1/5 ほどに
+    const maxErr = this.overlayErr ?? 1;
+    for (let sy = onGpu ? lh : yStart, step = 1; sy < lh; sy += step) {
       const p0 = this.fromScreen(this.SX, sy);
-      const p1 = this.fromScreen(this.SX, sy + 1);
+      step = 1;
+      if (overlay && p0) {
+        const s0 = this.scaleAtY(p0.y);
+        step = 2;
+        while (step < 32 && sy + step * 2 <= lh) {
+          const pn = this.fromScreen(this.SX, sy + step * 2);
+          if (!pn || (Math.abs(this.scaleAtY(pn.y) - s0) / s0) * lw * 0.5 > maxErr) break;
+          step *= 2;
+        }
+      }
+      const p1 = this.fromScreen(this.SX, sy + step);
       if (!p0 || !p1) continue;
       const s = this.scaleAtY((p0.y + p1.y) / 2);
       const rx0 = this.tx + (0 - this.SX) / s;
@@ -110,7 +128,7 @@ export const persp = {
       const syy = (p0.y - oy) * k;
       const sh = Math.max(0.5, (p1.y - p0.y) * k);
       if (syy + sh < 0 || syy > src.height) continue;
-      g.drawImage(src, sx0, syy, rw * k, sh, 0, sy, lw, 1);
+      g.drawImage(src, sx0, syy, rw * k, sh, 0, sy, lw, step);
     }
     if (fade) {
       // 奥ほど暗い（遠くの闇）

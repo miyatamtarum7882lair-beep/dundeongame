@@ -127,7 +127,7 @@ export const viewZoom = {
     if (groundCanvas.dirty) {
       g.save();
       if (this.k !== 1) { g.translate(this.cx, this.cy); g.scale(this.k, this.k); g.translate(-this.cx, -this.cy); }
-      persp.projectGround(g, gg.canvas, G.ox, G.oy, G.k, G.lw, G.lh);
+      persp.projectGround(g, gg.canvas, G.ox, G.oy, G.k, G.lw, G.lh, { overlay: true });   // 2D で（GPU の同期を避ける。2026-12-08）
       g.restore();
     }
     for (const fn of G.texts) fn();

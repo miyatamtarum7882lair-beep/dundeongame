@@ -15,7 +15,7 @@
 //   wash      画面全体の色（mode: edge/full） / speedLines 集中線 / flash 閃光
 import { clamp01 } from '../core/util.js';
 import { viewZoom } from './viewZoom.js';
-import { drawShape, drawGlyphCore } from './fxShapes.js';
+import { drawShape, drawShapeAt, drawGlyphCore } from './fxShapes.js';
 import { expPopupStyle, expPopupText } from './expPopupStyle.js';
 
 const rand = (lo, hi) => lo + Math.random() * (hi - lo);
@@ -252,6 +252,7 @@ function partAlpha(local, life, fadeIn) {
 function drawMotes(g, it) {
   g.save();
   if (it.glow) g.globalCompositeOperation = 'lighter';
+  const m = g.getTransform();
   for (const p of it.parts) {
     const local = it.age - p.delay;
     if (local < 0 || local > p.life) continue;
@@ -259,13 +260,9 @@ function drawMotes(g, it) {
     const x = it.x + p.vx * dragK + Math.sin(local * p.swayHz + p.phase) * p.sway;
     const y = it.y + p.vy * dragK + 0.5 * it.gravity * local * local;
     const shape = p.shape ?? it.shape;
-    g.save();
-    g.translate(x, y);
-    g.rotate(shape === 'streak' ? Math.atan2(p.vy * Math.exp(-it.drag * local) + it.gravity * local, p.vx) : p.rot + p.spin * local);
     g.globalAlpha = partAlpha(local, p.life, it.fadeIn) * it.alpha;
     const s = p.size * (it.grow ? 1 + it.grow * (local / p.life) : 1 - 0.35 * (local / p.life));
-    drawShape(g, shape, s, p.color);
-    g.restore();
+    drawShapeAt(g, m, shape, x, y, shape === 'streak' ? Math.atan2(p.vy * Math.exp(-it.drag * local) + it.gravity * local, p.vx) : p.rot + p.spin * local, s, p.color);
   }
   g.restore();
 }
@@ -273,6 +270,7 @@ function drawMotes(g, it) {
 function drawSwirl(g, it) {
   g.save();
   if (it.glow) g.globalCompositeOperation = 'lighter';
+  const m = g.getTransform();
   for (const p of it.parts) {
     const local = it.age - p.delay;
     if (local < 0 || local > p.life) continue;
@@ -281,12 +279,8 @@ function drawSwirl(g, it) {
     const a = p.angle + it.turns * Math.PI * 2 * k * it.dirSign;
     const x = it.x + Math.cos(a) * r;
     const y = it.y + Math.sin(a) * r * it.squash - it.rise * k;
-    g.save();
-    g.translate(x, y);
-    g.rotate(Math.sin(a) * 0.4);
     g.globalAlpha = Math.max(0, Math.sin(k * Math.PI)) * it.alpha;
-    drawShape(g, p.shape ?? it.shape, p.size, p.color);
-    g.restore();
+    drawShapeAt(g, m, p.shape ?? it.shape, x, y, Math.sin(a) * 0.4, p.size, p.color);
   }
   g.restore();
 }
@@ -299,6 +293,7 @@ function drawFlow(g, it) {
   const len = Math.hypot(dx, dy) || 1;
   const nx = -dy / len;
   const ny = dx / len;
+  const m = g.getTransform();
   for (const p of it.parts) {
     const local = it.age - p.delay;
     if (local < 0 || local > p.life) continue;
@@ -308,12 +303,8 @@ function drawFlow(g, it) {
     const x = it.from.x + dx * tr + nx * side;
     const y = it.from.y + dy * tr + ny * side - Math.sin(k * Math.PI) * it.arc * p.arcMul;
     const shape = p.shape ?? it.shape;
-    g.save();
-    g.translate(x, y);
-    g.rotate(shape === 'streak' ? Math.atan2(dy, dx) : p.rot + p.spin * local);
     g.globalAlpha = Math.max(0, Math.min(1, k / 0.12, (1 - k) / 0.25)) * it.alpha;
-    drawShape(g, shape, p.size * (0.7 + 0.5 * Math.sin(k * Math.PI)), p.color);
-    g.restore();
+    drawShapeAt(g, m, shape, x, y, shape === 'streak' ? Math.atan2(dy, dx) : p.rot + p.spin * local, p.size * (0.7 + 0.5 * Math.sin(k * Math.PI)), p.color);
   }
   g.restore();
 }
@@ -359,12 +350,19 @@ function drawGlyph(g, it, t) {
   g.beginPath();
   g.arc(0, 0, r * 1.05, 0, Math.PI * 2);
   g.fill();
-  g.shadowColor = it.color;
-  g.shadowBlur = 14;
+  // 光のにじみ（2026-12-08）：前は shadowBlur をつけたまま、目盛り・紋様まで全部ぼかしていて、重なると 1 コマ 10ms 以上かかった。
+  //   太く薄い輪を重ねて、にじみに見せる（'lighter' なので、重なると明るくなる）
   g.strokeStyle = it.color;
-  g.lineWidth = 3;
+  g.globalAlpha = alpha * 0.16;
+  g.lineWidth = 16;
   g.beginPath();
   g.arc(0, 0, r, 0, Math.PI * 2);
+  g.stroke();
+  g.globalAlpha = alpha * 0.28;
+  g.lineWidth = 8;
+  g.stroke();
+  g.globalAlpha = alpha;
+  g.lineWidth = 3;
   g.stroke();
   g.lineWidth = 1.5;
   g.beginPath();
@@ -1409,19 +1407,19 @@ export class BattleFx {
         seed = (seed * 9301 + 49297) % 233280;
         return seed / 233280;
       };
+      g.beginPath();   // 2026-12-08：線をまとめて一度に塗る（軽くするため）
       for (let i = 0; i < it.count; i++) {
         const a = rnd() * Math.PI * 2;
         const inner = 150 + rnd() * 160 + 60 * (1 - t);
         const w = 2 + rnd() * 7;
         const ca = Math.cos(a);
         const sa = Math.sin(a);
-        g.beginPath();
         g.moveTo(c.x + ca * inner, c.y + sa * inner);
         g.lineTo(c.x + ca * outer - sa * w * 4, c.y + sa * outer + ca * w * 4);
         g.lineTo(c.x + ca * outer + sa * w * 4, c.y + sa * outer - ca * w * 4);
         g.closePath();
-        g.fill();
       }
+      g.fill();
     }
     g.restore();
   }

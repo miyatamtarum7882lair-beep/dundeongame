@@ -299,6 +299,15 @@ export function drawShape(g, shape, s, color) {
   fn(g, s, color);
 }
 
+// 粒子用（2026-12-08）：m（外側の変換）× 平行移動 × 回転 を一度に入れて描く。粒ごとに save/restore をしない。
+//   呼ぶ側は、最初に m = g.getTransform() を取り、外側で save/restore しておく
+export function drawShapeAt(g, m, shape, x, y, rot, s, color) {
+  const c = Math.cos(rot);
+  const sn = Math.sin(rot);
+  g.setTransform(m.a * c + m.c * sn, m.b * c + m.d * sn, m.c * c - m.a * sn, m.d * c - m.b * sn, m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f);
+  drawShape(g, shape, s, color);
+}
+
 // 魔法陣の中心に描く紋様
 export function drawGlyphCore(g, style, r) {
   g.save();

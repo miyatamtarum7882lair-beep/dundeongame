@@ -276,9 +276,12 @@ export function drawMeadowGround(g, map, x, y, T, time) {
 
 /** まだ行っていない草地（2026-12-02）：暗い草に、うっすら霧。道や階段は描かない */
 function unknownGround(g, x, y, T, v) {
-  g.drawImage(grassTile(T, v, 1), x * T, y * T);
-  g.fillStyle = 'rgba(14,24,30,0.5)';
-  g.fillRect(x * T, y * T, T, T);
+  // 2026-12-08：霧をかけた草の絵を覚えておく（前は 1 マスごとに草 ＋ 霧の 2 回。毎コマ 550 回ほど）
+  g.drawImage(cached(`grassFog:${T}:${v}`, T, T, (cg) => {
+    cg.drawImage(grassTile(T, v, 1), 0, 0);
+    cg.fillStyle = 'rgba(14,24,30,0.5)';
+    cg.fillRect(0, 0, T, T);
+  }), x * T, y * T);
 }
 
 /**
