@@ -38,6 +38,12 @@ export const putImage = (id, blob) => run('readwrite', (s) => s.put(blob, id));
 export const getImage = (id) => run('readonly', (s) => s.get(id));
 export const deleteImage = (id) => run('readwrite', (s) => s.delete(id));
 
+/** 保存した画像を全部（書き出し用。2026-12-08）：[{ id, blob }] */
+export async function listImages() {
+  const [ids, blobs] = await Promise.all([run('readonly', (s) => s.getAllKeys()), run('readonly', (s) => s.getAll())]);
+  return ids.map((id, i) => ({ id: String(id), blob: blobs[i] })).filter((x) => x.blob);
+}
+
 export async function requestPersistentImageStorage() {
   try {
     return navigator.storage?.persist ? await navigator.storage.persist() : false;

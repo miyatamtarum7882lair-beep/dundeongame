@@ -4,6 +4,7 @@
 //         元の絵は work/<絵のID>/<髪型ID>/。npm run sprite -- build <絵のID> で作る
 //   髪の色：シートの緑の髪を、ゲームの中で塗り替える（src/ui/hairTint.js）
 //   どちらも、プレイヤーがキャラ設定画面で子ごとに選ぶ（persistent.girlLooks[子のID] = { style, hairColor }）
+import { PORTRAIT_HAIR_COLOR, PORTRAIT_REDESIGN } from './portraitRefs.js';
 import { COMPANION_DESIGNS, COMPANION_HAIR_DEFAULT } from './companionDesigns.js';
 import { FINAL_DESIGNS } from './finalGirlDesigns.js';
 
@@ -165,11 +166,19 @@ for (const [id, d] of Object.entries(FINAL_DESIGNS)) {
   GIRL_NAMES[id] = d.name;
 }
 
+// 一枚絵をもとに描き直した髪型（ステージ 1〜2。2026-12-08）：名前も依頼文に合わせる（ID はそのまま）
+for (const [id, r] of Object.entries(PORTRAIT_REDESIGN)) {
+  const styles = GIRL_LOOKS[id]?.styles;
+  if (!styles) continue;
+  ['a', 'b'].forEach((k, i) => { if (r.hair?.[k] && styles[i]) styles[i] = { ...styles[i], label: r.hair[k].label }; });
+}
+
 // 仲間と、堕ちた仲間（2026-12-04。src/data/companionDesigns.js）：髪型 2 つ・髪の色。堕ちた子は、元の仲間の見た目（髪型・髪の色）をそのまま使う
 //   DEFAULT_HAIR：髪の色を選んでいないときの色（髪は緑で描いてあるので、ゲームで塗り替える）
 const COMPANION_STYLES = Object.fromEntries(['priest', 'mage', 'monk'].map((id) => [id, ['a', 'b'].map((k) => ({ id: k, label: COMPANION_DESIGNS[id].hair[k].label }))]));
 export const LOOK_ALIAS = { fallenPriest: 'priest', fallenMage: 'mage', fallenMonk: 'monk' };
-export const DEFAULT_HAIR = COMPANION_HAIR_DEFAULT;
+//   敵の子は、一枚絵（src/data/portraitRefs.js）の髪の色を初期の色にする
+export const DEFAULT_HAIR = { ...PORTRAIT_HAIR_COLOR, ...COMPANION_HAIR_DEFAULT };
 for (const [id, styles] of Object.entries(COMPANION_STYLES)) GIRL_LOOKS[id] = { styles, companion: true };
 for (const [id, base] of Object.entries(LOOK_ALIAS)) GIRL_LOOKS[id] = { styles: COMPANION_STYLES[base], companion: true };
 Object.assign(GIRL_NAMES, { priest: '僧侶ちゃん', mage: '魔法使いちゃん', monk: '武闘家ちゃん', fallenPriest: '堕ちた僧侶ちゃん', fallenMage: '堕ちた魔法使いちゃん', fallenMonk: '堕ちた武闘家ちゃん' });

@@ -18,12 +18,23 @@ import { ENEMIES } from '../src/data/enemies.js';
 import { MOTIONS_BY_ID, motionsFor, SPRITE_SOURCES } from '../src/data/motions.js';
 import { canvasSpec, FEET_LINE_PCT } from '../src/data/characterDesigns.js';
 import * as S from '../src/data/spriteStyle.js';
+import { PORTRAIT_FACE, PORTRAIT_REDESIGN } from '../src/data/portraitRefs.js';
 
 const ENEMY_BY_ID = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));
 
+/** 一枚絵をもとにした描き直し（src/data/portraitRefs.js）を重ねる。髪は ID を残して文だけ替える */
+function withPortrait(id, d) {
+  const r = PORTRAIT_REDESIGN[id];
+  if (!r) return d;
+  const { hair, ...rest } = r;
+  const out = { ...d, ...rest };
+  if (hair) out.portraitHair = hair;
+  return out;
+}
+
 /** キャラの種類と、見た目の元 */
 export function spriteEntry(id) {
-  if (LEGACY_DESIGNS[id]) return { kind: 'girl', group: `stage${LEGACY_DESIGNS[id].stage}`, d: LEGACY_DESIGNS[id] };
+  if (LEGACY_DESIGNS[id]) return { kind: 'girl', group: `stage${LEGACY_DESIGNS[id].stage}`, d: withPortrait(id, LEGACY_DESIGNS[id]) };
   if (FINAL_DESIGNS[id]) return { kind: 'girl', group: 'final', d: FINAL_DESIGNS[id] };
   if (COMPANION_DESIGNS[id]) {
     const d = COMPANION_DESIGNS[id];
@@ -42,7 +53,12 @@ export function promptMotions(id) {
 }
 
 const attrOf = (id) => ENEMY_BY_ID[id]?.attr ?? (COMPANION_DESIGNS[id] ? 'bust' : 'all');
-const hairOf = (id, d) => (d.hair && typeof d.hair === 'object' ? S.revisedHair(id, d.hair) : null);
+const hairOf = (id, d) => {
+  if (!d.hair || typeof d.hair !== 'object') return null;
+  const h = S.revisedHair(id, d.hair);
+  const p = d.portraitHair ?? {};
+  return { a: { ...h.a, ...(p.a ?? {}) }, b: { ...h.b, ...(p.b ?? {}) } };
+};
 const hairDir = (id, d, style) => hairOf(id, d)?.[style]?.id ?? style;   // 絵の置き場所（girlLooks.js の髪型 ID）
 
 function posesOf(id, entry, mid) {
@@ -70,6 +86,7 @@ function characterLines(id, entry, style) {
     L.push(...(d.extra ?? []).map((x) => `- ${S.fixLook(x)}`), ...d.look.map(S.fixOutfit));
     const emph = d.emphasis ? d.emphasis.map((k) => S.EMPHASIS[k]) : S.emphasisLines(id, ENEMY_BY_ID[id]);
     L.push(...emph);
+    if (PORTRAIT_FACE[id]) L.push(`- 基本の表情（ポーズに表情の指定が無いコマ）: ${PORTRAIT_FACE[id]}眉は困り眉ぎみに下げる。`);
     if (S.MEAN_GIRLS.has(id) || kind === 'castGirl') L.push(S.MEAN_BROWS);
   }
   L.push(`- 描かない物: ${Array.isArray(d.none) ? d.none.join('、') : d.none}`);

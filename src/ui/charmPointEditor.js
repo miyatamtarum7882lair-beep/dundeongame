@@ -36,6 +36,7 @@ function el(tag, style = {}, props = {}) {
 export function openCharmPointEditor({
   enemies, attrLabels, attrColors = {}, cfg, loadPortrait, importPortrait, getPoints, setPoints, resetPoint,
   variantId = null, loadVariant = null, removeVariant = null,   // チャームポイントごとの別の画像（2026-12-01）
+  exportPortraits = null,   // 設定した一枚絵を、まとめてファイルに書き出す（2026-12-08）
   onTransparencyChange, onTransparencyCommit, onInnerChange, onSizeChange, onClose, initialId = null, looks = null
 }) {
   let currentId = null;
@@ -109,6 +110,7 @@ export function openCharmPointEditor({
   const variantNote = el('div', { color: '#cbbbd0', fontSize: '12px' });
   const portraitBtn = el('button', { padding: '6px' }, { textContent: 'この敵の画像を選ぶ' });
   const portraitInput = el('input', { display: 'none' }, { type: 'file', accept: 'image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp' });
+  const exportBtn = el('button', { padding: '6px' }, { textContent: '設定した一枚絵を、まとめてファイルに書き出す' });
   const closeBtn = el('button', { padding: '6px' }, { textContent: '閉じる（Esc）' });
   const message = el('div', { color: '#ff9ccf', minHeight: '1.2em' });
   // その子の立ち姿（ドット絵の待機モーション）と性格
@@ -118,7 +120,7 @@ export function openCharmPointEditor({
   who.append(sprite, profile);
   colA.append(who, looksBox, slotTitle, slotBar, focusBar, previewTitle, preview);
   colB.append(zoomLabel, zoom, transparencyLabel, transparency,
-    innerLabel, inner, sizeLabel, sizeIn, portraitBtn, portraitInput, variantNote, variantBtn, variantClearBtn, variantInput, resetBtn, closeBtn, message);
+    innerLabel, inner, sizeLabel, sizeIn, portraitBtn, portraitInput, variantNote, variantBtn, variantClearBtn, variantInput, resetBtn, ...(exportPortraits ? [exportBtn] : []), closeBtn, message);
 
   const buttons = new Map();
   for (const e of enemies) {
@@ -469,6 +471,22 @@ export function openCharmPointEditor({
     redraw();
   });
   zoom.addEventListener('change', commit);
+  exportBtn.addEventListener('click', async () => {
+    exportBtn.disabled = true;
+    message.textContent = '書き出しています…';
+    try {
+      const r = await exportPortraits();
+      message.textContent = r.cancelled ? '書き出しをやめました'
+        : r.count === 0 ? '設定した一枚絵は、まだありません'
+          : r.mode === 'folder' ? `${r.count} 枚を、選んだフォルダに書き出しました（名前はキャラID）`
+            : `${r.count} 枚をダウンロードしました（名前はキャラID）`;
+    } catch (error) {
+      console.error('Portrait export failed', error);
+      message.textContent = '書き出せませんでした：' + (error.message || error);
+    } finally {
+      exportBtn.disabled = false;
+    }
+  });
   portraitBtn.addEventListener('click', () => {
     if (!currentId) return;
     portraitInput.value = '';

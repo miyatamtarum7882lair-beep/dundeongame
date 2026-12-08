@@ -1,5 +1,5 @@
 // File: src/ui/portraitLoader.js
-import { getImage, putImage, deleteImage, requestPersistentImageStorage } from '../core/imageStore.js';
+import { getImage, putImage, deleteImage, listImages, requestPersistentImageStorage } from '../core/imageStore.js';
 
 const ACCEPT = ['image/png', 'image/jpeg', 'image/webp'];
 const EXT_PATTERN = /\.(png|jpe?g|webp)$/i;
@@ -156,3 +156,43 @@ export async function importPortrait(id, file) {
   }
 }
 
+
+// ---- 設定した一枚絵を、まとめてファイルに書き出す（2026-12-08） ----
+//   ファイル名は <キャラID>.<拡張子>（部位ごとの別の画像は <キャラID>~<部位>.<拡張子>）。
+//   フォルダを選べるブラウザ（Chrome・Edge）は、選んだフォルダへまとめて書く。選べなければ 1 枚ずつダウンロードする
+const EXT_OF = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+
+/** 戻り値：{ count, mode: 'folder' | 'download' | 'none', cancelled? } */
+export async function exportPortraits() {
+  const items = await listImages();
+  if (!items.length) return { count: 0, mode: 'none' };
+  const named = items.map(({ id, blob }) => ({ name: `${id.replace(/[\\/:*?"<>|]/g, '_')}.${EXT_OF[blob.type] ?? 'png'}`, blob }));
+  if (window.showDirectoryPicker) {
+    let dir;
+    try {
+      dir = await window.showDirectoryPicker({ id: 'portraitExport', mode: 'readwrite' });
+    } catch (error) {
+      if (error?.name === 'AbortError') return { count: 0, mode: 'folder', cancelled: true };
+      dir = null;   // 使えないときは、ダウンロードで
+    }
+    if (dir) {
+      for (const { name, blob } of named) {
+        const file = await dir.getFileHandle(name, { create: true });
+        const w = await file.createWritable();
+        await w.write(blob);
+        await w.close();
+      }
+      return { count: named.length, mode: 'folder' };
+    }
+  }
+  for (const { name, blob } of named) {
+    const url = URL.createObjectURL(blob);
+    const a = Object.assign(document.createElement('a'), { href: url, download: name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    await new Promise((r) => setTimeout(r, 250));   // まとめて押すと、ブラウザが止めることがある
+  }
+  return { count: named.length, mode: 'download' };
+}

@@ -3,7 +3,7 @@
 import { ENEMIES, ATTRS } from '../data/enemies.js';
 import { getCharmPoints, setCharmPoints, resetCharmPoint } from '../data/charmPoint.js';
 import { scheduleSave, flushSave, saveCharmPointsNow } from '../core/storage.js';
-import { getPortrait, preloadPortrait, importPortrait, charmVariantId, removePortrait } from './portraitLoader.js';
+import { getPortrait, preloadPortrait, importPortrait, charmVariantId, removePortrait, exportPortraits } from './portraitLoader.js';
 import { openCharmPointEditor } from './charmPointEditor.js';
 import { getGirlLook, setGirlLook, hasLooks, hairStylesFor } from '../data/girlLooks.js';
 import { HAIR_COLOR_PRESETS } from './hairTint.js';
@@ -67,6 +67,7 @@ export function createCharmArt({ B, save }) {
       },
       // チャームポイントごとの別の画像（2026-12-01）
       variantId: charmVariantId,
+      exportPortraits,   // 設定した一枚絵を、まとめて書き出す（2026-12-08）
       loadVariant: (id, attr) => loadCharmVariant(id, attr),
       removeVariant: async (id, attr) => { await removePortrait(charmVariantId(id, attr)); variantMissing.add(charmVariantId(id, attr)); },
       getPoints: (id) => getCharmPoints(save.persistent, id, B.charm),
