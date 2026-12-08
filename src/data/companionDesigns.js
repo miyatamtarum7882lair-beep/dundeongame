@@ -1,7 +1,7 @@
 // File: src/data/companionDesigns.js
 // 仲間（僧侶ちゃん・魔法使いちゃん・武闘家ちゃん）と、さらわれて堕ちた仲間のドット絵の設計（2026-12-04）
 //   敵の女の子と同じ規格（3.5頭身・髪は緑の3色で描き、色はゲームで塗り替える・髪型は 2 つ）。
-//   依頼文は tools/companion-prompts.mjs が作る（docs/girls/prompts/companions/<ID>.md）。
+//   依頼文は tools/sprite-prompts.mjs が作る（docs/girls/prompts/companions/<ID>.md。全員共通の決まりは spriteStyle.js）。
 //   堕ちた子は、元の子と同じ顔・同じ髪型で、体の線と服がもっと女っぽくなる。
 //   エフェクト（光・ハート・効果線）は絵に描かない。ゲームの中で付ける。
 

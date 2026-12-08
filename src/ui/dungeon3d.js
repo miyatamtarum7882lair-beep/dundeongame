@@ -893,6 +893,44 @@ export function drawPoolTile(g, map, x, y, T, time, { dim = false } = {}) {
     g.fillRect(sx, sy, 10, 2);
     g.globalAlpha = 1;
   }
+  // 2026-12-08：浮かぶ薔薇の花びら（その場で、ゆっくり回る）と、花の灯籠（ろうそくの小さな炎と、水面の映りこみ）
+  {
+    const inner = water(0, -1) && water(-1, 0) && water(1, 0) && water(0, 1);
+    for (let k = 0; k < 3; k++) {
+      if (tileHash(x, y, 70 + k) > 0.55) continue;
+      const a = time * 0.35 + k * 2.1 + x;
+      const cx = px + 10 + tileHash(x, y, 73 + k) * (T - 20) + Math.cos(a) * 3;
+      const cy = py + 12 + tileHash(x, y, 76 + k) * (T - 22) + Math.sin(a) * 2;
+      g.fillStyle = 'rgba(60,10,40,0.3)';
+      g.beginPath(); g.ellipse(cx + 1, cy + 1.5, 3.4, 2, a * 0.6, 0, Math.PI * 2); g.fill();
+      g.fillStyle = k % 2 ? '#ff4f94' : '#e0306e';
+      g.beginPath(); g.ellipse(cx, cy, 3.4, 2, a * 0.6, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255,200,225,0.5)'; g.fillRect(cx - 1, cy - 1, 1.5, 1);
+    }
+    if (inner && tileHash(x, y, 80) < 0.22) {
+      const bob = Math.sin(time * 1.1 + x * 1.7 + y) * 1.2;
+      const cx = px + T / 2 + (tileHash(x, y, 81) - 0.5) * 18;
+      const cy = py + T / 2 + (tileHash(x, y, 82) - 0.5) * 14 + bob;
+      const fl = 0.85 + 0.15 * Math.sin(time * 9 + x * 3) + 0.08 * Math.sin(time * 14 + y);
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      const halo = g.createRadialGradient(cx, cy + 6, 1, cx, cy + 6, 20 * fl);
+      halo.addColorStop(0, 'rgba(255,190,150,0.35)'); halo.addColorStop(1, 'rgba(255,120,180,0)');
+      g.fillStyle = halo; g.fillRect(cx - 22, cy - 16, 44, 44);
+      g.fillStyle = `rgba(255,220,170,${(0.35 * fl).toFixed(3)})`;   // 炎の映りこみ（下へ、ゆれる）
+      g.fillRect(cx - 1, cy + 8, 2, 7 + 2 * Math.sin(time * 4 + x));
+      g.restore();
+      // 花の台（桃色の蓮）
+      for (let p = 0; p < 8; p++) {
+        const ang = (p / 8) * Math.PI * 2;
+        g.fillStyle = p % 2 ? '#ffb6d6' : '#ff86b8';
+        g.beginPath(); g.ellipse(cx + Math.cos(ang) * 5, cy + Math.sin(ang) * 3, 4, 2.2, ang, 0, Math.PI * 2); g.fill();
+      }
+      g.fillStyle = '#fff0f6'; g.beginPath(); g.ellipse(cx, cy - 1, 3.5, 2.4, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffe9a0'; g.beginPath(); g.ellipse(cx, cy - 4 - fl, 1.6, 3 * fl, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#fffbe8'; g.fillRect(cx - 0.5, cy - 4, 1, 1.6);
+    }
+  }
   // 縁石と、縁が水面に落とす影（奥の縁は影が深い）
   const rim = '#d8b4c8';
   const rimDark = '#8a6278';

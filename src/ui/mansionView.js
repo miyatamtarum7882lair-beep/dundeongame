@@ -21,6 +21,7 @@ import { drawClockFloor } from './clock3d.js';
 import { drawPortraitFloor } from './portrait3d.js';
 import { drawDormFloor } from './dorm3d.js';
 import { drawPunishFloor } from './punish3d.js';
+import { drawManorFloor } from './manor3d.js';
 
 const STAIRS = ['#e6d28f', '#c9b46d', '#a8944f', '#857535'];
 const h2 = (x, y, k = 0) => {
@@ -58,6 +59,10 @@ export function drawMansionFloor(view, g, map, exp, x, y, stairs, time, sprites 
   else if (rid === 'punish' && !sprites) { drawPunishFloor(g, exp, map, x, y, T, stairs, time); return; }   // お仕置き部屋（2026-12-03）：葡萄色の石畳・ビロードの台（罠は隠れたまま）
   else if (rid === 'ballroom' && !sprites) { drawBallroomFloor(g, exp, map, x, y, T, stairs, time); return; }   // 舞踏室（2026-12-03）：寄せ木と金の象嵌・巡るスポット・深紅の縁   // 庭園（2026-12-03）：縞の芝・砂利道・薔薇の花壇   // 大浴場（2026-12-03）：濡れた大理石・縁石・浅い湯・湯気
   else if (room?.grass) view.drawMeadowFloor(g, x, y, deco, stairs);   // 庭園：芝と花壇
+  else if (!sprites && (!room || room.id === 'hall' || room.id === 'guest')) {   // 2026-12-08：廊下・玄関ホール・客室（ui/manor3d.js）：矢筈張りと絨毯・大理石・薔薇色の絨毯・敷物・月明かり・戸口の敷居
+    drawManorFloor(g, exp, map, x, y, T, room?.id ?? null);
+    if (stairs) for (let s = 0; s < STAIRS.length; s++) { g.fillStyle = STAIRS[s]; g.fillRect(px + 8 + s * 3, py + 8 + s * 13, T - 16 - s * 6, 9); }
+  }
   else {
     const P = room ?? MANSION_CORRIDOR;
     const even = (x + y) % 2 === 0;
@@ -391,10 +396,13 @@ function paintGirlPortrait(g, kiss, sheet) {
   // その子（胸から上を、1.2 倍で）
   const { frameW, frameH } = sheet.meta;
   const f0 = sheet.meta.tags.idle?.from ?? 0;
-  const sw = Math.round(frameW * 0.625);
-  const sh = Math.round(frameH * 0.52);
+  // 耳・羽の余白（2026-12-08。padTop・広いコマ）を除いた、体の部分の割合で切り取る
+  const pad = sheet.meta.padTop ?? 0;
+  const bodyH = frameH - pad;
+  const sw = Math.round(bodyH * (64 / 96) * 0.625);
+  const sh = Math.round(bodyH * 0.52);
   const sx = f0 * frameW + Math.round((frameW - sw) / 2);
-  const sy = Math.round(frameH * 0.04);
+  const sy = Math.round(pad + bodyH * 0.04);
   const k = 1.2 / (sheet.meta.scale ?? 1);   // 細かいシート（scale > 1）は、64×96 のときと同じ大きさに
   g.imageSmoothingEnabled = k < 1;
   g.drawImage(sheet.image, sx, sy, sw, sh, 30 - sw * k / 2, 8, sw * k, sh * k);

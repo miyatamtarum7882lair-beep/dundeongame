@@ -15,8 +15,9 @@ import sharp from 'sharp';
 import { MOTIONS_BY_ID, motionsFor, SPRITE_SOURCES } from '../src/data/motions.js';
 import { DESIGNS, canvasSpec, FEET_LINE_PCT } from '../src/data/characterDesigns.js';
 import { COMPANION_DESIGNS } from '../src/data/companionDesigns.js';
-import { companionPrompt } from './companion-prompts.mjs';
+import { spritePrompt, spriteEntry, saveDir } from './sprite-prompts.mjs';
 import { buildPack } from './sprite-pack.mjs';
+import { ORNAMENT_TOP, HEAD_COVER } from '../src/data/spriteBody.js';
 
 // ゲームの中の大きさ（ワールドの単位）。シートは、これを RES 倍した大きさで出す（2026-12-07）
 //   元絵（216×324 前後）を 64×96 まで縮めるとドット絵が潰れるため、細かいまま残し、ゲームが描くときに 64×96 の枠へ縮める。
@@ -33,13 +34,56 @@ let FEET_TARGET = (FRAME_W - 1) / 2;   // 足元の中心を合わせるx座標
 let IDLE_TARGET_H = BASE_IDLE_H;
 let IDLE_MAX_W = BASE_IDLE_W;
 let DOT = 1;              // 元絵の 1 ドットの画素数（2 なら、ちょうど 1/2 に最近傍で縮めてドットを崩さない）
+let BODY_FRAME_H = BASE_H;   // 体が入る高さ（耳・羽の余白を除く。2026-12-08）
 function setRes(r) {
   RES = r;
   FRAME_W = Math.round(BASE_W * r);
   FRAME_H = Math.round(BASE_H * r);
+  BODY_FRAME_H = FRAME_H;
   FEET_TARGET = (FRAME_W - 1) / 2;
   IDLE_TARGET_H = BASE_IDLE_H * r;
   IDLE_MAX_W = BASE_IDLE_W * r;
+}
+// 耳・角・羽の余白（2026-12-08）：体の大きさは変えずに、コマを上・横へ広げる。ゲームは足元を基準に描くので、体の大きさはほかの子とそろう
+const ROOM_MAX_H = 1.35;
+const ROOM_MAX_W = 1.6;
+function setRoom(needW, needH) {   // needW：足元の中心から左右の遠いほうまでの幅の 2 倍
+  const w = Math.min(Math.round(BASE_W * RES * ROOM_MAX_W), Math.max(FRAME_W, Math.ceil(needW / 2) * 2 + 4));
+  const h = Math.min(Math.round(BASE_H * RES * ROOM_MAX_H), Math.max(FRAME_H, Math.ceil(needH) + 2));
+  FRAME_W = w;
+  FRAME_H = h;
+  FEET_TARGET = (FRAME_W - 1) / 2;
+}
+
+// 体の高さ（足元から頭のてっぺんまで）：髪は緑の目印の色で描くので、緑のいちばん上の行を頭のてっぺんとみなす。
+// 耳・角・羽・カチューシャ・浮いた輪は緑でないので数えない。緑が無い子は data/spriteBody.js の ORNAMENT_TOP、無ければ絵全体
+const isHairKey = (r, g, b) => g >= 100 && g > r * 1.5 + 30 && g > b * 1.5 + 30;
+function bodyHeightOf(frame, id) {
+  const { buf, width, height } = frame;
+  const rows = new Uint32Array(height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      if (buf[i + 3] > 0 && isHairKey(buf[i], buf[i + 1], buf[i + 2])) rows[y] += 1;
+    }
+  }
+  // 耳の中の緑の点などに引っかからないよう、その行から下の数行に、まとまった緑があるところを頭のてっぺんとする
+  const span = Math.max(3, Math.round(height * 0.02));
+  const need = Math.max(8, Math.round(width * 0.08));
+  for (let y = 0; y < height; y++) {
+    if (!rows[y]) continue;
+    let sum = 0;
+    for (let k = 0; k < span && y + k < height; k++) sum += rows[y + k];
+    if (sum >= need) {
+      // 帽子で髪が隠れる子などで、とても下に見つかったときは信じない（絵全体を使う）
+      if (y / height > 0.35) return { h: height, top: 0, by: '絵全体（緑の髪が低すぎる）' };
+      const cover = HEAD_COVER[id] ?? 0;   // 帽子・ヴェールの下に隠れた頭のぶん
+      const h = Math.min(height, (height - y) / (1 - cover));
+      return { h, top: 1 - h / height, by: cover ? '緑の髪＋帽子・ヴェールの下の頭（HEAD_COVER）' : '緑の髪' };
+    }
+  }
+  const k = ORNAMENT_TOP[id] ?? 0;
+  return { h: height * (1 - k), top: k, by: k ? 'ORNAMENT_TOP' : '絵全体' };
 }
 const MAX_COLORS = 24;
 const KEY_DISTANCE = 90;    // マゼンタとの色の距離がこれ未満なら背景とみなす
@@ -384,7 +428,7 @@ async function scaleFrame(source, scale) {
     }
     size *= 0.9;
   }
-  throw new Error('コマを64×96に収められませんでした');
+  throw new Error(`コマを${FRAME_W}×${FRAME_H}に収められませんでした`);
 }
 
 function flopFrame(f) {
@@ -561,13 +605,19 @@ async function buildOne(id, dir, outId) {
   }
   // 解像度：2 画素ドットの元絵は「ちょうど 1/2」になる倍率、1 画素の元絵は HI_RES 倍（2026-12-07）
   DOT = idleRaw ? dotSize(idleRaw) : 1;
+  const body = idleRaw ? bodyHeightOf(idleRaw, id) : null;   // 2026-12-08：耳・羽を除いた体の高さで大きさを決める
   if (!idleRaw) setRes(1);
-  else if (DOT > 1) {
-    const r = Math.max(idleRaw.height / DOT / BASE_IDLE_H, idleRaw.width / DOT / BASE_IDLE_W);
-    setRes(r);
-  } else setRes(HI_RES);
-  console.log(`  ${dir}: 元絵の 1 ドット ${DOT} 画素 → シートは ${FRAME_W}×${FRAME_H}（ゲームでは 64×96 に縮めて描く）`);
-  const baseScale = idleRaw ? Math.min(IDLE_TARGET_H / idleRaw.height, IDLE_MAX_W / idleRaw.width) : 1;
+  else if (DOT > 1) setRes(body.h / DOT / BASE_IDLE_H);
+  else setRes(HI_RES);
+  const baseScale = idleRaw ? IDLE_TARGET_H / body.h : 1;
+  if (idleRaw) {
+    // 髪や羽が片側へ流れていても縮めないよう、足元の中心から左右の遠いほうで幅を決める
+    const fx = calcFeetX(idleRaw.buf, idleRaw.width, idleRaw.height);
+    setRoom(2 * Math.max(fx + 1, idleRaw.width - fx) * baseScale, idleRaw.height * baseScale);
+  }
+  const room = FRAME_H > BODY_FRAME_H || FRAME_W > Math.round(BASE_W * RES);
+  console.log(`  ${dir}: 元絵の 1 ドット ${DOT} 画素 → シートは ${FRAME_W}×${FRAME_H}（ゲームでは体を 64×96 の大きさで描く）`);
+  if (body) console.log(`  体の高さの基準：${body.by}${body.top ? `（頭の上の飾り ${Math.round(body.top * 100)}%）` : ''}${room ? '。耳・羽のぶん、コマを広げました' : ''}`);
   const normalizeScale = (mid) => {
     if (!idleRaw || !AUTO_NORMALIZE.has(mid)) return 1;
     const heights = (drawn.get(mid) ?? []).filter(Boolean).map((f) => f.height);
@@ -681,7 +731,7 @@ async function writeSheet(dir, id, frames, tags, missing) {
     .toFile(path.join(outDir, `${id}.png`));
   fs.writeFileSync(
     path.join(outDir, `${id}.json`),
-    JSON.stringify({ frameW: FRAME_W, frameH: FRAME_H, ...(RES !== 1 ? { scale: FRAME_H / BASE_H } : {}), frameCount: frames.length, tags }, null, 2)
+    JSON.stringify({ frameW: FRAME_W, frameH: FRAME_H, ...(RES !== 1 ? { scale: BODY_FRAME_H / BASE_H } : {}), ...(FRAME_H > BODY_FRAME_H ? { padTop: FRAME_H - BODY_FRAME_H } : {}), frameCount: frames.length, tags }, null, 2)
   );
 
   console.log(`出力しました: ${outDir}/${id}.png / ${id}.json（${frames.length}コマ、${sheetW}×${FRAME_H}）`);
@@ -739,11 +789,12 @@ function list(id) {
 
 // ---- ChatGPT に貼る依頼文 ----
 function printPrompt(id, motionId) {
-  // 仲間・堕ちた仲間は、敵の女の子と同じ形の依頼文（tools/companion-prompts.mjs）
-  if (COMPANION_DESIGNS[id]) {
-    console.log(companionPrompt(id, motionId));
+  // 2026-12-08：全キャラ（女の子・仲間・主人公・冒険者・行商ちゃん）の依頼文は tools/sprite-prompts.mjs。拘束（bind_*・bound）だけ、下の古い形（pack が足す）
+  const entry = spriteEntry(id);
+  if (entry && !motionId.startsWith('bind_') && motionId !== 'bound') {
+    console.log(spritePrompt(id, motionId));
     console.log(`
-→ できた画像は ${workDir(id)}/a/${motionId}.png として保存してください（2 つ目の髪型は docs/girls/prompts/companions/${id}.md）`);
+→ できた画像は work/${saveDir(id)}/${motionId}.png として保存してください（全部の手順は docs/girls/prompts/${entry.group}/${id}.md）`);
     return;
   }
   const m = getMotion(motionId);

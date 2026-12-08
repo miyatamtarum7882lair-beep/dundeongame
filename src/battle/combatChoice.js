@@ -20,7 +20,7 @@ export const choiceMethods = {
   // 見とれて、わざと当たってしまうような技（投げキッス・セクシーポーズ・視線など）
   canDeliberate(skillId) {
     const def = SKILL_DEFS[skillId];
-    return Boolean(def && !def.eventOnly && def.category === 'special' && (def.resist === 'dodge' || ['skill_blowKiss', 'skill_sexyPose'].includes(def.motion)));
+    return Boolean(def && !def.eventOnly && def.category === 'special' && (def.resist === 'dodge' || ['skill_blowKiss', 'skill_sexyPose'].includes(def.motionAlt ?? def.motion)));
   },
 
   // 選択肢の説明：どんな技か、それぞれを選ぶと何が起こるか
@@ -187,7 +187,7 @@ export const choiceMethods = {
     const eb = this.body(e);
     const hb = this.body(hero);
     e.setDir(hero.tx - e.tx, hero.ty - e.ty);
-    this.emit('anim', { unit: e, tag: def.motion ?? 'skill_sexyPose' });
+    this.emit('anim', { unit: e, tag: def.motion ?? 'skill_sexyPose', alt: def.motionAlt });
     this.emit('skillName', { key: skillId, title: active.info.skillName, sub: e.name, attr: def.attr ?? this.attrOf(e.speciesId), color: theme.main, holdSec: sec + 0.3 });
     this.emit('skillFlash', { x: eb.x, y: eb.y, attr: def.attr, color: theme.main, sec: 0.35 });
     this.emit('se', { id: 'warning', tx: e.tx, ty: e.ty });
@@ -532,7 +532,7 @@ export const choiceMethods = {
     const n = B.skills[skillId] ?? {};
     const def = SKILL_DEFS[skillId] ?? {};
     const th = this.theme(e);
-    this.emit('anim', { unit: e, tag: def.motion ?? 'skill_blowKiss' });
+    this.emit('anim', { unit: e, tag: def.motion ?? 'skill_blowKiss', alt: def.motionAlt });
     this.emit('skillName', { key: `zero:${skillId}`, title: `ゼロ距離${this.skillLabel(skillId, e)}`, sub: e.name, attr: def.attr ?? this.attrOf(e.speciesId), color: th.main, holdSec: 1.6 });
     this.emit('se', { id: def.se ?? 'temptPrelude', tx: e.tx, ty: e.ty, params: { variant: `${e.speciesId}:${skillId}` } });
     this.zeroRangeFx(e, skillId);

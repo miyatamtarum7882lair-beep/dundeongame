@@ -18,6 +18,7 @@ import { STAGE3_SKILL_DEFS } from './stage3Girls.js';
 import { STAGE4_SKILL_DEFS } from './stage4Girls.js';
 import { STAGE5_SKILL_DEFS } from './stage5Girls.js';
 import { SKILL_SE } from './skillSe.js';
+import { SKILL_MOTIONS } from './motions.js';
 
 const BASE_SKILL_DEFS = {
   normalAttack: { category: 'attack', fx: 'hit', se: 'thud' },
@@ -119,3 +120,8 @@ const BASE_SKILL_DEFS = {
 export const SKILL_DEFS = { ...BASE_SKILL_DEFS };
 // 技ごとの効果音（data/skillSe.js）
 for (const [id, se] of Object.entries(SKILL_SE)) if (SKILL_DEFS[id]) SKILL_DEFS[id] = { ...SKILL_DEFS[id], se };
+// 技の種類ごとのコマ（2026-12-08。data/motions.js の SKILL_MOTIONS）。絵がまだ無い子は、前のコマ（motionAlt）で出す
+for (const [id, motion] of Object.entries(SKILL_MOTIONS)) {
+  const def = SKILL_DEFS[id];
+  if (def && def.category === 'special') SKILL_DEFS[id] = { ...def, motion, motionAlt: def.motion ?? 'skill_signature' };
+}

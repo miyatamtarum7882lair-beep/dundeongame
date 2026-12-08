@@ -608,12 +608,14 @@ export const enemyMethods = {
 
   prepareSkill(e, skillId, ctx) {
     const def = SKILL_DEFS[skillId];
-    const motion = def.category === 'bind' ? bindTag(this.exp.hero.tx - e.tx, this.exp.hero.ty - e.ty) : def.motion ?? 'skill_sexyPose';
+    // 構え（予告）：技の予告のコマ（skill_tell。2026-12-08）。絵が無ければ、その技のコマで
+    const motion = def.category === 'bind' ? bindTag(this.exp.hero.tx - e.tx, this.exp.hero.ty - e.ty) : 'skill_tell';
+    const motionAlt = def.category === 'bind' ? undefined : def.motionAlt ?? def.motion ?? 'skill_sexyPose';
     const target = this.body(this.exp.hero);
     e.pendingSkill = { skillId, category: def.category, ctx: { ...ctx, preFlashed: true } };
     e.setDir(this.exp.hero.tx - e.tx, this.exp.hero.ty - e.ty);
     this.actedThisTurn = true;
-    this.emit('anim', { unit: e, tag: motion });
+    this.emit('anim', { unit: e, tag: motion, alt: motionAlt });
     this.emit('se', { id: def.windupSe ?? 'warning', tx: e.tx, ty: e.ty, params: { variant: `${e.speciesId}:${skillId}:windup` } });
     // 構え：敵へ光が集まり、狙われたマスに予告が出る
     const theme = this.theme(e);
@@ -818,7 +820,7 @@ export const enemyMethods = {
         : def.category === 'bind'
           ? bindTag(hero.tx - e.tx, hero.ty - e.ty)
           : def.motion ?? 'skill_sexyPose';
-      this.emit('anim', { unit: e, tag: motion });
+      this.emit('anim', { unit: e, tag: motion, alt: def.category === 'special' ? def.motionAlt : undefined });
       if (skillId === ctx?.rememberedSkillId) this.emit('log', 'rememberUse', { name: e.name, skill: skillName });
     }
     const chg = windupOnly ? null : ctx?.charge;   // 溜め（2026-11-30）：溜めの演出のあとに、いつもの光
@@ -1212,7 +1214,7 @@ export const enemyMethods = {
     else this.emit('log', 'skillMiss', { name: e.name, skill: this.skillLabel(skillId, e) });
     this.girlHook?.('skillMissed', e, skillId);   // よけられた（2026-12-01：メイド長のおしかり）
     const def = SKILL_DEFS[skillId];
-    this.emit('anim', { unit: e, tag: def.motion ?? 'skill_sexyPose' });
+    this.emit('anim', { unit: e, tag: def.motion ?? 'skill_sexyPose', alt: def.motionAlt });
     this.emit('se', { id: def.se, tx: e.tx, ty: e.ty, gain: 0.6, params: { variant: `${e.speciesId}:${skillId}` } });
     this.emit('se', { id: 'missWhoosh', tx: hero.tx, ty: hero.ty, delay: 0.2 });
     const hb = this.body(hero);

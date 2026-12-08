@@ -1,5 +1,5 @@
 // File: src/data/finalGirlDesigns.js
-// 最後のステージの女の子 23 人の見た目（2026-12-05。docs/final-girls/design.md）。ドット絵の依頼文の元（tools/final-girl-prompts.mjs）
+// 最後のステージの女の子 23 人の見た目（2026-12-05。docs/final-girls/design.md）。ドット絵の依頼文の元（tools/sprite-prompts.mjs）
 //   もとの絵：ステージ5/（コミットしない）。依頼文は、絵を見て言葉で書いた別人のデザイン（既存の作品のキャラクターに似せない）
 //   髪は緑の目印の色で描く（ゲームの中で、選んだ色に塗り替える）。髪以外に緑を使わない
 //   ポーズ：服を脱ぐ・はだける・ずらす形は使わない。ダブルピースも使わない

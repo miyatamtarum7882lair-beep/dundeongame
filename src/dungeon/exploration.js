@@ -1761,15 +1761,9 @@ export class Exploration extends Emitter {
         const dx = Math.sign(ev.tx - this.hero.tx);
         const dy = Math.sign(ev.ty - this.hero.ty);
         if (!dx && !dy) continue;
-        // 右クリック：まずその方向を向く。同じ方向にもう一度右クリックで、その向きへ攻撃（剣なら 3 マス）
-        const facing = this.faceArmed && this.hero.dir.dx === dx && this.hero.dir.dy === dy;
-        if (facing) {
-          this.buffer = { kind: 'attack', dx, dy, age: 0 };
-        } else {
-          this.hero.setDir(dx, dy);   // 向きだけ変える。ターンは進まない
-          this.combat.heroFaced?.();   // 背中を向けた（後ろを向いて♡）
-          this.faceArmed = true;
-        }
+        // 右クリック：その方向を向くだけ（2026-12-08：もう一度押しても攻撃しない。攻撃はフリック・攻撃準備）
+        this.hero.setDir(dx, dy);   // 向きだけ変える。ターンは進まない
+        this.combat.heroFaced?.();   // 背中を向けた（後ろを向いて♡）
       }
       if (ev.source === 'key') this.travel = null;   // キーを押したら、自動の歩きは止める
     }
@@ -1782,6 +1776,7 @@ export class Exploration extends Emitter {
       b.dx = clamp(b.dx + vec[0], -1, 1);
       b.dy = clamp(b.dy + vec[1], -1, 1);
       b.shift = b.shift || shift;
+      b.pointer = false;   // キーで足した：キーの 1 歩（ぶつかれば攻撃）
     } else {
       this.buffer = { kind: 'move', dx: vec[0], dy: vec[1], shift, age: 0 };
     }
@@ -1869,7 +1864,7 @@ export class Exploration extends Emitter {
       if (b.kind === 'interact') return this.doInteract();
       if (b.kind === 'attack') return this.doAttack(b.dx, b.dy, b.aimed);
       const vec = held.dx || held.dy ? held : b;   // 押したままなら、いまの押下状態を優先
-      return this.doMove(vec.dx, vec.dy, held.shift || b.shift);
+      return this.doMove(vec.dx, vec.dy, held.shift || b.shift, { noAttack: Boolean(b.pointer) && vec === b });   // クリックの 1 歩：その間に女の子が入ってきても、攻撃にしない
     }
     if ((held.dx || held.dy) && this.holdSec >= grace) {
       this.travel = null;
@@ -1898,7 +1893,7 @@ export class Exploration extends Emitter {
       return;
     }
     if (d === 1) {
-      this.buffer = { kind: 'move', dx: tx - hero.tx, dy: ty - hero.ty, shift: false, age: this.B.explore.diagonalGraceSec };
+      this.buffer = { kind: 'move', dx: tx - hero.tx, dy: ty - hero.ty, shift: false, age: this.B.explore.diagonalGraceSec, pointer: true };
       return;
     }
     if (!this.map.explored[ty * this.map.w + tx] || !this.walk(tx, ty)) return;
@@ -1949,7 +1944,7 @@ export class Exploration extends Emitter {
     const bx = hero.tx;
     const by = hero.ty;
     const before = chebyshev(bx, by, t.tx, t.ty);
-    const moved = this.doMove(best.dx, best.dy, false);
+    const moved = this.doMove(best.dx, best.dy, false, { noAttack: true });
     if (!moved || arriving) this.travel = null;
     // 2026-12-03：滑る床で、目的地を通り過ぎる → 戻る → また滑る、を繰り返していた。
     //   滑って（2 マス以上動いて）目的地から遠ざかった・同じマスに 3 度目に来た：自動の歩きは、そこで止める
@@ -2030,7 +2025,8 @@ export class Exploration extends Emitter {
   }
 
   // ---- 主人公の行動 ----
-  doMove(dx, dy, shift) {
+  // noAttack：マウス（クリック・自動の歩き）の 1 歩。行き先に敵がいても、攻撃しない（向くだけ。2026-12-08：攻撃はフリック・攻撃準備だけ）
+  doMove(dx, dy, shift, { noAttack = false } = {}) {
     if (!dx && !dy) return false;
     if (this.base) return this.baseStep(dx, dy, shift);
     const hero = this.hero;
@@ -2128,7 +2124,10 @@ export class Exploration extends Emitter {
       this.emit('merchant', other);
       return false;
     }
-    if (other && other.kind === 'enemy') return this.doAttack(dx, dy);
+    if (other && other.kind === 'enemy') {
+      if (noAttack) { if (this.travel) this.stopTravel('enemy'); return false; }
+      return this.doAttack(dx, dy);
+    }
     // 強敵の結界：主人公だけを通さない。ぶつかると叩いて、ひびを入れる（combatGimmick.js）
     if (!other && this.combat.barrierAt?.(nx, ny)) {
       if (this.travel) this.stopTravel('結界');

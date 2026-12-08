@@ -83,7 +83,7 @@ export const gimmickMethods = {
     const hero = this.exp.hero;
     const th = this.theme(e);
     e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
-    this.emit('anim', { unit: e, tag: def.motion ?? 'skill_sexyPose' });
+    this.emit('anim', { unit: e, tag: def.motion ?? 'skill_sexyPose', alt: def.motionAlt });
     this.emit('se', { id: def.se ?? 'warning', tx: e.tx, ty: e.ty });
     this.emitSkillName(e, skillId, 0.9);
     const eb = this.body(e);

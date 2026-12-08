@@ -13,7 +13,7 @@ import { SKILL_TREES } from '../src/data/skillTrees.js';
 import { ENEMY_THEMES } from '../src/data/enemyThemes.js';
 import { GIRL_METERS } from '../src/data/girlMeters.js';
 import { lineageOf } from '../src/data/lineages.js';
-import { motionsFor } from '../src/data/motions.js';
+import { motionsFor, GIRL_MOTIONS } from '../src/data/motions.js';
 import { sheetIdFor } from '../src/data/girlLooks.js';
 import { charmAttrsOf } from '../src/data/charmAttrs.js';
 import { spawnWeightsFor } from '../src/data/stages.js';
@@ -74,7 +74,7 @@ for (const id of NEW) {
   assert.equal(tree.favorite.length, 2);
   assert.ok(ENEMY_THEMES[id], `${id}：テーマ色`);
   assert.ok(lineageOf(id), `${id}：系統`);
-  assert.equal(motionsFor(id).length, 14);   // 2026-12-07：拘束（横・正面・背面）を足した
+  for (const mid of GIRL_MOTIONS) assert.ok(motionsFor(id).includes(mid), `${id}：${mid}`);   // 2026-12-08：上向きの攻撃・技の予告・技ごとのコマを足した（数は子ごとに違う）
   assert.ok(sheetIdFor(id).includes('.'), `${id}：絵（届くまでは借りる）`);
 }
 assert.equal(lineageOf('fallenSister'), 'fallen');

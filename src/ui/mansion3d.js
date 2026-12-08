@@ -17,6 +17,7 @@ import { shrineWallAt, drawShrineWall, drawToriiPersp, drawLanternPersp, drawSak
 import { libraryRoomAt, libraryWallArt, drawBookcasePersp, drawDeskPersp } from './library3d.js';
 import { bathRoomAt, bathWallArt, drawBathSteamPersp } from './bath3d.js';
 import { wallOfKindAt, cachedArt } from './room3dKit.js';
+import { manorWallArt } from './manor3d.js';
 import { chapelRoomAt, chapelWallArt, drawPewPersp, drawAltarPersp, drawConfessPersp } from './chapel3d.js';
 import { greenhouseRoomAt, greenhouseWallArt, drawPlantPersp } from './greenhouse3d.js';
 import { ballroomWallArt, drawCandelabraPersp } from './ballroom3d.js';
@@ -210,7 +211,7 @@ export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0,
   // 狐の社の中庭を囲む壁は、土塀（2026-12-03。屋敷の壁紙とは別）
   const court = shrineWallAt(exp, map, x, y);
   // 書庫は壁いっぱいの本棚、大浴場はタイルとモザイク（2026-12-03。壁の高さぶんの絵。引き伸ばさない）
-  const roomArt = court ? null : portrait ? galleryWallArt(T, WH, x, y, true) : wallOfKindAt(exp, map, 'portrait', x, y) ? galleryWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'dorm', x, y) ? dormWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'punish', x, y) ? punishWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'library', x, y) ? libraryWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'bath', x, y) ? bathWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'chapel', x, y) ? chapelWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'garden', x, y) ? gardenWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'greenhouse', x, y) ? greenhouseWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'ballroom', x, y) ? ballroomWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'music', x, y) ? musicWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'dining', x, y) ? diningWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'kitchen', x, y) ? kitchenWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'laundry', x, y) ? laundryWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'lab', x, y) ? labWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'clock', x, y) ? clockWallArt(T, WH, x, y) : null;
+  const roomArt = court ? null : portrait ? galleryWallArt(T, WH, x, y, true) : wallOfKindAt(exp, map, 'portrait', x, y) ? galleryWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'dorm', x, y) ? dormWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'punish', x, y) ? punishWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'library', x, y) ? libraryWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'bath', x, y) ? bathWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'chapel', x, y) ? chapelWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'garden', x, y) ? gardenWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'greenhouse', x, y) ? greenhouseWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'ballroom', x, y) ? ballroomWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'music', x, y) ? musicWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'dining', x, y) ? diningWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'kitchen', x, y) ? kitchenWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'laundry', x, y) ? laundryWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'lab', x, y) ? labWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'clock', x, y) ? clockWallArt(T, WH, x, y) : manorWallArt(exp, map, T, WH, x, y, torchAt(map, x, y));   // 2026-12-08：廊下・玄関ホール・客室（ui/manor3d.js）
   // 2026-12-04（軽量化）：動かない壁（社の土塀・ふつうの壁紙）の絵は、覚えておく（前は、壁ごとに毎フレーム描き直していた）
   const plain = !court && !roomArt && !map.deco[i];
   const keep = (key, fn) => cachedArt(key, T, T, (gs) => { gs.translate(-x * T, -y * T); fn(gs); });
@@ -224,8 +225,8 @@ export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0,
     const fromScratch = !roomArt && !court && !plain;
     const fA = fromScratch ? glSnap(faceAll) : faceAll;
     const cp = fromScratch && !roomArt?.cap ? glSnap(cap) : cap;
-    if (fA && cp && drawBoxGL(P, x * T - cam.x, y * T - cam.y, T, WH, { cap: cp, face: southOpen ? fA : null, sideColor: '#2a1024', sideImg: fA, showW: !wallAt(-1, 0), showE: !wallAt(1, 0), showS: southOpen, lit: true }, { alpha: al, dim: dim ? 0.5 : 0 })) {
-      if (southOpen && torchAt(map, x, y) && !court) {
+    if (fA && cp && drawBoxGL(P, x * T - cam.x, y * T - cam.y, T, WH, { cap: cp, face: southOpen ? fA : null, sideColor: '#2a1024', sideImg: roomArt?.side ?? fA, showW: !wallAt(-1, 0), showE: !wallAt(1, 0), showS: southOpen, lit: true }, { alpha: al, dim: dim ? 0.5 : 0 })) {
+      if (southOpen && torchAt(map, x, y) && !court && !roomArt?.noTorch) {
         const dc = dim ? SHADE01(0.5) : [1, 1, 1];
         glSconce(P.ground(x * T + T / 2 - cam.x, (y + 1) * T - cam.y, Math.min(WH * 0.55, 104)), time, x * 31 + y, true, [dc[0], dc[1], dc[2], al]);
       }
@@ -235,7 +236,7 @@ export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0,
   g.save();
   // 透ける壁（主人公の手前）：明るい壁（大浴場の大理石）は、薄くしても目立つので、もっと薄く（2026-12-03）
   if (alpha < 1) g.globalAlpha = roomArt?.bright ? alpha * alpha * 0.5 : alpha;
-  drawBox(g, P, x * T - cam.x, y * T - cam.y, T, WH, { cap, face, sideColor: '#2a1024', sideImg: faceAll, showW: !wallAt(-1, 0), showE: !wallAt(1, 0), showS: southOpen, lit: true });
+  drawBox(g, P, x * T - cam.x, y * T - cam.y, T, WH, { cap, face, sideColor: '#2a1024', sideImg: roomArt?.side ?? faceAll, showW: !wallAt(-1, 0), showE: !wallAt(1, 0), showS: southOpen, lit: true });
   // 三本の枝の燭台（2026-12-03）：ところどころの壁に。明かり（dungeonView の明かりの地図）の元
   if (portrait && southOpen) {
     // 構えている（投げキッスの前）：片目をつむって、手のひらを差し出す。額のまわりが桃色に光る
@@ -268,7 +269,7 @@ export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0,
       g.fillRect(bl.x + 2 * bl.s, bl.y, br.x - bl.x - 2 * bl.s, 3 * bl.s);
     }
   }
-  if (southOpen && torchAt(map, x, y) && !portrait && !court) {
+  if (southOpen && torchAt(map, x, y) && !portrait && !court && !roomArt?.noTorch) {
     const f = P.ground(x * T + T / 2 - cam.x, (y + 1) * T - cam.y, Math.min(WH * 0.55, 104));
     g.save();
     g.translate(f.x, f.y);

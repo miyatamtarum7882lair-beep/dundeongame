@@ -226,9 +226,28 @@ export function drawDistrictWall(g, T, x, y, deco, face, terrain, time) {
       under('#5a1233', '#53102f');
       g.fillStyle = '#b8902f';
       g.fillRect(px + 1, py + 6, T - 2, T - 12);
-      g.fillStyle = '#1f6b44';
-      g.fillRect(px + 4, py + 9, T - 8, T - 18);
-      if (hash(x, y, 7) < 0.4) { g.fillStyle = '#ffffff'; g.fillRect(px + 10, py + 14, 7, 10); g.fillStyle = '#ff4f7a'; g.fillRect(px + 22, py + 18, 6, 6); }
+      // 2026-12-08：ラシャの毛並み・金の線・ハートの賭けの輪・カードとチップの山
+      {
+        const fx = px + 4; const fy = py + 9; const fw = T - 8; const fh = T - 18;
+        const gr = g.createRadialGradient(fx + fw / 2, fy + fh / 2, 2, fx + fw / 2, fy + fh / 2, fw * 0.7);
+        gr.addColorStop(0, '#2a8a58'); gr.addColorStop(1, '#17563a');
+        g.fillStyle = gr; g.fillRect(fx, fy, fw, fh);
+        g.strokeStyle = 'rgba(255,230,160,0.55)'; g.lineWidth = 1; g.strokeRect(fx + 3, fy + 3, fw - 6, fh - 6);
+        const cx = fx + fw / 2; const cy = fy + fh / 2;
+        g.strokeStyle = 'rgba(255,230,160,0.7)'; g.beginPath(); g.arc(cx, cy, 8, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = 'rgba(255,111,174,0.75)'; g.beginPath(); g.moveTo(cx, cy + 5); g.bezierCurveTo(cx - 7, cy, cx - 4, cy - 6, cx, cy - 2.5); g.bezierCurveTo(cx + 4, cy - 6, cx + 7, cy, cx, cy + 5); g.fill();
+        const v = hash(x, y, 7);
+        if (v < 0.5) {   // 伏せたカード 2 枚
+          g.fillStyle = '#ffffff'; g.fillRect(fx + 5, fy + 6, 8, 11); g.fillRect(fx + 9, fy + 8, 8, 11);
+          g.fillStyle = '#c8285a'; g.fillRect(fx + 10, fy + 9, 6, 9);
+          g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillRect(fx + 12, fy + 12, 2, 3);
+        }
+        if (v > 0.3) {   // チップの山（2 つ）
+          for (const [ox, n, c] of [[fw - 12, 3, '#ff3d7f'], [fw - 22, 2, '#ffd36b']]) {
+            for (let k = 0; k < n; k++) { g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(fx + ox + 1, fy + fh - 8 - k * 2 + 1, 4, 2.5, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = c; g.beginPath(); g.ellipse(fx + ox, fy + fh - 8 - k * 2, 4, 2.5, 0, 0, Math.PI * 2); g.fill(); }
+          }
+        }
+      }
       return true;
     }
     case DECO.BARREL: {

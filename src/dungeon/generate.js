@@ -1,7 +1,7 @@
 // File: src/dungeon/generate.js
 // 部屋と通路のダンジョン生成。同じ seed と floor なら、必ず同じ階になる。
 // 複数の敵に囲まれやすいよう、大広間・広めの部屋・幅2〜3マスの通路で作る。敵は数体ずつの群れで置く。
-import { buildMansion } from './mansionRooms.js';
+import { buildMansion, mansionFloorDecor } from './mansionRooms.js';
 import { buildCastle, castleMix, castlePropsAfterRelief } from './castleRooms.js';
 import { CASTLE_CAST, CASTLE_CAST_CFG } from '../data/castleCast.js';
 import { CASTLE_MAPS } from '../data/castleMaps.js';
@@ -963,6 +963,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
     for (const sh of stairHalls) stairHallHeights({ w, h, tiles, deco, height: castleHeight, meta: stairMeta, tallMask, sh });
   }
   // 落とし穴（上の階）：吹き抜けのまわりの回廊と、廊下に。半分は隠れている
+  if (mansion) mansion.decor = mansionFloorDecor({ w, h, tiles, deco, height: relief?.height ?? mansion.height ?? null, mansion });   // 屋敷の廊下の絨毯・戸口・高窓・敷物（2026-12-08。ui/manor3d.js）
   if (variant?.id === 'gate') hedgeGaps({ w, h, tiles, deco, rnd });   // 城門前：生け垣のすき間から、向こうが少し見える
   return { openDeco: brothel ? CASTLE_OPEN_DECO : null, castleLevel, castleAtrium: atrium, castleHalls: stairHalls, tallMask, w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, district: district1, mansion, brothel, height: castleHeight ?? relief?.height ?? mansion?.height ?? null, relief, stairMeta: stairMeta?.size ? stairMeta : null,
     terrain, cells: [...prisonCells, ...(relief?.basement?.cells ?? [])],   // 地下室の牢も（2026-12-02）

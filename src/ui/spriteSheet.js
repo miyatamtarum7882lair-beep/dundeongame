@@ -122,11 +122,18 @@ export function spriteScale(sheet) {
   return sheet?.meta?.scale ?? 1;
 }
 
-export function drawFrame(g, sheet, frame, feetX, feetY, { flip = false, jiggle = null } = {}) {
+//   size（2026-12-08）：身長の倍率（data/spriteBody.js）。足元はそのままで、上へ伸び縮みする
+//   padTop（2026-12-08。JSON）：耳・角・羽のために、コマの上に足した余白（シートの画素）。体は、その下の frameH − padTop の中
+export function bodyTop(sheet) {
+  return sheet?.meta?.padTop ?? 0;
+}
+
+export function drawFrame(g, sheet, frame, feetX, feetY, { flip = false, jiggle = null, size = 1 } = {}) {
   const { frameW, frameH } = sheet.meta;
-  const s = spriteScale(sheet);
+  const s = spriteScale(sheet) / size;
   const W = frameW / s;
   const H = frameH / s;
+  const pad = bodyTop(sheet);
   const top = feetY - H;
   g.save();
   if (s !== 1) {
@@ -139,7 +146,7 @@ export function drawFrame(g, sheet, frame, feetX, feetY, { flip = false, jiggle 
   const sx = frame * frameW;
   // 揺れ（2026-11-30）：jiggle = { d（px）, band: [上, 真ん中, 下]（絵の高さの割合） }。帯の真ん中の線を d だけ上下させて、上下の帯を伸び縮みさせる（すき間はできない）
   if (jiggle && Math.abs(jiggle.d) > 0.05) {
-    const [a, m, b] = jiggle.band.map((k) => Math.round(frameH * k));
+    const [a, m, b] = jiggle.band.map((k) => Math.round(pad + (frameH - pad) * k));   // 帯は、体の高さの割合（上の余白を除く）
     const d = Math.max(-(m - a) + 1, Math.min(b - m - 1, jiggle.d * s));   // シートの画素で
     const segs = [[0, a, 0, a], [a, m - a, a, m - a + d], [m, b - m, m + d, b - m - d], [b, frameH - b, b, frameH - b]];
     for (const [sy, sh, dy, dh] of segs) if (sh > 0 && dh > 0) g.drawImage(sheet.image, sx, sy, frameW, sh, x0, top + dy / s, W, dh / s);

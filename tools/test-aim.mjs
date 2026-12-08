@@ -87,6 +87,29 @@ assert.equal(dir8(0, 0), null);
   t.exp.handleEvents([{ action: 'skill', skillId: 'whirl', dir: { dx: -1, dy: 0 } }], true);
   assert.deepEqual(t.exp.buffer?.dir, { dx: -1, dy: 0 }, 'スキルは、選んだ向きを持つ');
 }
+// ---- クリックの 1 歩・自動の歩き・右クリック：女の子が隣にいても、攻撃にならない（2026-12-08） ----
+{
+  const t = setup('sword');
+  const hp0 = 1e9;
+  // 隣の空きマスをクリック → その間に女の子が入ってきた
+  t.exp.clickTile(t.hero.tx + 1, t.hero.ty);
+  assert.equal(t.exp.buffer?.kind, 'move');
+  const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 1, t.hero.ty, 30);
+  e.hp = e.maxHp = hp0;
+  const b = t.exp.buffer; t.exp.buffer = null;
+  const acted = t.exp.doMove(b.dx, b.dy, false, { noAttack: Boolean(b.pointer) });
+  assert.equal(acted, false, 'クリックの 1 歩は、攻撃にならない');
+  assert.equal(e.hp, hp0, '女の子は叩かれない');
+  // キーの 1 歩は、これまでどおり（ぶつかれば攻撃）
+  assert.equal(t.exp.doMove(1, 0, false), true, 'キーでぶつかると攻撃');
+  // 右クリックを同じ向きへ 2 回：向くだけ
+  const t2 = setup('sword');
+  const e2 = t2.exp.spawnEnemy('kissDevil', t2.hero.tx, t2.hero.ty - 1, 30);
+  t2.exp.handleEvents([{ action: 'faceTile', tx: e2.tx, ty: e2.ty }], true);
+  t2.exp.handleEvents([{ action: 'faceTile', tx: e2.tx, ty: e2.ty }], true);
+  assert.notEqual(t2.exp.buffer?.kind, 'attack', '右クリック 2 回でも、攻撃しない');
+  assert.deepEqual([t2.hero.dir.dx, t2.hero.dir.dy], [0, -1]);
+}
 // ---- 空振り：敵がいなくても攻撃できる（ターンを使う・振る音） ----
 for (const w of ['sword', 'spear', 'fist', 'bow', 'staff']) {
   const t = setup(w);

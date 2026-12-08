@@ -32,6 +32,7 @@ export class SpriteActor {
     this.jiggleK = 0;
     this.jiggleBand = [0.33, 0.42, 0.5];
     this.jig = null;
+    this.heightK = 1;          // 身長の倍率（2026-12-08。data/spriteBody.js）
     this.idleTag = 'idle';     // 止まっているときの絵（2026-12-04：仲間の穢れで idle_k2・idle_k4 に。絵が無ければ idle）
   }
 
@@ -97,7 +98,9 @@ export class SpriteActor {
 
   playAttack() {
     const side = this.facing === 'left' || this.facing === 'right';
-    this.play(side ? 'attack_side' : this.facing === 'down' ? 'attack_down' : 'attack_up');
+    const tag = side ? 'attack_side' : this.facing === 'down' ? 'attack_down' : 'attack_up';
+    // 上向きの攻撃の絵がまだ無い子は、下向きの攻撃で（2026-12-08）
+    this.play(tag === 'attack_up' && this.sheet && !this.sheet.meta.tags.attack_up && this.sheet.meta.tags.attack_down ? 'attack_down' : tag);
   }
 
   update(dt) {
@@ -188,7 +191,7 @@ export class SpriteActor {
     }
 
     const d = this.jiggleNow();
-    drawFrame(g, sheet, frame, fx + offX, fy + offY, { flip, jiggle: d ? { d, band: this.jiggleBand } : null });
+    drawFrame(g, sheet, frame, fx + offX, fy + offY, { flip, jiggle: d ? { d, band: this.jiggleBand } : null, size: this.heightK });
   }
 
   // 高解像度層（gHires）に描く。名前と、いま再生中のモーション名

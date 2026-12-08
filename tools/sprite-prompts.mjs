@@ -1,0 +1,227 @@
+// File: tools/sprite-prompts.mjs
+// 全キャラのドット絵の依頼文を作る（2026-12-08。全員の絵を刷新するための版）。
+//   女の子 77 人（ステージ 1〜4：girlSpriteDesigns.js／最後のステージ：finalGirlDesigns.js／堕ちた仲間：companionDesigns.js）、
+//   仲間 3 人、主人公・冒険者の男 9 人・行商ちゃん（castDesigns.js）。
+//   全員共通の決まり（同じタッチ・3.5頭身・むちむち・困り眉・胸の強調・髪型の見直し）は src/data/spriteStyle.js。
+//   拘束（bind_*・bound）は、参考パック（npm run sprite -- pack <ID> <モーション>）で別に作るので、ここには入れない。
+//
+//   node tools/sprite-prompts.mjs           → docs/girls/prompts/<stage1〜4|final|companions|cast>/<ID>.md と README.md を書き直す
+//   npm run sprite -- prompt <ID> <モーション> → 1 つだけ画面に出す（build-sprite.mjs から spritePrompt を呼ぶ）
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { LEGACY_DESIGNS } from '../src/data/girlSpriteDesigns.js';
+import { FINAL_DESIGNS, FINAL_WALK } from '../src/data/finalGirlDesigns.js';
+import { COMPANION_DESIGNS, COMPANION_DESIGN_PARTS as CP } from '../src/data/companionDesigns.js';
+import { CAST_DESIGNS } from '../src/data/castDesigns.js';
+import { ENEMIES } from '../src/data/enemies.js';
+import { MOTIONS_BY_ID, motionsFor, SPRITE_SOURCES } from '../src/data/motions.js';
+import { canvasSpec, FEET_LINE_PCT } from '../src/data/characterDesigns.js';
+import * as S from '../src/data/spriteStyle.js';
+
+const ENEMY_BY_ID = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));
+
+/** キャラの種類と、見た目の元 */
+export function spriteEntry(id) {
+  if (LEGACY_DESIGNS[id]) return { kind: 'girl', group: `stage${LEGACY_DESIGNS[id].stage}`, d: LEGACY_DESIGNS[id] };
+  if (FINAL_DESIGNS[id]) return { kind: 'girl', group: 'final', d: FINAL_DESIGNS[id] };
+  if (COMPANION_DESIGNS[id]) {
+    const d = COMPANION_DESIGNS[id];
+    return { kind: d.kind === 'fallen' ? 'fallen' : 'companion', group: 'companions', d };
+  }
+  if (CAST_DESIGNS[id]) {
+    const d = CAST_DESIGNS[id];
+    return { kind: d.sex === 'man' ? 'man' : 'castGirl', group: 'cast', d };
+  }
+  return null;
+}
+
+/** 依頼文を作るコマ（拘束は別に作るので除く） */
+export function promptMotions(id) {
+  return motionsFor(id).filter((mid) => MOTIONS_BY_ID[mid] && !S.isBindMotion(mid));
+}
+
+const attrOf = (id) => ENEMY_BY_ID[id]?.attr ?? (COMPANION_DESIGNS[id] ? 'bust' : 'all');
+const hairOf = (id, d) => (d.hair && typeof d.hair === 'object' ? S.revisedHair(id, d.hair) : null);
+const hairDir = (id, d, style) => hairOf(id, d)?.[style]?.id ?? style;   // 絵の置き場所（girlLooks.js の髪型 ID）
+
+function posesOf(id, entry, mid) {
+  const { d, kind } = entry;
+  const own = d.poses?.[mid];
+  if (own) return own.map(S.fixLook);
+  if (kind === 'companion' && CP.COMPANION_POSES[mid]) return CP.COMPANION_POSES[mid];
+  if (kind === 'fallen' && CP.FALLEN_POSES[mid]) return CP.FALLEN_POSES[mid].map(S.fixLook);
+  if (kind !== 'man' && FINAL_WALK[mid]) return FINAL_WALK[mid];
+  if (mid === 'attack_up' && kind !== 'man') return S.ATTACK_UP_POSES[attrOf(id)] ?? S.ATTACK_UP_POSES.all;
+  if (mid === 'skill_tell') return S.SKILL_TELL_POSES[attrOf(id)] ?? S.SKILL_TELL_POSES.all;
+  return MOTIONS_BY_ID[mid].poses.map(S.fixLook);
+}
+
+function characterLines(id, entry, style) {
+  const { d, kind } = entry;
+  const L = ['', '【キャラクター】', `- ${S.fixLook(d.who)}`];
+  if (d.charm) L.push(`- ${S.fixLook(d.charm)}`);
+  if (d.eyes) L.push(`- ${d.eyes}`);
+  if (kind === 'man') {
+    L.push(...d.look.map(S.fixOutfit));
+  } else {
+    if (kind === 'castGirl') L.push(`- 髪: ${d.hair}`);
+    else L.push(`- 髪: ${hairOf(id, d)[style].text}`, ...S.HAIR_KEY);
+    L.push(...(d.extra ?? []).map((x) => `- ${S.fixLook(x)}`), ...d.look.map(S.fixOutfit));
+    const emph = d.emphasis ? d.emphasis.map((k) => S.EMPHASIS[k]) : S.emphasisLines(id, ENEMY_BY_ID[id]);
+    L.push(...emph);
+    if (S.MEAN_GIRLS.has(id) || kind === 'castGirl') L.push(S.MEAN_BROWS);
+  }
+  L.push(`- 描かない物: ${Array.isArray(d.none) ? d.none.join('、') : d.none}`);
+  if (d.cover) L.push(`- ${d.cover}`);
+  L.push('- 左右対称に近いデザインにする（反転して使うため）。');
+  return L;
+}
+
+/** 1 モーションの依頼文（style：髪型 a / b。b は「髪だけ描き変える」の文を別に使う） */
+export function spritePrompt(id, mid, style = 'a') {
+  const entry = spriteEntry(id);
+  if (!entry) throw new Error(`依頼文の元がありません：${id}`);
+  const m = MOTIONS_BY_ID[mid];
+  if (!m) throw new Error(`モーションがありません：${mid}`);
+  const { d, kind } = entry;
+  const spec = canvasSpec(m.draw);
+  const L = ['【共通の指示】', '- 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。',
+    '- オリジナルキャラクター。既存の作品のキャラクターに似せない。'];
+  if (kind === 'fallen' && mid === 'idle') {
+    L.push(`- 添付の参考画像は、堕ちる前の${COMPANION_DESIGNS[d.base].name}の立ち姿のドット絵。同じ顔・同じ髪型・同じドットの粗さ・同じ頭身・同じ頭の大きさで、下の【キャラクター】の姿（淫魔に堕ちた姿）に描き変える。`);
+  } else if (mid !== 'idle') {
+    L.push('- 添付の立ち姿のドット絵と、まったく同じキャラクター・同じ配色・同じドットの粗さ・同じ頭身・同じ頭の大きさと肩幅で描く。');
+  } else {
+    L.push('- 添付の「絵柄の見本」があれば、その絵とまったく同じタッチ（ドットの粗さ・輪郭線・陰影の段数・目の描き方・頭身）で描く。見本のキャラの服や髪はまねしない。');
+  }
+  L.push('', '【背景】', ...S.STYLE_BACKGROUND, '', '【絵柄】', ...S.STYLE_PIXEL,
+    ...(kind === 'man' ? S.BODY_MAN : kind === 'fallen' ? [...S.BODY_GIRL, ...S.BODY_FALLEN_EXTRA] : S.BODY_GIRL),
+    ...characterLines(id, entry, style),
+    '', '【レイアウト】', `- 画像サイズ: ${spec.shape}。`);
+  // 2026-12-08：耳・羽のある子が小さく描かれないように（身長は頭のてっぺんまで。飾りは数えない）
+  const heightRule = '- 身長は、足元から頭のてっぺん（髪の上）までで測る。うさぎ・猫・狐の耳、角、羽、カチューシャ、帽子、浮いた輪は身長に数えず、その上・横にはみ出してよい（画像の端には触れない）。耳や羽があっても、体を小さくしない。羽は体の幅の1.5倍まで。';
+  if (m.draw === 1) {
+    L.push(`- キャラは1体だけ。左右の中央に置く。立った場合の身長が画像の高さの${spec.heightPct}%になる大きさ（しゃがむ・座る・倒れるときは、実際は低くなる）。`, heightRule,
+      `- 足元は、画像の下端から${FEET_LINE_PCT}%の高さ。キャラは画像の端に触れない。`);
+  } else {
+    L.push(`- 同じキャラ1体を、${m.draw}回、横一列に等間隔で並べる（左から順）。身長は画像の高さの${spec.heightPct}%。`, heightRule,
+      `- 足元は全コマ、画像の下端から${FEET_LINE_PCT}%の高さの同じ水平線上にそろえる。`,
+      '- コマとコマの間に、キャラの幅の半分以上の余白を空ける。キャラは画像の端に触れない。');
+  }
+  L.push('', '【ポーズ】');
+  if (S.BACK_MOTIONS.has(mid)) L.push('- 向き: 背面（後ろ姿）。髪型の後ろ姿をはっきり描く。', ...(d.back ? [`  （後ろ姿で見える物: ${d.back}）`] : []));
+  else if (S.SIDE_MOTIONS.has(mid)) L.push('- 向き: 右向き（真横）。体のラインが横からはっきり分かるようにする（胸とお尻の丸みの輪郭）。');
+  else if (m.draw === 4) L.push('- 向き: 正面。繰り返し再生するので、1コマ目と4コマ目は近い形にする。');
+  else if (mid.startsWith('gesture_')) L.push('- 向き: 正面。1コマ目→2コマ目→1コマ目と戻して再生するので、なめらかにつながる形にする。');
+  else L.push('- 向き: 正面（こちら向き）。体を斜めにしない。');
+  const poses = posesOf(id, entry, mid);
+  if (m.draw === 1) L.push(`- ${poses[0]}`);
+  else poses.slice(0, m.draw).forEach((p, i) => L.push(`  ${i + 1}コマ目: ${p}`));
+  if (kind !== 'man') L.push(S.NO_UNDRESS);
+  L.push(S.EFFECT_NOTE);
+  return L.join('\n');
+}
+
+/** 2 つ目の髪型：1 つ目の同じポーズの絵を添付して、髪だけ描き変える */
+export function spriteStyle2Prompt(id) {
+  const { d } = spriteEntry(id);
+  return ['【共通の指示】',
+    '- 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。',
+    '- 添付のドット絵と、まったく同じキャラクター・同じポーズ・同じ配色・同じドットの粗さ・同じ頭身（3.5頭身）で描く。',
+    '- 髪型だけを、次のものに変える。体の大きさ・位置・足元の高さ・頭の位置・顔・服・コマの数と並びは、添付の絵から1ドットも変えない。',
+    ...S.STYLE_BACKGROUND,
+    '- アンチエイリアス・ぼかし・グラデーション・半透明は使わない。',
+    '', '【新しい髪型】', `- 髪: ${hairOf(id, d).b.text}`, ...S.HAIR_KEY,
+    '- 後ろ姿・横向きのコマでは、この髪型の後ろ・横から見た形を描く。'].join('\n');
+}
+
+/** 保存先（work/ からの相対） */
+export function saveDir(id, style = 'a') {
+  const entry = spriteEntry(id);
+  if (!entry || entry.kind === 'man' || entry.kind === 'castGirl') return SPRITE_SOURCES[id] ?? id;
+  return `${id}/${hairDir(id, entry.d, style)}`;
+}
+
+const GROUP_TITLE = {
+  stage1: 'ステージ 1 の女の子', stage2: 'ステージ 2 の女の子', stage3: 'ステージ 3 の女の子', stage4: 'ステージ 4 の女の子',
+  final: '最後のステージの女の子', companions: '仲間と、堕ちた仲間', cast: '主人公・冒険者・行商ちゃん'
+};
+
+function doc(id) {
+  const entry = spriteEntry(id);
+  const { d, kind } = entry;
+  const mids = promptMotions(id);
+  const total = mids.reduce((a, mid) => a + MOTIONS_BY_ID[mid].draw, 0);
+  const twoStyles = Boolean(hairOf(id, d));
+  const extra = mids.filter((mid) => MOTIONS_BY_ID[mid].optional && /^skill_(breath|stomp|hip|kiss|cast|clone|carry)$/.test(mid));
+  const L = [`# ドット絵の依頼文：${d.name}（${id}）`, '',
+    `\`node tools/sprite-prompts.mjs\` で作り直せる（全員共通の決まり：\`src/data/spriteStyle.js\`）。**3.5頭身**・全 ${mids.length} 種類 ${total} コマ${twoStyles ? '・髪型 2 つ' : ''}。拘束のコマは、参考パック（\`npm run sprite -- pack ${id} bind_side\` など）で別に作る。`, ''];
+  if (extra.length) L.push(`この子の技に合わせて足したコマ：${extra.map((mid) => `${MOTIONS_BY_ID[mid].label}（${mid}）`).join('・')}。無くてもゲームは動く（前のコマで代わりに見せる）。`, '');
+  L.push('## 使い方', '');
+  const first = kind === 'fallen'
+    ? `最初に待機（idle）を作る。そのときは、堕ちる前の${COMPANION_DESIGNS[d.base].name}の待機の絵（\`work/${saveDir(d.base)}/idle.png\`）を添付する。2 枚目からは、できた待機の絵を添付する。`
+    : '最初に待機（idle）を作る。全員のタッチをそろえるため、できればすでに描き直した子の待機の絵を「絵柄の見本」として添付する（`work/_style/` に置いておく）。2 枚目からは、毎回その子の待機の絵を添付する。';
+  if (twoStyles) {
+    const h = hairOf(id, d);
+    L.push(`1. **1 つ目の髪型（${h.a.label}）**から作る。下の文を、1 回に 1 つずつ ChatGPT に貼る。`, `   - ${first}`, `   - 保存先：\`work/${saveDir(id, 'a')}/<ファイル名>\``,
+      `2. **2 つ目の髪型（${h.b.label}）**は、1 つ目の同じポーズの絵を添付して、髪だけ描き変えてもらう。`, `   - 保存先：\`work/${saveDir(id, 'b')}/<ファイル名>\``);
+  } else {
+    L.push('1. 下の文を、1 回に 1 つずつ ChatGPT に貼る。', `   - ${first}`, `   - 保存先：\`work/${saveDir(id)}/<ファイル名>\``);
+  }
+  L.push('3. 横に並べたコマが崩れたら、1 コマずつ縦長の画像で頼み、`walk_side_1.png` `walk_side_2.png` …の名前で保存する。',
+    '4. 大きい絵のまま入れてよい（高さ 300px 前後がいちばんきれいに縮む）。',
+    '5. 待機の絵ができたら、まず**3.5頭身に見えるか・ほかの子と並べて同じタッチか**を確かめる。頭が大きく見えたら「頭を少し小さく、頭の高さは身長の28%」と足す。');
+  if (kind !== 'man') L.push('6. 体が細く見えたら「太ももとお尻をもっとむっちり、腰はもっと細く」と足す。眉がつり上がったら「眉を下げて困り眉に」と足す。');
+  L.push(`7. そろったら \`npm run sprite -- build ${id}\`。`, '', '---', '');
+  if (twoStyles) L.push(`## 1 つ目の髪型：${hairOf(id, d).a.label}`, '');
+  mids.forEach((mid, i) => {
+    const m = MOTIONS_BY_ID[mid];
+    const att = mid === 'idle' ? (kind === 'fallen' ? `※堕ちる前の${COMPANION_DESIGNS[d.base].name}の待機の絵を添付` : '※絵柄の見本があれば添付') : '※待機の絵を添付';
+    L.push(`### ${i + 1}. ${m.label} ${mid}（${m.draw}コマ・${S.dirShort(mid)}${m.optional ? '・任意' : ''}）→ \`${mid}.png\`　${att}`, '', '```', spritePrompt(id, mid), '```', '');
+  });
+  if (twoStyles) {
+    L.push(`## 2 つ目の髪型：${hairOf(id, d).b.label}`, '',
+      `1 つ目の髪型の**同じポーズの絵**を添付して、次の文を貼る（${mids.length} 回。ファイル名は 1 つ目と同じ）。`, '',
+      '```', spriteStyle2Prompt(id), '```', '');
+  }
+  return { text: L.join('\n'), total: total * (twoStyles ? 2 : 1), kinds: mids.length };
+}
+
+export function allSpriteIds() {
+  return [...Object.keys(LEGACY_DESIGNS), ...Object.keys(FINAL_DESIGNS), ...Object.keys(COMPANION_DESIGNS), ...Object.keys(CAST_DESIGNS)];
+}
+
+function writeAll() {
+  const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'girls', 'prompts');
+  const groups = {};
+  let all = 0;
+  for (const id of allSpriteIds()) {
+    const entry = spriteEntry(id);
+    const dir = path.join(root, entry.group);
+    fs.mkdirSync(dir, { recursive: true });
+    const r = doc(id);
+    fs.writeFileSync(path.join(dir, `${id}.md`), r.text);
+    all += r.total;
+    (groups[entry.group] ??= []).push(`- [${entry.d.name}（${id}）](${entry.group}/${id}.md)：${r.kinds} 種類 ${r.total} コマ`);
+  }
+  const readme = ['# ドット絵の依頼文（全キャラ）', '',
+    '2026-12-08 に全員分を作り直した。`node tools/sprite-prompts.mjs` で作り直せる。1 つだけ見るときは `npm run sprite -- prompt <ID> <モーション>`。', '',
+    '## 全員共通の決まり（src/data/spriteStyle.js）', '',
+    '- **同じタッチ・同じ等身**：全員 3.5頭身（頭は身長の 28%）、同じ頭の大きさ・肩幅。輪郭は暗い色の 1 ドット、陰影は 3 段、目の描き方と肌の色も全員同じ。',
+    '  - 最初の 1 人の待機の絵ができたら `work/_style/` に置き、ほかの子の待機を頼むときに「絵柄の見本」として添付すると、タッチがそろう。',
+    '- **女の子はむちむちに**：太ももは触れ合うくらい太く、お尻は丸く大きく、腰は細く。服は体に沿わせて、体のラインが見えるように（体の前を隠すマント・ローブにしない）。',
+    '- **上から目線をやめる**：見下ろす・あごを上げる顔は使わない（文も置き換えた）。意地悪・強気な子は、困り眉。',
+    '- **胸の大きい子を強調**：胸がいちばんの魅力の子は爆乳で、歩き・攻撃のコマで胸がゆれる。ほかに胸も魅力の子は「胸も大きい」。',
+    '- **髪型**：くせ毛・ウェーブを減らし、前髪あり・ストレートを増やした（`HAIR_REVISIONS`。絵の置き場所の名前は前のまま）。',
+    '- **コマを足した**：全員に「上向きの攻撃（attack_up）」と「技の予告（skill_tell）」。技に合わせて、吐息・踏みつけ・お尻・キス・魔法・分身・運ぶのコマを、その技を持つ子だけに（`src/data/motions.js` の `SKILL_MOTIONS`）。絵が無いあいだは、前のコマで代わりに見せる。',
+    '- **耳・羽・帽子は身長に数えない**：依頼文で「身長は頭のてっぺんまで」と頼む。組み込み（npm run sprite -- build）は、緑の髪のてっぺんから足元までを体の高さとして大きさを決め、耳・羽のぶんはコマを上・横へ広げる（体は小さくならない）。帽子・ヴェールで髪が隠れる子は `src/data/spriteBody.js` の HEAD_COVER、緑の髪でない子は ORNAMENT_TOP。',
+    '- **身長の差はゲームで付ける**：依頼は全員同じ身長。子ごとの倍率（0.94〜1.06）は `src/data/spriteBody.js` の HEIGHT_K（足元はそのまま、等身も崩れない）。',
+    '- **拘束は別**：bind_side・bind_down・bind_up・bound は、参考パック（`npm run sprite -- pack <ID> <モーション>`）で作る。ここの依頼文には入れていない。', ''];
+  for (const [g, rows] of Object.entries(groups)) readme.push(`## ${GROUP_TITLE[g] ?? g}`, '', ...rows, '');
+  readme.push(`合計 ${all} コマ（髪型 2 つの子は、2 つ目は 1 つ目の絵の髪を描き変えるだけ）。`, '');
+  fs.writeFileSync(path.join(root, 'README.md'), readme.join('\n'));
+  console.log(`docs/girls/prompts/ に ${allSpriteIds().length} 人分を書きました（合計 ${all} コマ）`);
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) writeAll();

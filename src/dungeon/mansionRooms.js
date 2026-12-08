@@ -368,3 +368,64 @@ function addElevation({ w, h, tiles, deco, rooms, start }) {
   }
   return { height: any ? height : null, perch };
 }
+
+/**
+ * 床と壁の飾り（2026-12-08。ui/manor3d.js が描く）。地図ができあがったあと（階段・地下室のあと）に呼ぶ
+ *   runner：廊下の絨毯（1：廊下のマス。絵は、となりが壁の辺だけ、床の板を少し見せて金の線）
+ *   sill：部屋の戸口の真鍮の敷居（廊下側のマス。ビット 1 北・2 南・4 西・8 東 に部屋）
+ *   windows：外の壁（北が地図のはしまで壁）の、カーテンの掛かった高窓。moon：窓の手前の床の月明かり（3 → 1）
+ *   rugs：玄関ホール・客室の敷物（部屋の内側）
+ *   部屋をまるごと広げた階（theme）では、廊下も、その部屋の床と壁なので、廊下の絨毯・窓は付けない（客室・ホールの中だけ）
+ */
+export function mansionFloorDecor({ w, h, tiles, deco, height, mansion }) {
+  const at = (x, y) => y * w + x;
+  const K = mansion.kindMap;
+  const theme = mansion.theme && MANSION_ROOM_BY_ID[mansion.theme] ? mansion.theme : null;
+  const PLAIN = new Set(['hall', 'guest'].map((id) => MANSION_ROOM_BY_ID[id].index));
+  const floor = (x, y) => x >= 0 && y >= 0 && x < w && y < h && tiles[at(x, y)] !== TILE.WALL;
+  const flat = (x, y) => floor(x, y) && !(height?.[at(x, y)]) && (deco[at(x, y)] === DECO.NONE || deco[at(x, y)] === DECO.BOOKS);
+  const runner = new Uint8Array(w * h);
+  const sill = new Uint8Array(w * h);
+  if (!theme) {
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      if (K[at(x, y)] || !flat(x, y)) continue;
+      runner[at(x, y)] = 1;
+    }
+  }
+  // 戸口：廊下のマスのとなりが部屋（どの部屋でも）
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    if (K[at(x, y)] || !floor(x, y)) continue;
+    let b = 0;
+    if (floor(x, y - 1) && K[at(x, y - 1)]) b |= 1;
+    if (floor(x, y + 1) && K[at(x, y + 1)]) b |= 2;
+    if (floor(x - 1, y) && K[at(x - 1, y)]) b |= 4;
+    if (floor(x + 1, y) && K[at(x + 1, y)]) b |= 8;
+    sill[at(x, y)] = b;
+  }
+  // 外の高窓と月明かり：手前の床が、ふつうの廊下（theme の無い階）か、玄関ホール・客室
+  const windows = new Set();
+  const moon = new Uint8Array(w * h);
+  const plainFloor = (x, y) => floor(x, y) && (K[at(x, y)] ? PLAIN.has(K[at(x, y)]) : !theme);
+  for (let y = 1; y < h - 1; y++) for (let x = 2; x < w - 2; x++) {
+    if (tiles[at(x, y)] !== TILE.WALL || deco[at(x, y)] || !plainFloor(x, y + 1)) continue;
+    let outer = true;
+    for (let yy = y - 1; yy >= 0 && outer; yy--) if (tiles[at(x, yy)] !== TILE.WALL) outer = false;
+    if (!outer || x % 3 !== 1) continue;
+    if (tiles[at(x - 1, y)] !== TILE.WALL || tiles[at(x + 1, y)] !== TILE.WALL) continue;   // 角・戸口の横は、よける
+    windows.add(at(x, y));
+    for (let k = 1; k <= 3; k++) { const yy = y + k; if (yy < h && floor(x, yy)) moon[at(x, yy)] = Math.max(moon[at(x, yy)], 4 - k); else break; }
+  }
+  // 敷物：玄関ホール・客室の内側（ふちから 2 マス）。小さすぎる部屋・形の変わった部屋には敷かない
+  const rugs = [];
+  for (const r of mansion.rooms) {
+    if (r.kind !== 'hall' && r.kind !== 'guest') continue;
+    if (r.structure || (r.shape && r.shape !== 'rect')) continue;
+    const x0 = r.x + 2; const x1 = r.x + r.w - 3; const y0 = r.y + 2; const y1 = r.y + r.h - 3;
+    if (x1 - x0 < 2 || y1 - y0 < 1) continue;
+    let ok = 0; let all = 0;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { all++; if (floor(x, y) && !height?.[at(x, y)]) ok++; }
+    if (ok < all * 0.8) continue;
+    rugs.push({ x0, y0, x1, y1, pal: r.kind === 'hall' ? 0 : ((r.x * 7 + r.y * 3) % 2) + 1 });
+  }
+  return { runner, sill, windows, moon, rugs };
+}

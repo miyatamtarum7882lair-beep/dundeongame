@@ -106,6 +106,18 @@ function dirtTile(T, v, mask) {
     g.fillRect(0, Math.floor(T * 0.3), T, 2);
     g.fillRect(0, Math.floor(T * 0.7), T, 2);
     g.restore();
+    // 2026-12-08：道のへりに、はみ出す草の房（境目をやわらかく）
+    const tuft = (x, y) => {
+      for (let k = 0; k < 4; k++) {
+        const h = 3 + r() * 4;
+        g.fillStyle = k % 2 ? 'rgb(98,160,70)' : 'rgb(64,118,48)';
+        g.fillRect(x + k * 1.6 - 3, y - h, 1.2, h);
+      }
+    };
+    if (!(mask & 1)) for (let xx = 4; xx < T - 4; xx += 9) tuft(xx + r() * 4, t + 4);
+    if (!(mask & 8)) for (let xx = 4; xx < T - 4; xx += 9) tuft(xx + r() * 4, T - b + 2);
+    if (!(mask & 2)) for (let yy = 8; yy < T; yy += 10) tuft(l + 2, yy + r() * 3);
+    if (!(mask & 4)) for (let yy = 8; yy < T; yy += 10) tuft(T - rt - 1, yy + r() * 3);
   });
 }
 function flowerTile(T, v) {
@@ -124,6 +136,85 @@ function flowerTile(T, v) {
       g.fillRect(x, y, 2, 2); g.fillRect(x + 3, y, 2, 2); g.fillRect(x + 1, y - 2, 3, 2); g.fillRect(x + 1, y + 2, 3, 2);
       g.fillStyle = '#ffe36b';
       g.fillRect(x + 2, y + 1, 1, 1);
+    }
+  });
+}
+
+// ---- 地面の小物（2026-12-08）：芝のマスに、ときどき。花の木の下は花びら ----
+const BLOSSOM = new Set(['blossom', 'blossom2']);
+/** そのマスの木の種類（drawTreePersp と同じ選び方） */
+export const treeKindAt = (x, y) => TREE_KINDS[Math.floor(tileHash(x, y, 62) * TREE_KINDS.length)];
+const GD_KINDS = [null, 'petals', 'mushroom', 'rock', 'puff', 'leaves', 'heartflower'];
+const gdCache = new WeakMap();
+/** マスの小物（地図ごとに、1 度だけ決める） */
+function groundDecorAt(map, x, y) {
+  let c = gdCache.get(map);
+  if (!c) { c = new Uint8Array(map.w * map.h).fill(255); gdCache.set(map, c); }
+  const i = y * map.w + x;
+  if (c[i] === 255) c[i] = GD_KINDS.indexOf(groundDecorPick(map, x, y));
+  return GD_KINDS[c[i]];
+}
+function groundDecorPick(map, x, y) {
+  // 花の木のとなり：花びら（よく）
+  for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1], [1, -1], [-1, -1]]) {
+    const xx = x + dx; const yy = y + dy;
+    if (treeAt(map, xx, yy) && BLOSSOM.has(treeKindAt(xx, yy))) return tileHash(x, y, 801) < 0.75 ? 'petals' : null;
+  }
+  const h = tileHash(x, y, 802);
+  const nearTree = treeAt(map, x, y - 1) || treeAt(map, x - 1, y) || treeAt(map, x + 1, y);
+  if (nearTree && h < 0.22) return 'mushroom';
+  if (h < 0.04) return 'rock';
+  if (h < 0.08) return 'puff';
+  if (h < 0.11) return 'leaves';
+  if (h < 0.13) return 'heartflower';
+  return null;
+}
+function groundDecorArt(T, kind, v) {
+  return cached(`gdecor:${T}:${kind}:${v}`, T, T, (g) => {
+    let n = 0;
+    const r = () => tileHash(v, n++, 821 + kind.length * 13);
+    if (kind === 'petals') {
+      for (let k = 0; k < 9; k++) {
+        const x = 3 + r() * (T - 6); const y = 3 + r() * (T - 6);
+        g.fillStyle = r() < 0.5 ? 'rgba(255,190,220,0.9)' : 'rgba(255,150,200,0.85)';
+        g.beginPath(); g.ellipse(x, y, 2.6, 1.5, r() * 3, 0, Math.PI * 2); g.fill();
+      }
+    } else if (kind === 'mushroom') {
+      for (let k = 0; k < 3; k++) {
+        const x = 12 + r() * (T - 24); const y = 14 + r() * (T - 26); const s = 3 + r() * 2.5;
+        g.fillStyle = 'rgba(10,30,10,0.4)'; g.beginPath(); g.ellipse(x + 1, y + s + 1, s, s * 0.45, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#f0e6d8'; g.fillRect(x - 1, y, 2.5, s + 1);
+        g.fillStyle = k % 2 ? '#ff6fae' : '#d86ad8'; g.beginPath(); g.ellipse(x, y, s, s * 0.7, 0, Math.PI, 0); g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.8)'; g.fillRect(x - s * 0.5, y - s * 0.4, 1.5, 1.5); g.fillRect(x + s * 0.2, y - s * 0.55, 1.5, 1.5);
+        const gl = g.createRadialGradient(x, y, 0, x, y, s * 3); gl.addColorStop(0, 'rgba(255,120,200,0.25)'); gl.addColorStop(1, 'rgba(255,120,200,0)');
+        g.fillStyle = gl; g.fillRect(x - s * 3, y - s * 3, s * 6, s * 6);
+      }
+    } else if (kind === 'rock') {
+      const x = 14 + r() * (T - 30); const y = 16 + r() * (T - 30);
+      g.fillStyle = 'rgba(10,30,10,0.4)'; g.beginPath(); g.ellipse(x + 10, y + 12, 12, 6, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#7a7a78'; g.beginPath(); g.ellipse(x + 8, y + 8, 11, 8, -0.2, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#9a9a96'; g.beginPath(); g.ellipse(x + 6, y + 6, 7, 4.5, -0.2, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#5a8a40'; g.beginPath(); g.ellipse(x + 12, y + 4, 5, 3, 0.3, 0, Math.PI * 2); g.fill();   // 苔
+    } else if (kind === 'puff') {
+      for (let k = 0; k < 2; k++) {
+        const x = 10 + r() * (T - 20); const y = 10 + r() * (T - 20);
+        g.strokeStyle = 'rgba(80,120,60,0.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y + 8); g.lineTo(x, y); g.stroke();
+        g.fillStyle = 'rgba(255,255,255,0.75)'; g.beginPath(); g.arc(x, y, 3.5, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = 'rgba(255,255,255,0.5)';
+        for (let p = 0; p < 8; p++) { const a = (p / 8) * Math.PI * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 5, y + Math.sin(a) * 5); g.stroke(); }
+      }
+    } else if (kind === 'leaves') {
+      for (let k = 0; k < 5; k++) {
+        const x = 4 + r() * (T - 8); const y = 4 + r() * (T - 8);
+        g.fillStyle = ['#c87a3a', '#a85a2a', '#d8a040'][k % 3];
+        g.beginPath(); g.ellipse(x, y, 3.5, 2, r() * 3, 0, Math.PI * 2); g.fill();
+      }
+    } else if (kind === 'heartflower') {
+      const x = 16 + r() * (T - 32); const y = 16 + r() * (T - 32);
+      g.strokeStyle = '#4a8a3a'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y + 10); g.lineTo(x, y + 2); g.stroke();
+      g.fillStyle = '#ff5fa8';
+      g.beginPath(); g.moveTo(x, y + 3); g.bezierCurveTo(x - 6, y - 1, x - 3, y - 6, x, y - 2.5); g.bezierCurveTo(x + 3, y - 6, x + 6, y - 1, x, y + 3); g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillRect(x - 3, y - 3, 1.5, 1.5);
     }
   });
 }
@@ -159,6 +250,38 @@ function drawWater(g, map, x, y, T, time) {
     g.fillRect(sx, sy, 9, 2);
     g.globalAlpha = 1;
   }
+  // 2026-12-08：岸からの深さ（岸に近いほど明るく浅い）・月の映りこみ・睡蓮の葉と桃色の花
+  {
+    const shore = !water(0, -1) || !water(0, 1) || !water(-1, 0) || !water(1, 0);
+    // 岸ぎわの浅瀬（岸から内へ、明るい帯がうすれていく。マスの境目は出ない）
+    const shallow = (x0, y0, x1, y1) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, 'rgba(120,200,220,0.35)'); gr.addColorStop(1, 'rgba(120,200,220,0)'); g.fillStyle = gr; g.fillRect(px, py, T, T); };
+    if (!water(0, -1)) shallow(px, py, px, py + 18);
+    if (!water(0, 1)) shallow(px, py + T, px, py + T - 18);
+    if (!water(-1, 0)) shallow(px, py, px + 18, py);
+    if (!water(1, 0)) shallow(px + T, py, px + T - 18, py);
+    // 月の映りこみ（世界の縦の帯。ゆれる）
+    const mx = Math.floor((x * T) / (T * 9));
+    const band = (x * T) % (T * 9);
+    if (band < T && tileHash(mx, 0, 831) < 0.6) {
+      for (let k = 0; k < 6; k++) {
+        const yy = py + k * (T / 6) + 3;
+        const w = 10 + 6 * Math.sin(time * 2 + y * 3 + k);
+        g.fillStyle = `rgba(255,240,220,${(0.18 + 0.1 * Math.sin(time * 3 + k + y)).toFixed(3)})`;
+        g.fillRect(px + T / 2 - w / 2 + Math.sin(time * 1.4 + k) * 2, yy, w, 2);
+      }
+    }
+    if (shore && tileHash(x, y, 841) < 0.35) {
+      const cx = px + T * (0.25 + 0.5 * tileHash(x, y, 842)); const cy = py + T * (0.3 + 0.4 * tileHash(x, y, 843));
+      const bob = Math.sin(time * 1.2 + x + y) * 0.8;
+      g.fillStyle = 'rgba(10,30,20,0.35)'; g.beginPath(); g.ellipse(cx + 1, cy + 2 + bob, 9, 5, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#3f8a4a'; g.beginPath(); g.moveTo(cx, cy + bob); g.ellipse(cx, cy + bob, 9, 5, 0, 0.35, Math.PI * 2 - 0.35); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(160,220,140,0.35)'; g.fillRect(cx - 5, cy - 2 + bob, 6, 1);
+      if (tileHash(x, y, 844) < 0.5) {
+        for (let p = 0; p < 5; p++) { const a2 = (p / 5) * Math.PI * 2; g.fillStyle = p % 2 ? '#ffb0d8' : '#ff7ab8'; g.beginPath(); g.ellipse(cx + 2 + Math.cos(a2) * 2.5, cy - 1 + bob + Math.sin(a2) * 1.6, 2.4, 1.4, a2, 0, Math.PI * 2); g.fill(); }
+        g.fillStyle = '#ffe36b'; g.fillRect(cx + 1.5, cy - 1.5 + bob, 1.5, 1.5);
+      }
+    }
+  }
   g.restore();
   // 土手：芝のへりと、水ぎわの泥・水面に落ちる影
   const edge = (cond, fx, fy, fw, fh, sx, sy, sw, sh) => {
@@ -172,6 +295,22 @@ function drawWater(g, map, x, y, T, time) {
   edge(!water(-1, 0), px, py, 5, T, px + 5, py, 6, T);
   edge(!water(1, 0), px + T - 4, py, 4, T, px + T - 8, py, 4, T);
   edge(!water(0, 1), px, py + T - 3, T, 3, px, py + T - 6, T, 3);
+  // 水ぎわの白い泡（岸に沿って、ゆっくり寄せては返す）
+  g.fillStyle = `rgba(220,240,255,${(0.25 + 0.15 * Math.sin(time * 1.3 + x * 0.8 + y)).toFixed(3)})`;
+  if (!water(0, -1)) g.fillRect(px, py + 5 + 2 * Math.sin(time * 1.3 + x), T, 1.5);
+  if (!water(0, 1)) g.fillRect(px, py + T - 5 - 2 * Math.sin(time * 1.3 + x), T, 1.5);
+  // 葦（北と南の岸。ところどころ）
+  if ((!water(0, -1) || !water(-1, 0) || !water(1, 0)) && tileHash(x, y, 851) < 0.4) {
+    for (let k = 0; k < 5; k++) {
+      const rx = px + 4 + tileHash(x, y, 852 + k) * (T - 8);
+      const ry = !water(0, -1) ? py + 6 : py + T * 0.5;
+      const hh = 8 + tileHash(x, y, 860 + k) * 8;
+      const sway = Math.sin(time * 1.1 + k + x) * 1.2;
+      g.strokeStyle = '#4a7a3a'; g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(rx, ry + hh); g.quadraticCurveTo(rx + sway, ry + hh / 2, rx + sway * 1.6, ry); g.stroke();
+      if (k % 2 === 0) { g.fillStyle = '#7a4a2a'; g.fillRect(rx + sway * 1.6 - 1, ry - 4, 2.5, 5); }
+    }
+  }
 }
 
 /** 橋：板が渡る（川の流れに直角） */
@@ -266,6 +405,8 @@ export function drawMeadowGround(g, map, x, y, T, time) {
   } else if (d === DECO.FLOWER) g.drawImage(flowerTile(T, v), px, py);
   else {
     g.drawImage(grassTile(T, v), px, py);
+    const gd = groundDecorAt(map, x, y);   // 2026-12-08：花びら・きのこ・苔の石・綿毛・落ち葉・ハートの花
+    if (gd) g.drawImage(groundDecorArt(T, gd, Math.floor(tileHash(x, y, 811) * 3)), px, py);
     if (d === DECO.GRASS) {   // 草むらの根もと（濃い）
       g.fillStyle = 'rgba(20,60,20,0.45)';
       g.fillRect(px, py, T, T);
@@ -579,4 +720,40 @@ export function drawGrassPersp(g, x, y, T, P, cam, front, time) {
     if (glSceneActive() && glQuad(img, ...R(q.x - w / 2 + sway, q.y - h, w, h), 0, 0, 72, 40, [1, 1, 1, 1])) continue;
     g.drawImage(img, q.x - w / 2 + sway, q.y - h, w, h);
   }
+}
+
+/**
+ * 蛍（2026-12-08）：夜の草原の、ふわふわ飛ぶ小さな光（桃色と黄緑）。主人公のまわりの、決まった場所から（時間で、ゆっくり漂う）
+ *   主人公のすぐそばは薄く（主人公に重ねない）
+ */
+export function drawFirefliesPersp(g, P, hero, camX, camY, T, time) {
+  const N = 34;
+  const span = 11;   // マス
+  const hx = hero.x; const hy = hero.y;
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < N; k++) {
+    // 主人公のまわりの格子に、1 匹ずつ（主人公が歩いても、世界に留まって見える）
+    const gx = Math.floor(hx / span) * span + tileHash(k, 1, 901) * span * 2 - span * 0.5;
+    const gy = Math.floor(hy / span) * span + tileHash(k, 2, 901) * span * 2 - span * 1.2;
+    const wx = (gx + Math.sin(time * 0.31 + k * 1.7) * 1.4 + Math.sin(time * 0.77 + k) * 0.4) * T;
+    const wy = (gy + Math.cos(time * 0.27 + k * 2.1) * 1.2) * T;
+    const h = 26 + 40 * tileHash(k, 3, 901) + Math.sin(time * 1.3 + k) * 10;
+    const q = P.ground(wx - camX, wy - camY, h);
+    if (q.s <= 0.05) continue;
+    const blink = Math.max(0, Math.sin(time * (1.1 + tileHash(k, 4, 901)) + k * 3));
+    let a = 0.25 + 0.75 * blink;
+    const dh = Math.hypot(wx / T - (hx + 0.5), wy / T - (hy + 0.5));
+    if (dh < 1.6) a *= Math.max(0.1, (dh - 0.4) / 1.2);
+    const pink = k % 3 === 0;
+    const r = 13 * q.s;
+    const gr = g.createRadialGradient(q.x, q.y, 0, q.x, q.y, r);
+    gr.addColorStop(0, pink ? `rgba(255,170,220,${(0.9 * a).toFixed(3)})` : `rgba(220,255,150,${(0.85 * a).toFixed(3)})`);
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr;
+    g.fillRect(q.x - r, q.y - r, r * 2, r * 2);
+    g.fillStyle = pink ? `rgba(255,235,245,${(0.95 * a).toFixed(3)})` : `rgba(250,255,220,${(0.95 * a).toFixed(3)})`;
+    g.fillRect(q.x - 1.5 * q.s, q.y - 1.5 * q.s, 3 * q.s, 3 * q.s);
+  }
+  g.restore();
 }

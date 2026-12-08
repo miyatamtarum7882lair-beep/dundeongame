@@ -9,6 +9,7 @@ import { TILE, DECO } from '../dungeon/generate.js';
 import { drawDistrictWall, drawDistrictCeiling, districtIndoor } from './districtView.js';
 import { shadeQuad, faceLight, drawFaceTrap, faceLightTrap, SHADE01, mulC, LIGHT_STOPS } from './dungeon3d.js';
 import { glQuad, glSceneActive, glInvalidate } from './glScene.js';
+import { drawFountainPersp } from './street3d.js';
 
 const canMake = () => typeof document !== 'undefined';
 const scratch = {};
@@ -279,6 +280,14 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
       }
       return;
     }
+  }
+  // 広場の噴水（2026-12-08。ui/street3d.js）：南のはしのマスで、まるごと 1 つ（ほかのマスは描かない）
+  if (deco === DECO.FOUNTAIN && view._fountain) {
+    const f = view._fountain;
+    let fr = 0;
+    while (map.decoAt?.(f.x, f.y + fr + 1) === DECO.FOUNTAIN) fr++;
+    if (x === f.x && y === f.y + fr) drawFountainPersp(g, P, f.x * T - cam.x, f.y * T - cam.y, T, fr, time, { alpha: Math.max(alpha, 0.6), dim });
+    return;
   }
   g.save();
   if (alpha < 1) g.globalAlpha = alpha;

@@ -613,10 +613,16 @@ combat.on('enemyChoiceStart', (info) => {
 });
 combat.on('enemyChoiceEnd', () => enemyChoiceView.clear());
 // 絵が無いモーションは、近い絵で代わりに見せる（冒険者の女の子は、捕まった姿・倒れた姿を、命乞いの姿で）
-const ANIM_FALLBACK = { bound: ['beg', 'hit'], down: ['beg', 'hit'], trance: ['idle'], skinship: ['cast'], gesture_lewd: ['trance'] };
+const ANIM_FALLBACK = { bound: ['beg', 'hit'], down: ['beg', 'hit'], trance: ['idle'], skinship: ['cast'], gesture_lewd: ['trance'],
+  // 2026-12-08：新しく足したコマ（上向きの攻撃・技の予告・技の種類ごと）。絵が届くまでは、近いコマで
+  attack_up: ['attack_down'], skill_tell: ['skill_signature', 'charm'],
+  skill_breath: ['skill_signature', 'charm'], skill_stomp: ['attack_down', 'skill_signature'], skill_hip: ['skill_signature', 'attack_down'],
+  skill_kiss: ['charm', 'skill_signature'], skill_cast: ['skill_signature', 'charm'], skill_clone: ['skill_signature', 'charm'],
+  skill_carry: ['skill_signature', 'attack_down'],
+  skill_sexyPose: ['skill_signature', 'charm'], skill_blowKiss: ['charm'], skill_pinkBreath: ['skill_signature'] };
 const SKIP_MISSING = new Set(['gesture_pure', 'gesture_lewd', 'skinship']);   // しぐさ（2026-12-04）：絵も代わりも無ければ、何もしない（仮の跳ねる動きを出さない）
 const LOOP_TAGS = new Set(['bound', 'bind_down', 'bind_side', 'bind_up', 'down']);
-combat.on('anim', ({ unit, tag, delay = 0, hold = false }) =>
+combat.on('anim', ({ unit, tag, alt, delay = 0, hold = false }) =>
   later(delay, () => {
     const view = dungeonView.viewFor(unit);
     if (tag === 'stop') {   // 続けていたモーション（拘束の姿など）をやめる
@@ -624,7 +630,7 @@ combat.on('anim', ({ unit, tag, delay = 0, hold = false }) =>
       return;
     }
     const tags = getSpriteSheet(unit.spriteId)?.meta.tags;
-    const shown = tags && !tags[tag] ? (ANIM_FALLBACK[tag] ?? []).find((t) => tags[t]) ?? tag : tag;
+    const shown = tags && !tags[tag] ? [alt, ...(ANIM_FALLBACK[tag] ?? [])].find((t) => t && tags[t]) ?? tag : tag;
     if (SKIP_MISSING.has(tag) && !tags?.[shown]) return;
     // 拘束の姿は続ける（代わりの絵でも）。倒れた姿を続けるのは、冒険者だけ（主人公の敗北の姿は、今までどおり）
     const loop = LOOP_TAGS.has(tag) && (tag !== 'down' || unit.kind === 'adventurer' || hold);   // hold（2026-12-07）：転ばされた主人公は、倒れたまま

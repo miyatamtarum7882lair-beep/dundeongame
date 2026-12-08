@@ -1,75 +1,130 @@
-# ドット絵の依頼文（一覧）
+# ドット絵の依頼文（全キャラ）
 
-ステージごとのフォルダに分けてある。1 人 1 ファイル（11 種類 20 コマ・髪型 2 つ）。使い方は各ファイルの先頭。
+2026-12-08 に全員分を作り直した。`node tools/sprite-prompts.mjs` で作り直せる。1 つだけ見るときは `npm run sprite -- prompt <ID> <モーション>`。
 
-## ステージ 1（桃色の地下迷宮）：[stage1/](stage1/)
+## 全員共通の決まり（src/data/spriteStyle.js）
 
-- [おっぱいサキュバス（bustSuccubus）](stage1/bustSuccubus.md)
-- [堕ちた踊り子（fallenDancer）](stage1/fallenDancer.md)
-- [堕ちたシスター（fallenSister）](stage1/fallenSister.md)
-- [メイドさん（jitoMaid）](stage1/jitoMaid.md)
-- [キス小悪魔（kissDevil）](stage1/kissDevil.md)
-- [ももちゃん（peachGal）](stage1/peachGal.md)
-- [桃色吐息小悪魔（pinkBreathImp）](stage1/pinkBreathImp.md)
-- [むちむちギャル（plumpGal）](stage1/plumpGal.md)
-- [甘やかしお姉さん（sweetOnee）](stage1/sweetOnee.md)
+- **同じタッチ・同じ等身**：全員 3.5頭身（頭は身長の 28%）、同じ頭の大きさ・肩幅。輪郭は暗い色の 1 ドット、陰影は 3 段、目の描き方と肌の色も全員同じ。
+  - 最初の 1 人の待機の絵ができたら `work/_style/` に置き、ほかの子の待機を頼むときに「絵柄の見本」として添付すると、タッチがそろう。
+- **女の子はむちむちに**：太ももは触れ合うくらい太く、お尻は丸く大きく、腰は細く。服は体に沿わせて、体のラインが見えるように（体の前を隠すマント・ローブにしない）。
+- **上から目線をやめる**：見下ろす・あごを上げる顔は使わない（文も置き換えた）。意地悪・強気な子は、困り眉。
+- **胸の大きい子を強調**：胸がいちばんの魅力の子は爆乳で、歩き・攻撃のコマで胸がゆれる。ほかに胸も魅力の子は「胸も大きい」。
+- **髪型**：くせ毛・ウェーブを減らし、前髪あり・ストレートを増やした（`HAIR_REVISIONS`。絵の置き場所の名前は前のまま）。
+- **コマを足した**：全員に「上向きの攻撃（attack_up）」と「技の予告（skill_tell）」。技に合わせて、吐息・踏みつけ・お尻・キス・魔法・分身・運ぶのコマを、その技を持つ子だけに（`src/data/motions.js` の `SKILL_MOTIONS`）。絵が無いあいだは、前のコマで代わりに見せる。
+- **耳・羽・帽子は身長に数えない**：依頼文で「身長は頭のてっぺんまで」と頼む。組み込み（npm run sprite -- build）は、緑の髪のてっぺんから足元までを体の高さとして大きさを決め、耳・羽のぶんはコマを上・横へ広げる（体は小さくならない）。帽子・ヴェールで髪が隠れる子は `src/data/spriteBody.js` の HEAD_COVER、緑の髪でない子は ORNAMENT_TOP。
+- **身長の差はゲームで付ける**：依頼は全員同じ身長。子ごとの倍率（0.94〜1.06）は `src/data/spriteBody.js` の HEIGHT_K（足元はそのまま、等身も崩れない）。
+- **拘束は別**：bind_side・bind_down・bind_up・bound は、参考パック（`npm run sprite -- pack <ID> <モーション>`）で作る。ここの依頼文には入れていない。
 
-## ステージ 2（甘い香りの草原）：[stage2/](stage2/)
+## ステージ 1 の女の子
 
-- [おっぱいお姉さん（bustOnee）](stage2/bustOnee.md)
-- [お尻お姉さん（hipOnee）](stage2/hipOnee.md)
-- [お尻シーフ（hipThief）](stage2/hipThief.md)
-- [ねこみみメイド（nekoMaid）](stage2/nekoMaid.md)
-- [にぎにぎアイドル（nigiIdol）](stage2/nigiIdol.md)
-- [おひめさま（princess）](stage2/princess.md)
-- [セクシーバニー（sexyBunny）](stage2/sexyBunny.md)
-- [あしうら小悪魔（soleImp）](stage2/soleImp.md)
-- [むちももバニー（thighBunny）](stage2/thighBunny.md)
-- [見習いサキュバス（traineeSuccubus）](stage2/traineeSuccubus.md)
+- [シーフちゃん（thiefChan）](stage1/thiefChan.md)：14 種類 52 コマ
+- [おっぱいサキュバス（bustSuccubus）](stage1/bustSuccubus.md)：13 種類 48 コマ
+- [堕ちた踊り子（fallenDancer）](stage1/fallenDancer.md)：14 種類 52 コマ
+- [堕ちたシスター（fallenSister）](stage1/fallenSister.md)：14 種類 52 コマ
+- [メイドさん（jitoMaid）](stage1/jitoMaid.md)：14 種類 52 コマ
+- [キス小悪魔（kissDevil）](stage1/kissDevil.md)：14 種類 52 コマ
+- [ももちゃん（peachGal）](stage1/peachGal.md)：14 種類 52 コマ
+- [桃色吐息小悪魔（pinkBreathImp）](stage1/pinkBreathImp.md)：14 種類 52 コマ
+- [むちむちギャル（plumpGal）](stage1/plumpGal.md)：13 種類 48 コマ
+- [甘やかしお姉さん（sweetOnee）](stage1/sweetOnee.md)：14 種類 52 コマ
 
-## ステージ 3（淫魔の繁華街）：[stage3/](stage3/)
+## ステージ 2 の女の子
 
-- [背後のバニー（backBunny）](stage3/backBunny.md)
-- [大きなお尻のバニー（bigHipBunny）](stage3/bigHipBunny.md)
-- [カジノのバニー（ボス）（casinoBunny）](stage3/casinoBunny.md)
-- [くっつきバニー（clingBunny）](stage3/clingBunny.md)
-- [黒い粘液の子（gooGirl）](stage3/gooGirl.md)
-- [清楚なシスター（hypnoSister）](stage3/hypnoSister.md)
-- [投げキッスのバニー（kissBunny）](stage3/kissBunny.md)
-- [両想いのバニー（loveBunny）](stage3/loveBunny.md)
-- [とろけバニー（meltBunny）](stage3/meltBunny.md)
-- [ひとりじめのお姉さん（pamperOnee）](stage3/pamperOnee.md)
-- [おねだりバニー（pleadBunny）](stage3/pleadBunny.md)
-- [小さくする魔女（shrinkWitch）](stage3/shrinkWitch.md)
-- [ささやきの双子・甘いほう（twinAngel）](stage3/twinAngel.md)
-- [ささやきの双子・意地悪なほう（twinDevil）](stage3/twinDevil.md)
-- [ウィッチサキュバス（witchSuccubus）](stage3/witchSuccubus.md)
+- [おっぱいお姉さん（bustOnee）](stage2/bustOnee.md)：13 種類 48 コマ
+- [お尻お姉さん（hipOnee）](stage2/hipOnee.md)：14 種類 52 コマ
+- [お尻シーフ（hipThief）](stage2/hipThief.md)：14 種類 52 コマ
+- [ねこみみメイド（nekoMaid）](stage2/nekoMaid.md)：13 種類 48 コマ
+- [にぎにぎアイドル（nigiIdol）](stage2/nigiIdol.md)：14 種類 52 コマ
+- [おひめさま（princess）](stage2/princess.md)：14 種類 52 コマ
+- [セクシーバニー（sexyBunny）](stage2/sexyBunny.md)：13 種類 48 コマ
+- [あしうら小悪魔（soleImp）](stage2/soleImp.md)：14 種類 52 コマ
+- [むちももバニー（thighBunny）](stage2/thighBunny.md)：13 種類 48 コマ
+- [見習いサキュバス（traineeSuccubus）](stage2/traineeSuccubus.md)：13 種類 48 コマ
 
-## ステージ 4（大娼館 桃源楼）：[stage4/](stage4/)
+## ステージ 3 の女の子
 
-- [生意気なネコメイド（brattyMaid）](stage4/brattyMaid.md)
-- [もみくちゃの狐（bustFox）](stage4/bustFox.md)
-- [ステンドグラスの聖女（glassSaint）](stage4/glassSaint.md)
-- [メイド長（ボス）（headMaid）](stage4/headMaid.md)
-- [パンストのお姉さん（hoseOnee）](stage4/hoseOnee.md)
-- [ラバースーツの人形（latexDoll）](stage4/latexDoll.md)
-- [マスクのシスター（maskedNun）](stage4/maskedNun.md)
-- [ミルクのお姉さん（milkMama）](stage4/milkMama.md)
-- [千年の狐（oldFox）](stage4/oldFox.md)
-- [牡丹の狐（peonyFox）](stage4/peonyFox.md)
-- [秘書のサキュバス（secretarySucc）](stage4/secretarySucc.md)
-- [たくし上げのメイド（skirtMaid）](stage4/skirtMaid.md)
-- [小生意気な天使（smugAngel）](stage4/smugAngel.md)
-- [なつかせ上手のトレーナー（tamer）](stage4/tamer.md)
-- [ヴェールの踊り子（veilDancer）](stage4/veilDancer.md)
-- [濡れたメイド（wetMaid）](stage4/wetMaid.md)
+- [背後のバニー（backBunny）](stage3/backBunny.md)：13 種類 48 コマ
+- [大きなお尻のバニー（bigHipBunny）](stage3/bigHipBunny.md)：14 種類 52 コマ
+- [カジノのバニー（casinoBunny）](stage3/casinoBunny.md)：13 種類 48 コマ
+- [くっつきバニー（clingBunny）](stage3/clingBunny.md)：13 種類 48 コマ
+- [黒い粘液の子（gooGirl）](stage3/gooGirl.md)：13 種類 48 コマ
+- [清楚なシスター（hypnoSister）](stage3/hypnoSister.md)：13 種類 48 コマ
+- [投げキッスのバニー（kissBunny）](stage3/kissBunny.md)：14 種類 52 コマ
+- [両想いのバニー（loveBunny）](stage3/loveBunny.md)：13 種類 48 コマ
+- [とろけバニー（meltBunny）](stage3/meltBunny.md)：14 種類 52 コマ
+- [ひとりじめのお姉さん（pamperOnee）](stage3/pamperOnee.md)：13 種類 48 コマ
+- [おねだりバニー（pleadBunny）](stage3/pleadBunny.md)：13 種類 48 コマ
+- [小さくする魔女（shrinkWitch）](stage3/shrinkWitch.md)：15 種類 56 コマ
+- [ささやきの双子・甘いほう（twinAngel）](stage3/twinAngel.md)：13 種類 48 コマ
+- [ささやきの双子・意地悪なほう（twinDevil）](stage3/twinDevil.md)：13 種類 48 コマ
+- [ウィッチサキュバス（witchSuccubus）](stage3/witchSuccubus.md)：14 種類 52 コマ
 
-## 仲間と、堕ちた仲間：[companions/](companions/)
+## ステージ 4 の女の子
 
-- [僧侶ちゃん（priest）](companions/priest.md)・[魔法使いちゃん（mage）](companions/mage.md)・[武闘家ちゃん（monk）](companions/monk.md)
-- [堕ちた僧侶ちゃん（fallenPriest）](companions/fallenPriest.md)・[堕ちた魔法使いちゃん（fallenMage）](companions/fallenMage.md)・[堕ちた武闘家ちゃん（fallenMonk）](companions/fallenMonk.md)
-- `node tools/companion-prompts.mjs` で作り直せる（見た目は `src/data/companionDesigns.js`）
+- [生意気なネコメイド（brattyMaid）](stage4/brattyMaid.md)：13 種類 48 コマ
+- [もみくちゃの狐（bustFox）](stage4/bustFox.md)：14 種類 52 コマ
+- [ステンドグラスの聖女（glassSaint）](stage4/glassSaint.md)：14 種類 52 コマ
+- [メイド長（headMaid）](stage4/headMaid.md)：14 種類 52 コマ
+- [パンストのお姉さん（hoseOnee）](stage4/hoseOnee.md)：14 種類 52 コマ
+- [ラバースーツの人形（latexDoll）](stage4/latexDoll.md)：13 種類 48 コマ
+- [マスクのシスター（maskedNun）](stage4/maskedNun.md)：14 種類 52 コマ
+- [ミルクのお姉さん（milkMama）](stage4/milkMama.md)：15 種類 56 コマ
+- [千年の狐（oldFox）](stage4/oldFox.md)：15 種類 56 コマ
+- [牡丹の狐（peonyFox）](stage4/peonyFox.md)：14 種類 52 コマ
+- [秘書のサキュバス（secretarySucc）](stage4/secretarySucc.md)：13 種類 48 コマ
+- [たくし上げのメイド（skirtMaid）](stage4/skirtMaid.md)：13 種類 48 コマ
+- [小生意気な天使（smugAngel）](stage4/smugAngel.md)：14 種類 52 コマ
+- [なつかせ上手のトレーナー（tamer）](stage4/tamer.md)：14 種類 52 コマ
+- [ヴェールの踊り子（veilDancer）](stage4/veilDancer.md)：14 種類 52 コマ
+- [濡れたメイド（wetMaid）](stage4/wetMaid.md)：14 種類 52 コマ
 
-## 最後のステージの女の子 23 人：[final/](final/README.md)
+## 最後のステージの女の子
 
-- 設計書は [../../final-girls/design.md](../../final-girls/design.md)。`node tools/final-girl-prompts.mjs` で作り直せる（見た目は `src/data/finalGirlDesigns.js`）
+- [女王さまサキュバス（queenSucc）](final/queenSucc.md)：14 種類 52 コマ
+- [ないしょの猫娘（hushCat）](final/hushCat.md)：13 種類 48 コマ
+- [はだしの竜娘（dragonMiko）](final/dragonMiko.md)：14 種類 52 コマ
+- [見せなめのお姉さん（lickOnee）](final/lickOnee.md)：13 種類 48 コマ
+- [落ちこぼれ魔導師（dropoutMage）](final/dropoutMage.md)：14 種類 52 コマ
+- [淫紋ギャル（crestGal）](final/crestGal.md)：14 種類 52 コマ
+- [堕ちかけの天使（fallingAngel）](final/fallingAngel.md)：14 種類 52 コマ
+- [香りのバニー（scentBunny）](final/scentBunny.md)：14 種類 52 コマ
+- [しゃがみバニーメイド（squatBunny）](final/squatBunny.md)：14 種類 52 コマ
+- [純白のサキュバス（whiteSucc）](final/whiteSucc.md)：14 種類 52 コマ
+- [鈴の子（bellGirl）](final/bellGirl.md)：13 種類 48 コマ
+- [満員のお姉さん（crowdOnee）](final/crowdOnee.md)：13 種類 48 コマ
+- [まねっこ小悪魔（copyImp）](final/copyImp.md)：14 種類 52 コマ
+- [風紀委員長（prefect）](final/prefect.md)：13 種類 48 コマ
+- [爪の大悪魔（clawFiend）](final/clawFiend.md)：14 種類 52 コマ
+- [首輪の小悪魔（collarImp）](final/collarImp.md)：13 種類 48 コマ
+- [雨宿りのお姉さん（rainOnee）](final/rainOnee.md)：13 種類 48 コマ
+- [女海賊（pirate）](final/pirate.md)：13 種類 48 コマ
+- [魔法学園の上級生（seniorWitch）](final/seniorWitch.md)：14 種類 52 コマ
+- [いじめっ子（bully）](final/bully.md)：13 種類 48 コマ
+- [桃角のサキュバス（peachHorn）](final/peachHorn.md)：14 種類 52 コマ
+- [紫角のサキュバス（violetHorn）](final/violetHorn.md)：13 種類 48 コマ
+- [桃色の聖女（pinkSaint）](final/pinkSaint.md)：14 種類 52 コマ
+
+## 仲間と、堕ちた仲間
+
+- [僧侶ちゃん（priest）](companions/priest.md)：14 種類 40 コマ
+- [魔法使いちゃん（mage）](companions/mage.md)：14 種類 40 コマ
+- [武闘家ちゃん（monk）](companions/monk.md)：15 種類 44 コマ
+- [堕ちた僧侶ちゃん（fallenPriest）](companions/fallenPriest.md)：13 種類 48 コマ
+- [堕ちた魔法使いちゃん（fallenMage）](companions/fallenMage.md)：13 種類 48 コマ
+- [堕ちた武闘家ちゃん（fallenMonk）](companions/fallenMonk.md)：13 種類 48 コマ
+
+## 主人公・冒険者・行商ちゃん
+
+- [主人公（hero）](cast/hero.md)：11 種類 17 コマ
+- [武闘家（npcMartialArtist）](cast/npcMartialArtist.md)：9 種類 14 コマ
+- [神官（npcCleric）](cast/npcCleric.md)：9 種類 14 コマ
+- [戦士（npcWarrior）](cast/npcWarrior.md)：9 種類 14 コマ
+- [盗賊（npcThief）](cast/npcThief.md)：9 種類 14 コマ
+- [貴族のお坊ちゃん（npcNoble）](cast/npcNoble.md)：9 種類 14 コマ
+- [旅芸人（npcPerformer）](cast/npcPerformer.md)：9 種類 14 コマ
+- [重騎士（npcTank）](cast/npcTank.md)：9 種類 14 コマ
+- [弓使い（npcArcher）](cast/npcArcher.md)：9 種類 14 コマ
+- [学者（npcScholar）](cast/npcScholar.md)：9 種類 14 コマ
+- [行商ちゃん（gyousyoumaid）](cast/gyousyoumaid.md)：9 種類 15 コマ
+
+合計 4162 コマ（髪型 2 つの子は、2 つ目は 1 つ目の絵の髪を描き変えるだけ）。

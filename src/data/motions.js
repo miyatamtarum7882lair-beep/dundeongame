@@ -59,6 +59,24 @@ export const MOTIONS = [
   // その子だけの必殺技のポーズ（構え・発動）。ポーズの中身は子ごとに依頼文で決める
   { id: 'skill_signature', label: '必殺技', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2'], fps: 6, loop: false, optional: true,
     poses: ['必殺技の構え', '必殺技の発動'] },
+  // 2026-12-08：技の予告（見せつける構え）。前は必殺技の絵を、予告と本番の両方に使っていた。予告の技（見せる技）はこれを出す
+  { id: 'skill_tell', label: '技の予告（構え）', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2', '=2'], fps: 4, loop: false, optional: true,
+    poses: ['これから使う技を、見せつけて予告する構え', '予告の決めポーズ（そのまま少し止まる）'] },
+  // 2026-12-08：技の種類ごとのコマ（その技を持つ子だけ。SKILL_MOTIONS）。絵が無ければ、前のコマ（motionAlt）で出す
+  { id: 'skill_breath', label: '吐息・香り', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2'], fps: 6, loop: false, optional: true,
+    poses: ['胸いっぱいに息を吸いこみ、ほおを少しふくらませる（ため）', '唇をすぼめて、こちらへ「ふーっ」と長く吹きかける。体を少し前へ乗り出す'] },
+  { id: 'skill_stomp', label: '踏みつけ', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2'], fps: 8, loop: false, optional: true,
+    poses: ['片脚をひざの高さまで上げて、足の裏をこちらへ向ける（ため）', '上げた足を、前の床へ踏み下ろす（つま先から）。太ももがむっちりと張る'] },
+  { id: 'skill_hip', label: 'お尻で迫る', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2'], fps: 7, loop: false, optional: true,
+    poses: ['くるりと後ろを向き、ひざに手をついて、お尻を後ろへ突き出す（ため）。肩ごしにこちらを見る', '腰を落として、お尻をこちらへ押しつける。お尻の丸みがいちばん大きく見える形'] },
+  { id: 'skill_kiss', label: '投げキッス', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2'], fps: 6, loop: false, optional: true,
+    poses: ['指先を唇に当てて、目を閉じる（ため）', '唇から離した手のひらを、こちらへ向けて投げる。片目を閉じて笑う'] },
+  { id: 'skill_cast', label: '魔法', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2'], fps: 6, loop: false, optional: true,
+    poses: ['両手を胸の前で向かい合わせて、力をためる（ため）', '両手を前へ突き出して、魔法を放つ。髪とすそがふわりと広がる'] },
+  { id: 'skill_clone', label: '分身', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2'], fps: 6, loop: false, optional: true,
+    poses: ['両手の指を胸の前で組んで、目を閉じる（ため）', '組んだ指をほどいて両腕を左右へ広げ、片目を開けて笑う（ゲームの中で分身が出る）'] },
+  { id: 'skill_carry', label: '抱え上げ', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2'], fps: 6, loop: false, optional: true,
+    poses: ['両腕を前へ大きく広げて、ひざを曲げる（ため）', '両腕で何かを胸に抱きかかえる形（腕の中は空。ゲームの中で相手の絵を重ねる）。胸に押しつけて微笑む'] },
 
   // 2026-12-04：仲間の穢れ（data/companions.js）。穢れが溜まると、待機の絵がこちらに替わる。ポーズは子ごと（companionDesigns.js の poses）
   { id: 'idle_k2', label: '待機（穢れ・中）', dir: '正面（下向き）', draw: 1, layout: ['d1', '=1'], fps: 2, loop: true, optional: true,
@@ -144,8 +162,9 @@ export const SPRITE_SOURCES = {
 for (const id of Object.keys(SPRITE_SOURCES)) CHARACTER_MOTIONS[id] = NPC_MAN_MOTIONS;
 
 // 作り直しの女の子（docs/rework-plan.md 3-4）。絵は髪型ごとに work/<キャラID>/<髪型ID>/ に置く
-export const GIRL_MOTIONS = ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit', 'attack_down', 'attack_side',
-                             'charm', 'beg', 'down', 'skill_signature',
+// 2026-12-08：上向きの攻撃（attack_up。前は絵が無く、仮の動きだった）と、技の予告（skill_tell）を足した
+export const GIRL_MOTIONS = ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit', 'attack_down', 'attack_side', 'attack_up',
+                             'charm', 'beg', 'down', 'skill_tell', 'skill_signature',
                              'bind_side', 'bind_down', 'bind_up'];   // 2026-12-07：拘束（無くても動く。絵が届いたら使う）
 for (const id of ['thiefChan', 'kissDevil', 'peachGal', 'jitoMaid', 'sweetOnee', 'fallenSister', 'fallenDancer', 'pinkBreathImp', 'bustSuccubus', 'plumpGal',
   'nekoMaid', 'soleImp', 'sexyBunny', 'traineeSuccubus', 'bustOnee', 'hipOnee', 'hipThief', 'nigiIdol', 'thighBunny', 'princess',
@@ -160,6 +179,18 @@ for (const id of ['thiefChan', 'kissDevil', 'peachGal', 'jitoMaid', 'sweetOnee',
   'copyImp', 'prefect', 'clawFiend', 'collarImp', 'rainOnee', 'pirate', 'seniorWitch', 'bully', 'peachHorn', 'violetHorn', 'pinkSaint',
   // 2026-12-04：さらわれて堕ちた仲間（あとの周回で、敵として出る）
   'fallenPriest', 'fallenMage', 'fallenMonk']) CHARACTER_MOTIONS[id] = GIRL_MOTIONS;
+
+// 技 → その技で出すコマ（2026-12-08。data/skills.js が技の motion に入れる。元の motion は motionAlt に残して、絵が無いときに使う）
+export const SKILL_MOTIONS = {"impRain":"skill_breath","impRing":"skill_breath","impSig":"skill_breath","peachHurricane":"skill_breath","dmBreath":"skill_breath","dmSig":"skill_breath","sbMelt":"skill_breath","sbTrail":"skill_breath",
+  "sisterKneel":"skill_stomp","sisterJudge":"skill_stomp","soleSig":"skill_stomp","hsStomp":"skill_stomp","hsSig":"skill_stomp","qsOrder":"skill_stomp","vdStep":"skill_stomp","cfSole":"skill_stomp","maidSig":"skill_stomp",
+  "hoCounter":"skill_hip","hoPunish":"skill_hip","bhDrop":"skill_hip","sqWeight":"skill_hip","sqNext":"skill_hip","sqSig":"skill_hip","shrLook":"skill_hip","mltHeat":"skill_hip","mnAlms":"skill_hip","hmHip":"skill_hip","hthWall":"skill_hip","dancerShow":"skill_hip",
+  "kissTriple":"skill_kiss","kissRain":"skill_kiss","thiefKiss":"skill_kiss","sweetHeart":"skill_kiss","kbLatch":"skill_kiss","kbRain":"skill_kiss","saRain":"skill_kiss","saSig":"skill_kiss","wmBounce":"skill_kiss","wmSplash":"skill_kiss","idolWhisper":"skill_kiss","ciSig":"skill_kiss",
+  "wchSig":"skill_cast","shrShrink":"skill_cast","dpFail":"skill_cast","dpSeal":"skill_cast","dpSig":"skill_cast","swLecture":"skill_cast","gsSpread":"skill_cast","ofSig":"skill_cast","cgGlow":"skill_cast","cgSig":"skill_cast","wsPure":"skill_cast","psBless":"skill_cast","faBless":"skill_cast","mmShrink":"skill_cast",
+  "himeSplit":"skill_clone","bfClone":"skill_clone","pfDecoy":"skill_clone","pfSig":"skill_clone","ofClone":"skill_clone",
+  "phCarry":"skill_carry","tmSit":"skill_carry","mmBig":"skill_carry"};
+// 子ごとの、技の種類のコマ（SKILL_MOTIONS の技を持つ子）
+export const GIRL_SKILL_MOTIONS = {"pinkBreathImp":["skill_breath"],"peachGal":["skill_breath"],"dragonMiko":["skill_breath"],"scentBunny":["skill_breath"],"fallenSister":["skill_stomp"],"soleImp":["skill_stomp"],"hoseOnee":["skill_stomp"],"queenSucc":["skill_stomp"],"veilDancer":["skill_stomp"],"clawFiend":["skill_stomp"],"jitoMaid":["skill_stomp"],"hipOnee":["skill_hip"],"bigHipBunny":["skill_hip"],"squatBunny":["skill_hip"],"shrinkWitch":["skill_hip","skill_cast"],"meltBunny":["skill_hip"],"maskedNun":["skill_hip"],"headMaid":["skill_hip"],"hipThief":["skill_hip"],"fallenDancer":["skill_hip"],"kissDevil":["skill_kiss"],"thiefChan":["skill_kiss"],"sweetOnee":["skill_kiss"],"kissBunny":["skill_kiss"],"smugAngel":["skill_kiss"],"wetMaid":["skill_kiss"],"nigiIdol":["skill_kiss"],"copyImp":["skill_kiss"],"witchSuccubus":["skill_cast"],"dropoutMage":["skill_cast"],"seniorWitch":["skill_cast"],"glassSaint":["skill_cast"],"oldFox":["skill_cast","skill_clone"],"crestGal":["skill_cast"],"whiteSucc":["skill_cast"],"pinkSaint":["skill_cast"],"fallingAngel":["skill_cast"],"milkMama":["skill_cast","skill_carry"],"princess":["skill_clone"],"bustFox":["skill_clone"],"peonyFox":["skill_clone"],"peachHorn":["skill_carry"],"tamer":["skill_carry"]};
+for (const [id, extra] of Object.entries(GIRL_SKILL_MOTIONS)) CHARACTER_MOTIONS[id] = [...GIRL_MOTIONS.slice(0, GIRL_MOTIONS.indexOf('skill_signature') + 1), ...extra, ...GIRL_MOTIONS.slice(GIRL_MOTIONS.indexOf('skill_signature') + 1)];
 
 export const DEFAULT_MOTIONS = ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit',
                                 'skill_blowKiss', 'skill_pinkBreath', 'skill_sexyPose',
