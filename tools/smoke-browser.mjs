@@ -551,7 +551,7 @@ async function main() {
       //   煙の前にも測る（吹き出し・名札が重なっている所は、比べられないので飛ばす）
       const base = await evalJs(`(async () => {
         const g = window.__game; const ex = g.exploration;
-        const e = ex.units.find((u) => u.kind === 'enemy' && u.hp > 0 && ex.map.isVisible(u.tx, u.ty) && g.dungeonView.overlays.some((o) => o.unit === u));
+        const e = ex.units.find((u) => u.kind === 'enemy' && u.hp > 0 && !u.hiding && ex.map.isVisible(u.tx, u.ty) && g.dungeonView.overlays.some((o) => o.unit === u));   // 隠れている子（巣の仲間など）は描かれないので、比べない
         if (!e) return null;
         window.__fxGirl = e;
         window.__fxAlpha = () => {

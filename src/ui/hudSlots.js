@@ -135,8 +135,18 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase 
       const sealed = (combat.heroSealed?.() ?? 0) || (taken ? 1 : 0);
       drawSlot(g, x, SLOT.y, { icon: s.icon, color: s.color ?? '#ffe066', ready: !wait && !sealed, glow: true, wait, cooldown: combat.skillCooldown(id), corner: String(i + 1), hover: hov?.kind === 'skill' && hov.id === id, sealed });
     });
+    // 必殺技・必殺魔法（2026-12-08。溜め。T キー）：スキルの列の最後に、少し離して
+    const fin = combat.finDef?.();
+    if (fin && combat.finCfg?.().enabled) {
+      const x = SLOT.x + ids.length * (size + gap) + (ids.length ? 6 : 0);
+      const c = combat.heroCharge;
+      const wait = c ? 0 : combat.finWait();
+      const sealed = c ? 0 : (combat.heroSealed?.() ?? 0);
+      slots.push({ kind: 'finisher', x, y: SLOT.y, w: size, h: size });
+      drawSlot(g, x, SLOT.y, { icon: fin.icon, color: c ? '#ffffff' : fin.color, ready: !wait && !sealed, glow: true, wait, cooldown: combat.finCfg().cooldown ?? 24, corner: c ? `${c.n}/${c.need}` : 'T', hover: hov?.kind === 'finisher', sealed });
+    }
     // アイテム（持っている消耗品）
-    const iy = ids.length ? SLOT.y + size + 6 : SLOT.y;
+    const iy = ids.length || (fin && combat.finCfg?.().enabled) ? SLOT.y + size + 6 : SLOT.y;
     const items = ITEM_IDS.filter((id) => !ITEMS[id].passive && (save.persistent.consumables?.[id] ?? 0) > 0);
     items.forEach((id, i) => {
       const x = SLOT.x + i * (size + gap);
@@ -208,6 +218,17 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase 
       desc = s.desc(B.runSkills.values, { ...B.runSkills.active, [r.id]: combat.skillA(r.id) });
       const left = combat.techUsesLeft?.(r.id);
       if (left != null) desc += `。あと ${left} 回使うと Lv${slv + 1}`;   // 武器技は、使うほどレベルが上がる
+    } else if (r.kind === 'finisher') {
+      const f = combat.finDef();
+      const F = combat.finCfg();
+      const c = combat.heroCharge;
+      const wait = combat.finWait();
+      title = `${f.icon} ${f.kind}「${f.name}」`;
+      color = f.color;
+      sub = c ? `溜め ${c.n}／${c.need}：もう一度押すと${c.n + 1 >= c.need ? '放つ' : '溜まる'}` : wait ? `あと ${wait} ターンで溜められる（クールダウン ${F.cooldown} ターン）` : `クリックか T キーで溜める（${F.chargeTurns} 回で放つ）`;
+      desc = `${F.chargeTurns} ターン溜めて、${F.range} マス以内の見えている子すべてに、攻撃力 ×${F.mul} の一撃。溜めの最中にほかの行動をすると、ほどける（休むのは平気）。溜めているあいだは、そばの子に誘われることがある`;
+      const n = combat.imprintCount?.() ?? 0;
+      if (n > 0) desc += `。刷り込み ×${n}：溜めはじめると、我慢が削れる`;
     } else if (r.kind === 'relicMore') {
       title = `✦ ほかのレリック（${r.rest.length} 種類）`;
       color = '#d9a6ff';

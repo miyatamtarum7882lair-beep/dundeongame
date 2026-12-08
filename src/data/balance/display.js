@@ -268,6 +268,8 @@ export const DISPLAY = {
       'dealAsk',             // 寸止め中の、無茶なおねだり（2026-12-05）
       'surrenderAsk',        // 降参のふり（2026-12-07。combatHunt.js）
       'hungryAsk',           // お腹を空かせた子（2026-12-07）
+      'milkAsk',
+      'chargeAsk',           // 必殺の溜めの最中の誘い（2026-12-08。combatHeroFinisher.js）             // ママのミルク（2026-12-08。combatMilk.js）
       'fallenRite',          // 献上を見せつけられる（2026-12-05。combatCompanionEvents.js。主のサキュバスが）       // 仲間が捕まった瞬間の誘い（2026-12-03。combatCompanion.js。どの子も）
       'hthHame',             // お尻シーフ：イベント「お尻を追いかけて」の「許して～♡」
       'soleSalon',           // あしうら小悪魔：イベント「お花畑のあしうら按摩屋さん」の「寝ころんで？」

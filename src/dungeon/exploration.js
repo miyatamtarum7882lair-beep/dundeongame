@@ -1741,6 +1741,8 @@ export class Exploration extends Emitter {
         const slots = this.combat.skillSlotIds();
         const id = ev.action === 'skill' ? ev.skillId : slots[ev.action === 'magic' ? 0 : Number(ev.action.slice(5)) - 1];
         if (id) this.buffer = { kind: 'skill', id, age: 0 };
+      } else if (ev.action === 'finisher') {
+        this.buffer = { kind: 'finisher', age: 0 };   // 必殺の溜め（2026-12-08。combatHeroFinisher.js）
       } else if (ev.action === 'item') {
         this.buffer = { kind: 'item', id: ev.itemId, age: 0 };
       } else if (ev.action === 'interact') {
@@ -1859,6 +1861,7 @@ export class Exploration extends Emitter {
       if (b.kind === 'wait') return this.doWait();
       if (b.kind === 'guard') return this.doGuard();
       if (b.kind === 'skill') return this.doSkill(b.id);
+      if (b.kind === 'finisher') return this.doFinisher();
       if (b.kind === 'item') return this.doItem(b.id);
       if (b.kind === 'interact') return this.doInteract();
       if (b.kind === 'attack') return this.doAttack(b.dx, b.dy, b.aimed);
@@ -2262,6 +2265,21 @@ export class Exploration extends Emitter {
     }
     this.beginTurn();
     this.combat.heroSkill(id);
+    this.endHeroAction(null);
+    return true;
+  }
+
+  // 必殺技・必殺魔法（2026-12-08。combatHeroFinisher.js）：押すたびに溜まり、溜めきると放つ。溜めたら 1 ターン
+  doFinisher() {
+    if (this.base) return false;
+    const why = this.combat.finBlocked();
+    if (why) {
+      this.emit('magicFail', why);
+      return false;
+    }
+    this.combat.finPressing = true;
+    try { this.beginTurn(); } finally { this.combat.finPressing = false; }
+    this.combat.heroFinisher();
     this.endHeroAction(null);
     return true;
   }
@@ -2901,6 +2919,8 @@ export class Exploration extends Emitter {
     // 冒険者を吸っている最中は、何よりも先に、その場で吸い続ける（2026-12-01：前は、こぼれ拾い・組の動き・女の子ごとのしくみなどが先に動いて、
     //   冒険者から離れてしまい、捕まえた次の番に拘束が解けていた）
     if (e.npcHold && this.huntAdventurer(e, boundPhase)) return;
+    if (this.combat.baitHidden?.(e)) return;   // 弱そうな子の巣に、隠れて待っている（2026-12-08。combatBait.js）
+    if (!boundPhase && this.combat.baitAct?.(e)) return;   // 弱そうな子：怯えて、巣へ逃げる
     if (!boundPhase && this.combat.fakeSosHold?.(e)) return;   // 偽の SOS：印のまわりに隠れて、待っている（2026-12-03）
     if (!boundPhase && this.combat.huntAct?.(e)) return;   // 誘惑して狩る：逃げる子・看病している子・お腹を空かせた子（2026-12-07。combatHunt.js）
     if (!boundPhase && this.combat.schemeAct?.(e)) return;   // 連携の企み（呼ぶ・作戦会議・追い込み。2026-12-07）
@@ -3190,7 +3210,7 @@ export class Exploration extends Emitter {
     const h = this.hero;
     for (const u of this.units) {
       if (u.kind !== 'enemy') continue;
-      u.hiding = u.hp > 0 && ((u.sosHide && this.fakeSos) || (eliteHas(u, 'hide') && chebyshev(u.tx, u.ty, h.tx, h.ty) > R));   // sosHide：偽の SOS の罠に隠れている（2026-12-03）
+      u.hiding = u.hp > 0 && ((u.sosHide && this.fakeSos) || (u.baitHide && this.baitPlan) || (eliteHas(u, 'hide') && chebyshev(u.tx, u.ty, h.tx, h.ty) > R));   // sosHide：偽の SOS の罠に隠れている（2026-12-03）
       if (!u.hiding) continue;
       for (const [x, y] of [[u.tx, u.ty], [u.fromX ?? u.tx, u.fromY ?? u.ty]]) {
         const i = y * m.w + x;

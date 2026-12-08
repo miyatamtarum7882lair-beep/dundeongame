@@ -14,7 +14,7 @@ import { YIELD_LINES, YIELD_TEXT } from '../data/yieldLines.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 // 委ねられない子：檻の中・置き物・眠っている・分身・話すだけの子
-const NO_YIELD = ['caged', 'npcOnly', 'prop', 'dormant', 'seated', 'perch', 'decoyOf', 'sosHide'];
+const NO_YIELD = ['caged', 'npcOnly', 'prop', 'dormant', 'seated', 'perch', 'decoyOf', 'sosHide', 'baitHide'];
 
 export const yieldMethods = {
   yieldCfg() {

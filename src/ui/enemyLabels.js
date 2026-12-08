@@ -147,7 +147,7 @@ export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null,
 
     // 名前とレベル
     const nameText = `${style.icon}${u.perfect ? '✦完全体・' : ''}${u.companionPowers?.length ? '奪・' : ''}${u.girlLover ? '✿' : ''}${u.name}`;   // 仲間から力を奪った子（2026-12-03）   // 冒険者を吸収しきった子（2026-12-02）
-    const lvText = ` Lv${u.level}`;
+    const lvText = ` Lv${u.fakeLevel ?? u.level}`;   // fakeLevel：弱そうな子の、うその名札（2026-12-08。combatBait.js）
     // 種族レベルは、頭上には出さない（敵を調べる画面で見られる）
     g.font = `bold 14px ${B.ui.fontFamily}`;
     const nameW = g.measureText(nameText).width;

@@ -27,6 +27,10 @@ Object.assign(BUFFS, {
   // 誘惑して狩る（2026-12-07。combatHunt.js）。keep：ターンで減らない（約束のお守り）
   huntIncense: { label: '抑制の香', desc: '女の子が怖がって逃げる・吸われる量が減る', mult: { drainTaken: B.floorThemes?.themes?.huntedNight?.incenseDrain ?? 0.7 } },
   promiseWard: { label: '約束のお守り', desc: '誘いを断ると、我慢が少し戻る。誘いに乗ると砕ける', mult: {} },
+  // ママのミルク（2026-12-08。combatMilk.js）。label は重なった数で変わる（item.label）
+  imprint: { label: '刷り込み', desc: '溜めの最中の誘いに乗った。溜めはじめると我慢が削れ、あの子たちは溜めのたびに来る（断ると薄れる）', mult: {} },
+  heelMark: { label: 'ヒールの音', desc: 'ヒールの足で果てさせられた。ヒールの足音が聞こえるだけで、我慢が削れる（階を進むと薄れる）', mult: {} },
+  mamaScent: { label: 'ママのにおい', desc: 'ママのミルクのにおい。ママのそばを離れると、我慢が少しずつ削れる。満ちると、育てたぶんを収穫される', mult: {} },
   monkGutsSweet: { label: 'ぎゅっと気合い', desc: '拘束をもっと振りほどきやすくなる', mult: { escapeNeed: B.companions?.castTiers?.monk?.sweet?.escapeMul ?? 0.6 } },
   monkGutsLewd: { label: 'とろける気合い', desc: '拘束をずっと振りほどきやすくなる（からだを押しつけられながら）', mult: { escapeNeed: B.companions?.castTiers?.monk?.lewd?.escapeMul ?? 0.5 } }
 });
@@ -78,7 +82,7 @@ export class BuffManager {
   entries() {
     return this.items.map((b) => ({
       id: b.id,
-      label: BUFFS[b.id].label,
+      label: b.label ?? BUFFS[b.id].label,
       desc: BUFFS[b.id].desc,
       turnsLeft: b.keep ? null : b.turnsLeft,
     }));
@@ -91,7 +95,7 @@ export class BuffManager {
   restore(list = []) {
     this.items = list
       .filter((b) => BUFFS[b.id] && b.turnsLeft > 0)
-      .map((b) => ({ id: b.id, turnsLeft: Math.floor(b.turnsLeft), ...(b.mult ? { mult: { ...b.mult } } : {}), ...(b.keep ? { keep: true } : {}) }));
+      .map((b) => ({ id: b.id, turnsLeft: Math.floor(b.turnsLeft), ...(b.mult ? { mult: { ...b.mult } } : {}), ...(b.keep ? { keep: true } : {}), ...(b.label ? { label: b.label } : {}) }));
   }
 
   remove(id) {

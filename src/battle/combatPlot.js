@@ -177,7 +177,7 @@ export const plotMethods = {
     const ex = this.exp;
     const hero = ex.hero;
     if ((ex.schemeReady ?? 0) > ex.turnCount || Math.random() >= S.planChance) return;
-    const ok = (u) => alive(this, u) && !u.dormant && !u.seated && !u.caged && !u.npcHold && !u.bonding && !u.schemeCall && u.decoyOf == null;
+    const ok = (u) => alive(this, u) && !u.dormant && !u.seated && !u.caged && !u.npcHold && !u.bonding && !u.schemeCall && u.decoyOf == null && !u.bait && !u.baitHide;
     const seen = ex.units.filter((u) => ok(u) && ex.map.isVisible(u.tx, u.ty) && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= S.heroRange);
     const cands = [];
     for (const u of seen) {

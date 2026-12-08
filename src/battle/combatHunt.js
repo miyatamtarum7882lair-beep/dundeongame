@@ -20,7 +20,7 @@ const alive = (c, u) => u && u.kind === 'enemy' && u.hp > 0 && c.exp.units.inclu
 const bindSkillOf = (u) => (ENEMIES_BY_ID[u?.speciesId]?.bindSkills ?? []).find((id) => SKILL_DEFS[id]) ?? null;
 // 役目のある子（その役目を、お腹を空かせた子で上書きしない）
 const ROLE_KEYS = ['caged', 'seated', 'dormant', 'perch', 'chief', 'dojoRole', 'comboId', 'greeter', 'vip', 'watchPost', 'sosHide', 'sniper', 'pursuer',
-  'lurking', 'keyHolder', 'castleClimb', 'ambushPounce', 'eventMark', 'prop', 'stairsGuard', 'rescueGuard', 'huntFleeing', 'npcOnly', 'decoyOf', 'pairSpawned'];
+  'lurking', 'keyHolder', 'castleClimb', 'ambushPounce', 'eventMark', 'prop', 'stairsGuard', 'rescueGuard', 'huntFleeing', 'npcOnly', 'decoyOf', 'pairSpawned', 'bait', 'baitHide'];
 const isGirl = (u) => u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && !u.npcOnly && !ENEMIES_BY_ID[u.speciesId]?.boss;
 
 export const huntMethods = {
@@ -53,6 +53,9 @@ export const huntMethods = {
     ex.huntSurrenders = 0;
     this.buffs.items = this.buffs.items.filter((b) => b.id !== 'huntIncense');   // 香は、その階だけ
     this.promiseWardSync();
+    this.milkFloorStart?.();   // ママのミルク：においが薄れる（2026-12-08。combatMilk.js）
+    this.heelFloorStart?.();   // ヒールの音の印が薄れる（2026-12-08）
+    this.finCancel?.(true);   // 必殺の溜めは、階をまたがない
     if (ex.arena) return;
     if (theme?.id === 'huntedNight') this.huntNightStart();
   },
@@ -61,6 +64,7 @@ export const huntMethods = {
   huntFloorLate() {
     if (this.exp.arena) return;
     this.hungryFloorStart();
+    this.baitFloorLate?.();   // 弱そうな子（2026-12-08。combatBait.js）
     this.later?.(1.6, () => this.promiseGive());
   },
 
@@ -235,7 +239,7 @@ export const huntMethods = {
 
   /** 弾を撃たない子（combatShots から）：逃げている子・看病している子・お腹を空かせた子 */
   huntQuiet(e) {
-    return Boolean(this.huntIsFleeing(e) || this.exp.nurse?.id === e.id || e.hungry && !e.hungry.awake && !e.hungry.gaveUp);
+    return Boolean(this.huntIsFleeing(e) || this.exp.nurse?.id === e.id || e.hungry && !e.hungry.awake && !e.hungry.gaveUp || this.baitQuiet?.(e));
   },
 
   // ================= 主人公のターンの終わり（combat.endTurn から） =================
@@ -255,7 +259,9 @@ export const huntMethods = {
       for (const t of ex.floorTraps ?? []) if (t.id === 'snare' && !t.revealed && chebyshev(t.x, t.y, ex.hero.tx, ex.hero.ty) <= R) t.revealed = true;
     }
     this.nurseTick();
+    this.baitTurn?.();   // 弱そうな子：巣まで追いかけたら、正体（2026-12-08）
     if (!this.huntBusy()) this.surrenderTurn();
+    this.milkTurn?.();   // ママのミルク：差し出す・恋しさ・収穫（2026-12-08）
     this.promiseTaunt();
   },
 

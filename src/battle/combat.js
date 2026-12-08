@@ -70,6 +70,9 @@ import { comboSceneMethods } from './combatComboScene.js';
 import { plotMethods } from './combatPlot.js';
 import { huntMethods } from './combatHunt.js';
 import { yieldMethods } from './combatYield.js';
+import { milkMethods } from './combatMilk.js';
+import { baitMethods } from './combatBait.js';
+import { heroFinisherMethods } from './combatHeroFinisher.js';
 import { enemySynergyMethods } from './combatSynergy.js';
 import { weaknessMethods } from './combatWeakness.js';
 import { sandwichMethods } from './combatSandwich.js';
@@ -388,6 +391,7 @@ export class Combat extends Emitter {
     this.beat = 0;
     this.actedThisTurn = false;
     this.guarding = false;
+    this.finBeginTurn?.();   // 必殺の溜め：ほかの行動をしたら、ほどける（2026-12-08。combatHeroFinisher.js）
   }
 
   // 敵の台詞を、吹き出しとログに出す
@@ -510,6 +514,7 @@ export class Combat extends Emitter {
     this.handleEvents(this.conditions.tickTurn(near), null, null);
     this.floorTurn();   // 特別な階（暗闇の匂い・道場の教え）
     this.yieldHintTurn?.();   // 身を委ねる：はじめて隣に来たとき、やり方を見せる（2026-12-08。combatYield.js）
+    this.finTurn?.();   // 必殺の溜めの最中：そばの子の誘い（2026-12-08。combatHeroFinisher.js）
     this.huntTurn?.();   // 誘惑して狩る：抑制の香・看病・降参のふり・約束のお守り（2026-12-07。combatHunt.js）
     this.terrainTurn?.();   // ステージ 1 の地形（牢の格子の手）
     this.comboTurn?.();     // 女の子の組：ハートの檻・嫉妬・「♥組」の札（combatGirlCombo.js）
@@ -638,5 +643,8 @@ mixin(Combat,
   comboSceneMethods,
   plotMethods,
   huntMethods,
-  yieldMethods
+  yieldMethods,
+  milkMethods,
+  baitMethods,
+  heroFinisherMethods
 );

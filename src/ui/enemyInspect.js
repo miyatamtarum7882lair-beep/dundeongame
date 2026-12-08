@@ -108,7 +108,7 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
     g.drawImage(img, (120 - iw * s) / 2, 0, iw * s, ih * s);
   }).catch(() => {});
   const info = el('div', '', { flex: '1', minWidth: '260px' });
-  info.append(el('div', `${def?.name ?? race}　Lv${unit.level}`, { fontSize: '20px', fontWeight: 'bold', color: th.main }));
+  info.append(el('div', `${def?.name ?? race}　Lv${unit.fakeLevel ?? unit.level}`, { fontSize: '20px', fontWeight: 'bold', color: th.main }));
   info.append(el('div', `HP ${Math.max(0, Math.round(unit.hp))} / ${unit.maxHp}`, { color: th.glow, margin: '2px 0 8px' }));
   if (unit.elite) {
     const ids = unit.elite.traits ?? [unit.elite.trait];

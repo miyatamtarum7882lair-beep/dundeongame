@@ -11,6 +11,8 @@ import { recordChoice } from './skillEvolution.js';
 import { companionLureChoice, fallenRiteChoice } from '../data/companions.js';
 import { PLEDGE, DEAL, KEPT, SELL } from '../data/teaseIdeas.js';
 import { SURRENDER, HUNGRY } from '../data/huntTricks.js';
+import { MILK } from '../data/milkBait.js';
+import { CHARGE } from '../data/heroFinisher.js';
 import { expScale } from './damage.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 
@@ -36,6 +38,16 @@ export const choiceMethods = {
     if (skillId === 'hungryAsk') {   // お腹を空かせた子（2026-12-07。combatHunt.js）
       const H = B.huntTricks?.hungry ?? {};
       return { skill: 'お腹を空かせた子の、おねだり', resist: `断る（ついてきて、${H.asks ?? 3} 回までねだってくる）`, accept: `経験値を分ける。${enemy.name}は目覚めて、強い狩人になる（Lv +${H.awakeLevels ?? 0}）。堕ち度が上がる`, timeout: '答えないと、分けたことになる' };
+    }
+    if (skillId === 'milkAsk') {   // ママのミルク（2026-12-08。combatMilk.js）
+      const M = B.milkGift ?? {};
+      const n = this.milkScent?.() ?? 0;
+      return { skill: 'ママのミルク', resist: '断る（何も起こらない）', accept: `我慢が最大の ${Math.round((M.heal ?? 0.35) * 100)}% 戻る。かわりに「ママのにおい」が重なる（いま ${n}／${M.maxScent ?? 4}。満ちると、育てたぶんを収穫される）。自分から甘えた：堕ち度が上がる`, deliberate: null, timeout: '答えないと、のまされる（堕ち度は上がらない）' };
+    }
+    if (skillId === 'chargeAsk') {   // 必殺の溜めの最中の誘い（2026-12-08。combatHeroFinisher.js）
+      const T = B.heroFinisher?.tempt ?? {};
+      const n = this.imprintCount?.() ?? 0;
+      return { skill: '溜めの最中のささやき', resist: `溜めを続ける（威力 +${Math.round((T.resistBonus ?? 0.25) * 100)}%。しばらく、溜めの最中には来ない。刷り込みが 1 つ薄れる）`, accept: `溜めた力が抜け、必殺はクールダウンへ。我慢 -${Math.round((T.leakMp ?? 0.08) * 100)}%。「刷り込み」が重なり（${n} → ${n + 1}）、次に溜めると、また来る。自分から乗った：堕ち度が上がる`, deliberate: null, timeout: '答えないと、抜かれたことになる（堕ち度は上がらない）' };
     }
     if (skillId === 'keptAsk') {   // 勝っていたのに、負けにいく（2026-12-05。combatTease.js）
       return { skill: 'あと一撃で倒せる子の、引き止め', resist: 'とどめを刺しにいく（何も起こらない）', accept: `${enemy.name}は元気になり、そのまま果てさせられる。この冒険のあいだ、あの子たちに飼われる（吸われる量 ×${KEPT.keptMul}）`, timeout: '答えないと、負けにいったことになる' };
@@ -109,6 +121,8 @@ export const choiceMethods = {
     if (skillId === 'companionLure') return this.companionLurePending ? companionLureChoice(this.companionLurePending.name) : null;
     if (skillId === 'surrenderAsk') return this.surrenderPending ? { skillId, intro: this.surrenderPending.intro, acceptLabel: SURRENDER.acceptLabel, resistLabel: SURRENDER.resistLabel, acceptLine: SURRENDER.acceptLine, resistLine: SURRENDER.resistLine, timeoutLine: SURRENDER.timeoutLine } : null;   // 2026-12-07
     if (skillId === 'hungryAsk') return this.hungryPending ? { skillId, intro: this.hungryPending.intro, acceptLabel: HUNGRY.acceptLabel, resistLabel: HUNGRY.resistLabel, acceptLine: HUNGRY.acceptLine, resistLine: HUNGRY.resistLine, timeoutLine: HUNGRY.timeoutLine } : null;
+    if (skillId === 'milkAsk') return this.milkPending ? { skillId, intro: this.milkPending.intro, acceptLabel: MILK.acceptLabel, resistLabel: MILK.resistLabel, acceptLine: MILK.acceptLine, resistLine: MILK.resistLine, timeoutLine: MILK.timeoutLine } : null;   // 2026-12-08
+    if (skillId === 'chargeAsk') return this.chargePending ? { skillId, intro: this.chargePending.intro, acceptLabel: CHARGE.acceptLabel, resistLabel: CHARGE.resistLabel, acceptLine: CHARGE.acceptLine, resistLine: CHARGE.resistLine, timeoutLine: CHARGE.timeoutLine } : null;   // 2026-12-08
     if (skillId === 'keptAsk') return this.keptPending ? { skillId, intro: this.keptPending.intro, acceptLabel: KEPT.acceptLabel, resistLabel: KEPT.resistLabel, acceptLine: KEPT.acceptLine, resistLine: KEPT.resistLine, timeoutLine: KEPT.timeoutLine } : null;   // 2026-12-05
     if (skillId === 'sellAsk') return this.sellPending ? { skillId, intro: this.sellPending.intro, acceptLabel: SELL.acceptLabel, resistLabel: SELL.resistLabel, acceptLine: SELL.acceptLine, resistLine: SELL.resistLine, timeoutLine: SELL.timeoutLine } : null;
     if (skillId === 'pledgeAsk') return this.pledgePending ? { skillId, intro: this.pledgePending.intro, acceptLabel: PLEDGE.acceptLabel, resistLabel: PLEDGE.resistLabel, acceptLine: PLEDGE.acceptLine, resistLine: PLEDGE.resistLine, timeoutLine: PLEDGE.timeoutLine } : null;   // 2026-12-05

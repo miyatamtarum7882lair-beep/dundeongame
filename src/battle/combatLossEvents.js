@@ -51,7 +51,7 @@ export const lossEventMethods = {
   diveIntent(e, dist) {
     const C = LE(this).dive;
     if (!C || this.bound || this.solo || this.limitEventHost?.()) return null;
-    if ((e.tacticCd ?? -1) > (this.exp.turnCount ?? 0) || e.decoyOf != null || e.dormant || e.seated || e.caged || e.npcHold || e.sosHide) return null;
+    if ((e.tacticCd ?? -1) > (this.exp.turnCount ?? 0) || e.decoyOf != null || e.dormant || e.seated || e.caged || e.npcHold || e.sosHide || e.baitHide || e.bait) return null;
     const rise = this.diveRise(e);
     const reach = (e.perch ? C.perchReach ?? 3 : C.reach ?? 1) + rise;   // 狙撃台の子は、遠くからでも（飛び降りて、駆け寄って、のしかかる）
     if (rise < 1 || dist < 1 || dist > reach || !this.exp.map.isVisible(e.tx, e.ty)) return null;
@@ -331,7 +331,7 @@ export const lossEventMethods = {
     const ex = this.exp;
     const hero = ex.hero;
     const map = ex.map;
-    const girls = ex.units.filter((u) => girlOk(u) && !u.npcHold && !u.tactic && !u.bonding && !u.perch && !ENEMIES_BY_ID[u.speciesId]?.boss && !ENEMIES_BY_ID[u.speciesId]?.unique && !map.isVisible(u.tx, u.ty));
+    const girls = ex.units.filter((u) => girlOk(u) && !u.npcHold && !u.bait && !u.baitHide && !u.tactic && !u.bonding && !u.perch && !ENEMIES_BY_ID[u.speciesId]?.boss && !ENEMIES_BY_ID[u.speciesId]?.unique && !map.isVisible(u.tx, u.ty));
     if (!girls.length) return false;
     const trick = (u) => (brainOf(u.speciesId).role === 'trickster' || this.B.girlTactics?.mimic?.species?.includes(u.speciesId) ? 3 : 1);
     const planter = girls.sort((a, b) => trick(b) - trick(a) || Math.random() - 0.5)[0];

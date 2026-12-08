@@ -704,6 +704,17 @@ export const BATTLE = {
   //   2 回目からの迷いは againMul 倍の短さ。委ねると 堕ち度 +（fallExtra ＋ perBack × このランで引き返した回数（backCap まで））× fall.selfPts。
   //   引き返すと 我慢 -最大の backMp
   yieldTo: { enabled: true, hesitateSec: 2.4, againMul: 0.8, fallExtra: 0.5, perBack: 0.5, backCap: 4, backMp: 0.03 },
+  // ママのミルク（2026-12-08。battle/combatMilk.js）：我慢が最大の mpAt 以下で、range マス以内のママ（data/milkBait.js の MILK_GIVERS）が chance で差し出す
+  //   （1 人 cooldown ターンに 1 回・1 つの階で perFloor 回まで）。のむと 我慢 +最大の heal・「ママのにおい」+1（maxScent まで）・堕ち度 fall
+  //   においがあって、missRange マス以内にママがいないと、毎ターン 我慢 −最大の missMp × におい。満ちると、ママの隣で収穫（拘束・吸われる量 ×harvestDrainMul）
+  //   においは階を移るたびに decayPerFloor 薄れる
+  heroFinisher: { enabled: true, chargeTurns: 3, range: 3, mul: 4.5, cooldown: 24, tempt: { range: 5, chance: 0.45, perImprint: 0.1, resistCd: 30, resistBonus: 0.25, startMp: 0.03, maxImprint: 5, fall: 0.5, leakMp: 0.08 } },   // 主人公の必殺（溜め）と、溜めの最中の誘い・刷り込み（2026-12-08。combatHeroFinisher.js）
+  heelCond: { enabled: true, maxMarks: 3, mpPerMark: 0.008, calloutEvery: 4, decayFloors: 2 },   // ヒールの足で果てさせられた子の足音（2026-12-08）
+  milkGift: { enabled: true, mpAt: 0.4, range: 2, chance: 0.6, cooldown: 8, perFloor: 2, heal: 0.35, fall: 0.5, maxScent: 4, missRange: 6, missMp: 0.006, teaseChance: 0.06, harvestDrainMul: 1.5, decayPerFloor: 1 },
+  // 弱そうな子（2026-12-08。battle/combatBait.js）：階の始めに chance で、小さな子（BAIT_GIRLS）が囮になる。名札のレベルは fakeLevel のうそ、HP ×hpMul。
+  //   巣（勇者から歩いて nestMin〜nestMax）のまわりに crew 人が隠れる。spotRange で見つかると逃げる。勇者が巣から springRange 以内に来ると正体：
+  //   仲間が lungeSteps 歩飛び出し、レベル drainLevels 段ぶんのレベルドレイン。ttl ターン見つからなければ諦める
+  bait: { enabled: true, chance: 0.3, fakeLevel: [2, 5], hpMul: 0.45, crew: 2, nestMin: 9, nestMax: 22, spotRange: 7, waitRange: 9, springRange: 3, lungeSteps: 3, drainLevels: 2, ttl: 45 },
   huntTricks: {
     surrender: { hpAt: 0.35, chance: 0.4, perFloor: 2, drainMul: 1.4, fall: 0.8 },
     nurse: { chance: 0.35, range: 6, mpHeal: 0.06, hpHeal: 0.04, fall: 0.25, maxTurns: 5, drainMul: 1.3 },

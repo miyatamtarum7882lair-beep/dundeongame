@@ -939,7 +939,7 @@ exploration.on('stairs', ({ isExit, grand }) => {
   });
 });
 exploration.on('encounter', (unit) => {
-  floatLog.pushKind('enemySpotted', { name: unit.name, level: unit.level });
+  floatLog.pushKind('enemySpotted', { name: unit.name, level: unit.fakeLevel ?? unit.level });   // fakeLevel：弱そうな子のうそ（2026-12-08）
   combat.encounterTaunt(unit);
   combat.treeEncounter(unit);   // 完全体の子：登場の演出
 });
@@ -1021,14 +1021,16 @@ exploration.on('unitStep', (unit) => {
     const d0 = Math.max(Math.abs(unit.tx - h0.tx), Math.abs(unit.ty - h0.ty));
     if (!C || !unit.noticed || unit.hiding || d0 > C.stepRange || combat.bound || clock.time - lastEnemyStep < B.footsteps.enemyIntervalSec) return;
     lastEnemyStep = clock.time;
-    audio.playSE('heelStep', { ...spatialAudioOptions(unit.tx, unit.ty), gain: C.stepGain * (0.35 + 0.65 * (1 - d0 / (C.stepRange + 1))), params: { alt: unit.tx % 2 === 0 } });
+    const heelHit = combat.heelStepHeard?.(unit);   // ヒールの音の印：聞こえるだけで、我慢が削れる（2026-12-08）
+    audio.playSE('heelStep', { ...spatialAudioOptions(unit.tx, unit.ty), gain: (heelHit ? 1.4 : 1) * C.stepGain * (0.35 + 0.65 * (1 - d0 / (C.stepRange + 1))), params: { alt: unit.tx % 2 === 0 } });
     return;
   }
   if (clock.time - lastEnemyStep < B.footsteps.enemyIntervalSec) return;
   const hero = exploration.hero;
   if (Math.max(Math.abs(unit.tx - hero.tx), Math.abs(unit.ty - hero.ty)) > B.footsteps.enemyRange) return;
   lastEnemyStep = clock.time;
-  audio.playSE('heelStep', { ...spatialAudioOptions(unit.tx, unit.ty), params: { alt: unit.tx % 2 === 0 } });
+  const heelHit = combat.heelStepHeard?.(unit);   // ヒールの音の印（2026-12-08。combatHeroFinisher.js）
+  audio.playSE('heelStep', { ...spatialAudioOptions(unit.tx, unit.ty), ...(heelHit ? { gain: 1.4 } : {}), params: { alt: unit.tx % 2 === 0 } });
 });
 exploration.on('fallDecay', (info) => floatLog.pushKind('fallDecay', info));
 exploration.on('magicFail', (why) => {
@@ -1939,7 +1941,7 @@ function handleInput() {
   const exploreActions = [];
   let clickUsed = false;
   // 迷ったら負け：誘いの前置きの間に、攻撃・移動・待機・スキル（またはマップのクリック）をしたら、その場で振り払う
-  const SHRUG_ACTIONS = new Set(['up', 'down', 'left', 'right', 'upLeft', 'upRight', 'downLeft', 'downRight', 'wait', 'guard', 'interact', 'weaponSwitch', 'click', 'skill1', 'skill2', 'skill3', 'skill4', 'skill5']);
+  const SHRUG_ACTIONS = new Set(['up', 'down', 'left', 'right', 'upLeft', 'upRight', 'downLeft', 'downRight', 'wait', 'guard', 'interact', 'weaponSwitch', 'click', 'skill1', 'skill2', 'skill3', 'skill4', 'skill5', 'finisher']);
   if (combat.choice?.prelude && !clock.paused) {
     const evs = input.drain();
     if (evs.some((ev) => ev.action === 'pause')) clock.togglePause('esc');
@@ -2125,6 +2127,10 @@ function hudButtonAt(x, y) {
   const s = hud.slotAt(x, y);
   if (s?.kind === 'skill') {
     pushExploreAction({ action: 'skill', skillId: s.id, source: 'pointer' });
+    return true;
+  }
+  if (s?.kind === 'finisher') {
+    pushExploreAction({ action: 'finisher', source: 'pointer' });
     return true;
   }
   if (s?.kind === 'item') {

@@ -28,6 +28,8 @@ export const STAGE2_STAGES = {
   pledgeAsk: { name: '二度と倒せなくなる約束' },   // 2026-12-05（combatTease.js）
   surrenderAsk: { name: '見逃して……？' },   // 降参のふり（2026-12-07。combatHunt.js）
   hungryAsk: { name: 'ほんの少しだけ……' },   // お腹を空かせた子（2026-12-07）
+  milkAsk: { name: 'ママのミルク' },
+  chargeAsk: { name: '溜めの最中のささやき' },   // 2026-12-08（combatHeroFinisher.js）   // 2026-12-08（combatMilk.js）
   dealAsk: { name: '寸止め中の、おねだり' },   // 堕ちた仲間の献上を見せつけられる（2026-12-05）   // 仲間が捕まった瞬間の誘い（2026-12-03）
   // ---- ねこみみメイド ----
   nekoPunch: { name: 'ねこパンチ', ...t(['にゃっ♡', 'えいっ、にゃ♡', 'ねこぱーんち♡'], NEKO) },

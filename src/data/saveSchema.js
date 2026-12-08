@@ -21,6 +21,7 @@ export const DEFAULT_KEY_BINDINGS = {
   skill3: ['Digit3', 'KeyC'],
   skill4: ['Digit4', 'KeyX'],
   skill5: ['Digit5', 'KeyZ'],
+  finisher: ['KeyT'],         // 必殺技・必殺魔法（溜め。2026-12-08）
   wait: ['Space'],            // 向きだけ変える操作は Shift＋方向（イベントの shift で判定）
   interact: ['KeyE'],
   struggle: ['Enter', 'NumpadEnter'],   // 左クリックも struggle として届く
