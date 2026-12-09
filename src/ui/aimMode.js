@@ -289,6 +289,25 @@ export function createAimMode({ B, exploration, combat, battleFx, viewZoom, effe
     return parts.join('・');
   }
 
+  /** 長押しの最中（2026-12-09）：押した所に、満ちていく輪。満ちたら時間が止まる。なぞれば消える（フリック・移動へ） */
+  function drawHold(g, { x, y, k }) {
+    const R = A().holdCueR ?? 18;
+    const a0 = -Math.PI / 2;
+    g.save();
+    g.globalAlpha = 0.35 + 0.5 * k;
+    g.lineCap = 'round';
+    g.strokeStyle = 'rgba(10, 0, 20, 0.7)';
+    g.lineWidth = 6;
+    g.beginPath(); g.arc(x, y, R, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = '#3dff7a';
+    g.lineWidth = 3.5;
+    g.beginPath(); g.arc(x, y, R, a0, a0 + Math.PI * 2 * k); g.stroke();
+    g.fillStyle = '#3dff7a';
+    g.globalAlpha = 0.25 + 0.6 * k;
+    g.beginPath(); g.arc(x, y, 2.5 + 3 * k, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+
   /** なぞっている最中（攻撃準備の外）：離すと、どこへ攻撃するか。当たるマス・矢印・当たる子の輪（2026-12-08） */
   function dragDir() {
     const pr = input.press;
@@ -366,6 +385,6 @@ export function createAimMode({ B, exploration, combat, battleFx, viewZoom, effe
     fromHold: () => st.fromHold,
     dir: () => st.dir,
     setDir: (d) => { st.dir = d; },
-    enter, exit, update, preview, note, dimPass, draw, drawDrag, dragDir, dirAtPointer
+    enter, exit, update, preview, note, dimPass, draw, drawDrag, drawHold, dragDir, dirAtPointer
   };
 }

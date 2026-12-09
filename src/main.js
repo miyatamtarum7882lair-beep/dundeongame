@@ -289,7 +289,7 @@ function updateGazeAndTouch(dt) {
   });
   // 拘束中に右クリック（自分から押し付ける）：カーソルのハートが下から満ちていく。満ちたら、もう離れられない
   const bound = combat.bound;
-  if (bound && !clock.paused && (bound.selfLocked || (bound.pressing && (input.pointer.rightDown || input.heldCodes.has('KeyF'))))) {
+  if (bound && !clock.paused && (bound.selfLocked || (bound.pressing && (input.pointer.rightDown || input.isDown('selfPress'))))) {
     const fill = bound.selfLocked ? 1 : Math.min(1, (bound.holdSec ?? 0) / B.selfPress.lockSec);
     heartCursor.update(clock.realDtSec, { big: true, fill });
   } else {
@@ -1957,14 +1957,25 @@ function aimStartOk(x, y) {
 
 let pendingSkillAim = null;   // 演出の最中に押したスキル（終わったら、攻撃準備へ）
 
+let holdCue = null;   // 長押しの輪（2026-12-09）：{ x, y, k }。k が 1 になると時間が止まる
+
 /** 毎フレーム：身ぶりを見るか・長押しで攻撃準備に入る・向きの更新 */
 function aimFrame() {
   input.gestures = gesturesOk();
   const pr = input.press;
   const now = performance.now();
-  if (pr && !pr.aim && !aim.active() && now - pr.t >= (B.aim?.holdMs ?? 280)
+  holdCue = null;
+  const holdMs = B.aim?.holdMs ?? 280;
+  const holding = pr && !pr.aim && !aim.active()
     && Math.max(pr.maxD ?? 0, Math.hypot(input.pointer.x - pr.x, input.pointer.y - pr.y)) < (B.aim?.holdSlopPx ?? 10)   // 少しでもなぞり始めたら、長押しにしない
-    && canExplore() && !girlShowBusy() && combat.aimAllowed?.() && aimStartOk(pr.x, pr.y)) {
+    && canExplore() && !girlShowBusy() && combat.aimAllowed?.() && aimStartOk(pr.x, pr.y);
+  if (holding && now - pr.t < holdMs) {
+    // 押している間：輪が満ちていく（すぐ離すふつうのクリックでは出さない）
+    const delay = Math.min(holdMs - 1, B.aim?.holdCueDelayMs ?? 70);
+    const k = (now - pr.t - delay) / (holdMs - delay);
+    if (k > 0) holdCue = { x: pr.x, y: pr.y, k: Math.min(1, k) };
+  }
+  if (holding && now - pr.t >= holdMs) {
     pr.aim = true;
     aim.enter(null, true);
     audio.playSE('tick', { gain: 0.6 });
@@ -2005,6 +2016,7 @@ function aimEvent(ev, out) {
     else out.push({ action: 'attackDir', dx: d.dx, dy: d.dy, source: 'pointer' });
   };
   if (ev.action === 'pause' || ev.action === 'look') { aim.exit(); return; }   // Esc・右クリック：取り消し
+  if (ev.action === 'aimCancel') { if (aim.fromHold()) aim.exit(); return; }   // 長押しのまま、離したのを取りこぼした（ウィンドウの外・タッチの中断）：撃たずに戻す
   if (ev.action === 'aimRelease') {   // 長押しを離した
     if (!aim.fromHold()) return;
     const d = aim.dir();
@@ -2091,6 +2103,7 @@ function handleInput() {
       aimEvent(ev, exploreActions);
       continue;
     }
+    if (ev.action === 'aimCancel') continue;
     if (ev.action === 'pause') {
       clock.togglePause('esc');
       continue;
@@ -2410,6 +2423,7 @@ function render() {
   kissMarks.draw(g);
   });
   aim.drawDrag(gHires);   // なぞっている最中：離すと、どこへ攻撃するか
+  if (holdCue) aim.drawHold(gHires, holdCue);   // 長押しの最中：輪が満ちると、時間が止まる（2026-12-09）
   aim.draw(gHires);   // 攻撃準備：当たるマス・だれがどこにいるか（HUD の下・演出の上）
   if (save.settings.showMinimap) drawMinimap(gHires, exploration, B);
   drawExploreHud(gHires, exploration, B, { shiftY: Math.max(0, hud.bottom + 14 - B.corruptionUi.y) });   // 左上の枠（付けられ物など）が多いと、下へ
@@ -2635,7 +2649,7 @@ function openBegView() {
   begView = { root };
 }
 window.addEventListener('keydown', (ev) => {
-  if (ev.code !== 'KeyB' || ev.repeat || !begReady()) return;
+  if (!input.is('beg', ev.code) || ev.repeat || !begReady()) return;
   ev.preventDefault();
   openBegView();
 });
@@ -2669,8 +2683,8 @@ function loop(nowMs) {
   updateKissBindStreams();
   timeMode.update(dt);
   if (timeMode.mode === 'BOUND') {
-    // 右クリック長押し（または F キー）で、自分から押し付けてしまう
-    combat.selfPress.update(dt, Boolean(input.pointer.rightDown || input.heldCodes.has('KeyF')));
+    // 右クリック長押し（または H キー。キー設定の selfPress）で、自分から押し付けてしまう
+    combat.selfPress.update(dt, Boolean(input.pointer.rightDown || input.isDown('selfPress')));
     boundCharm.setPressing(Boolean(combat.bound?.pressing), clock.realDtSec);
     boundCharm.updateHover(input.pointer.x, input.pointer.y);
     combat.boundUpdate(dt);

@@ -36,6 +36,7 @@ export class Input {
     this.onPointerMove = this.onPointerMove.bind(this);
     this.onPointerDown = this.onPointerDown.bind(this);
     this.onPointerUp = this.onPointerUp.bind(this);
+    this.onPointerCancel = this.onPointerCancel.bind(this);
     this.onContextMenu = (e) => { if (!isTypingTarget(e.target)) e.preventDefault(); };
   }
 
@@ -66,6 +67,9 @@ export class Input {
     this.target.addEventListener('pointerdown', this.onPointerDown);
     this.target.addEventListener('contextmenu', this.onContextMenu);
     this.target.addEventListener('pointerup', this.onPointerUp);
+    // 2026-12-09：押したまま取りこぼす（ウィンドウの外で離す・タッチの中断・捕まえが外れる）と、長押しの攻撃準備が残ったままになる
+    this.target.addEventListener('pointercancel', this.onPointerCancel);
+    this.target.addEventListener('lostpointercapture', this.onPointerCancel);
     this.attached = true;
   }
 
@@ -75,6 +79,10 @@ export class Input {
     this.target.removeEventListener('blur', this.onBlur);
     this.target.removeEventListener('pointermove', this.onPointerMove);
     this.target.removeEventListener('pointerdown', this.onPointerDown);
+    this.target.removeEventListener('contextmenu', this.onContextMenu);
+    this.target.removeEventListener('pointerup', this.onPointerUp);
+    this.target.removeEventListener('pointercancel', this.onPointerCancel);
+    this.target.removeEventListener('lostpointercapture', this.onPointerCancel);
     this.attached = false;
   }
 
@@ -104,6 +112,7 @@ export class Input {
   onPointerUp(e) {
     if (e.button === 2) this.pointer.rightDown = false;
     if (e.button !== 0 || !this.press) return;
+    if (this.press.id != null && e.pointerId != null && e.pointerId !== this.press.id) return;
     const pr = this.press;
     this.press = null;
     const p = this.mapPointer(e.clientX, e.clientY);
@@ -116,9 +125,29 @@ export class Input {
     else for (const action of ['click', 'struggle']) this.queue.push({ action, shift: e.shiftKey, repeat: false, source: 'pointer', x: pr.x, y: pr.y });
   }
 
+  // 押していた指・ボタンを、離したと分からないまま失った：長押しの攻撃準備は取り消す（撃たない）
+  onPointerCancel(e) {
+    if (e?.type === 'pointercancel') this.pointer.rightDown = false;
+    const pr = this.press;
+    if (!pr) return;   // ふつうに離したあと（pointerup の後の lostpointercapture）は、もう消えている
+    if (pr.id != null && e?.pointerId != null && e.pointerId !== pr.id) return;
+    this.dropPress();
+  }
+
+  dropPress() {
+    const pr = this.press;
+    this.press = null;
+    if (pr?.aim) this.queue.push({ action: 'aimCancel', shift: false, repeat: false, source: 'pointer' });
+  }
+
+  /** そのアクションに割り当てたキーか（キー設定から読む。直書きのキーを減らす） */
+  is(action, code) {
+    return (this.actionToCodes.get(action) ?? []).includes(code);
+  }
+
   onBlur() {
     this.ctrlHeld = false;
-    this.press = null;
+    this.dropPress();
     this.pointer.rightDown = false;
     this.heldCodes.clear();
   }
@@ -154,7 +183,9 @@ export class Input {
     this.pointer.y = p.y;
     // 身ぶりを見るとき：離したときに、クリック・フリック・攻撃準備のどれかにする
     if (this.gestures && (typeof HTMLCanvasElement === 'undefined' || e.target instanceof HTMLCanvasElement)) {
-      this.press = { x: p.x, y: p.y, t: now(), aim: false };
+      this.press = { x: p.x, y: p.y, t: now(), aim: false, id: e.pointerId };
+      // 離すまで、このキャンバスが受け取る（ウィンドウの外で離しても pointerup が届く）
+      try { e.target.setPointerCapture?.(e.pointerId); } catch { /* 捕まえられない環境では、そのまま */ }
       return;
     }
     // 左クリックは、決定（click）と脱出連打（struggle）の両方として届く
