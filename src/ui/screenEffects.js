@@ -557,13 +557,16 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
   //   ・選べるのは、女の子・行商ちゃん・冒険者・仲間だけ（置き物・像は、絵の枠では選ばない。そのマスを指せば選べる）
   //   ・枠は細め（からだの幅）。枠に入った子のうち、からだの中心にいちばん近い子（手前かどうかは問わない）
   //   ・指しているマスにいる子は、少し有利（足もとを指していれば、その子）
-  function tileAtPointer(x, y) {
+  /** カーソルの下のマス。人の体の上なら、その人のマス。self：主人公の体も見る（攻撃準備の向きは、床だけで決めるので false） */
+  function tileAtPointer(x, y, { self = true } = {}) {
     const T = B.tile.size;
     const ground = groundTileAt(x, y);
     let best = null;
     for (const u of exploration.units) {
-      if (u === exploration.hero || !exploration.map.isVisible(u.tx, u.ty)) continue;
-      if (u.kind !== 'enemy' && u.kind !== 'npc' && u.kind !== 'adventurer') continue;
+      if (!exploration.map.isVisible(u.tx, u.ty) || (!self && u === exploration.hero)) continue;
+      // 2026-12-09：主人公（自分をクリック＝足踏み）・拠点の仲間・立ち姿も、体のどこを押しても、その子のマス。
+      //   前は足もとの床しか見ていなかったので、頭や胸を押すと 1 つ北のマスになり、足踏みのつもりが北へ歩いていた
+      if (u.kind !== 'enemy' && u.kind !== 'npc' && u.kind !== 'adventurer' && u !== exploration.hero && u.kind !== 'buddy' && u.kind !== 'statue') continue;
       const fw = combat.feetAt(u);   // 足もと（高い床・段の上なら、その上。2026-12-03：前は、台の上の子を押しても当たらなかった）
       const f = battleFx.toScreen(fw.x, fw.y);
       const sc = viewZoom.scaleAt(battleFx.toScreenRaw(fw.x, fw.y)) * viewZoom.k;   // 遠近：奥ほど小さい（2026-12-02）

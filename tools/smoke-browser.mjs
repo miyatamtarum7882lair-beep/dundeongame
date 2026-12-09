@@ -316,6 +316,17 @@ async function main() {
       await shot(`${2 + k}-${st}`);
       await measurePerf(st);
       step(`${st}：${walked} 歩`);
+      // 2026-12-09：主人公の体（胸のあたり）をクリックしたら、自分のマス（足踏み）。前は 1 つ北のマスになって、北へ歩いていた
+      const selfClick = await evalJs(`(() => {
+        const g = window.__game; const h = g.exploration.hero; if (!h || g.combat.defeated) return 'skip';
+        const fw = g.combat.feetAt(h); const f = g.toScreen(fw.x, fw.y);
+        const t = g.tileAtPointer(f.x, f.y - 40);
+        const floor = g.tileAtPointer(f.x, f.y - 40, { self: false });
+        const ok = t && t.tx === h.tx && t.ty === h.ty;
+        return (ok ? 'ok' : 'got ' + (t && t.tx) + ',' + (t && t.ty)) + '（床だけなら ' + (floor && floor.tx) + ',' + (floor && floor.ty) + '・主人公 ' + h.tx + ',' + h.ty + '）';
+      })()`);
+      step(`${st}：主人公の体をクリック（${selfClick}）`);
+      if (!String(selfClick).startsWith('ok') && selfClick !== 'skip') errors.push(`${st}：主人公の体をクリックしても、自分のマスにならない（${selfClick}）`);
       // 淫魔城（2026-12-05）：最後のステージの子を、主人公のまわりに並べて撮る（ドット絵の確認）。--lineup a・b で髪型
       // 比べる用（--depth）：すり鉢の底・地下室の中（どのステージでも。2026-12-05）
       if (process.argv.includes('--depth') && st !== 'brothel') for (const tag of ['pit', 'cellar']) {

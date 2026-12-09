@@ -50,6 +50,9 @@ import { eliteHas, syncToughHp } from '../battle/combatElite.js';
 import { styleCfg, ambushWaiting } from '../battle/enemyStyle.js';
 import { heroRpMul } from '../battle/heroUps.js';
 
+// 敵の番のあいだに取っておく、マウスの操作（handleEvents。2026-12-09）
+const HOLD_POINTER = new Set(['clickTile', 'attackDir', 'skill', 'finisher']);
+
 const ALLY_INFO = {
   priest: { name: '僧侶', color: '#f4f0ff' },
   mage: { name: '魔法使い', color: '#9d7bff' }
@@ -1723,10 +1726,26 @@ export class Exploration extends Emitter {
 
   // ---- 入力 ----
   // events: input.drain() の結果のうち、探索用のもの。enabled が false のときは捨てる
-  handleEvents(events, enabled) {
+  /**
+   * @param {boolean} enabled 今、行動を受け付けるか
+   * @param {{ soon?: boolean }} [o] soon：敵の番・演出の最中で、もうすぐ受け付ける（マウスの操作を、少しのあいだ取っておく）
+   */
+  handleEvents(events, enabled, { soon = false } = {}) {
+    const now = globalThis.performance?.now?.() ?? Date.now();
+    const lastPointer = (evs) => [...evs].reverse().find((e) => e.source === 'pointer' && HOLD_POINTER.has(e.action));
     if (!enabled || this.turnLockSec > 0) {
       this.buffer = null;
+      // 2026-12-09：敵の番・自分の番の始めにしたクリック・フリックは、捨てずに最後の 1 つを取っておく（マウスは押しっぱなしで繰り返さないので、消えると「動かない」になる）
+      if (soon || enabled) {
+        const ev = lastPointer(events);
+        if (ev) this.heldPointer = { ev, at: now };
+      } else this.heldPointer = null;   // 選択肢・シーンなど：取っておかない
       return;
+    }
+    if (this.heldPointer) {
+      const hp = this.heldPointer;
+      this.heldPointer = null;
+      if (now - hp.at <= (this.B.explore.pointerHoldSec ?? 1.2) * 1000 && !lastPointer(events)) events = [hp.ev, ...events];
     }
     for (const ev of events) {
       const vec = ACTION_DIRS[ev.action];
@@ -1896,8 +1915,37 @@ export class Exploration extends Emitter {
       this.buffer = { kind: 'move', dx: tx - hero.tx, dy: ty - hero.ty, shift: false, age: this.B.explore.diagonalGraceSec, pointer: true };
       return;
     }
-    if (!this.map.explored[ty * this.map.w + tx] || !this.walk(tx, ty)) return;
+    if (!this.map.explored[ty * this.map.w + tx] || !this.walk(tx, ty)) {
+      // 2026-12-09：まだ見ていない暗がり・壁をクリックしても、何も起きなかった（マウスで探索しにくい）。
+      //   行ける所のうち、そこにいちばん近いマスまで歩く（いまより近づけないなら、何もしない）
+      const near = this.nearestReachableToward(tx, ty);
+      if (!near) return;
+      tx = near.tx;
+      ty = near.ty;
+    }
     this.travel = { tx, ty, seen: new Set(this.visibleEnemyIds()), steps: 0 };
+  }
+
+  /** 行ける所（見たことがある・歩ける・だれもいない）のうち、(tx, ty) にいちばん近いマス。主人公の今の場所より近くなければ null */
+  nearestReachableToward(tx, ty) {
+    const hero = this.hero;
+    const w = this.map.w;
+    const pass = (x, y) => {
+      if (!this.walk(x, y) || !this.map.explored[y * w + x]) return false;
+      const u = this.unitAt(x, y);
+      return !u || u === hero || u.kind === 'ally';
+    };
+    const dist = this.climbDistances(pass, hero.tx, hero.ty);
+    const d2 = (x, y) => (x - tx) ** 2 + (y - ty) ** 2;
+    let best = null;
+    for (let i = 0; i < dist.length; i++) {
+      if (dist[i] <= 0) continue;
+      const x = i % w;
+      const y = (i - x) / w;
+      const k = d2(x, y);
+      if (!best || k < best.k || (k === best.k && dist[i] < best.steps)) best = { tx: x, ty: y, k, steps: dist[i] };
+    }
+    return best && best.k < d2(hero.tx, hero.ty) ? best : null;
   }
 
   visibleEnemyIds() {

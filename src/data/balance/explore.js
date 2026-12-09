@@ -352,6 +352,7 @@ export const EXPLORE = {
     tapWindowSec: 0.2,
     diagonalGraceSec: 0.05,
     mergeSec: 0.06,
+    pointerHoldSec: 1.2,   // 敵の番のあいだにしたクリック・フリックを、自分の番まで取っておく長さ（2026-12-09。exploration.handleEvents）
     cameraFollow: 14,
     bannerSec: 2.5,
     minimapScale: 3,

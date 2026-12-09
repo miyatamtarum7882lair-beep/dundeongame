@@ -174,4 +174,72 @@ assert.equal(DEBUG_ENABLED, false);
   assert.ok(mage && !mage.a.some((t) => t.includes('にゃ')), '魔法使いちゃんの口調になっている');
 }
 
+// ---- 移動：暗がり・壁をクリック → 行ける所のうち、そこにいちばん近いマスまで歩く ----
+{
+  const { B } = await import('../src/data/balance.js');
+  const { createDefaultSave } = await import('../src/data/saveSchema.js');
+  const { freshDreamHero } = await import('../src/core/storage.js');
+  const { Exploration } = await import('../src/dungeon/exploration.js');
+  const save = createDefaultSave();
+  freshDreamHero(save);
+  const ex = new Exploration(B, save);
+  ex.startBase();
+  const hero = ex.hero;
+  const w = ex.map.w;
+  // まだ見ていないことにした、離れた歩けるマス
+  let far = null;
+  for (let y = 0; y < ex.map.h && !far; y++) for (let x = 0; x < w; x++) {
+    if (ex.walk(x, y) && !ex.unitAt(x, y) && Math.max(Math.abs(x - hero.tx), Math.abs(y - hero.ty)) >= 5) { far = { x, y }; break; }
+  }
+  assert.ok(far, '離れた床がある');
+  ex.map.explored[far.y * w + far.x] = 0;
+  const d0 = (far.x - hero.tx) ** 2 + (far.y - hero.ty) ** 2;
+  ex.clickTile(far.x, far.y);
+  assert.ok(ex.travel, '暗がりをクリックしても、歩き始める');
+  const dt = (ex.travel.tx - far.x) ** 2 + (ex.travel.ty - far.y) ** 2;
+  assert.ok(dt < d0, 'クリックした所へ近づく');
+  assert.ok(ex.map.explored[ex.travel.ty * w + ex.travel.tx], '行き先は、見たことのあるマス');
+  ex.travel = null;
+  // 自分のすぐ裏の、自分より近づけない所：何もしない
+  const none = ex.nearestReachableToward(hero.tx, hero.ty);
+  assert.equal(none, null, '今の場所がいちばん近いなら、歩かない');
+}
+
+// ---- 敵の番のあいだのクリック・フリック：最後の 1 つを取っておいて、自分の番に使う ----
+{
+  const { B } = await import('../src/data/balance.js');
+  const { createDefaultSave } = await import('../src/data/saveSchema.js');
+  const { freshDreamHero } = await import('../src/core/storage.js');
+  const { Exploration } = await import('../src/dungeon/exploration.js');
+  const save = createDefaultSave();
+  freshDreamHero(save);
+  const ex = new Exploration(B, save);
+  ex.startBase();
+  const hero = ex.hero;
+  const flick = (dx) => ({ action: 'attackDir', dx, dy: 0, source: 'pointer', shift: false, repeat: false });
+  // 敵の番（soon）：受け付けないが、取っておく。2 つ来たら、最後の 1 つ
+  ex.handleEvents([flick(-1), flick(1)], false, { soon: true });
+  assert.equal(ex.buffer, null, '敵の番のあいだは、まだ動かない');
+  ex.handleEvents([], true);
+  assert.ok(ex.buffer?.kind === 'attack' && ex.buffer.dx === 1, '自分の番になったら、最後のフリックを使う');
+  ex.buffer = null;
+  // 選択肢・シーンの最中（soon でない）：取っておかない
+  ex.handleEvents([flick(1)], false);
+  ex.handleEvents([], true);
+  assert.equal(ex.buffer, null, 'シーンの最中のクリックは捨てる');
+  // 古すぎる操作（pointerHoldSec より前）は、使わない
+  ex.handleEvents([flick(1)], false, { soon: true });
+  ex.heldPointer.at -= (B.explore.pointerHoldSec + 1) * 1000;
+  ex.handleEvents([], true);
+  assert.equal(ex.buffer, null, '古い操作は捨てる');
+  // キーボードの操作は、今までどおり捨てる（押しっぱなしで繰り返すので）
+  ex.handleEvents([{ action: 'wait', source: 'key', shift: false, repeat: false }], false, { soon: true });
+  ex.handleEvents([], true);
+  assert.equal(ex.buffer, null, 'キーは取っておかない');
+  // 自分の番が来たあとに新しいクリックがあれば、そちらを使う
+  ex.handleEvents([flick(-1)], false, { soon: true });
+  ex.handleEvents([{ action: 'clickTile', tx: hero.tx, ty: hero.ty, source: 'pointer', shift: false, repeat: false }], true);
+  assert.equal(ex.buffer?.kind, 'wait', '新しいクリックを優先（自分をクリック＝足踏み）');
+}
+
 console.log('test-mouse-only: ok');

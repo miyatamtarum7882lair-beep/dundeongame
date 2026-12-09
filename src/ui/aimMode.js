@@ -34,7 +34,7 @@ export function createAimMode({ B, exploration, combat, battleFx, viewZoom, effe
   function dirAtPointer() {
     const p = input.pointer;
     const hero = exploration.hero;
-    const t = effects.tileAtPointer(p.x, p.y);
+    const t = effects.tileAtPointer(p.x, p.y, { self: false });   // 主人公の頭の上を指したら、北（体を見ると「自分のマス」になって向きが無くなる）
     if (t && (t.tx !== hero.tx || t.ty !== hero.ty)) return dir8(t.tx - hero.tx, t.ty - hero.ty);
     // マスが取れないとき・主人公のマスの上：画面の向き（近すぎれば、なし）
     const h = heroScreen();
