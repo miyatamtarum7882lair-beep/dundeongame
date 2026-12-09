@@ -280,6 +280,11 @@ async function main() {
       await shot('1-camp');
       await evalJs(`(() => { const g = window.__game; g.debug('restoreCompanions'); g.showBaseCamp(); return true; })()`);
       await sleep(1000);
+      // 冒険の終わりのスキルウェブ（2026-12-09。ui/webRecapView.js）：拠点へ戻ると出て、閉じるまで時間が止まる（話しかけられない）。出ていたら閉じる
+      if (await evalJs(`[...document.querySelectorAll('div')].some((d) => d.textContent.startsWith('冒険の終わり'))`)) {
+        await evalJs(esc);
+        await sleep(600);
+      }
       // 仲間どうしの会話（2026-12-05）：話しかけると、立ち聞きしてしまう
       await evalJs(`(() => { const p = window.__game.save.persistent; p.companions.mage.kegare = 60; p.companionChat = { speaker: 'mage', listener: 'priest' }; return true; })()`);
       if (!(await interact(`(u) => u.kind === 'buddy' && u.speciesId === 'priest'`))) errors.push('拠点に僧侶ちゃんがいない');
