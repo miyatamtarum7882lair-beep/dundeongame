@@ -136,4 +136,42 @@ assert.equal(DEBUG_ENABLED, false);
   assert.equal(seen[0], target, 'クリックした置き物を');
 }
 
+// ---- 選択肢の制限時間（設定 decisionTimerScale）：止める＝0・標準＝1・範囲の外はそろえる ----
+{
+  const { decisionSpeed } = await import('../src/core/timeMode.js');
+  const { B } = await import('../src/data/balance.js');
+  assert.equal(decisionSpeed({ decisionTimerScale: 0 }, B), 0, '止める');
+  assert.equal(decisionSpeed({}, B), 1, '設定が無ければ標準');
+  assert.equal(decisionSpeed({ decisionTimerScale: 0.5 }, B), 0.5, '長め');
+  assert.equal(decisionSpeed({ decisionTimerScale: 9 }, B), B.decision.speedMax, '速すぎない');
+  assert.equal(decisionSpeed({ decisionTimerScale: 0.1 }, B), B.decision.speedMin, '遅すぎない（止めるのは 0 だけ）');
+
+  // おかわりの誘い：設定に合わせて時間が進む・止めると答えるまで待つ
+  const { climaxMethods } = await import('../src/battle/combatClimax.js');
+  const mk = (scale) => {
+    const answers = [];
+    const c = { B, save: { settings: { decisionTimerScale: scale } }, encore: { age: 0, timeoutSec: 6 }, answerEncore: (a) => answers.push(a) };
+    return { c, answers };
+  };
+  const stop = mk(0);
+  for (let i = 0; i < 100; i++) climaxMethods.encoreUpdate.call(stop.c, 1);
+  assert.deepEqual(stop.answers, [], '止めると、いつまでも待つ');
+  const slow = mk(0.5);
+  for (let i = 0; i < 11; i++) climaxMethods.encoreUpdate.call(slow.c, 1);
+  assert.deepEqual(slow.answers, [], '長め：6 秒の誘いが、11 秒たっても残る');
+  climaxMethods.encoreUpdate.call(slow.c, 1);
+  assert.deepEqual(slow.answers, ['timeout'], '長め：12 秒で時間切れ');
+}
+
+// ---- Q&A に、マウスでの戦い方がある（案内猫・魔法使いちゃん） ----
+{
+  const { guideTopics } = await import('../src/ui/guideCatView.js');
+  const { mageTopics } = await import('../src/ui/companionView.js');
+  const { B } = await import('../src/data/balance.js');
+  const cat = guideTopics(B).find((t) => t.id === 'controls');
+  assert.ok(cat && cat.a.some((t) => t.includes('フリック')) && cat.a.some((t) => t.includes('長押し')), '案内猫が、フリックと長押しを教える');
+  const mage = mageTopics(B).find((t) => t.id === 'controls');
+  assert.ok(mage && !mage.a.some((t) => t.includes('にゃ')), '魔法使いちゃんの口調になっている');
+}
+
 console.log('test-mouse-only: ok');

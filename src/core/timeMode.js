@@ -2,6 +2,16 @@
 // 時間モード（3.3）。同時に動くリアルタイム状態は常に1つ。
 import { Emitter, clamp } from './util.js';
 
+/**
+ * 選択肢の制限時間が減る速さ（設定 settings.decisionTimerScale。2026-12-09：敵の技の選択肢・おかわりの誘いにも効くように）。
+ * 0 ならタイマー停止（待ってくれる）。それ以外は speedMin〜speedMax にそろえる
+ */
+export function decisionSpeed(settings, B) {
+  const s = Number(settings?.decisionTimerScale ?? 1);
+  if (!(s > 0)) return 0;
+  return clamp(s, B.decision?.speedMin ?? 0.5, B.decision?.speedMax ?? 2);
+}
+
 export class TimeMode extends Emitter {
   // getSettings() → セーブの settings。decisionTimerScale を読む
   constructor(B, getSettings) {
@@ -103,13 +113,9 @@ export class TimeMode extends Emitter {
   updateDecision(dtSec) {
     const d = this.decision;
     if (d.unlimited) return;
-    const speed = clamp(
-      this.getSettings().decisionTimerScale ?? 1,
-      0,
-      this.B.decision.speedMax
-    );
+    const speed = decisionSpeed(this.getSettings(), this.B);
     if (speed === 0) return;   // タイマー停止
-    d.remaining -= dtSec * Math.max(speed, this.B.decision.speedMin);
+    d.remaining -= dtSec * speed;
     if (d.remaining > 0) return;
 
     const onTimeout = d.onTimeout;

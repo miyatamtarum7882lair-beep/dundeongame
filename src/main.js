@@ -50,7 +50,7 @@ import { themeOf } from './data/enemyThemes.js';
 import { applyDream } from './battle/dream.js';
 import { bindSideOf } from './ui/boundCharmMath.js';
 import { EventState } from './core/eventState.js';
-import { TimeMode } from './core/timeMode.js';
+import { TimeMode, decisionSpeed } from './core/timeMode.js';
 import { AudioEngine } from './core/audio.js';
 import { BgmPlayer } from './core/bgm.js';
 import { runDebugAction, DEBUG_ACTIONS } from './core/debugTools.js';
@@ -427,7 +427,8 @@ const enemyChoiceView = new EnemyChoiceView({
   onChoose: (answer) => combat.resolveChoice(answer),
   onWarning: () => audio.playSE('choiceWarning'),
   onBeat: (strength) => audio.playSE('lowMpHeartbeat', { gain: 0.45 + 0.4 * strength }),
-  isReduced: () => save.settings.flashback === 'reduced'
+  isReduced: () => save.settings.flashback === 'reduced',
+  timerSpeed: () => decisionSpeed(save.settings, B)   // 設定「選択肢の制限時間」（2026-12-09）
 });
 async function attachFlashbackArt(id, speciesId, attr, skillId, tx, ty) {
   try {

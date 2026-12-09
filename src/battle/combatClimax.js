@@ -2,6 +2,7 @@
 // Combat のメソッド群：経験値の吸収・絶頂・おかわり・見せつけ・MP0 の捕獲。combat.js から Combat.prototype へ取り込む。
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { enemyLevelUp } from './enemyStats.js';
+import { decisionSpeed } from '../core/timeMode.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { expNeeded } from './damage.js';
@@ -822,7 +823,7 @@ export const climaxMethods = {
   // 毎フレーム（探索中）。答えないと、受け入れたことになる
   encoreUpdate(dt) {
     if (!this.encore) return;
-    this.encore.age += dt;
+    this.encore.age += dt * decisionSpeed(this.save.settings, this.B);   // 設定「選択肢の制限時間」（0 なら待ってくれる）
     if (this.encore.age >= this.encore.timeoutSec) this.answerEncore('timeout');
   },
 

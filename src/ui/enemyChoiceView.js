@@ -93,9 +93,11 @@ export class EnemyChoiceView {
    * @param {() => void} [o.onWarning] 3秒経過
    * @param {(strength:number) => void} [o.onBeat] 鼓動のたび（音を鳴らす）
    * @param {() => boolean} [o.isReduced] 演出を控えめにする設定
+   * @param {() => number} [o.timerSpeed] 制限時間が減る速さ（設定「選択肢の制限時間」。0 なら止まる。2026-12-09）
    */
-  constructor({ cfg, fontFamily, loadPortrait, onChoose, onWarning = () => {}, onBeat = () => {}, isReduced = () => false }) {
+  constructor({ cfg, fontFamily, loadPortrait, onChoose, onWarning = () => {}, onBeat = () => {}, isReduced = () => false, timerSpeed = () => 1 }) {
     this.cfg = cfg;
+    this.timerSpeed = timerSpeed;
     this.fontFamily = fontFamily;
     this.loadPortrait = loadPortrait;
     this.onChoose = onChoose;
@@ -481,7 +483,8 @@ export class EnemyChoiceView {
       }
       return;
     }
-    entry.elapsed += dt;
+    const speed = Math.max(0, this.timerSpeed() ?? 1);
+    entry.elapsed += dt * speed;
     if (entry.elapsed >= this.cfg.warningSec && !entry.warned) {
       entry.warned = true;
       entry.root.classList.add('ecv-warn');
@@ -491,9 +494,9 @@ export class EnemyChoiceView {
     const ratio = left / this.cfg.timeoutSec;
     entry.timerFill.style.width = `${(ratio * 100).toFixed(1)}%`;
     entry.timerHeart.style.left = `${(ratio * 100).toFixed(1)}%`;
-    entry.timer.textContent = `${left.toFixed(1)}`;
+    entry.timer.textContent = speed === 0 ? '待ってくれる' : `${left.toFixed(1)}`;
     this.paint(entry);
-    if (entry.elapsed >= this.cfg.timeoutSec) this.choose('timeout');
+    if (speed > 0 && entry.elapsed >= this.cfg.timeoutSec) this.choose('timeout');
   }
 
   clear() {

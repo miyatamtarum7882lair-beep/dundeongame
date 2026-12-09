@@ -594,6 +594,18 @@ export function openGameMenu(o) {
     holdSel.value = s.holdSpeed ?? 'normal';
     holdSel.addEventListener('change', () => { s.holdSpeed = holdSel.value; o.onSettings(); });
     srow('長押しの長さ', holdSel);
+    // 選択肢の制限時間（2026-12-09）：敵の技の選択肢・おかわりの誘い。マウスでボタンまで動かす時間がほしいとき。止めると、答えるまで待ってくれる
+    const decSel = el('select', '', { padding: '6px' });
+    const DEC = [[1.5, '短め'], [1, '標準'], [0.5, '長め（2 倍）'], [0, '止める（答えるまで待つ）']];
+    for (const [v, l] of DEC) {
+      const opt = el('option', l);
+      opt.value = String(v);
+      decSel.append(opt);
+    }
+    const curDec = Number(s.decisionTimerScale ?? 1);
+    decSel.value = String(DEC.reduce((a, b) => (Math.abs(b[0] - curDec) < Math.abs(a[0] - curDec) ? b : a))[0]);
+    decSel.addEventListener('change', () => { s.decisionTimerScale = Number(decSel.value); o.onSettings(); });
+    srow('選択肢の制限時間', decSel);
     const fs = el('input');
     fs.type = 'checkbox';
     isFullscreen().then((on) => { fs.checked = on; });
