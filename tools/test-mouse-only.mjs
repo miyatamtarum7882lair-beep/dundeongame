@@ -90,4 +90,50 @@ assert.equal(DEBUG_ENABLED, false);
   quitGame();   // 落ちない
 }
 
+// ---- 拠点の名札：重なる 2 つは、ずらして重ならないように・左上の表示も避ける ----
+{
+  const { placeBoxes, BASE_LABEL_AVOID } = await import('../src/ui/labelPlace.js');
+  const box = (x, y, w, h, o) => ({ x: x + o.dx - w / 2, y: y + o.dy - 9, w, h });
+  const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const items = [{ x: 600, y: 300, w: 100, h: 19 }, { x: 620, y: 302, w: 100, h: 19 }, { x: 900, y: 300, w: 80, h: 19 }];
+  const offs = placeBoxes(items);
+  const boxes = items.map((it, i) => box(it.x, it.y, it.w, it.h, offs[i]));
+  assert.ok(!hit(boxes[0], boxes[1]), '重なっていた 2 つが、離れる');
+  assert.deepEqual(offs[0], { dx: 0, dy: 0 }, '先の名札は、元の位置');
+  assert.deepEqual(offs[2], { dx: 0, dy: 0 }, '離れている名札は、動かない');
+  // 左上（レベルの丸の下）にかかる扉の名札は、避けて下へ
+  // （ステージ 1 の扉：レベルの丸と堕ち度の間。上下だけでは置けないので、横にもずらす）
+  const [d] = placeBoxes([{ x: 220, y: 112, w: 150, h: 19, priority: 1 }], BASE_LABEL_AVOID);
+  assert.ok(!BASE_LABEL_AVOID.some((r) => hit(box(220, 112, 150, 19, d), r)), '左上の表示と重ならない');
+  assert.ok(Math.abs(d.dy) <= 64 && Math.abs(d.dx) <= 80, '近くに置く');
+  // 向いている名札（priority 2）が先に場所を取る
+  const pr = placeBoxes([{ x: 500, y: 400, w: 100, h: 19 }, { x: 500, y: 400, w: 100, h: 36, priority: 2 }]);
+  assert.deepEqual(pr[1], { dx: 0, dy: 0 }, '向いている置き物の名札は、元の位置');
+}
+
+// ---- 拠点：離れた置き物をクリック → 歩いて、着いたらそのまま調べる（クリック 1 回で） ----
+{
+  const { B } = await import('../src/data/balance.js');
+  const { createDefaultSave } = await import('../src/data/saveSchema.js');
+  const { freshDreamHero } = await import('../src/core/storage.js');
+  const { Exploration } = await import('../src/dungeon/exploration.js');
+  const save = createDefaultSave();
+  freshDreamHero(save);
+  const ex = new Exploration(B, save);
+  ex.startBase();
+  const seen = [];
+  ex.on('baseInteract', (u) => seen.push(u));
+  const hero = ex.hero;
+  const target = ex.units.filter((u) => u.kind === 'prop' && u.prop.kind !== 'door')
+    .sort((a, b) => Math.max(Math.abs(a.tx - hero.tx), Math.abs(a.ty - hero.ty)) - Math.max(Math.abs(b.tx - hero.tx), Math.abs(b.ty - hero.ty)))
+    .find((u) => Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty)) >= 3);
+  assert.ok(target, '離れた置き物がある');
+  ex.clickTile(target.tx, target.ty);
+  assert.ok(ex.travel, 'クリックで、そこへ歩き始める');
+  for (let i = 0; i < 60 && ex.travel; i++) ex.travelStep();
+  assert.equal(ex.travel, null, '着いて止まる');
+  assert.equal(seen.length, 1, '着いたら、1 回だけ調べる');
+  assert.equal(seen[0], target, 'クリックした置き物を');
+}
+
 console.log('test-mouse-only: ok');

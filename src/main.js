@@ -1446,7 +1446,7 @@ function showBaseCamp() {
   scheduleSave(save);
   companionsWelcome(settle);
   showWebRecapIfAny();
-  floatLog.push({ text: '夢の入り口（野営地）：歩いて、置き物にぶつかる（E）と調べられる。北の夢の門からステージへ。南西の魔法陣から、面影の間（キャラ設定）へ', color: 'gold', mark: '✦', importance: 'major' });
+  floatLog.push({ text: '夢の入り口（野営地）：置き物や仲間をクリックすると、そこまで歩いて調べる（ぶつかる・E でも）。北の夢の門からステージへ。南西の魔法陣から、面影の間（キャラ設定）へ', color: 'gold', mark: '✦', importance: 'major' });
 }
 
 // 冒険の終わり（クリア・撤退・ゲームオーバー）に、スキルウェブの全体図で、この冒険で進んだ分を見せる（2026-12-09。ui/webRecapView.js）
@@ -2730,8 +2730,9 @@ function updateFastForward() {
   const want = ffToggle || Boolean(input.ctrlHeld);
   const on = want && can && !clock.paused;
   clock.speed = on ? B.fastForward?.speed ?? 3 : 1;
-  // ボタンはプレイ中ずっと出す（拘束・回想などで効かない間は、入れたままでも薄く）
-  ffBadge.style.display = !titleActive && !recapView.active() ? 'block' : 'none';
+  // ボタンはプレイ中ずっと出す（拘束・回想などで効かない間は、入れたままでも薄く）。
+  //   2026-12-09：止まっている間（メニュー・画面を開いている・一時停止）は隠す（メニューの上に重なっていた）
+  ffBadge.style.display = !titleActive && !recapView.active() && !clock.paused ? 'block' : 'none';
   setFfLook(want, on);
 }
 

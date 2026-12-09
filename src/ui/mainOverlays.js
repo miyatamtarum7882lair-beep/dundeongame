@@ -6,6 +6,7 @@ import { COMPANIONS } from '../data/companions.js';
 import { hasCharmSetup } from './girlCodexView.js';
 import { STAGES_BY_ID, stageUnlocked } from '../data/stages.js';
 import { BASE_PROPS, EXTRA_PROPS } from '../dungeon/baseMap.js';
+import { placeLabels } from './labelPlace.js';
 /**
  * @param {object} o
  * @param {() => boolean} o.isTitle タイトル画面を出している
@@ -80,12 +81,13 @@ export function createMainOverlays({ B, combat, exploration, clock, save, battle
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.lineJoin = 'round';
+    // 2026-12-09：名札どうし・左上の表示（レベル・HP・堕ち度）と重ならないよう、いったん集めてから置く場所を決める
+    const labels = [];
     for (const u of exploration.units) {
       if (u.kind !== 'prop' && u.kind !== 'statue' && u.kind !== 'buddy') continue;
       if (u.kind === 'statue' && u !== facing) continue;   // 立ち姿の名前は、向いている子だけ
       // 足もとから、画面で何ピクセル上か（遠近では、奥ほど小さく。2026-12-02）
       const above = u.kind === 'statue' || u.kind === 'buddy' ? 104 : u.prop?.kind === 'door' ? (u.prop.camp ? 136 : 134) : 110;   // 2026-12-06：仲間・立ち姿は、頭のすぐ上（手前の子で、名札が浮きすぎていた）
-      const T0 = B.tile.size;
       const fw = combat.spot(u.tx, u.ty);   // 足もと（高い床・段の上なら、その上。2026-12-03）
       const fp = battleFx.toScreen(fw.x, fw.y);
       const pt = { x: fp.x, y: fp.y - above * viewZoom.scaleAt(battleFx.toScreenRaw(fw.x, fw.y)) * viewZoom.k };
@@ -105,18 +107,27 @@ export function createMainOverlays({ B, combat, exploration, clock, save, battle
         name = `${u.name}（吸われた力 ${save.persistent.heroPowerDrained} 段）`;
         color = '#ffe066';
       }
-      g.font = `bold ${isFacing ? 15 : 13}px ${B.ui.fontFamily}`;
+      // 2026-12-09：マウスだけでも分かるように「クリック」を先に（E キーでも調べられる）
+      const act = (t) => `クリック／E：${t}`;
+      const hint = !isFacing ? null
+        : u.kind === 'buddy' ? act(u.speciesId === 'priest' ? '話す（デバフを清める・レベルを戻す・同行・見た目）' : u.speciesId === 'mage' ? '話す（この夢の Q&A・同行・見た目）' : '話す（稽古・同行・見た目）')
+        : u.kind === 'statue' ? act(hasCharmSetup(save.persistent, u.speciesId) ? '敵図鑑（負けた階・スキルツリー）' : 'キャラ設定（一枚絵・チャームポイント・見た目）')
+        : act(BASE_PROPS[u.prop?.kind]?.hint ?? EXTRA_PROPS[u.prop?.kind]?.hint ?? (u.prop?.kind === 'door' ? (u.prop.camp ? '門をくぐる' : '扉を開ける') : '調べる'));
+      labels.push({ name, color, isFacing, hint, x: pt.x, y: pt.y, door: u.prop?.kind === 'door' });
+    }
+    placeLabels(g, labels, B.ui.fontFamily);
+    for (const L of labels) {
+      g.font = `bold ${L.isFacing ? 15 : 13}px ${B.ui.fontFamily}`;
       g.lineWidth = 4;
       g.strokeStyle = 'rgba(20, 8, 24, 0.9)';
-      g.fillStyle = isFacing ? '#ffffff' : color;
-      g.strokeText(name, pt.x, pt.y);
-      g.fillText(name, pt.x, pt.y);
-      if (isFacing) {
-        const hint = u.kind === 'buddy' ? (u.speciesId === 'priest' ? 'E：話す（デバフを清める・レベルを戻す・同行・見た目）' : u.speciesId === 'mage' ? 'E：話す（この夢の Q&A・同行・見た目）' : 'E：話す（稽古・同行・見た目）') : u.kind === 'statue' ? (hasCharmSetup(save.persistent, u.speciesId) ? 'E：敵図鑑（負けた階・スキルツリー）' : 'E：キャラ設定（一枚絵・チャームポイント・見た目）') : `E：${BASE_PROPS[u.prop?.kind]?.hint ?? EXTRA_PROPS[u.prop?.kind]?.hint ?? (u.prop?.kind === 'door' ? (u.prop.camp ? '門をくぐる' : '扉を開ける') : '調べる')}`;
+      g.fillStyle = L.isFacing ? '#ffffff' : L.color;
+      g.strokeText(L.name, L.x, L.y);
+      g.fillText(L.name, L.x, L.y);
+      if (L.hint) {
         g.font = `12px ${B.ui.fontFamily}`;
         g.fillStyle = '#ffd36b';
-        g.strokeText(hint, pt.x, pt.y + 17);
-        g.fillText(hint, pt.x, pt.y + 17);
+        g.strokeText(L.hint, L.x, L.y + 17);
+        g.fillText(L.hint, L.x, L.y + 17);
       }
     }
     // 魔法陣（2026-12-06）：行き先の名前。となりにいると、案内も

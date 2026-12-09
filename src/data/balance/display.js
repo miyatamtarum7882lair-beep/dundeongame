@@ -4,7 +4,7 @@
 export const DISPLAY = {
   // ---- 画面表示 ----
   floatLog: {
-    maxLines: 7,
+    maxLines: 5,   // 2026-12-09：7 → 5（7 行だと、主人公の足もとまで届いていた。前の行は ☰ の「ログ」で読める）
     minorLifeSec: 5,
     majorLifeSec: 9,
     fadeInSec: 0.2,

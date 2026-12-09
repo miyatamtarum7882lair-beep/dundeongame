@@ -1938,7 +1938,10 @@ export class Exploration extends Emitter {
     // 目的地に誰かいる（敵・行商ちゃん）なら、隣まで来たところで止まる（もう一度クリックで攻撃・話す）
     if (arriving && targetUnit && targetUnit.kind !== 'ally') {
       hero.setDir(best.dx, best.dy);
-      return this.stopTravel();
+      this.stopTravel();
+      // 拠点の置き物・仲間・立ち姿（2026-12-09）：敵はいないので、着いたらそのまま調べる（クリック 1 回で）
+      if (this.base && ['prop', 'statue', 'buddy'].includes(targetUnit.kind)) this.emit('baseInteract', targetUnit);
+      return false;
     }
     t.steps += 1;
     const bx = hero.tx;

@@ -122,6 +122,16 @@ export class DensityGauge {
     g.roundRect(tx, ty, tubeW, tubeH, 10);
     g.stroke();
     g.shadowBlur = 0;
+    // 名前（2026-12-09）：何のゲージか分かるように、管の上に小さく
+    g.textAlign = 'left';
+    g.textBaseline = 'bottom';
+    g.lineJoin = 'round';
+    g.font = `bold 12px ${font}`;
+    g.lineWidth = 3;
+    g.strokeStyle = 'rgba(0,0,0,0.85)';
+    g.strokeText('経験値の濃さ', tx - 2, ty - 4);
+    g.fillStyle = '#f3d6e6';
+    g.fillText('経験値の濃さ', tx - 2, ty - 4);
     // 倍率（管の右、液面の高さに）
     const nx = tx + tubeW + 8;
     const ny = Math.max(ty + 10, Math.min(ty + tubeH - 10, inner.y + inner.h - fh));
