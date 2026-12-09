@@ -1,7 +1,7 @@
 // File: src/ui/mouseHud.js
 // マウスだけで遊ぶための、画面上の操作ボタン（上の中央）。
 // 普段は「☰」だけの小さなボタンに縮めておき、押すと展開する（ボタンを使うと、また縮む）。
-//   ☰ メニュー / 持ち物 / 足踏み / 防御 / 向いている方向へ攻撃 / 足元（階段を降りる）/ ログ / 地図 / 一時停止
+//   ☰ メニュー / 持ち物 / 足踏み / 向いている方向へ攻撃 / 足元（階段を降りる）/ ログ / 地図 / 一時停止
 // ゲーム画面の論理座標（1280×720）で置き、画面の拡大率に合わせて縮める。
 // マップの操作：左クリック＝そのマスへ（隣なら1歩・敵なら攻撃・行商ちゃんなら話す・自分なら足踏み）、右クリック＝その方向を向く。
 
@@ -13,7 +13,7 @@ const KEEP_OPEN = new Set(['retreat', 'pause', 'giveUp']);
  * @param {object} o
  * @param {HTMLElement} o.container ゲーム画面の入れ物（layers.container）
  * @param {object} o.B
- * @param {Record<string, () => void>} o.actions  menu, wait, guard, weapon, interact, log, map, pause
+ * @param {Record<string, () => void>} o.actions  menu, wait, weapon, interact, log, map, pause
  */
 export class MouseHud {
   constructor({ container, B, actions }) {
@@ -60,7 +60,7 @@ export class MouseHud {
     const defs = [
       ['menu', 'ステータス', 'M'],
       ['wait', '足踏み', 'Space・自分をクリック'],
-      ['guard', '防御', 'G'],
+      // 防御のボタンは外した（2026-12-09：あまり使わない。G キーでは今までどおり防御できる）
       ['weapon', '攻撃', 'Q：向いている方向へ攻撃（弓・杖は直線の先まで）'],
       ['interact', '足元', 'E：階段の上なら、上る・降りる'],
       ['log', 'ログ', 'L'],
@@ -117,8 +117,8 @@ export class MouseHud {
     this.stairsVerb = stairsVerb;
     this.root.style.display = visible ? 'block' : 'none';
     if (!visible) return;
-    // 拠点：攻撃・防御・足踏み・撤退・あきらめる・ステータス（姿見で見る）は使わない
-    for (const id of ['weapon', 'guard', 'wait', 'retreat', 'giveUp', 'menu']) {
+    // 拠点：攻撃・足踏み・撤退・あきらめる・ステータス（姿見で見る）は使わない
+    for (const id of ['weapon', 'wait', 'retreat', 'giveUp', 'menu']) {
       const want = base || !this.expanded ? 'none' : '';   // 縮めている間は出さない
       if (this.buttons[id] && this.buttons[id].style.display !== want) this.buttons[id].style.display = want;
     }
@@ -132,7 +132,7 @@ export class MouseHud {
     set('weapon', `${this.B.weapons[weapon]?.name ?? '剣'}で攻撃`, false, bound);
     set('interact', base ? '調べる' : onStairs ? `階段を${stairsVerb}` : '足元', onStairs, bound);
     set('pause', paused ? '▶ 再開' : '⏸', paused);
-    for (const id of ['wait', 'guard']) set(id, this.buttons[id].textContent, false, bound);
+    set('wait', this.buttons.wait.textContent, false, bound);
     this.hotStairs = Boolean(onStairs);
     this.isPaused = Boolean(paused);
     this.refreshToggle();

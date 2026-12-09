@@ -181,7 +181,6 @@ mouseHud = new MouseHud({
   actions: {
     menu: () => { if (!atBase()) openStatus(); },
     wait: () => pushExploreAction({ action: 'wait', source: 'pointer' }),
-    guard: () => pushExploreAction({ action: 'guard', source: 'pointer' }),
     weapon: () => pushExploreAction({ action: 'weaponSwitch', source: 'pointer' }),
     interact: () => pushExploreAction({ action: 'interact', source: 'pointer' }),
     log: () => floatLog.toggleHistory(),
