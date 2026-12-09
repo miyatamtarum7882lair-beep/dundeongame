@@ -1,9 +1,10 @@
 // File: electron/main.cjs
 // game.exe（Electron）の入口：ビルドしたゲーム（dist/）を、ひとつのウィンドウで開く。
 //   ・ゲームは app://game/ から読み込む（いつも同じ場所なので、セーブ＝localStorage が起動のたびに残る）
-//   ・F11：全画面の切り替え／F12：開発者ツール／Ctrl+R：読み込み直し
+//   ・F11：全画面の切り替え（設定画面からも）／F12：開発者ツール・Ctrl+R：読み込み直し（npm run app で試すときだけ。exe では使えない）
+//   ・exe でないとき（npm run app）は ?debug=1 を付けて開く：F3 のデバッグ表示が使える（src/core/debugFlag.js）
 //   作り方：npm run exe（release/game-win32-x64/game.exe ができる）。試すだけなら npm run app
-const { app, BrowserWindow, protocol, Menu, session } = require('electron');
+const { app, BrowserWindow, protocol, Menu, session, ipcMain } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 
@@ -51,13 +52,15 @@ function createWindow() {
       autoplayPolicy: 'no-user-gesture-required',   // BGM・SE を、クリックを待たずに鳴らせる
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      preload: path.join(__dirname, 'preload.cjs')   // 全画面・終了の窓口（2026-12-09）
     }
   });
   win.setMenuBarVisibility(false);
   win.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown') return;
     if (input.key === 'F11') { win.setFullScreen(!win.isFullScreen()); event.preventDefault(); }
+    else if (app.isPackaged) return;   // 2026-12-09：配った exe では、開発者ツール（セーブを書き換えられる）・読み込み直し（押し間違いで遊んでいる途中が飛ぶ）を使わせない
     else if (input.key === 'F12') { win.webContents.toggleDevTools(); event.preventDefault(); }
     else if (input.control && input.key.toLowerCase() === 'r') { win.webContents.reload(); event.preventDefault(); }
   });
@@ -67,8 +70,22 @@ function createWindow() {
   // 念のため、ときどき書き出す（強制終了されても、直前のセーブが残るように）
   const timer = setInterval(() => session.defaultSession.flushStorageData(), 15000);
   win.on('closed', () => clearInterval(timer));
-  win.loadURL(`${SCHEME}://${HOST}/index.html`);
+  win.loadURL(`${SCHEME}://${HOST}/index.html${app.isPackaged ? '' : '?debug=1'}`);
 }
+
+// ゲームの画面からの操作（electron/preload.cjs の gameShell）
+ipcMain.handle('shell:toggleFullscreen', (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  if (!win) return false;
+  const on = !win.isFullScreen();
+  win.setFullScreen(on);
+  return on;
+});
+ipcMain.handle('shell:isFullscreen', (e) => Boolean(BrowserWindow.fromWebContents(e.sender)?.isFullScreen()));
+ipcMain.handle('shell:quit', async () => {
+  await session.defaultSession.flushStorageData();
+  app.quit();
+});
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);

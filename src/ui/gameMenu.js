@@ -27,7 +27,8 @@ import { FALL_BLESSINGS, FALL_EXCHANGE, exchangeText, doExchange, fallLevel, fal
 import { CORRUPTION, corruptionState, bestFallLevel } from '../data/corruption.js';
 import { PINK, el, button, card, rowGrid, fitPanel, uiScaleOf, UI_SCALES, UI_SCALE_NAMES } from './uiKit.js';
 import { weakTo, weakStageTo, addWeakness } from '../battle/weakness.js';
-import { exportSaveText, importSaveText, replaceSave } from '../core/storage.js';
+import { exportSaveText, importSaveText, replaceSave, saveNow } from '../core/storage.js';
+import { isApp, isFullscreen, toggleFullscreen, quitGame } from '../core/shell.js';
 
 
 
@@ -578,6 +579,32 @@ export function openGameMenu(o) {
     trow('拘束の長さ', pick(B.tuning.bindLens.map((v) => [v, `×${v}${v === 1 ? '（標準）' : ''}`]), s.tuning.bindLen ?? 1, (v) => { s.tuning.bindLen = Number(v); }));
     tune.append(el('div', '演出の頻度：見せつけ・なめた擦り付けの起こりやすさと、敵の1ターンに出る大きな演出の数。拘束の長さ：我慢が削られる速さ（長いほどゆっくり削られる）。', { fontSize: '12px', color: '#cbbbd0', marginTop: '8px' }));
     body.append(tune);
+
+    // 画面（2026-12-09）：全画面の切り替え・ゲームの終了。マウスだけでもできるように（F11・ウィンドウの × に頼らない）
+    const scr = card('画面');
+    const srow = rowGrid(scr);
+    const fs = el('input');
+    fs.type = 'checkbox';
+    isFullscreen().then((on) => { fs.checked = on; });
+    fs.addEventListener('change', () => { toggleFullscreen().then((on) => { fs.checked = on; }); });
+    srow('全画面（F11 でも）', fs);
+    if (isApp()) {
+      // 押し間違いで終わらないように、2回押し（3 秒で戻る）
+      let armed = null;
+      const quit = button('ゲームを終了', () => {
+        if (!armed) {
+          quit.textContent = 'もう一度押すと終了します';
+          armed = setTimeout(() => { armed = null; quit.textContent = 'ゲームを終了'; }, 3000);
+          return;
+        }
+        clearTimeout(armed);
+        saveNow(save);
+        quitGame();
+      }, { small: true });
+      quit.style.justifySelf = 'start';
+      srow('終了（セーブしてから閉じます）', quit);
+    }
+    body.append(scr);
 
     const fx = card('演出');
     const frow = rowGrid(fx);

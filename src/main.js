@@ -54,6 +54,8 @@ import { TimeMode } from './core/timeMode.js';
 import { AudioEngine } from './core/audio.js';
 import { BgmPlayer } from './core/bgm.js';
 import { runDebugAction, DEBUG_ACTIONS } from './core/debugTools.js';
+import { DEBUG_ENABLED } from './core/debugFlag.js';
+import { isApp, quitGame } from './core/shell.js';
 import { clamp } from './core/util.js';
 import { spatialFromOffset, spatialFor } from './core/spatialPan.js';
 import { FloatLog } from './ui/floatLog.js';
@@ -1267,7 +1269,8 @@ function showTitleScreen() {
     subtitle: '甘い誘惑の待つダンジョンへ',
     buttons: [
       ['冒険を始める', () => showBaseCamp(), true],
-      ['設定', () => openMenu('settings')]
+      ['設定', () => openMenu('settings')],
+      ...(isApp() ? [['ゲームを終了', () => { saveNow(save); quitGame(); }]] : [])   // 2026-12-09：マウスだけでも終われるように（アプリのときだけ）
     ]
   });
 }
@@ -2229,7 +2232,7 @@ function handleInput() {
       if (u?.kind === 'enemy' && exploration.map.isVisible(u.tx, u.ty)) inspectEnemy(u);
       continue;
     }
-    if (code === 'F3') debugHud.toggle();
+    if (code === 'F3' && DEBUG_ENABLED) debugHud.toggle();   // 2026-12-09：配った exe では使えない（core/debugFlag.js）
     else if (debugHud.visible && code.startsWith('Digit')) debugKeys.runDebugKey(code);
   }
 }
