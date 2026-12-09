@@ -25,6 +25,7 @@ export function installGameAudio({ B, combat, exploration, audio, clock, later, 
   // ---- 拘束中のキス：左右から、耳元のキスの音を流し続ける（13 分の録音を、ランダムな位置から）----
   let earKissFile = null;   // いま流している耳キスの録音
   function updateKissBindStreams() {
+    followKissHandles();
     let right = 0;
     let left = 0;
     let center = 0;
@@ -160,7 +161,7 @@ export function installGameAudio({ B, combat, exploration, audio, clock, later, 
       const handle = kind === 'vacuum'
         ? audio.playHandle('vacuumSample', { pan: pos.pan, near: pos.near ?? 0, vertical: pos.vertical ?? 0, dist: pos.dist ?? null, gain: 1, offset: 'random', loop: true, fadeIn: 0.25 })
         : audio.playHandle('kissSample', { pan: pos.pan, near: pos.near ?? 0, vertical: pos.vertical ?? 0, dist: pos.dist ?? null, gain: 1, offset: 0 });
-      if (handle) kissHandles.set(perf, { handle, kind });
+      if (handle) kissHandles.set(perf, { handle, kind, unit, key: '' });
       return;
     }
     const cur = kissHandles.get(perf);
@@ -168,6 +169,21 @@ export function installGameAudio({ B, combat, exploration, audio, clock, later, 
     kissHandles.delete(perf);
     cur.handle.fade(cur.kind === 'vacuum' ? B.audio.vacuumFadeSec : 0.8);
   });
+
+  // 鳴っている途中のキスの録音：主人公が向きを変えたり、子が動いたりしたら、音の位置もついて行く（2026-12-09）
+  function followKissHandles() {
+    if (!kissHandles.size) return;
+    const hero = exploration.hero;
+    for (const cur of kissHandles.values()) {
+      const u = cur.unit;
+      if (!u || cur.handle.stopped) continue;
+      const key = `${u.tx},${u.ty},${hero.tx},${hero.ty},${hero.dir.dx},${hero.dir.dy}`;
+      if (key === cur.key) continue;
+      const first = cur.key === '';
+      cur.key = key;
+      if (!first) cur.handle.setPos?.(spatialAudioOptions(u.tx, u.ty));
+    }
+  }
 
   const earVacuumHandles = new Map();
   combat.on('earLockSound', ({ phase, id, side, pan = null }) => {

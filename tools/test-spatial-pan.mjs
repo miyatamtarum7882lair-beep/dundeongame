@@ -34,9 +34,13 @@ near(at(-1, 0, UP).pan, -0.9);
   assert.equal(r.behind, false);
 }
 
-// 5. 2026-11-29：左右は画面の位置で。右向きでも、画面の真下は中央
-near(at(0, 1, { dx: 1, dy: 0 }).pan, 0);
-near(at(1, 0, { dx: 0, dy: 1 }).pan, 0.9);   // 下向きでも、画面の右は右から
+// 5. 2026-12-09：左右は主人公の向きから（右手側が右耳）。向きを変えると、同じ子の音が反対側へ
+near(at(0, 1, { dx: 1, dy: 0 }).pan, 0.9);    // 右向き：画面の下は右手側
+near(at(1, 0, { dx: 0, dy: 1 }).pan, -0.9);   // 下向き：画面の右は左手側
+near(at(1, 0, { dx: -1, dy: 0 }).vertical, -1);   // 左向き：画面の右は真後ろ
+assert.equal(at(1, 0, { dx: -1, dy: 0 }).behind, true);
+// facingRelative: false で、画面の左右（2026-11-29 の挙動）
+near(spatialFromOffset(1, 0, { dx: 0, dy: 1 }, { ...S, facingRelative: false }).pan, 0.9);
 
 // 6. 遠い音源は、角度が小さければ中央寄り
 {
@@ -48,7 +52,7 @@ near(at(1, 0, { dx: 0, dy: 1 }).pan, 0.9);   // 下向きでも、画面の右�
 // 7. 斜め向きでも正規化される
 {
   const r = at(1, 0, { dx: 1, dy: -1 });
-  near(r.pan, 0.9);
+  near(r.pan, Math.SQRT1_2 * 0.9);   // 右上向き：画面の右は、右前 45°
   near(r.vertical, Math.SQRT1_2);
 }
 

@@ -36,7 +36,11 @@ const dB = (x) => 20 * Math.log10(x);
   assert.equal(spatialFor(0, 1, RIGHT, S).side, 'R');
 }
 // ---- 画面の左右は、見た目に合わせる（下向きでも、右の隣は右耳） ----
-assert.equal(spatialFor(1, 0, DOWN, S).side, 'R');
+// 2026-12-09：左右は主人公の向きから。下向きのとき、画面の右は左手側＝左耳
+assert.equal(spatialFor(1, 0, DOWN, S).side, 'L');
+assert.ok(spatialFor(1, 0, DOWN, S).pan < 0, '下向き：画面の右の子は、左耳から');
+// facingRelative: false なら、前の「画面の左右」
+assert.equal(spatialFor(1, 0, DOWN, { ...S, facingRelative: false }).side, 'R');
 // ---- 前後の隣は、近いが左右はそろう ----
 {
   const f = spatialFor(0, -1, UP, S);

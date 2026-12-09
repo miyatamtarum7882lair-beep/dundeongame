@@ -646,6 +646,16 @@ export class AudioEngine {
         if (!panner) return;
         panner.pan.setTargetAtTime(clamp(p, -1, 1), ctx.currentTime, 0.06);
       },
+      /** 位置ごと動かす（左右・前後・距離。鳴っている途中に主人公が向きを変えた。2026-12-09） */
+      setPos: (p2) => {
+        if (handle.stopped || !p2) return;
+        if (chain) {
+          pos = { ...pos, pan: clamp(p2.pan ?? pos.pan, -1, 1), near: p2.near ?? pos.near, vertical: p2.vertical ?? pos.vertical, dist: p2.dist ?? pos.dist };
+          chain.update(pos);
+          return;
+        }
+        if (panner) panner.pan.setTargetAtTime(clamp(p2.pan ?? 0, -1, 1), ctx.currentTime, 0.06);
+      },
       fade: (sec = 0.6) => {
         if (handle.stopped) return;
         handle.stopped = true;

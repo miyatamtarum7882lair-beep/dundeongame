@@ -8,13 +8,14 @@
  * @param {{panStrength?:number, behindDot?:number}} spatial
  * @returns {{pan:number, vertical:number, behind:boolean}}
  */
-export function spatialFromOffset(dx, dy, dir, { panStrength = 0.9, behindDot = -0.3, panCurve = 1 } = {}) {
+export function spatialFromOffset(dx, dy, dir, { panStrength = 0.9, behindDot = -0.3, panCurve = 1, facingRelative = true } = {}) {
   const dist = Math.hypot(dx, dy);
   if (dist === 0) return { pan: 0, vertical: 0, behind: false };
 
   const length = Math.hypot(dir.dx, dir.dy) || 1;
-  // 2026-11-29：左右は、画面に見えている位置で（主人公の向きで左右が入れかわると、見た目と音が合わない）
-  const right = dx;
+  // 2026-12-09：左右は、主人公の向きから（右手側が右耳）。向きを変えると、音の来る側も変わる（敵の攻撃を耳で探せるように）
+  //   facingRelative: false で、前の「画面の左右」（2026-11-29）に戻る
+  const right = facingRelative ? (dx * -dir.dy + dy * dir.dx) / length : dx;
   const forward = (dx * dir.dx + dy * dir.dy) / length;
   const unit = (value) => Math.max(-1, Math.min(1, value));
   const vertical = unit(forward / dist);
@@ -32,7 +33,7 @@ export function spatialFromOffset(dx, dy, dir, { panStrength = 0.9, behindDot = 
  * 2026-12-02：立体定位の位置（core/spatial3d.js の earParams に渡す）。spatialFromOffset に、距離と「耳元」を足す。
  *   耳元（near）：主人公の向きに対して「横」の隣（前後より左右に寄っている）なら 1。その耳のすぐそばで鳴る。
  *     斜めの隣は nearDiag・前後の隣は nearFront・2 マス横は nearTwo
- *   その耳（左右）：画面の左右（dx）で決める（見た目と音を合わせる）。真上・真下のときだけ、主人公の向きから（右手側が右耳）
+ *   その耳（左右）：主人公の向きから（右手側が右耳。2026-12-09）。facingRelative: false なら画面の左右（dx）
  * @returns {{ pan, vertical, behind, dist, near, side: 'L'|'R'|null }}
  */
 export function spatialFor(dx, dy, dir, S = {}) {
@@ -46,7 +47,7 @@ export function spatialFor(dx, dy, dir, S = {}) {
   const forward = dx * fx + dy * fy;
   const lateral = dx * -fy + dy * fx;   // 右手側が＋（画面の y は下向き）
   const cheb = Math.max(Math.abs(dx), Math.abs(dy));
-  const sideSign = dx !== 0 ? Math.sign(dx) : Math.sign(lateral) || 1;
+  const sideSign = S.facingRelative === false && dx !== 0 ? Math.sign(dx) : Math.sign(lateral) || Math.sign(dx) || 1;
   const sideways = Math.abs(lateral) - Math.abs(forward);
   let near = 0;
   if (cheb <= 1) near = sideways > 0.01 ? 1 : Math.abs(sideways) <= 0.01 ? N.nearDiag : N.nearFront;

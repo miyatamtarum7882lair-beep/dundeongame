@@ -40,6 +40,7 @@ export const AUDIO = {
     panStrength: 0.9,
     panCurve: 0.5,      // 2026-12-06：左右の度合いのカーブ（1：そのまま。小さいほど、少しの横ずれでも、はっきり片側から）
     behindDot: -0.4,
+    facingRelative: true,   // 2026-12-09：左右を主人公の向きから（false：画面の左右）
     behindLowpassHz: 2200,
     verticalPitch: 0.04,
     // 2026-12-02：立体定位（core/spatial3d.js・spatialPan.spatialFor）。enabled: false で、前の左右の音量差だけに戻る
