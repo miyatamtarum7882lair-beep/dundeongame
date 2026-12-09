@@ -55,7 +55,7 @@ import { AudioEngine } from './core/audio.js';
 import { BgmPlayer } from './core/bgm.js';
 import { runDebugAction, DEBUG_ACTIONS } from './core/debugTools.js';
 import { DEBUG_ENABLED } from './core/debugFlag.js';
-import { isApp, quitGame } from './core/shell.js';
+import { isApp, quitGame, isFullscreen, setFullscreen, onFullscreenChange } from './core/shell.js';
 import { clamp } from './core/util.js';
 import { spatialFromOffset, spatialFor } from './core/spatialPan.js';
 import { FloatLog } from './ui/floatLog.js';
@@ -340,6 +340,13 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) flushSave(save);
 });
 window.addEventListener('beforeunload', () => saveNow(save));
+// 全画面（2026-12-09）：アプリでは、前に全画面で遊んでいたら全画面で始める。切り替えたら（F11・設定）覚えておく
+onFullscreenChange((on) => {
+  if (save.settings.fullscreen === on) return;
+  save.settings.fullscreen = on;
+  scheduleSave(save);
+});
+if (isApp() && save.settings.fullscreen) isFullscreen().then((on) => { if (!on) setFullscreen(true); });
 
 eventState.on('watchdog', (owner) => {
   floatLog.push({ text: `イベントのロックを強制解除しました（${owner}）`, color: 'red', mark: '■', importance: 'major' });
@@ -1959,6 +1966,11 @@ function aimStartOk(x, y) {
 
 let pendingSkillAim = null;   // 演出の最中に押したスキル（終わったら、攻撃準備へ）
 
+/** 設定「長押しの長さ」の倍率（2026-12-09）：攻撃準備・敵を調べる、どちらの長押しにも掛ける */
+function holdMul() {
+  return B.aim?.holdSpeedMul?.[save.settings.holdSpeed ?? 'normal'] ?? 1;
+}
+
 let holdCue = null;   // 長押しの輪（2026-12-09）：{ x, y, k }。k が 1 になると時間が止まる
 
 /** 毎フレーム：身ぶりを見るか・長押しで攻撃準備に入る・向きの更新 */
@@ -1967,7 +1979,7 @@ function aimFrame() {
   const pr = input.press;
   const now = performance.now();
   holdCue = null;
-  const holdMs = B.aim?.holdMs ?? 280;
+  const holdMs = (B.aim?.holdMs ?? 280) * holdMul();
   const holding = pr && !pr.aim && !aim.active()
     && Math.max(pr.maxD ?? 0, Math.hypot(input.pointer.x - pr.x, input.pointer.y - pr.y)) < (B.aim?.holdSlopPx ?? 10)   // 少しでもなぞり始めたら、長押しにしない
     && canExplore() && !girlShowBusy() && combat.aimAllowed?.() && aimStartOk(pr.x, pr.y);
@@ -2001,7 +2013,7 @@ function inspectHoldFrame() {
   const t = effects.tileAtPointer(rp.x, rp.y);
   const u = t && exploration.unitAt(t.tx, t.ty);
   if (u?.kind !== 'enemy' || !exploration.map.isVisible(u.tx, u.ty)) return;
-  const holdMs = H.holdMs ?? 420;
+  const holdMs = (H.holdMs ?? 420) * holdMul();
   const el = performance.now() - rp.t;
   if (el >= holdMs) {
     rp.done = true;

@@ -22,7 +22,12 @@ const doors = exp.units.filter((u) => u.kind === 'prop' && u.prop.kind === 'door
 assert.equal(doors.length, 5, '扉は 5 つ');
 assert.deepEqual(doors.map((d) => d.prop.stageId), STAGES.slice(0, 5).map((s) => s.id), 'ステージの順');
 assert.ok(doors.every((d) => exp.units.every((u) => u.ty >= d.ty)), '扉は上側（いちばん上の行）');
-for (const k of Object.keys(BASE_PROPS)) assert.ok(exp.units.some((u) => u.prop?.kind === k), `置き物 ${k}`);
+// デバッグの一角（立て札・装備棚・浄化の泉）は、開発中（vite・npm run app）だけ。テスト（Node）は配った exe と同じく、置かない（2026-12-09）
+const DEBUG_PROPS = new Set(['debugSign', 'debugArmory', 'debuffWipe']);
+for (const k of Object.keys(BASE_PROPS)) {
+  if (DEBUG_PROPS.has(k)) assert.ok(!exp.units.some((u) => u.prop?.kind === k), `デバッグの置き物 ${k} は、配った exe には無い`);
+  else assert.ok(exp.units.some((u) => u.prop?.kind === k), `置き物 ${k}`);
+}
 // 仲間（2026-12-03）：僧侶ちゃん・魔法使いちゃん（案内猫・レベルもどし薬の代わり）。話しかけられる
 {
   const buddies = exp.units.filter((u) => u.kind === 'buddy').map((u) => u.speciesId).sort();

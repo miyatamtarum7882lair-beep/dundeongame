@@ -14,6 +14,7 @@ import { collectDebuffs } from './debuffPanel.js';
 import { isEvolved, evoState } from '../battle/skillEvolution.js';
 import { getMarkScore, markTier, MARK_TIER_NAMES } from '../battle/learning.js';
 import { DEBUG_ACTIONS } from '../core/debugTools.js';
+import { DEBUG_ENABLED } from '../core/debugFlag.js';   // 配った exe では、デバッグの欄を出さない（2026-12-09）
 import { uniteNameOf, rubAttrsOf, rubLabelOf } from '../battle/pairBond.js';
 import { BASE_UPGRADES, upgradeDesc } from '../data/shopCatalog.js';
 import { ensureEconomy } from '../battle/economy.js';
@@ -180,7 +181,7 @@ export function openGameMenu(o) {
     cb.checked = showAll;
     cb.addEventListener('change', () => { showAll = cb.checked; render(); });
     toggle.append(cb, el('span', '未遭遇も表示（デバッグ）'));
-    list.append(toggle);
+    if (DEBUG_ENABLED) list.append(toggle);
     for (const e of ENEMIES) {
       const found = discovered(e.id);
       const th = themeOf(e.id);
@@ -335,7 +336,7 @@ export function openGameMenu(o) {
       }, { small: true }));
     }
     dbg.append(line, msg);
-    detail.append(dbg);
+    if (DEBUG_ENABLED) detail.append(dbg);
   }
 
   // ---- 回想部屋 ----
@@ -434,7 +435,7 @@ export function openGameMenu(o) {
     }
     dbg.append(grid, msg);
     if (o.openDebugSettings) dbg.append(el('div', '', { height: '8px' }), button('デバッグ設定（レベル・同行者・出現頻度）', () => o.openDebugSettings(), { small: true }));
-    body.append(dbg);
+    if (DEBUG_ENABLED) body.append(dbg);
   }
 
   function start(spec) {
@@ -484,7 +485,7 @@ export function openGameMenu(o) {
       button('強化を全部最大', () => { for (const [id, up] of Object.entries(BASE_UPGRADES)) p.baseUpgrades[id] = up.max; o.onSettings(); render(); }, { small: true }),
       button('強化を全部 0', () => { for (const id of Object.keys(BASE_UPGRADES)) p.baseUpgrades[id] = 0; o.onSettings(); render(); }, { small: true })
     );
-    top.append(dbgRow);
+    if (DEBUG_ENABLED) top.append(dbgRow);
     body.append(top);
     const list = card('強化');
     const msg = el('div', '', { color: PINK, minHeight: '1.2em' });
@@ -581,8 +582,18 @@ export function openGameMenu(o) {
     body.append(tune);
 
     // 画面（2026-12-09）：全画面の切り替え・ゲームの終了。マウスだけでもできるように（F11・ウィンドウの × に頼らない）
-    const scr = card('画面');
+    const scr = card('画面・操作');
     const srow = rowGrid(scr);
+    // 長押しの長さ（攻撃準備・敵を調べる）：マウスの操作がゆっくりでも、移動のクリックが長押しにならないように
+    const holdSel = el('select', '', { padding: '6px' });
+    for (const [v, l] of [['short', '短い'], ['normal', '標準'], ['long', '長い']]) {
+      const opt = el('option', l);
+      opt.value = v;
+      holdSel.append(opt);
+    }
+    holdSel.value = s.holdSpeed ?? 'normal';
+    holdSel.addEventListener('change', () => { s.holdSpeed = holdSel.value; o.onSettings(); });
+    srow('長押しの長さ', holdSel);
     const fs = el('input');
     fs.type = 'checkbox';
     isFullscreen().then((on) => { fs.checked = on; });
@@ -690,7 +701,7 @@ export function openGameMenu(o) {
       body.scrollTop = top;
     }));
     dbg.append(det);
-    body.append(dbg);
+    if (DEBUG_ENABLED) body.append(dbg);
   }
 
   function onKey(ev) {

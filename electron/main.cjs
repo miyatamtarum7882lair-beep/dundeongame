@@ -57,6 +57,9 @@ function createWindow() {
     }
   });
   win.setMenuBarVisibility(false);
+  // 全画面が変わったら、ゲームに知らせる（次に起動したときも全画面で始めるため。2026-12-09）
+  win.on('enter-full-screen', () => win.webContents.send('shell:fullscreen', true));
+  win.on('leave-full-screen', () => win.webContents.send('shell:fullscreen', false));
   win.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown') return;
     if (input.key === 'F11') { win.setFullScreen(!win.isFullScreen()); event.preventDefault(); }
@@ -80,6 +83,12 @@ ipcMain.handle('shell:toggleFullscreen', (e) => {
   const on = !win.isFullScreen();
   win.setFullScreen(on);
   return on;
+});
+ipcMain.handle('shell:setFullscreen', (e, on) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  if (!win) return false;
+  win.setFullScreen(Boolean(on));
+  return Boolean(on);
 });
 ipcMain.handle('shell:isFullscreen', (e) => Boolean(BrowserWindow.fromWebContents(e.sender)?.isFullScreen()));
 ipcMain.handle('shell:quit', async () => {

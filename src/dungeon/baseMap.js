@@ -10,6 +10,7 @@
 //   gallery（面影の間）：キャラの立ち姿を並べた石の広間（前の拠点の下半分）。魔法陣で、野営地へ戻る
 // 置き物の見た目は ui/basePropsView.js、調べたときの処理は main.js（baseInteract・baseWarp）。
 import { TILE, DECO } from './generate.js';
+import { DEBUG_ENABLED } from '../core/debugFlag.js';
 
 // 置き物（id → 名前・何をするか）
 export const BASE_PROPS = {
@@ -135,10 +136,12 @@ function campMap(rnd) {
   place('trainPillar', 3, 14);
   // 荷車のとなり（南東）
   place('supplyBox', 20, 15);
-  // デバッグの一角（北東）
-  place('debugSign', 17, 6);
-  place('debugArmory', 19, 6);
-  place('debuffWipe', 22, 6);
+  // デバッグの一角（北東）。配った exe には置かない（2026-12-09。core/debugFlag.js）
+  if (DEBUG_ENABLED) {
+    place('debugSign', 17, 6);
+    place('debugArmory', 19, 6);
+    place('debuffWipe', 22, 6);
+  }
   // 南の帰り道
   place('exitPath', 12, 18);
 
