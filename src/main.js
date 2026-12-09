@@ -298,7 +298,7 @@ function updateGazeAndTouch(dt) {
 }
 
 
-// 敵を調べる（右クリック・V キー）。開いている間はゲームの時間を止める
+// 敵を調べる（右ボタンの長押し・中クリック・Shift＋右クリック・V キー）。開いている間はゲームの時間を止める
 let inspectOpen = false;
 function inspectEnemy(unit) {
   if (inspectOpen) return;
@@ -1985,6 +1985,33 @@ function aimFrame() {
   aim.update();
 }
 
+let inspectCue = null;   // 右の長押しで調べるときの輪（2026-12-09）：{ x, y, k, color }
+
+/** 毎フレーム：敵の上で右ボタンを長押し → 調べる（中ボタンのないマウス・Shift を使わずに）。
+ *  見つめる（みとれ）判定はカーソルを止めるだけで起きるので、止めるだけでは開かない。拘束中の右長押しは押し付けなので使わない */
+function inspectHoldFrame() {
+  inspectCue = null;
+  const rp = input.rightPress;
+  if (!rp || rp.done) return;
+  const H = B.inspectHold ?? {};
+  if (combat.bound || timeMode.mode === 'BOUND' || clock.paused || aim.active() || inspectOpen) return;
+  if (Math.max(rp.maxD ?? 0, Math.hypot(input.pointer.x - rp.x, input.pointer.y - rp.y)) >= (H.slopPx ?? 12)) { rp.done = true; return; }
+  const t = effects.tileAtPointer(rp.x, rp.y);
+  const u = t && exploration.unitAt(t.tx, t.ty);
+  if (u?.kind !== 'enemy' || !exploration.map.isVisible(u.tx, u.ty)) return;
+  const holdMs = H.holdMs ?? 420;
+  const el = performance.now() - rp.t;
+  if (el >= holdMs) {
+    rp.done = true;
+    audio.playSE('tick', { gain: 0.5 });
+    inspectEnemy(u);
+    return;
+  }
+  const delay = Math.min(holdMs - 1, H.cueDelayMs ?? 120);
+  const k = (el - delay) / (holdMs - delay);
+  if (k > 0) inspectCue = { x: rp.x, y: rp.y, k: Math.min(1, k), color: '#ffb9dc' };
+}
+
 /** スキルを押した：使える向きがあれば、攻撃準備へ（なければ、理由を出す） */
 function aimSkillEnter(ev) {
   if (!canExplore() || !combat.aimAllowed?.()) return false;
@@ -2053,6 +2080,8 @@ function canExplore() {
 
 // ---- 入力 ----
 function handleInput() {
+  holdCue = null;   // 探索の外へ出た（シーン・選択など）ときに、前のコマの輪が残らないように
+  inspectCue = null;
   if (titleActive) {
     input.drain();
     input.drainRaw();
@@ -2082,6 +2111,7 @@ function handleInput() {
   const exploreActions = [];
   let clickUsed = false;
   aimFrame();
+  inspectHoldFrame();
   // 迷ったら負け：誘いの前置きの間に、攻撃・移動・待機・スキル（またはマップのクリック）をしたら、その場で振り払う
   const SHRUG_ACTIONS = new Set(['up', 'down', 'left', 'right', 'upLeft', 'upRight', 'downLeft', 'downRight', 'wait', 'guard', 'interact', 'weaponSwitch', 'click', 'skill1', 'skill2', 'skill3', 'skill4', 'skill5', 'finisher']);
   if (combat.choice?.prelude && !clock.paused) {
@@ -2424,6 +2454,7 @@ function render() {
   });
   aim.drawDrag(gHires);   // なぞっている最中：離すと、どこへ攻撃するか
   if (holdCue) aim.drawHold(gHires, holdCue);   // 長押しの最中：輪が満ちると、時間が止まる（2026-12-09）
+  if (inspectCue) aim.drawHold(gHires, inspectCue);   // 敵の上で右の長押し：輪が満ちると、調べる
   aim.draw(gHires);   // 攻撃準備：当たるマス・だれがどこにいるか（HUD の下・演出の上）
   if (save.settings.showMinimap) drawMinimap(gHires, exploration, B);
   drawExploreHud(gHires, exploration, B, { shiftY: Math.max(0, hud.bottom + 14 - B.corruptionUi.y) });   // 左上の枠（付けられ物など）が多いと、下へ
@@ -2498,13 +2529,32 @@ function render() {
 }
 
 // ---- メインループ ----
-// 演出の早送り：Ctrl を押している間（拘束・選択肢・敗北の回想の最中は等速）
-const ffBadge = document.createElement('div');
-ffBadge.textContent = '▶▶ 早送り';
+// 演出の早送り：右下のボタンで入・切（2026-12-09：マウスだけでも）、または Ctrl を押している間（拘束・選択肢・敗北の回想の最中は等速）
+let ffToggle = false;
+const ffBadge = document.createElement('button');
+ffBadge.type = 'button';
+ffBadge.title = '早送り：押すたびに入・切（Ctrl を押している間も早送り）';
 Object.assign(ffBadge.style, {
-  position: 'fixed', right: '16px', bottom: '16px', zIndex: '960', padding: '6px 14px', borderRadius: '12px', pointerEvents: 'none',
-  font: `bold 16px ${B.ui.fontFamily}`, color: '#2a1020', background: '#ffb9dc', boxShadow: '0 0 14px rgba(255,111,181,.7)', display: 'none'
+  position: 'fixed', right: '16px', bottom: '16px', zIndex: '960', padding: '6px 14px', borderRadius: '12px', cursor: 'pointer',
+  font: `bold 16px ${B.ui.fontFamily}`, display: 'none'
 });
+ffBadge.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+ffBadge.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  ffBadge.blur();   // スペースキーで押し直さないように
+  ffToggle = !ffToggle;
+  audio.playSE('tick', { gain: 0.4 });
+});
+let ffLook = null;
+function setFfLook(on, active) {
+  const look = `${on}|${active}`;
+  if (ffLook === look) return;
+  ffLook = look;
+  ffBadge.textContent = on ? '▶▶ 早送り' : '▶▶';
+  Object.assign(ffBadge.style, on
+    ? { color: '#2a1020', background: '#ffb9dc', border: '2px solid #ff6fb5', boxShadow: '0 0 14px rgba(255,111,181,.7)', opacity: active ? '1' : '0.55' }
+    : { color: '#ffd6ec', background: 'rgba(42, 8, 32, 0.7)', border: '2px solid #7b4f74', boxShadow: 'none', opacity: '0.75' });
+}
 document.body.append(ffBadge);
 // 敗北の「目を閉じる」：吸い尽くされる演出を、真っ暗なまま早回しで済ませる（音も止める）。
 //   中身はそのまま進むので、吸われる量は最後まで見ていたときと同じ（敗北中はもがけないので、損も得もない）
@@ -2662,9 +2712,13 @@ function updateFastForward() {
     ffBadge.style.display = 'none';
     return;
   }
-  const on = Boolean(input.ctrlHeld) && !titleActive && timeMode.mode === 'TURN' && !recapView.active() && !clock.paused;
+  const can = !titleActive && timeMode.mode === 'TURN' && !recapView.active();
+  const want = ffToggle || Boolean(input.ctrlHeld);
+  const on = want && can && !clock.paused;
   clock.speed = on ? B.fastForward?.speed ?? 3 : 1;
-  ffBadge.style.display = on ? 'block' : 'none';
+  // ボタンはプレイ中ずっと出す（拘束・回想などで効かない間は、入れたままでも薄く）
+  ffBadge.style.display = !titleActive && !recapView.active() ? 'block' : 'none';
+  setFfLook(want, on);
 }
 
 // 動きの重さの記録（2026-12-04。tools/smoke-browser.mjs が読む）：1 コマの処理の時間（work）と、コマの間（gap）。直近 600 コマ

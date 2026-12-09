@@ -290,7 +290,7 @@ export function createAimMode({ B, exploration, combat, battleFx, viewZoom, effe
   }
 
   /** 長押しの最中（2026-12-09）：押した所に、満ちていく輪。満ちたら時間が止まる。なぞれば消える（フリック・移動へ） */
-  function drawHold(g, { x, y, k }) {
+  function drawHold(g, { x, y, k, color = '#3dff7a' }) {
     const R = A().holdCueR ?? 18;
     const a0 = -Math.PI / 2;
     g.save();
@@ -299,10 +299,10 @@ export function createAimMode({ B, exploration, combat, battleFx, viewZoom, effe
     g.strokeStyle = 'rgba(10, 0, 20, 0.7)';
     g.lineWidth = 6;
     g.beginPath(); g.arc(x, y, R, 0, Math.PI * 2); g.stroke();
-    g.strokeStyle = '#3dff7a';
+    g.strokeStyle = color;
     g.lineWidth = 3.5;
     g.beginPath(); g.arc(x, y, R, a0, a0 + Math.PI * 2 * k); g.stroke();
-    g.fillStyle = '#3dff7a';
+    g.fillStyle = color;
     g.globalAlpha = 0.25 + 0.6 * k;
     g.beginPath(); g.arc(x, y, 2.5 + 3 * k, 0, Math.PI * 2); g.fill();
     g.restore();

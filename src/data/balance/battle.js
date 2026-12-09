@@ -712,6 +712,7 @@ export const BATTLE = {
   //   においがあって、missRange マス以内にママがいないと、毎ターン 我慢 −最大の missMp × におい。満ちると、ママの隣で収穫（拘束・吸われる量 ×harvestDrainMul）
   //   においは階を移るたびに decayPerFloor 薄れる
   aim: { holdMs: 280, holdSlopPx: 10, flickPx: 26, dimAlpha: 0.15, holdCueDelayMs: 70, holdCueR: 18 },   // 攻撃準備・フリック（2026-12-08。ui/aimMode.js）：長押しの秒・長押しとみなす揺れの幅・なぞったとみなす長さ・攻撃準備で演出を薄くする濃さ・長押しの輪を出し始めるまで（ふつうのクリックでは出ない）・輪の半径
+  inspectHold: { holdMs: 420, slopPx: 12, cueDelayMs: 120 },   // 敵の上で右ボタンを長押し：調べる（2026-12-09。main.js の inspectHoldFrame）：長押しの秒・揺れの幅・輪を出し始めるまで（ふつうの右クリックでは出ない）
   heroFinisher: { enabled: true, chargeTurns: 3, range: 3, mul: 4.5, cooldown: 24, tempt: { range: 5, chance: 0.45, perImprint: 0.1, resistCd: 30, resistBonus: 0.25, startMp: 0.03, maxImprint: 5, fall: 0.5, leakMp: 0.08 } },   // 主人公の必殺（溜め）と、溜めの最中の誘い・刷り込み（2026-12-08。combatHeroFinisher.js）
   heelCond: { enabled: true, maxMarks: 3, mpPerMark: 0.008, calloutEvery: 4, decayFloors: 2 },   // ヒールの足で果てさせられた子の足音（2026-12-08）
   milkGift: { enabled: true, mpAt: 0.4, range: 2, chance: 0.6, cooldown: 8, perFloor: 2, heal: 0.35, fall: 0.5, maxScent: 4, missRange: 6, missMp: 0.006, teaseChance: 0.06, harvestDrainMul: 1.5, decayPerFloor: 1 },

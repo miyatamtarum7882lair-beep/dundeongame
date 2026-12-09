@@ -24,6 +24,7 @@ export class Input {
     this.pointer = { x: 0, y: 0 };
     this.mapPointer = (x, y) => ({ x, y });
     this.attached = false;
+    this.rightPress = null;   // 右ボタンを押している間：{ x, y, t, maxD, done }
     // 2026-12-08：左クリックの身ぶり（探索中だけ。main.js が gestures を立てる）
     //   押してなぞる＝フリック（離したとき、その方向へ攻撃。速さは問わない）／動かさずに離す＝クリック（移動）／長押し＝攻撃準備（main.js が press.aim を立てる）
     this.gestures = false;
@@ -110,7 +111,7 @@ export class Input {
   }
 
   onPointerUp(e) {
-    if (e.button === 2) this.pointer.rightDown = false;
+    if (e.button === 2) { this.pointer.rightDown = false; this.rightPress = null; }
     if (e.button !== 0 || !this.press) return;
     if (this.press.id != null && e.pointerId != null && e.pointerId !== this.press.id) return;
     const pr = this.press;
@@ -127,7 +128,7 @@ export class Input {
 
   // 押していた指・ボタンを、離したと分からないまま失った：長押しの攻撃準備は取り消す（撃たない）
   onPointerCancel(e) {
-    if (e?.type === 'pointercancel') this.pointer.rightDown = false;
+    if (e?.type === 'pointercancel') { this.pointer.rightDown = false; this.rightPress = null; }
     const pr = this.press;
     if (!pr) return;   // ふつうに離したあと（pointerup の後の lostpointercapture）は、もう消えている
     if (pr.id != null && e?.pointerId != null && e.pointerId !== pr.id) return;
@@ -149,6 +150,7 @@ export class Input {
     this.ctrlHeld = false;
     this.dropPress();
     this.pointer.rightDown = false;
+    this.rightPress = null;
     this.heldCodes.clear();
   }
 
@@ -158,6 +160,11 @@ export class Input {
     this.pointer.x = p.x;
     this.pointer.y = p.y;
     if (this.press) this.press.maxD = Math.max(this.press.maxD ?? 0, Math.hypot(p.x - this.press.x, p.y - this.press.y));   // なぞり始めたか（長押しと分ける）
+    if (this.rightPress) {
+      // 右ボタンを離したのを取りこぼした（ウィンドウの外で離した）：動かしたときに気づく
+      if (e.buttons != null && !(e.buttons & 2)) this.rightPress = null;
+      else this.rightPress.maxD = Math.max(this.rightPress.maxD ?? 0, Math.hypot(p.x - this.rightPress.x, p.y - this.rightPress.y));
+    }
     // ゲーム画面（キャンバス）の上にいるか。メニューなどの上では見つめない
     this.pointer.overCanvas = typeof HTMLCanvasElement !== 'undefined' && e.target instanceof HTMLCanvasElement;
   }
@@ -170,6 +177,8 @@ export class Input {
       // 右クリック：その方向を向く（ターンは進まない）
       const q = this.mapPointer(e.clientX, e.clientY);
       this.queue.push({ action: 'look', shift: e.shiftKey, repeat: false, source: 'pointer', x: q.x, y: q.y });
+      // 右の長押し（2026-12-09）：敵の上なら、調べる（main.js の inspectHoldFrame が見る）。拘束中は押し付けなので使わない
+      this.rightPress = { x: q.x, y: q.y, t: now(), maxD: 0, done: false };
       return;
     }
     if (e.button === 1) {
