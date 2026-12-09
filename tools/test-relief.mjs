@@ -51,12 +51,14 @@ for (const st of ['dungeon', 'meadow', 'district', 'brothel']) {
     for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
       if (flat[y * g.w + x]) assert.ok(seen[y * g.w + x], `${st} seed ${s}：起伏で行けなくなった床 (${x},${y}) 高さ ${H(x, y)}`);
     }
-    // 丘（階段ピラミッド）：輪ごとに 2 段。段は 0→2・2→4（2026-12-03：高低差を大きく）
+    // 丘（階段ピラミッド）：2026-12-09 から輪ごとに 1〜2 段・段の辺もばらばら。どの段も、下の輪の床から、上の輪へ 1〜2 段
     for (const hl of g.relief.hills) {
-      assert.equal(H(hl.x + 1, hl.y + 1), 4, '丘の 2 つ目の輪は 4 段');
-      const [s1, s2] = hl.steps;
-      assert.deepEqual([stairAt(m, s1.x, s1.y)?.top, stairAt(m, s1.x, s1.y)?.bot], [2, 0], '外の段：0 → 2');
-      assert.deepEqual([stairAt(m, s2.x, s2.y)?.top, stairAt(m, s2.x, s2.y)?.bot], [4, 2], '内の段：2 → 4');
+      assert.ok(hl.steps.length >= 2, '丘は 2 つ以上の輪');
+      for (const p of hl.steps) {
+        const st = stairAt(m, p.x, p.y);
+        assert.ok(st && st.top - st.bot >= 1 && st.top - st.bot <= 2, `丘の段は 1〜2 段（${st?.bot}→${st?.top}）`);
+        assert.equal(H(p.x + st.dx, p.y + st.dy), st.bot, '段の下は、下の輪の床');
+      }
     }
   }
 }

@@ -391,7 +391,9 @@ export const BATTLE = {
     structures: {
       // 2026-12-04：ステージごとの名所（その階に 1 つ。terrainRelief.js の BUILD・ui/landmarks3d.js の飾り）
       landmark: { dungeon: 'tower', meadow: 'cliff', district: 'neonDeck', brothel: 'showStage', mansion: 'canopy' },
-      landmarkChance: 1,
+      // 2026-12-09：毎階かならず出ると、同じ景色に見える（屋敷の高座・娼館の舞台など）。ステージごとの出る確率（淫魔城はマップごとに決めているので、いつも出る）
+      landmarkChance: { dungeon: 0.55, meadow: 0.55, district: 0.55, brothel: 0.55, mansion: 0.5 },
+      maxPerKind: { loft: 1, default: 2 },   // 1 つの階に、同じ種類はここまで（梯子のロフトは小さくてどこにでも入るので、増えすぎていた）
       chance: { dungeon: 1, meadow: 1, district: 0.95, brothel: 0.95, mansion: 1 },
       min: { dungeon: 3, meadow: 3, district: 2, brothel: 3, mansion: 4 },
       max: { dungeon: 5, meadow: 5, district: 4, brothel: 4, mansion: 7 },
@@ -400,7 +402,7 @@ export const BATTLE = {
         meadow: { dais: 0.8, terrace: 1.5, arena: 1, ziggurat: 1.6, mezzanine: 0.4, bridge: 0.8, imperial: 0.3, loft: 0.8 },
         district: { dais: 1, terrace: 1.2, arena: 0.8, ziggurat: 0.6, mezzanine: 1.4, bridge: 1.3, imperial: 0.8, loft: 1.2 },
         brothel: { dais: 1.2, terrace: 1, arena: 1.2, ziggurat: 0.6, mezzanine: 1.5, bridge: 1, imperial: 1.2, loft: 1 },
-        mansion: { dais: 0.8, terrace: 0.9, arena: 0.5, ziggurat: 0.3, mezzanine: 1.6, bridge: 1.3, imperial: 2.2, loft: 1.4 }
+        mansion: { dais: 0.8, terrace: 0.9, arena: 0.5, ziggurat: 0.6, mezzanine: 1.6, bridge: 1.3, imperial: 2.2, loft: 0.8 }
       }
     },
     // 2026-12-02：天井の高い広間（まわりの壁が高い・シャンデリア）。ステージごとの出やすさ（丘は、2026-12-03 から structures の ziggurat に）

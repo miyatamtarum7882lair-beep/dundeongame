@@ -78,6 +78,7 @@ export const BASE_UPGRADES = {
   escapeGrace: { name: '抜け出しの間合い', desc: '拘束から抜け出したあと、捕まらないターン +1', max: 1, cost: () => 300 },
   floorMend: { name: '階の癒し', desc: '階を降りるたびに、HP が最大値の 20% 戻る', max: 1, cost: () => 300 },
   quietStep: { name: '静かな足取り', desc: '階に入ってから 3 ターンのあいだ、捕まらない', max: 1, cost: () => 300 },
+  deepBreath: { name: '深呼吸', desc: 'スキル「深呼吸」を覚える（N キー。ターンを使わずに、我慢が少し戻る）', max: 1, cost: () => 120 },
   keyBlade: { name: '勇者の覚醒', desc: '攻撃の 15% が会心（ダメージ ×2）になる', max: 1, cost: () => 420 },
   keyHeart: { name: '鋼の心', desc: '果て終わったあとの余韻 +1 ターン（余韻のあいだは捕まらない）', max: 1, cost: () => 420 },
   keyRoad: { name: '旅の極意', desc: '階を降りるたびに、我慢が最大値の 20% 戻る', max: 1, cost: () => 420 },

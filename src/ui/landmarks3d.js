@@ -66,7 +66,7 @@ export function drawLandmarksRow(g, P, map, row, camX, camY, T, RH, time, heroPo
       const front = lm.by + lm.bh - 1;
       if (row === lm.by || row === front) {
         if (near(lm.bx, lm.by, lm.bx + lm.bw - 1, front)) g.globalAlpha = 0.35;
-        drawCanopyBed(g, G, lm, T, 4 * RH, time, row === lm.by ? 'back' : 'front');
+        drawCanopyBed(g, G, lm, T, (lm.h ?? 4) * RH, time, row === lm.by ? 'back' : 'front');   // 2026-12-09：高座の高さは、ばらばら
       }
     }
     g.restore();

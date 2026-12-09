@@ -927,7 +927,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
     const C0 = castleMap.relief;
     const ST = R0.structures ?? {};
     return { ...R0,
-      structures: { ...ST, weights: { ...ST.weights, brothel: C0.weights ?? ST.weights?.brothel }, landmark: { ...ST.landmark, brothel: C0.landmark ?? null }, min: { ...ST.min, brothel: C0.min ?? ST.min?.brothel }, max: { ...ST.max, brothel: C0.max ?? ST.max?.brothel } },
+      structures: { ...ST, weights: { ...ST.weights, brothel: C0.weights ?? ST.weights?.brothel }, landmark: { ...ST.landmark, brothel: C0.landmark ?? null }, landmarkChance: { ...(typeof ST.landmarkChance === 'object' ? ST.landmarkChance : {}), brothel: 1 }, min: { ...ST.min, brothel: C0.min ?? ST.min?.brothel }, max: { ...ST.max, brothel: C0.max ?? ST.max?.brothel } },
       basement: { ...R0.basement, brothel: C0.basement ?? R0.basement?.brothel }, tall: { ...R0.tall, brothel: C0.tall ?? R0.tall?.brothel } };
   })() : null;
   const RL0c = RLc ?? B.relief;

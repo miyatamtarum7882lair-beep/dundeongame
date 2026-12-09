@@ -310,10 +310,12 @@ export const climaxMethods = {
       this.openClimaxPool();   // 絶頂した瞬間の濃さを、溜めにする（いちばん先に）
       this.climaxKindStart();  // 絶頂のしかた・深い絶頂（climaxKind.js）。ツリーの点もここで
       this.girlEach('climaxStart');   // 女の子ごとのしくみ（負けの証 など。battle/girls/stage3/）
+      this.siteClimaxStart?.();   // 泉・祭壇の中で果てた（2026-12-09。combatSiteClimax.js）
       this.overwriteMark?.();   // 思い出の上書き（2026-12-05。combatTease.js）
     }
     if (name === 'climaxEnd') {
       this.later?.(0.6, () => this.gearClimaxEnd?.());
+      this.later?.(0.5, () => this.siteClimaxEnd?.());   // 泉・祭壇の中で果てた：出した分を、その場所へ（2026-12-09）
       this.later?.(1.6, () => this.nurseOnClimaxEnd?.());   // 介抱の罠（2026-12-07。combatHunt.js）
       this.later?.(1.0, () => this.exp?.castleClimaxFall?.());   // 淫魔城の上の階：吹き抜けの縁で果てると、落とされる（2026-12-05）
       this.later?.(0.9, () => this.webCoreClimaxEnd?.());   // 完全体の力：戦利品・首輪・貢がせ・余韻の収穫（2026-12-01）   // 付けられ物（2026-12-01）：余韻のあいだに、付けて帰る

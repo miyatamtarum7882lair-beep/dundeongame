@@ -38,7 +38,7 @@ export const HERO_WEB = {
       node('折れない心', '最大 HP +100・耐性 +24 に', { maxHp: 10, resistAll: 8 }, 'passive')
     ],
     minor: [
-      node('我慢の器 I', '我慢の最大値 +150', { maxMp: 3 }),
+      node('深呼吸', 'スキル「深呼吸」を覚える（N キー・ターンを使わずに我慢が戻る。香りの中・拘束中は逆効果）・我慢の最大値 +150', { maxMp: 3, deepBreath: 1 }, 'passive'),
       node('我慢の器 II', '我慢の最大値 +300 に', { maxMp: 6 }),
       node('経験の心得', '敵を倒したときの経験値 +24%', { expBonus: 3 }),
       node('満ちる器', '我慢の最大値 +500・経験値 +40% に', { maxMp: 10, expBonus: 5 })

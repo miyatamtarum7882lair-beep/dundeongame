@@ -145,8 +145,22 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase 
       slots.push({ kind: 'finisher', x, y: SLOT.y, w: size, h: size });
       drawSlot(g, x, SLOT.y, { icon: fin.icon, color: c ? '#ffffff' : fin.color, ready: !wait && !sealed, glow: true, wait, cooldown: combat.finCfg().cooldown ?? 24, corner: c ? `${c.n}/${c.need}` : 'T', hover: hov?.kind === 'finisher', sealed });
     }
+    // 深呼吸（2026-12-09。勇者のウェブで覚える。N キー。ターンを使わない）：スキルの列の最後に。拘束中も押せる
+    const finOn = Boolean(fin && combat.finCfg?.().enabled);
+    if (combat.breathKnown?.()) {
+      const n = ids.length + (finOn ? 1 : 0);
+      const x = SLOT.x + n * (size + gap) + (n ? 6 : 0);
+      const bound = Boolean(combat.bound);
+      const wait = bound ? 0 : combat.breathWait();
+      const used = bound && combat.bound.breathUsed;
+      const sealed = bound ? 0 : (combat.heroSealed?.() ?? 0);
+      const mode = combat.breathMode?.() ?? 'calm';
+      const color = mode === 'scent' || mode === 'bound' ? '#ff9fd0' : mode === 'limit' ? '#d9b8ff' : '#bfe8ff';
+      slots.push({ kind: 'breath', x, y: SLOT.y, w: size, h: size });
+      drawSlot(g, x, SLOT.y, { icon: '〜', color, ready: !wait && !sealed && !used, glow: true, wait, cooldown: combat.breathCooldown(), corner: 'N', hover: hov?.kind === 'breath', sealed: sealed || (used ? 1 : 0) });
+    }
     // アイテム（持っている消耗品）
-    const iy = ids.length || (fin && combat.finCfg?.().enabled) ? SLOT.y + size + 6 : SLOT.y;
+    const iy = ids.length || finOn || combat.breathKnown?.() ? SLOT.y + size + 6 : SLOT.y;
     const items = ITEM_IDS.filter((id) => !ITEMS[id].passive && (save.persistent.consumables?.[id] ?? 0) > 0);
     items.forEach((id, i) => {
       const x = SLOT.x + i * (size + gap);
@@ -229,6 +243,17 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase 
       desc = `${F.chargeTurns} ターン溜めて、${F.range} マス以内の見えている子すべてに、攻撃力 ×${F.mul} の一撃。溜めの最中にほかの行動をすると、ほどける（休むのは平気）。溜めているあいだは、そばの子に誘われることがある`;
       const n = combat.imprintCount?.() ?? 0;
       if (n > 0) desc += `。刷り込み ×${n}：溜めはじめると、我慢が削れる`;
+    } else if (r.kind === 'breath') {
+      const D = B.deepBreath ?? {};
+      const mode = combat.breathMode?.() ?? 'calm';
+      const why = combat.breathBlocked?.();
+      title = '〜 深呼吸';
+      color = mode === 'scent' || mode === 'bound' ? '#ff9fd0' : '#bfe8ff';
+      sub = why ? why : `クリックか N キーで使う（ターンを使わない。クールダウン ${combat.breathCooldown()} ターン）`;
+      desc = `我慢が最大値の ${Math.round((D.mpRate ?? 0.15) * 100)}% 戻る。限界のあいだは、息が整わず何も戻らない。甘い香りの中や、拘束されているときに吸うと、香りを吸いこんでしまう（逆効果）`;
+      if (mode === 'scent') desc += '。【いま】まわりが甘い香りでいっぱい……';
+      else if (mode === 'bound') desc += '。【いま】あの子が、すぐそばに……';
+      else if (mode === 'limit') desc += '。【いま】限界……';
     } else if (r.kind === 'relicMore') {
       title = `✦ ほかのレリック（${r.rest.length} 種類）`;
       color = '#d9a6ff';

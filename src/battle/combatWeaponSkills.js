@@ -336,7 +336,6 @@ export const weaponSkillMethods = {
     const cell = this.vaultCell();
     this.fx({ type: 'burst', x: hb.x, y: hb.y - 10, shapes: ['dot', 'star'], colors: [s.color, '#ffffff'], count: 14, speed: [50, 140], size: [3, 6], life: 0.5 });
     this.heroJumpTo(cell.x, cell.y);
-    this.emit('se', { id: 'skillEvolve', gain: 0.5 });
   },
 
   skill_backstep(s, hero, hb) {
@@ -347,7 +346,6 @@ export const weaponSkillMethods = {
     this.fx({ type: 'burst', x: hb.x, y: hb.y - 10, shapes: ['dot'], colors: [s.color, '#ffffff'], count: 12, speed: [40, 120], size: [3, 6], life: 0.4 });
     this.heroJumpTo(last.x, last.y);
     hero.setDir?.(dx, dy);   // 向きはそのまま
-    this.emit('se', { id: 'tick', gain: 0.8 });
   },
 
   /** 駆け抜け：向いている方向へ、まっすぐ最大 dist マス走る（敵の手前で止まる） */
@@ -358,7 +356,6 @@ export const weaponSkillMethods = {
     const last = path[path.length - 1];
     this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 10 }, to: { x: hb.x - dx * 60, y: hb.y - 10 - dy * 40 }, shapes: ['dot'], colors: [s.color, '#ffffff'], count: 14, size: [3, 6], life: 0.4 });
     this.heroJumpTo(last.x, last.y);
-    this.emit('se', { id: 'tick', gain: 0.9 });
   },
 
   /** 入れ替わりの相手（range マス以内の、見えている、いちばん近い子。動かせない子は除く） */
@@ -393,6 +390,5 @@ export const weaponSkillMethods = {
     u.pendingSkill = null;
     this.bonds?.interrupt?.(u);
     if ((A.stun ?? 0) >= 1) this.skillStun(u, Math.floor(A.stun), 0.3, 'あれっ？');
-    this.emit('se', { id: 'skillEvolve', gain: 0.6 });
   }
 };

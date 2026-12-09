@@ -9,6 +9,7 @@ import { ENEMY_SYNTH } from './enemySynth.js';
 import { GIRL_ATTACK_SYNTH } from './girlAttackSynth.js';
 import { VISCERAL_SYNTH } from './visceralSynth.js';
 import { HERO_ATTACK_SYNTH } from './heroAttackSynth.js';
+import { HERO_SKILL_SYNTH } from './heroSkillSynth.js';
 import { GIRL_MOTIF_SYNTH } from './girlMotifSynth.js';
 import { KISS_SE } from '../data/kissSounds.js';
 import { buildSeMaster, makeStereoNoise } from './seMaster.js';
@@ -266,6 +267,7 @@ export const SYNTH = {
   },
   ...ENEMY_SYNTH,
   ...GIRL_ATTACK_SYNTH,   // 女の子の攻撃の音（2026-12-01 作り直し。同じ名前は、こちらが勝つ）
+  ...HERO_SKILL_SYNTH,   // 主人公のスキル・深呼吸の音（2026-12-09）
   ...HERO_ATTACK_SYNTH,   // 主人公の攻撃の音（2026-12-08：振る・手応え・会心・ひらり・むにゅっ）
   ...VISCERAL_SYNTH,      // 2026-12-02：生々しい音（本物の録音の粒・喉・息。core/visceralSynth.js）
   ...GIRL_MOTIF_SYNTH     // 2026-12-07：耳に刻まれる合図（捕まえた・笑い）・仲間の危機・誘惑して狩る（core/girlMotifSynth.js）

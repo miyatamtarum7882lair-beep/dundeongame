@@ -87,6 +87,8 @@ import { escalationMethods } from './combatEscalation.js';
 import { areaMethods } from './combatAreas.js';
 import { spiteMethods } from './combatSpite.js';
 import { limitMethods } from './combatLimit.js';
+import { breathMethods } from './combatBreath.js';
+import { siteClimaxMethods } from './combatSiteClimax.js';
 import { skillKindMethods } from './combatSkillKind.js';
 import { bigBodyMethods } from './combatBigBody.js';
 import { gearMethods } from './combatGear.js';
@@ -565,6 +567,8 @@ mixin(Combat,
   areaMethods,
   spiteMethods,
   limitMethods,
+  breathMethods,
+  siteClimaxMethods,
   skillKindMethods,
   bigBodyMethods,
   gearMethods,

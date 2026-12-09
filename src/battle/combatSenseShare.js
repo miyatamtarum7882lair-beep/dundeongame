@@ -263,7 +263,14 @@ export const senseShareMethods = {
 
   /** つながっている冒険者がこぼした：主人公からも 1 つぶんこぼれる */
   senseHeroSpill(a) {
-    const n = SS(this).heroSpill ?? 1;
+    const S = SS(this);
+    const L = this.save.currentRun.senseLink;
+    const turn = this.exp.turnCount ?? 0;
+    // 2026-12-09：冒険者がこぼすたび（リアルタイムで約 1.5 秒ごと）では多すぎた：ターンの間を空けて、ときどき
+    if (L && turn - (L.heroSpillTurn ?? -Infinity) < (S.heroSpillEveryTurns ?? 5)) return;
+    if (Math.random() >= (S.heroSpillChance ?? 0.35)) return;
+    if (L) L.heroSpillTurn = turn;
+    const n = S.heroSpill ?? 1;
     this.spillFrom(null, n, { label: '感覚共有……いっしょに、こぼれた', log: `感覚共有：${a.name}がこぼすのといっしょに、主人公からも経験値が ${n} つぶんこぼれた` });
   },
 

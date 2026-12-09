@@ -2173,6 +2173,9 @@ function handleInput() {
       continue;
     }
     if (clock.paused) continue;
+    // 深呼吸（2026-12-09。N キー・左上の〜の枠）：ターンを使わない。拘束の最中も押せる（そのクリックは、もがきに数えない）
+    if (ev.action === 'breath') { if (!ev.repeat) tryBreath(); continue; }
+    if (ev.action === 'click' && combat.bound && hud.slotAt(ev.x, ev.y)?.kind === 'breath') { tryBreath(); clickUsed = true; continue; }
     if (timeMode.mode === 'BOUND') {
       // 拘束役のチャームポイントの上をクリック：触れてしまう（その1回は連打に数えない）。背後の子には届かない
       if (ev.action === 'click' && combat.bound && clock.time - lastStruggleAt > B.boundTouch.mashGuardSec) {
@@ -2340,6 +2343,10 @@ function hudButtonAt(x, y) {
   }
   if (s?.kind === 'finisher') {
     pushExploreAction({ action: 'finisher', source: 'pointer' });
+    return true;
+  }
+  if (s?.kind === 'breath') {
+    tryBreath();
     return true;
   }
   if (s?.kind === 'item') {
@@ -2610,6 +2617,22 @@ begBtn.title = '目の前の子に、果てさせ方をおねだりする（早�
 begBtn.addEventListener('click', () => openBegView());
 document.body.append(begBtn);
 let begView = null;
+/**
+ * 深呼吸（2026-12-09。battle/combatBreath.js）：ターンを使わない。主人公の番（敵の番・演出・イベントの最中ではない）か、拘束の最中だけ
+ *   使えないときは、理由を出す
+ */
+function tryBreath() {
+  if (titleActive || clock.paused || atBase() || recapView.active() || begView || !combat.breathKnown?.()) return false;
+  const fail = (why) => { floatLog.push({ text: why, color: 'white', mark: '✦', key: 'magicFail' }); return false; };
+  if (combat.bound) {
+    if (timeMode.mode !== 'BOUND') return fail('今は使えない');
+  } else if (!canExplore() || !inputGate.canAct() || exploration.phaseBusy?.() || exploration.enemyPhase || aim.active() || combat.choice || combat.encore) {
+    return fail('今は使えない（自分の番に）');
+  }
+  const why = combat.heroBreath();
+  if (why) return fail(why);
+  return true;
+}
 function begReady() {
   if (titleActive || clock.paused || begView || !combat.begTarget?.()) return false;
   return Boolean(combat.bound) || (!exploration.phaseBusy?.() && !exploration.enemyPhase);   // 拘束の最中も、おねだりできる（2026-12-01）

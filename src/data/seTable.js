@@ -1,6 +1,29 @@
 // File: src/data/seTable.js
 // synth は audio.js の合成音の名前。assets/se/<ID>.ogg などを置くと、そちらが優先される。
 export const SE_TABLE = {
+  // 主人公のスキル（2026-12-09。core/heroSkillSynth.js。battle/combatSkills.js の heroSkill が hs_<スキルの ID> を鳴らす）
+  hs_vault: { synth: 'hs_vault', gain: 0.9, spatial: false },
+  hs_backstep: { synth: 'hs_backstep', gain: 0.9, spatial: false },
+  hs_sprint: { synth: 'hs_sprint', gain: 0.9, spatial: false },
+  hs_swap: { synth: 'hs_swap', gain: 0.9, spatial: false },
+  hs_stealth: { synth: 'hs_stealth', gain: 0.9, spatial: false },
+  hs_blink: { synth: 'hs_blink', gain: 0.9, spatial: false },
+  hs_heal: { synth: 'hs_heal', gain: 0.9, spatial: false },
+  hs_coolSplash: { synth: 'hs_coolSplash', gain: 0.9, spatial: false },
+  hs_mikiri: { synth: 'hs_mikiri', gain: 0.9, spatial: false },
+  hs_steadfast: { synth: 'hs_steadfast', gain: 0.9, spatial: false },
+  hs_barrier: { synth: 'hs_barrier', gain: 0.9, spatial: false },
+  hs_flash: { synth: 'hs_flash', gain: 0.9, spatial: false },
+  hs_seal: { synth: 'hs_seal', gain: 0.9, spatial: false },
+  hs_thunder: { synth: 'hs_thunder', gain: 0.9, spatial: false },
+  hs_seiken: { synth: 'hs_seiken', gain: 0.9, spatial: false },
+  hs_hakkei: { synth: 'hs_hakkei', gain: 0.9, spatial: false },
+  hs_levelUp: { synth: 'hs_levelUp', gain: 0.9, spatial: false },   // 武器技のレベルが上がった
+  // 深呼吸（battle/combatBreath.js）：ふつう・限界（整わない）・香りの中・拘束中
+  breathCalm: { synth: 'breathCalm', gain: 1.0, spatial: false },
+  breathFail: { synth: 'breathFail', gain: 1.0, spatial: false },
+  breathScent: { synth: 'breathScent', gain: 1.0, spatial: false },
+  breathBound: { synth: 'breathBound', gain: 1.0, spatial: false },
   // イベント（battle/combatEvents.js）
   awakenUnlock: { synth: 'awakenUnlock', gain: 1.1, spatial: false },
   webNode: { synth: 'webNode', gain: 1.0, spatial: false },               // スキルウェブ：ノードが開いた（戦闘・拠点の祭壇）

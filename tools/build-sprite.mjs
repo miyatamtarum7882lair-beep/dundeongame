@@ -15,7 +15,8 @@ import sharp from 'sharp';
 import { MOTIONS_BY_ID, motionsFor, SPRITE_SOURCES } from '../src/data/motions.js';
 import { DESIGNS, canvasSpec, FEET_LINE_PCT } from '../src/data/characterDesigns.js';
 import { COMPANION_DESIGNS } from '../src/data/companionDesigns.js';
-import { spritePrompt, spriteEntry, saveDir } from './sprite-prompts.mjs';
+import { spritePrompt, spriteEntry, saveDir, backIdle } from './sprite-prompts.mjs';
+import { BACK_IDLE_WALK_DOWN } from '../src/data/portraitLooks.js';
 import { buildPack } from './sprite-pack.mjs';
 import { ORNAMENT_TOP, HEAD_COVER } from '../src/data/spriteBody.js';
 
@@ -114,9 +115,12 @@ const [characterId, motionArg] = args;
 
 const workDir = (id) => path.join('work', SPRITE_SOURCES[id] ?? id);   // 置き場所が別のキャラ（冒険者など）
 
+let buildingId = null;   // いま作っているキャラ（buildOne が決める）
 function getMotion(motionId) {
   const m = MOTIONS_BY_ID[motionId];
   if (!m) throw new Error(`未定義のモーションです: ${motionId}（src/data/motions.js を確認してください）`);
+  // 2026-12-09：待機が後ろ向きの子（お尻がチャームポイント）は、歩き（正面）に待機の絵を混ぜない（描いた 1 コマと、その左右反転で歩く）
+  if (motionId === 'walk_down' && buildingId && backIdle(buildingId)) return { ...m, layout: BACK_IDLE_WALK_DOWN };
   return m;
 }
 
@@ -563,6 +567,7 @@ async function collectFinalFrames(dir, motionIds) {
 
 // dir の絵から、public/assets/sprites/<outId>.png / .json を作る。モーションの一覧は id（キャラID）で決まる
 async function buildOne(id, dir, outId) {
+  buildingId = id;
   const motionIds = ['idle', ...motionsFor(id).filter((m) => m !== 'idle')];
   setRes(1);
   DOT = 1;

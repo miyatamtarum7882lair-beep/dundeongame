@@ -30,6 +30,7 @@ export const DEFAULT_KEY_BINDINGS = {
   menu: ['KeyM'],             // ステータス（ステージ中だけ）
   pause: ['Escape'],
   selfPress: ['KeyH'],        // 拘束中に押し付ける（右クリック長押しと同じ。2026-12-09：スキル 2 の F と分けた）
+  breath: ['KeyN'],          // 深呼吸（2026-12-09。勇者のウェブで覚える。ターンを使わない）
   beg: ['KeyB']               // おねだり（命乞い）の窓を開く
 };
 

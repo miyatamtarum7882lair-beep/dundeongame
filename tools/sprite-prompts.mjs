@@ -19,6 +19,7 @@ import { MOTIONS_BY_ID, motionsFor, SPRITE_SOURCES } from '../src/data/motions.j
 import { canvasSpec, FEET_LINE_PCT } from '../src/data/characterDesigns.js';
 import * as S from '../src/data/spriteStyle.js';
 import { PORTRAIT_FACE, PORTRAIT_REDESIGN } from '../src/data/portraitRefs.js';
+import { PORTRAIT_EYES, EYE_RULES, OUTFIT_RULES, OUTFIT_MOTIF, IDLE_STANCE, IDLE_BACK, idleIsBack } from '../src/data/portraitLooks.js';
 
 const ENEMY_BY_ID = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));
 
@@ -53,6 +54,8 @@ export function promptMotions(id) {
 }
 
 const attrOf = (id) => ENEMY_BY_ID[id]?.attr ?? (COMPANION_DESIGNS[id] ? 'bust' : 'all');
+/** 待機が後ろ向き（肩越しにふり返る）の子か（2026-12-09。src/data/portraitLooks.js） */
+export const backIdle = (id) => Boolean(PORTRAIT_FACE[id] && idleIsBack(attrOf(id)));
 const hairOf = (id, d) => {
   if (!d.hair || typeof d.hair !== 'object') return null;
   const h = S.revisedHair(id, d.hair);
@@ -89,7 +92,16 @@ function characterLines(id, entry, style) {
     if (PORTRAIT_FACE[id]) {
       const [eyes, mouth, gesture] = PORTRAIT_FACE[id];
       L.push('- この子だけの表情（ほかの子と同じ笑顔にしない。立ち姿は、ポーズの文より、この顔としぐさを優先する。ほかのコマでも、目と口の形のくせは残す）:',
-        `  ・目: ${eyes}。`, `  ・口: ${mouth}。`, `  ・しぐさ・顔の向き: ${gesture}。`);
+        `  ・目つき: ${eyes}。`, `  ・口: ${mouth}。`, `  ・しぐさ・顔の向き: ${gesture}${backIdle(id) ? '（待機だけは後ろ向き。ふり返る形を優先する）' : ''}。`);
+    }
+    // 2026-12-09：その子だけの目のタッチ（一枚絵から）。誰が誰か、目で分かるように
+    if (PORTRAIT_EYES[id]) {
+      const [shape, iris, mark] = PORTRAIT_EYES[id];
+      L.push('- この子の目のタッチ（ほかの子と描き分ける。どのコマでも同じ目にする）:', `  ・目の形: ${shape}。`, `  ・虹彩と光: ${iris}。`, `  ・まつげ・目元: ${mark}。`);
+    }
+    if (kind !== 'man') {
+      L.push(...EYE_RULES, ...OUTFIT_RULES);
+      L.push(`  ・この子の飾りどころ: ${OUTFIT_MOTIF[attrOf(id)] ?? OUTFIT_MOTIF.all}。`);
     }
     if (S.MEAN_GIRLS.has(id) || kind === 'castGirl') L.push(S.MEAN_BROWS);
   }
@@ -131,14 +143,18 @@ export function spritePrompt(id, mid, style = 'a') {
       '- コマとコマの間に、キャラの幅の半分以上の余白を空ける。キャラは画像の端に触れない。');
   }
   L.push('', '【ポーズ】');
-  if (S.BACK_MOTIONS.has(mid)) L.push('- 向き: 背面（後ろ姿）。髪型の後ろ姿をはっきり描く。', ...(d.back ? [`  （後ろ姿で見える物: ${d.back}）`] : []));
+  const idleBackNow = mid === 'idle' && backIdle(id);
+  if (idleBackNow) L.push(`- ${IDLE_BACK}。`, ...(d.back ? [`  （後ろ姿で見える物: ${d.back}）`] : []));
+  else if (S.BACK_MOTIONS.has(mid)) L.push('- 向き: 背面（後ろ姿）。髪型の後ろ姿をはっきり描く。', ...(d.back ? [`  （後ろ姿で見える物: ${d.back}）`] : []));
   else if (S.SIDE_MOTIONS.has(mid)) L.push('- 向き: 右向き（真横）。体のラインが横からはっきり分かるようにする（胸とお尻の丸みの輪郭）。');
   else if (m.draw === 4) L.push('- 向き: 正面。繰り返し再生するので、1コマ目と4コマ目は近い形にする。');
   else if (mid.startsWith('gesture_')) L.push('- 向き: 正面。1コマ目→2コマ目→1コマ目と戻して再生するので、なめらかにつながる形にする。');
-  else L.push('- 向き: 正面（こちら向き）。体を斜めにしない。');
+  else L.push(mid === 'idle' && kind !== 'man' ? '- 向き: 正面（こちら向き）。少しポーズをつけてよい（体の向きは正面のまま）。' : '- 向き: 正面（こちら向き）。体を斜めにしない。');
   const poses = posesOf(id, entry, mid);
-  if (m.draw === 1) L.push(`- ${poses[0]}`);
+  if (idleBackNow) L.push('- 待機の立ち姿。後ろ向きでも、顔・髪の前・服の前の色と形が分かるくらい、ふり返る（ほかのコマの見本にもなる）。');
+  else if (m.draw === 1) L.push(`- ${poses[0]}`);
   else poses.slice(0, m.draw).forEach((p, i) => L.push(`  ${i + 1}コマ目: ${p}`));
+  if (mid === 'idle' && kind !== 'man' && kind !== 'castGirl' && !idleBackNow) L.push(`- 立ち姿のポーズ: ${IDLE_STANCE[attrOf(id)] ?? IDLE_STANCE.all}。`);
   if (kind !== 'man') L.push(S.NO_UNDRESS);
   L.push(S.EFFECT_NOTE);
   return L.join('\n');
@@ -183,12 +199,13 @@ function doc(id) {
   const first = kind === 'fallen'
     ? `最初に待機（idle）を作る。そのときは、堕ちる前の${COMPANION_DESIGNS[d.base].name}の待機の絵（\`work/${saveDir(d.base)}/idle.png\`）を添付する。2 枚目からは、できた待機の絵を添付する。`
     : '最初に待機（idle）を作る。全員のタッチをそろえるため、できればすでに描き直した子の待機の絵を「絵柄の見本」として添付する（`work/_style/` に置いておく）。2 枚目からは、毎回その子の待機の絵を添付する。';
+  const backNote = backIdle(id) ? 'この子の待機は**後ろ向き**（お尻がチャームポイント）。正面のコマを頼むときは、待機の絵に加えて、できていれば「歩き（正面）」の絵も添付する（正面の顔と服の見本）。' : null;
   if (twoStyles) {
     const h = hairOf(id, d);
-    L.push(`1. **1 つ目の髪型（${h.a.label}）**から作る。下の文を、1 回に 1 つずつ ChatGPT に貼る。`, `   - ${first}`, `   - 保存先：\`work/${saveDir(id, 'a')}/<ファイル名>\``,
+    L.push(`1. **1 つ目の髪型（${h.a.label}）**から作る。下の文を、1 回に 1 つずつ ChatGPT に貼る。`, `   - ${first}`, ...(backNote ? [`   - ${backNote}`] : []), `   - 保存先：\`work/${saveDir(id, 'a')}/<ファイル名>\``,
       `2. **2 つ目の髪型（${h.b.label}）**は、1 つ目の同じポーズの絵を添付して、髪だけ描き変えてもらう。`, `   - 保存先：\`work/${saveDir(id, 'b')}/<ファイル名>\``);
   } else {
-    L.push('1. 下の文を、1 回に 1 つずつ ChatGPT に貼る。', `   - ${first}`, `   - 保存先：\`work/${saveDir(id)}/<ファイル名>\``);
+    L.push('1. 下の文を、1 回に 1 つずつ ChatGPT に貼る。', `   - ${first}`, ...(backNote ? [`   - ${backNote}`] : []), `   - 保存先：\`work/${saveDir(id)}/<ファイル名>\``);
   }
   L.push('3. 横に並べたコマが崩れたら、1 コマずつ縦長の画像で頼み、`walk_side_1.png` `walk_side_2.png` …の名前で保存する。',
     '4. 大きい絵のまま入れてよい（高さ 300px 前後がいちばんきれいに縮む）。',

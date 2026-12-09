@@ -285,7 +285,7 @@ export const SYSTEMS = {
     watchSec: 3, nearRange: 2, nearTurns: 2, weakAt: 20, breakRange: 6, backTurns: 2, coolTurns: 3,   // coolTurns：自分でほどいたあと、そばにいる・同じ弱さでつながらないターン数
     ear: { mpRate: 0.006, weakPct: 0.25, gain: 0.6, lineEvery: 4 },
     npcSpill: { chance: 0.85, lateAt: 0.45, floodAt: 0.8, levelRate: 0.06, growMul: 2, returnRate: 0.06 },   // 2026-12-02：まき散らしを大きく（floodAt から 3 つぶん）
-    heroSpill: 1,
+    heroSpill: 1, heroSpillChance: 0.35, heroSpillEveryTurns: 5,   // 2026-12-09：主人公のこぼれは、heroSpillEveryTurns ターンに 1 回まで（前は冒険者がこぼすたび＝歩くたびに、こぼれていた）
     invite: { chance: 0.2, turns: 5 }
   },
   // 最後まで搾り取る（2026-11-30。battle/combatHarvest.js）
@@ -329,6 +329,12 @@ export const SYSTEMS = {
     eliteHunt: 0.08, skillOffer: 1, relicOffer: 1, statusWard: 1, patienceWard: 0.04, regenUp: 0.25, vialUp: 0.1, dreamDepth: 50, escapeGrace: 1
   },
   // 深層の要石・橋（2026-12-07。数値は仮）：会心の確率と倍率・余韻の追加ターン・階を降りたときに戻る割合・入ってすぐ捕まらないターン
+  // 深呼吸（2026-12-09。battle/combatBreath.js。数値は仮）：戻る我慢の割合・クールダウン（主人公のターン）
+  //   scent：香りの中で吸った（削られる我慢の倍率・濃さ・誘惑のターン）／bound：拘束中に吸った（もがいた分の残り・あきらめ・吸われる間隔が詰まる秒）
+  // 泉・祭壇の中で果てた（2026-12-09。battle/combatSiteClimax.js。数値は仮）：fountainR 泉の水盤の広さ（マス）・treeMul ウェブの点の倍率・
+  //   fountainBoost 泉：この階の子みんなが強くなる倍率・soakTurns ずぶ濡れ・altarWeakPct 祭壇：刻まれる弱さ
+  siteClimax: { fountainR: 1, treeMul: 2, fountainBoost: 1.08, soakTurns: 3, altarWeakPct: 4 },
+  deepBreath: { mpRate: 0.15, cooldown: 12, scent: { mpRate: 0.08, density: 25, temptTurns: 2 }, bound: { escapeKeep: 0.4, surrender: 0.1, surgeSec: 3 } },
   heroWebDeep: { bladeChance: 0.15, bladeMul: 2, heartAfterglow: 1, roadMp: 0.2, mendHp: 0.2, quietTurns: 3 },
   // 勇者のウェブの周回（2026-11-29。battle/heroWeb.js）：ぜんぶ開くと 2 周目、その次が 3 周目（max で打ち止め）。
   //   周のノード：そのノードが上げる段を、1 周目の上げ幅の boost 倍ずつ上乗せ（段の上限は越える）。段で伸びない強化（武器の開放・索敵 など）は、ゾーンの alt。ブリッジは alt ×2

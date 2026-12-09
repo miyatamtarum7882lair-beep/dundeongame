@@ -10,6 +10,9 @@ import { damageTakenMul } from './combatElite.js';
 import { treeFlag } from './skillTree.js';
 import { pamperHealMul } from './girls/stage3/pamperOnee.js';
 
+// 専用の音があるスキル（SE の ID は hs_<ID>。data/seTable.js）。武器の攻撃技は、振る音・矢の音をそれぞれの技が鳴らす
+const HERO_SKILL_SE = new Set(['vault', 'backstep', 'sprint', 'swap', 'stealth', 'blink', 'heal', 'coolSplash', 'mikiri', 'steadfast', 'barrier', 'flash', 'seal', 'thunder', 'seiken', 'hakkei']);
+
 export const skillMethods = {
   /** 覚えているスキル（左上の枠の順） */
   skillSlotIds() {
@@ -171,6 +174,7 @@ export const skillMethods = {
     const hb = this.body(hero);
     const hy = this.head(hero).y;
     this.fx({ type: 'callout', x: hb.x, y: hy - 56, text: `${s.icon} ${s.name}`, color: s.color ?? '#ffe066', size: 22, life: 1.1, wobble: 0.05 });
+    if (HERO_SKILL_SE.has(id)) this.emit('se', { id: `hs_${id}` });   // スキルごとの音（2026-12-09。core/heroSkillSynth.js）
     this[`skill_${id}`]?.(s, hero, hb, hy);
     this.emit('log', 'skillUse', { name: s.name, cd: run.skillCd[id] });
     this.tetherFire?.('skill');   // 紐付け：技を使うたびに、あの子の声（2026-12-05）
@@ -198,7 +202,7 @@ export const skillMethods = {
       this.fx({ type: 'ring', delay: 0.5, x: hb.x, y: hb.y - 10, r: 80, color: s.color ?? '#ffe066', width: 6, alpha: 0.9, life: 0.8 });
       this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: this.head(hero).y - 84, text: `${s.icon} ${s.name} Lv${lv}！（使いこなしてきた）`, color: s.color ?? '#ffe066', size: 24, life: 1.8, wobble: 0.06 });
     }
-    this.emit('se', { id: 'skillEvolve', gain: 0.7 });
+    this.emit('se', { id: 'hs_levelUp' });
     this.emit('log', 'runSkillGet', { name: s.name, stack: `Lv${lv}` });
     return true;
   },
@@ -278,7 +282,6 @@ export const skillMethods = {
     const A = this.skillA('heal');
     this.fx({ type: 'sparkle', x: hb.x, y: hb.y });
     this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 56, color: s.color, width: 4, alpha: 0.8, life: 0.6 });
-    this.emit('se', { id: 'buffGain' });
     this.heroMpGain(this.hs.maxMp * A.mpRate);
   },
 
@@ -287,14 +290,12 @@ export const skillMethods = {
     const run = this.save.currentRun;
     run.expDensity = Math.floor((run.expDensity ?? 0) * A.densityMul);
     this.fx({ type: 'burst', x: hb.x, y: this.head(hero).y, shapes: ['dot'], colors: ['#7fd0ff', '#ffffff'], count: 20, speed: [60, 160], size: [3, 6], life: 0.7 });
-    this.emit('se', { id: 'buffGain', gain: 0.7 });
   },
 
   skill_flash(s, hero, hb) {
     const A = this.skillA('flash');
     this.fx({ type: 'ring', x: hb.x, y: hb.y - 20, r: 160, color: s.color, width: 10, alpha: 0.95, life: 0.5 });
     this.fx({ type: 'burst', x: hb.x, y: hb.y - 30, shapes: ['star'], colors: ['#ffffff', '#fff6a8'], count: 24, speed: [120, 280], size: [4, 8], life: 0.6 });
-    this.emit('se', { id: 'skillEvolve', gain: 0.8 });
     for (const u of this.enemiesAround(A.range, { visible: true })) {
       this.bonds?.interrupt?.(u);
       this.skillStun(u, A.stun, 0.25, 'まぶしっ');
@@ -306,7 +307,6 @@ export const skillMethods = {
     this.buffs.add('stealth', A.turns + 1);
     for (const u of this.exp.units) if (u.kind === 'enemy' && chebyshev(u.tx, u.ty, hero.tx, hero.ty) > 1) u.lured = false;   // 呼び寄せられていた子も、見失う
     this.fx({ type: 'burst', x: hb.x, y: hb.y - 20, shapes: ['dot'], colors: ['#b9a6ff', '#2a1f40'], count: 18, speed: [30, 90], size: [4, 8], life: 0.9 });
-    this.emit('se', { id: 'tick', gain: 0.8 });
   },
 
   skill_blink(s, hero, hb) {
@@ -317,7 +317,6 @@ export const skillMethods = {
     hero.fromX = cell.x;
     hero.fromY = cell.y;
     this.exp.travel = null;
-    this.emit('se', { id: 'skillEvolve', gain: 0.6 });
     const nb = this.body(hero);
     this.fx({ type: 'ring', delay: 0.1, x: nb.x, y: nb.y - 10, r: 60, color: s.color, width: 5, alpha: 0.9, life: 0.5 });
   },
@@ -327,12 +326,10 @@ export const skillMethods = {
     this.buffs.add('barrier', A.turns + 1, { drainTaken: A.drainMul });
     this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 64, color: s.color, width: 6, alpha: 0.9, life: 0.8 });
     this.fx({ type: 'sparkle', x: hb.x, y: hb.y });
-    this.emit('se', { id: 'buffGain' });
   },
 
   skill_thunder(s, hero, hb) {
     const A = this.skillA('thunder');
-    this.emit('se', { id: 'skillEvolve', gain: 1 });
     this.visibleEnemies().forEach((u, i) => {
       const b = this.body(u);
       const d = 0.1 + i * 0.06;
@@ -346,7 +343,6 @@ export const skillMethods = {
     this.buffs.add('mikiri', A.turns + 1, { evadeAdd: A.evade });
     this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 52, color: s.color, width: 4, alpha: 0.9, life: 0.6 });
     this.fx({ type: 'burst', x: hb.x, y: this.head(hero).y, shapes: ['star', 'dot'], colors: ['#c8f0ff', '#ffffff'], count: 14, speed: [80, 180], size: [3, 6], life: 0.5 });
-    this.emit('se', { id: 'buffGain' });
   },
 
   skill_seal(s, hero, hb) {
@@ -361,7 +357,6 @@ export const skillMethods = {
     this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 30 }, to: { x: tb.x, y: tb.y - 20 }, shapes: ['star', 'dot'], colors: ['#e0c0ff', '#ffffff'], count: 14, size: [4, 7], life: 0.4, glow: true });
     this.fx({ type: 'ring', delay: 0.35, x: tb.x, y: tb.y - 20, r: 44, color: s.color, width: 6, alpha: 0.95, life: 0.6 });
     this.fx({ type: 'damage', delay: 0.4, x: tb.x, y: this.head(u).y - 24, text: '封印', style: 'heal' });
-    this.emit('se', { id: 'skillEvolve', gain: 0.7 });
   },
 
   skill_steadfast(s, hero, hb) {
@@ -376,7 +371,6 @@ export const skillMethods = {
     this.buffs.add('steadfast', A.turns + 1);
     this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 58, color: s.color, width: 7, alpha: 0.9, life: 0.8 });
     this.fx({ type: 'burst', x: hb.x, y: hb.y - 10, shapes: ['dot'], colors: ['#ffd6a0', '#ffffff'], count: 16, speed: [40, 110], size: [4, 7], life: 0.8 });
-    this.emit('se', { id: 'buffGain' });
   }
 };
 
