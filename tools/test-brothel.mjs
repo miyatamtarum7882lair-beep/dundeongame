@@ -112,6 +112,7 @@ const has = (log, kind) => log.some((l) => l.kind === kind);
   const g2 = greeters[1];
   t.hero.moveTo(g2.tx, g2.ty + 1);
   t.hero.setDir(0, 1);   // 背を向ける
+  t.c.showOffTurn = t.exp.turnCount;   // ふつうの AI の見せつけ（確率）は、このターンは済んだことに（お出迎えの決まりだけを見る。2026-12-09）
   t.exp.actEnemy(g2, false);
   assert.equal(shown, 1, '背を向けると、見せつけは来ない');
   assert.ok(g2.greeterFree, '列を離れて、後ろから来る');
@@ -121,7 +122,7 @@ const has = (log, kind) => log.some((l) => l.kind === kind);
 {
   let t = null;
   let d = null;
-  for (let i = 0; i < 10 && !d; i++) {
+  for (let i = 0; i < 40 && !d; i++) {   // 指名待ちの扉がある階は約 2 割。10 回だと、まれに出ない（2026-12-09）
     t = setup('corridor');
     d = t.exp.brothel.doors.find((x) => x.kind === 'nominate');
   }
@@ -191,7 +192,7 @@ const has = (log, kind) => log.some((l) => l.kind === kind);
 {
   let t = null;
   let n = 0;
-  for (let i = 0; i < 8 && !n; i++) {
+  for (let i = 0; i < 24 && !n; i++) {   // 捕まっている人がいる階は約 3 割。8 回だと、まれに 1 度も出ない（2026-12-09）
     t = setup('milkery');   // 搾精場
     n = t.exp.units.filter((u) => u.kind === 'adventurer' && u.adv.binders.length).length;
   }

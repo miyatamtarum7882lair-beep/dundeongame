@@ -75,9 +75,9 @@ export const siteClimaxMethods = {
   },
 
   /** 果て終わった（onClimaxEvent の climaxEnd）：出した分を、その場所に捧げる */
-  siteClimaxEnd() {
-    const s = this.siteClimax;
-    this.siteClimax = null;
+  siteClimaxEnd(site = undefined) {
+    const s = site ?? this.siteClimax;   // 呼ぶ側が果てた時の記録を渡す（遅らせている間に次に果てても、混ざらない）
+    if (!site) this.siteClimax = null;
     if (!s || this.defeated) return false;
     const C = SC(this);
     const lost = Math.max(0, (this.runStats().expLost ?? 0) - s.exp0);

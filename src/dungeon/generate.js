@@ -153,9 +153,20 @@ function buildBrothel({ w, h, tiles, deco, rooms, start, stairs, enemySpawns, ce
   // 城の主の間（いちばん上の階。2026-12-05）：大広間の、始まりから遠いほうの端のまん中に玉座（ボスの場所）
   let throne = null;
   if (V.throne && hall) {
-    const sy = start.y < hall.y + hall.h / 2 ? hall.y + hall.h - 2 : hall.y + 1;
-    const tx = hall.x + Math.floor(hall.w / 2);
-    if (isFloor(tx, sy) && !isStairs(tx, sy) && !isStart(tx, sy)) {
+    const far = start.y < hall.y + hall.h / 2;
+    const sy0 = far ? hall.y + hall.h - 2 : hall.y + 1;
+    const tx0 = hall.x + Math.floor(hall.w / 2);
+    // 2026-12-09：まん中が床でない（柱など）ときは、近くの床へ（前は、玉座が無くなった）
+    let tx = tx0, sy = sy0;
+    const okAt = (x, y) => x > hall.x && x < hall.x + hall.w - 1 && y >= hall.y && y < hall.y + hall.h && isFloor(x, y) && !isStairs(x, y) && !isStart(x, y);
+    search: for (const dy of [0, far ? -1 : 1, far ? -2 : 2]) {
+      for (let k = 0; k <= Math.floor(hall.w / 2); k++) {
+        for (const dx of k ? [-k, k] : [0]) {
+          if (okAt(tx0 + dx, sy0 + dy)) { tx = tx0 + dx; sy = sy0 + dy; break search; }
+        }
+      }
+    }
+    if (okAt(tx, sy)) {
       for (let i = enemySpawns.length - 1; i >= 0; i--) if (Math.abs(enemySpawns[i].x - tx) <= 1 && Math.abs(enemySpawns[i].y - sy) <= 1) enemySpawns.splice(i, 1);
       throne = { x: tx, y: sy };
     }

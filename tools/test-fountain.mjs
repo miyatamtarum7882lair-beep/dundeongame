@@ -139,7 +139,7 @@ const webPts = (save, id) => JSON.stringify(treeState(save.persistent, id).pts);
   const exp = new Exploration(B, save);
   let found = 0;
   const r = Math.random;
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 20; i++) {   // 泉は約半分の階に。6 階だと、まれに 1 つも出ない（2026-12-09）
     exp.startFloor(1);
     if (exp.fountain) {
       found += 1;

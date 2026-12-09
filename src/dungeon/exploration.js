@@ -600,6 +600,15 @@ export class Exploration extends Emitter {
     if (!def || this.units.some((u) => u.kind === 'enemy' && u.speciesId === def.id && u.boss)) return null;
     if (this.hero) this.heroDist = bfsDistances(this.map.w, this.map.h, this.walk, this.hero.tx, this.hero.ty);   // 階のはじめは、距離の地図がまだ無い（前の階のまま）ので作り直す
     const spot = this.map?.bossSpot;   // ボスの庭園：玉座
+    // 2026-12-09：ふつうの子・冒険者が先に玉座のマスに立っていたら、となりへどいてもらう（前は、ボスが玉座でない所に置かれた）
+    const sitter = spot ? this.unitAt(spot.x, spot.y) : null;
+    if (sitter && sitter !== this.hero && !sitter.boss) {   // ふつうの子・捕まっている冒険者
+      const f = this.freeNear(spot.x, spot.y);
+      if (f.x !== spot.x || f.y !== spot.y) {
+        sitter.tx = sitter.fromX = f.x;
+        sitter.ty = sitter.fromY = f.y;
+      }
+    }
     const cell = (spot && !this.unitAt(spot.x, spot.y) ? spot : null) ?? this.hiddenSpawnCell(10) ?? this.hiddenSpawnCell(5) ?? this.farthestFreeCell();   // 見えない所が無ければ、いちばん遠い床
     if (!cell) return null;
     this.spawningBoss = true;
