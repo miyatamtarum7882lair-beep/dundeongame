@@ -101,7 +101,7 @@ function characterLines(id, entry, style) {
     }
     if (kind !== 'man') {
       L.push(...EYE_RULES, ...OUTFIT_RULES);
-      L.push(`  ・この子の飾りどころ: ${OUTFIT_MOTIF[attrOf(id)] ?? OUTFIT_MOTIF.all}。`);
+      L.push(`  ・この子の飾りどころ: ${d.motif ?? OUTFIT_MOTIF[attrOf(id)] ?? OUTFIT_MOTIF.all}。`);   // motif：その子だけの飾りどころ（2026-12-10。エロ味方の、受けついだ形見）
     }
     if (S.NARROW_SHOULDERS.has(id)) L.push(S.SHOULDER_FIX);   // 肩幅が広く描かれやすい子（2026-12-10）
     if (S.MEAN_GIRLS.has(id) || kind === 'castGirl') L.push(S.MEAN_BROWS);

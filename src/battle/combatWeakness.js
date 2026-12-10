@@ -188,6 +188,7 @@ export const weaknessMethods = {
       m *= hm > 1 && this.heroAtWall?.() ? 1 + (hm - 1) * 2 : hm;
     }
     if (this.bound?.binders?.length >= 2) m *= weakMul(p, 'crowd');
+    m *= this.lewdDrainMul?.() ?? 1;   // エロ味方の印（甘やかされ・敏感・ほぐれ。2026-12-10。combatLewdAlly.js）
     const fh = weakMul(p, 'foxHidden');   // 神隠し癖（もみくちゃの狐）：となりに 2 人以上で効く。4 人なら倍
     if (fh > 1) {
       const hero = this.exp?.hero;

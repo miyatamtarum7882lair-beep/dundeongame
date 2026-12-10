@@ -335,18 +335,31 @@ export const SYSTEMS = {
   //   fountainBoost 泉：この階の子みんなが強くなる倍率・soakTurns ずぶ濡れ・altarWeakPct 祭壇：刻まれる弱さ
   siteClimax: { fountainR: 1, treeMul: 2, fountainBoost: 1.08, soakTurns: 3, altarWeakPct: 4 },
   deepBreath: { mpRate: 0.15, cooldown: 12, scent: { mpRate: 0.08, density: 25, temptTurns: 2 }, bound: { escapeKeep: 0.4, surrender: 0.1, surgeSec: 3 } },
-  // 淫魔のおねえさん（2026-12-09。battle/combatLewdAlly.js・data/lewdAlly.js。数値は仮）
+  // エロ味方（2026-12-10。battle/combatLewdAlly.js・data/lewdAllies.js・docs/lewd-allies.md。数値は仮）
   //   every 誘惑の間（主人公のターン）・minMpPct 自分では、我慢をここまでしか削らない（生殺し）
-  //   press 胸を当てる（我慢の最大値に対する割合・濃さ）・whisper ささやき（届く距離・ぼうっとする）・collude 女の子と組む（近さ・確率・吸う量）
-  //   hold 羽交い締め（動けないターン）・boundJoin 捕まったとき後ろから（もがきの残り・あきらめ・締めつけ・我慢）・sandwich はさみ撃ち
-  //   webNeed ウェブの段に要る点（そばで誘惑するたびに、その枝に 1。目の前で果てると、ぜんぶの枝に climaxPts）
-  lewdAlly: {
+  //   press 胸を当てる・whisper ささやき・collude 女の子と組む・boundJoin 捕まったとき後ろから
+  //   sign：その子の誘い（every ターンごと・受けたときに戻る我慢 heal・重なる印の上限 max・1 つごとの吸われる量 drain）
+  //     maid お世話（甘やかされ）・gyaru 感度の魔法（敏感。magicEvery ごとに勝手にかかる）と胸の誘い・china マッサージ（ほぐれ。escape：振りほどきの回数 +）
+  //   home メイドの「帰りましょう」（甘やかされ need 以上・確率）
+  //   rub 敵の女の子とのこすり合わせ（範囲・確率・ターン・1 ターンごとの強化・完遂の強化・見ている我慢の削れ）
+  //   combo 相性のいい子との組み合わせ技（間のターン・拘束の吸う量）・affinity 相性のいい子を呼ぶ確率（階の始まり）
+  //   webNeed ウェブの段に要る点（誘惑するたびに、その枝に 1。目の前で果てると、ぜんぶの枝に climaxPts）
+  lewdAllies: {
     every: 4, minMpPct: 0.02,
     press: { mpPct: 0.05, density: 6 },
     whisper: { range: 2, mpPct: 0.03, temptTurns: 1 },
-    collude: { range: 5, chance: 0.55, boostMul: 1.1, holdTurns: 1 },
+    collude: { range: 5, chance: 0.4, boostMul: 1.1, holdTurns: 1 },
     boundJoin: { escapeKeep: 0.6, escapeKeepMore: 0.3, surrender: 0.06, surgeSec: 2, mpPct: 0.04 },
-    sandwichMul: 1.5,
+    sign: {
+      every: 9, heal: 0.05, max: 5,
+      maid: { drain: 0.05, density: 10 },
+      gyaru: { drain: 0.04, magicEvery: 7, bustDensity: 12, temptTurns: 1 },
+      china: { drain: 0.04, escape: 1, pinTurns: 1 }
+    },
+    home: { need: 2, chance: 0.5 },
+    rub: { range: 6, chance: 0.35, turns: 4, levelPer: 3, boostPer: 0.06, doneLevels: 10, doneBoost: 1.3, watchMpPct: 0.02, density: 5, cooldownTurns: 6 },
+    combo: { cooldownTurns: 10, chance: 0.6, drainMul: 1.5, pinTurns: 1 },
+    affinity: { callChance: 0.35, rubMul: 1.5 },
     webNeed: [3, 5, 8, 12], climaxPts: 1
   },
   heroWebDeep: { bladeChance: 0.15, bladeMul: 2, heartAfterglow: 1, roadMp: 0.2, mendHp: 0.2, quietTurns: 3 },

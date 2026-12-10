@@ -38,7 +38,7 @@ for (const k of Object.keys(BASE_PROPS)) {
   freshDreamHero(s3);
   const e3 = new Exploration(B, s3);
   e3.startBase();
-  assert.deepEqual(e3.units.filter((u) => u.kind === 'buddy').map((u) => u.speciesId).sort(), ['monk', 'priest'], 'さらわれて戻らなかった子は、もういない');
+  assert.deepEqual(e3.units.filter((u) => u.kind === 'buddy').map((u) => u.speciesId).sort(), ['gyaruAlly', 'monk', 'priest'], 'さらわれて戻らなかった子は、もういない（その場所に、エロ味方が来る。2026-12-10）');
   assert.ok(e3.units.some((u) => u.prop?.kind === 'memento' && u.prop.id === 'mage'), '空いた場所（残していった物）がある（2026-12-04）');
   assert.ok(e3.units.some((u) => u.prop?.kind === 'memento' && u.tx === 18 && u.ty === 10), '空いた場所は、その子のテントの前（2026-12-06）');
   e3.startBase('gallery');

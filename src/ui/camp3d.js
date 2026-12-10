@@ -6,6 +6,9 @@
 //   lamp：小道の街灯（桃色のランタン）・stone：魔法陣を囲む立石・dummy：稽古の木人
 //   魔法陣（circles）：地面に、ゆっくり回るハートの魔法陣。行き先の部屋へ
 //   点滅はさせない（光は、ゆっくり脈打つだけ）
+//   2026-12-10 拠点の改修：いなくなった仲間のテントは、エロ味方のテントに張り替わる（camp.allyTents）。
+//     浸食の段（camp.invasion 0〜4）で、地面の花びら（1〜）・テントのハートの飾り（2〜）・桃色の焚き火とハートの飾り綱（3〜）・
+//     野営地じゅうの桃色のもや（4）
 
 const TAU = Math.PI * 2;
 
@@ -55,8 +58,8 @@ const TENT = {
   monk: { cloth: '#e88a4a', shade: '#b8622e', trim: '#ffd36b', flag: '#ff8a2a', inner: '255,190,120', mark: '✊' }
 };
 
-function drawTent(g, G, P, s, T, time, dim) {
-  const C = TENT[s.variant] ?? TENT.hero;
+function drawTent(g, G, P, s, T, time, dim, style = null) {
+  const C = style ?? TENT[s.variant] ?? TENT.hero;
   const x0 = s.x * T + 4, x1 = (s.x + s.w) * T - 4;
   const y0 = s.y * T + 6, y1 = (s.y + s.h) * T - 2;
   const cx = (x0 + x1) / 2;
@@ -118,14 +121,14 @@ function drawTent(g, G, P, s, T, time, dim) {
   g.globalCompositeOperation = 'source-over';
 }
 
-function drawCampfire(g, G, s, T, time) {
+function drawCampfire(g, G, s, T, time, inv = 0) {
   const cx = s.x * T + T / 2, cy = s.y * T + T / 2;
   const base = G(cx, cy, 0);
   const k = base.s;
   // 地面の明かり（大きく、ゆっくり脈打つ）
   g.globalCompositeOperation = 'lighter';
   g.save(); g.translate(base.x, base.y); g.scale(1, 0.4);
-  glowAt(g, 0, 0, 170 * k, '255,140,150', 0.3 + 0.05 * Math.sin(time * 2.1));
+  glowAt(g, 0, 0, 170 * k * (1 + inv * 0.12), inv >= 3 ? '255,90,180' : '255,140,150', 0.3 + 0.05 * Math.sin(time * 2.1));
   g.restore();
   g.globalCompositeOperation = 'source-over';
   // 石の輪
@@ -148,8 +151,8 @@ function drawCampfire(g, G, s, T, time) {
     const fx = top.x + Math.sin(ph) * 5 * k + (i - 2.5) * 6 * k;
     const fh = (40 + 12 * Math.sin(ph * 1.4)) * k * (i === 2 || i === 3 ? 1.35 : 1);
     const gr = g.createLinearGradient(fx, top.y, fx, top.y - fh);
-    gr.addColorStop(0, 'rgba(255,236,190,0.95)');
-    gr.addColorStop(0.4, 'rgba(255,140,110,0.85)');
+    gr.addColorStop(0, inv >= 3 ? 'rgba(255,220,240,0.95)' : 'rgba(255,236,190,0.95)');
+    gr.addColorStop(0.4, inv >= 3 ? 'rgba(255,90,180,0.85)' : 'rgba(255,140,110,0.85)');
     gr.addColorStop(1, 'rgba(255,80,160,0)');
     g.fillStyle = gr;
     g.beginPath();
@@ -159,8 +162,9 @@ function drawCampfire(g, G, s, T, time) {
     g.fill();
   }
   // ハートの火の粉
-  for (let i = 0; i < 7; i++) {
-    const u = (time * 0.3 + i / 7) % 1;
+  const nh = 7 + inv * 3;
+  for (let i = 0; i < nh; i++) {
+    const u = (time * 0.3 + i / nh) % 1;
     const hx = top.x + Math.sin(time * 1.2 + i * 2.3) * 18 * k;
     const hy = top.y - 30 * k - u * 90 * k;
     g.fillStyle = `rgba(255,150,205,${((1 - u) * 0.75).toFixed(2)})`;
@@ -325,6 +329,97 @@ export function drawWarpCircle(g, G, cx, cy, T, time) {
   g.restore();
 }
 
+// ---- 拠点の改修（2026-12-10）：浸食の飾り ----
+// 決まった場所に（毎回同じ並び）。0〜1 の疑似乱数
+const hash = (x, y, k = 0) => { const n = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return n - Math.floor(n); };
+/** 地面の花びら：通れる床の上に、ピンクの花びら（段が上がるほど多い）。ゆっくり揺れるだけ */
+function drawPetalRow(g, G, map, row, T, time, inv) {
+  const dens = [0, 0.18, 0.3, 0.45, 0.6][inv] ?? 0.6;
+  for (let x = 1; x < map.w - 1; x++) {
+    if (!map.isWalkable(x, row) || hash(x, row) > dens) continue;
+    const n = 1 + Math.floor(hash(x, row, 1) * (1 + inv));
+    for (let i = 0; i < n; i++) {
+      const px = x * T + T * (0.15 + 0.7 * hash(x, row, 2 + i));
+      const py = row * T + T * (0.15 + 0.7 * hash(x, row, 7 + i));
+      const p = G(px, py, 0);
+      const rot = hash(x, row, 11 + i) * TAU + Math.sin(time * 0.6 + x + i) * 0.15;
+      g.save();
+      g.translate(p.x, p.y);
+      g.scale(1, 0.5);
+      g.rotate(rot);
+      g.fillStyle = i % 2 ? 'rgba(255,150,200,0.8)' : 'rgba(255,200,225,0.85)';
+      g.beginPath(); g.ellipse(0, 0, 5 * p.s, 2.6 * p.s, 0, 0, TAU); g.fill();
+      g.restore();
+    }
+    if (inv >= 2 && hash(x, row, 21) < 0.12) {   // ハートの形に落ちた花びら
+      const p = G(x * T + T / 2, row * T + T / 2, 0);
+      g.save(); g.translate(p.x, p.y); g.scale(1, 0.5);
+      g.fillStyle = 'rgba(255,110,180,0.7)';
+      heartPath(g, 0, 0, 7 * p.s); g.fill();
+      g.restore();
+    }
+  }
+}
+/** テントの入口に、ハートの飾り（エロ味方のテントは、大きなリボンも） */
+function drawTentHearts(g, G, s, T, time, inv, ally) {
+  const x0 = s.x * T + 4, x1 = (s.x + s.w) * T - 4;
+  const y1 = (s.y + s.h) * T - 2;
+  const cx = (x0 + x1) / 2;
+  const H = T * (s.variant === 'hero' ? 1.55 : 1.25);
+  const n = 5 + inv * 2;
+  for (let i = 0; i < n; i++) {
+    const u = i / (n - 1);
+    const wx = x0 + (x1 - x0) * u;
+    const h = H * (0.62 - 0.12 * Math.sin(u * Math.PI)) * (1 - Math.abs(u - 0.5) * 0.9);
+    const p = G(wx, y1 + 2, Math.max(8, h));
+    g.fillStyle = i % 2 ? '#ff7ab8' : '#ffd6ec';
+    heartPath(g, p.x, p.y + Math.sin(time * 1.2 + i) * 1.2 * p.s, 4.5 * p.s);
+    g.fill();
+  }
+  if (ally) {
+    const p = G(cx, y1 + 2, H * 0.98);
+    g.fillStyle = ally.flag;
+    for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x + sx * 14 * p.s, p.y - 7 * p.s); g.lineTo(p.x + sx * 14 * p.s, p.y + 7 * p.s); g.closePath(); g.fill(); }
+    g.beginPath(); g.arc(p.x, p.y, 3.5 * p.s, 0, TAU); g.fill();
+  }
+}
+/** 焚き火から、テントへ張りめぐらされたハートの飾り綱 */
+function drawGarlands(g, G, C, T, time, inv) {
+  const fire = C.fire;
+  const f = { x: fire.x * T + T / 2, y: fire.y * T + T / 2 };
+  const tents = (C.structures ?? []).filter((s) => s.kind === 'tent');
+  for (const s of tents) {
+    const to = { x: (s.x + s.w / 2) * T, y: (s.y + s.h) * T };
+    const hA = T * 1.3;
+    const hB = T * (s.variant === 'hero' ? 1.2 : 1.0);
+    const k = 12;
+    let prev = null;
+    for (let i = 0; i <= k; i++) {
+      const u = i / k;
+      const sag = Math.sin(u * Math.PI) * T * 0.55;
+      const p = G(f.x + (to.x - f.x) * u, f.y + (to.y - f.y) * u, hA + (hB - hA) * u - sag);
+      if (prev) line(g, prev, p, 'rgba(255,170,210,0.55)', Math.max(1, 1.4 * p.s));
+      if (i > 0 && i < k && i % (inv >= 4 ? 1 : 2) === 0) {
+        g.fillStyle = i % 4 ? '#ff5fa8' : '#ffe0ee';
+        heartPath(g, p.x, p.y + 4 * p.s + Math.sin(time * 1.4 + i + s.x) * 1.5 * p.s, 4 * p.s);
+        g.fill();
+      }
+      prev = p;
+    }
+  }
+}
+/** 野営地じゅうの、桃色のもや（いちばん手前の行で、ゆっくり脈打つ） */
+function drawHaze(g, G, map, T, time) {
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 6; i++) {
+    const p = G((2 + i * 4) * T, (map.h * 0.55 + Math.sin(time * 0.3 + i) * 1.5) * T, 20);
+    g.save(); g.translate(p.x, p.y); g.scale(1, 0.4);
+    glowAt(g, 0, 0, 260 * p.s, '255,110,180', 0.07 + 0.02 * Math.sin(time * 0.5 + i));
+    g.restore();
+  }
+  g.globalCompositeOperation = 'source-over';
+}
+
 /**
  * その行に描く、野営地の飾りと魔法陣。G(wx, wy, h)：ワールドの点（カメラを引いた）→ 画面
  *   飾りは、足もとのいちばん手前の行で描く（その行のキャラより先）。主人公が後ろ（奥の 1〜3 行）にいると、うすく
@@ -335,6 +430,10 @@ export function drawCampRow(g, P, map, row, camX, camY, T, time, heroPos) {
   const G = (wx, wy, h = 0) => P.ground(wx - camX, wy - camY, h);
   G.camX = camX;
   for (const c of C.circles ?? []) if (row === c.y) drawWarpCircle(g, G, c.x * T + T / 2, c.y * T + T / 2, T, time);
+  const inv = C.invasion ?? 0;
+  if (inv >= 1) drawPetalRow(g, G, map, row, T, time, inv);
+  if (inv >= 3 && C.fire && row === C.fire.y) drawGarlands(g, G, C, T, time, inv);
+  if (inv >= 4 && row === map.h - 1) drawHaze(g, G, map, T, time);
   for (const s of C.structures ?? []) {
     const front = s.y + (s.h ?? 1) - 1;
     if (row !== front) continue;
@@ -343,8 +442,8 @@ export function drawCampRow(g, P, map, row, camX, camY, T, time, heroPos) {
     g.save();
     if (hidden) g.globalAlpha = 0.38;
     switch (s.kind) {
-      case 'tent': drawTent(g, G, P, s, T, time, dim); break;
-      case 'campfire': drawCampfire(g, G, s, T, time); break;
+      case 'tent': drawTent(g, G, P, s, T, time, dim, C.allyTents?.[s.variant] ?? null); if (inv >= 2) drawTentHearts(g, G, s, T, time, inv, C.allyTents?.[s.variant]); break;
+      case 'campfire': drawCampfire(g, G, s, T, time, inv); break;
       case 'log': drawLog(g, G, P, s, T); break;
       case 'wagon': drawWagon(g, G, P, s, T, time); break;
       case 'crates': drawCrates(g, G, P, s, T); break;

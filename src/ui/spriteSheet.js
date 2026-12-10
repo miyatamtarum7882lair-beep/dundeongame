@@ -11,7 +11,8 @@ import { tintedSheet, robeTintedSheet } from './hairTint.js';
 const STANDINS = {
   mage: { from: 'priest', tint: '#7d5cd6' }, monk: { from: 'priest', tint: '#ff8a2a' },
   fallenPriest: { from: 'priest', tint: '#6a1848' }, fallenMage: { from: 'priest', tint: '#4a1460' }, fallenMonk: { from: 'priest', tint: '#7a1838' },
-  lewdAlly: { from: 'fallenPriest', tint: '#ff7ab8' }   // 2026-12-09：淫魔のおねえさん（堕ちた僧侶ちゃんの絵の、白い所をピンクに）
+  // 2026-12-10：エロ味方（絵が届くまで。堕ちた仲間の絵の、白い所を染める）
+  maidAlly: { from: 'fallenPriest', tint: '#ff9fc8' }, gyaruAlly: { from: 'fallenMage', tint: '#ffc85a' }, chinaAlly: { from: 'fallenMonk', tint: '#3a2a5a' }
 };
 
 const sheets = new Map();   // シートID → { image, meta } または null（見つからなかった）

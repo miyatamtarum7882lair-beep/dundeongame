@@ -18,7 +18,7 @@ import { openStatusView } from './ui/statusView.js';
 import { openGuideCatView } from './ui/guideCatView.js';
 import { openCompanionTalk, openStageConfirm, openMementoView, openCompanionChat, setCompanionKegareOf } from './ui/companionView.js';
 import { COMPANIONS, COMPANION_IDS } from './data/companions.js';
-import { LEWD_ALLY, LEWD_ALLY_LINES, lewdAllyAvailable } from './data/lewdAlly.js';
+import { LEWD_ALLIES, availableLewdAllies, invasionOf } from './data/lewdAllies.js';
 import { openLewdAllyTalk } from './ui/lewdAllyView.js';
 import { WEAPON_ITEMS, ARMORS, makeWeaponItem, makeArmor } from './data/equipment.js';
 import { createHudSlots } from './ui/hudSlots.js';
@@ -1365,35 +1365,40 @@ function companionsWelcome(settle) {
   pendingConsole = false;
 }
 /** 話しかけた */
-/** 淫魔のおねえさん（2026-12-09。ui/lewdAllyView.js）：話しかけた。一枚絵の設定から戻ると、また話す画面 */
-let lewdAfterRun = false;
-function openLewdAllyTalkAt() {
+/** エロ味方（2026-12-10。ui/lewdAllyView.js）：話しかけた。一枚絵の設定から戻ると、また話す画面 */
+const lewdAfterRun = new Set();
+function openLewdAllyTalkAt(id) {
   audio.playSE('heartPop');
-  const afterRun = lewdAfterRun;
-  lewdAfterRun = false;
+  const afterRun = lewdAfterRun.has(id);
+  lewdAfterRun.delete(id);
   openBaseOverlay('lewdAlly', (done) => openLewdAllyTalk({
-    B, save, afterRun, playSE: (x) => audio.playSE(x),
-    onPortrait: () => setTimeout(() => openBaseOverlay('charm', (d2) => openCharmEditor(LEWD_ALLY.id, () => { d2(); openLewdAllyTalkAt(); })), 0),
+    id, B, save, afterRun, playSE: (x) => audio.playSE(x),
+    onPortrait: () => setTimeout(() => openBaseOverlay('charm', (d2) => openCharmEditor(id, () => { d2(); openLewdAllyTalkAt(id); })), 0),
     onChange: () => scheduleSave(save),
     onClose: done
   }));
 }
-/** 拠点に戻った：おねえさんが現れた（はじめて）・ついてきていた */
-function lewdAllyWelcome(went, settle) {
-  if (!lewdAllyAvailable(save.persistent)) return;
-  const u = exploration.units.find((x) => x.kind === 'buddy' && x.speciesId === LEWD_ALLY.id);
-  if (!save.persistent.lewdAlly?.met) {
-    floatLog.push({ text: '仲間が、だれもいなくなった野営地に……見知らぬ淫魔が、焚き火にあたっている（話しかけられる）', color: LEWD_ALLY.color, mark: '♥', importance: 'major' });
-    if (u) later(1.6 + (settle?.lost?.length ? 2.2 : 0), () => combat.speak(u, 'ねえ、そこの勇者くん♡ ……ひとりぼっち？'));
-    return;
+/** 拠点に戻った：エロ味方が現れた（はじめて）・ついてきていた・浸食が進んだ */
+function lewdAllyWelcome(went, settle, invBefore) {
+  let t = 1.4 + (settle?.lost?.length ? 2.2 : 0);
+  for (const id of availableLewdAllies(save.persistent)) {
+    const C = LEWD_ALLIES[id];
+    const u = exploration.units.find((x) => x.kind === 'buddy' && x.speciesId === id);
+    if (!save.persistent.lewdAllies?.[id]?.met) {
+      floatLog.push({ text: `いなくなった${COMPANIONS[C.base]?.name ?? '仲間'}のテントの前に……${C.name}が立っている（話しかけられる）`, color: C.color, mark: '♥', importance: 'major' });
+      if (u) { const line = C.lines.appear[0]; later(t, () => combat.speak(u, line)); t += 2.2; }
+      continue;
+    }
+    if (went?.includes(id)) {
+      lewdAfterRun.add(id);
+      if (u) { const L = C.lines.afterRun; later(t, () => combat.speak(u, L[Math.floor(Math.random() * L.length)])); t += 2.0; }
+    }
   }
-  if (went) {
-    lewdAfterRun = true;
-    if (u) later(1.4, () => combat.speak(u, LEWD_ALLY_LINES.afterRun[Math.floor(Math.random() * LEWD_ALLY_LINES.afterRun.length)]));
-  }
+  const inv = invasionOf(save.persistent, B);
+  if (inv.lv > (invBefore ?? 0)) floatLog.push({ text: `拠点の浸食が進んだ：「${inv.name}」（${inv.desc}）`, color: '#ff7ab8', mark: '❀', importance: 'major' });
 }
 function openCompanionTalkAt(id) {
-  if (id === LEWD_ALLY.id) { openLewdAllyTalkAt(); return; }
+  if (LEWD_ALLIES[id]) { openLewdAllyTalkAt(id); return; }
   audio.playSE('heartPop');
   const p = save.persistent;
   // 仲間どうしの会話（2026-12-05）：ひそひそ話していたら、まず立ち聞きしてしまう
@@ -1471,13 +1476,14 @@ function showBaseCamp() {
   refreshBaseHero();
   resetFall(save.persistent);   // 拠点では、堕ち度は 0（雪辱ポイントは、敗北・クリアのときの段で計算済み）
   refreshCorruption();
-  const lewdWent = combat.lewdAllySettle?.() ?? false;   // 淫魔のおねえさん（2026-12-09）
+  const lewdWent = combat.lewdAllySettle?.() ?? [];   // エロ味方（2026-12-10）：拠点の浸食で、残っている仲間が染まる
   const settle = combat.companionsSettle?.() ?? { lost: [], went: [] };   // 同行した仲間：戻らなかった子は、もういない（2026-12-03）
   exploration.startBase();
   clearNormalDebuffs();
   scheduleSave(save);
   companionsWelcome(settle);
-  lewdAllyWelcome(lewdWent, settle);
+  lewdAllyWelcome(lewdWent, settle, save.persistent.lewdInvasionSeen ?? 0);
+  save.persistent.lewdInvasionSeen = invasionOf(save.persistent, B).lv;
   showWebRecapIfAny();
   floatLog.push({ text: '夢の入り口（野営地）：置き物や仲間をクリックすると、そこまで歩いて調べる（ぶつかる・E でも）。北の夢の門からステージへ。南西の魔法陣から、面影の間（キャラ設定）へ', color: 'gold', mark: '✦', importance: 'major' });
 }
@@ -1548,7 +1554,8 @@ function enterStage(stageId = 'dungeon') {
   }
   const went = combat.companionsStartRun?.() ?? [];   // 同行する仲間（2026-12-03。combatCompanion.js）
   if (went.length) floatLog.push({ text: `${went.map((id) => COMPANIONS[id].name).join('と')}が、いっしょに来てくれた（守りきれないと、さらわれる）`, color: '#ffe9a8', mark: '◆', importance: 'major' });
-  if (combat.lewdAllyStartRun?.()) floatLog.push({ text: `${LEWD_ALLY.name}が、ついてきた（戦いでは助けない。そばで、ずっと誘惑してくる）`, color: LEWD_ALLY.color, mark: '♥', importance: 'major' });   // 2026-12-09
+  const lewdWent = combat.lewdAllyStartRun?.() ?? [];   // エロ味方（2026-12-10）
+  if (lewdWent.length) floatLog.push({ text: `${lewdWent.map((id) => LEWD_ALLIES[id].name).join('と')}が、ついてきた（戦いでは助けない。そばで、ずっと誘惑してくる）`, color: LEWD_ALLIES[lewdWent[0]].color, mark: '♥', importance: 'major' });
   exploration.startFloor(1);
   clearNormalDebuffs();   // 1 階を始めたあとで（階の始まりに足される蓄積ゲージも消す）
   scheduleSave(save);

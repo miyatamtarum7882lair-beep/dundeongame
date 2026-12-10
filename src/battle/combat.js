@@ -90,7 +90,7 @@ import { limitMethods } from './combatLimit.js';
 import { breathMethods } from './combatBreath.js';
 import { siteClimaxMethods } from './combatSiteClimax.js';
 import { lewdAllyMethods } from './combatLewdAlly.js';
-import { LEWD_ALLY } from '../data/lewdAlly.js';
+import { LEWD_ALLIES } from '../data/lewdAllies.js';
 import { skillKindMethods } from './combatSkillKind.js';
 import { bigBodyMethods } from './combatBigBody.js';
 import { gearMethods } from './combatGear.js';
@@ -352,7 +352,8 @@ export class Combat extends Emitter {
   }
 
   theme(unit) {
-    if (unit?.adv?.lewdAlly || (unit?.kind === 'buddy' && unit.speciesId === LEWD_ALLY.id)) return { main: LEWD_ALLY.ring, glow: LEWD_ALLY.glow, accent: LEWD_ALLY.color, sub: LEWD_ALLY.color };   // 淫魔のおねえさん（2026-12-09）
+    const la = LEWD_ALLIES[unit?.adv?.lewdAlly ?? (unit?.kind === 'buddy' ? unit.speciesId : null)];   // エロ味方（2026-12-10）
+    if (la) return { main: la.ring, glow: la.glow, accent: la.color, sub: la.color };
     const cid = unit?.adv?.companion ?? (unit?.kind === 'buddy' ? unit.speciesId : null);   // 仲間（2026-12-03）：僧侶ちゃん・魔法使いちゃんの色
     if (cid) return companionTheme(cid) ?? themeOf(unit?.speciesId);
     return themeOf(unit?.speciesId);

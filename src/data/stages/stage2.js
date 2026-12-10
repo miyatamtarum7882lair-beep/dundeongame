@@ -29,6 +29,10 @@ export const STAGE2_STAGES = {
   surrenderAsk: { name: '見逃して……？' },   // 降参のふり（2026-12-07。combatHunt.js）
   hungryAsk: { name: 'ほんの少しだけ……' },   // お腹を空かせた子（2026-12-07）
   milkAsk: { name: 'ママのミルク' },
+  allyCareAsk: { name: 'ご奉仕のお世話' },   // エロ味方（2026-12-10）
+  allyBustAsk: { name: 'おっぱいの誘惑' },
+  allyMassageAsk: { name: '黒チャイナのマッサージ' },
+  allyHomeAsk: { name: 'もう、帰りましょう？' },
   chargeAsk: { name: '溜めの最中のささやき' },   // 2026-12-08（combatHeroFinisher.js）   // 2026-12-08（combatMilk.js）
   dealAsk: { name: '寸止め中の、おねだり' },   // 堕ちた仲間の献上を見せつけられる（2026-12-05）   // 仲間が捕まった瞬間の誘い（2026-12-03）
   // ---- ねこみみメイド ----

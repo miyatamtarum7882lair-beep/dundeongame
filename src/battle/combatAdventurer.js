@@ -41,7 +41,7 @@ export const adventurerMethods = {
   /** 女の子に狙われうる冒険者：倒れていない・見えている・まだ群がれる */
   adventurerPrey(a) {
     const st = a.adv;
-    if (!st || st.lewdAlly || st.down > 0) return false;   // 淫魔のおねえさん（2026-12-09）：あちら側なので、狙われない
+    if (!st || st.lewdAlly || st.down > 0) return false;   // エロ味方（2026-12-10）：あちら側なので、狙われない
     // 捕まえ始めるのは、見えているときだけ。もう捕まっている冒険者には、見えていなくても群がる
     if (!st.binders.length && !this.exp.map.isVisible(a.tx, a.ty)) return false;
     return st.binders.length < (this.B.adventurer.maxBinders ?? 1);
@@ -83,7 +83,7 @@ export const adventurerMethods = {
    */
   adventurerBind(e, a, { force = false } = {}) {
     const st = a.adv;
-    if (st?.lewdAlly) return false;   // 淫魔のおねえさん（2026-12-09）：あちら側なので、捕まらない
+    if (st?.lewdAlly) return false;   // エロ味方（2026-12-10）：あちら側なので、捕まらない
     if (this.girlNoNpc?.(e)) return false;   // むちむちギャル：冒険者は吸わない（時間を稼ぐ側）
     const joined = st.binders.length > 0;
     const R = this.B.adventurer;
@@ -241,7 +241,7 @@ export const adventurerMethods = {
       }
     }
     if (this.save.currentRun.senseLink) this.senseLinked?.();   // 感覚共有：放された・倒れたら、すぐほどく
-    this.lewdAllyTick?.(dt);   // 淫魔のおねえさん（2026-12-09）：捕まったら後ろから・果てたら、からかう
+    this.lewdAllyTick?.(dt);   // エロ味方（2026-12-10）：捕まったら後ろから・果てたら、からかう
     this.companionTick?.(dt);   // 仲間：主人公が捕まった・限界・果てたのを見て、声をあげる（2026-12-03）
   },
 

@@ -94,7 +94,7 @@ export const saveSchema = {
     baseUpgrades: {},  // v14 拠点の強化 id → 段階
     heroPowerDrained: 0,       // v15 敵に吸われた「勇者の力の解放」の段（拠点の僧侶ちゃんに戻してもらえる）
     // 同行する仲間（2026-12-03。battle/combatCompanion.js）：join 次の冒険に連れていく・lost さらわれて戻らなかった（もう、いない）・purifyReady 僧侶ちゃんのお祈り
-    lewdAlly: { met: false, join: false, runs: 0, teases: 0, web: { pts: { cling: 0, whisper: 0, collude: 0 }, core: false } },   // 淫魔のおねえさん（2026-12-09。data/lewdAlly.js）
+    lewdAllies: {},   // エロ味方（2026-12-10。data/lewdAllies.js。子の ID → { met, join, runs, teases, web }）
     companions: { priest: { join: false, lost: false, purifyReady: true, kegare: 0 }, mage: { join: false, lost: false, kegare: 0 }, monk: { join: false, lost: false, kegare: 0 } },   // monk：武闘家ちゃん（2026-12-04）   // kegare：穢れ（0〜100）
     selectedWeapon: 'sword',   // v15 次の冒険に持っていく武器（data/weapons.js。剣のほかは拠点の強化で開放）
     tacticWeights: {

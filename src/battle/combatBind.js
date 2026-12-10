@@ -284,7 +284,7 @@ export const bindMethods = {
     const raw = this.buffs.mult('escapeNeed') * condMul;
     const damp = this.B.escape.debuffDamp ?? 1;
     const mul = Math.min(this.B.escape.maxMul ?? 1.5, raw > 1 ? 1 + (raw - 1) * damp : raw);   // 2026-11-24：増えても +50% まで
-    return Math.max(1, Math.round(base * mul));
+    return Math.max(1, Math.round(base * mul) + (this.lewdEscapeAdd?.() ?? 0));   // エロ味方：ほぐれ（2026-12-10）
   },
 
   struggle() {

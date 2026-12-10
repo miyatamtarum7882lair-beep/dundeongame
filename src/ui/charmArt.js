@@ -7,10 +7,10 @@ import { getPortrait, preloadPortrait, importPortrait, charmVariantId, removePor
 import { openCharmPointEditor } from './charmPointEditor.js';
 import { getGirlLook, setGirlLook, hasLooks, hairStylesFor } from '../data/girlLooks.js';
 import { HAIR_COLOR_PRESETS } from './hairTint.js';
-import { LEWD_ALLY } from '../data/lewdAlly.js';
+import { LEWD_ALLIES, LEWD_ALLY_IDS } from '../data/lewdAllies.js';
 
-// 敵の一覧に無いけれど、一枚絵・チャームポイントを設定できる子（2026-12-09）
-const EXTRA_CHARM_CHARS = [{ id: LEWD_ALLY.id, name: LEWD_ALLY.name }];
+// 敵の一覧に無いけれど、一枚絵・チャームポイントを設定できる子（2026-12-10：エロ味方）
+const EXTRA_CHARM_CHARS = LEWD_ALLY_IDS.map((id) => ({ id, name: LEWD_ALLIES[id].name }));
 
 export function createCharmArt({ B, save }) {
   const charmCfg = {

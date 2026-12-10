@@ -15,7 +15,7 @@ import { enemyLevel } from '../battle/enemyStats.js';
 import { relicEff, floorHpMul } from '../battle/heroBonus.js';
 import { relicRpValue } from '../battle/relicSystem.js';
 import { generateBaseMap, BASE_PROPS, arrivalSpot, CAMP_BUDDY_SPOTS } from './baseMap.js';
-import { LEWD_ALLY, lewdAllyAvailable } from '../data/lewdAlly.js';
+import { LEWD_ALLIES, ALLY_OF, invasionOf } from '../data/lewdAllies.js';
 import { ENEMIES } from '../data/enemies.js';
 import { makeClone, makeBoss } from '../battle/girls/princess.js';
 import { STAGES } from '../data/stages.js';
@@ -248,7 +248,7 @@ export class Exploration extends Emitter {
     if (!arena) this.preparePursuer();     // 前の階でいちばん吸った子が、匂いを追ってくる
     if (!arena && relicEff(save).stairsAtStart) this.revealStairs(null);   // 呪い「見張られの首輪」：階段がすぐ分かる
     this.combat.floorStart(theme);
-    if (!arena) this.combat.lewdAllyFloorStart?.();   // 淫魔のおねえさん（2026-12-09）：となりに出る
+    if (!arena) this.combat.lewdAllyFloorStart?.();   // エロ味方（2026-12-10）：となりに出る・なかよしの子を呼ぶ
     if (!arena) this.combat.companionFloorStart?.();   // 同行する仲間（2026-12-03）：そばに出る・さらわれた子の救出
     if (!arena) this.combat.campSetup?.();   // 野営の焚き火（2026-12-05。combatCompanionEvents.js）
     this.combat.mansionFloorStart?.();   // 夢見の屋敷：この階の棟と部屋
@@ -281,15 +281,16 @@ export class Exploration extends Emitter {
   /**
    * 拠点（2026-12-06：野営地と面影の間の 2 つの部屋）。room：'camp' | 'gallery'。arrive：魔法陣で着いた（魔法陣のとなりから）
    */
-  /** 淫魔のおねえさん（2026-12-09。data/lewdAlly.js）：野営地の、空いている立ち場所（焚き火のそばを先に）に立つ */
-  spawnLewdAllyAtCamp() {
-    const free = (s) => this.map.isWalkable(s.x, s.y) && !this.unitAt(s.x, s.y) && !(this.hero && s.x === this.hero.tx && s.y === this.hero.ty);
-    const spots = CAMP_BUDDY_SPOTS.filter((s) => !s.owner && free(s));
-    const s = spots.find((x) => x.tag === 'fire') ?? spots[0];
-    if (!s) return null;
-    const u = this.spawn({ kind: 'buddy', speciesId: LEWD_ALLY.id, name: LEWD_ALLY.name, spriteId: LEWD_ALLY.spriteId, color: LEWD_ALLY.color }, s.x, s.y);
-    u.setDir(...(s.dir ?? [0, 1]));
-    u.baseSpot = s.tag ?? null;
+  /** エロ味方（2026-12-10。data/lewdAllies.js）：いなくなった仲間のテントの前（残していった物のとなり）に立つ */
+  spawnLewdAllyAtCamp(id, x, y) {
+    const C = LEWD_ALLIES[id];
+    if (!C) return null;
+    const free = (q) => q && this.map.isWalkable(q.x, q.y) && !this.unitAt(q.x, q.y) && !(this.hero && q.x === this.hero.tx && q.y === this.hero.ty);
+    const s = [{ x, y: y + 1 }, { x: x - 1, y: y + 1 }, { x: x + 1, y: y + 1 }].find(free) ?? this.freeNear(x, y + 1);
+    if (!free(s)) return null;
+    const u = this.spawn({ kind: 'buddy', speciesId: id, name: C.name, spriteId: C.spriteId, color: C.color }, s.x, s.y);
+    u.setDir(0, 1);
+    u.baseSpot = null;
     return u;
   }
 
@@ -325,6 +326,13 @@ export class Exploration extends Emitter {
       for (const p of gen.props) if (p.kind === 'companion' && memo?.[p.id]) Object.assign(p, memo[p.id]);
       this.campBuddyMemo = Object.fromEntries(gen.props.filter((p) => p.kind === 'companion').map((p) => [p.id, { x: p.x, y: p.y, dir: p.dir, spot: p.spot }]));
     }
+    if (room === 'camp' && gen.camp) {   // 拠点の改修（2026-12-10）：エロ味方のテント・浸食の飾り（ui/camp3d.js）
+      const pc = this.save.persistent;
+      const allyTents = {};
+      for (const [base, id] of Object.entries(ALLY_OF)) if (pc.companions?.[base]?.lost) allyTents[base] = LEWD_ALLIES[id].tent;
+      gen.camp.allyTents = allyTents;
+      gen.camp.invasion = invasionOf(pc, this.B).lv;
+    }
     gen.dcfg = { ...this.B.dungeon, fovRadius: 99, roomLit: true, layout: null };
     this.map = new FloorMap(gen);
     this.map.explored.fill(1);   // 拠点は、はじめから全部見えている
@@ -346,6 +354,7 @@ export class Exploration extends Emitter {
           const m = { x: p.x, y: p.y, kind: 'memento', id: p.id };
           const mu = this.spawn({ kind: 'prop', speciesId: 'memento', name: COMPANION_MEMENTOS[p.id]?.name ?? EXTRA_PROPS.memento.name, spriteId: null, color: C.ring }, p.x, p.y);
           mu.prop = m;
+          if (room === 'camp' && ALLY_OF[p.id]) this.spawnLewdAllyAtCamp(ALLY_OF[p.id], p.x, p.y);   // エロ味方（2026-12-10）：その子の場所に来る
           continue;
         }
         const u = this.spawn({ kind: 'buddy', speciesId: p.id, name: C.name, spriteId: C.spriteId, color: C.color }, p.x, p.y);
@@ -357,7 +366,6 @@ export class Exploration extends Emitter {
       const u = this.spawn({ kind: 'prop', speciesId: p.kind, name, spriteId: null, color: '#ffd36b' }, p.x, p.y);
       u.prop = p;
     }
-    if (room === 'camp' && lewdAllyAvailable(this.save.persistent)) this.spawnLewdAllyAtCamp();   // 淫魔のおねえさん（2026-12-09）：仲間が 3 人ともいなくなったら、現れる
     for (const s of gen.statues) {
       const def = ENEMIES_BY_ID[s.id];
       const u = this.spawn({ kind: 'statue', speciesId: s.id, name: def?.name ?? s.id, spriteId: s.id, color: ATTRS[def?.attr]?.color ?? '#ff9fd0' }, s.x, s.y);
@@ -2749,7 +2757,7 @@ export class Exploration extends Emitter {
     for (const a of [...this.units]) {
       if (a.kind !== 'adventurer' || !this.units.includes(a)) continue;
       const st = a.adv;
-      if (st.lewdAlly) { c.lewdAllyTurn(a, skip); continue; }   // 淫魔のおねえさん（2026-12-09。combatLewdAlly.js）：そばで誘惑する（助けない）
+      if (st.lewdAlly) { c.lewdAllyTurn(a, skip); continue; }   // エロ味方（2026-12-10。combatLewdAlly.js）：そばで誘惑する（助けない）
       if (st.companion) { c.companionTurn(a, skip); continue; }   // 仲間（2026-12-03。combatCompanion.js）：ついて歩き、加護・魔法
       if (st.absorb) {   // 吸収されている（2026-12-02。combatNpcAbsorb.js）：その子を叩けば止まる
         c.npcAbsorbTurn(a);
@@ -3004,6 +3012,7 @@ export class Exploration extends Emitter {
     if (this.combat.bound?.binders.some((b) => b.unit === e) || this.combat.defeated) return;
     // 相方とチャームポイントをこすり合わせている間は、動かない
     if (e.bonding) return;
+    if (e.allyRub) return;   // エロ味方とこすり合わせている間も（2026-12-10。combatLewdAlly.js）
     // 冒険者を吸っている最中は、何よりも先に、その場で吸い続ける（2026-12-01：前は、こぼれ拾い・組の動き・女の子ごとのしくみなどが先に動いて、
     //   冒険者から離れてしまい、捕まえた次の番に拘束が解けていた）
     if (e.npcHold && this.huntAdventurer(e, boundPhase)) return;
