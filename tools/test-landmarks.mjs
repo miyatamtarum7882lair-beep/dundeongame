@@ -10,7 +10,11 @@ import { climbOk, standTop } from '../src/dungeon/levels.js';
 const WANT = B.relief.structures.landmark;
 for (const [st, kind] of Object.entries(WANT)) {
   let found = 0;
-  for (let k = 0; k < 14; k++) {   // 繁華街は 6 割ほど：8 回では、ときどき 3 つに届かなかった（2026-12-04）
+  let tries = 0;
+  // 2026-12-10：繁華街は街区（地形）がばらばらで、雨の裏通りには名所が出ない。出る割合は 3 割ほど（14 回では、ときどき 3 つに届かなかった）
+  //   14 回は必ず調べ、3 つに届くまで最大 60 回まで続ける（3 割なら、60 回で 3 つに届かないことは、まず無い）
+  for (let k = 0; k < 60 && (k < 14 || found < 3); k++) {
+    tries = k + 1;
     const save = createDefaultSave();
     save.currentRun.stageId = st;
     if (st === 'brothel') save.currentRun.brothelOrder = ['corridor', 'mirrorHall', 'corridor', 'mirrorHall', 'corridor', 'fleshDepths'];   // 淫魔城：名所があるのは、寝室の回廊（天蓋）・魔鏡の間（舞台）だけ（2026-12-05）
@@ -49,6 +53,6 @@ for (const [st, kind] of Object.entries(WANT)) {
     }
     assert.equal(top, lm.top, `${st} ${kind}：いちばん高い所（${lm.top} 段）まで上れる（着いたのは ${top} 段）`);
   }
-  assert.ok(found >= 3, `${st}：名所が出る（${found}/14）`);
+  assert.ok(found >= 3, `${st}：名所が出る（${found}/${tries}）`);
 }
 console.log('landmarks: ok');
