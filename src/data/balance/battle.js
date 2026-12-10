@@ -393,12 +393,25 @@ export const BATTLE = {
       landmark: { dungeon: 'tower', meadow: 'cliff', district: 'neonDeck', brothel: 'showStage', mansion: 'canopy' },
       // 2026-12-09：毎階かならず出ると、同じ景色に見える（屋敷の高座・娼館の舞台など）。ステージごとの出る確率（淫魔城はマップごとに決めているので、いつも出る）
       landmarkChance: { dungeon: 0.55, meadow: 0.55, district: 0.55, brothel: 0.55, mansion: 0.5 },
-      maxPerKind: { loft: 1, default: 2 },   // 1 つの階に、同じ種類はここまで（梯子のロフトは小さくてどこにでも入るので、増えすぎていた）
+      maxPerKind: { loft: 1, chasm: 1, default: 2 },   // 1 つの階に、同じ種類はここまで（梯子のロフトは小さくてどこにでも入るので、増えすぎていた）
+      // 2026-12-10：マップ（地形）ごとの出やすさの倍率。その地形らしい構造が出やすい（数値は仮）
+      //   石の回廊＝奈落の石橋／牢獄＝看守の渡り廊下（鉄の橋）・地下牢の穴／浴場＝湯の裂け目と太鼓橋／書庫＝書架の中二階・梯子のロフト
+      terrainMul: {
+        stone: { chasm: 2.2, bridge: 1.2 },
+        prison: { bridge: 3, chasm: 1.3, arena: 0.6 },
+        bath: { chasm: 2.4, terrace: 1.4, ziggurat: 0.5 },
+        library: { mezzanine: 2.6, loft: 1.8, chasm: 1.2, arena: 0.5 },
+        // ステージ 2：森＝木の上の吊り橋（渡り廊下）・物見の台／川辺＝段々の土手／お花畑＝花の高台・小山／草原＝小山
+        forest: { bridge: 3, loft: 2, arena: 0.6 },
+        riverside: { terrace: 1.8, dais: 1.3 },
+        flowerField: { dais: 1.6, ziggurat: 1.5, terrace: 1.2 },
+        meadow: { ziggurat: 1.4, bridge: 1.3 }
+      },
       chance: { dungeon: 1, meadow: 1, district: 0.95, brothel: 0.95, mansion: 1 },
       min: { dungeon: 3, meadow: 3, district: 2, brothel: 3, mansion: 4 },
       max: { dungeon: 5, meadow: 5, district: 4, brothel: 4, mansion: 7 },
       weights: {
-        dungeon: { dais: 1, terrace: 1.2, arena: 1.2, ziggurat: 1, mezzanine: 1.2, bridge: 1, imperial: 1, loft: 1 },
+        dungeon: { dais: 1, terrace: 1.2, arena: 1, ziggurat: 1, mezzanine: 1.2, bridge: 1.3, imperial: 1, loft: 1, chasm: 1.4 },   // chasm：奈落の裂け目と石橋（2026-12-10）
         meadow: { dais: 0.8, terrace: 1.5, arena: 1, ziggurat: 1.6, mezzanine: 0.4, bridge: 0.8, imperial: 0.3, loft: 0.8 },
         district: { dais: 1, terrace: 1.2, arena: 0.8, ziggurat: 0.6, mezzanine: 1.4, bridge: 1.3, imperial: 0.8, loft: 1.2 },
         brothel: { dais: 1.2, terrace: 1, arena: 1.2, ziggurat: 0.6, mezzanine: 1.5, bridge: 1, imperial: 1.2, loft: 1 },

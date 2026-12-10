@@ -9,6 +9,8 @@
 import { TILE, DECO } from './generate.js';
 
 let OK_DECO = null;   // generate.js と互いに読み込むので、使うときに作る
+/** 奈落の裂け目の底（地形 → 見た目。ui/stage1Craft.js）。2026-12-10 */
+const CHASM_FILL = { stone: 'abyss', prison: 'oubliette', bath: 'spring', library: 'books', dungeon: 'abyss' };
 let LM_DECO = null;   // 2026-12-04：名所だけは、街区・書庫の床の模様（酒場の床・クラブの通路・軒下・路地・散らばった本 など）の上にも建てる
 
 /**
@@ -16,8 +18,9 @@ let LM_DECO = null;   // 2026-12-04：名所だけは、街区・書庫の床の
  *   onlyStructures：大きな立体構造だけ（屋敷：部屋の置き物より先に。used は置き物を避ける印）
  *   stairMeta：段・梯子の向きと高さ（ほかの呼び出しと、まとめて持つときに渡す）
  */
-export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R, stageId = 'dungeon', baseHeight = null, onlyBasement = false, forceBasement = false, onlyStructures = false, stairMeta = null }) {
+export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R, stageId = 'dungeon', terrain = null, baseHeight = null, onlyBasement = false, forceBasement = false, onlyStructures = false, stairMeta = null }) {
   OK_DECO ??= new Set([DECO.NONE, DECO.GRASS, DECO.FLOWER, DECO.PATH, DECO.ROAD, DECO.PAVE, DECO.LANE, DECO.PLANK]);   // 街区の石畳・路地・板張りも
+  const booksOk = stageId === 'dungeon';   // 2026-12-10：崩れた書庫の散らばった本の上にも（書架のロフト・中二階が入るように）
   LM_DECO ??= new Set([DECO.TAVERN, DECO.CLUB, DECO.DANCE, DECO.EAVES, DECO.PUDDLE, DECO.BOOKS, DECO.CARPET, DECO.SLIME]);
   let lmMode = false;
   const meta = stairMeta ?? new Map();
@@ -28,7 +31,7 @@ export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R,
   out.used = used;
   const at = (x, y) => y * w + x;
   const isStart = (x, y) => (start && start.x === x && start.y === y) || (stairs && stairs.x === x && stairs.y === y);
-  const plain = (x, y) => x > 0 && y > 0 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.FLOOR && (OK_DECO.has(deco[at(x, y)]) || (lmMode && LM_DECO.has(deco[at(x, y)]))) && !used[at(x, y)] && !isStart(x, y) && !height[at(x, y)];
+  const plain = (x, y) => x > 0 && y > 0 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.FLOOR && (OK_DECO.has(deco[at(x, y)]) || (lmMode && LM_DECO.has(deco[at(x, y)])) || (booksOk && deco[at(x, y)] === DECO.BOOKS)) && !used[at(x, y)] && !isStart(x, y) && !height[at(x, y)];
   // 四角（x0, y0, rw, rh）とまわり 1 マスが、ぜんぶふつうの床
   const fits = (x0, y0, rw, rh) => {
     for (let y = y0 - 1; y <= y0 + rh; y++) for (let x = x0 - 1; x <= x0 + rw; x++) if (!plain(x, y)) return false;
@@ -58,7 +61,10 @@ export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R,
   //   imperial 大階段（中央の階段 → 踊り場 2 段 → 左右に分かれる階段 → 回廊 4 段）／loft 梯子のロフト（5 段。梯子でしか上れない）
   //   どれも部屋のふちから 1 マス内側（まわりは高さ 0 のまま）なので、部屋の通り抜けはふさがない。高い所の手前のふちは、狙撃の位置（perch）
   const ST = R.structures ?? {};
-  const W0 = ST.weights?.[stageId] ?? { dais: 1, terrace: 1, arena: 1, ziggurat: 1, mezzanine: 1, bridge: 1, imperial: 1, loft: 1 };
+  const W00 = ST.weights?.[stageId] ?? { dais: 1, terrace: 1, arena: 1, ziggurat: 1, mezzanine: 1, bridge: 1, imperial: 1, loft: 1 };
+  // 2026-12-10：マップ（地形）ごとの出やすさの倍率（その地形らしい構造が出やすい。牢獄＝看守の渡り廊下・書庫＝中二階 など）
+  const TM = (terrain && ST.terrainMul?.[terrain]) || null;
+  const W0 = TM ? Object.fromEntries([...new Set([...Object.keys(W00), ...Object.keys(TM)])].map((k) => [k, (W00[k] ?? 0) * (TM[k] ?? 1) + (W00[k] == null ? TM[k] : 0)])) : W00;
   const nWant = rnd() < (ST.chance?.[stageId] ?? 0.9) ? ri(ST.min?.[stageId] ?? 1, ST.max?.[stageId] ?? 3) : 0;
   const setH = (x, y, v) => { height[at(x, y)] = v; };
   // 重みつきで 1 つ選ぶ（[[値, 重み], ...]）
@@ -241,6 +247,22 @@ export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R,
       const perch = [];
       for (let x = q.x + 2; x < q.x + q.w - 2; x++) perch.push({ x, y: my });
       return { ...q, steps: [...steps, lad], ladders: [lad], perch, top: 4 };
+    },
+    chasm(r) {
+      // 奈落の裂け目（2026-12-10）：部屋のまん中を深い裂け目（-4 段）に。東西を、1 マス幅の橋（高さ 0）が渡る（ui/span3d.js で、アーチの橋に）。
+      //   落ちたら、裂け目の底の南西・北東の角の段（1 マスで 2 段 × 2）から上がる。底の見た目は地形ごと（fill：奈落・湯・崩れた本・牢の底）
+      const q = place(r, 6, 11, 5, 7);
+      if (!q) return null;
+      const by = q.y + Math.floor(q.h / 2);
+      rect(q.x, q.y, q.w, q.h, -4);
+      for (let x = q.x; x < q.x + q.w; x++) setH(x, by, 0);
+      const steps = [];
+      stairTile(q.x, q.y + q.h - 1, 0, -2, 0, -1); steps.push({ x: q.x, y: q.y + q.h - 1 });
+      stairTile(q.x, q.y + q.h - 2, -2, -4, 0, -1); steps.push({ x: q.x, y: q.y + q.h - 2 });
+      stairTile(q.x + q.w - 1, q.y, 0, -2, 0, 1); steps.push({ x: q.x + q.w - 1, y: q.y });
+      stairTile(q.x + q.w - 1, q.y + 1, -2, -4, 0, 1); steps.push({ x: q.x + q.w - 1, y: q.y + 1 });
+      const fill = CHASM_FILL[terrain] ?? CHASM_FILL[stageId] ?? 'abyss';
+      return { ...q, steps, perch: [], sunken: true, top: 0, scenery: { kind: 'chasm', fill, by, bx: q.x, bw: q.w } };   // 名所（その階に 1 つ）とは別の、景色の飾り
     },
     imperial(r) {
       // 大階段：南の中央の階段（2 マス・3 列）→ 踊り場（2 段）→ 左右に分かれる階段（2 マス）→ 回廊（4 段。まん中は張り出し）

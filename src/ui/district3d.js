@@ -112,6 +112,7 @@ export function buildingAt(map, x, y, terrain) {
   if (inside) {
     if (map.tiles[y * map.w + x] !== TILE.WALL) return false;
     if (FURN[map.deco[y * map.w + x]]) return false;
+    if (map.deco[y * map.w + x] === DECO.HEDGE) return false;   // 金網のフェンス（2026-12-10。ui/voidStage3.js）
     if (map.explored[y * map.w + x]) return true;
   }
   if (districtIndoor(terrain)) return false;
@@ -259,7 +260,7 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
     const xx = x + dx;
     const yy = y + dy;
     if (xx < 0 || yy < 0 || xx >= map.w || yy >= map.h) return true;
-    return map.tiles[yy * map.w + xx] === TILE.WALL && !FURN[map.deco[yy * map.w + xx]];
+    return map.tiles[yy * map.w + xx] === TILE.WALL && !FURN[map.deco[yy * map.w + xx]] && map.deco[yy * map.w + xx] !== DECO.HEDGE;
   };
   // 2026-12-04：建物・部屋の壁は、GPU が使えれば GPU にためる（ui/glScene.js）。絵はマスごとに覚えたもの（tileArt）
   if (!FURN[deco] && glSceneActive()) {

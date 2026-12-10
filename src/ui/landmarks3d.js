@@ -8,6 +8,8 @@
 //   showStage 大娼館「見世舞台」：舞台の奥の緞帳と、花道の先のポール
 //   canopy   屋敷「天蓋の寝台の高座」：高座の上の、天蓋つきの大きな寝台
 
+import { drawChasmRow } from './stage1Craft.js';
+
 const TAU = Math.PI * 2;
 
 function heartPath(g, x, y, s) {
@@ -34,7 +36,7 @@ function line(g, a, b, col, w) {
 
 /** その行に描く名所の飾り。G(wx, wy, h)：ワールドの点（カメラを引いた）→ 画面 */
 export function drawLandmarksRow(g, P, map, row, camX, camY, T, RH, time, heroPos) {
-  const list = map.landmarks;
+  const list = map.scenery?.length ? [...(map.landmarks ?? []), ...map.scenery] : map.landmarks;   // 景色の飾り（裂け目。2026-12-10）も同じく
   if (!list?.length) return;
   const G = (wx, wy, h = 0) => P.ground(wx - camX, wy - camY, h);
   for (const lm of list) {
@@ -62,6 +64,8 @@ export function drawLandmarksRow(g, P, map, row, camX, camY, T, RH, time, heroPo
         g.globalAlpha = near(lm.mx, lm.tipY, lm.mx + 1, lm.tipY) ? 0.35 : 1;
         drawPole(g, G, (lm.mx + 1) * T, lm.tipY * T + T / 2, 4 * RH, time);
       }
+    } else if (lm.kind === 'chasm') {
+      drawChasmRow(g, G, lm, row, T, RH, time, seen);   // 奈落の裂け目から昇るもの（2026-12-10。ui/stage1Craft.js）
     } else if (lm.kind === 'canopy' && seen(lm.bx, lm.by)) {
       const front = lm.by + lm.bh - 1;
       if (row === lm.by || row === front) {

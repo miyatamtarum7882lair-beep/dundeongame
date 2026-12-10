@@ -21,6 +21,7 @@ export class FloorMap {
     this.halls = gen.relief?.halls ?? [];
     this.camp = gen.camp ?? null;   // 2026-12-06：拠点の野営地のテント・焚き火・魔法陣（ui/camp3d.js）。面影の間も魔法陣だけ持つ
     this.look = gen.look ?? null;   // 'camp'：野営地（草原と同じ描き方）
+    this.scenery = (gen.relief?.structures ?? []).filter((o) => o.scenery).map((o) => ({ kind: o.kind, x: o.x, y: o.y, w: o.w, h: o.h, ...o.scenery }));   // 2026-12-10：名所でない景色の飾り（奈落の裂け目。ui/stage1Craft.js）
     this.landmarks = (gen.relief?.structures ?? []).filter((o) => o.landmark).map((o) => ({ kind: o.kind, x: o.x, y: o.y, w: o.w, h: o.h, ...o.landmark }));   // 2026-12-04：ステージの名所（飾りは ui/landmarks3d.js）
     this.stairMeta = gen.stairMeta ?? gen.relief?.stairMeta ?? null;   // 2026-12-03：作るときに決めた段・梯子の向きと高さ（dungeon/levels.js）
     this.height = gen.height ?? null;   // 高さ（2026-12-01。屋敷の回廊・高台・湯船）：-1 低い・0 ふつう・1 高い   // 地面の飾り（草原の小道・草むら・花畑）

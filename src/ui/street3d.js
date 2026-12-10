@@ -36,7 +36,7 @@ const inMap = (map, x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h;
 export function streetBuildingAt(map, x, y) {
   if (!inMap(map, x, y)) return true;
   const i = y * map.w + x;
-  return map.tiles[i] === TILE.WALL && !FURN.has(map.deco[i]);
+  return map.tiles[i] === TILE.WALL && !FURN.has(map.deco[i]) && map.deco[i] !== DECO.HEDGE;   // 金網のフェンス（2026-12-10）は建物でない
 }
 const roadAt = (map, x, y) => inMap(map, x, y) && map.tiles[y * map.w + x] !== TILE.WALL && ROADLIKE.has(map.deco[y * map.w + x]);
 /** 歩道（建物に、上下左右で面した道） */
@@ -552,6 +552,15 @@ export function drawSpansRow(g, map, terrain, row, T, P, camX, camY, time, hero,
     else { a = { x: q.x0 * T, y: (q.y + 0.5) * T }; b = { x: (q.x1 + 1) * T, y: (q.y + 0.5) * T }; }
     const under = hero && (q.kind === 'v' ? Math.abs(hero.x - q.x) <= 1 && hero.y >= q.y0 - 1 && hero.y <= q.y1 + 0.5 : Math.abs(hero.y - q.y) <= 1.2 && hero.x >= q.x0 - 1 && hero.x <= q.x1 + 1);
     const vis = map.visible[q.kind === 'v' ? q.y0 * map.w + q.x : q.y * map.w + q.x0];
+    // 2026-12-10：ところどころ、綱でなく屋根つきの渡り廊下（建物と建物をつなぐ空中の橋。窓が桃色に灯る）
+    if (hash(q.x ?? q.x0, q.y ?? q.y0, 321) < (terrain === 'slum' ? 0.3 : 0.45)) {
+      g.save();
+      g.globalAlpha = (under ? 0.3 : 1) * (vis ? 1 : 0.55);
+      if (q.kind === 'v') skyBridge(g, P, (q.x + 0.18) * T - camX, q.y0 * T - camY, (q.x + 0.82) * T - camX, (q.y1 + 1) * T - camY, WH, time, false, terrain, q.x + q.y0);
+      else skyBridge(g, P, q.x0 * T - camX, (q.y + 0.2) * T - camY, (q.x1 + 1) * T - camX, (q.y + 0.8) * T - camY, WH, time, true, terrain, q.x0 + q.y);
+      g.restore();
+      continue;
+    }
     g.save();
     g.globalAlpha = (under ? 0.35 : 1) * (vis ? 1 : 0.5);
     const N = 16;
@@ -583,5 +592,63 @@ export function drawSpansRow(g, map, terrain, row, T, P, camX, camY, time, hero,
       g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillRect(p.x - 1.2 * p.s, p.y + 4.5 * p.s, 1.4 * p.s, 1.4 * p.s);
     }
     g.restore();
+  }
+}
+
+/** 渡り廊下：x0..x1, y0..y1（カメラの座標）。ew：東西にのびる（手前の長い面が見える） */
+function skyBridge(g, P, x0, y0, x1, y1, WH, time, ew, terrain, seed) {
+  const zb = WH * 0.5, zt = WH * 0.8, zr = WH * 0.9;
+  const slum = terrain === 'slum';
+  const wall = slum ? '#4a3a30' : '#2a2034';
+  const wallSide = slum ? '#3a2c24' : '#1e1628';
+  const roof = slum ? '#5a5060' : '#3a2d52';
+  const quad = (a, b, c, d, fill) => { g.fillStyle = fill; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c.x, c.y); g.lineTo(d.x, d.y); g.closePath(); g.fill(); };
+  const G = (x, y, z) => P.ground(x, y, z);
+  // 底（手前のふちの下側の厚み）
+  quad(G(x0, y1, zb), G(x1, y1, zb), G(x1, y1, zb - 6), G(x0, y1, zb - 6), '#120a18');
+  // 横の面（カメラ側だけ）
+  const sideFace = (x) => {
+    quad(G(x, y0, zt), G(x, y1, zt), G(x, y1, zb), G(x, y0, zb), wallSide);
+    if (!ew) windows(x, true);
+  };
+  const windows = (fixed, alongY) => {
+    const L = alongY ? y1 - y0 : x1 - x0;
+    const n = Math.max(2, Math.round(L / 30));
+    for (let k = 0; k < n; k++) {
+      const u0 = (k + 0.22) / n, u1 = (k + 0.78) / n;
+      const lit = 0.6 + 0.4 * Math.sin(time * 1.3 + k * 2.1 + seed);
+      const col = (k + seed) % 3 === 0 ? `rgba(200,160,255,${(0.55 * lit).toFixed(3)})` : `rgba(255,120,190,${(0.65 * lit).toFixed(3)})`;
+      const z0 = zb + (zt - zb) * 0.3, z1 = zb + (zt - zb) * 0.8;
+      const p = (u, z) => alongY ? G(fixed, y0 + (y1 - y0) * u, z) : G(x0 + (x1 - x0) * u, fixed, z);
+      quad(p(u0, z1), p(u1, z1), p(u1, z0), p(u0, z0), col);
+      if ((k + seed) % 4 === 1) { const c = p((u0 + u1) / 2, (z0 + z1) / 2); g.fillStyle = '#2a1430'; g.beginPath(); g.ellipse(c.x, c.y + 1 * c.s, 2.2 * c.s, 4 * c.s, 0, 0, Math.PI * 2); g.fill(); }   // 窓の中の人影
+    }
+  };
+  if (P.tx < x0) sideFace(x0);
+  if (P.tx > x1) sideFace(x1);
+  // 手前の面
+  quad(G(x0, y1, zt), G(x1, y1, zt), G(x1, y1, zb), G(x0, y1, zb), wall);
+  if (ew) windows(y1, false);
+  g.fillStyle = slum ? 'rgba(255,200,150,0.25)' : 'rgba(255,111,181,0.8)';   // 床の線（ネオン）
+  { const a = G(x0, y1, zb + 2), b = G(x1, y1, zb + 2); g.fillRect(a.x, a.y - 1.2 * a.s, b.x - a.x, 1.6 * a.s); }
+  // 屋根（ゆるい切り妻：棟は中央）
+  if (ew) {
+    const ym = (y0 + y1) / 2;
+    quad(G(x0 - 3, y0 - 2, zt), G(x1 + 3, y0 - 2, zt), G(x1 + 3, ym, zr), G(x0 - 3, ym, zr), roof);
+    quad(G(x0 - 3, ym, zr), G(x1 + 3, ym, zr), G(x1 + 3, y1 + 3, zt), G(x0 - 3, y1 + 3, zt), slum ? '#6a6070' : '#4a3a66');
+  } else {
+    const xm = (x0 + x1) / 2;
+    quad(G(x0 - 3, y0, zt), G(xm, y0, zr), G(xm, y1, zr), G(x0 - 3, y1, zt), roof);
+    quad(G(xm, y0, zr), G(x1 + 3, y0, zt), G(x1 + 3, y1, zt), G(xm, y1, zr), slum ? '#6a6070' : '#4a3a66');
+    quad(G(x0 - 3, y1, zt), G(xm, y1, zr), G(x1 + 3, y1, zt), G(x0 - 3, y1, zt), roof);
+  }
+  // ふちのハートの小さなネオン（真ん中）
+  if (!slum) {
+    const c = ew ? G((x0 + x1) / 2, y1 + 3, zt + 4) : G((x0 + x1) / 2, y1, zr + 6);
+    const tw = 0.7 + 0.3 * Math.sin(time * 2 + seed);
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha *= tw;
+    heart(g, c.x, c.y, 5 * c.s, '#ff6fb5');
+    g.globalCompositeOperation = 'source-over';
   }
 }

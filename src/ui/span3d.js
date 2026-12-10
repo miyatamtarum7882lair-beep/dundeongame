@@ -1,0 +1,515 @@
+// File: src/ui/span3d.js
+// 立体の橋（2026-12-10）：高さの表から「両がわが低い 1 マス幅の通り道」を見つけて、箱ではなく橋に描く。
+//   ・渡り廊下（両端の塔を結ぶ高い通路）：アーチの橋脚。アーチのあいだから、奥の床・キャラが見える
+//   ・奈落の裂け目の橋（高さ 0。両がわが深い穴）：穴の壁のかわりに、アーチの橋の面。アーチの下は、底の闇
+//   橋の形はステージ・マップごと（style）：stone 石橋／iron 鉄の渡り廊下／lacquer 朱塗りの太鼓橋／wood 木の橋／
+//     rope 綱の吊り橋（草原）／steel ネオンの鉄橋（街区）／marble 大理石の回廊橋（屋敷）／rose 薔薇色の大理石（淫魔城）
+//   奥の手すりは床といっしょに（drawSpanPersp）、手前の手すりはキャラのあと（drawSpanFrontRow）に描く
+import { TILE } from '../dungeon/generate.js';
+import { levelAt, stairAt } from '../dungeon/levels.js';
+import { tileHash } from './mapRealism.js';
+
+const canMake = () => typeof document !== 'undefined';
+const cache = new Map();
+function art(key, w, h, paint) {
+  let c = cache.get(key);
+  if (c) return c;
+  c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d');
+  paint(g);
+  cache.set(key, c);
+  return c;
+}
+
+/** 形ごとの色（face：橋の面・dark：目地・影・light：ふちの光・deck：床・rail：手すり・cap：笠木・lamp：灯の色 rgb） */
+export const SPAN_STYLES = {
+  stone: { face: '#5c4b78', faceLo: '#3a2e52', dark: '#241a34', light: '#a796d8', deck: '#5a4c70', deckLine: '#3a2e4e', rail: '#76649a', cap: '#a596cc', lamp: '255,140,205', kind: 'baluster' },
+  iron: { face: '#3c3644', faceLo: '#26212c', dark: '#141018', light: '#9a90ae', deck: '#3a3442', deckLine: '#1c1822', rail: '#5c5468', cap: '#8a809c', lamp: '255,90,150', kind: 'bars', rivets: true },
+  lacquer: { face: '#a8283e', faceLo: '#6a1424', dark: '#3a0a14', light: '#ff9aa8', deck: '#8a5a3a', deckLine: '#5a3620', rail: '#c0304a', cap: '#ffd36b', lamp: '255,170,120', kind: 'giboshi' },
+  wood: { face: '#6e4a2e', faceLo: '#4a2e1a', dark: '#24160c', light: '#c99a6a', deck: '#8a6040', deckLine: '#4e321e', rail: '#7a5434', cap: '#b8885a', lamp: '255,190,120', kind: 'post' },
+  rope: { face: '#6e4a2e', faceLo: '#4a2e1a', dark: '#24160c', light: '#c99a6a', deck: '#8e6a44', deckLine: '#4e321e', rail: '#7a5434', cap: '#d8b884', lamp: '255,200,140', kind: 'rope' },
+  steel: { face: '#3a3e52', faceLo: '#22253a', dark: '#10121e', light: '#9aa4d0', deck: '#34384c', deckLine: '#1a1c2a', rail: '#555a74', cap: '#ff4fa3', lamp: '255,80,170', kind: 'neon', rivets: true },
+  marble: { face: '#e6d8e6', faceLo: '#b8a2bc', dark: '#6a5070', light: '#fff6fc', deck: '#ecdcea', deckLine: '#c4aac4', rail: '#f2e6f0', cap: '#d8b060', lamp: '255,214,150', kind: 'baluster' },
+  rose: { face: '#c46a96', faceLo: '#8a3a64', dark: '#4a1430', light: '#ffd6ec', deck: '#d08aaa', deckLine: '#9a4a72', rail: '#e9a0c4', cap: '#ffd36b', lamp: '255,120,190', kind: 'heart' }
+};
+
+const inB = (map, x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h;
+const spanCache = new WeakMap();
+
+/**
+ * 橋のマスか：{ dir: 'ew'（東西にのびる。北と南が低い）|'ns', own, lo: [手前・奥 / 西・東 の低い側の高さ] }。橋でなければ null
+ *   高さの表は動かないので、地図ごとに覚えておく
+ */
+export function spanAt(map, x, y) {
+  if (!map?.height || !inB(map, x, y)) return null;
+  let c = spanCache.get(map);
+  if (!c) { c = new Map(); spanCache.set(map, c); }
+  const k = y * map.w + x;
+  if (c.has(k)) return c.get(k);
+  let v = null;
+  if (map.tiles[k] !== TILE.WALL && !stairAt(map, x, y)) {
+    const own = levelAt(map, x, y);
+    const low = (xx, yy) => {
+      if (!inB(map, xx, yy) || map.tiles[yy * map.w + xx] === TILE.WALL || stairAt(map, xx, yy)) return null;
+      const h = levelAt(map, xx, yy);
+      return own - h >= 2 ? h : null;
+    };
+    const n = low(x, y - 1), s = low(x, y + 1);
+    const w = low(x - 1, y), e = low(x + 1, y);
+    if (n != null && s != null && !(w != null && e != null)) v = { dir: 'ew', own, n, s };
+    else if (w != null && e != null && !(n != null && s != null)) v = { dir: 'ns', own, w, e };
+  }
+  c.set(k, v);
+  return v;
+}
+
+/** 橋の灯（3 マスに 1 つ。橋脚の上）。lightsPersp から */
+export function spanLampAt(map, x, y) {
+  const sp = spanAt(map, x, y);
+  if (!sp) return false;
+  const i = sp.dir === 'ew' ? x : y;
+  return ((i % 3) + 3) % 3 === 1;
+}
+
+/** 床の高さ 0 の橋の床（真上からの絵）。dungeonView.floor3d から */
+export function drawSpanDeck(g, style, sp, x, y, T) {
+  if (!canMake()) return;
+  const S = SPAN_STYLES[style] ?? SPAN_STYLES.stone;
+  g.drawImage(deckImg(style, S, sp.dir, Math.floor(tileHash(x, y, 4401) * 4), T), x * T, y * T, T, T);
+}
+
+function deckImg(style, S, dir, v, T) {
+  return art(`spanDeck:${style}:${dir}:${v}:${T}`, T, T, (g) => {
+    const ew = dir === 'ew';
+    g.fillStyle = S.deck;
+    g.fillRect(0, 0, T, T);
+    // 板・敷石：橋の向きに直交する継ぎ目
+    g.strokeStyle = S.deckLine;
+    g.lineWidth = 1.5;
+    const across = style === 'stone' || style === 'marble' || style === 'rose' ? 16 : style === 'iron' || style === 'steel' ? 8 : 10;
+    for (let k = 0; k <= T; k += across) {
+      g.beginPath();
+      if (ew) { g.moveTo(k + 0.5, 0); g.lineTo(k + 0.5, T); } else { g.moveTo(0, k + 0.5); g.lineTo(T, k + 0.5); }
+      g.stroke();
+    }
+    if (style === 'stone' || style === 'marble' || style === 'rose') {   // 敷石は互い違いに
+      for (let k = 0; k < T; k += across) {
+        const off = ((k / across) % 2) * (T / 4);
+        g.beginPath();
+        if (ew) { g.moveTo(k, T / 2 + off - T / 8); g.lineTo(k + across, T / 2 + off - T / 8); } else { g.moveTo(T / 2 + off - T / 8, k); g.lineTo(T / 2 + off - T / 8, k + across); }
+        g.stroke();
+      }
+    }
+    if (style === 'iron' || style === 'steel') {   // 鉄の格子の床
+      g.strokeStyle = 'rgba(0,0,0,0.4)';
+      g.lineWidth = 1;
+      for (let k = 2; k < T; k += 4) { g.beginPath(); if (ew) { g.moveTo(0, k); g.lineTo(T, k); } else { g.moveTo(k, 0); g.lineTo(k, T); } g.stroke(); }
+    }
+    for (let k = 0; k < 30; k++) {   // ざらつき
+      g.fillStyle = k % 2 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.12)';
+      g.fillRect(tileHash(k, v, 4402) * T, tileHash(v, k, 4403) * T, 2, 2);
+    }
+    // 両ふちの縁石（手すりの足もと）
+    g.fillStyle = S.dark;
+    if (ew) { g.fillRect(0, 0, T, 5); g.fillRect(0, T - 5, T, 5); } else { g.fillRect(0, 0, 5, T); g.fillRect(T - 5, 0, 5, T); }
+    g.fillStyle = S.light;
+    g.globalAlpha = 0.35;
+    if (ew) { g.fillRect(0, 5, T, 1); g.fillRect(0, T - 6, T, 1); } else { g.fillRect(5, 0, 1, T); g.fillRect(T - 6, 0, 1, T); }
+    g.globalAlpha = 1;
+    if (style === 'rose' && v % 2 === 0) {   // 床のハートの象嵌
+      g.fillStyle = 'rgba(255,214,236,0.55)';
+      heartPath(g, T / 2, T / 2, 7);
+      g.fill();
+    }
+  });
+}
+
+function heartPath(g, cx, cy, s) {
+  g.beginPath();
+  g.moveTo(cx, cy + s * 0.9);
+  g.bezierCurveTo(cx - s * 1.3, cy - s * 0.1, cx - s * 0.6, cy - s * 1.1, cx, cy - s * 0.35);
+  g.bezierCurveTo(cx + s * 0.6, cy - s * 1.1, cx + s * 1.3, cy - s * 0.1, cx, cy + s * 0.9);
+  g.closePath();
+}
+
+/**
+ * 橋 1 マス（床・奥の手すり・橋の面）。P：persp。cam：{ x, y }（マスの絵のカメラ）。RH：1 段の高さ
+ *   opt：{ style, dim, cap（高い橋の床の絵。無ければ橋の床の絵）, fill（裂け目の底：abyss/spring/books/oubliette）, time }
+ */
+export function drawSpanPersp(g, P, map, x, y, T, cam, RH, opt = {}) {
+  if (!canMake()) return;
+  const sp = spanAt(map, x, y);
+  if (!sp) return;
+  const style = opt.style ?? 'stone';
+  const S0 = SPAN_STYLES[style] ?? SPAN_STYLES.stone;
+  const S = opt.dim ? dimStyle(S0) : S0;
+  const x0 = x * T - cam.x, y0 = y * T - cam.y, x1 = x0 + T, y1 = y0 + T;
+  const H = sp.own * RH;
+  g.save();
+  // 床（高い橋だけ。高さ 0 の橋は、床の絵で描いてある）
+  if (sp.own > 0) {
+    const img = deckImg(style, S0, sp.dir, Math.floor(tileHash(x, y, 4401) * 4), T);
+    P.flat(g, img, 0, 0, T, T, x0, y0, x1, y1, H, 4);
+    if (opt.dim) shade(g, [P.ground(x0, y0, H), P.ground(x1, y0, H), P.ground(x1, y1, H), P.ground(x0, y1, H)], 'rgba(0,0,0,0.45)');
+  }
+  if (sp.dir === 'ew') {
+    railLine(g, P, x0, y0 + 4, x1, y0 + 4, H, S, style, { endA: !spanAt(map, x - 1, y), endB: !spanAt(map, x + 1, y), back: true, seed: x });
+    const hBot = sp.s * RH;
+    const clipY = sp.s < 0 ? rimLineY(P, map, x, y + 1, T, cam) : null;
+    if (clipY != null) { g.save(); g.beginPath(); g.rect(-4000, -4000, 12000, 4000 + clipY); g.clip(); }
+    archFace(g, P, { ax: x0, ay: y1, bx: x1, by: y1 }, H, hBot, S, style, { dark: hBot < 0, fill: opt.fill, time: opt.time ?? 0, endA: !spanAt(map, x - 1, y), endB: !spanAt(map, x + 1, y) });
+    if (clipY != null) g.restore();
+  } else {
+    // 南北にのびる橋：見えている横の面（西・東）
+    if (P.tx < x0) archFace(g, P, { ax: x0, ay: y0, bx: x0, by: y1 }, H, sp.w * RH, S, style, { dark: sp.w < 0, fill: opt.fill, time: opt.time ?? 0, side: 0.78, endA: !spanAt(map, x, y - 1), endB: !spanAt(map, x, y + 1) });
+    if (P.tx > x1) archFace(g, P, { ax: x1, ay: y0, bx: x1, by: y1 }, H, sp.e * RH, S, style, { dark: sp.e < 0, fill: opt.fill, time: opt.time ?? 0, side: 0.7, endA: !spanAt(map, x, y - 1), endB: !spanAt(map, x, y + 1) });
+  }
+  g.restore();
+}
+
+/** 手前の手すり（キャラのあと。その行の橋ぜんぶ） */
+export function drawSpanFrontRow(g, P, map, y, xa, xb, T, cam, RH, styleOf, alphaOf = null) {
+  if (!canMake() || !map?.height || y < 0 || y >= map.h) return;
+  for (let x = Math.max(0, xa); x <= Math.min(map.w - 1, xb); x++) {
+    const i = y * map.w + x;
+    if (!map.explored[i]) continue;
+    const sp = spanAt(map, x, y);
+    if (!sp) continue;
+    const style = styleOf(x, y);
+    const S = map.visible[i] ? SPAN_STYLES[style] ?? SPAN_STYLES.stone : dimStyle(SPAN_STYLES[style] ?? SPAN_STYLES.stone);
+    const x0 = x * T - cam.x, y0 = y * T - cam.y, x1 = x0 + T, y1 = y0 + T;
+    const H = sp.own * RH;
+    g.save();
+    const al = alphaOf ? alphaOf(x, y) : 1;
+    if (al < 1) g.globalAlpha *= al;
+    if (sp.dir === 'ew') railLine(g, P, x0, y1 - 4, x1, y1 - 4, H, S, style, { endA: !spanAt(map, x - 1, y), endB: !spanAt(map, x + 1, y), seed: x + 7 });
+    else {
+      railLine(g, P, x0 + 4, y0, x0 + 4, y1, H, S, style, { endA: !spanAt(map, x, y - 1), endB: !spanAt(map, x, y + 1), seed: y });
+      railLine(g, P, x1 - 4, y0, x1 - 4, y1, H, S, style, { endA: !spanAt(map, x, y - 1), endB: !spanAt(map, x, y + 1), seed: y + 3 });
+    }
+    g.restore();
+  }
+}
+
+/** 穴の壁（北）を描かないか：北どなりが橋（levels の穴の 1 マス） */
+export function spanAbove(map, x, y) {
+  const sp = spanAt(map, x, y - 1);
+  return Boolean(sp && sp.dir === 'ew');
+}
+
+function dimStyle(S) {
+  const d = (c) => {
+    if (!c.startsWith('#')) return c;
+    const n = parseInt(c.slice(1), 16);
+    const k = 0.55;
+    return `rgb(${Math.round(((n >> 16) & 255) * k)},${Math.round(((n >> 8) & 255) * k)},${Math.round((n & 255) * k)})`;
+  };
+  const out = {};
+  for (const [k, v] of Object.entries(S)) out[k] = typeof v === 'string' && v.startsWith('#') ? d(v) : v;
+  return out;
+}
+
+function shade(g, pts, col) {
+  g.fillStyle = col;
+  g.beginPath(); g.moveTo(pts[0].x, pts[0].y); for (const q of pts.slice(1)) g.lineTo(q.x, q.y); g.closePath(); g.fill();
+}
+
+/** 裂け目の南のふち（高さ 0 の床が始まる行）の画面の y。そこより下の橋の面は、ふちに隠れる */
+function rimLineY(P, map, x, y, T, cam) {
+  let ry = y;
+  while (ry < map.h && map.tiles[ry * map.w + x] !== TILE.WALL && levelAt(map, x, ry) < 0 && !stairAt(map, x, ry)) ry++;
+  return P.ground(x * T - cam.x, ry * T - cam.y, 0).y;
+}
+
+/**
+ * アーチの面：A → B（ワールド。同じ高さの線）にそって、hTop（床）から hBot（下の床）まで。
+ *   床の厚み（桁）＋ アーチの開口。dark：開口の向こうは底の闇（裂け目）。side：横の面の暗さ
+ */
+function archFace(g, P, L, hTop, hBot, S, style, { dark = false, fill = null, time = 0, side = 1, endA = false, endB = false } = {}) {
+  const at = (t, h) => P.ground(L.ax + (L.bx - L.ax) * t, L.ay + (L.by - L.ay) * t, h);
+  const slab = style === 'rope' ? 8 : style === 'iron' || style === 'steel' ? 10 : 14;
+  const hs0 = hTop - slab;
+  if (hs0 <= hBot + 4) {   // 低すぎる橋：桁だけ
+    shade(g, [at(0, hTop), at(1, hTop), at(1, hBot), at(0, hBot)], S.face);
+    return;
+  }
+  const p = style === 'rope' ? 0.04 : style === 'iron' || style === 'steel' ? 0.08 : 0.14;   // 橋脚の幅（両はしで半分ずつ）
+  const span = hs0 - hBot;
+  const hs = hBot + span * (style === 'lacquer' ? 0.25 : style === 'iron' || style === 'steel' ? 0.62 : 0.45);   // アーチの起点の高さ
+  const hc = hs0 - Math.max(4, span * 0.06);                                                                    // アーチの頂の高さ
+  const N = 12;
+  const arc = [];
+  for (let k = 0; k <= N; k++) {
+    const u = k / N;
+    const t = p + (1 - 2 * p) * u;
+    const hh = style === 'iron' || style === 'steel' ? hs + (hc - hs) * Math.min(1, Math.sin(u * Math.PI) * 1.6) : hs + (hc - hs) * Math.sqrt(Math.max(0, 1 - (2 * u - 1) ** 2));
+    arc.push(at(t, hh));
+  }
+  // 開口の向こう
+  if (dark) {
+    const top = arc[N >> 1];
+    const bot = at(0.5, hBot);
+    const gr = g.createLinearGradient(0, top.y, 0, bot.y);
+    const glow = fill === 'water' ? 'rgba(70,130,190,0.75)' : fill === 'spring' ? 'rgba(255,120,170,0.55)' : fill === 'books' ? 'rgba(120,70,40,0.7)' : fill === 'oubliette' ? 'rgba(90,20,40,0.7)' : 'rgba(150,40,120,0.55)';
+    gr.addColorStop(0, 'rgba(6,0,12,0.96)');
+    gr.addColorStop(0.7, 'rgba(14,4,24,0.94)');
+    gr.addColorStop(1, glow);
+    g.fillStyle = gr;
+    g.beginPath();
+    const a0 = at(p, hBot);
+    g.moveTo(a0.x, a0.y);
+    for (const q of arc) g.lineTo(q.x, q.y);
+    const a1 = at(1 - p, hBot);
+    g.lineTo(a1.x, a1.y);
+    g.closePath();
+    g.fill();
+    if (fill === 'spring' || fill === 'abyss') {   // 底からの、ゆれる光
+      const k = 0.5 + 0.5 * Math.sin(time * 1.7 + L.ax * 0.05);
+      g.fillStyle = fill === 'spring' ? `rgba(255,170,210,${(0.12 + 0.1 * k).toFixed(3)})` : `rgba(255,90,180,${(0.08 + 0.08 * k).toFixed(3)})`;
+      const m = at(0.5, hBot + span * 0.15);
+      g.beginPath(); g.ellipse(m.x, m.y, Math.abs(a1.x - a0.x) * 0.35, Math.max(2, span * 0.05 * m.s), 0, 0, Math.PI * 2); g.fill();
+    }
+  }
+  // 橋の面（桁から下。開口を抜いた形）
+  const outline = [at(0, hTop), at(1, hTop), at(1, hBot), at(1 - p, hBot), ...arc.slice().reverse(), at(p, hBot), at(0, hBot)];
+  const tTop = at(0.5, hTop), tBot = at(0.5, hBot);
+  const gr = g.createLinearGradient(0, tTop.y, 0, tBot.y);
+  gr.addColorStop(0, S.face);
+  gr.addColorStop(1, S.faceLo);
+  g.fillStyle = gr;
+  g.beginPath(); g.moveTo(outline[0].x, outline[0].y); for (const q of outline.slice(1)) g.lineTo(q.x, q.y); g.closePath(); g.fill();
+  g.save();
+  g.clip();
+  // 石積みの目地・板・鋲
+  g.strokeStyle = S.dark;
+  g.globalAlpha = 0.55;
+  g.lineWidth = Math.max(0.6, tTop.s * 1.1);
+  if (style === 'stone' || style === 'marble' || style === 'rose') {
+    const course = 20;
+    let row = 0;
+    for (let h = hTop - slab; h > hBot; h -= course, row++) {
+      const a = at(0, h), b = at(1, h);
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+      for (let t = row % 2 ? 0.25 : 0; t < 1; t += 0.5) {
+        const c = at(t, h), d = at(t, Math.max(hBot, h - course));
+        g.beginPath(); g.moveTo(c.x, c.y); g.lineTo(d.x, d.y); g.stroke();
+      }
+    }
+  } else if (style === 'wood' || style === 'rope' || style === 'lacquer') {
+    for (let t = 0.1; t < 1; t += 0.2) {
+      const c = at(t, hTop), d = at(t, hBot);
+      g.beginPath(); g.moveTo(c.x, c.y); g.lineTo(d.x, d.y); g.stroke();
+    }
+  } else {   // 鉄：斜めの筋交い
+    const a = at(p, hs), b = at(0.5, hs0), c = at(1 - p, hs);
+    g.lineWidth = Math.max(1, tTop.s * 3);
+    g.beginPath(); g.moveTo(at(0, hBot).x, at(0, hBot).y); g.lineTo(b.x, b.y); g.lineTo(at(1, hBot).x, at(1, hBot).y); g.stroke();
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(c.x, c.y); g.stroke();
+  }
+  g.globalAlpha = 1;
+  if (S.rivets) {
+    g.fillStyle = S.light;
+    for (let t = 0.06; t < 1; t += 0.11) { const q = at(t, hTop - slab * 0.5); g.fillRect(q.x - tTop.s, q.y - tTop.s, 2 * tTop.s, 2 * tTop.s); }
+  }
+  // 橋脚の陰（アーチの内がわ）
+  for (const t of [p, 1 - p]) {
+    const a = at(t, hs), b = at(t, hBot);
+    g.strokeStyle = 'rgba(0,0,0,0.35)';
+    g.lineWidth = Math.max(1, a.s * 3);
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+  }
+  g.restore();
+  // アーチの縁（迫石・要石）
+  if (style !== 'rope') {
+    g.strokeStyle = S.light;
+    g.globalAlpha = 0.5;
+    g.lineWidth = Math.max(1, tTop.s * 2);
+    g.beginPath(); g.moveTo(arc[0].x, arc[0].y); for (const q of arc) g.lineTo(q.x, q.y); g.stroke();
+    g.globalAlpha = 1;
+    if (style === 'stone' || style === 'marble' || style === 'rose') {
+      const kq = arc[N >> 1];
+      const kw = 5 * kq.s;
+      g.fillStyle = style === 'rose' ? '#ffd36b' : S.light;
+      g.fillRect(kq.x - kw / 2, kq.y - kw * 1.2, kw, kw * 1.4);
+      if (style === 'rose' || style === 'stone') { g.fillStyle = style === 'rose' ? '#ff4fa3' : 'rgba(255,120,190,0.9)'; heartPath(g, kq.x, kq.y - kw * 0.5, kw * 0.38); g.fill(); }
+    }
+  }
+  // 桁（床の厚み）
+  shade(g, [at(0, hTop), at(1, hTop), at(1, hTop - slab), at(0, hTop - slab)], S.face);
+  const t0 = at(0, hTop), t1 = at(1, hTop);
+  g.fillStyle = S.light;
+  g.globalAlpha = 0.7;
+  g.fillRect(t0.x, t0.y, t1.x - t0.x, Math.max(1, 1.6 * t0.s));
+  g.globalAlpha = 1;
+  const b0 = at(0, hTop - slab), b1 = at(1, hTop - slab);
+  g.fillStyle = S.dark;
+  g.fillRect(b0.x, b0.y - Math.max(1, t0.s), b1.x - b0.x, Math.max(1, 1.4 * t0.s));
+  if (style === 'steel') {   // 桁のネオンの帯
+    const m0 = at(0, hTop - slab * 0.5), m1 = at(1, hTop - slab * 0.5);
+    g.fillStyle = 'rgba(255,79,163,0.9)';
+    g.fillRect(m0.x, m0.y - t0.s, m1.x - m0.x, Math.max(1, 2 * t0.s));
+  }
+  // 端（となりが橋でない）：縦の陰
+  for (const [on, t] of [[endA, 0], [endB, 1]]) {
+    if (!on) continue;
+    const a = at(t, hTop), b = at(t, hBot);
+    g.strokeStyle = 'rgba(0,0,0,0.45)';
+    g.lineWidth = Math.max(1, a.s * 2.5);
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+  }
+  if (side < 1) shade(g, outline, `rgba(10,0,20,${(1 - side).toFixed(2)})`);
+}
+
+/** 手すり 1 マスぶん（A → B。h0：床の高さ）。back：奥の手すり（少し暗く） */
+function railLine(g, P, ax, ay, bx, by, h0, S, style, { endA = false, endB = false, back = false, seed = 0 } = {}) {
+  const at = (t, h) => P.ground(ax + (bx - ax) * t, ay + (by - ay) * t, h0 + h);
+  const RHt = style === 'rope' ? 26 : style === 'iron' || style === 'steel' ? 30 : style === 'lacquer' ? 26 : 24;
+  const s = at(0.5, 0).s;
+  g.save();
+  if (back) g.globalAlpha *= 0.92;
+  const post = (t, w, hgt, col) => {
+    const top = at(t, hgt), bot = at(t, 0);
+    const pw = w * bot.s;
+    g.fillStyle = col;
+    g.fillRect(top.x - pw / 2, top.y, pw, bot.y - top.y);
+    g.fillStyle = 'rgba(255,255,255,0.18)';
+    g.fillRect(top.x - pw / 2, top.y, Math.max(1, pw * 0.3), bot.y - top.y);
+  };
+  const bar = (h, w, col) => {
+    const a = at(0, h), b = at(1, h);
+    g.strokeStyle = col;
+    g.lineWidth = Math.max(1, w * s);
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+  };
+  switch (S.kind) {
+    case 'bars': {
+      for (let k = 0; k < 6; k++) post((k + 0.5) / 6, 2, RHt, S.rail);
+      bar(RHt, 3, S.cap); bar(RHt * 0.5, 2, S.rail);
+      if (endA) post(0.02, 4, RHt + 4, S.cap);
+      if (endB) post(0.98, 4, RHt + 4, S.cap);
+      break;
+    }
+    case 'giboshi': {
+      for (const t of [0.1, 0.5, 0.9]) post(t, 5, RHt, S.rail);
+      bar(RHt - 2, 5, S.rail); bar(RHt * 0.45, 3, S.rail);
+      for (const t of [0.1, 0.5, 0.9]) { const q = at(t, RHt + 3); g.fillStyle = S.cap; g.beginPath(); g.arc(q.x, q.y, 3.2 * q.s, 0, Math.PI * 2); g.fill(); }
+      break;
+    }
+    case 'post': {
+      for (const t of [0.15, 0.85]) post(t, 5, RHt, S.rail);
+      bar(RHt - 1, 4, S.cap); bar(RHt * 0.5, 3, S.rail);
+      break;
+    }
+    case 'rope': {
+      for (const t of [0.05, 0.95]) post(t, 4, RHt + 4, S.rail);
+      g.strokeStyle = S.cap;
+      g.lineWidth = Math.max(1, 2 * s);
+      for (const hh of [RHt, RHt * 0.55]) {   // たわむ綱
+        const a = at(0.05, hh), m = at(0.5, hh - 7), b = at(0.95, hh);
+        g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(m.x, m.y + (m.y - (a.y + b.y) / 2), b.x, b.y); g.stroke();
+      }
+      break;
+    }
+    case 'neon': {
+      for (let k = 0; k < 3; k++) post((k + 0.5) / 3, 3, RHt, S.rail);
+      bar(RHt, 3, S.rail);
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      bar(RHt - 3, 3, 'rgba(255,79,163,0.85)');
+      bar(RHt - 3, 8, 'rgba(255,79,163,0.18)');
+      g.restore();
+      break;
+    }
+    case 'heart': {
+      bar(2, 6, S.rail);
+      for (let k = 0; k < 3; k++) {
+        const q = at((k + 0.5) / 3, RHt * 0.5);
+        g.strokeStyle = S.rail;
+        g.lineWidth = Math.max(1, 2.4 * q.s);
+        heartPath(g, q.x, q.y, 6.5 * q.s);
+        g.stroke();
+      }
+      bar(RHt, 6, S.rail); bar(RHt + 1, 2, S.cap);
+      break;
+    }
+    default: {   // 石の欄干：ずんぐりした手すり子と笠木
+      for (let k = 0; k < 5; k++) {
+        const t = (k + 0.5) / 5;
+        const top = at(t, RHt - 4), mid = at(t, RHt * 0.45), bot = at(t, 0);
+        const w = 5.5 * bot.s;
+        g.fillStyle = S.rail;
+        g.beginPath();
+        g.moveTo(top.x - w * 0.35, top.y);
+        g.lineTo(top.x + w * 0.35, top.y);
+        g.quadraticCurveTo(mid.x + w * 0.9, mid.y, bot.x + w * 0.35, bot.y);
+        g.lineTo(bot.x - w * 0.35, bot.y);
+        g.quadraticCurveTo(mid.x - w * 0.9, mid.y, top.x - w * 0.35, top.y);
+        g.fill();
+      }
+      bar(RHt - 2, 7, S.rail);
+      bar(RHt + 1, 2.5, S.cap);
+      bar(3, 6, S.rail);
+      if (endA || endB) for (const [on, t] of [[endA, 0.03], [endB, 0.97]]) if (on) post(t, 9, RHt + 6, S.rail);
+    }
+  }
+  // 灯：橋の両はしの親柱の上（裂け目の上の石橋・朱塗りの橋）
+  if ((endA || endB) && (style === 'stone' || style === 'lacquer' || style === 'rose' || style === 'marble') && !back) {
+    for (const [on, t] of [[endA, 0.03], [endB, 0.97]]) {
+      if (!on) continue;
+      const q = at(t, RHt + 12);
+      lantern(g, q.x, q.y, q.s, S.lamp, seed);
+    }
+  }
+  g.restore();
+}
+
+/** 親柱の上の小さな灯（水晶の灯籠） */
+function lantern(g, x, y, s, rgb, seed) {
+  const t = performance.now() / 1000;
+  const f = 1 + 0.08 * Math.sin(t * 6 + seed);
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  const R = 16 * s * f;
+  const gr = g.createRadialGradient(x, y, 1, x, y, R);
+  gr.addColorStop(0, `rgba(${rgb},0.55)`);
+  gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gr;
+  g.fillRect(x - R, y - R, R * 2, R * 2);
+  g.restore();
+  g.fillStyle = `rgb(${rgb})`;
+  g.beginPath();
+  g.moveTo(x, y - 6 * s); g.lineTo(x + 3 * s, y); g.lineTo(x, y + 5 * s); g.lineTo(x - 3 * s, y); g.closePath();
+  g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.8)';
+  g.fillRect(x - 0.6 * s, y - 3 * s, 1.2 * s, 3 * s);
+}
+
+// ---------------- 川の橋（ステージ 2。DECO.BRIDGE。2026-12-10） ----------------
+//   川（DECO.WATER の壁）を渡る板の橋を、立体に：床は少し持ち上げ、川の側にアーチの桁、両がわに手すり。
+//   back：奥の手すり・橋の面（キャラより先）／front：手前の手すり（キャラのあと）
+export function drawRiverBridgePersp(g, P, map, x, y, T, cam, { part = 'back', dim = false, style = 'wood', alpha = 1 } = {}) {
+  if (!canMake()) return;
+  const water = (dx, dy) => map.decoAt?.(x + dx, y + dy) === 10 && map.tileAt(x + dx, y + dy) === TILE.WALL;   // DECO.WATER
+  const bridge = (dx, dy) => map.decoAt?.(x + dx, y + dy) === 11;   // DECO.BRIDGE
+  const ns = water(-1, 0) || water(1, 0);   // 左右が川 → 南北に渡る
+  const S = dim ? dimStyle(SPAN_STYLES[style] ?? SPAN_STYLES.wood) : SPAN_STYLES[style] ?? SPAN_STYLES.wood;
+  const x0 = x * T - cam.x, y0 = y * T - cam.y, x1 = x0 + T, y1 = y0 + T;
+  const H = 4, D = -18;
+  g.save();
+  if (alpha < 1) g.globalAlpha *= alpha;
+  if (part === 'back') {
+    if (ns) {
+      if (P.tx < x0 && water(-1, 0)) archFace(g, P, { ax: x0, ay: y0, bx: x0, by: y1 }, H, D, S, style, { dark: true, fill: 'water', side: 0.75, endA: !bridge(0, -1), endB: !bridge(0, 1) });
+      if (P.tx > x1 && water(1, 0)) archFace(g, P, { ax: x1, ay: y0, bx: x1, by: y1 }, H, D, S, style, { dark: true, fill: 'water', side: 0.7, endA: !bridge(0, -1), endB: !bridge(0, 1) });
+    } else {
+      railLine(g, P, x0, y0 + 4, x1, y0 + 4, H, S, style, { endA: !bridge(-1, 0), endB: !bridge(1, 0), back: true, seed: x });
+      if (water(0, 1)) archFace(g, P, { ax: x0, ay: y1, bx: x1, by: y1 }, H, D, S, style, { dark: true, fill: 'water', endA: !bridge(-1, 0), endB: !bridge(1, 0) });
+    }
+  } else if (ns) {
+    railLine(g, P, x0 + 4, y0, x0 + 4, y1, H, S, style, { endA: !bridge(0, -1), endB: !bridge(0, 1), seed: y });
+    railLine(g, P, x1 - 4, y0, x1 - 4, y1, H, S, style, { endA: !bridge(0, -1), endB: !bridge(0, 1), seed: y + 3 });
+  } else railLine(g, P, x0, y1 - 4, x1, y1 - 4, H, S, style, { endA: !bridge(-1, 0), endB: !bridge(1, 0), seed: x + 7 });
+  g.restore();
+}
