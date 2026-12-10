@@ -663,7 +663,7 @@ export const companionMethods = {
       free.sort((u, v) => chebyshev(u.tx, u.ty, p.x, p.y) - chebyshev(v.tx, v.ty, p.x, p.y));
       const g = free.shift();
       g.herdSlot = { x: p.x, y: p.y, turn, guard: true };
-      g.intent = { ...g.intent, kind: 'move', label: '通せんぼ', sub: `${C.name}のところへ行かせない（あいだをふさぐ）` };
+      g.intent = { ...g.intent, kind: 'move', label: '通せんぼ', showMove: true, sub: `${C.name}のところへ行かせない（あいだをふさぐ）` };
       n += 1;
     }
     if (n && this.companionBlockSaid !== this.floorKey?.()) {

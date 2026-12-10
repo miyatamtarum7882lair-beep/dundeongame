@@ -100,7 +100,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
 
 // 敵どうしの絆：durationSec 秒で、能力上昇 → 部位の技の強化（負け癖は共有しない） → 完遂（ユナイト攻撃が使える）
 {
-  const { combat, save, enemies, logs } = setup([['kissDevil', 9, 5], ['thiefChan', 10, 5]]);
+  const { combat, save, enemies, logs } = setup([['kissDevil', 9, 5], ['peachGal', 10, 5]]);   // 2026-12-10：キス小悪魔とシーフちゃんは、牢番の三人の組になった（組でない二人で確かめる）
   const [a, b] = enemies;
   const pair = combat.bonds.start(a, b);
   assert.equal(pair.attrs.length, 2);
@@ -115,7 +115,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.equal(a.bondPartner, undefined, '連携技は覚えない');
   assert.equal(b.bondPartner, undefined);
   assert.ok((a.bondPower ?? 1) > 1, '完遂で、強くなる');
-  assert.equal(save.persistent.pairBonds['kissDevil|thiefChan'].completed, 1, '絆は永続で記録');
+  assert.equal(save.persistent.pairBonds['kissDevil|peachGal'].completed, 1, '絆は永続で記録');
   assert.equal(combat.bonds.active.length, 0);
   a.moveTo(6, 5);
   b.moveTo(6, 6);

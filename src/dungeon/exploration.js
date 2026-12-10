@@ -3053,7 +3053,7 @@ export class Exploration extends Emitter {
     if (!boundPhase && this.combat.spillFirst?.(e, this.enemyDist(e))) return;   // 踏みこぼし：シーフ系統は、何より先にこぼれを拾いに行く
     if (!boundPhase && this.combat.sigAct?.(e)) return;   // 看板の攻め：跳び上がっている・余韻への追い打ち
     if (!boundPhase && this.combat.girlAct?.(e)) return;   // 女の子ごとのしくみ（盗んで逃げる・透明化 など）
-    if (!boundPhase && this.combat.comboTactic?.(e)) return;   // 女の子の組：組ごとの動き方（挟み撃ち・囮・護衛・追い込み・波状・待ち伏せ）
+    if (!boundPhase && this.combat.comboTactic?.(e)) return;   // 女の子の組：組ごとの動き方（挟み撃ち・囮・護衛・追い込み・波状・待ち伏せ・鎖・つけ回し・取り囲み・押しくら）
     if (!boundPhase) this.combat.synergyAct?.(e);   // 相乗効果：追い込み
     this.combat.fallenAbilityTurn(e);   // 堕ちた子の能力（堕天の祝福）
     this.combat.eliteTurn(e);           // エリートの能力（魅惑の香・呼び声）

@@ -38,7 +38,7 @@ for (const [stageId, G] of Object.entries(STAGE_GUESTS)) {
     assert.ok(S?.start && S.hit && S.finish && COMBO_STYLES[S.style], `${cid}：固有の演出と動きの型`);
   }
 }
-assert.equal(GIRL_COMBOS.filter((c) => c.guest).length, 7, 'ゲストとの組 7（2026-12-10：子の付け替えで、8 組は同じステージの子どうしの組になった）');
+assert.equal(GIRL_COMBOS.filter((c) => c.guest).length, 25, 'ゲストとの組 25（2026-12-10 組み合わせの改革：迷宮 5・草原 6・繁華街 8・淫魔城 6）');
 // 淫魔城：ゲストとの組は、部屋の組にも入っている
 for (const cid of STAGE_GUESTS.brothel.combos) assert.ok(Object.values(CASTLE_COMBOS).some((l) => l.includes(cid)), `${cid}：城の部屋の組`);
 
@@ -65,12 +65,13 @@ function setup(stageId) {
 // ---- どの組も、技が最後まで出る。弱さが進む ----
 for (const E of GIRL_COMBOS.filter((c) => c.guest)) {
   const t = setup(E.guest);
-  const units = E.members.map((m, i) => t.exp.spawnEnemy(m, t.hero.tx + [1, -1][i], t.hero.ty, 20));
+  const units = E.members.map((m, i) => t.exp.spawnEnemy(m, t.hero.tx + [1, -1, 0][i], t.hero.ty + [0, 0, 1][i], 20));
   assert.ok(units.every(Boolean), `${E.id}：みんな出た`);
-  const combo = t.c.comboOf(units[0], units[1], null);
+  const third = units[2] ? { entry: E, unit: units[2] } : null;   // 3 人組（2026-12-10：ゲストとの 3 人組ができた）
+  const combo = t.c.comboOf(units[0], units[1], third);
   assert.equal(t.c.comboEntry(combo)?.id, E.id, `${E.id}：組として選ばれる`);
   const weak0 = JSON.stringify(t.save.persistent.weak ?? {});
-  t.c.comboAttack(units[0], units[1], {});
+  t.c.comboAttack(units[0], units[1], { third });
   assert.notEqual(JSON.stringify(t.save.persistent.weak ?? {}), weak0, `${E.id}：弱さが進む`);
   const gear = (id) => (t.run.relics ?? []).some((r) => r.id === id);
   if (E.id === 'collarDelivery' || E.id === 'collarHandover') assert.ok(gear('petCollar'), `${E.id}：ペットの首輪`);

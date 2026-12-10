@@ -34,14 +34,14 @@ const spawnAt = (t, id, dx, dy) => t.exp.spawnEnemy(id, t.hero.tx + dx, t.hero.t
 
 // ---- データ ----
 {
-  assert.equal(GIRL_PAIRS.length, 84, '2 人組 84（2026-12-05 城の地図ごとのゲストとの組 3・2026-12-01：屋敷の組 10・2026-12-04：屋敷のゲストとの組 12・2026-12-05：淫魔城の組 10・ステージごとのゲストとの組 12 を足した）');
-  assert.equal(GIRL_TRIOS.length, 17, '3 人組 17（屋敷の組 2・淫魔城の組 3 を足した）');
+  assert.equal(GIRL_PAIRS.length, 88, '2 人組 88（2026-12-10 組み合わせの改革：2 人組を 3 つ消して、7 つ足した）');
+  assert.equal(GIRL_TRIOS.length, 19, '3 人組 19（屋敷の組 2・淫魔城の組 3・2026-12-10 改革で牢番の三人・牧場の品評会を足した）');
   assert.equal(COMBOS, GIRL_PAIRS, '2 人組は、固有の組み合わせ技');
   assert.equal(new Set(GIRL_COMBOS.map((c) => c.id)).size, GIRL_COMBOS.length, 'id は重ならない');
   for (const id of stageRoster('district')) assert.ok(GIRL_COMBOS.some((c) => c.members.includes(id)), `ステージ 3 の ${id} は、組がある`);
   for (const id of stageRoster('mansion')) assert.ok(GIRL_COMBOS.some((c) => c.members.includes(id)), `ステージ 4（屋敷）の ${id} は、組がある`);
-  const AI = ['pincer', 'bait', 'guard', 'herd', 'wave', 'ambush'];
-  const DOS = ['status', 'weak', 'meter', 'cage', 'blind', 'shrink', 'spill', 'pick', 'swallow', 'expTo', 'web', 'power', 'steal', 'lure', 'earLock', 'relay', 'copy', 'gold', 'density', 'carry', 'gear', 'under', 'clone'];   // carry〜clone：屋敷の組（2026-12-01）
+  const AI = ['pincer', 'bait', 'guard', 'herd', 'wave', 'ambush', 'leash', 'stalk', 'surround', 'crowd'];   // leash〜crowd：2026-12-10 改革
+  const DOS = ['status', 'weak', 'meter', 'cage', 'blind', 'shrink', 'spill', 'pick', 'swallow', 'expTo', 'web', 'power', 'steal', 'lure', 'earLock', 'relay', 'copy', 'gold', 'density', 'carry', 'gear', 'under', 'clone', 'leash', 'trail'];   // carry〜clone：屋敷の組（2026-12-01）
   let events = 0;
   for (const c of GIRL_COMBOS) {
     for (const m of c.members) assert.ok(ENEMIES_BY_ID[m], `${c.id}：${m}`);
@@ -61,7 +61,7 @@ const spawnAt = (t, id, dx, dy) => t.exp.spawnEnemy(id, t.hero.tx + dx, t.hero.t
       assert.ok(c.event?.title && c.event.see && c.event.tease.length >= 3 && c.event.peak && c.event.after && c.mark, `${c.id}：専用イベント`);
     } else assert.equal(c.event, undefined, `${c.id}：果てない組に、イベントは無い`);
   }
-  assert.equal(events, 62, '専用イベント 62（城の地図ごとのゲストとの組で 2・2026-12-04：ゲストとの組で 8・2026-12-05：淫魔城の組で 7・ステージごとのゲストとの組で 6 足した）');
+  assert.equal(events, 64, '専用イベント 64（2026-12-10 改革：3 組消して、新しい組で 5 足した）');
   assert.ok(GIRL_COMBOS.filter((c) => c.fx.some((f) => f.do === 'spill')).length >= 5, 'まき散らしの組');
   assert.ok(GIRL_PAIRS.some((c) => c.members.some((m) => ENEMIES_BY_ID[m].stage !== ENEMIES_BY_ID[c.members[0]].stage)), 'ステージをまたぐ組');
   assert.deepEqual(SYNERGY_OF.heartDuet, ['pincer', 'breath']);
@@ -70,7 +70,7 @@ const spawnAt = (t, id, dx, dy) => t.exp.spawnEnemy(id, t.hero.tx + dx, t.hero.t
 // ---- 2 人組：固有の技。果てない組は、我慢 1 で止まる ----
 {
   const t = setup();
-  const a = spawnAt(t, 'nigiIdol', 1, 0);
+  const a = spawnAt(t, 'sweetOnee', 1, 0);
   const b = spawnAt(t, 'pinkBreathImp', -1, 0);
   const combo = t.c.comboOf(a, b);
   assert.equal(combo.kind, 'unique');
@@ -86,7 +86,7 @@ const spawnAt = (t, id, dx, dy) => t.exp.spawnEnemy(id, t.hero.tx + dx, t.hero.t
 // ---- 果てる組：専用イベント → 効果・その組の癖・「組み合わせ技に弱い」 ----
 {
   const t = setup();
-  const a = spawnAt(t, 'bustOnee', 1, 0);
+  const a = spawnAt(t, 'plumpGal', 1, 0);
   const b = spawnAt(t, 'bustSuccubus', -1, 0);
   t.c.hs.mp = 3;
   let scene = null;
@@ -184,17 +184,17 @@ const spawnAt = (t, id, dx, dy) => t.exp.spawnEnemy(id, t.hero.tx + dx, t.hero.t
   const a = spawnAt(t, 'soleImp', 3, 0);
   t.c.comboTags();
   assert.equal(a.comboTag, null, '相方がいなければ、札は無い');
-  spawnAt(t, 'bigHipBunny', -3, 0);
+  spawnAt(t, 'hipOnee', -3, 0);   // 足払いと尻敷き（2026-12-10 改革で、お尻お姉さんと）
   t.c.comboTags();
   assert.ok(a.comboTag?.text.startsWith('♥組'), '札');
 }
 
-// ---- 相方を連れてくる：ステージをまたいで ----
+// ---- 相方を連れてくる：そのステージのゲストなら、ほかのステージの子も（2026-12-10 改革：ゲストでない子は来ない。tools/test-combo-reform.mjs） ----
 {
   let came = 0;
   for (let i = 0; i < 30 && !came; i++) {
     const t = setup('district');
-    spawnAt(t, 'meltBunny', 4, 0);   // とろけバニーの組は、どちらもステージ 1 の子と
+    spawnAt(t, 'meltBunny', 4, 0);   // とろけバニーの組は、繁華街のゲスト（甘やかしお姉さん・堕ちた踊り子）と
     t.exp.arena = null;   // 回想の模擬戦では、相方は来ない
     const r = Math.random;
     Math.random = () => 0.01;
@@ -203,7 +203,7 @@ const spawnAt = (t, id, dx, dy) => t.exp.spawnEnemy(id, t.hero.tx + dx, t.hero.t
     if (ids.some((id) => ENEMIES_BY_ID[id].stage !== ENEMIES_BY_ID.meltBunny.stage)) came += 1;
     assert.ok(t.exp.units.some((u) => u.comboInvited), '組の相方が来た');
   }
-  assert.ok(came > 0, 'ほかのステージの子も、組なら連れてくる');
+  assert.ok(came > 0, 'ゲストの子も、組なら連れてくる');
 }
 
 // ---- 組の動き方：挟み撃ち（相方の反対側へ回り込む） ----

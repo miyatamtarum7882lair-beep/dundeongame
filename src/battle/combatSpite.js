@@ -57,7 +57,7 @@ export const spiteMethods = {
         const spot = [[sx, sy], [sx, 0], [0, sy]].map(([ax, ay]) => ({ x: st.x + ax, y: st.y + ay })).find((p) => ex.walk(p.x, p.y) && (p.x !== st.x || p.y !== st.y));
         if (spot) {
           g.herdSlot = { x: spot.x, y: spot.y, turn, guard: true };
-          g.intent = { ...g.intent, label: '階段をふさぐ', sub: '階段の前で待ちかまえる' };
+          g.intent = { ...g.intent, label: '階段をふさぐ', showMove: true, sub: '階段の前で待ちかまえる' };
           if (g.guardSaid !== this.floorKey?.()) { g.guardSaid = this.floorKey?.(); this.speak(g, pick(GUARD_LINES)); this.emit('log', 'girlNote', { text: `${g.name}が、階段の前をふさぎに行く` }); }
           girls.splice(girls.indexOf(g), 1);
         }
@@ -95,7 +95,7 @@ export const spiteMethods = {
       left.sort((a, b) => chebyshev(a.tx, a.ty, sl.x, sl.y) - chebyshev(b.tx, b.ty, sl.x, sl.y));
       const g = left.shift();
       g.herdSlot = { x: sl.x, y: sl.y, turn };
-      g.intent = { ...g.intent, label: '回り込む', sub: '逃げ場の無いほうへ、追い込んでくる' };
+      g.intent = { ...g.intent, label: '回り込む', showMove: true, sub: '逃げ場の無いほうへ、追い込んでくる' };
     }
     this.herdTrap = { x: best.x, y: best.y, turn };
     const key = this.floorKey?.();

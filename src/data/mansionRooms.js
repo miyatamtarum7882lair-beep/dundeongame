@@ -76,8 +76,8 @@ export const MANSION_GUESTS = {
   library: ['twinAngel', 'twinDevil', 'backBunny', 'witchSuccubus', 'pinkBreathImp', 'dropoutMage'],
   garden: ['peachGal', 'nigiIdol', 'thighBunny', 'pinkBreathImp', 'bustSuccubus', 'tamer', 'scentBunny'],
   greenhouse: ['pinkBreathImp', 'sweetOnee', 'nigiIdol', 'peachGal', 'milkMama', 'scentBunny'],
-  ballroom: ['fallenDancer', 'bustSuccubus', 'meltBunny'],
-  music: ['twinAngel', 'twinDevil', 'bustOnee', 'pinkBreathImp', 'fallenDancer'],
+  ballroom: ['fallenDancer', 'bustSuccubus', 'meltBunny', 'bellGirl'],
+  music: ['twinAngel', 'twinDevil', 'bustOnee', 'pinkBreathImp', 'fallenDancer', 'milkMama'],
   chapel: ['hypnoSister', 'fallenSister', 'fallenDancer'],
   punish: ['pamperOnee', 'clingBunny', 'shrinkWitch', 'loveBunny', 'tamer', 'collarImp'],
   kitchen: ['hipThief', 'thiefChan', 'plumpGal', 'pleadBunny', 'soleImp'],
@@ -93,22 +93,23 @@ export const MANSION_GUESTS = {
  */
 //   2026-12-04：ゲストとの組（屋敷の子 ＋ ステージ 1〜3 の子。data/girlCombos.js の後ろの 12 組）を足した
 export const MANSION_COMBOS = {
-  hall: ['wetThighCage', 'walkiesPaw', 'kittenTraining', 'maidTraining'], guest: ['cradleFootrest', 'pamperRelay', 'twoMamas', 'agelessLullaby'], dorm: ['wetThighCage', 'stealUse', 'kittenTraining', 'maidTraining'],
-  bath: ['cradleFootrest', 'drunkPamper', 'bustPrison', 'latherPafu'],
+  // 2026-12-10 改革：屋敷の子が 1 人もいない組（ゲストどうし）は、その子たちのステージへ返した（docs/combo-reform.md）
+  hall: ['wetThighCage', 'walkiesPaw', 'kittenTraining', 'maidTraining'], guest: ['cradleFootrest', 'agelessLullaby', 'scoreSummon'], dorm: ['wetThighCage', 'stealUse', 'kittenTraining', 'maidTraining', 'catMaids'],
+  bath: ['cradleFootrest', 'latherPafu', 'wetThighCage'],
   shrine: ['foxPair', 'foxWedding', 'bustContest', 'agelessLullaby'],
-  lab: ['gooPotion', 'meltShrink', 'expFeast', 'slimeBed', 'dollhouse'],
-  library: ['whisperChoir', 'backStain', 'scoreSummon', 'secretaryLog'],
-  garden: ['walkiesPaw', 'peonyStage', 'sweetMist', 'bustContest'],
-  greenhouse: ['sweetMist', 'blindBreath', 'thousandLullaby', 'agelessLullaby'],
-  ballroom: ['puppetDance', 'wakaraseStage', 'drunkDance', 'peonyStage', 'veilFever'],
-  music: ['whisperChoir', 'sleepEar', 'thousandLullaby', 'veilFever'],
-  chapel: ['confessSanctify', 'hypnoBell', 'fallenClergy', 'hypnoConfession'],
-  punish: ['walkiesPaw', 'tinyPillow', 'loveJealous', 'kittenTraining'],
-  kitchen: ['stealUse', 'spillPick', 'pleadDuet', 'wetThighCage', 'stockingStomp'],
-  laundry: ['wetThighCage', 'deadEndHips', 'thighHipRelay', 'stockingStomp'],
-  portrait: ['lipRain', 'backFront', 'scoreSummon', 'scoredKisses'],
-  clock: ['scoreSummon', 'judgeRecord', 'copyBeam', 'secretaryLog', 'dollhouse'],
-  dining: ['pamperRelay', 'pleadDuet', 'heartDuet', 'twoMamas']
+  lab: ['slimeBed', 'expFeast', 'dollhouse'],
+  library: ['scoreSummon', 'secretaryLog'],
+  garden: ['walkiesPaw', 'peonyStage', 'bustContest'],
+  greenhouse: ['thousandLullaby', 'agelessLullaby', 'peonyStage'],
+  ballroom: ['puppetDance', 'peonyStage', 'veilFever', 'banquetDance'],
+  music: ['thousandLullaby', 'veilFever', 'puppetDance'],
+  chapel: ['confessSanctify', 'hypnoConfession'],
+  punish: ['walkiesPaw', 'kittenTraining', 'catMaids'],
+  kitchen: ['stealUse', 'spillPick', 'pleadDuet', 'thieves', 'catMaids'],
+  laundry: ['wetThighCage', 'stockingStomp', 'footTrio'],
+  portrait: ['scoreSummon', 'scoredKisses'],
+  clock: ['scoreSummon', 'judgeRecord', 'secretaryLog', 'dollhouse'],
+  dining: ['pleadDuet', 'catMaids', 'secretaryLog']
 };
 
 /**

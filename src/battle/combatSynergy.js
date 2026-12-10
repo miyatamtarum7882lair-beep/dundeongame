@@ -5,6 +5,7 @@
 import { chebyshev } from '../dungeon/gridMath.js';
 import { uniqueComboOf } from '../data/comboSkills.js';
 import { combosWith } from '../data/girlCombos.js';
+import { comboFormsIn } from '../data/comboHome.js';
 import { SYNERGY_OF, SYNERGY_KINDS } from '../data/enemySynergies.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
@@ -186,7 +187,8 @@ export const enemySynergyMethods = {
   // ---------- 階の始め ----------
   /** 組み合わせの相方が、一緒に出てくる（階の敵が出そろったあと） */
   /**
-   * 階の始め（2026-11-28 作り直し）：女の子の組（data/girlCombos.js）の子が湧いていれば、相方を連れてくる。ステージは問わない。
+   * 階の始め（2026-11-28 作り直し）：女の子の組（data/girlCombos.js）の子が湧いていれば、相方を連れてくる。
+   *   2026-12-10 改革：そのステージでそろう組だけ（data/comboHome.js。よそのステージの子は、ゲストでなければ連れてこない）
    *   2 人組は組の invite（0.35）、3 人組は残りの二人をまとめて invite（0.2）の確率。1 つの階で girlCombo.invite.maxPerFloor 組まで
    */
   synergyInvite() {
@@ -228,7 +230,7 @@ export const enemySynergyMethods = {
       // 2026-12-05：そのステージのゲストとの組（data/stageGuests.js）を先に試す
       const stageId = this.save.currentRun?.stageId;
       for (const E of [...combosWith(e.speciesId)].sort((x, y) => (y.guest === stageId) - (x.guest === stageId))) {
-        if (groups >= G.maxPerFloor || tried.has(E.id)) continue;
+        if (groups >= G.maxPerFloor || tried.has(E.id) || (!this.save.sandboxBackup && !comboFormsIn(E, stageId))) continue;
         tried.add(E.id);
         const here = new Set(this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0).map((u) => u.speciesId));
         const need = E.members.filter((m) => m !== e.speciesId && !here.has(m));

@@ -409,6 +409,7 @@ export const enemyMethods = {
     }
     this.tacticSync?.();   // 相方の札で予告が変わった子の手を取り消す（2026-11-30）
     this.herdPlan?.();     // 追い込み漁：予告が「接近」の子だけ、回り込む（2026-11-30。combatSpite.js）
+    this.comboMovePlan?.();   // 組の位置取り：予告が「接近」の子のうち、組の動き方をする子の札に、その動きを書く（2026-12-10。combatGirlCombo.js）
     this.ringPlan?.();     // ハーレムの輪：閉じかけたら、すきまを埋めに来る（2026-12-03。combatLossEvents.js）
     this.companionBlockPlan?.();   // 通せんぼ：仲間が捕まっていると、あいだをふさぐ（2026-12-03。combatCompanion.js）
     this.brainPlanEnd?.();

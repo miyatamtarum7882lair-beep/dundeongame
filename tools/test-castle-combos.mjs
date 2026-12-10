@@ -5,6 +5,7 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { GIRL_COMBOS } from '../src/data/girlCombos.js';
+import { COMBO_HOMES } from '../src/data/comboHome.js';
 import { COMBO_SHOWS } from '../src/battle/comboShows.js';
 import { COMBO_STYLES } from '../src/battle/comboStyles.js';
 import { stageRoster } from '../src/data/stages.js';
@@ -30,15 +31,15 @@ function setup() {
   return { save, exp, c: exp.combat, hero: exp.hero, run: save.currentRun };
 }
 const SPOTS = [[1, 0], [-1, 0], [0, 1]];
-const FORMER_GUEST = new Set(['maidTraining', 'collarDelivery', 'pastureMilk', 'grassSecret', 'pocketPlead', 'lastTrain', 'shrinkLesson', 'banquetDance']);   // 2026-12-10：子の付け替えで、同じステージの子どうしになった元のゲストとの組
-const mine = GIRL_COMBOS.filter((c) => !c.guest && !FORMER_GUEST.has(c.id) && c.members.some((m) => (ENEMIES_BY_ID[m]?.homeStage ?? ENEMIES_BY_ID[m]?.stage) === 5));   // ゲストとの組（2026-12-05）は、test-stage-guests
+// 2026-12-10 組み合わせの改革：淫魔城の組＝城の地図の組（data/comboHome.js）と、城のボスの組。ゲストとの組は test-stage-guests
+const mine = GIRL_COMBOS.filter((c) => !c.guest && (COMBO_HOMES[c.id].includes('brothel') || (COMBO_HOMES[c.id].includes('boss') && c.members.some((m) => ENEMIES_BY_ID[m]?.stage === 5))));
 
 // ---- データ：いじめっ子のほかの 22 人は、みな組がある。いじめっ子は組に入らない（主人公専門。取り巻きを作らない） ----
-assert.equal(mine.length, 13, '2 人組 10・3 人組 3');
+assert.equal(mine.length, 12, '2 人組 9・3 人組 3（2026-12-10 改革）');
+for (const c of mine) assert.ok(c.members.every((m) => ENEMIES_BY_ID[m]?.stage === 5), `${c.id}：城の子だけの組`);
 for (const id of stageRoster('brothel')) {
-  if ((ENEMIES_BY_ID[id]?.homeStage ?? ENEMIES_BY_ID[id]?.stage) !== 5) continue;   // 2026-12-10：城へ移ってきた子（小さくする魔女）は、元のステージの組
   if (id === 'bully') assert.ok(!mine.some((c) => c.members.includes(id)), 'いじめっ子は、組に入らない');
-  else assert.ok(mine.some((c) => c.members.includes(id)), `${id} は淫魔城の組がある`);
+  else assert.ok(GIRL_COMBOS.some((c) => (COMBO_HOMES[c.id].includes('brothel') || COMBO_HOMES[c.id].includes('boss')) && c.members.includes(id)), `${id} は淫魔城の組がある（ゲストとの組も含む）`);
 }
 for (const c of mine) {
   const S = COMBO_SHOWS[c.show];

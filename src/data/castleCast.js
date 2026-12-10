@@ -14,20 +14,20 @@ export const CASTLE_CAST = {
   //   竜娘・爪の大悪魔：前はどの地図の住人でもなかった（めったに出なかった）。大広間・見下ろし・搾精場・鏡の間の住人に
   gate: {
     residents: { squatBunny: 2.5, crestGal: 2, copyImp: 2, queenSucc: 1.5, bully: 1 },
-    guests: ['kissBunny', 'bellGirl', 'scentBunny'], combos: ['streetBell', 'scentQueue'], enemyAdd: 1
+    guests: ['kissBunny', 'bellGirl', 'scentBunny'], combos: ['scentQueue', 'crestSeal'], enemyAdd: 1
   },
   servants: {
     residents: { squatBunny: 3, crestGal: 2.5, bully: 2, copyImp: 1.5, prefect: 1 },
-    guests: ['jitoMaid', 'nekoMaid', 'lickOnee'], combos: ['maidTraining', 'crestTongue'],
+    guests: ['jitoMaid', 'nekoMaid', 'lickOnee'], combos: ['crestTongue', 'disciplineCopy'],
     watchers: ['squatBunny', 'prefect'], enemyAdd: 1
   },
   academy: {
     residents: { seniorWitch: 3, prefect: 3, shrinkWitch: 3, bully: 2.5, copyImp: 1 },
-    guests: ['dropoutMage'], combos: ['shrinkLesson', 'remedialDemo', 'afterSchool'], enemyAdd: 1
+    guests: ['dropoutMage'], combos: ['shrinkLesson', 'remedialDemo', 'afterSchool', 'tinyToy'], enemyAdd: 1
   },
   greatHall: {
     residents: { queenSucc: 3, dragonMiko: 2.5, crestGal: 2, whiteSucc: 1.5, squatBunny: 1.5, copyImp: 1 },
-    guests: ['veilDancer', 'fallenDancer', 'bellGirl', 'crowdOnee'], combos: ['banquetDance', 'bellRush', 'hoardCopy'],
+    guests: ['veilDancer', 'fallenDancer', 'bellGirl', 'crowdOnee'], combos: ['hoardCopy', 'crestSeal'],
     watchers: ['dragonMiko', 'queenSucc'], enemyAdd: 1
   },
   gallery: {
@@ -36,16 +36,16 @@ export const CASTLE_CAST = {
   },
   milkery: {
     residents: { squatBunny: 3, clawFiend: 2, bully: 2, crestGal: 2, queenSucc: 1 },
-    guests: ['tamer', 'milkMama', 'collarImp', 'pirate'], combos: ['collarHandover', 'milkSqueeze', 'lootTribute'],
+    guests: ['tamer', 'milkMama', 'collarImp', 'pirate'], combos: ['milkSqueeze', 'throneFootrest'],
     watchers: ['clawFiend', 'squatBunny'], enemyAdd: 1
   },
   overlook: {
     residents: { whiteSucc: 2.5, clawFiend: 2.5, dragonMiko: 2.5, copyImp: 2, crestGal: 1.5, squatBunny: 1 },
-    guests: ['pinkBreathImp', 'scentBunny', 'hushCat', 'rainOnee', 'lickOnee'], combos: ['scentQueue', 'secretShelter'], enemyAdd: 1
+    guests: ['pinkBreathImp', 'scentBunny', 'hushCat', 'rainOnee', 'lickOnee'], combos: ['scentQueue', 'dragonClaw'], enemyAdd: 1
   },
   corridor: {
-    residents: { peachHorn: 3, violetHorn: 3, whiteSucc: 1.5, queenSucc: 1.5, clawFiend: 1 },
-    guests: ['pamperOnee', 'sweetOnee', 'hushCat', 'rainOnee'], combos: ['jealousPamper', 'hornBedtime', 'secretShelter'],
+    residents: { peachHorn: 3, violetHorn: 3, whiteSucc: 1.5, queenSucc: 1.5, clawFiend: 1, shrinkWitch: 1 },
+    guests: ['pamperOnee', 'sweetOnee', 'hushCat', 'rainOnee'], combos: ['jealousPamper', 'hornBedtime', 'tinyPillow'],
     watchers: ['violetHorn', 'queenSucc'], enemyAdd: 1   // 見張りは、城の重臣
   },
   mirrorHall: {

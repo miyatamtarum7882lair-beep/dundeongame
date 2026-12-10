@@ -5,6 +5,7 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { GIRL_COMBOS } from '../src/data/girlCombos.js';
+import { COMBO_HOMES } from '../src/data/comboHome.js';
 import { COMBO_SHOWS } from '../src/battle/comboShows.js';
 import { COMBO_STYLES, comboStyleOf, STYLE_IDS } from '../src/battle/comboStyles.js';
 import { stageRoster } from '../src/data/stages.js';
@@ -29,11 +30,12 @@ function setup() {
   return { save, exp, c: exp.combat, hero: exp.hero, run: save.currentRun };
 }
 const SPOTS = [[1, 0], [-1, 0], [0, 1]];
-const FORMER_GUEST = new Set(['maidTraining', 'collarDelivery', 'pastureMilk', 'grassSecret', 'pocketPlead', 'lastTrain', 'shrinkLesson', 'banquetDance']);   // 2026-12-10：子の付け替えで、同じステージの子どうしになった元のゲストとの組
-const mine = GIRL_COMBOS.filter((c) => c.show && !c.guest && !FORMER_GUEST.has(c.id) && c.members.every((m) => (ENEMIES_BY_ID[m]?.homeStage ?? ENEMIES_BY_ID[m]?.stage) !== 5));   // 2026-12-05：淫魔城の組は tools/test-castle-combos.mjs。ステージごとのゲストとの組は tools/test-stage-guests.mjs
+// 2026-12-10 組み合わせの改革：屋敷の組＝部屋の組（data/comboHome.js）と、メイド長の組。どの組にも屋敷の子がいる
+const mine = GIRL_COMBOS.filter((c) => c.show && !c.guest && (COMBO_HOMES[c.id].includes('mansion') || (COMBO_HOMES[c.id].includes('boss') && c.members.some((m) => ENEMIES_BY_ID[m]?.stage === 4))));
 
 // ---- データ：屋敷の 16 人は、みな組がある。組ごとに固有の演出 ----
-assert.equal(mine.length, 24);   // 2026-12-04：ゲストとの組 12 を足した
+assert.equal(mine.length, 27);   // 2026-12-10 改革：ゲストどうしの組を部屋から外し、経験値の宴・ねこねこご奉仕・宴の余興を足した
+for (const c of mine) assert.ok(c.members.some((m) => ENEMIES_BY_ID[m]?.stage === 4), `${c.id}：屋敷の子がいる`);
 for (const id of stageRoster('mansion')) assert.ok(mine.some((c) => c.members.includes(id)), `${id} は屋敷の組がある`);
 for (const c of mine) {
   const S = COMBO_SHOWS[c.show];

@@ -177,7 +177,7 @@ export const lossEventMethods = {
       const u = left.shift();
       if (!u) break;
       u.herdSlot = { x: g.x, y: g.y, turn, ring: true };
-      u.intent = { kind: 'move', label: '輪を閉じる', sub: 'すきまを埋めに来る：輪が閉じると、ハーレムの輪（囲まれ絶頂の予告）' };
+      u.intent = { kind: 'move', label: '輪を閉じる', showMove: true, sub: 'すきまを埋めに来る：輪が閉じると、ハーレムの輪（囲まれ絶頂の予告）' };
       this.warnTiles = [...(this.warnTiles ?? []), { x: g.x, y: g.y, until: turn, color: '#ff4fa3', label: '輪' }];
     }
     if (this.ringCallTurn !== turn - 1 && this.ringCallTurn !== turn) {

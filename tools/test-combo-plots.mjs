@@ -55,7 +55,7 @@ const plotOf = (t) => t.exp.scheme;
 // ---- A 呼び寄せ：この階にいない相方を呼ぶ。2 番で駆けつけて、そのまま相談へ ----
 {
   const t = setup();
-  const e = at(t, 'hipThief', 3, 0);
+  const e = at(t, 'kissBunny', 3, 0);
   assert.equal(t.c.schemeAct(e), true, '呼びはじめる');
   assert.ok(e.schemeCall, '呼んでいる');
   assert.equal(t.c.schemeAct(e), true);
@@ -69,7 +69,7 @@ const plotOf = (t) => t.exp.scheme;
 // 呼んでいるあいだに叩くと、途切れる
 {
   const t = setup();
-  const e = at(t, 'hipThief', 3, 0);
+  const e = at(t, 'kissBunny', 3, 0);
   t.c.schemeAct(e);
   e.hp -= 1;
   assert.equal(t.c.schemeAct(e), false, '叩かれた：いつもの行動へ');
@@ -81,7 +81,7 @@ const plotOf = (t) => t.exp.scheme;
 // ---- A 相談：組の子がそろうと企みを立てる。予告のあいだに 2 回叩くと崩れる ----
 {
   const t = setup();
-  const a = at(t, 'nigiIdol', 3, 0);
+  const a = at(t, 'sweetOnee', 3, 0);
   const b = at(t, 'pinkBreathImp', 3, 1);
   t.c.schemeTurn();
   const s = plotOf(t);
@@ -99,7 +99,7 @@ const plotOf = (t) => t.exp.scheme;
 // 予告が尽きると動きだす。先導の子が隣に来たら、組み合わせ技で決める
 {
   const t = setup();
-  const a = at(t, 'nigiIdol', 3, 0);
+  const a = at(t, 'sweetOnee', 3, 0);
   at(t, 'pinkBreathImp', 3, 1);
   t.c.schemeTurn();
   for (let i = 0; i < S.planTurns; i++) t.c.schemeTurn();
@@ -117,7 +117,7 @@ const plotOf = (t) => t.exp.scheme;
 // ---- B 行き止まり：まわりの空きが無くなったら、組み合わせ技 ×boost ----
 {
   const t = setup();
-  const a = at(t, 'hipThief', 1, 0);
+  const a = at(t, 'crowdOnee', 1, 0);
   const b = at(t, 'bigHipBunny', -1, 0);
   t.c.schemeStart(COMBO_BY_ID2.deadEndHips, [a, b]);
   assert.equal(plotOf(t).kind, 'deadEnd');
@@ -137,7 +137,7 @@ const plotOf = (t) => t.exp.scheme;
 {
   const t = setup({ join: ['priest'] });
   const foot = at(t, 'soleImp', 1, 0);
-  const hip = at(t, 'bigHipBunny', 0, 3);
+  const hip = at(t, 'hipOnee', 0, 3);
   t.c.schemeStart(COMBO_BY_ID2.tripSit, [hip, foot]);
   const s = plotOf(t);
   assert.equal(s.kind, 'trip');
@@ -159,7 +159,7 @@ const plotOf = (t) => t.exp.scheme;
 {
   const t = setup();
   const foot = at(t, 'soleImp', 1, 0);
-  const hip = at(t, 'bigHipBunny', 4, 4);
+  const hip = at(t, 'hipOnee', 4, 4);
   t.c.schemeStart(COMBO_BY_ID2.tripSit, [foot, hip]);
   plotOf(t).left = 1; t.c.schemeTurn();
   t.c.schemeAct(foot);
@@ -194,7 +194,7 @@ const plotOf = (t) => t.exp.scheme;
   const a = t.exp.spawnAdventurer(ADVENTURERS_BY_ID.npcWarrior, t.hero.tx + 3, t.hero.ty - 2);
   a.adv.met = true;
   const holder = at(t, 'plumpGal', 2, 0);   // むちむちギャルは冒険者を吸わない：押さえる側
-  const lead = at(t, 'clingBunny', 3, -1);
+  const lead = at(t, 'thighBunny', 3, -1);
   t.c.schemeStart(COMBO_BY_ID2.watchedCling, [holder, lead]);
   assert.equal(plotOf(t).ids[0], lead.id, '冒険者を吸える子が先導');
   const s = plotOf(t);
@@ -293,7 +293,7 @@ const plotOf = (t) => t.exp.scheme;
   const t = setup();
   const a = t.exp.spawnAdventurer(ADVENTURERS_BY_ID.npcWarrior, t.hero.tx + 3, t.hero.ty);
   const x = at(t, 'plumpGal', 4, 0);
-  const y = at(t, 'clingBunny', 2, 0);
+  const y = at(t, 'thighBunny', 2, 0);
   a.adv.binders = [x];
   assert.equal(t.c.schemeNpcPairMul(a), 1, '一人なら、ふつう');
   a.adv.binders = [x, y];

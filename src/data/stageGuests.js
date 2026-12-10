@@ -9,24 +9,24 @@ import { MANSION_GUESTS } from './mansionRooms.js';
 import { CASTLE_ALL_GUESTS } from './castleCast.js';
 
 export const STAGE_GUESTS = {
-  // 2026-12-10：子の出るステージを付け替えた（data/enemies.js の RESTAGE）。同じステージの子になった組は、ゲストとの組から外した
-  // 迷宮：深いところから、下見に来た子（実習の見習い・あしうら・お屋敷のねこみみメイド・城の淫紋ギャル）
+  // 2026-12-10：子の出るステージを付け替えた（data/enemies.js の RESTAGE）。組み合わせの改革（docs/combo-reform.md）で、組がそのステージでそろうように、ゲストを足した
+  // 迷宮：深いところから、下見に来た子（実習の見習い・あしうら・お屋敷のねこみみメイド・城の淫紋ギャル・堕ちたシスターの昔の仲間）
   dungeon: {
     theme: '深いところから、下見に来た子',
-    girls: ['traineeSuccubus', 'soleImp', 'nekoMaid', 'crestGal'],
-    combos: ['firstPractice']
+    girls: ['traineeSuccubus', 'soleImp', 'nekoMaid', 'crestGal', 'hypnoSister'],
+    combos: ['firstPractice', 'spillPick', 'crestTongue', 'hypnoBell', 'fallenClergy']
   },
-  // 草原：野原へ、遊びに来た子（ピクニックの子・昼寝のくっつき・迷宮の首輪の小悪魔）
+  // 草原：野原へ、遊びに来た子（ピクニックの子・昼寝のくっつき・迷宮の首輪の小悪魔・ひとりじめしに来たお姉さん）
   meadow: {
     theme: '野原へ、遊びに来た子',
-    girls: ['peachGal', 'plumpGal', 'clingBunny', 'collarImp'],
-    combos: ['meadowNap', 'collarHandover']
+    girls: ['peachGal', 'plumpGal', 'clingBunny', 'collarImp', 'pamperOnee'],
+    combos: ['meadowNap', 'collarHandover', 'peachRain', 'hipWall', 'watchedCling', 'twoMamas']
   },
-  // 繁華街：夜の街に、出稼ぎに来た子（踊り子・バニー・お尻のお姉さん・人形のショーウィンドウ・草原の鈴の子）
+  // 繁華街：夜の街に、出稼ぎに来た子（踊り子・バニー・お尻のお姉さん・人形のショーウィンドウ・草原の鈴の子・夜のお店の甘やかしお姉さん・路地の猫・首輪の売り子）
   district: {
     theme: '夜の街に、出稼ぎに来た子',
-    girls: ['fallenDancer', 'sexyBunny', 'hipOnee', 'latexDoll', 'bellGirl'],
-    combos: ['streetBell']
+    girls: ['fallenDancer', 'sexyBunny', 'hipOnee', 'latexDoll', 'bellGirl', 'sweetOnee', 'hushCat', 'collarImp'],
+    combos: ['streetBell', 'drunkDance', 'bellRush', 'drunkPamper', 'pamperRelay', 'pamperHell', 'lootTribute', 'secretShelter']
   },
   // 屋敷：部屋ごとに、その部屋に合う子（data/mansionRooms.js）
   mansion: {
@@ -38,6 +38,6 @@ export const STAGE_GUESTS = {
   brothel: {
     theme: '城に召し上げられた子',
     girls: CASTLE_ALL_GUESTS,
-    combos: ['veiledConfession', 'milkSqueeze', 'jealousPamper']
+    combos: ['veiledConfession', 'milkSqueeze', 'jealousPamper', 'remedialDemo', 'afterSchool', 'scentQueue']   // 2026-12-10 改革：落ちこぼれ魔導師・香りのバニー（城のゲスト）との組も
   }
 };

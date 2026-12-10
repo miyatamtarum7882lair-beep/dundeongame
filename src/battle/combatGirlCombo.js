@@ -2,7 +2,7 @@
 // Combat のメソッド群：女の子の組み合わせ（2026-11-28。data/girlCombos.js・docs/girls/combos.md）
 //   ・組み合わせ技の効果（fx：start／hit／finish）と、果てるか（climax）・果てたときの専用イベント（event）
 //   ・3 人組：3 人とも主人公の近くにいると、予告して組み合わせ技（combatCombo.js の comboAttack に third を足す）
-//   ・組み合わせの AI（挟み撃ち・囮・護衛・追い込み・波状・待ち伏せ）
+//   ・組み合わせの AI（挟み撃ち・囮・護衛・追い込み・波状・待ち伏せ。2026-12-10：鎖・つけ回し・取り囲み・押しくら）
 //   ・交代搾り・嫉妬・その組の癖（永続デバフ）・頭の上の「♥組」の札
 //   数値は balance.js の girlCombo
 import { chebyshev } from '../dungeon/gridMath.js';
@@ -260,6 +260,24 @@ export const girlComboMethods = {
       case 'roomMeter': this.mansionRoomMeter?.(f.key, f.n); break;
       case 'call': this.lureNearest?.(f.n ?? 2); break;   // 近くの子 n 人に、居場所を知られる
       case 'bell': this.mansionBell?.(); break;
+      // 2026-12-10（組み合わせの改革）：鎖でつなぐ・匂いの跡
+      case 'leash': {
+        // その子と、鎖でつながる（turns ターン）。range マスより離れると、毎ターン引っぱられて我慢が減る（主人公は動かされない）
+        const u = who(f.who);
+        if (!u) break;
+        this.exp.comboLeash = { owner: u.id, turns: f.turns ?? 8, range: f.range ?? 3, drain: f.drain ?? 0.04 };
+        this.emit('se', { id: 'leashTug', gain: 0.8 });
+        this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: hy - 110, text: '鎖で、つながれた……♡', color: this.theme(u).main, size: 18, life: 1.6 });
+        this.emit('log', 'girlNote', { text: `${u.name}に、鎖でつながれた（${f.turns ?? 8} ターン）。${f.range ?? 3} マスより離れると、引っぱられて我慢が減る。${u.name}を倒すと、ほどける` });
+        break;
+      }
+      case 'trail': {
+        // 匂い・鈴の音が残る（turns ターン）：毎ターン、近くの子 n 人に、居場所を知られる
+        this.exp.comboTrail = { turns: f.turns ?? 5, n: f.n ?? 1 };
+        this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: hy - 90, text: '甘い匂いが、残った……♡', color: '#ffb0d0', size: 16, life: 1.4 });
+        this.emit('log', 'girlNote', { text: `甘い匂いと音が、体に残った（${f.turns ?? 5} ターン）。そのあいだ、まわりの子に居場所を知られる` });
+        break;
+      }
       default:
         break;
     }
@@ -420,6 +438,29 @@ export const girlComboMethods = {
         for (const u of owners) this.gimmickDrain(u, cg.drain, this.attrOf?.(u.speciesId) ?? 'bust', 'ハートの檻');
       }
     }
+    // 鎖（2026-12-10）：つないだ子から range マスより離れていると、引っぱられて我慢が減る
+    const lk = ex.comboLeash;
+    if (lk) {
+      const u = ex.units.find((x) => x.id === lk.owner);
+      lk.turns -= 1;
+      if (!alive(this, u) || lk.turns <= 0) {
+        ex.comboLeash = null;
+        if (alive(this, u)) this.emit('log', 'girlNote', { text: `${u.name}の鎖が、ほどけた` });
+      } else if (!this.bound && !this.solo && !this.defeated && chebyshev(u.tx, u.ty, hero.tx, hero.ty) > lk.range) {
+        u.lured = true;
+        this.gimmickDrain(u, lk.drain, this.attrOf?.(u.speciesId) ?? 'hand', '鎖');
+        this.emit('se', { id: 'leashTug', gain: 0.6 });
+        this.fx({ type: 'callout', x: this.body(hero).x, y: this.head(hero).y - 120, text: 'ぐいっ……鎖が、引っぱられる', color: this.theme(u).main, size: 17, life: 1.2 });
+        if (Math.random() < 0.4) this.speak(u, 'どこ行くの？ ……つながってるんだよ♡');
+      }
+    }
+    // 匂いの跡（2026-12-10）：毎ターン、まわりの子に居場所を知られる
+    const tr = ex.comboTrail;
+    if (tr) {
+      tr.turns -= 1;
+      this.lureNearest?.(tr.n);
+      if (tr.turns <= 0) ex.comboTrail = null;
+    }
     // 嫉妬：片方が叩かれていたら、もう片方が怒って強くなる
     for (const E of GIRL_COMBOS) {
       if (!E.jealous) continue;
@@ -522,25 +563,82 @@ export const girlComboMethods = {
    * 敵の番（exploration.actEnemy から）：組の相方がそばにいれば、組ごとの動き方で 1 手。動いたら true
    *   近く（隣）にいるときは、いつもの判断（技・組み合わせ技）に任せる
    */
+  /** 組の位置取りをする組と相方（いちばん先に見つかった、相方がそばにいる組）。狭い場所で待つ型なら null */
+  comboPick(e) {
+    const G = this.B.girlCombo;
+    const ex = this.exp;
+    for (const E of combosWith(e.speciesId)) {
+      const mates = E.members.filter((m) => m !== e.speciesId).map((m) => ex.units.find((u) => u.speciesId === m && alive(this, u) && chebyshev(u.tx, u.ty, e.tx, e.ty) <= G.ai.mateRange));
+      if (!mates.some(Boolean)) continue;
+      // 狭い場所：待つ・下がる型はやめて、列になってでも詰める（組み合わせ技は、列の後ろからでも出せる）
+      if (this.comboNarrow() && ['guard', 'wave', 'ambush', 'bait', 'pincer', 'stalk', 'surround'].includes(E.ai)) return null;
+      return { E, mate: mates.find(Boolean), role: E.members.indexOf(e.speciesId) };
+    }
+    return null;
+  },
+
+  /**
+   * 組の位置取りの予告の札（2026-12-10）：いつもの「接近」と違う動きをするときだけ、その動きを書く。いつもどおり詰めるなら null
+   *   comboTactic の動き方と、同じ条件で決める
+   */
+  comboMoveLabel(e, { E, mate, role }) {
+    const G = this.B.girlCombo;
+    const hero = this.exp.hero;
+    const d = chebyshev(e.tx, e.ty, hero.tx, hero.ty);
+    const dir = hero.dir ?? { dx: 0, dy: 1 };
+    const mn = mate?.name ?? '相方';
+    switch (E.ai) {
+      case 'pincer': return chebyshev(e.tx, e.ty, hero.tx * 2 - mate.tx, hero.ty * 2 - mate.ty) <= 1 ? null : { label: '挟み撃ちに回る', sub: `${mn}の反対側へ回りこむ（${E.name}）` };
+      case 'bait': return role === 0 ? { label: '正面で見せつける', sub: `目の前で気を引く。そのあいだに、${mn}が背中へ（${E.name}）` } : { label: '背中へ回る', sub: `${mn}が気を引いているあいだに、後ろへ（${E.name}）` };
+      case 'guard': return role === 0 ? { label: 'あいだに立つ', sub: `${mn}の前に立って、かばう（${E.name}）` } : d <= G.ai.keepAway ? { label: '少し離れて待つ', sub: `${mn}に守られて、出番を待つ（${E.name}）` } : null;
+      case 'herd': return { label: '追い込む', sub: `開けたほうへ回って、壁ぎわへ押していく（${E.name}）` };
+      case 'wave': return chebyshev(mate.tx, mate.ty, hero.tx, hero.ty) <= 1 && d <= G.ai.keepAway ? { label: '交代を待つ', sub: `${mn}が離れたら、入れかわりに来る（${E.name}）` } : null;
+      case 'ambush': return role >= 1 && d > G.ai.ambushRange ? { label: '待ち伏せ', sub: `近づくまで、その場で待つ（${E.name}）` } : null;
+      case 'leash': return role === 0 ? null : { label: '鎖でつながって歩く', sub: `${E.members[0] === mate?.speciesId ? mn : '先導の子'}のとなりから離れない（${E.name}）` };
+      case 'stalk': return (e.tx - hero.tx) * dir.dx + (e.ty - hero.ty) * dir.dy > 0 ? { label: '背中へ回りこむ', sub: `正面を避けて、後ろからつけてくる（${E.name}）` } : null;
+      case 'surround': return { label: '取り囲む', sub: `${E.members.length} 人で、まわりから囲む（${E.name}）` };
+      case 'crowd': return chebyshev(mate.tx, mate.ty, hero.tx, hero.ty) <= 1 ? { label: '押しくら', sub: `${mn}と並んで、すきまなく押しよせる（${E.name}）` } : null;
+      default: return null;
+    }
+  },
+
+  /**
+   * 予告を決めるとき（combatEnemy.planIntents から。2026-12-10）：予告が「接近」の子のうち、組の位置取りをする子を決めて、札にその動きを書く。
+   *   前は、敵の番に確率で決めていたので、「接近」の札のまま、待ったり背中へ回ったりしていた
+   */
+  comboMovePlan() {
+    const G = this.B.girlCombo;
+    const ex = this.exp;
+    const hero = ex?.hero;
+    if (!G?.ai || !hero || this.bound || this.solo || this.defeated) return;
+    for (const e of ex.units) {
+      if (e.kind !== 'enemy' || e.hp <= 0 || !e.planned || e.intent?.kind !== 'move' || e.intent.label || e.pendingSkill || e.tactic) continue;
+      if (e.dormant || e.seated || e.caged || e.decoyOf != null) continue;
+      const d = chebyshev(e.tx, e.ty, hero.tx, hero.ty);
+      if (d <= 1 || d > G.ai.range || !ex.map.isVisible(e.tx, e.ty)) continue;
+      const pick = this.comboPick(e);
+      if (!pick || Math.random() >= G.ai.chance) continue;
+      const lab = this.comboMoveLabel(e, pick);
+      if (lab) e.intent = { ...e.intent, ...lab, comboMove: pick.E.id, comboLabel: lab.label, showMove: true };   // showMove：「接近」の札でも、画面に出す
+    }
+  },
+
   comboTactic(e) {
     const G = this.B.girlCombo;
     if (!G?.ai || this.bound || this.solo || this.defeated || e.dormant || e.seated || e.caged) return false;
     // 2026-11-30：予告を守る。技・様子見・拾うなどを予告した子は、組の位置取りをしない（動くのは、予告が「接近」「連携待ち」の子と、予告の出ていない子だけ）
     if (e.planned && e.intent && !['move', 'comboPartner'].includes(e.intent.kind)) return false;
+    // 2026-12-10：「接近」を予告した子は、予告で組の位置取りに決まった子だけ（札が、ほかのしくみで書きかわっていたら、そちら）
+    const byPlan = e.planned && e.intent?.kind === 'move';
+    if (byPlan && (!e.intent.comboMove || e.intent.label !== e.intent.comboLabel)) return false;
     const ex = this.exp;
     const hero = ex.hero;
     const d = chebyshev(e.tx, e.ty, hero.tx, hero.ty);
     if (d <= 1 || d > G.ai.range || !ex.map.isVisible(e.tx, e.ty)) return false;
-    if (Math.random() >= G.ai.chance) return false;
-    let pick = null;
-    for (const E of combosWith(e.speciesId)) {
-      const mates = E.members.filter((m) => m !== e.speciesId).map((m) => ex.units.find((u) => u.speciesId === m && alive(this, u) && chebyshev(u.tx, u.ty, e.tx, e.ty) <= G.ai.mateRange));
-      if (mates.some(Boolean)) { pick = { E, mate: mates.find(Boolean), role: E.members.indexOf(e.speciesId) }; break; }
-    }
+    if (!byPlan && Math.random() >= G.ai.chance) return false;
+    const pick = this.comboPick(e);
     if (!pick) return false;
     const { E, mate, role } = pick;
-    // 狭い場所：待つ・下がる型はやめて、列になってでも詰める（組み合わせ技は、列の後ろからでも出せる）
-    if (this.comboNarrow() && ['guard', 'wave', 'ambush', 'bait', 'pincer'].includes(E.ai)) return false;
     const dir = hero.dir ?? { dx: 0, dy: 1 };
     const go = (x, y) => {
       const t = this.nearestFloor(x, y);
@@ -592,6 +690,55 @@ export const girlComboMethods = {
         // 1 番：主人公が近づくまで、その場で待つ（0 番が誘い込む）
         if (role >= 1 && d > G.ai.ambushRange) return true;
         return false;
+      // ---- 2026-12-10（組み合わせの改革）----
+      case 'leash': {
+        // 0 番が先導して、ほかの子は 0 番のとなりにくっついて歩く（鎖でつながった二人。主人公に近い側へ）
+        if (role === 0) return false;
+        const lead = ex.units.find((u) => u.speciesId === E.members[0] && alive(this, u));
+        if (!lead) return false;
+        let best = null;
+        let bd = 1e9;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const x = lead.tx + dx;
+          const y = lead.ty + dy;
+          const self = x === e.tx && y === e.ty;
+          if (!ex.map.isWalkable(x, y) || (!self && ex.unitAt(x, y))) continue;
+          const s2 = chebyshev(x, y, hero.tx, hero.ty) * 10 + chebyshev(x, y, e.tx, e.ty);
+          if (s2 < bd) { bd = s2; best = { x, y }; }
+        }
+        if (!best) return false;
+        if (best.x === e.tx && best.y === e.ty) { e.setDir?.(hero.tx - e.tx, hero.ty - e.ty); return true; }
+        return ex.stepTowardTile(e, best.x, best.y);
+      }
+      case 'stalk': {
+        // 主人公の正面にいるあいだは、背中側へ回りこむ。背中側に入ったら、いつもの判断で詰める（ふりむくと、また回りこむ）
+        const front = (e.tx - hero.tx) * dir.dx + (e.ty - hero.ty) * dir.dy > 0;
+        if (!front) return false;
+        return go(hero.tx - dir.dx * 2, hero.ty - dir.dy * 2);
+      }
+      case 'surround': {
+        // 主人公のまわりに、等間隔で散らばる（0 番は背中側。3 人組なら三方から、2 人組なら前後から）
+        const ring = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
+        const base = Math.max(0, ring.findIndex(([x, y]) => x === Math.sign(dir.dx) && y === Math.sign(dir.dy)));
+        const k = (base + 4 + Math.round((role * 8) / E.members.length)) % 8;
+        return go(hero.tx + ring[k][0], hero.ty + ring[k][1]);
+      }
+      case 'crowd': {
+        // 相方が主人公のとなりにいれば、相方と並んで、すきまなく押しよせる（相方のとなりで、主人公のとなりのマスへ）
+        if (chebyshev(mate.tx, mate.ty, hero.tx, hero.ty) > 1) return false;
+        let best = null;
+        let bd = 1e9;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const x = hero.tx + dx;
+          const y = hero.ty + dy;
+          if (!ex.map.isWalkable(x, y) || ex.unitAt(x, y)) continue;
+          const s2 = chebyshev(x, y, mate.tx, mate.ty) * 10 + chebyshev(x, y, e.tx, e.ty);
+          if (s2 < bd) { bd = s2; best = { x, y }; }
+        }
+        return best ? ex.stepTowardTile(e, best.x, best.y) : false;
+      }
       default:
         return false;
     }

@@ -18,7 +18,7 @@ import { WEB_LINKS } from '../data/lineages.js';
 export function pincerMates(a, b) {
   if (!a?.speciesId || !b?.speciesId || a.speciesId === b.speciesId) return false;
   if (WEB_LINKS.some((l) => l.kind === 'pair' && ((l.a === a.speciesId && l.b === b.speciesId) || (l.b === a.speciesId && l.a === b.speciesId)))) return true;
-  return combosWith(a.speciesId).some((E) => E.members.length === 2 && E.members.includes(b.speciesId) && (E.ai === 'pincer' || E.syn?.includes('pincer')));
+  return combosWith(a.speciesId).some((E) => E.members.length === 2 && E.members.includes(b.speciesId) && (E.ai === 'pincer' || E.ai === 'surround' || E.syn?.includes('pincer')));
 }
 import { TILE, DECO } from '../dungeon/generate.js';
 

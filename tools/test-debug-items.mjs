@@ -1065,14 +1065,14 @@ console.log('mock rub: ok');
   for (let i = 0; i < 20; i++) v.updateGaze(0.1, 500, 500, true);
   assert.equal(v.zoomOf(fake), 1, '離すと戻る');
   // デメリット
-  const s = setup([['kissDevil', 8, 5], ['thiefChan', 9, 5]]);
+  const s = setup([['kissDevil', 8, 5], ['peachGal', 9, 5]]);   // 2026-12-10：組でない二人（キス小悪魔とシーフちゃんは牢番の三人の組になった）
   const pair = s.combat.bonds.start(s.enemies[0], s.enemies[1]);
   const mp0 = s.combat.hs.mp;
   const e0 = pair.elapsed;
   for (let i = 0; i < 30; i++) { s.combat.bonds.gazeTick(pair, 1, 0.1); }
   assert.ok(s.combat.hs.mp < mp0, 'MP が抜ける');
   assert.ok(s.logs.some((l) => l.kind === 'pairGaze'));
-  const t = setup([['kissDevil', 8, 5], ['thiefChan', 9, 5]]);
+  const t = setup([['kissDevil', 8, 5], ['peachGal', 9, 5]]);   // 2026-12-10：組でない二人（キス小悪魔とシーフちゃんは牢番の三人の組になった）
   const p2 = t.combat.bonds.start(t.enemies[0], t.enemies[1]);
   const rem0 = t.combat.bonds.remainingSec(p2);
   t.combat.bonds.gazeTick(p2, 1, 0.1);
@@ -1165,7 +1165,7 @@ console.log('encore refuse → after rub: ok');
 // 拘束の外では MP は 1 より下がらない／拘束されたら必ず焦らしを挟む／必殺技の印は1歩で乗れるマスだけ／焦らさせ癖
 {
   // MP の下限
-  const s = setup([['kissDevil', 8, 5], ['thiefChan', 9, 5]]);
+  const s = setup([['kissDevil', 8, 5], ['peachGal', 9, 5]]);   // 2026-12-10：組でない二人（キス小悪魔とシーフちゃんは牢番の三人の組になった）
   const pair = s.combat.bonds.start(s.enemies[0], s.enemies[1]);
   s.combat.hs.mp = 5;
   for (let i = 0; i < 400; i++) s.combat.bonds.gazeTick(pair, 1, 0.1);
@@ -1283,12 +1283,12 @@ console.log('finisher density / gentler mp: ok');
 
 // 擦り付け合いに見とれる：経験値が濃くなり、見とれ癖（永続）が溜まる
 {
-  const s = setup([['kissDevil', 8, 5], ['thiefChan', 9, 5]]);
+  const s = setup([['kissDevil', 8, 5], ['peachGal', 9, 5]]);   // 2026-12-10：組でない二人（キス小悪魔とシーフちゃんは牢番の三人の組になった）
   const pair = s.combat.bonds.start(s.enemies[0], s.enemies[1]);
   const d0 = s.combat.expDensity();
   for (let i = 0; i < 20; i++) s.combat.bonds.gazeTick(pair, 1, 0.1);
   assert.ok(s.combat.expDensity() > d0, `見とれると濃くなる（MP が半分以上なので、少しだけ。${d0} → ${s.combat.expDensity().toFixed(1)}）`);
-  const low = setup([['kissDevil', 8, 5], ['thiefChan', 9, 5]]);
+  const low = setup([['kissDevil', 8, 5], ['peachGal', 9, 5]]);   // 2026-12-10：組でない二人（キス小悪魔とシーフちゃんは牢番の三人の組になった）
   const lp = low.combat.bonds.start(low.enemies[0], low.enemies[1]);
   low.combat.hs.mp = Math.round(low.combat.hs.maxMp * 0.3);
   for (let i = 0; i < 20; i++) low.combat.bonds.gazeTick(lp, 1, 0.1);

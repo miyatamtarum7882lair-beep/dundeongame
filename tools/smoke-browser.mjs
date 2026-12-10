@@ -481,7 +481,7 @@ async function main() {
           const sh = ex.castleLv.halls[0];
           const r = ex.doMove(0, -1);
           return 'moved=' + r;
-        })()`) + ' ' + (await (async () => { await sleep(2500); return evalJs(`(() => { const ex = window.__game.exploration; return 'floor ' + window.__game.save.currentRun.floor + ' ' + ex.castleLv?.level + ' at ' + ex.hero.tx + ',' + ex.hero.ty; })()`); })());
+        })()`) + ' ' + (await (async () => { await sleep(2500); return evalJs(`(() => { const ex = window.__game.exploration; const c = ex.combat; const why = ex.castlePending ? ' 待ち：' + JSON.stringify({ busy: ex.busySec > 0, phase: Boolean(ex.phaseBusy?.()), enemyPhase: Boolean(ex.enemyPhase), bound: Boolean(c.bound), choice: c.choice?.kind ?? Boolean(c.choice), climax: Boolean(c.climax?.isClimax?.()), defeat: Boolean(c.defeated || ex.defeatSeq) }) : ''; return 'floor ' + window.__game.save.currentRun.floor + ' ' + ex.castleLv?.level + ' at ' + ex.hero.tx + ',' + ex.hero.ty + why; })()`); })());
         await shot(`${2 + k}-${st}-upper-arrive`);
         step(`${st}：上りきって上の階へ（${arrived}）`);
         if (!String(arrived).includes('upper')) errors.push('大階段を上りきっても上の階にならない（' + arrived + '）');

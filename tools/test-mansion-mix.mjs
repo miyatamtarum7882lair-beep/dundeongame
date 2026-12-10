@@ -169,7 +169,8 @@ const LA = { ...B.girls.brattyMaid.kit.lick, ...EAR_LICKERS.twinAngel.lick };
 }
 // ---- 2026-12-04：ゲストとの組（屋敷の子 ＋ ステージ 1〜3 の子）・部屋の地の利 ----
 {
-  const GUEST_COMBOS = ['latherPafu', 'twoMamas', 'kittenTraining', 'hypnoConfession', 'slimeBed', 'secretaryLog', 'scoredKisses', 'veilFever', 'dollhouse', 'stockingStomp', 'bustContest', 'agelessLullaby'];
+  const GUEST_COMBOS = ['latherPafu', 'kittenTraining',   // 2026-12-10 改革：ふたりのママ（ミルクのお姉さん＋ひとりじめのお姉さん）は、草原の組になった
+    'hypnoConfession', 'slimeBed', 'secretaryLog', 'scoredKisses', 'veilFever', 'dollhouse', 'stockingStomp', 'bustContest', 'agelessLullaby'];
   for (const id of GUEST_COMBOS) {
     const c = COMBO[id];
     assert.ok(c, `組 ${id}`);

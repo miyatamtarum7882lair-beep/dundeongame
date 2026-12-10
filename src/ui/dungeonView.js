@@ -4225,7 +4225,7 @@ export function layoutOverlays(overlays, B) {
   const sorted = [...overlays].sort((a, b) => b.y - a.y);
   for (const o of sorted) {
     const u = o.unit;
-    const intent = Boolean(u.intent) && !(u.intent.kind === 'move' && B.intent?.hideMove) && !u.bonding;
+    const intent = Boolean(u.intent) && !(u.intent.kind === 'move' && !u.intent.showMove && B.intent?.hideMove) && !u.bonding;
     const nameW = (u.name?.length ?? 4) * 14 + 64;
     const w = Math.max(nameW, intent ? 150 : 0);
     const bottom = o.y - (o.h ?? B.tile.spriteH) + 6;           // HP バーの下（2026-12-06：その子の画面での背の高さ）

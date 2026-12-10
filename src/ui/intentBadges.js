@@ -395,7 +395,7 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
     const u = o.unit;
     const it = u.intent;
     if (!it || u.hp <= 0 || u.bonding) continue;
-    if (it.kind === 'move' && B.intent.hideMove) continue;
+    if (it.kind === 'move' && !it.showMove && B.intent.hideMove) continue;   // 2026-12-10：ただ近づくだけは出さない。回り込む・待ち伏せなど、接近と違う動き（showMove）は出す
     let st = INTENT_STYLE[it.kind];
     if (!st) continue;
     const sk = !it.label && it.skillId && (it.kind === 'special' || it.kind === 'ranged') ? skillKindOf(it.skillId) : null;

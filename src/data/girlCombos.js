@@ -1,12 +1,13 @@
 // File: src/data/girlCombos.js
-// 女の子の組み合わせ（2026-11-28。docs/girls/combos.md）。2 人組・3 人組。ステージは問わない。
+// 女の子の組み合わせ（2026-11-28。docs/girls/combos.md）。2 人組・3 人組。2026-12-10 改革：組は、そろうステージでだけ組む（data/comboHome.js・docs/combo-reform.md）
 //   battle/combatGirlCombo.js が使う。組み合わせ技そのもの（カットイン・連撃・決め・連携拘束）は battle/combatCombo.js
 //
 // 項目
 //   id・members（並び＝役。0 番が先導・前／1 番が本命・後ろ。3 人組は 3 人）
 //   name・attr（演出の部位）・shapes（散る形）
-//   ai：二人の動き方（pincer 挟み撃ち・bait 囮・guard 護衛・herd 追い込み・wave 波状・ambush 待ち伏せ）
-//   invite：片方が湧いたとき、相方を連れてくる確率（ステージを問わない。省略：2 人組 0.35・3 人組 0.2）
+//   ai：二人の動き方（pincer 挟み撃ち・bait 囮・guard 護衛・herd 追い込み・wave 波状・ambush 待ち伏せ・
+//       2026-12-10：leash 鎖（0 番のとなりにくっついて歩く）・stalk つけ回し（正面にいると背中へ回る）・surround 取り囲み（等間隔に散る）・crowd 押しくら（相方と並んで押しよせる））
+//   invite：片方が湧いたとき、相方を連れてくる確率（その組がそろうステージだけ。省略：2 人組 0.35・3 人組 0.2）
 //   climax：その技で我慢が尽きたら果てるか（false なら我慢 1 で止まる＝焦らし。そのぶんデバフが重い）
 //   syn：そばにいるだけで効く相乗効果（data/enemySynergies.js の種類）
 //   intro・texts・finish・chant：掛け合いの台詞（主人公はしゃべらない。女の子が気持ちを代わりに言う）
@@ -34,6 +35,8 @@
 //   copy { from, to }              to の子が、from の子の得意技を、まねして撃つ
 //   gold { pct }                   お金を払わされる
 //   density { n }                  経験値が n 濃くなる
+//   leash { who, turns, range, drain } その子と鎖でつながる。range マスより離れると、毎ターン引っぱられて我慢 drain（2026-12-10）
+//   trail { turns, n }             匂い・鈴の音が残る。毎ターン、近くの子 n 人に居場所を知られる（2026-12-10）
 //   jealous（組の項目）             片方を叩くと、もう片方が嫉妬して強くなる（その階のあいだ）
 
 // 専用イベントの文：「」で始まらない文は地の文なので、（）で囲む（画面は、括弧のついた文をそのまま出す）
@@ -85,45 +88,45 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'bustPrison', members: ['bustOnee', 'bustSuccubus'], name: '前後のおっぱい牢獄', attr: 'bust', shapes: ['heart', 'bubble'],
+    id: 'bustPrison', members: ['plumpGal', 'bustSuccubus'], name: '前後のおっぱい牢獄', attr: 'bust', shapes: ['heart', 'bubble'], show: 'bustPrison',
     ai: 'pincer', climax: true, syn: ['soft', 'pincer'],
-    intro: ['前から、ぱふっ♡', '後ろからも、むにゅぅ♡'],
-    texts: ['むにゅ♡', 'ぱふっ♡', '前から♡', '後ろから♡', '溺れちゃえ♡', '息、できる？♡', 'おっぱいだけ見てて♡'],
-    finish: '前も後ろも、おっぱい……もう、なしじゃだめね♡',
-    chant: ['せーの、ぱふっ♡', 'ぎゅ～っ♡', '挟んで、しぼって♡'],
-    fx: [M('bustSuccubus.addict', 35), W('bust'), ST('limp', 3)],
+    intro: ['牢屋の中で、前から、むちっ♡', '後ろからも、むにゅぅ♡ ……鍵は、おっぱいの中'],
+    texts: ['むにゅ♡', 'むちっ♡', '前から♡', '後ろから♡', '鉄格子より、やわらかいでしょ？', '息、できる？♡', 'おっぱいだけ見てて♡'],
+    finish: '前も後ろも、おっぱいの牢屋……出られないね♡',
+    chant: ['せーの、むにゅっ♡', 'ぎゅ～っ♡', '挟んで、しぼって♡'],
+    fx: [M('bustSuccubus.addict', 35), M('plumpGal.thrill', 25), W('bust'), ST('limp', 3)],
     mark: 'おっぱい牢獄の癖',
     event: {
       title: 'おっぱい負けの宣告',
       see: '「顔、真っ赤……もう、おっぱいのことしか考えられないのね」',
-      tease: ['前からも後ろからも、柔らかさに押しつぶされる', '「ほら、言っていいのよ。おっぱいに負けました、って」', '「言えないの？ じゃあ、体に言わせてあげる♡」'],
+      tease: ['牢屋の壁ぎわで、前からも後ろからも、柔らかさに押しつぶされる', '「ほら、言っていいよ？ おっぱいに負けました、って」', '「言えないの？ じゃあ、体に言わせてあげる♡」'],
       peak: '「「はい、おっぱい負け……♡」」',
-      after: '「これからは、胸を見るたびに思い出すわね♡」',
+      after: '「これからは、胸を見るたびに、この牢屋を思い出すのよ♡」',
       fx: [M('bustSuccubus.addict', 100), W('bust', 21), W('bustSlave', 10)]
     }
   }),
   P({
-    id: 'blindBreath', members: ['nigiIdol', 'pinkBreathImp'], name: '目隠しの吐息', attr: 'mouth', shapes: ['heartLine', 'bubble'],
-    ai: 'guard', climax: false, syn: ['breath', 'gaze'],
-    intro: ['だーれだ♡ ……手、離してあげない', '見えないあいだに、ふぅ～っ♡'],
-    texts: ['ふぅ～♡', 'どこ吸われてるか、わかる？', 'ぎゅっ（手を握る）', 'はぁ……♡', '見えないと、敏感だね', 'ふーっ♡'],
-    finish: '見えないまま、とろけちゃったね♡',
-    chant: ['だーれだ♡', 'ふぅ～っ♡', '手、離さないよ♡'],
-    fx: [{ at: 'start', do: 'blind', turns: 4 }, W('mouth', 21), ST('dreamFog', 5)]
+    id: 'blindBreath', members: ['sweetOnee', 'pinkBreathImp'], name: '目隠しの吐息', attr: 'mouth', shapes: ['heartLine', 'bubble'], show: 'blindBreath',
+    ai: 'stalk', climax: false, syn: ['breath', 'gaze'],
+    intro: ['だーれだ♡ ……こわくないよ、お姉さんの手だから', '見えないあいだに、ふぅ～っ♡'],
+    texts: ['ふぅ～♡', 'どこ吸われてるか、わかる？', 'いいこ、いいこ♡', 'はぁ……♡', '見えないと、敏感だね', 'ふーっ♡'],
+    finish: '見えないまま、とろけちゃったね♡ ……まだ、手は離さない',
+    chant: ['だーれだ♡', 'ふぅ～っ♡', 'いいこにしてて♡'],
+    fx: [{ at: 'start', do: 'blind', turns: 4 }, M('sweetOnee.relief', 20), W('mouth', 21), ST('dreamFog', 5)]
   }),
   P({
-    id: 'tripSit', members: ['soleImp', 'bigHipBunny'], name: '足払いと尻敷き', attr: 'hip', shapes: ['heart', 'star'],
+    id: 'tripSit', members: ['soleImp', 'hipOnee'], name: '足払いと尻敷き', attr: 'hip', shapes: ['heart', 'star'], show: 'tripSit',
     ai: 'herd', climax: true, syn: ['hunt', 'pincer'],
-    intro: ['えいっ、足払い♡', '転んだところに……どすんっ♡'],
+    intro: ['えいっ、足払い♡ 草の上なら、痛くないでしょ', '転んだところに……どすんっ♡'],
     texts: ['どすん♡', 'ぐりぐり♡', 'にゅっこにゅっこ♡', '重い？♡', '動けないね♡', '足の裏も、ほら♡'],
-    finish: '座布団のできあがり♡',
+    finish: '草原の座布団、できあがり♡',
     chant: ['せーの、どすん♡', 'ぐりぐり～♡', '足でもほぐしてあげる♡'],
-    fx: [{ at: 'start', do: 'status', id: 'charmed', turns: 2 }, W('hip'), W('foot', 7), M('soleImp.loose', 30), M('bigHipBunny.craze', 30)],
+    fx: [{ at: 'start', do: 'status', id: 'charmed', turns: 2 }, W('hip'), W('foot', 7), M('soleImp.loose', 30)],
     mark: '尻敷かれ癖',
     event: {
       title: '座布団にされる',
       see: '「動けないね♡ ……じゃあ、このまま」',
-      tease: ['大きなお尻に座られたまま、足の裏で胸をほぐされる', '「顔、お尻の下でとろけてる♡」', '「ほら、座布団は、おとなしく出すの」'],
+      tease: ['お尻お姉さんに座られたまま、足の裏で胸をほぐされる', '「顔、お尻の下でとろけてる♡」', '「ほら、座布団は、おとなしく出すの」'],
       peak: '「「お尻の下で、ぴゅっ♡」」',
       after: '「次も、座布団になりにきてね♡」',
       fx: [W('hip', 21), { do: 'spill', n: 2 }]
@@ -148,7 +151,7 @@ export const GIRL_COMBOS = [
     fx: [{ do: 'steal', goldPct: 0.25 }, ST('handLed', 4), W('hand', 21)]
   }),
   P({
-    id: 'drunkPamper', members: ['meltBunny', 'sweetOnee'], name: 'とろけさせて、甘やかす', attr: 'hand', shapes: ['bubble', 'heart'],
+    id: 'drunkPamper', guest: 'district', members: ['meltBunny', 'sweetOnee'], name: 'とろけさせて、甘やかす', attr: 'hand', shapes: ['bubble', 'heart'], show: 'drunkPamper',
     ai: 'guard', climax: true, syn: ['mend', 'breath'],
     intro: ['とろ～ん……お尻、熱いでしょ？', 'よしよし、とろけちゃったね♡ 甘えていいのよ'],
     texts: ['とろ～♡', 'よしよし♡', 'ふわふわ？', 'いい子いい子♡', 'もう一杯♡', 'お顔、ゆるゆる♡'],
@@ -166,20 +169,20 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'tinyPillow', members: ['shrinkWitch', 'clingBunny'], name: 'ちいさな抱き枕', attr: 'bust', shapes: ['heart', 'star'],
+    id: 'tinyPillow', members: ['shrinkWitch', 'peachHorn'], name: 'ちいさな抱き枕', attr: 'bust', shapes: ['heart', 'moon'], show: 'tinyPillow',
     ai: 'pincer', climax: true, syn: ['pincer', 'soft'],
-    intro: ['ちっちゃくなぁれ♡', 'わぁ、ちっちゃい！ 抱き枕にしちゃお♡'],
-    texts: ['ぎゅ～♡', 'ちっちゃ～い♡', 'こぼれてるよ？', 'むにゅ♡', '離してあげない♡', 'ぽろぽろ♡'],
+    intro: ['ちっちゃくなぁれ♡', 'まあ、ちょうどいい大きさ。今夜の抱き枕にしましょう♡'],
+    texts: ['ぎゅ～♡', 'ちっちゃ～い♡', 'こぼれてるよ？', 'むにゅ♡', '離してあげない♡', 'おやすみ♡'],
     finish: '小さい体から、いっぱいこぼれちゃったね♡',
-    chant: ['ぎゅ～っ♡', 'ちっちゃくなぁれ♡', 'もっとこぼして♡'],
+    chant: ['ぎゅ～っ♡', 'ちっちゃくなぁれ♡', 'おやすみ♡'],
     fx: [{ at: 'start', do: 'shrink', turns: 6 }, { at: 'hit', do: 'spill', n: 1, chance: 0.5 }, ST('limp', 4), W('bust')],
     mark: '抱き枕にされ癖',
     event: {
       title: '抱き枕のまま',
       see: '「ちっちゃいから、胸の谷間にすっぽり♡」',
-      tease: ['くっつきバニーの胸に、小さな体ごと抱きしめられる', '「ほら、こぼれてる。経験値も、技も、ぜんぶ」', '「小さいままで、出しちゃえ♡」'],
+      tease: ['桃角のサキュバスの胸に、小さな体ごと抱きしめられる', '「ほら、こぼれてる。経験値も、技も、ぜんぶ」', '「小さいままで、出しちゃえ♡」'],
       peak: '「「ちっちゃいのに、こんなに……♡」」',
-      after: '「床、きみのでいっぱい。拾うの、手伝わないよ？」',
+      after: '「寝室の床、きみのでいっぱい。拾うの、手伝わないよ？」',
       fx: [{ do: 'spill', n: 4, piece: true }]
     }
   }),
@@ -256,13 +259,13 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'lipRain', members: ['kissBunny', 'kissDevil'], name: '唇の雨', attr: 'mouth', shapes: ['lips', 'heart'],
+    id: 'lipRain', members: ['lickOnee', 'kissDevil'], name: '唇の雨', attr: 'mouth', shapes: ['lips', 'heart'], show: 'lipRain',
     ai: 'guard', climax: false, syn: ['gaze', 'breath'],
-    intro: ['ちゅっ♡ 投げちゃお～', 'あたしの印も、つけてあげる♡'],
-    texts: ['ちゅっ♡', 'ちゅぅ♡', '跡、増えたね♡', 'ほっぺ♡', '首すじ♡', '耳も、もーらい♡'],
-    finish: '唇の跡で、いっぱい♡ ……耳、いただきます',
-    chant: ['ちゅっ♡', 'ちゅぅ♡', 'もっと、跡つけよ♡'],
-    fx: [M('kissBunny.lips', 2, 5), M('kissDevil.mark', 2, 5), { do: 'earLock', who: 0 }, W('mouth', 21)]
+    intro: ['ほら、見てて……舌、こんなに動くの♡', 'あたしの印も、つけてあげる♡'],
+    texts: ['ちゅっ♡', 'れろ……♡', '跡、増えたね♡', 'ほっぺ♡', '首すじ♡', '耳も、もーらい♡'],
+    finish: '唇と舌の跡で、いっぱい♡ ……耳、いただきます',
+    chant: ['ちゅっ♡', 'れろぉ♡', 'もっと、跡つけよ♡'],
+    fx: [M('kissDevil.mark', 2, 5), { do: 'earLock', who: 0 }, W('mouth', 21), ST('gazeLocked', 3)]
   }),
   P({
     id: 'backFront', members: ['kissBunny', 'backBunny'], name: '背中に胸、前に唇', attr: 'mouth', shapes: ['lips', 'heart'],
@@ -274,25 +277,25 @@ export const GIRL_COMBOS = [
     fx: [ST('limp', 3), W('hand', 21), { do: 'earLock', who: 0 }]
   }),
   P({
-    id: 'deadEndHips', members: ['hipThief', 'bigHipBunny'], name: '行き止まりのお尻', attr: 'hip', shapes: ['heart', 'star'],
-    ai: 'herd', climax: true, syn: ['hunt', 'pincer'],
-    intro: ['こっちこっち～♡ 行き止まりだよ', 'じゃあ、壁とお尻で、はさんじゃお♡'],
+    id: 'deadEndHips', members: ['crowdOnee', 'bigHipBunny'], name: '行き止まりのお尻', attr: 'hip', shapes: ['heart', 'star'], show: 'deadEndHips',
+    ai: 'crowd', climax: true, syn: ['hunt', 'pincer'],
+    intro: ['すみません、通りまーす……あ、行き止まり♡', 'じゃあ、壁とお尻で、はさんじゃお♡'],
     texts: ['むぎゅ♡', 'どすん♡', '逃げ道ないね♡', 'ぐりぐり♡', '壁、冷たい？', 'お尻はあったかいよ♡'],
-    finish: '壁とお尻で、ぺちゃんこ♡',
+    finish: '路地裏の壁とお尻で、ぺちゃんこ♡',
     chant: ['むぎゅ♡', '壁に、ぐいっ♡', 'はさんで、ぐりぐり♡'],
-    fx: [ST('charmed', 2), W('hip'), M('bigHipBunny.craze', 40)],
+    fx: [ST('charmed', 2), W('hip'), M('bigHipBunny.craze', 40), W('crowd', 7)],
     mark: '行き止まり癖',
     event: {
       title: '行き止まりで、ぺちゃんこ',
       see: '「もう、どこにも逃げられないね♡」',
-      tease: ['行き止まりの壁に、二つのお尻で押しつけられる', '「お尻、すき？ ……顔に書いてある♡」', '「ほら、壁ドンならぬ、お尻ドン♡」'],
+      tease: ['路地の行き止まりで、二つのお尻に押しつけられる', '「満員電車より、せまいでしょ？」', '「ほら、壁ドンならぬ、お尻ドン♡」'],
       peak: '「「お尻のあいだで、ぴゅっ♡」」',
       after: '「行き止まりを見るたびに、思い出してね♡」',
       fx: [W('hip', 21)]
     }
   }),
   P({
-    id: 'pamperRelay', members: ['pamperOnee', 'sweetOnee'], name: '依存の二人', attr: 'hand', shapes: ['heart', 'bubble'],
+    id: 'pamperRelay', guest: 'district', members: ['pamperOnee', 'sweetOnee'], name: '依存の二人', attr: 'hand', shapes: ['heart', 'bubble'], show: 'pamperRelay',
     ai: 'wave', climax: true, syn: ['mend', 'revive'],
     intro: ['いい子ね、こっちにいらっしゃい', '疲れたら、次はわたしの番よ♡'],
     texts: ['よしよし♡', 'えらいね♡', '交代♡', 'もう大丈夫', '甘えて♡', 'わたしたちだけで、いいの'],
@@ -310,20 +313,20 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'sleepEar', members: ['bustOnee', 'twinAngel'], name: '眠らせて、耳', attr: 'bust', shapes: ['bubble', 'lips'],
+    id: 'sleepEar', members: ['dropoutMage', 'twinAngel'], name: '眠らせて、耳', attr: 'mouth', shapes: ['bubble', 'lips'], show: 'sleepEar',
     ai: 'pincer', climax: true, syn: ['breath', 'soft'],
-    intro: ['ねんねしましょうね……おっぱいの中で', '眠ったら、耳はわたしのもの♡'],
-    texts: ['ねんね♡', 'ふぅ～♡', 'むにゅ♡', 'ちゅぷ♡', 'すやすや♡', 'いい子♡'],
-    finish: '夢の中で、耳までとろとろ♡',
-    chant: ['ねんね♡', 'ふぅ～♡', '夢の中で、出そうね♡'],
-    fx: [ST('charmed', 2), M('bustOnee.amae', 30), { do: 'earLock', who: 1 }, W('ear')],
+    intro: ['えっと、眠りの呪文……今日は、ちゃんと効いた！', 'おやすみなさい……耳は、わたしがもらうね'],
+    texts: ['すぅ……♡', 'ねむねむ♡', 'ひそひそ……♡', '起きちゃだめ', '夢の中でも、ささやくよ', 'ふぅ……♡'],
+    finish: '眠ったまま、耳だけ起きてるね♡',
+    chant: ['ねむれ、ねむれ♡', 'ひそひそ……♡', 'お耳、ちょうだい♡'],
+    fx: [ST('charmed', 2), M('twinAngel.train', 20), { do: 'earLock', who: 1 }, W('ear')],
     mark: '眠り耳癖',
     event: {
       title: '夢の中の耳キス',
-      see: '「寝ちゃった……♡ じゃあ、耳、いただきます」',
-      tease: ['おっぱいの中で、まぶたが重くなる', '眠ったまま、耳の中までちゅぷちゅぷと舐められる', '「起きなくていいよ。夢の中で出して♡」'],
-      peak: '「「おやすみ……ぴゅっ♡」」',
-      after: '「起きたら、耳だけおぼえてるよ♡」',
+      see: '「眠ってるのに、耳だけ、ぴくぴくしてる……♡」',
+      tease: ['書庫の床で、落ちこぼれ魔導師の膝に頭をのせられる', '「呪文、成功したの、はじめて……ありがとね？」', '「夢の中で、ぜんぶ出しちゃお？」……耳の奥で、双子がささやく'],
+      peak: '「「……おやすみ、ぴゅっ♡」」',
+      after: '「起きたら、また眠らせてあげるね」',
       fx: [W('ear', 21)]
     }
   }),
@@ -355,7 +358,7 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'hypnoBell', members: ['hypnoSister', 'fallenSister'], name: '催眠の鐘', attr: 'bust', shapes: ['star', 'heartLine'],
+    id: 'hypnoBell', guest: 'dungeon', members: ['hypnoSister', 'fallenSister'], name: '催眠の鐘', attr: 'bust', shapes: ['star', 'heartLine'], show: 'hypnoBell',
     ai: 'guard', climax: true, syn: ['gaze', 'power'],
     intro: ['ペンダントを見て……ゆらゆら', '鐘の音に合わせて。……さん'],
     texts: ['ゆらゆら♡', 'カーン……', '見て……', 'に……', '何も考えないで', 'いち……'],
@@ -373,31 +376,31 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'watchedCling', members: ['plumpGal', 'clingBunny'], name: '特等席の行き止まり', attr: 'bust', shapes: ['heart', 'star'],
+    id: 'watchedCling', guest: 'meadow', members: ['plumpGal', 'thighBunny'], name: '特等席の行き止まり', attr: 'foot', shapes: ['heart', 'star'], show: 'watchedCling',
     ai: 'herd', climax: true, syn: ['gaze', 'guard'],
-    intro: ['ほら、捕まえてて～。あたし、特等席で見てるから♡', 'うん！ ぎゅ～って、離さない♡'],
-    texts: ['ぎゅ～♡', '見てるよ～♡', '顔、ゆるい♡', 'むにゅ♡', 'もっと見せて♡', 'かわいい顔～♡'],
-    finish: '見られながら、とろとろ～♡',
-    chant: ['ぎゅ～♡', '見てるよ♡', 'もっと♡'],
-    fx: [M('plumpGal.thrill', 30), W('gaze'), ST('limp', 3)],
+    intro: ['あたし、特等席で見てる～♡', 'じゃあ、太ももで、つかまえちゃお♡'],
+    texts: ['むちっ♡', 'はさんだ♡', '見られてるよ？', 'ぎゅー♡', '顔、真っ赤♡', 'ほどけないね♡'],
+    finish: '太ももの中で、見られながら……♡',
+    chant: ['むちむち♡', '見ててね♡', 'ぎゅ～っ♡'],
+    fx: [M('plumpGal.thrill', 30), W('gaze'), W('foot', 7), ST('limp', 3)],
     mark: '見物され癖',
     event: {
       title: '見られながら',
-      see: '「ねえねえ、出すとこ、ちゃんと見せて？」',
-      tease: ['くっつきバニーに腕ごと胸に挟まれて、動けない', 'むちむちギャルが、目の前で頬杖をついて見ている', '「あ、いまの顔いい～♡ もうすぐでしょ？」'],
-      peak: '「「見ちゃった♡」」',
-      after: '「次も、特等席で見せてね～♡」',
+      see: '「ほら、ちゃんと、あたしの目を見て……出すとこ、見せて？」',
+      tease: ['むちももバニーの太ももに、はさまれたまま動けない', '「うわ～、そんな顔するんだ♡」……むちむちギャルが、すぐ前にしゃがみこむ', '「見てるよ？ ぜんぶ、見てる♡」'],
+      peak: '「「見られながら、ぴゅっ♡」」',
+      after: '「特等席、最高だった～♡ また見せてね」',
       fx: [W('gaze', 21)]
     }
   }),
   P({
-    id: 'secretHands', members: ['twinDevil', 'nigiIdol'], name: '意地悪なないしょ話', attr: 'hand', shapes: ['heartLine', 'heart'],
-    ai: 'pincer', climax: false, syn: ['pincer', 'breath'],
-    intro: ['ないしょ話、しよっか。……命令は、逆だよ？', 'じゃあ、手はつないだままね♡'],
-    texts: ['こっち……じゃなくて♡', 'にぎにぎ♡', 'ないしょ♡', '逆だってば♡', '手、離さない♡', 'ばーか♡'],
-    finish: '命令もできないし、手も離せない♡',
-    chant: ['ないしょ♡', 'にぎにぎ♡', '逆だよ♡'],
-    fx: [ST('handLed', 4), M('twinAngel.train', 20), W('hand', 21)]
+    id: 'secretHands', members: ['hushCat', 'nigiIdol'], name: '意地悪なないしょ話', attr: 'hand', shapes: ['heartLine', 'heart'], show: 'secretHands',
+    ai: 'stalk', climax: false, syn: ['pincer', 'breath'],
+    intro: ['しーっ……後ろ、取っちゃった', 'じゃあ、手はわたしが、にぎにぎ♡'],
+    texts: ['しーっ♡', 'にぎにぎ♡', 'ないしょだよ', 'ここ、弱いでしょ', 'だれにも言わない♡', 'ぎゅっ♡'],
+    finish: 'ないしょで、ぜんぶ握られちゃったね♡',
+    chant: ['しーっ♡', 'にぎにぎ♡', 'ないしょ、ね♡'],
+    fx: [ST('handLed', 4), W('hand', 21), W('ear', 7)]
   }),
   P({
     id: 'vipService', members: ['casinoBunny', 'sexyBunny'], name: 'VIP のおもてなし', attr: 'bust', shapes: ['star', 'heart'],
@@ -418,43 +421,25 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'tinyGuest', members: ['shrinkWitch', 'bigHipBunny'], name: 'ちいさなお客さま', attr: 'hip', shapes: ['heart', 'star'],
-    ai: 'herd', climax: true, syn: ['pincer', 'hunt'],
-    intro: ['ちっちゃくなぁれ♡', 'ちっちゃいお客さま、いらっしゃ～い♡ どすん♡'],
-    texts: ['どすん♡', 'ちっちゃ♡', 'こぼれた♡', 'つぶれちゃう？', 'ぐりぐり♡', 'ぽろぽろ♡'],
-    finish: 'お尻の下で、ぜんぶこぼれちゃった♡',
-    chant: ['どすん♡', 'ちっちゃくなぁれ♡', 'もっとこぼして♡'],
-    fx: [{ at: 'start', do: 'shrink', turns: 6 }, { at: 'hit', do: 'spill', n: 1, chance: 0.6 }, W('hip')],
-    mark: 'お尻の下の小人癖',
-    event: {
-      title: 'お尻の下でこぼす',
-      see: '「ちっちゃいから、すっぽり入っちゃう♡」',
-      tease: ['小さな体が、大きなお尻の下に埋もれる', '「動くたびに、ぽろぽろこぼれてる♡」', '「ほら、出しちゃえ。床にぜんぶ♡」'],
-      peak: '「「お尻の下で、ぴゅっ♡」」',
-      after: '「こぼれたの、ぜんぶもらっちゃおっと」',
-      fx: [{ do: 'spill', n: 5, piece: true }]
-    }
-  }),
-  P({
-    id: 'stompPotion', members: ['soleImp', 'witchSuccubus'], name: '踏みこぼしの媚薬', attr: 'foot', shapes: ['heart', 'dot'],
+    id: 'stompPotion', members: ['soleImp', 'traineeSuccubus'], name: '踏みこぼしの媚薬', attr: 'foot', shapes: ['heart', 'dot'], show: 'stompPotion',
     ai: 'herd', climax: true, syn: ['taste', 'soak'],
-    intro: ['にゅっこにゅっこ♡ ほら、こぼれた', 'こぼれた雫、媚薬にしてあげる♡'],
-    texts: ['にゅっこ♡', 'ぽたっ♡', 'れろぉ……', 'こぼれた♡', 'ほらまた♡', '拾わないの？'],
-    finish: '自分の雫で、とろとろ♡',
-    chant: ['にゅっこ♡', 'ぽたっ♡', 'もっとこぼして♡'],
-    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.7 }, M('soleImp.loose', 30), W('foot')],
+    intro: ['先輩、見ててね！ 足の裏で、ふみふみ♡', 'こぼれたら、わたしが媚薬にしてみる……！'],
+    texts: ['ふみっ♡', 'こぼれた♡', 'これ、薬になるかな？', 'もうひと踏み♡', '練習、練習♡', 'ぐりっ♡'],
+    finish: 'こぼれたのぜんぶ、練習の材料になっちゃった♡',
+    chant: ['ふみふみ♡', 'こぼして♡', 'もう一回、練習♡'],
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.7 }, M('soleImp.loose', 30), M('traineeSuccubus.conf', 20), W('foot')],
     mark: '踏みこぼし癖',
     event: {
       title: 'こぼれた自分の上で',
-      see: '「見て、床。ぜんぶ、きみの経験値だよ」',
-      tease: ['こぼれた雫の上に押し倒され、足の裏でほぐされる', '「媚薬になった自分の経験値、しみてくるでしょ？」', '「ほら、もっとこぼして……ここで出しちゃえ♡」'],
-      peak: '「「自分の雫の上で、ぴゅっ♡」」',
-      after: '「こぼれ癖、ついちゃったね♡」',
+      see: '「見て、草の上……きみの、こんなにこぼれてる♡」',
+      tease: ['こぼれた経験値の上で、足の裏に踏まれつづける', '「見習いのわたしでも、ちゃんと搾れた……♡」', '「最後は、いっしょに踏んであげよ？」'],
+      peak: '「「ふみっ……ぴゅっ♡」」',
+      after: '「実習の記録に、書いておくね♡」',
       fx: [{ do: 'spill', n: 4 }, W('spillHabit', 100)]
     }
   }),
   P({
-    id: 'spillPick', members: ['thiefChan', 'nekoMaid'], name: 'こぼれ拾い', attr: 'hand', shapes: ['star', 'heart'],
+    id: 'spillPick', guest: 'dungeon', members: ['thiefChan', 'nekoMaid'], name: 'こぼれ拾い', attr: 'hand', shapes: ['star', 'heart'], show: 'spillPick',
     ai: 'wave', climax: false, syn: ['hunt', 'taste'],
     intro: ['ちょっと揺すったら、ほら、こぼれた♡', 'にゃ！ 拾うの、得意にゃ♡'],
     texts: ['すりっ♡', 'ぽろっ♡', 'もーらい♡', 'にゃっ♡', 'これも♡', 'ごちそうさまにゃ♡'],
@@ -463,7 +448,7 @@ export const GIRL_COMBOS = [
     fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.5, piece: true }, { do: 'pick', range: 4 }, W('hand', 21)]
   }),
   P({
-    id: 'drunkDance', members: ['meltBunny', 'fallenDancer'], name: 'とろけの舞でばらまく', attr: 'hip', shapes: ['star', 'bubble'],
+    id: 'drunkDance', guest: 'district', members: ['meltBunny', 'fallenDancer'], name: 'とろけの舞でばらまく', attr: 'hip', shapes: ['star', 'bubble'], show: 'drunkDance',
     ai: 'bait', climax: false, syn: ['gaze', 'breath'],
     intro: ['とろ～ん……いっしょに踊ろ？', 'とろけたまま、腰を振って♡'],
     texts: ['くるっ♡', 'とろ～♡', 'こぼれてる♡', 'ふりふり♡', 'ゆらゆら♡', 'ばらまいちゃえ♡'],
@@ -472,30 +457,12 @@ export const GIRL_COMBOS = [
     fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.5 }, M('meltBunny.melt', 30), M('fallenDancer.fever', 30), W('hip', 21)]
   }),
   P({
-    id: 'tinyAll', members: ['shrinkWitch', 'soleImp'], name: '小さな体から、ぜんぶ', attr: 'foot', shapes: ['heart', 'dot'],
-    ai: 'herd', climax: true, syn: ['taste', 'pincer'],
-    intro: ['ちっちゃくなぁれ♡', 'ちっちゃいと、足で全部ふめちゃう♡'],
-    texts: ['ふみっ♡', 'ぽろっ♡', 'ちっちゃ♡', 'にゅっこ♡', '技もこぼれた♡', 'ぜーんぶ♡'],
-    finish: '小さな体から、ぜんぶこぼれちゃう♡',
-    chant: ['ふみっ♡', 'ちっちゃくなぁれ♡', 'ぜんぶ出して♡'],
-    fx: [{ at: 'start', do: 'shrink', turns: 6 }, { at: 'hit', do: 'spill', n: 1, chance: 0.6, piece: true }, W('foot')],
-    mark: '小さくこぼす癖',
-    event: {
-      title: 'ぜんぶ、こぼれる',
-      see: '「足の裏で、ころころ転がしてあげる♡」',
-      tease: ['小さな体を、足の裏でころころ転がされる', '「ほら、技も、ウェブも、こぼれてるよ」', '「もう、からっぽになっちゃえ♡」'],
-      peak: '「「ぜーんぶ、ぴゅっ♡」」',
-      after: '「床がきらきら。……ぜんぶ、きみのだったんだよ？」',
-      fx: [{ do: 'spill', n: 5, piece: true, web: true }, W('spillHabit', 100)]
-    }
-  }),
-  P({
-    id: 'gooSwallow', members: ['gooGirl', 'hipThief'], name: 'こぼれを飲み込む', attr: 'mouth', shapes: ['bubble', 'star'],
+    id: 'gooSwallow', members: ['gooGirl', 'pirate'], name: 'こぼれを飲み込む', attr: 'mouth', shapes: ['bubble', 'star'], show: 'gooSwallow',
     ai: 'ambush', climax: false, syn: ['hunt', 'soak'],
-    intro: ['お尻でゆすって、こぼしちゃお♡', '……こぼれたの、ぜんぶ、飲む'],
-    texts: ['ゆさゆさ♡', 'こくん……', 'ぽろっ♡', 'ごくん', 'もっと♡', '……おいしい'],
-    finish: 'こぼれた技は、もう粘液の中……♡',
-    chant: ['ゆさゆさ♡', 'こくん', 'もっと♡'],
+    intro: ['……おいで。こぼしたら、ぜんぶ、のむ', 'お宝は、山分けだよ。あたいが半分、粘液ちゃんが半分'],
+    texts: ['ごくっ♡', 'こぼれた♡', 'お宝だ♡', 'のんじゃう', '分け前♡', 'ぷるん……'],
+    finish: 'こぼれたお宝、ぜんぶ、のみこんじゃった♡',
+    chant: ['ごくっ♡', 'こぼして♡', '山分け♡'],
     fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.6, piece: true }, { do: 'swallow', who: 0, range: 5 }, W('mouth', 21)]
   }),
 
@@ -509,20 +476,20 @@ export const GIRL_COMBOS = [
     fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.6, piece: true }, { do: 'pick', range: 5 }, { do: 'gold', pct: 0.1 }, W('bust', 21)]
   }),
   P({
-    id: 'peachRain', members: ['peachGal', 'bigHipBunny'], name: 'お尻の雨', attr: 'hip', shapes: ['heart', 'dot'],
+    id: 'peachRain', guest: 'meadow', members: ['peachGal', 'hipThief'], name: 'お尻の雨', attr: 'hip', shapes: ['heart', 'dot'], show: 'peachRain',
     ai: 'pincer', climax: true, syn: ['pincer', 'soak'],
-    intro: ['ももの嵐、いっくよ～♡', '大きなお尻も、降ってくるよ♡'],
-    texts: ['ぶるんっ♡', 'どすっ♡', 'ぽろっ♡', 'ふりふり♡', 'こぼれた♡', 'もう一回♡'],
-    finish: 'お尻の雨で、ぜんぶ飛び散っちゃった♡',
-    chant: ['ぶるんっ♡', 'どすっ♡', 'こぼして♡'],
-    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.7 }, M('bigHipBunny.craze', 30), W('hip')],
+    intro: ['ピクニックのおやつは、きみ♡', 'こぼれたのは、ぜんぶ、あたしがもらうね'],
+    texts: ['ぷるん♡', 'ぺちっ♡', 'こぼれた♡', 'もーらい♡', 'お尻の雨だよ', 'ぴちゃっ♡'],
+    finish: 'お尻の雨で、びしょびしょ……こぼれたのは、盗んだよ♡',
+    chant: ['ぷるんっ♡', 'ぺちぺち♡', 'こぼして、こぼして♡'],
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.7 }, M('peachGal.melt', 30), { do: 'pick', range: 5 }, W('hip')],
     mark: 'お尻の雨に打たれる癖',
     event: {
       title: 'お尻の雨の下で',
-      see: '「前からももが、後ろから大きなお尻が……降ってくるよ♡」',
-      tease: ['前後から、お尻がかわるがわる落ちてくる', '「落ちるたびに、ぽろぽろこぼれてる♡」', '「床、きみの経験値で水たまりだね」'],
-      peak: '「「お尻の雨で、ぴゅっ♡」」',
-      after: '「こぼれた分は、二人で山分け♡」',
+      see: '「空、見えないね……お尻でいっぱい♡」',
+      tease: ['ももちゃんのお尻が、顔の上で、ぷるんと弾む', '「こぼれたのは、ぜんぶあたしのポケットへ♡」', '「ほら、最後の一滴まで、降らせて？」'],
+      peak: '「「お尻の雨の下で、ぴゅっ♡」」',
+      after: '「次のピクニックも、来てね♡ ……おやつとして」',
       fx: [{ do: 'spill', n: 5, piece: true }, { do: 'pick', range: 6 }, W('hip', 21)]
     }
   }),
@@ -536,39 +503,21 @@ export const GIRL_COMBOS = [
     fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.6, piece: true }, { do: 'swallow', who: 1, range: 4 }, ST('charmed', 2), W('hand', 21)]
   }),
   P({
-    id: 'pafuBottle', members: ['bustOnee', 'witchSuccubus'], name: 'ぱふぱふの搾り瓶', attr: 'bust', shapes: ['heart', 'bubble'],
+    id: 'pafuBottle', members: ['rainOnee', 'witchSuccubus'], name: 'ぱふぱふの搾り瓶', attr: 'bust', shapes: ['heart', 'drop'], show: 'pafuBottle',
     ai: 'guard', climax: true, syn: ['breath', 'taste'],
-    intro: ['よしよし、胸の中においで♡', 'その胸の中で、搾り瓶にしてあげる♡'],
-    texts: ['ぱふっ♡', 'ぎゅっ♡', 'とろっ♡', 'こぼれた♡', '媚薬♡', 'もっと♡'],
-    finish: '胸の谷間から、とろとろこぼれちゃう♡',
-    chant: ['ぱふっ♡', 'ぎゅっ♡', 'こぼして♡'],
+    intro: ['雨、やむまで……ここで、ぱふぱふしてよっか', 'しずくは、瓶にいただくわ♡'],
+    texts: ['ぱふっ♡', 'ぽたっ♡', '雨音、聞こえる？', 'ひとしずく♡', 'まだ、やまないね', 'ぽたぽた♡'],
+    finish: '雨やどりのあいだに、瓶がいっぱい♡',
+    chant: ['ぱふっ♡', 'ぽたっ♡', '雨、やまないね♡'],
     fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.6 }, W('bust'), ST('dependent', 3)],
     mark: '胸の搾り瓶癖',
     event: {
-      title: '四つの胸の搾り瓶',
-      see: '「前も後ろも、胸。……どこにも逃げられないわね♡」',
-      tease: ['やわらかな胸に挟まれ、ゆっくり搾られる', '「こぼれた雫は、ぜんぶ媚薬にしてあげる」', '「よしよし……ぜんぶ出していいのよ」'],
-      peak: '「「胸の中で、ぴゅっ♡」」',
-      after: '「こぼれた分は、媚薬の瓶にしまっておくわね♡」',
+      title: '軒下の搾り瓶',
+      see: '「雨の音で、声、聞こえないから……いいよ？」',
+      tease: ['軒下で、雨宿りのお姉さんの胸に顔をうずめる', '「しずく、ひとつも落とさないでね？」……ウィッチサキュバスが、瓶をかまえる', '「ほら、雨といっしょに♡」'],
+      peak: '「「ぽたっ……ぴゅっ♡」」',
+      after: '「この瓶、きみの名前、書いておくね♡」',
       fx: [{ do: 'spill', n: 4 }, W('bust', 21), W('spillHabit', 100)]
-    }
-  }),
-  P({
-    id: 'meltShrink', members: ['meltBunny', 'shrinkWitch'], name: 'とろけて、小さくこぼす', attr: 'hip', shapes: ['bubble', 'dot'],
-    ai: 'herd', climax: true, syn: ['breath', 'taste'],
-    intro: ['とろ～ん……座らせて？', '小さくおなりなさい。座りやすいように'],
-    texts: ['とろ～♡', 'ぺたん♡', 'ちっちゃ♡', 'ぽろっ♡', 'あつい？', 'こぼれてる♡'],
-    finish: '小さな椅子から、ぜんぶとろけて出ちゃう♡',
-    chant: ['とろ～♡', 'ちっちゃ♡', 'こぼして♡'],
-    fx: [{ at: 'start', do: 'shrink', turns: 5 }, { at: 'hit', do: 'spill', n: 1, chance: 0.6 }, M('meltBunny.melt', 30), W('hip')],
-    mark: '小さな椅子癖',
-    event: {
-      title: '小さな椅子',
-      see: '「ちょうどいい大きさ。……座るわよ」',
-      tease: ['小さくされた体の上に、熱いお尻が二つ', '「あつい？ とろけちゃう？」', '「ほら、座られるたびに、こぼれてる」'],
-      peak: '「「お尻の下で、とろっ♡」」',
-      after: '「いい椅子ね。また座ってあげる」',
-      fx: [{ do: 'spill', n: 4, piece: true }, M('meltBunny.melt', 60), W('spillHabit', 100)]
     }
   }),
   P({
@@ -583,7 +532,7 @@ export const GIRL_COMBOS = [
   // ================= 3 人組 =================
   P({
     id: 'heartNet', members: ['pleadBunny', 'loveBunny', 'pamperOnee'], name: 'ハートの包囲網', attr: 'bust', shapes: ['heart', 'heartLine'],
-    ai: 'pincer', climax: true, syn: ['pincer', 'breath'],
+    ai: 'surround', climax: true, syn: ['pincer', 'breath'],
     intro: ['お願い、ここにいて？', 'すき♡', 'わたしたちだけで、いいでしょう？'],
     texts: ['お願い♡', 'すき♡', 'よしよし♡', 'ずっと♡', 'いい子♡', 'わたしたちの♡', '離さない♡'],
     finish: '三人の檻の中で、ずっと♡',
@@ -600,21 +549,21 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'bustSea', members: ['bustOnee', 'bustSuccubus', 'sexyBunny'], name: 'おっぱいの海', attr: 'bust', shapes: ['heart', 'bubble'],
-    ai: 'pincer', climax: true, syn: ['soft', 'power'],
-    intro: ['前から♡', '後ろから♡', '正面からは、ビームですわ'],
-    texts: ['むにゅ♡', 'ぱふっ♡', 'ビーム♡', '溺れる？', 'まだまだ♡', 'おっぱいの海♡', '沈んで♡'],
-    finish: 'おっぱいの海に、沈んじゃった♡',
-    chant: ['ぱふっ♡', 'むにゅ♡', 'ビーム♡'],
-    fx: [M('bustSuccubus.addict', 50), W('bust', 21), ST('limp', 4)],
+    id: 'bustSea', members: ['bustOnee', 'milkMama', 'sexyBunny'], name: 'おっぱいの海', attr: 'bust', shapes: ['heart', 'bubble'], show: 'bustSea',
+    ai: 'surround', climax: true, syn: ['soft', 'power'],
+    intro: ['右から、ぱふっ♡', '左から、ミルクの香り……♡', 'まんなかで、溺れちゃえ♡'],
+    texts: ['むにゅ♡', 'ぱふっ♡', 'ミルク、飲む？', '溺れちゃえ♡', 'ぎゅー♡', '息つぎ、させてあげない♡'],
+    finish: '三つのおっぱいの海で、溺れちゃったね♡',
+    chant: ['せーの、ぱふっ♡', 'ぎゅ～っ♡', '波が来るよ♡'],
+    fx: [M('bustOnee.amae', 30), W('bust', 21), ST('limp', 4)],
     mark: 'おっぱいの海の癖',
     event: {
       title: 'おっぱいに溺れる',
-      see: '「もう息継ぎもできないのね。……いい子」',
-      tease: ['前も後ろも上も、胸、胸、胸', '「ビームを浴びながら、谷間で溺れなさい」', '「ほら、おっぱいの海の底で……出して♡」'],
-      peak: '「「「おっぱいで、ぴゅっ♡」」」',
-      after: '「もう、陸には戻れませんわね」',
-      fx: [M('bustSuccubus.addict', 100), W('bustSlave', 14)]
+      see: '「顔、どこにあるか、わからないね♡」',
+      tease: ['六つのふくらみに、四方から呑みこまれる', '「ミルク、飲みながら、出しちゃう？」', '「溺れて、しずんで……ほら、底まで♡」'],
+      peak: '「「「おっぱいの海で、ぴゅっ♡」」」',
+      after: '「牧場に来るたびに、溺れにきてね♡」',
+      fx: [M('bustOnee.amae', 100), W('bustSlave', 14)]
     }
   }),
   P({
@@ -628,7 +577,7 @@ export const GIRL_COMBOS = [
   }),
   P({
     id: 'footTrio', members: ['soleImp', 'thighBunny', 'jitoMaid'], name: '足の三重奏', attr: 'foot', shapes: ['heart', 'ribbon'],
-    ai: 'herd', climax: true, syn: ['hunt', 'power'],
+    ai: 'surround', climax: true, syn: ['hunt', 'power'],
     intro: ['転んじゃえ♡', '太ももで、はさんで♡', '踏んで差し上げます。記録しながら'],
     texts: ['ふみっ♡', 'むちっ♡', '記録♡', 'にゅっこ♡', 'ぐりぐり♡', '見ておりますよ', 'ぎゅっ♡'],
     finish: '三人の足で、ぜんぶほぐれました',
@@ -645,26 +594,26 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'hipWall', members: ['peachGal', 'bigHipBunny', 'hipOnee'], name: 'お尻の壁', attr: 'hip', shapes: ['heart', 'star'],
-    ai: 'herd', climax: true, syn: ['pincer', 'guard'],
-    intro: ['いい匂いでしょ～♡', 'どすん♡', '逃げ道は、お尻でふさいだわ'],
-    texts: ['むぎゅ♡', 'どすん♡', 'くんくん♡', 'ぐりぐり♡', 'お尻の部屋♡', '出口なし♡', 'ぺちゃんこ♡'],
-    finish: 'お尻の部屋に、閉じこめちゃった♡',
-    chant: ['むぎゅ♡', 'どすん♡', 'ぐりぐり♡'],
-    fx: [{ at: 'start', do: 'status', id: 'charmed', turns: 2 }, W('hip', 21), M('peachGal.melt', 30), M('bigHipBunny.craze', 30)],
+    id: 'hipWall', guest: 'meadow', members: ['peachGal', 'hipOnee', 'hipThief'], name: 'お尻の壁', attr: 'hip', shapes: ['heart', 'star'], show: 'hipWall',
+    ai: 'crowd', climax: true, syn: ['pincer', 'guard'],
+    intro: ['こっちも、お尻♡', 'こっちも、お尻♡', 'はい、お尻の部屋のできあがり♡'],
+    texts: ['むぎゅ♡', 'ぐいっ♡', 'どっち向いても、お尻♡', 'ぷるん♡', '逃げ道、ないね', 'ぐりぐり♡'],
+    finish: 'お尻の壁の中で、ぺちゃんこ♡',
+    chant: ['むぎゅ～♡', 'ぐいぐい♡', 'せまくしちゃお♡'],
+    fx: [{ at: 'start', do: 'status', id: 'charmed', turns: 2 }, W('hip', 21), M('peachGal.melt', 30)],
     mark: 'お尻の部屋の癖',
     event: {
       title: 'お尻の部屋',
-      see: '「三方ぜんぶ、お尻。……どこ向いても、お尻だよ♡」',
-      tease: ['三つのお尻に、四方をふさがれる', '「甘い匂い、熱さ、重さ……ぜんぶ感じて」', '「ほら、お尻の部屋の中で出しちゃえ♡」'],
-      peak: '「「「お尻で、ぴゅっ♡」」」',
-      after: '「また、お尻の部屋に遊びにきてね♡」',
+      see: '「三人ぶんのお尻で、お部屋になっちゃった♡」',
+      tease: ['三つのお尻が、すきまなく押しよせる', '「どこに顔、うずめたい？」', '「ぜんぶに、だよね♡」'],
+      peak: '「「「お尻の部屋で、ぴゅっ♡」」」',
+      after: '「また、閉じこめてあげる♡」',
       fx: [W('hip', 21)]
     }
   }),
   P({
     id: 'whisperChoir', members: ['twinAngel', 'twinDevil', 'pinkBreathImp'], name: 'ささやきの合唱', attr: 'mouth', shapes: ['lips', 'bubble'],
-    ai: 'pincer', climax: true, syn: ['breath', 'pincer'],
+    ai: 'surround', climax: true, syn: ['breath', 'pincer'],
     intro: ['右は、わたし♡', '左は、わたし♡', 'まんなかは、吐息♡'],
     texts: ['ふぅ～♡', 'ないしょ♡', 'はぁ～♡', 'いい子♡', 'ばーか♡', '聞こえる？', 'ちゅぷ♡'],
     finish: '三人の声しか、聞こえないね♡',
@@ -681,25 +630,25 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'tinyToy', members: ['shrinkWitch', 'clingBunny', 'plumpGal'], name: '小さな玩具', attr: 'bust', shapes: ['heart', 'star'],
-    ai: 'pincer', climax: true, syn: ['gaze', 'soft'],
-    intro: ['ちっちゃくなぁれ♡', 'つかまえた！', 'あたしは見てる～♡'],
-    texts: ['ちっちゃ♡', 'ぎゅ～♡', '見てるよ～♡', 'ぽろっ♡', 'こぼれた♡', 'おもちゃ♡', 'かわいい♡'],
-    finish: '小さな玩具から、ぽろぽろ♡',
-    chant: ['ぎゅ～♡', '見てる♡', 'こぼして♡'],
+    id: 'tinyToy', members: ['shrinkWitch', 'prefect', 'copyImp'], name: '小さな玩具', attr: 'bust', shapes: ['heart', 'star'], show: 'tinyToy',
+    ai: 'surround', climax: true, syn: ['gaze', 'soft'],
+    intro: ['ちっちゃくなぁれ♡', '校内に、おもちゃの持ちこみは禁止です。……没収します', 'じゃあ、まねっこ♡ 没収でーす♡'],
+    texts: ['つんつん♡', 'ちっさ♡', 'こぼれた～', 'まねっこ♡', '没収です', 'ぽろぽろ♡'],
+    finish: '没収された玩具、いっぱいこぼして、遊ばれちゃった♡',
+    chant: ['つんつん♡', 'ちっちゃくなぁれ♡', 'まねっこ♡'],
     fx: [{ at: 'start', do: 'shrink', turns: 8 }, { at: 'hit', do: 'spill', n: 1, chance: 0.6, piece: true }, W('gaze'), W('bust', 7)],
     mark: '玩具にされ癖',
     event: {
       title: '玩具のまま',
-      see: '「ちっちゃい玩具、三人で遊ぼ♡」',
-      tease: ['小さな体を、胸の谷間でもみくちゃにされる', '「あ、こぼれた！ ……ほらまた」', '「見ててあげるから、ぜんぶ出しちゃえ～♡」'],
-      peak: '「「「ちっちゃいのに、いっぱい♡」」」',
-      after: '「床、玩具の中身でいっぱいだね」',
+      see: '「休み時間は、まだまだあるよ？」',
+      tease: ['風紀委員室の机の上で、三人に囲まれて、指先でころがされる', '「没収品は、きちんと調べないと。……ここも、ここも」……風紀委員長が、ペンの先でつつく', '「まねっこ、まねっこ♡ ……つんつん」'],
+      peak: '「「「おもちゃから、ぴゅっ♡」」」',
+      after: '「返してほしければ、明日も風紀委員室へ来なさい」',
       fx: [{ do: 'spill', n: 6, piece: true, web: true }]
     }
   }),
   P({
-    id: 'pamperHell', members: ['sweetOnee', 'pamperOnee', 'meltBunny'], name: '甘やかし地獄', attr: 'hand', shapes: ['bubble', 'heart'],
+    id: 'pamperHell', guest: 'district', members: ['sweetOnee', 'pamperOnee', 'meltBunny'], name: '甘やかし地獄', attr: 'hand', shapes: ['bubble', 'heart'], show: 'pamperHell',
     ai: 'guard', climax: true, syn: ['mend', 'revive'],
     intro: ['よしよし♡', 'わたしだけに、甘えて', 'とろ～ん……いっしょに、とろけよ♡'],
     texts: ['よしよし♡', 'いい子♡', 'とろ～♡', 'えらいね♡', '甘えて♡', 'もう、大丈夫', 'とろけて♡'],
@@ -717,7 +666,7 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'fallenClergy', members: ['hypnoSister', 'fallenSister', 'fallenDancer'], name: '堕ちた聖職', attr: 'bust', shapes: ['star', 'heartLine'],
+    id: 'fallenClergy', guest: 'dungeon', members: ['hypnoSister', 'fallenSister', 'fallenDancer'], name: '堕ちた聖職', attr: 'bust', shapes: ['star', 'heartLine'], show: 'fallenClergy',
     ai: 'guard', climax: true, syn: ['gaze', 'power'],
     intro: ['ペンダントを見て……', '審判を始めます', '祭壇の上で、踊ってあげる♡'],
     texts: ['ゆらゆら♡', 'さん……', 'ふりふり♡', 'に……', '見て……', 'いち……', '祈りなさい'],
@@ -735,20 +684,20 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'spillParade', members: ['soleImp', 'bigHipBunny', 'hipThief'], name: 'こぼれ祭り', attr: 'hip', shapes: ['heart', 'star'],
+    id: 'spillParade', members: ['soleImp', 'thighBunny', 'hipThief'], name: 'こぼれ祭り', attr: 'foot', shapes: ['heart', 'star'], show: 'spillParade',
     ai: 'herd', climax: true, syn: ['taste', 'hunt'],
-    intro: ['にゅっこにゅっこ♡ お祭り始めよ', '大きなお尻で、どすん♡', 'こぼれたのは、ぜんぶ拾ってあげる♡'],
-    texts: ['にゅっこ♡', 'どすん♡', 'いただき♡', 'ぽろっ♡', 'わっしょい♡', 'まだまだ♡', 'もーらい♡'],
-    finish: 'こぼれ祭り、大盛況♡',
-    chant: ['にゅっこ♡', 'どすん♡', 'わっしょい♡'],
-    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.7, piece: true }, { do: 'pick', range: 6 }, M('soleImp.loose', 30), W('hip'), W('foot')],
+    intro: ['わっしょい♡ 踏んで、こぼして', '太ももで、はさんで、しぼって♡', 'こぼれたのは、ぜんぶ拾うよ～♡'],
+    texts: ['わっしょい♡', 'ふみっ♡', 'むちっ♡', 'こぼれた♡', 'もーらい♡', 'お祭りだよ♡'],
+    finish: 'こぼれ祭り、大成功♡',
+    chant: ['わっしょい♡', 'こぼして♡', 'もーらい♡'],
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.7, piece: true }, { do: 'pick', range: 6 }, M('soleImp.loose', 30), W('foot'), W('hip', 7)],
     mark: 'こぼれ祭りの神輿癖',
     event: {
       title: 'こぼれ祭り',
-      see: '「お祭りだよ♡ 主役は、こぼれるきみ」',
-      tease: ['足の裏でほぐされ、大きなお尻で押し出され', 'こぼれたそばから、拾われていく', '「わっしょい♡ まだまだ出るよね？」'],
-      peak: '「「「わっしょい、ぴゅっ♡」」」',
-      after: '「お祭り、また来年も……ううん、次の階でもね♡」',
+      see: '「神輿は、きみ♡ わっしょい、わっしょい」',
+      tease: ['足の裏と太ももに、かわるがわる搾られる', '「ほら、こぼれた。拾っちゃお♡」', '「最後は、いちばん大きいの、こぼそうね♡」'],
+      peak: '「「「わっしょい……ぴゅっ♡」」」',
+      after: '「お祭りの売り上げ、ぜんぶ、わたしたちの♡」',
       fx: [{ do: 'spill', n: 6, piece: true, web: true }, { do: 'pick', range: 8 }, W('spillHabit', 100)]
     }
   }),
@@ -762,20 +711,20 @@ export const GIRL_COMBOS = [
     fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.6, piece: true }, { do: 'swallow', who: 1, range: 5 }, { do: 'gold', pct: 0.15 }, W('bust', 21), W('hand', 14)]
   }),
   P({
-    id: 'expFeast', members: ['witchSuccubus', 'soleImp', 'gooGirl'], name: '経験値の宴', attr: 'foot', shapes: ['heart', 'bubble'],
+    id: 'expFeast', members: ['witchSuccubus', 'glassSaint', 'gooGirl'], name: '経験値の宴', attr: 'bust', shapes: ['heart', 'bubble'], show: 'expFeast',
     ai: 'ambush', climax: true, syn: ['taste', 'soak'],
-    intro: ['宴の始まりよ♡', 'にゅっこにゅっこ♡ こぼしちゃえ', '……こぼれたのは、わたしが飲む'],
-    texts: ['にゅっこ♡', 'ぽたっ♡', 'れろぉ……', 'こくん', 'こぼれた♡', '媚薬♡', 'ごくん'],
-    finish: 'こぼれた経験値で、宴の始まり♡',
-    chant: ['にゅっこ♡', 'れろぉ♡', 'こくん'],
-    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.6, piece: true }, W('foot')],
+    intro: ['研究室へ、ようこそ。……実験台さん', 'こぼれたものは、わたくしのスライムが', '……のむ'],
+    texts: ['ぽたっ♡', 'こぼれた♡', 'じゅるっ', '実験、成功♡', 'もっと、こぼして', 'ごくっ'],
+    finish: 'こぼれたぜんぶ、三人で、いただきました♡',
+    chant: ['かんぱい♡', 'こぼして♡', 'ごくっ♡'],
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.6, piece: true }, W('bust')],
     mark: '宴の盃癖',
     event: {
       title: 'こぼれた全部を、三人で',
-      see: '「床いっぱいのごちそう。……さあ、三人でいただきましょう」',
-      tease: ['足の裏でほぐされ、経験値がとめどなくこぼれる', 'こぼれた雫は媚薬に変わり、粘液がそれを飲み込んでいく', '「最後の一滴まで、こぼしなさい♡」'],
-      peak: '「「「かんぱい♡」」」',
-      after: '「ごちそうさま。……また、宴を開きましょう」',
+      see: '「さあ、宴の始まりよ。盃は……きみ♡」',
+      tease: ['魔法陣の上で、こぼれた経験値がスライムに吸いこまれていく', '「わたくしの苗床にも、少し分けてくださる？」', '「……ぜんぶ、のむ」'],
+      peak: '「「「かんぱい……ぴゅっ♡」」」',
+      after: '「次の宴も、盃になってね♡」',
       fx: [{ do: 'spill', n: 6, piece: true, web: true }, { do: 'swallow', who: 2, range: 5 }, { do: 'web', who: 0, points: 60 }, W('spillHabit', 100)]
     }
   }),
@@ -974,7 +923,7 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'twoMamas', members: ['milkMama', 'pamperOnee'], name: 'ふたりのママ', attr: 'bust', shapes: ['heart', 'moon'], show: 'twoMamas',
+    id: 'twoMamas', guest: 'meadow', members: ['milkMama', 'pamperOnee'], name: 'ふたりのママ', attr: 'bust', shapes: ['heart', 'moon'], show: 'twoMamas',
     ai: 'guard', climax: true, syn: ['mend', 'soft'],
     intro: ['ばぶばぶ……ママのところへ、おいで♡', 'だめ、この子はわたしだけの赤ちゃんなんだから'],
     texts: ['ばぶ♡', 'よしよし♡', 'ママよ♡', 'わたしのよ', 'ねんね♡', 'ちいちゃいね', 'どっちのママ？'],
@@ -1157,7 +1106,7 @@ export const GIRL_COMBOS = [
   }),
   P({
     id: 'hornBedtime', members: ['peachHorn', 'violetHorn'], name: '桃と紫の添い寝', attr: 'bust', shapes: ['heart', 'moon'], show: 'hornBedtime',
-    ai: 'pincer', climax: true, syn: ['soft', 'pincer'],
+    ai: 'stalk', climax: true, syn: ['soft', 'pincer'],
     intro: ['おねむの時間だよ♡ ……ベッド、こっち', 'おねえちゃんと、わたしの間にどうぞ'],
     texts: ['よしよし♡', 'ぎゅー♡', '右も♡', '左も♡', 'とろーん♡', 'おやすみ♡', 'まだ起きてる？'],
     finish: '二人の間で、すやすや……そのまま、ぜんぶ出しちゃったね♡',
@@ -1174,7 +1123,7 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'remedialDemo', members: ['seniorWitch', 'dropoutMage'], name: '補習の実演', attr: 'bust', shapes: ['star', 'heart'], show: 'remedialDemo',
+    id: 'remedialDemo', guest: 'brothel', members: ['seniorWitch', 'dropoutMage'], name: '補習の実演', attr: 'bust', shapes: ['star', 'heart'], show: 'remedialDemo',
     ai: 'guard', climax: false, syn: ['guard', 'mend'],
     intro: ['では、実演します。……落ちこぼれさん、よく見ていて', 'は、はいっ！ 先輩の、お手本……！'],
     texts: ['ここが弱点です', 'はい、ここ♡', '失敗しました……！', 'ちっちゃく……なっちゃった', 'よく見て', '復習です♡', 'もう一回♡'],
@@ -1183,7 +1132,7 @@ export const GIRL_COMBOS = [
     fx: [{ at: 'start', do: 'shrink', turns: 4 }, { do: 'web', who: 1, points: 3 }, W('bust'), W('hand', 7), ST('weakExposed', 3)]
   }),
   P({
-    id: 'crestTongue', members: ['crestGal', 'lickOnee'], name: '淫紋と見せなめ', attr: 'mouth', shapes: ['lips', 'heart'], show: 'crestTongue',
+    id: 'crestTongue', guest: 'dungeon', members: ['crestGal', 'lickOnee'], name: '淫紋と見せなめ', attr: 'mouth', shapes: ['lips', 'heart'], show: 'crestTongue',
     ai: 'bait', climax: true, syn: ['gaze', 'breath'],
     intro: ['ね、お腹の淫紋、見て？ ……光ってるでしょ', '見てて。……ほら、ここ、なめたら、どうなると思う？'],
     texts: ['れろ……♡', '光った♡', '想像した？', 'どくん♡', 'もっと見て', 'れろれろ♡', 'また光った♡'],
@@ -1210,7 +1159,7 @@ export const GIRL_COMBOS = [
     fx: [{ do: 'meter', key: 'whiteSucc.vessel', n: 10, max: 30 }, { do: 'web', who: 0, points: 2 }, W('tempt'), ST('weakExposed', 3)]
   }),
   P({
-    id: 'lootTribute', members: ['pirate', 'collarImp'], name: '略奪と上納', attr: 'hand', shapes: ['star', 'heart'], show: 'lootTribute',
+    id: 'lootTribute', guest: 'district', members: ['pirate', 'collarImp'], name: '略奪と上納', attr: 'hand', shapes: ['star', 'heart'], show: 'lootTribute',
     ai: 'wave', climax: false, syn: ['hunt', 'taste'],
     intro: ['いただき♡ ……積み荷、ちょうだい', '首輪、つけよっか。……上納、よろしくね♡'],
     texts: ['いただき♡', 'チャリン♡', '首輪♡', 'もう一枚', 'おすわり♡', 'ぜんぶ、あたいの', '稼いでね♡'],
@@ -1219,8 +1168,8 @@ export const GIRL_COMBOS = [
     fx: [{ do: 'steal', goldPct: 0.12 }, { do: 'gear', who: 1, id: 'petCollar' }, W('hand'), ST('handLed', 3)]
   }),
   P({
-    id: 'secretShelter', members: ['hushCat', 'rainOnee'], name: 'ないしょの雨宿り', attr: 'mouth', shapes: ['drop', 'heart'], show: 'secretShelter',
-    ai: 'ambush', climax: true, syn: ['soak', 'breath'],
+    id: 'secretShelter', guest: 'district', members: ['hushCat', 'rainOnee'], name: 'ないしょの雨宿り', attr: 'mouth', shapes: ['drop', 'heart'], show: 'secretShelter',
+    ai: 'stalk', climax: true, syn: ['soak', 'breath'],
     intro: ['しーっ……みんなには、ないしょ', '雨、やまないね。……入っていきなよ'],
     texts: ['しーっ♡', 'ぽつ、ぽつ', 'ぺろっ♡', '聞こえちゃうよ', '傘の中、せまいね', 'ないしょ♡', '行かないで'],
     finish: '雨の音で、みんなには聞こえなかったね……ないしょ♡',
@@ -1237,7 +1186,7 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'scentQueue', members: ['squatBunny', 'scentBunny'], name: '香りの順番待ち', attr: 'hip', shapes: ['heart', 'bubble'], show: 'scentQueue',
+    id: 'scentQueue', guest: 'brothel', members: ['squatBunny', 'scentBunny'], name: '香りの順番待ち', attr: 'hip', shapes: ['heart', 'bubble'], show: 'scentQueue',
     ai: 'guard', climax: true, syn: ['soft', 'breath'],
     intro: ['はい、次の方どうぞ♡ ……お席は、わたくしの下', '残り香、たっぷり吸ってから、並んでね'],
     texts: ['次の方♡', 'すーっ……', 'ずっしり♡', 'いい匂い？', '順番です', 'もう一周♡', 'まだ並んでますよ'],
@@ -1255,13 +1204,13 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'bellRush', members: ['bellGirl', 'crowdOnee'], name: '鈴の満員電車', attr: 'hip', shapes: ['star', 'heart'], show: 'bellRush',
+    id: 'bellRush', guest: 'district', members: ['bellGirl', 'crowdOnee'], name: '鈴の満員電車', attr: 'hip', shapes: ['star', 'heart'], show: 'bellRush',
     ai: 'herd', climax: false, syn: ['hunt', 'pincer'],
     intro: ['ちりん♡ ……鈴、つけてあげる', 'ごめんね、満員なの。……押さないで？'],
     texts: ['ちりん♡', 'むぎゅっ', '押さないで♡', 'どこにいても、聞こえるよ', 'ぎゅうぎゅう', 'ちりりん♡', '降りられないね'],
     finish: '鈴の音で、みんな集まってきちゃった♡ ……満員だね',
     chant: ['ちりん♡', 'むぎゅっ', 'ぎゅうぎゅう'],
-    fx: [{ do: 'gear', who: 0, id: 'bellCollar' }, { do: 'meter', key: 'bellGirl.bell', n: 1, max: 3 }, { do: 'lure', who: 1 }, W('crowd'), W('hip', 7)]
+    fx: [{ do: 'gear', who: 0, id: 'bellCollar' }, { do: 'meter', key: 'bellGirl.bell', n: 1, max: 3 }, { do: 'lure', who: 1 }, W('crowd'), W('hip', 7), { do: 'trail', turns: 6, n: 1 }]
   }),
   P({
     id: 'hoardCopy', members: ['dragonMiko', 'copyImp'], name: '宝物庫のちゅー', attr: 'bust', shapes: ['star', 'heart'], show: 'hoardCopy',
@@ -1293,7 +1242,7 @@ export const GIRL_COMBOS = [
   }),
   P({
     id: 'castleLords', members: ['clawFiend', 'queenSucc', 'violetHorn'], name: '城の主たちの宴', attr: 'foot', shapes: ['heart', 'star'], show: 'castleLords',
-    ai: 'guard', climax: true, syn: ['guard', 'power'],
+    ai: 'surround', climax: true, syn: ['guard', 'power'],
     intro: ['皆の者、見ておれ', '跪きなさい。……宴の主役よ', 'ふふ、わたしは、上から見てるね'],
     texts: ['献上じゃ', '踏むわよ♡', '見てるよ', 'もっと低く', 'いい顔♡', '宴の主役♡', 'まだ足りぬ'],
     finish: '宴の主役は、玉座の前で、三人の下……ふふ、よく似合う',
@@ -1310,7 +1259,7 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'afterSchool', members: ['seniorWitch', 'prefect', 'dropoutMage'], name: '放課後の居残り', attr: 'hand', shapes: ['card', 'star'], show: 'afterSchool',
+    id: 'afterSchool', guest: 'brothel', members: ['seniorWitch', 'prefect', 'dropoutMage'], name: '放課後の居残り', attr: 'hand', shapes: ['card', 'star'], show: 'afterSchool',
     ai: 'herd', climax: false, syn: ['hunt', 'guard'],
     intro: ['では、居残りの授業を始めます', '違反、三つ。……残りなさい', 'せ、先輩！ 今日こそ、失敗しません……！'],
     texts: ['はい、ここ', '違反♡', '失敗しました……！', '記録しました', '復習です', 'ちっちゃく……', 'まだ終わりませんよ'],
@@ -1350,12 +1299,12 @@ export const GIRL_COMBOS = [
   }),
   P({
     id: 'collarDelivery', members: ['kissDevil', 'collarImp'], name: 'お城からの首輪', attr: 'mouth', shapes: ['lips', 'heart'], show: 'collarDelivery',
-    ai: 'bait', climax: true, invite: 0.5, syn: ['breath', 'hunt'],
+    ai: 'leash', climax: true, invite: 0.5, syn: ['breath', 'hunt'],
     intro: ['ちゅっ♡ ……ねえ、お城から、プレゼントが来てるよ', 'お届けものでーす♡ ……サイズ、ぴったりだと思うよ'],
     texts: ['ちゅっ♡', 'かちっ♡', 'ほら、つけて', 'ちゅ……♡', '似合う♡', 'お城で待ってるって', 'ぺっと♡'],
     finish: 'キスしてるあいだに、首輪、ついちゃったね♡ ……お城で待ってるって',
     chant: ['ちゅっ♡', 'かちっ♡', 'ぺっと♡'],
-    fx: [{ at: 'start', do: 'gear', who: 1, id: 'petCollar' }, W('mouth'), ST('charmed', 2)],
+    fx: [{ at: 'start', do: 'gear', who: 1, id: 'petCollar' }, W('mouth'), ST('charmed', 2), { do: 'leash', who: 1, turns: 8, range: 3, drain: 0.04 }],
     mark: '首輪の口づけ癖',
     event: {
       title: '首輪の試着',
@@ -1396,7 +1345,7 @@ export const GIRL_COMBOS = [
   }),
   P({
     id: 'grassSecret', members: ['soleImp', 'hushCat'], name: '草むらのないしょ', attr: 'foot', shapes: ['paw', 'petal'], show: 'grassSecret',
-    ai: 'ambush', climax: false, invite: 0.5, syn: ['hunt', 'breath'],
+    ai: 'stalk', climax: false, invite: 0.5, syn: ['hunt', 'breath'],
     intro: ['しーっ……草むらの中なら、だれにも見えないよ', 'あしのうら、こっち♡ ……ないしょで、ふみふみしてあげる'],
     texts: ['しーっ♡', 'ふみふみ', 'くちゅ♡', 'ないしょね', 'ぐりぐり♡', '声、がまん', 'にゃ♡'],
     finish: '草むらの中で、ないしょで……もう、くせになっちゃったね♡',
@@ -1411,7 +1360,7 @@ export const GIRL_COMBOS = [
     texts: ['ちゅっ♡', 'ちりん♡', '寄ってって', 'こっちこっち♡', 'ちりりん♡', 'ちゅ♡', 'ごあんない♡'],
     finish: 'キスと鈴に引かれて……お店の奥まで、来ちゃったね♡',
     chant: ['ちゅっ♡', 'ちりん♡', 'ごあんない♡'],
-    fx: [{ at: 'start', do: 'gear', who: 1, id: 'bellCollar' }, { do: 'lure', who: 0 }, W('mouth'), W('tempt', 7), ST('charmed', 2)],
+    fx: [{ at: 'start', do: 'gear', who: 1, id: 'bellCollar' }, { do: 'lure', who: 0 }, W('mouth'), W('tempt', 7), ST('charmed', 2), { do: 'trail', turns: 5, n: 1 }],
     mark: '客引きの鈴癖',
     event: {
       title: '一名さま、ごあんない',
@@ -1433,7 +1382,7 @@ export const GIRL_COMBOS = [
   }),
   P({
     id: 'lastTrain', members: ['clingBunny', 'crowdOnee'], name: '終電の満員', attr: 'bust', shapes: ['heart', 'dot'], show: 'lastTrain',
-    ai: 'herd', climax: true, invite: 0.5, syn: ['pincer', 'soft'],
+    ai: 'crowd', climax: true, invite: 0.5, syn: ['pincer', 'soft'],
     intro: ['きゃっ……揺れるね。……くっついちゃうけど、いい？', '満員だから、しかたないわよね。……ほら、押されちゃう♡'],
     texts: ['ぎゅう♡', 'むにゅ', 'ごめんね♡', '揺れるね', '動けないね', 'もっと奥へ', 'ぎゅうぎゅう♡'],
     finish: '終電の満員で、前も後ろも……降りる駅、過ぎちゃったね♡',
@@ -1452,12 +1401,12 @@ export const GIRL_COMBOS = [
   // ---- 淫魔城（ステージ 5）：城に召し上げられた子 ----
   P({
     id: 'collarHandover', guest: 'meadow', members: ['collarImp', 'tamer'], name: '首輪の引き渡し', attr: 'hand', shapes: ['paw', 'heart'], show: 'collarHandover',
-    ai: 'herd', climax: false, invite: 0.5, syn: ['hunt', 'guard'],
+    ai: 'leash', climax: false, invite: 0.5, syn: ['hunt', 'guard'],
     intro: ['お屋敷から来たトレーナーさんに、引き渡しまーす♡', 'はい、受け取りました。……しつけは、ここからよ'],
     texts: ['おすわり', 'かちっ♡', 'お手', 'いい子', 'ぐいっ♡', 'まて', 'よし♡'],
     finish: '首輪ごと、引き渡されちゃったね。……新しいご主人さまに、ごあいさつ♡',
     chant: ['おすわり', 'かちっ♡', 'よし♡'],
-    fx: [{ at: 'start', do: 'gear', who: 0, id: 'petCollar' }, W('hand'), ST('footTamed', 3), ST('dependent', 3)]
+    fx: [{ at: 'start', do: 'gear', who: 0, id: 'petCollar' }, W('hand'), ST('footTamed', 3), ST('dependent', 3), { do: 'leash', who: 1, turns: 10, range: 3, drain: 0.04 }]
   }),
   P({
     id: 'veiledConfession', guest: 'brothel', members: ['fallingAngel', 'maskedNun'], name: '仮面の告解', attr: 'mouth', shapes: ['cross', 'heart'], show: 'veiledConfession',
@@ -1530,6 +1479,137 @@ export const GIRL_COMBOS = [
       peak: '「「ふたりのものね♡」」',
       after: '「次は、どっちの寝室に来る？」',
       fx: [{ do: 'spill', n: 2 }, W('ear', 21)]
+    }
+  }),
+  // ================= 2026-12-10 改革で足した組（docs/combo-reform.md） =================
+  // 迷宮：牢番の三人（首輪・盗み・キス）／湯けむりの見せなめ（浴場）／本棚の影のないしょ実験（書庫）
+  P({
+    id: 'prisonKeepers', members: ['collarImp', 'thiefChan', 'kissDevil'], name: '牢番の三人', attr: 'mouth', shapes: ['heart', 'star'], show: 'prisonKeepers',
+    ai: 'surround', climax: true, syn: ['pincer', 'hunt'],
+    intro: ['見回りの時間でーす♡ 首輪、つけまーす', '持ち物検査も、しちゃうね♡', '検査のしるし、ちゅっ♡'],
+    texts: ['かちっ♡', 'もーらい♡', 'ちゅっ♡', '動かないの', '牢屋に、ようこそ', 'ぐいっ♡'],
+    finish: '首輪も、お財布も、唇も……ぜんぶ、牢番のもの♡',
+    chant: ['かちっ♡', 'もーらい♡', 'ちゅっ♡'],
+    fx: [{ at: 'start', do: 'leash', who: 0, turns: 8, range: 2, drain: 0.04 }, { do: 'steal', goldPct: 0.05 }, M('kissDevil.mark', 1, 5), M('thiefChan.kamo', 20), W('mouth'), ST('charmed', 2)],
+    mark: '牢番に飼われる癖',
+    event: {
+      title: '牢屋の夜の見回り',
+      see: '「見回りのたびに、ここに来てあげるね♡」',
+      tease: ['首輪の鎖を引かれ、鉄格子に背中をつけさせられる', '「お財布、空っぽ♡ じゃあ、ほかのもので払って？」……シーフちゃんが、胸を押しつける', '「しるし、もうひとつ♡」……キス小悪魔が、首すじに吸いつく'],
+      peak: '「「「見回り、ごくろうさま……ぴゅっ♡」」」',
+      after: '「明日の見回りも、待っててね♡ 首輪は、つけたまま」',
+      fx: [M('kissDevil.mark', 3, 5), W('mouth', 21), { do: 'gold', pct: 0.05 }]
+    }
+  }),
+  P({
+    id: 'bathLick', members: ['sweetOnee', 'lickOnee'], name: '湯けむりの見せなめ', attr: 'mouth', shapes: ['bubble', 'lips'], show: 'bathLick',
+    ai: 'ambush', climax: true, syn: ['soak', 'gaze'],
+    intro: ['のぼせちゃう前に、お姉さんの膝においで♡', '……見てて。この舌で、どこを洗ってあげよっか'],
+    texts: ['よしよし♡', 'れろ……♡', 'ちゃぷ♡', '湯気で、見えにくい？', 'ちゃんと、見て♡', 'あったかいね♡'],
+    finish: '湯けむりの中で、とろとろ……♡',
+    chant: ['ちゃぷ♡', 'れろぉ♡', 'よしよし♡'],
+    fx: [{ at: 'start', do: 'status', id: 'dreamFog', turns: 3 }, M('sweetOnee.relief', 30), W('mouth'), W('gaze', 7), ST('limp', 3)],
+    mark: '湯けむりの見せなめ癖',
+    event: {
+      title: 'のぼせるまで',
+      see: '「顔、真っ赤……お湯のせい？ それとも、舌のせい？」',
+      tease: ['湯船のふちで、甘やかしお姉さんに膝まくらされる', '「ほら、見て。……次は、ここ」……見せなめのお姉さんが、舌をゆっくり動かす', '「がまんしないで、いいのよ♡」'],
+      peak: '「「湯けむりの中で、ぴゅっ♡」」',
+      after: '「湯冷めしないように、また来てね♡」',
+      fx: [W('mouth', 21), M('sweetOnee.relief', 60)]
+    }
+  }),
+  P({
+    id: 'bookWhisper', members: ['twinDevil', 'dropoutMage'], name: '本棚の影のないしょ実験', attr: 'mouth', shapes: ['heartLine', 'star'], show: 'bookWhisper',
+    ai: 'stalk', climax: false, syn: ['breath', 'gaze'],
+    intro: ['しーっ……本棚の影で、実験しよ', 'えっと、この呪文……ちゃんと効くかな……？'],
+    texts: ['ひそひそ♡', 'あれ？ 効いた？', 'いじわるしちゃお', 'ふーっ♡', '実験台さん♡', 'もう一回♡'],
+    finish: '実験、大成功……♡ 記録、とっとくね',
+    chant: ['ひそひそ♡', 'えいっ♡', 'もう一回♡'],
+    fx: [{ at: 'start', do: 'blind', turns: 3 }, M('twinAngel.train', 20), W('ear'), W('tempt', 7), ST('dreamFog', 4)]
+  }),
+  // 草原：花畑のかくれんぼ（香り＋ないしょ）／牧場の品評会（鈴・ミルク・しつけ）
+  P({
+    id: 'flowerHide', members: ['scentBunny', 'hushCat'], name: '花畑のかくれんぼ', attr: 'mouth', shapes: ['bubble', 'heart'], show: 'flowerHide',
+    ai: 'stalk', climax: false, syn: ['breath', 'hunt'],
+    intro: ['いい匂い、するでしょ？ ……どこにいるか、わかる？', 'しーっ……後ろだよ'],
+    texts: ['くんくん♡', 'しーっ♡', 'みーつけた', 'いい匂い♡', 'ふりむいちゃ、だめ', 'ちゅっ♡'],
+    finish: '花の匂いのする方へ、ついてきちゃったね♡',
+    chant: ['くんくん♡', 'しーっ♡', 'みーつけた♡'],
+    fx: [{ do: 'trail', turns: 6, n: 1 }, W('tempt'), W('ear', 7), ST('dreamFog', 4)]
+  }),
+  P({
+    id: 'pastureShow', members: ['bellGirl', 'milkMama', 'tamer'], name: '牧場の品評会', attr: 'bust', shapes: ['heart', 'star'], show: 'pastureShow',
+    ai: 'surround', climax: true, syn: ['soft', 'power'],
+    intro: ['ちりん♡ 品評会、はじまるよ～', 'まずは、ミルクで、いいこいいこ♡', 'はい、おすわり。……いいこ'],
+    texts: ['ちりん♡', 'ごくごく♡', 'おすわり', 'いいこ♡', '一等賞、とれるかな', 'ちりりん♡'],
+    finish: '品評会、一等賞♡ ……首に、リボンつけてあげる',
+    chant: ['ちりん♡', 'いいこ♡', 'おすわり♡'],
+    fx: [{ at: 'start', do: 'leash', who: 2, turns: 8, range: 3, drain: 0.04 }, { do: 'shrink', turns: 4 }, W('bust'), ST('dependent', 4)],
+    mark: '品評会の一等賞癖',
+    event: {
+      title: '一等賞の搾りたて',
+      see: '「一等賞の子は、みんなの前で、搾ってもらうの♡」',
+      tease: ['草の上で、トレーナーに首輪の鎖を短く持たれる', '「ミルク、のんで？ ……ほら、ちゅうちゅう♡」', '「ちりん、ちりん♡ ……みんな、見てるよ～」'],
+      peak: '「「「一等賞、搾りたて……ぴゅっ♡」」」',
+      after: '「来年の品評会も、出てね♡」',
+      fx: [W('bust', 21), ST('dependent', 6)]
+    }
+  }),
+  // 屋敷：ねこねこご奉仕（ねこみみメイド＋生意気なネコメイド）
+  P({
+    id: 'catMaids', members: ['nekoMaid', 'brattyMaid'], name: 'ねこねこご奉仕', attr: 'hand', shapes: ['paw', 'heart'], show: 'catMaids',
+    ai: 'stalk', climax: false, syn: ['hunt', 'pincer'],
+    intro: ['ご主人さま、お背中……とったにゃ', 'ふん、しかたないから、前はあたしがやってあげる'],
+    texts: ['にゃ♡', 'ふみふみ♡', 'べ、べつに♡', 'ごろごろ♡', 'ご奉仕です', 'ぺろっ♡'],
+    finish: 'ねこ二匹のご奉仕、終わりにゃ♡ ……お代は、あとで',
+    chant: ['にゃ♡', 'ふみふみ♡', 'ごろごろ♡'],
+    fx: [{ do: 'steal', goldPct: 0.04 }, W('hand'), W('tempt', 7), ST('handLed', 4)]
+  }),
+  // 淫魔城：風紀の取り締まり（風紀委員長＋いじめっ子）／竜と爪の狩り（見晴らし台）／淫紋の刻印式（大広間）
+  P({
+    id: 'disciplineCopy', members: ['prefect', 'copyImp'], name: '風紀の取り締まり', attr: 'mouth', shapes: ['card', 'heart'], show: 'disciplineCopy',
+    ai: 'leash', climax: false, syn: ['guard', 'gaze'],
+    intro: ['服装違反です。……指導を始めます', 'ふくそういはんです♡ ……まねっこで、押さえとくね'],
+    texts: ['違反です', 'いはんです♡', '動かない', 'まねっこ♡', '記録しました', 'もう一回'],
+    finish: '指導、終了。……反省文は、体で書きなさい',
+    chant: ['違反です', 'いはんです♡', '反省して♡'],
+    fx: [{ at: 'start', do: 'leash', who: 0, turns: 8, range: 2, drain: 0.05 }, W('gaze'), W('tempt', 7), ST('limp', 3)]
+  }),
+  P({
+    id: 'dragonClaw', members: ['dragonMiko', 'clawFiend'], name: '竜と爪の狩り', attr: 'bust', shapes: ['star', 'heart'], show: 'dragonClaw',
+    ai: 'stalk', climax: true, syn: ['hunt', 'power'],
+    intro: ['見つけた。……宝物は、どこに隠してる？', 'くく……竜が見つけて、わたくしが、爪で引き裂く'],
+    texts: ['がおっ♡', 'つかまえた', 'ぜんぶ、置いていけ', 'ぎりっ♡', '逃げられない', 'いただくわ'],
+    finish: '狩り、おしまい。……獲物は、宝物庫へ',
+    chant: ['がおっ♡', 'つかまえた♡', '逃がさない♡'],
+    fx: [{ at: 'hit', do: 'spill', n: 1, chance: 0.5 }, { do: 'pick', range: 5 }, W('bust'), ST('charmed', 2)],
+    mark: '竜と爪の獲物癖',
+    event: {
+      title: '見晴らし台の獲物',
+      see: '「高いところなら、だれも助けに来ないわ」',
+      tease: ['見晴らし台のふちで、竜娘のはだしに踏みつけられる', '「宝物、ここにもあった♡」……竜娘が、こぼれた経験値を抱きしめる', '「さあ、最後の一滴まで、狩らせて？」……爪の大悪魔が、あごを持ち上げる'],
+      peak: '「「獲物から、ぴゅっ♡」」',
+      after: '「次の狩りでも、見つけてあげる」',
+      fx: [{ do: 'spill', n: 4, piece: true }, { do: 'pick', range: 8 }, W('bust', 21)]
+    }
+  }),
+  P({
+    id: 'crestSeal', members: ['queenSucc', 'crestGal'], name: '淫紋の刻印式', attr: 'foot', shapes: ['heart', 'star'], show: 'crestSeal',
+    ai: 'leash', climax: true, syn: ['power', 'gaze'],
+    intro: ['ひざまずきなさい。……刻印式を始めるわ', 'はーい、女王さまの紋、きざんじゃうね♡ おそろいだよ'],
+    texts: ['ひざまずいて', 'じわっ♡', '光ってきた♡', 'いいこね', 'おそろい♡', 'もっと、濃く'],
+    finish: '刻印、完了。……もう、わたくしのものよ',
+    chant: ['ひざまずいて♡', 'じわっ♡', 'おそろい♡'],
+    fx: [{ at: 'start', do: 'leash', who: 0, turns: 10, range: 3, drain: 0.05 }, { do: 'density', n: 20 }, W('foot'), W('tempt', 7), ST('limp', 3)],
+    mark: '淫紋の刻印癖',
+    event: {
+      title: '刻印の宴',
+      see: '「みんな、見て。……新しい紋が、光るところ」',
+      tease: ['大広間のまんなかで、女王さまの足もとにひざまずかされる', '「ほら、ここ。わたしとおそろいの紋、光ってきた♡」……淫紋ギャルが、下腹をなぞる', '「さあ、紋が完成するまで……出しなさい」'],
+      peak: '「「刻印……ぴゅっ♡」」',
+      after: '「その紋が光るたびに、ここへ戻ってくるのよ」',
+      fx: [{ do: 'density', n: 40 }, W('foot', 21), W('tempt', 14)]
     }
   })
 ];

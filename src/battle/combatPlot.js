@@ -9,6 +9,7 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { combosWith, COMBO_BY_ID2 } from '../data/girlCombos.js';
+import { comboFormsIn } from '../data/comboHome.js';
 import { SCHEME_OF, SCHEMES, STAGE_SCHEME, TRIP_BY_ATTR, CALL_LINES, ARRIVE_LINES, CALL_BROKEN, PLAN_BROKEN, BELL_LINES } from '../data/comboSchemes.js';
 
 const alive = (c, u) => u && u.kind === 'enemy' && u.hp > 0 && c.exp.units.includes(u);
@@ -62,7 +63,6 @@ export const plotMethods = {
     if ((ex.schemeReady ?? 0) > ex.turnCount) return false;
     e.callDone = true;   // 呼ぶか決めるのは、1 人 1 回
     if (Math.random() >= S.callChance) return false;
-    const stage = ENEMIES_BY_ID[e.speciesId]?.stage;
     let best = null;
     for (const E of combosWith(e.speciesId)) {
       if (E.members.length !== 2 || ex.schemeUsed?.[E.id]) continue;
@@ -70,10 +70,9 @@ export const plotMethods = {
       const u = ex.units.find((o) => o.speciesId === mate && alive(this, o) && !o.dormant);
       if (u && chebyshev(u.tx, u.ty, e.tx, e.ty) <= S.callFar) return false;   // 相方はもうそばにいる：呼ばない（相談のほうで）
       if (u) { best = { E, mate, id: u.id }; break; }
-      const M = ENEMIES_BY_ID[mate];
-      const home = ENEMIES_BY_ID[e.speciesId]?.homeStage ?? stage;
-      const sameStage = M?.stage === stage || (M?.homeStage ?? M?.stage) === home;   // 2026-12-10：出るステージを付け替えた子（data/enemies.js の RESTAGE）も、元の仲間は呼べる
-      if (sameStage && (ex.schemeSpawned ?? 0) < S.spawnMax && !best) best = { E, mate, id: null };
+      // 2026-12-10 組み合わせの改革：この階にいない相方を駆けつけさせるのは、このステージでそろう組だけ（data/comboHome.js）
+      const here = comboFormsIn(E, this.save.currentRun?.stageId) && !ENEMIES_BY_ID[mate]?.boss;
+      if (here && (ex.schemeSpawned ?? 0) < S.spawnMax && !best) best = { E, mate, id: null };
     }
     if (!best) return false;
     if (best.id == null && Math.random() >= S.callSpawnChance) return false;
@@ -215,7 +214,7 @@ export const plotMethods = {
     if (target && Math.random() < S.showChance) return 'show';
     const st = STAGE_SCHEME[ENEMIES_BY_ID[E.members[0]]?.stage];
     if (st && Math.random() < (S.stageChance ?? 0.6)) return st;
-    if ((E.ai === 'herd' || E.ai === 'pincer') && Math.random() < S.herdChance) return 'deadEnd';
+    if (['herd', 'pincer', 'crowd'].includes(E.ai) && Math.random() < S.herdChance) return 'deadEnd';
     return 'strike';
   },
 
