@@ -112,7 +112,7 @@ export const plotMethods = {
     const spot = ex.freeNear(e.tx, e.ty);
     if (!spot) return false;
     if (mate) {
-      this.walkUnitTo(mate, spot.x, spot.y, { stepSec: 0.12, maxSec: 1.2 });   // 駆けつける（2026-12-08：前は、隣へパッと現れた）
+      this.walkUnitTo(mate, spot.x, spot.y, { stepSec: 0.16, maxSec: 1.4 });   // 駆けつける（2026-12-08：前は、隣へパッと現れた）
     } else {
       mate = ex.spawnEnemy(c.mate, spot.x, spot.y, e.level);
       if (!mate) return false;

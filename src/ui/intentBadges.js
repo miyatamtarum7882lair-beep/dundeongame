@@ -45,10 +45,47 @@ export const INTENT_STYLE = {
   bell: { label: '鈴をつける', color: '#ffd36b', heart: false }   // 2026-11-30：雫を拾いに行く（combatSpill.spillSeekPlan）
 };
 
+/**
+ * 2026-12-10：マス → 画面。遠近なら、実際のマップのマスの角（dungeonView.tileCorner）から写す（前は、キャラの足もとから平らに T ずつ
+ *   ずらしていて、奥・手前・高い床で、予告のマスが実際のマスとずれていた）。無ければ（平らな絵）、足もとから平らに。
+ *   返す：x, y（マスの真ん中）・s（遠近の大きさ。平らなら 1）・quad(m)：内側へ m だけ縮めた四隅
+ */
+function tileAt(view, o, u, t, T) {
+  if (view.tileCorner) {
+    const L = view.tileLift?.(t.x, t.y) ?? 0;
+    const c = (dx, dy) => view.tileCorner(t.x + dx, t.y + dy, L);
+    const mid = c(0.5, 0.5);
+    const a = c(0, 0.5);
+    const b = c(1, 0.5);
+    const sc = Math.hypot(b.x - a.x, b.y - a.y) / T;
+    return { x: mid.x, y: mid.y, s: sc, quad: (m = 0) => { const k = m / T; return [c(k, k), c(1 - k, k), c(1 - k, 1 - k), c(k, 1 - k)]; } };
+  }
+  const x = o.x + (t.x - u.tx) * T;
+  const y = o.y + (t.y - u.ty) * T - T * 0.5;
+  return { x, y, s: 1, quad: (m = 0) => [{ x: x - T / 2 + m, y: y - T / 2 + m }, { x: x + T / 2 - m, y: y - T / 2 + m }, { x: x + T / 2 - m, y: y + T / 2 - m }, { x: x - T / 2 + m, y: y + T / 2 - m }] };
+}
+/** マスの範囲（x0..x1, y0..y1 のマス。両端を含む）の外枠の四隅 */
+function rangeQuad(view, o, u, x0, y0, x1, y1, T) {
+  if (view.tileCorner) {
+    const L = view.tileLift?.(u.tx, u.ty) ?? 0;
+    return [view.tileCorner(x0, y0, L), view.tileCorner(x1 + 1, y0, L), view.tileCorner(x1 + 1, y1 + 1, L), view.tileCorner(x0, y1 + 1, L)];
+  }
+  const ax = o.x + (x0 - u.tx) * T - T / 2;
+  const ay = o.y + (y0 - u.ty) * T - T;
+  const bx = o.x + (x1 - u.tx) * T + T / 2;
+  const by = o.y + (y1 - u.ty) * T;
+  return [{ x: ax, y: ay }, { x: bx, y: ay }, { x: bx, y: by }, { x: ax, y: by }];
+}
+function quadPath(g, pts) {
+  g.beginPath();
+  pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+  g.closePath();
+}
+
 // 床に出す予告：突進の通り道（矢印）・範囲技の届くマス・挟み撃ちのマス
 function drawGroundTelegraphs(g, view, B, time) {
   const T = B.tile.size;
-  const at = (o, u, t) => ({ x: o.x + (t.x - u.tx) * T, y: o.y + (t.y - u.ty) * T - T * 0.5 });
+  const at = (o, u, t) => tileAt(view, o, u, t, T);
   const beat = 0.5 + 0.5 * Math.sin(time * 5);
   g.save();
   for (const o of view.overlays) {
@@ -62,15 +99,18 @@ function drawGroundTelegraphs(g, view, B, time) {
         const p = at(o, u, t);
         g.globalAlpha = 0.22 + 0.12 * beat;
         g.fillStyle = '#ff7a3c';
-        g.fillRect(p.x - T / 2 + 3, p.y - T / 2 + 3, T - 6, T - 6);
+        quadPath(g, p.quad(3));
+        g.fill();
         const prev = i === 0 ? { x: u.tx, y: u.ty } : tg.tiles[i - 1];
-        const dx = t.x - prev.x;
-        const dy = t.y - prev.y;
+        const pp = at(o, u, prev);
+        const dx = p.x - pp.x;
+        const dy = p.y - pp.y;
         const flow = ((time * 1.6 - i / n) % 1 + 1) % 1;
         g.globalAlpha = 0.5 + 0.5 * flow;
         g.save();
         g.translate(p.x, p.y);
         g.rotate(Math.atan2(dy, dx));
+        g.scale(p.s, p.s);
         g.strokeStyle = '#ffd0b0';
         g.lineWidth = 5;
         g.lineCap = 'round';
@@ -87,16 +127,17 @@ function drawGroundTelegraphs(g, view, B, time) {
         const p = at(o, u, t);
         g.globalAlpha = 0.07 + 0.07 * beat;
         g.fillStyle = '#ffb020';
-        g.fillRect(p.x - T / 2 + 2, p.y - T / 2 + 2, T - 4, T - 4);
+        quadPath(g, p.quad(2));
+        g.fill();
       }
       const r = tg.range ?? 1;
-      const c0 = at(o, u, { x: u.tx - r, y: u.ty - r });
       g.globalAlpha = 0.55 + 0.35 * beat;
       g.strokeStyle = '#ffb020';
       g.lineWidth = 3;
       g.setLineDash([10, 6]);
       g.lineDashOffset = -time * 20;
-      g.strokeRect(c0.x - T / 2 + 1, c0.y - T / 2 + 1, T * (2 * r + 1) - 2, T * (2 * r + 1) - 2);
+      quadPath(g, rangeQuad(view, o, u, u.tx - r, u.ty - r, u.tx + r, u.ty + r, T));
+      g.stroke();
       g.setLineDash([]);
     } else if (tg?.kind === 'area') {
       // 範囲技：届くマスを塗る（縁取り）
@@ -104,11 +145,12 @@ function drawGroundTelegraphs(g, view, B, time) {
         const p = at(o, u, t);
         g.globalAlpha = 0.16 + 0.12 * beat;
         g.fillStyle = '#ff4fa3';
-        g.fillRect(p.x - T / 2 + 2, p.y - T / 2 + 2, T - 4, T - 4);
+        quadPath(g, p.quad(2));
+        g.fill();
         g.globalAlpha = 0.55;
         g.strokeStyle = '#ff9fd0';
         g.lineWidth = 2;
-        g.strokeRect(p.x - T / 2 + 2, p.y - T / 2 + 2, T - 4, T - 4);
+        g.stroke();
       }
     }
     const it = u.intent;
@@ -117,9 +159,10 @@ function drawGroundTelegraphs(g, view, B, time) {
       const p = at(o, u, it.tile);
       g.globalAlpha = 0.3 + 0.2 * beat;
       g.fillStyle = '#ff4fa3';
-      g.fillRect(p.x - T / 2 + 4, p.y - T / 2 + 4, T - 8, T - 8);
+      quadPath(g, p.quad(4));
+      g.fill();
       g.globalAlpha = 0.95;
-      g.font = `900 ${Math.round(T * 0.42)}px ${B.ui.fontFamily}`;
+      g.font = `900 ${Math.round(T * 0.42 * Math.min(1.2, p.s))}px ${B.ui.fontFamily}`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.lineWidth = 4;
@@ -322,28 +365,28 @@ function drawLoanMark(g, o, u, B, scale) {
 }
 
 // 誘いの印：敵の目の前のマス。自分から乗ると、強く食らう
-function drawLureMark(g, o, u, it, B, time, scale) {
+function drawLureMark(g, view, o, u, it, B, time, scale) {
   const T = B.tile.size;
-  const x = o.x + (it.mark.x - u.tx) * T;
-  const y = o.y + (it.mark.y - u.ty) * T - T * 0.5;
+  const tp = tileAt(view, o, u, it.mark, T);   // 2026-12-10：実際のマップのマスに合わせる（遠近で写したマスの四隅）
+  const x = tp.x;
+  const y = tp.y;
+  const ks = Math.min(1.2, tp.s);
   const fin = it.kind === 'finisher';
   const combo = it.kind === 'combo';
   const color = fin ? '#ffd36b' : combo ? '#ff4fa3' : '#ff7ac8';
   const p = 0.5 + 0.5 * Math.sin(time * 5);
   g.save();
-  // 床の輪
-  g.globalAlpha = 0.35 + 0.25 * p;
+  // 床のマス（そのマスの形のまま塗って、点線でふち取る）
+  g.globalAlpha = 0.3 + 0.22 * p;
   g.fillStyle = color;
-  g.beginPath();
-  g.ellipse(x, y + 8, T * 0.42, T * 0.2, 0, 0, Math.PI * 2);
+  quadPath(g, tp.quad(4));
   g.fill();
   g.globalAlpha = 0.9;
   g.strokeStyle = it.volunteered ? '#ffffff' : color;
   g.lineWidth = 2.5;
   g.setLineDash([6, 4]);
   g.lineDashOffset = -time * 20;
-  g.beginPath();
-  g.ellipse(x, y + 8, T * 0.46, T * 0.23, 0, 0, Math.PI * 2);
+  quadPath(g, tp.quad(2));
   g.stroke();
   g.setLineDash([]);
   // 浮かぶハート（必殺技は星つき）
@@ -352,7 +395,7 @@ function drawLureMark(g, o, u, it, B, time, scale) {
   g.shadowColor = color;
   g.shadowBlur = 12;
   g.fillStyle = color;
-  heartPath(g, x, y - 18 - 4 * p, s);
+  heartPath(g, x, y - (14 + 4 * p) * ks, s * ks);
   g.fill();
   g.shadowBlur = 0;
   // ひとこと
@@ -360,9 +403,10 @@ function drawLureMark(g, o, u, it, B, time, scale) {
   g.lineWidth = 3;
   g.strokeStyle = 'rgba(0,0,0,0.85)';
   const t = it.volunteered ? '自分から……♡' : fin ? '乗ると：自分から食らう' : combo ? '乗ると：二人の間に飛び込む' : '乗ると：お尻に飛び込む';
-  g.strokeText(t, x, y + 30);
+  const ty = y + T * 0.5 * ks + 10;   // マスのすぐ下
+  g.strokeText(t, x, ty);
   g.fillStyle = it.volunteered ? '#ffffff' : color;
-  g.fillText(t, x, y + 30);
+  g.fillText(t, x, ty);
   g.restore();
 }
 
@@ -427,7 +471,7 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
     if (!it.label && it.kind === 'bind' && it.skillId && isSpillBind(it.skillId)) base = 'こぼれ拘束';   // 2026-11-29：こぼれ拘束は、名前で
     else if (!it.label && it.skillId && (it.spill || isSpillSkill(it.skillId))) base = `${base}（こぼれ）`;   // こぼれ技（2026-11-29）：経験値・能力がこぼれる
     const text = it.pending ? `${base}（構え）` : base;
-    if (it.mark) drawLureMark(g, o, u, it, B, time, scale);
+    if (it.mark) drawLureMark(g, view, o, u, it, B, time, scale);
     const cx = o.x;
     const cy = o.y - (o.h ?? B.tile.spriteH) - 50 + (o.ly ?? 0) - (u.elite ? 16 : 0);   // 名前の札と一緒に、重ならないようにずらす
     g.save();

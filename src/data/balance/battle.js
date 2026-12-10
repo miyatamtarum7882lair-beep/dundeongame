@@ -848,9 +848,10 @@ export const BATTLE = {
     //     予告のあいだに組の子を breakHits 回叩くと崩れる。企みのあと cooldownTurns は、次の企みを立てない（同じ組は、その階で 1 回だけ）
     //   見せ方：足の子の組は tripChance で転ばせ・屋敷と城の子は stageChance で、お部屋に閉じこめ／踊り場へ追いこみ（data/comboSchemes.js の STAGE_SCHEME）
     //   runTurns：動きだしてから、この番数のうちに決まらなければ、あきらめる。動きだしたら、組の子は 1 番に rushSteps 歩、駆け寄る
+    //   2026-12-10：rushSteps 2 → 1。1 番の歩く見た目（0.12 秒）のうちに 2 マス進んで、速すぎて不自然だった
     scheme: {
       callChance: 0.35, callTurns: 2, callFar: 6, callSpawnChance: 0.6, spawnMax: 2,
-      planChance: 0.5, planRange: 3, heroRange: 8, planTurns: 3, breakHits: 2, cooldownTurns: 10, runTurns: 6, rushSteps: 2,
+      planChance: 0.5, planRange: 3, heroRange: 8, planTurns: 3, breakHits: 2, cooldownTurns: 10, runTurns: 6, rushSteps: 1,
       showChance: 0.6, herdChance: 0.6, tripChance: 0.6, stageChance: 0.6,
       deadEnd: { boost: 1.5, freeMax: 1 },                        // 行き止まり：主人公のまわりの空いた床が freeMax 以下で、組の子が隣にいれば。組み合わせ技 ×boost
       trip: { downTurns: 3, drainMul: 1.5, sitterSteps: 2 },       // 転ばせて座る：倒れて downTurns 番動けない。座りに来る子は 1 番に sitterSteps 歩

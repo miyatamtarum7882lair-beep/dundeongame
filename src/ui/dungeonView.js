@@ -1292,6 +1292,10 @@ export class DungeonView {
     const camYt = camY - Math.round(T / 2);
     persp.tileShift = Math.round(T / 2);
     const cam = { x: camX, y: camYt };
+    // 2026-12-10：マスの角 (X, Y) → 画面（床の高さ lift）。予告のマス（ui/intentBadges.js）を、実際のマップのマスに合わせて描く
+    //   （前は、キャラの足もとから平らに T ずつずらしていて、遠近の奥・手前でマスとずれていた）
+    this.tileCorner = (X, Y, lift = 0) => viewZoom.liftedAt(X * T - camX, Y * T - camY, lift);
+    this.tileLift = (x, y) => (map.height ? liftAt(map, x, y, PC) : 0);
     const p = exp.progress();
     const time = performance.now() / 1000;
     const WH = PC.wallH ?? 110;
@@ -1485,6 +1489,25 @@ export class DungeonView {
         near.add((row + dy) * map.w + Math.ceil(cx) + dx);
       }
     }
+    // 2026-12-10：奥（北）へ進むとき、行く先が見えるように。主人公の前（北の 1〜3 行・左右 1 列）の壁で、うしろに床を隠しているものは、半分透ける。
+    //   本棚の列（DECO.SHELF。崩れた書庫）は、主人公のまわり（左右 3 列・南北 4 行）を、半分透かす（狭い通路が、棚に隠れて見えなかった）
+    const ahead = new Set();
+    for (const [row, list] of rows) for (const d of list) {
+      if (d.unit.kind !== 'hero') continue;
+      const hx = Math.round(d.feet.x / T - 0.5);
+      const isWall = (x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h && map.tiles[y * map.w + x] === TILE.WALL;
+      const isFloor = (x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h && map.tiles[y * map.w + x] !== TILE.WALL;
+      for (let dy = 1; dy <= 3; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const x = hx + dx;
+        const y = row - dy;
+        if (isWall(x, y) && (isFloor(x, y - 1) || isFloor(x, y - 2))) ahead.add(y * map.w + x);
+      }
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -3; dx <= 3; dx++) {
+        const x = hx + dx;
+        const y = row + dy;
+        if (isWall(x, y) && map.deco[y * map.w + x] === DECO.SHELF) ahead.add(y * map.w + x);
+      }
+    }
     const fadeDt = Math.min(0.1, Math.max(0, time - (this.fadeTime ?? time)));
     this.fadeTime = time;
     this.wallFade ??= new Map();
@@ -1501,7 +1524,7 @@ export class DungeonView {
     const wallAlpha = (i) => wallAlpha0(i) * farFade(Math.floor(i / map.w));
     const wallAlpha0 = (i) => {
       if (cellarK > 0.02 && !(map.height && map.height[i] < 0)) return Math.max(0, 1 - cellarK);   // 地下室：上の階の壁は透ける（2026-12-02。下りきると見えない）
-      const target = near.has(i) ? 0.28 : 1;
+      const target = near.has(i) ? 0.28 : ahead.has(i) ? (PC.aheadFade ?? 0.5) : 1;
       let al = this.wallFade.get(i) ?? 1;
       al += (target - al) * Math.min(1, fadeDt * 9);
       if (Math.abs(al - 1) < 0.01 && target === 1) { this.wallFade.delete(i); return 1; }
@@ -1603,12 +1626,13 @@ export class DungeonView {
         if (brothel && !under) { drawBrothelWallPersp(g, map, x, y, T, persp, cam, { time, alpha: wallAlpha(i), dim, WH: (PC.brothelWallH ?? 120) * tallK, grand: Boolean(grand && grand.x === x && grand.y === y), style: castleWallStyle(this._castle, map, x, y) }); continue; }
         if (this._crypt && dk === DECO.HEDGE) { glFlush(); drawRootCurtainPersp(g, map, x, y, T, persp, cam, { alpha: wallAlpha(i), dim, WH: WH * tallK }); continue; }   // 根と蔦の帳（2026-12-10）
         const wb = map.height && map.height[i] < 0 ? map.height[i] * levelH(map, PC) : 0;   // 地下室の中の格子・仕切り
-        if (glWalls && dk !== DECO.BARS && !wb && dk !== DECO.RAIL && drawWallGL(map, x, y, T, persp, cam, { time, dim, shelf: dk === DECO.SHELF, alpha: wallAlpha(i), WH: WH * tallK })) { if (this._crypt) drawCryptPropPersp(g, map, x, y, T, persp, cam, { alpha: wallAlpha(i), dim, time }); continue; }
+        const shelfK = dk === DECO.SHELF ? PC.shelfK ?? 0.6 : 1;   // 2026-12-10：本棚の列は、壁より低く（狭い通路の奥が見えるように）
+        if (glWalls && dk !== DECO.BARS && !wb && dk !== DECO.RAIL && drawWallGL(map, x, y, T, persp, cam, { time, dim, shelf: dk === DECO.SHELF, alpha: wallAlpha(i), WH: WH * tallK * shelfK })) { if (this._crypt) drawCryptPropPersp(g, map, x, y, T, persp, cam, { alpha: wallAlpha(i), dim, time }); continue; }
         glFlush();
         if (dk === DECO.BARS) { g.save(); const al = wallAlpha(i); if (al < 1) g.globalAlpha = al; if (wb && cellarK < 0.5) clipBelowFloor(g, persp, x * T - camX, y * T - camYt, T); drawBarsPersp(g, map, x, y, T, persp, cam, { dim, base: wb }); g.restore(); }
         else if (wb) { g.save(); if (cellarK < 0.5) clipBelowFloor(g, persp, x * T - camX, y * T - camYt, T); drawWallPersp(g, map, x, y, T, { ...persp, ground: (wx, wy, hh = 0) => persp.ground(wx, wy, hh + wb) }, cam, { time, dim, alpha: wallAlpha(i), WH: Math.min(WH, -wb) }); g.restore(); }
         else if (dk === DECO.RAIL) drawRailPersp(g, map, x, y, T, persp, cam, { dim, base: levelAt(map, x, y) > 0 ? levelH(map, PC) : 0 });
-        else { drawWallPersp(g, map, x, y, T, persp, cam, { time, dim, shelf: dk === DECO.SHELF, alpha: wallAlpha(i), WH: WH * tallK }); if (this._crypt) drawCryptPropPersp(g, map, x, y, T, persp, cam, { alpha: wallAlpha(i), dim, time }); }
+        else { drawWallPersp(g, map, x, y, T, persp, cam, { time, dim, shelf: dk === DECO.SHELF, alpha: wallAlpha(i), WH: WH * tallK * shelfK }); if (this._crypt) drawCryptPropPersp(g, map, x, y, T, persp, cam, { alpha: wallAlpha(i), dim, time }); }
       }
       if (brothel) {
         for (let x = xa; x <= xb; x++) {
@@ -2556,6 +2580,7 @@ export class DungeonView {
     const B = this.B;
     // 遠近の見下ろし（2026-12-02。すべてのステージ）。persp.on が false なら、前の傾きの描き方
     {
+      this.tileCorner = null;
       if (B.render.persp?.on && exp.map) { this.drawPersp(g, exp, shake); return; }   // 2026-12-02：どのステージも遠近
       persp.on = false;
       viewZoom.hiddenAt = null;
@@ -3964,7 +3989,7 @@ function drawGirlGlow(g, unit, x, y, run, time, B) {
   if (unit.harvestCrown) drawHarvestCrown(g, x, y, time, B, unit.id);   // 収穫祭の女王
   if (unit.plumpWatching) drawWatchEye(g, x, y, time, B, unit.id);      // むちむちギャルの見物
   if (unit.stanceMark) drawStanceMark(g, unit.stanceMark, x, y, time, B);
-  else if (unit.windupMark && unit.pendingSkill?.skillId === unit.windupMark.skillId) drawStanceMark(g, unit.windupMark, x, y, time, B);   // 強い技の予告
+  // 2026-12-10：強い技の予告（windupMark）は、足もとの赤い輪を出さない（プレイヤーの番に、敵の下に赤い丸が出て紛らわしい）。頭の上の札だけで知らせる
   if (unit.unique) {
     // ユニーク：足元に金の輪（ゆっくり回る、二重の輪）
     const T = B.tile.size;
