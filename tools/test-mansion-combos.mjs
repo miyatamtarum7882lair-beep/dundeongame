@@ -29,7 +29,8 @@ function setup() {
   return { save, exp, c: exp.combat, hero: exp.hero, run: save.currentRun };
 }
 const SPOTS = [[1, 0], [-1, 0], [0, 1]];
-const mine = GIRL_COMBOS.filter((c) => c.show && !c.guest && c.members.every((m) => ENEMIES_BY_ID[m]?.stage !== 5));   // 2026-12-05：淫魔城の組は tools/test-castle-combos.mjs。ステージごとのゲストとの組は tools/test-stage-guests.mjs
+const FORMER_GUEST = new Set(['maidTraining', 'collarDelivery', 'pastureMilk', 'grassSecret', 'pocketPlead', 'lastTrain', 'shrinkLesson', 'banquetDance']);   // 2026-12-10：子の付け替えで、同じステージの子どうしになった元のゲストとの組
+const mine = GIRL_COMBOS.filter((c) => c.show && !c.guest && !FORMER_GUEST.has(c.id) && c.members.every((m) => (ENEMIES_BY_ID[m]?.homeStage ?? ENEMIES_BY_ID[m]?.stage) !== 5));   // 2026-12-05：淫魔城の組は tools/test-castle-combos.mjs。ステージごとのゲストとの組は tools/test-stage-guests.mjs
 
 // ---- データ：屋敷の 16 人は、みな組がある。組ごとに固有の演出 ----
 assert.equal(mine.length, 24);   // 2026-12-04：ゲストとの組 12 を足した

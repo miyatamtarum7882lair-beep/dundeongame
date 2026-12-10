@@ -64,13 +64,14 @@ export const CASTLE_WINGS = {
 
 /** 部屋が得意な子：その部屋にいる子の一部が、この子たちに入れ替わる（CASTLE_FAV_CHANCE。ボス・ユニークは入れ替えない） */
 export const CASTLE_FAVORITES = {
-  gate: ['queenSucc', 'bellGirl'], bedchamber: ['peachHorn', 'violetHorn', 'hushCat'], mirror: ['copyImp', 'queenSucc'],
-  audience: ['queenSucc', 'clawFiend'], bath: ['rainOnee', 'lickOnee'], wardrobe: ['crestGal', 'squatBunny'],
-  banquet: ['bellGirl', 'crowdOnee'], treasury: ['pirate', 'dragonMiko'], dungeon: ['collarImp', 'clawFiend'],
-  incense: ['scentBunny', 'hushCat'], classroom: ['seniorWitch', 'prefect', 'dropoutMage'], chapel: ['whiteSucc', 'fallingAngel'],
-  flesh: ['lickOnee', 'crestGal', 'violetHorn'], womb: ['peachHorn', 'violetHorn', 'whiteSucc'],
-  milking: ['squatBunny', 'collarImp', 'clawFiend'], moan: ['crowdOnee', 'crestGal', 'hushCat'],
-  garden: ['bellGirl', 'scentBunny']
+  // 2026-12-10：城の子の付け替え（data/enemies.js の RESTAGE）に合わせて、城に残る子で
+  gate: ['queenSucc', 'squatBunny'], bedchamber: ['peachHorn', 'violetHorn', 'whiteSucc'], mirror: ['copyImp', 'queenSucc'],
+  audience: ['queenSucc', 'clawFiend'], bath: ['whiteSucc', 'crestGal'], wardrobe: ['crestGal', 'squatBunny'],
+  banquet: ['queenSucc', 'dragonMiko'], treasury: ['dragonMiko', 'clawFiend'], dungeon: ['clawFiend', 'bully'],
+  incense: ['whiteSucc', 'copyImp'], classroom: ['seniorWitch', 'prefect', 'shrinkWitch'], chapel: ['whiteSucc', 'fallingAngel'],
+  flesh: ['crestGal', 'violetHorn', 'peachHorn'], womb: ['peachHorn', 'violetHorn', 'whiteSucc'],
+  milking: ['squatBunny', 'clawFiend', 'bully'], moan: ['crestGal', 'peachHorn', 'violetHorn'],
+  garden: ['squatBunny', 'copyImp']
 };
 export const CASTLE_FAV_CHANCE = 0.45;
 

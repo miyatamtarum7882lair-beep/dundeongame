@@ -29,8 +29,8 @@ const K = GIRL_KITS;
   const roster = stageRoster('brothel');
   for (const id of IDS) {
     const e = ENEMIES_BY_ID[id];
-    assert.ok(e && e.stage === 5, `${id}：ステージ 5`);
-    assert.ok(roster.has(id), `${id}：大娼館に出る`);
+    assert.ok(e && (e.homeStage ?? e.stage) === 5, `${id}：ステージ 5 で作った子`);
+    assert.ok(roster.has(id) === (e.stage === 5), `${id}：出るステージ（2026-12-10：付け替えた子は、移った先）`);
     assert.ok(e.native?.length >= 2, `${id}：生まれつきのエリート`);
     for (const t of e.native) assert.ok(B.elite.traits[t], `${id}：能力 ${t}`);
     assert.ok(lineageOf(id), `${id}：系統`);
@@ -51,7 +51,7 @@ const K = GIRL_KITS;
   assert.equal(LINEAGES.school.boss, 'seniorWitch', '学園の系統のボスは、上級生');
   assert.equal(LINEAGES.succubus.boss, 'pinkSaint', 'サキュバスの系統の最終ボスは、桃色の聖女');
   assert.ok(ENEMIES_BY_ID.pinkSaint.boss && !ENEMIES_BY_ID.seniorWitch.boss, 'ステージのボスは、桃色の聖女だけ');
-  assert.ok(ENEMIES_BY_ID.dragonMiko.unique && ENEMIES_BY_ID.clawFiend.unique, 'ユニークは、竜娘と爪の大悪魔');
+  assert.ok(!ENEMIES_BY_ID.dragonMiko.unique && ENEMIES_BY_ID.dragonMiko.wasUnique && ENEMIES_BY_ID.clawFiend.wasUnique, 'ユニークは一度やめた（2026-12-10。元は竜娘と爪の大悪魔）');
   // リアルタイムの遠距離攻撃（design.md 4-24）
   for (const id of ['dragonMiko', 'lickOnee', 'crestGal', 'bellGirl', 'rainOnee', 'peachHorn', 'pinkSaint']) assert.ok(isShooter(id), `${id}：遠距離攻撃`);
   // 付けられ物

@@ -466,7 +466,7 @@ async function main() {
         for (const [tag, dy] of [['mid', 5], ['top', 1]]) {
           const at = await evalJs(`(() => {
             const g = window.__game; const ex = g.exploration;
-            for (const u of ex.units.filter((q) => q.watchPost)) ex.removeUnit(u);
+            for (const u of ex.units.filter((q) => q.kind === 'enemy')) ex.removeUnit(u);   // 見張りとまわりの子（誘いの選択肢が出ると、上りきるのを待つので。2026-12-10）
             const sh = ex.castleLv.halls[0];
             const x = sh.cx; const y = sh.yTop + ${dy};
             ex.hero.moveTo(x, y); ex.hero.fromX = x; ex.hero.fromY = y; ex.hero.setDir(0, -1); ex.refresh();

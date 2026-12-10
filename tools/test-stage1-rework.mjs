@@ -13,7 +13,7 @@ import { ENEMIES } from '../src/data/enemies.js';
 
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
 const IDS = Object.keys(STAGE1_REWORK_CFG);
-assert.deepEqual(new Set(IDS), new Set(ENEMIES.filter((e) => (e.stage ?? 1) === 1).map((e) => e.id)), 'ステージ 1 の 10 人');
+assert.deepEqual(new Set(IDS), new Set(ENEMIES.filter((e) => (e.homeStage ?? e.stage ?? 1) === 1).map((e) => e.id)), 'ステージ 1 で作った 10 人（2026-12-10：付け替えは homeStage）');
 
 // ---- 台詞と型がそろっている ----
 for (const id of IDS) {

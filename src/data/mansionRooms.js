@@ -54,12 +54,13 @@ export const MANSION_WINGS = {
  *   その部屋のしくみと、相性がよい子
  */
 export const MANSION_FAVORITES = {
-  hall: ['brattyMaid', 'wetMaid', 'skirtMaid'], guest: ['milkMama', 'secretarySucc'], dining: ['wetMaid', 'brattyMaid'],
-  bath: ['wetMaid', 'milkMama', 'hoseOnee'], lab: ['latexDoll', 'smugAngel', 'glassSaint'], library: ['secretarySucc', 'maskedNun'],
+  // 2026-12-10：メイドさん（観察して記録する）・ねこみみメイド（つまみ食い）が屋敷の子に。ミルクのお姉さん・トレーナーは草原の子になったので、ゲストへ
+  hall: ['brattyMaid', 'wetMaid', 'skirtMaid', 'jitoMaid'], guest: ['secretarySucc', 'jitoMaid'], dining: ['wetMaid', 'brattyMaid', 'nekoMaid'],
+  bath: ['wetMaid', 'hoseOnee'], lab: ['latexDoll', 'smugAngel', 'glassSaint'], library: ['secretarySucc', 'maskedNun', 'jitoMaid'],
   garden: ['peonyFox', 'veilDancer'], shrine: ['bustFox', 'peonyFox'], portrait: ['smugAngel', 'secretarySucc'],
-  kitchen: ['brattyMaid', 'skirtMaid'], laundry: ['skirtMaid', 'wetMaid'], ballroom: ['veilDancer', 'peonyFox'],
-  music: ['veilDancer', 'smugAngel'], chapel: ['maskedNun'], punish: ['tamer', 'hoseOnee'], dorm: ['brattyMaid', 'skirtMaid', 'wetMaid'],
-  clock: ['latexDoll', 'secretarySucc'], greenhouse: ['peonyFox', 'milkMama']
+  kitchen: ['brattyMaid', 'skirtMaid', 'nekoMaid'], laundry: ['skirtMaid', 'wetMaid', 'nekoMaid'], ballroom: ['veilDancer', 'peonyFox'],
+  music: ['veilDancer', 'smugAngel'], chapel: ['maskedNun'], punish: ['hoseOnee', 'brattyMaid'], dorm: ['brattyMaid', 'skirtMaid', 'wetMaid', 'nekoMaid'],
+  clock: ['latexDoll', 'secretarySucc', 'jitoMaid'], greenhouse: ['peonyFox']
 };
 export const MANSION_FAV_CHANCE = 0.5;
 
@@ -68,22 +69,22 @@ export const MANSION_FAV_CHANCE = 0.5;
  *   ボスは来ない。組み合わせ（MANSION_COMBOS）の相方になる子も、ここに入れておく
  */
 export const MANSION_GUESTS = {
-  hall: ['jitoMaid', 'nekoMaid'], guest: ['sweetOnee', 'pamperOnee'], dorm: ['jitoMaid', 'nekoMaid'],
-  bath: ['meltBunny', 'sweetOnee', 'bustOnee', 'bustSuccubus'],
+  hall: ['fallenSister', 'traineeSuccubus', 'tamer'], guest: ['sweetOnee', 'pamperOnee', 'milkMama'], dorm: ['traineeSuccubus', 'thiefChan', 'tamer', 'hipThief'],   // 2026-12-10：メイドさん・ねこみみメイドは屋敷の子になった
+  bath: ['meltBunny', 'sweetOnee', 'bustOnee', 'bustSuccubus', 'milkMama', 'lickOnee'],
   shrine: ['kissDevil', 'shrinkWitch', 'bustSuccubus', 'sweetOnee'],
   lab: ['gooGirl', 'witchSuccubus', 'shrinkWitch', 'meltBunny', 'soleImp'],
-  library: ['twinAngel', 'twinDevil', 'backBunny', 'witchSuccubus', 'pinkBreathImp', 'jitoMaid'],
-  garden: ['peachGal', 'nigiIdol', 'thighBunny', 'pinkBreathImp', 'bustSuccubus'],
-  greenhouse: ['pinkBreathImp', 'sweetOnee', 'nigiIdol', 'peachGal'],
+  library: ['twinAngel', 'twinDevil', 'backBunny', 'witchSuccubus', 'pinkBreathImp', 'dropoutMage'],
+  garden: ['peachGal', 'nigiIdol', 'thighBunny', 'pinkBreathImp', 'bustSuccubus', 'tamer', 'scentBunny'],
+  greenhouse: ['pinkBreathImp', 'sweetOnee', 'nigiIdol', 'peachGal', 'milkMama', 'scentBunny'],
   ballroom: ['fallenDancer', 'bustSuccubus', 'meltBunny'],
   music: ['twinAngel', 'twinDevil', 'bustOnee', 'pinkBreathImp', 'fallenDancer'],
   chapel: ['hypnoSister', 'fallenSister', 'fallenDancer'],
-  punish: ['pamperOnee', 'clingBunny', 'shrinkWitch', 'loveBunny', 'nekoMaid'],
-  kitchen: ['nekoMaid', 'jitoMaid', 'hipThief', 'thiefChan', 'plumpGal', 'pleadBunny', 'soleImp'],
+  punish: ['pamperOnee', 'clingBunny', 'shrinkWitch', 'loveBunny', 'tamer', 'collarImp'],
+  kitchen: ['hipThief', 'thiefChan', 'plumpGal', 'pleadBunny', 'soleImp'],
   laundry: ['hipThief', 'thighBunny', 'bigHipBunny', 'hipOnee', 'soleImp'],
   portrait: ['kissBunny', 'kissDevil', 'backBunny'],
-  clock: ['witchSuccubus', 'jitoMaid', 'fallenSister', 'traineeSuccubus', 'sexyBunny', 'shrinkWitch'],
-  dining: ['pleadBunny', 'sweetOnee', 'pamperOnee', 'loveBunny', 'nekoMaid']
+  clock: ['witchSuccubus', 'fallenSister', 'traineeSuccubus', 'sexyBunny', 'shrinkWitch', 'dropoutMage'],
+  dining: ['pleadBunny', 'sweetOnee', 'pamperOnee', 'loveBunny', 'milkMama']
 };
 
 /**
@@ -92,7 +93,7 @@ export const MANSION_GUESTS = {
  */
 //   2026-12-04：ゲストとの組（屋敷の子 ＋ ステージ 1〜3 の子。data/girlCombos.js の後ろの 12 組）を足した
 export const MANSION_COMBOS = {
-  hall: ['wetThighCage', 'walkiesPaw', 'kittenTraining'], guest: ['cradleFootrest', 'pamperRelay', 'twoMamas', 'agelessLullaby'], dorm: ['wetThighCage', 'stealUse', 'kittenTraining'],
+  hall: ['wetThighCage', 'walkiesPaw', 'kittenTraining', 'maidTraining'], guest: ['cradleFootrest', 'pamperRelay', 'twoMamas', 'agelessLullaby'], dorm: ['wetThighCage', 'stealUse', 'kittenTraining', 'maidTraining'],
   bath: ['cradleFootrest', 'drunkPamper', 'bustPrison', 'latherPafu'],
   shrine: ['foxPair', 'foxWedding', 'bustContest', 'agelessLullaby'],
   lab: ['gooPotion', 'meltShrink', 'expFeast', 'slimeBed', 'dollhouse'],

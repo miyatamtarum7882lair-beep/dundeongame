@@ -289,7 +289,7 @@ export const BATTLE = {
       tributeLv: 0.25, mistressOf: {
         priest: ['fallenSister', 'bustOnee', 'pamperOnee', 'maskedNun', 'secretarySucc'],   // 堕ちたシスター・おっぱいお姉さん・ひとりじめのお姉さん・マスクのシスター・爆乳サキュバス
         mage: ['pinkBreathImp', 'thighBunny', 'witchSuccubus', 'shrinkWitch', 'brattyMaid'],   // 桃色吐息小悪魔・むちももバニー・ウィッチサキュバス・小さくする魔女・生意気なネコメイド
-        monk: ['fallenDancer', 'traineeSuccubus', 'clingBunny', 'tamer']   // 堕ちた踊り子・見習いサキュバス・くっつきバニー・なつかせ上手のトレーナー
+        monk: ['fallenDancer', 'traineeSuccubus', 'clingBunny', 'tamer', 'veilDancer']   // 堕ちた踊り子・見習いサキュバス・くっつきバニー・なつかせ上手のトレーナー・ヴェールの踊り子（2026-12-10：トレーナーが草原へ移ったので、屋敷にも 1 人）
       }, mistressDist: [6, 14], summonMax: 2, pairBoost: 0.1,
       offerBoost: 0.1, offerHeal: 0.5, mistressWeb: { charm: 2, cruel: 3, tease: 2 }, webPts: 2, webNeed: [2, 3, 4, 5],
       kissBoost: 1.15, callBoost: 1.2, powerBoost: 1.15, prayerRange: 4, prayerMp: 0.02, curseEvery: 4, curseRange: 5, curseMp: 0.03, dashRange: 4, dashSteps: 2,

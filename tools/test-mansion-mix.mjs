@@ -173,7 +173,7 @@ const LA = { ...B.girls.brattyMaid.kit.lick, ...EAR_LICKERS.twinAngel.lick };
   for (const id of GUEST_COMBOS) {
     const c = COMBO[id];
     assert.ok(c, `組 ${id}`);
-    const st = c.members.map((m) => ENEMIES_BY_ID[m].stage);
+    const st = c.members.map((m) => ENEMIES_BY_ID[m].homeStage ?? ENEMIES_BY_ID[m].stage);   // 2026-12-10：作ったときのステージ
     assert.ok(st.includes(4) && st.some((s) => s !== 4), `${id}：屋敷の子とゲストの組`);
     const rooms = Object.keys(MANSION_COMBOS).filter((r) => MANSION_COMBOS[r].includes(id));
     assert.ok(rooms.length >= 1, `${id}：湧く部屋がある`);

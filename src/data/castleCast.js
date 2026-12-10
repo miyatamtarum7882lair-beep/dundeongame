@@ -10,44 +10,46 @@
 export const CASTLE_CAST_CFG = { others: 0.2, guestShare: 0.14, signature: 1, roomCombos: 1 };
 
 export const CASTLE_CAST = {
+  // 2026-12-10：城の子の付け替え（data/enemies.js の RESTAGE。城の子は 23 人 → 15 人）。ほかのステージへ移った子は、元の地図にゲスト（城に召し上げられた子）として残す
+  //   竜娘・爪の大悪魔：前はどの地図の住人でもなかった（めったに出なかった）。大広間・見下ろし・搾精場・鏡の間の住人に
   gate: {
-    residents: { bellGirl: 3, scentBunny: 2.5, squatBunny: 2, hushCat: 2, pirate: 1.5, crestGal: 1 },
-    guests: ['kissBunny'], combos: ['streetBell', 'scentQueue'], enemyAdd: 1
+    residents: { squatBunny: 2.5, crestGal: 2, copyImp: 2, queenSucc: 1.5, bully: 1 },
+    guests: ['kissBunny', 'bellGirl', 'scentBunny'], combos: ['streetBell', 'scentQueue'], enemyAdd: 1
   },
   servants: {
-    residents: { squatBunny: 3, crestGal: 3, bellGirl: 2, scentBunny: 2, lickOnee: 2, rainOnee: 2 },
-    guests: ['jitoMaid', 'nekoMaid'], combos: ['maidTraining', 'crestTongue', 'scentQueue'],
+    residents: { squatBunny: 3, crestGal: 2.5, bully: 2, copyImp: 1.5, prefect: 1 },
+    guests: ['jitoMaid', 'nekoMaid', 'lickOnee'], combos: ['maidTraining', 'crestTongue'],
     watchers: ['squatBunny', 'prefect'], enemyAdd: 1
   },
   academy: {
-    residents: { seniorWitch: 3, prefect: 3, dropoutMage: 3, bully: 2.5, copyImp: 1.5 },
-    guests: ['shrinkWitch'], combos: ['shrinkLesson', 'remedialDemo', 'afterSchool'], enemyAdd: 1
+    residents: { seniorWitch: 3, prefect: 3, shrinkWitch: 3, bully: 2.5, copyImp: 1 },
+    guests: ['dropoutMage'], combos: ['shrinkLesson', 'remedialDemo', 'afterSchool'], enemyAdd: 1
   },
   greatHall: {
-    residents: { queenSucc: 2.5, crowdOnee: 3, bellGirl: 2.5, lickOnee: 2, crestGal: 1.5, pirate: 1.5 },
-    guests: ['veilDancer', 'fallenDancer'], combos: ['banquetDance', 'bellRush', 'crestTongue'],
-    watchers: ['crowdOnee', 'queenSucc'], enemyAdd: 1
+    residents: { queenSucc: 3, dragonMiko: 2.5, crestGal: 2, whiteSucc: 1.5, squatBunny: 1.5, copyImp: 1 },
+    guests: ['veilDancer', 'fallenDancer', 'bellGirl', 'crowdOnee'], combos: ['banquetDance', 'bellRush', 'hoardCopy'],
+    watchers: ['dragonMiko', 'queenSucc'], enemyAdd: 1
   },
   gallery: {
-    residents: { fallingAngel: 3, whiteSucc: 3, hushCat: 2, copyImp: 1.5, queenSucc: 1.5 },
+    residents: { fallingAngel: 3, whiteSucc: 3, copyImp: 1.5, queenSucc: 1.5, violetHorn: 1 },
     guests: ['maskedNun', 'hypnoSister'], combos: ['veiledConfession', 'almsCleansing'], enemyAdd: 1
   },
   milkery: {
-    residents: { collarImp: 3, squatBunny: 2.5, pirate: 2, crowdOnee: 2, bully: 1.5 },
-    guests: ['tamer', 'milkMama'], combos: ['collarHandover', 'milkSqueeze', 'lootTribute'],
-    watchers: ['collarImp', 'pirate'], enemyAdd: 1
+    residents: { squatBunny: 3, clawFiend: 2, bully: 2, crestGal: 2, queenSucc: 1 },
+    guests: ['tamer', 'milkMama', 'collarImp', 'pirate'], combos: ['collarHandover', 'milkSqueeze', 'lootTribute'],
+    watchers: ['clawFiend', 'squatBunny'], enemyAdd: 1
   },
   overlook: {
-    residents: { scentBunny: 3, hushCat: 2.5, rainOnee: 2.5, lickOnee: 2, crestGal: 1.5 },
-    guests: ['pinkBreathImp'], combos: ['scentQueue', 'secretShelter'], enemyAdd: 1
+    residents: { whiteSucc: 2.5, clawFiend: 2.5, dragonMiko: 2.5, copyImp: 2, crestGal: 1.5, squatBunny: 1 },
+    guests: ['pinkBreathImp', 'scentBunny', 'hushCat', 'rainOnee', 'lickOnee'], combos: ['scentQueue', 'secretShelter'], enemyAdd: 1
   },
   corridor: {
-    residents: { peachHorn: 3, violetHorn: 3, rainOnee: 2, hushCat: 2, whiteSucc: 1.5, queenSucc: 1.5 },
-    guests: ['pamperOnee', 'sweetOnee'], combos: ['jealousPamper', 'hornBedtime', 'secretShelter'],
+    residents: { peachHorn: 3, violetHorn: 3, whiteSucc: 1.5, queenSucc: 1.5, clawFiend: 1 },
+    guests: ['pamperOnee', 'sweetOnee', 'hushCat', 'rainOnee'], combos: ['jealousPamper', 'hornBedtime', 'secretShelter'],
     watchers: ['violetHorn', 'queenSucc'], enemyAdd: 1   // 見張りは、城の重臣
   },
   mirrorHall: {
-    residents: { copyImp: 3, queenSucc: 2.5, whiteSucc: 2, violetHorn: 2, peachHorn: 1.5 },
+    residents: { copyImp: 3, queenSucc: 2.5, whiteSucc: 2, violetHorn: 2, clawFiend: 2, peachHorn: 1.5, dragonMiko: 1.5 },
     guests: ['twinAngel', 'twinDevil'], combos: ['throneFootrest', 'castleLords', 'hoardCopy'], enemyAdd: 1
   },
   throne: { residents: {}, guests: [], combos: [] }

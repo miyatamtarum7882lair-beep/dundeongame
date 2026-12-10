@@ -63,6 +63,7 @@ const enemies = (t) => t.exp.units.filter((u) => u.kind === 'enemy');
   const t = enter('dungeon', 4242);
   t.exp.map.isVisible = () => false;
   t.exp.waveQueue.push({ species: enemies(t)[0]?.speciesId ?? t.exp.waveQueue[0].species, level: 10, x: -1, y: -1, strong: true, elite: [] });   // 階の始めにエリートになった子
+  t.exp.waveQueue.unshift({ species: 'kissDevil', level: 10, x: -1, y: -1, strong: false, elite: null });   // 2026-12-10：待っている子が強い子だけの階もあるので、ふつうの子も 1 人
   const n0 = enemies(t).length;
   const q0 = t.exp.waveQueue.length;
   t.exp.turnCount = t.exp.floorStartTurn + W.every - 1;

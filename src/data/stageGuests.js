@@ -9,23 +9,24 @@ import { MANSION_GUESTS } from './mansionRooms.js';
 import { CASTLE_ALL_GUESTS } from './castleCast.js';
 
 export const STAGE_GUESTS = {
-  // 迷宮：深いところから、下見に来た子（実習の見習い・新人メイド・あしうら、城からの使いの首輪の小悪魔）
+  // 2026-12-10：子の出るステージを付け替えた（data/enemies.js の RESTAGE）。同じステージの子になった組は、ゲストとの組から外した
+  // 迷宮：深いところから、下見に来た子（実習の見習い・あしうら・お屋敷のねこみみメイド・城の淫紋ギャル）
   dungeon: {
     theme: '深いところから、下見に来た子',
-    girls: ['traineeSuccubus', 'nekoMaid', 'soleImp', 'collarImp'],
-    combos: ['firstPractice', 'maidTraining', 'collarDelivery']
+    girls: ['traineeSuccubus', 'soleImp', 'nekoMaid', 'crestGal'],
+    combos: ['firstPractice']
   },
-  // 草原：野原へ、遊びに来た子（ピクニックの子・昼寝のくっつき・お屋敷のミルク・草むらに隠れる猫）
+  // 草原：野原へ、遊びに来た子（ピクニックの子・昼寝のくっつき・迷宮の首輪の小悪魔）
   meadow: {
     theme: '野原へ、遊びに来た子',
-    girls: ['peachGal', 'plumpGal', 'clingBunny', 'milkMama', 'hushCat'],
-    combos: ['meadowNap', 'pastureMilk', 'grassSecret']
+    girls: ['peachGal', 'plumpGal', 'clingBunny', 'collarImp'],
+    combos: ['meadowNap', 'collarHandover']
   },
-  // 繁華街：夜の街に、出稼ぎに来た子（踊り子・バニー・お尻のお姉さん・人形のショーウィンドウ、城の客引き・海賊・満員のお姉さん）
+  // 繁華街：夜の街に、出稼ぎに来た子（踊り子・バニー・お尻のお姉さん・人形のショーウィンドウ・草原の鈴の子）
   district: {
     theme: '夜の街に、出稼ぎに来た子',
-    girls: ['fallenDancer', 'sexyBunny', 'hipOnee', 'latexDoll', 'bellGirl', 'pirate', 'crowdOnee'],
-    combos: ['streetBell', 'pocketPlead', 'lastTrain']
+    girls: ['fallenDancer', 'sexyBunny', 'hipOnee', 'latexDoll', 'bellGirl'],
+    combos: ['streetBell']
   },
   // 屋敷：部屋ごとに、その部屋に合う子（data/mansionRooms.js）
   mansion: {
@@ -37,6 +38,6 @@ export const STAGE_GUESTS = {
   brothel: {
     theme: '城に召し上げられた子',
     girls: CASTLE_ALL_GUESTS,
-    combos: ['collarHandover', 'veiledConfession', 'shrinkLesson', 'banquetDance', 'milkSqueeze', 'jealousPamper']
+    combos: ['veiledConfession', 'milkSqueeze', 'jealousPamper']
   }
 };

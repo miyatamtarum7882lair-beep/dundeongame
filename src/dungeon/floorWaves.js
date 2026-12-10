@@ -36,6 +36,7 @@ export function holdFloorWaves(exp, protectRooms = null) {
   let canHold = Math.max(0, enemies.length - strong.length - keepAtLeast);
   const nHold = Math.min(canHold, Math.round(enemies.length * (W.holdRate ?? 0)));
   const held = [...(W.holdStrong === false ? [] : strong), ...normal.slice(0, nHold)];
+  while (held.length && enemies.length - held.length < keepAtLeast) held.pop();   // 2026-12-10：強い子ばかりの階でも、最初から minStart 人はいる（ふつうの子から戻す）
   for (const u of held) {
     exp.waveQueue.push({ species: u.speciesId, level: u.level, x: u.tx, y: u.ty, strong: isStrong(u), elite: u.elite ? [...(u.elite.traits ?? [u.elite.trait])].filter(Boolean) : null });
     exp.removeUnit(u);

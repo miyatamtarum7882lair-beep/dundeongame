@@ -171,6 +171,29 @@ ENEMIES.push(
   S5('pinkSaint', '桃色の聖女', 'bust', ['bust', 'mouth'])   // 2026-12-06：胸・口
 );
 
+// ---- 2026-12-10：出るステージの付け替え（docs/enemy-restage.md）----
+//   ステージの舞台に合わせて、子の出るステージを変えた。人数もならした（10・10・15・16・23 → 14・14・15・16・15）
+//   強さと組み合わせは考えない。マップごとの出やすさは data/terrainCast.js（迷宮・草原・繁華街）・mansionRooms.js（屋敷）・castleCast.js（城）
+export const RESTAGE = {
+  // 迷宮へ：牢獄の首輪・霧の浴場の見せなめ・崩れた書庫の失敗魔法と、棚の陰のささやき
+  collarImp: 1, lickOnee: 1, dropoutMage: 1, twinAngel: 1, twinDevil: 1,
+  // 草原へ：お花畑の香り・草むらのないしょ・牧場のミルク・お散歩のトレーナー・どこまでもついてくる鈴
+  scentBunny: 2, hushCat: 2, milkMama: 2, tamer: 2, bellGirl: 2,
+  // 繁華街へ：雨の裏通り・満員の人混み・酒場の海賊
+  rainOnee: 3, crowdOnee: 3, pirate: 3,
+  // 屋敷へ：メイドのお屋敷（メイド長の下）
+  jitoMaid: 4, nekoMaid: 4,
+  // 淫魔城へ：学び舎の補習
+  shrinkWitch: 5
+};
+// ---- 2026-12-10：ユニーク（特別な敵。HP・吸う量 ×1.3・倒すと雪辱ポイント・金の飾り）を、一度やめた ----
+//   UNIQUE_ON を true に戻すと、元のユニーク（wasUnique）が戻る。しくみのコード（battle/combatUnique.js など）は残してある
+export const UNIQUE_ON = false;
+for (const e of ENEMIES) {
+  if (RESTAGE[e.id]) { e.homeStage = e.stage; e.stage = RESTAGE[e.id]; }
+  if (e.unique) { e.wasUnique = true; if (!UNIQUE_ON) delete e.unique; }
+}
+
 export const ENEMIES_BY_ID = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));
 
 // ---- 堕ちた仲間（2026-12-04。data/companions.js の FALLEN_OF・台詞は data/dialogue/fallenCompanions.js）----

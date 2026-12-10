@@ -30,12 +30,13 @@ function setup() {
   return { save, exp, c: exp.combat, hero: exp.hero, run: save.currentRun };
 }
 const SPOTS = [[1, 0], [-1, 0], [0, 1]];
-const mine = GIRL_COMBOS.filter((c) => !c.guest && c.members.some((m) => ENEMIES_BY_ID[m]?.stage === 5));   // ゲストとの組（2026-12-05）は、test-stage-guests
+const FORMER_GUEST = new Set(['maidTraining', 'collarDelivery', 'pastureMilk', 'grassSecret', 'pocketPlead', 'lastTrain', 'shrinkLesson', 'banquetDance']);   // 2026-12-10：子の付け替えで、同じステージの子どうしになった元のゲストとの組
+const mine = GIRL_COMBOS.filter((c) => !c.guest && !FORMER_GUEST.has(c.id) && c.members.some((m) => (ENEMIES_BY_ID[m]?.homeStage ?? ENEMIES_BY_ID[m]?.stage) === 5));   // ゲストとの組（2026-12-05）は、test-stage-guests
 
 // ---- データ：いじめっ子のほかの 22 人は、みな組がある。いじめっ子は組に入らない（主人公専門。取り巻きを作らない） ----
 assert.equal(mine.length, 13, '2 人組 10・3 人組 3');
 for (const id of stageRoster('brothel')) {
-  if (ENEMIES_BY_ID[id]?.stage !== 5) continue;
+  if ((ENEMIES_BY_ID[id]?.homeStage ?? ENEMIES_BY_ID[id]?.stage) !== 5) continue;   // 2026-12-10：城へ移ってきた子（小さくする魔女）は、元のステージの組
   if (id === 'bully') assert.ok(!mine.some((c) => c.members.includes(id)), 'いじめっ子は、組に入らない');
   else assert.ok(mine.some((c) => c.members.includes(id)), `${id} は淫魔城の組がある`);
 }

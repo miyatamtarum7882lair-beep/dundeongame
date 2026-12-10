@@ -19,6 +19,7 @@ import { pickTerrain, addDeadEnds, buildForest, carveRiver, buildBossGarden, add
 import { buildPrison, buildBath, buildLibrary, buildAtrium } from './dungeonTerrains.js';
 import { buildDistrictTerrain, pickGambleSpots } from './districtTerrains.js';
 import { addRelief } from './terrainRelief.js';
+import { terrainCastOf } from '../data/terrainCast.js';
 import { buildCastleLayout, castleHallLink, castleConnect, placeCastleColonnade, castleFloorDecor } from './castleLayout.js';
 
 export const TILE = { WALL: 0, FLOOR: 1, STAIRS: 2 };
@@ -850,7 +851,9 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   const enemySpawns = [];
   // 地下のクラブ（2026-11-29）：リアルタイムの遠距離攻撃をする子が、shooterMul 倍出やすい
   const clubMul = terrain === 'club' ? SC.terrains?.club?.shooterMul ?? 1 : 1;
-  const spawnW = clubMul !== 1 ? Object.fromEntries(B.dungeon.enemySpecies.map((id) => { const w = Number(enemySpawnWeights[id] ?? B.dungeon.defaultSpawnWeight ?? 1) || 0; return [id, isShooter(id) ? w * clubMul : w]; })) : enemySpawnWeights;
+  // 2026-12-10：マップ（地形）ごとの、よく出る子（data/terrainCast.js）
+  const tCast = terrainCastOf(stageId ?? 'dungeon', terrain);
+  const spawnW = clubMul !== 1 || tCast ? Object.fromEntries(B.dungeon.enemySpecies.map((id) => { const w = Number(enemySpawnWeights[id] ?? B.dungeon.defaultSpawnWeight ?? 1) || 0; return [id, (isShooter(id) ? w * clubMul : w) * (tCast?.[id] ?? 1)]; })) : enemySpawnWeights;
   const species = speciesPicker(floor, B, spawnW);
   const pickSpecies = () => species.pickVaried(rnd, used);   // 同じ階・この冒険で出た種族ほど出にくい（満遍なく）
   const taken = new Set();

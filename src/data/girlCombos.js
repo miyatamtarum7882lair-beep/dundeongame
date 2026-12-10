@@ -1340,7 +1340,7 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'maidTraining', guest: 'dungeon', members: ['jitoMaid', 'nekoMaid'], name: '新人メイドの研修', attr: 'hand', shapes: ['paw', 'heart'], show: 'maidTraining',
+    id: 'maidTraining', members: ['jitoMaid', 'nekoMaid'], name: '新人メイドの研修', attr: 'hand', shapes: ['paw', 'heart'], show: 'maidTraining',
     ai: 'herd', climax: false, invite: 0.5, syn: ['hunt', 'mend'],
     intro: ['……新人。ご主人さまの、お世話のしかた。見てて', 'はいにゃ、先輩！ ご主人さま、おとなしくしててくださいにゃ♡'],
     texts: ['……こう', 'こうですかにゃ？', '……ちがう', 'ふきふき♡', 'にゃ♡', '……よし', 'ご主人さま、じっとして'],
@@ -1349,7 +1349,7 @@ export const GIRL_COMBOS = [
     fx: [{ at: 'start', do: 'status', id: 'handLed', turns: 3 }, W('hand'), ST('dependent', 3)]
   }),
   P({
-    id: 'collarDelivery', guest: 'dungeon', members: ['kissDevil', 'collarImp'], name: 'お城からの首輪', attr: 'mouth', shapes: ['lips', 'heart'], show: 'collarDelivery',
+    id: 'collarDelivery', members: ['kissDevil', 'collarImp'], name: 'お城からの首輪', attr: 'mouth', shapes: ['lips', 'heart'], show: 'collarDelivery',
     ai: 'bait', climax: true, invite: 0.5, syn: ['breath', 'hunt'],
     intro: ['ちゅっ♡ ……ねえ、お城から、プレゼントが来てるよ', 'お届けものでーす♡ ……サイズ、ぴったりだと思うよ'],
     texts: ['ちゅっ♡', 'かちっ♡', 'ほら、つけて', 'ちゅ……♡', '似合う♡', 'お城で待ってるって', 'ぺっと♡'],
@@ -1377,7 +1377,7 @@ export const GIRL_COMBOS = [
     fx: [{ at: 'start', do: 'status', id: 'dreamFog', turns: 2 }, W('hip'), ST('limp', 3)]
   }),
   P({
-    id: 'pastureMilk', guest: 'meadow', members: ['bustOnee', 'milkMama'], name: '牧場のミルクのみ', attr: 'bust', shapes: ['drop', 'heart'], show: 'pastureMilk',
+    id: 'pastureMilk', members: ['bustOnee', 'milkMama'], name: '牧場のミルクのみ', attr: 'bust', shapes: ['drop', 'heart'], show: 'pastureMilk',
     ai: 'guard', climax: true, invite: 0.5, syn: ['soft', 'mend'],
     intro: ['お外で飲むミルクは、おいしいのよ。……ほら、こっち', 'お屋敷から、しぼりたてを持ってきたの。……甘えていいのよ'],
     texts: ['ごくごく♡', 'むにゅ♡', 'あーん♡', 'よしよし', 'もっと飲んで', 'おかわり♡', 'お日さま、きもちいいね'],
@@ -1395,7 +1395,7 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'grassSecret', guest: 'meadow', members: ['soleImp', 'hushCat'], name: '草むらのないしょ', attr: 'foot', shapes: ['paw', 'petal'], show: 'grassSecret',
+    id: 'grassSecret', members: ['soleImp', 'hushCat'], name: '草むらのないしょ', attr: 'foot', shapes: ['paw', 'petal'], show: 'grassSecret',
     ai: 'ambush', climax: false, invite: 0.5, syn: ['hunt', 'breath'],
     intro: ['しーっ……草むらの中なら、だれにも見えないよ', 'あしのうら、こっち♡ ……ないしょで、ふみふみしてあげる'],
     texts: ['しーっ♡', 'ふみふみ', 'くちゅ♡', 'ないしょね', 'ぐりぐり♡', '声、がまん', 'にゃ♡'],
@@ -1423,7 +1423,7 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'pocketPlead', guest: 'district', members: ['pleadBunny', 'pirate'], name: 'おねだりの身ぐるみ', attr: 'hand', shapes: ['heart', 'star'], show: 'pocketPlead',
+    id: 'pocketPlead', members: ['pleadBunny', 'pirate'], name: 'おねだりの身ぐるみ', attr: 'hand', shapes: ['heart', 'star'], show: 'pocketPlead',
     ai: 'pincer', climax: false, invite: 0.5, syn: ['pincer', 'power'],
     intro: ['ねえ、お願い……ちょっとだけ、ちょうだい？', 'へへっ、そのあいだに……財布は、いただきだよ'],
     texts: ['お願い♡', 'ちょうだい♡', 'いただき', 'ちゃりん♡', 'もうちょっと', 'へへっ', 'ありがと♡'],
@@ -1432,7 +1432,7 @@ export const GIRL_COMBOS = [
     fx: [{ do: 'steal', goldPct: 0.15 }, W('hand'), W('tempt', 7), ST('handLed', 3)]
   }),
   P({
-    id: 'lastTrain', guest: 'district', members: ['clingBunny', 'crowdOnee'], name: '終電の満員', attr: 'bust', shapes: ['heart', 'dot'], show: 'lastTrain',
+    id: 'lastTrain', members: ['clingBunny', 'crowdOnee'], name: '終電の満員', attr: 'bust', shapes: ['heart', 'dot'], show: 'lastTrain',
     ai: 'herd', climax: true, invite: 0.5, syn: ['pincer', 'soft'],
     intro: ['きゃっ……揺れるね。……くっついちゃうけど、いい？', '満員だから、しかたないわよね。……ほら、押されちゃう♡'],
     texts: ['ぎゅう♡', 'むにゅ', 'ごめんね♡', '揺れるね', '動けないね', 'もっと奥へ', 'ぎゅうぎゅう♡'],
@@ -1451,7 +1451,7 @@ export const GIRL_COMBOS = [
   }),
   // ---- 淫魔城（ステージ 5）：城に召し上げられた子 ----
   P({
-    id: 'collarHandover', guest: 'brothel', members: ['collarImp', 'tamer'], name: '首輪の引き渡し', attr: 'hand', shapes: ['paw', 'heart'], show: 'collarHandover',
+    id: 'collarHandover', guest: 'meadow', members: ['collarImp', 'tamer'], name: '首輪の引き渡し', attr: 'hand', shapes: ['paw', 'heart'], show: 'collarHandover',
     ai: 'herd', climax: false, invite: 0.5, syn: ['hunt', 'guard'],
     intro: ['お屋敷から来たトレーナーさんに、引き渡しまーす♡', 'はい、受け取りました。……しつけは、ここからよ'],
     texts: ['おすわり', 'かちっ♡', 'お手', 'いい子', 'ぐいっ♡', 'まて', 'よし♡'],
@@ -1478,7 +1478,7 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'shrinkLesson', guest: 'brothel', members: ['seniorWitch', 'shrinkWitch'], name: 'ちいさくする補習', attr: 'hand', shapes: ['star', 'heart'], show: 'shrinkLesson',
+    id: 'shrinkLesson', members: ['seniorWitch', 'shrinkWitch'], name: 'ちいさくする補習', attr: 'hand', shapes: ['star', 'heart'], show: 'shrinkLesson',
     ai: 'guard', climax: false, invite: 0.5, syn: ['guard', 'mend'],
     intro: ['今日は、外部の先生に来ていただきました。……ちいさくする魔法です', 'ふふ、よろしくね。……さあ、ちいさくなろうか'],
     texts: ['ちいさく♡', 'はい、ここ', 'もっと♡', '手のひらサイズ', 'よく見て', '復習よ', 'かわいい♡'],
@@ -1488,7 +1488,7 @@ export const GIRL_COMBOS = [
   }),
   // ---- 淫魔城の地図ごとのゲストとの組（2026-12-05 作り直し。data/castleCast.js） ----
   P({
-    id: 'banquetDance', guest: 'brothel', members: ['bellGirl', 'veilDancer'], name: '宴の余興', attr: 'hip', shapes: ['ribbon', 'star'], show: 'banquetDance',
+    id: 'banquetDance', members: ['bellGirl', 'veilDancer'], name: '宴の余興', attr: 'hip', shapes: ['ribbon', 'star'], show: 'banquetDance',
     ai: 'herd', climax: false, invite: 0.5, syn: ['gaze', 'hunt'],
     intro: ['ちりん♡ ……宴の余興、はじまるよ', 'ヴェールの向こう、見ていてね。……目を、はなさないで'],
     texts: ['ちりん♡', 'ひらり', '見てて♡', 'くるっ', 'ほら、こっち', 'ちりりん♡', '拍手は？'],

@@ -70,7 +70,10 @@ export const plotMethods = {
       const u = ex.units.find((o) => o.speciesId === mate && alive(this, o) && !o.dormant);
       if (u && chebyshev(u.tx, u.ty, e.tx, e.ty) <= S.callFar) return false;   // 相方はもうそばにいる：呼ばない（相談のほうで）
       if (u) { best = { E, mate, id: u.id }; break; }
-      if (ENEMIES_BY_ID[mate]?.stage === stage && (ex.schemeSpawned ?? 0) < S.spawnMax && !best) best = { E, mate, id: null };
+      const M = ENEMIES_BY_ID[mate];
+      const home = ENEMIES_BY_ID[e.speciesId]?.homeStage ?? stage;
+      const sameStage = M?.stage === stage || (M?.homeStage ?? M?.stage) === home;   // 2026-12-10：出るステージを付け替えた子（data/enemies.js の RESTAGE）も、元の仲間は呼べる
+      if (sameStage && (ex.schemeSpawned ?? 0) < S.spawnMax && !best) best = { E, mate, id: null };
     }
     if (!best) return false;
     if (best.id == null && Math.random() >= S.callSpawnChance) return false;

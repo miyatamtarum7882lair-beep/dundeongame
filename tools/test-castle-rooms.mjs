@@ -2,6 +2,7 @@
 // 2026-12-05：淫魔城の部屋の種類（data/castleRooms.js・dungeon/castleRooms.js・battle/combatCastle.js）
 //   どの階にも部屋の種類が付く・棟の顔の部屋がある・印の置き方・部屋のしくみ・生々しい部屋・部屋の地の利
 import assert from 'node:assert/strict';
+import { CASTLE_ALL_GUESTS } from '../src/data/castleCast.js';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
@@ -27,7 +28,8 @@ for (const [room, list] of Object.entries(CASTLE_FAVORITES)) for (const id of li
 const COMBO = Object.fromEntries(GIRL_COMBOS.map((c) => [c.id, c]));
 for (const [room, list] of Object.entries(CASTLE_COMBOS)) {
   assert.ok(CASTLE_ROOM_COMBO[room], `${room}：地の利がある`);
-  for (const id of list) assert.ok(COMBO[id]?.guest === 'brothel' || COMBO[id]?.members.every((m) => ENEMIES_BY_ID[m]?.stage === 5), `${room}：${id} は淫魔城の組（か、城のゲストとの組）`);
+  // 2026-12-10：城の子か、城のゲスト（data/castleCast.js）だけでそろう組
+  for (const id of list) assert.ok(COMBO[id]?.members.every((m) => ENEMIES_BY_ID[m]?.stage === 5 || CASTLE_ALL_GUESTS.includes(m)), `${room}：${id} は、城でそろう組`);
 }
 assert.ok(FORCED_GEAR.pageCostume, '小姓の衣装（付けられ物）');
 

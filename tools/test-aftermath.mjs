@@ -42,7 +42,7 @@ function climaxBy(t, takes, levels = 20) {
 }
 
 // ---- 台詞・数値：ステージ 2 の 10 人とも ----
-for (const e of ENEMIES.filter((x) => x.stage === 2)) {
+for (const e of ENEMIES.filter((x) => (x.homeStage ?? x.stage) === 2)) {   // 2026-12-10：作ったときのステージ（付け替えは homeStage）
   assert.ok(B.girls[e.id].after && AFTERMATHS[e.id] && AFTER_LINES[e.id]?.take && AFTER_LINES[e.id]?.use, `${e.id} の使い道`);
 }
 

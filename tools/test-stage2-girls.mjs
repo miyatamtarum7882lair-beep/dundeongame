@@ -41,7 +41,7 @@ const kit = (id) => GIRL_KITS[id];
 // ---- データがそろっている ----
 for (const id of STAGE2) {
   const def = ENEMIES.find((e) => e.id === id);
-  assert.ok(def && def.stage === 2, `${id}：ステージ 2 の子`);
+  assert.ok(def && (def.homeStage ?? def.stage) === 2, `${id}：ステージ 2 で作った子`);
   assert.ok(kit(id), `${id}：しくみ`);
   assert.ok(SKILL_TREES[id], `${id}：スキルウェブ`);
   assert.ok(ENEMY_DIALOGUE[id]?.sys, `${id}：台詞`);
@@ -64,7 +64,7 @@ for (const id of STAGE2) {
     if (e.stage === 2) { assert.ok(w2[e.id] > 0, `${e.id} はステージ 2 に出る`); assert.ok(e.boss ? w1[e.id] === 0 : w1[e.id] < 0.5, `${e.id} はステージ 1 には少しだけ`); }
     else { assert.ok(w2[e.id] < 0.5, `${e.id} はステージ 2 には少しだけ`); }
   }
-  assert.ok(w2.princess < w2.nekoMaid, 'おひめさま（分身）は少し出にくい');
+  assert.ok(w2.princess < w2.soleImp, 'おひめさま（分身）は少し出にくい');   // 2026-12-10：ねこみみメイドは屋敷へ移った
   assert.ok(stageRoster('mansion').has('headMaid') && !stageRoster('mansion').has('thiefChan'), 'ステージ 4（屋敷）は、ステージ 4 の子（2026-12-01）');
   assert.ok(stageRoster('brothel').has('pinkSaint') && !stageRoster('brothel').has('thiefChan') && !stageRoster('brothel').has('headMaid'), '大娼館は、最後のステージの 23 人（2026-12-05）');
   assert.ok(stageRoster('district').has('witchSuccubus') && !stageRoster('district').has('nekoMaid'), 'ステージ 3 は、ステージ 3 の子（2026-11-27）');

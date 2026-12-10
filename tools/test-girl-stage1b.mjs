@@ -86,19 +86,20 @@ for (const k of ['fallenSister.count', 'fallenDancer.fever', 'bustSuccubus.addic
 {
   const p = createDefaultSave().persistent;
   const w = spawnWeightsFor(p, B, 'dungeon');
-  assert.ok(ENEMIES_BY_ID.bustSuccubus.unique && ENEMIES_BY_ID.plumpGal.unique);
-  assert.ok(Math.abs(w.bustSuccubus / w.kissDevil - B.unique.spawnMul) < 1e-9, 'ほかの子より少し出にくい');
-  assert.ok(Math.abs(drainMulFor(p, 'plumpGal', B) / drainMulFor(p, 'peachGal', B) - B.unique.drainMul) < 1e-9, '吸う量 ×1.3');
+  // 2026-12-10：ユニークは一度やめた（data/enemies.js の UNIQUE_ON）。出やすさ・HP・吸う量・雪辱ポイントは、ほかの子と同じ
+  assert.ok(!ENEMIES_BY_ID.bustSuccubus.unique && ENEMIES_BY_ID.bustSuccubus.wasUnique && ENEMIES_BY_ID.plumpGal.wasUnique);
+  assert.ok(Math.abs(w.bustSuccubus / w.kissDevil - 1) < 1e-9, 'ほかの子と同じ出やすさ');
+  assert.ok(Math.abs(drainMulFor(p, 'plumpGal', B) / drainMulFor(p, 'peachGal', B) - 1) < 1e-9, '吸う量もほかの子と同じ');
   const t = setup();
   const u = put(t, 'bustSuccubus');
   const n = put(t, 'kissDevil', -1, 0);
-  assert.ok(u.unique);
-  assert.equal(u.maxHp, Math.round(n.maxHp * B.unique.hpMul), 'HP ×1.3');
+  assert.ok(!u.unique);
+  assert.equal(u.maxHp, n.maxHp, 'HP もほかの子と同じ');
   const rp = t.save.persistent.rp ?? 0;
   t.c.uniqueOnKill(u);
-  assert.equal(t.save.persistent.rp, rp + B.unique.rp, '倒すと雪辱ポイント');
+  assert.equal(t.save.persistent.rp ?? 0, rp, '倒しても、雪辱ポイントは無い');
   t.c.uniqueFloorNotice();
-  assert.ok(t.logs.some((l) => l.kind === 'uniqueHere'), '階にいると知らせる');
+  assert.ok(!t.logs.some((l) => l.kind === 'uniqueHere'), 'ユニークはいないので、知らせない');
 }
 
 // ---- 堕ちたシスター：審判のカウント ----

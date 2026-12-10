@@ -9,7 +9,7 @@ import { addTreePoints, webShot } from '../src/battle/skillTree.js';
 import { GIRL_KITS } from '../src/battle/girls/index.js';
 import { weakPct } from '../src/battle/weakness.js';
 import { generateFloor } from '../src/dungeon/generate.js';
-import { stageCfg } from '../src/data/stages.js';
+import { stageCfg, spawnWeightsFor } from '../src/data/stages.js';
 import { FLOOR_THEMES } from '../src/data/floorThemes.js';
 import { isSpillBind } from '../src/data/spillSkills.js';
 import { DECO } from '../src/dungeon/generate.js';
@@ -177,11 +177,12 @@ const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) t.c.sho
 
 // ---- 地下のクラブ：遠距離攻撃の子が多い ----
 {
+  const DW = spawnWeightsFor(createDefaultSave().persistent, B, 'district');
   const count = (terrain) => {
     let n = 0;
     let all = 0;
     for (let seed = 1; seed <= 40; seed++) {
-      const gen = generateFloor(seed * 7919, 2, B, {}, {}, null, 'district', null, { terrain });
+      const gen = generateFloor(seed * 7919, 2, B, DW, {}, null, 'district', null, { terrain });   // 2026-12-10：繁華街の子の重み（ほかのステージの子もまぜると、比べられない）
       for (const s of gen.enemySpawns) { all += 1; if (SHOOTERS.has(s.species)) n += 1; }
     }
     return n / Math.max(1, all);

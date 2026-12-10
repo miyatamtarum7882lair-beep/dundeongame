@@ -29,7 +29,7 @@ function setup() {
 }
 
 // ---- 台詞：ステージ 2 の 10 人とも、出しきりの誘いを持つ ----
-for (const e of ENEMIES.filter((x) => x.stage === 2)) {
+for (const e of ENEMIES.filter((x) => (x.homeStage ?? x.stage) === 2)) {   // 2026-12-10：作ったときのステージ（付け替えは homeStage）
   const L = RELEASE_LINES[e.id];
   assert.ok(L && L.intro && L.beats.length === 3 && L.peak && L.after && L.resistLine, `${e.id} の出しきりの誘い`);
 }
