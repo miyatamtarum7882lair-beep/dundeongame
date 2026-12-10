@@ -10,11 +10,15 @@ export const ATTR_ORDER = ['mouth', 'bust', 'hand', 'hip', 'foot'];
 
 const cache = new Map();
 
+// 敵でないけれど、チャームポイントを持つ子（2026-12-09：淫魔のおねえさん。data/lewdAlly.js の charmAttrs と同じ）
+const EXTRA_ATTRS = { lewdAlly: ['bust', 'hip', 'mouth'] };
+
 export function charmAttrsOf(raceId) {
   if (cache.has(raceId)) return cache.get(raceId);
   const def = ENEMIES_BY_ID[raceId];
   let attrs;
-  if (!def) attrs = ['mouth'];
+  if (EXTRA_ATTRS[raceId]) attrs = [...EXTRA_ATTRS[raceId]];
+  else if (!def) attrs = ['mouth'];
   else if (def.sourceAttrs?.length) attrs = [...def.sourceAttrs];
   else if (def.attr !== 'all') attrs = [def.attr];
   else {

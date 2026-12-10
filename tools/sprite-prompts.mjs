@@ -103,6 +103,7 @@ function characterLines(id, entry, style) {
       L.push(...EYE_RULES, ...OUTFIT_RULES);
       L.push(`  ・この子の飾りどころ: ${OUTFIT_MOTIF[attrOf(id)] ?? OUTFIT_MOTIF.all}。`);
     }
+    if (S.NARROW_SHOULDERS.has(id)) L.push(S.SHOULDER_FIX);   // 肩幅が広く描かれやすい子（2026-12-10）
     if (S.MEAN_GIRLS.has(id) || kind === 'castGirl') L.push(S.MEAN_BROWS);
   }
   L.push(`- 描かない物: ${Array.isArray(d.none) ? d.none.join('、') : d.none}`);
@@ -210,7 +211,9 @@ function doc(id) {
   L.push('3. 横に並べたコマが崩れたら、1 コマずつ縦長の画像で頼み、`walk_side_1.png` `walk_side_2.png` …の名前で保存する。',
     '4. 大きい絵のまま入れてよい（高さ 300px 前後がいちばんきれいに縮む）。',
     '5. 待機の絵ができたら、まず**3.5頭身に見えるか・ほかの子と並べて同じタッチか**を確かめる。頭が大きく見えたら「頭を少し小さく、頭の高さは身長の28%」と足す。');
-  if (kind !== 'man') L.push('6. 体が細く見えたら「太ももとお尻をもっとむっちり、腰はもっと細く」と足す。眉がつり上がったら「眉を下げて困り眉に」と足す。');
+  if (kind !== 'man') L.push('6. 体が細く見えたら「胸とお尻をもっと大きく、太ももをむっちり、腰はもっと細く」と足す。眉がつり上がったら「眉を下げて困り眉に」と足す。',
+    '   - 肩幅が広く・ごつく見えたら「肩幅をせまく、なで肩に。肩まわりの飾りと襟を小さく、袖は細く」と足す。それでも直らない子は `src/data/spriteStyle.js` の `NARROW_SHOULDERS` に ID を足して、`node tools/sprite-prompts.mjs` で作り直す（その子の文に、肩の注意が入る）。',
+    '   - 飾りが多すぎたら「飾りを減らして、服の形と色だけに」と足す。');
   L.push(`7. そろったら \`npm run sprite -- build ${id}\`。`, '', '---', '');
   if (twoStyles) L.push(`## 1 つ目の髪型：${hairOf(id, d).a.label}`, '');
   mids.forEach((mid, i) => {

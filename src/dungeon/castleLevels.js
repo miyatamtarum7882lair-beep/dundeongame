@@ -34,7 +34,7 @@ export const CASTLE_LEVEL = {
   cross: { climbChance: 0.12, climbRange: 16, maxClimbers: 1, climbGap: 8, stairTurns: 2, dropChance: 0.25, dropRange: 5, dropGap: 10, perVisit: 4 }
 };
 
-const isParty = (u) => u.kind === 'hero' || u.kind === 'ally' || u.kind === 'buddy' || (u.kind === 'adventurer' && u.adv?.companion);
+const isParty = (u) => u.kind === 'hero' || u.kind === 'ally' || u.kind === 'buddy' || (u.kind === 'adventurer' && (u.adv?.companion || u.adv?.lewdAlly));
 
 export const castleLevelMethods = {
   /** 階の始め（startFloor から）：大階段の見張り・落とし穴・城の主の声 */

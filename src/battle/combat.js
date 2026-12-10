@@ -89,6 +89,8 @@ import { spiteMethods } from './combatSpite.js';
 import { limitMethods } from './combatLimit.js';
 import { breathMethods } from './combatBreath.js';
 import { siteClimaxMethods } from './combatSiteClimax.js';
+import { lewdAllyMethods } from './combatLewdAlly.js';
+import { LEWD_ALLY } from '../data/lewdAlly.js';
 import { skillKindMethods } from './combatSkillKind.js';
 import { bigBodyMethods } from './combatBigBody.js';
 import { gearMethods } from './combatGear.js';
@@ -350,6 +352,7 @@ export class Combat extends Emitter {
   }
 
   theme(unit) {
+    if (unit?.adv?.lewdAlly || (unit?.kind === 'buddy' && unit.speciesId === LEWD_ALLY.id)) return { main: LEWD_ALLY.ring, glow: LEWD_ALLY.glow, accent: LEWD_ALLY.color, sub: LEWD_ALLY.color };   // 淫魔のおねえさん（2026-12-09）
     const cid = unit?.adv?.companion ?? (unit?.kind === 'buddy' ? unit.speciesId : null);   // 仲間（2026-12-03）：僧侶ちゃん・魔法使いちゃんの色
     if (cid) return companionTheme(cid) ?? themeOf(unit?.speciesId);
     return themeOf(unit?.speciesId);
@@ -569,6 +572,7 @@ mixin(Combat,
   limitMethods,
   breathMethods,
   siteClimaxMethods,
+  lewdAllyMethods,
   skillKindMethods,
   bigBodyMethods,
   gearMethods,

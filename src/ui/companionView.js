@@ -69,8 +69,7 @@ export function mageTopics(B) {
 }
 
 /** 立ち絵（ドット絵の待機を 4 倍で。ゆっくり上下に浮かぶ）。stop() で止める */
-function figureOf(id, scale = 4) {
-  const C = COMPANIONS[id];
+export function figureOf(id, scale = 4, C = COMPANIONS[id]) {   // C：仲間でない子（淫魔のおねえさん。2026-12-09）は、色と spriteId を渡す
   const sheet0 = getSpriteSheet(C.spriteId);
   const fw = (sheet0?.meta?.frameW ?? 64) / (sheet0?.meta?.scale ?? 1);   // ワールドの大きさ（細かいシートでも 64×96）
   const fh = (sheet0?.meta?.frameH ?? 96) / (sheet0?.meta?.scale ?? 1);
@@ -106,7 +105,7 @@ function figureOf(id, scale = 4) {
 }
 
 /** 選べることの札（アイコン・名前・説明） */
-function choiceCard(icon, title, desc, onClick, { color = '#ffb9dc', disabled = false, primary = false, delay = 0 } = {}) {
+export function choiceCard(icon, title, desc, onClick, { color = '#ffb9dc', disabled = false, primary = false, delay = 0 } = {}) {
   const b = el('button', '', {
     display: 'grid', gridTemplateColumns: '40px 1fr', alignItems: 'center', gap: '12px', width: '100%', textAlign: 'left',
     padding: '10px 14px', borderRadius: '14px', font: 'inherit', color: '#fff', cursor: disabled ? 'default' : 'pointer', opacity: disabled ? '0.5' : '1',

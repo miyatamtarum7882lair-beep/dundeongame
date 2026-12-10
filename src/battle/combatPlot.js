@@ -565,7 +565,7 @@ export const plotMethods = {
   schemeShowTarget(units) {
     const ex = this.exp;
     if (!units.some((u) => !this.girlNoNpc?.(u))) return null;   // 冒険者を吸える子がいない組
-    const list = ex.units.filter((a) => a.kind === 'adventurer' && a.adv && !(a.adv.down > 0) && !a.adv.binders?.length && !a.adv.rescue && ex.map.isVisible(a.tx, a.ty));
+    const list = ex.units.filter((a) => a.kind === 'adventurer' && a.adv && !a.adv.lewdAlly && !(a.adv.down > 0) && !a.adv.binders?.length && !a.adv.rescue && ex.map.isVisible(a.tx, a.ty));
     let best = null;
     let bd = Infinity;
     for (const a of list) for (const u of units) {

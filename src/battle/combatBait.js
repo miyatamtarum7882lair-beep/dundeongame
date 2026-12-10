@@ -47,7 +47,7 @@ export const baitMethods = {
     const map = ex.map;
     const hero = ex.hero;
     // 冒険者のそばの子（冒険者を狙っている）は、動かさない
-    const advs = ex.units.filter((u) => u.kind === 'adventurer');
+    const advs = ex.units.filter((u) => u.kind === 'adventurer' && !u.adv?.lewdAlly);
     const ok = (u) => free(u) && !advs.some((a) => chebyshev(a.tx, a.ty, u.tx, u.ty) <= 6);
     const bait = ex.units.filter((u) => ok(u) && BAIT_GIRLS.includes(u.speciesId)).sort(() => Math.random() - 0.5)[0];
     if (!bait) return false;

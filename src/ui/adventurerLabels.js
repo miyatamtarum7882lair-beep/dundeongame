@@ -3,6 +3,7 @@
 // 捕まっているときは「捕まっている！」、吸い尽くされたら「空っぽ」。
 import { clamp01 } from '../core/util.js';
 import { COMPANIONS, kegareStage } from '../data/companions.js';
+import { LEWD_ALLY } from '../data/lewdAlly.js';
 import { viewZoom } from './viewZoom.js';
 
 /** 見られている目（2026-12-04）：主人公が捕まっている・果てているのを、仲間が見ている。仲間の頭の上に（主人公の上には出さない） */
@@ -64,6 +65,23 @@ export function drawAdventurerLabels(g, view, B, time = 0) {
     const u = o.unit;
     const st = u.adv;
     if (!st) continue;
+    if (st.lewdAlly) {   // 淫魔のおねえさん（2026-12-09）：ピンクの輪と名札だけ（精のゲージ・助ける条件は無い）
+      g.save();
+      g.globalAlpha = 0.7 + 0.15 * Math.sin(time * 1.6);
+      g.strokeStyle = LEWD_ALLY.ring;
+      g.lineWidth = 3;
+      g.beginPath();
+      g.ellipse(o.x, o.y - 6, 26, 9, 0, 0, Math.PI * 2);
+      g.stroke();
+      g.restore();
+      const text = `♥ ${u.name}（味方）`;
+      g.font = `bold 13px ${B.ui.fontFamily}`;
+      g.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+      g.strokeText(text, o.x, Math.round(o.y + 4) + 18);
+      g.fillStyle = LEWD_ALLY.color;
+      g.fillText(text, o.x, Math.round(o.y + 4) + 18);
+      continue;
+    }
     // 足元の下に出す（隣の敵の頭上の表示と重ならないように）
     const bw = 52;
     const bx = Math.round(o.x - bw / 2);

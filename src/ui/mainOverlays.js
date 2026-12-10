@@ -3,6 +3,7 @@
 //   render（main.js）から呼ぶ。main.js の変数には触らず、渡されたものだけを使う
 import { viewZoom } from './viewZoom.js';
 import { COMPANIONS } from '../data/companions.js';
+import { LEWD_ALLY } from '../data/lewdAlly.js';
 import { hasCharmSetup } from './girlCodexView.js';
 import { STAGES_BY_ID, stageUnlocked } from '../data/stages.js';
 import { BASE_PROPS, EXTRA_PROPS } from '../dungeon/baseMap.js';
@@ -95,8 +96,9 @@ export function createMainOverlays({ B, combat, exploration, clock, save, battle
       let name = u.name;
       let color = '#ffe3f2';
       if (u.kind === 'buddy') {   // 仲間（2026-12-03）：同行するかどうか
-        const C = COMPANIONS[u.speciesId];
-        name = `${u.name}${save.persistent.companions?.[u.speciesId]?.join ? '（同行する）' : ''}`;
+        const C = COMPANIONS[u.speciesId] ?? (u.speciesId === LEWD_ALLY.id ? LEWD_ALLY : null);   // 淫魔のおねえさん（2026-12-09）
+        const joins = u.speciesId === LEWD_ALLY.id ? save.persistent.lewdAlly?.join : save.persistent.companions?.[u.speciesId]?.join;
+        name = `${u.name}${joins ? (u.speciesId === LEWD_ALLY.id ? '（ついてくる）' : '（同行する）') : ''}`;
         color = C?.color ?? color;
       } else if (u.prop?.kind === 'door') {
         const s = STAGES_BY_ID[u.prop.stageId];
@@ -110,7 +112,7 @@ export function createMainOverlays({ B, combat, exploration, clock, save, battle
       // 2026-12-09：マウスだけでも分かるように「クリック」を先に（E キーでも調べられる）
       const act = (t) => `クリック／E：${t}`;
       const hint = !isFacing ? null
-        : u.kind === 'buddy' ? act(u.speciesId === 'priest' ? '話す（デバフを清める・レベルを戻す・同行・見た目）' : u.speciesId === 'mage' ? '話す（この夢の Q&A・同行・見た目）' : '話す（稽古・同行・見た目）')
+        : u.kind === 'buddy' ? act(u.speciesId === LEWD_ALLY.id ? '話す（連れていく・一枚絵・ウェブ）' : u.speciesId === 'priest' ? '話す（デバフを清める・レベルを戻す・同行・見た目）' : u.speciesId === 'mage' ? '話す（この夢の Q&A・同行・見た目）' : '話す（稽古・同行・見た目）')
         : u.kind === 'statue' ? act(hasCharmSetup(save.persistent, u.speciesId) ? '敵図鑑（負けた階・スキルツリー）' : 'キャラ設定（一枚絵・チャームポイント・見た目）')
         : act(BASE_PROPS[u.prop?.kind]?.hint ?? EXTRA_PROPS[u.prop?.kind]?.hint ?? (u.prop?.kind === 'door' ? (u.prop.camp ? '門をくぐる' : '扉を開ける') : '調べる'));
       labels.push({ name, color, isFacing, hint, x: pt.x, y: pt.y, door: u.prop?.kind === 'door' });

@@ -7,6 +7,10 @@ import { getPortrait, preloadPortrait, importPortrait, charmVariantId, removePor
 import { openCharmPointEditor } from './charmPointEditor.js';
 import { getGirlLook, setGirlLook, hasLooks, hairStylesFor } from '../data/girlLooks.js';
 import { HAIR_COLOR_PRESETS } from './hairTint.js';
+import { LEWD_ALLY } from '../data/lewdAlly.js';
+
+// 敵の一覧に無いけれど、一枚絵・チャームポイントを設定できる子（2026-12-09）
+const EXTRA_CHARM_CHARS = [{ id: LEWD_ALLY.id, name: LEWD_ALLY.name }];
 
 export function createCharmArt({ B, save }) {
   const charmCfg = {
@@ -52,7 +56,7 @@ export function createCharmArt({ B, save }) {
       initialId,
       onClose,
       // 立ち姿から開いたときは、その子だけ
-      enemies: initialId ? ENEMIES.filter((e) => e.id === initialId) : ENEMIES,
+      enemies: initialId ? [...ENEMIES, ...EXTRA_CHARM_CHARS].filter((e) => e.id === initialId) : ENEMIES,   // 敵でない子（淫魔のおねえさん。2026-12-09）も、その子から開けば
       attrLabels: {
         ...Object.fromEntries(Object.entries(ATTRS).map(([key, def]) => [key, def.label])),
       },

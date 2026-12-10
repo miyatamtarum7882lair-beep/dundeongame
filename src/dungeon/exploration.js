@@ -14,7 +14,8 @@ import { onDungeonClear, recordEncounter } from '../battle/learning.js';
 import { enemyLevel } from '../battle/enemyStats.js';
 import { relicEff, floorHpMul } from '../battle/heroBonus.js';
 import { relicRpValue } from '../battle/relicSystem.js';
-import { generateBaseMap, BASE_PROPS, arrivalSpot } from './baseMap.js';
+import { generateBaseMap, BASE_PROPS, arrivalSpot, CAMP_BUDDY_SPOTS } from './baseMap.js';
+import { LEWD_ALLY, lewdAllyAvailable } from '../data/lewdAlly.js';
 import { ENEMIES } from '../data/enemies.js';
 import { makeClone, makeBoss } from '../battle/girls/princess.js';
 import { STAGES } from '../data/stages.js';
@@ -247,6 +248,7 @@ export class Exploration extends Emitter {
     if (!arena) this.preparePursuer();     // 前の階でいちばん吸った子が、匂いを追ってくる
     if (!arena && relicEff(save).stairsAtStart) this.revealStairs(null);   // 呪い「見張られの首輪」：階段がすぐ分かる
     this.combat.floorStart(theme);
+    if (!arena) this.combat.lewdAllyFloorStart?.();   // 淫魔のおねえさん（2026-12-09）：となりに出る
     if (!arena) this.combat.companionFloorStart?.();   // 同行する仲間（2026-12-03）：そばに出る・さらわれた子の救出
     if (!arena) this.combat.campSetup?.();   // 野営の焚き火（2026-12-05。combatCompanionEvents.js）
     this.combat.mansionFloorStart?.();   // 夢見の屋敷：この階の棟と部屋
@@ -279,6 +281,18 @@ export class Exploration extends Emitter {
   /**
    * 拠点（2026-12-06：野営地と面影の間の 2 つの部屋）。room：'camp' | 'gallery'。arrive：魔法陣で着いた（魔法陣のとなりから）
    */
+  /** 淫魔のおねえさん（2026-12-09。data/lewdAlly.js）：野営地の、空いている立ち場所（焚き火のそばを先に）に立つ */
+  spawnLewdAllyAtCamp() {
+    const free = (s) => this.map.isWalkable(s.x, s.y) && !this.unitAt(s.x, s.y) && !(this.hero && s.x === this.hero.tx && s.y === this.hero.ty);
+    const spots = CAMP_BUDDY_SPOTS.filter((s) => !s.owner && free(s));
+    const s = spots.find((x) => x.tag === 'fire') ?? spots[0];
+    if (!s) return null;
+    const u = this.spawn({ kind: 'buddy', speciesId: LEWD_ALLY.id, name: LEWD_ALLY.name, spriteId: LEWD_ALLY.spriteId, color: LEWD_ALLY.color }, s.x, s.y);
+    u.setDir(...(s.dir ?? [0, 1]));
+    u.baseSpot = s.tag ?? null;
+    return u;
+  }
+
   startBase(room = 'camp', { arrive = false } = {}) {
     this.base = true;
     this.baseRoom = room;
@@ -343,6 +357,7 @@ export class Exploration extends Emitter {
       const u = this.spawn({ kind: 'prop', speciesId: p.kind, name, spriteId: null, color: '#ffd36b' }, p.x, p.y);
       u.prop = p;
     }
+    if (room === 'camp' && lewdAllyAvailable(this.save.persistent)) this.spawnLewdAllyAtCamp();   // 淫魔のおねえさん（2026-12-09）：仲間が 3 人ともいなくなったら、現れる
     for (const s of gen.statues) {
       const def = ENEMIES_BY_ID[s.id];
       const u = this.spawn({ kind: 'statue', speciesId: s.id, name: def?.name ?? s.id, spriteId: s.id, color: ATTRS[def?.attr]?.color ?? '#ff9fd0' }, s.x, s.y);
@@ -2685,7 +2700,7 @@ export class Exploration extends Emitter {
   adventurersWithCrowd(enemies) {
     const R = this.B.adventurer;
     if (!R || this.arena || (enemies?.length ?? 0) < 2 || Math.random() >= (R.crowdChance ?? 0)) return [];
-    const alive = this.units.filter((u) => u.kind === 'adventurer');
+    const alive = this.units.filter((u) => u.kind === 'adventurer' && !u.adv?.lewdAlly);
     const [lo, hi] = R.crowdCount ?? [1, 1];
     const n = Math.min((R.maxAlive ?? 3) - alive.length, lo + Math.floor(Math.random() * (hi - lo + 1)));
     const used = new Set(alive.map((a) => a.speciesId));
@@ -2734,6 +2749,7 @@ export class Exploration extends Emitter {
     for (const a of [...this.units]) {
       if (a.kind !== 'adventurer' || !this.units.includes(a)) continue;
       const st = a.adv;
+      if (st.lewdAlly) { c.lewdAllyTurn(a, skip); continue; }   // 淫魔のおねえさん（2026-12-09。combatLewdAlly.js）：そばで誘惑する（助けない）
       if (st.companion) { c.companionTurn(a, skip); continue; }   // 仲間（2026-12-03。combatCompanion.js）：ついて歩き、加護・魔法
       if (st.absorb) {   // 吸収されている（2026-12-02。combatNpcAbsorb.js）：その子を叩けば止まる
         c.npcAbsorbTurn(a);

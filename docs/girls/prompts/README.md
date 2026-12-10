@@ -109,6 +109,7 @@
 - [僧侶ちゃん（priest）](companions/priest.md)：14 種類 40 コマ
 - [魔法使いちゃん（mage）](companions/mage.md)：14 種類 40 コマ
 - [武闘家ちゃん（monk）](companions/monk.md)：15 種類 44 コマ
+- [淫魔のおねえさん（lewdAlly）](companions/lewdAlly.md)：9 種類 34 コマ
 - [堕ちた僧侶ちゃん（fallenPriest）](companions/fallenPriest.md)：13 種類 48 コマ
 - [堕ちた魔法使いちゃん（fallenMage）](companions/fallenMage.md)：13 種類 48 コマ
 - [堕ちた武闘家ちゃん（fallenMonk）](companions/fallenMonk.md)：13 種類 48 コマ
@@ -127,4 +128,4 @@
 - [学者（npcScholar）](cast/npcScholar.md)：9 種類 14 コマ
 - [行商ちゃん（gyousyoumaid）](cast/gyousyoumaid.md)：9 種類 15 コマ
 
-合計 4162 コマ（髪型 2 つの子は、2 つ目は 1 つ目の絵の髪を描き変えるだけ）。
+合計 4196 コマ（髪型 2 つの子は、2 つ目は 1 つ目の絵の髪を描き変えるだけ）。

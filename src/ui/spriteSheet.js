@@ -10,7 +10,8 @@ import { tintedSheet, robeTintedSheet } from './hairTint.js';
 //   2026-12-04：武闘家ちゃん（僧侶ちゃんの絵を橙に）・堕ちた仲間（僧侶ちゃんの白い服を、黒っぽいピンク・紫に。服が白い絵からでないと染まらない）
 const STANDINS = {
   mage: { from: 'priest', tint: '#7d5cd6' }, monk: { from: 'priest', tint: '#ff8a2a' },
-  fallenPriest: { from: 'priest', tint: '#6a1848' }, fallenMage: { from: 'priest', tint: '#4a1460' }, fallenMonk: { from: 'priest', tint: '#7a1838' }
+  fallenPriest: { from: 'priest', tint: '#6a1848' }, fallenMage: { from: 'priest', tint: '#4a1460' }, fallenMonk: { from: 'priest', tint: '#7a1838' },
+  lewdAlly: { from: 'fallenPriest', tint: '#ff7ab8' }   // 2026-12-09：淫魔のおねえさん（堕ちた僧侶ちゃんの絵の、白い所をピンクに）
 };
 
 const sheets = new Map();   // シートID → { image, meta } または null（見つからなかった）
@@ -62,6 +63,7 @@ async function readSheet(id, bust = false) {
 // 起動時に、使うキャラごとに1回呼ぶ。force: true で読み直す（失敗しても、前に読めた絵は残す）
 //   見た目を選べる子は、髪型のシートをぜんぶ読む（設定画面で切り替えてもすぐ出る）
 export async function loadSpriteSheet(id, { force = false } = {}) {
+  if (STANDINS[id] && STANDINS[id].from !== id) await loadSpriteSheet(STANDINS[id].from, { force });   // 仮の絵の元も読む（2026-12-09：元の子が、この階にいなくても）
   if (hasLooks(id)) {
     await Promise.all(hairStylesFor(id).map((s) => loadSheetById(sheetIdFor(id, s.id), force)));
     if (isCompanionArt(id) && !hairStylesFor(id).some((s) => sheets.get(sheetIdFor(id, s.id)))) await loadSheetById(id, force);   // 髪型の絵がまだ無い仲間：前の絵（髪型なし）

@@ -140,6 +140,8 @@ export const CHARACTER_MOTIONS = {
   // 2026-12-04：3 人目の仲間・武闘家ちゃん
   monk: ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit', 'panic', 'trance', 'flee',
          'cast', 'bound', 'down', 'skinship'],
+  // 2026-12-09：淫魔のおねえさん（data/lewdAlly.js）：攻撃も加護もしない。くっつく（skinship）・誘う（charm）だけ
+  lewdAlly: ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit', 'trance', 'skinship', 'charm', 'gesture_lewd'],
 };
 // 2026-12-04：仲間の穢れの待機・しぐさ（なくても動く。絵があれば使う）
 for (const id of ['priest', 'mage', 'monk']) CHARACTER_MOTIONS[id].push('idle_k2', 'idle_k4', 'gesture_pure', 'gesture_lewd');

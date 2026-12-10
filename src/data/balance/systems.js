@@ -335,6 +335,20 @@ export const SYSTEMS = {
   //   fountainBoost 泉：この階の子みんなが強くなる倍率・soakTurns ずぶ濡れ・altarWeakPct 祭壇：刻まれる弱さ
   siteClimax: { fountainR: 1, treeMul: 2, fountainBoost: 1.08, soakTurns: 3, altarWeakPct: 4 },
   deepBreath: { mpRate: 0.15, cooldown: 12, scent: { mpRate: 0.08, density: 25, temptTurns: 2 }, bound: { escapeKeep: 0.4, surrender: 0.1, surgeSec: 3 } },
+  // 淫魔のおねえさん（2026-12-09。battle/combatLewdAlly.js・data/lewdAlly.js。数値は仮）
+  //   every 誘惑の間（主人公のターン）・minMpPct 自分では、我慢をここまでしか削らない（生殺し）
+  //   press 胸を当てる（我慢の最大値に対する割合・濃さ）・whisper ささやき（届く距離・ぼうっとする）・collude 女の子と組む（近さ・確率・吸う量）
+  //   hold 羽交い締め（動けないターン）・boundJoin 捕まったとき後ろから（もがきの残り・あきらめ・締めつけ・我慢）・sandwich はさみ撃ち
+  //   webNeed ウェブの段に要る点（そばで誘惑するたびに、その枝に 1。目の前で果てると、ぜんぶの枝に climaxPts）
+  lewdAlly: {
+    every: 4, minMpPct: 0.02,
+    press: { mpPct: 0.05, density: 6 },
+    whisper: { range: 2, mpPct: 0.03, temptTurns: 1 },
+    collude: { range: 5, chance: 0.55, boostMul: 1.1, holdTurns: 1 },
+    boundJoin: { escapeKeep: 0.6, escapeKeepMore: 0.3, surrender: 0.06, surgeSec: 2, mpPct: 0.04 },
+    sandwichMul: 1.5,
+    webNeed: [3, 5, 8, 12], climaxPts: 1
+  },
   heroWebDeep: { bladeChance: 0.15, bladeMul: 2, heartAfterglow: 1, roadMp: 0.2, mendHp: 0.2, quietTurns: 3 },
   // 勇者のウェブの周回（2026-11-29。battle/heroWeb.js）：ぜんぶ開くと 2 周目、その次が 3 周目（max で打ち止め）。
   //   周のノード：そのノードが上げる段を、1 周目の上げ幅の boost 倍ずつ上乗せ（段の上限は越える）。段で伸びない強化（武器の開放・索敵 など）は、ゾーンの alt。ブリッジは alt ×2
