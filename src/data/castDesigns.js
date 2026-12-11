@@ -1,6 +1,6 @@
 // File: src/data/castDesigns.js
 // 主人公・冒険者（男 9 人）・行商ちゃんの見た目（2026-12-08。全員の絵を刷新する）。依頼文は tools/sprite-prompts.mjs
-//   女の子たちと同じ等身（3.5頭身）・同じタッチで描く（spriteStyle.js の BODY_MAN・BODY_GIRL）。
+//   女の子たちと同じ等身（4頭身）・同じタッチで描く（spriteStyle.js の BODY_MAN・BODY_GIRL）。
 //   この子たちは髪の色をゲームで塗り替えないので、髪は決まった色で描く。
 //   拘束される姿（bound）は、参考パック（npm run sprite -- pack）で別に作る
 
