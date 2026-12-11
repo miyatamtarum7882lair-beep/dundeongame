@@ -11,7 +11,7 @@ import { getCharmPointsForAttr, getCharmPoints } from './data/charmPoint.js';
 import { DEFEAT_SKILLS } from './data/defeatSkills.js';
 import { SKILL_DEFS as SKILL_DEFS_DEBUG } from './data/skills.js';
 import { expNeeded, expScale } from './battle/damage.js';
-import { loadSave, saveNow, scheduleSave, flushSave, freshDreamHero } from './core/storage.js';
+import { loadSave, saveNow, scheduleSave, flushSave, freshDreamHero, heroCarryLevel } from './core/storage.js';
 import { openPickupView } from './ui/pickupView.js';
 import { snapshot, withChange, compareBox, gearResist, statusTable } from './ui/heroStatus.js';
 import { openStatusView } from './ui/statusView.js';
@@ -144,6 +144,16 @@ const save = loadSave();
 setLookProvider((id) => getGirlLook(save.persistent, id));
 const clock = new GameClock();
 const audio = new AudioEngine(B);
+// 2026-12-11：画面のボタンを押した音。押した処理が自分で音を鳴らさなかったときだけ、小さく鳴らす（二重に鳴らない）
+//   閉じる・戻る・やめる などは uiClose、ほかは uiTab
+const UI_CLOSE_RE = /閉じる|もどる|戻る|やめる|キャンセル|とじる|^[×✕]$|^←/;
+document.addEventListener('click', (ev) => {
+  const b = ev.target?.closest?.('button');
+  if (!b || b.disabled || b.dataset.silent) return;
+  const n = audio.seCalls ?? 0;
+  const label = (b.textContent ?? '').trim();
+  setTimeout(() => { if ((audio.seCalls ?? 0) === n) audio.playSE(UI_CLOSE_RE.test(label) ? 'uiClose' : 'uiTab'); }, 0);
+}, true);
 audio.setVolume(save.settings.volume);
 audio.setSpatialEnabled(save.settings.spatialAudio);
 const bgm = new BgmPlayer({ audio, B });
@@ -195,18 +205,20 @@ mouseHud = new MouseHud({
     wait: () => pushExploreAction({ action: 'wait', source: 'pointer' }),
     weapon: () => pushExploreAction({ action: 'weaponSwitch', source: 'pointer' }),
     interact: () => pushExploreAction({ action: 'interact', source: 'pointer' }),
-    log: () => floatLog.toggleHistory(),
+    log: () => { audio.playSE('uiTab'); floatLog.toggleHistory(); },
     map: () => {
+      audio.playSE('uiTab');
       save.settings.showMinimap = !save.settings.showMinimap;
       scheduleSave(save);
     },
-    pause: () => clock.togglePause('esc'),
+    pause: () => { audio.playSE('uiTab'); clock.togglePause('esc'); },
     retreat: () => {
       if (atBase()) return;
       const why = exploration.canRetreat();
-      if (why) { floatLog.push({ text: why, color: 'red', mark: '◇' }); return; }
+      if (why) { audio.playSE('uiDeny'); floatLog.push({ text: why, color: 'red', mark: '◇' }); return; }
       if (clock.time - retreatArmedAt > 3) {
         retreatArmedAt = clock.time;
+        audio.playSE('uiArm');
         floatLog.push({ text: '拠点へ戻る？ もう一度押すと戻ります（この階の進み具合は失われます）', color: 'gold', mark: '◇', importance: 'major' });
         return;
       }
@@ -216,9 +228,10 @@ mouseHud = new MouseHud({
     giveUp: () => {
       if (atBase()) return;
       const why = combat.giveUpBlocked();
-      if (why) { floatLog.push({ text: `あきらめられない（${why}）`, color: 'red', mark: '◇' }); return; }
+      if (why) { audio.playSE('uiDeny'); floatLog.push({ text: `あきらめられない（${why}）`, color: 'red', mark: '◇' }); return; }
       if (clock.time - giveUpArmedAt > 3) {
         giveUpArmedAt = clock.time;
+        audio.playSE('uiArm');
         floatLog.push({ text: 'あきらめる？ もう一度押すと、HP 1 になって身を任せます（敗北します）', color: 'gold', mark: '◇', importance: 'major' });
         return;
       }
@@ -415,6 +428,7 @@ combat.on('debuffFire', ({ id }) => markDebuffFire(id, clock.time));
 // 特別な階に入った：名前と説明を、帯で
 combat.on('floorTheme', ({ name, desc, color }) => {   // ログは combat の log（floorTheme）が出す
   skillHud.show({ key: 'floorTheme', title: `特別な階：${name}`, sub: desc, color, holdSec: 4.2 });
+  later(0.5, () => audio.playSE('floorTheme'));   // 2026-12-11（階に着いた音のあとに）
 });
 exploration.on('heroTurnDone', () => {
   if (!combat.bound && timeMode.mode === 'TURN') {
@@ -563,6 +577,7 @@ const recapView = new DefeatRecapView({
   fontFamily: B.ui.fontFamily,
   loadPortrait: withSpriteFallback(loadEnemyPortrait),   // 一枚絵が無い子は、ドット絵で（2026-12-08）
   onClose: () => {
+    if (!pendingAfterDefeat) audio.playSE('uiClose');   // 2026-12-11（夢へ続くときは、夢の音が鳴る）
     clock.resume('recap');
     effects.liftBlackout();   // 回想を閉じたら、暗転が明ける
     if (pendingAfterDefeat) showDefeatDream();
@@ -895,7 +910,7 @@ combat.on('webProgress', (info) => {
 const heroWebLoss = new HeroWebLossFx({ getP: () => save.persistent, font: B.ui.fontFamily, playSE: (id, o) => audio.playSE(id, o) });
 combat.on('heroWebLoss', (info) => heroWebLoss.push(info));
 // 2026-12-11：女の子が、どれだけ強くなったか（捧げの泉・祭壇・儀式・拘束。battle/combatGrowth.js）：画面の上の真ん中にカード
-const girlGrowth = new GirlGrowthView({ font: B.ui.fontFamily });
+const girlGrowth = new GirlGrowthView({ font: B.ui.fontFamily, playSE: (id, o) => audio.playSE(id, o) });
 combat.on('girlGrowth', (info) => girlGrowth.push(info));
 // 2026-12-11：HP・我慢のバーが減ったときの演出（なごり・ふちの光・欠片・「-N」）
 const hudBarFx = new HudBarFx();
@@ -909,6 +924,7 @@ combat.on('defeatRecap', (info) => {
   clock.pause('recap');
   endDefeatSkip();   // 回想が出たら、早回しと消音をやめる
   recapView.show(info);
+  if (!exploration.arena) audio.playSE('musicBox');   // 2026-12-11：回想が開く（ゆっくり下りるオルゴール）
   refreshCorruption();
 });
 combat.on('persist', () => {
@@ -983,11 +999,13 @@ exploration.on('floorStart', ({ floor, total, revisit }) => {
   kissMarks.clearNow();
   bodyMarks.clearNow();
   floatLog.push({ text: `${floor}階（全${total}階）${revisit ? '・もどってきた' : ''}`, color: 'white', mark: '◇' });
+  if (!exploration.base) audio.playSE('floorArrive');   // 2026-12-11：階に着いた音（前は無音）
   bgm.setBoss(Boolean(exploration.map?.boss));   // ボスの階：ボスの曲（草原：姫の舞踏会のワルツ）
   if (exploration.merchant) floatLog.pushKind('merchantHere', {});
   scheduleSave(save);
 });
 exploration.on('stairs', ({ isExit, grand }) => {
+  audio.playSE('stairsFound');   // 2026-12-11
   floatLog.push({
     text: isExit ? '出口がある。Eで外へ出る' : grand ? '大階段がある。Eで上の階へ' : `階段がある。Eで${stairsVerb(save.currentRun?.stageId) === '上る' ? '上る' : '降りる'}`,
     color: 'cyan', mark: '◇', key: 'stairs'
@@ -1097,7 +1115,7 @@ let pickupView = null;
 exploration.on('pickupEquip', (pk) => {
   if (pickupView) return;
   clock.pause('pickup');
-  audio.playSE('skillEvolve');
+  audio.playSE('heartPop');   // 2026-12-11：前は skillEvolve（敵が強くなった音）だった
   pickupView = openPickupView({
     B, info: pickupInfo(pk, save, B), rare: pk.kind === 'weapon' || pk.kind === 'weaponItem', compare: pickupCompare(pk),
     onChoose: (choice) => {
@@ -1106,7 +1124,8 @@ exploration.on('pickupEquip', (pk) => {
       const res = exploration.resolvePickup(pk, choice);
       // 呪われていたときは、ログ（relicCursed）と演出が出る
       if (res.message && !res.cursed) floatLog.push({ text: res.message, color: 'gold', mark: '◆', importance: 'major' });
-      if (res.ok && !res.cursed) audio.playSE('buffGain');
+      if (res.ok && !res.cursed) audio.playSE('uiGain');
+      else if (!res.cursed) audio.playSE('uiClose');   // 置いていく
       scheduleSave(save);
     }
   });
@@ -1138,6 +1157,7 @@ exploration.on('detour', ({ options, floor, terrains, exits }) => {
 exploration.on('awaken', ({ count }) => {
   skillHud.show({ key: 'awaken', title: '勇者は、目を覚ました', sub: `夢魔の夢から抜け出した（${count} 回目）。……けれど、夜が来れば、また夢の入り口へ`, color: '#fff6c8', holdSec: 6 });
   floatLog.push({ text: '朝の光……勇者は、夢魔の夢から目を覚ました！', color: 'gold', mark: '☀', importance: 'major' });
+  audio.playSE('uiUnlock');   // 2026-12-11
 });
 // 繁華街：夜（出口の条件で、知らせが違う）・鍵で出口が開いた
 exploration.on('nightFall', ({ levelAdd, exit }) => {
@@ -1154,9 +1174,11 @@ exploration.on('districtExit', ({ by }) => {
 });
 // 冒険が終わった：余ったお金を雪辱ポイントに
 exploration.on('goldCashOut', ({ gold, rp }) => {
+  if (gold > 0) audio.playSE('coinTribute');   // 2026-12-11
   floatLog.push({ text: `余ったお金 ${gold}G を、雪辱ポイント ${rp} に換えた`, color: 'cyan', mark: '▲', importance: 'major' });
 });
 exploration.on('relicCashOut', ({ count, rp, rare }) => {
+  later(0.25, () => audio.playSE('coinTribute'));   // 2026-12-11（お金の音と重ならないよう、少し遅らせる）
   floatLog.push({ text: rare ? `レアスキル「${rare}」を、雪辱ポイント ${rp} に換えた` : `持っていたレリック ${count} つを、雪辱ポイント ${rp} に換えた`, color: 'cyan', mark: '✦', importance: 'major' });
 });
 // 敗北：夢魔の夢に囚われる
@@ -1175,6 +1197,7 @@ exploration.on('itemUsed', (res) => {
 const offers = createOfferQueue({ B, save, combat, clock, audio, later, scheduleSave });
 exploration.on('floorStart', () => later(1.2, () => offers.showNext()));   // 選んでいる途中で閉じた：階の始めに、もう一度
 exploration.on('nothing', () => {
+  audio.playSE('tick');
   floatLog.push({ text: 'ここには何もない', color: 'white', mark: '◇', key: 'nothing' });
 });
 // 通常デバフ（一時的な状態異常・蓄積デバフのゲージ・凝縮・余韻・行動不能）を、すべて消す。ダンジョンに入るとき（永続デバフは残る）
@@ -1228,7 +1251,7 @@ exploration.on('dungeonClear', (info) => {
   openStageClearView({
     name: st.name, no: st.no, rows, unlock: next ? `ステージ${next.no}「${next.name}」` : null,
     fontFamily: B.ui.fontFamily, autoSec: 14,
-    playSe: (id) => audio.playSE(id),
+    playSe: (id, o) => audio.playSE(id, o),
     onDone: () => {
       runEndTitle = `${st.name}をクリア`;
       clock.resume('stageClear');
@@ -1382,7 +1405,9 @@ function companionsWelcome(settle) {
   const lost = settle?.lost ?? [];
   const here = exploration.units.filter((u) => u.kind === 'buddy');
   for (const id of lost) floatLog.push({ text: `${COMPANIONS[id].name}は……戻ってこなかった。夢の奥に、連れ去られたまま`, color: '#c9a6ff', mark: '◇', importance: 'major' });
+  if (lost.length) later(0.3, () => audio.playSE('promiseShatter', { params: { k: 0.6 } }));   // 2026-12-11
   const ch = settle?.chat;   // 仲間どうしの会話（2026-12-05）
+  if (ch) later(0.8, () => audio.playSE('whisperPosho', { gain: 0.5 }));   // 2026-12-11：ひそひそ話の気配
   if (ch) floatLog.push({ text: `${COMPANIONS[ch.speaker].name}と${COMPANIONS[ch.listener].name}が、ひそひそ話している……（どちらかに話しかけると、立ち聞きしてしまう）`, color: '#c9a6ff', mark: '♡', importance: 'major' });
   let t = 1.2;
   if (lost.length) {
@@ -1416,6 +1441,7 @@ function lewdAllyWelcome(went, settle, invBefore, t0 = 0) {
     const u = exploration.units.find((x) => x.kind === 'buddy' && x.speciesId === id);
     if (!save.persistent.lewdAllies?.[id]?.met) {
       floatLog.push({ text: `いなくなった${COMPANIONS[C.base]?.name ?? '仲間'}のテントの前に……${C.name}が立っている（話しかけられる）`, color: C.color, mark: '♥', importance: 'major' });
+      later(Math.max(0.1, t - 0.4), () => audio.playSE('temptPrelude'));   // 2026-12-11
       if (u) { const line = C.lines.appear[0]; later(t, () => combat.speak(u, line)); t += 2.2; }
       continue;
     }
@@ -1425,7 +1451,7 @@ function lewdAllyWelcome(went, settle, invBefore, t0 = 0) {
     }
   }
   const inv = invasionOf(save.persistent, B);
-  if (inv.lv > (invBefore ?? 0)) floatLog.push({ text: `拠点の浸食が進んだ：「${inv.name}」（${inv.desc}）`, color: '#ff7ab8', mark: '❀', importance: 'major' });
+  if (inv.lv > (invBefore ?? 0)) { floatLog.push({ text: `拠点の浸食が進んだ：「${inv.name}」（${inv.desc}）`, color: '#ff7ab8', mark: '❀', importance: 'major' }); later(1.2, () => audio.playSE('debuffDeepen', { gain: 0.8 })); }   // 2026-12-11
   return t;
 }
 function openCompanionTalkAt(id) {
@@ -1446,12 +1472,7 @@ function openCompanionTalkAt(id) {
     }));
     return;
   }
-  const levelInfo = () => {
-    const n = p.heroPowerDrained ?? 0;
-    const before = heroStartLevel(p, B);
-    const after = n > 0 ? heroStartLevel({ ...p, baseUpgrades: { ...p.baseUpgrades, heroPower: Math.min(BASE_UPGRADES.heroPower.max, (p.baseUpgrades.heroPower ?? 0) + n) } }, B) : before;
-    return { drained: n, before, after };
-  };
+  const levelInfo = () => heroLevelInfo();
   openBaseOverlay(`companion:${id}`, (done) => openCompanionTalk({
     B, save, id, playSE: (x) => audio.playSE(x),
     purify: id === 'priest' ? (wid) => {
@@ -1553,7 +1574,9 @@ function enterStage(stageId = 'dungeon') {
   save.currentRun.seed = (Math.random() * 0xffffffff) >>> 0;   // 入るたびに、違う形・違う敵
   save.currentRun.floor = 1;   // ダンジョンは毎回 1 階から
   // 夢魔の夢：入るたびに、勇者は同じレベル（勇者の力の解放で上がる）・選んだ武器で
-  freshDreamHero(save);
+  const carried = heroCarryLevel(save.persistent, B, { enter: true });
+  freshDreamHero(save, { enter: true });   // 2026-12-11：吸われたまま持ち帰ったレベルなら、そのレベルで（僧侶ちゃんに戻してもらっていなければ）
+  if (carried < heroStartLevel(save.persistent, B)) floatLog.push({ text: `吸われたままの Lv${carried.toLocaleString()} で、夢の奥へ……（拠点の僧侶ちゃんに頼めば、戻してもらえた）`, color: 'pink', mark: '♥', importance: 'major' });
   save.currentRun.gold = 0;   // 所持金は 0 から（床に落ちているのを拾う）
   combat.eco.applyBaseStats();   // 拠点で強化した最大MP・最大HP
   // ダンジョンに入るときは、HP と MP を全回復
@@ -1621,6 +1644,7 @@ function openStatueCodex(id, done) {
 function openBaseOverlay(reason, open) {
   clock.pause(reason);
   open(() => {
+    audio.playSE('uiClose');   // 2026-12-11：閉じる音（どの画面も、閉じるときは無音だった）
     clock.resume(reason);
     refreshBaseHero();
     refreshBaseNotices();   // 2026-12-11：置き物の絵（持っていく武器 など）と、名札の「できること」の印を、入れ直す
@@ -1705,27 +1729,43 @@ function wipeDebuffsAtBase() {
   scheduleSave(save);
 }
 
-/** レベルもどし薬：敵に吸われた「勇者の力の解放」の段（開始レベル）を、吸われる前に戻す（無料・何度でも） */
-function drinkLevelPotion() {
+/**
+ * 拠点で戻せるレベル（2026-12-11）：
+ *   carry：冒険で吸われたまま持ち帰ったレベル（p.heroReturnLevel。storage.heroCarryLevel）
+ *   drained：敵に吸われた「勇者の力の解放」の段（p.heroPowerDrained）
+ *   before：いまのレベル・after：戻したあとのレベル・can：戻すものがある
+ */
+function heroLevelInfo() {
   const p = save.persistent;
   const n = p.heroPowerDrained ?? 0;
-  const before = heroStartLevel(p, B);
+  const start = heroStartLevel(p, B);
+  const before = heroCarryLevel(p, B);
+  const after = n > 0 ? heroStartLevel({ ...p, baseUpgrades: { ...p.baseUpgrades, heroPower: Math.min(BASE_UPGRADES.heroPower.max, (p.baseUpgrades.heroPower ?? 0) + n) } }, B) : start;
+  return { drained: n, carry: before < start ? start - before : 0, before, after, can: after > before };
+}
+
+/** レベルもどし薬：吸われたまま持ち帰ったレベルと、敵に吸われた「勇者の力の解放」の段（開始レベル）を、吸われる前に戻す（無料・何度でも） */
+function drinkLevelPotion() {
+  const p = save.persistent;
+  const info = heroLevelInfo();
+  const { drained: n, before } = info;
   const hero = exploration.hero;
   const hb = combat.body(hero);
-  if (n <= 0) {
+  if (!info.can) {
     audio.playSE('tick');
-    floatLog.push({ text: `レベルもどし薬：吸われた力は無い（開始レベルは Lv${before} のまま）`, color: 'white', mark: '◇' });
+    floatLog.push({ text: `レベルもどし薬：吸われた力は無い（Lv${before} のまま）`, color: 'white', mark: '◇' });
     return;
   }
-  p.baseUpgrades.heroPower = Math.min(BASE_UPGRADES.heroPower.max, (p.baseUpgrades.heroPower ?? 0) + n);
+  if (n > 0) p.baseUpgrades.heroPower = Math.min(BASE_UPGRADES.heroPower.max, (p.baseUpgrades.heroPower ?? 0) + n);
   p.heroPowerDrained = 0;
+  delete p.heroReturnLevel;
   refreshBaseHero();
   const after = heroStartLevel(p, B);
   combat.fx({ type: 'ring', x: hb.x, y: hb.y - 20, r: 110, color: '#ffd36b', width: 7, alpha: 0.95, life: 0.9 });
   combat.fx({ type: 'burst', x: hb.x, y: combat.head(hero).y, shapes: ['star', 'dot'], colors: ['#ffd36b', '#ffffff', '#fff0b2'], count: 28, speed: [80, 220], size: [4, 8], life: 1.0, gravity: -60, glow: true });
   combat.fx({ type: 'callout', x: hb.x, y: combat.head(hero).y - 80, text: `Lv${before} → Lv${after}`, color: '#ffe066', size: 34, life: 1.8, wobble: 0.06 });
   audio.playSE('learn');
-  floatLog.push({ text: `レベルもどし薬を飲んだ。吸われていた力が戻った（開始レベル Lv${before} → Lv${after}）`, color: 'gold', mark: '▲', importance: 'major' });
+  floatLog.push({ text: `吸われていた力が戻った（Lv${before} → Lv${after}）`, color: 'gold', mark: '▲', importance: 'major' });
   scheduleSave(save);
 }
 
@@ -1765,10 +1805,11 @@ exploration.on('baseInteract', (u) => {
     case 'door': {
       const s = STAGES_BY_ID[p.stageId];
       if (!s || s.planned) {
+        audio.playSE('uiDeny');
         floatLog.push({ text: 'この扉の先は、まだ準備中', color: 'white', mark: '◇' });
       } else if (!stageUnlocked(save.persistent, s.id)) {
         const need = s.unlockAfter ? STAGES_BY_ID[s.unlockAfter] : null;
-        audio.playSE('tick');
+        audio.playSE('uiDeny');
         floatLog.push({ text: `扉は閉ざされている（ステージ${need?.no}「${need?.name}」をクリアすると開く）`, color: 'white', mark: '🔒' });
       } else {
         audio.playSE('holyChime');
@@ -1778,8 +1819,8 @@ exploration.on('baseInteract', (u) => {
     }
     case 'weaponRack': openWeaponRack(); break;
     case 'trainPillar': audio.playSE('heartPop'); openBaseOverlay('train', (done) => openHeroTrainView({ B, save, onChange: () => { refreshBaseHero(); scheduleSave(save); }, onClose: done, playSE: (id) => audio.playSE(id) })); break;
-    case 'upgradeAltar': openBaseOverlay('heroWeb', (done) => openHeroWeb({ save, B, onClose: done, onChange: () => scheduleSave(save), playSE: (id) => audio.playSE(id), onOldMenu: () => { done(); openMenu('base'); } })); break;
-    case 'webAltar': openBaseOverlay('webAltar', (done) => openWebAltar({ save, B, onClose: done, onChange: () => scheduleSave(save), playSE: (id) => audio.playSE(id) })); break;
+    case 'upgradeAltar': audio.playSE('heartPop'); openBaseOverlay('heroWeb', (done) => openHeroWeb({ save, B, onClose: done, onChange: () => scheduleSave(save), playSE: (id) => audio.playSE(id), onOldMenu: () => { done(); openMenu('base'); } })); break;
+    case 'webAltar': audio.playSE('heartPop'); openBaseOverlay('webAltar', (done) => openWebAltar({ save, B, onClose: done, onChange: () => scheduleSave(save), playSE: (id) => audio.playSE(id) })); break;
     case 'levelPotion': drinkLevelPotion(); break;
     case 'supplyBox': {
       const got = refillItems(save.persistent, B);
@@ -1803,7 +1844,7 @@ exploration.on('baseInteract', (u) => {
     case 'musicBox': openMenu('settings'); break;
     case 'debugSign': openBaseDebug(); break;
     case 'debuffWipe': wipeDebuffsAtBase(); break;
-    case 'exitPath': showTitleScreen(); break;
+    case 'exitPath': audio.playSE('uiClose'); showTitleScreen(); break;
     default: break;
   }
 });
@@ -1842,6 +1883,7 @@ function showDefeatDream() {
   }
   titleActive = true;
   clock.pause('dream');
+  audio.playSE('dreamFloat');   // 2026-12-11：夢が開く
   openDreamView({
     name: ENEMIES_BY_ID[raceId].name,
     theme: themeOf(raceId),
@@ -1869,6 +1911,7 @@ function openStatus() {
   if (combat.bound) return;   // 拘束中は、メニューを開かない
   if (statusView?.isOpen() || gameMenu?.isOpen()) return;
   clock.pause('status');
+  audio.playSE('heartPop');   // 2026-12-11：開く音
   statusView = openStatusView({
     save, B,
     resistanceOf: (attr) => combat.eco.resistanceOf(attr),
@@ -1877,6 +1920,7 @@ function openStatus() {
     endRecollection,
     onChange: () => scheduleSave(save),
     onClose: () => {
+      audio.playSE('uiClose');
       statusView = null;
       clock.resume('status');
       scheduleSave(save);
@@ -1905,6 +1949,7 @@ function openMenu(tab = 'settings') {
   if (combat.bound) return;   // 拘束中は、メニューを開かない
   if (gameMenu?.isOpen()) return;
   clock.pause('menu');
+  audio.playSE('heartPop');   // 2026-12-11：開く音
   gameMenu = openGameMenu({
     save, B, tab,
     loadPortrait: loadEnemyPortrait,
@@ -1940,6 +1985,7 @@ function openMenu(tab = 'settings') {
       document.body.append(editor);
     } : null,
     onClose: () => {
+      audio.playSE('uiClose');
       gameMenu = null;
       clock.resume('menu');
       if (exploration.base) refreshBaseHero();   // 拠点で強化した最大MP・開始レベルなどを、すぐに反映
@@ -2385,6 +2431,7 @@ function debugAction(actionId, options = {}) {
 }
 
 function announceLearning(events) {
+  if (events?.some((ev) => ev.kind === 'rememberSkill' || ev.kind === 'markTierUp')) later(0.6, () => audio.playSE('skillEvolve', { gain: 0.7 }));   // 2026-12-11：敵が覚えた・印が深まった（敵が強くなった音）
   for (const ev of events) {
     const name = ENEMIES_BY_ID[ev.raceId]?.name ?? ev.raceId;
     if (ev.kind === 'rememberSkill') {

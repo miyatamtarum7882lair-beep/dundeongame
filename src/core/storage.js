@@ -263,8 +263,10 @@ export function flushSave(save) {
 // 所持金は 0 から（余ったお金は、終わるときに雪辱ポイントに換えてある）。拾った武器も、その冒険だけ。
 // 敵の種族レベルは戻る（累計で吸った経験値・負け癖・記憶などは残る）
 export function resetRun(save) {
+  const webStart = save.currentRun?.webStart ?? null;   // 2026-12-11：拠点で、この冒険のスキルウェブの進みを見せるまで残す（前はここで消えて、ゲームオーバー・クリアのあとに出なかった）
   save.currentRun = structuredClone(saveSchema.currentRun);
-  save.currentRun.hero = newRunHero(save.persistent, B.battle.levelUp, heroStartLevel(save.persistent, B));
+  save.currentRun.webStart = webStart;
+  save.currentRun.hero = newRunHero(save.persistent, B.battle.levelUp, heroCarryLevel(save.persistent, B));
   save.currentRun.gold = 0;
   save.persistent.enemyLevels = {};
   // 防具（拾った物）は、その冒険だけ（武器・装飾品は currentRun ごと新しくなる）
@@ -273,9 +275,31 @@ export function resetRun(save) {
 }
 
 /** ダンジョンに入る：夢の中の勇者を、最初の姿に戻す（レベル・HP・MP・武器） */
-export function freshDreamHero(save) {
-  save.currentRun.hero = newRunHero(save.persistent, B.battle.levelUp, heroStartLevel(save.persistent, B));
+export function freshDreamHero(save, { enter = false } = {}) {
+  save.currentRun.hero = newRunHero(save.persistent, B.battle.levelUp, heroCarryLevel(save.persistent, B, { enter }));
   return save.currentRun.hero;
+}
+
+/**
+ * 吸われたまま持ち帰ったレベル（2026-12-11）：冒険の終わりに、開始レベルより低ければ p.heroReturnLevel に残る。
+ *   拠点でも次の冒険でも、そのレベルのまま。僧侶ちゃん（レベルを戻してもらう）・レベルもどし薬で消える
+ *   enter：ダンジョンに入るとき。低すぎると入ってすぐ果てるので、B.battle.heroReturn.minEnterLevel より下げない（開始レベルは超えない）
+ */
+export function heroCarryLevel(persistent, B, { enter = false } = {}) {
+  const start = heroStartLevel(persistent, B);
+  const ret = Number(persistent?.heroReturnLevel);
+  if (!Number.isFinite(ret) || ret >= start) return start;
+  const floor = enter ? (B.battle.heroReturn?.minEnterLevel ?? 1) : 1;
+  return Math.min(start, Math.max(1, floor, Math.round(ret)));
+}
+
+/** 冒険の終わりに、いまのレベルを持ち帰る（開始レベル以上なら、持ち帰らない） */
+export function noteHeroReturnLevel(save, B) {
+  const p = save.persistent;
+  const lv = save.currentRun?.hero?.level;
+  if (!Number.isFinite(lv)) return;
+  if (lv < heroStartLevel(p, B)) p.heroReturnLevel = Math.max(1, Math.round(lv));
+  else delete p.heroReturnLevel;
 }
 
 // バックアップ用（2026-12-04：設定の「セーブデータ」から、ファイルに書き出す・読み込む）

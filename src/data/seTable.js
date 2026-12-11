@@ -1,6 +1,20 @@
 // File: src/data/seTable.js
 // synth は audio.js の合成音の名前。assets/se/<ID>.ogg などを置くと、そちらが優先される。
 export const SE_TABLE = {
+  // 画面の音（2026-12-11。core/uiSynth.js）：閉じる・タブ・できない・行が出る・数が増える・選んだ・階に着いた・階段・確かめる・開いた
+  uiClose: { synth: 'uiClose', gain: 0.7, spatial: false, clear: true },
+  uiTab: { synth: 'uiTab', gain: 0.7, spatial: false, clear: true },
+  uiDeny: { synth: 'uiDeny', gain: 0.8, spatial: false, clear: true },
+  uiRow: { synth: 'uiRow', gain: 0.8, spatial: false, clear: true, maxSame: 3 },
+  growTick: { synth: 'growTick', gain: 0.7, spatial: false, clear: true, maxSame: 3 },
+  uiGain: { synth: 'uiGain', gain: 0.9, spatial: false, clear: true },
+  floorArrive: { synth: 'floorArrive', gain: 0.8, spatial: false },
+  stairsFound: { synth: 'stairsFound', gain: 0.8, spatial: false },
+  uiArm: { synth: 'uiArm', gain: 0.85, spatial: false, clear: true },
+  uiUnlock: { synth: 'uiUnlock', gain: 0.9, spatial: false, clear: true },
+  floorTheme: { synth: 'floorTheme', gain: 0.9, spatial: false },
+  doorCreak: { synth: 'doorCreak', gain: 0.9, spatial: true },
+  watchedShame: { synth: 'watchedShame', gain: 0.9, spatial: false },
   // 主人公のスキル（2026-12-09。core/heroSkillSynth.js。battle/combatSkills.js の heroSkill が hs_<スキルの ID> を鳴らす）
   hs_vault: { synth: 'hs_vault', gain: 0.9, spatial: false },
   hs_backstep: { synth: 'hs_backstep', gain: 0.9, spatial: false },

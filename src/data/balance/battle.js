@@ -26,6 +26,8 @@ export const BATTLE = {
     nonBindPowerMul: 1.5,   // 拘束技以外（通常・特殊）の技の威力
     mpZeroCapture: true,    // 拘束技以外で MP が 0 になると、その子に拘束されて絶頂する
     heroLevelMax: 9999,     // 主人公のレベルの上限
+    // 2026-12-11：吸われたまま持ち帰ったレベル（p.heroReturnLevel）。拠点ではそのまま。ダンジョンに入るときだけ minEnterLevel より下げない（入ってすぐ果てないように。仮の数値）
+    heroReturn: { minEnterLevel: 100 },
     drainPerEnemyLevel: 0.012, // 敵のレベル 1 ごとに、ドレインの基礎値が +1.2%（Lv51 で ×1.6）
     drainLevelMulMax: 3.0,     // 上限（Lv168 あたりで ×3）
     // 2026-12-03：我慢の削り方を、なだらかに（経験値のドレインは上のまま）。mpLevelCurve：敵のレベルの伸び（drainLevel.enemyLevelMpMul）・

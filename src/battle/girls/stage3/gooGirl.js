@@ -56,6 +56,7 @@ export function spitNode(c, e) {
   (c.p.spillNodePending ??= []).push({ id: n.id, prev: n.prev });
   c.spillFlowFx(c.body(e), t, 'node', 0.1);
   c.fx({ type: 'callout', x: c.body(e).x, y: c.head(e).y - 40, text: `「${n.name}」を吐き出した`, color: '#7fd8ff', size: 16, life: 1.4 });
+  c.emit('se', { id: 'spillDrop', tx: t.x, ty: t.y, gain: 0.8 });   // 2026-12-11：SE（前は無音）
   if (Math.random() < 0.5) c.speak(e, pick(SYS.spit));
   c.exp.refresh?.();
   return true;

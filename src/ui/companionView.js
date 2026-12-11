@@ -197,7 +197,7 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
       const li = levelInfo?.();
       const cr = st.confessReady !== false;
       add('✟', '告解する', cr ? 'この冒険で受けた負けを、僧侶ちゃんが読み上げる（勇者さまは、うなずくだけ）。いちばん強い弱さが薄れ、僧侶ちゃんが代わりに背負う' : '冒険から戻ると、また告解できる', () => showConfess(), { color: '#c9a6ff', disabled: !cr });
-      add('↺', 'レベルを戻してもらう', li?.drained > 0 ? `吸われた力を呼び戻す：開始レベル Lv${li.before} → Lv${li.after}` : 'いまは、吸われた力は無い', () => doLevel(), { color: '#9fe3ff', disabled: !levelBack });
+      add('↺', 'レベルを戻してもらう', li?.can ? `吸われた力を呼び戻す：Lv${li.before.toLocaleString()} → Lv${li.after.toLocaleString()}` : 'いまは、吸われた力は無い', () => doLevel(), { color: '#9fe3ff', disabled: !levelBack });
     }
     if (id === 'mage') add('？', 'この夢のことを聞く', 'ゲームの仕組みを、魔法使いちゃんが教えてくれる（Q&A）', () => showQA(), { color: '#b9a2ff' });
     if (id === 'monk') add('✊', 'いっしょに稽古する', '武闘家ちゃんと、軽く手合わせ（気分転換。何も変わらない）', () => { playSE('heartPop'); speak(pick(['えへへ、いい汗かいたね！ ……はい、タオル', 'ほら、もっと腰を落として！ ……えいっ', 'やったぁ、一本！ ……くっついたまま、はなれないもんね']), '武闘家ちゃんは、楽しそうだ'); }, { color: '#ff8a2a' });
@@ -337,7 +337,7 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
   function doLevel() {
     const r = levelBack?.();
     if (!r) return;
-    if (r.drained > 0) { playSE('learn'); say('leveled', `開始レベル Lv${r.before} → Lv${r.after}`); }
+    if (r.can) { playSE('learn'); say('leveled', `Lv${r.before.toLocaleString()} → Lv${r.after.toLocaleString()}`); }
     else { playSE('tick'); speak('いまは、吸われた力はありません。……よかった'); }
     onChange?.();
     render();

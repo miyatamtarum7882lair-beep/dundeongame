@@ -1052,6 +1052,7 @@ export const signatureMethods = {
     const hb = this.body(this.exp.hero);
     if (d.resist < d.need) {
       this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 70, text: `宣言に抗った（${d.resist}/${d.need}）`, color: '#9fe3ff', size: 18 });
+      this.emit('se', { id: 'sigTick', gain: 0.5 });   // 2026-12-11：SE（前は無音）
       return;
     }
     this.declare = null;
@@ -1059,6 +1060,7 @@ export const signatureMethods = {
     if (owner) owner.declareCd = this.exp.turnCount + this.B.signature.declare.cooldown;
     this.fx({ type: 'burst', x: hb.x, y: this.head(this.exp.hero).y, shapes: ['star', 'dot'], colors: ['#9fe3ff', '#ffffff'], count: 18, speed: [80, 200], size: [4, 8], life: 0.8 });
     this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 70, text: '宣言を、はねのけた！', color: '#9fe3ff', size: 24 });
+    this.emit('se', { id: 'senseBreak', gain: 0.9 });   // 2026-12-11：SE（前は無音）
     this.emit('log', 'sigDeclareBroken', { name: d.name, why });
   },
 

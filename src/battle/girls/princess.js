@@ -130,6 +130,7 @@ function sparkle(c, e) {
   c.fx({ type: 'ring', x: b.x, y: hy - 6, r: 26, color: '#ffd36b', width: 4, alpha: 0.95, life: 0.6 });
   c.fx({ type: 'burst', x: b.x, y: hy - 8, shapes: ['star'], colors: ['#ffd36b', '#ffffff'], count: 8, speed: [30, 80], size: [3, 6], life: 0.6, glow: true });
   c.fx({ type: 'callout', x: b.x, y: hy - 30, text: 'きらっ', color: '#ffd36b', size: 14, life: 0.8 });
+  c.emit('se', { id: 'idolSparkle', tx: e.tx, ty: e.ty, gain: 0.5 });   // 2026-12-11：SE（前は無音）
 }
 
 /** 終幕の突進：1 歩。自分の分身はすり抜ける（道を探すときは、いないものとして。進む先にいれば、入れ替わる） */
@@ -286,6 +287,7 @@ export const princessKit = {
     const hb = this.body(this.exp.hero);
     this.fx({ type: 'wash', color: '#ffd36b', alpha: 0.35, mode: 'full', life: 2.4, inSec: 0.2 });
     this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(this.exp.hero).y - 140, text: '舞踏会は、おしまい', color: '#ffd36b', size: 30, life: 2.6 });
+    this.emit('se', { id: 'petalStorm', delay: 0.4, gain: 0.8 });   // 2026-12-11：SE（前は無音）
     this.emit('log', 'girlNote', { text: 'おひめさまを倒した……分身たちも、花びらになって消えた' });
     this.exp.refresh?.();
   },

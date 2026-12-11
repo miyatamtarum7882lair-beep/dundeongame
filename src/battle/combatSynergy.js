@@ -110,6 +110,7 @@ export const enemySynergyMethods = {
         const color = SYNERGY_KINDS[l.kinds[0]]?.color ?? '#ff7ac0';
         this.fx({ type: 'flow', from: { x: pa.x, y: pa.y - 30 }, to: { x: pb.x, y: pb.y - 30 }, shapes: ['heart', 'heartLine'], colors: [color, '#ffffff'], count: 10, life: 0.5, spanSec: 0.3, arc: 40, size: [4, 8], glow: true });
         this.fx({ type: 'callout', x: (pa.x + pb.x) / 2, y: Math.min(this.head(l.a).y, this.head(l.b).y) - 40, text: `相乗効果「${l.kinds.map((k) => SYNERGY_KINDS[k].label).join('・')}」`, color, size: 18, life: 1.8 });
+        this.emit('se', { id: 'formationOn', tx: l.a.tx, ty: l.a.ty, gain: 0.6 });   // 2026-12-11：SE（前は無音）
         this.emit('log', 'note', { text: `${l.a.name}と${l.b.name}の相乗効果「${l.kinds.map((k) => SYNERGY_KINDS[k].label).join('・')}」（${l.kinds.map((k) => SYNERGY_KINDS[k].desc).join('／')}）` });
       }
       if (busy) continue;
@@ -128,6 +129,7 @@ export const enemySynergyMethods = {
       if (l.kinds.includes('breath') && chebyshev(l.a.tx, l.a.ty, hero.tx, hero.ty) <= S.breathRange && chebyshev(l.b.tx, l.b.ty, hero.tx, hero.ty) <= S.breathRange) {
         const hb = this.body(hero);
         this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: '右から、左から……ふぅっ♡', color: SYNERGY_KINDS.breath.color, size: 18 });
+        this.emit('se', { id: 'breath', gain: 0.6 });   // 2026-12-11：SE（前は無音）
         this.gimmickDrain(l.a, S.breathMp, null, '二人の吐息');
       }
     }
@@ -154,6 +156,7 @@ export const enemySynergyMethods = {
       r.synRevived = true;
       const p = this.body(r);
       this.fx({ type: 'burst', x: p.x, y: p.y - 30, shapes: ['heart', 'star'], colors: [SYNERGY_KINDS.revive.color, '#ffffff'], count: 16, speed: [60, 180], size: [5, 9], life: 0.8, glow: true });
+      this.emit('se', { id: 'sparkleFall', tx: r.tx, ty: r.ty, gain: 0.7 });   // 2026-12-11：SE（前は無音）
       this.speak(u, 'ほら、起きて。……まだ、いっしょに遊ぶんでしょ？');
       this.emit('log', 'note', { text: `${u.name}が、${r.name}を起こした（支えあい）` });
     }

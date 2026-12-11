@@ -477,6 +477,7 @@ export const intentPlusMethods = {
         const b = this.body(e);
         this.fx({ type: 'burst', x: b.x, y: b.y - 20, shapes: ['star', 'dot'], colors: ['#9fe3ff', '#ffffff'], count: 16, speed: [80, 200], size: [4, 8], life: 0.7 });
         this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 34, text: '溜めが崩れた！', color: '#9fe3ff', size: 24 });
+        this.emit('se', { id: 'senseBreak', tx: e.tx, ty: e.ty, gain: 0.8 });   // 2026-12-11：SE（前は無音）
         this.emit('log', 'chargeUpBroken', { name: e.name });
       }
     }

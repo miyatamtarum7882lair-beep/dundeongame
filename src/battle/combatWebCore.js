@@ -26,6 +26,7 @@ export const webCoreMethods = {
     const b = this.body(e);
     const th = this.theme(e);
     this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 58, text: `✦ 完全体の力「${core.name}」`, color: '#ffd36b', size: 15, life: 1.6, rise: 6 });
+    this.emit('se', { id: 'glyphHum', tx: e.tx, ty: e.ty, gain: 0.45 });   // 2026-12-11：SE（前は無音）
     if (sub) {
       const hb = this.body(this.exp.hero);
       this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(this.exp.hero).y - 120, text: sub, color: th.main, size: 20, life: 2.2, wobble: 0.05 });

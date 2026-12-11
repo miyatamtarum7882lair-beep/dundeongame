@@ -273,6 +273,7 @@ export const girlMethods = {
     run.shrinkUntil = -1;
     run.twinOrder = null;
     run.twinTrick = false;
+    run.drainSlime = null;        // 2026-12-11：お腹のドレインスライムも、拠点には持ちこまない（大噴出の雫も、下の spills で消える）
     this.aphroClear?.();          // 媚薬（ウィッチサキュバス）
     for (const l of this.earLocks?.() ?? []) if (l.style === 'vacuum') this.emit('earLockSound', { phase: 'end', id: l.id });
     this.earLockList = [];
@@ -285,7 +286,7 @@ export const girlMethods = {
       ex.kbLips = [];
       ex.shots = [];
       ex.gooSwamp = [];
-      ex.spills = [];
+      ex.spills = [];             // こぼれ・スライムの雫（拾われなかった能力は、p の pending から次の階の始めに戻る）
       ex.barriers = [];
       ex.hazards = [];
       ex.witchSteam = [];

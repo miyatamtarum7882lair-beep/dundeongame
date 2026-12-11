@@ -216,6 +216,7 @@ export const districtMethods = {
       const hb = this.body(hero);
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: `【${K.label}】${K.reward}`, color: '#ffd36b', size: 18, life: 3.2 });
       this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: this.head(hero).y - 92, text: `⚠ ${K.risk}`, color: '#ff9fc8', size: 15, life: 3.2 });
+      this.emit('se', { id: 'choiceAppear', gain: 0.6 });   // 2026-12-11：SE（前は無音）
       this.emit('log', 'girlNote', { text: `【${K.label}】${K.reward}。⚠ ${K.risk}` });
     }
     // 噴水のふちで休む

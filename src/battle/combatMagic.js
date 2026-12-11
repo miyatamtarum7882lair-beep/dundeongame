@@ -168,6 +168,7 @@ export const magicMethods = {
     const p = this.spot(d.tx, d.ty, 20);
     this.fx({ type: 'burst', x: p.x, y: p.y, shapes: ['heart', 'dot', 'star'], colors: ['#b46bff', '#ffffff', '#ffd6ec'], count: 26, speed: [60, 200], size: [3, 8], life: 1.0, gravity: 220 });
     this.fx({ type: 'callout', x: p.x, y: p.y - 50, text: why === 'hit' ? '身代わり人形を、壊した' : why === 'caster' ? '身代わり人形が、崩れた（術者がいない）' : '身代わり人形の魔法が、とけた', color: '#9fe3ff', size: 18, life: 1.6 });
+    if (why !== 'hit') this.emit('se', { id: 'bubblePop', tx: d.tx, ty: d.ty, gain: 0.8 });   // 2026-12-11：SE（前は無音）（壊したときは statueCrack が鳴る）
     this.emit('log', 'girlNote', { text: '身代わり人形が、なくなった（もう撫でられない）' });
     const by = ex.units.find((u) => u.id === d.prop.by && u.hp > 0);
     if (by && why === 'hit') this.later(0.3, () => { if (ex.units.includes(by)) this.speak(by, pick(LINES.dollBroken)); });

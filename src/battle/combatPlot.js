@@ -286,6 +286,7 @@ export const plotMethods = {
       this.speak(units[0], pick(PLAN_BROKEN));
       const ub = this.body(units[0]);
       this.fx({ type: 'callout', x: ub.x, y: this.head(units[0]).y - 70, text: `企み「${s.label}」を、崩した`, color: '#e8d8ff', size: 18, life: 1.8 });
+      this.emit('se', { id: 'senseBreak', gain: 0.8 });   // 2026-12-11：SE（前は無音）
       this.emit('log', 'girlNote', { text: `企み「${s.label}」を崩した` });
     } else if (why === 'fizzle' && units[0] && ex.map.isVisible(units[0].tx, units[0].ty)) {
       this.fx({ type: 'callout', x: this.body(units[0]).x, y: this.head(units[0]).y - 60, text: `企み「${s.label}」は、うまくいかなかった`, color: '#e8d8ff', size: 15, life: 1.4 });
@@ -698,6 +699,7 @@ export const plotMethods = {
       this.emit('anim', { unit: a, tag: 'trance' });
       const ab0 = this.body(a);
       this.fx({ type: 'callout', x: ab0.x, y: this.head(a).y - 40, text: `催眠（あと ${st.hypno}）`, color: '#ffe9a8', size: 14, life: 1.1 });
+      this.emit('se', { id: 'npcRiteBell', tx: a.tx, ty: a.ty, gain: 0.35, ally: true });   // 2026-12-11：SE（前は無音）
     }
     if (chebyshev(a.tx, a.ty, hero.tx, hero.ty) > 1) ex.stepTowardTile(a, hero.tx, hero.ty);
     else if (!this.schemeBusy()) {
@@ -709,6 +711,7 @@ export const plotMethods = {
       this.companionKegareAdd?.(st.companion, C.kegare, '催眠の鐘で、勇者さまを責めてしまった');
       const ab = this.body(a);
       this.fx({ type: 'callout', x: ab.x, y: this.head(a).y - 60, text: `${a.name}が、我に返った`, color: '#e8d8ff', size: 16, life: 1.6 });
+      this.emit('se', { id: 'afterglowCalm', tx: a.tx, ty: a.ty, gain: 0.6, ally: true });   // 2026-12-11：SE（前は無音）
     }
     return true;
   },

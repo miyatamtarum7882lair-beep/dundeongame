@@ -137,6 +137,7 @@ export const kissKit = {
         for (const u of this.exp.units) if (u.kind === 'enemy' && u.hp > 0 && !u.lured) { u.lured = true; n++; }
         const b = this.body(me.unit);
         this.fx({ type: 'burst', x: b.x, y: this.head(me.unit).y - 10, shapes: ['lips', 'heart'], colors: ['#ff4f9a', '#ffffff'], count: 16, speed: [80, 220], size: [5, 9], life: 1.0, gravity: -60, glow: true });
+        this.emit('se', { id: 'kissAir', tx: me.unit.tx, ty: me.unit.ty, gain: 0.9 });   // 2026-12-11：SE（前は無音）
         sayLater(this, me.unit, 0.2, 'みんな〜、ここにいるよ♡ ちゅっ♡');
         if (n) this.emit('log', 'girlNote', { text: `キス小悪魔の合図……階の子たちに、居場所を知られた（${n} 人）` });
       }

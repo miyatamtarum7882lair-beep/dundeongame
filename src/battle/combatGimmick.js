@@ -348,6 +348,7 @@ export const gimmickMethods = {
       }
       if (!quiet) this.fx({ type: 'damage', delay: 0.15, x: hb.x, y: this.head(hero).y - 30, text: `我慢 -${mp}`, style: 'mp' });
       this.emit('drainPulse', { strength: 0.4 });
+      if (!quiet) this.emit('se', { id: 'drainPulse', tx: owner?.tx, ty: owner?.ty, gain: 0.4 });   // 2026-12-11：場・罠・格子の手で吸われた（前は、絵だけで無音）
       this.emit('log', 'gimmickDrained', { label, amount: mp });
     }
     if (this.mpSpent() && !held && !noFinish) this.gimmickFinish(owner, label);
@@ -490,6 +491,7 @@ export const gimmickMethods = {
         if (owner && chebyshev(owner.tx, owner.ty, hero.tx, hero.ty) <= 1) {
           this.emit('anim', { unit: owner, tag: 'skill_sexyPose' });
           this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 50, text: 'むぎゅっ♡', color: z.color, size: 22 });
+          this.emit('se', { id: 'muchiPress', tx: owner.tx, ty: owner.ty, gain: 0.7 });   // 2026-12-11：SE（前は無音）
           if (Math.random() < Z.heavy.statusChance) this.handleEvents(this.conditions.addStatus('cornered', 2), owner, null);
           this.gimmickDrain(owner, Z.heavy.mpRate, z.attr ?? 'bust', z.label);
         }

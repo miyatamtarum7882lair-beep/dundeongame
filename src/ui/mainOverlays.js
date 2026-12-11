@@ -110,8 +110,8 @@ export function createMainOverlays({ B, combat, exploration, clock, save, battle
         color = LEWD_ALLIES[u.prop.id]?.color ?? color;
       } else if (u.prop?.kind === 'memento') {
         color = '#c9a6ff';
-      } else if (u.prop?.kind === 'levelPotion' && (save.persistent.heroPowerDrained ?? 0) > 0) {
-        name = `${u.name}（吸われた力 ${save.persistent.heroPowerDrained} 段）`;
+      } else if (u.prop?.kind === 'levelPotion' && ((save.persistent.heroPowerDrained ?? 0) > 0 || Number.isFinite(save.persistent.heroReturnLevel))) {
+        name = (save.persistent.heroPowerDrained ?? 0) > 0 ? `${u.name}（吸われた力 ${save.persistent.heroPowerDrained} 段）` : `${u.name}（吸われたまま Lv${save.persistent.heroReturnLevel}）`;
         color = '#ffe066';
       }
       // 2026-12-09：マウスだけでも分かるように「クリック」を先に（E キーでも調べられる）

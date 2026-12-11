@@ -473,6 +473,7 @@ export const companionMethods = {
       if (a && this.exp.map.isVisible(a.tx, a.ty)) {
         const ab = this.body(a);
         this.fx({ type: 'callout', delay: 0.4, x: ab.x, y: this.head(a).y - 60, text: `穢れ：${s1.label}`, color: s1.color, size: 18, life: 2.0, rise: 8 });
+        this.emit('se', { id: 'debuffDeepen', delay: 0.4, tx: a.tx, ty: a.ty, gain: 0.6, ally: true });   // 2026-12-11：SE（前は無音）
         this.fx({ type: 'burst', delay: 0.4, x: ab.x, y: ab.y - 30, shapes: ['heart', 'drop'], colors: [s1.color, '#ffffff'], count: 12, speed: [40, 110], size: [3, 7], life: 0.8, gravity: -40 });
       }
       this.emit('log', 'girlNote', { text: `${C.name}の穢れが「${s1.label}」になった（${why}）` });
@@ -519,7 +520,10 @@ export const companionMethods = {
       st.lvShowT = (st.lvShowT ?? 0) - dt;
       if (st.lvShowT <= 0 && st.lvShown > 0) {
         st.lvShowT = K.showSec ?? 1.0;
-        if (this.exp.map.isVisible(a.tx, a.ty)) this.fx({ type: 'damage', x: this.body(a).x + (Math.random() - 0.5) * 30, y: this.head(a).y - 40, text: `Lv -${st.lvShown}`, style: 'mp' });
+        if (this.exp.map.isVisible(a.tx, a.ty)) {
+          this.fx({ type: 'damage', x: this.body(a).x + (Math.random() - 0.5) * 30, y: this.head(a).y - 40, text: `Lv -${st.lvShown}`, style: 'mp' });
+          this.emit('se', { id: 'drainGulp', tx: a.tx, ty: a.ty, gain: 0.35, ally: true });   // 2026-12-11：仲間のレベルが吸われる、こくっ（数字といっしょに）
+        }
         st.lvShown = 0;
       }
     }
@@ -663,6 +667,7 @@ export const companionMethods = {
       if (ex.map.isVisible(a.tx, a.ty)) {
         const ab = this.body(a);
         this.fx({ type: 'callout', x: ab.x, y: this.head(a).y - 90, text: `${C.name}が、引きずられていく……！`, color: '#ff4fa3', size: 18, life: 1.6 });
+        this.emit('se', { id: 'leashTug', tx: a.tx, ty: a.ty, gain: 0.8, ally: true });   // 2026-12-11：SE（前は無音）
         this.speak(e, pick(['こっち、来て♡ ……勇者さまには、見えないところで', 'ふふ、ふたりきりになろ？', 'ほら、勇者さまから離れちゃった♡']));
       }
     }
@@ -866,6 +871,7 @@ export const companionMethods = {
       this.hs.mp -= cut;
       this.later(1.0, () => {
         this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: `${list.map((a) => a.name).join('と')}に、見られていた……`, color: '#ffb9dc', size: 18, life: 1.8 });
+        this.emit('se', { id: 'watchedShame', gain: 0.8 });   // 2026-12-11：仲間に見られていた（前は無音）
         this.fx({ type: 'damage', x: hb.x, y: this.head(hero).y - 30, text: `我慢 -${cut}`, style: 'mp' });
       });
     }
@@ -910,6 +916,7 @@ export const companionMethods = {
       this.hs.mp -= cut;
       const hb = this.body(hero);
       this.fx({ type: 'damage', delay: 1.0, x: hb.x, y: this.head(hero).y - 30, text: `見られていた……我慢 -${cut}`, style: 'mp' });
+      this.emit('se', { id: 'watchedShame', delay: 0.9, gain: 0.7 });   // 2026-12-11（前は無音）
     }
     return talkers.length;
   },

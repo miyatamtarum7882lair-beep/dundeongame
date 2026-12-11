@@ -291,15 +291,18 @@ export const shotMethods = {
       this.fx({ type: 'burst', x: bx, y: by - 20, shapes: ['heartLine', 'dot'], colors: [col, '#ffffff'], count: 12, speed: [30, 90], size: [3, 6], life: 0.5 });
       this.fx({ type: 'ring', x: bx, y: by - 20, r: 26, color: col, width: 2, alpha: 0.6, life: 0.4 });
       this.fx({ type: 'callout', x: bx, y: by - 60, text: 'さえぎられた', color: '#e8d8ff', size: 13, life: 0.8 });
+      this.emit('se', { id: 'bubblePop', tx: s.tx, ty: s.ty, gain: 0.6 });   // 2026-12-11
       return;
     }
     if (calm) {
       const hb = this.body(this.exp.hero);
       this.fx({ type: 'burst', x: hb.x, y: hb.y - 40, shapes: ['dot', 'heart'], colors: ['#cfe6ff', '#ffffff'], count: 8, speed: [10, 40], size: [2, 5], life: 0.9, gravity: -20 });
       this.fx({ type: 'ring', x: hb.x, y: hb.y - 30, r: 40, color: '#cfe6ff', width: 2, alpha: 0.6, life: 0.6 });
+      this.emit('se', { id: 'afterglowCalm', gain: 0.45 });   // 2026-12-11：余韻で、ふわっと消える
       return;
     }
     this.fx({ type: 'burst', ...this.spot(s.tx, s.ty), shapes: ['heart', 'dot'], colors: [D?.look?.color ?? '#ff7ab8', '#ffffff'], count: 8, speed: [20, 60], size: [3, 6], life: 0.5 });
+    if (!held) this.emit('se', { id: 'missWhoosh', tx: s.tx, ty: s.ty, gain: 0.4 });   // 2026-12-11：よけた（拘束中に届いたものは鳴らさない）
   },
 
   /** 当たった：我慢（果てない）・演出・向きの効果・5 回で回収 */

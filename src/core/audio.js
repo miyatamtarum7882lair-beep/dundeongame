@@ -12,6 +12,7 @@ import { HERO_ATTACK_SYNTH } from './heroAttackSynth.js';
 import { HERO_SKILL_SYNTH } from './heroSkillSynth.js';
 import { GIRL_MOTIF_SYNTH } from './girlMotifSynth.js';
 import { LOSS_SYNTH } from './lossSynth.js';
+import { UI_SYNTH } from './uiSynth.js';
 import { KISS_SE } from '../data/kissSounds.js';
 import { buildSeMaster, makeStereoNoise } from './seMaster.js';
 import { buildGrainBank } from './grainBank.js';
@@ -274,7 +275,8 @@ export const SYNTH = {
   ...HERO_ATTACK_SYNTH,   // 主人公の攻撃の音（2026-12-08：振る・手応え・会心・ひらり・むにゅっ）
   ...VISCERAL_SYNTH,      // 2026-12-02：生々しい音（本物の録音の粒・喉・息。core/visceralSynth.js）
   ...GIRL_MOTIF_SYNTH,    // 2026-12-07：耳に刻まれる合図（捕まえた・笑い）・仲間の危機・誘惑して狩る（core/girlMotifSynth.js）
-  ...LOSS_SYNTH           // 2026-12-11：主人公が失うときの音（我慢・濃さ・HP・能力・ウェブ。core/lossSynth.js）
+  ...LOSS_SYNTH,          // 2026-12-11：主人公が失うときの音（我慢・濃さ・HP・能力・ウェブ。core/lossSynth.js）
+  ...UI_SYNTH             // 2026-12-11：画面の音（閉じる・タブ・行・数・選んだ・階に着いた。core/uiSynth.js）
 };
 
 function createNoiseBuffer(ctx) {
@@ -456,6 +458,7 @@ export class AudioEngine {
   // dry（2026-11-29）：響きへ送らない（耳元で、その耳だけから聞こえる音）
   //   dist（マス）・near（耳元 0〜1。2026-12-02）：立体定位（core/spatial3d.js）
   playSE(id, { pan = 0, gain = 1, behind = false, ally = false, vertical = 0, params = {}, exact = false, clear = false, dry = false, dist = null, near = 0 } = {}) {
+    this.seCalls = (this.seCalls ?? 0) + 1;   // 2026-12-11：鳴らそうとした回数（main.js のボタンの音：押した処理が音を鳴らさなかったときだけ鳴らす）
     const def = SE_TABLE[id];
     if (!def) {
       console.warn(`未定義のSEです: ${id}`);

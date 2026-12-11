@@ -59,6 +59,7 @@ export const sandwichMethods = {
     const y = t.y * T + T / 2;
     this.fx({ type: 'ring', x, y: y + 10, r: 34, squash: 0.45, color: '#ff4fa3', width: 4, alpha: 0.9, life: 1.2 });
     this.fx({ type: 'callout', x, y: y - 70, text: 'ここへ歩くと、二人の間に入る♡', color: '#ffd6ec', size: 17, life: 3.0 });
+    this.emit('se', { id: 'choiceAppear', tx: t.x, ty: t.y, gain: 0.55 });   // 2026-12-11：SE（前は無音）
     this.emit('log', 'girlNote', { text: `${pair.a.name}と${pair.b.name}のあいだに「間に入る♡」の印。自分からそのマスへ歩くと、二人に挟まれる（果てないが、二人が強くなり、デバフがつく）` });
   },
 

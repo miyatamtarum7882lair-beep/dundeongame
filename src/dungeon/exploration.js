@@ -7,7 +7,7 @@ import { pickBrattyBait, pickCatYarn } from '../battle/girls/stage4/brattyMaid.j
 import { foxTrickTriggered } from '../battle/girls/stage4/foxes.js';
 import { pickTreat } from '../battle/girls/stage4/domainGirls.js';
 import { Emitter, clamp } from '../core/util.js';
-import { resetRun } from '../core/storage.js';
+import { resetRun, noteHeroReturnLevel } from '../core/storage.js';
 import { makeFloorPickups } from '../battle/pickups.js';
 import { makeFloorTraps } from '../battle/combatFloorTraps.js';
 import { onDungeonClear, recordEncounter } from '../battle/learning.js';
@@ -1125,6 +1125,7 @@ export class Exploration extends Emitter {
   openRoomDoor(x, y, byHero = false) {
     const d = this.doorAt(x, y);
     if (!d || d.opened || d.kind === 'lattice') return false;
+    this.combat.emit('se', { id: 'doorCreak', tx: x, ty: y, gain: 0.8 });   // 2026-12-11：SE（前は無音）
     for (const o of this.brothel.doors) {
       if (o.room !== d.room || o.kind === 'lattice') continue;
       o.opened = true;
@@ -3342,6 +3343,7 @@ export class Exploration extends Emitter {
       this.cashOutGold('defeat');
       this.emit('dreamCaptured', { stageId: this.save.currentRun.stageId });   // 夢魔の夢に囚われた（夢の中で一生を……）
       this.settleRunParty();   // 2026-12-11：冒険の記録を消す前に、仲間・エロ味方の行方を決める（前は消したあとで、さらわれた子が拠点に戻っていた）
+      noteHeroReturnLevel(this.save, this.B);   // 2026-12-11：吸われたレベルのまま、拠点へ（僧侶ちゃんに戻してもらう）
       resetRun(this.save);
       this.combat.eco.applyNewRun();
       this.emit('runReset');   // 次の冒険は、拠点の「ダンジョンに入る」から
@@ -3435,6 +3437,7 @@ export class Exploration extends Emitter {
     const p = this.save.persistent;
     p.runCount += 1;
     this.cashOutGold('retreat');
+    noteHeroReturnLevel(this.save, this.B);   // 2026-12-11：拠点の画面（retreat の受け手）より前に、いまのレベルを持ち帰る
     this.emit('retreat');
     this.settleRunParty();   // 2026-12-11：冒険の記録を消す前に、仲間・エロ味方の行方を決める（前は消したあとで、さらわれた子が拠点に戻っていた）
     resetRun(this.save);
@@ -3471,6 +3474,7 @@ export class Exploration extends Emitter {
       this.emit('awaken', { count: p.awakenings });
     }
     summary.first = (p.stageClears[sid] ?? 0) === 1;
+    noteHeroReturnLevel(this.save, this.B);   // 2026-12-11：吸われたレベルのまま、拠点へ
     this.clearSeq = true;
     const finish = () => {
       if (!this.clearSeq) return;

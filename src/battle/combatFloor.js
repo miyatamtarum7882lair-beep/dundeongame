@@ -127,6 +127,7 @@ export const floorMethods = {
           const h = this.head(j);
           this.fx({ type: 'flow', from: this.head(s), to: h, shapes: ['heart', 'star'], colors: [this.theme(s).main, '#ffd36b'], count: 10, size: [4, 7], life: 0.7, glow: true });
           this.fx({ type: 'callout', x: h.x, y: h.y - 40, text: `教わって、強くなった♡ Lv${j.level}`, color: '#9fe3ff', size: 16, life: 1.4, rise: 12 });
+          this.emit('se', { id: 'girlGrowTick', tx: j.tx, ty: j.ty, gain: 0.7 });   // 2026-12-11：SE（前は無音）
           this.speak(s, pick(['ほら、こうやって吸うの♡', 'よく見てて？ ……ここが弱いの', 'もっと、ねっとり……そう、上手♡']));
         }
         this.emit('log', 'dojoTeach', { senior: s.name, junior: j.name, level: j.level });

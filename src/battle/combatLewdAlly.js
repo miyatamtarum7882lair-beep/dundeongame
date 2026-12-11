@@ -670,6 +670,7 @@ const lewdCommonMethods = {
     if (reason === 'interrupted' && g && ally) {
       const gb = this.body(g);
       this.fx({ type: 'callout', x: gb.x, y: this.head(g).y - 50, text: 'こすり合わせを、やめさせた', color: '#d9c8e0', size: 17, life: 1.2, rise: 10 });
+      this.emit('se', { id: 'scoldSnap', tx: g.tx, ty: g.ty, gain: 0.7 });   // 2026-12-11：SE（前は無音）
       this.later(0.4, () => { if (this.exp.units.includes(ally)) this.lewdSay(ally, 'rubStop'); });
     }
   },
@@ -766,6 +767,7 @@ const lewdCommonMethods = {
     const hb = this.body(hero);
     for (const [i, x] of opened.entries()) {
       this.fx({ type: 'callout', delay: 1.0 + i * 0.8, x: hb.x, y: this.head(hero).y - 140, text: `♥ ${C.name}のウェブ：「${x.node.name}」 ♥`, color: C.ring, size: 20, life: 2.2, wobble: 0.04 });
+      this.emit('se', { id: 'enemyWebBloom', delay: 1.0 + i * 0.8, gain: 0.7 });   // 2026-12-11：SE（前は無音）
       this.emit('log', 'girlNote', { text: `${C.name}のウェブが育った：「${x.node.name}」（${x.node.desc}）` });
     }
     const inv = invasionOf(p, this.B);

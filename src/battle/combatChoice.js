@@ -490,6 +490,7 @@ export const choiceMethods = {
     if (def.acceptGrow && !flags.timeout) {
       this.gainDrainExperience(e, this.B.memory.acceptGrowExp, { fromHero: false });
       this.celebrateEnemy(e, '甘えてくれた♡ 成長');
+      this.emit('se', { id: 'enemyGrow', tx: e.tx, ty: e.ty, gain: 0.8 });   // 2026-12-11：SE（前は無音）
       this.emit('log', 'acceptGrow', { name: e.name });
     }
   },

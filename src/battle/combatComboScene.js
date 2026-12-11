@@ -159,6 +159,7 @@ export const comboSceneMethods = {
         let n = 0;
         for (const s of [...(this.spills?.() ?? [])]) if (af.tiles.some((t) => t.x === s.x && t.y === s.y)) { this.spillPick(u, s); n += 1; }
         if (n) this.fx({ type: 'callout', x: this.body(u).x, y: this.head(u).y - 60, text: `床のこぼれを、${n} つ飲み込まれた……もう戻らない`, color: af.color, size: 16, life: 1.6 });
+        if (n) this.emit('se', { id: 'spillGulp', tx: u.tx, ty: u.ty, gain: 0.8 });   // 2026-12-11：SE（前は無音）
         break;
       }
       case 'obey': {

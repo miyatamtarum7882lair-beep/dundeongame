@@ -84,6 +84,9 @@ export function openStageClearView(o) {
   document.body.append(root);
   requestAnimationFrame(() => { root.style.opacity = '1'; });
   o.playSe?.('stageClear');
+  // 2026-12-11：表の行が出るたびに、ぽっ（一段ずつ上がる）。新しいステージが開いたら、上る和音
+  const rowTimers = o.rows.map((r, i) => setTimeout(() => { if (!done) o.playSe?.('uiRow', { params: { step: i } }); }, (1.45 + i * 0.28) * 1000));
+  if (o.unlock) rowTimers.push(setTimeout(() => { if (!done) o.playSe?.('uiUnlock'); }, (1.65 + o.rows.length * 0.28) * 1000));
 
   let done = false;
   const openedAt = performance.now();
@@ -93,6 +96,7 @@ export function openStageClearView(o) {
     if (done || (performance.now() - openedAt) / 1000 < minSec) return;
     done = true;
     window.removeEventListener('keydown', onKey, true);
+    rowTimers.forEach(clearTimeout);
     o.playSe?.('heartPop');
     root.style.opacity = '0';
     setTimeout(() => { root.remove(); o.onDone(); }, 600);

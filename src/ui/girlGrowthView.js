@@ -22,8 +22,9 @@ const fmtMul = (v) => `×${v >= 10 ? v.toFixed(1) : v.toFixed(2)}`;
 const easeOut = (k) => 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 3);
 
 export class GirlGrowthView {
-  constructor({ font = 'sans-serif' } = {}) {
+  constructor({ font = 'sans-serif', playSE = null } = {}) {
     this.font = font;
+    this.playSE = playSE;   // 2026-12-11：子ごとの数字が伸びきった瞬間に、ちり（growTick。行ごとに一段ずつ上がる）
     this.queue = [];
     this.cur = null;
   }
@@ -52,7 +53,14 @@ export class GirlGrowthView {
   update(dt) {
     if (!this.cur && this.queue.length) this.cur = this.queue.shift();
     if (!this.cur) return;
+    const before = this.cur.age;
     this.cur.age += dt;
+    // 行が伸びきる瞬間（drawRow の pop と同じ時刻）に音
+    const n = Math.min(MAX_ROWS, this.cur.rows.length);
+    for (let i = 0; i < n; i++) {
+      const at = 0.25 + i * 0.18 + COUNT * 0.9;
+      if (before < at && this.cur.age >= at) this.playSE?.('growTick', { params: { step: i * 2 } });
+    }
     if (this.cur.age >= LIFE) this.cur = null;
   }
 

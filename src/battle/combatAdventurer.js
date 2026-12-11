@@ -319,6 +319,7 @@ export const adventurerMethods = {
     const th = this.theme(e);
     const b = this.body(e);
     this.fx({ type: 'callout', x: b.x + 34, y: b.y - 6, text: `Lv ${Math.floor(e.level / step) * step} UP♡`, color: th.main, size: 18, life: 1.0, rise: 10 });   // 体の横（頭上の表示と重ならないように）
+    this.emit('se', { id: 'enemyLvMilestone', tx: e.tx, ty: e.ty, gain: 0.6 });   // 2026-12-11：SE（前は無音）
     this.fx({ type: 'burst', x: b.x, y: this.head(e).y, shapes: ['heart', 'heartLine'], colors: [th.main, th.glow], count: 6, speed: [50, 110], size: [4, 7], life: 0.7, gravity: -50 });
   },
 

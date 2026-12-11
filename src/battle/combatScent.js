@@ -84,6 +84,7 @@ export const scentMethods = {
     const th = this.theme(e);
     const h = this.head(e);
     this.fx({ type: 'callout', x: h.x, y: h.y - 40, text: kind.tag, color: th.main, size: 18, life: 1.4, rise: 10 });
+    this.emit('se', { id: 'breathScent', tx: e.tx, ty: e.ty, gain: 0.5 });   // 2026-12-11：SE（前は無音）
     this.fx({ type: 'flow', from: this.head(this.exp.hero), to: h, shapes: ['heart', 'dot'], colors: ['#ffd36b', th.main], count: 8, size: [3, 6], life: 0.9, glow: true });
     this.speak(e, pick(kind.lines));
     this.emit('log', 'expScent', { name: e.name, verb: kind.verb });
@@ -137,6 +138,7 @@ export const scentMethods = {
     const kind = senseKindOf(e.speciesId);
     const h = this.head(e);
     this.fx({ type: 'callout', x: h.x, y: h.y - 40, text: kind.tag, color: this.theme(e).main, size: 18, life: 1.4, rise: 10 });
+    this.emit('se', { id: 'breathScent', tx: e.tx, ty: e.ty, gain: 0.45 });   // 2026-12-11：SE（前は無音）
     if (stage === 'tease') {
       this.speak(e, Math.random() < 0.6 ? tasteOf(e.speciesId).teaseLine : pick(TEASE_LINES));
       this.emit('log', 'senseTease', { name: e.name, how: kind.how });

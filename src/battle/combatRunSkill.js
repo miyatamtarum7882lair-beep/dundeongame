@@ -125,7 +125,7 @@ export const runSkillMethods = {
       this.fx({ type: 'burst', x: hb.x, y: this.head(hero).y, shapes: ['star', 'heart'], colors: ['#ffe066', '#ffffff', '#9fe3ff'], count: 18, speed: [60, 180], size: [4, 8], life: 0.9 });
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: `${s.icon} ${s.name}${s.active && s.max > 1 && run.runSkills[id] > 1 ? ` Lv${run.runSkills[id]}！` : ''}`, color: '#ffe066', size: 26, life: 1.6, wobble: 0.06 });
     }
-    this.emit('se', { id: 'skillEvolve', gain: 0.8 });
+    this.emit('se', { id: 'uiGain', gain: 0.9, params: { k: 0.5 } });   // 2026-12-11：前は skillEvolve（敵が強くなった音）
     this.emit('log', 'runSkillGet', { name: s.name, stack: s.active && s.max > 1 ? `Lv${run.runSkills[id]}` : run.runSkills[id] });
     this.emit('persist');
     return true;
@@ -181,7 +181,7 @@ export const runSkillMethods = {
       this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 110, color: '#7ff0ff', width: 7, alpha: 0.95, life: 0.9 });
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 70, text: `◆ レアスキル「${r.name}」`, color: '#7ff0ff', size: 28, life: 1.8, wobble: 0.06 });
     }
-    this.emit('se', { id: 'skillEvolve', gain: 1 });
+    this.emit('se', { id: 'uiGain', gain: 1, params: { k: 1 } });   // 2026-12-11：前は skillEvolve
     this.emit('log', 'girlNote', { text: `レアスキル「${r.name}」を手に入れた（${r.desc}）。この冒険のあいだだけ` });
     if (id === 'rareGuide' && !this.exp.stairsRevealed && !this.exp.arena) this.exp.revealStairs?.('guide');
     this.emit('persist');
@@ -211,7 +211,7 @@ export const runSkillMethods = {
       const n = relicCount(run, id);
       this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 90, color: '#d9a6ff', width: 6, alpha: 0.9, life: 0.8 });
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: `${d.icon} ${d.name}${n > 1 ? ` ×${n}` : ''}`, color: '#e8c6ff', size: 26, life: 1.6, wobble: 0.06 });
-      this.emit('se', { id: 'skillEvolve', gain: 0.8 });
+      this.emit('se', { id: 'uiGain', gain: 0.9, params: { k: 0.7 } });   // 2026-12-11：前は skillEvolve
     }
     this.emit('log', 'girlNote', { text: `レリック「${d.name}」を手に入れた（${d.desc}${d.cost ? `。代償：${d.cost}` : ''}）` });
     this.emit('persist');
