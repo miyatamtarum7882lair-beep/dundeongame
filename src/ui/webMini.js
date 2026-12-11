@@ -6,6 +6,7 @@ import { treeView } from '../battle/skillTree.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { webDiff, webTotalOf, orderFromCenter, webLapSize } from './webProgress.js';
 import { drawShape } from './fxShapes.js';
+import { weaveSource, drawWeaveIn, drawWebWave } from './webGrowFx.js';
 
 const MAX_STEPS = 8;
 
@@ -29,7 +30,8 @@ export function createWebMini({ p, B, speciesId, before, after, rank = 1, playSE
   let revealed = 0;
   let age = 0;
   let gold = rank >= 2 || diff.lapUp > 0;
-  const pulses = [];   // { id, t }
+  const pulses = [];   // { id, t, from }
+  let waveAt = null;   // 残りをまとめて光らせた・周がそろったとき（中央から広がる輪）
   const sparks = [];   // ノードから舞い上がるハート
   const startAt = 0.45;
   const gap = 0.2;
@@ -56,20 +58,21 @@ export function createWebMini({ p, B, speciesId, before, after, rank = 1, playSE
         const id = stepped[revealed];
         revealed += 1;
         hide.delete(id);
-        pulses.push({ id, t: age });
+        pulses.push({ id, t: age, from: weaveSource(speciesId, id, view, hide) });
         for (let k = 0; k < 4; k++) sparks.push({ id, t: age, a: Math.random() * Math.PI * 2, v: 18 + Math.random() * 26, s: 3 + Math.random() * 3 });
         shown = Math.min(total1, shown + 1);
         playSE('enemyWebStep', { params: { step: Math.min(revealed, 10) }, gain: 0.8 });   // 2026-12-11：相手が育つ＝こちらの損。暗い音階で一段ずつ（core/lossSynth.js）
       }
       if (revealed >= stepped.length && hide.size && age >= startAt + gap * stepped.length) {
         revealed += 1;
-        for (const id of hide) pulses.push({ id, t: age });
+        for (const id of hide) pulses.push({ id, t: age, from: null });
         hide.clear();
+        waveAt = age;
         shown = total1;
         playSE('enemyWebBloom', { gain: 0.85 });
       }
       if (!hide.size) shown = total1;
-      for (let i = pulses.length - 1; i >= 0; i--) if (age - pulses[i].t > 0.6) pulses.splice(i, 1);
+      for (let i = pulses.length - 1; i >= 0; i--) if (age - pulses[i].t > 1.0) pulses.splice(i, 1);
       for (let i = sparks.length - 1; i >= 0; i--) if (age - sparks[i].t > 0.9) sparks.splice(i, 1);
       if (age > holdEnd() + 0.35) self.done = true;
     },
@@ -97,21 +100,10 @@ export function createWebMini({ p, B, speciesId, before, after, rank = 1, playSE
       g.shadowBlur = 0;
       const sc = R / ext;
       drawWeb(g, view, { x: 0, y: 0, scale: sc, seed: speciesId, hide });
-      for (const q of pulses) {
-        const k = (age - q.t) / 0.6;
-        const n = L.byId[q.id];
-        if (!n || k < 0) continue;
-        g.save();
-        g.globalAlpha = a * (1 - k);
-        g.strokeStyle = accent;
-        g.lineWidth = 2.5;
-        g.shadowColor = accent;
-        g.shadowBlur = 10;
-        g.beginPath();
-        g.arc(n.x * sc, n.y * sc, nodeRadius(n.kind) * sc + 3 + 14 * k, 0, Math.PI * 2);
-        g.stroke();
-        g.restore();
-      }
+      // 2026-12-11：新しいノードへ、光の糸が編まれて伸び、届いたところで咲く（ui/webGrowFx.js）。周がそろったら、中央から光の輪
+      for (const q of pulses) drawWeaveIn(g, { seed: speciesId, id: q.id, from: q.from, cam: { x: 0, y: 0, scale: sc }, k: age - q.t, color: accent });
+      if (waveAt == null && (gold || diff.lapUp > 0) && revealed >= reveals()) waveAt = age;
+      if (waveAt != null) drawWebWave(g, { x: 0, y: 0, R, k: (age - waveAt) / 1.1, color: accent, time: age });
       for (const s of sparks) {
         const k = (age - s.t) / 0.9;
         const n = L.byId[s.id];

@@ -5,6 +5,7 @@
 //   main.js の変数には触らず、渡されたものだけを使う（installGameAudio の引数）
 import { isKissBind } from '../data/kissSounds.js';
 import { bindSideOf } from './boundCharmMath.js';
+import { bindVoiceMix } from './bindVoiceMix.js';
 import { SE_LAYERS, SE_LAYER_NEAR } from '../data/seLayers.js';
 import { lickDeep, isStereo } from '../battle/girls/stage4/earLick.js';
 
@@ -72,23 +73,18 @@ export function installGameAudio({ B, combat, exploration, audio, clock, later, 
     for (const f of ['earKiss1', 'earKiss2']) audio.setStream(f, `assets/stream/voice/${f}.wav`, earKissFile === f ? A.earKissGain : 0, { left: earKiss.L, right: earKiss.R });
     // 拘束中のボイス（2026-12-06）：はじめは「我慢」と誘惑 → 我慢が減ると、あえぎ → 限界・絶頂で、フィニッシュ
     //   拘束している子が右にいれば右の子の声、左なら左の子の声。正面・背後の子は、両方を少し小さく
+    //   2026-12-11：向き（斜めもなめらかに）・前後（後ろの子はこもる）・拘束している部位（足・お尻は低く遠く）で、声の来る所を作る（ui/bindVoiceMix.js）
     const V = A.bindVoice;
     let voice = null;
-    const vs = { L: 0, R: 0 };
+    let vs = { left: 0, right: 0, lowL: 20000, lowR: 20000 };
     if (live && bound) {
-      const hero = exploration.hero;
-      for (const b of bound.binders) {
-        const side = bindSideOf(b.unit.tx - hero.tx, b.unit.ty - hero.ty, hero.dir);
-        if (side === 'right') vs.R = 1;
-        else if (side === 'left') vs.L = 1;
-        else { vs.L = Math.max(vs.L, V.centerMul); vs.R = Math.max(vs.R, V.centerMul); }
-      }
+      vs = bindVoiceMix(bound.binders, exploration.hero, V);
       const hs = combat.hs;
       if (combat.limitOn?.() || combat.climax?.isClimax?.()) voice = 'finish';
       else if (hs && hs.maxMp > 0 && hs.mp / hs.maxMp < V.moanBelow) voice = 'moan';
       else voice = 'tempt';
     }
-    for (const id of ['tempt', 'moan', 'finish']) audio.setStream(`bindVoice_${id}`, `assets/stream/voice/bind_${id}.mp3`, voice === id ? V.gain : 0, { fadeSec: V.fadeSec, left: vs.L, right: vs.R });
+    for (const id of ['tempt', 'moan', 'finish']) audio.setStream(`bindVoice_${id}`, `assets/stream/voice/bind_${id}.mp3`, voice === id ? V.gain : 0, { fadeSec: V.fadeSec, ...vs });
     const level = B.audio.kissBindGain;
     audio.setStream('kissBindRight', 'assets/stream/kissBindRight.mp3', right * level);
     audio.setStream('kissBindLeft', 'assets/stream/kissBindLeft.mp3', left * level);

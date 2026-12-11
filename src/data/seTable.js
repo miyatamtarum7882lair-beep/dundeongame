@@ -404,5 +404,7 @@ export const SE_TABLE = {
   statusAfflict: { synth: 'statusAfflict', gain: 0.85, spatial: false, maxSame: 1 },                // 状態異常が付いた
   itemStolen: { synth: 'itemStolen', gain: 0.9, spatial: true, maxSame: 1 },                         // 持ち物・お金をくすねられた
   expSoak: { synth: 'expSoak', gain: 0.8, spatial: false, maxSame: 1 },                              // こぼれた経験値が、床にしみこんで消えた
+  girlGrowTick: { synth: 'girlGrowTick', gain: 0.9, spatial: true, maxSame: 2 },                    // 女の子が育った（頭の上の「▲」札・能力を吸収した）
+  girlEmpower: { synth: 'girlEmpower', gain: 1.0, spatial: false, maxSame: 1 },                     // 「女の子が、強くなった」カード
   enemyWebBloom: { synth: 'enemyWebBloom', gain: 0.95, spatial: false, maxSame: 1 }                // 拘束中に、その子のウェブが大きく育った
 };

@@ -3713,6 +3713,90 @@ function drawGoo(g, s, T, time, i, part = 'all') {
     g.textBaseline = 'middle';
     g.fillText(s.kind === 'skill' ? '★' : s.kind === 'rare' ? '✦' : s.kind === 'rp' ? '雪' : s.kind === 'mpMax' ? '我' : s.kind === 'guard' ? '守' : s.kind === 'resist' ? '耐' : '◆', cx, floorY - R * 0.75 * sy);
   }
+  if ((s.kind === 'node' || s.kind === 'rare') && !lite) drawSpilledNodeCrystal(g, s, cx, floorY - R * 1.5 * sy, R, time, seed, rgb);
+}
+
+/**
+ * こぼれたスキルウェブのノード（2026-12-11）：雫の上に、ウェブのかけら（小さなくもの巣を閉じこめた結晶）が浮かんで、ゆっくり回る。
+ *   結晶から雫へ、ちぎれた糸が 3 本たれ下がり、まわりを小さな光が回る。「自分のウェブが、ここに落ちている」と分かるように
+ */
+function drawSpilledNodeCrystal(g, s, cx, topY, R, time, seed, rgb) {
+  const bob = Math.sin(time * 2.2 + seed) * R * 0.12;
+  const y = topY - R * 0.9 + bob;
+  const r = R * 0.62;
+  const spin = time * 0.6 + seed;
+  g.save();
+  // ちぎれた糸（結晶から雫へ、ゆれながら）
+  g.strokeStyle = `rgba(${rgb},0.7)`;
+  g.lineWidth = 1;
+  for (let k = 0; k < 3; k++) {
+    const a = spin + (k / 3) * Math.PI * 2;
+    const sx = cx + Math.cos(a) * r * 0.8;
+    const sy2 = y + Math.sin(a) * r * 0.35;
+    g.beginPath();
+    g.moveTo(sx, sy2);
+    g.quadraticCurveTo(sx + Math.sin(time * 3 + k) * 4, (sy2 + topY) / 2 + 4, cx + (k - 1) * R * 0.3, topY + R * 0.2);
+    g.stroke();
+  }
+  // うしろの光
+  g.globalCompositeOperation = 'lighter';
+  const halo = g.createRadialGradient(cx, y, 1, cx, y, r * 2.2);
+  halo.addColorStop(0, `rgba(${rgb},0.45)`);
+  halo.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = halo;
+  g.fillRect(cx - r * 2.2, y - r * 2.2, r * 4.4, r * 4.4);
+  g.globalCompositeOperation = 'source-over';
+  // 結晶：六角形（横に回る＝幅が伸び縮み）
+  const w = Math.abs(Math.cos(spin)) * 0.55 + 0.45;
+  g.translate(cx, y);
+  g.scale(w, 1);
+  g.beginPath();
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2 - Math.PI / 2;
+    if (k) g.lineTo(Math.cos(a) * r, Math.sin(a) * r); else g.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  g.closePath();
+  g.fillStyle = 'rgba(20,10,34,0.75)';
+  g.fill();
+  g.lineWidth = 2;
+  g.strokeStyle = `rgba(${rgb},0.95)`;
+  g.stroke();
+  // 中の小さなくもの巣：6 本の糸と 2 重の輪（中央が赤く脈打つ＝もとは、あなたのノード）
+  g.strokeStyle = `rgba(${rgb},0.6)`;
+  g.lineWidth = 0.8;
+  g.beginPath();
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2 - Math.PI / 2;
+    g.moveTo(0, 0);
+    g.lineTo(Math.cos(a) * r * 0.85, Math.sin(a) * r * 0.85);
+  }
+  for (const rr of [0.35, 0.65]) {
+    for (let k = 0; k <= 6; k++) {
+      const a = (k / 6) * Math.PI * 2 - Math.PI / 2;
+      if (k) g.lineTo(Math.cos(a) * r * rr, Math.sin(a) * r * rr); else g.moveTo(Math.cos(a) * r * rr, Math.sin(a) * r * rr);
+    }
+  }
+  g.stroke();
+  const beat = 0.5 + 0.5 * Math.sin(time * 4 + seed);
+  g.fillStyle = `rgba(255,42,61,${(0.55 + 0.4 * beat).toFixed(3)})`;
+  g.beginPath();
+  g.arc(0, 0, r * (0.18 + 0.05 * beat), 0, Math.PI * 2);
+  g.fill();
+  // つや
+  g.fillStyle = 'rgba(255,255,255,0.6)';
+  g.fillRect(-r * 0.55, -r * 0.6, r * 0.3, r * 0.08);
+  g.restore();
+  // まわりを回る小さな光
+  g.save();
+  g.fillStyle = 'rgba(255,255,255,0.85)';
+  for (let k = 0; k < 3; k++) {
+    const a = time * 1.8 + seed + (k / 3) * Math.PI * 2;
+    g.globalAlpha = 0.4 + 0.4 * Math.sin(time * 3 + k);
+    g.beginPath();
+    g.arc(cx + Math.cos(a) * r * 1.5, y + Math.sin(a) * r * 0.5, 1.4, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.restore();
 }
 
 /** イベントの床（u.eventZone = { tiles, color }）：脈打つ光のマスと、ふちのハート */

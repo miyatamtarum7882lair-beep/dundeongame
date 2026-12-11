@@ -6,6 +6,7 @@ import { drawWeb, layoutFor, nodeRadius } from './webDraw.js';
 import { treeView } from '../battle/skillTree.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { webDiff, webTotalOf, orderFromCenter } from './webProgress.js';
+import { weaveSource, drawWeaveIn, drawWebWave } from './webGrowFx.js';
 
 const MAX_QUEUE = 4;      // ためておく子の数（あふれた分は「ほか N 人」）
 const MAX_STEPS = 8;      // 1 つずつ光らせるのは、ここまで（残りは最後にまとめて）
@@ -84,7 +85,8 @@ export function createWebProgressToast({ save, B, playSE = () => {}, fontFamily 
     let shown = total0;
     const fast = rushed > 0;
     const gap = fast ? 0.12 : 0.2;
-    const pulses = [];   // { id, t }
+    const pulses = [];   // { id, t, from }
+    let waveAt = null;   // 中央から広がる光の輪（2026-12-11）
     const t0 = performance.now();
     const startAt = 0.35;
     const revealEnd = startAt + gap * (stepped.length + (order.length > stepped.length ? 1 : 0));
@@ -105,7 +107,9 @@ export function createWebProgressToast({ save, B, playSE = () => {}, fontFamily 
     setCount();
 
     function revealOne(ids) {
-      for (const id of ids) { hide.delete(id); pulses.push({ id, t: performance.now() }); }
+      const many = ids.length > 1;
+      for (const id of ids) { const from = many ? null : weaveSource(speciesId, id, view, hide); hide.delete(id); pulses.push({ id, t: performance.now(), from }); }
+      if (many) waveAt = performance.now();
       shown = Math.min(total1, shown + ids.length);
       if (!hide.size) shown = total1;
       setCount();
@@ -123,25 +127,11 @@ export function createWebProgressToast({ save, B, playSE = () => {}, fontFamily 
       const cx = W / 2;
       const cy = H / 2;
       drawWeb(g, view, { x: cx, y: cy, scale: sc, seed: speciesId, hide });
-      // 光ったノード：輪が広がって消える
+      // 2026-12-11：光の糸が編まれて伸び、届いたノードが咲く（ui/webGrowFx.js）。まとめて開いた・周がそろったら、中央から光の輪
       const now = performance.now();
-      for (const p of pulses) {
-        const k = (now - p.t) / 550;
-        if (k >= 1) continue;
-        const n = L.byId[p.id];
-        if (!n) continue;
-        const r = (nodeRadius(n.kind) * sc) + 4 + 16 * k;
-        g.save();
-        g.globalAlpha = 1 - k;
-        g.strokeStyle = accent;
-        g.lineWidth = 2.5;
-        g.shadowColor = accent;
-        g.shadowBlur = 10;
-        g.beginPath();
-        g.arc(cx + n.x * sc, cy + n.y * sc, r, 0, Math.PI * 2);
-        g.stroke();
-        g.restore();
-      }
+      for (const p of pulses) drawWeaveIn(g, { seed: speciesId, id: p.id, from: p.from, cam: { x: cx, y: cy, scale: sc }, k: (now - p.t) / 1000, color: accent });
+      if (waveAt == null && gold && !hide.size) waveAt = now;
+      if (waveAt != null) drawWebWave(g, { x: cx, y: cy, R: Math.min(W, H) / 2, k: (now - waveAt) / 1100, color: accent, time: t });
       if (t < holdEnd) { requestAnimationFrame(frame); return; }
       box.style.opacity = '0';
       box.style.transform = 'translateX(24px)';

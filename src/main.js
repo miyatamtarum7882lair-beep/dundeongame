@@ -77,6 +77,7 @@ import { createWebMini } from './ui/webMini.js';
 import { HeroWebLossFx } from './ui/heroWebLossFx.js';
 import { HudBarFx } from './ui/hudBarFx.js';
 import { LossAudio } from './ui/lossAudio.js';
+import { GirlGrowthView } from './ui/girlGrowthView.js';
 import { createCharmArt } from './ui/charmArt.js';
 import { createNpcTurnBanner } from './ui/npcTurnBanner.js';
 import { createSpriteClear } from './ui/spriteClear.js';
@@ -891,6 +892,9 @@ combat.on('webProgress', (info) => {
 // 2026-12-11：自分のスキルウェブのノードが無くなった（こぼれた・吸われた・拾われた・書き換えられた）：左に、そのノードのまわりを拡大して見せる
 const heroWebLoss = new HeroWebLossFx({ getP: () => save.persistent, font: B.ui.fontFamily, playSE: (id, o) => audio.playSE(id, o) });
 combat.on('heroWebLoss', (info) => heroWebLoss.push(info));
+// 2026-12-11：女の子が、どれだけ強くなったか（捧げの泉・祭壇・儀式・拘束。battle/combatGrowth.js）：画面の上の真ん中にカード
+const girlGrowth = new GirlGrowthView({ font: B.ui.fontFamily });
+combat.on('girlGrowth', (info) => girlGrowth.push(info));
 // 2026-12-11：HP・我慢のバーが減ったときの演出（なごり・ふちの光・欠片・「-N」）
 const hudBarFx = new HudBarFx();
 // 台詞の順番を作るための、少し遅れた処理
@@ -1524,6 +1528,7 @@ function showWebRecapIfAny() {
   scheduleSave(save);
   webToast.clear();
   heroWebLoss.clear();
+  girlGrowth.clear();
   hudBarFx.reset();
   lossAudio.reset();
   const title = runEndTitle ?? '冒険の終わり';
@@ -2613,6 +2618,8 @@ function render() {
   if (!titleActive) withHudScale(gHires, hudK, 16, gaugeY, () => drawDensityDanger(gHires, { width: B.render.logicalWidth, height: B.render.logicalHeight, density: combat.expDensity(), time: clock.time, B, gaugeX: 16, gaugeY: gaugeY + 160, font: B.ui.fontFamily, bound: Boolean(combat.bound) }));
   crest.draw(gHires, B.ui.fontFamily, { y: crestY });
   heroWebLoss.update(clock.realDtSec);
+  girlGrowth.update(clock.realDtSec);
+  girlGrowth.draw(gHires, { x: 700, y: 84 });   // レベルの丸・EXP の右、右上のウェブの知らせの左
   heroWebLoss.draw(gHires, { x: 140, y: Math.max(150, gaugeY - 40) });   // 経験値の濃さの管の右（主人公より左）
   offscreenCues.draw(gHires);   // 画面の外の気配（2026-11-29。左上・右上の HUD に隠れないように、その上）
   npcTurnBanner.draw(gHires);   // NPC が捕まっている：あなたの番（2026-12-04）

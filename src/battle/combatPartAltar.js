@@ -97,6 +97,7 @@ export const partAltarMethods = {
     // 2026-12-04：2 回目から深く・刻印で 2 回多く、刻まれる弱さが倍。その子の部位の一枚絵が迫る
     const visit = this.carryVisit?.('altar') ?? 0;
     const esc = this.carryAgainMul?.(visit) ?? 1;
+    this.growthMark?.('altar', { label: L.label, color: L.color, sids: this.exp.units.filter((u) => u.kind === 'enemy' && hasCharmAttr(u.speciesId, spot.attr)).map((u) => u.speciesId), closeIn: 0.9 + (C.gapSec ?? 1.0) * ((C.beats ?? 3) + 2) + 3.2 });   // 2026-12-11：儀式の終わり（加護）まで含めて 1 枚（combatGrowth.js）
     const marked = this.carryMarked?.('altar');
     const beats = (C.beats ?? 3) + (marked ? 2 : 0);
     const weak = (C.weakPct ?? 6) * (marked ? 2 : 1);
@@ -234,6 +235,7 @@ export const partAltarMethods = {
     this.fx({ type: 'ring', delay: 0.45, x: ap.x, y: ap.y - 10, r: final ? 110 : 70, squash: 0.5, color: L.color, width: final ? 7 : 4, alpha: 0.9, life: 0.6 });
     this.emit('se', { id: 'spillGulp', delay: 0.4, gain: 0.7, params: { size: final ? 3 : 2, web: false } });
     this.emit('se', { id: 'altarOffer', delay: 0.35, gain: final ? 1 : 0.8, params: { final } });
+    this.growthMark?.('altar', { label: L.label, color: L.color, sids: this.exp.units.filter((u) => u.kind === 'enemy' && hasCharmAttr(u.speciesId, spot.attr)).map((u) => u.speciesId) });
     const seen = new Set();
     for (const u of this.exp.units) {
       if (u.kind !== 'enemy' || u.hp <= 0 || u.decoyOf || seen.has(u.speciesId) || !hasCharmAttr(u.speciesId, spot.attr)) continue;

@@ -87,6 +87,8 @@ export const bindMethods = {
     this.actedThisTurn = true;
     this.emit('anim', { unit: this.exp.hero, tag: 'bound' });
     this.emit('boundStart', { binder: e, skillId, isBackBind });
+    this.growthWins?.delete('bind');   // 前の拘束の窓が残っていたら捨てる（古い強さと比べないように）
+    this.growthMark?.('bind', { label: '拘束で吸われた分', color: this.theme(e).main, sids: [e.speciesId], closeIn: null });   // 2026-12-11：拘束が終わったら、吸った子がどれだけ強くなったか（combatGrowth.js）
     // 気配を感じ取って集まっていた子が、そろって加わる（連携）
     if (e.sensing === 'pack') this.later(0.5, () => this.packJoin(e));
     if (!this.bound) return;   // 始まった直後に終わった（吸い尽くされて倒れた など）
@@ -124,6 +126,7 @@ export const bindMethods = {
     const ratio = bound.requiredClicks ? bound.escapeProgress / bound.requiredClicks : 0;
     const attr = attrOverride ?? skill.attr ?? this.attrOf(e.speciesId);
     bound.binders.push({ unit: e, skillId, attr });
+    this.growthAddSid?.('bind', e.speciesId);
     // 拘束攻撃を受けるたびに、その子専用の蓄積デバフ（→ 永続段階）が進む
     this.bindCondGain(e, skillId, this.B.conditioning.bindHitGain);
     e.setDir(this.exp.hero.tx - e.tx, this.exp.hero.ty - e.ty);
@@ -530,6 +533,21 @@ export const bindMethods = {
     }
   },
 
+  /** 吸って育った子の頭の上の、小さな「Lv ▲」（まとめて出す。combatGrowth の札より小さく） */
+  drainLvTag(unit, lvBefore) {
+    const now = Date.now();
+    unit.lvTagFrom ??= lvBefore;
+    if (now - (unit.lvTagAt ?? 0) < 1500) return;
+    const from = unit.lvTagFrom;
+    unit.lvTagFrom = null;
+    unit.lvTagAt = now;
+    const b = this.body(unit);
+    const th = this.theme(unit);
+    this.fx({ type: 'callout', x: b.x + 26, y: this.head(unit).y - 56, text: `Lv ${unit.level} ▲+${unit.level - from}`, color: th.main, size: 15, life: 1.3, rise: 18 });
+    this.fx({ type: 'burst', x: b.x, y: this.head(unit).y - 6, shapes: ['heart', 'star'], colors: [th.main, '#ffffff'], count: 5, speed: [30, 70], size: [3, 5], life: 0.7, gravity: -140, glow: true });
+    this.emit('se', { id: 'girlGrowTick', tx: unit.tx, ty: unit.ty, gain: 0.45 });
+  },
+
   // npc：冒険者から吸った分（主人公の敗北にはつながらない）
   // shown：ポップアップに見せる量（主人公の経験値の単位。冒険者から吸った分など、育つ量と見せる量が違うとき）
   // fromHero：主人公から吸った分か（false：誘いを受けた・お金や雪辱ポイントを貢いだなど、経験値は減らない育ち）
@@ -588,7 +606,11 @@ export const bindMethods = {
         if (!this.exp.units.includes(unit)) continue;
         // ポップアップと音は、100 の区切り（Lv100・200・……）を越えたときだけ（何度も鳴らないように）
         const step = this.B.enemy.levelPopupStep ?? 100;
-        if (Math.floor(unit.level / step) <= Math.floor(lvBefore / step)) continue;
+        if (Math.floor(unit.level / step) <= Math.floor(lvBefore / step)) {
+          // 2026-12-11：区切りでなくても、吸った本人には小さな札（「Lv 132 ▲+4」。1.5 秒にいちど、そのあいだの分をまとめて）
+          if (unit === enemy && this.exp.map.isVisible?.(unit.tx, unit.ty)) this.drainLvTag(unit, lvBefore);
+          continue;
+        }
         this.emit('anim', { unit, tag: 'skill_sexyPose' });
         this.emit('se', { id: 'enemyLvMilestone', tx: unit.tx, ty: unit.ty });
         const pos = this.body(unit);
@@ -652,6 +674,7 @@ export const bindMethods = {
     this.emit('bindFormation', { formation: null });
     this.emit('anim', { unit: hero, tag: 'idle' });
     this.emit('boundEnd', { escaped: true, reason: byClimax ? 'climax' : 'escape' });
+    this.growthFinish?.('bind', 0.6);
     this.comboRelay?.(bound, byClimax);   // 交代搾り：抜けた瞬間、相方がすぐに拘束し直す（combatGirlCombo.js）
     // 拘束が解けたあとの順番：おかわりの誘い → 見せつけ → ほかの行動
     // 絶頂のあと：おかわりの誘いが来なければ、拘束していた子たちが二人ずつこすり合わせて、吸った経験値を分け合う。

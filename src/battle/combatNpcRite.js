@@ -202,6 +202,7 @@ export const npcRiteMethods = {
     const L = this.riteLook(dest);
     const hero = ex.hero;
     // 階の子みんなのウェブ（同じ子は 1 回）
+    this.growthMark?.('rite', { label: `捧げの儀式（${L.label}）`, color: L.color ?? '#ff2d6a', closeIn: 2.6 });   // 2026-12-11（combatGrowth.js）
     const seen = new Set();
     for (const u of ex.units) {
       if (u.kind !== 'enemy' || u.hp <= 0 || u.decoyOf != null || seen.has(u.speciesId)) continue;

@@ -63,6 +63,7 @@ export const treeMethods = {
     // 2026-12-09：知らせを出す前の、開いていたノード（右上の小さな知らせで、新しく開いた所だけを光らせる）
     if (SKILL_TREES[speciesId] && !(this.webSnap ??= new Map()).has(speciesId)) this.webSnap.set(speciesId, webSnapshot(this.p, speciesId, this.B));
     const events = addTreePoints(this.p, speciesId, points, this.B);
+    this.growthNote?.(speciesId, events);   // 2026-12-11：強くなったカードに、新しく開いたノードの名前を（combatGrowth.js）
     if (SKILL_TREES[speciesId]) for (const [zone, n] of Object.entries(points ?? {})) noteWebGain(this.save.currentRun, speciesId, zone, n);
     return events;
   },

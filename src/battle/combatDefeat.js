@@ -75,7 +75,7 @@ export const defeatMethods = {
       this.climax.abort?.();
       this.bound = null;
       this.emit('bindFormation', { formation: null });
-      this.emit('boundEnd', { escaped: false, defeated: true });
+      this.emit('boundEnd', { escaped: false, defeated: true }); this.growthWins?.delete('bind');
     }
     this.emit('anim', { unit: hero, tag: 'down' });
     this.emit('persist');
@@ -107,7 +107,7 @@ export const defeatMethods = {
     }
     this.bound = null;
     this.emit('bindFormation', { formation: null });
-    this.emit('boundEnd', { escaped: false, defeated: true });
+    this.emit('boundEnd', { escaped: false, defeated: true }); this.growthWins?.delete('bind');
     this.emit('se', { id: 'bindRelease', tx: this.exp.hero.tx, ty: this.exp.hero.ty });
     this.emit('persist');
   },
@@ -285,7 +285,7 @@ export const defeatMethods = {
     const onEnd = bound.onShowEnd;
     this.bound = null;
     this.emit('bindFormation', { formation: null });
-    this.emit('boundEnd', { escaped: false, defeated: true });
+    this.emit('boundEnd', { escaped: false, defeated: true }); this.growthWins?.delete('bind');
     this.emit('anim', { unit: this.exp.hero, tag: 'down' });
     const hb = this.body(this.exp.hero);
     this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 130, text: 'ぜんぶ、吸い尽くされた……', color: '#b85cff', size: 30, life: 2.0, rise: 12 });

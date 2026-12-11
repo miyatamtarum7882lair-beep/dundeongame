@@ -18,6 +18,8 @@ import { buildGrainBank } from './grainBank.js';
 import { buildEarChain } from './spatial3d.js';
 
 // ---- 仮の合成音（本番の音は assets/se/ に置いて差し替える）----
+const OPEN_HZ = 20000;   // こもらせない（ローパスを開ききる）
+
 export const SYNTH = {
   // キスの音
   // キス（2026-11-21：音程のある「コテッ」をやめ、湿った吸い付きと、ちゅっ の離れる音だけに）
@@ -685,8 +687,9 @@ export class AudioEngine {
    * level: 0 で止める（フェード）。始めるたびにランダムな位置から。左右はファイル側で決まっているので、定位はしない
    *   left・right（2026-12-06）：左右のチャンネルを、別々の大きさで（0〜1）。耳元の録音は「左の耳元の子」「右の耳元の子」が
    *   それぞれのチャンネルに入っているので、右にいる子の声だけなら right だけを鳴らす（右の音は右の耳のまま）
+   *   lowL・lowR（2026-12-11）：左右のチャンネルごとの、こもり（ローパスの周波数 Hz。背後・足もとの子の声は、こもって遠く）
    */
-  setStream(id, url, level, { fadeSec = 0.5, left = 1, right = 1 } = {}) {
+  setStream(id, url, level, { fadeSec = 0.5, left = 1, right = 1, lowL = OPEN_HZ, lowR = OPEN_HZ } = {}) {
     if (!this.ctx) return;
     const { ctx } = this;
     let s = this.streams.get(id);
@@ -722,17 +725,23 @@ export class AudioEngine {
       const chR = ctx.createGain();
       chL.gain.value = left;
       chR.gain.value = right;
+      const lpL = ctx.createBiquadFilter();
+      const lpR = ctx.createBiquadFilter();
+      lpL.type = lpR.type = 'lowpass';
+      lpL.Q.value = lpR.Q.value = 0.5;
+      lpL.frequency.value = lowL;
+      lpR.frequency.value = lowR;
       node.connect(up);
       up.connect(split);
       split.connect(chL, 0);
       split.connect(chR, 1);
-      chL.connect(merge, 0, 0);
-      chR.connect(merge, 0, 1);
+      chL.connect(lpL).connect(merge, 0, 0);
+      chR.connect(lpR).connect(merge, 0, 1);
       const gain = ctx.createGain();
       gain.gain.value = 0;
       merge.connect(gain);
       gain.connect(this.clearBus);   // キスの音は、こもらせない
-      s = { el, node, gain, chL, chR, left, right, level: 0 };
+      s = { el, node, gain, chL, chR, lpL, lpR, left, right, lowL, lowR, level: 0 };
       this.streams.set(id, s);
     }
     if (s.level <= 0) {
@@ -747,6 +756,9 @@ export class AudioEngine {
     }
     if (Math.abs(s.left - left) > 0.001) { ramp(s.chL.gain, left); s.left = left; }
     if (Math.abs(s.right - right) > 0.001) { ramp(s.chR.gain, right); s.right = right; }
+    // こもり：周波数は、なめらかに（指数的に近づける。ramp だと、こもりが急に抜けて聞こえる）
+    if (Math.abs(s.lowL - lowL) > 1) { s.lpL.frequency.setTargetAtTime(lowL, ctx.currentTime, fadeSec / 3); s.lowL = lowL; }
+    if (Math.abs(s.lowR - lowR) > 1) { s.lpR.frequency.setTargetAtTime(lowR, ctx.currentTime, fadeSec / 3); s.lowR = lowR; }
     if (Math.abs(s.level - level) > 0.001) ramp(s.gain.gain, level);
     s.level = level;
   }

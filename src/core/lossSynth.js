@@ -288,6 +288,34 @@ export const LOSS_SYNTH = {
     hollow(rig, { start: 0.3, f: 175, gain: 0.06, dur: 0.9 });
   },
 
+  /**
+   * 女の子が育った（その子の頭の上の「▲」札・能力を吸収した）。k：強さ
+   *   低いところから、短調の二音がぐっと持ち上がる（相手が大きくなる）＋ 満ちる息 ＋ 満足げな「ん♡」
+   */
+  girlGrowTick(rig) {
+    const k = K(rig, 0.5);
+    tone(rig, { type: 'sine', f0: 70, f1: 120, dur: 0.35, gain: 0.12 + 0.08 * k, attack: 0.04 });   // ぐっと持ち上がる
+    tone(rig, { type: 'triangle', f0: 311, f1: 311, start: 0.02, dur: 0.22, gain: 0.05, attack: 0.01 });
+    tone(rig, { type: 'triangle', f0: 466, f1: 466, start: 0.13, dur: 0.4, gain: 0.055 + 0.02 * k, attack: 0.01 });   // 完全五度上（短調の色）
+    noise(rig, { filter: 'bandpass', f0: 500, f1: 2400, q: 2, dur: 0.3, gain: 0.05, attack: 0.2 });
+    hum(rig, { start: 0.22, dur: 0.24, f: 392, bend: 0.94, gain: 0.03 + 0.015 * k, shape: 'n', breathy: 0.8 });
+  },
+
+  /**
+   * 「女の子が、強くなった」カードが出る：重い短調の和音が、ゆっくり持ち上がって満ちる → 鼓動ふたつ → くすっ。k：人数
+   */
+  girlEmpower(rig) {
+    const k = K(rig, 0.4);
+    tone(rig, { type: 'sine', f0: 55, f1: 82, dur: 0.9, gain: 0.2 + 0.08 * k, attack: 0.3 });
+    vib(rig, { type: 'triangle', f0: 233, f1: 277, dur: 0.8, gain: 0.05, attack: 0.5, vibHz: 5, vibDepth: 5, release: 0.3 });
+    [1, 1.189, 1.498, 2].forEach((r, i) => chime(rig, { f: 277 * r, start: 0.55 + 0.07 * i, dur: 1.4, gain: 0.07 + 0.02 * k, bright: 1.1 }));
+    heartbeat(rig, { start: 0.6, gain: 0.4 + 0.15 * k });
+    heartbeat(rig, { start: 1.25, gain: 0.32 + 0.12 * k });
+    breath(rig, { start: 1.0, dur: 0.1, gain: 0.03, mouth: 0.4 });
+    hum(rig, { start: 1.05, dur: 0.12, f: 440, bend: 1.05, gain: 0.035, shape: 'n', breathy: 0.9 });
+    hum(rig, { start: 1.22, dur: 0.18, f: 392, bend: 0.95, gain: 0.035, shape: 'n', breathy: 0.9 });
+  },
+
   /** 拘束中に、その子のウェブの一周がそろった・大きく育った：重い短調の和音と、満足げな「ふふ」 */
   enemyWebBloom(rig) {
     tone(rig, { type: 'sine', f0: 82, f1: 55, dur: 0.7, gain: 0.2, attack: 0.02 });

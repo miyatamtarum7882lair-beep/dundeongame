@@ -59,6 +59,22 @@ export const harvestMethods = {
     return KIND_NAME[kind] ?? kind;
   },
 
+  /** 能力を吸った子の側の演出：流れが届いたところで、その子の色の輪と「◯◯を吸収♡」・上へ昇る光（続けて吸ったときは、1.2 秒にいちど） */
+  harvestAbsorbFx(u, kind, attr, quiet = false) {
+    if (!this.exp.map.isVisible?.(u.tx, u.ty)) return;
+    const now = Date.now();
+    if (now - (u.absorbFxAt ?? 0) < 1200) return;
+    u.absorbFxAt = now;
+    const b = this.body(u);
+    const h = this.head(u);
+    const th = this.theme(u);
+    this.fx({ type: 'ring', delay: 1.0, x: b.x, y: b.y + 30, r: 46, squash: 0.45, color: th.main, width: 4, alpha: 0.9, life: 0.6 });
+    this.fx({ type: 'beam', delay: 1.0, from: { x: b.x, y: b.y + 24 }, to: { x: b.x, y: h.y - 60 }, color: th.main, width: 14, life: 0.5 });
+    this.fx({ type: 'callout', delay: 1.05, x: b.x, y: h.y - 74, text: `${this.harvestLabel(kind, attr)}を吸収♡ ▲`, color: th.main, size: quiet ? 15 : 18, life: 1.6, rise: 18 });
+    if (!quiet && !this.bound?.binders?.some((x) => x.unit === u) && !this.climax?.isClimax?.()) this.emit('anim', { unit: u, tag: 'skill_sexyPose', delay: 1.0 });   // 拘束・絶頂中の子の動きは崩さない
+    this.emit('se', { id: 'girlGrowTick', delay: 1.0, tx: u.tx, ty: u.ty, gain: 0.8, params: { k: 0.8 } });
+  },
+
   /** 主人公から直接、その子が吸う（床にはこぼれない。戻らない）。吸った量 */
   //   quiet（2026-12-04。絶頂のドレインごと）：ログは流さない（ポップアップだけ）・delay：ポップアップの遅れ
   harvestTake(u, kind, attr, amt, { quiet = false, delay = 0.25 } = {}) {
@@ -75,6 +91,7 @@ export const harvestMethods = {
     this.gainDrainExperience?.(u, this.B.rpDrain.expPerLevel * Math.min(R.expMax ?? 4, amt / (R.expPer ?? 20)), { fromHero: false });
     const hero = this.exp.hero;
     const hb = this.body(hero);
+    if (u && this.exp.units.includes(u)) this.harvestAbsorbFx(u, kind, attr, quiet);   // 2026-12-11：吸った子の側（受け取って、強くなる）
     if (u && this.exp.units.includes(u)) this.fx({ type: 'flow', delay: 0.3, from: { x: hb.x, y: hb.y - 20 }, to: { x: this.body(u).x, y: this.head(u).y + 20 }, shapes: ['star', 'heart', 'dot'], colors: ['#d6dcef', '#c9a0ff', this.theme(u).main], count: 18, size: [4, 9], life: 0.8, spread: 24, glow: true });
     if (!quiet) this.emit('log', 'girlNote', { text: `${u?.name ?? '女の子'}に、${this.harvestLabel(kind, attr)}を吸われた（-${amt}${kind === 'guard' ? ' 段' : ''}。戻らない）` });
     this.emit('persist');

@@ -60,6 +60,7 @@ export const fountainMethods = {
     }
     f.offered = (f.offered ?? 0) + mul;
     const girls = this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.decoyOf);
+    this.growthMark?.('fountain', { label: '捧げの泉', color: '#ff9fd0', card: !quiet });   // 2026-12-11：どれだけ強くなったか（combatGrowth.js。泉で絞られている間は、絞り終わりまで 1 枚に）
     const pts = {};
     for (const [k, v] of Object.entries(C.offerPts ?? { charm: 1, cruel: 1, tease: 1 })) pts[k] = v * mul;
     const seen = new Set();
@@ -278,6 +279,7 @@ export const fountainMethods = {
     const drops = Math.round((S.drops ?? 3) * (this.carryAgainMul?.(visit) ?? 1));
     const gap = S.gap ?? 0.6;
     f.squeezing = true;
+    this.growthMark?.('fountain', { label: '捧げの泉（泉の中で絞られた）', color: '#ff9fd0', closeIn: 0.5 + gap * pulses + 2.6 });   // 2026-12-11：絞り終わり（みんなの girlBoost）まで含めて 1 枚
     this.later(1.2 + gap * pulses, () => { f.squeezing = false; });   // 途中で終わっても（倒した・果てた）、戻す
     ex.holdBusy(pulses * gap + 1.6);
     const hb = this.body(hero);

@@ -3,12 +3,12 @@
 //   mode：spill こぼれた（ひびが入って割れ、欠片が床へ落ちる）・absorb / taken 女の子に吸われた・拾われた（その子の色の糸で、右へ吸い出される）
 //         rewrite 書き換えられた（その子の色に染まって、光が消える）
 //   combat の 'heroWebLoss' { ids, before, mode, by: { name, color } } で積む。1 つずつ順に出す（重ならない）
-import { drawWeb, layoutFor, nodeRadius, webNodeInfo, drawIcon } from './webDraw.js';
+import { drawWeb, layoutFor, nodeRadius, webNodeInfo, drawIcon, edgeCurve, edgeNeighbors } from './webDraw.js';
 import { heroWebView, HERO_SEED, heroOpenCount } from '../battle/heroWeb.js';
 import { drawShape } from './fxShapes.js';
 
-const W = 250;          // 枠の幅・高さ（論理 px）
-const H = 230;
+const W = 300;          // 枠の幅・高さ（論理 px）。2026-12-11：大きく（壊れ方が見えるように）
+const H = 270;
 const LIFE = 3.4;
 const BREAK = 1.0;      // 割れる・吸われる瞬間（秒）
 const MAX_QUEUE = 4;
@@ -60,9 +60,9 @@ export class HeroWebLossFx {
       // 割れる瞬間：欠片（こぼれ）・吸い出しの粒（吸われた）
       for (const id of c.ids) {
         const n = L.byId[id];
-        for (let k = 0; k < 14; k++) {
+        for (let k = 0; k < 22; k++) {
           const a = Math.random() * Math.PI * 2;
-          c.shards.push({ id, x: n.x, y: n.y, vx: Math.cos(a) * (30 + Math.random() * 70), vy: Math.sin(a) * (30 + Math.random() * 50) - 40, r: Math.random() * 6, spin: (Math.random() - 0.5) * 10, s: 3 + Math.random() * 4, heart: k % 3 === 0 });
+          c.shards.push({ id, x: n.x, y: n.y, vx: Math.cos(a) * (30 + Math.random() * 70), vy: Math.sin(a) * (30 + Math.random() * 50) - 40, r: Math.random() * 6, spin: (Math.random() - 0.5) * 10, s: 4 + Math.random() * 6, heart: k % 3 === 0 });
         }
       }
       // 2026-12-11：形ごとの音（core/lossSynth.js）：砕ける・吸い取られる・塗り替えられる
@@ -81,7 +81,7 @@ export class HeroWebLossFx {
     if (a <= 0) return;
     const her = c.by?.color ?? '#ff4fa3';
     const accent = c.mode === 'spill' ? '#7fd8ff' : c.mode === 'rewrite' ? her : '#ff4fa3';
-    const k = Math.max(0, Math.min(1, (t - BREAK) / 0.9));   // 割れてからの進み
+    const k = Math.max(0, Math.min(1, (t - BREAK) / 1.5));   // 割れてからの進み
     g.save();
     g.globalAlpha = a;
     // 枠
@@ -107,7 +107,7 @@ export class HeroWebLossFx {
     const cy = y + 26 + (H - 70) / 2;
     const focus = c.ids.reduce((s, id) => ({ x: s.x + L.byId[id].x / c.ids.length, y: s.y + L.byId[id].y / c.ids.length }), { x: 0, y: 0 });
     const zoomIn = Math.min(1, t / 0.6);
-    const sc = 0.2 + 0.14 * (1 - Math.pow(1 - zoomIn, 3));
+    const sc = 0.22 + 0.36 * (1 - Math.pow(1 - zoomIn, 3));   // 近くまで寄る（ノードの壊れ方が見えるように）
     const ox = cx - focus.x * sc;
     const oy = cy - focus.y * sc;
     g.save();
@@ -117,6 +117,7 @@ export class HeroWebLossFx {
     // 割れる前は、無くなる前のウェブ（糸も光っている）。割れたあとは、いまのウェブ
     const view = t < BREAK && c.before ? c.before : c.after;
     drawWeb(g, view, { x: ox, y: oy, scale: sc, seed: HERO_SEED });
+    this.exit = { x: x + W - 30, y: y + 44 };   // 吸われた先（枠の右上の隅。枠の外へは描けない）
     for (const id of c.ids) this.drawLost(g, c, L.byId[id], ox, oy, sc, t, her, accent, k);
     g.restore();
     // 説明と、持っているノードの数
@@ -149,26 +150,96 @@ export class HeroWebLossFx {
     return `${one}を、${who}に吸い取られた……`;
   }
 
-  /** 無くなるノード：光って脈打ち → ひび → 割れる（こぼれ）／吸い出される（吸われた）／染まる（書き換え） */
+  /**
+   * 無くなるノード（2026-12-11 凝らした）：
+   *   割れる前：つながった糸がふるえて光り（ぴんと張る）、ノードは脈打ち、ひびから光が漏れる。吸われる・拾われるときは、糸が出口の方へ引っぱられる。
+   *             書き換えは、その子の色が、ノードから糸を伝って外へしみ出していく
+   *   割れた瞬間：衝撃の輪と、白い光
+   *   割れたあと：切れた糸が、相手のノードの方へ縮んで垂れさがる。こぼれは欠片（きらめきつき）が床へ・空いた穴のふちが、くすぶる。
+   *             吸われたは、その子の色の螺旋の中を、しずく形に伸びたノードが右上へ。書き換えは、染まったまま光が消える
+   */
   drawLost(g, c, n, ox, oy, sc, t, her, accent, k) {
+    const A0 = g.globalAlpha;   // 枠の出入りの透明度（上書きせず、これに掛ける）
     const px = ox + n.x * sc;
     const py = oy + n.y * sc;
     const r = nodeRadius(n.kind) * sc;
     const info = webNodeInfo(c.before ?? c.after, n.id, HERO_SEED);
+    const view0 = c.before ?? c.after;
+    const nbs = edgeNeighbors(HERO_SEED, n.id).filter((id) => id === 'c' || webNodeInfo(view0, id, HERO_SEED)?.got);
+    const cam = { x: ox, y: oy, scale: sc };
+    const exitX = this.exit?.x ?? px + 120;
+    const exitY = this.exit?.y ?? py - 90;
+    const pulled = c.mode === 'absorb' || c.mode === 'taken';
     g.save();
     if (t < BREAK) {
-      // 失う前：はっきり光って、脈打つ（ここが無くなる）
+      const tense = Math.min(1, t / BREAK);
+      // 糸：ふるえて光る（ぴんと張る）。吸われるときは、出口の方へ引っぱられる
+      for (const id of nbs) {
+        const e = edgeCurve(HERO_SEED, id, n.id, cam);
+        if (!e) continue;
+        const pull = pulled ? { x: (exitX - px) * 0.05 * tense, y: (exitY - py) * 0.05 * tense } : { x: 0, y: 0 };
+        g.save();
+        g.globalCompositeOperation = 'lighter';
+        g.strokeStyle = c.mode === 'rewrite' ? her : accent;
+        g.lineCap = 'round';
+        for (const [w, al] of [[7, 0.18], [2.2, 0.85]]) {
+          g.lineWidth = w;
+          g.globalAlpha = A0 * (al * (0.4 + 0.6 * tense));
+          g.beginPath();
+          for (let j = 0; j <= 14; j++) {
+            const u = j / 14;
+            const q = e.at(u);
+            const amp = 3.2 * tense * Math.sin(u * Math.PI) * Math.sin(t * 46 + u * 9);   // ふるえ
+            const dx = e.pb.x - e.pa.x;
+            const dy = e.pb.y - e.pa.y;
+            const d = Math.hypot(dx, dy) || 1;
+            const qx = q.x - (dy / d) * amp + pull.x * u;
+            const qy = q.y + (dx / d) * amp + pull.y * u;
+            if (j) g.lineTo(qx, qy); else g.moveTo(qx, qy);
+          }
+          g.stroke();
+        }
+        g.restore();
+        // 書き換え：その子の色が、糸を伝って外へ（ノード側から）
+        if (c.mode === 'rewrite' && t > 0.3) {
+          const u1 = Math.min(1, (t - 0.3) / 0.65);
+          g.save();
+          g.strokeStyle = her;
+          g.lineWidth = 4;
+          g.lineCap = 'round';
+          g.shadowColor = her;
+          g.shadowBlur = 10;
+          g.beginPath();
+          for (let j = 0; j <= 12; j++) {
+            const q = e.at(1 - u1 * (j / 12));
+            if (j) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y);
+          }
+          g.stroke();
+          const tip = e.at(1 - u1);
+          g.fillStyle = '#ffffff';
+          g.beginPath();
+          g.arc(tip.x, tip.y, 2.5, 0, Math.PI * 2);
+          g.fill();
+          g.restore();
+        }
+      }
+      // ノード：脈打つ（吸われるときは、出口の方へ少し伸びる）
       const beat = 1 + 0.12 * Math.sin(t * 16) * Math.min(1, t / 0.4);
+      const ang = Math.atan2(exitY - py, exitX - px);
+      g.save();
+      g.translate(px, py);
+      if (pulled) { g.rotate(ang); g.scale(1 + 0.35 * tense, 1 - 0.12 * tense); g.rotate(-ang); }
       g.shadowColor = accent;
       g.shadowBlur = 16;
       g.fillStyle = '#3a0d1c';
-      g.strokeStyle = '#ff2a3d';
+      g.strokeStyle = c.mode === 'rewrite' && t > 0.5 ? her : '#ff2a3d';
       g.lineWidth = 3;
       g.beginPath();
-      g.arc(px, py, r * beat, 0, Math.PI * 2);
+      g.arc(0, 0, r * beat, 0, Math.PI * 2);
       g.fill();
       g.stroke();
       g.shadowBlur = 0;
+      g.restore();
       drawIcon(g, info?.icon, px, py, r * 0.62 * beat, info?.color ?? '#ffffff');
       // 目印の輪（せばまってくる）
       g.globalAlpha *= 0.8;
@@ -177,33 +248,119 @@ export class HeroWebLossFx {
       g.beginPath();
       g.arc(px, py, r + 6 + 22 * (1 - Math.min(1, t / 0.7)), 0, Math.PI * 2);
       g.stroke();
-      // ひび（後半）
-      const crack = Math.max(0, (t - 0.55) / 0.45);
+      g.globalAlpha = A0;
+      // ひび（後半）と、そこから漏れる光
+      const crack = Math.max(0, (t - 0.45) / 0.55);
       if (crack > 0 && c.mode !== 'rewrite') {
-        g.globalAlpha = 1;
+        g.save();
+        g.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 5; i++) {
+          const a0 = i * 1.37 + 0.4;
+          g.globalAlpha = A0 * (0.5 * crack);
+          g.strokeStyle = accent;
+          g.lineWidth = 2;
+          g.beginPath();
+          g.moveTo(px + Math.cos(a0) * r * 0.9, py + Math.sin(a0) * r * 0.9);
+          g.lineTo(px + Math.cos(a0) * r * (1 + 1.4 * crack), py + Math.sin(a0) * r * (1 + 1.4 * crack));
+          g.stroke();
+        }
+        g.restore();
         g.strokeStyle = '#ffffff';
         g.lineWidth = 1.5;
         for (let i = 0; i < 4; i++) {
-          const ang = i * 1.7 + 0.4;
+          const a1 = i * 1.7 + 0.4;
           g.beginPath();
           g.moveTo(px, py);
-          g.lineTo(px + Math.cos(ang) * r * crack * 0.6, py + Math.sin(ang) * r * crack * 0.6);
-          g.lineTo(px + Math.cos(ang + 0.4) * r * crack * 1.05, py + Math.sin(ang + 0.4) * r * crack * 1.05);
+          g.lineTo(px + Math.cos(a1) * r * crack * 0.6, py + Math.sin(a1) * r * crack * 0.6);
+          g.lineTo(px + Math.cos(a1 + 0.4) * r * crack * 1.05, py + Math.sin(a1 + 0.4) * r * crack * 1.05);
           g.stroke();
         }
       }
-      if (c.mode === 'rewrite' && t > 0.5) {   // 書き換え：その子の色が、外からしみこむ
-        g.globalAlpha = Math.min(1, (t - 0.5) / 0.5) * 0.85;
+      if (c.mode === 'rewrite' && t > 0.5) {   // 書き換え：その子の色が、外からしみこむ（ぎざぎざの輪がゆらぐ）
+        const u2 = Math.min(1, (t - 0.5) / 0.5);
+        g.globalAlpha = A0 * (u2 * 0.85);
         g.fillStyle = her;
         g.beginPath();
-        g.arc(px, py, r * Math.min(1, (t - 0.5) / 0.5), 0, Math.PI * 2);
+        g.arc(px, py, r * u2, 0, Math.PI * 2);
         g.fill();
+        g.globalAlpha = A0 * (u2);
+        g.strokeStyle = her;
+        g.lineWidth = 1.5;
+        g.beginPath();
+        for (let j = 0; j <= 24; j++) {
+          const a2 = (j / 24) * Math.PI * 2;
+          const rr = r * (1.35 + 0.18 * Math.sin(a2 * 7 + t * 20));
+          if (j) g.lineTo(px + Math.cos(a2) * rr, py + Math.sin(a2) * rr); else g.moveTo(px + Math.cos(a2) * rr, py + Math.sin(a2) * rr);
+        }
+        g.closePath();
+        g.stroke();
       }
       g.restore();
       return;
     }
+    const dt = t - BREAK;
+    // 割れた瞬間：衝撃の輪と、白い光
+    if (dt < 0.6) {
+      const u = dt / 0.6;
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      g.globalAlpha = A0 * ((1 - u) * 0.9);
+      g.strokeStyle = c.mode === 'rewrite' ? her : accent;
+      g.lineWidth = 3 * (1 - u) + 1;
+      g.beginPath();
+      g.arc(px, py, r + 70 * (1 - Math.pow(1 - u, 2)), 0, Math.PI * 2);
+      g.stroke();
+      if (dt < 0.18) {
+        g.globalAlpha = A0 * (1 - dt / 0.18);
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.arc(px, py, r * 1.8, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.restore();
+    }
+    // 切れた糸：相手のノードの方へ縮んで、垂れさがる（書き換えは、糸はつながったまま、その子の色に）
+    for (const id of nbs) {
+      const e = edgeCurve(HERO_SEED, id, n.id, cam);
+      if (!e) continue;
+      g.save();
+      g.lineCap = 'round';
+      if (c.mode === 'rewrite') {
+        g.globalAlpha = A0 * (1 - 0.7 * k);
+        g.strokeStyle = her;
+        g.lineWidth = 3;
+        g.beginPath();
+        g.moveTo(e.pa.x, e.pa.y);
+        g.quadraticCurveTo(e.c.x, e.c.y, e.pb.x, e.pb.y);
+        g.stroke();
+        g.restore();
+        continue;
+      }
+      const shrink = 0.55 + 0.4 * Math.min(1, dt / 0.35);   // 根元から 45%〜5% まで縮む
+      const len = 1 - shrink;
+      const droop = 26 * Math.min(1, dt / 0.8);
+      g.globalAlpha = A0 * (Math.max(0, 1 - k * 0.9));
+      g.strokeStyle = accent;
+      g.lineWidth = 2;
+      g.beginPath();
+      for (let j = 0; j <= 10; j++) {
+        const u = (j / 10) * len;
+        const q = e.at(u);
+        const sway = Math.sin(dt * 9 + j * 0.6) * 4 * (j / 10) * (1 - k);
+        if (j) g.lineTo(q.x + sway, q.y + droop * (j / 10) * (j / 10)); else g.moveTo(q.x, q.y);
+      }
+      g.stroke();
+      // 切れ口の、ちりちりした火花
+      const tip = e.at(len);
+      g.fillStyle = '#ffffff';
+      g.globalAlpha *= 0.8;
+      g.beginPath();
+      g.arc(tip.x + Math.sin(dt * 9 + 6) * 4 * (1 - k), tip.y + droop, 1.8, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
     if (c.mode === 'rewrite') {
-      // その子の色に染まったまま、光が消えていく（閉じた）
+      // その子の色に染まったまま、光が消えていく（閉じた）。上に、その子の印のハート
       g.globalAlpha *= 1 - 0.6 * k;
       g.fillStyle = her;
       g.shadowColor = her;
@@ -211,68 +368,117 @@ export class HeroWebLossFx {
       g.beginPath();
       g.arc(px, py, r, 0, Math.PI * 2);
       g.fill();
+      g.shadowBlur = 0;
+      g.translate(px, py);
+      drawShape(g, 'heart', r * 0.7, '#ffffff');
       g.restore();
       return;
     }
-    // 空いた穴：うすく欠けた輪
-    g.globalAlpha *= 0.7;
-    g.setLineDash([3, 3]);
+    // 空いた穴：暗いくぼみと、くすぶるふち（ゆっくり回る点線）
+    g.save();
+    g.fillStyle = 'rgba(0,0,0,0.55)';
+    g.beginPath();
+    g.arc(px, py, r * 0.95, 0, Math.PI * 2);
+    g.fill();
+    g.globalAlpha = A0 * (0.75);
+    g.setLineDash([3, 4]);
+    g.lineDashOffset = -dt * 14;
     g.strokeStyle = c.mode === 'spill' ? '#7fd8ff' : her;
-    g.lineWidth = 1.5;
+    g.lineWidth = 1.6;
     g.beginPath();
     g.arc(px, py, r, 0, Math.PI * 2);
     g.stroke();
     g.setLineDash([]);
-    g.globalAlpha = 1;
+    g.globalAlpha = A0 * (0.35 + 0.25 * Math.sin(dt * 5));
+    g.strokeStyle = '#ff6a3d';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.arc(px, py, r * 0.8, 0, Math.PI * 2);
+    g.stroke();
+    g.restore();
+    g.globalAlpha = A0;
     if (c.mode === 'spill') {
-      // 欠片が、床へ落ちていく
-      for (const s of c.shards) {
-        if (s.id !== n.id) continue;
+      // 欠片が、くるくる回りながら床へ落ちていく（ときどき、きらっと光る）。赤いしずくも
+      for (const s2 of c.shards) {
+        if (s2.id !== n.id) continue;
         g.save();
-        g.globalAlpha = Math.max(0, 1 - k);
-        const dt = t - BREAK;   // 割れてからの秒（欠片は、はじけてから床へ落ちる）
-        g.translate(px + s.vx * dt * 0.6, py + s.vy * dt * 0.6 + 0.5 * 260 * dt * dt);
-        g.rotate(s.r);
-        if (s.heart) drawShape(g, 'heart', s.s, '#ff6fb5');
-        else { g.fillStyle = '#ff2a3d'; g.fillRect(-s.s / 2, -s.s / 2, s.s, s.s * 0.6); }
+        g.globalAlpha = A0 * (Math.max(0, 1 - k));
+        const sx = px + s2.vx * dt * 0.6;
+        const sy = py + s2.vy * dt * 0.6 + 0.5 * 260 * dt * dt;
+        g.translate(sx, sy);
+        g.rotate(s2.r);
+        if (s2.heart) drawShape(g, 'heart', s2.s, '#ff6fb5');
+        else {
+          g.fillStyle = '#ff2a3d';
+          g.beginPath();
+          g.moveTo(-s2.s * 0.6, -s2.s * 0.3);
+          g.lineTo(s2.s * 0.5, -s2.s * 0.5);
+          g.lineTo(s2.s * 0.2, s2.s * 0.5);
+          g.closePath();
+          g.fill();
+          if (Math.sin(dt * 14 + s2.spin * 3) > 0.7) {   // きらっ
+            g.fillStyle = '#ffffff';
+            g.fillRect(-1, -s2.s * 0.6, 2, s2.s * 1.2);
+            g.fillRect(-s2.s * 0.6, -1, s2.s * 1.2, 2);
+          }
+        }
         g.restore();
       }
     } else {
-      // 吸われた：その子の色の糸で、枠の右上へ吸い出される（右上に、その子のウェブの知らせが出る）
-      const tx = ox + n.x * sc + 220;
-      const ty = oy + n.y * sc - 160;
+      // 吸われた：その子の色の螺旋の中を、しずく形に伸びたノードが右上へ
+      const ctl = { x: (px + exitX) / 2 + 30, y: Math.max(py, exitY) + 20 };
+      const bez = (u) => ({ x: (1 - u) * (1 - u) * px + 2 * (1 - u) * u * ctl.x + u * u * exitX, y: (1 - u) * (1 - u) * py + 2 * (1 - u) * u * ctl.y + u * u * exitY });
       g.strokeStyle = her;
       g.lineWidth = 2;
-      g.globalAlpha = Math.max(0, 1 - k) * 0.8;
+      g.globalAlpha = A0 * (Math.max(0, 1 - k) * 0.8);
       g.beginPath();
       g.moveTo(px, py);
-      g.quadraticCurveTo(px + 80, py + 10, tx, ty);
+      g.quadraticCurveTo(ctl.x, ctl.y, exitX, exitY);
       g.stroke();
+      // 螺旋：道に巻きつく、その子の色の粒
+      for (let i = 0; i < 18; i++) {
+        const u = ((i / 18) + dt * 0.9) % 1;
+        const q = bez(u);
+        const sp = Math.sin(u * 22 - dt * 12) * 9 * (1 - u * 0.5);
+        g.globalAlpha = A0 * (Math.max(0, (1 - k) * (0.4 + 0.6 * Math.sin(u * Math.PI))));
+        g.fillStyle = i % 3 ? her : '#ffffff';
+        g.beginPath();
+        g.arc(q.x, q.y + sp, i % 3 ? 2.2 : 1.6, 0, Math.PI * 2);
+        g.fill();
+      }
       for (let i = 0; i < 10; i++) {
         const u = Math.min(1, Math.max(0, k * 1.4 - i * 0.05));
         if (u <= 0 || u >= 1) continue;
-        const bx = (1 - u) * (1 - u) * px + 2 * (1 - u) * u * (px + 80) + u * u * tx;
-        const by = (1 - u) * (1 - u) * py + 2 * (1 - u) * u * (py + 10) + u * u * ty;
+        const q = bez(u);
         g.save();
-        g.globalAlpha = 1 - u;
-        g.translate(bx, by);
+        g.globalAlpha = A0 * (1 - u);
+        g.translate(q.x, q.y);
         drawShape(g, i % 2 ? 'heart' : 'star', 4 + (i % 3), i % 2 ? her : '#ff2a3d');
         g.restore();
       }
-      // ノードそのものも、小さくなりながら吸われていく
+      // ノード：しずく形に伸びて、小さくなりながら吸われていく
       const u = Math.min(1, k * 1.2);
-      const nx = (1 - u) * (1 - u) * px + 2 * (1 - u) * u * (px + 80) + u * u * tx;
-      const ny = (1 - u) * (1 - u) * py + 2 * (1 - u) * u * (py + 10) + u * u * ty;
-      g.globalAlpha = 1 - u;
+      const q = bez(u);
+      const q2 = bez(Math.min(1, u + 0.05));
+      const ang = Math.atan2(q2.y - q.y, q2.x - q.x);
+      g.save();
+      g.globalAlpha = A0 * (1 - u);
+      g.translate(q.x, q.y);
+      g.rotate(ang);
+      const rr = r * (1 - 0.7 * u);
       g.fillStyle = '#3a0d1c';
       g.strokeStyle = her;
       g.lineWidth = 2.5;
       g.shadowColor = her;
       g.shadowBlur = 12;
       g.beginPath();
-      g.arc(nx, ny, r * (1 - 0.7 * u), 0, Math.PI * 2);
+      g.moveTo(rr * (1.6 + 1.4 * u), 0);   // 先が、出口の方へ伸びる
+      g.quadraticCurveTo(rr * 0.6, -rr, 0, -rr);
+      g.arc(0, 0, rr, -Math.PI / 2, Math.PI / 2, true);
+      g.quadraticCurveTo(rr * 0.6, rr, rr * (1.6 + 1.4 * u), 0);
       g.fill();
       g.stroke();
+      g.restore();
     }
     g.restore();
   }

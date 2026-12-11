@@ -137,6 +137,7 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
   const cam = { x: 0, y: 0, z: 0.2 };
   let drag = null;
   let hover = null;
+  let richShown = 0;   // いま大きく見えているウェブの数（動かすかどうか）
   const W2S = (x, y) => ({ x: x * cam.z + cam.x, y: y * cam.z + cam.y });
   const S2W = (x, y) => ({ x: (x - cam.x) / cam.z, y: (y - cam.y) / cam.z });
 
@@ -208,10 +209,12 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
     }
     g.restore();
     // ウェブ
+    richShown = 0;
     for (const s of WEB_WORLD.places) {
       const q = W2S(s.x, s.y);
       const pad = 440 * z + 30;
       if (q.x < -pad || q.y < -pad || q.x > w + pad || q.y > h + pad) continue;
+      if (s.id && 455 * z >= 70) richShown += 1;
       const def = s.id ? ENEMIES_BY_ID[s.id] : null;
       drawWeb(g, def ? views[s.id] : null, { x: q.x, y: q.y, scale: z, ghost: !def, seed: s.seed, hover: hover?.type === 'node' && hover.place === s ? hover.node : null, hide: s.id ? hide?.[s.id] ?? null : null });
       const name = def ? def.name : '？？？';
@@ -339,10 +342,23 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => render()) : null;
   ro?.observe(container);
   requestAnimationFrame(() => { if (focusId) focus(focusId); else fitAll(); render(); });
+  // 2026-12-11：大きく見えているウェブが少ないあいだは、動かす（糸を流れる光・ノードの脈・中央の紋。webDraw.js）。多いときは、止まった絵のまま
+  let alive = true;
+  let lastAnim = 0;
+  let seen = false;
+  const bornAt = performance.now();
+  const anim = (now) => {
+    if (!alive) return;
+    if (canvas.isConnected) seen = true;
+    else if (seen || now - bornAt > 5000) return;   // 画面から外された・5 秒たっても付かない（destroy が呼ばれなくても止まる）
+    if (richShown > 0 && richShown <= 6 && !drag && now - lastAnim > 33) { lastAnim = now; render(); }
+    requestAnimationFrame(anim);
+  };
+  requestAnimationFrame(anim);
   return {
     render, fitAll: () => { fitAll(); render(); }, focus: (id, z) => { focus(id, z); render(); },
     zoomBy: (k) => zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, k),
-    destroy: () => { window.removeEventListener('mouseup', onUp); ro?.disconnect(); },
+    destroy: () => { alive = false; window.removeEventListener('mouseup', onUp); ro?.disconnect(); },
     cam, W2S, canvas
   };
 }

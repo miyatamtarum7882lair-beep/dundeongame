@@ -27,7 +27,7 @@ export const AUDIO = {
     kissBindGain: 2.6,      // 拘束中のキスの録音（大きめ）
     // 2026-12-06：耳舐め魔法・耳拘束の録音と、拘束中のボイス（assets/stream/voice/）。どれも左右の耳元に 1 人ずつの録音で、その側に子がいるチャンネルだけ鳴らす
     earLickGain: 2.4, earKissGain: 2.2,
-    bindVoice: { gain: 1.7, fadeSec: 1.2, moanBelow: 0.4, centerMul: 0.6 },   // moanBelow：我慢がこの割合より下で、あえぎ。centerMul：正面・背後の子は、左右とも、この大きさ
+    bindVoice: { gain: 1.7, fadeSec: 1.2, moanBelow: 0.4, centerMul: 0.6, behindHz: 2400 },   // moanBelow：我慢がこの割合より下で、あえぎ。centerMul：正面・背後の子は、左右とも、この大きさ。behindHz：真後ろの子の声のこもり（Hz。ui/bindVoiceMix.js）
     // 仲間の危機（2026-12-07。combatCompanion.companionPerilSe）：from より吸われると、喘ぎが moanBoost まで大きく・maxDist マスより遠くには聞こえない（聞き逃させない）。
     //   everySec ごと（深いほど短く）に、警報と鼓動と仲間の声。brinkAt で「果てる寸前」の声
     companionPeril: { from: 0.45, everySec: 3.4, minSec: 1.6, moanBoost: 0.9, maxDist: 3, brinkAt: 0.8, gain: 1.0 },

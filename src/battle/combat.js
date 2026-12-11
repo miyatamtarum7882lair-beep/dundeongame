@@ -73,6 +73,7 @@ import { yieldMethods } from './combatYield.js';
 import { milkMethods } from './combatMilk.js';
 import { baitMethods } from './combatBait.js';
 import { heroFinisherMethods } from './combatHeroFinisher.js';
+import { growthMethods } from './combatGrowth.js';
 import { aimMethods } from './combatAim.js';
 import { enemySynergyMethods } from './combatSynergy.js';
 import { weaknessMethods } from './combatWeakness.js';
@@ -373,6 +374,7 @@ export class Combat extends Emitter {
     this.stunTurns = 0;
     this.guarding = false;
     this.bound = null;
+    this.growthWins?.clear();   // 2026-12-11：前の階の「強くなった」窓は捨てる（拘束が階の移動で打ち切られたとき、閉じずに残らないように）
     this.emit('bindFormation', { formation: null });
     this.escapeInvulnTurns = 0;
     this.buffs.restore(this.save.currentRun.buffs ?? []);
@@ -660,5 +662,6 @@ mixin(Combat,
   milkMethods,
   baitMethods,
   heroFinisherMethods,
-  aimMethods
+  aimMethods,
+  growthMethods   // 女の子が、どれだけ強くなったか（2026-12-11。combatGrowth.js）
 );

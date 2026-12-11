@@ -1095,6 +1095,7 @@ export const spillMethods = {
     this.spills().push(s);
     (this.p.spillNodePending ??= []).push({ id, prev });
     this.spillPieceFx('node', `スキルウェブ「${def.name}」がこぼれた！`);
+    this.spillNodeFlightFx(t);
     this.emit('log', 'girlNote', { text: `踏みこぼし：スキルウェブのノード「${def.name}」がこぼれて、閉じた（踏めば拾い戻せる。女の子に拾われると、なくなる。拾われなければ、階を移ると戻る）` });
     return s;
   },
@@ -1117,6 +1118,28 @@ export const spillMethods = {
     this.spillRareFx(t, def.name);
     this.emit('log', 'girlNote', { text: `レアスキル「${def.name}」がこぼれた！（踏めば拾い戻せる。女の子に拾われると、もう戻らない。拾った子のスキルウェブが 1 周分進む。拾われなければ、階を移ると戻る）` });
     return s;
+  },
+
+  /**
+   * ノードがこぼれた（2026-12-11）：胸から、ウェブのかけらが糸を引きちぎって飛び出し、弧を描いて床へ落ちる。
+   *   胸のところで糸がはじけ（細い光の線が四方へ）、落ちた所に水色の輪と、くもの巣の紋がひろがる
+   */
+  spillNodeFlightFx(t) {
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const chest = { x: hb.x, y: hb.y - 34 };
+    const to = this.spot(t.x, t.y);
+    const T = this.B.tile.size;
+    const COL = ['#7fd8ff', '#ffffff', '#ff2a3d'];
+    this.fx({ type: 'burst', delay: 0.2, x: chest.x, y: chest.y, shapes: ['heartLine', 'dot', 'star'], colors: COL, count: 22, speed: [120, 260], size: [3, 8], life: 0.6, gravity: 120, glow: true });   // 糸がはじける
+    this.fx({ type: 'ring', delay: 0.2, x: chest.x, y: chest.y, r: 46, color: '#7fd8ff', width: 4, alpha: 0.95, life: 0.45 });
+    this.fx({ type: 'flow', delay: 0.28, from: chest, to: { x: to.x, y: to.y - 8 }, shapes: ['star', 'dot', 'heart'], colors: COL, count: 16, size: [3, 8], life: 0.55, arc: 110, spread: 10, glow: true });   // 弧を描いて床へ
+    this.fx({ type: 'beam', delay: 0.3, from: chest, to: { x: to.x, y: to.y - 8 }, color: '#7fd8ff', width: 5, life: 0.45 });   // ちぎれた糸のなごり
+    this.fx({ type: 'ring', delay: 0.82, x: to.x, y: to.y + 6, r: 44, squash: 0.45, color: '#7fd8ff', width: 5, alpha: 0.95, life: 0.6 });
+    this.fx({ type: 'ring', delay: 0.95, x: to.x, y: to.y + 6, r: 70, squash: 0.45, color: '#ffffff', width: 2, alpha: 0.7, life: 0.7 });
+    this.fx({ type: 'glyph', delay: 0.85, x: to.x, y: to.y + 6, style: 'heart', color: '#7fd8ff', sub: '#ff2a3d', r: 52, life: 1.4, spin: 1.5 });
+    this.fx({ type: 'tileMark', delay: 0.85, x: to.x, y: to.y + 4, size: T * 1.2, color: '#7fd8ff', alpha: 0.9, life: 2.6 });
+    this.fx({ type: 'burst', delay: 0.85, x: to.x, y: to.y - 6, shapes: ['star', 'dot'], colors: ['#7fd8ff', '#ffffff'], count: 18, speed: [50, 150], size: [3, 6], life: 0.8, gravity: -60, glow: true });
   },
 
   /** レアスキルがこぼれた：虹色の光の柱・画面のふち・大きな文字・重い鈴 */
