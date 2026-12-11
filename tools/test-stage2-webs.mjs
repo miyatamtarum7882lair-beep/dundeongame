@@ -275,7 +275,7 @@ for (const id of FIRST) {
   assert.ok(t.c.conditions.has('pinned'), 'やわらかい太もも：挟まれて、動けない');
   t.c.setMeter('thighBunny.mark', 0);
   t.c.hs.hp = Math.floor(t.c.hs.maxHp * 0.4);
-  kit('thighBunny').skillHit.call(t.c, e, { skillId: 'tbTouch' });
+  { const r0 = Math.random; Math.random = () => 0.99; kit('thighBunny').skillHit.call(t.c, e, { skillId: 'tbTouch' }); Math.random = r0; }   // 2026-12-11：1 つずつ数える刻みは、溜まり方の端数を確率で足す（ここでは足さない）
   assert.ok(t.c.meter('thighBunny.mark') >= 2, 'やさしさ：HP が半分以下なら、刻みが 1 つ多い');
 }
 

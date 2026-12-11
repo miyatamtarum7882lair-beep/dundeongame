@@ -12,7 +12,7 @@
 import { SOLE_DIALOGUE } from '../../data/dialogue/stage2.js';
 import { weakPct } from '../weakness.js';
 import { DECO } from '../../dungeon/generate.js';
-import { treeFlag } from '../skillTree.js';
+import { treeFlag, webCfg } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
 import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
 import { bfsDistances } from '../../dungeon/gridMath.js';
@@ -23,7 +23,7 @@ const K_LOOSE = 'soleImp.loose';
 const SYS = SOLE_DIALOGUE.sys;
 const NYUKKO = ['soleNyukko', 'soleUltMassage'];
 
-const cfg = (c) => c.B.girls.soleImp;
+const cfg = (c) => webCfg(c.p, 'soleImp', c.B) ?? c.B.girls.soleImp;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `sole.${id}`, c.B);
 export const looseOf = (c) => c.meter(K_LOOSE);
 

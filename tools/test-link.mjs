@@ -100,7 +100,7 @@ function room() {
   // 2026-12-01：前後挟み撃ちは、行動予告の挟み撃ちにまとめた。連携の吸う量には入らない
   const a = put(t, 'thiefChan', 1, 0);
   const b = put(t, 'kissDevil', -1, 0);
-  assert.equal(t.c.linkDrainMul(a), 1, '系統の違う二人は、連携の吸う量にならない');
+  assert.equal(t.c.linkDrainMul(a), B.link.bond.mul, '系統の違う二人は、連携の吸う量にならない（2026-12-11：全体図でとなりの二人は「結び」の ×1.08 だけ）');
   const { pincerMates } = await import('../src/battle/combatIntents.js');
   assert.ok(pincerMates(a, b), '挟み撃ちの相方');
 }

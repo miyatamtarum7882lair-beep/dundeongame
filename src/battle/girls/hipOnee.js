@@ -7,7 +7,7 @@
 //     ウェブ「封印の道」：長い封印・道具も封印・冷たい笑み（断ると封印）・鍵をかけたお尻（封印のあいだ吸う量 ↑）
 //   数値は balance.js の girls.hipOnee（data/stage2Girls.js）、台詞は data/dialogue/stage2.js の HO_DIALOGUE
 import { HO_DIALOGUE } from '../../data/dialogue/stage2.js';
-import { treeFlag } from '../skillTree.js';
+import { treeFlag, webCfg } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
 import { sayLater, pick } from './common.js';
 
@@ -15,7 +15,7 @@ const ID = 'hipOnee';
 const SYS = HO_DIALOGUE.sys;
 const PUNISH = ['hoPunish', 'hoUltCrush'];
 
-const cfg = (c) => c.B.girls.hipOnee;
+const cfg = (c) => webCfg(c.p, 'hipOnee', c.B) ?? c.B.girls.hipOnee;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `ho.${id}`, c.B);
 const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 const turn = (c) => c.exp.turnCount ?? 0;

@@ -135,7 +135,12 @@ export const SYSTEMS = {
     vacuum: { every: 1.0, ramp: 0.12, max: 2, shakeAdd: 1 },
     bothEdgeSec: 1.6
   },
-  link: { openNeed: 8, perMember: 0.12, formMul: 1.5 },   // 前後挟み撃ちは、行動予告の挟み撃ち（intentPlus.pincer）にまとめた
+  link: { openNeed: 8, perMember: 0.12, formMul: 1.5,
+    // 結び（2026-12-11。全体図で隣り合う 2 人。battle/combatLink.js の bondDrainMul）：2 人とも開いたノードが openNeed 以上で開く。
+    //   2 人とも主人公から range マス以内にいると、2 人の吸う量 ×mul（同じ部位なら ×sameAttrMul）。2 人そろって拘束していると、さらに ×bothBindMul
+    bond: { range: 2, mul: 1.08, sameAttrMul: 1.12, bothBindMul: 1.15 },
+    // 三つ結び（3 人のすき間）：3 人とも開くと、3 人の吸う量 +drainPer（いつでも。battle/skillTree.js の treeMul）
+    knot: { drainPer: 0.02 } },   // 前後挟み撃ちは、行動予告の挟み撃ち（intentPlus.pincer）にまとめた
   skillTree: {
     stageNeed: [3, 6, 10, 15, 20, 12, 16],   // 各段に上がるのに要る点（1 段目から）。1〜4 段：ゾーン・5 段：ブリッジ・6〜7 段：外周（2026-11-29）。合計 82 点で 1 周
     completeAt: 5,                    // 3 本とも、この段に届くと完全体
@@ -305,6 +310,10 @@ export const SYSTEMS = {
     final: { rp: { rate: 0.06, min: 10 }, mpMax: { rate: 0.08, min: 1 }, guard: { rate: 0.1, min: 1 }, resist: { flat: 8 } },
     norm: { rp: 500, mpMax: 20, guard: 20, resist: 20, skill: 3, node: 8 },
     inspect: { everyTurns: 6, range: 8 },
+    // 拘束のドレインパルスごとに吸う（2026-12-11。combatHarvest.pulseAbilityDrain。数値は仮）
+    //   resistPerPulse：1 回で溜まる量（1 で毎回）・resistPerStep：耐性を 1 回で吸う量・guardPerStep：耐性が無いとき、部位への抵抗を吸う段
+    //   webPerPulse：スキルウェブの糸がほどける量（1 になるとノードを 1 つ。1 人ずつ数える）・webMax：1 回の拘束で吸い出すノードの上限
+    pulse: { resistPerPulse: 1, resistPerStep: 1, guardPerStep: 1, webPerPulse: 0.25, webMax: 3, webPoints: { charm: 3, cruel: 3, tease: 3 } },
     squeeze: { chance: 0.6, range: 2, cdTurns: 3, drops: 3, pieces: 2, emptyTurns: 3, emptyHabit: 30,
       amount: { rp: { rate: 0.12, min: 20 }, mpMax: { rate: 0.15, min: 1 }, guard: { rate: 0.2, min: 1 }, resist: { flat: 10 } } }
   },

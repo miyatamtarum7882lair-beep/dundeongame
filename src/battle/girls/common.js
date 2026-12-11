@@ -10,7 +10,12 @@ export const pick = (a) => (Array.isArray(a) ? a[Math.floor(Math.random() * a.le
  * @param {{ max: number, label?: string, color?: string, popupAt?: number }} o  popupAt 以上動いたら、主人公の横に小さく出す
  */
 export function addMeter(c, key, n, { max, label = null, color = '#ff9fd0', popupAt = 5 } = {}) {
-  if (n > 0 && c.p) n *= webMeterGain(c.p, key, c.B);   // スキルウェブ：溜まりやすい（meterGain）
+  if (n > 0 && c.p) {   // スキルウェブ：溜まりやすい（meterGain）
+    const g = webMeterGain(c.p, key, c.B);
+    // 1 つずつ数えるもの（印・お願いの段など。上限 10 まで）は、端数を確率にして整数のまま（2026-12-11：お願いの段が小数になって飛んでいた）
+    if (g !== 1 && Number.isInteger(n) && max <= 10) { const x = n * g; n = Math.floor(x) + (Math.random() < x - Math.floor(x) ? 1 : 0); }
+    else n *= g;
+  }
   const before = c.meter(key);
   const after = Math.max(0, Math.min(max, before + n));
   if (after === before) return after;

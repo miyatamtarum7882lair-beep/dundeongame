@@ -6,7 +6,7 @@
 //   数値は balance.js の girls.peachGal、台詞は data/dialogue/peachGal.js の sys
 import { chebyshev } from '../../dungeon/gridMath.js';
 import { PEACH_DIALOGUE } from '../../data/dialogue/peachGal.js';
-import { treeFlag } from '../skillTree.js';
+import { treeFlag, webCfg } from '../skillTree.js';
 import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
 
 const ID = 'peachGal';
@@ -14,7 +14,7 @@ const K_MELT = 'peachGal.melt';
 const K_FRIEND = 'peachGal.friend';
 const SYS = PEACH_DIALOGUE.sys;
 
-const cfg = (c) => c.B.girls.peachGal;
+const cfg = (c) => webCfg(c.p, 'peachGal', c.B) ?? c.B.girls.peachGal;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `peach.${id}`, c.B);
 const meltK = (c) => Math.min(1, c.meter(K_MELT) / cfg(c).melt.max);
 const friendK = (c) => Math.min(1, c.meter(K_FRIEND) / cfg(c).friend.max);

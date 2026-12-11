@@ -10,7 +10,7 @@
 //   数値は balance.js の girls.thiefChan、台詞は data/dialogue/thiefChan.js の sys
 import { chebyshev } from '../../dungeon/gridMath.js';
 import { THIEF_DIALOGUE } from '../../data/dialogue/thiefChan.js';
-import { treeFlag, awakenLevel } from '../skillTree.js';
+import { treeFlag, awakenLevel, webCfg, webMeterGain } from '../skillTree.js';
 import { sayLater } from './common.js';
 
 const ID = 'thiefChan';
@@ -20,7 +20,7 @@ const SYS = THIEF_DIALOGUE.sys;
 const GOLD = '#ffd36b';
 const pick = (a) => (Array.isArray(a) ? a[Math.floor(Math.random() * a.length)] : a);
 
-const cfg = (c) => c.B.girls.thiefChan;
+const cfg = (c) => webCfg(c.p, 'thiefChan', c.B) ?? c.B.girls.thiefChan;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `thief.${id}`, c.B);
 const awaken = (c) => awakenLevel(c.p, ID, c.B);
 
@@ -45,6 +45,7 @@ function addKamo(c, n, e = null) {
   if (!n) return;
   if (n < 0 && c.meter(K_LOCK)) return;
   if (n > 0 && flag(c, 'kamoFast')) n *= K.fastMul;
+  if (n > 0 && c.p) n *= webMeterGain(c.p, K_KAMO, c.B);   // スキルウェブの meterGain（2026-12-11：setMeter で数えるので、ここで掛ける）
   if (n < 0 && flag(c, 'kamoSticky')) n *= K.stickyMul;
   const before = kamoOf(c);
   const after = Math.max(0, Math.min(K.max, before + n));

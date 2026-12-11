@@ -5,7 +5,7 @@
 //   印は、キスされないまま 2 ターンたつか、彼女に攻撃を当てると 1 つ減る
 //   数値は balance.js の girls.kissDevil、台詞は data/dialogue/kissDevil.js の sys
 import { KISS_DIALOGUE } from '../../data/dialogue/kissDevil.js';
-import { treeFlag } from '../skillTree.js';
+import { treeFlag, webCfg } from '../skillTree.js';
 import { addMeter, crossed, nearestOf, sayLater } from './common.js';
 
 const ID = 'kissDevil';
@@ -14,7 +14,7 @@ const SYS = KISS_DIALOGUE.sys;
 const VACUUMS = ['kissVacuum', 'kissSoul'];
 const MARK_GAIN = { kissPeck: 1, kissTriple: 1, kissHoming: 1, kissAsk: 1, kissPrison: 0 };
 
-const cfg = (c) => c.B.girls.kissDevil;
+const cfg = (c) => webCfg(c.p, 'kissDevil', c.B) ?? c.B.girls.kissDevil;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `kiss.${id}`, c.B);
 const markMax = (c) => (flag(c, 'queen') ? cfg(c).mark.maxComplete : cfg(c).mark.max);   // くちびるの女王（ブリッジ）
 const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));

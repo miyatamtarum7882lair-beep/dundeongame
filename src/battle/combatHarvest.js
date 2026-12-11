@@ -75,6 +75,40 @@ export const harvestMethods = {
     this.emit('se', { id: 'girlGrowTick', delay: 1.0, tx: u.tx, ty: u.ty, gain: 0.8, params: { k: 0.8 } });
   },
 
+  /**
+   * 拘束のドレインパルスごとに、経験値といっしょに、耐性とスキルウェブも吸う（2026-12-11。数値は balance.harvest.pulse）
+   *   耐性：その子が責めている部位の耐性。残っていなければ、その部位への抵抗（鍛錬）。1 回ごとに少しずつ
+   *   スキルウェブ：1 回ごとに糸が少しずつほどけ（その子へ流れる光）、溜まりきると、ノードを 1 つ吸い出す（1 回の拘束で webMax まで）
+   *   binderPulse（combatBindPulse.js）の、小さな追加の吸収ではない 1 回から
+   */
+  pulseAbilityDrain(b) {
+    const PD = H(this)?.pulse;
+    const bound = this.bound;
+    const u = b?.unit;
+    if (!PD || !bound || !u || bound.spill || !this.exp.units.includes(u)) return;
+    // 耐性
+    b.resistAcc = (b.resistAcc ?? 0) + (PD.resistPerPulse ?? 0);
+    if (b.resistAcc >= 1) {
+      const n = Math.floor(b.resistAcc);
+      b.resistAcc -= n;
+      let kind = 'resist';
+      let have = this.harvestHave('resist', b.attr);
+      if (have <= 0) { kind = 'guard'; have = this.harvestHave('guard', b.attr); }
+      const amt = Math.min(have, n * (kind === 'guard' ? PD.guardPerStep ?? 1 : PD.resistPerStep ?? 1));
+      if (amt > 0) this.harvestTake(u, kind, b.attr, amt, { quiet: true, delay: 0.15 });
+    }
+    // スキルウェブ
+    bound.pulseWebTaken ??= 0;
+    if (bound.pulseWebTaken >= (PD.webMax ?? 3) || !this.harvestHave('node')) return;
+    b.webAcc = (b.webAcc ?? 0) + (PD.webPerPulse ?? 0);
+    const hb = this.body(this.exp.hero);
+    this.fx({ type: 'flow', delay: 0.1, from: { x: hb.x, y: hb.y - 24 }, to: { x: this.body(u).x, y: this.head(u).y + 16 }, shapes: ['dot', 'star'], colors: ['#7ff0ff', '#d8f3ff'], count: 3 + Math.round(6 * Math.min(1, b.webAcc)), size: [2, 5], life: 0.6, spread: 14, glow: true });
+    if (b.webAcc >= 1) {
+      b.webAcc = 0;
+      if (this.absorbHeroNode?.(u, { points: PD.webPoints, talk: 0.4 })) bound.pulseWebTaken += 1;
+    }
+  },
+
   /** 主人公から直接、その子が吸う（床にはこぼれない。戻らない）。吸った量 */
   //   quiet（2026-12-04。絶頂のドレインごと）：ログは流さない（ポップアップだけ）・delay：ポップアップの遅れ
   harvestTake(u, kind, attr, amt, { quiet = false, delay = 0.25 } = {}) {

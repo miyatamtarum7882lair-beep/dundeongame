@@ -14,6 +14,7 @@ import { SKILL_STAGES } from './skillStages.js';
 import { isSpillSkill, SPILL_BINDS } from './spillSkills.js';
 import { GIRL_METERS } from './girlMeters.js';
 import { isShooter, growOf } from './girlShots.js';
+import { METER_NO_GAIN, autoOuterNames } from './girlWebAuto.js';
 
 // 遠距離攻撃をする子の、系統の外周 2（2026-11-29）：拘束のかわりに「遠くからの◯◯」
 const SHOT_NAMES = { thiefChan: '特大の投げキッス・改', pinkBreathImp: '届く吐息', sexyBunny: 'ビームの集束', loveBunny: 'ハートの連射', kissDevil: '投げキッスの名手', twinAngel: '天使のキスの雨', twinDevil: '悪魔のキスの雨', kissBunny: '唇の連射',
@@ -106,9 +107,11 @@ export function spillSkillsOfGirl(id) {
   if (!e) return [];
   return [e.normalSkill, ...(e.skills ?? []), ...(e.bindSkills ?? [])].filter((s) => s && (isSpillSkill(s) || SPILL_BINDS[s]));
 }
-/** 外周の「こぼれ」で、こぼれ技にする技（こぼれ技を持たない子）：見せる技・誘い・看板の攻めを除いた、はじめの技。無ければ通常攻撃 */
+// その子の決め技（こぼれ技にすると、我慢を 3% までしか削らなくなって弱くなる。2026-12-11）
+const FINISHERS = new Set(['succWakarase', 'bunnyZero', 'himeVacuum', 'sweetDrain', 'nekoAll', 'idolFansa', 'dancerShow']);
+/** 外周の「こぼれ」で、こぼれ技にする技（こぼれ技を持たない子）：見せる技・誘い・看板の攻め・大技・決め技を除いた、はじめの技。無ければ通常攻撃 */
 function learnTarget(e) {
-  const ok = (s) => SKILL_DEFS[s] && !/Ask$|Sig$/.test(s) && SKILL_DEFS[s].fx !== 'pose' && SKILL_DEFS[s].category !== 'bind';
+  const ok = (s) => SKILL_DEFS[s] && !/Ask$|Sig$|Big$/.test(s) && !FINISHERS.has(s) && s !== e.choiceSkill && SKILL_DEFS[s].fx !== 'pose' && SKILL_DEFS[s].category !== 'bind';
   return (e.skills ?? []).find(ok) ?? e.normalSkill;
 }
 
@@ -116,7 +119,7 @@ const cache = new Map();
 /** その子の外周（{ charm: [n0, n1], cruel: [...], tease: [...] }。名前が無い子は null） */
 export function outerNodes(id) {
   if (cache.has(id)) return cache.get(id);
-  const names = OUTER_NAMES[id];
+  const names = OUTER_NAMES[id] ?? autoOuterNames(id);   // 名前が書かれていない子（あとから足した子）は、データから
   const e = ENEMIES_BY_ID[id];
   if (!names || !e) { cache.set(id, null); return null; }
   const attr = e.attr;
@@ -124,7 +127,10 @@ export function outerNodes(id) {
   const mine = all.filter((s) => SKILL_DEFS[s].attr === attr && SKILL_DEFS[s].category !== 'bind');
   const binds = (e.bindSkills ?? []).filter((s) => SKILL_DEFS[s]);
   const spills = spillSkillsOfGirl(id);
-  const meter = Object.keys(GIRL_METERS).find((k) => k.startsWith(`${id}.`));
+  // たまっていくもの：溜まり方（meterGain）が効くもの。効かないもの（数え直す・倒すと戻る）は「多いほど吸う」（meterDrain）
+  const meters = Object.keys(GIRL_METERS).filter((k) => k.startsWith(`${id}.`));
+  const meter = meters.find((k) => !METER_NO_GAIN.has(k));
+  const dMeter = !meter ? meters.find((k) => !['fallenSister.count', 'collarImp.tribute', 'fallingAngel.debt'].includes(k)) : null;
   const N = (i, desc, effects, icon = null) => ({ name: names[i], desc, effects, outer: true, ...(icon ? { icon } : {}) });
   const learn = learnTarget(e);
   const out = {
@@ -143,7 +149,9 @@ export function outerNodes(id) {
     tease: [
       meter
         ? N(4, `「${GIRL_METERS[meter].label}」の溜まり方 ×1.3`, [{ kind: 'meterGain', meter, value: 1.3 }])
-        : N(4, '吸う量 ×1.06', [{ kind: 'mul', key: 'drain', value: 1.06 }]),
+        : dMeter
+          ? N(4, `「${GIRL_METERS[dMeter].label}」が多いほど吸う量が増える（いっぱいで ×1.3）`, [{ kind: 'meterDrain', meter: dMeter, per: 0.3, max: GIRL_METERS[dMeter].max }])
+          : N(4, '吸う量 ×1.06', [{ kind: 'mul', key: 'drain', value: 1.06 }]),
       N(5, 'こぼれを拾うと ×1.5 で育つ・3 マス遠くのこぼれにも気づいて、拾いに来る', [{ kind: 'pickMul', value: 1.5 }, { kind: 'pickReach', add: 3 }], 'passive')
     ]
   };

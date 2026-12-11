@@ -8,7 +8,7 @@
 //     断ると、すねて消える。どちらでも、イベントのあと彼女は消える
 //   数値は balance.js の girls.hipThief（data/stage2Girls.js）、台詞は data/dialogue/stage2.js の HTH_DIALOGUE
 import { HTH_DIALOGUE } from '../../data/dialogue/stage2.js';
-import { treeFlag } from '../skillTree.js';
+import { treeFlag, webCfg } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT, STAGE2_ALLY_SKILL } from '../../data/stage2Girls.js';
 import { sayLater, pick } from './common.js';
 import { escalation, escalationCap, escalateFx, evAssist, evAssistLast } from './girlEvent.js';
@@ -21,7 +21,7 @@ const ID = 'hipThief';
 const SYS = HTH_DIALOGUE.sys;
 const WALL = ['hthWall', 'hthUltPress'];
 
-const cfg = (c) => c.B.girls.hipThief;
+const cfg = (c) => webCfg(c.p, 'hipThief', c.B) ?? c.B.girls.hipThief;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `hth.${id}`, c.B);
 const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 const turn = (c) => c.exp.turnCount ?? 0;

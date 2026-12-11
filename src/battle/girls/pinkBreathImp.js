@@ -5,14 +5,14 @@
 //   もやは時間で消える。彼女が倒れると消える
 //   数値は balance.js の girls.pinkBreathImp（data/stage1Girls.js）、台詞は data/dialogue/pinkBreathImp.js の sys
 import { IMP_DIALOGUE } from '../../data/dialogue/pinkBreathImp.js';
-import { treeFlag } from '../skillTree.js';
+import { treeFlag, webCfg } from '../skillTree.js';
 import { nearestOf, sayLater } from './common.js';
 
 const ID = 'pinkBreathImp';
 const SYS = IMP_DIALOGUE.sys;
 const OCEANS = ['impOcean'];
 
-const cfg = (c) => c.B.girls.pinkBreathImp;
+const cfg = (c) => webCfg(c.p, 'pinkBreathImp', c.B) ?? c.B.girls.pinkBreathImp;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `imp.${id}`, c.B);
 const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 

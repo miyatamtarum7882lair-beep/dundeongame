@@ -5,7 +5,7 @@
 //   観察（主人公につく。0〜100）：主人公の MP が減っているほど（余裕がないほど）上がる。高いほど吸う量が増え、80 で「ファンサの握手会」
 //   数値は balance.js の girls.nigiIdol（data/stage2Girls.js）、台詞は data/dialogue/stage2.js の IDOL_DIALOGUE
 import { IDOL_DIALOGUE } from '../../data/dialogue/stage2.js';
-import { treeFlag } from '../skillTree.js';
+import { treeFlag, webCfg } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT, STAGE2_ALLY_SKILL } from '../../data/stage2Girls.js';
 import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
 
@@ -15,7 +15,7 @@ const SYS = IDOL_DIALOGUE.sys;
 const FANSA = ['idolFansa', 'idolUltLive'];
 const HAND = ['idolShake', 'idolFansa', 'idolUltLive', 'idolUltCenter', 'idolSig'];
 
-const cfg = (c) => c.B.girls.nigiIdol;
+const cfg = (c) => webCfg(c.p, 'nigiIdol', c.B) ?? c.B.girls.nigiIdol;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `idol.${id}`, c.B);
 const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 const turn = (c) => c.exp.turnCount ?? 0;

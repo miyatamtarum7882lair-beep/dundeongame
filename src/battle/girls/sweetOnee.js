@@ -5,7 +5,7 @@
 //   はじめは襲わず、なでて安心させる（拘束を選びにくい）。付け込みのあとは、抱き寄せて吸う
 //   数値は balance.js の girls.sweetOnee、台詞は data/dialogue/sweetOnee.js の sys
 import { SWEET_DIALOGUE } from '../../data/dialogue/sweetOnee.js';
-import { treeFlag } from '../skillTree.js';
+import { treeFlag, webCfg } from '../skillTree.js';
 import { addMeter, crossed, nearestOf, sayLater } from './common.js';
 
 const ID = 'sweetOnee';
@@ -13,7 +13,7 @@ const K_RELIEF = 'sweetOnee.relief';
 const SYS = SWEET_DIALOGUE.sys;
 const DRAINS = ['sweetDrain', 'sweetUltHug'];
 
-const cfg = (c) => c.B.girls.sweetOnee;
+const cfg = (c) => webCfg(c.p, 'sweetOnee', c.B) ?? c.B.girls.sweetOnee;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `sweet.${id}`, c.B);
 const reliefOf = (c) => c.meter(K_RELIEF);
 const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));

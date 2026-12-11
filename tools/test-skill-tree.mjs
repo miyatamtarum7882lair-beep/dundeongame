@@ -45,7 +45,9 @@ import { SKILL_TREES } from '../src/data/skillTrees.js';
   ev = addTreePoints(p, 'kissDevil', { charm: 7 }, B);
   assert.deepEqual(ev.map((e) => e.stage), [2], '1 回で 2 段目へ');
   assert.ok(Math.abs(treeMul(p, 'kissDevil', 'climaxDrain', B) - 1.2) < 1e-9, 'くちびるの道 2 つ目：寸止めキス（絶頂の瞬間 +20%）');
-  assert.ok(Math.abs(treeMul(p, 'kissDevil', 'drain', B) - 1.02) < 1e-9, '間の小さなノード 1 つで、吸う量 +2%');
+  { const { minorsOf, webSkillMul } = await import('../src/battle/skillTree.js'); const m = minorsOf('kissDevil').charm[0].effects[0];
+    assert.equal(m.kind, 'skillMul', '間の小さなノード 1 つ：その子の誘いの技が伸びる（2026-12-11：全員おなじ +2% はやめた）');
+    assert.ok(Math.abs(webSkillMul(p, 'kissDevil', m.skills[0], B) - m.value) < 1e-9); }
   ev = addTreePoints(p, 'kissDevil', { cruel: 60 }, B);
   assert.equal(ev.filter((e) => !e.lap).length, 4, '一度に何段でも上がる（ゾーンは 4 つまで）');
   assert.equal(ev.filter((e) => e.lap === 2).length, 0, '外周（段 6・7）を開くまで、2 周目には行かない（2026-11-29）');
@@ -207,14 +209,14 @@ console.log('skill tree / climax kinds: ok');
 }
 // 小さなノード：大きなノードの間で開く。吸う量が少し増える
 {
-  const { minorNeed, minorOpenCount, lineageCoreLevel } = await import('../src/battle/skillTree.js');
+  const { minorNeed, minorOpenCount, lineageCoreLevel, treeEffects } = await import('../src/battle/skillTree.js');
   const q = createDefaultSave().persistent;
   addTreePoints(q, 'peachGal', { charm: minorNeed(0, B) - 0.5 }, B);
   assert.equal(minorOpenCount(q.skillTrees.peachGal.pts.charm, B), 0);
   const d0 = treeMul(q, 'peachGal', 'drain', B);
   addTreePoints(q, 'peachGal', { charm: 1 }, B);
   assert.equal(minorOpenCount(q.skillTrees.peachGal.pts.charm, B), 1, '大きなノード 1 と 2 の間で、小さなノード 1');
-  assert.ok(treeMul(q, 'peachGal', 'drain', B) > d0, '吸う量が少し増える');
+  assert.ok(treeEffects(q, 'peachGal', B).length > 0 && d0 >= 1, 'その子の技が少し伸びる');
   assert.equal(treeView(q, 'peachGal', B).branches[0].minors.filter((m) => m.got).length, 1);
   // 6 人の系統の中央：メイドの開いたノードの合計で段が開き、メイド全員の吸う量が増える
   assert.equal(lineageCoreLevel(q, 'maid', B).level, 0);

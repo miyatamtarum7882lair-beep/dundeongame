@@ -7,7 +7,7 @@
 //   おっぱい中毒は、だれの胸の攻めにも効く（100 で +50%。combatWeakness.bustAddictMul）
 //   数値は balance.js の girls.bustSuccubus（data/stage1Girls.js）、台詞は data/dialogue/bustSuccubus.js の sys
 import { SUCC_DIALOGUE } from '../../data/dialogue/bustSuccubus.js';
-import { treeFlag } from '../skillTree.js';
+import { treeFlag, webCfg } from '../skillTree.js';
 import { weakMul } from '../weakness.js';
 import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
 
@@ -16,7 +16,7 @@ const K_ADDICT = 'bustSuccubus.addict';
 const SYS = SUCC_DIALOGUE.sys;
 const WAKARASE = ['succWakarase'];
 
-const cfg = (c) => c.B.girls.bustSuccubus;
+const cfg = (c) => webCfg(c.p, 'bustSuccubus', c.B) ?? c.B.girls.bustSuccubus;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `succ.${id}`, c.B);
 const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 export const addictOf = (c) => c.meter(K_ADDICT);

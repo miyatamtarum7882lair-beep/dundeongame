@@ -67,6 +67,8 @@ export function branchLabel(speciesId, branch) {
 
 // 5 人の中身は data/girlWebs.js（2026-11 の見直し）
 import { WEB_CORES } from './webCores.js';
+import { autoTree } from './girlWebAuto.js';
+import { LINEAGE_IDS, lineageMembers } from './lineages.js';
 import { THIEF_TREE, KISS_TREE, PEACH_TREE, MAID_TREE, SWEET_TREE } from './girlWebs.js';
 import { SISTER_TREE, DANCER_TREE, IMP_TREE, SUCC_TREE, PLUMP_TREE } from './girlWebs2.js';
 import { NEKO_TREE, SOLE_TREE, BUNNY_TREE, TRN_TREE, BO_TREE, HO_TREE, HTH_TREE, IDOL_TREE, TB_TREE, HIME_TREE } from './girlWebs3.js';
@@ -107,6 +109,9 @@ export const SKILL_TREES = {
   // 最後のステージ（data/girlWebs6.js。2026-12-05）
   ...STAGE5_TREES
 };
+// あとから足した子（2026-12-11）：系統（data/lineages.js の members）にいて、ウェブがまだ書かれていない子は、
+//   その子の技・しくみからウェブを組み立てる（data/girlWebAuto.js の autoTree）。書いたら、上の一覧に足せば置きかわる
+for (const lin of LINEAGE_IDS) for (const id of lineageMembers(lin)) if (!SKILL_TREES[id]) { const t = autoTree(id); if (t) SKILL_TREES[id] = t; }
 // 中央「完全体の力」（2026-12-01。data/webCores.js・battle/combatWebCore.js）：どの子の中央にも、その子だけの力を足す
 for (const [id, core] of Object.entries(WEB_CORES)) {
   const c = SKILL_TREES[id]?.complete;

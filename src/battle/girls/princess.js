@@ -9,7 +9,7 @@
 //     終幕（HP 20%）：バキュームキスで突進
 //   数値は balance.js の girls.princess（data/stage2Girls.js）、台詞は data/dialogue/stage2.js の HIME_DIALOGUE
 import { HIME_DIALOGUE } from '../../data/dialogue/stage2.js';
-import { treeFlag } from '../skillTree.js';
+import { treeFlag, webCfg } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
 import { sayLater, pick } from './common.js';
 import { bfsDistances } from '../../dungeon/gridMath.js';
@@ -18,7 +18,7 @@ const ID = 'princess';
 const SYS = HIME_DIALOGUE.sys;
 const VACUUM = ['himeVacuum', 'himeFeast', 'himeUltCenter'];
 
-const cfg = (c) => c.B.girls.princess;
+const cfg = (c) => webCfg(c.p, 'princess', c.B) ?? c.B.girls.princess;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `hime.${id}`, c.B);
 const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 const turn = (c) => c.exp.turnCount ?? 0;

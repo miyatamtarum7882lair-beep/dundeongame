@@ -3,9 +3,11 @@
 //   保存：persistent.skillTrees[子のID] = { pts: { charm, cruel, tease }, complete }（ゲームをまたいで残る）
 //   段は点の累計で決まる（stageNeed を順に足した値に届いたら、その段）
 import { SKILL_TREES, BRANCH_IDS, BRIDGES, ZONE_SIZE, MINOR_NODES, lapReward } from '../data/skillTrees.js';
+import { minorNodesOf } from '../data/girlWebAuto.js';
 import { LINEAGE_CORES, WEB_SLOTS, lineageOf } from '../data/lineages.js';
 import { outerNodes } from '../data/girlOuter.js';
 import { socketEffects, socketsView } from './girlSockets.js';
+import { knotsOf } from './webWorldLayout.js';
 
 // 外周（2026-11-29。data/girlOuter.js）：各ゾーンの段 6・7。ゾーンの段は 1〜4、段 5 は伸びきり（ブリッジ）
 export const OUTER_SIZE = 2;
@@ -20,6 +22,11 @@ const outerOpen = (stage) => Math.max(0, Math.min(OUTER_SIZE, stage - ZONE_SIZE 
 
 export function treeDefOf(speciesId) {
   return SKILL_TREES[speciesId] ?? null;
+}
+
+/** その子の小さなノード（2026-12-11：その子の技・しくみから。data/girlWebAuto.js。敵の一覧に無い子は、前の共通のもの） */
+export function minorsOf(speciesId) {
+  return minorNodesOf(speciesId) ?? MINOR_NODES;
 }
 
 /** その子のツリーの保存（無ければ作る） */
@@ -180,7 +187,7 @@ export function treeEffects(p, speciesId, B) {
     const n = Math.min(ZONE_SIZE, stageOfPoints(st.pts?.[b] ?? 0, B).stage);   // ゾーン
     for (let i = 0; i < n; i++) out.push(...(def[b]?.[i]?.effects ?? []));   // ゾーン
     const m = minorOpenCount(st.pts?.[b] ?? 0, B);   // 小さなノード
-    for (let i = 0; i < m; i++) out.push(...(MINOR_NODES[b]?.[i]?.effects ?? []));
+    for (let i = 0; i < m; i++) out.push(...(minorsOf(speciesId)[b]?.[i]?.effects ?? []));
     const o = outerOpen(stageOfPoints(st.pts?.[b] ?? 0, B).stage);   // 外周
     for (let i = 0; i < o; i++) out.push(...(webNodeOf(speciesId, b, ZONE_SIZE + 1 + i)?.effects ?? []));
   }
@@ -198,7 +205,7 @@ export function treeEffects(p, speciesId, B) {
       for (let i = 0; i < n; i++) out.push(...boostEffects(def[b]?.[i]?.effects, f));
       for (let i = 0; i < outerOpen(raw); i++) out.push(...boostEffects(webNodeOf(speciesId, b, ZONE_SIZE + 1 + i)?.effects, f));   // 外周
       const m = lapMinorOpen(pts, k, B);
-      for (let i = 0; i < m; i++) out.push(...boostEffects(MINOR_NODES[b]?.[i]?.effects, f));
+      for (let i = 0; i < m; i++) out.push(...boostEffects(minorsOf(speciesId)[b]?.[i]?.effects, f));
       if (n || m) any = true;
     }
     if (!any) break;
@@ -331,8 +338,18 @@ export function treeMul(p, speciesId, key, B) {
     const lin = lineageOf(speciesId);
     const lv = lin ? lineageCoreLevel(p, lin, B)?.level ?? 0 : 0;
     if (lv > 0) m *= 1 + LINEAGE_CORES[lin].drainPer * lv;
+    m *= knotDrainMul(p, speciesId, B);   // 三つ結び（2026-12-11）
   }
   return m;
+}
+
+/** 三つ結び（全体図の 3 人のすき間。battle/webWorldLayout.js）：3 人とも連携に加われると、3 人の吸う量 +knot.drainPer ずつ */
+export function knotDrainMul(p, speciesId, B) {
+  const per = B.link?.knot?.drainPer ?? 0;
+  if (!per || !p) return 1;
+  let n = 0;
+  for (const k of knotsOf(speciesId)) if (k.ids.every((id) => linkReadyOf(p, id, B))) n += 1;
+  return 1 + per * n;
 }
 
 /** その子だけのしくみが開いているか（flag の効果） */
@@ -385,7 +402,7 @@ export function treeView(p, speciesId, B) {
     return {
       id: b, label: def.branchNames?.[b] ?? null, pts, stage: s.stage, zoneStage: Math.min(ZONE_SIZE, s.stage), next: s.next, from: s.from,
       nodes: (def[b] ?? []).slice(0, ZONE_SIZE).map((node, i) => ({ ...node, got: i < s.stage })),   // ゾーンの大きなノード
-      minors: (MINOR_NODES[b] ?? []).map((node, i) => ({ ...node, got: pts >= minorNeed(i, B), need: minorNeed(i, B) })),   // 小さなノード
+      minors: (minorsOf(speciesId)[b] ?? []).map((node, i) => ({ ...node, got: pts >= minorNeed(i, B), need: minorNeed(i, B) })),   // 小さなノード
       outers: Array.from({ length: OUTER_SIZE }, (_, i) => webNodeOf(speciesId, b, ZONE_SIZE + 1 + i)).map((node, i) => (node ? { ...node, got: s.stage > ZONE_SIZE + 1 + i } : null))   // 外周
     };
   });
@@ -407,7 +424,7 @@ export function treeView(p, speciesId, B) {
     return {
       id: b, label: def.branchNames?.[b] ?? null, pts: local, stage: ls.stage, zoneStage: Math.min(ZONE_SIZE, ls.stage), next: ls.next, from: ls.from,
       nodes: (def[b] ?? []).slice(0, ZONE_SIZE).map((node, i) => ({ ...tag(node), got: i < ls.stage })),
-      minors: (MINOR_NODES[b] ?? []).map((node, i) => ({ ...tag(node), got: local >= minorNeed(i, B), need: minorNeed(i, B) })),
+      minors: (minorsOf(speciesId)[b] ?? []).map((node, i) => ({ ...tag(node), got: local >= minorNeed(i, B), need: minorNeed(i, B) })),
       outers: Array.from({ length: OUTER_SIZE }, (_, i) => webNodeOf(speciesId, b, ZONE_SIZE + 1 + i)).map((node, i) => (node ? { ...tag(node), got: ls.stage > ZONE_SIZE + 1 + i } : null))
     };
   });

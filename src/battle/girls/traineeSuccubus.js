@@ -9,7 +9,7 @@
 import { TRN_DIALOGUE } from '../../data/dialogue/stage2.js';
 import { SKILL_DEFS } from '../../data/skills.js';
 import { lineageOf } from '../../data/lineages.js';
-import { treeFlag } from '../skillTree.js';
+import { treeFlag, webCfg } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
 import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
 import { evCanStart, evMark, evRunning, evBored, evClose, evBeg, evAnswer, evRoundGate, evEdge, evRoundEnd, evStrikePlan, evRealtime, evStepTo, evZone, inZone, cheb as evCheb, evBoost, evDensity } from './girlEvent.js';
@@ -19,7 +19,7 @@ const K_CONF = 'traineeSuccubus.conf';
 const SYS = TRN_DIALOGUE.sys;
 const FIRST = ['trnFirst'];
 
-const cfg = (c) => c.B.girls.traineeSuccubus;
+const cfg = (c) => webCfg(c.p, 'traineeSuccubus', c.B) ?? c.B.girls.traineeSuccubus;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `trn.${id}`, c.B);
 const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 export const confOf = (c) => c.meter(K_CONF);

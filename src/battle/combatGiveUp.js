@@ -141,12 +141,23 @@ export const giveUpMethods = {
     const live = bound.binders.filter((b) => this.exp.units.includes(b.unit));
     if (!live.length) return;
     const u = live[st.i++ % live.length].unit;
+    if (!this.absorbHeroNode(u, { points: W.points, talk: st.n === 0 ? 1 : 0.35 })) return;
+    st.n += 1;
+  },
+
+  /**
+   * 主人公のスキルウェブのノードを 1 つ、その子が吸い出す（2026-12-11）。ノードは閉じ、その子のウェブの「奪った力の枠」に宿る（祭壇で取り返せる）
+   *   あきらめた・倒れたあとの拘束（lostWebDrainUpdate）と、拘束のドレインパルス（combatHarvest.pulseAbilityDrain）から
+   * @returns {boolean} 吸い出せたか
+   */
+  absorbHeroNode(u, { points = { charm: 4, cruel: 4, tease: 4 }, talk = 0.35 } = {}) {
+    const nodes = ownedHeroNodes(this.p);
+    if (!u || !nodes.length) return false;
     const id = pick(nodes);
     const name = heroNodeDef(id)?.name ?? id;
-    if (!this.closeHeroNode(id, { mode: 'absorb', by: u })) return;
-    st.n += 1;
+    if (!this.closeHeroNode(id, { mode: 'absorb', by: u })) return false;
     this.girlSocketTake?.(u, { kind: 'node', id, name });
-    this.treeGain?.(u, W.points, u);
+    this.treeGain?.(u, points, u);
     this.gainDrainExperience(u, this.B.rpDrain.expPerLevel, { fromHero: false });
     const hero = this.exp.hero;
     const hb = this.body(hero);
@@ -155,8 +166,9 @@ export const giveUpMethods = {
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: `「${name}」を吸い出された……`, color: '#9fe3ff', size: 18, life: 1.6, rise: 12 });
     this.emit('se', { id: 'succubusSuck', tx: u.tx, ty: u.ty, gain: 0.7 });
     this.emit('log', 'girlNote', { text: `${u.name}に、スキルウェブの「${name}」を吸い出された（${u.name}のウェブの「奪った力の枠」に宿る。祭壇で取り返せる）` });
-    if (st.n === 1 || Math.random() < 0.35) this.later(0.4, () => { if (this.exp.units.includes(u)) this.speak(u, pick(WEB_DRAIN_LINES)); });
+    if (Math.random() < talk) this.later(0.4, () => { if (this.exp.units.includes(u)) this.speak(u, pick(WEB_DRAIN_LINES)); });
     this.emit('persist');
+    return true;
   },
 
   // 濃くされる1回ぶん

@@ -141,7 +141,7 @@ export function iconKindOf(n, node) {
   if (eff.some((e) => e.kind === 'flag')) return 'passive';
   return 'stat';
 }
-export const ICON_LABEL = { rare: 'レアスキル', skill: '技', ult: '必殺技', passive: 'パッシブ', debuff: 'デバフ', stat: '数値', core: '中央', link: '連携技', lineage: '系統の強化', weapon: '武器', item: '道具' };
+export const ICON_LABEL = { rare: 'レアスキル', skill: '技', ult: '必殺技', passive: 'パッシブ', debuff: 'デバフ', stat: '数値', core: '中央', link: '結び', knot: '三つ結び', lineage: '系統の強化', weapon: '武器', item: '道具' };
 
 /** 各ノードの中身と、開いているか（view：battle/skillTree.js の treeView。無ければ影＝まだいない子） */
 export function webNodeInfo(view, id, seed = '') {
@@ -173,7 +173,8 @@ export function webNodeInfo(view, id, seed = '') {
     const zl = view?.zoneLabels?.[n.zone] ?? ZONES[n.zone].label;   // プレイヤーのウェブは、ゾーンの名前と色が違う
     const zoneName = b?.label ? `${zl}・${b.label}` : zl;
     const head = n.kind === 'major' ? ` ${n.i + 1}` : n.kind === 'outer' ? `・外周 ${n.i + 1}` : n.kind === 'outerMinor' ? '・外周（小）' : n.kind === 'deepKey' ? '・深層の要石' : n.kind === 'deep' ? `・深層 ${n.i + 1}` : n.kind === 'deepMinor' ? '・深層（小）' : '（小）';
-    out = { ...n, got: Boolean(item?.got), node: item, color: view?.zoneColors?.[n.zone] ?? ZONES[n.zone].color, head: `${zoneName}${head}` };
+    const extra = item?.extra ? '・★その子のしくみ' : '';   // あとから足したしくみのノード（data/girlWebExtras.js）
+    out = { ...n, got: Boolean(item?.got), node: item, color: view?.zoneColors?.[n.zone] ?? ZONES[n.zone].color, head: `${zoneName}${head}${extra}` };
   }
   out.icon = iconKindOf(n, out.node);
   return out;
@@ -214,6 +215,9 @@ export function drawIcon(g, kind, x, y, r, col) {
     g.moveTo(-0.18 * s, -0.7 * s); g.lineTo(0.18 * s, -0.7 * s); g.lineTo(0.18 * s, -0.3 * s); g.lineTo(0.5 * s, 0.1 * s); g.arc(0, 0.25 * s, 0.5 * s, -0.3, Math.PI + 0.3); g.lineTo(-0.18 * s, -0.3 * s); g.closePath(); g.fill();
   } else if (kind === 'rare') {   // 宝石
     g.moveTo(-0.6 * s, -0.2 * s); g.lineTo(-0.3 * s, -0.6 * s); g.lineTo(0.3 * s, -0.6 * s); g.lineTo(0.6 * s, -0.2 * s); g.lineTo(0, 0.7 * s); g.closePath(); g.fill();
+  } else if (kind === 'knot') {   // 三つの輪の結び目（2026-12-11）
+    for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + (i * 2 * Math.PI) / 3; g.moveTo(Math.cos(a) * 0.38 * s + 0.36 * s, Math.sin(a) * 0.38 * s); g.arc(Math.cos(a) * 0.38 * s, Math.sin(a) * 0.38 * s, 0.36 * s, 0, Math.PI * 2); }
+    g.stroke();
   } else if (kind === 'lineage') {   // かんむり
     g.moveTo(-0.7 * s, 0.45 * s); g.lineTo(-0.7 * s, -0.35 * s); g.lineTo(-0.35 * s, 0.05 * s); g.lineTo(0, -0.6 * s); g.lineTo(0.35 * s, 0.05 * s); g.lineTo(0.7 * s, -0.35 * s); g.lineTo(0.7 * s, 0.45 * s); g.closePath(); g.fill();
   }

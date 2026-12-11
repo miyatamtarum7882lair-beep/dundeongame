@@ -7,7 +7,7 @@
 //     刻みがたまるほど、つかまりやすい。続けてつかまえるほど、抜けやすくなる（ずっとは閉じこめない）
 //   数値は balance.js の girls.thighBunny（data/stage2Girls.js）、台詞は data/dialogue/stage2.js の TB_DIALOGUE
 import { TB_DIALOGUE } from '../../data/dialogue/stage2.js';
-import { treeFlag } from '../skillTree.js';
+import { treeFlag, webCfg } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
 import { weakMul } from '../weakness.js';
 import { addMeter, nearestOf, sayLater, pick } from './common.js';
@@ -17,7 +17,7 @@ const K_MARK = 'thighBunny.mark';
 const SYS = TB_DIALOGUE.sys;
 const CARVE = ['tbCarve', 'tbUltForget'];
 
-const cfg = (c) => c.B.girls.thighBunny;
+const cfg = (c) => webCfg(c.p, 'thighBunny', c.B) ?? c.B.girls.thighBunny;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `tb.${id}`, c.B);
 export const marksOf = (c) => c.meter(K_MARK);
 export const need = (c) => (flag(c, 'fast') ? 4 : cfg(c).carve.need);

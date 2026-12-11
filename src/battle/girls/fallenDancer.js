@@ -5,7 +5,7 @@
 //   誘いの選択肢は増やさない（ふつうの頻度）。誘惑は「見とれ」と「引き寄せ」で表す
 //   数値は balance.js の girls.fallenDancer（data/stage1Girls.js）、台詞は data/dialogue/fallenDancer.js の sys
 import { DANCER_DIALOGUE } from '../../data/dialogue/fallenDancer.js';
-import { treeFlag } from '../skillTree.js';
+import { treeFlag, webCfg } from '../skillTree.js';
 import { addMeter, crossed, nearestOf, sayLater } from './common.js';
 
 const ID = 'fallenDancer';
@@ -13,7 +13,7 @@ const K_FEVER = 'fallenDancer.fever';
 const SYS = DANCER_DIALOGUE.sys;
 const SHOWS = ['dancerShow'];
 
-const cfg = (c) => c.B.girls.fallenDancer;
+const cfg = (c) => webCfg(c.p, 'fallenDancer', c.B) ?? c.B.girls.fallenDancer;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `dancer.${id}`, c.B);
 const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 export const feverOf = (c) => c.meter(K_FEVER);

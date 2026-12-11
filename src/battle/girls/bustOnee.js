@@ -5,7 +5,7 @@
 //   甘え（主人公につく。0〜100）：高いと、彼女を叩こうとしても抱きついてしまう（触れてしまう）
 //   数値は balance.js の girls.bustOnee（data/stage2Girls.js）、台詞は data/dialogue/stage2.js の BO_DIALOGUE
 import { BO_DIALOGUE } from '../../data/dialogue/stage2.js';
-import { treeFlag } from '../skillTree.js';
+import { treeFlag, webCfg } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT, STAGE2_ALLY_SKILL } from '../../data/stage2Girls.js';
 import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
 
@@ -14,7 +14,7 @@ const K_AMAE = 'bustOnee.amae';
 const SYS = BO_DIALOGUE.sys;
 const PAFU = ['boPafu', 'boUltCradle'];
 
-const cfg = (c) => c.B.girls.bustOnee;
+const cfg = (c) => webCfg(c.p, 'bustOnee', c.B) ?? c.B.girls.bustOnee;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `bo.${id}`, c.B);
 export const amaeOf = (c) => c.meter(K_AMAE);
 const turn = (c) => c.exp.turnCount ?? 0;

@@ -5,7 +5,7 @@
 //   つまみ食い（主人公につく。0〜100）：盗むたびに上がる。80 で「ぜんぶもらうにゃ」（盗んだ数だけ拍が増える）
 //   数値は balance.js の girls.nekoMaid（data/stage2Girls.js）、台詞は data/dialogue/stage2.js の NEKO_DIALOGUE
 import { NEKO_DIALOGUE } from '../../data/dialogue/stage2.js';
-import { treeFlag } from '../skillTree.js';
+import { treeFlag, webCfg } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
 import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
 import { enemyLevelDrainMul as lvMul } from '../drainLevel.js';
@@ -16,7 +16,7 @@ const SYS = NEKO_DIALOGUE.sys;
 const THIEVES = ['thiefChan', 'hipThief'];
 const ALL = ['nekoAll'];
 
-const cfg = (c) => c.B.girls.nekoMaid;
+const cfg = (c) => webCfg(c.p, 'nekoMaid', c.B) ?? c.B.girls.nekoMaid;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `neko.${id}`, c.B);
 const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 export const snackOf = (c) => c.meter(K_SNACK);

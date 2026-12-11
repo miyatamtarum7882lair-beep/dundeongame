@@ -1,105 +1,49 @@
 // File: src/ui/webWorld.js
-// スキルウェブの世界（全体図と、図鑑の切り抜き表示で共通）。41 人のウェブを 1 枚の絵に並べる（docs/skill-web.md 2 章）
-//   ・系統はかたまりで、真ん中に系統全体を強くするノード（かんむり）。子のウェブは、そのまわりに少しずつずれて並ぶ
-//   ・隣り合う子のウェブのつなぎ目に、連携技のノード（結ばれた輪）。異なる系統どうしの連携も、隣り合わせて置く
-//     （シーフちゃん × キス小悪魔の「前後挟み撃ち」）
+// スキルウェブの世界（全体図と、図鑑の切り抜き表示で共通）。すべての子のウェブを 1 枚の絵に並べる（docs/skill-web.md 2 章）
+//   ・並びは battle/webWorldLayout.js（六角形の格子にすき間なく。系統は扇形にゆるく）
+//   ・隣り合う子のウェブの間に「結び」（結ばれた輪）、3 人のすき間に「三つ結び」（三角）。系統の真ん中（かんむり）もすき間に
 //   ・文字はカーソルを合わせたときだけ（ツールチップ）
 //   createWebViewer：ドラッグで動かし、ホイールで拡大縮小できる表示。focusId で、その子を真ん中に（図鑑の切り抜き）
 import { el } from './uiKit.js';
-import { WEB_SLOTS, LINEAGES, LINEAGE_IDS, LINEAGE_CORES, WEB_LINKS, WEB_NEIGHBORS, formationSize, formationName } from '../data/lineages.js';
+import { LINEAGES, LINEAGE_IDS, LINEAGE_CORES, formationSize, formationName } from '../data/lineages.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { treeView, webOpenCount, lineageCoreLevel, WEB_NODE_TOTAL, linkReadyOf } from '../battle/skillTree.js';
-import { drawWeb, hitWebNode, webNodeInfo, layoutFor, drawIcon, seeded, ICON_LABEL } from './webDraw.js';
+import { drawWeb, hitWebNode, webNodeInfo, layoutFor, drawIcon, ICON_LABEL } from './webDraw.js';
+import { buildWorldLayout } from '../battle/webWorldLayout.js';
 
-// 全体図の並べ方（2026-11-28：人数から自動で決める。子を足しても消しても、並べ直すだけ）
-//   ・系統のかたまり：席（いる子＋まだいない席）を、真ん中のまわりの輪に並べる。輪の大きさは、席の数から（隣のウェブと重ならない）
-//   ・かたまりは、COLS 個ずつ横に並べる（行の高さは、その行でいちばん大きいかたまり）
-//   ・連携の 2 人（WEB_LINKS の pair）と、向かい合わせの 2 人（WEB_NEIGHBORS）は、お互いのかたまりの方を向く
-const COLS = 3;
-const SPACING = 1100;   // 隣り合うウェブの真ん中どうしの間（ウェブの半径はおよそ 410）
-const MARGIN = 620;     // かたまりのまわりの余白（ウェブの半径と、系統の名前）
-const ringRadius = (n) => (n <= 1 ? 0 : Math.max(900, SPACING / (2 * Math.sin(Math.PI / n))));
+// 全体図の並べ方（2026-12-11 作り直し。battle/webWorldLayout.js）
+//   ・ウェブは六角形の格子にすき間なく敷きつめる。系統は扇形にゆるくまとめる（厳密ではない）
+//   ・隣り合う 2 人の間に「結び」（異なる系統どうしでも）。同じ系統なら系統の連携、WEB_LINKS の 2 人はその連携
+//   ・3 人のすき間に「三つ結び」。系統の真ん中（かんむり）も、すき間の 1 つ
+//   子を足す・消す：data/lineages.js の members を変えるだけ（並びも結びも、作り直される）
 
-/** 系統ごとの席と、かたまりの位置・向き */
-function clusterLayout() {
-  const groups = LINEAGE_IDS.map((lin) => ({ lin, slots: WEB_SLOTS.filter((s) => s.lineage === lin) })).filter((g) => g.slots.length);
-  for (const g of groups) { g.r = ringRadius(g.slots.length); g.ext = g.r + MARGIN; }
-  const rows = [];
-  for (let k = 0; k < groups.length; k += COLS) rows.push(groups.slice(k, k + COLS));
-  let y = 0;
-  const widths = rows.map((row) => row.reduce((w, g) => w + g.ext * 2, 0));
-  const maxW = Math.max(...widths);
-  rows.forEach((row, ri) => {
-    const h = Math.max(...row.map((g) => g.ext));
-    let x = (maxW - widths[ri]) / 2;
-    for (const g of row) {
-      g.x = x + g.ext;
-      g.y = y + h + (ri % 2 ? 0 : (seeded(g.lin, 'dy') - 0.5) * 200);   // 少しずらす（規則正しく並びすぎない）
-      x += g.ext * 2;
-    }
-    y += h * 2;
-  });
-  // 向き：はじめは上から。連携・向かい合わせの 2 人がいれば、その子が相手のかたまりの方を向く
-  const byLin = Object.fromEntries(groups.map((g) => [g.lin, g]));
-  for (const g of groups) g.start = -90 + (seeded(g.lin, 'rot') - 0.5) * 30;
-  const turned = new Set();
-  const face = (id, other) => {
-    const s = WEB_SLOTS.find((x) => x.id === id);
-    const o = WEB_SLOTS.find((x) => x.id === other);
-    if (!s || !o || s.lineage === o.lineage || turned.has(s.lineage)) return;
-    const g = byLin[s.lineage];
-    const h = byLin[o.lineage];
-    const n = g.slots.length;
-    g.start = (Math.atan2(h.y - g.y, h.x - g.x) * 180) / Math.PI - (360 / n) * g.slots.indexOf(s);
-    turned.add(s.lineage);
-  };
-  for (const [a, b] of [...WEB_LINKS.filter((l) => l.kind === 'pair').map((l) => [l.a, l.b]), ...WEB_NEIGHBORS]) { face(a, b); face(b, a); }
-  return groups;
+/** 結びの説明（効果は battle/combatLink.js の bondDrainMul・数値は balance.link.bond） */
+function bondDesc(j, B) {
+  const K = B?.link?.bond ?? {};
+  const pct = (v) => Math.round(((v ?? 1) - 1) * 100);
+  const same = ENEMIES_BY_ID[j.a.id]?.attr && ENEMIES_BY_ID[j.a.id]?.attr === ENEMIES_BY_ID[j.b.id]?.attr;
+  const base = `${ENEMIES_BY_ID[j.a.id]?.name ?? ''}と${ENEMIES_BY_ID[j.b.id]?.name ?? ''}が、2 人とも主人公から ${K.range ?? 2} マス以内にいると、2 人の吸う量 +${pct(same ? K.sameAttrMul : K.mul)}%${same ? '（同じ部位の重ね責め）' : ''}。2 人そろって拘束していると、さらに +${pct(K.bothBindMul)}%`;
+  if (j.kind === 'pairLink') return `${base}。主人公をはさんで向かい合うと「${j.pair}」（行動予告の挟み撃ち）`;
+  if (j.kind === 'lineageLink') return `${base}。同じ系統：まわり 8 マスに${LINEAGES[j.lineage].name}が 2 人以上いると連携、${formationSize(j.lineage)} 人そろうと陣形`;
+  return base;
 }
 
-/** 世界の上の位置：子のウェブ・系統の真ん中・連携技のノード（WEB_SLOTS から作る） */
+/** 世界の上の位置：子のウェブ・系統の真ん中・結び（隣り合う 2 人）・三つ結び（3 人のすき間） */
 export function buildWebWorld() {
-  const groups = clusterLayout();
-  const places = groups.flatMap((g) => g.slots.map((s, k) => {
-    const n = g.slots.length;
-    const seed = s.id ?? `${s.lineage}${s.n}`;
-    // 角度のゆらぎ：大きな輪ほど小さく（2026-12-05：13 人の系統で、隣のウェブと近づきすぎた。弧の長さで ±約 95 まで）
-    const jit = 12 * Math.min(1, 900 / Math.max(1, g.r));
-    const a = ((g.start + (360 / n) * k + (n > 1 ? (seeded(seed, 'ang') - 0.5) * jit : 0)) * Math.PI) / 180;
-    const r = n > 1 ? g.r + (seeded(seed, 'rad') - 0.5) * 120 : 0;
-    return { ...s, seed, x: g.x + Math.cos(a) * r, y: g.y + Math.sin(a) * r };
+  const w = buildWorldLayout();
+  const junctions = w.bonds.map((b) => ({
+    kind: b.pair ? 'pairLink' : b.sameLineage ? 'lineageLink' : 'bond', lineage: b.sameLineage ? b.a.lineage : null,
+    a: b.a, b: b.b, x: b.x, y: b.y, pair: b.pair, name: b.name,
+    color: b.pair ? '#ff9fd0' : b.sameLineage ? null : '#ffc6e8'
   }));
-  // 系統の真ん中のノード（1 人だけの系統は、ウェブの上にかぶらないよう、少し上に）
-  const cores = Object.fromEntries(groups.map((g) => [g.lin, { lineage: g.lin, x: g.x, y: g.y - (g.slots.length <= 1 ? 560 : 0) }]));
-  // 連携技のノード：同じ系統の隣り合う子どうし（輪になる）と、異なる系統の 2 人
-  const junctions = [];
-  for (const lin of LINEAGE_IDS) {
-    const ms = places.filter((p) => p.lineage === lin);
-    for (let k = 0; k < ms.length; k++) {
-      const a = ms[k];
-      const b = ms[(k + 1) % ms.length];
-      if (ms.length < 3 && k) break;
-      if (ms.length < 2) break;
-      const form = formationSize(lin);
-      junctions.push({ kind: 'lineageLink', lineage: lin, a, b, name: `${LINEAGES[lin].name}の連携`, desc: `主人公のまわり 8 マスに${LINEAGES[lin].name}が 2 人以上いると連携（吸う量が増える）。${form} 人そろうと陣形` });
-    }
-  }
-  for (const link of WEB_LINKS.filter((l) => l.kind === 'pair')) {
-    const a = places.find((p) => p.id === link.a);
-    const b = places.find((p) => p.id === link.b);
-    if (a && b) junctions.push({ kind: 'pairLink', a, b, name: `「${link.name}」`, desc: `${ENEMIES_BY_ID[a.id]?.name ?? ''}と${ENEMIES_BY_ID[b.id]?.name ?? ''}が、主人公をはさんで向かい合うと発動（2 人の吸う量が増え、拘束しやすくなる）`, color: '#ff9fd0' });
-  }
-  for (const j of junctions) {
-    const jit = (seeded(`${j.a.seed}|${j.b.seed}`, 'j') - 0.5) * 120;
-    j.x = (j.a.x + j.b.x) / 2 + jit;
-    j.y = (j.a.y + j.b.y) / 2 - jit * 0.6;
-  }
-  const xs = places.map((p) => p.x);
-  const ys = places.map((p) => p.y);
-  const bounds = { minX: Math.min(...xs) - 600, maxX: Math.max(...xs) + 600, minY: Math.min(...ys) - 650, maxY: Math.max(...ys) + 600 };
-  return { places, cores, junctions, bounds };
+  return { places: w.places, cores: w.cores, junctions, knots: w.knots, bounds: w.bounds };
 }
 export const WEB_WORLD = buildWebWorld();
+
+/** 三つ結びが開いているか：3 人とも、連携に加われる */
+export function knotOpen(p, k, B) {
+  return k.ids.every((id) => linkReadyOf(p, id, B));
+}
 
 /** 連携の接点が開いているか：つなぐ子（いる子だけ）が、みんな連携に加われる。いる子が 1 人もいなければ閉じている */
 export function junctionOpen(p, j, B) {
@@ -188,12 +132,22 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
     for (const lin of LINEAGE_IDS) {
       const c = WEB_WORLD.cores[lin];
       const lv = lineageCoreLevel(p, lin, B);
-      for (const s of WEB_WORLD.places.filter((x) => x.lineage === lin)) {
+      for (const s of WEB_WORLD.places.filter((x) => x.lineage === lin && Math.hypot(x.x - c.x, x.y - c.y) < 1900)) {   // 近くの子だけ（遠い子まで線を引くと、図を横切る）
         const tgt = nearestNode(s, c.x, c.y, false);
         const qa = W2S(c.x, c.y);
         const qb = W2S(tgt.x, tgt.y);
         g.strokeStyle = lv.level > 0 ? '#ff2a3d88' : 'rgba(255,255,255,0.13)';
         g.lineWidth = Math.max(1, 3 * z);
+        g.beginPath(); g.moveTo(qa.x, qa.y); g.lineTo(qb.x, qb.y); g.stroke();
+      }
+    }
+    for (const k of WEB_WORLD.knots) {
+      for (const s of k.members) {
+        const tgt = nearestNode(s, k.x, k.y);
+        const qa = W2S(k.x, k.y);
+        const qb = W2S(tgt.x, tgt.y);
+        g.strokeStyle = 'rgba(255,255,255,0.08)';
+        g.lineWidth = Math.max(0.8, 2 * z);
         g.beginPath(); g.moveTo(qa.x, qa.y); g.lineTo(qb.x, qb.y); g.stroke();
       }
     }
@@ -218,7 +172,7 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
       const def = s.id ? ENEMIES_BY_ID[s.id] : null;
       drawWeb(g, def ? views[s.id] : null, { x: q.x, y: q.y, scale: z, ghost: !def, seed: s.seed, hover: hover?.type === 'node' && hover.place === s ? hover.node : null, hide: s.id ? hide?.[s.id] ?? null : null });
       const name = def ? def.name : '？？？';
-      label(g, name, q.x, q.y - 450 * z, Math.max(10, Math.min(22, 46 * z)), def ? '#fff0f7' : '#6f6178', def ? 0.95 : 0.6);
+      label(g, name, q.x, q.y - 450 * z, Math.max(8, Math.min(22, 46 * z)), def ? '#fff0f7' : '#6f6178', def ? 0.95 : 0.6);
     }
     // 連携技のノード（つなぎ目）
     for (const j of WEB_WORLD.junctions) {
@@ -236,6 +190,24 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
       g.stroke();
       g.restore();
       if (r >= 4) drawIcon(g, 'link', q.x, q.y, r * 0.6, j.color ?? LINEAGES[j.lineage].color);
+    }
+    // 三つ結び（3 人のすき間）
+    for (const k of WEB_WORLD.knots) {
+      const q = W2S(k.x, k.y);
+      const r = 20 * z;
+      if (q.x < -r || q.y < -r || q.x > w + r || q.y > h + r) continue;
+      const open = knotOpen(p, k, B);
+      g.save();
+      if (open) { g.shadowColor = '#ff2a3d'; g.shadowBlur = 12 * z; }
+      g.beginPath(); g.arc(q.x, q.y, r, 0, Math.PI * 2);
+      g.fillStyle = open ? '#3a0d1c' : '#17121d'; g.fill();
+      g.shadowBlur = 0;
+      g.lineWidth = Math.max(1, (open ? 3 : 2) * z);
+      g.strokeStyle = hover?.type === 'knot' && hover.k === k ? '#ffffff' : open ? '#ff2a3d' : 'rgba(255,198,232,0.45)';
+      g.setLineDash(open ? [] : [4 * z, 4 * z]);
+      g.stroke();
+      g.restore();
+      if (r >= 4) drawIcon(g, 'knot', q.x, q.y, r * 0.62, open ? '#ffd6ec' : '#c9a3c0');
     }
     // 系統の真ん中（かんむり）
     for (const lin of LINEAGE_IDS) {
@@ -261,6 +233,7 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
   function hitAt(sx, sy) {
     const z = cam.z;
     for (const j of WEB_WORLD.junctions) { const q = W2S(j.x, j.y); if (Math.hypot(sx - q.x, sy - q.y) <= 32 * z + 4) return { type: 'junction', j }; }
+    for (const k of WEB_WORLD.knots) { const q = W2S(k.x, k.y); if (Math.hypot(sx - q.x, sy - q.y) <= 24 * z + 4) return { type: 'knot', k }; }
     for (const lin of LINEAGE_IDS) { const c = WEB_WORLD.cores[lin]; const q = W2S(c.x, c.y); if (Math.hypot(sx - q.x, sy - q.y) <= 52 * z + 4) return { type: 'core', lin }; }
     const wpt = S2W(sx, sy);
     const place = WEB_WORLD.places.find((s) => Math.hypot(wpt.x - s.x, wpt.y - s.y) <= 430) ?? null;
@@ -273,8 +246,13 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
     if (!h) return null;
     if (h.type === 'junction') {
       const names = [h.j.a, h.j.b].filter((s) => s.id).map((s) => `${ENEMIES_BY_ID[s.id]?.name ?? s.id} ${webOpenCount(p, s.id, B)} / ${B.link.openNeed}`);
-      return [`${ICON_LABEL.link}：${h.j.name}`, h.j.desc,
-        junctionOpen(p, h.j, B) ? '開いている（戦闘で発動する）' : `開いたノードが ${B.link.openNeed} 以上の子だけ加われる（${names.join('・') || 'まだいない子'}）`];
+      return [`${ICON_LABEL.link}：${h.j.name}`, bondDesc(h.j, B),
+        junctionOpen(p, h.j, B) ? '開いている（戦闘で発動する）' : `2 人とも、開いたノードが ${B.link.openNeed} 以上で開く（${names.join('・') || 'まだいない子'}）`];
+    }
+    if (h.type === 'knot') {
+      const names = h.k.ids.map((id) => `${ENEMIES_BY_ID[id]?.name ?? id} ${webOpenCount(p, id, B)} / ${B.link.openNeed}`);
+      return [`${ICON_LABEL.knot}：${h.k.ids.map((id) => ENEMIES_BY_ID[id]?.name ?? id).join('・')}`, `3 人とも開くと、3 人の吸う量 +${Math.round((B.link.knot?.drainPer ?? 0) * 100)}%（いつでも）`,
+        knotOpen(p, h.k, B) ? '開いている' : `3 人とも、開いたノードが ${B.link.openNeed} 以上で開く（${names.join('・')}）`];
     }
     if (h.type === 'core') {
       const core = LINEAGE_CORES[h.lin];

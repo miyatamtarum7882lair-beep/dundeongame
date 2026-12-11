@@ -9,7 +9,7 @@
 //     専用イベント「このままでいいの？」（特等席の観賞・必殺技）：長い直接の責めのあいだ、相手がどんどん強くなっていくのを見せつける。こすり合わせは時間の制限なし
 //   数値は balance.js の girls.plumpGal（data/stage1Girls.js）、台詞は data/dialogue/plumpGal.js の sys
 import { PLUMP_DIALOGUE } from '../../data/dialogue/plumpGal.js';
-import { treeFlag } from '../skillTree.js';
+import { treeFlag, webCfg } from '../skillTree.js';
 import { attrWeakMul } from '../weakness.js';
 import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
 import { ENEMIES_BY_ID } from '../../data/enemies.js';
@@ -20,7 +20,7 @@ const K_THRILL = 'plumpGal.thrill';
 const SYS = PLUMP_DIALOGUE.sys;
 const WATCHES = ['plumpWatch'];
 
-const cfg = (c) => c.B.girls.plumpGal;
+const cfg = (c) => webCfg(c.p, 'plumpGal', c.B) ?? c.B.girls.plumpGal;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `plump.${id}`, c.B);
 const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 export const thrillOf = (c) => c.meter(K_THRILL);

@@ -7,7 +7,7 @@
 //     客席に入ると「お席へどうぞ」。断らない・黙っていると、席に着かされて第一幕 → 第二幕 → フィナーレ（ゼロ距離で果てる）
 //   数値は balance.js の girls.sexyBunny（data/stage2Girls.js）、台詞は data/dialogue/stage2.js の BUNNY_DIALOGUE
 import { BUNNY_DIALOGUE } from '../../data/dialogue/stage2.js';
-import { treeFlag } from '../skillTree.js';
+import { treeFlag, webCfg } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
 import { sayLater, pick } from './common.js';
 import { evCanStart, evMark, evRunning, evBored, evClose, evBeg, evAnswer, evRoundGate, evEdge, evRoundEnd, evStrikePlan, evRealtime, evStepTo, evZone, inZone, cheb as evCheb, evBoost, evDensity, evBesideHero } from './girlEvent.js';
@@ -16,7 +16,7 @@ const ID = 'sexyBunny';
 const SYS = BUNNY_DIALOGUE.sys;
 const ZERO = ['bunnyZero', 'bunnyUltFull', 'bunnyUltCenter'];
 
-const cfg = (c) => c.B.girls.sexyBunny;
+const cfg = (c) => webCfg(c.p, 'sexyBunny', c.B) ?? c.B.girls.sexyBunny;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `bunny.${id}`, c.B);
 const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 

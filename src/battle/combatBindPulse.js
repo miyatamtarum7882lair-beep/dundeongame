@@ -478,6 +478,7 @@ export const bindPulseMethods = {
     this.drainSoft = null;
     if (res.units > 0) this.gainDrainExperience(u, res.units);   // 育つのは、吸った経験値の分だけ（我慢は渡らない）
     if (!this.bound) return;   // 経験値を吸い尽くされて倒れた（拘束は終わっている）
+    if (!P.minor) this.pulseAbilityDrain?.(b);   // 2026-12-11：経験値といっしょに、耐性とスキルウェブも（combatHarvest.js）
     this.bindCondGain(u, b.skillId, B.conditioning.bindGainPerSec * durationSec * (ct?.condMul ?? 1));
     if (ct?.surrenderPerSec) bound.surrenderRate = Math.min(1, bound.surrenderRate + ct.surrenderPerSec * durationSec);
     if (ct) {

@@ -4,7 +4,7 @@
 //     1 で鐘が鳴って知らせる。0 になると、彼女が歩み寄って「審判の踏みしめ」。審判のあと、また 5 から
 //   数値は balance.js の girls.fallenSister（data/stage1Girls.js）、台詞は data/dialogue/fallenSister.js の sys
 import { SISTER_DIALOGUE } from '../../data/dialogue/fallenSister.js';
-import { treeFlag } from '../skillTree.js';
+import { treeFlag, webCfg } from '../skillTree.js';
 import { nearestOf, sayLater } from './common.js';
 
 const ID = 'fallenSister';
@@ -12,7 +12,7 @@ const K_COUNT = 'fallenSister.count';
 const SYS = SISTER_DIALOGUE.sys;
 const VIOLET = '#9a7bff';
 
-const cfg = (c) => c.B.girls.fallenSister;
+const cfg = (c) => webCfg(c.p, 'fallenSister', c.B) ?? c.B.girls.fallenSister;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `sister.${id}`, c.B);
 const run = (c) => c.save.currentRun;
 const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
