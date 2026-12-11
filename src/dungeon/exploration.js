@@ -15,7 +15,7 @@ import { enemyLevel } from '../battle/enemyStats.js';
 import { relicEff, floorHpMul } from '../battle/heroBonus.js';
 import { relicRpValue } from '../battle/relicSystem.js';
 import { generateBaseMap, BASE_PROPS, arrivalSpot, CAMP_BUDDY_SPOTS, furnishCamp, FIXTURE_PROPS, POTION_SPOT } from './baseMap.js';
-import { LEWD_ALLIES, ALLY_OF, invasionOf } from '../data/lewdAllies.js';
+import { LEWD_ALLIES, LEWD_ALLY_IDS, ALLY_OF, invasionOf } from '../data/lewdAllies.js';
 import { ENEMIES } from '../data/enemies.js';
 import { makeClone, makeBoss } from '../battle/girls/princess.js';
 import { STAGES, stageUnlocked } from '../data/stages.js';
@@ -319,8 +319,8 @@ export class Exploration extends Emitter {
     this.pendingDetour = null;
     this.travel = null;
     this.buffer = null;
-    const fallenOk = (e) => !e.fallenOf || this.save.persistent.companions?.[e.fallenOf]?.fallen;   // 堕ちた仲間の立ち姿は、堕ちてから（2026-12-04。一枚絵・チャームポイントを設定できる）
-    const gen = generateBaseMap(ENEMIES.filter(fallenOk).map((e) => e.id), STAGES, room);
+    // 面影の間の立ち姿（一枚絵・チャームポイントを設定できる）：2026-12-11、堕ちた仲間は堕ちる前から・エロ味方も、会う前から並べる（前は、堕ちてから・エロ味方は無し）
+    const gen = generateBaseMap([...ENEMIES.map((e) => e.id), ...LEWD_ALLY_IDS], STAGES, room);
     if (arrive) gen.start = arrivalSpot(gen);
     // 仲間の立つ場所（2026-12-06）：拠点に戻るたびに選び直す。面影の間から野営地へ戻ったときは、そのまま
     if (room === 'camp') {
@@ -386,7 +386,8 @@ export class Exploration extends Emitter {
     this.refreshBaseFixtures();
     for (const s of gen.statues) {
       const def = ENEMIES_BY_ID[s.id];
-      const u = this.spawn({ kind: 'statue', speciesId: s.id, name: def?.name ?? s.id, spriteId: s.id, color: ATTRS[def?.attr]?.color ?? '#ff9fd0' }, s.x, s.y);
+      const ally = LEWD_ALLIES[s.id];   // エロ味方（2026-12-11）
+      const u = this.spawn({ kind: 'statue', speciesId: s.id, name: def?.name ?? ally?.name ?? s.id, spriteId: ally?.spriteId ?? s.id, color: ally?.color ?? ATTRS[def?.attr]?.color ?? '#ff9fd0' }, s.x, s.y);
       u.setDir(0, 1);
     }
     this.specialTiles = [];
@@ -3340,10 +3341,23 @@ export class Exploration extends Emitter {
       this.fallDecay('base');   // 拠点に戻った：堕ち度が少し醒める
       this.cashOutGold('defeat');
       this.emit('dreamCaptured', { stageId: this.save.currentRun.stageId });   // 夢魔の夢に囚われた（夢の中で一生を……）
+      this.settleRunParty();   // 2026-12-11：冒険の記録を消す前に、仲間・エロ味方の行方を決める（前は消したあとで、さらわれた子が拠点に戻っていた）
       resetRun(this.save);
       this.combat.eco.applyNewRun();
       this.emit('runReset');   // 次の冒険は、拠点の「ダンジョンに入る」から
     }));
+  }
+
+  /**
+   * 冒険の終わり（負けた・撤退・クリア）：冒険の記録（currentRun）を作り直す前に、同行した仲間とエロ味方の行方を決める（2026-12-11）。
+   *   さらわれたまま・連れ去られた仲間は、もういない（persistent に残る）。結果は combat.pendingSettle に置き、拠点に戻ったときに main.js が使う
+   */
+  settleRunParty() {
+    const c = this.combat;
+    if (!c || c.pendingSettle) return;
+    const lewdWent = c.lewdAllySettle?.() ?? [];
+    const settle = c.companionsSettle?.() ?? { lost: [], went: [] };
+    c.pendingSettle = { lewdWent, settle };
   }
 
   // 堕ち度が醒める：次の階へ・クリア・拠点へ戻るたびに 1 段階下がる
@@ -3422,6 +3436,7 @@ export class Exploration extends Emitter {
     p.runCount += 1;
     this.cashOutGold('retreat');
     this.emit('retreat');
+    this.settleRunParty();   // 2026-12-11：冒険の記録を消す前に、仲間・エロ味方の行方を決める（前は消したあとで、さらわれた子が拠点に戻っていた）
     resetRun(this.save);
     this.combat.eco.applyNewRun();
     return null;
@@ -3460,6 +3475,7 @@ export class Exploration extends Emitter {
     const finish = () => {
       if (!this.clearSeq) return;
       this.clearSeq = false;
+      this.settleRunParty();   // 2026-12-11：冒険の記録を消す前に、仲間・エロ味方の行方を決める（前は消したあとで、さらわれた子が拠点に戻っていた）
       resetRun(this.save);
       this.combat.eco.applyNewRun();   // 次の冒険は、拠点の「ダンジョンに入る」から
     };

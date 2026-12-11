@@ -48,7 +48,10 @@ export const GROWTH = {
     waveGapSec: 0.9,
     densityFlat: 60,       // 1回で濃くなる量：決まった量 ＋ いまの濃さの割合
     densityPct: 0.4,
-    edgeDensityMul: 3      // 焦らしの間も、濃くなるのが速い
+    edgeDensityMul: 3,     // 焦らしの間も、濃くなるのが速い
+    // あきらめた・倒れたあとの拘束で、スキルウェブのノードを吸い出される（2026-12-11。combatGiveUp.lostWebDrainUpdate）
+    //   firstSec 秒後から、everySec（倒れたあとは defeatEverySec）ごとに 1 つ。1 回の拘束で max（defeatMax）まで
+    webDrain: { firstSec: 0.5, everySec: 0.75, max: 8, defeatEverySec: 0.8, defeatMax: 6, points: { charm: 4, cruel: 4, tease: 4 } }
   },
   // 焦らしの腕前（battle/edgeMastery.js）：敵の種族ごと・永続。焦らすほど上手くなる
   //   経験：焦らし役 1秒 xpPerSec／見ている子 その watchShare 倍（上手な子のを見ると seniorMul 倍）／合図 cueXp／焦らしたあとの絶頂 climaxXp

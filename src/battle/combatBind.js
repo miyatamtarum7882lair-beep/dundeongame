@@ -408,6 +408,8 @@ export const bindMethods = {
     const bound = this.bound;
     if (!bound || !(dtSec > 0)) return;
     this.limitUpdate?.(dtSec);   // 限界（2026-12-01。combatLimit.js）：焦らしながら削る持ち分・こぼれ
+    this.lostWebDrainUpdate?.(dtSec);   // あきらめた・倒れたあと：スキルウェブを、しきりに吸い出される（2026-12-11）
+    if (!this.bound) return;
     // 拘束の間は、主人公と拘束役をいまのマスに留める（ターンの初めの位置が古いままだと、敵の番のたびに
     // 「前の位置 → いまの位置」へ滑り直して、位置がぶれて見える。引き寄せ・押し出しのあとに捕まったときなど）
     for (const u of [this.exp.hero, ...bound.binders.map((b) => b.unit)]) {

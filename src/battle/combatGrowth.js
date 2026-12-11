@@ -84,7 +84,7 @@ export const growthMethods = {
       if (dLv <= 0 && dNodes <= 0 && dDrain < 1.001 && dClimax < 1.001) continue;
       const unit = aliveGirls(this).find((u) => u.speciesId === sid) ?? null;
       rows.push({
-        sid, name: unit?.name ?? ENEMIES_BY_ID[sid]?.name ?? sid, color: unit ? this.theme(unit).main : '#ff7ab8',
+        sid, spriteId: unit?.spriteId ?? sid, name: unit?.name ?? ENEMIES_BY_ID[sid]?.name ?? sid, color: unit ? this.theme(unit).main : '#ff7ab8',
         lv: [b.lv, a.lv], drain: [b.drain, a.drain], climax: [b.climax, a.climax], nodes: [b.nodes, a.nodes],
         newNodes: [...new Set(w.nodes.get(sid) ?? [])], unit
       });

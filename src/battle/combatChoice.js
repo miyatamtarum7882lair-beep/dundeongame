@@ -1,11 +1,11 @@
 // File: src/battle/combatChoice.js
-// Combat のメソッド群：選択肢・遠くからの誘惑・わざと当たる。combat.js から Combat.prototype へ取り込む。
+// Combat のメソッド群：選択肢・遠くからの誘惑・見とれて当たる。combat.js から Combat.prototype へ取り込む。
 import { releaseChoiceOf } from '../data/burstRelease.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { canStep, chebyshev, ACTION_DIRS } from '../dungeon/gridMath.js';
 import { normalizeStage } from './skillStage.js';
-import { choiceFor, sceneLineFor } from '../data/enemyDialogue.js';
+import { choiceFor, sceneLineFor, midLineFor } from '../data/enemyDialogue.js';
 import { CONDITIONS, STATUSES } from '../data/conditioning.js';
 import { recordChoice } from './skillEvolution.js';
 import { companionLureChoice, fallenRiteChoice } from '../data/companions.js';
@@ -15,9 +15,14 @@ import { MILK } from '../data/milkBait.js';
 import { CHARGE } from '../data/heroFinisher.js';
 import { expScale } from './damage.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
+import { weakStageTo } from './weakness.js';
+import { CHOICE_PUSH, CHOICE_LAST, CHOICE_HOVER, CHOICE_PLEA, CHOICE_SLIP, CHOICE_INNER } from './combatShared.js';
+
+const pickOf = (list) => list[Math.floor(Math.random() * list.length)];
 
 export const choiceMethods = {
-  // 見とれて、わざと当たってしまうような技（投げキッス・セクシーポーズ・視線など）
+  // 見とれて、その場で当たってしまうような技（投げキッス・セクシーポーズ・視線など）
+  //   2026-12-11：「わざと当たる」のボタンは外した。答えられずに時間が切れると、見とれたまま、その場で当たる
   canDeliberate(skillId) {
     const def = SKILL_DEFS[skillId];
     return Boolean(def && !def.eventOnly && def.category === 'special' && (def.resist === 'dodge' || ['skill_blowKiss', 'skill_sexyPose'].includes(def.motionAlt ?? def.motion)));
@@ -96,15 +101,15 @@ export const choiceMethods = {
     acc.push(`吸われる量 ×${T.acceptDrainMul}`);
     if (cond) acc.push(`「${cond}」が ${T.acceptCondMul} 倍溜まる`);
     if (def.acceptStatus && STATUSES[def.acceptStatus.id]) acc.push(`「${STATUSES[def.acceptStatus.id].name}」${def.acceptStatus.turns}ターン`);
-    const deliberate = this.canDeliberate(skillId)
-      ? `その場で、わざと当たる（吸われる量 ×${T.deliberate.drainMul}・続けて使ってくる・${T.deliberate.captureAt}回続けると魅了されて動けなくなる）`
-      : null;
+    const entrance = this.canDeliberate(skillId);
     return {
       skill: parts.join('・'),
       resist,
       accept: acc.join('・'),
-      deliberate,
-      timeout: `答えないと、受け入れたことになる（吸われる量 ×${T.timeoutDrainMul}）`
+      deliberate: null,
+      timeout: entrance
+        ? `答えられないと、見とれたまま その場で当たる（吸われる量 ×${T.deliberate.drainMul}・続けて使ってくる・${T.deliberate.captureAt}回続くと魅了されて動けなくなる）`
+        : `答えないと、受け入れたことになる（吸われる量 ×${T.timeoutDrainMul}）`
     };
   },
 
@@ -165,8 +170,8 @@ export const choiceMethods = {
         skillName: this.skillLabel(skillId, enemy),
         choice,
         notes: this.choiceNotes(enemy, skillId),
-        deliberate: this.canDeliberate(skillId) ? `わざと当たってしまう${(enemy.deliberateHits ?? 0) ? `（${enemy.deliberateHits + 1}回目）` : ''}` : null,
-        theme: this.theme(enemy)
+        theme: this.theme(enemy),
+        tempt: this.choiceTempt(enemy, skillId, choice)
       }
     };
     this.lewdChoiceOffered?.(enemy, active.info);   // エロ味方：ギャルの「受けちゃえ♡」（2026-12-11）
@@ -179,6 +184,26 @@ export const choiceMethods = {
       payload: { prelude: true, e: enemy, skillId, active }
     });
     return true;
+  },
+
+  /** 選択肢の画面で、迷っているあいだに深まっていく誘い（2026-12-11）
+   *  pushes：時間とともに出す台詞（その子の技の台詞 → 気持ちの代弁 → とどめ）
+   *  holdSec：振り払うのに、ボタン（1）を押し続ける長さ。受け入れたことがある子・負け癖のある子ほど長い */
+  choiceTempt(enemy, skillId, choice) {
+    const H = this.B.temptation.resistHold ?? {};
+    const mem = this.temptMemory(enemy.speciesId);
+    const weak = enemy.adv?.lewdAlly ? 0 : weakStageTo(this.p, enemy.speciesId, this.B);
+    const mid = enemy.adv?.lewdAlly ? null : midLineFor(enemy.speciesId, skillId, choice.intro);
+    const hits = enemy.deliberateHits ?? 0;
+    return {
+      pushes: [mid ?? pickOf(CHOICE_PUSH), pickOf(CHOICE_PUSH.filter((l) => l !== mid)), pickOf(CHOICE_LAST)],
+      hover: CHOICE_HOVER, plea: CHOICE_PLEA, slip: CHOICE_SLIP,
+      inner: CHOICE_INNER.map((l) => pickOf(l)),
+      holdSec: Math.min(H.maxSec ?? 1.3, (H.baseSec ?? 0.45) + (H.perAccept ?? 0.12) * Math.min(4, mem.accept) + (H.perWeak ?? 0.08) * weak),
+      warnHoldMul: H.warnMul ?? 1.35,
+      entrance: this.canDeliberate(skillId),
+      entranceNote: hits ? `見とれて当たったのは、これで ${hits} 回……` : null
+    };
   },
 
   // 選択肢の前置き：技名を出し、敵が誘惑してくる
@@ -299,10 +324,10 @@ export const choiceMethods = {
       active.continueSkill({ answer });
       return true;
     }
-    // わざと当たる：受け入れた扱い（その場で受ける）。続けて当たった回数を数える
-    const deliberate = answer === 'deliberate';
+    // 見とれて、その場で当たる：見とれる技で答えられないまま時間が切れた（2026-12-11。前の「わざと当たる」ボタンの代わり）
+    const deliberate = answer === 'deliberate' || (answer === 'timeout' && this.canDeliberate(skillId));
     if (deliberate) {
-      answer = 'accept';
+      if (answer === 'deliberate') answer = 'accept';
       enemy.deliberateHits = (enemy.deliberateHits ?? 0) + 1;
     } else {
       enemy.deliberateHits = 0;
@@ -323,7 +348,7 @@ export const choiceMethods = {
       if (this.dodgeChoice(enemy)) return true;
       this.emit('log', 'choiceBlocked', { name: enemy.name });
     }
-    const drainMul = deliberate ? this.B.temptation.deliberate.drainMul
+    const drainMul = deliberate ? Math.max(this.B.temptation.deliberate.drainMul, answer === 'timeout' ? this.B.temptation.timeoutDrainMul : 0)
       : answer === 'timeout' ? this.B.temptation.timeoutDrainMul
         : answer === 'accept' ? this.B.temptation.acceptDrainMul : 1;
     if (answer === 'timeout') this.emit('log', 'choiceTimeout', { name: enemy.name });
@@ -487,7 +512,7 @@ export const choiceMethods = {
     return true;
   },
 
-  // わざと当たった：その子は続けて同じ技を使ってくる。captureAt 回続けると、魅了されて動けないまま拘束される
+  // 見とれて、その場で当たった：その子は続けて同じ技を使ってくる。captureAt 回続けると、魅了されて動けないまま拘束される
   afterDeliberate(e, skillId) {
     this.stage.begin('tempt', { sec: this.B.showStage.temptSec });
     const D = this.B.temptation.deliberate;
@@ -498,18 +523,18 @@ export const choiceMethods = {
       e.deliberateHits = 0;
       this.later(D.chainSec, () => {
         if (this.defeated || this.bound || this.solo || !this.exp.units.includes(e)) return;
-        // C：わざと受け続けて、魅了されたまま果てる（触れられてもいないのに）
+        // C：見とれて受け続けて、魅了されたまま果てる（触れられてもいないのに）
         if (this.startSoloScene([e], { skillId, kind: 'gaze' })) return;
         const hb = this.body(hero);
         this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 110, text: '魅了されて、動けない……', color: '#ff2d86', size: 30, life: 2.0, wobble: 0.1 });
         this.emit('log', 'deliberateCharmed', { name: e.name, n });
-        this.speak(e, `ふふ……${n}回も、わざと当たりにきたね♡ じゃあ、もっと近くで撃ってあげる`);
+        this.speak(e, `ふふ……${n}回も、見とれて棒立ちだったね♡ じゃあ、もっと近くで撃ってあげる`);
         e.pendingSkill = null;
         this.deliberateApproach(e, skillId, 0);
       });
       return;
     }
-    this.fx({ type: 'callout', delay: 0.6, x: this.body(hero).x, y: this.head(hero).y - 175, text: `（わざと、当たってしまった……${n}回目）`, color: '#ff9fd0', size: 16, life: 1.6 });
+    this.fx({ type: 'callout', delay: 0.6, x: this.body(hero).x, y: this.head(hero).y - 175, text: `（見とれて、動けなかった……${n}回目）`, color: '#ff9fd0', size: 16, life: 1.6 });
     // 続けて使ってくる（技の演出が終わってから）
     const again = (tries = 0) => {
       if (this.defeated || this.bound || this.encore || this.solo || !this.exp.units.includes(e) || e.hp <= 0) return;

@@ -309,13 +309,19 @@ export const DISPLAY = {
     //   受け入れた（時間切れ・わざとを含む）子ほど、誘いが早く（cooldown ×acceptCooldownMul）、しつこく（誘いの技の重み +weightPerAccept/回、maxStack 回まで）なり、
     //   誘い文句も、勇者の迷いを見透かす台詞に変わる。
     //   一度も受け入れずに sulkAfter 回振り払われた子は、すねて、この冒険ではもう誘ってこない（普通に技を使ってくる）
+    // 振り払うには、ボタン（1）を押し続ける（2026-12-11）。受け入れたことがある子・負け癖のある子ほど長い。3 秒を過ぎると ×warnMul
+    //   途中で離すと、溜めた分が decayPerSec の速さで戻っていく
+    resistHold: { baseSec: 0.45, perAccept: 0.12, perWeak: 0.08, maxSec: 1.3, warnMul: 1.35, decayPerSec: 1.2 },
+    // 受け入れる側へマウスを乗せているあいだ、制限時間が速く減る（見とれている）
+    hoverTimeMul: 1.5,
     memory: { acceptCooldownMul: 0.5, weightPerAccept: 0.5, maxStack: 3, sulkAfter: 3 },
     shrugGraceSec: 0.35,      // 前置きが出た直後のこの秒数は、振り払いに数えない（自分のターンの連打の残り）
     evolveManualAccept: 3,    // 自発的受容の累計で技が進化する回数
     evolveTimeoutAccept: 4,   // 時間切れ受容の累計で技が進化する回数
     // 離れた所からの誘惑を受け入れたとき：技が強く効き、自分から歩み寄ってそのまま拘束される
     rangedAccept: { drainMul: 1.7, condMul: 1.6, bindDrainMul: 1.5, surrender: 0.35, stepSec: 0.22, maxSteps: 10 },
-    // わざと当たる（投げキッス・セクシーポーズのような、見とれて受けてしまう技）。その子は続けて使ってきて、3回続けると魅了されて拘束される
+    // 見とれて当たる（投げキッス・セクシーポーズのような、見とれて受けてしまう技で、答えられずに時間が切れた）。その子は続けて使ってきて、3回続けると魅了されて拘束される
+    //   2026-12-11：前は「わざと当たる」のボタンだった（不自然なので外した）
     deliberate: { drainMul: 1.6, condMul: 2.4, chainSec: 1.3, captureAt: 3 }
   },
   buffs: {

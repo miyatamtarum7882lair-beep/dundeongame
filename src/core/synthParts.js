@@ -7,7 +7,7 @@ export { grains, hasGrains };
 
 export function tone(rig, { type = 'sine', f0, f1 = f0, start = 0, dur, gain = 0.2, attack = 0.005 }) {
   const { ctx, out, t0, rate } = rig;
-  const t = t0 + start;
+  const t = Math.max(0, t0 + start);   // 2026-12-11：鳴り始めの直後に、少し前へずらした音（s・sh）が負の時刻になって例外になっていた
   const osc = ctx.createOscillator();
   const g = ctx.createGain();
   g.gain.value = 0;   // 2026-12-07：始まる前は無音（初期値 1 のままだと、鳴り始めの 1 サンプルが素通りして、プチッと鳴っていた）
@@ -26,7 +26,7 @@ export function tone(rig, { type = 'sine', f0, f1 = f0, start = 0, dur, gain = 0
 
 export function noise(rig, { filter = 'bandpass', f0 = 1000, f1 = f0, q = 1, start = 0, dur, gain = 0.2, attack = 0.005 }) {
   const { ctx, out, t0, rate } = rig;
-  const t = t0 + start;
+  const t = Math.max(0, t0 + start);   // 2026-12-11：鳴り始めの直後に、少し前へずらした音（s・sh）が負の時刻になって例外になっていた
   const src = ctx.createBufferSource();
   src.buffer = rig.noiseBuffer;
   src.loop = true;
@@ -52,7 +52,7 @@ export function vib(rig, {
   type = 'sine', f0, f1 = f0, start = 0, dur, gain = 0.15, attack = 0.03, vibHz = 6, vibDepth = 12, release = 0.6
 }) {
   const { ctx, out, t0, rate } = rig;
-  const t = t0 + start;
+  const t = Math.max(0, t0 + start);   // 2026-12-11：鳴り始めの直後に、少し前へずらした音（s・sh）が負の時刻になって例外になっていた
   const osc = ctx.createOscillator();
   const lfo = ctx.createOscillator();
   const lfoGain = ctx.createGain();
@@ -145,7 +145,7 @@ export function boing(rig, { start = 0, f0 = 300, f1 = 170, dur = 0.32, gain = 0
  */
 export function bubble(rig, { start = 0, f = 900, rise = 1.8, dur = null, gain = 0.06 }) {
   const { ctx, out, t0, rate } = rig;
-  const t = t0 + start;
+  const t = Math.max(0, t0 + start);   // 2026-12-11：鳴り始めの直後に、少し前へずらした音（s・sh）が負の時刻になって例外になっていた
   const d = dur ?? Math.min(0.09, Math.max(0.012, 22 / f));
   const osc = ctx.createOscillator();
   osc.type = 'sine';
@@ -226,7 +226,7 @@ export function breath(rig, { start = 0, dur = 0.4, gain = 0.06, inhale = false,
  */
 export function hum(rig, { start = 0, dur = 0.35, f = 230, bend = 0.92, gain = 0.035, shape = 'n', breathy = 0.5 } = {}) {
   const { ctx, out, t0, rate } = rig;
-  const t = t0 + start;
+  const t = Math.max(0, t0 + start);   // 2026-12-11：鳴り始めの直後に、少し前へずらした音（s・sh）が負の時刻になって例外になっていた
   const osc = ctx.createOscillator();
   osc.type = 'sawtooth';
   osc.frequency.setValueAtTime(f * rate, t);

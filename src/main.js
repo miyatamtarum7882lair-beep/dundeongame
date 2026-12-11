@@ -437,6 +437,8 @@ const enemyChoiceView = new EnemyChoiceView({
   onChoose: (answer) => combat.resolveChoice(answer),
   onWarning: () => audio.playSE('choiceWarning'),
   onBeat: (strength) => audio.playSE('lowMpHeartbeat', { gain: 0.45 + 0.4 * strength }),
+  // 迷っているあいだの、ささやき（2026-12-11）：深まる誘い・手が寄った・すがる・手を止めた
+  onWhisper: (kind) => audio.playSE({ push: 'sweetWhisper', last: 'closeBreath', hover: 'kissAir', plea: 'sweetWhisper', slip: 'insultGiggle' }[kind] ?? 'sweetWhisper', { gain: kind === 'slip' ? 0.5 : 0.7 }),
   isReduced: () => save.settings.flashback === 'reduced',
   timerSpeed: () => decisionSpeed(save.settings, B)   // 設定「選択肢の制限時間」（2026-12-09）
 });
@@ -1505,8 +1507,11 @@ function showBaseCamp({ room = 'camp' } = {}) {
   refreshBaseHero();
   resetFall(save.persistent);   // 拠点では、堕ち度は 0（雪辱ポイントは、敗北・クリアのときの段で計算済み）
   refreshCorruption();
-  const lewdWent = combat.lewdAllySettle?.() ?? [];   // エロ味方（2026-12-10）：拠点の浸食で、残っている仲間が染まる
-  const settle = combat.companionsSettle?.() ?? { lost: [], went: [] };   // 同行した仲間：戻らなかった子は、もういない（2026-12-03）
+  // 2026-12-11：負けた・撤退・クリアのときは、冒険の記録を消す前に決めてある（exploration.settleRunParty）。それ以外は、ここで
+  const pend = combat.pendingSettle;
+  combat.pendingSettle = null;
+  const lewdWent = pend?.lewdWent ?? combat.lewdAllySettle?.() ?? [];   // エロ味方（2026-12-10）：拠点の浸食で、残っている仲間が染まる
+  const settle = pend?.settle ?? combat.companionsSettle?.() ?? { lost: [], went: [] };   // 同行した仲間：戻らなかった子は、もういない（2026-12-03）
   exploration.startBase(room, { arrive: room !== 'camp' });
   clearNormalDebuffs();
   scheduleSave(save);
@@ -1747,7 +1752,8 @@ exploration.on('baseInteract', (u) => {
   if (u.kind === 'statue') {
     audio.playSE('heartPop');
     // チャームポイントを設定した子は、図鑑ページ（そこから設定し直せる）。まだの子は、キャラ設定
-    if (hasCharmSetup(save.persistent, u.speciesId)) openBaseOverlay('codex', (done) => openStatueCodex(u.speciesId, done));
+    //   エロ味方（2026-12-11）は図鑑が無いので、いつもキャラ設定
+    if (!LEWD_ALLIES[u.speciesId] && hasCharmSetup(save.persistent, u.speciesId)) openBaseOverlay('codex', (done) => openStatueCodex(u.speciesId, done));
     else openBaseOverlay('charm', (done) => openCharmEditor(u.speciesId, done));
     return;
   }
@@ -2904,7 +2910,7 @@ function loop(nowMs) {
   if (timeMode.mode === 'BOUND') {
     // 右クリック長押し（または H キー。キー設定の selfPress）で、自分から押し付けてしまう
     combat.selfPress.update(dt, Boolean(input.pointer.rightDown || input.isDown('selfPress')));
-    boundCharm.setPressing(Boolean(combat.bound?.pressing), clock.realDtSec);
+    boundCharm.setPressing(Boolean(combat.bound?.pressing && !combat.bound.giveUp && !combat.bound.defeatShow), clock.realDtSec);   // あきらめた・倒れたあとの拘束は、絵をふつうの大きさのまま（2026-12-11）
     boundCharm.updateHover(input.pointer.x, input.pointer.y);
     combat.boundUpdate(dt);
     if (combat.defeated) exploration.handleDefeat();

@@ -712,7 +712,7 @@ export const LOG_KINDS = {
   },
   deliberateCharmed: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
-    text: '{name}の技に{n}回続けてわざと当たり、魅了されて動けなくなった'
+    text: '{name}の技に{n}回続けて見とれて当たり、魅了されて動けなくなった'
   },
   boundTouched: {
     mark: '♥', color: 'pink', importance: 'major', se: null,

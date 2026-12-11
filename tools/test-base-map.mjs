@@ -72,7 +72,8 @@ for (const [k, def] of Object.entries(BASE_PROPS)) {
   assert.ok(Math.abs(ga.tx - nook.tx) + Math.abs(ga.ty - nook.ty) <= 2, 'ギャルちゃんは、家具のそばに立つ');
   assert.ok(e3.map.camp.fixtures.some((f) => f.kind === 'allyNook') && e3.map.camp.fixtures.some((f) => f.kind === 'memento'), '家具と空いた場所も、立体の絵');
   e3.startBase('gallery');
-  assert.ok(!e3.units.some((u) => u.kind === 'statue' && u.speciesId === 'fallenMage'), '堕ちていなければ、堕ちた子の立ち姿は無い');
+  assert.ok(e3.units.some((u) => u.kind === 'statue' && u.speciesId === 'fallenPriest'), '堕ちる前から、堕ちた子の立ち姿がある（一枚絵を先に設定できる。2026-12-11）');
+  assert.ok(['maidAlly', 'gyaruAlly', 'chinaAlly'].every((id) => e3.units.some((u) => u.kind === 'statue' && u.speciesId === id)), 'エロ味方の立ち姿も、会う前からある（2026-12-11）');
   const s5 = createDefaultSave();
   Object.assign(s5.persistent.companions.mage, { lost: true, fallen: true });
   freshDreamHero(s5);
@@ -145,7 +146,7 @@ assert.ok(exp.map.camp.structures.some((s) => s.kind === 'campfire'), '焚き火
 // ---- 面影の間 ----
 exp.startBase('gallery');
 const statues = exp.units.filter((u) => u.kind === 'statue');
-assert.equal(statues.length, ENEMIES.filter((e) => !e.fallenOf).length, '全キャラの立ち姿（堕ちた仲間は、堕ちてから）');
+assert.equal(statues.length, ENEMIES.length + 3, '全キャラの立ち姿（堕ちた仲間も、堕ちる前から・エロ味方 3 人も。2026-12-11）');
 assert.ok(!exp.units.some((u) => u.kind === 'buddy'), '面影の間に、仲間はいない');
 assert.deepEqual(exp.units.filter((u) => u.prop).map((u) => u.prop.kind).sort(), ['bookshelf', 'memoryCrystal'], '面影の間：回想の水晶と図鑑の書架（2026-12-11）');
 {

@@ -7,6 +7,13 @@
 //   3秒後    鼓動が速くなり、縁がピンクに染まってハートが増える。「受け入れる」が大きく光り、
 //            「断る」は少しかすむ（誘惑に負けそうになる）
 //   決めた後 受け入れ：ハートがはじけ、絵がさらに迫る / 断る：ハートの輪郭が散る
+//
+// 2026-12-11 作り直し：迷っているあいだに、誘いが深まる
+//   ・振り払う（1）は、押し続けないと効かない（長さは、その子に負けてきたぶん長い）。受け入れる（2）は、ひと押し
+//   ・押し続けているあいだ、その子がすがってくる。途中で離すと「ほら、やめた♡」
+//   ・受け入れる側へ手（マウス）が寄ると、その子が気づいて、時間が速く流れる
+//   ・時間とともに台詞が深まり（その子の台詞 → 気持ちの代弁 → とどめ）、画面の下に主人公の胸の内が浮かぶ
+//   ・「わざと当たる」のボタンは外した。見とれる技は、答えられないまま時間が切れると、その場で当たる
 // 光は点滅させず、ゆっくり強まって弱まる（明滅の刺激を避ける）。
 const el = (tag, text = '') => {
   const node = document.createElement(tag);
@@ -79,6 +86,10 @@ function ensureStyles() {
 .ecv-accept { animation: ecv-accept-glow 1.1s ease-in-out infinite; }
 .ecv-warn .ecv-accept { animation-duration: .65s; transform: scale(1.05); }
 .ecv-warn .ecv-resist { opacity: .72; transform: scale(.96); filter: saturate(.6); }
+.ecv-resist.ecv-holding { transform: scale(.98) !important; opacity: 1 !important; filter: none !important; }
+@keyframes ecv-inner-in { 0% { opacity: 0; transform: translateY(8px); letter-spacing: .3em; } 100% { opacity: 1; transform: translateY(0); letter-spacing: .08em; } }
+@keyframes ecv-nudge { 0% { transform: translateY(0) scale(1); } 35% { transform: translateY(3px) scale(1.012); } 100% { transform: translateY(0) scale(1); } }
+.ecv-nudge { animation: ecv-nudge .5s ease-out; }
 `;
   document.head.append(css);
 }
@@ -95,7 +106,8 @@ export class EnemyChoiceView {
    * @param {() => boolean} [o.isReduced] 演出を控えめにする設定
    * @param {() => number} [o.timerSpeed] 制限時間が減る速さ（設定「選択肢の制限時間」。0 なら止まる。2026-12-09）
    */
-  constructor({ cfg, fontFamily, loadPortrait, onChoose, onWarning = () => {}, onBeat = () => {}, isReduced = () => false, timerSpeed = () => 1 }) {
+  constructor({ cfg, fontFamily, loadPortrait, onChoose, onWarning = () => {}, onBeat = () => {}, onWhisper = () => {}, isReduced = () => false, timerSpeed = () => 1 }) {
+    this.onWhisper = onWhisper;
     this.cfg = cfg;
     this.timerSpeed = timerSpeed;
     this.fontFamily = fontFamily;
@@ -107,19 +119,22 @@ export class EnemyChoiceView {
     this.current = null;
     window.addEventListener('keydown', (event) => {
       if (!this.current || this.current.answer) return;
-      if (event.key === '1' || event.key === 'ArrowLeft') this.choose('resist');
+      if (event.key === '1' || event.key === 'ArrowLeft') { if (!event.repeat) this.holdStart('key'); }
       else if (event.key === '2' || event.key === 'ArrowRight') this.choose('accept');
-      else if (event.key === '3' && this.current.deliberate) this.choose('deliberate');
       else return;
       event.preventDefault();
     });
+    window.addEventListener('keyup', (event) => {
+      if (event.key === '1' || event.key === 'ArrowLeft') this.holdEnd('key');
+    });
+    window.addEventListener('pointerup', () => this.holdEnd('pointer'));
   }
 
   active() {
     return Boolean(this.current);
   }
 
-  show({ enemyId, name, skillName, choice, theme = null, notes = null, deliberate = null }) {
+  show({ enemyId, name, skillName, choice, theme = null, notes = null, tempt = null }) {
     this.clear();
     ensureStyles();
     const main = theme?.main ?? '#ff7ac0';
@@ -223,6 +238,7 @@ export class EnemyChoiceView {
       }
       button.type = 'button';
       button.className = `ecv-btn ${answer === 'resist' ? 'ecv-resist' : 'ecv-accept'}`;
+      style(button, { position: 'relative', overflow: 'hidden' });
       style(button, {
         flex: '1 1 230px', minHeight: '64px', padding: '13px 20px',
         border: answer === 'resist' ? '2px solid rgba(220, 200, 230, .7)' : '2px solid rgba(255, 220, 240, .95)',
@@ -233,22 +249,41 @@ export class EnemyChoiceView {
         color: '#fff', cursor: 'pointer', font: `bold clamp(17px, 2.6vw, 22px) ${this.fontFamily}`,
         textShadow: '0 1px 3px rgba(0, 0, 0, .6)'
       });
-      button.addEventListener('click', () => this.choose(answer));
+      if (answer === 'resist') {
+        // 押し続けて振り払う：中を白い光が満ちていく
+        button.addEventListener('pointerdown', (ev) => { ev.preventDefault(); this.holdStart('pointer'); });
+        button.addEventListener('pointerleave', () => this.holdEnd('pointer'));
+      } else {
+        button.addEventListener('click', () => this.choose(answer));
+        button.addEventListener('pointerenter', () => this.hoverAccept(true));
+        button.addEventListener('pointerleave', () => this.hoverAccept(false));
+      }
       return button;
     };
-    buttons.append(makeButton(`1  ${choice.resistLabel}`, 'resist', notes?.resist ?? ''), makeButton(`2  ♥ ${choice.acceptLabel}`, 'accept', notes?.accept ?? ''));
-    if (deliberate) {
-      const d = makeButton(`3  ♥♥ ${deliberate}`, 'deliberate', notes?.deliberate ?? '');
-      d.style.background = 'linear-gradient(180deg, #ff2d86, #7a0040)';
-      buttons.append(d);
-    }
+    const resistBtn = makeButton(`1  ${choice.resistLabel}`, 'resist', notes?.resist ?? '');
+    const holdFill = el('div');
+    style(holdFill, { position: 'absolute', left: '0', top: '0', bottom: '0', width: '0%', pointerEvents: 'none',
+      background: 'linear-gradient(90deg, rgba(255, 255, 255, .05), rgba(235, 225, 255, .42))', boxShadow: 'inset -3px 0 8px rgba(255, 255, 255, .6)' });
+    const holdHint = el('div', '押し続けて、振り払う');
+    style(holdHint, { position: 'absolute', right: '10px', top: '6px', font: `600 11px ${this.fontFamily}`, opacity: '.75', pointerEvents: 'none' });
+    resistBtn.prepend(holdFill);
+    resistBtn.append(holdHint);
+    const acceptBtn = makeButton(`2  ♥ ${choice.acceptLabel}`, 'accept', notes?.accept ?? '');
+    buttons.append(resistBtn, acceptBtn);
     // どんな技か・答えないとどうなるか
     if (notes) {
       const info = el('div', `技：${notes.skill}　／　${notes.timeout}`);
       style(info, { width: '100%', textAlign: 'center', color: '#ffd6ec', font: `600 clamp(11px, 1.5vw, 13px) ${this.fontFamily}`, lineHeight: '1.4' });
       buttons.prepend(info);
     }
-    foreground.append(speech, buttons);
+    // 主人公の胸の内（台詞ではなく、地の文。主人公はしゃべらない）
+    const inner = el('div', '');
+    style(inner, {
+      minHeight: '1.5em', marginTop: 'auto', marginBottom: '-8px', textAlign: 'center', color: '#ffd9ee',
+      font: `600 clamp(15px, 2.2vw, 20px) ${this.fontFamily}`, letterSpacing: '.08em',
+      textShadow: '0 0 10px rgba(255, 79, 163, .9), 0 2px 3px rgba(0, 0, 0, .8)', pointerEvents: 'none'
+    });
+    foreground.append(speech, inner, buttons);
     root.append(portrait, shade, fx, foreground);
     document.body.append(root);
 
@@ -256,7 +291,10 @@ export class EnemyChoiceView {
       root, portrait, fx, line, timer, timerFill, timerHeart, buttons, speech, name, image: null, choice,
       main, glow, elapsed: 0, answer: null, replyLeft: 0, answerAge: 0,
       fullText: `「${choice.intro}」`, typed: 0,
-      particles: [], spawnAcc: 0, beatAt: 0.35, beatAge: 9, warned: false, deliberate: Boolean(deliberate)
+      particles: [], spawnAcc: 0, beatAt: 0.35, beatAge: 9, warned: false,
+      tempt, inner, resistBtn, acceptBtn, holdFill, holdHint,
+      hold: 0, holding: null, pleaded: false, slipped: false, hovering: false, hoverSaid: false, hoverAge: 0,
+      pushStage: 0, innerStage: -1, lean: 0
     };
     this.current = entry;
     requestAnimationFrame(() => {
@@ -290,7 +328,8 @@ export class EnemyChoiceView {
     }
     const reduced = this.isReduced();
     const enter = 1.05 - 0.05 * easeOut(entry.elapsed / 0.7);
-    const creep = 0.02 * Math.min(1, entry.elapsed / this.cfg.timeoutSec);
+    // 待つほど、迫ってくる。受け入れる側へ手が寄ると、さらに寄ってくる
+    const creep = 0.07 * Math.pow(Math.min(1, entry.elapsed / this.cfg.timeoutSec), 1.4) + 0.035 * entry.lean;
     const beat = reduced ? 0 : 0.006 * this.beatEnvelope(entry);
     const after = entry.answer && entry.answer !== 'resist' ? 0.05 * easeOut(entry.answerAge / 0.5) : 0;
     const zoom = (reduced ? 1 : enter) + creep + beat + after;
@@ -340,6 +379,21 @@ export class EnemyChoiceView {
     vignette.addColorStop(1, `rgba(255, 60, 160, ${edge.toFixed(3)})`);
     g.fillStyle = vignette;
     g.fillRect(0, 0, width, height);
+
+    // 下から桃色のもやが満ちていく（待つほど濃い。受け入れる側へ手が寄ると、さらに）
+    const mist = Math.min(1, entry.elapsed / this.cfg.timeoutSec) * 0.32 + 0.1 * (entry.lean ?? 0);
+    if (mist > 0.01) {
+      const mg = g.createLinearGradient(0, height, 0, height * (0.55 - 0.25 * mist));
+      mg.addColorStop(0, `rgba(255, 90, 170, ${mist.toFixed(3)})`);
+      mg.addColorStop(1, 'rgba(255, 90, 170, 0)');
+      g.fillStyle = mg;
+      g.fillRect(0, 0, width, height);
+    }
+    // 振り払おうと力をこめているあいだ：縁が少し冷める
+    if (entry.holding && entry.hold > 0) {
+      g.fillStyle = `rgba(200, 210, 255, ${(0.12 * entry.hold).toFixed(3)})`;
+      g.fillRect(0, 0, width, height);
+    }
 
     // 立ちのぼるハート
     g.lineJoin = 'round';
@@ -425,9 +479,73 @@ export class EnemyChoiceView {
     }
   }
 
+  // ---- 迷い（2026-12-11） ----
+  /** その子の台詞を差し替える（1文字ずつ打ち直す）。kind は音の種類 */
+  say(entry, text, kind) {
+    if (!text || entry.answer) return;
+    entry.fullText = `「${text}」`;
+    entry.typed = 0;
+    entry.line.textContent = '';
+    entry.speech.classList.remove('ecv-nudge');
+    void entry.speech.offsetWidth;
+    entry.speech.classList.add('ecv-nudge');
+    this.onWhisper(kind);
+  }
+
+  showInner(entry, i) {
+    const text = entry.tempt?.inner?.[i];
+    if (!text || entry.innerStage >= i) return;
+    entry.innerStage = i;
+    entry.inner.textContent = text;
+    entry.inner.style.animation = 'none';
+    void entry.inner.offsetWidth;
+    entry.inner.style.animation = 'ecv-inner-in .9s ease-out forwards';
+  }
+
+  holdSec(entry) {
+    const base = entry.tempt?.holdSec ?? 0.45;
+    return (this.isReduced() ? 0.6 : 1) * base * (entry.warned ? (entry.tempt?.warnHoldMul ?? 1.35) : 1);
+  }
+
+  holdStart(src) {
+    const entry = this.current;
+    if (!entry || entry.answer || entry.holding) return;
+    entry.holding = src;
+    entry.resistBtn.classList.add('ecv-holding');
+    // はじめて力をこめたとき：すがってくる
+    if (!entry.pleaded && entry.tempt?.plea) {
+      entry.pleaded = true;
+      this.say(entry, entry.tempt.plea[Math.floor(Math.random() * entry.tempt.plea.length)], 'plea');
+    }
+  }
+
+  holdEnd(src) {
+    const entry = this.current;
+    if (!entry || entry.holding !== src) return;
+    entry.holding = null;
+    entry.resistBtn.classList.remove('ecv-holding');
+    // 振り払いかけて、手を止めた
+    if (!entry.answer && !entry.slipped && entry.hold > 0.3 && entry.tempt?.slip) {
+      entry.slipped = true;
+      this.say(entry, entry.tempt.slip[Math.floor(Math.random() * entry.tempt.slip.length)], 'slip');
+      this.showInner(entry, Math.max(1, entry.innerStage));
+    }
+  }
+
+  hoverAccept(on) {
+    const entry = this.current;
+    if (!entry || entry.answer) return;
+    entry.hovering = on;
+    if (on && !entry.hoverSaid && entry.tempt?.hover && entry.elapsed > 0.6) {
+      entry.hoverSaid = true;
+      this.say(entry, entry.tempt.hover[Math.floor(Math.random() * entry.tempt.hover.length)], 'hover');
+    }
+  }
+
   choose(answer) {
     const entry = this.current;
     if (!entry || entry.answer) return;
+    entry.holding = null;
     entry.answer = answer;
     entry.answerAge = 0;
     entry.replyLeft = this.cfg.replySec;
@@ -435,6 +553,7 @@ export class EnemyChoiceView {
     entry.buttons.style.transform = answer === 'resist' ? 'translateY(30px)' : 'scale(1.08)';
     entry.buttons.style.pointerEvents = 'none';
     entry.timer.parentElement.style.visibility = 'hidden';
+    if (answer === 'timeout' && entry.tempt?.entrance) entry.inner.textContent = '（見とれたまま、動けない……）';
     const line = answer === 'timeout' ? entry.choice.timeoutLine
       : answer === 'resist' ? entry.choice.resistLine : entry.choice.acceptLine;
     entry.fullText = `「${line}」`;
@@ -483,8 +602,38 @@ export class EnemyChoiceView {
       }
       return;
     }
-    const speed = Math.max(0, this.timerSpeed() ?? 1);
+    // 押し続けて振り払う。離すと、溜めた分が戻っていく
+    if (entry.holding) {
+      entry.hold += dt / Math.max(0.1, this.holdSec(entry));
+      if (entry.hold >= 1) {
+        entry.holdFill.style.width = '100%';
+        this.choose('resist');
+        return;
+      }
+    } else {
+      entry.hold = Math.max(0, entry.hold - dt * (this.cfg.resistHold?.decayPerSec ?? 1.2));
+    }
+    entry.holdFill.style.width = `${(entry.hold * 100).toFixed(1)}%`;
+    // 受け入れる側へ手が寄っているあいだ、時間が速く流れ、絵が寄ってくる
+    entry.lean += ((entry.hovering ? 1 : 0) - entry.lean) * Math.min(1, dt * 3);
+    const speed = Math.max(0, this.timerSpeed() ?? 1) * (entry.hovering ? (this.cfg.hoverTimeMul ?? 1.5) : 1);
     entry.elapsed += dt * speed;
+    // 時間とともに、誘いが深まる（台詞・胸の内）
+    const T = this.cfg.timeoutSec;
+    const steps = [0.3 * T, this.cfg.warningSec, 0.8 * T];
+    const pushes = entry.tempt?.pushes ?? [];
+    while (entry.pushStage < steps.length && entry.elapsed >= steps[entry.pushStage]) {
+      const i = entry.pushStage++;
+      if (!entry.holding) this.say(entry, pushes[i], i === 2 ? 'last' : 'push');
+      this.showInner(entry, i);
+    }
+    // 振り払う側は、だんだん重く、かすんでいく（押し続けているあいだは、はっきり）
+    const k = Math.min(1, entry.elapsed / T);
+    if (!entry.holding) {
+      entry.resistBtn.style.opacity = (1 - 0.4 * k).toFixed(3);
+      entry.resistBtn.style.filter = `saturate(${(1 - 0.6 * k).toFixed(2)}) blur(${(0.9 * k * k).toFixed(2)}px)`;
+    }
+    entry.acceptBtn.style.transform = `scale(${(1 + 0.07 * k + 0.03 * entry.lean).toFixed(3)})`;
     if (entry.elapsed >= this.cfg.warningSec && !entry.warned) {
       entry.warned = true;
       entry.root.classList.add('ecv-warn');
@@ -494,7 +643,7 @@ export class EnemyChoiceView {
     const ratio = left / this.cfg.timeoutSec;
     entry.timerFill.style.width = `${(ratio * 100).toFixed(1)}%`;
     entry.timerHeart.style.left = `${(ratio * 100).toFixed(1)}%`;
-    entry.timer.textContent = speed === 0 ? '待ってくれる' : `${left.toFixed(1)}`;
+    entry.timer.textContent = speed === 0 ? '待ってくれる' : `${entry.tempt?.entrance ? '見とれるまで ' : ''}${left.toFixed(1)}`;
     this.paint(entry);
     if (speed > 0 && entry.elapsed >= this.cfg.timeoutSec) this.choose('timeout');
   }

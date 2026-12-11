@@ -107,16 +107,21 @@ function setup() {
   job.fn();
   // 絞り：finalSqueezes 回。最後の 1 回で吸う
   const jobs = later.slice().sort((a, b) => a.sec - b.sec);
-  assert.equal(jobs.length, B.expDensity.finalSqueezes + 1, '絞り ＋ 絶頂を終える');
-  for (const j of jobs.slice(0, -1)) {
+  assert.equal(jobs.length, B.expDensity.finalSqueezes, '絞り（絶頂を終えるのは、最後の絞りのあと。2026-12-11）');
+  for (const j of jobs) {
     if (!squeezes.length || !squeezes.at(-1).last) assert.ok(!t.logs.some((l) => l.kind === 'densityFinalDrain'), '絞りきるまでは吸わない');
+    later.length = 0;
     j.fn();
   }
   assert.equal(squeezes.length, B.expDensity.finalSqueezes);
   assert.ok(squeezes.at(-1).last && squeezes.at(-1).word.includes('最後の一滴'));
   assert.ok(t.logs.some((l) => l.kind === 'densityFinalDrain'));
   assert.equal(t.c.expDensity(), 0);
-  jobs.at(-1).fn();
+  // 最後のドレインの演出が終わるまで、絶頂を終えない（拘束を解かない）
+  const fin = later.filter((x) => x.sec >= (B.expDensity.finalReleaseSec ?? 0) - 1e-9).sort((a, b) => b.sec - a.sec)[0];
+  assert.ok(fin, '最後のドレインのあと、しばらくしてから絶頂を終える');
+  assert.ok(t.c.climax.isClimax() && t.c.climax.frozen, '演出のあいだは、まだ絶頂の中');
+  fin.fn();
   assert.equal(t.c.climax.frozen, false);
   t.c.climax.update(0.01);
   assert.ok(!t.c.climax.isClimax(), '出し切ったら、絶頂が終わる');

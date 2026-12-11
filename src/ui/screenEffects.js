@@ -483,8 +483,12 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     g.restore();
   }
 
-  // おかわりの誘い：画面の下に、誘いの言葉と答え方。中央に大きなハートが脈打つ
+  // おかわりの誘い：画面の下に、誘いの言葉と答え方。
+  // 2026-12-11 作り直し：段（見せびらかし → 寄り添い → とどめ）ごとに、台詞・胸の内・答えのボタンが変わっていく
+  //   受け入れる側は段ごとに大きく甘く、離れる側は小さくかすんでいく。受け入れる側へ手が寄ると、その子が気づく
   let encoreHits = [];
+  const ENCORE_ACCEPT = ['1 もう一回……♡', '1 ……もう一回だけ♡', '1 ♥ 自分から、抱きつく ♥'];
+  const ENCORE_REFUSE_LABEL = ['2 離れる', '2 ……離れる', '2 ふりきって、離れる'];
   function drawEncore(g) {
     const enc = combat.encore;
     encoreHits = [];
@@ -493,60 +497,108 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     const { logicalWidth: lw, logicalHeight: lh } = B.render;
     const left = Math.max(0, 1 - enc.age / enc.timeoutSec);
     const appear = Math.min(1, enc.age / 0.3);
-    const beat = Math.pow(Math.max(0, Math.sin(clock.time * 6)), 3);
+    const beatN = enc.beat ?? 0;
+    const pulse = Math.pow(Math.max(0, Math.sin(clock.time * (5 + 1.5 * beatN))), 3);
+    const fresh = Math.max(0, 1 - (enc.beatAge ?? 9) / 0.6);
     g.save();
     g.globalAlpha = appear;
-    // 画面のふちが甘く染まり、中央に大きなハート
-    const vig = g.createRadialGradient(lw / 2, lh / 2, lh * 0.35, lw / 2, lh / 2, lh * 0.95);
+    // 画面のふちが甘く染まる（段ごとに濃く、下から桃色のもや）
+    const vig = g.createRadialGradient(lw / 2, lh / 2, lh * (0.38 - 0.05 * beatN), lw / 2, lh / 2, lh * 0.95);
     vig.addColorStop(0, 'rgba(255, 79, 163, 0)');
-    vig.addColorStop(1, `rgba(255, 79, 163, ${0.25 + 0.15 * beat})`);
+    vig.addColorStop(1, `rgba(255, 79, 163, ${0.22 + 0.1 * beatN + 0.12 * pulse})`);
     g.fillStyle = vig;
     g.fillRect(0, 0, lw, lh);
+    const mist = g.createLinearGradient(0, lh, 0, lh * (0.6 - 0.08 * beatN));
+    mist.addColorStop(0, `rgba(255, 90, 170, ${0.12 + 0.09 * beatN})`);
+    mist.addColorStop(1, 'rgba(255, 90, 170, 0)');
+    g.fillStyle = mist;
+    g.fillRect(0, 0, lw, lh);
     g.textBaseline = 'middle';
-    // 枠
-    const w = 640;
-    const h = 96;
+    // 枠（段が変わるたび、ふわっと膨らむ）
+    const w = 680;
+    const h = 142;
     const x = (lw - w) / 2;
-    const y = lh - 230;
+    const y = lh - 262 - 6 * fresh;
     g.fillStyle = 'rgba(30, 6, 30, 0.9)';
     g.beginPath();
-    g.roundRect(x, y, w, h, 14);
+    g.roundRect(x, y, w, h, 16);
     g.fill();
-    g.lineWidth = 2;
+    g.lineWidth = 2 + beatN;
     g.strokeStyle = theme.main;
     g.shadowColor = theme.main;
-    g.shadowBlur = 14 + 10 * beat;
+    g.shadowBlur = 14 + 10 * pulse + 18 * fresh;
     g.stroke();
     g.shadowBlur = 0;
     g.textAlign = 'left';
     g.font = `bold 13px ${B.ui.fontFamily}`;
     g.fillStyle = theme.glow;
-    g.fillText(`♡ ${enc.unit.name}の、おかわりの誘い`, x + 16, y + 16);
-    g.font = `bold 18px ${B.ui.fontFamily}`;
+    g.fillText(`♡ ${enc.unit.name}の、おかわりの誘い`, x + 16, y + 17);
+    // 段の印（ハートが満ちていく）
+    for (let i = 0; i < 3; i++) {
+      g.font = `bold ${14 + (i === beatN ? 4 * pulse : 0)}px ${B.ui.fontFamily}`;
+      g.fillStyle = i <= beatN ? '#ff4fa3' : 'rgba(255, 200, 230, 0.3)';
+      g.textAlign = 'center';
+      g.fillText('♥', x + w - 70 + i * 22, y + 17);
+    }
+    g.textAlign = 'left';
+    g.font = `bold ${18 + beatN}px ${B.ui.fontFamily}`;
     g.fillStyle = '#fff0f7';
-    g.fillText(`「${enc.line}」`, x + 16, y + 44, w - 32);
-    g.font = `bold 15px ${B.ui.fontFamily}`;
+    g.fillText(`「${enc.line}」`, x + 16, y + 48, w - 32);
+    // 主人公の胸の内（台詞ではなく、地の文）
+    if (enc.inner) {
+      g.font = `600 14px ${B.ui.fontFamily}`;
+      g.fillStyle = `rgba(255, 170, 215, ${0.6 + 0.4 * (1 - fresh)})`;
+      g.fillText(enc.inner, x + 16, y + 74, w - 32);
+    }
+    // 答え：受け入れる側は段ごとに大きく、離れる側は小さくかすむ
     const mp = input.pointer;
-    const answers = [['accept', '1 もう一回……♡', '#ff4fa3', x + 16], ['refuse', '2 離れる', '#d9c6e6', x + 190]];
-    for (const [answer, label, color, ax] of answers) {
+    let hoverAccept = false;
+    const answers = [
+      ['accept', ENCORE_ACCEPT[beatN], 15 + 3 * beatN, 1],
+      ['refuse', ENCORE_REFUSE_LABEL[beatN], 15 - 1.5 * beatN, 1 - 0.22 * beatN]
+    ];
+    let ax = x + 16;
+    for (const [answer, label, size, alpha] of answers) {
+      g.font = `bold ${size}px ${B.ui.fontFamily}`;
       const tw = g.measureText(label).width;
-      const r = { answer, x: ax - 6, y: y + 62, w: tw + 12, h: 24 };
+      const bh = size + 14;
+      const r = { answer, x: ax - 8, y: y + 104 - bh / 2, w: tw + 16, h: bh };
       encoreHits.push(r);
       const hover = mp.x >= r.x && mp.x <= r.x + r.w && mp.y >= r.y && mp.y <= r.y + r.h;
-      g.fillStyle = hover ? 'rgba(255, 79, 163, 0.35)' : 'rgba(255, 255, 255, 0.08)';
+      if (answer === 'accept') hoverAccept = hover;
+      g.globalAlpha = appear * alpha;
+      if (answer === 'accept') {
+        g.shadowColor = '#ff4fa3';
+        g.shadowBlur = 10 + 12 * pulse + (hover ? 10 : 0);
+      }
+      g.fillStyle = answer === 'accept' ? (hover ? 'rgba(255, 79, 163, 0.75)' : `rgba(255, 79, 163, ${0.35 + 0.15 * beatN})`) : (hover ? 'rgba(220, 210, 240, 0.25)' : 'rgba(255, 255, 255, 0.06)');
       g.beginPath();
-      g.roundRect(r.x, r.y, r.w, r.h, 7);
+      g.roundRect(r.x, r.y, r.w, r.h, 8);
       g.fill();
-      g.fillStyle = color;
-      g.fillText(label, ax, y + 74);
+      g.shadowBlur = 0;
+      g.fillStyle = answer === 'accept' ? '#fff0f7' : '#cbbbd6';
+      g.fillText(label, ax, y + 104);
+      ax += tw + 34;
     }
+    g.globalAlpha = appear;
+    combat.encoreHover?.(hoverAccept);
+    // 残り時間：減っていくハートの帯
+    const bx = x + w - 196;
     g.fillStyle = 'rgba(0, 0, 0, 0.6)';
-    g.fillRect(x + w - 166, y + 68, 150, 10);
+    g.beginPath();
+    g.roundRect(bx, y + 99, 176, 10, 5);
+    g.fill();
     g.fillStyle = theme.main;
-    g.fillRect(x + w - 166, y + 68, 150 * left, 10);
+    g.beginPath();
+    g.roundRect(bx, y + 99, Math.max(2, 176 * left), 10, 5);
+    g.fill();
     g.font = `11px ${B.ui.fontFamily}`;
     g.fillStyle = '#cbbbd0';
-    g.fillText('答えないと……', x + w - 166, y + 88);
+    g.fillText(enc.hover ? '見とれて、時間が……' : '答えないと、そのまま……', bx, y + 121);
+    if (enc.lingerLost > 0) {
+      g.fillStyle = '#9fd0ff';
+      g.fillText(`迷っているあいだに 我慢 -${enc.lingerLost}`, x + 16, y + 131);
+    }
     g.restore();
   }
 

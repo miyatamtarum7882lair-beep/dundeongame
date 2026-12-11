@@ -16,7 +16,7 @@ import { charmAttrsOf } from '../data/charmAttrs.js';
 import { conditionOfRace } from './economy.js';
 import { enemyLevelDrainMul as lvMul, unitsLevelDrainMul, enemyLevelMpMul as mpLvMul } from './drainLevel.js';
 import { corruptionState, fallLevelOf, addFallPts, CORRUPTION } from '../data/corruption.js';
-import { SO_CRIT, ENCORE_AFTER, ENCORE_INVITE, SHOW_OFF_LINES } from './combatShared.js';
+import { SO_CRIT, ENCORE_AFTER, ENCORE_INVITE, SHOW_OFF_LINES, ENCORE_BEATS, ENCORE_INNER, ENCORE_REFUSE } from './combatShared.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 import { rareOn } from './rareSkill.js';
 import { heroBindDrainMul, heroClimaxHpMul } from './heroUps.js';
@@ -802,7 +802,9 @@ export const climaxMethods = {
         line: ENCORE_INVITE[Math.floor(Math.random() * ENCORE_INVITE.length)],
         attr: binder?.attr ?? this.attrOf(showy.speciesId),
         amount: Math.round(taken.get(showy) ?? 0),
-        total: this.p.drainedBy?.[showy.speciesId] ?? 0
+        total: this.p.drainedBy?.[showy.speciesId] ?? 0,
+        // 2026-12-11：答えずにいるあいだ、段ごとに迫ってくる（0 見せびらかし → 1 寄り添い → 2 とどめ）
+        beat: 0, inner: ENCORE_INNER[0], hover: false, hoverSaid: false, lingerLost: 0
       };
       // 見せびらかしの台詞（量に触れる）
       this.later(0.9, () => { if (this.encore?.unit === showy) this.speak(showy, `見て？ あなたの経験値、ここに……${this.encore.amount}も♡ ほら、まだ温かいよ`); });
@@ -823,10 +825,59 @@ export const climaxMethods = {
   },
 
   // 毎フレーム（探索中）。答えないと、受け入れたことになる
+  //   2026-12-11：答えずにいるあいだ、段ごとに迫ってくる。受け入れる側へ手（マウス）が寄ると、時間が速く流れる
   encoreUpdate(dt) {
-    if (!this.encore) return;
-    this.encore.age += dt * decisionSpeed(this.save.settings, this.B);   // 設定「選択肢の制限時間」（0 なら待ってくれる）
-    if (this.encore.age >= this.encore.timeoutSec) this.answerEncore('timeout');
+    const enc = this.encore;
+    if (!enc) return;
+    const E = this.B.encore;
+    if (enc.beatAge != null) enc.beatAge += dt;
+    enc.age += dt * decisionSpeed(this.save.settings, this.B) * (enc.hover ? (E.hoverTimeMul ?? 1.5) : 1);   // 設定「選択肢の制限時間」（0 なら待ってくれる）
+    const next = enc.beat + 1;
+    if (next < 3 && enc.age >= enc.timeoutSec * (E.beatAt?.[next - 1] ?? next / 3)) this.encoreBeat(enc, next);
+    if (enc.age >= enc.timeoutSec) this.answerEncore('timeout');
+  },
+
+  /** おかわりの誘いの段（1：寄り添って耳もとへ / 2：触れて、とどめのおねだり） */
+  encoreBeat(enc, beat) {
+    enc.beat = beat;
+    const E = this.B.encore;
+    const u = enc.unit;
+    if (!this.exp.units.includes(u)) return;
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const hy = this.head(hero).y;
+    const th = this.theme(u);
+    enc.line = ENCORE_BEATS[beat][Math.floor(Math.random() * ENCORE_BEATS[beat].length)];
+    enc.inner = ENCORE_INNER[beat];
+    enc.beatAge = 0;
+    u.setDir(hero.tx - u.tx, hero.ty - u.ty);
+    if (beat === 1 && chebyshev(u.tx, u.ty, hero.tx, hero.ty) > 1) this.pullToward(u, false);   // すり寄ってくる
+    this.emit('anim', { unit: u, tag: beat === 1 ? 'skill_blowKiss' : 'skill_sexyPose' });
+    this.speak(u, enc.line, { bubble: false });
+    this.emit('se', { id: beat === 1 ? 'sweetWhisper' : 'closeBreath', tx: u.tx, ty: u.ty, gain: 0.85 });
+    if (beat === 2) this.emit('se', { id: 'kissAir', delay: 0.35, tx: u.tx, ty: u.ty, gain: 0.7 });
+    this.fx({ type: 'flow', from: this.head(u), to: { x: hb.x, y: hy + 4 }, shapes: ['heart', 'heartLine'], colors: [th.main, '#ffd6ec'], count: 10 + 8 * beat, size: [4, 9], life: 0.9, glow: true });
+    this.fx({ type: 'wash', color: th.main, alpha: 0.14 + 0.1 * beat, mode: 'edge', life: 1.6, inSec: 0.4 });
+    this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: hy - 96, text: enc.inner, color: '#ff9fd0', size: 18, life: 2.0, rise: 8 });
+    // 余韻を撫でられて、戻った我慢が少しずつ抜けていく（迷っているほど損をする）
+    const cut = Math.min(this.hs.mp, Math.round(this.hs.maxMp * (E.lingerMpRate ?? 0.06) * beat));
+    if (cut > 0) {
+      this.hs.mp -= cut;
+      enc.lingerLost += cut;
+      this.fx({ type: 'damage', delay: 0.5, x: hb.x, y: hy - 30, text: `我慢 -${cut}`, style: 'mp' });
+    }
+  },
+
+  /** おかわりの誘い：受け入れる側へ手が寄った（main.js から毎フレーム） */
+  encoreHover(on) {
+    const enc = this.encore;
+    if (!enc) return;
+    enc.hover = on;
+    if (on && !enc.hoverSaid && enc.age > 0.6 && this.exp.units.includes(enc.unit)) {
+      enc.hoverSaid = true;
+      this.speak(enc.unit, 'ふふ……指、そっちにいってるよ？♡', { bubble: false });
+      this.emit('se', { id: 'kissAir', tx: enc.unit.tx, ty: enc.unit.ty, gain: 0.6 });
+    }
   },
 
   // accept：自分から、もう一回 / timeout：答えられないまま流される / refuse：離れる
@@ -845,9 +896,10 @@ export const climaxMethods = {
     const hy = this.head(hero).y;
     const th = this.theme(u);
     if (answer === 'refuse') {
-      this.speak(u, 'ちぇ……。じゃあ、余韻が消えたら、また来るね♡');
+      this.speak(u, ENCORE_REFUSE[Math.min(2, enc.beat)]);   // 迷ったぶん、未練の残る声
       const cid = conditionOfRace(u.speciesId);
-      if (cid) this.handleEvents(this.conditions.gain(cid, E.refuseCond, { floorKey: this.floorKey() }), u, null);
+      if (cid) this.handleEvents(this.conditions.gain(cid, E.refuseCond * (1 + (E.refuseCondPerBeat ?? 0.5) * enc.beat), { floorKey: this.floorKey() }), u, null);
+      if (enc.beat > 0) this.fx({ type: 'callout', x: hb.x, y: hy - 96, text: '（……振り切った。脚が、まだ震えてる）', color: '#d9c8e0', size: 16, life: 1.6, rise: 8 });
       this.emit('log', 'encoreRefused', { name: u.name });
       this.showOffPriority = true;   // おかわりを断ったら、次は見せつけ
       if (pendRub) this.later(0.8, () => { if (!this.bound && !this.defeated) this.afterClimaxAct(pendRub); });   // その子ならではの使い道（無ければ、こすり合わせ）
@@ -863,7 +915,7 @@ export const climaxMethods = {
     this.fallSting(answer === 'accept' ? 1 : 0.7);
     this.emit('se', { id: 'girlMock', gain: 0.9, params: { k: 0.7 } });   // 2026-12-07：音の足りなかった場面
     this.fx({ type: 'wash', color: th.main, alpha: 0.4, mode: 'full', life: 1.4, inSec: 0.1 });
-    this.fx({ type: 'callout', x: hb.x, y: hy - 120, text: answer === 'accept' ? '（自分から……もう一回……♡）' : '（答えられないまま、また……）', color: '#ff2d86', size: 26, life: 1.8, rise: 10 });
+    this.fx({ type: 'callout', x: hb.x, y: hy - 120, text: answer === 'accept' ? (enc.beat >= 2 ? '（自分から、抱きついてしまった……♡）' : '（自分から……もう一回……♡）') : '（答えられないまま、また……）', color: '#ff2d86', size: 26, life: 1.8, rise: 10 });
     this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 10 }, to: this.head(u), shapes: ['heart', 'heart', 'heartLine'], colors: ['#ff2d86', th.main, '#ffd6ec'], count: 26, size: [5, 10], life: 0.8, glow: true });
     this.emit('log', 'encoreAccepted', { name: u.name });
     this.speak(u, answer === 'accept' ? 'ふふ、自分からおかわり？♡ ……いいよ、からっぽになるまで、ね' : 'ほら、答えないなら……そういうことだよね♡');

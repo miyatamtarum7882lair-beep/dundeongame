@@ -268,6 +268,13 @@ export const densityMethods = {
         this.emit('finalSqueeze', { i, n, last, unit, attr, word: squeeze[Math.min(i, squeeze.length - 1)] });
         if (last) {
           this.climaxFinalDrain();
+          // 2026-12-11：絶頂を終える（拘束を解く）のは、最後のドレインの演出がぜんぶ終わってから
+          //   （能力の吸い取り：0.5 + 0.35 秒 × 人数、吸った子のハートの弾け：1.2 秒 + 1 秒）
+          const tail = Math.max(D.finalAfterSec ?? 0.9, D.finalReleaseSec ?? 2.4, 1.3 + 0.35 * Math.max(0, this.climaxBinders().length - 1) + 0.8);
+          this.later(tail, () => {
+            if (this.climaxPool !== pool) return;
+            this.climax.finishNow();
+          });
           return;
         }
         const k = (i + 1) / n;
@@ -287,11 +294,7 @@ export const densityMethods = {
         if (this.solo) this.emit('soloPulse', { progress: 0.95, lost: 0, levelsLost: 0 });
       });
     }
-    // 出し切った余韻のあとで、絶頂を終える（残りの秒の吸い上げは、もう無い）
-    this.later((n - 1) * gap + (D.finalAfterSec ?? 0.9), () => {
-      if (this.climaxPool !== pool) return;
-      this.climax.finishNow();
-    });
+    // 出し切った余韻のあとで、絶頂を終える（残りの秒の吸い上げは、もう無い）：上の最後の 1 回から（2026-12-11）
   },
 
   /** 最後のドレイン：絶頂の終わりに濃さが残っていれば、0 にして特大で吸う（暴発では起きない） */
