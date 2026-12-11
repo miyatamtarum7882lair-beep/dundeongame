@@ -109,7 +109,7 @@ export function createWebProgressToast({ save, B, playSE = () => {}, fontFamily 
       shown = Math.min(total1, shown + ids.length);
       if (!hide.size) shown = total1;
       setCount();
-      playSE('webStep', { params: { step: Math.min(revealed, 10) }, gain: 0.8 });
+      playSE('enemyWebStep', { params: { step: Math.min(revealed, 10) }, gain: 0.7 });   // 2026-12-11：女の子が育つ＝こちらの損。暗い音階で（core/lossSynth.js）
     }
 
     function frame() {

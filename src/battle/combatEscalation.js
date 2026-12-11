@@ -185,7 +185,7 @@ export const escalationMethods = {
         const ids = ownedHeroNodes(this.p).filter((id) => !(this.p.escNodeLocks ?? []).some((x) => x.id === id));
         if (!ids.length) { this.escExp(e, G.nodeFallbackLevels, null); break; }
         const id = pick(ids);
-        const prev = this.closeHeroNode(id);
+        const prev = this.closeHeroNode(id, { mode: 'rewrite', by: e });
         if (!prev) break;
         (this.p.escNodeLocks ??= []).push({ id, prev, by: e.name });
         const name = heroNodeDef(id)?.name ?? id;

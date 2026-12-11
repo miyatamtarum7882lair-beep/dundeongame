@@ -146,6 +146,7 @@ export class Economy {
       c.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 10 }, to: c.head(e), shapes: ['dot', 'heart'], colors: ['#ffd36b', '#fff2b0', c.theme(e).main], count: 12, size: [4, 7], life: 0.6, glow: true });
       c.fx({ type: 'damage', delay: 0.2, x: hb.x, y: hy - 70, text: `-${gold}G`, style: 'mp' });
       c.emit('se', { id: 'coinTribute', tx: e.tx, ty: e.ty, gain: 0.7 });
+      c.emit('se', { id: 'itemStolen', tx: e.tx, ty: e.ty, delay: 0.15, gain: 0.7 });   // 2026-12-11：くすねられた音
     }
     if (itemChance && Math.random() < itemChance) {
       const owned = Object.entries(this.p.consumables).filter(([, n]) => n > 0).map(([id]) => id);
@@ -154,6 +155,7 @@ export class Economy {
         this.p.consumables[id] -= 1;
         // 2026-11-27：盗まれた物は、それきり（取り返す・買い戻すクエストは削除）
         c.emit('log', 'itemStolen', { name: e.name, item: ITEMS[id].name });
+        c.emit('se', { id: 'itemStolen', tx: e.tx, ty: e.ty, delay: 0.35 });   // 2026-12-11：前は無音
         c.fx({ type: 'callout', delay: 0.35, x: c.body(e).x, y: c.head(e).y - 30, text: `${ITEMS[id].name}、もーらい♡`, color: c.theme(e).main, size: 18 });
       }
     }

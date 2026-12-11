@@ -389,5 +389,20 @@ export const SE_TABLE = {
   promiseGive: { synth: 'promiseGive', gain: 0.85, spatial: false },           // 約束のお守り
   promiseShatter: { synth: 'promiseShatter', gain: 1.0, spatial: false },      // 約束が砕ける
   companionPeril: { synth: 'companionPeril', gain: 1.0, spatial: true, maxSame: 2, clear: true },   // 仲間の危機（こもらせない）
-  companionSlurp: { synth: 'companionSlurp', gain: 0.9, spatial: true, maxSame: 2 }                 // 仲間を吸う子の、ちゅるっ
+  companionSlurp: { synth: 'companionSlurp', gain: 0.9, spatial: true, maxSame: 2 },                // 仲間を吸う子の、ちゅるっ
+  // 2026-12-11：主人公が失うときの音（core/lossSynth.js。鳴らす所は ui/lossAudio.js・lossPopup・ui/heroWebLossFx.js・ui/webMini.js）
+  patienceThread: { synth: 'patienceThread', gain: 1.0, spatial: false, maxSame: 1, clear: true },   // 我慢が段（75・50・25・10%）を下へ越えた
+  patienceMelt: { synth: 'patienceMelt', gain: 0.75, spatial: false, maxSame: 2 },                  // 我慢が削れた（まとめて）
+  densityThicken: { synth: 'densityThicken', gain: 0.8, spatial: false, maxSame: 2 },               // 経験値が濃くなった（まとめて）
+  densityTier: { synth: 'densityTier', gain: 1.0, spatial: false, maxSame: 1, clear: true },        // 濃さが倍率の段を越えた
+  hpCrack: { synth: 'hpCrack', gain: 1.0, spatial: false, maxSame: 1, clear: true },                // HP が減った（絶頂のときだけ）
+  statStolen: { synth: 'statStolen', gain: 1.0, spatial: false, maxSame: 2, clear: true },          // 能力を奪われた（戻らない）
+  webShatter: { synth: 'webShatter', gain: 1.0, spatial: false, maxSame: 2 },                       // 自分のウェブのノードが砕けた
+  webAbsorbed: { synth: 'webAbsorbed', gain: 1.0, spatial: false, maxSame: 2 },                     // 自分のウェブのノードを吸い取られた
+  webRewrite: { synth: 'webRewrite', gain: 1.0, spatial: false, maxSame: 2 },                       // 自分のウェブのノードを塗り替えられた
+  enemyWebStep: { synth: 'enemyWebStep', gain: 0.9, spatial: false, maxSame: 2 },                   // 拘束中に、その子のウェブが一つ進んだ
+  statusAfflict: { synth: 'statusAfflict', gain: 0.85, spatial: false, maxSame: 1 },                // 状態異常が付いた
+  itemStolen: { synth: 'itemStolen', gain: 0.9, spatial: true, maxSame: 1 },                         // 持ち物・お金をくすねられた
+  expSoak: { synth: 'expSoak', gain: 0.8, spatial: false, maxSame: 1 },                              // こぼれた経験値が、床にしみこんで消えた
+  enemyWebBloom: { synth: 'enemyWebBloom', gain: 0.95, spatial: false, maxSame: 1 }                // 拘束中に、その子のウェブが大きく育った
 };

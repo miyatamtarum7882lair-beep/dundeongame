@@ -1433,6 +1433,7 @@ export const enemyMethods = {
         case 'statusAdd': {
           const st = STATUSES[ev.id];
           this.emit('log', 'statusAdd', { status: st.name, turns: ev.turns });
+          if (Date.now() - (this.statusSeAt ?? 0) > 1200) { this.statusSeAt = Date.now(); this.emit('se', { id: 'statusAfflict', delay: 0.3, gain: 0.8 }); }   // 2026-12-11：状態異常が付いた音（前は無音。core/lossSynth.js）
           this.fx({ type: 'callout', delay: 0.35, x: hb.x, y: hh.y - 70, text: st.name, color: st.color, size: 22, ...this.debuffAnchor() });
           // 行動を失う状態：拘束中・絶頂中に付いた分は、解放後のターンへ持ち越さない
           if (ev.stun && !this.bound && !this.climax.isClimax()) this.stunTurns += ev.stun;

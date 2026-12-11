@@ -170,6 +170,14 @@ export const weaknessMethods = {
     if (kind !== 'mp' && kind !== 'exp') this.ledgerStat?.(label, Math.round(amount), unitTxt, by);   // 奪われたものの台帳（2026-12-04。combatLossLedger.js）
     this.lossSeq = ((this.lossSeq ?? 0) + 1) % 4;
     this.fx({ type: 'damage', delay: delay + 0.14 * this.lossSeq, x: hb.x + 46, y: this.head(unit ?? hero).y - 6 - 74 * this.lossSeq, text: `${label} -${Math.round(amount)}${unitTxt}`, style: kind, attr, big: true });
+    // 2026-12-11：戻らない能力を奪われた音（core/lossSynth.js の statStolen。能力ごとに壊れ方が違う）。続けて奪われたときは、0.6 秒に 1 回まで
+    if (kind !== 'mp' && kind !== 'exp') {
+      const now = Date.now();
+      if (now - (this.statStolenAt ?? 0) > 600) {
+        this.statStolenAt = now;
+        this.emit('se', { id: 'statStolen', delay: delay + 0.14 * this.lossSeq, params: { kind, k: kind === 'maxMp' ? 0.7 : 0.5 } });
+      }
+    }
   },
 
   weakDrainMul(attr = null, pl = null) {

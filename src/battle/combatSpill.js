@@ -13,7 +13,7 @@
 import { evStepTo, evOutsider } from './girls/girlEvent.js';
 import { RUN_SKILLS_BY_ID } from '../data/runSkills.js';
 import { HERO_WEB } from '../data/heroWeb.js';
-import { heroNodeDef, heroNodeOwned } from './heroWeb.js';
+import { heroNodeDef, heroNodeOwned, heroWebView } from './heroWeb.js';
 import { lineageOf } from '../data/lineages.js';
 import { expNeeded } from './damage.js';
 import { treeFlag, webCfg } from './skillTree.js';
@@ -1058,11 +1058,16 @@ export const spillMethods = {
     return s;
   },
 
-  /** スキルウェブのノードを閉じる（拠点の強化の段を下げる）。戻すための prev を返す。閉じられなければ null */
-  closeHeroNode(id) {
+  /**
+   * スキルウェブのノードを閉じる（拠点の強化の段を下げる）。戻すための prev を返す。閉じられなければ null
+   *   o.mode・o.by（2026-12-11）：左に出る「自分のウェブが無くなった」演出（ui/heroWebLossFx.js）の形と、相手。
+   *   spill こぼれた・absorb 吸われた・rewrite 書き換えられた
+   */
+  closeHeroNode(id, o = {}) {
     const p = this.p;
     const def = heroNodeDef(id);
     if (!def?.ups) return null;
+    const before = heroWebView(p);
     const prev = {};
     p.baseUpgrades ??= {};
     for (const [up, lv] of Object.entries(def.ups)) {
@@ -1071,7 +1076,15 @@ export const spillMethods = {
       p.baseUpgrades[up] = next;
       if (up === 'maxMp') { this.hs.maxMp = Math.max(1, this.hs.maxMp - (prev[up] - next) * this.B.baseUpgradeValues.maxMp); this.hs.mp = Math.min(this.hs.mp, this.hs.maxMp); this.lossPopup?.('maxMp', (prev[up] - next) * this.B.baseUpgradeValues.maxMp, { delay: 0.5 }); }
     }
+    this.heroWebLoss([id], before, o.mode ?? 'spill', o.by ?? null);
     return prev;
+  },
+
+  /** 自分のウェブが無くなった：左の演出へ（by：その子。色と名前） */
+  heroWebLoss(ids, before, mode, by = null) {
+    if (this.save.sandboxBackup) return;
+    const names = ids.map((id) => heroNodeDef(id)?.name ?? (id.startsWith('r:') ? RARE_SKILLS[id.slice(2)]?.name : null)).filter(Boolean);
+    this.emit('heroWebLoss', { ids, before, mode, names, by: by ? { name: by.name, color: this.theme(by)?.main ?? '#ff4fa3', speciesId: by.speciesId } : null });
   },
 
   /** スキルウェブのノードがひとつこぼれる（そのノードは閉じる） */
@@ -1094,7 +1107,9 @@ export const spillMethods = {
     const p = this.p;
     const def = RARE_SKILLS[id];
     const wasEquipped = p.rareEquip === id;
+    const before = heroWebView(p);
     p.rareSkills[id] = false;
+    this.heroWebLoss([`r:${id}`], before, 'spill');
     if (wasEquipped) p.rareEquip = null;
     const s = { x: t.x, y: t.y, kind: 'rare', id, name: def.name, equipped: wasEquipped, born: this.exp.turnCount, seed: Math.random() * 10 };
     this.spills().push(s);
@@ -1187,6 +1202,7 @@ export const spillMethods = {
     if (old.length) {
       this.exp.spills = list.filter((s) => !old.includes(s));
       this.emit('log', 'girlNote', { text: `こぼれ経験値 ${old.length} つが、床にしみこんで消えた` });
+      this.emit('se', { id: 'expSoak', gain: 0.6 + 0.1 * Math.min(4, old.length) });   // 2026-12-11：もう取り戻せない音
       this.exp.refresh?.();
       return this.spillPickTurn();
     }
@@ -1268,11 +1284,13 @@ export const spillMethods = {
     } else if (s.kind === 'rare') {
       this.ledgerItem?.(u, `「${s.name}」`);
       this.spillForget(s);   // 拾われた：もう戻らない（ウェブで開き直す）
+      this.heroWebLoss([`r:${s.id}`], null, 'taken', u);
       this.spillRareTaken(u, s);
       this.girlSocketTake(u, s);   // 奪った力の枠に宿る（2026-11-29）
     } else {
       this.ledgerItem?.(u, `「${s.name}」`);
       this.spillForget(s);   // 拾われた：もう戻らない
+      if (s.kind === 'node') this.heroWebLoss([s.id], null, 'taken', u);
       this.girlSocketTake(u, s);   // 奪った力の枠に宿る（2026-11-29）
       this.gainDrainExperience(u, this.B.rpDrain.expPerLevel * mul, { fromHero: false });
       this.treeGain(u, scalePts(C.pick.webPoints, mul), u);

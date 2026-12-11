@@ -21,6 +21,9 @@ export class DensityGauge {
     this.flash = 0;
     this.bubbles = [];
     this.pops = [];
+    this.surge = 0;        // 濃くなった瞬間：管がふくらみ、外側に光の輪（2026-12-11）
+    this.band = null;      // 増えた分：液の、前の高さから今の高さまでが光る { from, to, t }
+    this.sparks = [];      // 液面から、管の外へはじけるハート
   }
 
   /** combat の 'expDensity' イベント */
@@ -36,6 +39,15 @@ export class DensityGauge {
     }
     if (!(gain > 0)) return;
     this.flash = Math.min(1, this.flash + Math.min(1, gain / 8));
+    this.surge = Math.min(1, this.surge + 0.65 + Math.min(0.35, gain / 10));   // 小さく濃くなっても、はっきり分かるように
+    if (total != null) this.band = { from: this.band && this.band.t < 0.6 ? Math.min(this.band.from, total - gain) : total - gain, to: total, t: 0 };
+    const ns = Math.min(10, 3 + Math.floor(gain / 1.5));
+    for (let i = 0; i < ns; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
+      const v = 50 + Math.random() * 70;
+      this.sparks.push({ vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: 0.7 + Math.random() * 0.5, s: 3 + Math.random() * 3, gold: Math.random() < 0.35 });
+    }
+    if (this.sparks.length > 40) this.sparks.splice(0, this.sparks.length - 40);
     const n = Math.min(6, 1 + Math.floor(gain / 2));
     for (let i = 0; i < n; i++) this.bubbles.push({ x: Math.random(), y: 1, v: 0.35 + Math.random() * 0.4, s: 3 + Math.random() * 3, t: 0 });
     if (gain >= 1) this.pops.push({ text: `+${Math.round(gain)}`, t: 0, color: '#ffd36b' });
@@ -49,6 +61,10 @@ export class DensityGauge {
     this.flash = Math.max(0, this.flash - dt * 1.6);
     for (const b of this.bubbles) { b.t += dt; b.y -= b.v * dt; }
     this.bubbles = this.bubbles.filter((b) => b.y > 0 && b.t < 3);
+    this.surge = Math.max(0, this.surge - dt * 1.0);
+    if (this.band) { this.band.t += dt; if (this.band.t > 1.4) this.band = null; }
+    for (const s of this.sparks) { s.t += dt; s.vy += 120 * dt; }
+    this.sparks = this.sparks.filter((s) => s.t < s.life);
     for (const p of this.pops) p.t += dt;
     this.pops = this.pops.filter((p) => p.t < 1.2).slice(-4);
   }
@@ -70,6 +86,13 @@ export class DensityGauge {
     const mul = 1 + v * D.expPer;
     const charging = mpRatio <= D.mpAt;
     g.save();
+    // 濃くなった瞬間：管が、ぷくっとふくらむ（中心を支点に。すぐ戻る）
+    const swell = 1 + 0.12 * this.surge * this.surge;
+    if (swell > 1.001) {
+      g.translate(tx + tubeW / 2, ty + tubeH / 2);
+      g.scale(swell, 1 + (swell - 1) * 0.4);
+      g.translate(-(tx + tubeW / 2), -(ty + tubeH / 2));
+    }
     // 管
     g.fillStyle = 'rgba(0,0,0,0.55)';
     g.beginPath();
@@ -106,6 +129,24 @@ export class DensityGauge {
     g.lineTo(inner.x + inner.w, inner.y + inner.h);
     g.closePath();
     g.fill();
+    // 増えた分：前の液面から、いまの液面までが白く光って、ゆっくり液の色に戻る
+    if (this.band) {
+      const bl = (val) => (Math.floor(val / D.layer) < layer ? 0 : (val % D.layer) / D.layer);
+      const f0 = bl(Math.max(0, this.band.from));
+      const f1 = Math.floor(this.band.to / D.layer) > layer ? 1 : bl(this.band.to);
+      const top = Math.min(f1, frac);
+      if (top > f0) {
+        const u = this.band.t / 1.4;
+        g.globalAlpha = (1 - u) * 0.85;
+        const gb = g.createLinearGradient(inner.x, 0, inner.x + inner.w, 0);
+        gb.addColorStop(0, '#fff6c8');
+        gb.addColorStop(0.5, '#ffffff');
+        gb.addColorStop(1, '#ffd36b');
+        g.fillStyle = gb;
+        g.fillRect(inner.x, inner.y + inner.h * (1 - top), inner.w, inner.h * (top - f0));
+        g.globalAlpha = 1;
+      }
+    }
     // ハートの泡
     g.fillStyle = '#fff3fa';
     for (const b of this.bubbles) {
@@ -122,6 +163,30 @@ export class DensityGauge {
     g.roundRect(tx, ty, tubeW, tubeH, 10);
     g.stroke();
     g.shadowBlur = 0;
+    if (this.surge > 0.02) {
+      const k = this.surge;
+      const pad = 3 + 9 * (1 - k);
+      g.globalAlpha = k;
+      g.strokeStyle = '#ff6fb5';
+      g.lineWidth = 2;
+      g.shadowColor = '#ff4fa3';
+      g.shadowBlur = 14;
+      g.beginPath();
+      g.roundRect(tx - pad, ty - pad, tubeW + pad * 2, tubeH + pad * 2, 10 + pad);
+      g.stroke();
+      g.shadowBlur = 0;
+      g.globalAlpha = 1;
+    }
+    {
+      const sy = inner.y + inner.h - fh;
+      for (const s of this.sparks) {
+        const u = s.t / s.life;
+        g.globalAlpha = Math.max(0, 1 - u);
+        g.fillStyle = s.gold ? '#ffd36b' : '#ff6fb5';
+        heart(g, tx + tubeW / 2 + s.vx * s.t, sy + s.vy * s.t, s.s * (1 + 0.4 * (1 - u)));
+      }
+      g.globalAlpha = 1;
+    }
     // 名前（2026-12-09）：何のゲージか分かるように、管の上に小さく
     g.textAlign = 'left';
     g.textBaseline = 'bottom';

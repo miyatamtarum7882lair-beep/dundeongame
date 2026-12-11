@@ -18,6 +18,7 @@ export class BoundCharmView {
     this.wanted = new Set();
     this.expPopups = [];
     this.skillShows = [];   // 拘束中に使われた技（その子の絵の上に出す）
+    this.webShows = [];     // 拘束中に進んだ、その子のスキルウェブ（2026-12-11。ui/webMini.js）
     this.press = 0;        // 自分から押し付けている度合い（0〜1、なめらかに）
     this.pressKick = 0;    // パルスの瞬間の「ぎゅっ」
     this.hits = [];        // 触れられるチャームポイントの当たり判定 { unit, x, y, w, h }
@@ -113,6 +114,46 @@ export class BoundCharmView {
     this.skillShows = this.skillShows.filter((x) => x.unit !== unit);
     this.skillShows.push({ unit, title, sub, color, kind, age: 0, life: 2.6, font: fontFamily });
     return true;
+  }
+
+  /**
+   * 拘束中に、その子のスキルウェブが進んだ（2026-12-11）：拘束している側に、小さなウェブ（ui/webMini.js）を出す。
+   *   チャームポイントの絵があれば、その絵の外側の上の角。絵が無くても（立ち絵の無い子・設定で切っている）、その子のいる側（左・右）に出す。
+   *   make：{ create() → mini | null, merge(mini) }。出せたら true（呼んだ側は、出せなければ右上の知らせに回す）
+   */
+  addWebShow(unit, make) {
+    const cur = this.webShows.find((x) => x.unit === unit);
+    if (cur && !cur.mini.done) return Boolean(make.merge(cur.mini));
+    const mini = make.create();
+    if (!mini) return false;
+    // 絵が無いときは、画面で見えている側（主人公の左にいれば左）。背中・正面から抱きついている子も、少しでもずれていれば、その側
+    const hero = this.getHero?.();
+    const side = this.entries.get(unit)?.side ?? (hero && unit.tx < hero.tx ? 'left' : 'right');
+    this.webShows = this.webShows.filter((x) => x.unit !== unit);
+    this.webShows.push({ unit, mini, side });
+    return true;
+  }
+
+  /**
+   * 小さなウェブを描く。base：その子のチャームポイントの絵（無ければ null）
+   *   絵がある：左右の子は絵の外側の上・正面と背中の子は絵の右上。無い：主人公の左右（正面・背中の子は右）。左の HUD（濃さの管）には重ねない
+   */
+  drawWebShow(g, w, base) {
+    const R = 74;
+    let x;
+    let y;
+    if (base) {
+      const out = w.side === 'left' ? 0.2 : w.side === 'right' ? 0.8 : 0.86;
+      x = base.x + base.size * out;
+      y = base.y + base.size * 0.22;
+    } else {
+      const anchor = this.getAnchor?.() ?? { x: this.cfg.anchorX, y: this.cfg.anchorY };
+      x = anchor.x + (w.side === 'left' ? -300 : 300);
+      y = anchor.y - 110;
+    }
+    x = Math.max(210 + R, Math.min(1280 - R - 24, x));
+    y = Math.max(R + 96, Math.min(720 - R - 40, y));   // 上は、レベルの丸・経験値の枠に重ねない
+    w.mini.draw(g, x, y, R);
   }
 
   drawSkillShow(g, sh, base) {
@@ -297,6 +338,7 @@ export class BoundCharmView {
     this.wanted = new Set();
     this.entries.clear();
     this.skillShows = [];
+    this.webShows = [];
     this.hits = [];
     this.hover = null;
     this.expPopups = [];
@@ -327,6 +369,8 @@ export class BoundCharmView {
     if (this.spillDrops.length > 260) this.spillDrops.splice(0, this.spillDrops.length - 260);
     for (const x of this.skillShows) x.age += dt;
     this.skillShows = this.skillShows.filter((x) => x.age < x.life);
+    for (const w of this.webShows) w.mini.update(dt);
+    this.webShows = this.webShows.filter((w) => !w.mini.done);
     for (const e of this.entries.values()) {
       e.age += dt;
       e.drainBeat = Math.max(0, (e.drainBeat ?? 0) - dt * 2.5);
@@ -339,6 +383,8 @@ export class BoundCharmView {
 
   draw(g) {
     this.hits = [];
+    // チャームポイントの絵が無い子のウェブ（2026-12-11）：その子のいる側に
+    for (const w of this.webShows) if (!this.entries.has(w.unit)) this.drawWebShow(g, w, null);
     if (this.entries.size === 0) return;
     const anchor = this.getAnchor?.() ?? { x: this.cfg.anchorX, y: this.cfg.anchorY };
     const place = {
@@ -448,6 +494,8 @@ export class BoundCharmView {
       if (sk > 0) this.drawSpillFront(g, { x: base.x + base.size / 2, y: base.y + base.size / 2 }, base.size, sk);
       const show = this.skillShows.find((x) => x.unit === e.unit);
       if (show) this.drawSkillShow(g, show, base);
+      const web = this.webShows.find((w) => w.unit === e.unit);
+      if (web) this.drawWebShow(g, web, base);
       for (const popup of this.expPopups) {
         if (popup.unit !== e.unit) continue;
         const st = popup.style;

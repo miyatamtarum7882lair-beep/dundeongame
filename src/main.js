@@ -73,6 +73,10 @@ import { drawMinimap } from './ui/minimap.js';
 import { WEAPON_BUTTON, drawExploreHud } from './ui/exploreHud.js';
 import { initPortraitLoader } from './ui/portraitLoader.js';
 import { BoundCharmView } from './ui/boundCharmView.js';
+import { createWebMini } from './ui/webMini.js';
+import { HeroWebLossFx } from './ui/heroWebLossFx.js';
+import { HudBarFx } from './ui/hudBarFx.js';
+import { LossAudio } from './ui/lossAudio.js';
 import { createCharmArt } from './ui/charmArt.js';
 import { createNpcTurnBanner } from './ui/npcTurnBanner.js';
 import { createSpriteClear } from './ui/spriteClear.js';
@@ -752,7 +756,9 @@ combat.on('selfPressPulse', () => boundCharm.kick());
 combat.on('spillBindBurst', ({ n = 1 }) => boundCharm.spillBurst(n));   // こぼれ拘束：真ん中の絵から、噴き出す（2026-11-29）
 // 経験値の濃さ（画面の左側。上限なし）
 const densityGauge = new DensityGauge(B);
-combat.on('expDensity', (ev) => densityGauge.onChange(ev));
+// 2026-12-11：失うときの音（我慢の段・削れ・HP・濃さ。ui/lossAudio.js）
+const lossAudio = new LossAudio({ B, playSE: (id, o) => audio.playSE(id, o) });
+combat.on('expDensity', (ev) => { densityGauge.onChange(ev); lossAudio.onDensity(ev, { live: !exploration.base && !clock.paused }); });
 // 拘束中に使われた技：その子のチャームポイントの絵の上に出す
 combat.on('boundSkillShow', ({ unit, title, sub, color, kind }) => {
   boundCharm.addSkillShow(unit, { title, sub, color, kind }, B.ui.fontFamily);
@@ -872,7 +878,21 @@ combat.on('uniteWhisper', ({ sec }) => {
 combat.on('learning', (events) => announceLearning(events));
 // スキルウェブが進んだ：右上に、その子のウェブを小さく出して、開いたノードを 1 つずつ光らせる（2026-12-09）
 const webToast = createWebProgressToast({ save, B, playSE: (id, o) => audio.playSE(id, o), fontFamily: B.ui.fontFamily });
-combat.on('webProgress', (info) => webToast.push(info));
+// 2026-12-11：拘束している子のウェブが進んだときは、右上ではなく、その子の絵の横（拘束している側）に出す
+combat.on('webProgress', (info) => {
+  const binder = combat.bound?.binders?.find((b) => b.unit?.speciesId === info.speciesId)?.unit;
+  const make = {
+    create: () => createWebMini({ p: save.persistent, B, speciesId: info.speciesId, before: info.before, after: info.after, rank: info.rank, playSE: (id, o) => audio.playSE(id, o), font: B.ui.fontFamily }),
+    merge: (mini) => { mini.merge({ after: info.after, rank: info.rank }); return true; }
+  };
+  if (binder && boundCharm.addWebShow(binder, make)) return;
+  webToast.push(info);
+});
+// 2026-12-11：自分のスキルウェブのノードが無くなった（こぼれた・吸われた・拾われた・書き換えられた）：左に、そのノードのまわりを拡大して見せる
+const heroWebLoss = new HeroWebLossFx({ getP: () => save.persistent, font: B.ui.fontFamily, playSE: (id, o) => audio.playSE(id, o) });
+combat.on('heroWebLoss', (info) => heroWebLoss.push(info));
+// 2026-12-11：HP・我慢のバーが減ったときの演出（なごり・ふちの光・欠片・「-N」）
+const hudBarFx = new HudBarFx();
 // 台詞の順番を作るための、少し遅れた処理
 combat.on('later', ({ sec, fn }) => later(sec, fn));
 combat.on('defeatRecap', (info) => {
@@ -1503,6 +1523,9 @@ function showWebRecapIfAny() {
   save.currentRun.webStart = null;
   scheduleSave(save);
   webToast.clear();
+  heroWebLoss.clear();
+  hudBarFx.reset();
+  lossAudio.reset();
   const title = runEndTitle ?? '冒険の終わり';
   runEndTitle = null;
   clock.pause('webRecap');
@@ -2571,6 +2594,9 @@ function render() {
   aim.draw(gHires);   // 攻撃準備：当たるマス・だれがどこにいるか（HUD の下・演出の上）
   if (save.settings.showMinimap) drawMinimap(gHires, exploration, B);
   drawExploreHud(gHires, exploration, B, { shiftY: Math.max(0, hud.bottom + 14 - B.corruptionUi.y) });   // 左上の枠（付けられ物など）が多いと、下へ
+  hudBarFx.update(clock.realDtSec, save.currentRun?.hero, { limit: Boolean(combat.limitOn?.()) && !exploration.base });
+  hudBarFx.draw(gHires, B.ui.fontFamily);
+  lossAudio.update(clock.realDtSec, save.currentRun?.hero, { live: !exploration.base && !clock.paused });
   // 拘束中と、技名の帯（必殺技など）が出ている間は、レベルをいちばん上に描く（下）。帯や暗幕に隠れないように
   const levelOnTop = Boolean(combat.bound) || Boolean(skillHud.banner);
   if (!levelOnTop) levelHud.draw(gHires, combat.hs, B.ui.fontFamily);
@@ -2586,6 +2612,8 @@ function render() {
   withHudScale(gHires, hudK, 16, gaugeY, () => densityGauge.draw(gHires, { x: 16, y: gaugeY, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily }));
   if (!titleActive) withHudScale(gHires, hudK, 16, gaugeY, () => drawDensityDanger(gHires, { width: B.render.logicalWidth, height: B.render.logicalHeight, density: combat.expDensity(), time: clock.time, B, gaugeX: 16, gaugeY: gaugeY + 160, font: B.ui.fontFamily, bound: Boolean(combat.bound) }));
   crest.draw(gHires, B.ui.fontFamily, { y: crestY });
+  heroWebLoss.update(clock.realDtSec);
+  heroWebLoss.draw(gHires, { x: 140, y: Math.max(150, gaugeY - 40) });   // 経験値の濃さの管の右（主人公より左）
   offscreenCues.draw(gHires);   // 画面の外の気配（2026-11-29。左上・右上の HUD に隠れないように、その上）
   npcTurnBanner.draw(gHires);   // NPC が捕まっている：あなたの番（2026-12-04）
   skillHud.drawBanner(gHires);

@@ -29,7 +29,7 @@ export function absorbNode(c, e) {
   const nodes = ownedHeroNodes(c.p);
   if (!nodes.length) return false;
   const id = nodes[Math.floor(Math.random() * nodes.length)];
-  const prev = c.closeHeroNode(id);
+  const prev = c.closeHeroNode(id, { mode: 'absorb', by: e });
   if (!prev) return false;
   const name = heroNodeDef(id)?.name ?? id;
   e.gooNodes.push({ id, name, prev });
