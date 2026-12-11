@@ -33,6 +33,10 @@ export const STAGE2_STAGES = {
   allyBustAsk: { name: 'おっぱいの誘惑' },
   allyMassageAsk: { name: '黒チャイナのマッサージ' },
   allyHomeAsk: { name: 'もう、帰りましょう？' },
+  allyTeaAsk: { name: 'メイドのお茶会' },   // エロ味方の技（2026-12-11）
+  allyDareAsk: { name: 'ギャルのゲーム' },
+  allySparAsk: { name: 'おねえさんの稽古' },
+  allyReleaseAsk: { name: 'こっそり出しちゃお' },
   chargeAsk: { name: '溜めの最中のささやき' },   // 2026-12-08（combatHeroFinisher.js）   // 2026-12-08（combatMilk.js）
   dealAsk: { name: '寸止め中の、おねだり' },   // 堕ちた仲間の献上を見せつけられる（2026-12-05）   // 仲間が捕まった瞬間の誘い（2026-12-03）
   // ---- ねこみみメイド ----

@@ -146,7 +146,7 @@ export const defeatMethods = {
 
     // 拘束していた子がいれば：もう一度抱きすくめられ、絶頂が終わるまで吸われ続ける
     //   まわりにいたほかの子（拘束の技を持つ子）も、群がってきて拘束に加わる（拘束していた子がいなくても）
-    const joiners = H.bindShow ? present.filter((u) => !binderUnits.includes(u) && u.decoyOf == null && ENEMIES_BY_ID[u.speciesId]?.bindSkills?.length) : [];
+    const joiners = H.bindShow ? present.filter((u) => !binderUnits.includes(u) && u.decoyOf == null && !u.npcHold && ENEMIES_BY_ID[u.speciesId]?.bindSkills?.length) : [];
     const showUnits = H.bindShow ? [...binderUnits, ...joiners].slice(0, B.bound.maxBinders) : [];
     // 暗転と、勝ち誇る声
     this.fx({ type: 'wash', color: '#3a0030', alpha: 0.45, mode: 'full', life: showUnits.length ? 2.4 : H.firstWaveSec + H.waves * H.waveGapSec + H.tailSec + 0.6, inSec: 0.4 });

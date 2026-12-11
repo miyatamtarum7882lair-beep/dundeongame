@@ -13,6 +13,7 @@ import { HERO_SKILL_SYNTH } from './heroSkillSynth.js';
 import { GIRL_MOTIF_SYNTH } from './girlMotifSynth.js';
 import { LOSS_SYNTH } from './lossSynth.js';
 import { UI_SYNTH } from './uiSynth.js';
+import { ALLY_SYNTH } from './allySynth.js';
 import { KISS_SE } from '../data/kissSounds.js';
 import { buildSeMaster, makeStereoNoise } from './seMaster.js';
 import { buildGrainBank } from './grainBank.js';
@@ -276,7 +277,8 @@ export const SYNTH = {
   ...VISCERAL_SYNTH,      // 2026-12-02：生々しい音（本物の録音の粒・喉・息。core/visceralSynth.js）
   ...GIRL_MOTIF_SYNTH,    // 2026-12-07：耳に刻まれる合図（捕まえた・笑い）・仲間の危機・誘惑して狩る（core/girlMotifSynth.js）
   ...LOSS_SYNTH,          // 2026-12-11：主人公が失うときの音（我慢・濃さ・HP・能力・ウェブ。core/lossSynth.js）
-  ...UI_SYNTH             // 2026-12-11：画面の音（閉じる・タブ・行・数・選んだ・階に着いた。core/uiSynth.js）
+  ...UI_SYNTH,            // 2026-12-11：画面の音（閉じる・タブ・行・数・選んだ・階に着いた。core/uiSynth.js）
+  ...ALLY_SYNTH           // エロ味方の技の音（2026-12-11。core/allySynth.js）
 };
 
 function createNoiseBuffer(ctx) {

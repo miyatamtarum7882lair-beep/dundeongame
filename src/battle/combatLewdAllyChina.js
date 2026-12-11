@@ -142,8 +142,9 @@ export const lewdChinaMethods = {
     this.fx({ type: 'callout', delay: 0.5, x: ab.x, y: this.head(a).y - 30, text: 'はいはい笑', color: C().glow, size: 16, life: 1.2, rise: 8 });
     this.emit('se', { id: 'insultGiggle', delay: 0.5, tx: a.tx, ty: a.ty, gain: 0.7, ally: true });
     this.later(0.9, () => { if (this.exp.units.includes(a)) this.lewdSay(a, key ?? (relax >= 3 ? 'tauntRelax' : 'taunt')); });
+    const rl = fx.tauntRelax ? this.lewdStackAdd('chinaAlly', fx.tauntRelax) : 0;   // ウェブ「ざぁこ♡」
     this.lewdWebPoint(a, { tease: 1 });
-    this.emit('log', 'girlNote', { text: `${C().name}に、雑にからかわれた（我慢 -${r.mp}）` });
+    this.emit('log', 'girlNote', { text: `${C().name}に、雑にからかわれた（我慢 -${r.mp}${rl ? `・ほぐれ +${rl}` : ''}）` });
   },
 
   /** 拘束から抜けた（combatBind.escapeBound から） */

@@ -2,7 +2,7 @@
 // エロ味方（2026-12-10。data/lewdAllies.js）：拠点で話しかけた画面（子ごと）。
 //   左に立ち絵・右に選べること（連れていく／置いていく・一枚絵とチャームポイント・ウェブ・拠点の浸食）・下に台詞の窓
 //   はじめて会ったときは、自己紹介（いなくなった仲間の場所に現れる）
-import { LEWD_ALLIES, LEWD_WEBS, ALLY_AFFINITY, lewdAllyState, lewdStageOf, invasionOf, INVASION } from '../data/lewdAllies.js';
+import { LEWD_ALLIES, LEWD_WEBS, LEWD_TECHS, LEWD_RELEASE, LEWD_GESTURES, TECH_BRANCH, ALLY_AFFINITY, lewdAllyState, lewdStageOf, lewdWebOpen, invasionOf, INVASION } from '../data/lewdAllies.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { STAGES } from '../data/stages.js';
 import { figureOf, choiceCard } from './companionView.js';
@@ -73,7 +73,7 @@ export function openLewdAllyTalk({ id, B, save, playSE = () => {}, onPortrait = 
     sub.textContent = '';
     badge.textContent = st.join ? '♥ 次の冒険に、ついてくる' : '次の冒険には、ついてこない';
     Object.assign(badge.style, st.join ? { color: '#2a0d24', background: C.ring } : { color: '#d8c8e0', background: 'rgba(255,255,255,.08)' });
-    stats.textContent = `ついてきた冒険 ${st.runs} 回・誘惑された ${st.teases} 回`;
+    stats.textContent = `ついてきた冒険 ${st.runs} 回・誘惑された ${st.teases} 回${st.photos ? `・撮られた写真 ${st.photos} 枚` : ''}`;
     let d = 0;
     const add = (...a) => { acts.append(choiceCard(...a.slice(0, 4), { ...(a[4] ?? {}), delay: (d += 0.05) })); };
     if (st.join) {
@@ -83,12 +83,18 @@ export function openLewdAllyTalk({ id, B, save, playSE = () => {}, onPortrait = 
     }
     add('✎', '一枚絵・チャームポイントを設定する', '一枚絵を選ぶと、胸を当てたとき・ささやいたときに、その部位が浮かぶ', () => { finish(); onPortrait?.(); }, { color: '#ffd36b', disabled: !onPortrait });
     add('✿', `${C.name}のウェブを見る`, 'そばで誘惑するたびに育つ（冒険をまたいで残る）。育つほど、連れていく損が大きくなる', () => showWeb(), { color: '#ff9fd0' });
+    add('❦', `${C.name}の技を見る`, 'そばで勝手に仕掛けてくる技と、選択肢で聞いてくる技（ウェブの 4 本目で強くなる）', () => showTechs(), { color: '#ffc0e0' });
     add('❀', 'なかよしの子・拠点の浸食を見る', 'ステージごとの、相性のいい子（組み合わせ技）と、野営地がどこまで彼女たちのものになったか', () => showInvasion(), { color: '#ffb0d8' });
   }
 
   function showWeb() {
     sub.textContent = '';
     sub.append(webPanel(B, id, st));
+    sub.scrollIntoView?.({ block: 'nearest' });
+  }
+  function showTechs() {
+    sub.textContent = '';
+    sub.append(techPanel(B, save.persistent, id));
     sub.scrollIntoView?.({ block: 'nearest' });
   }
   function showInvasion() {
@@ -101,7 +107,8 @@ export function openLewdAllyTalk({ id, B, save, playSE = () => {}, onPortrait = 
     st.met = true;
     onChange?.();
     sayAll(C.lines.appear);
-  } else say(afterRun ? 'afterRun' : 'greet');
+  } else if (!afterRun && C.lines.greetDeep?.length && lewdWebOpen(save.persistent, id, B).length >= (B.lewdAllies?.tech?.deepAt ?? 10) && Math.random() < 0.5) say('greetDeep');
+  else say(afterRun ? 'afterRun' : 'greet');
   render();
 
   let done = false;
@@ -131,10 +138,10 @@ export function openLewdAllyTalk({ id, B, save, playSE = () => {}, onPortrait = 
 export function webPanel(B, id, st) {
   const C = LEWD_ALLIES[id];
   const LEWD_WEB = LEWD_WEBS[id];
-  const need = B.lewdAllies?.webNeed ?? [3, 5, 8, 12];
+  const need = B.lewdAllies?.webNeed ?? [3, 5, 8, 12, 16];
   const box = el('div', '', { width: '100%', display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px', paddingTop: '10px', borderTop: '1px solid rgba(255,255,255,.1)' });
   box.append(el('div', `――勇者くんのそばで、育ったもの（誘惑 ${st.teases} 回）`, { fontSize: '13px', color: C.color, textAlign: 'center' }));
-  const cols = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' });
+  const cols = el('div', '', { display: 'grid', gridTemplateColumns: `repeat(${LEWD_WEB.branches.length >= 4 ? 2 : LEWD_WEB.branches.length}, 1fr)`, gap: '8px' });
   for (const b of LEWD_WEB.branches) {
     const pts = st.web?.pts?.[b] ?? 0;
     const open = lewdStageOf(pts, need);
@@ -154,8 +161,27 @@ export function webPanel(B, id, st) {
   box.append(cols);
   const core = st.web?.core;
   const coreBox = el('div', '', { padding: '6px 10px', borderRadius: '10px', textAlign: 'center', border: `1px solid ${core ? '#ffd36b' : 'rgba(255,255,255,.1)'}`, opacity: core ? '1' : '0.45', background: core ? 'rgba(255,211,107,.12)' : 'transparent' });
-  coreBox.append(el('div', `${core ? '★' : '☆'} ${LEWD_WEB.core.name}`, { fontSize: '14px', color: core ? '#ffd36b' : '#c8b8d0' }), el('div', `${LEWD_WEB.core.desc}（3 本とも伸びきると開く）`, { fontSize: '11px', color: '#b8a8c0' }));
+  coreBox.append(el('div', `${core ? '★' : '☆'} ${LEWD_WEB.core.name}`, { fontSize: '14px', color: core ? '#ffd36b' : '#c8b8d0' }), el('div', `${LEWD_WEB.core.desc}（${LEWD_WEB.branches.length} 本とも伸びきると開く）`, { fontSize: '11px', color: '#b8a8c0' }));
   box.append(coreBox);
+  return box;
+}
+
+/** その子の技（2026-12-11。data/lewdAllies.js の LEWD_TECHS）：4 本目の枝の開き具合も */
+export function techPanel(B, p, id) {
+  const C = LEWD_ALLIES[id];
+  const W = LEWD_WEBS[id];
+  const b = TECH_BRANCH[id];
+  const open = lewdStageOf(p?.lewdAllies?.[id]?.web?.pts?.[b] ?? 0, B.lewdAllies?.webNeed ?? [3, 5, 8, 12, 16]);
+  const box = el('div', '', { width: '100%', display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px', paddingTop: '10px', borderTop: '1px solid rgba(255,255,255,.1)' });
+  box.append(el('div', `――${C.name}の技（ウェブ「${W.labels[b]}」${open}/${W[b].length} 段で強くなる）`, { fontSize: '13px', color: C.color, textAlign: 'center' }));
+  for (const t of [...(LEWD_TECHS[id] ?? []), LEWD_RELEASE]) {
+    const card = el('div', '', { padding: '6px 10px', borderRadius: '8px', border: `1px solid ${C.ring}66`, background: 'rgba(255,79,163,.08)' });
+    card.append(el('div', `${t.ask ? '❔' : '♥'} ${t.name}${t.ask ? '（選択肢で聞いてくる）' : ''}`, { fontSize: '13px', color: '#ffd6ec' }), el('div', t.desc, { fontSize: '11px', color: '#b8a8c0', lineHeight: '1.5' }));
+    box.append(card);
+  }
+  const gs = (LEWD_GESTURES[id] ?? []).map((g) => g.text).join('　');
+  if (gs) box.append(el('div', `しぐさ（歩いているとき）：${gs}`, { fontSize: '11px', color: '#b8a8c0', textAlign: 'center' }));
+  box.append(el('div', '連れていくだけ損：どの技も、受けても断っても、主人公の得にはならない', { fontSize: '11px', color: '#b8a8c0', textAlign: 'center' }));
   return box;
 }
 

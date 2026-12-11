@@ -108,12 +108,12 @@ export const lewdGyaruMethods = {
     }
     if (tier === 2) {   // 全身びんかん：しばらく、吸われる量 ×hotMul
       const run = this.save.currentRun;
-      run.senseHotUntil = (this.exp.turnCount ?? 0) + (G.hotTurns ?? 3);
+      run.senseHotUntil = (this.exp.turnCount ?? 0) + (G.hotTurns ?? 3) + (fx.hotAdd ?? 0);
       this.addDensity?.(G.hotDensity ?? 20);
       this.fx({ type: 'wash', color: col.ring, alpha: 0.24, mode: 'edge', life: 1.6, inSec: 0.1 });
       this.fx({ type: 'speedLines', delay: 0.2, x: hb.x, y: hb.y, color: col.ring, count: 40, alpha: 0.35 });
       this.later(1.2, () => { if (this.exp.units.includes(a)) this.lewdSay(a, 'senseHot'); });
-      extra += `・全身びんかん（${G.hotTurns ?? 3} ターン、吸われる量 ×${G.hotMul ?? 1.3}）`;
+      extra += `・全身びんかん（${(G.hotTurns ?? 3) + (fx.hotAdd ?? 0)} ターン、吸われる量 ×${G.hotMul ?? 1.3}）`;
     }
     const mul = this.lewdDrainMul();
     this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: hy - 118, text: `敏感 ${this.lewdStacks().sense}・吸われる量 ×${mul.toFixed(2)}`, color: col.ring, size: 17, life: 1.8, rise: 8 });

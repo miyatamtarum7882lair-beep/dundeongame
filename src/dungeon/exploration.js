@@ -3357,6 +3357,7 @@ export class Exploration extends Emitter {
   settleRunParty() {
     const c = this.combat;
     if (!c || c.pendingSettle) return;
+    c.companionsTakenAtEnd?.();   // 捕まったまま・連れ去られる途中の仲間は、戻らない（2026-12-11）
     const lewdWent = c.lewdAllySettle?.() ?? [];
     const settle = c.companionsSettle?.() ?? { lost: [], went: [] };
     c.pendingSettle = { lewdWent, settle };

@@ -122,3 +122,39 @@ const start = (save) => heroStartLevel(save.persistent, B);
 }
 
 console.log('test-return-base: ok');
+
+// 仲間が捕まっている（さらわれかけ）ときに、あきらめた（2026-12-11）：吸っている子は主人公のほうへ来ず、仲間は捕まったまま。冒険が終わると、もういない
+{
+  const mk = () => {
+    const save = createDefaultSave();
+    save.currentRun.stageId = 'dungeon';
+    for (const id of ['priest', 'mage', 'monk']) save.persistent.companions[id].join = true;
+    freshDreamHero(save, { enter: true });
+    const exp = new Exploration(B, save);
+    const c = exp.combat;
+    c.companionsStartRun();
+    exp.startFloor(1);
+    c.later = (_s, fn) => fn();
+    return { save, exp, c };
+  };
+  const { save, exp, c } = mk();
+  const m = exp.units.find((u) => u.adv?.companion === 'mage');
+  const p = exp.freeNear(m.tx, m.ty);
+  const e = exp.spawnEnemy('kissDevil', p.x, p.y, 30);
+  c.adventurerBind(e, m, { force: true });
+  assert.ok(m.adv.binders.includes(e), '魔法使いちゃんが捕まった');
+  assert.ok(c.giveUp(), 'あきらめた');
+  assert.ok(!c.bound.binders.some((b) => b.unit === e), '仲間を吸っている子は、主人公のほうへ来ない');
+  assert.ok(m.adv.binders.includes(e), '仲間は、捕まったまま');
+  exp.settleRunParty();
+  const lost = Object.fromEntries(Object.entries(save.persistent.companions).map(([k, v]) => [k, Boolean(v.lost)]));
+  assert.deepEqual(lost, { priest: false, mage: true, monk: false }, '捕まったままの仲間は、拠点に戻らない');
+  // 連れ去られる途中（Lv1 で果てた直後）でも、戻らない
+  const t = mk();
+  const m2 = t.exp.units.find((u) => u.adv?.companion === 'monk');
+  m2.adv.abducting = true;
+  t.exp.settleRunParty();
+  assert.equal(t.save.persistent.companions.monk.lost, true, '連れ去られる途中の仲間も、戻らない');
+  assert.equal(t.save.persistent.companions.priest.lost, false);
+}
+console.log('return-base (abducted give-up): ok');

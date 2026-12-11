@@ -216,6 +216,7 @@ export const climaxMethods = {
     const { B } = this;
     const bound = this.bound;
     if (!bound) {
+      if (this.lewdReleaseSecond?.({ drainMult, progress })) return;   // エロ味方の「こっそり出しちゃお」（combatLewdAllyTech.js）
       this.soloClimaxSecond({ drainMult, progress });   // 技で果てた（その子のシーン）
       return;
     }
@@ -314,6 +315,7 @@ export const climaxMethods = {
       this.overwriteMark?.();   // 思い出の上書き（2026-12-05。combatTease.js）
     }
     if (name === 'climaxEnd') {
+      this.lewdReleaseEnd?.();   // こっそり出しちゃお：ウェブに点（combatLewdAllyTech.js）
       this.later?.(0.6, () => this.gearClimaxEnd?.());
       { const site = this.siteClimax; this.siteClimax = null; if (site) this.later?.(0.5, () => this.siteClimaxEnd?.(site)); }   // 泉・祭壇の中で果てた：出した分を、その場所へ（2026-12-09）
       this.later?.(1.6, () => this.nurseOnClimaxEnd?.());   // 介抱の罠（2026-12-07。combatHunt.js）

@@ -1,6 +1,13 @@
 // File: src/data/seTable.js
 // synth は audio.js の合成音の名前。assets/se/<ID>.ogg などを置くと、そちらが優先される。
 export const SE_TABLE = {
+  // エロ味方の技（2026-12-11。core/allySynth.js・battle/combatLewdAllyTech.js）：自撮り・お茶・じゃんけん・足払い・気の流れ・ハート目
+  selfieShutter: { synth: 'selfieShutter', gain: 0.9, spatial: true },
+  teaPour: { synth: 'teaPour', gain: 0.8, spatial: true },
+  dareJanken: { synth: 'dareJanken', gain: 0.8, spatial: true },
+  sweepTrip: { synth: 'sweepTrip', gain: 0.9, spatial: true },
+  qiFlow: { synth: 'qiFlow', gain: 0.85, spatial: true },
+  heartEyeSpell: { synth: 'heartEyeSpell', gain: 0.85, spatial: true },
   // 画面の音（2026-12-11。core/uiSynth.js）：閉じる・タブ・できない・行が出る・数が増える・選んだ・階に着いた・階段・確かめる・開いた
   uiClose: { synth: 'uiClose', gain: 0.7, spatial: false, clear: true },
   uiTab: { synth: 'uiTab', gain: 0.7, spatial: false, clear: true },

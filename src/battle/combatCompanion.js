@@ -405,6 +405,28 @@ export const companionMethods = {
     this.emit('persist');
   },
 
+  /**
+   * 冒険の終わり（負けた・あきらめた・撤退・クリア。exploration.settleRunParty から）：
+   *   まだ女の子に捕まっている仲間・連れ去られる途中（Lv1 で果てた直後）の仲間は、そのまま、さらわれる（2026-12-11）
+   *   戻り値：さらわれた仲間の ID
+   */
+  companionsTakenAtEnd() {
+    const cs = this.companionState();
+    if (!cs) return [];
+    const out = [];
+    for (const a of this.exp?.units ?? []) {
+      const id = a.adv?.companion;
+      const s = id && cs[id];
+      if (!s || s.status !== 'ACTIVE') continue;
+      const e = a.adv.binders?.find((u) => u?.kind === 'enemy') ?? null;
+      if (!e && !a.adv.abducting) continue;
+      Object.assign(s, { status: 'ABDUCTED', by: e?.speciesId ?? s.by ?? null, byLevel: e?.level ?? null, byName: e?.name ?? s.byName ?? null, floor: this.save.currentRun.floor ?? 0 });
+      this.emit('log', 'girlNote', { text: `${COMPANIONS[id].name}は、${e ? `${e.name}に` : ''}捕まったまま……連れ去られた（拠点に戻っても、もういない）` });
+      out.push(id);
+    }
+    return out;
+  },
+
   /** 戻らなかった（知らせ） */
   companionLostNote(id, why) {
     const C = COMPANIONS[id];

@@ -10,10 +10,13 @@
 //   誘惑するたびに、その子のウェブに点が入り、冒険をまたいで育つ（育つほど、拠点が浸食される。data/lewdAllies.js の INVASION）
 //   2026-12-11 強化：子ごとのしくみは combatLewdAllyMaid.js（ご奉仕のフルコース・やきもち・帰りましょう）・
 //     combatLewdAllyGyaru.js（おっぱいの段・感度の魔法の段・そそのかし）・combatLewdAllyChina.js（マッサージの段・点穴・雑あつかい）
+//   2026-12-11 強化（2）：その子の技（combatLewdAllyTech.js：ご報告・代弁・お茶会／自撮り・ハート目・ゲーム／足払い・気の吸い出し・稽古）・
+//     ウェブ 4 本 × 5 段・ウェブが深いと台詞が深くなる（〜Deep）・ステージごとの階の始まりの台詞・登場と歩くときの演出
 import { chebyshev } from '../dungeon/gridMath.js';
 import {
-  LEWD_ALLIES, LEWD_ALLY_IDS, ALLY_AFFINITY, ALLY_COURSES, availableLewdAllies, lewdAllyState, lewdWebAdd, lewdWebFx, invasionOf
+  LEWD_ALLIES, LEWD_ALLY_IDS, ALLY_AFFINITY, ALLY_COURSES, availableLewdAllies, lewdAllyState, lewdWebAdd, lewdWebFx, lewdWebOpen, invasionOf
 } from '../data/lewdAllies.js';
+import { lewdTechMethods, fillLine } from './combatLewdAllyTech.js';
 import { lewdMaidMethods } from './combatLewdAllyMaid.js';
 import { lewdGyaruMethods } from './combatLewdAllyGyaru.js';
 import { lewdChinaMethods } from './combatLewdAllyChina.js';
@@ -73,11 +76,25 @@ const lewdCommonMethods = {
     run.lewdStacks ??= { doting: 0, sense: 0, relax: 0 };
     return run.lewdStacks;
   },
-  lewdSay(a, key) {
+  /** その子の台詞を言う。ウェブが深いと、〜Deep の台詞が半分ほど混ざる。vars：{g}・{p}・{n} を埋める */
+  lewdSay(a, key, vars = null) {
     const id = a?.adv?.lewdAlly;
-    const line = pick(LEWD_ALLIES[id]?.lines?.[key]);
+    const L = LEWD_ALLIES[id]?.lines;
+    let pool = L?.[key];
+    const deep = L?.[`${key}Deep`];
+    if (deep?.length && this.lewdDeep(id) && (!pool?.length || Math.random() < 0.5)) pool = deep;
+    let line = pick(pool);
+    if (line) line = fillLine(line, vars ?? {});
     if (line && a) this.speak(a, line, { bubble: this.exp.map.isVisible(a.tx, a.ty) });
     return line;
+  },
+  /** 開いたウェブの数 */
+  lewdOpenCount(id) {
+    return id ? lewdWebOpen(this.p, id, this.B).length : 0;
+  },
+  /** ウェブが深いか（台詞が深くなる） */
+  lewdDeep(id) {
+    return this.lewdOpenCount(id) >= (LB(this).tech?.deepAt ?? 10);
   },
 
   /** 印のぶん、吸われる量が増える（combatWeakness.weakDrainMul から） */
@@ -128,6 +145,8 @@ const lewdCommonMethods = {
     run.lewdAllies = {};
     run.lewdStacks = { doting: 0, sense: 0, relax: 0 };
     run.lewdInvasionDone = false;
+    run.gyaruPhotosRun = 0;
+    run.chinaLeakUntil = -1;
     const p = this.p;
     const went = [];
     for (const id of availableLewdAllies(p)) {
@@ -173,9 +192,19 @@ const lewdCommonMethods = {
       if (!a) continue;
       out.push(a);
       const s = this.lewdRun(id);
-      s.rub = null; s.rubTarget = null; s.boundSeen = null; s.lowMpSaid = false;
-      if (Math.random() < 0.6) this.later(0.9 + out.length * 0.7, () => { if (ex.units.includes(a)) this.lewdSay(a, 'floor'); });
+      s.rub = null; s.rubTarget = null; s.boundSeen = null; s.lowMpSaid = false; s.techT = 0;
+      this.lewdEntrance(a);
+      const stageLines = LEWD_ALLIES[id].lines.floorStage?.[this.save.currentRun?.stageId];
+      if (Math.random() < 0.6) this.later(0.9 + out.length * 0.7, () => { if (ex.units.includes(a)) { if (stageLines?.length && Math.random() < 0.5) this.speak(a, pick(stageLines), { bubble: true }); else this.lewdSay(a, 'floor'); } });
       this.lewdCallAffinity(a);
+    }
+    // ギャル：ウェブ「拡散希望」：この冒険で撮られた写真が、この階の女の子にも回っている
+    const photos = this.save.currentRun?.gyaruPhotosRun ?? 0;
+    if (photos > 0 && this.lewdRun('gyaruAlly') && this.lewdFx('gyaruAlly').spread) {
+      const T = LB(this).tech?.gyaru?.selfie ?? {};
+      const m = 1 + Math.min(T.spreadMax ?? 0.15, (T.spreadPer ?? 0.03) * photos);
+      for (const u of ex.units) if (u.kind === 'enemy') u.girlBoost = (u.girlBoost ?? 1) * m;
+      this.emit('log', 'girlNote', { text: `この階の女の子たちも、勇者のとろけた写真（${photos} 枚）を見ている（吸う量 ×${m.toFixed(2)}）` });
     }
     const maid = out.find((a) => a.adv.lewdAlly === 'maidAlly');
     if (maid && ((ex.floor ?? 1) >= 2 || this.lewdRun('maidAlly')?.homeForce)) this.later(2.4, () => { if (ex.units.includes(maid)) this.maidHomeAsk(maid, { force: Boolean(this.lewdRun('maidAlly')?.homeForce) }); });
@@ -242,7 +271,10 @@ const lewdCommonMethods = {
     s.t = (s.t ?? 0) + 1;
     s.signT = (s.signT ?? 0) + 1;
     s.magicT = (s.magicT ?? 0) + 1;
+    s.techT = (s.techT ?? 0) + 1;
+    s.techAskT = (s.techAskT ?? 99) + 1;
     if (s.rubCd > 0) s.rubCd -= 1;
+    if (id === 'chinaAlly') this.chinaQiLeak();   // ウェブ「内功」：吸い出されたあと、我慢がしみ出す
     if (s.comboCd > 0) s.comboCd -= 1;
     // こすり合わせの最中：その場で
     if (s.rub) { this.lewdRubTick(a, s, fx); return; }
@@ -259,14 +291,18 @@ const lewdCommonMethods = {
     if (id === 'maidAlly' && s.jealousPending && this.maidJealousBurst(a)) { s.t = 0; return; }
     const girls = ex.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.decoyOf && !u.hiding && !u.allyRub && ex.map.isVisible(u.tx, u.ty))
       .sort((p, q) => chebyshev(p.tx, p.ty, hero.tx, hero.ty) - chebyshev(q.tx, q.ty, hero.tx, hero.ty));
+    // こっそり出しちゃお（我慢が減ったとき。ほかの技より先に。combatLewdAllyTech.js）
+    if (this.lewdReleaseTry(a, s, d)) { s.t = 0; return; }
     // 相性のいい子と、組み合わせ技
     if (this.lewdComboTry(a, s, fx, girls)) return;
     // ギャルちゃん：感度の魔法（勝手にかかる）
-    if (id === 'gyaruAlly' && s.magicT >= Math.max(2, (L.sign?.gyaru?.magicEvery ?? 7) - (fx.signCut ?? 0)) && d <= 3) {
+    if (id === 'gyaruAlly' && s.magicT >= Math.max(2, (L.sign?.gyaru?.magicEvery ?? 7) - (fx.signCut ?? 0) - (fx.magicCut ?? 0)) && d <= 3) {
       s.magicT = 0;
       this.gyaruMagic(a, fx);
       if (d <= 1) return;
     }
+    // その子の技（2026-12-11。combatLewdAllyTech.js）
+    if (this.lewdTechTry(a, s, fx, girls, d)) { s.t = 0; if (d <= 1 || a === skip || this.choice) return; }
     const every = Math.max(1, (L.every ?? 4) - (fx.everyCut ?? 0));
     if (s.t >= every) {
       let act = null;
@@ -309,8 +345,9 @@ const lewdCommonMethods = {
   lewdFollow(a, skip, turn = this.exp.turnCount ?? 0, s = this.lewdRun(a.adv.lewdAlly)) {
     const hero = this.exp.hero;
     if (a === skip) return;
-    if (chebyshev(a.tx, a.ty, hero.tx, hero.ty) > 1) { this.exp.stepTowardUnit(a, hero); return; }
+    if (chebyshev(a.tx, a.ty, hero.tx, hero.ty) > 1) { this.exp.stepTowardUnit(a, hero); this.lewdAura(a); return; }
     a.setDir?.(hero.tx - a.tx, hero.ty - a.ty);
+    if (this.lewdGesture(a, s, turn)) return;   // しぐさ（2026-12-11）
     if (s && Math.random() < 0.12 && turn - (s.idleTurn ?? -99) >= 8) { s.idleTurn = turn; this.lewdSay(a, Math.random() < (LB(this).compareChance ?? 0.3) ? 'compare' : 'idle'); }
   },
 
@@ -372,6 +409,7 @@ const lewdCommonMethods = {
     this.emit('charmGlimpse', { speciesId: a.adv.lewdAlly, attr: 'bust', kind: 'glimpse', tx: a.tx, ty: a.ty });
     const r = this.lewdErode(this.hs.maxMp * (L.press?.mpPct ?? 0.05) * mul);
     if (L.press?.density) this.addDensity?.(L.press.density);
+    if (fx.pressTempt) this.handleEvents?.(this.conditions.addStatus('tempted', fx.pressTempt), null, null);   // ギャル：ウェブ「おっぱいの国」
     this.later(0.35, () => { if (this.exp.units.includes(a)) this.lewdSay(a, r.edge ? 'pressEdge' : sayKey ?? 'press'); });
     this.emit('log', 'girlNote', { text: `${C.name}が、わざとらしく胸を当ててきた（我慢 -${r.mp}${r.edge ? '・ぎりぎりで止められた' : ''}）` });
     return true;
@@ -465,6 +503,8 @@ const lewdCommonMethods = {
     const C = LEWD_ALLIES[id];
     const S = LB(this).sign ?? {};
     const n = this.lewdStacks()[STACK_OF[id]] ?? 0;
+    const tech = this.lewdTechNotes(a, skillId);
+    if (tech) return tech;
     if (skillId === 'allyHomeAsk') {
       const k = this.lewdRun('maidAlly')?.homeRefused ?? 0;
       return { skill: `${C.name}の「もう、帰りましょう」${k ? `（${k + 1} 回目）` : ''}`, resist: 'まだ帰らない（すねる・我慢が少し削れる。次は、もっと甘く誘ってくる）', accept: 'この冒険をやめて、拠点へ帰る（手に入れた物はそのまま）。自分からあきらめた：堕ち度が上がる', deliberate: null, timeout: '答えないと、まだ冒険を続ける' };
@@ -505,7 +545,7 @@ const lewdCommonMethods = {
     const step = this.lewdCourseStep(id);
     const course = ALLY_COURSES[id][step];
     this.speak(a, answer === 'timeout' ? pick(lines[TIMEOUT_KEY[id]]) : pick(course.accept), { bubble: true });
-    const heal = this.lewdHeal(S[SIGN_CFG[id]]?.courseHeal?.[step] ?? S.heal ?? 0.05);
+    const heal = this.lewdHeal((S[SIGN_CFG[id]]?.courseHeal?.[step] ?? S.heal ?? 0.05) * (fx.courseHealMul ?? 1));
     const added = this.lewdStackAdd(id, 1 + (fx.stackAdd ?? 0));
     this.fx({ type: 'swirl', x: hb.x, y: hy + 10, shapes: ['heart', 'dot'], colors: [C.ring, C.glow, '#ffffff'], count: 18, r0: 90, r1: 8, turns: 1.1, life: 1.0, size: [3, 7], glow: true });
     const extra = this[COURSE_OF[id]]?.(a, step, fx) ?? '';
@@ -513,6 +553,8 @@ const lewdCommonMethods = {
     this.fx({ type: 'callout', delay: 0.9, x: hb.x, y: hy - 124, text: `${C.sign.stackLabel} ${stack}・吸われる量 ×${this.lewdDrainMul().toFixed(2)}`, color: C.ring, size: 16, life: 2.0, rise: 8 });
     if (s) s.step = Math.min(ALLY_COURSES[id].length - 1, step + 1);
     if (fx.buffDelay && id === 'maidAlly') for (const c of Object.values(this.save.currentRun?.companions ?? {})) if (c?.status === 'ACTIVE') c.buffT = (c.buffT ?? 0) - fx.buffDelay;
+    // メイド：ウェブ「あの方の飾り」：そばの仲間も、甘い匂いに染まる
+    if (fx.careKegare && id === 'maidAlly') for (const [cid, c] of Object.entries(this.save.currentRun?.companions ?? {})) if (c?.status === 'ACTIVE') this.companionKegareAdd?.(cid, fx.careKegare, 'メイドのお世話');
     if (answer === 'accept') this.fallSting?.(0.5 + step * 0.1);
     this.allyBanterOnTempt?.(a, 'accept');   // 見ていた仲間（2026-12-11）
     this.lewdWebPoint(a, { [BRANCH_OF[id].sign]: 1 + (answer === 'accept' ? 1 : 0) });
@@ -649,6 +691,7 @@ const lewdCommonMethods = {
     s.rub = null;
     s.rubCd = R.cooldownTurns ?? 6;
     if (affinity) s.comboReady = true;
+    if (fx.rubDoneStack) this.lewdStackAdd(id, fx.rubDoneStack);   // ウェブ（なかよしの 5 段目）
     const gb = this.body(g);
     const th = this.theme(g);
     this.emit('skillName', { key: 'allyRubDone', title: `${look.verb}の完遂`, sub: `${g.name}が、${C.name}の力をもらった（Lv${g.level}）`, attr: look.attr, color: '#ffd36b', holdSec: 1.6 });
@@ -798,6 +841,7 @@ const lewdCommonMethods = {
       if (!bound) s.boundSeen = null;
       if (cl && !s.seenClimax) {
         s.seenClimax = true;
+        if (this.lewdReleasing?.id === id) continue;   // 自分の手で果てさせた（こっそり出しちゃお）：お片付け・やきもちはしない。点は lewdReleaseEnd で
         if (id === 'maidAlly') this.later(1.2, () => { if (this.exp.units.includes(a)) this.maidCleanUp(a); });
         else this.later(1.2 + Math.random() * 0.6, () => { if (this.exp.units.includes(a)) this.lewdSay(a, 'heroClimax'); });
         if (ids.indexOf(id) === 0) this.allyBanterOnClimax?.(a);   // 見ていた仲間と、追い打ち（2026-12-11）
@@ -834,4 +878,4 @@ const lewdCommonMethods = {
   }
 };
 
-export const lewdAllyMethods = { ...lewdCommonMethods, ...lewdMaidMethods, ...lewdGyaruMethods, ...lewdChinaMethods };
+export const lewdAllyMethods = { ...lewdCommonMethods, ...lewdMaidMethods, ...lewdGyaruMethods, ...lewdChinaMethods, ...lewdTechMethods };

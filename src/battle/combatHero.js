@@ -445,6 +445,7 @@ export const heroMethods = {
     this.bodyOnKill?.(enemy);   // 谷間にしまった雫がこぼれ出る・下敷きが解ける（2026-12-01）
     this.domainOnKill?.(enemy);   // 領域（2026-12-01）：持ち主が倒れると消える   // 付けられ物（2026-12-01）：その子が付けたものは、全部外れる
     this.gimmickOnKill?.(enemy);   // 強敵：分身・結界を片づける。双子は起こしあう
+    this.lewdOnGirlDown?.(enemy);   // エロ味方がひとこと（2026-12-11。combatLewdAllyTech.js）
 
     let ups = 0;
     while (hs.level < B.battle.heroLevelMax && hs.exp >= expNeeded(hs.level, B)) {

@@ -388,7 +388,38 @@ export const SYSTEMS = {
     rub: { range: 6, chance: 0.35, turns: 4, levelPer: 3, boostPer: 0.06, doneLevels: 10, doneBoost: 1.3, watchMpPct: 0.02, density: 5, cooldownTurns: 6 },
     combo: { cooldownTurns: 10, chance: 0.6, drainMul: 1.5, pinTurns: 1 },
     affinity: { callChance: 0.35, rubMul: 1.5 },
-    webNeed: [3, 5, 8, 12], climaxPts: 1,
+    webNeed: [3, 5, 8, 12, 16], climaxPts: 1,   // 2026-12-11：ウェブを 4 本 × 5 段に（5 段目に 16 点）
+    // その子の技（2026-12-11。battle/combatLewdAllyTech.js）：every ターンごとに 1 つ（ウェブ techCut で縮む）。数は仮
+    //   maid：report ご報告（呼ぶ人数 n・歩数 steps・範囲 range）・speakFor 代弁（強さ ×boost・範囲 range）・tea お茶会（えさ heal・座る pin・招く範囲 range・寄る歩数 steps・強さ ×boost）
+    //   gyaru：selfie 自撮り（見せる人数 n・強さ ×boost・我慢 mpPct・拡散 spreadPer／spreadMax）・heartEye ハート目（目が離せない turns・寄る歩数 steps・見とれ癖 weak）・
+    //          dare ゲーム（えさ heal・罰ゲーム 敏感 stack・胸に弱い bustWeak・目が離せない gaze）
+    //   china：sweep 足払い（倒れている pin・我慢 mpPct）・qiDraw 気の吸い出し（我慢 mpPct・その子の Lv levels・強さ ×boost・HP heal・しみ出し leakPct）・
+    //          spar 稽古（えさ heal・押さえこみ pin・ほぐれ relax・型を教わった子 teach 人）
+    tech: {
+      every: 7, askEvery: 16, deepAt: 10,   // askEvery：選択肢で聞いてくる技どうしの間（ターン）・deepAt：ウェブがこれだけ開くと、台詞が深くなる（〜Deep の台詞が混ざる）
+      maid: {
+        report: { n: 3, steps: 2, range: 18, mpPct: 0.02 },
+        speakFor: { boost: 1.08, range: 4, tempt: 1 },
+        tea: { heal: 0.08, pin: 2, range: 10, steps: 3, boost: 1.05, density: 18 }
+      },
+      gyaru: {
+        selfie: { n: 3, perFloor: 2, boost: 1.04, mpPct: 0.03, density: 10, spreadPer: 0.03, spreadMax: 0.15, range: 9 },
+        heartEye: { turns: 2, steps: 2, weak: 0.3, range: 5 },
+        dare: { heal: 0.1, stack: 1, bustWeak: 0.3, gaze: 1, density: 14 }
+      },
+      china: {
+        sweep: { pin: 1, mpPct: 0.02, range: 3 },
+        qiDraw: { mpPct: 0.05, levels: 2, boost: 1.04, heal: 0.2, leakPct: 0.01, range: 6 },
+        spar: { heal: 0.08, pin: 2, relax: 2, teach: 1, pointTurns: 6 },
+        limpPoint: { turns: 3, limp: 2 }
+      },
+      maidBlind: { turns: 2, steps: 2, range: 6, exposed: 1 },
+      gyaruLip: { aphro: 2, leak: 2, weak: 0.3 },
+      // こっそり出しちゃお（2026-12-11）：我慢が mpPct 以下・階に 1 回（3 人で 1 回）。受けると拘束なしで果てる（durationMul）。
+      //   経験値は expRate（絶頂の吸い上げに対して）をその子が受け止め、ウェブの全部の枝に pts。匂い：alertRange の女の子が steps 歩寄り、×boost
+      release: { mpPct: 0.22, durationMul: 0.7, expRate: 1.0, pts: 2, alertRange: 24, steps: 4, boost: 1.06, density: 20, fall: 0.8, resistMpPct: 0.03 },
+      gesture: { chance: 0.14, gapTurns: 6 }
+    },
     lowMpPct: 0.25, stackMid: 3, compareChance: 0.3   // 2026-12-11：我慢がこれより少ないと、ひとこと（階に 1 回）・印がこの数で、ひとこと・ひとりごとの、あの子との比べ
   },
   heroWebDeep: { bladeChance: 0.15, bladeMul: 2, heartAfterglow: 1, roadMp: 0.2, mendHp: 0.2, quietTurns: 3 },

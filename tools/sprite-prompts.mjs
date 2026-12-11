@@ -2,7 +2,7 @@
 // 全キャラのドット絵の依頼文を作る（2026-12-08。全員の絵を刷新するための版）。
 //   女の子 77 人（ステージ 1〜4：girlSpriteDesigns.js／最後のステージ：finalGirlDesigns.js／堕ちた仲間：companionDesigns.js）、
 //   仲間 3 人、主人公・冒険者の男 9 人・行商ちゃん（castDesigns.js）。
-//   全員共通の決まり（同じタッチ・4頭身・むちむち・困り眉・胸の強調・髪型の見直し）は src/data/spriteStyle.js。
+//   全員共通の決まり（同じタッチ・約 3.6頭身・むちむち・困り眉・胸の強調・髪型の見直し）は src/data/spriteStyle.js。
 //   拘束（bind_*・bound）は、参考パック（npm run sprite -- pack <ID> <モーション>）で別に作るので、ここには入れない。
 //
 //   node tools/sprite-prompts.mjs           → docs/girls/prompts/<stage1〜4|final|companions|cast>/<ID>.md と README.md を書き直す
@@ -64,7 +64,24 @@ const hairOf = (id, d) => {
 };
 const hairDir = (id, d, style) => hairOf(id, d)?.[style]?.id ?? style;   // 絵の置き場所（girlLooks.js の髪型 ID）
 
+const ATTACK_MIDS = new Set(['attack_down', 'attack_side', 'attack_up']);
+/** 女の子の攻撃：打撃に見える形を、チャームポイントの誘惑に置き換える（2026-12-11。打撃は主人公と冒険者だけ） */
+function girlAttack(id, mid, poses) {
+  const fix = S.ATTACK_REVISIONS[id]?.[mid];
+  if (fix) return fix;
+  const soft = poses.map((p) => p.replace(/ぶつける/g, '押しつける').replace(/ぶつけ/g, '押しつけ'));
+  if (!soft.some((p) => S.STRIKE_RE.test(p))) return soft;
+  const attr = attrOf(id) ?? 'all';
+  if (mid === 'attack_up') return S.ATTACK_UP_POSES[attr] ?? S.ATTACK_UP_POSES.all;
+  return (S.ATTACK_POSES[attr] ?? S.ATTACK_POSES.all)[mid];
+}
+
 function posesOf(id, entry, mid) {
+  const poses = basePoses(id, entry, mid);
+  return entry.kind !== 'man' && ATTACK_MIDS.has(mid) ? girlAttack(id, mid, poses) : poses;
+}
+
+function basePoses(id, entry, mid) {
   const { d, kind } = entry;
   const own = d.poses?.[mid];
   if (own) return own.map(S.fixLook);
@@ -123,12 +140,13 @@ export function spritePrompt(id, mid, style = 'a') {
   const L = ['【共通の指示】', '- 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。',
     '- オリジナルキャラクター。既存の作品のキャラクターに似せない。'];
   if (kind === 'fallen' && mid === 'idle') {
-    L.push(`- 添付の参考画像は、堕ちる前の${COMPANION_DESIGNS[d.base].name}の立ち姿のドット絵。同じ顔・同じ髪型・同じドットの粗さで、頭身は4頭身（添付の絵が 3.5頭身なら、顔はそのままで頭を少し小さく・胴と脚を少し長くして、4頭身に直す）、下の【キャラクター】の姿（淫魔に堕ちた姿）に描き変える。`);
+    L.push(`- 添付の参考画像は、堕ちる前の${COMPANION_DESIGNS[d.base].name}の立ち姿のドット絵。同じ顔・同じ髪型・同じドットの粗さで、頭身と体つきは下の見本の 3 人に合わせて（添付の絵と頭身が違えば、顔の形はそのままで、見本に合わせて直す）、下の【キャラクター】の姿（淫魔に堕ちた姿）に描き変える。`);
   } else if (mid !== 'idle') {
-    L.push('- 添付の立ち姿のドット絵と、まったく同じキャラクター・同じ配色・同じドットの粗さ・同じ肩幅で描く。頭身は4頭身（添付の絵が 3.5頭身なら、顔はそのままで頭を少し小さく・胴と脚を少し長くして、4頭身に直す）。');
+    L.push('- 添付の立ち姿のドット絵と、まったく同じキャラクター・同じ配色・同じドットの粗さ・同じ肩幅・同じ頭身で描く（添付の絵の頭身が下の見本の 3 人と違えば、顔の形はそのままで、見本に合わせて直す）。');
   } else {
-    L.push('- 添付の「絵柄の見本」があれば、その絵とまったく同じタッチ（ドットの粗さ・輪郭線・陰影の段数・目の描き方）で描く。頭身は見本が 3.5頭身でも、4頭身にする。見本のキャラの服や髪はまねしない。');
+    L.push('- 添付の「絵柄の見本」があれば、その絵とまったく同じタッチ（ドットの粗さ・輪郭線・陰影の段数・目の描き方）で描く。見本のキャラの服や髪はまねしない。');
   }
+  L.push(...(kind === 'man' ? S.IDEAL_NOTE_MAN : S.IDEAL_NOTE));
   L.push('', '【背景】', ...S.STYLE_BACKGROUND, '', '【絵柄】', ...S.STYLE_PIXEL,
     ...(kind === 'man' ? S.BODY_MAN : kind === 'fallen' ? [...S.BODY_GIRL, ...S.BODY_FALLEN_EXTRA] : S.BODY_GIRL),
     ...characterLines(id, entry, style),
@@ -156,6 +174,7 @@ export function spritePrompt(id, mid, style = 'a') {
   else if (m.draw === 1) L.push(`- ${poses[0]}`);
   else poses.slice(0, m.draw).forEach((p, i) => L.push(`  ${i + 1}コマ目: ${p}`));
   if (mid === 'idle' && kind !== 'man' && kind !== 'castGirl' && !idleBackNow) L.push(`- 立ち姿のポーズ: ${IDLE_STANCE[attrOf(id)] ?? IDLE_STANCE.all}。`);
+  if (kind !== 'man' && ATTACK_MIDS.has(mid)) L.push(S.ATTACK_RULE(S.PART_NAME[attrOf(id)] ?? S.PART_NAME.all));
   if (kind !== 'man') L.push(S.NO_UNDRESS);
   L.push(S.EFFECT_NOTE);
   return L.join('\n');
@@ -166,7 +185,7 @@ export function spriteStyle2Prompt(id) {
   const { d } = spriteEntry(id);
   return ['【共通の指示】',
     '- 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。',
-    '- 添付のドット絵と、まったく同じキャラクター・同じポーズ・同じ配色・同じドットの粗さ・同じ頭身（4頭身）で描く。',
+    '- 添付のドット絵と、まったく同じキャラクター・同じポーズ・同じ配色・同じドットの粗さ・同じ頭身（約 3.6頭身）で描く。',
     '- 髪型だけを、次のものに変える。体の大きさ・位置・足元の高さ・頭の位置・顔・服・コマの数と並びは、添付の絵から1ドットも変えない。',
     ...S.STYLE_BACKGROUND,
     '- アンチエイリアス・ぼかし・グラデーション・半透明は使わない。',
@@ -194,12 +213,12 @@ function doc(id) {
   const twoStyles = Boolean(hairOf(id, d));
   const extra = mids.filter((mid) => MOTIONS_BY_ID[mid].optional && /^skill_(breath|stomp|hip|kiss|cast|clone|carry)$/.test(mid));
   const L = [`# ドット絵の依頼文：${d.name}（${id}）`, '',
-    `\`node tools/sprite-prompts.mjs\` で作り直せる（全員共通の決まり：\`src/data/spriteStyle.js\`）。**4頭身**・全 ${mids.length} 種類 ${total} コマ${twoStyles ? '・髪型 2 つ' : ''}。拘束のコマは、参考パック（\`npm run sprite -- pack ${id} bind_side\` など）で別に作る。`, ''];
+    `\`node tools/sprite-prompts.mjs\` で作り直せる（全員共通の決まり：\`src/data/spriteStyle.js\`）。**約 3.6頭身**（見本：\`docs/girls/prompts/ideal/\`）・全 ${mids.length} 種類 ${total} コマ${twoStyles ? '・髪型 2 つ' : ''}。拘束のコマは、参考パック（\`npm run sprite -- pack ${id} bind_side\` など）で別に作る。`, ''];
   if (extra.length) L.push(`この子の技に合わせて足したコマ：${extra.map((mid) => `${MOTIONS_BY_ID[mid].label}（${mid}）`).join('・')}。無くてもゲームは動く（前のコマで代わりに見せる）。`, '');
   L.push('## 使い方', '');
   const first = kind === 'fallen'
     ? `最初に待機（idle）を作る。そのときは、堕ちる前の${COMPANION_DESIGNS[d.base].name}の待機の絵（\`work/${saveDir(d.base)}/idle.png\`）を添付する。2 枚目からは、できた待機の絵を添付する。`
-    : '最初に待機（idle）を作る。全員のタッチをそろえるため、できればすでに描き直した子の待機の絵を「絵柄の見本」として添付する（`work/_style/` に置いておく）。2 枚目からは、毎回その子の待機の絵を添付する。';
+    : '最初に待機（idle）を作る。頭身・体つきの見本はリポジトリの `docs/girls/prompts/ideal/`（`proportions.png`・`skirtMaid.png`・`oldFox.png`・`tamer.png`）。添付できるなら `proportions.png` を「絵柄の見本」として添付する。2 枚目からは、毎回その子の待機の絵を添付する。';
   const backNote = backIdle(id) ? 'この子の待機は**後ろ向き**（お尻がチャームポイント）。正面のコマを頼むときは、待機の絵に加えて、できていれば「歩き（正面）」の絵も添付する（正面の顔と服の見本）。' : null;
   if (twoStyles) {
     const h = hairOf(id, d);
@@ -210,7 +229,7 @@ function doc(id) {
   }
   L.push('3. 横に並べたコマが崩れたら、1 コマずつ縦長の画像で頼み、`walk_side_1.png` `walk_side_2.png` …の名前で保存する。',
     '4. 大きい絵のまま入れてよい（高さ 300px 前後がいちばんきれいに縮む）。',
-    '5. 待機の絵ができたら、まず**4頭身に見えるか・ほかの子と並べて同じタッチか**を確かめる。頭が大きく見えたら「頭を少し小さく、頭の高さは身長の25%」と足す。');
+    '5. 待機の絵ができたら、まず `docs/girls/prompts/ideal/proportions.png` と並べて、**頭身（約 3.6）・顔の幅・胸とお尻と太ももの太さ**が見本の 3 人と同じかを確かめる。頭が大きければ「頭を少し小さく（頭の高さは身長の約28%、顔の幅は頭の高さの3/4）」、脚が長く細ければ「脚を短く太く（股は身長の約30%の高さ）」と足す。');
   if (kind !== 'man') L.push('6. 体が細く見えたら「胸とお尻をもっと大きく、太ももをむっちり、腰はもっと細く」と足す。眉がつり上がったら「眉を下げて困り眉に」と足す。',
     '   - 肩幅が広く・ごつく見えたら「肩幅をせまく、なで肩に。肩まわりの飾りと襟を小さく、袖は細く」と足す。それでも直らない子は `src/data/spriteStyle.js` の `NARROW_SHOULDERS` に ID を足して、`node tools/sprite-prompts.mjs` で作り直す（その子の文に、肩の注意が入る）。',
     '   - 飾りが多すぎたら「飾りを減らして、服の形と色だけに」と足す。');
@@ -249,8 +268,12 @@ function writeAll() {
   const readme = ['# ドット絵の依頼文（全キャラ）', '',
     '2026-12-08 に全員分を作り直した。`node tools/sprite-prompts.mjs` で作り直せる。1 つだけ見るときは `npm run sprite -- prompt <ID> <モーション>`。', '',
     '## 全員共通の決まり（src/data/spriteStyle.js）', '',
-    '- **同じタッチ・同じ等身**：全員 4頭身（頭は身長の 25%）、同じ頭の大きさ・肩幅。輪郭は暗い色の 1 ドット、陰影は 3 段、目の描き方と肌の色も全員同じ。',
-    '  - 最初の 1 人の待機の絵ができたら `work/_style/` に置き、ほかの子の待機を頼むときに「絵柄の見本」として添付すると、タッチがそろう。',
+    '- **同じタッチ・同じ等身**：全員 約 3.6頭身、同じ頭の大きさ・肩幅。輪郭は暗い色の 1 ドット、陰影は 3 段、目の描き方と肌の色も全員同じ。',
+    '- **理想の体つきの見本**（2026-12-11。依頼文にも場所を書いてある）：たくし上げのメイド・千年の狐・なつかせ上手のトレーナー。',
+    '  - [ideal/proportions.png](ideal/proportions.png)：3 人の立ち姿に、頭のてっぺん・あご・股・足の裏の線。[ideal/skirtMaid.png](ideal/skirtMaid.png)・[ideal/oldFox.png](ideal/oldFox.png)・[ideal/tamer.png](ideal/tamer.png)：正面・横・背面。元の絵は `public/assets/sprites/skirtMaid.a.png`・`oldFox.b.png`・`tamer.a.png`（作り直し：`work/make-ideal.mjs`）。',
+    '  - 測った比率（頭＝てっぺんからあごまで。耳・お団子・帽子は含めない）：頭は身長の約28%（約 3.6頭身）／あご〜股 約1.5・股〜足の裏 約1.1（股は身長の約30%の高さ。脚は胴より短い）／顔の幅は頭の高さの約3/4・こめかみの髪の幅は頭の高さくらい／頭の上の耳や飾りは頭の高さの1/3まで／胸の幅は顔の幅くらい・厚みは頭の半分／ウエストは顔の幅の約0.7・腰とお尻は顔の幅の1.2〜1.4倍（肩より広い）／太もも 1 本は顔の幅の約半分で、左右が触れ合う。',
+    '- **攻撃は打撃にしない**：殴る・蹴る・叩く・ひっかく・武器で打つのは主人公と冒険者だけ。女の子の攻撃のコマは、チャームポイント（胸・お尻・脚・唇・手）を見せつけて押し当てる・触れる・キスしに行く形（`ATTACK_POSES`・`ATTACK_UP_POSES`・打撃だった子の直し `ATTACK_REVISIONS`）。',
+    '- **拘束はチャームポイントで吸い取る絵**：参考パック（`npm run sprite -- pack <ID> bind_side`）の依頼文に、チャームポイントを主人公にぴったり押し当てて吸い取る 2 コマ（押し当てる → ぎゅっと吸い上げる）・満たされていく表情を書く（`src/data/motions.js` の `BIND_POSES`・`spriteStyle.js` の `BIND_DRAIN_RULE`）。',
     '- **女の子はむちむちに**：太ももは触れ合うくらい太く、お尻は丸く大きく、腰は細く。服は体に沿わせて、体のラインが見えるように（体の前を隠すマント・ローブにしない）。',
     '- **上から目線をやめる**：見下ろす・あごを上げる顔は使わない（文も置き換えた）。意地悪・強気な子は、困り眉。',
     '- **胸の大きい子を強調**：胸がいちばんの魅力の子は爆乳で、歩き・攻撃のコマで胸がゆれる。ほかに胸も魅力の子は「胸も大きい」。',

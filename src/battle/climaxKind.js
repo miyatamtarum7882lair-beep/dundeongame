@@ -22,7 +22,8 @@ export const climaxKindMethods = {
     const deep = this.expDensity() >= this.B.deepClimax.densityAt;
     let kind = this.solo?.kind ?? 'bind';
     if (!CLIMAX_KINDS[kind]) kind = this.solo ? 'skill' : 'bind';
-    if (bound && (bound.answer === 'accept' || bound.giveUp)) kind = 'selfAccept';
+    if (this.lewdReleasing && !bound && !this.solo) kind = 'allyHand';   // エロ味方の「こっそり出しちゃお」
+    else if (bound && (bound.answer === 'accept' || bound.giveUp)) kind = 'selfAccept';
     else if (kind !== 'burst' && this.countedBy()) kind = 'counted';
     else if (bound && (bound.condense ?? 0) >= K.edgeBreak.condenseAt) kind = 'edgeBreak';
     else if (this.lastDeclareFire != null && turn - this.lastDeclareFire <= K.declared.withinTurns) kind = 'declared';

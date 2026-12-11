@@ -98,7 +98,8 @@ export const giveUpMethods = {
       }
     }
     const max = Math.min(B.bound.maxBinders, B.giveUp.maxBinders);
-    const units = ex.units.filter((u) => u.kind === 'enemy' && u.hp > 0).sort((a, b) => dist(a) - dist(b)).slice(0, max);
+    // 仲間を吸っている子は来ない（2026-12-11：来ると仲間が放されて、さらわれたはずの仲間が拠点に戻っていた）
+    const units = ex.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.npcHold).sort((a, b) => dist(a) - dist(b)).slice(0, max);
     const out = [];
     for (const u of units) {
       if (dist(u) <= 1) { out.push(u); continue; }

@@ -16,13 +16,15 @@ import { B } from '../src/data/balance.js';
 import { SPRITE_SOURCES, BIND_POSES } from '../src/data/motions.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { SKILL_DEFS } from '../src/data/skills.js';
+import { BIND_DRAIN_RULE, PART_NAME, IDEAL_REFS, IDEAL_CHART } from '../src/data/spriteStyle.js';
 
 const SPRITES = path.join('public', 'assets', 'sprites');
 const SCALE = 4;
 const T = B.tile;   // { size: 64, spriteW: 64, spriteH: 96, anchorX: 32, anchorY: 96 }
 const BG = { r: 40, g: 34, b: 48, alpha: 1 };
 // 絵柄の見本（仲間・それ以外）
-const STYLE_REFS = { companion: ['priest', 'mage', 'monk'], girl: ['headMaid', 'bustFox', 'queenSucc'] };
+// 2026-12-11：女の子の見本は、理想の体つきの 3 人（docs/girls/prompts/ideal/。髪型つきのシート名で指定）
+const STYLE_REFS = { companion: ['priest', 'mage', 'monk'], girl: ['skirtMaid.a', 'oldFox.b', 'tamer.a'] };
 // 向きの近いコマ（そのモーションを描くときに、いちばん参考になる確定済みのコマ）
 const NEAR = { bind_side: ['walk_side', 'attack_side'], bind_down: ['walk_down', 'attack_down'], bind_up: ['walk_up'], attack_side: ['walk_side'], attack_down: ['walk_down'], attack_up: ['walk_up'] };
 // 主人公の絵を添えるモーション（主人公が相手になるもの）と、そのときの主人公のコマ
@@ -63,7 +65,7 @@ async function sourceFrame(id, tag) {
 /** そのキャラの並んだ絵（髪型があれば 1 つ目）：{ file, json } か null */
 function sheetOf(id) {
   const names = fs.existsSync(SPRITES) ? fs.readdirSync(SPRITES) : [];
-  const pick = [`${id}.a.png`, ...names.filter((n) => n.startsWith(`${id}.`) && n.endsWith('.png') && n.split('.').length === 3), `${id}.png`].find((n) => names.includes(n));
+  const pick = [...(id.includes('.') ? [`${id}.png`] : []), `${id}.a.png`, ...names.filter((n) => n.startsWith(`${id}.`) && n.endsWith('.png') && n.split('.').length === 3), `${id}.png`].find((n) => names.includes(n));
   if (!pick) return null;
   const json = JSON.parse(fs.readFileSync(path.join(SPRITES, pick.replace(/\.png$/, '.json')), 'utf8'));
   return { file: path.join(SPRITES, pick), json };
@@ -191,10 +193,10 @@ export async function buildPack({ id, motionId, workDir, prompt, companion, targ
     }
   }
   // 4. 絵柄の見本（元絵）
-  const refIds = (companion ? STYLE_REFS.companion : STYLE_REFS.girl).filter((r) => r !== id);
-  const styleFrames = await Promise.all(refIds.map((r) => refFrame(r, sheetOf(r), 'idle')));
+  const refIds = (companion ? STYLE_REFS.companion : STYLE_REFS.girl).filter((r) => r.split('.')[0] !== id);
+  const styleFrames = await Promise.all(refIds.map((r) => refFrame(r.split('.')[0], sheetOf(r), 'idle')));
   if (await writeRow(path.join(out, '4-style.png'), styleFrames, 16, 2)) {
-    attach.push(['4-style.png', companion ? '絵柄の見本（今の仲間）。頭身・体つき・線の太さ・塗りの段数・ドットの大きさをそろえる' : '絵柄の見本（ほかの女の子）。頭身・体つき・線の太さ・塗りの段数・ドットの大きさをそろえる']);
+    attach.push(['4-style.png', companion ? '絵柄の見本（今の仲間）。頭身・体つき・線の太さ・塗りの段数・ドットの大きさをそろえる' : `絵柄の見本（理想の体つきの女の子：${IDEAL_REFS.map((r) => r.name).join('・')}。リポジトリの ${IDEAL_CHART} にも、頭・あご・股・足の裏の線つきで置いてある）。頭身・顔の大きさ・体つき・線の太さ・塗りの段数・ドットの大きさをそろえる（服・髪・顔はまねしない）`]);
   }
   const rules = [
     '■ プログラムの決まり（ずれると、ゲームの中でずれて見えます）',
@@ -207,11 +209,13 @@ export async function buildPack({ id, motionId, workDir, prompt, companion, targ
     ...(motionId.startsWith('bind_') ? [`・このキャラだけを描く（${who}は描かない。ゲームで、${who}の絵に重ねる）`, `・3-placement.png の位置に立って、${who}に体を寄せる（ゲームが、この子の絵を${who}のほうへ寄せて描く）`] : [])
   ];
   // 拘束のポーズ：その子の拘束技の部位（胸・口・尻・足・手）で変える（data/motions.js の BIND_POSES）
-  const attr = SKILL_DEFS[ENEMIES_BY_ID[id]?.bindSkills?.[0]]?.attr;
-  const poses = motionId.startsWith('bind_') ? BIND_POSES[attr]?.[motionId] : null;
+  //   2026-12-11：拘束技の部位が無ければ、その子のチャームポイント（敵の attr）。チャームポイントで吸い取る絵にする（BIND_DRAIN_RULE）
+  const attr0 = SKILL_DEFS[ENEMIES_BY_ID[id]?.bindSkills?.[0]]?.attr ?? ENEMIES_BY_ID[id]?.attr;
+  const attr = BIND_POSES[attr0] ? attr0 : 'all';
+  const poses = motionId.startsWith('bind_') ? BIND_POSES[attr][motionId] : null;
   const text = [
     prompt.trim(),
-    ...(poses ? ['', `■ この子のポーズ（拘束技の部位：${{ bust: '胸', mouth: '口', hip: 'お尻', foot: '足', hand: '手' }[attr]}。上のモーションの説明より、こちらを優先）`, ...poses.map((p, i) => `${i + 1}コマ目：${p}`)] : []),
+    ...(poses ? ['', `■ この子のポーズ（拘束技の部位＝チャームポイント：${PART_NAME[attr]}。上のモーションの説明より、こちらを優先）`, ...poses.map((p, i) => `${i + 1}コマ目：${p}`), '', '■ 拘束は「チャームポイントで吸い取っている絵」', ...BIND_DRAIN_RULE(PART_NAME[attr])] : []),
     '',
     '■ 添付する画像（この順に、すべて添付してください）',
     ...attach.map(([n, d], i) => `${i + 1}. ${n}：${d}`),

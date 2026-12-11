@@ -507,6 +507,7 @@ export const ECONOMY = {
     //   目印は save.currentRun.girlClimaxTag（battle/girls/<子のID>.js が付ける）
     beamed:     { drainMul: 1.2, points: { charm: 2, tease: 1 }, withinTurns: 1 },   // 撃ち抜かれて果てる（セクシーバニーのビーム・ゼロ距離）
     countered:  { drainMul: 1.25, points: { cruel: 2, tease: 1 }, withinTurns: 1 },  // 返されて果てる（お尻お姉さんのカウンター・お仕置き）
+    allyHand:   { drainMul: 1.0, points: {} },                               // エロ味方の手で、こっそり（こっそり出しちゃお。2026-12-11）
     cornered:   { drainMul: 1.2, points: { cruel: 1, tease: 2 }, withinTurns: 1 },   // 追いつめられて果てる（お尻シーフ：壁ぎわ・行き止まり）
     cloned:     { drainMul: 1.15, points: { tease: 3 }, withinTurns: 1 }             // 分身に果てる（おひめさまの分身。寵愛のもと）
   },
