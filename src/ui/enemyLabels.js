@@ -164,6 +164,26 @@ export function drawEnemyLabels(g, view, persistent, B, time = 0, hitsOf = null,
     g.beginPath();
     g.arc(startX + 4, baseY - 5, 4, 0, Math.PI * 2);
     g.fill();
+    // 2026-12-11：主人公と高さの違う床にいる子：名前の左に「▼下」「▲上」（dungeonView の lvDiff。足もとにも同じ色の枠）
+    if (o.lvDiff) {
+      const low = o.lvDiff < 0;
+      const t = `${low ? '▼' : '▲'}${low ? '下' : '上'}${Math.abs(o.lvDiff) >= 2 ? Math.abs(o.lvDiff) : ''}`;
+      g.save();
+      g.font = `bold 11px ${B.ui.fontFamily}`;
+      const w = g.measureText(t).width + 8;
+      const x0 = startX - w - 4;
+      g.fillStyle = low ? 'rgba(10,40,60,0.88)' : 'rgba(60,40,0,0.88)';
+      g.strokeStyle = low ? '#7fd8ff' : '#ffd36b';
+      g.lineWidth = 1;
+      g.beginPath();
+      if (g.roundRect) g.roundRect(x0, baseY - 12, w, 14, 4); else g.rect(x0, baseY - 12, w, 14);
+      g.fill();
+      g.stroke();
+      g.fillStyle = low ? '#bdeeff' : '#ffe9a0';
+      g.textBaseline = 'alphabetic';
+      g.fillText(t, x0 + 4, baseY - 1);
+      g.restore();
+    }
 
     g.font = `bold 14px ${B.ui.fontFamily}`;
     g.strokeStyle = style.outline;

@@ -10,6 +10,7 @@
 //   2026-12-04：「あそこには行きたくない」場所に。着いた先は儀式（鐘・紋・題）。はじめて運ばれた先では、永続の刻印（泉の捧げ癖・大釜の味を覚えた体・祭壇の寝床癖）が刻まれ、そこへ運ばれやすく、着いた先がもっとひどくなる。
 //     同じ冒険で 2 回目からは、捧げる量が増えていく（carryDest.again）
 import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
+import { climbOk, reachOk } from '../dungeon/levels.js';
 import { DECO } from '../dungeon/generate.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { hasCharmAttr } from '../data/charmAttrs.js';
@@ -218,8 +219,11 @@ export const carryDestMethods = {
     const ex = this.exp;
     const hero = ex.hero;
     const free = (x, y) => ex.walk(x, y) && (!ex.unitAt(x, y) || ex.unitAt(x, y) === hero);
-    const dist = bfsDistances(ex.map.w, ex.map.h, (x, y) => ex.walk(x, y), target.x, target.y);
-    const at = (x, y) => dist[y * ex.map.w + x];
+    // 2026-12-11：段差は、段・梯子を通って運ぶ（前は、高い台へまっすぐ上がって、運んだ子だけ下に残っていた）。段差に沿った道が無いときだけ、前の運び方
+    const climbDist = ex.map.height && ex.climbDistances ? ex.climbDistances((x, y) => ex.walk(x, y), target.x, target.y) : null;
+    const climb = Boolean(climbDist && climbDist[hero.ty * ex.map.w + hero.tx] > 0);
+    const dist = climb ? climbDist : bfsDistances(ex.map.w, ex.map.h, (x, y) => ex.walk(x, y), target.x, target.y);
+    const at = (x, y) => (x < 0 || y < 0 || x >= ex.map.w || y >= ex.map.h ? -1 : dist[y * ex.map.w + x]);
     const path = [];
     let cx = hero.tx;
     let cy = hero.ty;
@@ -230,6 +234,7 @@ export const carryDestMethods = {
         const ny = cy + dy;
         const d = at(nx, ny);
         if (d < 0 || !free(nx, ny) || (nx === e.tx && ny === e.ty) || d >= at(cx, cy)) continue;
+        if (climb && !climbOk(ex.map, cx, cy, nx, ny)) continue;
         if (!best || d < best.d) best = { x: nx, y: ny, d };
       }
       if (!best) break;
@@ -257,9 +262,11 @@ export const carryDestMethods = {
     const done = () => {
       if (this.defeated || this.bound) return;
       // 2026-12-01：途中で、ついて歩けなかった（主人公のいたマスがふさがっていた）なら、主人公のとなりへ寄せる
-      if (ex.units.includes(e) && chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) {
-        const c = DIRS8.map(([dx, dy]) => ({ x: hero.tx + dx, y: hero.ty + dy })).filter((q) => ex.walk(q.x, q.y) && !ex.unitAt(q.x, q.y))
-          .sort((a, b) => chebyshev(a.x, a.y, e.tx, e.ty) - chebyshev(b.x, b.y, e.tx, e.ty))[0];
+      //   2026-12-11：主人公が高い所（祭壇の台など）へ上がったのに、運んだ子が下に残っていたら、主人公と同じ高さのとなりへ上がってくる
+      if (ex.units.includes(e) && (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1 || !reachOk(ex.map, e.tx, e.ty, hero.tx, hero.ty))) {
+        const cand = DIRS8.map(([dx, dy]) => ({ x: hero.tx + dx, y: hero.ty + dy })).filter((q) => ex.walk(q.x, q.y) && !ex.unitAt(q.x, q.y));
+        const near = cand.filter((q) => reachOk(ex.map, q.x, q.y, hero.tx, hero.ty));
+        const c = (near.length ? near : cand).sort((a, b) => chebyshev(a.x, a.y, e.tx, e.ty) - chebyshev(b.x, b.y, e.tx, e.ty))[0];
         if (c) this.walkUnitTo(e, c.x, c.y, { stepSec: 0.12, maxSec: 0.6 });   // 追いついてくる（2026-12-08：前は、パッと隣へ）
       }
       if (ex.units.includes(e)) e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);

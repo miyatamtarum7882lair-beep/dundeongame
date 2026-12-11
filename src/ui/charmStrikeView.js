@@ -222,7 +222,8 @@ export class CharmStrikeView {
       case 'kiss':
         return { dx: 0, dy: -8 * Math.sin(t * 2.4), rot: 0, scale: 1 + 0.08 * kick };
       case 'whisper':
-        return { dx: w * 0.12 * prog, dy: -w * 0.03 * prog + 4 * Math.sin(t * 2), rot: -0.05 * prog, scale: 1 + 0.1 * prog };
+        // 2026-12-11：前は右へ寄っていき（w × 0.12）、絵が右にずれて見えた。横には動かさず、大きくなって迫る
+        return { dx: 0, dy: -w * 0.03 * prog + 4 * Math.sin(t * 2), rot: -0.04 * prog, scale: 1 + 0.16 * prog };
       case 'sandwich':
         return { dx: 0, dy: w * 0.02 * Math.sin(t * 2.2), rot: 0, scale: 1 + 0.05 * prog + 0.03 * kick };
       case 'suck':

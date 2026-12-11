@@ -2421,6 +2421,12 @@ export class DungeonView {
     list.sort((a2, b2) => a2.feet.y + this.bindFront(a2.unit) - (b2.feet.y + this.bindFront(b2.unit)));
     const map = exp.map;
     const PCq = this.B.render.persp;
+    // 2026-12-11：高さの違う床にいる子は、足もとに枠と、名札に「▼下・▲上」（高い所から見ると、下の床の子が同じ床に立って見えた）。
+    //   拘束している子は、主人公と同じ高さに描く（自分のマスの高さのままだと、主人公に重なる絵が浮いたり沈んだりした）
+    const levels = hasLevels(map);
+    const heroLift = levels && exp.hero ? liftAt(map, exp.hero.tx, exp.hero.ty, PCq) : 0;
+    const RH = levels ? levelH(map, PCq) : 1;
+    const binders = exp.combat?.bound?.binders;
     for (const d of list) {
       // 高い床・段・低い床の上に立つ。2026-12-03：歩いているあいだは、前のマスと次のマスの高さのあいだを、なめらかに（段の途中で、ぱっと跳ねない）
       const u0 = d.unit;
@@ -2436,6 +2442,10 @@ export class DungeonView {
         const l1 = liftAt(map, u0.tx, u0.ty, PCq);
         lift = l1 >= l0 ? l0 + (l1 - l0) * Math.min(1, k * 1.6) : l0 + (l1 - l0) * k * k;   // 上るときは早めに、飛び降りるときは落ちるように
       }
+      const bindLink = levels && Boolean(binders?.some((b) => b.unit === u0));
+      if (bindLink) lift = heroLift;
+      const lvD = levels && u0.kind === 'enemy' && !bindLink ? (liftAt(map, u0.tx, u0.ty, PCq) - heroLift) / RH : 0;
+      const lvDiff = Math.abs(lvD) < 0.75 ? 0 : Math.sign(lvD) * Math.round(Math.abs(lvD));   // 段の途中（半段）は、同じ床とみる
       const q = persp.ground(d.feet.x - camX, d.feet.y - camY, lift);
       // 2026-12-09：高台の上の子が手前（カメラの近く）へ来ると、遠近で大きくなりすぎて画面をふさぐ：大きさに上限・近いほど少し透ける
       let nearFade = 1;
@@ -2475,6 +2485,7 @@ export class DungeonView {
       const v = this.viewFor(d.unit);
       v.x = q.x;
       v.y = q.y;
+      if (lvDiff && !d.unit.cloaked && map.isVisible(d.unit.tx, d.unit.ty)) drawLevelMark(g, q, lvDiff, time, this.B.tile.size);
       // 2026-12-04：ワープ（光に溶けて消える → 光から現れる）・滑る床（体が後ろへ傾く）の見た目
       const wf = d.unit.warpFx;
       const nowS = (globalThis.performance?.now?.() ?? Date.now()) / 1000;
@@ -2507,7 +2518,7 @@ export class DungeonView {
       }
       const o = lift ? viewZoom.zoomOnly(q) : viewZoom.apply({ x: d.feet.x - camX, y: d.feet.y - camY });   // 高い床の上：名札も持ち上げる
       const oh = this.B.tile.spriteH * q.s * (viewZoom.k ?? 1);   // 2026-12-06：画面での背の高さ（遠近で、奥の子は小さい。前は、どの子も同じ高さで札を置いていて、奥の子・手前の子の札がずれていた）
-      if (d.unit.kind === 'enemy' && !d.unit.cloaked) this.overlays.push({ unit: d.unit, x: o.x, y: o.y, s: q.s, h: oh });   // s：遠近の大きさ（ui/spriteClear.js）
+      if (d.unit.kind === 'enemy' && !d.unit.cloaked) this.overlays.push({ unit: d.unit, x: o.x, y: o.y, s: q.s, h: oh, lvDiff });   // lvDiff：主人公から見た床の高さの差（段。名札の「▼下・▲上」）・s：遠近の大きさ（ui/spriteClear.js）
       else if (d.unit.kind === 'adventurer') this.advOverlays.push({ unit: d.unit, x: o.x, y: o.y, s: q.s, h: oh });
     }
   }
@@ -3794,6 +3805,41 @@ function drawSpilledNodeCrystal(g, s, cx, topY, R, time, seed, rgb) {
     g.globalAlpha = 0.4 + 0.4 * Math.sin(time * 3 + k);
     g.beginPath();
     g.arc(cx + Math.cos(a) * r * 1.5, y + Math.sin(a) * r * 0.5, 1.4, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.restore();
+}
+
+/**
+ * 高さの違う床にいる子の足もとの枠（2026-12-11）：下の床は水色・上の床は金。点線の楕円がゆっくり回り、内側をうっすら塗る（点滅はしない）
+ *   q：足もとの画面の点（persp.ground。s は遠近の大きさ）
+ */
+function drawLevelMark(g, q, diff, time, T) {
+  const col = diff < 0 ? '127,216,255' : '255,211,107';
+  const rx = T * 0.44 * q.s;
+  const ry = rx * 0.36;
+  g.save();
+  g.fillStyle = `rgba(${col},0.16)`;
+  g.beginPath();
+  g.ellipse(q.x, q.y, rx, ry, 0, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = `rgba(${col},0.85)`;
+  g.lineWidth = Math.max(1.2, 2 * q.s);
+  g.setLineDash([6 * q.s, 4 * q.s]);
+  g.lineDashOffset = -time * 10;
+  g.stroke();
+  g.setLineDash([]);
+  // 段の数だけ、小さな山形（▼ 下・▲ 上）を枠の手前に
+  const n = Math.min(3, Math.abs(diff));
+  g.fillStyle = `rgba(${col},0.9)`;
+  for (let i = 0; i < n; i++) {
+    const cx = q.x + (i - (n - 1) / 2) * 9 * q.s;
+    const cy = q.y + ry + 7 * q.s;
+    const h = 5 * q.s;
+    g.beginPath();
+    if (diff < 0) { g.moveTo(cx - h, cy - h * 0.6); g.lineTo(cx + h, cy - h * 0.6); g.lineTo(cx, cy + h * 0.6); }
+    else { g.moveTo(cx - h, cy + h * 0.6); g.lineTo(cx + h, cy + h * 0.6); g.lineTo(cx, cy - h * 0.6); }
+    g.closePath();
     g.fill();
   }
   g.restore();

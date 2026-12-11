@@ -24,11 +24,13 @@ import { softCrit } from './softness.js';
 import { bindPatternFor } from '../data/bindPatterns.js';
 import { bindTag, BOUND_TOUCH_LINES } from './combatShared.js';
 import { heroEscapeInvulnTurns } from './heroUps.js';
+import { reachOk } from '../dungeon/levels.js';
 
 import { expScale } from './damage.js';
 export const bindMethods = {
   startBound(e, skillId, preFlashed = false, choiceResult = null) {
     if (this.solo) return;
+    if (!this.bindReachOk(e)) return;   // 2026-12-11：高台の上と下からは、拘束できない（体が届かない）
     this.later?.(0.8, () => { if (this.bound && this.exp.units.includes(e)) this.gearOnSkill?.(e, skillId); });   // 付けられ物（2026-12-01。combatGear.js）：付ける拘束技   // その子のシーン（技で果てた）の最中は、拘束されない
     if (e.npcHold) return;   // 冒険者を吸っている子は、そちらをやめない（技の途中で冒険者に群がった子など）
     if (this.climax.blocksBinding()) {
@@ -116,12 +118,22 @@ export const bindMethods = {
     this.emit('persist');
   },
 
+  /** 主人公に、体が届くか（2026-12-11）：となり合っていて、高さの上で触れ合える（dungeon/levels.js の reachOk）。離れている子は、ここでは止めない（引き寄せる技など） */
+  bindReachOk(e) {
+    const hero = this.exp?.hero;
+    const map = this.exp?.map;
+    if (!hero || !map || !e) return true;
+    if (Math.max(Math.abs(e.tx - hero.tx), Math.abs(e.ty - hero.ty)) > 1) return true;
+    return reachOk(map, e.tx, e.ty, hero.tx, hero.ty);
+  },
+
   addBoundBinder(e, skillId, pushBack = true, attrOverride = null) {
     if (this.bound?.spill && !this.bound.binders.some((b) => b.unit === e)) return;   // こぼれ拘束は、ひとりきり（2026-11-29）
     const bound = this.bound;
     if (!bound || bound.binders.length >= this.B.bound.maxBinders) return false;
     if (bound.binders.some((b) => b.unit === e)) return false;
-    if (e.npcHold) return false;   // 冒険者を吸っている子は、そちらをやめない
+    if (e.npcHold) return false;
+    if (!this.bindReachOk(e)) return false;   // 2026-12-11：高さの上で触れ合えない子は、加われない   // 冒険者を吸っている子は、そちらをやめない
     const skill = SKILL_DEFS[skillId];
     const ratio = bound.requiredClicks ? bound.escapeProgress / bound.requiredClicks : 0;
     const attr = attrOverride ?? skill.attr ?? this.attrOf(e.speciesId);

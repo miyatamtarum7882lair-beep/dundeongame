@@ -2202,6 +2202,13 @@ export class Exploration extends Emitter {
     const nx = hero.tx + dx;
     const ny = hero.ty + dy;
     const other = this.unitAt(nx, ny);
+    // 2026-12-11：高さの上で触れ合えない子（高台の下・上）は、殴れない（ターンは進まない）
+    if (other && other.kind === 'enemy' && !noAttack && !reachOk(this.map, hero.tx, hero.ty, nx, ny)) {
+      const hb = this.combat.body(hero);
+      this.combat.fx({ type: 'callout', x: hb.x, y: this.combat.head(hero).y - 60, text: '高さが違って、手が届かない', color: '#bdeeff', size: 15, life: 1.0, rise: 6 });
+      if (this.travel) this.stopTravel('段差');
+      return false;
+    }
 
     // カジノの台（ターンは進まない）
     if (other && other.kind === 'prop' && other.prop?.casino) {
@@ -2554,7 +2561,7 @@ export class Exploration extends Emitter {
       const other = this.unitAt(x, y);
       return !other || other === unit || other === this.hero;
     };
-    const dist = bfsDistances(w, this.map.h, walkable, this.hero.tx, this.hero.ty);
+    const dist = this.climbDistances(walkable, this.hero.tx, this.hero.ty);   // 2026-12-11：段差は、段・梯子から（壁のような段差をよじ登らない）
     const currentDist = dist[unit.ty * w + unit.tx];
     if (currentDist <= 0) return false;
     let best = null;
@@ -2565,7 +2572,7 @@ export class Exploration extends Emitter {
       if (!this.map.inBounds(nx, ny)) continue;
       const nd = dist[ny * w + nx];
       if (nd < 0 || nd >= bestDist) continue;
-      if (!canStep(walkable, unit.tx, unit.ty, d.dx, d.dy)) continue;
+      if (!canStep(walkable, unit.tx, unit.ty, d.dx, d.dy) || !climbOk(this.map, unit.tx, unit.ty, nx, ny)) continue;
       best = { x: nx, y: ny };
       bestDist = nd;
     }
@@ -2583,7 +2590,7 @@ export class Exploration extends Emitter {
       const other = this.unitAt(x, y);
       return !other || other === unit;
     };
-    const dist = bfsDistances(w, this.map.h, walkable, tx, ty);
+    const dist = this.climbDistances(walkable, tx, ty);
     const cur = dist[unit.ty * w + unit.tx];
     if (cur <= 0) return false;
     let best = null;
@@ -2594,7 +2601,7 @@ export class Exploration extends Emitter {
       if (!this.map.inBounds(nx, ny) || (nx === this.hero.tx && ny === this.hero.ty)) continue;
       const nd = dist[ny * w + nx];
       if (nd < 0 || nd >= bestDist) continue;
-      if (!canStep(walkable, unit.tx, unit.ty, d.dx, d.dy)) continue;
+      if (!canStep(walkable, unit.tx, unit.ty, d.dx, d.dy) || !climbOk(this.map, unit.tx, unit.ty, nx, ny)) continue;
       best = { x: nx, y: ny };
       bestDist = nd;
     }
@@ -2674,8 +2681,9 @@ export class Exploration extends Emitter {
       const tx = hero.tx + d.dx;
       const ty = hero.ty + d.dy;
       if (!this.map.inBounds(tx, ty) || !this.walk(tx, ty) || occupied(tx, ty)) continue;
+      if (!reachOk(this.map, tx, ty, hero.tx, hero.ty)) continue;   // 2026-12-11：高さの上で触れ合えないマス（高台の上と下）からは、拘束できない
 
-      const dist = bfsDistances(w, h, walkable, tx, ty);
+      const dist = this.climbDistances(walkable, tx, ty);
       const currentDist = dist[unit.ty * w + unit.tx];
       if (currentDist <= 0) continue;
       if (!best || currentDist < best.distance) best = { dist, distance: currentDist };
@@ -2686,7 +2694,7 @@ export class Exploration extends Emitter {
       const nx = unit.tx + d.dx;
       const ny = unit.ty + d.dy;
       if (!this.map.inBounds(nx, ny) || occupied(nx, ny)) continue;
-      if (!canStep(walkable, unit.tx, unit.ty, d.dx, d.dy)) continue;
+      if (!canStep(walkable, unit.tx, unit.ty, d.dx, d.dy) || !climbOk(this.map, unit.tx, unit.ty, nx, ny)) continue;
       if (best.dist[ny * w + nx] !== best.distance - 1) continue;
       unit.moveTo(nx, ny);
       this.emit('unitStep', unit);
@@ -2883,7 +2891,7 @@ export class Exploration extends Emitter {
     for (const d of DIRS8) {
       const nx = a.tx + d.dx;
       const ny = a.ty + d.dy;
-      if (!this.map.inBounds(nx, ny) || this.unitAt(nx, ny) || !canStep(this.walk, a.tx, a.ty, d.dx, d.dy)) continue;
+      if (!this.map.inBounds(nx, ny) || this.unitAt(nx, ny) || !canStep(this.walk, a.tx, a.ty, d.dx, d.dy) || !climbOk(this.map, a.tx, a.ty, nx, ny)) continue;
       const f = far(nx, ny);
       const hd = this.heroDist?.[ny * w + nx] ?? 99;
       if (f < now || (f === now && hd >= here)) continue;
@@ -2904,7 +2912,7 @@ export class Exploration extends Emitter {
       const other = this.unitAt(x, y);
       return !other || other === unit || other === target;
     };
-    const dist = bfsDistances(w, this.map.h, walkable, target.tx, target.ty);
+    const dist = this.climbDistances(walkable, target.tx, target.ty);
     const cur = dist[unit.ty * w + unit.tx];
     let best = null;
     let bestDist = cur < 0 ? Infinity : cur;
@@ -2914,7 +2922,7 @@ export class Exploration extends Emitter {
       if (!this.map.inBounds(nx, ny) || (nx === target.tx && ny === target.ty)) continue;
       const nd = dist[ny * w + nx];
       if (nd < 0 || nd >= bestDist) continue;
-      if (!canStep(walkable, unit.tx, unit.ty, d.dx, d.dy)) continue;
+      if (!canStep(walkable, unit.tx, unit.ty, d.dx, d.dy) || !climbOk(this.map, unit.tx, unit.ty, nx, ny)) continue;
       best = { x: nx, y: ny };
       bestDist = nd;
     }
@@ -2993,6 +3001,8 @@ export class Exploration extends Emitter {
     const hero = this.hero;
     const dx = Math.abs(e.tx - hero.tx);
     const dy = Math.abs(e.ty - hero.ty);
+    // 2026-12-11：となりでも、高さの上で触れ合えない（高台の上と下・回廊と下の床）なら、触れる技は届かない（離れて使う技は、届く）
+    if (dx <= 1 && dy <= 1 && !reachOk(this.map, e.tx, e.ty, hero.tx, hero.ty)) return 2;
     if (dx === 1 && dy === 1) return 1;
     if (dx + dy === 1) return canStep(this.walk, e.tx, e.ty, hero.tx - e.tx, hero.ty - e.ty) ? 1 : 2;
     return Math.max(dx, dy);
@@ -3044,7 +3054,7 @@ export class Exploration extends Emitter {
     const d = DIRS8[Math.floor(Math.random() * DIRS8.length)];
     const nx = e.tx + d.dx;
     const ny = e.ty + d.dy;
-    if (canStep(this.walk, e.tx, e.ty, d.dx, d.dy) && !this.unitAt(nx, ny)) {
+    if (canStep(this.walk, e.tx, e.ty, d.dx, d.dy) && !this.unitAt(nx, ny) && climbOk(this.map, e.tx, e.ty, nx, ny)) {   // 2026-12-11：段差は、段・梯子から
       e.moveTo(nx, ny);
       this.emit('unitStep', e);
     }
@@ -3172,9 +3182,12 @@ export class Exploration extends Emitter {
       const diagonal = Math.abs(e.tx - this.hero.tx) === 1 && Math.abs(e.ty - this.hero.ty) === 1;
       if (diagonal && this.stepTowardBindPosition(e)) {
         // 拘束位置へ移動して同じ行動内で演出に入るため、移動前座標への補間を止める。
-        e.fromX = e.tx;
-        e.fromY = e.ty;
-        this.combat.tryUnite(e);
+        //   2026-12-11：段差を回りこむと、1 歩では着かない。着いたとき（触れ合える）だけ
+        if (this.enemyDist(e) <= 1) {
+          e.fromX = e.tx;
+          e.fromY = e.ty;
+          this.combat.tryUnite(e);
+        }
       }
       else if (dist <= 1) this.combat.tryUnite(e);
       else if (boundAware) {
@@ -3195,9 +3208,12 @@ export class Exploration extends Emitter {
       const diagonal = Math.abs(e.tx - this.hero.tx) === 1 && Math.abs(e.ty - this.hero.ty) === 1;
       if (diagonal && this.stepTowardBindPosition(e)) {
         // 同じ行動で技を始めるので、技の演出中は到着位置に固定する。
-        e.fromX = e.tx;
-        e.fromY = e.ty;
-        this.combat.enemyDecide(e, { dist: 1, sees: seen, bindImmediately: true });
+        //   2026-12-11：段差を回りこむと、1 歩では着かない。着いたとき（触れ合える）だけ技に入る
+        if (this.enemyDist(e) <= 1) {
+          e.fromX = e.tx;
+          e.fromY = e.ty;
+          this.combat.enemyDecide(e, { dist: 1, sees: seen, bindImmediately: true });
+        }
         return;
       }
       const act = this.combat.enemyDecide(e, { dist, sees: seen, bindImmediately: diagonal });
