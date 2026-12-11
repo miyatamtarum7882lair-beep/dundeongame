@@ -352,7 +352,7 @@ export const npcRiteMethods = {
       const prog = 1 - (st.vigor ?? 1);
       let sec = null;
       let turns = null;
-      if (st.companion) turns = Math.max(1, Math.ceil(((this.companionClimaxTurns?.() ?? 50) - (st.heldTurns ?? 0)) / Math.max(0.3, st.heldSpeed ?? 1)));
+      if (st.companion) sec = Math.max(1, Math.ceil((((this.companionClimaxTurns?.() ?? 50) - (st.heldTurns ?? 0)) * (this.companionSecPerTurn?.() ?? 1.2)) / Math.max(0.3, st.heldSpeed ?? 1)));   // 2026-12-11：リアルタイム（秒）
       else {
         const elapsedLeft = Math.max(0, (st.drainSec ?? 50) - (st.elapsed ?? 0));
         sec = Math.max(1, Math.ceil(elapsedLeft / Math.max(0.2, st.drainMulNow ?? 1)));

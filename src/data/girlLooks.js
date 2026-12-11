@@ -175,7 +175,9 @@ for (const [id, r] of Object.entries(PORTRAIT_REDESIGN)) {
 
 // 仲間と、堕ちた仲間（2026-12-04。src/data/companionDesigns.js）：髪型 2 つ・髪の色。堕ちた子は、元の仲間の見た目（髪型・髪の色）をそのまま使う
 //   DEFAULT_HAIR：髪の色を選んでいないときの色（髪は緑で描いてあるので、ゲームで塗り替える）
-const COMPANION_STYLES = Object.fromEntries(['priest', 'mage', 'monk', 'maidAlly', 'gyaruAlly', 'chinaAlly'].map((id) => [id, ['a', 'b'].map((k) => ({ id: k, label: COMPANION_DESIGNS[id].hair[k].label }))]));
+// エロ味方のシートは、髪型の名前つき（maidAlly.a_long など。2026-12-11：前は maidAlly.a を探して見つからず、堕ちた仲間の仮の絵が出ていた）
+const SHEET_STYLE = { maidAlly: { a: 'a_long', b: 'b_braids' }, gyaruAlly: { a: 'a_twintails', b: 'b_sidetail' }, chinaAlly: { a: 'a_buns_tails', b: 'b_straight' } };
+const COMPANION_STYLES = Object.fromEntries(['priest', 'mage', 'monk', 'maidAlly', 'gyaruAlly', 'chinaAlly'].map((id) => [id, ['a', 'b'].map((k) => ({ id: SHEET_STYLE[id]?.[k] ?? k, label: COMPANION_DESIGNS[id].hair[k].label }))]));
 export const LOOK_ALIAS = { fallenPriest: 'priest', fallenMage: 'mage', fallenMonk: 'monk' };
 //   敵の子は、一枚絵（src/data/portraitRefs.js）の髪の色を初期の色にする
 export const DEFAULT_HAIR = { ...PORTRAIT_HAIR_COLOR, ...COMPANION_HAIR_DEFAULT };

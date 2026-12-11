@@ -91,6 +91,7 @@ import { limitMethods } from './combatLimit.js';
 import { breathMethods } from './combatBreath.js';
 import { siteClimaxMethods } from './combatSiteClimax.js';
 import { lewdAllyMethods } from './combatLewdAlly.js';
+import { allyBanterMethods } from './combatAllyBanter.js';
 import { LEWD_ALLIES } from '../data/lewdAllies.js';
 import { skillKindMethods } from './combatSkillKind.js';
 import { bigBodyMethods } from './combatBigBody.js';
@@ -576,6 +577,7 @@ mixin(Combat,
   breathMethods,
   siteClimaxMethods,
   lewdAllyMethods,
+  allyBanterMethods,
   skillKindMethods,
   bigBodyMethods,
   gearMethods,

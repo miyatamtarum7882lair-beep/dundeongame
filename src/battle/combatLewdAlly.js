@@ -247,6 +247,7 @@ const lewdCommonMethods = {
     // こすり合わせの最中：その場で
     if (s.rub) { this.lewdRubTick(a, s, fx); return; }
     if (!this.lewdCanTease()) { this.lewdFollow(a, skip); return; }
+    this.allyBanterTurn?.(a);   // 仲間との掛け合い（2026-12-11。combatAllyBanter.js）
     const d = chebyshev(a.tx, a.ty, hero.tx, hero.ty);
     // 我慢がぎりぎり：ひとこと（階に 1 回）
     if (!s.lowMpSaid && this.hs.mp <= this.hs.maxMp * (L.lowMpPct ?? 0.25)) {
@@ -289,6 +290,7 @@ const lewdCommonMethods = {
       if (!act && d <= (L.whisper?.range ?? 2)) act = this.lewdWhisper(a, girls, fx) ? 'whisper' : null;
       if (act) {
         s.t = 0;
+        if (act === 'press' || act === 'whisper') this.allyBanterOnTempt?.(a, 'tempt');   // そばの仲間が声をあげる（2026-12-11）
         if (act !== 'rubGo') this.lewdWebPoint(a, { [BRANCH_OF[id][act]]: 1 });
         if (act !== 'rubGo' && (d <= 1 || a === skip)) return;
       }
@@ -512,6 +514,7 @@ const lewdCommonMethods = {
     if (s) s.step = Math.min(ALLY_COURSES[id].length - 1, step + 1);
     if (fx.buffDelay && id === 'maidAlly') for (const c of Object.values(this.save.currentRun?.companions ?? {})) if (c?.status === 'ACTIVE') c.buffT = (c.buffT ?? 0) - fx.buffDelay;
     if (answer === 'accept') this.fallSting?.(0.5 + step * 0.1);
+    this.allyBanterOnTempt?.(a, 'accept');   // 見ていた仲間（2026-12-11）
     this.lewdWebPoint(a, { [BRANCH_OF[id].sign]: 1 + (answer === 'accept' ? 1 : 0) });
     this.emit('log', 'girlNote', { text: `${C.name}の${C.sign.label}「${course.name}」を${answer === 'accept' ? '受けた' : '断れなかった'}（我慢 +${heal}・${C.sign.stackLabel} +${added}${extra ? `・${extra}` : ''}）` });
   },
@@ -795,6 +798,7 @@ const lewdCommonMethods = {
         s.seenClimax = true;
         if (id === 'maidAlly') this.later(1.2, () => { if (this.exp.units.includes(a)) this.maidCleanUp(a); });
         else this.later(1.2 + Math.random() * 0.6, () => { if (this.exp.units.includes(a)) this.lewdSay(a, 'heroClimax'); });
+        if (ids.indexOf(id) === 0) this.allyBanterOnClimax?.(a);   // 見ていた仲間と、追い打ち（2026-12-11）
         const n = LB(this).climaxPts ?? 1;
         this.lewdWebPoint(a, Object.fromEntries(Object.values(BRANCH_OF[id]).map((b) => [b, n])));
       }

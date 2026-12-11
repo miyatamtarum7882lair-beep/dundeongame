@@ -262,11 +262,13 @@ export const BATTLE = {
       learnBoost: 1.4, learnTough: 1.3, learnMagicMul: 1.6, learnCdSkip: 0.6 },
     // climaxTurns（2026-12-03）：捕まっているあいだ、このターン数ごとに果てさせられる（時間ではなくターン。魔女・✿の子・穢れで速まる）
     climaxTurns: 30,   // 2026-12-06：50 → 30（捕まっても、なかなか果てず、レベルが減らないように見えていた）
+    // heldSecPerTurn（2026-12-11）：仲間のドレインはリアルタイム。この秒で 1 ターンぶん進む（climaxTurns 30 × 1.2 秒 ＝ 36 秒で果てる。魔女・✿の子・穢れで速まる）
+    heldSecPerTurn: 1.2,
     // 2026-12-06：主人公が自分から負けに向かうのを見た（combatCompanion.companionSawSelfLoss）：seeRange マス以内の仲間が声をあげる。
     //   bothAt 点以上（こすり合わせの間・身を任せる）は、ふたりとも。againFrom 回目からは againChance で、あきれた声。仲間の穢れ +kegare・主人公の我慢 -mp（1 人ごと）
     selfLoss: { seeRange: 11, bothAt: 2, againFrom: 3, againChance: 0.45, kegare: 1, mp: 0.02 },
     // turnLevel（2026-12-06）：捕まっているあいだ、毎ターン吸われるレベル（捧げの儀式の最中は ×riteMul）
-    climax: { levelLoss: 1000, turnLevel: 25, riteMul: 2, spill: 6, kegare: 10, webPts: { charm: 2, cruel: 2, tease: 2 }, heroMp: 0.03 },
+    climax: { levelLoss: 1000, turnLevel: 25, showSec: 1.0, riteMul: 2, spill: 6, kegare: 10, webPts: { charm: 2, cruel: 2, tease: 2 }, heroMp: 0.03 },
     drainSec: 35, rescueDrainSec: 80, rescueMinDist: 10, rescueMaxDist: 24, shockMp: 0.1, warnEvery: 10, dodgeStep: 0.5,
     priest: { every: 12, range: 3, buffTurns: 6, drainMul: 0.8 },
     mage: { every: 11, range: 3, buffTurns: 5, damageMul: 1.25 },
@@ -327,7 +329,7 @@ export const BATTLE = {
     //   everyAdd 加護・魔法の間が延びる（+everyAdd·k ターン）・dazeAt 以上で、近くの女の子に dazeChance で見とれて立ち止まる
     kegare: { perBind: 14, abduct: 20, watchClimax: 3, offer: 12, ring: 6, restFade: 4, cleanse: 40, drainCut: 0.45, everyAdd: 4, dazeAt: 0.8, dazeChance: 0.3 },
     // 喘ぎ（捕まって吸われているあいだ）：slowSec〜fastSec 秒ごと（吸われるほど速く）・gain 声と息の大きさ
-    moan: { slowSec: 3.0, fastSec: 1.0, gain: 0.8 },
+    moan: { slowSec: 2.2, fastSec: 0.7, gain: 0.85, attrChance: 0.45, narrEvery: 3, logChance: 0.45, farChance: 0.22 },   // 2026-12-11：多め・詳しく（3.0〜1.0 秒 → 2.2〜0.7 秒。部位の喘ぎ・ト書き・遠くの声。data/dialogue/companionMoans.js）
     // 女の子の AI：base 仲間を狙う確率・heroBoundMul 主人公が捕まっている・strayMul はぐれている（2 マス以上）・kegareMul 穢れ・roleMul 拾い屋/くせ者/焦らし役・
     //   sharedMul もう狙っている子がいる／dragChance・dragMax 引き離し（敵の番ごと・最大マス）／blockers・blockRange 通せんぼ（人数・主人公から何マス以内の子）
     //   destRange・destChance・destMax：捧げ先（泉・大釜・その子の部位の祭壇）が destRange マス以内なら、そちらへ連れていく（最大 destMax マス）。

@@ -354,6 +354,9 @@ export const SYSTEMS = {
   //   combo 相性のいい子との組み合わせ技（間のターン・拘束の吸う量）・affinity 相性のいい子を呼ぶ確率（階の始まり）
   //   webNeed ウェブの段に要る点（誘惑するたびに、その枝に 1。目の前で果てると、ぜんぶの枝に climaxPts）
   lewdAllies: {
+    // 仲間との掛け合い（2026-12-11。battle/combatAllyBanter.js）：everyTurns ターンに walkChance で歩きながら・吸われている仲間には喘ぎ moanEvery 回ごと。
+    //   fallenAt 穢れ以上の仲間は、エロ味方の側へ揺れる（揺れる掛け合いで穢れ +fallenKegare・受け入れたのを見て +acceptKegare）
+    banter: { range: 5, everyTurns: 7, walkChance: 0.45, gapSec: 1.7, fallenAt: 60, fallenKegare: 1, watchRange: 7, moanEvery: 4, replyChance: 0.75, seeRange: 7, temptChance: 0.4, acceptChance: 0.8, retortChance: 0.6, acceptKegare: 1 },
     banterChance: 0.6,   // 拠点の掛け合い（2026-12-11。data/dialogue/campBanter.js）：拠点に戻ったとき、残っている仲間とエロ味方が 1 組話す割合
     every: 4, minMpPct: 0.02,
     press: { mpPct: 0.05, density: 6 },

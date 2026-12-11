@@ -35,6 +35,8 @@ const COMPANION_POWERS = {
   ]
 };
 import { brainOf } from '../data/girlBrains.js';
+import { COMPANION_MOANS } from '../data/dialogue/companionMoans.js';
+import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { BUFFS } from './buffs.js';
 
 const CB = (c) => c.B.companions ?? {};
@@ -149,7 +151,7 @@ export const companionMethods = {
     const B = CB(this);
     if (!s) return;
     const turn = ex.turnCount ?? 0;
-    if (st.binders.length) { st.wasBound = true; this.companionHeldTurn(a); return; }   // 捕まっている：もがくだけ（吸っている子を叩くと放す）。climaxTurns ターンごとに果てさせられる（2026-12-03）
+    if (st.binders.length) { st.wasBound = true; return; }   // 捕まっている：もがくだけ（吸っている子を叩くと放す）。吸われるのはリアルタイム（companionHeldTick。2026-12-11）
     st.heldTurns = 0;   // 放された：数えなおし
     if (st.peakProg > 0) { this.companionKegareAdd(id, Math.round((CB(this).kegare?.perBind ?? 14) * st.peakProg * (st.loverTouched ? CB(this).lover?.kegareMul ?? 1.5 : 1)), st.loverTouched ? '女の子の弱いところを、知られてしまった' : '捕まって吸われた'); st.peakProg = 0; st.loverTouched = false; }   // 放された：吸われたぶん、穢れる
     if (st.rescue || s.status === 'RESCUE') { st.wasBound = false; this.companionRescued(a); }   // 救出の階：さらった子が放した
@@ -480,27 +482,45 @@ export const companionMethods = {
   },
 
   /** 吸い尽くされるまでの秒（穢れが濃いほど、早い） */
-  /** 捕まっている 1 ターン（companionTurn から。2026-12-03）：climaxTurns ターンで果てさせられる。魔女・✿の子・穢れで速まる（救出の儀式は別） */
-  companionHeldTurn(a) {
+  /** ターンに直した 1 秒（2026-12-11：仲間のドレインはリアルタイム。heldSecPerTurn 秒で 1 ターンぶん進む） */
+  companionSecPerTurn() {
+    return Math.max(0.2, CB(this).heldSecPerTurn ?? 1.2);
+  },
+
+  /**
+   * 捕まって吸われているあいだ（adventurerUpdate から。リアルタイム。2026-12-11：前はターンごと）：
+   *   climaxTurns ターンぶん（× heldSecPerTurn 秒）で果てさせられる。そのあいだも、レベルが少しずつ吸われる。魔女・✿の子・穢れで速まる（救出の儀式は別）
+   */
+  companionHeldTick(a, dt) {
     const st = a.adv;
     if (st.rescue || st.down > 0 || st.abducting) return;
     const e = st.binders[0];
     if (!e) return;
     const k = this.companionKegare(st.companion) / 100;
     const speed = (this.companionDrainMul?.(a) ?? 1) / Math.max(0.3, 1 - (CB(this).kegare?.drainCut ?? 0.45) * k);
-    st.heldTurns = (st.heldTurns ?? 0) + speed;
+    const step = (speed * dt) / this.companionSecPerTurn();   // この dt で進むターン
+    st.heldTurns = (st.heldTurns ?? 0) + step;
     st.heldSpeed = speed;   // あと何ターンか（ui/npcTurnBanner.js）
     // 2026-12-06：捕まっているあいだ、毎ターン少しずつレベルが吸われる（前は果てるまで減らず、減っていないように見えた）。捧げの儀式の最中は ×riteMul
     const K = CB(this).climax ?? {};
     const id = st.companion;
     const s = this.companionState()?.[id];
     if (s && (K.turnLevel ?? 0) > 0) {
+      // 端数はためておいて、まとめて減らす（数字は showSec 秒ごとに、まとめて出す）
+      st.lvAcc = (st.lvAcc ?? 0) + K.turnLevel * step * (st.rite?.phase === 'rite' ? K.riteMul ?? 2 : 1);
       const before = this.companionLevel(id);
-      const drop = Math.min(before - 2, Math.round(K.turnLevel * speed * (st.rite?.phase === 'rite' ? K.riteMul ?? 2 : 1)));
+      const drop = Math.min(before - 2, Math.floor(st.lvAcc));
       if (drop > 0) {
+        st.lvAcc -= drop;
         s.level = before - drop;
         st.level0 = s.level;
-        if (this.exp.map.isVisible(a.tx, a.ty)) this.fx({ type: 'damage', x: this.body(a).x, y: this.head(a).y - 40, text: `Lv -${drop}`, style: 'mp' });
+        st.lvShown = (st.lvShown ?? 0) + drop;
+      }
+      st.lvShowT = (st.lvShowT ?? 0) - dt;
+      if (st.lvShowT <= 0 && st.lvShown > 0) {
+        st.lvShowT = K.showSec ?? 1.0;
+        if (this.exp.map.isVisible(a.tx, a.ty)) this.fx({ type: 'damage', x: this.body(a).x + (Math.random() - 0.5) * 30, y: this.head(a).y - 40, text: `Lv -${st.lvShown}`, style: 'mp' });
+        st.lvShown = 0;
       }
     }
     if (st.heldTurns >= this.companionClimaxTurns()) {
@@ -568,15 +588,35 @@ export const companionMethods = {
     const PR = this.B.audio?.companionPeril ?? {};
     const peril = p >= (PR.from ?? 0.45);
     this.emit('se', { id: 'companionMoan', tx: a.tx, ty: a.ty, gain: (M.gain ?? 0.8) * (0.7 + 0.5 * p) * (peril ? 1 + (PR.moanBoost ?? 0.9) * p : 1), params: { k: p, voice: id, kind }, maxDist: peril ? PR.maxDist ?? 3 : null });   // 危機：大きく・遠くても聞こえる（2026-12-07）
-    if (!this.exp.map.isVisible(a.tx, a.ty)) return;
+    const MO = COMPANION_MOANS[id];
+    st.moanN = (st.moanN ?? 0) + 1;
+    if (!this.exp.map.isVisible(a.tx, a.ty)) {   // 見えないところ（2026-12-11）：ときどき、ログに遠くの声
+      if (MO?.far && Math.random() < (M.farChance ?? 0.22)) this.emit('log', 'girlNote', { text: pick(MO.far) });
+      return;
+    }
     const witched = id === 'mage' && st.binders.some((b) => this.isWitch(b)) && Math.random() < 0.4;
-    const text = st.rescue && Math.random() < 0.35 ? pick(C.lines.ritualMoan) : witched ? pick(C.lines.witchBound) : pick(C.moan?.[stage]);
+    // 吸っている子の部位の喘ぎ（2026-12-11）：その子が何をしているかで、声が変わる
+    const g = st.binders[0];
+    let attr = ENEMIES_BY_ID[g?.speciesId]?.attr ?? g?.npcAttr ?? null;
+    if (attr === 'all' || !MO?.attr?.[attr]) attr = pick(Object.keys(MO?.attr ?? {}));
+    const attrLines = MO?.attr?.[attr]?.[stage >= 2 ? 'late' : 'early'];
+    const pool = Math.random() < (M.attrChance ?? 0.45) && attrLines?.length ? attrLines : [...(C.moan?.[stage] ?? []), ...(MO?.stage?.[stage] ?? [])];
+    const text = st.rescue && Math.random() < 0.35 ? pick(C.lines.ritualMoan) : witched ? pick(C.lines.witchBound) : pick(pool);
     if (!text) return;
+    // ト書き（からだの様子）：narrEvery 回に 1 回。吹き出しの下に小さく・ログにも
+    if (MO?.narr && st.moanN % (M.narrEvery ?? 3) === 0) {
+      const narr = pick(MO.narr[stage]);
+      if (narr) {
+        this.fx({ type: 'callout', delay: 0.35, x: this.body(a).x, y: this.body(a).y + 26, text: narr, color: '#ffd6ec', size: 13, life: 2.2, rise: 4 });
+        this.emit('log', 'girlNote', { text: narr });
+      }
+    }
     const ab = this.body(a);
     const side = Math.random() < 0.5 ? -1 : 1;
     this.fx({ type: 'callout', x: ab.x + side * (70 + 40 * Math.random()), y: this.head(a).y - 10 - 40 * Math.random(), text, color: stage >= 2 ? '#ff7ab8' : C.ring, size: 14 + 3 * stage, life: 1.2 + 0.2 * stage, rise: 14, wobble: 0.02 + 0.03 * stage });
     if (stage >= 2 && Math.random() < 0.5) this.fx({ type: 'burst', x: ab.x, y: ab.y - 36, shapes: ['heart', 'drop'], colors: ['#ff9fd0', '#ffffff'], count: 3 + stage, speed: [20, 60], size: [3, 6], life: 0.7, gravity: -30 });
-    if (Math.random() < 0.3) this.emit('log', 'girlNote', { text: `${C.name}「${text}」` });
+    if (Math.random() < (M.logChance ?? 0.45)) this.emit('log', 'girlNote', { text: `${C.name}「${text}」` });
+    this.allyBanterOnDrain?.(a, stage);   // エロ味方が、吸われている仲間をからかう（2026-12-11。combatAllyBanter.js）
   },
 
   // ================= 女の子の AI（2026-12-03） =================

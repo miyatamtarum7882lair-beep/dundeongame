@@ -105,15 +105,13 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   const e = t.exp.spawnEnemy('kissDevil', p.x, p.y, 30);
   t.c.adventurerBind(e, a, { force: true });
   const lv0 = t.c.companionLevel('priest');
-  t.exp.turnCount += 1;
-  t.c.companionHeldTurn(a);
-  assert.ok(t.c.companionLevel('priest') < lv0, '1 ターンで、もうレベルが減る');
+  t.c.companionHeldTick(a, B.companions.heldSecPerTurn);   // 2026-12-11：リアルタイム（1 ターンぶんの秒）
+  assert.ok(t.c.companionLevel('priest') < lv0, '1 ターンぶんの秒で、もうレベルが減る');
   // 儀式
   t.c.npcRiteBegin(e, a, { kind: 'fountain', x: e.tx, y: e.ty });
   assert.equal(a.adv.rite.total, B.npcRite.companionTurns, '仲間の儀式は短い');
   const lv1 = t.c.companionLevel('priest');
-  t.exp.turnCount += 1;
-  t.c.companionHeldTurn(a);
+  t.c.companionHeldTick(a, B.companions.heldSecPerTurn);   // 2026-12-11：リアルタイム（1 ターンぶんの秒）
   assert.ok(lv1 - t.c.companionLevel('priest') > lv0 - lv1, '儀式のあいだは、速く減る');
   const st = t.c.npcBindStatus().find((r) => r.unit === a);
   assert.ok(st.lv > 0 && st.riteLoss === B.npcRite.companionLoss, '帯に、レベルと捧げの絶頂の重さ');

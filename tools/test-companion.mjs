@@ -31,7 +31,7 @@ function setup(join = ['priest', 'mage'], { open = false } = {}) {
   return { save, exp, c, hero: exp.hero, run: save.currentRun };
 }
 const unitOf = (t, id) => t.exp.units.find((u) => u.adv?.companion === id);
-const heldStep = (t, a, dt = 0.5) => { t.exp.turnCount += 1; if (a.adv.binders.length) t.c.companionTurn(a); t.c.adventurerUpdate(dt); };   // 捕まっている 1 ターン（2026-12-03：果てるのはターンで）
+const heldStep = (t, a, dt = B.companions.heldSecPerTurn) => { t.exp.turnCount += 1; if (a.adv.binders.length) t.c.companionTurn(a); t.c.adventurerUpdate(dt); };   // 捕まっている 1 ターンぶんの秒（2026-12-11：仲間のドレインはリアルタイム）
 const drainOut = (t, a) => { for (let i = 0; i < 400 && t.exp.units.includes(a) && a.adv.binders.length; i++) heldStep(t, a); };
 
 // ---- 同行：階の始まりに、主人公のそばに ----
@@ -382,11 +382,13 @@ const near1 = (t, id) => { const a = unitOf(t, id); const p = t.exp.freeNear(t.h
   const e = t.exp.spawnEnemy('kissDevil', p.x, p.y, 30);
   t.c.adventurerBind(e, a, { force: true });
   const spills0 = t.c.spills().length;
-  for (let i = 0; i < 200; i++) t.c.adventurerUpdate(0.5);   // 時間だけでは、果てない（2026-12-03：ターンで）
-  assert.equal(t.c.companionLevel('priest'), 3000, '時間では果てない');
+  t.c.adventurerUpdate(B.companions.heldSecPerTurn * 3);   // 2026-12-11：ターンを進めなくても、時間で吸われる（リアルタイム）
+  assert.ok(t.c.companionLevel('priest') < 3000, 'ターンを待たずに、時間でレベルが吸われる');
+  t.c.adventurerUpdate(B.companions.heldSecPerTurn * 3);
+  t.run.companions.priest.level = 3000; a.adv.heldTurns = 0; a.adv.lvAcc = 0;
   for (let i = 0; i < B.companions.climaxTurns - 1; i++) heldStep(t, a);
   const lvHeld = t.c.companionLevel('priest');
-  assert.ok(lvHeld < 3000 && lvHeld > 2000, `捕まっているあいだ、毎ターン少しずつ吸われる（2026-12-06。${lvHeld}）`);
+  assert.ok(lvHeld < 3000 && lvHeld > 2000, `捕まっているあいだ、少しずつ吸われる（2026-12-06。${lvHeld}）`);
   assert.equal(t.run.companions.priest.climaxes ?? 0, 0, `${B.companions.climaxTurns - 1} ターンでは、まだ果てない`);
   heldStep(t, a);
   assert.equal(t.run.companions.priest.climaxes, 1, `${B.companions.climaxTurns} ターンで 1 回果てる`);

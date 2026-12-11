@@ -195,7 +195,9 @@ export const adventurerMethods = {
       st.elapsed = (st.elapsed ?? 0) + dt * mul;
       // 捧げの儀式の最中（2026-12-04）：捧げものとして、吸い尽くされる手前（holdProg）で止められる
       if (st.rite?.phase === 'rite' && !st.companion) st.elapsed = Math.min(st.elapsed, Math.max(1, st.drainSec ?? 50) * (this.B.npcRite?.holdProg ?? 0.95));
-      const prog = st.companion ? Math.min(0.999, (st.heldTurns ?? 0) / (this.companionClimaxTurns?.() ?? 50)) : Math.min(1, st.elapsed / Math.max(1, st.drainSec ?? 50));   // 仲間（2026-12-03）：時間ではなく、捕まっているターンで（companionHeldTurn）
+      if (st.companion) this.companionHeldTick?.(a, dt);   // 仲間（2026-12-11）：リアルタイムで吸われる（ターンぶんに直した秒で数える）
+      if (st.down > 0 || !st.binders.length) continue;   // 果てさせられて、倒れた・放された
+      const prog = st.companion ? Math.min(0.999, (st.heldTurns ?? 0) / (this.companionClimaxTurns?.() ?? 50)) : Math.min(1, st.elapsed / Math.max(1, st.drainSec ?? 50));   // 仲間：果てるまでの進み（companionHeldTick）
       st.vigor = Math.max(0, 1 - Math.pow(prog, R.escalatePow ?? 1));
       this.npcBindPhaseCheck?.(a, 1 - st.vigor);   // 拘束の段階（2026-12-02。combatNpcAbsorb.js）
       if (st.companion) this.companionBoundTick?.(a, 1 - st.vigor, dt);   // 仲間の喘ぎ（2026-12-03。combatCompanion.js）
