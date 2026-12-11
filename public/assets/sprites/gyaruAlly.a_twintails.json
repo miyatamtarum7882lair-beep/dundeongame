@@ -1,0 +1,68 @@
+{
+  "frameW": 128,
+  "frameH": 192,
+  "scale": 2,
+  "frameCount": 28,
+  "tags": {
+    "idle": {
+      "from": 0,
+      "to": 1,
+      "fps": 2,
+      "loop": true
+    },
+    "walk_down": {
+      "from": 2,
+      "to": 5,
+      "fps": 6,
+      "loop": true
+    },
+    "walk_up": {
+      "from": 6,
+      "to": 9,
+      "fps": 6,
+      "loop": true
+    },
+    "walk_side": {
+      "from": 10,
+      "to": 13,
+      "fps": 6,
+      "loop": true
+    },
+    "hit": {
+      "from": 14,
+      "to": 14,
+      "fps": 8,
+      "loop": false
+    },
+    "trance": {
+      "from": 15,
+      "to": 15,
+      "fps": 6,
+      "loop": true
+    },
+    "cast": {
+      "from": 16,
+      "to": 17,
+      "fps": 6,
+      "loop": false
+    },
+    "skinship": {
+      "from": 18,
+      "to": 19,
+      "fps": 4,
+      "loop": false
+    },
+    "charm": {
+      "from": 20,
+      "to": 23,
+      "fps": 6,
+      "loop": true
+    },
+    "gesture_lewd": {
+      "from": 24,
+      "to": 27,
+      "fps": 3,
+      "loop": false
+    }
+  }
+}

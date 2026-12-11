@@ -1,0 +1,74 @@
+{
+  "frameW": 128,
+  "frameH": 192,
+  "scale": 2,
+  "frameCount": 24,
+  "tags": {
+    "idle": {
+      "from": 0,
+      "to": 1,
+      "fps": 2,
+      "loop": true
+    },
+    "walk_down": {
+      "from": 2,
+      "to": 5,
+      "fps": 6,
+      "loop": true
+    },
+    "walk_up": {
+      "from": 6,
+      "to": 9,
+      "fps": 6,
+      "loop": true
+    },
+    "walk_side": {
+      "from": 10,
+      "to": 13,
+      "fps": 6,
+      "loop": true
+    },
+    "attack_down": {
+      "from": 14,
+      "to": 15,
+      "fps": 8,
+      "loop": false
+    },
+    "attack_side": {
+      "from": 16,
+      "to": 17,
+      "fps": 8,
+      "loop": false
+    },
+    "attack_up": {
+      "from": 18,
+      "to": 19,
+      "fps": 8,
+      "loop": false
+    },
+    "guard": {
+      "from": 20,
+      "to": 20,
+      "fps": 8,
+      "loop": false
+    },
+    "hit": {
+      "from": 21,
+      "to": 21,
+      "fps": 8,
+      "loop": false
+    },
+    "flee": {
+      "from": 22,
+      "to": 22,
+      "fps": 6,
+      "loop": true
+    },
+    "down": {
+      "from": 23,
+      "to": 23,
+      "fps": 6,
+      "loop": false
+    }
+  }
+}
