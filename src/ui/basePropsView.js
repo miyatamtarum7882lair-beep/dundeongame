@@ -521,6 +521,26 @@ const DRAW = {
     g.fillText('?', x + 16, hy - 22 + 2 * Math.sin(t * 3));
     g.globalAlpha = 1;
   },
+  // 旅の掲示板（2026-12-11。遠近を切ったときの絵。ふだんは ui/baseFixtures3d.js の立体）
+  board(g, x, y) {
+    shadow(g, x, y, 26);
+    g.fillStyle = '#6a4428';
+    g.fillRect(x - 24, y - 80, 5, 78);
+    g.fillRect(x + 19, y - 80, 5, 78);
+    box(g, x - 28, y - 76, 56, 40, '#a8784a', '#6a4428', 3);
+    for (const [dx, dy, c] of [[-20, -70, '#fff4e0'], [-4, -68, '#ffc6e2'], [10, -71, '#f0f6ff']]) { g.fillStyle = c; g.fillRect(x + dx, y + dy, 12, 16); }
+  },
+  // エロ味方の家具（2026-12-11。遠近を切ったときの絵）
+  allyNook(g, x, y, t) {
+    glow(g, x, y - 26, 40, '#ff9fd0', 0.2 + 0.06 * Math.sin(t * 1.5));
+    shadow(g, x, y, 24);
+    box(g, x - 22, y - 28, 44, 24, '#3a2440', '#ff9fd0', 6);
+    g.fillStyle = '#ff6fae';
+    g.font = 'bold 16px sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('♥', x, y - 40);
+  },
   exitPath(g, x, y, t) {
     glow(g, x, y - 30, 40, '#ffffff', 0.18 + 0.08 * Math.sin(t * 2));
     g.fillStyle = 'rgba(255, 255, 255, 0.85)';

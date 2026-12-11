@@ -8,10 +8,15 @@
 //     ・ギャルの感度の魔法：勝手に敏感にする（耳が弱い・耳なめの魔法）
 //     ・敵の女の子とのこすり合わせ（特別な演出）：その子が大きく強くなる。ステージごとの相性のいい子とは、組み合わせ技も
 //   誘惑するたびに、その子のウェブに点が入り、冒険をまたいで育つ（育つほど、拠点が浸食される。data/lewdAllies.js の INVASION）
+//   2026-12-11 強化：子ごとのしくみは combatLewdAllyMaid.js（ご奉仕のフルコース・やきもち・帰りましょう）・
+//     combatLewdAllyGyaru.js（おっぱいの段・感度の魔法の段・そそのかし）・combatLewdAllyChina.js（マッサージの段・点穴・雑あつかい）
 import { chebyshev } from '../dungeon/gridMath.js';
 import {
-  LEWD_ALLIES, LEWD_ALLY_IDS, ALLY_AFFINITY, availableLewdAllies, lewdAllyState, lewdWebAdd, lewdWebFx, invasionOf
+  LEWD_ALLIES, LEWD_ALLY_IDS, ALLY_AFFINITY, ALLY_COURSES, availableLewdAllies, lewdAllyState, lewdWebAdd, lewdWebFx, invasionOf
 } from '../data/lewdAllies.js';
+import { lewdMaidMethods } from './combatLewdAllyMaid.js';
+import { lewdGyaruMethods } from './combatLewdAllyGyaru.js';
+import { lewdChinaMethods } from './combatLewdAllyChina.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { enemyLevelUp } from './enemyStats.js';
@@ -19,6 +24,9 @@ import { weakMul } from './weakness.js';
 
 const LB = (c) => c.B.lewdAllies ?? {};
 const pick = (a) => a?.[Math.floor(Math.random() * a.length)];
+const COURSE_OF = { maidAlly: 'maidCourse', gyaruAlly: 'gyaruCourse', chinaAlly: 'chinaCourse' };
+const RESIST_KEY = { maidAlly: 'careResist', gyaruAlly: 'bustResist', chinaAlly: 'massResist' };
+const TIMEOUT_KEY = { maidAlly: 'careTimeout', gyaruAlly: 'bustTimeout', chinaAlly: 'massTimeout' };
 const SIGN_ASK = { maidAlly: 'allyCareAsk', gyaruAlly: 'allyBustAsk', chinaAlly: 'allyMassageAsk' };
 const SIGN_CFG = { maidAlly: 'maid', gyaruAlly: 'gyaru', chinaAlly: 'china' };
 const STACK_OF = { maidAlly: 'doting', gyaruAlly: 'sense', chinaAlly: 'relax' };
@@ -38,7 +46,7 @@ const RUB_LOOK = {
 };
 const bindSkillOf = (u) => (ENEMIES_BY_ID[u?.speciesId]?.bindSkills ?? []).find((id) => SKILL_DEFS[id]) ?? null;
 
-export const lewdAllyMethods = {
+const lewdCommonMethods = {
   // ================= 状態 =================
   /** この冒険に、ついてきている子 { id: 状態 } */
   lewdRuns() {
@@ -84,14 +92,14 @@ export const lewdAllyMethods = {
       const per = (S[SIGN_CFG[id]]?.drain ?? 0.04) + (this.lewdFx(id).stackDrain ?? 0);
       m *= 1 + n * per;
     }
+    if (this.gyaruHot?.()) m *= LB(this).sign?.gyaru?.hotMul ?? 1.3;   // ギャル：全身びんかんの最中
     return m;
   },
   /** ほぐれのぶん、振りほどくのに要る回数が増える（combatBind.getRequiredClicks から） */
   lewdEscapeAdd() {
     const n = this.save.currentRun?.lewdStacks?.relax ?? 0;
-    if (n <= 0) return 0;
     const per = (LB(this).sign?.china?.escape ?? 1) + (this.lewdFx('chinaAlly').escapePer ?? 0);
-    return Math.round(n * per);
+    return Math.round(Math.max(0, n) * per) + (this.chinaEscapeExtra?.() ?? 0);   // ツボ押しの最中・ほぐしっこした子
   },
   /** 印を足す（上限まで） */
   lewdStackAdd(id, n = 1) {
@@ -100,6 +108,16 @@ export const lewdAllyMethods = {
     const max = (LB(this).sign?.max ?? 5) + (this.lewdFx(id).stackMax ?? 0);
     const before = st[key] ?? 0;
     st[key] = Math.min(max, before + n);
+    const mid = LB(this).stackMid ?? 3;
+    const milestone = st[key] >= max && before < max ? 'stackMax' : st[key] >= mid && before < mid ? 'stackMid' : null;
+    const a = milestone && this.lewdAllyUnit(id);
+    if (a) {
+      const C = LEWD_ALLIES[id];
+      const hero = this.exp.hero;
+      this.later(1.6, () => { if (this.exp.units.includes(a)) this.lewdSay(a, milestone); });
+      this.fx({ type: 'callout', delay: 1.2, x: this.body(hero).x, y: this.head(hero).y - 150, text: `♥ ${C.sign.stackLabel} ${st[key]}${milestone === 'stackMax' ? '（いちばん上）' : ''} ♥`, color: C.ring, size: 21, life: 2.0, wobble: 0.04 });
+      this.emit('se', { id: 'debuffDeepen', delay: 1.2, gain: 0.7 });
+    }
     return st[key] - before;
   },
 
@@ -155,12 +173,12 @@ export const lewdAllyMethods = {
       if (!a) continue;
       out.push(a);
       const s = this.lewdRun(id);
-      s.rub = null; s.rubTarget = null; s.boundSeen = null;
+      s.rub = null; s.rubTarget = null; s.boundSeen = null; s.lowMpSaid = false;
       if (Math.random() < 0.6) this.later(0.9 + out.length * 0.7, () => { if (ex.units.includes(a)) this.lewdSay(a, 'floor'); });
       this.lewdCallAffinity(a);
     }
     const maid = out.find((a) => a.adv.lewdAlly === 'maidAlly');
-    if (maid && (ex.floor ?? 1) >= 2) this.later(2.4, () => { if (ex.units.includes(maid)) this.lewdHomeAsk(maid); });
+    if (maid && ((ex.floor ?? 1) >= 2 || this.lewdRun('maidAlly')?.homeForce)) this.later(2.4, () => { if (ex.units.includes(maid)) this.maidHomeAsk(maid, { force: Boolean(this.lewdRun('maidAlly')?.homeForce) }); });
     return out;
   },
 
@@ -230,6 +248,14 @@ export const lewdAllyMethods = {
     if (s.rub) { this.lewdRubTick(a, s, fx); return; }
     if (!this.lewdCanTease()) { this.lewdFollow(a, skip); return; }
     const d = chebyshev(a.tx, a.ty, hero.tx, hero.ty);
+    // 我慢がぎりぎり：ひとこと（階に 1 回）
+    if (!s.lowMpSaid && this.hs.mp <= this.hs.maxMp * (L.lowMpPct ?? 0.25)) {
+      s.lowMpSaid = true;
+      this.lewdSay(a, 'lowMp');
+      this.addDensity?.(L.press?.density ?? 6);
+    }
+    // メイド：やきもちがたまりきった（選べない、上書きのお世話）
+    if (id === 'maidAlly' && s.jealousPending && this.maidJealousBurst(a)) { s.t = 0; return; }
     const girls = ex.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.decoyOf && !u.hiding && !u.allyRub && ex.map.isVisible(u.tx, u.ty))
       .sort((p, q) => chebyshev(p.tx, p.ty, hero.tx, hero.ty) - chebyshev(q.tx, q.ty, hero.tx, hero.ty));
     // 相性のいい子と、組み合わせ技
@@ -237,7 +263,7 @@ export const lewdAllyMethods = {
     // ギャルちゃん：感度の魔法（勝手にかかる）
     if (id === 'gyaruAlly' && s.magicT >= Math.max(2, (L.sign?.gyaru?.magicEvery ?? 7) - (fx.signCut ?? 0)) && d <= 3) {
       s.magicT = 0;
-      this.lewdMagic(a, fx);
+      this.gyaruMagic(a, fx);
       if (d <= 1) return;
     }
     const every = Math.max(1, (L.every ?? 4) - (fx.everyCut ?? 0));
@@ -283,7 +309,7 @@ export const lewdAllyMethods = {
     if (a === skip) return;
     if (chebyshev(a.tx, a.ty, hero.tx, hero.ty) > 1) { this.exp.stepTowardUnit(a, hero); return; }
     a.setDir?.(hero.tx - a.tx, hero.ty - a.ty);
-    if (s && Math.random() < 0.12 && turn - (s.idleTurn ?? -99) >= 8) { s.idleTurn = turn; this.lewdSay(a, 'idle'); }
+    if (s && Math.random() < 0.12 && turn - (s.idleTurn ?? -99) >= 8) { s.idleTurn = turn; this.lewdSay(a, Math.random() < (LB(this).compareChance ?? 0.3) ? 'compare' : 'idle'); }
   },
 
   /** 誘惑できるときか（主人公が捕まっている・果てている・シーンの最中・負けた・選択肢の最中は、しない） */
@@ -328,8 +354,10 @@ export const lewdAllyMethods = {
     const C = LEWD_ALLIES[a.adv.lewdAlly];
     const s = this.lewdRun(a.adv.lewdAlly);
     const hero = this.exp.hero;
-    const pout = s?.pout > 0 ? 1.5 : 1;
+    const id = a.adv.lewdAlly;
+    const pout = s?.pout > 0 ? (id === 'gyaruAlly' ? L.sign?.gyaru?.poutMul ?? 1.5 : 1.5) : 1;
     if (s?.pout > 0) s.pout -= 1;
+    const sayKey = pout > 1 && id === 'gyaruAlly' ? 'pressPout' : id === 'maidAlly' && (s?.jealous ?? 0) > 0 ? 'pressJealous' : null;
     const mul = (fx.pressMul ?? 1) * (fx.allMul ?? 1) * pout;
     a.setDir?.(hero.tx - a.tx, hero.ty - a.ty);
     this.emit('anim', { unit: a, tag: 'skinship' });
@@ -342,7 +370,7 @@ export const lewdAllyMethods = {
     this.emit('charmGlimpse', { speciesId: a.adv.lewdAlly, attr: 'bust', kind: 'glimpse', tx: a.tx, ty: a.ty });
     const r = this.lewdErode(this.hs.maxMp * (L.press?.mpPct ?? 0.05) * mul);
     if (L.press?.density) this.addDensity?.(L.press.density);
-    this.later(0.35, () => { if (this.exp.units.includes(a)) this.lewdSay(a, r.edge ? 'pressEdge' : 'press'); });
+    this.later(0.35, () => { if (this.exp.units.includes(a)) this.lewdSay(a, r.edge ? 'pressEdge' : sayKey ?? 'press'); });
     this.emit('log', 'girlNote', { text: `${C.name}が、わざとらしく胸を当ててきた（我慢 -${r.mp}${r.edge ? '・ぎりぎりで止められた' : ''}）` });
     return true;
   },
@@ -356,12 +384,13 @@ export const lewdAllyMethods = {
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const hy = this.head(hero).y;
-    const lick = id === 'gyaruAlly' && fx.earLick;
+    const G = L.sign?.gyaru ?? {};
+    const lick = id === 'gyaruAlly' && (fx.earLick || (this.lewdStacks().sense ?? 0) >= (G.lickAt ?? 3));
     a.setDir?.(hero.tx - a.tx, hero.ty - a.ty);
     this.fx({ type: 'flow', from: this.head(a), to: { x: hb.x, y: hy - 4 }, shapes: lick ? ['lips', 'heartLine'] : ['heartLine', 'dot'], colors: [C.ring, C.glow], count: 10, life: 0.6, spanSec: 0.4, arc: 20, size: [3, 6], glow: true });
     this.emit('se', { id: lick ? 'kissLayer' : 'whisperPosho', tx: a.tx, ty: a.ty, gain: 0.8, ally: true });
     this.emit('charmGlimpse', { speciesId: id, attr: 'mouth', kind: 'glimpse', tx: a.tx, ty: a.ty });
-    const lickMul = lick ? 1.5 * weakMul(this.p, 'ear') : 1;
+    const lickMul = lick ? (fx.earLick ? 1.5 : G.lickMul ?? 1.2) * weakMul(this.p, 'ear') : 1;
     const r = this.lewdErode(this.hs.maxMp * (W.mpPct ?? 0.03) * (fx.whisperMul ?? 1) * (fx.allMul ?? 1) * lickMul);
     const turns = (W.temptTurns ?? 1) + (fx.temptAdd ?? 0);
     if (turns > 0) this.handleEvents?.(this.conditions.addStatus('tempted', turns), null, null);
@@ -384,8 +413,10 @@ export const lewdAllyMethods = {
     const nearD = near ? chebyshev(near.tx, near.ty, hero.tx, hero.ty) : 99;
     const hb = this.body(hero);
     const hy = this.head(hero).y;
-    // 羽交い締め（チャイナのウェブ）：女の子がすぐそば・自分は主人公のとなり
-    if (fx.hold && near && nearD <= 2 && dHero <= 1) {
+    // チャイナ：点穴（女の子がすぐそば・自分は主人公のとなり）
+    if (a.adv.lewdAlly === 'chinaAlly' && this.chinaTenketsu(a, near, fx)) return true;
+    // 羽交い締め（ウェブ hold を持つ子）
+    if (fx.hold && a.adv.lewdAlly !== 'chinaAlly' && near && nearD <= 2 && dHero <= 1) {
       this.emit('anim', { unit: a, tag: 'skinship' });
       this.handleEvents?.(this.conditions.addStatus('pinned', C0.holdTurns ?? 1), near, null);
       this.fx({ type: 'ring', x: hb.x, y: hb.y - 20, r: 48, squash: 0.55, color: C.ring, width: 5, alpha: 0.9, life: 0.7 });
@@ -407,15 +438,21 @@ export const lewdAllyMethods = {
     return true;
   },
 
-  // ================= その子の誘い（選択肢） =================
+  // ================= その子の誘い（選択肢）：受けるたびに次の段へ =================
+  /** いまの段（0 から。いちばん上の段のあとは、いちばん上のまま） */
+  lewdCourseStep(id) {
+    const n = ALLY_COURSES[id]?.length ?? 1;
+    return Math.min(n - 1, this.lewdRun(id)?.step ?? 0);
+  },
+
   /** 誘いを出す（となりにいるとき）。戻り値：出せたか */
   lewdSignAsk(a) {
     const id = a.adv.lewdAlly;
     const skillId = SIGN_ASK[id];
     const lines = LEWD_ALLIES[id].lines;
-    const key = { maidAlly: 'care', gyaruAlly: 'bust', chinaAlly: 'mass' }[id];
+    const course = ALLY_COURSES[id][this.lewdCourseStep(id)];
     a.choiceCooldown = 0;
-    this.lewdAskPending = { skillId, allyId: id, intro: pick(lines[`${key}Intro`]), acceptLine: pick(lines[`${key}Accept`]), resistLine: pick(lines[`${key}Resist`]), timeoutLine: pick(lines[`${key}Timeout`]) };
+    this.lewdAskPending = { skillId, allyId: id, intro: pick(course.intro), acceptLine: pick(course.accept), resistLine: pick(lines[RESIST_KEY[id]]), timeoutLine: pick(lines[TIMEOUT_KEY[id]]) };
     if (!this.offerChoice(a, skillId, (res) => this.lewdSignAnswer(a, res))) { this.lewdAskPending = null; return false; }
     return true;
   },
@@ -425,129 +462,89 @@ export const lewdAllyMethods = {
     const id = a.adv.lewdAlly;
     const C = LEWD_ALLIES[id];
     const S = LB(this).sign ?? {};
-    const st = this.lewdStacks();
-    const n = st[STACK_OF[id]] ?? 0;
-    if (skillId === 'allyHomeAsk') return { skill: `${C.name}の「もう、帰りましょう」`, resist: 'まだ帰らない（すねる）', accept: 'この冒険をやめて、拠点へ帰る（手に入れた物はそのまま）。自分からあきらめた：堕ち度が上がる', deliberate: null, timeout: '答えないと、まだ冒険を続ける' };
-    const extra = { maidAlly: '甘い濃さが上がる', gyaruAlly: 'ぼうっとする・甘い濃さが上がる', chinaAlly: '少しのあいだ動けない' }[id];
+    const n = this.lewdStacks()[STACK_OF[id]] ?? 0;
+    if (skillId === 'allyHomeAsk') {
+      const k = this.lewdRun('maidAlly')?.homeRefused ?? 0;
+      return { skill: `${C.name}の「もう、帰りましょう」${k ? `（${k + 1} 回目）` : ''}`, resist: 'まだ帰らない（すねる・我慢が少し削れる。次は、もっと甘く誘ってくる）', accept: 'この冒険をやめて、拠点へ帰る（手に入れた物はそのまま）。自分からあきらめた：堕ち度が上がる', deliberate: null, timeout: '答えないと、まだ冒険を続ける' };
+    }
+    const step = this.lewdCourseStep(id);
+    const list = ALLY_COURSES[id];
+    const course = list[step];
+    const heal = S[SIGN_CFG[id]]?.courseHeal?.[step] ?? S.heal ?? 0.05;
+    const resist = { maidAlly: '断る（むくれて、次に胸を当てるのが強くなる）', gyaruAlly: '断る（すねて、次に胸を当てるのが強くなる）', chinaAlly: '断る（からかわれて、我慢が削れる）' }[id];
     return {
-      skill: `${C.name}の${C.sign.label}`,
-      resist: id === 'chinaAlly' ? '断る（からかわれて、我慢が少し削れる）' : '断る（すねて、次の誘惑が強くなる）',
-      accept: `我慢が ${Math.round((S.heal ?? 0.05) * 100)}% 戻る。かわりに「${C.sign.stackLabel}」が重なる（いま ${n}：この冒険のあいだ、吸われる量が増える${id === 'chinaAlly' ? '・振りほどきにくい' : ''}）・${extra}。自分から甘えた：堕ち度が上がる`,
+      skill: `${C.name}の${C.sign.label}「${course.name}」（${step + 1}／${list.length} 段目。受けるたびに、次の段へ）`,
+      resist,
+      accept: `我慢が ${Math.round(heal * 100)}% 戻る。かわりに「${C.sign.stackLabel}」が重なり（いま ${n}：吸われる量が増える${id === 'chinaAlly' ? '・振りほどきにくい' : ''}）、${course.desc}。自分から甘えた：堕ち度が上がる`,
       deliberate: null,
       timeout: '答えないと、されるがまま（堕ち度は上がらない）'
     };
   },
 
-  /** 誘いの答え。受けた（黙っていた）：我慢が少し戻るかわりに、印が重なる。断った：すねる・からかう */
+  /** 誘いの答え。受けた（黙っていた）：我慢が少し戻るかわりに、印が重なり、その段のことをされる。断った：すねる・からかう */
   lewdSignAnswer(a, { answer }) {
     this.lewdAskPending = null;
     const id = a.adv.lewdAlly;
     const C = LEWD_ALLIES[id];
-    const L = LB(this);
-    const S = L.sign ?? {};
+    const S = LB(this).sign ?? {};
     const fx = this.lewdFx(id);
     const s = this.lewdRun(id);
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const hy = this.head(hero).y;
     const lines = C.lines;
-    const key = { maidAlly: 'care', gyaruAlly: 'bust', chinaAlly: 'mass' }[id];
     if (answer === 'resist') {
-      this.speak(a, pick(lines[`${key}Resist`]), { bubble: true });
+      this.speak(a, pick(lines[RESIST_KEY[id]]), { bubble: true });
       if (s) s.pout = 2;
-      if (id === 'chinaAlly') this.lewdTaunt(a);
+      if (id === 'chinaAlly') this.chinaTaunt(a);
+      else this.emit('se', { id: 'sulkySigh', tx: a.tx, ty: a.ty, gain: 0.8, ally: true });
       return;
     }
-    this.speak(a, pick(lines[answer === 'timeout' ? `${key}Timeout` : `${key}Accept`]) ?? pick(lines[`${key}Accept`]), { bubble: true });
-    const heal = this.lewdHeal(S.heal ?? 0.05);
+    const step = this.lewdCourseStep(id);
+    const course = ALLY_COURSES[id][step];
+    this.speak(a, answer === 'timeout' ? pick(lines[TIMEOUT_KEY[id]]) : pick(course.accept), { bubble: true });
+    const heal = this.lewdHeal(S[SIGN_CFG[id]]?.courseHeal?.[step] ?? S.heal ?? 0.05);
     const added = this.lewdStackAdd(id, 1 + (fx.stackAdd ?? 0));
-    const st = this.lewdStacks();
-    const stack = st[STACK_OF[id]];
-    this.emit('anim', { unit: a, tag: id === 'gyaruAlly' ? 'skinship' : 'cast' });
     this.fx({ type: 'swirl', x: hb.x, y: hy + 10, shapes: ['heart', 'dot'], colors: [C.ring, C.glow, '#ffffff'], count: 18, r0: 90, r1: 8, turns: 1.1, life: 1.0, size: [3, 7], glow: true });
-    this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: hy - 120, text: `${C.sign.stackLabel} ${stack}（吸われる量が増える${id === 'chinaAlly' ? '・振りほどきにくい' : ''}）`, color: C.ring, size: 17, life: 2.0, rise: 8 });
-    this.emit('se', { id: id === 'chinaAlly' ? 'squeezeHug' : 'muchiPress', tx: a.tx, ty: a.ty, gain: 0.9, ally: true });
-    let extra = '';
-    if (id === 'maidAlly') {
-      this.addDensity?.((S.maid?.density ?? 10) * (fx.careDensity ?? 1));
-      if (fx.buffDelay) for (const c of Object.values(this.save.currentRun?.companions ?? {})) if (c?.status === 'ACTIVE') c.buffT = (c.buffT ?? 0) - fx.buffDelay;
-      if (fx.signPin) this.handleEvents?.(this.conditions.addStatus('pinned', fx.signPin), null, null);
-      extra = fx.buffDelay ? '・仲間の加護が遅れる' : '';
-    } else if (id === 'gyaruAlly') {
-      this.addDensity?.(S.gyaru?.bustDensity ?? 12);
-      this.handleEvents?.(this.conditions.addStatus('tempted', S.gyaru?.temptTurns ?? 1), null, null);
-      if (fx.bustWeak) this.gainWeakness?.('bust', fx.bustWeak);
-      this.emit('charmGlimpse', { speciesId: id, attr: 'bust', kind: 'glimpse', tx: a.tx, ty: a.ty });
-    } else {
-      this.handleEvents?.(this.conditions.addStatus('pinned', (S.china?.pinTurns ?? 1) + (fx.signPin ?? 0)), null, null);
-    }
-    if (answer === 'accept') this.fallSting?.(0.5);
+    const extra = this[COURSE_OF[id]]?.(a, step, fx) ?? '';
+    const stack = this.lewdStacks()[STACK_OF[id]];
+    this.fx({ type: 'callout', delay: 0.9, x: hb.x, y: hy - 124, text: `${C.sign.stackLabel} ${stack}・吸われる量 ×${this.lewdDrainMul().toFixed(2)}`, color: C.ring, size: 16, life: 2.0, rise: 8 });
+    if (s) s.step = Math.min(ALLY_COURSES[id].length - 1, step + 1);
+    if (fx.buffDelay && id === 'maidAlly') for (const c of Object.values(this.save.currentRun?.companions ?? {})) if (c?.status === 'ACTIVE') c.buffT = (c.buffT ?? 0) - fx.buffDelay;
+    if (answer === 'accept') this.fallSting?.(0.5 + step * 0.1);
     this.lewdWebPoint(a, { [BRANCH_OF[id].sign]: 1 + (answer === 'accept' ? 1 : 0) });
-    this.emit('log', 'girlNote', { text: `${C.name}の${C.sign.label}を${answer === 'accept' ? '受けた' : '断れなかった'}（我慢 +${heal}・${C.sign.stackLabel} +${added}${extra}）` });
+    this.emit('log', 'girlNote', { text: `${C.name}の${C.sign.label}「${course.name}」を${answer === 'accept' ? '受けた' : '断れなかった'}（我慢 +${heal}・${C.sign.stackLabel} +${added}${extra ? `・${extra}` : ''}）` });
   },
 
-  /** メイドちゃん：「帰りましょう」（受けると、冒険をやめて拠点へ） */
-  lewdHomeAsk(a) {
-    const fx = this.lewdFx('maidAlly');
-    const H = LB(this).home ?? {};
-    if (!fx.homeAsk || !this.lewdCanTease()) return false;
-    if ((this.lewdStacks().doting ?? 0) < (H.need ?? 2) || Math.random() >= (H.chance ?? 0.5)) return false;
-    const lines = LEWD_ALLIES.maidAlly.lines;
-    a.choiceCooldown = 0;
-    this.lewdAskPending = { skillId: 'allyHomeAsk', allyId: 'maidAlly', intro: pick(lines.homeIntro), acceptLine: pick(lines.homeAccept), resistLine: pick(lines.homeResist), timeoutLine: pick(lines.homeResist) };
-    if (!this.offerChoice(a, 'allyHomeAsk', (res) => this.lewdHomeAnswer(a, res))) { this.lewdAskPending = null; return false; }
-    return true;
-  },
-  lewdHomeAnswer(a, { answer }) {
-    this.lewdAskPending = null;
-    const lines = LEWD_ALLIES.maidAlly.lines;
-    if (answer !== 'accept') { this.speak(a, pick(lines.homeResist), { bubble: true }); return; }
-    this.speak(a, pick(lines.homeAccept), { bubble: true });
-    this.fallSting?.(0.8);
-    this.lewdWebPoint(a, { doting: 2 });
-    this.emit('log', 'girlNote', { text: `${LEWD_ALLIES.maidAlly.name}に手を引かれて、冒険をやめて帰った` });
-    this.later(1.6, () => { if (!this.exp.base) this.exp.retreatToBase?.(); });
+  /** 敵の子の誘いが出た（combatChoice.offerChoice から）：ギャルのそそのかし */
+  lewdChoiceOffered(enemy, info) {
+    if (enemy?.adv?.lewdAlly) return;
+    this.gyaruChoiceOffered?.(enemy, info);
   },
 
-  /** ギャルちゃん：感度の魔法（勝手にかかる。敏感 +1・耳が弱い） */
-  lewdMagic(a, fx) {
-    const C = LEWD_ALLIES.gyaruAlly;
-    const hero = this.exp.hero;
-    const hb = this.body(hero);
-    const hy = this.head(hero).y;
-    const added = this.lewdStackAdd('gyaruAlly', 1);
-    this.emit('anim', { unit: a, tag: 'cast' });
-    this.fx({ type: 'glyph', x: hb.x, y: hb.y + 30, style: 'heart', color: C.ring, sub: C.color, r: 46, life: 1.2, spin: 1 });
-    this.fx({ type: 'flow', from: this.head(a), to: { x: hb.x, y: hy }, shapes: ['heart', 'star'], colors: [C.ring, C.color, '#ffffff'], count: 14, life: 0.7, spanSec: 0.5, arc: 40, size: [4, 8], glow: true });
-    this.emit('se', { id: 'temptPrelude', tx: a.tx, ty: a.ty, gain: 0.7, ally: true });
-    this.lewdSay(a, 'magic');
-    if (fx.earWeak) this.gainWeakness?.('ear', fx.earWeak);
-    const n = this.lewdStacks().sense;
-    this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: hy - 118, text: `感度の魔法……敏感 ${n}${fx.earWeak ? '・耳が弱くなる' : ''}`, color: C.ring, size: 17, life: 1.8, rise: 8 });
-    this.lewdWebPoint(a, { sense: 1 });
-    this.emit('log', 'girlNote', { text: `${C.name}が、感度の魔法をかけてきた（敏感 +${added}：吸われる量が増える${fx.earWeak ? `・耳が弱い +${fx.earWeak}%` : ''}）` });
-  },
-
-  /** 黒チャイナ：断った・抵抗したのを、雑にからかう */
-  lewdTaunt(a) {
-    const fx = this.lewdFx('chinaAlly');
-    const r = this.lewdErode(this.hs.maxMp * 0.02 * (fx.tauntMul ?? 1) * (fx.allMul ?? 1), { delay: 0.6 });
-    this.later(0.9, () => { if (this.exp.units.includes(a)) this.lewdSay(a, 'taunt'); });
-    this.lewdWebPoint(a, { tease: 1 });
-    this.emit('log', 'girlNote', { text: `${LEWD_ALLIES.chinaAlly.name}に、雑にからかわれた（我慢 -${r.mp}）` });
-  },
-
-  /** 敵の子の誘いに答えた（combatChoice.resolveChoice から）：ギャルは「受けちゃえ」、チャイナは断ったのをからかう */
+  /** 敵の子の誘いに答えた（combatChoice.resolveChoice から）：メイドはやきもち・ギャルは「受けちゃえ」／すねる・チャイナはからかう */
   lewdOnEnemyChoice(enemy, answer) {
     if (enemy?.adv?.lewdAlly) return;
-    const g = this.lewdRun('gyaruAlly') && this.lewdAllyUnit('gyaruAlly');
-    if (g && answer !== 'resist' && this.lewdFx('gyaruAlly').urge) {
-      const n = this.lewdStackAdd('gyaruAlly', 1);
-      this.later(0.6, () => { if (this.exp.units.includes(g)) this.lewdSay(g, 'urge'); });
-      if (n) this.emit('log', 'girlNote', { text: `${LEWD_ALLIES.gyaruAlly.name}に「受けちゃえ」と押された（敏感 +1）` });
+    const maid = this.lewdRun('maidAlly') && this.lewdAllyUnit('maidAlly');
+    if (maid) {
+      if (answer !== 'resist') this.maidJealous(1, `${enemy?.name ?? 'ほかの子'}の誘いに乗った`);
+      else if (Math.random() < 0.5) this.later(0.8, () => { if (this.exp.units.includes(maid)) this.lewdSay(maid, 'enemyResist'); });
     }
-    const c = this.lewdRun('chinaAlly') && this.lewdAllyUnit('chinaAlly');
-    if (c && answer === 'resist' && Math.random() < 0.5) this.lewdTaunt(c);
+    this.gyaruOnEnemyChoice?.(answer);
+    const china = this.lewdRun('chinaAlly') && this.lewdAllyUnit('chinaAlly');
+    if (china) {
+      if (answer === 'resist' && Math.random() < 0.6) this.chinaTaunt(china, { key: 'enemyResist' });
+      else if (answer !== 'resist' && Math.random() < 0.4) this.later(0.9, () => { if (this.exp.units.includes(china)) this.lewdSay(china, 'enemyAccept'); });
+    }
+  },
+
+  /** 拘束から抜けた（combatBind.escapeBound から）：チャイナはからかう・ほかの子もひとこと */
+  lewdOnEscape() {
+    this.chinaOnEscape?.();
+    for (const id of ['maidAlly', 'gyaruAlly']) {
+      const a = this.lewdRun(id) && this.lewdAllyUnit(id);
+      if (a && Math.random() < 0.5) this.later(1.2, () => { if (this.exp.units.includes(a)) this.lewdSay(a, 'heroEscape'); });
+    }
   },
 
   // ================= 敵の女の子とのこすり合わせ（特別） =================
@@ -560,7 +557,12 @@ export const lewdAllyMethods = {
     const attr = ENEMIES_BY_ID[g.speciesId]?.attr ?? 'bust';
     const mine = LEWD_ALLIES[a.adv.lewdAlly].charmAttrs;
     const at = mine.includes(attr) ? attr : mine[0];
-    return { attr: at, ...(RUB_LOOK[at] ?? RUB_LOOK.bust) };
+    const look = { attr: at, ...(RUB_LOOK[at] ?? RUB_LOOK.bust) };
+    // ギャル × 胸の子：おっぱい比べ（強くなる量 ×1.3）
+    if (a.adv.lewdAlly === 'gyaruAlly' && attr === 'bust') return { ...look, verb: 'おっぱい比べ', texts: ['むにゅんっ♡', 'ぽよんっ♡', 'どっちが大きい？♡'], compare: 1.3 };
+    if (a.adv.lewdAlly === 'chinaAlly' && at === 'hand') return { ...look, verb: 'ほぐしっこ', texts: ['もみもみ♡', 'ぐ〜っ♡', 'とろ〜ん♡'] };
+    if (a.adv.lewdAlly === 'maidAlly') return { ...look, shapes: [...look.shapes, 'ribbon'] };
+    return look;
   },
 
   lewdRubStart(a, s, g, fx) {
@@ -591,7 +593,9 @@ export const lewdAllyMethods = {
     this.fx({ type: 'wash', color: C.ring, alpha: 0.18, mode: 'edge', life: 1.2, inSec: 0.1 });
     this.fx({ type: 'callout', delay: 0.5, x: mid.x, y: mid.y - 140, text: `（味方のはずの${C.name}が、${g.name}を強くしていく……）`, color: '#ffd6ec', size: 16, life: 2.4 });
     this.emit('se', { id: 'pairStart', tx: g.tx, ty: g.ty });
-    this.later(0.9, () => { if (this.exp.units.includes(g)) this.speak(g, 'いいよ……♡ 勇者くんに、見せつけちゃお', { bubble: true }); });
+    const partnerLine = pick(C.lines.rubPartner) ?? 'いいよ……♡ 勇者くんに、見せつけちゃお';
+    this.later(0.9, () => { if (this.exp.units.includes(g)) this.speak(g, partnerLine, { bubble: true }); });
+    if (look.compare) this.later(1.8, () => { if (this.exp.units.includes(a)) this.lewdSay(a, 'rubCompare'); });
     this.lewdWebPoint(a, { rub: 1 });
     this.emit('log', 'girlNote', { text: `${C.name}と${g.name}が、${look.verb}を始めた（${s.rub.need} ターンで、${g.name}が大きく強くなる。${g.name}を攻撃すれば、やめさせられる）` });
   },
@@ -605,7 +609,7 @@ export const lewdAllyMethods = {
     const id = a.adv.lewdAlly;
     const C = LEWD_ALLIES[id];
     s.rub.t += 1;
-    const mul = (fx.rubBoost ?? 1) * (fx.allMul ?? 1) * (s.rub.affinity ? LB(this).affinity?.rubMul ?? 1.5 : 1);
+    const mul = (fx.rubBoost ?? 1) * (fx.allMul ?? 1) * (s.rub.affinity ? LB(this).affinity?.rubMul ?? 1.5 : 1) * (s.rub.look.compare ?? 1);
     enemyLevelUp(g, Math.max(1, Math.round((R.levelPer ?? 3) * mul)), this.B);
     g.girlBoost = (g.girlBoost ?? 1) * (1 + (R.boostPer ?? 0.06) * mul);
     g.hp = Math.min(g.maxHp ?? g.hp, g.hp + Math.round((g.maxHp ?? 0) * 0.15));
@@ -663,7 +667,7 @@ export const lewdAllyMethods = {
     if (reason === 'interrupted' && g && ally) {
       const gb = this.body(g);
       this.fx({ type: 'callout', x: gb.x, y: this.head(g).y - 50, text: 'こすり合わせを、やめさせた', color: '#d9c8e0', size: 17, life: 1.2, rise: 10 });
-      this.later(0.4, () => { if (this.exp.units.includes(ally)) this.speak(ally, 'え〜、じゃましないでよ……', { bubble: true }); });
+      this.later(0.4, () => { if (this.exp.units.includes(ally)) this.lewdSay(ally, 'rubStop'); });
     }
   },
 
@@ -706,10 +710,42 @@ export const lewdAllyMethods = {
     this.escapeInvulnTurns = 0;
     g.bindImmune = false;
     this.startBound(g, skill, true, { answer: 'unite', drainMul: (K.drainMul ?? 1.5) * (fx.comboMul ?? 1) * (fx.allMul ?? 1) });
-    if (this.bound) this.bound.allyCombo = { allyId: id, name: aff.name };
+    if (this.bound) {
+      this.bound.allyCombo = { allyId: id, name: aff.name };
+      this.lewdComboFinish(a, this.bound, g);
+    }
     this.lewdWebPoint(a, { rub: 1 });
     this.emit('log', 'girlNote', { text: `${C.name}と${g.name}の組み合わせ技「${aff.name}」（味方が後ろから押さえて、${g.name}が捕まえる）` });
     return true;
+  },
+
+  /** 組み合わせ技の仕上げ（子ごと）：メイドは甘やかし・ギャルは感度・チャイナは関節 */
+  lewdComboFinish(a, bound, g) {
+    const id = a.adv.lewdAlly;
+    const C = LEWD_ALLIES[id];
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const hy = this.head(hero).y;
+    let text = '';
+    if (id === 'maidAlly') {
+      this.lewdStackAdd(id, 1);
+      bound.surrenderRate = Math.min(1, (bound.surrenderRate ?? 0) + 0.1);
+      this.fx({ type: 'burst', delay: 0.6, x: hb.x, y: hy, shapes: ['ribbon', 'heart'], colors: ['#ffffff', C.ring], count: 18, speed: [40, 120], size: [5, 9], life: 1.1, glow: true });
+      text = '甘やかされ +1・はじめから、あきらめに傾く';
+    } else if (id === 'gyaruAlly') {
+      this.lewdStackAdd(id, 1);
+      this.gainWeakness?.('ear', LB(this).sign?.gyaru?.earWeak ?? 0.3, { quiet: true, delay: 1.0 });
+      this.fx({ type: 'glyph', delay: 0.4, x: hb.x, y: hb.y + 30, style: 'star', color: C.color, sub: C.ring, r: 52, life: 1.6, spin: 1.2 });
+      text = '敏感 +1・耳が弱くなる';
+    } else {
+      this.lewdStackAdd(id, 1);
+      this.fx({ type: 'ring', delay: 0.4, x: hb.x, y: hy + 4, r: 50, color: C.ring, width: 5, alpha: 0.9, life: 0.7 });
+      text = 'ほぐれ +1・振りほどく回数が増える';
+    }
+    this.refreshBoundRequirement?.();
+    this.fx({ type: 'callout', delay: 1.0, x: hb.x, y: hy - 130, text: `「${bound.allyCombo?.name ?? ''}」：${text}`, color: C.ring, size: 17, life: 2.2, rise: 6 });
+    this.later(3.2, () => { if (this.bound === bound && this.exp.units.includes(a)) this.lewdSay(a, 'comboDone'); });
+    void g;
   },
 
   // ================= ウェブ =================
@@ -750,12 +786,15 @@ export const lewdAllyMethods = {
       if (!a) continue;
       if (bound && s.boundSeen !== bound && !bound.defeatShow && !cl && !this.defeated) {
         s.boundSeen = bound;
+        if (id === 'chinaAlly') this.chinaBonelessBind(bound);
+        if (id === 'maidAlly' && !bound.allyCombo) this.maidJealous(1, 'ほかの子に捕まった');
         this.later(0.8 + ids.indexOf(id) * 0.6, () => { if (this.bound === bound && this.exp.units.includes(a)) this.lewdBoundJoin(a, bound); });
       }
       if (!bound) s.boundSeen = null;
       if (cl && !s.seenClimax) {
         s.seenClimax = true;
-        this.later(1.2 + Math.random() * 0.6, () => { if (this.exp.units.includes(a)) this.lewdSay(a, 'heroClimax'); });
+        if (id === 'maidAlly') this.later(1.2, () => { if (this.exp.units.includes(a)) this.maidCleanUp(a); });
+        else this.later(1.2 + Math.random() * 0.6, () => { if (this.exp.units.includes(a)) this.lewdSay(a, 'heroClimax'); });
         const n = LB(this).climaxPts ?? 1;
         this.lewdWebPoint(a, Object.fromEntries(Object.values(BRANCH_OF[id]).map((b) => [b, n])));
       }
@@ -789,3 +828,4 @@ export const lewdAllyMethods = {
   }
 };
 
+export const lewdAllyMethods = { ...lewdCommonMethods, ...lewdMaidMethods, ...lewdGyaruMethods, ...lewdChinaMethods };

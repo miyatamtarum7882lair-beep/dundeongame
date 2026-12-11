@@ -106,6 +106,10 @@ export function createMainOverlays({ B, combat, exploration, clock, save, battle
         const open = s && stageUnlocked(save.persistent, s.id) && !s.planned;
         name = `ステージ${s?.no ?? ''}　${s?.name ?? ''}`;
         color = open ? s.color : '#9a8aa0';
+      } else if (u.prop?.kind === 'allyNook') {   // エロ味方の家具（2026-12-11）
+        color = LEWD_ALLIES[u.prop.id]?.color ?? color;
+      } else if (u.prop?.kind === 'memento') {
+        color = '#c9a6ff';
       } else if (u.prop?.kind === 'levelPotion' && (save.persistent.heroPowerDrained ?? 0) > 0) {
         name = `${u.name}（吸われた力 ${save.persistent.heroPowerDrained} 段）`;
         color = '#ffe066';
@@ -116,7 +120,7 @@ export function createMainOverlays({ B, combat, exploration, clock, save, battle
         : u.kind === 'buddy' ? act(LEWD_ALLIES[u.speciesId] ? '話す（連れていく・一枚絵・ウェブ・浸食）' : u.speciesId === 'priest' ? '話す（デバフを清める・レベルを戻す・同行・見た目）' : u.speciesId === 'mage' ? '話す（この夢の Q&A・同行・見た目）' : '話す（稽古・同行・見た目）')
         : u.kind === 'statue' ? act(hasCharmSetup(save.persistent, u.speciesId) ? '敵図鑑（負けた階・スキルツリー）' : 'キャラ設定（一枚絵・チャームポイント・見た目）')
         : act(BASE_PROPS[u.prop?.kind]?.hint ?? EXTRA_PROPS[u.prop?.kind]?.hint ?? (u.prop?.kind === 'door' ? (u.prop.camp ? '門をくぐる' : '扉を開ける') : '調べる'));
-      labels.push({ name, color, isFacing, hint, x: pt.x, y: pt.y, door: u.prop?.kind === 'door' });
+      labels.push({ name, color, isFacing, hint, notice: u.baseNotice ?? null, x: pt.x, y: pt.y, door: u.prop?.kind === 'door' });
     }
     placeLabels(g, labels, B.ui.fontFamily);
     for (const L of labels) {
@@ -126,6 +130,19 @@ export function createMainOverlays({ B, combat, exploration, clock, save, battle
       g.fillStyle = L.isFacing ? '#ffffff' : L.color;
       g.strokeText(L.name, L.x, L.y);
       g.fillText(L.name, L.x, L.y);
+      if (L.notice) {   // 拠点の改修（2026-12-11。battle/baseTodo.js）：いまできることの印（桃色の小さな札。点滅させない）
+        g.font = `bold 11px ${B.ui.fontFamily}`;
+        const tx = `♥ ${L.notice}`;
+        const w = g.measureText(tx).width + 14;
+        const ny = L.y - 19;
+        g.fillStyle = 'rgba(255, 79, 163, 0.92)';
+        g.beginPath();
+        g.roundRect(L.x - w / 2, ny - 9, w, 18, 9);
+        g.fill();
+        g.fillStyle = '#ffffff';
+        g.fillText(tx, L.x, ny + 1);
+        g.font = `bold ${L.isFacing ? 15 : 13}px ${B.ui.fontFamily}`;
+      }
       if (L.hint) {
         g.font = `12px ${B.ui.fontFamily}`;
         g.fillStyle = '#ffd36b';
@@ -139,7 +156,7 @@ export function createMainOverlays({ B, combat, exploration, clock, save, battle
       const fp = battleFx.toScreen(fw.x, fw.y);
       const pt = { x: fp.x, y: fp.y - 52 * viewZoom.scaleAt(battleFx.toScreenRaw(fw.x, fw.y)) * viewZoom.k };
       const near = hero && Math.max(Math.abs(hero.tx - c.x), Math.abs(hero.ty - c.y)) <= 1;
-      const name = c.to === 'gallery' ? '魔法陣：面影の間（キャラ設定）へ' : '魔法陣：野営地へ';
+      const name = c.to === 'gallery' ? '魔法陣：面影の間（キャラ設定・回想・図鑑）へ' : '魔法陣：野営地へ';
       g.font = `bold ${near ? 15 : 13}px ${B.ui.fontFamily}`;
       g.lineWidth = 4;
       g.strokeStyle = 'rgba(20, 8, 24, 0.9)';

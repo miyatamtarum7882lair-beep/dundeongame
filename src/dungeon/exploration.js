@@ -14,11 +14,11 @@ import { onDungeonClear, recordEncounter } from '../battle/learning.js';
 import { enemyLevel } from '../battle/enemyStats.js';
 import { relicEff, floorHpMul } from '../battle/heroBonus.js';
 import { relicRpValue } from '../battle/relicSystem.js';
-import { generateBaseMap, BASE_PROPS, arrivalSpot, CAMP_BUDDY_SPOTS } from './baseMap.js';
+import { generateBaseMap, BASE_PROPS, arrivalSpot, CAMP_BUDDY_SPOTS, furnishCamp, FIXTURE_PROPS, POTION_SPOT } from './baseMap.js';
 import { LEWD_ALLIES, ALLY_OF, invasionOf } from '../data/lewdAllies.js';
 import { ENEMIES } from '../data/enemies.js';
 import { makeClone, makeBoss } from '../battle/girls/princess.js';
-import { STAGES } from '../data/stages.js';
+import { STAGES, stageUnlocked } from '../data/stages.js';
 import { Combat } from '../battle/combat.js';
 import { EnemyPhase } from '../battle/enemyPhase.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
@@ -26,6 +26,8 @@ import { generateFloor, generateArena, speciesPicker, TILE, DECO } from './gener
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { COMPANIONS, COMPANION_MEMENTOS } from '../data/companions.js';
 import { EXTRA_PROPS } from './baseMap.js';
+/** 浸食の最後の段の、勇者のテント（桃色の布・ハートの紋。2026-12-11） */
+const HERO_TENT_INVADED = { cloth: '#f4a8cc', shade: '#c87aa0', trim: '#ffffff', flag: '#ff4fa3', inner: '255,170,210', mark: '♥' };
 import { ALTAR_ATTRS } from '../battle/combatPartAltar.js';
 import { isShooter } from '../data/girlShots.js';
 import { stairAt, climbOk, ladderAt, reachOk } from './levels.js';
@@ -286,7 +288,7 @@ export class Exploration extends Emitter {
     const C = LEWD_ALLIES[id];
     if (!C) return null;
     const free = (q) => q && this.map.isWalkable(q.x, q.y) && !this.unitAt(q.x, q.y) && !(this.hero && q.x === this.hero.tx && q.y === this.hero.ty);
-    const s = [{ x, y: y + 1 }, { x: x - 1, y: y + 1 }, { x: x + 1, y: y + 1 }].find(free) ?? this.freeNear(x, y + 1);
+    const s = [{ x: x + 1, y: y + 1 }, { x, y: y + 1 }, { x: x - 1, y: y + 1 }].find(free) ?? this.freeNear(x, y + 1);   // 2026-12-11：家具の斜め前（家具を隠さない）
     if (!free(s)) return null;
     const u = this.spawn({ kind: 'buddy', speciesId: id, name: C.name, spriteId: C.spriteId, color: C.color }, s.x, s.y);
     u.setDir(0, 1);
@@ -330,8 +332,14 @@ export class Exploration extends Emitter {
       const pc = this.save.persistent;
       const allyTents = {};
       for (const [base, id] of Object.entries(ALLY_OF)) if (pc.companions?.[base]?.lost) allyTents[base] = LEWD_ALLIES[id].tent;
+      const inv = invasionOf(pc, this.B).lv;
+      if (inv >= 4) allyTents.hero = HERO_TENT_INVADED;   // 浸食の最後の段：勇者のテントまで、桃色の布に（2026-12-11）
       gen.camp.allyTents = allyTents;
-      gen.camp.invasion = invasionOf(pc, this.B).lv;
+      gen.camp.invasion = inv;
+      // 2026-12-11：仲間の持ち場（いなくなった子は外す）・浸食の休憩所とハートのアーチ（dungeon/baseMap.js）
+      const lost = Object.keys(COMPANIONS).filter((id) => pc.companions?.[id]?.lost);
+      const kegare = Object.fromEntries(Object.keys(COMPANIONS).map((id) => [id, pc.companions?.[id]?.kegare ?? 0]));
+      furnishCamp(gen, { lost, kegare, inv });
     }
     gen.dcfg = { ...this.B.dungeon, fovRadius: 99, roomLit: true, layout: null };
     this.map = new FloorMap(gen);
@@ -348,13 +356,22 @@ export class Exploration extends Emitter {
         const C = COMPANIONS[p.id];
         if (!C) continue;
         if (this.save.persistent.companions?.[p.id]?.lost) {   // さらわれて戻らなかった：もういない。僧侶ちゃんの代わりに、レベルもどし薬が戻ってくる（2026-12-03）
-          if (p.tent) { p.x = p.tent.x; p.y = p.tent.y; }   // 野営地（2026-12-06）：空いた場所は、その子のテントの前
-          if (p.id === 'priest') { const q = { x: p.x + 1, y: p.y, kind: 'levelPotion' }; const u = this.spawn({ kind: 'prop', speciesId: 'levelPotion', name: EXTRA_PROPS.levelPotion.name, spriteId: null, color: '#ffd36b' }, q.x, q.y); u.prop = q; }
+          const door = p.tent ?? null;
+          if (p.station) { p.x = p.station.x; p.y = p.station.y; } else if (p.tent) { p.x = p.tent.x; p.y = p.tent.y; }   // 2026-12-11：空いた場所は、その子の持ち場（テントの入口の横）
+          if (p.id === 'priest') { const q = p.station ? { ...POTION_SPOT, kind: 'levelPotion' } : { x: p.x + 1, y: p.y, kind: 'levelPotion' }; const u = this.spawn({ kind: 'prop', speciesId: 'levelPotion', name: EXTRA_PROPS.levelPotion.name, spriteId: null, color: '#ffd36b' }, q.x, q.y); u.prop = q; }
           // 空いた場所（2026-12-04）：残していった物。調べると、最後のことば
           const m = { x: p.x, y: p.y, kind: 'memento', id: p.id };
           const mu = this.spawn({ kind: 'prop', speciesId: 'memento', name: COMPANION_MEMENTOS[p.id]?.name ?? EXTRA_PROPS.memento.name, spriteId: null, color: C.ring }, p.x, p.y);
           mu.prop = m;
-          if (room === 'camp' && ALLY_OF[p.id]) this.spawnLewdAllyAtCamp(ALLY_OF[p.id], p.x, p.y);   // エロ味方（2026-12-10）：その子の場所に来る
+          if (room === 'camp' && ALLY_OF[p.id]) {   // エロ味方（2026-12-10）：その子の場所に来る。2026-12-11：テントの入口の前に、その子の家具（調べると、話す）
+            const aid = ALLY_OF[p.id];
+            if (door) {
+              const nq = { x: door.x, y: door.y, kind: 'allyNook', id: aid, camp: true };
+              const nu = this.spawn({ kind: 'prop', speciesId: 'allyNook', name: LEWD_ALLIES[aid].nook?.name ?? EXTRA_PROPS.allyNook.name, spriteId: null, color: LEWD_ALLIES[aid].color }, nq.x, nq.y);
+              nu.prop = nq;
+              this.spawnLewdAllyAtCamp(aid, door.x, door.y);
+            } else this.spawnLewdAllyAtCamp(aid, p.x, p.y);
+          }
           continue;
         }
         const u = this.spawn({ kind: 'buddy', speciesId: p.id, name: C.name, spriteId: C.spriteId, color: C.color }, p.x, p.y);
@@ -366,6 +383,7 @@ export class Exploration extends Emitter {
       const u = this.spawn({ kind: 'prop', speciesId: p.kind, name, spriteId: null, color: '#ffd36b' }, p.x, p.y);
       u.prop = p;
     }
+    this.refreshBaseFixtures();
     for (const s of gen.statues) {
       const def = ENEMIES_BY_ID[s.id];
       const u = this.spawn({ kind: 'statue', speciesId: s.id, name: def?.name ?? s.id, spriteId: s.id, color: ATTRS[def?.attr]?.color ?? '#ff9fd0' }, s.x, s.y);
@@ -384,6 +402,32 @@ export class Exploration extends Emitter {
     this.refresh();
     this.camera.snap(this.heroFeet(), this.map);
     this.emit('baseStart', {});
+  }
+
+  /**
+   * 拠点の置き物を、立体の絵（ui/baseFixtures3d.js）に渡す（2026-12-11）。絵に要る値（門が開いているか・抜けたか・持っていく武器・浸食）も、ここで入れ直す
+   *   main.js が、置き物の画面を閉じたあとにも呼ぶ（武器を持ち替えた など）
+   */
+  refreshBaseFixtures() {
+    if (!this.base || !this.map?.camp) return;
+    const p = this.save.persistent;
+    const inv = this.map.camp.invasion ?? 0;
+    const list = [];
+    for (const u of this.units) {
+      const pr = u.kind === 'prop' ? u.prop : null;
+      if (!pr || !FIXTURE_PROPS.has(pr.kind)) continue;
+      pr.fx3d = true;
+      if (pr.kind === 'door') {
+        const st = STAGES.find((x) => x.id === pr.stageId);
+        pr.open = Boolean(st && stageUnlocked(p, st.id) && !st.planned);
+        pr.cleared = (p.stageClears?.[pr.stageId] ?? 0) > 0;
+        pr.color = st?.color;
+        pr.no = st?.no;
+      } else if (pr.kind === 'weaponRack') pr.sel = p.selectedWeapon ?? 'sword';
+      else if (pr.kind === 'board') pr.inv = inv;
+      list.push(pr);
+    }
+    this.map.camp.fixtures = list;
   }
 
   /** 拠点：1 歩。置き物・扉・立ち姿にぶつかったら、調べる */

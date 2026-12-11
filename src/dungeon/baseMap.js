@@ -1,44 +1,49 @@
 // File: src/dungeon/baseMap.js
 // 拠点マップ（夢の入り口）。主人公を歩かせて、置き物を調べる（ぶつかる・E）。
 // 2026-12-06：拠点を「野営地」に作り直した。部屋は 2 つ（exploration.startBase(room)）
-//   camp（野営地）：森の空き地。夜空の下で、焚き火を囲んでテントを張っている（見た目は草原と同じ描き方。テント・荷車などは ui/camp3d.js）
-//     北：森のはずれに、夢へ続く石の門 5 つ（data/stages.js の順）。門の前を、土の小道が横切る
-//     まん中：焚き火と、丸太の腰かけ。小道は焚き火を回りこんで、南の帰り道へ
-//     西：勇者のテント（姿見・武器の棚・本棚）・北西に、夢の祠（雪辱の祭壇・織り直しの祭壇・回想の水晶）・南西に、鍛錬の柱
-//     東：仲間のテント 3 つ（僧侶ちゃん・魔法使いちゃん・武闘家ちゃん）・北東に、デバッグの一角・南東に、荷車と補充の箱
-//     南西の立石の輪の中に、魔法陣（面影の間へ）
-//   gallery（面影の間）：キャラの立ち姿を並べた石の広間（前の拠点の下半分）。魔法陣で、野営地へ戻る
-// 置き物の見た目は ui/basePropsView.js、調べたときの処理は main.js（baseInteract・baseWarp）。
+// 2026-12-11 拠点の改修（docs/base-camp.md）：用事ごとに 4 つの一角へまとめ直した。置き物の見た目は、テントと同じ立体（ui/baseFixtures3d.js）
+//   camp（野営地）：森の空き地。夜空の下で、焚き火を囲んでテントを張っている（見た目は草原と同じ描き方）
+//     北「出立の広場」：夢の門 5 つ。その手前に、出かける前の支度（姿見・武器の棚・旅の掲示板・補充の箱）。門の前の小道は、5 つとも広く空ける
+//     西「雪辱の祠」：雪辱ポイントを使う 3 つ（雪辱の祭壇・織り直しの祭壇・鍛錬の柱）を、ひとつの祠の前に並べる
+//     まん中「焚き火」：はじめの場所。丸太の腰かけ。道しるべ
+//     東「仲間のテント」：僧侶ちゃん・魔法使いちゃん・武闘家ちゃん。テントの入口の横に、その子の持ち場（祈りの台・書見台・稽古の杭）
+//       いなくなった子：持ち場は色が抜けて「空いた場所」に。入口の前に、代わりに来たエロ味方の家具（お茶の席・鏡台・施術台）
+//     南西：勇者のテント（オルゴール）と、面影の間への魔法陣。南：帰り道
+//     浸食（data/lewdAllies.js の INVASION）が進むと、南東に天蓋の休憩所（2〜）・帰り道にハートのアーチ（3〜）・勇者のテントまで桃色に（4）
+//   gallery（面影の間）：キャラの立ち姿を並べた石の広間。回想の水晶・図鑑の書架も、ここ（夢で出会った子の記録は、ひとつの部屋に）
+// 調べたときの処理は main.js（baseInteract・baseWarp）。
 import { TILE, DECO } from './generate.js';
 import { DEBUG_ENABLED } from '../core/debugFlag.js';
 
-// 置き物（id → 名前・何をするか）
+// 置き物（id → 名前・何をするか・どの部屋）
 export const BASE_PROPS = {
-  weaponRack: { name: '武器の棚', hint: '持っていく武器を選ぶ' },
-  upgradeAltar: { name: '雪辱の祭壇', hint: '雪辱ポイントで、勇者のスキルウェブを開く' },
-  supplyBox: { name: '補充の箱', hint: '道具を補充する（決めた数まで。勇者のスキルウェブで増える）' },
-  trainPillar: { name: '鍛錬の柱', hint: '雪辱ポイントで、我慢の最大値・部位への抵抗を鍛える' },
-  webAltar: { name: '織り直しの祭壇', hint: '雪辱ポイントで、弱さ・敵のウェブを消す／敵のウェブを開いてポイントを得る' },
-  mirror: { name: '姿見', hint: 'ステータス' },
-  bookshelf: { name: '本棚', hint: '図鑑' },
-  memoryCrystal: { name: '回想の水晶', hint: '回想部屋' },
-  debugArmory: { name: 'デバッグの装備棚', hint: '装備を自由に付け替える（デバッグ）' },
-  musicBox: { name: 'オルゴール', hint: '設定（音量・表示）' },
-  debugSign: { name: '立て札', hint: 'デバッグ設定' },
-  debuffWipe: { name: '浄化の泉（デバッグ）', hint: '永続デバフをすべて消す（2 回で確定）' },
-  exitPath: { name: '帰り道', hint: 'タイトルへ戻る' }
+  weaponRack: { name: '武器の棚', hint: '持っていく武器を選ぶ', room: 'camp' },
+  upgradeAltar: { name: '雪辱の祭壇', hint: '雪辱ポイントで、勇者のスキルウェブを開く', room: 'camp' },
+  supplyBox: { name: '補充の箱', hint: '道具を補充する（決めた数まで。勇者のスキルウェブで増える）', room: 'camp' },
+  trainPillar: { name: '鍛錬の柱', hint: '雪辱ポイントで、我慢の最大値・部位への抵抗を鍛える', room: 'camp' },
+  webAltar: { name: '織り直しの祭壇', hint: '雪辱ポイントで、弱さ・敵のウェブを消す／敵のウェブを開いてポイントを得る', room: 'camp' },
+  mirror: { name: '姿見', hint: 'ステータス', room: 'camp' },
+  board: { name: '旅の掲示板', hint: '次の冒険の前に：できること・仲間・浸食のまとめ', room: 'camp' },
+  bookshelf: { name: '図鑑の書架', hint: '図鑑', room: 'gallery' },
+  memoryCrystal: { name: '回想の水晶', hint: '回想部屋', room: 'gallery' },
+  debugArmory: { name: 'デバッグの装備棚', hint: '装備を自由に付け替える（デバッグ）', room: 'camp' },
+  musicBox: { name: 'オルゴール', hint: '設定（音量・表示）', room: 'camp' },
+  debugSign: { name: '立て札', hint: 'デバッグ設定', room: 'camp' },
+  debuffWipe: { name: '浄化の泉（デバッグ）', hint: '永続デバフをすべて消す（2 回で確定）', room: 'camp' },
+  exitPath: { name: '帰り道', hint: 'タイトルへ戻る', room: 'camp' }
 };
 
 // 2026-12-03：ふだんは置かない置き物（僧侶ちゃんがいなくなったら、代わりにレベルもどし薬が戻ってくる）
 export const EXTRA_PROPS = {
   levelPotion: { name: 'レベルもどし薬', hint: '吸われた開始レベルを戻す（僧侶ちゃんの代わり）' },
-  memento: { name: '空いた場所', hint: '調べる（残していった物・最後のことば）' }   // 2026-12-04：さらわれて戻らなかった子の場所
+  memento: { name: '空いた場所', hint: '調べる（残していった物・最後のことば）' },   // 2026-12-04：さらわれて戻らなかった子の場所
+  allyNook: { name: 'エロ味方の席', hint: '話す（連れていく・一枚絵・ウェブ・浸食）' }   // 2026-12-11：代わりに来たエロ味方の家具（名前は data/lewdAllies.js の nook）
 };
 
 /** 部屋の名前と、魔法陣の行き先の名前 */
 export const BASE_ROOMS = {
   camp: { name: '夢の入り口（野営地）' },
-  gallery: { name: '面影の間（キャラ設定）' }
+  gallery: { name: '面影の間（キャラ設定・回想・図鑑）' }
 };
 
 const COMPANIONS_ORDER = ['priest', 'mage', 'monk'];
@@ -48,31 +53,38 @@ const CW = 25;
 const CH = 20;
 const GATE_Y = 3;
 const GATE_X = [4, 8, 12, 16, 20];
-const FIRE = { x: 12, y: 10 };
-// テント（足もとの四角。入口は南）。owner：仲間のテントは、その子
+const FIRE = { x: 12, y: 11 };
+// テント（足もとの四角。入口は南）
 const TENTS = [
-  { x: 3, y: 8, w: 3, h: 2, variant: 'hero' },
+  { x: 3, y: 13, w: 3, h: 2, variant: 'hero' },
   { x: 15, y: 8, w: 2, h: 2, variant: 'priest' },
   { x: 18, y: 8, w: 2, h: 2, variant: 'mage' },
   { x: 21, y: 8, w: 2, h: 2, variant: 'monk' }
 ];
-// 仲間のテントの入口の前（さらわれて戻らなかった子の「空いた場所」もここ）
-const TENT_DOOR = { priest: { x: 15, y: 10 }, mage: { x: 18, y: 10 }, monk: { x: 21, y: 10 } };
+/** 仲間のテントの入口の前（いる子の立つ場所の候補。いなくなった子は、ここにエロ味方の家具） */
+export const TENT_DOOR = { priest: { x: 15, y: 10 }, mage: { x: 18, y: 10 }, monk: { x: 21, y: 10 } };
+/** 仲間の持ち場（入口の東どなり）。いなくなった子は、ここが「空いた場所」 */
+export const STATION = { priest: { x: 16, y: 10 }, mage: { x: 19, y: 10 }, monk: { x: 22, y: 10 } };
+/** レベルもどし薬（僧侶ちゃんがいなくなったとき。僧侶ちゃんのテントと魔法使いちゃんのテントのあいだ） */
+export const POTION_SPOT = { x: 17, y: 10 };
+/** 浸食の休憩所（南東。浸食 2〜） */
+export const CANOPY = { x: 17, y: 14, w: 3, h: 2 };
 /**
- * 仲間の立つ場所の候補（2026-12-06：入るたびに、ここからランダムに選ぶ）。dir：向き
- *   焚き火のそば（火のほうを向く）・自分のテントの前・祠のそば・鍛錬の柱のそば・荷車のそば・門の前
+ * 仲間の立つ場所の候補（入るたびに、ここからランダムに選ぶ）。dir：向き
+ *   焚き火のそば（火のほうを向く）・自分のテントの前・祠のそば・出立の広場・勇者のテントのそば・南東の花畑
  */
 export const CAMP_BUDDY_SPOTS = [
-  { x: 10, y: 9, dir: [1, 1], tag: 'fire' }, { x: 14, y: 9, dir: [-1, 1], tag: 'fire' },
-  { x: 10, y: 11, dir: [1, -1], tag: 'fire' }, { x: 14, y: 11, dir: [-1, -1], tag: 'fire' },
-  { x: 16, y: 10, dir: [0, 1], tag: 'tent', owner: 'priest' }, { x: 19, y: 10, dir: [0, 1], tag: 'tent', owner: 'mage' }, { x: 22, y: 10, dir: [0, 1], tag: 'tent', owner: 'monk' },
-  { x: 7, y: 7, dir: [-1, 0], tag: 'shrine' },
-  { x: 4, y: 15, dir: [-1, 0], tag: 'train' },
-  { x: 16, y: 14, dir: [1, 0], tag: 'wagon' },
-  { x: 10, y: 5, dir: [0, -1], tag: 'gate' }, { x: 14, y: 5, dir: [0, -1], tag: 'gate' }
+  { x: 11, y: 10, dir: [1, 1], tag: 'fire' }, { x: 13, y: 10, dir: [-1, 1], tag: 'fire' },
+  { x: 11, y: 12, dir: [1, -1], tag: 'fire' }, { x: 13, y: 12, dir: [-1, -1], tag: 'fire' },
+  { x: 15, y: 10, dir: [0, 1], tag: 'tent', owner: 'priest' }, { x: 18, y: 10, dir: [0, 1], tag: 'tent', owner: 'mage' }, { x: 21, y: 10, dir: [0, 1], tag: 'tent', owner: 'monk' },
+  { x: 8, y: 10, dir: [-1, 0], tag: 'shrine' },
+  { x: 10, y: 7, dir: [0, -1], tag: 'gate' }, { x: 14, y: 7, dir: [0, -1], tag: 'gate' },
+  { x: 16, y: 7, dir: [1, -1], tag: 'plaza' },
+  { x: 7, y: 15, dir: [-1, -1], tag: 'heroTent' },
+  { x: 16, y: 13, dir: [1, 0], tag: 'garden' }
 ];
-const CAMP_START = { x: 12, y: 12 };
-const CAMP_CIRCLE = { x: 7, y: 16 };
+const CAMP_START = { x: 12, y: 13 };
+const CAMP_CIRCLE = { x: 8, y: 17 };
 
 function campMap(rnd) {
   const W = CW;
@@ -84,78 +96,114 @@ function campMap(rnd) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inner(x, y)) tiles[at(x, y)] = TILE.FLOOR;
   // 空き地のふち：角は木が張り出している（四角い広場にしない）
   for (const [x, y] of [[1, 3], [2, 3], [23, 3], [22, 3], [1, 4], [23, 4], [1, 18], [2, 18], [23, 18], [22, 18], [23, 17], [1, 17], [3, 18], [21, 18]]) tiles[at(x, y)] = TILE.WALL;
-  // 土の小道：門の前を横切る道・焚き火へ下りる道・焚き火のまわりの踏み固めた地面・南の帰り道・テントの前の道
+  // 土の小道：門の前を横切る道・焚き火から四方へ・祠の前・テントの前・勇者のテントと魔法陣・南の帰り道
   const path = (x, y) => { if (inner(x, y) && tiles[at(x, y)] === TILE.FLOOR) deco[at(x, y)] = DECO.PATH; };
   for (let x = 3; x <= 21; x++) path(x, GATE_Y + 1);
-  for (const gx of GATE_X) path(gx, GATE_Y + 1);
-  for (let y = GATE_Y + 1; y <= 18; y++) path(12, y);
-  for (let y = 8; y <= 12; y++) for (let x = 10; x <= 14; x++) if (Math.abs(x - FIRE.x) + Math.abs(y - FIRE.y) <= 3) path(x, y);
-  for (let x = 4; x <= 22; x++) path(x, 10);   // テントの入口をつなぐ道
-  for (let y = 10; y <= 16; y++) path(7, y);   // 魔法陣への道
-  for (let x = 7; x <= 12; x++) path(x, 16);
-  for (let x = 12; x <= 17; x++) path(x, 13);  // 荷車への道
-  // 草むら・花（すみ）
+  for (let x = 6; x <= 18; x++) path(x, 7);                // 出立の広場（支度の置き物の前）
+  for (let y = GATE_Y + 1; y <= 18; y++) path(12, y);      // まん中の道（門 → 焚き火 → 帰り道）
+  for (let y = 9; y <= 13; y++) for (let x = 10; x <= 14; x++) if (Math.abs(x - FIRE.x) + Math.abs(y - FIRE.y) <= 3) path(x, y);
+  for (let x = 2; x <= 11; x++) path(x, 10);               // 祠の前
+  for (let x = 13; x <= 22; x++) path(x, 11);              // テントの前
+  for (let x = 3; x <= 12; x++) path(x, 15);               // 勇者のテントの前 → 魔法陣
+  for (let y = 15; y <= 16; y++) path(8, y);
+  // 草むら・花（すみ。南東は花畑）
   const grass = (x, y) => { if (inner(x, y) && tiles[at(x, y)] === TILE.FLOOR && !deco[at(x, y)]) deco[at(x, y)] = DECO.GRASS; };
   const flower = (x, y) => { if (inner(x, y) && tiles[at(x, y)] === TILE.FLOOR && !deco[at(x, y)]) deco[at(x, y)] = DECO.FLOWER; };
-  for (const [x, y] of [[2, 17], [3, 17], [1, 16], [22, 17], [21, 17], [23, 16], [1, 12], [1, 13], [23, 12], [23, 13]]) grass(x, y);
-  for (const [x, y] of [[5, 17], [6, 17], [8, 17], [9, 17], [5, 15], [9, 15], [10, 17], [14, 17], [15, 17]]) flower(x, y);
+  for (const [x, y] of [[2, 17], [3, 17], [1, 16], [22, 17], [23, 16], [1, 12], [1, 13], [23, 12], [23, 13], [2, 5], [22, 5]]) grass(x, y);
+  for (const [x, y] of [[5, 17], [6, 17], [10, 17], [14, 17], [15, 17], [16, 16], [20, 15], [21, 14], [20, 13], [17, 16], [18, 16], [19, 13], [2, 7], [3, 7]]) flower(x, y);
 
-  // 立体の飾り（テント・荷車・焚き火・丸太・立石・街灯・樽と木箱）：足もとは通れない
+  // 立体の飾り（テント・荷車・焚き火・丸太・祠・持ち場・街灯・樽と木箱・道しるべ）：足もとは通れない
   const structures = [];
-  const solid = (s) => {
-    structures.push(s);
-    for (let y = s.y; y < s.y + (s.h ?? 1); y++) for (let x = s.x; x < s.x + (s.w ?? 1); x++) { tiles[at(x, y)] = TILE.WALL; deco[at(x, y)] = DECO.CAMP; }
+  const solid = (st) => {
+    structures.push(st);
+    for (let y = st.y; y < st.y + (st.h ?? 1); y++) for (let x = st.x; x < st.x + (st.w ?? 1); x++) { tiles[at(x, y)] = TILE.WALL; deco[at(x, y)] = DECO.CAMP; }
   };
   for (const t of TENTS) solid({ kind: 'tent', ...t });
   solid({ kind: 'campfire', x: FIRE.x, y: FIRE.y, w: 1, h: 1 });
-  solid({ kind: 'log', x: 10, y: 10, w: 1, h: 1 });
-  solid({ kind: 'log', x: 14, y: 10, w: 1, h: 1 });
-  solid({ kind: 'wagon', x: 17, y: 14, w: 3, h: 2 });
-  solid({ kind: 'crates', x: 21, y: 14, w: 1, h: 1 });
-  solid({ kind: 'barrel', x: 16, y: 15, w: 1, h: 1 });
-  solid({ kind: 'lamp', x: 11, y: 7, w: 1, h: 1 });
-  solid({ kind: 'lamp', x: 13, y: 7, w: 1, h: 1 });
+  solid({ kind: 'log', x: 10, y: 11, w: 1, h: 1 });
+  solid({ kind: 'log', x: 14, y: 11, w: 1, h: 1 });
+  // 荷車・木箱・樽は南東（2026-12-11：門の前に置くと、ステージ 5 の門へ回りこみにくかった）
+  solid({ kind: 'wagon', x: 21, y: 13, w: 3, h: 2 });
+  solid({ kind: 'crates', x: 21, y: 15, w: 1, h: 1 });
+  solid({ kind: 'barrel', x: 22, y: 15, w: 1, h: 1 });
+  solid({ kind: 'lamp', x: 11, y: 6, w: 1, h: 1 });
+  solid({ kind: 'lamp', x: 13, y: 6, w: 1, h: 1 });
   solid({ kind: 'lamp', x: 13, y: 17, w: 1, h: 1 });
+  solid({ kind: 'shrine', x: 2, y: 8, w: 6, h: 1 });        // 雪辱の祠（石の鳥居と、灯籠と、桃色の飾り布）
+  solid({ kind: 'dummy', x: 8, y: 8, w: 1, h: 1 });         // 稽古の木人（鍛錬の柱のとなり）
+  solid({ kind: 'signpost', x: 14, y: 13, w: 1, h: 1 });    // 道しるべ（はじめの場所のとなり）
+  for (const id of COMPANIONS_ORDER) solid({ kind: 'station', id, ...STATION[id], w: 1, h: 1 });   // 仲間の持ち場（いなくなった子は exploration が外す）
   for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) solid({ kind: 'stone', x: CAMP_CIRCLE.x + dx, y: CAMP_CIRCLE.y + dy, w: 1, h: 1 });
-  solid({ kind: 'dummy', x: 5, y: 14, w: 1, h: 1 });   // 稽古の木人（鍛錬の柱のとなり）
 
   const props = [];
   GATE_X.forEach((x, i) => props.push({ x, y: GATE_Y, kind: 'door', i, camp: true }));
   const place = (kind, x, y) => props.push({ x, y, kind, camp: true });
-  // 勇者のテントのまわり
-  place('mirror', 2, 9);
-  place('weaponRack', 6, 8);
-  place('bookshelf', 6, 9);
-  // 夢の祠（北西）
-  place('upgradeAltar', 3, 6);
-  place('webAltar', 5, 6);
-  place('memoryCrystal', 8, 6);
-  // 焚き火のそばの切り株の上
-  place('musicBox', 14, 12);
-  // 鍛錬（南西）
-  place('trainPillar', 3, 14);
-  // 荷車のとなり（南東）
-  place('supplyBox', 20, 15);
-  // デバッグの一角（北東）。配った exe には置かない（2026-12-09。core/debugFlag.js）
+  // 出立の広場（北）：出かける前の支度
+  place('mirror', 7, 6);
+  place('weaponRack', 9, 6);
+  place('board', 15, 6);
+  place('supplyBox', 17, 6);
+  // 雪辱の祠（西）
+  place('upgradeAltar', 3, 9);
+  place('webAltar', 5, 9);
+  place('trainPillar', 7, 9);
+  // 勇者のテントの脇
+  place('musicBox', 6, 14);
+  // デバッグの一角（南東のすみ）。配った exe には置かない（2026-12-09。core/debugFlag.js）
   if (DEBUG_ENABLED) {
-    place('debugSign', 17, 6);
-    place('debugArmory', 19, 6);
-    place('debuffWipe', 22, 6);
+    place('debugSign', 17, 17);
+    place('debugArmory', 19, 17);
+    place('debuffWipe', 21, 16);
   }
   // 南の帰り道
   place('exitPath', 12, 18);
 
-  // 仲間：さらわれて戻らなかった子は、そのテントの前に「空いた場所」（exploration が決める）。いる子は、候補からランダム
+  // 仲間：さらわれて戻らなかった子は、その持ち場に「空いた場所」（exploration が決める）。いる子は、候補からランダム
   const taken = new Set([...props.map((p) => `${p.x},${p.y}`), `${CAMP_START.x},${CAMP_START.y}`]);
-  const spots = CAMP_BUDDY_SPOTS.filter((s) => !taken.has(`${s.x},${s.y}`) && tiles[at(s.x, s.y)] !== TILE.WALL);
+  const spots = CAMP_BUDDY_SPOTS.filter((sp) => !taken.has(`${sp.x},${sp.y}`) && tiles[at(sp.x, sp.y)] !== TILE.WALL);
   const buddySpots = pickBuddySpots(spots, rnd);
-  for (const id of COMPANIONS_ORDER) props.push({ ...buddySpots[id], kind: 'companion', id, tent: TENT_DOOR[id] });
+  for (const id of COMPANIONS_ORDER) props.push({ ...buddySpots[id], kind: 'companion', id, tent: TENT_DOOR[id], station: STATION[id] });
 
   return {
     w: W, h: H, tiles, deco, rooms: [{ x: 1, y: GATE_Y, w: W - 2, h: H - GATE_Y - 1 }], start: { ...CAMP_START }, stairs: { x: -1, y: -1 },
     enemySpawns: [], specialTiles: [], props, statues: [], stageId: null, base: true, look: 'camp', room: 'camp',
-    camp: { structures, circles: [{ ...CAMP_CIRCLE, to: 'gallery' }], fire: { ...FIRE } }
+    camp: { structures, circles: [{ ...CAMP_CIRCLE, to: 'gallery' }], fire: { ...FIRE }, fixtures: [] }
   };
+}
+
+/** 立体で描く置き物（ui/baseFixtures3d.js。exploration が prop.fx3d を付けて、map.camp.fixtures に積む） */
+export const FIXTURE_PROPS = new Set(['door', 'weaponRack', 'supplyBox', 'mirror', 'board', 'upgradeAltar', 'webAltar', 'trainPillar', 'musicBox', 'exitPath',
+  'levelPotion', 'memoryCrystal', 'bookshelf', 'memento', 'allyNook', 'debugSign', 'debugArmory', 'debuffWipe']);
+/** ハートのアーチ（浸食 3〜。帰り道の上）：柱のマス */
+export const HEART_ARCH = { x: 11, y: 16, w: 3, h: 1 };
+
+/**
+ * 野営地を、いまの状態に合わせて整える（2026-12-11。FloorMap を作る前に。exploration.startBase）
+ *   lost：いなくなった仲間（持ち場の飾りを外して、床に戻す。そこが「空いた場所」）・kegare：いる子の穢れ（持ち場の印）
+ *   inv：拠点の浸食の段（2〜：南東に天蓋の休憩所・3〜：帰り道にハートのアーチ）
+ */
+export function furnishCamp(gen, { lost = [], kegare = {}, inv = 0 } = {}) {
+  const C = gen.camp;
+  if (!C || gen.room !== 'camp') return gen;
+  const at = (x, y) => y * gen.w + x;
+  const open = (x, y) => { gen.tiles[at(x, y)] = TILE.FLOOR; gen.deco[at(x, y)] = DECO.PATH; };
+  const solid = (x, y) => { gen.tiles[at(x, y)] = TILE.WALL; gen.deco[at(x, y)] = DECO.CAMP; };
+  C.structures = C.structures.filter((st) => {
+    if (st.kind !== 'station') return true;
+    if (lost.includes(st.id)) { open(st.x, st.y); return false; }
+    st.kegare = kegare[st.id] ?? 0;
+    return true;
+  });
+  if (inv >= 2) {
+    C.structures.push({ kind: 'canopy', ...CANOPY });
+    for (let y = CANOPY.y; y < CANOPY.y + CANOPY.h; y++) for (let x = CANOPY.x; x < CANOPY.x + CANOPY.w; x++) solid(x, y);
+  }
+  if (inv >= 3) {
+    C.structures.push({ kind: 'heartArch', ...HEART_ARCH });
+    solid(HEART_ARCH.x, HEART_ARCH.y);
+    solid(HEART_ARCH.x + HEART_ARCH.w - 1, HEART_ARCH.y);
+  }
+  return gen;
 }
 
 /** 仲間の立つ場所：3 人とも、ちがう場所。自分のテントの前は、その子だけ。焚き火のそばには、多くて 2 人 */
@@ -164,11 +212,11 @@ function pickBuddySpots(spots, rnd) {
   const used = new Set();
   let fire = 0;
   for (const id of COMPANIONS_ORDER) {
-    const ok = spots.filter((s) => !used.has(s) && (!s.owner || s.owner === id) && !(s.tag === 'fire' && fire >= 2));
-    const s = ok[Math.floor(rnd() * ok.length)] ?? spots.find((x) => !used.has(x));
-    used.add(s);
-    if (s.tag === 'fire') fire += 1;
-    out[id] = { x: s.x, y: s.y, dir: s.dir, spot: s.tag };
+    const ok = spots.filter((sp) => !used.has(sp) && (!sp.owner || sp.owner === id) && !(sp.tag === 'fire' && fire >= 2));
+    const sp = ok[Math.floor(rnd() * ok.length)] ?? spots.find((x) => !used.has(x));
+    used.add(sp);
+    if (sp.tag === 'fire') fire += 1;
+    out[id] = { x: sp.x, y: sp.y, dir: sp.dir, spot: sp.tag };
   }
   return out;
 }
@@ -196,10 +244,17 @@ function galleryMap(statueIds) {
     return { id, x: 1 + col * (GROUP + GROUP_GAP) + (i % GROUP), y: statueTop + Math.floor(g / GROUPS_PER_ROW) * ROW_GAP };
   });
   const circle = { x: Math.floor(W / 2), y: TOP, to: 'camp' };
+  // 2026-12-11：回想の水晶と図鑑の書架も、ここ（魔法陣の左右。着いてすぐ目に入る）。奥の壁ぞいに、燭台
+  const props = [
+    { x: circle.x - 3, y: TOP, kind: 'bookshelf' },
+    { x: circle.x + 3, y: TOP + 1, kind: 'memoryCrystal' }   // 水晶は、広間の中に（台座のまわりを歩ける）
+  ];
+  const structures = [];
+  for (const x of [2, W - 3]) { structures.push({ kind: 'candelabra', x, y: TOP, w: 1, h: 1 }); tiles[TOP * W + x] = TILE.WALL; }
   return {
     w: W, h: H, tiles, rooms: [{ x: 1, y: TOP, w: W - 2, h: H - TOP - 1 }], start: { x: circle.x + 1, y: circle.y }, stairs: { x: -1, y: -1 },
-    enemySpawns: [], specialTiles: [], props: [], statues, stageId: null, base: true, room: 'gallery',
-    camp: { structures: [], circles: [circle] }
+    enemySpawns: [], specialTiles: [], props, statues, stageId: null, base: true, room: 'gallery',
+    camp: { structures, circles: [circle], fixtures: [] }
   };
 }
 

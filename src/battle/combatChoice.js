@@ -169,6 +169,7 @@ export const choiceMethods = {
         theme: this.theme(enemy)
       }
     };
+    this.lewdChoiceOffered?.(enemy, active.info);   // エロ味方：ギャルの「受けちゃえ♡」（2026-12-11）
     this.choice = active;
     this.stage.begin('choice', { hold: true });
     this.actedThisTurn = true;

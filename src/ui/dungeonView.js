@@ -2464,6 +2464,7 @@ export class DungeonView {
         drawKissStatuePersp(g, persp, u, u.tx * T + T / 2 - camX, u.ty * T + T / 2 - camYt, T, time, { lift, visible: map.isVisible(u.tx, u.ty), maxHp: this.B.trapHarvest?.statue?.hp ?? 5 });
         continue;
       }
+      if (d.unit.kind === 'prop' && map.camp && d.unit.prop?.fx3d) continue;   // 拠点の置き物は、立体で（2026-12-11。ui/baseFixtures3d.js。camp3d が行ごとに描く）
       if (d.unit.kind === 'prop') {
         g.save();
         g.translate(q.x, q.y); g.scale(q.s, q.s); g.translate(-q.x, -q.y);

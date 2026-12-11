@@ -567,6 +567,12 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
       // 2026-12-09：主人公（自分をクリック＝足踏み）・拠点の仲間・立ち姿も、体のどこを押しても、その子のマス。
       //   前は足もとの床しか見ていなかったので、頭や胸を押すと 1 つ北のマスになり、足踏みのつもりが北へ歩いていた
       if (u.kind !== 'enemy' && u.kind !== 'npc' && u.kind !== 'adventurer' && u !== exploration.hero && u.kind !== 'buddy' && u.kind !== 'statue') continue;
+      // 2026-12-11：主人公の体は、すぐ奥（1〜2 マス北）の床に重なって見える。そこを指したら、主人公ではなく、その床へ歩く
+      //   主人公を選ぶのは、指した床が主人公のマスか、歩けない・だれかがいる所のときだけ（足踏み・自分を指すのは、足もとで）。拠点では、主人公は選ばない
+      if (u === exploration.hero) {
+        if (exploration.base) continue;
+        if (ground && !(ground.tx === u.tx && ground.ty === u.ty) && exploration.map.isWalkable(ground.tx, ground.ty) && !exploration.unitAt(ground.tx, ground.ty)) continue;
+      }
       const fw = combat.feetAt(u);   // 足もと（高い床・段の上なら、その上。2026-12-03：前は、台の上の子を押しても当たらなかった）
       const f = battleFx.toScreen(fw.x, fw.y);
       const sc = viewZoom.scaleAt(battleFx.toScreenRaw(fw.x, fw.y)) * viewZoom.k;   // 遠近：奥ほど小さい（2026-12-02）

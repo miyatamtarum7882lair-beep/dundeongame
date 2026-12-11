@@ -9,6 +9,10 @@
 //   2026-12-10 拠点の改修：いなくなった仲間のテントは、エロ味方のテントに張り替わる（camp.allyTents）。
 //     浸食の段（camp.invasion 0〜4）で、地面の花びら（1〜）・テントのハートの飾り（2〜）・桃色の焚き火とハートの飾り綱（3〜）・
 //     野営地じゅうの桃色のもや（4）
+//   2026-12-11 拠点の改修：置き物（map.camp.fixtures）・祠・持ち場・道しるべ・燭台・天蓋・ハートのアーチは ui/baseFixtures3d.js（テントと同じ立体）
+//     テントの入口の前に、敷き布
+import { drawFixture, drawExtraStructure } from './baseFixtures3d.js';
+import { glowAt } from './camp3dKit.js';   // 光のにじみは、作っておいた絵を貼るだけ（2026-12-11 軽く）
 
 const TAU = Math.PI * 2;
 
@@ -30,13 +34,6 @@ function line(g, a, b, col, w) {
   g.strokeStyle = col;
   g.lineWidth = w;
   g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
-}
-function glowAt(g, x, y, r, rgb, a) {
-  const gr = g.createRadialGradient(x, y, 0, x, y, r);
-  gr.addColorStop(0, `rgba(${rgb},${a})`);
-  gr.addColorStop(1, `rgba(${rgb},0)`);
-  g.fillStyle = gr;
-  g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
 }
 /** 直方体（地面から h0〜h1）。見える面だけ：上・手前（南）・カメラ側の横 */
 function box(g, G, P, x0, y0, x1, y1, h0, h1, top, front, side) {
@@ -64,6 +61,11 @@ function drawTent(g, G, P, s, T, time, dim, style = null) {
   const y0 = s.y * T + 6, y1 = (s.y + s.h) * T - 2;
   const cx = (x0 + x1) / 2;
   const H = T * (s.variant === 'hero' ? 1.55 : 1.25);
+  // 入口の前の敷き布（地面。持ち主の色のふち）
+  const r0 = G(cx - (x1 - x0) * 0.3, y1 + 4, 0), r1 = G(cx + (x1 - x0) * 0.3, y1 + 4, 0), r2 = G(cx + (x1 - x0) * 0.34, y1 + 30, 0), r3 = G(cx - (x1 - x0) * 0.34, y1 + 30, 0);
+  poly(g, [r0, r1, r2, r3], 'rgba(90,50,70,0.75)');
+  g.strokeStyle = C.trim; g.lineWidth = Math.max(1, 1.6 * r0.s);
+  g.beginPath(); g.moveTo(r0.x, r0.y); g.lineTo(r1.x, r1.y); g.lineTo(r2.x, r2.y); g.lineTo(r3.x, r3.y); g.closePath(); g.stroke();
   // 張り綱と杭（地面）
   const peg = (px, py) => { const a = G(px, py, 0); g.fillStyle = '#5a3a22'; g.fillRect(a.x - 2 * a.s, a.y - 6 * a.s, 4 * a.s, 6 * a.s); return a; };
   for (const [px, py, tx, ty] of [[x0 - 18, y1 + 10, x0 + 8, y1 - 4], [x1 + 18, y1 + 10, x1 - 8, y1 - 4], [x0 - 18, y0 - 6, x0 + 8, y0 + 4], [x1 + 18, y0 - 6, x1 - 8, y0 + 4]]) {
@@ -253,28 +255,71 @@ function drawBarrel(g, G, s, T) {
   g.beginPath(); g.ellipse(t.x, t.y, r * t.s, r * 0.4 * t.s, 0, 0, TAU); g.fill();
 }
 
+/** 小道の街灯（2026-12-11 作り直し）：石の台座・鉄の柱・渦を巻く腕・屋根つきのランタン（中で、ハートの灯がゆっくり脈打つ） */
 function drawLamp(g, G, s, T, time, dim) {
   const cx = s.x * T + T / 2, cy = s.y * T + T / 2;
-  const b = G(cx, cy, 0), t = G(cx, cy, 120);
-  line(g, b, t, '#3a2a30', Math.max(2, 5 * b.s));
-  const arm = G(cx + 16, cy, 116);
-  line(g, t, arm, '#3a2a30', Math.max(1.5, 3 * b.s));
-  const l = G(cx + 16, cy, 100);
+  const b0 = G(cx, cy, 0);
+  g.fillStyle = 'rgba(10,0,16,0.3)';
+  g.beginPath(); g.ellipse(b0.x, b0.y, 14 * b0.s, 5 * b0.s, 0, 0, TAU); g.fill();
+  const plate = [G(cx - 9, cy + 6, 0), G(cx + 9, cy + 6, 0), G(cx + 9, cy + 6, 10), G(cx - 9, cy + 6, 10)];
+  poly(g, plate, '#6c6280');
+  poly(g, [G(cx - 9, cy - 6, 10), G(cx + 9, cy - 6, 10), G(cx + 9, cy + 6, 10), G(cx - 9, cy + 6, 10)], '#8a7e9a');
+  const b = G(cx, cy, 10), t = G(cx, cy, 122);
+  line(g, b, t, '#2e2228', Math.max(2, 5 * b.s));
+  line(g, G(cx, cy, 40), G(cx, cy, 44), '#4a3a44', Math.max(3, 8 * b.s));
+  // 渦の腕
+  const arm = [];
+  for (let i = 0; i <= 10; i++) { const u = i / 10; arm.push(G(cx + u * 20, cy, 118 - Math.sin(u * Math.PI) * -6 + (u > 0.8 ? -(u - 0.8) * 20 : 0))); }
+  g.strokeStyle = '#2e2228'; g.lineWidth = Math.max(1.5, 3 * b.s);
+  g.beginPath(); arm.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.stroke();
+  const cr = G(cx + 6, cy, 112);
+  g.beginPath(); g.arc(cr.x, cr.y, 4 * cr.s, 0, TAU * 0.8); g.stroke();
+  // ランタン
+  const l = G(cx + 20, cy, 98);
+  const k = l.s;
   g.globalCompositeOperation = 'lighter';
-  glowAt(g, l.x, l.y, 60 * l.s, '255,150,200', (dim ? 0.15 : 0.38) + 0.05 * Math.sin(time * 1.3 + s.x));
+  glowAt(g, l.x, l.y, 64 * k, '255,150,200', (dim ? 0.15 : 0.4) + 0.05 * Math.sin(time * 1.3 + s.x));
   g.globalCompositeOperation = 'source-over';
-  g.fillStyle = '#ffd0e6';
-  g.beginPath(); g.roundRect(l.x - 7 * l.s, l.y - 9 * l.s, 14 * l.s, 18 * l.s, 3 * l.s); g.fill();
-  g.fillStyle = '#ff7ab8';
-  heartPath(g, l.x, l.y, 4 * l.s); g.fill();
+  line(g, G(cx + 20, cy, 113), G(cx + 20, cy, 108), '#2e2228', Math.max(1, 1.5 * k));
+  g.fillStyle = '#2e2228';
+  g.beginPath(); g.moveTo(l.x - 9 * k, l.y - 10 * k); g.lineTo(l.x + 9 * k, l.y - 10 * k); g.lineTo(l.x, l.y - 18 * k); g.closePath(); g.fill();
+  g.fillStyle = '#ffe0ee';
+  g.beginPath(); g.roundRect(l.x - 7 * k, l.y - 10 * k, 14 * k, 19 * k, 2 * k); g.fill();
+  g.strokeStyle = '#2e2228'; g.lineWidth = Math.max(1, 1.2 * k);
+  g.beginPath(); g.moveTo(l.x, l.y - 10 * k); g.lineTo(l.x, l.y + 9 * k); g.rect(l.x - 7 * k, l.y - 10 * k, 14 * k, 19 * k); g.stroke();
+  g.fillStyle = `rgba(255,90,170,${(0.75 + 0.15 * Math.sin(time * 1.3 + s.x)).toFixed(2)})`;
+  heartPath(g, l.x, l.y, 4.5 * k); g.fill();
+  g.fillStyle = '#2e2228'; g.fillRect(l.x - 8 * k, l.y + 9 * k, 16 * k, 3 * k);
 }
 
+/** 立石（2026-12-11 作り直し）：先の丸い、少し傾いた石柱。苔と、ゆっくり光るハートの刻み */
 function drawStone(g, G, P, s, T, time) {
   const cx = s.x * T + T / 2, cy = s.y * T + T / 2;
-  box(g, G, P, cx - 12, cy - 8, cx + 12, cy + 8, 0, 70, '#8a7c98', '#6e6080', '#5a4e6a');
-  const r = G(cx, cy + 8, 42);
+  const lean = ((s.x * 7 + s.y * 3) % 5 - 2) * 2.5;
+  const H = 74 + ((s.x + s.y) % 3) * 8;
+  // 影
+  const sh = G(cx, cy + 4, 0);
+  g.fillStyle = 'rgba(10,0,16,0.3)';
+  g.beginPath(); g.ellipse(sh.x, sh.y, 20 * sh.s, 7 * sh.s, 0, 0, TAU); g.fill();
+  // 手前の面（先が丸い）
+  const yf = cy + 8;
+  const pts = [G(cx - 13, yf, 0), G(cx + 13, yf, 0)];
+  for (let i = 0; i <= 8; i++) { const a = (i / 8) * Math.PI; pts.push(G(cx + lean + Math.cos(a) * 10, yf, H - 10 + Math.sin(a) * 10)); }
+  const side = [G(cx + 13, yf, 0), G(cx + 13, cy - 8, 0), G(cx + 10 + lean, cy - 8, H - 10), G(cx + 10 + lean, yf, H - 10)];
+  if (P.tx + G.camX > cx) poly(g, side, '#5a4e6a');
+  else poly(g, [G(cx - 13, yf, 0), G(cx - 13, cy - 8, 0), G(cx - 10 + lean, cy - 8, H - 10), G(cx - 10 + lean, yf, H - 10)], '#5a4e6a');
+  const top = G(cx + lean, yf, H), bot = G(cx, yf, 0);
+  const gr = g.createLinearGradient(top.x, top.y, bot.x, bot.y);
+  gr.addColorStop(0, '#a89cb8'); gr.addColorStop(1, '#6e6080');
+  poly(g, pts, gr);
+  // 苔
+  g.fillStyle = 'rgba(90,140,80,0.75)';
+  for (let i = 0; i < 4; i++) { const p = G(cx - 9 + i * 6, yf, 3 + (i % 2) * 4); g.beginPath(); g.ellipse(p.x, p.y, 5 * p.s, 3 * p.s, 0, 0, TAU); g.fill(); }
+  // ハートの刻み（ゆっくり光る）
+  const r = G(cx + lean * 0.6, yf, H * 0.58);
   g.globalCompositeOperation = 'lighter';
-  g.fillStyle = `rgba(255,120,190,${(0.55 + 0.2 * Math.sin(time * 1.2 + s.x + s.y)).toFixed(2)})`;
+  glowAt(g, r.x, r.y, 18 * r.s, '255,120,190', 0.3 + 0.12 * Math.sin(time * 1.2 + s.x + s.y));
+  g.fillStyle = `rgba(255,140,200,${(0.6 + 0.2 * Math.sin(time * 1.2 + s.x + s.y)).toFixed(2)})`;
   heartPath(g, r.x, r.y, 6 * r.s); g.fill();
   g.globalCompositeOperation = 'source-over';
 }
@@ -330,36 +375,7 @@ export function drawWarpCircle(g, G, cx, cy, T, time) {
 }
 
 // ---- 拠点の改修（2026-12-10）：浸食の飾り ----
-// 決まった場所に（毎回同じ並び）。0〜1 の疑似乱数
-const hash = (x, y, k = 0) => { const n = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return n - Math.floor(n); };
-/** 地面の花びら：通れる床の上に、ピンクの花びら（段が上がるほど多い）。ゆっくり揺れるだけ */
-function drawPetalRow(g, G, map, row, T, time, inv) {
-  const dens = [0, 0.18, 0.3, 0.45, 0.6][inv] ?? 0.6;
-  for (let x = 1; x < map.w - 1; x++) {
-    if (!map.isWalkable(x, row) || hash(x, row) > dens) continue;
-    const n = 1 + Math.floor(hash(x, row, 1) * (1 + inv));
-    for (let i = 0; i < n; i++) {
-      const px = x * T + T * (0.15 + 0.7 * hash(x, row, 2 + i));
-      const py = row * T + T * (0.15 + 0.7 * hash(x, row, 7 + i));
-      const p = G(px, py, 0);
-      const rot = hash(x, row, 11 + i) * TAU + Math.sin(time * 0.6 + x + i) * 0.15;
-      g.save();
-      g.translate(p.x, p.y);
-      g.scale(1, 0.5);
-      g.rotate(rot);
-      g.fillStyle = i % 2 ? 'rgba(255,150,200,0.8)' : 'rgba(255,200,225,0.85)';
-      g.beginPath(); g.ellipse(0, 0, 5 * p.s, 2.6 * p.s, 0, 0, TAU); g.fill();
-      g.restore();
-    }
-    if (inv >= 2 && hash(x, row, 21) < 0.12) {   // ハートの形に落ちた花びら
-      const p = G(x * T + T / 2, row * T + T / 2, 0);
-      g.save(); g.translate(p.x, p.y); g.scale(1, 0.5);
-      g.fillStyle = 'rgba(255,110,180,0.7)';
-      heartPath(g, 0, 0, 7 * p.s); g.fill();
-      g.restore();
-    }
-  }
-}
+// 地面の花びら（浸食 1〜）は ui/meadow3d.js の地面の絵に重ねる（2026-12-11 軽く。毎コマ描かない）
 /** テントの入口に、ハートの飾り（エロ味方のテントは、大きなリボンも） */
 function drawTentHearts(g, G, s, T, time, inv, ally) {
   const x0 = s.x * T + 4, x1 = (s.x + s.w) * T - 4;
@@ -429,15 +445,17 @@ export function drawCampRow(g, P, map, row, camX, camY, T, time, heroPos) {
   if (!C) return;
   const G = (wx, wy, h = 0) => P.ground(wx - camX, wy - camY, h);
   G.camX = camX;
+  G.camX0 = P.tx + camX;   // カメラのワールドの x（ui/camp3dKit.js の box）
   for (const c of C.circles ?? []) if (row === c.y) drawWarpCircle(g, G, c.x * T + T / 2, c.y * T + T / 2, T, time);
   const inv = C.invasion ?? 0;
-  if (inv >= 1) drawPetalRow(g, G, map, row, T, time, inv);
+  const lw = (P.SX ?? 640) * 2;
   if (inv >= 3 && C.fire && row === C.fire.y) drawGarlands(g, G, C, T, time, inv);
   if (inv >= 4 && row === map.h - 1) drawHaze(g, G, map, T, time);
+  const offscreen = (x, w) => { const a = G(x * T, row * T, 0), b = G((x + w) * T, row * T, 0); return Math.max(a.x, b.x) < -160 || Math.min(a.x, b.x) > lw + 160; };   // 画面の外（左右）は描かない
   for (const s of C.structures ?? []) {
     const front = s.y + (s.h ?? 1) - 1;
-    if (row !== front) continue;
-    const hidden = heroPos && heroPos.x >= s.x - 1 && heroPos.x <= s.x + (s.w ?? 1) && heroPos.y < front - 0.3 && heroPos.y >= s.y - (s.kind === 'tent' || s.kind === 'wagon' ? 3 : 2);   // 主人公が奥にいる（となりの行は透かさない）
+    if (row !== front || offscreen(s.x, s.w ?? 1)) continue;
+    const hidden = heroPos && heroPos.x >= s.x - 1 && heroPos.x <= s.x + (s.w ?? 1) && heroPos.y < front - 0.3 && heroPos.y >= s.y - (s.kind === 'tent' || s.kind === 'wagon' || s.kind === 'shrine' || s.kind === 'canopy' ? 3 : 2);   // 主人公が奥にいる（となりの行は透かさない）
     const dim = !map.visible?.[s.y * map.w + s.x];
     g.save();
     if (hidden) g.globalAlpha = 0.38;
@@ -451,8 +469,18 @@ export function drawCampRow(g, P, map, row, camX, camY, T, time, heroPos) {
       case 'lamp': drawLamp(g, G, s, T, time, dim); break;
       case 'stone': drawStone(g, G, P, s, T, time); break;
       case 'dummy': drawDummy(g, G, s, T); break;
-      default: break;
+      default: drawExtraStructure(g, G, s, T, time); break;
     }
+    g.restore();
+  }
+  // 置き物（2026-12-11）：その行のマスにある物。主人公が奥（すぐ北の 1〜2 行）にいると、うすく
+  for (const f of C.fixtures ?? []) {
+    if (f.y !== row || offscreen(f.x, 1)) continue;
+    const tall = f.kind === 'door' || f.kind === 'bookshelf' || f.kind === 'trainPillar' || f.kind === 'board' || f.kind === 'weaponRack';
+    const hidden = heroPos && Math.abs(heroPos.x - f.x) <= 1 && heroPos.y < f.y - 0.3 && heroPos.y >= f.y - (tall ? 2 : 1);
+    g.save();
+    if (hidden) g.globalAlpha = 0.4;
+    drawFixture(g, G, f, T, time);
     g.restore();
   }
 }

@@ -20,6 +20,9 @@ import { openCompanionTalk, openStageConfirm, openMementoView, openCompanionChat
 import { COMPANIONS, COMPANION_IDS } from './data/companions.js';
 import { LEWD_ALLIES, availableLewdAllies, invasionOf } from './data/lewdAllies.js';
 import { openLewdAllyTalk } from './ui/lewdAllyView.js';
+import { openCampBoard } from './ui/campBoardView.js';
+import { baseTodo, baseNoticeOf } from './battle/baseTodo.js';
+import { CAMP_BANTER, BANTER_TEMPTED_AT } from './data/dialogue/campBanter.js';
 import { WEAPON_ITEMS, ARMORS, makeWeaponItem, makeArmor } from './data/equipment.js';
 import { createHudSlots } from './ui/hudSlots.js';
 import { createAimMode, dir8 } from './ui/aimMode.js';
@@ -1286,8 +1289,8 @@ function showTitleScreen() {
 }
 
 // ---- 拠点マップ（夢の入り口）。主人公を歩かせて、置き物を調べる（dungeon/baseMap.js）----
-//   上の扉 4 つ → ステージ。武器の棚・雪辱の祭壇・レベルもどし薬・姿見・本棚・回想の水晶・オルゴール・立て札・帰り道。
-//   下の立ち姿（5 人ずつ） → その子だけのキャラ設定
+//   2026-12-11 拠点の改修（docs/base-camp.md）：北の夢の門と支度（姿見・武器の棚・旅の掲示板・補充の箱）／西の雪辱の祠／東の仲間のテント（持ち場・エロ味方の家具）
+//   面影の間：立ち姿（5 人ずつ） → その子だけのキャラ設定。回想の水晶・図鑑の書架
 function atBase() {
   return titleActive || Boolean(exploration.base);
 }
@@ -1363,6 +1366,7 @@ function companionsWelcome(settle) {
     for (const u of here) { const line = combat.companionLine?.(u.speciesId, 'console'); if (line) { later(t, () => combat.speak(u, line)); t += 2.4; } }
   }
   pendingConsole = false;
+  return t;
 }
 /** 話しかけた */
 /** エロ味方（2026-12-10。ui/lewdAllyView.js）：話しかけた。一枚絵の設定から戻ると、また話す画面 */
@@ -1379,8 +1383,8 @@ function openLewdAllyTalkAt(id) {
   }));
 }
 /** 拠点に戻った：エロ味方が現れた（はじめて）・ついてきていた・浸食が進んだ */
-function lewdAllyWelcome(went, settle, invBefore) {
-  let t = 1.4 + (settle?.lost?.length ? 2.2 : 0);
+function lewdAllyWelcome(went, settle, invBefore, t0 = 0) {
+  let t = Math.max(t0, 1.4 + (settle?.lost?.length ? 2.2 : 0));
   for (const id of availableLewdAllies(save.persistent)) {
     const C = LEWD_ALLIES[id];
     const u = exploration.units.find((x) => x.kind === 'buddy' && x.speciesId === id);
@@ -1396,6 +1400,7 @@ function lewdAllyWelcome(went, settle, invBefore) {
   }
   const inv = invasionOf(save.persistent, B);
   if (inv.lv > (invBefore ?? 0)) floatLog.push({ text: `拠点の浸食が進んだ：「${inv.name}」（${inv.desc}）`, color: '#ff7ab8', mark: '❀', importance: 'major' });
+  return t;
 }
 function openCompanionTalkAt(id) {
   if (LEWD_ALLIES[id]) { openLewdAllyTalkAt(id); return; }
@@ -1462,7 +1467,7 @@ function startStageWithConfirm(s) {
   });
 }
 
-function showBaseCamp() {
+function showBaseCamp({ room = 'camp' } = {}) {
   closeTitle();
   titleActive = false;
   bgm.setStage(null);   // 拠点は、いつもの曲
@@ -1478,14 +1483,17 @@ function showBaseCamp() {
   refreshCorruption();
   const lewdWent = combat.lewdAllySettle?.() ?? [];   // エロ味方（2026-12-10）：拠点の浸食で、残っている仲間が染まる
   const settle = combat.companionsSettle?.() ?? { lost: [], went: [] };   // 同行した仲間：戻らなかった子は、もういない（2026-12-03）
-  exploration.startBase();
+  exploration.startBase(room, { arrive: room !== 'camp' });
   clearNormalDebuffs();
   scheduleSave(save);
-  companionsWelcome(settle);
-  lewdAllyWelcome(lewdWent, settle, save.persistent.lewdInvasionSeen ?? 0);
+  if (room === 'camp') {
+    const t = companionsWelcome(settle);
+    const t2 = lewdAllyWelcome(lewdWent, settle, save.persistent.lewdInvasionSeen ?? 0, t);
+    campBanter(Math.max(t ?? 0, t2 ?? 0) + 0.6);
+  }
   save.persistent.lewdInvasionSeen = invasionOf(save.persistent, B).lv;
   showWebRecapIfAny();
-  floatLog.push({ text: '夢の入り口（野営地）：置き物や仲間をクリックすると、そこまで歩いて調べる（ぶつかる・E でも）。北の夢の門からステージへ。南西の魔法陣から、面影の間（キャラ設定）へ', color: 'gold', mark: '✦', importance: 'major' });
+  if (room === 'camp') floatLog.push({ text: '夢の入り口（野営地）：置き物や仲間をクリックすると、そこまで歩いて調べる（E でも）。北：夢の門と出かける前の支度／西：雪辱の祠／東：仲間のテント／南西の魔法陣：面影の間（キャラ設定・回想・図鑑）', color: 'gold', mark: '✦', importance: 'major' });
 }
 
 // 冒険の終わり（クリア・撤退・ゲームオーバー）に、スキルウェブの全体図で、この冒険で進んだ分を見せる（2026-12-09。ui/webRecapView.js）
@@ -1582,8 +1590,42 @@ function openBaseOverlay(reason, open) {
   open(() => {
     clock.resume(reason);
     refreshBaseHero();
+    refreshBaseNotices();   // 2026-12-11：置き物の絵（持っていく武器 など）と、名札の「できること」の印を、入れ直す
     scheduleSave(save);
   });
+}
+
+/**
+ * 拠点の改修（2026-12-11）：置き物・仲間の名札に、いまできることの印（battle/baseTodo.js）。置き物の立体の絵の値も入れ直す
+ *   u.baseNotice：ui/mainOverlays.js の drawBaseLabels が出す。prop.notice：立体の絵（補充の箱の光 など）
+ */
+function refreshBaseNotices() {
+  if (!exploration.base) return;
+  exploration.refreshBaseFixtures?.();
+  const todo = baseTodo(save.persistent, B);
+  for (const u of exploration.units) {
+    if (u.kind !== 'prop' && u.kind !== 'buddy') continue;
+    u.baseNotice = baseNoticeOf(todo, u);
+    if (u.prop) u.prop.notice = Boolean(u.baseNotice);
+  }
+}
+
+/**
+ * 拠点の掛け合い（2026-12-11。data/dialogue/campBanter.js）：残っている仲間と、代わりに来たエロ味方。拠点に戻ったとき、ときどき 1 組だけ
+ *   仲間の穢れが濃いと、揺れている台詞（負けたくない／負けたい）
+ */
+function campBanter(t0) {
+  const here = exploration.units.filter((u) => u.kind === 'buddy');
+  const pairs = [];
+  for (const c of here) for (const a of here) { const set = CAMP_BANTER[c.speciesId]?.[a.speciesId]; if (set) pairs.push({ c, a, set }); }
+  if (!pairs.length || Math.random() > (B.lewdAllies?.banterChance ?? 0.6)) return t0;
+  const { c, a, set } = pairs[Math.floor(Math.random() * pairs.length)];
+  const kg = save.persistent.companions?.[c.speciesId]?.kegare ?? 0;
+  const pool = kg >= BANTER_TEMPTED_AT && set.tempted?.length ? set.tempted : set.wary;
+  const [lc, la] = pool[Math.floor(Math.random() * pool.length)];
+  later(t0, () => { if (exploration.base) combat.speak(c, lc); });
+  later(t0 + 2.6, () => { if (exploration.base) { combat.speak(a, la); audio.playSE('heartPop'); } });
+  return t0 + 5.2;
 }
 
 function openWeaponRack() {
@@ -1655,6 +1697,9 @@ function drinkLevelPotion() {
 }
 
 // 2026-12-06：拠点の魔法陣（野営地 ↔ 面影の間）。光に包まれて、もう一方の部屋の魔法陣のとなりへ
+// 拠点に入るたび（野営地・面影の間・作り直し）：名札の印と、置き物の絵の値（2026-12-11）
+exploration.on('baseStart', () => refreshBaseNotices());
+
 exploration.on('baseWarp', ({ to }) => {
   if (!exploration.base) return;
   audio.playSE('heroWarp', { gain: 0.8 });
@@ -1665,7 +1710,7 @@ exploration.on('baseWarp', ({ to }) => {
     exploration.startBase(to, { arrive: true });
     const hb = combat.body(exploration.hero);
     combat.fx({ type: 'burst', x: hb.x, y: hb.y - 30, shapes: ['heart', 'dot'], colors: ['#ff9fd0', '#ffffff', '#ffd0e6'], count: 22, speed: [60, 180], size: [4, 8], life: 0.9, gravity: -40, glow: true });
-    floatLog.push({ text: to === 'gallery' ? '面影の間：夢で出会った子たちの面影が並ぶ。前に立って調べると、キャラ設定（一枚絵・チャームポイント・見た目）。魔法陣から、野営地へ戻れる' : '野営地に戻った', color: 'gold', mark: '✦' });
+    floatLog.push({ text: to === 'gallery' ? '面影の間：夢で出会った子たちの面影が並ぶ。前に立って調べると、キャラ設定（一枚絵・チャームポイント・見た目）。魔法陣の左に図鑑の書架、右に回想の水晶。魔法陣から、野営地へ戻れる' : '野営地に戻った', color: 'gold', mark: '✦' });
   });
 });
 
@@ -1679,6 +1724,7 @@ exploration.on('baseInteract', (u) => {
     return;
   }
   if (u.kind === 'buddy') { openCompanionTalkAt(u.speciesId); return; }   // 僧侶ちゃん・魔法使いちゃん（2026-12-03）
+  if (u.prop?.kind === 'allyNook') { openLewdAllyTalkAt(u.prop.id); return; }   // エロ味方の家具（2026-12-11）：その子と話す
   if (u.prop?.kind === 'memento') { openBaseOverlay('memento', (done) => openMementoView({ B, save, id: u.prop.id, playSE: (x) => audio.playSE(x), onClose: done })); return; }   // 空いた場所（2026-12-04）
   const p = u.prop;
   switch (p?.kind) {
@@ -1715,6 +1761,7 @@ exploration.on('baseInteract', (u) => {
       break;
     }
     case 'mirror': openStatus(); break;
+    case 'board': openBaseOverlay('board', (done) => openCampBoard({ B, save, playSE: (x) => audio.playSE(x), onClose: done })); break;   // 旅の掲示板（2026-12-11）
     case 'guideCat': openGuideCat(); break;
     case 'debugArmory': openDebugArmory(); break;
     case 'bookshelf': openMenu('codex'); break;
@@ -1873,10 +1920,12 @@ function openMenu(tab = 'settings') {
 }
 
 // ---- 回想部屋：模擬戦・敗北の回想。始める前の状態を取っておき、終わったら元に戻す（結果は残らない）----
-let recollectFromBase = false;   // 拠点（本棚）から始めた回想は、終わったら拠点マップへ戻る
+let recollectFromBase = false;   // 拠点（回想の水晶）から始めた回想は、終わったら拠点マップへ戻る
+let recollectRoom = 'camp';      // 2026-12-11：回想の水晶は面影の間。終わったら、その部屋（水晶のそば）へ
 function startRecollection(spec) {
   if (save.sandboxBackup) endRecollection();
   recollectFromBase = atBase();
+  recollectRoom = exploration.base ? (exploration.baseRoom ?? 'camp') : 'camp';
   flushSave(save);
   Object.defineProperty(save, 'sandboxBackup', { value: JSON.stringify(save), configurable: true, writable: true, enumerable: false });
   save.persistent.debugSettings.priestCompanion = Boolean(spec.priest);
@@ -1936,8 +1985,8 @@ function endRecollection() {
   if (recollectFromBase) {
     recollectFromBase = false;
     flushSave(save);
-    showBaseCamp();
-    floatLog.push({ text: '回想を終えた。夢の入り口に戻った', color: 'white', mark: '◇' });
+    showBaseCamp({ room: recollectRoom });
+    floatLog.push({ text: recollectRoom === 'gallery' ? '回想を終えた。面影の間に戻った' : '回想を終えた。夢の入り口に戻った', color: 'white', mark: '◇' });
     return;
   }
   exploration.startFloor(save.currentRun.floor || 1);

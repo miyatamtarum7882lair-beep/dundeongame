@@ -96,7 +96,7 @@ export function drawExploreHud(g, exp, B, { shiftY = 0 } = {}) {   // shiftY：�
   if (exp.base) {
     const p = exp.save.persistent;
     g.fillStyle = '#ffd6ec';
-    text(g, exp.baseRoom === 'gallery' ? '面影の間（キャラ設定）' : '夢の入り口（野営地）', 16, 14);
+    text(g, exp.baseRoom === 'gallery' ? '面影の間（キャラ設定・回想・図鑑）' : '夢の入り口（野営地）', 16, 14);
     bar(g, 16, 44, 200, 10, hero.hp / hero.maxHp, '#ff6b8a');
     bar(g, 16, 60, 200, 10, hero.mp / hero.maxMp, '#6bb8ff');
     g.font = `12px ${B.ui.fontFamily}`;

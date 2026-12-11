@@ -345,6 +345,7 @@ export const SYSTEMS = {
   //   combo 相性のいい子との組み合わせ技（間のターン・拘束の吸う量）・affinity 相性のいい子を呼ぶ確率（階の始まり）
   //   webNeed ウェブの段に要る点（誘惑するたびに、その枝に 1。目の前で果てると、ぜんぶの枝に climaxPts）
   lewdAllies: {
+    banterChance: 0.6,   // 拠点の掛け合い（2026-12-11。data/dialogue/campBanter.js）：拠点に戻ったとき、残っている仲間とエロ味方が 1 組話す割合
     every: 4, minMpPct: 0.02,
     press: { mpPct: 0.05, density: 6 },
     whisper: { range: 2, mpPct: 0.03, temptTurns: 1 },
@@ -352,15 +353,31 @@ export const SYSTEMS = {
     boundJoin: { escapeKeep: 0.6, escapeKeepMore: 0.3, surrender: 0.06, surgeSec: 2, mpPct: 0.04 },
     sign: {
       every: 9, heal: 0.05, max: 5,
-      maid: { drain: 0.05, density: 10 },
-      gyaru: { drain: 0.04, magicEvery: 7, bustDensity: 12, temptTurns: 1 },
-      china: { drain: 0.04, escape: 1, pinTurns: 1 }
+      // 2026-12-11 強化：誘いは受けるたびに次の段へ（courseHeal は段ごとの、えさの我慢の戻り）
+      maid: {
+        drain: 0.05, density: 10, courseHeal: [0.05, 0.06, 0.08, 0.1, 0.12],
+        earWeak: 0.3, lapPin: 2, lapLure: 2, sleepPin: 2, sleepDensity: 25,
+        jealousMax: 3, jealousDensity: 15, jealousPin: 1,   // やきもち：たまると、上書きのお世話（選べない）
+        homeNeedBase: 4                                    // ウェブ無しでも、甘やかされがこれだけあれば「帰りましょう」
+      },
+      gyaru: {
+        drain: 0.04, magicEvery: 7, bustDensity: 12, temptTurns: 1, courseHeal: [0.05, 0.07, 0.09, 0.12],
+        faceGaze: 2, pafuGaze: 2, pafuBustWeak: 0.3, magicBustWeak: 0.5, magicEarWeak: 0.5,
+        tiers: [2, 4], earWeak: 0.3, hotTurns: 3, hotMul: 1.3, hotDensity: 20,   // 感度の魔法：敏感 2 で耳・4 で全身びんかん
+        urgeDensity: 8, poutTurns: 2, poutMul: 1.5, lickAt: 3, lickMul: 1.2       // 敏感 3 からは、ウェブ無しでも弱い耳なめ
+      },
+      china: {
+        drain: 0.04, escape: 1, pinTurns: 1, courseHeal: [0.05, 0.06, 0.08, 0.1, 0.12],
+        pointEscape: 2, pointTurns: 8, footPin: 1, footWeak: 0.3, bodyPin: 2, bonelessSurrender: 0.2,
+        tenketsuChance: 0.35, tenketsuPin: 1, tauntMpPct: 0.02, escapeTauntMpPct: 0.03, blessedEscape: 2
+      }
     },
     home: { need: 2, chance: 0.5 },
     rub: { range: 6, chance: 0.35, turns: 4, levelPer: 3, boostPer: 0.06, doneLevels: 10, doneBoost: 1.3, watchMpPct: 0.02, density: 5, cooldownTurns: 6 },
     combo: { cooldownTurns: 10, chance: 0.6, drainMul: 1.5, pinTurns: 1 },
     affinity: { callChance: 0.35, rubMul: 1.5 },
-    webNeed: [3, 5, 8, 12], climaxPts: 1
+    webNeed: [3, 5, 8, 12], climaxPts: 1,
+    lowMpPct: 0.25, stackMid: 3, compareChance: 0.3   // 2026-12-11：我慢がこれより少ないと、ひとこと（階に 1 回）・印がこの数で、ひとこと・ひとりごとの、あの子との比べ
   },
   heroWebDeep: { bladeChance: 0.15, bladeMul: 2, heartAfterglow: 1, roadMp: 0.2, mendHp: 0.2, quietTurns: 3 },
   // 勇者のウェブの周回（2026-11-29。battle/heroWeb.js）：ぜんぶ開くと 2 周目、その次が 3 周目（max で打ち止め）。

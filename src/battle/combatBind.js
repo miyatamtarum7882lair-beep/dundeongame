@@ -637,6 +637,7 @@ export const bindMethods = {
       this.condenseAfterEscape(bound);   // 焦らされたまま逃げた：凝縮が残る（D・暴発）
       this.onBindEscaped(bound);         // べったりの子は、追いすがってくる
       this.showOffPriority = true;   // 抜け出したら、次は見せつけ
+      this.lewdOnEscape?.();   // エロ味方：チャイナのからかい・ひとこと（2026-12-11）
       if (!bound.noEscapeMp) this.hs.mp = Math.min(this.hs.maxMp, this.hs.mp + Math.round(this.B.bound.escapeRecoverMp));
     }
     for (const b of bound.binders) this.girlHook('bindEnd', b.unit, b, byClimax ? 'climax' : 'escape');   // 女の子ごとのしくみ

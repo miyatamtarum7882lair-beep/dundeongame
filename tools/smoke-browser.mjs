@@ -316,17 +316,22 @@ async function main() {
       await shot(`${2 + k}-${st}`);
       await measurePerf(st);
       step(`${st}：${walked} 歩`);
-      // 2026-12-09：主人公の体（胸のあたり）をクリックしたら、自分のマス（足踏み）。前は 1 つ北のマスになって、北へ歩いていた
+      // 2026-12-11：足もとをクリック → 自分のマス（足踏み）。体（胸のあたり）は、奥のマスが空いて歩けるならそのマス（奥へ行きやすく）、
+      // ふさがっていれば自分のマス（12-09 の「北の壁へ歩く」を防ぐ）
       const selfClick = await evalJs(`(() => {
-        const g = window.__game; const h = g.exploration.hero; if (!h || g.combat.defeated) return 'skip';
+        const g = window.__game; const ex = g.exploration; const h = ex.hero; if (!h || g.combat.defeated) return 'skip';
         const fw = g.combat.feetAt(h); const f = g.toScreen(fw.x, fw.y);
+        const feet = g.tileAtPointer(f.x, f.y - 4);
+        if (!(feet && feet.tx === h.tx && feet.ty === h.ty)) return 'feet ' + (feet && feet.tx) + ',' + (feet && feet.ty) + '・主人公 ' + h.tx + ',' + h.ty;
         const t = g.tileAtPointer(f.x, f.y - 40);
         const floor = g.tileAtPointer(f.x, f.y - 40, { self: false });
-        const ok = t && t.tx === h.tx && t.ty === h.ty;
+        const open = floor && !(floor.tx === h.tx && floor.ty === h.ty) && ex.map.isWalkable(floor.tx, floor.ty) && !ex.unitAt(floor.tx, floor.ty);
+        const want = open ? floor : { tx: h.tx, ty: h.ty };
+        const ok = t && t.tx === want.tx && t.ty === want.ty;
         return (ok ? 'ok' : 'got ' + (t && t.tx) + ',' + (t && t.ty)) + '（床だけなら ' + (floor && floor.tx) + ',' + (floor && floor.ty) + '・主人公 ' + h.tx + ',' + h.ty + '）';
       })()`);
-      step(`${st}：主人公の体をクリック（${selfClick}）`);
-      if (!String(selfClick).startsWith('ok') && selfClick !== 'skip') errors.push(`${st}：主人公の体をクリックしても、自分のマスにならない（${selfClick}）`);
+      step(`${st}：主人公の足もと・体をクリック（${selfClick}）`);
+      if (!String(selfClick).startsWith('ok') && selfClick !== 'skip') errors.push(`${st}：主人公の足もと・体のクリックがおかしい（${selfClick}）`);
       // 淫魔城（2026-12-05）：最後のステージの子を、主人公のまわりに並べて撮る（ドット絵の確認）。--lineup a・b で髪型
       // 比べる用（--depth）：すり鉢の底・地下室の中（どのステージでも。2026-12-05）
       if (process.argv.includes('--depth') && st !== 'brothel') for (const tag of ['pit', 'cellar']) {

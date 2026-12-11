@@ -120,6 +120,30 @@ function dirtTile(T, v, mask) {
     if (!(mask & 4)) for (let yy = 8; yy < T; yy += 10) tuft(T - rt - 1, yy + r() * 3);
   });
 }
+/** 拠点の浸食の花びら（2026-12-11 軽く：毎コマ描かず、地面のマスの絵に重ねる 1 枚の絵）。inv：浸食の段・v：模様 */
+function petalTile(T, inv, v) {
+  return cached(`petal:${T}:${inv}:${v}`, T, T, (g) => {
+    let n = 0;
+    const r = () => tileHash(v, n++, 2203 + inv);
+    const k = 2 + inv * 2;
+    for (let i = 0; i < k; i++) {
+      const x = 6 + r() * (T - 12), y = 6 + r() * (T - 12);
+      g.save(); g.translate(x, y); g.rotate(r() * Math.PI * 2);
+      g.fillStyle = i % 2 ? 'rgba(255,150,200,0.85)' : 'rgba(255,200,225,0.9)';
+      g.beginPath(); g.ellipse(0, 0, 5, 2.6, 0, 0, Math.PI * 2); g.fill();
+      g.restore();
+    }
+    if (inv >= 2 && v % 3 === 0) {   // ハートの形に落ちた花びら
+      const cx = T * (0.3 + 0.4 * r()), cy = T * (0.3 + 0.4 * r()), s = 7;
+      g.fillStyle = 'rgba(255,110,180,0.75)';
+      g.beginPath(); g.moveTo(cx, cy + s * 0.9);
+      g.bezierCurveTo(cx - s * 1.25, cy + s * 0.05, cx - s * 0.75, cy - s * 0.95, cx, cy - s * 0.35);
+      g.bezierCurveTo(cx + s * 0.75, cy - s * 0.95, cx + s * 1.25, cy + s * 0.05, cx, cy + s * 0.9);
+      g.fill();
+    }
+  });
+}
+
 function flowerTile(T, v) {
   return cached(`flower:${T}:${v}`, T, T, (g) => {
     g.drawImage(grassTile(T, v), 0, 0);
@@ -412,6 +436,8 @@ export function drawMeadowGround(g, map, x, y, T, time) {
       g.fillRect(px, py, T, T);
     }
   }
+  const inv = map.camp?.invasion ?? 0;   // 拠点の浸食（2026-12-11）：花びらは、地面の絵の上に
+  if (inv >= 1 && tileHash(x, y, 907) < [0, 0.18, 0.3, 0.45, 0.6][Math.min(4, inv)]) g.drawImage(petalTile(T, Math.min(4, inv), Math.floor(tileHash(x, y, 911) * 6)), px, py);
   if (!map.visible[i]) { g.fillStyle = 'rgba(0,8,0,0.5)'; g.fillRect(px, py, T, T); }
 }
 

@@ -8,7 +8,7 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import {
-  LEWD_ALLY_IDS, LEWD_ALLIES, LEWD_WEBS, ALLY_AFFINITY, ALLY_OF, INVASION,
+  LEWD_ALLY_IDS, LEWD_ALLIES, LEWD_WEBS, ALLY_AFFINITY, ALLY_OF, INVASION, ALLY_COURSES,
   lewdAllyAvailable, availableLewdAllies, lewdAllyState, lewdWebAdd, lewdWebFx, lewdWebOpen, invasionOf
 } from '../src/data/lewdAllies.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
@@ -150,7 +150,7 @@ for (const id of LEWD_ALLY_IDS) {
   t.c.lewdStacks().doting = 3;
   let back = 0;
   t.exp.retreatToBase = () => { back += 1; };
-  assert.ok(withRandom(0, () => t.c.lewdHomeAsk(t.a)), '帰りましょう、と聞いてくる');
+  assert.ok(withRandom(0, () => t.c.maidHomeAsk(t.a)), '帰りましょう、と聞いてくる');
   t.c.resolveChoice('accept');
   assert.equal(back, 1, '冒険をやめて、帰る');
 }
@@ -252,5 +252,116 @@ for (const id of LEWD_ALLY_IDS) {
     for (const [, a] of Object.entries(ALLY_AFFINITY[id])) assert.ok(ENEMIES_BY_ID[a.girl], a.girl);
   }
   for (const id of ['muchiPress', 'whisperPosho', 'squeezeHug', 'insultGiggle', 'pairStart', 'pairComplete', 'kissLayer', 'temptPrelude', 'girlClaim']) assert.ok(SE_TABLE[id], id);
+}
+
+// ==== 2026-12-11 強化：子ごと ====
+/** 誘いを出させて、答える */
+const askAndAnswer = (t, answer) => { t.s.t = 99; t.s.signT = 99; t.s.magicT = 0; t.s.rubCd = 99; t.c.lewdAllyTurn(t.a); assert.ok(t.c.choice, '誘いが出る'); const info = t.c.choice.info; t.c.resolveChoice(answer); t.c.conditions.run.statuses.length = 0; return info; };
+// ---- 誘いの段：受けるたびに次の段へ（3 人とも、最後の段まで） ----
+for (const id of LEWD_ALLY_IDS) {
+  const t = setup(id);
+  const n = ALLY_COURSES[id].length;
+  const names = [];
+  for (let i = 0; i < n + 1; i++) {
+    t.c.hs.mp = 400;
+    t.exp.retreatToBase = () => {};
+    const info = askAndAnswer(t, 'accept');
+    names.push(info.notes.skill);
+    t.c.choice && t.c.resolveChoice('resist');   // メイドの「帰りましょう」が続いて来たら、断る
+  }
+  ALLY_COURSES[id].forEach((c, i) => assert.ok(names[i].includes(c.name), `${id}：${i + 1} 段目「${c.name}」`));
+  assert.ok(names[n].includes(ALLY_COURSES[id][n - 1].name), '最後の段のあとは、最後の段のまま');
+  const max = (B.lewdAllies.sign.max ?? 5) + (lewdWebFx(t.save.persistent, id, B).stackMax ?? 0);
+  assert.equal(t.c.lewdStacks()[LEWD_ALLIES[id].sign.stack], max, '最後の段で、印がいちばん上');
+}
+// ---- メイド：ひざまくらで女の子が寄ってくる・やきもちで上書きのお世話 ----
+{
+  const t = setup('maidAlly');
+  t.s.step = 2;   // ひざまくら
+  const g = t.exp.spawnEnemy('peachGal', t.at.x - 4, t.at.y, 30);
+  const d0 = Math.abs(g.tx - t.hero.tx);
+  askAndAnswer(t, 'accept');
+  assert.ok(Math.abs(g.tx - t.hero.tx) < d0, 'ひざまくらのあいだに、女の子が寄ってくる');
+  // やきもち：ほかの子の誘いに乗る → たまりきると、選べない上書きのお世話
+  const doting0 = t.c.lewdStacks().doting;
+  for (let i = 0; i < B.lewdAllies.sign.maid.jealousMax; i++) t.c.lewdOnEnemyChoice(g, 'accept');
+  assert.ok(t.s.jealousPending, 'やきもちが、たまりきった');
+  t.s.t = 0;
+  t.c.lewdAllyTurn(t.a);
+  assert.equal(t.s.jealous, 0, '上書きのお世話で、やきもちは消える');
+  assert.ok(t.c.lewdStacks().doting > doting0, '甘やかされが重なる');
+  assert.ok(t.names.includes('maidJealous'));
+  // 帰りましょう：断るほど、次の誘い方が変わる（ウェブ無しでも、甘やかされがたまれば）
+  t.c.lewdStacks().doting = B.lewdAllies.sign.maid.homeNeedBase;
+  assert.ok(withRandom(0, () => t.c.maidHomeAsk(t.a)), 'ウェブ無しでも、甘やかされがたまれば聞いてくる');
+  const intro1 = t.c.choice.info.choice.intro;
+  t.c.resolveChoice('resist');
+  assert.equal(t.s.homeRefused, 1);
+  withRandom(0, () => t.c.maidHomeAsk(t.a));
+  assert.ok(LEWD_ALLIES.maidAlly.lines.homeIntro2.includes(t.c.choice.info.choice.intro), '2 回目は、もっと甘く');
+  void intro1;
+}
+// ---- ギャル：感度の魔法の段（全身びんかんで、吸われる量が上がる）・そそのかし ----
+{
+  const t = setup('gyaruAlly');
+  t.c.lewdStacks().sense = B.lewdAllies.sign.gyaru.tiers[1];
+  const m0 = t.c.lewdDrainMul();
+  t.c.gyaruMagic(t.a, t.c.lewdFx('gyaruAlly'));
+  assert.ok(t.c.gyaruHot(), '全身びんかん');
+  assert.ok(t.c.lewdDrainMul() > m0 * 1.2, '吸われる量が大きく上がる');
+  // 敵の子の誘い：説明に「受けちゃえ♡」・断るとすねて、次の胸が強い
+  const g = t.exp.spawnEnemy('kissDevil', t.at.x - 1, t.at.y, 30);
+  const info = { notes: { accept: 'A', resist: 'R' } };
+  t.c.lewdChoiceOffered(g, info);
+  assert.ok(info.notes.accept.includes('受けちゃえ'), '選択肢に、そそのかしが出る');
+  t.c.lewdOnEnemyChoice(g, 'resist');
+  assert.ok(t.s.pout > 0, '断ると、すねる');
+  // 敏感が重なると、ウェブ無しでも耳なめ
+  t.c.lewdStacks().sense = B.lewdAllies.sign.gyaru.lickAt;
+  t.a.moveTo(t.at.x + 2, t.at.y);
+  t.c.lewdWhisper(t.a, [], t.c.lewdFx('gyaruAlly'));
+  assert.ok(t.se.includes('kissLayer'), '耳なめの魔法');
+}
+// ---- チャイナ：ツボ押しで振りほどきにくい・骨抜きで捕まるとあきらめに傾く・点穴・抜けたらからかう ----
+{
+  const t = setup('chinaAlly');
+  t.s.step = 1;   // ツボ押し
+  askAndAnswer(t, 'accept');
+  assert.ok(t.c.chinaEscapeExtra() >= B.lewdAllies.sign.china.pointEscape, 'ツボ押し：振りほどく回数 +');
+  t.s.step = 4;   // 骨抜き
+  askAndAnswer(t, 'accept');
+  assert.ok(t.save.currentRun.chinaBoneless);
+  const e = t.exp.spawnEnemy('kissDevil', t.at.x - 1, t.at.y, 30);
+  t.c.startBound(e, 'kissHug', true, { answer: 'accept', drainMul: 1 });
+  const sur0 = t.c.bound.surrenderRate ?? 0;
+  t.c.lewdAllyTick();
+  assert.ok(t.c.bound.surrenderRate > sur0, '骨抜き：はじめから、あきらめに傾く');
+  assert.equal(t.save.currentRun.chinaBoneless, false, '1 回だけ');
+  t.c.bound.giveUp = true;
+  const mp0 = t.c.hs.mp;
+  t.c.escapeBound('escape');
+  assert.ok(t.c.hs.mp < mp0 + B.bound.escapeRecoverMp, '抜けると、からかわれる');
+  // 点穴
+  const t2 = setup('chinaAlly');
+  const g = t2.exp.spawnEnemy('peachGal', t2.at.x - 2, t2.at.y, 30);
+  t2.s.t = 99; t2.s.signT = 0; t2.s.rubCd = 99;
+  withRandom(0, () => t2.c.lewdAllyTurn(t2.a));
+  assert.ok(t2.names.includes('chinaTenketsu'), '点穴');
+  assert.ok(t2.c.conditions.has('pinned'), '動けない');
+  void g;
+}
+// ---- ギャル × 胸の子：おっぱい比べ（強くなる量が多い） ----
+{
+  const t = setup('gyaruAlly', { stageId: 'dungeon' });
+  const g = t.exp.spawnEnemy('plumpGal', t.a.tx + 1, t.a.ty, 30);
+  t.s.rubCd = 0;
+  t.c.lewdRubStart(t.a, t.s, g, t.c.lewdFx('gyaruAlly'));
+  assert.equal(t.s.rub.look.verb, 'おっぱい比べ');
+}
+// ---- 台詞：3 人とも、使う場面の台詞がある ----
+for (const id of LEWD_ALLY_IDS) {
+  const L = LEWD_ALLIES[id].lines;
+  for (const k of ['appear', 'greet', 'join', 'stay', 'floor', 'press', 'pressEdge', 'whisper', 'voice', 'compare', 'collude', 'boundJoin', 'heroClimax', 'idle', 'lowMp', 'afterRun', 'webGrow', 'stackMid', 'stackMax', 'enemyAccept', 'enemyResist', 'heroEscape', 'rubStart', 'rubPartner', 'rubDone', 'rubStop', 'comboCall', 'comboDone']) assert.ok(L[k]?.length, `${id}.${k}`);
+  for (const c of ALLY_COURSES[id]) assert.ok(c.intro.length && c.accept.length && c.desc, `${id}：${c.name}`);
 }
 console.log('lewd ally: ok');
