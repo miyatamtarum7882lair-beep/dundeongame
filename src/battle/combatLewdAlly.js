@@ -10,6 +10,7 @@
 //   誘惑するたびに、その子のウェブに点が入り、冒険をまたいで育つ（育つほど、拠点が浸食される。data/lewdAllies.js の INVASION）
 //   2026-12-11 強化：子ごとのしくみは combatLewdAllyMaid.js（ご奉仕のフルコース・やきもち・帰りましょう）・
 //     combatLewdAllyGyaru.js（おっぱいの段・感度の魔法の段・そそのかし）・combatLewdAllyChina.js（マッサージの段・点穴・雑あつかい）
+//   2026-12-12：4 人目「恋人ねこちゃん」（combatLewdAllyLover.js：恋人の段・浮気のやきもち・キスマーク・うしろからぎゅー・泥棒猫・デート・仲間への悪い影響）
 //   2026-12-11 強化（2）：その子の技（combatLewdAllyTech.js：ご報告・代弁・お茶会／自撮り・ハート目・ゲーム／足払い・気の吸い出し・稽古）・
 //     ウェブ 4 本 × 5 段・ウェブが深いと台詞が深くなる（〜Deep）・ステージごとの階の始まりの台詞・登場と歩くときの演出
 import { chebyshev } from '../dungeon/gridMath.js';
@@ -20,6 +21,7 @@ import { lewdTechMethods, fillLine } from './combatLewdAllyTech.js';
 import { lewdMaidMethods } from './combatLewdAllyMaid.js';
 import { lewdGyaruMethods } from './combatLewdAllyGyaru.js';
 import { lewdChinaMethods } from './combatLewdAllyChina.js';
+import { lewdLoverMethods } from './combatLewdAllyLover.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { enemyLevelUp } from './enemyStats.js';
@@ -27,17 +29,20 @@ import { weakMul } from './weakness.js';
 
 const LB = (c) => c.B.lewdAllies ?? {};
 const pick = (a) => a?.[Math.floor(Math.random() * a.length)];
-const COURSE_OF = { maidAlly: 'maidCourse', gyaruAlly: 'gyaruCourse', chinaAlly: 'chinaCourse' };
-const RESIST_KEY = { maidAlly: 'careResist', gyaruAlly: 'bustResist', chinaAlly: 'massResist' };
-const TIMEOUT_KEY = { maidAlly: 'careTimeout', gyaruAlly: 'bustTimeout', chinaAlly: 'massTimeout' };
-const SIGN_ASK = { maidAlly: 'allyCareAsk', gyaruAlly: 'allyBustAsk', chinaAlly: 'allyMassageAsk' };
-const SIGN_CFG = { maidAlly: 'maid', gyaruAlly: 'gyaru', chinaAlly: 'china' };
-const STACK_OF = { maidAlly: 'doting', gyaruAlly: 'sense', chinaAlly: 'relax' };
+const COURSE_OF = { maidAlly: 'maidCourse', gyaruAlly: 'gyaruCourse', chinaAlly: 'chinaCourse', loverAlly: 'loverCourse' };
+const RESIST_KEY = { maidAlly: 'careResist', gyaruAlly: 'bustResist', chinaAlly: 'massResist', loverAlly: 'loveResist' };
+const TIMEOUT_KEY = { maidAlly: 'careTimeout', gyaruAlly: 'bustTimeout', chinaAlly: 'massTimeout', loverAlly: 'loveTimeout' };
+const SIGN_ASK = { maidAlly: 'allyCareAsk', gyaruAlly: 'allyBustAsk', chinaAlly: 'allyMassageAsk', loverAlly: 'allyLoveAsk' };
+const SIGN_CFG = { maidAlly: 'maid', gyaruAlly: 'gyaru', chinaAlly: 'china', loverAlly: 'lover' };
+const STACK_OF = { maidAlly: 'doting', gyaruAlly: 'sense', chinaAlly: 'relax', loverAlly: 'love' };
+/** 冒険の中の印の、はじめの形 */
+const EMPTY_STACKS = () => ({ doting: 0, sense: 0, relax: 0, love: 0 });
 /** 行い → ウェブの枝 */
 const BRANCH_OF = {
   maidAlly: { press: 'care', whisper: 'doting', collude: 'doting', sign: 'care', home: 'doting', rub: 'rub' },
   gyaruAlly: { press: 'bust', whisper: 'sense', collude: 'bust', sign: 'bust', magic: 'sense', rub: 'rub' },
-  chinaAlly: { press: 'massage', whisper: 'tease', collude: 'tease', sign: 'massage', taunt: 'tease', rub: 'rub' }
+  chinaAlly: { press: 'massage', whisper: 'tease', collude: 'tease', sign: 'massage', taunt: 'tease', rub: 'rub' },
+  loverAlly: { press: 'love', whisper: 'love', collude: 'jealous', sign: 'love', shoo: 'jealous', rub: 'rub' }
 };
 // こすり合わせの見せ方（部位ごと）
 const RUB_LOOK = {
@@ -73,7 +78,8 @@ const lewdCommonMethods = {
   /** 冒険の中の印（甘やかされ・敏感・ほぐれ） */
   lewdStacks() {
     const run = this.save.currentRun;
-    run.lewdStacks ??= { doting: 0, sense: 0, relax: 0 };
+    run.lewdStacks ??= EMPTY_STACKS();
+    run.lewdStacks.love ??= 0;
     return run.lewdStacks;
   },
   /** その子の台詞を言う。ウェブが深いと、〜Deep の台詞が半分ほど混ざる。vars：{g}・{p}・{n} を埋める */
@@ -143,13 +149,14 @@ const lewdCommonMethods = {
   lewdAllyStartRun() {
     const run = this.save.currentRun;
     run.lewdAllies = {};
-    run.lewdStacks = { doting: 0, sense: 0, relax: 0 };
+    run.lewdStacks = EMPTY_STACKS();
     run.lewdInvasionDone = false;
+    run.loverVow = false;
     run.gyaruPhotosRun = 0;
     run.chinaLeakUntil = -1;
     const p = this.p;
     const went = [];
-    for (const id of availableLewdAllies(p)) {
+    for (const id of availableLewdAllies(p, this.B)) {
       const s = lewdAllyState(p, id);
       if (!s.met || !s.join) continue;
       run.lewdAllies[id] = { status: 'ACTIVE', t: 0, signT: 0, magicT: 0 };
@@ -228,11 +235,13 @@ const lewdCommonMethods = {
   lewdAllySettle() {
     const run = this.save.currentRun;
     const went = Object.keys(run?.lewdAllies ?? {});
-    if (run) { run.lewdAllies = {}; run.lewdStacks = { doting: 0, sense: 0, relax: 0 }; }
+    const loverInfluence = this.loverSettle?.(went) ?? 0;   // 恋人ねこちゃん：仲間の心を、少しずつ染める（2026-12-12。連れていかなくても）
+    if (run) { run.lewdAllies = {}; run.lewdStacks = EMPTY_STACKS(); run.loverVow = false; }
     // 拠点の浸食：残っている仲間が、少しずつ染まる
     const inv = invasionOf(this.p, this.B);
     const k = inv.fx?.kegare ?? 0;
     if (k > 0) for (const [cid, c] of Object.entries(this.p.companions ?? {})) if (c && !c.lost && cid) c.kegare = Math.min(100, (c.kegare ?? 0) + k);
+    void loverInfluence;
     return went;
   },
 
@@ -513,7 +522,7 @@ const lewdCommonMethods = {
     const list = ALLY_COURSES[id];
     const course = list[step];
     const heal = S[SIGN_CFG[id]]?.courseHeal?.[step] ?? S.heal ?? 0.05;
-    const resist = { maidAlly: '断る（むくれて、次に胸を当てるのが強くなる）', gyaruAlly: '断る（すねて、次に胸を当てるのが強くなる）', chinaAlly: '断る（からかわれて、我慢が削れる）' }[id];
+    const resist = { maidAlly: '断る（むくれて、次に胸を当てるのが強くなる）', gyaruAlly: '断る（すねて、次に胸を当てるのが強くなる）', chinaAlly: '断る（からかわれて、我慢が削れる）', loverAlly: '断る（泣きそうになって、次に胸を当てるのが強くなる）' }[id];
     return {
       skill: `${C.name}の${C.sign.label}「${course.name}」（${step + 1}／${list.length} 段目。受けるたびに、次の段へ）`,
       resist,
@@ -552,7 +561,7 @@ const lewdCommonMethods = {
     const stack = this.lewdStacks()[STACK_OF[id]];
     this.fx({ type: 'callout', delay: 0.9, x: hb.x, y: hy - 124, text: `${C.sign.stackLabel} ${stack}・吸われる量 ×${this.lewdDrainMul().toFixed(2)}`, color: C.ring, size: 16, life: 2.0, rise: 8 });
     if (s) s.step = Math.min(ALLY_COURSES[id].length - 1, step + 1);
-    if (fx.buffDelay && id === 'maidAlly') for (const c of Object.values(this.save.currentRun?.companions ?? {})) if (c?.status === 'ACTIVE') c.buffT = (c.buffT ?? 0) - fx.buffDelay;
+    if (fx.buffDelay && (id === 'maidAlly' || id === 'loverAlly')) for (const c of Object.values(this.save.currentRun?.companions ?? {})) if (c?.status === 'ACTIVE') c.buffT = (c.buffT ?? 0) - fx.buffDelay;
     // メイド：ウェブ「あの方の飾り」：そばの仲間も、甘い匂いに染まる
     if (fx.careKegare && id === 'maidAlly') for (const [cid, c] of Object.entries(this.save.currentRun?.companions ?? {})) if (c?.status === 'ACTIVE') this.companionKegareAdd?.(cid, fx.careKegare, 'メイドのお世話');
     if (answer === 'accept') this.fallSting?.(0.5 + step * 0.1);
@@ -576,6 +585,7 @@ const lewdCommonMethods = {
       else if (Math.random() < 0.5) this.later(0.8, () => { if (this.exp.units.includes(maid)) this.lewdSay(maid, 'enemyResist'); });
     }
     this.gyaruOnEnemyChoice?.(answer);
+    this.loverOnEnemyChoice?.(enemy, answer);   // 恋人ねこちゃん：浮気のやきもち（2026-12-12）
     const china = this.lewdRun('chinaAlly') && this.lewdAllyUnit('chinaAlly');
     if (china) {
       if (answer === 'resist' && Math.random() < 0.6) this.chinaTaunt(china, { key: 'enemyResist' });
@@ -586,7 +596,7 @@ const lewdCommonMethods = {
   /** 拘束から抜けた（combatBind.escapeBound から）：チャイナはからかう・ほかの子もひとこと */
   lewdOnEscape() {
     this.chinaOnEscape?.();
-    for (const id of ['maidAlly', 'gyaruAlly']) {
+    for (const id of ['maidAlly', 'gyaruAlly', 'loverAlly']) {
       const a = this.lewdRun(id) && this.lewdAllyUnit(id);
       if (a && Math.random() < 0.5) this.later(1.2, () => { if (this.exp.units.includes(a)) this.lewdSay(a, 'heroEscape'); });
     }
@@ -784,6 +794,11 @@ const lewdCommonMethods = {
       this.gainWeakness?.('ear', LB(this).sign?.gyaru?.earWeak ?? 0.3, { quiet: true, delay: 1.0 });
       this.fx({ type: 'glyph', delay: 0.4, x: hb.x, y: hb.y + 30, style: 'star', color: C.color, sub: C.ring, r: 52, life: 1.6, spin: 1.2 });
       text = '敏感 +1・耳が弱くなる';
+    } else if (id === 'loverAlly') {
+      this.lewdStackAdd(id, 1);
+      this.gainWeakness?.('mouth', LB(this).sign?.lover?.kissWeak ?? 0.3, { quiet: true, delay: 1.0 });
+      this.fx({ type: 'burst', delay: 0.6, x: hb.x, y: hy, shapes: ['heart', 'lips'], colors: [C.ring, C.glow, '#ffffff'], count: 18, speed: [40, 120], size: [5, 9], life: 1.1, glow: true });
+      text = '恋心 +1・唇に弱くなる';
     } else {
       this.lewdStackAdd(id, 1);
       this.fx({ type: 'ring', delay: 0.4, x: hb.x, y: hy + 4, r: 50, color: C.ring, width: 5, alpha: 0.9, life: 0.7 });
@@ -878,4 +893,4 @@ const lewdCommonMethods = {
   }
 };
 
-export const lewdAllyMethods = { ...lewdCommonMethods, ...lewdMaidMethods, ...lewdGyaruMethods, ...lewdChinaMethods, ...lewdTechMethods };
+export const lewdAllyMethods = { ...lewdCommonMethods, ...lewdMaidMethods, ...lewdGyaruMethods, ...lewdChinaMethods, ...lewdLoverMethods, ...lewdTechMethods };

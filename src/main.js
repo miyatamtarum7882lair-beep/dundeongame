@@ -778,7 +778,7 @@ combat.on('spillBindBurst', ({ n = 1 }) => boundCharm.spillBurst(n));   // こ�
 const densityGauge = new DensityGauge(B);
 // 2026-12-11：失うときの音（我慢の段・削れ・HP・濃さ。ui/lossAudio.js）
 const lossAudio = new LossAudio({ B, playSE: (id, o) => audio.playSE(id, o) });
-combat.on('expDensity', (ev) => { densityGauge.onChange(ev); lossAudio.onDensity(ev, { live: !exploration.base && !clock.paused }); });
+combat.on('expDensity', (ev) => { densityGauge.onChange(ev); if (ev.gain > 0 && !ev.cooled && !ev.decay && !ev.spent) levelHud.onFeed(ev.gain); lossAudio.onDensity(ev, { live: !exploration.base && !clock.paused }); });
 // 拘束中に使われた技：その子のチャームポイントの絵の上に出す
 combat.on('boundSkillShow', ({ unit, title, sub, color, kind }) => {
   boundCharm.addSkillShow(unit, { title, sub, color, kind }, B.ui.fontFamily);
@@ -1448,11 +1448,13 @@ function openLewdAllyTalkAt(id) {
 /** 拠点に戻った：エロ味方が現れた（はじめて）・ついてきていた・浸食が進んだ */
 function lewdAllyWelcome(went, settle, invBefore, t0 = 0) {
   let t = Math.max(t0, 1.4 + (settle?.lost?.length ? 2.2 : 0));
-  for (const id of availableLewdAllies(save.persistent)) {
+  for (const id of availableLewdAllies(save.persistent, B)) {
     const C = LEWD_ALLIES[id];
     const u = exploration.units.find((x) => x.kind === 'buddy' && x.speciesId === id);
     if (!save.persistent.lewdAllies?.[id]?.met) {
-      floatLog.push({ text: `いなくなった${COMPANIONS[C.base]?.name ?? '仲間'}のテントの前に……${C.name}が立っている（話しかけられる）`, color: C.color, mark: '♥', importance: 'major' });
+      // 2026-12-12：恋人ねこちゃんは、仲間の代わりではなく、魔性の子たちの気配に誘われて来る
+      const where = C.base ? `いなくなった${COMPANIONS[C.base]?.name ?? '仲間'}のテントの前に……` : '魔性に堕ちた子たちの甘い気配に誘われて……勇者のテントの前に、';
+      floatLog.push({ text: `${where}${C.name}が立っている（話しかけられる）`, color: C.color, mark: '♥', importance: 'major' });
       later(Math.max(0.1, t - 0.4), () => audio.playSE('temptPrelude'));   // 2026-12-11
       if (u) { const line = C.lines.appear[0]; later(t, () => combat.speak(u, line)); t += 2.2; }
       continue;
@@ -1462,6 +1464,10 @@ function lewdAllyWelcome(went, settle, invBefore, t0 = 0) {
       if (u) { const L = C.lines.afterRun; later(t, () => combat.speak(u, L[Math.floor(Math.random() * L.length)])); t += 2.0; }
     }
   }
+  // 恋人ねこちゃん（2026-12-12）：残っている仲間の心が、少しずつ染まる
+  const lk = combat.lastLoverInfluence ?? 0;
+  combat.lastLoverInfluence = 0;
+  if (lk > 0 && Object.values(save.persistent.companions ?? {}).some((c) => c && !c.lost)) floatLog.push({ text: `${LEWD_ALLIES.loverAlly.name}の「ダーリンは、わたしの」……仲間たちの心が、甘く揺れる（穢れ +${lk}）`, color: LEWD_ALLIES.loverAlly.ring, mark: '♥' });
   const inv = invasionOf(save.persistent, B);
   if (inv.lv > (invBefore ?? 0)) { floatLog.push({ text: `拠点の浸食が進んだ：「${inv.name}」（${inv.desc}）`, color: '#ff7ab8', mark: '❀', importance: 'major' }); later(1.2, () => audio.playSE('debuffDeepen', { gain: 0.8 })); }   // 2026-12-11
   return t;
@@ -2669,7 +2675,6 @@ function render() {
   lossAudio.update(clock.realDtSec, save.currentRun?.hero, { live: !exploration.base && !clock.paused });
   // 拘束中と、技名の帯（必殺技など）が出ている間は、レベルをいちばん上に描く（下）。帯や暗幕に隠れないように
   const levelOnTop = Boolean(combat.bound) || Boolean(skillHud.banner);
-  if (!levelOnTop) levelHud.draw(gHires, combat.hs, B.ui.fontFamily);
   hud.draw(gHires);
   boundCharm.draw(gHires);
   drainFx.drawParticles(gHires);
@@ -2679,11 +2684,20 @@ function render() {
   // 2026-11-27：左上の枠（レリックなど）が多いときは、堕ち度と濃さのゲージを、その下へずらす（重ならないように）
   const crestY = Math.max(B.corruptionUi.y, hud.bottom + 14);
   const gaugeY = 236 + (crestY - B.corruptionUi.y);
-  withHudScale(gHires, hudK, 16, gaugeY, () => densityGauge.draw(gHires, { x: 16, y: gaugeY, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily }));
+  // 2026-12-12：経験値の濃さの管の下に、レベルの宝石。細い首でつながっていて、濃くなるたびに宝石から管へ供給される（ui/levelHud.js・ui/densityGauge.js）
+  const LV = { r: 23, cx: 50 };
+  const tubeH = 94;
+  const gemY = gaugeY + tubeH + 6 + LV.r + 8;
+  levelHud.place(LV.cx, gemY, LV.r, true);
+  const drawDensityAndLevel = () => withHudScale(gHires, hudK, 16, gaugeY, () => {
+    densityGauge.draw(gHires, { x: 16, y: gaugeY, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily, tubeH, tubeX: LV.cx - 11, source: levelHud.mouth() });
+    levelHud.draw(gHires, combat.hs, B.ui.fontFamily);
+  });
+  if (!levelOnTop) drawDensityAndLevel();
   if (!titleActive) withHudScale(gHires, hudK, 16, gaugeY, () => drawDensityDanger(gHires, { width: B.render.logicalWidth, height: B.render.logicalHeight, density: combat.expDensity(), time: clock.time, B, gaugeX: 16, gaugeY: gaugeY + 160, font: B.ui.fontFamily, bound: Boolean(combat.bound) }));
   statSqueeze.update(clock.realDtSec);
   if (!titleActive && save.currentRun?.hero) {   // 攻撃力・部位の耐性（2026-12-12）：濃さの管の下。搾り取りの演出は、ここからゲージを取り出す
-    const sy = gaugeY + 160;
+    const sy = gemY + LV.r + 16;   // レベルの宝石の下
     const slots = withHudScale(gHires, hudK, 16, gaugeY, () => drawHeroStats(gHires, {
       x: 16, y: sy, atk: attackPower(save, B) * combat.eco.attackMul(), resistOf: (a) => combat.eco.resistanceOf(a), font: B.ui.fontFamily, out: statSqueeze.outKeys()
     }));
@@ -2741,7 +2755,7 @@ function render() {
   encoreShow.draw(gHires);
   effects.drawEncore(gHires);
   effects.drawBoundGauge(gHires);
-  if (levelOnTop) levelHud.draw(gHires, combat.hs, B.ui.fontFamily);   // 拘束中・技名の帯の間は、レベルがいちばん上（吸われていくのが見えるように）
+  if (levelOnTop) drawDensityAndLevel();   // 拘束中・技名の帯の間は、濃さの管とレベルがいちばん上（吸われていくのが見えるように）
   effects.drawBlackout(gHires);   // 敗北の暗転（HUD ごと覆う）
   if (clock.reasons.has('esc')) effects.drawPauseText(gHires);   // Esc の一時停止だけ（タイトル・拠点・夢の裏には出さない）
   mouseHud.update({

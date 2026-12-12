@@ -37,6 +37,8 @@ export const STAGE2_STAGES = {
   allyDareAsk: { name: 'ギャルのゲーム' },
   allySparAsk: { name: 'おねえさんの稽古' },
   allyReleaseAsk: { name: 'こっそり出しちゃお' },
+  allyLoveAsk: { name: '恋人ごっこ' },   // 恋人ねこちゃん（2026-12-12）
+  allyDateAsk: { name: 'ねこちゃんのデート' },
   chargeAsk: { name: '溜めの最中のささやき' },   // 2026-12-08（combatHeroFinisher.js）   // 2026-12-08（combatMilk.js）
   dealAsk: { name: '寸止め中の、おねだり' },   // 堕ちた仲間の献上を見せつけられる（2026-12-05）   // 仲間が捕まった瞬間の誘い（2026-12-03）
   // ---- ねこみみメイド ----

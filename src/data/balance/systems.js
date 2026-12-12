@@ -389,6 +389,14 @@ export const SYSTEMS = {
         drain: 0.04, escape: 1, pinTurns: 1, courseHeal: [0.05, 0.06, 0.08, 0.1, 0.12],
         pointEscape: 2, pointTurns: 8, footPin: 1, footWeak: 0.3, bodyPin: 2, bonelessSurrender: 0.2,
         tenketsuChance: 0.35, tenketsuPin: 1, tauntMpPct: 0.02, escapeTauntMpPct: 0.03, blessedEscape: 2
+      },
+      // 恋人ねこちゃん（2026-12-12。battle/combatLewdAllyLover.js）：恋人の段（手つなぎ → 腕組み → ちゅー → 「すき」 → 恋人宣言）
+      //   confessKegare：「すき」を見ていた仲間の穢れ・vowBuffDelay：恋人宣言で、この冒険の仲間の加護が遅れるターン・vowKegare：恋人宣言で仲間の穢れ
+      lover: {
+        drain: 0.05, courseHeal: [0.05, 0.06, 0.08, 0.1, 0.13],
+        handTempt: 1, armPin: 1, armWeak: 0.3, kissWeak: 0.3, kissDensity: 14,
+        confessKegare: 3, confessFall: 0.4, vowKegare: 4, vowBuffDelay: 3,
+        cheatStack: 1   // 浮気（ほかの子の誘いに乗った）で重くなる恋心（ウェブ jealousStack で +）
       }
     },
     home: { need: 2, chance: 0.5 },
@@ -420,6 +428,14 @@ export const SYSTEMS = {
         spar: { heal: 0.08, pin: 2, relax: 2, teach: 1, pointTurns: 6 },
         limpPoint: { turns: 3, limp: 2 }
       },
+      // 恋人ねこちゃん（2026-12-12）：kissMark キスマーク（唇に弱い weak・燃える子 n 人 ×boost）・hugBack うしろからぎゅー（動けない pin・寄る歩数 steps）・
+      //   shoo 泥棒猫（勇者から range マス以内の仲間：穢れ kegare・加護が buffDelay ターン遅れる）・date デート（えさ heal・座る pin・恋心 stack・招く範囲 range・寄る歩数 steps・強さ ×boost）
+      lover: {
+        kissMark: { weak: 0.3, n: 2, boost: 1.05, range: 7, density: 10 },
+        hugBack: { pin: 1, steps: 2, range: 6, mpPct: 0.02 },
+        shoo: { kegare: 2, buffDelay: 2, range: 2 },
+        date: { heal: 0.1, pin: 2, stack: 2, range: 10, steps: 3, boost: 1.05, density: 18 }
+      },
       maidBlind: { turns: 2, steps: 2, range: 6, exposed: 1 },
       gyaruLip: { aphro: 2, leak: 2, weak: 0.3 },
       // こっそり出しちゃお（2026-12-11）：我慢が mpPct 以下・階に 1 回（3 人で 1 回）。受けると拘束なしで果てる（durationMul）。
@@ -427,6 +443,9 @@ export const SYSTEMS = {
       release: { mpPct: 0.22, durationMul: 0.7, expRate: 1.0, pts: 2, alertRange: 24, steps: 4, boost: 1.06, density: 20, fall: 0.8, resistMpPct: 0.03 },
       gesture: { chance: 0.14, gapTurns: 6 }
     },
+    // 恋人ねこちゃんの来る条件と、拠点での悪い影響（2026-12-12）：魔性の子が appearAt 人以上で、勇者のテントの前に来る。
+    //   会ったあとは、連れていかなくても、拠点に戻るたびに残っている仲間の穢れ +homeKegare（連れていったら +joinKegare・恋人宣言した冒険なら +vowKegare）
+    lover: { appearAt: 3, homeKegare: 1, joinKegare: 1, vowKegare: 3 },
     lowMpPct: 0.25, stackMid: 3, compareChance: 0.3   // 2026-12-11：我慢がこれより少ないと、ひとこと（階に 1 回）・印がこの数で、ひとこと・ひとりごとの、あの子との比べ
   },
   heroWebDeep: { bladeChance: 0.15, bladeMul: 2, heartAfterglow: 1, roadMp: 0.2, mendHp: 0.2, quietTurns: 3 },

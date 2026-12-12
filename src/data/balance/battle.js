@@ -238,6 +238,9 @@ export const BATTLE = {
   pursuer: { minDrain: 1, delayTurns: 14, collarDelay: 5, levelAdd: 4 },
   // 祭壇：ときどき部屋に置いてある。調べる（上に乗る）と、その階の全域が見える（代償は無し）
   altar: { chance: 0.4 },
+  // セーフティルーム（2026-12-12。dungeon/safeRoom.js）：every の倍数の階に、5×5 の部屋が 1 つ。結界で女の子は入れない。
+  //   はじめて入ると HP と我慢がいっぱいまで・まん中にレベルもどし薬。lines：結界の外で待つ子のひとこと（仮）
+  safeRoom: { every: 3, lines: ['出ておいで……♡', 'ずっと、そこにいるつもり？', '待ってるからね♡', 'そこ、ずるい……♡', '出てきたら、いっぱい吸ってあげる♡'] },
   // 同行する仲間（2026-12-03。battle/combatCompanion.js・data/companions.js）：僧侶ちゃん・魔法使いちゃん
   //   drainSec：捕まってから吸い尽くされる（さらわれる）までの秒・rescueDrainSec：救出の階で、吸い尽くされるまでの秒
   //   rescueMinDist〜rescueMaxDist：救出の階で、さらった子がいる所（主人公から何歩）・shockMp：さらわれた瞬間に削られる我慢（最大の割合）

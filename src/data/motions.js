@@ -75,6 +75,9 @@ export const MOTIONS = [
     poses: ['両手を胸の前で向かい合わせて、力をためる（ため）', '両手を前へ突き出して、魔法を放つ。髪とすそがふわりと広がる'] },
   { id: 'skill_clone', label: '分身', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2'], fps: 6, loop: false, optional: true,
     poses: ['両手の指を胸の前で組んで、目を閉じる（ため）', '組んだ指をほどいて両腕を左右へ広げ、片目を開けて笑う（ゲームの中で分身が出る）'] },
+  // 2026-12-12：しっぽで吸う（召喚の子のうち、しっぽのある子。耐性のゲージに、しっぽの先で吸いつく。data/summonGirlDesigns.js）
+  { id: 'skill_tail', label: 'しっぽで吸う', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2'], fps: 6, loop: false, optional: true,
+    poses: ['背を少しこちらへ向けて、しっぽを体の前へ大きくしならせる（ため）', 'しっぽの先をこちらへまっすぐ伸ばし、先で何かに吸いつく形（しっぽの先は空。ゲームの中で絵を重ねる）。うっとりした顔'] },
   { id: 'skill_carry', label: '抱え上げ', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2'], fps: 6, loop: false, optional: true,
     poses: ['両腕を前へ大きく広げて、ひざを曲げる（ため）', '両腕で何かを胸に抱きかかえる形（腕の中は空。ゲームの中で相手の絵を重ねる）。胸に押しつけて微笑む'] },
 
@@ -190,6 +193,8 @@ for (const id of ['thiefChan', 'kissDevil', 'peachGal', 'jitoMaid', 'sweetOnee',
   // 最後のステージ（2026-12-05）
   'queenSucc', 'hushCat', 'dragonMiko', 'lickOnee', 'dropoutMage', 'crestGal', 'fallingAngel', 'scentBunny', 'squatBunny', 'whiteSucc', 'bellGirl', 'crowdOnee',
   'copyImp', 'prefect', 'clawFiend', 'collarImp', 'rainOnee', 'pirate', 'seniorWitch', 'bully', 'peachHorn', 'violetHorn', 'pinkSaint',
+  // 召喚の子（2026-12-12。data/summonGirlDesigns.js）
+  'tongueFiend', 'hornNun', 'goldEmpress', 'throneHips', 'roseBride', 'moonWolf', 'tailMaw',
   // 2026-12-04：さらわれて堕ちた仲間（あとの周回で、敵として出る）
   'fallenPriest', 'fallenMage', 'fallenMonk']) CHARACTER_MOTIONS[id] = GIRL_MOTIONS;
 
@@ -202,7 +207,9 @@ export const SKILL_MOTIONS = {"impRain":"skill_breath","impRing":"skill_breath",
   "himeSplit":"skill_clone","bfClone":"skill_clone","pfDecoy":"skill_clone","pfSig":"skill_clone","ofClone":"skill_clone",
   "phCarry":"skill_carry","tmSit":"skill_carry","mmBig":"skill_carry"};
 // 子ごとの、技の種類のコマ（SKILL_MOTIONS の技を持つ子）
-export const GIRL_SKILL_MOTIONS = {"pinkBreathImp":["skill_breath"],"peachGal":["skill_breath"],"dragonMiko":["skill_breath"],"scentBunny":["skill_breath"],"fallenSister":["skill_stomp"],"soleImp":["skill_stomp"],"hoseOnee":["skill_stomp"],"queenSucc":["skill_stomp"],"veilDancer":["skill_stomp"],"clawFiend":["skill_stomp"],"jitoMaid":["skill_stomp"],"hipOnee":["skill_hip"],"bigHipBunny":["skill_hip"],"squatBunny":["skill_hip"],"shrinkWitch":["skill_hip","skill_cast"],"meltBunny":["skill_hip"],"maskedNun":["skill_hip"],"headMaid":["skill_hip"],"hipThief":["skill_hip"],"fallenDancer":["skill_hip"],"kissDevil":["skill_kiss"],"thiefChan":["skill_kiss"],"sweetOnee":["skill_kiss"],"kissBunny":["skill_kiss"],"smugAngel":["skill_kiss"],"wetMaid":["skill_kiss"],"nigiIdol":["skill_kiss"],"copyImp":["skill_kiss"],"witchSuccubus":["skill_cast"],"dropoutMage":["skill_cast"],"seniorWitch":["skill_cast"],"glassSaint":["skill_cast"],"oldFox":["skill_cast","skill_clone"],"crestGal":["skill_cast"],"whiteSucc":["skill_cast"],"pinkSaint":["skill_cast"],"fallingAngel":["skill_cast"],"milkMama":["skill_cast","skill_carry"],"princess":["skill_clone"],"bustFox":["skill_clone"],"peonyFox":["skill_clone"],"peachHorn":["skill_carry"],"tamer":["skill_carry"]};
+export const GIRL_SKILL_MOTIONS = {"pinkBreathImp":["skill_breath"],"peachGal":["skill_breath"],"dragonMiko":["skill_breath"],"scentBunny":["skill_breath"],"fallenSister":["skill_stomp"],"soleImp":["skill_stomp"],"hoseOnee":["skill_stomp"],"queenSucc":["skill_stomp"],"veilDancer":["skill_stomp"],"clawFiend":["skill_stomp"],"jitoMaid":["skill_stomp"],"hipOnee":["skill_hip"],"bigHipBunny":["skill_hip"],"squatBunny":["skill_hip"],"shrinkWitch":["skill_hip","skill_cast"],"meltBunny":["skill_hip"],"maskedNun":["skill_hip"],"headMaid":["skill_hip"],"hipThief":["skill_hip"],"fallenDancer":["skill_hip"],"kissDevil":["skill_kiss"],"thiefChan":["skill_kiss"],"sweetOnee":["skill_kiss"],"kissBunny":["skill_kiss"],"smugAngel":["skill_kiss"],"wetMaid":["skill_kiss"],"nigiIdol":["skill_kiss"],"copyImp":["skill_kiss"],"witchSuccubus":["skill_cast"],"dropoutMage":["skill_cast"],"seniorWitch":["skill_cast"],"glassSaint":["skill_cast"],"oldFox":["skill_cast","skill_clone"],"crestGal":["skill_cast"],"whiteSucc":["skill_cast"],"pinkSaint":["skill_cast"],"fallingAngel":["skill_cast"],"milkMama":["skill_cast","skill_carry"],"princess":["skill_clone"],"bustFox":["skill_clone"],"peonyFox":["skill_clone"],"peachHorn":["skill_carry"],"tamer":["skill_carry"],
+  // 召喚の子（2026-12-12）：しっぽのある子は、しっぽで吸う
+  "tongueFiend":["skill_kiss","skill_tail"],"hornNun":["skill_cast","skill_tail"],"goldEmpress":["skill_carry"],"throneHips":["skill_hip","skill_carry"],"roseBride":["skill_kiss","skill_tail"],"moonWolf":["skill_tail"],"tailMaw":["skill_kiss","skill_tail"]};
 for (const [id, extra] of Object.entries(GIRL_SKILL_MOTIONS)) CHARACTER_MOTIONS[id] = [...GIRL_MOTIONS.slice(0, GIRL_MOTIONS.indexOf('skill_signature') + 1), ...extra, ...GIRL_MOTIONS.slice(GIRL_MOTIONS.indexOf('skill_signature') + 1)];
 
 export const DEFAULT_MOTIONS = ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit',

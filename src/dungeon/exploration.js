@@ -15,7 +15,7 @@ import { enemyLevel } from '../battle/enemyStats.js';
 import { relicEff, floorHpMul } from '../battle/heroBonus.js';
 import { relicRpValue } from '../battle/relicSystem.js';
 import { generateBaseMap, BASE_PROPS, arrivalSpot, CAMP_BUDDY_SPOTS, furnishCamp, FIXTURE_PROPS, POTION_SPOT } from './baseMap.js';
-import { LEWD_ALLIES, LEWD_ALLY_IDS, ALLY_OF, invasionOf } from '../data/lewdAllies.js';
+import { LEWD_ALLIES, LEWD_ALLY_IDS, ALLY_OF, invasionOf, lewdAllyAvailable } from '../data/lewdAllies.js';
 import { ENEMIES } from '../data/enemies.js';
 import { makeClone, makeBoss } from '../battle/girls/princess.js';
 import { STAGES, stageUnlocked } from '../data/stages.js';
@@ -34,6 +34,7 @@ import { stairAt, climbOk, ladderAt, reachOk } from './levels.js';
 import { rollBrothelOrder, brothelFloorOf, brothelChoices, chooseBrothelFloor } from '../data/brothelFloors.js';
 import { FloorMap } from './floorMap.js';
 import { castleLevelMethods } from './castleLevels.js';
+import { safeRoomMethods } from './safeRoom.js';
 import { Unit } from './unit.js';
 import { Camera } from './camera.js';
 import { ACTION_DIRS, DIRS8, canStep, bfsDistances, chebyshev, tileFeet } from './gridMath.js';
@@ -52,6 +53,8 @@ import { holdFloorWaves, tickFloorWaves } from './floorWaves.js';
 import { eliteHas, syncToughHp } from '../battle/combatElite.js';
 import { styleCfg, ambushWaiting } from '../battle/enemyStyle.js';
 import { heroRpMul } from '../battle/heroUps.js';
+/** 恋人ねこちゃんの立つ場所（勇者のテントの入口のそば。2026-12-12） */
+const LOVER_SPOT = { x: 9, y: 14 };
 
 // 敵の番のあいだに取っておく、マウスの操作（handleEvents。2026-12-09）
 const HOLD_POINTER = new Set(['clickTile', 'attackDir', 'skill', 'finisher']);
@@ -161,6 +164,7 @@ export class Exploration extends Emitter {
       ? generateArena(arena.enemies.length)
       : generateFloor(run.seed, floor, B, weights, run.speciesUsed ?? {}, theme, run.stageId ?? null, variant, { terrain: run.nextTerrain ?? null });
     run.nextTerrain = null;   // 階段で選んだ地形（ステージ 2）は、この階だけ
+    this.setupSafeRoom(gen, floor, { arena: Boolean(arena) });   // セーフティルーム（3 の倍数の階。5×5。地図を作る前に場所を決める）
     this.map = new FloorMap(gen);
     this.walk = (x, y) => this.map.isWalkable(x, y);
     this.units = [];
@@ -239,6 +243,7 @@ export class Exploration extends Emitter {
     this.mansion = arena ? null : gen.mansion ?? null;   // 夢見の屋敷の部屋（2026-12-01。dungeon/mansionRooms.js）
     this.pickups = arena ? [] : makeFloorPickups(this, gen, floor, B);   // 床に落ちているお金・装備
     this.floorTraps = arena || gen.boss ? [] : makeFloorTraps(this, gen, floor, B);   // 床のトラップ（踏むまで分からない。ボスの庭園には無い）
+    this.safeRoomPickups();   // セーフティルーム：中の物・罠をどけて、まん中にレベルもどし薬
     if (!arena) this.setupDistrict(gen);   // 繁華街：夜・客引き
     if (!arena) this.placeAltar(gen);      // 祭壇：調べると、その階の全域が見える
     this.fountain = arena || gen.boss ? null : gen.mansion?.fountain ? { ...gen.mansion.fountain, offered: 0 } : this.placeFountain(gen);   // 屋敷：大浴場の源泉・庭園の噴水   // 捧げの泉（2026-12-01。battle/combatFountain.js）
@@ -272,6 +277,7 @@ export class Exploration extends Emitter {
     this.holdSec = 0;
     this.onStairs = false;
     this.bannerSec = B.explore.bannerSec;
+    this.safeRoomFinalize();   // セーフティルーム：中に置かれた女の子・像・祭壇を外へ
     this.refresh();
     this.applyFloorDetour();
     this.camera.snap(this.heroFeet(), this.map);
@@ -346,6 +352,7 @@ export class Exploration extends Emitter {
     this.map.explored.fill(1);   // 拠点は、はじめから全部見えている
     this.walk = (x, y) => this.map.isWalkable(x, y);
     this.partAltars = [];   // 部位の祭壇は、拠点には無い（2026-12-03）
+    this.safeRoom = null;   // セーフティルームも、拠点には無い（2026-12-12）
     this.fakeSos = null;
     this.units = [];
     this.combat.resetFloor();
@@ -384,6 +391,8 @@ export class Exploration extends Emitter {
       const u = this.spawn({ kind: 'prop', speciesId: p.kind, name, spriteId: null, color: '#ffd36b' }, p.x, p.y);
       u.prop = p;
     }
+    // 恋人ねこちゃん（2026-12-12）：魔性の子が増えると、勇者のテントの前で待っている
+    if (room === 'camp' && lewdAllyAvailable(this.save.persistent, 'loverAlly', this.B)) this.spawnLewdAllyAtCamp('loverAlly', LOVER_SPOT.x, LOVER_SPOT.y);
     this.refreshBaseFixtures();
     for (const s of gen.statues) {
       const def = ENEMIES_BY_ID[s.id];
@@ -2299,6 +2308,7 @@ export class Exploration extends Emitter {
     this.combat.floorStep(nx, ny);   // 特別な階のマス
     this.combat.densityAction?.('move');   // 歩くと、経験値の濃さが少し抜ける（2026-11-23。自然に減るのは、歩く・攻撃するときだけ）
     this.checkPickup(nx, ny);        // 床に落ちている物
+    this.safeRoomStep();             // セーフティルーム：はじめて入ると、HP と我慢がいっぱいまで
     this.castleStepHall(nx, ny);     // 淫魔城：大階段を上りきる・下りきる
     this.combat.districtStep?.(nx, ny);   // 繁華街：水たまり
     this.checkGrassAmbush(nx, ny);   // 草原：草むらの待ち伏せ
@@ -2560,7 +2570,7 @@ export class Exploration extends Emitter {
   stepToward(unit) {
     const w = this.map.w;
     const walkable = (x, y) => {
-      if (!this.walk(x, y)) return false;
+      if (!this.walk(x, y) || this.safeBlocked(unit, x, y)) return false;
       const other = this.unitAt(x, y);
       return !other || other === unit || other === this.hero;
     };
@@ -2589,7 +2599,7 @@ export class Exploration extends Emitter {
   stepTowardTile(unit, tx, ty) {
     const w = this.map.w;
     const walkable = (x, y) => {
-      if (!this.walk(x, y)) return false;
+      if (!this.walk(x, y) || this.safeBlocked(unit, x, y)) return false;
       const other = this.unitAt(x, y);
       return !other || other === unit;
     };
@@ -2677,7 +2687,7 @@ export class Exploration extends Emitter {
       const other = this.unitAt(x, y);
       return other && other !== unit;
     };
-    const walkable = (x, y) => this.walk(x, y) && !occupied(x, y);
+    const walkable = (x, y) => this.walk(x, y) && !occupied(x, y) && !this.safeBlocked(unit, x, y);
     let best = null;
 
     for (const d of [{ dx: 0, dy: -1 }, { dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }]) {
@@ -2894,7 +2904,7 @@ export class Exploration extends Emitter {
     for (const d of DIRS8) {
       const nx = a.tx + d.dx;
       const ny = a.ty + d.dy;
-      if (!this.map.inBounds(nx, ny) || this.unitAt(nx, ny) || !canStep(this.walk, a.tx, a.ty, d.dx, d.dy) || !climbOk(this.map, a.tx, a.ty, nx, ny)) continue;
+      if (!this.map.inBounds(nx, ny) || this.unitAt(nx, ny) || !canStep(this.walk, a.tx, a.ty, d.dx, d.dy) || !climbOk(this.map, a.tx, a.ty, nx, ny) || this.safeBlocked(a, nx, ny)) continue;
       const f = far(nx, ny);
       const hd = this.heroDist?.[ny * w + nx] ?? 99;
       if (f < now || (f === now && hd >= here)) continue;
@@ -2911,7 +2921,7 @@ export class Exploration extends Emitter {
     if (chebyshev(unit.tx, unit.ty, target.tx, target.ty) <= 1) return false;
     const w = this.map.w;
     const walkable = (x, y) => {
-      if (!this.walk(x, y)) return false;
+      if (!this.walk(x, y) || this.safeBlocked(unit, x, y)) return false;
       const other = this.unitAt(x, y);
       return !other || other === unit || other === target;
     };
@@ -3019,6 +3029,7 @@ export class Exploration extends Emitter {
       isPresent: (enemy) => this.units.includes(enemy),
       act: (enemy) => {
         this.actEnemy(enemy, boundPhase);
+        this.safeRoomBounce(enemy);   // セーフティルーム：結界の中に入った子は、弾き出される
         this.applyHiding();   // 動いたあとも、隠れんぼの子は見えないまま
       },
       shouldStop: () => Boolean(this.combat.defeated) || (!boundPhase && Boolean(this.combat.bound)),
@@ -3057,7 +3068,7 @@ export class Exploration extends Emitter {
     const d = DIRS8[Math.floor(Math.random() * DIRS8.length)];
     const nx = e.tx + d.dx;
     const ny = e.ty + d.dy;
-    if (canStep(this.walk, e.tx, e.ty, d.dx, d.dy) && !this.unitAt(nx, ny) && climbOk(this.map, e.tx, e.ty, nx, ny)) {   // 2026-12-11：段差は、段・梯子から
+    if (canStep(this.walk, e.tx, e.ty, d.dx, d.dy) && !this.unitAt(nx, ny) && climbOk(this.map, e.tx, e.ty, nx, ny) && !this.safeBlocked(e, nx, ny)) {   // 2026-12-11：段差は、段・梯子から
       e.moveTo(nx, ny);
       this.emit('unitStep', e);
     }
@@ -3067,6 +3078,7 @@ export class Exploration extends Emitter {
     const D = this.dcfg;
     const w = this.map.w;
     if (this.combat.bound?.binders.some((b) => b.unit === e) || this.combat.defeated) return;
+    if (this.safeRoomEnemyTurn(e, boundPhase)) return;   // セーフティルーム：主人公が結界の中なら、手を出せない
     // 相方とチャームポイントをこすり合わせている間は、動かない
     if (e.bonding) return;
     if (e.allyRub) return;   // エロ味方とこすり合わせている間も（2026-12-10。combatLewdAlly.js）
@@ -3241,6 +3253,10 @@ export class Exploration extends Emitter {
   checkPickup(x, y) {
     const pk = this.pickups?.find((p) => p.x === x && p.y === y);
     if (!pk) return;
+    if (pk.kind === 'levelPotion') {   // セーフティルームのレベルもどし薬（2026-12-12）
+      this.drinkSafePotion(pk);
+      return;
+    }
     if (pk.kind === 'gold') {
       this.pickups = this.pickups.filter((p) => p !== pk);
       const b = this.combat.body(this.hero);
@@ -3492,3 +3508,4 @@ export class Exploration extends Emitter {
 }
 
 Object.assign(Exploration.prototype, castleLevelMethods);   // 淫魔城の 2 枚の地図（2026-12-05）
+Object.assign(Exploration.prototype, safeRoomMethods);   // セーフティルーム（2026-12-12。dungeon/safeRoom.js）

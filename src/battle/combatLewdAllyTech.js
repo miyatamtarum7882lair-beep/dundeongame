@@ -14,7 +14,7 @@ import { unitsLevelDrainMul } from './drainLevel.js';
 
 const pick = (a) => a?.[Math.floor(Math.random() * a.length)];
 const TB = (c) => c.B.lewdAllies?.tech ?? {};
-const CFG = { maidAlly: 'maid', gyaruAlly: 'gyaru', chinaAlly: 'china' };
+const CFG = { maidAlly: 'maid', gyaruAlly: 'gyaru', chinaAlly: 'china', loverAlly: 'lover' };
 const HANDS = ['グー', 'チョキ', 'パー'];
 /** 台詞の {g}（女の子の名前）・{p}（我慢の残り %）・{n}（写真の枚数）を埋める */
 export const fillLine = (s, v = {}) => String(s ?? '').replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? String(v[k]) : m));
@@ -121,6 +121,8 @@ export const lewdTechMethods = {
         timeout: '答えないと、稽古を始められる（堕ち度は上がらない）'
       };
     }
+    const lover = this.loverTechNotes?.(a, skillId);   // 恋人ねこちゃんのデート（2026-12-12）
+    if (lover) return lover;
     if (skillId === 'allyReleaseAsk') {
       const R = TB(this).release ?? {};
       return {
@@ -786,8 +788,8 @@ export const lewdTechMethods = {
     const n = this.lewdOpenCount(id);
     const C = LEWD_ALLIES[id];
     const ab = this.body(a);
-    this.fx({ type: 'swirl', x: ab.x, y: ab.y - 20, shapes: ['heart', id === 'gyaruAlly' ? 'star' : id === 'maidAlly' ? 'ribbon' : 'petal'], colors: [C.ring, C.glow, '#ffffff'], count: 10 + n, r0: 30, r1: 70 + n * 3, turns: 0.9, life: 1.0, size: [3, 7], glow: true });
-    const se = { maidAlly: 'maidBell', gyaruAlly: 'idolSparkle', chinaAlly: 'chinaGong' }[id];
+    this.fx({ type: 'swirl', x: ab.x, y: ab.y - 20, shapes: ['heart', id === 'gyaruAlly' ? 'star' : id === 'maidAlly' ? 'ribbon' : id === 'loverAlly' ? 'heartLine' : 'petal'], colors: [C.ring, C.glow, '#ffffff'], count: 10 + n, r0: 30, r1: 70 + n * 3, turns: 0.9, life: 1.0, size: [3, 7], glow: true });
+    const se = { maidAlly: 'maidBell', gyaruAlly: 'idolSparkle', chinaAlly: 'chinaGong', loverAlly: 'heartPop' }[id];
     if (se) this.emit('se', { id: se, tx: a.tx, ty: a.ty, gain: id === 'chinaAlly' ? 0.3 : 0.45, ally: true });
   }
 };

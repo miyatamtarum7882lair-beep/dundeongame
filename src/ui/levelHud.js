@@ -3,6 +3,7 @@
 // ハートの宝石のような円ゲージに Lv を出し、経験値を吸われると、
 // 削られた分が濃いピンクの残像になって縮み、ハートの粒が吸い出されていく。
 // レベルが下がると、ゲージが砕けて「LEVEL DOWN」が刻まれる。
+// 2026-12-12：経験値の濃さの管の下に置く（place）。濃くなるたびに、宝石の経験値が吸い上げられて管へ供給される（onFeed）
 import { clamp01 } from '../core/util.js';
 import { expNeeded } from '../battle/damage.js';
 import { drawShape, drawShapeAt } from './fxShapes.js';
@@ -30,6 +31,28 @@ export class LevelHud {
     this.texts = [];
     this.lastLevel = null;
     this.lastRatio = null;
+    this.pos = { x: B.levelHud.x, y: B.levelHud.y, r: B.levelHud.radius, side: false };   // 描く場所（place で変える）
+    this.feeds = [];   // 濃さへ吸い上げられるハート（宝石のふち → 上の口）
+    this.feedGlow = 0;
+  }
+
+  /** 描く場所。side：EXP の札・数字を右に出す（濃さの管の下に置くとき） */
+  place(x, y, r, side = true) {
+    this.pos = { x, y, r, side };
+  }
+
+  /** 上の口（濃さの管へつながる所） */
+  mouth() {
+    return { x: this.pos.x, y: this.pos.y - this.pos.r - 8 };
+  }
+
+  /** 濃さが増えた：宝石の経験値が、上の口から管へ吸い上げられる */
+  onFeed(gain) {
+    if (!(gain > 0)) return;
+    this.feedGlow = Math.min(1, this.feedGlow + 0.5 + Math.min(0.5, gain / 20));
+    const n = Math.min(10, 3 + Math.floor(gain / 3)) * (this.reduced ? 0.5 : 1);
+    for (let i = 0; i < n; i++) this.feeds.push({ a: -Math.PI / 2 + rand(-2.4, 2.4), t: -rand(0, 0.18), life: rand(0.32, 0.45), s: rand(2.5, 4.5) });
+    if (this.feeds.length > 40) this.feeds.splice(0, this.feeds.length - 40);
   }
 
   get reduced() {
@@ -60,10 +83,10 @@ export class LevelHud {
 
   // ゲージの削られた所から、外へ吸い出されるハート
   spawnParticle(fromRatio, toRatio) {
-    const c = this.cfg;
+    const c = this.pos;
     const t = rand(fromRatio, Math.max(fromRatio + 0.02, toRatio));
     const a = -Math.PI / 2 + Math.PI * 2 * t;
-    const r = c.radius;
+    const r = c.r;
     const dir = a + rand(-0.4, 0.4);
     this.particles.push({
       x: c.x + Math.cos(a) * r,
@@ -81,12 +104,12 @@ export class LevelHud {
 
   // レベルダウンでゲージが砕けた破片
   spawnShard() {
-    const c = this.cfg;
+    const c = this.pos;
     const a = rand(0, Math.PI * 2);
     const sp = rand(80, 220);
     this.particles.push({
-      x: c.x + Math.cos(a) * c.radius,
-      y: c.y + Math.sin(a) * c.radius,
+      x: c.x + Math.cos(a) * c.r,
+      y: c.y + Math.sin(a) * c.r,
       vx: Math.cos(a) * sp,
       vy: Math.sin(a) * sp,
       size: rand(5, 11),
@@ -127,25 +150,30 @@ export class LevelHud {
       p.y += p.vy * dt;
     }
     this.particles = this.particles.filter((p) => p.age < p.life);
+    this.feedGlow = Math.max(0, this.feedGlow - dt * 2.4);
+    for (const p of this.feeds) p.t += dt;
+    this.feeds = this.feeds.filter((p) => p.t < p.life);
     for (const t of this.texts) t.age += dt;
     this.texts = this.texts.filter((t) => t.age < t.life);
   }
 
   draw(g, hero, fontFamily) {
     const c = this.cfg;
+    const P = this.pos;
+    const side = P.side;
     const need = expNeeded(hero.level, this.B);
     const ratio = clamp01(hero.exp / need);
     const sx = this.shake > 0 ? Math.sin(this.time * 70) * 4 * this.shake : 0;
     const sy = this.shake > 0 ? Math.cos(this.time * 53) * 3 * this.shake : 0;
-    const cx = c.x + sx;
-    const cy = c.y + sy;
-    const r = c.radius;
+    const cx = P.x + sx;
+    const cy = P.y + sy;
+    const r = P.r;
     const breath = 0.5 + 0.5 * Math.sin(this.time * 2.2);
 
     g.save();
     // 外側の光輪（吸われた直後は強く光る）
     const halo = g.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * 1.75);
-    halo.addColorStop(0, `rgba(255, 79, 163, ${0.25 + 0.1 * breath + 0.45 * this.flash})`);
+    halo.addColorStop(0, `rgba(255, 79, 163, ${0.25 + 0.1 * breath + 0.45 * this.flash + 0.3 * this.feedGlow})`);
     halo.addColorStop(1, 'rgba(255, 79, 163, 0)');
     g.fillStyle = halo;
     g.beginPath();
@@ -217,6 +245,26 @@ export class LevelHud {
       g.restore();
     }
 
+    // 濃さへ吸い上げられるハート：ふちから、上の口へ（2026-12-12）
+    if (this.feeds.length) {
+      const mx = cx;
+      const my = cy - r - 8;
+      for (const p of this.feeds) {
+        if (p.t < 0) continue;
+        const k = easeOut(Math.min(1, p.t / p.life));
+        const x0 = cx + Math.cos(p.a) * r;
+        const y0 = cy + Math.sin(p.a) * r;
+        const x = x0 + (mx - x0) * k;
+        const y = y0 + (my - y0) * k - Math.sin(k * Math.PI) * 6;
+        g.globalAlpha = 0.95 * (1 - 0.3 * k);
+        g.save();
+        g.translate(x, y);
+        drawShape(g, 'heart', p.s * (1 - 0.35 * k), k < 0.5 ? '#ffe8a3' : '#ff8fc6');
+        g.restore();
+      }
+      g.globalAlpha = 1;
+    }
+
     // Lv の数字
     const pop = 1 + 0.35 * easeOut(this.levelPop);
     g.textAlign = 'center';
@@ -226,13 +274,15 @@ export class LevelHud {
     g.lineWidth = 3;
     g.strokeStyle = 'rgba(30, 0, 20, 0.9)';
     g.fillStyle = '#ffd6ec';
-    g.strokeText('Lv', cx, cy - 15);
-    g.fillText('Lv', cx, cy - 15);
+    const ly0 = side ? cy - r * 0.42 : cy - 15;
+    g.strokeText('Lv', cx, ly0);
+    g.fillText('Lv', cx, ly0);
     g.save();
-    g.translate(cx, cy + 4);
+    g.translate(cx, cy + (side ? 4 : 4));
     g.scale(pop, pop);
-    g.font = `900 27px ${fontFamily}`;
     const num = String(hero.level);
+    const nsz = side ? Math.min(22, Math.floor((r * 1.7) / Math.max(1, num.length * 0.62))) : 27;
+    g.font = `900 ${nsz}px ${fontFamily}`;
     const numGrad = g.createLinearGradient(0, -14, 0, 14);
     const hurt = this.down ? 1 - this.down.age / this.cfg.downSec : 0;
     numGrad.addColorStop(0, hurt > 0 ? '#ffd0e6' : '#fffaf0');
@@ -248,19 +298,21 @@ export class LevelHud {
     const label = `${hero.exp} / ${need}`;
     g.font = `bold 12px ${fontFamily}`;
     const w = Math.max(84, g.measureText(label).width + 22);
-    const ly = cy + r + 18;
+    const ly = side ? cy + r - 2 : cy + r + 18;
+    const lx = side ? cx + r + 14 + w / 2 : cx;   // 横に置くときは、宝石の右下
     g.fillStyle = 'rgba(28, 6, 21, 0.88)';
     g.beginPath();
-    g.roundRect(cx - w / 2, ly - 9, w, 18, 9);
+    g.roundRect(lx - w / 2, ly - 9, w, 18, 9);
     g.fill();
     g.lineWidth = 1;
     g.strokeStyle = this.flash > 0 ? `rgba(255, 79, 163, ${0.5 + 0.5 * this.flash})` : 'rgba(255, 179, 217, 0.6)';
     g.stroke();
     g.fillStyle = '#fff0f7';
-    g.fillText(label, cx, ly + 1);
+    g.fillText(label, lx, ly + 1);
     g.font = `bold 9px ${fontFamily}`;
     g.fillStyle = '#ff9fcf';
-    g.fillText('EXP', cx - w / 2 - 14, ly + 1);
+    if (side) g.fillText('EXP', lx, ly - 15);
+    else g.fillText('EXP', cx - w / 2 - 14, ly + 1);
 
     // 吸い出されていくハート
     if (this.particles.length) {
@@ -285,7 +337,7 @@ export class LevelHud {
       g.strokeStyle = 'rgba(40, 0, 25, 0.95)';
       g.fillStyle = '#b77cff';   // 吸われた経験値は紫
       const tx = cx + r + 14 + t.dx;
-      const ty = cy - 6 + easeOut(k) * 26;
+      const ty = side ? cy - r * 0.6 - easeOut(k) * 12 : cy - 6 + easeOut(k) * 26;   // 横に置くとき：宝石の右上へ、ふわっと上がる
       g.strokeText(t.text, tx, ty);
       g.fillText(t.text, tx, ty);
       g.restore();
@@ -295,7 +347,8 @@ export class LevelHud {
       const k = this.down.age / this.cfg.downSec;
       const stamp = this.down.age < 0.12 ? 1.8 - (this.down.age / 0.12) * 0.8 : 1;
       g.save();
-      g.translate(cx, cy + r + 44);
+      if (side) { g.translate(cx + r + 12, cy + 2); g.textAlign = 'left'; }   // 宝石の右に、左寄せで（宝石の数字・濃さの管に重ならないように）
+      else g.translate(cx, cy + r + 44);
       g.scale(stamp, stamp);
       g.rotate(-0.08);
       g.globalAlpha = Math.max(0, Math.min(1, (1 - k) / 0.3));

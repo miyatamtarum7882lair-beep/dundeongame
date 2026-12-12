@@ -397,6 +397,39 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
         g.restore();
         continue;
       }
+      if (pk.kind === 'levelPotion') {
+        // セーフティルームのレベルもどし薬（2026-12-12）：金色の小瓶・ハートの栓・きらめき
+        const x = p.x;
+        const y = p.y + bob - 8;
+        g.save();
+        g.shadowColor = '#ffd36b';
+        g.shadowBlur = 14;
+        g.fillStyle = 'rgba(255,240,190,0.35)';
+        g.beginPath();
+        g.ellipse(x, p.y + 6, 10, 3.5, 0, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#ffe48a';
+        g.strokeStyle = '#a8742a';
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.arc(x, y + 2, 7, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        g.fillRect(x - 2.5, y - 9, 5, 6);
+        g.strokeRect(x - 2.5, y - 9, 5, 6);
+        g.shadowBlur = 0;
+        g.fillStyle = '#ff6f9e';
+        heartPath(g, x, y - 11, 2.6);
+        g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.8)';
+        g.beginPath();
+        g.ellipse(x - 2.5, y, 1.6, 3, -0.4, 0, Math.PI * 2);
+        g.fill();
+        drawTwinkle(g, x + 8 + Math.sin(t * 0.9) * 2, y - 8, 2.4 + Math.sin(t * 1.4) * 0.7, '#fffbe0');
+        drawTwinkle(g, x - 9, y + 4 + Math.sin(t * 1.1) * 2, 1.6, '#ffe6a8');
+        g.restore();
+        continue;
+      }
       const rare = pk.kind === 'weapon';
       const chest = pk.kind === 'chest';
       const arm = pk.kind === 'weaponItem';

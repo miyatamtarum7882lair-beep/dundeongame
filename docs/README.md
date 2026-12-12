@@ -44,6 +44,7 @@
 |---|---|---|
 | [areas.md](areas.md) | 世界の作り込み（第 4 段） | 2026-11-30 |
 | [map-look.md](map-look.md) | マップの見た目 | 2026-11-29 |
+| [safe-room.md](safe-room.md) | セーフティルーム（3 の倍数の階・5×5・結界・回復・レベルもどし薬） | 2026-12-12 |
 | [se-master.md](se-master.md) | 効果音の仕上げ（すべての SE が通る段） | 2026-11-29 |
 | [sprite-prompts.md](sprite-prompts.md) | ドット絵の依頼文（プレイヤー・仲間） | 2026-12-03 |
 

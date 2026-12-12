@@ -78,7 +78,7 @@ export const meadowFloorMethods = {
     const cands = [];
     for (let y = 2; y < map.h - 2; y++) for (let x = 2; x < w - 2; x++) {
       const d = fromStairs[y * w + x];
-      if (d < dMin || d > dMax || this.exp.unitAt(x, y) || !open8(x, y)) continue;
+      if (d < dMin || d > dMax || this.exp.unitAt(x, y) || !open8(x, y) || this.exp.nearSafeRoom?.(x, y, 1)) continue;   // セーフティルームの中・ふちには置かない（席の子が結界に入らないように）
       cands.push({ x, y });
     }
     const hero = this.exp.hero;

@@ -19,7 +19,7 @@ export function baseTodo(p, B) {
     .filter((x) => x.now < x.target);
   const ch = p?.companionChat;
   const chat = ch && !p.companions?.[ch.speaker]?.lost && !p.companions?.[ch.listener]?.lost ? ch : null;
-  const newAllies = availableLewdAllies(p).filter((id) => !p.lewdAllies?.[id]?.met);
+  const newAllies = availableLewdAllies(p, B).filter((id) => !p.lewdAllies?.[id]?.met);
   return { rp, web, train, trainBy, supply, chat, newAllies, invasion: invasionOf(p, B) };
 }
 

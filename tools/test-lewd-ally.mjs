@@ -20,6 +20,9 @@ import { spriteEntry } from './sprite-prompts.mjs';
 
 const FULL = 3 + 5 + 8 + 12 + 16;
 const loseAll = (p) => { for (const b of Object.keys(ALLY_OF)) p.companions[b] = { ...(p.companions[b] ?? {}), lost: true, join: false }; };
+/** 2026-12-12：魔性の子を n 人（恋人ねこちゃんが来る） */
+const charmGirls = (p, n = B.lewdAllies.lover.appearAt) => { p.skillTrees ??= {}; for (const id of ['kissDevil', 'peachGal', 'thiefChan', 'jitoMaid', 'sweetOnee'].slice(0, n)) p.skillTrees[id] = { pts: {}, complete: true }; };
+const TENT_IDS = Object.values(ALLY_OF);
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
 
 function setup(id = 'maidAlly', { join = true, stageId = 'district' } = {}) {
@@ -27,6 +30,7 @@ function setup(id = 'maidAlly', { join = true, stageId = 'district' } = {}) {
   save.currentRun.stageId = stageId;
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 800, maxMp: 800 });
   loseAll(save.persistent);
+  if (id === 'loverAlly') charmGirls(save.persistent);
   const st = lewdAllyState(save.persistent, id);
   st.met = true;
   st.join = join;
@@ -60,8 +64,15 @@ function setup(id = 'maidAlly', { join = true, stageId = 'district' } = {}) {
   assert.deepEqual(availableLewdAllies(p), ['gyaruAlly'], '魔法使いちゃんの場所に、ギャルちゃん');
   assert.equal(lewdAllyAvailable(p, 'maidAlly'), false);
   loseAll(p);
-  assert.deepEqual(availableLewdAllies(p), LEWD_ALLY_IDS);
-  for (const id of LEWD_ALLY_IDS) assert.equal(ALLY_OF[LEWD_ALLIES[id].base], id);
+  assert.deepEqual(availableLewdAllies(p, B), TENT_IDS, '恋人ねこちゃんは、仲間がいなくなっても来ない');
+  for (const id of TENT_IDS) assert.equal(ALLY_OF[LEWD_ALLIES[id].base], id);
+  charmGirls(p, B.lewdAllies.lover.appearAt - 1);
+  assert.equal(lewdAllyAvailable(p, 'loverAlly', B), false, '魔性の子が足りない');
+  charmGirls(p);
+  assert.deepEqual(availableLewdAllies(p, B), LEWD_ALLY_IDS, '魔性の子が増えると、恋人ねこちゃんも');
+  const q = createDefaultSave().persistent;
+  charmGirls(q);
+  assert.deepEqual(availableLewdAllies(q, B), ['loverAlly'], '仲間がそろっていても、恋人ねこちゃんは来る');
 }
 // ---- 拠点：いなくなった仲間のテントの前に立つ ----
 {

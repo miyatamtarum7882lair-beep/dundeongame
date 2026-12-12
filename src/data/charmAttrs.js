@@ -11,7 +11,7 @@ export const ATTR_ORDER = ['mouth', 'bust', 'hand', 'hip', 'foot'];
 const cache = new Map();
 
 // 敵でないけれど、チャームポイントを持つ子（2026-12-10：エロ味方。data/lewdAllies.js の charmAttrs と同じ）
-const EXTRA_ATTRS = { maidAlly: ['bust', 'hand', 'mouth'], gyaruAlly: ['bust', 'mouth', 'hip'], chinaAlly: ['hand', 'hip', 'foot'] };
+const EXTRA_ATTRS = { maidAlly: ['bust', 'hand', 'mouth'], gyaruAlly: ['bust', 'mouth', 'foot'], chinaAlly: ['bust', 'mouth', 'hand'], loverAlly: ['bust', 'mouth', 'hand'] };
 
 export function charmAttrsOf(raceId) {
   if (cache.has(raceId)) return cache.get(raceId);

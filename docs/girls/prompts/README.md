@@ -108,6 +108,16 @@
 - [紫角のサキュバス（violetHorn）](final/violetHorn.md)：13 種類 48 コマ
 - [桃色の聖女（pinkSaint）](final/pinkSaint.md)：14 種類 52 コマ
 
+## 召喚の子
+
+- [舌の大悪魔（tongueFiend）](summon/tongueFiend.md)：15 種類 56 コマ
+- [角の背教シスター（hornNun）](summon/hornNun.md)：15 種類 56 コマ
+- [黄金の女帝（goldEmpress）](summon/goldEmpress.md)：14 種類 52 コマ
+- [目かくしの玉座（throneHips）](summon/throneHips.md)：15 種類 56 コマ
+- [薔薇園の花嫁（roseBride）](summon/roseBride.md)：15 種類 56 コマ
+- [夜の銀狼（moonWolf）](summon/moonWolf.md)：14 種類 52 コマ
+- [尾の口のサキュバス（tailMaw）](summon/tailMaw.md)：15 種類 56 コマ
+
 ## 仲間と、堕ちた仲間
 
 - [僧侶ちゃん（priest）](companions/priest.md)：14 種類 40 コマ
@@ -135,4 +145,4 @@
 - [学者（npcScholar）](cast/npcScholar.md)：9 種類 14 コマ
 - [行商ちゃん（gyousyoumaid）](cast/gyousyoumaid.md)：9 種類 15 コマ
 
-合計 4314 コマ（髪型 2 つの子は、2 つ目は 1 つ目の絵の髪を描き変えるだけ）。
+合計 4698 コマ（髪型 2 つの子は、2 つ目は 1 つ目の絵の髪を描き変えるだけ）。

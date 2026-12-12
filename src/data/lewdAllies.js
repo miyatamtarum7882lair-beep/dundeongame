@@ -5,14 +5,17 @@
 //   悪い選択肢へ誘い、敵の女の子とこすり合わせて強くし、ステージごとの相性のいい子と組み合わせ技を仕掛ける。
 //   育つほど（ウェブ）、拠点が、この子たちに浸食されていく（INVASION）。
 //   しくみは battle/combatLewdAlly.js、数値は balance.lewdAllies（仮）、拠点の画面は ui/lewdAllyView.js
+//   2026-12-12：4 人目「恋人ねこちゃん」（loverAlly）：仲間の代わりではなく、魔性に堕ちた子が appearAt 人を超えると、勇者のテントの前に現れる。
+//     勇者の恋人になりたがる（恋人の段）・仲間にやきもちを焼いて遠ざけ、仲間の心まで染める（泥棒猫・恋人宣言・拠点に戻るたびの穢れ）。battle/combatLewdAllyLover.js
 //   保存：persistent.lewdAllies[id] = { met, join, web: { pts: { <枝>: 点 }, core }, runs, teases }
 //         currentRun.lewdAllies = { [id]: { status: 'ACTIVE', t, ... } }・currentRun.lewdStacks = { doting, sense, relax }
 import { COMPANION_IDS } from './companions.js';
 import { MAID_LINES, MAID_COURSES } from './dialogue/lewdAllyMaid.js';
 import { GYARU_LINES, GYARU_COURSES, GYARU_MAGIC } from './dialogue/lewdAllyGyaru.js';
 import { CHINA_LINES, CHINA_COURSES } from './dialogue/lewdAllyChina.js';
+import { LOVER_LINES, LOVER_COURSES } from './dialogue/lewdAllyLover.js';
 
-export const LEWD_ALLY_IDS = ['maidAlly', 'gyaruAlly', 'chinaAlly'];
+export const LEWD_ALLY_IDS = ['maidAlly', 'gyaruAlly', 'chinaAlly', 'loverAlly'];
 /** 仲間の ID → 、その子のあとに現れるエロ味方 */
 export const ALLY_OF = { priest: 'maidAlly', mage: 'gyaruAlly', monk: 'chinaAlly' };
 
@@ -30,7 +33,7 @@ export const LEWD_ALLIES = {
   gyaruAlly: {
     id: 'gyaruAlly', base: 'mage', name: 'おっぱいギャルちゃん', short: 'ギャルちゃん', spriteId: 'gyaruAlly',
     color: '#ffc85a', ring: '#ff6fae', glow: '#fff0c8',
-    charmAttrs: ['bust', 'mouth', 'hip'],
+    charmAttrs: ['bust', 'mouth', 'foot'],   // 2026-12-12：胸・口・太もも
     sign: { key: 'magic', label: '感度の魔法', stack: 'sense', stackLabel: '敏感' },
     role: '魔法使いちゃんのあとに来たギャル。あの子に無かった大きな胸で、悪い選択へ誘う。感度を上げる魔法を覚えて、勇者くんを敏感にする',
     memento: '魔法使いちゃんの本（感度の魔法だけ、覚えた）',
@@ -40,12 +43,22 @@ export const LEWD_ALLIES = {
   chinaAlly: {
     id: 'chinaAlly', base: 'monk', name: '黒チャイナのおねえさん', short: 'チャイナさん', spriteId: 'chinaAlly',
     color: '#b69cff', ring: '#8a6bff', glow: '#e6dcff',
-    charmAttrs: ['hand', 'hip', 'bust'],
+    charmAttrs: ['bust', 'mouth', 'hand'],   // 2026-12-12：胸・口・手
     sign: { key: 'massage', label: 'マッサージ', stack: 'relax', stackLabel: 'ほぐれ' },
     role: '武闘家ちゃんのあとに来た拳法家。マッサージが得意。ほぐされるほど、力が抜けて、振りほどけなくなる',
     memento: '武闘家ちゃんの金の髪飾り（そのまま付けている）',
     tent: { cloth: '#1c1a2a', shade: '#12101c', trim: '#b69cff', flag: '#8a6bff', inner: '200,180,255', mark: '☯' },
     nook: { name: 'チャイナさんの施術台', desc: '黒い施術台と、甘いお香。横になると、起き上がれなくなる' }
+  },
+  // 2026-12-12：仲間の代わりではない（base なし）。魔性の子が増えると、勇者のテントの前に来る（lewdAllyAvailable）
+  loverAlly: {
+    id: 'loverAlly', base: null, appear: 'charmed', name: '恋人ねこちゃん', short: 'ねこちゃん', spriteId: 'loverAlly',
+    color: '#e8b89a', ring: '#ff6f9e', glow: '#ffe4d6',
+    charmAttrs: ['bust', 'mouth', 'hand'],   // 胸・唇・手（恋人つなぎ）
+    sign: { key: 'love', label: '恋人ごっこ', stack: 'love', stackLabel: '恋心' },
+    role: '魔性に堕ちた子たちの甘い気配に誘われて来た、猫耳の女の子。勇者の恋人になりたがる。一途で重く、仲間の女の子にやきもちを焼いて遠ざけ、仲間の心まで甘く染めていく',
+    memento: '首の金の鈴（ダーリンに聞こえるように、いつも鳴らしている）',
+    nook: { name: 'ねこちゃんのハートのクッション', desc: '勇者のテントの前に置かれた、ふたり用のハートのクッション' }
   }
 };
 
@@ -80,9 +93,15 @@ export const LEWD_GESTURES = {
     { key: 'poke', text: 'つんっ♡', shapes: ['star', 'dot'], se: 'insultGiggle', density: 2, mpPct: 0.01 },
     { key: 'crack', text: 'ぽき、ぽき', shapes: ['dot', 'star'], se: 'chinaGong', density: 1 },
     { key: 'kick', text: 'ほっ♡', shapes: ['petal', 'heartLine'], se: 'missWhoosh', density: 4, gaze: true }
+  ],
+  loverAlly: [
+    { key: 'nuzzle', text: 'すりすり……♡', shapes: ['heart', 'bubble'], se: 'featherHug', density: 4, mpPct: 0.01 },
+    { key: 'bell', text: 'ちりん♡', shapes: ['star', 'heart'], se: 'maidBell', density: 3, gaze: true },
+    { key: 'peek', text: '（じーっ……）', shapes: ['heartLine', 'dot'], se: 'sweetWhisper', density: 3, status: 'tempted', turns: 1, deepOnly: true },
+    { key: 'heart', text: '♡', shapes: ['heart', 'heartLine'], se: 'heartPop', density: 4, gaze: true }
   ]
 };
-export const TECH_BRANCH = { maidAlly: 'serve', gyaruAlly: 'snap', chinaAlly: 'qi' };
+export const TECH_BRANCH = { maidAlly: 'serve', gyaruAlly: 'snap', chinaAlly: 'qi', loverAlly: 'date' };
 export const LEWD_TECHS = {
   maidAlly: [
     { key: 'report', name: 'ご報告', desc: 'ベルを鳴らして、階の女の子たちに「ご主人様はこちらです♡ 我慢は、残り○％です」と知らせる（近い子が寄ってくる）' },
@@ -101,13 +120,19 @@ export const LEWD_TECHS = {
     { key: 'qiDraw', name: '気の吸い出し', desc: '背中に手を当てて主人公の気を吸い出し、近くの女の子に流しこむ（我慢が削れ、その子が強くなる）' },
     { key: 'limpPoint', name: '脱力のツボ', desc: '手首のツボを押して、腕の力を抜く（しばらく攻撃が弱く、骨抜きで振りほどきにくい）' },
     { key: 'spar', name: '稽古', ask: 'allySparAsk', desc: '「稽古つけたげる」と誘う（選択肢）。受けると押さえこまれてほぐされ、その型を近くの女の子に教える' }
+  ],
+  loverAlly: [
+    { key: 'kissMark', name: 'キスマーク', desc: '首すじにキスマークをつける（唇に弱くなる）。それを見た近くの女の子たちが「彼女持ち」に燃えて、強くなる' },
+    { key: 'hugBack', name: 'うしろからぎゅー', desc: '女の子が近いとき、うしろから抱きついて動けなくする。そのあいだに、近くの子が寄ってくる' },
+    { key: 'shoo', name: '泥棒猫', desc: '仲間が勇者のそばにいると、あいだに割りこんで追い払う（その仲間の穢れが上がり、加護が遅れる）' },
+    { key: 'date', name: 'デート', ask: 'allyDateAsk', desc: '「デートしよ」と誘う（選択肢）。座ると我慢が戻るが、しばらく立てず、恋心が重なり、見えている女の子たちが寄ってくる' }
   ]
 };
 
 /** 台詞（主人公は話さない。気持ちは、この子たちが代わりに言う）：data/dialogue/lewdAlly*.js（2026-12-11 強化） */
-const LINES = { maidAlly: MAID_LINES, gyaruAlly: GYARU_LINES, chinaAlly: CHINA_LINES };
+const LINES = { maidAlly: MAID_LINES, gyaruAlly: GYARU_LINES, chinaAlly: CHINA_LINES, loverAlly: LOVER_LINES };
 /** 誘いの段（受けるたびに次へ）：メイドのご奉仕・ギャルのおっぱい・チャイナのマッサージ */
-export const ALLY_COURSES = { maidAlly: MAID_COURSES, gyaruAlly: GYARU_COURSES, chinaAlly: CHINA_COURSES };
+export const ALLY_COURSES = { maidAlly: MAID_COURSES, gyaruAlly: GYARU_COURSES, chinaAlly: CHINA_COURSES, loverAlly: LOVER_COURSES };
 export { GYARU_MAGIC };
 for (const id of LEWD_ALLY_IDS) LEWD_ALLIES[id].lines = LINES[id];
 export const LEWD_ALLY_LINES = LINES;
@@ -204,6 +229,33 @@ export const LEWD_WEBS = {
       { name: 'おねえさんの拳法', desc: '技の間が 2 ターン縮まる・技のたびに、ほぐれ +1', fx: { techCut: 2, techStack: 1 } }
     ],
     core: { name: 'おねえさんのおもちゃ', desc: '誘惑の間が 1 ターン縮まり、どの誘惑も ×1.2', fx: { core: true, everyCut: 1, allMul: 1.2 } }
+  },
+  loverAlly: {
+    branches: ['love', 'jealous', 'rub', 'date'],
+    labels: { love: '恋人ごっこ', jealous: 'やきもち', rub: 'なかよし', date: 'デート' },
+    love: [
+      { name: '手をつないで', desc: '恋人ごっこを聞いてくるまでが 2 ターン縮まる', fx: { signCut: 2 } },
+      { name: '恋人つなぎ', desc: '恋人ごっこを受けると、1 ターン動けない（そのあいだに、女の子が寄ってくる）', fx: { signPin: 1 } },
+      { name: 'ちゅーの練習', desc: '恋心 1 つごとの、吸われる量 +3%', fx: { stackDrain: 0.03 } },
+      { name: 'すきすき', desc: '恋人ごっこを受けると、恋心が 2 つ重なる', fx: { stackAdd: 1 } },
+      { name: 'ずっと恋人', desc: '恋人ごっこの、えさ（我慢の戻り）×1.3・受けるたびに、恋心がもう 1 つ', fx: { courseHealMul: 1.3, stackAdd: 1 } }
+    ],
+    jealous: [
+      { name: '浮気はだめ', desc: 'ほかの子の誘いに乗るたびに、恋心 +1（重くなる）', fx: { jealousStack: 1 } },
+      { name: '泥棒猫', desc: '「泥棒猫」で上がる仲間の穢れ +2', fx: { shooKegare: 2 } },
+      { name: 'わたしだけ見て', desc: '胸を当てられるたびに、1 ターンぼうっとする', fx: { pressTempt: 1 } },
+      { name: '仲間なんていらない', desc: '恋人ごっこのたびに、仲間の加護が 2 ターン遅れる', fx: { buffDelay: 2 } },
+      { name: 'ふたりきり', desc: '「すき」と恋人宣言で、仲間の穢れがさらに +3・拠点に戻るたびの穢れ +1', fx: { vowKegare: 3, homeKegare: 1 } }
+    ],
+    rub: RUB_BRANCH(['おともだち作戦', '恋バナ', 'ダーリンの好きなとこ', '恋のライバル', 'みんなで両想い', '恋心']),
+    date: [
+      { name: 'おうちデート', desc: '「デート」の、えさ ×1.5・座らされる時間 +1 ターン', fx: { dateHeal: 1.5, datePin: 1 } },
+      { name: '見せつけたいの', desc: '「キスマーク」で燃える子 +2 人', fx: { markAdd: 2 } },
+      { name: 'はなさない', desc: '「うしろからぎゅー」で、女の子が 1 歩多く寄る・動けない時間 +1 ターン', fx: { hugStep: 1, hugPin: 1 } },
+      { name: 'ダブルデート', desc: '「デート」に招いた子と、その場でこすり合わせを始める', fx: { dateRub: true } },
+      { name: '毎日がデート', desc: '技の間が 2 ターン縮まる・技のたびに、恋心 +1', fx: { techCut: 2, techStack: 1 } }
+    ],
+    core: { name: 'ずっといっしょ', desc: '誘惑の間が 1 ターン縮まり、どの誘惑も ×1.2', fx: { core: true, everyCut: 1, allMul: 1.2 } }
   }
 };
 
@@ -232,6 +284,13 @@ export const ALLY_AFFINITY = {
     district: { girl: 'crowdOnee', name: '満員ほぐし', line: 'ぎゅうぎゅうのまま、ほぐされちゃいな♡' },
     mansion: { girl: 'nekoMaid', name: 'にくきゅう按摩', line: 'ふみふみと、もみもみ。どっちが好き？♡' },
     brothel: { girl: 'dragonMiko', name: '竜の按摩', line: 'あの子の髪飾りと、竜の子。……ほら、懐かしいでしょ♡' }
+  },
+  loverAlly: {
+    dungeon: { girl: 'kissDevil', name: '恋のキス練習', line: '恋人のキス、わたしが教えてあげる♡ ……ねえ、どっちが上手？' },
+    meadow: { girl: 'hushCat', name: 'ねこどうしの内緒話', line: 'にゃあ……♡ ふたりで、両方の耳に、すきってささやいてあげる' },
+    district: { girl: 'loveBunny', name: '両想いごっこ', line: 'わたしたち、どっちとも両想いだよね？♡' },
+    mansion: { girl: 'nekoMaid', name: 'ねこねこご奉仕', line: 'ねこが、ふたり♡ ……ダーリン、ねこ、すきでしょ？' },
+    brothel: { girl: 'whiteSucc', name: '純白の誓い', line: '誓いのキスを、ふたりから♡ ……もう、どこにも行けないね' }
   }
 };
 
@@ -262,13 +321,21 @@ export function lewdAllyState(p, id) {
   return s;
 }
 
-/** 拠点に現れるか：対になる仲間が、さらわれて戻らなかった（仲間がそろっているときは出ない） */
-export function lewdAllyAvailable(p, id) {
-  const base = LEWD_ALLIES[id]?.base;
+/** 魔性に堕ちた子（スキルウェブの中央まで開いた子）の数（2026-12-12：恋人ねこちゃんの来る条件） */
+export function charmedCount(p) {
+  return Object.values(p?.skillTrees ?? {}).filter((s) => s?.complete).length;
+}
+/** 恋人ねこちゃんが来るのに要る、魔性の子の数 */
+export const loverAppearAt = (B) => B?.lewdAllies?.lover?.appearAt ?? 3;
+/** 拠点に現れるか：対になる仲間が、さらわれて戻らなかった（仲間がそろっているときは出ない）。恋人ねこちゃんは、魔性の子が増えたら */
+export function lewdAllyAvailable(p, id, B = null) {
+  const C = LEWD_ALLIES[id];
+  if (C?.appear === 'charmed') return charmedCount(p) >= loverAppearAt(B);
+  const base = C?.base;
   return Boolean(base && COMPANION_IDS.includes(base) && p?.companions?.[base]?.lost);
 }
-export function availableLewdAllies(p) {
-  return LEWD_ALLY_IDS.filter((id) => lewdAllyAvailable(p, id));
+export function availableLewdAllies(p, B = null) {
+  return LEWD_ALLY_IDS.filter((id) => lewdAllyAvailable(p, id, B));
 }
 
 /** 点 → 開いた段の数 */
@@ -294,13 +361,15 @@ export function lewdWebOpen(p, id, B) {
   return out;
 }
 
-const ADD_KEYS = new Set(['everyCut', 'temptAdd', 'signCut', 'signPin', 'stackAdd', 'stackMax', 'startStack', 'rubSpeed', 'rubRange', 'escapePer', 'buffDelay', 'stackDrain', 'bustWeak', 'earWeak',
+const ADD_KEYS = new Set([
+  // 2026-12-12：恋人ねこちゃん
+  'jealousStack', 'shooKegare', 'vowKegare', 'homeKegare', 'datePin', 'markAdd', 'hugStep', 'hugPin','everyCut', 'temptAdd', 'signCut', 'signPin', 'stackAdd', 'stackMax', 'startStack', 'rubSpeed', 'rubRange', 'escapePer', 'buffDelay', 'stackDrain', 'bustWeak', 'earWeak',
   // 2026-12-11 強化（5 段目・4 本目の枝）
   'careKegare', 'rubDoneStack', 'pressTempt', 'magicCut', 'hotAdd', 'tauntRelax', 'reportAdd', 'reportStep', 'teaPin', 'speakTempt',
   'techCut', 'techStack', 'selfieAdd', 'eyeAdd', 'eyeStep', 'darePenalty', 'sweepAdd', 'sweepRelax', 'qiLv', 'sparPin', 'sparTeach', 'qiLeak']);
 /** 開いたノードの効果をまとめる（数は掛け合わせ・足し合わせ、フラグは true） */
 export function lewdWebFx(p, id, B) {
-  const fx = { pressMul: 1, whisperMul: 1, allMul: 1, careDensity: 1, rubChance: 1, rubBoost: 1, rubWatch: 1, comboMul: 1, tauntMul: 1, courseHealMul: 1, teaHeal: 1, speakMul: 1, selfieMul: 1, qiMul: 1 };
+  const fx = { pressMul: 1, whisperMul: 1, allMul: 1, careDensity: 1, rubChance: 1, rubBoost: 1, rubWatch: 1, comboMul: 1, tauntMul: 1, courseHealMul: 1, teaHeal: 1, speakMul: 1, selfieMul: 1, qiMul: 1, dateHeal: 1 };
   for (const k of ADD_KEYS) fx[k] = 0;
   for (const { node } of lewdWebOpen(p, id, B)) {
     for (const [k, v] of Object.entries(node.fx ?? {})) {

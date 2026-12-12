@@ -154,7 +154,7 @@ assert.ok(exp.map.camp.structures.some((s) => s.kind === 'campfire'), '焚き火
 // ---- 面影の間 ----
 exp.startBase('gallery');
 const statues = exp.units.filter((u) => u.kind === 'statue');
-assert.equal(statues.length, ENEMIES.length + 3, '全キャラの立ち姿（堕ちた仲間も、堕ちる前から・エロ味方 3 人も。2026-12-11）');
+assert.equal(statues.length, ENEMIES.length + 4, '全キャラの立ち姿（堕ちた仲間も、堕ちる前から・エロ味方 4 人も。2026-12-12：恋人ねこちゃん）');
 assert.ok(!exp.units.some((u) => u.kind === 'buddy'), '面影の間に、仲間はいない');
 assert.deepEqual(exp.units.filter((u) => u.prop).map((u) => u.prop.kind).sort(), ['bookshelf', 'memoryCrystal'], '面影の間：回想の水晶と図鑑の書架（2026-12-11）');
 {

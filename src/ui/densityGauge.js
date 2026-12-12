@@ -1,6 +1,8 @@
 // File: src/ui/densityGauge.js
 // 経験値の濃さのゲージ（画面の左側。上限なし）。
 //   1本（balance.expDensity.layer）を超えると、色が深くなって次の層に入る。濃くなった瞬間は、ハートの泡が立ちのぼる。
+//   2026-12-12：管の下にレベルの宝石（ui/levelHud.js）。細い首でつながっていて、濃くなるたびに、宝石の経験値が雫になって管へ上っていく（供給）。
+//     絶頂で濃さが使われると、管の上の口から「ぴゅっ」と噴き出す（使った量に合わせて、間をおいて何度も。最後は「どぴゅっ」）
 
 // 層ごとの色（浅い → 深い）。それより先は、いちばん深い色のまま輝きが増す
 const LAYERS = [
@@ -24,6 +26,13 @@ export class DensityGauge {
     this.surge = 0;        // 濃くなった瞬間：管がふくらみ、外側に光の輪（2026-12-11）
     this.band = null;      // 増えた分：液の、前の高さから今の高さまでが光る { from, to, t }
     this.sparks = [];      // 液面から、管の外へはじけるハート
+    this.drops = [];       // 宝石から首を通って、管へ上っていく雫 { t, life }
+    this.spurts = [];      // 管の口から噴き出した雫 { x, y, vx, vy, t, life, s }（口からの位置）
+    this.spentAcc = 0;     // まだ噴き出していない、使われた濃さ
+    this.spurtCd = 0;
+    this.squeeze = 0;      // 噴き出す瞬間：管が、きゅっと細くなる
+    this.jet = 0;          // 口から立つ白い筋
+    this.tube = null;      // いま描いた管の場所（描く座標）
   }
 
   /** combat の 'expDensity' イベント */
@@ -34,7 +43,8 @@ export class DensityGauge {
     }
     if (spent) {
       this.flash = 1;
-      this.pops.push({ text: '搾り出された……♡', t: 0, color: '#ff2d86' });
+      this.spentAcc += Math.max(0, -gain);
+      if (total != null && total <= 0.01) this.finalSpurt = true;   // 出しきった：最後は大きく
       return;
     }
     if (!(gain > 0)) return;
@@ -52,6 +62,26 @@ export class DensityGauge {
     for (let i = 0; i < n; i++) this.bubbles.push({ x: Math.random(), y: 1, v: 0.35 + Math.random() * 0.4, s: 3 + Math.random() * 3, t: 0 });
     if (gain >= 1) this.pops.push({ text: `+${Math.round(gain)}`, t: 0, color: '#ffd36b' });
     if (total != null && this.shown == null) this.shown = total - gain;
+    // 宝石から、首を通って上ってくる雫
+    const nd = Math.min(5, 1 + Math.floor(gain / 4));
+    for (let i = 0; i < nd; i++) this.drops.push({ t: -0.22 - i * 0.07, life: 0.32 });
+    if (this.drops.length > 16) this.drops.splice(0, this.drops.length - 16);
+  }
+
+  /** ぴゅっ：使われた濃さの量で、雫の数・勢いを決める */
+  spurt(amount, big) {
+    const D = this.B.expDensity;
+    const k = Math.min(1, amount / Math.max(1, D.layer * 0.5));
+    const n = Math.round((big ? 16 : 6) + 10 * k);
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + 0.35 + (Math.random() - 0.35) * (big ? 1.3 : 0.9);   // 少し右（画面の内側）へ
+      const v = (big ? 220 : 150) + Math.random() * (big ? 160 : 110) * (0.6 + k);
+      this.spurts.push({ x: 0, y: 0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: -Math.random() * 0.06, life: 0.55 + Math.random() * 0.35, s: (big ? 3.5 : 2.6) + Math.random() * 2.2, pink: Math.random() < 0.45 });
+    }
+    if (this.spurts.length > 90) this.spurts.splice(0, this.spurts.length - 90);
+    this.squeeze = 1;
+    this.jet = 1;
+    this.pops.push({ text: big ? 'どぴゅっ♡' : Math.random() < 0.5 ? 'ぴゅっ♡' : 'ぴゅるっ♡', t: 0, color: big ? '#ffffff' : '#ffd6ec', spurt: true, big });
   }
 
   update(dt, value) {
@@ -65,6 +95,27 @@ export class DensityGauge {
     if (this.band) { this.band.t += dt; if (this.band.t > 1.4) this.band = null; }
     for (const s of this.sparks) { s.t += dt; s.vy += 120 * dt; }
     this.sparks = this.sparks.filter((s) => s.t < s.life);
+    for (const d of this.drops) d.t += dt;
+    this.drops = this.drops.filter((d) => d.t < d.life);
+    // ぴゅっ：使われた分を、間をおいて噴き出す（細かく何度も使われても、ぴゅっ、ぴゅっ、と区切って）
+    this.spurtCd = Math.max(0, this.spurtCd - dt);
+    if (this.spentAcc > 0.05 && this.spurtCd <= 0) {
+      const big = Boolean(this.finalSpurt);
+      this.spurt(this.spentAcc, big);
+      this.spentAcc = 0;
+      this.finalSpurt = false;
+      this.spurtCd = big ? 0.5 : 0.32;
+    }
+    this.squeeze = Math.max(0, this.squeeze - dt * 4);
+    this.jet = Math.max(0, this.jet - dt * 5);
+    for (const p of this.spurts) {
+      p.t += dt;
+      if (p.t < 0) continue;
+      p.vy += 420 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+    this.spurts = this.spurts.filter((p) => p.t < p.life);
     for (const p of this.pops) p.t += dt;
     this.pops = this.pops.filter((p) => p.t < 1.2).slice(-4);
   }
@@ -73,19 +124,70 @@ export class DensityGauge {
    * @param {CanvasRenderingContext2D} g
    * @param {{ x: number, y: number, mpRatio: number, time: number, font: string }} o
    */
-  draw(g, { x, y, mpRatio, time, font }) {
+  draw(g, { x, y, mpRatio, time, font, tubeH: tubeH0 = 132, tubeX = null, source = null }) {
     const D = this.B.expDensity;
     const v = Math.max(0, this.shown ?? 0);
     const layer = Math.floor(v / D.layer);
     const frac = (v % D.layer) / D.layer;
     // 枠は出さない：管（ゲージ）と倍率だけ
     const tubeW = 22;
-    const tubeH = 132;
-    const tx = x + 4;
+    const tubeH = tubeH0;
+    const tx = tubeX ?? x + 4;
     const ty = y;
     const mul = 1 + v * D.expPer;
     const charging = mpRatio <= D.mpAt;
     g.save();
+    this.tube = { x: tx, y: ty, w: tubeW, h: tubeH };
+    // レベルの宝石とつながる首（2026-12-12）：管の底から、宝石の上の口まで。中を、経験値の色の液が上っていく
+    if (source) {
+      const nx = tx + tubeW / 2;
+      const top = ty + tubeH - 4;
+      const bot = source.y + 2;
+      if (bot > top) {
+        const [la] = layerColor(layer);
+        g.fillStyle = 'rgba(0,0,0,0.55)';
+        g.beginPath();
+        g.roundRect(nx - 5, top, 10, bot - top, 4);
+        g.fill();
+        const flow = g.createLinearGradient(0, bot, 0, top);
+        flow.addColorStop(0, '#ffe8a3');
+        flow.addColorStop(1, la);
+        g.fillStyle = flow;
+        g.globalAlpha = 0.55 + 0.35 * Math.min(1, this.surge + (this.drops.length ? 0.6 : 0));
+        g.fillRect(nx - 2.5, top, 5, bot - top);
+        // 上っていく筋（ゆっくり流れる）
+        g.globalAlpha = 0.5;
+        g.fillStyle = '#fff6fb';
+        const span = bot - top;
+        for (let i = 0; i < 2; i++) {
+          const yy = bot - ((time * 14 + i * span / 2) % span);
+          g.fillRect(nx - 1, yy - 2, 2, 3);
+        }
+        g.globalAlpha = 1;
+        g.strokeStyle = 'rgba(255, 190, 225, 0.6)';
+        g.lineWidth = 1.2;
+        g.beginPath();
+        g.roundRect(nx - 5, top, 10, bot - top, 4);
+        g.stroke();
+        // 宝石から上ってくる雫
+        for (const d of this.drops) {
+          if (d.t < 0) continue;
+          const k = d.t / d.life;
+          g.fillStyle = '#fff0f7';
+          g.shadowColor = '#ff4fa3';
+          g.shadowBlur = 6;
+          heart(g, nx, bot - (bot - top + 10) * k, 3.2);
+          g.shadowBlur = 0;
+        }
+      }
+    }
+    // 噴き出す瞬間：管が、きゅっと細くなる
+    if (this.squeeze > 0.01) {
+      const q = 1 - 0.14 * Math.sin(Math.PI * this.squeeze);
+      g.translate(tx + tubeW / 2, ty + tubeH);
+      g.scale(q, 1 + (1 - q) * 0.5);
+      g.translate(-(tx + tubeW / 2), -(ty + tubeH));
+    }
     // 濃くなった瞬間：管が、ぷくっとふくらむ（中心を支点に。すぐ戻る）
     const swell = 1 + 0.12 * this.surge * this.surge;
     if (swell > 1.001) {
@@ -187,6 +289,41 @@ export class DensityGauge {
       }
       g.globalAlpha = 1;
     }
+    // ぴゅっ：管の上の口から噴き出す雫と、白い筋
+    {
+      const ox = tx + tubeW / 2;
+      const oy = ty + 1;
+      if (this.jet > 0.02) {
+        g.globalAlpha = this.jet;
+        const jg = g.createLinearGradient(ox, oy, ox + 10, oy - 46);
+        jg.addColorStop(0, '#ffffff');
+        jg.addColorStop(1, 'rgba(255, 214, 236, 0)');
+        g.strokeStyle = jg;
+        g.lineWidth = 4;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(ox, oy);
+        g.quadraticCurveTo(ox + 4, oy - 26, ox + 12, oy - 46 * (0.6 + 0.4 * this.jet));
+        g.stroke();
+        g.globalAlpha = 1;
+      }
+      for (const p of this.spurts) {
+        if (p.t < 0) continue;
+        const u = p.t / p.life;
+        g.globalAlpha = Math.max(0, 1 - u * u);
+        g.fillStyle = p.pink ? '#ffc4e1' : '#fffaf6';
+        const sp = Math.hypot(p.vx, p.vy);
+        const ang = Math.atan2(p.vy, p.vx);
+        g.save();
+        g.translate(ox + p.x, oy + p.y);
+        g.rotate(ang);
+        g.beginPath();
+        g.ellipse(0, 0, p.s * (1 + Math.min(1.6, sp / 220)), p.s * 0.8, 0, 0, Math.PI * 2);   // 勢いがあるほど、細長い雫
+        g.fill();
+        g.restore();
+      }
+      g.globalAlpha = 1;
+    }
     // 名前（2026-12-09）：何のゲージか分かるように、管の上に小さく
     g.textAlign = 'left';
     g.textBaseline = 'bottom';
@@ -215,6 +352,17 @@ export class DensityGauge {
     g.lineWidth = 3;
     for (const p of this.pops) {
       g.globalAlpha = Math.max(0, 1 - p.t / 1.2);
+      if (p.spurt) {   // ぴゅっ：管の口の右上
+        g.save();
+        g.font = `900 ${p.big ? 20 : 15}px ${font}`;
+        const px = tx + tubeW + 10 + p.t * 12;   // 管の口の右（名前に重ならないように）
+        const py = ty + 14 - p.t * 18;
+        g.strokeText(p.text, px, py);
+        g.fillStyle = p.color;
+        g.fillText(p.text, px, py);
+        g.restore();
+        continue;
+      }
       const py = ny - 18 - p.t * 26;
       g.strokeText(p.text, nx, py);
       g.fillStyle = p.color;

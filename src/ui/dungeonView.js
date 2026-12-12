@@ -1433,6 +1433,7 @@ export class DungeonView {
     if (city) drawDistrictUnder(gf, exp, T, time);   // スポットライト・賭けのイベントの印
     drawAuraZones(gf, exp, T, time);
     drawEventZones(gf, exp, T, time);
+    drawSafeRoom(gf, exp, T, time);
     drawSpills(gf, exp, T, time, 'ground', { xa, xb, ya, yb });   // こぼれ：床の水たまりだけ（本体は、立つものとして行ごとに）。画面の外は描かない（2026-12-08）
     drawSenseInvite(gf, exp, T, time);
     {
@@ -2686,6 +2687,7 @@ export class DungeonView {
     if (d3) drawTorchPools(g, map, x0, x1, y0, y1, T, time);   // 燭台の光だまり
     drawAuraZones(g, exp, T, time);    // ももちゃんの甘い匂いの床（その子についてまわる）
     drawEventZones(g, exp, T, time);   // 女の子のイベントの床（セクシーバニーの舞台・あしうら小悪魔のお店）
+    drawSafeRoom(g, exp, T, time);     // セーフティルームの結界（2026-12-12）
     drawSpills(g, exp, T, time);       // 踏みこぼし：床に落ちた、こぼれ経験値・こぼれた加護
     drawSenseInvite(g, exp, T, time);  // 感覚共有の誘いの印（2026-11-30。combatSenseShare.js）
     drawKisses(g, exp, T, time);       // 投げキッスのバニー：飛んでいるキス・床に残ったキス
@@ -3862,6 +3864,65 @@ function drawAuraZones(g, exp, T, time) {
     }
     g.restore();
   }
+}
+
+/** セーフティルーム（2026-12-12。dungeon/safeRoom.js）：やわらかい金色の床と、脈打つ結界の線・ふちに浮かぶハート */
+function drawSafeRoom(g, exp, T, time) {
+  const r = exp.safeRoom;
+  const m = exp.map;
+  if (!r || !m) return;
+  let seen = false;
+  for (let y = r.y; y < r.y + r.h && !seen; y++) for (let x = r.x; x < r.x + r.w; x++) if (m.explored?.[y * m.w + x]) { seen = true; break; }
+  if (!seen) return;
+  const beat = 0.5 + 0.5 * Math.sin(time * 2.2);
+  const x0 = r.x * T;
+  const y0 = r.y * T;
+  const W = r.w * T;
+  const H = r.h * T;
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  const gr = g.createRadialGradient(x0 + W / 2, y0 + H / 2, T * 0.5, x0 + W / 2, y0 + H / 2, W * 0.75);
+  gr.addColorStop(0, '#fff2c844');
+  gr.addColorStop(0.7, '#ffd6e622');
+  gr.addColorStop(1, '#ffd6e600');
+  g.globalAlpha = 0.7 + 0.3 * beat;
+  g.fillStyle = gr;
+  g.fillRect(x0, y0, W, H);
+  // 結界の線（二重。外は桃色・内は金色）
+  g.globalAlpha = 0.55 + 0.35 * beat;
+  g.strokeStyle = '#ff9ec8';
+  g.lineWidth = 3;
+  g.setLineDash([10, 6]);
+  g.lineDashOffset = -time * 18;
+  g.strokeRect(x0 + 2, y0 + 2, W - 4, H - 4);
+  g.setLineDash([]);
+  g.strokeStyle = '#fff2c8';
+  g.lineWidth = 1.5;
+  g.strokeRect(x0 + 7, y0 + 7, W - 14, H - 14);
+  // ふちを回るハート
+  g.fillStyle = '#ffc4de';
+  const per = 2 * (W + H);
+  for (let i = 0; i < 6; i++) {
+    let d = ((time * 22 + (i * per) / 6) % per);
+    let hx;
+    let hy;
+    if (d < W) { hx = x0 + d; hy = y0; } else if ((d -= W) < H) { hx = x0 + W; hy = y0 + d; } else if ((d -= H) < W) { hx = x0 + W - d; hy = y0 + H; } else { d -= W; hx = x0; hy = y0 + H - d; }
+    g.globalAlpha = 0.5 + 0.4 * Math.sin(time * 3 + i);
+    const s = 4;
+    g.beginPath();
+    g.moveTo(hx, hy + s);
+    g.bezierCurveTo(hx - s * 1.6, hy - s * 0.2, hx - s * 0.6, hy - s * 1.6, hx, hy - s * 0.4);
+    g.bezierCurveTo(hx + s * 0.6, hy - s * 1.6, hx + s * 1.6, hy - s * 0.2, hx, hy + s);
+    g.fill();
+  }
+  g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = 0.85;
+  g.fillStyle = '#fff2c8';
+  g.font = 'bold 13px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'bottom';
+  g.fillText('セーフティルーム', x0 + W / 2, y0 - 2);
+  g.restore();
 }
 
 function drawEventZones(g, exp, T, time) {

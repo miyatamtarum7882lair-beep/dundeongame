@@ -12,7 +12,7 @@ const STANDINS = {
   mage: { from: 'priest', tint: '#7d5cd6' }, monk: { from: 'priest', tint: '#ff8a2a' },
   fallenPriest: { from: 'priest', tint: '#6a1848' }, fallenMage: { from: 'priest', tint: '#4a1460' }, fallenMonk: { from: 'priest', tint: '#7a1838' },
   // 2026-12-10：エロ味方（絵が届くまで。堕ちた仲間の絵の、白い所を染める）
-  maidAlly: { from: 'fallenPriest', tint: '#ff9fc8' }, gyaruAlly: { from: 'fallenMage', tint: '#ffc85a' }, chinaAlly: { from: 'fallenMonk', tint: '#3a2a5a' }
+  maidAlly: { from: 'fallenPriest', tint: '#ff9fc8' }, gyaruAlly: { from: 'fallenMage', tint: '#ffc85a' }, chinaAlly: { from: 'fallenMonk', tint: '#3a2a5a' }, loverAlly: { from: 'fallenMage', tint: '#1c1a22' }
 };
 
 const sheets = new Map();   // シートID → { image, meta } または null（見つからなかった）
